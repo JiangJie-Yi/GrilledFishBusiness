@@ -9,12 +9,12 @@ import { inkModel } from '@/scene/render/inkHull'
 import { WC_W, WC_ROOM, kitchenOf, kitchenGatesOf, FLOOR_FAR, FLOOR_NEAR, GENKAN, storeOf, STORE, toiletsOf, roomOf, RICE_MAT, WALL_OUT, farOf, type Counter } from '@/shops/grill/bar'
 import { WC_BACK_LINE } from '@/shops/grill/dining/wc'
 import { Movable } from '@/shops/grill/editor/Movable'
-import { drainSpot, outlineOf, plinthPlan, type PlinthPlan, type Rect, type Run } from '@/game/world/groundLayout'
+import { drainSpot, outlineOf, plinthPlan, runAt, type PlinthPlan, type Rect, type Run } from '@/game/world/groundLayout'
 import { normalFromHeight } from '@/scene/render/normalFromHeight'
 import type { WallFace } from '@/game/world/stoneWall'
 import { seigaiha } from '@/scene/props/edoPatterns'
 import { EARTH_Y, GROUND_WET, ShopGround } from './ground'
-import { DRAIN_CLEAR, DRAIN_FROM, ShopDrain } from './drain'
+import { GUTTER, GUTTER_CLEAR, ShopGutter } from './drain'
 import { plinthWall, type WallAtlas, type WallPiece } from './castleWall'
 
 /**
@@ -693,14 +693,17 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
   useEffect(() => () => fillGeo.dispose(), [fillGeo])
   // (the stone plinth round it (item 744), broken across the doorway, where the stone steps stand out from the genkan's footing)
   const plinth = useMemo(() => plinthPlan(footprint, PLINTH_OUT, [[-gl, a1 - 0.05, -l0, a1 + 2 * STEP_GO + 0.01]]), [footprint, gl, l0, a1])
-  // (the toilets' drain (item 755): out of the plinth's face behind them, beside the corner the stock room's base makes; its face looking out
-  // behind (its frame turned half round); what it takes of the earth kept clear of the tufts and moss)
-  const drain = useMemo(() => {
+  // (the gutter along the back (item 959, the owner's 「排水孔要拿掉，要做得像是日式格局那樣長長的一條。」: the toilets' drain of item 755 there
+  // taken away): the whole of the plinth's run behind the toilets, from the building's corner to the stock room's base (found by a point
+  // just along from that base's plinth); what it takes of the earth kept clear of the tufts and moss)
+  const gutter = useMemo(() => {
     if (!back || !bump) return null
-    const d = drainSpot(back.wc, bump.ly, back.al[0], PLINTH_OUT, DRAIN_FROM)
-    const [x0, z0, x1, z1] = DRAIN_CLEAR
-    return { at: [d.x, d.z] as [number, number], keep: [[d.x - x1, d.z - z1, d.x - x0, d.z - z0]] as Rect[] }
-  }, [back, bump])
+    const d = drainSpot(back.wc, bump.ly, back.al[0], PLINTH_OUT, 0.01)
+    const run = runAt(plinth.runs, d.x, d.z)
+    if (!run) return null
+    const out = GUTTER.w + GUTTER.curb + GUTTER_CLEAR
+    return { run, keep: [[run.a[0] - 0.01, run.a[1] - out, run.b[0] + 0.01, run.a[1] + 0.01]] as Rect[] }
+  }, [back, bump, plinth])
   // (the kitchen's cut out of the boards: it lies lower, KitchenPit)
   const piece = (al: [number, number], ly: [number, number], k: string) => minus(al, ly, kitchen).map(([a, l], i) => (
     <FloorPiece key={`${k}${i}`} w={l[1] - l[0]} l={a[1] - a[0]} position={[-(l[0] + l[1]) / 2, 0.004, (a[0] + a[1]) / 2]} />
@@ -736,9 +739,11 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
       </StaticBatch>
       {/* (the ground it stands on: its gravel bed before the door, curb, stepping stones, tufts and the earth round it (items 708, 725, 726,
           741)) */}
-      <ShopGround building={footprint} plinth={plinth} plinthOut={PLINTH_OUT} door={[-gl, -l0]} front={a1} stepsFoot={a1 + 2 * STEP_GO} keep={drain?.keep} />
-      {/* (the toilets' drain out of the plinth at the back, into its stone basin (item 755)) */}
-      {drain && <Movable id="drain" label="排水口" ground={EARTH_Y}><ShopDrain at={drain.at} yaw={Math.PI} /></Movable>}
+      <ShopGround building={footprint} plinth={plinth} plinthOut={PLINTH_OUT} door={[-gl, -l0]} front={a1} stepsFoot={a1 + 2 * STEP_GO} keep={gutter?.keep} />
+      {/* (the gutter along the back: its pebbles and its curb (item 959; the toilets' drain of item 755 there before)) */}
+      {gutter && <Movable id="gutter" label="排水溝" ground={EARTH_Y}>
+        <ShopGutter a={gutter.run.a[0]} b={gutter.run.b[0]} z={gutter.run.a[1]} capA={gutter.run.convexA} capB={gutter.run.convexB} />
+      </Movable>}
       {/* (the rush mat under the rice by the sake (item 717)) */}
       <Movable id="ricemat" label="草蓆" ground={0}><RiceMat /></Movable>
       {/* the genkan: its stones laid crazy-paving in pebble-wash, the shoe-off stone at the step, the threshold, the polished keyaki step

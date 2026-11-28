@@ -233,6 +233,14 @@ export function curbStones(runs: readonly Run[], w: number, len: number, spread:
 }
 
 /**
+ * The plinth's run along x that a point on its face lies on (item 959: the gutter along the back is the whole of the run the toilets' back
+ * face makes, from the building's corner to the stock room's base): the run whose line is `z` (within `eps`) and whose stretch takes `x`
+ */
+export function runAt(runs: readonly PlinthRun[], x: number, z: number, eps = 1e-6): PlinthRun | null {
+  return runs.find((r) => r.out[0] === 0 && Math.abs(r.a[1] - z) < eps && x > r.a[0] - eps && x < r.b[0] + eps) ?? null
+}
+
+/**
  * Where the toilets' drain comes out of the plinth (item 755, the owner's 「並在橘色位置增加排水口」: an orange ring on the plinth's face at the
  * back, under the men's toilet, just along from the corner where the stock room's base stands out past the toilets'): on the toilets' back
  * plinth face (`back` the along of their footprint's back edge, the face `out` behind it), `from` along that face from the corner (from the

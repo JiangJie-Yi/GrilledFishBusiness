@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { curbStones, drainSpot, groundPlan, outlineOf, plinthPlan, type Rect } from '@/game/world/groundLayout'
+import { curbStones, drainSpot, groundPlan, outlineOf, plinthPlan, runAt, type Rect } from '@/game/world/groundLayout'
 
 // (a shop like ours, in the floor's plane: the room, a narrower strip out behind it, a deeper bump out of that, and the genkan's corner
 // at the front by the door; the door's apron out before it)
@@ -197,5 +197,28 @@ feature('廁所的排水口從後面的石台面出來，在男廁底下、倉�
     let d: ReturnType<typeof drainSpot>
     given('倉庫在廁所的另一邊', () => { d = drainSpot([1.9, 3.2], [-1.5, 1.9], BACK[1], 0.018, 0.15) })
     then('它在倉庫那一側的轉角往廁所那邊 15 公分', () => { expect(d.x).toBeCloseTo(-(1.9 + 0.018 + 0.15), 6) })
+  })
+})
+
+feature('店後的排水溝：沿著廁所後面那段石台的腳，從倉庫底座拉到建築轉角（第 959 項）', () => {
+  const P = 0.018
+  const TOILETS: [number, number] = [-1.5, 1.9], STORE: [number, number] = [1.9, 3.2]
+  scenario('溝的頭尾就是那段石台的兩端：一頭頂著倉庫底座的石台側面，一頭到建築的轉角', ({ given, then, and }) => {
+    let run: ReturnType<typeof runAt>
+    given('石台凸出 1.8 公分，倉庫的底座從廁所後面再凸出去', () => {
+      const d = drainSpot(TOILETS, STORE, BACK[1], P, 0.01)
+      run = runAt(plinthPlan(BUILDING, P).runs, d.x, d.z)
+    })
+    then('找得到那段石台，就在廁所後面那條線上，朝外是 -z', () => {
+      expect(run).not.toBeNull()
+      expect(run!.a[1]).toBeCloseTo(BACK[1] - P, 6)
+      expect(run!.out).toEqual([0, -1])
+    })
+    and('一頭在倉庫底座石台的側面（凹角），一頭在建築的轉角（凸角）', () => {
+      expect(run!.a[0]).toBeCloseTo(BUMP[2] + P, 6)
+      expect(run!.convexA).toBe(false)
+      expect(run!.b[0]).toBeCloseTo(BACK[2] + P, 6)
+      expect(run!.convexB).toBe(true)
+    })
   })
 })

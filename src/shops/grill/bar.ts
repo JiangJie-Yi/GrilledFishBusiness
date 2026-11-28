@@ -163,7 +163,7 @@ export const PANTRY = keep(import.meta.hot, 'PANTRY', { fresh: {} as Record<stri
 /** water (and the power heating it) used about the shop since App last metered it (game/utilities' uses: a plate washed, a flush, the
  * washlet, hands washed, the dipper...): App drains it every second into the month's meter */
 export const UTILITY: { uses: Partial<Record<Use, number>> } = keep(import.meta.hot, 'UTILITY', { uses: {} })
-/** the water on its way out of the drain at the back (item 764, game/world/drain): run on by the drain itself (guestbar/drain's ShopDrain) */
+/** the water on its way out of the drain at the back (item 764, game/world/drain): run on by the gutter there (guestbar/drain's ShopGutter, item 959) */
 export const DRAIN_FLOW = keep(import.meta.hot, 'DRAIN_FLOW', newDrain())
 // (what's metered goes down the drain too, a little later (item 764): the flush, the hands washed, the washing-up...)
 export const meterWater = (u: Use, n = 1) => { UTILITY.uses[u] = (UTILITY.uses[u] ?? 0) + n; pour(DRAIN_FLOW, u, n) }

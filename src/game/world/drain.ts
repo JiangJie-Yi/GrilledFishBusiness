@@ -2,7 +2,7 @@ import { USES, type Use } from '@/game/money/utilities'
 
 /**
  * The shop's drain (item 764, the owner's 「排水要真實，假若店家有用水沒多久要排出」): the water used about the shop goes out of the drain at the
- * back (the pipe out of the plinth under the men's toilet, items 755 and 759) a little after it's used, as much of it as goes down, at the
+ * back (the gutter along the plinth's foot behind the toilets, item 959; a pipe out of the plinth before, items 755 and 759) a little after it's used, as much of it as goes down, at the
  * pace it came: a flush a short surge, hands washed a thin run, the washing-up a steady trickle while it goes on. Each use's water is a
  * slug on its way: arriving after the time it takes to run there, running out at its own rate (rising over RISE) until it's gone; the pipe
  * carries DRAIN_MAX at most, more backing up in it and running on longer. The mouth's flow is eased (the pipe evens it out, and empties
