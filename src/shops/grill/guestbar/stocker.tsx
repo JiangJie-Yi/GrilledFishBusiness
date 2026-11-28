@@ -59,11 +59,15 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
   const statusEl = useRef<HTMLSpanElement>(null)
   const c1 = counters[1]
   const home = useMemo(() => {
-    // (in the stock room, standing by or slacking (item 481, the owner's 「倉儲如果在待命或是偷閒就待在倉庫內即可」): a little along from its
-    // doorway's middle toward the wall's end and in from it, before the milk crates (their fronts 0.84 in), clear of the way along behind the
-    // fridges to their backs)
+    // (in the stock room, standing by or slacking (item 481, the owner's 「倉儲如果在待命或是偷閒就待在倉庫內即可」): behind the second fridge,
+    // a little short of its back's open half, half a metre in, facing its back (the idle below). It was in the near corner across from the
+    // doorway (0.25 along from its middle toward the room's end, 0.6 in) until the tissues and cleaning things were put there (item 852,
+    // DiningRoom's): stood facing the back wall his clipboard was in them, and before the milk crates instead it was in those
+    // (tests/e2e/_stock852.mjs, 16.8 cm). Here: his clipboard 0.11 short of the fridge's back, his back 0.2 short of the crates' fronts
+    // (0.83 in), and come back from either side he turns a quarter to it, not round past the crates (facing along the room, coming back the
+    // other way his turn took his clipboard into them, 6 cm))
     const sto = storeOf(counters)
-    if (sto) return sto.at(sto.mid - 0.25, 0.6)
+    if (sto) return sto.at(sto.mid + 0.48, 0.5)
     const last = fridges[fridges.length - 1]
     // (out from the crates and the cartons into the aisle (the owner's: stood against them, he read as staring at the wall), clear of the
     // fridge's front and its doors, a little along from it (the owner's: squeezed half into the gap by it). The wall's at farOf (the crates
@@ -76,11 +80,18 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
   // (the stock room's way in (items 430, 431): before its doorway in the aisle, in it, and just inside it; the drinks are fetched in there now
   // and put in the fridges from behind, out of the customers' way)
   const store = useMemo(() => storeOf(counters), [counters])
-  const storeWay = useMemo(() => store && { out: store.at(store.mid, -0.42), mid: store.at(store.mid, 0.1), inside: store.at(store.mid, 0.46) }, [store])
+  // (just inside it a little along toward the fridges (item 852): at the doorway's middle, 0.46 in, it was 0.23 from the corner of the
+  // tissues' stack, and turning there his hand went into it; 0.43 from it now)
+  const storeWay = useMemo(() => store && { out: store.at(store.mid, -0.42), mid: store.at(store.mid, 0.1), inside: store.at(store.mid + 0.1, 0.44) }, [store])
   /** out of the stock room from his place in it (item 481): just inside its doorway, through it, before it in the aisle; none without it */
   const outOfStore = () => (storeWay ? [storeWay.inside.clone(), storeWay.mid.clone(), storeWay.out.clone()] : [])
   /** his way out into the side counter's aisle, across from his place */
-  const homeAisle = useMemo(() => c1.at.clone().addScaledVector(c1.along, home.clone().sub(c1.at).dot(c1.along) / c1.along.lengthSq()).addScaledVector(c1.lay, -AISLE), [home, c1])
+  // (from the stock room, across from the doorway a little toward the wall's end, as it was while his place was in that corner (item 852:
+  // across from his place now it'd be before the second fridge's door, in its swing))
+  const homeAisle = useMemo(() => {
+    const from = store ? store.at(store.mid - 0.25, 0) : home
+    return c1.at.clone().addScaledVector(c1.along, from.clone().sub(c1.at).dot(c1.along) / c1.along.lengthSq()).addScaledVector(c1.lay, -AISLE)
+  }, [home, c1, store])
   const st = useRef({ phase: 'idle' as 'idle' | 'take' | 'go' | 'work' | 'back', t: 0, chore: null as StockChore, path: [] as THREE.Vector3[], len: 0, d: 0,
     pos: home.clone(), yaw: 0, check: 0, done: false,
     /** (a fridge filled from behind, item 535) its hatch let go to close, and he waits by it till it's shut before he turns away */
@@ -200,7 +211,9 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       // its own badge over him)
       const slacking = activityOf(STAFF_IDLE.get(who.id)) === 'slack'
       const counting = !slacking && s.t % 14 > 9
-      const face = counting ? Math.atan2(c1.lay.x, c1.lay.z) : Math.atan2(-c1.lay.x, -c1.lay.z)
+      // (in the stock room (item 852): facing the second fridge's back, what's in it to be counted, bent over his clipboard as he stands;
+      // turned to the stock along the back wall, his clipboard was in the crates)
+      const face = storeWay || counting ? Math.atan2(c1.lay.x, c1.lay.z) : Math.atan2(-c1.lay.x, -c1.lay.z)
       s.yaw += Math.atan2(Math.sin(face - s.yaw), Math.cos(face - s.yaw)) * Math.min(1, dt * 4)
       if (g.current) { g.current.userData.lean = counting ? 0.18 : 0; g.current.userData.prep = undefined }
       if (s.check > 1) {

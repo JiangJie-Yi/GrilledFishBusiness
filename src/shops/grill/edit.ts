@@ -426,6 +426,8 @@ const RELAIDS: [string, string[]][] = [
   ['jgs-edit-relaid-50', ['supplies', 'storemat']],
   // (and back along the wall, out from it as the owner set it (item 1021, 「調整候，Reset」): dropped once more)
   ['jgs-edit-relaid-51', ['supplies']],
+  // (and into the stock room (item 852, the owner's 「移到倉庫去」): what was kept for it by the drinks fridges dropped once more)
+  ['jgs-edit-relaid-52', ['supplies']],
 ]
 const relaidDue = RELAIDS.filter(([k]) => { try { return !localStorage.getItem(k) } catch { return false } })
 const relaid = !relaidDue.length
@@ -576,7 +578,9 @@ export const BASES: Record<string, V3> = {
   // wall instead, its cartons into the men's toilet's door head (clips.mjs). The owner put it right by hand (item 1021, 「調整候，Reset」: X -0.4,
   // Z 0.4 in the panel, its own axes this parent's as it stands now (measured: this parent's +z took it along its own +Z)): back along the
   // wall, and 40 cm out from it)
-  supplies: [0.015, 0, 0.178 + 0.4],
+  // (all of that by the drinks fridges: moved into the stock room (item 852, the owner's 「移到倉庫去」), its place there worked out where it's
+  // drawn (DiningRoom's supplies), nothing more here)
+  supplies: [0, 0, 0],
   chochin: [0, 0.25, 0],
   chochin2: [0, 0.25, 0],
   // (then X -0.2, Z 0.16 as the owner set it in the panel's object axes (2026-11-15), taken into the parent's (turned 20.25°))

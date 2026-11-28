@@ -134,18 +134,20 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
   // (the pictures just past the staff's door hung a little further along, clear of its frame (the owner's: the scroll there was right up
   // against it); each one's piece keeps its name, so where it's been moved by hand still holds)
   const nudgeArt = (z: number) => (staffDoor !== undefined && z > staffDoor && z - staffDoor < 1.6 ? 0.42 : 0)
-  // (the supplies' place: the gap between the drinks fridges and the toilets' doorway on this wall; shrunk only if it's narrower than
-  // the stack, about 0.55 across)
+  // (the supplies' place (item 852, the owner's 「移到倉庫去」, its picture the stack by the drinks fridges): in the stock room behind this
+  // wall, in its near corner across from the doorway (the only floor there free: the goods along the back wall from the milk crates to the
+  // far corner, the fridges' restocking doors along this wall, the doorway's mat and the stocker's way in), its back to the back wall and its
+  // front, its labels, to the doorway, seen from the shop through it, as it stood in the shop. Turned so it's 0.444 wide along the room's
+  // end and 0.31 deep (its own back 1.5 cm behind its own middle, its front 32.5 cm before it), at 0.86 of its size to go between the room's
+  // end and the milk crates (0.40 there): 1.6 cm off the back wall and the room's end, 8 mm short of the crates, its front 0.87 in from the
+  // wall's face; on the room's mortar (its top 6.5 mm up). Stood square to the room first it was 0.444 deep, its labels to the crates 8 cm
+  // off, its front a step from the stocker's place and his way in (tests/e2e/_stock852.mjs: his clipboard in it as he stood by, his hand
+  // as he went by))
   const supplies = useMemo(() => {
-    if (door === undefined || !clear.length) return null
-    const g0 = door - WC_W - 0.12, g1 = door + WC_W + 0.12
-    const below = clear.filter((r) => r[1] <= g0), above = clear.filter((r) => r[0] >= g1)
-    const span = below.length ? [Math.max(...below.map((r) => r[1])), g0] : above.length ? [g1, Math.min(...above.map((r) => r[0]))] : null
-    if (!span || span[1] - span[0] < 0.35) return null
-    // (four centimetres' room either side, six: at four the toilet rolls on top touched the fridge's side (clips.mjs))
-    const w = span[1] - span[0] - 0.12
-    return { z: (span[0] + span[1]) / 2, k: Math.min(1, w / 0.56) }
-  }, [door, clear])
+    if (!store) return null
+    const k = 0.86
+    return { k, x: store.deep - 0.016 + 0.015 * k, z: store.room[0] + 0.016 + 0.222 * k }
+  }, [store])
   const frieze = useMemo(() => {
     if (!SEIGAIHA) return null
     const t = SEIGAIHA.clone()
@@ -258,9 +260,6 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
             <group position={[-0.003, 1.62, a.z + nudgeArt(a.z) + 0.68]} rotation-y={-Math.PI / 2}><Suspense fallback={null}><CatClock /></Suspense></group>
           </Movable>
         ))}
-        {/* (the supplies in the corner between the drinks fridges and the toilets' doorway) */}
-        {/* (stood a slot off the wall: the men's door, open, slides along behind them, not through them) */}
-        {supplies && <Movable id="supplies" label="衛生紙與清潔用品"><group position={[-0.13, 0, supplies.z]} rotation-y={-Math.PI / 2} scale={supplies.k}><CornerSupplies /></group></Movable>}
         {/* (the staff's door, where asked: up the stairs behind it, 員工專用) */}
         {staffDoor !== undefined && <Movable id="staffdoor" label="員工專用門"><group position={[0, 0, staffDoor]}><StaffDoor /></group></Movable>}
         {/* (just past its frame, the little wooden stand and the samurai helmet on it, facing into the room (the owner's, 2026-11-12)) */}
@@ -312,6 +311,9 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
       <group position-x={-far}>
         {/* (and the stock room, a wing of the house as the toilets' are (items 430, 431)) */}
         {store && <StoreRoom {...store} />}
+        {/* (the supplies in the stock room's near corner (item 852), their front to its doorway: they stood in the shop between the drinks
+            fridges and the toilets' doorway; with the stock room, not the wall, so they're there still from behind) */}
+        {supplies && <Movable id="supplies" label="衛生紙與清潔用品"><group position={[supplies.x, 0.007, supplies.z]} rotation-y={-Math.PI / 2} scale={supplies.k}><CornerSupplies /></group></Movable>}
         {/* the toilets, the men's and the women's, side by side */}
         {/* (their doors and frames, shut, stand in edit mode's way as the wall does: not chosen through) */}
         <EditBlock>
