@@ -5,6 +5,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { StaticBatch } from '@/scene/render/StaticBatch'
+import { RegionAtlas } from '@/scene/render/RegionAtlas'
 import { inkModel } from '@/scene/render/inkHull'
 import { tick } from '@/scene/kit/speed'
 import { FloorPiece } from '@/scene/props/FloorPiece'
@@ -144,7 +145,13 @@ function CookTableImpl({ floor = true }: { floor?: boolean }) {
   return (
     <>
       {/* (set back under the top on their outer faces only: where they meet, they run into each other, no gap) */}
-      {COOK_TABLE_PARTS.map((p, i) => <CookTableBox key={i} lay={[p[0], p[1]]} along={[p[2], p[3]]} inset={p[4]} />)}
+      {/* (the body's marble and the top's keyaki on one atlas (items 574, 850, the owner's region 料理台): one draw where they were two;
+          only these, which never move, under it) */}
+      <group>
+        {COOK_TABLE_PARTS.map((p, i) => <CookTableBox key={i} lay={[p[0], p[1]]} along={[p[2], p[3]]} inset={p[4]} />)}
+        <CookTableTop />
+        <RegionAtlas name="cook" all />
+      </group>
       <RecessShade />
       <CubbyFrame />
       {/* (the third cook's fire irons, leant by his bay at its right-hand side, against the crate) */}
@@ -163,7 +170,6 @@ function CookTableImpl({ floor = true }: { floor?: boolean }) {
         const at = new THREE.Vector3().addScaledVector(ALONG, (al[0] + al[1]) / 2).addScaledVector(LAY, (CUBBY.lay[0] + COOK_TABLE.lay[1] - 0.06) / 2)
         return <group key={which} position={[at.x, CUBBY_FLOOR_Y, at.z]} rotation-y={Math.atan2(-ALONG.z, ALONG.x)}><CubbyStock which={which} /></group>
       })}
-      <CookTableTop />
       {/* (the same boards as the customers', laid the same way; with the shop open and the room drawn, its one floor
           runs under the kitchen too) */}
       {floor && (

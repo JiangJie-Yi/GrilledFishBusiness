@@ -218,11 +218,11 @@ function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
             gap between it and the door */}
         {/* (a hair wider, deeper and taller than the base it stands against, so its faces don't lie in the base's own planes and z-fight) */}
         <mesh position={[-end * 0.022, (BAR_TOP - 0.06) / 2 + 0.002, 0]} castShadow>
-          <primitive object={gateGeo(0.056, BAR_TOP - 0.056, BAR_BASE_Z[1] - BAR_BASE_Z[0] + 0.036, 0.01)} attach="geometry" />
-          <meshToonMaterial color="#d8b88a" map={GATE_WOOD.up} />
+          <primitive object={gateGeo(0.056, BAR_TOP - 0.056, BAR_BASE_Z[1] - BAR_BASE_Z[0] + 0.036, 0.01, true)} attach="geometry" />
+          <meshToonMaterial color="#d8b88a" map={TRAY_WOOD} />
         </mesh>
         <mesh position={[-end * 0.022, (BAR_TOP - 0.06) / 2 + 0.002, 0]} scale={[1.12, 1.01, 1.03]}>
-          <primitive object={gateGeo(0.056, BAR_TOP - 0.056, BAR_BASE_Z[1] - BAR_BASE_Z[0] + 0.036, 0.01)} attach="geometry" />
+          <primitive object={gateGeo(0.056, BAR_TOP - 0.056, BAR_BASE_Z[1] - BAR_BASE_Z[0] + 0.036, 0.01, true)} attach="geometry" />
           <meshBasicMaterial color="#3b2a20" side={THREE.BackSide} />
         </mesh>
       </group>
@@ -235,27 +235,42 @@ const HINGE_GEO = {
   plate: new THREE.BoxGeometry(0.036, 0.07, 0.004),
   screw: new THREE.CylinderGeometry(0.004, 0.004, 0.003, 8),
 }
-/** rounded boxes for the gate's parts, made once per size */
+/**
+ * The bar's wood on the gate, its grain turned to run up (the stiles, the panel) or across (the rails, the cap): the tray's own picture
+ * (TRAY_WOOD), the turn and the scale written into each part's UVs (items 574, 850, the owner's region 吧台). They were two copies of the
+ * picture set to turn and scale it so (a 1024 square each to the GPU again, ~11 MB, and two more looks to draw apart): the same UVs as those
+ * copies' settings gave (a tile 1 / 0.35 across, about the picture's middle, a quarter turn for `up`), less the tray picture's own tiling.
+ */
+const GATE_TILE = 0.35
+const GATE_GRAIN = (() => {
+  const of = (up: boolean) => {
+    const copy = new THREE.Matrix3().setUvTransform(0, 0, GATE_TILE, GATE_TILE, up ? Math.PI / 2 : 0, 0.5, 0.5)
+    if (!TRAY_WOOD) return copy
+    TRAY_WOOD.updateMatrix()
+    return TRAY_WOOD.matrix.clone().invert().multiply(copy)
+  }
+  return { up: of(true), across: of(false) }
+})()
+/** a shape's UVs given the gate's grain, `up` or across */
+function grained<G extends THREE.BufferGeometry>(g: G, up: boolean): G {
+  const uv = g.attributes.uv as THREE.BufferAttribute, v = new THREE.Vector2(), m = up ? GATE_GRAIN.up : GATE_GRAIN.across
+  for (let i = 0; i < uv.count; i++) { v.fromBufferAttribute(uv, i).applyMatrix3(m); uv.setXY(i, v.x, v.y) }
+  return g
+}
+/** rounded boxes for the gate's parts, made once per size and grain */
 const GATE_GEO = new Map<string, THREE.BufferGeometry>()
-function gateGeo(w: number, h: number, d: number, r: number) {
-  const k = [w, h, d, r].map((v) => v.toFixed(3)).join()
-  if (!GATE_GEO.has(k)) GATE_GEO.set(k, new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.2, h / 2.2, d / 2.2)))
+function gateGeo(w: number, h: number, d: number, r: number, up: boolean) {
+  const k = [w, h, d, r].map((v) => v.toFixed(3)).join() + (up ? 'u' : 'a')
+  if (!GATE_GEO.has(k)) GATE_GEO.set(k, grained(new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.2, h / 2.2, d / 2.2)), up))
   return GATE_GEO.get(k)!
 }
-/** the bar's wood for the gate, its grain turned to run up (the stiles, the panel) or across (the rails, the cap) */
-const GATE_WOOD = (() => {
-  const turn = (up: boolean) => {
-    if (!TRAY_WOOD) return null
-    const t = TRAY_WOOD.clone()
-    t.wrapS = t.wrapT = THREE.RepeatWrapping
-    t.center.set(0.5, 0.5)
-    t.rotation = up ? Math.PI / 2 : 0
-    t.repeat.set(0.35, 0.35)
-    t.needsUpdate = true
-    return t
-  }
-  return { up: turn(true), across: turn(false) }
-})()
+/** the panels' boards, made once per size, their grain up */
+const PANEL_GEO = new Map<string, THREE.BufferGeometry>()
+function panelGeo(w: number, h: number, d: number) {
+  const k = [w, h, d].map((v) => v.toFixed(3)).join()
+  if (!PANEL_GEO.has(k)) PANEL_GEO.set(k, grained(new THREE.BoxGeometry(w, h, d), true))
+  return PANEL_GEO.get(k)!
+}
 /** the gate's door: a frame of stiles and rails, rounded, and a panel of planks set back in it, both sides alike */
 function GateLeaf({ w, h, y }: { w: number; h: number; y: number }) {
   const S = 0.07, T = 0.075
@@ -269,11 +284,11 @@ function GateLeaf({ w, h, y }: { w: number; h: number; y: number }) {
       {parts.map((pt, i) => (
         <group key={i} position={pt.at}>
           <mesh castShadow>
-            <primitive object={gateGeo(...pt.size, 0.012)} attach="geometry" />
-            <meshToonMaterial color="#e8cfa6" map={pt.up ? GATE_WOOD.up : GATE_WOOD.across} />
+            <primitive object={gateGeo(...pt.size, 0.012, pt.up)} attach="geometry" />
+            <meshToonMaterial color="#e8cfa6" map={TRAY_WOOD} />
           </mesh>
           <mesh scale={[1 + 0.008 / pt.size[0], 1 + 0.008 / pt.size[1], 1.15]}>
-            <primitive object={gateGeo(...pt.size, 0.012)} attach="geometry" />
+            <primitive object={gateGeo(...pt.size, 0.012, pt.up)} attach="geometry" />
             <meshBasicMaterial color="#3b2a20" side={THREE.BackSide} />
           </mesh>
         </group>
@@ -282,8 +297,8 @@ function GateLeaf({ w, h, y }: { w: number; h: number; y: number }) {
       {[[S, h * 0.52 - S / 2], [h * 0.52 + S / 2, h - S]].map(([a, b], i) => (
         <group key={i} position-y={(a + b) / 2}>
           <mesh>
-            <boxGeometry args={[w - 2 * S, b - a, T * 0.4]} />
-            <meshToonMaterial color="#d2b48a" map={GATE_WOOD.up} />
+            <primitive object={panelGeo(w - 2 * S, b - a, T * 0.4)} attach="geometry" />
+            <meshToonMaterial color="#d2b48a" map={TRAY_WOOD} />
           </mesh>
           {[-1, 0, 1].map((k) => [1, -1].map((sd) => (
             <mesh key={`${k}${sd}`} position={[k * (w - 2 * S) / 4, 0, sd * T * 0.21]} rotation-y={sd > 0 ? 0 : Math.PI}>

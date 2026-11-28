@@ -3,6 +3,7 @@ import { memo, Suspense, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { StaticBatch } from '@/scene/render/StaticBatch'
+import { RegionAtlas } from '@/scene/render/RegionAtlas'
 import { GENKAN, fridgesOf, farOf, storeOf, STORE, FRIDGE, WC_W, WC_ROOM, WALL_OUT, lampsAlong, RICE_MAT, type Counter } from './bar'
 import { EditBlock, Movable } from '@/shops/grill/editor/Movable'
 import { CatClock } from '@/shops/grill/decor/CatClock'
@@ -174,7 +175,10 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
             out at the door (scene/pickable's blocksEdit); the pieces on it are still their own) */}
         <EditBlock>
         {/* (all of it standing still: drawn merged, a few meshes for the whole wall) */}
-        <StaticBatch plain key={`${from}|${to}|${door}|${!!altar}|${spans.length}`}>
+        {/* (its pictures, the plaster's, the wainscot's boards' and the frieze's, on one atlas (items 574, 850, the owner's region 牆面): one
+            draw where they were three; the two made again together) */}
+        <group key={`${from}|${to}|${door}|${!!altar}|${spans.length}`}>
+        <StaticBatch plain>
         {/* the plaster over the wainscot, open where the toilets' doors are (a strip between them, and over them) */}
         {/* (the wall's thickness: a slab behind it, the base's dark wood, full height, over the toilets' doorways only above them) */}
         {/* (down through the base's own thickness too, which stops at the room's outline, short of the wall's) */}
@@ -233,6 +237,8 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
         </mesh>
         <Box size={[0.03, 0.025, l]} color="#3a2416" position={[-0.01, WALL_H - 0.31, mid]} />
         </StaticBatch>
+        <RegionAtlas name="wall" />
+        </group>
         {/* (everything below is its own piece in a batch of its own, so each can be moved by hand when the shop's shut: key G) */}
         {art.filter((a) => !a.bare).map((a) => (
           <Movable key={a.z} id={`art${from.toFixed(1)}_${a.z.toFixed(2)}`} label={a.round ? '圓窗' : `${a.scroll ? '掛軸' : '畫'}（${ART_ZH[a.scroll ?? a.print]}）`}><StaticBatch plain>

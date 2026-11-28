@@ -49,14 +49,10 @@ function barTopShape(grow: number) {
 const BAR_TOP_ROUND = 0.02
 const BAR_TOP_OUT = 0.028
 const BAR_CORNER_R = 0.12
-const BAR_WOOD = (() => {
-  if (!TRAY_WOOD) return null
-  const t = TRAY_WOOD.clone()
-  t.wrapS = t.wrapT = THREE.RepeatWrapping
-  t.repeat.set(1 / 1.6, 1 / 1.6)
-  t.needsUpdate = true
-  return t
-})()
+// (the tray's own picture, tiled as it is (every 1.6 both ways), not a copy of it (items 574, 850, the owner's region 吧台): a copy tiled
+// the same way was another picture to the GPU (a 1024 square again, ~5.6 MB with its mips) and another look to the room's merge, a draw of
+// its own in each stretch of the bar)
+const BAR_WOOD = TRAY_WOOD
 export function BarTop() {
   const geo = useMemo(() => barTopShape(0), [])
   const ink = useMemo(() => barTopShape(0.01), [])
