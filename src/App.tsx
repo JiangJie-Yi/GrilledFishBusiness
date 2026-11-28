@@ -465,6 +465,7 @@ export default function App() {
     // (nobody clocked in yet: each from when they're in at their place (game/shopState's ON_DUTY, item 336), their eight hours from then)
     ON_DUTY.in.clear()
     ON_DUTY.out.clear()
+    ON_DUTY.coming.clear()
     // (the rent, a day at a time, for every day since it was last paid, this one's too (game/costs, item 210): a day shut is paid for as well)
     {
       const due = rentDue(rentPaid.current, getClock().day)

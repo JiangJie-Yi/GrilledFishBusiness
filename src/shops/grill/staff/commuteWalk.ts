@@ -4,7 +4,7 @@
 // GuestBar3D's servers and stock keeper) steps its own along in its own frame; where they all are in the world is kept here, to keep apart.
 import * as THREE from 'three'
 import { FADE_S, NOD_S, yieldTo } from '@/game/staff/commute'
-import { clockIn, clockOut, STAFF_TALK, SWITCH_SPOT } from '@/game/world/shopState'
+import { clockIn, clockOut, comingIn, STAFF_TALK, SWITCH_SPOT } from '@/game/world/shopState'
 import { minutesNow } from '@/ui/kit/clockStore'
 import { getLights, pressLightSwitch } from '@/scene/render/lightsStore'
 import { LIGHTS_ON } from '@/data/commuteLines'
@@ -40,6 +40,8 @@ export type Trip = {
 
 const lengthOf = (w: THREE.Vector3[]) => w.reduce((s, p, i) => (i ? s + p.distanceTo(w[i - 1]) : 0), 0)
 export function makeTrip(id: string, dir: 'out' | 'in', way: THREE.Vector3[], wait: number, pace: number): Trip {
+  // (item 1026: on their way in to work, so on duty for the pointer)
+  if (dir === 'in') comingIn(id)
   return { id, dir, way, len: lengthOf(way), d: 0, t: 0, wait, pace, nod: 0, done: false, last: null }
 }
 /** a point and the way's direction so far along it */
