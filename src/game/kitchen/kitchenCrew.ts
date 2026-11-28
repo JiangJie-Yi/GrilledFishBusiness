@@ -39,19 +39,42 @@ export const sakeOverdue = (waits: number[]) => waits.some((m) => m >= SAKE_FIRS
  * Tester window's 874 saw two wait from 04:37 to the close, the servers clearing and washing, him idle); what's plated, then the bowls at
  * the counter, once they've waited
  * HELPER_AFTER with the servers all busy; a tokkuri poured and waiting as long; then, with the third cook swamped (HELP_AFTER), a tokkuri
- * poured, and the bowls filled (item 1005: the sake before the bowls, a pour's a few seconds; last, it was poured 2 times in three days) */
+ * poured, and the bowls filled (item 1005: the sake before the bowls, a pour's a few seconds; last, it was poured 2 times in three days).
+ * (item 1029, the Tester window's 883) the takeaway first still (its customer stood in the genkan for it); the rest by how far past its own
+ * wait each has gone (the game's minutes), the furthest first, those as far in the order above: last of all, the bowls to fill were never
+ * come to. Him out with the food and the boxes 43 to 51% of the evening, of the rice and soup's 35 to 59 minutes' wait for someone to fill
+ * them, 80 to 90% of what was past HELP_AFTER was them ready to fill, the servers busy and him out: what's plated a server takes in the end,
+ * the bowls no one but the third cook, at the stove for twenty minutes at a time */
 export function helperJobs(s: { free: boolean; serversBusy: boolean; foodWait: number; bowlsWait: number; swampedBowls: boolean; swampedSake: boolean
   /** how long the oldest tokkuri poured and waiting at the station has been asked for (-1: none) */
   pouredWait: number
   /** (item 1004) how long the oldest takeaway packed, its customer waiting, has waited (-1: none he can take) */
-  boxWait?: number }) {
-  const jobs: ('box' | 'food' | 'bowls' | 'fill' | 'pour' | 'tokkuri')[] = []
+  boxWait?: number
+  /** (item 1029) with the third cook swamped, how long the oldest customer's bowls and the oldest tokkuri have been asked for (the game's
+   * minutes; none given: just come to HELP_AFTER) */
+  fillWait?: number; pourWait?: number }) {
+  type Job = 'box' | 'food' | 'bowls' | 'fill' | 'pour' | 'tokkuri'
+  const jobs: Job[] = []
   if (!s.free) return jobs
   if (s.serversBusy && (s.boxWait ?? -1) >= HELPER_AFTER) jobs.push('box')
-  if (s.serversBusy && s.foodWait >= HELPER_AFTER) jobs.push('food')
-  if (s.serversBusy && s.bowlsWait >= HELPER_AFTER) jobs.push('bowls')
-  if (s.serversBusy && s.pouredWait >= HELP_AFTER) jobs.push('tokkuri')
-  if (s.swampedSake) jobs.push('pour')
-  if (s.swampedBowls) jobs.push('fill')
+  const rest: [Job, number][] = []
+  if (s.serversBusy && s.foodWait >= HELPER_AFTER) rest.push(['food', s.foodWait - HELPER_AFTER])
+  if (s.serversBusy && s.bowlsWait >= HELPER_AFTER) rest.push(['bowls', s.bowlsWait - HELPER_AFTER])
+  if (s.serversBusy && s.pouredWait >= HELP_AFTER) rest.push(['tokkuri', s.pouredWait - HELP_AFTER])
+  if (s.swampedSake) rest.push(['pour', Math.max(0, (s.pourWait ?? HELP_AFTER) - HELP_AFTER)])
+  if (s.swampedBowls) rest.push(['fill', Math.max(0, (s.fillWait ?? HELP_AFTER) - HELP_AFTER)])
+  // (stable: as far past, as they were)
+  rest.sort((a, b) => b[1] - a[1])
+  for (const [j] of rest) jobs.push(j)
   return jobs
 }
+
+/** (item 1029, the Tester window's 883) how many customers' bowls the third cook fills in a go: one set down at the serving counter and
+ * another's waiting that can be filled, straight back from the counter to the cooker or the pot for it (of a bowl's six minutes most was his
+ * walk, home between them, and back at his place what he took next was as often a dish at the stove for twenty) */
+export const BOWL_RUN = 3
+/** whether he goes on from the counter to the next customer's bowls: fewer than BOWL_RUN filled this go; nothing more pressing (the fire's
+ * call, a dish at its end, the plating place running low, a tokkuri overdue: `pressing`); another's that can be filled now (`fillable`: the
+ * rice cooked or the soup hot, a clean bowl); a row free at the counter for them (`row`) */
+export const bowlRunGoes = (done: number, s: { pressing: boolean; fillable: boolean; row: boolean }) =>
+  done < BOWL_RUN && !s.pressing && s.fillable && s.row

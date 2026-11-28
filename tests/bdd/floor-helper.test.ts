@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { HELP_AFTER, HELPER_AFTER, SAKE_FIRST, helperJobs, helperOf, sakeOverdue } from '@/game/kitchen/kitchenCrew'
+import { BOWL_RUN, HELP_AFTER, HELPER_AFTER, SAKE_FIRST, bowlRunGoes, helperJobs, helperOf, sakeOverdue } from '@/game/kitchen/kitchenCrew'
 
 const HOUSE = { id: 'house-chef', role: 'chef' }
 const calm = { free: true, serversBusy: true, foodWait: -1, bowlsWait: -1, swampedBowls: false, swampedSake: false, pouredWait: -1 }
@@ -57,5 +57,30 @@ feature('清酒不再排在最後（第 1005 項，Tester 第 874 列：三天�
       w.s = { ...calm, pouredWait: HELP_AFTER, swampedBowls: true, swampedSake: true }
     })
     then('先端倒好的那壺，再倒下一壺，最後盛飯湯', (w) => { expect(helperJobs(w.s)).toEqual(['tokkuri', 'pour', 'fill']) })
+  })
+})
+feature('飯湯等很久時先有人盛（第 1029 項，Tester 第 883 列：等人開始盛 35～59 分，碗是夠的，是沒人有空）', () => {
+  scenario('飯湯等得比菜久：二廚先盛飯湯，再端菜', ({ given, when, then }) => {
+    given('兩位外場都在忙，三廚忙不過來', (w) => { w.s = { ...calm, swampedBowls: true } })
+    when(`一盤菜剛在出餐口等滿 ${HELPER_AFTER} 分，飯湯已經等了 ${HELP_AFTER + 20} 分`, (w) => { w.s.foodWait = HELPER_AFTER; w.s.fillWait = HELP_AFTER + 20 })
+    then('先盛飯湯（菜外場遲早會端，飯湯沒有別人盛）', (w) => { expect(helperJobs(w.s)).toEqual(['fill', 'food']) })
+  })
+  scenario('菜等得比飯湯久：照舊先端菜', ({ given, then }) => {
+    given(`菜等了 ${HELPER_AFTER + 20} 分，飯湯等了 ${HELP_AFTER + 5} 分`, (w) => { w.s = { ...calm, swampedBowls: true, foodWait: HELPER_AFTER + 20, fillWait: HELP_AFTER + 5 } })
+    then('先端菜', (w) => { expect(helperJobs(w.s)).toEqual(['food', 'fill']) })
+  })
+  scenario('做好的外帶照舊第一（客人站在玄關等）', ({ given, then }) => {
+    given('外帶做好等滿了，飯湯等很久了', (w) => { w.s = { ...calm, boxWait: HELPER_AFTER, swampedBowls: true, fillWait: HELP_AFTER + 40 } })
+    then('二廚先拿外帶', (w) => { expect(helperJobs(w.s)[0]).toBe('box') })
+  })
+  scenario(`三廚盛完一位，還有人等飯湯：直接回電鍋盛下一位，一趟最多 ${BOWL_RUN} 位`, ({ given, then, and, but }) => {
+    given('碗放上出菜口，還有人的飯湯盛得了，出菜口有空位，沒有更急的事', (w) => { w.s = { pressing: false, fillable: true, row: true } })
+    then('接著盛下一位，不先回位子', (w) => { expect(bowlRunGoes(1, w.s)).toBe(true) })
+    and(`盛滿 ${BOWL_RUN} 位就回去看別的事`, (w) => { expect(bowlRunGoes(BOWL_RUN, w.s)).toBe(false) })
+    but('爐火要炭、盤子快沒了、廚房菜到時間、清酒等太久：先回去做那件', (w) => { expect(bowlRunGoes(1, { ...w.s, pressing: true })).toBe(false) })
+    and('飯還在煮、沒有乾淨的碗，或出菜口沒有空位：回位子', (w) => {
+      expect(bowlRunGoes(1, { ...w.s, fillable: false })).toBe(false)
+      expect(bowlRunGoes(1, { ...w.s, row: false })).toBe(false)
+    })
   })
 })
