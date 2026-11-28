@@ -338,6 +338,8 @@ PIECES_EN['圓窗'] = 'Round window'
  * scene, for the map of the ways to say what a way goes through: the skewer buckets by the cook table */
 PIECES_JA['草蓆'] = 'ござ'
 PIECES_EN['草蓆'] = 'Rush mat'
+PIECES_JA['子母回收車'] = 'リサイクルカート'
+PIECES_EN['子母回收車'] = 'Recycling cart'
 export const NAMED_PIECES: Record<string, string> = { 'skewer-tray': '回收燒烤串木桶', 'skewer-holder': '燒烤串木桶' }
 PIECES_JA['回收燒烤串木桶'] = '使用済み焼き串の木桶'
 PIECES_JA['燒烤串木桶'] = '焼き串の木桶'
