@@ -32,11 +32,14 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
  * they're out of the door or up the stair at its shutting (`out`). App pays each by it (game/hours' crewPay) and begins it afresh as the
  * shop opens
  */
-export const ON_DUTY = keep(import.meta.hot, 'ON_DUTY', { in: new Map<string, number>(), out: new Set<string>() })
+export const ON_DUTY = keep(import.meta.hot, 'ON_DUTY', { in: new Map<string, number>(), out: new Set<string>(), coming: new Set<string>() })
 /** in at their place (the first time since the opening counts) */
-export const clockIn = (id: string, at: number) => { if (!ON_DUTY.in.has(id)) ON_DUTY.in.set(id, at) }
+export const clockIn = (id: string, at: number) => { if (!ON_DUTY.in.has(id)) ON_DUTY.in.set(id, at); ON_DUTY.coming.delete(id) }
 /** gone home */
-export const clockOut = (id: string) => { ON_DUTY.out.add(id) }
+export const clockOut = (id: string) => { ON_DUTY.out.add(id); ON_DUTY.coming.delete(id) }
+/** (item 1026, the Tester window's 878) on their way in to work (their walk in begun, commuteWalk's makeTrip): as good as on duty for what
+ * the pointer says over them (StaffFigure's staffHint), not 「下班了」 for the moment between the door and their place */
+export const comingIn = (id: string) => { if (!ON_DUTY.in.has(id)) ON_DUTY.coming.add(id) }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __onDuty: ON_DUTY })
 /** the staff worn out just now (data/staff's isTired, App keeps it): at half pace in the 3D, a badge beside them */
 export const STAFF_TIRED = keep(import.meta.hot, 'STAFF_TIRED', new Set<string>())
