@@ -111,12 +111,21 @@ const BED_DRY = new THREE.Color('#ffffff'), BED_WET = new THREE.Color('#9d9993')
  * a faint cool sheen over the wet stones, the dark of their wet the most of it (item 959's first, the tap's pale blue at 0.42, lay over
  * them as a sheet of frosted plastic) */
 const waterMat = (c: string) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })
-const WATER_MAT = waterMat('#a9c8d6'), GLINT_MAT = waterMat('#f4fbff')
+const WATER_MAT = waterMat('#a9c8d6')
+/** a glint's picture: bright in its middle, gone by its edges (stretched along the water to a soft streak); added to what's under it, as the
+ * rain's splashes at the door are (item 959's first, a flat white bar painted over the water) */
+const GLINT_TEX = signTexture(32, 32, (g) => {
+  const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16)
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)')
+  g.clearRect(0, 0, 32, 32); g.fillStyle = gr; g.fillRect(0, 0, 32, 32)
+})
+const GLINT_MAT = new THREE.MeshBasicMaterial({ color: '#f4fbff', map: GLINT_TEX, transparent: true, opacity: 0, depthWrite: false, toneMapped: false,
+  blending: THREE.AdditiveBlending })
 const WATER_DAY = new THREE.Color('#a9c8d6'), GLINT_DAY = new THREE.Color('#f4fbff')
 /** the water's light by the sky: the day's, the dusk's and dawn's, the night's (the lantern at the back's door far off) */
 const WATER_LIGHT: Record<string, number> = { day: 1, dawn: 0.7, dusk: 0.6, night: 0.3 }
 /** the glints: so many on it at once, each a short streak (1 x 1 here, set to its length and width as it runs) */
-const GLINTS = 6
+const GLINTS = 8
 const GLINT_GEO = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
 // (their programs made with the scene as it loads (rule 7: nothing compiled in the hours): a copy of each, never shown)
 {
@@ -181,12 +190,12 @@ export const ShopGutter = memo(function ShopGutter({ a, b, z, capA, capB }: { a:
         for (let i = 0; i < GLINTS; i++) {
           const p = (t * speed / Math.abs(run) + i / GLINTS) % 1
           at.position.set(from + run * p, geo.yw + 0.0006, z - 0.05 - 0.1 * ((i * 0.618) % 1))
-          at.scale.set(0.06 + 0.06 * ((i * 0.37) % 1), 1, 0.012)
+          at.scale.set(0.05 + 0.05 * ((i * 0.37) % 1), 1, 0.009)
           at.updateMatrix()
           gm.setMatrixAt(i, at.matrix)
         }
         gm.instanceMatrix.needsUpdate = true
-        GLINT_MAT.opacity = Math.min(0.8, 0.3 + f * 0.5)
+        GLINT_MAT.opacity = Math.min(0.6, 0.25 + f * 0.4)
       }
     }
   })
