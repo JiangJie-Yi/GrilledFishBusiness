@@ -408,7 +408,10 @@ def bits():
     add("WcOtohime", rbox("OtoBody", (0.095, 0.13, 0.035), (0, 0, 0.0175), 0.012, 4), "OtoBody", M["oto"])
     # (the sensor and its ring 20 round, the ring's tube four (item 731): 32 round by six it was 384 triangles for a ring 4.6 cm across, the
     # low-poly rule's 24 over; at 20 the circle is 0.3 mm off at most, the ring lit flat in the game)
-    add("WcOtohime", cyl(0.02, 0.006, (0.0, 0.022, 0.036), FRONT, 20), "OtoSensor", M["panel"])
+    # (its face shaded flat (item 901): smooth with its side, its ladder's end triangles caught the light in spots)
+    sensor = cyl(0.02, 0.006, (0.0, 0.022, 0.036), FRONT, 20)
+    add("WcOtohime", sensor, "OtoSensor", M["panel"])
+    flat_ends(sensor)
     for k in range(5):
         a = math.pi / 2 + k * 2 * math.pi / 5
         add("WcOtohime", cyl(0.0065, 0.003, (0.03 + 0.008 * math.cos(a), -0.002 + 0.008 * math.sin(a), 0.0355), FRONT, 12), f"OtoPetal{k}", M["sakura"])
@@ -426,9 +429,14 @@ def bits():
     add("WcHolder", cyl(0.006, 0.15, (0, 0.0, 0.065), (0, math.pi / 2, 0), 12), "HolBar", M["brass"])
     node("WcRoll")
     # (24 round (item 731, 32 before): its corners at every 15 degrees from straight up, where the game's end discs (Restroom's ROLL_END) put theirs)
-    add("WcRoll", cyl(1.0, 0.105, (0, 0, 0), (0, math.pi / 2, 0), 24), "Roll", M["paper"])
+    # (the roll's and its core's ends shaded flat (item 901), as the sensor's face)
+    roll = cyl(1.0, 0.105, (0, 0, 0), (0, math.pi / 2, 0), 24)
+    add("WcRoll", roll, "Roll", M["paper"])
+    flat_ends(roll)
     node("WcCore")
-    add("WcCore", cyl(0.021, 0.107, (0, 0, 0), (0, math.pi / 2, 0), 20), "Core", M["core"])
+    core = cyl(0.021, 0.107, (0, 0, 0), (0, math.pi / 2, 0), 20)
+    add("WcCore", core, "Core", M["core"])
+    flat_ends(core)
     node("WcFold")
     bm = bmesh.new()
     vs = [bm.verts.new(P(*q)) for q in ((-0.035, 0.0, 0.0), (0.035, 0.0, 0.0), (0.0, -0.032, 0.004))]
@@ -443,6 +451,7 @@ def bits():
     node("WcBrushPot")
     pot = lathe_oval("BrushPot", [(0.0, 0.0), (0.05, 0.0), (0.056, 0.01), (0.05, 0.16), (0.054, 0.17), (0.046, 0.17), (0.04, 0.03), (0.0, 0.03)], 1, 1, 20, 0, 0)
     add("WcBrushPot", pot, "BrushPot", M["pot"])
+    flat_ends(pot)
     node("WcBrush")
     # (two steps a span (item 901): straight but for a lean at its top, it was twenty steps along, 400 triangles)
     add("WcBrush", tube("BrushHandle", [(0.0, 0.05, 0.0), (0.0, 0.2, 0.0), (0.004, 0.33, 0.0)], 0.007, ru=2), "BrushHandle", M["pot"])
