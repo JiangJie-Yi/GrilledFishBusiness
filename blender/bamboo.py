@@ -16,6 +16,10 @@ average, 2.5 now), leaning a touch the door's way as they rise to stay clear of 
 out away from the door and the building, to the street (OUT), near level, the twigs and the leaves on them hanging (a culm's top tuft too);
 its shadow the game's (BarFurnish's DoorBambooModel casts).
 
+Item 1019 (the owner's 「門口竹，展開的方式不自然」): its branches as bamboo's grow, a node's on one side of the culm and the next's on the
+other, rising and arching over, their leaves in fans out from their ends a little below level (they hung in rows down one side, a
+curtain); each tried round the culm for where most of its leaves are clear of the lantern and the way in.
+
 Run:
     blender -b --factory-startup --python blender/bamboo.py -- <project path> [preview.png]
 """
@@ -269,8 +273,9 @@ def door_bamboo():
     leaf_uv = leaf_bm.loops.layers.uv.new()
     n_leaves = [0]
 
-    def leaf_at(at, d0, L, twist, k):
-        """a leaf card from `at` along `d0` (this frame), L long, drooping toward its tip; False (and nothing made) if any of it isn't clear"""
+    def leaf_at(at, d0, L, twist, k, dry=False):
+        """a leaf card from `at` along `d0` (this frame), L long, drooping toward its tip; False (and nothing made) if any of it isn't clear
+        (`dry`: only whether it would be)"""
         side = d0.cross(Vector((0, 1, 0)))
         if side.length < 1e-4:
             side = Vector((1, 0, 0))
@@ -284,6 +289,8 @@ def door_bamboo():
             pts.append((c_ - side * Wd / 2, c_ + side * Wd / 2))
         if not all(clear(q) for pr in pts for q in pr):
             return False
+        if dry:
+            return True
         rows = [(leaf_bm.verts.new(Vector(P(*a))), leaf_bm.verts.new(Vector(P(*b)))) for a, b in pts]
         for r_ in range(2):
             f = leaf_bm.faces.new((rows[r_][0], rows[r_ + 1][0], rows[r_ + 1][1], rows[r_][1]))
@@ -314,62 +321,76 @@ def door_bamboo():
             last = i == len(nodes) - 2
             o = tube(f"BambooCulm{k}_{i}", [pt(ta), pt(tb)], [ra, rb * (0.45 if last else 0.95)], 6, [0.0, 1.0], cap_bottom=True, cap_top=last)
             fin(o, f"BambooCulm{k}_{i}", M["culm"], parts)
-        # (two branches off each node in its upper part, about opposite, round the culm by turns, rising out; a twig on from each one's tip
-        # with its leaves along it, left and right by turns, one at its end, and a short side twig of three off its middle; a branch that
-        # can't keep its leaves clear tried the next way round, or left off)
-        for i, tn in enumerate([n for n in nodes[1:-1] for _ in (0, 1)], start=2):
-            if tn < 0.36:
+        # (item 1019, the owner's 「門口竹，展開的方式不自然」 after item 849: every branch went out the same near-level way to the street, its
+        # twig bent hard down (0.85 down to a unit out) and its five to seven leaves hung off it nearly straight down, left and right by turns
+        # along it: a curtain of leaves in rows down one side. As bamboo grows: a node's branches come out on one side of the culm and the next
+        # node's on the other, by turns, a little further round each time; they rise and arch over toward their ends under their leaves; the
+        # leaves in fans of four to six at a branch's end and two pairs along it, each out from it and only a little below level (10 to
+        # 35 degrees); the branches longest a third of the way up the leafy part and shorter toward the top, so the crown tapers to the nodding
+        # tops. Out to the street as item 737 asked (OUT), the lantern and the way in kept clear as before: each branch tries its side's way
+        # round first (35 to 50 degrees up, its length), then further round, lower and shorter, and is made where most of its leaves are clear)
+        side = 1 if k % 2 else -1
+        for i, tn in enumerate(nodes[1:-1], start=1):
+            if tn < 0.38:
                 continue
             base = pt(tn)
-            for attempt in range(5):
-                # (out, item 737: within some 75 degrees of OUT either side by turns, each try a little further round; near level, rising
-                # only a little off the node, where they rose at 30 degrees all round)
-                spread = (0.25 + 0.95 * ((i * 0.618 + k * 0.37) % 1.0)) * (1 if (i + k) % 2 else -1)
-                ang = OUT + spread + (attempt * 0.35 if spread > 0 else -attempt * 0.35)
-                dirv = Vector((math.cos(ang), 0.18, math.sin(ang))).normalized()
-                blen = 0.13 + 0.08 * rng.random()
-                tip = base + dirv * blen
-                # (the twig on from it bending down, hanging (it rose a little before))
-                tw_dir = (dirv + Vector((0, -0.85, 0))).normalized()
-                tw_len = 0.09 + 0.05 * rng.random()
-                tw_tip = tip + tw_dir * tw_len
-                if not (clear(tip) and clear(tw_tip) and clear((base + tip) / 2)):
+            side = -side
+            u = (tn - 0.38) / 0.62
+            for b_ in range(2 if tn > 0.45 else 1):
+                rise0 = math.radians(35 + 15 * ((i * 0.37 + b_ * 0.5 + k * 0.21) % 1.0))
+                len0 = (0.15 + 0.13 * math.sin(math.pi * min(1.0, u * 1.25))) * (0.7 if b_ else 1.0) * (0.85 + 0.3 * rng.random())
+                first = side * (0.35 + 0.55 * ((i * 0.618 + k * 0.37 + b_ * 0.29) % 1.0)) + b_ * 0.35 * side
+                fan_n = 4 + (i + k + b_) % 3
+                seeds = [(rng.random(), rng.random(), rng.random(), rng.random(), rng.random()) for _ in range(fan_n + 4)]
+                best = None
+                for turn in (0.0, 0.3, 0.6, -0.3, 0.9, -0.6, 1.2, -0.9, 1.5, -1.2):
+                    for rise_k, len_k in ((1.0, 1.0), (0.6, 1.0), (1.0, 0.75), (0.35, 0.8), (0.6, 0.6)):
+                        ang = OUT + first + side * turn
+                        rise = rise0 * rise_k
+                        hdir = Vector((math.cos(ang), 0.0, math.sin(ang)))
+                        dirv = (hdir * math.cos(rise) + Vector((0, math.sin(rise), 0))).normalized()
+                        blen = len0 * len_k
+                        # (its first part straight up and out of the node, the rest arching over to a little below level)
+                        p1 = base + dirv * (blen * 0.55)
+                        d2 = (hdir + Vector((0, math.sin(rise) * 0.25 - 0.18, 0))).normalized()
+                        tip = p1 + d2 * (blen * 0.45)
+                        if not (clear(p1) and clear(tip) and clear((base + p1) / 2) and clear((p1 + tip) / 2)):
+                            continue
+                        head = math.atan2(hdir.z, hdir.x)
+                        plan = []
+                        # (the fan at its end: four to six, spread across its way, out and a little down)
+                        for j in range(fan_n):
+                            r1, r2, r3, r4, r5 = seeds[j]
+                            la = head + (j / (fan_n - 1) - 0.5) * (1.5 + 0.3 * r1) + (r2 - 0.5) * 0.24
+                            dip = math.radians(10 + 25 * r3)
+                            d0 = Vector((math.cos(la) * math.cos(dip), -math.sin(dip), math.sin(la) * math.cos(dip)))
+                            plan.append((tip + d2 * 0.004, d0, 0.13 + r4 * 0.05, (r5 - 0.5)))
+                        # (and a pair part way along it, either side, and another out along its arch)
+                        for (sgn, at_), (r1, r2, r3, r4, r5) in zip(((-1, p1), (1, p1), (1, p1 + d2 * (blen * 0.25)), (-1, p1 + d2 * (blen * 0.25))), seeds[fan_n:]):
+                            la = head + sgn * (0.75 + 0.35 * r1)
+                            dip = math.radians(15 + 25 * r2)
+                            d0 = Vector((math.cos(la) * math.cos(dip), -math.sin(dip), math.sin(la) * math.cos(dip)))
+                            plan.append((at_, d0, 0.11 + r3 * 0.04, (r4 - 0.5)))
+                        ok = sum(leaf_at(at, d0, L, tw_, 0, dry=True) for at, d0, L, tw_ in plan)
+                        if best is None or ok > best[0]:
+                            best = (ok, p1, tip, plan)
+                        if ok == len(plan):
+                            break
+                    if best is not None and best[0] == len(best[3]):
+                        break
+                if best is None or best[0] < 3:
                     continue
-                flat = Vector((tw_dir.x, 0, tw_dir.z)).normalized()
-                n_leaf = 5 + (i + k) % 3
-                plan = []
-                for j in range(n_leaf):
-                    s_at = 0.15 + 0.85 * j / (n_leaf - 1)
-                    at = tip + tw_dir * (tw_len * s_at)
-                    side_sign = 1 if j % 2 else -1
-                    la = math.atan2(flat.z, flat.x) + (0.0 if j == n_leaf - 1 else side_sign * (0.7 + 0.4 * rng.random()))
-                    L = 0.13 + rng.random() * 0.05
-                    d0 = Vector((math.cos(la), -0.6 - 0.35 * rng.random(), math.sin(la))).normalized()
-                    plan.append((at, d0, L, rng.uniform(-0.5, 0.5)))
-                made = sum(leaf_at(at, d0, L, tw_, i + k + j) for j, (at, d0, L, tw_) in enumerate(plan))
-                if not made:
-                    continue
-                fin(tube(f"BambooBranch{k}_{i}", [base, tip], [0.0045, 0.003], 3, [0.0, 1.0], cap_bottom=False), f"BambooBranch{k}_{i}", M["node"], parts)
-                fin(tube(f"BambooBranchTwig{k}_{i}", [tip, tw_tip], [0.0028, 0.0018], 3, [0.0, 1.0], cap_bottom=False), f"BambooBranchTwig{k}_{i}", M["node"], parts)
-                # (the side twig off the branch's middle, the other way round, three leaves on it)
-                mid = (base + tip) / 2
-                sd = (dirv + Vector((-dirv.z, -0.2, dirv.x)) * 0.9).normalized()
-                st_tip = mid + sd * 0.07
-                if clear(st_tip):
-                    sflat = Vector((sd.x, 0, sd.z)).normalized()
-                    got = 0
-                    for j in range(3):
-                        la = math.atan2(sflat.z, sflat.x) + (j - 1) * 0.8
-                        d0 = Vector((math.cos(la), -0.6 - 0.3 * rng.random(), math.sin(la))).normalized()
-                        got += leaf_at(mid + sd * (0.03 + 0.02 * j), d0, 0.12 + rng.random() * 0.04, rng.uniform(-0.5, 0.5), i + k + j + 1)
-                    if got:
-                        fin(tube(f"BambooBranchSide{k}_{i}", [mid, st_tip], [0.0022, 0.0015], 3, [0.0, 1.0], cap_bottom=False), f"BambooBranchSide{k}_{i}", M["node"], parts)
-                break
-        # (and a tuft at its top: six leaves fanned out and drooping off its tip, as a culm's top is)
+                _, p1, tip, plan = best
+                for j, (at, d0, L, tw_) in enumerate(plan):
+                    leaf_at(at, d0, L, tw_, i + k + j + b_)
+                fin(tube(f"BambooBranch{k}_{i}_{b_}", [base, p1], [0.0042, 0.003], 3, [0.0, 1.0], cap_bottom=False), f"BambooBranch{k}_{i}_{b_}", M["node"], parts)
+                fin(tube(f"BambooBranchTwig{k}_{i}_{b_}", [p1, tip], [0.003, 0.0018], 3, [0.0, 1.0], cap_bottom=False), f"BambooBranchTwig{k}_{i}_{b_}", M["node"], parts)
+        # (and a tuft at its top: six leaves fanned out round its tip, a little below level, as a culm's top is)
         top = pt(1.0)
         for j in range(6):
             la = j * 1.05 + k * 0.6
-            d0 = Vector((math.cos(la), -0.05 - 0.4 * rng.random(), math.sin(la))).normalized()
+            dip = math.radians(8 + 22 * rng.random())
+            d0 = Vector((math.cos(la) * math.cos(dip), -math.sin(dip), math.sin(la) * math.cos(dip)))
             leaf_at(top + Vector((0, -0.02, 0)), d0, 0.15 + rng.random() * 0.04, rng.uniform(-0.4, 0.4), j + k)
     me = bpy.data.meshes.new("BambooLeaves")
     leaf_bm.to_mesh(me)

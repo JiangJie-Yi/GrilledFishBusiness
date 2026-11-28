@@ -13,8 +13,9 @@ import { drainSpot, outlineOf, plinthPlan, runAt, type PlinthPlan, type Rect, ty
 import { normalFromHeight } from '@/scene/render/normalFromHeight'
 import type { WallFace } from '@/game/world/stoneWall'
 import { seigaiha } from '@/scene/props/edoPatterns'
-import { EARTH_Y, GROUND_WET, ShopGround } from './ground'
+import { EARTH_Y, GRAVEL_Y, GROUND_WET, ShopGround } from './ground'
 import { GUTTER, GUTTER_CLEAR, ShopGutter } from './drain'
+import { RECYCLE_CART, RecycleCart } from './recycleCart'
 import { plinthWall, type WallAtlas, type WallPiece } from './castleWall'
 
 /**
@@ -329,6 +330,8 @@ function ShopBase({ rects, genkan, drop, step, plinth }: { rects: [[number, numb
     wetShown.current = k
     for (const t of PAVING.values()) t.color.setScalar(1 - 0.26 * k)
     wall?.material.color.setScalar(1 - 0.24 * k)
+    // (and its rain streaks and damp patches with it, none dry: item 1018)
+    if (wall) wall.wet.value = k
   })
   return (
     <>
@@ -708,6 +711,15 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
     const out = GUTTER.w + GUTTER.curb + GUTTER_CLEAR
     return { run, keep: [[run.a[0] - 0.01, run.a[1] - out, run.b[0] + 0.01, run.a[1] + 0.01]] as Rect[] }
   }, [back, bump, plinth])
+  // (the recycling cart (item 853, the owner's 「這邊增加子母回收車」, a red box on the front gravel's end at the building's corner under the
+  // sake): on the gravel there, its end 6 cm in from the gravel's end (ShopGround's apron: the building's front corner less the plinth's
+  // reach), its back 2 cm off the plinth's foot, its labels out to the street, its handle along toward the door)
+  const cartAt = useMemo((): [number, number, number] => {
+    const atFront = footprint.filter((r) => Math.abs(r[3] - a1) < 0.05)
+    const corner = Math.min(...(atFront.length ? atFront : footprint).map((r) => r[0])) - PLINTH_OUT
+    const { x, z, scale } = RECYCLE_CART
+    return [corner + 0.06 - x[0] * scale, GRAVEL_Y, a1 + PLINTH_OUT + 0.02 - z[0] * scale]
+  }, [footprint, a1])
   // (the kitchen's cut out of the boards: it lies lower, KitchenPit)
   const piece = (al: [number, number], ly: [number, number], k: string) => minus(al, ly, kitchen).map(([a, l], i) => (
     <FloorPiece key={`${k}${i}`} w={l[1] - l[0]} l={a[1] - a[0]} position={[-(l[0] + l[1]) / 2, 0.004, (a[0] + a[1]) / 2]} />
@@ -750,6 +762,10 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
       </Movable>}
       {/* (the rush mat under the rice by the sake (item 717)) */}
       <Movable id="ricemat" label="草蓆" ground={0}><RiceMat /></Movable>
+      {/* (the recycling cart on the gravel at the corner under the sake (item 853)) */}
+      <Movable id="recyclecart" label="子母回收車" ground={GRAVEL_Y} baseScale={RECYCLE_CART.scale}>
+        <group position={cartAt}><RecycleCart /></group>
+      </Movable>
       {/* the genkan: its stones laid crazy-paving in pebble-wash, the shoe-off stone at the step, the threshold, the polished keyaki step
           (item 185: one flat picture of stones and two thin boards before) */}
       <GenkanFloor x={[-gl, -l0]} z={[g0, a1]} />
