@@ -18,10 +18,11 @@ import { useBinBags } from '@/shops/grill/kitchen/Sink'
 import { bottleClink } from '@/shops/grill/sounds/restroomSound'
 import { SHOP, clockIn } from '@/game/world/shopState'
 import { newRoll } from '@/game/guests/restroom'
-import { FIGURES, aisleCornerOf, aisleOf, DRAWER_HELD, SHOP_PURSE, STOCKER_WC, SUPPLIES, setTissues, tissuesAt, KITCHEN_ROUTE, SINK_BIN, AISLE, SEATS_TAKEN, BAR_GATES, TOILETS, DRINK_BACK, FRIDGE, FRIDGE_AT, FRIDGE_STATE, FRIDGE_STOCK, placesOf, FRIDGE_UNITS, farOf, fridgesOf, storeOf, STORE_STATE, gateOf, toiletsOf, alongPath, doorOf, doorOutOf, pathLength, seatsOf, type Counter, genkanY, STAFF_DOOR_HOLD, DRINK_COMING } from '@/shops/grill/bar'
+import { FIGURES, aisleCornerOf, aisleOf, DRAWER_HELD, SHOP_PURSE, STOCKER_WC, SUPPLIES, setTissues, tissuesAt, KITCHEN_ROUTE, SINK_BIN, AISLE, SEATS_TAKEN, BAR_GATES, TOILETS, DRINK_BACK, FRIDGE, FRIDGE_AT, FRIDGE_STATE, FRIDGE_STOCK, placesOf, FRIDGE_UNITS, farOf, fridgesOf, storeOf, STORE_STATE, gateOf, toiletsOf, alongPath, doorOf, doorOutOf, pathLength, seatsOf, type Counter, genkanY, STAFF_DOOR_HOLD, DRINK_COMING, FRIDGE_GAP } from '@/shops/grill/bar'
 import { caseCost, emptyFillable, emptyGaps, orderCase, restockRun } from '@/game/stock/drinkStock'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { STAFF_SCALE } from './staffPoses'
+import { type WallKeep, measureWall, SERVER_HALF, aisleSqueeze, squeezePath } from './aisle'
 
 /**
  * The stocker (倉儲), there only once one's hired and while the shop's open (drawn as that hire): stands by the crates of drinks at the
@@ -34,15 +35,36 @@ const STOCK_CARRY = 8
  * tests/e2e/_stock852.mjs: 0.41 to 0.42 before him at its deepest) and a hair to spare; the most he backs off toward the fridge for it; how
  * far either side of him the stock counts; how long he takes to turn back to the fridge and step up to it (seconds) */
 const TAKE_REACH = 0.44, TAKE_BACK_MOST = 0.22, TAKE_ACROSS = 0.25, TAKE_TURN_BACK = 0.35
+/** (item 855) bent to the stock with his back to a fridge's back, his heels go back as he bends (StaffFigure's LEAN_WAIST: 0.55 of his height,
+ * 0.92, times the bend's sine) from where they are stood (0.14 behind where he stands; 0.11 left them 3.8 cm in at the second): the bend
+ * (TAKE_LEAN at most) kept to what leaves
+ * them 1 cm off the fridge's back door, 2 cm proud of its back's face (FRIDGE_GAP's). Taking from 0.268 off the wall's face at the first
+ * fridge, bent 0.4, his heels went 4.3 cm into its door, at the second (0.317) 3.5 (tests/e2e/sinkin.mjs, drinkfridge0, 1 Cube020) */
+const TAKE_LEAN = 0.4, HEELS_K = 0.55 * 0.92, HEELS = 0.14
+const takeLeanAt = (at: number) => Math.min(TAKE_LEAN, Math.asin(Math.min(1, Math.max(0, (at - (0.02 - FRIDGE_GAP) - 0.01 - HEELS) / HEELS_K))))
 /** (item 854) how far short of the stock's front his way along the stock room keeps: his shoulder's breadth walking (0.30 at its widest,
  * tests/e2e/_stock852.mjs) and a hair; how far either side of a point on his way the stock counts */
 const LANE_CLEAR = 0.33, LANE_REACH = 0.15
 /** (item 855) the stock's front looked for every this far along the stock room; what's nearer the wall than this (behind its face: its back's
  * at 0.21) isn't the stock's, nor is a lane he'd walk along */
 const PROFILE_STEP = 0.05, STORE_INSIDE = 0.25
-/** (item 208) the stock keeper's ways for a bin's bag (StockerImpl's binWays), and how long he's gone down the stair with it (the shop's seconds) */
-type BinWays = { toBin: THREE.Vector3[]; toDoor: THREE.Vector3[]; door: THREE.Vector3; mouths: Record<BinKind, THREE.Vector3>; scale: number }
+/** (item 208) the stock keeper's ways for a bin's bag (StockerImpl's binWays), and how long he's gone down the stair with it (the shop's seconds);
+ * (item 855) where he stands before the bins (`bin`), and to stow a full bag in the cupboard under the basin: where he steps to (`stow`) and
+ * the noren he bends to (`noren`) */
+type BinWays = { toBin: THREE.Vector3[]; toDoor: THREE.Vector3[]; door: THREE.Vector3; mouths: Record<BinKind, THREE.Vector3>; scale: number
+  bin: THREE.Vector3; stow: THREE.Vector3; noren: THREE.Vector3 }
 const BIN_AWAY_S = 6
+/** (item 855) stowing a full bag under the sink, in the sink's own metres from where he stands before the bins (blender/sink.py's SinkBinFront):
+ * along toward the cabinet and out from the wall. The cupboard's under the basin, its noren from 0.06 in from the cabinet's end, and the step
+ * stool stands before the basin (Sink's STEP_STOOL_AT, 0.66 wide: its end 0.045 short of the cabinet's), so he steps out past the cabinet's
+ * front and to the stool's end (0.145 short of the cabinet's end, 0.395 out past its top's edge), turned to the noren's near end. Turned
+ * where he stood to the cabinet's end, 0.285 from it, and bent to it, his body went into its side 13.9 cm, his hand 21, over the basin 13;
+ * stepped out 0.195 past its top's edge, the bag in his hands held out before him swept 33 cm into the cabinet as he turned to the noren */
+const STOW_AT = [0.14, 0.55] as const, NOREN_AT = [0.4, 0.134] as const
+/** (item 855) the step to there and back (s), the bend to the noren (s) and how far he bends */
+const STOW_STEP = 0.45, STOW_BEND = 1.1, STOW_LEAN = 0.38
+/** (item 855) how far before the bins (the bar's units, square out from their fronts) he comes in to them from, and goes out from */
+const BIN_APPROACH = 0.3
 /** the stock keeper's figure (in the bar's frame, as the customers' are): they step round him as they do the servers (the owner's item 45) */
 export const STOCKER_FIG: { o: THREE.Object3D | null } = { o: null }
 // (he walks by his own frame loop: drawn again only if he or the room changes, not with every redraw of the bar)
@@ -87,6 +109,23 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     return c1.at.clone().addScaledVector(c1.along, last.z - FRIDGE.W / 2 - 0.42).addScaledVector(c1.lay, farOf(c1) + 0.32 + 0.95)
   }, [c1, fridges, counters])
   const seats = useMemo(() => seatsOf(counters), [counters])
+  // (item 855: his ways bent in past what stands out from the first counter's wall, as the servers' are (guestbar/aisle's squeeze, item 387):
+  // kept to the aisle's line he went into the cats' stand 4 to 7.6 cm, its front cat 0.10 over that line. What stands there measured now
+  // and then, his own (measureWall); how far toward the aisle the first counter's stools' backs come, as GuestBar3D's stoolLine has them)
+  const wallKeep = useRef<WallKeep>({ at: -9, boxes: [], roots: new Map(), sig: NaN, full: 0, looked: -1e9 })
+  const stoolBack = useMemo(() => {
+    const c = counters[0], at = seats.filter((st) => st.counter === 0).map((st) => st.stool.clone().sub(c.at))
+    return at.length ? Math.min(...at.map((d) => d.dot(c.lay))) - 0.21 : null
+  }, [counters, seats])
+  const squeezed = (path: THREE.Vector3[]) => {
+    const c0 = counters[0], par = g.current?.parent
+    if (!par || stoolBack === null || path.length < 2) return path
+    const keep = wallKeep.current, now = performance.now() / 1000
+    if (now - keep.at > 3 || now < keep.at) { keep.at = now; measureWall(scene, par, c0, keep) }
+    if (!keep.boxes.length) return path
+    const line = -aisleOf(c0)
+    return squeezePath(path, c0, line, aisleSqueeze(keep.boxes, line, stoolBack, SERVER_HALF))
+  }
   const wcs = useMemo(() => toiletsOf(counters), [counters])
   // (the stock room's way in (items 430, 431): before its doorway in the aisle, in it, and just inside it; the drinks are fetched in there now
   // and put in the fridges from behind, out of the customers' way)
@@ -117,7 +156,9 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     face: 0,
     /** (item 854) how far he's backed off toward the fridge to take a case from the stock behind him, so his reach ends at its front (NaN:
      * not yet worked out for this case) */
-    backOff: NaN })
+    backOff: NaN,
+    /** (item 855) how far he bends to take this case (takeLeanAt) */
+    takeLean: TAKE_LEAN })
   /** (item 854) how far behind the wall's face the stock along the back wall stands, the nearest of it within reach either side of `spot`
    * (its crates' and cartons' own boxes as they stand: they're moved in the editor); null when it isn't there to be found */
   const stockFrontAt = (spot: THREE.Vector3): number | null => {
@@ -171,7 +212,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
   /** (item 855) the stock along the back wall's front, every PROFILE_STEP along the stock room: the nearest of the crates' and cartons' drawn
    * points in the room past the wall's back, as they stand now (a merged mesh's box spans all of it, out to the wall's face, and a pointer's
    * unseen proxy under the piece stood 4.9 out in the shop: from boxes, his way along the stock room ran out across the kitchen, through the
-   * vegetables' sacks, the freezer and the serving counter). Worked out once a chore (its points, a few thousand) */
+   * vegetables' sacks, the freezer and the serving counter). Worked out at most once a second (its faces, a few thousand) */
   const profileMemo = useRef<{ at: number; p: { from: number; front: Float32Array } | null }>({ at: -1e9, p: null })
   const stockProfile = () => {
     const now = performance.now()
@@ -232,17 +273,33 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     const local = (q: THREE.Object3D) => par.worldToLocal(q.getWorldPosition(new THREE.Vector3())).setY(0)
     const c0 = counters[0], gate = gateOf(c0, BAR_GATES[0]).mid.clone().setY(0)
     const gateIn = gate.clone().addScaledVector(c0.lay, 0.45), gateOut = gate.clone().addScaledVector(c0.lay, -aisleOf(c0))
+    // (item 855: on along the aisle's line to across from the gate, then the step to its outside (0.15 off that line, at the edge of what
+    // squeezePath takes as along the aisle): so the aisle's stretch is on its line from end to end, bent in past the cats' stand)
+    const gateLine = c0.at.clone().addScaledVector(c0.along, gateOut.clone().sub(c0.at).dot(c0.along)).addScaledVector(c0.lay, -aisleOf(c0)).setY(0)
     const bin = local(front)
-    const inner = route(gateIn, bin)
-    if (!inner.length || inner[inner.length - 1].distanceTo(bin) > 0.02) inner.push(bin.clone())
-    const toBin = [home.clone(), ...outOfStore(), homeAisle.clone(), aisleCornerOf(counters, c1), gateOut.clone(), gate.clone(), gateIn.clone(), ...inner.slice(1)]
+    // (item 855: the last of the way to the bins straight in from before them, and the first of the way from them straight out (BIN_APPROACH
+    // before them, square to their fronts): from round the cabinet's corner, his hands held out before him went 30 cm into the cabinet
+    // coming and going, the kitchen's way cutting the corner to where he stands, the same on main)
+    const fromWall = bin.clone().sub(local(mouth).add(local(recMouth)).multiplyScalar(0.5)).normalize()
+    const before = bin.clone().addScaledVector(fromWall, BIN_APPROACH)
+    const inner = route(gateIn, before)
+    if (!inner.length || inner[inner.length - 1].distanceTo(before) > 0.02) inner.push(before)
+    inner.push(bin.clone())
+    const toBin = [home.clone(), ...outOfStore(), homeAisle.clone(), aisleCornerOf(counters, c1), gateLine.clone(), gateOut.clone(), gate.clone(), gateIn.clone(), ...inner.slice(1)]
     sd.updateWorldMatrix(true, false)
     const dW = sd.getWorldPosition(new THREE.Vector3()), room = sd.localToWorld(new THREE.Vector3(-1, 0, 0)).sub(dW).setY(0).normalize()
     const at = (k: number) => par.worldToLocal(dW.clone().addScaledVector(room, k)).setY(0)
-    const toDoor = [...[...inner].reverse(), gateIn.clone(), gate.clone(), gateOut.clone(), aisleCornerOf(counters, c1), at(1.6), at(0.75), at(0), at(-0.6)]
+    const toDoor = [...[...inner].reverse(), gateIn.clone(), gate.clone(), gateOut.clone(), gateLine.clone(), aisleCornerOf(counters, c1), at(1.6), at(0.75), at(0), at(-0.6)]
     // (the bags in his hands at the sink's own size: his figure's drawn smaller than the room)
     const sk = (mouth as THREE.Object3D).getWorldScale(new THREE.Vector3()).x, gs = o.getWorldScale(new THREE.Vector3()).x
-    return { toBin, toDoor, door: at(0), mouths: { rubbish: local(mouth), recycle: local(recMouth) }, scale: gs > 0 ? sk / gs : 1 }
+    // (item 855: the cupboard under the basin from where he stands before the bins, in the sink's metres (STOW_AT, NOREN_AT): along from the
+    // recycling bin's mouth to the rubbish bin's (toward the cabinet), and out from the wall (from between their mouths to where he stands))
+    const mouths = { rubbish: local(mouth), recycle: local(recMouth) }
+    const ps = par.getWorldScale(new THREE.Vector3()).x, m = ps > 0 ? sk / ps : 1
+    const toward = mouths.rubbish.clone().sub(mouths.recycle).normalize()
+    const out = bin.clone().sub(mouths.rubbish.clone().add(mouths.recycle).multiplyScalar(0.5)).normalize()
+    const fromBin = (p: readonly [number, number]) => bin.clone().addScaledVector(toward, p[0] * m).addScaledVector(out, p[1] * m)
+    return { toBin, toDoor, door: at(0), mouths, scale: gs > 0 ? sk / gs : 1, bin: bin.clone(), stow: fromBin(STOW_AT), noren: fromBin(NOREN_AT) }
   }
   if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __stocker?: typeof st }).__stocker = st
   // (his walk in as the shop opens and home as it shuts (commuteWalk): out along the side counter's aisle, round the corner, to the front door)
@@ -264,7 +321,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       const wayFrom = (from: THREE.Vector3) => {
         // (on out through the sliding door's open way and down its steps (item 410: a step past the door, through its shut middle))
         // (out of the stock room first, from his place in it (item 481))
-        return [from.clone(), ...(from.distanceTo(home) < 0.05 ? outOfStore() : []), homeAisle.clone(), aisleCornerOf(counters, c1), doorOf(counters), ...doorOutOf(counters)]
+        // (item 857: bent in past the cats' stand along the first counter's aisle, as his chores' ways are (squeezed))
+        return squeezed([from.clone(), ...(from.distanceTo(home) < 0.05 ? outOfStore() : []), homeAisle.clone(), aisleCornerOf(counters, c1), doorOf(counters), ...doorOutOf(counters)])
       }
       const apply = (tr: Trip) => {
         const pose = tripStep(tr, dtWalk, 1.0, (v) => (o.parent ? o.parent.localToWorld(v.clone()) : v.clone()))
@@ -311,7 +369,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       if (dir.x || dir.z) s.yaw = s.phase === 'back' ? Math.atan2(-dir.x, -dir.z) : Math.atan2(dir.x, dir.z)
       return s.d >= s.len
     }
-    const set = (path: THREE.Vector3[]) => { s.path = path; s.len = pathLength(path); s.d = 0 }
+    const set = (path: THREE.Vector3[]) => { s.path = squeezed(path); s.len = pathLength(s.path); s.d = 0 }
     const c = s.chore
     // (the stock room's noren swung aside as he goes through its doorway, either way)
     STORE_STATE.passing = storeWay && s.pos.distanceTo(storeWay.mid) < 0.3 ? 1 : 0
@@ -377,6 +435,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
             if (storeWay) {
               const take = takeAt(f)
               s.backOff = take.off
+              s.takeLean = takeLeanAt(behindOf(f.wait) - take.off)
               set([home.clone(), ...laneTo(f.wait), take.at])
             } else set([home.clone(), f.front.clone()])
           }
@@ -412,7 +471,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       // stock's front (takeAt), so the case comes out of its front, not from inside it (stood where he waits, 28 cm off the cartons by the
       // first fridge, the case and his body went 13 cm into them); turned back to the fridge with it, he steps up to where he waits, then
       // fills it as before)
-      if (fr && Number.isNaN(s.backOff)) s.backOff = takeAt(fr).off
+      if (fr && Number.isNaN(s.backOff)) { s.backOff = takeAt(fr).off; s.takeLean = takeLeanAt(behindOf(fr.wait) - s.backOff) }
       const toFridge = fr ? fr.back.clone().sub(fr.wait).normalize() : null
       const ease = (x: number) => { const y = Math.min(1, Math.max(0, x)); return y * y * (3 - 2 * y) }
       const k = inStore ? Math.max(0, (s.t - 0.25) / 0.9) : s.t / 0.9
@@ -426,7 +485,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       }
       // (turned first, then bent to it: a quarter of a second to turn, the bend and back after; in the stock room, turned back to the fridge
       // and stepped up to it after that)
-      if (g.current) g.current.userData.lean = 0.4 * Math.sin(Math.min(1, k) * Math.PI)
+      if (g.current) g.current.userData.lean = (fr ? s.takeLean : TAKE_LEAN) * Math.sin(Math.min(1, k) * Math.PI)
       if (k >= 1 && (!inStore || s.t >= 1.15 + TAKE_TURN_BACK)) {
         if (g.current) g.current.userData.lean = 0
         if (fr) s.pos.copy(fr.wait)
@@ -517,13 +576,21 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
           if (s.leg === 3 && s.t > 0.7 && s.bag) { s.bag = null; SINK_BIN.out = null }
           if (s.leg === 3 && s.t > 1.3) { if (g.current) g.current.userData.lean = 0; set(w.toBin); s.phase = 'back' }
         } else if (s.leg === 4) {
-          // (bent to the cupboard under the sink, the other side of the bins from the recycling's (the rubbish bin stands against the sink): the
-          // full bag in, a new one out of the roll kept there; then back to the bin to set it in (leg 3))
-          const toSink = w.mouths.rubbish.clone().sub(w.mouths.recycle).setY(0)
-          if (toSink.lengthSq() > 1e-6) s.yaw += Math.atan2(Math.sin(Math.atan2(toSink.x, toSink.z) - s.yaw), Math.cos(Math.atan2(toSink.x, toSink.z) - s.yaw)) * Math.min(1, dt * 8)
-          if (g.current) g.current.userData.lean = 0.5 * Math.sin(Math.min(1, s.t / 1.1) * Math.PI)
-          if (s.t > 0.55 && s.bag && s.bag !== 'new') { SINK_BIN.stowed[s.bag] += 1; s.bag = 'new' }
-          if (s.t > 1.1) { if (g.current) g.current.userData.lean = 0; s.leg = 3; s.t = 0 }
+          // (to the cupboard under the basin, the other side of the bins from the recycling's (the rubbish bin stands against the sink): a step
+          // out past the cabinet's front, turned to its noren (item 855: STOW_AT), bent to it, the full bag in behind it and a new one out of
+          // the roll kept there; a step back to the bins, turned to the one he's at, to set it in (leg 3))
+          const ease = (x: number) => { const y = Math.min(1, Math.max(0, x)); return y * y * (3 - 2 * y) }
+          const bend = (s.t - STOW_STEP) / STOW_BEND, back = (s.t - STOW_STEP - STOW_BEND) / STOW_STEP
+          if (back > 0) s.pos.lerpVectors(w.stow, w.bin, ease(back))
+          else s.pos.lerpVectors(w.bin, w.stow, ease(s.t / STOW_STEP))
+          // (stepped out and back facing the bin he's at, turned to the noren only out there: turned to it at the bins first, the way round
+          // the shorter way to it swept the bag held out before him through the cabinet's end, 33 cm in)
+          const look = s.t < STOW_STEP || back > 0 ? w.mouths[c.which] : w.noren
+          const face = Math.atan2(look.x - s.pos.x, look.z - s.pos.z)
+          s.yaw += Math.atan2(Math.sin(face - s.yaw), Math.cos(face - s.yaw)) * Math.min(1, dt * 8)
+          if (g.current) g.current.userData.lean = bend > 0 && bend < 1 ? STOW_LEAN * Math.sin(bend * Math.PI) : 0
+          if (bend > 0.5 && s.bag && s.bag !== 'new') { SINK_BIN.stowed[s.bag] += 1; s.bag = 'new' }
+          if (back >= 1) { if (g.current) g.current.userData.lean = 0; s.pos.copy(w.bin); s.leg = 3; s.t = 0 }
         } else if (s.leg === 1) {
           // (through the staff door with it and down the stair behind, to put it out with the shop's rubbish)
           s.leg = 2
