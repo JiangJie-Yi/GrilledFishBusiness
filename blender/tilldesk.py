@@ -498,6 +498,11 @@ finish(shell, "ReaderBody", M["reader"], smooth_shade=False)
 bevel(shell, 0.007, 2, angle=True)
 apply_mods(shell)
 smooth_angle(shell, 40)
+# (its two flat sides shaded flat (item 901): smooth with the bevels round them, their ladders' long triangles drew streaks across them
+# (scripts/topo-audit.mjs: 52 soft caps))
+for p_ in shell.data.polygons:
+    if abs(p_.normal.x) > 0.999:
+        p_.use_smooth = False
 cr.append(shell)
 # (a softer grey band round its waist, the shell's two halves meeting)
 cr.append(box("ReaderSeamL", S(0.0012, 0.003, RL - 0.02), P(-RW / 2 - 0.0002, 0.012, 0), M["readerTrim"]))
