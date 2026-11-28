@@ -293,93 +293,85 @@ def lash_x(lx, lz, turn, yc, cx, cz, cr, sides=(1, -1)):
                 f.smooth = True
 
 
-# (item 1003, the owner's 「XX 有點怪，請考究一下綁法」, circling two joints: the stretchers ran through the legs' middles (貫), the X drawn on the
-# leg's face over nothing it bound, a stretcher's end coming out through it beside. Bamboo furniture lashed as it's made: each stretcher
-# laid against the leg's face where it crosses it, and a cross lashing over the crossing, its strips from above the stretcher on the one
-# side diagonally down over its front to below it on the other, round the leg behind, the second the other way: the X's middle on the
-# stretcher, its arms on the leg above and below. The long ones along the front against the front legs' faces to the room, along the back
-# against the back legs' faces in under the seat (behind them is the wall); across the ends outside the end legs, across the middle beside
-# the middle legs; past the last leg OVER, as such a frame's are)
+# (item 1003, the owner's 「XX 有點怪，請考究一下綁法」: the stretchers had been laid against the legs' faces and a cross lashing put over each
+# crossing, round the leg's front half only.) (Item 958, the owner's 「沒綁好」, circling the middle front leg's two crossings, then 「然後腳做要
+# 照原本的釘進去，綁只是輔助」: from the front's left that lashing's right half was behind the leg and the joint stood there unbound, and a
+# stretcher should go into the leg, as it did before (items 449, 789): the lashing a help to the joint, not what holds it.) The long ones run
+# through the legs (貫), OVER past the end legs; the short ones across go into the back leg and the front one, their ends in the legs' middles;
+# at each joint a diagonal lashing round the whole leg (lash_ring)
 OVER = 0.02
-OFF = LR + SR
-CROSS_SIDE = [-1 if lx < 0 else 1 for lx in JX]
-# ---- a second rail under the frame, along the front and the back from end leg to end leg past the middle one
+# ---- a second rail under the frame, along the front and the back from end leg to end leg, through the middle one
 for k, lz in enumerate((ZBL, ZFL)):
-    culm_part(f"BenchApron{k}", (-LX - LR - OVER, YA, lz + OFF), (LX + LR + OVER, YA, lz + OFF), SR, segs=6, turn=5.0 + k)
-# ---- the stretchers, low: along the front and the back (貫), and across each end and the middle a little lower (offset, as a joiner
-# makes them, so no two meet at one point)
+    culm_part(f"BenchApron{k}", (-LX - LR - OVER, YA, lz), (LX + LR + OVER, YA, lz), SR, segs=6, turn=5.0 + k)
+# ---- the stretchers, low: along the front and the back through the legs, and across each end and the middle a little lower (offset, as a
+# joiner makes them, so no two meet at one point)
 for k, lz in enumerate((ZBL, ZFL)):
-    culm_part(f"BenchStretchLong{k}", (-LX - LR - OVER, SY, lz + OFF), (LX + LR + OVER, SY, lz + OFF), SR, segs=6, turn=4.0 + k)
+    culm_part(f"BenchStretchLong{k}", (-LX - LR - OVER, SY, lz), (LX + LR + OVER, SY, lz), SR, segs=6, turn=4.0 + k)
 for k, lx in enumerate(JX):
-    xs = lx + CROSS_SIDE[k] * OFF
-    culm_part(f"BenchStretch{k}", (xs, SY - 0.025, ZBL - LR + 0.003), (xs, SY - 0.025, ZFL + LR + OVER), SR, segs=6, turn=3.1 + k)
-LASH_N = 18
+    culm_part(f"BenchStretch{k}", (lx, SY - 0.025, ZBL), (lx, SY - 0.025, ZFL), SR, segs=6, turn=3.1 + k)
+# (the diagonal's slope: up LASH_K for each of the leg's own radius along the stretcher. Where the stretcher leaves the leg, its round is SR
+# from its axis; a strip there is LASH_K times the leg's half-width (R_IN at the least) from it, its edge LASH_W / 2 nearer: over 0.83 it
+# clears the stretcher, at 0.92 by a millimetre and a half)
+LASH_K = 0.92
 
 
-def lash_over(lx, lz, turn, yc, nx, nz, sr):
-    """(item 1003) a cross lashing where a stretcher of radius `sr` crosses the leg at (lx, lz), against its face toward (nx, nz) (the game's
-    frame), its axis at height yc: two strips, each from above the stretcher on the one side diagonally down to below it on the other, round
-    the leg's sides; on the leg's faces LASH_GAP off them, over the stretcher's front as far off it, drawn taut between the two (not into the
-    corner where they meet); the second over the first where they cross"""
-    ac = math.atan2(nx, nz)
-    n2 = Vector((nx, 0.0, nz))
-    hy = sr + 0.007
-    so = LR + sr
+def lash_ring(lx, lz, turn, yc, ux, uz, lift=0.0):
+    """(item 958) a diagonal lashing where a stretcher along (ux, uz) (a unit vector in the floor's plane, the game's frame) goes through or
+    into the leg at (lx, lz) at height yc: two strips round the whole leg, each where a plane through the leg's axis tilted along the
+    stretcher meets the leg's faces (one rising toward +u, the other toward -u), so each passes over the stretcher where it leaves the leg on
+    the one side and under it on the other, and the two cross on the leg's two faces square to the stretcher, an X on each, the second over
+    the first there (LASH_LIFT). On the leg's faces LASH_GAP (and `lift`) off them, folding at each corner (its offset mitred), straight
+    across each face as a strap wound round a prism goes"""
+    step = 2 * math.pi / OCT
+    tau = 2 * math.pi
+    c = Vector((lx, 0.0, lz))
+    u = Vector((ux, 0.0, uz))
+    # (where the leg's faces are square to the stretcher: the X's middles)
+    a1 = math.atan2(uz, -ux)
+    cross = [a1 % tau, (a1 + math.pi) % tau]
+    dl = LASH_W * 1.1 / R_IN
+    corners = [(turn + math.pi + q * step) % tau for q in range(OCT)]
+    near = lambda a, b: abs(((a - b) + math.pi) % tau - math.pi)
     for k, sgn in enumerate((1, -1)):
-        pts = []
-        for i in range(LASH_N + 1):
-            t = i / LASH_N
-            a = ac - LASH_SPAN + 2 * LASH_SPAN * t
-            b, af = oct_at(lx, lz, turn, a)
-            nrm = Vector((math.sin(af), 0.0, math.cos(af)))
-            y = yc + sgn * (hy - 2 * hy * t)
-            p = Vector((b.x, y, b.z)) + nrm * LASH_GAP
-            # (how far out along the stretcher's side of the leg, from the leg's axis)
-            on = (p.x - lx) * n2.x + (p.z - lz) * n2.z
-            # (over the stretcher where it's at its height: its round front that far out, the strip on it)
-            dy = y - yc
-            want = so + math.sqrt(max(0.0, (sr + LASH_GAP) ** 2 - dy * dy)) if abs(dy) < sr + LASH_GAP else -1.0
-            pts.append([p, on, max(on, want), nrm, dy])
-        # (drawn taut: no point in a hollow between its neighbours, where the strip would dip into the corner between the leg and the stretcher)
-        outs = [q[2] for q in pts]
-        for _ in range(60):
-            for i in range(1, len(outs) - 1):
-                outs[i] = max(outs[i], (outs[i - 1] + outs[i + 1]) / 2)
+        extra = [(x + d) % tau for x in cross for d in ((-dl, 0.0, dl) if k else (0.0,))]
+        angs = []
+        for a in sorted(corners + extra):
+            if not angs or near(a, angs[-1]) > 1e-7:
+                angs.append(a)
+        if near(angs[0], angs[-1]) < 1e-7:
+            angs.pop()
         spots = []
-        for i, (p, on, _w, nrm, dy) in enumerate(pts):
-            lift = outs[i] - on
-            q = p + n2 * lift
-            # (its normal: the leg's face's on the leg; over the stretcher, out from its axis; between, the two leaned together)
-            on_stretch = min(1.0, lift / max(1e-6, sr))
-            sn = (n2 * max(0.0, outs[i] - so) + Vector((0.0, dy, 0.0))).normalized() if (outs[i] - so) > -1e-6 or abs(dy) > 1e-6 else n2
-            nn = (nrm * (1 - on_stretch) + sn * on_stretch).normalized()
-            # (the one on top lifted where it crosses the other, a strip's width either side)
-            t = i / LASH_N
-            if k:
-                q = q + nn * (LASH_LIFT * max(0.0, 1.0 - abs(t - 0.5) / 0.12))
-            spots.append((q, nn))
+        for a in angs:
+            at_corner = any(near(a, c_) < 1e-7 for c_ in corners)
+            b, af = oct_at(lx, lz, turn, a)
+            nrm = Vector((math.sin(a), 0.0, math.cos(a))) / math.cos(math.pi / OCT) if at_corner else Vector((math.sin(af), 0.0, math.cos(af)))
+            y = yc + sgn * LASH_K * (b - c).dot(u)
+            up = LASH_LIFT * max(0.0, 1.0 - min(near(a, x) for x in cross) / dl) if k else 0.0
+            spots.append((Vector((b.x, y, b.z)) + nrm * (LASH_GAP + lift + up), nrm.normalized()))
+        n = len(spots)
         rows = []
         for i, (pt, nn) in enumerate(spots):
-            d = (spots[min(i + 1, len(spots) - 1)][0] - spots[max(i - 1, 0)][0]).normalized()
+            d = (spots[(i + 1) % n][0] - spots[(i - 1) % n][0]).normalized()
             w = d.cross(nn).normalized() * (LASH_W / 2)
             rows.append([lash.verts.new(P(*(pt + w))), lash.verts.new(P(*(pt - w)))])
-        for i in range(len(rows) - 1):
-            f = lash.faces.new((rows[i][0], rows[i + 1][0], rows[i + 1][1], rows[i][1]))
-            mid = (spots[i][0] + spots[i + 1][0]) / 2
+        for i in range(n):
+            j = (i + 1) % n
+            f = lash.faces.new((rows[i][0], rows[j][0], rows[j][1], rows[i][1]))
+            mid = (spots[i][0] + spots[j][0]) / 2
             f.normal_update()
-            out_ = P(*(mid + (spots[i][1] + spots[i + 1][1]) / 2)) - P(*mid)
+            out_ = P(*(mid + (spots[i][1] + spots[j][1]) / 2)) - P(*mid)
             if f.normal.dot(out_) < 0:
                 f.normal_flip()
             f.smooth = True
 
 
-# (each leg's three crossings: the rail's and the long stretcher's against its face to the room (the back legs': in under the seat), the
-# cross stretcher's against its side, outside for the end legs)
+# (each leg's three joints: the rail's and the long stretcher's through it, the cross stretcher's into it; the cross stretcher's strips
+# LASH_LIFT further out than the long one's, the two lashings' edges coming within a strip's width of each other between them)
 for k, (lx, lz, top) in enumerate(legs_at):
     turn_k = 0.7 * k + 0.3
-    lash_over(lx, lz, turn_k, YA, 0.0, 1.0, SR)
-    lash_over(lx, lz, turn_k, SY, 0.0, 1.0, SR)
-    lash_over(lx, lz, turn_k, SY - 0.025, CROSS_SIDE[k % 3], 0.0, SR)
+    lash_ring(lx, lz, turn_k, YA, 1.0, 0.0)
+    lash_ring(lx, lz, turn_k, SY, 1.0, 0.0)
+    lash_ring(lx, lz, turn_k, SY - 0.025, 0.0, 1.0, lift=LASH_LIFT)
 lash_me = bpy.data.meshes.new("BenchLash")
 lash.to_mesh(lash_me)
 lash.free()
