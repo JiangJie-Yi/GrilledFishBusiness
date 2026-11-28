@@ -1153,8 +1153,9 @@ relay_uv(dai, along_uv(0.16))
 
 
 def coaster(name, x, y, z, r):
-    """a bottle's coaster: a keyaki disc, its top's edge eased"""
-    lathe(name, ((r, 0.0), (r, CO - 0.0015), (r - 0.0015, CO)), Vector((x, y, z)), 16, M["keyaki"])
+    """a bottle's coaster: a keyaki disc, its top's edge eased; its top shaded flat (item 901: smooth with its eased edge, the ring of it
+    round the bottle shaded as a dome, 25 degrees at its rim)"""
+    flat_level(lathe(name, ((r, 0.0), (r, CO - 0.0015), (r - 0.0015, CO)), Vector((x, y, z)), 16, M["keyaki"]))
 
 
 # ---- the bottles: the six tall along the raised box, the middle two up on the dais; the short ones a step lower either side, between

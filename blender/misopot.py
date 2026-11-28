@@ -205,6 +205,8 @@ for j in range(segs):
         lp[uvl].uv = (j / segs, lp.vert.co.z / LT)
 bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 lid = mesh("MisoPotLid", bm, "lid")
+# (item 901: its top and underside flat: smooth with its edge, the disc shaded as a dome, in bands in the toon light)
+flat_ends(lid)
 bpy.ops.mesh.primitive_cube_add(size=1, location=P(0, LT + 0.018, 0))
 grip = active()
 grip.scale = (0.2, 0.034, 0.03)

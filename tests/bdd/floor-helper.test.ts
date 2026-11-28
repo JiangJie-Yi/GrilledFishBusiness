@@ -65,6 +65,10 @@ feature('飯湯等很久時先有人盛（第 1029 項，Tester 第 883 列：�
     when(`一盤菜剛在出餐口等滿 ${HELPER_AFTER} 分，飯湯已經等了 ${HELP_AFTER + 20} 分`, (w) => { w.s.foodWait = HELPER_AFTER; w.s.fillWait = HELP_AFTER + 20 })
     then('先盛飯湯（菜外場遲早會端，飯湯沒有別人盛）', (w) => { expect(helperJobs(w.s)).toEqual(['fill', 'food']) })
   })
+  scenario(`菜在出菜口等滿 ${HELP_AFTER} 分：先端菜，再盛飯湯（第 1033 項，Tester 第 886 列：二廚在菜等 6～8 分時去盛碗，後面幾道烤物晚了）`, ({ given, then }) => {
+    given(`菜等了 ${HELP_AFTER} 分，飯湯已經等了 ${HELP_AFTER + 30} 分`, (w) => { w.s = { ...calm, swampedBowls: true, foodWait: HELP_AFTER, fillWait: HELP_AFTER + 30 } })
+    then('先端菜（做好的烤魚放著會涼，端出去也快）', (w) => { expect(helperJobs(w.s)).toEqual(['food', 'fill']) })
+  })
   scenario('菜等得比飯湯久：照舊先端菜', ({ given, then }) => {
     given(`菜等了 ${HELPER_AFTER + 20} 分，飯湯等了 ${HELP_AFTER + 5} 分`, (w) => { w.s = { ...calm, swampedBowls: true, foodWait: HELPER_AFTER + 20, fillWait: HELP_AFTER + 5 } })
     then('先端菜', (w) => { expect(helperJobs(w.s)).toEqual(['food', 'fill']) })
