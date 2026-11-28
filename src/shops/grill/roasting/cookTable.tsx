@@ -100,8 +100,10 @@ const RecessShade = memo(function RecessShade() {
     { a: [COOK_NOTCH.lay[0] - IN, COOK_TABLE.lay[1] - IN], at: COOK_NOTCH.along[0] - IN + OFF, across: 'along', face: 1 },
     { a: [COOK_NOTCH.lay[0] - IN, COOK_TABLE.lay[1] - IN], at: COOK_NOTCH.along[1] + IN - OFF, across: 'along', face: -1 },
   ]
+  // (all of it still: merged by look (item 804: the slot lights' glow, see-through and so never in the room's merge, was eight draws, one a
+  // wall's end; the back walls' shading two))
   return (
-    <group>
+    <StaticBatch>
       {walls.map((w, i) => {
         const len = w.a[1] - w.a[0], mid = (w.a[0] + w.a[1]) / 2
         // (the wall's plane: its middle in the table's frame, and turned to face out of the wall into the recess)
@@ -133,7 +135,7 @@ const RecessShade = memo(function RecessShade() {
           })()}
         </group>
       })}
-    </group>
+    </StaticBatch>
   )
 })
 function CookTableImpl({ floor = true }: { floor?: boolean }) {
