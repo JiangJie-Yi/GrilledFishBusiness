@@ -15,6 +15,14 @@ const log = (line) => {
 }
 const sh = (cmd) => execSync(cmd, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim()
 
+// (the owner's, item 851: the probes' screenshots in shots/ kept three days, what's older sent to the Recycle Bin first thing each night,
+// whatever the push does after; scripts/prune-shots.ps1)
+try {
+  log(`shots: ${sh('powershell -NoProfile -ExecutionPolicy Bypass -File scripts/prune-shots.ps1 -KeepDays 3')}`)
+} catch (e) {
+  log(`shots: not pruned (${String(e.stderr ?? e.message).split('\n')[0]})`)
+}
+
 try {
   sh('git fetch origin')
   const ahead = Number(sh('git rev-list --count origin/main..main'))
