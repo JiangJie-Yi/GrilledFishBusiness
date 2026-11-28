@@ -301,11 +301,24 @@ const OUTING_EDGE = new THREE.MeshToonMaterial({ color: '#3a2416' })
 export function OutingPhoto() {
   const obj = useMemo(() => {
     const g = new THREE.Group()
-    // (its face to the room (-x): the box's -x side the photograph, the rest the frame's wood)
-    const m = new THREE.Mesh(new THREE.BoxGeometry(OUTING_T, OUTING_H, OUTING_W), [OUTING_EDGE, OUTING_FACE, OUTING_EDGE, OUTING_EDGE, OUTING_EDGE, OUTING_EDGE])
-    m.name = 'outing-photo'
-    g.add(m)
-    const ink = inkTogether([m], { width: 0.0012, weld: true })
+    // (its face to the room (-x): the box's -x side the photograph, the rest the frame's wood: two meshes, one a material (item 804: one box
+    // with a material for each side was a draw a side, six, and kept out of the room's merge, which takes one material a mesh; the frame's
+    // five sides in one now, drawn with the room's plain colours)
+    const box = new THREE.BoxGeometry(OUTING_T, OUTING_H, OUTING_W)
+    const part = (face: boolean) => {
+      const idx = box.index!.array, keep: number[] = []
+      for (const gr of box.groups) if ((gr.materialIndex === 1) === face) for (let i = gr.start; i < gr.start + gr.count; i++) keep.push(idx[i])
+      const p = box.clone()
+      p.clearGroups()
+      p.setIndex(keep)
+      return p
+    }
+    const frame = new THREE.Mesh(part(false), OUTING_EDGE), photo = new THREE.Mesh(part(true), OUTING_FACE)
+    box.dispose()
+    frame.name = 'outing-photo'
+    photo.name = 'outing-photo-face'
+    g.add(frame, photo)
+    const ink = inkTogether([frame, photo], { width: 0.0012, weld: true })
     if (ink) g.add(ink)
     return g
   }, [])
