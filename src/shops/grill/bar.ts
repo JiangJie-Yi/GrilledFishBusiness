@@ -615,8 +615,9 @@ export function pressDrinkTemp(n: number, dir: 1 | -1) {
   try { localStorage.setItem(DRINK_TEMP_KEY, JSON.stringify(DRINK_FRIDGE_TEMP.units.map((x) => x.set))) } catch { /* (not kept) */ }
 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __drinkTemp: DRINK_FRIDGE_TEMP })
-/** the stock room's noren: how many are passing through it just now (the stocker), its cloth swung aside by them */
-export const STORE_STATE = { passing: 0, push: 0 }
+/** the stock room's noren: how many are passing through it just now (the stocker), its cloth swung aside by them; which way they're going
+ * through (item 1028: 1 into the stock room, -1 out into the shop), the cloth pushed the way they go */
+export const STORE_STATE = { passing: 0, push: 0, dir: 1 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __storeState?: typeof STORE_STATE }).__storeState = STORE_STATE
 /** where each fridge's doors are in the world (DiningRoom keeps it): its sounds heard from there */
 export const FRIDGE_AT = [new THREE.Vector3(), new THREE.Vector3()]

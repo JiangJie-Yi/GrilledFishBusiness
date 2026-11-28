@@ -202,6 +202,12 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     const c = s.chore
     // (the stock room's noren swung aside as he goes through its doorway, either way)
     STORE_STATE.passing = storeWay && s.pos.distanceTo(storeWay.mid) < 0.3 ? 1 : 0
+    // (item 1028, the Tester window's 880: which way he's going through, so the cloth's pushed ahead of him: into the room going in, out to the
+    // shop coming out (it went into the room either way, behind him as he came out))
+    if (STORE_STATE.passing && storeWay) {
+      const ix = storeWay.inside.x - storeWay.out.x, iz = storeWay.inside.z - storeWay.out.z
+      STORE_STATE.dir = Math.sin(s.yaw) * ix + Math.cos(s.yaw) * iz >= 0 ? 1 : -1
+    }
     idleTick(who.id, s.phase === 'idle' && !SHOP.leaving, dt, true)
     if (s.phase === 'idle') {
       s.check += dt
