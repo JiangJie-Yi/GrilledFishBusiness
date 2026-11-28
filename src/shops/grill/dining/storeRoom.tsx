@@ -583,6 +583,32 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
   }, [top, len, deep, mid, z0])
   useEffect(() => () => shadeGeo.dispose(), [shadeGeo])
   const shadeData = useMemo(() => ({ noWorld: true, sunless: true }), [])
+  // (the plinths at the fridges' foot (items 952, 960) in one shape, the floor's hinoki on them: their texture coordinates the floor's own
+  // where they stand, its boards' grain running on up over their tops and down their faces toward the room)
+  const sills = useMemo(() => {
+    if (!frame) return null
+    const uw = deep - 0.008, zw = z1 - z0
+    const boxes = [
+      ...frame.ops.map(([a, b]) => [-FRIDGE_GAP + 0.002, a + 0.002, b - 0.002]),
+      ...frame.fillers.map(([a, b]) => [-FRIDGE_GAP + 0.005, a, b]),
+    ].map(([x0, za, zb]) => {
+      const x1 = WALL_OUT + 0.004, y0 = 0.004, y1 = FRIDGE_FOOT
+      const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, zb - za).translate((x0 + x1) / 2, (y0 + y1) / 2, (za + zb) / 2)
+      const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv
+      for (let i = 0; i < P.count; i++) {
+        const x = P.getX(i), y = P.getY(i), v = (z1 - P.getZ(i)) / zw
+        // (the face toward the room: its height across the boards; the top as the floor; the ends as the floor across, their height along)
+        if (Math.abs(N.getX(i)) > 0.5) U.setXY(i, y / uw, v)
+        else if (Math.abs(N.getY(i)) > 0.5) U.setXY(i, (x - 0.006) / uw, v)
+        else U.setXY(i, (x - 0.006) / uw, y / zw)
+      }
+      return g
+    })
+    const g = mergeGeometries(boxes)
+    for (const b of boxes) b.dispose()
+    return g
+  }, [frame, deep, z0, z1])
+  useEffect(() => () => sills?.dispose(), [sills])
   return (
     <group ref={whole}>
       <EditBlock>
@@ -656,16 +682,10 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
             into the floor to 7 mm under the restock doors' foot (0.193), from 2 mm off the fridge's back (and off the strip between two
             side by side, 3 mm proud of it, the plinth between them meeting theirs end to end) to 4 mm proud of the wall's inner face: the doors slide over it as they did, the stocker's reach
             from the lowest shelf up as it was) */}
-        {frame?.ops.map(([a, b]) => (
-          <mesh key={`fp${a}`} position={[(-FRIDGE_GAP + 0.002 + WALL_OUT + 0.004) / 2, (0.004 + FRIDGE_FOOT) / 2, (a + b) / 2]}>
-            <boxGeometry args={[WALL_OUT + 0.004 - (-FRIDGE_GAP + 0.002), FRIDGE_FOOT - 0.004, b - a - 0.004]} /><meshToonMaterial color="#35200f" />
-          </mesh>
-        ))}
-        {frame?.fillers.map(([a, b]) => (
-          <mesh key={`fq${a}`} position={[(-FRIDGE_GAP + 0.005 + WALL_OUT + 0.004) / 2, (0.004 + FRIDGE_FOOT) / 2, (a + b) / 2]}>
-            <boxGeometry args={[WALL_OUT + 0.004 - (-FRIDGE_GAP + 0.005), FRIDGE_FOOT - 0.004, b - a]} /><meshToonMaterial color="#35200f" />
-          </mesh>
-        ))}
+        {/* (item 960, the owner's 「沒填滿」, a red box round the same strip from over the stock room at night: in the frame's dark wood it read
+            as the slot still open, a black strip at the fridges' foot. The floor's own hinoki on it now, its grain running on from the
+            boards round it (sills): the floor stepping up into the opening, filled) */}
+        {sills && <mesh geometry={sills}><meshToonMaterial color="#ffffff" map={STORE_FLOOR} /></mesh>}
         {/* (the noren's rod on its two brackets taken away (item 709, the owner's red box): the noren hangs where it did, from the rod in its
             top band's sleeve, out of sight) */}
       </StaticBatch>
