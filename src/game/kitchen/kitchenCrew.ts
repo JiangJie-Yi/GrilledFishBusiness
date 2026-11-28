@@ -57,8 +57,14 @@ export function helperJobs(s: { free: boolean; serversBusy: boolean; foodWait: n
   const jobs: Job[] = []
   if (!s.free) return jobs
   if (s.serversBusy && (s.boxWait ?? -1) >= HELPER_AFTER) jobs.push('box')
+  // (item 1033, the Tester window's 886: what's plated and has waited as long as the bowls do before he's sent for them (HELP_AFTER) next,
+  // before the rest: by how far past alone, he went off to fill bowls with a dish waiting 6 to 8 minutes at the plating place, some over 10,
+  // and carried dishes 4 or 5 times an evening where he had 7; the later grilled courses came the later. A grilled fish cools as it waits,
+  // and a carry's quicker than a fill's walk to the cooker and the pot)
+  const foodFirst = s.serversBusy && s.foodWait >= HELP_AFTER
+  if (foodFirst) jobs.push('food')
   const rest: [Job, number][] = []
-  if (s.serversBusy && s.foodWait >= HELPER_AFTER) rest.push(['food', s.foodWait - HELPER_AFTER])
+  if (!foodFirst && s.serversBusy && s.foodWait >= HELPER_AFTER) rest.push(['food', s.foodWait - HELPER_AFTER])
   if (s.serversBusy && s.bowlsWait >= HELPER_AFTER) rest.push(['bowls', s.bowlsWait - HELPER_AFTER])
   if (s.serversBusy && s.pouredWait >= HELP_AFTER) rest.push(['tokkuri', s.pouredWait - HELP_AFTER])
   if (s.swampedSake) rest.push(['pour', Math.max(0, (s.pourWait ?? HELP_AFTER) - HELP_AFTER)])
