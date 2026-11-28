@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useProgress } from '@react-three/drei'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { bakeable, colourVertices, keyOf, plainShared } from './StaticBatch'
+import { bakeable, colourVertices, keepAttrsOf, keptExtras, keyOf, plainShared } from './StaticBatch'
 import { laterPending, laterSeen, sceneDrawn } from './Later'
 import { HOVER, anyLit } from '@/scene/interact/hoverGlow'
 import { WORLD, giveBack, mergeAway, mergeState, takeOut, type WorldSpan } from './worldMerge'
@@ -216,7 +216,7 @@ export const WorldBatch = memo(function WorldBatch() {
         m.updateWorldMatrix(true, false)
         const push = pushOf(m.material as THREE.Material)
         const own = push ? pushedOut(m.geometry, push) : m.geometry
-        const x = bakeable(own, toRoot ? new THREE.Matrix4().multiplyMatrices(toRoot, m.matrixWorld) : m.matrixWorld)
+        const x = bakeable(own, toRoot ? new THREE.Matrix4().multiplyMatrices(toRoot, m.matrixWorld) : m.matrixWorld, keepAttrsOf(m))
         // (a plain colour's on its points; the shared material's already plain colours have theirs)
         // (asked of each mesh, not its look's first: a look begun by a piece already on the shared material (plainColours) took the plain
         // colours after it as white (the room's rim, a book under the till, the first try))
@@ -227,12 +227,14 @@ export const WorldBatch = memo(function WorldBatch() {
         return x
       })
       const counts = geos.map((x) => x.attributes.position.count)
+      const more = keptExtras(geos)
       const geo = mergeGeometries(geos)
       for (const x of geos) x.dispose()
       if (!geo) continue
       // (its normals, UVs and colours let go of once they're on the graphics card: only its positions are written again (a part drawn in))
-      for (const k of ['normal', 'uv', 'color']) (geo.attributes[k] as THREE.BufferAttribute | undefined)?.onUpload(function (this: THREE.BufferAttribute) { (this as unknown as { array: unknown }).array = null })
+      for (const k of ['normal', 'uv', 'color', ...more]) (geo.attributes[k] as THREE.BufferAttribute | undefined)?.onUpload(function (this: THREE.BufferAttribute) { (this as unknown as { array: unknown }).array = null })
       const mesh = new THREE.Mesh(geo, hull ? flatInk(g.mat) : g.mat)
+      if (more.length) mesh.userData.keepAttrs = more
       mesh.name = 'world-batch'
       mesh.castShadow = g.cast
       mesh.receiveShadow = g.take

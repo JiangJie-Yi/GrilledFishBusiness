@@ -13,6 +13,10 @@ side and the footing's side by the steps (StoneSide, StoneFoot) in the steps' ow
 2026-11-21: 「這一片沒同步上」: they were still the courses' picture, small stones, beside the steps made over in item 485); the courses'
 picture (paving_atlas, slab) is no part's now. The footing weathered as the steps are (item 527: moss along its foot, its stones' greys
 apart, its foot dark with the ground's damp); the genkan's side's low curb (StoneSide) taken away (item 539, the owner's, 2026-11-22: 「這塊拿掉」).
+Each stone made twice (item 1009, the owner's, 2026-11-28: 「請用 backing map 來做」 over the steps' wireframe, each stone's rounded
+edge four rings of faces): as it was, only to bake from, and as the game draws it, its outline, one chamfer where its rounding ends
+and its flat top; the rounding, the dome, the granite's grain and the pebble-wash's pebbles baked onto it, a picture of normals in a
+second set of UVs (UVBake, bake_normals below); its colours as before.
 
 Run:
     blender -b --factory-startup --python blender/stonesteps.py -- <project path> [preview.png]
@@ -268,6 +272,15 @@ OVER = 0.002             # a tread's front stones this far out over its riser's 
 S_RINGS = (0.0, 0.0025, 0.005, 0.009, 0.028)
 S_ROUND = 0.009
 S_DOME = 0.0025          # (item 485: 0.004, the crowns' rise; lower, the stones read smoother, as the genkan's inside)
+# (item 1009) the low stones: their side's share of the bake's picture (it's mostly down in the pebble-wash), how much moss their
+# top's ring takes (the made stone's rings at 9 and 28 mm took a half and a quarter), the pebble-wash's faces' texels to the stones'
+# (it shows only in the joints); how many triangles they come to; each part as it was made (to bake from)
+LO_SIDE = 0.35
+LO_MOSS_IN = 0.4
+MORT_K = 0.45
+MORT_STEP = 0.5
+LO_TRIS = [0]
+HIGH = {}
 # what moss does to a stone's colour where it creeps onto it (item 626: the cushions gone, the moss is this colour alone: deeper, a moss's
 # green and not a stain's, 0.55, 0.76, 0.36 it was)
 GREEN = (0.42, 0.66, 0.24)
@@ -446,11 +459,16 @@ class Mossy:
         return m * clump
 
 
-def stone(bm, L, poly, face, crown, tint, moss, rnd=S_ROUND, rings=S_RINGS, dome=S_DOME, thick=SK, shade=None):
+def stone(bm, L, poly, face, crown, tint, moss, rnd=S_ROUND, rings=S_RINGS, dome=S_DOME, thick=SK, shade=None, low=None):
     """a stone on a face, as the genkan floor's pillow(): its outline (convex, in the face's a, b), its crown `crown` out of the face (a
     little domed toward its middle, a hair tilted), its edge rounded off (`rnd`), its sides straight in to its foot `thick` under the crown;
     its picture laid on it from the face (world size, its own place in it), its colour its tint, greened at its edge where moss is near
-    (and `shade`, if given, what its colour's taken down to at a point: item 527, the footing's foot dark with the ground's damp)"""
+    (and `shade`, if given, what its colour's taken down to at a point: item 527, the footing's foot dark with the ground's damp).
+    (item 1009, the owner's 「請用 backing map 來做」 over the steps' wireframe: each stone's rounded edge four rings of faces, its crown a
+    ladder of slivers across) `low`, a bmesh and its layers: the stone made again there as the game draws it, its rounding and its dome left
+    to the normal map baked from this one (bake_normals): its outline, one ring in where its rounding ends (a chamfer, the outline `rnd`
+    down), its top flat across that ring (at its dome's mean, tilted as it is), its sides. Each stone's picture fitted into one repeat of the
+    granite (the dice as they were thrown), so the atlas never cuts a stone across"""
     fr, out = FR[face], Vector(gv(OUT[face]))
     poly = ccw2(poly)
     n = len(poly)
@@ -507,8 +525,60 @@ def stone(bm, L, poly, face, crown, tint, moss, rnd=S_ROUND, rings=S_RINGS, dome
             prev = v
         acc += abs(info[prev][2] - info[foot_v[i]][2])
         flat[foot_v[i]] = (ia + da * acc, ib + db * acc)
+    # ---- (item 1009) the stone as the game draws it
+    lo_ = None
+    if low is not None:
+        bl, Ll = low
+        k_in = next((k for k in range(1, K) if rings[k] >= rnd), K - 1)
+        ring_in, e_in = rs_[k_in], rings[k_in]
+        linfo = {}
+
+        def lvert(a, b, h, ring):
+            g = fr(a, b, h)
+            v = bl.verts.new(gv(g))
+            linfo[v] = (a, b, h, g, ring)
+            return v
+
+        def plane(a, b):
+            return base + dome * 0.5 + tilt[0] * (a - ca) + tilt[1] * (b - cb)
+        lout = [lvert(a, b, plane(a, b) - drop2(0.0, rnd), 0) for a, b in poly]
+        # (a stone too small for any ring in: its top flat to its outline, no chamfer)
+        lin = [lvert(a, b, plane(a, b) - drop2(e_in, rnd), 1) for a, b in ring_in] if k_in > 0 else lout
+        lfoot = [lvert(a, b, crown - thick, 0) for a, b in poly]
+        ltop = ladder_fill(bl, lin)
+        lch, lsd = [], []
+        for i in range(n):
+            j = (i + 1) % n
+            if lin is not lout:
+                lch.append(bl.faces.new((lout[i], lout[j], lin[j], lin[i])))
+            lsd.append(bl.faces.new((lfoot[i], lfoot[j], lout[j], lout[i])))
+        # (its picture as the stone's above: flat from the face across its top, carried on over the chamfer and down its side)
+        lflat, slant, side = {}, [], []
+        for i in range(n):
+            ia, ib = ring_in[i]
+            da, db = poly[i][0] - ia, poly[i][1] - ib
+            ln = math.hypot(da, db)
+            if ln < 1e-9:
+                da, db = poly[i][0] - ca, poly[i][1] - cb
+                ln = math.hypot(da, db) or 1.0
+            da, db = da / ln, db / ln
+            s1 = (lout[i].co - lin[i].co).length
+            s2 = (lfoot[i].co - lout[i].co).length
+            slant.append(s1)
+            side.append(s2)
+            lflat[lin[i]] = (ia, ib)
+            lflat[lout[i]] = (ia + da * s1, ib + db * s1)
+            lflat[lfoot[i]] = (ia + da * (s1 + s2), ib + db * (s1 + s2))
+        lo_ = (bl, Ll, linfo, lin, lout, lfoot, ltop, lch, lsd, lflat, slant, side, ring_in)
     cen = Vector(gv(fr(ca, cb, crown - thick / 2)))
-    tile, off = 0.65, (RS.random(), RS.random())
+    # (the same two throws of the dice as ever, so every stone after it comes out as it did; each stone's picture now wholly within one
+    # repeat of it (item 1009: crossing one, the atlas cut its faces there, lines straight across the stones in the wireframe))
+    tile, r0, r1 = 0.65, RS.random(), RS.random()
+    pts = list(flat.values()) + (list(lo_[9].values()) if lo_ else [])
+    us, vs = [p[0] / tile for p in pts], [p[1] / tile for p in pts]
+    su, sv = max(us) - min(us), max(vs) - min(vs)
+    off = (r0 * (1 - su - 0.004) + 0.002 - min(us) if su < 0.996 else r0,
+           r1 * (1 - sv - 0.004) + 0.002 - min(vs) if sv < 0.996 else r1)
     for f in sides + tops:
         f.normal_update()
         if f in tops:
@@ -529,13 +599,82 @@ def stone(bm, L, poly, face, crown, tint, moss, rnd=S_ROUND, rings=S_RINGS, dome
             m = moss.at(*g) * (1.0, 0.95, 0.78, 0.5, 0.25)[min(ring, 4)]
             k = shade(*g) if shade else 1.0
             lp[L["col"]] = (*(tint[i_] * (1 - m * (1 - GREEN[i_])) * k for i_ in range(3)), 1.0)
+    if lo_ is not None:
+        bl, Ll, linfo, lin, lout, lfoot, ltop, lch, lsd, lflat, slant, side, ring_in = lo_
+        # (its top flat, its edge with the chamfer hard; the chamfer and the side smooth round it; in the bake's picture (UVBake) its top
+        # an island, the chamfer and the side unrolled round it another: a hard edge never runs through an island, so neither's colour
+        # bleeds into the other's)
+        for f in ltop + lch + lsd:
+            f.normal_update()
+            if f in lsd:
+                c = f.calc_center_median() - cen
+                c = c - out * c.dot(out)
+                want = f.normal.dot(c) > 0
+            else:
+                want = f.normal.dot(out) > 0
+            if not want:
+                f.normal_flip()
+            f.material_index = 0
+            f.smooth = f not in ltop
+        for i in range(n):
+            e = bl.edges.get((lin[i], lin[(i + 1) % n]))
+            if e is not None:
+                e.smooth = False
+        col_of = {}
+        for i in range(n):
+            col_of[lin[i]] = (i, 0.0)
+            col_of[lout[i]] = (i, slant[i])
+            col_of[lfoot[i]] = (i, slant[i] + LO_SIDE * side[i])
+        per = [0.0]
+        for i in range(n):
+            j = (i + 1) % n
+            per.append(per[-1] + math.hypot(poly[j][0] - poly[i][0], poly[j][1] - poly[i][1]))
+        tset = set(ltop)
+        for f in ltop + lch + lsd:
+            ks = [col_of[lp.vert][0] for lp in f.loops]
+            wrap = 0 in ks and (n - 1) in ks
+            for lp in f.loops:
+                v = lp.vert
+                a, b, h, g, ring = linfo[v]
+                ua, ub = lflat[v]
+                lp[Ll["uv"]].uv = (ua / tile + off[0], ub / tile + off[1])
+                if f in tset:
+                    lp[Ll["bake"]].uv = (a, b)
+                else:
+                    i, d = col_of[v]
+                    lp[Ll["bake"]].uv = (per[n] if (wrap and i == 0) else per[i], -d)
+                m = moss.at(*g) * (1.0 if ring == 0 else LO_MOSS_IN)
+                k = shade(*g) if shade else 1.0
+                lp[Ll["col"]] = (*(tint[i_] * (1 - m * (1 - GREEN[i_])) * k for i_ in range(3)), 1.0)
+        LO_TRIS[0] += (n - 2) + 2 * len(lch) + 2 * len(lsd)
     return len(sides) * 2 + sum(len(f.verts) - 2 for f in tops)
 
 
-def mortar(bm, L, lo, hi, moss, tile=0.25, cell=0.06, shows_only=None, shade=None):
+def lines_at(a0, a1, rep, step):
+    """(item 1009) where a pebble-wash face's grid lines cross one of its axes: its two ends and every `step` of its picture's repeat `rep`
+    between them (one within 1.5 cm of an end left out, unless it's a whole repeat's), so each cell lies within one repeat; `step` None: its
+    two ends only"""
+    if step is None:
+        return [a0, a1]
+    q = rep * step
+    per = max(1, round(1 / step))
+    out = [a0]
+    k = math.floor(a0 / q + 1e-9) + 1
+    while k * q < a1 - 1e-9:
+        x = k * q
+        if k % per == 0 or (x - a0 > 0.015 and a1 - x > 0.015):
+            out.append(x)
+        k += 1
+    out.append(a1)
+    return out
+
+
+def mortar(bm, L, lo, hi, moss, tile=0.25, shows_only=None, shade=None, low=None):
     """the pebble-wash's block from lo to hi (the game's x, y, z), its faces' picture laid at world size; each face that shows a coarse grid
-    (`cell`), its points greened where moss is (the joints there mossy), the back and the foot one quad (`shows_only`: the faces that show,
-    by name (front, back, top, foot, right, left), where it's not a step's)"""
+    (on its picture's quarter repeats, lines_at), its points greened where moss is (the joints there mossy), the back and the foot one quad (`shows_only`: the faces that show,
+    by name (front, back, top, foot, right, left), where it's not a step's). (item 1009) `low`: made again there as it is, each face its own
+    island in the bake's picture (UVBake), smaller than the stones' (MORT_K: it shows in the joints only, a face not shown a third of
+    that); what's turned away from every camera left out"""
     (x0, y0, z0), (x1, y1, z1) = lo, hi
     mid = ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
     tris = 0
@@ -545,29 +684,45 @@ def mortar(bm, L, lo, hi, moss, tile=0.25, cell=0.06, shows_only=None, shade=Non
                                                               ("right", "x", x1, ("z", z0, z1), ("y", y0, y1), True), ("left", "x", x0, ("z", z0, z1), ("y", y0, y1), True)):
         if shows_only is not None:
             shows = name_ in shows_only
-        nu = max(1, int(round((u1 - u0) / cell))) if shows else 1
-        nv = max(1, int(round((v1 - v0) / cell))) if shows else 1
-
-        def at(i, j):
-            g = {ax: val, ua: u0 + (u1 - u0) * i / nu, va: v0 + (v1 - v0) * j / nv}
-            return (g["x"], g["y"], g["z"])
-        vs = [[bm.verts.new(gv(at(i, j))) for j in range(nv + 1)] for i in range(nu + 1)]
+        # (item 1009: its grid's lines on every quarter of the picture's repeat (they were every 6 cm from its edge), so no cell runs over
+        # from one repeat into the next and the atlas cuts none of them (it had cut 236 faces into slivers, seen through the stones in the
+        # wireframe). In `low`, a face turned toward the shop (its back) or down (its foot) is left out: its back is to every camera; one not
+        # shown but turned out (the footing's face behind the band and the steps, its top under the genkan's stone, its side by the base) is
+        # kept, a cell a whole repeat (it shows through the joints: left out, the band's joints showed the base's timber))
+        out_ok = name_ not in ("back", "foot")
+        grid = {False: (lines_at(u0, u1, tile, MORT_STEP if shows else None), lines_at(v0, v1, tile, MORT_STEP if shows else None)),
+                True: (lines_at(u0, u1, tile, MORT_STEP if shows else 1.0), lines_at(v0, v1, tile, MORT_STEP if shows else 1.0))}
         out = Vector(gv(tuple((1.0 if k == ax else 0.0) * (1 if val > mid["xyz".index(ax)] else -1) for k in "xyz")))
-        for i in range(nu):
-            for j in range(nv):
-                f = bm.faces.new((vs[i][j], vs[i + 1][j], vs[i + 1][j + 1], vs[i][j + 1]))
-                f.normal_update()
-                if f.normal.dot(out) < 0:
-                    f.normal_flip()
-                f.material_index = 1
-                for lp in f.loops:
-                    co = lp.vert.co
-                    gx, gy, gz = co.x, co.z, -co.y
-                    lp[L["uv"]].uv = {"z": (gx / tile, gy / tile), "y": (gx / tile, gz / tile), "x": (gz / tile, gy / tile)}[ax]
-                    m = min(1.0, moss.at(gx, gy, gz) * 1.2) if shows else 0.0
-                    sh = shade(gx, gy, gz) if shade and shows else 1.0
-                    lp[L["col"]] = (*((1 - m * (1 - MOSS_TINT[k])) * sh for k in range(3)), 1.0)
-                tris += 2
+        for tgt, Lx, baked in [(bm, L, False)] + ([(low[0], low[1], True)] if low is not None and out_ok else []):
+            us_, vs_ = grid[baked]
+            nu, nv = len(us_) - 1, len(vs_) - 1
+
+            def at(i, j):
+                g = {ax: val, ua: us_[i], va: vs_[j]}
+                return (g["x"], g["y"], g["z"])
+            vs = [[tgt.verts.new(gv(at(i, j))) for j in range(nv + 1)] for i in range(nu + 1)]
+            for i in range(nu):
+                for j in range(nv):
+                    f = tgt.faces.new((vs[i][j], vs[i + 1][j], vs[i + 1][j + 1], vs[i][j + 1]))
+                    f.normal_update()
+                    if f.normal.dot(out) < 0:
+                        f.normal_flip()
+                    f.material_index = 1
+                    for lp in f.loops:
+                        co = lp.vert.co
+                        gx, gy, gz = co.x, co.z, -co.y
+                        lp[Lx["uv"]].uv = {"z": (gx / tile, gy / tile), "y": (gx / tile, gz / tile), "x": (gz / tile, gy / tile)}[ax]
+                        m = min(1.0, moss.at(gx, gy, gz) * 1.2) if shows else 0.0
+                        sh = shade(gx, gy, gz) if shade and shows else 1.0
+                        lp[Lx["col"]] = (*((1 - m * (1 - MOSS_TINT[k])) * sh for k in range(3)), 1.0)
+                        if baked:
+                            pu, pv = {"z": (gx, gy), "y": (gx, gz), "x": (gz, gy)}[ax]
+                            kk = MORT_K if shows else MORT_K / 3
+                            lp[Lx["bake"]].uv = (pu * kk, pv * kk)
+                    if baked:
+                        LO_TRIS[0] += 2
+                    else:
+                        tris += 2
     return tris
 
 
@@ -634,11 +789,37 @@ def wall_tint():
             return t
 
 
+def made(name, bm, bl):
+    """(item 1009) a part's two meshes: as its stones were made (`name`_hi, its three materials: kept only to bake from, HIGH) and as the
+    game draws them (`name`, the stones' and the pebble-wash's materials: the moss's has had no faces since item 626)"""
+    me = bpy.data.meshes.new(name + "_hi")
+    bm.to_mesh(me)
+    bm.free()
+    hi = bpy.data.objects.new(name + "_hi", me)
+    bpy.context.collection.objects.link(hi)
+    for m in STEP_M:
+        hi.data.materials.append(m)
+    HIGH[name] = hi
+    ml = bpy.data.meshes.new(name)
+    bl.to_mesh(ml)
+    bl.free()
+    o = bpy.data.objects.new(name, ml)
+    bpy.context.collection.objects.link(o)
+    for m in STEP_M[:2]:
+        o.data.materials.append(m)
+    ml.uv_layers.active = ml.uv_layers["UVMap"]
+    ml.uv_layers["UVMap"].active_render = True
+    parts.append(o)
+    return o
+
+
 def build_step(name):
     """one of the steps (or the band over them): its stones face by face, its pebble-wash block, its moss; one node, three materials"""
     W, H, D = SLABS[name]
     bm = bmesh.new()
     L = {"uv": bm.loops.layers.uv.new("UVMap"), "col": bm.loops.layers.color.new("Col")}
+    bl = bmesh.new()
+    low = (bl, {"uv": bl.loops.layers.uv.new("UVMap"), "bake": bl.loops.layers.uv.new("UVBake"), "col": bl.loops.layers.color.new("Col")})
     moss = Mossy(W)
     tris = {"stone": 0, "mortar": 0, "moss": 0}
     if name == "StoneStep0":
@@ -646,8 +827,8 @@ def build_step(name):
         moss.lines.append(((-W / 2 + 0.02, -H / 2 - 0.002, D / 2), (-W / 2 + 0.12, -H / 2 - 0.002, D / 2), 0.008))
         # (its stones as big as the steps' now (item 485): 0.15 apart they were a smaller paving than the treads below them)
         for poly in paving(-W / 2, W / 2, -H / 2, H / 2, 0.22):
-            tris["stone"] += stone(bm, L, poly, "front", D / 2, tint_of(), moss, rnd=0.005, rings=(0.0, 0.0015, 0.003, 0.005, 0.016), dome=0.002, thick=0.0105)
-        tris["mortar"] += mortar(bm, L, (-W / 2, -H / 2, -D / 2), (W / 2, H / 2, -D / 2 + 0.004), moss)
+            tris["stone"] += stone(bm, L, poly, "front", D / 2, tint_of(), moss, rnd=0.005, rings=(0.0, 0.0015, 0.003, 0.005, 0.016), dome=0.002, thick=0.0105, low=low)
+        tris["mortar"] += mortar(bm, L, (-W / 2, -H / 2, -D / 2), (W / 2, H / 2, -D / 2 + 0.004), moss, low=low)
     else:
         upper = name == "StoneStep1"
         # (where the tread's back corner is: the band's face over the upper step, 1.15 cm in from the step's back; the upper step's riser
@@ -681,7 +862,7 @@ def build_step(name):
         tread = paving(-W / 2 - SJ, W / 2 + SJ, -D / 2, D / 2 + OVER + SJ, 0.24)
         tints = [tint_of() for _ in tread]
         for poly, tn in zip(tread, tints):
-            tris["stone"] += stone(bm, L, poly, "top", H / 2, tn, moss)
+            tris["stone"] += stone(bm, L, poly, "top", H / 2, tn, moss, low=low)
         def edge_spans(axis, at, side):
             # (each tread stone's run along an edge of the tread: its vertices on that edge (within a mm), their extent on the other axis)
             out = []
@@ -694,7 +875,7 @@ def build_step(name):
         # riser's stones a row of their own: the owner's red lines, the tread's joints to be followed down), the same stone's tint)
         r_hi = H / 2 - SK - 2 * SJ
         for a0, a1, tn in edge_spans(1, D / 2 + OVER, None):
-            tris["stone"] += stone(bm, L, [(a0, r_lo + SJ), (a1, r_lo + SJ), (a1, r_hi), (a0, r_hi)], "front", D / 2, tn, moss)
+            tris["stone"] += stone(bm, L, [(a0, r_lo + SJ), (a1, r_lo + SJ), (a1, r_hi), (a0, r_hi)], "front", D / 2, tn, moss, low=low)
         # (the ends likewise: a stone under each tread stone at that end, from the step's back to behind the riser's stones, from its foot to
         # under the tread's)
         z_hi = D / 2 - SK - 2 * SJ
@@ -703,26 +884,19 @@ def build_step(name):
                 z0, z1 = max(z0, -D / 2), min(z1, z_hi)
                 if z1 - z0 < 0.02:
                     continue
-                tris["stone"] += stone(bm, L, [(z0, -H / 2 + SJ), (z1, -H / 2 + SJ), (z1, r_hi), (z0, r_hi)], face, W / 2, tn, moss)
+                tris["stone"] += stone(bm, L, [(z0, -H / 2 + SJ), (z1, -H / 2 + SJ), (z1, r_hi), (z0, r_hi)], face, W / 2, tn, moss, low=low)
         # (the pebble-wash's block: where the stones are, a recess under their crowns; the upper step's lower front (behind the lower
         # step) flush)
         if upper:
-            tris["mortar"] += mortar(bm, L, (-W / 2 + RECESS, -0.012, -D / 2), (W / 2 - RECESS, H / 2 - RECESS, D / 2 - RECESS), moss)
-            tris["mortar"] += mortar(bm, L, (-W / 2 + RECESS, -H / 2, -D / 2), (W / 2 - RECESS, -0.010, D / 2 - 0.004), moss)
+            tris["mortar"] += mortar(bm, L, (-W / 2 + RECESS, -0.012, -D / 2), (W / 2 - RECESS, H / 2 - RECESS, D / 2 - RECESS), moss, low=low)
+            tris["mortar"] += mortar(bm, L, (-W / 2 + RECESS, -H / 2, -D / 2), (W / 2 - RECESS, -0.010, D / 2 - 0.004), moss, low=low)
         else:
-            tris["mortar"] += mortar(bm, L, (-W / 2 + RECESS, -H / 2, -D / 2), (W / 2 - RECESS, H / 2 - RECESS, D / 2 - RECESS), moss)
+            tris["mortar"] += mortar(bm, L, (-W / 2 + RECESS, -H / 2, -D / 2), (W / 2 - RECESS, H / 2 - RECESS, D / 2 - RECESS), moss, low=low)
         # (item 626, the owner's 「青苔沒貼好」「青苔請用貼圖，而且面數這樣很浪費也不好看」: the cushions of moss in the corners are gone: out on
         # the street past the stones' feet some of them lay on the ground, some stood off it; the moss is the stones' and the joints' colour
         # where the cushions were, painted on (Mossy). Still made, and thrown away, so the dice come out as they did for every stone after)
         unmade(cush)
-    me = bpy.data.meshes.new(name)
-    bm.to_mesh(me)
-    bm.free()
-    o = bpy.data.objects.new(name, me)
-    bpy.context.collection.objects.link(o)
-    for m in STEP_M:
-        o.data.materials.append(m)
-    parts.append(o)
+    o = made(name, bm, bl)
     print("STEP424", name, tris)
     return o
 
@@ -777,6 +951,8 @@ def build_foot():
     W, H, D = SLABS["StoneFoot"]
     bm = bmesh.new()
     L = {"uv": bm.loops.layers.uv.new("UVMap"), "col": bm.loops.layers.color.new("Col")}
+    bl = bmesh.new()
+    low = (bl, {"uv": bl.loops.layers.uv.new("UVMap"), "bake": bl.loops.layers.uv.new("UVBake"), "col": bl.loops.layers.color.new("Col")})
     # (no greening toward its sides as a step's ends have: its moss lines only)
     moss = Mossy(W * 8)
     tris = {"stone": 0, "mortar": 0, "moss": 0}
@@ -817,18 +993,11 @@ def build_foot():
             return a + lean.get(round(a, 6), 0.0) * ((y - y0) / (y1 - y0) - 0.5) + inward * SJ
         for a0, a1 in course:
             poly = [(at(a0, y0 + SJ, 1), y0 + SJ), (at(a1, y0 + SJ, -1), y0 + SJ), (at(a1, y1 - SJ, -1), y1 - SJ), (at(a0, y1 - SJ, 1), y1 - SJ)]
-            tris["stone"] += stone(bm, L, poly, "right", W / 2, wall_tint(), moss, shade=damp)
-    tris["mortar"] += mortar(bm, L, (-W / 2, -H / 2, -D / 2), (W / 2 - RECESS, H / 2, D / 2), moss, shows_only=("right",), shade=damp)
+            tris["stone"] += stone(bm, L, poly, "right", W / 2, wall_tint(), moss, shade=damp, low=low)
+    tris["mortar"] += mortar(bm, L, (-W / 2, -H / 2, -D / 2), (W / 2 - RECESS, H / 2, D / 2), moss, shows_only=("right",), shade=damp, low=low)
     # (item 626: its cushions of moss along its foot gone, the moss painted on where they were (Mossy); thrown away as the steps' are)
     unmade(cush)
-    me = bpy.data.meshes.new("StoneFoot")
-    bm.to_mesh(me)
-    bm.free()
-    o = bpy.data.objects.new("StoneFoot", me)
-    bpy.context.collection.objects.link(o)
-    for m in STEP_M:
-        o.data.materials.append(m)
-    parts.append(o)
+    o = made("StoneFoot", bm, bl)
     print("STEP424", "StoneFoot", tris)
     return o
 
@@ -903,9 +1072,145 @@ bake_occlusion([s1, s2, s0, sf])
 # by its border's 16 px; the pebble-wash 512 kept as it is), so the page is 2048 by 1024: the game keeps it at twice its cap (floors.tsx's
 # pavingOf: a high tier's 2048 as the granite was, a medium one's 1024, its granite 504 as it was 512). The normals' strengths drawn in as
 # the game had them (the granite's 0.8, item 485; the pebble-wash's 1). The moss's material, nothing on it since item 626, left out
-STEP_ATLAS, STEP_CUT = slot_atlas("StepAtlas", [s1, s2, s0, sf], 2048, 1024, skip=lambda m: m.name.startswith("StepMoss"), cell=1024,
-                                  normals={"StepStone": 0.8, "StepPebble": 1.0})
+# (item 1009: its normals no longer packed beside it: baked, below)
+STEP_ATLAS, STEP_CUT = slot_atlas("StepAtlas", [s1, s2, s0, sf], 2048, 1024, skip=lambda m: m.name.startswith("StepMoss"), cell=1024)
 print("STEP_ATLAS", [m.name for m in STEP_ATLAS], "cut", STEP_CUT, "tris", sum(len(p.vertices) - 2 for o in (s1, s2, s0, sf) for p in o.data.polygons))
+# ---- (item 1009, the owner's 「請用 backing map 來做」 over the steps' wireframe: each stone's rounded edge four rings of faces, its crown a
+# ladder of slivers across) the stones the game draws are the low ones (made beside the stones as they were, stone() and mortar()'s `low`):
+# each its outline, a chamfer where its rounding ends and its flat top, about half the faces. What their faces lost is baked onto them: each
+# stone's rounded edge, its dome and tilt, the granite's grain and the pebble-wash's pebbles (their normal maps as strong as the game drew
+# them, 0.8 and 1), from each part as it was made (its _hi), into one picture of normals, every face its own place in it (UVBake,
+# STEP_BAKE_W by STEP_BAKE_H: the game keeps it at twice its cap, as it does the colours; packed into 2048 by 1024, the size the atlas's
+# normals were, the packer filled a third of it, the stones' tops 353 px a unit, a third of their colours'; square, 1,096). Cycles on
+# the processor, selected to active, the cage 4 mm out, its rays 12 mm. The colours stay the granite's and the pebble-wash's own repeating pictures (the atlas above), each stone's tint,
+# moss and the occlusion in its points as before
+STEP_BAKE_W, STEP_BAKE_H = 2048, 2048
+
+
+def pack_bake(objs, W=STEP_BAKE_W, H=STEP_BAKE_H, gap=8):
+    """every face of the parts its own place in the bake's picture (their islands as made: a stone's top, its chamfer and side unrolled,
+    each face of the pebble-wash; the sizes kept to each other, so a stone's texels are as many a unit wherever it is), `gap` pixels apart"""
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs:
+        o.select_set(True)
+        o.data.uv_layers.active = o.data.uv_layers["UVBake"]
+    bpy.context.view_layer.objects.active = objs[0]
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.context.scene.tool_settings.use_uv_select_sync = True
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.pack_islands(udim_source="CLOSEST_UDIM", rotate=True, scale=True, margin_method="FRACTION", margin=gap / max(W, H),
+                            shape_method="CONCAVE")
+    bpy.ops.object.mode_set(mode="OBJECT")
+    # (how much of the picture it fills; each part's texels a unit of its faces, the stones' (the densest half of its faces) and all)
+    fill, dens = 0.0, []
+    for o in objs:
+        me = o.data
+        uv = me.uv_layers["UVBake"].data
+        a3 = au = 0.0
+        per = []
+        for pl in me.polygons:
+            pts = [uv[li].uv for li in pl.loop_indices]
+            s = 0.0
+            for k in range(1, len(pts) - 1):
+                s += abs((pts[k][0] - pts[0][0]) * (pts[k + 1][1] - pts[0][1]) - (pts[k + 1][0] - pts[0][0]) * (pts[k][1] - pts[0][1])) / 2
+            au += s
+            a3 += pl.area
+            if pl.area > 1e-9:
+                per.append(math.sqrt(s * W * H / pl.area))
+        fill += au
+        per.sort()
+        dens += per[len(per) // 2:]
+        print("STEP_BAKE_UV", o.name, "faces", len(me.polygons), "share", round(au, 4), "px a unit", round(math.sqrt(au * W * H / max(a3, 1e-9))),
+              "stones'", round(per[(len(per) * 3) // 4]) if per else 0)
+    dens.sort()
+    print("STEP_BAKE_FILL", round(fill, 3), "stones' px a unit (median)", round(dens[len(dens) // 2]) if dens else 0)
+    for o in objs:
+        o.data.uv_layers.active = o.data.uv_layers["UVMap"]
+
+
+def bake_target(los, W=STEP_BAKE_W, H=STEP_BAKE_H):
+    """the picture the normals are baked into, the active one of every material of the parts' (packing their UVs reads its aspect: the
+    colours' page's read instead, each strip came out four times thinner than its length had it)"""
+    img = bpy.data.images.new("StepBakedNormal", W, H)
+    img.colorspace_settings.name = "Non-Color"
+    img.generated_color = (0.5, 0.5, 1.0, 1.0)
+    mats = []
+    for o in los:
+        for m in o.data.materials:
+            if m is not None and m not in mats:
+                mats.append(m)
+    for m in mats:
+        nt = m.node_tree
+        nd = nt.nodes.new("ShaderNodeTexImage")
+        nd.name = "BakeTarget"
+        nd.image = img
+        nt.nodes.active = nd
+    return img, mats
+
+
+def bake_normals(los, img, mats, W=STEP_BAKE_W, H=STEP_BAKE_H):
+    """each part's normals, as it was made, baked onto it as it's drawn (in its UVBake), all into one picture"""
+    # (the made stones' normal maps as strong as the game drew them: slot_atlas's normals were drawn in at 0.8 and 1, item 485)
+    for m in STEP_M[:2]:
+        for nd in m.node_tree.nodes:
+            if nd.type == "NORMAL_MAP":
+                nd.inputs["Strength"].default_value = {"StepStone": 0.8, "StepPebble": 1.0}[m.name]
+    sc = bpy.context.scene
+    sc.render.engine = "CYCLES"
+    sc.cycles.device = "CPU"
+    sc.cycles.samples = 8
+    for o in los:
+        hi = HIGH[o.name]
+        o.data.uv_layers.active = o.data.uv_layers["UVBake"]
+        bpy.ops.object.select_all(action="DESELECT")
+        hi.select_set(True)
+        o.select_set(True)
+        bpy.context.view_layer.objects.active = o
+        bpy.ops.object.bake(type="NORMAL", normal_space="TANGENT", use_selected_to_active=True, cage_extrusion=0.004,
+                            max_ray_distance=0.012, margin=3, use_clear=False)
+        o.data.uv_layers.active = o.data.uv_layers["UVMap"]
+    for m in mats:
+        nt = m.node_tree
+        nt.nodes.remove(nt.nodes["BakeTarget"])
+    # (how much of it the bake wrote: what's no longer the flat normal it began as)
+    a = np.array(img.pixels[:], np.float32).reshape(H, W, 4)
+    tilt = np.abs(a[..., 0] - 0.5) + np.abs(a[..., 1] - 0.5)
+    print("STEP_BAKE_NORMALS", "written", round(float((tilt > 1.5 / 255).mean()), 3), "tilted over 20 degrees", round(float((tilt > 0.17).mean()), 4))
+    img.pack()
+
+
+def wire_normals(mats, img):
+    """the page's material: its colour read through the stones' own picture's UVs (UVMap) and its normals the baked picture's (UVBake)"""
+    for m in mats:
+        nt = m.node_tree
+        bsdf = nt.nodes["Principled BSDF"]
+        for ln in list(bsdf.inputs["Normal"].links):
+            nt.links.remove(ln)
+        for nd in list(nt.nodes):
+            if nd.type == "TEX_IMAGE" and nd.image is not None:
+                uva = nt.nodes.new("ShaderNodeUVMap")
+                uva.uv_map = "UVMap"
+                nt.links.new(uva.outputs["UV"], nd.inputs["Vector"])
+        uvb = nt.nodes.new("ShaderNodeUVMap")
+        uvb.uv_map = "UVBake"
+        ti = nt.nodes.new("ShaderNodeTexImage")
+        ti.image = img
+        nt.links.new(uvb.outputs["UV"], ti.inputs["Vector"])
+        nm = nt.nodes.new("ShaderNodeNormalMap")
+        nm.uv_map = "UVBake"
+        nm.inputs["Strength"].default_value = 1.0
+        nt.links.new(ti.outputs["Color"], nm.inputs["Color"])
+        nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
+
+
+LOWS = [s1, s2, s0, sf]
+STEP_NRM, STEP_NRM_MATS = bake_target(LOWS)
+pack_bake(LOWS)
+bake_normals(LOWS, STEP_NRM, STEP_NRM_MATS)
+wire_normals(STEP_NRM_MATS, STEP_NRM)
+for _h in list(HIGH.values()):
+    bpy.data.objects.remove(_h, do_unlink=True)
+print("STEP_LOW", "tris", LO_TRIS[0], "as drawn", sum(len(p.vertices) - 2 for o in LOWS for p in o.data.polygons))
 s2.location = P(0, 0, 0.5)   # (apart in the file; the game sets each where it stands)
 s0.location = P(0, 0, -0.5)
 sf.location = P(4, 0, 0)

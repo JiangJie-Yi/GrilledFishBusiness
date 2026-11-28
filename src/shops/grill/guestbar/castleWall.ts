@@ -76,9 +76,10 @@ const smooth = (e0: number, e1: number, x: number) => {
 const GRANITE_URL = import.meta.env.BASE_URL + 'textures/plinth_granite.webp'
 const GRANITE_SRGB: [number, number, number] = [124.8, 120.9, 114.7]
 const GRANITE_MEAN = new THREE.Vector3(0.2147, 0.201, 0.1804)
-const GRANITE_TILE = 0.75
+export const GRANITE_TILE = 0.75
 let graniteTex: THREE.Texture | null = null
-const graniteDetail = () => {
+/** (and the way in's curb and stepping stones' picture, item 1009: guestbar/ground) */
+export const graniteDetail = () => {
   if (!graniteTex) {
     graniteTex = new THREE.TextureLoader().load(GRANITE_URL)
     graniteTex.wrapS = graniteTex.wrapT = THREE.RepeatWrapping

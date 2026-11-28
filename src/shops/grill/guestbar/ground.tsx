@@ -24,6 +24,7 @@ import { groundWet } from '@/game/world/puddles'
 import { signTexture } from '@/scene/props/signFont'
 import { getClock } from '@/ui/kit/clockStore'
 import { RAIN_NOW } from './shopFront'
+import { GRANITE_TILE, graniteDetail } from './castleWall'
 import { skyNow } from '@/shops/grill/dining/ambient'
 
 /** heights in the floor's frame: the earth's sheet (2 mm under the street's level, -0.46); the gravel's top, just under the stone steps'
@@ -188,19 +189,13 @@ const GRAVEL_TEX = signTexture(512, 512, (g) => {
 if (GRAVEL_TEX) GRAVEL_TEX.anisotropy = 4
 const GRAVEL_MAT = new THREE.MeshToonMaterial({ map: GRAVEL_TEX })
 GRAVEL_MAT.name = 'ShopGravel'
-/** granite (御影石): near white (each stone's own grey multiplies it), flecked dark and pale, a repeat 0.2 across */
-const STONE_TEX = signTexture(128, 128, (g) => {
-  g.fillStyle = '#e4e1da'
-  g.fillRect(0, 0, 128, 128)
-  const rnd = seeded(727)
-  for (let i = 0; i < 900; i++) {
-    const x = rnd() * 128, y = rnd() * 128, r = 0.5 + rnd() * rnd() * 2.2, k = rnd()
-    g.fillStyle = k < 0.45 ? 'rgba(52,50,48,0.55)' : k < 0.75 ? 'rgba(120,114,106,0.45)' : 'rgba(255,255,252,0.7)'
-    for (const dx of [-128, 0, 128]) for (const dy of [-128, 0, 128]) { g.beginPath(); g.arc(x + dx, y + dy, r, 0, Math.PI * 2); g.fill() }
-  }
-}, true)
-/** the curb's and the stepping stones' granite: each stone's own grey in its points, over the flecks; its faces flat */
-const STONE_MAT = new THREE.MeshToonMaterial({ map: STONE_TEX, vertexColors: true })
+/**
+ * the curb's and the stepping stones' granite: the way in's steps' own (item 1009, the owner's 「請用 backing map 來做」 over the steps and
+ * these stones, and 「階梯的與地基的石階不太同…須同步一下」: a picture of flecks drawn here, a repeat 0.2 across, beside the steps' fine
+ * granite baked in blender/stonesteps.py): their picture, as the plinth has it (castleWall's graniteDetail, a repeat GRANITE_TILE across);
+ * each stone's tint in its points, as the steps' are; its faces flat
+ */
+const STONE_MAT = new THREE.MeshToonMaterial({ map: graniteDetail(), vertexColors: true })
 STONE_MAT.name = 'ShopCurb'
 /** a tuft of mondo grass: narrow dark blades from its foot, arching out, paler at their tips; clear between them */
 const TUFT_TEX = signTexture(128, 128, (g) => {
@@ -252,7 +247,7 @@ class Faces {
     const n = this.n, up = Math.abs(n.y) > 0.7, xs = Math.abs(n.x) > Math.abs(n.z)
     for (const [p, q] of [[a, ca], [b, cb], [c, cc]] as const) {
       this.pos.push(p.x, p.y, p.z); this.nor.push(n.x, n.y, n.z); this.col.push(q.r, q.g, q.b)
-      this.uv.push((up ? p.x : xs ? p.z : p.x) / 0.2, (up ? p.z : p.y) / 0.2)
+      this.uv.push((up ? p.x : xs ? p.z : p.x) / GRANITE_TILE, (up ? p.z : p.y) / GRANITE_TILE)
     }
   }
   /** a quad a b c d (counter-clockwise seen from its front), its two top points' colour and its two bottom ones' */
@@ -270,7 +265,12 @@ class Faces {
     const V = (p: [number, number], y: number) => new THREE.Vector3(p[0], y, p[1])
     const lit = cTop.clone().multiplyScalar(1.07)
     // (its top: the inner outline, in triangles that don't all meet at one point; each turned to face up, whichever way it came)
-    const tris = THREE.ShapeUtils.triangulateShape(inner.map(([x, z]) => new THREE.Vector2(x, -z)), [])
+    // (item 1009, the owner's wireframe of the stepping stones: ear-clipped (earcut), a nine-sided top came out in slivers fanned from one
+    // corner; laid in a ladder across it instead, from its two ends in turn toward its middle (blender/common.py's ladder_fill), as many)
+    const tris: [number, number, number][] = []
+    for (let lo = 0, hi = n - 1, side = 0; hi - lo > 1; side ^= 1) {
+      if (side === 0) { tris.push([lo, lo + 1, hi]); lo++ } else { tris.push([lo, hi - 1, hi]); hi-- }
+    }
     for (const [i, j, k] of tris) {
       const A = inner[i], B = inner[j], C = inner[k]
       const up = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]) < 0
@@ -340,7 +340,10 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
     // ---- the curb: its stones along the bed's outer edge
     const curb = curbStones(plan.runs, CURB_W, CURB_LEN, CURB_SPREAD, CURB_JOINT, [], 725)
     const f = new Faces()
-    const greys = ['#a19e96', '#aaa79f', '#96938c', '#b2afa7', '#9b978e'].map((h) => new THREE.Color(h))
+    // (item 1009: each stone's tint over the steps' granite, as the steps' wall's stones are (blender/stonesteps.py's WALL_TINTS, as seen);
+    // greys over a near-white picture of flecks they were)
+    const greys = [[1.0, 1.0, 1.0], [0.99, 0.975, 0.95], [0.94, 0.955, 0.98], [0.9, 0.895, 0.89], [0.96, 0.96, 0.955]]
+      .map(([r, g, b]) => new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace))
     for (const s of curb) {
       const c = greys[Math.floor(rnd() * greys.length)].clone().multiplyScalar(0.94 + rnd() * 0.1)
       const top = CURB_TOP + (rnd() - 0.5) * 0.006, turn = (rnd() - 0.5) * 0.02
@@ -351,7 +354,9 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
       // (counter-clockwise from above, as the stone's faces are made: x then z the other way round)
       f.stone(outline.reverse(), top, EARTH_Y, 0.006, c, c.clone().multiplyScalar(0.8), c.clone().multiplyScalar(0.52))
     }
-    const stoneTones = ['#aaa396', '#9e978a', '#b3ac9f', '#968f82'].map((h) => new THREE.Color(h))
+    // (item 1009: the steps' own tints over their granite (stonesteps.py's STEP_TINTS, as seen))
+    const stoneTones = [[1.0, 1.0, 1.0], [1.0, 0.97, 0.92], [0.93, 0.95, 0.98], [0.96, 0.95, 0.94]]
+      .map(([r, g, b]) => new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace))
     for (const [sx, sz, turn] of stepAt) {
       const n = 9, outline: [number, number][] = []
       for (let i = 0; i < n; i++) {

@@ -123,7 +123,7 @@ export function colourVertices(g: THREE.BufferGeometry, c: THREE.Color) {
   g.setAttribute('color', new THREE.BufferAttribute(a, 3))
 }
 
-export function bakeable(g: THREE.BufferGeometry, m: THREE.Matrix4) {
+export function bakeable(g: THREE.BufferGeometry, m: THREE.Matrix4, extra: readonly string[] = []) {
   const src = g.index ? g.toNonIndexed() : g
   const out = new THREE.BufferGeometry()
   const n = src.attributes.position.count
@@ -131,8 +131,11 @@ export function bakeable(g: THREE.BufferGeometry, m: THREE.Matrix4) {
     const at = src.attributes[a]
     out.setAttribute(a, at ? at.clone() : new THREE.BufferAttribute(new Float32Array(n * (a === 'uv' ? 2 : 3)), a === 'uv' ? 2 : 3))
   }
+  // (`extra`: what else a caller's material reads and it has (item 1009: the stone steps' second UVs, their baked normals' place))
+  const more = extra.filter((a) => src.attributes[a])
+  for (const a of more) out.setAttribute(a, src.attributes[a].clone())
   // (and its colours, where they're carried by its vertices: a material shared by pieces of many colours)
-  const has = src.attributes.color ? [...ATTRS, 'color'] : ATTRS
+  const has = [...ATTRS, ...more, ...(src.attributes.color ? ['color'] : [])]
   if (src.attributes.color) out.setAttribute('color', src.attributes.color.clone())
   out.applyMatrix4(m)
   // (a mirroring transform turns the faces inside out: wind them back)
@@ -165,7 +168,7 @@ export function StaticBatch({ children, parts, plain = false }: { children: Reac
       if (!m.visible) return
       const key = `${keyOf(m.material)}|${m.renderOrder}`
       const g = groups.get(key) ?? { mat: m.material as THREE.Material, geos: [] as THREE.BufferGeometry[], shadow: false, order: m.renderOrder, count: 0, parts: [] }
-      const geo = bakeable(m.geometry, new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld))
+      const geo = bakeable(m.geometry, new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld), keepAttrsOf(m))
       const part = parts ? partOf(m) : null
       if (part) g.parts.push([part, g.count, geo.attributes.position.count])
       g.count += geo.attributes.position.count
@@ -176,10 +179,12 @@ export function StaticBatch({ children, parts, plain = false }: { children: Reac
     const made: THREE.Mesh[] = []
     const ranges = new Map<string, [THREE.Mesh, number, number][]>()
     for (const { mat, geos, shadow, order, parts: marked } of groups.values()) {
+      const more = keptExtras(geos)
       const geo = mergeGeometries(geos)
       for (const x of geos) x.dispose()
       if (!geo) continue
       const mesh = new THREE.Mesh(geo, mat)
+      if (more.length) mesh.userData.keepAttrs = more
       mesh.castShadow = shadow
       mesh.receiveShadow = true
       mesh.raycast = () => {}
@@ -475,7 +480,28 @@ export function homeCopy(root: THREE.Object3D, movers: THREE.Object3D[]) {
   }
 }
 
-export function mergeByMaterial(root: THREE.Object3D, keep: (o: THREE.Object3D) => boolean = () => false) {
+/**
+ * (item 1009) what a merge keeps of its geometries' attributes besides the positions, normals, UVs and colours (bakeable's `extra`, asked for
+ * by a mesh's `userData.keepAttrs`): those every one of them has, dropped from the rest (mismatched, they won't merge). The merged mesh
+ * asks for them again (its userData.keepAttrs), so a batch over it keeps them too: the stone steps' second UVs, where their baked normals are
+ */
+export function keptExtras(geos: THREE.BufferGeometry[]) {
+  const extra = new Set<string>()
+  for (const x of geos) for (const a of Object.keys(x.attributes)) if (!(ATTRS as readonly string[]).includes(a) && a !== 'color') extra.add(a)
+  const kept: string[] = []
+  for (const a of extra) {
+    if (geos.every((x) => x.attributes[a])) kept.push(a)
+    else for (const x of geos) if (x.attributes[a]) x.deleteAttribute(a)
+  }
+  return kept
+}
+
+/** the mesh's own ask of a merge (keptExtras) */
+export const keepAttrsOf = (m: THREE.Object3D) => (m.userData.keepAttrs as string[] | undefined) ?? []
+
+/** `extra`: attributes kept through the merge besides the positions, normals, UVs and colours (each kept only where every mesh of a material
+ * has it: mismatched, they won't merge) */
+export function mergeByMaterial(root: THREE.Object3D, keep: (o: THREE.Object3D) => boolean = () => false, extra: readonly string[] = []) {
   root.updateWorldMatrix(true, true)
   const inv = new THREE.Matrix4().copy(root.matrixWorld).invert()
   const groups = new Map<THREE.Material, { geos: THREE.BufferGeometry[]; meshes: THREE.Mesh[] }>()
@@ -485,17 +511,19 @@ export function mergeByMaterial(root: THREE.Object3D, keep: (o: THREE.Object3D) 
     if (!(m instanceof THREE.Mesh) || m instanceof THREE.SkinnedMesh || m instanceof THREE.InstancedMesh || Array.isArray(m.material) || !m.visible) return
     if (kept(m)) return
     const g = groups.get(m.material) ?? { geos: [], meshes: [] }
-    g.geos.push(bakeable(m.geometry, new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)))
+    g.geos.push(bakeable(m.geometry, new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld), [...extra, ...keepAttrsOf(m)]))
     g.meshes.push(m)
     groups.set(m.material, g)
   })
   const merged = new Set<THREE.Object3D>([...groups.values()].flatMap((g) => (g.meshes.length < 2 ? [] : g.meshes)))
   for (const [mat, { geos, meshes }] of groups) {
     if (meshes.length < 2) { for (const x of geos) x.dispose(); continue }
+    const more = keptExtras(geos)
     const geo = mergeGeometries(geos)
     for (const x of geos) x.dispose()
     if (!geo) continue
     const mesh = new THREE.Mesh(geo, mat)
+    if (more.length) mesh.userData.keepAttrs = more
     mesh.name = meshes[0].name
     mesh.castShadow = meshes.some((x) => x.castShadow)
     mesh.receiveShadow = meshes.some((x) => x.receiveShadow)
