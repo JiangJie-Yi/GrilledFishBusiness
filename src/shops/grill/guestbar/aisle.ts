@@ -100,27 +100,34 @@ export function squeezeLay(zones: Squeeze[], line: number, a: number) {
   }
   return l
 }
+/** (item 857) how far off the aisle's line a leg's ends may be and it still runs along the aisle, to be bent in (it was 0.06: a server's way
+ * from their gate's outside, 0.07 off the line, ran straight on past the cats' stand at -1.035 to -1.053, kept to by nothing, their body
+ * 13 cm in it; the stock keeper's, from the gate's outside 0.15 off, the same) */
+const AISLE_BAND = 0.16
 /** a way (the bar's frame) bent in round those stretches where it runs along the first counter's aisle (`c`): its corners where each
- * stretch's ramps begin and end, and its own points on the aisle's line in a stretch drawn in; its first point (where they are now) as
- * it is, and if that's in a stretch, a step on from it drawn in already (set off from a stool by the cats' stand, they'd have come in
- * across the whole of it, and gone into its end) */
+ * stretch's ramps begin and end, and its own points in a stretch drawn in; its first point (where they are now) as it is, and if that's in
+ * a stretch, a step on from it drawn in already (set off from a stool by the cats' stand, they'd have come in across the whole of it, and
+ * gone into its end). A leg along the aisle (both its ends within AISLE_BAND of its line) is kept where it runs or in to the stretch's line,
+ * whichever's nearer the counter, so a leg running in toward the counter (to a seat, to the gate's outside) isn't drawn back out */
 export function squeezePath(path: THREE.Vector3[], c: Counter, line: number, zones: Squeeze[]) {
   if (!zones.length || path.length < 2) return path
   const A = (v: THREE.Vector3) => (v.x - c.at.x) * c.along.x + (v.z - c.at.z) * c.along.z
   const L = (v: THREE.Vector3) => (v.x - c.at.x) * c.lay.x + (v.z - c.at.z) * c.lay.z
-  const onLine = (v: THREE.Vector3) => Math.abs(L(v) - line) < 0.06
-  const drawn = (a: number) => squeezeLay(zones, line, a) > line + 1e-3
-  const put = (a: number, y: number) => c.at.clone().addScaledVector(c.along, a).addScaledVector(c.lay, squeezeLay(zones, line, a)).setY(y)
+  const inAisle = (v: THREE.Vector3) => Math.abs(L(v) - line) < AISLE_BAND
+  const drawn = (a: number, l: number) => squeezeLay(zones, line, a) > l + 1e-3
+  const put = (a: number, l: number, y: number) => c.at.clone().addScaledVector(c.along, a).addScaledVector(c.lay, Math.max(l, squeezeLay(zones, line, a))).setY(y)
   const out = [path[0]]
   for (let i = 1; i < path.length; i++) {
     const p = path[i - 1], q = path[i]
-    if (!onLine(p) || !onLine(q)) { out.push(onLine(q) && drawn(A(q)) ? put(A(q), q.y) : q); continue }
-    const ap = A(p), aq = A(q), dir = Math.sign(aq - ap) || 1
-    const first = i === 1 && drawn(ap) && Math.abs(aq - ap) > 0.2
-    if (first) out.push(put(ap + dir * 0.12, p.y))
+    if (!inAisle(p) || !inAisle(q)) { out.push(inAisle(q) && drawn(A(q), L(q)) ? put(A(q), L(q), q.y) : q); continue }
+    const ap = A(p), aq = A(q), lp = L(p), lq = L(q), dir = Math.sign(aq - ap) || 1
+    // (where the leg itself runs at a place along it)
+    const layAt = (a: number) => (Math.abs(aq - ap) < 1e-6 ? lq : lp + ((lq - lp) * (a - ap)) / (aq - ap))
+    const first = i === 1 && drawn(ap, lp) && Math.abs(aq - ap) > 0.2
+    if (first) out.push(put(ap + dir * 0.12, layAt(ap + dir * 0.12), p.y))
     for (const a of zones.flatMap((z) => [z.a0 - SQUEEZE_RAMP, z.a0, z.a1, z.a1 + SQUEEZE_RAMP]).filter((x) => (x - ap) * dir > (first ? 0.13 : 0.01) && (aq - x) * dir > 0.01)
-      .sort((x, y) => (x - y) * dir)) out.push(put(a, q.y))
-    out.push(drawn(aq) ? put(aq, q.y) : q)
+      .sort((x, y) => (x - y) * dir)) out.push(put(a, layAt(a), q.y))
+    out.push(drawn(aq, lq) ? put(aq, lq, q.y) : q)
   }
   return out
 }

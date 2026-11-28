@@ -263,6 +263,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const al = at.map((d) => d.dot(c.along))
     return { a0: Math.min(...al) - 0.21, a1: Math.max(...al) + 0.21, back: Math.min(...at.map((d) => d.dot(c.lay))) - 0.21 }
   }, [counters, seats])
+  /** (item 857) a server's way in or out, along the first counter's aisle to the front door (the side counter's server's from its corner,
+   * past the cats' stand): bent in past it as their errands' ways are (go's squeezePath; it walked them straight by it) */
+  const commuteWay = (way: THREE.Vector3[]) => {
+    const c0 = counters[0], line = -aisleOf(c0)
+    const zones = stoolLine && wallKeep.current.boxes.length ? aisleSqueeze(wallKeep.current.boxes, line, stoolLine.back, SERVER_HALF) : []
+    return squeezePath(way, c0, line, zones)
+  }
   const wcs = useMemo(() => (given ? toiletsOf(counters) : null), [counters, given])
   const fridges = useMemo(() => (given ? fridgesOf(counters) : null), [counters, given])
   // (the stretches of the side wall kept clear for the fridges: one array, so the wall (memo'd) isn't drawn again with every redraw here)
@@ -5152,7 +5159,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (o && performance.now() - SHOP.openedAt < 4000) {
             const way = [home.at.clone(), ...home.way.slice(1).map((v) => v.clone()), ...(home.counter ? [aisleCorner(counters[home.counter])] : []), doorOf(counters)]
             way.push(...doorOutOf(counters))
-            w.in = makeTrip(id, 'in', way.reverse(), delayOf(id, SHOP.day + 0.5) * 0.8 + 0.8, paceOf(id))
+            w.in = makeTrip(id, 'in', commuteWay(way).reverse(), delayOf(id, SHOP.day + 0.5) * 0.8 + 0.8, paceOf(id))
           } else { w.arrived = true; clockIn(id, minutesNow()) }
         }
         if (w.in && o) {
@@ -6254,7 +6261,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           w.waitAt = undefined
           const way = [...from, ...h.way.slice(1).map((v) => v.clone()), ...(h.counter ? [aisleCorner(counters[h.counter])] : []), doorOf(counters)]
           way.push(...doorOutOf(counters))
-          w.out = makeTrip(id, 'out', way, delayOf(id, SHOP.day), paceOf(id))
+          w.out = makeTrip(id, 'out', commuteWay(way), delayOf(id, SHOP.day), paceOf(id))
           SHOP.walking.add(id)
         }
         walkCommute(o, w.out, w)
