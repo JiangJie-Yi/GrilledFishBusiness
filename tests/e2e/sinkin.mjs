@@ -19,6 +19,12 @@ await page.waitForTimeout(Number(process.env.WARM ?? 15000))
 const res = await page.evaluate(async ({ WATCH, STEP, TOL, only, who, BOX, JOBTOL, GUESTS, GLASS }) => {
   const T = window.__THREE, s = window.__scene
   const onlySet = only ? new Set(only.split(',')) : null
+  // (item 855: a mesh the room's merge draws (scene/render/worldMerge's mergeAway) reads its own `visible` as false while the merged copy
+  // draws it, and that copy has no piece's id: so every merged piece (the benches, the till's counter, most of what stands still, since
+  // f2dd6875 on 11-22 merged the whole room by default) was passed over here. Counted as shown, its own geometry where it stands (the merge
+  // leaves it there). The dev server's module itself; on a build, a mesh given the merge's own `visible` is taken as merged)
+  const WM = await import('/src/scene/render/worldMerge.ts').catch(() => null)
+  const drawnByMerge = (q) => (WM ? WM.mergedAway(q) : !!Object.getOwnPropertyDescriptor(q, 'visible')?.get)
   // (the furniture: every edit piece's solid meshes, their boxes in their own frames; not what's carried or eaten, not see-through, not
   // the floor and the walls)
   const solids = []
@@ -100,7 +106,7 @@ const res = await page.evaluate(async ({ WATCH, STEP, TOL, only, who, BOX, JOBTO
       const body = new T.Box3().setFromPoints(pts).expandByScalar(0.05)
       for (const so of solids) {
         let vis = true
-        for (let q = so.m; q; q = q.parent) if (!q.visible) { vis = false; break }
+        for (let q = so.m; q; q = q.parent) if (!q.visible && !(q === so.m && drawnByMerge(q))) { vis = false; break }
         if (!vis) continue
         // (the figure's own carried things are no furniture)
         let mine = false
