@@ -1,6 +1,6 @@
 // Models running through each other (穿模), checked in a browser: every solid mesh in the shop is measured, and wherever two from different
-// pieces overlap in their bounds, a sample of one's vertices is tested for lying inside the other (a ray out from the point crosses the other's
-// surface an odd number of times, and it's deeper in than a hair: both ways out are further than TOL). Pairs with more than a few points
+// pieces overlap in their bounds, a sample of one's vertices is tested for lying inside the other (rays out from the point, each both ways,
+// cross the other's surface an odd number of times, and it's deeper in than a hair: both ways out are further than TOL). Pairs with more than a few points
 // buried are reported, worst first, named by where they sit in the scene. Things merely resting on each other (a cup on a table) touch at
 // their surfaces and aren't counted.
 //
@@ -61,16 +61,20 @@ const found = await page.evaluate(({ TOL, BY, NEAR }) => {
   })
   const ray = new Ray()
   const dirs = [new V(0.577, 0.577, 0.577), new V(-0.6, 0.2, 0.77).normalize(), new V(0.3, -0.9, 0.3).normalize()]
+  // (a direction counts only when its ray crosses an odd number of times both ways out: inside a closed shape both do. Beside an open one
+  // (item 1025: the lanterns' paper, a tube whose ends are its caps, their own meshes) a ray in through its side and out through its open end
+  // crosses once one way and not at all the other: 9 to 18 of the genkan door frame's points were "in" the red lantern's paper, 2 to 6 cm out
+  // of it, more the further it was hung from the door)
   const inside = (p, mesh) => {
     let odd = 0, near = Infinity
     for (const d of dirs) {
       ray.set(p, d)
       const hits = ray.intersectObject(mesh, false)
-      if (hits.length % 2 === 1) odd++
       if (hits[0]) near = Math.min(near, hits[0].distance)
       ray.set(p, d.clone().negate())
       const back = ray.intersectObject(mesh, false)
       if (back[0]) near = Math.min(near, back[0].distance)
+      if (hits.length % 2 === 1 && back.length % 2 === 1) odd++
     }
     return odd >= 2 && near > TOL
   }
