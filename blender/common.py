@@ -360,8 +360,11 @@ def chunky_box(name, x0, x1, y0, y1, z0, z1, bw, segs, top_mat, side_mat, bottom
     bpy.context.collection.objects.link(o)
     o.data.materials.append(top_mat)
     o.data.materials.append(side_mat)
+    # (its foot flat when its edges there aren't rounded (`bottom` false): smooth with the sides and nothing rounding the corner between,
+    # the sides' normals were bent 45 degrees down at their foot and every side shaded darker down its height, 30 degrees on average
+    # (item 901: the cats' steps, the bamboo's planter, the sake stand's shoji box; tests/e2e/_bentflat901.mjs, outside git))
     for pg in o.data.polygons:
-        pg.use_smooth = True
+        pg.use_smooth = bottom or pg.normal.z > -0.5
     mod = o.modifiers.new("Bevel", "BEVEL")
     mod.width = bw
     mod.segments = segs
@@ -384,6 +387,19 @@ def chunky_box(name, x0, x1, y0, y1, z0, z1, bw, segs, top_mat, side_mat, bottom
                 uvl_.data[li].uv = ((c.x if n.y < 0 else -c.x) / uv_scale, c.z / uv_scale)
             else:
                 uvl_.data[li].uv = ((-c.y if n.x < 0 else c.y) / uv_scale, c.z / uv_scale)
+    return o
+
+
+def flat_ends(o, axis=(0.0, 0.0, 1.0)):
+    """(item 901) a piece's flat faces square to `axis` (its own frame; Blender's up by default: a lid's top, a turned piece's ends) shaded
+    flat. Smooth with the rounds or sides about them, the sides' normals were carried across them and the whole face shaded as a dome, in
+    bands in the toon light (tests/e2e/_bentflat901.mjs, outside git). As wc.py's flat_ends and sakestand.py's flat_level, which came
+    first. Returns the object."""
+    from mathutils import Vector
+    ax = Vector(axis)
+    for p in o.data.polygons:
+        if abs(p.normal.dot(ax)) > 0.999:
+            p.use_smooth = False
     return o
 
 

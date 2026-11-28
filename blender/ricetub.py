@@ -206,6 +206,8 @@ for poly in lid.data.polygons:
             co = lid.data.vertices[lid.data.loops[li].vertex_index].co
             lid.data.uv_layers.active.data[li].uv = (0.5 + co.x / 0.58, 0.5 + co.y / 0.58)
 fin(lid, "RiceTubLidTop", M["lid"], lidp)
+# (item 901: its top and underside flat: smooth with its chamfer, the lid's top shaded as a dome, in bands in the toon light)
+flat_ends(lid)
 bpy.ops.mesh.primitive_cube_add(size=1, location=P(0, 0.05, 0))
 bar = active(); bar.scale = (0.24, 0.05, 0.035)
 bpy.ops.object.transform_apply(scale=True)

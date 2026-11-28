@@ -56,10 +56,11 @@ def apply_all(o):
         bpy.ops.object.modifier_apply(modifier=m.name)
 
 
-def lathe(name, prof, segs=24):
+def lathe(name, prof, segs=24, caps=(True, True)):
     """a turned piece: the profile [(radius, height)] swept round the vertical, its UVs round it and up it. A profile that starts or ends on
     the axis has that point left out and the ring beside it closed flat instead (laddered on export): never a fan of triangles into the
-    middle (the owner's low-poly rule; the pot's foot was 120 triangles round one point)"""
+    middle (the owner's low-poly rule; the pot's foot was 120 triangles round one point). `caps`: whether its foot and its top are closed
+    at all (item 901: a closing that would only be hidden, left off)"""
     if prof[0][0] <= 1e-4:
         prof = prof[1:]
     if prof[-1][0] <= 1e-4:
@@ -80,7 +81,7 @@ def lathe(name, prof, segs=24):
             for lp, (u, v) in zip(f.loops, ((j / segs, acc[i]), ((j + 1) / segs, acc[i]), ((j + 1) / segs, acc[i + 1]), (j / segs, acc[i + 1]))):
                 lp[uvl].uv = (u, v)
     for ring, top in ((rings[0], False), (rings[-1], True)):
-        if prof[0 if not top else -1][0] > 1e-4:
+        if prof[0 if not top else -1][0] > 1e-4 and caps[1 if top else 0]:
             bm.faces.new(ring if top else list(reversed(ring)))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     me = bpy.data.meshes.new(name)
@@ -156,11 +157,15 @@ def bamboo():
          "leaf2": pbr("BambooLeaf2Cutout", lin("#d8f0b8"), tex=bamboo_leaf(), rough=0.45, blend=True)}
     parts = []
     # (the pot: a tapering bowl with a rolled lip; the unglazed clay foot)
+    # (item 901: neither of its ends closed: its foot's closing was inside the clay foot, and its top's lay in the soil's top, the same 24
+    # points, two faces in one plane (the glaze's and the soil's, the nearer one by chance); both only ever hidden)
     pot = lathe("BambooPot", [(0.0, 0.012), (0.1, 0.012), (0.115, 0.03), (0.15, 0.12), (0.168, 0.22), (0.17, 0.25), (0.178, 0.262), (0.17, 0.27),
-                              (0.158, 0.262), (0.152, 0.24)], 24)
+                              (0.158, 0.262), (0.152, 0.24)], 24, caps=(False, False))
     fin(pot, "BambooPot", M["glaze"], parts)
     fin(lathe("BambooPotFoot", [(0.0, 0.0), (0.104, 0.0), (0.104, 0.014), (0.0, 0.014)], 24), "BambooPotFoot", M["clay"], parts)
-    fin(lathe("BambooSoil", [(0.0, 0.236), (0.152, 0.236), (0.152, 0.24), (0.0, 0.243)], 24), "BambooSoil", M["soil"], parts)
+    # (item 901: its underside, in the pot, left open; its top shaded flat: smooth with its edge, it shaded as a dome, in bands)
+    flat_ends(fin(lathe("BambooSoil", [(0.0, 0.236), (0.152, 0.236), (0.152, 0.24), (0.0, 0.243)], 24, caps=(False, True)), "BambooSoil", M["soil"],
+                  parts))
     # (moss in soft clumps, pale pebbles between)
     for i in range(14):
         a, r = rng.random() * 6.28, 0.03 + rng.random() * 0.11
