@@ -97,7 +97,7 @@ import { SHOE_CUBBIES, BenchShoes } from './guestbar/genkan'
 import { shoeKey } from '@/game/guests/shoes'
 import { GENKAN_SUNK, DiningFloor, RoomFloor } from './guestbar/floors'
 import { STOOL_STAND, STOOL_OUT, STOOL_LEAVE, SEAT_MARKS, BENCH_MARKS, SEAT_SHIFT, BENCH_AT, BENCH_A, BENCH_B, STOOL_PULL_S, STOOL_STEP_S, STOOL_SLIDE_S, STOOL_HOME_AT, backOf, type Shown, SHOES_S, DOOR_STEP_IN_S, DOOR_SLIDE_S, STEP_Y_RATE, NO_SHOES, PayFloat, PAY_S, PAY_HURRY, QUEUE_GAP, STEP_TURN, billFor, TRAY_ERRANDS, placedOnce, withPause, UMB_STAND, standGrip, gearFor, gearAtOf, COAT_POSE, GEAR_P, GEAR_Q, shoeStep, SeatBits, Fridges, Stools } from './guestbar/seats'
-import { HER, WC_TO_SEAT, WC_SIT_LIFT, wcStayOf, HAND_S, HAND_DRY_S, REFILL_RATE, DRINKS_MAX, drinkRate, wcRate, DRINK_STAY, type PlateRun, STACK_GAP, NEST_GAP, SURFACE_RAY, SURFACE_HITS, TOP_FROM, DOWN_Y, UP_Y, binThrow, SERVE_S, CLEAR_S, CLEAR_DELAY, LAY_S, FLY_PER, HOME_S, READY_S, ON_TABLE, X_AXIS, COAL_STICK_GEO, COAL_STICK_MAT, DIPPER_CUP_GEO, DIPPER_HANDLE_GEO, DIPPER_MAT, DIPPER_WATER_GEO, DIPPER_WATER_MAT, SOUP_EVERY, STIR_S, GRATE_EVERY, GRATE_S, DIP_NEAR, DIP_REACH, RICE_BOWL_GEO, BOWL_HOLD, RICE_WASH_PHASES, WASH_BOWL_HANDS, WASH_BOWL_ON, riceBowlHands, RICE_IN_GEO, WIPE_S, CLEAR_REACH, CLEAR_LIFT, CHOP_ON, WARE_LEFT, WARE_RINSE, SINK_BOWLS_SHOWN, POT_PAIRS_SHOWN, POT_RENGE_SHOWN, BOWL_NEST, CLEAR_WIPE_AT, CLEAR_HANDS, SINK_HANDS, CLEAR_SIDE, WIPE_HAND_Z, CLEAR_TOWARD, WIPE_STAND, RAG_GEO, PASS_STACK_SHOWN, IN_SINK, SINK_SHOWN, IN_DRAIN, WASH_EACH, frontOf, KITCHEN_BLOCKS, PASS_ROOM, HEAD_HIGH, NAMED_BLOCKS, HEAD_ROOM, HOME_ROOM, TRAY_REACH, SINK_BACK, TILL_WAIT_MAX, TILL_BY_PLATER, TAKEOUT_ASIDE, TAKEOUT_NEXT, SHOE_OFF_S, SHOES_BACK, STOOL_HALF, STOOL_STEP, STOOL_CLIMB, PLATE_R, PLATE_GEO, DISH_ALONG, DISH_STEP, DISH_LAY, turnBy, PASS_YAW, FOAM_AT, FOAM_GEO, FOAM_MAT, DRIP_GEO, DRIP_MAT, WASH_SHIFT, WORK_IN, WORK_UP, WASH_FWD, SPOUT_AT, STREAM_W, HAND_TO, HAND_TO_BASKET_S, STATION_POUR_AT, HAND_STREAM, HAND_NDC, HAND_PLANE, HAND_HIT, HAND_TOP, HAND_W, HAND_BOX, UNDER_MAX, PILE_STEP, PILE_AT, SPONGE_BACK_S, RUB_BOX, RUB_C, CARRY_UP, CARRY_CLEAR, CARRY_RAY, CARRY_FROM, CARRY_DOWN, DRIP_LOW, smearOpacity, GLASS_ON, TISSUE_ON, WIPE_MOUTH_MS, SIP_S, SOUP_SIP_S, SIP_GAP, SIPS } from './guestbar/service'
+import { HER, WC_TO_SEAT, WC_SIT_LIFT, wcStayOf, HAND_S, HAND_DRY_S, REFILL_RATE, DRINKS_MAX, drinkRate, wcRate, DRINK_STAY, type PlateRun, STACK_GAP, NEST_GAP, SURFACE_RAY, SURFACE_HITS, TOP_FROM, DOWN_Y, UP_Y, binThrow, SERVE_S, CLEAR_S, CLEAR_DELAY, LAY_S, FLY_PER, HOME_S, READY_S, ON_TABLE, X_AXIS, COAL_STICK_GEO, COAL_STICK_MAT, DIPPER_CUP_GEO, DIPPER_HANDLE_GEO, DIPPER_MAT, DIPPER_WATER_GEO, DIPPER_WATER_MAT, SOUP_EVERY, STIR_S, GRATE_EVERY, GRATE_S, DIP_NEAR, DIP_REACH, RICE_BOWL_GEO, BOWL_HOLD, RICE_WASH_PHASES, WASH_BOWL_HANDS, WASH_BOWL_ON, riceBowlHands, RICE_IN_GEO, WIPE_S, CLEAR_REACH, CLEAR_LIFT, CHOP_ON, WARE_LEFT, WARE_RINSE, SINK_BOWLS_SHOWN, POT_PAIRS_SHOWN, POT_RENGE_SHOWN, BOWL_NEST, CLEAR_WIPE_AT, CLEAR_HANDS, SINK_HANDS, CLEAR_SIDE, WIPE_HAND_Z, CLEAR_TOWARD, WIPE_STAND, RAG_GEO, PASS_STACK_SHOWN, IN_SINK, SINK_SHOWN, IN_DRAIN, WASH_EACH, frontOf, KITCHEN_BLOCKS, PASS_ROOM, HEAD_HIGH, NAMED_BLOCKS, HEAD_ROOM, BELLY_ROOM, HOME_ROOM, TRAY_REACH, SINK_BACK, TILL_WAIT_MAX, TILL_BY_PLATER, TAKEOUT_ASIDE, TAKEOUT_NEXT, SHOE_OFF_S, SHOES_BACK, STOOL_HALF, STOOL_STEP, STOOL_CLIMB, PLATE_R, PLATE_GEO, DISH_ALONG, DISH_STEP, DISH_LAY, turnBy, PASS_YAW, FOAM_AT, FOAM_GEO, FOAM_MAT, DRIP_GEO, DRIP_MAT, WASH_SHIFT, WORK_IN, WORK_UP, WASH_FWD, SPOUT_AT, STREAM_W, HAND_TO, HAND_TO_BASKET_S, STATION_POUR_AT, HAND_STREAM, HAND_NDC, HAND_PLANE, HAND_HIT, HAND_TOP, HAND_W, HAND_BOX, UNDER_MAX, PILE_STEP, PILE_AT, SPONGE_BACK_S, RUB_BOX, RUB_C, CARRY_UP, CARRY_CLEAR, CARRY_RAY, CARRY_FROM, CARRY_DOWN, DRIP_LOW, smearOpacity, GLASS_ON, TISSUE_ON, WIPE_MOUTH_MS, SIP_S, SOUP_SIP_S, SIP_GAP, SIPS } from './guestbar/service'
 import { LONG_GEO, ROUND_GEO, Plate, PlateKinds, showKind, smearsOf, pickupReady } from './guestbar/plates'
 import { WaitingBench, KraftBag, TakeoutStandModel, STAND_TOP, STAND_SLOTS, WARM_TUB_Z, WarmTub, STAND_TURN, STAND_LIFT, STAND_GIVE, TakeoutBag, RiderGear } from './guestbar/takeoutStand'
 import { GuestLabel, CUP_AHEAD, CUP_SIDE, SeatDrink, PersonClock } from './guestbar/labels'
@@ -179,6 +179,9 @@ const LIFT_UP = 1.1, LIFT_DOWN = 1.6, LIFT_END = 0.25, LIFT_HOLD = 0.25, LIFT_CL
 const LIFT_BOX = new THREE.Box3(), LIFT_P = new THREE.Vector3()
 /** (item 675) the skewers washed in the basin: in the right hand as it scrubs, held in its grip (the bar's units under the hand's middle) */
 const SK_WASH_DOWN = 0.02, SK_AT = new THREE.Vector3()
+/** (item 1032) the third cook's hands on his bundle of skewers as it's held up over the sink's top on the way to it and from it (the world's);
+ * whether they're set this frame; his right, across him; how far apart the hands hold it (his frame's) */
+const SK_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3() }, SK_HANDS_ON = { v: false }, SK_SIDE = new THREE.Vector3(), SK_GRIP = 0.06
 /** (dev, item 670) how many of the kitchen's ways had no way round what's there, even squeezed past it, and went through the least of it */
 const KITCHEN_THROUGH = { n: 0 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __kitchenThrough: KITCHEN_THROUGH })
@@ -1644,7 +1647,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const id = o.userData?.editId
       if (!KITCHEN_BLOCKS.has(id) && !(typeof id === 'string' && id.startsWith('pathzone-'))) return
       const fl = footOf(o)
-      if (fl) grown(fl, o.userData.editId as string)
+      // (item 1031: as high as a body's middle, more room round it)
+      if (fl) grown(fl, o.userData.editId as string, BELLY_ROOM[o.userData.editId as string] ?? PASS_ROOM)
     })
     for (const name of HEAD_HIGH) {
       const o = scene.getObjectByName(name), fl = o ? footOf(o) : null
@@ -1854,7 +1858,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const foot = f.worldToLocal(new THREE.Box3().setFromObject(fo).min).y
     const c0 = counters[0]
     // (which side of the cook table the freezer's on, across it: the corridor's between the table's edge and the freezer's front)
-    const tableEdge = fz.z0 > t.z1 ? t.z1 - PASS_ROOM : t.z0 + PASS_ROOM, freezerFront = fz.z0 > t.z1 ? fz.z0 + PASS_ROOM : fz.z1 - PASS_ROOM
+    // (the freezer's own room taken off its block, item 1031: the counter put where it was, between the two as they really reach)
+    const fzRoom = BELLY_ROOM.freezer ?? PASS_ROOM
+    const tableEdge = fz.z0 > t.z1 ? t.z1 - PASS_ROOM : t.z0 + PASS_ROOM, freezerFront = fz.z0 > t.z1 ? fz.z0 + fzRoom : fz.z1 - fzRoom
     const a = (fz.x0 + fz.x1) / 2, l = (tableEdge + freezerFront) / 2
     const at = c0.at.clone().addScaledVector(c0.along, a).addScaledVector(c0.lay, l).setY(foot)
     // (its long side along the table, its front (+z) toward the cook table: the side the servers come by)
@@ -4663,7 +4669,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           : (pl.phase === 'riceBowl' || pl.phase === 'soupBowl') && BOWL_HANDS_ON.v ? BOWL_HANDS
             : pl.phase === 'stir' && STIR_HANDS_ON.v ? STIR_HANDS : pl.phase === 'grate' && GRATE_ON.v ? GRATE_HANDS
               : pl.phase === 'cookStation' && COOK_HANDS_ON.v ? COOK_HANDS
-                : WASH_BOWL_ON.v && RICE_WASH_PHASES.has(pl.phase) ? WASH_BOWL_HANDS : undefined
+                : WASH_BOWL_ON.v && RICE_WASH_PHASES.has(pl.phase) ? WASH_BOWL_HANDS
+                  : SK_HANDS_ON.v && (pl.phase === 'toSkSink' || pl.phase === 'toHolder') ? SK_HANDS : undefined
         // (grating: the right hand with the daikon up and down the grater's length, pressed down on the way out, eased back; the left holding
         // the grater's near end; their places on the grater the world's (item 392))
         GRATE_ON.v = false
@@ -4739,12 +4746,40 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       }
       // (the bundle of skewers in their hands, from the tray to the holder; scrubbed to and fro at the sink)
       const sk = platerSkewers.current
+      SK_HANDS_ON.v = false
+      if (o) o.userData.scrub = undefined
       if (sk && o) {
         const has = pl.phase === 'toSkSink' || pl.phase === 'washSk' || pl.phase === 'toHolder' || pl.phase === 'putSk' || (pl.phase === 'takeSk' && pl.t > 0.3)
         sk.visible = has
         if (has) {
           o.userData.carry = true
-          sk.position.copy(heldBase()).add(new THREE.Vector3(pl.phase === 'washSk' ? Math.sin(pl.t * 12) * 0.03 : 0, HELD_AT[1] * STAFF_SCALE + 0.02, HELD_AT[2] * STAFF_SCALE).applyAxisAngle(UP_Y, pl.yaw))
+          // (item 1032, the Tester window's 884: washed down in the basin as the servers wash theirs (StaffFigure's scrub, the bundle in the right
+          // hand a little under it, item 675), not held at his waist before him and jiggled: his left hand 7 cm into the sink's cabinet as he
+          // scrubbed, 19 as he came up to it. And carried up to the sink and away from it with the hands just over its top, as the servers'
+          // trays and bundles are (item 693: over the last LIFT_UP of the way there, the first LIFT_HOLD and LIFT_DOWN of the way from it), both
+          // hands on the bundle where it's held up)
+          const hr = pl.phase === 'washSk' && frame.current ? o.getObjectByName('handR') : undefined
+          if (hr && frame.current) {
+            o.userData.scrub = pl.t
+            frame.current.worldToLocal(hr.getWorldPosition(SK_AT))
+            sk.position.copy(SK_AT)
+            sk.position.y -= SK_WASH_DOWN
+          } else {
+            sk.position.copy(heldBase()).add(new THREE.Vector3(0, HELD_AT[1] * STAFF_SCALE + 0.02, HELD_AT[2] * STAFF_SCALE).applyAxisAngle(UP_Y, pl.yaw))
+            const d = Math.min(pl.len, pl.t * SERVER_SPEED), top = sinkTopBar()
+            const k = pl.phase === 'toSkSink' ? (LIFT_UP - (pl.len - d - LIFT_END)) / LIFT_UP : pl.phase === 'toHolder' ? (LIFT_DOWN - (d - LIFT_HOLD)) / LIFT_DOWN : 0
+            if (k > 0 && Number.isFinite(top) && frame.current) {
+              const c = Math.min(1, k), sm = c * c * (3 - 2 * c)
+              const lift = sm * Math.max(0, top + LIFT_CLEAR - o.position.y - (HELD_AT[1] - LIFT_HANDS) * STAFF_SCALE)
+              if (lift > 1e-4) {
+                sk.position.y += lift
+                SK_SIDE.set(Math.cos(pl.yaw), 0, -Math.sin(pl.yaw))
+                frame.current.localToWorld(SK_HANDS.left.copy(sk.position).addScaledVector(SK_SIDE, -SK_GRIP * STAFF_SCALE))
+                frame.current.localToWorld(SK_HANDS.right.copy(sk.position).addScaledVector(SK_SIDE, SK_GRIP * STAFF_SCALE))
+                SK_HANDS_ON.v = true
+              }
+            }
+          }
           sk.rotation.set(0, pl.yaw, 0)
         }
       }

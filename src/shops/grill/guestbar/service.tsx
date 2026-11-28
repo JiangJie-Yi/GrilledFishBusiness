@@ -215,6 +215,12 @@ export const HEAD_HIGH = ['sake-station-bottle']
  * pieces, found by its name: the skewer buckets by the cook table (kitchen/SkewerStore), the owner's ways went through the used one */
 export const NAMED_BLOCKS = ['skewer-tray', 'skewer-holder']
 export const HEAD_ROOM = 0.27
+/** (item 1031, the Tester window's 884) what stands as high as a body's middle where they walk by it, by its piece, and how much room is left
+ * round it: the freezer, up on its dais, its lid at the round of them where they're widest: the second server's way between the side gate
+ * and the sink went along its front 0.19 off it, their bodies 9 to 11 cm into it (sinkin.mjs). As much as leaves the way between it and the
+ * serving counter's back open (0.23 shut it by the sake station's bottle: round the counter instead, a third longer;
+ * tests/e2e/_freezerroom1031.mjs): their way 0.228 off it */
+export const BELLY_ROOM: Readonly<Record<string, number>> = { freezer: 0.22 }
 /** and the more a server's own place is kept off it, their hands hanging at their sides (the bar's units: 0.1, 20 cm in the world) */
 export const HOME_ROOM = 0.1
 /** how far before a server what they hold is (their tray and hands: StaffFigure's, 0.6 out in the world; the bar's units) */
