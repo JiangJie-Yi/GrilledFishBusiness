@@ -117,6 +117,9 @@ export const FED = keep(import.meta.hot, 'FED', new Set<number>())
 /** (item 838) the customers whose food's done and on its way to them (GuestBar3D: at the serving counter, at the plating place, in a server's
  * hands): not hurried out at closing (Roasting's SHOP.hurry) */
 export const ON_ITS_WAY = keep(import.meta.hot, 'ON_ITS_WAY', new Set<number>())
+/** (item 1023) of those, the ones whose food a server has in hand now, on the way to their place or putting it down (a plate, the bowls, the
+ * tokkuri): as good as set down, so not sent off before it gets there (Roasting's holdsOn) */
+export const IN_HAND = keep(import.meta.hot, 'IN_HAND', new Set<number>())
 /** how far into the dish they're eating each customer is, in bites (0 to Roasting's BITES_PER_PIECE; a bite's taken out of the food as it
  * passes x.65): kept by Roasting each frame, so their hand's beats go with it, the chopsticks in the food as the bite goes from the plate
  * (item 242) */

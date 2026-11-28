@@ -7,7 +7,7 @@ import { TRAY_AT } from '@/scene/people/StaffFigure'
 import { commuteOf, delayOf, paceOf } from '@/game/staff/commute'
 import { COMMUTERS, makeTrip, tripStep, turnToward, type Trip } from '@/shops/grill/staff/commuteWalk'
 import { afterPhase, CHEF_PACE, TAKE_S } from '@/game/kitchen/chefFlow'
-import { minutesNow } from '@/ui/kit/clockStore'
+import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { fromTray, takeRice } from '@/game/kitchen/rice'
 import type { Role } from '@/data/staff'
 import { FRIDGE_KICK } from '@/shops/grill/decor/Decor'
@@ -16,6 +16,9 @@ import { SHOP, clockIn, idleTick, paceOfStaff } from '@/game/world/shopState'
 import { aisleCornerOf, aisleOf, FIGURES, STAFF_DOOR_HOLD, CUBBY_KICK, KITCHEN_ROUTE, PLATER_OUT, HELPER_OUT, FETCHER, RICE, genkanY, ONIGIRI_TRAY, staffWayOut, doorOutOf, alongPath, pathLength, KITCHEN_FOLK, BAR_GATES, gateOf, GRILL_COUNTERS, GRILL_SCALE } from '@/shops/grill/bar'
 import { CHEF_SCALE, fromBar, toBar, floorAt } from './kitchen'
 import { CHEF_TRIP, prepOf, takeOf, storeSpot, SACK_MOUTH, SACK_ACROSS, SACK_HAND_GAP, SACK_LEAN, SACK_HANDS, SACK_LIFT_AT, SACK_CLEAR_WALK, ARRIVE_TURN, sackLift, chefWay, SIT_S, SIT_HOP } from './crew'
+
+/** (item 1024) how long the cashier stays on at the till for those still to pay after the others set off home (the game's minutes) */
+const TILL_STAY = 25
 
 export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, children }: { id: string; role: Role; at: THREE.Vector3; yaw: number; way: THREE.Vector3[]; seat?: string; round?: boolean
   fetcher?: boolean; children: React.ReactNode }) {
@@ -140,6 +143,8 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, childre
     return false
   }
   const gone = useRef(0)
+  /** (item 1024) when the others set off home (the game's minutes), the cashier staying on at the till for those still to pay */
+  const stayFrom = useRef<number | null>(null)
   const path = useRef<{ way: THREE.Vector3[]; len: number } | null>(null)
   const scene = useThree((s) => s.scene)
   const mark = useRef<THREE.Object3D | null>(null)
@@ -204,6 +209,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, childre
     if (!o) return
     if (!SHOP.leaving) {
       gone.current = 0
+      stayFrom.current = null
       path.current = null
       // (off fetching plates for the plating place: GuestBar3D walks them meanwhile; or out carrying for the floor, item 845)
       o.visible = PLATER_OUT.id !== id && HELPER_OUT.id !== id
@@ -267,6 +273,19 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, childre
     // (still out with plates, the coal or the rice (GuestBar3D walks them): home first, what's in hand put down, and only then out; set off
     // from their place meanwhile, what they carried floated on alone along their way (the owner's ghost plates))
     if ((PLATER_OUT.id === id || HELPER_OUT.id === id) && !commute.current) { o.visible = false; SHOP.walking.add(id); return }
+    // (item 1024, the Tester window's 878: the staff set off 50 minutes past closing at the latest, the cashier with them, and two nights of
+    // three a customer kept on for their food (item 1008) was still in the till's queue, rung up by someone else six minutes on. The cashier
+    // stays sat at the till while anyone's still in the room (paying, or still to: SHOP.inRoom), at most TILL_STAY of the game's minutes
+    // after the others set off, the till working as ever; the shop shut once they're out (SHOP.walking))
+    if (seat === 'cashier-seat' && seatAt.current && !commute.current && sat.current >= 1) {
+      const c = getClock(), nowM = c.day * 1440 + c.minute
+      if (stayFrom.current === null) stayFrom.current = nowM
+      if (SHOP.inRoom > 0 && nowM - stayFrom.current < TILL_STAY) {
+        TAKEOUT_STAND.cashierAt = performance.now()
+        SHOP.walking.add(id)
+        return
+      }
+    }
     // (sat (the cashier): up off the seat and down onto the floor by their place first, over a moment, as they sat down: they dropped from
     // the seat to the floor in a frame and set off)
     if (seat && sat.current > 0 && seatAt.current && !commute.current) {
