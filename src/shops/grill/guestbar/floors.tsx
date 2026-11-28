@@ -329,6 +329,8 @@ function ShopBase({ rects, genkan, drop, step, plinth }: { rects: [[number, numb
     wetShown.current = k
     for (const t of PAVING.values()) t.color.setScalar(1 - 0.26 * k)
     wall?.material.color.setScalar(1 - 0.24 * k)
+    // (and its rain streaks and damp patches with it, none dry: item 1018)
+    if (wall) wall.wet.value = k
   })
   return (
     <>

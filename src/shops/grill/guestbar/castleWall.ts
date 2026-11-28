@@ -95,7 +95,8 @@ const TONES: [number, number, number][] = [[1.0, 1.0, 1.0], [0.99, 0.975, 0.95],
 /** a corner stone, dressed: a little paler */
 const CORNER_TONE: [number, number, number] = [GRANITE_SRGB[0] * 1.05, GRANITE_SRGB[1] * 1.05, GRANITE_SRGB[2] * 1.04]
 
-interface Px { r: number; g: number; b: number; h: number }
+/** (`w`, item 1018: how much darker it goes wet, the rain's streaks and the damp patches: 0 to 1) */
+interface Px { r: number; g: number; b: number; h: number; w: number }
 /** a point of a face: its colour and height (`y` down from the wall's top, `visible` the earth there) */
 function paintAt(w: WallLayout, face: number, s: number, y: number, beds: number[], at: WallSample, visible: number, o: Px) {
   wallAt(w, s, y, beds, at)
@@ -123,7 +124,7 @@ function paintAt(w: WallLayout, face: number, s: number, y: number, beds: number
     }
   }
   const grain = hash(Math.floor(s * K), Math.floor(y * K), 3 + face)
-  let r: number, g: number, b: number, h: number
+  let r: number, g: number, b: number, h: number, wet = 0
   if (!gap) {
     const [r0, g0, b0] = stone.corner ? CORNER_TONE : TONES[Math.floor(stone.tone * TONES.length) % TONES.length]
     const sr = hash(stone.seed, 1, 5), shade = (stone.corner ? 0.97 : 0.86) + sr * (stone.corner ? 0.05 : 0.18), warm = (hash(stone.seed, 2, 5) - 0.5) * 10
@@ -133,18 +134,22 @@ function paintAt(w: WallLayout, face: number, s: number, y: number, beds: number
     let f = shade * (1 + 0.08 * roll)
     f *= 1 + 0.12 * (1 - smooth(0, 0.022, at.dt - half)) - 0.24 * (1 - smooth(0, 0.042, at.db - half)) - 0.1 * (1 - smooth(0, 0.028, Math.min(at.dl, at.dr) - half))
     const pat = noise(s * 3.2, y * 3.2, 51 + face)
-    f *= 0.93 + 0.12 * pat - 0.16 * smooth(0.66, 0.86, noise(s * 5.5 + 7, y * 5.5, 53 + face))
+    // (item 1018, the owner's 「石頭有水痕，只有下過雨才會有」: the weathered patches half as dark dry; the other half only wet, where the
+    // damp stays in them after the rain)
+    const patch = smooth(0.66, 0.86, noise(s * 5.5 + 7, y * 5.5, 53 + face))
+    f *= 0.93 + 0.12 * pat - 0.08 * patch
+    wet = 0.3 * patch
     if (y < 0.004) f *= 1.08
     // (the granite's grains: in its detail map now (items 1009, 1010), as fine as the steps'; here only the stone's own light)
     // (a corner stone dressed: the chisel's fine strokes across it)
     if (stone.corner) f *= 1 + 0.025 * Math.sin((s + y) * Math.PI * 2 / 0.011)
     r = r0 * f + warm; g = g0 * f; b = b0 * f - warm
-    // (the rain's streaks down from its top on a few)
+    // (the rain's streaks down from its top on a few: only while it's wet (item 1018), in the wet mask, not painted)
     if (at.dl < 1 && at.dr < 1 && hash(stone.seed, 3, 5) < 0.4) {
       const span = at.dl + at.dr, p = 0.2 + 0.6 * hash(stone.seed, 4, 5), wdt = 0.006 + 0.012 * hash(stone.seed, 6, 5)
       const down = at.dt === Infinity ? y / 0.09 : at.dt / Math.max(0.02, at.dt + at.db)
       const k = (1 - smooth(wdt * 0.5, wdt, Math.abs(at.dl - p * span))) * (1 - 0.7 * down) * (0.6 + 0.4 * noise(s * 60, y * 9, 29))
-      r *= 1 - 0.2 * k; g *= 1 - 0.19 * k; b *= 1 - 0.17 * k
+      wet = Math.max(wet, k)
     }
     // (lichen in pale patches; moss creeping in from the joints low down)
     const li = smooth(0.7, 0.82, noise(s * 9 + 3.1, y * 9, 31 + face))
@@ -176,7 +181,7 @@ function paintAt(w: WallLayout, face: number, s: number, y: number, beds: number
     r += (118 - r) * q; g += (92 - g) * q; b += (64 - b) * q
   }
   if (y > visible) { r += (96 - r) * 0.75; g += (74 - g) * 0.75; b += (52 - b) * 0.75 }
-  o.r = r; o.g = g; o.b = b; o.h = h
+  o.r = r; o.g = g; o.b = b; o.h = h; o.w = wet
   return o
 }
 
@@ -232,8 +237,8 @@ function paintWall(plan: PlinthPlan, height: number, visible: number) {
   const img = g.createImageData(atlas.W, atlas.H)
   const d = img.data
   const hw = atlas.W >> 1, hh = atlas.H >> 1
-  const hsum = new Float32Array(hw * hh), hcount = new Uint8Array(hw * hh)
-  const at: WallSample = { course: 0, stone: 0, dl: 0, dr: 0, dt: 0, db: 0 }, px: Px = { r: 0, g: 0, b: 0, h: 0 }
+  const hsum = new Float32Array(hw * hh), hcount = new Uint8Array(hw * hh), wm = new Uint8Array(atlas.W * atlas.H)
+  const at: WallSample = { course: 0, stone: 0, dl: 0, dr: 0, dt: 0, db: 0 }, px: Px = { r: 0, g: 0, b: 0, h: 0, w: 0 }
   const rows = Math.ceil(height * K)
   for (const f of faces) {
     const w = layouts[f.run]
@@ -254,6 +259,7 @@ function paintWall(plan: PlinthPlan, height: number, visible: number) {
           d[i] = px.r; d[i + 1] = px.g; d[i + 2] = px.b; d[i + 3] = 255
           const hi = (Y >> 1) * hw + (X >> 1)
           hsum[hi] += px.h; hcount[hi]++
+          wm[Y * atlas.W + X] = Math.round(Math.min(1, px.w) * 255)
         }
       }
     }
@@ -282,6 +288,14 @@ function paintWall(plan: PlinthPlan, height: number, visible: number) {
     himg.data[i * 4 + 3] = 255
   }
   hg.putImageData(himg, 0, 0)
+  // (item 1018: how much darker each place goes wet (wm, as the picture's pixels: at half its size the thin streaks were averaged away):
+  // the streaks and the damp patches, read by the material against how wet the ground is (GROUND_WET, floors.tsx): none dry)
+  const wetMask = new THREE.DataTexture(wm, atlas.W, atlas.H, THREE.RedFormat, THREE.UnsignedByteType)
+  wetMask.magFilter = THREE.LinearFilter
+  wetMask.minFilter = THREE.LinearMipmapLinearFilter
+  wetMask.generateMipmaps = true
+  wetMask.needsUpdate = true
+  const wet = { value: 0 }
   const map = new THREE.CanvasTexture(c)
   map.colorSpace = THREE.SRGBColorSpace
   const normalMap = new THREE.CanvasTexture(normalFromHeight(hc, 2.2))
@@ -294,11 +308,13 @@ function paintWall(plan: PlinthPlan, height: number, visible: number) {
   material.onBeforeCompile = (sh) => {
     sh.uniforms.uGranite = { value: detail }
     sh.uniforms.uGraniteMean = { value: GRANITE_MEAN }
+    sh.uniforms.uWetMask = { value: wetMask }
+    sh.uniforms.uWet = wet
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGrUv;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvGrUv = (abs(normal.y) > 0.5 ? position.xz : vec2(position.x + position.z, position.y)) / ${GRANITE_TILE.toFixed(3)};`)
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uGranite;\nuniform vec3 uGraniteMean;\nvarying vec2 vGrUv;')
-      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= texture2D(uGranite, vGrUv).rgb / uGraniteMean;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uGranite;\nuniform vec3 uGraniteMean;\nuniform sampler2D uWetMask;\nuniform float uWet;\nvarying vec2 vGrUv;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= texture2D(uGranite, vGrUv).rgb / uGraniteMean;\ndiffuseColor.rgb *= 1.0 - uWet * texture2D(uWetMask, vMapUv).r * 0.35;')
   }
-  material.customProgramCacheKey = () => 'plinth-granite'
-  return { faces, atlas, material, dispose: () => { map.dispose(); normalMap.dispose(); material.dispose() } }
+  material.customProgramCacheKey = () => 'plinth-granite-wet'
+  return { faces, atlas, material, wet, dispose: () => { map.dispose(); normalMap.dispose(); wetMask.dispose(); material.dispose() } }
 }
