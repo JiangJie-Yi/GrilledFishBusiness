@@ -12,6 +12,7 @@ import { makeTrip, tripStep, turnToward, type Trip } from '@/shops/grill/staff/c
 import { STAFF_IDLE, idleTick, paceOfStaff } from '@/game/world/shopState'
 import { StaffFigure, TRAY_AT as HELD_AT } from '@/scene/people/StaffFigure'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
+import { mergedAway } from '@/scene/render/worldMerge'
 import { activityOf, type Look as StaffLook } from '@/data/staff'
 import { useBinBags } from '@/shops/grill/kitchen/Sink'
 import { bottleClink } from '@/shops/grill/sounds/restroomSound'
@@ -36,6 +37,9 @@ const TAKE_REACH = 0.44, TAKE_BACK_MOST = 0.22, TAKE_ACROSS = 0.25, TAKE_TURN_BA
 /** (item 854) how far short of the stock's front his way along the stock room keeps: his shoulder's breadth walking (0.30 at its widest,
  * tests/e2e/_stock852.mjs) and a hair; how far either side of a point on his way the stock counts */
 const LANE_CLEAR = 0.33, LANE_REACH = 0.15
+/** (item 855) the stock's front looked for every this far along the stock room; what's nearer the wall than this (behind its face: its back's
+ * at 0.21) isn't the stock's, nor is a lane he'd walk along */
+const PROFILE_STEP = 0.05, STORE_INSIDE = 0.25
 /** (item 208) the stock keeper's ways for a bin's bag (StockerImpl's binWays), and how long he's gone down the stair with it (the shop's seconds) */
 type BinWays = { toBin: THREE.Vector3[]; toDoor: THREE.Vector3[]; door: THREE.Vector3; mouths: Record<BinKind, THREE.Vector3>; scale: number }
 const BIN_AWAY_S = 6
@@ -142,7 +146,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       if (Number.isNaN(first)) first = a
       lane = Math.min(lane, front - LANE_CLEAR)
     }
-    if (Number.isNaN(first)) return []
+    // (none where it'd take him up against the wall: he goes the straight way)
+    if (Number.isNaN(first) || lane < STORE_INSIDE) return []
     // (on his place's line to a step short of that stretch (none if it starts at his place), then onto the lane)
     const off = first - dir * 0.15
     const along = dir > 0 ? off > a0 + 0.02 : off < a0 - 0.02
@@ -157,27 +162,58 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
   }
   /** the nearest front of the stock along the back wall (behind the wall's face) over a stretch along it; null when it isn't there */
   const stockFront = (from: number, to: number): number | null => {
+    const p = stockProfile()
+    if (!p) return null
+    let near = Infinity
+    for (let i = Math.max(0, Math.floor((from - p.from) / PROFILE_STEP)); i <= Math.min(p.front.length - 1, Math.floor((to - p.from) / PROFILE_STEP)); i++) near = Math.min(near, p.front[i])
+    return near === Infinity ? null : near
+  }
+  /** (item 855) the stock along the back wall's front, every PROFILE_STEP along the stock room: the nearest of the crates' and cartons' drawn
+   * points in the room past the wall's back, as they stand now (a merged mesh's box spans all of it, out to the wall's face, and a pointer's
+   * unseen proxy under the piece stood 4.9 out in the shop: from boxes, his way along the stock room ran out across the kitchen, through the
+   * vegetables' sacks, the freezer and the serving counter). Worked out once a chore (its points, a few thousand) */
+  const profileMemo = useRef<{ at: number; p: { from: number; front: Float32Array } | null }>({ at: -1e9, p: null })
+  const stockProfile = () => {
+    const now = performance.now()
+    if (now - profileMemo.current.at < 1000) return profileMemo.current.p
+    profileMemo.current.at = now
+    profileMemo.current.p = null
     const par = g.current?.parent
-    if (!par) return null
+    if (!par || !store) return null
     let crates: THREE.Object3D | null = null
     scene.traverse((q) => { if (!crates && q.userData?.editId === 'crates') crates = q })
     if (!crates) return null
-    const inv = par.matrixWorld.clone().invert(), v = new THREE.Vector3(), box = new THREE.Box3()
-    let near = Infinity
-    ;(crates as THREE.Object3D).traverse((q) => {
+    const root = crates as THREE.Object3D
+    const from = store.room[0], n = Math.ceil((store.room[1] - store.room[0]) / PROFILE_STEP) + 1
+    const front = new Float32Array(n).fill(Infinity)
+    const inv = par.matrixWorld.clone().invert(), v = new THREE.Vector3(), m4 = new THREE.Matrix4()
+    // (drawn: it and all it's under, or drawn for it by the room's merge (worldMerge's mergeAway hides it))
+    const drawn = (m: THREE.Object3D) => { for (let q: THREE.Object3D | null = m; q && q !== root.parent; q = q.parent) if (!q.visible && !(q === m && mergedAway(m))) return false; return true }
+    // (a face at a time, over every step along that it spans: a carton's front is one big face, its points only at its corners, and taken a
+    // point at a time the steps between them had none, the front there unknown and his reach let go 7 cm on into it)
+    const al = new Float32Array(3), be = new Float32Array(3)
+    root.traverse((q) => {
       const m = q as THREE.Mesh
-      if (!m.isMesh || !m.geometry?.attributes.position) return
-      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox()
-      box.copy(m.geometry.boundingBox!)
-      let a0 = Infinity, a1 = -Infinity, b0 = Infinity
-      for (let i = 0; i < 8; i++) {
-        v.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).applyMatrix4(m.matrixWorld).applyMatrix4(inv).sub(c1.at)
-        const al = v.dot(c1.along) / c1.along.lengthSq(), be = farOf(c1) - v.dot(c1.lay) / c1.lay.lengthSq()
-        a0 = Math.min(a0, al); a1 = Math.max(a1, al); b0 = Math.min(b0, be)
+      const mat = m.material as THREE.Material | undefined
+      if (!m.isMesh || !m.geometry?.attributes.position || !mat || Array.isArray(m.material) || mat.visible === false || !drawn(m)) return
+      m4.multiplyMatrices(inv, m.matrixWorld)
+      const pos = m.geometry.attributes.position, index = m.geometry.index
+      const faces = Math.floor((index ? index.count : pos.count) / 3)
+      for (let f = 0; f < faces; f++) {
+        let lo = Infinity, hi = -Infinity, near = Infinity
+        for (let j = 0; j < 3; j++) {
+          v.fromBufferAttribute(pos, index ? index.getX(f * 3 + j) : f * 3 + j).applyMatrix4(m4).sub(c1.at)
+          al[j] = v.dot(c1.along) / c1.along.lengthSq()
+          be[j] = farOf(c1) - v.dot(c1.lay) / c1.lay.lengthSq()
+          lo = Math.min(lo, al[j]); hi = Math.max(hi, al[j]); near = Math.min(near, be[j])
+        }
+        // (only what's in the room past the wall's back: not the wall, nor what's out in the shop)
+        if (near < STORE_INSIDE || near > store.deep + 0.05) continue
+        for (let k = Math.max(0, Math.floor((lo - from) / PROFILE_STEP)); k <= Math.min(n - 1, Math.floor((hi - from) / PROFILE_STEP)); k++) if (near < front[k]) front[k] = near
       }
-      if (a1 >= from && a0 <= to) near = Math.min(near, b0)
     })
-    return near === Infinity ? null : near
+    profileMemo.current.p = { from, front }
+    return profileMemo.current.p
   }
   /** (item 208) his ways for a bin's bag, in the bar's frame on the floor: from his place along the aisles to the first counter's gate, through
    * it into the kitchen and across to before the bins; and from them back out through the gate, along the aisle to the staff door and in
