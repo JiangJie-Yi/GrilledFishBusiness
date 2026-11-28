@@ -555,7 +555,8 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
     // overshoot, each panel a little behind the other)
     const dt = Math.min(dt0, 0.05)
     const st = STORE_STATE as typeof STORE_STATE & { v?: number; a?: number }
-    const want = st.passing > 0 ? 1 : 0
+    // (item 1028: the way they're going through: into the room, or out to the shop (its push the other way round, the cloth bent toward the shop))
+    const want = st.passing > 0 ? st.dir : 0
     st.v = ((st.v ?? 0) + ((want - st.push) * 60 - (st.v ?? 0) * 9) * dt)
     st.push += st.v * dt
     const g = noren.current
