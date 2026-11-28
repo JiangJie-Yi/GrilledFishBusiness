@@ -691,6 +691,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       holding?: boolean
       /** (on their way somewhere, as whoever moves them has it (the stock keeper's chores, item 374): their clipboard put by) */
       walking?: boolean
+      /** (item 854) the stock keeper's hands down at his sides, holding nothing, not held out before him */
+      handsDown?: boolean
       /** (item 676) the hand on that side up against something as they go by it: drawn in to their side (0 .. 1) */
       tuckL?: number; tuckR?: number } | undefined
     const going = moving || !!job?.walking
@@ -801,10 +803,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // at the tray's height, holding nothing, they went into the sink's cabinet as they stood at it); out to hold it and back eased, a
     // quarter second, not at once)
     // (off duty, nothing of the shop's carried and the hands their own (item 797))
-    // (the stock keeper's hands out for his clipboard as he stands, for what he carries (`carry`, a case, a roll, a box, a bag) as he goes, and
-    // at his sides going with nothing (item 854: held out before him all the while, holding nothing on his way, they went into the stock
-    // room's cartons as he came up to them))
-    const carrying = !offDuty && (trays || (role === 'stock' && !going) || !!job?.carry)
+    // (the stock keeper's hands out before him, his clipboard or what he carries (`carry`: a case, a roll, a box, a bag) in them, but where
+    // whoever moves him puts them down (`handsDown`, item 854: held out holding nothing, they went into the stock room's cartons as he came
+    // up to them))
+    const carrying = !offDuty && (trays || (role === 'stock' && !job?.handsDown) || !!job?.carry)
     const holdWant = carrying ? (trays && job?.trayDown && !job?.holding ? 0 : 1) : role === 'cashier' && !offDuty ? 0.6 : 0
     // (eased back from what they held as it was held: a cook's hands, done carrying, went by the cashier's place on their way down)
     if (holdWant > 0) heldAs.current = carrying

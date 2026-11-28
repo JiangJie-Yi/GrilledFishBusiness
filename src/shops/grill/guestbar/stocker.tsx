@@ -522,13 +522,18 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         s.chore = null
       }
     }
-    // (on his way to a chore or back from it, for his figure: his clipboard put by as he goes (item 374: it was his state, and all of him was
-    // drawn again each time he set off or stopped); and while he takes a case and fills a fridge with it (item 854: stopped at the fridge's
-    // back it came out, held before him to the cartons behind him, 11 cm in them as he turned to them, the case in his hands as well))
-    // (and back at his place, till he's turned to the way he stands by (come in through the stock room's doorway he was still facing the milk
+    // (his clipboard out only standing by, turned to the way he stands: put by as he goes (item 374: it was his state, and all of him was drawn
+    // again each time he set off or stopped) and at all his chores (item 854: stopped at a fridge's back it came out, held before him to the
+    // cartons behind him, 11 cm in them as he turned to them, the case in his hands as well; bent to the bins, 27 cm into the sink's cabinet);
+    // and back at his place till he's turned to the way he stands by (come in through the stock room's doorway he was still facing the milk
     // crates as he got there, and out it came, 8 cm into them))
     const settling = s.phase === 'idle' && !!g.current && Math.abs(Math.atan2(Math.sin(s.face - g.current.rotation.y), Math.cos(s.face - g.current.rotation.y))) > 0.6
-    if (g.current) g.current.userData.walking = s.phase === 'go' || s.phase === 'back' || settling || (c?.kind === 'drinks' && (s.phase === 'take' || s.phase === 'work'))
+    if (g.current) g.current.userData.walking = s.phase !== 'idle' || settling
+    // (his hands down at his sides, not held out before him holding nothing (StaffFigure's carrying): going about in the stock room, turning at
+    // his place, and come to take a case till it's in them (item 854: held out they went into the cartons, the fridges' backs and the milk
+    // crates); held out as before going about the shop (down at his sides there, his left hand went 22 cm into the cats' stand at the door))
+    const inStore = !!storeWay && behindOf(s.pos) > 0.15
+    if (g.current) g.current.userData.handsDown = settling || ((s.phase === 'go' || s.phase === 'back') && inStore) || (s.phase === 'take' && !held.current.crate?.visible)
     // (at a toilet's door: near enough to have it open; in, past it)
     if (c?.kind === 'roll' && wcs) {
       const w = wcs[c.who]
