@@ -801,7 +801,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // at the tray's height, holding nothing, they went into the sink's cabinet as they stood at it); out to hold it and back eased, a
     // quarter second, not at once)
     // (off duty, nothing of the shop's carried and the hands their own (item 797))
-    const carrying = !offDuty && (trays || role === 'stock' || !!job?.carry)
+    // (the stock keeper's hands out for his clipboard as he stands, for what he carries (`carry`, a case, a roll, a box, a bag) as he goes, and
+    // at his sides going with nothing (item 854: held out before him all the while, holding nothing on his way, they went into the stock
+    // room's cartons as he came up to them))
+    const carrying = !offDuty && (trays || (role === 'stock' && !going) || !!job?.carry)
     const holdWant = carrying ? (trays && job?.trayDown && !job?.holding ? 0 : 1) : role === 'cashier' && !offDuty ? 0.6 : 0
     // (eased back from what they held as it was held: a cook's hands, done carrying, went by the cashier's place on their way down)
     if (holdWant > 0) heldAs.current = carrying
