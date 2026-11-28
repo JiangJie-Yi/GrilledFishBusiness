@@ -107,10 +107,12 @@ const PEBBLES = signTexture(256, 256, (g) => {
 // (the pebbles toon as the gravel before the door is (one program with it); their wet a darker shade of them)
 const BED_MAT = new THREE.MeshToonMaterial({ map: PEBBLES })
 const BED_DRY = new THREE.Color('#ffffff'), BED_WET = new THREE.Color('#9d9993')
-/** its water as the washstands' tap's stream is drawn (one program with it: Restroom's WASH_STREAM); the glints the same, brighter */
+/** its water as the washstands' tap's stream is drawn (one program with it: Restroom's WASH_STREAM); the glints the same, brighter. The sheet
+ * a faint cool sheen over the wet stones, the dark of their wet the most of it (item 959's first, the tap's pale blue at 0.42, lay over
+ * them as a sheet of frosted plastic) */
 const waterMat = (c: string) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })
-const WATER_MAT = waterMat('#cfeaf6'), GLINT_MAT = waterMat('#f4fbff')
-const WATER_DAY = new THREE.Color('#e4f1f5'), GLINT_DAY = new THREE.Color('#f4fbff')
+const WATER_MAT = waterMat('#a9c8d6'), GLINT_MAT = waterMat('#f4fbff')
+const WATER_DAY = new THREE.Color('#a9c8d6'), GLINT_DAY = new THREE.Color('#f4fbff')
 /** the water's light by the sky: the day's, the dusk's and dawn's, the night's (the lantern at the back's door far off) */
 const WATER_LIGHT: Record<string, number> = { day: 1, dawn: 0.7, dusk: 0.6, night: 0.3 }
 /** the glints: so many on it at once, each a short streak (1 x 1 here, set to its length and width as it runs) */
@@ -167,9 +169,9 @@ export const ShopGutter = memo(function ShopGutter({ a, b, z, capA, capB }: { a:
     }
     // (wet: the pebbles darker, drying over minutes)
     BED_MAT.color.copy(BED_DRY).lerp(BED_WET, DRAIN_FLOW.wet)
-    // (the sheet: clearer at a trickle, more of it seen at a surge)
+    // (the sheet: barely there at a trickle, a little more at a surge)
     const s = sheet.current
-    if (s) { s.visible = on; WATER_MAT.opacity = on ? 0.12 + 0.3 * Math.min(1, f / 1.2) : 0 }
+    if (s) { s.visible = on; WATER_MAT.opacity = on ? 0.05 + 0.13 * Math.min(1, f / 1.2) : 0 }
     // (the glints: each a streak running from the inflow to the far end, faster the more there is, spread down its length and across it)
     const gm = glints.current
     if (gm) {
@@ -179,12 +181,12 @@ export const ShopGutter = memo(function ShopGutter({ a, b, z, capA, capB }: { a:
         for (let i = 0; i < GLINTS; i++) {
           const p = (t * speed / Math.abs(run) + i / GLINTS) % 1
           at.position.set(from + run * p, geo.yw + 0.0006, z - 0.05 - 0.1 * ((i * 0.618) % 1))
-          at.scale.set(0.05 + 0.04 * ((i * 0.37) % 1), 1, 0.008)
+          at.scale.set(0.06 + 0.06 * ((i * 0.37) % 1), 1, 0.012)
           at.updateMatrix()
           gm.setMatrixAt(i, at.matrix)
         }
         gm.instanceMatrix.needsUpdate = true
-        GLINT_MAT.opacity = Math.min(0.7, 0.2 + f * 0.6)
+        GLINT_MAT.opacity = Math.min(0.8, 0.3 + f * 0.5)
       }
     }
   })
