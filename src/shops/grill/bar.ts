@@ -276,6 +276,16 @@ export type OwnerJob = 'serve' | 'wash' | 'plate'
  * other's started till he's back from it.
  */
 export const OWNER_OUT: { on: boolean; by: OwnerJob | null } = keep(import.meta.hot, 'OWNER_OUT', { on: false, by: null })
+/**
+ * (item 1057, the owner's 「當我把老闆位移時，我再把玻璃瓶飲料類打碎，它會瞬間順移」) whether the owner's away from his place at the fire just
+ * now (Boss's, each frame): carried by the pointer or let down away from it, on his way back, walked by the keys, off to taste or drink
+ * something, at his futon. GuestBar3D sends him out on none of his jobs (OWNER_OUT) meanwhile: its figure of him for them sets off from
+ * his place, so the one put down across the room was hidden and he stood at his place at once, out to sweep the glass up from there
+ */
+export const BOSS_AWAY = keep(import.meta.hot, 'BOSS_AWAY', { on: false, rule: true })
+/** whether he's away from his place, as the floor's jobs take it (dev: `__bossAwayGate.rule = false` as before item 1057, sent out regardless) */
+export const bossAway = () => BOSS_AWAY.rule && BOSS_AWAY.on
+if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __bossAwayGate?: typeof BOSS_AWAY }).__bossAwayGate = BOSS_AWAY
 /** the owner's futon (item 444, game/bossStamina): its size (the bar's units: he stands about 1.0 tall in them), how far into the room from
  * the staff's door its middle lies and how far along the wall toward the corner; his way there from his fire and where its foot and its head
  * lie (Roasting's BossBedWays, in the grill's frame: `frame` that frame's group); whether he's wanted (the shop open), when the player last
