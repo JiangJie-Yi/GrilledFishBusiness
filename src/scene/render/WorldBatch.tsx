@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { bakeable, colourVertices, keepAttrsOf, keptExtras, keyOf, plainShared } from './StaticBatch'
 import { laterPending, laterSeen, sceneDrawn } from './Later'
 import { HOVER, anyLit } from '@/scene/interact/hoverGlow'
-import { WORLD, giveBack, mergeAway, mergeState, takeOut, type WorldSpan } from './worldMerge'
+import { WORLD, giveBack, mergeAway, mergeState, putBack, takeOut, type WorldSpan } from './worldMerge'
 import { paused } from '@/scene/kit/speed'
 
 /** how often (ms) the room's meshes are looked over for what's kept still (the same place at two looks running) */
@@ -66,15 +66,23 @@ function rootOf(o: THREE.Object3D, scene: THREE.Object3D) {
   return scene
 }
 /** shown, it and all it's under up to its root (the root's own hiding hides its merge with it), and in the room */
+// (item 804) what it's under shown as its code has it: one drawn by the merge itself reads hidden (worldMerge's getter), and every mesh under
+// one (an ink line round its part, a knob on a lid) was taken out as hidden a few frames after the merge was made, its stretch drawn in and
+// itself under a hidden parent, drawn by nothing: 95 of them shut (89 ink lines round 38 pieces, the restrooms' andon papers and switch
+// lamps, the electric pot's knob, the food bin's handle), gone from the room since the merge was made the default (item 523)
 function inRoom(o: THREE.Object3D, scene: THREE.Object3D) {
   let q: THREE.Object3D | null = o.parent
   for (; q; q = q.parent) {
     if (q === scene) return true
     if (q.userData.hideRoot) { for (let r = q.parent; r; r = r.parent) if (r === scene) return true; return false }
-    if (!q.visible) return false
+    if (!(mergeState(q)?.want ?? q.visible)) return false
   }
   return false
 }
+/** what the renderer draws (hidden, a parent hides it with it) */
+const drawable = (o: THREE.Object3D) => (o as THREE.Mesh).isMesh || (o as THREE.Sprite).isSprite || (o as THREE.Points).isPoints || (o as THREE.Line).isLine
+/** (item 804) how many looks running one taken out must be back where and as it was merged before the merge draws it again */
+const HOME_LOOKS = 3
 const sameAt = (a: THREE.Matrix4, b: THREE.Matrix4) => { for (let i = 0; i < 16; i++) if (Math.abs(a.elements[i] - b.elements[i]) > 1e-6) return false; return true }
 
 /** an ink line's hull (scene/inkHull's: a shader drawn from inside out, each vertex pushed out along its normal by its width (uWidth) in the
@@ -141,6 +149,8 @@ export const WorldBatch = memo(function WorldBatch() {
    * nothing to merge it with, it was offered again every few seconds for nothing: 18 to 45 ms frames, 3.6 s apart, all day) */
   const loadedLooks = useRef(0)
   const tried = useRef(new WeakSet<THREE.Mesh>())
+  /** (item 804) looks running each one taken out has been back where and as it was merged */
+  const homeLooks = useRef(new WeakMap<THREE.Mesh, number>())
   const frame = useRef(0)
   const undo = useRef(() => {})
   undo.current = () => {
@@ -153,6 +163,38 @@ export const WorldBatch = memo(function WorldBatch() {
     WORLD.changedAt = performance.now()
   }
   useEffect(() => () => undo.current(), [])
+  /**
+   * (item 804) what was taken out and is back where and as it was merged (a stool pushed home, a door or a fridge shut again, the till's drawer
+   * in, a bottle back on its shelf), so through HOME_LOOKS looks running: drawn by its stretch of the merge again (worldMerge's putBack), as it
+   * was before it moved. Taken out for good, all that came and went in an evening was drawn by itself from its first move on (busy, some 110
+   * meshes, the stools, the doors and drawers, the fridges' bottles); only with all that's drawn under it drawn by the merge too, or going
+   * back with it (hidden, it hides what's under it)
+   */
+  const bringBack = (b: NonNullable<typeof built.current>) => {
+    const ready = new Set<THREE.Mesh>()
+    for (const w of b.watch) {
+      const m = w.m, st = mergeState(m)
+      if (!st || st.hidden || st.lifted || st.keepOut) continue
+      const back = st.want && m.material === w.mat && m.geometry === w.geo && (m.geometry.attributes.position as THREE.BufferAttribute).version === w.ver
+        && m.layers.mask === w.layers && w.mat.visible !== false && hexOf(w.mat, 'color') === w.colour && hexOf(w.mat, 'emissive') === w.glow
+        && sameAt(m.matrixWorld, w.at) && inRoom(m, scene)
+      if (!back) { homeLooks.current.delete(m); continue }
+      const n = (homeLooks.current.get(m) ?? 0) + 1
+      homeLooks.current.set(m, n)
+      if (n >= HOME_LOOKS) ready.add(m)
+    }
+    if (!ready.size) return
+    for (let pass = 0; pass < 4; pass++) {
+      let held = 0
+      for (const m of ready) {
+        let ok = true
+        m.traverse((d) => { if (ok && d !== m && drawable(d) && !ready.has(d as THREE.Mesh) && !mergeState(d)?.hidden) ok = false })
+        if (!ok) { ready.delete(m); held++ }
+      }
+      if (!held) break
+    }
+    for (const m of ready) { putBack(m); homeLooks.current.delete(m) }
+  }
   /** `list` merged, a mesh for each look they share; `more`: added to what's merged (what's come in and kept still since), not made anew */
   const build = (list: THREE.Mesh[], more = false) => {
     if (!more) {
@@ -289,6 +331,12 @@ export const WorldBatch = memo(function WorldBatch() {
     if (now - lastLook.current < LOOK_MS && !forced) return
     lastLook.current = now
     WORLD.lifting = false
+    // ---- (item 804) taken out and back where and as it was merged: drawn by the merge again
+    if (b && !WORLD.dirty) {
+      const t0 = import.meta.env.DEV ? performance.now() : 0
+      bringBack(b)
+      if (import.meta.env.DEV) WORLD.backMs = (WORLD.backMs ?? 0) + performance.now() - t0
+    }
     const was = seen.current, next = new Map<THREE.Mesh, THREE.Matrix4>(), keep: THREE.Mesh[] = []
     const wasSince = since.current, nextSince = new Map<THREE.Mesh, number>()
     scene.traverseVisible((o) => {
