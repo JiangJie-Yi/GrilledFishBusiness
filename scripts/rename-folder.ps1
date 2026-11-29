@@ -141,10 +141,11 @@ function Scan {
   $left = New-Object 'System.Collections.Generic.HashSet[int]'
   foreach ($p in $roots) {
     $up = $byId[[int]$p.ParentProcessId]
-    # (item 861) and a Claude window's plug-in servers (npx @playwright/mcp, started in this folder) left when the window moved
-    # out or ended
+    # (item 861) and a Claude window's plug-in servers (npx @playwright/mcp, started in this folder with the window) once the
+    # window has moved out (the App's change of folder moves the window's own process, 11-29: not the servers it started) or
+    # ended: a root, so its window no longer works in here
     $mcp = ($p.Name -eq 'node.exe' -or $p.Name -eq 'cmd.exe') -and ("$($p.CommandLine)" -match 'playwright|modelcontextprotocol|mcp-server')
-    if ((($tools -contains $p.Name) -or $mcp) -and ((-not $up) -or ($up.CreationDate -gt $p.CreationDate))) { [void]$left.Add([int]$p.ProcessId) }
+    if ($mcp -or (($tools -contains $p.Name) -and ((-not $up) -or ($up.CreationDate -gt $p.CreationDate)))) { [void]$left.Add([int]$p.ProcessId) }
   }
   do {
     $grew = $false
