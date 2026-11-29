@@ -31,19 +31,56 @@ function keepAsIs(o: THREE.Object3D) {
 /** the scene's frames counted (each call of updateMatrixWorld on a root, the renderer's own once a render) */
 const FRAME = { n: 0 }
 
+/**
+ * (item 804) And what hasn't moved not worked out again: three makes every object's matrix afresh from its place, turn and size every frame,
+ * and so its world matrix and all its children's, moved or not. Here each one's place, turn and size are kept as its matrix was last made
+ * from them and set against them each frame; the same, its matrix is as it was, and neither it nor what's under it is worked out again unless
+ * what it's under has moved. Measured (tests/e2e/_dirtymat804.mjs, open with a crowd, this machine, the two taken turn about in the same
+ * page): 2.89 ms a frame to 2.33; every shown object's world matrix (5,488) the same as one made afresh. One whose matrix is set by hand
+ * (matrixAutoUpdate off) has what was kept let go, so it's made afresh the first frame it's handed back. `?posed=0` in the address: made
+ * every frame, as three does
+ */
+const EVERY_FRAME = typeof location !== 'undefined' && new URLSearchParams(location.search).get('posed') === '0'
+/** each object's place, turn and size as its matrix was last made from them: x y z, the turn's x y z w, the size's x y z */
+const POSE = Symbol('pose')
+/**
+ * (and its world matrix's mark, a count made afresh each time it's worked out here; and the mark of what it's under, as it was when its own
+ * was last worked out: not the same, what it's under has had its own made again since (in a frame this one was left out, hidden, or it's been
+ * put under another) and its own is made again. Only what it hadn't moved: three made every world matrix every frame. The first try, without
+ * it, left a hidden group's insides where they were when the piece they're in was moved, and the crates' shot came out framed wrong)
+ */
+const MARK = Symbol('worldMark'), UNDER = Symbol('underMark')
+let marks = 0
+type Posed = THREE.Object3D & { [POSE]?: Float64Array; [MARK]?: number; [UNDER]?: number }
+/** whether an object's place, turn or size isn't as its matrix was last made from (or it's not been made here yet); kept as they are now */
+function moved(o: Posed) {
+  const p = o.position, q = o.quaternion, s = o.scale
+  let c = o[POSE]
+  if (c !== undefined && c[0] === p.x && c[1] === p.y && c[2] === p.z && c[3] === q.x && c[4] === q.y && c[5] === q.z && c[6] === q.w
+    && c[7] === s.x && c[8] === s.y && c[9] === s.z) return false
+  if (c === undefined) c = o[POSE] = new Float64Array(10)
+  c[0] = p.x; c[1] = p.y; c[2] = p.z; c[3] = q.x; c[4] = q.y; c[5] = q.z; c[6] = q.w; c[7] = s.x; c[8] = s.y; c[9] = s.z
+  return true
+}
+
 if (!OFF) {
   const P = THREE.Object3D.prototype
   // (in development, three's own kept by it, to time one against the other in the same scene)
   if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __hidmat: { three: P.updateMatrixWorld, FRAME } })
   P.updateMatrixWorld = function updateMatrixWorld(this: THREE.Object3D, force?: boolean) {
+    const self = this as Posed
     if (this.parent === null) FRAME.n++
-    if (this.matrixAutoUpdate) this.updateMatrix()
-    if (this.matrixWorldNeedsUpdate || force) {
+    if (this.matrixAutoUpdate) { if (EVERY_FRAME || moved(self)) this.updateMatrix() }
+    else if (self[POSE] !== undefined) self[POSE] = undefined
+    const under = this.parent === null ? 0 : ((this.parent as Posed)[MARK] ?? 0)
+    if (this.matrixWorldNeedsUpdate || force || self[UNDER] !== under) {
       if (this.matrixWorldAutoUpdate === true) {
         if (this.parent === null) this.matrixWorld.copy(this.matrix)
         else this.matrixWorld.multiplyMatrices(this.parent.matrixWorld, this.matrix)
       }
       this.matrixWorldNeedsUpdate = false
+      self[MARK] = ++marks
+      self[UNDER] = under
       force = true
     }
     const children = this.children
