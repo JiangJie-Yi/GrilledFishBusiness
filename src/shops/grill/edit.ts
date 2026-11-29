@@ -435,6 +435,8 @@ const RELAIDS: [string, string[]][] = [
   // (item 1048, the owner's 「門口的青竹改回第一版本」: the door's bamboo back where it first stood, beside the fish lantern: what was kept
   // for it (moved by hand where it stood since) dropped once)
   ['jgs-edit-relaid-54', ['doorbamboo']],
+  // (item 1051: the palm scrubber moved between the dish basket and the soap dish: what was kept for it dropped once)
+  ['jgs-edit-relaid-55', ['sink-scrub']],
 ]
 const relaidDue = RELAIDS.filter(([k]) => { try { return !localStorage.getItem(k) } catch { return false } })
 const relaid = !relaidDue.length
@@ -515,6 +517,9 @@ export const useListHot = (id: string) =>
  * offset shown and typed in edit mode is from here, so every piece starts at 0, 0, 0, its own centre.
  */
 export const BASES: Record<string, V3> = {
+  // (item 1051, the owner's 「紅方框位移」, an arrow from the palm scrubber at the counter's far corner to between the dish basket's corner
+  // and the soap dish: there, on the counter strip before the basin (picked on the counter from over the sink, tests/e2e/_sinkpick1051.mjs))
+  'sink-scrub': [0.5197, 0, 0.5108],
   // (every place's chopsticks and their rest along the bar together (item 157, the owner's, 2026-11-15: Z 0.3125 in the chopsticks' own frame,
   // the rest going with them): along the bar at both bars, each set 0.40 beside its place and away from the corner, the long bar's toward
   // its door, the side bar's toward its gate (item 198, the owner's: 「客人桌檯的規畫有夠隨便」: the side bar's were put along its z, which there
