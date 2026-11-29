@@ -1,9 +1,13 @@
 /* ---- the month's water and power in the stock's title bar (StockPanel's MeterChip, the owner's): a chip, and what's behind it ---- */
 .stock-meter-wrap { position: relative; flex: 1; min-width: 0; display: flex; justify-content: center; }
+/* (item 961: it shrinks with its slot (its line a FitLine, set smaller till it fits) instead of running out over the name and the cash; its
+   figures in the plain sans, even-width, in every language: in English it was the brush face, whose Latin is half again as wide) */
 .stock-meter {
-  display: inline-flex; align-items: baseline; gap: 8px; padding: 3px 10px; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 999px;
-  background: rgba(0, 0, 0, 0.22); color: #e9e4da; font: 600 12px/1.3 var(--sans, sans-serif); cursor: pointer; white-space: nowrap;
+  display: inline-flex; align-items: baseline; min-width: 0; max-width: 100%; padding: 3px 10px; border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px; background: rgba(0, 0, 0, 0.22); color: #e9e4da; font: 600 12px/1.3 sans-serif; font-variant-numeric: tabular-nums;
+  cursor: pointer; white-space: nowrap;
 }
+.stock-meter-line > * + * { margin-left: 8px; }
 .stock-meter i { font-style: normal; color: #b8b0a2; font-weight: 500; }
 .stock-meter b { color: #4fff85; }
 /* (its drawn bolt and drop, in the colours of power and water) */

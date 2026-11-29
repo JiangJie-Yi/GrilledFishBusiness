@@ -28,8 +28,10 @@
   background: linear-gradient(180deg, #4a5b6e, #3a4858);
   color: #eaf3f9;
 }
-.drink-stock-head > b { font-size: 16px; letter-spacing: 0.3em; }
-.drink-stock-cash { margin-left: auto; font-weight: 700; }
+/* (the name and the cash keep their own width; the water and power chip between them takes what's left, set smaller where that's short
+   (item 961: the chip couldn't shrink and ran out over both, "Stock" and "Cash", in English)) */
+.drink-stock-head > b { flex: none; font-size: 16px; letter-spacing: var(--title-track); white-space: nowrap; }
+.drink-stock-cash { flex: none; margin-left: auto; font-weight: 700; white-space: nowrap; }
 .drink-stock-cash .money { color: #a6ecb4 !important; }
 .drink-stock .chiller-bins { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); }
 .chiller-zone.is-drinks-alcohol .chiller-zone-head { background: linear-gradient(180deg, #8a3a30, #6e2c24); }

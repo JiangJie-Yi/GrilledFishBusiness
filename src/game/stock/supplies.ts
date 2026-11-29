@@ -111,7 +111,8 @@ export function supplyName(id: string, lang: Lang): string | null {
   if (id === RECEIPT) return lang === 'ja' ? 'レシート用紙（巻）' : lang === 'en' ? 'receipt paper (rolls)' : '收據紙（捲）'
   if (id === ROLL) return lang === 'ja' ? 'トイレットペーパー' : lang === 'en' ? 'toilet rolls' : '捲筒衛生紙'
   if (id === TOWEL) return lang === 'ja' ? 'ペーパータオル' : lang === 'en' ? 'paper towels' : '擦手紙'
-  if (id === SOAP) return lang === 'ja' ? 'ハンドソープ（詰め替え）' : lang === 'en' ? 'hand soap refills' : '洗手乳補充包'
+  // (詰替: as the packets say it; 「ハンドソープ（詰め替え）」 ran out of its card even set at the smallest (item 961))
+  if (id === SOAP) return lang === 'ja' ? 'ハンドソープ詰替' : lang === 'en' ? 'hand soap refills' : '洗手乳補充包'
   if (isHousehold(id)) return householdName(id, lang)
   return id === CHARCOAL ? (lang === 'ja' ? '備長炭' : lang === 'en' ? 'binchotan' : '備長炭') : null
 }

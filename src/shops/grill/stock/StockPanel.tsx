@@ -620,10 +620,13 @@ function MeterChip({ lang, meter: m }: { lang: Lang; meter: Meter }) {
     <span className="stock-meter-wrap">
       <button type="button" className={`stock-meter${open ? ' is-open' : ''}`} onClick={() => setOpen((v) => !v)} aria-expanded={open}
         title={tl(lang, '水電（這個月）', '水道光熱費（今月）', 'Water and power (this month)')}>
-        <i>{tl(lang, `第 ${Math.max(1, m.day)} 營業日`, `${Math.max(1, m.day)} 営業日目`, `Opening day ${Math.max(1, m.day)}`)}</i>
-        <span><Glyph id="bolt" size="1em" className="meter-bolt" />{m.kwh.toFixed(1)}</span>
-        <span><Glyph id="drop" size="1em" className="meter-drop" />{(m.m3 * 1000).toFixed(0)}L</span>
-        <b>NT${m.cost.toFixed(0)}</b>
+        {/* (one line, set smaller where its slot in the title bar is short (item 961)) */}
+        <FitLine className="stock-meter-line" min={9}>
+          <i>{tl(lang, `第 ${Math.max(1, m.day)} 營業日`, `${Math.max(1, m.day)} 営業日目`, `Opening day ${Math.max(1, m.day)}`)}</i>
+          <span><Glyph id="bolt" size="1em" className="meter-bolt" />{m.kwh.toFixed(1)}</span>
+          <span><Glyph id="drop" size="1em" className="meter-drop" />{(m.m3 * 1000).toFixed(0)}L</span>
+          <b>NT${m.cost.toFixed(0)}</b>
+        </FitLine>
       </button>
       {open && (
         <div className="stock-meter-detail" role="dialog">

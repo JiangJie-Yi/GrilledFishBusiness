@@ -11,6 +11,8 @@
   --hanko: #c23b2a;       /* the stamp */
 
   --brush: 'LXGW WenKai TC', 'Noto Serif TC', serif;
+  /* (a panel's name spaced out as Chinese and Japanese set it; the English one less (item 961: "S t o c k" took the room its numbers needed)) */
+  --title-track: 0.3em;
 
   color-scheme: light;
   font: 17px/1.6 var(--brush);
