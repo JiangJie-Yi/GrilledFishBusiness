@@ -18,7 +18,8 @@ param(
   [string]$Old = 'C:\Users\augus\Projects\JapaneseGrillSimulator',
   [string]$New = 'C:\Users\augus\Projects\GrilledFishBusiness',
   [switch]$Rehearse,
-  [switch]$List
+  [switch]$List,
+  [switch]$CloseTabs
 )
 # (Continue: git and npm write their warnings to stderr, which 'Stop' would take for a failure and end on)
 $ErrorActionPreference = 'Continue'
@@ -152,7 +153,21 @@ function Scan {
     foreach ($id in $held) { if ($left.Contains([int]$byId[$id].ParentProcessId) -and $left.Add($id)) { $grew = $true } }
   } while ($grew)
   $roots = @($roots | Where-Object { -not $left.Contains([int]$_.ProcessId) })
-  @{ Dev = $dev; Srv = $srv; Left = $left; Roots = $roots; ById = $byId; Links = $links }
+  # (item 861, only with -CloseTabs: the owner's yes) the Claude App's terminal tabs left in the folder doing nothing: each window's
+  # panel opens one there by itself, the user's own (the tools can neither type in it nor close it); stopped just before the move.
+  # One running something (a child besides its console host) is left alone and waited for.
+  $tabs = New-Object 'System.Collections.Generic.HashSet[int]'
+  if ($CloseTabs) {
+    foreach ($p in $roots) {
+      $up = $byId[[int]$p.ParentProcessId]
+      if (-not ($up -and $up.Name -eq 'claude.exe' -and "$($up.CommandLine)" -like '*NodeService*')) { continue }
+      if (@('powershell.exe', 'pwsh.exe', 'cmd.exe', 'bash.exe') -notcontains $p.Name) { continue }
+      $busy = @($all | Where-Object { [int]$_.ParentProcessId -eq [int]$p.ProcessId -and $_.Name -ne 'conhost.exe' -and $_.CreationDate -gt $p.CreationDate }).Count
+      if (-not $busy) { [void]$tabs.Add([int]$p.ProcessId) }
+    }
+    $roots = @($roots | Where-Object { -not $tabs.Contains([int]$_.ProcessId) })
+  }
+  @{ Dev = $dev; Srv = $srv; Left = $left; Tabs = $tabs; Roots = $roots; ById = $byId; Links = $links }
 }
 # (item 861) when the move fails though nothing works in the folder: who may have a file of it open, by what it runs (a program
 # out of the folder, or one of the folder's, also through a worktree's link): a window's test, a build, an editor's helper
@@ -189,6 +204,12 @@ function StopSrv($s) {
   foreach ($id in @($s.Srv)) { try { Stop-Process -Id $id -Force -ErrorAction Stop } catch { } }
   Start-Sleep -Seconds 1
 }
+function StopTabs($s) {
+  if (-not $s.Tabs.Count) { return }
+  Say "  停了閒置的終端分頁 $($s.Tabs.Count) 個（店主同意的；要用時在 Claude 的終端面板再開一個）"
+  foreach ($id in @($s.Tabs)) { try { Stop-Process -Id $id -Force -ErrorAction Stop } catch { } }
+  Start-Sleep -Seconds 1
+}
 function StopLeft($s) {
   if (-not $s.Left.Count) { return }
   Say "  停了留下來的命令列工具與外掛 $($s.Left.Count) 個（$(Tally $s $s.Left)；它們的上層早就結束了）"
@@ -201,7 +222,7 @@ function StartDev([string]$dir) {
   Start-Process -FilePath 'cmd.exe' -ArgumentList '/c', 'npm.cmd run dev > logs\dev-server.log 2>&1' -WorkingDirectory $dir -WindowStyle Hidden
 }
 
-if ($List) { $s = Scan; Write-Host "開著 $old 的：$(if ($s.Roots.Count) { Who $s } else { '沒有' })（另計，改名前會停掉的：開發伺服器 $($s.Dev.Count) 個程序；其他視窗 worktree 的測試伺服器 $($s.Srv.Count) 個程序；留下來的命令列工具 $($s.Left.Count) 個$(if ($s.Left.Count) { "（$(Tally $s $s.Left)）" })）"; exit 0 }
+if ($List) { $s = Scan; Write-Host "開著 $old 的：$(if ($s.Roots.Count) { Who $s } else { '沒有' })（另計，改名前會停掉的：開發伺服器 $($s.Dev.Count) 個程序；其他視窗 worktree 的測試伺服器 $($s.Srv.Count) 個程序；留下來的命令列工具與外掛 $($s.Left.Count) 個$(if ($s.Left.Count) { "（$(Tally $s $s.Left)）" })$(if ($CloseTabs) { "；閒置的終端分頁 $($s.Tabs.Count) 個" })）"; exit 0 }
 # (one at a time: a second copy, by hand or in the background, leaves it to the first)
 $one = New-Object System.Threading.Mutex($false, $(if ($Rehearse) { 'Global\GrilledFishBusinessRenameRehearse' } else { 'Global\GrilledFishBusinessRename' }))
 try { $mine = $one.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $mine = $true }
@@ -231,6 +252,7 @@ while (-not $moved) {
   StopDev $s.Dev
   StopSrv $s
   StopLeft $s
+  StopTabs $s
   for ($k = 1; $k -le 5 -and -not $moved; $k++) {
     try { [System.IO.Directory]::Move($old, $new); $moved = $true; Say "資料夾改名完成：$new" }
     catch { Say "第 $k 次改名失敗：$($_.Exception.Message)"; Start-Sleep -Seconds 3 }
