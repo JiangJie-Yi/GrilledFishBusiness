@@ -38,15 +38,20 @@ function waiting(gl: THREE.WebGLRenderer, t: THREE.Texture) {
 }
 
 function texturesOf(root: THREE.Object3D, into: Set<THREE.Texture>) {
-  root.traverse((o) => {
+  const visit = (o: THREE.Object3D) => {
+    // (item 574's till region) not into a StaticBatch's hidden originals (its holder marked drawnElsewhere, beside the group marked batchMade):
+    // never drawn themselves, their merged meshes drawn for them with the same materials, or an atlas's in their place. The pictures an
+    // atlas took the place of, let go off the card (scene/render/slotAtlas), were sent up again every ten seconds for those hidden originals
+    if (o.userData.drawnElsewhere && o.parent?.children.some((c) => c.userData.batchMade)) return
     const mat = (o as THREE.Mesh).material
-    if (!mat) return
-    for (const m of Array.isArray(mat) ? mat : [mat]) {
+    if (mat) for (const m of Array.isArray(mat) ? mat : [mat]) {
       for (const k in m) { const v = (m as unknown as Record<string, unknown>)[k] as THREE.Texture; if (v?.isTexture) into.add(v) }
       const u = (m as THREE.ShaderMaterial).uniforms
       if (u) for (const k in u) { const v = u[k]?.value as THREE.Texture; if (v?.isTexture) into.add(v) }
     }
-  })
+    for (const c of o.children) visit(c)
+  }
+  visit(root)
 }
 
 /** starts sending what's not on the card yet, from `scene` and `extra` (templates not in it); returns the stop */

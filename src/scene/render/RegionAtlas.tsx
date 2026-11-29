@@ -9,9 +9,10 @@ import { mergedAway } from './worldMerge'
  * by their vertices, BarDrawers', is never under it: its parts' places would be lost); `all`: every mesh shown under its parent (pieces
  * drawn as they are, not batched: the cook table's), its parent holding only what never moves. Done as it's put in (after the batch, which
  * merges as it's put in), or once its pictures are loaded; what it did kept on the parent (`userData.regionAtlas`, for the probes).
- * `?atlas=0` leaves it all as it was, to put the two side by side.
+ * `?atlas=0` leaves it all as it was, to put the two side by side. `pick` (stable: made once): only the meshes it says, of those (item 574's
+ * till region: its pieces sit among the bar's others under the same parent, the till's alone taken).
  */
-export function RegionAtlas({ name, all = false }: { name: string; all?: boolean }) {
+export function RegionAtlas({ name, all = false, pick }: { name: string; all?: boolean; pick?: (m: THREE.Object3D) => boolean }) {
   const me = useRef<THREE.Group>(null)
   useLayoutEffect(() => {
     const root = me.current?.parent
@@ -25,8 +26,9 @@ export function RegionAtlas({ name, all = false }: { name: string; all?: boolean
       for (let q: THREE.Object3D | null = m; q && q !== root; q = q.parent) if (!q.visible && !(q === m && mergedAway(m))) return false
       return true
     }
+    const base = all ? shown : batchMade
     const go = () => {
-      done = regionAtlas(root, all ? shown : batchMade)
+      done = regionAtlas(root, pick ? (m) => base(m) && pick(m) : base)
       // (a picture still loading: tried again a little later, for a while)
       if (done === null) { if (tries++ < 150) timer = window.setTimeout(go, 200); return }
       const { undo: _, ...s } = done
@@ -35,6 +37,6 @@ export function RegionAtlas({ name, all = false }: { name: string; all?: boolean
     go()
     // (taken out (or put in twice by React's strict mode): every mesh as it was, what was made for it let go)
     return () => { clearTimeout(timer); done?.undo(); delete root.userData.regionAtlas }
-  }, [name, all])
+  }, [name, all, pick])
   return <group ref={me} />
 }
