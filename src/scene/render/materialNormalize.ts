@@ -157,7 +157,9 @@ function ownColour(o: THREE.Object3D) {
 /**
  * (item 589) whether an instanced mesh is to be left out of this draw: its white given only as it's drawn (met between the looks at the scene
  * below), not on the GPU yet. Three sends an instance's colours as it lists what to draw, before it draws, so drawn now its copies' colour
- * would be read from nothing, black; left out a frame or two instead, till three's sent it
+ * would be read from nothing, black; and black for good: three keeps the attributes it set up for a geometry and a program as they were
+ * (WebGLBindingStates, three 0.186.1), and one not sent then is left unconnected after it's sent (the Origin window's reading). Left out a
+ * frame or two instead, till three's sent it
  */
 function whiteNotSent(o: THREE.Object3D) {
   const ic = (o as THREE.InstancedMesh).instanceColor
@@ -189,6 +191,11 @@ export function normalizeRenderer(r: THREE.WebGLRenderer) {
     material.side = THREE.DoubleSide
   }
   r.renderBufferDirect = (camera, scene, geometry, material, object, group) => {
+    // (item 589) an instanced mesh with no colour for each copy given its white, and left out till three has sent it (whiteNotSent): before
+    // the two first-met marks below, so a draw held back isn't taken for the first one (the Origin window's: an empty instanced mesh met
+    // first here was marked met, held back, and never drawn again while empty: its program made only as its first copy came, mid-business)
+    ownColour(object)
+    if (whiteNotSent(object)) { if (import.meta.env.DEV) WHITE_HELD.n++; return }
     // (item 804) one that would leave nothing in the picture not drawn at all, before its program's set and its uniforms sent: see-through
     // at nought (an effect between its showings, a glow, a ripple, a spark; a pointer's unseen box) with plain or additive blending and no
     // depth written, or one writing neither colour, depth nor stencil. Every frame they were drawn as the rest, some tens of a busy frame's
@@ -207,8 +214,6 @@ export function normalizeRenderer(r: THREE.WebGLRenderer) {
       if (EMPTY_MET.has(object)) { if (import.meta.env.DEV) NOTHING.n++; return }
       EMPTY_MET.add(object)
     }
-    ownColour(object)
-    if (whiteNotSent(object)) { if (import.meta.env.DEV) WHITE_HELD.n++; return }
     // (a figure bent by bones, or a mesh drawn as instances, casting its shadow: from the next shadow on, with a depth material of its own,
     // one for each kind; drawn with three's own shared one, that switched program between them and everything else it drew (item 374: some
     // 77 draws a second worked out afresh))
