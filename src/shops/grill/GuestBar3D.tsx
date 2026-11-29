@@ -6401,6 +6401,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         walkCommute(o, w.out, w)
         if (w.out.done) SHOP.walking.delete(id)
       } else if (o) {
+        // (a trip out dropped, the shop not leaving any more: not still walking either (item 1040))
+        if (w.out) SHOP.walking.delete(servers[wi]?.id ?? `server${wi}`)
         w.out = undefined
         // (still finishing as the others go: the shop waits for them too)
         if (SHOP.leaving && !ownerServes && wi !== H) SHOP.walking.add(servers[wi]?.id ?? `server${wi}`)

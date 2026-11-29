@@ -2370,6 +2370,10 @@ export default function App() {
       // 25 left, the shop shutting at 05:40 against a cut-off of 05:45)
       if ((gone > 1500 && SHOP.walking.size === 0) || gone > 40000 || gameMinutes() - setOff >= 45) {
         window.clearInterval(poll)
+        // (item 1040, the Tester window's 895: not leaving from this moment for those who walk them out (GuestBar3D's servers), not from the
+        // effect's after the redraw: in the frame or two between, a server just done and idle was sent out again and put back among those
+        // walking, the trip dropped as it went false and never taken off: the next night's close waited its 40 s or 45 minutes for him)
+        SHOP.leaving = false
         SHOP.walking.clear()
         SHOP.hurry = false
         setAi(false)
