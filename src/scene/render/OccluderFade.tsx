@@ -2,6 +2,7 @@ import { memo, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { warmLater } from './Prewarm'
+import { asDrawn } from './worldMerge'
 
 /**
  * Hangings that get in the way fade: a group marked `userData.fadeOccluder` (the noren, the lanterns at the door, the lamps) that stands
@@ -103,7 +104,8 @@ export const OccluderFade = memo(function OccluderFade({ target }: { target: () 
       faders.current.length = 0
       // (item 804: the marked groups looked for in what's shown only: the whole room walked for a handful of them was 3.1 ms, a long frame
       // each second and a half; one hidden comes between the camera and nothing)
-      scene.traverseVisible(visitRoot)
+      // (what's drawn by itself: the room's merged-away meshes as hidden as the renderer has them, as before (worldMerge's asDrawn))
+      asDrawn(() => scene.traverseVisible(visitRoot))
       known.forEach(stale)
     }
   }, [scene])

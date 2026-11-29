@@ -402,7 +402,8 @@ export function ProduceSacks() {
       const e = r.getObjectByName(`ProduceSackEmpty${i}`) ?? null
       if (e) e.visible = false
       // (its mouth, where a delivery's put in (item 607))
-      return { g, k: 0, e, ek: 0, mouth: r.worldToLocal(box.getCenter(new THREE.Vector3()).setY(box.max.y)) }
+      // (`shown`: whether the emptied one's what's drawn just now, kept here (null till the first frame), not read back off its mesh (item 804))
+      return { g, k: 0, e, ek: 0, shown: null as boolean | null, mouth: r.worldToLocal(box.getCenter(new THREE.Vector3()).setY(box.max.y)) }
     })
     return { obj: r, piles, heaps, sacks }
   }, [gltf])
@@ -425,8 +426,20 @@ export function ProduceSacks() {
       // last bit and settling; filled again, that's put away and the full one stands up as it was)
       if (!sk) return
       const want = n === 0 ? 1 : 0
+      // (item 804, the Origin window's: the first frame (the shop loading) put as it is, not played: an empty sack laid out rolled down, not
+      // seen slumping and rolling as the shop comes up)
+      if (sk.shown === null) {
+        sk.k = want
+        sk.g.scale.set(1 + (SLUMP_W - 1) * want, 1 - (1 - SLUMP_H) * want, 1 + (SLUMP_W - 1) * want)
+        sk.shown = want === 1 && !!sk.e
+        if (sk.e) { sk.e.visible = sk.shown; sk.e.scale.y = 1 }
+        sk.g.visible = !sk.shown
+        sk.ek = 1
+      }
       const rolled = want === 1 && sk.k >= 1 && !!sk.e
-      if (sk.e && rolled !== sk.e.visible) { sk.e.visible = rolled; sk.g.visible = !rolled; sk.ek = 0 }
+      // (what's drawn compared with what it kept, not with its mesh's `visible` (item 804): the room's merge had that read hidden, and it rolled
+      // down again each time it was merged)
+      if (sk.e && rolled !== sk.shown) { sk.shown = rolled; sk.e.visible = rolled; sk.g.visible = !rolled; sk.ek = 0 }
       if (rolled && sk.e && sk.ek < 1) {
         sk.ek = Math.min(1, sk.ek + dt * ROLL_RATE)
         const u = 1 - (1 - sk.ek) ** 3

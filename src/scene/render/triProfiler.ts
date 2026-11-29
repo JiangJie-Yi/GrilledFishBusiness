@@ -3,6 +3,7 @@
 // apart), how many meshes and draws; __triTop(15, 'mesh') lists single meshes instead. Only what's drawn counts: hidden ones, ones under a
 // hidden parent and the parts a batch has merged away are left out; an instanced mesh counts each copy; a draw range counts what it draws.
 import * as THREE from 'three'
+import { asDrawn } from './worldMerge'
 
 type Row = { piece: string; tris: number; ink: number; meshes: number; instances: number }
 
@@ -28,7 +29,8 @@ const isInk = (m: THREE.Mesh) => !!m.userData.inked && (m.material as THREE.Mate
 export function triTop(scene: THREE.Scene, n = 15, by: 'piece' | 'mesh' = 'piece') {
   const rows = new Map<string, Row>()
   let total = 0, inkTotal = 0, draws = 0
-  scene.traverse((o) => {
+  // (what's drawn by itself: the room's merged-away meshes as hidden as the renderer has them, counted in its merged cells (asDrawn, item 804))
+  asDrawn(() => scene.traverse((o) => {
     const m = o as THREE.Mesh
     if (!m.isMesh || m.userData.wireDepth || m.userData.editHandle || !shown(m)) return
     const t = trisOf(m)
@@ -42,7 +44,7 @@ export function triTop(scene: THREE.Scene, n = 15, by: 'piece' | 'mesh' = 'piece
     rows.set(key, r)
     total += t
     draws += Array.isArray(m.material) ? m.material.length : 1
-  })
+  }))
   const top = [...rows.values()].sort((a, b) => b.tris + b.ink - (a.tris + a.ink)).slice(0, n)
   console.table(top.map((r) => ({ piece: r.piece, triangles: r.tris + r.ink, model: r.tris, ink: r.ink, share: ((100 * (r.tris + r.ink)) / total).toFixed(1) + '%', meshes: r.meshes, instances: r.instances })))
   console.log(`the scene: ${total.toLocaleString()} triangles drawn (${inkTotal.toLocaleString()} of them ink outlines) in ${draws} draws, before shadows`)

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { asDrawn } from './worldMerge'
 
 /*
  * In development only: what a hot update leaves behind on the GPU, let go. Vite swaps an edited module for a fresh copy and React runs the
@@ -89,7 +90,8 @@ export function idleRelease(scene: THREE.Object3D, every = 10000): () => void {
   const tick = () => {
     const t0 = performance.now()
     const shown = new Set<THREE.BufferGeometry>()
-    scene.traverseVisible((o) => { const g = (o as THREE.Mesh).geometry; if (g) shown.add(g) })
+    // (what's drawn by itself: the room's merged-away meshes as hidden as the renderer has them (worldMerge's asDrawn, item 804))
+    asDrawn(() => scene.traverseVisible((o) => { const g = (o as THREE.Mesh).geometry; if (g) shown.add(g) }))
     for (const g of shown) released.delete(g)
     const all = new Set<THREE.BufferGeometry>()
     scene.traverse((o) => { const g = (o as THREE.Mesh).geometry; if (g) all.add(g) })

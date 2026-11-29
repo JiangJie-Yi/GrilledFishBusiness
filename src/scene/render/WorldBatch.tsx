@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { bakeable, colourVertices, keepAttrsOf, keptExtras, keyOf, plainShared } from './StaticBatch'
 import { laterPending, laterSeen, sceneDrawn } from './Later'
 import { HOVER, anyLit } from '@/scene/interact/hoverGlow'
-import { WORLD, giveBack, mergeAway, mergeState, putBack, takeOut, type WorldSpan } from './worldMerge'
+import { WORLD, asDrawn, giveBack, mergeAway, mergeState, putBack, takeOut, watchDrawing, type WorldSpan } from './worldMerge'
 import { paused } from '@/scene/kit/speed'
 
 /** how often (ms) the room's meshes are looked over for what's kept still (the same place at two looks running) */
@@ -136,6 +136,9 @@ const hexOf = (m: THREE.Material, k: 'color' | 'emissive') => ((m as THREE.MeshT
 // of the page or the scene, about three times a second, for nothing)
 export const WorldBatch = memo(function WorldBatch() {
   const scene = useThree((s) => s.scene)
+  // (item 804) what's merged away hidden to the renderer only (worldMerge's asDrawn): its drawing watched before anything's merged
+  const gl = useThree((s) => s.gl)
+  useEffect(() => { watchDrawing(gl) }, [gl])
   /** what's merged: its meshes (`base` of them as it was made, the rest added since) and what's watched */
   const built = useRef<{ meshes: THREE.Mesh[]; watch: Watch[]; base: number } | null>(null)
   const seen = useRef(new Map<THREE.Mesh, THREE.Matrix4>())
@@ -339,14 +342,15 @@ export const WorldBatch = memo(function WorldBatch() {
     }
     const was = seen.current, next = new Map<THREE.Mesh, THREE.Matrix4>(), keep: THREE.Mesh[] = []
     const wasSince = since.current, nextSince = new Map<THREE.Mesh, number>()
-    scene.traverseVisible((o) => {
+    // (what's drawn by itself: not into what's merged away, as before it read as shown to the rest of the game)
+    asDrawn(() => scene.traverseVisible((o) => {
       if (!mergeable(o)) return
       const at = was.get(o)
       if (at && sameAt(at, o.matrixWorld)) keep.push(o)
       const still = !!at && sameAt(at, o.matrixWorld)
       next.set(o, still ? at : o.matrixWorld.clone())
       nextSince.set(o, still ? (wasSince.get(o) ?? now) : now)
-    })
+    }))
     seen.current = next
     since.current = nextSince
     // (the shop all in this look: the loading veil's own test (ui/LoadingScreen), item 767)

@@ -12,6 +12,7 @@ import { VIEW_SPOTS, viewKey, viewName, type ViewId } from '@/data/views'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { OVERVIEW_TARGET } from '@/app/camera'
 import { centreIndoors, insideIndoors, setIndoorBox } from '@/scene/render/indoorSun'
+import { asDrawn } from '@/scene/render/worldMerge'
 import { DORM_AT } from '@/shops/grill/rooms/DormRoom'
 import { VIEWCAM_TURN } from '@/app/camera'
 
@@ -168,7 +169,8 @@ export const ShadowPacer = memo(function ShadowPacer() {
       const v = new THREE.Vector3()
       sun.current = null; others.current.length = 0; casters.current.length = 0
       const whole = scans.current++ % 10 === 0
-      scene[whole ? 'traverse' : 'traverseVisible']((o) => {
+      // (what's drawn by itself: the room's merged-away meshes as hidden as the renderer has them (worldMerge's asDrawn, item 804))
+      asDrawn(() => scene[whole ? 'traverse' : 'traverseVisible']((o) => {
         // (every light lit on both floors' layers (item 457, scene/floors): the same lights seen up or down, no program made afresh)
         if ((o as THREE.Light).isLight) {
           if (!o.layers.isEnabled(DORM_LAYER)) o.layers.enable(DORM_LAYER)
@@ -200,7 +202,7 @@ export const ShadowPacer = memo(function ShadowPacer() {
         }
         // (the sun's map may leave it out while it's indoors: not an instanced or batched one, whose sphere isn't its geometry's)
         if (m.castShadow && !(m as THREE.InstancedMesh).isInstancedMesh && !(m as unknown as THREE.BatchedMesh).isBatchedMesh && m.geometry.boundingSphere) casters.current.push(m)
-      })
+      }))
     }
     // (upstairs the shop isn't drawn, nor its shadows (item 457): its maps kept as they were, drawn again once it's come back down to)
     const k = ++n.current % 3
