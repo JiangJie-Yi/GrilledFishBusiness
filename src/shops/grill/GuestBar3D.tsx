@@ -1355,6 +1355,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const drainPlates = useRef<THREE.Group>(null)
   /** how long each of the plating place's slots has been ready to go */
   const readyFor = useRef<number[]>(Array.from({ length: READY_SLOTS }, () => 0))
+  /** (item 1033, the Tester window's 888) how long each slot's food has been out: from the first of it set down, as long as any of it's there.
+   * Which is taken first, and whether the second cook takes it before he fills bowls, go by it: readyFor counts from the last of it, and a
+   * second skewer set on the plate later put it back to none, its first 12 to 18 minutes out (the second cook saw 0.7 to 9) */
+  const firstFor = useRef<number[]>(Array.from({ length: READY_SLOTS }, () => 0))
   const kitchen = useMemo(() => kitchenOf(counters), [counters])
   /** the money just paid, rising over the one who paid it (the owner's: +NT$ in green) */
   const [payFloats, setPayFloats] = useState<{ key: number; id: number; text: string }[]>([])
@@ -3933,6 +3937,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (cr) cr.visible = !!sl && !sl.plate && sl.landed + sl.flying > 0
       // (how long it's been ready to go: what's for it all down on it, nothing more on its way)
       readyFor.current[k] = sl && sl.landed > 0 && sl.flying === 0 ? readyFor.current[k] + step : 0
+      // (and how long since the first of it was set down there, whatever's still on its way to it: item 1033)
+      firstFor.current[k] = sl && sl.landed > 0 ? firstFor.current[k] + step : 0
     }
     for (const b of passQ.current) if (b.server === undefined) b.wait += step
     // (item 838, the Tester window's: those whose food's done and on its way (their bowls or dish set out at the serving counter, their
@@ -3966,8 +3972,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       let best = -1
       for (let k = 0; k < READY_SLOTS; k++) {
         const sl = PLATING.slots[k]
+        // (ready by the last of it set down; the longest out by the first, item 1033)
         if (sl && readyFor.current[k] >= READY_S && sitting(sl.seat) && !waiters.current.some((x) => x.slot === k) &&
-          (best < 0 || readyFor.current[k] > readyFor.current[best])) best = k
+          (best < 0 || firstFor.current[k] > firstFor.current[best])) best = k
       }
       return best
     }
@@ -5384,7 +5391,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             const mNow = minutesNow()
             const box = takeoutWay && SERVE_COUNTER.out ? TAKEOUT.orders.filter((o) => o.ready && !o.taken && !boxClaimed.current.has(o.id) &&
               visitors.current.get(o.id)?.phase === 'wait').sort((a, b) => (a.readyMin ?? mNow) - (b.readyMin ?? mNow))[0] : undefined
-            const jobs = helperJobs({ free, serversBusy, foodWait: ready >= 0 ? readyFor.current[ready] : -1, bowlsWait,
+            const jobs = helperJobs({ free, serversBusy, foodWait: ready >= 0 ? firstFor.current[ready] : -1, bowlsWait,
               boxWait: box ? mNow - (box.readyMin ?? mNow) : -1,
               swampedBowls: !!STATION_OBJ.group && !bowlJob.current && BOWLS.want.length > 0 && platerSwamped('bowls', true),
               swampedSake: !!STATION_OBJ.group && !sj && SAKE.want.length > 0 && platerSwamped('sake', true),
@@ -5471,7 +5478,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (the food first, as long as the bowls haven't waited BOWLS_LATE: a calm evening's food waited behind the bowls (item 207))
           // (item 835, the Tester window's: not only once they'd waited BOWLS_LATE as well: in a rush there was always food at the plating place
           // newer than them, and the bowls stood at the counter 6 to 12 minutes, its two rows full and the third cook kept from setting more)
-          if (bowlsWait >= 0 && (ready < 0 || bowlsWait >= readyFor.current[ready]) && takeBowls()) return
+          // (the food's wait from the first of it set down, item 1033)
+          if (bowlsWait >= 0 && (ready < 0 || bowlsWait >= firstFor.current[ready]) && takeBowls()) return
           if (ready >= 0) {
             w.slot = ready
             w.seat = PLATING.slots[ready]!.seat
