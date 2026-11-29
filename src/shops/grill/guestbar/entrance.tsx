@@ -74,31 +74,39 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
   // and turned them the wrong way as the next came in); each one's place along the way in, when, how fast they're going along it (smoothed),
   // kept from frame to frame (one gone forgotten); the figures run by the map's own forEach, its callbacks made once (item 374))
   const goers = useMemo(() => new Map<THREE.Object3D, { z: number; t: number; v: number }>(), [])
-  const scan = useMemo(() => ({ m: null as THREE.Mesh | null, bb: null as THREE.Box3 | null, leaves: 0, near: 0, from: 0, now: 0, p: new THREE.Vector3() }), [])
+  // (item 804: each figure's place in the world worked out once a frame, as it's tracked, and each panel's frame turned about once, not for
+  // each figure each panel (getWorldPosition and worldToLocal each made every object above them again, some hundreds a frame, open with a
+  // crowd; the matrix turned about each time))
+  const places = useMemo(() => new Map<THREE.Object3D, THREE.Vector3>(), [])
+  const scan = useMemo(() => ({ m: null as THREE.Mesh | null, bb: null as THREE.Box3 | null, leaves: 0, near: 0, from: 0, now: 0, p: new THREE.Vector3(), inv: new THREE.Matrix4() }), [])
   const { track, forget, reach } = useMemo(() => ({
     track: (_r: unknown, o: THREE.Object3D) => {
       if (!o.visible) return
-      const z = o.getWorldPosition(scan.p).applyMatrix4(DOOR_INV).z, now = scan.now
+      let w = places.get(o)
+      if (!w) places.set(o, (w = new THREE.Vector3()))
+      o.getWorldPosition(w)
+      const z = scan.p.copy(w).applyMatrix4(DOOR_INV).z, now = scan.now
       const g = goers.get(o)
       if (!g) { goers.set(o, { z, t: now, v: 0 }); return }
       if (now <= g.t) return
       g.v += ((z - g.z) / (now - g.t) - g.v) * Math.min(1, (now - g.t) / 0.15)
       g.z = z; g.t = now
     },
-    forget: (_g: unknown, o: THREE.Object3D) => { if (!FIGURES.has(o)) goers.delete(o) },
+    forget: (_g: unknown, o: THREE.Object3D) => { if (!FIGURES.has(o)) { goers.delete(o); places.delete(o) } },
     // (in the panel's own frame: across it, and out in front of it or behind; how near the nearest one with it is; one out past the door's
     // leaves only through the door, as open as it is (one stood outside waiting for it to open pushed it through the shut door))
     reach: (_r: unknown, o: THREE.Object3D) => {
-      const m = scan.m!, bb = scan.bb!
+      const bb = scan.bb!
       if (!o.visible) return
-      const q = m.worldToLocal(o.getWorldPosition(scan.p))
+      const w = places.get(o)
+      const q = (w ? scan.p.copy(w) : o.getWorldPosition(scan.p)).applyMatrix4(scan.inv)
       if (q.x < bb.min.x - NOREN_REACH * 0.5 || q.x > bb.max.x + NOREN_REACH * 0.5) return
       if (Math.abs(q.z) > NOREN_UNDER && Math.abs(goers.get(o)?.v ?? 0) < NOREN_GOING) return
       let k = 1 - Math.min(1, Math.abs(q.z) / NOREN_REACH)
       if (q.z > scan.leaves) k *= DOOR_OPEN.k
       if (k > scan.near) { scan.near = k; scan.from = q.z }
     },
-  }), [goers, scan])
+  }), [goers, scan, places])
   useFrame(({ clock }, dt0) => {
     const t = clock.elapsedTime
     const dt = Math.min(dt0, 0.1)
@@ -121,6 +129,8 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
       if (u) u.uSy.value = c.sy
       scan.m = m; scan.bb = bb; scan.near = 0; scan.from = 0
       scan.leaves = m.worldToLocal(at3.set(DOOR_GAP.x[1], DOOR_GAP.lintel * 0.5, DOOR_GAP.leaves).applyMatrix4(doorTo)).z
+      // (worldToLocal just above brought its world matrix up to date)
+      scan.inv.copy(m.matrixWorld).invert()
       FIGURES.forEach(reach)
       const near = scan.near, from = scan.from
       if (near <= 0) side.current[i] = 0
