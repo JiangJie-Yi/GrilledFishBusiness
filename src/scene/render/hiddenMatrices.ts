@@ -41,25 +41,56 @@ const FRAME = { n: 0 }
  * every frame, as three does
  */
 const EVERY_FRAME = typeof location !== 'undefined' && new URLSearchParams(location.search).get('posed') === '0'
-/** each object's place, turn and size as its matrix was last made from them: x y z, the turn's x y z w, the size's x y z */
-const POSE = Symbol('pose')
 /**
- * (and its world matrix's mark, a count made afresh each time it's worked out here; and the mark of what it's under, as it was when its own
- * was last worked out: not the same, what it's under has had its own made again since (in a frame this one was left out, hidden, or it's been
- * put under another) and its own is made again. Only what it hadn't moved: three made every world matrix every frame. The first try, without
- * it, left a hidden group's insides where they were when the piece they're in was moved, and the crates' shot came out framed wrong)
+ * What's kept for each object, in one record of one shape (a property for each, added as it was first wanted, gave the objects a dozen
+ * shapes and the pass slowed back to three's): `pose`, its place, turn and size as its matrix was last made from them (x y z, the turn's
+ * x y z w, the size's x y z);
+ * `mark`, its world matrix's mark, a count made afresh each time it's worked out here, and `under`, the mark of what it's under as it was when
+ * its own was last worked out: not the same, what it's under has had its own made again since (in a frame this one was left out, hidden, or
+ * it's been put under another) and its own is made again (only what it hadn't moved: three made every world matrix every frame; the first try,
+ * without it, left a hidden group's insides where they were when the piece they're in was moved, and the crates' shot came out framed wrong);
+ * `set`, for one whose matrix is set by hand (matrixAutoUpdate off), its matrix as it was when its world matrix was last worked out, set
+ * against it each frame: written since (flagged or not: the editor's X, Y and Z by the arrows are written every frame, unflagged), its world
+ * matrix is made again (the Origin window's: three made the room's own matrix every frame, which had every world matrix made again under it,
+ * flagged or not);
+ * `outside`, one whose matrix three made outside the pass (updateMatrix by way of updateWorldMatrix: getWorldPosition, localToWorld,
+ * attach...) from a place, turn or size not the one the pass last made it from: what was made then kept, and the pass makes its world
+ * matrix again so what's under it follows (updateWorldMatrix clears its flag as it works its own out) (the Tester window's: moved and made
+ * so, then moved back to what was kept, the pass took it for still and its matrix stayed made from where it was between)
  */
-const MARK = Symbol('worldMark'), UNDER = Symbol('underMark')
+class Kept {
+  pose: Float64Array | null = null
+  set: Float64Array | null = null
+  mark = 0
+  under = -1
+  outside = false
+}
+const KEPT = Symbol('kept')
 let marks = 0
-type Posed = THREE.Object3D & { [POSE]?: Float64Array; [MARK]?: number; [UNDER]?: number }
-/** whether an object's place, turn or size isn't as its matrix was last made from (or it's not been made here yet); kept as they are now */
-function moved(o: Posed) {
+type Posed = THREE.Object3D & { [KEPT]?: Kept; pivot?: unknown }
+const keptOf = (o: Posed) => o[KEPT] ?? (o[KEPT] = new Kept())
+/** whether an object's place, turn or size isn't as its matrix was last made from (or it's not been made here yet); kept as they are now
+ * (one with a pivot (three's, a point it's turned about) made every time, as three does) */
+function moved(o: Posed, k: Kept) {
+  if (o.pivot != null) return true
   const p = o.position, q = o.quaternion, s = o.scale
-  let c = o[POSE]
-  if (c !== undefined && c[0] === p.x && c[1] === p.y && c[2] === p.z && c[3] === q.x && c[4] === q.y && c[5] === q.z && c[6] === q.w
+  let c = k.pose
+  if (c !== null && c[0] === p.x && c[1] === p.y && c[2] === p.z && c[3] === q.x && c[4] === q.y && c[5] === q.z && c[6] === q.w
     && c[7] === s.x && c[8] === s.y && c[9] === s.z) return false
-  if (c === undefined) c = o[POSE] = new Float64Array(10)
+  if (c === null) c = k.pose = new Float64Array(10)
   c[0] = p.x; c[1] = p.y; c[2] = p.z; c[3] = q.x; c[4] = q.y; c[5] = q.z; c[6] = q.w; c[7] = s.x; c[8] = s.y; c[9] = s.z
+  return true
+}
+/** whether a matrix set by hand isn't as it was when its world matrix was last worked out here (or it's not been met yet); kept as it is now */
+function setByHand(o: THREE.Object3D, k: Kept) {
+  const e = o.matrix.elements
+  let c = k.set
+  if (c !== null) {
+    let same = true
+    for (let i = 0; i < 16; i++) if (c[i] !== e[i]) { same = false; break }
+    if (same) return false
+  } else c = k.set = new Float64Array(16)
+  for (let i = 0; i < 16; i++) c[i] = e[i]
   return true
 }
 
@@ -67,22 +98,53 @@ if (!OFF) {
   const P = THREE.Object3D.prototype
   // (in development, three's own kept by it, to time one against the other in the same scene)
   if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __hidmat: { three: P.updateMatrixWorld, FRAME } })
-  P.updateMatrixWorld = function updateMatrixWorld(this: THREE.Object3D, force?: boolean) {
-    const self = this as Posed
-    if (this.parent === null) FRAME.n++
-    if (this.matrixAutoUpdate) { if (EVERY_FRAME || moved(self)) this.updateMatrix() }
-    else if (self[POSE] !== undefined) self[POSE] = undefined
-    const under = this.parent === null ? 0 : ((this.parent as Posed)[MARK] ?? 0)
-    if (this.matrixWorldNeedsUpdate || force || self[UNDER] !== under) {
-      if (this.matrixWorldAutoUpdate === true) {
-        if (this.parent === null) this.matrixWorld.copy(this.matrix)
-        else this.matrixWorld.multiplyMatrices(this.parent.matrixWorld, this.matrix)
-      }
-      this.matrixWorldNeedsUpdate = false
-      self[MARK] = ++marks
-      self[UNDER] = under
-      force = true
+  // (three's own, called by the pass below as it is; called by anything else, what it's made from kept and set against (OUTSIDE above))
+  // (kept under a key of the browser's own, so a hot update of this file wraps three's, not the last wrapper)
+  const OWN = Symbol.for('jgs-three-updateMatrix')
+  const compose = ((P as unknown as Record<symbol, () => void>)[OWN] ??= P.updateMatrix) as (this: THREE.Object3D) => void
+  P.updateMatrix = function updateMatrix(this: THREE.Object3D) {
+    compose.call(this)
+    const k = keptOf(this as Posed)
+    if (moved(this as Posed, k)) k.outside = true
+  }
+  /** its matrix made again if it's moved (or, set by hand, written since), and its world matrix if that or what it's under has changed:
+   * whether its world matrix was (what's under it to follow) */
+  const refresh = (o: THREE.Object3D, force: boolean) => {
+    const k = keptOf(o as Posed)
+    if (o.matrixAutoUpdate) {
+      if (EVERY_FRAME || moved(o as Posed, k) || k.outside) { k.outside = false; compose.call(o) }
+    } else {
+      if (k.pose !== null) { k.pose = null; k.outside = false }
+      if (setByHand(o, k)) o.matrixWorldNeedsUpdate = true
     }
+    const parent = o.parent
+    const under = parent === null ? 0 : ((parent as Posed)[KEPT]?.mark ?? 0)
+    if (!o.matrixWorldNeedsUpdate && !force && k.under === under) return false
+    if (o.matrixWorldAutoUpdate === true) {
+      if (parent === null) o.matrixWorld.copy(o.matrix)
+      else o.matrixWorld.multiplyMatrices(parent.matrixWorld, o.matrix)
+    }
+    o.matrixWorldNeedsUpdate = false
+    k.mark = ++marks
+    k.under = under
+    return true
+  }
+  // (and three's updateWorldMatrix, by which a point's world place is asked for (getWorldPosition, worldToLocal, Box3.setFromObject...), the
+  // same way: what's moved made again, the rest left as it is. It made every object above the one asked about again each time, some 5,600
+  // matrices a frame, open with a crowd, besides the pass's own (the doorway's reach alone some hundreds); and called through updateMatrix
+  // above, each one set against what was kept besides, the pass came to no faster than three's (tests/e2e/_umcount804.mjs))
+  P.updateWorldMatrix = function updateWorldMatrix(this: THREE.Object3D, updateParents: boolean, updateChildren: boolean, force = false) {
+    const parent = this.parent
+    if (updateParents === true && parent !== null) parent.updateWorldMatrix(true, false)
+    force = refresh(this, force) || force
+    if (updateChildren === true) {
+      const children = this.children
+      for (let i = 0, l = children.length; i < l; i++) children[i].updateWorldMatrix(false, true, force)
+    }
+  }
+  P.updateMatrixWorld = function updateMatrixWorld(this: THREE.Object3D, force?: boolean) {
+    if (this.parent === null) FRAME.n++
+    force = refresh(this, !!force) || !!force
     const children = this.children
     for (let i = 0, l = children.length; i < l; i++) {
       const c = children[i]
