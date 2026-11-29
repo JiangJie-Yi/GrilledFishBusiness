@@ -1,6 +1,7 @@
 // The scene's matrices worked out only for what's moved (scene/render/hiddenMatrices, item 804): what's under something moved goes with it, a
 // hidden group's insides too once it's shown again (the first try left them where they were, and the crates' shot came out framed wrong),
-// one put under another group goes where that one is, a matrix set by hand stays as it was set and is made again once it's handed back
+// one put under another group goes where that one is, a matrix set by hand stays as it was set and is made again once it's handed back, and
+// one written by hand without its flag set is placed as written (the Origin window's)
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import '@/scene/render/hiddenMatrices'
@@ -58,6 +59,44 @@ describe('the scene\'s matrices, worked out only for what\'s moved', () => {
     c.matrixAutoUpdate = true
     scene.updateMatrixWorld()
     expect(at(c)).toEqual([1, 0, 0])
+  })
+  it('places one whose matrix is written by hand, unflagged, where it\'s written, and what\'s under it with it', () => {
+    // (the editor's X, Y and Z by the arrows: written every frame, matrixWorldNeedsUpdate never set; the Origin window's)
+    const scene = new THREE.Scene(), s = new THREE.Object3D(), c = new THREE.Object3D()
+    s.matrixAutoUpdate = false
+    c.position.set(0, 1, 0)
+    s.add(c)
+    scene.add(s)
+    scene.updateMatrixWorld()
+    s.matrix.makeTranslation(4, 0, 0)
+    scene.updateMatrixWorld()
+    expect(at(s)).toEqual([4, 0, 0])
+    expect(at(c)).toEqual([4, 1, 0])
+    s.matrix.makeTranslation(4, 0, 2)
+    scene.updateMatrixWorld()
+    expect(at(c)).toEqual([4, 1, 2])
+  })
+  it('places one moved, its matrix made outside the pass (getWorldPosition), and moved back, where it is', () => {
+    // (the Tester window's: the pass took it for still, and its matrix stayed made from where it was between)
+    const scene = new THREE.Scene(), c = new THREE.Object3D()
+    scene.add(c)
+    scene.updateMatrixWorld()
+    c.position.set(5, 0, 0)
+    c.getWorldPosition(new THREE.Vector3())
+    c.position.set(0, 0, 0)
+    scene.updateMatrixWorld()
+    expect(at(c)).toEqual([0, 0, 0])
+  })
+  it('has what\'s under one moved and made outside the pass follow it', () => {
+    const scene = new THREE.Scene(), g = new THREE.Group(), c = new THREE.Object3D()
+    c.position.set(1, 0, 0)
+    g.add(c)
+    scene.add(g)
+    scene.updateMatrixWorld()
+    g.position.set(0, 0, 5)
+    g.getWorldPosition(new THREE.Vector3())
+    scene.updateMatrixWorld()
+    expect(at(c)).toEqual([1, 0, 5])
   })
   it('moves what was still once it moves again', () => {
     const scene = new THREE.Scene(), c = new THREE.Object3D()
