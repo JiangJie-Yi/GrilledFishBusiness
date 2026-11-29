@@ -91,8 +91,15 @@ function piecesOf(scene: THREE.Group) {
         // (the money tree's leaflets: flat cards, each one's oval its picture's alpha, seen from both sides (item 99))
         ? new THREE.MeshToonMaterial({ color: src.color.clone(), map: src.map, alphaTest: 0.5, side: THREE.DoubleSide })
         : new THREE.MeshToonMaterial({ color: src.color.clone(), map: src.map })
-      // (the tray's thanks: a little picture (TrayThanksPrint) on a quad a hair proud of it, its letters the picture's alpha)
-      if (src.transparent && !/Cutout/.test(src.name)) Object.assign(t, { transparent: true, depthWrite: false, side: THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })
+      // (the tray's thanks: a little picture (TrayThanksPrint) on a quad a hair proud of it, its letters the picture's alpha, blended; the
+      // printer's label and the money tree's paper (TillDeskPrint) cut out by theirs (alphaTest), not blended, so the room's merge draws the
+      // two together (item 574's till region: their alpha's all but on or off, the close shots alike). The tray's gold letters, a few pixels
+      // high, came out as specks cut out, and it's alone in its picture: nothing to merge it with)
+      if (src.transparent && !/Cutout/.test(src.name)) {
+        Object.assign(t, { side: THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })
+        if (/TrayThanks/.test(src.name) || /TrayThanks/.test(src.map?.name ?? '')) Object.assign(t, { transparent: true, depthWrite: false })
+        else t.alphaTest = 0.5
+      }
       mats.set(src, t)
     }
     if (METAL.has(src.name)) reflectStudio(t as THREE.MeshPhysicalMaterial)
