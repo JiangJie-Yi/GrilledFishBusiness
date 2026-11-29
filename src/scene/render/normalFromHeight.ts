@@ -12,13 +12,19 @@ export function normalFromHeight(h: HTMLCanvasElement, strength: number): HTMLCa
   const g = out.getContext('2d')!
   const img = g.createImageData(w, hh)
   const d = img.data
-  const at = (x: number, y: number) => src[(Math.min(hh - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))) * 4] / 255
+  // (each pixel's grey read once into a row of numbers, its neighbours taken by their place, the picture's edges held to its last pixel, and
+  // the length a square root (item 800: four calls a pixel each clamping its place and a three-way Math.hypot, 232 ms of the page's first
+  // load over its five pictures; a 1024 one 40 -> 14 ms, 10 of its 4.2 million bytes a level off)
+  const grey = new Float64Array(w * hh)
+  for (let i = 0; i < w * hh; i++) grey[i] = src[i * 4] / 255
   for (let y = 0; y < hh; y++) {
+    const row = y * w, up = (y > 0 ? y - 1 : 0) * w, down = (y < hh - 1 ? y + 1 : hh - 1) * w
     for (let x = 0; x < w; x++) {
+      const left = x > 0 ? x - 1 : 0, right = x < w - 1 ? x + 1 : w - 1
       // (the slope across and down the picture; its rows run down the model's v, as a glTF model's pictures are read)
-      const dx = (at(x + 1, y) - at(x - 1, y)) * strength
-      const dy = (at(x, y + 1) - at(x, y - 1)) * strength
-      const l = Math.hypot(dx, dy, 1)
+      const dx = (grey[row + right] - grey[row + left]) * strength
+      const dy = (grey[down + x] - grey[up + x]) * strength
+      const l = Math.sqrt(dx * dx + dy * dy + 1)
       const i = (y * w + x) * 4
       d[i] = (-dx / l * 0.5 + 0.5) * 255
       d[i + 1] = (dy / l * 0.5 + 0.5) * 255
