@@ -207,13 +207,15 @@ const SCREEN = (() => {
   const t = new THREE.CanvasTexture(c)
   t.colorSpace = THREE.SRGBColorSpace
   t.anisotropy = 8
-  return { c, g: c.getContext('2d')!, t, key: '' }
+  // (`mode`: what the picture shows as last drawn)
+  return { c, g: c.getContext('2d')!, t, key: '', mode: '' }
 })()
 function drawScreen(mode: 'idle' | 'queue' | 'card', bill: number, queue: number) {
   if (!SCREEN || !TILL_APP) return
   const key = `${mode}|${bill}|${queue}|${POS.rev}|${performance.now() - POS.paidAt < 2200}`
   if (SCREEN.key === key) return
   SCREEN.key = key
+  SCREEN.mode = mode
   const g = SCREEN.g
   g.textBaseline = 'middle'
   g.textAlign = 'center'
@@ -290,6 +292,23 @@ function touch(x: number, y: number) {
   if (line && y > 88) { const n = (POS.order.get(line[0]) ?? 0) - 1; if (n > 0) POS.order.set(line[0], n); else POS.order.delete(line[0]) }
 }
 
+/** the screen at least this many pixels across on the page: drawn again as the till changes; smaller, only as what it's showing changes (asleep,
+ * the orders, a card: the light of it shows from the overview, the words don't); out of the view, left as it is till it's seen (item 800:
+ * its picture 1024 by 768 painted and sent to the card whole each time the till changed, 17-18 times a minute open, 5-6 ms each, from views
+ * where it was a few pixels or not in them at all) */
+const SEEN_PX = 60
+const SEEN = { sphere: new THREE.Sphere(), frustum: new THREE.Frustum(), m: new THREE.Matrix4(), v: new THREE.Vector3() }
+/** 0 out of the view, 1 in it but small, 2 seen */
+function sight(s: THREE.Mesh, camera: THREE.Camera, pageHeight: number): 0 | 1 | 2 {
+  if (!s.geometry.boundingSphere) s.geometry.computeBoundingSphere()
+  const sphere = SEEN.sphere.copy(s.geometry.boundingSphere!).applyMatrix4(s.matrixWorld)
+  if (!SEEN.frustum.setFromProjectionMatrix(SEEN.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsSphere(sphere)) return 0
+  const cam = camera as THREE.PerspectiveCamera
+  if (!cam.isPerspectiveCamera) return 2
+  const d = SEEN.v.setFromMatrixPosition(cam.matrixWorld).distanceTo(sphere.center)
+  return d <= sphere.radius || (sphere.radius / d) * pageHeight / Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) >= SEEN_PX ? 2 : 1
+}
+
 export function IpadModel({ lang = 'zh' }: { lang?: Lang }) {
   const gltf = useGLTF(IPAD_URL) as unknown as { scene: THREE.Group }
   const root = useMemo(() => {
@@ -329,9 +348,15 @@ export function IpadModel({ lang = 'zh' }: { lang?: Lang }) {
   }, [gltf])
   // (what's on the screen follows the till: asleep, the order screen, or a card being taken)
   // (and the owner's touches: awake while it's being worked, or while the till has it in use)
-  useFrame(() => {
+  const screen = useMemo(() => (root.getObjectByName('IpadScreen') as THREE.Mesh | undefined) ?? null, [root])
+  useFrame(({ camera, size }) => {
     const awake = performance.now() < POS.awakeUntil
-    drawScreen(TILL_STATE.tablet ? (TILL_STATE.k >= 0 && TILL_STATE.card ? 'card' : 'queue') : awake ? 'queue' : 'idle', TILL_STATE.bill, TILL_STATE.tablet ? TILL_STATE.queue : 0)
+    const mode = TILL_STATE.tablet ? (TILL_STATE.k >= 0 && TILL_STATE.card ? 'card' : 'queue') : awake ? 'queue' : 'idle'
+    if (screen && SCREEN) {
+      const s = sight(screen, camera, size.height)
+      if (s === 0 || (s === 1 && mode === SCREEN.mode)) return
+    }
+    drawScreen(mode, TILL_STATE.bill, TILL_STATE.tablet ? TILL_STATE.queue : 0)
   })
   const tip = lang === 'ja' ? tipOver('タブレット', '画面をタップして操作') : tipOver('平板', '點螢幕操作：點單、分類、結帳')
   return (
