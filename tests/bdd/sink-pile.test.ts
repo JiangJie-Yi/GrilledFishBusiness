@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { PILE_START, bossCleans, pileLeft, staffSink } from '@/game/service/sinkPile'
-import { SOAP_PUMP, WASH_WET, handStep, pumpSoap, scrubbed, soapWith, washTips, type HandSink } from '@/game/service/handWash'
+import { SOAP_PUMP, WASH_WET, handSays, handStep, pumpSoap, scrubbed, soapWith, type HandSink } from '@/game/service/handWash'
 
 feature('流理台那疊髒盤（店主要的，第 103 項）', () => {
   scenario('員工不碰那疊，只洗營業中收回來的', ({ given, then, and }) => {
@@ -33,10 +33,12 @@ feature('手洗碗盤的步驟（店主要的，第 103 項）', () => {
     and('水龍頭關著，水槽裡有一點水也能洗', () => { expect(handStep({ ...base, plug: true, water: WASH_WET })).toBe('scrub') })
     and('沒有洗碗精、沒拿菜瓜布也能洗', () => { expect(handStep({ ...base, tap: true, soap: 0, sponge: false })).toBe('scrub') })
   })
-  scenario('洗碗精與塞子是建議，不擋人（第 217 項）', ({ then, and }) => {
-    then('沒拿菜瓜布、沒擠洗碗精，提示刷得快的辦法', () => { expect(washTips({ ...base, tap: true }).join()).toContain('刷得快') })
-    and('開著水、沒塞住，提示比較費水', () => { expect(washTips({ ...base, tap: true, plug: false }).join()).toContain('費水') })
-    and('拿著菜瓜布、擠了洗碗精、塞住了，就沒有建議', () => { expect(washTips({ ...base, tap: true, plug: true, soap: SOAP_PUMP, sponge: true })).toEqual([]) })
+  // (item 1059, the owner's 「文字太長」: the advice is said on the plate in the water, not under the basin's next step)
+  scenario('菜瓜布與洗碗精是建議，不擋人，說在洗著的盤子上（第 217、1059 項）', ({ then, and }) => {
+    then('沒拿菜瓜布：泡著的盤子說拿菜瓜布來刷', () => { expect(handSays('water', 0.6, { sponge: false, soap: false, basketFull: false })).toContain('菜瓜布') })
+    and('拿著菜瓜布、沒擠洗碗精：說擠了刷得更快', () => { expect(handSays('water', 0.6, { sponge: true, soap: false, basketFull: false })).toContain('洗碗精') })
+    and('都有了：只說來回刷，不再要人去擠', () => { expect(handSays('water', 0.6, { sponge: true, soap: true, basketFull: false })).not.toContain('擠') })
+    and('擠一下夠洗一槽', () => { expect(SOAP_PUMP).toBeGreaterThanOrEqual(10) })
   })
   // (item 196: a squeeze washed three, and the owner was sent back to the bottle every three plates, the boss walking back to his fire
   // between; a squeeze into a basin of water does a sink-load)
@@ -48,7 +50,8 @@ feature('手洗碗盤的步驟（店主要的，第 103 項）', () => {
     then('洗碗精用完了，照樣能洗，只是建議再擠一點', (w) => {
       expect(SOAP_PUMP).toBe(10)
       expect(handStep({ ...base, dirty: 20, plug: true, water: 0.5, soap: w.soap })).toBe('scrub')
-      expect(washTips({ ...base, dirty: 20, plug: true, water: 0.5, soap: w.soap, sponge: true }).join()).toContain('洗碗精')
+      // (said on the plate in the water, item 1059)
+      expect(handSays('water', 0.6, { sponge: true, soap: w.soap > 0, basketFull: false })).toContain('洗碗精')
     })
     and('多擠幾次，水裡最多存三十個的量', () => { expect(pumpSoap(pumpSoap(pumpSoap(pumpSoap(0))))).toBe(30) })
   })

@@ -51,7 +51,8 @@ function GameClockImpl({ lang }: { lang: Lang }) {
   const w = weatherOf(businessDay(day, minute)), wet = rainAt(w, minute) > 0.15
   const wx = WX[wet ? (w.sky === 'rain' ? 'rain' : 'shower') : w.sky]
   const hovered = useRef(false)
-  const tip = () => setTip({ title: `${nameOf(lang, sky)}・${tl(lang, wx[0], wx[1], wx[2])}`, hint: tl(lang, `點一下換到${nameOf(lang, AFTER[sky])}`, `クリックで${nameOf(lang, AFTER[sky])}へ`, `Click for ${nameOf(lang, AFTER[sky]).toLowerCase()}`) })
+  // (item 1059: in English a middle dot of its own, not the Japanese one)
+  const tip = () => setTip({ title: `${nameOf(lang, sky)}${lang === 'en' ? ' · ' : '・'}${tl(lang, wx[0], wx[1], wx[2])}`, hint: tl(lang, `點一下換到${nameOf(lang, AFTER[sky])}`, `クリックで${nameOf(lang, AFTER[sky])}へ`, `Click for ${nameOf(lang, AFTER[sky]).toLowerCase()}`) })
   // (pressed with the pointer still on it: its label says what it is now)
   useEffect(() => { if (hovered.current) tip() })
   // (how wide it's drawn, on the page for what stands beside it in its row (ui/DayGoal, item 175: the day's target left of it))
