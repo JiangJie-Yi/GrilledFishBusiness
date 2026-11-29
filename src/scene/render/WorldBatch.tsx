@@ -6,7 +6,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { bakeable, colourVertices, keepAttrsOf, keptExtras, keyOf, plainShared } from './StaticBatch'
 import { laterPending, laterSeen, sceneDrawn } from './Later'
 import { HOVER, anyLit } from '@/scene/interact/hoverGlow'
-import { HOME_LOOKS, WORLD, asDrawn, giveBack, mergeAway, mergeState, putBack, takeOut, watchDrawing, type WorldSpan } from './worldMerge'
+import { HOME_LOOKS, WORLD, asDrawn, giveBack, mergeAway, mergeState, putBack, takeOut, watchDrawing, type MergeState, type WorldSpan } from './worldMerge'
+import { worldMark } from './hiddenMatrices'
 import { paused } from '@/scene/kit/speed'
 
 /** how often (ms) the room's meshes are looked over for what's kept still (the same place at two looks running) */
@@ -82,6 +83,16 @@ function inRoom(o: THREE.Object3D, scene: THREE.Object3D) {
 /** what the renderer draws (hidden, a parent hides it with it) */
 const drawable = (o: THREE.Object3D) => (o as THREE.Mesh).isMesh || (o as THREE.Sprite).isSprite || (o as THREE.Points).isPoints || (o as THREE.Line).isLine
 const sameAt = (a: THREE.Matrix4, b: THREE.Matrix4) => { for (let i = 0; i < 16; i++) if (Math.abs(a.elements[i] - b.elements[i]) > 1e-6) return false; return true }
+/** (item 804) whether a merged-away mesh is still where it was merged: its world matrix not worked out again since it was last found so (its
+ * mark the same), or set against where it was merged (some 970 a frame, every frame: each one's matrix set against it, a fifth of the
+ * room's merge's own time a frame) */
+const stillAt = (w: Watch) => {
+  const mark = worldMark(w.m)
+  if (mark !== null && mark === w.mark) return true
+  if (!sameAt(w.m.matrixWorld, w.at)) return false
+  w.mark = mark
+  return true
+}
 
 /** an ink line's hull (scene/inkHull's: a shader drawn from inside out, each vertex pushed out along its normal by its width (uWidth) in the
  * piece's own units, before the piece's matrix) */
@@ -118,7 +129,11 @@ function flatInk(mat: THREE.Material) {
 }
 
 /** what's watched of a merged mesh: where it was, its material and look as merged, its shape's version */
-type Watch = { m: THREE.Mesh; at: THREE.Matrix4; mat: THREE.Material; colour: number; glow: number; geo: THREE.BufferGeometry; ver: number; layers: number }
+/** (`st`: its merge state, kept, as it's asked for each frame (the same object while it's in this build); `mark`: its world matrix's mark
+ * when it was last found where it was merged (scene/render/hiddenMatrices' worldMark): the same, it hasn't been worked out again since, and
+ * its matrix needn't be set against where it was merged) */
+type Watch = { m: THREE.Mesh; at: THREE.Matrix4; mat: THREE.Material; colour: number; glow: number; geo: THREE.BufferGeometry; ver: number; layers: number
+  st: MergeState | undefined; mark: number | null }
 const hexOf = (m: THREE.Material, k: 'color' | 'emissive') => ((m as THREE.MeshToonMaterial)[k] as THREE.Color | undefined)?.getHex() ?? -1
 
 /**
@@ -295,7 +310,7 @@ export const WorldBatch = memo(function WorldBatch() {
         const span: WorldSpan = { mesh, from, n, src: m, toRoot, push: pushOf(m.material as THREE.Material) }
         from += n
         const mat = m.material as THREE.Material
-        watch.push({ m, at: m.matrixWorld.clone(), mat, colour: hexOf(mat, 'color'), glow: hexOf(mat, 'emissive'), geo: m.geometry, ver: (m.geometry.attributes.position as THREE.BufferAttribute).version, layers: m.layers.mask })
+        watch.push({ m, at: m.matrixWorld.clone(), mat, colour: hexOf(mat, 'color'), glow: hexOf(mat, 'emissive'), geo: m.geometry, ver: (m.geometry.attributes.position as THREE.BufferAttribute).version, layers: m.layers.mask, st: undefined, mark: worldMark(m) })
         mergeAway(m, span)
       })
     }
@@ -316,10 +331,10 @@ export const WorldBatch = memo(function WorldBatch() {
       const f = frame.current
       for (let i = 0; i < b.watch.length; i++) {
         const w = b.watch[i], m = w.m
-        const st = mergeState(m)
+        const st = w.st ?? (w.st = mergeState(m))
         if (!st?.hidden || st.lifted) continue
         const gone = m.material !== w.mat ? 'material' : m.geometry !== w.geo || (m.geometry.attributes.position as THREE.BufferAttribute).version !== w.ver ? 'shape'
-          : !sameAt(m.matrixWorld, w.at) ? 'moved' : m.layers.mask !== w.layers ? 'layers'
+          : !stillAt(w) ? 'moved' : m.layers.mask !== w.layers ? 'layers'
             // (and, a few at a time, whether it's still in the room and shown, and its colour and glow as they were)
             : (i + f) % 6 !== 0 ? '' : !inRoom(m, scene) || w.mat.visible === false ? 'hidden' : hexOf(w.mat, 'color') !== w.colour ? 'colour' : hexOf(w.mat, 'emissive') !== w.glow ? 'glow' : ''
         if (gone) { takeOut(m, gone); strikes.current.set(m, (strikes.current.get(m) ?? 0) + 1) }

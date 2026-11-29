@@ -4,7 +4,7 @@
 // one written by hand without its flag set is placed as written (the Origin window's)
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import '@/scene/render/hiddenMatrices'
+import { worldMark } from '@/scene/render/hiddenMatrices'
 
 /** where an object is in the world, as the renderer has it (-0 read as 0) */
 const at = (o: THREE.Object3D) => new THREE.Vector3().setFromMatrixPosition(o.matrixWorld).toArray().map((x) => x + 0)
@@ -97,6 +97,23 @@ describe('the scene\'s matrices, worked out only for what\'s moved', () => {
     g.getWorldPosition(new THREE.Vector3())
     scene.updateMatrixWorld()
     expect(at(c)).toEqual([1, 0, 5])
+  })
+  it('marks a world matrix worked out again, and keeps the mark of one left as it was (what the merge\'s watch on the room goes by)', () => {
+    const scene = new THREE.Scene(), c = new THREE.Object3D()
+    scene.add(c)
+    scene.updateMatrixWorld()
+    const a = worldMark(c)
+    scene.updateMatrixWorld()
+    expect(worldMark(c)).toBe(a)
+    c.getWorldPosition(new THREE.Vector3())
+    expect(worldMark(c)).toBe(a)
+    c.position.x = 1
+    scene.updateMatrixWorld()
+    expect(worldMark(c)).not.toBe(a)
+    const b = worldMark(c)
+    c.position.x = 2
+    c.getWorldPosition(new THREE.Vector3())
+    expect(worldMark(c)).not.toBe(b)
   })
   it('moves what was still once it moves again', () => {
     const scene = new THREE.Scene(), c = new THREE.Object3D()

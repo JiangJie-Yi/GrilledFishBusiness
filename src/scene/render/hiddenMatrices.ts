@@ -69,6 +69,12 @@ const KEPT = Symbol('kept')
 let marks = 0
 type Posed = THREE.Object3D & { [KEPT]?: Kept; pivot?: unknown }
 const keptOf = (o: Posed) => o[KEPT] ?? (o[KEPT] = new Kept())
+/**
+ * An object's world matrix's mark: changed whenever its world matrix is worked out again, by the pass or by updateWorldMatrix (the same,
+ * its world matrix is as it was); `null` when the marks aren't kept (`?hidmat=0`: three's own), so asked of, it's set against its matrix
+ * itself (scene/render/WorldBatch's watch on what's merged, item 804)
+ */
+export const worldMark = (o: THREE.Object3D): number | null => (OFF ? null : ((o as Posed)[KEPT]?.mark ?? 0))
 /** whether an object's place, turn or size isn't as its matrix was last made from (or it's not been made here yet); kept as they are now
  * (one with a pivot (three's, a point it's turned about) made every time, as three does) */
 function moved(o: Posed, k: Kept) {
