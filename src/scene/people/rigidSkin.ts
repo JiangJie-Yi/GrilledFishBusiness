@@ -18,6 +18,28 @@ export type SkinPiece = { geo: THREE.BufferGeometry; bone: number; inked?: boole
 
 const ones = (n: number, k: number) => new THREE.Float32BufferAttribute(new Float32Array(n * k).fill(1), k)
 
+/** (item 1060, the owner's 「人物的手可以做大一些，像米老鼠那樣，看起來做事也比較合理。」) how much bigger every figure's hands are drawn than
+ * made (the staff's, the owner's, the customers'): a cartoon's big round hands, big enough to close round what they hold (a tray's rim, a
+ * broom's handle, a cup), at 0.095 of a 1.07 figure they were a pebble each at the end of a reach */
+export const HAND_BIG = 1.35
+/** every piece of these parts (the hands) made `k` times as big about its part's own middle (the box round all that part's pieces): the hand
+ * as one (its palm and its thumb together), where it was, the part that moves it as it was (its grips and its poses unchanged) */
+export function growParts(pieces: SkinPiece[], bones: readonly number[], k: number) {
+  const box = new THREE.Box3(), c = new THREE.Vector3()
+  for (const bone of bones) {
+    const mine = pieces.filter((p) => p.bone === bone)
+    if (!mine.length) continue
+    box.makeEmpty()
+    for (const p of mine) { p.geo.computeBoundingBox(); box.union(p.geo.boundingBox!) }
+    box.getCenter(c)
+    for (const p of mine) {
+      p.geo.translate(-c.x, -c.y, -c.z).scale(k, k, k).translate(c.x, c.y, c.z)
+      p.geo.computeBoundingBox()
+      p.geo.computeBoundingSphere()
+    }
+  }
+}
+
 /** the pieces as one shape: their positions, normals, UVs and colours, each vertex's part, and how it's painted */
 export function skinShape(pieces: SkinPiece[]) {
   const geos = pieces.map((p) => {

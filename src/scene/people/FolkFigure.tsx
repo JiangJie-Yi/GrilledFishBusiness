@@ -16,7 +16,7 @@ import { footDust, newSteps } from '@/scene/effects/DustPuffs'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { KINDS as GUEST_KINDS, kindOf, type GuestKind } from '@/data/guests'
 import { airbrush, gradientMap, hash, lookOf } from './Person3D'
-import { cloneFigure, paintable, releaseFigure, rigidFigure, thinWithFade, type SkinPiece } from './rigidSkin'
+import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, thinWithFade, type SkinPiece } from './rigidSkin'
 import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
 import { cloth } from './patterns'
 import type { Mood } from './people'
@@ -594,6 +594,8 @@ function template(scene: THREE.Group, hair: string, acc: string[], briefcase: bo
     pieces.push({ geo, bone: FOLK_BONES.indexOf(part), inked: !UNINKED.test(src.name) && !UNINKED.test(named), pic, tint, shadowless: part === 'head',
       flat: FLAT.test(src.name) })
   })
+  // (the hands a cartoon's, item 1060)
+  growParts(pieces, [FOLK_BONES.indexOf('handL'), FOLK_BONES.indexOf('handR')], HAND_BIG)
   for (const h of heldShapes(briefcase)) {
     const b = groups.get(h.part)!
     const geo = bakeable(h.geo, b.matrixWorld)

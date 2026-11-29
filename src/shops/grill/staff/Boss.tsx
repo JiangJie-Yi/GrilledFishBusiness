@@ -8,7 +8,7 @@ import { OUTFIT_DEFAULT, colourOf, getOutfit, outfitKey, recolourPixels, subscri
 import { OUTFIT_PARTS, type OutfitPart } from '@/data/bossOutfit'
 import { atlasModel, repaintPatch } from '@/scene/render/atlasMerge'
 import { airbrush, gradientMap } from '@/scene/people/Person3D'
-import { cloneFigure, paintable, releaseFigure, rigidFigure, type SkinPiece } from '@/scene/people/rigidSkin'
+import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, type SkinPiece } from '@/scene/people/rigidSkin'
 import { getEdit } from '@/shops/grill/edit'
 import type { Lang } from '@/data/i18n'
 import { bedLineText, bossLineText, cashLineText, drinkLineText, lineIn, munchLineText, phoneLine, nextBossLine, tasteLineText, tasteVerdict, verdictLineText, type BossSituation } from '@/data/bossLines'
@@ -568,6 +568,8 @@ function styledBoss(scene: THREE.Group, fan: THREE.Object3D) {
       m.removeFromParent()
       m.geometry.dispose()
     }
+    // (his hands a cartoon's, item 1060: the bones BossHandL, BossHandR)
+    growParts(pieces, [1, 2], HAND_BIG)
     const { mesh } = rigidFigure(r, pieces, mat!, bones, 0.006)
     markFace(mesh, faceRange(pieces, face))
     // (his towel's vertices in his one shape, their colour as made, and his atlas: what dressBoss changes)

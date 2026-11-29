@@ -8,7 +8,7 @@ import { footDust, newSteps } from '@/scene/effects/DustPuffs'
 import type { Look as StaffLook, Role } from '@/data/staff'
 import { atlasModel } from '@/scene/render/atlasMerge'
 import { airbrush, gradientMap } from './Person3D'
-import { cloneFigure, paintable, releaseFigure, rigidFigure, thinWithFade, type SkinPiece } from './rigidSkin'
+import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, thinWithFade, type SkinPiece } from './rigidSkin'
 import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
 import { warmLater } from '@/scene/render/Prewarm'
 import { holdVeil } from '@/scene/render/Later'
@@ -285,7 +285,11 @@ export const SHAPE_HAND = { y: 0.96, z: 0.55 }
 const HANDHELD_AT = new THREE.Vector3(0, 0.57, 0.33)
 const HANDHELD_TIP = 0.5
 const HANDHELD_SIZE = 1.6
-const HANDHELD_GRIP = 0.112
+// (item 1060: the hands a third bigger, on its ends' outer halves: its screen and its grips' colours still showing between them)
+const HANDHELD_GRIP = 0.13
+/** (item 1060) how much further down a hand reaches made HAND_BIG as big about its middle (its half height as made, 5 cm in the figure's
+ * units): what's rested on a counter raised by it */
+const HAND_LIFT = (HAND_BIG - 1) * 0.05
 // (item 797, the owner's 「遊戲機不像」: four boxes, the screen a pale blue slab as big as its face and a grip each side, read as a blue
 // lump in her hands; now a console as one is drawn: its screen in a black bezel and a game on it (sky, a sun, the grass, a red hero, a
 // block), its grips rounder at their outer sides, a stick and a cross on the left, four buttons and a stick on the right; still one draw;
@@ -431,6 +435,8 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D): Built {
     pieces.push({ geo: bakeable(m.geometry, new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)), bone: BONES.indexOf(part),
       inked: !UNINKED.test(m.name), flat: !!m.userData.flat, shadowless: HEAD.test(m.name), decal: m.name === 'BossFace', tint: m.userData.tint })
   })
+  // (the hands a cartoon's, item 1060)
+  growParts(pieces, [BONES.indexOf('handL'), BONES.indexOf('handR')], HAND_BIG)
   // (what's held is plain colours: its UVs on the atlas's white patch (they ran over the whole atlas, a little picture of it on the clipboard's
   // list: the owner's, 2026-11-10, a strange pattern on it))
   const [wu, wv] = (mat.userData.whiteUv as [number, number] | undefined) ?? [0, 0]
@@ -880,7 +886,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         // rested 6 cm down in the till's counter all the while the cashier sat, item 387)
         const tap = tapping ? Math.max(0, Math.sin(t * 14 + (sd > 0 ? Math.PI : 0))) * 0.03 : 0
         // (at a counter of its own height (a number): the two hands nearer, round what's before them)
-        hand.position.set(sd * (typeof seated === 'number' ? 0.1 : 0.15), (typeof seated === 'number' ? seated : 0.45) + tap, typeof seated === 'number' ? 0.3 : 0.34)
+        // (item 1060: the hands a third bigger reach that much further down: up by it, on the counter, not in it (the till's, 5.9 cm))
+        hand.position.set(sd * (typeof seated === 'number' ? 0.1 : 0.15), (typeof seated === 'number' ? seated : 0.45) + HAND_LIFT + tap, typeof seated === 'number' ? 0.3 : 0.34)
         hand.rotation.set(-0.5, 0, 0)
         continue
       }
