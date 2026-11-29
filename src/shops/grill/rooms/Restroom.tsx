@@ -887,12 +887,17 @@ const RIPPLE = (() => {
     if (i || j) waves.push([i, j, 1 / Math.hypot(i, j), rnd() * Math.PI * 2])
   }
   const h = (x: number, y: number) => { let v = 0; for (const [i, j, amp, ph] of waves) v += Math.sin((i * x + j * y) * P + ph) * amp; return v }
+  // (the height at every point the slopes read, a ring past the tile's edges too, worked out once each (item 800: four times a pixel, 3.7
+  // million sines, 64 ms of the page's first load), the very same numbers)
+  const M = N + 2, H = new Float64Array(M * M)
+  for (let y = -1; y <= N; y++) for (let x = -1; x <= N; x++) H[(y + 1) * M + x + 1] = h(x, y)
+  const at = (x: number, y: number) => H[(y + 1) * M + x + 1]
   const c = document.createElement('canvas')
   c.width = c.height = N
   const g = c.getContext('2d')!, img = g.createImageData(N, N)
   for (let y = 0; y < N; y++) {
     for (let x = 0; x < N; x++) {
-      const dx = h(x + 1, y) - h(x - 1, y), dy = h(x, y + 1) - h(x, y - 1), l = Math.hypot(dx, dy, 1), i = (y * N + x) * 4
+      const dx = at(x + 1, y) - at(x - 1, y), dy = at(x, y + 1) - at(x, y - 1), l = Math.hypot(dx, dy, 1), i = (y * N + x) * 4
       img.data[i] = (-dx / l * 0.5 + 0.5) * 255
       img.data[i + 1] = (dy / l * 0.5 + 0.5) * 255
       img.data[i + 2] = (1 / l * 0.5 + 0.5) * 255
