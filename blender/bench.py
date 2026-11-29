@@ -96,10 +96,13 @@ STRIP_LEN = 0.9
 culm_small = culm.reshape(N, SW, N // SW, 3).mean(axis=2)
 strips = []
 culm_img = image("bench_culm", np.zeros((AH, NSTRIP * SW, 3), np.float32))
+BW, BH = 128, 512
+REGIONS = ["A", "B", "coil"]
+bind_img = image("bench_binding", np.zeros((BH, BW * len(REGIONS), 3), np.float32))
 M = {
     "culm": pbr("BenchCulm", (1, 1, 1), tex=culm_img, rough=0.55),
     "mat": pbr("BenchMat", (1, 1, 1), tex=image("bench_mat", np.clip(mat_rgb, 0, 1).astype(np.float32)), rough=0.6),
-    "rattan": pbr("BenchRattan", lin("#9a6a3c"), rough=0.6),
+    "rattan": pbr("BenchRattan", (1, 1, 1), tex=bind_img, rough=0.6),
 }
 parts = []
 
@@ -206,91 +209,9 @@ for k, (lx, lz, top) in enumerate(legs_at):
     # (bound where the second rail crosses it, and once round both the low stretchers)
     culm_part(f"BenchLeg{k}", (lx, 0.0, lz), (lx, top, lz), LR, turn=0.7 * k + 0.3)
     # (its head's ring of rattan under the frame gone with the frame's bindings (item 788))
-# ---- (item 789, the owner's 「下面綁的要有交叉的感覺」 and then 「還是有點怪怪」: painted on the culms the X was a dark smudge, and on the
-# stretchers' thin ends a zigzag) each joint below the seat lashed with strips of rattan crossed over it: on the leg's two faces square to
-# the culm that meets it, two strips across the joint, one from above it on the one side to below it on the other and one the other way,
-# hugging the leg's round (2.5 mm off it, the second over the first where they cross), past the culm's top and its foot; the painted
-# turns straight round under them. One mesh, its own material, a lighter rattan than the turns; drawn without the ink line (too thin for
-# one: WaitingBench leaves it out)
-LASH_W, LASH_SPAN = 0.0055, math.radians(52)
-# (items 846, 847, the owner's 「XX的部份可以留，幫我再細緻化，避免錯位」 with his close-up of one, the strip stood off the leg here and sunk
-# in there: it went round a circle 2.5 mm out from the leg's corners, and the leg's an octagon (culm_part's 8 sides), its faces' middles
-# 1.4 mm further in, the octagon turned its own way on each leg; and the painted turns it lay on, gone now (「原本候位椅的褐色部份拿掉」).
-# Each strip now laid on the leg's own faces, LASH_GAP off them all the way, folding at each corner it crosses (a point there, its offset
-# mitred), straight across each face as a strap wound on round a prism goes; the one on top lifted LASH_LIFT where it crosses the other,
-# down on the face again a strip's width either side)
-LASH_GAP, LASH_LIFT = 0.0006, 0.0009
+# (the legs' octagons (culm_part's 8 sides): their faces' middles R_IN from their axes)
 OCT = 8
 R_IN = LR * math.cos(math.pi / OCT)
-lash = bmesh.new()
-
-
-def oct_at(lx, lz, turn, a):
-    """where a ray from the leg's axis at the angle `a` round it (sin, cos: its x, z) meets the octagon culm_part made of it (turned `turn`:
-    its corners at turn + pi + 2 pi k / 8, the game's frame), and the angle of that face's normal"""
-    step = 2 * math.pi / OCT
-    rel = (a - (turn + math.pi)) % (2 * math.pi)
-    k = int(rel // step)
-    af = turn + math.pi + (k + 0.5) * step
-    rho = R_IN / math.cos(a - af)
-    return Vector((lx + rho * math.sin(a), 0.0, lz + rho * math.cos(a))), af
-
-
-def lash_x(lx, lz, turn, yc, cx, cz, cr, sides=(1, -1)):
-    """the X over a joint: the leg at (lx, lz) turned `turn`, the culm meeting it at height yc running along (cx, cz) (a unit vector in the
-    floor's plane), cr its radius; on the leg's faces square to it (`sides`: 1 the one whose normal is (-cz, cx)), its arms 5 mm past the
-    culm's top and its foot"""
-    hy = cr + 0.005
-    step = 2 * math.pi / OCT
-    for side in sides:
-        nx, nz = -cz * side, cx * side
-        ac = math.atan2(nx, nz)
-        a0, a1 = ac - LASH_SPAN, ac + LASH_SPAN
-        # (a point at each end, at each corner between, and at the crossing and a strip's width either side of it, for the lift)
-        dl = LASH_W * 0.95 / R_IN
-        rel0 = (a0 - (turn + math.pi)) % (2 * math.pi)
-        first = a0 - rel0 + (math.floor(rel0 / step) + 1) * step
-        corners = []
-        c_ = first
-        while c_ < a1 - 1e-6:
-            corners.append(c_)
-            c_ += step
-        for k, sgn in enumerate((1, -1)):
-            angs = sorted(set([a0, a1] + corners + ([ac - dl, ac, ac + dl] if k else [ac])))
-            pts = []
-            for a in angs:
-                at_corner = any(abs(a - c__) < 1e-9 for c__ in corners)
-                b, af = oct_at(lx, lz, turn, a)
-                # (off the face along its normal; at a corner, off both faces' planes: along the corner, mitred)
-                nrm = Vector((math.sin(a), 0.0, math.cos(a))) / math.cos(math.pi / OCT) if at_corner else Vector((math.sin(af), 0.0, math.cos(af)))
-                pts.append([a, b, nrm])
-            # (how far along the leg's faces each point is, unrolled: the strip straight on each face)
-            run = [0.0]
-            for q in range(1, len(pts)):
-                run.append(run[-1] + (pts[q][1] - pts[q - 1][1]).length)
-            total = run[-1]
-            sc = run[angs.index(ac)]
-            span_lift = run[angs.index(ac + dl)] - sc if k else 1.0
-            rows = []
-            spots = []
-            for q, (a, b, nrm) in enumerate(pts):
-                y = yc + sgn * (-hy + 2 * hy * run[q] / total)
-                lift = LASH_LIFT * max(0.0, 1.0 - abs(run[q] - sc) / span_lift) if k else 0.0
-                spots.append((Vector((b.x, y, b.z)) + nrm * (LASH_GAP + lift), nrm.normalized()))
-            for q, (pt, nrm) in enumerate(spots):
-                d = (spots[min(q + 1, len(spots) - 1)][0] - spots[max(q - 1, 0)][0]).normalized()
-                w = d.cross(nrm).normalized() * (LASH_W / 2)
-                rows.append([lash.verts.new(P(*(pt + w))), lash.verts.new(P(*(pt - w)))])
-            for q in range(len(rows) - 1):
-                f = lash.faces.new((rows[q][0], rows[q + 1][0], rows[q + 1][1], rows[q][1]))
-                # (turned out, away from the leg)
-                mid = (spots[q][0] + spots[q + 1][0]) / 2
-                f.normal_update()
-                out_ = P(*(mid + (spots[q][1] + spots[q + 1][1]) / 2)) - P(*mid)
-                if f.normal.dot(out_) < 0:
-                    f.normal_flip()
-                # (smooth: in flat facets each piece of it took its own shade, a strip round a culm read as a zigzag)
-                f.smooth = True
 
 
 # (item 1003, the owner's 「XX 有點怪，請考究一下綁法」: the stretchers had been laid against the legs' faces and a cross lashing put over each
@@ -298,7 +219,7 @@ def lash_x(lx, lz, turn, yc, cx, cz, cr, sides=(1, -1)):
 # 照原本的釘進去，綁只是輔助」: from the front's left that lashing's right half was behind the leg and the joint stood there unbound, and a
 # stretcher should go into the leg, as it did before (items 449, 789): the lashing a help to the joint, not what holds it.) The long ones run
 # through the legs (貫), OVER past the end legs; the short ones across go into the back leg and the front one, their ends in the legs' middles;
-# at each joint a diagonal lashing round the whole leg (lash_ring)
+# each joint wrapped round (item 964, below)
 OVER = 0.02
 # ---- a second rail under the frame, along the front and the back from end leg to end leg, through the middle one
 for k, lz in enumerate((ZBL, ZFL)):
@@ -309,76 +230,165 @@ for k, lz in enumerate((ZBL, ZFL)):
     culm_part(f"BenchStretchLong{k}", (-LX - LR - OVER, SY, lz), (LX + LR + OVER, SY, lz), SR, segs=6, turn=4.0 + k)
 for k, lx in enumerate(JX):
     culm_part(f"BenchStretch{k}", (lx, SY - 0.025, ZBL), (lx, SY - 0.025, ZFL), SR, segs=6, turn=3.1 + k)
-# (the diagonal's slope: up LASH_K for each of the leg's own radius along the stretcher. Where the stretcher leaves the leg, its round is SR
-# from its axis; a strip there is LASH_K times the leg's half-width (R_IN at the least) from it, its edge LASH_W / 2 nearer: over 0.83 it
-# clears the stretcher, at 0.92 by a millimetre and a half)
-LASH_K = 0.92
+# ---- (item 964, the owner's 「候位長凳的綁法」 with his photograph of a rattan chair's joints, and item 1047, 「繩子的顏色可以深些，細節部份再綁的
+# 仔細一些。然後做成貼圖。」) each joint below the seat wrapped as rattan furniture is, not the crossed strips of items 789 to 958: a band of
+# rattan skin wound round and round the leg, close, a turn every TURN_W, the joint's height and a little more, the stretchers coming out
+# through it; a coil of finer skin round each stretcher from the band out COIL_L; and the foot wound too (as the photograph's are). The
+# binding each a thin sleeve (BIND_GAP proud of the culm: the leg's band an octagon turned square to the room, its faces clear of
+# the leg's corners however the leg is turned, so the one picture fits every leg; a stretcher's coil its own hexagon a little out), every
+# turn painted in the binding's picture (paint_binding), a darker rattan than the culms. Its own material, BenchRattan (no ink shell:
+# WaitingBench leaves it out); its caps' inner rings inside the culm, so nothing shows between
+BIND_GAP, COIL_GAP = 0.0012, 0.0008
+TURN_W, COIL_W = 0.003, 0.002
+COIL_L = 0.035
+BAND_SEGS, COIL_SEGS = 8, 10
+BAND_R = (LR + BIND_GAP) / math.cos(math.pi / BAND_SEGS)
+BAND_FACE = BAND_R * math.cos(math.pi / BAND_SEGS)
+COIL_R = (SR + COIL_GAP) / math.cos(math.pi / COIL_SEGS)       # (rounder than the stretcher's hexagon: its faces clear its corners)
+# (the bands: over the second rail's joint (A), and from the floor up over the two low stretchers' (B: the long one through the leg at SY,
+# the cross one into it at SY - 0.025): the leg under the joint wound right down to its foot, as the photograph's is (a foot's band of
+# its own left a thin ring of bare culm under the joint's))
+BAND_A = (YA - SR - 0.012, YA + SR + 0.012)
+BAND_B = (0.0015, SY + SR + 0.012)
+bind = bmesh.new()
+bind_uv = bind.loops.layers.uv.new("UVMap")
 
 
-def lash_ring(lx, lz, turn, yc, ux, uz, lift=0.0):
-    """(item 958) a diagonal lashing where a stretcher along (ux, uz) (a unit vector in the floor's plane, the game's frame) goes through or
-    into the leg at (lx, lz) at height yc: two strips round the whole leg, each where a plane through the leg's axis tilted along the
-    stretcher meets the leg's faces (one rising toward +u, the other toward -u), so each passes over the stretcher where it leaves the leg on
-    the one side and under it on the other, and the two cross on the leg's two faces square to the stretcher, an X on each, the second over
-    the first there (LASH_LIFT). On the leg's faces LASH_GAP (and `lift`) off them, folding at each corner (its offset mitred), straight
-    across each face as a strap wound round a prism goes"""
-    step = 2 * math.pi / OCT
-    tau = 2 * math.pi
-    c = Vector((lx, 0.0, lz))
-    u = Vector((ux, 0.0, uz))
-    # (where the leg's faces are square to the stretcher: the X's middles)
-    a1 = math.atan2(uz, -ux)
-    cross = [a1 % tau, (a1 + math.pi) % tau]
-    dl = LASH_W * 1.1 / R_IN
-    corners = [(turn + math.pi + q * step) % tau for q in range(OCT)]
-    near = lambda a, b: abs(((a - b) + math.pi) % tau - math.pi)
-    for k, sgn in enumerate((1, -1)):
-        extra = [(x + d) % tau for x in cross for d in ((-dl, 0.0, dl) if k else (0.0,))]
-        angs = []
-        for a in sorted(corners + extra):
-            if not angs or near(a, angs[-1]) > 1e-7:
-                angs.append(a)
-        if near(angs[0], angs[-1]) < 1e-7:
-            angs.pop()
-        spots = []
-        for a in angs:
-            at_corner = any(near(a, c_) < 1e-7 for c_ in corners)
-            b, af = oct_at(lx, lz, turn, a)
-            nrm = Vector((math.sin(a), 0.0, math.cos(a))) / math.cos(math.pi / OCT) if at_corner else Vector((math.sin(af), 0.0, math.cos(af)))
-            y = yc + sgn * LASH_K * (b - c).dot(u)
-            up = LASH_LIFT * max(0.0, 1.0 - min(near(a, x) for x in cross) / dl) if k else 0.0
-            spots.append((Vector((b.x, y, b.z)) + nrm * (LASH_GAP + lift + up), nrm.normalized()))
-        n = len(spots)
-        rows = []
-        for i, (pt, nn) in enumerate(spots):
-            d = (spots[(i + 1) % n][0] - spots[(i - 1) % n][0]).normalized()
-            w = d.cross(nn).normalized() * (LASH_W / 2)
-            rows.append([lash.verts.new(P(*(pt + w))), lash.verts.new(P(*(pt - w)))])
-        for i in range(n):
-            j = (i + 1) % n
-            f = lash.faces.new((rows[i][0], rows[j][0], rows[j][1], rows[i][1]))
-            mid = (spots[i][0] + spots[j][0]) / 2
-            f.normal_update()
-            out_ = P(*(mid + (spots[i][1] + spots[j][1]) / 2)) - P(*mid)
-            if f.normal.dot(out_) < 0:
-                f.normal_flip()
-            f.smooth = True
+def band_angle(k):
+    """the band's k-th corner's angle round the leg (x = sin, z = cos, as the legs' faces were measured): pi/8 on from the room's axes, so
+    a stretcher comes out of a face's middle (+z at u 15/16, +x at 3/16, -z at 7/16, -x at 11/16)"""
+    return math.pi / 8 + k * 2 * math.pi / BAND_SEGS
 
 
-# (each leg's three joints: the rail's and the long stretcher's through it, the cross stretcher's into it; the cross stretcher's strips
-# LASH_LIFT further out than the long one's, the two lashings' edges coming within a strip's width of each other between them)
+def orient(f, out_):
+    """the face turned to look along `out_` (the game's frame)"""
+    f.normal_update()
+    if f.normal.dot(P(*out_)) < 0:
+        f.normal_flip()
+
+
+def band(lx, lz, y0, y1, region, caps=(True, True)):
+    """a band of turns round the leg at (lx, lz) from y0 up to y1; its picture the region's column, round it (u from the corner at pi/8) and
+    up it (v 0 at y0); a cap at either end from inside the leg out to the band, its picture the band's end turn"""
+    r0 = REGIONS.index(region)
+    ring = lambda y, r: [bind.verts.new(P(lx + r * math.sin(band_angle(k)), y, lz + r * math.cos(band_angle(k)))) for k in range(BAND_SEGS)]  # noqa: E731
+    lo, hi = ring(y0, BAND_R), ring(y1, BAND_R)
+    U = lambda k: (r0 + k / BAND_SEGS) / len(REGIONS)  # noqa: E731
+    for k in range(BAND_SEGS):
+        k2 = (k + 1) % BAND_SEGS
+        f = bind.faces.new((lo[k], lo[k2], hi[k2], hi[k]))
+        for loop, uv in zip(f.loops, ((U(k), 0.0), (U(k + 1), 0.0), (U(k + 1), 1.0), (U(k), 1.0))):
+            loop[bind_uv].uv = uv
+        a = band_angle(k + 0.5)
+        orient(f, Vector((math.sin(a), 0.0, math.cos(a))))
+        f.smooth = True
+    for (y, outer, up), on in zip(((y0, lo, False), (y1, hi, True)), caps):
+        if not on:
+            continue
+        inner = ring(y, R_IN * 0.97)
+        for k in range(BAND_SEGS):
+            k2 = (k + 1) % BAND_SEGS
+            f = bind.faces.new((inner[k], inner[k2], outer[k2], outer[k]))
+            for loop in f.loops:
+                loop[bind_uv].uv = (U(k + 0.5), 0.995 if up else 0.005)
+            orient(f, Vector((0.0, 1.0 if up else -1.0, 0.0)))
+
+
+def coil(a, w, axis, turn, far_cap=True):
+    """a coil round a stretcher (its own length along `axis`, culm_part's a to b) from `a` out COIL_L along `w` (+axis or -axis), its
+    ring of COIL_SEGS round it (culm_part's basis, turned `turn`), its faces COIL_GAP clear of the stretcher's corners; v 0 at the band;
+    a cap at its outer end"""
+    a, w, axis = Vector(a), Vector(w), Vector(axis)
+    t = Vector((0, 1, 0)) if abs(axis.y) < 0.9 else Vector((1, 0, 0))
+    e1 = axis.cross(t).normalized()
+    e2 = axis.cross(e1).normalized()
+    r0 = REGIONS.index("coil")
+    dirs = [e1 * math.cos(2 * math.pi * k / COIL_SEGS + turn) + e2 * math.sin(2 * math.pi * k / COIL_SEGS + turn) for k in range(COIL_SEGS)]
+    b = a + w * COIL_L
+    near = [bind.verts.new(P(*(a + d * COIL_R))) for d in dirs]
+    far = [bind.verts.new(P(*(b + d * COIL_R))) for d in dirs]
+    U = lambda k: (r0 + k / COIL_SEGS) / len(REGIONS)  # noqa: E731
+    for k in range(COIL_SEGS):
+        k2 = (k + 1) % COIL_SEGS
+        f = bind.faces.new((near[k], near[k2], far[k2], far[k]))
+        for loop, uv in zip(f.loops, ((U(k), 0.0), (U(k + 1), 0.0), (U(k + 1), 1.0), (U(k), 1.0))):
+            loop[bind_uv].uv = uv
+        orient(f, dirs[k] + dirs[k2])
+        f.smooth = True
+    if far_cap:
+        inner = [bind.verts.new(P(*(b + d * SR * math.cos(math.pi / 6) * 0.97))) for d in dirs]   # (inside the hexagon's faces)
+        for k in range(COIL_SEGS):
+            k2 = (k + 1) % COIL_SEGS
+            f = bind.faces.new((inner[k], inner[k2], far[k2], far[k]))
+            for loop in f.loops:
+                loop[bind_uv].uv = (U(k + 0.5), 0.995)
+            orient(f, w)
+
+
+# (each leg: its two bands and its foot; a coil round the rail and the long stretcher where they come out of the band toward the next leg,
+# from a middle leg both ways (the end legs' stubs past them bare, as a through tenon's end is); the cross stretcher's coil toward the
+# other leg of its pair)
+COIL_FROM = BAND_FACE - 0.0006
 for k, (lx, lz, top) in enumerate(legs_at):
-    turn_k = 0.7 * k + 0.3
-    lash_ring(lx, lz, turn_k, YA, 1.0, 0.0)
-    lash_ring(lx, lz, turn_k, SY, 1.0, 0.0)
-    lash_ring(lx, lz, turn_k, SY - 0.025, 0.0, 1.0, lift=LASH_LIFT)
-lash_me = bpy.data.meshes.new("BenchLash")
-lash.to_mesh(lash_me)
-lash.free()
-lash_o = bpy.data.objects.new("BenchLash", lash_me)
-bpy.context.collection.objects.link(lash_o)
-lash_o.data.materials.append(M["rattan"])
-parts.append(lash_o)
+    back = lz < MID
+    band(lx, lz, *BAND_A, "A")
+    band(lx, lz, *BAND_B, "B", caps=(False, True))
+    row = 0 if back else 1
+    for sx in ((1.0, -1.0) if lx == 0.0 else ((1.0,) if lx < 0 else (-1.0,))):
+        coil((lx + sx * COIL_FROM, YA, lz), (sx, 0.0, 0.0), (1.0, 0.0, 0.0), 5.0 + row)
+        coil((lx + sx * COIL_FROM, SY, lz), (sx, 0.0, 0.0), (1.0, 0.0, 0.0), 4.0 + row)
+    sz = 1.0 if back else -1.0
+    coil((lx, SY - 0.025, lz + sz * COIL_FROM), (0.0, 0.0, sz), (0.0, 0.0, 1.0), 3.1 + JX.index(lx))
+bind_me = bpy.data.meshes.new("BenchBinding")
+bind.to_mesh(bind_me)
+bind.free()
+bind_o = bpy.data.objects.new("BenchBinding", bind_me)
+bpy.context.collection.objects.link(bind_o)
+bind_o.data.materials.append(M["rattan"])
+parts.append(bind_o)
+
+
+def paint_binding():
+    """the binding's picture: a column for each kind of sleeve (REGIONS), each drawn at its true size round the sleeve (u) and along it (v,
+    row 0 its v 0): turns of rattan skin wound in a helix (a turn's width on for each time round), rounded across, lit along the edge away
+    from the sleeve's start, a dark seam between, each turn its own tone, fine fibres along it; the end turns darker, tucked under"""
+    rng = np.random.default_rng(964)
+    tone = 0.86 + 0.22 * rng.random(4096)
+    base = np.array((0.6, 0.4, 0.2), np.float32)
+    U_, V_ = np.meshgrid((np.arange(BW) + 0.5) / BW, (np.arange(BH) + 0.5) / BH)
+    out = np.zeros((BH, BW * len(REGIONS), 3), np.float32)
+    for r, name in enumerate(REGIONS):
+        if name == "coil":
+            C, L, W = COIL_SEGS * 2 * COIL_R * math.sin(math.pi / COIL_SEGS), COIL_L, COIL_W
+        else:
+            y0, y1 = {"A": BAND_A, "B": BAND_B}[name]
+            C, L, W = BAND_SEGS * 2 * BAND_R * math.sin(math.pi / BAND_SEGS), y1 - y0, TURN_W
+        x, y = U_ * C, V_ * L
+        # (the turns straight round, as in the owner's photograph: where a stretcher comes out, its coil comes out of the band over them)
+        phase = (y + x / C * W) / W
+        t_idx = np.floor(phase).astype(int)
+        f = phase - t_idx
+        tt = tone[t_idx % 4096]
+        round_ = 0.62 + 0.38 * np.sin(np.pi * np.clip(f, 0, 1)) ** 0.55
+        seam = smooth(0.0, 0.1, f) * smooth(0.0, 0.1, 1 - f)
+        shine = np.exp(-((f - 0.7) / 0.09) ** 2) * 0.14
+        # (the skin's fibres along the strip: fine lines across it at their own places in each turn, and a slow change of tone round it)
+        fib = (0.95 + 0.05 * np.sin((f * 3.0 + t_idx * 0.37) * 2 * math.pi)) * (0.96 + 0.04 * np.sin((x / C * 2.0 + t_idx * 0.13) * 2 * math.pi))
+        k = tt * round_ * fib * (0.45 + 0.55 * seam) + shine
+        k = k * (0.72 + 0.28 * smooth(0.0, W * 0.9, np.minimum(y, L - y)))
+        out[:, r * BW:(r + 1) * BW] = np.clip(base[None, None, :] * k[..., None], 0, 1)
+    rgba = np.concatenate([out, np.ones((BH, BW * len(REGIONS), 1), np.float32)], -1).astype(np.float32)
+    bind_img.pixels.foreach_set(rgba.ravel())
+    bind_img.pack()
+    if os.environ.get("BIND_PNG"):
+        bind_img.filepath_raw = os.environ["BIND_PNG"]
+        bind_img.file_format = "PNG"
+        bind_img.save()
+
+
+paint_binding()
+
+
 
 
 AO_LEAST, AO_DIST, AO_SAMPLES = 0.6, 0.035, 128
