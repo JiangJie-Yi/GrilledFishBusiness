@@ -62,6 +62,8 @@ function realFinish(src: THREE.MeshStandardMaterial): THREE.Material {
   const roll = /^RegRoll(Wrap|End)(\d+)$/.exec(n)
   if (roll) { const m = coinRollMats(Number(roll[2]) as CoinKind); return roll[1] === 'Wrap' ? m.wrap : m.end }
   // (all its lettering: one picture on a quad each (blender/register.py's PRINT), a hair toward the eye so it never fights what it's on)
+  // (blended, not cut out by its alpha: tried (item 574's till region), the keys' fine letters broke up into specks a step away, their small
+  // mips' alpha under the cut)
   if (n === 'RegPrint') return new THREE.MeshPhysicalMaterial({ color: '#ffffff', map: src.map, roughness: 0.6, transparent: true, depthWrite: false,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })
   if (n === 'RegChrome') return new THREE.MeshPhysicalMaterial({ color: '#dfe3e8', metalness: 1, roughness: 0.12 })
