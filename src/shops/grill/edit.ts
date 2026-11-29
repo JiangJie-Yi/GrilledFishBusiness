@@ -428,6 +428,10 @@ const RELAIDS: [string, string[]][] = [
   ['jgs-edit-relaid-51', ['supplies']],
   // (and into the stock room (item 852, the owner's 「移到倉庫去」): what was kept for it by the drinks fridges dropped once more)
   ['jgs-edit-relaid-52', ['supplies']],
+  // (item 1046, the owner's 「?」 over the stock room's doorway mat seen from over the shop's back, a slanting triangle of it left: laid flat
+  // as made it's whole from every side (tests/e2e/_storemat1046.mjs, near and far), so what's kept for it by hand had it turned off the
+  // level, half of it under the floor, cut along the line where the two meet: dropped once, back to lying flat at its doorway)
+  ['jgs-edit-relaid-53', ['storemat']],
 ]
 const relaidDue = RELAIDS.filter(([k]) => { try { return !localStorage.getItem(k) } catch { return false } })
 const relaid = !relaidDue.length
