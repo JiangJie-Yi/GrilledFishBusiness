@@ -49,9 +49,10 @@
   line-height: 2;
   overflow: auto;
 }
-.office .ofc-ledger p + p { border-top: 1px solid rgb(59 42 32 / 0.08); }
+/* (its lines and the rule over the profit by night the night's (--ledger-rule, --ledger-sum: the night's .ledger, item 1064)) */
+.office .ofc-ledger p + p { border-top: 1px solid var(--ledger-rule, rgb(59 42 32 / 0.08)); }
 .office .ofc-ledger .ledger-cash { font-size: 17px; font-weight: 700; }
-.office .ofc-ledger .ledger-profit { font-size: 17px; font-weight: 700; border-top: 1px dashed rgb(59 42 32 / 0.35); }
+.office .ofc-ledger .ledger-profit { font-size: 17px; font-weight: 700; border-top: 1px dashed var(--ledger-sum, rgb(59 42 32 / 0.35)); }
 .office > header .ofc-cash {
   color: #f2cf7a;
   font-variant-numeric: tabular-nums;
@@ -222,6 +223,7 @@
   :root:not([data-theme='light']) .office {
     background: linear-gradient(#2b2520, #231d18);
     border-color: rgba(246, 236, 216, 0.15);
+    --seat-ring: rgb(246 236 216 / 0.45);
   }
   :root:not([data-theme='light']) .ofc-person,
   :root:not([data-theme='light']) .ofc-roster { background: rgba(255, 255, 255, 0.05); border-color: rgba(246, 236, 216, 0.12); }
@@ -236,6 +238,8 @@
 :root[data-theme='dark'] .office {
   background: linear-gradient(#2b2520, #231d18);
   border-color: rgba(246, 236, 216, 0.15);
+  /* (item 1063: the open seats' dashed rings, light on the dark (menu-board.css's .ofc-seat-ring)) */
+  --seat-ring: rgb(246 236 216 / 0.45);
 }
 :root[data-theme='dark'] .ofc-person,
 :root[data-theme='dark'] .ofc-roster { background: rgba(255, 255, 255, 0.05); border-color: rgba(246, 236, 216, 0.12); }
@@ -640,10 +644,12 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) .office { background: rgb(30 26 22 / 0.85) !important; }
-  :root:not([data-theme='light']) .ledger { background: rgb(30 36 50 / 0.85); }
+  :root:not([data-theme='light']) .ledger { background: rgb(30 36 50 / 0.85) !important; --ledger-rule: rgb(246 236 216 / 0.1); --ledger-sum: rgb(246 236 216 / 0.35); }
 }
 :root[data-theme='dark'] .office { background: rgb(30 26 22 / 0.85) !important; }
-:root[data-theme='dark'] .ledger { background: rgb(30 36 50 / 0.85); }
+/* (item 1064, the owner's 「字白白的根本看不清楚」: !important as the office's is: the panels' frosted paper (panels.css) is, and the night's
+   was lost to it, its writing light on light paper; its lines and its profit's rule light as well) */
+:root[data-theme='dark'] .ledger { background: rgb(30 36 50 / 0.85) !important; --ledger-rule: rgb(246 236 216 / 0.1); --ledger-sum: rgb(246 236 216 / 0.35); }
 /* the 經營 button: a little shop front for its icon, frosted like the office it opens */
 .office-toggle {
   background: rgb(251 246 234 / 0.55);

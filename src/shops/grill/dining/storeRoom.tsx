@@ -1,7 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
-import { StaticBatch, bakeable, colourVertices, plainShared } from '@/scene/render/StaticBatch'
+import { StaticBatch } from '@/scene/render/StaticBatch'
+import { useGLTF } from '@react-three/drei'
+import { inkModel } from '@/scene/render/inkHull'
+import { drawRoundPaper } from './roundWindow'
+import { onSky, skyNow } from './ambient'
 import { SIGN_FONT } from '@/scene/props/signFont'
 import { STORE, STORE_STATE, WALL_OUT, FRIDGE_GAP, FRIDGE, handOver, nameOver, WC_ROOM, BACK_TOP } from '@/shops/grill/bar'
 import { EditBlock, Movable } from '@/shops/grill/editor/Movable'
@@ -746,7 +750,8 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
           end's body (its back open, item 482; casting with the men's room's end, the bulb's light stopped at the far end, item 730), stood up
           alone seen from over the shop's back, the toilets and the stock room open behind: hidden from there; the men's room's own end, its
           lamp on it, ends at the back line as the toilets' middle wall does) */}
-      <HiddenFromBehind>
+      {/* (item 1067: hidden only from out past it, beyond the wall's middle; from behind on the stock room's own side, its wall, standing) */}
+      <HiddenFromBehind beyond={zE + WC_T / 2}>
         <StaticBatch plain>
           <WcWall len={deep - END_SPLIT} at={[(END_SPLIT + deep) / 2, 0, zE - 0.006]} yaw={Math.PI} top={top} soft />
           <WcMass x={[END_SPLIT, deep]} y={[0, top]} z={[zE, zE + WC_T]} cast />
@@ -763,7 +768,7 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
       </group>
       {/* (item 1052: its window, up in the back wall by the far end; out of sight from behind the shop, where the back's open) */}
       <HiddenFromBehind back={deep - 0.004}>
-        <StoreWindow x={deep} y0={top - 0.24 - WIN_H} zc={zE - 0.06 - WIN_W / 2} />
+        <Suspense fallback={null}><StoreWindow x={deep} y0={top - 0.24 - WIN_H} zc={zE - 0.06 - WIN_W / 2} /></Suspense>
       </HiddenFromBehind>
       {/* (its lamp's light kept in it (item 754): unseen slabs where its open back and near end are, casting) */}
       <mesh castShadow geometry={shadeGeo} material={STORE_SHADE_MAT} raycast={NO_RAY} userData={shadeData} />
@@ -842,51 +847,74 @@ const NOREN_PUSH_AT = 0.53, NOREN_HANG = 0.22, NOREN_BEND = 0.12, NOREN_ROWS = 1
  * when it's moved */
 /**
  * (item 1052, the owner's 「且有開窗時，倉庫門簾會被吹動。」, a red ring on the plain plaster up at the stock room's end) a sliding window up in
- * its back wall, by the far end (the end wall past the men's room is 19 cm wide, the rest of it the men's room behind): a frame of the doorway's
- * dark wood on the wall's face, two panes of frosted glass in it on two tracks; a click slides the near pane open over the other (or shut:
- * the stock room's door's slide heard, the window's), the sky outside seen in the gap (a plain colour of it as the day goes: WIN_SKY; the
- * back wall's one face, nothing cut through it), the air in through it: the noren in the doorway stirred toward the shop (WIN_AIR at the
- * most, rad). WIN_W
- * by WIN_H, its bars WIN_BAR, as deep as WIN_DEPTH off the wall; WIN_SLIDE_S to slide
+ * its back wall, by the far end (the end wall past the men's room is 19 cm wide, the rest of it the men's room behind); a click slides the near
+ * shoji open over the other (or shut: the stock room's door's slide heard, the window's), the sky outside seen in the gap (a plain colour of
+ * it as the day goes: WIN_SKY; the back wall's one face, nothing cut through it), the air in through it: the noren in the doorway stirred
+ * toward the shop (WIN_AIR at the most, rad). (Item 1065, the owner's 「窗太簡陋，日式風」: it was a dark frame of four boxes and two frosted
+ * panes) a shoji window of an old shop's back room (blender/storewindow.py, 190 triangles): a frame of dark-stained sugi on the plaster, its
+ * head and sill running out past the jambs (角柄); a lattice of upright bars outside (連子), seen with one open; two shoji of pale sugi on two
+ * tracks (WIN_TRACK, their outer faces' depths), each a waist board under its lattice and a pull let into its stile, their paper lit from
+ * outside as the round window's is (its picture, WIN_PAPER: the part of the day's light through washi, no bamboo's shadows: none stands
+ * behind the stock room). WIN_W by WIN_H, its members WIN_BAR; WIN_SLIDE_S to slide
  */
-const WIN_W = 0.62, WIN_H = 0.4, WIN_BAR = 0.032, WIN_DEPTH = 0.03, WIN_SLIDE_S = 0.45, WIN_AIR = 0.2
-const WIN_WOOD = new THREE.MeshToonMaterial({ color: '#35200f' })
-const WIN_GLASS = new THREE.MeshToonMaterial({ color: '#e6ecea' })
+const WIN_W = 0.62, WIN_H = 0.4, WIN_BAR = 0.03, WIN_SLIDE_S = 0.45, WIN_AIR = 0.2
+const WIN_IW = WIN_W - 2 * WIN_BAR, WIN_IH = WIN_H - 2 * WIN_BAR
+const WIN_TRACK = [-0.0102, -0.0212] as const
+const STORE_WIN_URL = import.meta.env.BASE_URL + 'models/storewindow.glb'
+useGLTF.preload(STORE_WIN_URL)
 const WIN_OUT = new THREE.MeshToonMaterial({ color: '#2b3646' })
 /** what's seen out of it in each part of the day: a pale overcast sky by day, a warm one at dawn and dusk, the night's dark blue */
 const WIN_SKY = { day: new THREE.Color('#aebfcc'), dawn: new THREE.Color('#c8ad94'), dusk: new THREE.Color('#9a7f86'), night: new THREE.Color('#2b3646') }
+/** the shoji's paper: the light through it as the round window's (drawRoundPaper on a small canvas of its own, half its size), drawn again
+ * as the part of the day turns */
+const WIN_PAPER = (() => {
+  if (typeof document === 'undefined') return null
+  const c = document.createElement('canvas')
+  c.width = c.height = 256
+  const g = c.getContext('2d')!
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  const draw = () => { g.setTransform(0.5, 0, 0, 0.5, 0, 0); drawRoundPaper(g, skyNow(), false); t.needsUpdate = true }
+  draw()
+  onSky(draw)
+  return t
+})()
 const WIN_SAYS = { title: '窗', open: '點一下關窗', shut: '點一下開窗（開著時，風會吹動倉庫的門簾）' }
 function StoreWindow({ x, y0, zc }: { x: number; y0: number; zc: number }) {
+  const gltf = useGLTF(STORE_WIN_URL) as unknown as { scene: THREE.Group }
   const pane = useRef<THREE.Group>(null)
-  const inW = WIN_W - 2 * WIN_BAR, inH = WIN_H - 2 * WIN_BAR, paneW = inW / 2 + 0.012
-  // (a pane: its glass and its five bars one geometry, their colours on its points, drawn in the plain colours' shared material. The far
-  // one folded into the frame's batch, the near one (it slides) a mesh of its own: three draws for the window, the sky's plane the third (its
-  // colour goes with the day); seventeen it was, a mesh each)
-  const paneGeo = useMemo(() => {
-    const parts: THREE.BufferGeometry[] = []
-    const up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1)
-    const put = (g: THREE.BufferGeometry, at: [number, number, number], c: THREE.Color, turn = 0) => {
-      const b = bakeable(g, new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromAxisAngle(up, turn), one))
-      colourVertices(b, c)
-      parts.push(b)
-      g.dispose()
+  // (its wood in the room's toon light, one picture for all of it, the frame inked round as the round window's is; the paper lit from
+  // outside, its own light. The frame, the lattice and the far shoji in a batch (its wood, its paper, its ink: three draws), the near one
+  // (it slides) its own two, the sky's plane one)
+  const made = useMemo(() => {
+    const src = (gltf.scene.getObjectByName('StoreWinFrame') as THREE.Mesh).material as THREE.MeshStandardMaterial
+    const wood = new THREE.MeshToonMaterial({ map: src.map ?? null })
+    wood.name = 'StoreWinWood'
+    const paper = new THREE.MeshBasicMaterial({ map: WIN_PAPER, toneMapped: false })
+    paper.name = 'StoreWinPaper'
+    const piece = (name: string, mat: THREE.Material) => {
+      const o = gltf.scene.getObjectByName(name) as THREE.Mesh
+      const m = new THREE.Mesh(o.geometry, mat)
+      m.name = name
+      m.raycast = NO_RAY
+      return m
     }
-    put(new THREE.PlaneGeometry(paneW - 0.016, inH - 0.016), [0, 0, 0], WIN_GLASS.color, -Math.PI / 2)
-    for (const sd of [-1, 1]) put(new THREE.BoxGeometry(0.008, 0.012, paneW), [-0.001, sd * (inH / 2 - 0.006), 0], WIN_WOOD.color)
-    for (const sd of [-1, 1]) put(new THREE.BoxGeometry(0.008, inH, 0.012), [-0.001, 0, sd * (paneW / 2 - 0.006)], WIN_WOOD.color)
-    // (a bar across its middle, as such panes have)
-    put(new THREE.BoxGeometry(0.006, 0.008, paneW - 0.02), [-0.0012, 0, 0], WIN_WOOD.color)
-    const g = mergeGeometries(parts)!
-    for (const p of parts) p.dispose()
-    return g
-  }, [inH, paneW])
-  useEffect(() => () => paneGeo.dispose(), [paneGeo])
-  const paneMat = plainShared(WIN_WOOD)
+    const frame = new THREE.Group()
+    frame.add(piece('StoreWinFrame', wood), piece('StoreWinRenji', wood))
+    inkModel(frame, (m) => m.name !== 'StoreWinFrame', { width: 0.002, weld: true })
+    const shoji = () => {
+      const s = new THREE.Group()
+      s.add(piece('StoreShoji', wood), piece('StoreShojiPaper', paper))
+      return s
+    }
+    return { wood, paper, frame, far: shoji(), near: shoji() }
+  }, [gltf])
+  useEffect(() => () => { made.wood.dispose(); made.paper.dispose() }, [made])
   useFrame((_, dt) => {
     const st = STORE_STATE, step = tick(dt) / WIN_SLIDE_S
     st.winK += Math.max(-step, Math.min(step, (st.win ? 1 : 0) - st.winK))
     const k = st.winK, e = k * k * (3 - 2 * k)
-    if (pane.current) pane.current.position.z = -e * (inW / 2 - 0.012)
+    if (pane.current) pane.current.position.z = -e * (WIN_IW / 2 - 0.012)
     // (the sky out there as the day goes, eased over a few seconds)
     if (e > 0) WIN_OUT.color.lerp(WIN_SKY[skyAt(getClock().minute) as keyof typeof WIN_SKY] ?? WIN_SKY.night, Math.min(1, dt * 1.5))
   })
@@ -898,27 +926,24 @@ function StoreWindow({ x, y0, zc }: { x: number; y0: number; zc: number }) {
     slideDoorSound(STORE_STATE.win, 0.5, WIN_SLIDE_S)
     setTip(says())
   }
-  // (its parts in the stock room's frame: along the wall z, up y, out of the wall's face toward the room -x)
-  const fx = x - WIN_DEPTH / 2 - 0.001, yc = y0 + WIN_H / 2
+  // (its parts in the stock room's frame: along the wall z, up y, out of the wall's face toward the room -x; the model's origin the window's
+  // middle on the wall's face)
+  const yc = y0 + WIN_H / 2, side = WIN_IW / 4 - 0.006
   return (
-    <group>
-      {/* (the outside seen through the gap: just off the wall's face, behind the panes) */}
-      <mesh position={[x - 0.002, yc, zc]} rotation-y={-Math.PI / 2} material={WIN_OUT} raycast={NO_RAY}><planeGeometry args={[inW, inH]} /></mesh>
-      {/* (its frame: head, sill and its two sides; and the far pane, fixed on the back track: one draw) */}
-      <StaticBatch plain>
-        <mesh position={[fx, y0 + WIN_H - WIN_BAR / 2, zc]} material={WIN_WOOD}><boxGeometry args={[WIN_DEPTH, WIN_BAR, WIN_W]} /></mesh>
-        <mesh position={[fx - 0.004, y0 + WIN_BAR / 2, zc]} material={WIN_WOOD}><boxGeometry args={[WIN_DEPTH + 0.008, WIN_BAR, WIN_W + 0.02]} /></mesh>
-        {[-1, 1].map((sd) => (
-          <mesh key={sd} position={[fx, yc, zc + sd * (WIN_W / 2 - WIN_BAR / 2)]} material={WIN_WOOD}><boxGeometry args={[WIN_DEPTH, inH, WIN_BAR]} /></mesh>
-        ))}
-        {paneMat && <mesh geometry={paneGeo} material={paneMat} position={[x - 0.011, yc, zc - (inW / 4 - 0.006)]} />}
+    <group position={[x, yc, zc]}>
+      {/* (the outside seen through the gap: just off the wall's face, behind the lattice) */}
+      <mesh position={[-0.0005, 0, 0]} rotation-y={-Math.PI / 2} material={WIN_OUT} raycast={NO_RAY}><planeGeometry args={[WIN_IW, WIN_IH]} /></mesh>
+      {/* (the frame, the lattice and the far shoji, fixed on the back track) */}
+      <StaticBatch>
+        <primitive object={made.frame} />
+        <group position={[WIN_TRACK[0], 0, -side]}><primitive object={made.far} /></group>
       </StaticBatch>
       {/* (the near one on the front track, slid open over it) */}
       <group ref={pane}>
-        {paneMat && <mesh geometry={paneGeo} material={paneMat} position={[x - 0.022, yc, zc + (inW / 4 - 0.006)]} raycast={NO_RAY} />}
+        <group position={[WIN_TRACK[1], 0, side]}><primitive object={made.near} /></group>
       </group>
       {/* (pointed at, named; clicked, slid open or shut) */}
-      <mesh position={[x - 0.02, yc, zc]} material={STORE_BLOCK_MAT} onClick={click}
+      <mesh position={[-0.02, 0, 0]} material={STORE_BLOCK_MAT} onClick={click}
         onPointerOver={(e: ThreeEvent<PointerEvent>) => { e.stopPropagation(); if (getEdit().on) return; handOver.onPointerOver(e as never); setTip(says()) }}
         onPointerOut={(e: ThreeEvent<PointerEvent>) => { handOver.onPointerOut(e as never); setTip(null) }}>
         <boxGeometry args={[0.04, WIN_H, WIN_W]} />
