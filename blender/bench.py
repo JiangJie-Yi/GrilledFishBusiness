@@ -233,7 +233,7 @@ for k, lx in enumerate(JX):
 # ---- (item 964, the owner's 「候位長凳的綁法」 with his photograph of a rattan chair's joints, and item 1047, 「繩子的顏色可以深些，細節部份再綁的
 # 仔細一些。然後做成貼圖。」) each joint below the seat wrapped as rattan furniture is, not the crossed strips of items 789 to 958: a band of
 # rattan skin wound round and round the leg, close, a turn every TURN_W, the joint's height and a little more, the stretchers coming out
-# through it; a coil of finer skin round each stretcher from the band out COIL_L; and the foot wound too (as the photograph's are). The
+# through it; a coil of finer skin round each stretcher from the band out COIL_L; the feet bare (item 1066, below). The
 # binding each a thin sleeve (BIND_GAP proud of the culm: the leg's band an octagon turned square to the room, its faces clear of
 # the leg's corners however the leg is turned, so the one picture fits every leg; a stretcher's coil its own hexagon a little out), every
 # turn painted in the binding's picture (paint_binding), a darker rattan than the culms. Its own material, BenchRattan (no ink shell:
@@ -245,11 +245,11 @@ BAND_SEGS, COIL_SEGS = 8, 10
 BAND_R = (LR + BIND_GAP) / math.cos(math.pi / BAND_SEGS)
 BAND_FACE = BAND_R * math.cos(math.pi / BAND_SEGS)
 COIL_R = (SR + COIL_GAP) / math.cos(math.pi / COIL_SEGS)       # (rounder than the stretcher's hexagon: its faces clear its corners)
-# (the bands: over the second rail's joint (A), and from the floor up over the two low stretchers' (B: the long one through the leg at SY,
-# the cross one into it at SY - 0.025): the leg under the joint wound right down to its foot, as the photograph's is (a foot's band of
-# its own left a thin ring of bare culm under the joint's))
+# (the bands: over the second rail's joint (A), and over the two low stretchers' (B: the long one through the leg at SY, the cross one
+# into it at SY - 0.025), each a little past the stretchers either way; the leg under the joint bare down to the floor (item 1066, the
+# owner's 「Waiting bench 這樣綁可以，但別綁到腳。」, the lowest turns boxed: it was wound right down to its foot, as the photograph's))
 BAND_A = (YA - SR - 0.012, YA + SR + 0.012)
-BAND_B = (0.0015, SY + SR + 0.012)
+BAND_B = (SY - 0.025 - SR - 0.012, SY + SR + 0.012)
 bind = bmesh.new()
 bind_uv = bind.loops.layers.uv.new("UVMap")
 
@@ -332,7 +332,7 @@ COIL_FROM = BAND_FACE - 0.0006
 for k, (lx, lz, top) in enumerate(legs_at):
     back = lz < MID
     band(lx, lz, *BAND_A, "A")
-    band(lx, lz, *BAND_B, "B", caps=(False, True))
+    band(lx, lz, *BAND_B, "B")
     row = 0 if back else 1
     for sx in ((1.0, -1.0) if lx == 0.0 else ((1.0,) if lx < 0 else (-1.0,))):
         coil((lx + sx * COIL_FROM, YA, lz), (sx, 0.0, 0.0), (1.0, 0.0, 0.0), 5.0 + row)
