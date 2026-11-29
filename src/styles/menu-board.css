@@ -315,7 +315,9 @@
   place-items: center;
   width: 34px;
   height: 34px;
-  border: 1.5px dashed rgb(59 42 32 / 0.4);
+  /* (item 1063, the owner's 「這邊的虛線圓圈怎消失了」: by night (the office dark, office.css) its ring the night's (--seat-ring there);
+     the ink's was lost on the dark) */
+  border: 1.5px dashed var(--seat-ring, rgb(59 42 32 / 0.4));
   border-radius: 50%;
   color: rgb(59 42 32 / 0.5);
   transition: border-color 0.12s, color 0.12s, background 0.12s;
