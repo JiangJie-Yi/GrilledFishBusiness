@@ -2,7 +2,7 @@ import { KITCHEN_IDS, entriesBySection } from '@/data/kitchenDishes'
 import { personName } from '@/data/people'
 import { setTip } from '@/scene/interact/hoverTip'
 import { useLowPower } from '@/scene/render/power'
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type UIEvent } from 'react'
+import { memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type UIEvent } from 'react'
 import { useAlike, useSteady } from '@/scene/kit/steadyProps'
 import { flushSync } from 'react-dom'
 import { Canvas } from '@react-three/fiber'
@@ -30,13 +30,11 @@ import {
   keepsDry, portionsLeft, SHOP_COST, takesOf, bankrupt, savingsOf, warningsDue, autoOpeningOrder, keeperEvery
 } from '@/game/money/economy'
 import { autoSweep, drawerFrom, drawerTotal, owedAtTill, paysByCard, refundFor, tabTotal, takeAll, takeOut, takeTakings, tenderOf, type Denom, type DrawerCash, type Tab } from '@/game/money/till'
-import { Menu } from '@/ui/panels/Menu'
 import { Crash } from '@/ui/screens/Crash'
 import { Spills } from '@/shops/grill/kitchen/Spills'
-import { Reputation } from '@/ui/panels/Reputation'
-import { CharacterViewer } from '@/shops/grill/editor/CharacterViewer'
+import { CharacterViewer, DaySummary, EditorShell, fetchPanels, MenuM, Office, Reputation, StockPanel } from '@/app/lazyPanels'
 import { BOSS_FX } from '@/shops/grill/staff/Boss'
-import { StockPanel, type StockTab } from '@/shops/grill/stock/StockPanel'
+import type { StockTab } from '@/shops/grill/stock/StockPanel'
 import { getLights, setLightSwitch } from '@/scene/render/lightsStore'
 import { lanternsLit } from '@/game/world/roomLights'
 import { FramePacer, holdPacer, usePacedDpr } from '@/scene/render/FramePacer'
@@ -49,7 +47,6 @@ import { BOARD, CALM_ASK, COAL_BRIDGE, DRINK_PANEL, DRINKS, DRINKS_KEY, NIGHT_WI
 import { unitCost } from '@/game/stock/drinkStock'
 import { RICE_SIDE, riceName } from '@/data/sides'
 import { getEdit, setCharHidden, setEditLang, toggleEdit, useEditSel } from '@/shops/grill/edit'
-import { EditorShell } from '@/shops/grill/editor/EditorShell'
 import { TOOL_PAGE } from '@/scene/interact/toolPage'
 import { modeOf } from '@/game/kitchen/mode'
 import { Bgm } from '@/ui/hud/Bgm'
@@ -109,13 +106,12 @@ import { afterTogether, TOGETHER_BOND, tonightWith, type Lodger } from '@/game/s
 import { canGiftToday, giftOf, giftOk, giftResult, giftTaste, type GiftId, type Taste } from '@/game/staff/gifts'
 import { answerStay, asksToStay, companionDayBond, staysCompanion, type Mate } from '@/game/staff/companion'
 import { keptForResume, resumeFrom } from '@/game/system/resume'
-import { Office, type OfficeTab } from '@/ui/panels/Office'
+import type { OfficeTab } from '@/ui/panels/Office'
 import { Welcome } from '@/ui/screens/Welcome'
 import { QUALITY, stepDown, webglReport } from '@/scene/render/quality'
 import { markDrawn } from '@/scene/render/flatGate'
 import { PhoneClosed } from '@/ui/screens/PhoneClosed'
 import { boxesSound, coinSound, dayTurnSound, stampSound, usePanelSound } from '@/ui/kit/uiSound'
-import { DaySummary } from '@/ui/screens/DaySummary'
 import { ClosedDown } from '@/ui/screens/ClosedDown'
 import { Glyph, StarIcon } from '@/ui/art/GameIcons'
 import { PullRefresh } from '@/ui/screens/PullRefresh'
@@ -218,7 +214,7 @@ const SAVED: Saved | null = (() => {
 // models' Suspense boundaries, while the shop loads, were only ever tried again on their own, each try cut short by the page's next drawing and
 // begun again from nothing, its models built anew each time (in development 1.6 million geometries made by the time the veil lifted, against
 // 0.14 million, and the heap held at 1.3 GB))
-const MenuM = memo(Menu)
+// (the menu board's memo is with its chunk, in app/lazyPanels: item 800)
 const FirstDayGuideM = memo(FirstDayGuide)
 
 export default function App() {
@@ -1713,6 +1709,8 @@ export default function App() {
   const reducedMotion = usePrefersReducedMotion()
   const phone = usePhone()
   phoneRef.current = phone
+  // (the panels left out of the page's first chunk fetched now, long before they're opened: not on a phone, which shows none (item 800))
+  useEffect(() => { if (!phone) fetchPanels() }, [phone])
   const [lang, setLang] = useState<Lang>(() => SAVED?.lang ?? 'zh')
   // (the back office (item 184, admin.html, ui/admin/link): what's going on in this game, told once a second while one's open in another tab of
   // this browser, nothing when there's none; the few things it asks (the game's speed, its clock) done)
@@ -2984,7 +2982,7 @@ export default function App() {
           onClick={editOn ? undefined : toggleRating} />
         {/* (the shop's rating, from its sign (the owner's): every customer's satisfaction made into its stars; a drawer out from the left, kept
             drawn so it slides back in as it slid out) */}
-        {!editOn && <Reputation open={showRating} lang={lang} rating={shopRating} visits={shopReviews} today={clockDay} cash={cash} onBuy={onBuyReviews} onClose={closeRating} />}
+        {!editOn && <Suspense fallback={null}><Reputation open={showRating} lang={lang} rating={shopRating} visits={shopReviews} today={clockDay} cash={cash} onBuy={onBuyReviews} onClose={closeRating} /></Suspense>}
         {!editOn && !showRating && <ReviewPop pop={reviewPop} lang={lang} onOpen={openRating} />}
         {/* (the fire is the grill's own (research, at the grill's view); how full is the owner's own, on his view: the rest of the time they're
             out of the way, and the buttons under them move up into the room left) */}
@@ -3048,7 +3046,7 @@ export default function App() {
           <span className="auto-long">{UI[lang].auto}</span>
         </button>
         {/* (the drinks' stock, opened from the back stock by the fridges) */}
-        {office && (
+        {office && (<Suspense fallback={null}>
           <Office dish={dish} lang={lang} cash={cash} owner={owner ?? ''} onClose={() => setOffice(null)}
             tab={office} onTab={setOffice}
             ledger={(
@@ -3153,7 +3151,7 @@ export default function App() {
               delete mine[w.id]
               return { ...h, [dish.id]: mine }
             })} />
-        )}
+        </Suspense>)}
         {chat.length > 0 && (
           // (the day's log, as an online game's chat window (the owner's): the newest at the foot, older ones up it fading, the wheel to read
           // back; held at the newest unless it's been scrolled up to read)
@@ -3230,7 +3228,7 @@ export default function App() {
       {ai && (<>
       <div className="menu-backing" aria-hidden="true" />
       {/* (the cash and the restocks' costs only for buying in, researching: the open board doesn't show them, nor drawn again as they change) */}
-      <MenuM key={dish.id + (hand ? '' : '-menu')} dish={menuBoard} research={hand} open={ai}
+      <Suspense fallback={null}><MenuM key={dish.id + (hand ? '' : '-menu')} dish={menuBoard} research={hand} open={ai}
         layoutLike={menuLayout}
         cash={hand ? cash : undefined} unitCost={menuCost} days={days}
         onBuy={!hand ? undefined : menuEv.onBuy} onRestock={!hand ? undefined : menuEv.onRestock} onClose={hand ? menuEv.onClose : undefined}
@@ -3238,21 +3236,21 @@ export default function App() {
          lang={lang} quantities={hand ? orders[dish.id] : entryCount}
         feed={feed} locked={!hand} stock={hand ? stock : entryStockNow} fresh={fresh}
         onAdd={menuEv.onAdd} onRemove={menuEv.onRemove}
-        onClear={menuEv.onClear} />
+        onClear={menuEv.onClear} /></Suspense>
       </>)}
       {/* (developer mode's character viewer, on the right: every figure on a turntable (the owner's: it comes with G)) */}
-      {editOn && !phone && <CharacterViewer lang={lang} />}
+      {editOn && !phone && <Suspense fallback={null}><CharacterViewer lang={lang} /></Suspense>}
       {/* (the shop's editor (editor.html, item 178): its frame of menus, tools, docks and status line round the shop) */}
-      {TOOL_PAGE && <EditorShell lang={lang} />}
+      {TOOL_PAGE && <Suspense fallback={null}><EditorShell lang={lang} /></Suspense>}
       {/* (the stock: everything kept, at any time, from the little fridge top right; researching, its foods are taken out to try from it) */}
-      {fridgeOpen && !editOn && !!dish.roast && (
+      {fridgeOpen && !editOn && !!dish.roast && (<Suspense fallback={null}>
         <StockPanel lang={lang} tab={stockTab} onTab={setStockTab} dish={researchDish(dish)} stock={stock} fresh={fresh} lots={lots} cash={cash} focus={stockFocus} meter={meterShown}
           unitCost={(id) => costOf(ALL_ITEMS.get(id) ?? dish.bases.find((b) => b.id === id) ?? SEASON_GOODS.find((g) => g.id === id) ?? { price: 0 })}
           research={hand} quantities={orders[dish.id] ?? {}} onAdd={(id) => changeQty(id, 1)} onRemove={(id) => changeQty(id, -1)} onClear={putAllBack}
           onBuy={(id, n) => buyIn(dish, id, n)} onRestock={(how) => restock(dish, how)} onToss={(id) => { tossFood(id) }}
           restockCost={restockCostNow}
           onBuyCharcoal={buyCharcoal} onBuyTissues={buyTissues} onBuyReceipts={buyReceipts} onBuyHousehold={buyHousehold} onBuyWashroom={buyWashroom} onClose={() => setFridgeOpen(false)} />
-      )}
+      </Suspense>)}
       {/* (the fold tab only for the open shop's menu: researching, the fridge button opens and shuts the panel) */}
       {ai && (
         <button type="button" className="menu-fold" onClick={() => setMenuFolded((f) => !f)} disabled={!!(owner !== null && !opened[dish.id])}
@@ -3362,8 +3360,8 @@ export default function App() {
       </button>
       <Bgm />
       {bust && <ClosedDown lang={lang} day={bust.day} savings={bust.savings} takings={ledger.revenue} spent={CAPITAL + ledger.revenue - bust.savings} onRestart={startOver} />}
-      {daySum && <DaySummary s={daySum.s} day={daySum.day} hours={[daySum.from, daySum.to]} goal={daySum.goal} goalMade={daySum.made} streak={daySum.streak} broke={daySum.broke} lang={lang} onClose={dayDone}
-        nameOf={(key) => { const e = Object.values(menuByRef.current).flat().find((x) => x.key === key); return e ? nameIn(lang, e) : key }} />}
+      {daySum && <Suspense fallback={null}><DaySummary s={daySum.s} day={daySum.day} hours={[daySum.from, daySum.to]} goal={daySum.goal} goalMade={daySum.made} streak={daySum.streak} broke={daySum.broke} lang={lang} onClose={dayDone}
+        nameOf={(key) => { const e = Object.values(menuByRef.current).flat().find((x) => x.key === key); return e ? nameIn(lang, e) : key }} /></Suspense>}
       <HoverTip hidden={editOn} />
       {guide && guideShop && !editOn && !flatGrill && (
         <FirstDayGuideM lang={lang} takings={ledger.revenue} shop={guideShop} onSkipTime={guideEv.onSkipTime} onDone={guideDone} />
