@@ -264,6 +264,8 @@ function ladleAt(W: FillAt, cup: THREE.Vector3, lift: number, tip: number, back 
 /** a bowl of rice filled at the cooker, at a time `t` through RICE_BEATS (item 206): the lid lifted off by its knob and held back, a bowl
  * taken up from the shelf under the counter into the left hand, the paddle off its hook, two scoops lifted out and tipped into the bowl, the
  * heap patted round, the paddle hung back, the lid down on */
+/** (item 1035) how far before where a bowl's set down (toward the one filling) the hand comes up with it from the shelf, before it goes in */
+const RIM_FRONT = 0.12
 export function riceFillPose(W: FillAt, t: number): FillPose {
   const { beat, k, n } = beatAt(RICE_BEATS, t)
   const C = W.top, f = W.face, r = W.right
@@ -301,8 +303,10 @@ export function riceFillPose(W: FillAt, t: number): FillPose {
     }
     case 'bowl':
       right = at(W.r * 0.7, -W.r - 0.06, 0).setY(W.low + 0.1)
-      // (down to the shelf under the counter for one, up and set down on the counter before the cooker)
-      left = keyed(k, [[0, restL], [0.4, shelf], [0.85, rim], [1, rim]])
+      // (down to the shelf under the counter for one, up and set down on the counter before the cooker: up in front of where it's set first,
+      // over the counter's top, then in to it (item 1035, the Tester window's 889: from the shelf straight to it, the left hand went 23 cm
+      // through the cooker's side))
+      left = keyed(k, [[0, restL], [0.4, shelf], [0.62, rim.clone().addScaledVector(f, -RIM_FRONT).setY(W.low + 0.06)], [0.85, rim], [1, rim]])
       bowl = k < 0.4 ? null : k < 0.85 ? left.clone().addScaledVector(UP, -0.05).addScaledVector(r, 0.05) : B.clone()
       break
     case 'paddle':
@@ -401,7 +405,8 @@ export function soupFillPose(W: FillAt, t: number): FillPose {
   const inSoup = mouth.clone().setY(Math.max((W.floor ?? Q.y - 0.15) + 0.016, Q.y + surf - CUP_H * 0.9)), overBowl = B.clone().addScaledVector(UP, 0.085)
   switch (beat) {
     case 'bowl':
-      left = keyed(k, [[0, restL], [0.4, shelf], [0.85, rim], [1, rim]])
+      // (up in front of where it's set, over the counter's top, then in to it: round the pot, item 1035)
+      left = keyed(k, [[0, restL], [0.4, shelf], [0.62, rim.clone().addScaledVector(f, -RIM_FRONT).setY(W.low + 0.06)], [0.85, rim], [1, rim]])
       bowl = k < 0.4 ? null : k < 0.85 ? left.clone().addScaledVector(UP, -0.05).addScaledVector(r, 0.05) : B.clone()
       break
     case 'ladle':

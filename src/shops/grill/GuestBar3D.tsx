@@ -191,6 +191,8 @@ const SK_LEAVE_S = 0.4, SK_SCRUB = { t: 0 }
 const BOWL_CARRY = { left: new THREE.Vector3(), right: new THREE.Vector3() }, BOWL_CARRY_ON = { v: false }, BOWL_GRIP = 0.03
 const SACK_PL_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3() }, SACK_PL_ON = { v: false }, SACK_REACH_T = 0.45, SACK_STEP_OFF = 0.07
 const SACK_BOX = new THREE.Box3(), SACK_C = new THREE.Vector3(), SACK_P = new THREE.Vector3(), SACK_DIR = new THREE.Vector3(), SACK_ACR = new THREE.Vector3()
+/** (item 1035) how long the rice's bowl takes to go down into the sink's basin and up out of it as it's washed (his seconds) */
+const WASH_DIP_S = 0.35
 /** (dev, item 670) how many of the kitchen's ways had no way round what's there, even squeezed past it, and went through the least of it */
 const KITCHEN_THROUGH = { n: 0 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __kitchenThrough: KITCHEN_THROUGH })
@@ -4719,7 +4721,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             SACK_DIR.normalize()
             SACK_ACR.set(-SACK_DIR.z, 0, SACK_DIR.x)
             const half = Math.min(SACK_BOX.max.x - SACK_BOX.min.x, SACK_BOX.max.z - SACK_BOX.min.z) / 2
-            SACK_C.addScaledVector(SACK_DIR, -half * 0.3).setY(SACK_BOX.max.y - half * 0.35)
+            // (off the top of the pile, not down among it: 16 cm in, his hand was in the sack's own side)
+            SACK_C.addScaledVector(SACK_DIR, -half * 0.3).setY(SACK_BOX.max.y - half * 0.12)
             SACK_PL_HANDS.left.copy(SACK_C).addScaledVector(SACK_ACR, -half * 0.35)
             SACK_PL_HANDS.right.copy(SACK_C).addScaledVector(SACK_ACR, half * 0.35)
             SACK_PL_ON.v = true
@@ -4778,6 +4781,25 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const k = pl.phase === 'load' ? Math.min(1, pl.t / 0.6) : pl.phase === 'scoopRaw' ? Math.min(1, pl.t / SCOOP_S) : 0
           const over = pl.phase === 'scoopRaw' ? inBar('RiceSackOpenSet', hands).setY(hands.y - 0.1) : kamaTop()
           pb.position.lerpVectors(hands, over, Math.sin(Math.PI * k) * 0.6)
+          // (item 1035, the Tester window's 889: at the sink washed down in its basin, swirled under the tap, not held at the carry's height before
+          // him there, under the sink's top, his hands 33 cm into its cabinet; carried up to it and from it with its foot just over the top, as
+          // the skewers are (the last LIFT_UP of the way there, the first LIFT_HOLD and LIFT_DOWN of the way from it); the bowl's origin its foot)
+          if (pl.phase === 'toSink' || pl.phase === 'wash' || pl.phase === 'toKama') {
+            const top = sinkTopBar()
+            if (Number.isFinite(top)) {
+              const clear = top + LIFT_CLEAR
+              if (pl.phase === 'wash') {
+                const basin = inBar('SinkBasinFloor', pb.position)
+                const e0 = Math.min(1, pl.t / WASH_DIP_S, Math.max(0, WASH_S - pl.t) / WASH_DIP_S), e = e0 * e0 * (3 - 2 * e0)
+                const lifted = pb.position.clone().setY(Math.max(pb.position.y, clear))
+                pb.position.copy(lifted).lerp(basin.setY(basin.y + 0.01).add(new THREE.Vector3(Math.sin(pl.t * 9) * 0.02, 0, Math.cos(pl.t * 9) * 0.02)), e)
+              } else {
+                const d = Math.min(pl.len, pl.t * SERVER_SPEED)
+                const k2 = pl.phase === 'toSink' ? (LIFT_UP - (pl.len - d - LIFT_END)) / LIFT_UP : (LIFT_DOWN - (d - LIFT_HOLD)) / LIFT_DOWN
+                if (k2 > 0) { const c = Math.min(1, k2), sm = c * c * (3 - 2 * c); pb.position.y += sm * Math.max(0, clear - pb.position.y) }
+              }
+            }
+          }
           pb.rotation.z = pl.phase === 'load' ? Math.sin(Math.PI * k) * 1.1 : 0
           const rice = pb.getObjectByName('bowl-rice')
           if (rice) rice.scale.setScalar(pl.phase === 'load' ? Math.max(0.01, 1 - k) : pl.phase === 'scoopRaw' ? Math.max(0.01, k) : 1)
