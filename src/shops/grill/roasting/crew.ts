@@ -244,11 +244,15 @@ function floorPieces(scene: THREE.Object3D, frame: THREE.Object3D) {
   return out
 }
 const FLOOR_PIECES = new Set(['produce', 'vegbasket', 'vegcrate', 'vegcrate2'])
-/** how far a place on the floor (`frame`) is from the nearest of those points */
+/** how far a place on the floor (`frame`) is from the nearest of those points (item 804: by the squares, one root at the end: Math.hypot for
+ * each of some thousands of points made garbage and a long frame each time he set off, tests/e2e/alloc.mjs) */
 function floorGap(p: THREE.Vector3, pts: number[]) {
   let d = Infinity
-  for (let i = 0; i < pts.length; i += 2) d = Math.min(d, Math.hypot(pts[i] - p.x, pts[i + 1] - p.z))
-  return d
+  for (let i = 0; i < pts.length; i += 2) {
+    const dx = pts[i] - p.x, dz = pts[i + 1] - p.z, q = dx * dx + dz * dz
+    if (q < d) d = q
+  }
+  return Math.sqrt(d)
 }
 /** the sack's mouth he reaches into and the way across it (Roasting's frame; set as he sets off, read by his walk while he takes it out),
  * how far apart his hands go in it, and his hands there (the world: StaffFigure's handsAt) */
@@ -307,18 +311,19 @@ function sackSpot(scene: THREE.Object3D, frame: THREE.Object3D, home: THREE.Vect
   const inv = frame.matrixWorld.clone().invert(), v = new THREE.Vector3()
   /** a piece's middle on the floor, its round and its rim's height (this frame), from its points */
   const measure = (g: THREE.Object3D, c: THREE.Vector3) => {
-    let r = 0, top = -Infinity
+    let r2 = 0, top = -Infinity
     g.updateWorldMatrix(true, true)
     g.traverse((m) => {
       const pos = (m as THREE.Mesh).isMesh ? (m as THREE.Mesh).geometry.attributes.position : null
       if (!pos) return
       for (let k = 0; k < pos.count; k += 3) {
         v.fromBufferAttribute(pos, k).applyMatrix4(m.matrixWorld).applyMatrix4(inv)
-        r = Math.max(r, Math.hypot(v.x - c.x, v.z - c.z))
+        const dx = v.x - c.x, dz = v.z - c.z, q = dx * dx + dz * dz
+        if (q > r2) r2 = q
         top = Math.max(top, v.y)
       }
     })
-    return { c, r, top }
+    return { c, r: Math.sqrt(r2), top }
   }
   let best: { c: THREE.Vector3; r: number; top: number; d: number } | null = null
   for (let i = 0; i < 3; i++) {
@@ -349,7 +354,11 @@ function sackSpot(scene: THREE.Object3D, frame: THREE.Object3D, home: THREE.Vect
   // (straight off it toward his place, or turned round it a little either way till he's clear of the rest beside it (its own points left
   // out: he's its round off it); none clear, the clearest)
   const all = floorPieces(scene, frame), floor: number[] = []
-  for (let i = 0; i < all.length; i += 2) if (Math.hypot(all[i] - from.c.x, all[i + 1] - from.c.z) > from.r + 0.02) floor.push(all[i], all[i + 1])
+  const keep2 = (from.r + 0.02) ** 2
+  for (let i = 0; i < all.length; i += 2) {
+    const dx = all[i] - from.c.x, dz = all[i + 1] - from.c.z
+    if (dx * dx + dz * dz > keep2) floor.push(all[i], all[i + 1])
+  }
   const at = (a: number) => from.c.clone().addScaledVector(out.clone().applyAxisAngle(UP_AXIS, a), from.r + SACK_STAND)
   const turns = [0, 0.26, -0.26, 0.52, -0.52, 0.79, -0.79], gaps = turns.map((a) => floorGap(at(a), floor))
   const clear = gaps.findIndex((g) => g >= SACK_STAND - 0.005)
