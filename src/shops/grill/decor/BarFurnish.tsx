@@ -136,6 +136,9 @@ export function DoorBambooModel() {
 const SWAY_SOIL = 0.27, SWAY_H = 2.3, SWAY_AMP = 0.045, SWAY_FLUTTER = 0.006, SWAY_BANDS = 16
 const SWAY_DX = 0.3 / Math.hypot(0.3, 0.95), SWAY_DZ = 0.95 / Math.hypot(0.3, 0.95)
 type SwayPart = { geo: THREE.BufferGeometry; attr: THREE.BufferAttribute; base: Float32Array; k: Float32Array; band: Uint8Array; ph: Float32Array | null }
+/** (only while it's in view, or nearly: SWAY_NEAR more round it in its own units, for its shadow on the ground beside it) */
+const SWAY_NEAR = 1.0
+const SWAY_FRUSTUM = new THREE.Frustum(), SWAY_PROJ = new THREE.Matrix4(), SWAY_SPHERE = new THREE.Sphere()
 export function DoorBambooSway() {
   const gltf = useGLTF(DOOR_BAMBOO_URL) as unknown as { scene: THREE.Group }
   const sway = useMemo(() => {
@@ -176,12 +179,22 @@ export function DoorBambooSway() {
       if (geo.boundingSphere) geo.boundingSphere.radius += SWAY_AMP * 2
       parts.push({ geo, attr, base, k, band, ph })
     }
-    return { o, parts }
+    // (all of it in one sphere, in its own frame (its parts' points are), for the test whether it's in view)
+    const box = new THREE.Box3()
+    for (const p of parts) { p.geo.computeBoundingBox(); if (p.geo.boundingBox) box.union(p.geo.boundingBox) }
+    const sphere = box.getBoundingSphere(new THREE.Sphere())
+    sphere.radius += SWAY_AMP * 2 + SWAY_NEAR
+    return { o, parts, sphere }
   }, [gltf])
   // (its points' own copies, let go as it goes)
   useEffect(() => () => { for (const p of sway.parts) p.geo.dispose() }, [sway])
   const wind = useMemo(() => new Float32Array(SWAY_BANDS), [])
-  useFrame(({ clock }) => {
+  useFrame(({ clock, camera }) => {
+    // (not while it's out of view: its points left as they were, and none sent to the card again (0.12 ms a frame and its buffers sent,
+    // looked at or not); back in view, at once where the time has it (the sway's the time's, not the last frame's))
+    SWAY_PROJ.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+    SWAY_FRUSTUM.setFromProjectionMatrix(SWAY_PROJ)
+    if (!SWAY_FRUSTUM.intersectsSphere(SWAY_SPHERE.copy(sway.sphere).applyMatrix4(sway.o.matrixWorld))) return
     const t = clock.elapsedTime
     for (let b = 0; b < SWAY_BANDS; b++) wind[b] = norenBreeze(t, b * 0.22) * SWAY_AMP
     for (const p of sway.parts) {
