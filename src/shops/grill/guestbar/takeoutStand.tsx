@@ -229,6 +229,15 @@ export function TakeoutBag() {
     </group>
   )
 }
+/**
+ * (item 1061, the owner's 「模型爆掉」 over a red box standing at the shop's lattice door at night, its rider gone in: the box as made
+ * (blender/deliverybag.py, 0.46 by 0.44 by 0.30 of the figure, 0.76 m wide on a rider) hung 0.42 behind them, a hand's breadth off their
+ * back, and waiting in the genkan with their back to the door (0.53 m in from its line) its back half out through the shut lattice, the
+ * rider out of sight behind it) the box made a real one's size against their back (BOX_K: 0.52 m wide), its front 1 cm off it: waiting
+ * there now, its back 13 cm inside the door's line. (Set down on the floor beside them as they waited, it went the door's way: they stand
+ * turned there, their right to the door, and it was 4 cm from its line, half out again)
+ */
+const BOX_K = 0.68, BOX_BACK = new THREE.Vector3(0, 0.42, -0.24)
 /** (beside the figure, not in it: faded here with them) */
 // (item 374: drawn again only as its own props change: it was with every redraw of the bar, 6.8 times a second with riders in)
 export const RiderGear = memo(function RiderGear({ id, size, fade }: { id: number; size: number; fade: () => number }) {
@@ -245,7 +254,7 @@ export const RiderGear = memo(function RiderGear({ id, size, fade }: { id: numbe
       {/* (the insulated box of a delivery on their back, worn as a backpack (the owner's, 2026-11-12: a strange brown bag floating behind
           them): its two straps over the shoulders and down the chest; the box itself the platform's, its mark facing away behind them
           (useRiderBag)) */}
-      <group position={[0, 0.36, -0.42]} rotation-y={Math.PI}><primitive object={bag.root} /></group>
+      <group position={BOX_BACK} rotation-y={Math.PI}><group scale={BOX_K}><primitive object={bag.root} /></group></group>
       {[-1, 1].map((sd) => (
         <group key={sd}>
           <mesh position={[sd * 0.11, 0.56, -0.1]} rotation-x={-0.25} material={m.strap}><boxGeometry args={[0.05, 0.02, 0.36]} /></mesh>
