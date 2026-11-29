@@ -25,6 +25,9 @@ import { LABEL_STYLE, LABEL_Z } from './labels'
 /** a stool pulled out and pushed in (the bar's frame): where its customer stops behind it, how far it's pulled out, how far they push it back
  * getting up; how long pulling it out, stepping onto it, sliding in (or home) take, and when, getting up, they push it home before they go */
 export const STOOL_STAND = 0.42, STOOL_OUT = 0.25, STOOL_LEAVE = 0.22
+/** (item 858) a stool's seat's top (the bar's units, as the stools stand: tests/e2e/_stool858.mjs), and how near its middle a server's tray
+ * (its middle, before them) comes before it's held up over it (the seat 0.166 round, the tray 0.1, a hair), eased up over STOOL_TRAY_EASE */
+export const STOOL_TOP = 0.438, STOOL_TRAY_NEAR = 0.29, STOOL_TRAY_EASE = 0.12
 /**
  * Where each stool's seat and each place on the waiting bench are as they've been moved by hand (edit mode): a marker hung in each, where it
  * was laid out (the owner's, 2026-11-10: a seat goes with its chair; moved, its customer sat where it had been). A customer near their own
