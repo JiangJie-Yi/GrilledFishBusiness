@@ -15,7 +15,7 @@ import { TAKEOUT_STAND } from '@/shops/grill/bar'
 import { SHOP, clockIn, idleTick, paceOfStaff } from '@/game/world/shopState'
 import { aisleCornerOf, aisleOf, FIGURES, STAFF_DOOR_HOLD, CUBBY_KICK, KITCHEN_ROUTE, PLATER_OUT, HELPER_OUT, FETCHER, RICE, genkanY, ONIGIRI_TRAY, staffWayOut, doorOutOf, alongPath, pathLength, KITCHEN_FOLK, BAR_GATES, gateOf, GRILL_COUNTERS, GRILL_SCALE } from '@/shops/grill/bar'
 import { CHEF_SCALE, fromBar, toBar, floorAt } from './kitchen'
-import { CHEF_TRIP, prepOf, takeOf, storeSpot, SACK_MOUTH, SACK_ACROSS, SACK_HAND_GAP, SACK_LEAN, SACK_HANDS, SACK_LIFT_AT, SACK_CLEAR_WALK, ARRIVE_TURN, sackLift, chefWay, SIT_S, SIT_HOP } from './crew'
+import { CHEF_TRIP, prepOf, takeOf, storeSpot, SACK_MOUTH, SACK_ACROSS, SACK_HAND_GAP, SACK_BEND, SACK_HANDS, SACK_LIFT_AT, SACK_CLEAR_WALK, ARRIVE_TURN, sackLift, chefWay, SIT_S, SIT_HOP } from './crew'
 
 /** (item 1024) how long the cashier stays on at the till for those still to pay after the others set off home (the game's minutes) */
 const TILL_STAY = 25
@@ -115,7 +115,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, childre
       // them, his hands coming up together to carry them (from half way: carry); he stood upright a metre off and took them from the air)
       if (T.store === 'sacks' && o.parent) {
         const k = Math.min(1, T.t / TAKE_S)
-        o.userData.lean = SACK_LEAN * Math.sin(k * Math.PI)
+        o.userData.lean = SACK_BEND.v * Math.sin(k * Math.PI)
         if (k < SACK_LIFT_AT) {
           SACK_HANDS.left.copy(SACK_MOUTH).addScaledVector(SACK_ACROSS, SACK_HAND_GAP)
           SACK_HANDS.right.copy(SACK_MOUTH).addScaledVector(SACK_ACROSS, -SACK_HAND_GAP)

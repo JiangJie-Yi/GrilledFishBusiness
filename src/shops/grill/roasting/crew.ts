@@ -183,7 +183,7 @@ export function storeSpot(store: Store, scene: THREE.Object3D, frame: THREE.Obje
     let spot = face.clone().addScaledVector(LAY, 0.95)
     for (const [d, a] of CUBBY_STANDS) {
       const q = face.clone().addScaledVector(LAY, d).addScaledVector(ALONG, a)
-      if (floorGap(q, floor) >= SACK_STAND) { spot = q; break }
+      if (floorGap(q, floor) >= CUBBY_ROUND) { spot = q; break }
     }
     return { spot: spot.setY(floorAt(spot)), face }
   }
@@ -210,9 +210,16 @@ export function storeSpot(store: Store, scene: THREE.Object3D, frame: THREE.Obje
   const spot = clearOfTable(face.clone().addScaledVector(d, out + 0.45), frame, scene)
   return { spot: spot.setY(floorAt(spot)), face }
 }
-/** how far (Roasting's frame) the second cook's middle stands off a sack's side to reach into it, bent over its mouth: his body's own
- * round (his blob shadow's, 0.17) and a little more; and clear of anything else on the floor by as much */
-const SACK_STAND = 0.21
+/** how far (Roasting's frame, the world's metres) the second cook's middle stands off the widest round of what he takes out of (a sack, the
+ * vegetables' basket), and off anything else on the floor round it (item 1036, the Tester window's 889 and 894): his round body 0.43 out
+ * before him and 0.46 to his sides at 0.2 to 0.5 up, his chin 0.41 out at 1.15 up (`_sack1036.mjs`, upright); the sacks 0.27 to 0.29
+ * round there, 0.33 to 0.35 at their rims, 0.87 to 1.02 up. 0.21 off the nearest sack (his blob shadow's round and a little more), as it
+ * was, he stood 13 to 15 cm in the onions' sack, the more turned to the basket beside it; from here his body clears a sack by 3 cm, and
+ * bent over it his chin's outside its rim */
+const SACK_STAND = 0.47
+/** (item 516) how far clear of what stands on the floor there he stands before the fridge under the cook table (his round as it was put
+ * then: item 1036 left it, his trips to it touching nothing (`_sack1036.mjs`)) */
+const CUBBY_ROUND = 0.21
 /** where he can stand before the fridge under the cook table, in the order tried: how far out from its front, and along it (Roasting's
  * frame): out of its doors' swing first, then nearer, then to either side */
 const CUBBY_STANDS: [number, number][] = [[0.95, 0], [0.85, 0], [0.75, 0], [0.68, 0], [0.75, 0.2], [0.75, -0.2], [0.68, 0.35], [0.68, -0.35]]
@@ -250,6 +257,19 @@ export const SACK_ACROSS = new THREE.Vector3()
 export const SACK_HAND_GAP = 0.075
 /** how far he bends over it at the deepest (half way through taking them out) */
 export const SACK_LEAN = 0.5
+/** (item 1036) his face's front as he stands (Roasting's frame: how far up from his feet, how far out before him), and how far over the top
+ * of what he's bent over it keeps: bent at the waist (StaffFigure's LEAN_WAIST) his head goes forward and down, and bent SACK_LEAN over the
+ * tall sack (the sweet potatoes', its rim 1.02 up) his face would be 11 cm down in its mouth */
+const FACE_UP = 1.28, FACE_OUT = 0.5, FACE_OVER = 0.03
+/** how far he bends over what he's taking out of this time (set as he sets off for it: SACK_LEAN, or as far as keeps his face over it) */
+export const SACK_BEND = { v: SACK_LEAN }
+/** how far he can bend with his face kept over a top `top` up from his feet: FACE_UP cos a - FACE_OUT sin a over it (the lean turns him
+ * about his feet and draws him back level, so his face goes down as it goes out) */
+function bendOver(top: number) {
+  const r = Math.hypot(FACE_UP, FACE_OUT), c = (top + FACE_OVER) / r
+  if (c >= 1) return 0
+  return Math.max(0, Math.min(SACK_LEAN, Math.acos(Math.max(-1, c)) - Math.atan2(FACE_OUT, FACE_UP)))
+}
 export const SACK_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3() }
 /** what he's taken out lifted up out of the sack (item 516): from this far through taking them out his hands come up over its rim and in
  * close before his chest (how far before him and how far over the mouth), and so they stay till he's walked this far away from it; held
@@ -275,10 +295,10 @@ export function sackLift(o: THREE.Object3D) {
 /** what he takes out of a sack (the rest that keeps at room temperature is in the vegetables' basket and crates beside them) */
 const IN_SACKS = new Set(['Potato', 'SweetPotato', 'Onion'])
 /**
- * Where he stands to take what keeps at room temperature out (item 516): by the open sack nearest his place (KitchenStores' produce-sack-0..2,
- * an emptied one left out), his middle SACK_STAND off its side toward him, and from there he bends into that sack for the potatoes' kind
- * (IN_SACKS) or into the vegetables' basket at his other hand for the rest (Decor's vegbasket), facing it, his hands into its mouth
- * (SACK_MOUTH). Off the whole row's box toward him he stood by the board a metre and more from any of them and took them out of the air;
+ * Where he stands to take what keeps at room temperature out (item 516): for the potatoes' kind (IN_SACKS) by the open sack nearest his
+ * place (KitchenStores' produce-sack-0..2, an emptied one left out), for the rest by the vegetables' basket (Decor's vegbasket; item 1036:
+ * by the sack, turned to the basket at his other hand, he stood in the sack), his middle SACK_STAND off its round toward him, facing it,
+ * bent over it (SACK_BEND), his hands into its mouth (SACK_MOUTH). Off the whole row's box toward him he stood by the board a metre and more from any of them and took them out of the air;
  * the sacks at the row's far end and the two crates are walled in by one another (the owner's places, item 524), so it's the near sack and
  * the basket he reaches into, as a cook would.
  */
@@ -309,16 +329,9 @@ function sackSpot(scene: THREE.Object3D, frame: THREE.Object3D, home: THREE.Vect
     if (m.r > 0 && (!best || d < best.d)) best = { ...m, d }
   }
   if (!best) return null
-  const out = new THREE.Vector3(home.x - best.c.x, 0, home.z - best.c.z)
-  if (out.lengthSq() < 1e-6) out.set(1, 0, 0)
-  out.normalize()
-  // (straight off it toward his place, or turned round it a little either way till he's clear of the basket and the rest beside it)
-  const floor = floorPieces(scene, frame), at = (a: number) => best.c.clone().addScaledVector(out.clone().applyAxisAngle(UP_AXIS, a), best.r + SACK_STAND)
-  const turn = [0, 0.26, -0.26, 0.52, -0.52, 0.79, -0.79].find((a) => floorGap(at(a), floor) >= SACK_STAND - 0.005) ?? 0
-  out.applyAxisAngle(UP_AXIS, turn)
-  const spot = clearOfTable(best.c.clone().addScaledVector(out, best.r + SACK_STAND), frame, scene)
-  // (the basket, for what isn't in a sack: its middle (its box's, the handle over it), its rim under the handle's top)
-  let into: { c: THREE.Vector3; r: number; top: number } = best
+  // (the basket, for what isn't in a sack: its middle (its box's, the handle over it), its rim under the handle's top; stood off by its
+  // whole round, bent over by its handle's top)
+  let into: { c: THREE.Vector3; r: number; top: number } = best, from: { c: THREE.Vector3; r: number; top: number } = best
   if (!IN_SACKS.has(food)) {
     const basket = byEdit(scene, 'vegbasket')
     if (basket) {
@@ -327,8 +340,21 @@ function sackSpot(scene: THREE.Object3D, frame: THREE.Object3D, home: THREE.Vect
       const m = measure(basket, c.setY(0))
       const lo = new THREE.Vector3(0, wb.min.y, 0).applyMatrix4(inv).y
       into = { c: m.c, r: m.r * 0.8, top: lo + (m.top - lo) * 0.62 }
+      from = m
     }
   }
+  const out = new THREE.Vector3(home.x - from.c.x, 0, home.z - from.c.z)
+  if (out.lengthSq() < 1e-6) out.set(1, 0, 0)
+  out.normalize()
+  // (straight off it toward his place, or turned round it a little either way till he's clear of the rest beside it (its own points left
+  // out: he's its round off it); none clear, the clearest)
+  const all = floorPieces(scene, frame), floor: number[] = []
+  for (let i = 0; i < all.length; i += 2) if (Math.hypot(all[i] - from.c.x, all[i + 1] - from.c.z) > from.r + 0.02) floor.push(all[i], all[i + 1])
+  const at = (a: number) => from.c.clone().addScaledVector(out.clone().applyAxisAngle(UP_AXIS, a), from.r + SACK_STAND)
+  const turns = [0, 0.26, -0.26, 0.52, -0.52, 0.79, -0.79], gaps = turns.map((a) => floorGap(at(a), floor))
+  const clear = gaps.findIndex((g) => g >= SACK_STAND - 0.005)
+  out.applyAxisAngle(UP_AXIS, turns[clear >= 0 ? clear : gaps.indexOf(Math.max(...gaps))])
+  const spot = clearOfTable(from.c.clone().addScaledVector(out, from.r + SACK_STAND), frame, scene)
   // (his hands into its mouth a hand's breadth in from the rim on his side, a little under it, where the top of what's in it is; across it,
   // the way his shoulders go)
   const toMe = new THREE.Vector3(spot.x - into.c.x, 0, spot.z - into.c.z)
@@ -336,7 +362,9 @@ function sackSpot(scene: THREE.Object3D, frame: THREE.Object3D, home: THREE.Vect
   toMe.normalize()
   SACK_MOUTH.copy(into.c).addScaledVector(toMe, into.r * 0.35).setY(into.top - 0.05)
   SACK_ACROSS.set(-toMe.z, 0, toMe.x)
-  return { spot: spot.setY(floorAt(spot)), face: into.c.clone().setY(spot.y) }
+  spot.setY(floorAt(spot))
+  SACK_BEND.v = bendOver(from.top - spot.y)
+  return { spot, face: into.c.clone().setY(spot.y) }
 }
 /** the warming counter's front (Decor's Warmer: its own +z the kitchen's side) across from a piece on it, a step out (the chef's frame); null
  * if it's not on it */
