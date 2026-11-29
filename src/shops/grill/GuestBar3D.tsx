@@ -184,6 +184,13 @@ const SK_WASH_DOWN = 0.02, SK_AT = new THREE.Vector3()
 const SK_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3() }, SK_HANDS_ON = { v: false }, SK_SIDE = new THREE.Vector3(), SK_GRIP = 0.06
 /** (item 1032) how long into his way from the sink the scrub's held where it last was (his seconds), and where that was */
 const SK_LEAVE_S = 0.4, SK_SCRUB = { t: 0 }
+/** (item 1035) the third cook's hands under the bowls he carries from the cooker and the pot to the counter (the world's), whether they're set
+ * this frame, and how far apart under one bowl (the bar's units); his hands down in the binchotan sack's mouth as he lifts an armful (the
+ * world's), till how far into it (his seconds), how much further off it he stands than its reach (the bar's units: his body's foot 10 cm
+ * into it as he bent), and the frame's scratch */
+const BOWL_CARRY = { left: new THREE.Vector3(), right: new THREE.Vector3() }, BOWL_CARRY_ON = { v: false }, BOWL_GRIP = 0.03
+const SACK_PL_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3() }, SACK_PL_ON = { v: false }, SACK_REACH_T = 0.45, SACK_STEP_OFF = 0.07
+const SACK_BOX = new THREE.Box3(), SACK_C = new THREE.Vector3(), SACK_P = new THREE.Vector3(), SACK_DIR = new THREE.Vector3(), SACK_ACR = new THREE.Vector3()
 /** (dev, item 670) how many of the kitchen's ways had no way round what's there, even squeezed past it, and went through the least of it */
 const KITCHEN_THROUGH = { n: 0 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __kitchenThrough: KITCHEN_THROUGH })
@@ -4107,6 +4114,16 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const [a, l] = reachSpot(flat(coalSackAt()), flat(pl.pos), { x0: k.along[0], z0: k.lay[0], x1: k.along[1], z1: k.lay[1] }, blocks)
         return c0.at.clone().addScaledVector(c0.along, a).addScaledVector(c0.lay, l).setY(0)
       }
+      /** (item 1035, the Tester window's 889) where he stands to lift an armful out: the sack's reach (sackReach) SACK_STEP_OFF further off
+       * it, so his round body's foot stays clear of the sack as he bends into it (at the reach, PASS_ROOM off its side, it went 10 cm in);
+       * the reach itself if that's on another thing's room */
+      const sackStand = () => {
+        const at = sackReach(), c = coalSackAt().setY(0)
+        const out = at.clone().sub(c).setY(0)
+        if (out.lengthSq() < 1e-8) return at
+        const p = at.clone().addScaledVector(out.normalize(), SACK_STEP_OFF), q = flat(p)
+        return kitchenBlocks().some((b) => q[0] > b.x0 && q[0] < b.x1 && q[1] > b.z0 && q[1] < b.z1) ? at : p
+      }
       /** turned to face something where they stand, quickly but not at once, for `dur` seconds; then on */
       const turnTo = (v: THREE.Vector3, dur: number, then: () => void) => {
         pl.yawTo = Math.atan2(v.x - pl.pos.x, v.z - pl.pos.z)
@@ -4238,7 +4255,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
               // (in his bay the crate's at his right hand: turned to it, a handful taken, turned back and tipped in, none of it walked (the
               // owner's); with too little in it for a handful, first out to the sack on the floor for an armful to fill it)
               if (CRATE.left >= COAL_PER_ADD.max || SUPPLIES.coal() < 1) { pl.path = []; pl.len = 0; pl.phase = 'turnCrate' }
-              else setOff(sackReach(), 'toCoalSack')
+              else setOff(sackStand(), 'toCoalSack')
               // (called out: the fire wanting coal (item 324))
               if (plater) crewCall(lang, 'coal', plater.id)
             } else { const near = dipFrom(); if (near) stepTo(near, 'toBucket'); else setOff(reachOf(bucketAt()), 'toBucket') }
@@ -4686,7 +4703,28 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             : pl.phase === 'stir' && STIR_HANDS_ON.v ? STIR_HANDS : pl.phase === 'grate' && GRATE_ON.v ? GRATE_HANDS
               : pl.phase === 'cookStation' && COOK_HANDS_ON.v ? COOK_HANDS
                 : WASH_BOWL_ON.v && RICE_WASH_PHASES.has(pl.phase) ? WASH_BOWL_HANDS
-                  : SK_HANDS_ON.v && (pl.phase === 'toSkSink' || pl.phase === 'toHolder') ? SK_HANDS : undefined
+                  : SK_HANDS_ON.v && (pl.phase === 'toSkSink' || pl.phase === 'toHolder') ? SK_HANDS
+                    : SACK_PL_ON.v && pl.phase === 'liftSack' ? SACK_PL_HANDS
+                      : BOWL_CARRY_ON.v && (pl.phase === 'toBowlPass' || pl.phase === 'toSoupBowl' || pl.phase === 'bowlPut') ? BOWL_CARRY : undefined
+        // (item 1035: lifting an armful out of the binchotan sack, both hands down into its mouth a hand's breadth apart, a little in from its
+        // rim on his side, till the armful's up in his arms (the carry): bent into it with his hands hanging, they went in through its side)
+        SACK_PL_ON.v = false
+        if (pl.phase === 'liftSack' && pl.t < SACK_REACH_T) {
+          const sk = markOf('coal-sack')
+          if (sk) {
+            SACK_BOX.setFromObject(sk).getCenter(SACK_C)
+            o.getWorldPosition(SACK_P)
+            SACK_DIR.copy(SACK_C).sub(SACK_P).setY(0)
+            if (SACK_DIR.lengthSq() < 1e-8) SACK_DIR.set(0, 0, 1)
+            SACK_DIR.normalize()
+            SACK_ACR.set(-SACK_DIR.z, 0, SACK_DIR.x)
+            const half = Math.min(SACK_BOX.max.x - SACK_BOX.min.x, SACK_BOX.max.z - SACK_BOX.min.z) / 2
+            SACK_C.addScaledVector(SACK_DIR, -half * 0.3).setY(SACK_BOX.max.y - half * 0.35)
+            SACK_PL_HANDS.left.copy(SACK_C).addScaledVector(SACK_ACR, -half * 0.35)
+            SACK_PL_HANDS.right.copy(SACK_C).addScaledVector(SACK_ACR, half * 0.35)
+            SACK_PL_ON.v = true
+          }
+        }
         // (grating: the right hand with the daikon up and down the grater's length, pressed down on the way out, eased back; the left holding
         // the grater's near end; their places on the grater the world's (item 392))
         GRATE_ON.v = false
@@ -6546,6 +6584,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (filling) pose = j.stage === 'rice' ? riceFillPose(j.W, j.t) : soupFillPose(j.W, j.t)
       }
       BOWL_HANDS_ON.v = !!pose && !!f
+      BOWL_CARRY_ON.v = false
       if (pose && f) { f.localToWorld(BOWL_HANDS.left.copy(pose.left)); f.localToWorld(BOWL_HANDS.right.copy(pose.right)) }
       // (lifting the cooker's lid off and putting it back on: the right hand on its knob where it really is, as it lifts and tips back; on
       // its way there, where the pose has it (item 387: up and over the cooker's front, not through it))
@@ -6564,7 +6603,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const carrying = j.stage === 'toPass' || (j.stage === 'soup' && !pose)
         if (holder && carrying) {
           const fwd = new THREE.Vector3(Math.sin(holder.yaw), 0, Math.cos(holder.yaw)), rt = new THREE.Vector3(-fwd.z, 0, fwd.x)
-          const hands = holder.pos.clone().addScaledVector(fwd, HELD_AT[2] * STAFF_SCALE + 0.02).setY(holder.pos.y + HELD_AT[1] * STAFF_SCALE - 0.03)
+          // (item 1035, the Tester window's 889: the third cook's in close before him as a bowl's held (BOWL_HOLD, the rice washed), not out
+          // where a tray's middle is (HELD_AT): turning from the cooker with them there, his right hand went 9 cm through it)
+          const hands = holder.pos.clone().addScaledVector(fwd, j.by === 'plater' ? BOWL_HOLD : HELD_AT[2] * STAFF_SCALE + 0.02).setY(holder.pos.y + HELD_AT[1] * STAFF_SCALE - 0.03)
           if (j.rice) riceAt = hands.clone().addScaledVector(rt, j.soup && j.stage === 'toPass' ? -0.065 : 0)
           if (j.soup && j.stage === 'toPass') soupAt = hands.clone().addScaledVector(rt, 0.065)
         }
@@ -6573,6 +6614,16 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const k = Math.min(1, platerRun.current.t / BOWL_PUT_S), row = j.row ?? 0
           if (j.rice) riceAt = (riceAt ?? passAt(row, 'rice')).clone().lerp(passAt(row, 'rice'), k * k * (3 - 2 * k))
           if (j.soup) soupAt = (soupAt ?? passAt(row, 'soup')).clone().lerp(passAt(row, 'soup'), k * k * (3 - 2 * k))
+        }
+        // (item 1035: the third cook's hands under what he carries (StaffFigure's carry has them out at a tray's rim): one under each bowl, or
+        // both under one, a little apart; with them as they're set down at the counter)
+        const plPh = platerRun.current.phase
+        if (j.by === 'plater' && f && (riceAt || soupAt) && (plPh === 'toBowlPass' || plPh === 'toSoupBowl' || plPh === 'bowlPut')) {
+          const pr = platerRun.current, fwd = new THREE.Vector3(Math.sin(pr.yaw), 0, Math.cos(pr.yaw)), rt = new THREE.Vector3(-fwd.z, 0, fwd.x)
+          const a = (riceAt ?? soupAt)!, b = (soupAt ?? riceAt)!, one = !(riceAt && soupAt)
+          f.localToWorld(BOWL_CARRY.left.copy(a).addScaledVector(rt, one ? -BOWL_GRIP : 0).setY(a.y - 0.015))
+          f.localToWorld(BOWL_CARRY.right.copy(b).addScaledVector(rt, one ? BOWL_GRIP : 0).setY(b.y - 0.015))
+          BOWL_CARRY_ON.v = true
         }
       }
       // (customers' bowls at the counter, lifted onto a tray, out on it two sets side by side, and down at the place: rice on the customer's
