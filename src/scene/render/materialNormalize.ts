@@ -192,6 +192,43 @@ const DRAW_ALL = typeof location !== 'undefined' && new URLSearchParams(location
     if (event.type === 'added' && !DRAW_ALL && inScene(this)) this.traverse(ownColour)
   } as THREE.Object3D['dispatchEvent']
 }
+/**
+ * (item 804) The instanced meshes drawn whatever the view: each one's copies' sphere (its shape's sphere set by each copy's matrix, all of
+ * them together), kept, and made again as its copies change (its matrices' version: set as they're sent, needsUpdate), its count or its shape
+ * does; out of the camera's view by a hand's width more (MARGIN: what its shader may bend), it isn't drawn
+ */
+const SPHERES = new WeakMap<THREE.InstancedMesh, { ver: number; count: number; geo: THREE.BufferGeometry; s: THREE.Sphere }>()
+/** the never-culled instanced meshes drawn once (the first time each is met, drawn whatever the view: its program made as the page loads) */
+const CULL_MET = new WeakSet<THREE.Object3D>()
+const MARGIN = 0.25
+const CULL_M = new THREE.Matrix4(), CULL_VP = new THREE.Matrix4(), CULL_S = new THREE.Sphere(), CULL_W = new THREE.Sphere()
+/** each camera's view, worked out once a render */
+const VIEWS = new WeakMap<THREE.Camera, { at: number; f: THREE.Frustum }>()
+function copiesSphere(im: THREE.InstancedMesh) {
+  const ver = im.instanceMatrix.version, g = im.geometry
+  let c = SPHERES.get(im)
+  if (c && c.ver === ver && c.count === im.count && c.geo === g) return c.s
+  if (!g.boundingSphere) g.computeBoundingSphere()
+  if (!c) SPHERES.set(im, (c = { ver, count: im.count, geo: g, s: new THREE.Sphere() }))
+  c.ver = ver; c.count = im.count; c.geo = g
+  c.s.makeEmpty()
+  for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, CULL_M); c.s.union(CULL_S.copy(g.boundingSphere!).applyMatrix4(CULL_M)) }
+  return c.s
+}
+function outOfView(im: THREE.InstancedMesh, camera: THREE.Camera, frame: number) {
+  let v = VIEWS.get(camera)
+  if (!v) VIEWS.set(camera, (v = { at: -1, f: new THREE.Frustum() }))
+  if (v.at !== frame) { v.at = frame; v.f.setFromProjectionMatrix(CULL_VP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)) }
+  const s = copiesSphere(im)
+  if (s.isEmpty()) return false
+  CULL_W.copy(s).applyMatrix4(im.matrixWorld)
+  CULL_W.radius += MARGIN
+  return !v.f.intersectsSphere(CULL_W)
+}
+/** (in development: how many draws outOfView has spared, all told: `__culled.n`; `__culled.off = true` draws them all, to set the two pictures
+ * side by side) */
+const CULLED = { n: 0, off: false }
+if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __culled: CULLED })
 /** (in development: how many draws drawsNothing has spared, all told: `__nothingDrawn.n`) */
 const NOTHING = { n: 0 }
 if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __nothingDrawn: NOTHING })
@@ -238,6 +275,14 @@ export function normalizeRenderer(r: THREE.WebGLRenderer) {
     if (scene && !DRAW_ALL && (object as THREE.InstancedMesh).isInstancedMesh && (object as THREE.InstancedMesh).count === 0) {
       if (EMPTY_MET.has(object)) { if (import.meta.env.DEV) NOTHING.n++; return }
       EMPTY_MET.add(object)
+    }
+    // (item 804) and an instanced mesh drawn whatever the view (frustumCulled off: its copies move as they're set, and three's own sphere for
+    // them is made once) left out when all its copies are out of the camera's view (outOfView). In a close view some 40 to 50 of a frame's
+    // draws were such things out of the picture: the coal bed's, the seats' bowls, the shoes, the skewers (tests/e2e/_offscreen804.mjs).
+    // Each drawn once all the same, the first time it's met
+    if (scene && !DRAW_ALL && object.frustumCulled === false && (object as THREE.InstancedMesh).isInstancedMesh) {
+      if (!CULL_MET.has(object)) CULL_MET.add(object)
+      else if (!CULLED.off && outOfView(object as THREE.InstancedMesh, camera, r.info.render.frame)) { if (import.meta.env.DEV) CULLED.n++; return }
     }
     // (a figure bent by bones, or a mesh drawn as instances, casting its shadow: from the next shadow on, with a depth material of its own,
     // one for each kind; drawn with three's own shared one, that switched program between them and everything else it drew (item 374: some
