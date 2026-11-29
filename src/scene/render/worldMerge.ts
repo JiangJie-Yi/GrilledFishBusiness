@@ -34,7 +34,7 @@ const FRESH = {
 // tried, 57 of them stayed hidden for good and the room was drawn unmerged at 1 FPS (the owner's black room looked into, 11-28))
 export const WORLD: typeof FRESH = (import.meta.hot?.data.world as typeof FRESH | undefined) ?? FRESH
 if (import.meta.hot) import.meta.hot.data.world = WORLD
-if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __world: WORLD })
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __world: WORLD, __mergeState: (m: THREE.Object3D) => mergeState(m) })
 /** the loading veil's lifting, told the room's merge (ui/LoadingScreen; WORLD.lifting) */
 export function veilLifting() { WORLD.lifting = true }
 
