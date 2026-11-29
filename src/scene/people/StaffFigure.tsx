@@ -477,7 +477,7 @@ const CREW_FEEL = new Map<string, unknown>()
 const AT_NOW = new THREE.Vector3(), HAND_OUT = new THREE.Vector3(), FAN_OFF = new THREE.Vector3(0, 0.03, 0.02)
 if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __crewFeel: CREW_FEEL })
 export const StaffFigure = memo(StaffFigureImpl)
-function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, face: faceAsked, playing = false, offDuty = false, tray = false }: { id: string; role: Role; look: StaffLook; moving?: boolean
+function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, face: faceAsked, playing = false, offDuty = false, tray = false, asleep = false }: { id: string; role: Role; look: StaffLook; moving?: boolean
   /** a face to make, whatever they're doing (the character viewer's buttons) */
   face?: CrewFace
   /** sat (the cashier on the till's chair): leaning in a little, the hands up on the counter in front, now and then tapping at the keys;
@@ -490,7 +490,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
    * (item 797, the owner's 「下班身上還有餐盤」: a server upstairs at the table still held the shop's round tray out before her) */
   offDuty?: boolean
   /** (item 845) the floor's round tray in their hands as a server's is, whatever their role: the second cook out carrying for the floor */
-  tray?: boolean }) {
+  tray?: boolean
+  /** (item 1043, the owner's 「睡覺時不該這樣顯示」 over one asleep in the dorm named 「下班了・點一下：慰勞或陪伴」) asleep (DormRoom, under their
+   * quilt): named asleep as the pointer's over them, nothing to be done with them (a click opens no popover: they're not woken for it) */
+  asleep?: boolean }) {
   const own = featuresOf(id, who)
   /** (a server's, or one carrying for the floor) the round tray before them */
   const trays = role === 'server' || tray
@@ -545,11 +548,12 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
    * 移過去不該出現這個」)) */
   const staffHint = useMemo(() => () => {
     const l = document.documentElement.lang
+    if (asleep) return l.startsWith('ja') ? 'ぐっすり眠っている' : l.startsWith('en') ? 'Fast asleep' : '睡著了'
     // (item 1026: those walking in to work not taken as off, their hint the working one from the door)
     const off = offDuty || (CREW_BONDS.has(id) && ((!ON_DUTY.in.has(id) && !ON_DUTY.coming.has(id)) || ON_DUTY.out.has(id)))
     if (off) return l.startsWith('ja') ? '退勤後・クリック：ねぎらう・付き合う' : l.startsWith('en') ? 'Off duty · Click: thank them or keep them company' : '下班了・點一下：慰勞或陪伴'
     return l.startsWith('ja') ? 'クリック：褒める・急かす' : l.startsWith('en') ? 'Click: praise or hurry them' : '點一下：稱讚或催促'
-  }, [id, offDuty])
+  }, [id, offDuty, asleep])
   // (their face (setExpression): what they're doing says it; a squash and stretch as it changes, or as they start to say something)
   const faceWas = useRef<{ face: CrewFace; at: number; said: number; saidAt: number; carry: boolean; wipe: boolean }>({ face: 'idle', at: -1e9, said: 0, saidAt: -1e9, carry: false, wipe: false })
   // (a cook fans the fire only now and then: a spell of it, the fan in hand, then put down; each to their own times. Kept by the frame,
@@ -985,8 +989,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   const onHit = useCallback((e: ThreeEvent<PointerEvent>) => {
     if ((e.nativeEvent as PointerEvent).button !== 0) return
     e.stopPropagation()
+    // (asleep: let be, item 1043)
+    if (asleep) return
     window.dispatchEvent(new CustomEvent('jgs-staff', { detail: { id, x: e.nativeEvent.clientX, y: e.nativeEvent.clientY } }))
-  }, [id])
+  }, [id, asleep])
   return (
     <group ref={outer} userData={{ staffRole: role }}>
       {/* (named as the pointer's over them: their role and name; never to be dragged, they keep to their work. Not in the viewer) */}
