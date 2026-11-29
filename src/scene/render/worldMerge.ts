@@ -25,6 +25,9 @@ const FRESH = {
    * next frame, while the veil's still all but opaque over it (its fade is the compositor's and goes on), not a second or so after it's gone
    * (a frame of some 90 ms just as the player starts); one look forced (WorldBatch), then as before */
   lifting: false,
+  /** (item 804) how deep in the renderer's drawing, or in a walk that asks what's drawn by itself, it is just now (asDrawn): only then does a
+   * merged-away mesh read hidden */
+  drawing: 0,
 }
 // (this file's state kept through a hot update of it in dev (import.meta.hot.data), the merge's and the merged-away meshes' (STATE below):
 // made anew, the meshes the old copy had merged away were left hidden by its getter, unknown to the new one's STATE and never given back;
@@ -34,6 +37,32 @@ if (import.meta.hot) import.meta.hot.data.world = WORLD
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __world: WORLD })
 /** the loading veil's lifting, told the room's merge (ui/LoadingScreen; WORLD.lifting) */
 export function veilLifting() { WORLD.lifting = true }
+
+/**
+ * (item 804) `fn` run seeing the merged-away meshes hidden, as the renderer must (the merge draws them): the renderer's own drawing
+ * (watchDrawing) and the walks that ask what's drawn by itself (the merge's own looks, the shadow pacer, the occluder fade, the GPU's idle
+ * release). Anywhere else a merged-away mesh reads as its own code set it. Read as hidden everywhere, what read it back took it for hidden:
+ * a rice sack never hid as the rice ran low (`if (o.visible !== v)`: hidden already), a dish's ink line was put away with its parts merged,
+ * a hidden-looking plate's name never came up under the pointer, a piece standing in the pointer's way let it through, the produce's emptied
+ * sack rolled down again each time it was merged
+ */
+export function asDrawn<T>(fn: () => T): T {
+  WORLD.drawing = (WORLD.drawing || 0) + 1
+  try { return fn() } finally { WORLD.drawing-- }
+}
+/** (item 804) the renderer's drawing seen through asDrawn: its render wrapped, once for each renderer (marked on it, so a hot update of this
+ * file doesn't wrap it again) */
+const WATCHED = Symbol.for('jgs-world-drawing')
+export function watchDrawing(gl: { render: (scene: THREE.Object3D, camera: THREE.Camera) => void }) {
+  const g = gl as typeof gl & { [WATCHED]?: true }
+  if (g[WATCHED]) return
+  g[WATCHED] = true
+  const own = gl.render
+  gl.render = function (this: unknown, scene: THREE.Object3D, camera: THREE.Camera) {
+    WORLD.drawing = (WORLD.drawing || 0) + 1
+    try { own.call(this, scene, camera) } finally { WORLD.drawing-- }
+  }
+}
 
 /** each merged-away mesh's place in the room's merge: the merged mesh, its first vertex there, how many; and its own mesh and the frame it
  * was merged in (its root's: null, the room's own; a wall's), its positions written again from them as it's put back (none kept aside: a copy
@@ -82,9 +111,7 @@ function collapse(s: WorldSpan, on: boolean) {
 /** a merged-away mesh's part in the merge (beside it, not in its userData, which a clone copies as JSON): its span; whether it's drawn by
  * the merge just now (`hidden`: its own drawing hidden), or by itself a moment for the pointer's glow (`lifted`); the `visible` its code set */
 export type MergeState = { span: WorldSpan; hidden: boolean; lifted: boolean; want: boolean
-  /** (item 804) never put back once taken out: its code set it shown while the merge had it hidden (it reads its `visible` back, finds it
-   * hidden, and does something about it: the produce's emptied sack rolled down again each time, moved, and was taken out again, every few
-   * seconds), or it was taken out again soon after it was put back */
+  /** (item 804) never put back once taken out: it was taken out again soon after it was put back (it comes and goes) */
   keepOut: boolean
   /** when it was last put back (performance.now()) */
   backAt: number }
@@ -99,19 +126,19 @@ export const mergedAway = (m: THREE.Object3D) => !!STATE.get(m)?.hidden
 let cloning = 0
 
 /**
- * Taken into the room's merge: hidden, its `visible` its code's to set still (as it reads it back, what it set; set false, it's taken out of
- * the merge for good and hidden as asked: the merge mustn't go on drawing what its code has hidden); cloned, the copy as its code sees it
+ * Taken into the room's merge: hidden to the renderer (and the walks that ask what's drawn by itself: asDrawn), its `visible` its code's to
+ * set and read still (as it reads it back, what it set; set false, it's taken out of the merge for good and hidden as asked: the merge mustn't
+ * go on drawing what its code has hidden); cloned, the copy as its code sees it
  */
 export function mergeAway(m: THREE.Mesh, span: WorldSpan) {
   const st: MergeState = { span, hidden: true, lifted: false, want: true, keepOut: false, backAt: -1e9 }
   STATE.set(m, st)
   Object.defineProperty(m, 'visible', {
     configurable: true,
-    get: () => (st.hidden && !st.lifted && !cloning ? false : st.want),
+    get: () => (st.hidden && !st.lifted && !cloning && WORLD.drawing > 0 ? false : st.want),
     set: (v: boolean) => {
       st.want = v
       if (!v && st.hidden) takeOut(m)
-      else if (v && st.hidden && !st.lifted) st.keepOut = true
     },
   })
   // (its copy (Object3D.copy reads `visible` off it) shown as its code set it, not hidden as the merge has it)

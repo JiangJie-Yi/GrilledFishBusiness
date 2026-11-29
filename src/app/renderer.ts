@@ -1,4 +1,5 @@
 import { normalizeRenderer } from '@/scene/render/materialNormalize'
+import { watchDrawing } from '@/scene/render/worldMerge'
 import * as THREE from 'three'
 import { QUALITY } from '@/scene/render/quality'
 
@@ -23,6 +24,10 @@ export const makeRenderer = ({ canvas }: { canvas: any }) => {
       const r = new THREE.WebGLRenderer({ canvas, alpha: true, stencil: true, ...t })
       r.toneMapping = THREE.NoToneMapping
       normalizeRenderer(r)
+      // (item 804: the room's merged-away meshes hidden to its drawing only (worldMerge's asDrawn); wrapped here, as it's made, under the
+      // loading's frame pacer (firstDraws), which puts back the render it found when it stops: wrapped after it, it was dropped, and every
+      // merged-away mesh was drawn by itself as well as by the merge, 827 draws shut to 1,764)
+      watchDrawing(r)
       return r
     } catch (e) {
       last = e
