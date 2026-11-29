@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
-import { StaticBatch } from '@/scene/render/StaticBatch'
+import { StaticBatch, bakeable, colourVertices, plainShared } from '@/scene/render/StaticBatch'
 import { SIGN_FONT } from '@/scene/props/signFont'
 import { STORE, STORE_STATE, WALL_OUT, FRIDGE_GAP, FRIDGE, handOver, nameOver, WC_ROOM, BACK_TOP } from '@/shops/grill/bar'
 import { EditBlock, Movable } from '@/shops/grill/editor/Movable'
@@ -859,6 +859,29 @@ const WIN_SAYS = { title: '窗', open: '點一下關窗', shut: '點一下開窗
 function StoreWindow({ x, y0, zc }: { x: number; y0: number; zc: number }) {
   const pane = useRef<THREE.Group>(null)
   const inW = WIN_W - 2 * WIN_BAR, inH = WIN_H - 2 * WIN_BAR, paneW = inW / 2 + 0.012
+  // (a pane: its glass and its five bars one geometry, their colours on its points, drawn in the plain colours' shared material. The far
+  // one folded into the frame's batch, the near one (it slides) a mesh of its own: three draws for the window, the sky's plane the third (its
+  // colour goes with the day); seventeen it was, a mesh each)
+  const paneGeo = useMemo(() => {
+    const parts: THREE.BufferGeometry[] = []
+    const up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1)
+    const put = (g: THREE.BufferGeometry, at: [number, number, number], c: THREE.Color, turn = 0) => {
+      const b = bakeable(g, new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromAxisAngle(up, turn), one))
+      colourVertices(b, c)
+      parts.push(b)
+      g.dispose()
+    }
+    put(new THREE.PlaneGeometry(paneW - 0.016, inH - 0.016), [0, 0, 0], WIN_GLASS.color, -Math.PI / 2)
+    for (const sd of [-1, 1]) put(new THREE.BoxGeometry(0.008, 0.012, paneW), [-0.001, sd * (inH / 2 - 0.006), 0], WIN_WOOD.color)
+    for (const sd of [-1, 1]) put(new THREE.BoxGeometry(0.008, inH, 0.012), [-0.001, 0, sd * (paneW / 2 - 0.006)], WIN_WOOD.color)
+    // (a bar across its middle, as such panes have)
+    put(new THREE.BoxGeometry(0.006, 0.008, paneW - 0.02), [-0.0012, 0, 0], WIN_WOOD.color)
+    const g = mergeGeometries(parts)!
+    for (const p of parts) p.dispose()
+    return g
+  }, [inH, paneW])
+  useEffect(() => () => paneGeo.dispose(), [paneGeo])
+  const paneMat = plainShared(WIN_WOOD)
   useFrame((_, dt) => {
     const st = STORE_STATE, step = tick(dt) / WIN_SLIDE_S
     st.winK += Math.max(-step, Math.min(step, (st.win ? 1 : 0) - st.winK))
@@ -881,24 +904,19 @@ function StoreWindow({ x, y0, zc }: { x: number; y0: number; zc: number }) {
     <group>
       {/* (the outside seen through the gap: just off the wall's face, behind the panes) */}
       <mesh position={[x - 0.002, yc, zc]} rotation-y={-Math.PI / 2} material={WIN_OUT} raycast={NO_RAY}><planeGeometry args={[inW, inH]} /></mesh>
-      {/* (its frame: head, sill and its two sides) */}
-      <mesh position={[fx, y0 + WIN_H - WIN_BAR / 2, zc]} material={WIN_WOOD} raycast={NO_RAY}><boxGeometry args={[WIN_DEPTH, WIN_BAR, WIN_W]} /></mesh>
-      <mesh position={[fx - 0.004, y0 + WIN_BAR / 2, zc]} material={WIN_WOOD} raycast={NO_RAY}><boxGeometry args={[WIN_DEPTH + 0.008, WIN_BAR, WIN_W + 0.02]} /></mesh>
-      {[-1, 1].map((sd) => (
-        <mesh key={sd} position={[fx, yc, zc + sd * (WIN_W / 2 - WIN_BAR / 2)]} material={WIN_WOOD} raycast={NO_RAY}><boxGeometry args={[WIN_DEPTH, inH, WIN_BAR]} /></mesh>
-      ))}
-      {/* (the far pane, fixed on the back track; the near one on the front track, slid open over it) */}
-      {[0, 1].map((n) => (
-        <group key={n} ref={n ? pane : undefined} position={[0, 0, 0]}>
-          <group position={[x - (n ? 0.022 : 0.011), yc, zc + (n ? 1 : -1) * (inW / 4 - 0.006)]}>
-            <mesh material={WIN_GLASS} rotation-y={-Math.PI / 2} raycast={NO_RAY}><planeGeometry args={[paneW - 0.016, inH - 0.016]} /></mesh>
-            {[-1, 1].map((sd) => <mesh key={`h${sd}`} position={[-0.001, sd * (inH / 2 - 0.006), 0]} material={WIN_WOOD} raycast={NO_RAY}><boxGeometry args={[0.008, 0.012, paneW]} /></mesh>)}
-            {[-1, 1].map((sd) => <mesh key={`v${sd}`} position={[-0.001, 0, sd * (paneW / 2 - 0.006)]} material={WIN_WOOD} raycast={NO_RAY}><boxGeometry args={[0.008, inH, 0.012]} /></mesh>)}
-            {/* (a bar across its middle, as such panes have) */}
-            <mesh position={[-0.0012, 0, 0]} material={WIN_WOOD} raycast={NO_RAY}><boxGeometry args={[0.006, 0.008, paneW - 0.02]} /></mesh>
-          </group>
-        </group>
-      ))}
+      {/* (its frame: head, sill and its two sides; and the far pane, fixed on the back track: one draw) */}
+      <StaticBatch plain>
+        <mesh position={[fx, y0 + WIN_H - WIN_BAR / 2, zc]} material={WIN_WOOD}><boxGeometry args={[WIN_DEPTH, WIN_BAR, WIN_W]} /></mesh>
+        <mesh position={[fx - 0.004, y0 + WIN_BAR / 2, zc]} material={WIN_WOOD}><boxGeometry args={[WIN_DEPTH + 0.008, WIN_BAR, WIN_W + 0.02]} /></mesh>
+        {[-1, 1].map((sd) => (
+          <mesh key={sd} position={[fx, yc, zc + sd * (WIN_W / 2 - WIN_BAR / 2)]} material={WIN_WOOD}><boxGeometry args={[WIN_DEPTH, inH, WIN_BAR]} /></mesh>
+        ))}
+        {paneMat && <mesh geometry={paneGeo} material={paneMat} position={[x - 0.011, yc, zc - (inW / 4 - 0.006)]} />}
+      </StaticBatch>
+      {/* (the near one on the front track, slid open over it) */}
+      <group ref={pane}>
+        {paneMat && <mesh geometry={paneGeo} material={paneMat} position={[x - 0.022, yc, zc + (inW / 4 - 0.006)]} raycast={NO_RAY} />}
+      </group>
       {/* (pointed at, named; clicked, slid open or shut) */}
       <mesh position={[x - 0.02, yc, zc]} material={STORE_BLOCK_MAT} onClick={click}
         onPointerOver={(e: ThreeEvent<PointerEvent>) => { e.stopPropagation(); if (getEdit().on) return; handOver.onPointerOver(e as never); setTip(says()) }}
