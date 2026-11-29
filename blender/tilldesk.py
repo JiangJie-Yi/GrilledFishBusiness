@@ -460,7 +460,8 @@ pr.append(box("PrinterSwitch", S(0.003, 0.012, 0.008), P(PW / 2 + 0.0012, 0.035,
 # stand however the printer is turned)
 HX, HZ = PW / 2 + 0.018, -PD / 2 + 0.035
 pr.append(tube("PrinterCable", [(0.03, 0.02, -PD / 2), (0.034, 0.012, -PD / 2 - 0.01), (PW / 2 + 0.006, 0.006, -PD / 2 - 0.012),
-                                (HX, 0.004, -PD / 2 + 0.004), (HX, 0.002, HZ - 0.008), (HX, -0.01, HZ)], 0.0028, M["cable"]))
+                                (HX, 0.004, -PD / 2 + 0.004), (HX, 0.002, HZ - 0.008), (HX, -0.01, HZ)], 0.0028, M["cable"], steps=3))
+# (item 860: three steps between its points, 360 triangles before, now 180: a lead behind the printer, its bends still round)
 pr += hole("Printer", HX, HZ)
 nodes.append(node("TillPrinter", pr))
 
@@ -475,29 +476,53 @@ RW, RL = 0.082, 0.19                      # its width and length (front -z to ba
 FZ, BZ = -RL / 2, RL / 2
 # (the shell's side: (z, top height) from the front to the back)
 SIDE = [(FZ, 0.022), (FZ + 0.012, 0.026), (0.0, 0.036), (0.004, 0.037), (0.046, 0.046), (0.054, 0.052), (0.062, 0.062), (0.078, 0.066), (BZ - 0.004, 0.064), (BZ, 0.058)]
+RB = 0.007                                # (the round of its long edges and of its two ends)
+
+
+def _top_at(zz):
+    for (z0, y0), (z1, y1) in zip(SIDE, SIDE[1:]):
+        if z0 <= zz <= z1:
+            return y0 + (y1 - y0) * (zz - z0) / (z1 - z0)
+    return SIDE[-1][1]
+
+
+def _section(zz, inset, rad):
+    """the shell's cross-section at z: from its foot to its top there, its width and height less `inset` all round, its four corners
+    rounded `rad` in two steps (12 points; a corner of no round is its one point three times, merged after)"""
+    y0, y1, x1 = 0.003 + inset, _top_at(zz) - inset, RW / 2 - inset
+    out = []
+    for cx, cy, a0 in ((x1 - rad, y0 + rad, -90), (x1 - rad, y1 - rad, 0), (-x1 + rad, y1 - rad, 90), (-x1 + rad, y0 + rad, 180)):
+        for k in range(3):
+            a = math.radians(a0 + 45 * k)
+            out.append(P(cx + rad * math.cos(a), cy + rad * math.sin(a), zz))
+    return out
+
+
+# (item 860: lofted along its length, a rounded section at each point of its side's line and two more into each end's round (the bevel's
+# two steps): its sides, top and foot in plain strips. Its side was a line of 12 points closed by ladder_fill, which joins each point to the
+# one opposite it across: the side's line isn't convex (it bends up under the screen), so some of those quads folded over themselves and a
+# piece of its left side faced in (scripts/bentflat-audit.mjs: 180 degrees), not drawn from outside; then bevelled, 172 slivers, 62 caps)
+_c45, _s45 = math.cos(math.pi / 4), math.sin(math.pi / 4)
+_zs = [(FZ, RB, 0.0), (FZ + RB * (1 - _c45), RB * (1 - _s45), RB * _s45), (FZ + RB, 0.0, RB)]
+_zs += [(zz, 0.0, RB) for zz, _ in SIDE if FZ + RB < zz < BZ - RB]
+_zs += [(BZ - RB, 0.0, RB), (BZ - RB * (1 - _c45), RB * (1 - _s45), RB * _s45), (BZ, RB, 0.0)]
 bm_ = bmesh.new()
-left, right = [], []
-outline = [(FZ, 0.003)] + SIDE + [(BZ, 0.003)]
-for zz, yy in outline:
-    left.append(bm_.verts.new(P(-RW / 2, yy, zz)))
-    right.append(bm_.verts.new(P(RW / 2, yy, zz)))
-# (its sides closed in ladders of quads across them, not one face each cut into a fan)
-ladder_fill(bm_, left)
-ladder_fill(bm_, list(reversed(right)))
-n_ = len(outline)
-for i in range(n_):
-    j = (i + 1) % n_
-    bm_.faces.new((left[i], left[j], right[j], right[i]))
+_secs = [[bm_.verts.new(v) for v in _section(zz, ins, rad)] for zz, ins, rad in _zs]
+for a_, b_ in zip(_secs, _secs[1:]):
+    for j in range(12):
+        bm_.faces.new((a_[j], a_[(j + 1) % 12], b_[(j + 1) % 12], b_[j]))
+bm_.faces.new(_secs[0][::-1])
+bm_.faces.new(_secs[-1])
+bmesh.ops.remove_doubles(bm_, verts=bm_.verts, dist=1e-7)
+bmesh.ops.dissolve_degenerate(bm_, dist=1e-7, edges=bm_.edges[:])
 bmesh.ops.recalc_face_normals(bm_, faces=bm_.faces)
 me_ = bpy.data.meshes.new("ReaderBody")
 bm_.to_mesh(me_)
 bm_.free()
 shell = bpy.data.objects.new("ReaderBody", me_)
 bpy.context.collection.objects.link(shell)
-finish(shell, "ReaderBody", M["reader"], smooth_shade=False)
-bevel(shell, 0.007, 2, angle=True)
-apply_mods(shell)
-smooth_angle(shell, 40)
+finish(shell, "ReaderBody", M["reader"])
+smooth_angle(shell, 50)
 # (its two flat sides shaded flat (item 901): smooth with the bevels round them, their ladders' long triangles drew streaks across them
 # (scripts/topo-audit.mjs: 52 soft caps))
 for p_ in shell.data.polygons:
@@ -736,9 +761,10 @@ bl.append(cyl("BellBaseRim", 0.0445, 0.002, P(0, 0.001, 0), M["felt"], verts=20)
 # (the dome: twenty round, five bands of quads from its foot up to a little ring under the collar, which hides it; no sphere's pole at its
 # top (the owner's: a fan gathered into a point shades in a blotch, and it was 1,984 triangles), smooth all over for an unbroken gleam)
 bm_ = bmesh.new()
-DR, DN = 0.037, 20
+# (item 860: 16 round and four bands, 200 triangles before, now 128; its lip 16 round too, 160 -> 128)
+DR, DN = 0.037, 16
 d_rings = []
-for ph in (0.0, 0.38, 0.73, 1.04, 1.29, 1.42):
+for ph in (0.0, 0.42, 0.82, 1.16, 1.42):
     rr, hh = DR * math.cos(ph), DR * 0.8 * math.sin(ph)
     d_rings.append([bm_.verts.new(P(rr * math.cos(2 * math.pi * k / DN), 0.015 + hh, rr * math.sin(2 * math.pi * k / DN))) for k in range(DN)])
 for a_, b_ in zip(d_rings, d_rings[1:]):
@@ -758,7 +784,7 @@ for poly in dome.data.polygons:
     poly.use_smooth = True
 bl.append(dome)
 # (a fine rolled lip round the dome's foot, and a thin gold ring where it meets the base)
-bpy.ops.mesh.primitive_torus_add(major_radius=0.0368, minor_radius=0.0012, major_segments=20, minor_segments=4, location=P(0, 0.0157, 0))
+bpy.ops.mesh.primitive_torus_add(major_radius=0.0368, minor_radius=0.0012, major_segments=DN, minor_segments=4, location=P(0, 0.0157, 0))
 bl.append(finish(active(), "BellLip", M["nickel"]))
 bl.append(cyl("BellCollar", 0.006, 0.004, P(0, 0.015 + 0.0296 + 0.0015, 0), M["nickel"], verts=16))
 plunger = bpy.data.objects.new("TillBellPlunger", None)
@@ -924,11 +950,34 @@ nodes.append(node("TillCatStand", cs))
 mtree = []
 PR, PH2 = 0.055, 0.075
 # (a pot widening up to its lip, 24 round as its rim is)
-pot = cyl("TreePot", PR * 0.8, PH2, P(0, PH2 / 2, 0), M["potGlaze"], verts=24, r2=PR)
-potin = cyl("tpin", PR * 0.8 - 0.006, PH2, P(0, PH2 / 2 + 0.008, 0), M["potGlaze"], verts=24, r2=PR - 0.006)
-m_ = pot.modifiers.new("cut", "BOOLEAN"); m_.operation = "DIFFERENCE"; m_.object = potin; m_.solver = "EXACT"
-apply_mods(pot)
-bpy.data.objects.remove(potin)
+# (item 860: turned in clean quads, its outside, the top of its wall and its inside down past the soil (the soil closes it; its foot stands on
+# the desk), 144 triangles: it was a cone cut out of another by a boolean, 188 triangles with fans and slivers where the cut met its rim)
+_pb = bmesh.new()
+_IN_FOOT = PH2 - 0.016                      # (the inside's foot: below the soil's top (PH2 - 0.012), hidden)
+_ir = lambda y: (PR * 0.8 - 0.006) + (PR - 0.006 - (PR * 0.8 - 0.006)) * (y - 0.008) / PH2   # noqa: E731  (the inside's radius at y)
+_prof = [(PR * 0.8, 0.0), (PR, PH2), (_ir(PH2), PH2), (_ir(_IN_FOOT), _IN_FOOT)]
+_rgs = [[_pb.verts.new(P(r_ * math.cos(2 * math.pi * k / 24), y_, r_ * math.sin(2 * math.pi * k / 24))) for k in range(24)] for r_, y_ in _prof]
+for a_, b_ in zip(_rgs, _rgs[1:]):
+    for k in range(24):
+        _pb.faces.new((a_[k], a_[(k + 1) % 24], b_[(k + 1) % 24], b_[k]))
+for f_ in _pb.faces:
+    f_.normal_update()
+_pm = bpy.data.meshes.new("TreePot")
+_pb.to_mesh(_pm)
+_pb.free()
+pot = bpy.data.objects.new("TreePot", _pm)
+bpy.context.collection.objects.link(pot)
+finish(pot, "TreePot", M["potGlaze"])
+# (its faces outward: the outside's out from the axis, the inside's in toward it, the wall's top up)
+for poly in pot.data.polygons:
+    c_ = poly.center
+    rad_ = Vector((c_.x, c_.y, 0.0))
+    want = rad_ if poly.index < 24 else (Vector((0, 0, 1)) if poly.index < 48 else -rad_)
+    if poly.normal.dot(want) < 0:
+        poly.flip()
+pot.data.update()
+smooth_angle(pot, 40)
+cyl_uv(pot)
 mtree.append(pot)
 # (its rim: a rolled lip round the top, open in the middle so the soil and pebbles show)
 bpy.ops.mesh.primitive_torus_add(major_radius=PR - 0.003, minor_radius=0.0045, major_segments=24, minor_segments=6, location=P(0, PH2, 0))
@@ -1031,7 +1080,8 @@ for sd in (-1, 1):
     mtree.append(finish(lp_, f"TreeRibbonLoop{sd}", M["ribbonRed"]))
 mtree.append(tube("TreeRibbonTail", [(0.011, TB + 0.06, 0), (0.016, TB + 0.045, 0.004), (0.017, TB + 0.03, 0.006)], 0.0018, M["ribbonRed"], steps=3))
 mtree.append(tube("TreeRibbonTail2", [(0.0, TB + 0.06, 0.012), (-0.004, TB + 0.045, 0.014), (-0.006, TB + 0.032, 0.015)], 0.0016, M["ribbonRed"], steps=3))
-coin = cyl("TreeCoin", 0.011, 0.002, P(0.018, TB + 0.022, 0.007), M["coinGold"], rot=(math.pi / 2, 0, 0.3), verts=20)
+# (item 860: 16 round, 20 before (a coin 2.2 cm across))
+coin = cyl("TreeCoin", 0.011, 0.002, P(0.018, TB + 0.022, 0.007), M["coinGold"], rot=(math.pi / 2, 0, 0.3), verts=16)
 hole_ = box("ch", S(0.006, 0.006, 0.02), P(0.018, TB + 0.022, 0.007), M["coinGold"])
 m_ = coin.modifiers.new("cut", "BOOLEAN"); m_.operation = "DIFFERENCE"; m_.object = hole_; m_.solver = "EXACT"
 apply_mods(coin)

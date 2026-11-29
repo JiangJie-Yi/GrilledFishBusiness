@@ -138,6 +138,9 @@ BORDER = 0.0088 * K
 SCREEN_R = TR - BORDER
 tab = []
 body = rounded_slab("IpadBody", TW, TH, TD, TR, M["alu"], edge=0.0009)
+# (item 860: its flat front and back shaded flat: smooth with the eased edge round them, each leaned 7.8 degrees toward its rim, a dome in the
+# back's metal)
+flat_ends(body, (0.0, 1.0, 0.0))
 tab.append(body)
 # the front: one sheet of black glass, the screen inside its even border
 glass = rounded_slab("IpadGlass", TW - 0.0012, TH - 0.0012, 0.0005, TR - 0.0006, M["glass"])
@@ -162,7 +165,8 @@ tab.append(box("IpadPort", S(0.0085, 0.001, 0.0024), P(0, -TH / 2 - 0.0002, 0), 
 BACK = -TD / 2
 BS, BR, BH = 0.03, 0.0085, 0.0012
 BX, BY = TW / 2 - 0.009 - BS / 2, TH / 2 - 0.009 - BS / 2
-bump = rounded_slab("IpadCamBump", BS, BS, BH, BR, M["alu"], edge=0.0005, n=4, segs=1)
+# (item 860: three steps a corner, square-edged (a 0.5 mm ease on a plateau 1.2 mm high and 3 cm across: 156 triangles))
+bump = rounded_slab("IpadCamBump", BS, BS, BH, BR, M["alu"], n=3)
 bump.location = P(BX, BY, BACK - BH / 2)
 tab.append(bump)
 TOPB = BACK - BH
@@ -187,27 +191,24 @@ def avocado(w, h, n=20):
     return pts
 import bmesh as _bm
 lb = _bm.new()
-outer = [lb.verts.new((x, 0, y)) for x, y in avocado(0.026, 0.034)]
-# (closed in a ladder of quads across it, not one face cut into a fan)
-ladder_fill(lb, outer)
+# (item 860: one sheet facing out of the back, its outline (16 points) joined to its stone's round hollow (16, a little below the middle) by a
+# ring of quads, 32 triangles: it was a ladder-filled outline thickened 0.2 mm and the hollow cut through it with a boolean, 160 triangles,
+# eleven to a point. It's uninked and casts no shadow (Ipad.tsx's UNINKED), so its back and its rim were never needed)
+LN = 16
+outer = [lb.verts.new((x, 0, y)) for x, y in avocado(0.026, 0.034, n=LN)]
+inner = [lb.verts.new((0.0062 * math.cos(2 * math.pi * k / LN), 0, -0.006 + 0.0062 * math.sin(2 * math.pi * k / LN))) for k in range(LN)]
+for k in range(LN):
+    k2 = (k + 1) % LN
+    f_ = lb.faces.new((outer[k], outer[k2], inner[k2], inner[k]))
+    f_.normal_update()
+    if f_.normal.y < 0:          # (the back is +y here (the glass, the front, at -y): facing out of it)
+        f_.normal_flip()
 lmesh = bpy.data.meshes.new("IpadLogo")
 lb.to_mesh(lmesh)
 lb.free()
 logo = bpy.data.objects.new("IpadLogo", lmesh)
 bpy.context.collection.objects.link(logo)
 finish(logo, "IpadLogo", M["logo"], smooth_shade=False)
-sol = logo.modifiers.new("Solidify", "SOLIDIFY")
-sol.thickness = 0.0002
-apply_mods(logo)
-# (its stone: a round hollow, a little below the middle)
-bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.0062, depth=0.01, location=(0, 0, -0.006), rotation=(math.pi / 2, 0, 0))
-stone = active()
-m = logo.modifiers.new("cut", "BOOLEAN")
-m.operation = "DIFFERENCE"
-m.object = stone
-m.solver = "EXACT"
-apply_mods(logo)
-bpy.data.objects.remove(stone)
 # (upright when held upright, as the maker's is: on the back, facing out of it)
 logo.location = P(0, 0.0, BACK - 0.00012)
 tab.append(logo)
@@ -246,7 +247,9 @@ tab.append(scr)
 # The stand: a weighted base plate, the back arm hinged on it, the ledge in front with its rubber pads
 # =====================================================================
 stand = []
-base = rounded_slab("IpadStandBase", 0.15, 0.12, 0.009, 0.02, M["stand"], edge=0.002, n=4, segs=1)
+# (item 860: three steps a corner, four before: 156 triangles -> 124 (the arm left at four: at three its corners' 30-degree steps took the
+# bevel too, 156 again))
+base = rounded_slab("IpadStandBase", 0.15, 0.12, 0.009, 0.02, M["stand"], edge=0.002, n=3, segs=1)
 base.rotation_euler = (math.pi / 2, 0, 0)
 base.location = P(0, 0.0045, -0.005)
 stand.append(base)

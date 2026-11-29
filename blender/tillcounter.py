@@ -341,6 +341,9 @@ WY = H / 2 + 0.03
 bpy.ops.mesh.primitive_torus_add(major_radius=0.213, minor_radius=0.017, major_segments=32, minor_segments=6, location=P(W / 2 - 0.016, WY, 0.02), rotation=(0, math.pi / 2, 0))
 ring = active()
 finish(ring, "TillWindowRing", M["ring"])
+# (item 860: its face toward the room and its back shaded flat: six about, smooth with the slopes beside them, they leaned 30 degrees,
+# a rounded tube where a wooden ring's face is flat)
+flat_ends(ring)
 bd.append(ring)
 # (the sleeve a plain ring 32 round, as round as the frame's ring before it (24 showed its corners from the stool, item 71), its outside, inside and two faces, made so (64 round cut by another before, item 71))
 _bm = bmesh.new()
@@ -454,8 +457,10 @@ def culm(name, x, r, y0, h, z, lean, bow, phase, nodes_at, swell, shade):
             f = bm_.faces.new((grid[i][j], grid[i][j2], grid[i + 1][j2], grid[i + 1][j]))
             for lp, (uu, vv) in zip(f.loops, ((j / seg, v0), ((j + 1) / seg, v0), ((j + 1) / seg, v1), (j / seg, v1))):
                 lp[uvl].uv = (uu, vv)
-    bm_.faces.new(list(reversed(grid[0])))
-    bm_.faces.new(grid[-1])
+    # (item 860: its foot facing down and its top up: the rings run clockwise seen from above, so the faces made the other way faced into
+    # it (the top from above showed through))
+    bm_.faces.new(grid[0])
+    bm_.faces.new(list(reversed(grid[-1])))
     # (its normals pointed out from its own axis, faces open at its back: recalc can't tell in from out on an open tube)
     for f in bm_.faces:
         f.normal_update()
@@ -471,6 +476,10 @@ def culm(name, x, r, y0, h, z, lean, bow, phase, nodes_at, swell, shade):
     o = bpy.data.objects.new(name, me_)
     bpy.context.collection.objects.link(o)
     finish(o, name, M[f"bamboo{shade}"])
+    # (item 860: its two ends shaded flat (they leaned 37 to 39 degrees, smooth with its sides))
+    for p_ in o.data.polygons:
+        if abs(p_.normal.z) > 0.99:
+            p_.use_smooth = False
     return [o]
 
 
@@ -534,10 +543,12 @@ nodes.append(node("TillCounterBody", bd))
 TW_, TD_, TT = W + 0.1, D + 0.1, 0.06
 bm = bmesh.new()
 R = 0.07
+# (item 860: six steps a corner, 24 round as the low-poly rule has it (twelve before, the round 0.6 mm off its chords now))
+MARBLE_SEG = 6
 pts = []
 for cx, cz, a0 in ((TW_ / 2 - R, -TD_ / 2 + R, -90), (TW_ / 2 - R, TD_ / 2 - R, 0), (-TW_ / 2 + R, TD_ / 2 - R, 90), (-TW_ / 2 + R, -TD_ / 2 + R, 180)):
-    for k in range(13):
-        a = math.radians(a0 + 90 * k / 12)
+    for k in range(MARBLE_SEG + 1):
+        a = math.radians(a0 + 90 * k / MARBLE_SEG)
         pts.append((cx + R * math.cos(a), cz + R * math.sin(a)))
 lo = [bm.verts.new(P(x, TOP - TT, z - 0.03)) for x, z in pts]
 hi = [bm.verts.new(P(x, TOP, z - 0.03)) for x, z in pts]
@@ -555,6 +566,31 @@ bpy.context.collection.objects.link(top)
 finish(top, "TillMarble", M["marble"], smooth_shade=False)
 bevel(top, 0.008, 4, angle=True)
 apply_mods(top)
+
+
+def strip_fill(o):
+    """(item 860, the owner's wireframe) its flat top and foot, each one face of many sides, made again as strips straight across: each point
+    of its outline on the right joined to the one level with it on the left. Cut on export, the one face became a ladder joining each point to
+    the one opposite it in the ring: long slants from each corner's round across the slab. After the bevel, so its rim isn't cut where each
+    strip's edge would meet it"""
+    bm_ = bmesh.new()
+    bm_.from_mesh(o.data)
+    for f in [f for f in bm_.faces if len(f.verts) > 4 and abs(f.normal.z) > 0.999]:
+        ring = list(f.verts)
+        smooth = f.smooth
+        bm_.faces.remove(f)
+        right = sorted([v for v in ring if v.co.x > 0], key=lambda v: v.co.y)
+        left = sorted([v for v in ring if v.co.x < 0], key=lambda v: v.co.y)
+        assert len(right) == len(left) == len(ring) // 2, (len(right), len(left), len(ring))
+        for i in range(len(right) - 1):
+            nf = bm_.faces.new((right[i], right[i + 1], left[i + 1], left[i]))
+            nf.smooth = smooth
+    bmesh.ops.recalc_face_normals(bm_, faces=bm_.faces)
+    bm_.to_mesh(o.data)
+    bm_.free()
+
+
+strip_fill(top)
 smooth_angle(top, 40)
 uv_box(top, 1.4)
 nodes.append(node("TillCounterTop", [top]))
@@ -625,6 +661,9 @@ def sweep(name, prof, pts, mat_):
     bpy.context.collection.objects.link(o)
     finish(o, name, mat_)
     smooth_angle(o, 50)
+    # (item 860: its flat top and foot shaded flat: smooth with the rounded edges beside them (45 degrees a step), each leaned 11 degrees
+    # toward its edges, a dome along the rail)
+    flat_ends(o)
     uv_box(o, 0.4)
     return o
 
@@ -637,15 +676,17 @@ sh.append(sweep("TillCap", profile((FT + 0.018) / 2, YT, YT + CAP, 0.007), path(
 # square ones about every 30 cm along each straight run)
 for tag, (ex, ez) in (("Start", (XL, ZF)), ("End", (XE, ZB))):
     pr = (FT + 0.018) / 2 + 0.002
-    sh.append(cyl(f"TillPost{tag}", pr, YT + CAP - TOP, P(ex, (TOP + YT + CAP) / 2, ez), M["walnut"], verts=20))
+    # (item 860: 16 round, the post and its dome, 20 before: the dome 138 triangles, now 78)
+    PSEG = 16
+    sh.append(cyl(f"TillPost{tag}", pr, YT + CAP - TOP, P(ex, (TOP + YT + CAP) / 2, ez), M["walnut"], verts=PSEG))
     # (the dome: only its upper half (the lower was inside the post), four rings up, its crown closed in a ladder, not twenty triangles
     # into the pole)
     db = bmesh.new()
-    rings = [[db.verts.new((ex + pr * math.cos(ph) * math.cos(2 * math.pi * k / 20), -ez + pr * math.cos(ph) * math.sin(2 * math.pi * k / 20),
-                            YT + CAP + 0.35 * pr * math.sin(ph))) for k in range(20)] for ph in (0.0, 0.5, 0.9, 1.22)]
+    rings = [[db.verts.new((ex + pr * math.cos(ph) * math.cos(2 * math.pi * k / PSEG), -ez + pr * math.cos(ph) * math.sin(2 * math.pi * k / PSEG),
+                            YT + CAP + 0.35 * pr * math.sin(ph))) for k in range(PSEG)] for ph in (0.0, 0.65, 1.22)]
     for i in range(len(rings) - 1):
-        for k in range(20):
-            db.faces.new((rings[i][k], rings[i][(k + 1) % 20], rings[i + 1][(k + 1) % 20], rings[i + 1][k]))
+        for k in range(PSEG):
+            db.faces.new((rings[i][k], rings[i][(k + 1) % PSEG], rings[i + 1][(k + 1) % PSEG], rings[i + 1][k]))
     ladder_fill(db, rings[-1])
     bmesh.ops.recalc_face_normals(db, faces=db.faces)
     # (its wood laid across it from above)

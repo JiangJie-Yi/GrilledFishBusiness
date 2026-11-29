@@ -201,7 +201,30 @@ for sx in (-1, 1):
 # The register body: a foot slab, the wedge over it, the key panel let into its slope
 # =====================================================================
 body_parts.append(box("RegFootSlab", S(0.35, 0.023, 0.29), P(0, 0.0975, 0), M["foot"], bev=0.006))
-prof = [(-0.15, 0.109), (-0.15, 0.134), (0.01, 0.188), (0.018, 0.215), (0.14, 0.215), (0.148, 0.205), (0.148, 0.109)]
+# (the key panel's frame, tilted on the slope, its floor PLATE_TOP in it)
+PANEL_AT, PANEL_TILT = Vector(P(0, 0.172, -0.07)), -0.34
+PLATE_TOP = -0.012
+ROT = Vector((PANEL_TILT, 0, 0))
+
+
+def in_panel(x, y, z):
+    """a point in the key panel's tilted frame (three units) -> Blender"""
+    from mathutils import Euler
+    return PANEL_AT + Euler(ROT).to_matrix() @ Vector(P(x, y, z))
+
+
+def _floor_y(zg):
+    """the panel's floor's height (three units) over z (three units) along the wedge's middle"""
+    a, b = in_panel(0, PLATE_TOP, 0), in_panel(0, PLATE_TOP, 0.1)
+    za, zb = -a.y, -b.y
+    return a.z + (b.z - a.z) * (zg - za) / (zb - za)
+
+
+# (item 860: its slope laid in the panel's floor, the plate standing a millimetre proud of it as it did. A well was cut into the slope with
+# a boolean, its floor in the panel's frame, tilted 19.5 degrees where the slope is 18.6: a wedge-shaped sliver, 1.5 mm deep at one end and
+# not reaching the slope at the other, all but the width of the slope (1 mm left either side, inside the edges' round), its faces re-cut into
+# 141 slivers and 24 streaked caps; the slope is now 3 mm lower at its front edge, 0.4 at its back, and closed in plain quads)
+prof = [(-0.15, 0.109), (-0.15, _floor_y(-0.15)), (0.01, _floor_y(0.01)), (0.018, 0.215), (0.14, 0.215), (0.148, 0.205), (0.148, 0.109)]
 bm = bmesh.new()
 BW = 0.17
 L = [bm.verts.new(P(-BW, y, z)) for z, y in prof]
@@ -221,19 +244,6 @@ finish(wedge, "RegWedge", M["body"], smooth_shade=False)
 bevel(wedge, 0.006, 3, angle=False)
 apply_mods(wedge)
 smooth_angle(wedge)
-# (the key panel's well: a shallow tray sunk into the slope, its floor PLATE_TOP in the panel's frame)
-PANEL_AT, PANEL_TILT = Vector(P(0, 0.172, -0.07)), -0.34
-PLATE_TOP = -0.012
-ROT = Vector((PANEL_TILT, 0, 0))
-
-
-def in_panel(x, y, z):
-    """a point in the key panel's tilted frame (three units) -> Blender"""
-    from mathutils import Euler
-    return PANEL_AT + Euler(ROT).to_matrix() @ Vector(P(x, y, z))
-
-
-cut(wedge, box("w", S(0.338, 0.042, 0.172), tuple(in_panel(0, PLATE_TOP + 0.021, 0)), M["body"], bev=0.004, rot=tuple(ROT)))
 uv_box(wedge)
 body_parts.append(wedge)
 
@@ -345,8 +355,9 @@ body_parts.append(bz)
 # the key in it, its own node RegModeKey (turned by the game to the mode: its bow points at the position, at rest straight away)
 MODE_AT = Vector(P(-0.13, 0.215, 0.045))
 # (the scale plate: a pale disc let into the deck, a dark rim, a tick at each position and its name beside it, all upright for the cashier)
-body_parts.append(cyl("RegModePlate", 0.0215, 0.0012, MODE_AT + Vector((0, 0, 0.0006)), M["panel"], verts=48))
-body_parts.append(cyl("RegModeRim", 0.0222, 0.0008, MODE_AT + Vector((0, 0, 0.0002)), M["dark"], verts=48))
+# (item 860: 24 round, the low-poly rule's most (48 before: a plate 4.3 cm across))
+body_parts.append(cyl("RegModePlate", 0.0215, 0.0012, MODE_AT + Vector((0, 0, 0.0006)), M["panel"], verts=24))
+body_parts.append(cyl("RegModeRim", 0.0222, 0.0008, MODE_AT + Vector((0, 0, 0.0002)), M["dark"], verts=24))
 for k, t in enumerate(["OFF", "REG", "X", "Z"]):
     a = math.radians(-60 + k * 40)
     dx, dz = -math.sin(a), math.cos(a)
@@ -354,15 +365,17 @@ for k, t in enumerate(["OFF", "REG", "X", "Z"]):
     body_parts.append(tick)
     body_parts.append(text(f"RegMode{t}", t, 0.0042, M["ink"], tuple(MODE_AT + Vector(P(dx * 0.0182, 0.0014, dz * 0.0182))), (0, 0, math.pi)))
 # (the lock: a chrome cylinder standing a little proud of the plate, its face domed, the keyway black)
-body_parts.append(cyl("RegModeBarrel", 0.0095, 0.0045, MODE_AT + Vector((0, 0, 0.0035)), M["chrome"], verts=40))
-body_parts.append(cyl("RegModeFace", 0.0082, 0.0008, MODE_AT + Vector((0, 0, 0.0062)), M["steel"], verts=40))
+# (item 860: 20 round, 40 before (1.9 cm across))
+body_parts.append(cyl("RegModeBarrel", 0.0095, 0.0045, MODE_AT + Vector((0, 0, 0.0035)), M["chrome"], verts=20))
+body_parts.append(cyl("RegModeFace", 0.0082, 0.0008, MODE_AT + Vector((0, 0, 0.0062)), M["steel"], verts=20))
 mode_key = bpy.data.objects.new("RegModeKey", None)
 bpy.context.collection.objects.link(mode_key)
 mode_key.location = MODE_AT + Vector((0, 0, 0.0066))
 # (the key, centred: its blade in the lock, a short neck, the bow a flat rounded head standing on edge, pointing along its own plane; a white
 # line along its top to read the position by)
-mk = [box("RegModeKeyNeck", S(0.0028, 0.006, 0.006), P(0, 0.003, 0), M["chrome"], bev=0.0006)]
-bow = cyl("RegModeKeyBow", 0.0095, 0.003, P(0, 0.0145, 0), M["dark"], rot=(0, math.pi / 2, 0), verts=32)
+# (item 860: the neck square (a 0.6 mm round on a 6 mm block, 108 triangles), the bow 16 round (32 before))
+mk = [box("RegModeKeyNeck", S(0.0028, 0.006, 0.006), P(0, 0.003, 0), M["chrome"])]
+bow = cyl("RegModeKeyBow", 0.0095, 0.003, P(0, 0.0145, 0), M["dark"], rot=(0, math.pi / 2, 0), verts=16)
 bow.scale = (1, 1.15, 1)
 apply_scale(bow)
 mk.append(bow)
@@ -411,7 +424,8 @@ drawer_parts.append(box("RegMediaSlot", S(0.12, 0.003, 0.003), P(-0.02, 0.054, -
 # the label holder (a small yellow card) and the lock: a chrome barrel with its keyway
 drawer_parts.append(box("RegDrawerLabel", S(0.05, 0.016, 0.0015), P(-0.11, 0.028, -0.1825), M["label"], bev=0.0005))
 drawer_parts.append(text("RegDrawerLabelText", "¥", 0.009, M["ink"], P(-0.11, 0.028, -0.1835), (math.pi / 2, 0, math.pi)))
-drawer_parts.append(cyl("RegLock", 0.009, 0.006, P(0.11, 0.035, -0.184), M["chrome"], rot=(math.pi / 2, 0, 0), verts=28))
+# (item 860: 16 round, 28 before (1.8 cm across))
+drawer_parts.append(cyl("RegLock", 0.009, 0.006, P(0.11, 0.035, -0.184), M["chrome"], rot=(math.pi / 2, 0, 0), verts=16))
 drawer_parts.append(box("RegKeyway", S(0.0016, 0.009, 0.002), P(0.11, 0.035, -0.1872), M["dark"]))
 drawer_parts.append(box("RegLockRing", S(0.024, 0.024, 0.001), P(0.11, 0.035, -0.1822), M["steel"], bev=0.0008, rot=(0, 0, math.pi / 4)))
 # the drawer's key, left in its lock: its own node RegDrawerKey (turned a quarter by the game: upright open, across locked)
