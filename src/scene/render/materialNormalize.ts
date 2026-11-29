@@ -141,14 +141,17 @@ const WHITE_ON_GPU = new WeakSet<THREE.BufferAttribute>()
  * 3 of the 82 programs, against the 64 a Mac's Metal keeps); white times its colour is its colour. Made again larger if its copies' list has
  * grown; one with colours of its own, or a material that keeps its own program, left as it is
  */
+/** (whether a material keeps its own program: asked of each one, no list made for it (asked for every draw of one left without its white, a
+ * hand-written shader's: a list and a closure each time, some 1 MB of garbage a second open with a crowd, tests/e2e/alloc.mjs)) */
+const keepsOwn = (m: THREE.Material | undefined) => !!m && (!!(m as Any).userData?.keepProgram || !!(m as Any).isShaderMaterial)
 function ownColour(o: THREE.Object3D) {
   const im = o as THREE.InstancedMesh
   if (!im.isInstancedMesh || DRAW_ALL) return
   const given = WHITE_COPIES.get(im)
   if (im.instanceColor && im.instanceColor !== given) return
   if (given && im.instanceColor === given && given.count >= im.instanceMatrix.count) return
-  const mats = Array.isArray(im.material) ? im.material : [im.material]
-  if (mats.some((m) => (m as Any)?.userData?.keepProgram || (m as Any)?.isShaderMaterial)) return
+  const mat = im.material
+  if (Array.isArray(mat)) { for (let i = 0; i < mat.length; i++) if (keepsOwn(mat[i])) return } else if (keepsOwn(mat)) return
   const a = new THREE.InstancedBufferAttribute(new Float32Array(im.instanceMatrix.count * 3).fill(1), 3)
   a.onUpload(() => WHITE_ON_GPU.add(a))
   im.instanceColor = a
@@ -197,20 +200,26 @@ const DRAW_ALL = typeof location !== 'undefined' && new URLSearchParams(location
  * them together), kept, and made again as its copies change (its matrices' version: set as they're sent, needsUpdate), its count or its shape
  * does; out of the camera's view by a hand's width more (MARGIN: what its shader may bend), it isn't drawn
  */
-const SPHERES = new WeakMap<THREE.InstancedMesh, { ver: number; count: number; geo: THREE.BufferGeometry; s: THREE.Sphere }>()
+/** (each one's: its matrices (the attribute itself: one put in its place may have the same version) and their version, its count and shape as
+ * its sphere was last made from them, and the sphere. Made again every frame for those whose copies change every frame (the door's rain, the
+ * dust, the shadows under those walking): 0.03 ms a frame all told, the rain falling, against some 15 to 25 draws a frame they spare in a close
+ * view (left drawn while they changed, to save it, the first try)) */
+type Copies = { attr: THREE.InstancedBufferAttribute | null; ver: number; count: number; geo: THREE.BufferGeometry | null; s: THREE.Sphere }
+const SPHERES = new WeakMap<THREE.InstancedMesh, Copies>()
 /** the never-culled instanced meshes drawn once (the first time each is met, drawn whatever the view: its program made as the page loads) */
 const CULL_MET = new WeakSet<THREE.Object3D>()
 const MARGIN = 0.25
 const CULL_M = new THREE.Matrix4(), CULL_VP = new THREE.Matrix4(), CULL_S = new THREE.Sphere(), CULL_W = new THREE.Sphere()
 /** each camera's view, worked out once a render */
 const VIEWS = new WeakMap<THREE.Camera, { at: number; f: THREE.Frustum }>()
+/** its copies' sphere, made again if they've changed since */
 function copiesSphere(im: THREE.InstancedMesh) {
-  const ver = im.instanceMatrix.version, g = im.geometry
+  const attr = im.instanceMatrix, ver = attr.version, g = im.geometry
   let c = SPHERES.get(im)
-  if (c && c.ver === ver && c.count === im.count && c.geo === g) return c.s
+  if (c && c.attr === attr && c.ver === ver && c.count === im.count && c.geo === g) return c.s
   if (!g.boundingSphere) g.computeBoundingSphere()
-  if (!c) SPHERES.set(im, (c = { ver, count: im.count, geo: g, s: new THREE.Sphere() }))
-  c.ver = ver; c.count = im.count; c.geo = g
+  if (!c) SPHERES.set(im, (c = { attr, ver, count: im.count, geo: g, s: new THREE.Sphere() }))
+  c.attr = attr; c.ver = ver; c.count = im.count; c.geo = g
   c.s.makeEmpty()
   for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, CULL_M); c.s.union(CULL_S.copy(g.boundingSphere!).applyMatrix4(CULL_M)) }
   return c.s
@@ -225,9 +234,9 @@ function outOfView(im: THREE.InstancedMesh, camera: THREE.Camera, frame: number)
   CULL_W.radius += MARGIN
   return !v.f.intersectsSphere(CULL_W)
 }
-/** (in development: how many draws outOfView has spared, all told: `__culled.n`; `__culled.off = true` draws them all, to set the two pictures
- * side by side) */
-const CULLED = { n: 0, off: false }
+/** (in development: how many draws outOfView has spared, all told: `__culled.n`, and its own time, `__culled.ms`; `__culled.off = true` draws
+ * them all, to set the two pictures side by side) */
+const CULLED = { n: 0, ms: 0, off: false }
 if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __culled: CULLED })
 /** (in development: how many draws drawsNothing has spared, all told: `__nothingDrawn.n`) */
 const NOTHING = { n: 0 }
@@ -280,9 +289,16 @@ export function normalizeRenderer(r: THREE.WebGLRenderer) {
     // them is made once) left out when all its copies are out of the camera's view (outOfView). In a close view some 40 to 50 of a frame's
     // draws were such things out of the picture: the coal bed's, the seats' bowls, the shoes, the skewers (tests/e2e/_offscreen804.mjs).
     // Each drawn once all the same, the first time it's met
-    if (scene && !DRAW_ALL && object.frustumCulled === false && (object as THREE.InstancedMesh).isInstancedMesh) {
+    // (one whose shader moves its points further than MARGIN marked `userData.cullFree` and drawn whatever the view, as before (the Origin
+    // window's: a key for its effects to come))
+    if (scene && !DRAW_ALL && object.frustumCulled === false && (object as THREE.InstancedMesh).isInstancedMesh && !object.userData.cullFree) {
       if (!CULL_MET.has(object)) CULL_MET.add(object)
-      else if (!CULLED.off && outOfView(object as THREE.InstancedMesh, camera, r.info.render.frame)) { if (import.meta.env.DEV) CULLED.n++; return }
+      else if (!CULLED.off) {
+        const t0 = import.meta.env.DEV ? performance.now() : 0
+        const out = outOfView(object as THREE.InstancedMesh, camera, r.info.render.frame)
+        if (import.meta.env.DEV) CULLED.ms += performance.now() - t0
+        if (out) { if (import.meta.env.DEV) CULLED.n++; return }
+      }
     }
     // (a figure bent by bones, or a mesh drawn as instances, casting its shadow: from the next shadow on, with a depth material of its own,
     // one for each kind; drawn with three's own shared one, that switched program between them and everything else it drew (item 374: some
