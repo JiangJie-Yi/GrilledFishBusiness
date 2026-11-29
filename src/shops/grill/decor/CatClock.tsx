@@ -128,16 +128,16 @@ function paintFace(g: CanvasRenderingContext2D, lid: number) {
   }
   g.restore()
 }
-/** the picture: the face on its left half (its square laid over the head's 17 cm), the dial on its right (over the dial's 14 cm) */
-function paintPrint() {
+/** the picture: the face on its left half (its square laid over the head's 17 cm), the dial on its right (over the dial's 14 cm); `lid` how
+ * shut its eyes are */
+function paintPrint(lid: number) {
   const c = document.createElement('canvas')
   c.width = 512
   c.height = 256
   const g = c.getContext('2d')!
   g.lineCap = 'round'
   g.lineJoin = 'round'
-  PRINT_CANVAS = c
-  paintFace(g, 0)
+  paintFace(g, lid)
   // ---- the dial: cream, a ring near its edge, twelve ticks (the quarters bold), its quarters' numbers, a little grilled fish under its
   // middle (the shop's)
   const X = 384, Y = 128
@@ -166,11 +166,11 @@ function paintPrint() {
   t.anisotropy = 4
   return t
 }
-let PRINT: THREE.CanvasTexture | null = null
-/** the picture's own canvas (the texture's may be a smaller copy, scene/textureCap: painted here, copied over as it's marked changed) */
-let PRINT_CANVAS: HTMLCanvasElement | null = null
-/** how shut its eyes are drawn now, in steps (a blink's few pictures, painted only as it changes) */
-let LID_NOW = 0
+/** a blink's steps, how shut the eyes are in each */
+const LIDS = [0, 0.25, 0.5, 0.75, 1] as const
+/** the picture at each step of a blink, painted once and sent to the card once, the face's material shown the one it's at (item 800: the
+ * face was painted again and the whole picture sent to the card again at every step of every blink, 79 times a minute) */
+let PRINTS: THREE.CanvasTexture[] | null = null
 
 const SAYS = nameOver('【掛鐘】黑貓掛鐘', '尾巴當鐘擺左右搖，指針跟著店裡的時間走')
 /** the shortest way round from one angle to another */
@@ -181,16 +181,18 @@ export const CatClock = memo(function CatClock() {
   const parts = useMemo(() => {
     const r = (gltf.scene.getObjectByName('CatClock') ?? gltf.scene).clone(true)
     r.position.set(0, 0, 0)
-    PRINT ??= paintPrint()
+    PRINTS ??= LIDS.map(paintPrint)
     const made = new Map<THREE.Material, THREE.Material>()
+    let print: THREE.MeshToonMaterial | null = null
     r.traverse((o) => {
       const m = o as THREE.Mesh
       if (!m.isMesh) return
       const src = m.material as THREE.MeshStandardMaterial
       let t = made.get(src)
       if (!t) {
-        t = new THREE.MeshToonMaterial({ color: src.name === 'CatClockPrint' ? '#ffffff' : src.color.clone(), map: src.name === 'CatClockPrint' ? PRINT : null })
+        t = new THREE.MeshToonMaterial({ color: src.name === 'CatClockPrint' ? '#ffffff' : src.color.clone(), map: src.name === 'CatClockPrint' ? PRINTS![0] : null })
         t.name = src.name
+        if (src.name === 'CatClockPrint') print = t as THREE.MeshToonMaterial
         made.set(src, t)
       }
       m.material = t
@@ -205,9 +207,11 @@ export const CatClock = memo(function CatClock() {
     moving.add(hour, minute, tail)
     inkModel(r, () => false, { width: 0.0012, weld: true })
     inkModel(moving, () => false, { width: 0.0012, weld: true })
-    return { r, moving, hour, minute, tail, tip }
+    return { r, moving, hour, minute, tail, tip, print: print as THREE.MeshToonMaterial | null }
   }, [gltf])
   const at = useRef({ h: NaN, m: NaN })
+  /** the blink's step this one shows now */
+  const lidNow = useRef(0)
   // (a blink now and then (item 484): every three to seven seconds, a fifth of them twice over; the lids down and up in a sixth of a second)
   const blink = useRef({ next: 2 + Math.random() * 3, at: -1, twice: false })
   useFrame(({ clock }, dt) => {
@@ -224,10 +228,9 @@ export const CatClock = memo(function CatClock() {
     if (import.meta.env.DEV) { const held = (window as unknown as { __catLid?: number }).__catLid; if (typeof held === 'number') lid = held }
     const step = Math.round(lid * 4) / 4
     if (import.meta.env.DEV) (window as unknown as { __catLidNow?: number }).__catLidNow = step
-    if (step !== LID_NOW && PRINT && PRINT_CANVAS) {
-      LID_NOW = step
-      paintFace(PRINT_CANVAS.getContext('2d')!, step)
-      PRINT.needsUpdate = true
+    if (step !== lidNow.current && PRINTS && parts.print) {
+      lidNow.current = step
+      parts.print.map = PRINTS[Math.round(step * 4)]
     }
     const min = getClock().minute
     const hTo = (((min / 60) % 12) / 12) * Math.PI * 2, mTo = ((min % 60) / 60) * Math.PI * 2

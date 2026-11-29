@@ -31,6 +31,9 @@ if (typeof document !== 'undefined') {
 const BAG_URL = import.meta.env.BASE_URL + 'models/deliverybag.glb'
 useGLTF.preload(BAG_URL)
 const BAG_LOOKS: [number, number][] = [[0, 0], [0.5, 0], [0, -0.5], [0.5, -0.5]]
+/** each platform's picture, made once and kept, its riders sharing it (item 800: a copy made for each rider and let go as they left, and
+ * three's clone marks the picture it shares to be sent to the card again: the bag's 1024 picture sent whole as each rider came) */
+const BAG_PICS = new Map<number, THREE.Texture>()
 export function useRiderBag(id: number, strap: THREE.Material) {
   const gltf = useGLTF(BAG_URL) as unknown as { scene: THREE.Group }
   const made = useMemo(() => {
@@ -43,10 +46,14 @@ export function useRiderBag(id: number, strap: THREE.Material) {
       if (!m.isMesh) return
       const src = m.material as THREE.MeshStandardMaterial
       if (src.map) {
-        pic = src.map.clone()
-        const [u, v] = BAG_LOOKS[((id % 4) + 4) % 4]
-        pic.offset.set(u, v)
-        pic.needsUpdate = true
+        const look = ((id % 4) + 4) % 4
+        pic = BAG_PICS.get(look) ?? null
+        if (!pic || pic.source !== src.map.source) {
+          pic = src.map.clone()
+          const [u, v] = BAG_LOOKS[look]
+          pic.offset.set(u, v)
+          BAG_PICS.set(look, pic)
+        }
         mat = fading('#ffffff')
         mat.map = pic
         m.material = mat
@@ -54,7 +61,8 @@ export function useRiderBag(id: number, strap: THREE.Material) {
     })
     return { root, mat: mat as THREE.MeshToonMaterial | null, pic: pic as THREE.Texture | null }
   }, [gltf, id, strap])
-  useEffect(() => () => { made.mat?.dispose(); made.pic?.dispose() }, [made])
+  // (the rider's own material let go as they leave; the platform's picture is shared and kept)
+  useEffect(() => () => { made.mat?.dispose() }, [made])
   return made
 }
 export function useOwnLooks() {
