@@ -514,19 +514,27 @@ export const CELL_W = LABEL_W + 16, CELL_H = LABEL_H + 16, ATLAS_COLS = 4, ATLAS
 export const cellOf = (id: DrinkId) => { const i = DRINKS.findIndex((d) => d.id === id); return { c: i % ATLAS_COLS, r: Math.floor(i / ATLAS_COLS) } }
 export const LABEL_ATLAS = (() => {
   const t = canvasTex(CELL_W * ATLAS_COLS, CELL_H * ATLAS_ROWS, (g) => {
+    // (each label drawn in a canvas a cell big, its margins copied there, then the cell put into the atlas in one: item 800, its margins
+    // copied from the atlas itself, every copy of a canvas onto itself first copies the whole of it, four for every drink of a picture
+    // two thousand across, half a second of the page's first load, and again once the sign font came)
+    const cell = document.createElement('canvas')
+    cell.width = CELL_W
+    cell.height = CELL_H
+    const s = cell.getContext('2d')!
     for (const d of DRINKS) {
       const { c, r } = cellOf(d.id), x0 = c * CELL_W, y0 = r * CELL_H
-      g.save()
-      g.beginPath(); g.rect(x0 + 8, y0 + 8, LABEL_W, LABEL_H); g.clip()
-      g.translate(x0 + 8, y0 + 8)
-      drawLabel(g, d.id, d.label)
-      g.restore()
+      s.clearRect(0, 0, CELL_W, CELL_H)
+      s.save()
+      s.beginPath(); s.rect(8, 8, LABEL_W, LABEL_H); s.clip()
+      s.translate(8, 8)
+      drawLabel(s, d.id, d.label)
+      s.restore()
       // (its margin: across, the other edge (it wraps round the bottle); up and down, its own edge drawn out)
-      const cv = g.canvas
-      g.drawImage(cv, x0 + LABEL_W, y0 + 8, 8, LABEL_H, x0, y0 + 8, 8, LABEL_H)
-      g.drawImage(cv, x0 + 8, y0 + 8, 8, LABEL_H, x0 + 8 + LABEL_W, y0 + 8, 8, LABEL_H)
-      g.drawImage(cv, x0, y0 + 8, CELL_W, 1, x0, y0, CELL_W, 8)
-      g.drawImage(cv, x0, y0 + 7 + LABEL_H, CELL_W, 1, x0, y0 + 8 + LABEL_H, CELL_W, 8)
+      s.drawImage(cell, LABEL_W, 8, 8, LABEL_H, 0, 8, 8, LABEL_H)
+      s.drawImage(cell, 8, 8, 8, LABEL_H, 8 + LABEL_W, 8, 8, LABEL_H)
+      s.drawImage(cell, 0, 8, CELL_W, 1, 0, 0, CELL_W, 8)
+      s.drawImage(cell, 0, 7 + LABEL_H, CELL_W, 1, 0, 8 + LABEL_H, CELL_W, 8)
+      g.drawImage(cell, x0, y0)
     }
   })
   // (its fine print kept: every label in a picture 2112 wide was brought down to the cap's 1024, each label a quarter of itself, blurred

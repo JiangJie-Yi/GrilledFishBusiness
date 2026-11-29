@@ -322,15 +322,26 @@ export const RIPPLE = (() => {
   let seed = 3
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
   const spark = Array.from({ length: 90 }, () => [rnd() * Math.PI * 2, 0.72 + rnd() * 0.14, 0.4 + rnd() * 0.6])
+  const v = new Float64Array(256 * 256)
   for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
-    const dx = (x - 127.5) / 128, dy = (y - 127.5) / 128, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx)
-    let v = Math.exp(-(((r - 0.8) / 0.05) ** 2)) * 0.9 + Math.exp(-(((r - 0.8) / 0.16) ** 2)) * 0.35
-    for (const [sa, sr, sb] of spark) {
-      const da = Math.abs(((a - sa + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * r, dr = r - sr
-      v += sb * Math.exp(-(da * da + dr * dr) / 0.0004)
+    const r = Math.hypot((x - 127.5) / 128, (y - 127.5) / 128)
+    v[y * 256 + x] = Math.exp(-(((r - 0.8) / 0.05) ** 2)) * 0.9 + Math.exp(-(((r - 0.8) / 0.16) ** 2)) * 0.35
+  }
+  // (each spark added only round itself (item 800): every pixel against all ninety was 5.9 million exponentials, 145 ms of the page's first
+  // load; a spark's own glow under e^-25 of itself 0.12 of the radius off (15 pixels), nothing a byte can hold)
+  for (const [sa, sr, sb] of spark) {
+    const cx = 127.5 + Math.cos(sa) * sr * 128, cy = 127.5 + Math.sin(sa) * sr * 128, R = 16
+    for (let y = Math.max(0, Math.floor(cy - R)); y <= Math.min(255, Math.ceil(cy + R)); y++) {
+      for (let x = Math.max(0, Math.floor(cx - R)); x <= Math.min(255, Math.ceil(cx + R)); x++) {
+        const dx = (x - 127.5) / 128, dy = (y - 127.5) / 128, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx)
+        const da = Math.abs(((a - sa + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * r, dr = r - sr
+        v[y * 256 + x] += sb * Math.exp(-(da * da + dr * dr) / 0.0004)
+      }
     }
-    const i = (y * 256 + x) * 4
-    img.data[i] = 255; img.data[i + 1] = 226; img.data[i + 2] = 160; img.data[i + 3] = Math.min(255, v * 255) * (r < 1 ? 1 : 0)
+  }
+  for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
+    const r = Math.hypot((x - 127.5) / 128, (y - 127.5) / 128), i = (y * 256 + x) * 4
+    img.data[i] = 255; img.data[i + 1] = 226; img.data[i + 2] = 160; img.data[i + 3] = Math.min(255, v[y * 256 + x] * 255) * (r < 1 ? 1 : 0)
   }
   g.putImageData(img, 0, 0)
   const t = new THREE.CanvasTexture(c)
