@@ -1,14 +1,15 @@
 // The shop's uchiwa (団扇; item 511, the owner's, 2026-11-21: 「扇子模型要改版一下，不要有聞字，圖花可以有很多雲海或是魚的標誌」): its
 // shape (public/models/uchiwa.glb, from blender/uchiwa.py: an uchiwa's outline, washi on both its faces, a dark binding round its edge, a
 // bamboo handle with a node) and its pictures, painted here. No 聞 on it now: on its face the shop's fish in a red crest, clouds over a
-// sea of seigaiha waves with two fish leaping from it; on its back a sea of clouds with a shoal of fish swimming over it. The one stood in
+// sea of seigaiha waves with two fish leaping from it; on its back a big red 祭 (item 963) over a sea of clouds, a shoal of fish swimming
+// round under it. The one stood in
 // its holder by the seasonings (Decor's Fan) and the one in the owner's or a cook's hand as they fan their fire (Boss's styledBoss,
 // StaffFigure's build) are the one fan: one shape, one material, one picture (the old one in their hands was a little round of plain paper
 // half the size, boss.py's, drawn in their one mesh; taken into their atlas, which is held at 1024, this one's pictures came to 64 pixels,
 // a blur, so it's a mesh of its own on the hand's node, drawn only while it's shown: a draw while they fan, none else).
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { signTexture } from '@/scene/props/signFont'
+import { SIGN_FONT, signTexture } from '@/scene/props/signFont'
 import { inkTogether } from '@/scene/render/inkHull'
 
 export const UCHIWA_URL = import.meta.env.BASE_URL + 'models/uchiwa.glb'
@@ -20,7 +21,7 @@ const SW = 1024, SH = 512, PW = 512, PH = 448
 const STRIP = { binding: 0.16, bamboo: 0.5, node: 0.84 } as const
 const STRIP_V = (PH + (SH - PH) / 2) / SH
 const C = {
-  paper: '#f4ecd8', paperBack: '#efe4cc', indigo: '#24457a', vermilion: '#c63e2c', gold: '#c99a3d', goldPale: '#ecdcb4',
+  paper: '#f4ecd8', paperBack: '#efe4cc', indigo: '#24457a', vermilion: '#c63e2c', red: '#b8231c', gold: '#c99a3d', goldPale: '#ecdcb4',
   cream: '#fbf6ea', binding: '#4a2f20', bamboo: '#b08a55', node: '#8a6a3e',
 }
 
@@ -195,27 +196,46 @@ function bank(g: G, y: number, r: number, step: number, off: number, fill: strin
   })
 }
 
-/** its back: a sea of clouds (雲海), three banks of billows, the farthest the bluest, a band of gold mist between them, a shoal of fish
- * swimming up across over it, a small gold crest up to the left */
+/** a festival's 祭 as a matsuri uchiwa has it printed (item 963, the owner's 「上面可以寫上一個"祭"字」「用紅色」): big, in a deep red (the
+ * fish's vermilion beside it is a touch orange), in the shop's sign face, its strokes made a little heavier with a line of its own red */
+function matsuri(g: G, x: number, y: number, size: number) {
+  g.save()
+  g.font = `bold ${size}px ${SIGN_FONT}`
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  g.lineJoin = 'round'
+  g.strokeStyle = C.red
+  g.lineWidth = size * 0.03
+  g.strokeText('祭', x, y)
+  g.fillStyle = C.red
+  g.fillText('祭', x, y)
+  g.restore()
+}
+
+/** its back: a big red 祭 up in the middle of the sky, a small gold crest and a band of gold mist to its left, and under it a sea of clouds
+ * (雲海), three banks of billows, the farthest the bluest, a band of gold mist between them, a shoal of fish swimming round under the 祭 and
+ * up past its right (item 963: they swam up across the middle, where it is now) */
 function paintBack(g: G) {
   const rnd = rng(1105)
   washi(g, C.paperBack, rnd)
   ribs(g, 0.26, 1.8)
-  kasumi(g, 268, 70, 170, 18, C.goldPale, C.gold)
-  crest(g, 104, 110, 38, C.gold, C.cream, -0.15)
+  crest(g, 104, 104, 38, C.gold, C.cream, -0.15)
+  kasumi(g, 40, 184, 118, 15, C.goldPale, C.gold)
   bank(g, 296, 46, 70, 12, '#a7bcd9', rnd)
   bank(g, 340, 40, 62, 40, '#cbd8e9', rnd)
   kasumi(g, 286, 366, 190, 16, C.goldPale, C.gold)
   bank(g, 390, 34, 56, 18, '#f1efe7', rnd)
-  // (the shoal: along a rising curve, each turned to its way, a little of a wiggle each, the biggest leading)
-  for (let k = 0; k < 7; k++) {
-    const t = k / 6
-    const x = 78 + 360 * t, y = 258 - 128 * t - 34 * Math.sin(Math.PI * t)
-    const dx = 360, dy = -128 - 34 * Math.PI * Math.cos(Math.PI * t)
-    fish(g, x, y, 32 + 20 * t, 0.34, Math.atan2(dy, dx) + (rnd() - 0.5) * 0.25, C.vermilion, C.cream)
-  }
+  matsuri(g, 268, 132, 168)
+  // (the shoal: along the clouds' top under the 祭, then up past its right, each turned to its way, a little of a wiggle each, the
+  // biggest leading)
+  SHOAL.forEach(([x, y, L], k) => {
+    const [a, c] = k < SHOAL.length - 1 ? [SHOAL[k], SHOAL[k + 1]] : [SHOAL[k - 1], SHOAL[k]]
+    fish(g, x, y, L, 0.34, Math.atan2(c[1] - a[1], c[0] - a[0]) + (rnd() - 0.5) * 0.25, C.vermilion, C.cream)
+  })
   ribs(g, 0.07, 1.4)
 }
+/** the back's shoal (x, y, length), clear of the 祭 (x 184 to 352, down to y 216) */
+const SHOAL: [number, number, number][] = [[60, 262, 28], [124, 256, 30], [188, 252, 32], [252, 250, 35], [318, 248, 38], [394, 230, 42], [446, 180, 46]]
 
 /** the whole sheet, drawn at its size (w by h: the sheet's 1024 by 512 scaled) */
 function paintSheet(g: G, w: number, h: number) {
@@ -299,7 +319,10 @@ export function uchiwaModel(scene: THREE.Object3D): THREE.Group {
   const mesh = new THREE.Mesh(s.all, uchiwaMaterial())
   mesh.name = 'uchiwa'
   mesh.castShadow = true
-  mesh.receiveShadow = true
+  // (no shadows on it (item 962, the owner's 「扇子光影不對」): its paper is two faces 2 mm apart, stood upright under the kitchen's key light;
+  // the toon ramp lights the face turned away from that light too, and its own front face shadows it, but only where the shadow map's bias
+  // doesn't let the light through, so a soft dark arc lay across its middle at night. Washi lets the light through: both faces lit evenly)
+  mesh.receiveShadow = false
   g.add(mesh)
   // (its ink's shape made once: a line 3.5 mm out in the model's size, its corners closed)
   s.ink ??= inkTogether([new THREE.Mesh(s.edge)], { width: 0.0035, weld: true }) ?? undefined
