@@ -23,6 +23,10 @@ export const makeRenderer = ({ canvas }: { canvas: any }) => {
       // (with a stencil: the toilets' warm light is laid only on what's inside their rooms by it, item 733)
       const r = new THREE.WebGLRenderer({ canvas, alpha: true, stencil: true, ...t })
       r.toneMapping = THREE.NoToneMapping
+      // (item 800: in the build, a program's first use not held up asking the GPU how its compiling went (three's checkShaderErrors: its logs
+      // and link status read back, the main thread waiting for each answer, 358 ms of the load); the dev server still asks, and shows what's
+      // wrong. A program that won't compile draws nothing either way)
+      r.debug.checkShaderErrors = !!import.meta.env.DEV
       normalizeRenderer(r)
       // (item 804: the room's merged-away meshes hidden to its drawing only (worldMerge's asDrawn); wrapped here, as it's made, under the
       // loading's frame pacer (firstDraws), which puts back the render it found when it stops: wrapped after it, it was dropped, and every
