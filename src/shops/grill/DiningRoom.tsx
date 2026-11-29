@@ -14,7 +14,7 @@ import { Sudare, RoundShoji, ROUND_AT, WindowDust, RoundWindow } from './dining/
 import { MenuTags } from './dining/menuTags'
 import { WallSigns } from './dining/wallSigns'
 import { ToiletPanel, ToiletHit, ToiletDoor, WC_T } from './dining/wc'
-import { STORE_POST, STORE_HEAD, StoreRoom } from './dining/storeRoom'
+import { STORE_POST, STORE_OPEN_TOP, StoreRoom } from './dining/storeRoom'
 import { CornerSupplies } from './dining/supplies'
 import { STAFF_W, KSTAND_H, KSTAND_OFF, KSTAND_ALONG, OUTING_T, OUTING_ALONG, OutingPhoto, KabutoStandModel, StaffDoor } from './dining/staffDoor'
 import { KamiCopy } from './dining/shrine'
@@ -80,7 +80,8 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
       else acc.push([a, b, FRIDGE.H + 0.012])
       return acc
     }, [])
-    const holes = [[store.door[0] - STORE_POST, store.door[1] + STORE_POST, STORE.doorH + STORE_HEAD], ...fr]
+    // (item 1053: the doorway open up to the frieze's foot, the wall over it from there)
+    const holes = [[store.door[0] - STORE_POST, store.door[1] + STORE_POST, STORE_OPEN_TOP], ...fr]
     for (const [a, b, top] of holes) {
       out = out.flatMap(([z0, z1, y0]) => (y0 !== 0 || z1 <= a || z0 >= b ? [[z0, z1, y0]] : [[z0, a, 0], [b, z1, 0]].filter(([p, q]) => q - p > 0.001)))
       out.push([a, b, top])
@@ -88,6 +89,14 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
     return out
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [from, to, door, store?.door[0], store?.door[1], store?.fridges.map((f) => f.join()).join()])
+  // (the dark rail under the frieze, along the wall but over the stock room's doorway (item 1053))
+  const railRuns = useMemo(() => {
+    const a = mid - l / 2, b = mid + l / 2
+    if (!store) return [[a, b]]
+    const g0 = store.door[0] - STORE_POST, g1 = store.door[1] + STORE_POST
+    return [[a, Math.min(b, g0)], [Math.max(a, g1), b]].filter(([p, q]) => q - p > 0.001)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mid, l, store?.door[0], store?.door[1]])
   // (pictures along the wall, a print then a scroll in turn, about a metre apart, leaving the shelf's stretch clear)
   // (the shelf in the far third of the wall, or the near one if the door's in the far one)
   const shelfZ0 = door !== undefined && Math.abs(door - (mid + l * 0.3)) < 1.3 ? mid - l * 0.3 : mid + l * 0.3
@@ -235,7 +244,8 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
           <planeGeometry args={[l, 0.2]} />
           <meshToonMaterial color="#ffffff" map={frieze} />
         </mesh>
-        <Box size={[0.03, 0.025, l]} color="#3a2416" position={[-0.01, WALL_H - 0.31, mid]} />
+        {/* (item 1053, the owner's 「紅框區那一塊挖掉」: not over the stock room's doorway, open up to the frieze there) */}
+        {railRuns.map(([a, b]) => <Box key={a} size={[0.03, 0.025, b - a]} color="#3a2416" position={[-0.01, WALL_H - 0.31, (a + b) / 2]} />)}
         </StaticBatch>
         <RegionAtlas name="wall" />
         </group>
