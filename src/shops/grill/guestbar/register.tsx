@@ -2,6 +2,7 @@ import { memo, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { StaticBatch } from '@/scene/render/StaticBatch'
+import { RegionAtlas } from '@/scene/render/RegionAtlas'
 import { Omamori } from '@/shops/grill/decor/Omamori'
 import type { Lang } from '@/data/i18n'
 import { setTip } from '@/scene/interact/hoverTip'
@@ -167,8 +168,17 @@ function RegisterImpl({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
         </group>
       </group>
       </Movable>
+      {/* (item 574's till region, step 3: the toon pictures of every till piece's still batch above packed on one atlas (scene/render/
+          slotAtlas: the models' own pictures too), so the room's merge draws them a few at a time, not one a picture; only the till's pieces
+          (their edit ids), though it looks in all that's beside them) */}
+      <RegionAtlas name="till" pick={inTill} />
     </>
   )
+}
+/** (item 574's till region) a mesh of one of the till's pieces: the nearest piece it's in is one of the till's (`till-…`) */
+const inTill = (m: THREE.Object3D) => {
+  for (let q: THREE.Object3D | null = m; q; q = q.parent) if (q.userData.editId) return String(q.userData.editId).startsWith('till-')
+  return false
 }
 
 /** the little plates on the notes' slots */

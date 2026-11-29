@@ -26,6 +26,13 @@ export const batchMade = (m: THREE.Object3D) => !!m.parent?.userData.batchMade
 type Img = CanvasImageSource & { width: number; height: number }
 const imgOf = (t: THREE.Texture | null | undefined) => (t?.image as Img | undefined) ?? null
 const ready = (t: THREE.Texture) => { const i = imgOf(t); return !!i && i.width > 0 && i.height > 0 && (!(i instanceof HTMLImageElement) || i.complete) }
+/** (item 574's till region) a picture the canvas can draw: not a compressed one (a model's KTX2 in the build) nor one of bare numbers */
+const drawable = (t: THREE.Texture) => {
+  if ((t as THREE.CompressedTexture).isCompressedTexture || (t as THREE.DataTexture).isDataTexture) return false
+  const i = t.image as unknown
+  return (typeof HTMLImageElement !== 'undefined' && i instanceof HTMLImageElement) || (typeof HTMLCanvasElement !== 'undefined' && i instanceof HTMLCanvasElement)
+    || (typeof ImageBitmap !== 'undefined' && i instanceof ImageBitmap) || (typeof OffscreenCanvas !== 'undefined' && i instanceof OffscreenCanvas)
+}
 const own = (t: THREE.Texture | null | undefined) => !!t && !isDummyMap(t) && !isFlatNormal(t)
 const repeats = (w: number) => w === THREE.RepeatWrapping
 /** a number for each picture (its image: copies of a texture tiled another way share it, and one patch serves them all) */
@@ -40,15 +47,18 @@ function fit(mat: THREE.Material): mat is THREE.MeshToonMaterial {
   if (!t.isMeshToonMaterial || !own(t.map) || t.transparent || t.opacity < 1 || t.alphaTest > 0.002 || t.side !== THREE.FrontSide) return false
   if (t.alphaMap || own(t.emissiveMap) || t.emissive.getHex() !== 0 || t.bumpMap || t.lightMap || t.aoMap || t.displacementMap) return false
   if (t.wireframe || t.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile || t.map!.rotation !== 0) return false
-  // (uploaded foot down, as the atlas is (a model's own pictures aren't: their UVs run the other way))
-  if (!t.map!.flipY || (own(t.normalMap) && !t.normalMap!.flipY)) return false
+  if (!drawable(t.map!) || (own(t.normalMap) && !drawable(t.normalMap!))) return false
+  // (a model's own pictures are uploaded head down (flipY false: their UVs run the other way) and the atlas foot down: taken all the same,
+  // drawn on it upside down (draw), so the same UVs find the same texels (item 574's till region, whose pictures are all a model's); its
+  // normals uploaded the same way as its picture)
+  if (own(t.normalMap) && t.normalMap!.flipY !== t.map!.flipY) return false
   // (a normal map of its own laid on as its picture is: the same tiling, the same place)
   const n = t.normalMap
   if (own(n) && (n!.repeat.x !== t.map!.repeat.x || n!.repeat.y !== t.map!.repeat.y || n!.offset.x !== t.map!.offset.x || n!.offset.y !== t.map!.offset.y || n!.rotation !== 0)) return false
   return true
 }
 /** which patch a material's picture goes on: its picture (its image: the same picture tiled two ways is one patch), its normals', its tint */
-const memberOf = (t: THREE.MeshToonMaterial) => `${idOf(imgOf(t.map))}|${own(t.normalMap) ? idOf(imgOf(t.normalMap)) : 0}|${t.color.getHexString()}`
+const memberOf = (t: THREE.MeshToonMaterial) => `${idOf(imgOf(t.map))}|${own(t.normalMap) ? idOf(imgOf(t.normalMap)) : 0}|${t.color.getHexString()}|${t.map!.flipY ? 'f' : 'h'}`
 /** everything of a material's look but its picture, its normals and its colour: what the atlas's one material must share (a normal map's
  * strength too, among those that have one: checked as they're gathered) */
 // (with a normal map of its own or not apart: an atlas of normals is the whole atlas's size, and flat over every picture without, a
@@ -59,12 +69,15 @@ function restOf(t: THREE.MeshToonMaterial) {
 }
 
 type Patch = { map: THREE.Texture; normal: THREE.Texture | null; tint: THREE.Color; w: number; h: number; x: number; y: number }
-/** a picture into its patch with a margin of itself round it as it wraps (scene/render/atlasMerge's drawPatch), at the patch's size */
+/** a picture into its patch with a margin of itself round it as it wraps (scene/render/atlasMerge's drawPatch), at the patch's size; a
+ * model's (uploaded head down, flipY false) upside down, so its v runs up the patch as a picture uploaded foot down does (onPatch's one way
+ * for both) */
 function draw(g: CanvasRenderingContext2D, p: Patch, img: CanvasImageSource, pad: number) {
   g.save()
   g.beginPath()
   g.rect(p.x - pad, p.y - pad, p.w + 2 * pad, p.h + 2 * pad)
   g.clip()
+  if (!p.map.flipY) { g.translate(0, 2 * p.y + p.h); g.scale(1, -1) }
   // (drawn down a little to its patch (patchSide): as smoothly as the canvas can)
   g.imageSmoothingEnabled = true
   g.imageSmoothingQuality = 'high'
@@ -190,18 +203,25 @@ export function regionAtlas(root: THREE.Object3D, only: (m: THREE.Mesh) => boole
     groups.set(key, g)
   })
   if (waiting) return null
+  const replaced = new Set<THREE.Texture>()
   for (const [gk, g] of groups) {
     // (one look already: nothing to gain)
     if (g.members.size < 2) continue
-    const members = [...g.members.values()]
     // (any of them reading its points' colours (the plaster's tint by height): all of them do, white where they didn't)
     const tinted = g.meshes.some((m) => (m.material as THREE.MeshToonMaterial).vertexColors)
-    const shareKey = `${gk}|${[...g.members.keys()].sort().join(',')}|${pad}|${tinted}|${g.scale ? `${g.scale.x},${g.scale.y}` : '-'}`
+    // (item 574's till region: a page no larger on a side than its upload keeps (textureCap's cap, twice it at most): the till's eighteen
+    // pictures packed 1024 by 4096 were sent at half that, every patch blurred (the ingot's brocade); more than that, on more pages, each its
+    // own material, the fewest that keep them whole)
+    const limit = 2 * texCap()
+    for (const page of pagesOf([...g.members.entries()], pad, limit)) {
+    if (page.length < 2) continue
+    const members = page.map(([, p]) => p)
+    const shareKey = `${gk}|${page.map(([k]) => k).sort().join(',')}|${pad}|${tinted}|${g.scale ? `${g.scale.x},${g.scale.y}` : '-'}`
     const share = SHARED.get(shareKey)
     let mat: THREE.MeshToonMaterial, W: number, H: number
     if (share) {
       ;({ mat, W, H } = share)
-      for (const [k, p] of g.members) { const a = share.at.get(k)!; p.x = a.x; p.y = a.y }
+      for (const [k, p] of page) { const a = share.at.get(k)!; p.x = a.x; p.y = a.y }
       share.refs++
     } else {
       const packed = packPatches(members, pad)
@@ -209,14 +229,16 @@ export function regionAtlas(root: THREE.Object3D, only: (m: THREE.Mesh) => boole
       H = packed.H
       members.forEach((p, i) => { p.x = packed.at[i].x; p.y = packed.at[i].y })
       mat = makeAtlas(g, members, W, H, pad, tinted)
-      SHARED.set(shareKey, { mat, W, H, at: new Map([...g.members].map(([k, p]) => [k, { x: p.x, y: p.y }])), refs: 1 })
+      SHARED.set(shareKey, { mat, W, H, at: new Map(page.map(([k, p]) => [k, { x: p.x, y: p.y }])), refs: 1 })
     }
     used.push(shareKey)
     stats.atlases++
     const looks = new Set<string>()
+    const onPage = new Set(members)
     for (const m of g.meshes) {
       const t = m.material as THREE.MeshToonMaterial
       const p = g.members.get(memberOf(t))!
+      if (!onPage.has(p)) continue
       const geo = onAtlas(m.geometry, t.map!, p, W, H)
       if (!geo) { stats.skipped++; continue }
       looks.add(`${t.map!.uuid}|${own(t.normalMap) ? t.normalMap!.uuid : '-'}|${t.color.getHexString()}|${t.vertexColors}`)
@@ -232,10 +254,53 @@ export function regionAtlas(root: THREE.Object3D, only: (m: THREE.Mesh) => boole
       m.material = mat
       m.userData.atlased = true
       stats.meshes++
+      replaced.add(t.map!)
+      if (own(t.normalMap)) replaced.add(t.normalMap!)
     }
     stats.looks += looks.size
+    }
   }
+  if (replaced.size) releaseUnused(root, replaced)
   return stats
+}
+
+/** a mesh a StaticBatch hides for good, drawn by its merged ones (its holder marked drawnElsewhere, beside the group marked batchMade; not a
+ * homeCopy's mover, marked so only while it's at home) */
+const batchHidden = (o: THREE.Object3D) => {
+  for (let q = o.parent; q; q = q.parent) if (q.userData.drawnElsewhere && q.parent?.children.some((c) => c.userData.batchMade)) return true
+  return false
+}
+/** (item 574's till region) the pictures an atlas has taken the place of let go off the GPU (they're kept, sent again if they're drawn again),
+ * those no other mesh in the scene uses, shown or hidden, but a batch's hidden originals: a model's own pictures were sent as the shop
+ * loaded, before the atlas was made, and stayed there beside it (the till's eighteen: 642 -> 644 textures with the atlas's two pages) */
+function releaseUnused(root: THREE.Object3D, maps: Set<THREE.Texture>) {
+  let top = root
+  while (top.parent) top = top.parent
+  const used = new Set<THREE.Texture>()
+  top.traverse((o) => {
+    const m = o as THREE.Mesh
+    if (!m.isMesh || m.userData.atlased || batchHidden(m)) return
+    for (const mat of ([] as THREE.Material[]).concat(m.material)) {
+      const t = mat as THREE.MeshStandardMaterial
+      if (t.map) used.add(t.map)
+      if (t.normalMap) used.add(t.normalMap)
+    }
+  })
+  // (a model's own only (flipY false): the program-drawn pictures of the regions done before are left as they were)
+  for (const t of maps) if (!t.flipY && !used.has(t)) t.dispose()
+}
+
+/** (item 574's till region) a group's patches on as few pages as keep each page within `limit` on a side: packed all on one if it does,
+ * else split in two of about the same area (the largest first, each to the lighter) and each tried again */
+function pagesOf<K>(members: [K, Patch][], pad: number, limit: number): [K, Patch][][] {
+  if (members.length < 2) return [members]
+  const packed = packPatches(members.map(([, p]) => p), pad)
+  if (packed.W <= limit && packed.H <= limit) return [members]
+  const sorted = [...members].sort((a, b) => b[1].w * b[1].h - a[1].w * a[1].h)
+  const A: [K, Patch][] = [], B: [K, Patch][] = []
+  let a = 0, b = 0
+  for (const e of sorted) { if (a <= b) { A.push(e); a += e[1].w * e[1].h } else { B.push(e); b += e[1].w * e[1].h } }
+  return [...pagesOf(A, pad, limit), ...pagesOf(B, pad, limit)]
 }
 
 /** the atlas's picture (and its normals', where any have them) drawn, and the one material over them */
