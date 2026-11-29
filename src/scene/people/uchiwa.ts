@@ -197,15 +197,17 @@ function bank(g: G, y: number, r: number, step: number, off: number, fill: strin
 }
 
 /** a festival's 祭 as a matsuri uchiwa has it printed (item 963, the owner's 「上面可以寫上一個"祭"字」「用紅色」): big, in a deep red (the
- * fish's vermilion beside it is a touch orange), in the shop's sign face, its strokes made a little heavier with a line of its own red */
+ * fish's vermilion beside it is a touch orange), in the shop's sign face at its own weight, and a ring of the bare paper round its strokes,
+ * so the rays behind stop short of them (item 965, the owner's 「祭的字要清楚，不糊在一起。」: set bold and thickened with a line of its own
+ * red, its strokes ran into each other and the spaces between them filled) */
 function matsuri(g: G, x: number, y: number, size: number) {
   g.save()
-  g.font = `bold ${size}px ${SIGN_FONT}`
+  g.font = `${size}px ${SIGN_FONT}`
   g.textAlign = 'center'
   g.textBaseline = 'middle'
   g.lineJoin = 'round'
-  g.strokeStyle = C.red
-  g.lineWidth = size * 0.03
+  g.strokeStyle = C.paperBack
+  g.lineWidth = size * 0.036
   g.strokeText('祭', x, y)
   g.fillStyle = C.red
   g.fillText('祭', x, y)
@@ -225,7 +227,6 @@ function paintBack(g: G) {
   bank(g, 340, 40, 62, 40, '#cbd8e9', rnd)
   kasumi(g, 286, 366, 190, 16, C.goldPale, C.gold)
   bank(g, 390, 34, 56, 18, '#f1efe7', rnd)
-  matsuri(g, 268, 132, 168)
   // (the shoal: along the clouds' top under the 祭, then up past its right, each turned to its way, a little of a wiggle each, the
   // biggest leading)
   SHOAL.forEach(([x, y, L], k) => {
@@ -233,6 +234,8 @@ function paintBack(g: G) {
     fish(g, x, y, L, 0.34, Math.atan2(c[1] - a[1], c[0] - a[0]) + (rnd() - 0.5) * 0.25, C.vermilion, C.cream)
   })
   ribs(g, 0.07, 1.4)
+  // (the 祭 last, over the ribs' faint shadows too: nothing crosses its strokes (item 965))
+  matsuri(g, 268, 132, 168)
 }
 /** the back's shoal (x, y, length), clear of the 祭 (x 184 to 352, down to y 216) */
 const SHOAL: [number, number, number][] = [[60, 262, 28], [124, 256, 30], [188, 252, 32], [252, 250, 35], [318, 248, 38], [394, 230, 42], [446, 180, 46]]
