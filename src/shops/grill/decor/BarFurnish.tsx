@@ -1,4 +1,7 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
+import { useFrame } from '@react-three/fiber'
+import { mergeByMaterial } from '@/scene/render/StaticBatch'
+import { norenBreeze } from '@/shops/grill/guestbar/lanterns'
 import { reflectStudio } from '@/scene/render/studio'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
@@ -119,6 +122,84 @@ export function DoorBambooModel() {
     return o
   }, [gltf])
   return <primitive object={obj} />
+}
+/**
+ * (item 1044, the owner's 「門口的青竹也會隨風飄盪」) the door's bamboo in the street's air, as the door's noren is (guestbar/lanterns'
+ * norenBreeze: the same gusts, so the two go together): each culm bent from the soil up, its top the most (h^1.7: the soil holds its foot),
+ * out to the street and back along the way in's line and a little aside, a little lower as it bends; across the clump each culm a little
+ * behind the next (SWAY_BANDS of them along it); its leaves fluttering in it the more. Done on the points of its own merged meshes each
+ * frame (no program of its own: a shader of its own would be one more for each of its two materials; its draws as the batch made them, a
+ * material each and its ink line), the box, the soil and the pebbles as they stand; out of the room's merge (noWorld), its bounds grown by
+ * the sway. In its own units (the planter 0.3 across, its soil 0.27 up, the culms to 2.45 over it: the first one again, item 1048): SWAY_AMP
+ * at a culm's top in a full gust, about 2% of its height
+ */
+const SWAY_SOIL = 0.27, SWAY_H = 2.3, SWAY_AMP = 0.045, SWAY_FLUTTER = 0.006, SWAY_BANDS = 16
+const SWAY_DX = 0.3 / Math.hypot(0.3, 0.95), SWAY_DZ = 0.95 / Math.hypot(0.3, 0.95)
+type SwayPart = { geo: THREE.BufferGeometry; attr: THREE.BufferAttribute; base: Float32Array; k: Float32Array; band: Uint8Array; ph: Float32Array | null }
+export function DoorBambooSway() {
+  const gltf = useGLTF(DOOR_BAMBOO_URL) as unknown as { scene: THREE.Group }
+  const sway = useMemo(() => {
+    const o = toonOf(DOOR_BAMBOO_URL, gltf.scene)
+    o.traverse((m) => { if ((m as THREE.Mesh).isMesh) { m.castShadow = true; m.receiveShadow = true } })
+    // (the model as made, shared by every copy: what's left whole by the merge (the leaves, one mesh already) is copied before it's moved)
+    const shared = new Set<THREE.BufferGeometry>()
+    made.get(DOOR_BAMBOO_URL)?.traverse((m) => { const g = (m as THREE.Mesh).geometry; if (g) shared.add(g) })
+    mergeByMaterial(o)
+    o.updateWorldMatrix(true, true)
+    const inv = new THREE.Matrix4().copy(o.matrixWorld).invert()
+    const meshes: THREE.Mesh[] = []
+    o.traverse((m) => { if ((m as THREE.Mesh).isMesh) meshes.push(m as THREE.Mesh) })
+    const parts: SwayPart[] = []
+    for (const me of meshes) {
+      if (shared.has(me.geometry)) {
+        me.geometry = me.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, me.matrixWorld))
+        o.add(me)
+        me.position.set(0, 0, 0)
+        me.quaternion.identity()
+        me.scale.set(1, 1, 1)
+      }
+      me.userData.noWorld = true
+      const geo = me.geometry, attr = geo.attributes.position as THREE.BufferAttribute, n = attr.count
+      const base = Float32Array.from(attr.array as ArrayLike<number>)
+      const k = new Float32Array(n), band = new Uint8Array(n)
+      const leaf = /Cutout/.test((me.material as THREE.Material).name) || /Leaves/.test(me.name)
+      const ph = leaf ? new Float32Array(n) : null
+      for (let i = 0; i < n; i++) {
+        const x = base[3 * i], y = base[3 * i + 1], z = base[3 * i + 2]
+        const h = (y - SWAY_SOIL) / SWAY_H
+        k[i] = h > 0 ? Math.pow(Math.min(1.2, h), 1.7) : 0
+        // (where across the clump it stands: its culm's place in the gusts' passing (the clump 0.45 wide, its culms arched 0.8 out))
+        band[i] = Math.max(0, Math.min(SWAY_BANDS - 1, Math.floor(((x + 0.25) * 1.2 + (z + 0.2) * 0.8) / 1.4 * SWAY_BANDS)))
+        if (ph) ph[i] = x * 31 + z * 27 + y * 13
+      }
+      geo.computeBoundingSphere()
+      if (geo.boundingSphere) geo.boundingSphere.radius += SWAY_AMP * 2
+      parts.push({ geo, attr, base, k, band, ph })
+    }
+    return { o, parts }
+  }, [gltf])
+  // (its points' own copies, let go as it goes)
+  useEffect(() => () => { for (const p of sway.parts) p.geo.dispose() }, [sway])
+  const wind = useMemo(() => new Float32Array(SWAY_BANDS), [])
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime
+    for (let b = 0; b < SWAY_BANDS; b++) wind[b] = norenBreeze(t, b * 0.22) * SWAY_AMP
+    for (const p of sway.parts) {
+      const a = p.attr.array as Float32Array, n = p.attr.count, { base, k, band, ph } = p
+      for (let i = 0; i < n; i++) {
+        const kk = k[i]
+        if (kk === 0) continue
+        let d = kk * wind[band[i]], fy = 0
+        if (ph) { const f = kk * SWAY_FLUTTER * Math.sin(t * 7.1 + ph[i]); d += f; fy = f * 0.5 }
+        const j = 3 * i
+        a[j] = base[j] + d * SWAY_DX
+        a[j + 1] = base[j + 1] - Math.abs(d) * 0.12 * kk + fy
+        a[j + 2] = base[j + 2] + d * SWAY_DZ
+      }
+      p.attr.needsUpdate = true
+    }
+  })
+  return <primitive object={sway.o} />
 }
 /** unseen boxes over the door's bamboo, its planter and over it its culms' own reach (their lean to the building's side, their arch out to
  * the street), not its leaves' spread: what's said when it's pointed at. (Item 849: the whole clump's box at 0.6 a side, as it was, reached

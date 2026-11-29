@@ -16,7 +16,7 @@ import { ShopFront, DOOR_SPILL, SPILL_IN, SPILL_OUT, DOOR_OPEN, RAIN_NOW, doorLi
 import { BIG_HANG, NorenModel, NOREN_REACH, NOREN_PUSH, NOREN_FOLD, NOREN_UNDER, NOREN_GOING, DOOR_GAP, norenBreeze, type ClothUniforms, NOREN_BIG, NOREN_WIDE, NOREN_CORD, CHOCHIN_PAIR, CHOCHIN_OFF, Chochin, FISH_LANTERN_OUT, FishLantern } from './lanterns'
 import { ShoeVases, CAT_STAND_Z, SHOE_CAB_Z, SHOE_CAB_X, ShoeCupboard, CAT_TOP, FELT_TOP, DOOR_CATS, CatStand } from './genkan'
 import { KASA_AT, KasaStand, RainGearWarm } from './seats'
-import { DoorBambooHit, DoorBambooModel } from '@/shops/grill/decor/BarFurnish'
+import { DoorBambooHit, DoorBambooSway } from '@/shops/grill/decor/BarFurnish'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { DoorRain } from './doorRain'
 /** where the door's bamboo stands (the doorway's frame: x along the front, + toward the north wall; z out to the street): its box's foot
@@ -24,7 +24,10 @@ import { DoorRain } from './doorRain'
  * its rim 2 mm off the facade's dark side panel); out to the street 0.30 so its culms stand in front of the door's frame, not hidden behind
  * its post (item 728, the owner's 「竹往前，不被門吃掉」) (blender/bamboo.py's AT, the same) */
 // (its foot 6 mm down into the earth (item 741): it stood in the gravel there, the earth 2 mm under its foot once the gravel was gone)
-const DOOR_BAMBOO_AT: [number, number, number] = [0.692, -0.466, 0.622]
+// (item 1048, the owner's 「門口的青竹改回第一版本」: back to the first one (item 703), where it stood then: right of the way in, 0.09
+// right of the fish lantern, under the eave (blender/bamboo.py's AT). Its upright clump can't stand where items 707 to 849 had it: between
+// the building's side and the lantern's box there's 8.5 cm at the lantern's height, its leaves in the lantern; there it's clear of both)
+const DOOR_BAMBOO_AT: [number, number, number] = [1.08, -0.466, 0.3]
 const DOOR_BAMBOO_SAYS = nameOver('【門口植栽】青竹', '燒杉木箱裡的一叢青竹，迎客，也替門口擋一點街上的目光')
 /** (item 1007: pointed at, the fish lantern said nothing of its own, and the pointer went through it to the shrine's lamp inside the shop) */
 const FISH_LANTERN_SAYS = nameOver('【門口】魚燈', '圓燈籠下吊著一條紙魚，跟門口兩盞長提灯一起亮，告訴街上的人這裡是烤魚店')
@@ -241,7 +244,9 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
           of the way in, under the eave, beside the fish lantern (blender/bamboo.py, its branches and leaves kept clear of the lantern and the
           eave as measured there); only to look at: named when pointed at) */}
       <Movable id="doorbamboo" label="門口綠竹" ground={DOOR_BAMBOO_AT[1]}>
-        <StaticBatch plain><group position={DOOR_BAMBOO_AT}><DoorBambooModel /></group></StaticBatch>
+        {/* (item 1044, the owner's 「門口的青竹也會隨風飄盪」: swaying in the street's air with the noren, its own merged meshes' points moved
+            each frame: not in a still batch) */}
+        <group position={DOOR_BAMBOO_AT}><DoorBambooSway /></group>
         {/* (and its soft shadow on the ground round its foot (item 707): the box and the clump over it standing on the street, not floating) */}
         <group position={DOOR_BAMBOO_AT}><BlobShadow r={0.27} /></group>
         <group position={DOOR_BAMBOO_AT}><DoorBambooHit {...DOOR_BAMBOO_SAYS} /></group>

@@ -432,6 +432,9 @@ const RELAIDS: [string, string[]][] = [
   // as made it's whole from every side (tests/e2e/_storemat1046.mjs, near and far), so what's kept for it by hand had it turned off the
   // level, half of it under the floor, cut along the line where the two meet: dropped once, back to lying flat at its doorway)
   ['jgs-edit-relaid-53', ['storemat']],
+  // (item 1048, the owner's 「門口的青竹改回第一版本」: the door's bamboo back where it first stood, beside the fish lantern: what was kept
+  // for it (moved by hand where it stood since) dropped once)
+  ['jgs-edit-relaid-54', ['doorbamboo']],
 ]
 const relaidDue = RELAIDS.filter(([k]) => { try { return !localStorage.getItem(k) } catch { return false } })
 const relaid = !relaidDue.length
