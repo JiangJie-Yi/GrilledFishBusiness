@@ -165,11 +165,33 @@ function whiteNotSent(o: THREE.Object3D) {
   const ic = (o as THREE.InstancedMesh).instanceColor
   return !!ic && WHITE_COPIES.get(o as THREE.InstancedMesh) === ic && !WHITE_ON_GPU.has(ic)
 }
-/** (in development: how many draws whiteNotSent has held back, all told: `__whiteHeld.n`; nought once the page has loaded, as it should be) */
-const WHITE_HELD = { n: 0 }
+/** (in development: how many draws whiteNotSent has held back, all told: `__whiteHeld.n`, nought as it should be; and whose, the last few by
+ * name and what they're under: `__whiteHeld.who`) */
+const WHITE_HELD = { n: 0, who: [] as string[] }
+const heldName = (o: THREE.Object3D) => { const n: string[] = []; for (let q: THREE.Object3D | null = o; q && n.length < 4; q = q.parent) n.push(q.name || q.type); return n.join(' < ') }
 if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __whiteHeld: WHITE_HELD })
 /** `?nothing=0` in the address: everything drawn, as before (to set the two side by side) */
 const DRAW_ALL = typeof location !== 'undefined' && new URLSearchParams(location.search).get('nothing') === '0'
+/**
+ * (item 589) and given as it's put into a scene (an object's 'added', what's added and all under it, once what it's put under is in one):
+ * one made again whole mid-business (the plate rack's stacks and their ink as a plate's taken or put, the till's coin piles, a spill's
+ * pieces: the Tester window's reading) had its white given only as it was first drawn, between the looks at the scene, and was held back a
+ * frame or two, a flicker each time. Put in, it has its white before three next lists what to draw, on the GPU for its first draw. By the
+ * event, not three's add: React Three Fiber puts one in before another by splicing the children itself and telling it 'added' (the plates'
+ * ink, held back as a plate was put on the low rack, the first try). (Three's own kept under a key of the browser's, so a hot update of this
+ * file wraps three's, not the last wrapper)
+ */
+{
+  const P = THREE.Object3D.prototype
+  const kept = P as unknown as Record<symbol, THREE.Object3D['dispatchEvent'] | undefined>
+  const OWN = Symbol.for('jgs-three-dispatchEvent')
+  const dispatch = (kept[OWN] ??= P.dispatchEvent)
+  const inScene = (o: THREE.Object3D | null) => { for (let q = o; q; q = q.parent) if ((q as THREE.Scene).isScene) return true; return false }
+  P.dispatchEvent = function (this: THREE.Object3D, event: { type: string }) {
+    dispatch.call(this, event as Parameters<THREE.Object3D['dispatchEvent']>[0])
+    if (event.type === 'added' && !DRAW_ALL && inScene(this)) this.traverse(ownColour)
+  } as THREE.Object3D['dispatchEvent']
+}
 /** (in development: how many draws drawsNothing has spared, all told: `__nothingDrawn.n`) */
 const NOTHING = { n: 0 }
 if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __nothingDrawn: NOTHING })
@@ -195,7 +217,10 @@ export function normalizeRenderer(r: THREE.WebGLRenderer) {
     // the two first-met marks below, so a draw held back isn't taken for the first one (the Origin window's: an empty instanced mesh met
     // first here was marked met, held back, and never drawn again while empty: its program made only as its first copy came, mid-business)
     ownColour(object)
-    if (whiteNotSent(object)) { if (import.meta.env.DEV) WHITE_HELD.n++; return }
+    if (whiteNotSent(object)) {
+      if (import.meta.env.DEV) { WHITE_HELD.n++; if (WHITE_HELD.who.length < 20) WHITE_HELD.who.push(`${heldName(object)}${scene ? '' : ' (shadow)'}`) }
+      return
+    }
     // (item 804) one that would leave nothing in the picture not drawn at all, before its program's set and its uniforms sent: see-through
     // at nought (an effect between its showings, a glow, a ripple, a spark; a pointer's unseen box) with plain or additive blending and no
     // depth written, or one writing neither colour, depth nor stencil. Every frame they were drawn as the rest, some tens of a busy frame's
