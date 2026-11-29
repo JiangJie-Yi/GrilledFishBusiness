@@ -6,7 +6,10 @@
 #   手動：關掉上面那些程式後，在新的 PowerShell 視窗執行一次（還有程式開著就列出是哪些，什麼都不改）：
 #     powershell -ExecutionPolicy Bypass -File C:\Users\augus\Projects\JapaneseGrillSimulator\scripts\rename-folder.ps1
 # 改名之後：git 的 worktree 記錄修好、它們借用的 node_modules 連結指到新資料夾 → 文件與設定裡的路徑換新
-# → 半夜推送的排程換成新名字與新路徑 → 備忘複製到新資料夾的位置 → 在新資料夾重開開發伺服器 → 測試通過才提交、推上去。
+# → 半夜推送的排程換成新名字與新路徑 → 備忘複製到新資料夾的位置 → 在新資料夾重開開發伺服器 → 提交、跑測試（推上去交給半夜的排程）。
+# 第 861 項（店主 11-29「Project 我看還是一樣的名稱」：732 起等了兩天，Claude App、VS Code、命令列視窗從沒同時關掉）：Claude 的對話不必
+#   結束，各自用 App 的換資料夾移出去（改名後再移進新資料夾）；店主只要關 VS Code 與 11-15 的命令列視窗。另外也停其他視窗 worktree
+#   的測試伺服器（借用這裡 node_modules 的連結，開著這裡的程式檔）與對話留下來的外掛（npx @playwright/mcp），改不了時列出可能是誰。
 # 演練：-Old、-New 指到別的資料夾並加 -Rehearse，只做等候與改名（不碰文件、設定、排程、備忘、git）。-List 只列出現在開著資料夾的程式。
 param(
   [switch]$Wait,
@@ -95,10 +98,37 @@ function Scan {
     $grew = $false
     foreach ($p in $all) { if ($dev.Contains([int]$p.ParentProcessId) -and $dev.Add([int]$p.ProcessId)) { $grew = $true } }
   } while ($grew)
+  # the other windows' test servers (item 861): vite run out of a worktree whose node_modules is a link into this folder (on 11-29
+  # Tester's 5253, 5254 and Optimization's 5271, 5291, 4271, 4291): working elsewhere, they hold this folder's programs (rolldown's
+  # .node) and the move fails on them, and they outlive the Claude window that started them (its shell stopped, the server left
+  # running); stopped just before the move like the dev server, not started again (their windows start them where they are)
+  $links = @(foreach ($l in @(git -C $old worktree list --porcelain 2>$null)) {
+    if ($l -notlike 'worktree *') { continue }
+    $w = $l.Substring(9).Replace('/', [string][char]92)
+    if ($w -ieq $old) { continue }
+    $nm = Join-Path $w 'node_modules'
+    $it = Get-Item $nm -Force -ErrorAction SilentlyContinue
+    if ($it -and ($it.Attributes -band [IO.FileAttributes]::ReparsePoint)) { $nm }
+  })
+  $srv = New-Object 'System.Collections.Generic.HashSet[int]'
+  foreach ($v in $all) {
+    $c = "$($v.CommandLine)"
+    if ($dev.Contains([int]$v.ProcessId) -or $c -notlike '*vite*' -or $c -like '*vitest*' -or $c -like '*vite* build*') { continue }
+    if (-not @($links | Where-Object { $c -like "*$_\*" }).Count) { continue }
+    $p = $v
+    while ($p -and $srv.Add([int]$p.ProcessId)) {
+      $up = $byId[[int]$p.ParentProcessId]
+      if ($up -and $up.CommandLine -and ($up.CommandLine -like '*/c vite*' -or $up.CommandLine -like '*npx*vite*' -or $up.CommandLine -like '*npm*vite*')) { $p = $up } else { $p = $null }
+    }
+  }
+  do {
+    $grew = $false
+    foreach ($p in $all) { if ($srv.Contains([int]$p.ParentProcessId) -and $srv.Add([int]$p.ProcessId)) { $grew = $true } }
+  } while ($grew)
   $held = New-Object 'System.Collections.Generic.HashSet[int]'
   foreach ($p in $all) {
     $id = [int]$p.ProcessId
-    if ($id -eq $PID -or $dev.Contains($id)) { continue }
+    if ($id -eq $PID -or $dev.Contains($id) -or $srv.Contains($id)) { continue }
     $d = [FolderOf]::Cwd($id)
     if ($d -and (($d.TrimEnd('\') -ieq $old) -or ($d -ilike "$old\*"))) { [void]$held.Add($id) }
   }
@@ -111,14 +141,28 @@ function Scan {
   $left = New-Object 'System.Collections.Generic.HashSet[int]'
   foreach ($p in $roots) {
     $up = $byId[[int]$p.ParentProcessId]
-    if (($tools -contains $p.Name) -and ((-not $up) -or ($up.CreationDate -gt $p.CreationDate))) { [void]$left.Add([int]$p.ProcessId) }
+    # (item 861) and a Claude window's plug-in servers (npx @playwright/mcp, started in this folder) left when the window moved
+    # out or ended
+    $mcp = ($p.Name -eq 'node.exe' -or $p.Name -eq 'cmd.exe') -and ("$($p.CommandLine)" -match 'playwright|modelcontextprotocol|mcp-server')
+    if ((($tools -contains $p.Name) -or $mcp) -and ((-not $up) -or ($up.CreationDate -gt $p.CreationDate))) { [void]$left.Add([int]$p.ProcessId) }
   }
   do {
     $grew = $false
     foreach ($id in $held) { if ($left.Contains([int]$byId[$id].ParentProcessId) -and $left.Add($id)) { $grew = $true } }
   } while ($grew)
   $roots = @($roots | Where-Object { -not $left.Contains([int]$_.ProcessId) })
-  @{ Dev = $dev; Left = $left; Roots = $roots; ById = $byId }
+  @{ Dev = $dev; Srv = $srv; Left = $left; Roots = $roots; ById = $byId; Links = $links }
+}
+# (item 861) when the move fails though nothing works in the folder: who may have a file of it open, by what it runs (a program
+# out of the folder, or one of the folder's, also through a worktree's link): a window's test, a build, an editor's helper
+function Suspects($s) {
+  $in = @($old) + @($s.Links)
+  $ids = foreach ($p in $s.ById.Values) {
+    if ([int]$p.ProcessId -eq $PID) { continue }
+    $c = "$($p.CommandLine) $($p.ExecutablePath)"
+    if (@($in | Where-Object { $c -like "*$_\*" }).Count) { [int]$p.ProcessId }
+  }
+  if (@($ids).Count) { Tally $s $ids } else { '看不出來' }
 }
 function Tally($s, $ids) { (@(foreach ($id in $ids) { $s.ById[$id].Name -replace '\.exe$', '' }) | Group-Object | Sort-Object Count -Descending | ForEach-Object { "$($_.Name) $($_.Count)" }) -join '、' }
 function Who($s) {
@@ -138,9 +182,15 @@ function StopDev($ids) {
   foreach ($id in @($ids)) { try { Stop-Process -Id $id -Force -ErrorAction Stop; Say "  停了開發伺服器的程序 $id" } catch { } }
   if (@($ids).Count) { Start-Sleep -Seconds 2 }
 }
+function StopSrv($s) {
+  if (-not $s.Srv.Count) { return }
+  Say "  停了其他視窗 worktree 的測試伺服器 $($s.Srv.Count) 個程序（$(Tally $s $s.Srv)；它們用的是這個資料夾的 node_modules）"
+  foreach ($id in @($s.Srv)) { try { Stop-Process -Id $id -Force -ErrorAction Stop } catch { } }
+  Start-Sleep -Seconds 1
+}
 function StopLeft($s) {
   if (-not $s.Left.Count) { return }
-  Say "  停了留下來的命令列工具 $($s.Left.Count) 個（$(Tally $s $s.Left)；它們的上層早就結束了）"
+  Say "  停了留下來的命令列工具與外掛 $($s.Left.Count) 個（$(Tally $s $s.Left)；它們的上層早就結束了）"
   foreach ($id in @($s.Left)) { try { Stop-Process -Id $id -Force -ErrorAction Stop } catch { } }
   Start-Sleep -Seconds 1
 }
@@ -150,7 +200,7 @@ function StartDev([string]$dir) {
   Start-Process -FilePath 'cmd.exe' -ArgumentList '/c', 'npm.cmd run dev > logs\dev-server.log 2>&1' -WorkingDirectory $dir -WindowStyle Hidden
 }
 
-if ($List) { $s = Scan; Write-Host "開著 $old 的：$(if ($s.Roots.Count) { Who $s } else { '沒有' })（另計，改名前會停掉的：開發伺服器 $($s.Dev.Count) 個程序；留下來的命令列工具 $($s.Left.Count) 個$(if ($s.Left.Count) { "（$(Tally $s $s.Left)）" })）"; exit 0 }
+if ($List) { $s = Scan; Write-Host "開著 $old 的：$(if ($s.Roots.Count) { Who $s } else { '沒有' })（另計，改名前會停掉的：開發伺服器 $($s.Dev.Count) 個程序；其他視窗 worktree 的測試伺服器 $($s.Srv.Count) 個程序；留下來的命令列工具 $($s.Left.Count) 個$(if ($s.Left.Count) { "（$(Tally $s $s.Left)）" })）"; exit 0 }
 # (one at a time: a second copy, by hand or in the background, leaves it to the first)
 $one = New-Object System.Threading.Mutex($false, $(if ($Rehearse) { 'Global\GrilledFishBusinessRenameRehearse' } else { 'Global\GrilledFishBusinessRename' }))
 try { $mine = $one.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $mine = $true }
@@ -178,6 +228,7 @@ while (-not $moved) {
   Say "其他的 worktree：$($wts.Count) 個"
   $devWas = $s.Dev.Count -gt 0
   StopDev $s.Dev
+  StopSrv $s
   StopLeft $s
   for ($k = 1; $k -le 5 -and -not $moved; $k++) {
     try { [System.IO.Directory]::Move($old, $new); $moved = $true; Say "資料夾改名完成：$new" }
@@ -188,7 +239,7 @@ while (-not $moved) {
   if (-not $Wait) { Say '還有程式開著資料夾裡的檔案（看不出工作資料夾的：編輯器開著的檔、檔案總管的預覽…），關掉後再執行一次。什麼都沒改。'; exit 2 }
   if ((Get-Date) -gt $until) { Say "等了 $Hours 小時還是改不了，停止等候。什麼都沒改。"; exit 5 }
   $gap = [Math]::Min(900, [Math]::Max($Pause, 2 * $gap))
-  Say "還有程式開著資料夾裡的檔案，$gap 秒後再試"
+  Say "還有程式開著資料夾裡的檔案（可能是：$(Suspects (Scan))），$gap 秒後再試"
   Start-Sleep -Seconds $gap
   $said = ''
 }
@@ -210,15 +261,17 @@ if ($wts.Count) {
 }
 
 # 3. 文件與設定裡的路徑
-Swap "$new\CLAUDE.md" @(, @('Windows 排程工作「JapaneseGrillSimulator nightly push」', "Windows 排程工作「$wfb nightly push」"))
-Swap "$new\CLAUDE.md" @(, @('本機（`C:\Users\augus\Projects\JapaneseGrillSimulator`）是主', "本機（``C:\Users\augus\Projects\$wfb``）是主"))
-Swap "$new\HANDOFF.md" @(@('C:\Users\augus\Projects\JapaneseGrillSimulator', "C:\Users\augus\Projects\$wfb"), @('..\JapaneseGrillSimulator\', "..\$wfb\"))
+$pClaude = @(@('Windows 排程工作「JapaneseGrillSimulator nightly push」', "Windows 排程工作「$wfb nightly push」"), @('本機（`C:\Users\augus\Projects\JapaneseGrillSimulator`）是主', "本機（``C:\Users\augus\Projects\$wfb``）是主"))
+$pHandoff = @(@('C:\Users\augus\Projects\JapaneseGrillSimulator', "C:\Users\augus\Projects\$wfb"), @('..\JapaneseGrillSimulator\', "..\$wfb\"))
+Swap "$new\CLAUDE.md" $pClaude
+Swap "$new\HANDOFF.md" $pHandoff
 Swap "$new\.claude\settings.local.json" @(, @('//c/Users/augus/Projects/JapaneseGrillSimulator/', "//c/Users/augus/Projects/$wfb/"))
 Swap "$new\.team\project.json" @(@('"name": "JapaneseGrillSimulator"', "`"name`": `"$wfb`""), @('http://localhost:5174/JapaneseGrillSimulator/', "http://localhost:5174/$wfb/"))
 Swap "$new\.team\CHECKLIST.md" @(, @('# JapaneseGrillSimulator 審查清單', "# $wfb 審查清單"))
 Swap "$env:USERPROFILE\.claude\team\projects.json" @(, @('{ "name": "JapaneseGrillSimulator", "path": "C:/Users/augus/Projects/JapaneseGrillSimulator"', "{ `"name`": `"$wfb`", `"path`": `"C:/Users/augus/Projects/$wfb`""))
 Swap "$env:USERPROFILE\.claude\team\bin\install-task.ps1" @(, @("after JapaneseGrillSimulator's", "after $wfb's"))
-# (待辦第 176、695、732 列標完成，工作紀錄記一行)
+# (待辦第 176、695、732、861 列標完成，工作紀錄記一行)
+$rowsDone = '176', '695', '732', '861'
 $how = if ($Wait) { '在背景等到佔著資料夾的程式都關掉，自己改名' } else { '店主關掉佔著資料夾的程式後執行' }
 $done = "（**完成**：$(Get-Date -Format 'MM-dd HH:mm') 由 scripts\rename-folder.ps1 完成（$how），本機資料夾改名為 $wfb；半夜推送的排程換新名字與新路徑；備忘複製到新位置；設定、Agent Team 登記、CLAUDE.md、HANDOFF.md 的路徑換新） | 完成 |"
 $tp = "$new\TASKS.md"
@@ -226,13 +279,13 @@ $t = [System.IO.File]::ReadAllText($tp, $utf8)
 $nl = if ($t.Contains("`r`n")) { "`r`n" } else { "`n" }
 $lines = $t -split [regex]::Escape($nl)
 for ($i = 0; $i -lt $lines.Count; $i++) {
-  if ($lines[$i].StartsWith('| 176 |') -or $lines[$i].StartsWith('| 695 |') -or $lines[$i].StartsWith('| 732 |')) {
+  if (@($rowsDone | Where-Object { $lines[$i].StartsWith("| $_ |") }).Count) {
     $m = [regex]::Match($lines[$i], '\|\s*進行中[^|]*\|\s*$')
     if ($m.Success) { $lines[$i] = $lines[$i].Substring(0, $m.Index).TrimEnd() + $done }
   }
 }
 [System.IO.File]::WriteAllText($tp, ($lines -join $nl), $utf8)
-$wline = "- 176、695、732 收尾：本機資料夾改名 $wfb（$(Get-Date -Format 'yyyy-MM-dd HH:mm') 由 scripts\rename-folder.ps1 完成，$how：停開發伺服器、改名、路徑換新、排程重建、備忘複製、開發伺服器在新資料夾重開）。"
+$wline = "- 176、695、732、861 收尾：本機資料夾改名 $wfb（$(Get-Date -Format 'yyyy-MM-dd HH:mm') 由 scripts\rename-folder.ps1 完成，$how：停開發伺服器、改名、路徑換新、排程重建、備忘複製、開發伺服器在新資料夾重開）。"
 $wp = "$new\WORKLOG.md"
 $wt = [System.IO.File]::ReadAllText($wp, $utf8)
 $wnl = if ($wt.Contains("`r`n")) { "`r`n" } else { "`n" }
@@ -267,7 +320,8 @@ for ($k = 0; $k -lt 20 -and -not $ok; $k++) {
 }
 Say "開發伺服器（新資料夾）：$(if ($ok) { "http://localhost:5173/$wfb/ 有回應" } else { '還沒回應，稍等再開' })"
 
-# 7. 提交（TASKS、WORKLOG 只放這幾列與這一行：其他視窗還沒提交的列留在工作目錄），測試通過才推上去
+# 7. 提交（TASKS、WORKLOG 只放這幾列與這一行，CLAUDE.md、HANDOFF.md 只放路徑換新：其他視窗還沒提交的修改留在工作目錄；
+#    索引裡已經有別的視窗暫存的檔案就不提交），跑測試；推上去交給半夜的排程（第 861 項：改名不必馬上推，少一次沒人看著的部署）
 Set-Location $new
 [Environment]::CurrentDirectory = $new
 function Blob([string]$path) {
@@ -284,30 +338,33 @@ function Put([string]$path, [string]$text) {
   Remove-Item $tmp -Force
   if ($sha -match '^[0-9a-f]{40}$') { git update-index --cacheinfo "100644,$sha,$path" } else { Say "  $path 沒放進提交：$sha" }
 }
-git add CLAUDE.md HANDOFF.md 2>&1 | Out-Null
-try {
-  $tH = Blob 'TASKS.md'
-  $tW = [System.IO.File]::ReadAllText($tp, $utf8)
-  foreach ($r in '176', '695', '732') {
-    $pat = "(?m)^\| $r \|[^\n]*?(?=\r?\n|\z)"
-    $mW = [regex]::Match($tW, $pat)
-    $mH = [regex]::Match($tH, $pat)
-    if ($mW.Success -and $mH.Success) { $tH = $tH.Substring(0, $mH.Index) + $mW.Value + $tH.Substring($mH.Index + $mH.Length) }
-  }
-  Put 'TASKS.md' $tH
-  $wH = Blob 'WORKLOG.md'
-  Put 'WORKLOG.md' ($wH.TrimEnd("`r", "`n") + "`n" + $wline + "`n")
-} catch { Say "  TASKS、WORKLOG 沒放進提交：$($_.Exception.Message)" }
-git commit -q -m "docs: items 176, 695 and 732 done: the local folder renamed GrilledFishBusiness (scripts/rename-folder.ps1, $(if ($Wait) { 'waiting in the background until nothing held the folder open' } else { 'run by the owner once nothing held the folder open' })), the nightly push's task, the other windows' worktrees and the paths moved with it" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" 2>&1 | Out-Null
+function SwapText([string]$s, [string[][]]$pairs) { foreach ($p in $pairs) { $s = $s.Replace($p[0], $p[1]) }; return $s }
+$staged = @(git diff --cached --name-only 2>$null | Where-Object { $_ })
+if ($staged.Count) { Say "  索引裡已經有別的視窗暫存的檔案（$($staged -join '、')），這次不提交：改好的檔案留在工作目錄" }
+else {
+  try {
+    Put 'CLAUDE.md' (SwapText (Blob 'CLAUDE.md') $pClaude)
+    Put 'HANDOFF.md' (SwapText (Blob 'HANDOFF.md') $pHandoff)
+    $tH = Blob 'TASKS.md'
+    $tW = [System.IO.File]::ReadAllText($tp, $utf8)
+    foreach ($r in $rowsDone) {
+      $pat = "(?m)^\| $r \|[^\n]*?(?=\r?\n|\z)"
+      $mW = [regex]::Match($tW, $pat)
+      $mH = [regex]::Match($tH, $pat)
+      if ($mW.Success -and $mH.Success) { $tH = $tH.Substring(0, $mH.Index) + $mW.Value + $tH.Substring($mH.Index + $mH.Length) }
+    }
+    Put 'TASKS.md' $tH
+    $wH = Blob 'WORKLOG.md'
+    Put 'WORKLOG.md' ($wH.TrimEnd("`r", "`n") + "`n" + $wline + "`n")
+    git commit -q -m "docs: items 176, 695, 732 and 861 done: the local folder renamed GrilledFishBusiness (scripts/rename-folder.ps1, $(if ($Wait) { 'waiting in the background until nothing held the folder open' } else { 'run by the owner once nothing held the folder open' })), the nightly push's task, the other windows' worktrees and the paths moved with it" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" 2>&1 | Out-Null
+    Say "提交：$(git log -1 --format='%h %s' 2>$null)"
+  } catch { Say "  沒提交成：$($_.Exception.Message)" }
+}
 $test = npm test 2>&1 | Select-String -Pattern 'Tests ' | Select-Object -Last 1
 Say "測試：$test"
 $code = 0
-if ("$test" -match 'failed' -or -not "$test") { Say '測試沒過或沒跑：沒推'; $code = 3 }
-else {
-  git fetch origin -q 2>&1 | Out-Null
-  if ((git rev-list --count main..origin/main) -ne '0') { Say 'GitHub 上有本機沒有的提交：沒推'; $code = 4 }
-  else { git push origin main 2>&1 | Select-Object -Last 1 | ForEach-Object { Say "推送：$_" } }
-}
+if ("$test" -match 'failed' -or -not "$test") { Say '測試沒過或沒跑'; $code = 3 }
+Say '推送交給半夜的排程（00:05，測試通過才推）'
 Say "完成。之後在 Claude 打開 $new 繼續。"
 try { Copy-Item $log (Join-Path $new 'logs\rename-folder.log') -Force } catch { }
 exit $code
