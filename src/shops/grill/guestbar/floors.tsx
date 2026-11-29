@@ -88,12 +88,13 @@ function pavingOf(sm: THREE.MeshStandardMaterial, tinted: boolean) {
   let t = PAVING.get(sm)
   if (!t) {
     t = new THREE.MeshToonMaterial({ color: '#ffffff', map: sm.map ?? null, normalMap: sm.normalMap ?? null, vertexColors: tinted })
-    // (item 774: the granite and the pebble-wash one page now (blender/stonesteps.py's slot_atlas: one draw, not two), each picture as
-    // large as it was, so the page is twice the cap: kept at that, the pictures as sharp as they were on each tier. Their normals' strengths
-    // drawn into the page as they were here (the stones as smooth as the genkan's inside, item 485: the granite's at the floor's 0.8))
+    // (one page for the colour and one for the normals, 2048 square (item 774 packed the granite and the pebble-wash into one; item 1041
+    // bakes them): twice the cap, kept at that, the stones as sharp as they were on each tier; the normals' strengths baked in as they were
+    // here (the stones as smooth as the genkan's inside, item 485: the granite's at the floor's 0.8))
     for (const m of [t.map, t.normalMap]) if (m) m.userData.capScale = 2
-    // (item 1009: the normals baked from the stones as they were made, in their own UVs (the loader's channel 1): read as the loader set
-    // them up (its sign for UVs that run down, with no tangents of the model's own), or every rounded edge is lit from the wrong side)
+    // (item 1041: each part one plain slab now, its stones' colour and normals baked onto it (blender/stonesteps.py's bake_slabs), one page
+    // each in its one UV; the normals read as the loader set them up (its sign for UVs that run down, with no tangents of the model's own),
+    // or every stone's rounded edge is lit from the wrong side)
     t.normalScale.copy(sm.normalScale)
     t.name = sm.name
     PAVING.set(sm, t)
@@ -305,8 +306,8 @@ function ShopBase({ rects, genkan, drop, step, plinth }: { rects: [[number, numb
     add(stone.StoneFoot, STONE_MADE.StoneFoot, [-gy1, gFoot, ga0], [-gy0, gTop, ga1])
     const shared = new Set<THREE.BufferGeometry>()
     g.traverse((o) => { if ((o as THREE.Mesh).isMesh) shared.add((o as THREE.Mesh).geometry) })
-    // (their second UVs kept through it: the baked normals' place, item 1009)
-    mergeByMaterial(g, undefined, ['uv1'])
+    // (one UV now, the bake's (item 1041): nothing more kept through it (item 1009 kept a second, its baked normals' place))
+    mergeByMaterial(g)
     g.userData.shared = shared
     return g
   }, [stone, gTop, rise, gFoot, ga0, ga1, gy0, gy1])

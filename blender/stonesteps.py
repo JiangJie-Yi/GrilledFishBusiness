@@ -17,6 +17,11 @@ Each stone made twice (item 1009, the owner's, 2026-11-28: 「請用 backing map
 edge four rings of faces): as it was, only to bake from, and as the game draws it, its outline, one chamfer where its rounding ends
 and its flat top; the rounding, the dome, the granite's grain and the pebble-wash's pebbles baked onto it, a picture of normals in a
 second set of UVs (UVBake, bake_normals below); its colours as before.
+And then each part one plain slab (item 1041, the owner's, 2026-11-29: 「玄關石梯這還是沒用烘焙+減面，像地基石階那樣」 over the steps as item
+1009 left them, each stone still a low stone of its own in its pebble-wash, 1,156 faces; the stone plinth beside them a few faces, its stones
+in its pictures): its faces that show (the treads, the risers, the steps' ends, the band's face, the footing's side), the stones as made
+(their granite, their pebble-wash, each one's tint and moss and the light from all round it can't have) baked onto them, colour and normals,
+one page each (bake_slabs below); the stones themselves made only to bake from.
 
 Run:
     blender -b --factory-startup --python blender/stonesteps.py -- <project path> [preview.png]
@@ -1027,7 +1032,7 @@ AO_GROUND = -0.1204          # the street's paving under the lower step, in Ston
 def bake_occlusion(objs):
     verts, polys = [], []
     for o in objs:
-        off = P(*AO_PLACE[o.name])
+        off = P(*AO_PLACE[o.name.removesuffix("_hi")])
         base = len(verts)
         verts += [v.co + off for v in o.data.vertices]
         polys += [[base + i for i in pl.vertices] for pl in o.data.polygons]
@@ -1040,7 +1045,7 @@ def bake_occlusion(objs):
             for i in range(AO_RAYS)]
     for o in objs:
         me = o.data
-        off = P(*AO_PLACE[o.name])
+        off = P(*AO_PLACE[o.name.removesuffix("_hi")])
         cn = me.corner_normals
         col = me.color_attributes["Col"]
         seen, ks = {}, []
@@ -1066,151 +1071,179 @@ def bake_occlusion(objs):
               "middle", round(ks[len(ks) // 2], 3))
 
 
-bake_occlusion([s1, s2, s0, sf])
-# ---- (item 774, stage B) the granite and the pebble-wash, and their normal maps, packed into one page each (common.py's slot_atlas): the
-# four parts one material, drawn once (they were two draws). Each picture as large as it was (the granite 1024 in a cell of its own, shrunk
-# by its border's 16 px; the pebble-wash 512 kept as it is), so the page is 2048 by 1024: the game keeps it at twice its cap (floors.tsx's
-# pavingOf: a high tier's 2048 as the granite was, a medium one's 1024, its granite 504 as it was 512). The normals' strengths drawn in as
-# the game had them (the granite's 0.8, item 485; the pebble-wash's 1). The moss's material, nothing on it since item 626, left out
-# (item 1009: its normals no longer packed beside it: baked, below)
-STEP_ATLAS, STEP_CUT = slot_atlas("StepAtlas", [s1, s2, s0, sf], 2048, 1024, skip=lambda m: m.name.startswith("StepMoss"), cell=1024)
-print("STEP_ATLAS", [m.name for m in STEP_ATLAS], "cut", STEP_CUT, "tris", sum(len(p.vertices) - 2 for o in (s1, s2, s0, sf) for p in o.data.polygons))
-# ---- (item 1009, the owner's 「請用 backing map 來做」 over the steps' wireframe: each stone's rounded edge four rings of faces, its crown a
-# ladder of slivers across) the stones the game draws are the low ones (made beside the stones as they were, stone() and mortar()'s `low`):
-# each its outline, a chamfer where its rounding ends and its flat top, about half the faces. What their faces lost is baked onto them: each
-# stone's rounded edge, its dome and tilt, the granite's grain and the pebble-wash's pebbles (their normal maps as strong as the game drew
-# them, 0.8 and 1), from each part as it was made (its _hi), into one picture of normals, every face its own place in it (UVBake,
-# STEP_BAKE_W by STEP_BAKE_H: the game keeps it at twice its cap, as it does the colours; packed into 2048 by 1024, the size the atlas's
-# normals were, the packer filled a third of it, the stones' tops 353 px a unit, a third of their colours'; square, 1,096). Cycles on
-# the processor, selected to active, the cage 4 mm out, its rays 12 mm. The colours stay the granite's and the pebble-wash's own repeating pictures (the atlas above), each stone's tint,
-# moss and the occlusion in its points as before
-STEP_BAKE_W, STEP_BAKE_H = 2048, 2048
+# ---- (item 1041, the owner's 「玄關石梯這還是沒用烘焙+減面，像地基石階那樣」: item 1009 had each stone made over low (its outline, a
+# chamfer, a flat top) and its rounding baked to normals, each part still its stones and its pebble-wash, 1,156 faces; the stone plinth beside
+# the steps (guestbar/castleWall) a few faces, its stones, joints and moss in its pictures) each part one plain slab of the faces that show,
+# everything of its stones baked onto them from the stones as they're made: their colour (the granite and the pebble-wash's pictures, times
+# each stone's tint and moss and the light from all round that can't reach it, in their points) and their normals (each stone's rounding,
+# dome and tilt, the granite's grain, the pebbles; the pictures' normals as strong as the game drew them, 0.8 and 1), into one page each,
+# BAKE_W square, every face its own place at as many texels a unit. The occlusion first, into the stones' own points (bake_occlusion: the
+# parts laid as in the game, the street under them), the colours taking it in as they're baked. Cycles on the processor, selected to active
+bake_occlusion([HIGH[o.name] for o in (s1, s2, s0, sf)])
+BAKE_W = 2048
+# (which faces of each slab show: the band's face, its top (its 1.2 cm seen from over it: left out, the shop's base showed through there,
+# a brown line under the door) and its ends; each step's tread, its riser and its two ends; the footing's side by the steps (its front's
+# behind the band and the steps; its top under the genkan's stone but a strip at its front, the genkan's stone set back from it (left out,
+# the shop's base showed through there, a brown line under the door: TOP_STRIP of it); its back and its other side against the shop's base)
+SHOWS = {"StoneStep0": ("front", "top", "left", "right"), "StoneStep1": ("top", "front", "left", "right"), "StoneStep2": ("top", "front", "left", "right"),
+         "StoneFoot": ("right", "front", "topFront")}
+TOP_STRIP = 0.03
+# (a face that shows only a sliver: its share of the page a quarter of its size's, the rest's texels the more)
+FACE_K = {("StoneFoot", "front"): 0.25}
+# (the upper step's riser from just under where the lower step's tread comes (its stones begin 6 mm under its middle, build_step's r_lo): what
+# shows of it; the rest is behind the lower step)
+RISER_FROM = {"StoneStep1": -0.006 - 0.004}
+# (the bake's reach: its rays from a slab's face pushed out to over the stones' crowns and in to the pebble-wash in their joints, RECESS under
+# them, and the stones' feet)
+CAGE, REACH = 0.012, 0.045
 
 
-def pack_bake(objs, W=STEP_BAKE_W, H=STEP_BAKE_H, gap=8):
-    """every face of the parts its own place in the bake's picture (their islands as made: a stone's top, its chamfer and side unrolled,
-    each face of the pebble-wash; the sizes kept to each other, so a stone's texels are as many a unit wherever it is), `gap` pixels apart"""
+def slab_faces(name):
+    """a slab's faces that show, each a quad in its own frame (x across, y up, z out to the street), counter-clockwise seen from outside:
+    its corners and which way it faces"""
+    W, H, D = SLABS[name]
+    y0 = RISER_FROM.get(name, -H / 2)
+    quads = {
+        "top": ([(-W / 2, H / 2, D / 2), (W / 2, H / 2, D / 2), (W / 2, H / 2, -D / 2), (-W / 2, H / 2, -D / 2)], (0, 1, 0)),
+        "front": ([(-W / 2, y0, D / 2), (W / 2, y0, D / 2), (W / 2, H / 2, D / 2), (-W / 2, H / 2, D / 2)], (0, 0, 1)),
+        "left": ([(-W / 2, -H / 2, -D / 2), (-W / 2, -H / 2, D / 2), (-W / 2, H / 2, D / 2), (-W / 2, H / 2, -D / 2)], (-1, 0, 0)),
+        "right": ([(W / 2, -H / 2, D / 2), (W / 2, -H / 2, -D / 2), (W / 2, H / 2, -D / 2), (W / 2, H / 2, D / 2)], (1, 0, 0)),
+        "topFront": ([(-W / 2, H / 2, D / 2), (W / 2, H / 2, D / 2), (W / 2, H / 2, D / 2 - TOP_STRIP), (-W / 2, H / 2, D / 2 - TOP_STRIP)], (0, 1, 0)),
+    }
+    return [(*quads[f], FACE_K.get((name, f), 1.0)) for f in SHOWS[name]]
+
+
+def slab_low(o, mat):
+    """the part as the game draws it now: its slab's faces that show, each its own island in UVMap (across it and up it, in its own size, so
+    every face as many texels a unit once they're packed), one material"""
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new("UVMap")
+    for pts, n, k in slab_faces(o.name):
+        f = bm.faces.new([bm.verts.new(P(*q)) for q in pts])
+        f.normal_update()
+        if f.normal.dot(P(*n)) < 0:
+            f.normal_flip()
+        a, b, d = Vector(pts[0]), Vector(pts[1]), Vector(pts[3])
+        ua, va = (b - a).normalized(), (d - a).normalized()
+        for lp in f.loops:
+            c = lp.vert.co
+            g = Vector((c.x, c.z, -c.y))
+            lp[uvl].uv = ((g - a).dot(ua) * k, (g - a).dot(va) * k)
+    old = o.data
+    me = bpy.data.meshes.new(o.name + "_slab")
+    bm.to_mesh(me)
+    bm.free()
+    o.data = me
+    bpy.data.meshes.remove(old)
+    me.name = o.name
+    me.materials.append(mat)
+    return o
+
+
+def colour_by_points(m):
+    """a made stone's material, its picture times its points' colours (each stone's tint and moss, the occlusion): what's baked as its colour
+    (the game multiplied them itself, so the material had the picture alone)"""
+    nt = m.node_tree
+    bsdf = nt.nodes["Principled BSDF"]
+    ca = nt.nodes.new("ShaderNodeVertexColor")
+    ca.layer_name = "Col"
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    mix.blend_type = "MULTIPLY"
+    mix.inputs["Factor"].default_value = 1.0
+    links = list(bsdf.inputs["Base Color"].links)
+    if links:
+        nt.links.new(links[0].from_socket, mix.inputs[6])
+    else:
+        mix.inputs[6].default_value = bsdf.inputs["Base Color"].default_value
+    nt.links.new(ca.outputs["Color"], mix.inputs[7])
+    nt.links.new(mix.outputs[2], bsdf.inputs["Base Color"])
+
+
+def bake_slabs(los):
+    """the parts' slabs, their faces packed into one page, the made stones' colour and normals baked onto them; the material wired to them"""
+    col = bpy.data.images.new("StepBakedColour", BAKE_W, BAKE_W)
+    nrm = bpy.data.images.new("StepBakedNormal", BAKE_W, BAKE_W)
+    nrm.colorspace_settings.name = "Non-Color"
+    nrm.generated_color = (0.5, 0.5, 1.0, 1.0)
+    m = pbr("StepBaked", (1, 1, 1), rough=0.8)
+    nt = m.node_tree
+    tc = nt.nodes.new("ShaderNodeTexImage")
+    tc.image = col
+    tn = nt.nodes.new("ShaderNodeTexImage")
+    tn.image = nrm
+    nt.nodes.active = tc
+    for o in los:
+        slab_low(o, m)
+    # (every face its own place, BAKE_GAP pixels apart, sizes kept to each other; the active picture square, so none is squashed)
     bpy.ops.object.select_all(action="DESELECT")
-    for o in objs:
+    for o in los:
         o.select_set(True)
-        o.data.uv_layers.active = o.data.uv_layers["UVBake"]
-    bpy.context.view_layer.objects.active = objs[0]
+    bpy.context.view_layer.objects.active = los[0]
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.context.scene.tool_settings.use_uv_select_sync = True
     bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.pack_islands(udim_source="CLOSEST_UDIM", rotate=True, scale=True, margin_method="FRACTION", margin=gap / max(W, H),
-                            shape_method="CONCAVE")
+    bpy.ops.uv.pack_islands(udim_source="CLOSEST_UDIM", rotate=True, scale=True, margin_method="FRACTION", margin=12 / BAKE_W, shape_method="CONCAVE")
     bpy.ops.object.mode_set(mode="OBJECT")
-    # (how much of the picture it fills; each part's texels a unit of its faces, the stones' (the densest half of its faces) and all)
     fill, dens = 0.0, []
-    for o in objs:
-        me = o.data
-        uv = me.uv_layers["UVBake"].data
-        a3 = au = 0.0
-        per = []
-        for pl in me.polygons:
-            pts = [uv[li].uv for li in pl.loop_indices]
-            s = 0.0
-            for k in range(1, len(pts) - 1):
-                s += abs((pts[k][0] - pts[0][0]) * (pts[k + 1][1] - pts[0][1]) - (pts[k + 1][0] - pts[0][0]) * (pts[k][1] - pts[0][1])) / 2
-            au += s
-            a3 += pl.area
-            if pl.area > 1e-9:
-                per.append(math.sqrt(s * W * H / pl.area))
-        fill += au
-        per.sort()
-        dens += per[len(per) // 2:]
-        print("STEP_BAKE_UV", o.name, "faces", len(me.polygons), "share", round(au, 4), "px a unit", round(math.sqrt(au * W * H / max(a3, 1e-9))),
-              "stones'", round(per[(len(per) * 3) // 4]) if per else 0)
-    dens.sort()
-    print("STEP_BAKE_FILL", round(fill, 3), "stones' px a unit (median)", round(dens[len(dens) // 2]) if dens else 0)
-    for o in objs:
-        o.data.uv_layers.active = o.data.uv_layers["UVMap"]
-
-
-def bake_target(los, W=STEP_BAKE_W, H=STEP_BAKE_H):
-    """the picture the normals are baked into, the active one of every material of the parts' (packing their UVs reads its aspect: the
-    colours' page's read instead, each strip came out four times thinner than its length had it)"""
-    img = bpy.data.images.new("StepBakedNormal", W, H)
-    img.colorspace_settings.name = "Non-Color"
-    img.generated_color = (0.5, 0.5, 1.0, 1.0)
-    mats = []
     for o in los:
-        for m in o.data.materials:
-            if m is not None and m not in mats:
-                mats.append(m)
-    for m in mats:
-        nt = m.node_tree
-        nd = nt.nodes.new("ShaderNodeTexImage")
-        nd.name = "BakeTarget"
-        nd.image = img
-        nt.nodes.active = nd
-    return img, mats
-
-
-def bake_normals(los, img, mats, W=STEP_BAKE_W, H=STEP_BAKE_H):
-    """each part's normals, as it was made, baked onto it as it's drawn (in its UVBake), all into one picture"""
-    # (the made stones' normal maps as strong as the game drew them: slot_atlas's normals were drawn in at 0.8 and 1, item 485)
-    for m in STEP_M[:2]:
-        for nd in m.node_tree.nodes:
+        uv = o.data.uv_layers["UVMap"].data
+        for pl in o.data.polygons:
+            pts = [uv[li].uv for li in pl.loop_indices]
+            a = sum(abs((pts[k][0] - pts[0][0]) * (pts[k + 1][1] - pts[0][1]) - (pts[k + 1][0] - pts[0][0]) * (pts[k][1] - pts[0][1])) / 2 for k in range(1, len(pts) - 1))
+            fill += a
+            dens.append(math.sqrt(a * BAKE_W * BAKE_W / max(pl.area, 1e-9)))
+    print("STEP_SLAB_UV", "fill", round(fill, 3), "px a unit", round(min(dens)), "to", round(max(dens)))
+    # (the made stones' materials: their colour times their points'; their normal maps as strong as the game drew them, item 485)
+    for sm in STEP_M:
+        colour_by_points(sm)
+        for nd in sm.node_tree.nodes:
             if nd.type == "NORMAL_MAP":
-                nd.inputs["Strength"].default_value = {"StepStone": 0.8, "StepPebble": 1.0}[m.name]
+                nd.inputs["Strength"].default_value = {"StepStone": 0.8, "StepPebble": 1.0}.get(sm.name, 1.0)
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"
     sc.cycles.device = "CPU"
-    sc.cycles.samples = 8
-    for o in los:
-        hi = HIGH[o.name]
-        o.data.uv_layers.active = o.data.uv_layers["UVBake"]
-        bpy.ops.object.select_all(action="DESELECT")
-        hi.select_set(True)
-        o.select_set(True)
-        bpy.context.view_layer.objects.active = o
-        bpy.ops.object.bake(type="NORMAL", normal_space="TANGENT", use_selected_to_active=True, cage_extrusion=0.004,
-                            max_ray_distance=0.012, margin=3, use_clear=False)
-        o.data.uv_layers.active = o.data.uv_layers["UVMap"]
-    for m in mats:
-        nt = m.node_tree
-        nt.nodes.remove(nt.nodes["BakeTarget"])
-    # (how much of it the bake wrote: what's no longer the flat normal it began as)
-    a = np.array(img.pixels[:], np.float32).reshape(H, W, 4)
-    tilt = np.abs(a[..., 0] - 0.5) + np.abs(a[..., 1] - 0.5)
-    print("STEP_BAKE_NORMALS", "written", round(float((tilt > 1.5 / 255).mean()), 3), "tilted over 20 degrees", round(float((tilt > 0.17).mean()), 4))
-    img.pack()
-
-
-def wire_normals(mats, img):
-    """the page's material: its colour read through the stones' own picture's UVs (UVMap) and its normals the baked picture's (UVBake)"""
-    for m in mats:
-        nt = m.node_tree
-        bsdf = nt.nodes["Principled BSDF"]
-        for ln in list(bsdf.inputs["Normal"].links):
-            nt.links.remove(ln)
-        for nd in list(nt.nodes):
-            if nd.type == "TEX_IMAGE" and nd.image is not None:
-                uva = nt.nodes.new("ShaderNodeUVMap")
-                uva.uv_map = "UVMap"
-                nt.links.new(uva.outputs["UV"], nd.inputs["Vector"])
-        uvb = nt.nodes.new("ShaderNodeUVMap")
-        uvb.uv_map = "UVBake"
-        ti = nt.nodes.new("ShaderNodeTexImage")
-        ti.image = img
-        nt.links.new(uvb.outputs["UV"], ti.inputs["Vector"])
-        nm = nt.nodes.new("ShaderNodeNormalMap")
-        nm.uv_map = "UVBake"
-        nm.inputs["Strength"].default_value = 1.0
-        nt.links.new(ti.outputs["Color"], nm.inputs["Color"])
-        nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
+    sc.render.bake.use_pass_direct = False
+    sc.render.bake.use_pass_indirect = False
+    sc.render.bake.use_pass_color = True
+    for kind, node, samples in (("DIFFUSE", tc, 4), ("NORMAL", tn, 8)):
+        nt.nodes.active = node
+        sc.cycles.samples = samples
+        for o in los:
+            bpy.ops.object.select_all(action="DESELECT")
+            HIGH[o.name].select_set(True)
+            o.select_set(True)
+            bpy.context.view_layer.objects.active = o
+            if kind == "DIFFUSE":
+                bpy.ops.object.bake(type="DIFFUSE", pass_filter={"COLOR"}, use_selected_to_active=True, cage_extrusion=CAGE,
+                                    max_ray_distance=REACH, margin=4, use_clear=False)
+            else:
+                bpy.ops.object.bake(type="NORMAL", normal_space="TANGENT", use_selected_to_active=True, cage_extrusion=CAGE,
+                                    max_ray_distance=REACH, margin=4, use_clear=False)
+    a = np.array(col.pixels[:], np.float32).reshape(BAKE_W, BAKE_W, 4)
+    b = np.array(nrm.pixels[:], np.float32).reshape(BAKE_W, BAKE_W, 4)
+    lit = a[..., :3].max(axis=2) > 1 / 255
+    tilt = np.abs(b[..., 0] - 0.5) + np.abs(b[..., 1] - 0.5)
+    print("STEP_SLAB_BAKE", "colour written", round(float(lit.mean()), 3), "mean", [round(float(a[..., k][lit].mean()), 3) for k in range(3)],
+          "normals tilted over 20 degrees", round(float((tilt > 0.17).mean()), 4))
+    col.pack()
+    nrm.pack()
+    # (the slab's material: its colour and its normals the bake's, through UVMap)
+    bsdf = nt.nodes["Principled BSDF"]
+    nt.links.new(tc.outputs["Color"], bsdf.inputs["Base Color"])
+    nm = nt.nodes.new("ShaderNodeNormalMap")
+    nm.uv_map = "UVMap"
+    nm.inputs["Strength"].default_value = 1.0
+    nt.links.new(tn.outputs["Color"], nm.inputs["Color"])
+    nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
+    return m
 
 
 LOWS = [s1, s2, s0, sf]
-STEP_NRM, STEP_NRM_MATS = bake_target(LOWS)
-pack_bake(LOWS)
-bake_normals(LOWS, STEP_NRM, STEP_NRM_MATS)
-wire_normals(STEP_NRM_MATS, STEP_NRM)
+STEP_BAKED = bake_slabs(LOWS)
 for _h in list(HIGH.values()):
     bpy.data.objects.remove(_h, do_unlink=True)
-print("STEP_LOW", "tris", LO_TRIS[0], "as drawn", sum(len(p.vertices) - 2 for o in LOWS for p in o.data.polygons))
+print("STEP_LOW", "tris as made", LO_TRIS[0], "as drawn", sum(len(p.vertices) - 2 for o in LOWS for p in o.data.polygons))
 s2.location = P(0, 0, 0.5)   # (apart in the file; the game sets each where it stands)
 s0.location = P(0, 0, -0.5)
 sf.location = P(4, 0, 0)
