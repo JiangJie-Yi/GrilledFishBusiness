@@ -535,6 +535,10 @@ def bay(tag, zc, width, body_h, ridge_h, depth=0.13):
                          context="FACES")
         bm.to_mesh(o.data)
         bm.free()
+        # (item 901: its cut edges hard, the eaves' and the gable ends' (square to the slope), its run down the slope smooth (3 degrees a
+        # section): smooth with its cuts, every point of it on an edge (two to a section), it leaned 45 to 55 degrees toward the gable ends and
+        # the eaves; in the room's lights of the day it draws the same, its normals now right for any other)
+        o.data.set_sharp_from_angle(angle=math.radians(45))
         out.append(o)
 
     # (the gable ends: wood up under the roof, following its curve. Item 573: all of it (the hinoki boards, the beam along its foot, the round
@@ -1363,8 +1367,9 @@ for o in parts:
         o.parent = root
 
 
-def lathe(name, prof, mat_, segs=64, smooth_shade=True):
-    """a turned piece: the profile (r, y) swept round the vertical, from its foot's middle round to its top's"""
+def lathe(name, prof, mat_, segs=64, smooth_shade=True, ends=False):
+    """a turned piece: the profile (r, y) swept round the vertical, from its foot's middle round to its top's (`ends`: from its first ring
+    to its last, each closed by a face of its own, flat, a ladder on export, not drawn into one point in the middle (item 901))"""
     vs, fs = [], []
     n = len(prof)
     for j in range(segs):
@@ -1375,10 +1380,14 @@ def lathe(name, prof, mat_, segs=64, smooth_shade=True):
         j2 = (j + 1) % segs
         for i in range(n - 1):
             fs.append((j * n + i, j * n + i + 1, j2 * n + i + 1, j2 * n + i))
+    if ends:
+        fs += [tuple(j * n for j in range(segs - 1, -1, -1)), tuple(j * n + n - 1 for j in range(segs))]
     o = mesh_obj(name, vs, fs, mat_, smooth_shade=smooth_shade)
     bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.context.view_layer.objects.active = o
     bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.mesh.remove_doubles(threshold=1e-6)
     bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode="OBJECT")
+    if ends:
+        flat_ends(o)
     me_ = o.data
     uvl = me_.uv_layers.new().data
     for poly in me_.polygons:
@@ -1410,11 +1419,37 @@ M["cobalt"] = pbr("KamiCobalt", lin("#1f3c8a"), rough=0.25)
 PROF = [(0.0, 0.0005), (0.036, 0.0005), (0.046, 0.0015), (0.048, 0.005), (0.042, 0.009), (0.03, 0.013), (0.022, 0.018), (0.02, 0.026),
         (0.026, 0.032), (0.05, 0.038), (0.075, 0.044), (0.088, 0.049), (0.092, 0.053), (0.091, 0.056), (0.087, 0.0565), (0.08, 0.054),
         (0.06, 0.049), (0.03, 0.0465), (0.0, 0.046)]
-ox.append(lathe("KamiDish", PROF, M["dish"]))
-# (the cobalt lines: round the rim's top, round the foot)
+# (item 901: 24 round, its foot and its well's middle each closed by a flat face (a ladder on export), from the first ring to the last of
+# the profile: it was 64 round and drawn into a point at each end, 2,176 triangles, thinned by optimize_glb.py (over 1,500) to 760 in shards
+# with a fan in its well; now 812, clean, under the tool's floor so left as made. (The game's one plate of oranges is the bare one on its
+# stand: this dish and its lines aren't drawn there (shrine.tsx's OrangePlate))
+DISH_SEGS = 24
+ox.append(lathe("KamiDish", PROF[1:-1], M["dish"], segs=DISH_SEGS, ends=True))
+
+
+# (the cobalt lines: round the rim's top, round the foot. Item 901: rings of square section, a corner at each of the dish's 24, so each lies
+# along its facets as it would round it (they were tori 72 round and 6 about, 1,728 triangles, thinned to 604 in shards); the square's
+# half-width the hexagon's flat (rr cos 30), its top where that was; its corners hard, its run round smooth: 384 triangles)
+def _dish_line(name, r, y, h):
+    vs, fs = [], []
+    for j in range(DISH_SEGS):
+        a = j / DISH_SEGS * 2 * math.pi
+        for dr, dy in ((h, h), (-h, h), (-h, -h), (h, -h)):
+            vs.append(P((r + dr) * math.cos(a), y + dy, (r + dr) * math.sin(a)))
+    for j in range(DISH_SEGS):
+        j2 = (j + 1) % DISH_SEGS
+        for k in range(4):
+            fs.append((j * 4 + k, j * 4 + (k + 1) % 4, j2 * 4 + (k + 1) % 4, j2 * 4 + k))
+    o = mesh_obj(name, vs, fs, M["cobalt"], smooth_shade=True)
+    bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.context.view_layer.objects.active = o
+    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode="OBJECT")
+    o.data.set_sharp_from_angle(angle=math.radians(45))
+    return o
+
+
 for nm, r, y, rr in (("Rim", 0.0895, 0.0555, 0.0012), ("Foot", 0.0475, 0.004, 0.001)):
-    bpy.ops.mesh.primitive_torus_add(major_radius=r, minor_radius=rr, major_segments=72, minor_segments=6, location=P(0, y, 0))
-    ox.append(finish(active(), f"KamiDishLine{nm}", M["cobalt"]))
+    ox.append(_dish_line(f"KamiDishLine{nm}", r, y, rr * math.cos(math.pi / 6)))
 # (where each comes to rest, as they would if set down and let go: the three below each sitting in the dish's well (its surface under its
 # middle), the fourth on top settling down until it touches the three (its height the highest at which it meets any of them))
 WELL = [(0.0, 0.046), (0.03, 0.0465), (0.06, 0.049), (0.08, 0.054), (0.087, 0.0565)]
