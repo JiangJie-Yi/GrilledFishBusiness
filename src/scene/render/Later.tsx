@@ -5,8 +5,16 @@ import { Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode 
  * models: fridges, barrels, cats), 3 last (the customers, the heaviest of all). Each waits for the browser to be idle as well,
  * so building one never lands in the middle of a frame. The loading veil waits for them all (laterPending): what's on screen when it
  * lifts is the whole shop, nothing popping in after it (the stools, the fridges, the crates came in seconds after it had gone).
+ * Item 800: a stage comes in once the stages before it are in and the browser is idle, after the least wait here; it was 0.6, 1.5 and 2.6 s
+ * from when it was mounted whatever was left to do, waits the veil sat through with the main thread idle (in development the stages
+ * mounted at 13.2 s and the last was in at 15.3 s).
  */
-const DELAY = [0, 600, 1500, 2600]
+const DELAY = [0, 100, 150, 200]
+/** a stage before `stage` still to come in (its mark in pending, `later-k`) */
+const earlierPending = (stage: number) => [...pending].some((s) => {
+  const m = /^later-(\d)$/.exec(s.description ?? '')
+  return !!m && Number(m[1]) < stage
+})
 /** for finding what brings a machine's GPU down (the owner's Mac): `?stage=N` mounts only the stages up to N (0: none of them), `?scene=0`
  * none of the shop at all; the loading veil doesn't wait for what's left out */
 const ask = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null
@@ -47,12 +55,17 @@ function LaterStage({ stage, children }: { stage: 1 | 2 | 3; children: ReactNode
     return () => { pending.delete(me) }
   }, [])
   useEffect(() => {
-    const t = window.setTimeout(() => {
+    let t = 0, gone = false
+    const go = () => {
+      if (gone) return
+      // (the stages before it first: looked at again every tenth of a second)
+      if (earlierPending(stage)) { t = window.setTimeout(go, 100); return }
       const idle = (window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number }).requestIdleCallback
-      if (idle) idle(() => setOn(true), { timeout: 1500 })
+      if (idle) idle(() => { if (!gone) setOn(true) }, { timeout: 1500 })
       else setOn(true)
-    }, DELAY[stage])
-    return () => window.clearTimeout(t)
+    }
+    t = window.setTimeout(go, DELAY[stage])
+    return () => { gone = true; window.clearTimeout(t) }
   }, [stage])
   // (its last child mounts only once everything before it in the same Suspense has: then the stage is in)
   return on ? <Suspense fallback={null}>{children}<StageIn id={id.current} /></Suspense> : null

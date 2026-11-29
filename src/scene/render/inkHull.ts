@@ -37,8 +37,13 @@ const hullOf = (width: number) => {
   }
   return h
 }
+/** each shape welded once, its copies' lines sharing it (item 800: as the shop loaded, 8,580 weldings in development of 1,529 shapes, every
+ * copy of a model (a bottle, a crate, a stool) welding the shape it shares again; most of the half second the welding took) */
+const WELDED = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>()
 /** the geometry's shape with its normals averaged where faces meet, so pushed out it stays closed round hard corners (no cracks, no spikes) */
 function welded(g: THREE.BufferGeometry) {
+  const had = WELDED.get(g)
+  if (had) return had
   const p = new THREE.BufferGeometry()
   p.setAttribute('position', g.attributes.position)
   // (its morph targets kept, welded with it: the line bends as the shape does)
@@ -47,6 +52,7 @@ function welded(g: THREE.BufferGeometry) {
   const w = mergeVertices(p, 1e-5)
   w.morphTargetsRelative = g.morphTargetsRelative
   w.computeVertexNormals()
+  WELDED.set(g, w)
   return w
 }
 

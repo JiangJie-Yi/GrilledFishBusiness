@@ -5,6 +5,9 @@ import { useGLTF } from '@react-three/drei'
 import { nameOver } from '@/shops/grill/bar'
 
 const BARRELS_URL = import.meta.env.BASE_URL + 'models/komodaru.glb'
+// (fetched with the rest as the page loads (item 800): asked for only once the stack was drawn, the barrels (0.7 MB) were the last model of
+// all, sent for 11.8 s into the load, the props' stage held for them)
+useGLTF.preload(BARRELS_URL)
 /** a stack of straw-wrapped sake barrels (菰樽, blender/komodaru.py: two on the floor, one on them), toon-shaded and inked, stood on the
  * floor, 1.13 across as it always was (item 72: the barrels squatter now, as real ones, so it's the width kept, not the height); `part`
  * turns each stack its own way so two never look alike. Low-poly, its straw, cords and print all in its pictures: the normal map kept

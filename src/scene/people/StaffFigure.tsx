@@ -1037,8 +1037,11 @@ useGLTF.preload(BROOM_URL)
  */
 // (item 374: drawn again only as its own state changes: it was with every redraw of the kitchen, its forty frames long over)
 export const StaffWarm = memo(function StaffWarm() {
-  // (all the outfits in one call, the hook asked once (item 193: one call per outfit in a loop broke the rules of hooks, lint's one error))
-  const gltfs = useGLTF(VARIANTS.map(url)) as unknown as { scene: THREE.Group }[]
+  // (each outfit its own call, as each was preloaded (item 800): all five in one call is another entry in the loader's cache, the list its
+  // key, and the five were fetched and read all over again as the shop loaded (0.6 MB, 6 s in); five calls written out, fixed in number and
+  // order as hooks must be (item 193: one call per outfit in a loop broke their rules), in VARIANTS' order)
+  const gltfs = [useGLTF(url('chef')), useGLTF(url('chefF')), useGLTF(url('server')), useGLTF(url('serverF')), useGLTF(url('stock'))] as unknown as { scene: THREE.Group }[]
+  if (import.meta.env.DEV && VARIANTS.join() !== 'chef,chefF,server,serverF,stock') console.error('[StaffWarm] VARIANTS changed: write its calls out again')
   const fan = useGLTF(UCHIWA_URL) as unknown as { scene: THREE.Group }
   const roots = useMemo(() => VARIANTS.map((v, i) => {
     if (!made.has(v)) made.set(v, build(gltfs[i].scene, v, fan.scene))
