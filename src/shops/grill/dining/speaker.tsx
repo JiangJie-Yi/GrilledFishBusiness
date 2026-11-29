@@ -10,6 +10,14 @@ import { setTip } from '@/scene/interact/hoverTip'
 import { getBgmOff, setBgmOff, useBgmOff } from '@/ui/kit/bgmStore'
 import { useSfxMuted } from '@/scene/interact/sfx'
 import { MusicNotes } from './crates'
+import { MUSIC, STAFF_SAY } from '@/game/world/shopState'
+import { musicSays } from '@/game/world/music'
+/** (item 1058) what the owner says as the music's put on with the shop open: the room livening up */
+const MUSIC_ON_LINES = {
+  zh: ['來點音樂，大家加把勁！', '有音樂，手腳都輕快起來了。', '放首歌，客人也開心。'],
+  ja: ['音楽でもかけて、みんな頑張ろう！', '音楽があると、手が軽くなるな。', '一曲かければ、お客さんも喜ぶ。'],
+  en: ['A bit of music, everyone. Let’s go!', 'With a tune on, the work goes quicker.', 'Put a song on: the customers like it too.'],
+}
 
 /**
  * The speaker (スピーカー) hung high in the room's corner, angled down toward the floor, as the ones over a shop's counter are: the model
@@ -28,8 +36,18 @@ export function WallSpeaker() {
   // (silent too while the sound's muted at the clock (the owner's): no thump, no notes, its lamp red)
   const bgmOff = useBgmOff(), muted = useSfxMuted()
   const off = bgmOff || muted
-  const tag = () => setTip({ title: '音箱', hint: getBgmOff() ? '點一下開啟音樂' : '點一下關閉音樂' })
-  const press = (e: { stopPropagation: () => void }) => { e.stopPropagation(); if (getEdit().on) return; setBgmOff(!getBgmOff()); tag() }
+  // (item 1058, the owner's 「播放音樂時，客人會比較開心、員工比較有幹勁(buff)。」: what the music does, said under the click (game/world/music))
+  const tag = () => setTip({ title: '音箱', hint: `${getBgmOff() ? '點一下開啟音樂' : '點一下關閉音樂'}｜${musicSays(!getBgmOff())}` })
+  const press = (e: { stopPropagation: () => void }) => {
+    e.stopPropagation()
+    if (getEdit().on) return
+    setBgmOff(!getBgmOff())
+    // (put on: a word from the owner, the room's mood lifting with it)
+    if (!getBgmOff()) STAFF_SAY.say('owner', MUSIC_ON_LINES)
+    tag()
+  }
+  // (the music playing or not, for the room's buffs: the speaker's switch, whoever turned it (the player's music too, ui/Bgm))
+  useEffect(() => { MUSIC.on = !bgmOff }, [bgmOff])
   const gltf = useGLTF(SPEAKER_URL) as unknown as { scene: THREE.Group }
   const model = useMemo(() => {
     const root = gltf.scene.clone(true)

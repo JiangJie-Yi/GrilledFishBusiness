@@ -423,6 +423,9 @@ const SHAPES: [RegExp, (m: string[]) => string, (m: string[]) => string][] = [
   [/^左鍵調冷、右鍵調暖，(-?\d+)～(-?\d+)℃$/, (m) => `左クリックで冷たく、右クリックで暖かく、${m[1]}～${m[2]}℃`, (m) => `Left-click colder, right-click warmer, ${m[1]} to ${m[2]}℃`],
   // (the sink (item 1059): its water, the dirty plates, the washer's count-down and load, a plate's dirt, the bottle, the basket, the bins)
   [/^水 (\d+)%$/, (m) => `水 ${m[1]}%`, (m) => `Water ${m[1]}%`],
+  // (the speaker: what the music does (item 1058, game/world/music's musicSays), its two halves either side of the dot)
+  [/^(音樂中|放音樂)：客人耐心 \+(\d+)%$/, (m) => `${m[1] === '音樂中' ? '音楽中' : '音楽で'}：お客の我慢 +${m[2]}%`, (m) => `${m[1] === '音樂中' ? 'Music on' : 'With music'}: patience +${m[2]}%`],
+  [/^員工 \+(\d+)%$/, (m) => `スタッフ +${m[1]}%`, (m) => `staff +${m[1]}%`],
   [/^髒盤 (\d+)$/, (m) => `汚れた皿 ${m[1]}`, (m) => `${m[1]} dirty`],
   [/^等洗碗機：(.+)$/, (m) => `食洗機待ち：${wareIn(m[1], 0)}`, (m) => `Washer: ${wareIn(m[1], 1)}`],
   [/^洗碗中⋯⋯還要 (\d+) 秒$/, (m) => `洗浄中……あと ${m[1]} 秒`, (m) => `Washing… ${m[1]} s to go`],

@@ -6,6 +6,7 @@ import { BOWL_HAND_MAX, BOWL_WARM_MAX, bowlPlace, warmToEat } from '@/game/servi
 import { TONG_S, TONG_TAKE_S, TRAY_PLACES, trayPlace } from '@/game/service/tray'
 import { CALM_ASK, KITCHEN, FIRE_FLARE, FUMING, KAKUBAT } from './bar'
 import { calmedSince } from '@/game/guests/calm'
+import { musicBuffs } from '@/game/world/music'
 import { CALM_GUEST, CALM_OWNER, PROP_TALK } from '@/data/calmLines'
 import { SkewerStore } from '@/shops/grill/kitchen/SkewerStore'
 import { clinkSound, pierceSound } from '@/shops/grill/sounds/skewerSound'
@@ -67,7 +68,7 @@ import { offsetOf, positionOf, settleOffset, useEditSel } from './edit'
 import { figureCursorOn, setTip } from '@/scene/interact/hoverTip'
 import { EditBlock } from '@/shops/grill/editor/Movable'
 import { plateFor, type PlateKind } from '@/game/service/plateSize'
-import { CREW_LOAD, GAZE, SHOP, STAFF_SAY, LATE, LAST_CALL, RATING_FLOW, STAFF_TALK } from '@/game/world/shopState'
+import { CREW_LOAD, GAZE, SHOP, STAFF_SAY, LATE, LAST_CALL, RATING_FLOW, STAFF_TALK, MUSIC } from '@/game/world/shopState'
 import { loadOf } from '@/game/staff/crewMood'
 import { FED, ON_ITS_WAY, IN_HAND, EAT_PHASE, PLATE_FACES, SAY_SEATED, BOWLS, RICE_SEATS, SIDE_SALE, FIRE_TEND, SKEWERS, SEAT_MOVE, CHOPS_USED, CHOPS_OFF, SEAT_LEFT, SEATS_UNCLEARED, GRIPES, gripe, meterWater, SUPPLIES, SICK, PLATING, READY_SLOTS, PLATES_OUT, PLATER_OUT, HELPER_OUT, OWNER_GRILL, FETCHER, SEAT_STICKS, SEAT_BONES, WHOLE_FISH, ALONG, drinkFor, POINTER_HINT, PLATES_SET, SEATS_TAKEN, SERVICE, PANTRY, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, COOK_NOTCH, SOUS_NOTCH, seatTurn } from './bar'
 import { freshFactor, sickChance } from '@/game/stock/freshness'
@@ -2219,7 +2220,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     for (const id of [...CALM_ASK.used.keys()]) if (!seated.some((g) => g.id === id)) CALM_ASK.used.delete(id)
     // (the owner seeing to those kept waiting (item 348, game/calm): each way once, their wait's start moved on; the owner's word, then theirs)
     {
-      const limit = PATIENCE * flowerBuffs(SHRINE_FLOWERS).patience * patienceIn(mood) * RATING_FLOW.patience
+      const limit = PATIENCE * flowerBuffs(SHRINE_FLOWERS).patience * musicBuffs(MUSIC.on).patience * patienceIn(mood) * RATING_FLOW.patience
       for (const a of CALM_ASK.q.splice(0)) {
         const g = seated.find((x) => x.id === a.id)
         const used = CALM_ASK.used.get(a.id) ?? []
@@ -2247,7 +2248,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       onSay?.('guest', lines[Math.floor(Math.random() * lines.length)], g.id)
     }
     for (const g of seated) {
-      const limit = PATIENCE * flowerBuffs(SHRINE_FLOWERS).patience * patienceIn(mood) * RATING_FLOW.patience
+      const limit = PATIENCE * flowerBuffs(SHRINE_FLOWERS).patience * musicBuffs(MUSIC.on).patience * patienceIn(mood) * RATING_FLOW.patience
       FUMING.set(g.id, g.lastAte === undefined ? Math.min(1, (now - g.since) / limit) : 0)
       if (g.lastAte === undefined && now - g.since > limit) {
         g.state = 'angry'
@@ -2262,7 +2263,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (and a takeaway or a delivery waited for as long as one sat in waits for their first, then given up: off without it, given back what
     // they paid, a word left (item 203: they stood in the genkan all night for a box that never came))
     for (const g of guests.current) {
-      if (!g.takeout || g.state !== 'waiting' || now - g.since <= PATIENCE * flowerBuffs(SHRINE_FLOWERS).patience * RATING_FLOW.patience) continue
+      if (!g.takeout || g.state !== 'waiting' || now - g.since <= PATIENCE * flowerBuffs(SHRINE_FLOWERS).patience * musicBuffs(MUSIC.on).patience * RATING_FLOW.patience) continue
       const o = TAKEOUT.orders.find((x) => x.id === g.id)
       if (o?.taken) continue
       g.state = 'angry'
