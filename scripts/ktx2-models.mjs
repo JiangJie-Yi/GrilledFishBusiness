@@ -36,6 +36,18 @@ export const KTX2_MODELS = [
   { file: 'sink.glb' },
   { file: 'dorm.glb' },
   { file: 'komodaru.glb' },
+  // (item 800, the load measured: 717 MB of RGBA sent to the card as the page loads, 1.6 s of it, the time with the size. Each looked at
+  // as the note above asks: nothing draws, reads or copies its pictures (their materials copied or made anew, the pictures shared), and a
+  // close shot before and after the same (tests/e2e/_ktx2pairs800.mjs, _knifepair800.mjs, outside git). The sake stand (Decor, SakeStation),
+  // the stools (BarFurnish), the serving baskets (serving), the helmet's stand and the helmet (staffDoor, Kabuto), the milk crates (crates),
+  // the knife rack (Decor))
+  { file: 'sakestand.glb' },
+  { file: 'stool.glb' },
+  { file: 'zaru.glb' },
+  { file: 'kabutostand.glb' },
+  { file: 'kabuto.glb' },
+  { file: 'milkcrate.glb' },
+  { file: 'knives.glb' },
 ]
 
 const args = process.argv.slice(2)
