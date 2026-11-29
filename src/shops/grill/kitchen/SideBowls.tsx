@@ -264,8 +264,15 @@ function ladleAt(W: FillAt, cup: THREE.Vector3, lift: number, tip: number, back 
 /** a bowl of rice filled at the cooker, at a time `t` through RICE_BEATS (item 206): the lid lifted off by its knob and held back, a bowl
  * taken up from the shelf under the counter into the left hand, the paddle off its hook, two scoops lifted out and tipped into the bowl, the
  * heap patted round, the paddle hung back, the lid down on */
-/** (item 1035) how far before where a bowl's set down (toward the one filling) the hand comes up with it from the shelf, before it goes in */
-const RIM_FRONT = 0.12
+/** (item 1035) how far past the cooker's (or the pot's) round, before where a bowl's set down, the hand comes with it from the shelf before
+ * it goes in; and how high over the counter's top it's brought up first, straight up from the shelf (from the shelf straight to where it's
+ * set it went through the cooker's side, 23 cm; to just before that place, still 9) */
+const RIM_FRONT = 0.1, SHELF_UP = 0.08
+/** the left hand with a bowl: down to the shelf under the counter for one, straight up out of it over the counter's top, round before the
+ * cooker or the pot to before where it's set, and in to it */
+const bowlFromShelf = (W: FillAt, k: number, restL: THREE.Vector3, shelf: THREE.Vector3, rim: THREE.Vector3) =>
+  keyed(k, [[0, restL], [0.32, shelf], [0.46, shelf.clone().setY(W.low + SHELF_UP)],
+    [0.66, rim.clone().addScaledVector(W.face, -(W.r + RIM_FRONT)).setY(W.low + SHELF_UP)], [0.85, rim], [1, rim]])
 export function riceFillPose(W: FillAt, t: number): FillPose {
   const { beat, k, n } = beatAt(RICE_BEATS, t)
   const C = W.top, f = W.face, r = W.right
@@ -306,7 +313,7 @@ export function riceFillPose(W: FillAt, t: number): FillPose {
       // (down to the shelf under the counter for one, up and set down on the counter before the cooker: up in front of where it's set first,
       // over the counter's top, then in to it (item 1035, the Tester window's 889: from the shelf straight to it, the left hand went 23 cm
       // through the cooker's side))
-      left = keyed(k, [[0, restL], [0.4, shelf], [0.62, rim.clone().addScaledVector(f, -RIM_FRONT).setY(W.low + 0.06)], [0.85, rim], [1, rim]])
+      left = bowlFromShelf(W, k, restL, shelf, rim)
       bowl = k < 0.4 ? null : k < 0.85 ? left.clone().addScaledVector(UP, -0.05).addScaledVector(r, 0.05) : B.clone()
       break
     case 'paddle':
@@ -406,7 +413,7 @@ export function soupFillPose(W: FillAt, t: number): FillPose {
   switch (beat) {
     case 'bowl':
       // (up in front of where it's set, over the counter's top, then in to it: round the pot, item 1035)
-      left = keyed(k, [[0, restL], [0.4, shelf], [0.62, rim.clone().addScaledVector(f, -RIM_FRONT).setY(W.low + 0.06)], [0.85, rim], [1, rim]])
+      left = bowlFromShelf(W, k, restL, shelf, rim)
       bowl = k < 0.4 ? null : k < 0.85 ? left.clone().addScaledVector(UP, -0.05).addScaledVector(r, 0.05) : B.clone()
       break
     case 'ladle':
