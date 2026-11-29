@@ -73,11 +73,15 @@ export const crestNorenTexture = (mark: string) => signTexture(384 * 3, 256 * 3,
   g.fillText(name, CX, CY + 92)
 })
 
+/** each cloth's panels, made once (kept apart from it, item 800: kept in its userData, three's clone of it, which copies its userData through
+ * JSON, wrote each panel made before out as a PNG, the cloth's whole picture, three of them as the page loaded) */
+const PANELS = new WeakMap<THREE.Texture, Record<string, THREE.Texture>>()
 /** one panel's third of the noren cloth (a clone of the texture, offset) */
 export const panelTex = (tex: THREE.Texture | null, i: number) => {
   if (!tex) return null
   const key = `p${i}`
-  const cache = (tex.userData.panels ??= {}) as Record<string, THREE.Texture>
+  let cache = PANELS.get(tex)
+  if (!cache) PANELS.set(tex, (cache = {}))
   if (!cache[key]) {
     const t = tex.clone()
     t.repeat.set(1 / 3, 1)
