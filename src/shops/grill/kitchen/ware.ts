@@ -26,9 +26,14 @@ export function forPhone(c: HTMLCanvasElement) {
 function wareTexture(motif: 'bamboo' | 'plum') {
   if (typeof document === 'undefined') return null
   const S = 1536
+  // (painted at twice what the level keeps, at most S, the drawing laid out in S and scaled to it (item 800: on medium and low, which keep
+  // 512, it was painted at 1536 and brought down to a ninth; now 1024, under half the pixels to paint, on the machines that need it most;
+  // high's 1536 as it was)
+  const px = Math.min(S, 2 * QUALITY.canvasMax)
   const c = document.createElement('canvas')
-  c.width = c.height = S
+  c.width = c.height = px
   const g = c.getContext('2d')!
+  if (px !== S) g.scale(px / S, px / S)
   const ink = '#24427f'
   const wash = 'rgba(58, 96, 170, 0.42)'
   // (濃淡: a deeper wash for what's near, a paler one for what's far)
