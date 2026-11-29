@@ -17,7 +17,9 @@ import { getClock } from '@/ui/kit/clockStore'
 import { DrinkBottle } from '@/shops/grill/dining/bottles'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
 import { BAR_GATES, BOSS_BED, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, OWNER_GRILL, OWNER_OUT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
-  kitchenOf, BOSS_AWAY, type DrinkId } from '@/shops/grill/bar'
+  kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, type DrinkId } from '@/shops/grill/bar'
+import { BENCH_MARKS } from '@/shops/grill/guestbar/seats'
+import { PEOPLE_SCALE } from '@/shops/grill/guestbar/staffPoses'
 import { dormDoing } from '@/game/staff/dormLife'
 import { businessDay } from '@/game/world/weather'
 import { BOSS_BODY, bossWorn, layBeat, riseBeat, sleepsDown, wakesUp, shaken, shakenAwake, sleepsAgain, relieBeat, RISE_S } from '@/game/staff/bossStamina'
@@ -232,6 +234,13 @@ const TO_BED = { now: false }
 /** (dev: `__bossAway.on = false`, as it was before item 659a's second follow-up: put down away from his place (or carried, or on his way
  * back), still taken to be at his fire, and pulled over to it) */
 const AWAY_RULE = { on: true }
+/** (item 1056, the owner's 「拖曳過去老闆也可以坐」) the waiting bench: how near one of its free places he must be let go to sit on it (the
+ * world's, across the floor); its seat's top over its place's mark (blender/bench.py's SEAT_H, the bench drawn at the customers' size, in
+ * the bar's units); how long he sits (s, the least and how much more at random): a short sit with the shop open (it wants him at his fire),
+ * a while with it shut; leant back as he sits */
+const SIT_REACH = 0.4, BENCH_TOP = 0.29 * PEOPLE_SCALE, SIT_LEAN = -0.07
+const SIT_OPEN: [number, number] = [8, 5], SIT_SHUT: [number, number] = [40, 25]
+const SIT_W = new THREE.Vector3(), SIT_A = new THREE.Vector3(), SIT_B = new THREE.Vector3(), SIT_INV = new THREE.Matrix4()
 /** whether the shop was open the frame before (the module's, not his: he's drawn afresh as the shop shuts, and his own memory of it went
  * with the old one, the moment it shut never seen) */
 const SHOP_WAS = { open: false }
@@ -881,7 +890,32 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   /** (item 652) put down off his round's line by the player: since when (performance.now()), how long he stays there before going back of
    * his own accord (sooner if he's wanted: the shop open, a taste or a drink for him, bed) */
   // (`keys`: left there by the keys (item 802), not put down; `round`: let go on his round's line, on with his round from there once it's up)
-  const away = useRef<{ since: number; stay: number; keys?: boolean; round?: boolean } | null>(null)
+  const away = useRef<{ since: number; stay: number; keys?: boolean; round?: boolean; bench?: boolean } | null>(null)
+  /** (item 1056) the waiting bench's place he sits on, let down over it: its number, the seat's top (his parent's frame), which way it faces */
+  const sit = useRef<{ k: number; x: number; z: number; y: number; yaw: number } | null>(null)
+  /** (item 1056) the bench's free place nearest where he's let go (the world's), if he's near enough it: where on it he sits */
+  const benchSeat = (at: THREE.Vector3, parent: THREE.Object3D) => {
+    let best = -1, bd = SIT_REACH
+    for (let k = 0; k < BENCH_SEATS; k++) {
+      const mk = BENCH_MARKS.get(k)
+      if (!mk || BOSS_BENCH.taken.has(k)) continue
+      mk.getWorldPosition(SIT_W)
+      const d = Math.hypot(SIT_W.x - at.x, SIT_W.z - at.z)
+      if (d < bd) { bd = d; best = k }
+    }
+    if (best < 0) return null
+    parent.updateWorldMatrix(true, false)
+    const top = parent.worldToLocal(BENCH_MARKS.get(best)!.localToWorld(SIT_W.set(0, BENCH_TOP, 0)))
+    // (which way it faces: across its row of places, away from the wall, as those waiting on it sit (GuestBar3D's))
+    const b0 = best - (best % BENCH_EACH), m0 = BENCH_MARKS.get(b0), m1 = BENCH_MARKS.get(b0 + BENCH_EACH - 1)
+    let yaw = 0
+    if (m0 && m1) {
+      m0.getWorldPosition(SIT_A); m1.getWorldPosition(SIT_B).sub(SIT_A)
+      SIT_A.set(-SIT_B.z, 0, SIT_B.x).transformDirection(SIT_INV.copy(parent.matrixWorld).invert())
+      yaw = Math.atan2(SIT_A.x, SIT_A.z)
+    }
+    return { k: best, x: top.x, z: top.z, y: top.y, yaw }
+  }
   /** (item 652) each let-go's number: where he's to stand is worked out a moment after, and taken up again meanwhile, that one's dropped */
   const dropToken = useRef(0)
   /** (item 652) calls off the working out of where he's to stand, under way since he was let go */
@@ -1016,7 +1050,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       if (toBed) away.current = null
       if (bed.current.phase === 'off' && !away.current && !carry.current && !toBed) { s.x = 0; s.z = 0 }
     }
-    if (edit) away.current = null
+    if (edit) { away.current = null; if (sit.current) { sit.current = null; BOSS_BENCH.k = -1 } }
     // (item 1057: out serving the floor or plating in someone's stead (GuestBar3D's figure of him for it, set off from where he stood, back to
     // his place at the end): at his place when he's shown again, not where he was let down before he went)
     if ((OWNER_OUT.by === 'serve' || OWNER_OUT.by === 'plate') && !carry.current && bed.current.phase === 'off' && !edit) { s.x = 0; s.z = 0; away.current = null }
@@ -1067,8 +1101,13 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       // the keys, a little longer (item 802: with the shop open, let go a moment between two keys, he'd set off home in 1.5 s); let go on his
       // round's line, on with his round from there once his moment's up)
       const aw = away.current
+      // (item 1056: sat on the bench, up off it once his sit's over (a short one with the shop open), or as soon as those coming in to wait
+      // want its places: given up to them with a word)
+      const giveUp = !!aw.bench && BOSS_BENCH.taken.size >= BENCH_SEATS - 1
+      if (giveUp) setSay({ text: pick3('來來，請坐請坐。', 'どうぞどうぞ、座って。', 'Here, have a seat.'), key: Date.now() })
       if (aw.round && !wanted && performance.now() - aw.since > aw.stay * 1000 && onRound(s.x, s.z)) away.current = null
-      else if (performance.now() - aw.since > (wanted ? (aw.keys ? DRIVE_WANTED * 1000 : 1500) : aw.stay * 1000)) {
+      else if (giveUp || performance.now() - aw.since > (wanted && !aw.bench ? (aw.keys ? DRIVE_WANTED * 1000 : 1500) : aw.stay * 1000)) {
+        if (sit.current) { sit.current = null; BOSS_BENCH.k = -1 }
         const frame = BOSS_BED.frame
         const here = frame.worldToLocal(m.getWorldPosition(new THREE.Vector3()))
         const place = frame.worldToLocal(m.parent.localToWorld(new THREE.Vector3(0, 0, 0)))
@@ -1448,6 +1487,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       const g = groundBelow(m, s.x, s.z)
       if (edit || g <= s.y + STEP_UP) s.ground = g
     }
+    // (item 1056: off the bench once he's no longer put there (taken up, off to bed from it at closing, sent back): not turned to it on his way)
+    if (sit.current && (!away.current?.bench || bd.phase !== 'off')) { sit.current = null; BOSS_BENCH.k = -1 }
+    // (item 1056: let down onto the bench, its seat's what's under him (its boards are in a batch: not found by a ray), turned to face the room)
+    const sat = sit.current
+    if (sat && !carry.current?.on) { s.ground = sat.y; s.yaw = sat.yaw }
     const scale = m.parent?.getWorldScale(new THREE.Vector3()).y || 1
     // (item 748: a jump asked for, on his feet: up he springs (the fall below brings him down, a little bounce as he lands))
     if (kk.jump) { kk.jump = false; if (!bedOn && !carry.current && canJump(s.y, s.ground, s.vy)) s.vy = DRIVE.jump / scale }
@@ -1477,7 +1521,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // (and Overcooked's squash and stretch, as he starts to say something or his face changes (BOSS_FACE.at))
     const [jw, jh] = jelly((performance.now() - BOSS_FACE.at) / 1000)
     b.scale.set((2 - squash) * jw, squash * jh, (2 - squash) * jw)
-    const lean = moving ? (run ? 0.26 : 0.09) : act === 'hold' ? OWNER_GRILL.lean : act === 'fan' ? 0.06 : act === 'dab' ? 0.12 : act === 'pierce' ? 0.14 : act === 'phone' ? 0.1 : 0
+    const lean = sat && !carry.current?.on ? SIT_LEAN : moving ? (run ? 0.26 : 0.09) : act === 'hold' ? OWNER_GRILL.lean : act === 'fan' ? 0.06 : act === 'dab' ? 0.12 : act === 'pierce' ? 0.14 : act === 'phone' ? 0.1 : 0
     b.rotation.x += (lean - b.rotation.x) * Math.min(1, dt * 8)
     b.rotation.z = moving ? Math.sin(step * Math.PI) * (run ? 0.13 : 0.09) : Math.sin(T * 0.7) * 0.025
     // (a little hop of joy as he waves)
@@ -1747,6 +1791,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     const bd0 = bed.current
     if (bd0.phase === 'back' && bd0.home) { bd0.phase = 'off'; bd0.home = false }
     away.current = null
+    // (taken up off the bench, item 1056)
+    if (sit.current) { sit.current = null; BOSS_BENCH.k = -1 }
     dropStop.current?.()
     dropStop.current = null
     carry.current = { on: true, px: x, py: y, from: [s.x, s.z], to: [s.x, s.z], until: 0 }
@@ -1781,6 +1827,25 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       c.to = [st.current.x, st.current.z]
       // (stood there meanwhile, not off on his round's walk from it)
       away.current = { since: performance.now(), stay: 60 }
+      // (item 1056, the owner's 「拖曳過去老闆也可以坐」: let go over a free place on the waiting bench, he sits down on it: onto its seat (the
+      // fall's, a little bounce), turned to face into the room as those waiting do, a word; there a while (a short sit with the shop open),
+      // then off it and back to his fire as from anywhere he's put)
+      const seatAt = mv?.parent ? benchSeat(mv.getWorldPosition(SIT_A), mv.parent) : null
+      if (seatAt) {
+        dropStop.current?.()
+        dropStop.current = null
+        ++dropToken.current
+        sit.current = seatAt
+        BOSS_BENCH.k = seatAt.k
+        c.to = [seatAt.x, seatAt.z]
+        const [least, more] = openRef.current ? SIT_OPEN : SIT_SHUT
+        away.current = { since: performance.now(), stay: least + Math.random() * more, bench: true }
+        const r = Math.floor(Math.random() * 3)
+        setSay({ text: [pick3('哦，坐一下也好。', 'おっ、ちょっと座るか。', 'Oh, a sit-down. Why not.'),
+          pick3('嘿咻……腳歇一下。', 'よっこいしょ……足を休めるか。', 'Hup... rest the feet a bit.'),
+          pick3('等位子的椅子，坐起來還不錯嘛。', '待合のベンチ、座り心地いいな。', 'Not bad, this waiting bench.')][r], key: Date.now() })
+        return
+      }
       const ask = mv?.parent && fr ? fr.worldToLocal(mv.getWorldPosition(new THREE.Vector3())) : null
       const token = ++dropToken.current
       const settle = (spot: THREE.Vector3 | null) => {

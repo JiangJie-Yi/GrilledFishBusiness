@@ -1172,6 +1172,11 @@ export const BENCH_PLACE = { x: -1.2697, z: -3.9993, y: 0, yaw: 0.6297, pitch: 0
 export const BENCH2_ALONG = -1.332
 export const BENCH_WAIT = 90
 export const BENCH = keep(import.meta.hot, 'BENCH', { ids: [] as number[], since: new Map<number, number>(), up: new Set<number>(), gone: new Set<number>() })
+/**
+ * (item 1056, the owner's 「拖曳過去老闆也可以坐」) the waiting bench and the owner: the places those waiting on it are on (GuestBar3D's, as
+ * they come and go), and the one he's been let down on and sits on (Boss's; -1 none), not given to those coming in meanwhile
+ */
+export const BOSS_BENCH = keep(import.meta.hot, 'BOSS_BENCH', { k: -1, taken: new Set<number>() })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __bench: BENCH, __seatsTaken: SEATS_TAKEN })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __takeout: TAKEOUT, __takeoutStand: TAKEOUT_STAND })
 /** the takeaway box's place on the table, in the scene's frame (ALONG, LAY) */
