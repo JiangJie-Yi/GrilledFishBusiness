@@ -627,14 +627,16 @@ export const WC_BACK_LINE = WC_ROOM.D + 0.047
  * open behind (item 482), the stock room's end past the men's room's back line stood up alone there, a slab of cedar and plaster) what's in
  * it hidden while the camera's out behind the toilets' back line (its frame's x past `back`: the rooms' frame, the stock room's the same),
  * shown from anywhere else (the room, the toilets' and the drinks' views, from over the shop); its own merge hidden with it (hideRoot:
- * scene/render/WorldBatch)
+ * scene/render/WorldBatch). `beyond` (item 1067, the owner's 「再另一面的時候這面要補齊。」, a shot from behind over the stock room: hidden,
+ * the stock room's own end wall was gone from its side too, the men's room seen through where it stood): hidden only while the camera's
+ * also past that z (the wall's far side, out where it stood alone); from the room's own side, its wall
  */
-export function HiddenFromBehind({ back = WC_BACK_LINE, children }: { back?: number; children: React.ReactNode }) {
+export function HiddenFromBehind({ back = WC_BACK_LINE, beyond, children }: { back?: number; beyond?: number; children: React.ReactNode }) {
   const g = useRef<THREE.Group>(null)
   useFrame(({ camera }) => {
     const o = g.current
     if (!o) return
-    const behind = o.worldToLocal(BEHIND_EYE.copy(camera.position)).x > back
+    const eye = o.worldToLocal(BEHIND_EYE.copy(camera.position)), behind = eye.x > back && (beyond === undefined || eye.z > beyond)
     if (o.visible === behind) o.visible = !behind
   })
   return <group ref={g} name="hidden-from-behind" userData={{ hideRoot: true }}>{children}</group>

@@ -746,7 +746,8 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
           end's body (its back open, item 482; casting with the men's room's end, the bulb's light stopped at the far end, item 730), stood up
           alone seen from over the shop's back, the toilets and the stock room open behind: hidden from there; the men's room's own end, its
           lamp on it, ends at the back line as the toilets' middle wall does) */}
-      <HiddenFromBehind>
+      {/* (item 1067: hidden only from out past it, beyond the wall's middle; from behind on the stock room's own side, its wall, standing) */}
+      <HiddenFromBehind beyond={zE + WC_T / 2}>
         <StaticBatch plain>
           <WcWall len={deep - END_SPLIT} at={[(END_SPLIT + deep) / 2, 0, zE - 0.006]} yaw={Math.PI} top={top} soft />
           <WcMass x={[END_SPLIT, deep]} y={[0, top]} z={[zE, zE + WC_T]} cast />
