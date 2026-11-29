@@ -292,12 +292,12 @@ function releaseUnused(root: THREE.Object3D, maps: Set<THREE.Texture>) {
 
 /** (item 574's till region) a group's patches on as few pages as keep each page within `limit` on a side: packed all on one if it does,
  * else split in two of about the same area (the largest first, each to the lighter) and each tried again */
-function pagesOf<K>(members: [K, Patch][], pad: number, limit: number): [K, Patch][][] {
+export function pagesOf<K, P extends { w: number; h: number }>(members: [K, P][], pad: number, limit: number): [K, P][][] {
   if (members.length < 2) return [members]
   const packed = packPatches(members.map(([, p]) => p), pad)
   if (packed.W <= limit && packed.H <= limit) return [members]
   const sorted = [...members].sort((a, b) => b[1].w * b[1].h - a[1].w * a[1].h)
-  const A: [K, Patch][] = [], B: [K, Patch][] = []
+  const A: [K, P][] = [], B: [K, P][] = []
   let a = 0, b = 0
   for (const e of sorted) { if (a <= b) { A.push(e); a += e[1].w * e[1].h } else { B.push(e); b += e[1].w * e[1].h } }
   return [...pagesOf(A, pad, limit), ...pagesOf(B, pad, limit)]
