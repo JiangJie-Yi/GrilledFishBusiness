@@ -14,7 +14,7 @@ useGLTF.preload(URL)
 /** the model's size (made in metres, its foot's middle at its origin, its labels toward +z): how far it reaches each way along x (its handle
  * at +x) and z (its lids' grips at +z), and the metre's length in the floor's frame it stands in (beside the sake's barrels, a barrel about
  * half its height, as real ones are; about a person's waist) */
-export const RECYCLE_CART = { x: [-0.449, 0.459], z: [-0.213, 0.226], scale: 0.62 }
+export const RECYCLE_CART = { x: [-0.473, 0.483], z: [-0.213, 0.226], scale: 0.62 }
 
 /** the cart, standing (its foot's middle at the origin, its front toward +z): pointed at, it says what it is */
 export function RecycleCart() {

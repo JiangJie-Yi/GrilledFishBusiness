@@ -243,7 +243,9 @@ bpy.context.collection.objects.link(panel)
 panel.location = PANEL_AT
 panel.rotation_euler = (PANEL_TILT, 0, 0)
 panel_parts = []
-panel_parts.append(box("RegPanelPlate", S(0.334, 0.01, 0.168), P(0, PLATE_TOP - 0.005, 0), M["panel"], bev=0.002))
+# (its top a millimetre over the well's floor (item 903): at PLATE_TOP, the well's floor and the plate's top were one plane, the body's
+# cream and the plate's colour fighting over it all round the keys; the keys still stand at PLATE_TOP, their feet hidden in it)
+panel_parts.append(box("RegPanelPlate", S(0.334, 0.01, 0.168), P(0, PLATE_TOP - 0.005 + 0.001, 0), M["panel"], bev=0.002))
 
 
 def keycap(name, w, d, mat, at):
