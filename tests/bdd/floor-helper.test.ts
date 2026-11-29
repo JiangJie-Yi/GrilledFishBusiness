@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { BOWL_RUN, HELP_AFTER, HELPER_AFTER, SAKE_FIRST, bowlRunGoes, helperJobs, helperOf, sakeOverdue } from '@/game/kitchen/kitchenCrew'
+import { BOWL_RUN, HELP_AFTER, HELP_FILL, HELPER_AFTER, SAKE_FIRST, bowlRunGoes, helperJobs, helperOf, sakeOverdue } from '@/game/kitchen/kitchenCrew'
 
 const HOUSE = { id: 'house-chef', role: 'chef' }
 const calm = { free: true, serversBusy: true, foodWait: -1, bowlsWait: -1, swampedBowls: false, swampedSake: false, pouredWait: -1 }
@@ -26,7 +26,7 @@ feature('二廚在空檔幫外場端菜（第 845 項）', () => {
     then('哪裡都不去', (w) => { expect(helperJobs(w.s)).toEqual([]) })
   })
   scenario('三廚忙不過來時，二廚盛飯湯、倒清酒', ({ given, then, and }) => {
-    given(`飯湯與清酒等三廚超過 ${HELP_AFTER} 分`, (w) => { w.s = { ...calm, serversBusy: false, swampedBowls: true, swampedSake: true } })
+    given(`飯湯等三廚 ${HELP_FILL} 分、清酒超過 ${HELP_AFTER} 分`, (w) => { w.s = { ...calm, serversBusy: false, swampedBowls: true, swampedSake: true, fillWait: HELP_FILL } })
     then('就算外場有空，二廚也盛飯湯', (w) => { expect(helperJobs(w.s)).toContain('fill') })
     and('也倒清酒', (w) => { expect(helperJobs(w.s)).toContain('pour') })
     and('端菜排在最前面，倒清酒排在盛飯湯前面（第 1005 項）', (w) => { expect(helperJobs({ ...w.s, serversBusy: true, foodWait: HELPER_AFTER })).toEqual(['food', 'pour', 'fill']) })
@@ -54,7 +54,7 @@ feature('清酒不再排在最後（第 1005 項，Tester 第 874 列：三天�
   })
   scenario('二廚出去幫忙時，倒好的清酒等著外場也先端', ({ given, then }) => {
     given('兩位外場都在忙，一壺倒好的清酒等了很久，飯湯也在等', (w) => {
-      w.s = { ...calm, pouredWait: HELP_AFTER, swampedBowls: true, swampedSake: true }
+      w.s = { ...calm, pouredWait: HELP_AFTER, swampedBowls: true, swampedSake: true, fillWait: HELP_FILL }
     })
     then('先端倒好的那壺，再倒下一壺，最後盛飯湯', (w) => { expect(helperJobs(w.s)).toEqual(['tokkuri', 'pour', 'fill']) })
   })
@@ -70,7 +70,7 @@ feature('飯湯等很久時先有人盛（第 1029 項，Tester 第 883 列：�
     then('先端菜（做好的烤魚放著會涼，端出去也快）', (w) => { expect(helperJobs(w.s)).toEqual(['food', 'fill']) })
   })
   scenario('菜等得比飯湯久：照舊先端菜', ({ given, then }) => {
-    given(`菜等了 ${HELPER_AFTER + 20} 分，飯湯等了 ${HELP_AFTER + 5} 分`, (w) => { w.s = { ...calm, swampedBowls: true, foodWait: HELPER_AFTER + 20, fillWait: HELP_AFTER + 5 } })
+    given(`菜等了 ${HELPER_AFTER + 20} 分，飯湯等了 ${HELP_FILL + 5} 分`, (w) => { w.s = { ...calm, swampedBowls: true, foodWait: HELPER_AFTER + 20, fillWait: HELP_FILL + 5 } })
     then('先端菜', (w) => { expect(helperJobs(w.s)).toEqual(['food', 'fill']) })
   })
   scenario('做好的外帶照舊第一（客人站在玄關等）', ({ given, then }) => {
@@ -86,5 +86,12 @@ feature('飯湯等很久時先有人盛（第 1029 項，Tester 第 883 列：�
       expect(bowlRunGoes(1, { ...w.s, fillable: false })).toBe(false)
       expect(bowlRunGoes(1, { ...w.s, row: false })).toBe(false)
     })
+  })
+})
+feature('二廚先顧自己的單，飯湯等久了才出去盛（第 1037 項，Tester 第 890 列：二廚一天出去盛碗 34～47 趟，他的取料穿串等著，烤物晚約 3 分）', () => {
+  scenario(`飯湯等不到 ${HELP_FILL} 分：二廚留在砧板，交給三廚一趟盛幾位`, ({ given, then, but }) => {
+    given(`三廚忙不過來，飯湯已經等了 ${HELP_FILL - 1} 分`, (w) => { w.s = { ...calm, swampedBowls: true, fillWait: HELP_FILL - 1 } })
+    then('二廚不出去盛', (w) => { expect(helperJobs(w.s)).not.toContain('fill') })
+    but(`等滿 ${HELP_FILL} 分就去`, (w) => { expect(helperJobs({ ...w.s, fillWait: HELP_FILL })).toContain('fill') })
   })
 })

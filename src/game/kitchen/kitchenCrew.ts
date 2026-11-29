@@ -24,6 +24,11 @@ export function helperOf<T extends Cook>(crew: T[], house: T): T | null {
 
 /** (item 842) how long a customer's bowls or tokkuri wait on the busy third cook before a free hand fills or pours them (the game's minutes) */
 export const HELP_AFTER = 10
+/** (item 1037, the Tester window's 890) how long a customer's bowls wait on the busy third cook before the second cook leaves his board to
+ * fill them himself (the game's minutes; the servers lend a hand at HELP_AFTER): at HELP_AFTER he was out for them 34 to 47 times an
+ * evening, the orders waiting on him to be fetched and skewered meanwhile, every grilled dish the later to the plating place (from the
+ * order to it 28.0 minutes, 29.5 after; the whole 3 minutes later to the customer). The third cook's runs (BOWL_RUN) fill the most of them */
+export const HELP_FILL = 20
 /** (item 845) how long what's plated, or the bowls filled at the counter, wait with both servers busy before the second cook carries them out
  * (the game's minutes: late at night, the servers tired at half their pace, they waited as long as an hour) */
 export const HELPER_AFTER = 4
@@ -68,7 +73,8 @@ export function helperJobs(s: { free: boolean; serversBusy: boolean; foodWait: n
   if (s.serversBusy && s.bowlsWait >= HELPER_AFTER) rest.push(['bowls', s.bowlsWait - HELPER_AFTER])
   if (s.serversBusy && s.pouredWait >= HELP_AFTER) rest.push(['tokkuri', s.pouredWait - HELP_AFTER])
   if (s.swampedSake) rest.push(['pour', Math.max(0, (s.pourWait ?? HELP_AFTER) - HELP_AFTER)])
-  if (s.swampedBowls) rest.push(['fill', Math.max(0, (s.fillWait ?? HELP_AFTER) - HELP_AFTER)])
+  // (item 1037: his own orders first; the bowls only once they've waited HELP_FILL, how far past it)
+  if (s.swampedBowls && (s.fillWait ?? HELP_AFTER) >= HELP_FILL) rest.push(['fill', (s.fillWait ?? HELP_AFTER) - HELP_FILL])
   // (stable: as far past, as they were)
   rest.sort((a, b) => b[1] - a[1])
   for (const [j] of rest) jobs.push(j)
