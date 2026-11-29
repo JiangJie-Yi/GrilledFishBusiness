@@ -293,7 +293,11 @@ function ShopBase({ rects, genkan, drop, step, plinth }: { rects: [[number, numb
       g.add(c)
     }
     for (const k of [1, 2]) {
-      const yTop = gTop - rise * k, z0 = ga1 + STEP_GO * (k - 1) + 0.002, z1 = ga1 + STEP_GO * k, xc = -(gy0 + gy1) / 2
+      // (item 1041's follow-up, the Tester's row 897: the lower step's back 1 mm into the upper step, under its riser. It stood 2 mm off the
+      // riser, kept apart when the steps were their stones, back faces and all; the baked slabs have none, and the 2 mm ran down past the
+      // riser's foot (1 cm under the lower tread) into the slabs' hollow: from over the steps at a slant, along the seam (60 to 80 degrees
+      // round from the way out), the white gravel under them seen through it, a pale line)
+      const yTop = gTop - rise * k, z0 = ga1 + STEP_GO * (k - 1) + (k === 1 ? 0.002 : -0.001), z1 = ga1 + STEP_GO * k, xc = -(gy0 + gy1) / 2
       const w = (gy1 - gy0 - 0.004 * k) / 2
       add(stone[`StoneStep${k}`], STONE_MADE[`StoneStep${k}`], [xc - w, gFoot, z0], [xc + w, yTop, z1])
     }
