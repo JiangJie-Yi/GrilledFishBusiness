@@ -131,6 +131,41 @@ function drawsNothing(m: THREE.Material) {
 const MET = new WeakSet<THREE.Material>()
 /** (item 804) the instanced meshes drawn once with no copy (the first time each is met so) */
 const EMPTY_MET = new WeakSet<THREE.Object3D>()
+/** (item 589) the white colours for each copy given here, each instanced mesh's own */
+const WHITE_COPIES = new WeakMap<THREE.InstancedMesh, THREE.InstancedBufferAttribute>()
+/** (and those of them three has sent to the GPU: each tells as it's sent, `onUpload`) */
+const WHITE_ON_GPU = new WeakSet<THREE.BufferAttribute>()
+/**
+ * (item 589) an instanced mesh with no colour of its own for each copy given a white one, before it's compiled or first drawn: three makes a
+ * program with instance colours and one without for the same material (the dust puffs' toon and the shop's tufts', their shadows' depth: some
+ * 3 of the 82 programs, against the 64 a Mac's Metal keeps); white times its colour is its colour. Made again larger if its copies' list has
+ * grown; one with colours of its own, or a material that keeps its own program, left as it is
+ */
+function ownColour(o: THREE.Object3D) {
+  const im = o as THREE.InstancedMesh
+  if (!im.isInstancedMesh || DRAW_ALL) return
+  const given = WHITE_COPIES.get(im)
+  if (im.instanceColor && im.instanceColor !== given) return
+  if (given && im.instanceColor === given && given.count >= im.instanceMatrix.count) return
+  const mats = Array.isArray(im.material) ? im.material : [im.material]
+  if (mats.some((m) => (m as Any)?.userData?.keepProgram || (m as Any)?.isShaderMaterial)) return
+  const a = new THREE.InstancedBufferAttribute(new Float32Array(im.instanceMatrix.count * 3).fill(1), 3)
+  a.onUpload(() => WHITE_ON_GPU.add(a))
+  im.instanceColor = a
+  WHITE_COPIES.set(im, a)
+}
+/**
+ * (item 589) whether an instanced mesh is to be left out of this draw: its white given only as it's drawn (met between the looks at the scene
+ * below), not on the GPU yet. Three sends an instance's colours as it lists what to draw, before it draws, so drawn now its copies' colour
+ * would be read from nothing, black; left out a frame or two instead, till three's sent it
+ */
+function whiteNotSent(o: THREE.Object3D) {
+  const ic = (o as THREE.InstancedMesh).instanceColor
+  return !!ic && WHITE_COPIES.get(o as THREE.InstancedMesh) === ic && !WHITE_ON_GPU.has(ic)
+}
+/** (in development: how many draws whiteNotSent has held back, all told: `__whiteHeld.n`; nought once the page has loaded, as it should be) */
+const WHITE_HELD = { n: 0 }
+if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __whiteHeld: WHITE_HELD })
 /** `?nothing=0` in the address: everything drawn, as before (to set the two side by side) */
 const DRAW_ALL = typeof location !== 'undefined' && new URLSearchParams(location.search).get('nothing') === '0'
 /** (in development: how many draws drawsNothing has spared, all told: `__nothingDrawn.n`) */
@@ -172,6 +207,8 @@ export function normalizeRenderer(r: THREE.WebGLRenderer) {
       if (EMPTY_MET.has(object)) { if (import.meta.env.DEV) NOTHING.n++; return }
       EMPTY_MET.add(object)
     }
+    ownColour(object)
+    if (whiteNotSent(object)) { if (import.meta.env.DEV) WHITE_HELD.n++; return }
     // (a figure bent by bones, or a mesh drawn as instances, casting its shadow: from the next shadow on, with a depth material of its own,
     // one for each kind; drawn with three's own shared one, that switched program between them and everything else it drew (item 374: some
     // 77 draws a second worked out afresh))
@@ -205,14 +242,19 @@ export function normalizeRenderer(r: THREE.WebGLRenderer) {
     o.customDepthMaterial ??= OWN_DEPTH[kind]
     o.customDistanceMaterial ??= OWN_DISTANCE[kind]
   }
-  const each = (c: THREE.Object3D) => { const m = (c as THREE.Mesh).material; if (!m) return; ownShadow(c); if (Array.isArray(m)) m.forEach(one); else one(m) }
+  const each = (c: THREE.Object3D) => { const m = (c as THREE.Mesh).material; if (!m) return; ownShadow(c); ownColour(c); if (Array.isArray(m)) m.forEach(one); else one(m) }
   const visit = (o: THREE.Object3D) => o.traverse(each)
   // (and the scene gone through before it's drawn, now and then: the shadows are drawn first, and the depth material three makes for a
   // shadow follows the material's features as they are then: one met first there was made a shadow program of its own, kept for good)
   const render = r.render.bind(r)
   let frame = 0
+  // (and a scene drawn for the first time gone through before it's drawn, whatever the frame (item 589): one drawn once into a picture, the
+  // studio's little room (three's RoomEnvironment, scene/render/studio) for the metal to reflect, had its boxes, instances with no colours of
+  // their own, given their white only as they were drawn, not yet on the GPU: drawn black into one side of it, the brass and the fridges'
+  // frames reflected a darker room)
+  const seenScenes = new WeakSet<THREE.Object3D>()
   r.render = (scene, camera) => {
-    if (frame++ % 20 === 0) visit(scene)
+    if (frame++ % 20 === 0 || !seenScenes.has(scene)) { seenScenes.add(scene); visit(scene) }
     render(scene, camera)
   }
   // (compiled ahead with the program it'll be drawn with: two-sided, in one pass: a transparent two-sided material is otherwise compiled for
