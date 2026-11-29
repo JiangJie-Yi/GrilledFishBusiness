@@ -13,13 +13,14 @@ import { inkModel } from '@/scene/render/inkHull'
 import { plainColours, mergeByMaterial } from '@/scene/render/StaticBatch'
 import { reflectStudio, useStudio } from '@/scene/render/studio'
 import { Steam } from '@/scene/effects/Steam'
-import { canOpen, DRY_S, DRYER_CAP, drainSays, dryerPhase, handWashSays, playerLoad, shutStarts, type DryerPhase } from '@/game/service/plates'
+import { canOpen, DRY_S, drainSays, dryerPhase, shutStarts, type DryerPhase } from '@/game/service/plates'
 import { EMPTY_AT } from '@/game/service/bins'
 import { DRAIN, DRYER, HAND_WASH, IN_USE, POINTER_HINT, SINK, SINK_BIN, SUPPLIES, WARE, squeezeSoap, tipOver } from '@/shops/grill/bar'
 import { sinkWareSays, wareCount } from '@/game/service/ware'
 import { DISH_SOAP } from '@/game/stock/household'
-import { basinSays, waterTick } from '@/game/service/sinkWater'
-import { GUIDE_OF, HAND_STEP_SAYS, SOAP_X, WASH_FLOW_SAYS, WASH_WET, handStep, pumpSoap, soapWith, washTips } from '@/game/service/handWash'
+import { waterTick } from '@/game/service/sinkWater'
+import { GUIDE_OF, SOAP_X, WASH_WET, handStep, pumpSoap, soapWith } from '@/game/service/handWash'
+import { basinHintOf, doorSays as doorSaysOf, plugSays as plugSaysOf, rackSays as rackSaysOf, tapSays } from '@/game/service/sinkSays'
 import { glowOff, glowOn } from '@/scene/interact/hoverGlow'
 import { aimTip, setTip } from '@/scene/interact/hoverTip'
 import { HOVER } from '@/scene/interact/hoverGlow'
@@ -288,24 +289,12 @@ export function SinkModel() {
   const stream = useRef<THREE.Mesh>(null)
   const ring = useRef<THREE.Mesh>(null)
   const len = tip.y - floor.y
-  const says = () => (SINK.tap ? '點一下關水' : SINK.washing ? '正在洗碗；點一下也能自己開水' : '點一下開水')
-  const plugSays = () => (SINK.plug ? '塞著，可以蓄水｜點一下拔開，把水放掉' : '拔開著，水會直接流掉｜點一下塞上')
+  // (what the tap, the plug, the washer's door and its basket say: game/service/sinkSays, short and in the page's language (item 1059))
+  const says = () => tapSays(SINK.tap, SINK.washing)
+  const plugSays = () => plugSaysOf(SINK.plug)
   // (what the washer's door and its basket say, as it is now)
-  const doorSays = () => {
-    const ph = dryerPhase(DRYER), n = DRYER.n
-    if (ph === 'washing') return `洗碗中⋯⋯還要 ${Math.max(1, Math.ceil(DRYER.left ?? 0))} 秒`
-    if (ph === 'clean') return `洗好了（${n} 個），外場會收回碗盤櫃｜點一下${DRYER.manual ? '關門' : '開門'}`
-    if (DRYER.manual) return n > 0 ? `裡面 ${n} 個髒盤｜把髒盤子拖進來，點一下關門開始洗` : '把髒盤子拖進來｜點一下關門'
-    return `點一下打開機門${n ? `（裡面 ${n} 個）` : ''}，就能把髒盤子拖進去`
-  }
-  const rackSays = () => {
-    if (!DRYER.manual && DRYER.open < 1) return '打開機門才放得進去'
-    const k = playerLoad(SINK.dirty, DRYER)
-    if (k > 0) return `把髒盤子一個一個拖進來｜點一下把流理台的 ${k} 個一次放進來`
-    if (dryerPhase(DRYER) === 'clean') return '裡面是洗好的，要先拿出來'
-    if (DRYER.n >= DRYER_CAP) return `放滿了（${DRYER_CAP} 個）`
-    return '流理台沒有髒盤子'
-  }
+  const doorSays = () => doorSaysOf(DRYER)
+  const rackSays = () => rackSaysOf(SINK.dirty, DRYER)
   // (which of the washer's is pointed at: its tag kept up to date as it counts down, and as it's loaded and emptied by the staff)
   const hov = useRef<'door' | 'rack' | 'basin' | null>(null)
   useFrame(({ clock, camera }, dt) => {
@@ -492,19 +481,11 @@ export function guideOff() {
   if (guideLit) glowOff(guideLit)
   guideLit = null
 }
-/** what the basin says pointed at: its water and plug, then the next step of washing up by hand (item 103), how many plates are waiting */
-export const basinHint = () => {
-  const st = handStep(handSink())
-  // (the owner at it: say so, not the next step)
-  if (HAND_WASH.boss) return `${basinSays(SINK.water, SINK.plug)}｜老闆在洗（髒盤 ${SINK.dirty}）`
-  if (HAND_WASH.ask === 'wash') return `${basinSays(SINK.water, SINK.plug)}｜老闆忙完就來洗（髒盤 ${SINK.dirty}）`
-  // (and, ready to wash, the player's choices said as advice (item 217): the liquid, the plug)
-  const tips = st === 'scrub' || st === 'water' ? [WASH_FLOW_SAYS, ...washTips(handSink())] : []
-  return `${basinSays(SINK.water, SINK.plug)}｜${st === 'none' ? handWashSays(SINK.dirty, DRAIN) : `${HAND_STEP_SAYS[st]}（髒盤 ${SINK.dirty}）`}${wareSays()}${tips.map((t) => `｜${t}`).join('')}`
-}
-/** (item 600) the bowls, the renge and the chopsticks waiting in it for the washer (they go in its bowls' rack and cutlery basket, never the
- * draining basket), said after its plates */
-const wareSays = () => (wareCount(WARE.sink) > 0 ? `｜等洗碗機：${sinkWareSays(WARE.sink)}` : '')
+/** what the basin says pointed at: its water, plug and dirty plates, then who's at it or the next step of washing up by hand (item 103);
+ * the bowls, the renge and the chopsticks waiting in it for the washer (item 600: they go in its bowls' rack and cutlery basket, never the
+ * draining basket) after. Two lines, three with the bowls (item 1059, the owner's 「沒翻譯好，且文字太長」: it ran to six, in Chinese only) */
+export const basinHint = () => basinHintOf({ water: SINK.water, plug: SINK.plug, dirty: SINK.dirty, step: handStep(handSink()), boss: !!HAND_WASH.boss,
+  asked: HAND_WASH.ask === 'wash', ware: wareCount(WARE.sink) > 0 ? sinkWareSays(WARE.sink) : '' })
 /** how far a bin's lid lifts (rad); how far it stands open with the bin heaped over full (it won't shut on it) */
 // (up past upright till it rests on the wall behind (item 434): its hinge 1.6 cm off the wall, the round lid 25.6 cm across leans back 3.6
 // degrees to touch it; at 1.75 it went 3 cm into the wall)
@@ -750,9 +731,10 @@ function partSays(node: string) {
     // (each its own short line: run together it broke onto two)
     case 'SinkBinSet': return `${BIN_NAME.rubbish} ${binSays('rubbish')}｜${BIN_NAME.recycle} ${binSays('recycle')}`
     // (the name's the tip's title already: not said again at the head of its hint)
-    case 'SinkDetergentSet': return IN_USE.soap <= 0 && SUPPLIES.has(DISH_SOAP) === 0 ? '用完了，庫存也沒有：到庫存的耗材訂洗碗精'
-      : `點一下擠一點在菜瓜布上，刷得快 ×${SOAP_X}（夠洗 ${SINK.soap} 個；這瓶還能擠 ${IN_USE.soap} 次）`
-    case 'SinkSpongeSet': return '黃的那面軟，綠的那面刷｜按住拖到泡著的盤子上來回刷，放開就放回去'
+    // (item 1059: short lines, each in data/tipText)
+    case 'SinkDetergentSet': return IN_USE.soap <= 0 && SUPPLIES.has(DISH_SOAP) === 0 ? '用完了：到庫存訂洗碗精'
+      : `點一下擠在菜瓜布上，刷得快 ×${SOAP_X}｜${SINK.soap > 0 ? `夠洗 ${SINK.soap} 個・` : ''}這瓶還能擠 ${IN_USE.soap} 次`
+    case 'SinkSpongeSet': return '黃的那面軟，綠的那面刷｜按住拖到盤子上來回刷'
     default: return ''
   }
 }

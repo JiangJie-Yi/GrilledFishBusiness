@@ -274,13 +274,23 @@ export const SHAPE_HAND = { y: 0.96, z: 0.55 }
 /** a handheld game (the owner's: what one of the staff slacking has out, their thumbs at it): a dark body with its screen lit, a red grip on its
  * left and a blue one on its right, made once (its colours in its points, one draw), in the figure's frame where it's held up before the
  * chest, its screen tipped up toward the face (the owner's, 2026-11-10: it was held down at the belly, its screen to the ceiling, and they
- * looked straight ahead over it); `HANDHELD_TIP` how far its top's tipped back from upright */
-const HANDHELD_AT = new THREE.Vector3(0, 0.58, 0.31)
-const HANDHELD_TIP = -0.6
+ * looked straight ahead over it); `HANDHELD_TIP` how far its top's tipped away from them, its screen up to their face.
+ * (item 1054, the owner's 「switch 太小台、且反面了」 over one playing upstairs: it was made with its screen to +z, the way they face, so
+ * whoever stood before them saw the game and they looked at its back; and at a real one's 25 cm it was a sliver between their round
+ * hands: now turned round, its screen and its buttons to them and its plain back to the room, and HANDHELD_SIZE as big (40 cm in their
+ * frame: as wide as their two hands and the screen between them, as a toy-like figure's things are drawn), held a little further out
+ * for it, their hands on its grips (HANDHELD_GRIP out from its middle); tipped 29 degrees back from upright: their eyes are right over it
+ * (the head's that big), so its screen's turned up to them, and the room looking on from before them and above sees its back and its
+ * coloured grips (at 34 degrees, from above, a dark edge)) */
+const HANDHELD_AT = new THREE.Vector3(0, 0.57, 0.33)
+const HANDHELD_TIP = 0.5
+const HANDHELD_SIZE = 1.6
+const HANDHELD_GRIP = 0.112
 // (item 797, the owner's 「遊戲機不像」: four boxes, the screen a pale blue slab as big as its face and a grip each side, read as a blue
 // lump in her hands; now a console as one is drawn: its screen in a black bezel and a game on it (sky, a sun, the grass, a red hero, a
-// block), its grips rounder at their outer sides, a stick and a cross on the left, four buttons and a stick on the right; 98 triangles,
-// still one draw; each layer a hair over the one under it, no two faces in one plane)
+// block), its grips rounder at their outer sides, a stick and a cross on the left, four buttons and a stick on the right; still one draw;
+// each layer a hair over the one under it, no two faces in one plane. Item 1054: a vent along the top of its back (what the room sees of
+// it now), 100 triangles; made facing +z as before, then turned round to face whoever holds it and made HANDHELD_SIZE as big)
 const HANDHELD_GEO = (() => {
   const parts: THREE.BufferGeometry[] = []
   const put = (g: THREE.BufferGeometry, x: number, y: number, z: number, colour: string) => {
@@ -315,8 +325,14 @@ const HANDHELD_GEO = (() => {
   patch(0.0035, 0.011, -0.0605, -0.012, zb + 0.0003, dark)
   for (const [bx, by] of [[0, 0.0048], [0.0048, 0], [0, -0.0048], [-0.0048, 0]]) patch(0.0034, 0.0034, 0.0605 + bx, 0.012 + by, zb, '#e9eef2')
   patch(0.008, 0.008, 0.0605, -0.014, zb, dark)
+  // (on its back, along the top, a vent a shade lighter than the body: facing the other way)
+  const vent = new THREE.PlaneGeometry(0.06, 0.006)
+  vent.rotateY(Math.PI)
+  put(vent, 0, 0.021, -0.0059, '#3d4047')
   const g = mergeGeometries(parts)!
   for (const x of parts) x.dispose()
+  g.rotateY(Math.PI)
+  g.scale(HANDHELD_SIZE, HANDHELD_SIZE, HANDHELD_SIZE)
   return g
 })()
 const HANDHELD_MAT = new THREE.MeshToonMaterial({ vertexColors: true })
@@ -855,7 +871,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       }
       if (slack) {
         const thumb = Math.max(0, Math.sin(t * (sd > 0 ? 13 : 11) + seed + (sd > 0 ? 1.7 : 0))) * 0.012
-        hand.position.set(sd * 0.085, HANDHELD_AT.y + thumb, HANDHELD_AT.z - 0.01)
+        hand.position.set(sd * HANDHELD_GRIP, HANDHELD_AT.y - 0.004 + thumb, HANDHELD_AT.z)
         hand.rotation.set(HANDHELD_TIP, 0, 0)
         continue
       }

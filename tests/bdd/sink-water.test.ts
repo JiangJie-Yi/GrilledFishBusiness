@@ -25,8 +25,9 @@ feature('流理台的塞子：塞上能蓄水，拔開就排掉，水不會溢�
     then('水留在槽裡', () => { expect(waterTick(0.4, false, true, 30)).toBeCloseTo(0.4, 5) })
   })
   scenario('指著水槽，說水位和塞子', ({ then }) => {
-    then('空的、塞子拔開', () => { expect(basinSays(0, false)).toBe('沒有水｜塞子拔開') })
-    then('一半、塞著', () => { expect(basinSays(0.5, true)).toBe('水 50%｜塞子塞著') })
-    then('滿了', () => { expect(basinSays(1, true)).toBe('水滿到溢水口｜塞子塞著') })
+    // (one line, item 1059)
+    then('空的、塞子拔開', () => { expect(basinSays(0, false)).toBe('沒有水・塞子拔開') })
+    then('一半、塞著', () => { expect(basinSays(0.5, true)).toBe('水 50%・塞子塞著') })
+    then('滿了', () => { expect(basinSays(1, true)).toBe('水滿到溢水口・塞子塞著') })
   })
 })

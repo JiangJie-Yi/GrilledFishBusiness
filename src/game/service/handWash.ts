@@ -29,17 +29,8 @@ export function handStep(s: HandSink): HandStep {
   if (s.drain.n >= DRAIN_CAP) return 'basketFull'
   return hasWater(s) ? 'scrub' : 'water'
 }
-/** advice on the washing as it's set up, not a step (item 217): without the sponge or the liquid, slower; left running with the plug out,
- * more water */
-export function washTips(s: HandSink): string[] {
-  const out: string[] = []
-  // (item 458: the sponge is what washes, rubbed over the plate in the water; the liquid a bonus on that)
-  // (said as it's done: held and dragged over the plate (item 660: the last place still saying to pick it up))
-  if (!s.sponge) out.push('按住菜瓜布拖到泡著的盤子上來回刷，刷得快')
-  else if (s.soap <= 0) out.push(`擠一點洗碗精刷得快 ×${SOAP_X}`)
-  if (s.tap && !s.plug) out.push('開著水沖著洗比較費水，塞住水槽可以存水')
-  return out
-}
+// (the advice on the washing as it's set up (item 217: washTips, the sponge, the liquid, the plug) was said on the basin too, under its next
+// step: item 1059, the owner's 「文字太長」, it's said where it's done, on the plate in the water (handSays), the sponge and the bottle)
 
 /**
  * Washing up by hand, the player's own (item 224, the owner's, 2026-11-16: 「自己洗盤子的時候老闆不用來，可以拖曳盤子泡水or給水龍頭直接沖，用菜瓜布+洗碗精清潔
@@ -71,8 +62,8 @@ export const DRY_RUB = 0.45
  * thing that would make it go faster, the liquid's bonus said as a number. (item 606, the owner's 「這邊都用拖曳的」: the sponge is dragged
  * over the plate, and the clean plate dragged into the basket: it's said so) */
 export function handSays(at: HandAt, dirt: number, o: { sponge: boolean; soap: boolean; basketFull: boolean; held?: boolean }): string {
-  if (o.held) return dirt <= CLEAN_AT ? (o.basketFull ? '瀝水籃滿了：先把乾的收回碗盤架' : '拖到瀝水籃放開') : '拖到水龍頭下或水裡放開｜洗碗機的門開著，也能直接放進去'
-  if (dirt <= CLEAN_AT) return o.basketFull ? '乾淨了｜瀝水籃滿了，先把乾的收回碗盤架' : '乾淨了：拖到瀝水籃'
+  if (o.held) return dirt <= CLEAN_AT ? (o.basketFull ? '瀝水籃滿了：先把乾的收回碗盤架' : '拖到瀝水籃放開') : '拖到水龍頭下或水裡放開｜機門開著也能放進洗碗機'
+  if (dirt <= CLEAN_AT) return o.basketFull ? '乾淨了｜瀝水籃滿了：先把乾的收回碗盤架' : '乾淨了：拖到瀝水籃'
   const left = `還有 ${Math.max(1, Math.round(Math.min(1, dirt) * 100))}% 髒`
   // (rubbed dry it still comes off (item 638), slower: the tap's the player's to turn on)
   if (!at) return `${left}｜${o.sponge ? '乾刷比較慢' : '按住菜瓜布拖到盤子上，來回刷'}｜開水龍頭沖著刷更快`
@@ -90,19 +81,20 @@ export const soapWith = (soap: number, was: number, water: number) => (was >= WA
 
 /** what the basin says of the next step (item 215, the owner's 「我還是不會洗，教我否?」: it said what to do, never which thing to click, and the
  * tap was a thin rod at the back of the basin: each step's thing lights up now (GUIDE_OF), and the hint says so) */
+// (item 1059, the owner's 「文字太長」: each a short line, the one thing to do)
 export const HAND_STEP_SAYS: Record<HandStep, string> = {
   none: '沒有髒盤子',
-  basketFull: '瀝水籃滿了，點瀝水籃把乾的收回碗盤架',
+  basketFull: '瀝水籃滿了：點它收回碗盤架',
   // (item 234, the owner's 「流理台洗碗玩法還是很不順」: pressed, a plate's taken up and washed where the water is, the tap turned on if there's
   // none: nothing to aim, nothing to carry)
   // (item 458, the owner's 「玩的模式不對，應該是拖曳過去，然後用菜瓜布刷」: the plate dragged to the water, the sponge rubbed over it)
-  water: '把髒盤子拖到水槽放開，打開水龍頭沖著刷',
-  scrub: '把髒盤子拖進水裡，按住菜瓜布拖到上面來回刷',
+  water: '開水龍頭，把髒盤子拖到水下刷',
+  scrub: '把髒盤子拖進水裡，用菜瓜布刷',
 }
 /** the thing that lights up for each step, to be clicked next (none: there's nothing to click but the dirty plates themselves) */
 export const GUIDE_OF: Record<HandStep, 'tap' | 'basket' | null> = { none: null, basketFull: 'basket', water: null, scrub: null }
-/** said under the next step while there's washing to be done (item 234): how the washing goes on */
-export const WASH_FLOW_SAYS = '洗好的拖到瀝水籃｜洗碗機的門開著，髒盤子也能直接拖進去'
+// (said under the next step while there was washing to be done (item 234: WASH_FLOW_SAYS, the clean ones to the basket, the washer's open
+// door): item 1059, said on the plate as it's held (handSays) instead)
 
 /**
  * Washing up by hand is the owner's to do (item 166, the owner's, 2026-11-15: "isn't the owner meant to take it over?"): the player's click

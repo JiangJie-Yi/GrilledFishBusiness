@@ -234,6 +234,7 @@ export const BOWL_HAND_MAX = BOWL_ROW
  */
 export const handWashSays = (dirty: number, drain: Drain) =>
   dirty <= 0 ? '沒有髒盤子' : drain.n >= DRAIN_CAP ? `瀝水籃滿了，先把乾的收回碗盤架（髒盤 ${dirty}）` : `點一下手洗一個，放進瀝水籃（髒盤 ${dirty}）`
+// (item 1059: how many on one line, how they are on the next, each short and in data/tipText)
 export const drainSays = (drain: Drain) =>
   drain.n <= 0 ? `0/${DRAIN_CAP} 個盤子・空的`
-    : `${drain.n}/${DRAIN_CAP} 個盤子・` + (drain.left !== null && drain.left > 0 ? `還要 ${Math.ceil(drain.left * MINUTES_PER_SECOND)} 分鐘瀝乾（遊戲時間）` : '乾了，點一下搬回碗盤架')
+    : `${drain.n}/${DRAIN_CAP} 個盤子｜` + (drain.left !== null && drain.left > 0 ? `還要 ${Math.ceil(drain.left * MINUTES_PER_SECOND)} 分鐘瀝乾（遊戲時間）` : '乾了，點一下搬回碗盤架')
