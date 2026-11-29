@@ -9,6 +9,7 @@ import { tapSound } from '@/scene/interact/tapSound'
 import { signTexture } from '@/scene/props/signFont'
 import { tipOver, SHOP_MENU } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
+import { WAINSCOT, WALL_H } from './base'
 
 /**
  * The menu's wooden tags (品書き木札; item 293, the owner's, 2026-11-17: 「菜單的木條可以貼在這，會隨著菜單數量做變更」, the plaster between the
@@ -18,9 +19,23 @@ import { getEdit } from '@/shops/grill/edit'
  * row holds. Written out again as the menu or the language changes: as many tags as dishes, laid out afresh. Each a thin board (its front
  * its picture on the one canvas, its edges plain wood), all one mesh and one ink line.
  */
-const TAG_W = 0.075, TAG_H = 0.34, TAG_T = 0.012, TAG_GAP = 0.012
-/** each row's top (the wall's height), and how many a row holds; each tag's picture's size on the canvas (two rows of them) */
-const TAG_ROWS = [1.64, 1.24], TAG_COLS = 17
+// (item 1062, the owner's 「牆上的menu樣式可以再小一些，然後記得垂直置中。」「不然會留空」: 0.075 by 0.34, 1.2 cm apart, the rows' tops at
+// 1.64 and 1.24: the two rows and their rails from 0.90 to 1.66 of a plaster 0.875 to 1.98 high, 32 cm of it bare over them and 5 under.
+// Now 85% of that, and centred)
+const TAG_W = 0.064, TAG_H = 0.29, TAG_T = 0.012, TAG_GAP = 0.01
+/** how many a row holds; each tag's picture's size on the canvas (two rows of them) */
+const TAG_COLS = 17
+/** (item 1062) the plaster they hang on: from the wainscot's cap rail (5 cm round its top edge) up to the rail under the seigaiha frieze
+ * (DiningRoom's, WALL_H - 0.31, 2.5 cm); a row's top to the next's; each rail's height over its row */
+const PLASTER_LOW = WAINSCOT + 0.025, PLASTER_HIGH = WALL_H - 0.31 - 0.0125, ROW_STEP = 0.34, RAIL_H = 0.022
+/** each row's top (the wall's height) for so many rows: the rows and the rail over the first, as one, centred up and down on the plaster */
+export function tagTops(rows: number): [number, number] {
+  const tall = (Math.max(1, rows) - 1) * ROW_STEP + TAG_H + RAIL_H
+  const top = (PLASTER_LOW + PLASTER_HIGH) / 2 + tall / 2 - RAIL_H
+  return [top, top - ROW_STEP]
+}
+/** the rows' tops as they're hung now (one row or two) */
+let TAG_TOPS_NOW = tagTops(2)
 const TAG_PX: [number, number] = [56, 256]
 const TAG_FONT = '"LXGW WenKai TC", "Noto Serif TC", serif'
 /** a tag: a dish, or (`head`) the plaque before a section's dishes */
@@ -101,7 +116,7 @@ const TAG_MAT = new THREE.MeshToonMaterial({ color: '#ffffff', map: TAG_TEX })
 const TAG_RAIL_MAT = new THREE.MeshToonMaterial({ color: '#3b2618' })
 /** the tags for `n` dishes along the wall from z0 to z1 (read from z1, the room's right), each a thin board out from the wall; `split` of
  * them on the first row, the rest on the second (item 716), each row centred */
-function tagsGeometry(n: number, split: number, z0: number, z1: number) {
+function tagsGeometry(n: number, split: number, z0: number, z1: number, tops: [number, number]) {
   const pos: number[] = [], uv: number[] = [], idx: number[] = []
   const W = TAG_PX[0] * TAG_COLS, H = TAG_PX[1] * 2
   const face = (pts: number[][], uvs: number[][]) => {
@@ -117,7 +132,7 @@ function tagsGeometry(n: number, split: number, z0: number, z1: number) {
     // (each row centred on the stretch, from its right)
     const mid = (z0 + z1) / 2, start = mid + ((inRow - 1) * per) / 2
     const zc = start - col * per
-    const ya = TAG_ROWS[row] - TAG_H, yb = TAG_ROWS[row]
+    const ya = tops[row] - TAG_H, yb = tops[row]
     const za = zc - TAG_W / 2, zb = zc + TAG_W / 2, xf = -0.004 - TAG_T, xb = -0.004
     // (its picture: the canvas's column and row, v up from the canvas's foot)
     const u0 = (col * TAG_PX[0]) / W, u1 = ((col + 1) * TAG_PX[0]) / W
@@ -171,9 +186,9 @@ export function MenuTags({ z0, z1 }: { z0: number; z1: number }) {
     tags.receiveShadow = true
     g.add(tags)
     // (a rail for each row: a dark strip along the wall just over its tags)
-    const rails = TAG_ROWS.map((top) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.022, 1), TAG_RAIL_MAT)
-      m.position.set(-0.01, top + 0.011, (z0 + z1) / 2)
+    const rails = TAG_TOPS_NOW.map((top) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.016, RAIL_H, 1), TAG_RAIL_MAT)
+      m.position.set(-0.01, top + RAIL_H / 2, (z0 + z1) / 2)
       m.visible = false
       g.add(m)
       return m
@@ -232,7 +247,7 @@ export function MenuTags({ z0, z1 }: { z0: number; z1: number }) {
     const a = pos.array as Float32Array, w = uv.array as Float32Array
     fresh.forEach((k, i) => {
       const u = t === Infinity ? 1 : THREE.MathUtils.clamp((t - i * TAG_HANG_GAP) / TAG_HANG_S, 0, 1)
-      const top = TAG_ROWS[k < TAG_SPLIT_NOW ? 0 : 1]
+      const top = TAG_TOPS_NOW[k < TAG_SPLIT_NOW ? 0 : 1]
       const long = 1 - (1 - Math.min(1, u / 0.45)) ** 3
       const swing = -0.32 * Math.abs(Math.sin(u * Math.PI * 2.2)) * (1 - u) ** 2
       const c = Math.cos(swing), s = Math.sin(swing)
@@ -261,7 +276,9 @@ export function MenuTags({ z0, z1 }: { z0: number; z1: number }) {
     parts.tags.geometry.dispose()
     const split = splitOf(rows)
     TAG_SPLIT_NOW = split
-    parts.tags.geometry = tagsGeometry(rows.length, split, z0, z1)
+    // (one row or two, centred on the plaster as they are, item 1062)
+    TAG_TOPS_NOW = tagTops(rows.length > split ? 2 : 1)
+    parts.tags.geometry = tagsGeometry(rows.length, split, z0, z1, TAG_TOPS_NOW)
     if (parts.ink) { parts.ink.removeFromParent(); parts.ink.geometry.dispose(); parts.ink = null }
     const fresh = first || sameMenu ? [] : rows.map((r, k) => (before.some((b) => b.name === r.name && !!b.head === !!r.head) ? -1 : k)).filter((k) => k >= 0)
     const h = hang.current
@@ -277,6 +294,7 @@ export function MenuTags({ z0, z1 }: { z0: number; z1: number }) {
       // (each row's rail as long as the row, centred on the wall as the row is (item 716))
       const inRow = i === 0 ? split : rows.length - split
       r.visible = inRow > 0
+      r.position.y = TAG_TOPS_NOW[i] + RAIL_H / 2
       r.scale.z = Math.max(0.01, inRow * (TAG_W + TAG_GAP) + 0.04)
     })
     const c = TAG_CANVAS
