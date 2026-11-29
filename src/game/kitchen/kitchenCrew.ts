@@ -84,7 +84,10 @@ export function helperJobs(s: { free: boolean; serversBusy: boolean; foodWait: n
 /** (item 1029, the Tester window's 883) how many customers' bowls the third cook fills in a go: one set down at the serving counter and
  * another's waiting that can be filled, straight back from the counter to the cooker or the pot for it (of a bowl's six minutes most was his
  * walk, home between them, and back at his place what he took next was as often a dish at the stove for twenty) */
-export const BOWL_RUN = 3
+// (item 1038, the Tester window's 892: two, not three: a run of three kept him from his place 19 to 33 minutes in a rush, the chef's
+// done skewers waiting the more on the plating, every grilled dish there two or three minutes later than before item 1029; on an
+// ordinary evening runs of three were 0 to 3 of them)
+export const BOWL_RUN = 2
 /** whether he goes on from the counter to the next customer's bowls: fewer than BOWL_RUN filled this go; nothing more pressing (the fire's
  * call, a dish at its end, the plating place running low, a tokkuri overdue: `pressing`); another's that can be filled now (`fillable`: the
  * rice cooked or the soup hot, a clean bowl); a row free at the counter for them (`row`) */
