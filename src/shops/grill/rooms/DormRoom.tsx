@@ -25,6 +25,7 @@ import { TV_H, TV_SHOWS, TV_W, drawTv, tvBusy, type TvPicture } from './dormTvSh
 import { doorAlong } from '@/shops/grill/kitchen/ServeCounter'
 import { getEdit } from '@/shops/grill/edit'
 import { makeAlleyView, type AlleySky } from '@/scene/props/alleyView'
+import { warmLater } from '@/scene/render/Prewarm'
 
 /**
  * The staff room upstairs (二樓員工休息室兼宿舍, blender/dorm.py; item 325, the owner's, 2026-11-18: 「然後捏個2F小房間，會切換場景，可以上樓
@@ -41,7 +42,11 @@ import { makeAlleyView, type AlleySky } from '@/scene/props/alleyView'
  * roofs and a bathhouse's chimney, the sky), on a pane at the window's glass (blender/dorm.py's WX0..WX1, WY0..WY1, 8.7 cm into the wall);
  * by the part of the day, painted again as it turns */
 const ALLEY = makeAlleyView()
-const ALLEY_AT = { x: -0.575, y: 1.22, z: -1.4375, w: 1.15, h: 0.88 }
+// (its program made as the page loads, with the rest (fixed rule 7; item 589, the Tester window's): the room up here is put in only as the
+// view goes up (App's setDorm), and the first time that was mid-business, the window's view, a hand-written shader nothing else uses, was
+// compiled then, a program linked in business)
+if (ALLEY) warmLater(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), ALLEY.mat))
+const ALLEY_AT ={ x: -0.575, y: 1.22, z: -1.4375, w: 1.15, h: 0.88 }
 const ALLEY_CAM = new THREE.Vector3()
 /** the window's view to the part of the day (the page's data-sky) */
 function alleyTo() {
