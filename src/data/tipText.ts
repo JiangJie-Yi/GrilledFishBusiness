@@ -313,6 +313,10 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   // (the sink and its washer (item 1059, the owner's 「沒翻譯好，且文字太長」: its tag in the English game was six lines of Chinese))
   流理台: ['流し台', 'Sink'],
   髒盤子: ['汚れた皿', 'Dirty plates'],
+  // (the stock room's window, item 1052)
+  窗: ['窓', 'Window'],
+  點一下關窗: ['クリックで窓を閉める', 'Click to shut the window'],
+  '點一下開窗（開著時，風會吹動倉庫的門簾）': ['クリックで窓を開ける（開けると風で倉庫ののれんが揺れる）', 'Click to open the window (open, the air stirs the noren)'],
   塞子: ['栓', 'Plug'],
   一般垃圾桶: ['燃えるゴミ', 'Rubbish bin'],
   資源回收桶: ['資源ごみ', 'Recycling bin'],

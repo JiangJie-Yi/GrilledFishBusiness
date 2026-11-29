@@ -16,7 +16,10 @@ import { unlitShade, lightOn } from '@/game/world/roomLights'
 import { getLights, pressLightSwitch } from '@/scene/render/lightsStore'
 import { QUALITY } from '@/scene/render/quality'
 import { tick } from '@/scene/kit/speed'
-import { lightSwitchSound } from '@/shops/grill/sounds/restroomSound'
+import { lightSwitchSound, slideDoorSound } from '@/shops/grill/sounds/restroomSound'
+import { norenBreeze } from '@/shops/grill/guestbar/lanterns'
+import { getClock } from '@/ui/kit/clockStore'
+import { skyAt } from '@/game/world/clock'
 import { EARTH_Y } from '@/shops/grill/guestbar/ground'
 import { pointsEach } from './shrine'
 import { GLOW } from './shrine'
@@ -577,7 +580,10 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
     const g = noren.current
     if (!g) return
     // (item 781: bent, not swung stiff as a board: over his shoulder tilted aside, under it hanging down over him)
-    g.children.forEach((p, i) => { const m = p.children[0] as THREE.Mesh | undefined; if (m) bendNoren(m.geometry, st.push * (0.62 - i * 0.08)) })
+    // (item 1052: the window open, the air through the room and out at the doorway: the noren stirred toward the shop by the street's gusts
+    // (the door's noren's), each panel a little behind the other, as much as the window's open)
+    const air = st.winK > 0 ? -st.winK * WIN_AIR * (0.55 + 0.45 * norenBreeze(performance.now() / 1000, 3)) : 0
+    g.children.forEach((p, i) => { const m = p.children[0] as THREE.Mesh | undefined; if (m) bendNoren(m.geometry, st.push * (0.62 - i * 0.08) + air * (1 - i * 0.12)) })
   })
   // (the small wall over the doorway and the fridges (item 762): across them both from the doorway's height (their lintel gone, and the
   // doorway's too: item 821, the owner's 「這個也拿除」, red boxes round the dark bar over the noren, from the shop and from above), up to the
@@ -755,6 +761,10 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
       <group ref={noren} name="look-store" position={[ROD_IN + 0.002, NOREN_TOP - 0.012, (door[0] + door[1]) / 2]}>
         {[-1, 1].map((sd) => <StoreNorenPanel key={sd} sd={sd} wide={norenW} />)}
       </group>
+      {/* (item 1052: its window, up in the back wall by the far end; out of sight from behind the shop, where the back's open) */}
+      <HiddenFromBehind back={deep - 0.004}>
+        <StoreWindow x={deep} y0={top - 0.24 - WIN_H} zc={zE - 0.06 - WIN_W / 2} />
+      </HiddenFromBehind>
       {/* (its lamp's light kept in it (item 754): unseen slabs where its open back and near end are, casting) */}
       <mesh castShadow geometry={shadeGeo} material={STORE_SHADE_MAT} raycast={NO_RAY} userData={shadeData} />
       {/* (its lamp, on a bracket from the top of its far end wall, over the stock (item 713)) */}
@@ -830,6 +840,74 @@ const NOREN_PUSH_AT = 0.53, NOREN_HANG = 0.22, NOREN_BEND = 0.12, NOREN_ROWS = 1
 /** one of the noren's panels pushed `a` (radians) aside: from the rod down to where it's pushed tilted a, under that hanging again (a
  * little of a kept), the turn between eased; each row put along the cloth (its length kept, not moved straight); flat as it hangs at 0. Only
  * when it's moved */
+/**
+ * (item 1052, the owner's 「且有開窗時，倉庫門簾會被吹動。」, a red ring on the plain plaster up at the stock room's end) a sliding window up in
+ * its back wall, by the far end (the end wall past the men's room is 19 cm wide, the rest of it the men's room behind): a frame of the doorway's
+ * dark wood on the wall's face, two panes of frosted glass in it on two tracks; a click slides the near pane open over the other (or shut:
+ * the stock room's door's slide heard, the window's), the sky outside seen in the gap (a plain colour of it as the day goes: WIN_SKY; the
+ * back wall's one face, nothing cut through it), the air in through it: the noren in the doorway stirred toward the shop (WIN_AIR at the
+ * most, rad). WIN_W
+ * by WIN_H, its bars WIN_BAR, as deep as WIN_DEPTH off the wall; WIN_SLIDE_S to slide
+ */
+const WIN_W = 0.62, WIN_H = 0.4, WIN_BAR = 0.032, WIN_DEPTH = 0.03, WIN_SLIDE_S = 0.45, WIN_AIR = 0.2
+const WIN_WOOD = new THREE.MeshToonMaterial({ color: '#35200f' })
+const WIN_GLASS = new THREE.MeshToonMaterial({ color: '#e6ecea' })
+const WIN_OUT = new THREE.MeshToonMaterial({ color: '#2b3646' })
+/** what's seen out of it in each part of the day: a pale overcast sky by day, a warm one at dawn and dusk, the night's dark blue */
+const WIN_SKY = { day: new THREE.Color('#aebfcc'), dawn: new THREE.Color('#c8ad94'), dusk: new THREE.Color('#9a7f86'), night: new THREE.Color('#2b3646') }
+const WIN_SAYS = { title: '窗', open: '點一下關窗', shut: '點一下開窗（開著時，風會吹動倉庫的門簾）' }
+function StoreWindow({ x, y0, zc }: { x: number; y0: number; zc: number }) {
+  const pane = useRef<THREE.Group>(null)
+  const inW = WIN_W - 2 * WIN_BAR, inH = WIN_H - 2 * WIN_BAR, paneW = inW / 2 + 0.012
+  useFrame((_, dt) => {
+    const st = STORE_STATE, step = tick(dt) / WIN_SLIDE_S
+    st.winK += Math.max(-step, Math.min(step, (st.win ? 1 : 0) - st.winK))
+    const k = st.winK, e = k * k * (3 - 2 * k)
+    if (pane.current) pane.current.position.z = -e * (inW / 2 - 0.012)
+    // (the sky out there as the day goes, eased over a few seconds)
+    if (e > 0) WIN_OUT.color.lerp(WIN_SKY[skyAt(getClock().minute) as keyof typeof WIN_SKY] ?? WIN_SKY.night, Math.min(1, dt * 1.5))
+  })
+  const says = () => ({ title: WIN_SAYS.title, hint: STORE_STATE.win ? WIN_SAYS.open : WIN_SAYS.shut })
+  const click = (e: ThreeEvent<MouseEvent>) => {
+    e.stopPropagation()
+    if (getEdit().on) return
+    STORE_STATE.win = !STORE_STATE.win
+    slideDoorSound(STORE_STATE.win, 0.5, WIN_SLIDE_S)
+    setTip(says())
+  }
+  // (its parts in the stock room's frame: along the wall z, up y, out of the wall's face toward the room -x)
+  const fx = x - WIN_DEPTH / 2 - 0.001, yc = y0 + WIN_H / 2
+  return (
+    <group>
+      {/* (the outside seen through the gap: just off the wall's face, behind the panes) */}
+      <mesh position={[x - 0.002, yc, zc]} rotation-y={-Math.PI / 2} material={WIN_OUT} raycast={NO_RAY}><planeGeometry args={[inW, inH]} /></mesh>
+      {/* (its frame: head, sill and its two sides) */}
+      <mesh position={[fx, y0 + WIN_H - WIN_BAR / 2, zc]} material={WIN_WOOD} raycast={NO_RAY}><boxGeometry args={[WIN_DEPTH, WIN_BAR, WIN_W]} /></mesh>
+      <mesh position={[fx - 0.004, y0 + WIN_BAR / 2, zc]} material={WIN_WOOD} raycast={NO_RAY}><boxGeometry args={[WIN_DEPTH + 0.008, WIN_BAR, WIN_W + 0.02]} /></mesh>
+      {[-1, 1].map((sd) => (
+        <mesh key={sd} position={[fx, yc, zc + sd * (WIN_W / 2 - WIN_BAR / 2)]} material={WIN_WOOD} raycast={NO_RAY}><boxGeometry args={[WIN_DEPTH, inH, WIN_BAR]} /></mesh>
+      ))}
+      {/* (the far pane, fixed on the back track; the near one on the front track, slid open over it) */}
+      {[0, 1].map((n) => (
+        <group key={n} ref={n ? pane : undefined} position={[0, 0, 0]}>
+          <group position={[x - (n ? 0.022 : 0.011), yc, zc + (n ? 1 : -1) * (inW / 4 - 0.006)]}>
+            <mesh material={WIN_GLASS} rotation-y={-Math.PI / 2} raycast={NO_RAY}><planeGeometry args={[paneW - 0.016, inH - 0.016]} /></mesh>
+            {[-1, 1].map((sd) => <mesh key={`h${sd}`} position={[-0.001, sd * (inH / 2 - 0.006), 0]} material={WIN_WOOD} raycast={NO_RAY}><boxGeometry args={[0.008, 0.012, paneW]} /></mesh>)}
+            {[-1, 1].map((sd) => <mesh key={`v${sd}`} position={[-0.001, 0, sd * (paneW / 2 - 0.006)]} material={WIN_WOOD} raycast={NO_RAY}><boxGeometry args={[0.008, inH, 0.012]} /></mesh>)}
+            {/* (a bar across its middle, as such panes have) */}
+            <mesh position={[-0.0012, 0, 0]} material={WIN_WOOD} raycast={NO_RAY}><boxGeometry args={[0.006, 0.008, paneW - 0.02]} /></mesh>
+          </group>
+        </group>
+      ))}
+      {/* (pointed at, named; clicked, slid open or shut) */}
+      <mesh position={[x - 0.02, yc, zc]} material={STORE_BLOCK_MAT} onClick={click}
+        onPointerOver={(e: ThreeEvent<PointerEvent>) => { e.stopPropagation(); if (getEdit().on) return; handOver.onPointerOver(e as never); setTip(says()) }}
+        onPointerOut={(e: ThreeEvent<PointerEvent>) => { handOver.onPointerOut(e as never); setTip(null) }}>
+        <boxGeometry args={[0.04, WIN_H, WIN_W]} />
+      </mesh>
+    </group>
+  )
+}
 function bendNoren(g: THREE.BufferGeometry, a: number) {
   const ud = g.userData as { rest?: Float32Array; a?: number }
   const rest = ud.rest
