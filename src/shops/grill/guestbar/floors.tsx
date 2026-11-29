@@ -838,7 +838,8 @@ const RICE_MAT_LOOK = (() => {
   t.colorSpace = THREE.SRGBColorSpace
   const n = new THREE.CanvasTexture(normalFromHeight(hc, 2.2))
   for (const x of [t, n]) { x.flipY = false; x.wrapS = x.wrapT = THREE.RepeatWrapping; x.anisotropy = 8 }
-  const rush = new THREE.MeshToonMaterial({ color: '#ffffff', map: t, normalMap: n })
+  // (its colours in its points too: the folds' shading, item 1050)
+  const rush = new THREE.MeshToonMaterial({ color: '#ffffff', map: t, normalMap: n, vertexColors: true })
   rush.name = 'RiceMatRush'
   // (the binding's cloth: along it u (a repeat every MAT_BIND.tile), across it v from its outer edge (0) to its inner (1))
   const bc = document.createElement('canvas'); bc.width = 256; bc.height = 64
@@ -863,6 +864,28 @@ function matQuad(pos: number[], nor: number[], uv: number[], p: [number, number,
     (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])]
   for (const i of cr[0] * n[0] + cr[1] * n[1] + cr[2] * n[2] >= 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { pos.push(...p[i]); nor.push(...n); uv.push(...t[i]) }
 }
+/**
+ * (item 1050, the owner's 「竹蓆會有些皺褶的自然感」: it lay dead flat, a board) the mat's soft folds: only where nothing stands on it (the
+ * strip before the sacks and the barrels, z up to FOLD.free: the sacks begin at 2.711, the barrels at 2.824, bar.ts's RICE_MAT), a few
+ * folds across it as a mat pushed a little gets them: each a soft ridge (`h` high, `w` its half width) where it lies along the mat (`at`, of
+ * its length), a little askew across it (`slant`), never under the floor (a mat doesn't sink); highest mid-strip and gone at its back (under
+ * what stands on it), at its ends (its end sides flat) and less at its bound front edge (stiffer). FOLD.nx segments along it, FOLD.rows
+ * across the strip. (4 mm of two sines first: under the toon light it didn't show)
+ */
+// (in the room floor's frame, twice the world's: 1 cm here 2 cm on the floor, each fold 16 to 28 cm across there; narrower, 6 to 9 here, and
+// the binding lifted only at its outer edge, the bound front stepped up over each fold, the rush rising through it, broken looking)
+const FOLD = { free: 2.68, nx: 30, rows: 3, edge: 0.3, end: 0.08 }
+const FOLDS = [{ at: 0.2, h: 0.009, w: 0.12, slant: 0.18 }, { at: 0.47, h: 0.006, w: 0.1, slant: -0.12 }, { at: 0.63, h: 0.004, w: 0.08, slant: 0.3 },
+  { at: 0.8, h: 0.01, w: 0.14, slant: 0.1 }]
+function matFold(x: number, z: number, x0: number, x1: number, z0: number) {
+  if (z >= FOLD.free) return 0
+  const s = (a: number, b: number, t: number) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k) }
+  const across = z <= z0 ? FOLD.edge : FOLD.edge + (1 - FOLD.edge) * Math.sin(Math.PI * Math.min(1, (z - z0) / (FOLD.free - z0)))
+  const ends = s(x0, x0 + FOLD.end, x) * s(x1, x1 - FOLD.end, x)
+  let h = 0
+  for (const f of FOLDS) { const c = x0 + f.at * (x1 - x0) + f.slant * (z - z0); h += f.h * Math.exp(-(((x - c) / f.w) ** 2)) }
+  return h * across * ends
+}
 function matGeo(pos: number[], nor: number[], uv: number[]) {
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
@@ -878,19 +901,67 @@ function matGeo(pos: number[], nor: number[], uv: number[]) {
 function riceMatGeometry(x0: number, x1: number, z0: number, z1: number, y0: number, y1: number) {
   const P: number[] = [], N: number[] = [], U: number[] = []
   const u = (x: number) => x / MAT_TILE, v = (z: number) => z / MAT_TILE
-  matQuad(P, N, U, [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], [0, 1, 0], [[u(x0), v(z0)], [u(x1), v(z0)], [u(x1), v(z1)], [u(x0), v(z1)]])
+  // (item 1050: its top behind the folds (under the sacks and the barrels) one flat quad as it was; the strip before them a grid, folded)
+  const zf = Math.min(z1, Math.max(z0, FOLD.free))
+  matQuad(P, N, U, [[x0, y1, zf], [x1, y1, zf], [x1, y1, z1], [x0, y1, z1]], [0, 1, 0], [[u(x0), v(zf)], [u(x1), v(zf)], [u(x1), v(z1)], [u(x0), v(z1)]])
   matQuad(P, N, U, [[x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1]], [-1, 0, 0], [[u(x0), v(z0)], [u(x0) + 0.02, v(z0)], [u(x0) + 0.02, v(z1)], [u(x0), v(z1)]])
   matQuad(P, N, U, [[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]], [1, 0, 0], [[u(x1), v(z0)], [u(x1) - 0.02, v(z0)], [u(x1) - 0.02, v(z1)], [u(x1), v(z1)]])
-  matQuad(P, N, U, [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]], [0, 0, -1], [[u(x0), v(z0)], [u(x1), v(z0)], [u(x1), v(z0) + 0.02], [u(x0), v(z0) + 0.02]])
+  // (its front side along the folds' foot: a strip a segment at a time, its top edge on the folded top)
+  for (let i = 0; i < FOLD.nx; i++) {
+    const xa = x0 + ((x1 - x0) * i) / FOLD.nx, xb = x0 + ((x1 - x0) * (i + 1)) / FOLD.nx
+    matQuad(P, N, U, [[xa, y0, z0], [xb, y0, z0], [xb, y1 + matFold(xb, z0, x0, x1, z0), z0], [xa, y1 + matFold(xa, z0, x0, x1, z0), z0]], [0, 0, -1],
+      [[u(xa), v(z0)], [u(xb), v(z0)], [u(xb), v(z0) + 0.02], [u(xa), v(z0) + 0.02]])
+  }
   matQuad(P, N, U, [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], [0, 0, 1], [[u(x0), v(z1)], [u(x1), v(z1)], [u(x1), v(z1) - 0.02], [u(x0), v(z1) - 0.02]])
-  const rush = matGeo(P, N, U)
+  const flat = matGeo(P, N, U)
+  // (item 1050: the folds shaded in their colour too, as the light falls across them seen from above (the toon light's few steps hid
+  // them there): a fold's sides a shade darker by how steep, its crest a touch paler; the rest of the rush as it is (white: its picture))
+  flat.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(flat.attributes.position.count * 3).fill(1), 3))
+  // (the folded strip: its points, indexed so its normals come out of the folds' slopes (the toon light picks them out), then laid in with the rest)
+  const gp: number[] = [], gu: number[] = [], gi: number[] = [], gc: number[] = []
+  for (let r = 0; r <= FOLD.rows; r++) {
+    const z = z0 + ((zf - z0) * r) / FOLD.rows
+    for (let i = 0; i <= FOLD.nx; i++) {
+      const x = x0 + ((x1 - x0) * i) / FOLD.nx
+      const h = matFold(x, z, x0, x1, z0), e = 0.01
+      const slope = Math.abs(matFold(x + e, z, x0, x1, z0) - matFold(x - e, z, x0, x1, z0)) / (2 * e)
+      const k = Math.max(0.62, Math.min(1.08, 1 - 6 * slope + 5 * h))
+      gp.push(x, y1 + h, z)
+      gu.push(u(x), v(z))
+      gc.push(k, k, k)
+    }
+  }
+  const wn = FOLD.nx + 1
+  for (let r = 0; r < FOLD.rows; r++) for (let i = 0; i < FOLD.nx; i++) {
+    const a = r * wn + i, b = a + 1, c = a + wn, d = c + 1
+    gi.push(a, c, b, b, c, d)
+  }
+  const strip = new THREE.BufferGeometry()
+  strip.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3))
+  strip.setAttribute('uv', new THREE.Float32BufferAttribute(gu, 2))
+  strip.setAttribute('color', new THREE.Float32BufferAttribute(gc, 3))
+  strip.setIndex(gi)
+  strip.computeVertexNormals()
+  const loose = strip.toNonIndexed()
+  strip.dispose()
+  const rush = mergeGeometries([flat, loose])!
+  flat.dispose(); loose.dispose()
   const bP: number[] = [], bN: number[] = [], bU: number[] = []
   const { w, up, out, tile } = MAT_BIND, top = y1 + up, e0 = x0 - out, e1 = x1 + out, bu = (x: number) => x / tile
   for (const [edge, inn, sd] of [[z0 - out, z0 + w, -1], [z1 + out, z1 - w, 1]] as [number, number, number][]) {
     // (its top, from its outer edge (v 0) to its inner (v 1); its outer side, the cloth's outer band; the step onto the rush; its ends)
-    matQuad(bP, bN, bU, [[e0, top, edge], [e1, top, edge], [e1, top, inn], [e0, top, inn]], [0, 1, 0], [[bu(e0), 0], [bu(e1), 0], [bu(e1), 1], [bu(e0), 1]])
-    matQuad(bP, bN, bU, [[e0, y0, edge], [e1, y0, edge], [e1, top, edge], [e0, top, edge]], [0, 0, sd], [[bu(e0), 0.02], [bu(e1), 0.02], [bu(e1), 0], [bu(e0), 0]])
-    matQuad(bP, bN, bU, [[e0, y1, inn], [e1, y1, inn], [e1, top, inn], [e0, top, inn]], [0, 0, -sd], [[bu(e0), 1], [bu(e1), 1], [bu(e1), 0.98], [bu(e0), 0.98]])
+    // (item 1050: along the folds, a segment at a time, lifted with the rush under it (the back one, under the sacks and the barrels, flat))
+    // (its outer edge lifted as the mat's bound edge is, its inner as the rush is under it there: lifted only at the edge, the rush rose
+    // through it over a fold, a gap in the binding)
+    const lift = (x: number, z: number) => (sd < 0 ? matFold(Math.min(x1, Math.max(x0, x)), z, x0, x1, z0) : 0)
+    const segs = sd < 0 ? FOLD.nx : 1
+    for (let i = 0; i < segs; i++) {
+      const xa = e0 + ((e1 - e0) * i) / segs, xb = e0 + ((e1 - e0) * (i + 1)) / segs
+      const oa = lift(xa, z0), ob = lift(xb, z0), ia = lift(xa, inn), ib = lift(xb, inn)
+      matQuad(bP, bN, bU, [[xa, top + oa, edge], [xb, top + ob, edge], [xb, top + ib, inn], [xa, top + ia, inn]], [0, 1, 0], [[bu(xa), 0], [bu(xb), 0], [bu(xb), 1], [bu(xa), 1]])
+      matQuad(bP, bN, bU, [[xa, y0, edge], [xb, y0, edge], [xb, top + ob, edge], [xa, top + oa, edge]], [0, 0, sd], [[bu(xa), 0.02], [bu(xb), 0.02], [bu(xb), 0], [bu(xa), 0]])
+      matQuad(bP, bN, bU, [[xa, y1 + ia, inn], [xb, y1 + ib, inn], [xb, top + ib, inn], [xa, top + ia, inn]], [0, 0, -sd], [[bu(xa), 1], [bu(xb), 1], [bu(xb), 0.98], [bu(xa), 0.98]])
+    }
     for (const [x, nx] of [[e0, -1], [e1, 1]] as [number, number][]) {
       matQuad(bP, bN, bU, [[x, y0, edge], [x, top, edge], [x, top, inn], [x, y0, inn]], [nx, 0, 0], [[0, 0], [0, 0.02], [0.02, 0.02], [0.02, 0]])
     }
