@@ -78,7 +78,7 @@ import { LINES } from '@/data/lines'
 import { looksOf, openRoom, penaltyOf, visitRoom } from '@/game/guests/restroom'
 import { HELP_AFTER, bowlRunGoes, helperJobs, platerFree, sakeOverdue } from '@/game/kitchen/kitchenCrew'
 import { WARE, SEAT_LEFT, CHOPS_USED, CHOPS_OFF, CHOPS_LOOSE, SEATS_UNCLEARED, FLOOR_CHECK, type PathCross, BOSS_BED } from './bar'
-import { DRAIN_KINDS, PLATE_FACES, SEATS_SAT, DRAWER_KICK, seatTurn, GRATING, ONIGIRI_TRAY, HAND_WASH, FIGURES, CARRIED, SOY_DISH_AT, FETCHER, FIRE_TEND, SKEWERS, SEAT_MOVE, SEAT_PULL, STOOL_TUCK, SHOE_CELLS, aisleCornerOf, aisleOf, SHOP_PURSE, STOCKER_WC, SUPPLIES, CHOPS_UP, FED, ON_ITS_WAY, IN_HAND, BENCH, BENCH_SEATS, BENCH_EACH, BENCH_PLACE, BENCH2_ALONG, TAKEOUT_STAND, STAND_AT, cashierIn, gripe, setTissues, tissuesAt, meterWater, OWNER_OUT, OWNER_SPOT, OWNER_YAW, FIRE_SHIFT, KITCHEN_ROUTE, PATH_MAP, type PathRoute, SERVE_COUNTER, PLACE, SICK, SHRINE_FLOWERS, PLATING, READY_SLOTS, PLATE_STACK_ALONG, PLATE_STACK_ACROSS, readyAlong, PLATES_OUT, PLATER_OUT, DRYER, DRAIN, PLATE_COUNT, SINK_BIN, SEAT_STICKS, SEAT_BONES, RICE, SOUP, SOUP_SEATS, SAKE, SAKE_SEATS, SAKE_AT, SAKE_MIN, HELPER_OUT, LOW_RACK, takeDrink, KITCHEN_DROP, kitchenOf, FLOOR_FAR, FLOOR_NEAR, PLATES_SET, SINK, PILE, KITCHEN_FOLK, GENKAN, inGenkan, sauceSide, SEATS_TAKEN, SERVICE, BAR_GATES, TILL, TILL_CASH, anyInStock, batchOf, payIn, TILL_STATE, PLATE_RACK, GUEST_BILLS, DRINKS, yen, payOf, TAKEOUT, takeoutOf, tipOver, TOILETS, WC_GRUMBLE, DRINK_BACK, FRIDGE, FRIDGE_AT, FRIDGE_STATE, isCan, drinkFor, farOf, fridgesOf, storeOf, fridgeUnitOf, gateOf, toiletsOf, type DrinkId, platingOf, alongPath, doorOf, wayInOf, doorAt, doorOutOf, DOOR_LANE, pathLength, pathTo, seatsOf, singleCounter, type Counter, SPILLS, IRONS, type Spill, genkanY, soapPlate, scrubDose, SAY_SEATED, BOWLS, RICE_SEATS, sakeLeft, ownerAway, ownerFree, ownerBack, DRINK_COMING, KITCHEN, DRINK_FRIDGE_TEMP } from './bar'
+import { bossAway, DRAIN_KINDS, PLATE_FACES, SEATS_SAT, DRAWER_KICK, seatTurn, GRATING, ONIGIRI_TRAY, HAND_WASH, FIGURES, CARRIED, SOY_DISH_AT, FETCHER, FIRE_TEND, SKEWERS, SEAT_MOVE, SEAT_PULL, STOOL_TUCK, SHOE_CELLS, aisleCornerOf, aisleOf, SHOP_PURSE, STOCKER_WC, SUPPLIES, CHOPS_UP, FED, ON_ITS_WAY, IN_HAND, BENCH, BENCH_SEATS, BENCH_EACH, BENCH_PLACE, BENCH2_ALONG, TAKEOUT_STAND, STAND_AT, cashierIn, gripe, setTissues, tissuesAt, meterWater, OWNER_OUT, OWNER_SPOT, OWNER_YAW, FIRE_SHIFT, KITCHEN_ROUTE, PATH_MAP, type PathRoute, SERVE_COUNTER, PLACE, SICK, SHRINE_FLOWERS, PLATING, READY_SLOTS, PLATE_STACK_ALONG, PLATE_STACK_ACROSS, readyAlong, PLATES_OUT, PLATER_OUT, DRYER, DRAIN, PLATE_COUNT, SINK_BIN, SEAT_STICKS, SEAT_BONES, RICE, SOUP, SOUP_SEATS, SAKE, SAKE_SEATS, SAKE_AT, SAKE_MIN, HELPER_OUT, LOW_RACK, takeDrink, KITCHEN_DROP, kitchenOf, FLOOR_FAR, FLOOR_NEAR, PLATES_SET, SINK, PILE, KITCHEN_FOLK, GENKAN, inGenkan, sauceSide, SEATS_TAKEN, SERVICE, BAR_GATES, TILL, TILL_CASH, anyInStock, batchOf, payIn, TILL_STATE, PLATE_RACK, GUEST_BILLS, DRINKS, yen, payOf, TAKEOUT, takeoutOf, tipOver, TOILETS, WC_GRUMBLE, DRINK_BACK, FRIDGE, FRIDGE_AT, FRIDGE_STATE, isCan, drinkFor, farOf, fridgesOf, storeOf, fridgeUnitOf, gateOf, toiletsOf, type DrinkId, platingOf, alongPath, doorOf, wayInOf, doorAt, doorOutOf, DOOR_LANE, pathLength, pathTo, seatsOf, singleCounter, type Counter, SPILLS, IRONS, type Spill, genkanY, soapPlate, scrubDose, SAY_SEATED, BOWLS, RICE_SEATS, sakeLeft, ownerAway, ownerFree, ownerBack, DRINK_COMING, KITCHEN, DRINK_FRIDGE_TEMP } from './bar'
 import { servedWarm } from '@/game/stock/fridgeTemp'
 import { arrivals, buyCase, caseCost } from '@/game/stock/drinkStock'
 import { GAME_SPEED, tick } from '@/scene/kit/speed'
@@ -2676,13 +2676,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     HAND_WASH.boss = (!!bossWash.current?.manual && bossWash.current.phase !== 'back')
       || (open && ownerServes && waiters.current.some((x) => x.phase === 'handGo' || x.phase === 'handwash'))
     if (open && !SHOP.leaving && !bossWash.current && PILE.saidDay !== SHOP.day && bossCleans(SHOP.day, PILE.n)
-      && performance.now() - SHOP.openedAt > 9000 && (ownerServes || ownerFree('wash'))) {
+      && performance.now() - SHOP.openedAt > 9000 && (ownerServes || (ownerFree('wash') && !bossAway()))) {
       PILE.saidDay = SHOP.day
       STAFF_SAY.say('owner', PILE_LINE)
       if (ownerServes) PILE.n = 0
       else {
-        const from = ownerAt(), path = kitchenRoute(from, washSpot())
-        bossWash.current = { phase: 'go', path, len: pathLength(path), t: 0, pos: from.clone(), yaw: OWNER_YAW }
+        // (from where he's drawn and back there, as when the player asks him (item 1057: from his place, he jumped there from where he stood))
+        const from = bossNow(), path = kitchenRoute(from, washSpot())
+        bossWash.current = { phase: 'go', path, len: pathLength(path), t: 0, pos: from.clone(), yaw: OWNER_YAW, home: from }
         ownerAway('wash', true)
       }
     }
@@ -4017,6 +4018,17 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (going: stood in for from just how the one at their place stands)
       const away = (on: boolean) => {
         if (on) { const y = yawOfCrew(); if (y !== null) pl.yaw = pl.yawTo = y }
+        // (item 1057: the owner standing in, setting off now (not on from another of these): from where he's drawn at his fire, not his place)
+        if (on && !plater && OWNER_OUT.by !== 'plate' && pl.path.length) {
+          const at = bossNow()
+          if (Math.hypot(at.x - pl.pos.x, at.z - pl.pos.z) > 0.05) {
+            const to = pl.path[pl.path.length - 1].clone()
+            pl.pos.copy(at)
+            pl.path = kitchenRoute(at, to)
+            if (pl.path.length && pl.path[pl.path.length - 1].distanceTo(to) > 0.02) pl.path.push(to)
+            pl.len = pathLength(pl.path)
+          }
+        }
         if (plater) PLATER_OUT.id = on ? plater.id : null; else ownerAway('plate', on)
       }
       // (worn out, at half pace (the owner's))
@@ -4229,7 +4241,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (and not with the shop open till the third cook's in at his place (game/shopState's ON_DUTY: his walk in from the door done): sent off
         // from his place while he was still out at the door or on his way, which was where his mark was, and home to it, he went out to the
         // steps and jumped back (item 411))
-        if (pl.t > 0.5 && (!!plater || ownerFree('plate')) && platerFree(!!plater && FETCHER.id === plater.id, FETCHER.busy) && !(plater && open && !ON_DUTY.in.has(plater.id))) {
+        if (pl.t > 0.5 && (!!plater || (ownerFree('plate') && !bossAway())) && platerFree(!!plater && FETCHER.id === plater.id, FETCHER.busy) && !(plater && open && !ON_DUTY.in.has(plater.id))) {
           pl.t = 0
           // (item 835: how long the oldest of each of his three jobs for those sat at the bar has been waited on (ms), -1 none he can take now)
           const tq = performance.now(), atBar = open && !SHOP.leaving && !!STATION_OBJ.group
@@ -5307,6 +5319,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (their way bent in past what stands out from the first counter's wall (item 387: aisleSqueeze); the way back's walked from its end,
       // where they are: bent from there)
       const go = (path: THREE.Vector3[], phase: WaiterPhase) => {
+        // (item 1057: the owner serving the floor himself, setting off from his place (hidden there till now))
+        const setsOff = ownerServes && w.phase === 'idle'
         const c0 = counters[0], line = -aisleOf(c0)
         const zones = stoolLine && wallKeep.current.boxes.length ? aisleSqueeze(wallKeep.current.boxes, line, stoolLine.back, SERVER_HALF) : []
         const back = phase === 'back'
@@ -5331,6 +5345,18 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             const rest = w.path.length > 1 ? w.path.slice(1) : w.path
             w.path = [...kitchenRoute(w.pos, rest[0]).slice(0, -1), ...rest]
             w.len = pathLength(w.path)
+          }
+        }
+        // (item 1057, the owner's 「當我把老闆位移時，我再把玻璃瓶飲料類打碎，它會瞬間順移」: the one at the fire let down a step off his place (on
+        // his round's line), this figure of him set off from his place and that one hidden: 1.4 m in a frame. From where he's drawn, round
+        // what's in the kitchen to the way's next turn)
+        if (setsOff && !back && w.path.length) {
+          const at = bossNow(), flat = (a: THREE.Vector3, b: THREE.Vector3) => Math.hypot(a.x - b.x, a.z - b.z)
+          if (flat(at, w.pos) > 0.05) {
+            const rest = flat(w.path[0], w.pos) < 0.05 && w.path.length > 1 ? w.path.slice(1) : w.path
+            w.path = [...kitchenRoute(at, rest[0]).slice(0, -1), ...rest]
+            w.len = pathLength(w.path)
+            w.pos.copy(at)
           }
         }
         w.still = 0
@@ -5510,7 +5536,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       } else if (w.phase === 'idle') {
         // (looked about every quarter of a second, not every frame; the owner serving with no server hired: not while he's off washing up
         // (item 216))
-        if (w.t >= 0.25 && !(ownerServes && !ownerFree('serve'))) {
+        // (nor while he's away from his place at the fire (item 1057: carried off and let down across the room, he was hidden there and
+        // stood at his place at once to go out from it): once he's back at it)
+        if (w.t >= 0.25 && !(ownerServes && (!ownerFree('serve') || bossAway()))) {
           w.t = 0
           // (not at their place: the day's first moment, stood where it was before the kitchen's floor was looked at (in the miso pot): over to it)
           // (or by the takeaway stand, waiting there (item 722))

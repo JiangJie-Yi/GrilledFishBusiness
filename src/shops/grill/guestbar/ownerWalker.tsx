@@ -11,30 +11,56 @@ import { OWNER_IN_STAFF, OWNER_HAND, OWNER_BONE, OWNER_TRAY_GEO } from './staffP
 // and stops: a walking flag the bar kept for him (and each server, and the plater), set as they set off and stopped, had his figure drawn
 // again each time, and the rock came and went at once)
 const OWNER_AT = new THREE.Vector3()
+/**
+ * (item 1055, the owner's 「當玻璃瓶碎裂時，老闆走過得步伐變的很僵硬」: out on the floor in a server's stead (to sweep the glass up with no
+ * server hired) he rocked a little by the clock, 0.05 to a side, 1.4 cm up, upright, his hands still at his sides, where at his fire (Boss)
+ * he waddles) his walk as at his fire: by how far he's gone a step at a time, STEP_OF his height a step; up at each step (BOB_OF his height),
+ * rocking side to side (ROCK), leant in (LEAN), squashed a little as he lands (SQUASH); his hands, when they're free (no tray, no broom, no
+ * job), swinging forward and back opposite each other (SWING, his hands' own units, as Boss's), a little up as they come forward
+ */
+const STEP_OF = 0.2, BOB_OF = 0.025, ROCK = 0.09, LEAN = 0.09, SQUASH = 0.04, SWING = 0.08
+const WAS_AT = new THREE.Vector3(), TALL_BOX = new THREE.Box3(), TALL_SIZE = new THREE.Vector3()
 export const OwnerWalker = memo(OwnerWalkerImpl)
 function OwnerWalkerImpl() {
   const g = useRef<THREE.Group>(null)
   const last = useRef<THREE.Vector3 | null>(null)
   const pace = useRef(0)
   const tray = useRef<THREE.Mesh>(null)
+  /** (item 1055) his figure (squashed as he lands), how far through his steps he is, his height (the world's; his frame's) */
+  const body = useRef<THREE.Group>(null)
+  const steps = useRef(0)
+  const tall = useRef<{ world: number; own: number } | null>(null)
   /** his hands (the model's own nodes) and where they rest, found once he's drawn */
   const hands = useRef<{ node: THREE.Object3D; at: THREE.Vector3; q: THREE.Quaternion; upper: boolean }[] | null>(null)
-  useFrame(({ clock }, delta) => {
+  useFrame((_, delta) => {
     const o = g.current
     if (!o) return
-    const t = clock.elapsedTime, dt = tick(delta)
+    const dt = tick(delta)
     // (how fast he's going, 0 to 1 at a walk (as the staff's figures have it); from nothing while he's out of sight, not from where he was
     // put away)
     if (o.parent && !o.parent.visible) { last.current = null; pace.current = 0 }
     else {
       const at = o.getWorldPosition(OWNER_AT)
-      const sp = last.current ? Math.hypot(at.x - last.current.x, at.z - last.current.z) / Math.max(dt, 1e-3) : 0
+      const moved = last.current ? Math.hypot(at.x - last.current.x, at.z - last.current.z) : 0
+      const sp = moved / Math.max(dt, 1e-3)
       ;(last.current ??= new THREE.Vector3()).copy(at)
       pace.current += (Math.min(1, sp / 0.6) - pace.current) * Math.min(1, dt * 8)
+      // (his height, once he's drawn: a step's length from it)
+      if (!tall.current && body.current) {
+        TALL_BOX.setFromObject(body.current).getSize(TALL_SIZE)
+        if (TALL_SIZE.y > 0) tall.current = { world: TALL_SIZE.y, own: TALL_SIZE.y / Math.max(1e-6, o.getWorldScale(WAS_AT).y) }
+      }
+      if (tall.current) steps.current += moved / (STEP_OF * tall.current.world)
     }
     const k = pace.current
-    o.rotation.z = Math.sin(t * 9) * 0.05 * k
-    o.position.y = Math.abs(Math.sin(t * 9)) * 0.014 * k
+    // (item 1055: a step at a time, as at his fire)
+    const ph = steps.current * Math.PI
+    o.rotation.z = Math.sin(ph) * ROCK * k
+    o.position.y = Math.abs(Math.sin(ph)) * BOB_OF * (tall.current?.own ?? 0) * k
+    if (body.current) {
+      const q = 1 - Math.abs(Math.cos(ph)) * SQUASH * k
+      body.current.scale.set(OWNER_IN_STAFF * (2 - q), OWNER_IN_STAFF * q, OWNER_IN_STAFF * (2 - q))
+    }
     // (sweeping up broken glass, or the broom carried: the tray put by)
     // (nor while he's down sweeping or wiping the floor (item 116: the tray showed in his hands as he wiped, a black disc on the floor))
     // (nor on an errand, the till, the skewers, the sink or sweeping up, there and back (trayDown, item 249: back from sweeping up broken glass
@@ -61,14 +87,24 @@ function OwnerWalkerImpl() {
     // (or both at a job's places in the world: the open sake bottle as he pours a customer's tokkuri at the sake station (item 177))
     const washHands = (o.parent?.userData.washHands ?? o.parent?.userData.handsAt) as { left: THREE.Vector3; right: THREE.Vector3 } | undefined
     // (stooped over the small broom while he sweeps, upright after)
-    o.rotation.x += ((sweep !== undefined || floorWipe !== undefined ? OWNER_BEND : scrub !== undefined || washHands ? OWNER_BEND * 0.35 : 0) - o.rotation.x) * 0.2
+    // (leant in a little as he walks, item 1055)
+    o.rotation.x += ((sweep !== undefined || floorWipe !== undefined ? OWNER_BEND : scrub !== undefined || washHands ? OWNER_BEND * 0.35 : LEAN * k) - o.rotation.x) * 0.2
     const posing = sweep !== undefined || scrub !== undefined || floorWipe !== undefined || !!washHands
     // (each hand's palm, where it's drawn, from its bone's origin, in the bone's parent's frame: worked out afresh each frame he's at a job,
     // his whole figure's matrices and its skin's brought up to date first (item 174: worked out once, as he came to a job and leant in, it
     // came out a hand's width off, and stayed so: his hands a hand's width off the plate and the sponge, the broom's handle, the cloth))
     if (posing && hands.current) { o.updateWorldMatrix(true, false); o.updateMatrixWorld(true) }
+    // (his hands free as he walks (no tray shown, no broom, no job): swinging, item 1055)
+    const free = !posing && !o.parent?.userData.broom && !tray.current?.visible
+    const sw = free ? Math.sin(ph) * SWING * k : 0
     if (hands.current) for (const h of hands.current) {
-      if (!posing || !h.node.parent) { h.node.position.copy(h.at); h.node.quaternion.copy(h.q); continue }
+      if (!posing || !h.node.parent) {
+        const s = h.upper ? sw : -sw
+        h.node.position.copy(h.at)
+        if (s || h.node.position.z !== h.at.z) h.node.position.add(OWNER_HAND.set(0, Math.max(0, s) * 0.6, s))
+        h.node.quaternion.copy(h.q)
+        continue
+      }
       const parent = h.node.parent
       const palm = parent.worldToLocal(h.node.localToWorld(drawnCentre(o, h.node))).sub(parent.worldToLocal(h.node.getWorldPosition(OWNER_BONE)))
       if (washHands) {
@@ -93,7 +129,7 @@ function OwnerWalkerImpl() {
   })
   return (
     <group ref={g}>
-      <group scale={OWNER_IN_STAFF}><BossModel /></group>
+      <group ref={body} scale={OWNER_IN_STAFF}><BossModel /></group>
       {/* (the broom, when he sweeps up broken glass in a server's stead) */}
       <SweepBroom owner />
       <mesh ref={tray} position={[HELD_AT[0], HELD_AT[1] - 0.003, HELD_AT[2]]} geometry={OWNER_TRAY_GEO}>

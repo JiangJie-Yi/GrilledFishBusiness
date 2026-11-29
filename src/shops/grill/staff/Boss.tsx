@@ -17,7 +17,7 @@ import { getClock } from '@/ui/kit/clockStore'
 import { DrinkBottle } from '@/shops/grill/dining/bottles'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
 import { BAR_GATES, BOSS_BED, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, OWNER_GRILL, OWNER_OUT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
-  kitchenOf, type DrinkId } from '@/shops/grill/bar'
+  kitchenOf, BOSS_AWAY, type DrinkId } from '@/shops/grill/bar'
 import { dormDoing } from '@/game/staff/dormLife'
 import { businessDay } from '@/game/world/weather'
 import { BOSS_BODY, bossWorn, layBeat, riseBeat, sleepsDown, wakesUp, shaken, shakenAwake, sleepsAgain, relieBeat, RISE_S } from '@/game/staff/bossStamina'
@@ -1017,6 +1017,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       if (bed.current.phase === 'off' && !away.current && !carry.current && !toBed) { s.x = 0; s.z = 0 }
     }
     if (edit) away.current = null
+    // (item 1057: out serving the floor or plating in someone's stead (GuestBar3D's figure of him for it, set off from where he stood, back to
+    // his place at the end): at his place when he's shown again, not where he was let down before he went)
+    if ((OWNER_OUT.by === 'serve' || OWNER_OUT.by === 'plate') && !carry.current && bed.current.phase === 'off' && !edit) { s.x = 0; s.z = 0; away.current = null }
     // ---- (item 444) the nights he's worn out, as the shop's shut: off to the stair's foot by the staff's door, his futon down there, in under
     // it, asleep; up again rested, or wanted (the shop opening, the player at his fire), the futon folded and taken off, back to his fire
     const bd = bed.current, ff = BOSS_BED.futon
@@ -1263,6 +1266,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     const kk = keys.current
     if (VIEW_NOW.id !== 'boss' || edit) { kk.w = kk.a = kk.s = kk.d = kk.jump = false }
     const driving = !noKeys(kk) && !bedOn && !carry.current && !ask && !!m.parent
+    // (item 1057: away from his place, for the floor's jobs to wait for him back at it (bar's BOSS_AWAY))
+    BOSS_AWAY.on = !edit && (!!carry.current || !!away.current || bedOn || driving || !!ask)
     // (let go on his round's line: on with his round from there, not stood there and walked home; but only after a moment, stood as he was
     // left (item 802: let go between two keys, A to turn him and W to walk, he'd gone back to his round at once and turned back to the fire,
     // and the next key walked him the wrong way)
