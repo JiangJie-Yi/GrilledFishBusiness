@@ -23,7 +23,8 @@ import { seeded } from './pendant'
  * it's low behind the paper, the bamboo's shadows thrown long and warm-dark; at dawn a pale rose under lavender, the bamboo's shadows faint.
  * Drawn again (the one canvas) whenever the part of the day turns (data-sky on the page).
  */
-function drawRoundPaper(g: CanvasRenderingContext2D, sky: Sky, shadows = true) {
+// (shared: the stock room's shoji's paper is lit the same way, without the bamboo's shadows (item 1065))
+export function drawRoundPaper(g: CanvasRenderingContext2D, sky: Sky, shadows = true) {
   const night = sky === 'night'
   g.clearRect(0, 0, 512, 512)
   if (sky === 'dusk' || sky === 'dawn') {
