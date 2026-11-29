@@ -129,6 +129,8 @@ function drawsNothing(m: THREE.Material) {
 }
 /** the materials drawsNothing has let be drawn once (the first time each is met) */
 const MET = new WeakSet<THREE.Material>()
+/** (item 804) the instanced meshes drawn once with no copy (the first time each is met so) */
+const EMPTY_MET = new WeakSet<THREE.Object3D>()
 /** `?nothing=0` in the address: everything drawn, as before (to set the two side by side) */
 const DRAW_ALL = typeof location !== 'undefined' && new URLSearchParams(location.search).get('nothing') === '0'
 /** (in development: how many draws drawsNothing has spared, all told: `__nothingDrawn.n`) */
@@ -161,6 +163,14 @@ export function normalizeRenderer(r: THREE.WebGLRenderer) {
     if (scene && drawsNothing(material)) {
       if (MET.has(material)) { if (import.meta.env.DEV) NOTHING.n++; return }
       MET.add(material)
+    }
+    // (item 804) and an instanced mesh with no copy to draw (the bar's unused slots, an empty shoe rack's or bench's pairs, the umbrella
+    // stand's, the dust puffs between their showings: 35 of a shut frame's draws, 16 of a busy one's, their programs set and uniforms sent
+    // for nothing). Each drawn once all the same, the first time it's met empty: its instanced program made as the page loads, not as its
+    // first copy comes mid-business
+    if (scene && !DRAW_ALL && (object as THREE.InstancedMesh).isInstancedMesh && (object as THREE.InstancedMesh).count === 0) {
+      if (EMPTY_MET.has(object)) { if (import.meta.env.DEV) NOTHING.n++; return }
+      EMPTY_MET.add(object)
     }
     // (a figure bent by bones, or a mesh drawn as instances, casting its shadow: from the next shadow on, with a depth material of its own,
     // one for each kind; drawn with three's own shared one, that switched program between them and everything else it drew (item 374: some
