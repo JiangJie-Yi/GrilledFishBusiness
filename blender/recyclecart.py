@@ -51,11 +51,13 @@ BIN_W, BIN_D = 0.27, 0.36            # a bin at its foot, across (x) and deep (z
 BIN_FLARE = 0.012                    # how much wider each side it is at its top
 BIN_H = 0.56                         # its height
 BIN_R = 0.035                        # its corners' round (seen from above), cut in two steps
-BIN_GAP = 0.012                      # between two bins
+BIN_GAP = 0.036                      # between two bins at their feet: each flares BIN_FLARE a side up its height, so 0.012 between
+                                     # their tops (item 903: at 0.012 their tops ran 1.2 cm into each other, and their lids 4.4 cm, in one plane)
 BASE_Y = 0.15                        # the base's top (where the bins stand)
 TUBE = 0.028                         # the frame's square tube
 LID_T = 0.032                        # a lid's thickness
-LID_GROW = 0.016                     # how far a lid reaches out past its bin's top each side
+LID_GROW = 0.016                     # how far a lid reaches out past its bin's top each side, front and back
+LID_GROW_X = 0.004                   # and across, toward its neighbours: 4 mm between two lids (item 903)
 WHEEL_R, WHEEL_W = 0.05, 0.026
 N_BIN = 3
 FRAME_W = N_BIN * BIN_W + (N_BIN - 1) * BIN_GAP + 2 * (BIN_FLARE + 0.02)
@@ -244,7 +246,7 @@ for k, (col, lid, word, jword, hole) in enumerate(KINDS):
     pic[r0:r1, x0:x0 + CELL] = mix(front, paint, card)
     # ---- its lid's top: its colour, the hole for what goes in (dark, a raised rim round it lighter), its edge darker where it turns down
     r0, r1 = LID_R
-    lw_m = BIN_W + 2 * (BIN_FLARE + LID_GROW)
+    lw_m = BIN_W + 2 * (BIN_FLARE + LID_GROW_X)
     ld_m = BIN_D + 2 * (BIN_FLARE + LID_GROW)
     f = Face(CELL, r1 - r0, lw_m, ld_m)
     lid_c = np.array(hx(lid), np.float32)
@@ -340,7 +342,7 @@ def lid_mesh(k, cx):
     the lid's colour (the part's middle row), a grip along its front edge"""
     bm = bmesh.new()
     uvl = bm.loops.layers.uv.new()
-    gx = 1 + 2 * (BIN_FLARE + LID_GROW) / BIN_W
+    gx = 1 + 2 * (BIN_FLARE + LID_GROW_X) / BIN_W
     gz = 1 + 2 * (BIN_FLARE + LID_GROW) / BIN_D
     y0, y1 = BASE_Y + BIN_H + 0.002, BASE_Y + BIN_H + 0.002 + LID_T
     lo = [bm.verts.new(P(cx + x * gx, y0, z * gz)) for x, z in OUT0]
