@@ -622,6 +622,24 @@ export const WC_CAP = 0.03
 /** how far back the toilets' block reaches behind the shop's wall's face, in their rooms' frame: the far corner post's back (D + 0.012, its
  * middle, and half its 0.07): the wing of wall at their end runs back to it (item 747), and the shop's base under the wing (guestbar/floors) */
 export const WC_BACK_LINE = WC_ROOM.D + 0.047
+/**
+ * (item 1042, the owner's 「這一區塊在這視角時，拿掉。」, a shot from over the shop's back: the toilets' rooms and the stock room beside them
+ * open behind (item 482), the stock room's end past the men's room's back line stood up alone there, a slab of cedar and plaster) what's in
+ * it hidden while the camera's out behind the toilets' back line (its frame's x past `back`: the rooms' frame, the stock room's the same),
+ * shown from anywhere else (the room, the toilets' and the drinks' views, from over the shop); its own merge hidden with it (hideRoot:
+ * scene/render/WorldBatch)
+ */
+export function HiddenFromBehind({ back = WC_BACK_LINE, children }: { back?: number; children: React.ReactNode }) {
+  const g = useRef<THREE.Group>(null)
+  useFrame(({ camera }) => {
+    const o = g.current
+    if (!o) return
+    const behind = o.worldToLocal(BEHIND_EYE.copy(camera.position)).x > back
+    if (o.visible === behind) o.visible = !behind
+  })
+  return <group ref={g} name="hidden-from-behind" userData={{ hideRoot: true }}>{children}</group>
+}
+const BEHIND_EYE = new THREE.Vector3()
 /** the wing's dark beam under its cap, and its rail's and its battens' sizes */
 const WING_BEAM = 0.06, WING_RAIL = 0.035
 /**

@@ -9,7 +9,7 @@ import { PatternMat } from '@/scene/props/PatternMat'
 import { getEdit } from '@/shops/grill/edit'
 import { setTip } from '@/scene/interact/hoverTip'
 import { canvasTex, WALL_H, BASE_DEPTH } from './base'
-import { WcWall, WC_T, WcMass, WC_CAP } from './wc'
+import { WcWall, WC_T, WcMass, WC_CAP, HiddenFromBehind } from './wc'
 import { NO_RAY } from '@/scene/interact/pickable'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { unlitShade, lightOn } from '@/game/world/roomLights'
@@ -507,6 +507,9 @@ const STORE_SHADE_MAT = new THREE.MeshBasicMaterial({ colorWrite: false, depthWr
 const STORE_MAT_D = 0.42
 /** where its far end wall begins, out from the shop's wall's face (item 762): just behind the fridges' backs */
 const END_IN = -FRIDGE_GAP + 0.006
+/** (item 1042) where its far end's face and body past the men's room begin: that room's end wall's body's end (its back, D) and the wall's
+ * thickness, 2 mm on (the short end's body began there) */
+const END_SPLIT = WC_ROOM.D + WC_T + 0.002
 const stopHere = (e: { stopPropagation: () => void }) => e.stopPropagation()
 export function StoreRoom({ door, room, deep, fridges }: { door: [number, number]; room: [number, number]; deep: number; fridges: [number, number][] }) {
   // (its walls' tops: their caps level with the head over the fridges (item 745): 0.3 over its doorway's height before, 10 cm under it)
@@ -637,10 +640,9 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
         {/* (and from the fridges' backs, through the shop's wall's thickness (item 762, the owner's 「這邊要補齊」: it began at the wall's outer
             face, and with that wall hidden (seen from outside) a slot 20 cm wide stood open between it and the fridges, the men's room seen
             through it, a dark strip from the floor up); 1.6 cm clear of the last fridge's side) */}
-        <WcWall len={deep - END_IN} at={[(END_IN + deep) / 2, 0, zE - 0.006]} yaw={Math.PI} top={top} soft />
-        {/* outside: the short end's body past the men's room (its back open, item 482) */}
-        {/* (casting: with the men's room's end, the bulb's light stopped at the far end, item 730) */}
-        <WcMass x={[WC_ROOM.D + WC_T + 0.002, deep]} y={[0, top]} z={[zE, zE + WC_T]} cast />
+        {/* (its face as far as the men's room's end goes (its body's end, D and the wall's thickness); past it, with the short end's body, hidden
+            from behind the shop (item 1042), below) */}
+        <WcWall len={END_SPLIT - END_IN} at={[(END_IN + END_SPLIT) / 2, 0, zE - 0.006]} yaw={Math.PI} top={top} soft />
         {/* (no slatted ceiling on its caps (item 498, the owner's 「倉庫不用這個」): it's open over, the stock seen from above) */}
         {/* (no dark post at its far back corner (item 760, the owner's 「注意這條線」, a shot from over the back: beside the men's room's own
             corner post, a second dark line from the top to the floor with a sliver of the end's outside between them): the end's body's own
@@ -713,6 +715,16 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
           <boxGeometry args={[WALL_OUT + 0.004 + 0.002, LINTEL_H, door[1] - door[0] + 0.002]} /><meshToonMaterial color="#35200f" />
         </mesh>
       </StaticBatch>
+      {/* (item 1042, the owner's 「這一區塊在這視角時，拿掉。」: its far end past the men's room's back line, its face and outside it the short
+          end's body (its back open, item 482; casting with the men's room's end, the bulb's light stopped at the far end, item 730), stood up
+          alone seen from over the shop's back, the toilets and the stock room open behind: hidden from there; the men's room's own end, its
+          lamp on it, ends at the back line as the toilets' middle wall does) */}
+      <HiddenFromBehind>
+        <StaticBatch plain>
+          <WcWall len={deep - END_SPLIT} at={[(END_SPLIT + deep) / 2, 0, zE - 0.006]} yaw={Math.PI} top={top} soft />
+          <WcMass x={[END_SPLIT, deep]} y={[0, top]} z={[zE, zE + WC_T]} cast />
+        </StaticBatch>
+      </HiddenFromBehind>
       </EditBlock>
       {/* the noren: its two panels hung from the rod, each its half of the one picture, a slit between; swung aside as the stocker goes
           through (not merged: it moves) */}
