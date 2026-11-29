@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { bakeable, colourVertices, keepAttrsOf, keptExtras, keyOf, plainShared } from './StaticBatch'
 import { laterPending, laterSeen, sceneDrawn } from './Later'
 import { HOVER, anyLit } from '@/scene/interact/hoverGlow'
-import { WORLD, asDrawn, giveBack, mergeAway, mergeState, putBack, takeOut, watchDrawing, type WorldSpan } from './worldMerge'
+import { HOME_LOOKS, WORLD, asDrawn, giveBack, mergeAway, mergeState, putBack, takeOut, watchDrawing, type WorldSpan } from './worldMerge'
 import { paused } from '@/scene/kit/speed'
 
 /** how often (ms) the room's meshes are looked over for what's kept still (the same place at two looks running) */
@@ -81,8 +81,6 @@ function inRoom(o: THREE.Object3D, scene: THREE.Object3D) {
 }
 /** what the renderer draws (hidden, a parent hides it with it) */
 const drawable = (o: THREE.Object3D) => (o as THREE.Mesh).isMesh || (o as THREE.Sprite).isSprite || (o as THREE.Points).isPoints || (o as THREE.Line).isLine
-/** (item 804) how many looks running one taken out must be back where and as it was merged before the merge draws it again */
-const HOME_LOOKS = 3
 const sameAt = (a: THREE.Matrix4, b: THREE.Matrix4) => { for (let i = 0; i < 16; i++) if (Math.abs(a.elements[i] - b.elements[i]) > 1e-6) return false; return true }
 
 /** an ink line's hull (scene/inkHull's: a shader drawn from inside out, each vertex pushed out along its normal by its width (uWidth) in the
@@ -168,23 +166,23 @@ export const WorldBatch = memo(function WorldBatch() {
   useEffect(() => () => undo.current(), [])
   /**
    * (item 804) what was taken out and is back where and as it was merged (a stool pushed home, a door or a fridge shut again, the till's drawer
-   * in, a bottle back on its shelf), so through HOME_LOOKS looks running: drawn by its stretch of the merge again (worldMerge's putBack), as it
-   * was before it moved. Taken out for good, all that came and went in an evening was drawn by itself from its first move on (busy, some 110
-   * meshes, the stools, the doors and drawers, the fridges' bottles); only with all that's drawn under it drawn by the merge too, or going
-   * back with it (hidden, it hides what's under it)
+   * in, a bottle back on its shelf), so through as many looks running as it must wait (worldMerge's `wait`: 3 at first, more for one that
+   * comes and goes): drawn by its stretch of the merge again (worldMerge's putBack), as it was before it moved. Taken out for good, all that
+   * came and went in an evening was drawn by itself from its first move on (busy, some 110 meshes, the stools, the doors and drawers, the
+   * fridges' bottles); only with all that's drawn under it drawn by the merge too, or going back with it (hidden, it hides what's under it)
    */
   const bringBack = (b: NonNullable<typeof built.current>) => {
     const ready = new Set<THREE.Mesh>()
     for (const w of b.watch) {
       const m = w.m, st = mergeState(m)
-      if (!st || st.hidden || st.lifted || st.keepOut) continue
+      if (!st || st.hidden || st.lifted) continue
       const back = st.want && m.material === w.mat && m.geometry === w.geo && (m.geometry.attributes.position as THREE.BufferAttribute).version === w.ver
         && m.layers.mask === w.layers && w.mat.visible !== false && hexOf(w.mat, 'color') === w.colour && hexOf(w.mat, 'emissive') === w.glow
         && sameAt(m.matrixWorld, w.at) && inRoom(m, scene)
       if (!back) { homeLooks.current.delete(m); continue }
       const n = (homeLooks.current.get(m) ?? 0) + 1
       homeLooks.current.set(m, n)
-      if (n >= HOME_LOOKS) ready.add(m)
+      if (n >= (st.wait || HOME_LOOKS)) ready.add(m)
     }
     if (!ready.size) return
     for (let pass = 0; pass < 4; pass++) {
