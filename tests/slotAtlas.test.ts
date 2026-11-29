@@ -1,5 +1,37 @@
 import { describe, expect, it } from 'vitest'
-import { packPatches, patchSide } from '@/scene/render/slotAtlas'
+import { packPatches, pagesOf, patchSide } from '@/scene/render/slotAtlas'
+
+// (item 574's till region: an atlas page no larger than its upload keeps, twice the cap; packed 1024 by 4096, the till's eighteen pictures
+// were sent at half that and blurred)
+describe('pagesOf', () => {
+  const pad = 16, limit = 2048
+  // (pictures each kept at up to twice the cap (their own capScale) and many of them: more than one page holds)
+  const till = [...Array.from({ length: 6 }, (_, i) => [`w${i}`, { w: patchSide(1024, pad), h: patchSide(1024, pad) }] as [string, { w: number; h: number }]),
+    ...Array.from({ length: 9 }, (_, i) => [`s${i}`, { w: patchSide(256, pad), h: patchSide(256, pad) }] as [string, { w: number; h: number }]),
+    ['card', { w: 639, h: 320 }] as [string, { w: number; h: number }]]
+  it('keeps everything on one page when it fits', () => {
+    const few = till.slice(0, 4)
+    expect(pagesOf(few, pad, limit)).toEqual([few])
+  })
+  it('splits pictures that won\'t go on one page into pages each no larger than the limit, every picture on one of them once', () => {
+    expect(Math.max(packPatches(till.map(([, p]) => p), pad).W, packPatches(till.map(([, p]) => p), pad).H)).toBeGreaterThan(limit)
+    const pages = pagesOf(till, pad, limit)
+    expect(pages.length).toBeGreaterThan(1)
+    expect(pages.length).toBeLessThan(till.length)
+    for (const page of pages) {
+      const { W, H } = packPatches(page.map(([, p]) => p), pad)
+      expect(W).toBeLessThanOrEqual(limit)
+      expect(H).toBeLessThanOrEqual(limit)
+    }
+    const keys = pages.flat().map(([k]) => k).sort()
+    expect(keys).toEqual(till.map(([k]) => k).sort())
+  })
+  it('leaves a picture larger than the limit on a page of its own', () => {
+    const big: [string, { w: number; h: number }][] = [['big', { w: 4000, h: 4000 }], ['a', { w: 200, h: 200 }]]
+    const pages = pagesOf(big, pad, limit)
+    expect(pages.some((p) => p.length === 1 && p[0][0] === 'big')).toBe(true)
+  })
+})
 
 describe('packPatches', () => {
   it('lays pictures side by side without overlapping, each with its margin, on a sheet a power of two each way', () => {
