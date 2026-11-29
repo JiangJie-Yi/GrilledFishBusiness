@@ -726,16 +726,6 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
         {/* (item 1017, the owner's 「拿掉，統一用深褐色門檻去接」, a red box round it from over the stock room: the pale hinoki block along the
             fridges' foot taken for the doorway's sill's dark wood, one dark sill along the wall's foot from the doorway on under the fridges) */}
         {sills && <mesh geometry={sills}><meshToonMaterial color="#35200f" /></mesh>}
-        {/* (the noren's rod on its two brackets taken away (item 709, the owner's red box): the noren hangs where it did, from the rod in its
-            top band's sleeve, out of sight) */}
-        {/* (item 1022, the owner's 「倉庫布簾往上記得+桿子」: a rod again, no brackets: round, just under the shop wall's rail and in front of the
-            wall as the rail is, within the posts' outer sides (2 mm in), the noren's top band round it. Pale wood (item 1045, the owner's
-            「倉庫的上方門桿請用淡褐色」: the frame's dark wood it was, a dark bar over the noren): the door's noren's pole's peeled cedar's
-            (guestbar/lanterns' POLE_WOOD, its ground #c99f6e), a plain colour of it, so the shop's two noren rods are one wood) */}
-        {/* (item 1053: in the opening, ROD_IN back from the wall's face, from side to side of it, 2 mm clear of each) */}
-        <mesh position={[ROD_IN, ROD_Y, (door[0] + door[1]) / 2]} rotation-x={Math.PI / 2}>
-          <cylinderGeometry args={[ROD_R, ROD_R, innerW - 0.004, 12, 1]} /><meshToonMaterial color="#c49a68" />
-        </mesh>
         {/* (item 1022, 「褐色梁要上」, a red box along the opening's top from in the stock room: the plaster ran down to the opening there, no frame
             over it since the lintel went (item 821, the dark bar 3.5 cm proud into the shop). A lintel of the frame's dark wood in the wall's
             thickness only: from 2 mm in front of the wall's line (behind the noren) to 2 mm proud of its stock room face (the post 2 mm more),
@@ -763,9 +753,31 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
       {/* (hung at the wall's face (item 821): 5 cm out it hung under the lintel's front; with that gone it stood off the wall from nothing) */}
       {/* (item 1022: up on its rod under the shop wall's rail, its top band round the rod) */}
       {/* (item 1053: in the doorway, on its rod there) */}
-      <group ref={noren} name="look-store" position={[ROD_IN + 0.002, NOREN_TOP - 0.012, (door[0] + door[1]) / 2]}>
-        {[-1, 1].map((sd) => <StoreNorenPanel key={sd} sd={sd} wide={norenW} />)}
-      </group>
+      {/* (item 1068, the owner's 「這個也請做成物件，男廁女廁也要。」: the noren a piece of its own in the editor (a hanging one, its pivot at its
+          middle), its rod and the plane it's pointed at by with it) */}
+      <Movable id="storenoren" label="倉庫門簾">
+        {/* (the noren's rod on its two brackets taken away (item 709, the owner's red box): the noren hangs where it did, from the rod in its
+            top band's sleeve, out of sight) */}
+        {/* (item 1022, the owner's 「倉庫布簾往上記得+桿子」: a rod again, no brackets: round, just under the shop wall's rail and in front of the
+            wall as the rail is, within the posts' outer sides (2 mm in), the noren's top band round it. Pale wood (item 1045, the owner's
+            「倉庫的上方門桿請用淡褐色」: the frame's dark wood it was, a dark bar over the noren): the door's noren's pole's peeled cedar's
+            (guestbar/lanterns' POLE_WOOD, its ground #c99f6e), a plain colour of it, so the shop's two noren rods are one wood) */}
+        {/* (item 1053: in the opening, ROD_IN back from the wall's face, from side to side of it, 2 mm clear of each; item 1068: with the noren,
+            out of the doorway's batch) */}
+        <mesh position={[ROD_IN, ROD_Y, (door[0] + door[1]) / 2]} rotation-x={Math.PI / 2}>
+          <cylinderGeometry args={[ROD_R, ROD_R, innerW - 0.004, 12, 1]} /><meshToonMaterial color="#c49a68" />
+        </mesh>
+        <group ref={noren} name="look-store" position={[ROD_IN + 0.002, NOREN_TOP - 0.012, (door[0] + door[1]) / 2]}>
+          {[-1, 1].map((sd) => <StoreNorenPanel key={sd} sd={sd} wide={norenW} />)}
+        </group>
+        {/* the noren, named when pointed at (item 735): over its cloth only, so the goods seen under it through the doorway are pointed at
+            themselves; a click on it stopped there (it went through to them). (Item 1068: in the editor its stand-in, `proxy`: chosen as the
+            noren, pressed there; it took the pointer first and the editor saw nothing solid under it, and let it go again at the release) */}
+        <mesh position={[ROD_IN - 0.012, NOREN_TOP - STORE_NOREN_L / 2, (door[0] + door[1]) / 2]} rotation-y={-Math.PI / 2} material={STORE_BLOCK_MAT} {...hit} onClick={stopHere}
+          userData={{ proxy: true }}>
+          <planeGeometry args={[innerW, STORE_NOREN_L]} />
+        </mesh>
+      </Movable>
       {/* (item 1052: its window, up in the back wall by the far end; out of sight from behind the shop, where the back's open) */}
       <HiddenFromBehind back={deep - 0.004}>
         <Suspense fallback={null}><StoreWindow x={deep} y0={top - 0.24 - WIN_H} zc={zE - 0.06 - WIN_W / 2} /></Suspense>
@@ -774,11 +786,6 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
       <mesh castShadow geometry={shadeGeo} material={STORE_SHADE_MAT} raycast={NO_RAY} userData={shadeData} />
       {/* (its lamp, on a bracket from the top of its far end wall, over the stock (item 713)) */}
       <StoreLamp at={[(WALL_OUT + deep) / 2, top - 0.1, zE - 0.006]} />
-      {/* the noren, named when pointed at (item 735): over its cloth only, so the goods seen under it through the doorway are pointed at
-          themselves; a click on it stopped there (it went through to them) */}
-      <mesh position={[ROD_IN - 0.012, NOREN_TOP - STORE_NOREN_L / 2, (door[0] + door[1]) / 2]} rotation-y={-Math.PI / 2} material={STORE_BLOCK_MAT} {...hit} onClick={stopHere}>
-        <planeGeometry args={[innerW, STORE_NOREN_L]} />
-      </mesh>
       {/* (the wall's face on the shop's side over the doorway, and on past it to the far end, the fridges' with it: the pointer stopped there,
           the goods behind not pointed at through it; the fridges' own in front of it) */}
       <mesh position={[-0.004, (STORE_OPEN_TOP + WALL_H) / 2, (door[0] + door[1]) / 2]} rotation-y={-Math.PI / 2} material={STORE_BLOCK_MAT}

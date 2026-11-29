@@ -864,12 +864,47 @@ nodes.append(node("TillMat", mt))
 # =====================================================================
 tr = []
 TW2, TD2, TH2 = 0.21, 0.15, 0.013
-outer = box("TillTrayBody", S(TW2, TH2, TD2), P(0, TH2 / 2, 0), M["resin"], bev=0.0105)
-well = box("well", S(TW2 - 0.012, TH2, TD2 - 0.012), P(0, TH2 / 2 + 0.0024, 0), M["resin"], bev=0.0095)
-m_ = outer.modifiers.new("cut", "BOOLEAN"); m_.operation = "DIFFERENCE"; m_.object = well; m_.solver = "EXACT"
-apply_mods(outer)
-bpy.data.objects.remove(well)
+# (item 860: made as rings round it, each its outline drawn in by `inset` at height `y` (the outline's corners rounded 1.05 cm, two steps
+# each), from its foot round its outside, over the rim's crest, down the well's wall and its round onto the floor: the section the box and the
+# well cut from it with a boolean left (each bevel 6.5 mm, the two of them meeting in a 1.3 cm height; the well 6 mm in, its floor 2.4 mm up),
+# 188 triangles as it was, in clean quads, its foot and floor in strips straight across. It was a pole of 12, 64 slivers and 8 streaked caps
+# where the cut met the bevels. The rim is 6 mm wide at the corners too now (the well's corners were rounder: 8 mm there))
+def _tray_ring(inset, y, seg=2):
+    w_, d_, r_ = TW2 / 2 - inset, TD2 / 2 - inset, max(0.0105 - inset, 0.001)   # (a millimetre's round at least: no point twice)
+    pts_ = []
+    for cx, cz, a0 in ((w_ - r_, -d_ + r_, -90), (w_ - r_, d_ - r_, 0), (-w_ + r_, d_ - r_, 90), (-w_ + r_, -d_ + r_, 180)):
+        for k in range(seg + 1):
+            a = math.radians(a0 + 90 * k / seg)
+            pts_.append(P(cx + r_ * math.cos(a), y, cz + r_ * math.sin(a)))
+    return pts_
+
+
+TRAY_SEC = [(0.0065, 0.0), (0.0019, 0.0019), (0.0, 0.0065), (0.0019, 0.0111), (0.006, 0.01298), (0.006, 0.0089), (0.0079, 0.0043), (0.0125, 0.0024)]
+tb = bmesh.new()
+trs = [[tb.verts.new(v) for v in _tray_ring(i_, y_)] for i_, y_ in TRAY_SEC]
+nr = len(trs[0])
+for a_, b_ in zip(trs, trs[1:]):
+    for k in range(nr):
+        tb.faces.new((a_[k], a_[(k + 1) % nr], b_[(k + 1) % nr], b_[k]))
+for ring_ in (trs[0], trs[-1]):
+    # (its foot and its floor: strips straight across it, each point on its right joined to the one level with it on its left)
+    right_ = sorted([v for v in ring_ if v.co.x > 0], key=lambda v: v.co.y)
+    left_ = sorted([v for v in ring_ if v.co.x < 0], key=lambda v: v.co.y)
+    for i_ in range(len(right_) - 1):
+        tb.faces.new((right_[i_], right_[i_ + 1], left_[i_ + 1], left_[i_]))
+bmesh.ops.remove_doubles(tb, verts=tb.verts, dist=1e-7)
+bmesh.ops.dissolve_degenerate(tb, dist=1e-7, edges=tb.edges[:])
+bmesh.ops.recalc_face_normals(tb, faces=tb.faces)
+tme = bpy.data.meshes.new("TillTrayBody")
+tb.to_mesh(tme)
+tb.free()
+outer = bpy.data.objects.new("TillTrayBody", tme)
+bpy.context.collection.objects.link(outer)
+finish(outer, "TillTrayBody", M["resin"])
 smooth_angle(outer, 50)
+flat_ends(outer)
+bpy.ops.object.select_all(action="DESELECT"); outer.select_set(True); bpy.context.view_layer.objects.active = outer
+bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.cube_project(cube_size=0.21); bpy.ops.object.mode_set(mode="OBJECT")
 tr.append(outer)
 # (the ribs: a diamond lattice standing a millimetre off the floor, inside the well: each rib its top, one strip of a quad, those one way a
 # hair over those the other (no two faces in one plane where they cross), its ends drawn in short of the well's rounded corners. Fifty thin

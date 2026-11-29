@@ -1303,6 +1303,9 @@ export function ToiletHit({ who }: { who: 'm' | 'f' }) {
       <mesh ref={hit} position={[-0.16, (H + 0.3) / 2, 0]} rotation-y={-Math.PI / 2}
         onClick={(ev) => { ev.stopPropagation(); if (getEdit().on) return; doorClick(who, Math.max(0, 1 - ev.distance / 8)) }}
         onPointerOver={(ev) => {
+          // (not in the editor (item 1068): it took the pointer there before the door's noren, a piece of its own now, behind it, and the
+          // editor saw nothing solid under it: the noren pressed, chosen, let go again at the release)
+          if (getEdit().on) return
           ev.stopPropagation()
           // (the sliding panel lights up, not the plane)
           let top: THREE.Object3D | null = ev.eventObject
@@ -1358,6 +1361,9 @@ export function ToiletDoor({ who, wing }: { who: 'm' | 'f'
           of it and past its two ends, held off the head on three small dark L brackets, at its ends and in its middle) */}
       {/* (each door's own pole, a little past its cloth and no more: the two doors' poles had run on to meet over the post between them,
           one rod across both (the owner's, 2026-11-10); now a gap of some 5 cm there) */}
+      {/* (item 1068, the owner's 「這個也請做成物件，男廁女廁也要。」: the noren, its pole and its brackets a piece of their own in the editor
+          (a hanging one); not in its toilet's group (the furnishings inside it): it hangs on the door's frame, which stays) */}
+      <Movable id={`wc2-${who}-doornoren`} label={`門口暖簾（${who === 'm' ? '男廁' : '女廁'}）`}>
       <mesh position={[NOREN_X - 0.006, NOREN_TOP - 0.022, 0]} rotation-x={Math.PI / 2}>
         <cylinderGeometry args={[0.011, 0.011, WC_NOREN_W + 0.04, 10]} />
         <meshToonMaterial color="#d9b884" />
@@ -1373,6 +1379,7 @@ export function ToiletDoor({ who, wing }: { who: 'm' | 'f'
           <meshToonMaterial color="#ffffff" map={WC_NOREN[who]} side={THREE.DoubleSide} />
         </mesh>
       ))}
+      </Movable>
       {/* the plaque over it, up on the wall clear of the noren's top: a board with its thickness, its back on the wall's face (the frieze, at
           -0.004; the flat picture had stood 7 cm out in front of it, where a board would be seen floating from the side) */}
       <mesh geometry={WC_PLAQUE_GEO} position={[-0.006, NOREN_TOP + 0.13, 0]} rotation-y={-Math.PI / 2}>
