@@ -13,6 +13,9 @@ const FRESH = {
   builds: 0,
   out: 0,
   adds: 0,
+  /** (item 804) how many taken out have been put back since, back where and as they were merged; (dev) the time spent looking them over */
+  backs: 0,
+  backMs: 0,
   /** (dev) the last pieces taken out and why: what a piece's own code does to it that the merge can't keep (item 374) */
   outs: [] as string[],
   /** made again soon (the editor left, many taken out) */
@@ -78,7 +81,13 @@ function collapse(s: WorldSpan, on: boolean) {
 
 /** a merged-away mesh's part in the merge (beside it, not in its userData, which a clone copies as JSON): its span; whether it's drawn by
  * the merge just now (`hidden`: its own drawing hidden), or by itself a moment for the pointer's glow (`lifted`); the `visible` its code set */
-export type MergeState = { span: WorldSpan; hidden: boolean; lifted: boolean; want: boolean }
+export type MergeState = { span: WorldSpan; hidden: boolean; lifted: boolean; want: boolean
+  /** (item 804) never put back once taken out: its code set it shown while the merge had it hidden (it reads its `visible` back, finds it
+   * hidden, and does something about it: the produce's emptied sack rolled down again each time, moved, and was taken out again, every few
+   * seconds), or it was taken out again soon after it was put back */
+  keepOut: boolean
+  /** when it was last put back (performance.now()) */
+  backAt: number }
 // (kept through a hot update of this file, as WORLD is)
 const STATE: WeakMap<THREE.Object3D, MergeState> = (import.meta.hot?.data.state as WeakMap<THREE.Object3D, MergeState> | undefined) ?? new WeakMap()
 if (import.meta.hot) import.meta.hot.data.state = STATE
@@ -94,7 +103,7 @@ let cloning = 0
  * the merge for good and hidden as asked: the merge mustn't go on drawing what its code has hidden); cloned, the copy as its code sees it
  */
 export function mergeAway(m: THREE.Mesh, span: WorldSpan) {
-  const st: MergeState = { span, hidden: true, lifted: false, want: true }
+  const st: MergeState = { span, hidden: true, lifted: false, want: true, keepOut: false, backAt: -1e9 }
   STATE.set(m, st)
   Object.defineProperty(m, 'visible', {
     configurable: true,
@@ -102,6 +111,7 @@ export function mergeAway(m: THREE.Mesh, span: WorldSpan) {
     set: (v: boolean) => {
       st.want = v
       if (!v && st.hidden) takeOut(m)
+      else if (v && st.hidden && !st.lifted) st.keepOut = true
     },
   })
   // (its copy (Object3D.copy reads `visible` off it) shown as its code set it, not hidden as the merge has it)
@@ -130,6 +140,32 @@ export function takeOut(m: THREE.Mesh, why = 'hidden') {
   st.hidden = false
   st.lifted = false
   WORLD.out++
+  // (taken out again soon after it was put back: it comes and goes, left out from now on)
+  if (performance.now() - st.backAt < BACK_SETTLE_MS) st.keepOut = true
+}
+/** (item 804) taken out again within this long (ms) of being put back, it's left out (at 5 s, what's used all evening, the food bin's lids,
+ * the fridges' bottles, the door at the entrance, the rice pot's lid, was put back once and then left out, used again within 5 s of it) */
+const BACK_SETTLE_MS = 1500
+/**
+ * (item 804) one taken out drawn by the merge again: its stretch written back from where it is and it hidden, as it was merged. Only for one
+ * back where and as it was merged (WorldBatch's bringBack: the same place, material, shape, colour and glow, shown, and all under it merged),
+ * and not one left out (keepOut)
+ */
+export function putBack(m: THREE.Mesh) {
+  const st = STATE.get(m)
+  if (!st || st.hidden || !st.want || st.keepOut) return
+  collapse(st.span, false)
+  st.hidden = true
+  st.lifted = false
+  st.backAt = performance.now()
+  WORLD.out = Math.max(0, WORLD.out - 1)
+  WORLD.backs = (WORLD.backs ?? 0) + 1
+  if (import.meta.env?.DEV) {
+    let piece = ''
+    for (let q: THREE.Object3D | null = m; q && !piece; q = q.parent) if (q.userData.editId) piece = String(q.userData.editId)
+    WORLD.outs.push(`back: ${piece || '?'} (${m.name || '?'})`)
+    if (WORLD.outs.length > 200) WORLD.outs.shift()
+  }
 }
 /** given back its own `visible` and `clone` (the room's merge undone): as its code last set it */
 export function giveBack(m: THREE.Mesh) {
