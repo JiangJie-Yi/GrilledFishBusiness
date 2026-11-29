@@ -111,8 +111,10 @@ function collapse(s: WorldSpan, on: boolean) {
 /** a merged-away mesh's part in the merge (beside it, not in its userData, which a clone copies as JSON): its span; whether it's drawn by
  * the merge just now (`hidden`: its own drawing hidden), or by itself a moment for the pointer's glow (`lifted`); the `visible` its code set */
 export type MergeState = { span: WorldSpan; hidden: boolean; lifted: boolean; want: boolean
-  /** (item 804) never put back once taken out: it was taken out again soon after it was put back (it comes and goes) */
-  keepOut: boolean
+  /** (item 804) how many looks running it must be back where and as it was merged before it's put back: HOME_LOOKS at first, twice that each
+   * time it's taken out again soon after it was put back (it comes and goes), up to WAIT_MAX (kept out for good at that, the stools, doors,
+   * fridges and food bin used all evening were all still drawn by themselves once the shop was shut and quiet: some 60 draws) */
+  wait: number
   /** when it was last put back (performance.now()) */
   backAt: number }
 // (kept through a hot update of this file, as WORLD is)
@@ -131,7 +133,7 @@ let cloning = 0
  * go on drawing what its code has hidden); cloned, the copy as its code sees it
  */
 export function mergeAway(m: THREE.Mesh, span: WorldSpan) {
-  const st: MergeState = { span, hidden: true, lifted: false, want: true, keepOut: false, backAt: -1e9 }
+  const st: MergeState = { span, hidden: true, lifted: false, want: true, wait: HOME_LOOKS, backAt: -1e9 }
   STATE.set(m, st)
   Object.defineProperty(m, 'visible', {
     configurable: true,
@@ -167,20 +169,25 @@ export function takeOut(m: THREE.Mesh, why = 'hidden') {
   st.hidden = false
   st.lifted = false
   WORLD.out++
-  // (taken out again soon after it was put back: it comes and goes, left out from now on)
-  if (performance.now() - st.backAt < BACK_SETTLE_MS) st.keepOut = true
+  // (taken out again soon after it was put back: it comes and goes, so it waits twice as long before it's put back the next time)
+  if (performance.now() - st.backAt < BACK_SETTLE_MS) st.wait = Math.min(WAIT_MAX, (st.wait || HOME_LOOKS) * 2)
 }
-/** (item 804) taken out again within this long (ms) of being put back, it's left out (at 5 s, what's used all evening, the food bin's lids,
- * the fridges' bottles, the door at the entrance, the rice pot's lid, was put back once and then left out, used again within 5 s of it) */
+/** (item 804) taken out again within this long (ms) of being put back, it waits longer before the next time (at 5 s, what's used all evening,
+ * the food bin's lids, the fridges' bottles, the door at the entrance, the rice pot's lid, was put back once and then left out, used again
+ * within 5 s of it) */
 const BACK_SETTLE_MS = 1500
+/** (item 804) how many looks running (WorldBatch's, 1.2 s apart) one taken out must be back where and as it was merged before it's put back,
+ * at first, and at most (a minute: one that comes and goes waits twice as long each time, then this) */
+export const HOME_LOOKS = 3
+const WAIT_MAX = 50
 /**
  * (item 804) one taken out drawn by the merge again: its stretch written back from where it is and it hidden, as it was merged. Only for one
- * back where and as it was merged (WorldBatch's bringBack: the same place, material, shape, colour and glow, shown, and all under it merged),
- * and not one left out (keepOut)
+ * back where and as it was merged (WorldBatch's bringBack: the same place, material, shape, colour and glow, shown, and all under it merged,
+ * through as many looks as it must wait)
  */
 export function putBack(m: THREE.Mesh) {
   const st = STATE.get(m)
-  if (!st || st.hidden || !st.want || st.keepOut) return
+  if (!st || st.hidden || !st.want) return
   collapse(st.span, false)
   st.hidden = true
   st.lifted = false
