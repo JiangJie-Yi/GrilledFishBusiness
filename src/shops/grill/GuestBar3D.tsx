@@ -182,6 +182,8 @@ const SK_WASH_DOWN = 0.02, SK_AT = new THREE.Vector3()
 /** (item 1032) the third cook's hands on his bundle of skewers as it's held up over the sink's top on the way to it and from it (the world's);
  * whether they're set this frame; his right, across him; how far apart the hands hold it (his frame's) */
 const SK_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3() }, SK_HANDS_ON = { v: false }, SK_SIDE = new THREE.Vector3(), SK_GRIP = 0.06
+/** (item 1032) how long into his way from the sink the scrub's held where it last was (his seconds), and where that was */
+const SK_LEAVE_S = 0.4, SK_SCRUB = { t: 0 }
 /** (dev, item 670) how many of the kitchen's ways had no way round what's there, even squeezed past it, and went through the least of it */
 const KITCHEN_THROUGH = { n: 0 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __kitchenThrough: KITCHEN_THROUGH })
@@ -4765,9 +4767,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // scrubbed, 19 as he came up to it. And carried up to the sink and away from it with the hands just over its top, as the servers'
           // trays and bundles are (item 693: over the last LIFT_UP of the way there, the first LIFT_HOLD and LIFT_DOWN of the way from it), both
           // hands on the bundle where it's held up)
-          const hr = pl.phase === 'washSk' && frame.current ? o.getObjectByName('handR') : undefined
-          if (hr && frame.current) {
-            o.userData.scrub = pl.t
+          const leaving = pl.phase === 'toHolder' && pl.t < SK_LEAVE_S
+          const hr = (pl.phase === 'washSk' || leaving) && frame.current ? o.getObjectByName('handR') : undefined
+          if (hr && frame.current && pl.phase === 'washSk') {
+            o.userData.scrub = SK_SCRUB.t = pl.t
             frame.current.worldToLocal(hr.getWorldPosition(SK_AT))
             sk.position.copy(SK_AT)
             sk.position.y -= SK_WASH_DOWN
@@ -4785,6 +4788,16 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
                 frame.current.localToWorld(SK_HANDS.right.copy(sk.position).addScaledVector(SK_SIDE, SK_GRIP * STAFF_SCALE))
                 SK_HANDS_ON.v = true
               }
+            }
+            // (the first moment from the sink: the hands kept in the basin as they were (the scrub held where it last was) while they come up
+            // to the grip over the counter (StaffFigure eases to handsAt over its REACH_S), the bundle from the right hand to the grip with them;
+            // let go of at once, they dropped to the waist's carry first, the right hand 5 cm into the cabinet as he turned away)
+            if (leaving && hr && frame.current) {
+              o.userData.scrub = SK_SCRUB.t
+              frame.current.worldToLocal(hr.getWorldPosition(SK_AT))
+              SK_AT.y -= SK_WASH_DOWN
+              const e = Math.min(1, pl.t / SK_LEAVE_S)
+              sk.position.lerpVectors(SK_AT, sk.position, e * e * (3 - 2 * e))
             }
           }
           sk.rotation.set(0, pl.yaw, 0)
