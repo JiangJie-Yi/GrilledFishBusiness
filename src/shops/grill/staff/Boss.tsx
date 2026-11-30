@@ -77,6 +77,8 @@ import { faceNow, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
 import { turnEase } from './commuteWalk'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { warmLater } from '@/scene/render/Prewarm'
+import { worldMark } from '@/scene/render/hiddenMatrices'
+import { NO_RAY } from '@/scene/interact/pickable'
 import { UCHIWA_URL, uchiwaInHand } from '@/scene/people/uchiwa'
 import { GIVE, giveWay, type Floor, type GiveWay } from '@/game/staff/giveWay'
 import { steppingAside } from '@/shops/grill/roasting/hearthGuard'
@@ -934,23 +936,20 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   const groundBelow = (m: THREE.Object3D, x: number, z: number) => {
     const frame = m.parent
     if (!frame) return 0
-    const from = frame.localToWorld(new THREE.Vector3(x, 0.5, z))
-    ray.set(from, new THREE.Vector3(0, -1, 0))
+    const from = frame.localToWorld(GROUND_FROM.set(x, 0.5, z))
+    ray.set(from, GROUND_DOWN)
     // (the camera too: the scene's sprites (labels, glints) need it to be tested at all)
     ray.camera = camera
     // (only what could be under his feet, each tested on its own: what's shown (not the originals a batch has hidden, thousands of them),
     // solid, not him, and no one else (a character's skinned body is costly to test, each vertex posed by its bones, and never the ground).
     // Through the whole room as it was, tested and then thrown out, it was a fifth of a frame a time)
-    const hits: THREE.Intersection[] = []
-    const look = (o: THREE.Object3D) => {
-      if (!o.visible || o === m || o.userData.editHandle || o.name === 'edit-gizmo') return
-      const mesh = o as THREE.Mesh
-      if (mesh.isMesh && !(mesh as THREE.SkinnedMesh).isSkinnedMesh && solidStuff(mesh)) ray.intersectObject(mesh, false, hits)
-      for (const c of o.children) look(c)
-    }
-    look(scene)
-    hits.sort((a, b) => a.distance - b.distance)
-    return hits.length ? frame.worldToLocal(hits[0].point.clone()).y : 0
+    const hits = GROUND_HITS
+    hits.length = 0
+    groundLook(scene, m, ray, hits, from.x, from.y, from.z)
+    hits.sort(byDistance)
+    const y = hits.length ? frame.worldToLocal(GROUND_AT.copy(hits[0].point)).y : 0
+    hits.length = 0
+    return y
   }
   // ---- his own materials (so nothing else glows with him) and his ink line, for the glow over him when a drink's held to him
   const { mats, inks } = useMemo(() => {
@@ -1979,10 +1978,57 @@ export function drawnCentre(root: THREE.Object3D, bone: THREE.Object3D) {
  * decals laid over things), not unseen */
 function solidStuff(o: THREE.Mesh) {
   const mat = o.material as THREE.Material | THREE.Material[]
-  for (const mm of Array.isArray(mat) ? mat : [mat]) {
-    if (!mm.visible || !mm.colorWrite || (mm as THREE.ShadowMaterial).isShadowMaterial || (mm.transparent && (mm.opacity < 0.2 || !mm.depthWrite))) return false
-  }
+  // (each of a list asked in turn, no list made for one: asked of every mesh in the room each time he looks for the ground)
+  if (!Array.isArray(mat)) return solidMat(mat)
+  for (let i = 0; i < mat.length; i++) if (!solidMat(mat[i])) return false
   return true
+}
+const solidMat = (mm: THREE.Material) =>
+  !(!mm.visible || !mm.colorWrite || (mm as THREE.ShadowMaterial).isShadowMaterial || (mm.transparent && (mm.opacity < 0.2 || !mm.depthWrite)))
+/**
+ * (item 804) The ground under him found with less: each mesh's sphere in the world (its shape's sphere set by its world matrix) kept as it was
+ * when its world matrix was last worked out (its mark, scene/render/hiddenMatrices' worldMark; the shape's own sphere's centre and size kept
+ * with it), and a mesh whose sphere the straight line down from where he looks misses, or that's all above where the line starts, not handed
+ * to three's raycast at all: three worked each one's sphere out afresh as it tested it, a matrix and three roots, for every mesh in the room
+ * each time. The same test three makes first, so the same meshes tested; only those with three's own raycast (one of its own may test another
+ * shape) and not an instanced one (its sphere is its copies'). The room gone through by index, nothing made for it (the Origin window's list
+ * of the garbage, item 804)
+ */
+type GroundSphere = { mark: number | null; geo: THREE.BufferGeometry; lx: number; ly: number; lz: number; lr: number; s: THREE.Sphere }
+const GROUND_SPHERES = new WeakMap<THREE.Mesh, GroundSphere>()
+const GROUND_FROM = new THREE.Vector3(), GROUND_DOWN = new THREE.Vector3(0, -1, 0), GROUND_AT = new THREE.Vector3()
+const GROUND_HITS: THREE.Intersection[] = []
+const MESH_RAYCAST = THREE.Mesh.prototype.raycast
+const byDistance = (a: THREE.Intersection, b: THREE.Intersection) => a.distance - b.distance
+/** its sphere in the world, made again if its world matrix or its shape's sphere has changed since */
+function groundSphere(mesh: THREE.Mesh) {
+  const g = mesh.geometry
+  if (!g.boundingSphere) g.computeBoundingSphere()
+  const b = g.boundingSphere!, mark = worldMark(mesh)
+  let c = GROUND_SPHERES.get(mesh)
+  if (c && mark !== null && c.mark === mark && c.geo === g && c.lx === b.center.x && c.ly === b.center.y && c.lz === b.center.z && c.lr === b.radius) return c.s
+  if (!c) GROUND_SPHERES.set(mesh, (c = { mark, geo: g, lx: 0, ly: 0, lz: 0, lr: 0, s: new THREE.Sphere() }))
+  c.mark = mark; c.geo = g; c.lx = b.center.x; c.ly = b.center.y; c.lz = b.center.z; c.lr = b.radius
+  return c.s.copy(b).applyMatrix4(mesh.matrixWorld)
+}
+/** whether the line straight down from (x, y, z) can meet the mesh's sphere: within its round across, and not all of it above the start */
+function underLine(mesh: THREE.Mesh, x: number, y: number, z: number) {
+  const s = groundSphere(mesh), dx = s.center.x - x, dz = s.center.z - z
+  return dx * dx + dz * dz <= s.radius * s.radius && s.center.y - s.radius <= y
+}
+/** what's under him, tested (Boss's groundBelow): the room gone through as before, by index; each mesh asked as three's intersectObject asks
+ * it (its layers, then its raycast), not sorting what's been found after each one as it does: all of it sorted once, at the end (the same
+ * order: a stable sort, the ties as they were found); one that takes no rays (NO_RAY: the merged meshes) not asked at all */
+function groundLook(o: THREE.Object3D, him: THREE.Object3D, ray: THREE.Raycaster, hits: THREE.Intersection[], x: number, y: number, z: number) {
+  if (!o.visible || o === him || o.userData.editHandle || o.name === 'edit-gizmo') return
+  const mesh = o as THREE.Mesh
+  if (mesh.isMesh && !(mesh as THREE.SkinnedMesh).isSkinnedMesh) {
+    const cast = mesh.raycast
+    if (cast !== NO_RAY && solidStuff(mesh) && (cast !== MESH_RAYCAST || (mesh as THREE.InstancedMesh).isInstancedMesh || underLine(mesh, x, y, z))
+      && mesh.layers.test(ray.layers)) cast.call(mesh, ray, hits)
+  }
+  const ch = o.children
+  for (let i = 0; i < ch.length; i++) groundLook(ch[i], him, ray, hits, x, y, z)
 }
 /** turn toward a heading, the short way round, `rate` of what's left each second and no faster than anyone turns (commuteWalk's turnEase,
  * item 242: a share of it each frame, he turned a quarter round in one slow frame) */

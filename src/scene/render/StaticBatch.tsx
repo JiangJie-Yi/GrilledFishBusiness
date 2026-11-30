@@ -4,6 +4,7 @@ import { isDummyMap, isFlatNormal } from './materialNormalize'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { mergeState } from './worldMerge'
 import { treeLater, treeRaycast } from './rayTree'
+import { NO_RAY } from '@/scene/interact/pickable'
 
 /*
  * Things that never move, drawn as a handful of meshes instead of hundreds. Its children are built as usual (each a
@@ -187,7 +188,7 @@ export function StaticBatch({ children, parts, plain = false }: { children: Reac
       if (more.length) mesh.userData.keepAttrs = more
       mesh.castShadow = shadow
       mesh.receiveShadow = true
-      mesh.raycast = () => {}
+      mesh.raycast = NO_RAY
       mesh.renderOrder = order
       made.push(mesh)
       o.add(mesh)
@@ -464,7 +465,7 @@ export function homeCopy(root: THREE.Object3D, movers: THREE.Object3D[]) {
     mesh.castShadow = shadow
     mesh.receiveShadow = take
     mesh.renderOrder = order
-    mesh.raycast = () => {}
+    mesh.raycast = NO_RAY
     copy.add(mesh)
   }
   if (whole) root.add(copy)

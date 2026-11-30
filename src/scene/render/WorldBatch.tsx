@@ -9,6 +9,7 @@ import { HOVER, anyLit } from '@/scene/interact/hoverGlow'
 import { HOME_LOOKS, WORLD, asDrawn, giveBack, mergeAway, mergeState, putBack, takeOut, watchDrawing, type MergeState, type WorldSpan } from './worldMerge'
 import { worldMark } from './hiddenMatrices'
 import { paused } from '@/scene/kit/speed'
+import { NO_RAY } from '@/scene/interact/pickable'
 
 /** how often (ms) the room's meshes are looked over for what's kept still (the same place at two looks running) */
 const LOOK_MS = 1200
@@ -297,7 +298,7 @@ export const WorldBatch = memo(function WorldBatch() {
       mesh.castShadow = g.cast
       mesh.receiveShadow = g.take
       mesh.renderOrder = g.order
-      mesh.raycast = () => {}
+      mesh.raycast = NO_RAY
       mesh.matrixAutoUpdate = false
       mesh.userData.worldBatch = true
       mesh.layers.mask = g.layers
