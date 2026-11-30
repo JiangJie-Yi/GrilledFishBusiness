@@ -105,15 +105,15 @@ const TEX: Record<Kind, THREE.Texture | null> = {
 const MAT = Object.fromEntries((Object.keys(TEX) as Kind[]).map((k) => [k, new THREE.SpriteMaterial({ map: TEX[k], transparent: true, depthWrite: false, depthTest: false })])) as Record<Kind, THREE.SpriteMaterial>
 /**
  * (item 1081, the owner's 「這個線條要會動」 over the gloom lines and 疲勞中: the whole picture only swayed, the lines themselves still) the gloom
- * lines' waves running down them, a flip book: GLOOM_FRAMES drawings of the three lines, each a step further along its wave, the three a
- * little out of step with each other; the sprite given the next in turn (GLOOM_FPS), nothing drawn again as it shows, one program (the
- * sprites' own) for all of them
+ * lines' waves running down them, a flip book: GLOOM_FRAMES drawings of the three lines, each a step further along its wave, the three in
+ * step, all one way (item 1087, the owner's 「要同個方向」: a little out of step, they swung every which way); the sprite given the next in
+ * turn (GLOOM_FPS), nothing drawn again as it shows, one program (the sprites' own) for all of them
  */
 const GLOOM_FRAMES = 8, GLOOM_FPS = 10
 const GLOOM_MAT = Array.from({ length: GLOOM_FRAMES }, (_, i) => new THREE.SpriteMaterial({
   map: done(lines((g) => {
-    for (const [j, x0] of [34, 64, 94].entries()) {
-      const ph = (i / GLOOM_FRAMES) * Math.PI * 2 + j * 1.3
+    for (const x0 of [34, 64, 94]) {
+      const ph = (i / GLOOM_FRAMES) * Math.PI * 2
       g.moveTo(x0 + Math.sin(-ph) * 7, 16)
       for (let y = 16; y <= 110; y += 4) g.lineTo(x0 + Math.sin((y - 16) / 13 - ph) * 7, y)
     }
