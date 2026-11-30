@@ -1,0 +1,40 @@
+import type * as THREE from 'three'
+
+/**
+ * (item 767) What's opaque drawn by its shader program first, then by its material, as three does it after (three's own sort goes by the
+ * material's id, the programs all through each other: shut, the overview, 299 program changes a frame for the 42 programs in use, 738
+ * material changes in 911 draws, tests/e2e/_progswitch767.mjs). Each change of program is a change of the GPU's pipeline, and three sends
+ * the camera's uniforms again with it. The draw order of what's opaque changes nothing seen (each pixel the nearest by the depth test) but
+ * where two surfaces lie in one plane (none should: fixed rule 12) or a draw order's asked for (renderOrder, still first, as before).
+ */
+const PROG = Symbol('jgs-sort-program')
+const AT = Symbol('jgs-sort-at')
+type Keyed = THREE.Material & { readonly id: number; [PROG]?: number; [AT]?: number }
+type Item = { id: number; groupOrder: number; renderOrder: number; material: Keyed; materialVariant?: number; z: number }
+
+export function sortByProgram(r: THREE.WebGLRenderer) {
+  const props = r.properties as unknown as { get(o: object): { currentProgram?: { id: number } } }
+  const info = r.info.render
+  // (each material's program as it was last drawn with, looked up once a sort (the renderer's frame count moves on between one sort and the
+  // next, a drawing within a drawing too), not for every pair compared)
+  const progOf = (m: Keyed) => {
+    const f = info.frame
+    if (m[AT] === f) return m[PROG] as number
+    const p = props.get(m).currentProgram?.id ?? 0
+    m[AT] = f
+    m[PROG] = p
+    return p
+  }
+  r.setOpaqueSort(((a: Item, b: Item) => {
+    if (a.groupOrder !== b.groupOrder) return a.groupOrder - b.groupOrder
+    if (a.renderOrder !== b.renderOrder) return a.renderOrder - b.renderOrder
+    const ma = a.material, mb = b.material
+    if (ma !== mb) {
+      const pa = progOf(ma), pb = progOf(mb)
+      return pa !== pb ? pa - pb : ma.id - mb.id
+    }
+    if (a.materialVariant !== b.materialVariant) return (a.materialVariant ?? 0) - (b.materialVariant ?? 0)
+    if (a.z !== b.z) return a.z - b.z
+    return a.id - b.id
+  }) as unknown as Parameters<THREE.WebGLRenderer['setOpaqueSort']>[0])
+}

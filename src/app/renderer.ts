@@ -1,5 +1,6 @@
 import { normalizeRenderer } from '@/scene/render/materialNormalize'
 import { watchDrawing } from '@/scene/render/worldMerge'
+import { sortByProgram } from '@/scene/render/programSort'
 import * as THREE from 'three'
 import { QUALITY } from '@/scene/render/quality'
 
@@ -32,6 +33,8 @@ export const makeRenderer = ({ canvas }: { canvas: any }) => {
       // loading's frame pacer (firstDraws), which puts back the render it found when it stops: wrapped after it, it was dropped, and every
       // merged-away mesh was drawn by itself as well as by the merge, 827 draws shut to 1,764)
       watchDrawing(r)
+      // (item 767: what's opaque drawn program by program, then material by material: scene/render/programSort)
+      sortByProgram(r)
       return r
     } catch (e) {
       last = e
