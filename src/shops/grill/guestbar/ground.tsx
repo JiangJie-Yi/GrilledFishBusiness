@@ -275,7 +275,7 @@ const TUFT_TEX = signTexture(512, 128, (g) => {
     g.restore()
   }
 })
-const TUFT_MAT = new THREE.MeshToonMaterial({ map: TUFT_TEX, alphaTest: 0.4, side: THREE.DoubleSide })
+const TUFT_MAT = new THREE.MeshToonMaterial({ map: TUFT_TEX, alphaTest: 0.4, side: THREE.DoubleSide, vertexColors: true })
 TUFT_MAT.name = 'ShopTuft'
 /** each kind's shape: three cards crossed, so wide across and so high (each its quarter of the picture), their foot at 0 (their normals up:
  * lit as the ground round them is): mondo grass as it was; the fine grass a little taller, the clover low, the foxtail tallest */
@@ -789,29 +789,38 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
   useEffect(() => () => { if (!made) return; made.gravel.dispose(); made.stones.dispose(); made.tex.dispose(); made.earthMat.dispose(); made.earth.dispose(); made.side.dispose() }, [made])
-  // (the tufts: a mesh of copies for each kind (item 1083: four, one picture and one material: one program), each its place, turn, size and a
-  // little of its own green)
-  const tuftMeshes = useMemo(() => {
-    if (!made) return []
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color()
-    return TUFT_GEOS.flatMap((geo, kind) => {
-      const mine = made.tufts.filter((t) => t[4] === kind)
-      if (!mine.length) return []
-      const im = new THREE.InstancedMesh(geo, TUFT_MAT, mine.length)
-      const tints = TUFT_TINTS[kind]
-      mine.forEach(([x, z, turn, k], i) => {
-        m.compose(new THREE.Vector3(x, EARTH_Y, z), q.setFromAxisAngle(up, turn), new THREE.Vector3(k, k * (0.85 + ((i * 37) % 10) / 30), k))
-        im.setMatrixAt(i, m)
-        im.setColorAt(i, col.set(tints[i % tints.length]))
-      })
-      im.name = `shop-tufts-${kind}`
-      im.receiveShadow = true
-      im.raycast = () => null
-      im.computeBoundingSphere()
-      return [im]
-    })
+  // (the tufts: every kind's in one mesh (one picture, one material), each tuft its place, turn, size and a little of its own green in its
+  // points' colour; nothing of them moves. Item 1083 had a mesh of copies for each kind, four draws: one now, each tuft as it was (its
+  // place, its height's share and its tint by its turn among its kind's))
+  const tuftMesh = useMemo(() => {
+    if (!made || !made.tufts.length) return null
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color(), v = new THREE.Vector3()
+    const pos: number[] = [], uv: number[] = [], nor: number[] = [], rgb: number[] = [], idx: number[] = []
+    const turnOf = new Array(TUFT_KINDS).fill(0)
+    for (const [x, z, turn, k, kind] of made.tufts) {
+      const i = turnOf[kind]++, geo = TUFT_GEOS[kind], tints = TUFT_TINTS[kind]
+      m.compose(v.set(x, EARTH_Y, z), q.setFromAxisAngle(up, turn), new THREE.Vector3(k, k * (0.85 + ((i * 37) % 10) / 30), k))
+      col.set(tints[i % tints.length])
+      const p = geo.attributes.position, u = geo.attributes.uv, base = pos.length / 3
+      for (let j = 0; j < p.count; j++) {
+        v.fromBufferAttribute(p, j).applyMatrix4(m)
+        pos.push(v.x, v.y, v.z); uv.push(u.getX(j), u.getY(j)); nor.push(0, 1, 0); rgb.push(col.r, col.g, col.b)
+      }
+      for (const j of geo.index!.array) idx.push(base + j)
+    }
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3))
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+    g.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 3))
+    g.setIndex(idx)
+    const mesh = new THREE.Mesh(g, TUFT_MAT)
+    mesh.name = 'shop-tufts'
+    mesh.receiveShadow = true
+    mesh.raycast = () => null
+    return mesh
   }, [made])
-  useEffect(() => () => { for (const im of tuftMeshes) im.dispose() }, [tuftMeshes])
+  useEffect(() => () => { tuftMesh?.geometry.dispose() }, [tuftMesh])
   // (the puddles: one mesh of copies of one shape, each its place, turn and size; drawn as full as the ground's wet (game/puddles), shrinking
   // from their edges as they dry; rain's rings on them while it rains)
   const puddleMesh = useMemo(() => {
@@ -896,7 +905,7 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
       <mesh name="shop-curb" geometry={made.stones} material={STONE_MAT} receiveShadow raycast={() => null} />
       {/* (item 1083) the earth's side under its edge */}
       <mesh name="shop-ground-side" geometry={made.side} material={SIDE_MAT} receiveShadow raycast={() => null} />
-      {tuftMeshes.map((im) => <primitive key={im.name} object={im} />)}
+      {tuftMesh && <primitive object={tuftMesh} />}
       {puddleMesh && <primitive object={puddleMesh} />}
       {RIPPLE_MATS.map((m, i) => (
         <mesh key={i} ref={(o) => { rings.current[i] = o }} geometry={RIPPLE_GEO} material={m} visible={false} renderOrder={2} raycast={() => null} />
