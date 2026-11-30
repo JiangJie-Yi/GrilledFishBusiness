@@ -56,7 +56,11 @@ const EVERY_FRAME = typeof location !== 'undefined' && new URLSearchParams(locat
  * `outside`, one whose matrix three made outside the pass (updateMatrix by way of updateWorldMatrix: getWorldPosition, localToWorld,
  * attach...) from a place, turn or size not the one the pass last made it from: what was made then kept, and the pass makes its world
  * matrix again so what's under it follows (updateWorldMatrix clears its flag as it works its own out) (the Tester window's: moved and made
- * so, then moved back to what was kept, the pass took it for still and its matrix stayed made from where it was between)
+ * so, then moved back to what was kept, the pass took it for still and its matrix stayed made from where it was between);
+ * (item 767) `p`, `q`, `s`, its place, turn and size themselves: three makes each once for good (not writable), and read here they're read
+ * through this one shape, not through the object's own (every kind of object a shape of its own, some with properties of their own added:
+ * each read of one a lookup, some 13 an object a frame); `upOf` and `up`, what it's under and that one's record, as last found (one lookup
+ * fewer while it stays put under the same)
  */
 class Kept {
   pose: Float64Array | null = null
@@ -64,11 +68,21 @@ class Kept {
   mark = 0
   under = -1
   outside = false
+  upOf: THREE.Object3D | null = null
+  up: Kept | null = null
+  readonly p: THREE.Vector3
+  readonly q: THREE.Quaternion
+  readonly s: THREE.Vector3
+  constructor(o: THREE.Object3D) {
+    this.p = o.position
+    this.q = o.quaternion
+    this.s = o.scale
+  }
 }
 const KEPT = Symbol('kept')
 let marks = 0
 type Posed = THREE.Object3D & { [KEPT]?: Kept; pivot?: unknown }
-const keptOf = (o: Posed) => o[KEPT] ?? (o[KEPT] = new Kept())
+const keptOf = (o: Posed) => o[KEPT] ?? (o[KEPT] = new Kept(o))
 /**
  * An object's world matrix's mark: changed whenever its world matrix is worked out again, by the pass or by updateWorldMatrix (the same,
  * its world matrix is as it was); `null` when the marks aren't kept (`?hidmat=0`: three's own), so asked of, it's set against its matrix
@@ -79,7 +93,7 @@ export const worldMark = (o: THREE.Object3D): number | null => (OFF ? null : ((o
  * (one with a pivot (three's, a point it's turned about) made every time, as three does) */
 function moved(o: Posed, k: Kept) {
   if (o.pivot != null) return true
-  const p = o.position, q = o.quaternion, s = o.scale
+  const p = k.p, q = k.q, s = k.s
   let c = k.pose
   if (c !== null && c[0] === p.x && c[1] === p.y && c[2] === p.z && c[3] === q.x && c[4] === q.y && c[5] === q.z && c[6] === q.w
     && c[7] === s.x && c[8] === s.y && c[9] === s.z) return false
@@ -115,7 +129,7 @@ if (!OFF) {
   }
   /** its matrix made again if it's moved (or, set by hand, written since), and its world matrix if that or what it's under has changed:
    * whether its world matrix was (what's under it to follow) */
-  const refresh = (o: THREE.Object3D, force: boolean) => {
+  const refresh = (o: THREE.Object3D, force: boolean, parent: THREE.Object3D | null) => {
     const k = keptOf(o as Posed)
     if (o.matrixAutoUpdate) {
       if (EVERY_FRAME || moved(o as Posed, k) || k.outside) { k.outside = false; compose.call(o) }
@@ -123,8 +137,14 @@ if (!OFF) {
       if (k.pose !== null) { k.pose = null; k.outside = false }
       if (setByHand(o, k)) o.matrixWorldNeedsUpdate = true
     }
-    const parent = o.parent
-    const under = parent === null ? 0 : ((parent as Posed)[KEPT]?.mark ?? 0)
+    // (what it's under: its record as last found, while it's under the same one and that one has one)
+    let up = k.upOf === parent ? k.up : null
+    if (up === null && parent !== null) {
+      up = (parent as Posed)[KEPT] ?? null
+      k.upOf = parent
+      k.up = up
+    }
+    const under = parent === null || up === null ? 0 : up.mark
     if (!o.matrixWorldNeedsUpdate && !force && k.under === under) return false
     if (o.matrixWorldAutoUpdate === true) {
       if (parent === null) o.matrixWorld.copy(o.matrix)
@@ -142,15 +162,16 @@ if (!OFF) {
   P.updateWorldMatrix = function updateWorldMatrix(this: THREE.Object3D, updateParents: boolean, updateChildren: boolean, force = false) {
     const parent = this.parent
     if (updateParents === true && parent !== null) parent.updateWorldMatrix(true, false)
-    force = refresh(this, force) || force
+    force = refresh(this, force, parent) || force
     if (updateChildren === true) {
       const children = this.children
       for (let i = 0, l = children.length; i < l; i++) children[i].updateWorldMatrix(false, true, force)
     }
   }
   P.updateMatrixWorld = function updateMatrixWorld(this: THREE.Object3D, force?: boolean) {
-    if (this.parent === null) FRAME.n++
-    force = refresh(this, !!force) || !!force
+    const parent = this.parent
+    if (parent === null) FRAME.n++
+    force = refresh(this, !!force, parent) || !!force
     const children = this.children
     for (let i = 0, l = children.length; i < l; i++) {
       const c = children[i]
