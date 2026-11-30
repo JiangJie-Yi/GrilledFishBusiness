@@ -530,6 +530,8 @@ const END_IN = -FRIDGE_GAP + 0.006
 /** (item 1042) where its far end's face and body past the men's room begin: that room's end wall's body's end (its back, D) and the wall's
  * thickness, 2 mm on (the short end's body began there) */
 const END_SPLIT = WC_ROOM.D + WC_T + 0.002
+/** where the short end's cap begins (item 1069): over the men's room's far corner post, 5 mm over the men's end wall's cap's end (D + 0.01) */
+const END_CAP_FROM = WC_ROOM.D + 0.005
 const stopHere = (e: { stopPropagation: () => void }) => e.stopPropagation()
 export function StoreRoom({ door, room, deep, fridges }: { door: [number, number]; room: [number, number]; deep: number; fridges: [number, number][] }) {
   // (its walls' tops: their caps level with the head over the fridges (item 745): 0.3 over its doorway's height before, 10 cm under it)
@@ -746,7 +748,15 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
       <HiddenFromBehind beyond={zE + WC_T / 2}>
         <StaticBatch plain>
           <WcWall len={deep - END_SPLIT} at={[(END_SPLIT + deep) / 2, 0, zE - 0.006]} yaw={Math.PI} top={top} soft />
-          <WcMass x={[END_SPLIT, deep]} y={[0, top]} z={[zE, zE + WC_T]} cast />
+          <WcMass x={[END_SPLIT, deep]} y={[0, top]} z={[zE, zE + WC_T]} cast cap={false} />
+          {/* (its cap (item 1069, the owner's 「這邊要連貫」, a shot straight down over the stock room, a red box round this corner: the cap
+              began at its own body (WcMass's, 1 cm before it), 5 mm short of the men's room's far corner post, whose top is only 3.7 cm
+              across where the caps either side are 8.4, a pale line of plaster between): from over that post, 5 mm over the men's end
+              wall's cap's end, so the dark line along the walls' tops runs on unbroken; 3 mm up, so its top isn't in one plane with theirs
+              (as the wing's cap over the rooms', WcWing)) */}
+          <mesh position={[(END_CAP_FROM + deep + 0.01) / 2, top + 0.003 + WC_CAP / 2, zE + WC_T / 2]}>
+            <boxGeometry args={[deep + 0.01 - END_CAP_FROM, WC_CAP, WC_T + 0.024]} /><meshToonMaterial color="#2e1c10" />
+          </mesh>
         </StaticBatch>
       </HiddenFromBehind>
       </EditBlock>
