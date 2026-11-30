@@ -18,7 +18,7 @@ import { SIGN_FONT, signTexture } from '@/scene/props/signFont'
 import { StaffFigure } from '@/scene/people/StaffFigure'
 import { isFigureHit } from '@/scene/people/FigureHit'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
-import { DORM_LIFE, NIGHT_WITH, UP_WITH } from '@/shops/grill/bar'
+import { DORM_LIFE, GRILL_OFFSET, NIGHT_WITH, UP_WITH } from '@/shops/grill/bar'
 import { BossModel } from '@/shops/grill/staff/Boss'
 import { slideDoorSound, tvChannelSound, tvMurmur, tvSwitchSound } from '@/shops/grill/sounds/restroomSound'
 import { TV_H, TV_SHOWS, TV_W, drawTv, tvBusy, type TvPicture } from './dormTvShows'
@@ -65,8 +65,9 @@ function windowTo(m: THREE.MeshToonMaterial | null) {
 }
 // (not fetched with the page (item 457, the owner's 「loading 時1層1層」): only as the room's first gone up to, under the cover's bar)
 const DORM_URL = import.meta.env.BASE_URL + 'models/dorm.glb'
-/** where it stands in the world: off to the side of the shop, on its floor's level (the dining room's floor, the staff door's foot) */
-export const DORM_AT = new THREE.Vector3(60, -1.16, -1.69)
+/** where it stands in the world: off to the side of the shop, on its floor's level (the dining room's floor, the staff door's foot: bar.ts's
+ * GRILL_OFFSET; -1.16 it was written, the floor's level till item 1085 brought the floors up 0.22 with the lowered bar) */
+export const DORM_AT = new THREE.Vector3(60, GRILL_OFFSET.y, -1.69)
 const DORM_SCALE = 2
 /** the stair's well in the room's frame (blender/dorm.py: the board strip's front, 0.84 by 1.45), to be clicked */
 const STAIR = { x: 1.35, z: 0.625, w: 0.8, d: 1.4 }
