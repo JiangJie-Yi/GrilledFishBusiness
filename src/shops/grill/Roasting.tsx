@@ -2176,7 +2176,11 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     const crowdMinute = getClock().minute, crowdSky = weatherOf(businessDay(getClock().day, crowdMinute))
     CROWD_IN.stars = CROWD.stars; CROWD_IN.streak = CROWD.streak; CROWD_IN.blessed = blessed; CROWD_IN.music = MUSIC.on; CROWD_IN.crewFull = CROWD.crewFull
     CROWD_IN.menu = CROWD.menu; CROWD_IN.minute = crowdMinute; CROWD_IN.rain = crowdSky.sky === 'rain' || rainAt(crowdSky, crowdMinute) > 0; CROWD_IN.flow = flow.current
-    const crowdOn = CROWD.all ? CROWD_ALL : crowdMask(CROWD_IN), crowdMost = crowdCap(MAX_SEATED, bar ? BENCH_SEATS : 0, crowdOn), crowdIn = seated.length + (bar ? BENCH.ids.length : 0)
+    // (those sat counted now, not from `seated`: that was made before the bench was looked at, and one called up from it this moment was
+    // neither on it nor counted as sat, one more let in at the door than the cap has room for)
+    let crowdSat = 0
+    for (const g of guests.current) if (!g.takeout && (g.state === 'waiting' || g.state === 'eating')) crowdSat++
+    const crowdOn = CROWD.all ? CROWD_ALL : crowdMask(CROWD_IN), crowdMost = crowdCap(MAX_SEATED, bar ? BENCH_SEATS : 0, crowdOn), crowdIn = crowdSat + (bar ? BENCH.ids.length : 0)
     setCrowdNow(crowdIn, crowdMost, crowdOn, MAX_SEATED)
     // (no one more sat down in the last half hour before closing (game/hours' lastCall): takeaways only then, below)
     // (every stool taken, still one comes in if there's room on the bench to wait)
