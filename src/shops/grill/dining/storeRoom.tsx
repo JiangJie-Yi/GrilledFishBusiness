@@ -523,6 +523,8 @@ const STORE_BLOCK_MAT = new THREE.MeshBasicMaterial({ visible: false, side: THRE
 const STORE_SHADE_MAT = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
 /** how far the mat before its doorway reaches out into the shop (item 756) */
 const STORE_MAT_D = 0.42
+/** the doormat's polygonOffset: the mortar floor's slant factor and 2 units more (item 1070) */
+const STORE_MAT_LIFT = [-1, -4] as const
 /** where its far end wall begins, out from the shop's wall's face (item 762): just behind the fridges' backs */
 const END_IN = -FRIDGE_GAP + 0.006
 /** (item 1042) where its far end's face and body past the men's room begin: that room's end wall's body's end (its back, D) and the wall's
@@ -804,9 +806,13 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
       {/* (item 1012, the owner's 「地毯往外移」, an arrow from it out to the shop: out to the doorway's sill (StoreSill, its inner edge 6.2 cm
           in from the wall's line), its front a centimetre behind it, in the doorway's depth and on into the room; as wide as the doorway
           between its posts less a centimetre each side (as wide as the frame, it went 2 cm into each post where it runs through the wall)) */}
+      {/* (item 1070, the owner's 「遠看地板會消失」「是地毯才對」: from afar it was gone, the mortar under it drawn over it: the mortar's pulled
+          toward the eye to stay over the shop's boards (factor -1, units -2), and its pull grows with the slant, from 15 m on more than the
+          mat's 4.5 mm over it (the Optimization window's count: 0% of the mat seen at 15, 20, 27 m). The mat pulled by the same slant and 2
+          units more: always over the mortar, and no nearer the eye than the mortar against anything standing on it) */}
       <Movable id="storemat" label="倉庫門口地墊" ground={0.007}>
         <group position={[STORE_SILL_IN + 0.01 + STORE_MAT_D / 2, 0.007, (door[0] + door[1]) / 2]} rotation-y={Math.PI / 2}>
-          <PatternMat art="navyWaves" w={door[1] - door[0] - 0.02} d={STORE_MAT_D} t={0.004} edge={0.03} rim="#1b1e26" />
+          <PatternMat art="navyWaves" w={door[1] - door[0] - 0.02} d={STORE_MAT_D} t={0.004} edge={0.03} rim="#1b1e26" lift={STORE_MAT_LIFT} />
         </group>
       </Movable>
       {/* its mortar floor (item 739), over the shop's boards (their top 4 mm up here: at a millimetre it was under them, never seen), 2.5 mm
