@@ -13,6 +13,7 @@ import { STAFF_IDLE, idleTick, paceOfStaff } from '@/game/world/shopState'
 import { StaffFigure, TRAY_AT as HELD_AT } from '@/scene/people/StaffFigure'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { mergedAway } from '@/scene/render/worldMerge'
+import { worldMark } from '@/scene/render/hiddenMatrices'
 import { activityOf, type Look as StaffLook } from '@/data/staff'
 import { useBinBags } from '@/shops/grill/kitchen/Sink'
 import { bottleClink } from '@/shops/grill/sounds/restroomSound'
@@ -48,6 +49,50 @@ const LANE_CLEAR = 0.33, LANE_REACH = 0.15
 /** (item 855) the stock's front looked for every this far along the stock room; what's nearer the wall than this (behind its face: its back's
  * at 0.21) isn't the stock's, nor is a lane he'd walk along */
 const PROFILE_STEP = 0.05, STORE_INSIDE = 0.25
+/** (stockProfile) whether a mesh in the crates is drawn: it and all it's under up to the crates' piece shown, or it drawn for by the room's
+ * merge (worldMerge's mergeAway hides it) */
+function stockDrawn(m: THREE.Object3D, root: THREE.Object3D) {
+  for (let q: THREE.Object3D | null = m; q && q !== root.parent; q = q.parent) if (!q.visible && !(q === m && mergedAway(m))) return false
+  return true
+}
+/** whether the stock's front would be taken from a mesh (stockProfile's own test) */
+function stockTakes(m: THREE.Mesh, root: THREE.Object3D) {
+  const mat = m.material as THREE.Material | undefined
+  return !!m.geometry?.attributes.position && !!mat && !Array.isArray(m.material) && mat.visible !== false && stockDrawn(m, root)
+}
+/**
+ * (item 804, the Origin window's list of the garbage) What the stock's front was last worked out from (stockProfile), set against as it's next
+ * asked for, in the order it goes through them: for each mesh in the crates whether it's taken, and for each taken its world matrix's mark
+ * (scene/render/hiddenMatrices' worldMark: made again, it's moved or what it's under has), its shape, its positions and its index (the same
+ * ones, as they were written: their versions); his frame's mark, the counter's line and the room's stretch. All as they were, the front's as
+ * it was: its few thousand faces gone through again only when something's moved (in the editor), been put away or brought out, not once a
+ * second whatever; and the crates' piece found once (and again once it's gone), not by going through the whole scene each time
+ */
+type StockSeen = { nums: number[]; refs: unknown[]; n: number; r: number; same: boolean }
+function seeNum(k: StockSeen, v: number) {
+  if (k.n >= k.nums.length || k.nums[k.n] !== v) { k.same = false; k.nums[k.n] = v }
+  k.n++
+}
+function seeRef(k: StockSeen, v: unknown) {
+  if (k.r >= k.refs.length || k.refs[k.r] !== v) { k.same = false; k.refs[k.r] = v }
+  k.r++
+}
+function seeStock(q: THREE.Object3D, root: THREE.Object3D, k: StockSeen) {
+  const m = q as THREE.Mesh
+  if (m.isMesh) {
+    const takes = stockTakes(m, root)
+    seeNum(k, takes ? 1 : 0)
+    if (takes) {
+      const pos = m.geometry.attributes.position as THREE.BufferAttribute, index = m.geometry.index
+      seeNum(k, worldMark(m) ?? NaN)
+      seeRef(k, m); seeRef(k, m.geometry); seeRef(k, pos); seeRef(k, index)
+      seeNum(k, pos.version); seeNum(k, pos.count); seeNum(k, index ? index.version : -1); seeNum(k, index ? index.count : -1)
+    }
+  }
+  const ch = q.children
+  for (let i = 0; i < ch.length; i++) seeStock(ch[i], root, k)
+}
+const inSceneOf = (o: THREE.Object3D, scene: THREE.Object3D) => { for (let q: THREE.Object3D | null = o; q; q = q.parent) if (q === scene) return true; return false }
 /** (item 208) the stock keeper's ways for a bin's bag (StockerImpl's binWays), and how long he's gone down the stair with it (the shop's seconds);
  * (item 855) where he stands before the bins (`bin`), and to stow a full bag in the cupboard under the basin: where he steps to (`stow`) and
  * the noren he bends to (`noren`) */
@@ -229,30 +274,43 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
    * points in the room past the wall's back, as they stand now (a merged mesh's box spans all of it, out to the wall's face, and a pointer's
    * unseen proxy under the piece stood 4.9 out in the shop: from boxes, his way along the stock room ran out across the kitchen, through the
    * vegetables' sacks, the freezer and the serving counter). Worked out at most once a second (its faces, a few thousand) */
-  const profileMemo = useRef<{ at: number; p: { from: number; front: Float32Array } | null }>({ at: -1e9, p: null })
+  const profileMemo = useRef<{ at: number; p: { from: number; front: Float32Array } | null; crates: THREE.Object3D | null; seen: StockSeen }>({
+    at: -1e9, p: null, crates: null, seen: { nums: [], refs: [], n: 0, r: 0, same: false } })
   const stockProfile = () => {
     const now = performance.now()
-    if (now - profileMemo.current.at < 1000) return profileMemo.current.p
-    profileMemo.current.at = now
-    profileMemo.current.p = null
+    const memo = profileMemo.current
+    if (now - memo.at < 1000) return memo.p
+    memo.at = now
     const par = g.current?.parent
-    if (!par || !store) return null
-    let crates: THREE.Object3D | null = null
-    scene.traverse((q) => { if (!crates && q.userData?.editId === 'crates') crates = q })
-    if (!crates) return null
-    const root = crates as THREE.Object3D
+    if (!par || !store) { memo.p = null; return null }
+    if (!memo.crates || !inSceneOf(memo.crates, scene)) {
+      let crates: THREE.Object3D | null = null
+      scene.traverse((q) => { if (!crates && q.userData?.editId === 'crates') crates = q })
+      memo.crates = crates
+    }
+    if (!memo.crates) { memo.p = null; return null }
+    const root = memo.crates
     const from = store.room[0], n = Math.ceil((store.room[1] - store.room[0]) / PROFILE_STEP) + 1
+    // (all it's made from as it was: the front as it was (not with the marks not kept, `?hidmat=0`: made afresh each time, as it was))
+    const k = memo.seen
+    k.n = 0; k.r = 0; k.same = true
+    seeRef(k, root); seeNum(k, worldMark(par) ?? NaN); seeNum(k, from); seeNum(k, n); seeNum(k, store.deep)
+    seeNum(k, c1.at.x); seeNum(k, c1.at.y); seeNum(k, c1.at.z); seeNum(k, c1.along.x); seeNum(k, c1.along.y); seeNum(k, c1.along.z)
+    seeNum(k, c1.lay.x); seeNum(k, c1.lay.y); seeNum(k, c1.lay.z); seeNum(k, farOf(c1))
+    seeStock(root, root, k)
+    const same = k.same && k.n === k.nums.length && k.r === k.refs.length && worldMark(par) !== null
+    k.nums.length = k.n; k.refs.length = k.r
+    if (same && memo.p) return memo.p
+    memo.p = null
     const front = new Float32Array(n).fill(Infinity)
     const inv = par.matrixWorld.clone().invert(), v = new THREE.Vector3(), m4 = new THREE.Matrix4()
-    // (drawn: it and all it's under, or drawn for it by the room's merge (worldMerge's mergeAway hides it))
-    const drawn = (m: THREE.Object3D) => { for (let q: THREE.Object3D | null = m; q && q !== root.parent; q = q.parent) if (!q.visible && !(q === m && mergedAway(m))) return false; return true }
     // (a face at a time, over every step along that it spans: a carton's front is one big face, its points only at its corners, and taken a
     // point at a time the steps between them had none, the front there unknown and his reach let go 7 cm on into it)
     const al = new Float32Array(3), be = new Float32Array(3)
     root.traverse((q) => {
       const m = q as THREE.Mesh
-      const mat = m.material as THREE.Material | undefined
-      if (!m.isMesh || !m.geometry?.attributes.position || !mat || Array.isArray(m.material) || mat.visible === false || !drawn(m)) return
+      // (drawn: it and all it's under, or drawn for it by the room's merge (worldMerge's mergeAway hides it))
+      if (!m.isMesh || !stockTakes(m, root)) return
       m4.multiplyMatrices(inv, m.matrixWorld)
       const pos = m.geometry.attributes.position, index = m.geometry.index
       const faces = Math.floor((index ? index.count : pos.count) / 3)
@@ -269,8 +327,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         for (let k = Math.max(0, Math.floor((lo - from) / PROFILE_STEP)); k <= Math.min(n - 1, Math.floor((hi - from) / PROFILE_STEP)); k++) if (near < front[k]) front[k] = near
       }
     })
-    profileMemo.current.p = { from, front }
-    return profileMemo.current.p
+    memo.p = { from, front }
+    return memo.p
   }
   /** (item 208) his ways for a bin's bag, in the bar's frame on the floor: from his place along the aisles to the first counter's gate, through
    * it into the kitchen and across to before the bins; and from them back out through the gate, along the aisle to the staff door and in
