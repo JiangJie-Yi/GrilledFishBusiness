@@ -326,6 +326,10 @@ function Block({ along: a, lay: l, y: [y0, y1], color }: { along: [number, numbe
   )
 }
 /** the cubby cut into the table's front: a header over it under the top, a plinth at its foot, a shelf over its right-hand part */
+/** (item 1085) the cubbies' opening's top, the header's foot under the table's top: the table lowered to the floor (bar.ts's GRILL_BAR_TOP and
+ * GRILL_BAR_RISE), the header thinner (0.04 under the top's slab; 0.2 it was, at -0.3), the cubbies as tall inside as they nearly were
+ * (0.54; 0.6 they were), their stock's top tier under it */
+const CUBBY_TOP = -0.14
 /** the cubby's boards, all one colour */
 const CUBBY_WOOD = '#4a3524'
 function CubbyFrame() {
@@ -333,10 +337,10 @@ function CubbyFrame() {
   const front = COOK_TABLE.lay[1] - 0.06
   return (
     <>
-      <Block along={[CUBBY.along[0], CUBBY.along[1]]} lay={[CUBBY.lay[0], front]} y={[-0.3, -TABLE_T]} color={CUBBY_WOOD} />
+      <Block along={[CUBBY.along[0], CUBBY.along[1]]} lay={[CUBBY.lay[0], front]} y={[CUBBY_TOP, -TABLE_T]} color={CUBBY_WOOD} />
       <Block along={[CUBBY.along[0], CUBBY.along[1]]} lay={[CUBBY.lay[0], front]} y={[floor, CUBBY_FLOOR_Y]} color={CUBBY_WOOD} />
       {/* (and the second, on the left: the same header, floor and a shelf the whole way across) */}
-      <Block along={[CUBBY2.along[0], CUBBY2.along[1]]} lay={[CUBBY2.lay[0], front]} y={[-0.3, -TABLE_T]} color={CUBBY_WOOD} />
+      <Block along={[CUBBY2.along[0], CUBBY2.along[1]]} lay={[CUBBY2.lay[0], front]} y={[CUBBY_TOP, -TABLE_T]} color={CUBBY_WOOD} />
       <Block along={[CUBBY2.along[0], CUBBY2.along[1]]} lay={[CUBBY2.lay[0], front]} y={[floor, CUBBY_FLOOR_Y]} color={CUBBY_WOOD} />
     </>
   )
@@ -421,7 +425,7 @@ function fromLeaf(x: number, z: number, w: number, cx: number, cz: number) {
 function CubbyDoors({ along: [a0, a1], hinge, front = COOK_TABLE.lay[1] - 0.11, back = CUBBY.lay[0], lit = false }: { along: [number, number]
   hinge: 'low' | 'high' | 'both'; front?: number; back?: number; lit?: boolean }) {
   const floor = GRILL_OFFSET.y - KITCHEN_DROP
-  const top = -0.3, bottom = floor + CUBBY.plinth
+  const top = CUBBY_TOP, bottom = floor + CUBBY.plinth
   const H = top - bottom, span = a1 - a0
   const leaves = hinge === 'both' ? [-1, 1] : [hinge === 'low' ? -1 : 1]
   const W = span / leaves.length - 0.006

@@ -27,7 +27,9 @@ import { LABEL_STYLE, LABEL_Z } from './labels'
 export const STOOL_STAND = 0.42, STOOL_OUT = 0.25, STOOL_LEAVE = 0.22
 /** (item 858) a stool's seat's top (the bar's units, as the stools stand: tests/e2e/_stool858.mjs), and how near its middle a server's tray
  * (its middle, before them) comes before it's held up over it (the seat 0.166 round, the tray 0.1, a hair), eased up over STOOL_TRAY_EASE */
-export const STOOL_TOP = 0.438, STOOL_TRAY_NEAR = 0.29, STOOL_TRAY_EASE = 0.12
+// (item 1085: lowered with the bar (bar.ts's GRILL_BAR_TOP 0.64 to 0.47): blender/stools.py's seat at 0.158, its cushion's top 0.268 as they
+// stand; 0.438 it was)
+export const STOOL_TOP = 0.268, STOOL_TRAY_NEAR = 0.29, STOOL_TRAY_EASE = 0.12
 /**
  * Where each stool's seat and each place on the waiting bench are as they've been moved by hand (edit mode): a marker hung in each, where it
  * was laid out (the owner's, 2026-11-10: a seat goes with its chair; moved, its customer sat where it had been). A customer near their own

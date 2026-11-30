@@ -482,8 +482,10 @@ function HeldRod({ held }: { held: RefObject<Held> }) {
 }
 
 /** (the lantern can be moved about the table like a dish: Roasting says where it is) */
-/** the working counters' tops (the warming counter's and the rice-ball counter's: the sink's height, blender/warmer.py's H) */
-const COUNTER_TOP = 0.236
+/** the working counters' tops (the warming counter's and the rice-ball counter's: the sink's height, blender/warmer.py's H): over the kitchen's
+ * floor, as they stand on it (item 1085: the floors brought up to the people (bar.ts's GRILL_BAR_TOP), the cooker and the soup's pot stood
+ * at 0.236 still, sunk 22 cm into the counter) */
+const COUNTER_TOP = GRILL_OFFSET.y - KITCHEN_DROP + 1.236
 /**
  * The rice the rice balls are shaped from (おひつ): a big round tub of pale sawara bound with copper hoops, heaped with
  * steaming white rice, the wooden paddle (しゃもじ) stood in it, on the warming counter (Warmer: it stood on a stand of its own), and its lid (the rice

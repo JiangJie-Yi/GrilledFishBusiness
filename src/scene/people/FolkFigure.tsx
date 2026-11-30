@@ -219,8 +219,9 @@ const BOWL_DOWN = new THREE.Vector3(0, -0.035, 0), BOWL_TIP = new THREE.Quaterni
 const follow = (dt: number, rate: number) => 1 - Math.exp(-dt * rate)
 const UP = new THREE.Vector3(0, 1, 0)
 const X_AXIS = new THREE.Vector3(1, 0, 0)
-/** where they sit on the stool, in the customers' frame (blender/stools.py: its oak seat's top, 0.29, and on the cushion, pressed down) */
-export const SEAT = 0.31
+/** where they sit on the stool, in the customers' frame (blender/stools.py: its oak seat's top, and on the cushion, pressed down). Item 1085:
+ * 0.158 the seat now, the stools lowered with the bar (0.29 it was, 0.31 here), the seat as far under the bar's top as it was */
+export const SEAT = 0.178
 /** how long getting up onto a stool's seat or down off it takes (s) (item 242) */
 const SIT_T = 0.32
 /** (their wipe's first part, the reach down to the drawer for a tissue (ms): the bar's TISSUE_REACH_MS, which scene/ can't import) */

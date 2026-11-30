@@ -346,7 +346,8 @@ def tris(parts):
 # ---- the customers' stool
 bpy.ops.wm.read_factory_settings(use_empty=True)
 M = materials()
-root, parts = stool("Stool", M)
+# (item 1085: lowered with the bar (the game's GRILL_BAR_TOP 0.64 to 0.47): its seat 0.158, its foot ring low down; 0.29 and 0.1 they were)
+root, parts = stool("Stool", M, seat_top=0.158, rings_at=(0.055,))
 if PREVIEW:
     preview_rig(0.18, 1.0)
 export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "stool.glb"), os.path.join(PROJECT, "blender", "stool.blend"), PREVIEW)
