@@ -232,8 +232,8 @@ const WC_NOREN = { m: wcNoren('m'), f: wcNoren('f') }
  */
 /** the long noren inside: down to the waist (the owner's: shorter; it hung to the knee), and the opening it hangs across */
 const WC_STALL_L = 0.9, WC_STALL_W = WC_ROOM.D - WC_ROOM.X0 - 0.06
-/** the washstand's counter top (blender/wc.py's washstand T: item 1080, lowered from 0.76 to the guests' height), for what's set on it */
-const WASH_TOP = 0.54
+/** the washstand's counter top (blender/wc.py's washstand T: item 1080, lowered from 0.76 to half a guest's height), for what's set on it */
+const WASH_TOP = 0.4
 const wcStallNoren = (who: 'm' | 'f') => {
   const H = Math.round(512 * WC_STALL_L / WC_STALL_W)
   return canvasTex(512, H, (g) => {

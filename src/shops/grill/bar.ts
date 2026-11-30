@@ -508,7 +508,8 @@ export function toiletsOf(cs: Counter[]) {
     const { D, X0, E } = WC_ROOM
     return { z, front: at(farOf(c) + 0.45), aisle: at(-aisleOf(c)),
       // (just in at the door; before the washstand, facing it; the turn toward the toilet's room; before the toilet, round the corner)
-      inside: room(0.12, 0), basin: room(D - 0.6, 0), turn: room(0.34, WC_W / 2 - 0.11), stall: room((X0 + D) / 2 - 0.02, WC_W / 2 + E * 0.13),
+      // (item 1080: a step further back from the lowered washstand, its counter at their chest now: 0.6 from its wall they stood into it)
+      inside: room(0.12, 0), basin: room(D - 0.65, 0), turn: room(0.34, WC_W / 2 - 0.11), stall: room((X0 + D) / 2 - 0.02, WC_W / 2 + E * 0.13),
       // (the way they face at the washstand: into the room, away from the door)
       basinYaw: Math.atan2(-c.lay.x, -c.lay.z) }
   }

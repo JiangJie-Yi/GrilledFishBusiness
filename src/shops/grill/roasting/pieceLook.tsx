@@ -504,7 +504,10 @@ export function seeded(key: string) {
   }
 }
 
-/** Crush a foil mesh a little differently: its own copy of the geometry, pushed in and out in random folds. */
+/** Crush a foil mesh a little differently: its own copy of the geometry, pushed in and out in random folds; each of its faces flat (item
+ * 1079, the owner's 「這甚麼?」 over two in the basket: drawn in the toon light, smooth and near white, they read as white fish or paper;
+ * faceted, each face its own band of light, they're crumpled foil), its ink line round the smooth shape (flat, its line split at every
+ * fold) */
 export function crumpleFoil(mesh: THREE.Mesh, rand: () => number) {
   const g = mesh.geometry.clone()
   const pos = g.attributes.position as THREE.BufferAttribute
@@ -518,6 +521,8 @@ export function crumpleFoil(mesh: THREE.Mesh, rand: () => number) {
     pos.setXYZ(i, v.x, v.y, v.z)
   }
   g.computeVertexNormals()
-  mesh.geometry = g
+  const flat = g.index ? g.toNonIndexed() : g.clone()
+  flat.computeVertexNormals()
+  mesh.geometry = flat
   for (const c of mesh.children) if (c instanceof THREE.Mesh && c.name.endsWith('_outline')) c.geometry = g
 }

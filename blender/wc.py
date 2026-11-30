@@ -573,10 +573,11 @@ def washstand():
     sugi = mix(sugi, (0.09, 0.055, 0.035), smooth(0.84, 1.0, lines) * 0.6)
     # (the bowl: u round it, v along its profile; where the foot, the rim and the well's floor fall on it is known once it's turned)
     # (the counter's height, all the rest (the cabinet, its doors and shelf, the bowl, the tap, the mirror, the marks) from it. Item 1080, the
-    # owner's 「廁所的洗手台做太高了」: 0.76 was a grown-up's, the bowl's well over the guests' shoulders (theirs 0.78 in the washroom, 1.39
-    # tall, their hands at 0.65 as they wash: FolkFigure's Wash pose) and their hands in the cabinet; at 0.54 the well's floor is at 0.573,
-    # the rim 0.678, their hands in the bowl under the tap, the mirror's middle at their eyes)
-    T = 0.54
+    # owner's 「廁所的洗手台做太高了」: 0.76 was a grown-up's. Measured with a guest washing (tests/e2e/_washguest1080): they're 0.873 tall in
+    # the washroom, their hands 0.214 up at rest and 0.38 to 0.41 as they wash, so even at 0.54 (the first go, worked out by the model's
+    # numbers alone) the bowl's well (0.577) was over their hands and their hands in the cabinet; at 0.40, half a guest's height, as a
+    # counter is a grown-up's, the well's floor is at 0.433 and the rim 0.538, their hands (the Wash pose a little higher, 0.51) in it)
+    T = 0.40
     prof = [(0.0, T), (0.06, T), (0.066, T + 0.005), (0.068, T + 0.014), (0.064, T + 0.018), (0.088, T + 0.026),
             (0.124, T + 0.05), (0.151, T + 0.083), (0.165, T + 0.112), (0.17, T + 0.129), (0.168, T + 0.136), (0.162, T + 0.138),
             (0.157, T + 0.133), (0.151, T + 0.115), (0.135, T + 0.084), (0.11, T + 0.058), (0.076, T + 0.042), (0.036, T + 0.035), (0.0, T + 0.033)]
@@ -651,20 +652,25 @@ def washstand():
     # (spare rolls: two stood on the floor, two on the shelf, turned on the lathe, their ends laddered shut)
     M["paper"] = pbr("WashPaper", lin("#f4f1ea"), rough=0.85)
     M["towel"] = pbr("WashTowel", lin("#8fb3cc"), rough=0.9)
-    RR, RH = 0.05, 0.1
+    # (item 1080: a little shorter, the cabinet a guest's height now: clear of its roof on the shelf)
+    RR, RH = 0.05, 0.09
     for j, (cxx, czz, yy) in enumerate(((-0.16, -0.12, PL + PT), (-0.16, -0.01, PL + PT), (-0.15, -0.14, SHELF + PT / 2), (-0.15, -0.03, SHELF + PT / 2))):
         fin(lathe_oval(f"WashRoll{j}", [(0.0, yy), (RR, yy), (RR, yy + RH), (0.0, yy + RH)], 1, 1, 12, cxx, czz), f"WashRoll{j}", M["paper"], parts)
     # (the hand dryer's and the paper towels' room (the owner's): on the shelf's other end two packs of paper towels for the dispenser, white,
     # a blue band round each; on the floor below them two standing pouches of hand-soap refill, celadon green, a white label)
     M["band"] = pbr("WashPackBand", lin("#3a6ea8"), rough=0.6)
     M["refill"] = pbr("WashRefill", lin("#7fae98"), rough=0.35)
-    for j in range(2):
+    # (as many packs as stand under its roof: one, the cabinet lowered with the counter (item 1080))
+    PACKS = max(1, sum(1 for j in range(2) if SHELF + PT / 2 + 0.073 * (j + 1) <= T - TH - PT))
+    for j in range(PACKS):
         y = SHELF + PT / 2 + 0.036 + j * 0.073
         fin(rbox(f"WashTowelPack{j}", (0.16, 0.07, 0.12), (-0.15, y, 0.1), 0.006, 1), f"WashTowelPack{j}", M["paper"], parts)
         fin(rbox(f"WashTowelBand{j}", (0.162, 0.072, 0.03), (-0.15, y, 0.1), 0.006, 1), f"WashTowelBand{j}", M["band"], parts)
+    # (as tall as stands under the shelf (item 1080: 0.13 they were, through it once the cabinet was lowered))
+    RF = min(0.13, SHELF - PT / 2 - (PL + PT) - 0.01)
     for j, z in enumerate((0.07, 0.15)):
-        fin(rbox(f"WashRefill{j}", (0.035, 0.13, 0.07), (-0.13, PL + PT + 0.065, z), 0.012, 2), f"WashRefill{j}", M["refill"], parts)
-        fin(rbox(f"WashRefillLabel{j}", (0.002, 0.05, 0.05), (-0.13 - 0.0185, PL + PT + 0.06, z), 0.0, 1), f"WashRefillLabel{j}", M["paper"], parts)
+        fin(rbox(f"WashRefill{j}", (0.035, RF, 0.07), (-0.13, PL + PT + RF / 2, z), 0.012, 2), f"WashRefill{j}", M["refill"], parts)
+        fin(rbox(f"WashRefillLabel{j}", (0.002, 0.05, 0.05), (-0.13 - 0.0185, PL + PT + RF / 2 - 0.005, z), 0.0, 1), f"WashRefillLabel{j}", M["paper"], parts)
     fin(rbox("WashPlinth", (CD - 0.05, PL, CW - 0.06), (-(CD - 0.05) / 2, PL / 2, 0), 0.0, 1), "WashPlinth", M["shadow"], parts)
     # ---- its two sliding doors, one on each of two tracks, the front one over the back's edge: a frame of hinoki and upright slats, a dark
     # panel behind them, a little notch of a pull in each outer stile
@@ -752,7 +758,9 @@ def washstand():
     bpy.context.collection.objects.link(o)
     fin(o, "WashOverflowHole", M["hole"], parts, smooth=False)
     # ---- the tap: its rose on the wall, its body out of it, the bonnet on top, the spout running on and turning down over the drain
-    HY = T + 0.33
+    # (item 1080: its spout's mouth 4.6 cm over the bowl's rim, a guest's hands in the stream under it, its handle under the mirror; 0.33 over
+    # the counter it was)
+    HY = T + 0.27
     # (the tap's round parts 16 round, its spout a tube 8 round and 3 steps to each bend (item 901: 20 to 24 round, the spout 12 round and 6
     # steps, 396 triangles for a pipe 2.3 cm thick))
     bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.026, depth=0.01, location=P(-0.005, HY, 0), rotation=(0, math.pi / 2, 0))
@@ -807,15 +815,22 @@ def washstand():
     fin(rbox("WashPumpHead", (0.024, 0.01, 0.016), (sx - 0.006, T + 0.12, sz), 0.003, 2), "WashPumpHead", M["brass"], parts)
     fin(tube("WashPumpNozzle", [(sx - 0.014, T + 0.121, sz), (sx - 0.034, T + 0.118, sz)], 0.003, caps=True, res=1, ru=2), "WashPumpNozzle", M["brass"], parts)
     # ---- the mirror over it all: round, a slim black-lacquered frame, a fine brass ring at the glass's edge
-    MY = T + 0.66
+    # (item 1080: low enough that a guest sees the top of their head in it, as a child at a grown-up's mirror, its foot just over the tap's
+    # handle; 0.66 over the counter it was. A little smaller (MR: 0.205 it was), and stood off the wall by MO on two pads, clear of the
+    # washroom's waist rail (0.9 up, 2.7 cm out from the wall: wc.tsx's WcWall) that it's over now, the pads above and below it)
+    MY, MR, MO = T + 0.53, 0.17, 0.03
     # (the frame and the glass 64 round: at 48 the frame's edge showed its corners close to; the ring between them 48 round and its tube four
     # (item 25): 64 by six it was 768 triangles, a ring 6 mm thick; at 48 it's 0.4 mm off the circle at most, between the two)
-    bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=0.205, depth=0.022, location=P(-0.011, MY, 0), rotation=(0, math.pi / 2, 0))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=MR, depth=0.022, location=P(-0.011 - MO, MY, 0), rotation=(0, math.pi / 2, 0))
     flat_ends(fin(active(), "WashMirrorFrame", M["frame"], parts))
-    bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=0.188, depth=0.004, location=P(-0.0235, MY, 0), rotation=(0, math.pi / 2, 0))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=MR - 0.017, depth=0.004, location=P(-0.0235 - MO, MY, 0), rotation=(0, math.pi / 2, 0))
     flat_ends(fin(active(), "WashMirror", M["mirror"], parts))
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.19, minor_radius=0.0032, major_segments=48, minor_segments=4, location=P(-0.024, MY, 0), rotation=(0, math.pi / 2, 0))
+    bpy.ops.mesh.primitive_torus_add(major_radius=MR - 0.015, minor_radius=0.0032, major_segments=48, minor_segments=4, location=P(-0.024 - MO, MY, 0), rotation=(0, math.pi / 2, 0))
     fin(active(), "WashMirrorRing", M["brass"], parts)
+    # (its two pads to the wall, one over the rail and one under it)
+    for k, dy in enumerate((0.11, -0.11)):
+        bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.035, depth=MO, location=P(-MO / 2, MY + dy, 0), rotation=(0, math.pi / 2, 0))
+        flat_ends(fin(active(), f"WashMirrorPad{k}", M["frame"], parts))
     # (the marks the game reads: the spout's mouth, the drain)
     marks = []
     for name, at in (("WashSpoutTip", (-0.21, HY - 0.086, 0)), ("WashBowlFloor", (-0.21, T + 0.037, 0))):

@@ -199,6 +199,8 @@ function takeoutReady(guest: unknown) {
   for (let i = 0; i < TAKEOUT.orders.length; i++) { const o = TAKEOUT.orders[i]; if (o.id === guest && o.ready) return true }
   return false
 }
+/** (item 1079) the potatoes' foil, as drawn: a cool silver grey (the model's 0.82 to 0.86 was near white in the toon light) */
+const FOIL_GREY = new THREE.Color(0.42, 0.45, 0.5)
 function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false, fire, heat, onOffFire, onEat,
   onNotice, smoke, blackSmoke, ai = false, research = false, onOrder, onAddCharcoal, onSay, chef = CHEFS[1], onGuests, space = 'closed',
   locked = false, notes = {}, crowd = 1, blessed = false, onDrink, onWalkOut, onVisit, lang = 'zh', names = {}, crew = [], bar = true,
@@ -371,10 +373,12 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         for (const c of m.children) if (c instanceof THREE.Mesh && c.name.endsWith('_outline')) biteOutline(c, bites)
         if (!eye) mat.color.offsetHSL(shade.h, shade.s, shade.l)
       } else {
-        // no two sheets of foil crumple alike: give this one its own folds, sheen and grey
+        // no two sheets of foil crumple alike: give this one its own folds, sheen and grey (item 1079, the owner's 「這甚麼?」: the toon
+        // light keeps no metal, and the model's near-white foil read as white fish in the basket; a cool silver grey (FOIL_GREY), its
+        // crinkles deeper, its folds faceted (crumpleFoil): crumpled foil)
         crumpleFoil(m, rand)
-        mat.normalScale.multiplyScalar(0.6 + rand() * 1.0)
-        mat.color.multiplyScalar(0.9 + rand() * 0.14)
+        mat.normalScale.multiplyScalar(1.6 + rand() * 0.8)
+        mat.color.copy(FOIL_GREY).multiplyScalar(0.92 + rand() * 0.14)
       }
       if (!BASE_MATERIAL.has(m)) BASE_MATERIAL.set(m, m.material)
       m.material = mat
