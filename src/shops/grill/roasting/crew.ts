@@ -8,7 +8,8 @@ import type { Role } from '@/data/staff'
 import { KITCHEN_ROUTE, ALONG, staffWayOut, TILL, GRILL_COUNTERS, GRILL_OFFSET, FIRE_SHIFT, LAY, toGrillScene, CUBBY2 } from '@/shops/grill/bar'
 import { UP } from './tuning'
 import { type Piece } from './piece'
-import { UP_AXIS } from './hearth'
+import { PIT_LIFT, UP_AXIS, ringFootR } from './hearth'
+import { surfaceY } from '@/game/kitchen/coalPile'
 import { worldMark } from '@/scene/render/hiddenMatrices'
 import { COOK_TABLE, type CrewMember, KITCHEN_YAW, fromBar, toBar, floorAt, SOUS_AT, WALK_LAY, BOARD_COOK_AT, BOARD_COOK_YAW, HEARTH_ZONES } from './kitchen'
 
@@ -91,9 +92,8 @@ export const FOOT_BOX = new THREE.Box3(), FOOT_V = new THREE.Vector3(), GRIP = n
  * head; by its foot, his hands stay at his chest, it upright over them, and its foot goes into the ash from them
  */
 const RING_TURN = new THREE.Quaternion()
-/** how far out the squared ring the skewers stand round is at a bearing (blender/grilledfish.py's ring_at: a superellipse, |x|^4 + |z|^4 the
- * same all round), against its round's */
-const ringOut = (a: number) => 1 / (Math.abs(Math.cos(a)) ** 4 + Math.abs(Math.sin(a)) ** 4) ** 0.25
+/** (scratch: a skewer's foot as it's turned round to a new place) */
+const RING_FOOT_AT = new THREE.Vector3()
 /**
  * A skewer's place on the fire turned round the fire's middle to ring place `k` (game/fireSlots' RING_AZ, the dish's own frame), kept on the
  * squared ring (out or in as the ring is there): its home, its turn and where Dish shows it
@@ -103,8 +103,19 @@ export function toRingPlace(p: Piece, k: number) {
   const theta = THREE.MathUtils.degToRad(RING_AZ[k])
   // (turning about +y by an angle moves the bearing back by it)
   RING_TURN.setFromAxisAngle(UP, phi - theta)
-  const out = ringOut(theta) / ringOut(phi)
-  const move = (v: THREE.Vector3) => { v.applyQuaternion(RING_TURN); v.x *= out; v.z *= out }
+  // (item 1090: then out or in, and up or down, till its foot (Roasting's scan kept it) is on the hearth's ring there and in its salt as
+  // deep as it was (the salt's lower toward the frame); with no foot kept, out or in by the ring's own reach at the two bearings)
+  const foot = p.node.userData.foot as THREE.Vector3 | undefined
+  const shift = new THREE.Vector3()
+  if (foot) {
+    RING_FOOT_AT.copy(foot).applyQuaternion(RING_TURN)
+    const r = Math.hypot(RING_FOOT_AT.x, RING_FOOT_AT.z) || 1, want = ringFootR(RING_FOOT_AT.x, RING_FOOT_AT.z)
+    shift.set(RING_FOOT_AT.x * (want / r - 1), 0, RING_FOOT_AT.z * (want / r - 1))
+    shift.y = surfaceY(RING_FOOT_AT.x + shift.x, RING_FOOT_AT.z + shift.z, PIT_LIFT) - surfaceY(RING_FOOT_AT.x, RING_FOOT_AT.z, PIT_LIFT)
+    foot.copy(RING_FOOT_AT).add(shift)
+  }
+  const out = foot ? 1 : ringFootR(Math.cos(theta), Math.sin(theta)) / ringFootR(Math.cos(phi), Math.sin(phi))
+  const move = (v: THREE.Vector3) => { v.applyQuaternion(RING_TURN); v.x *= out; v.z *= out; v.add(shift) }
   move(p.homeP)
   p.homeQ.premultiply(RING_TURN)
   p.homeQ0.premultiply(RING_TURN)

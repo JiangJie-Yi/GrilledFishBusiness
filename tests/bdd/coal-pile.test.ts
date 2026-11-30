@@ -145,7 +145,8 @@ feature('丟炭的力道', () => {
 feature('炭貼著鹽床，不會浮空', () => {
   scenario('鹽床的高度和模型量到的一致（中央沒有多出來的隆起）', ({ given, then }) => {
     // (the salt as the fire pit's mesh has it, measured in the scene: radius → height of its top)
-    given('模型實測的鹽床高度', (w) => { w.measured = [[0, 0.208], [0.234, 0.208], [0.468, 0.174], [0.585, 0.163], [0.819, 0.11], [1.053, 0.039]] })
+    // (item 1090: the hearth six tenths as wide, measured again: tests/e2e/_salt1090)
+    given('模型實測的鹽床高度', (w) => { w.measured = [[0, 0.224], [0.2, 0.215], [0.3, 0.205], [0.4, 0.19], [0.5, 0.171], [0.6, 0.146]] })
     then('每一處都在 1.5 公分以內', (w) => {
       for (const [r, y] of w.measured as [number, number][]) expect(Math.abs(surfaceY(r, 0) - y)).toBeLessThan(0.015)
     })
