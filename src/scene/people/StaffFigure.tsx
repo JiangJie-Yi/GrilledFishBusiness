@@ -499,6 +499,13 @@ const CREW_FEEL = new Map<string, unknown>()
 const AT_NOW = new THREE.Vector3(), HAND_OUT = new THREE.Vector3(), FAN_OFF = new THREE.Vector3(0, 0.03, 0.02)
 if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __crewFeel: CREW_FEEL })
 export const StaffFigure = memo(StaffFigureImpl)
+/** (item 804) a fading figure's mesh given its own look back (StaffFigureImpl's fade: the map's forEach, made once) */
+const putBackLook = (mat: THREE.Material | THREE.Material[], m: THREE.Mesh) => { m.material = mat }
+/** (item 804) the word of theirs that's up (STAFF_TALK's first for them), by index: a test made for it every frame for each of them before */
+function talkOf(id: string) {
+  for (let i = 0; i < STAFF_TALK.length; i++) if (STAFF_TALK[i].id === id) return STAFF_TALK[i]
+  return undefined
+}
 function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, face: faceAsked, playing = false, offDuty = false, tray = false, asleep = false }: { id: string; role: Role; look: StaffLook; moving?: boolean
   /** a face to make, whatever they're doing (the character viewer's buttons) */
   face?: CrewFace
@@ -738,15 +745,19 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       faded.current = { was, mats }
     }
     if (faded.current) {
+      // (item 804: each by its own forEach or by index, nothing made for it: every frame of a fade)
       if (fade >= 0.999) {
-        for (const [m, mat] of faded.current.was) m.material = mat
-        for (const m of inks.current) { m.userData.fade = 1; m.visible = true }
+        faded.current.was.forEach(putBackLook)
+        const ink = inks.current
+        for (let i = 0; i < ink.length; i++) { ink[i].userData.fade = 1; ink[i].visible = true }
         inks.current = []
-        for (const c of faded.current.mats) c.dispose()
+        const mats = faded.current.mats
+        for (let i = 0; i < mats.length; i++) mats[i].dispose()
         faded.current = null
       } else {
-        for (const c of faded.current.mats) c.opacity = fade
-        for (const m of inks.current) { m.userData.fade = fade; m.visible = fade > 0.04 }
+        const mats = faded.current.mats, ink = inks.current
+        for (let i = 0; i < mats.length; i++) mats[i].opacity = fade
+        for (let i = 0; i < ink.length; i++) { ink[i].userData.fade = fade; ink[i].visible = fade > 0.04 }
       }
     }
     if (cook) {
@@ -782,7 +793,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (slacking, a good while with nothing to do (data/staff's activityOf): their handheld game out before their chest, head down over it,
     // thumbs going, the face of one deep in a game; not as they walk)
     const slack = (playing || (!id.startsWith('viewer-') && walk < 0.2 && activityOf(STAFF_IDLE.get(id)) === 'slack')) && job?.sweep === undefined && !job?.broom
-    const word = STAFF_TALK.find((w) => w.id === id)
+    const word = talkOf(id)
     const tapping = seated === true && (t + seed) % 7 < 2.2
     let face: CrewFace = faceAsked ?? (now - RUSH.at < 2500 ? 'panic' : job?.prep || job?.fanNow || (cook && fanning.current) || tapping || job?.wipe !== undefined || job?.sweep !== undefined || job?.floorWipe !== undefined || slack ? 'focused'
       : job?.carry || job?.stretch || (job?.nod ?? 0) > 0.2 ? 'happy' : 'idle')
@@ -858,7 +869,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     }
     handheld.visible = slack
     if (slack) handheld.position.y = HANDHELD_AT.y + Math.sin(t * 2.2 + seed) * 0.004
-    for (const [hand, rest, sd] of [[fig.handL, REST.L, -1], [fig.handR, REST.R, 1]] as const) {
+    // (the left hand and then the right, by index: a list of the two made every frame for each of them before (item 804))
+    for (let hi = 0; hi < 2; hi++) {
+      const hand = hi === 0 ? fig.handL : fig.handR, rest = hi === 0 ? REST.L : REST.R, sd = hi === 0 ? -1 : 1
       if (!hand) continue
       // (wiping the floor: the right hand on the cloth, going round with it, the left on the knee)
       if (job?.floorWipe !== undefined) {
@@ -963,7 +976,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       // (up first, then out to it, and back the same way: in a line from their side to what's on a counter as high as their chin, the hand
       // went through the counter's front and its top's slab on its way (item 509: the third cook's at the rice, the soup, the grater))
       const k = reachK.current, up = 1 - (1 - k) ** 3, out = k ** 3
-      for (const [hand, sd] of [[fig.handL, -1], [fig.handR, 1]] as const) {
+      for (let hi = 0; hi < 2; hi++) {
+        const hand = hi === 0 ? fig.handL : fig.handR, sd = hi === 0 ? -1 : 1
         if (!hand) continue
         const to = sd > 0 ? reachAt.current.R : reachAt.current.L
         // (item 675: down into what's lower, out over it first, then down: into the sink's basin from over its top, down first, the hand went
