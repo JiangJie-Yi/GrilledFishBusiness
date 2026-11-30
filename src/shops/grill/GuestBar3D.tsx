@@ -21,7 +21,7 @@ import {
 import { QUALITY } from '@/scene/render/quality'
 import type { GuestView } from '@/game/types'
 import { guestLabel, kindOf } from '@/data/guests'
-import { FOLK_HEIGHT, FolkFigure, FolkWarm, SEAT as FOLK_SEAT, folkSpec, FOLK_HAND_REST } from '@/scene/people/FolkFigure'
+import { FOLK_HEIGHT, FolkFigure, FolkWarm, SEAT as FOLK_SEAT, BENCH_SEAT, folkSpec, FOLK_HAND_REST } from '@/scene/people/FolkFigure'
 import { delayOf, FADE_S, paceOf } from '@/game/staff/commute'
 import { makeTrip, tripStep, turnSmooth, turnToward, type Trip } from '@/shops/grill/staff/commuteWalk'
 import { StaffWords, TiredBadges } from '@/shops/grill/staff/StaffWords'
@@ -7575,7 +7575,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           <BlobShadow r={0.17 * PEOPLE_SCALE} />
           <group scale={PEOPLE_SCALE}>
             <Suspense fallback={null}>
-              <FolkFigure id={v.id} eating={false} walking={!v.sat} clock={clock} fade={benchFadeOf(v.id)} fit={FOLK_FIT} />
+              <FolkFigure id={v.id} eating={false} walking={!v.sat} clock={clock} fade={benchFadeOf(v.id)} fit={FOLK_FIT} seat={BENCH_SEAT} />
             </Suspense>
           </group>
         </group>

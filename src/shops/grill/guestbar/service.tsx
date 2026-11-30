@@ -10,6 +10,8 @@ import { HAND_MS } from '@/shops/grill/rooms/Restroom'
 import { STACK_CAP } from '@/game/service/plates'
 import { type Wares } from '@/game/service/ware'
 import { TISSUE_REACH_MS, SINK_BIN, isCan, type DrinkId, platingOf } from '@/shops/grill/bar'
+import { SEAT } from '@/scene/people/FolkFigure'
+import { PEOPLE_SCALE } from './staffPoses'
 import { BONES_GEO } from '@/shops/grill/kitchen/fishBones'
 import { STAFF_SCALE } from './staffPoses'
 
@@ -18,9 +20,11 @@ export const HER = new Set(['officeLady', 'schoolgirl', 'yukataLady', 'grandma',
 /** how often one sat waiting gets up to go to the toilet (per second), and how long they're in there */
 const WC_RATE = 1 / 240
 const WC_STAY = 6
-/** seconds from the stall's way in to sat on the toilet; and how far a customer sat on it is lowered from a stool's seat (FolkFigure's SEAT,
- * 0.31) to its seat (blender/wc.py's bowl, 0.40 up) */
-export const WC_TO_SEAT = 1.0, WC_SIT_LIFT = 0.40 - 0.31
+/** seconds from the stall's way in to sat on the toilet; and how far a customer sat on it is lifted off the floor (the bar's units) so their
+ * bottom's on its seat: blender/wc.py's WcSeat's top, 0.422, the toilet drawn at the bar's own size, less where they sit in their own frame
+ * (FolkFigure's SEAT, PEOPLE_SCALE to the bar's). Item 1085: 0.40 - 0.31 it was, the figure's units taken for the toilet's, their bottoms 5
+ * to 9 cm over the seat (tests/e2e/_wcsit1085); the stools' seat lowered since (SEAT 0.31 to 0.178), the toilet not */
+export const WC_TO_SEAT = 1.0, WC_SEAT_TOP = 0.422, WC_SIT_LIFT = WC_SEAT_TOP - SEAT * PEOPLE_SCALE
 /** how long each one's in the toilet: 4 to 6 seconds, their own (the owner's) */
 export const wcStayOf = (id: number) => WC_STAY - 2 + ((id * 7919) % 100) / 50
 /** and how long they wash their hands at the washstand after, the tap running (Restroom's HAND_MS) */

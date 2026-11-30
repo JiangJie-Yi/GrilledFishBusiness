@@ -222,6 +222,11 @@ const X_AXIS = new THREE.Vector3(1, 0, 0)
 /** where they sit on the stool, in the customers' frame (blender/stools.py: its oak seat's top, and on the cushion, pressed down). Item 1085:
  * 0.158 the seat now, the stools lowered with the bar (0.29 it was, 0.31 here), the seat as far under the bar's top as it was */
 export const SEAT = 0.178
+/** where they sit on the waiting bench (blender/bench.py's seat 0.29, its mat's top 7 mm under it: the bench drawn at their scale, its units
+ * theirs): their lowest on its mat (item 1085: the stools lowered and the bench not, its sitters sat on the stools' seat 26 cm into it (its
+ * four tiers of culms and their lashings, the owner's items 846 and 1003, haven't the room at the stools' height); at the stools' old 0.31
+ * they sat 9 cm over the mat in the world, tests/e2e/_benchsit1085) */
+export const BENCH_SEAT = 0.277
 /** how long getting up onto a stool's seat or down off it takes (s) (item 242) */
 const SIT_T = 0.32
 /** (their wipe's first part, the reach down to the drawer for a tissue (ms): the bar's TISSUE_REACH_MS, which scene/ can't import) */
@@ -658,7 +663,7 @@ function FolkWarmImpl() {
  */
 // (item 374: drawn again only when its own props change: what it does frame by frame it reads through its callbacks)
 export const FolkFigure = memo(FolkFigureImpl)
-function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = null, fade, pose, held, fit = 1, ground = false, plate, sip, drinkAt, heldShown, cup = false, bite, soup, soupAt, soupKey, fume, gear, gearScale = 1 }: {
+function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = null, fade, pose, held, fit = 1, ground = false, seat = SEAT, plate, sip, drinkAt, heldShown, cup = false, bite, soup, soupAt, soupKey, fume, gear, gearScale = 1 }: {
   id: number; eating: boolean; walking: boolean; still?: () => boolean; clock?: { current: number }; talk?: number; mood?: Mood | null
   fade?: () => number; slippers?: () => boolean; pose?: string; held?: ReactNode; fit?: number
   /** (sat eating) where their food is, in the world: their plate's middle, for the chopsticks to come down on */
@@ -685,6 +690,8 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
   /** stood on the floor, not sat on a stool's seat, when not walking (the character viewer's turntable: there's no stool there, and sat
    * at the seat's height over it they floated, the briefcase set down by them on the floor) */
   ground?: boolean
+  /** how high they sit when they're not walking, in the customers' frame: a stool's seat (SEAT), or the waiting bench's (BENCH_SEAT) */
+  seat?: number
   /** (item 623, part three) their things against the rain this frame (scene/rainGear3D's GearAt: the umbrella and its pose, the raincoat,
    * the folded coat), and how the bar's units go into the figure's (the umbrella's and the coat's sizes are the bar's) */
   gear?: () => GearAt | null
@@ -869,7 +876,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
     // the first time, where they are already)
     let sitBob = 0
     {
-      const want = walking || ground ? 0 : SEAT
+      const want = walking || ground ? 0 : seat
       if (lifted.current === null) lifted.current = want
       if ((sitMove.current ? sitMove.current.to : lifted.current) !== want) sitMove.current = { from: lifted.current, to: want, t: 0 }
       const m = sitMove.current
@@ -1198,7 +1205,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
           rain.bundle.position.copy(GEAR_V)
           rain.bundle.rotation.set(0, 0, Math.PI / 2)
         } else {
-          const lift = lifted.current ?? (ground ? 0 : SEAT)
+          const lift = lifted.current ?? (ground ? 0 : seat)
           rain.bundle.position.set(0.22 / kk, -lift / kk + 0.0225 * gearScale, 0.12 / kk)
           rain.bundle.rotation.set(0, 0.4, 0)
         }
@@ -1234,7 +1241,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
     // (by the stool while they sit: in the figure's frame, which is scaled to their size and lifted to the seat)
     if (fig.parked) {
       // (on the floor by the stool, however far up onto the seat they've got)
-      const kk = fit * spec.size, lift = lifted.current ?? (walking || ground ? 0 : SEAT)
+      const kk = fit * spec.size, lift = lifted.current ?? (walking || ground ? 0 : seat)
       if (spec.briefcase && !walking) {
         fig.parked.position.set(-0.22 / kk, -lift / kk, 0.12 / kk)
         fig.parked.rotation.y = 0.3
