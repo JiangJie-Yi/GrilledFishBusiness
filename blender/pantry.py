@@ -42,7 +42,8 @@ def P(x, y, z):
     return Vector((x, -z, y))
 
 
-FLOOR, SHELF = 0.125, 0.644      # the cupboards' floors' tops and their shelves' tops (warmer.py)
+# (the cupboards' floors' tops and their shelves' tops (warmer.py: (KICK + H - TT) / 2 + 0.011; item 1085, its H 1.236 to 0.992: 0.644 it was))
+FLOOR, SHELF = 0.125, 0.522
 CUP0 = (-0.671, 0.7815)           # the first cupboard's inside, wall to partition
 CUP1 = (0.8065, 2.2355)           # the second's
 # (the atlas's sixths: three across, two down)

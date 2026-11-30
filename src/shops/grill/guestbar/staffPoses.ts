@@ -28,12 +28,6 @@ export const STIR_HANDS_ON = { v: false }
 /** (items 461, 469) the third cook's hands at the stove or the fryer, in the world: on the pan's handle and by the pan */
 export const COOK_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3() }
 export const COOK_HANDS_ON = { v: false }
-/** (item 509) the plater's jobs at the work counter, whose top comes up to his chin: the soup stirred, the rice balls shaped, the daikon
- * grated, a dish at its station, the rice and the soup ladled into their bowls */
-export const AT_WORK_COUNTER = new Set(['stir', 'shape', 'grate', 'cookStation', 'riceBowl', 'soupBowl'])
-/** how far he's drawn back off the counter at those but the stations (whose own place, Stove's STAND_ALONG, is set back), the bar's units */
-export const PLATER_BACK = 0.03
-export const BACK_DIR = new THREE.Vector3()
 /** (item 392) the plater's hands grating daikon at the rice-ball counter's grater (the world's): the right on the daikon, up and down the
  * grater, the left holding the grater's near end */
 export const GRATE_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3() }

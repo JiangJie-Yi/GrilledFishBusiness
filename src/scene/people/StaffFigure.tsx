@@ -271,8 +271,9 @@ export const WIPE_HAND = { y: 0.623, z: 0.44 }
  * 很不OK」: it went to and fro on one line, twice, in a second) */
 export const wipeStroke = (p: number): [number, number] => [0.06 + 0.13 * Math.sin(p * Math.PI * 3 - Math.PI / 2), WIPE_HAND.z + 0.06 - 0.12 * Math.min(1, Math.max(0, p))]
 /** the hands shaping a rice ball at the rice-ball counter: out over its board (GuestBar3D holds the ball between them, from the same reach) */
-// (the counter's top is up at the chest: the board's at 0.98 of a figure's height units, a step out before them)
-export const SHAPE_HAND = { y: 0.96, z: 0.55 }
+// (the counter's top is up at the chest: the board's at 0.98 of a figure's height units, a step out before them. Item 1085: the counter
+// lowered 0.244 (bar.ts's WORK_TOP), the hands as much lower in the figure's frame (the plater 1.645 to a unit): 0.96 they were)
+export const SHAPE_HAND = { y: 0.812, z: 0.55 }
 /** a handheld game (the owner's: what one of the staff slacking has out, their thumbs at it): a dark body with its screen lit, a red grip on its
  * left and a blue one on its right, made once (its colours in its points, one draw), in the figure's frame where it's held up before the
  * chest, its screen tipped up toward the face (the owner's, 2026-11-10: it was held down at the belly, its screen to the ceiling, and they

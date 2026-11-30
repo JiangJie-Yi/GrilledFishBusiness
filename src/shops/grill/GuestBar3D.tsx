@@ -87,7 +87,7 @@ import { Register } from './guestbar/register'
 import { SOUND_AT, LAY, ALONG, SPEED, RAKE_S, SERVER_SPEED, rampedAlong, AHEAD_S, ASIDE_V, WALK_MOST, STOCKER_KEY, BOSS_KEY, BOSS_AT, SITTER_KEY } from './guestbar/walking'
 import { type WallKeep, measureWall, SERVER_HALF, BESIDE_LEAST, BESIDE_MOST, aisleSqueeze, squeezeLay, squeezePath } from './guestbar/aisle'
 import { Part } from './guestbar/part'
-import { PEOPLE_SCALE, STAFF_SCALE, BALL_GEO, BALL_NORI_GEO, STATION_POSE, SAKE_HANDS, SAKE_HANDS_ON, BOWL_HANDS, BOWL_HANDS_ON, STIR_HANDS, STIR_HANDS_ON, COOK_HANDS, COOK_HANDS_ON, AT_WORK_COUNTER, PLATER_BACK, BACK_DIR, GRATE_HANDS, GRATE_ON, BOWL_PASS, RICE_LEN, SOUP_LEN, BOWL_PUT_S, BOWL_UP_S, BOWL_SET_S, PASS_MAX, PASS_Z, TRAY_SETS, SAKE_TRAY, SAKE_TRAY_YAW } from './guestbar/staffPoses'
+import { PEOPLE_SCALE, STAFF_SCALE, BALL_GEO, BALL_NORI_GEO, STATION_POSE, SAKE_HANDS, SAKE_HANDS_ON, BOWL_HANDS, BOWL_HANDS_ON, STIR_HANDS, STIR_HANDS_ON, COOK_HANDS, COOK_HANDS_ON, GRATE_HANDS, GRATE_ON, BOWL_PASS, RICE_LEN, SOUP_LEN, BOWL_PUT_S, BOWL_UP_S, BOWL_SET_S, PASS_MAX, PASS_Z, TRAY_SETS, SAKE_TRAY, SAKE_TRAY_YAW } from './guestbar/staffPoses'
 import { OwnerWalker } from './guestbar/ownerWalker'
 import { STAFF_DOOR_AT, koiHang, FOLK_FIT } from './guestbar/decorTex'
 import { STOCKER_FIG, Stocker } from './guestbar/stocker'
@@ -1338,8 +1338,6 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     return pick!
   }
   const platerObj = useRef<THREE.Group | null>(null)
-  /** how far the plater's drawn back off the work counter just now, eased (item 509) */
-  const platerBack = useRef(0)
   const platerStack = useRef<THREE.Group>(null)
   /** the bowl of rice in the plater's hands (washing it, carrying it to the pot, and the cooked rice to the tub) */
   const platerBowl = useRef<THREE.Group>(null)
@@ -4680,10 +4678,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (down on the genkan's stone where their way crosses it, item 203)
         o.position.y += genkanY(counters, pl.pos) + stoolLift(o, pl.pos, tick(dt))
         o.rotation.y = pl.yaw
-        // (at the bowls, the grater and the board the work counter's front came to within 2 cm of his head's widest, which is just at its
-        // top's slab (item 509): drawn a little back off it while he's at them, eased there and back, his hands where the work has them)
-        platerBack.current += ((AT_WORK_COUNTER.has(pl.phase) && pl.phase !== 'cookStation' ? PLATER_BACK : 0) - platerBack.current) * Math.min(1, dt * 6)
-        if (platerBack.current > 1e-4) o.position.addScaledVector(BACK_DIR.set(Math.sin(pl.yaw), 0, Math.cos(pl.yaw)), -platerBack.current)
+        // (item 1085: no longer drawn back off the work counter at the bowls, the grater and the board (item 509: its top's slab was at his
+        // head's widest, 2 cm off it): the counter's at half his height now (bar.ts's WORK_TOP))
         // (never the idle fanning of a cook at his place: his hands are full with the work here; bent forward to it: well down to the
         // sack on the floor, over the bucket on the table and the hearth to tip the coals in or splash the water, a little over the crate and
         // the soup)
@@ -4694,9 +4690,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           : pl.phase === 'rake' ? 0.26 * bend(RAKE_S)
           : pl.phase === 'takeCoal' ? 0.18 * bend(0.6) : pl.phase === 'fillCrate' ? 0.22 * Math.sin(Math.PI * Math.max(0, Math.min(1, (pl.t - 0.2) / 0.7))) : pl.phase === 'stir' ? 0.14
           : pl.phase === 'shape' ? 0.12 : pl.phase === 'grate' ? 0.16 : pl.phase === 'pourSake' ? 0.06 : pl.phase === 'cookStation' ? 0.12 : 0
-        // (at the work counter, its top up to his chin (its slab's top at 71% of his height): bent where its top is, not at the waist
-        // (StaffFigure's LEAN_WAIST, 55%): bent at the waist his chin and glasses went forward under its top, into its slab (item 509))
-        o.userData.leanAt = AT_WORK_COUNTER.has(pl.phase) ? 0.72 : undefined
+        // (bent at the waist at the work counter as anywhere (item 1085: it was bent where the counter's top was, 72% of his height, his chin
+        // and glasses under its slab otherwise (item 509); the counter's at half his height now, under his waist: bar.ts's WORK_TOP))
         // (shaping a rice ball: both hands cupped round it before them, pressed together and turned, three presses to one (StaffFigure))
         o.userData.shape = pl.phase === 'shape' || (pl.phase === 'cookStation' && kitchenJob.current?.station === 'board') ? pl.t / SHAPE_EACH : undefined
         // (at the stove or the fryer (items 461, 469): the right hand on the pan's handle (tossing it now and then) or the basket's, the left by

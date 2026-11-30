@@ -901,6 +901,15 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
  */
 export const KITCHEN_DROP = -0.16
 /**
+ * The kitchen's work counters' tops over the floor they stand on (the warming counter and the rice-ball counter joined, blender/warmer.py's
+ * H; Decor's COUNTER_TOP and PREP_TOP, Stove's TOP from it). Item 1085, its second part (the owner's 「因為人物都偏矮，在操作時…容易爆掉…把各
+ * 桌椅尤其是桌子，調矮沒關係。合理度比較重要。」): 1.236 they were, the sink's height, up to the third cook's chin (62% of his height as he
+ * works at them, tests/e2e/_back1085), so he was drawn back off them and bent where their top was; 0.992 now, half his height, as the bar's
+ * is a server's, and as high as the serving counter beside them (blender/servecounter.py's 0.496 in the bar's units). The sink keeps its
+ * height, its step stool (item 221) under the one washing: 0.92 over their feet, 48%
+ */
+export const WORK_TOP = 0.992
+/**
  * The sunken kitchen inside the counters, in the first counter's frame (along it, and lay from its middle): from the
  * side counter's cook's face to a little past the first counter's far end, and from the first counter's cook's face
  * (the bar's base stands this far over its middle line) out to the room's front edge.
