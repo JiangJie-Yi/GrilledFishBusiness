@@ -9,6 +9,7 @@ import { KITCHEN_ROUTE, ALONG, staffWayOut, TILL, GRILL_COUNTERS, GRILL_OFFSET, 
 import { UP } from './tuning'
 import { type Piece } from './piece'
 import { UP_AXIS } from './hearth'
+import { worldMark } from '@/scene/render/hiddenMatrices'
 import { COOK_TABLE, type CrewMember, KITCHEN_YAW, fromBar, toBar, floorAt, SOUS_AT, WALK_LAY, BOARD_COOK_AT, BOARD_COOK_YAW, HEARTH_ZONES } from './kitchen'
 
 /**
@@ -183,7 +184,7 @@ export function storeSpot(store: Store, scene: THREE.Object3D, frame: THREE.Obje
     let spot = face.clone().addScaledVector(LAY, 0.95)
     for (const [d, a] of CUBBY_STANDS) {
       const q = face.clone().addScaledVector(LAY, d).addScaledVector(ALONG, a)
-      if (floorGap(q, floor) >= CUBBY_ROUND) { spot = q; break }
+      if (floorGap(q, floor.pts, floor.n) >= CUBBY_ROUND) { spot = q; break }
     }
     return { spot: spot.setY(floorAt(spot)), face }
   }
@@ -224,36 +225,165 @@ const CUBBY_ROUND = 0.21
  * frame): out of its doors' swing first, then nearer, then to either side */
 const CUBBY_STANDS: [number, number][] = [[0.95, 0], [0.85, 0], [0.75, 0], [0.68, 0], [0.75, 0.2], [0.75, -0.2], [0.68, 0.35], [0.68, -0.35]]
 /** the pieces standing on the kitchen floor round the second cook's board (the sacks, the vegetables' basket and crates): their points
- * on the floor, in `frame` (every third of their meshes' points), taken afresh as he sets off (they can be moved in edit mode) */
+ * on the floor, in `frame` (every third of their meshes' points), taken afresh as he sets off (they can be moved in edit mode): x and z
+ * by twos, the first `n` of `pts` (kept for the next time, made larger only when there are more). (item 804) Not worked out again when
+ * nothing they're made from has changed since the last time (FLOOR_SEEN): the same list */
 function floorPieces(scene: THREE.Object3D, frame: THREE.Object3D) {
   frame.updateWorldMatrix(true, false)
-  const inv = frame.matrixWorld.clone().invert(), v = new THREE.Vector3(), out: number[] = []
-  for (const id of FLOOR_PIECES) {
-    const o = byEdit(scene, id)
+  const k = FLOOR_SEEN, fm = worldMark(frame)
+  seenStart(k)
+  seeRef(k, frame); seeNum(k, fm ?? NaN)
+  for (let i = 0; i < FLOOR_PIECES.length; i++) {
+    const o = byEdit(scene, FLOOR_PIECES[i])
+    seeRef(k, o ?? null)
     if (!o) continue
     o.updateWorldMatrix(true, true)
-    o.traverse((m) => {
-      const pos = (m as THREE.Mesh).isMesh && m.visible ? (m as THREE.Mesh).geometry.attributes.position : null
-      if (!pos) return
-      for (let k = 0; k < pos.count; k += 3) {
-        v.fromBufferAttribute(pos, k).applyMatrix4(m.matrixWorld).applyMatrix4(inv)
-        out.push(v.x, v.z)
-      }
-    })
+    seeFloor(o, k)
   }
-  return out
+  if (seenEnd(k) && FLOOR.made && fm !== null) return FLOOR
+  const inv = FLOOR_INV.copy(frame.matrixWorld).invert()
+  FLOOR.n = 0
+  for (let i = 0; i < FLOOR_PIECES.length; i++) {
+    const o = byEdit(scene, FLOOR_PIECES[i])
+    if (o) floorOf(o, inv)
+  }
+  FLOOR.made = true
+  FLOOR.ver++
+  return FLOOR
 }
-const FLOOR_PIECES = new Set(['produce', 'vegbasket', 'vegcrate', 'vegcrate2'])
-/** how far a place on the floor (`frame`) is from the nearest of those points (item 804: by the squares, one root at the end: Math.hypot for
- * each of some thousands of points made garbage and a long frame each time he set off, tests/e2e/alloc.mjs) */
-function floorGap(p: THREE.Vector3, pts: number[]) {
+const FLOOR_PIECES = ['produce', 'vegbasket', 'vegcrate', 'vegcrate2']
+/**
+ * (item 804, the Origin window's list of the garbage: thousands of points pushed onto a list made each time he set off, and gone through
+ * again every time whether anything had moved or not) What a list was last worked out from, set against as it's next asked for, in the
+ * order it goes through them (`nums` and `refs`, written over as it goes; anything not the same, `same` false): each mesh's world matrix's
+ * mark (scene/render/hiddenMatrices' worldMark: made again, it's moved or what it's under has), its shape and its positions (their
+ * version). All the same, what was worked out from them is as it was
+ */
+type Seen = { nums: number[]; refs: unknown[]; n: number; r: number; same: boolean }
+const seenOf = (): Seen => ({ nums: [], refs: [], n: 0, r: 0, same: false })
+function seenStart(k: Seen) { k.n = 0; k.r = 0; k.same = true }
+function seeNum(k: Seen, v: number) {
+  if (k.n >= k.nums.length || k.nums[k.n] !== v) { k.same = false; k.nums[k.n] = v }
+  k.n++
+}
+function seeRef(k: Seen, v: unknown) {
+  if (k.r >= k.refs.length || k.refs[k.r] !== v) { k.same = false; k.refs[k.r] = v }
+  k.r++
+}
+/** whether all of it was as it was (and no more of it): what's left over from the last time let go */
+function seenEnd(k: Seen) {
+  const same = k.same && k.n === k.nums.length && k.r === k.refs.length
+  k.nums.length = k.n; k.refs.length = k.r
+  return same
+}
+/** a mesh's makings: whether it's taken (`shownOnly`: only those shown, as floorOf takes them), and for each taken its mark, shape and
+ * positions, the piece and then what's in it, in turn (the order the points are taken in) */
+function seeMeshes(m: THREE.Object3D, k: Seen, shownOnly: boolean) {
+  const pos = (m as THREE.Mesh).isMesh && (!shownOnly || m.visible) ? (m as THREE.Mesh).geometry.attributes.position : null
+  seeNum(k, pos ? 1 : 0)
+  if (pos) {
+    seeRef(k, m); seeNum(k, worldMark(m) ?? NaN); seeRef(k, (m as THREE.Mesh).geometry); seeRef(k, pos); seeNum(k, versionOf(pos)); seeNum(k, pos.count)
+  }
+  const ch = m.children
+  for (let i = 0; i < ch.length; i++) seeMeshes(ch[i], k, shownOnly)
+}
+const seeFloor = (m: THREE.Object3D, k: Seen) => seeMeshes(m, k, true)
+const FLOOR_SEEN = seenOf()
+/** each mesh's own points (every third of them) kept with its shape, taken again only when its positions aren't the ones they were taken
+ * from (another attribute, or written since: its version) */
+type OwnPoints = { pos: THREE.BufferAttribute | THREE.InterleavedBufferAttribute; ver: number; count: number; p: Float64Array }
+const OWN_POINTS = new WeakMap<THREE.BufferGeometry, OwnPoints>()
+const versionOf = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) =>
+  (a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute ? (a as THREE.InterleavedBufferAttribute).data.version : (a as THREE.BufferAttribute).version
+/** a shape's every third point (x, y, z by threes), in its own frame */
+function ownPoints(geo: THREE.BufferGeometry, pos: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) {
+  const ver = versionOf(pos), c = OWN_POINTS.get(geo)
+  if (c && c.pos === pos && c.ver === ver && c.count === pos.count) return c.p
+  const p = new Float64Array(3 * Math.ceil(pos.count / 3))
+  for (let k = 0, j = 0; k < pos.count; k += 3, j += 3) { p[j] = pos.getX(k); p[j + 1] = pos.getY(k); p[j + 2] = pos.getZ(k) }
+  OWN_POINTS.set(geo, { pos, ver, count: pos.count, p })
+  return p
+}
+/** the floor's points (x and z by twos, the first `n`), whether they've been worked out yet, and a count of the times they have */
+const FLOOR = { pts: new Float64Array(8192), n: 0, made: false, ver: 0 }
+const FLOOR_INV = new THREE.Matrix4()
+/** the room to put `more` numbers on the end of a kept list (a larger one, what's in it carried over) */
+function roomFor(list: { pts: Float64Array; n: number }, more: number) {
+  if (list.n + more <= list.pts.length) return
+  const bigger = new Float64Array(Math.max(2 * list.pts.length, list.n + more))
+  bigger.set(list.pts.subarray(0, list.n))
+  list.pts = bigger
+}
+/** a point put through a mesh's world matrix and then into the frame, by three's own applyMatrix4 (as it was, the same numbers; the
+ * engine's own, kept quick by all the scene's use of it, where a function of this file's own, used only as he sets off, was run as the
+ * engine first runs anything, every number in it made anew: more garbage than the list it was to spare, tests/e2e/alloc.mjs) */
+const FP = new THREE.Vector3()
+/** a floor piece's shown meshes' points in the frame `inv` takes them into, x and z onto FLOOR (the piece and then what's in it, in turn: the
+ * order its traverse went in) */
+function floorOf(m: THREE.Object3D, inv: THREE.Matrix4) {
+  const pos = (m as THREE.Mesh).isMesh && m.visible ? (m as THREE.Mesh).geometry.attributes.position : null
+  if (pos) {
+    const own = ownPoints((m as THREE.Mesh).geometry, pos), w = m.matrixWorld
+    roomFor(FLOOR, (own.length / 3) * 2)
+    const out = FLOOR.pts
+    let n = FLOOR.n
+    for (let j = 0; j < own.length; j += 3) {
+      FP.set(own[j], own[j + 1], own[j + 2]).applyMatrix4(w).applyMatrix4(inv)
+      out[n++] = FP.x; out[n++] = FP.z
+    }
+    FLOOR.n = n
+  }
+  const ch = m.children
+  for (let i = 0; i < ch.length; i++) floorOf(ch[i], inv)
+}
+/** how far a place on the floor (`frame`) is from the nearest of those points, the first `n` of `pts` (x and z by twos) (item 804: by the
+ * squares, one root at the end: Math.hypot for each of some thousands of points made garbage and a long frame each time he set off,
+ * tests/e2e/alloc.mjs) */
+function floorGap(p: THREE.Vector3, pts: Float64Array, n: number) {
   let d = Infinity
-  for (let i = 0; i < pts.length; i += 2) {
+  for (let i = 0; i < n; i += 2) {
     const dx = pts[i] - p.x, dz = pts[i + 1] - p.z, q = dx * dx + dz * dz
     if (q < d) d = q
   }
   return Math.sqrt(d)
 }
+/** a piece's middle on the floor kept from (its points' farthest round it, squared) and its rim's height, in the frame `inv` takes them into:
+ * all its meshes', shown or not (sackSpot's measure) */
+const ROUND = { r2: 0, top: -Infinity }
+function roundOf(m: THREE.Object3D, inv: THREE.Matrix4, cx: number, cz: number) {
+  const pos = (m as THREE.Mesh).isMesh ? (m as THREE.Mesh).geometry.attributes.position : null
+  if (pos) {
+    const own = ownPoints((m as THREE.Mesh).geometry, pos), w = m.matrixWorld
+    for (let j = 0; j < own.length; j += 3) {
+      FP.set(own[j], own[j + 1], own[j + 2]).applyMatrix4(w).applyMatrix4(inv)
+      const dx = FP.x - cx, dz = FP.z - cz, q = dx * dx + dz * dz
+      if (q > ROUND.r2) ROUND.r2 = q
+      ROUND.top = Math.max(ROUND.top, FP.y)
+    }
+  }
+  const ch = m.children
+  for (let i = 0; i < ch.length; i++) roundOf(ch[i], inv, cx, cz)
+}
+/** each piece's round and rim as last worked out, with what they were worked out from (its meshes, the frame, the middle): the same, not
+ * worked out again */
+type Round = { seen: Seen; r2: number; top: number; made: boolean }
+const ROUNDS = new WeakMap<THREE.Object3D, Round>()
+function roundKept(g: THREE.Object3D, frame: THREE.Object3D, inv: THREE.Matrix4, cx: number, cz: number) {
+  let e = ROUNDS.get(g)
+  if (!e) ROUNDS.set(g, (e = { seen: seenOf(), r2: 0, top: -Infinity, made: false }))
+  const k = e.seen, fm = worldMark(frame)
+  seenStart(k)
+  seeRef(k, frame); seeNum(k, fm ?? NaN); seeNum(k, cx); seeNum(k, cz)
+  seeMeshes(g, k, false)
+  if (seenEnd(k) && e.made && fm !== null) return e
+  ROUND.r2 = 0; ROUND.top = -Infinity
+  roundOf(g, inv, cx, cz)
+  e.r2 = ROUND.r2; e.top = ROUND.top; e.made = true
+  return e
+}
+/** (sackSpot) what's left of the floor's points once those of what he takes out of are put aside, and what it was left from (the floor's
+ * points as they were worked out that time, the middle and round put aside): the same, as it was */
+const FLOOR_KEPT = { pts: new Float64Array(8192), n: 0, ver: -1, cx: NaN, cz: NaN, r: NaN }
 /** the sack's mouth he reaches into and the way across it (Roasting's frame; set as he sets off, read by his walk while he takes it out),
  * how far apart his hands go in it, and his hands there (the world: StaffFigure's handsAt) */
 export const SACK_MOUTH = new THREE.Vector3()
@@ -308,22 +438,12 @@ const IN_SACKS = new Set(['Potato', 'SweetPotato', 'Onion'])
  */
 function sackSpot(scene: THREE.Object3D, frame: THREE.Object3D, home: THREE.Vector3, food: string) {
   frame.updateWorldMatrix(true, false)
-  const inv = frame.matrixWorld.clone().invert(), v = new THREE.Vector3()
+  const inv = frame.matrixWorld.clone().invert()
   /** a piece's middle on the floor, its round and its rim's height (this frame), from its points */
   const measure = (g: THREE.Object3D, c: THREE.Vector3) => {
-    let r2 = 0, top = -Infinity
     g.updateWorldMatrix(true, true)
-    g.traverse((m) => {
-      const pos = (m as THREE.Mesh).isMesh ? (m as THREE.Mesh).geometry.attributes.position : null
-      if (!pos) return
-      for (let k = 0; k < pos.count; k += 3) {
-        v.fromBufferAttribute(pos, k).applyMatrix4(m.matrixWorld).applyMatrix4(inv)
-        const dx = v.x - c.x, dz = v.z - c.z, q = dx * dx + dz * dz
-        if (q > r2) r2 = q
-        top = Math.max(top, v.y)
-      }
-    })
-    return { c, r: Math.sqrt(r2), top }
+    const e = roundKept(g, frame, inv, c.x, c.z)
+    return { c, r: Math.sqrt(e.r2), top: e.top }
   }
   let best: { c: THREE.Vector3; r: number; top: number; d: number } | null = null
   for (let i = 0; i < 3; i++) {
@@ -353,14 +473,23 @@ function sackSpot(scene: THREE.Object3D, frame: THREE.Object3D, home: THREE.Vect
   out.normalize()
   // (straight off it toward his place, or turned round it a little either way till he's clear of the rest beside it (its own points left
   // out: he's its round off it); none clear, the clearest)
-  const all = floorPieces(scene, frame), floor: number[] = []
-  const keep2 = (from.r + 0.02) ** 2
-  for (let i = 0; i < all.length; i += 2) {
-    const dx = all[i] - from.c.x, dz = all[i + 1] - from.c.z
-    if (dx * dx + dz * dz > keep2) floor.push(all[i], all[i + 1])
+  const all = floorPieces(scene, frame)
+  // (put aside again only when the floor's points or what's put aside isn't as it was the last time)
+  if (FLOOR_KEPT.ver !== all.ver || FLOOR_KEPT.cx !== from.c.x || FLOOR_KEPT.cz !== from.c.z || FLOOR_KEPT.r !== from.r) {
+    const keep2 = (from.r + 0.02) ** 2
+    FLOOR_KEPT.n = 0
+    roomFor(FLOOR_KEPT, all.n)
+    const pts = FLOOR_KEPT.pts
+    let n = 0
+    for (let i = 0; i < all.n; i += 2) {
+      const dx = all.pts[i] - from.c.x, dz = all.pts[i + 1] - from.c.z
+      if (dx * dx + dz * dz > keep2) { pts[n++] = all.pts[i]; pts[n++] = all.pts[i + 1] }
+    }
+    FLOOR_KEPT.n = n; FLOOR_KEPT.ver = all.ver; FLOOR_KEPT.cx = from.c.x; FLOOR_KEPT.cz = from.c.z; FLOOR_KEPT.r = from.r
   }
+  const floor = FLOOR_KEPT.pts, kept = FLOOR_KEPT.n
   const at = (a: number) => from.c.clone().addScaledVector(out.clone().applyAxisAngle(UP_AXIS, a), from.r + SACK_STAND)
-  const turns = [0, 0.26, -0.26, 0.52, -0.52, 0.79, -0.79], gaps = turns.map((a) => floorGap(at(a), floor))
+  const turns = [0, 0.26, -0.26, 0.52, -0.52, 0.79, -0.79], gaps = turns.map((a) => floorGap(at(a), floor, kept))
   const clear = gaps.findIndex((g) => g >= SACK_STAND - 0.005)
   out.applyAxisAngle(UP_AXIS, turns[clear >= 0 ? clear : gaps.indexOf(Math.max(...gaps))])
   const spot = clearOfTable(from.c.clone().addScaledVector(out, from.r + SACK_STAND), frame, scene)
