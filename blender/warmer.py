@@ -33,7 +33,9 @@ argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PREVIEW = argv[1] if len(argv) > 1 else None
 
-H, D = 1.236, 1.0        # the sink's top (1.236 in the kitchen's units), deep
+# (item 1085: 1.236 it was, the sink's top, up to the third cook's chin; 0.992 now, half his height, the serving counter's (the game's
+# bar.ts WORK_TOP); its cupboards, doors, shelves and what stands on it all from it)
+H, D = 0.992, 1.0        # the counter's top (in the kitchen's units), deep
 TT = 0.07                # the terrazzo top's thickness
 UP = 0.1                 # the upstand along the back
 KICK = 0.1               # the black kick under the cabinet, set back
@@ -421,7 +423,8 @@ def stores(inn, yf, ys, zb, zs):
     # (the soup's cupboard, under the warming well)
     l, r = inn[0]
     # (a stock pot (寸胴鍋): its body, its lid and the lid's knob, its two handles)
-    px, pz, pr, ph = l + 0.27, zc - 0.07, 0.2, 0.36
+    # (as tall as stands under the shelf with its lid and knob, 3 cm clear (item 1085: 0.36 it was, the counter lowered))
+    px, pz, pr, ph = l + 0.27, zc - 0.07, 0.2, min(0.36, round(ys - 0.022 - yf - 0.062 - 0.03, 3))
     put(lathe("pot", px, yf, pz, [(pr, 0.0), (pr, ph)], "well", segs=16, top=False))
     put(lathe("potlid", px, yf + ph, pz, [(pr + 0.012, 0.0), (pr + 0.012, 0.012), (pr * 0.55, 0.035), (0.03, 0.04)], "well", segs=16))
     put(lathe("potknob", px, yf + ph + 0.04, pz, [(0.022, 0.0), (0.026, 0.022)], "s_black", segs=8))

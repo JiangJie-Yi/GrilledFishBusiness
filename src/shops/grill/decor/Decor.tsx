@@ -20,7 +20,7 @@ import { glowLeave, glowOnly } from '@/scene/interact/hoverGlow'
 import { brushText, signTexture } from '@/scene/props/signFont'
 import { DISHES } from '@/data/menu'
 import { storageOf } from '@/data/storage'
-import { GRATING, ONIGIRI_TRAY, OWNER_GRILL, RICE, SOUP, SAKE, SAKE_TASTED, tasteSake, ALONG, askPantry, shutPantry, COOK_NOTCH, FIRE_SHIFT, GRILL_OFFSET, KITCHEN_DROP, LAY, handOver, nameOver, SUPPLIES, anyInStock, batchOf, DRINK_BACK, GRILL_SCALE } from '@/shops/grill/bar'
+import { GRATING, ONIGIRI_TRAY, OWNER_GRILL, RICE, SOUP, SAKE, SAKE_TASTED, tasteSake, ALONG, askPantry, shutPantry, COOK_NOTCH, FIRE_SHIFT, GRILL_OFFSET, KITCHEN_DROP, LAY, WORK_TOP, handOver, nameOver, SUPPLIES, anyInStock, batchOf, DRINK_BACK, GRILL_SCALE } from '@/shops/grill/bar'
 import { PADDLE_SCALE, usePaddleModel } from '@/shops/grill/kitchen/SideBowls'
 import { ironSkewer } from '@/shops/grill/kitchen/skewerShape'
 import { FREEZER_DEFAULT, FREEZER_MAX, FREEZER_MIN, driftTemp, stepTemp } from '@/game/stock/freezer'
@@ -482,10 +482,10 @@ function HeldRod({ held }: { held: RefObject<Held> }) {
 }
 
 /** (the lantern can be moved about the table like a dish: Roasting says where it is) */
-/** the working counters' tops (the warming counter's and the rice-ball counter's: the sink's height, blender/warmer.py's H): over the kitchen's
- * floor, as they stand on it (item 1085: the floors brought up to the people (bar.ts's GRILL_BAR_TOP), the cooker and the soup's pot stood
- * at 0.236 still, sunk 22 cm into the counter) */
-const COUNTER_TOP = GRILL_OFFSET.y - KITCHEN_DROP + 1.236
+/** the working counters' tops (the warming counter's and the rice-ball counter's, blender/warmer.py's H: bar.ts's WORK_TOP): over the
+ * kitchen's floor, as they stand on it (item 1085: the floors brought up to the people (bar.ts's GRILL_BAR_TOP), the cooker and the soup's
+ * pot stood at 0.236 still, sunk 22 cm into the counter; then the counters lowered, 1.236 to 0.992 over the floor) */
+const COUNTER_TOP = GRILL_OFFSET.y - KITCHEN_DROP + WORK_TOP
 /**
  * The rice the rice balls are shaped from (おひつ): a big round tub of pale sawara bound with copper hoops, heaped with
  * steaming white rice, the wooden paddle (しゃもじ) stood in it, on the warming counter (Warmer: it stood on a stand of its own), and its lid (the rice
@@ -1548,7 +1548,7 @@ function Warmer() {
         }}
         onPointerOut={() => { if (hovered.current >= 0) glowLeave(model.doors[hovered.current]); hovered.current = -1; document.body.style.cursor = '' }} />
       {/* (the warming well's knob, its dial and pilot lamp under the top's front: clicked, its heat turned on round (the owner's)) */}
-      <mesh position={[0, 1.091, 0.49]} visible={false}
+      <mesh position={[0, WORK_TOP - 0.145, 0.49]} visible={false}
         onClick={(e) => { e.stopPropagation(); if (getEdit().on) return; SOUP.heat = nextHeat(SOUP.heat); setTip({ title: '加熱座旋鈕', hint: heatSays() }) }}
         onPointerOver={(e) => { e.stopPropagation(); document.body.style.cursor = 'pointer'; setTip({ title: '加熱座旋鈕', hint: heatSays() }) }}
         onPointerOut={() => { document.body.style.cursor = ''; setTip(null) }}>
@@ -1582,7 +1582,7 @@ useGLTF.preload(PREP_URL)
 // cabinet); it stood back in the kitchen at along 5.19, lay 3.4)
 /** the board's middle along the counter and the counter's top, in its own frame (blender/warmer.py's BOARD_X, H + the board; right of the
  * fryer since item 494, the rice balls' things in half the room they had) */
-const PREP_BOARD_X = 0.47, PREP_TOP = 1.236 + 0.035
+const PREP_BOARD_X = 0.47, PREP_TOP = WORK_TOP + 0.035
 /** (item 392) the garnishes' grater along the rice-ball counter (blender/warmer.py's GX): at its right end since item 494 (between the
  * cooker and the hand-water bowl it was, where the fryer stands now) */
 const PREP_GRATER_X = 1.15
