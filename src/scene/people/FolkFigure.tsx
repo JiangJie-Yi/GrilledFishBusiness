@@ -1064,7 +1064,9 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
       // (washing their hands at a basin: both out in front, rubbing round each other under the tap)
       if (pose === 'Wash') {
         const r = Math.sin(t * 11 + id) * 0.025, q = Math.cos(t * 11 + id) * 0.015
-        lp.set(-0.045 + r, 0.5 + q, 0.4); rp.set(0.045 - r, 0.5 - q, 0.4)
+        // (item 1080: up and out into the washstand's bowl, lowered to their height, a step further from it: 0.5 up and 0.4 out they were,
+        // in the cabinet under its counter)
+        lp.set(-0.045 + r, 0.62 + q, 0.55); rp.set(0.045 - r, 0.62 - q, 0.55)
         lr = rr = -1.25
       }
       // (done eating: first the right hand down under the bar's edge to their drawer for a tissue, the head bowed to it (item 269: the drawer
