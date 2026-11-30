@@ -53,7 +53,7 @@ export const WALL_COURSE = 0.14
 /** no stone shorter along its course than this (a sliver), save the whole of a face too short for more */
 export const WALL_SHORTEST = 0.1
 /** how close a head joint may come to one in the course over it */
-export const WALL_STAGGER = 0.06
+export const WALL_STAGGER = 0.045
 
 function chances(seed: number) {
   let s = seed >>> 0
@@ -193,16 +193,23 @@ export function layWall(f: WallFace, corners: readonly WallCorner[], height: num
         if (!clear(next)) {
           // (moved to the nearest place clear of them, half a centimetre at a time, neither stone either side of it a sliver nor this one
           // longer by more than 25 cm; failing that, the clearest)
+          // (item 1077: with the stones bigger the window could hold no place clear of them: then the whole of the span left)
           let best = NaN, near = Infinity, clearest = next, most = -1
-          for (let x = s + WALL_SHORTEST; x <= Math.min(b - WALL_SHORTEST, next + 0.35) + 1e-9; x += 0.005) {
-            const m = avoid.reduce((lo, q) => Math.min(lo, Math.abs(q - x)), Infinity)
-            if (m >= WALL_STAGGER && Math.abs(x - next) < near) { near = Math.abs(x - next); best = x }
-            if (m > most) { most = m; clearest = x }
+          for (const hi of [Math.min(b - WALL_SHORTEST, next + 0.35), b - WALL_SHORTEST]) {
+            for (let x = s + WALL_SHORTEST; x <= hi + 1e-9; x += 0.005) {
+              const m = avoid.reduce((lo, q) => Math.min(lo, Math.abs(q - x)), Infinity)
+              if (m >= WALL_STAGGER && Math.abs(x - next) < near) { near = Math.abs(x - next); best = x }
+              if (m > most) { most = m; clearest = x }
+            }
+            if (!Number.isNaN(best)) break
           }
           next = Number.isNaN(best) ? clearest : best
         }
         const prevBot = js.length ? js[js.length - 1].bot : a
-        const slant = Math.max(prevBot + 0.04 - next, Math.min(b - 0.04 - next, (rnd() - 0.5) * 0.044))
+        let slant = Math.max(prevBot + 0.04 - next, Math.min(b - 0.04 - next, (rnd() - 0.5) * 0.044))
+        // (item 1077: its foot kept off the next course's corner stones' ends as its head was placed (avoid): with the stones bigger, its
+        // slant took a foot within 4.5 cm of one; upright then, where it was placed clear)
+        if (k < n - 1 && prevBot + 0.04 <= next && cornerEnds(k + 1).some((c) => Math.abs(next + slant - c) < WALL_STAGGER)) slant = 0
         js.push({ top: next, bot: next + slant })
         s = next
       }
