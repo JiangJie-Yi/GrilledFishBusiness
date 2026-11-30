@@ -22,7 +22,9 @@ import * as THREE from 'three'
 import { glowOnly } from '@/scene/interact/hoverGlow'
 import { canCookByHand, modeOf, showsProgress } from '@/game/kitchen/mode'
 import { FLOWS, hourGap, wantOf, type FlowKind } from '@/game/guests/flow'
-import { businessDay, flowFor, showerGap, weatherOf } from '@/game/world/weather'
+import { businessDay, flowFor, rainAt, showerGap, weatherOf } from '@/game/world/weather'
+import { CROWD_ALL, crowdCap, crowdMask, mayComeIn, type CrowdIn } from '@/game/guests/crowdCap'
+import { setCrowdNow } from '@/ui/kit/crowdStore'
 import { bedStick, COAL_MAX, COAL_PER_ADD, crumble, glowingFor, roomFor, type Lay, throwForce } from '@/game/kitchen/coalPile'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { GAME_SPEED, tick } from '@/scene/kit/speed'
@@ -68,7 +70,7 @@ import { offsetOf, positionOf, settleOffset, useEditSel } from './edit'
 import { figureCursorOn, setTip } from '@/scene/interact/hoverTip'
 import { EditBlock } from '@/shops/grill/editor/Movable'
 import { plateFor, type PlateKind } from '@/game/service/plateSize'
-import { CREW_LOAD, GAZE, SHOP, STAFF_SAY, LATE, LAST_CALL, RATING_FLOW, STAFF_TALK, MUSIC } from '@/game/world/shopState'
+import { CREW_LOAD, GAZE, SHOP, STAFF_SAY, LATE, LAST_CALL, RATING_FLOW, STAFF_TALK, MUSIC, CROWD } from '@/game/world/shopState'
 import { loadOf } from '@/game/staff/crewMood'
 import { FED, ON_ITS_WAY, IN_HAND, EAT_PHASE, PLATE_FACES, SAY_SEATED, BOWLS, RICE_SEATS, SIDE_SALE, FIRE_TEND, SKEWERS, SEAT_MOVE, CHOPS_USED, CHOPS_OFF, SEAT_LEFT, SEATS_UNCLEARED, GRIPES, gripe, meterWater, SUPPLIES, SICK, PLATING, READY_SLOTS, PLATES_OUT, PLATER_OUT, HELPER_OUT, OWNER_GRILL, FETCHER, SEAT_STICKS, SEAT_BONES, WHOLE_FISH, ALONG, drinkFor, POINTER_HINT, PLATES_SET, SEATS_TAKEN, SERVICE, PANTRY, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, COOK_NOTCH, SOUS_NOTCH, seatTurn } from './bar'
 import { freshFactor, sickChance } from '@/game/stock/freshness'
@@ -189,6 +191,8 @@ function pieceByKey(all: readonly Piece[], key: string) {
   for (let i = 0; i < all.length; i++) if (all[i].key === key) return all[i]
   return undefined
 }
+/** (item 1084) what the crowd's cap is asked with, one kept and filled in each time (asked as often as the customers are run) */
+const CROWD_IN: CrowdIn = { stars: null, streak: 0, blessed: false, music: false, crewFull: false, menu: 0, minute: 0, rain: false, flow: 'steady' }
 /** whether a customer's takeaway order is ready (a test made for each piece every frame before: TAKEOUT.orders.some) */
 function takeoutReady(guest: unknown) {
   for (let i = 0; i < TAKEOUT.orders.length; i++) { const o = TAKEOUT.orders[i]; if (o.id === guest && o.ready) return true }
@@ -2165,9 +2169,21 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         report()
       }
     }
+    // (item 1084, the owner's 「客人如要爆滿需要各種增益Buff條件達成才會有可能」: how many may be in at once, from what's going for the shop just
+    // now (game/guests/crowdCap): six tenths of the stools with nothing, more for each buff, the bar full only with five or six of them; those
+    // in already (sat, waiting on the bench) never sent away, takeaways (below) not counted. What it comes to handed to the HUD's chip)
+    const crowdMinute = getClock().minute, crowdSky = weatherOf(businessDay(getClock().day, crowdMinute))
+    CROWD_IN.stars = CROWD.stars; CROWD_IN.streak = CROWD.streak; CROWD_IN.blessed = blessed; CROWD_IN.music = MUSIC.on; CROWD_IN.crewFull = CROWD.crewFull
+    CROWD_IN.menu = CROWD.menu; CROWD_IN.minute = crowdMinute; CROWD_IN.rain = crowdSky.sky === 'rain' || rainAt(crowdSky, crowdMinute) > 0; CROWD_IN.flow = flow.current
+    const crowdOn = CROWD.all ? CROWD_ALL : crowdMask(CROWD_IN), crowdMost = crowdCap(MAX_SEATED, bar ? BENCH_SEATS : 0, crowdOn), crowdIn = seated.length + (bar ? BENCH.ids.length : 0)
+    setCrowdNow(crowdIn, crowdMost, crowdOn, MAX_SEATED)
     // (no one more sat down in the last half hour before closing (game/hours' lastCall): takeaways only then, below)
     // (every stool taken, still one comes in if there's room on the bench to wait)
-    if (onOrder && !SHOP.closing && !LAST_CALL.on && comesIn(mood) && (seated.length < MAX_SEATED || (bar && BENCH.ids.length < BENCH_SEATS)) && guestClock.current > (7 + Math.random() * 6) * crowd * fl.gap(dayK) * hourGap(getClock().minute) * showerGap(weatherOf(businessDay(getClock().day, getClock().minute)), getClock().minute) / RATING_FLOW.more) {
+    const crowdArrive = onOrder && !SHOP.closing && !LAST_CALL.on && comesIn(mood) && (seated.length < MAX_SEATED || (bar && BENCH.ids.length < BENCH_SEATS)) && guestClock.current > (7 + Math.random() * 6) * crowd * fl.gap(dayK) * hourGap(getClock().minute) * showerGap(weatherOf(businessDay(getClock().day, getClock().minute)), getClock().minute) / RATING_FLOW.more
+    // (one at the door: in if the crowd's cap lets them, a roll of their own for the place it may reach (crowdCap's mayComeIn); else they
+    // look in and go on, the next one's gap counted from now)
+    if (crowdArrive && !mayComeIn(crowdIn, crowdMost, Math.random())) guestClock.current = 0
+    else if (crowdArrive) {
       guestClock.current = 0
       // (someone still getting up counts as there: the stool's not free till they've gone and their plate's cleared)
       const used = new Set(guests.current.filter((g) => g.state === 'waiting' || g.state === 'eating' || !g.cleared).map((g) => g.seat))

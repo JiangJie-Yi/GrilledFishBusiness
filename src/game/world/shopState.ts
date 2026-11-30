@@ -99,6 +99,11 @@ export const CREW_BONDS = keep(import.meta.hot, 'CREW_BONDS', new Map<string, nu
 /** what the shop's name brings in today (game/reputation's flowOf, taken as the day's business opens: App): how many more customers come
  * (the gap between them divided by it), how patient they are */
 export const RATING_FLOW = keep(import.meta.hot, 'RATING_FLOW', { more: 1, patience: 1 })
+/** (item 1084) what the crowd's cap (game/guests/crowdCap) is worked out from that the shop as a whole knows, kept in step by App: the shop's
+ * stars and the days running its target was met, as the day's business opened; every job with someone on today; the dishes on the menu */
+export const CROWD = keep(import.meta.hot, 'CROWD', { stars: null as number | null, streak: 0, crewFull: false, menu: 0,
+  /** (the checks' busy evening, tests/e2e/shop.mjs's rush: every buff on, the shop full as before the cap) */
+  all: false })
 /** how long (the game's seconds) each of the staff has had nothing to do just now (none: at something), kept by whoever draws them at work
  * (GuestBar3D's servers, stock keeper and plater; Roasting's second cook; App's cashier): App tires them by it (data/staff's activityOf) */
 export const STAFF_IDLE = keep(import.meta.hot, 'STAFF_IDLE', new Map<string, number>())

@@ -38,7 +38,7 @@ import type { StockTab } from '@/shops/grill/stock/StockPanel'
 import { getLights, setLightSwitch } from '@/scene/render/lightsStore'
 import { lanternsLit } from '@/game/world/roomLights'
 import { FramePacer, holdPacer, usePacedDpr } from '@/scene/render/FramePacer'
-import { ATMOS, COMPANION, CREW_BONDS, CREW_ROLES, dutyDay, moodFor, URGED, idleTick, LAST_CALL, LATE, LODGERS, ON_DUTY, RATING_FLOW, SHOP, STAFF_BOND, STAFF_IDLE, SPEAKERS, STAFF_SAY, STAFF_SKILLS, STAFF_TALK, STAFF_TIRED } from '@/game/world/shopState'
+import { ATMOS, COMPANION, CREW_BONDS, CREW_ROLES, CROWD, dutyDay, moodFor, URGED, idleTick, LAST_CALL, LATE, LODGERS, ON_DUTY, RATING_FLOW, SHOP, STAFF_BOND, STAFF_IDLE, SPEAKERS, STAFF_SAY, STAFF_SKILLS, STAFF_TALK, STAFF_TIRED } from '@/game/world/shopState'
 import { commuteOf, delayOf, lineOf, talkersOf } from '@/game/staff/commute'
 import { CLOSE_DORM, CLOSE_HOME, LAST_ORDER, OPEN_DORM, OPEN_HOME } from '@/data/commuteLines'
 import { GAME_SPEED, paused } from '@/scene/kit/speed'
@@ -120,6 +120,8 @@ import { addDay, daySummary, soldBetween, type DayRecord, type DaySummary as Day
 import { NO_SCENE } from '@/scene/render/Later'
 import { Prewarm } from '@/scene/render/Prewarm'
 import { DISHES, type Dish as DishInfo } from '@/data/menu'
+import { CREW_JOBS } from '@/game/guests/crowdCap'
+import { CrowdChip } from '@/ui/hud/CrowdChip'
 import { VIEW_SPOTS, viewKey, viewName, type ViewId } from '@/data/views'
 import { ViewToast } from '@/ui/hud/ViewToast'
 import { tl } from '@/data/i18n'
@@ -478,6 +480,9 @@ export default function App() {
     // customers come in that much more often today)
     const streak = goalStreak(dayLogNow.current), bonus = goalBonus(streak)
     RATING_FLOW.more *= 1 + bonus
+    // (and for the crowd's cap (game/guests/crowdCap, item 1084): the stars and the target's run of days as the day's business opens)
+    CROWD.stars = shopRatingRef.current.stars
+    CROWD.streak = streak
     SHOP.counted = true
     // (the day's shift on (game/shifts): each one's run of days counted, those off resting it all)
     {
@@ -1137,6 +1142,15 @@ export default function App() {
   // (each shop's menu kept in its sections' order (item 470), a saved one put in it as it's loaded)
   // (and one of each dish: a menu saved with the same dish twice, its seasonings in another order (miso and soy, soy and miso), keeps the first)
   const [menuBy, setMenuBy] = useState<Record<string, Entry[]>>(() => Object.fromEntries(Object.entries(SAVED?.menuBy ?? {}).map(([k, v]) => [k, entriesBySection(oneOfEach(v))])))
+  // (item 1084) what the crowd's cap is worked out from, kept in step (game/world/shopState's CROWD): someone on today in every job, the dishes
+  // on the menu
+  useEffect(() => {
+    const id = DISHES[0]?.id
+    if (!id) return
+    const day = dutyDay(ai), on = (CANDIDATES[id] ?? []).filter((w) => hired[id]?.[w.id] && onShift(hired[id][w.id].shift, day))
+    CROWD.crewFull = CREW_JOBS.every((r) => on.some((w) => w.role === r))
+    CROWD.menu = menuBy[id]?.length ?? 0
+  }, [hired, ai, menuBy])
   const menuByRef = useRef(menuBy)
   menuByRef.current = menuBy
   // (the boards over the way in say what's on the menu as it stands (item 300))
@@ -3302,6 +3316,8 @@ export default function App() {
         <DayGoal lang={lang} goal={dayStart.current.goal} takings={Math.max(0, ledger.revenue - dayStart.current.ledger.revenue)} day={dayStart.current.day}
           streak={dayStart.current.streak} bonus={dayStart.current.bonus} onReached={onGoal} />
       )}
+      {/* (how many customers the shop takes in at once and what brings more, under the day's target (ui/hud/CrowdChip, item 1084)) */}
+      {ai && !editOn && dayStart.current && !daySum && <CrowdChip lang={lang} />}
       {/* (upstairs: the way down to the shop (item 325)) */}
       {view === 'upstairs' && !editOn && (
         <button type="button" className="dorm-down" onClick={() => goView('down')}>

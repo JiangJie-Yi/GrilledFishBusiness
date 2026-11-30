@@ -70,13 +70,15 @@ export async function openShop(page, { hire = true, x2 = false, at = 17 * 60 } =
 }
 
 /** a busy evening: the rating's pull on the crowd up (`more`), every flow's gap between customers `gap` of what it was; kept so every 2 s */
-export async function rush(page, { more = 2.3, gap = 0.6 } = {}) {
-  await page.evaluate(async ([more, gap]) => {
+export async function rush(page, { more = 2.3, gap = 0.6, full = true } = {}) {
+  await page.evaluate(async ([more, gap, full]) => {
     const names = performance.getEntriesByType('resource').map((e) => e.name)
     const sh = await import(names.find((n) => /\/game\/(?:\w+\/)?shopState\.ts/.test(n)))
     const fl = await import(names.find((n) => /\/game\/(?:\w+\/)?flow\.ts/.test(n)))
-    const on = () => { sh.RATING_FLOW.more = more; for (const k of Object.keys(fl.FLOWS)) fl.FLOWS[k].gap = () => gap }
+    // (item 1084: and every buff of the crowd's cap on (game/guests/crowdCap), the shop full as a busy evening was before it; `full: false`
+    // leaves the cap as the shop's own buffs have it)
+    const on = () => { sh.RATING_FLOW.more = more; if (sh.CROWD && full) sh.CROWD.all = true; for (const k of Object.keys(fl.FLOWS)) fl.FLOWS[k].gap = () => gap }
     on()
     setInterval(on, 2000)
-  }, [more, gap])
+  }, [more, gap, full])
 }
