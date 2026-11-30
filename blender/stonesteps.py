@@ -289,6 +289,9 @@ HIGH = {}
 # what moss does to a stone's colour where it creeps onto it (item 626: the cushions gone, the moss is this colour alone: deeper, a moss's
 # green and not a stain's, 0.55, 0.76, 0.36 it was)
 GREEN = (0.42, 0.66, 0.24)
+# (item 1078, the owner's 「門口的石階也得同步上」 after 1077's 「很像下過雨受潮的感覺」: the steps dry as the plinth now, their moss a quarter of
+# what it was everywhere it is (Mossy.at), the pebble-wash's cement greened a fifth as much, the footing's foot hardly darker)
+MOSS_AMOUNT = 0.25
 MOSS_TINT = (0.38, 0.66, 0.2)  # ...and to the pebble-wash's (item 626: deeper, as the stones'; 0.46, 0.70, 0.26 it was)
 
 # (the genkan floor's own granite (blender/genkanfloor.py's, the same recipe), for the stones)
@@ -308,7 +311,7 @@ M2_ = 512
 yy_, xx_ = np.mgrid[0:M2_, 0:M2_].astype(np.float32)
 cem = mix((0.27, 0.26, 0.24), (0.33, 0.32, 0.30), fbm(M2_, 8, 8, 4))
 mossy = smooth(0.5, 0.72, fbm(M2_, 4, 4, 4)) * (0.6 + 0.4 * fbm(M2_, 30, 30, 3))
-cem = mix(cem, (0.17, 0.24, 0.08), mossy * 0.75)
+cem = mix(cem, (0.17, 0.24, 0.08), mossy * 0.15)
 peb_ = cem.copy()
 ph_ = np.zeros((M2_, M2_), np.float32)
 for _ in range(1500):
@@ -461,7 +464,7 @@ class Mossy:
         m = max(m, 0.3 * min(1.0, max(0.0, (abs(x) - (self.W / 2 - 0.1)) / 0.1)))
         # (and in clumps, as moss grows: thicker here, thinner there along a joint or a foot, never an even band)
         clump = 0.72 + 0.28 * math.sin(x * 29.0 + math.sin(z * 17.0) * 2.1) * math.cos(z * 23.0 + y * 11.0 + math.sin(x * 13.0))
-        return m * clump
+        return m * clump * MOSS_AMOUNT
 
 
 def stone(bm, L, poly, face, crown, tint, moss, rnd=S_ROUND, rings=S_RINGS, dome=S_DOME, thick=SK, shade=None, low=None):
@@ -782,7 +785,8 @@ STEP_TINTS = [(1.0, 1.0, 1.0), (1.0, 0.97, 0.92), (0.93, 0.95, 0.98), (0.96, 0.9
 # than the steps' (each one apart from the one laid before it): greys a shade and two deeper, a hair warmer and cooler (their hue as faint
 # as the steps': the exporter takes them linear, and (1, 0.95, 0.88) came out a brick's orange); the night's light shows them apart, where
 # the pale four all read as one grey and the courses as a brick wall's)
-WALL_TINTS = [(1.0, 1.0, 1.0), (0.99, 0.975, 0.95), (0.94, 0.955, 0.98), (0.90, 0.895, 0.89), (0.83, 0.83, 0.835), (0.96, 0.96, 0.955)]
+# (item 1078: as the plinth's tones now (guestbar/castleWall's TONES, item 1077): none deeper than 0.92, the damp's 0.83 and 0.90 gone)
+WALL_TINTS = [(1.0, 1.0, 1.0), (1.0, 0.985, 0.96), (0.96, 0.97, 0.99), (0.95, 0.945, 0.94), (0.92, 0.92, 0.925), (0.98, 0.98, 0.975)]
 _last_wall = [None]
 
 
@@ -985,7 +989,7 @@ def build_foot():
     # doesn't: it reads as the ground's at night)
     def damp(x, y, z):
         t = min(1.0, max(0.0, (y - gnd) / 0.12))
-        return 0.8 + 0.2 * t * t * (3 - 2 * t)
+        return 0.95 + 0.05 * t * t * (3 - 2 * t)
     # (item 627, the owner's 「石梯側面太方正，應該會有些斜面，可參考旁邊其它石階」 with two of the upper course's joints drawn slanting: each
     # upright joint a little off upright, this way or that (the upper course's more, 2 to 5 cm over its height; the lower's 1 to 3.5), so
     # its stones are cut stones of a wall, not a grid of boxes; the face's two ends upright; each stone's edges rounded off as ever)
