@@ -384,7 +384,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           .applyQuaternion(m.quaternion.clone().invert()).normalize()
         // (and the way up, there: which of its ends is down in the hearth)
         const upIn = new THREE.Vector3(0, 1, 0).applyQuaternion(p.homeQ0.clone().invert()).divide(sc).applyQuaternion(m.quaternion.clone().invert()).normalize()
-        const rod = standardStick(m.geometry, sc, m.quaternion, outward, upIn, ROD_LEN.get(p.id) ?? ROD_LEN.set(p.id, rodReach(m, p.node, upIn, sc)).get(p.id)!)
+        const rod = standardStick(m.geometry, sc, m.quaternion, outward, upIn, ROD_LEN.get(p.key) ?? ROD_LEN.set(p.key, rodReach(m, p.node, upIn, sc)).get(p.key)!)
         m.geometry = rod.geo
         for (const c of m.children) if (c instanceof THREE.Mesh && c.name.endsWith('_outline')) c.geometry = rod.geo
         p.stickMid = rod.mid.clone().applyQuaternion(m.quaternion).add(m.position)

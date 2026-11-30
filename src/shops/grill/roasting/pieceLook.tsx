@@ -382,7 +382,8 @@ export function inkOneLine(p: Piece) {
  * (item 620: 1.4 was too short for a whole fish run through its length, a mackerel's or an aji's: the rod's loop came out of its middle) */
 const STICK_LEN = 2.0
 /** the shortest, and how far past the food's top a rod goes (its loop clear of the food) */
-const STICK_MIN = 0.7, STICK_OVER = 0.16
+// (item 1086, the owner's 「還是會有這狀況」: its loop 10 over its food, 16 before)
+const STICK_MIN = 0.7, STICK_OVER = 0.1
 const STICK_W = 0.0095
 const STICK_T = 0.0045
 const STICK_POINT = 0.14
@@ -423,15 +424,19 @@ export function rodReach(rod: THREE.Mesh, piece: THREE.Object3D, upIn: THREE.Vec
     const p = m.geometry.attributes.position as THREE.BufferAttribute, rm = toPiece(m)
     for (let i = 0; i < p.count; i += 3) reach = Math.max(reach, v.fromBufferAttribute(p, i).applyMatrix4(rm).sub(lo!).dot(dir))
   })
-  // (every copy of a dish the same rod (the owner's: no rods one long, one short): as long as the largest a copy of it is drawn (Dish
+  // (item 1086, the owner's 「還是會有這狀況」 over rods standing far up over their food: each piece's rod worked out for that piece (Roasting
+  // keeps it by the piece, not the dish), as long as its own food needs and COPY_SLACK more; it was every copy of a dish the same rod, as
+  // long as the largest copy of it is drawn (1.35 times), the rest of them with a third of their food's length of bare iron over them.
+  // Before that (the owner's: no rods one long, one short): as long as the largest a copy of it is drawn (Dish
   // draws them up to 1.22 times their size, 1.12 again in height) needs. Its reach brought to the world by the size the piece is shown at
   // along the rod (`size`, its home's) and its parent's: item 620, the piece's own size was left out, and a dish drawn at 0.76 had its loop
   // twice as far over it as it should, one drawn bigger hardly clear of it)
   const along = dir.clone().multiply(size).length()
-  return THREE.MathUtils.clamp(reach * along * ROD_COPY_MAX * (piece.parent ? piece.parent.getWorldScale(v).x : 1) + STICK_OVER, STICK_MIN, STICK_LEN)
+  return THREE.MathUtils.clamp(reach * along * COPY_SLACK * (piece.parent ? piece.parent.getWorldScale(v).x : 1) + STICK_OVER, STICK_MIN, STICK_LEN)
 }
-/** the largest a copy of a dish is drawn against its model; and each dish's rod length once worked out (by the dish's id) */
-const ROD_COPY_MAX = 1.35
+/** (item 1086) a hair more than a piece's own food needs (its rod's worked out for it); and each piece's rod length once worked out (by the
+ * piece's key) */
+const COPY_SLACK = 1.05
 export const ROD_LEN = new Map<string, number>()
 /**
  * A model rod's two ends, in its own frame: `foot`, where it stands in the hearth (the middle of its lower end), and `tip`, its far point.
