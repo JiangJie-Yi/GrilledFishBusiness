@@ -16,6 +16,7 @@ import type { Lang } from '@/data/i18n'
 import type { Role } from '@/data/staff'
 import { pairKey } from '@/game/staff/affinity'
 import { ATMOS, CREW_ROLES, moodFor, ON_DUTY, STAFF_TALK } from '@/game/world/shopState'
+import { crewPace, crewWord, holdFor } from '@/game/world/speechPace'
 import { talkPart } from '@/game/staff/talkTime'
 import { replaces } from '@/scene/kit/hot'
 
@@ -47,10 +48,12 @@ const spoke = new Map<string, number>()
 /** said over `id`'s head `after` ms on (or once their word before is done), for `hold` ms */
 function sayOver(id: string, text: string, after = 0, hold = 2400) {
   const now0 = performance.now()
+  // (up till it's said, a character at a time at their pace, and read (item 1088): a word of theirs after it waits that long)
+  hold = holdFor(text, hold, crewPace(id))
   after = Math.max(after, (speaking.get(id) ?? 0) - 500 - now0)
   speaking.set(id, now0 + after + hold)
   spoke.set(id, now0 + after)
-  const push = () => { const now = performance.now(); STAFF_TALK.push({ key: now + Math.random(), id, text, until: now + hold }) }
+  const push = () => { const now = performance.now(); STAFF_TALK.push(crewWord(now + Math.random(), id, text, hold, now)) }
   if (after <= 0) { push(); return }
   const t = window.setTimeout(() => { timers.delete(t); push() }, after)
   timers.add(t)

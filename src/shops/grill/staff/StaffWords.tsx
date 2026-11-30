@@ -7,6 +7,7 @@ import { Html } from '@/scene/interact/Html'
 import { VIEW_NOW } from '@/scene/kit/viewNow'
 import * as THREE from 'three'
 import { SPEAKERS, STAFF_IDLE, STAFF_TALK, STAFF_TIRED, type StaffWord } from '@/game/world/shopState'
+import { Typed } from '@/ui/kit/Typed'
 import { activityOf } from '@/data/staff'
 import { Glyph } from '@/ui/art/GameIcons'
 import { setTip } from '@/scene/interact/hoverTip'
@@ -108,6 +109,8 @@ export const StaffWords = memo(function StaffWords() {
 const Word = memo(function Word({ word }: { word: StaffWord }) {
   // (faded out over its last 0.3 s, as it's taken away)
   const [fadeAt] = useState(() => ({ '--out': `${Math.max(0, word.until - performance.now() - 300)}ms` }) as CSSProperties)
+  // (said a character at a time from when it was put up (item 1088): as far on as it already is, its bubble shown a moment after)
+  const [since] = useState(() => performance.now() - word.at)
   const g = useRef<THREE.Group>(null)
   const el = useRef<HTMLDivElement>(null)
   const scene = useThree((s) => s.scene)
@@ -145,7 +148,7 @@ const Word = memo(function Word({ word }: { word: StaffWord }) {
   return (
     <group ref={g} visible={false}>
       <Html center zIndexRange={Z} style={STYLE}>
-        <div className="g3-label" ref={el}><span className="g3-bubble g3-say staff-say" style={fadeAt}><b className="say-who">{SPEAKERS.get(word.id) ?? ''}</b>{word.text}</span></div>
+        <div className="g3-label" ref={el}><span className="g3-bubble g3-say staff-say" style={fadeAt}><b className="say-who">{SPEAKERS.get(word.id) ?? ''}</b><Typed text={word.text} pace={word.pace} since={since} /></span></div>
       </Html>
     </group>
   )

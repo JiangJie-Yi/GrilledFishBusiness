@@ -346,8 +346,9 @@ type Built = { root: THREE.Group }
 /** the parts that move (the figure's bones), in the order the mesh's vertices name them */
 const BONES = ['body', 'eyes', 'glasses', 'handL', 'handR', 'fan', 'tray', 'clip'] as const
 type Part = (typeof BONES)[number]
-/** where in a part's mesh the skin or the hair is (its vertices from `start`, `count` of them), coloured for each person */
-type Tint = { start: number; count: number; tint: 'skin' | 'hair' | 'nose' }
+/** where in a part's mesh the skin or the hair is (its vertices from `start`, `count` of them), coloured for each person; `head`: the head's
+ * (its skin, face and nose shaded as they're worn out, item 1087) */
+type Tint = { start: number; count: number; tint: 'skin' | 'hair' | 'nose'; head?: boolean }
 const made = new Map<Variant, Built>()
 /** a material's twin of their own, for fading someone out of (or into) a doorway: hashed from the start (as the customers' and the
  * owner's are: alphaHash at full opacity drops nothing), so only its opacity moves and no other program is ever wanted for it */
@@ -424,7 +425,7 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D): Built {
   const mat = atlasModel(s, (m) => partOf(m) !== 'drop', (atlas, normals) => paintable(airbrush(new THREE.MeshToonMaterial({ color: '#ffffff', map: atlas, vertexColors: true, gradientMap,
     alphaHash: true, ...(normals ? { normalMap: normals } : {}) })), { decal: true }))!
   // (every piece of it in the figure's frame, its part, inked or not, flat or not, skin or hair)
-  const pieces: (SkinPiece & { tint?: Tint['tint'] })[] = []
+  const pieces: (SkinPiece & { tint?: Tint['tint']; head?: boolean })[] = []
   let face = -1
   s.traverse((o) => {
     const m = o as THREE.Mesh
@@ -433,7 +434,7 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D): Built {
     if (part === 'drop' || (part === 'fan' && !holds.includes('fan'))) return
     if (m.name === 'BossFace') face = pieces.length
     pieces.push({ geo: bakeable(m.geometry, new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)), bone: BONES.indexOf(part),
-      inked: !UNINKED.test(m.name), flat: !!m.userData.flat, shadowless: HEAD.test(m.name), decal: m.name === 'BossFace', tint: m.userData.tint })
+      inked: !UNINKED.test(m.name), flat: !!m.userData.flat, shadowless: HEAD.test(m.name), decal: m.name === 'BossFace', tint: m.userData.tint, head: HEAD.test(m.name) })
   })
   // (the hands a cartoon's, item 1060)
   growParts(pieces, [BONES.indexOf('handL'), BONES.indexOf('handR')], HAND_BIG)
@@ -469,7 +470,7 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D): Built {
   let start = 0
   for (const p of pieces) {
     const n = p.geo.attributes.position.count
-    if (p.tint) tints.push({ start, count: n, tint: p.tint })
+    if (p.tint) tints.push({ start, count: n, tint: p.tint, ...(p.head ? { head: true } : {}) })
     start += n
   }
   const { mesh } = rigidFigure(root, pieces, mat, bones, 0.006)
@@ -495,6 +496,9 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D): Built {
 const MOOD_SAID = { busy: -1e9, tired: -1e9, by: new Map<string, number>() }
 /** (in development, `__crewFeel`: each one's mood as last reckoned, for the checks) */
 const CREW_FEEL = new Map<string, unknown>()
+/** (item 1087, the owner's 「臉要有點黑」) what a worn-out head's skin is mixed toward, and how far at most (over the brow, about a third of
+ * that at the chin): a cool dark blue-violet, a manga's shadow over the face (taken down by a share, warm skin only went a tan) */
+const GLOOM_FACE = new THREE.Color(0.1, 0.1, 0.22), GLOOM_MIX = 0.7
 /** (scratch for each frame: where a figure is, its hand held out, the fan off its hand; none made anew each frame, item 374) */
 const AT_NOW = new THREE.Vector3(), HAND_OUT = new THREE.Vector3(), FAN_OFF = new THREE.Vector3(0, 0.03, 0.02)
 if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __crewFeel: CREW_FEEL })
@@ -560,12 +564,26 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (the nose their skin, a little rosy)
     const nose = skin.clone().multiply(new THREE.Color('#ffd2c4'))
     // (their face their own too: its UVs, slid from one expression to the next (scene/faceSheet))
+    faceTint.current = []
+    gloomFace.current.set = 0
     return ownShape(fig.root, (m, col) => {
       const tints = m.userData.tints as Tint[] | undefined
       if (!tints) return false
       for (const t of tints) {
         const c = t.tint === 'skin' ? skin : t.tint === 'nose' ? nose : hair
         if (c) for (let i = t.start; i < t.start + t.count; i++) col.setXYZ(i, c.r, c.g, c.b)
+      }
+      // (the head's skin and nose kept with their colours, to shade as they're worn out (item 1087): all of it, the face patch being the
+      // head's front (alone, its edge would show), each point's share by its height, most from the brow up, a third at the chin, a manga's
+      // どよーん coming down from the top)
+      const head = tints.filter((t) => t.head && t.tint !== 'hair')
+      const pos = m.geometry.attributes.position as THREE.BufferAttribute
+      let lo = Infinity, hi = -Infinity
+      for (const t of head) for (let i = t.start; i < t.start + t.count; i++) { const y = pos.getY(i); lo = Math.min(lo, y); hi = Math.max(hi, y) }
+      for (const t of head) {
+        const w = new Float32Array(t.count)
+        for (let i = 0; i < t.count; i++) w[i] = 0.35 + 0.65 * THREE.MathUtils.smoothstep(pos.getY(t.start + i), lo + (hi - lo) * 0.3, lo + (hi - lo) * 0.75)
+        faceTint.current.push({ col, start: t.start, count: t.count, base: t.tint === 'nose' ? nose : skin, w })
       }
       return true
     })
@@ -637,6 +655,11 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   // down worn out, a spring in the step glad, leaning in pressed: eased in and out) and their step's own beat)
   const moodS = useRef<CrewMoodState | null>(null)
   const emoteRef = useRef<Emote | null>(null)
+  /** (item 1087, the owner's 「臉要有點黑」 for the worn out) their head's own colours (its skin's and nose's runs in their colour attribute,
+   * each one's colour, and each point's share of the shade by its height): shaded toward GLOOM_FACE as they're worn out, and how far now
+   * and as last written */
+  const faceTint = useRef<{ col: THREE.BufferAttribute; start: number; count: number; base: THREE.Color; w: Float32Array }[]>([])
+  const gloomFace = useRef({ now: 0, set: 0 })
   const bearing = useRef({ slump: 0, bounce: 0, hurry: 0 })
   const stepPh = useRef(0)
   const emoteWas = useRef<CrewEmote>('none')
@@ -812,7 +835,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const yawNow = Math.atan2(fig.root.matrixWorld.elements[8], fig.root.matrixWorld.elements[10])
     const turn = dt > 0 ? Math.atan2(Math.sin(yawNow - yawWas.current), Math.cos(yawNow - yawWas.current)) / dt : 0
     yawWas.current = yawNow
-    const lifeNow = faceNow(fl, t, face, { free: !faceAsked && walk < 0.2 && !slack && face === 'idle', turn, talk: !faceAsked && !!word })
+    // (the mouth going only while their word's coming out, a character at a time (item 1088))
+    const lifeNow = faceNow(fl, t, face, { free: !faceAsked && walk < 0.2 && !slack && face === 'idle', turn, talk: !faceAsked && !!word && now < word.out })
     face = crewFrame(lifeNow.face as CrewFace, lifeNow)
     const fw = faceWas.current
     const settled = (f: CrewFace) => (f === 'blink' || f === 'half' || f === 'talk' || f === 'talkWide' || f === 'lookL' || f === 'lookR' ? 'idle' : f)
@@ -827,6 +851,22 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     fw.said = word?.key ?? fw.said
     fw.carry = !!job?.carry
     setFace(fig.root, face)
+    // (item 1087, the owner's 「臉要有點黑」: worn out, their head shaded over (a manga's どよーん, the gloom lines over it), coming on over a
+    // second or so and going as it went; their own colours, the head's points written only as it moves, the program as ever)
+    const gf = gloomFace.current, gTo = STAFF_TIRED.has(id) ? 1 : 0
+    gf.now += (gTo - gf.now) * Math.min(1, dt * 1.6)
+    if (Math.abs(gf.now - gTo) < 0.01) gf.now = gTo
+    if (faceTint.current.length && gf.now !== gf.set && (Math.abs(gf.now - gf.set) > 0.02 || gf.now === gTo)) {
+      gf.set = gf.now
+      for (const f of faceTint.current) {
+        for (let i = 0; i < f.count; i++) {
+          const k = gf.now * f.w[i] * GLOOM_MIX
+          f.col.setXYZ(f.start + i, f.base.r + (GLOOM_FACE.r - f.base.r) * k, f.base.g + (GLOOM_FACE.g - f.base.g) * k, f.base.b + (GLOOM_FACE.b - f.base.b) * k)
+        }
+        f.col.addUpdateRange(f.start * f.col.itemSize, f.count * f.col.itemSize)
+        f.col.needsUpdate = true
+      }
+    }
     // (a little nod of the head and shoulders as they start to say something, as one does greeting or serving (item 183))
     if (word) fig.body.rotation.x += Math.max(0, Math.sin(Math.min(1, (t - fw.saidAt) / 0.55) * Math.PI)) * 0.16
     // (and, standing free (not at a task that holds them: the till, a wipe, a sweep, a reach, the handheld), looking about now and then)

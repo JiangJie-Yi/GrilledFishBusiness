@@ -103,6 +103,23 @@ const TEX: Record<Kind, THREE.Texture | null> = {
   }, '#7a3fb0')),
 }
 const MAT = Object.fromEntries((Object.keys(TEX) as Kind[]).map((k) => [k, new THREE.SpriteMaterial({ map: TEX[k], transparent: true, depthWrite: false, depthTest: false })])) as Record<Kind, THREE.SpriteMaterial>
+/**
+ * (item 1081, the owner's 「這個線條要會動」 over the gloom lines and 疲勞中: the whole picture only swayed, the lines themselves still) the gloom
+ * lines' waves running down them, a flip book: GLOOM_FRAMES drawings of the three lines, each a step further along its wave, the three in
+ * step, all one way (item 1087, the owner's 「要同個方向」: a little out of step, they swung every which way); the sprite given the next in
+ * turn (GLOOM_FPS), nothing drawn again as it shows, one program (the sprites' own) for all of them
+ */
+const GLOOM_FRAMES = 8, GLOOM_FPS = 10
+const GLOOM_MAT = Array.from({ length: GLOOM_FRAMES }, (_, i) => new THREE.SpriteMaterial({
+  map: done(lines((g) => {
+    for (const x0 of [34, 64, 94]) {
+      const ph = (i / GLOOM_FRAMES) * Math.PI * 2
+      g.moveTo(x0 + Math.sin(-ph) * 7, 16)
+      for (let y = 16; y <= 110; y += 4) g.lineTo(x0 + Math.sin((y - 16) / 13 - ph) * 7, y)
+    }
+  }, '#6a62a8', 9)),
+  transparent: true, depthWrite: false, depthTest: false,
+}))
 // (steam off the top when cross: bursts of cartoon puffs, a customer's alike (scene/angerPuffs, item 534); they were soft white dots)
 if (typeof document !== 'undefined') { const g = new THREE.Group(); g.add(new THREE.Sprite(MAT.alarm)); warmLater(g) }
 
@@ -183,7 +200,8 @@ export function makeEmote(top: number, side: number): Emote {
         })
         break
       case 'gloom':
-        // (hanging over the head, swaying slowly, drooping)
+        // (hanging over the head, swaying slowly, drooping; its lines' waves running down them, a drawing at a time (item 1081))
+        main.material = GLOOM_MAT[Math.floor(t * GLOOM_FPS) % GLOOM_FRAMES]
         main.position.set(Math.sin(t * 1.6) * 0.015, top + size * 0.55 - 0.02 * Math.sin(t * 1.1), 0)
         main.scale.set(s * 1.15, s * (1 + 0.06 * Math.sin(t * 2.2)), 1)
         break

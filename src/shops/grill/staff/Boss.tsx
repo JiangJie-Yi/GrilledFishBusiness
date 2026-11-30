@@ -26,6 +26,8 @@ import { BOSS_BODY, bossWorn, layBeat, riseBeat, sleepsDown, wakesUp, shaken, sh
 import { footDust, newSteps } from '@/scene/effects/DustPuffs'
 const FEET = new THREE.Vector3()
 import { RUSH, SPEAKERS, STAFF_TALK } from '@/game/world/shopState'
+import { crewPace, holdFor, typedMs } from '@/game/world/speechPace'
+import { Typed } from '@/ui/kit/Typed'
 import { FigureHit, GRABBING } from '@/scene/people/FigureHit'
 import { glyphCursor } from '@/ui/art/glyphs'
 import { Glyph } from '@/ui/art/GameIcons'
@@ -687,8 +689,10 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       const s = bossSituation(getClock().minute, open)
       const i = nextBossLine(s, last?.s === s ? last.i : null, Math.random())
       last = { s, i }
-      setSay({ text: bossLineText(s, i, lang), key: ++n })
-      h = window.setTimeout(() => { setSay(null); h = window.setTimeout(next, open ? 10000 + Math.random() * 10000 : 3000 + Math.random() * 4000) }, 4200)
+      const text = bossLineText(s, i, lang)
+      setSay({ text, key: ++n })
+      // (taken down once it's said and read (below, item 1088), then a while quiet before the next)
+      h = window.setTimeout(next, holdFor(text, 4200, crewPace('owner')) + (open ? 10000 + Math.random() * 10000 : 3000 + Math.random() * 4000))
     }
     h = window.setTimeout(next, 1500)
     // (a line said in the language just left goes with it)
@@ -696,6 +700,18 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   }, [open, lang])
   const sayRef = useRef(say)
   sayRef.current = say
+  // (item 1088: how fast he says the line that's up, fixed as it goes up (game/world/speechPace: his own easy pace, slower worn out), and
+  // till when it's coming out, a character at a time (his mouth going till then))
+  const paceOf = useRef({ key: -1, pace: 1 })
+  if (say && paceOf.current.key !== say.key) paceOf.current = { key: say.key, pace: crewPace('owner') }
+  const sayPace = paceOf.current.pace
+  const typed = useRef({ key: -1, till: 0 })
+  // (each line of his taken down once it's said and read, if it's still the one up: one put up over it goes on with its own)
+  useEffect(() => {
+    if (!say) return
+    const t = window.setTimeout(() => setSay((v) => (v && v.key === say.key ? null : v)), holdFor(say.text, 4200, sayPace))
+    return () => window.clearTimeout(t)
+  }, [say, sayPace])
   const openRef = useRef(open)
   const gltf = useGLTF(URL) as unknown as { scene: THREE.Group }
   // (dressed as chosen (item 376): his clothes' patches of his atlas drawn again as they change, nothing else of him made again, nor drawn
@@ -1139,10 +1155,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         bd.off = bd.foot.clone().lerp(bd.head, -0.14 / FUTON.L)
         bd.phase = 'go'
         BOSS_BODY.bed = 'going'; BOSS_BODY.since = performance.now()
-        // (a word as he sets off, worn out; gone again as his muttering's are)
-        const k = Date.now()
-        setSay({ text: bedLineText(Math.random(), lang), key: k })
-        window.setTimeout(() => setSay((v) => (v && v.key === k ? null : v)), 4200)
+        // (a word as he sets off, worn out; gone again as his muttering's are, once it's said and read)
+        setSay({ text: bedLineText(Math.random(), lang), key: Date.now() })
         const dir = w.head.clone().sub(w.foot)
         ff.foot.copy(w.foot); ff.yaw = Math.atan2(dir.x, dir.z)
         ff.on = false; ff.unroll = 0; ff.pillow = 0; ff.cover = 0; ff.fold = 0
@@ -1724,8 +1738,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // few seconds, now and then twice
     // (a word to the shop over his head now (a greeting, a welcome): his muttering's bubble gives way, one bubble at a time)
     if (sayRef.current && STAFF_TALK.some((w) => (w.id === 'owner' || SPEAKERS.get(w.id) === SPEAKERS.get('owner')) && w.until > performance.now())) { sayRef.current = null; setSay(null) }
-    const talking = !!sayRef.current
     const now = performance.now()
+    // (item 1088: his mouth going only while his line's coming out, a character at a time, from when it went up, at its pace)
+    const sayNow = sayRef.current
+    if (sayNow && sayNow.key !== typed.current.key) typed.current = { key: sayNow.key, till: now + typedMs(sayNow.text, paceOf.current.pace) }
+    const talking = !!sayNow && now < typed.current.till
     const gape = talking && Math.sin(T * 17) + Math.sin(T * 7.3) * 0.6 > 0.2
     let face: CrewFace = act === 'fan' || act === 'tongs' || act === 'hold' || act === 'dab' ? 'focused' : act === 'taste' ? (Math.sin((T - BOSS_TASTE.since) * 7) > 0.3 ? 'drink' : 'happy')
       : act === 'drink' ? ((T - BOSS_DRINK.since) % 1.4 < 1 ? 'drink' : 'talk') : now - RUSH.at < 2500 ? 'panic' : now - BOSS_FX.joyAt < 2000 ? 'proud'
@@ -1742,7 +1759,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     const base = face
     // (the face's life over it (item 368, game/faceLife): a blink at no fixed beat that closes and opens, now and then twice; a new face
     // through a blink; the mouth in syllables while a line of his is up (his muttering or a word to the shop); a glance aside, idle)
-    const word = talking || STAFF_TALK.some((w) => w.id === 'owner' && w.until > now)
+    const word = talking || STAFF_TALK.some((w) => w.id === 'owner' && now < w.out)
     const fl = (bossLife.current ??= newFaceLife(4.2, face, T))
     const lifeNow = faceNow(fl, T, face, { free: face === 'idle' && act === 'idle', talk: word })
     face = crewFrame(lifeNow.face as CrewFace, lifeNow)
@@ -1920,7 +1937,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       {/* (what he's muttering, over his head) */}
       {say && !getEdit().on && (
         <Html position={[0, 1.42, 0]} center zIndexRange={zr(20, 10)} style={NO_POINTER}>
-          <div className="g3-label" ref={floatEl}><span key={say.key} className="g3-bubble g3-say boss-say"><b className="say-who">{SPEAKERS.get('owner') ?? '老闆'}</b>{say.text}</span></div>
+          <div className="g3-label" ref={floatEl}><span key={say.key} className="g3-bubble g3-say boss-say"><b className="say-who">{SPEAKERS.get('owner') ?? '老闆'}</b><Typed text={say.text} pace={sayPace} /></span></div>
         </Html>
       )}
       {gulu > 0 && !getEdit().on && (

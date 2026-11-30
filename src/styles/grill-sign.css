@@ -182,14 +182,16 @@
 
 /* what a customer says, over their head */
 .g3-say {
-  /* (the whole line, wrapping inside the bubble past 220 px: never cut, never a long banner; in with a little pop, out with a fade as its
-     time ends (--out, set on it: how long till then)) */
+  /* (the whole line, wrapping inside the bubble past 220 px: never cut, never a long banner; out with a fade as its time ends (--out, set
+     on it: how long till then). Item 1088, the owner's 「要有對話冒泡的感覺」: in, it pops up out of its tail, over-grown a little and
+     settling, as a bubble does) */
   width: max-content;
   max-width: 220px;
   white-space: normal;
   overflow-wrap: anywhere;
   text-align: center;
-  animation: g3-say-in 0.25s ease-out, g3-say-out 0.3s ease-in var(--out, 600s) forwards;
+  transform-origin: 50% 100%;
+  animation: g3-say-in 0.38s ease-out, g3-say-out 0.3s ease-in var(--out, 600s) forwards;
 }
 /* (more lines up than are let be at once: the oldest put away, StaffWords' spreadBubbles) */
 .g3-say.is-crowded {
@@ -197,7 +199,24 @@
 }
 
 @keyframes g3-say-in {
-  from { opacity: 0; transform: translateY(4px) scale(0.9); }
+  0% { opacity: 0; transform: translateY(6px) scale(0.35); }
+  55% { opacity: 1; transform: translateY(-2px) scale(1.07); }
+  80% { transform: translateY(0) scale(0.97); }
+  100% { transform: none; }
+}
+
+/* (item 1088, the owner's 「一個字一個字出來，取決於說話速度」) a line's characters each hidden till it's said (ui/kit/Typed's spans, their
+   --d from game/world/speechPace), the line laid out whole from the start so nothing moves as they come; all at once for reduced motion */
+.say-typed > span {
+  animation: say-type var(--d, 0s) linear;
+}
+
+@keyframes say-type {
+  from, to { visibility: hidden; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .say-typed > span { animation: none; }
 }
 
 @keyframes g3-say-out {

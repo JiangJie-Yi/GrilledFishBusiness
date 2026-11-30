@@ -67,8 +67,9 @@ export const paceOfStaff = (id: string | null | undefined) =>
  * of it): where (the world's x, z), till when (performance.now()); FolkFigure turns their head to it */
 export const GAZE = keep(import.meta.hot, 'GAZE', new Map<number, { x: number; z: number; until: number }>())
 
-/** a word said by one of the staff (or the owner, 'owner'), shown over their head till `until` (performance.now()) */
-export type StaffWord = { key: number; id: string; text: string; until: number }
+/** a word said by one of the staff (or the owner, 'owner'), shown over their head till `until` (performance.now()); said a character at a
+ * time (item 1088, game/world/speechPace's crewWord): from `at`, at `pace`, all out at `out` (their mouth moving till then) */
+export type StaffWord = { key: number; id: string; text: string; until: number; at: number; pace: number; out: number }
 export const STAFF_TALK: StaffWord[] = keep(import.meta.hot, 'STAFF_TALK', [])
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __staffTalk: STAFF_TALK })
 /** a word from one of the staff or the owner from inside the scene, over their head and in the day's log (App sets it to its own sayStaff) */

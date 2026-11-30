@@ -66,6 +66,7 @@ import { REGISTER } from '@/shops/grill/till/cashRegister'
 import type { Restock } from '@/ui/panels/Menu'
 import type { GuestView, Notes, Step, Talk } from '@/game/types'
 import { SAY_EACH, sayChunks } from '@/game/guests/say'
+import { crewWord, guestPace, holdFor } from '@/game/world/speechPace'
 import { CUBBY_OPEN, DRAIN_FLOW, gripe, LATE_GRIPE, GRILL_SEATS, setTissues, SINK, SUPPLIES, GUEST_BILLS, TISSUES_KEY, tissuesAt, TOILETS, UTILITY, KAKUBAT, SERVICE, FIRE_FLARE, SHOP_MENU } from '@/shops/grill/bar'
 import { traysAt } from '@/game/service/tableware'
 import { getBgmOff } from '@/ui/kit/bgmStore'
@@ -450,7 +451,7 @@ export default function App() {
   STAFF_SAY.say = (id, pool) => sayStaff.current(id, pool, SHOP.day)
   sayStaff.current = (id, pool, day, k = 0) => {
     const text = lineOf(pool[lang], k, day)
-    STAFF_TALK.push({ key: ++chatId.current, id, text, until: performance.now() + 4800 })
+    STAFF_TALK.push(crewWord(++chatId.current, id, text, 4800))
     const w = id === 'owner' ? null : staffOf(DISHES[active].id).find((x) => x.id === id)
     const name = w ? personName(w, lang) : ''
     talk(id === 'owner' ? 'owner' : 'staff', name ? `${name}${lang === 'ja' ? '「' : lang === 'en' ? ': ' : '：'}${text}${lang === 'ja' ? '」' : ''}` : text)
@@ -1519,8 +1520,9 @@ export default function App() {
     if (who === 'guest' && guest !== undefined && !phoneRef.current) {
       const gid = guest
       const key = ++chatId.current
-      // (long enough for a long line to be said a piece at a time; the bubble's told, so it fades out as its time ends)
-      const ms = Math.max(4500, sayChunks(raw).length * SAY_EACH * 1000 + 1500)
+      // (long enough for a long line to be read; and (item 1088) for it to be said a character at a time at their pace (their bubble's
+      // Typed) and read once it's out; the bubble's told, so it fades out as its time ends)
+      const ms = holdFor(raw, Math.max(4500, sayChunks(raw).length * SAY_EACH * 1000 + 1500), guestPace(gid))
       sayOver(gid, { key, text: raw, ms })
       window.setTimeout(() => unsayOver(gid, key), ms)
       return undefined
