@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { bakeable, colourVertices, keepAttrsOf, keptExtras, keyOf, plainShared } from './StaticBatch'
 import { laterPending, laterSeen, sceneDrawn } from './Later'
 import { HOVER, anyLit } from '@/scene/interact/hoverGlow'
-import { HOME_LOOKS, WORLD, asDrawn, giveBack, mergeAway, mergeState, putBack, takeOut, watchDrawing, type MergeState, type WorldSpan } from './worldMerge'
+import { HOME_LOOKS, WORLD, asDrawn, giveBack, mergeAway, mergeState, putBack, shownByCode, takeOut, watchDrawing, type MergeState, type WorldSpan } from './worldMerge'
 import { worldMark } from './hiddenMatrices'
 import { paused } from '@/scene/kit/speed'
 import { NO_RAY } from '@/scene/interact/pickable'
@@ -77,7 +77,7 @@ function inRoom(o: THREE.Object3D, scene: THREE.Object3D) {
   for (; q; q = q.parent) {
     if (q === scene) return true
     if (q.userData.hideRoot) { for (let r = q.parent; r; r = r.parent) if (r === scene) return true; return false }
-    if (!(mergeState(q)?.want ?? q.visible)) return false
+    if (!shownByCode(q)) return false
   }
   return false
 }
@@ -192,7 +192,7 @@ export const WorldBatch = memo(function WorldBatch() {
     for (const w of b.watch) {
       const m = w.m, st = mergeState(m)
       if (!st || st.hidden || st.lifted) continue
-      const back = st.want && m.material === w.mat && m.geometry === w.geo && (m.geometry.attributes.position as THREE.BufferAttribute).version === w.ver
+      const back = m.visible && m.material === w.mat && m.geometry === w.geo && (m.geometry.attributes.position as THREE.BufferAttribute).version === w.ver
         && m.layers.mask === w.layers && w.mat.visible !== false && hexOf(w.mat, 'color') === w.colour && hexOf(w.mat, 'emissive') === w.glow
         && sameAt(m.matrixWorld, w.at) && inRoom(m, scene)
       if (!back) { homeLooks.current.delete(m); continue }

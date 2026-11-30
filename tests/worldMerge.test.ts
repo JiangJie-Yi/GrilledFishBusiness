@@ -1,5 +1,5 @@
 // The room's merge's own book-keeping (scene/render/worldMerge, item 804): a merged-away mesh hidden from the renderer only (asDrawn), the
-// game reading it as its code set it; hidden by its code, taken out; taken out and put back where it was, its stretch written back; one that
+// game reading it as its code set it; hidden by its code, taken out before it's next drawn; taken out and put back where it was, its stretch written back; one that
 // comes and goes waiting twice as long each time before it's put back
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
@@ -26,10 +26,21 @@ describe('the room merge', () => {
     expect(mergeState(m)?.hidden).toBe(true)
     expect(m.visible).toBe(true)
     expect(asDrawn(() => m.visible)).toBe(false)
+    // (shown again once the drawing's done, a drawing within a drawing (the mirror's) hidden through to the outer one's end)
+    expect(m.visible).toBe(true)
+    expect(asDrawn(() => [asDrawn(() => m.visible), m.visible])).toEqual([false, false])
+    expect(m.visible).toBe(true)
   })
-  it('takes one out when its code hides it: its stretch drawn in to a point, it hidden as asked', () => {
+  it('leaves its `visible` a plain property (item 767: an accessor of its own put the mesh in V8\'s dictionary mode)', () => {
+    const { m } = merged()
+    expect(Object.getOwnPropertyDescriptor(m, 'visible')?.get).toBeUndefined()
+    expect(Object.prototype.hasOwnProperty.call(m, 'clone')).toBe(false)
+  })
+  it('takes one out when its code hides it, before it is next drawn: its stretch drawn in to a point, it hidden as asked', () => {
     const { m, pos } = merged()
     m.visible = false
+    // (the renderer's next drawing, or a walk asking what's drawn by itself: nothing's drawn in between)
+    expect(asDrawn(() => m.visible)).toBe(false)
     expect(mergeState(m)?.hidden).toBe(false)
     expect(m.visible).toBe(false)
     const p = pos()
@@ -61,6 +72,7 @@ describe('the room merge', () => {
   it('doesn\'t put back one its code has hidden', () => {
     const { m } = merged()
     m.visible = false
+    asDrawn(() => {})
     putBack(m)
     expect(mergeState(m)?.hidden).toBe(false)
   })

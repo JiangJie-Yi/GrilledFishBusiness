@@ -46,23 +46,57 @@ export function veilLifting() { WORLD.lifting = true }
  * a hidden-looking plate's name never came up under the pointer, a piece standing in the pointer's way let it through, the produce's emptied
  * sack rolled down again each time it was merged
  */
+// (item 767) hidden by their own `visible` set false for the while and set back after (the outermost drawing or walk only), not by an
+// accessor of their own on each as before: `visible` is a property three's constructor makes, and turned into an accessor on the object
+// itself V8 put every merged-away mesh in dictionary mode (all 968 of them, tests/e2e/_fastprops767.mjs, outside git), each read of any
+// of its properties a hash lookup after it: the merge's own watch every frame, three's matrix and render walks
 export function asDrawn<T>(fn: () => T): T {
-  WORLD.drawing = (WORLD.drawing || 0) + 1
-  try { return fn() } finally { WORLD.drawing-- }
+  if ((WORLD.drawing = (WORLD.drawing || 0) + 1) === 1) HOOKS.hide()
+  try { return fn() } finally { if (--WORLD.drawing === 0) HOOKS.show() }
 }
 /** (item 804) the renderer's drawing seen through asDrawn: its render wrapped, once for each renderer (marked on it, so a hot update of this
  * file doesn't wrap it again) */
-const WATCHED = Symbol.for('jgs-world-drawing')
+// (item 767: a mark of its own, so a page wrapped by the copy from before (which only counted) is wrapped again, over it, by this one, which
+// hides what's merged away as it draws; theirs still hidden by their own accessors, as the count reaches them through both)
+const WATCHED = Symbol.for('jgs-world-drawing-2')
 export function watchDrawing(gl: { render: (scene: THREE.Object3D, camera: THREE.Camera) => void }) {
   const g = gl as typeof gl & { [WATCHED]?: true }
   if (g[WATCHED]) return
   g[WATCHED] = true
   const own = gl.render
   gl.render = function (this: unknown, scene: THREE.Object3D, camera: THREE.Camera) {
-    WORLD.drawing = (WORLD.drawing || 0) + 1
-    try { own.call(this, scene, camera) } finally { WORLD.drawing-- }
+    if ((WORLD.drawing = (WORLD.drawing || 0) + 1) === 1) HOOKS.hide()
+    try { own.call(this, scene, camera) } finally { if (--WORLD.drawing === 0) HOOKS.show() }
   }
 }
+/** (item 767) the merged-away meshes the merge draws just now (merged away, not lifted for the pointer's glow), hidden while it's drawing;
+ * those hidden this time, shown again after (both kept through a hot update of this file, as STATE is) */
+const HIDDEN: Set<THREE.Mesh> = (import.meta.hot?.data.hidden as Set<THREE.Mesh> | undefined) ?? new Set()
+const HIDING: THREE.Mesh[] = (import.meta.hot?.data.hiding as THREE.Mesh[] | undefined) ?? []
+if (import.meta.hot) { import.meta.hot.data.hidden = HIDDEN; import.meta.hot.data.hiding = HIDING }
+function hideMerged() {
+  for (const m of HIDDEN) {
+    // (hidden by its own code since it was last drawn: out of the merge for good, as setting it hidden took it out at once before)
+    if (!m.visible) { takeOut(m); continue }
+    m.visible = false
+    HIDING.push(m)
+  }
+}
+function showMerged() {
+  for (let i = 0; i < HIDING.length; i++) HIDING[i].visible = true
+  HIDING.length = 0
+}
+/** (the renderer's wrapper, made once for good, reaches this file's newest copy through here after a hot update) */
+type Hooks = { hide: () => void; show: () => void }
+const HOOKS: Hooks = (import.meta.hot?.data.hooks as Hooks | undefined) ?? { hide: hideMerged, show: showMerged }
+HOOKS.hide = hideMerged
+HOOKS.show = showMerged
+if (import.meta.hot) import.meta.hot.data.hooks = HOOKS
+/** shown as its own code has it: a merged-away mesh reads hidden only while it's drawn by the merge (the renderer's drawing, a walk asDrawn
+ * runs), and its code had it shown then */
+export const shownByCode = (o: THREE.Object3D) => o.visible || (WORLD.drawing > 0 && HIDDEN.has(o as THREE.Mesh))
+/** (dev, a hot update from before item 767: one merged away then is hidden by an accessor of its own still) */
+const legacy = (m: THREE.Object3D) => !!Object.getOwnPropertyDescriptor(m, 'visible')?.get
 
 /** each merged-away mesh's place in the room's merge: the merged mesh, its first vertex there, how many; and its own mesh and the frame it
  * was merged in (its root's: null, the room's own; a wall's), its positions written again from them as it's put back (none kept aside: a copy
@@ -109,8 +143,8 @@ function collapse(s: WorldSpan, on: boolean) {
 }
 
 /** a merged-away mesh's part in the merge (beside it, not in its userData, which a clone copies as JSON): its span; whether it's drawn by
- * the merge just now (`hidden`: its own drawing hidden), or by itself a moment for the pointer's glow (`lifted`); the `visible` its code set */
-export type MergeState = { span: WorldSpan; hidden: boolean; lifted: boolean; want: boolean
+ * the merge just now (`hidden`: its own drawing hidden), or by itself a moment for the pointer's glow (`lifted`) */
+export type MergeState = { span: WorldSpan; hidden: boolean; lifted: boolean
   /** (item 804) how many looks running it must be back where and as it was merged before it's put back: HOME_LOOKS at first, twice that each
    * time it's taken out again soon after it was put back (it comes and goes), up to WAIT_MAX (kept out for good at that, the stools, doors,
    * fridges and food bin used all evening were all still drawn by themselves once the shop was shut and quiet: some 60 draws) */
@@ -124,31 +158,15 @@ if (import.meta.hot) import.meta.hot.data.state = STATE
 export const mergeState = (m: THREE.Object3D) => STATE.get(m)
 /** whether it's drawn by the room's merge just now */
 export const mergedAway = (m: THREE.Object3D) => !!STATE.get(m)?.hidden
-/** a merged-away mesh being cloned just now (its `visible` read for the copy as its code set it) */
-let cloning = 0
-
 /**
- * Taken into the room's merge: hidden to the renderer (and the walks that ask what's drawn by itself: asDrawn), its `visible` its code's to
- * set and read still (as it reads it back, what it set; set false, it's taken out of the merge for good and hidden as asked: the merge mustn't
- * go on drawing what its code has hidden); cloned, the copy as its code sees it
+ * Taken into the room's merge: hidden to the renderer (and the walks that ask what's drawn by itself: asDrawn, which set its `visible` false
+ * for the while), its `visible` its code's to set and read anywhere else (hidden by its code, it's taken out of the merge for good the next
+ * time it'd be drawn, before it is: the merge mustn't go on drawing what its code has hidden); cloned, the copy as its code has it
  */
 export function mergeAway(m: THREE.Mesh, span: WorldSpan) {
-  const st: MergeState = { span, hidden: true, lifted: false, want: true, wait: HOME_LOOKS, backAt: -1e9 }
+  const st: MergeState = { span, hidden: true, lifted: false, wait: HOME_LOOKS, backAt: -1e9 }
   STATE.set(m, st)
-  Object.defineProperty(m, 'visible', {
-    configurable: true,
-    get: () => (st.hidden && !st.lifted && !cloning && WORLD.drawing > 0 ? false : st.want),
-    set: (v: boolean) => {
-      st.want = v
-      if (!v && st.hidden) takeOut(m)
-    },
-  })
-  // (its copy (Object3D.copy reads `visible` off it) shown as its code set it, not hidden as the merge has it)
-  const own = m.clone
-  m.clone = function (this: THREE.Mesh, recursive?: boolean) {
-    cloning++
-    try { return own.call(this, recursive) } finally { cloning-- }
-  } as typeof m.clone
+  HIDDEN.add(m)
 }
 /** taken out of the room's merge for good: its stretch drawn in, it drawn by itself (as its code wants it); `why` for the dev's list */
 export function takeOut(m: THREE.Mesh, why = 'hidden') {
@@ -168,6 +186,7 @@ export function takeOut(m: THREE.Mesh, why = 'hidden') {
   if (!st.lifted) collapse(s, true)
   st.hidden = false
   st.lifted = false
+  HIDDEN.delete(m)
   WORLD.out++
   // (taken out again soon after it was put back: it comes and goes, so it waits twice as long before it's put back the next time)
   if (performance.now() - st.backAt < BACK_SETTLE_MS) st.wait = Math.min(WAIT_MAX, (st.wait || HOME_LOOKS) * 2)
@@ -187,10 +206,11 @@ const WAIT_MAX = 50
  */
 export function putBack(m: THREE.Mesh) {
   const st = STATE.get(m)
-  if (!st || st.hidden || !st.want) return
+  if (!st || st.hidden || !m.visible) return
   collapse(st.span, false)
   st.hidden = true
   st.lifted = false
+  if (!legacy(m)) HIDDEN.add(m)
   st.backAt = performance.now()
   WORLD.out = Math.max(0, WORLD.out - 1)
   WORLD.backs = (WORLD.backs ?? 0) + 1
@@ -201,13 +221,18 @@ export function putBack(m: THREE.Mesh) {
     if (WORLD.outs.length > 200) WORLD.outs.shift()
   }
 }
-/** given back its own `visible` and `clone` (the room's merge undone): as its code last set it */
+/** given back (the room's merge undone): drawn by itself again, its `visible` as its code last set it */
 export function giveBack(m: THREE.Mesh) {
   const st = STATE.get(m)
   if (!st) return
-  delete (m as { visible?: boolean }).visible
-  delete (m as { clone?: unknown }).clone
-  m.visible = st.want
+  HIDDEN.delete(m)
+  // (one merged away before a hot update of this file: its own accessor and clone let go of, its `visible` a plain property again)
+  if (legacy(m)) {
+    const v = m.visible
+    delete (m as { visible?: boolean }).visible
+    delete (m as { clone?: unknown }).clone
+    m.visible = v
+  }
   STATE.delete(m)
 }
 
@@ -219,5 +244,7 @@ export function lift(m: THREE.Mesh, on: boolean) {
   const st = STATE.get(m)
   if (!st || !st.hidden || st.lifted === on) return
   st.lifted = on
+  if (on) HIDDEN.delete(m)
+  else if (!legacy(m)) HIDDEN.add(m)
   collapse(st.span, on)
 }

@@ -10,7 +10,7 @@ import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { bakeable, colourVertices, countedBatch, homeCopy, plainColours, StaticBatch, mergeByMaterial } from '@/scene/render/StaticBatch'
 import { isDummyMap } from '@/scene/render/materialNormalize'
-import { mergeState } from '@/scene/render/worldMerge'
+import { shownByCode } from '@/scene/render/worldMerge'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { DRY_STORE, parOf, unitsShown } from '@/game/stock/pantry'
 import { NORI, supplyName } from '@/game/stock/supplies'
@@ -1882,7 +1882,7 @@ function standCopy(root: THREE.Object3D, movers: THREE.Object3D[], kindOf: Map<T
     const m = o as THREE.Mesh
     // (shown as its code has it: one the room's merge took while the rest stood still (scene/WorldBatch: a bottle carried a few seconds,
     // the others merged meanwhile) says it's hidden, and was left out, its label gone once the copy hid it)
-    if (!m.isMesh || (m as THREE.SkinnedMesh).isSkinnedMesh || (m as THREE.InstancedMesh).isInstancedMesh || Array.isArray(m.material) || !(mergeState(m)?.want ?? m.visible)) return
+    if (!m.isMesh || (m as THREE.SkinnedMesh).isSkinnedMesh || (m as THREE.InstancedMesh).isInstancedMesh || Array.isArray(m.material) || !shownByCode(m)) return
     const src = m.material as THREE.Material, kind = kindOf.get(src) ?? ''
     const geo = bakeable(m.geometry, new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld))
     let mat = src
