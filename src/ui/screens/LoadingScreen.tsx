@@ -1,7 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useProgress } from '@react-three/drei'
 import { GrillingFish } from '@/ui/art/GrillingFish'
-import { EMBER_SHEETS, NOREN_CREST } from '@/ui/art/loadingLook'
+import { EMBER_SHEETS } from '@/ui/art/loadingLook'
 import { laterPending, laterSeen, sceneDrawn } from '@/scene/render/Later'
 import { veilLifting } from '@/scene/render/worldMerge'
 import { LOADING_LINES, lineStep } from '@/data/loadingLines'
@@ -16,12 +16,9 @@ const STAGE_FROM = 0.45
 const LIFT_MS = 650
 
 // (the veil's still parts (item 798): the same as the page's first placeholder's (ui/art/loadingLook, written into index.html's #boot),
-// the embers going up from the grill and the shop's own noren hung across the top, its crest on the middle panel)
+// the embers going up from the grill; its noren across the top and the name under the fish taken away (item 1073, the owner's 「這個拿掉」))
 const Embers = memo(function Embers() {
   return <div className="loading-embers" aria-hidden="true">{Array.from({ length: EMBER_SHEETS }, (_, i) => <i key={i} />)}</div>
-})
-const Noren = memo(function Noren() {
-  return <div className="loading-noren" aria-hidden="true"><span /><span dangerouslySetInnerHTML={{ __html: NOREN_CREST }} /><span /></div>
 })
 
 /**
@@ -109,7 +106,7 @@ export const LoadingScreen = memo(function LoadingScreen({ scene = true }: { sce
   }, [active, loaded])
   // (some files are only looked for (the HDRIs are tried by several names): a miss isn't a failure unless the loading has stopped too)
   const failed = errors.length > 0 && stuck
-  // (once it's all in, lifted (item 798: it was cut away in a frame): the noren drawn up and the veil faded off the shop (loading.css
+  // (once it's all in, lifted (item 798: it was cut away in a frame): the veil faded off the shop (loading.css
   // .is-leaving), nothing under it held up meanwhile, then gone)
   const [gone, setGone] = useState(false)
   useEffect(() => {
@@ -123,11 +120,9 @@ export const LoadingScreen = memo(function LoadingScreen({ scene = true }: { sce
   return (
     <div ref={veil} className={done ? 'loading-screen is-leaving' : 'loading-screen'} role="status" aria-live="polite">
       <Embers />
-      <Noren />
       <div className="loading-stage">
         <GrillingFish done={(pct ?? 0) / 100} />
         <div className="loading-board">
-          <h1>植樹</h1>
           <small>日式烤魚</small>
           <div className="loading-bar"><i style={{ width: `${pct ?? 0}%`, '--done': (pct ?? 0) / 100 } as React.CSSProperties} /></div>
           {/* (what the shop's doing to get ready, by how far it's come (data/loadingLines, item 175): a wait with something happening in it) */}

@@ -1,9 +1,9 @@
 /* ---- the loading veil over the 3D shop (ui/LoadingScreen; the page's first placeholder, index.html's #boot, is the same look, this file put
-   in the page's head by vite.config.ts's bootLook, item 798): the shop's way in by night. Its own noren (the 3D one's: unbleached cotton, the
-   crest in dark brown) hung across the top from a lacquered rod, stirring a little; under it the fish on the coals, cooking as the shop comes
-   in, its name in gold and a strip of coal catching along as the files come in; the grill's glow from below, embers going up in it, the sea's
+   in the page's head by vite.config.ts's bootLook, item 798): the shop's way in by night. The fish on the coals, cooking as the shop comes in (its
+   noren over it and its name in gold under it taken away, item 1073, the owner's 「這個拿掉」), and a strip of coal catching along as the
+   files come in; the grill's glow from below, embers going up in it, the sea's
    waves faint in the dark. Every endless motion a transform or an opacity, the compositor's (the page is busy reading the models meanwhile) */
-.loading-screen { position: fixed; inset: 0; z-index: 20000; display: grid; grid-template-rows: auto 1fr; justify-items: center; overflow: hidden;
+.loading-screen { position: fixed; inset: 0; z-index: 20000; display: grid; grid-template-rows: 1fr; justify-items: center; overflow: hidden;
   background:
     radial-gradient(ellipse 85% 42% at 50% 112%, rgb(255 112 38 / 0.3), transparent 72%),
     radial-gradient(ellipse 52% 40% at 50% 56%, rgb(128 72 30 / 0.24), transparent 72%),
@@ -46,39 +46,8 @@
     radial-gradient(circle at 64% 95%, #ffe9b0 0 0.9px, rgb(255 140 50 / 0.7) 1.6px, transparent 4px); }
 @keyframes loading-embers-up { to { transform: translateY(-50%); } }
 
-/* (the noren: three panels side by side, the slits between them only just open, hung down from the top on two cords) */
-.loading-noren { --nw: min(660px, 84vw); position: relative; display: flex; gap: 3px; width: var(--nw); height: min(calc(var(--nw) * 0.3), 24vh);
-  margin-top: 30px; color: #3e2a1c; }
-/* (the rod through the cloth's sleeves: black-red lacquer, brass at each end, round in the light) */
-.loading-noren::before { content: ''; position: absolute; z-index: 1; left: -18px; right: -18px; top: -5px; height: 10px; border-radius: 5px;
-  background:
-    linear-gradient(rgb(255 236 210 / 0.32), transparent 45%, rgb(0 0 0 / 0.38)),
-    linear-gradient(90deg, #c99a3e 0 11px, #5c1e12 11px calc(100% - 11px), #c99a3e calc(100% - 11px));
-  box-shadow: 0 3px 5px rgb(0 0 0 / 0.55); }
-/* (its two cords, up from the rod's ends to above the screen) */
-.loading-noren::after { content: ''; position: absolute; left: -12px; right: -12px; top: -40px; height: 36px;
-  background: linear-gradient(90deg, #6e4c30 0 2px, transparent 2px calc(100% - 2px), #6e4c30 calc(100% - 2px)); }
-/* (each panel: the cotton's weave, its soft folds, the eave's shadow at the top and the grill's warm light at the hem, which is turned up
-   and stitched; each stirring on its own, hung from the rod: a slant, so its foot moves and its top doesn't) */
-.loading-noren > span { flex: 1; position: relative; transform-origin: 50% 0; animation: loading-sway 5.6s ease-in-out infinite alternate;
-  background:
-    repeating-linear-gradient(0deg, rgb(110 88 60 / 0.07) 0 1px, transparent 1px 3px),
-    repeating-linear-gradient(90deg, rgb(110 88 60 / 0.05) 0 1px, transparent 1px 3px),
-    repeating-linear-gradient(90deg, rgb(60 40 20 / 0) 0, rgb(60 40 20 / 0.07) 19px, rgb(60 40 20 / 0) 38px),
-    linear-gradient(rgb(18 9 4 / 0.34), transparent 36%),
-    linear-gradient(#d7ccb5, #ebe1cb 62%, #f2e2c2);
-  box-shadow: 0 12px 20px -8px rgb(0 0 0 / 0.6); }
-.loading-noren > span:nth-child(2) { animation-duration: 6.3s; animation-delay: -2.1s; background-position: 0 0, 0 0, 11px 0, 0 0, 0 0; }
-.loading-noren > span:nth-child(3) { animation-duration: 5.1s; animation-delay: -3.7s; background-position: 0 0, 0 0, 23px 0, 0 0, 0 0; }
-.loading-noren > span::after { content: ''; position: absolute; left: 0; right: 0; bottom: 8px; height: 1px;
-  background: repeating-linear-gradient(90deg, rgb(62 42 28 / 0.4) 0 5px, transparent 5px 9px); }
-@keyframes loading-sway { from { transform: skewX(-0.8deg); } to { transform: skewX(0.9deg); } }
-.loading-crest { display: block; width: 100%; height: 100%; }
-.loading-crest-mark { font: 400 19px 'Zen Antique', var(--brush, serif); fill: currentColor; text-anchor: middle; dominant-baseline: central; }
-.loading-crest-name { font: 700 5.6px Georgia, 'Times New Roman', serif; fill: currentColor; }
-
-/* (under the noren: the fish on the coals in a warm light, and the name; a little above the middle of what's left, the grill's glow kept
-   clear below, and on a tall screen kept nearer the noren (it stood a third of the screen under it on a tablet held upright)) */
+/* (the fish on the coals in a warm light; a little above the middle, the grill's glow kept clear below, and on a tall screen kept nearer the
+   top (it stood a third of the screen down on a tablet held upright)) */
 .loading-stage { display: grid; justify-items: center; align-content: center; padding-bottom: max(8vh, calc(100vh - 860px)); }
 /* (its own box for laying out, its size set here (the emblem's, 300 by 220 less the 10 it sits down into the name's space), and a plain
    block (not a grid): the fire, the sparks and the steam in it move every frame, and an SVG's parts moved are laid out again, the boxes
@@ -87,11 +56,7 @@
 .fish-emblem-wrap::before { content: ''; position: absolute; z-index: -1; left: 50%; top: 50%; width: 150%; aspect-ratio: 1; translate: -50% -50%;
   background: radial-gradient(circle, rgb(255 150 60 / 0.17), rgb(255 120 40 / 0.05) 40%, transparent 66%); }
 .loading-board { display: grid; justify-items: center; margin-top: 18px; }
-/* (the name in gold leaf, spaced; its spacing's last share given back so it stands in the middle) */
-.loading-board h1 { margin: 0 -0.3em 0 0; font: 400 clamp(42px, 4.6vw, 54px)/1.12 'Zen Antique', var(--brush, serif); letter-spacing: 0.3em;
-  white-space: nowrap; color: transparent; background: linear-gradient(#fff4d8 18%, #ecc67e 56%, #b9863a 90%); -webkit-background-clip: text;
-  background-clip: text; filter: drop-shadow(0 2px 0 #120a05) drop-shadow(0 0 16px rgb(240 176 90 / 0.3)); }
-/* (and what it is, between two fine gold lines) */
+/* (what it is, between two fine gold lines) */
 .loading-board small { display: flex; align-items: center; gap: 14px; margin: 10px 0 24px; font: 400 13px 'Zen Antique', var(--brush, serif);
   letter-spacing: 0.55em; color: #d9c29a; white-space: nowrap; }
 .loading-board small::before, .loading-board small::after { content: ''; width: 46px; height: 1px;
@@ -125,13 +90,11 @@
   font: inherit; font-weight: 700; letter-spacing: 0.1em; cursor: pointer; box-shadow: 0 3px 0 #2a1a0f; }
 .loading-stuck button:active { transform: translateY(2px); box-shadow: 0 1px 0 #2a1a0f; }
 
-/* (lifted once the shop's all in (ui/LoadingScreen's LIFT_MS): the noren drawn up out of the way as at a shop's door, the fish and the name a
-   little nearer, the whole fading off the shop; nothing under it held up meanwhile) */
+/* (lifted once the shop's all in (ui/LoadingScreen's LIFT_MS): the fish a little nearer, the whole fading off the shop; nothing under it held
+   up meanwhile) */
 .loading-screen.is-leaving { pointer-events: none; animation: loading-fade 0.6s ease-in forwards; }
-.loading-screen.is-leaving .loading-noren { animation: loading-lift 0.6s cubic-bezier(0.55, 0, 0.8, 0.4) forwards; }
 .loading-screen.is-leaving .loading-stage { animation: loading-nearer 0.6s ease-in forwards; }
 @keyframes loading-fade { to { opacity: 0; } }
-@keyframes loading-lift { to { transform: translateY(-120%); } }
 @keyframes loading-nearer { to { transform: scale(1.05); } }
 
 /* (the page's first placeholder (index.html's #boot) before the app's code is here: nothing counted yet, so a glow goes to and fro along the
@@ -148,8 +111,7 @@
 @media (prefers-reduced-motion: reduce) {
   .loading-bar i::after { animation: none; opacity: 0; }
   .loading-embers { display: none; }
-  .loading-noren > span, #boot .loading-bar::before, .loading-screen.is-leaving .loading-noren,
-  .loading-screen.is-leaving .loading-stage { animation: none; }
+  #boot .loading-bar::before, .loading-screen.is-leaving .loading-stage { animation: none; }
 }
 
 /* ---- English: what stands upright in Chinese and Japanese lies across, smaller where it has to fit a small space ---- */
