@@ -116,6 +116,84 @@ const SESSION_LEN = 420
  * handing it its callbacks made afresh and its servings, crew and names as new objects of the same values, and everything under it that
  * isn't memoised with it (scene/steadyProps: each callback a steady one calling the latest, each value kept while it's alike) */
 export const Roasting = steady(RoastingImpl)
+/** (item 804, the Origin window's list of the garbage: the fire's frame, things made for it every frame) the fire's place, for its sound */
+const FIRE_ROOT_AT = new THREE.Vector3()
+/** the model's own heaps of charcoal, never shown (the bed is the sticks thrown on it) */
+const HEAP_NAMES = ['Charcoal', 'BinchotanHeap']
+/** a seasoned piece's bounce run on (bounces' forEach: deleted at its end, as the for-of did) by the frame's step, BOUNCE_DT */
+const BOUNCE_DT = { v: 0 }
+const bounceOn = (k: number, p: Piece, m: Map<Piece, number>) => {
+  if (k + BOUNCE_DT.v / BOUNCE_TIME >= 1) m.delete(p)
+  else m.set(p, k + BOUNCE_DT.v / BOUNCE_TIME)
+}
+/** the grill net's spots handed out: those that hold one, and the list of those on it, kept and refilled every frame */
+const NET_TAKEN = new Set<number>()
+const NET_LIST: Piece[] = []
+const longestOnFirst = (a: Piece, b: Piece) => b.progress - a.progress
+const firstOrderedFirst = (a: Piece, b: Piece) => a.copy - b.copy
+/** (the seasonings' tools, every frame: one kept for each step's offset and turn, the way they tip about made once (it was made and normalised
+ * afresh each time, the same numbers)) */
+const TOOL_V = new THREE.Vector3(), TOOL_Q = new THREE.Quaternion(), TOOL_TIP = new THREE.Vector3(1, 0, -1).normalize()
+/** whether the tool gone through is lit (pointed at, held or its piece's carrier): its meshes given their own material and lit or not (its
+ * traverse's, made once: a function made for each tool every frame before) */
+const TOOL_LIT = { v: false }
+const toolGlow = (o: THREE.Object3D) => {
+  if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshToonMaterial) {
+    // (the spoons' and brushes' handles share one wood material: each gets its own, so only this one glows)
+    if (!o.userData.ownMaterial) {
+      o.material = o.material.clone()
+      o.userData.ownMaterial = true
+    }
+    o.material.emissive.set(TOOL_LIT.v ? HOVER_GLOW : 0x000000)
+  }
+}
+/** (the soup and the sake going down as they're drunk, every frame) what the traverse of the fire's model needs, set before it: the order's
+ * drinks, how much is left in each, the frame's step */
+const LIQ: { drinks: readonly string[] | undefined; sips: Map<string, { left: number; level: number }> | null; dt: number } = { drinks: undefined, sips: null, dt: 0 }
+const LIQUID_NAME = /^(Miso|Sake)Liquid/
+/** a soup bowl's or a sake cup's liquid: its first child so named */
+function liquidOf(o: THREE.Object3D) {
+  for (let i = 0; i < o.children.length; i++) if (LIQUID_NAME.test(o.children[i].name)) return o.children[i]
+  return undefined
+}
+/** the liquid in a drink of the order sunk and narrowed to how much is left (soup going down as it's drunk; a bowl taken off the order comes
+ * back full next time) (the traverse's, made once: made every frame before) */
+const liquidStep = (o: THREE.Object3D) => {
+  const id = o.userData.itemId as string | undefined
+  if (!id || !LIQ.drinks?.includes(id)) return
+  const liquid = liquidOf(o)
+  if (!liquid) return
+  if (!liquid.userData.full) liquid.userData.full = { y: liquid.position.y }
+  const sips = LIQ.sips!
+  if (!o.visible || o.scale.x < 0.01) {
+    sips.delete(o.uuid)
+    return
+  }
+  const s = sips.get(o.uuid)
+  if (!s) {
+    liquid.position.y = liquid.userData.full.y
+    liquid.scale.set(1, 1, 1)
+    liquid.visible = true
+    return
+  }
+  s.level += (s.left / SIPS - s.level) * Math.min(1, LIQ.dt * 4)
+  const gone = 1 - s.level
+  // (the sake cup is much shallower than the soup bowl)
+  const cup = liquid.name.startsWith('Sake')
+  liquid.position.y = liquid.userData.full.y - gone * (cup ? 0.022 : 0.07)
+  liquid.scale.set(1 - gone * (cup ? 0.5 : 0.42), 1, 1 - gone * (cup ? 0.5 : 0.42))
+  liquid.visible = s.level > 0.03
+}
+/** a piece by its key, by index (a test made for it every frame before) */
+function pieceByKey(all: readonly Piece[], key: string) {
+  for (let i = 0; i < all.length; i++) if (all[i].key === key) return all[i]
+  return undefined
+}
+/** whether a customer's takeaway order is ready (a test made for each piece every frame before: TAKEOUT.orders.some) */
+function takeoutReady(guest: unknown) {
+  for (let i = 0; i < TAKEOUT.orders.length; i++) { const o = TAKEOUT.orders[i]; if (o.id === guest && o.ready) return true }
+  return false
+}
 function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false, fire, heat, onOffFire, onEat,
   onNotice, smoke, blackSmoke, ai = false, research = false, onOrder, onAddCharcoal, onSay, chef = CHEFS[1], onGuests, space = 'closed',
   locked = false, notes = {}, crowd = 1, blessed = false, onDrink, onWalkOut, onVisit, lang = 'zh', names = {}, crew = [], bar = true,
@@ -3462,7 +3540,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         if (keep > 0) keep--
       }
     }
-    for (const c of coals.current) {
+    const coalList = coals.current
+    for (let ci = 0; ci < coalList.length; ci++) {
+      const c = coalList[ci]
       if (!c || !c.g) continue
       // (the glow: black at first, then a deep red creeping in, orange, and the face going grey under it as it kindles)
       if (c.gone) continue
@@ -3549,7 +3629,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       c.g.position.set(c.x, c.y, c.z)
     }
     // (the broken pieces: falling to rest, a faint red in them dying out (it's burnt nearly through), then lying grey until they fade)
-    for (const k of crumbs.current) {
+    const crumbList = crumbs.current
+    let crumbOld = false
+    for (let ki = 0; ki < crumbList.length; ki++) {
+      const k = crumbList[ki]
       if (!k.m) continue
       k.age += delta * GAME_SPEED.value
       if (k.y > k.ty || k.vy > 0) {
@@ -3566,7 +3649,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         k.mat.opacity = Math.max(0, 1 - (k.age - 40) / 3)
       }
     }
-    if (crumbs.current.some((k) => k.age > 43)) crumbs.current = crumbs.current.filter((k) => k.age <= 43)
+    for (let ki = 0; ki < crumbs.current.length && !crumbOld; ki++) if (crumbs.current[ki].age > 43) crumbOld = true
+    if (crumbOld) crumbs.current = crumbs.current.filter((k) => k.age <= 43)
     // (the sticks and the crumbs drawn as they now are)
     coalDraw.draw(coals.current, crumbs.current)
     // (sparks and ash from the landings: thrown up, falling back, fading out)
@@ -3631,9 +3715,11 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     const target = heatOf()
     // (the fire's sound: its crackle by how hot, its sizzle by what's over it; loud with the camera near the fire, faint across the room)
     if (active) {
-      const over = pieces.current.filter((p) => present(p) && !p.collected && !p.staged && !p.carried).length
+      // (item 804: counted by index, not a list made of them every frame; the place into one kept for it)
+      let over = 0
+      for (let i = 0; i < pieces.current.length; i++) { const p = pieces.current[i]; if (present(p) && !p.collected && !p.staged && !p.carried) over++ }
       const snd = fireSound(Math.min(1, target), over)
-      const camD = frameCam.position.distanceTo(root.getWorldPosition(new THREE.Vector3()))
+      const camD = frameCam.position.distanceTo(root.getWorldPosition(FIRE_ROOT_AT))
       fireAmbience(snd.crackle, snd.sizzle, THREE.MathUtils.clamp(1.4 - camD / 12, 0.15, 1), tick(delta))
     }
     // (the coals' own state eases toward the fire: charcoal added swells up and kindles over a moment, the pile shrinks back slowly as it burns)
@@ -3645,21 +3731,22 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (the ash bed stays as it is under the charcoal, lit or not: the first sticks go on over it, and it isn't swapped away)
     const burning = f > 0.02
     // (the model's own heap of orange lumps is never shown: the bed is the sticks thrown on it, all one kind, and a fire lit with none gets a few laid on it)
-    for (const nm of ['Charcoal', 'BinchotanHeap']) {
-      const o = root.getObjectByName(nm)
+    for (let i = 0; i < HEAP_NAMES.length; i++) {
+      const o = root.getObjectByName(HEAP_NAMES[i])
       if (o) o.visible = false
     }
     // (as many as the fire's level has burning (item 199: a handful's six or seven under a gauge at half, eighteen's worth))
     if (burning && !bedSeeded.current && !coals.current.some((c) => c && !c.gone && !c.dying)) { bedSeeded.current = true; dropCoals(undefined, Math.max(1, glowingFor(fire?.current ?? f))) }
 
-    embers.current.forEach((e, i) => {
+    for (let i = 0; i < embers.current.length; i++) {
+      const e = embers.current[i]
       // no fire, no glow; as the heap kindles its glow goes from a deep red, through orange, toward a yellower white at the full blaze, and it breathes
       const flick = 0.93 + 0.07 * Math.sin(clock * 6.1 + i * 2.3) * Math.sin(clock * 2.7 + i)
       e.mat.emissiveIntensity = e.base * 1.23 * f ** 1.6 * flick
       e.mat.emissive.setRGB(0.55 + 0.45 * Math.min(1, f * 1.3), 0.1 + 0.5 * Math.min(1, f) ** 1.5, 0.02 + 0.18 * Math.min(1, f) ** 3)
       const gain = 1 + ((ASH_GAIN[e.mat.name] ?? 1) - 1) * ash ** 1.5
       e.mat.color.copy(e.color).lerp(ASH_TINT, ash).multiplyScalar(gain)
-    })
+    }
     if (scannedCount.current !== root.children.length) scan()
     const dt = tick(delta)
     // fanned-up heat burns the coals faster while it lasts (more the hotter it's been fanned), and dies back once the
@@ -3687,35 +3774,14 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     if (fire && fire.current > 1) fire.current = Math.max(1, fire.current - dt * GAME_SPEED.value * FAN_OVER_BURN * ((fire.current - 1) / (FIRE_FANNED_MAX - 1)))
     // soup going down as it's drunk: the surface sinks into the bowl and narrows with it; a bowl taken off the
     // order comes back full next time
-    root.traverse((o) => {
-      const id = o.userData.itemId as string | undefined
-      if (!id || !roast.drinks?.includes(id)) return
-      const liquid = o.children.find((c) => /^(Miso|Sake)Liquid/.test(c.name))
-      if (!liquid) return
-      if (!liquid.userData.full) liquid.userData.full = { y: liquid.position.y }
-      if (!o.visible || o.scale.x < 0.01) {
-        sips.current.delete(o.uuid)
-        return
-      }
-      const s = sips.current.get(o.uuid)
-      if (!s) {
-        liquid.position.y = liquid.userData.full.y
-        liquid.scale.set(1, 1, 1)
-        liquid.visible = true
-        return
-      }
-      s.level += (s.left / SIPS - s.level) * Math.min(1, dt * 4)
-      const gone = 1 - s.level
-      // (the sake cup is much shallower than the soup bowl)
-      const cup = liquid.name.startsWith('Sake')
-      liquid.position.y = liquid.userData.full.y - gone * (cup ? 0.022 : 0.07)
-      liquid.scale.set(1 - gone * (cup ? 0.5 : 0.42), 1, 1 - gone * (cup ? 0.5 : 0.42))
-      liquid.visible = s.level > 0.03
-    })
+    LIQ.drinks = roast.drinks; LIQ.sips = sips.current; LIQ.dt = dt
+    root.traverse(liquidStep)
+    LIQ.sips = null
     // seasonings: the one being carried follows the pointer, tipped to pour over the food beneath it (a little
     // sprinkle or drip falls while it's over something); the rest sit in their places, glowing when pointed at
     const d = drag.current
-    for (const t of tools) {
+    for (let ti = 0; ti < tools.length; ti++) {
+      const t = tools[ti]
       const held = d?.tool === t
       if (held && t.kind === 'salt' && hand.current) hand.current.position.copy(t.node.position).add(HAND_OFFSET)
       const pour = pouring.current?.tool === t ? pouring.current : null
@@ -3724,10 +3790,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         d!.scoop = Math.min(1, d!.scoop + dt / 0.55)
         const k = d!.scoop
         const down = Math.sin(Math.min(1, k * 1.25) * Math.PI)
-        t.node.position.copy(t.home).add(new THREE.Vector3(0, -0.11 * down + 0.06 * Math.max(0, k - 0.6) / 0.4, 0))
-        t.node.quaternion.copy(t.homeQ).premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, -1).normalize(), -0.25 * down))
+        t.node.position.copy(t.home).add(TOOL_V.set(0, -0.11 * down + 0.06 * Math.max(0, k - 0.6) / 0.4, 0))
+        t.node.quaternion.copy(t.homeQ).premultiply(TOOL_Q.setFromAxisAngle(TOOL_TIP, -0.25 * down))
         if (k > 0.45 && dipperWater) { dipperWater.visible = true; dipperWater.scale.setScalar(1) }
-        if (Math.random() < dt * 12 * down) emit('water', t.node.position.clone().add(new THREE.Vector3(0, 0.02, 0)), 2)
+        if (Math.random() < dt * 12 * down) emit('water', t.node.position.clone().add(TOOL_V.set(0, 0.02, 0)), 2)
       } else if (held) {
         const dd = d!
         dd.t += dt
@@ -3737,12 +3803,12 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         dd.base.lerp(dd.at, Math.min(1, dt * 14))
         const act = toolAction(t.kind, dd.t)
         t.node.position.copy(dd.base).addScaledVector(act.off, dd.pour)
-        t.node.quaternion.copy(t.homeQ).premultiply(new THREE.Quaternion().setFromAxisAngle(
-          new THREE.Vector3(1, 0, -1).normalize(), (t.kind === 'water' ? 0 : 0.2) + dd.pour * (0.9 + act.tilt)))
+        t.node.quaternion.copy(t.homeQ).premultiply(TOOL_Q.setFromAxisAngle(
+          TOOL_TIP, (t.kind === 'water' ? 0 : 0.2) + dd.pour * (0.9 + act.tilt)))
         // (its grains or drops falling evenly, as fast as it's worked: none while it's only being carried)
         if (t.kind !== 'water' && dd.target) {
           dd.acc += dt * act.rate * dd.pour
-          for (; dd.acc >= 1; dd.acc -= 1) emit(t.kind, t.node.position.clone().add(new THREE.Vector3(0, -0.05, 0)), 1)
+          for (; dd.acc >= 1; dd.acc -= 1) emit(t.kind, t.node.position.clone().add(TOOL_V.set(0, -0.05, 0)), 1)
           dd.tick += dt
           if (dd.tick > 0.16) { dd.tick = 0; sprinkleTick(t.kind) }
           // (held over a piece, it goes on every so often: a moment after it's come over the piece, and no sooner after the last time than
@@ -3764,8 +3830,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         pour.left -= dt
         const k = 1 - Math.max(0, pour.left) / 0.8
         t.node.position.lerp(pour.at, Math.min(1, dt * 14))
-        t.node.quaternion.copy(t.homeQ).premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, -1).normalize(), Math.min(1, k * 2) * 1.9))
-        if (k > 0.2 && k < 0.95) emit('water', t.node.position.clone().add(new THREE.Vector3(0.03, -0.04, 0.03)), 4)
+        t.node.quaternion.copy(t.homeQ).premultiply(TOOL_Q.setFromAxisAngle(TOOL_TIP, Math.min(1, k * 2) * 1.9))
+        if (k > 0.2 && k < 0.95) emit('water', t.node.position.clone().add(TOOL_V.set(0.03, -0.04, 0.03)), 4)
         if (dipperWater) dipperWater.scale.setScalar(Math.max(0.01, 1 - Math.max(0, k - 0.25) / 0.6))
         if (pour.left <= 0) {
           pouring.current = null
@@ -3784,16 +3850,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       }
       const lit = active && (held || hoveredTool.current === t ||
         (!!shift.current && carrierOf(t.node.name) === shift.current.key))
-      t.node.traverse((o) => {
-        if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshToonMaterial) {
-          // (the spoons' and brushes' handles share one wood material: each gets its own, so only this one glows)
-          if (!o.userData.ownMaterial) {
-            o.material = o.material.clone()
-            o.userData.ownMaterial = true
-          }
-          o.material.emissive.set(lit ? HOVER_GLOW : 0x000000)
-        }
-      })
+      TOOL_LIT.v = lit
+      t.node.traverse(toolGlow)
     }
     {
       // (the ledge as one: once it's been still a second where it is, and only while nothing on it is held, pointed at or carried back)
@@ -3830,38 +3888,52 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       grains.geometry.attributes.color.needsUpdate = true
     }
     // (the seasoned pieces' bounces run on; the rings spread and fade)
-    for (const [p, k] of bounces.current) {
-      if (k + dt / BOUNCE_TIME >= 1) bounces.current.delete(p)
-      else bounces.current.set(p, k + dt / BOUNCE_TIME)
-    }
-    ringObjs.current.forEach((ring, k) => {
-      if (!ring) return
+    BOUNCE_DT.v = dt
+    bounces.current.forEach(bounceOn)
+    for (let k = 0; k < ringObjs.current.length; k++) {
+      const ring = ringObjs.current[k]
+      if (!ring) continue
       const left = ringLife.current[k]
       ring.visible = left > 0
-      if (left <= 0) return
+      if (left <= 0) continue
       ringLife.current[k] = left - dt
       const u = 1 - Math.max(0, ringLife.current[k]) / RING_LIFE
       ring.scale.setScalar(0.6 + u * 1.6)
       ;(ring.material as THREE.MeshBasicMaterial).opacity = 0.75 * (1 - u)
-    })
+    }
     // the grill net holds a few at a time: hand free spots to waiting pieces, first ordered first
     const spots = roast.netSpots ?? []
     if (spots.length) {
       const onNet = (p: Piece) => roast.net?.includes(p.id) && present(p) && !p.collected && !p.staged
       // (one spot, one piece: should two hold the same, the one that's been on longest keeps it and the other waits its turn off the net;
       // and what's done but still lying on it, waiting to be taken to the plating place, keeps its own (item 332))
-      const taken = new Set<number>()
-      for (const p of pieces.current) if (p.collected && p.netSpot !== null && roast.net?.includes(p.id)) taken.add(p.netSpot)
-      for (const p of pieces.current.filter((q) => onNet(q) && q.netSpot !== null).sort((a, b) => b.progress - a.progress)) {
+      // (item 804: the set and the two lists kept and refilled, in the same order and sorted the same way (a stable sort), by index; nothing
+      // made for it every frame)
+      const taken = NET_TAKEN
+      taken.clear()
+      const all = pieces.current
+      for (let i = 0; i < all.length; i++) { const p = all[i]; if (p.collected && p.netSpot !== null && roast.net?.includes(p.id)) taken.add(p.netSpot) }
+      const held = NET_LIST
+      held.length = 0
+      for (let i = 0; i < all.length; i++) if (onNet(all[i]) && all[i].netSpot !== null) held.push(all[i])
+      held.sort(longestOnFirst)
+      for (let i = 0; i < held.length; i++) {
+        const p = held[i]
         if (taken.has(p.netSpot!)) p.netSpot = null
         else taken.add(p.netSpot!)
       }
-      for (const p of pieces.current.filter((q) => onNet(q) && q.netSpot === null).sort((a, b) => a.copy - b.copy)) {
-        const free = spots.findIndex((_, i) => !taken.has(i))
+      held.length = 0
+      for (let i = 0; i < all.length; i++) if (onNet(all[i]) && all[i].netSpot === null) held.push(all[i])
+      held.sort(firstOrderedFirst)
+      for (let i = 0; i < held.length; i++) {
+        const p = held[i]
+        let free = -1
+        for (let k = 0; k < spots.length; k++) if (!taken.has(k)) { free = k; break }
         if (free < 0) break
         p.netSpot = free
         taken.add(free)
       }
+      held.length = 0
     }
     const waiting = (p: Piece) => !!roast.net?.includes(p.id) && !p.collected && !p.staged && p.netSpot === null
     // what's waiting on the tray, in the order it arrived
@@ -3880,7 +3952,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       }
       T.keys = []
     }
-    if (!fetchLive) for (const p of pieces.current) if (p.fetching) { p.fetching = false; p.fresh = true; p.node.userData.shrink = undefined; FRIDGE_KICK.at = performance.now() }
+    if (!fetchLive) for (let pi = 0, all = pieces.current; pi < all.length; pi++) { const p = all[pi]; if (p.fetching) { p.fetching = false; p.fresh = true; p.node.userData.shrink = undefined; FRIDGE_KICK.at = performance.now() } }
     const onTray = pieces.current.filter((p) => p.staged && !p.fetching && present(p) && !p.carried && p.trash < 0)
       .sort((a, b) => a.stagedAt - b.stagedAt)
     // (those on the raw dish don't take a place on the tray; nor the potatoes in their foil, which wait in the basket (item 583))
@@ -3897,7 +3969,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // ---- the places round the fire (game/fireSlots): each given up as what holds it leaves it, in his hands to the plating place, flying off
     // by itself, done with, or back on the board; every piece, a fish's rod its own or not (held by those without one, a rush's fire was
     // taken up whole by what had long been eaten, and nothing more went on)
-    for (const p of pieces.current) {
+    for (let pi = 0, all = pieces.current; pi < all.length; pi++) {
+      const p = all[pi]
       if (p.ringSlot === undefined && p.netSpot === null) continue
       const gone = !present(p) || p.trash >= 0 || p.eaten || p.staged || p.fetching ||
         (p.collected && (CHEF_CARRY.key === p.key ? CHEF_CARRY.phase !== 'reach' : p.flight > 0))
@@ -3909,7 +3982,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     {
       const now = performance.now()
       let inUse = 0
-      for (const p of pieces.current) {
+      for (let pi = 0, all = pieces.current; pi < all.length; pi++) {
+        const p = all[pi]
         if (!p.sticks.length) continue
         const here = present(p) && p.trash < 0 && !p.eaten
         // (researching, what's on the board is skewered by hand: a clean skewer dragged from the holder onto it (the owner's))
@@ -4005,7 +4079,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       }
       // (a takeaway's, shut in its box once its lid's on, or gone out with it: not drawn through the lid (it lay over it, the owner saw);
       // drawn again as soon as it's anything else)
-      const boxed = p.container === 'takeout' && p.collected && (p.eaten || TAKEOUT.orders.some((o) => o.id === p.guest && o.ready))
+      const boxed = p.container === 'takeout' && p.collected && (p.eaten || takeoutReady(p.guest))
       if (boxed) { p.node.visible = false; p.node.userData.boxed = true } else if (p.node.userData.boxed) { p.node.visible = true; p.node.userData.boxed = false }
       if (!present(p)) {
         // taken off the order: next time it comes back raw, on the tray
@@ -4404,7 +4478,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (p.puffs.length) {
         const puff = THREE.MathUtils.smoothstep(r, 0.55, 1.15)
         const breathe = p.collected ? 0 : Math.sin(performance.now() / 380 + p.copy) * 0.05 * puff
-        for (const m of p.puffs) m.morphTargetInfluences![0] = Math.min(1, puff + breathe)
+        for (let mi = 0; mi < p.puffs.length; mi++) p.puffs[mi].morphTargetInfluences![0] = Math.min(1, puff + breathe)
       }
       // (raw to done its sides' own colour now, the shader's; past done the whole of it darkening as before)
       if (r < 1) tint.copy(DONE_TINT)
@@ -4415,7 +4489,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // potatoes in the basket keep their foil until clicked; then it opens out, swells and falls away
       if (p.unwrapped) p.unwrapT = Math.min(1, p.unwrapT + dt / 0.7)
       const peel = p.unwrapped ? p.unwrapT : -1
-      for (const { mat, mesh, base, emissive, foil, show, eye } of p.mats) {
+      for (let mi = 0; mi < p.mats.length; mi++) {
+        const { mat, mesh, base, emissive, foil, show, eye } = p.mats[mi]
         // (hide the mesh rather than the material, so its ink outline goes with it)
         if (show === 'closed') mesh.visible = !(p.unwrapped && p.unwrapT > (foil ? 0.05 : 0.35))
         if (show === 'open') {
@@ -4529,7 +4604,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       const sl = PLATING.slots[k]
       if (!sl) continue
       let flying = 0, landed = 0, onTray = 0
-      for (const q of pieces.current) {
+      for (let qi = 0, all = pieces.current; qi < all.length; qi++) {
+        const q = all[qi]
         if (q.via !== 'plated' || q.readyAt !== k || q.eaten || q.trash >= 0 || SERVICE.claimed.has(q.key) || SERVICE.carried.has(q.key)) continue
         // (one just set down by the tongs is still theirs this frame (item 317): it's waiting for its server from the next, and the plate
         // taken up in between went without it)
@@ -4551,7 +4627,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     KAKUBAT.out = space === 'open'
     {
       let n = 0
-      if (space === 'open') for (const q of pieces.current) if (!q.eaten && q.trash < 0 && (q.trayAt !== undefined || (q.keepWarm && q.collected && q.container?.startsWith('bowl')))) n++
+      if (space === 'open') for (let qi = 0, all = pieces.current; qi < all.length; qi++) { const q = all[qi]; if (!q.eaten && q.trash < 0 && (q.trayAt !== undefined || (q.keepWarm && q.collected && q.container?.startsWith('bowl')))) n++ }
       KAKUBAT.n = n
     }
 
@@ -4559,7 +4635,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     {
       const C = CHEF_CARRY
       if (tongs.current) tongs.current.visible = false
-      const p = C.key ? pieces.current.find((q) => q.key === C.key) : undefined
+      const p = C.key ? pieceByKey(pieces.current, C.key) : undefined
       if (C.key && (!p || !present(p) || p.eaten || p.trash >= 0 || performance.now() - OWNER_GRILL.seenAt > 1000)) {
         // (gone meanwhile, or nobody to carry it: let go, it goes on by itself)
         C.key = null; C.phase = 'idle'; C.lean = 0; C.hold = false
@@ -4674,7 +4750,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     if (smoke) {
       let s = 0
       let b = 0
-      for (const p of pieces.current) {
+      for (let pi = 0, all = pieces.current; pi < all.length; pi++) {
+        const p = all[pi]
         if (!present(p) || p.collected || waiting(p)) continue
         const r = p.progress / roast.times[p.id]
         // (pale smoke while it cooks; once it's burning there's only the black)
@@ -4695,7 +4772,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     let needBaskets = 1
     let needDishes = 1
     const cap = basketHolds()
-    for (const p of pieces.current) {
+    for (let pi = 0, all = pieces.current; pi < all.length; pi++) {
+      const p = all[pi]
       // (what's served at the bar has a slot too, but it's the customers' and needs no plate out by the fire)
       if (p.slot === null || p.eaten || !present(p) || p.container === 'bar' || p.container?.startsWith('bowl')) continue
       if (inBasket(p)) needBaskets = Math.max(needBaskets, Math.floor(p.slot / cap) + 1)
@@ -4706,8 +4784,12 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     if (needBaskets !== basketCount) setBasketCount(needBaskets)
     if (needDishes !== dishCount) setDishCount(needDishes)
     // skewers off the fire (for the fire's limit), and potatoes still around (for the basket's)
-    const off = pieces.current.filter((p) => (p.collected || p.staged) && present(p) && !p.loose).length
-    const loose = pieces.current.filter((p) => inBasket(p) && present(p) && !p.eaten).length
+    let off = 0, loose = 0
+    for (let pi = 0, all = pieces.current; pi < all.length; pi++) {
+      const p = all[pi]
+      if ((p.collected || p.staged) && present(p) && !p.loose) off++
+      if (inBasket(p) && present(p) && !p.eaten) loose++
+    }
     if (off * 1000 + loose !== lastOff.current) {
       lastOff.current = off * 1000 + loose
       onOffFire?.(off, loose)
@@ -4722,7 +4804,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       return
     }
     const next: { key: string; id: string; name?: string; state: TagState }[] = []
-    for (const p of pieces.current) {
+    for (let pi = 0, all = pieces.current; pi < all.length; pi++) {
+      const p = all[pi]
       if (!present(p) || p.collected || p.staged || (roast.net?.includes(p.id) && p.netSpot === null)) continue
       const r = p.progress / roast.times[p.id]
       const s = stageOf(r)
