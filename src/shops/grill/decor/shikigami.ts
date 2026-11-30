@@ -135,16 +135,16 @@ export function paintShikigami(g: CanvasRenderingContext2D) {
   g.textAlign = 'center'; g.textBaseline = 'middle'
   const nx = W - 104
   g.font = `700 100px ${BRUSH}`
-  ;['聞', '野'].forEach((ch, i) => g.fillText(ch, nx, H * 0.2 + i * 108))
+  ;['植', '樹'].forEach((ch, i) => g.fillText(ch, nx, H * 0.2 + i * 108))
   g.font = `700 40px ${BRUSH}`
   ;[...'炭火焼魚'].forEach((ch, i) => g.fillText(ch, nx - 96, H * 0.15 + i * 44))
   // (the verse: the owner's own, in two columns, right to left)
   g.font = `400 27px ${BRUSH}`
   ;['炭の香や', '串の雫に秋の声'].forEach((line, c) => [...line].forEach((ch, i) => g.fillText(ch, nx - 150 - c * 34, H * 0.5 + i * 30)))
-  // (the seal: a red square, 聞 in it reversed out)
+  // (the seal: a red square, 植 in it reversed out (聞 before, item 1071))
   g.fillStyle = '#b3261c'
   g.fillRect(nx - 28, H - 112, 56, 56)
   g.fillStyle = '#e9ddc2'
   g.font = `700 38px ${BRUSH}`
-  g.fillText('聞', nx, H - 83)
+  g.fillText('植', nx, H - 83)
 }

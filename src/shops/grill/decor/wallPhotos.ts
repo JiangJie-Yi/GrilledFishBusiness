@@ -711,7 +711,7 @@ export function paintWallSigns(g: CanvasRenderingContext2D, zh: boolean) {
   // (the owner with a famous guest before the noren, signed across in silver pen)
   snapshot(g, WALL_SIGNS.photos[0], (fr) => {
     g.fillStyle = '#e9dcc0'; g.fillRect(fr.x, fr.y, fr.w, fr.h)
-    // (the noren: three panels of indigo, split from a little under its top, the shop's crest (聞 in a ring) on the middle one)
+    // (the noren: three panels of indigo, split from a little under its top, the shop's crest (植 in a ring; 聞 before, item 1071) on the middle one)
     const nx = fr.x + fr.w * 0.06, nw = fr.w * 0.88, nh = fr.h * 0.56
     g.fillStyle = '#26345a'; g.fillRect(nx, fr.y, nw, nh)
     g.fillStyle = '#e9dcc0'
@@ -720,7 +720,7 @@ export function paintWallSigns(g: CanvasRenderingContext2D, zh: boolean) {
     g.strokeStyle = '#f2ead8'; g.lineWidth = 2
     g.beginPath(); g.arc(cx, cy, cr, 0, Math.PI * 2); g.stroke()
     g.fillStyle = '#f2ead8'; g.font = `700 ${Math.round(cr * 1.3)}px ${BRUSH}`; g.textAlign = 'center'; g.textBaseline = 'middle'
-    g.fillText('聞', cx, cy + 1)
+    g.fillText('植', cx, cy + 1)
     g.fillStyle = '#6a4a2a'; g.fillRect(fr.x, fr.y + fr.h * 0.8, fr.w, fr.h * 0.2)
     drawFolk(g, fr.x + fr.w * 0.34, fr.y + fr.h * 0.97, fr.h * 0.16, { id: 'photo-owner', role: 'owner', look: { age: 'middle', female: false } as Look })
     drawFolk(g, fr.x + fr.w * 0.66, fr.y + fr.h * 0.97, fr.h * 0.16, { id: 'photo-guest', role: 'server', look: { age: 'middle', female: false } as Look, peace: true,
@@ -799,7 +799,7 @@ export const SIGN_PIECES: SignPiece[] = [
   { kind: 'shikishi', to: '大将へ', sign: 'Kurokawa', name: '黒川', lines: ['魚が主役の店'], date: '令和七年 師走', pen: 'sumi', seed: 67, cap: 0, end: 'loop', seal: '黒川' },
   { kind: 'round', to: '', sign: 'Sakura', name: 'さくら', lines: ['炭火の香り'], date: '', pen: 'sumi', seed: 11, cap: 1, end: 'under', seal: '桜' },
   { kind: 'black', to: 'To Chef', sign: 'Kenyui', name: 'Ken & Yui', lines: ['Happy 1st Anniversary'], date: '2026.11.8', pen: 'black', seed: 37, cap: 2, end: 'loop', doodle: 'heart' },
-  { kind: 'polaroid', to: 'To 聞野', sign: 'Xiaoyu', name: '林小雨', lines: ['好吃到想哭！'], date: '2026.6.12', pen: 'blue', seed: 23, cap: 2, end: 'rise' },
+  { kind: 'polaroid', to: 'To 植樹', sign: 'Xiaoyu', name: '林小雨', lines: ['好吃到想哭！'], date: '2026.6.12', pen: 'blue', seed: 23, cap: 2, end: 'rise' },
   { kind: 'wood', to: '給老闆', sign: 'Ahsiang', name: '阿翔', lines: ['老闆加油！'], date: '2026.11.15', pen: 'black', seed: 41, cap: 0, end: 'under', doodle: 'fish' },
   { kind: 'gold', to: '店長さんへ', sign: 'Misaki', name: '大阪より 美咲', lines: ['また来ます！'], date: '2026.10.21', pen: 'pink', seed: 53, cap: 1, end: 'rise', doodle: 'heart' },
   { kind: 'tanzaku', to: '', sign: 'Seiran', name: '青嵐', lines: ['串焼きの煙', 'やさしき夜長かな'], date: '', pen: 'sumi', seed: 29, cap: 0, end: 'under', seal: '青' },

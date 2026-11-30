@@ -17,7 +17,7 @@ import { warmLater } from '@/scene/render/Prewarm'
  * (the owner's, 2026-11-13: "an unknown little brown block on the table". It was a kraft card tray, the table's own brown: open, its food in it
  * read as a little tray; shut, only its white paper band showed, a white card on the table. Now a takeaway bento as they're sold in Japan and
  * Taiwan: a black box, red inside, its rice in its own end (white, a pickled plum on it) and the food beside it; shut, a black lid wrapped in
- * the shop's printed paper (掛け紙: 聞野, 焼魚, its red seal), a red cord round it, the chopsticks in their sleeve under it. Named when
+ * the shop's printed paper (掛け紙: 植樹, 焼魚, its red seal), a red cord round it, the chopsticks in their sleeve under it. Named when
  * pointed at.) One draw for the box, two for the lid.
  * (item 740, the owner's 「外帶餐盒要木質感」: in thin cedar now, as a 折箱 (折詰) is: the box, its lining, its cells' walls and the lid
  * pale sugi with its grain, the lid still wrapped in the shop's paper and tied with the red cord. The wood one material of its own (its grain
@@ -306,8 +306,8 @@ const KAKEGAMI = signTexture(256, Math.round(256 * (BOX_W - 0.03) / (BOX_Z1 - BO
   g.strokeRect(12, 12, w - 24, h - 24)
   g.lineWidth = 2
   g.strokeRect(22, 22, w - 44, h - 44)
-  brushText(g, '聞', w * 0.38, h * 0.3, 104, { fill: '#1d1712' })
-  brushText(g, '野', w * 0.38, h * 0.56, 104, { fill: '#1d1712' })
+  brushText(g, '植', w * 0.38, h * 0.3, 104, { fill: '#1d1712' })
+  brushText(g, '樹', w * 0.38, h * 0.56, 104, { fill: '#1d1712' })
   brushText(g, '焼', w * 0.74, h * 0.3, 46, { fill: '#b3241c' })
   brushText(g, '魚', w * 0.74, h * 0.42, 46, { fill: '#b3241c' })
   g.fillStyle = '#b3241c'

@@ -127,7 +127,7 @@ export const LoadingScreen = memo(function LoadingScreen({ scene = true }: { sce
       <div className="loading-stage">
         <GrillingFish done={(pct ?? 0) / 100} />
         <div className="loading-board">
-          <h1>聞野</h1>
+          <h1>植樹</h1>
           <small>日式烤魚</small>
           <div className="loading-bar"><i style={{ width: `${pct ?? 0}%`, '--done': (pct ?? 0) / 100 } as React.CSSProperties} /></div>
           {/* (what the shop's doing to get ready, by how far it's come (data/loadingLines, item 175): a wait with something happening in it) */}

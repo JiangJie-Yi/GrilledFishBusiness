@@ -286,7 +286,7 @@ CT = BT + 0.0002
 bk.append(box("ManualBand", S(BW - 0.016, 0.0003, 0.05 * K), P(0.004, CT, -0.03 * K), M["band"]))
 bk.append(text("ManualTitle", "收銀機操作說明書", 0.0115 * K, M["ink"], P(0.004, CT + 0.0003, -0.037 * K), (0, 0, 0), ZH, fit=BW - 0.028))
 bk.append(text("ManualTitleJa", "レジスター 取扱説明書", 0.0068 * K, M["ink"], P(0.004, CT + 0.0003, -0.019 * K), (0, 0, 0), JA, fit=BW - 0.036))
-bk.append(text("ManualFoot", "聞野 日式烤魚　店內用", 0.0055 * K, M["white"], P(0.004, CT, 0.064 * K), (0, 0, 0), ZH, fit=BW - 0.036))
+bk.append(text("ManualFoot", "植樹 日式烤魚　店內用", 0.0055 * K, M["white"], P(0.004, CT, 0.064 * K), (0, 0, 0), ZH, fit=BW - 0.036))
 # (the little register on the cover: its body, its display on a stalk, a grid of keys)
 bk.append(box("ManualPicBody", S(0.05 * K, 0.0002, 0.026 * K), P(0.004, CT, 0.03 * K), M["white"]))
 bk.append(box("ManualPicStalk", S(0.003 * K, 0.0002, 0.012 * K), P(0.02 * K, CT, 0.012 * K), M["white"]))

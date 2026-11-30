@@ -39,7 +39,7 @@ const FISH_LANTERN_SAYS = nameOver('【門口】魚燈', '圓燈籠下吊著一�
 // the way in is a dozen pieces, each in edit mode's wrapper)
 export const Entrance = memo(EntranceImpl, (a, b) => a.mark === b.mark && a.at.equals(b.at))
 function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
-  const lantern = mark === '聞野' ? '燒' : mark
+  const lantern = mark === '植樹' ? '燒' : mark
   // (the rain heard inside while it rains (item 623), let go with the shop)
   const rainHum = useMemo(() => rainAmbience(), [])
   useEffect(() => {
@@ -195,7 +195,7 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
         {/* (and the grill's own, cream, 炭火 on it, hung right beside the red one, on its far side from the doorway (the owner's: it hung on the
             doorway's other side)) */}
         <Movable id="chochin2" label="燒烤燈籠"><group position={[-(W / 2 * NOREN_WIDE + 0.12) + 0.26 - CHOCHIN_OFF - CHOCHIN_PAIR, H - 0.08 - 2.25, 0.47]}><Chochin mark={lantern} style="cream" /></group></Movable>
-        {/* (and under the eave in the doorway's middle the big one, the shop's name 聞野 on it (item 300)) */}
+        {/* (and under the eave in the doorway's middle the big one, the shop's name 植樹 on it (item 300; 聞野 before, item 1071)) */}
         <Movable id="chochin-big" label="大紅燈籠"><group position={[0.26, BIG_HANG[0] - 2.25, BIG_HANG[1]]}><Chochin mark={mark} big /></group></Movable>
         </group>
       </Movable>

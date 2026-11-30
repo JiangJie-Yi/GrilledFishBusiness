@@ -707,7 +707,7 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
                     const m = helperOf(crewOf(dish.id), HOUSE_CHEF)
                     return m ? { id: m.id, look: m.look } : null
                   })() : null}
-                  mark={dish.roast ? '聞野' : '食堂'}
+                  mark={dish.roast ? '植樹' : '食堂'}
                   top={dish.roast ? BAR_TOP : 0.465} counters={dish.roast ? GRILL_COUNTERS : undefined} scale={dish.roast ? GRILL_SCALE : 1} offset={dish.roast ? GRILL_OFFSET : undefined}
                   at={dish.roast ? BAR_AT : new THREE.Vector3(-0.59, 0, -0.81).multiplyScalar(1.95)}
                   omiki={dish.roast ? omiki : undefined} onDrink={onDrink} onSay={onSay} /></group>

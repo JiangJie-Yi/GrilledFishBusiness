@@ -36,7 +36,7 @@ const SHIKI_TEX = signTexture(SHIKI_SIZE[0], SHIKI_SIZE[1], (g) => paintShikigam
 if (SHIKI_TEX) SHIKI_TEX.anisotropy = 8
 const SHIKI_MAT = new THREE.MeshToonMaterial({ color: '#ffffff', map: SHIKI_TEX })
 // (on a phone at the start only once the 3D's drawn (scene/flatGate): it fetched the lettering for a page with no 3D)
-if (typeof document !== 'undefined') whenDrawn(() => void document.fonts?.load('700 40px "LXGW WenKai TC"', '聞野炭火焼魚炭の香や串の雫に秋の声').then(() => {
+if (typeof document !== 'undefined') whenDrawn(() => void document.fonts?.load('700 40px "LXGW WenKai TC"', '植樹炭火焼魚炭の香や串の雫に秋の声').then(() => {
   const c = SHIKI_TEX?.image as HTMLCanvasElement | undefined
   if (!c) return
   paintShikigami(c.getContext('2d')!)
