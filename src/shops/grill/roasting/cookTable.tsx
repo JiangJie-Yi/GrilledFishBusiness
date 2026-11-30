@@ -15,7 +15,7 @@ import { IRONS } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
 import { setTip } from '@/scene/interact/hoverTip'
 import { ColdMist } from '@/scene/effects/ColdMist'
-import { CUBBY_KICK, CUBBY_OPEN, askPantry, shutPantry, tipOver, ALONG, handOver, KITCHEN_FOLK, GRILL_OFFSET, KITCHEN_DROP, LAY, CUBBY, CUBBY2, CUBBY_FLOOR_Y, CUBBY_SHELF_Y, COOK_NOTCH, SOUS_NOTCH } from '@/shops/grill/bar'
+import { CUBBY_KICK, CUBBY_OPEN, askPantry, shutPantry, tipOver, ALONG, handOver, KITCHEN_FOLK, GRILL_OFFSET, KITCHEN_DROP, LAY, CUBBY, CUBBY2, CUBBY_FLOOR_Y, CUBBY_SHELF_Y, COOK_NOTCH, SOUS_NOTCH, SOUS_STAND_IN } from '@/shops/grill/bar'
 import { SIZZLE_AT } from './tuning'
 import { COOK_TABLE_WOOD, COOK_PANEL_WOOD, KICK_H, TABLE_T, TABLE_ROUND, TABLE_OUT, COOK_MARBLE, panelBox, KITCHEN_FLOOR, quadSlab, barBrassOf } from './common'
 import { COOK_TABLE, COOK_TABLE_PARTS, KITCHEN_FLOOR_Y } from './kitchen'
@@ -219,8 +219,9 @@ export const TIDY_GAIN = 0.08
 /** how long the irons are worked over the fire, clicked (item 108) */
 const IRONS_S = 1.4
 function SousIronsImpl() {
-  // (on the top at the bay's right-hand side, by its mouth, leant back toward the crate (lay-) a little past upright)
-  const at = new THREE.Vector3().addScaledVector(ALONG, SOUS_NOTCH.along[1] - 0.26).addScaledVector(LAY, SOUS_NOTCH.lay[0] - 0.07)
+  // (on the top at the bay's right-hand side, by his right hand a little behind where he stands, leant back toward the crate (lay-) a little
+  // past upright; item 1090's follow-up: by the bay's mouth it was, 0.26 in from the table's end, as near him while the bay was shorter)
+  const at = new THREE.Vector3().addScaledVector(ALONG, SOUS_NOTCH.along[0] + SOUS_STAND_IN + 0.095).addScaledVector(LAY, SOUS_NOTCH.lay[0] - 0.07)
   const m = useRef<THREE.Mesh>(null)
   // (taken up and worked over the fire while they're in use (the player's click, or the third cook raking: bar.ts's IRONS): leant right
   // over toward the hearth, lifted, raked to and fro; back in their place after)

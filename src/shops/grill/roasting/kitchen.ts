@@ -1,7 +1,7 @@
 import { type HearthZones } from '@/game/kitchen/hearthGuard'
 import * as THREE from 'three'
 import type { Look, Role } from '@/data/staff'
-import { ALONG, inKitchen, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, SIDE_PULL, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, CUBBY, CUBBY2, COOK_NOTCH, SOUS_NOTCH } from '@/shops/grill/bar'
+import { ALONG, inKitchen, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, SIDE_PULL, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, CUBBY, CUBBY2, COOK_NOTCH, SOUS_NOTCH, SOUS_STAND_IN } from '@/shops/grill/bar'
 import { HEARTH_HALF, HEARTH_LONG } from './hearth'
 
 /**
@@ -69,9 +69,10 @@ export const CHEF_AT = new THREE.Vector3().addScaledVector(LAY, 2.3 - 0.465).add
  * 0.2 the owner stood up out of his notch, the table's top at his hips, and the third cook's bay had none, the floor showing in it) */
 const STEP_H = 0.09  // (a duckboard's slats on its battens: the owner's, 2026-11-11, thicker; 0.05 before)
 /** where the third cook stands: in his bay at the table's far end (SOUS_NOTCH), a little out from its back wall (his front's some 0.3 ahead
- * of his feet), in the middle of it across, facing in at the fire (KITCHEN_YAW), on his step; he stood out past the table's end, the crate
- * out of reach */
-export const SOUS_AT = new THREE.Vector3().addScaledVector(ALONG, (SOUS_NOTCH.along[0] + SOUS_NOTCH.along[1]) / 2 + 0.03 - FIRE_SHIFT.dot(ALONG))
+ * of his feet: SOUS_STAND_IN), in the middle of it across, facing in at the fire (KITCHEN_YAW), on his step; he stood out past the table's
+ * end, the crate out of reach. (Item 1090's follow-up: from its back wall, the bay deeper now; its middle and 3 cm it was, the same place
+ * in the bay as long as it was) */
+export const SOUS_AT = new THREE.Vector3().addScaledVector(ALONG, SOUS_NOTCH.along[0] + SOUS_STAND_IN - FIRE_SHIFT.dot(ALONG))
   .addScaledVector(LAY, (SOUS_NOTCH.lay[0] + SOUS_NOTCH.lay[1]) / 2 - FIRE_SHIFT.dot(LAY)).setY(KITCHEN_FLOOR_Y + STEP_H)
 /** the aisle in front of the cook table, where he stands while the shop's open */
 const AISLE_LAY = 2.62

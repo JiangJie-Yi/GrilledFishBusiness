@@ -42,7 +42,8 @@ def P(x, y, z):
 # the top, its dark kick at its foot), the steps 0.047 out, so 3 mm off them; the owner's from his notch's back wall to 2.40 out (under his
 # feet, at 2.3, and the step up a little in front of them), the third cook's from his bay's back wall to the table's end (3.1))
 # (item 1090: the notch's back wall 0.795 now, 1.26 it was: the hearth six tenths as wide, the owner's place in as far)
-STEPS = {"NotchStep": (1.3 + 2 * 0.047, 2.4 - (0.795 - 0.047)), "SousStep": (1.3 + 2 * 0.047, 3.1 - (2.33 - 0.047))}
+# (item 1090's follow-up: the third cook's bay's back wall 1.80 now, 2.33 it was: the bay 0.53 deeper toward the smaller hearth)
+STEPS = {"NotchStep": (1.3 + 2 * 0.047, 2.4 - (0.795 - 0.047)), "SousStep": (1.3 + 2 * 0.047, 3.1 - (1.8 - 0.047))}
 H = 0.09                            # tall: a duckboard's (the owner's, 2026-11-11: thicker; 0.05 before, and at 0.2, then 0.14, he stood up
                                     # out of the notch, the table's top at his hips), the table's dark kick behind it no higher
 SLAT_T, SLAT_W, GAP = 0.026, 0.085, 0.016   # each slat's thickness, width, and the gap between two

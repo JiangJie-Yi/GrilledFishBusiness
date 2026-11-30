@@ -3,12 +3,13 @@ import { feature, scenario } from './bdd'
 import { BODY, keepOut, nearTable, PIT_ROOM, type HearthZones } from '@/game/kitchen/hearthGuard'
 
 // (the shop's own: the cook table, its hearth's frame, the owner's notch and the third cook's bay, in the table's frame (Roasting); item
-// 1090: the hearth six tenths as wide (its frame's half 0.744 across, 0.856 along), the notch and the owner's place in 0.465 nearer)
+// 1090: the hearth six tenths as wide (its frame's half 0.744 across, 0.856 along), the notch and the owner's place in 0.465 nearer, the
+// third cook's bay 0.53 deeper toward it and he as far in from its back wall)
 const Z: HearthZones = {
   table: { along: [-1.8, 3.1], lay: [-2.1, 2.1] },
   pit: { along: [-0.206, 1.506], lay: [-0.744, 0.744] },
   notch: { along: [-0.04, 1.26], lay: [0.795, 2.1] },
-  bay: { along: [2.33, 3.1], lay: [-0.98, 0.32] },
+  bay: { along: [1.8, 3.1], lay: [-0.98, 0.32] },
 }
 const inPit = ([al, la]: [number, number], pad = 0) => al > Z.pit.along[0] - pad && al < Z.pit.along[1] + pad && la > Z.pit.lay[0] - pad && la < Z.pit.lay[1] + pad
 const onTable = ([al, la]: [number, number]) => al > Z.table.along[0] - BODY + 1e-9 && al < Z.table.along[1] + BODY - 1e-9 && la > Z.table.lay[0] - BODY + 1e-9 && la < Z.table.lay[1] + BODY - 1e-9
@@ -40,9 +41,9 @@ feature('灶台與圍爐裏是禁區', () => {
   })
 
   scenario('三廚站在自己的凹槽裡不受影響，但也不能進火爐', ({ given, when, then, and }) => {
-    given('三廚站在灶台尾端的凹槽，另一位三廚走進了火爐', (w) => { w.home = [2.75, -0.33]; w.lost = [1.5, 0] })
+    given('三廚站在灶台尾端的凹槽，另一位三廚走進了火爐', (w) => { w.home = [2.215, -0.33]; w.lost = [1.5, 0] })
     when('這一格畫出來之前', (w) => { w.a = keepOut(w.home[0], w.home[1], 'sous', Z); w.b = keepOut(w.lost[0], w.lost[1], 'sous', Z) })
-    then('在凹槽裡的還在原地', (w) => { expect(w.a).toEqual([2.75, -0.33]) })
+    then('在凹槽裡的還在原地', (w) => { expect(w.a).toEqual([2.215, -0.33]) })
     and('走進火爐的被推出火爐', (w) => { expect(inPit(w.b, PIT_ROOM)).toBe(false) })
   })
 

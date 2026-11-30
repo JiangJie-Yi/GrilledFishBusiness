@@ -1712,7 +1712,12 @@ export const COOK_NOTCH = { along: [-0.04, 1.26], lay: [0.795, 2.1] }
  * and the table's edge, a narrow ledge of top left before the frame. He stands in it facing the fire, the charcoal crate on the top at his
  * right hand, the plating place at his left; as wide as the owner's notch (he's a metre across), deep enough for him to stand in it
  */
-export const SOUS_NOTCH = { along: [2.33, 3.1], lay: [-0.98, 0.32] }
+// (item 1090's follow-up: its back wall 2.33 to 1.80, the bay 0.53 deeper toward the fire: the hearth's frame six tenths as wide (its end
+// at 1.51, 2.04 it was), the ledge before it 0.82 wide had he stood where he did, his handful of charcoal tipped in 0.7 short of the frame;
+// 0.29 again, as the owner had it)
+export const SOUS_NOTCH = { along: [1.8, 3.1], lay: [-0.98, 0.32] }
+/** how far in from the bay's back wall he stands (his front some 0.3 ahead of his feet, a little off the wall): kitchen's SOUS_AT */
+export const SOUS_STAND_IN = 0.415
 /** the cubby's floor and shelf surfaces, in the scene: the table's top is y = 0 */
 export const CUBBY_FLOOR_Y = GRILL_OFFSET.y - KITCHEN_DROP + CUBBY.plinth
 export const CUBBY_SHELF_Y = CUBBY_FLOOR_Y + 0.3
