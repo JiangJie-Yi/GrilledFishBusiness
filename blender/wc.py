@@ -572,7 +572,11 @@ def washstand():
     sugi = mix((0.17, 0.11, 0.07), (0.25, 0.165, 0.105), fbm(N, 3, 24, 4))
     sugi = mix(sugi, (0.09, 0.055, 0.035), smooth(0.84, 1.0, lines) * 0.6)
     # (the bowl: u round it, v along its profile; where the foot, the rim and the well's floor fall on it is known once it's turned)
-    T = 0.76
+    # (the counter's height, all the rest (the cabinet, its doors and shelf, the bowl, the tap, the mirror, the marks) from it. Item 1080, the
+    # owner's 「廁所的洗手台做太高了」: 0.76 was a grown-up's, the bowl's well over the guests' shoulders (theirs 0.78 in the washroom, 1.39
+    # tall, their hands at 0.65 as they wash: FolkFigure's Wash pose) and their hands in the cabinet; at 0.54 the well's floor is at 0.573,
+    # the rim 0.678, their hands in the bowl under the tap, the mirror's middle at their eyes)
+    T = 0.54
     prof = [(0.0, T), (0.06, T), (0.066, T + 0.005), (0.068, T + 0.014), (0.064, T + 0.018), (0.088, T + 0.026),
             (0.124, T + 0.05), (0.151, T + 0.083), (0.165, T + 0.112), (0.17, T + 0.129), (0.168, T + 0.136), (0.162, T + 0.138),
             (0.157, T + 0.133), (0.151, T + 0.115), (0.135, T + 0.084), (0.11, T + 0.058), (0.076, T + 0.042), (0.036, T + 0.035), (0.0, T + 0.033)]

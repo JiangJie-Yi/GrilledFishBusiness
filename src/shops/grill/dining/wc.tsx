@@ -232,6 +232,8 @@ const WC_NOREN = { m: wcNoren('m'), f: wcNoren('f') }
  */
 /** the long noren inside: down to the waist (the owner's: shorter; it hung to the knee), and the opening it hangs across */
 const WC_STALL_L = 0.9, WC_STALL_W = WC_ROOM.D - WC_ROOM.X0 - 0.06
+/** the washstand's counter top (blender/wc.py's washstand T: item 1080, lowered from 0.76 to the guests' height), for what's set on it */
+const WASH_TOP = 0.54
 const wcStallNoren = (who: 'm' | 'f') => {
   const H = Math.round(512 * WC_STALL_L / WC_STALL_W)
   return canvasTex(512, H, (g) => {
@@ -1003,13 +1005,13 @@ function WcRoom({ w, h, who, wing }: { w: number; h: number; who: 'm' | 'f'
           set apart); the women's its bamboo vase of camellia) */}
       {who === 'm' && (
         <Movable id="wc2-m-moss" label="苔玉（男廁）">
-          <group position={[D - 0.14, 0.764, 0.19]}><WcPlant name="Kokedama" /></group>
+          <group position={[D - 0.14, WASH_TOP + 0.004, 0.19]}><WcPlant name="Kokedama" /></group>
         </Movable>
       )}
       {/* (a bamboo vase of camellia on the washstand's counter, beside the bowl, clear of the counter's back rail; in the women's on the bowl's
           left, its soap on the right; the men's the other way round, its moss ball on the right (the owner's, 2026-11-06)) */}
       {who === 'f' && <Movable id={`wc2-${who}-vase`} label={`竹花瓶（${name}）`}>
-        <group position={[D - 0.14, 0.764, -0.19]}><WcPlant name="Camellia" /></group>
+        <group position={[D - 0.14, WASH_TOP + 0.004, -0.19]}><WcPlant name="Camellia" /></group>
       </Movable>}
       {/* (no towel on a rod: a paper towel dispenser by the washstand and a hand dryer past it toward the door (the owner's: swapped), on the wall beside it,
           where hands are held out after washing (GuestBar3D steps them over to it, its marker wc-dryer-<who>)) */}
