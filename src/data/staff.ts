@@ -2,7 +2,7 @@
 // for each game: see game/hiring.ts.)
 //
 // Each shop is staffed the way such a place really is:
-//   植樹燒烤 (a robata counter): the chef grills right in front of the customers and takes their orders himself, so
+//   火鉢居酒屋 (a robata counter): the chef grills right in front of the customers and takes their orders himself, so
 //     there's one chef (板前) and one cashier, no floor staff
 //
 // Everyone has 手藝 (skill), 速度 (speed) and 體力 (stamina), from 1 to 100, and a wage by the hour. Better people
