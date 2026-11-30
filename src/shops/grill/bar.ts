@@ -1669,11 +1669,18 @@ export function inKitchen(cs: Counter[], p: THREE.Vector3) {
 export const GRILL_SCALE = 2
 /** how far along the table the fire (and all that's laid out round it) stands from where the table was drawn for it, to sit in the table's middle */
 export const FIRE_SHIFT = new THREE.Vector3().addScaledVector(ALONG, 0.65)
-/** the grill's bar top, in its own sizes */
-export const GRILL_BAR_TOP = 0.64
+/** the grill's bar top, in its own sizes. Item 1085, the owner's 「因為人物都偏矮，在操作時，或是擦桌子整理時，容易爆掉…把各桌椅尤其是桌子，調矮
+ * 沒關係。合理度比較重要。」: 0.64 it was, measured against the people as they work (tests/e2e/_survey1085, _wipe1085: the servers 0.88 to
+ * 0.98 tall here, their shoulders about 0.52; the customers 0.72 to 0.93): over a server's shoulder, so they wiped it with a hand raised over
+ * their head; the cook table under it (GRILL_BAR_RISE) at the boss's chest. 0.47 now, half a server's height, as a counter is a grown-up's;
+ * the floors (GRILL_OFFSET) come up with it, the cook table's top lower to the people in the kitchen (GRILL_BAR_RISE), the stools as much
+ * lower (guestbar/seats' STOOL_TOP, FolkFigure's SEAT): a customer's seat as far under the bar's top as it was */
+export const GRILL_BAR_TOP = 0.47
 /** the cook's own table (the fire pit and all on it) has its top at the scene's floor, y = 0; the customers' floor is
- * further down, so their bar top comes up just this much higher than it */
-export const GRILL_BAR_RISE = 0.12
+ * further down, so their bar top comes up just this much higher than it. (Item 1085: level with it now, 0.12 it was: the bar lowered, and
+ * the cook table with it no further than to the boss's 43% (on his step, 0.68 under the top; 0.90 it was, his chest), a counter's height
+ * to him; 0.12 over it, it would have come down to his 35%) */
+export const GRILL_BAR_RISE = 0
 const GRILL_PIVOT = new THREE.Vector3().addScaledVector(LAY, -2.14).addScaledVector(ALONG, -2.44)
 /** where the scaled bar's group goes (with scale GRILL_SCALE) */
 export const GRILL_OFFSET = GRILL_PIVOT.clone().multiplyScalar(1 - GRILL_SCALE).setY(GRILL_BAR_RISE - GRILL_BAR_TOP * GRILL_SCALE)

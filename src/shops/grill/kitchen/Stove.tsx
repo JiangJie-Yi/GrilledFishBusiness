@@ -6,7 +6,7 @@ import { inkModel } from '@/scene/render/inkHull'
 import { mergeByMaterial, plainColours } from '@/scene/render/StaticBatch'
 import { Steam } from '@/scene/effects/Steam'
 import { stepOf } from '@/game/kitchen/station'
-import { ALONG, cookingAt, LAY, nameOver } from '@/shops/grill/bar'
+import { ALONG, cookingAt, GRILL_OFFSET, KITCHEN_DROP, LAY, nameOver } from '@/shops/grill/bar'
 import { sizzleSound } from '@/shops/grill/sounds/chewSound'
 
 /**
@@ -30,13 +30,14 @@ useGLTF.preload(FOOD_URL)
  * (blender/warmer.py's STOVE_HOLE), its top plate 1.2 cm over the counter (blender/gasstove.py's SINK) */
 export const STOVE_AT = { along: 4.435, lay: -0.0835 }
 export const STOVE_SCALE = 0.95
-/** the counter's top (blender/warmer.py's H, as the cooker stands on it), and the kitchen's floor under it */
-const TOP = 0.236
-const FLOOR = -1
+/** the counter's top (blender/warmer.py's H, as the cooker stands on it), and the kitchen's floor under it (item 1085: the kitchen's floor as
+ * it's laid (bar.ts), the counter standing on it; -1 and 0.236 they were, and the stove and the fryer stayed there as the floor came up) */
+const FLOOR = GRILL_OFFSET.y - KITCHEN_DROP
+const TOP = FLOOR + 1.236
 /** where the tamagoyaki pan hangs: on the rice-ball shelf's left post's face toward the stove (blender/warmer.py's SX[0] at the rice-ball
  * counter's PREP_AT: its face at lay 0.068), its handle's end near the post's top (0.676), its foot 4 cm over the counter; `y` its bottom's
  * middle (the pan 0.18 long, its handle 0.19 more) */
-const EGGPAN_AT = { along: 4.715, lay: 0.064, y: 0.37 }
+const EGGPAN_AT = { along: 4.715, lay: 0.064, y: TOP + 0.134 }
 /** the frying pan's handle turned out toward the cook's left front (out to the left it lay over the rice cooker) */
 const PAN_TURN = 1.31
 /** where the cook stands at a station: this far out in front of the counter's front edge (along 3.816), the aisle (item 509: at 3.55 his

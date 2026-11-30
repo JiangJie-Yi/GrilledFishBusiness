@@ -263,7 +263,9 @@ const LEAN_WAIST = 0.55
 /** (a scratch vector: the figure's scale, for its emotes' height in its own frame, item 381) */
 const EMOTE_SCALE = new THREE.Vector3()
 /** the hand wiping the bar down: up on the cloth, out in front (GuestBar3D lays the cloth under it, from the same reach) */
-export const WIPE_HAND = { y: 0.83, z: 0.44 }
+// (item 1085: the bar lowered 0.17 (bar.ts's GRILL_BAR_TOP), the hand as much lower in their own frame (STAFF_SCALE 0.8227): 0.83 it was, over
+// their shoulder)
+export const WIPE_HAND = { y: 0.623, z: 0.44 }
 /** where the hand (and the cloth under it) is `p` (0..1) into a wipe of the bar, in the figure's own frame (x across, z out in front): three
  * strokes side to side, worked in from the far side of the place toward them, as crumbs are wiped (item 231, the owner's 「收東西跟擦桌子的動畫都還
  * 很不OK」: it went to and fro on one line, twice, in a second) */
@@ -1001,8 +1003,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         hand.rotation.x = -0.9
       }
       if (job?.wipe !== undefined && sd > 0) {
-        // (wiping the bar down: the hand out in front, its palm down on the cloth on the bar's top (0.79 the cloth at a server's height, the
-        // hand's middle a hand's thickness up from it: at 0.79 half of it was in the bar), along and back twice)
+        // (wiping the bar down: the hand out in front, its palm down on the cloth on the bar's top (0.583 the cloth at a server's height, the
+        // hand's middle a hand's thickness up from it: at the cloth's height half of it was in the bar), along and back twice)
         const [wx, wz] = wipeStroke(job.wipe)
         hand.position.set(wx, WIPE_HAND.y, wz)
         hand.rotation.x = -1.3
