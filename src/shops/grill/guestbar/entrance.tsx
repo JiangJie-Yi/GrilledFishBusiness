@@ -27,7 +27,10 @@ import { DoorRain } from './doorRain'
 // (item 1048, the owner's 「門口的青竹改回第一版本」: back to the first one (item 703), where it stood then: right of the way in, 0.09
 // right of the fish lantern, under the eave (blender/bamboo.py's AT). Its upright clump can't stand where items 707 to 849 had it: between
 // the building's side and the lantern's box there's 8.5 cm at the lantern's height, its leaves in the lantern; there it's clear of both)
-const DOOR_BAMBOO_AT: [number, number, number] = [1.08, -0.466, 0.3]
+// (item 1074, the owner's 「然後 Reset」 over the editor's panel, 門口綠竹 at X 0.334, Z 0.334 in the room's axes: 0.334 nearer the door and 0.334
+// out to the street in this frame, made its place; its box under the fish lantern's door side, its culms leaning out by the lantern to the
+// street and its leaves kept out of the door, the way in front of it and the lantern (item 1075, blender/bamboo.py's AT and KEEP_OUT))
+const DOOR_BAMBOO_AT: [number, number, number] = [0.746, -0.466, 0.634]
 const DOOR_BAMBOO_SAYS = nameOver('【門口植栽】青竹', '燒杉木箱裡的一叢青竹，迎客，也替門口擋一點街上的目光')
 /** (item 1007: pointed at, the fish lantern said nothing of its own, and the pointer went through it to the shrine's lamp inside the shop) */
 const FISH_LANTERN_SAYS = nameOver('【門口】魚燈', '圓燈籠下吊著一條紙魚，跟門口兩盞長提灯一起亮，告訴街上的人這裡是烤魚店')

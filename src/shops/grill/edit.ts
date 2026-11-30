@@ -437,6 +437,9 @@ const RELAIDS: [string, string[]][] = [
   ['jgs-edit-relaid-54', ['doorbamboo']],
   // (item 1051: the palm scrubber moved between the dish basket and the soap dish: what was kept for it dropped once)
   ['jgs-edit-relaid-55', ['sink-scrub']],
+  // (item 1074, the owner's 「然後 Reset」: the door's bamboo where the owner set it (X 0.334, Z 0.334) made its default: what was kept for it
+  // dropped once, as Reset would)
+  ['jgs-edit-relaid-56', ['doorbamboo']],
 ]
 const relaidDue = RELAIDS.filter(([k]) => { try { return !localStorage.getItem(k) } catch { return false } })
 const relaid = !relaidDue.length
