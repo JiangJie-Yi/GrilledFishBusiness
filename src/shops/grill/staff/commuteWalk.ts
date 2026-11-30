@@ -5,6 +5,7 @@
 import * as THREE from 'three'
 import { FADE_S, NOD_S, yieldTo } from '@/game/staff/commute'
 import { clockIn, clockOut, comingIn, STAFF_TALK, SWITCH_SPOT } from '@/game/world/shopState'
+import { crewWord } from '@/game/world/speechPace'
 import { minutesNow } from '@/ui/kit/clockStore'
 import { getLights, pressLightSwitch } from '@/scene/render/lightsStore'
 import { LIGHTS_ON } from '@/data/commuteLines'
@@ -186,7 +187,7 @@ function lampStep(tr: Trip, dt: number, speed: number, world: (v: THREE.Vector3)
     tr.lamp = { phase: 'to', at: stand, back: here.clone(), pos: here.clone(), face: Math.atan2(wall.x, wall.z), t: 0, pressed: false }
     const lang = (document.documentElement.lang.startsWith('ja') ? 'ja' : document.documentElement.lang.startsWith('en') ? 'en' : 'zh') as Lang
     const pool = LIGHTS_ON[lang]
-    STAFF_TALK.push({ key: now, id: tr.id, text: pool[Math.floor(Math.random() * pool.length)], until: now + 3600 })
+    STAFF_TALK.push(crewWord(now, tr.id, pool[Math.floor(Math.random() * pool.length)], 3600, now))
   }
   const L = tr.lamp
   if (L.phase === 'done') return null

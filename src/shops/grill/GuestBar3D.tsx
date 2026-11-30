@@ -26,6 +26,7 @@ import { delayOf, FADE_S, paceOf } from '@/game/staff/commute'
 import { makeTrip, tripStep, turnSmooth, turnToward, type Trip } from '@/shops/grill/staff/commuteWalk'
 import { StaffWords, TiredBadges } from '@/shops/grill/staff/StaffWords'
 import { STAFF_SAY, STAFF_TALK, idleTick, paceOfStaff } from '@/game/world/shopState'
+import { crewWord } from '@/game/world/speechPace'
 import { PILE_LINE, bossCleans, pileLeft, staffSink } from '@/game/service/sinkPile'
 import { HAND_WASH_LINES, SPONGE_S, beatLength, handClean, handSays, handStops, scrubbed, washBeat, washPlateS, type HandAt } from '@/game/service/handWash'
 import { POUR_TOTAL, SAKE_SET_S, SAKE_UP_S, STREAM_FROM, STREAM_TO, pourBeat, pouredBy, streaming } from '@/game/kitchen/sakePour'
@@ -3481,7 +3482,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             const bill = TILL_STATE.bill
             const tcs = tillCall.current.staff
             const by = cashierIn() || tcs < 0 ? 'role:cashier' : tcs === TILL_BY_PLATER ? plater?.id ?? 'role:cashier' : ownerServes ? 'owner' : servers[tcs]?.id ?? 'role:cashier'
-            STAFF_TALK.push({ key: performance.now() + s.id, id: by, text: LINES[lang].cashierThanks(`NT$${yen(bill)}`, Math.floor(getClock().minute / 60)), until: performance.now() + 3800 })
+            STAFF_TALK.push(crewWord(performance.now() + s.id, by, LINES[lang].cashierThanks(`NT$${yen(bill)}`, Math.floor(getClock().minute / 60)), 3800))
             // (and thanks from one or two more of those in (item 324))
             crewThanks(lang, by)
           }
@@ -3604,7 +3605,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         }
         DRINK_BACK.ver++
         const names = [...new Set(arrived.map((d) => d.id))].map((id) => { const x = DRINKS.find((q) => q.id === id); return x ? (lang === 'ja' ? x.ja : lang === 'en' ? x.en : x.zh) : id })
-        if (stocker) STAFF_TALK.push({ key: performance.now() + 0.3, id: stocker.id, text: LINES[lang].deliveryIn(names.join('、'), arrived.length), until: performance.now() + 3200 })
+        if (stocker) STAFF_TALK.push(crewWord(performance.now() + 0.3, stocker.id, LINES[lang].deliveryIn(names.join('、'), arrived.length), 3200))
       }
     }
     TILL_STATE.queue = queue
@@ -4618,7 +4619,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         pl.phase = 'washSk'
         SINK.washing = true
         faceTo(inBar('SinkBasinFloor', endOf(1)))
-        if (plater) STAFF_TALK.push({ key: performance.now() + 0.7, id: plater.id, text: LINES[lang].skewerWash, until: performance.now() + 2400 })
+        if (plater) STAFF_TALK.push(crewWord(performance.now() + 0.7, plater.id, LINES[lang].skewerWash, 2400))
       })
       else if (pl.phase === 'washSk' && pl.t > SKEWER_WASH_S) {
         SINK.washing = false
@@ -5728,7 +5729,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         w.phase = 'skWash'
         face(inBar('SinkBasinFloor', endOf(1)))
         const id = ownerServes ? 'owner' : crewAt(wi)?.id
-        if (id) STAFF_TALK.push({ key: performance.now() + 0.7 + wi, id, text: LINES[lang].skewerWash, until: performance.now() + 2400 })
+        if (id) STAFF_TALK.push(crewWord(performance.now() + 0.7 + wi, id, LINES[lang].skewerWash, 2400))
       })
       else if (w.phase === 'skWash' && w.t > SKEWER_WASH_S) { soapPlate(); meterWater('dish'); go(kitchenRoute(w.pos, skewerSpot('skewer-holder', w.pos)), 'skHolderGo') }
       else if (w.phase === 'skHolderGo') walk(() => { w.phase = 'skPut'; face(inBar('skewer-holder', w.pos)) })
@@ -5741,7 +5742,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const sp = SPILLS.list.find((x) => x.key === w.spill)
         if (sp && frame.current) face(frame.current.worldToLocal(new THREE.Vector3(sp.at[0], sp.at[1], sp.at[2])))
         const id = ownerServes ? 'owner' : crewAt(wi)?.id
-        if (id) STAFF_TALK.push({ key: performance.now() + wi, id, text: LINES[lang].sweepSay(wi + (w.spill ?? 0)), until: performance.now() + 2800 })
+        if (id) STAFF_TALK.push(crewWord(performance.now() + wi, id, LINES[lang].sweepSay(wi + (w.spill ?? 0)), 2800))
       })
       else if (w.phase === 'sweep') {
         // (the glass swept up as they go (the shards drawn in: Spills), the drink left on the floor; swept, the broom put by and the cloth out
@@ -5813,7 +5814,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const v = visitors.current.get(w.box ?? -1)
         if (v) face(v.pos)
         const id = ownerServes ? 'owner' : crewAt(wi)?.id
-        if (id) STAFF_TALK.push({ key: performance.now() + wi, id, text: LINES[lang].takeoutHand(!!v?.rider), until: performance.now() + 3000 })
+        if (id) STAFF_TALK.push(crewWord(performance.now() + wi, id, LINES[lang].takeoutHand(!!v?.rider), 3000))
       })
       else if (w.phase === 'hand' && w.t > 0.6) {
         // (into their hands; back the way they came, in through their gate)
@@ -5854,7 +5855,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         w.phase = 'sakeSet'
         face(sakeSpotOf(j.seat).at)
         const id = ownerServes ? 'owner' : crewAt(wi)?.id
-        if (id) STAFF_TALK.push({ key: performance.now() + wi, id, text: LINES[lang].sakeServe(j.guest), until: performance.now() + 2600 })
+        if (id) STAFF_TALK.push(crewWord(performance.now() + wi, id, LINES[lang].sakeServe(j.guest), 2600))
       })
       else if (w.phase === 'sakeSet') {
         const j = sakeJob.current
@@ -5923,7 +5924,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         w.phase = 'bowlSet'
         faceBar(w, b.seat)
         const id = ownerServes ? 'owner' : crewAt(wi)?.id
-        if (id) STAFF_TALK.push({ key: performance.now() + wi, id, text: LINES[lang].sideServe(b.guest, b.rice, b.soup), until: performance.now() + 2600 })
+        if (id) STAFF_TALK.push(crewWord(performance.now() + wi, id, LINES[lang].sideServe(b.guest, b.rice, b.soup), 2600))
       })
       else if (w.phase === 'bowlSet') {
         const b = passQ.current.find((x) => x.server === wi)
@@ -5988,7 +5989,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       } else if (w.phase === 'go') walk(() => {
         w.phase = 'set'; faceBar(w, w.seat)
         const id = crewAt(wi)?.id
-        if (id) STAFF_TALK.push({ key: performance.now() + wi, id, text: LINES[lang].serveSay(Math.floor(Math.random() * 3)), until: performance.now() + 2600 })
+        if (id) STAFF_TALK.push(crewWord(performance.now() + wi, id, LINES[lang].serveSay(Math.floor(Math.random() * 3)), 2600))
       })
       else if (w.phase === 'set' && w.t > 0.4) {
         // (down at their place: the plate, and what's on it with it; their bowls brought with it too (item 207)); heard as it's set down (item 320)
@@ -6079,7 +6080,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         redraw()
       } else if (w.phase === 'washGo' || w.phase === 'unloadGo' || w.phase === 'handGo' || w.phase === 'basketGo') walk(() => {
         face(inBar(w.phase === 'basketGo' ? 'SinkRackSlot0' : 'SinkBasinFloor', endOf(1)))
-        if ((w.phase === 'washGo' || w.phase === 'handGo') && servers[wi]?.id && Math.random() < 0.6) STAFF_TALK.push({ key: performance.now() + wi, id: servers[wi].id, text: LINES[lang].washSay(Math.floor(Math.random() * 3)), until: performance.now() + 2600 })
+        if ((w.phase === 'washGo' || w.phase === 'handGo') && servers[wi]?.id && Math.random() < 0.6) STAFF_TALK.push(crewWord(performance.now() + wi, servers[wi].id, LINES[lang].washSay(Math.floor(Math.random() * 3)), 2600))
         w.phase = w.phase === 'washGo' ? 'wash' : w.phase === 'handGo' ? 'handwash' : w.phase === 'basketGo' ? 'basketTake' : 'unloadTake'
       })
       // (the dirtier the plate on top, the longer it's scrubbed: one soaked, a rinse (game/plates' handTime))

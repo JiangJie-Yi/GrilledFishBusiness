@@ -69,6 +69,7 @@ import { figureCursorOn, setTip } from '@/scene/interact/hoverTip'
 import { EditBlock } from '@/shops/grill/editor/Movable'
 import { plateFor, type PlateKind } from '@/game/service/plateSize'
 import { CREW_LOAD, GAZE, SHOP, STAFF_SAY, LATE, LAST_CALL, RATING_FLOW, STAFF_TALK, MUSIC } from '@/game/world/shopState'
+import { crewWord } from '@/game/world/speechPace'
 import { loadOf } from '@/game/staff/crewMood'
 import { FED, ON_ITS_WAY, IN_HAND, EAT_PHASE, PLATE_FACES, SAY_SEATED, BOWLS, RICE_SEATS, SIDE_SALE, FIRE_TEND, SKEWERS, SEAT_MOVE, CHOPS_USED, CHOPS_OFF, SEAT_LEFT, SEATS_UNCLEARED, GRIPES, gripe, meterWater, SUPPLIES, SICK, PLATING, READY_SLOTS, PLATES_OUT, PLATER_OUT, HELPER_OUT, OWNER_GRILL, FETCHER, SEAT_STICKS, SEAT_BONES, WHOLE_FISH, ALONG, drinkFor, POINTER_HINT, PLATES_SET, SEATS_TAKEN, SERVICE, PANTRY, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, COOK_NOTCH, SOUS_NOTCH, seatTurn } from './bar'
 import { freshFactor, sickChance } from '@/game/stock/freshness'
@@ -1946,7 +1947,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       {
         const text = L().callDone(nameOfP(ready)), now = performance.now(), gap = now - lastCall.current.at
         if (gap > 3500 || (text !== lastCall.current.text && gap > 2500)) {
-          STAFF_TALK.push({ key: now, id: 'owner', text, until: now + 2400 })
+          STAFF_TALK.push(crewWord(now, 'owner', text, 2400, now))
           lastCall.current = { text, at: now }
           crewAnswer(lang)
         }

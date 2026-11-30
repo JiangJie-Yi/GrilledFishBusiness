@@ -413,15 +413,18 @@
 
 .g3-bubble {
   /* (every speaker's alike, the owner's: a see-through warm charcoal glass with a faint lamp-lit edge, white words, the speaker's tag over
-     them; the owner's 2026-11-09: the near-black slabs over every head broke the room) */
+     them; the owner's 2026-11-09: the near-black slabs over every head broke the room. Item 1088, the owner's 「要有對話冒泡的感覺」: a
+     speech bubble, its corners rounder and its tail (::after) down to whoever's saying it, the same glass) */
+  --glass: rgb(24 20 18 / 0.78);
+  position: relative;
   display: inline-flex;
   flex-direction: column;
   align-items: center;
   gap: 2px;
   padding: 6px 12px;
   border: 1px solid rgb(230 200 160 / 0.2);
-  border-radius: 8px;
-  background: rgb(24 20 18 / 0.78);
+  border-radius: 12px;
+  background: var(--glass);
   box-shadow: 0 4px 12px rgb(0 0 0 / 0.35);
   -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
@@ -429,6 +432,20 @@
   font: 700 12px/1.4 var(--brush);
   transition: translate 0.2s ease-out;
   animation: gc-dots 1.4s ease-in-out infinite;
+}
+
+/* (item 1088) the bubble's tail: a little wedge of its glass under its middle, pointing down at the head it's over (over its edge by a pixel,
+   so no seam shows) */
+.g3-bubble::after {
+  content: '';
+  position: absolute;
+  top: calc(100% - 1px);
+  left: 50%;
+  width: 16px;
+  height: 10px;
+  margin-left: -8px;
+  background: var(--glass);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
 
 /* (a couple's heart before the name: pink, the name after it yellow as ever, beating softly) */
