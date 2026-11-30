@@ -3,6 +3,7 @@ import { Html } from '@/scene/interact/Html'
 import { BOARD_SLOTS } from '@/game/kitchen/fireSlots'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { Wisp } from './piece'
+import { HEARTH_HALF } from './hearth'
 
 /** the tray for raw food waiting to go on the fire: a row of sticks across it, side by side, BOARD_SLOTS of them (the owner's, 2026-11-10:
  * nine, five and four laid on top in the gaps, heaped up in a rush); loose food in a row along its back. It holds no more than that: the
@@ -21,7 +22,8 @@ export const TRAY_D = 0.9
 export const BOX_R = 0.46
 /** where the seasoning ledge (blender/grilledfish.py: its middle) is hung: on the hearth's front face, over the cook's place in the notch
  * (along as the notch's middle; out from the frame's face by half the ledge's depth) */
-export const BOX_SPOT = { along: -0.04, lay: 1.222 + 0.1 }
+// (item 1090: the frame's face (hearth's HEARTH_HALF, 0.744 now; 1.209 it was) and 1.3 cm, and half the ledge's depth)
+export const BOX_SPOT = { along: -0.04, lay: HEARTH_HALF + 0.013 + 0.1 }
 /** the ledge's length, and the fan's peg at the end of the hook past its left end: how far along from the ledge's middle and how high above it
  * (blender/grilledfish.py: LEDGE_L, the hook's arm 0.2 past the end at 0.985 high, the ledge's middle at 0.19) */
 export const LEDGE_L = 1.62

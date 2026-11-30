@@ -25,7 +25,7 @@ import { FLOWS, hourGap, wantOf, type FlowKind } from '@/game/guests/flow'
 import { businessDay, flowFor, rainAt, showerGap, weatherOf } from '@/game/world/weather'
 import { CROWD_ALL, crowdCap, crowdMask, mayComeIn, type CrowdIn } from '@/game/guests/crowdCap'
 import { setCrowdNow } from '@/ui/kit/crowdStore'
-import { bedStick, COAL_MAX, COAL_PER_ADD, crumble, glowingFor, roomFor, type Lay, throwForce } from '@/game/kitchen/coalPile'
+import { bedStick, COAL_MAX, COAL_PER_ADD, crumble, glowingFor, roomFor, surfaceY, type Lay, throwForce } from '@/game/kitchen/coalPile'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { GAME_SPEED, tick } from '@/scene/kit/speed'
 import { CHEFS } from '@/data/chefs'
@@ -83,7 +83,7 @@ import { coalClink } from './roasting/sounds'
 import { WhenHeld, type Piece, type TagState, stageOf, Plate, STEAMS, type RoastingProps } from './roasting/piece'
 import { FoodWasteBin } from './roasting/bins'
 import { TRAY_ROWS, TRAY_CAP, LOOSE_CAP, TRAY_COL, RAW_DISH_CAP, TRAY_W, TRAY_D, BOX_R, BOX_SPOT, LEDGE_L, FAN_PEG, FAN_DROP, FIXED, FIXED_ON_TOP, POP_FEED, WISP_FEED, PopWords, Wisps } from './roasting/pops'
-import { PIT_SCALE, PIT_GROUND, scorchEarth, EmberBed, UP_AXIS, COAL_LAST_S, COAL_HOLD_S, COAL_KINDLE_S, PIT_SALT_RISE, PIT_LIFT, BED_TURN, PIT_PARTS, SIDE_SAY_MS, RING_CLEAR, HEARTH_LONG, clearOfHearth, overSousBay } from './roasting/hearth'
+import { PIT_SCALE, PIT_TALL, SALT_BOOST, SALT_UP, ringFootR, TUBER_R, TUBER_SINK, FOOT_SINK, PIT_GROUND, scorchEarth, EmberBed, UP_AXIS, COAL_LAST_S, COAL_HOLD_S, COAL_KINDLE_S, PIT_SALT_RISE, PIT_LIFT, BED_TURN, PIT_PARTS, SIDE_SAY_MS, RING_CLEAR, HEARTH_LONG, clearOfHearth, overSousBay } from './roasting/hearth'
 import { Bar } from './roasting/bar'
 import { COOK_TABLE, HOUSE_CHEF, CHEF_AT, SOUS_AT, NOTCH_STEP, SOUS_STEP_AT, SOUS_STEP_YAW } from './roasting/kitchen'
 import { CHEF_TRIP, prepOf, CHEF_CARRY, CARRY_S, CARRY_STEP, CARRY_LEAN, TONGS_GEO, TONGS_MAT, ARM_REACH, TONGS_Z, GRIP, toRingPlace, footOf, crewPlaces } from './roasting/crew'
@@ -226,7 +226,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       o.position.x *= PIT_SCALE
       o.position.z *= PIT_SCALE
       o.position.y += PIT_LIFT
-      o.scale.multiplyScalar(o.name === 'FirePit' ? PIT_SCALE * PIT_GROUND : PIT_SCALE)
+      // (item 1090: across by PIT_SCALE, up by PIT_TALL: as wide as asked, as tall as it was; the bed drawn smaller both ways (PIT_GROUND),
+      // as it was)
+      const bed = o.name === 'FirePit', across = bed ? PIT_SCALE * PIT_GROUND : PIT_SCALE
+      o.scale.multiply(new THREE.Vector3(across, bed ? PIT_TALL * PIT_GROUND : PIT_TALL, across))
       // (the square hearth (its bed, its frame and the stones round it) turned square to the table; the round things in it don't mind)
       if (/^(FirePit|Robuchi|Stone)/.test(o.name)) {
         // (the stones, set round the square, carried round with it about the fire's middle)
@@ -239,7 +242,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         o.rotateOnWorldAxis(UP_AXIS, turn)
       }
       // (the salt heaped higher, filling the ring)
-      if (o.name === 'FirePit') { o.scale.y *= PIT_SALT_RISE; scorchEarth(o as THREE.Mesh) }
+      if (o.name === 'FirePit') { o.scale.y *= PIT_SALT_RISE * SALT_BOOST; o.position.y += SALT_UP; scorchEarth(o as THREE.Mesh) }
     }
     // (no striped shadow acne on the salt and no lattice shadow of the net laid over the coals: the ground doesn't take shadows, the net casts none)
     root.traverse((o) => {
@@ -304,6 +307,41 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           obj.quaternion.premultiply(turn)
           if (home) { home.p.copy(obj.position); home.q.copy(obj.quaternion) }
         }
+      }
+      // (item 1090: the hearth six tenths as wide, its ring of skewers drawn in with it: a skewer moved, as it stands, till its foot is on
+      // the ring (hearth's ringFootR, square to the frame) and FOOT_SINK into the salt; a potato in the ash moved in to TUBER_R, its lower
+      // four tenths in the salt. Wherever it's put first (the model's place, or a copy's, swung round the fire at the model's distance);
+      // its foot kept for when it's put on another of the ring's places (crew's toRingPlace))
+      if (obj.parent && !roast.net?.includes(id) && (!roast.loose.includes(id) || roast.basketItems?.includes(id))) {
+        const tuber = roast.loose.includes(id)
+        // (measured at its own size: one put away is scaled to nothing, and every point of it would be at its middle)
+        const was = obj.scale.clone(), own = (home as { s?: THREE.Vector3 } | undefined)?.s
+        if (obj.scale.lengthSq() < 1e-9 && own) obj.scale.copy(own)
+        obj.updateWorldMatrix(true, true)
+        const lowest = new THREE.Vector3(Infinity, Infinity, Infinity), v = new THREE.Vector3(), box = new THREE.Box3()
+        obj.traverse((m) => {
+          const mesh = m as THREE.Mesh
+          if (!mesh.isMesh || mesh.name.endsWith('_outline')) return
+          if (!tuber && !(mesh.material as THREE.Material)?.name?.startsWith('BambooSkewer')) return
+          box.expandByObject(mesh)
+          const pos = mesh.geometry.attributes.position
+          for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld); if (v.y < lowest.y) lowest.copy(v) }
+        })
+        if (lowest.y < Infinity) {
+          const parent = obj.parent
+          const foot = parent.worldToLocal(tuber ? box.getCenter(new THREE.Vector3()).setY(lowest.y) : lowest.clone())
+          const tall = tuber ? parent.worldToLocal(box.max.clone()).y - foot.y : 0
+          const r = Math.hypot(foot.x, foot.z) || 1, want = tuber ? TUBER_R : ringFootR(foot.x, foot.z)
+          if (Math.abs(want - r) > 0.004) {
+            const to = new THREE.Vector3(foot.x * want / r, 0, foot.z * want / r)
+            to.y = surfaceY(to.x, to.z, PIT_LIFT) - (tuber ? TUBER_SINK * tall : FOOT_SINK)
+            obj.position.add(to.clone().sub(foot))
+            if (home) home.p.copy(obj.position)
+            foot.copy(to)
+          }
+          obj.userData.foot = foot
+        }
+        obj.scale.copy(was)
       }
       const looks: Looks = { uChar: { value: 0 }, uSear: { value: 0 }, uSalt: { value: 0 }, uSoy: { value: 0 }, uMilk: { value: 0 },
         uPeanut: { value: 0 }, uMiso: { value: 0 }, uGreen: { value: 0 }, uRed: { value: 0 }, uLemon: { value: 0 },
