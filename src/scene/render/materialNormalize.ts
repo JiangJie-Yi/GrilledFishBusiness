@@ -101,15 +101,18 @@ const heldAlpha = new WeakSet<THREE.Material>()
 /** (the shadows' depth materials for the figures bent by bones and for the meshes drawn as instances, each kind its own: see
  * normalizeRenderer) */
 const OWN_DEPTH = [new THREE.MeshDepthMaterial(), new THREE.MeshDepthMaterial()], OWN_DISTANCE = [new THREE.MeshDistanceMaterial(), new THREE.MeshDistanceMaterial()]
+/** (item 767: one getter and setter for every material held so, not a pair made anew for each: an accessor of its own with other functions
+ * than the last one of its shape had puts the object in V8's dictionary mode, both depth materials were) */
+const HELD_ALPHA: PropertyDescriptor = {
+  configurable: true,
+  get(this: Any) { return this._alphaTest },
+  set(this: Any, v: number) { this._alphaTest = v > 0 ? v : 0.002 },
+}
 function holdAlphaTest(m: Any) {
   if (heldAlpha.has(m)) return
   heldAlpha.add(m)
   const was = m.alphaTest as number
-  Object.defineProperty(m, 'alphaTest', {
-    configurable: true,
-    get() { return this._alphaTest },
-    set(v: number) { this._alphaTest = v > 0 ? v : 0.002 },
-  })
+  Object.defineProperty(m, 'alphaTest', HELD_ALPHA)
   if (!(was > 0)) { m._alphaTest = 0.002; m.needsUpdate = true }
 }
 function shadowDepth(m: Any) {

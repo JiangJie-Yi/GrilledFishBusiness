@@ -245,7 +245,10 @@ export function StaticBatch({ children, parts, plain = false }: { children: Reac
       h.visible = true
       h.userData.drawnElsewhere = false
       h.updateMatrixWorld = own
-      for (const m of treed) if (m.raycast === treeRaycast) delete (m as { raycast?: unknown }).raycast
+      // (three's own given back as its own, not deleted (item 767): deleting a property not the last one added puts the object in V8's
+      // dictionary mode, every read of it a hash lookup after; in dev, StrictMode runs this once at every batch's mount, and 2,607 of the
+      // room's meshes (the drinks fridges' 1,072, the bamboo, the bar's frame, the till's counter...) were in it)
+      for (const m of treed) if (m.raycast === treeRaycast) m.raycast = THREE.Mesh.prototype.raycast
     }
   }, [parts, plain])
   return (
