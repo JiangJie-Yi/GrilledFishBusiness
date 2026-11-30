@@ -134,12 +134,13 @@ function laid(part: THREE.Object3D, made: [number, number, number], [x0, y0, z0]
  */
 // (item 823, the owner's 「要有厚度」 and then, over the coping stone laid along its top for it, 「多了這一條不大對，是下面的厚度要加深，石階往外推、
 // 然後要有點深度」: it stood 1.8 cm proud, its top a strip like a sheet of paper; 6 cm now, its top a ledge, the doorway's steps out with it)
-const PLINTH_OUT = 0.06, PLINTH_SUNK = 0.015
+// (item 1077, the owner's 「且傾斜度不夠」: its foot out 10 cm, its lean 8 cm (about 15 degrees; 6 out and 3 in, some 6, before))
+const PLINTH_OUT = 0.1, PLINTH_SUNK = 0.015
 // (item 1001, the owner's 「石階上面也需要有貼材質，且石階應該是要斜的。」 with the face circled: its face battered back as a castle's stone wall's
 // is (its picture's), its foot where it was (what stands on the ground by it laid out from there: the bamboo's planter, the toilets' drain
 // and its basin, the gravel), its top PLINTH_LEAN in, some 6 degrees; its top a ledge of the face's own stones over the edge (it was the
 // picture's plain patch, a bare strip), falling PLINTH_FALL outward from the base's face as a stone's top is cut to shed the rain)
-const PLINTH_LEAN = 0.03, PLINTH_FALL = 0.006
+const PLINTH_LEAN = 0.08, PLINTH_FALL = 0.006
 /**
  * The plinth's mesh from its plan (game/world/groundLayout's plinthPlan): along each run its face, from `foot` (in the earth) to `top`,
  * turned out, in its bits of the stone wall's picture (item 751, guestbar/castleWall: each face its own strip of it, broken where the strip

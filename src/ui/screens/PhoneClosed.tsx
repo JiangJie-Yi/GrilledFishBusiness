@@ -8,7 +8,7 @@ export function PhoneClosed({ lang }: { lang: Lang }) {
   return createPortal(
     <div className="phone-closed" role="alertdialog" aria-labelledby="phone-closed-title">
       <div className="phone-closed-card">
-        <header><b>聞野</b><small>{tl(lang, '日式烤魚', '炭火焼の魚', 'Charcoal Grill')}</small></header>
+        <header><b>火鉢</b><small>{tl(lang, '居酒屋', '居酒屋', 'Hibachi Izakaya')}</small></header>
         <div className="phone-closed-body">
           <h2 id="phone-closed-title">{tl(lang, '手機版（2D）暫不開放', 'スマホ版（2D）は準備中です', 'The phone (2D) version isn’t open yet')}</h2>
           <p>{tl(lang, '請用電腦開啟，或把平板、瀏覽器的視窗放大一些。', 'パソコンで開くか、タブレットやブラウザの画面を大きくしてください。',

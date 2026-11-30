@@ -72,7 +72,7 @@ const PROBE_GAP = 0.25
  * a little over the notch's duckboard): at the one frame he reaches a corner of his walk he's stopped, the ray under his feet's middle met a
  * stool's seat or a counter's edge there, and he stood up on it for that frame (0.58 up), and walked on down off it the next */
 const STEP_UP = 0.08
-import { crewFaceSheet, crewFrame, faceRange, markFace, ownShape, setFace, squash as jelly, type CrewFace } from '@/scene/people/faceSheet'
+import { crewFaceSheet, crewFrame, faceRange, markFace, ownShape, setFace, squash as jelly, SQUASH_S, type CrewFace } from '@/scene/people/faceSheet'
 import { faceNow, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
 import { turnEase } from './commuteWalk'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
@@ -758,7 +758,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     return () => { sceneNow.onBeforeRender = was; sceneNow.onAfterRender = wasAfter; fold(false) }
   }, [root, parts, sceneNow, getThree])
   /** the face he made last frame (a change sets off a squash and stretch) */
-  const faceWas = useRef<CrewFace>('idle')
+  /** the face his doing set last frame (before faceLife's blink, glance and mouth go over it): a new one sets off his squash (item 1072) */
+  const baseWas = useRef<CrewFace>('idle')
   /** his face's life (game/faceLife, item 368) */
   const bossLife = useRef<FaceLife | null>(null)
   /** the last line he started to say */
@@ -1738,6 +1739,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     else if (bedPhase === 'sleep' || (bedPhase === 'lay' && bed.current.lie > 0.6) || (bedPhase === 'relie' && bed.current.lie > 0.8)) face = 'blink'
     else if (bedPhase === 'awake' && now - (bed.current.awakeAt ?? 0) < 900) face = 'talkWide'
     else if (bedPhase !== 'off' || (bossWorn(BOSS_BODY.fatigue) && face === 'idle')) face = 'tired'
+    const base = face
     // (the face's life over it (item 368, game/faceLife): a blink at no fixed beat that closes and opens, now and then twice; a new face
     // through a blink; the mouth in syllables while a line of his is up (his muttering or a word to the shop); a glance aside, idle)
     const word = talking || STAFF_TALK.some((w) => w.id === 'owner' && w.until > now)
@@ -1745,11 +1747,16 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     const lifeNow = faceNow(fl, T, face, { free: face === 'idle' && act === 'idle', talk: word })
     face = crewFrame(lifeNow.face as CrewFace, lifeNow)
     void gape
-    // (a new face (not a blink, not the flap of a word) sets off a squash and stretch; so does starting to talk)
-    const settled = (f: CrewFace) => (f === 'blink' || f === 'half' || f === 'talk' || f === 'talkWide' || f === 'lookL' || f === 'lookR' ? 'idle' : f)
-    if (settled(face) !== settled(faceWas.current)) BOSS_FACE.at = now
-    if (sayRef.current && sayRef.current.key !== saidKey.current) { saidKey.current = sayRef.current.key; BOSS_FACE.at = now }
-    faceWas.current = face
+    // (a new face (not a blink, not the flap of a word) sets off a squash and stretch; so does starting to talk. Item 1072, the owner's
+    // 「老闆的樣子抖動的太劇烈」: the face set against last frame's is the one his doing sets (`base`, before faceLife's blink, glance and
+    // mouth go over it): it was the face shown, the blink, glance and mouth taken for 'idle', and at his fire (focused) each syllable of a
+    // word up (talk, talkWide: 'idle' against 'focused') set it off afresh, 3.6 a second shut, 14.6 in a rush (the Optimization window's
+    // count, tests/e2e/_facelog1072), each time from its stretch (1.08 high) back to 1 in a frame, his head 12 to 19 cm. And one under way
+    // runs out (SQUASH_S): set off again mid-stretch it jumped the same way)
+    const fresh = now - BOSS_FACE.at > SQUASH_S * 1000
+    if (base !== baseWas.current && fresh) BOSS_FACE.at = now
+    if (sayRef.current && sayRef.current.key !== saidKey.current) { saidKey.current = sayRef.current.key; if (fresh) BOSS_FACE.at = now }
+    baseWas.current = base
     setFace(root, face)
     // (his moustache bobbing: with each breath, and up and down as he talks)
     if (parts.moustache) parts.moustache.position.set(tache.x, tache.y + Math.sin(T * 1.6) * 0.003 + (face === 'talk' ? 0.006 : 0), tache.z)

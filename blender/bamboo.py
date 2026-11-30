@@ -55,8 +55,9 @@ def fin(o, name, mat, parts, smooth=True):
 
 
 # where the game stands it (the doorway's frame; src/shops/grill/guestbar/entrance.tsx's DOOR_BAMBOO_AT): on the street's ground (y -0.46)
-# right of the way in, 0.09 right of the fish lantern's box, under the eave
-AT = (1.08, -0.46, 0.30)
+# right of the way in, under the eave's front (item 1074, the owner's 「然後 Reset」 over the editor's X 0.334, Z 0.334: 0.334 nearer the
+# door and 0.334 out to the street from where it stood, 1.08 and 0.30), its box under the fish lantern's door side
+AT = (0.746, -0.46, 0.634)
 
 
 def near(x0, x1, y0, y1, z0, z1, m):
@@ -64,9 +65,11 @@ def near(x0, x1, y0, y1, z0, z1, m):
     return ((x0 - AT[0] - m, x1 - AT[0] + m), (y0 - AT[1] - m, y1 - AT[1] + m), (z0 - AT[2] - m, z1 - AT[2] + m))
 
 
-# (the fish lantern's whole box with its bracket back to the eave's beam, 4.5 cm clear (it sways 5 mm); the eave's rafters' underside at
-# 2.35 over all of it, 2 cm clear)
-KEEP_OUT = [near(0.73, 0.99, 0.94, 2.19, 0.21, 0.81, 0.045)]
+# (the fish lantern's whole box with its bracket back to the eave's beam, 4.5 cm clear (it sways 5 mm), measured in the game again where it
+# hangs (tests/e2e/_doorframe1075.mjs); and (item 1075, the owner's 「然後注意門口青竹的竹葉不穿透門」) the door: its frame and its leaves (the
+# north one's whole run open), the noren in it, and the way in front of it out to the street, 3.5 cm clear, so no leaf hangs in the door
+# or over the step in front of it; the eave's rafters' underside at 2.35 over all of it, 2 cm clear)
+KEEP_OUT = [near(0.755, 1.015, 0.938, 2.185, 0.183, 0.72, 0.045), near(-0.72, 0.498, -0.1, 2.31, 0.2, 1.3, 0.035)]
 CEILING = 2.33 - AT[1]
 
 
@@ -224,10 +227,19 @@ def door_bamboo():
     RO, RI, R0, R1 = 0.165, 0.138, 0.252, 0.31
     for i, (x0, x1, y0, y1) in enumerate([(-RO, RO, -RO, -RI), (-RO, RO, RI, RO), (-RO, -RI, -RI + 0.001, RI - 0.001), (RI, RO, -RI + 0.001, RI - 0.001)]):
         parts.append(chunky_box(f"PlanterRim{i}", x0, x1, y0, y1, R0, R1, 0.006, 1, M["rim"], M["rim"], uv_scale=0.3))
-    # ---- the culms: each its base on the soil, its height, its lean (out away from the door, +x, and to one side), its girth; nodes closer
-    # at the foot, longer up it
-    culms = [((0.02, -0.035), 2.45, (0.16, -0.12), 0.022), ((-0.005, 0.045), 2.2, (0.1, 0.2), 0.02),
-             ((0.075, 0.03), 2.0, (0.3, 0.08), 0.018), ((0.0, -0.085), 1.55, (0.08, -0.26), 0.016)]
+    # ---- the culms: each its base on the soil, its height, its lean, its girth; nodes closer at the foot, longer up it. (Items 1074, 1075:
+    # standing under the fish lantern's door side, they lean out to the street and a little to the door, clear of the lantern from its foot
+    # up and of the door's way (KEEP_OUT, checked below); they leaned away from the door, +x, where it stood before)
+    culms = [((-0.07, 0.06), 2.45, (-0.1, 0.3), 0.022), ((-0.02, 0.09), 2.2, (0.0, 0.35), 0.02),
+             ((0.06, 0.1), 2.0, (0.12, 0.3), 0.018), ((-0.09, -0.02), 1.55, (-0.08, 0.2), 0.016)]
+    # (each culm's line kept out of what's kept clear: said if not, and its height there)
+    for k, ((bx, bz), h, (lx, lz), r0) in enumerate(culms):
+        for j in range(51):
+            t = j / 50
+            q = Vector((bx + lx * t * t, SOIL + h * t, bz + lz * t * t))
+            if not clear(q):
+                print('CULM_NOT_CLEAR', k, round(t, 2), tuple(round(c, 3) for c in q))
+                break
     leaf_bm = bmesh.new()
     leaf_uv = leaf_bm.loops.layers.uv.new()
     n_leaves = [0]

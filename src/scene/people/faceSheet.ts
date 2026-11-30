@@ -578,10 +578,11 @@ export function guestFrame(face: GuestFace, m: Moment, jaw = false): GuestFace {
 
 /**
  * Overcooked's squash and stretch, `t` seconds after it's set off (a word said, something picked up): squashed (1.12, 0.88), sprung up
- * (0.95, 1.08) a tenth and a half of a second on, back to its size; [across, up] scales, 1 once it's over.
+ * (0.95, 1.08) a tenth and a half of a second on, back to its size; [across, up] scales, 1 once it's over (SQUASH_S).
  */
+export const SQUASH_S = 0.42
 export function squash(t: number): [number, number] {
-  if (t < 0 || t > 0.42) return [1, 1]
+  if (t < 0 || t > SQUASH_S) return [1, 1]
   const ease = (a: number, b: number, u: number) => a + (b - a) * (1 - (1 - u) * (1 - u))
   if (t < 0.08) { const u = t / 0.08; return [ease(1, 1.12, u), ease(1, 0.88, u)] }
   if (t < 0.23) { const u = (t - 0.08) / 0.15; return [ease(1.12, 0.95, u), ease(0.88, 1.08, u)] }

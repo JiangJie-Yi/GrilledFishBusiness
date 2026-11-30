@@ -203,7 +203,7 @@ export const Reputation = memo(function Reputation({ open, lang, rating, visits,
             <article className="rep-story" lang={lang === 'zh' ? 'zh-Hant' : lang}>
               <header>
                 <div><h3>{STORY[lang].title}</h3><small>{STORY[lang].sub}</small></div>
-                <span className="rep-seal" aria-hidden="true">聞野</span>
+                <span className="rep-seal" aria-hidden="true">火鉢</span>
               </header>
               <p>{STORY[lang].open}</p>
               <dl className="rep-ledger">

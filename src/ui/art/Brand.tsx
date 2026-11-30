@@ -3,9 +3,10 @@ import type { Lang } from '@/data/i18n'
 import { tl } from '@/data/i18n'
 import { setTip } from '@/scene/interact/hoverTip'
 
-// the shop's name: 聞野 日式烤魚 ("smelt from out in the fields"), on a vermilion lacquered board cut like a fish
+// the shop's name: 火鉢居酒屋 (火鉢 read ひばち, Hibachi; item 1076, the owner's: 植樹 before it, item 1071, and 聞野 before that), 火鉢 over
+// 居酒屋, on a vermilion lacquered board cut like a fish
 const NAMES: Record<string, Record<Lang, { main: string; sub: string }>> = {
-  grilledfish: { zh: { main: '聞野', sub: '日式烤魚' }, ja: { main: '聞野', sub: '炭火焼' }, en: { main: '聞野', sub: 'Charcoal Grill' } },
+  grilledfish: { zh: { main: '火鉢', sub: '居酒屋' }, ja: { main: '火鉢', sub: '居酒屋' }, en: { main: '火鉢', sub: 'Hibachi Izakaya' } },
 }
 
 /**

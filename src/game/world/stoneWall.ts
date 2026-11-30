@@ -48,10 +48,10 @@ export interface WallLayout {
   wedges: [number, number, number][]
 }
 
-/** a course's height, about: three up the plinth's 28 cm seen */
-export const WALL_COURSE = 0.093
+/** a course's height, about: two up the plinth's 28 cm seen (item 1077, the owner's 「石頭顆粒可以再大塊一點」: three, 9.3 cm, before) */
+export const WALL_COURSE = 0.14
 /** no stone shorter along its course than this (a sliver), save the whole of a face too short for more */
-export const WALL_SHORTEST = 0.07
+export const WALL_SHORTEST = 0.1
 /** how close a head joint may come to one in the course over it */
 export const WALL_STAGGER = 0.045
 
@@ -105,7 +105,8 @@ export function wallCorner(seed: number, visible: number): WallCorner {
   const longA = rnd() < 0.5
   const a: number[] = [], b: number[] = [], tones: number[] = []
   for (let k = 0; k < n; k++) {
-    const long = 0.22 + rnd() * 0.1, short = 0.09 + rnd() * 0.04
+    // (item 1077: as the courses' stones, half as big again)
+    const long = 0.32 + rnd() * 0.12, short = 0.13 + rnd() * 0.05
     const aLong = (k % 2 === 0) === longA
     a.push(aLong ? long : short)
     b.push(aLong ? short : long)
@@ -184,23 +185,31 @@ export function layWall(f: WallFace, corners: readonly WallCorner[], height: num
     spans.forEach(([a, b], si) => {
       let s = a
       for (;;) {
-        let len = 0.1 + Math.pow(rnd(), 1.3) * 0.22
-        if (rnd() < 0.1) len = 0.3 + rnd() * 0.12
+        // (item 1077: 16 to 46 cm, now and then a long one to 62; 10 to 32 and 42 before)
+        let len = 0.16 + Math.pow(rnd(), 1.3) * 0.3
+        if (rnd() < 0.1) len = 0.46 + rnd() * 0.16
         let next = s + len
         if (b - next < WALL_SHORTEST) break
         if (!clear(next)) {
           // (moved to the nearest place clear of them, half a centimetre at a time, neither stone either side of it a sliver nor this one
           // longer by more than 25 cm; failing that, the clearest)
+          // (item 1077: with the stones bigger the window could hold no place clear of them: then the whole of the span left)
           let best = NaN, near = Infinity, clearest = next, most = -1
-          for (let x = s + WALL_SHORTEST; x <= Math.min(b - WALL_SHORTEST, next + 0.25) + 1e-9; x += 0.005) {
-            const m = avoid.reduce((lo, q) => Math.min(lo, Math.abs(q - x)), Infinity)
-            if (m >= WALL_STAGGER && Math.abs(x - next) < near) { near = Math.abs(x - next); best = x }
-            if (m > most) { most = m; clearest = x }
+          for (const hi of [Math.min(b - WALL_SHORTEST, next + 0.35), b - WALL_SHORTEST]) {
+            for (let x = s + WALL_SHORTEST; x <= hi + 1e-9; x += 0.005) {
+              const m = avoid.reduce((lo, q) => Math.min(lo, Math.abs(q - x)), Infinity)
+              if (m >= WALL_STAGGER && Math.abs(x - next) < near) { near = Math.abs(x - next); best = x }
+              if (m > most) { most = m; clearest = x }
+            }
+            if (!Number.isNaN(best)) break
           }
           next = Number.isNaN(best) ? clearest : best
         }
         const prevBot = js.length ? js[js.length - 1].bot : a
-        const slant = Math.max(prevBot + 0.04 - next, Math.min(b - 0.04 - next, (rnd() - 0.5) * 0.044))
+        let slant = Math.max(prevBot + 0.04 - next, Math.min(b - 0.04 - next, (rnd() - 0.5) * 0.044))
+        // (item 1077: its foot kept off the next course's corner stones' ends as its head was placed (avoid): with the stones bigger, its
+        // slant took a foot within 4.5 cm of one; upright then, where it was placed clear)
+        if (k < n - 1 && prevBot + 0.04 <= next && cornerEnds(k + 1).some((c) => Math.abs(next + slant - c) < WALL_STAGGER)) slant = 0
         js.push({ top: next, bot: next + slant })
         s = next
       }

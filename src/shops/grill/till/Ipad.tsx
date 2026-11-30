@@ -232,7 +232,7 @@ function drawScreen(mode: 'idle' | 'queue' | 'card', bill: number, queue: number
     g.fillText('10月26日 日曜日', W / 2, H * 0.17)
     g.fillStyle = 'rgba(255,255,255,0.7)'
     g.font = `600 30px ${SANS}`
-    g.fillText('聞野 POS ・ 待機中', W / 2, H * 0.62)
+    g.fillText('火鉢 POS ・ 待機中', W / 2, H * 0.62)
     g.font = `400 22px ${SANS}`
     g.fillText('混雑時・カード決済時に起動', W / 2, H * 0.68)
     rr(g, W / 2 - 70, H - 12, 140, 5, 3); g.fillStyle = 'rgba(255,255,255,0.8)'; g.fill()

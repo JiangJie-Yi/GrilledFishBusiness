@@ -92,8 +92,9 @@ feature('石台像日本古城的石垣（第 751 項）', () => {
         }
       }
     })
-    and('每一面看得到的高度裡有三層', () => {
-      for (const w of p.layouts) expect(w.courses.length).toBe(3)
+    // (item 1077, the owner's 「石頭顆粒可以再大塊一點」: two courses up the 28 cm seen, each 14 cm; three of 9.3 before)
+    and('每一面看得到的高度裡有兩層', () => {
+      for (const w of p.layouts) expect(w.courses.length).toBe(2)
     })
     and('有幾塊跨兩層的大石：上半與下半在相鄰兩層、同一個樣子、同一個左右', () => {
       let tall = 0

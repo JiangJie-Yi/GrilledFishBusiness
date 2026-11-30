@@ -90,10 +90,12 @@ export const graniteDetail = () => {
 }
 /** (item 1010) each stone's tone over the granite: the steps' wall's (stonesteps.py's WALL_TINTS, item 527: greys a shade and two deeper, a
  * hair warmer and cooler) */
-const TONES: [number, number, number][] = [[1.0, 1.0, 1.0], [0.99, 0.975, 0.95], [0.94, 0.955, 0.98], [0.90, 0.895, 0.89], [0.83, 0.83, 0.835],
-  [0.96, 0.96, 0.955]].map(([r, g, b]) => [GRANITE_SRGB[0] * r, GRANITE_SRGB[1] * g, GRANITE_SRGB[2] * b])
+// (item 1077, the owner's 「很像下過雨受潮的感覺」: none deeper than 0.92 now (0.83 and 0.90 were the damp's), and the whole a shade paler (TONE_LIFT))
+const TONE_LIFT = 1.1
+const TONES: [number, number, number][] = [[1.0, 1.0, 1.0], [1.0, 0.985, 0.96], [0.96, 0.97, 0.99], [0.95, 0.945, 0.94], [0.92, 0.92, 0.925],
+  [0.98, 0.98, 0.975]].map(([r, g, b]) => [GRANITE_SRGB[0] * r * TONE_LIFT, GRANITE_SRGB[1] * g * TONE_LIFT, GRANITE_SRGB[2] * b * TONE_LIFT])
 /** a corner stone, dressed: a little paler */
-const CORNER_TONE: [number, number, number] = [GRANITE_SRGB[0] * 1.05, GRANITE_SRGB[1] * 1.05, GRANITE_SRGB[2] * 1.04]
+const CORNER_TONE: [number, number, number] = [GRANITE_SRGB[0] * 1.05 * TONE_LIFT, GRANITE_SRGB[1] * 1.05 * TONE_LIFT, GRANITE_SRGB[2] * 1.04 * TONE_LIFT]
 
 /** (`w`, item 1018: how much darker it goes wet, the rain's streaks and the damp patches: 0 to 1) */
 interface Px { r: number; g: number; b: number; h: number; w: number }
@@ -127,18 +129,18 @@ function paintAt(w: WallLayout, face: number, s: number, y: number, beds: number
   let r: number, g: number, b: number, h: number, wet = 0
   if (!gap) {
     const [r0, g0, b0] = stone.corner ? CORNER_TONE : TONES[Math.floor(stone.tone * TONES.length) % TONES.length]
-    const sr = hash(stone.seed, 1, 5), shade = (stone.corner ? 0.97 : 0.86) + sr * (stone.corner ? 0.05 : 0.18), warm = (hash(stone.seed, 2, 5) - 0.5) * 10
+    const sr = hash(stone.seed, 1, 5), shade = (stone.corner ? 0.97 : 0.92) + sr * (stone.corner ? 0.05 : 0.1), warm = (hash(stone.seed, 2, 5) - 0.5) * 10
     // (its face bulging: rolling a little, its top edge in the light, its foot in its own shadow, its sides a shade darker; the wall's
     // patina over it all, darker in weathered patches)
     const roll = noise(s * 11 + stone.seed % 97, y * 11, 21) - 0.5
     let f = shade * (1 + 0.08 * roll)
-    f *= 1 + 0.12 * (1 - smooth(0, 0.022, at.dt - half)) - 0.24 * (1 - smooth(0, 0.042, at.db - half)) - 0.1 * (1 - smooth(0, 0.028, Math.min(at.dl, at.dr) - half))
+    // (item 1077: its foot's shadow and its sides lighter, 0.24 and 0.1 before: a dark band under every stone read as the damp)
+    f *= 1 + 0.12 * (1 - smooth(0, 0.022, at.dt - half)) - 0.13 * (1 - smooth(0, 0.042, at.db - half)) - 0.06 * (1 - smooth(0, 0.028, Math.min(at.dl, at.dr) - half))
     const pat = noise(s * 3.2, y * 3.2, 51 + face)
     // (item 1018, the owner's 「石頭有水痕，只有下過雨才會有」: the weathered patches half as dark dry; the other half only wet, where the
     // damp stays in them after the rain)
-    const patch = smooth(0.66, 0.86, noise(s * 5.5 + 7, y * 5.5, 53 + face))
-    f *= 0.93 + 0.12 * pat - 0.08 * patch
-    wet = 0.3 * patch
+    // (item 1077, the owner's 「很像下過雨受潮的感覺」: no damp patches now, dry or wet; the patina a gentle roll of the light only)
+    f *= 0.97 + 0.08 * pat
     if (y < 0.004) f *= 1.08
     // (the granite's grains: in its detail map now (items 1009, 1010), as fine as the steps'; here only the stone's own light)
     // (a corner stone dressed: the chisel's fine strokes across it)
@@ -154,8 +156,9 @@ function paintAt(w: WallLayout, face: number, s: number, y: number, beds: number
     // (lichen in pale patches; moss creeping in from the joints low down)
     const li = smooth(0.7, 0.82, noise(s * 9 + 3.1, y * 9, 31 + face))
     if (li > 0) { const q = li * 0.32; r += (196 - r) * q; g += (198 - g) * q; b += (180 - b) * q }
-    const moss = smooth(0.1, 0.26, y) * (1 - smooth(0, 0.022, e - half)) * smooth(0.45, 0.75, noise(s * 22, y * 22, 37 + face))
-    if (moss > 0) { const q = moss * 0.65; r += (84 - r) * q; g += (106 - g) * q; b += (56 - b) * q }
+    // (item 1077: fewer and fainter, 0.45 to 0.75 and 0.65 before: the green along every low joint read as wet)
+    const moss = smooth(0.1, 0.26, y) * (1 - smooth(0, 0.022, e - half)) * smooth(0.62, 0.86, noise(s * 22, y * 22, 37 + face))
+    if (moss > 0) { const q = moss * 0.3; r += (84 - r) * q; g += (106 - g) * q; b += (56 - b) * q }
     h = 0.4 + (stone.corner ? 0.44 * smooth(0, 0.009, e - half) : 0.3 * smooth(0, 0.016, e - half) + 0.14 * smooth(0.016, 0.06, e - half)) + (stone.corner ? 0.02 : 0.06) * roll
   } else if (wedge >= 0) {
     // (a small stone in the gap, darker, rounded)
@@ -171,7 +174,8 @@ function paintAt(w: WallLayout, face: number, s: number, y: number, beds: number
     r = 60 * f; g = 54 * f; b = 47 * f
     const bedJoint = Math.min(at.dt, at.db) < Math.min(at.dl, at.dr)
     const mo = smooth(0.42, 0.62, noise(s * 15, y * 15, 43 + face)) * (bedJoint ? 1 : 0.55) * (0.35 + 0.65 * smooth(0.06, 0.2, y))
-    if (mo > 0) { const q = mo * 0.85; r += (64 - r) * q; g += (92 - g) * q; b += (40 - b) * q }
+    // (item 1077: less, 0.85 before)
+    if (mo > 0) { const q = mo * 0.35; r += (64 - r) * q; g += (92 - g) * q; b += (40 - b) * q }
     h = 0.08 + 0.08 * mo
   }
   // (earth splashed up its foot; under the earth, earth)
@@ -313,7 +317,7 @@ function paintWall(plan: PlinthPlan, height: number, visible: number) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGrUv;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvGrUv = (abs(normal.y) > 0.5 ? position.xz : vec2(position.x + position.z, position.y)) / ${GRANITE_TILE.toFixed(3)};`)
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uGranite;\nuniform vec3 uGraniteMean;\nuniform sampler2D uWetMask;\nuniform float uWet;\nvarying vec2 vGrUv;')
-      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= texture2D(uGranite, vGrUv).rgb / uGraniteMean;\ndiffuseColor.rgb *= 1.0 - uWet * texture2D(uWetMask, vMapUv).r * 0.35;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= texture2D(uGranite, vGrUv).rgb / uGraniteMean;\ndiffuseColor.rgb *= 1.0 - uWet * texture2D(uWetMask, vMapUv).r * 0.2;')
   }
   material.customProgramCacheKey = () => 'plinth-granite-wet'
   return { faces, atlas, material, wet, dispose: () => { map.dispose(); normalMap.dispose(); wetMask.dispose(); material.dispose() } }

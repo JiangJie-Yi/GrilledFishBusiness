@@ -27,7 +27,10 @@ import { DoorRain } from './doorRain'
 // (item 1048, the owner's 「門口的青竹改回第一版本」: back to the first one (item 703), where it stood then: right of the way in, 0.09
 // right of the fish lantern, under the eave (blender/bamboo.py's AT). Its upright clump can't stand where items 707 to 849 had it: between
 // the building's side and the lantern's box there's 8.5 cm at the lantern's height, its leaves in the lantern; there it's clear of both)
-const DOOR_BAMBOO_AT: [number, number, number] = [1.08, -0.466, 0.3]
+// (item 1074, the owner's 「然後 Reset」 over the editor's panel, 門口綠竹 at X 0.334, Z 0.334 in the room's axes: 0.334 nearer the door and 0.334
+// out to the street in this frame, made its place; its box under the fish lantern's door side, its culms leaning out by the lantern to the
+// street and its leaves kept out of the door, the way in front of it and the lantern (item 1075, blender/bamboo.py's AT and KEEP_OUT))
+const DOOR_BAMBOO_AT: [number, number, number] = [0.746, -0.466, 0.634]
 const DOOR_BAMBOO_SAYS = nameOver('【門口植栽】青竹', '燒杉木箱裡的一叢青竹，迎客，也替門口擋一點街上的目光')
 /** (item 1007: pointed at, the fish lantern said nothing of its own, and the pointer went through it to the shrine's lamp inside the shop) */
 const FISH_LANTERN_SAYS = nameOver('【門口】魚燈', '圓燈籠下吊著一條紙魚，跟門口兩盞長提灯一起亮，告訴街上的人這裡是烤魚店')
@@ -39,7 +42,7 @@ const FISH_LANTERN_SAYS = nameOver('【門口】魚燈', '圓燈籠下吊著一�
 // the way in is a dozen pieces, each in edit mode's wrapper)
 export const Entrance = memo(EntranceImpl, (a, b) => a.mark === b.mark && a.at.equals(b.at))
 function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
-  const lantern = mark === '聞野' ? '燒' : mark
+  const lantern = mark === '火鉢' ? '燒' : mark
   // (the rain heard inside while it rains (item 623), let go with the shop)
   const rainHum = useMemo(() => rainAmbience(), [])
   useEffect(() => {
@@ -195,7 +198,7 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
         {/* (and the grill's own, cream, 炭火 on it, hung right beside the red one, on its far side from the doorway (the owner's: it hung on the
             doorway's other side)) */}
         <Movable id="chochin2" label="燒烤燈籠"><group position={[-(W / 2 * NOREN_WIDE + 0.12) + 0.26 - CHOCHIN_OFF - CHOCHIN_PAIR, H - 0.08 - 2.25, 0.47]}><Chochin mark={lantern} style="cream" /></group></Movable>
-        {/* (and under the eave in the doorway's middle the big one, the shop's name 聞野 on it (item 300)) */}
+        {/* (and under the eave in the doorway's middle the big one, the shop's name 火鉢 on it (item 300; 植樹 before it, item 1071, 聞野 before that; item 1076)) */}
         <Movable id="chochin-big" label="大紅燈籠"><group position={[0.26, BIG_HANG[0] - 2.25, BIG_HANG[1]]}><Chochin mark={mark} big /></group></Movable>
         </group>
       </Movable>

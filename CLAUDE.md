@@ -2,7 +2,7 @@
 
 React 19 + TypeScript + Vite + three.js（@react-three/fiber / drei）。推到 `main` 就會由 GitHub Actions 測試、建置，並部署到 GitHub Pages。
 
-這是一間日式燒烤店（聞野・日式烤魚），遊戲裡只有這一間：`data/menu.ts` 的 `DISHES` 只有 `grilledfish`。火鍋、牛肉麵、麵包店已整個移除（資料、程式、模型、測試）。
+這是一間日式燒烤店（火鉢居酒屋，火鉢讀作ひばち；第 1076 項起，之前叫植樹、聞野），遊戲裡只有這一間：`data/menu.ts` 的 `DISHES` 只有 `grilledfish`。火鍋、牛肉麵、麵包店已整個移除（資料、程式、模型、測試）。
 
 ## 每個 session 開始前：工作守則（店主定的，2026-11-10）
 
