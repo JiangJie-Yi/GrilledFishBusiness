@@ -17,9 +17,10 @@ export const BOARD_SLOTS = 10
 /** the bearings kept clear round the fire (the camera's line onto it, the plate's old place; and the uchiwa fan stood by the hearth's edge
  * (item 104, the owner's, 2026-11-14: two corn skewers stood right in front of it, at 80° and 116°, as the camera sees it)), and by how much
  * each side */
-export const AVOID = [54, -40, 85]
+// (item 1090: the fan's bearing 97 now, the ledge it hangs from in on the smaller hearth's face: 85 it was)
+export const AVOID = [54, -40, 97]
 /** the fan's bearing (in AVOID) */
-export const FAN_AZ = 85
+export const FAN_AZ = 97
 export const AVOID_BY = 26
 
 /** the gap between two bearings, in degrees, 0..180 */

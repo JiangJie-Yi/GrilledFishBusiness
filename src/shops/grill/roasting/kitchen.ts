@@ -24,13 +24,16 @@ const [SN0, SN1] = SOUS_NOTCH.lay, SNA = SOUS_NOTCH.along[0]
 export const COOK_TABLE_PARTS: [number, number, number, number, [number, number, number, number]][] = [
   [COOK_TABLE.lay[0], SN0, COOK_TABLE.along[0], SNA, [0.06, -0.01, 0.06, -0.01]],
   [SN0, SN1, COOK_TABLE.along[0], SNA, [-0.01, -0.01, 0.06, 0.06]],
-  [SN1, CUBBY.lay[0], COOK_TABLE.along[0], SNA, [-0.01, -0.01, 0.06, -0.01]],
+  // (item 1090: the notch's back wall (0.795) nearer the fire than the cubbies' (0.95): the body behind both up to the notch's wall all along,
+  // then on to the cubbies' back either side of it; nothing left behind the notch)
+  [SN1, COOK_NOTCH.lay[0], COOK_TABLE.along[0], SNA, [-0.01, 0.06, 0.06, -0.01]],
+  [COOK_NOTCH.lay[0], CUBBY.lay[0], COOK_TABLE.along[0], COOK_NOTCH.along[0], [-0.01, -0.01, 0.06, 0.06]],
+  [COOK_NOTCH.lay[0], CUBBY.lay[0], COOK_NOTCH.along[1], SNA, [-0.01, -0.01, 0.06, -0.01]],
   [COOK_TABLE.lay[0], SN0, SNA, COOK_TABLE.along[1], [0.06, 0.06, -0.01, 0.06]],
   [SN1, CUBBY.lay[0], SNA, COOK_TABLE.along[1], [0.06, -0.01, -0.01, 0.06]],
   [CUBBY.lay[0], COOK_TABLE.lay[1], COOK_TABLE.along[0], CUBBY2.along[0], [-0.01, 0.06, 0.06, -0.01]],
   [CUBBY.lay[0], COOK_TABLE.lay[1], CUBBY2.along[1], COOK_NOTCH.along[0], [-0.01, 0.06, -0.01, 0.06]],
   [CUBBY.lay[0], COOK_TABLE.lay[1], CUBBY.along[1], COOK_TABLE.along[1], [-0.01, 0.06, -0.01, 0.06]],
-  [CUBBY.lay[0], COOK_NOTCH.lay[0], COOK_NOTCH.along[0], COOK_NOTCH.along[1], [-0.01, 0.06, -0.01, -0.01]],
   [CUBBY.lay[0], COOK_TABLE.lay[1], COOK_NOTCH.along[1], CUBBY.along[0], [-0.01, 0.06, 0.06, -0.01]],
 ]
 export type CrewMember = { id: string; role: Role; look: Look }
@@ -59,7 +62,8 @@ export const KITCHEN_FLOOR_Y = GRILL_OFFSET.y - KITCHEN_DROP + 0.004 * GRILL_SCA
 // found it; at 2.12 his sleeves still brushed the peanut bowl and the miso))
 // (on the kitchen's floor (KITCHEN_FLOOR_Y): his frame's floor is his, his step on it; it was this frame's 0, the cook table's top, and he
 // stood up there on his step, a table's height over the floor, the table's top at his feet, and his step with him (the owner saw it))
-export const CHEF_AT = new THREE.Vector3().addScaledVector(LAY, 2.3).addScaledVector(ALONG, (COOK_NOTCH.along[0] + COOK_NOTCH.along[1]) / 2 - FIRE_SHIFT.dot(ALONG))
+// (item 1090: in 0.465 nearer, with the hearth's frame and its seasoning ledge: 2.3 it was)
+export const CHEF_AT = new THREE.Vector3().addScaledVector(LAY, 2.3 - 0.465).addScaledVector(ALONG, (COOK_NOTCH.along[0] + COOK_NOTCH.along[1]) / 2 - FIRE_SHIFT.dot(ALONG))
   .setY(KITCHEN_FLOOR_Y)
 /** how high the step is in the owner's notch and the third cook's bay (a low wooden step, a duckboard's height: the owner's, 2026-11-10; at
  * 0.2 the owner stood up out of his notch, the table's top at his hips, and the third cook's bay had none, the floor showing in it) */

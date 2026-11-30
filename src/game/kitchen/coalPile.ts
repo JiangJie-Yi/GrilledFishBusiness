@@ -10,8 +10,11 @@ export type Lay = { x: number; z: number; yaw: number; y: number; slope: number 
 export const STICK_HALF = 0.15
 export const STICK_R = 0.032
 /** the salt's mound, fitted to the fire pit's mesh as it is (its height in the middle, how far it reaches, how full its shoulder): there's
- * no heap on it any more, so nothing is raised over the middle and nothing lies in the air there */
-const SALT_TOP = 0.212, SALT_REACH = 1.15, SALT_FULL = 0.85
+ * no heap on it any more, so nothing is raised over the middle and nothing lies in the air there. (Item 1090: the hearth six tenths as wide,
+ * its mound narrower, drawn flatter and set up higher (hearth's SALT_BOOST, SALT_UP): as high as before under the net's trivet's feet
+ * (0.190 at 0.4 out, 0.188 it was), its slope under 13° out to 0.5; measured again, tests/e2e/_salt1090, within 1.1 mm out to 0.6:
+ * 0.212, 1.15, 0.85 it was) */
+const SALT_TOP = 0.2225, SALT_REACH = 0.92, SALT_FULL = 0.75
 
 /** the height of the bed's surface at a place in plan */
 export function surfaceY(x: number, z: number, lift = 0) {
@@ -255,6 +258,8 @@ function onFoot(x: number, z: number, yaw: number) {
  * the layer under it (restOf), a little off square; null when the bed's full (MAX_BED_LAYERS deep).
  */
 export const MAX_BED_LAYERS = 2
+/** (item 1090) the steepest a stick is laid in the bed: tan 15°, lying, not leaning */
+const BED_TIP = Math.tan((15 * Math.PI) / 180)
 export function bedStick(laid: Lay[], rnd: () => number = Math.random, lift = 0, turn = 0) {
   for (let layer = 0; layer < MAX_BED_LAYERS; layer++) {
     for (const p of bedPlaces(layer, turn)) {
@@ -265,6 +270,10 @@ export function bedStick(laid: Lay[], rnd: () => number = Math.random, lift = 0,
       const rest = restOf(x, z, yaw, laid.filter((l) => Math.abs(Math.sin(l.yaw - yaw)) > 0.5), lift)
       // (the second layer only where there's the first under it: never a stick of it down on the salt)
       if (layer > 0 && rest.y - surfaceY(x, z, lift) < STICK_R * 2.5) continue
+      // (item 1090: nor where it would lie tipped past BED_TIP, or stand off the salt more than the bed's layers are deep (drawn smaller, the
+      // hearth's salt went steep for a while, a row's end out on its shoulder stood tipped up it or over it): a stick isn't laid there, the
+      // next place is)
+      if (Math.abs(rest.slope) > BED_TIP || rest.y - surfaceY(x, z, lift) > STICK_R * (2 * MAX_BED_LAYERS - 1) + 0.02) continue
       return { x, z, from: { x, z }, yaw, rest }
     }
   }

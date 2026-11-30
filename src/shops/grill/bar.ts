@@ -1688,7 +1688,8 @@ export const CUBBY2 = { along: [-1.5, -0.35], lay: [0.95, 2.1] }
 // between the notch and the table's end, the marble either side of it (first it was set against the notch's side: it stood off to one side))
 export const CUBBY = { along: [1.605, 2.755], lay: [0.95, 2.1], plinth: 0.1, shelfThick: 0.04 }
 /** the notch cut into the cook's table's front under the hearth (along from–to, lay from–to): somewhere to stand right up at the fire */
-export const COOK_NOTCH = { along: [-0.04, 1.26], lay: [1.26, 2.1] }
+// (item 1090: its back wall 5 cm past the hearth's frame as before, the frame in 0.465 nearer the fire: 1.26 it was)
+export const COOK_NOTCH = { along: [-0.04, 1.26], lay: [0.795, 2.1] }
 /**
  * The third cook's bay (the owner's, 2026-11-10: the table's far end was all top there, and he stood out past it, the charcoal out of his
  * reach): cut into the cook table's far end (along from–to, lay from–to, the table's frame as COOK_NOTCH's), between the hearth's frame

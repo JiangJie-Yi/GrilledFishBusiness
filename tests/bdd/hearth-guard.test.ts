@@ -2,11 +2,12 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { BODY, keepOut, nearTable, PIT_ROOM, type HearthZones } from '@/game/kitchen/hearthGuard'
 
-// (the shop's own: the cook table, its hearth's frame, the owner's notch and the third cook's bay, in the table's frame (Roasting))
+// (the shop's own: the cook table, its hearth's frame, the owner's notch and the third cook's bay, in the table's frame (Roasting); item
+// 1090: the hearth six tenths as wide (its frame's half 0.744 across, 0.856 along), the notch and the owner's place in 0.465 nearer)
 const Z: HearthZones = {
   table: { along: [-1.8, 3.1], lay: [-2.1, 2.1] },
-  pit: { along: [-0.74, 2.04], lay: [-1.21, 1.21] },
-  notch: { along: [-0.04, 1.26], lay: [1.26, 2.1] },
+  pit: { along: [-0.206, 1.506], lay: [-0.744, 0.744] },
+  notch: { along: [-0.04, 1.26], lay: [0.795, 2.1] },
   bay: { along: [2.33, 3.1], lay: [-0.98, 0.32] },
 }
 const inPit = ([al, la]: [number, number], pad = 0) => al > Z.pit.along[0] - pad && al < Z.pit.along[1] + pad && la > Z.pit.lay[0] - pad && la < Z.pit.lay[1] + pad
@@ -26,9 +27,9 @@ feature('灶台與圍爐裏是禁區', () => {
   })
 
   scenario('老闆站在自己的缺口裡不受影響', ({ given, when, then }) => {
-    given('老闆站在缺口的木台階上', (w) => { w.at = [0.61, 2.3] })
+    given('老闆站在缺口的木台階上', (w) => { w.at = [0.61, 1.835] })
     when('這一格畫出來之前', (w) => { w.now = keepOut(w.at[0], w.at[1], 'owner', Z) })
-    then('他還在原地', (w) => { expect(w.now).toEqual([0.61, 2.3]) })
+    then('他還在原地', (w) => { expect(w.now).toEqual([0.61, 1.835]) })
   })
 
   scenario('老闆也不能踩進火爐', ({ given, when, then, and }) => {

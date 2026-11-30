@@ -5,8 +5,20 @@ import { surfaceY } from '@/game/kitchen/coalPile'
 import { ashMaterial, useBinchotan } from '@/shops/grill/kitchen/binchotanModel'
 import { ALONG, FIRE_SHIFT, LAY, COOK_NOTCH, SOUS_NOTCH } from '@/shops/grill/bar'
 
-/** how much bigger the fire pit (its ground and stones) is drawn than modelled */
-export const PIT_SCALE = 1.3
+/**
+ * How much bigger the fire pit (its bed, its frame, its coals) is drawn than it was modelled: across it (x, z), and up (PIT_TALL). Item 1090,
+ * the owner's 「幫我縮小約剩一半左右大小。這樣老闆在烤的時候才不會手過長要深很遠的情況。」, a red box from the net to his side of the frame: 1.3 it
+ * was every way, the frame's outer half 1.21 across the table and its middle 2.3 from where he stood, a long reach over a wide border of ash;
+ * 0.8 across now (that half 0.744, the whole six tenths as wide), its heights as they were (the frame, the salt and all on it), the ring
+ * of skewers (RING_FOOT) and the potatoes drawn in with it, and the seasoning ledge, the notch and his place in as far (0.465)
+ */
+export const PIT_SCALE = 0.8
+export const PIT_TALL = 1.3
+/** (item 1090) the salt's mound drawn flatter and set up higher: narrower, its shoulder went steep (past 15° 0.3 out from the middle: the coal
+ * bed's rows lay tipped up it), and the net's trivet (its feet 0.4 out) stood off it; its rise half what it was (SALT_BOOST) and the
+ * whole of it SALT_UP higher, as high under the trivet's feet as it was (0.19), the bed's sticks lying flat out to 0.5 (game/coalPile's
+ * SALT_*, fitted to it) */
+export const SALT_BOOST = 0.6215, SALT_UP = 0.0945
 /**
  * The pit's ground texture is white salt inside and brown earth out to a fading rim: the earth is kept, but darkened and
  * browned further out like ground scorched by heat, and the disc drawn a little smaller (PIT_GROUND).
@@ -151,7 +163,8 @@ function EmberBedImpl({ fuel }: { fuel: { current: number } }) {
     <>
       {lumps.map((gr, i) => <instancedMesh key={i} ref={(m) => { refs.current[i] = m }} args={[bin.ash(i * 2), mats[i], gr.m.length]} frustumCulled={false} receiveShadow />)}
       <mesh ref={pool} position-y={surfaceY(0, 0, PIT_LIFT) + 0.03} rotation-x={-Math.PI / 2} renderOrder={2}>
-        <planeGeometry args={[1.5, 1.5]} />
+        {/* (item 1090: within the smaller frame's inside, not out over its bars) */}
+        <planeGeometry args={[1.15, 1.15]} />
         <meshBasicMaterial map={EMBER_GLOW} transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
       </mesh>
     </>
@@ -171,6 +184,21 @@ export const PIT_LIFT = 0
 /** the way the charcoal's rows run in its bed: along the table, as the hearth's frame does (item 211) */
 export const BED_TURN = Math.atan2(ALONG.z, ALONG.x)
 export const PIT_PARTS = /^(FirePit|Stone|Robuchi|Charcoal|BinchotanHeap)/
+/**
+ * (item 1090) where the skewers stand round the fire: their feet on a squared ring square to the hearth's frame (its length along ALONG, its
+ * width across it, LAY), between the coal bed's edge (its sticks out to 0.51 each way, a layer turned a little) and the frame's inside
+ * (0.751 along, 0.64 across): a superellipse, |u|^4 + |v|^4 the same all round, as the model's ring (blender/grilledfish.py's ring_at), which
+ * was square to the model and not to the frame (turned 36° from it); and the potatoes in the ash as far out, just inside the frame
+ */
+export const RING_FOOT = { along: 0.68, across: 0.59 }
+export const TUBER_R = 0.55
+/** the ring's distance from the fire's middle toward (x, z) (the dish's frame) */
+export function ringFootR(x: number, z: number) {
+  const r = Math.hypot(x, z) || 1, u = (x * ALONG.x + z * ALONG.z) / r, v = (x * LAY.x + z * LAY.z) / r
+  return 1 / ((Math.abs(u) / RING_FOOT.along) ** 4 + (Math.abs(v) / RING_FOOT.across) ** 4) ** 0.25
+}
+/** (item 1090) how deep a skewer's foot stands in the salt; how much of a potato's height is in it (item 582: its lower four tenths) */
+export const FOOT_SINK = 0.02, TUBER_SINK = 0.4
 /** how often the kitchen says a side couldn't be had (real ms): once, then not again for a while (item 229) */
 export const SIDE_SAY_MS = 90000
 /** the stone ring's outer edge: nothing can be pushed into the fire */
