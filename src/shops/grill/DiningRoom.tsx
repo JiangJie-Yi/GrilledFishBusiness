@@ -8,7 +8,7 @@ import { GENKAN, fridgesOf, farOf, storeOf, STORE, FRIDGE, WC_W, WC_ROOM, WALL_O
 import { EditBlock, Movable } from '@/shops/grill/editor/Movable'
 import { CatClock } from '@/shops/grill/decor/CatClock'
 import { Kabuto } from '@/shops/grill/decor/Kabuto'
-import { WP, NORMAL, WALL_H, WALL_T, BASE_DEPTH, WAINSCOT, SEIGAIHA_TILE, SEIGAIHA, Box, WC_H, WallPiece } from './dining/base'
+import { WP, NORMAL, WALL_H, WALL_T, BASE_DEPTH, WAINSCOT, SEIGAIHA_TILE, SEIGAIHA, Box, WC_H, WallPiece, ROOM_K } from './dining/base'
 import { type ArtKey, ART_ZH, PRINTS, SCROLLS, Framed, KOI_SAYS, BIJIN_SAYS, BAMBOO_SAYS, Scroll } from './dining/art'
 import { Sudare, RoundShoji, ROUND_AT, WindowDust, RoundWindow } from './dining/roundWindow'
 import { MenuTags } from './dining/menuTags'
@@ -68,7 +68,7 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
     if (door === undefined) out = [[from, to, 0]]
     else {
       const g0 = door - WC_W - 0.12, g1 = door + WC_W + 0.12
-      out = [[from, g0, 0], [door - 0.06, door + 0.06, 0], [g1, to, 0], [g0, g1, WC_H + 0.07]]
+      out = [[from, g0, 0], [door - 0.06, door + 0.06, 0], [g1, to, 0], [g0, g1, WC_H + 0.07 * ROOM_K]]
     }
     if (!store) return out
     // (the stock room's doorway, its frame's posts in it, and an opening behind each fridge, the fridge standing in front of it (items 430,
@@ -138,7 +138,8 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
     if (!r) return null
     // (from 0.635 past the round window: the cat clock (item 477) hangs at 0.68, its right edge at 0.926 (tests/e2e/_wall471.mjs), and a
     // full first row of tags, centred on the stretch, came to 1.4 cm of it; now 4 cm)
-    const a = r.z + 0.635, b = shelfZ - 0.61
+    // (item 1096: the window, the clock and the shrine all ROOM_K the size, these as much nearer them)
+    const a = r.z + 0.635 * ROOM_K, b = shelfZ - 0.61 * ROOM_K
     return b - a > 0.4 ? ([Math.min(a, b), Math.max(a, b)] as [number, number]) : null
   }, [art, shelfZ])
   // (the pictures just past the staff's door hung a little further along, clear of its frame (the owner's: the scroll there was right up
@@ -161,7 +162,8 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
   const frieze = useMemo(() => {
     if (!SEIGAIHA) return null
     const t = SEIGAIHA.clone()
-    t.repeat.set(l / SEIGAIHA_TILE, 1)
+    // (item 1096: the band ROOM_K as high, its waves as much narrower, round still)
+    t.repeat.set(l / (SEIGAIHA_TILE * ROOM_K), 1)
     // (once down the band, no wrapping at its top and foot)
     t.wrapT = THREE.ClampToEdgeWrapping
     t.needsUpdate = true
@@ -229,42 +231,43 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
           // (and broken at the staff's door, short of its frame either side)
           const cut = staffDoor === undefined ? null : [staffDoor - STAFF_W / 2 - 0.07, staffDoor + STAFF_W / 2 + 0.07]
           const runs = cut && cut[0] < b && cut[1] > a ? [[a, cut[0]], [cut[1], b]].filter(([p, q]) => q - p > 0.02) : [[a, b]]
-          return runs.map(([p, q]) => <Box key={`${z0}|${p}`} size={[0.05, 0.05, q - p]} color="#3a2416" position={[-0.02, WAINSCOT, (p + q) / 2]} />)
+          return runs.map(([p, q]) => <Box key={`${z0}|${p}`} size={[0.05, 0.05 * ROOM_K, q - p]} color="#3a2416" position={[-0.02, WAINSCOT, (p + q) / 2]} />)
         })}
-        <Box size={[0.08, 0.1, l]} color="#3a2416" position={[-0.03, WALL_H - 0.05, mid]} />
+        <Box size={[0.08, 0.1 * ROOM_K, l]} color="#3a2416" position={[-0.03, WALL_H - 0.05 * ROOM_K, mid]} />
         {/* (the wall with the toilets: its own skirting along its foot, as the floor's edging was there (item 436, the owner's 「這條線拿掉」): the
             floor runs on out behind it now (item 423), and the edging left along the room's back edge was a dark line across the floor seen
             from behind, the wall hidden; here it hides with the wall. Where it lay: 2.56 cm out from the face, 2 cm high, its back in the face) */}
         {door !== undefined && spans.filter(([, , y0]) => y0 === 0).map(([z0, z1]) => (
-          <Box key={`sk${z0}`} size={[0.0316, 0.02, z1 - z0]} color="#3a2416" position={[-0.0098, 0.01, (z0 + z1) / 2]} />
+          <Box key={`sk${z0}`} size={[0.0316, 0.02 * ROOM_K, z1 - z0]} color="#3a2416" position={[-0.0098, 0.01 * ROOM_K, (z0 + z1) / 2]} />
         ))}
         {/* (no upright posts along it) */}
         {/* a frieze of seigaiha waves under the beam, and the pictures hung along the plaster */}
-        <mesh position={[-0.004, WALL_H - 0.2, mid]} rotation-y={-Math.PI / 2}>
-          <planeGeometry args={[l, 0.2]} />
+        <mesh position={[-0.004, WALL_H - 0.2 * ROOM_K, mid]} rotation-y={-Math.PI / 2}>
+          <planeGeometry args={[l, 0.2 * ROOM_K]} />
           <meshToonMaterial color="#ffffff" map={frieze} />
         </mesh>
         {/* (item 1053, the owner's 「紅框區那一塊挖掉」: not over the stock room's doorway, open up to the frieze there) */}
-        {railRuns.map(([a, b]) => <Box key={a} size={[0.03, 0.025, b - a]} color="#3a2416" position={[-0.01, WALL_H - 0.31, (a + b) / 2]} />)}
+        {railRuns.map(([a, b]) => <Box key={a} size={[0.03, 0.025 * ROOM_K, b - a]} color="#3a2416" position={[-0.01, WALL_H - 0.31 * ROOM_K, (a + b) / 2]} />)}
         </StaticBatch>
         <RegionAtlas name="wall" />
         </group>
         {/* (everything below is its own piece in a batch of its own, so each can be moved by hand when the shop's shut: key G) */}
         {art.filter((a) => !a.bare).map((a) => (
           <Movable key={a.z} id={`art${from.toFixed(1)}_${a.z.toFixed(2)}`} label={a.round ? '圓窗' : `${a.scroll ? '掛軸' : '畫'}（${ART_ZH[a.scroll ?? a.print]}）`}><StaticBatch plain>
-            <group position={[0, a.round ? 1.4 : a.scroll ? 1.42 : 1.5, a.z + nudgeArt(a.z)]}>
+            {/* (item 1096: hung ROOM_K as high, and as much the size: at the people's eyes, as tall to them as they were made) */}
+            <group position={[0, (a.round ? 1.4 : a.scroll ? 1.42 : 1.5) * ROOM_K, a.z + nudgeArt(a.z)]} scale={ROOM_K}>
               {a.round ? <RoundWindow /> : a.scroll ? <Scroll art={a.scroll} /> : <Framed art={a.print} />}
             </group>
           </StaticBatch>
           {/* (the moon's dust in its shaft by night, outside the batch: it drifts, and a batch's pieces stand still) */}
-          {a.round && <group position={[0, 1.4, a.z + nudgeArt(a.z)]}><WindowDust /><RoundShoji /><Suspense fallback={null}><Sudare /></Suspense></group>}
+          {a.round && <group position={[0, 1.4 * ROOM_K, a.z + nudgeArt(a.z)]} scale={ROOM_K}><WindowDust /><RoundShoji /><Suspense fallback={null}><Sudare /></Suspense></group>}
           {/* (the beauty with her shamisen: only to look at (the owner's), named when pointed at, the cursor left an arrow) */}
           {/* (the koi print: only to look at, named when pointed at (the owner's, 2026-11-11)) */}
           {!a.round && !a.scroll && a.print === 'koi' && (
-            <mesh visible={false} position={[-0.01, 1.5, a.z + nudgeArt(a.z)]} {...KOI_SAYS}><boxGeometry args={[0.02, 0.52, 0.66]} /></mesh>
+            <mesh visible={false} position={[-0.01, 1.5 * ROOM_K, a.z + nudgeArt(a.z)]} scale={ROOM_K} {...KOI_SAYS}><boxGeometry args={[0.02, 0.52, 0.66]} /></mesh>
           )}
           {a.scroll === 'bijin' && (
-            <mesh visible={false} position={[-0.01, 1.42, a.z + nudgeArt(a.z)]} {...BIJIN_SAYS}><boxGeometry args={[0.02, 0.92, 0.34]} /></mesh>
+            <mesh visible={false} position={[-0.01, 1.42 * ROOM_K, a.z + nudgeArt(a.z)]} scale={ROOM_K} {...BIJIN_SAYS}><boxGeometry args={[0.02, 0.92, 0.34]} /></mesh>
           )}
           </Movable>
         ))}
@@ -273,7 +276,7 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
             3 mm off the plaster) */}
         {art.filter((a) => a.round).slice(0, 1).map((a) => (
           <Movable key="catclock" id="catclock" label="貓咪掛鐘">
-            <group position={[-0.003, 1.62, a.z + nudgeArt(a.z) + 0.68]} rotation-y={-Math.PI / 2}><Suspense fallback={null}><CatClock /></Suspense></group>
+            <group position={[-0.003, 1.62 * ROOM_K, a.z + nudgeArt(a.z) + 0.68 * ROOM_K]} rotation-y={-Math.PI / 2} scale={ROOM_K}><Suspense fallback={null}><CatClock /></Suspense></group>
           </Movable>
         ))}
         {/* (the staff's door, where asked: up the stairs behind it, 員工專用) */}
@@ -281,7 +284,7 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
         {/* (just past its frame, the little wooden stand and the samurai helmet on it, facing into the room (the owner's, 2026-11-12)) */}
         {/* (the photograph of everyone out together, on the plaster between the staff's door and the scroll (item 296)) */}
         {staffDoor !== undefined && <Movable id="outingphoto" label="員工旅遊合照">
-          <group position={[-0.0135 - OUTING_T / 2, 1.52, staffDoor + OUTING_ALONG]}><OutingPhoto /></group>
+          <group position={[(-0.0135 - OUTING_T / 2) * ROOM_K, 1.52 * ROOM_K, staffDoor + OUTING_ALONG]} scale={ROOM_K}><OutingPhoto /></group>
         </Movable>}
         {/* (its doors slide (item 292): not in a batch, which would hold them still; it's drawn by material itself) */}
         {staffDoor !== undefined && <Movable id="kabutostand" label="頭盔木台">
@@ -296,18 +299,18 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
           <group position={[-KSTAND_OFF - 0.0453, KSTAND_H + 0.0035, staffDoor + KSTAND_ALONG]} rotation-y={Math.PI / 2} scale={0.48 * 1.25}><Kabuto /></group>
         </Movable>}
         {/* (the exit sign on the frieze by the way out, its arrow and running figure toward the door at the wall's end) */}
-        {altar && <Movable id="exitsign" label="逃生出口燈"><group name="look-exit" position={[-0.045, 2.08, to - 0.62]} rotation-y={-Math.PI / 2}><ExitSign /></group></Movable>}
+        {altar && <Movable id="exitsign" label="逃生出口燈"><group name="look-exit" position={[-0.045 * ROOM_K, 2.08 * ROOM_K, to - 0.62]} rotation-y={-Math.PI / 2} scale={ROOM_K}><ExitSign /></group></Movable>}
         {/* (by the way in, at hand height, between the shoe cupboard and the corner: the room's light switch, and beside it the door's lanterns'
             (the owner's: moved from by the round window; neither puts out the exit sign, the emergency light)) */}
-        {altar && <Movable id="lightswitch-room" label="店內電燈開關"><group position={[-0.002, 1.12, to - GENKAN_SWITCH]}><LightSwitch circuit="room" /></group></Movable>}
-        {altar && <Movable id="lightswitch-door" label="門口燈籠開關"><group position={[-0.002, 1.12, to - GENKAN_SWITCH + SWITCH_STEP]}><LightSwitch circuit="door" /></group></Movable>}
+        {altar && <Movable id="lightswitch-room" label="店內電燈開關"><group position={[-0.002, 1.12 * ROOM_K, to - GENKAN_SWITCH]} scale={ROOM_K}><LightSwitch circuit="room" /></group></Movable>}
+        {altar && <Movable id="lightswitch-door" label="門口燈籠開關"><group position={[-0.002, 1.12 * ROOM_K, to - GENKAN_SWITCH + SWITCH_STEP * ROOM_K]} scale={ROOM_K}><LightSwitch circuit="door" /></group></Movable>}
         {/* (and each toilet's lights' switch, slim, on the post between the two doors, each on its own door's side of it (the owner's): beside
             each door's outer side the door slid open over it) */}
         {/* (one plate with two rockers, the men's and the women's, in the middle of the post (the owner's: two slim plates side by side
             showed a seam between them, their edges near the post's)) */}
         {door !== undefined && (
           <Movable id="wcswitch" label="廁所電燈開關">
-            <group position={[-WC_POST_FACE - 0.002, 1.12, door]}><DoubleSwitch circuits={['wcM', 'wcF']} /></group>
+            <group position={[-WC_POST_FACE - 0.002, 1.12 * ROOM_K, door]} scale={ROOM_K}><DoubleSwitch circuits={['wcM', 'wcF']} /></group>
           </Movable>
         )}
         {altar && <Movable id="altar" label="供桌" blocks><StaticBatch plain><group position={[(-ALTAR_D / 2) * ALTAR_SCALE, ALTAR_Y, shelfZ]} scale={ALTAR_SCALE}><AltarTable />
@@ -316,7 +319,8 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
           {/* (half as long down the wall as they were (the owner's, 2026-11-11), from the shelf's underside) */}
           {[-0.35, 0.35].map((z) => <group key={z} position={[ALTAR_D / 2, -0.034, z]} scale-y={0.5}><KamiCopy part="bracket" /></group>)}</group></StaticBatch></Movable>}
         {/* (the visitors' signed boards, notes and photographs on the plaster over the shoe cupboard, by the way in (item 295)) */}
-        {altar && <WallSigns end={to} />}
+        {/* (item 1096: all of them ROOM_K the size and as high, laid out from the wall's end as they were) */}
+        {altar && <group position-z={to} scale={ROOM_K}><WallSigns end={0} /></group>}
         {/* (the menu's wooden tags on the plaster between the round window and the shrine's shelf (item 293)) */}
         {altar && tagSpan && <Movable id="menutags" label="菜單木札"><MenuTags z0={tagSpan[0]} z1={tagSpan[1]} /></Movable>}
         {/* (the omiki poured, the motes rising over the shrine: not merged) */}
@@ -376,7 +380,7 @@ function ShopPropsImpl({ counters }: { counters: Counter[] }) {
   const speaker = useMemo(() => {
     const along = Math.min(-c0.length / 2 - 0.35, ...counters.slice(1).map((o) => o.at.clone().addScaledVector(o.lay, farOf(o)).sub(c0.at).dot(c0.along)))
     const p = c0.at.clone().addScaledVector(c0.along, along + 0.145).addScaledVector(c0.lay, farOf(c0) + 0.115)
-    p.y += 1.55
+    p.y += 1.55 * ROOM_K
     return { p, yaw: Math.atan2(c0.lay.x, c0.lay.z) }
   }, [c0, counters])
   // (the drinks' stock in the stock room now (item 430: its doorway's where they stood): along its back wall, the beer crates behind the near
@@ -400,7 +404,7 @@ function ShopPropsImpl({ counters }: { counters: Counter[] }) {
     // (not keyed by the language any more: that was for a mat with words on it, long gone, and each switch built all four again, their
     // copies, pictures and ink lines left behind each time)
     <>
-      <Movable id="speaker" label="音箱" baseTurn={[0, 45, 0]} baseScale={0.82}><group position={speaker.p} rotation-y={speaker.yaw}><WallSpeaker /></group></Movable>
+      <Movable id="speaker" label="音箱" baseTurn={[0, 45, 0]} baseScale={0.82 * ROOM_K}><group position={speaker.p} rotation-y={speaker.yaw}><WallSpeaker /></group></Movable>
       {/* (one stack, standing where the two used to) */}
       {/* (on the rush mat (item 717): stood its thickness up, not sunk into it) */}
       <Movable id="sake" label="酒樽"><group ref={sake} position-y={RICE_MAT.t}><StaticBatch plain>
@@ -422,10 +426,11 @@ function ShopPropsImpl({ counters }: { counters: Counter[] }) {
         <group position={at(3.55, 2.95)} rotation-y={1.4} scale={0.9}><StaticBatch plain><WillowModel /></StaticBatch></group>
       </Movable>
       <Movable id="bamboo" label="竹盆栽"><StaticBatch plain>
-        <group position={cornerAt} rotation-y={0.4}><BambooModel /></group>
+        {/* (item 1096: ROOM_K the size, the room's height: it stood 3.1 in the world over the floor, over the walls as they are now) */}
+        <group position={cornerAt} rotation-y={0.4} scale={ROOM_K}><BambooModel /></group>
       </StaticBatch>
         {/* (only to look at (the owner's): named when pointed at, the cursor left an arrow, a click does nothing) */}
-        <group position={cornerAt} rotation-y={0.4}><BambooHit {...BAMBOO_SAYS} /></group>
+        <group position={cornerAt} rotation-y={0.4} scale={ROOM_K}><BambooHit {...BAMBOO_SAYS} /></group>
       </Movable>
       {/* (the crates of red bottles and the cartons of cans, in the stock room behind the side wall now, along its back wall (item 430)) */}
       {fr && <Movable id="crates" label="酒箱"><group ref={cratesRef}><StaticBatch plain>

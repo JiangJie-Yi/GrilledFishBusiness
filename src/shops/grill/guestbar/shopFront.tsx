@@ -13,7 +13,7 @@ import { getLights } from '@/scene/render/lightsStore'
 import { getEdit } from '@/shops/grill/edit'
 import { slideDoorSound } from '@/shops/grill/sounds/restroomSound'
 import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
-import { FIGURES, CARRIED, DOOR_LANE } from '@/shops/grill/bar'
+import { FIGURES, CARRIED, DOOR_LANE, ROOM_K } from '@/shops/grill/bar'
 import { tick } from '@/scene/kit/speed'
 import { paperColour } from './lanterns'
 
@@ -36,10 +36,32 @@ const LANTERN_PAPER = new THREE.MeshBasicMaterial({ toneMapped: false })
  * each (blender/facade.py's FacadeLanternGlow), laid on as light (added, not painted over), as strong as they're lit */
 const LANTERN_GLOW = new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, opacity: 0,
   side: THREE.DoubleSide })
+/**
+ * (item 1096, the owner's 「看到畫面中的紅線，我需要等比例均減，已符合角色人物的比例尺」) the way in in the people's measure, with the room
+ * (bar's ROOM_K): the sliding door ROOM_K as high about its sill (it stood 2.4 to the walls' 2.3, 2.3 times the people), the front's post as
+ * high as it now, and all over the post (the beam, the eave, the roof, the lanterns' band) let down as much, whole: its beam on the door's head
+ * and the room's walls' top again, as it was. Measured in the way in's frame (tests/e2e/_facade1096.mjs): the door's frame from its sill
+ * -0.095 to 2.304, the post 0.002 to 2.302, the beam's foot 2.305
+ */
+const DOOR_SILL = -0.095, DOOR_FRAME_TOP = 2.304, FACADE_POST_TOP = 2.302, FACADE_BEAM_FOOT = 2.305
+const DOOR_TOP = DOOR_SILL + (DOOR_FRAME_TOP - DOOR_SILL) * ROOM_K
+/** how far the front over the door's let down (the noren, the lanterns, the eave's drips with it: entrance, doorRain) */
+export const FACADE_DROP = FACADE_BEAM_FOOT - DOOR_TOP
 function FacadeModel() {
   const gltf = useGLTF(FACADE_URL) as unknown as { scene: THREE.Group }
   const obj = useMemo(() => {
     const r = gltf.scene.clone(true)
+    // (item 1096: the post as high as the door's head, from its foot; the rest let down whole)
+    r.updateMatrixWorld(true)
+    r.traverse((o) => {
+      const m = o as THREE.Mesh
+      if (!m.isMesh) return
+      if (m.name === 'FacadePost') {
+        const foot = new THREE.Box3().setFromObject(m).min.y, k = DOOR_TOP / FACADE_POST_TOP
+        m.scale.y *= k
+        m.position.y = foot + (m.position.y - foot) * k
+      } else m.position.y -= FACADE_DROP
+    })
     const made = new Map<THREE.Material, THREE.Material>()
     const toon = (src0: THREE.Material) => {
       const src = src0 as THREE.MeshStandardMaterial
@@ -296,6 +318,8 @@ function GenkanDoorImpl() {
   // open, or let go (doorClicked); in edit mode nothing: the piece is picked as any other)
   return (
     <group ref={ref}>
+      {/* (item 1096: ROOM_K as high about its sill, as wide: the way through as wide for the people) */}
+      <group position-y={DOOR_SILL}><group scale-y={ROOM_K}><group position-y={-DOOR_SILL}>
       <primitive object={obj}
         onPointerOver={(e: ThreeEvent<PointerEvent>) => {
           if (getEdit().on) return
@@ -312,6 +336,7 @@ function GenkanDoorImpl() {
           held.current = doorClicked(st.current)
           setTip({ title: DOOR_TIP, hint: doorHint(held.current) })
         }} />
+      </group></group></group>
     </group>
   )
 }

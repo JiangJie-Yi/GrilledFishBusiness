@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { brushText, followSign, signTexture } from '@/scene/props/signFont'
-import { WC_W } from '@/shops/grill/bar'
+import { WC_W, ROOM_K } from '@/shops/grill/bar'
 import { PEOPLE_SCALE, STAFF_SCALE } from './staffPoses'
 
 /** the staff's door, along the first counter's wall: where the koi print hung, a little along from the bamboo in the corner (the owner's) */
@@ -34,21 +34,26 @@ export const FOLK_FIT = STAFF_SCALE / PEOPLE_SCALE
  * (a rounded diamond, a fine one inside it, and in it the shop's first character in a rounded square), and its name in small spaced
  * capitals under it.
  */
-export const crestNorenTexture = (mark: string) => signTexture(384 * 3, 256 * 3, (g) => {
+// (item 1096: the cloth ROOM_K as long as it was, the way in's lowered with the room's walls (its width the doorway's still): its picture as
+// much shorter, the weave over all of it, the crest and the name ROOM_K the size in its middle, not squashed)
+const NOREN_TALL = 256 * ROOM_K
+export const crestNorenTexture = (mark: string) => signTexture(384 * 3, Math.round(NOREN_TALL * 3), (g) => {
   // (drawn mirrored: the cloth's face is the side toward the room, so the crest and the name read right from inside)
   g.setTransform(-3, 0, 0, 3, 384 * 3, 0)
   const BROWN = '#3e2a1c'
   // (the cloth: warm off-white, a little darker toward the hem, a fine weave, the dye-free cotton's slubs)
-  const grad = g.createLinearGradient(0, 0, 0, 256)
+  const grad = g.createLinearGradient(0, 0, 0, NOREN_TALL)
   grad.addColorStop(0, '#efe8d8'); grad.addColorStop(1, '#ddd3bd')
-  g.fillStyle = grad; g.fillRect(0, 0, 384, 256)
+  g.fillStyle = grad; g.fillRect(0, 0, 384, NOREN_TALL)
   g.strokeStyle = 'rgba(120,100,70,0.06)'
-  for (let y = 0; y < 256; y += 2.5) { g.beginPath(); g.moveTo(0, y); g.lineTo(384, y); g.stroke() }
-  for (let x = 0; x < 384; x += 3) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 256); g.stroke() }
+  for (let y = 0; y < NOREN_TALL; y += 2.5) { g.beginPath(); g.moveTo(0, y); g.lineTo(384, y); g.stroke() }
+  for (let x = 0; x < 384; x += 3) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, NOREN_TALL); g.stroke() }
   let seed = 11
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
   g.fillStyle = 'rgba(150,125,90,0.12)'
-  for (let k = 0; k < 220; k++) g.fillRect(rnd() * 384, rnd() * 256, 3 + rnd() * 6, 0.8)
+  for (let k = 0; k < 220; k++) g.fillRect(rnd() * 384, rnd() * NOREN_TALL, 3 + rnd() * 6, 0.8)
+  // (the crest and the name ROOM_K the size about the cloth's middle across)
+  g.translate(192, 0); g.scale(ROOM_K, ROOM_K); g.translate(-192, 0)
   // (the crest: a rounded diamond in a heavy line with a fine one inside it)
   const CX = 192, CY = 104
   const diamond = (r: number, round: number) => {

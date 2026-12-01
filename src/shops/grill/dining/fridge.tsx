@@ -13,7 +13,7 @@ import { DRINK_MAX, DRINK_MIN, driftDrinkTemp, servedWarm } from '@/game/stock/f
 import { ColdMist } from '@/scene/effects/ColdMist'
 import { useGLTF } from '@react-three/drei'
 import { SIGN_FONT } from '@/scene/props/signFont'
-import { DRINK_FRIDGE_TEMP, pressDrinkTemp, DRINKS, FRIDGE, FRIDGE_AT, FRIDGE_STATE, FRIDGE_UNITS, tipOver, handOver } from '@/shops/grill/bar'
+import { DRINK_FRIDGE_TEMP, pressDrinkTemp, DRINKS, FRIDGE_MODEL, FRIDGE_AT, FRIDGE_STATE, FRIDGE_UNITS, tipOver, handOver } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
 import { setTip } from '@/scene/interact/hoverTip'
 import { ON_LANG } from './ambient'
@@ -422,7 +422,7 @@ function useFreezer(n: number) {
     // was one hatch over the middle shelves, slid up): each in a group of its own at its outer edge, its place as it rests kept)
     const rears: THREE.Group[] = []
     const cab = root.getObjectByName('FridgeBody')
-    const backZ = cab ? new THREE.Box3().setFromObject(cab).min.z : -FRIDGE.D / 2
+    const backZ = cab ? new THREE.Box3().setFromObject(cab).min.z : -FRIDGE_MODEL.D / 2
     for (const side of ['L', 'R'] as const) {
       const leaf = root.getObjectByName(`FridgeHatch${side}`)
       const pivot = new THREE.Group()
@@ -598,7 +598,8 @@ const FLYER_TEX = canvasTex(FLYER_CELL.w * FLYER_CELL.cols, FLYER_CELL.h * 2, (g
 })
 /** each fridge's flyers as one shape: their planes, turned to face out from its side, at their places, each its cell of the picture */
 function flyerGeo(n: 0 | 1) {
-  const { W } = FRIDGE
+  // (in the fridge's own frame, as it was made: item 1097's ROOM_K is the whole fridge's, seats' Fridges)
+  const { W } = FRIDGE_MODEL
   const { w: CW, h: CH, cols } = FLYER_CELL
   const parts: THREE.BufferGeometry[] = []
   FLYERS.forEach((f, i) => {
@@ -658,7 +659,8 @@ function drawDrinkTemp(g: CanvasRenderingContext2D, t: number, setting: boolean,
   if (setting) { g.font = 'bold 22px monospace'; g.fillText('SET', 174, 70) }
 }
 function FridgeDoorImpl({ n = 0 }: { n?: number }) {
-  const { W, D } = FRIDGE
+  // (in the fridge's own frame, as it was made: item 1097's ROOM_K is the whole fridge's, seats' Fridges)
+  const { W, D } = FRIDGE_MODEL
   const { doors, doorRoot, home, rears, rearRoot, rearHome } = useFreezer(n)
   const door = doors[0]
   const open = useRef(0)

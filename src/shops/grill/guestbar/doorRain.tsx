@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { warmLater } from '@/scene/render/Prewarm'
-import { RAIN_NOW } from './shopFront'
+import { RAIN_NOW, FACADE_DROP } from './shopFront'
 
 /**
  * The rain at the way in (item 834, the owner's 「下雨時，門口會有表現，也會有陰影變化」), in the doorway's own frame (look-door: x along the
@@ -16,9 +16,10 @@ import { RAIN_NOW } from './shopFront'
  */
 // (measured, tests/e2e/_eave834.mjs: the eave's front edge at z 1.06 to 1.11, its underside 2.37 there, along x -1.40 to 1.16; the
 // gravel's top -0.453, the earth's -0.462; the door's bamboo x 0.42 to 0.97, out to z 1.36)
-const EAVE = { x: [-1.36, 1.12] as const, y: 2.35, z: 1.11 }
+// (item 1096: the front let down, FACADE_DROP)
+const EAVE = { x: [-1.36, 1.12] as const, y: 2.35 - FACADE_DROP, z: 1.11 }
 const GROUND_Y = -0.452
-const AREA = { x: [-2.3, 2.5] as const, z: [1.17, 2.8] as const, top: 3.3 }
+const AREA = { x: [-2.3, 2.5] as const, z: [1.17, 2.8] as const, top: 3.3 - FACADE_DROP }
 const BAMBOO_X = [0.38, 1.02] as const
 const STREAKS = 320, DRIPS = 16, SPLASHES = 24
 /** how fast the rain falls (the bar's units a second: twice the metres) and the drips' gravity; how long a splash lasts (s) */
