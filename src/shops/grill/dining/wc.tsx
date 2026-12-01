@@ -3,6 +3,7 @@ import { latchSound, slideDoorSound } from '@/shops/grill/sounds/restroomSound'
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { plainColours, StaticBatch, mergeByMaterial } from '@/scene/render/StaticBatch'
 import { glowLeave, glowOnly } from '@/scene/interact/hoverGlow'
 import { inkModel } from '@/scene/render/inkHull'
@@ -491,6 +492,27 @@ function WcDark({ who, rooms, lit: vols }: { who: 'm' | 'f'; rooms: [number, num
       stencilWrite: true, stencilFunc: THREE.EqualStencilFunc, stencilRef: 1, stencilZPass: THREE.ZeroStencilOp, stencilZFail: THREE.ZeroStencilOp })),
   }), [vols])
   useEffect(() => () => { mat.dispose(); warm.mark.dispose(); warm.gains.forEach((m) => m.dispose()); warm.adds.forEach((m) => m.dispose()) }, [mat, warm])
+  /** (item 1094, Optimization's: three draws a box, eighteen a night's frame for the two toilets) all its boxes at once, one mesh each pass:
+   * marked as each was; the gain where a box's far face is behind what's drawn and the mark's still 1, the mark made 2 (IncrementWrap: a
+   * second box's far face behind the same point, the rooms seen one through another, no second gain); the fill where it's 2, and every mark
+   * cleared (where it's 1, none of the boxes' far faces was behind what's drawn: the stencil's fail). The boxes don't overlap, so what's
+   * between near and far faces is one box's at a time, as before. Only with the eye outside them all: inside one (its own warm laid without
+   * the marks) they're laid in turn as before. The same programs as the boxes' own (basic; the stencil's no part of a program) */
+  const all = useMemo(() => {
+    const parts = vols.map(([[x0, x1], [y0, y1], [z0, z1]]) => WC_DARK.clone().scale(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
+    const geo = mergeGeometries(parts)!
+    parts.forEach((p) => p.dispose())
+    const gain = warm.gains[0].clone()
+    gain.stencilZPass = THREE.IncrementWrapStencilOp
+    const add = warm.adds[0].clone()
+    add.stencilRef = 2
+    add.stencilFail = THREE.ZeroStencilOp
+    add.stencilZFail = THREE.KeepStencilOp
+    return { geo, gain, add }
+  }, [vols, warm])
+  useEffect(() => () => { all.geo.dispose(); all.gain.dispose(); all.add.dispose() }, [all])
+  const each = useRef<THREE.Group>(null)
+  const once = useRef<THREE.Group>(null)
   const group = useRef<THREE.Group>(null)
   const lit = useRef<THREE.Group>(null)
   const eye = useMemo(() => new THREE.Vector3(), [])
@@ -514,16 +536,23 @@ function WcDark({ who, rooms, lit: vols }: { who: 'm' | 'f'; rooms: [number, num
       g.worldToLocal(eye.copy(camera.position))
       near = ((camera as THREE.PerspectiveCamera).near ?? 0.1) / (g.getWorldScale(scale).x || 1) * 1.5
     }
+    let inAny = false
     warm.adds.forEach((m, i) => {
       m.opacity = k
       const [[x0, x1], [y0, y1], [z0, z1]] = vols[i]
       const inside = g.visible && eye.x > x0 - near && eye.x < x1 + near && eye.y > y0 - near && eye.y < y1 + near && eye.z > z0 - near && eye.z < z1 + near
+      if (inside) inAny = true
       m.stencilFunc = inside ? THREE.AlwaysStencilFunc : THREE.EqualStencilFunc
       // (the gain's fading in and out by its colour: a blend by the colour under it, its opacity's no part of it)
       const gm = warm.gains[i]
       gm.color.copy(WC_ROOM_GAIN).multiplyScalar(k)
       gm.stencilFunc = m.stencilFunc
     })
+    // (item 1094: all the boxes at once, or in turn with the eye in one)
+    all.add.opacity = k
+    all.gain.color.copy(WC_ROOM_GAIN).multiplyScalar(k)
+    if (each.current) each.current.visible = inAny
+    if (once.current) once.current.visible = !inAny
   })
   // (each box marked and lit in turn, after the room's dark, before the lamps' glow: an order each, the toilets' apart)
   const order = 4.1 + (who === 'f' ? 0.1 : 0)
@@ -536,10 +565,19 @@ function WcDark({ who, rooms, lit: vols }: { who: 'm' | 'f'; rooms: [number, num
           laid the warm on two or three times over, Optimization's note): the glass is in the washroom's box, so the warm's laid on what it
           shows once, here, as on the wall beside it) */}
       <group ref={lit} visible={false}>
-        {vols.map(([[x0, x1], [y0, y1], [z0, z1]], i) => (['mark', 'gain', 'add'] as const).map((k, j) => (
-          <mesh key={`${i}${k}`} geometry={WC_DARK} material={k === 'mark' ? warm.mark : k === 'gain' ? warm.gains[i] : warm.adds[i]} position={[(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]}
-            scale={[x1 - x0, y1 - y0, z1 - z0]} renderOrder={order + i * 0.02 + j * 0.005} raycast={() => {}} userData={{ noMirror: true }} />
-        )))}
+        <group ref={each} visible={false}>
+          {vols.map(([[x0, x1], [y0, y1], [z0, z1]], i) => (['mark', 'gain', 'add'] as const).map((k, j) => (
+            <mesh key={`${i}${k}`} geometry={WC_DARK} material={k === 'mark' ? warm.mark : k === 'gain' ? warm.gains[i] : warm.adds[i]} position={[(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]}
+              scale={[x1 - x0, y1 - y0, z1 - z0]} renderOrder={order + i * 0.02 + j * 0.005} raycast={() => {}} userData={{ noMirror: true }} />
+          )))}
+        </group>
+        {/* (item 1094: all its boxes at once, a mesh a pass) */}
+        <group ref={once}>
+          {(['mark', 'gain', 'add'] as const).map((k, j) => (
+            <mesh key={k} geometry={all.geo} material={k === 'mark' ? warm.mark : k === 'gain' ? all.gain : all.add} renderOrder={order + j * 0.005}
+              raycast={() => {}} userData={{ noMirror: true }} />
+          ))}
+        </group>
       </group>
     </>
   )
