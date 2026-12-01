@@ -291,6 +291,7 @@ fx0, fx1, fy0, fy1 = x0 + 0.008, x1 - 0.008, open_y0 - 0.01, open_y1 + 0.006
 fw = 0.04
 # (item 422: 3.5 cm in four steps and 8 mm in two before; 8 mm in two and 3 mm in one now, the pane's opening 5 mm in one)
 DOOR_R, DOOR_ROUND = 0.008, 0.003
+HANDLE_L = 0.8               # the door's handle, its bar's length
 doors = []
 for side, (ax, bx) in (("L", (fx0, -0.002)), ("R", (0.002, fx1))):
     inner = bx if side == "L" else ax
@@ -299,14 +300,18 @@ for side, (ax, bx) in (("L", (fx0, -0.002)), ("R", (0.002, fx1))):
     # (item 379: each door's frame one piece round its pane, its corners rounded (DOOR_R, the pane's opening a little), its edges front and
     # back rounded over; the handle a round bar on two round posts, its ends rounded. They were four boxes and a square bar, every edge sharp)
     hx = (hx0 + hx1) / 2
+    # (item 1101's, the owner's 「你的飲料櫃們把?」: the bar as long as it was (0.8) at its door's middle; written in at 0.75 to 1.55 for the
+    # 2.17 fridge's door, on the 1.62's it ran up out of the door into the header)
+    hy0 = (fy0 + fy1) / 2 - HANDLE_L / 2
+    hy1 = hy0 + HANDLE_L
     parts_ = [
         slab(f"dframe{side}", [rounded_loop(ax, bx, fy0, fy1, DOOR_R, 2),
                                rounded_loop(ax + fw, bx - fw, fy0 + fw * 1.4, fy1 - fw, 0.005, 1)], dz0, dz1, "shell", DOOR_ROUND, 1),
         quad(f"pane{side}", [(ax + fw, fy0 + fw * 1.4, (dz0 + dz1) / 2), (bx - fw, fy0 + fw * 1.4, (dz0 + dz1) / 2),
                              (bx - fw, fy1 - fw, (dz0 + dz1) / 2), (ax + fw, fy1 - fw, (dz0 + dz1) / 2)], "glass"),
-        rod(f"handle{side}", (hx, 0.75, dz1 + 0.038), (hx, 1.55, dz1 + 0.038), 0.011, "metal"),
-        rod(f"post-t{side}", (hx, 1.515, dz1 - 0.004), (hx, 1.515, dz1 + 0.036), 0.0065, "metal", segs=8, round_ends=False),
-        rod(f"post-b{side}", (hx, 0.785, dz1 - 0.004), (hx, 0.785, dz1 + 0.036), 0.0065, "metal", segs=8, round_ends=False),
+        rod(f"handle{side}", (hx, hy0, dz1 + 0.038), (hx, hy1, dz1 + 0.038), 0.011, "metal"),
+        rod(f"post-t{side}", (hx, hy1 - 0.035, dz1 - 0.004), (hx, hy1 - 0.035, dz1 + 0.036), 0.0065, "metal", segs=8, round_ends=False),
+        rod(f"post-b{side}", (hx, hy0 + 0.035, dz1 - 0.004), (hx, hy0 + 0.035, dz1 + 0.036), 0.0065, "metal", segs=8, round_ends=False),
     ]
     doors.append(join(parts_, f"FridgeDoor{side}"))
 
