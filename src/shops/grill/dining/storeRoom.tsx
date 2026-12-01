@@ -876,11 +876,14 @@ const NOREN_PUSH_AT = 0.53, NOREN_HANG = 0.22, NOREN_BEND = 0.12, NOREN_ROWS = 1
  * toward the shop (WIN_AIR at the most, rad). (Item 1065, the owner's 「窗太簡陋，日式風」: it was a dark frame of four boxes and two frosted
  * panes) a shoji window of an old shop's back room (blender/storewindow.py, 190 triangles): a frame of dark-stained sugi on the plaster, its
  * head and sill running out past the jambs (角柄); a lattice of upright bars outside (連子), seen with one open; two shoji of pale sugi on two
- * tracks (WIN_TRACK, their outer faces' depths), each a waist board under its lattice and a pull let into its stile, their paper lit from
+ * tracks (WIN_TRACK, their outer faces' depths), each its lattice over all of it and a pull let into its stile, their paper lit from
  * outside as the round window's is (its picture, WIN_PAPER: the part of the day's light through washi, no bamboo's shadows: none stands
- * behind the stock room). WIN_W by WIN_H, its members WIN_BAR; WIN_SLIDE_S to slide
+ * behind the stock room). WIN_W by WIN_H, its members WIN_BAR; WIN_SLIDE_S to slide. (Item 1093, the owner's 「小窗戶看起來很像門」: each
+ * shoji a waist board under its lattice, as tall as it was wide, 0.62 by 0.4 the window, a pair of sliding doors to look at) wider than tall,
+ * its shoji's panes too, no waist boards, a window board (膳板) under the sill out into the room; its top where it was, its end as far
+ * from the end wall
  */
-const WIN_W = 0.62, WIN_H = 0.4, WIN_BAR = 0.03, WIN_SLIDE_S = 0.45, WIN_AIR = 0.2
+const WIN_W = 0.76, WIN_H = 0.36, WIN_BAR = 0.03, WIN_SLIDE_S = 0.45, WIN_AIR = 0.2
 const WIN_IW = WIN_W - 2 * WIN_BAR, WIN_IH = WIN_H - 2 * WIN_BAR
 const WIN_TRACK = [-0.0102, -0.0212] as const
 const STORE_WIN_URL = import.meta.env.BASE_URL + 'models/storewindow.glb'
@@ -966,7 +969,7 @@ function StoreWindow({ x, y0, zc }: { x: number; y0: number; zc: number }) {
         <group position={[WIN_TRACK[1], 0, side]}><primitive object={made.near} /></group>
       </group>
       {/* (pointed at, named; clicked, slid open or shut) */}
-      <mesh position={[-0.02, 0, 0]} material={STORE_BLOCK_MAT} onClick={click}
+      <mesh name="store-window-hit" position={[-0.02, 0, 0]} material={STORE_BLOCK_MAT} onClick={click}
         onPointerOver={(e: ThreeEvent<PointerEvent>) => { e.stopPropagation(); if (getEdit().on) return; handOver.onPointerOver(e as never); setTip(says()) }}
         onPointerOut={(e: ThreeEvent<PointerEvent>) => { handOver.onPointerOut(e as never); setTip(null) }}>
         <boxGeometry args={[0.04, WIN_H, WIN_W]} />

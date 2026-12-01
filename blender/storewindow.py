@@ -3,9 +3,12 @@ node "StoreWindowWood"), a sliding shoji window as an old shop's back room has, 
 - StoreWinFrame: the frame on the plaster, dark-stained sugi: its head (鴨居) and sill (敷居) running out past the jambs at either end (角柄,
   the ears a Japanese frame has), the sill proud of the rest with a lip, the jambs between them; their faces against the wall left off;
 - StoreWinRenji: a lattice of upright square bars (連子) across the opening, outside the shoji, seen with one slid open, the sky behind them;
-- StoreShoji: one shoji (the game puts it on either track): a frame of pale sugi (框) with a waist board (腰板) under a waist rail, over
-  it the lattice (組子) of two uprights and four cross bars, a small dark pull (引手) let into its stile;
+- StoreShoji: one shoji (the game puts it on either track): a frame of pale sugi (框), the lattice (組子) over all of it between its rails,
+  two uprights and three cross bars, its panes wider than they're tall, a small dark pull (引手) let into its stile (item 1093, the owner's
+  「小窗戶看起來很像門」: a waist board (腰板) under a waist rail, the lattice over it two by four, a pair of sliding doors to look at);
 - StoreShojiPaper: the shoji's paper, a plane just inside its outer face (the game's own picture of the light through it on it).
+Under the sill a window board (膳板, item 1093) runs out into the room past the frame and its ears, the ledge a window has and a door hasn't;
+its measures wider than tall (0.76 by 0.36, 0.62 by 0.4 it was) with it.
 All the wood one picture, in bands: the frame's and the lattice's dark grain, the shoji's pale, a black corner for the pull. In the game's frame
 (three's): x the wall's normal, the room toward -x; y up; z along the wall; the window's middle on the wall's face at the origin.
 
@@ -37,16 +40,18 @@ def P(x, y, z):
 
 
 # ---- its measures (the game's storeRoom.tsx keeps the same: WIN_W, WIN_H; the tracks' depths for its two shoji)
-W, H = 0.62, 0.4          # the frame's outside, along the wall and up
+W, H = 0.76, 0.36         # the frame's outside, along the wall and up (item 1093: 0.62 by 0.4, its shoji as tall as wide, a door's)
 FB = 0.03                 # its members' width
 FD = 0.032                # how far it stands off the wall
 EAR = 0.016               # the head's and the sill's ears past the jambs
 IW, IH = W - 2 * FB, H - 2 * FB
 PW, PH = IW / 2 + 0.012, IH - 0.004   # a shoji: half the opening and an overlap, the opening's height less a clearance
 PD = 0.01                 # a shoji's thickness
-STILE, RAIL, WAIST, WAIST_RAIL = 0.014, 0.016, 0.06, 0.01
+STILE, RAIL = 0.014, 0.016
 KUMI_W, KUMI_D = 0.005, 0.007
-N_RENJI = 9
+N_RENJI = 11
+# (the window board under the sill (膳板): how far it runs out into the room past the frame's face, how thick, how far past the ears)
+BOARD_OUT, BOARD_T, BOARD_EAR = 0.05, 0.022, 0.03
 
 # ---- the picture: 512 square; v bands: the dark sugi 0..0.48, the pale 0.5..0.96, the pull's black 0.97..1; u along the grain
 N = 512
@@ -118,8 +123,11 @@ def joined(objs, name):
 frame = [
     # (the head (鴨居): its ears past the jambs, a little deeper than the jambs, its bottom the shoji's top track)
     bar((-FD - 0.004, 0.0), (H / 2 - FB, H / 2 + 0.004), (-W / 2 - EAR, W / 2 + EAR), "dark", "z", skip=("+x",)),
-    # (the sill (敷居): its ears, proud of the rest with a lip, its top the tracks)
-    bar((-FD - 0.008, 0.0), (-H / 2 - 0.004, -H / 2 + FB), (-W / 2 - EAR, W / 2 + EAR), "dark", "z", skip=("+x",)),
+    # (the sill (敷居): its ears, proud of the rest with a lip, its top the tracks; its underside on the window board, left off)
+    bar((-FD - 0.008, 0.0), (-H / 2 - 0.004, -H / 2 + FB), (-W / 2 - EAR, W / 2 + EAR), "dark", "z", skip=("+x", "-y")),
+    # (the window board (膳板, item 1093) under it: out past its lip into the room, past its ears either side)
+    bar((-FD - 0.008 - BOARD_OUT, 0.0), (-H / 2 - 0.004 - BOARD_T, -H / 2 - 0.004), (-W / 2 - EAR - BOARD_EAR, W / 2 + EAR + BOARD_EAR), "dark", "z",
+        skip=("+x",)),
     # (the jambs)
     bar((-FD, 0.0), (-H / 2 + FB, H / 2 - FB), (-W / 2, -W / 2 + FB), "dark", "y", skip=("+x", "+y", "-y")),
     bar((-FD, 0.0), (-H / 2 + FB, H / 2 - FB), (W / 2 - FB, W / 2), "dark", "y", skip=("+x", "+y", "-y")),
@@ -140,21 +148,18 @@ for s in (-1, 1):
     sh.append(bar((x0, x1), (-PH / 2, PH / 2), sorted((s * PW / 2, s * (PW / 2 - STILE))), "pale", "y", skip=("+y", "-y")))
 sh.append(bar((x0, x1), (PH / 2 - RAIL, PH / 2), (-PW / 2 + STILE, PW / 2 - STILE), "pale", "z", skip=("+z", "-z")))
 sh.append(bar((x0, x1), (-PH / 2, -PH / 2 + RAIL), (-PW / 2 + STILE, PW / 2 - STILE), "pale", "z", skip=("+z", "-z")))
-yw = -PH / 2 + RAIL + WAIST
-sh.append(bar((x0, x1), (yw, yw + WAIST_RAIL), (-PW / 2 + STILE, PW / 2 - STILE), "pale", "z", skip=("+z", "-z")))
-# (the waist board, thinner, set back between them)
-sh.append(bar((x0 + 0.003, x1 - 0.003), (-PH / 2 + RAIL, yw), (-PW / 2 + STILE, PW / 2 - STILE), "pale", "z", skip=("+y", "-y", "+z", "-z")))
-# (the lattice over the paper: two uprights, four cross bars, as deep as KUMI_D from just inside the outer face)
-p_lo, p_hi = yw + WAIST_RAIL, PH / 2 - RAIL
+# (the lattice over the paper between the rails, all of it (item 1093: no waist board): two uprights, three cross bars, its panes wider than
+# tall, as deep as KUMI_D from just inside the outer face)
+p_lo, p_hi = -PH / 2 + RAIL, PH / 2 - RAIL
 z_lo, z_hi = -PW / 2 + STILE, PW / 2 - STILE
 for kk in (1, 2):
     zc = z_lo + (z_hi - z_lo) * kk / 3
     sh.append(bar((-0.0015 - KUMI_D, -0.0015), (p_lo, p_hi), (zc - KUMI_W / 2, zc + KUMI_W / 2), "pale", "y", skip=("+y", "-y")))
-for kk in (1, 2, 3, 4):
-    yc = p_lo + (p_hi - p_lo) * kk / 5
+for kk in (1, 2, 3):
+    yc = p_lo + (p_hi - p_lo) * kk / 4
     sh.append(bar((-0.0015 - KUMI_D, -0.0015), (yc - KUMI_W / 2, yc + KUMI_W / 2), (z_lo, z_hi), "pale", "z", skip=("+z", "-z")))
-# (the pull (引手): a small black plate let into the stile toward the middle, 0.4 mm proud of its face)
-sh.append(bar((x0 - 0.0004, x0 + 0.001), (p_lo + 0.06, p_lo + 0.086), (PW / 2 - STILE + 0.004, PW / 2 - 0.004), "pull", "y", skip=("+x",)))
+# (the pull (引手): a small black plate let into the stile toward the middle at its middle's height, 0.4 mm proud of its face)
+sh.append(bar((x0 - 0.0004, x0 + 0.001), (-0.013, 0.013), (PW / 2 - STILE + 0.004, PW / 2 - 0.004), "pull", "y", skip=("+x",)))
 shoji_o = joined(sh, "StoreShoji")
 parts.append(shoji_o)
 
