@@ -781,7 +781,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     /** where the plating place's plates are taken from this time: the low rack by the table, or the dish racks (game/plates' plateSource) */
     src?: 'low' | 'rack'
     /** the way they're to face; `yaw` (the way they face, and what's in their hands with them) turned to it a frame at a time (item 242) */
-    yawTo?: number }>({ phase: 'idle', t: 0, path: [], len: 0, pos: new THREE.Vector3(), yaw: 0, n: 0 })
+    yawTo?: number
+    /** (Optimization's 11-30 profile: the soup pot's places worked out afresh every frame of a stir, the cooker's, the pot's and the place beside
+     * them each a few world matrices and new vectors) the pot's places as they were when the stir began, for its frames */
+    stirAt?: FillAt }>({ phase: 'idle', t: 0, path: [], len: 0, pos: new THREE.Vector3(), yaw: 0, n: 0 })
   /**
    * A customer's tokkuri of sake (item 177, the owner's, 2026-11-15: "that sake stand: the way it goes looks odd, and not professional"): taken
    * off SAKE.want by the plater (the third cook; with no plater, a server), poured by hand at the sake station on the serving counter
@@ -4639,12 +4642,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (j && held.length) { j.guest = held[0].guest; j.seat = held[0].seat; j.more = held.slice(1); pl.t = BOWL_PUT_S * 0.5 }
         else { kitchenJob.current = null; setOff(home(), 'home') }
       }
-      else if (pl.phase === 'toSoup') walk(() => { pl.phase = 'stir'; faceTo(soupPot()) })
+      else if (pl.phase === 'toSoup') walk(() => { pl.phase = 'stir'; pl.stirAt = soupFillAt(); faceTo(soupPot()) })
       else if (pl.phase === 'stir' && pl.t > (pl.making ? MAKE_S : STIR_S)) {
         // (made: in its well heating up (the water for it metered as the rice's is))
         // (or a hot pot run low topped up with as much as it takes to fill it, still hot (item 207))
         if (pl.making && SOUP.pot.state === 'hot') { SOUP.left += batchOf('MisoSoup', Math.max(0, SOUP_BOWLS - SOUP.left)); meterWater('cooking', 6); pl.making = false }
         else if (pl.making) { SOUP.pot = setSoup(); SOUP.batch = batchOf('MisoSoup', SOUP_BOWLS); meterWater('cooking', 10); pl.making = false; soupAt.current = performance.now() / 1000 }
+        pl.stirAt = undefined
         setOff(home(), 'home')
       }
       else if (pl.phase === 'toRack') walk(() => {
@@ -5009,7 +5013,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           } else if (pl.phase === 'stir') {
             // (round and round in the pot: the dipper and the hands up over its near half, over the counter's top (item 387: at the hands' rest,
             // under the top, they went into the counter's front); the left on its rim)
-            const W = soupFillAt(), fr = frame.current
+            const W = (pl.stirAt ??= soupFillAt()), fr = frame.current
             const over = W.top.clone().addScaledVector(W.face, -0.7 * W.r).setY((W.rimTop ?? W.top.y) + 0.06)
             const turn = new THREE.Vector3(Math.sin(pl.t * 5) * 0.04, 0, Math.cos(pl.t * 5) * 0.04)
             at = over.clone().lerp(W.top.clone().setY(over.y), 0.45).add(turn).add(new THREE.Vector3(0, -0.04, 0))
