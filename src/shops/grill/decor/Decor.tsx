@@ -3,7 +3,7 @@
 // glowing behind the stones, which can be moved about like the dishes. Roasting does the carrying (see held); what's dragged across the table is pushed clear of
 // them like anything else (DECOR is their footprint, for its settle()).
 import { NO_RAY } from '@/scene/interact/pickable'
-import { getLights } from '@/scene/render/lightsStore'
+import { useLights } from '@/scene/render/lightsStore'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject, Suspense } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
@@ -349,11 +349,15 @@ function Lantern({ at }: { at: [number, number, number] }) {
   const flame = useRef<THREE.Sprite>(null)
   const lamp = useRef<THREE.PointLight>(null)
   const [lit, setLit] = useState(true)
+  // (item 1127, the owner's 「燈都關了，這邊不該亮」「除非有炭火」, a shot of the cook table lit warm with the lamps out and no fire: on the room's
+  // lamps' circuit, as an izakaya's andon is, out with them whatever its own switch (a click); the cook table lit then by the fire alone)
+  const lights = useLights()
+  const on = lit && lights.on
   const glow = useRef(1)
   useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime
     // (lit or put out, the flame coming up or dying down over a moment)
-    glow.current += ((lit ? 1 : 0) - glow.current) * Math.min(1, dt * 5)
+    glow.current += ((on ? 1 : 0) - glow.current) * Math.min(1, dt * 5)
     const k = glow.current
     // a flame's flicker: a slow breath and a quicker shiver, never quite repeating
     const f0 = 0.88 + 0.07 * Math.sin(t * 2.3) + 0.05 * Math.sin(t * 7.9 + 1.3) + 0.03 * Math.sin(t * 17.1)
@@ -374,14 +378,9 @@ function Lantern({ at }: { at: [number, number, number] }) {
       halo.current.scale.setScalar(0.95 + (f0 - 0.88) * 0.6)
     }
     if (flame.current) flame.current.scale.setScalar(0.22 * (0.9 + (f0 - 0.88) * 1.8) * Math.max(0.05, k))
-    // (with the room's lights out it's the light the cook works by: brighter, reaching further, the more so by night)
-    const night = typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark'
-    const boost = getLights().on ? 1 : night ? 3.2 : 1.8
-    if (lamp.current) {
-      lamp.current.intensity = 0.7 * f * boost
-      lamp.current.distance = boost > 1 ? 3.2 : 1.8
-    }
-    if (halo.current && boost > 1) halo.current.scale.multiplyScalar(1 + (boost - 1) * 0.35)
+    // (item 1127: no longer the light the cook works by with the room's lights out, three times as bright and reaching 3.2: it goes out with
+    // them)
+    if (lamp.current) lamp.current.intensity = 0.7 * f
   })
   // (the lantern itself, from Blender (blender/andon.py): on its four dark legs, its shade panelled in kumiko, its washi drawn lit (unshaded, the same by day or
   // night, brightening and dimming with the flame))
@@ -419,8 +418,8 @@ function Lantern({ at }: { at: [number, number, number] }) {
   const MID = 0.34, K = 1
   return (
     <group position={at} rotation-y={0.4} scale={LANTERN_SCALE} userData={{ container: 'lantern' }}
-      onClick={(e) => { e.stopPropagation(); if (getEdit().on) return; setTip({ title: '行燈', hint: lit ? '點一下點燈' : '點一下熄燈' }); setLit(!lit) }}
-      onPointerOver={(e) => { e.stopPropagation(); if (getEdit().on) return; document.body.style.cursor = 'pointer'; glowOnly(e.eventObject); setTip({ title: '行燈', hint: lit ? '點一下熄燈' : '點一下點燈' }) }}
+      onClick={(e) => { e.stopPropagation(); if (getEdit().on) return; if (!lights.on) { setTip({ title: '行燈', hint: '店內電燈關著' }); return } setTip({ title: '行燈', hint: lit ? '點一下點燈' : '點一下熄燈' }); setLit(!lit) }}
+      onPointerOver={(e) => { e.stopPropagation(); if (getEdit().on) return; document.body.style.cursor = 'pointer'; glowOnly(e.eventObject); setTip({ title: '行燈', hint: !lights.on ? '店內電燈關著' : lit ? '點一下熄燈' : '點一下點燈' }) }}
       onPointerOut={(e) => { document.body.style.cursor = ''; glowLeave(e.eventObject); setTip(null) }}>
       <primitive object={model.r} scale={K} />
       {/* the flame inside, seen through the paper */}
