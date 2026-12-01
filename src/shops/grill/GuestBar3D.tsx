@@ -1497,16 +1497,42 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     return (stool.current = { at: now, mid: topAt.clone().setY(0), ax: ex.clone().setY(0).normalize(), az: ez.clone().setY(0).normalize(),
       hx: ex.length() * STOOL_HALF[0], hz: ez.length() * STOOL_HALF[1], h: Math.max(0, topAt.y - foot.y) })
   }
-  /** how high one standing there (the bar's frame, on the kitchen's floor) stands: up on the stool's top over it, a step's ramp at its edges
-   * (stepping up onto it and down off it, not a jump) */
-  const stoolY = (p: THREE.Vector3) => {
-    const st = stoolNow()
-    if (!st) return 0
-    const d = p.clone().sub(st.mid).setY(0)
-    const e = Math.max(Math.abs(d.dot(st.ax)) - (st.hx - STOOL_STEP), Math.abs(d.dot(st.az)) - (st.hz - STOOL_STEP)) / STOOL_STEP
+  /** the wooden steps on the floors of the owner's notch and the third cook's bay (roasting/notchStep's NotchStep, each its `-top` mark): as
+   * the stool's, looked at again a second at a time. Item 1092: those walking about stood on the kitchen's floor in them, the third cook back
+   * in his bay to tip the coals in 9 cm into his step, his feet in its slats (and up again as the kitchen's own drew him there, on it) */
+  const steps = useRef<{ at: number; list: { mid: THREE.Vector3; ax: THREE.Vector3; az: THREE.Vector3; hx: number; hz: number; h: number }[] }>({ at: -1e9, list: [] })
+  const stepsNow = () => {
+    const now = performance.now()
+    if (now - steps.current.at < 1000) return steps.current.list
+    steps.current.at = now
+    const f = frame.current, list: typeof steps.current.list = []
+    if (f) for (const name of ['notchstep-top', 'soustep-top']) {
+      const o = markOf(name), half = o?.userData.half as [number, number] | undefined
+      if (!o || !o.parent || !half) continue
+      f.updateWorldMatrix(true, false)
+      o.updateWorldMatrix(true, false)
+      const m = f.matrixWorld.clone().invert().multiply(o.matrixWorld)
+      const topAt = new THREE.Vector3().setFromMatrixPosition(m), foot = f.worldToLocal(o.parent.getWorldPosition(new THREE.Vector3()))
+      const ex = new THREE.Vector3().setFromMatrixColumn(m, 0), ez = new THREE.Vector3().setFromMatrixColumn(m, 2)
+      list.push({ mid: topAt.clone().setY(0), ax: ex.clone().setY(0).normalize(), az: ez.clone().setY(0).normalize(), hx: ex.length() * half[0],
+        hz: ez.length() * half[1], h: Math.max(0, topAt.y - foot.y) })
+    }
+    return (steps.current.list = list)
+  }
+  /** how high one standing there (the bar's frame, on the kitchen's floor) stands: up on the stool's top over it, or a notch's step's, a
+   * step's ramp at its edges (stepping up onto it and down off it, not a jump) */
+  const rampY = (st: { mid: THREE.Vector3; ax: THREE.Vector3; az: THREE.Vector3; hx: number; hz: number; h: number }, p: THREE.Vector3) => {
+    const dx = p.x - st.mid.x, dz = p.z - st.mid.z
+    const e = Math.max(Math.abs(dx * st.ax.x + dz * st.ax.z) - (st.hx - STOOL_STEP), Math.abs(dx * st.az.x + dz * st.az.z) - (st.hz - STOOL_STEP)) / STOOL_STEP
     if (e >= 1) return 0
     const k = Math.min(1, Math.max(0, e))
     return st.h * (1 - k * k * (3 - 2 * k))
+  }
+  const stoolY = (p: THREE.Vector3) => {
+    const st = stoolNow(), list = stepsNow()
+    let y = st ? rampY(st, p) : 0
+    for (let i = 0; i < list.length; i++) y = Math.max(y, rampY(list[i], p))
+    return y
   }
   /** how high a figure stands for the stool, eased (the day's audit, item 221: at x2, a frame a tenth of a second, a server crossed its edge's
    * ramp in a frame and went 0.32 up in it, 46 times a day): toward what stoolY has there, no faster than a step's climb (STOOL_CLIMB), kept

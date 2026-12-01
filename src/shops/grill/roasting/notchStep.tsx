@@ -29,12 +29,20 @@ export const NotchStep = memo(function NotchStep({ id = 'notchstep', label = 'æœ
       m.castShadow = true
       m.receiveShadow = true
     })
+    // (its size as it stands, for those who step up onto it (item 1092: GuestBar3D's stoolY): half its width and its depth, and its height,
+    // over its foot's middle, in its own frame)
+    const b = new THREE.Box3().setFromObject(r)
+    r.userData.top = { half: [Math.max(-b.min.x, b.max.x), Math.max(-b.min.z, b.max.z)], h: b.max.y }
     inkModel(r, () => false, { width: 0.004, weld: true })
     return r
   }, [gltf, node])
   return (
     <Movable id={id} label={label}><StaticBatch plain>
-      <group position={at} rotation-y={yaw}><primitive object={obj} /></group>
+      <group position={at} rotation-y={yaw}>
+        <primitive object={obj} />
+        {/* (its top's middle, turned with it, its half sizes on it: where the staff walking about step up onto it (GuestBar3D's stepsNow)) */}
+        <group name={`${id}-top`} position-y={obj.userData.top.h} userData={{ half: obj.userData.top.half }} />
+      </group>
     </StaticBatch></Movable>
   )
 })
