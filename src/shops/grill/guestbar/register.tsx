@@ -1,4 +1,4 @@
-import { memo, useMemo, useRef, useState } from 'react'
+import { memo, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { StaticBatch } from '@/scene/render/StaticBatch'
@@ -15,7 +15,7 @@ import { TillCounter } from '@/shops/grill/till/TillCounter'
 import { CAT_STAND_H, TillBellLive, TillDeskPiece, TillMatLive } from '@/shops/grill/till/TillDesk'
 import { beep, behindBody, chime, DRAWER_FRONT, DRAWER_KEY, showKeyTip, turnKey, liftOn, rattle, RECEIPT_TEX, REGISTER, RegisterBody, RegisterDrawer, RegisterKeys, registerTag, registerText, useRegisterModel } from '@/shops/grill/till/cashRegister'
 import { Movable } from '@/shops/grill/editor/Movable'
-import { getEdit } from '@/shops/grill/edit'
+import { BASES, getEdit } from '@/shops/grill/edit'
 import { changeOf, CoinPile, CoinStack, isNote, NoteStack, type CoinKind, type Note } from '@/shops/grill/till/Cash'
 import { takeOut, type Denom } from '@/game/money/till'
 import { TILL_CASH, TILL_STATE, POINTER_HINT, tipOver } from '@/shops/grill/bar'
@@ -24,6 +24,32 @@ import { PEOPLE_SCALE } from './staffPoses'
 
 /** the boxes on the till's low shelf, each its own piece, and its name in the developer panel */
 const TILL_BOXES = [['bags', '紙袋'], ['napkins', '紙巾'], ['rolls', '收銀紙捲'], ['coasters', '杯墊'], ['chopsticks', '割箸']] as const
+/**
+ * (item 1131, the owner's 「物件的比例都有對照清楚了嗎?確定有的不會太大或太小?」) the till's small things at their own size in the people's
+ * measure (1.70 m = 1.766 in the world): modelled in metres, they stood in the till's frame, the bar's, 2 to the world, twice the things
+ * they are (the bell 17 cm across, the card reader 41 cm long, the omamori 21 cm, the register 77 cm). Each brought to about 1.1 times:
+ * the walnut stand and what stands on it (the card reader, the printer, the pen cup, the omamori, the tablet) together, DESK_K about the
+ * stand's foot (OnStand), so they stand on it still where they stood; the rest each about its own place (the register REG_SC, its money with
+ * it). (The boxes under it, TillBoxes' BOX_SIZE; the counter and the chairs as they are: the plan with item 1131.)
+ */
+const DESK_K = 0.55
+/** the walnut stand's place on the counter, in the till's frame (its group's) */
+const STAND_AT = [-0.21, -0.005] as const
+const BELL_K = 0.55, TRAY_K = 0.57, INGOT_K = 0.5, TREE_K = 0.6
+const UP = new THREE.Vector3(0, 1, 0)
+/**
+ * (item 1131) a piece that stands on the walnut stand, drawn DESK_K the size about the stand's foot: on the stand still, where it was on it,
+ * as the stand is as much smaller. Its own default place (edit.ts' BASES: lifted onto the stand, out in the room's frame, the till turned
+ * `yaw` in it) is taken into the till's frame for where the stand's foot is from it
+ */
+function OnStand({ id, yaw, top, at: p, children }: { id: string; yaw: number; top: number; at: [number, number, number]; children: ReactNode }) {
+  const foot = useMemo((): [number, number, number] => {
+    const b = BASES[id] ?? [0, 0, 0], s = BASES['till-mat'] ?? [0, 0, 0]
+    const d = new THREE.Vector3(s[0] - b[0], s[1] - b[1], s[2] - b[2]).applyAxisAngle(UP, -yaw)
+    return [STAND_AT[0] + d.x, top + d.y, STAND_AT[1] + d.z]
+  }, [id, yaw, top])
+  return <group position={foot}><group scale={DESK_K}><group position={[p[0] - foot[0], p[1] - foot[1], p[2] - foot[2]]}>{children}</group></group></group>
+}
 
 /**
  * The till by the door (帳場): a counter of the bar's dark wood under a pale top with a rounded edge, set back on the
@@ -94,37 +120,37 @@ function RegisterImpl({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
       <Movable id="till-card" label="刷卡機"><StaticBatch plain>
       <group position={at} rotation-y={yaw}>
       {/* the card reader on its cradle, its face to the customers (blender/tilldesk.py), on the desk mat */}
-      <group position={[-0.38, top, -0.1]}><TillDeskPiece name="TillCardReader" /></group>
+      <OnStand id="till-card" yaw={yaw} top={top} at={[-0.38, top, -0.1]}><TillDeskPiece name="TillCardReader" /></OnStand>
       </group>
       </StaticBatch></Movable>
       <Movable id="till-printer" label="明細印表機" baseTurn={[0, 180, 0]}><StaticBatch plain>
       <group position={at} rotation-y={yaw}>
       {/* the receipt printer, its slip curling out (blender/tilldesk.py), on the desk mat */}
-      <group position={[-0.38, top, 0.12]}><TillDeskPiece name="TillPrinter" /></group>
+      <OnStand id="till-printer" yaw={yaw} top={top} at={[-0.38, top, 0.12]}><TillDeskPiece name="TillPrinter" /></OnStand>
       </group>
       </StaticBatch></Movable>
       <Movable id="till-tray" label="找零盤" baseTurn={[0, 90, 0]}><StaticBatch plain>
       <group position={at} rotation-y={yaw}>
       {/* the change tray (カルトン, blender/tilldesk.py): black resin, its floor ribbed, ありがとうございました in gold along its edge */}
-      <group position={[0.0, top, -0.4]}><TillDeskPiece name="TillTray" /></group>
+      <group position={[0.0, top, -0.4]} scale={TRAY_K}><TillDeskPiece name="TillTray" /></group>
       </group>
       </StaticBatch></Movable>
       <Movable id="till-pens" label="筆筒"><StaticBatch plain>
       <group position={at} rotation-y={yaw}>
       {/* the pen cup, full (blender/tilldesk.py), on the desk mat */}
-      <group position={[-0.52, top, 0.12]}><TillDeskPiece name="TillPens" /></group>
+      <OnStand id="till-pens" yaw={yaw} top={top} at={[-0.52, top, 0.12]}><TillDeskPiece name="TillPens" /></OnStand>
       </group>
       </StaticBatch></Movable>
       <Movable id="till-omamori" label="御守" baseTurn={[0, -114, 0]}>
       <group position={at} rotation-y={yaw}>
       {/* an omamori, 開運招福 (the owner's, after their picture; blender/omamori.py): on the desk mat, leaning back on the pen cup */}
-      <group position={[-0.46, top + 0.002, 0.16]} rotation={[-0.2, -0.35, 0]}><Omamori /></group>
+      <OnStand id="till-omamori" yaw={yaw} top={top} at={[-0.46, top + 0.002, 0.16]}><group rotation={[-0.2, -0.35, 0]}><Omamori /></group></OnStand>
       </group>
       </Movable>
       <Movable id="till-bell" label="服務鈴" baseTurn={[0, 25, 0]}>
       <group position={at} rotation-y={yaw}>
       {/* the service bell (blender/tilldesk.py): rung with a click */}
-      <group position={[-0.52, top, -0.1]}>
+      <group position={[-0.52, top, -0.1]} scale={BELL_K}>
         <TillBellLive tip={lang === 'ja' ? tipOver('呼び鈴', 'クリックで鳴らす') : tipOver('服務鈴', '點一下按鈴')} onRing={() => !getEdit().on} />
       </group>
       </group>
@@ -132,7 +158,7 @@ function RegisterImpl({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
       <Movable id="till-mat" label="木質台座（含抽屜）">
       <group position={at} rotation-y={yaw}>
       {/* the walnut stand the reader, the printer, the pens and the tablet stand on (blender/tilldesk.py); its drawers open with a click (not batched) */}
-      <group position={[-0.21, top, -0.005]}>
+      <group position={[STAND_AT[0], top, STAND_AT[1]]} scale={DESK_K}>
         <TillMatLive editing={() => getEdit().on}
           tip={(open) => lang === 'ja' ? tipOver('引き出し', open ? 'クリックで閉める' : 'クリックで開ける') : tipOver('抽屜', open ? '點一下關上' : '點一下拉開')} />
       </group>
@@ -141,13 +167,13 @@ function RegisterImpl({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
       <Movable id="till-ingot" label="元寶"><StaticBatch plain>
       <group position={at} rotation-y={yaw}>
       {/* a gold ingot (元寶) on its red stand, for wealth, between the bell and the cat (blender/tilldesk.py) */}
-      <group position={[-0.3, top, -0.34]} rotation-y={0.3} scale={1.5}><TillDeskPiece name="TillIngot" /></group>
+      <group position={[-0.3, top, -0.34]} rotation-y={0.3} scale={1.5 * INGOT_K}><TillDeskPiece name="TillIngot" /></group>
       </group>
       </StaticBatch></Movable>
       <Movable id="till-tree" label="招財樹"><StaticBatch plain>
       <group position={at} rotation-y={yaw}>
       {/* a money tree (pachira) in its red pot, by the cat (blender/tilldesk.py) */}
-      <group position={[0.12, top, -0.34]}><TillDeskPiece name="TillMoneyTree" /></group>
+      <group position={[0.12, top, -0.34]} scale={TREE_K}><TillDeskPiece name="TillMoneyTree" /></group>
       </group>
       </StaticBatch></Movable>
       <Movable id="till-cat" label="櫃檯招財貓" baseTurn={[0, -45, 0]}>
@@ -171,10 +197,10 @@ function RegisterImpl({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
       <Movable id="till-ipad" label="平板（iPad）">
       <group position={at} rotation-y={yaw}>
         {/* the order tablet, an iPad on a folding stand, at the cashier's right hand, its screen toward the cashier, leaning back a little */}
-        <group position={[0.5, top, 0.1]}>
+        <OnStand id="till-ipad" yaw={yaw} top={top} at={[0.5, top, 0.1]}>
           {/* (the model from blender/ipad.py: the tablet, its screen the order screen, on its folding stand; not batched: its screen is touched) */}
           <IpadModel lang={lang} />
-        </group>
+        </OnStand>
       </group>
       </Movable>
       {/* (item 574's till region, step 3: the toon pictures of every till piece's still batch above packed on one atlas (scene/render/
@@ -200,12 +226,14 @@ const REG_CABLES = {
   power: cable([[0.05, 0.12, 0.158], [0.05, 0.104, 0.175], [0.05, 0.06, 0.178], [0.05, 0.006, 0.178], [0.05, 0.0026, 0.16], [GROMMET[0], -0.012, GROMMET[2]]], 0.0045),
 }
 /** the register's size in the till, its body and its working parts (drawer, keys, displays) alike: as it's modelled, at one with the tablet,
- * printer and card reader beside it (it had been 1.4 times larger, out of scale with them) */
-const REG_SC = 1
+ * printer and card reader beside it (it had been 1.4 times larger, out of scale with them). Item 1131: 0.55, its real size in the people's
+ * measure (it was 77 by 73 cm, 73 high with the customers' display: the till's frame is the bar's, 2 to the world), the money in it with it */
+const REG_SC = 0.55
 /**
  * The insert's layout (blender/register.py's RegInsert), in the register's own units, in the drawer's frame: the middles of the notes'
  * compartments along the back (the 2000 one holds coin rolls) and of the six coin cups along the front, their floors' heights, the cups'
- * floors' slope, and how many coins lie in each. The money in them is drawn at the till's own scale (1 / REG_SC). When the register was
+ * floors' slope, and how many coins lie in each. The money in them is drawn at the register's own scale (item 1131: it was at the till's, 1 / REG_SC, twice its size as the register
+ * was). When the register was
  * brought down from 1.4 times its model's size these stayed in the old, 1.4 times larger units: the outer cups' coins lay outside the drawer
  * on either side and the 10000s stuck out over it (the owner: "the till's burst")
  */
@@ -217,7 +245,7 @@ const COIN_Z = -0.079, COIN_Y = 0.02, COIN_TILT = -0.12
 const insertToTill = (ix: number, iy: number, iz: number, top: number, open: number) =>
   new THREE.Vector3(0.05 - ix * REG_SC, top + iy * REG_SC, 0.06 - (iz - 0.24 * open) * REG_SC)
 /** where the coin tray's middle is, and how far down the till's top its dish is, in the till's frame */
-const TRAY_AT = { x: 0.0, z: -0.4, y: 0.0215 }
+const TRAY_AT = { x: 0.0, z: -0.4, y: 0.0215 * TRAY_K }
 const smooth = (e0: number, e1: number, x: number) => THREE.MathUtils.smoothstep(x, e0, e1)
 /**
  * the register's moving parts, apart from the batched till: its drawer, which slides out (by hand, a click on it, or on its own as a
@@ -387,11 +415,11 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
   return (
     <group position={at} rotation-y={yaw}>
       {/* (the note the customer lays down: on the coin tray's dish) */}
-      <group ref={tender} visible={false}>
+      <group ref={tender} visible={false} scale={REG_SC}>
         {pay.tender.map((v, i) => <NoteStack key={i} kind={v} n={1} position={[i * 0.006, i * 0.0016, i * 0.008]} rotation-y={0.07 * i} />)}
       </group>
       {/* (the change on the tray: the notes first, then the coins in rows) */}
-      <group ref={change} visible={false}>
+      <group ref={change} visible={false} scale={REG_SC}>
         {noteList.map((v, i) => <NoteStack key={`n${i}`} kind={v} n={1} position={[0.04, i * 0.0016, 0.0]} rotation-y={Math.PI + 0.1} />)}
         {coinList.map((v, j) => <CoinStack key={`c${j}`} kind={v} n={1} position={[-0.08 + (j % 4) * 0.032, 0, (Math.floor(j / 4) - 0.5) * 0.045]} />)}
       </group>
@@ -428,7 +456,7 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
               const n = Math.min(inDrawer[kind], 12)
               return (
                 <group key={kind} position={[NOTE_X[kind], NOTE_Y, NOTE_Z]} onClick={(e) => takeCash(e, kind)} {...cashTip(kind)}>
-                  <group scale={1 / REG_SC}>
+                  <group>
                     {n > 1 && <NoteStack kind={kind} n={n - 1} rotation-y={Math.PI / 2 + (i - 1) * 0.012} />}
                     {n > 0 && <NoteStack kind={kind} n={1} position={[0.002 * (i - 1), 0.0012 * (n - 1) + 0.001, -0.004]} rotation-y={Math.PI / 2 + 0.05 - i * 0.03} />}
                   </group>
@@ -439,7 +467,7 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
             })}
             {COIN_CUPS.map(([kind, x]) => (
               <group key={kind} position={[x, COIN_Y, COIN_Z]} rotation-x={COIN_TILT} onClick={(e) => takeCash(e, kind)} {...cashTip(kind)}>
-                {inDrawer[kind] > 0 && <CoinPile kind={kind} n={Math.min(inDrawer[kind], 40)} w={0.04 * REG_SC} d={0.11 * REG_SC} seed={kind} scale={1 / REG_SC} />}
+                {inDrawer[kind] > 0 && <CoinPile kind={kind} n={Math.min(inDrawer[kind], 40)} w={0.04} d={0.11} seed={kind} />}
                 <mesh visible={false} position-y={0.006}><boxGeometry args={[0.044, 0.014, 0.12]} /></mesh>
               </group>
             ))}
