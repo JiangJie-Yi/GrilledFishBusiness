@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { bakeable, colourVertices, keepAttrsOf, keptExtras, keyOf, plainShared } from './StaticBatch'
 import { laterPending, laterSeen, sceneDrawn } from './Later'
 import { HOVER, anyLit } from '@/scene/interact/hoverGlow'
-import { HOME_LOOKS, WORLD, asDrawn, clearRoots, findRoots, giveBack, mergeAway, mergeState, putBack, rootsToFind, shownByCode, takeOut, watchDrawing, type MergeState, type WorldSpan } from './worldMerge'
+import { HOME_LOOKS, WORLD, asDrawn, clearRoots, findRoots, giveBack, inRoom, inRoomOf, mergeAway, mergeState, putBack, rootsToFind, takeOut, watchDrawing, type MergeState, type WorldSpan } from './worldMerge'
 import { CELLS } from './cellRuns'
 import { STILL, markRecord, worldMark } from './hiddenMatrices'
 import { paused } from '@/scene/kit/speed'
@@ -82,20 +82,6 @@ function rootOf(o: THREE.Object3D, scene: THREE.Object3D) {
   for (let q = o.parent; q && q !== scene; q = q.parent) if (q.userData.hideRoot) return q
   return scene
 }
-/** shown, it and all it's under up to its root (the root's own hiding hides its merge with it), and in the room */
-// (item 804) what it's under shown as its code has it: one drawn by the merge itself reads hidden (worldMerge's getter), and every mesh under
-// one (an ink line round its part, a knob on a lid) was taken out as hidden a few frames after the merge was made, its stretch drawn in and
-// itself under a hidden parent, drawn by nothing: 95 of them shut (89 ink lines round 38 pieces, the restrooms' andon papers and switch
-// lamps, the electric pot's knob, the food bin's handle), gone from the room since the merge was made the default (item 523)
-function inRoom(o: THREE.Object3D, scene: THREE.Object3D) {
-  let q: THREE.Object3D | null = o.parent
-  for (; q; q = q.parent) {
-    if (q === scene) return true
-    if (q.userData.hideRoot) { for (let r = q.parent; r; r = r.parent) if (r === scene) return true; return false }
-    if (!shownByCode(q)) return false
-  }
-  return false
-}
 /** what the renderer draws (hidden, a parent hides it with it) */
 const drawable = (o: THREE.Object3D) => (o as THREE.Mesh).isMesh || (o as THREE.Sprite).isSprite || (o as THREE.Points).isPoints || (o as THREE.Line).isLine
 const sameAt = (a: THREE.Matrix4, b: THREE.Matrix4) => { for (let i = 0; i < 16; i++) if (Math.abs(a.elements[i] - b.elements[i]) > 1e-6) return false; return true }
@@ -161,8 +147,13 @@ type Watch = { m: THREE.Mesh; at: THREE.Matrix4; mat: THREE.Material; colour: nu
    * their own for every kind of shape), and its record of its matrices (hiddenMatrices' markRecord: its mark read there, not on it) */
   pos: THREE.BufferAttribute; rec: { readonly mark: number } | null
   /** (item 767) where it stood at the last look while it was out of the merge (null: not looked at since it was taken out) */
-  last: THREE.Matrix4 | null }
-const hexOf = (m: THREE.Material, k: 'color' | 'emissive') => ((m as THREE.MeshToonMaterial)[k] as THREE.Color | undefined)?.getHex() ?? -1
+  last: THREE.Matrix4 | null
+  /** (item 767) what it's under as last found (inRoomOf): from its parent up to its end (the room, or the hideRoot it's merged within), not
+   * with it; null: not found yet */
+  up: THREE.Object3D[] | null; upEnd: THREE.Object3D | null }
+// (item 767: its colour as it's kept, in the working space: three's own getHex turns it into sRGB first, a power for each of r, g and b, for
+// each watched mesh every sixth frame (0.15% of a busy frame's work); a change shows as well in either)
+const hexOf = (m: THREE.Material, k: 'color' | 'emissive') => ((m as THREE.MeshToonMaterial)[k] as THREE.Color | undefined)?.getHex(THREE.LinearSRGBColorSpace) ?? -1
 
 /**
  * The room's meshes merged across it (item 367; scene/worldMerge): every LOOK_MS the room's meshes are looked over, and those in the same
@@ -229,7 +220,7 @@ export const WorldBatch = memo(function WorldBatch() {
       else w.last = m.matrixWorld.clone()
       const back = m.visible && m.material === w.mat && m.geometry === w.geo && (m.geometry.attributes.position as THREE.BufferAttribute).version === w.ver
         && m.layers.mask === w.layers && w.mat.visible !== false && hexOf(w.mat, 'color') === w.colour && hexOf(w.mat, 'emissive') === w.glow
-        && (here || (still && sameTurn(m.matrixWorld, w.at))) && inRoom(m, scene)
+        && (here || (still && sameTurn(m.matrixWorld, w.at))) && inRoomOf(w, scene)
       if (!back) { homeLooks.current.delete(m); continue }
       const n = (homeLooks.current.get(m) ?? 0) + 1
       homeLooks.current.set(m, n)
@@ -411,7 +402,7 @@ export const WorldBatch = memo(function WorldBatch() {
         const span: WorldSpan = { mesh, from, n, src: m, toRoot, push: pushOf(m.material as THREE.Material), cell: runs ? cellIx[i] : -1 }
         from += n
         const mat = m.material as THREE.Material
-        watch.push({ m, at: m.matrixWorld.clone(), mat, colour: hexOf(mat, 'color'), glow: hexOf(mat, 'emissive'), geo: m.geometry, ver: (m.geometry.attributes.position as THREE.BufferAttribute).version, layers: m.layers.mask, st: undefined, mark: worldMark(m), last: null, pos: m.geometry.attributes.position as THREE.BufferAttribute, rec: markRecord(m) })
+        watch.push({ m, at: m.matrixWorld.clone(), mat, colour: hexOf(mat, 'color'), glow: hexOf(mat, 'emissive'), geo: m.geometry, ver: (m.geometry.attributes.position as THREE.BufferAttribute).version, layers: m.layers.mask, st: undefined, mark: worldMark(m), last: null, pos: m.geometry.attributes.position as THREE.BufferAttribute, rec: markRecord(m), up: null, upEnd: null })
         mergeAway(m, span)
       })
     }
@@ -440,7 +431,7 @@ export const WorldBatch = memo(function WorldBatch() {
           : !stillAt(w) ? 'moved' : m.layers.mask !== w.layers ? 'layers'
             // (and, a few at a time, whether its shape's points are the same attribute still, it's still in the room and shown, and its colour
             // and glow as they were)
-            : (i + f) % 6 !== 0 ? '' : w.geo.attributes.position !== w.pos ? 'shape' : !inRoom(m, scene) || w.mat.visible === false ? 'hidden'
+            : (i + f) % 6 !== 0 ? '' : w.geo.attributes.position !== w.pos ? 'shape' : !inRoomOf(w, scene) || w.mat.visible === false ? 'hidden'
               : hexOf(w.mat, 'color') !== w.colour ? 'colour' : hexOf(w.mat, 'emissive') !== w.glow ? 'glow' : ''
         if (gone) { takeOut(m, gone); strikes.current.set(m, (strikes.current.get(m) ?? 0) + 1) }
       }
