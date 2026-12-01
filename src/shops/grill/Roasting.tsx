@@ -99,6 +99,7 @@ import { SideDish } from './roasting/sideDish'
 import { BOX_TIER, tierOf, bentoSpot, TakeoutBox, TasteBowl } from './roasting/takeout'
 import { TRAY_SWAP, KAKU, ServeTongs, Basket } from './roasting/serving'
 import { type Looks, EYE_LOOKS, addCharring, MAX_BITES, newBites, biteOutline, warmCharring, ledgeCopy, inkOneLine, PULL_MS, PULL_OUT, rodReach, ROD_LEN, standardStick, seeded, crumpleFoil } from './roasting/pieceLook'
+import { SEAT_MARKS } from './guestbar/seats'
 
 
 
@@ -121,6 +122,8 @@ const SESSION_LEN = 420
 export const Roasting = steady(RoastingImpl)
 /** (item 804, the Origin window's list of the garbage: the fire's frame, things made for it every frame) the fire's place, for its sound */
 const FIRE_ROOT_AT = new THREE.Vector3()
+/** (item 1118) a customer's seat as they complain of the wait, where the staff near it hear it */
+const GRIPE_AT = new THREE.Vector3()
 /** the model's own heaps of charcoal, never shown (the bed is the sticks thrown on it) */
 const HEAP_NAMES = ['Charcoal', 'BinchotanHeap']
 /** a seasoned piece's bounce run on (bounces' forEach: deleted at its end, as the for-of did) by the frame's step, BOUNCE_DT */
@@ -2526,7 +2529,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         for (const a of g.ate) owed.splice(owed.indexOf(a), 1)
         const why = SHOP.hurry && !FED.has(g.id) ? 'hurry' : g.state === 'eating' && gaveUpOnNext(g.lastAte ?? now, now) ? 'next' : 'stay'
         g.state = 'done'
-        if (!SHOP.hurry || g.ate.length === 0) gripe(g.id, 'wait')
+        // (item 1118: from their seat, where it's heard)
+        if (!SHOP.hurry || g.ate.length === 0) gripe(g.id, 'wait', SEAT_MARKS.get(g.seat)?.getWorldPosition(GRIPE_AT))
         onWalkOut?.(owed, g.id, why)
         report()
         continue

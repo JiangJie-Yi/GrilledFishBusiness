@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { ALARM_MS, crewMood, loadOf, newCrewMood, PRESS_HOLD, SPELL_MS, SWEAT_AFTER_ALARM_MS, SWEAT_MS, URGE_MS, type CrewMoodIn } from '@/game/staff/crewMood'
+import { ALARM_MS, BURST_CROWD, crewMood, firstBurstOf, FIRST_BURST, FIRST_SPREAD, HEAR_MOST, HEAR_R, heardAt, loadFor, loadOf, newCrewMood, PRESS_HOLD, SPELL_MS, SWEAT_AFTER_ALARM_MS, SWEAT_MS, URGE_MS, type CrewMoodIn } from '@/game/staff/crewMood'
 
 /** one of the staff as the shop stands: an ordinary bond, an ordinary shop, nothing going on */
 const calm = (now: number, more: Partial<CrewMoodIn> = {}): CrewMoodIn => ({ now, tired: false, load: 0, bond: 50, atmos: 50, rushAt: -1e9, ...more })
@@ -12,17 +12,20 @@ const run = (s: ReturnType<typeof newCrewMood>, from: number, to: number, at: (t
 }
 
 feature('員工有自己的情緒，頭上看得出來（第 381 項：「員工也得有情緒」）', () => {
-  scenario('客人等太久、店裡忙不過來時，員工會冒汗、趕起來', ({ given, when, then, and }) => {
+  scenario('客人等太久、店裡忙不過來時，員工會趕起來、冒汗', ({ given, when, then, and }) => {
+    const T0 = PRESS_HOLD + firstBurstOf(3)
     const w = { s: newCrewMood(0, 3), seen: [] as string[] }
     given('客人的耐心快用完，店裡的忙碌程度很高', () => { expect(loadOf([0.85, 0.6, 0.4, 0.3])).toBeGreaterThan(0.75) })
-    when('忙了一陣子', () => { w.seen = run(w.s, 0, PRESS_HOLD + 500, () => ({ load: 0.75 })) })
+    when('忙了一陣子', () => { w.seen = run(w.s, 0, T0 + 500, () => ({ load: 0.75 })) })
     then('一開始還沒冒汗（忙一下子不算）', () => { expect(w.seen[0]).toBe('none') })
-    and('忙超過一秒半就冒汗，身體前傾趕工', () => {
-      expect(w.seen.at(-1)).toBe('sweat')
-      expect(crewMood(w.s, calm(PRESS_HOLD + 600, { load: 0.75 }), 3).hurry).toBe(1)
+    and('忙超過一秒半就身體前傾趕工', () => {
+      const s = newCrewMood(0, 3)
+      run(s, 0, PRESS_HOLD + 200, () => ({ load: 0.75 }))
+      expect(crewMood(s, calm(PRESS_HOLD + 300, { load: 0.75 }), 3).hurry).toBe(1)
     })
-    and('忙碌程度稍微降一點不會馬上停（不會一閃一閃）', () => { expect(crewMood(w.s, calm(PRESS_HOLD + 700, { load: 0.5 }), 3).emote).toBe('sweat') })
-    and('降到夠低才鬆一口氣', () => { expect(crewMood(w.s, calm(PRESS_HOLD + 800, { load: 0.3 }), 3).emote).toBe('none') })
+    and('再過一下（每個人自己的時間）冒出一陣冷汗', () => { expect(w.seen.at(-1)).toBe('sweat') })
+    and('忙碌程度稍微降一點不會馬上停（不會一閃一閃）', () => { expect(crewMood(w.s, calm(T0 + 600, { load: 0.5 }), 3).emote).toBe('sweat') })
+    and('降到夠低才鬆一口氣', () => { expect(crewMood(w.s, calm(T0 + 700, { load: 0.3 }), 3).emote).toBe('none') })
   })
 
   scenario('一直很忙時，冷汗是一陣一陣的，不會從頭流到尾（第 510 項：「有一些突發狀況的時候老闆或員工會一直冷汗直流」）', ({ given, when, then, and }) => {
@@ -133,3 +136,63 @@ feature('員工有自己的情緒，頭上看得出來（第 381 項：「員工
     then('頭上什麼都沒有（不會整天冒圖示）', () => { expect(run(newCrewMood(0, 3), 0, 60000, () => ({}))).toEqual(Array(601).fill('none')) })
   })
 })
+
+feature('員工的表情有針對的人、事、物，不會好幾個人同時冒出來（第 1118 項：「同時會有很多員工都有表情冒出是什時候? 通常應該會有針對的人、事、物。」）', () => {
+  scenario('店裡忙起來時，每個人的第一陣冷汗各在自己的時間，同一刻最多兩個人', ({ given, when, then, and }) => {
+    const seeds = [11, 245, 380, 512, 777, 903]
+    const w = { first: [] as number[], most: 0 }
+    given('六位員工，同一刻一起忙起來', () => {})
+    when('一格一格看下去', () => {
+      const ss = seeds.map((seed) => newCrewMood(0, seed))
+      w.first = seeds.map(() => -1)
+      const sweating = seeds.map(() => false)
+      for (let t = 0; t <= PRESS_HOLD + FIRST_BURST + FIRST_SPREAD + 3 * SWEAT_MS; t += 100) {
+        let n = 0
+        ss.forEach((s, k) => {
+          const crowd = sweating.filter((on, j) => j !== k && on).length
+          const e = crewMood(s, calm(t, { load: 0.8, crowd }), seeds[k]).emote
+          sweating[k] = e === 'sweat'
+          if (e === 'sweat') { n++; if (w.first[k] < 0) w.first[k] = t }
+        })
+        w.most = Math.max(w.most, n)
+      }
+    })
+    then('每個人都冒了第一陣', () => { expect(w.first.every((t) => t >= 0)).toBe(true) })
+    and('第一陣散在好幾秒裡（最早到最晚超過四秒）', () => { expect(Math.max(...w.first) - Math.min(...w.first)).toBeGreaterThan(4000) })
+    and('同一刻冒汗的最多兩個人（第三個人等一下才冒）', () => { expect(w.most).toBeLessThanOrEqual(BURST_CROWD) })
+  })
+
+  scenario('客人等菜壓的是做菜、端菜的人，而且是正在忙的那一刻', ({ then, and }) => {
+    then('二廚、三廚、外場在忙時會感到壓力', () => {
+      for (const role of ['chef', 'sous', 'server'] as const) expect(loadFor(role, false, 0.8)).toBe(0.8)
+    })
+    and('收銀、倉儲不會因為客人等菜冒汗', () => { expect(loadFor('cashier', false, 0.8)).toBe(0); expect(loadFor('stock', false, 0.8)).toBe(0) })
+    and('手上沒事、閒著的那一刻也不會', () => { expect(loadFor('server', true, 0.8)).toBe(0) })
+  })
+
+  scenario('客人抱怨等太久時，只有最近、聽得到的員工嚇一跳，越近越早', ({ given, then, and }) => {
+    const rush = { at: 10000, x: 0, z: 0 }
+    given('一位客人在座位上抱怨', () => {})
+    then('旁邊一公尺的員工過一下下就聽到', () => {
+      const t = heardAt(rush, 1, 0)
+      expect(t).toBeGreaterThan(rush.at)
+      expect(t - rush.at).toBeLessThan(500)
+    })
+    and('三公尺外的晚一點聽到', () => { expect(heardAt(rush, 0, 3)).toBeGreaterThan(heardAt(rush, 1, 0)) })
+    and('遠的（超過聽得到的距離）聽不到，不會嚇一跳', () => {
+      const t = heardAt(rush, HEAR_R + 1, 0)
+      expect(crewMood(newCrewMood(0, 3), calm(10300, { rushAt: t }), 3).emote).not.toBe('alarm')
+    })
+    and('聽到之前不會先嚇一跳，聽到才冒驚嘆號', () => {
+      const t = heardAt(rush, 2, 0)
+      expect(crewMood(newCrewMood(0, 3), calm(t - 50, { rushAt: t }), 3).emote).not.toBe('alarm')
+      expect(crewMood(newCrewMood(0, 3), calm(t + 50, { rushAt: t }), 3).emote).toBe('alarm')
+    })
+    and('最近的兩位聽到；第三位就算也在附近，不會跟著一起嚇一跳', () => {
+      expect(heardAt(rush, 2, 0, HEAR_MOST - 1)).toBeGreaterThan(rush.at)
+      expect(heardAt(rush, 2, 0, HEAR_MOST)).toBeLessThan(0)
+    })
+    and('不知道在哪裡抱怨的，誰也不嚇一跳', () => { expect(heardAt({ at: 10000, x: NaN, z: NaN }, 0, 0)).toBeLessThan(0) })
+  })
+})
+

@@ -15,7 +15,7 @@ import { holdVeil } from '@/scene/render/Later'
 import { crewFaceSheet, crewFrame, faceRange, markFace, ownShape, setFace, squash as jelly, type CrewFace, type FaceKind } from './faceSheet'
 import { faceNow, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
 import { ATMOS, CREW_BONDS, CREW_LOAD, CREW_MOOD, ON_DUTY, RUSH, SPEAKERS, STAFF_IDLE, STAFF_SAY, STAFF_TALK, STAFF_TIRED, URGED } from '@/game/world/shopState'
-import { crewMood, newCrewMood, type CrewEmote, type CrewMoodState } from '@/game/staff/crewMood'
+import { crewMood, heardAt, loadFor, newCrewMood, type CrewEmote, type CrewMoodState } from '@/game/staff/crewMood'
 import { CREW_BUSY, CREW_TIRED } from '@/data/crewMoodLines'
 import { makeEmote, type Emote } from './crewEmote'
 import { activityOf } from '@/data/staff'
@@ -497,6 +497,12 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D): Built {
 /** when one of the staff last said they were swamped, or worn out (performance.now): one at a time, not a chorus as the shop gets busy (item
  * 381); and each one's own last word of it */
 const MOOD_SAID = { busy: -1e9, tired: -1e9, by: new Map<string, number>() }
+/** (item 1118) where each of the staff is (the world's x, z) and whether they're sweating just now, kept as they're drawn (the one of them
+ * shown: the plater's two figures, the kitchen's and the floor's, one at a time; `seen` when, so one gone a moment counts for nothing): a
+ * customer's complaint heard by the nearest two of them (game/staff/crewMood's heardAt), the shop's sweat over no more than two at once
+ * (BURST_CROWD) */
+const CREW_SPOTS = new Map<string, { x: number; z: number; sweat: boolean; seen: number }>()
+const SPOT_STALE = 500
 /** (in development, `__crewFeel`: each one's mood as last reckoned, for the checks) */
 const CREW_FEEL = new Map<string, unknown>()
 /** (item 1087, the owner's 「臉要有點黑」) what a worn-out head's skin is mixed toward, and how far at most (over the brow, about a third of
@@ -657,6 +663,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   // (item 381, game/crewMood: how they feel, over their head (scene/crewEmote, made once their height's known), in their bearing (shoulders
   // down worn out, a spring in the step glad, leaning in pressed: eased in and out) and their step's own beat)
   const moodS = useRef<CrewMoodState | null>(null)
+  // (item 1118: the last customer's complaint they've weighed (RUSH.at), and when they heard it (long ago: they didn't); their place among the
+  // staff's let go as they go)
+  const heard = useRef({ at: -1, t: -1e9 })
+  useEffect(() => () => { CREW_SPOTS.delete(id) }, [id])
   const emoteRef = useRef<Emote | null>(null)
   /** (item 1087, the owner's 「臉要有點黑」 for the worn out) their head's own colours (its skin's and nose's runs in their colour attribute,
    * each one's colour, and each point's share of the shade by its height): shaded toward GLOOM_FACE as they're worn out, and how far now
@@ -698,8 +708,22 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (how they feel (item 381): not the character viewer's turntable, nor while they come and go through the door (faded))
     const nowMs = performance.now()
     const viewer = id.startsWith('viewer-')
-    const feeling = viewer ? null : crewMood((moodS.current ??= newCrewMood(nowMs, seed)), { now: nowMs, tired: STAFF_TIRED.has(id), load: CREW_LOAD.value,
-      bond: CREW_BONDS.get(id) ?? 50, atmos: ATMOS.value, rushAt: RUSH.at, urgedAt: URGED.get(id), feel: CREW_MOOD.get(id) }, seed)
+    // (item 1118: the shop's load on those the customers wait on, at their work, no more than two of them in a burst of its sweat at once;
+    // a customer's complaint heard by those near it)
+    let crowd = 0
+    if (!viewer) {
+      for (const [k, c] of CREW_SPOTS) if (k !== id && c.sweat && nowMs - c.seen < SPOT_STALE) crowd++
+      // (a complaint new to them: heard or not, decided once, by how near they are and how many of the others are nearer)
+      if (heard.current.at !== RUSH.at) {
+        const d = Math.hypot(at.x - RUSH.x, at.z - RUSH.z)
+        let closer = 0
+        for (const [k, c] of CREW_SPOTS) if (k !== id && nowMs - c.seen < SPOT_STALE && Math.hypot(c.x - RUSH.x, c.z - RUSH.z) < d) closer++
+        heard.current = { at: RUSH.at, t: heardAt(RUSH, at.x, at.z, closer) }
+      }
+    }
+    const feeling = viewer ? null : crewMood((moodS.current ??= newCrewMood(nowMs, seed)), { now: nowMs, tired: STAFF_TIRED.has(id),
+      load: loadFor(role, offDuty || STAFF_IDLE.has(id), CREW_LOAD.value), bond: CREW_BONDS.get(id) ?? 50, atmos: ATMOS.value,
+      rushAt: heard.current.t, urgedAt: URGED.get(id), feel: CREW_MOOD.get(id), crowd }, seed)
     const B = bearing.current, ease = Math.min(1, dt * 4)
     B.slump += ((feeling?.slump ?? 0) - B.slump) * ease
     B.bounce += ((feeling?.bounce ?? 0) - B.bounce) * ease
@@ -712,6 +736,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       fig.root.add(emoteRef.current.g)
     }
     const shows: CrewEmote = feeling && ((o.parent?.userData as { fade?: number } | undefined)?.fade ?? 1) > 0.5 && o.visible ? feeling.emote : 'none'
+    if (!viewer && o.visible) {
+      const c = CREW_SPOTS.get(id)
+      if (c) { c.x = at.x; c.z = at.z; c.sweat = shows === 'sweat'; c.seen = nowMs } else CREW_SPOTS.set(id, { x: at.x, z: at.z, sweat: shows === 'sweat', seen: nowMs })
+    }
     if (import.meta.env.DEV && feeling) CREW_FEEL.set(id, { ...feeling, shows, state: moodS.current })
     emoteRef.current?.update(t, shows, feeling?.level ?? 0)
     // (and now and then a word of it: swamped as the shop gets on top of them, worn out as it comes over them; one of the staff at a time, each
@@ -1074,7 +1102,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     window.dispatchEvent(new CustomEvent('jgs-staff', { detail: { id, x: e.nativeEvent.clientX, y: e.nativeEvent.clientY } }))
   }, [id, asleep])
   return (
-    <group ref={outer} userData={{ staffRole: role }}>
+    <group ref={outer} userData={{ staffRole: role, staffId: id }}>
       {/* (named as the pointer's over them: their role and name; never to be dragged, they keep to their work. Not in the viewer) */}
       {/* (and clicked: the owner's ways with them, praise or a push (App's popover, item 348)) */}
       {!id.startsWith('viewer-') && <FigureHit title={nameTag} hint={staffHint} onPointerDown={onHit} />}

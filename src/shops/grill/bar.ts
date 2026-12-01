@@ -250,9 +250,10 @@ export function setTissues(seat: number, sheets: number) {
 }
 /** what's put each customer out while they're here (game/reputation's gripes), for their visit's score as they go (Roasting) */
 export const GRIPES = keep(import.meta.hot, 'GRIPES', new Map<number, Set<Gripe>>())
-export const gripe = (id: number, g: Gripe) => {
+export const gripe = (id: number, g: Gripe, where?: { x: number; z: number }) => {
   const s = GRIPES.get(id) ?? new Set<Gripe>(); s.add(g); GRIPES.set(id, s)
-  if (g === 'wait') RUSH.at = performance.now()
+  // (item 1118: where they complained, their seat, for the staff near it to hear)
+  if (g === 'wait') { RUSH.at = performance.now(); RUSH.x = where?.x ?? NaN; RUSH.z = where?.z ?? NaN }
 }
 /** a gripe that comes after a customer's visit's been scored (at the till, paying: no receipt), added to it by App, and said */
 export const LATE_GRIPE: { add: (id: number, g: Gripe) => void } = { add: gripe }
