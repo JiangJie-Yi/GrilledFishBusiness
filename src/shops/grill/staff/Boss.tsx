@@ -29,7 +29,16 @@ import { businessDay } from '@/game/world/weather'
 import { BOSS_BODY, bossWorn, layBeat, riseBeat, sleepsDown, wakesUp, shaken, shakenAwake, sleepsAgain, relieBeat, RISE_S } from '@/game/staff/bossStamina'
 import { footDust, newSteps } from '@/scene/effects/DustPuffs'
 const FEET = new THREE.Vector3()
+/** (item 1118) whether he's heard a customer's complaint of the wait just now (RUSH), near enough to it (game/staff/crewMood's heardAt): his
+ * alarmed face a moment after, not at every complaint wherever he is */
+const HEARD_AT = new THREE.Vector3()
+const heardRush = (now: number, m: THREE.Object3D | null) => {
+  if (!m || now - RUSH.at > 3000) return false
+  const p = m.getWorldPosition(HEARD_AT), t = now - heardAt(RUSH, p.x, p.z)
+  return t >= 0 && t < 2500
+}
 import { CREW_ROLES, RUSH, SPEAKERS, STAFF_TALK } from '@/game/world/shopState'
+import { heardAt } from '@/game/staff/crewMood'
 import { crewPace, holdFor, typedMs } from '@/game/world/speechPace'
 import { Typed } from '@/ui/kit/Typed'
 import { FigureHit, GRABBING } from '@/scene/people/FigureHit'
@@ -1899,7 +1908,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     const talking = !!sayNow && now < typed.current.till
     const gape = talking && Math.sin(T * 17) + Math.sin(T * 7.3) * 0.6 > 0.2
     let face: CrewFace = act === 'fan' || act === 'tongs' || act === 'hold' || act === 'dab' ? 'focused' : act === 'taste' ? (Math.sin((T - BOSS_TASTE.since) * 7) > 0.3 ? 'drink' : 'happy')
-      : act === 'drink' ? ((T - BOSS_DRINK.since) % 1.4 < 1 ? 'drink' : 'talk') : now - RUSH.at < 2500 ? 'panic' : now - BOSS_FX.joyAt < 2000 ? 'proud'
+      : act === 'drink' ? ((T - BOSS_DRINK.since) % 1.4 < 1 ? 'drink' : 'talk') : heardRush(now, m) ? 'panic' : now - BOSS_FX.joyAt < 2000 ? 'proud'
       : act === 'wave' ? 'happy' : act === 'phone' ? (T < feed.current.faceTill ? feed.current.face : 'focused') : 'idle'
     if (BOSS_FACE.face && now < BOSS_FACE.until) face = BOSS_FACE.face
     // (item 444: asleep, his eyes shut; worn out, or getting up off his futon, tired)

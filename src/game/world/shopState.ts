@@ -90,8 +90,9 @@ export const CREW_ROLES = keep(import.meta.hot, 'CREW_ROLES', new Map<string, Ro
 export const CREW_MOOD = keep(import.meta.hot, 'CREW_MOOD', new Map<string, { face: 'shy' | 'happy' | 'mad' | 'proud' | 'surprised'; until: number }>())
 export const moodFor = (id: string, face: 'shy' | 'happy' | 'mad' | 'proud' | 'surprised', ms = 3000) => { CREW_MOOD.set(id, { face, until: performance.now() + ms }) }
 /** when a customer last complained of the wait (performance.now(), shops/grill/bar's gripe): the owner and the staff look alarmed a moment
- * (the owner's: Overcooked's panic as the orders pile up) */
-export const RUSH = keep(import.meta.hot, 'RUSH', { at: -1e9 })
+ * (the owner's: Overcooked's panic as the orders pile up); and where (the world's x, z: their seat; NaN not known): only those near it hear
+ * it (item 1118, game/staff/crewMood's heardAt) */
+export const RUSH = keep(import.meta.hot, 'RUSH', { at: -1e9, x: NaN, z: NaN })
 /** how hard pressed the shop is just now (0..1, game/crewMood's loadOf: the customers waiting for their food and how near the end of their
  * patience; Roasting keeps it with FUMING): the staff sweat and hurry as it's up (item 381) */
 export const CREW_LOAD = keep(import.meta.hot, 'CREW_LOAD', { value: 0 })
