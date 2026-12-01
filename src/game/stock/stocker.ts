@@ -58,3 +58,16 @@ export function stockerChore({ rolls, wcBusy, fridgeShort, fridgeGaps, boxes, se
  * case of (half a case once, when it came the moment it was bought; it takes the liquor shop DELIVERY_MIN to bring it now, item 243) */
 export const drinksToOrder = (back: Record<string, number>, ids: string[], coming: readonly { id: string }[] = []) =>
   [...new Set(ids)].filter((id) => (back[id] ?? 0) + coming.filter((d) => d.id === id).length * (CASE_SIZE[id] ?? 24) < (CASE_SIZE[id] ?? 24))
+
+/**
+ * Of the hired (`hired`: the shop's hires by id), the stock keeper in the shop just now: the shop open (`open`: its staff are drawn only
+ * then, walking home at its shutting included), and they clocked in at their place and not gone home (`duty`: game/world/shopState's
+ * ON_DUTY). The rounds (what's gone off thrown out, what's short ordered in: App) are theirs only then.
+ * (item 1100, the owner's 「下班後仍會看到這段，但我沒看到倉儲在居酒屋內。」: the rounds asked only whether one was hired, so after the night's
+ * shut they went on all night in their name, what had gone off thrown out every forty seconds or so with them at home; and a second keeper,
+ * on the other shift, was named for the one at work. The shop open as well: it's shut at the latest 40 s or 45 of the game's minutes after
+ * the staff set off home (App's leaving), one not at the door by then gone with it, never clocked out.)
+ */
+export const keeperIn = <W extends { id: string; role: string }>(staff: readonly W[], hired: Readonly<Record<string, unknown>> | undefined,
+  duty: { readonly in: ReadonlyMap<string, number>; readonly out: ReadonlySet<string> }, open: boolean) =>
+  open ? staff.find((w) => w.role === 'stock' && !!hired?.[w.id] && duty.in.has(w.id) && !duty.out.has(w.id)) : undefined
