@@ -2,7 +2,7 @@
 
 - "WcDoorPanel": one sliding panel, a waist-high board shoji (腰高障子): a frame of straight-grained cedar (two stiles, a top rail, a deep bottom
   rail, a rail across at the waist), below it a board of figured cedar (板目, its grain in arches across it) and above a lattice of fine
-  kumiko (three upright, close-set rows across: 横繁) over washi; on the board near the free edge a small brass plate for the lock's little
+  kumiko (four upright and four rows across, item 1113) over washi; on the board near the free edge a small brass plate for the lock's little
   window (the game lays 使用中 / 空き on it) and under it a sunk oval pull (引手), black lacquer in a brass rim. Its origin the middle of its
   foot, in the middle of its thickness; its face toward -x (the room), z across it, y up: 0.80 wide and 1.83 tall.
 - "WcDoorFrame": the doorway round it, dark cedar: two posts, the head over them and the sill, in the doorway's frame (its middle at z = 0,
@@ -179,8 +179,10 @@ bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 paper.data.materials.append(M["paper"])
 pp.append(paper)
 kw, kd = 0.011, 0.016
-for k in range(1, 4):
-    z = z0 + SW + (DW - 2 * SW) * k / 4
+# (four uprights, as many as the rows across, five columns of panes: the owner's 「門應該是縱向也4條」 (item 1113; it had three))
+NV = 5
+for k in range(1, NV):
+    z = z0 + SW + (DW - 2 * SW) * k / NV
     beam(f"WcKumikoV{k}", (-kd / 2 - 0.002, kd / 2 - 0.002), (y_waist1, y_head), (z - kw / 2, z + kw / 2), M["cedar"], pp)
 # (four rows across, evenly spaced: half what there were (the owner's))
 NR = 5
