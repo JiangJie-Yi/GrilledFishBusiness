@@ -18,9 +18,6 @@ const CHOKO_MAT = new THREE.MeshToonMaterial({ color: '#f6f3ea', side: THREE.Dou
 const CHOKO_RING = new THREE.TorusGeometry(0.0205, 0.0012, 4, 16).rotateX(Math.PI / 2)
 const CHOKO_RING_MAT = new THREE.MeshToonMaterial({ color: '#2c4a7a' })
 const CHOKO_SAKE_MAT = new THREE.MeshToonMaterial({ color: '#f2ead0', transparent: true, opacity: 0.8 })
-/** a sake cup's size at a customer's place, on its way there and at the sake station (item 1131: 1.2 times a real ochoko against the
- * people, it was 1.6; the fridge's as it was) */
-export const SEAT_CUP_K = 0.8
 export const SakeCup = memo(function SakeCup({ level = 1 }: { level?: number }) {
   return (
     <group>

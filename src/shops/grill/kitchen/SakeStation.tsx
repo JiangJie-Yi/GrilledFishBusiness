@@ -3,8 +3,8 @@ import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { useStudio } from '@/scene/render/studio'
 import { dressSake, STREAM_GEO, STREAM_MAT } from '@/shops/grill/decor/Decor'
-import { SakeCup, SEAT_CUP_K } from '@/shops/grill/dining/cups'
-import { SEAT_JUG_H } from './Tokkuri'
+import { SakeCup } from '@/shops/grill/dining/cups'
+import { TOKKURI_H } from './Tokkuri'
 import { SAKE } from '@/shops/grill/bar'
 
 /**
@@ -74,7 +74,7 @@ function bottleAt(tip: number, mouth: THREE.Vector3 | null, foot: THREE.Vector3,
   return axis
 }
 /** the tokkuri's lip, where the bottle's mouth is held over it */
-const mouthOver = () => STATION.jug.clone().add(new THREE.Vector3(0, SEAT_JUG_H + MOUTH_OVER, 0))
+const mouthOver = () => STATION.jug.clone().add(new THREE.Vector3(0, TOKKURI_H + MOUTH_OVER, 0))
 
 export type StationPose = {
   /** the bottle's foot and turn, and its mouth (the station's frame) */
@@ -128,12 +128,12 @@ export function stationPose(beat: string, k: number, p: StationPose) {
     p.jug.lerpVectors(from, STATION.jug, e)
     p.jug.y += Math.sin(Math.PI * Math.min(1, k * 1.2)) * 0.07
     holds(p, axis)
-    p.left.copy(p.jug).add(new THREE.Vector3(0, SEAT_JUG_H * 0.5, 0.03))
+    p.left.copy(p.jug).add(new THREE.Vector3(0, TOKKURI_H * 0.5, 0.03))
     if (k > 0.85) p.left.lerp(p.right.clone().addScaledVector(axis, STATION_OBJ.h * (HOLD_NECK - HOLD_FOOT)), (k - 0.85) / 0.15 * 0.3)
   } else if (beat === 'grip') {
     holds(p, axis)
     const neck = p.left.clone()
-    p.left.copy(STATION.jug).add(new THREE.Vector3(0, SEAT_JUG_H * 0.5, 0.03)).lerp(neck, ease(k))
+    p.left.copy(STATION.jug).add(new THREE.Vector3(0, TOKKURI_H * 0.5, 0.03)).lerp(neck, ease(k))
   } else if (beat === 'lift' || beat === 'pour' || beat === 'back') {
     // (lifted a little and over: from standing in its place to its mouth over the lip, tipping as it comes; held there as it pours, tipped
     // on over as it runs; and back the same way)
@@ -162,13 +162,13 @@ export function stationPose(beat: string, k: number, p: StationPose) {
     holds(p, axis)
     const foot = p.right.clone()
     p.right.copy(k < 0.3 ? foot.lerp(fromCups, ease(k / 0.3)) : p.cup!.clone().add(new THREE.Vector3(0, 0.03, 0.02)))
-    p.left.copy(STATION.jug).add(new THREE.Vector3(0, SEAT_JUG_H * 0.55, 0.035))
+    p.left.copy(STATION.jug).add(new THREE.Vector3(0, TOKKURI_H * 0.55, 0.035))
     void e
   }
   return p
 }
 /** whether the stream runs from the bottle's mouth down into the tokkuri, at this beat */
-export const STATION_STREAM_TO = () => STATION.jug.clone().add(new THREE.Vector3(0, SEAT_JUG_H - 0.02, 0))
+export const STATION_STREAM_TO = () => STATION.jug.clone().add(new THREE.Vector3(0, TOKKURI_H - 0.02, 0))
 
 const SAKESTAND_URL = import.meta.env.BASE_URL + 'models/sakestand.glb'
 /** the open bottle: one of the stand's 1.8-litre bottles (the same make, its label to the front), dressed as the stand's are */
@@ -206,7 +206,7 @@ function SakeStationImpl() {
       }} />}
       {/* (the clean cups, nested three high) */}
       <group position={STATION.cups} name="sake-station-cups">
-        {[0, 1, 2].map((i) => <group key={i} position-y={i * 0.011 * SEAT_CUP_K} scale={SEAT_CUP_K}><SakeCup level={0} /></group>)}
+        {[0, 1, 2].map((i) => <group key={i} position-y={i * 0.011}><SakeCup level={0} /></group>)}
       </group>
       <mesh geometry={STREAM_GEO} material={STREAM_MAT} scale={[1, 0.0001, 1]} ref={(m) => { STATION_OBJ.stream = m }} raycast={() => {}} />
       {/* (where the one pouring stands) */}

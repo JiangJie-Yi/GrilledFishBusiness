@@ -17,10 +17,6 @@ warmLater(new THREE.Mesh(TOKKURI_GEO, TOKKURI_MAT))
 warmLater(new THREE.Mesh(TOKKURI_BAND, TOKKURI_BAND_MAT))
 /** how tall it stands (its lip) */
 export const TOKKURI_H = 0.131
-/** drawn at a customer's place, on its way there and at the sake station, where the bar's units are half the world's: its size there, 1.2
- * times a real one against the people (item 1131: made a real ichigo tokkuri's 13 cm, it came out 25 cm there; the one on the cook table,
- * in the world's own units, as it was), and how tall it stands there */
-export const SEAT_JUG_K = 0.6, SEAT_JUG_H = TOKKURI_H * SEAT_JUG_K
 export const Tokkuri = memo(function Tokkuri() {
   return (
     <group>

@@ -301,9 +301,8 @@ const DISH_LOOK: Record<string, { node: string; bowl: boolean; lift: number; siz
 }
 /** how many can be drawn at once (at the places, at the counter, on the trays) */
 const SLOTS = 16
-/** their size in the bar's units (their model's metres): 1.2 times their real size against the people, as all at a place is (item 1131:
- * the plate, made 18.4 cm, a six-sun one, came out 26 cm at 0.75, the bar's units half the world's; 22 cm now, what's on it with it) */
-const DISH_SCALE = 0.63
+/** their size in the bar's units (their model's metres) */
+const DISH_SCALE = 0.75
 
 type DishAt = { key: string; id: string; at: THREE.Vector3; yaw: number }
 const NO_DISHES: DishAt[] = []
