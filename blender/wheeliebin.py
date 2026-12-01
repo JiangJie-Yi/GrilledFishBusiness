@@ -346,6 +346,9 @@ for kind in range(3):
             def glass(p, t, a, label=label):
                 return np.where(((t > 0.18) & (t < 0.48))[:, :, None], np.array(label, np.float32) * (0.8 + 0.25 * (1 - np.abs(a)))[:, :, None], p)
             lying(cell, cx, cy, ang, rng.uniform(176, 206), rng.uniform(56, 64), GLASS, col, glass)
+# (painted at 512 a cell, kept at 256: the game halves a picture over 1024 across before it's on the card (scene/render/textureCap), so
+# 1536 across was downloaded only to be drawn at 768)
+inside = inside.reshape(IH // 2, 2, IW // 2, 2, 3).mean(axis=(1, 3))
 INSIDE_PIC = image("wheelie_inside", np.clip(inside, 0, 1).astype(np.float32))
 
 M = {
