@@ -35,8 +35,12 @@ import { SOAP_PUMP } from '@/game/service/handWash'
 /** (item 1096, the owner's 「看到畫面中的紅線，我需要等比例均減，已符合角色人物的比例尺」, a red line up the wall from its top to the floor)
  * the room's heights in the people's measure: its walls and all on them, its doorways, the lamps hung in it and the drinks fridges (item
  * 1097, 「最後飲料櫃也得調整」) this much of what they were, what's hung on them this much the size: the walls stood 4.6 in the world over the
- * floor to the staff's 1.75 to 1.9 (2.5 times them), the doors 2.3 times, the fridges 2.4 (dining/base's WALL_H, WAINSCOT, WC_H) */
-export const ROOM_K = 0.6
+ * floor to the staff's 1.75 to 1.9 (2.5 times them), the doors 2.3 times, the fridges 2.4 (dining/base's WALL_H, WAINSCOT, WC_H). (Item 1102,
+ * the owner's 「整體比例不勻稱…東西要有一定尺規，不能太誇張」「請先量好在調整」: at 0.6 (tests/e2e/_ruler1102.mjs) the walls were 1.56 times
+ * the staff, the boss's head (on the kitchen's dais) 0.81 under their top: the pendants' shades 8 cm over it, the shrine's table 5; and the
+ * drinks fridge as made less its shelves' bare space (item 1101, 1.62) stood 0.24 over them. 0.75: 1.95 times the staff, the fridge's top in
+ * the frieze's band as it was, 1.5 over the heads) */
+export const ROOM_K = 0.75
 
 /*
  * Where the customers sit: one or more counters, each a straight run of stools. A counter is given by its middle
@@ -598,11 +602,11 @@ export const FRIDGE_GAP = -0.006
 /** how far behind a fridge's back face the stocker stands to fill it (item 746: 12 cm behind the wall's back as it stood 5.5 cm out, item
  * 535; 6 before that, his hands hung into its back) */
 const FRIDGE_FILL = 0.387
-/** the drinks fridge as made (blender's drinkfridge.glb: across, up, deep), in its own frame; and as it stands in the room, ROOM_K that
- * (item 1097: 2.17 high, 4.34 in the world, 2.4 times the staff's height; 1.3 now, 1.45 times them): where it stands and what's laid out
- * round it from this, the fridge itself drawn at ROOM_K (guestbar/seats' Fridges) */
-export const FRIDGE_MODEL = { W: 0.86, H: 2.17, D: 0.75 }
-export const FRIDGE = { W: FRIDGE_MODEL.W * ROOM_K, H: FRIDGE_MODEL.H * ROOM_K, D: FRIDGE_MODEL.D * ROOM_K }
+/** the drinks fridge as made (blender's drinkfridge.glb: across, up, deep), in its own frame, and as it stands in the room: the same (item
+ * 1101, the owner's 「有些傢俱的比例你改的小過頭了，先從冷飲櫃著手…先調回本來比例，然後把紅框高度給去除」: item 1097 drew it ROOM_K the size,
+ * its bottles 0.6 of the bar's; as made again, its shelves each just over the tallest drink on the one under it, 2.17 high then 1.62) */
+export const FRIDGE_MODEL = { W: 0.86, H: 1.62, D: 0.75 }
+export const FRIDGE = FRIDGE_MODEL
 /**
  * The back's line along its top (item 745, the owner's 「這邊要平行」, a shot from over the stock room: the head over the drinks fridges'
  * backs (dining/storeRoom's, on them: their 2.17, 1.2 cm, its 7) stood 7 cm over the toilets' walls' caps beside it and 10 over the stock
@@ -697,17 +701,17 @@ export type DrinkId = (typeof DRINKS)[number]['id']
 export const FRIDGE_UNITS: { sign: [string, string]; shelves: { y: number; ids: DrinkId[] }[] }[] = [
   { sign: ['飲料', 'ドリンク'], shelves: [
     { y: 0.27, ids: ['oolong', 'oolong', 'oolong', 'greenTea', 'greenTea', 'greenTea', 'sports', 'sports', 'sports'] },
-    { y: 0.72, ids: ['cola', 'cola', 'cola', 'ramune', 'ramune', 'ramune', 'yuzuSoda', 'yuzuSoda', 'yuzuSoda'] },
+    { y: 0.636, ids: ['cola', 'cola', 'cola', 'ramune', 'ramune', 'ramune', 'yuzuSoda', 'yuzuSoda', 'yuzuSoda'] },
     // (the paper packs with the milk and the coffees (the owner's, 2026-11-10): twelve to the shelf)
-    { y: 1.19, ids: ['milk', 'milk', 'coffee', 'coffee', 'blackCoffee', 'cafeAuLait', 'appleJuice', 'appleJuice', 'barleyTea', 'barleyTea', 'vegJuice', 'vegJuice'] },
-    { y: 1.63, ids: ['yakult', 'yakult', 'yakult', 'yakult', 'yogurt', 'yogurt', 'yogurt', 'lacticSoda', 'lacticSoda', 'lacticSoda'] },
+    { y: 0.918, ids: ['milk', 'milk', 'coffee', 'coffee', 'blackCoffee', 'cafeAuLait', 'appleJuice', 'appleJuice', 'barleyTea', 'barleyTea', 'vegJuice', 'vegJuice'] },
+    { y: 1.192, ids: ['yakult', 'yakult', 'yakult', 'yakult', 'yogurt', 'yogurt', 'yogurt', 'lacticSoda', 'lacticSoda', 'lacticSoda'] },
   ] },
   // (each kind on one shelf only (the owner's, 2026-11-10: the cans were on three), its plaque naming what's on it)
   { sign: ['酒類', 'お酒'], shelves: [
     { y: 0.27, ids: ['beer', 'beer', 'beer', 'beer', 'beer', 'darkBeer', 'darkBeer', 'darkBeer', 'darkBeer'] },
-    { y: 0.72, ids: ['sake', 'sake', 'sake', 'sake', 'sake', 'umeshu', 'umeshu', 'umeshu', 'umeshu'] },
-    { y: 1.19, ids: ['shochu', 'shochu', 'shochu', 'shochu', 'shochu', 'grapeSoju', 'grapeSoju', 'grapeSoju', 'grapeSoju'] },
-    { y: 1.63, ids: ['beerCan', 'beerCan', 'beerCan', 'beerCan', 'highball', 'highball', 'highball', 'chuhai', 'chuhai', 'chuhai'] },
+    { y: 0.636, ids: ['sake', 'sake', 'sake', 'sake', 'sake', 'umeshu', 'umeshu', 'umeshu', 'umeshu'] },
+    { y: 0.918, ids: ['shochu', 'shochu', 'shochu', 'shochu', 'shochu', 'grapeSoju', 'grapeSoju', 'grapeSoju', 'grapeSoju'] },
+    { y: 1.192, ids: ['beerCan', 'beerCan', 'beerCan', 'beerCan', 'highball', 'highball', 'highball', 'chuhai', 'chuhai', 'chuhai'] },
   ] },
 ]
 /** which fridge a drink lives in */
