@@ -80,6 +80,7 @@ import { turnEase } from './commuteWalk'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { warmLater } from '@/scene/render/Prewarm'
 import { worldMark } from '@/scene/render/hiddenMatrices'
+import { treeLater, treeRaycast } from '@/scene/render/rayTree'
 import { NO_RAY } from '@/scene/interact/pickable'
 import { UCHIWA_URL, uchiwaInHand } from '@/scene/people/uchiwa'
 import { GIVE, giveWay, type Floor, type GiveWay } from '@/game/staff/giveWay'
@@ -2040,6 +2041,42 @@ function underLine(mesh: THREE.Mesh, x: number, y: number, z: number) {
   const s = groundSphere(mesh), dx = s.center.x - x, dz = s.center.z - z
   return dx * dx + dz * dz <= s.radius * s.radius && s.center.y - s.radius <= y
 }
+/** whether the line straight down from (x, y, z) can meet a sphere in the world */
+const sphereUnder = (s: THREE.Sphere, x: number, y: number, z: number) => {
+  const dx = s.center.x - x, dz = s.center.z - z
+  return dx * dx + dz * dz <= s.radius * s.radius && s.center.y - s.radius <= y
+}
+const INSTANCED_RAYCAST = THREE.InstancedMesh.prototype.raycast
+/**
+ * (item 767) An instanced mesh's copies under the line, each asked as three's InstancedMesh.raycast asks it (a mesh standing for the copy,
+ * its matrix the copy's in the world, tried through its shape's box tree: three's own answer), and its hits as three's (the copy's number, the instanced mesh the
+ * object); the copies whose sphere the line down misses not asked at all. Three's goes through every copy whose whole mesh's sphere the
+ * line meets, its matrix made and its triangles tried as its own sphere's met: under the boss at the fire (the coals, the skewers, the
+ * racks) some 10,000 triangles a look, two looks a second, found nothing, and as that code's seldom run its numbers were each a heap
+ * object, 4 MB of garbage a second (tests/e2e/alloc.mjs, _groundhits767.mjs outside git)
+ */
+const COPY = new THREE.Mesh(), COPY_M = new THREE.Matrix4(), COPY_S = new THREE.Sphere()
+const COPY_HITS: THREE.Intersection[] = []
+function groundCopies(im: THREE.InstancedMesh, ray: THREE.Raycaster, hits: THREE.Intersection[], x: number, y: number, z: number) {
+  if (im.material === undefined) return
+  // (the whole mesh's sphere first, as three tests it)
+  if (im.boundingSphere === null) im.computeBoundingSphere()
+  if (!sphereUnder(COPY_S.copy(im.boundingSphere!).applyMatrix4(im.matrixWorld), x, y, z)) return
+  const g = im.geometry
+  if (!g.boundingSphere) g.computeBoundingSphere()
+  const own = g.boundingSphere!, arr = im.instanceMatrix.array
+  COPY.geometry = g
+  treeLater(g)
+  COPY.material = im.material
+  for (let i = 0, n = im.count; i < n; i++) {
+    COPY_M.fromArray(arr, i * 16)
+    COPY.matrixWorld.multiplyMatrices(im.matrixWorld, COPY_M)
+    if (!sphereUnder(COPY_S.copy(own).applyMatrix4(COPY.matrixWorld), x, y, z)) continue
+    treeRaycast.call(COPY, ray, COPY_HITS)
+    for (let k = 0; k < COPY_HITS.length; k++) { const h = COPY_HITS[k]; h.instanceId = i; h.object = im; hits.push(h) }
+    COPY_HITS.length = 0
+  }
+}
 /** what's under him, tested (Boss's groundBelow): the room gone through as before, by index; each mesh asked as three's intersectObject asks
  * it (its layers, then its raycast), not sorting what's been found after each one as it does: all of it sorted once, at the end (the same
  * order: a stable sort, the ties as they were found); one that takes no rays (NO_RAY: the merged meshes) not asked at all */
@@ -2048,8 +2085,15 @@ function groundLook(o: THREE.Object3D, him: THREE.Object3D, ray: THREE.Raycaster
   const mesh = o as THREE.Mesh
   if (mesh.isMesh && !(mesh as THREE.SkinnedMesh).isSkinnedMesh) {
     const cast = mesh.raycast
-    if (cast !== NO_RAY && solidStuff(mesh) && (cast !== MESH_RAYCAST || (mesh as THREE.InstancedMesh).isInstancedMesh || underLine(mesh, x, y, z))
-      && mesh.layers.test(ray.layers)) cast.call(mesh, ray, hits)
+    if (cast !== NO_RAY && solidStuff(mesh) && mesh.layers.test(ray.layers)) {
+      // (an instanced one with three's own: its copies under the line only (groundCopies))
+      if (cast === INSTANCED_RAYCAST && (mesh as THREE.InstancedMesh).isInstancedMesh) groundCopies(mesh as THREE.InstancedMesh, ray, hits, x, y, z)
+      // (item 767: a mesh with three's own raycast tried through its box tree (scene/render/rayTree: three's own answer, the triangles in the
+      // boxes the line goes through only; three's own for a small or not plain one): the cook table under him wherever he stands in the
+      // kitchen, 8,000 to 12,000 of its triangles tried one by one a look)
+      else if (cast === MESH_RAYCAST && !(mesh as THREE.InstancedMesh).isInstancedMesh) { if (underLine(mesh, x, y, z)) { treeLater(mesh.geometry); treeRaycast.call(mesh, ray, hits) } }
+      else cast.call(mesh, ray, hits)
+    }
   }
   const ch = o.children
   for (let i = 0; i < ch.length; i++) groundLook(ch[i], him, ray, hits, x, y, z)

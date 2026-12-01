@@ -45,50 +45,60 @@ function select(tris: Uint32Array, mid: Float32Array, axis: number, lo: number, 
   }
 }
 
+/** a geometry's triangles */
+const trisOf = (geo: THREE.BufferGeometry) => Math.floor((geo.index ? geo.index.count : geo.attributes.position?.count ?? 0) / 3)
+
 function build(geo: THREE.BufferGeometry): Tree | null {
   const pos = geo.attributes.position as THREE.BufferAttribute | undefined
   if (!pos) return null
   const idx = geo.index
-  const n = Math.floor((idx ? idx.count : pos.count) / 3)
+  const n = trisOf(geo)
   if (n < SMALL) return null
-  const at = (t: number, k: number) => (idx ? idx.getX(3 * t + k) : 3 * t + k)
-  // (each triangle's middle and box)
+  // (each triangle's middle and box; item 767: nothing made for each corner or each box (a list of a corner's three numbers, two of a
+  // box's six, a list for each run to split): the same tree, a tenth quicker warmed up, and no garbage while it's not)
   const mid = new Float32Array(3 * n), lo = new Float32Array(3 * n), hi = new Float32Array(3 * n)
   for (let t = 0; t < n; t++) {
-    for (let a = 0; a < 3; a++) { lo[3 * t + a] = Infinity; hi[3 * t + a] = -Infinity }
+    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity
     for (let k = 0; k < 3; k++) {
-      const v = at(t, k)
-      const p = [pos.getX(v), pos.getY(v), pos.getZ(v)]
-      for (let a = 0; a < 3; a++) { lo[3 * t + a] = Math.min(lo[3 * t + a], p[a]); hi[3 * t + a] = Math.max(hi[3 * t + a], p[a]) }
+      const v = idx ? idx.getX(3 * t + k) : 3 * t + k
+      const x = pos.getX(v), y = pos.getY(v), z = pos.getZ(v)
+      x0 = Math.min(x0, x); y0 = Math.min(y0, y); z0 = Math.min(z0, z)
+      x1 = Math.max(x1, x); y1 = Math.max(y1, y); z1 = Math.max(z1, z)
     }
-    for (let a = 0; a < 3; a++) mid[3 * t + a] = (lo[3 * t + a] + hi[3 * t + a]) / 2
+    const i = 3 * t
+    lo[i] = x0; lo[i + 1] = y0; lo[i + 2] = z0
+    hi[i] = x1; hi[i + 1] = y1; hi[i + 2] = z1
+    mid[i] = (lo[i] + hi[i]) / 2; mid[i + 1] = (lo[i + 1] + hi[i + 1]) / 2; mid[i + 2] = (lo[i + 2] + hi[i + 2]) / 2
   }
   const tris = new Uint32Array(n)
   for (let t = 0; t < n; t++) tris[t] = t
   const cap = 2 * Math.ceil(n / LEAF) * 2 + 1
   const box = new Float32Array(6 * cap), kid = new Int32Array(cap).fill(-1), first = new Int32Array(cap), count = new Int32Array(cap)
   let nodes = 1
-  const stack: [number, number, number][] = [[0, 0, n]]
+  // (the runs still to split, three numbers each: the node, its first triangle, how many)
+  const stack: number[] = [0, 0, n]
   while (stack.length) {
-    const [node, from, len] = stack.pop()!
-    let bx = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity], cm = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]
+    const len = stack.pop()!, from = stack.pop()!, node = stack.pop()!
+    let bx0 = Infinity, by0 = Infinity, bz0 = Infinity, bx1 = -Infinity, by1 = -Infinity, bz1 = -Infinity
+    let cx0 = Infinity, cy0 = Infinity, cz0 = Infinity, cx1 = -Infinity, cy1 = -Infinity, cz1 = -Infinity
     for (let i = from; i < from + len; i++) {
-      const t = tris[i]
-      for (let a = 0; a < 3; a++) {
-        bx[a] = Math.min(bx[a], lo[3 * t + a]); bx[3 + a] = Math.max(bx[3 + a], hi[3 * t + a])
-        cm[a] = Math.min(cm[a], mid[3 * t + a]); cm[3 + a] = Math.max(cm[3 + a], mid[3 * t + a])
-      }
+      const t = 3 * tris[i]
+      bx0 = Math.min(bx0, lo[t]); by0 = Math.min(by0, lo[t + 1]); bz0 = Math.min(bz0, lo[t + 2])
+      bx1 = Math.max(bx1, hi[t]); by1 = Math.max(by1, hi[t + 1]); bz1 = Math.max(bz1, hi[t + 2])
+      cx0 = Math.min(cx0, mid[t]); cy0 = Math.min(cy0, mid[t + 1]); cz0 = Math.min(cz0, mid[t + 2])
+      cx1 = Math.max(cx1, mid[t]); cy1 = Math.max(cy1, mid[t + 1]); cz1 = Math.max(cz1, mid[t + 2])
     }
-    box.set(bx, 6 * node)
-    const ext = [cm[3] - cm[0], cm[4] - cm[1], cm[5] - cm[2]]
-    const axis = ext[0] >= ext[1] && ext[0] >= ext[2] ? 0 : ext[1] >= ext[2] ? 1 : 2
-    if (len <= LEAF || ext[axis] <= 0 || nodes + 2 > cap) { first[node] = from; count[node] = len; continue }
+    const b = 6 * node
+    box[b] = bx0; box[b + 1] = by0; box[b + 2] = bz0; box[b + 3] = bx1; box[b + 4] = by1; box[b + 5] = bz1
+    const ex = cx1 - cx0, ey = cy1 - cy0, ez = cz1 - cz0
+    const axis = ex >= ey && ex >= ez ? 0 : ey >= ez ? 1 : 2
+    if (len <= LEAF || (axis === 0 ? ex : axis === 1 ? ey : ez) <= 0 || nodes + 2 > cap) { first[node] = from; count[node] = len; continue }
     // (split at the middle of the triangles' middles along the box's longest side: the median put in its place, the smaller before it
     // and the larger after, not the whole run sorted)
     const half = len >> 1
     select(tris, mid, axis, from, from + len - 1, from + half)
     kid[node] = nodes
-    stack.push([nodes, from, half], [nodes + 1, from + half, len - half])
+    stack.push(nodes, from, half, nodes + 1, from + half, len - half)
     nodes += 2
   }
   return { box: box.subarray(0, 6 * nodes), kid: kid.subarray(0, nodes), first: first.subarray(0, nodes), count: count.subarray(0, nodes), tris, version: pos.version }
@@ -96,6 +106,8 @@ function build(geo: THREE.BufferGeometry): Tree | null {
 
 const inv = new THREE.Matrix4(), ray = new THREE.Ray(), sphere = new THREE.Sphere()
 const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), P = new THREE.Vector3(), W = new THREE.Vector3()
+/** (the ray's direction turned over, and the nodes still to try: one of each for every ray, none made for each) */
+const INV_DIR = new THREE.Vector3(), STACK: number[] = []
 
 /** whether the ray (origin o, the inverse of its direction d) goes through a box before `far` */
 function slab(b: Float32Array, i: number, o: THREE.Vector3, d: THREE.Vector3, far: number) {
@@ -116,8 +128,12 @@ export function treeRaycast(this: THREE.Mesh, raycaster: THREE.Raycaster, inters
   const geo = this.geometry, mat = this.material
   if (mat === undefined) return
   if (!RAY_TREE.on) return ownRaycast.call(this, raycaster, intersects)
-  // (anything but a plain mesh: three's own)
-  if (Array.isArray(mat) || geo.groups.length > 0 || geo.drawRange.start !== 0 || geo.drawRange.count !== Infinity
+  // (anything but a plain mesh: three's own. Item 767: a shape's groups count only with a material for each (with one, three tests the
+  // whole shape with it, as the tree does: the kitchen's two of 3,772 triangles under the boss, two groups and one material, were left to
+  // three's own, the most of the garbage his look down makes); a drawn part that's all of it is the whole. A small one (no tree is made
+  // for it): three's own straight away, its first tests not made twice)
+  const pos = geo.attributes.position as THREE.BufferAttribute | undefined, idx = geo.index, corners = idx ? idx.count : pos?.count ?? 0
+  if (Array.isArray(mat) || !pos || corners < 3 * SMALL || geo.drawRange.start !== 0 || geo.drawRange.count < corners
     || this.morphTargetInfluences?.length || (this as unknown as { isSkinnedMesh?: boolean }).isSkinnedMesh) return ownRaycast.call(this, raycaster, intersects)
   // (three's own first tests: the bounding sphere in the world, then the box in its own frame)
   if (geo.boundingSphere === null) geo.computeBoundingSphere()
@@ -127,17 +143,20 @@ export function treeRaycast(this: THREE.Mesh, raycaster: THREE.Raycaster, inters
   ray.copy(raycaster.ray).applyMatrix4(inv)
   if (geo.boundingBox === null) geo.computeBoundingBox()
   if (!ray.intersectsBox(geo.boundingBox!)) return
-  // (no tree yet (it's made when the page is idle, treeLater), or the positions changed since: three's own, the same answer)
+  // (no tree yet (it's made when the page is idle, treeLater), or the positions changed since: three's own, the same answer; made again
+  // only in an idle moment it fits in, never as one that's waited long: a shape that moves would be made again and again)
   const tree = trees.get(geo)
-  if (!tree || tree.version !== (geo.attributes.position as THREE.BufferAttribute).version) {
-    if (tree) { trees.delete(geo); treeLater(geo) }
+  if (!tree || tree.version !== pos.version) {
+    if (tree) { trees.delete(geo); enqueue(geo, Infinity) }
     return ownRaycast.call(this, raycaster, intersects)
   }
-  const pos = geo.attributes.position, idx = geo.index, uv = geo.attributes.uv, uv1 = geo.attributes.uv1, nrm = geo.attributes.normal
+  const uv = geo.attributes.uv, uv1 = geo.attributes.uv1, nrm = geo.attributes.normal
   const at = (t: number, k: number) => (idx ? idx.getX(3 * t + k) : 3 * t + k)
-  const d = new THREE.Vector3(1 / ray.direction.x, 1 / ray.direction.y, 1 / ray.direction.z)
+  const d = INV_DIR.set(1 / ray.direction.x, 1 / ray.direction.y, 1 / ray.direction.z)
   const far = Infinity
-  const stack = [0]
+  const stack = STACK
+  stack.length = 0
+  stack.push(0)
   while (stack.length) {
     const i = stack.pop()!
     if (!slab(tree.box, i, ray.origin, d, far)) continue
@@ -178,31 +197,59 @@ export function treeRaycast(this: THREE.Mesh, raycaster: THREE.Raycaster, inters
 function keep(g: THREE.BufferGeometry) {
   const tree = build(g)
   trees.set(g, tree)
-  if (tree && import.meta.env?.DEV) made.add(new WeakRef(g))
+  // (each counted once: one made again as its shape moved was counted twice)
+  if (tree && import.meta.env?.DEV && !counted.has(g)) { counted.add(g); made.add(new WeakRef(g)) }
 }
 const queue: THREE.BufferGeometry[] = []
+/** when each in the queue was put in it */
+const since: number[] = []
 let waiting = false
+/**
+ * (item 767) A tree's made in an idle moment it fits in (its triangles times what a triangle's taken, PER_TRI, learnt as they're made), or
+ * one that's waited WAIT in the next idle moment anyway: the builder waited for 4 ms of one, and a shop busy at x2 with a crowd gives 1.4
+ * to 3 ms (tests/e2e/_treewait767.mjs outside git), so what the boss first stood over then waited for its tree all through business, its
+ * rays three's own (a tree of 3,776 triangles is made in 1 ms, of 40,000 in 12)
+ */
+const WAIT = 2000
+const PER_TRI = { ms: 0.0005 }
 type Idle = (f: (d: { timeRemaining: () => number }) => void, o?: { timeout: number }) => number
 const idle: Idle = typeof window !== 'undefined' && 'requestIdleCallback' in window
   ? (f, o) => (window as unknown as { requestIdleCallback: Idle }).requestIdleCallback(f, o)
   : (f) => window.setTimeout(() => f({ timeRemaining: () => 8 }), 200)
 const step = (d: { timeRemaining: () => number }) => {
   waiting = false
-  while (queue.length && d.timeRemaining() > 4) {
-    const g = queue.shift()!
-    if (!trees.has(g)) keep(g)
+  let forced = false
+  // (through the queue in order: one that doesn't fit doesn't hold back one after it that does)
+  for (let i = 0; i < queue.length;) {
+    const g = queue[i], n = trisOf(g)
+    if (!trees.has(g)) {
+      const fits = n < SMALL || n * PER_TRI.ms <= d.timeRemaining() - 0.5
+      // (it doesn't fit: made anyway if it's waited long enough, one such an idle moment)
+      if (!fits && (forced || performance.now() - since[i] < WAIT)) { i++; continue }
+      if (!fits) forced = true
+      const t0 = performance.now()
+      keep(g)
+      // (what a triangle's taken, from the bigger ones only: a small one's mostly the setting up)
+      if (n >= 1000) PER_TRI.ms += ((performance.now() - t0) / n - PER_TRI.ms) * 0.3
+    }
+    queue.splice(i, 1); since.splice(i, 1)
   }
   if (queue.length) later()
 }
 const later = () => { if (waiting || typeof window === 'undefined') return; waiting = true; idle(step, { timeout: 4000 }) }
-/** a geometry's tree to be made when the page is idle (once; again if its positions change) */
-export function treeLater(geo: THREE.BufferGeometry) {
+/** a geometry put in the queue, `at` the time it waited from (Infinity: never as long as WAIT) */
+function enqueue(geo: THREE.BufferGeometry, at: number) {
   if (trees.has(geo) || queue.includes(geo)) return
   queue.push(geo)
+  since.push(at)
   later()
 }
+/** a geometry's tree to be made when the page is idle (once; again if its positions change) */
+export function treeLater(geo: THREE.BufferGeometry) {
+  enqueue(geo, performance.now())
+}
 /** (dev) how many trees are made and how much memory they take, all told: the geometries held weakly (a tree goes with its geometry) */
-const made = new Set<WeakRef<THREE.BufferGeometry>>()
+const made = new Set<WeakRef<THREE.BufferGeometry>>(), counted = new WeakSet<THREE.BufferGeometry>()
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(RAY_TREE, {
   bytes: () => {
     let n = 0, b = 0, tris = 0
@@ -213,7 +260,7 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(RAY_TRE
       tris += t.tris.length
       b += t.box.byteLength + t.kid.byteLength + t.first.byteLength + t.count.byteLength + t.tris.byteLength
     }
-    return { trees: n, triangles: tris, bytes: b, waiting: queue.length }
+    return { trees: n, triangles: tris, bytes: b, waiting: queue.length, waitingTris: queue.map(trisOf), perTri: PER_TRI.ms }
   },
 })
 /** a geometry's tree made now (the checks, and anything that can't wait) */

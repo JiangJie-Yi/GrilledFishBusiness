@@ -42,6 +42,42 @@ describe('rayTree', () => {
     expect(rays).toBe(4800)
     expect(hits).toBeGreaterThan(1000)
   })
+  it("hits what three's own hits on a shape in groups with one material, a drawn part that's all of it, a material for each group, a drawn part only", () => {
+    // (item 767: with one material three tries the whole shape, its groups or not, and so does the tree; with a material for each group,
+    // or a part of it drawn, it's three's own)
+    const box = () => new THREE.BoxGeometry(1, 2, 3, 6, 6, 6)
+    const whole = box()
+    whole.setDrawRange(0, whole.index!.count)
+    const part = box()
+    part.setDrawRange(36, 600)
+    const cases: [THREE.BufferGeometry, () => THREE.Material | THREE.Material[]][] = [
+      [box(), () => new THREE.MeshBasicMaterial()],
+      [whole, () => new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })],
+      [box(), () => [THREE.FrontSide, THREE.BackSide, THREE.DoubleSide, THREE.FrontSide, THREE.DoubleSide, THREE.BackSide].map((side) => new THREE.MeshBasicMaterial({ side }))],
+      [part, () => new THREE.MeshBasicMaterial()],
+    ]
+    let hits = 0
+    for (const [geo, mat] of cases) {
+      expect(geo.groups.length).toBe(6)
+      const a = new THREE.Mesh(geo, mat())
+      a.position.set(0.3, -0.2, 0.1)
+      a.rotation.set(0.4, 1.1, -0.3)
+      a.updateMatrixWorld(true)
+      const b = a.clone()
+      b.raycast = treeRaycast
+      treeNow(geo)
+      const rc = new THREE.Raycaster()
+      for (let k = 0; k < 300; k++) {
+        const o = new THREE.Vector3(rnd() * 8 - 4, rnd() * 8 - 4, rnd() * 8 - 4)
+        rc.set(o, a.position.clone().add(new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5)).sub(o).normalize())
+        const ha = rc.intersectObject(a), hb = rc.intersectObject(b)
+        expect(hb.map(key)).toEqual(ha.map(key))
+        expect(hb.map((h) => h.face?.materialIndex)).toEqual(ha.map((h) => h.face?.materialIndex))
+        hits += ha.length
+      }
+    }
+    expect(hits).toBeGreaterThan(600)
+  })
   it("without a tree yet (the page not idle yet), it's three's own", () => {
     const geo = new THREE.SphereGeometry(1, 40, 30)
     const a = new THREE.Mesh(geo, new THREE.MeshBasicMaterial())
