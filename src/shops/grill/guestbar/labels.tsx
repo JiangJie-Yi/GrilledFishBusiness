@@ -1,7 +1,7 @@
 import { memo, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useSaid } from '@/ui/kit/speechStore'
 import { Typed } from '@/ui/kit/Typed'
-import { guestPace } from '@/game/world/speechPace'
+import { guestBreath, guestPace } from '@/game/world/speechPace'
 import { CALM, calmLeft, canCalm, type CalmKind } from '@/game/guests/calm'
 import { useFrame } from '@react-three/fiber'
 import { Html } from '@/scene/interact/Html'
@@ -23,10 +23,11 @@ import { type Shown } from './seats'
 import { SIP_S, SOUP_SIP_S } from './service'
 
 /** the whole line (the owner's: said a piece at a time, each piece ended in …, it looked cut short), wrapping inside the bubble, laid out
- * whole and said a character at a time at their `pace` (item 1088, ui/kit/Typed) */
+ * whole and said a character at a time at their `pace`, stopping `breath` as long after a mark (item 1088, ui/kit/Typed; item 1099: their
+ * own way of speaking, by their age and temper) */
 // (faded out over its last 0.3 s: `ms`, how long it's up)
-function Say({ text, who, heart, ms, pace }: { text: string; who: string; heart?: boolean; ms: number; pace: number }) {
-  return <span className="g3-bubble g3-say" style={{ '--out': `${Math.max(0, ms - 300)}ms` } as CSSProperties}><b className="say-who">{heart && <i className="say-heart"><Glyph id="heart" size="0.9em" /></i>}{who}</b><Typed text={text} pace={pace} /></span>
+function Say({ text, who, heart, ms, pace, breath }: { text: string; who: string; heart?: boolean; ms: number; pace: number; breath: number }) {
+  return <span className="g3-bubble g3-say" style={{ '--out': `${Math.max(0, ms - 300)}ms` } as CSSProperties}><b className="say-who">{heart && <i className="say-heart"><Glyph id="heart" size="0.9em" /></i>}{who}</b><Typed text={text} pace={pace} breath={breath} /></span>
 }
 
 export const LABEL_STYLE = { pointerEvents: 'none' } as const
@@ -51,7 +52,7 @@ export const GuestLabel = memo(function GuestLabel({ id, y, dots, rating, angry,
       <div className="g3-label" ref={(el) => onEl(id, el)}>
         {/* (a bubble only while there's something to say (the owner's): a line, or the dots of waiting to order; their kind over it in
             yellow, no number; nothing at all over someone just sitting there, not even their name) */}
-        {say ? <Say key={say.key} text={say.text} who={name} heart={partner} ms={say.ms} pace={guestPace(id)} />
+        {say ? <Say key={say.key} text={say.text} who={name} heart={partner} ms={say.ms} pace={guestPace(id)} breath={guestBreath(id)} />
           : dots && <span className="g3-bubble"><b className="say-who">{partner && <i className="say-heart"><Glyph id="heart" size="0.9em" /></i>}{name}</b>…</span>}
         {rating !== null && <MoodFace guest={{ rating, state: angry ? 'angry' : 'done' }} />}
         {rating === null && !angry && <CalmButton id={id} lang={lang} />}

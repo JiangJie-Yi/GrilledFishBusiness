@@ -1,7 +1,11 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { CJK_PER_S, LATIN_PER_S, OWNER_PACE, PAUSE, READ_MS, START_MS, WORN_PACE, crewWord, guestPace, holdFor, typeTimes, typedMs } from '@/game/world/speechPace'
+import {
+  CJK_PER_S, GUEST_VOICE, LATIN_PER_S, OWNER_PACE, PAUSE, READ_MS, START_MS, VOICES, WORN_PACE, crewBreath, crewPace, crewWord, guestBreath,
+  guestPace, holdFor, setVoices, staffVoice, typeTimes, typedMs, type Speaker,
+} from '@/game/world/speechPace'
 import { STAFF_TIRED } from '@/game/world/shopState'
+import { KINDS, kindOf, type GuestKind } from '@/data/guests'
 
 feature('話一個字一個字說出來，快慢照說話速度（第 1088 項）', () => {
   scenario('中文一個字約一個音節，逗號、句號停一下', ({ given, then, and }) => {
@@ -63,13 +67,111 @@ feature('話一個字一個字說出來，快慢照說話速度（第 1088 項�
     })
   })
 
-  scenario('每位客人有自己的說話速度，每次都一樣', ({ given, then }) => {
-    let paces: number[]
-    given('一百位客人', () => { paces = Array.from({ length: 100 }, (_, i) => guestPace(i + 1)) })
-    then('都在 0.85 到 1.15 之間，有快有慢，同一位每次一樣', () => {
-      for (const p of paces) { expect(p).toBeGreaterThanOrEqual(0.85); expect(p).toBeLessThanOrEqual(1.15) }
-      expect(Math.max(...paces) - Math.min(...paces)).toBeGreaterThan(0.2)
-      expect(guestPace(42)).toBe(guestPace(42))
+})
+
+feature('每個人說話的快慢照年齡與性格（第 1099 項）', () => {
+  // (the first `n` customer numbers of a kind)
+  const idsOf = (k: GuestKind, n = 20) => {
+    const out: number[] = []
+    for (let id = 1; out.length < n && id < 200000; id++) if (kindOf(id).kind === k) out.push(id)
+    return out
+  }
+  const said = (id: number, text: string) => typedMs(text, guestPace(id), guestBreath(id))
+  // (the stop after the comma of 「好吃，再來一串。」: from the comma's coming out to the next character's)
+  const commaStop = (pace: number, breath: number) => { const { at } = typeTimes('好吃，再來一串。', pace, breath); return at[3] - at[2] }
+  const avg = (xs: number[]) => xs.reduce((a, x) => a + x, 0) / xs.length
+  const line = '那隻招財貓一直在招手，好可愛。'
+
+  scenario('年輕人說得快，長輩說得慢', ({ given, then, and }) => {
+    let young: number[], old: number[]
+    given('不良少年、女高中生、男高中生、澀谷辣妹各二十位，老爺爺、老奶奶各二十位', () => {
+      young = [...idsOf('delinquent'), ...idsOf('schoolgirl'), ...idsOf('schoolboy'), ...idsOf('gyaru')]
+      old = [...idsOf('grandpa'), ...idsOf('grandma')]
+    })
+    then('同一句話，說得最慢的年輕人也比說得最快的長輩先說完', () => {
+      expect(Math.max(...young.map((id) => said(id, line)))).toBeLessThan(Math.min(...old.map((id) => said(id, line))))
+    })
+    and('年輕人一秒說的字差不多是長輩的兩倍', () => {
+      expect(avg(young.map(guestPace)) / avg(old.map(guestPace))).toBeGreaterThan(1.8)
+    })
+  })
+
+  scenario('長輩說到逗號停得久，不良少年幾乎不停', ({ given, then, and }) => {
+    let grandpa: number, delinquent: number
+    given('一位老爺爺和一位不良少年', () => { grandpa = idsOf('grandpa', 1)[0]; delinquent = idsOf('delinquent', 1)[0] })
+    then('老爺爺逗號後停的時間是一般人的兩倍左右', () => {
+      expect(commaStop(guestPace(grandpa), guestBreath(grandpa))).toBeGreaterThan(1.8 * PAUSE['，'])
+    })
+    and('不良少年停不到一般人的一半', () => {
+      expect(commaStop(guestPace(delinquent), guestBreath(delinquent))).toBeLessThan(0.5 * PAUSE['，'])
+    })
+  })
+
+  scenario('年紀差不多，性格不同說話也不同', ({ then, and }) => {
+    const stopOf = (k: GuestKind) => avg(idsOf(k).map((id) => commaStop(guestPace(id), guestBreath(id))))
+    then('外國觀光客（在找字）逗號後停的時間是上班族（俐落）的兩倍以上', () => {
+      expect(stopOf('foreignTourist')).toBeGreaterThan(2 * stopOf('salaryman'))
+    })
+    and('不良少年（衝）比同年紀、隨和的大學生說得快，停得也短', () => {
+      expect(avg(idsOf('delinquent').map(guestPace))).toBeGreaterThan(avg(idsOf('collegeStudent').map(guestPace)) * 1.1)
+      expect(stopOf('delinquent')).toBeLessThan(stopOf('collegeStudent') * 0.6)
+    })
+  })
+
+  scenario('同一位客人每次一樣快，同一種人也各有些不同', ({ given, then, and }) => {
+    let grandpas: number[]
+    given('二十位老爺爺', () => { grandpas = idsOf('grandpa') })
+    then('同一位每次說話的快慢、停頓都一樣', () => {
+      for (const id of grandpas) { expect(guestPace(id)).toBe(guestPace(id)); expect(guestBreath(id)).toBe(guestBreath(id)) }
+    })
+    and('彼此有快有慢，但都在同一種人的範圍裡（差不到一成五）', () => {
+      const ps = grandpas.map(guestPace)
+      expect(Math.max(...ps) - Math.min(...ps)).toBeGreaterThan(0.03)
+      expect(Math.max(...ps) / Math.min(...ps)).toBeLessThan(1.15)
+    })
+  })
+
+  scenario('每一種客人都有年紀與性格，快慢都在合理的範圍', ({ then }) => {
+    then('每一種都設了，一秒 4 到 10 個中文字', () => {
+      for (const k of KINDS) {
+        expect(GUEST_VOICE[k.kind]).toBeDefined()
+        for (const id of idsOf(k.kind, 5)) {
+          expect(guestPace(id) * CJK_PER_S).toBeGreaterThan(4)
+          expect(guestPace(id) * CJK_PER_S).toBeLessThan(10)
+        }
+      }
+    })
+  })
+
+  scenario('員工照自己的歲數與手腳快慢說話', ({ given, when, then, and }) => {
+    const young: Speaker = { id: 'bdd-1099-y', speed: 92, years: 19, skills: ['whirlwind'], role: 'server' }
+    const old: Speaker = { id: 'bdd-1099-o', speed: 55, years: 66, skills: ['craftsman'], role: 'chef' }
+    given('一位 19 歲、身手「疾風」的外場，和一位 66 歲、「職人魂」的二廚', () => {})
+    when('他們上班（App 照名單登記每個人的說話方式），沒有收銀員', () => { setVoices([young, old]) })
+    then('年輕的外場說得比老師傅快一半以上', () => { expect(crewPace(young.id)).toBeGreaterThan(1.5 * crewPace(old.id)) })
+    and('老師傅停得比外場久', () => { expect(crewBreath(old.id) / crewPace(old.id)).toBeGreaterThan(1.8 * crewBreath(young.id) / crewPace(young.id)) })
+    and('累了照自己的速度再慢一點', () => {
+      const fresh = crewPace(old.id)
+      STAFF_TIRED.add(old.id)
+      expect(crewPace(old.id)).toBeCloseTo(fresh * WORN_PACE)
+      STAFF_TIRED.delete(old.id)
+    })
+    and('沒有收銀員時，收銀台的話照老闆的速度；老闆照舊', () => {
+      expect(crewPace('role:cashier')).toBeCloseTo(OWNER_PACE)
+      expect(crewPace('owner')).toBeCloseTo(OWNER_PACE)
+    })
+    and('他們說的話照自己的停頓，說完的時間跟著算', () => {
+      const w = crewWord(7, old.id, '嗯，火候剛好。', 2400, 1000)
+      expect(w.breath).toBeCloseTo(staffVoice(old).breath)
+      expect(w.out).toBe(1000 + typedMs('嗯，火候剛好。', w.pace, w.breath))
+      VOICES.clear()
+    })
+  })
+
+  scenario('舊存檔的員工沒有歲數時，照外表的年齡層', ({ then }) => {
+    then('同一個人，外表是年輕的說得比外表年長的快', () => {
+      const v = (age: 'young' | 'old') => staffVoice({ id: 'bdd-1099-s', speed: 70, look: { female: false, age } })
+      expect(v('young').rate).toBeGreaterThan(v('old').rate * 1.3)
     })
   })
 })

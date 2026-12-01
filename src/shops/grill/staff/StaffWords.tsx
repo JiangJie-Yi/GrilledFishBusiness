@@ -148,7 +148,7 @@ const Word = memo(function Word({ word }: { word: StaffWord }) {
   return (
     <group ref={g} visible={false}>
       <Html center zIndexRange={Z} style={STYLE}>
-        <div className="g3-label" ref={el}><span className="g3-bubble g3-say staff-say" style={fadeAt}><b className="say-who">{SPEAKERS.get(word.id) ?? ''}</b><Typed text={word.text} pace={word.pace} since={since} /></span></div>
+        <div className="g3-label" ref={el}><span className="g3-bubble g3-say staff-say" style={fadeAt}><b className="say-who">{SPEAKERS.get(word.id) ?? ''}</b><Typed text={word.text} pace={word.pace} breath={word.breath} since={since} /></span></div>
       </Html>
     </group>
   )

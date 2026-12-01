@@ -66,7 +66,7 @@ import { REGISTER } from '@/shops/grill/till/cashRegister'
 import type { Restock } from '@/ui/panels/Menu'
 import type { GuestView, Notes, Step, Talk } from '@/game/types'
 import { SAY_EACH, sayChunks } from '@/game/guests/say'
-import { crewWord, guestPace, holdFor } from '@/game/world/speechPace'
+import { crewWord, guestBreath, guestPace, holdFor, setVoices } from '@/game/world/speechPace'
 import { CUBBY_OPEN, DRAIN_FLOW, gripe, LATE_GRIPE, GRILL_SEATS, setTissues, SINK, SUPPLIES, GUEST_BILLS, TISSUES_KEY, tissuesAt, TOILETS, UTILITY, KAKUBAT, SERVICE, FIRE_FLARE, SHOP_MENU } from '@/shops/grill/bar'
 import { traysAt } from '@/game/service/tableware'
 import { getBgmOff } from '@/ui/kit/bgmStore'
@@ -1521,8 +1521,8 @@ export default function App() {
       const gid = guest
       const key = ++chatId.current
       // (long enough for a long line to be read; and (item 1088) for it to be said a character at a time at their pace (their bubble's
-      // Typed) and read once it's out; the bubble's told, so it fades out as its time ends)
-      const ms = holdFor(raw, Math.max(4500, sayChunks(raw).length * SAY_EACH * 1000 + 1500), guestPace(gid))
+      // Typed) and read once it's out; the bubble's told, so it fades out as its time ends. Their pace and breath their own (item 1099))
+      const ms = holdFor(raw, Math.max(4500, sayChunks(raw).length * SAY_EACH * 1000 + 1500), guestPace(gid), guestBreath(gid))
       sayOver(gid, { key, text: raw, ms })
       window.setTimeout(() => unsayOver(gid, key), ms)
       return undefined
@@ -1770,6 +1770,8 @@ export default function App() {
     CREW_ROLES.set('house-server', 'server')
     const cashier = crew.find((w) => w.role === 'cashier')
     SPEAKERS.set('role:cashier', cashier ? tag('cashier', personName(cashier, lang)) : boss)
+    // (and each one's way of speaking, by their years and what they're like (item 1099), the till's whoever's at it)
+    setVoices(crew)
   }
   // (what a customer says at the till with no receipt to be had)
   useEffect(() => {
