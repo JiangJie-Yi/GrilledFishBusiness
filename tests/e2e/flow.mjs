@@ -38,6 +38,9 @@ for (const [i, shop] of SHOPS.entries()) {
   try {
     // (the game's logic at the low tier: software GL draws the high one at a frame a second, and the customers' clock runs by the frame)
     await page.goto(URL + (URL.includes('?') ? '&' : '?') + (process.env.Q ? `q=${process.env.Q}` : 'q=low'), { timeout: 60000 })
+    // (the loading screen gone first, however long the machine takes (Art 262831's, item 1131: a fixed five seconds and a busy machine, its
+    // first step read the cash under the loading screen and timed out, three runs in three, and ours with it))
+    await page.locator('.loading-screen').waitFor({ state: 'detached', timeout: 180000 }).catch(() => {})
     await page.waitForTimeout(5000)
     if (await page.locator('.welcome-go').count()) await page.locator('.welcome-go').click()
     await page.waitForTimeout(800)
