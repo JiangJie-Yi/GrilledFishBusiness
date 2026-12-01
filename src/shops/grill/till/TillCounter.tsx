@@ -10,7 +10,11 @@ import { lampLit } from '@/shops/grill/decor/lampShades'
  * from within like a paper lantern, a polished white marble top, and the walnut partition of fine slats (on round end posts) along the customers' side and down the end.
  */
 const URL = import.meta.env.BASE_URL + 'models/tillcounter.glb'
-export const TILL_TOP = 0.86
+/** (item 1136) said once, a top the model wasn't built for */
+let warned = false
+// (item 1136, the owner's 「這還是橢圓沒改?」「應該要正圓」: built at the top it stands at (the bar's 0.47 + the till's rise 0.22, bar.ts); at
+// 0.86 it was drawn squashed to 0.802, its round window an ellipse)
+export const TILL_TOP = 0.69
 const UNINKED = /^(TillWindowPaper|TillWindowSleeve|TillBambooGlow|TillLattice|TillRope|TillSlat|TillBack|TillShoe)|Node\d/
 
 /** the bamboo's shades, culm to culm: a fresh green, a yellower one, a deeper one… (laid over the one skin) */
@@ -98,8 +102,13 @@ export function TillCounter({ top }: { top: number }) {
     model = r
     return r
   }, [gltf])
-  // (another height: the body stretched to it, the top and the partition set on it)
+  // (another height: the body stretched to it, the top and the partition set on it; its round window an ellipse then (item 1136), so
+  // said in the console: blender/tillcounter.py's TOP is to be made that height)
   const k = top / TILL_TOP
+  if (import.meta.env.DEV && !warned && Math.abs(k - 1) > 0.01) {
+    warned = true
+    console.warn(`tillcounter.glb is built for a top at ${TILL_TOP}, drawn at ${top.toFixed(3)}: rebuild blender/tillcounter.py with TOP = ${top.toFixed(3)}`)
+  }
   return <group scale={[1, k, 1]}><primitive object={root} /></group>
 }
 useGLTF.preload(URL)
