@@ -29,7 +29,12 @@ PREVIEW = argv[1] if len(argv) > 1 else None
 seed(21)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
-W, D, TOP = 1.2, 0.82, 0.86
+# (item 1136, the owner's 「這還是橢圓沒改?」「應該要正圓」: built at the top it stands at in the game, the bar's 0.47 and the till's rise 0.22
+# (bar.ts GRILL_BAR_TOP, TILL.rise; TillCounter.tsx's TILL_TOP): built at 0.86 it was drawn squashed to 0.802 (TillCounter's [1, k, 1]), its
+# round window an ellipse 0.39 across and 0.31 tall, its rails' bamboo flattened. What has a height of its own (the marble's thickness, the
+# kick, the rails, the high shelf, the partition) kept as it was seen (KV of what it was made at); the window a circle (WR))
+W, D, TOP = 1.2, 0.82, 0.69
+KV = 0.802
 
 
 def P(x, y, z):
@@ -268,7 +273,7 @@ nodes = []
 # The body: the customers' face and the two ends, two shelves, battens, kick board, the round window in the end toward the door
 # =====================================================================
 bd = []
-H = TOP - 0.05
+H = TOP - 0.04
 bd.append(box("TillFace", S(W - 0.04, H, 0.08), P(0, H / 2, -D / 2 + 0.06), M["body"], bev=0.006, uv=0.6))
 def holed_end(name, x0, x1, y0, y1, z0, z1, cy, cz, r, segs=24):
     """an end board (x0..x1 thick, y0..y1 tall, z0..z1 long; the game's frame) with a round hole through it at (cy, cz), radius r, made in
@@ -327,18 +332,20 @@ def holed_end(name, x0, x1, y0, y1, z0, z1, cy, cz, r, segs=24):
     return o
 
 
+# (the window's radius: a circle of the ellipse's area (0.392 x 0.314 as drawn), 0.35 across; its ring, sleeve, paper and lattice from it)
+WR = 0.175
 for sx in (-1, 1):
     if sx == 1:
         # (the round window: a hole through the end, its ring and lattice and lit paper set in it)
         xc, zl = W / 2 - 0.05, D - 0.06
-        end = holed_end(f"TillEnd{sx}", xc - 0.03, xc + 0.03, 0.0, H, 0.02 - zl / 2, 0.02 + zl / 2, H / 2 + 0.03, 0.02, 0.2, segs=32)
+        end = holed_end(f"TillEnd{sx}", xc - 0.03, xc + 0.03, 0.0, H, 0.02 - zl / 2, 0.02 + zl / 2, H / 2 + 0.03, 0.02, WR, segs=32)
     else:
         end = box(f"TillEnd{sx}", S(0.06, H, D - 0.06), P(sx * (W / 2 - 0.05), H / 2, 0.02), M["body"], bev=0.006, uv=0.6)
     bd.append(end)
 WX = W / 2 - 0.05
 WY = H / 2 + 0.03
 # (the ring round the opening, standing a little proud of the end; a sleeve of the same pale wood lining the hole back to the paper)
-bpy.ops.mesh.primitive_torus_add(major_radius=0.213, minor_radius=0.017, major_segments=32, minor_segments=6, location=P(W / 2 - 0.016, WY, 0.02), rotation=(0, math.pi / 2, 0))
+bpy.ops.mesh.primitive_torus_add(major_radius=WR + 0.013, minor_radius=0.016, major_segments=32, minor_segments=6, location=P(W / 2 - 0.016, WY, 0.02), rotation=(0, math.pi / 2, 0))
 ring = active()
 finish(ring, "TillWindowRing", M["ring"])
 # (item 860: its face toward the room and its back shaded flat: six about, smooth with the slopes beside them, they leaned 30 degrees,
@@ -348,7 +355,7 @@ bd.append(ring)
 # (the sleeve a plain ring 32 round, as round as the frame's ring before it (24 showed its corners from the stool, item 71), its outside, inside and two faces, made so (64 round cut by another before, item 71))
 _bm = bmesh.new()
 _rings = [[_bm.verts.new(P(W / 2 - 0.045 + dx, WY + rr * math.sin(2 * math.pi * k / 32), 0.02 + rr * math.cos(2 * math.pi * k / 32))) for k in range(32)]
-          for dx, rr in ((-0.025, 0.201), (0.025, 0.201), (0.025, 0.193), (-0.025, 0.193))]
+          for dx, rr in ((-0.025, WR + 0.001), (0.025, WR + 0.001), (0.025, WR - 0.007), (-0.025, WR - 0.007))]
 for _a, _b in zip(_rings, _rings[1:] + _rings[:1]):
     for k in range(32):
         _bm.faces.new((_a[k], _a[(k + 1) % 32], _b[(k + 1) % 32], _b[k]))
@@ -367,22 +374,25 @@ bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); 
 bd.append(sleeve)
 # (the paper, set back near the inside face of the end: lit from within, a lantern's glow, not a light thrown outward)
 # (32 round, as the ring, its faces laddered on export, not fanned into its middle (64 round, item 71))
-paper = cyl("TillWindowPaper", 0.196, 0.003, P(W / 2 - 0.066, WY, 0.02), M["paper"], rot=(0, math.pi / 2, 0), verts=32)
+paper = cyl("TillWindowPaper", WR - 0.004, 0.003, P(W / 2 - 0.066, WY, 0.02), M["paper"], rot=(0, math.pi / 2, 0), verts=32)
 bpy.ops.object.select_all(action="DESELECT"); paper.select_set(True); bpy.context.view_layer.objects.active = paper
 bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.cube_project(cube_size=0.4); bpy.ops.object.mode_set(mode="OBJECT")
 bd.append(paper)
 # (the lattice just in front of the paper: three bars each way, their ends let into the sleeve)
+# (four panes across each way, as before: the bars' pitch with the window)
+LP = 0.095 * WR / 0.2
 for k in (-1, 0, 1):
-    L = 2 * math.sqrt(0.196 ** 2 - (k * 0.095) ** 2)
+    L = 2 * math.sqrt((WR - 0.004) ** 2 - (k * LP) ** 2)
     # (the grain running down each bar, as a sawn stick has it)
-    lv = box(f"TillLatticeV{k}", S(0.012, L, 0.011), P(W / 2 - 0.058, WY, 0.02 + k * 0.095), M["lattice"], bev=0.0015)
-    lh = box(f"TillLatticeH{k}", S(0.012, 0.011, L), P(W / 2 - 0.057, WY + k * 0.095, 0.02), M["lattice"], bev=0.0015)
+    lv = box(f"TillLatticeV{k}", S(0.012, L, 0.011), P(W / 2 - 0.058, WY, 0.02 + k * LP), M["lattice"], bev=0.0015)
+    lh = box(f"TillLatticeH{k}", S(0.012, 0.011, L), P(W / 2 - 0.057, WY + k * LP, 0.02), M["lattice"], bev=0.0015)
     uv_along(lv, k=k + 1)
     uv_along(lh, k=k + 2)
     bd += [lv, lh]
 bd.append(box("TillShelfLow", S(W - 0.14, 0.03, D - 0.14), P(0, 0.1, 0.03), M["shelf"], bev=0.003, uv=0.6))
-bd.append(box("TillShelfHigh", S(W - 0.14, 0.025, D - 0.2), P(0, TOP - 0.2, 0.04), M["shelf"], bev=0.003, uv=0.6))
-BH = TOP - 0.1                            # how tall the culms stand (from just above the kick board to under the top)
+bd.append(box("TillShelfHigh", S(W - 0.14, 0.025, D - 0.2), P(0, TOP - 0.2 * KV, 0.04), M["shelf"], bev=0.003, uv=0.6))
+KICK_H = 0.06 * KV                        # the kick board's height (the culms stand on it)
+BH = TOP - 0.1 * KV                       # how tall the culms stand (from just above the kick board to under the top)
 FACE_Z = -D / 2 + 0.02                    # the face behind them
 GAP_BACK = 0.012                          # how far they stand off it, so the light behind shows round them
 brng = np.random.default_rng(5)
@@ -495,23 +505,26 @@ while True:
     z = FACE_Z - GAP_BACK - r - float(brng.uniform(0, 0.006))
     first = float(brng.uniform(0.06, 0.2))
     step = float(brng.uniform(0.16, 0.24))
-    nodes_at = [0.06 + first + n * step for n in range(6) if 0.06 + first + n * step < 0.06 + BH - 0.04]
-    o = culm(f"TillBamboo{k}", cx, r, 0.06, BH - float(brng.uniform(0, 0.012)), z,
-             float(brng.normal(0, 0.012)), float(brng.uniform(-0.006, 0.006)), float(brng.uniform(0, 1.0)), nodes_at,
-             (float(brng.uniform(0.04, 0.11)), float(brng.uniform(0.25, 0.6)), float(brng.uniform(0, 6.28))), int(brng.integers(0, 5)))
+    # (item 1136: each culm drawn as it was made at 0.86 (the same draws, so the same culms) and set at KV of its height, as it was seen:
+    # its nodes, its length, its lean and its swell's wave; its round still round)
+    BH0 = 0.86 - 0.1
+    nodes_at = [(0.06 + first + n * step) * KV for n in range(6) if 0.06 + first + n * step < 0.06 + BH0 - 0.04]
+    o = culm(f"TillBamboo{k}", cx, r, KICK_H, (BH0 - float(brng.uniform(0, 0.012))) * KV, z,
+             float(brng.normal(0, 0.012)) / KV, float(brng.uniform(-0.006, 0.006)), float(brng.uniform(0, 1.0)), nodes_at,
+             (float(brng.uniform(0.04, 0.11)), float(brng.uniform(0.25, 0.6)) * KV, float(brng.uniform(0, 6.28))), int(brng.integers(0, 5)))
     bd += o
     culms.append((cx, r, z))
     x += 2 * r + float(brng.uniform(0.005, 0.018))
     k += 1
 # (the light behind them: a warm panel on the face, the strip lamps' glow at its foot and head)
-bpy.ops.mesh.primitive_plane_add(size=1, location=P(0, 0.06 + BH / 2, FACE_Z - 0.0015), rotation=(-math.pi / 2, 0, 0))
+bpy.ops.mesh.primitive_plane_add(size=1, location=P(0, KICK_H + BH / 2, FACE_Z - 0.0015), rotation=(-math.pi / 2, 0, 0))
 glow = active()
 glow.scale = (W - 0.08, BH, 1)
 apply_scale(glow)
 bd.append(finish(glow, "TillBambooGlow", M["bambooGlow"], smooth_shade=False))
 # (two bamboo rails across the front, tied to every third culm with black palm rope)
 RZ = min(z for _, _, z in culms) - 0.021 - 0.012
-for yy in (0.17, TOP - 0.17):
+for yy in (0.17 * KV, TOP - 0.17 * KV):
     RL_ = W - 0.07
     first = float(brng.uniform(0.04, 0.12))
     # (its nodes evenly spaced, as a cut length of one culm has them, a good hand apart: the texture's painted node lands on each)
@@ -534,13 +547,13 @@ for yy in (0.17, TOP - 0.17):
                                              location=P(cx, yy, (RZ + z) / 2), rotation=(0, sgn * math.pi / 4, 0))
             tl_ = active(); tl_.scale = (1, 0.75, 1); apply_scale(tl_)
             bd.append(finish(tl_, f"TillRope{int(yy * 100)}_{i}_{sgn}", M["rope"]))
-bd.append(box("TillKick", S(W - 0.06, 0.06, 0.02), P(0, 0.03, -D / 2 + 0.035), M["kick"], bev=0.002))
+bd.append(box("TillKick", S(W - 0.06, KICK_H, 0.02), P(0, KICK_H / 2, -D / 2 + 0.035), M["kick"], bev=0.002))
 nodes.append(node("TillCounterBody", bd))
 
 # =====================================================================
 # The top: a slab of white marble, its corners rounded, its edges eased, overhanging all round
 # =====================================================================
-TW_, TD_, TT = W + 0.1, D + 0.1, 0.06
+TW_, TD_, TT = W + 0.1, D + 0.1, 0.06 * KV
 bm = bmesh.new()
 R = 0.07
 # (item 860: six steps a corner, 24 round as the low-poly rule has it (twelve before, the round 0.6 mm off its chords now))
@@ -602,13 +615,13 @@ nodes.append(node("TillCounterTop", [top]))
 # at the two open ends
 # =====================================================================
 sh = []
-SH = 0.26                                  # its height above the top
+SH = 0.26 * KV                             # its height above the top
 FT = 0.024                                 # the frame's thickness
 ZF = -0.03 - TD_ / 2 + 0.035               # the customers' side, a little in from the edge
 XE = TW_ / 2 - 0.035                       # the end by the cats
 XL = -XE + 0.29                            # where it starts at the customers' left (the end by the bell is left open)
 ZB = TD_ / 2 - 0.03 - 0.04                 # where the end run stops: at the cashier's edge
-SHOE, RAIL, CAP = 0.008, 0.026, 0.022
+SHOE, RAIL, CAP = 0.008 * KV, 0.026 * KV, 0.022 * KV
 RC = 0.05                                  # the corner's radius (at the middle of the partition's thickness)
 YT = TOP + SH - CAP                        # the top rail's top, under the cap
 Y0 = TOP + SHOE                            # the bottom rail's foot, on the shoe
