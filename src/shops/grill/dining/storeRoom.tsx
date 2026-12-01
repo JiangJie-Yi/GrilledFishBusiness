@@ -12,7 +12,7 @@ import { EditBlock, Movable } from '@/shops/grill/editor/Movable'
 import { PatternMat } from '@/scene/props/PatternMat'
 import { getEdit } from '@/shops/grill/edit'
 import { setTip } from '@/scene/interact/hoverTip'
-import { canvasTex, WALL_H, BASE_DEPTH } from './base'
+import { canvasTex, WALL_H, BASE_DEPTH, FRIEZE_H } from './base'
 import { WcWall, WC_T, WcMass, WC_CAP, HiddenFromBehind } from './wc'
 import { NO_RAY } from '@/scene/interact/pickable'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -38,7 +38,8 @@ export const STORE_POST = STORE.post, STORE_HEAD = 0.07
 // where it was: 1.2 long)
 // (item 1052, the owner's 「倉庫的門簾再長一些」: 1.4, its hem 0.59 over the floor (0.76 before), the crates behind still seen under it)
 // (item 1096: ROOM_K of that, with the room's walls: its hem as high over the floor to the people)
-const STORE_NOREN_L = 1.4 * ROOM_K
+// (item 1120: the frieze's foot, the opening's top, as much lower as the frieze is taller: the noren as much shorter, its hem where it was)
+const STORE_NOREN_L = (1.4 - (FRIEZE_H - 0.2)) * ROOM_K
 /**
  * (item 1053, the owner's 「紅框區那一塊挖掉，讓門簾桿往內進去一些，記得另一面也得同步。」, a red box round the strip over the noren's top from
  * the shop: the dark rail under the frieze and the plaster down to the rod) the doorway open up to the frieze's foot (its top 1.85 before,
@@ -46,9 +47,10 @@ const STORE_NOREN_L = 1.4 * ROOM_K
  * wall's thickness over the opening from there up, the lintel at its top, seen the same from the stock room; and the noren's rod in the
  * opening, ROD_IN back from the wall's face, as long as the opening is wide, the noren hung from it inside the doorway
  */
-export const STORE_OPEN_TOP = WALL_H - 0.3 * ROOM_K
+// (item 1120: the frieze taller, FRIEZE_H under its beam: still up to its foot)
+export const STORE_OPEN_TOP = WALL_H - (0.1 + FRIEZE_H) * ROOM_K
 const ROD_IN = 0.03
-/** (item 1022) the shop wall's dark rail under its frieze (DiningRoom's, at WALL_H - 0.31, 2.5 cm high): its foot; the noren's rod just
+/** (item 1022) the shop wall's dark rail under its frieze (DiningRoom's, at WALL_H - (0.11 + FRIEZE_H), 2.5 cm high): its foot; the noren's rod just
  * under it (its top 2 mm under the rail's foot, in front of the wall as the rail is), and the noren's top round the rod */
 // (item 1053: just under the opening's new top, in it)
 const ROD_R = 0.011, ROD_Y = STORE_OPEN_TOP - 0.003 - ROD_R, NOREN_TOP = ROD_Y
