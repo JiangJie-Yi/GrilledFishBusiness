@@ -183,7 +183,9 @@ function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: 
       }
       const shut = face === 'happy' || face === 'proud' || face === 'chew' || face === 'chew2' || face === 'laugh'
       const arcs = (w: number, k = 1) => stroke(w, () => { g.moveTo(-rx * 1.2 * k, 0.35 * ry); g.quadraticCurveTo(0, -1.0 * ry, rx * 1.2 * k, 0.35 * ry) })
-      const blinkLine = (k = 1) => stroke(2.2, () => { g.moveTo(-rx * 1.1 * k, 0.5); g.quadraticCurveTo(0, 0.35 * ry, rx * 1.1 * k, 0.5) })
+      // (item 1110, the owner's 「很像睜眼睡」: the owner's a curve well down (sag), his eyes plainly shut asleep; the line as shallow as it was,
+      // under his glasses, read as eyes narrowed and open)
+      const blinkLine = (k = 1, sag = 0.35) => stroke(2.2, () => { g.moveTo(-rx * 1.1 * k, 0.5); g.quadraticCurveTo(0, sag * ry, rx * 1.1 * k, 0.5) })
       const squeeze = () => stroke(2.4, () => { g.moveTo(sd * 1.1 * rx, -0.6 * ry); g.lineTo(-sd * 0.8 * rx, 0); g.lineTo(sd * 1.1 * rx, 0.6 * ry) })
       if (look.eye === 'almond' || look.eye === 'round') {
         // ---- (item 466) an eye with its white: the white's outline (an almond's soft corners, level, its outer a hair lower (item 486, the
@@ -218,7 +220,7 @@ function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: 
         const flat = face === 'focused' || face === 'mad'
         const lidPath = () => { g.moveTo(X(-W * 1.02), yIn); g.quadraticCurveTo(0, flat ? (yIn + yOut) / 2 - 0.05 * H : 2 * yMid - (yIn + yOut) / 2, X(W * 1.02), yOut) }
         if (shut) arcs(face === 'laugh' ? 3 : 2.6, W / (rx * 1.2))
-        else if (face === 'blink') blinkLine(W / (rx * 1.1))
+        else if (face === 'blink') blinkLine(W / (rx * 1.1), kind === 'boss' ? 1.05 : 0.35)
         else if (face === 'drink') squeeze()
         else {
           g.save()

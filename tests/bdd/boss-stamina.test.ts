@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { FUTON_AT, FUTON_REST, LAY_TOTAL, RISE_TOTAL, WAKE_AT, bossRest, bossTire, bossWorn, layBeat, riseBeat, sleepsDown, wakesUp } from '@/game/staff/bossStamina'
+import { FUTON_AT, FUTON_REST, LAY_S, LAY_TOTAL, RISE_S, RISE_TOTAL, WAKE_AT, bossRest, bossTire, bossWorn, layBeat, riseBeat, sleepsDown, wakesUp } from '@/game/staff/bossStamina'
 import { restPerHour } from '@/data/staff'
 
 feature('老闆的體力：營業時會累、休息會回來，累了在一樓打地舖睡', () => {
@@ -38,16 +38,17 @@ feature('老闆的體力：營業時會累、休息會回來，累了在一樓�
   scenario('打地舖的順序：攤開墊被、放枕頭、躺下、蓋被，然後睡著', ({ then, and }) => {
     then('一開始在攤墊被', () => { expect(layBeat(0.2).phase).toBe('unroll') })
     and('依序放枕頭、躺下、蓋被', () => {
-      expect(layBeat(1.6).phase).toBe('pillow')
-      expect(layBeat(2.2).phase).toBe('lie')
-      expect(layBeat(3.2).phase).toBe('cover')
+      // (each a little into its own time, by LAY_S: items 1110, 1111 made lying down a breath longer)
+      expect(layBeat(LAY_S.unroll + 0.2).phase).toBe('pillow')
+      expect(layBeat(LAY_S.unroll + LAY_S.pillow + 0.2).phase).toBe('lie')
+      expect(layBeat(LAY_S.unroll + LAY_S.pillow + LAY_S.lie + 0.2).phase).toBe('cover')
     })
     and('都做完就睡著', () => { expect(layBeat(LAY_TOTAL + 0.01)).toEqual({ phase: 'asleep', k: 1 }) })
   })
 
   scenario('起床的順序：坐起來、站起來、把被子折好收走', ({ then, and }) => {
     then('先坐起來', () => { expect(riseBeat(0.3).phase).toBe('sit') })
-    and('再站起來、折被子', () => { expect(riseBeat(1.2).phase).toBe('stand'); expect(riseBeat(2.0).phase).toBe('fold') })
+    and('再站起來、折被子', () => { expect(riseBeat(RISE_S.sit + 0.3).phase).toBe('stand'); expect(riseBeat(RISE_S.sit + RISE_S.stand + 0.1).phase).toBe('fold') })
     and('收完就好了', () => { expect(riseBeat(RISE_TOTAL + 0.01).phase).toBe('done') })
   })
 
