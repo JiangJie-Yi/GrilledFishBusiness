@@ -1,4 +1,4 @@
-import { memo, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
@@ -9,8 +9,7 @@ import { getEdit } from '@/shops/grill/edit'
 import { WARM_TUB_HOLDS, keptWarm } from '@/game/guests/takeout'
 import { nameOver, TAKEOUT } from '@/shops/grill/bar'
 import { tick } from '@/scene/kit/speed'
-import { FOLK_FIT } from './decorTex'
-import { useRiderBag, useOwnLooks } from './looks'
+import { useRiderBag, useOwnLooks, fading } from './looks'
 
 /** the waiting bench (blender/bench.py): two cedar planks on six dark legs, its seat a stool's height, long enough for four */
 const BENCH_URL = import.meta.env.BASE_URL + 'models/bench.glb'
@@ -217,18 +216,56 @@ export const WarmTub = memo(function WarmTub() {
   )
 })
 /** seconds: the cashier turning round to the stand (and back), taking the bag up, holding it out over the till to the customer */
-export const STAND_TURN = 0.7, STAND_LIFT = 0.4, STAND_GIVE = 0.5
-/** (in the figure's hand: its fade reaches these, as it does everything it holds) */
-export function TakeoutBag() {
-  const m = useOwnLooks()
-  return (
-    <group position-y={-0.1}>
-      <mesh position-y={-0.02} material={m.bag}><boxGeometry args={[0.13, 0.12, 0.07]} /></mesh>
-      <mesh position-y={0.045} rotation-x={Math.PI / 2} material={m.bag}><torusGeometry args={[0.03, 0.006, 4, 10, Math.PI]} /></mesh>
-      <mesh position={[0, -0.02, 0.036]} material={m.seal}><boxGeometry args={[0.02, 0.12, 0.002]} /></mesh>
-    </group>
-  )
+// (item 1134: held out a little longer, the customer's hand coming out to meet it and the bag going into it)
+export const STAND_TURN = 0.7, STAND_LIFT = 0.4, STAND_GIVE = 0.7
+/** (item 1134) how far down the bag hangs from the fist round its handles (blender/takeout.py: their tops 0.06 over its 0.15, the fold 0.012
+ * proud, less the fist's grip): the bag's own units; and how it hangs turned from their facing (its broad sides to their side, as a bag's
+ * carried) */
+export const BAG_GRIP = 0.205, HELD_BAG_TURN = Math.PI / 2
+const HB_Q = new THREE.Quaternion(), HB_P = new THREE.Quaternion(), HB_V = new THREE.Vector3(), HB_UP = new THREE.Vector3(0, 1, 0)
+/** (item 1134) the turn in the world a bag hangs at from the group it's held in (FolkFigure's `held`, in the right hand): plumb, about the up
+ * only, at their facing and HELD_BAG_TURN */
+export function heldBagTurn(held: THREE.Object3D, out: THREE.Quaternion) {
+  held.getWorldQuaternion(HB_P)
+  HB_V.set(0, 0, 1).applyQuaternion(HB_P)
+  return out.setFromAxisAngle(HB_UP, Math.atan2(HB_V.x, HB_V.z) + HELD_BAG_TURN)
 }
+/**
+ * (item 1134) the bag in a takeaway customer's hand going out: the very bag the cashier hands over (a copy of the stand's kraft bag, `scale`
+ * making it the same size in the world: it was a smaller brown box, and the cashier's bag turned into it as it reached them), hung from its
+ * handles in their fist, plumb (it tipped with the hand, a fifth of the way over as it's carried, half over as they reach); its paints its
+ * own copies, to fade with them (FolkFigure's fade reaches all they hold), its ink the stand's
+ */
+export const HeldKraftBag = memo(function HeldKraftBag({ scale }: { scale: number }) {
+  const gltf = useGLTF(TAKEOUT_URL) as unknown as { scene: THREE.Group }
+  const made = useMemo(() => {
+    let base = BAGS.get(gltf.scene)
+    if (!base) { base = takeoutPart(gltf.scene, 'KraftBag'); BAGS.set(gltf.scene, base) }
+    const r = base.clone(true)
+    const own = new Map<THREE.Material, THREE.MeshToonMaterial>()
+    r.traverse((o) => {
+      const m = o as THREE.Mesh
+      if (!m.isMesh) return
+      const src = m.material as THREE.MeshToonMaterial
+      if (src.type !== 'MeshToonMaterial') return
+      let t = own.get(src)
+      if (!t) { t = fading('#ffffff'); t.color.copy(src.color); t.map = src.map; t.name = src.name; own.set(src, t) }
+      m.material = t
+    })
+    return { r, own: [...own.values()] }
+  }, [gltf])
+  useEffect(() => () => { for (const m of made.own) m.dispose() }, [made])
+  const hang = useRef<THREE.Group>(null)
+  useFrame(() => {
+    const g = hang.current, p = g?.parent
+    if (!g || !p) return
+    // (plumb: the turn it hangs at in the world, taken into its group's)
+    heldBagTurn(p, HB_Q)
+    p.getWorldQuaternion(HB_P)
+    g.quaternion.copy(HB_P.invert().multiply(HB_Q))
+  })
+  return <group ref={hang} name="held-bag"><group scale={scale}><group position-y={-BAG_GRIP}><primitive object={made.r} /></group></group></group>
+})
 /**
  * (item 1061, the owner's 「模型爆掉」 over a red box standing at the shop's lattice door at night, its rider gone in: the box as made
  * (blender/deliverybag.py, 0.46 by 0.44 by 0.30 of the figure, 0.76 m wide on a rider) hung 0.42 behind them, a hand's breadth off their
@@ -238,19 +275,30 @@ export function TakeoutBag() {
  * turned there, their right to the door, and it was 4 cm from its line, half out again)
  */
 const BOX_K = 0.68, BOX_BACK = new THREE.Vector3(0, 0.42, -0.24)
-/** (beside the figure, not in it: faded here with them) */
+/**
+ * (item 1134) a rider's helmet and their delivery box, worn (FolkFigure's `hat` and `pack`: put on their head's part and their body's, so
+ * they turn, nod, breathe and sway with them; drawn beside the figure, the head turned inside a helmet that stood still, the body breathed
+ * under a box that didn't). Both in the figure's frame as it stands at rest (blender/folk.py's measure: the head a ball of 0.27 about 0.8 up,
+ * the body 0.26 round at its widest); each its own paints, faded with them
+ */
 // (item 374: drawn again only as its own props change: it was with every redraw of the bar, 6.8 times a second with riders in)
-export const RiderGear = memo(function RiderGear({ id, size, fade }: { id: number; size: number; fade: () => number }) {
-  // (blender/folk.py's measure: the head a ball of 0.27 about 0.8 up, the body 0.26 round at its widest; all as the figure's scaled)
-  const k = FOLK_FIT * size
+export const RiderHelmet = memo(function RiderHelmet({ fade }: { fade: () => number }) {
   const m = useOwnLooks()
-  const bag = useRiderBag(id, m.strap)
-  useFrame(() => { const f = fade(); for (const x of Object.values(m)) x.opacity = f; if (bag.mat) bag.mat.opacity = f })
+  useFrame(() => { const f = fade(); m.helmet.opacity = f; m.band.opacity = f })
   return (
-    <group scale={k}>
+    <group>
       {/* (the helmet over the crown of the head, clear of the hair, down to the brow; a band round its rim) */}
       <mesh position-y={0.8} material={m.helmet}><sphereGeometry args={[0.34, 16, 6, 0, Math.PI * 2, 0, Math.PI * 0.4]} /></mesh>
       <mesh position-y={0.8 + 0.34 * Math.cos(Math.PI * 0.4) - 0.01} material={m.band}><cylinderGeometry args={[0.326, 0.328, 0.035, 16, 1, true]} /></mesh>
+    </group>
+  )
+})
+export const RiderPack = memo(function RiderPack({ id, fade }: { id: number; fade: () => number }) {
+  const m = useOwnLooks()
+  const bag = useRiderBag(id, m.strap)
+  useFrame(() => { const f = fade(); m.strap.opacity = f; if (bag.mat) bag.mat.opacity = f })
+  return (
+    <group>
       {/* (the insulated box of a delivery on their back, worn as a backpack (the owner's, 2026-11-12: a strange brown bag floating behind
           them): its two straps over the shoulders and down the chest; the box itself the platform's, its mark facing away behind them
           (useRiderBag)) */}

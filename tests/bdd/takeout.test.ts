@@ -3,6 +3,7 @@ import { feature, scenario } from './bdd'
 import { lastCall, seatsOpen } from '@/game/world/hours'
 import { canRide, kindOf, RIDER_KINDS } from '@/data/guests'
 import { fitsBeforeClose, LAST_CALL_GAP, PACK_MIN, TAKEOUT_GAP, TAKEOUT_MAX, takeoutGap, takeoutSize } from '@/game/guests/takeout'
+import { LINES } from '@/data/lines'
 
 const at = (h: number, m = 0) => h * 60 + m
 
@@ -44,5 +45,39 @@ feature('最後半小時的外帶只接打烊前做得完的（第 329 項）', 
   scenario('最後幾分鐘什麼都不接', ({ given, then }) => {
     given('離打烊不到包裝與交給客人的時間', (w) => { w.left = PACK_MIN - 1 })
     then('連味噌湯（不用烤）都不接', (w) => { expect(fitsBeforeClose([0], w.left)).toBe(false) })
+  })
+})
+
+// (item 1134, the owner's 「外送員也是」: a rider handed their bag said the diners' 「吃得好飽，謝謝老闆！」, and nobody said a word coming in)
+feature('外帶客人與外送員在收銀台說的話（第 1134 項）', () => {
+  const langs = ['zh', 'ja', 'en'] as const
+  scenario('進門先打招呼，外送員說是來取外送的', ({ then, and }) => {
+    then('外送員的招呼講明是外送取餐', () => {
+      for (let id = 0; id < 6; id++) {
+        expect(LINES.zh.takeoutHi(id, true)).toMatch(/外送/)
+        expect(LINES.ja.takeoutHi(id, true)).toMatch(/デリバリー|配達|お届け/)
+        expect(LINES.en.takeoutHi(id, true).toLowerCase()).toMatch(/deliver|pickup/)
+      }
+    })
+    and('外帶客人的招呼講明是來拿外帶', () => {
+      for (let id = 0; id < 6; id++) {
+        expect(LINES.zh.takeoutHi(id, false)).toMatch(/外帶/)
+        expect(LINES.ja.takeoutHi(id, false)).toMatch(/持ち帰り/)
+        expect(LINES.en.takeoutHi(id, false).toLowerCase()).toMatch(/takeaway/)
+      }
+    })
+    and('收銀員回一句請稍等', () => { for (const l of langs) for (const r of [true, false]) expect(LINES[l].takeoutHiBack(r).length).toBeGreaterThan(3) })
+  })
+  scenario('拿到袋子道謝，不說吃飽了（還沒吃）', ({ then, but }) => {
+    then('外帶客人與外送員的道謝都沒有「吃飽、多謝款待」', () => {
+      for (let id = 0; id < 6; id++) for (const r of [true, false]) {
+        expect(LINES.zh.takeoutThanks(id, r)).not.toMatch(/吃得好飽|招待|很好吃/)
+        expect(LINES.ja.takeoutThanks(id, r)).not.toMatch(/ごちそうさま|お腹いっぱい|おいしかった/)
+        expect(LINES.en.takeoutThanks(id, r).toLowerCase()).not.toMatch(/so full|gochisousama|that was great/)
+      }
+    })
+    but('內用客人結帳時的道謝照舊（會說吃飽了）', () => {
+      expect([0, 1, 2, 3].map((k) => LINES.zh.payThanks(0, k)).some((x) => /吃得好飽|招待/.test(x))).toBe(true)
+    })
   })
 })

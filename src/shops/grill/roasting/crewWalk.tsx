@@ -12,6 +12,8 @@ import { fromTray, takeRice } from '@/game/kitchen/rice'
 import type { Role } from '@/data/staff'
 import { FRIDGE_KICK } from '@/shops/grill/decor/Decor'
 import { TAKEOUT_STAND } from '@/shops/grill/bar'
+/** (item 1134) how far the cashier leans out over the till as she holds a takeaway's bag out to its customer (radians) */
+const GIVE_LEAN = 0.2
 import { SHOP, clockIn, comeInNow, idleTick, paceOfStaff } from '@/game/world/shopState'
 import { aisleCornerOf, aisleOf, FIGURES, STAFF_DOOR_HOLD, CUBBY_KICK, KITCHEN_ROUTE, PLATER_OUT, HELPER_OUT, FETCHER, RICE, genkanY, ONIGIRI_TRAY, staffWayOut, doorOutOf, alongPath, pathLength, KITCHEN_FOLK, BAR_GATES, gateOf, GRILL_COUNTERS, GRILL_SCALE } from '@/shops/grill/bar'
 import { CHEF_SCALE, fromBar, toBar, floorAt } from './kitchen'
@@ -268,6 +270,9 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, childre
             TAKEOUT_STAND.cashierAt = performance.now()
             o.rotation.y += TAKEOUT_STAND.turn * Math.PI * 0.8
             o.userData.carry = TAKEOUT_STAND.carry
+            // (item 1134: leaning out over the till with the bag as it's held out to its customer, and back, eased)
+            const lean = (o.userData.lean as number | undefined) ?? 0
+            o.userData.lean = lean + (Math.sin((Math.PI / 2) * TAKEOUT_STAND.give) * GIVE_LEAN - lean) * Math.min(1, tick(dt) * 8)
           }
           return
         }

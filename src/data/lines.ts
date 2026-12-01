@@ -69,6 +69,11 @@ const ZH = {
   // (takeout, the owner's: someone at the till for a takeaway, a delivery rider for an order; the last half hour, only these)
   takeoutOrder: (items: string[], rider: boolean) => rider ? `外送單進來了：${tallyNames(items).join('、')}，外送員在收銀台等！` : `外帶一份：${tallyNames(items).join('、')}，客人在收銀台等！`,
   takeoutHand: (rider: boolean): string => rider ? '外送的餐好了，路上小心！' : '久等了！您的外帶，請慢用～',
+  // (item 1134: the takeaway's customer, or the rider, as they come up to the till, and the cashier's answer; their thanks with the bag in hand
+  // (they said they'd eaten well, the diners' word as they pay))
+  takeoutHi: (id: number, rider: boolean): string => rider ? pick(id, ['您好，外送取餐！', '外送員取餐，麻煩了！', '我來取外送～']) : pick(id, ['您好，我來拿外帶～', '外帶的，麻煩了！', '剛剛點的外帶，我來拿～']),
+  takeoutHiBack: (rider: boolean): string => rider ? '好的，馬上幫您拿，稍等一下！' : '好的，請稍等一下喔～',
+  takeoutThanks: (id: number, rider: boolean): string => rider ? pick(id, ['收到，馬上送過去！', '謝啦，我出發了！', '謝謝，先走囉！']) : pick(id, ['謝謝！回家慢慢吃～', '好香喔，謝謝老闆！', '謝謝，下次來店裡吃！']),
   lastCall: '最後點餐囉！接下來只收外帶。' as string,
   // (item 377: each part of the night's crowd as it comes, in the day's log)
   crowd: {
@@ -195,6 +200,9 @@ const JA: typeof ZH = {
   noSide: (kind: 'rice' | 'soup') => kind === 'rice' ? 'お客さんがご飯を頼みたかったのに、米がない！在庫で米を注文して。' : 'お客さんが味噌汁を頼みたかったのに、切れてる！在庫で味噌汁を注文して。',
   takeoutOrder: (items: string[], rider: boolean) => rider ? `デリバリー注文：${tallyNames(items).join('、')}、配達員さんがレジで待ってます！` : `お持ち帰り：${tallyNames(items).join('、')}、お客さんがレジでお待ちです！`,
   takeoutHand: (rider: boolean) => rider ? 'お待たせしました、配達お気をつけて！' : 'お待たせしました！お持ち帰りです、どうぞ～',
+  takeoutHi: (id: number, rider: boolean) => rider ? pick(id, ['こんばんは、デリバリーの受け取りです！', '配達の受け取りに来ました！', 'お届けの品、受け取りに来ました～']) : pick(id, ['こんばんは、持ち帰りを取りに来ました～', 'お持ち帰りの者です、お願いします！', 'さっき頼んだ持ち帰りです～']),
+  takeoutHiBack: (rider: boolean) => rider ? 'はい、すぐお持ちします、少々お待ちください！' : 'はい、少々お待ちくださいね～',
+  takeoutThanks: (id: number, rider: boolean) => rider ? pick(id, ['受け取りました、すぐお届けします！', 'どうも、行ってきます！', 'ありがとうございます、失礼します！']) : pick(id, ['ありがとう！家でゆっくり食べます～', 'いい匂い！ありがとうございます！', 'どうも、今度はお店で食べますね！']),
   lastCall: 'ラストオーダーです！この後はお持ち帰りのみです。' as string,
   crowd: {
     afterSchool: '放課後。学生、子ども連れのお母さん、早めの夕食のお年寄りが来はじめた。',
@@ -315,6 +323,9 @@ const EN: typeof ZH = {
   noSide: (kind: 'rice' | 'soup') => kind === 'rice' ? "A customer wanted a bowl of rice, but we're out of rice! Order some in from the stock." : "A customer wanted miso soup, but we're out! Order some in from the stock.",
   takeoutOrder: (items: string[], rider: boolean) => rider ? `Delivery order: ${tallyNames(items, ' ×').join(', ')}. The rider's waiting at the till!` : `Takeaway: ${tallyNames(items, ' ×').join(', ')}. They're waiting at the till!`,
   takeoutHand: (rider: boolean) => rider ? 'Here you go. Ride safe!' : 'Thanks for waiting! Your takeaway, enjoy~',
+  takeoutHi: (id: number, rider: boolean) => rider ? pick(id, ['Hi, delivery pickup!', 'Here to pick up a delivery!', 'Pickup for a delivery, please~']) : pick(id, ['Hi, I am here for my takeaway~', 'Takeaway pickup, please!', 'Here for the takeaway I ordered~']),
+  takeoutHiBack: (rider: boolean) => rider ? 'Sure, it will be right out, one moment!' : 'Sure, just a moment~',
+  takeoutThanks: (id: number, rider: boolean) => rider ? pick(id, ['Got it, delivering now!', 'Thanks, off I go!', 'Cheers, see you!']) : pick(id, ['Thanks! I will enjoy it at home~', 'Smells great, thank you!', 'Thanks, I will eat in next time!']),
   lastCall: 'Last orders! Takeaway only from now.' as string,
   crowd: {
     afterSchool: "School's out: students, mothers with their children and the old folk at their early supper are coming in.",

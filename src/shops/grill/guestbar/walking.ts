@@ -33,3 +33,5 @@ export const BOSS_KEY = -98
 export const BOSS_AT = new THREE.Vector3()
 /** those waiting on the genkan's bench, among those stepping aside for each other: keyed apart from the customers (SITTER_KEY less their id) */
 export const SITTER_KEY = -1000
+/** (item 1134) the takeaways and riders in the genkan among them: keyed apart from everyone else's (half way between whole numbers) */
+export const visitorKey = (id: number) => -id - 0.5

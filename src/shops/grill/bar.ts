@@ -1178,7 +1178,8 @@ export const RIDERS = keep(import.meta.hot, 'RIDERS', new Set<number>())
  * whose, how far on in seconds; `turn`, how far they're turned round to it, 0..1; `carry`, their hands out holding it); with no one at the till
  * the server takes it out to the customer as before. `cashierAt`: the moment the cashier was last seen sat at the till (Roasting).
  */
-export const TAKEOUT_STAND = keep(import.meta.hot, 'TAKEOUT_STAND', { bags: [] as number[], handing: null as { id: number; t: number } | null, turn: 0, carry: false, cashierAt: -1e9 })
+// (item 1134: `give`, how far the cashier's holding the bag out over the till to its customer (0 to 1), for their lean and the customer's hand)
+export const TAKEOUT_STAND = keep(import.meta.hot, 'TAKEOUT_STAND', { bags: [] as number[], handing: null as { id: number; t: number; g?: number } | null, turn: 0, carry: false, give: 0, cashierAt: -1e9 })
 export const cashierIn = () => performance.now() - TAKEOUT_STAND.cashierAt < 800
 /** where the stand is, in the bar's frame: right behind the cashier's chair, its front to it */
 export const STAND_AT = { x: 1.72, z: -2.14, yaw: Math.atan2(-0.59, -0.81) }
