@@ -21,20 +21,29 @@ export const CHEF_SCALE = 1.05 * 0.8 * GRILL_SCALE * 0.98
 // (the back's split round the third cook's bay at the far end (SOUS_NOTCH): before it, across its back wall, and either side of it, each face
 // on the bay set back under the top as the table's outer faces are)
 const [SN0, SN1] = SOUS_NOTCH.lay, SNA = SOUS_NOTCH.along[0]
+// (item 1091: each wall of a recess one box's face, from corner to corner; where two boxes meet they still run 1 cm into each other, but
+// only where that's hidden: in the bay's back wall's box (its sides 7 cm past the cuts, 1 cm past the side walls' faces) and the side boxes
+// (back 8 cm past its cut, 1 cm past the back wall's face), the boxes beside its back wall stopping 1 cm short of that face. They ran on
+// past the cuts into the bay instead (the back's two boxes 1 cm past them, the side walls' 6 cm short of them), a square pillar some 7 cm
+// a side in each of its inner corners, the third cook's step's two back corners 5 cm into them, the owner's slot lights there (item 123,
+// in the side walls 3 mm off the back wall) all inside them. And the boxes either side of the owner's notch from 1 cm behind its back
+// wall's face (7 cm behind the cut): from 1 cm behind the cut, the wall 6 cm behind it (item 1090), there was a slot 5 cm wide the whole
+// body's height behind each of its inner corners, one on through the table's low end, the other 47 cm in; the front's boxes either side of
+// the notch meeting them where they end (they ran 2 cm into them, the notch's side walls' two faces in the one plane there))
 export const COOK_TABLE_PARTS: [number, number, number, number, [number, number, number, number]][] = [
-  [COOK_TABLE.lay[0], SN0, COOK_TABLE.along[0], SNA, [0.06, -0.01, 0.06, -0.01]],
-  [SN0, SN1, COOK_TABLE.along[0], SNA, [-0.01, -0.01, 0.06, 0.06]],
+  [COOK_TABLE.lay[0], SN0, COOK_TABLE.along[0], SNA, [0.06, -0.01, 0.06, 0.07]],
+  [SN0, SN1, COOK_TABLE.along[0], SNA, [-0.07, -0.07, 0.06, 0.06]],
   // (item 1090: the notch's back wall (0.795) nearer the fire than the cubbies' (0.95): the body behind both up to the notch's wall all along,
   // then on to the cubbies' back either side of it; nothing left behind the notch)
-  [SN1, COOK_NOTCH.lay[0], COOK_TABLE.along[0], SNA, [-0.01, 0.06, 0.06, -0.01]],
-  [COOK_NOTCH.lay[0], CUBBY.lay[0], COOK_TABLE.along[0], COOK_NOTCH.along[0], [-0.01, -0.01, 0.06, 0.06]],
-  [COOK_NOTCH.lay[0], CUBBY.lay[0], COOK_NOTCH.along[1], SNA, [-0.01, -0.01, 0.06, -0.01]],
-  [COOK_TABLE.lay[0], SN0, SNA, COOK_TABLE.along[1], [0.06, 0.06, -0.01, 0.06]],
-  [SN1, CUBBY.lay[0], SNA, COOK_TABLE.along[1], [0.06, -0.01, -0.01, 0.06]],
+  [SN1, COOK_NOTCH.lay[0], COOK_TABLE.along[0], SNA, [-0.01, 0.06, 0.06, 0.07]],
+  [COOK_NOTCH.lay[0], CUBBY.lay[0], COOK_TABLE.along[0], COOK_NOTCH.along[0], [-0.07, -0.01, 0.06, 0.06]],
+  [COOK_NOTCH.lay[0], CUBBY.lay[0], COOK_NOTCH.along[1], SNA, [-0.07, -0.01, 0.06, -0.01]],
+  [COOK_TABLE.lay[0], SN0, SNA, COOK_TABLE.along[1], [0.06, 0.06, -0.08, 0.06]],
+  [SN1, CUBBY.lay[0], SNA, COOK_TABLE.along[1], [0.06, -0.01, -0.08, 0.06]],
   [CUBBY.lay[0], COOK_TABLE.lay[1], COOK_TABLE.along[0], CUBBY2.along[0], [-0.01, 0.06, 0.06, -0.01]],
-  [CUBBY.lay[0], COOK_TABLE.lay[1], CUBBY2.along[1], COOK_NOTCH.along[0], [-0.01, 0.06, -0.01, 0.06]],
+  [CUBBY.lay[0], COOK_TABLE.lay[1], CUBBY2.along[1], COOK_NOTCH.along[0], [0.01, 0.06, -0.01, 0.06]],
   [CUBBY.lay[0], COOK_TABLE.lay[1], CUBBY.along[1], COOK_TABLE.along[1], [-0.01, 0.06, -0.01, 0.06]],
-  [CUBBY.lay[0], COOK_TABLE.lay[1], COOK_NOTCH.along[1], CUBBY.along[0], [-0.01, 0.06, 0.06, -0.01]],
+  [CUBBY.lay[0], COOK_TABLE.lay[1], COOK_NOTCH.along[1], CUBBY.along[0], [0.01, 0.06, 0.06, -0.01]],
 ]
 export type CrewMember = { id: string; role: Role; look: Look }
 /** the shop's own second cook, at the board while the shop's open when none's been hired (the kitchen cooks by itself: someone has to
