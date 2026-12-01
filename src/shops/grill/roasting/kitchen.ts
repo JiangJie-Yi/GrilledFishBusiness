@@ -29,20 +29,23 @@ const [SN0, SN1] = SOUS_NOTCH.lay, SNA = SOUS_NOTCH.along[0]
 // in the side walls 3 mm off the back wall) all inside them. And the boxes either side of the owner's notch from 1 cm behind its back
 // wall's face (7 cm behind the cut): from 1 cm behind the cut, the wall 6 cm behind it (item 1090), there was a slot 5 cm wide the whole
 // body's height behind each of its inner corners, one on through the table's low end, the other 47 cm in; the front's boxes either side of
-// the notch meeting them where they end (they ran 2 cm into them, the notch's side walls' two faces in the one plane there))
+// the notch meeting them where they end (they ran 2 cm into them, the notch's side walls' two faces in the one plane there). Where the boxes
+// meet on the table's outer faces (its back, its two ends) they meet where they end too: one box runs on past another only inside the body,
+// so no two boxes' faces lie in one plane anywhere they're seen (they did on its back and its far end, a strip of each's marble 1 to 2 cm
+// wide, and on its low end, 8 cm))
 export const COOK_TABLE_PARTS: [number, number, number, number, [number, number, number, number]][] = [
-  [COOK_TABLE.lay[0], SN0, COOK_TABLE.along[0], SNA, [0.06, -0.01, 0.06, 0.07]],
+  [COOK_TABLE.lay[0], SN0, COOK_TABLE.along[0], SNA, [0.06, 0.07, 0.06, 0.07]],
   [SN0, SN1, COOK_TABLE.along[0], SNA, [-0.07, -0.07, 0.06, 0.06]],
   // (item 1090: the notch's back wall (0.795) nearer the fire than the cubbies' (0.95): the body behind both up to the notch's wall all along,
   // then on to the cubbies' back either side of it; nothing left behind the notch)
-  [SN1, COOK_NOTCH.lay[0], COOK_TABLE.along[0], SNA, [-0.01, 0.06, 0.06, 0.07]],
-  [COOK_NOTCH.lay[0], CUBBY.lay[0], COOK_TABLE.along[0], COOK_NOTCH.along[0], [-0.07, -0.01, 0.06, 0.06]],
-  [COOK_NOTCH.lay[0], CUBBY.lay[0], COOK_NOTCH.along[1], SNA, [-0.07, -0.01, 0.06, -0.01]],
-  [COOK_TABLE.lay[0], SN0, SNA, COOK_TABLE.along[1], [0.06, 0.06, -0.08, 0.06]],
+  [SN1, COOK_NOTCH.lay[0], COOK_TABLE.along[0], SNA, [0.07, 0.06, 0.06, 0.07]],
+  [COOK_NOTCH.lay[0], CUBBY.lay[0], COOK_TABLE.along[0], COOK_NOTCH.along[0], [-0.06, -0.01, 0.06, 0.06]],
+  [COOK_NOTCH.lay[0], CUBBY.lay[0], COOK_NOTCH.along[1], SNA, [-0.06, -0.01, 0.06, -0.01]],
+  [COOK_TABLE.lay[0], SN0, SNA, COOK_TABLE.along[1], [0.06, 0.06, -0.07, 0.06]],
   [SN1, CUBBY.lay[0], SNA, COOK_TABLE.along[1], [0.06, -0.01, -0.08, 0.06]],
-  [CUBBY.lay[0], COOK_TABLE.lay[1], COOK_TABLE.along[0], CUBBY2.along[0], [-0.01, 0.06, 0.06, -0.01]],
+  [CUBBY.lay[0], COOK_TABLE.lay[1], COOK_TABLE.along[0], CUBBY2.along[0], [0.01, 0.06, 0.06, -0.01]],
   [CUBBY.lay[0], COOK_TABLE.lay[1], CUBBY2.along[1], COOK_NOTCH.along[0], [0.01, 0.06, -0.01, 0.06]],
-  [CUBBY.lay[0], COOK_TABLE.lay[1], CUBBY.along[1], COOK_TABLE.along[1], [-0.01, 0.06, -0.01, 0.06]],
+  [CUBBY.lay[0], COOK_TABLE.lay[1], CUBBY.along[1], COOK_TABLE.along[1], [0.01, 0.06, -0.01, 0.06]],
   [CUBBY.lay[0], COOK_TABLE.lay[1], COOK_NOTCH.along[1], CUBBY.along[0], [0.01, 0.06, 0.06, -0.01]],
 ]
 export type CrewMember = { id: string; role: Role; look: Look }
