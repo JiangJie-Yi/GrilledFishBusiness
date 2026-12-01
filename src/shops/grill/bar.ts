@@ -970,7 +970,9 @@ export function kitchenGatesOf(cs: Counter[]) {
 }
 
 /** the till: how far past the first counter's middle it stands (it butts on to the counter's end), and its size */
-export const TILL = { along: 0.75, W: 1.2, D: 0.82, rise: 0.22,
+// (item 1131: `rise` 0.03, its top 0.50 (0.96 m against the people, a till's 0.9 to 1.0); 0.22 it was, at their chests (1.33 m): item 1085
+// lowered the bar and it wasn't lowered with it. blender/tillcounter.py's TOP and TillCounter's TILL_TOP with it; register's chairs follow)
+export const TILL = { along: 0.75, W: 1.2, D: 0.82, rise: 0.03,
   /** how far back from the first counter's line (toward the kitchen) its middle stands */
   lay: 0.3 }
 
@@ -1189,6 +1191,9 @@ export const RIDERS = keep(import.meta.hot, 'RIDERS', new Set<number>())
 // (item 1134: `give`, how far the cashier's holding the bag out over the till to its customer (0 to 1), for their lean and the customer's hand)
 export const TAKEOUT_STAND = keep(import.meta.hot, 'TAKEOUT_STAND', { bags: [] as number[], handing: null as { id: number; t: number; g?: number } | null, turn: 0, carry: false, give: 0, cashierAt: -1e9 })
 export const cashierIn = () => performance.now() - TAKEOUT_STAND.cashierAt < 800
+/** (item 1131) where the cashier's hands hold a takeaway's bag by its handles as it's handed over the till, in the world (GuestBar3D keeps
+ * them, crewWalk puts the cashier's hands there while it's given): up over the till's partition with it */
+export const BAG_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3() }
 /** where the stand is, in the bar's frame: right behind the cashier's chair, its front to it */
 export const STAND_AT = { x: 1.72, z: -2.14, yaw: Math.atan2(-0.59, -0.81) }
 /**
