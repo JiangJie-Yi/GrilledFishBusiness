@@ -14,7 +14,20 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
  * not, flat or lit, shadowed or not, and which picture (0: none, its colour only) */
 export type SkinPiece = { geo: THREE.BufferGeometry; bone: number; inked?: boolean; flat?: boolean; shadowless?: boolean; pic?: number
   /** painted over its own colour (the face on the head itself): where its picture's clear, its colour (the skin) shows, never a hole */
-  decal?: boolean }
+  decal?: boolean
+  /** (items 1110, 1111) its vertices shared with a second part by where they are (`w`, the figure's frame: 0 all its own part's, 1 all
+   * `bone`'s), bending smoothly between the two: the owner's body at his waist, to sit up in his futon with his legs along it */
+  blend?: { bone: number; w: (x: number, y: number, z: number) => number } }
+/** each vertex's parts and their weights: its piece's at full weight, or shared with the piece's `blend` */
+function weigh(p: SkinPiece, si: Uint16Array, sw: Float32Array) {
+  const pos = p.geo.attributes.position, n = pos.count
+  for (let i = 0; i < n; i++) {
+    const w = p.blend ? Math.min(1, Math.max(0, p.blend.w(pos.getX(i), pos.getY(i), pos.getZ(i)))) : 0
+    si[i * 4] = p.bone
+    sw[i * 4] = 1 - w
+    if (w > 0) { si[i * 4 + 1] = p.blend!.bone; sw[i * 4 + 1] = w }
+  }
+}
 
 const ones = (n: number, k: number) => new THREE.Float32BufferAttribute(new Float32Array(n * k).fill(1), k)
 
@@ -46,9 +59,8 @@ export function skinShape(pieces: SkinPiece[]) {
     const g = p.geo
     const n = g.attributes.position.count
     const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), paint = new Float32Array(n * 3)
+    weigh(p, si, sw)
     for (let i = 0; i < n; i++) {
-      si[i * 4] = p.bone
-      sw[i * 4] = 1
       paint[i * 3] = p.decal ? 2 : p.flat ? 1 : 0
       paint[i * 3 + 1] = p.shadowless ? 0 : 1
       paint[i * 3 + 2] = p.pic ?? 0
@@ -76,7 +88,7 @@ export function skinInkShape(pieces: SkinPiece[]) {
   const geos = inked.map((p) => {
     const n = p.geo.attributes.position.count
     const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4)
-    for (let i = 0; i < n; i++) { si[i * 4] = p.bone; sw[i * 4] = 1 }
+    weigh(p, si, sw)
     const out = new THREE.BufferGeometry()
     out.setAttribute('position', p.geo.attributes.position)
     out.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4))

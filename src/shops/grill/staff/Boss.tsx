@@ -227,7 +227,10 @@ type BedTrip = { phase: 'off' | 'go' | 'lay' | 'sleep' | 'rise' | 'awake' | 'rel
    * frame's to do); sat up only (not to get up); sat up awake since when */
   struggle?: number; shakes?: number; shakeAt?: number; wake?: boolean; sitOnly?: boolean; awakeAt?: number
   /** (item 652) the way back being walked is from where the player put him down, not from his futon: he can be taken up again on it */
-  home?: boolean }
+  home?: boolean
+  /** (items 1110, 1111) how far his legs are out along the futon (0 under him .. 1 along it, his hips' part turned forward): sat on it, lying
+   * on it, sitting up in it; how far he's leant forward (getting up off it); his glasses off by his pillow */
+  legs?: number; lean?: number; specs?: boolean }
 /** (item 624) how far he lifts, stirring (0 lying .. 0.08: a stir under the quilt, not a sit up through it, item 631): and down over STIR_MS */
 const stirUp = (bd: BedTrip) => { const left = (bd.stir ?? 0) - performance.now(); if (left <= 0) return 0; const k = 1 - left / STIR_MS; return 0.08 * Math.sin(Math.PI * k) }
 /** scratch for carrying him (item 635): the pointer on the screen, its ray, the floor's plane, where it meets */
@@ -237,7 +240,10 @@ const FEET_IN = 0.29
 /** lain on his back, how far up off the floor his pivot (his feet's middle) comes: the mattress and his back's depth (the bar's units) */
 const LIE_LIFT = 0.07 + 0.11
 /** wanted while still laying it down: straight to folding it up (the rise's sit and stand skipped) */
-const RISE_SKIP = 0.9 + 0.7
+const RISE_SKIP = RISE_S.sit + RISE_S.stand
+/** (items 1110, 1111) sat up in his futon: how far back he leans (of lying flat, 0.38 it was, stood up about his feet), and how far up him the
+ * quilt is (of pulled up to his chin: pushed down to his lap, his legs under it) */
+const SIT_LIE = 0.1, COVER_SIT = 0.5
 /** (dev) sent to bed now, however tired */
 const TO_BED = { now: false }
 /** (dev: `__bossAway.on = false`, as it was before item 659a's second follow-up: put down away from his place (or carried, or on his way
@@ -499,7 +505,10 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __bossFx?: typeof BOSS_FX }).__bossFx = BOSS_FX
 /** the parts of him that move on their own (his bones, after his body): his hands, what they hold, his moustache (bobbing as he talks
  * and breathes); his face is a painted patch, its expression a frame of its sheet (scene/faceSheet) */
-const BOSS_BONES = ['BossHandL', 'BossHandR', 'BossTongs', 'BossFan', 'BossMoustache', 'BossHeadBone']
+const BOSS_BONES = ['BossHandL', 'BossHandR', 'BossTongs', 'BossFan', 'BossMoustache', 'BossHeadBone', 'BossGlasses', 'BossHips']
+/** (items 1110, 1111, the owner's 「起來的樣子也很像不倒翁」) where his body bends at his waist (his hips' part, BossHips), of his body's height
+ * from its foot, and over how much of it either way the bend's shared between his body and it (his round body bent smoothly, no seam) */
+const HIP_AT = 0.36, HIP_BAND = 0.09
 /** what's of his head (item 771): folded away through his own eyes; his moustache has its own bone, folded with it */
 const HEAD_FOLD = /^Boss(Head|Face|Glass|Nose|Ear|Hair|Tenugui|Knot|Sideburn|Comb|Cap|Pencil|Eye|Shine|Brow|Cheek|Mouth|Tongue)/
 /**
@@ -553,6 +562,20 @@ function styledBoss(scene: THREE.Group, fan: THREE.Object3D) {
     holder('BossMoustache', /^BossMoustache/)
     // (and his head on a bone of its own (item 771): folded away for his first person's own draw, the camera at his eyes)
     holder('BossHeadBone', HEAD_FOLD)
+    // (items 1110, 1111: his glasses on a part of their own, put away as he sleeps; and his
+    // hips: his body below its waist bent by them, to sit up in his futon with his legs along it under the quilt)
+    holder('BossGlasses', /^BossGlass/)
+    {
+      const body = r.getObjectByName('BossBody')
+      const bb = body ? new THREE.Box3().setFromObject(body).applyMatrix4(r.matrixWorld.clone().invert()) : null
+      if (bb && !bb.isEmpty()) {
+        const hips = new THREE.Group(), h = bb.max.y - bb.min.y
+        hips.name = 'BossHips'
+        hips.position.set((bb.min.x + bb.max.x) / 2, bb.min.y + HIP_AT * h, (bb.min.z + bb.max.z) / 2)
+        r.add(hips)
+        r.userData.hipBand = [hips.position.y - HIP_BAND * h, hips.position.y + HIP_BAND * h]
+      }
+    }
     // ---- his uchiwa the shop's own (item 511): the fan from its holder by the seasonings (scene/uchiwa), its size there, for the little
     // round of plain paper on a stick boss.py gave him (half that size, nothing like the one he'd taken up): that one out of his one mesh,
     // the shop's put on its node once the mesh is made (below)
@@ -588,6 +611,11 @@ function styledBoss(scene: THREE.Group, fan: THREE.Object3D) {
       pieces.push({ geo: bakeable(m.geometry, new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)), bone: boneOf(m), inked: !UNINKED.test(m.name), shadowless: HEAD.test(m.name), decal: m.name === 'BossFace' })
       m.removeFromParent()
       m.geometry.dispose()
+    }
+    // (items 1110, 1111: his body's lower part his hips', below his waist, shared with his body through HIP_BAND (smoothly))
+    const hipBone = bones.findIndex((b) => b.name === 'BossHips'), band = r.userData.hipBand as [number, number] | undefined
+    if (hipBone > 0 && band) {
+      for (const p of pieces) if (p.bone === 0) p.blend = { bone: hipBone, w: (_x, y) => { const t = Math.min(1, Math.max(0, (band[1] - y) / (band[1] - band[0]))); return t * t * (3 - 2 * t) } }
     }
     // (his hands a cartoon's, item 1060: the bones BossHandL, BossHandR)
     growParts(pieces, [1, 2], HAND_BIG)
@@ -752,7 +780,12 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     tongs: root.getObjectByName('BossTongs'),
     fan: root.getObjectByName('BossFan'),
     moustache: root.getObjectByName('BossMoustache'),
+    hips: root.getObjectByName('BossHips'),
+    glasses: root.getObjectByName('BossGlasses'),
   }), [root])
+  // (items 1110, 1111: where his hips' part turns, in his body's frame; whether his glasses are off by his pillow, and since when)
+  const hipJ = useMemo(() => { root.updateMatrix(); return parts.hips ? parts.hips.position.clone().applyMatrix4(root.matrix) : new THREE.Vector3() }, [root, parts])
+  const specsOff = useRef({ off: false, at: 0 })
   // (his moustache at rest, to bob from)
   const tache = useMemo(() => parts.moustache?.position.clone() ?? new THREE.Vector3(), [parts])
   // (item 771, the owner's 「第一人稱看的到手」: through his own eyes the camera's at his eyes (app/Scene's BOSS_EYE), and his head (with his
@@ -806,7 +839,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   const st = useRef({ last: 0, phase: 0, t: 0, x: 0, z: 0, yaw: 0, stride: 0, blinkAt: 2, blinks: 0, y: 0, vy: 0, ground: 0, probeAt: -1, probeX: 0, probeZ: 0, probeEdit: false })
   // (item 659 d: his making way for those walking near him on his way)
   const giving = useRef(newGiving())
-  const bed = useRef<BedTrip>({ phase: 'off', pts: [], len: 0, d: 0, t: 0, foot: new THREE.Vector3(), feet: new THREE.Vector3(), off: new THREE.Vector3(), head: new THREE.Vector3(), bar: 1, lie: 0 })
+  const bed = useRef<BedTrip>({ phase: 'off', pts: [], len: 0, d: 0, t: 0, foot: new THREE.Vector3(), feet: new THREE.Vector3(), off: new THREE.Vector3(), head: new THREE.Vector3(), bar: 1, lie: 0, legs: 0 })
   // (item 748, the owner's 「當老闆視角切成第一人稱時，可WASD移動，空白跳躍。」: through his own eyes (the 'boss' view), W and S walk him on and
   // back, A and D turn him, Space a jump (game/staff/bossDrive); the keys held, a jump asked for, whether he was being walked last frame)
   const keys = useRef<DriveKeys & { jump: boolean; was: boolean }>({ w: false, a: false, s: false, d: false, jump: false, was: false })
@@ -1149,7 +1182,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // (no futon down unless he's at it: laying it, in it, or up and folding it (item 561, the owner's 「老闆起身厚，棉被殘留」: he was
     // back at his fire, his own night's state begun again (drawn anew: a change of the code while he slept), and the futon, the shop's,
     // was left lying out by the staff's door)
-    if (ff.on && bd.phase !== 'lay' && bd.phase !== 'sleep' && bd.phase !== 'rise' && bd.phase !== 'awake' && bd.phase !== 'relie') { ff.on = false; ff.fold = 0; ff.cover = 0; ff.unroll = 0; ff.pillow = 0 }
+    if (ff.on && bd.phase !== 'lay' && bd.phase !== 'sleep' && bd.phase !== 'rise' && bd.phase !== 'awake' && bd.phase !== 'relie') { ff.on = false; ff.fold = 0; ff.cover = 0; ff.unroll = 0; ff.pillow = 0; bd.legs = 0; bd.lean = 0; bd.specs = false }
     // (...nor asleep in the shop's eyes (App rests him by it, the office says so) when he isn't on his way or at it)
     if (bd.phase === 'off' && BOSS_BODY.bed !== 'off') BOSS_BODY.bed = 'off'
     // ---- (item 770) an hour together at the bar after hours still to come tonight (App's UP_WITH; CompanionAtBar sits them by his fire):
@@ -1286,20 +1319,24 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         } else if (beat.phase === 'lie') {
           // (a step on to where his feet go, turned round, his back to its head; then down onto his back, onto it)
           ff.unroll = 1; ff.pillow = 1
-          const step = easeIO(Math.min(1, beat.k / 0.35)), down = easeIO(Math.max(0, (beat.k - 0.35) / 0.65))
+          const step = easeIO(Math.min(1, beat.k / 0.3)), down = Math.max(0, (beat.k - 0.3) / 0.7)
           s.x = bd.off.x + (bd.feet.x - bd.off.x) * step; s.z = bd.off.z + (bd.feet.z - bd.off.z) * step
           s.y = bd.off.y + FUTON.top * bd.bar * step
           toward(hd + Math.PI, 6)
-          bd.lie = down
+          // (items 1110, 1111: down onto his bottom first, his legs out along it, then back onto the pillow (he went over backwards about his
+          // feet, stiff); his glasses off as he goes back)
+          bd.legs = easeIO(Math.min(1, down / 0.45))
+          bd.lie = easeIO(Math.max(0, (down - 0.45) / 0.55))
+          if (bd.lie > 0.3) bd.specs = true
         } else {
-          ff.unroll = 1; ff.pillow = 1; bd.lie = 1
+          ff.unroll = 1; ff.pillow = 1; bd.lie = 1; bd.legs = 1; bd.specs = true
           ff.cover = beat.phase === 'cover' ? beat.k : 1
           if (beat.phase === 'asleep') { bd.phase = 'sleep'; BOSS_BODY.bed = 'asleep'; BOSS_BODY.since = performance.now(); setAsleep(true) }
         }
       } else if (bd.phase === 'sleep') {
         // (item 624: shaken with nothing to get up for: he lifts a little and settles again, the quilt left over him (item 631: sat up
         // half way with it slid down, he came up through it))
-        bd.lie = 1; ff.cover = 1
+        bd.lie = 1; bd.legs = 1; ff.cover = 1
         if (wakesUp(BOSS_BODY.fatigue, BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since)) { bd.phase = 'rise'; bd.t = 0; bd.sitOnly = false; BOSS_BODY.bed = 'rising'; BOSS_BODY.since = performance.now(); setAsleep(false) }
         // (item 750: shaken enough, he sits up: the quilt thrown back, up he sits (the rise's sit), and there he waits for a word)
         else if (bd.wake) {
@@ -1309,7 +1346,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       } else if (bd.phase === 'awake') {
         // (item 750: sat up, the quilt back, rubbing his eyes: asked (a click on him, the shop wanting him), up he gets and on with the rise
         // from its stand; asked nothing for AWAKE_WAIT_MS, he lies back down)
-        bd.lie = 0.38; ff.cover = 0
+        bd.lie = SIT_LIE; bd.legs = 1; ff.cover = COVER_SIT
         const nowA = performance.now(), asked = BOSS_BED.wanted || BOSS_BED.callAt > (bd.awakeAt ?? 0)
         if (asked) { bd.phase = 'rise'; bd.t = RISE_S.sit; bd.sitOnly = false }
         else if (sleepsAgain(bd.awakeAt ?? nowA, nowA, false)) {
@@ -1321,29 +1358,36 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         bd.t += dt
         const beat = relieBeat(bd.t)
         if (BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since) { bd.phase = 'rise'; bd.t = 0; bd.sitOnly = false }
-        else if (beat.phase === 'lie') { ff.cover = 0; bd.lie = 0.38 + 0.62 * easeIO(beat.k) }
-        else if (beat.phase === 'cover') { bd.lie = 1; ff.cover = easeIO(beat.k) }
-        else { bd.lie = 1; ff.cover = 1; bd.phase = 'sleep'; BOSS_BODY.bed = 'asleep'; BOSS_BODY.since = performance.now(); setAsleep(true) }
+        else if (beat.phase === 'lie') { ff.cover = COVER_SIT; bd.legs = 1; bd.lie = SIT_LIE + (1 - SIT_LIE) * easeIO(beat.k) }
+        else if (beat.phase === 'cover') { bd.lie = 1; bd.legs = 1; ff.cover = COVER_SIT + (1 - COVER_SIT) * easeIO(beat.k) }
+        else { bd.lie = 1; bd.legs = 1; ff.cover = 1; bd.phase = 'sleep'; BOSS_BODY.bed = 'asleep'; BOSS_BODY.since = performance.now(); setAsleep(true) }
       } else if (bd.phase === 'rise') {
         bd.t += dt
         const beat = riseBeat(bd.t)
         // (item 750: shaken up with nothing to get up for, he sits up and no further: there he waits)
-        if (bd.sitOnly && beat.phase !== 'sit') { bd.phase = 'awake'; bd.awakeAt = performance.now(); bd.sitOnly = false; bd.lie = 0.38; ff.cover = 0 }
+        if (bd.sitOnly && beat.phase !== 'sit') { bd.phase = 'awake'; bd.awakeAt = performance.now(); bd.sitOnly = false; bd.lie = SIT_LIE; bd.legs = 1; ff.cover = COVER_SIT }
         else if (beat.phase === 'sit') {
           // (the quilt thrown back off him first, as he lies, then up he sits (item 631, the owner's 「睡覺動畫有破綻」: he sat up as it was
           // thrown back, through it, his arms and his shirt out through its top))
-          ff.cover = 1 - easeIO(Math.min(1, beat.k / 0.45))
-          bd.lie = 1 - 0.62 * easeIO(Math.max(0, (beat.k - 0.45) / 0.55))
+          // (items 1110, 1111: the quilt pushed down to his lap, then up he sits about his middle, his legs along the futon under it)
+          ff.cover = 1 - (1 - COVER_SIT) * easeIO(Math.min(1, beat.k / 0.45))
+          bd.legs = 1
+          bd.lie = 1 - (1 - SIT_LIE) * easeIO(Math.max(0, (beat.k - 0.45) / 0.55))
         } else if (beat.phase === 'stand') {
           // (up onto his feet, a step back off it to its foot, turned to fold it)
-          ff.cover = 0
-          bd.lie = 0.38 * (1 - easeIO(beat.k))
+          // (items 1110, 1111: the quilt thrown back, leant forward, his legs drawn in under him as he comes up off it and steps off its foot,
+          // his glasses on again; turned to it once he's up)
           const k = easeIO(beat.k)
+          ff.cover = COVER_SIT * (1 - easeIO(Math.min(1, beat.k / 0.3)))
+          bd.legs = 1 - k
+          bd.lie = SIT_LIE * (1 - k)
+          bd.lean = Math.sin(Math.PI * beat.k) * 0.4
+          if (beat.k > 0.55) bd.specs = false
           s.x = bd.feet.x + (bd.off.x - bd.feet.x) * k; s.z = bd.feet.z + (bd.off.z - bd.feet.z) * k
           s.y = bd.off.y + FUTON.top * bd.bar * (1 - k)
-          toward(hd, 6)
+          toward(beat.k > 0.6 ? hd : hd + Math.PI, 6)
         } else if (beat.phase === 'fold') {
-          bd.lie = 0; ff.fold = beat.k
+          bd.lie = 0; bd.legs = 0; bd.lean = 0; bd.specs = false; ff.fold = beat.k
           s.x = bd.off.x; s.z = bd.off.z; s.y = bd.off.y
           toward(hd, 8)
         } else {
@@ -1626,6 +1670,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     const bob = moving ? Math.abs(Math.sin(step * Math.PI)) * (run ? 0.055 : 0.035) : 0
     const squash = moving ? 1 - Math.abs(Math.cos(step * Math.PI)) * 0.04 : 1 + Math.sin(T * 1.6) * 0.012
     b.position.y = bob
+    b.position.z = 0
+    if (parts.hips) parts.hips.rotation.x = 0
     // (and Overcooked's squash and stretch, as he starts to say something or his face changes (BOSS_FACE.at))
     const [jw, jh] = jelly((performance.now() - BOSS_FACE.at) / 1000)
     b.scale.set((2 - squash) * jw, squash * jh, (2 - squash) * jw)
@@ -1638,13 +1684,29 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // as he spreads it out and folds it up)
     if (bedOn) {
       const bend = bd.phase === 'lay' && bd.lie === 0 && !(ff.unroll >= 1 && ff.pillow >= 1) ? 0.5 : bd.phase === 'rise' && ff.fold > 0 && ff.fold < 1 ? 0.45 : 0
-      if (bd.lie > 0) {
+      const legs = bd.legs ?? 0
+      if (bd.lie > 0 || legs > 0) {
         // (item 624: stirring, he sits up a little and lies down again; shaken, he wobbles where he lies)
-        b.rotation.x = -bd.lie * (1 - stirUp(bd)) * Math.PI / 2
+        // (items 1110, 1111, the owner's 「起來的樣子也很像不倒翁」: his body turned back about his feet as before, his hips' part turned forward
+        // again by as much with his legs out, so it lies along the futon as he sits up; and his feet moved for his hips to stay where they lay:
+        // sat up about his middle, not stood up stiff about his feet at the futon's foot)
+        const th = bd.lie * (1 - stirUp(bd)) * Math.PI / 2 - (bd.lean ?? 0)
+        b.rotation.x = -th
+        if (parts.hips) parts.hips.rotation.x = -(Math.PI / 2 - th) * legs
+        const c = Math.cos(th), sn = Math.sin(th)
+        b.position.z = legs * (-hipJ.y - (-hipJ.y * sn + hipJ.z * c))
         b.rotation.z = performance.now() < (bd.shake ?? 0) ? Math.sin(T * 42) * 0.08 : 0
-        b.position.y = bd.lie * LIE_LIFT * bd.bar
+        b.position.y = Math.max(bd.lie, legs) * LIE_LIFT * bd.bar + legs * (hipJ.z - (hipJ.y * c + hipJ.z * sn))
         if (bd.phase === 'sleep') { const br = Math.sin(T * 1.3) * 0.02; b.scale.set(1 + br, 1, 1 + br * 1.4) }
       } else if (bend) b.rotation.x = bend
+    }
+    // (item 1110, the owner's 「很像睜眼睡」: his glasses off as he lies back (put away: set by his pillow, from over him they were two stray
+    // lines), on again as he gets up off it, popped in)
+    const sg = parts.glasses
+    if (sg) {
+      const off = bedOn && !!bd.specs, so = specsOff.current
+      if (off !== so.off) { so.off = off; so.at = performance.now() }
+      sg.scale.setScalar(off ? 0 : Math.min(1, (performance.now() - so.at) / 160))
     }
 
     // ---- the hands
