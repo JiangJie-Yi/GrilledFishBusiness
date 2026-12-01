@@ -1081,9 +1081,14 @@ function DenkiNabe() {
       const src = m.material as THREE.MeshStandardMaterial
       let t = made.get(src)
       if (!t) {
-        // (the stainless rim and lid real metal, the studio in it; the lamp lit by the game; the rest in the room's toon light)
+        // (the stainless rim and lid real metal, the studio in it, and its body a brushed stainless (item 1137: a pastel green toon it was);
+        // the lamp lit by the game; the rest in the room's toon light)
         if (src.name === 'DenkiLamp') t = lamp
-        else if (src.name === 'DenkiSteel' || src.name === 'DenkiPot') { const g = new THREE.MeshStandardMaterial({ color: src.color.clone(), metalness: 0.85, roughness: 0.28, envMapIntensity: 0.9 }); reflectStudio(g); t = g }
+        else if (src.name === 'DenkiSteel' || src.name === 'DenkiPot' || src.name === 'DenkiBody') {
+          const g = new THREE.MeshStandardMaterial({ color: src.color.clone(), metalness: 0.85, roughness: src.name === 'DenkiBody' ? 0.38 : 0.28, envMapIntensity: 0.9 })
+          reflectStudio(g)
+          t = g
+        }
         else t = new THREE.MeshToonMaterial({ color: src.color.clone(), map: src.map ?? null })
         made.set(src, t)
       }
