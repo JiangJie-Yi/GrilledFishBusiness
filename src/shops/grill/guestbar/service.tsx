@@ -289,7 +289,7 @@ export const FLOOR_LONG = 0.008, FLOOR_ROUND = 0.009
 /** each kind of plate's size against the shop's round plate as it's drawn (PLATE_GEO, 2 x PLATE_R across its rim): the long one against its
  * own model's (longplate.glb, made 0.3 by 0.115), LONG_K of it (item 1131), wherever it is: served, in the sink, the basket, in hand */
 export const KIND_SCALE: Record<PlateKind, number> = { round: PLATE_DIMS.round.w / (2 * PLATE_R), mame: PLATE_DIMS.mame.w / (2 * PLATE_R), long: LONG_K }
-/** a place's dishes from the stove and the fryer (items 461, 469; their plates 0.138 across, Stove's DISH_SCALE): the first this far either
+/** a place's dishes from the stove and the fryer (items 461, 469; their plates 0.116 across, Stove's DISH_SCALE; 0.138 before item 1131): the first this far either
  * side of the place's middle (the long plate's end at 0.15, 2 cm clear), each next pair this much further out, all this far in front of the
  * counter's line (the plate's back at 0.04, the chopsticks' front row at -0.135 and only 0.11 to either side; the drink, the soup and the soy
  * dish behind at 0.08 to 0.13) */
