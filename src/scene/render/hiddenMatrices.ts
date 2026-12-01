@@ -33,13 +33,15 @@ export const ROOTS_DRAWN: Set<THREE.Object3D> = ((globalThis as unknown as Recor
 /**
  * (item 767) What's kept still a while gone into a frame in QUIET_EVERY only. Some half of what the pass goes into each frame, busy, lies in
  * subtrees not one of whose matrices has changed for two seconds (3,330 of 6,470 objects, under some 340 groups: tests/e2e/_quiet767.mjs
- * outside git). A group whose all below has kept still (no matrix made again, nothing hidden by its code under it: one hidden may be moved
- * and shown again in the same frame) for QUIET_AFTER frames is gone into on its own turn only, one in QUIET_EVERY of the passes that reach
- * it (the renderer's, once a render), and all below it then (none below it on a turn of its own); not while what it's under is made again
- * (forced), nor while the editor's on (STILL.on, set by WorldBatch each frame), nor for a while after anything's put under it (stir, from
- * materialNormalize's 'added': a new one's own world matrix made the next frame, not left at the world's middle). Anything below one made
- * to move by its code is seen moving at most QUIET_EVERY - 1 frames late (and gone into every frame from then on); a point's world place
- * asked for is worked out afresh as ever
+ * outside git). A group whose all below has kept still (no matrix made again) for QUIET_AFTER frames is gone into on its own turn only, one
+ * in QUIET_EVERY of the passes that reach it (the renderer's, once a render), and all below it then (none below it on a turn of its own);
+ * not while what it's under is made again (forced), nor while the editor's on (STILL.on, set by WorldBatch each frame), nor for a while
+ * after anything's put under it (stir, from materialNormalize's 'added': a new one's own world matrix made the next frame, not left at the
+ * world's middle). What's hidden by its code below it (a dish or cup put away, a pointer's box: one may be moved while hidden and shown again
+ * in one frame, somewhere else) is listed as it's gone into whole and looked at on the frames between: one shown again, all below gone into
+ * that frame (the first try took a group with anything so hidden below it as never still: some 2,100 of the 4,400 objects the pass went into
+ * a frame, busy, were in such: tests/e2e/_hidblock767.mjs outside git). Anything below one made to move by its code is seen moving at most
+ * QUIET_EVERY - 1 frames late (and gone into every frame from then on); a point's world place asked for is worked out afresh as ever
  */
 const QUIET_AFTER = 120
 const QUIET_EVERY = 3
@@ -48,8 +50,26 @@ export const STILL = { on: true }
 const STILL_OFF = typeof location !== 'undefined' && new URLSearchParams(location.search).get('still') === '0'
 /** a still group being gone into on its turn (all below it then) */
 let sweeping = 0
-/** (what updateMatrixWorld tells what it's under, here) its world matrix or one below it made again; something below it hidden by its code */
-const CHANGED = 1, HID = 2
+/** (what updateMatrixWorld tells what it's under, here) its world matrix or one below it made again */
+const CHANGED = 1
+/** the list of the still group being gone into whole, of what's hidden by its code below it (null: none being gone into) */
+let collecting: THREE.Object3D[] | null = null
+/** whether anything a still group listed as hidden by its code below it is shown again (to be gone into this frame) */
+function shownAgain(list: THREE.Object3D[]) {
+  for (let i = 0; i < list.length; i++) if (list[i].visible) return true
+  return false
+}
+/**
+ * (item 767) hidden because a stand-in draws it where it is (`userData.drawnElsewhere`: a StaticBatch's originals' holder, drawn by its merged
+ * meshes; a home copy's parts at home, drawn by the copy; the till's keys at rest, by their folded copy; a dish's members, by its look): a
+ * StaticBatch's holder, whose own updateMatrixWorld does nothing (tells nothing), isn't taken for one moved (the first try took it so, and no
+ * piece batched, nor anything over one, was ever still). Listed all the same, as one hidden by its code: a drinks fridge's door, shown as it
+ * starts to swing, was seen swinging two frames late when it wasn't (the Optimization window's tests/e2e/_stale767.mjs, outside git)
+ */
+const drawnElsewhere = (o: THREE.Object3D) => o.userData.drawnElsewhere === true
+/** hidden, and not by the merge as it draws (some thousand of those, hidden while it draws, never to be shown in the pass): by its code, or
+ * for a stand-in, either of which may show it again, moved, in one frame */
+const hiddenByCode = (o: THREE.Object3D) => o.visible === false && !MERGE_DRAWN.has(o) && !ROOTS_DRAWN.has(o)
 /** whether to leave a hidden group's insides as they are this frame */
 function keepAsIs(o: THREE.Object3D) {
   // (the clock read once a frame's worth: a hundred hidden groups a frame each asking for it, for nothing)
@@ -106,6 +126,10 @@ class Kept {
    * in QUIET_EVERY, the groups' turns spread over them from the first) */
   quiet = 0
   wait: number
+  /** (item 767) still, what's hidden by its code below it as it was last gone into whole (looked at on the frames between); and whether that's
+   * as things are (gone into whole as one still since it was last gone into as one not still) */
+  hidden: THREE.Object3D[] | null = null
+  listed = false
   readonly p: THREE.Vector3
   readonly q: THREE.Quaternion
   readonly s: THREE.Vector3
@@ -217,41 +241,51 @@ if (!OFF) {
       for (let i = 0, l = children.length; i < l; i++) children[i].updateWorldMatrix(false, true, force)
     }
   }
-  /** each below `o` gone into; what they tell, all told (item 767: CHANGED, HID) */
+  /** each below `o` gone into; what they tell, all told (item 767: CHANGED) */
   const below = (o: THREE.Object3D, force: boolean) => {
     let told = 0
     const children = o.children
     for (let i = 0, l = children.length; i < l; i++) {
       const c = children[i]
-      // (a hidden group, its insides as they were (a hidden mesh as ever: below))
-      if (c.visible === false && !(c as THREE.Mesh).isMesh && !DRAW_HIDDEN.has(c) && keepAsIs(c)) { told |= HID; continue }
-      // (one of three's own kinds that goes in its own way (a camera's), or one from before a hot update: taken as not still)
+      // (a hidden group, its insides as they were (a hidden mesh as ever: below); hidden by its code, listed by the still group being gone into
+      // whole)
+      if (c.visible === false && !(c as THREE.Mesh).isMesh && !DRAW_HIDDEN.has(c) && keepAsIs(c)) { if (collecting !== null) collecting.push(c); continue }
+      // (one of three's own kinds that goes in its own way (a camera's), or one from before a hot update: taken as not still; a StaticBatch's
+      // originals' holder, hidden and drawn by its merged meshes, goes in no way at all (its own, doing nothing): still)
       const t = c.updateMatrixWorld(force) as unknown as number | undefined
-      told |= typeof t === 'number' ? t : CHANGED | HID
+      told |= typeof t === 'number' ? t : c.visible === false && drawnElsewhere(c) ? 0 : CHANGED
     }
     return told
   }
-  // (returns what it tells what it's under: CHANGED, HID; three's own returns nothing, and what it's under in three's calls reads nothing)
+  // (returns what it tells what it's under: CHANGED; three's own returns nothing, and what it's under in three's calls reads nothing)
   P.updateMatrixWorld = function updateMatrixWorld(this: THREE.Object3D, force?: boolean) {
     const parent = this.parent
     if (parent === null) FRAME.n++
     const k = keptOf(this as Posed)
     const own = refresh(this, k, !!force, parent)
-    // (hidden, and not by the merge as it draws: by its code, that may show it again)
-    let told = (own ? CHANGED : 0) | (this.visible === false && !MERGE_DRAWN.has(this) && !ROOTS_DRAWN.has(this) ? HID : 0)
+    let told = own ? CHANGED : 0
+    // (item 767: hidden by its code, listed by the still group being gone into whole)
+    if (collecting !== null && hiddenByCode(this)) collecting.push(this)
     if (this.children.length === 0) return told as unknown as void
     const f = own || !!force
     // (item 767) kept still a while: gone into on its turn only, and all below it then
     if (!f && sweeping === 0 && k.quiet >= QUIET_AFTER && STILL.on && !STILL_OFF) {
       // (its turn counted by the passes that reach it, not by FRAME's count: the camera's and the shadows' cameras' calls, under nothing,
-      // count there too, two to a frame or three, and three to every frame would have left a group out for good)
-      if (k.wait !== 0) { k.wait--; return told as unknown as void }
+      // count there too, two to a frame or three, and three to every frame would have left a group out for good; and before its turn, gone
+      // into at once if anything it listed as hidden by its code below it is shown again, as it may have been moved, or listed afresh first)
+      if (k.wait !== 0 && k.listed && !shownAgain(k.hidden!)) { k.wait--; return told as unknown as void }
       k.wait = QUIET_EVERY - 1
+      const list = k.hidden ?? (k.hidden = [])
+      list.length = 0
       sweeping++
-      try { told |= below(this, f) } finally { sweeping-- }
+      collecting = list
+      try { told |= below(this, f) } finally { sweeping--; collecting = null }
+      k.listed = true
       k.quiet = told === 0 ? k.quiet + QUIET_EVERY : 0
       return told as unknown as void
     }
+    // (gone into as one not still: what it listed, as it last was, not as things are now; let go, not to keep one taken away since)
+    if (k.listed) { k.listed = false; k.hidden!.length = 0 }
     told |= below(this, f)
     k.quiet = told === 0 ? k.quiet + 1 : 0
     return told as unknown as void
