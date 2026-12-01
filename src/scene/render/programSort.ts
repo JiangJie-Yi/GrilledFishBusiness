@@ -10,7 +10,7 @@ import type * as THREE from 'three'
 const PROG = Symbol('jgs-sort-program')
 const AT = Symbol('jgs-sort-at')
 type Keyed = THREE.Material & { readonly id: number; [PROG]?: number; [AT]?: number }
-type Item = { id: number; groupOrder: number; renderOrder: number; material: Keyed; materialVariant?: number; z: number }
+type Item = { id: number; groupOrder: number; renderOrder: number; material: Keyed; materialVariant?: number; z: number; [PROG]?: number; [AT]?: number }
 
 export function sortByProgram(r: THREE.WebGLRenderer) {
   const props = r.properties as unknown as { get(o: object): { currentProgram?: { id: number } } }
@@ -25,12 +25,23 @@ export function sortByProgram(r: THREE.WebGLRenderer) {
     m[PROG] = p
     return p
   }
+  // (and kept on each of the renderer's items, once a sort: compared some 2 log n times, each time its material's program was looked up
+  // through the material, dozens of kinds of material, no lookup V8 could keep in one shape (item 767: 2.1% of a busy frame's work, the shop
+  // open at x2 with a crowd); the items are all of one shape)
+  const progOfItem = (it: Item) => {
+    const f = info.frame
+    if (it[AT] === f) return it[PROG] as number
+    const p = progOf(it.material)
+    it[AT] = f
+    it[PROG] = p
+    return p
+  }
   r.setOpaqueSort(((a: Item, b: Item) => {
     if (a.groupOrder !== b.groupOrder) return a.groupOrder - b.groupOrder
     if (a.renderOrder !== b.renderOrder) return a.renderOrder - b.renderOrder
     const ma = a.material, mb = b.material
     if (ma !== mb) {
-      const pa = progOf(ma), pb = progOf(mb)
+      const pa = progOfItem(a), pb = progOfItem(b)
       return pa !== pb ? pa - pb : ma.id - mb.id
     }
     if (a.materialVariant !== b.materialVariant) return (a.materialVariant ?? 0) - (b.materialVariant ?? 0)
