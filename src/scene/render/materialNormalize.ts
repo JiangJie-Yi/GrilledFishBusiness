@@ -17,6 +17,7 @@
 import * as THREE from 'three'
 import { capMaterial } from './textureCap'
 import { unroot } from './worldMerge'
+import { stir } from './hiddenMatrices'
 
 const white = (() => {
   const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)
@@ -197,8 +198,9 @@ const DRAW_ALL = typeof location !== 'undefined' && new URLSearchParams(location
   P.dispatchEvent = function (this: THREE.Object3D, event: { type: string }) {
     dispatch.call(this, event as Parameters<THREE.Object3D['dispatchEvent']>[0])
     if (event.type === 'added' && !DRAW_ALL && inScene(this)) this.traverse(ownColour)
-    // (item 767: put under a root of the room's merge (a group all merged away below, hidden while drawn), it's a root no more: worldMerge)
-    if (event.type === 'added') unroot(this)
+    // (item 767: put under a root of the room's merge (a group all merged away below, hidden while drawn), it's a root no more: worldMerge;
+    // and what it's under gone into whole by the matrix pass the next frame, still or not: hiddenMatrices' stir)
+    if (event.type === 'added') { unroot(this); stir(this) }
   } as THREE.Object3D['dispatchEvent']
 }
 /**

@@ -24,6 +24,32 @@ let now = 0, nowAt = -1
  * through a hot update of this file or worldMerge's
  */
 export const DRAW_HIDDEN: Set<THREE.Object3D> = ((globalThis as unknown as Record<symbol, Set<THREE.Object3D> | undefined>)[Symbol.for('jgs-draw-hidden')] ??= new Set())
+/** (item 767) the meshes the room's merge draws, hidden while the renderer draws (worldMerge's HIDDEN, this set): hidden then by the merge, not
+ * by their code. One set the browser keeps, as DRAW_HIDDEN */
+export const MERGE_DRAWN: Set<THREE.Object3D> = ((globalThis as unknown as Record<symbol, Set<THREE.Object3D> | undefined>)[Symbol.for('jgs-merge-drawn')] ??= new Set())
+/** (item 767) the roots the room's merge hides while the renderer draws (worldMerge's ROOTS_HID, this set): hidden then by the merge, not by
+ * their code (a root its code hid is one of DRAW_HIDDEN all the same). One set the browser keeps, as DRAW_HIDDEN */
+export const ROOTS_DRAWN: Set<THREE.Object3D> = ((globalThis as unknown as Record<symbol, Set<THREE.Object3D> | undefined>)[Symbol.for('jgs-roots-drawn')] ??= new Set())
+/**
+ * (item 767) What's kept still a while gone into a frame in QUIET_EVERY only. Some half of what the pass goes into each frame, busy, lies in
+ * subtrees not one of whose matrices has changed for two seconds (3,330 of 6,470 objects, under some 340 groups: tests/e2e/_quiet767.mjs
+ * outside git). A group whose all below has kept still (no matrix made again, nothing hidden by its code under it: one hidden may be moved
+ * and shown again in the same frame) for QUIET_AFTER frames is gone into on its own turn only, one in QUIET_EVERY of the passes that reach
+ * it (the renderer's, once a render), and all below it then (none below it on a turn of its own); not while what it's under is made again
+ * (forced), nor while the editor's on (STILL.on, set by WorldBatch each frame), nor for a while after anything's put under it (stir, from
+ * materialNormalize's 'added': a new one's own world matrix made the next frame, not left at the world's middle). Anything below one made
+ * to move by its code is seen moving at most QUIET_EVERY - 1 frames late (and gone into every frame from then on); a point's world place
+ * asked for is worked out afresh as ever
+ */
+const QUIET_AFTER = 120
+const QUIET_EVERY = 3
+/** on: still groups gone into a frame in QUIET_EVERY (off: the editor's on; `?still=0` in the address: never) */
+export const STILL = { on: true }
+const STILL_OFF = typeof location !== 'undefined' && new URLSearchParams(location.search).get('still') === '0'
+/** a still group being gone into on its turn (all below it then) */
+let sweeping = 0
+/** (what updateMatrixWorld tells what it's under, here) its world matrix or one below it made again; something below it hidden by its code */
+const CHANGED = 1, HID = 2
 /** whether to leave a hidden group's insides as they are this frame */
 function keepAsIs(o: THREE.Object3D) {
   // (the clock read once a frame's worth: a hundred hidden groups a frame each asking for it, for nothing)
@@ -76,6 +102,10 @@ class Kept {
   outside = false
   upOf: THREE.Object3D | null = null
   up: Kept | null = null
+  /** (item 767) frames all below it has kept still (STILL); and, still, how many of the passes that reach it are left before its turn (one
+   * in QUIET_EVERY, the groups' turns spread over them from the first) */
+  quiet = 0
+  wait: number
   readonly p: THREE.Vector3
   readonly q: THREE.Quaternion
   readonly s: THREE.Vector3
@@ -83,8 +113,10 @@ class Kept {
     this.p = o.position
     this.q = o.quaternion
     this.s = o.scale
+    this.wait = turns++ % QUIET_EVERY
   }
 }
+let turns = 0
 // (one key the browser keeps (item 767): a record kept by another file (WorldBatch's watch) still the object's after a hot update of this one)
 const KEPT = Symbol.for('jgs-matrices-kept')
 let marks = 0
@@ -103,6 +135,10 @@ export const worldMark = (o: THREE.Object3D): number | null => (OFF ? null : ((o
  * aren't kept (`?hidmat=0`)
  */
 export const markRecord = (o: THREE.Object3D): { readonly mark: number } | null => (OFF ? null : keptOf(o as Posed))
+/** (item 767) something put under `o` (or `o` put somewhere): what it's under gone into whole the next frame, still or not */
+export function stir(o: THREE.Object3D) {
+  for (let q = o.parent; q; q = q.parent) { const k = (q as Posed)[KEPT]; if (k) k.quiet = 0 }
+}
 /** whether an object's place, turn or size isn't as its matrix was last made from (or it's not been made here yet); kept as they are now
  * (one with a pivot (three's, a point it's turned about) made every time, as three does) */
 function moved(o: Posed, k: Kept) {
@@ -143,8 +179,7 @@ if (!OFF) {
   }
   /** its matrix made again if it's moved (or, set by hand, written since), and its world matrix if that or what it's under has changed:
    * whether its world matrix was (what's under it to follow) */
-  const refresh = (o: THREE.Object3D, force: boolean, parent: THREE.Object3D | null) => {
-    const k = keptOf(o as Posed)
+  const refresh = (o: THREE.Object3D, k: Kept, force: boolean, parent: THREE.Object3D | null) => {
     if (o.matrixAutoUpdate) {
       if (EVERY_FRAME || moved(o as Posed, k) || k.outside) { k.outside = false; compose.call(o) }
     } else {
@@ -176,22 +211,49 @@ if (!OFF) {
   P.updateWorldMatrix = function updateWorldMatrix(this: THREE.Object3D, updateParents: boolean, updateChildren: boolean, force = false) {
     const parent = this.parent
     if (updateParents === true && parent !== null) parent.updateWorldMatrix(true, false)
-    force = refresh(this, force, parent) || force
+    force = refresh(this, keptOf(this as Posed), force, parent) || force
     if (updateChildren === true) {
       const children = this.children
       for (let i = 0, l = children.length; i < l; i++) children[i].updateWorldMatrix(false, true, force)
     }
   }
-  P.updateMatrixWorld = function updateMatrixWorld(this: THREE.Object3D, force?: boolean) {
-    const parent = this.parent
-    if (parent === null) FRAME.n++
-    force = refresh(this, !!force, parent) || !!force
-    const children = this.children
+  /** each below `o` gone into; what they tell, all told (item 767: CHANGED, HID) */
+  const below = (o: THREE.Object3D, force: boolean) => {
+    let told = 0
+    const children = o.children
     for (let i = 0, l = children.length; i < l; i++) {
       const c = children[i]
       // (a hidden group, its insides as they were (a hidden mesh as ever: below))
-      if (c.visible === false && !(c as THREE.Mesh).isMesh && !DRAW_HIDDEN.has(c) && keepAsIs(c)) continue
-      c.updateMatrixWorld(force)
+      if (c.visible === false && !(c as THREE.Mesh).isMesh && !DRAW_HIDDEN.has(c) && keepAsIs(c)) { told |= HID; continue }
+      // (one of three's own kinds that goes in its own way (a camera's), or one from before a hot update: taken as not still)
+      const t = c.updateMatrixWorld(force) as unknown as number | undefined
+      told |= typeof t === 'number' ? t : CHANGED | HID
     }
+    return told
+  }
+  // (returns what it tells what it's under: CHANGED, HID; three's own returns nothing, and what it's under in three's calls reads nothing)
+  P.updateMatrixWorld = function updateMatrixWorld(this: THREE.Object3D, force?: boolean) {
+    const parent = this.parent
+    if (parent === null) FRAME.n++
+    const k = keptOf(this as Posed)
+    const own = refresh(this, k, !!force, parent)
+    // (hidden, and not by the merge as it draws: by its code, that may show it again)
+    let told = (own ? CHANGED : 0) | (this.visible === false && !MERGE_DRAWN.has(this) && !ROOTS_DRAWN.has(this) ? HID : 0)
+    if (this.children.length === 0) return told as unknown as void
+    const f = own || !!force
+    // (item 767) kept still a while: gone into on its turn only, and all below it then
+    if (!f && sweeping === 0 && k.quiet >= QUIET_AFTER && STILL.on && !STILL_OFF) {
+      // (its turn counted by the passes that reach it, not by FRAME's count: the camera's and the shadows' cameras' calls, under nothing,
+      // count there too, two to a frame or three, and three to every frame would have left a group out for good)
+      if (k.wait !== 0) { k.wait--; return told as unknown as void }
+      k.wait = QUIET_EVERY - 1
+      sweeping++
+      try { told |= below(this, f) } finally { sweeping-- }
+      k.quiet = told === 0 ? k.quiet + QUIET_EVERY : 0
+      return told as unknown as void
+    }
+    told |= below(this, f)
+    k.quiet = told === 0 ? k.quiet + 1 : 0
+    return told as unknown as void
   }
 }
