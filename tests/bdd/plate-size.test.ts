@@ -1,6 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { PLATE_DIMS, PLATE_SPREAD, plateFor, plateSide } from '@/game/service/plateSize'
+import { platedBarLen } from '@/game/service/plateFood'
 
 feature('盤子照份量配（店主 2026-11-16：「盤子種類自己設計吧，這麼大一個盤子就裝那點東西」）', () => {
   scenario('整條魚、魷魚、串物放長角皿', ({ then, and }) => {
@@ -21,19 +22,26 @@ feature('盤子照份量配（店主 2026-11-16：「盤子種類自己設計吧
     then('三片魚片、兩片魚片加一個年糕是長角皿', () => { expect(plateFor(['Salmon', 'Buri', 'Gindara'])).toBe('long'); expect(plateFor(['Salmon', 'Buri', 'NetMochi'])).toBe('long') })
     and('一片魚片加兩個小件還是丸皿', () => { expect(plateFor(['Salmon', 'NetMochi', 'Onigiri'])).toBe('round') })
   })
-  scenario('單一小件放豆皿', ({ then, and }) => {
+  scenario('單一小件放豆皿', ({ then, and, but }) => {
     then('一個年糕、一個飯糰、一顆馬鈴薯是豆皿', () => {
       for (const id of ['NetMochi', 'Onigiri', 'Potato']) expect(plateFor([id])).toBe('mame')
     })
     and('另外裝碗的味噌湯、白飯、清酒不算', () => { expect(plateFor(['NetMochi', 'MisoSoup', 'Rice', 'Sake'])).toBe('mame') })
+    // (item 1131)
+    but('放不進豆皿的單件不放豆皿：一條包著鋁箔的地瓜放長角皿', () => { expect(plateFor(['SweetPotato'])).toBe('long') })
   })
   scenario('盤子比裝的東西大一點，不會大很多', ({ then, and }) => {
-    then('長角皿放得下一條秋刀魚（0.27），兩端各留不到 2 公分', () => { expect(PLATE_DIMS.long.l).toBeGreaterThan(0.27); expect(PLATE_DIMS.long.l).toBeLessThan(0.32) })
+    // (item 1131: what's on them at its own size, by the seat's measure (game/service/plateFood); a saury 0.27 before)
+    then('長角皿放得下一條秋刀魚（照座位的尺），兩端各留不到 2 公分', () => {
+      const saury = platedBarLen('Saury')
+      expect(PLATE_DIMS.long.l).toBeGreaterThan(saury); expect(PLATE_DIMS.long.l).toBeLessThan(saury + 0.04)
+    })
     and('丸皿放得下三片魚片並排（各寬約 0.045）', () => { expect(2 * PLATE_SPREAD.round + 0.045).toBeLessThan(PLATE_DIMS.round.w) })
     and('豆皿比丸皿小、丸皿比長角皿短', () => { expect(PLATE_DIMS.mame.l).toBeLessThan(PLATE_DIMS.round.l); expect(PLATE_DIMS.round.l).toBeLessThan(PLATE_DIMS.long.l) })
-    and('丸皿不到一片魚片（約 0.08）的兩倍，豆皿不到一個年糕（約 0.04）的 2.2 倍（第 272 項：盤子比食物大太多）', () => {
-      expect(PLATE_DIMS.round.w).toBeLessThan(2 * 0.08); expect(PLATE_DIMS.mame.w).toBeLessThan(2.2 * 0.04)
+    and('丸皿不到一片魚片的兩倍，豆皿不到一個年糕的 2.2 倍（第 272 項：盤子比食物大太多）', () => {
+      expect(PLATE_DIMS.round.w).toBeLessThan(2 * platedBarLen('Salmon')); expect(PLATE_DIMS.mame.w).toBeLessThan(2.2 * platedBarLen('NetMochi'))
     })
+    and('豆皿放得下一顆包著鋁箔的馬鈴薯（第 1131 項）', () => { expect(PLATE_DIMS.mame.w).toBeGreaterThan(platedBarLen('Potato')) })
   })
   scenario('盤上的東西並排：第一個在中間，接著兩邊，第四個疊上去', ({ then }) => {
     then('順序是中、左、右，第四個在第二層中間', () => {

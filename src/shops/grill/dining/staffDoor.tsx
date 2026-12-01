@@ -33,7 +33,9 @@ const STAIR_CURSOR = glyphCursor('climb', [3, 2])
 const STAFF_EYE = new THREE.Vector3(), STAFF_EYE2 = new THREE.Vector3()
 const STAFF_STAIRS = (() => {
   const H = WC_H + 0.03, hw = STAFF_W / 2, yf = -H / 2
-  const N = 11, rise = 0.19, run = 0.25, s0 = 0.55, D = s0 + N * run + 0.95
+  // (item 1131: the steps at a stair's own size against the people, the pane being the room's, twice theirs: 22 of them, each 0.095 up and
+  // 0.125 deep, 18 by 24 cm (11 they were, 0.19 by 0.25, 37 by 48 cm); the floor above as high and the stair as long as they were)
+  const N = 22, rise = 0.095, run = 0.125, s0 = 0.55, D = s0 + N * run + 0.95
   const top = yf + N * rise, yc = yf + 2.15, sc = s0 + 0.55, k = rise / run, ycap = top + 2.1
   const f = (v: number) => v.toFixed(4)
   return new THREE.ShaderMaterial({
@@ -50,8 +52,9 @@ const int N = ${N};
 // its own (its top and its edges where the eye's line meets them, so it has its thickness from any side): MX across from the middle,
 // from MZ0 to MZ1 in from the sill, MT thick)
 const float MX = ${f(hw - 0.14)}, MZ0 = 0.07, MZ1 = 0.45, MT = 0.014;
-// (each tread's board: how thick, and how far its front (the nosing) stands out over the riser below it)
-const float NT = 0.028, OV = 0.026;
+// (each tread's board: how thick, and how far its front (the nosing) stands out over the riser below it; item 1131: halved with the steps,
+// 2.7 and 2.5 cm against the people)
+const float NT = 0.014, OV = 0.013;
 float stairY(float s) { return s < S0 ? YF : YF + min(float(N), floor((s - S0) / RUN) + 1.0) * RISE; }
 // (the stair's line along the walls, straight up its slope, not stepped (the owner's: the wainscot's top went up in a saw, plaster in its
 // notches): from the floor a step before the first riser, up through the steps' nosings, level again over the landing)
@@ -119,7 +122,8 @@ void main() {
     c = p.y < wt ? grain(p.y + floor(p.z * 6.0) * 1.9, p.z + float(kind) * 0.37, vec3(0.12, 0.065, 0.032), vec3(0.18, 0.1, 0.05)) * (0.92 + 0.08 * step(0.5, fract(p.z * 6.0)))
       : vec3(0.42, 0.37, 0.29) * (0.96 + 0.04 * sin(p.z * 40.0 + p.y * 23.0));
     // (the skirting along the stair: a dark board its whole length, its top edge catching a little light)
-    if (lift < 0.11) c = vec3(0.07, 0.04, 0.02) * (lift > 0.095 ? 1.8 : 1.0);
+    // (item 1131: halved with the steps, some 10 cm; 0.11 it was)
+    if (lift < 0.055) c = vec3(0.07, 0.04, 0.02) * (lift > 0.047 ? 1.8 : 1.0);
     // (no handrail: the left wall plain (the owner's))
     // (round the corner at the top, the way on (the owner's: the stair turns at the landing into the floor above, not a dead end): an
     // opening on the left, a corridor going off into the dim, warm light from deep in it, and a shoji slid half open across its near half)

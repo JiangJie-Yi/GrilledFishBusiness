@@ -138,7 +138,9 @@ const lit = (m: THREE.Mesh | undefined, color: string) => {
 }
 
 /** the toilet (facing the door, its cistern to the back wall), set at `at` in the room */
-export function ToiletLive({ who, at }: { who: Who; at: [number, number, number] }) {
+// (item 1131: `size` of itself, about its own middle's foot (dining/wc sets it so its cistern's back stays on the wall); what moves in it with
+// it, all in its own frame)
+export function ToiletLive({ who, at, size = 1 }: { who: Who; at: [number, number, number]; size?: number }) {
   const gltf = useGLTF(TOILET_URL) as unknown as { scene: THREE.Group }
   const parts = useMemo(() => {
     const root = toonOf(TOILET_URL, gltf.scene)
@@ -254,7 +256,7 @@ export function ToiletLive({ who, at }: { who: Who; at: [number, number, number]
     setTip({ title: '免治馬桶', hint: r.clean < 0.999 ? `清潔度 ${Math.round(r.clean * 100)}%・點一下打掃` : '很乾淨・點一下沖水' })
   }
   return (
-    <group position={at}>
+    <group position={at} scale={size}>
       <group onClick={(e) => {
         e.stopPropagation()
         if (getEdit().on) return
@@ -773,8 +775,9 @@ const CORE_END_MAT = new THREE.MeshToonMaterial({ color: '#b98d4e' })
 const CORE_HOLE = rungDisc(24).rotateX(Math.PI / 2).scale(0.0155, 0.0155, 1)
 const CORE_HOLE_MAT = new THREE.MeshBasicMaterial({ color: '#2a2622' })
 
-/** the brush in its pot on the floor at `at`; scrubbing, it goes over into the bowl (at `bowl`, in the room) and round, and back */
-export function WcBrush({ who, at, bowl, size = 1 }: { who: Who; at: [number, number, number]; bowl: [number, number, number]; size?: number }) {
+/** the brush in its pot on the floor at `at`; scrubbing, it goes over into the bowl (at `bowl`, in the room) and round, and back; `round`, how
+ * big the bowl is to the toilet as it's made (item 1131): how far down into it and round it it goes */
+export function WcBrush({ who, at, bowl, size = 1, round = 1 }: { who: Who; at: [number, number, number]; bowl: [number, number, number]; size?: number; round?: number }) {
   const b = useBits()
   const brush = useRef<THREE.Group>(null)
   useFrame(() => {
@@ -784,13 +787,13 @@ export function WcBrush({ who, at, bowl, size = 1 }: { who: Who; at: [number, nu
     if (k < 0 || k > 1.9) { o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); return }
     // (up out of the pot, over to the bowl, round and round in it, and back)
     const home = new THREE.Vector3(0, 0, 0), up = new THREE.Vector3(0, 0.36, 0)
-    const into = new THREE.Vector3(bowl[0] - at[0], bowl[1] - at[1] - 0.06, bowl[2] - at[2])
+    const into = new THREE.Vector3(bowl[0] - at[0], bowl[1] - at[1] - 0.06 * round, bowl[2] - at[2])
     const over = into.clone().setY(0.36)
     const p = new THREE.Vector3()
     if (k < 0.25) p.lerpVectors(home, up, ss(k / 0.25))
     else if (k < 0.5) p.lerpVectors(up, over, ss((k - 0.25) / 0.25))
     else if (k < 0.65) p.lerpVectors(over, into, ss((k - 0.5) / 0.15))
-    else if (k < 1.35) { const a = (k - 0.65) * 22; p.copy(into).add(new THREE.Vector3(Math.cos(a) * 0.05, 0, Math.sin(a) * 0.04)) }
+    else if (k < 1.35) { const a = (k - 0.65) * 22; p.copy(into).add(new THREE.Vector3(Math.cos(a) * 0.05 * round, 0, Math.sin(a) * 0.04 * round)) }
     else if (k < 1.55) p.lerpVectors(into, over, ss((k - 1.35) / 0.2))
     else if (k < 1.75) p.lerpVectors(over, up, ss((k - 1.55) / 0.2))
     else p.lerpVectors(up, home, ss((k - 1.75) / 0.15))

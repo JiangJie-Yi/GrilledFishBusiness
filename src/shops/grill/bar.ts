@@ -497,6 +497,11 @@ export const WC_SLIDE = WC_W - 0.1
  * In the room's own frame: x from the door's wall back, z across the door from its middle.
  */
 export const WC_ROOM = { D: 0.9, E: 0.84, X0: 0.24 }
+/** (item 1131) how big the toilets are drawn to how they're made (blender/wc.py's toilet, made in metres and drawn in the bar's frame, twice
+ * the people's: its seat 0.81 m up, its cistern 1.7 m): 0.55, its seat at the bar stools' height (0.45 m: guestbar/service's WC_SEAT_TOP,
+ * those sat on it as on a stool), its cistern 0.95 m; scaled about its cistern's back on the far wall, what's sat on, on the walls by it
+ * and the brush's way into it with it (dining/wc) */
+export const TOILET_K = 0.55
 /** how much further the toilets stand back from the corner than their doors need (item 425, measured: the women's end wall stood 2.14 cm out
  * past the shop's floor at the corner (its plaster at 1.6783 of the room-floor's x, the floor's edge at 1.6569), and the end of the shop's back
  * wall, inside it, at 1.6500: 2.6 cm takes its corner post (2 mm proud) 2.6 mm inside the floor's edge, its base flush with the shop's, its
