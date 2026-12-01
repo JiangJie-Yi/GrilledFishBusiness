@@ -1,7 +1,8 @@
 // The matrix pass's still groups (scene/render/hiddenMatrices, item 767): a group all below which has kept still two seconds is gone into a
 // frame in three, so a move below it shows at most two frames late; before that, the same frame; its turns counted by the passes that reach
-// it (the camera's own call a frame, a shadow's camera's, don't count); one put in is placed the next frame; a group with something hidden
-// by its code below it, the editor on, or what it's under moved: gone into every frame as ever
+// it (the camera's own call a frame, a shadow's camera's, don't count); one put in is placed the next frame; one hidden by its code below it,
+// moved as it's shown again, placed that same frame (what's so hidden listed afresh as the group comes to be still again); the editor on,
+// or what it's under moved: gone into every frame as ever
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { DRAW_HIDDEN, ROOTS_DRAWN, STILL, stir } from '@/scene/render/hiddenMatrices'
@@ -71,15 +72,46 @@ describe('the matrix pass\'s still groups', () => {
       frames(scene, 200 + k)
     }
   })
-  it('goes into a group with something hidden by its code below it every frame', () => {
+  it('places one hidden by its code below a still group, moved as it is shown again, that same frame; the group still all the same', () => {
     const { scene, stand, box } = room()
-    const hidden = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial())
-    hidden.visible = false
-    stand.add(hidden)
-    frames(scene, 200)
-    for (let x = 1; x <= 3; x++) expect(lateBy(scene, box, x)).toBe(1)
+    const cup = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial())
+    cup.visible = false
+    stand.add(cup)
+    const lates: number[] = []
+    for (let phase = 0; phase < 3; phase++) {
+      // (still all the same: a move of a shown one below it late at some turn)
+      frames(scene, 200 + phase)
+      lates.push(lateBy(scene, box, 70 + phase))
+      // (the hidden one moved as it's shown again, at each turn: placed that same frame)
+      frames(scene, 200 + phase)
+      cup.position.x = 80 + phase
+      cup.visible = true
+      scene.updateMatrixWorld()
+      expect(cup.matrixWorld.elements[12]).toBe(80 + phase)
+      cup.visible = false
+    }
+    expect(Math.max(...lates)).toBeGreaterThan(1)
   })
-  it('tells a root of the room\'s merge hidden as it draws from one its code hid', () => {
+  it('lists afresh what is hidden by its code below a group as it comes to be still again', () => {
+    // (at the last frame not still, and the first two still again: before its first turn, what it listed when last still is old)
+    for (const after of [119, 120, 121]) {
+      const { scene, stand, box } = room()
+      const cup = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial())
+      stand.add(cup)
+      frames(scene, 200)
+      // (not still a while, the box moving: the cup put away meanwhile)
+      for (let i = 0; i < 10; i++) { box.position.y = i + 1; scene.updateMatrixWorld() }
+      cup.visible = false
+      for (let i = 0; i < 10; i++) { box.position.y = i + 20; scene.updateMatrixWorld() }
+      // (still again: the cup moved as it's shown again, placed that same frame)
+      frames(scene, after)
+      cup.position.x = after
+      cup.visible = true
+      scene.updateMatrixWorld()
+      expect(cup.matrixWorld.elements[12]).toBe(after)
+    }
+  })
+  it('takes a root of the room\'s merge hidden as it draws for a shown one; one its code hid, moved as it is shown again, placed that frame', () => {
     const { scene, stand, box } = room()
     const root = new THREE.Group()
     root.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()))
@@ -95,15 +127,53 @@ describe('the matrix pass\'s still groups', () => {
         lates.push(lateBy(scene, box, 30 + phase))
       }
       expect(Math.max(...lates)).toBeGreaterThan(1)
-      // (hidden by its code: it may be shown again and moved in one frame; gone into every frame, at each turn)
+      // (hidden by its code: it may be shown again, moved, in one frame; placed that same frame, at each turn)
       ROOTS_DRAWN.delete(root)
       for (let phase = 0; phase < 3; phase++) {
         frames(scene, 200 + phase)
-        expect(lateBy(scene, box, 40 + phase)).toBe(1)
+        root.position.y = 40 + phase
+        root.visible = true
+        scene.updateMatrixWorld()
+        expect(root.matrixWorld.elements[13]).toBe(40 + phase)
+        root.visible = false
       }
     } finally {
       DRAW_HIDDEN.delete(root)
       ROOTS_DRAWN.delete(root)
+    }
+  })
+  it('takes a StaticBatch\'s holder, hidden for its stand-in and telling nothing, as still; a part a stand-in drew, moved as it is shown, placed that frame', () => {
+    const { scene, stand, box } = room()
+    // (a StaticBatch's holder of its originals: hidden, marked drawn elsewhere, its own updateMatrixWorld doing nothing; its merged mesh beside)
+    const holder = new THREE.Group()
+    holder.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()))
+    holder.visible = false
+    holder.userData.drawnElsewhere = true
+    holder.updateMatrixWorld = () => {}
+    stand.add(holder, new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()))
+    // (and a home copy's part at home: a hidden mesh, drawn by the copy)
+    const part = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial())
+    part.visible = false
+    part.userData.drawnElsewhere = true
+    stand.add(part)
+    const lates: number[] = []
+    for (let phase = 0; phase < 3; phase++) {
+      frames(scene, 600 + phase)
+      lates.push(lateBy(scene, box, 50 + phase))
+    }
+    expect(Math.max(...lates)).toBeLessThanOrEqual(3)
+    expect(Math.max(...lates)).toBeGreaterThan(1)
+    // (the part shown again as its piece moves off (its stand-in's mark let go as it's shown, as a home copy's), moved as it's shown: placed
+    // that same frame, at each turn)
+    for (let phase = 0; phase < 3; phase++) {
+      frames(scene, 600 + phase)
+      part.userData.drawnElsewhere = false
+      part.position.z = 60 + phase
+      part.visible = true
+      scene.updateMatrixWorld()
+      expect(part.matrixWorld.elements[14]).toBe(60 + phase)
+      part.visible = false
+      part.userData.drawnElsewhere = true
     }
   })
   it('goes into every group every frame while the editor is on', () => {

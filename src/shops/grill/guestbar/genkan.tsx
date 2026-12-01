@@ -334,6 +334,10 @@ export function ShoeCupboard() {
      * (item 528: its door swung away, the pointer on the cubby's inside is where it was) */
     const rooms: THREE.Box3[] = []
     const toRoot = root.matrixWorld.clone().invert()
+    /** (item 1106) each door's handle where a hand takes it, in the cupboard's own frame: its free edge (away from its hinge), half up it, its
+     * face; and the way its doors face out */
+    const handles: THREE.Vector3[] = []
+    let facing = 1
     for (const d of doors) {
       const b = new THREE.Box3().setFromObject(d.o), c = b.getCenter(new THREE.Vector3())
       // (the shoes in the middle of its depth: it's shallow now, a pair just fits)
@@ -341,6 +345,10 @@ export function ShoeCupboard() {
       floors[d.cell] = { w: b.max.x - b.min.x, d: cabBox.max.z - cabBox.min.z, out: Math.sign(c.z - (cabBox.min.z + cabBox.max.z) / 2) || 1 }
       rooms[d.cell] = new THREE.Box3(new THREE.Vector3(b.min.x, b.min.y, Math.min(b.min.z, cabBox.min.z)),
         new THREE.Vector3(b.max.x, b.max.y, Math.max(b.max.z, cabBox.max.z))).expandByScalar(0.003).applyMatrix4(toRoot)
+      // (its hinge on the side it swings from (d.s: -1 its left): the handle a fifth of its width in from the other edge)
+      const w = b.max.x - b.min.x, out = floors[d.cell].out
+      facing = out
+      handles[d.cell] = new THREE.Vector3(c.x - d.s * w * 0.3, c.y, out > 0 ? b.max.z : b.min.z).applyMatrix4(toRoot)
     }
     for (const d of doors) together(d.o)
     if (cab) together(cab)
@@ -360,7 +368,7 @@ export function ShoeCupboard() {
     const lining = mats.length ? new THREE.Mesh(mergeGeometries(mats)!, SHOE_LINING_MAT) : null
     for (const g of mats) g.dispose()
     if (lining) { lining.name = 'shoe-linings'; lining.raycast = () => {} }
-    return { root, doors, cells, floors, rooms, shut, lining }
+    return { root, doors, cells, floors, rooms, shut, lining, handles, facing }
   }, [gltf])
   /** the cubbies opened by a click, each on its own (item 256, the owner's: 「這櫃子我點一下就全開，能否一個一個開」) */
   const st = useRef({ cells: new Set<number>() })
@@ -432,7 +440,8 @@ export function ShoeCupboard() {
     const now = performance.now()
     // (each cubby's door by a click on it; and as a customer puts their shoes in or takes them out, open a moment)
     model.doors.forEach((d) => {
-      const want = s.cells.has(d.cell) || now - (SHOE_CELLS.kick.get(d.cell) ?? -1e9) < 1400 ? 1 : 0
+      // (item 1106: held open while a customer's hand is on it, shut as soon as it's let go: it stood open 1.4 s after, as if by itself)
+      const want = s.cells.has(d.cell) || now - (SHOE_CELLS.kick.get(d.cell) ?? -1e9) < 120 ? 1 : 0
       d.k += Math.sign(want - d.k) * Math.min(Math.abs(want - d.k), tick(dt) * 3.2)
       const e = d.k * d.k * (3 - 2 * d.k)
       d.o.rotation.y = d.s * e * (75 * Math.PI / 180)
@@ -467,7 +476,13 @@ export function ShoeCupboard() {
         if (m.instanceColor) m.instanceColor.needsUpdate = true
       }
     }
-    if (g.current) { g.current.getWorldPosition(SHOE_CELLS.at); SHOE_CELLS.ready = true }
+    if (g.current) {
+      g.current.getWorldPosition(SHOE_CELLS.at); SHOE_CELLS.ready = true
+      // (item 1106: the doors' handles and the way out of its front, as it stands now (it may be moved in edit mode))
+      model.root.updateWorldMatrix(true, false)
+      model.handles.forEach((h, i) => { (SHOE_CELLS.handle[i] ??= new THREE.Vector3()).copy(h).applyMatrix4(model.root.matrixWorld) })
+      SHOE_CELLS.out.set(0, 0, model.facing).transformDirection(model.root.matrixWorld).setY(0).normalize()
+    }
   })
   return (
     <group onClick={(e) => {

@@ -1142,7 +1142,13 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
       }
       // (closely, through a bite's or a sip's beats, which are eased themselves; more loosely from one thing to the next)
       // (and closely through the phone's: a swipe or a tap is a fifth of a second)
-      const gearOn = !!ga && (ga.umb >= 0 || !!ga.coatPose)
+      // (item 1106: the shoe cupboard's door's handle in the right hand, as far as it's out to it)
+      if (ga?.shoe && ga.shoe.k > 0) {
+        fig.body.worldToLocal(GEAR_V.copy(ga.shoe.at))
+        rp.lerp(GEAR_V, ga.shoe.k)
+        rr = -0.5 * ga.shoe.k
+      }
+      const gearOn = !!ga && (ga.umb >= 0 || !!ga.coatPose || (ga.shoe?.k ?? 0) > 0)
       const kL = follow(dt, eating || sipping ? 24 : pb ? 28 : gearOn ? 16 : 10), kR = follow(dt, souping ? 24 : pb ? 28 : gearOn ? 16 : 10)
       // (item 676, the owner's 「客人會穿越」: the hand on a side that's up against something as they walk by it drawn in to their side, as one does
       // squeezing past (whoever moves them says which, on their group: tuckL / tuckR); coming in by the cats' stand at the door, the passage
