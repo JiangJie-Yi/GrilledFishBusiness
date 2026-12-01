@@ -30,7 +30,11 @@ import { TRAY_WOOD, BAR_DEPTH, barBrassOf } from './common'
  * print the right way up for the one sitting there (its top toward the cook). One geometry and one material for every place, painted again
  * once the brush hand's letters are in
  */
-const SHIKI_W = 0.6, SHIKI_D = 0.34, SHIKI_Z = 0.063
+// (item 1131: under the plate and the chopsticks, as a big real one is under a place's setting: 0.32 by 0.23, 0.61 by 0.44 m against the
+// people (it was 3.2 times a real one, 1.15 by 0.65 m); against the people, the long plate inside it with 7 and 12 cm to spare at its ends,
+// the chopsticks 3 cm before its far edge, the soy dish beside it on the wood (0.4 m along from the place's middle, the stools' spacing the
+// owner's, item 1085); from 2 cm before the plate's near edge to 4 cm short of the step up to the lip)
+const SHIKI_W = 0.32, SHIKI_D = 0.23, SHIKI_Z = 0.1
 const SHIKI_GEO = new THREE.PlaneGeometry(SHIKI_W, SHIKI_D).rotateX(-Math.PI / 2).rotateY(Math.PI)
 const SHIKI_TEX = signTexture(SHIKI_SIZE[0], SHIKI_SIZE[1], (g) => paintShikigami(g))
 if (SHIKI_TEX) SHIKI_TEX.anisotropy = 8

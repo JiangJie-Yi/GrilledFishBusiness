@@ -1,5 +1,9 @@
 import { feature, scenario } from './bdd'
 import { LONG_BACK, LOOSE_FRONT, PLATE_DIMS, PLATE_SPREAD, plateSide, plateSpot } from '@/game/service/plateSize'
+import { platedBarLen } from '@/game/service/plateFood'
+
+// (item 1131: a loose thing's width, a mochi's at the seat's measure; 0.05 before, when what was on the plates came out bigger)
+const LOOSE_W = platedBarLen('NetMochi')
 
 // (item 557, the owner's 「模型發現都沒擺好」)
 feature('長盤上的擺法', () => {
@@ -11,10 +15,10 @@ feature('長盤上的擺法', () => {
       w.b = plateSpot(w.kind, 1, true)
     })
     then('配菜離魚的中線至少隔開一個配菜的寬度', (w) => {
-      for (const s of [w.a, w.b]) if (Math.abs(s.across - w.fish.across) < 0.05) throw new Error(`配菜與魚只隔 ${Math.abs(s.across - w.fish.across)}`)
+      for (const s of [w.a, w.b]) if (Math.abs(s.across - w.fish.across) < LOOSE_W) throw new Error(`配菜與魚只隔 ${Math.abs(s.across - w.fish.across)}`)
     })
     and('兩樣配菜沿盤長分開，不疊在一起', (w) => {
-      if (Math.abs(w.a.along - w.b.along) < 0.05) throw new Error(`兩樣配菜只隔 ${Math.abs(w.a.along - w.b.along)}`)
+      if (Math.abs(w.a.along - w.b.along) < LOOSE_W) throw new Error(`兩樣配菜只隔 ${Math.abs(w.a.along - w.b.along)}`)
     })
     and('全部在盤子裡（不超出盤寬與盤長）', (w) => {
       const { l, w: wd } = PLATE_DIMS.long
