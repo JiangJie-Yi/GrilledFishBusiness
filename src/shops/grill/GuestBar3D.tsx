@@ -81,7 +81,7 @@ import { LINES } from '@/data/lines'
 import { looksOf, openRoom, penaltyOf, visitRoom } from '@/game/guests/restroom'
 import { HELP_AFTER, HELP_FILL, bowlRunGoes, bowlsBeforeFood, bowlsByServers, helperJobs, platerFree, sakeOverdue } from '@/game/kitchen/kitchenCrew'
 import { WARE, SEAT_LEFT, CHOPS_USED, CHOPS_OFF, CHOPS_LOOSE, SEATS_UNCLEARED, FLOOR_CHECK, type PathCross, BOSS_BED } from './bar'
-import { bossAway, BOSS_BENCH, DRAIN_KINDS, PLATE_FACES, SEATS_SAT, DRAWER_KICK, seatTurn, GRATING, ONIGIRI_TRAY, HAND_WASH, FIGURES, CARRIED, SOY_DISH_AT, WARE_K, FETCHER, FIRE_TEND, SKEWERS, SEAT_MOVE, SEAT_PULL, STOOL_TUCK, SHOE_CELLS, aisleCornerOf, aisleOf, SHOP_PURSE, STOCKER_WC, SUPPLIES, CHOPS_UP, FED, ON_ITS_WAY, IN_HAND, BENCH, BENCH_SEATS, BENCH_EACH, BENCH_PLACE, BENCH2_ALONG, TAKEOUT_STAND, STAND_AT, cashierIn, gripe, setTissues, tissuesAt, meterWater, OWNER_OUT, OWNER_SPOT, OWNER_YAW, FIRE_SHIFT, KITCHEN_ROUTE, PATH_MAP, type PathRoute, SERVE_COUNTER, PLACE, SICK, SHRINE_FLOWERS, PLATING, READY_SLOTS, PLATE_STACK_ALONG, PLATE_STACK_ACROSS, readyAlong, PLATES_OUT, PLATER_OUT, DRYER, DRAIN, PLATE_COUNT, SINK_BIN, SEAT_STICKS, SEAT_BONES, RICE, SOUP, SOUP_SEATS, SAKE, SAKE_SEATS, SAKE_AT, SAKE_MIN, HELPER_OUT, LOW_RACK, takeDrink, KITCHEN_DROP, kitchenOf, FLOOR_FAR, FLOOR_NEAR, PLATES_SET, SINK, PILE, KITCHEN_FOLK, GENKAN, inGenkan, sauceSide, SEATS_TAKEN, SERVICE, BAR_GATES, TILL, TILL_CASH, anyInStock, batchOf, payIn, TILL_STATE, PLATE_RACK, GUEST_BILLS, DRINKS, yen, payOf, TAKEOUT, takeoutOf, tipOver, TOILETS, WC_GRUMBLE, DRINK_BACK, FRIDGE, FRIDGE_AT, FRIDGE_STATE, isCan, drinkFor, farOf, fridgesOf, storeOf, fridgeUnitOf, gateOf, toiletsOf, type DrinkId, platingOf, alongPath, doorOf, wayInOf, doorAt, doorOutOf, DOOR_LANE, pathLength, pathTo, seatsOf, singleCounter, type Counter, SPILLS, IRONS, type Spill, genkanY, soapPlate, scrubDose, SAY_SEATED, BOWLS, RICE_SEATS, sakeLeft, ownerAway, ownerFree, ownerBack, DRINK_COMING, KITCHEN, DRINK_FRIDGE_TEMP } from './bar'
+import { bossAway, BOSS_BENCH, DRAIN_KINDS, PLATE_FACES, SEATS_SAT, DRAWER_KICK, seatTurn, GRATING, ONIGIRI_TRAY, HAND_WASH, FIGURES, CARRIED, SOY_DISH_AT, WARE_K, FETCHER, FIRE_TEND, SKEWERS, SEAT_MOVE, SEAT_PULL, STOOL_TUCK, SHOE_CELLS, aisleCornerOf, aisleOf, SHOP_PURSE, STOCKER_WC, SUPPLIES, CHOPS_UP, FED, ON_ITS_WAY, IN_HAND, BENCH, BENCH_SEATS, BENCH_EACH, BENCH_PLACE, BENCH2_ALONG, TAKEOUT_STAND, STAND_AT, cashierIn, gripe, setTissues, tissuesAt, meterWater, OWNER_OUT, OWNER_SPOT, OWNER_YAW, FIRE_SHIFT, KITCHEN_ROUTE, PATH_MAP, type PathRoute, SERVE_COUNTER, PLACE, SICK, SHRINE_FLOWERS, PLATING, READY_SLOTS, PLATE_STACK_ALONG, PLATE_STACK_ACROSS, readyAlong, PLATES_OUT, PLATER_OUT, DRYER, DRAIN, PLATE_COUNT, SINK_BIN, SEAT_STICKS, SEAT_BONES, RICE, SOUP, SOUP_SEATS, SAKE, SAKE_SEATS, SAKE_AT, SAKE_MIN, HELPER_OUT, LOW_RACK, takeDrink, KITCHEN_DROP, kitchenOf, FLOOR_FAR, FLOOR_NEAR, PLATES_SET, SINK, PILE, KITCHEN_FOLK, GENKAN, inGenkan, sauceSide, SEATS_TAKEN, SERVICE, BAR_GATES, TILL, TILL_CASH, anyInStock, batchOf, payIn, TILL_STATE, PLATE_RACK, GUEST_BILLS, DRINKS, yen, payOf, TAKEOUT, takeoutOf, tipOver, TOILETS, WC_GRUMBLE, DRINK_BACK, FRIDGE, FRIDGE_AT, FRIDGE_STATE, isCan, drinkFor, farOf, fridgesOf, storeOf, fridgeUnitOf, gateOf, toiletsOf, type DrinkId, platingOf, alongPath, doorOf, wayInOf, doorAt, doorOutOf, DOOR_LANE, pathLength, pathTo, seatsOf, singleCounter, type Counter, SPILLS, IRONS, type Spill, genkanY, soapPlate, scrubDose, SAY_SEATED, BOWLS, RICE_SEATS, sakeLeft, ownerAway, ownerFree, ownerBack, DRINK_COMING, KITCHEN, DRINK_FRIDGE_TEMP, BAG_HANDS } from './bar'
 import { servedWarm } from '@/game/stock/fridgeTemp'
 import { arrivals, buyCase, caseCost } from '@/game/stock/drinkStock'
 import { GAME_SPEED, tick } from '@/scene/kit/speed'
@@ -754,6 +754,19 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     fb.worldToLocal(p)
     heldBagTurn(held, q).premultiply(fb.getWorldQuaternion(HP_Q).invert())
     return true
+  }
+  /** (item 1131) how high a bag handed over the till goes: its foot over the till's partition (TillShield's top, measured where the till
+   * stands: it came down with the till's top), a little clear of it; in the bar's frame, measured again every 2 s (the till can be moved) */
+  const shieldAt = useRef({ y: 0, at: -1e9 })
+  const tillClear = (fb: THREE.Object3D) => {
+    const c = shieldAt.current, now = performance.now()
+    if (now - c.at > 2000) {
+      let root: THREE.Object3D = fb
+      while (root.parent) root = root.parent
+      const sh = root.getObjectByName('TillShield')
+      if (sh) { c.y = fb.worldToLocal(new THREE.Box3().setFromObject(sh).max).y; c.at = now }
+    }
+    return c.y + 0.02
   }
   /** (item 1134) whether their own bag's drawn in their hand yet */
   const bagShown = (v: { id: number }) => { const held = visitorObjs.current.get(v.id)?.getObjectByName('held'); return !!held?.visible && !!held.getObjectByName('held-bag') }
@@ -5357,12 +5370,21 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             hb.quaternion.setFromAxisAngle(UP_Y, STAND_AT.yaw + S.turn * Math.PI * 0.8)
             // (item 1134: over the till into their hand, where it'll hang from their fist (HeldKraftBag), turned as it'll hang there: it went
             // three fifths of the way and was at their side the next moment, a smaller bag)
+            // (item 1131: lifted till its foot's over the till's partition (tillClear), carried across over it, and let down into their hand
+            // in front of the counter: in a straight line from the cashier's hands to theirs it went down through the counter (its foot 0.28 over
+            // the floor half way, the top 0.69); across only once it's up, down only once it's past the partition and the counter's front)
             if (S.give > 0 && v && heldPose(v, HB_AT, HB_Q)) {
-              const e = S.give * S.give * (3 - 2 * S.give)
-              hb.position.lerp(HB_AT, e)
-              hb.position.y += Math.sin(Math.PI * e) * 0.05
-              hb.quaternion.slerp(HB_Q, e)
+              const e = S.give, y0 = hb.position.y
+              const over = Math.max(tillClear(fb), y0, HB_AT.y)
+              const across = THREE.MathUtils.smoothstep(e, 0.15, 0.75), up = THREE.MathUtils.smoothstep(e, 0, 0.35), down = THREE.MathUtils.smoothstep(e, 0.75, 1)
+              hb.position.lerp(HB_AT, across)
+              hb.position.y = THREE.MathUtils.lerp(THREE.MathUtils.lerp(y0, over, up), HB_AT.y, down)
+              hb.quaternion.slerp(HB_Q, across)
             }
+            // (item 1131: the cashier's hands at its handles (BAG_HANDS, crewWalk), up over the partition with it as it's held out)
+            hb.updateWorldMatrix(true, false)
+            hb.localToWorld(BAG_HANDS.left.set(-BAG_HANDLE, BAG_GRIP, 0))
+            hb.localToWorld(BAG_HANDS.right.set(BAG_HANDLE, BAG_GRIP, 0))
           } else if (ho && fb) {
             // (item 1134: handed over, kept where it hangs in their hand till their own is drawn there (their figure's drawn again with it a
             // frame or two on): a blink of an empty hand between)
@@ -8055,6 +8077,8 @@ const HELPER_DIR = new THREE.Vector3(), HELPER_INV = new THREE.Matrix4(), HELPER
  * turn; how long the cashier's copy waits in a hand for theirs to be drawn (seconds of the game's) */
 const HB_FROM = new THREE.Vector3(), HB_AT = new THREE.Vector3(), HB_Q = new THREE.Quaternion(), HP_S = new THREE.Vector3(), HP_Q = new THREE.Quaternion()
 const HAND_OFF_S = 0.3
+/** (item 1131) a takeaway bag's handles each side of its middle, as the cashier's hands hold them (KraftBag's frame) */
+const BAG_HANDLE = 0.035
 /** (item 1133) how long a customer looks round at the server bringing their food (ms) */
 const LOOK_UP_MS = 1800
 /** (item 1134) how far from the till's place a takeaway's gone before it's free for the next (a body's width and a little) */

@@ -85,7 +85,9 @@ const TUCK_EASE_S = 0.25
  * phone comes out (a moment in a queue is not worth it); how fast they must be turning on the spot to take steps round as they turn; their
  * right hand out before them for something handed over (the body's frame); a stood figure's breath, and how far their weight sways them */
 const STAND_SETTLE_S = 0.5, STAND_PHONE_S = 2.5, TURN_STEP = 0.7
-const REACH_OUT = new THREE.Vector3(-0.12, 0.4, 0.44)
+// (item 1131: 0.7 up, out over the till's front edge for the bag let down to them there, held at a hip's height it was (0.4): the bag
+// handed down to it from over the partition fell a metre in a fifth of a second)
+const REACH_OUT = new THREE.Vector3(-0.12, 0.7, 0.44)
 /** (item 1134) stood waiting, their hands together before their belly (just clear of it: its front some 0.25 out there) */
 const CLASP_L = new THREE.Vector3(-0.06, 0.24, 0.31), CLASP_R = new THREE.Vector3(0.06, 0.24, 0.31)
 const STAND_BREATH = 0.011, WEIGHT_SWAY = 0.035, WEIGHT_MOVE_S = 0.6
