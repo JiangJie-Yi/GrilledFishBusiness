@@ -14,7 +14,7 @@ import { askView } from '@/shops/grill/rooms/DormRoom'
 import { setTip } from '@/scene/interact/hoverTip'
 import { glyphCursor } from '@/ui/art/glyphs'
 import { skyNow } from './ambient'
-import { canvasTex, WC_H, plankBoard } from './base'
+import { canvasTex, WC_H, plankBoard, ROOM_K } from './base'
 import { useWcDoor } from './wc'
 
 /** the staff's door, its width along the wall (the toilets' own: the owner found it too narrow at 0.66) */
@@ -436,8 +436,10 @@ export function StaffDoor() {
     const sign = new THREE.Group()
     const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.48, 0.24),
       new THREE.MeshToonMaterial({ color: '#ffffff', map: STAFF_SIGN, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }))
-    // (high on the board, just under the waist rail: the owner's; it sat in the board's middle)
-    plate.position.set(-0.0372, 0.84, 0)
+    // (high on the board, just under the waist rail: the owner's; it sat in the board's middle. Item 1096: with the door ROOM_K as high,
+    // as much lower and smaller)
+    plate.position.set(-0.0372, 0.84 * ROOM_K, 0)
+    plate.scale.setScalar(ROOM_K)
     plate.rotation.y = -Math.PI / 2
     sign.add(plate)
     return { panel, sign }
@@ -478,7 +480,8 @@ export function StaffDoor() {
   const says = () => (st.current.open ? '點一下關上（員工休息室）' : '點一下打開（員工休息室）')
   return (
     <group name="staff-door">
-      <group scale={[1, 1, narrow]}><primitive object={frame} /></group>
+      {/* (item 1096: the toilets' door's frame as made, ROOM_K as high with the room, as wide as the way through) */}
+      <group scale={[1, ROOM_K, narrow]}><primitive object={frame} /></group>
       {/* (the dark of the passage: right across the opening and on behind the posts, the head and the sill, so no plaster shows round its
           edges (the owner saw a pale strip down the side; it stopped 2.5 cm short of each post)) */}
       {/* (pointed at, through the open door (the shut door's in front and takes the pointer first): what's up there, and its light a little up) */}
@@ -500,7 +503,7 @@ export function StaffDoor() {
       }}
         onPointerOver={(ev) => { if (getEdit().on || !inFront(ev)) return; tipOver('員工專用門', says()).onPointerOver(ev) }}
         onPointerOut={(ev) => { tipOver('員工專用門', '').onPointerOut(ev) }}>
-        <group position={[-0.03, 0, 0]} scale={[1, 1, -narrow]}><primitive object={panel} /></group>
+        <group position={[-0.03, 0, 0]} scale={[1, ROOM_K, -narrow]}><primitive object={panel} /></group>
         {/* (on the board's face, a little above its middle, just clear of it) */}
         <primitive object={sign} />
       </group>

@@ -9,10 +9,10 @@ import { LuckyCat } from '@/shops/grill/decor/LuckyCat'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { rainAmbience } from '@/shops/grill/sounds/restroomSound'
 import { FLOOR } from '@/scene/props/floors'
-import { FIGURES, nameOver, GENKAN } from '@/shops/grill/bar'
+import { FIGURES, nameOver, GENKAN, ROOM_K } from '@/shops/grill/bar'
 import { ALONG } from './walking'
 import { crestNorenTexture } from './decorTex'
-import { ShopFront, DOOR_SPILL, SPILL_IN, SPILL_OUT, DOOR_OPEN, RAIN_NOW, doorLight, DOOR_RUN, DOOR_INV, GenkanDoor } from './shopFront'
+import { ShopFront, DOOR_SPILL, SPILL_IN, SPILL_OUT, DOOR_OPEN, RAIN_NOW, doorLight, DOOR_RUN, DOOR_INV, GenkanDoor, FACADE_DROP } from './shopFront'
 import { BIG_HANG, NorenModel, NOREN_REACH, NOREN_PUSH, NOREN_FOLD, NOREN_UNDER, NOREN_GOING, DOOR_GAP, norenBreeze, type ClothUniforms, NOREN_BIG, NOREN_WIDE, NOREN_CORD, CHOCHIN_PAIR, CHOCHIN_OFF, Chochin, FISH_LANTERN_OUT, FishLantern } from './lanterns'
 import { ShoeVases, CAT_STAND_Z, SHOE_CAB_Z, SHOE_CAB_X, ShoeCupboard, CAT_TOP, FELT_TOP, DOOR_CATS, CatStand } from './genkan'
 import { KASA_AT, KasaStand, RainGearWarm } from './seats'
@@ -55,7 +55,8 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
   const yaw = Math.atan2(ALONG.x, ALONG.z)
   // (hung high, its rod well over a customer's head: they duck through only its hem)
   // (the doorway wide, its middle a little off the way in toward the till: the wall's close on the other side)
-  const W = 1.05, H = 2.14, DX = -0.12
+  // (item 1096: the front over the door let down with the room's walls, FACADE_DROP: what hangs from it with it)
+  const W = 1.05, H = 2.14 - FACADE_DROP, DX = -0.12
   // (the rod and cloth hung out toward the doorway's own line, not back in the room)
   const NZ = 0.27
   // (pushed aside by whoever walks through under it, the panels they pass swung away from them and back after (item 203: it hung on, still,
@@ -194,12 +195,15 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
           its eave, each still its own piece: moved, the front takes them along, as they hang from it) */}
       <Movable id="facade" label="門面"><ShopFront />
         <group position-x={DX}>
-        <Movable id="chochin" label="紅燈籠"><group position={[-(W / 2 * NOREN_WIDE + 0.12) + 0.26 - CHOCHIN_OFF, H - 0.08 - 2.25, 0.47]}><Chochin mark={lantern} /></group></Movable>
+        {/* (item 1096: each lantern ROOM_K the size about where it hangs from (its cord's top, Chochin's hang at (-0.26, 2.25) in it), with the way in:
+            let down whole they hung at the people's heads; scaled about its group's middle the red one's hang came 10 cm to the doorway, into
+            the door's head (tests/e2e/_chochin1096)) */}
+        <Movable id="chochin" label="紅燈籠"><group position={[-(W / 2 * NOREN_WIDE + 0.12) + 0.26 * ROOM_K - CHOCHIN_OFF, H - 0.08 - 2.25 * ROOM_K, 0.47]} scale={ROOM_K}><Chochin mark={lantern} /></group></Movable>
         {/* (and the grill's own, cream, 炭火 on it, hung right beside the red one, on its far side from the doorway (the owner's: it hung on the
             doorway's other side)) */}
-        <Movable id="chochin2" label="燒烤燈籠"><group position={[-(W / 2 * NOREN_WIDE + 0.12) + 0.26 - CHOCHIN_OFF - CHOCHIN_PAIR, H - 0.08 - 2.25, 0.47]}><Chochin mark={lantern} style="cream" /></group></Movable>
+        <Movable id="chochin2" label="燒烤燈籠"><group position={[-(W / 2 * NOREN_WIDE + 0.12) + 0.26 * ROOM_K - CHOCHIN_OFF - CHOCHIN_PAIR, H - 0.08 - 2.25 * ROOM_K, 0.47]} scale={ROOM_K}><Chochin mark={lantern} style="cream" /></group></Movable>
         {/* (and under the eave in the doorway's middle the big one, the shop's name 火鉢 on it (item 300; 植樹 before it, item 1071, 聞野 before that; item 1076)) */}
-        <Movable id="chochin-big" label="大紅燈籠"><group position={[0.26, BIG_HANG[0] - 2.25, BIG_HANG[1]]}><Chochin mark={mark} big /></group></Movable>
+        <Movable id="chochin-big" label="大紅燈籠"><group position={[0.26 * ROOM_K, BIG_HANG[0] - FACADE_DROP - 2.25 * ROOM_K, BIG_HANG[1]]} scale={ROOM_K}><Chochin mark={mark} big /></group></Movable>
         </group>
       </Movable>
       {/* the sliding door in the doorway (item 410) */}
@@ -259,10 +263,11 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
       <Movable id="doorbamboo" label="門口綠竹" ground={DOOR_BAMBOO_AT[1]}>
         {/* (item 1044, the owner's 「門口的青竹也會隨風飄盪」: swaying in the street's air with the noren, its own merged meshes' points moved
             each frame: not in a still batch) */}
-        <group position={DOOR_BAMBOO_AT}><DoorBambooSway /></group>
+        {/* (item 1096: ROOM_K the size from its box's foot, under the eave let down with the room's walls: it stood up through it) */}
+        <group position={DOOR_BAMBOO_AT} scale={ROOM_K}><DoorBambooSway /></group>
         {/* (and its soft shadow on the ground round its foot (item 707): the box and the clump over it standing on the street, not floating) */}
-        <group position={DOOR_BAMBOO_AT}><BlobShadow r={0.27} /></group>
-        <group position={DOOR_BAMBOO_AT}><DoorBambooHit {...DOOR_BAMBOO_SAYS} /></group>
+        <group position={DOOR_BAMBOO_AT} scale={ROOM_K}><BlobShadow r={0.27} /></group>
+        <group position={DOOR_BAMBOO_AT} scale={ROOM_K}><DoorBambooHit {...DOOR_BAMBOO_SAYS} /></group>
       </Movable>
       <group position-x={DX}>
       {/* (the street's light out through the doorway, facing in only; and the day spilling in on the genkan's stones (item 306)) */}
@@ -278,14 +283,14 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
           doorway, and the leaves had to stop short of it, the way left open narrower than a customer) */}
       {/* (and beyond it the fish lantern, a round one with a fish hung under it (the owner's, after their photograph of one)) */}
       {/* (turned a quarter round, its fish's side to the street, and a little bigger: 1.15 times (the owner's: 1.3, then a little smaller)) */}
-      <Movable id="fishlantern" label="魚燈" baseTurn={[0, -90, 0]} baseScale={1.15}><group position={[(W / 2 * NOREN_WIDE + 0.12) + FISH_LANTERN_OUT, H - 0.08, 0.47]} scale={0.85} {...FISH_LANTERN_SAYS}><FishLantern /></group></Movable>
+      <Movable id="fishlantern" label="魚燈" baseTurn={[0, -90, 0]} baseScale={1.15}><group position={[(W / 2 * NOREN_WIDE + 0.12) + FISH_LANTERN_OUT, H - 0.08, 0.47]} scale={0.85 * ROOM_K} {...FISH_LANTERN_SAYS}><FishLantern /></group></Movable>
       {/* the noren: three panels side by side, hung from a bamboo rod under the lintel, the rod by a cord at each end from the beam above */}
       <Movable id="noren" label="門簾" blocks>
         {/* (fades when it stands between the camera and what's looked at, as the other hangings do: see OccluderFade) */}
         <group userData={{ fadeOccluder: true }}>
           {/* (the pole laid on the lintel's brackets, no cords; the cloth longer than it was, as wide as the doorway so it stays clear of the walls) */}
           <group position-y={NOREN_CORD}>
-          <group position={[0, H - 0.05, NZ]} scale={[NOREN_WIDE, NOREN_BIG * 1.05, 1]}><NorenModel tex={tex} panels={panels} pole="wood" /></group>
+          <group position={[0, H - 0.05, NZ]} scale={[NOREN_WIDE, NOREN_BIG * 1.05 * ROOM_K, 1]}><NorenModel tex={tex} panels={panels} pole="wood" /></group>
           </group>
         </group>
       </Movable>

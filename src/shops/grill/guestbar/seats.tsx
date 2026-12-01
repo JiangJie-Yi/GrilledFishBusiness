@@ -14,7 +14,7 @@ import { FridgeStock } from '@/shops/grill/dining/fridgeStock'
 import { StoolModel } from '@/shops/grill/decor/BarFurnish'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { dishLines } from '@/game/money/till'
-import { SEAT_PULL, STOOL_TUCK, SHOE_CELLS, BENCH_SEATS, billOf, GUEST_BILLS, DRINKS, fridgesOf, type DrinkId, seatsOf } from '@/shops/grill/bar'
+import { SEAT_PULL, STOOL_TUCK, SHOE_CELLS, BENCH_SEATS, billOf, GUEST_BILLS, DRINKS, fridgesOf, type DrinkId, seatsOf, ROOM_K } from '@/shops/grill/bar'
 import { tick } from '@/scene/kit/speed'
 import { PEOPLE_SCALE } from './staffPoses'
 import { RAIN_NOW } from './shopFront'
@@ -380,12 +380,14 @@ export const SeatBits = memo(function SeatBits({ shoes, soys, soups = NO_SOUPS }
   )
 })
 
-/** the drinks fridges, each its own piece for edit mode: drawn again only if they move */
+/** the drinks fridges, each its own piece for edit mode: drawn again only if they move. (Item 1097, the owner's 「最後飲料櫃也得調整」: each
+ * ROOM_K the size it was made, with the room's walls (bar's FRIDGE as it stands, FRIDGE_MODEL as made): its stock, its doors and its
+ * cold's light with it) */
 export const Fridges = memo(function Fridges({ fridges }: { fridges: NonNullable<ReturnType<typeof fridgesOf>> }) {
   return (
     <>
       {fridges.map((f) => (
-        <Movable key={f.n} id={`drinkfridge${f.n}`} label={`飲料櫃 ${f.n + 1}`}><group name={f.n ? 'look-fridge-b' : 'look-fridge'} position={f.at} rotation-y={f.yaw}><DrinkFridge n={f.n} /><FridgeStock n={f.n} /><FridgeDoor n={f.n} />{f.n === 0 && <DrinkWarm />}</group></Movable>
+        <Movable key={f.n} id={`drinkfridge${f.n}`} label={`飲料櫃 ${f.n + 1}`}><group name={f.n ? 'look-fridge-b' : 'look-fridge'} position={f.at} rotation-y={f.yaw} scale={ROOM_K}><DrinkFridge n={f.n} /><FridgeStock n={f.n} /><FridgeDoor n={f.n} />{f.n === 0 && <DrinkWarm />}</group></Movable>
       ))}
     </>
   )

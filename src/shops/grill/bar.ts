@@ -32,6 +32,11 @@ import { replaces } from '@/scene/kit/hot'
 import { ROLL_SLIPS } from '@/game/money/receipts'
 import { CLEANER_SCRUBS, DISH_SOAP, DISH_SOAP_SQUEEZES, TOILET_CLEANER, takeDose } from '@/game/stock/household'
 import { SOAP_PUMP } from '@/game/service/handWash'
+/** (item 1096, the owner's 「看到畫面中的紅線，我需要等比例均減，已符合角色人物的比例尺」, a red line up the wall from its top to the floor)
+ * the room's heights in the people's measure: its walls and all on them, its doorways, the lamps hung in it and the drinks fridges (item
+ * 1097, 「最後飲料櫃也得調整」) this much of what they were, what's hung on them this much the size: the walls stood 4.6 in the world over the
+ * floor to the staff's 1.75 to 1.9 (2.5 times them), the doors 2.3 times, the fridges 2.4 (dining/base's WALL_H, WAINSCOT, WC_H) */
+export const ROOM_K = 0.6
 
 /*
  * Where the customers sit: one or more counters, each a straight run of stools. A counter is given by its middle
@@ -528,17 +533,22 @@ const WC_END_T = 0.06
  * the stocker goes in. In the side counter's frame: `door` its doorway's clear opening along the wall, `room` the room's two ends along it,
  * `deep` how far its back wall's inside is behind the wall's face (its inside from WALL_OUT to there), `doorH` the doorway's clear height
  */
-export const STORE = { doorW: 0.56, doorH: 1.85, deep: 1.15, sill: 0.06, post: 0.05 }
+// (item 1096: its doorway as much lower as the room's, ROOM_K)
+export const STORE = { doorW: 0.56, doorH: 1.85 * ROOM_K, deep: 1.15, sill: 0.06, post: 0.05 }
 export function storeOf(cs: Counter[]) {
   const t = toiletsOf(cs), fr = fridgesOf(cs)
   if (!t || !fr) return null
   const c = cs[1]
   // (the wall's own start (GuestBar3D's side wall: from -length / 2 - 0.35) and the far fridge's side, where the wall's let out round it
   // (its 4 mm, GuestBar3D's storeWall))
-  const start = -c.length / 2 - 0.35, near = fr[fr.length - 1].z - FRIDGE.W / 2 - 0.004
+  // (item 1097: the fridges ROOM_K the size, still along against the men's room's end, their backs before the beer crates and the cartons
+  // (item 430's); the doorway as wide as it was with them as made (the doors kept their widths, item 1096), the wall on from it to them:
+  // the whole stretch, it was twice as wide, and his place by its middle (the stocker's) before the cartons' end, his way to the second
+  // fridge's back too short for his lane round them (tests/e2e/sinkin.mjs: 5 cm into them))
+  const start = -c.length / 2 - 0.35, near = fr[fr.length - 1].z - FRIDGE.W / 2 - 0.004 - fr.length * (FRIDGE_MODEL.W - FRIDGE.W)
   const mid = (start + near) / 2
   // (the doorway the whole of that stretch (item 467, the owner's 「圓圈挖空，門的寬度應當一致」: it was 0.56 wide in its middle, a strip of wall
-  // left either side, the one by the wall's end a block from the room's side): its posts at the wall's end and against the fridge's side)
+  // left either side, the one by the wall's end a block from the room's side): its posts at the wall's end and where the fridge's side was)
   const door: [number, number] = [start + STORE.post, near - STORE.post]
   // (from just in from the wall's start to just short of the men's room's end wall's outside)
   const room: [number, number] = [start + 0.03, t.m.z - WC_W / 2 - WC_ROOM.E - WC_END_T - 0.004]
@@ -588,14 +598,17 @@ export const FRIDGE_GAP = -0.006
 /** how far behind a fridge's back face the stocker stands to fill it (item 746: 12 cm behind the wall's back as it stood 5.5 cm out, item
  * 535; 6 before that, his hands hung into its back) */
 const FRIDGE_FILL = 0.387
-/** the fridge's size: across, up, deep */
-export const FRIDGE = { W: 0.86, H: 2.17, D: 0.75 }
+/** the drinks fridge as made (blender's drinkfridge.glb: across, up, deep), in its own frame; and as it stands in the room, ROOM_K that
+ * (item 1097: 2.17 high, 4.34 in the world, 2.4 times the staff's height; 1.3 now, 1.45 times them): where it stands and what's laid out
+ * round it from this, the fridge itself drawn at ROOM_K (guestbar/seats' Fridges) */
+export const FRIDGE_MODEL = { W: 0.86, H: 2.17, D: 0.75 }
+export const FRIDGE = { W: FRIDGE_MODEL.W * ROOM_K, H: FRIDGE_MODEL.H * ROOM_K, D: FRIDGE_MODEL.D * ROOM_K }
 /**
  * The back's line along its top (item 745, the owner's 「這邊要平行」, a shot from over the stock room: the head over the drinks fridges'
  * backs (dining/storeRoom's, on them: their 2.17, 1.2 cm, its 7) stood 7 cm over the toilets' walls' caps beside it and 10 over the stock
  * room's end walls, the top's edge in two pieces at two heights): the toilets' and the stock room's walls' caps' tops level with the head's
  */
-export const BACK_TOP = FRIDGE.H + 0.012 + 0.07
+export const BACK_TOP = FRIDGE.H + 0.012 + 0.07 * ROOM_K
 /** each fridge's door: how many are at it just now (GuestBar3D), whether the stocker's filling it (its back's hatch held open for him,
  * from the stock room: items 431, 535; its front door before), and whether the player's opened it (a click) */
 // (`rear`: how far its back's doors are open, 0 shut to 1 open past square (item 554: DiningRoom's FridgeDoor keeps it; the stocker waits on it))

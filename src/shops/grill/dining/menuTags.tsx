@@ -9,7 +9,7 @@ import { tapSound } from '@/scene/interact/tapSound'
 import { signTexture } from '@/scene/props/signFont'
 import { tipOver, SHOP_MENU } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
-import { WAINSCOT, WALL_H } from './base'
+import { WAINSCOT, WALL_H, ROOM_K } from './base'
 
 /**
  * The menu's wooden tags (品書き木札; item 293, the owner's, 2026-11-17: 「菜單的木條可以貼在這，會隨著菜單數量做變更」, the plaster between the
@@ -22,12 +22,13 @@ import { WAINSCOT, WALL_H } from './base'
 // (item 1062, the owner's 「牆上的menu樣式可以再小一些，然後記得垂直置中。」「不然會留空」: 0.075 by 0.34, 1.2 cm apart, the rows' tops at
 // 1.64 and 1.24: the two rows and their rails from 0.90 to 1.66 of a plaster 0.875 to 1.98 high, 32 cm of it bare over them and 5 under.
 // Now 85% of that, and centred)
-const TAG_W = 0.064, TAG_H = 0.29, TAG_T = 0.012, TAG_GAP = 0.01
+// (item 1096: all of it ROOM_K the size, with the room's walls)
+const TAG_W = 0.064 * ROOM_K, TAG_H = 0.29 * ROOM_K, TAG_T = 0.012 * ROOM_K, TAG_GAP = 0.01 * ROOM_K
 /** how many a row holds; each tag's picture's size on the canvas (two rows of them) */
 const TAG_COLS = 17
 /** (item 1062) the plaster they hang on: from the wainscot's cap rail (5 cm round its top edge) up to the rail under the seigaiha frieze
  * (DiningRoom's, WALL_H - 0.31, 2.5 cm); a row's top to the next's; each rail's height over its row */
-const PLASTER_LOW = WAINSCOT + 0.025, PLASTER_HIGH = WALL_H - 0.31 - 0.0125, ROW_STEP = 0.34, RAIL_H = 0.022
+const PLASTER_LOW = WAINSCOT + 0.025 * ROOM_K, PLASTER_HIGH = WALL_H - (0.31 + 0.0125) * ROOM_K, ROW_STEP = 0.34 * ROOM_K, RAIL_H = 0.022 * ROOM_K
 /** each row's top (the wall's height) for so many rows: the rows and the rail over the first, as one, centred up and down on the plaster */
 export function tagTops(rows: number): [number, number] {
   const tall = (Math.max(1, rows) - 1) * ROW_STEP + TAG_H + RAIL_H
@@ -187,7 +188,7 @@ export function MenuTags({ z0, z1 }: { z0: number; z1: number }) {
     g.add(tags)
     // (a rail for each row: a dark strip along the wall just over its tags)
     const rails = TAG_TOPS_NOW.map((top) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.016, RAIL_H, 1), TAG_RAIL_MAT)
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.016 * ROOM_K, RAIL_H, 1), TAG_RAIL_MAT)
       m.position.set(-0.01, top + RAIL_H / 2, (z0 + z1) / 2)
       m.visible = false
       g.add(m)
@@ -295,7 +296,7 @@ export function MenuTags({ z0, z1 }: { z0: number; z1: number }) {
       const inRow = i === 0 ? split : rows.length - split
       r.visible = inRow > 0
       r.position.y = TAG_TOPS_NOW[i] + RAIL_H / 2
-      r.scale.z = Math.max(0.01, inRow * (TAG_W + TAG_GAP) + 0.04)
+      r.scale.z = Math.max(0.01, inRow * (TAG_W + TAG_GAP) + 0.04 * ROOM_K)
     })
     const c = TAG_CANVAS
     if (!TAG_TEX || !c) return

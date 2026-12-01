@@ -9,7 +9,7 @@ import { tipOver, nameOver } from '@/shops/grill/bar'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { getEdit } from '@/shops/grill/edit'
 import { setTip } from '@/scene/interact/hoverTip'
-import { canvasTex } from './base'
+import { canvasTex, ROOM_K } from './base'
 import { KAMIDANA_URL, kamidanaOf, KamiCopy, OrangePlate, SANBO_FLOOR, SanboPart, Sanbo, KamidanaModel, ContactShadow, BLESSING, SHRINE_OPEN, RIPPLE, SPARKS, MOTES, pointsEach, STAR, easeOut, SHRINE_WIDE, SHRINE_DEEP, ShrineDoors, SHRINE_LIFT, Kamidana, KAMI_SC, SHRINE_BACK, CUP_DZ_ALTAR, CUP_FLOOR, CUP_FULL, cupInnerR, GLOW } from './shrine'
 
 /**
@@ -60,8 +60,8 @@ const EBISU_FEET: [number, number, number] = [0.29 + (0.145 - 0.29) * SHRINE_DEE
 /** where the cups stand along the shelf's depth (the offering's light comes from there) */
 const CUPS_FX = 0.29 - 0.375 + CUPS_SHIFT
 /** the altar shelf's depth, out from the wall: the god at the back, raised, the censer before him */
-/** the whole shrine area drawn a size larger, its back still against the wall */
-export const ALTAR_SCALE = 1.2
+/** the whole shrine area drawn a size larger, its back still against the wall (item 1096: and ROOM_K of that, with the room's walls) */
+export const ALTAR_SCALE = 1.2 * ROOM_K
 export const ALTAR_D = 0.58
 /** the offering table drawn shallower than it was modelled (ALTAR_D), its back still to the wall: the owner's, a little less deep (0.53);
  * what's on it brought back to fit, the cups, the flask, the oranges (a little smaller) and the sutra */
@@ -81,8 +81,8 @@ const TABLE_LONG = 0.93
 const SHRINE_LAMP_X = 0.0, SHRINE_LAMP_Z = 0.25, SHRINE_LAMP_SC = 0.75
 /** where the flask stands, by the cups' stand (back 0.02 with them) */
 const FLASK_X = -0.04
-/** and its height: up over the beckoning cats' stand below it, by the door */
-export const ALTAR_Y = 1.42
+/** and its height: up over the beckoning cats' stand below it, by the door (item 1096: ROOM_K as high, with the room's walls) */
+export const ALTAR_Y = 1.42 * ROOM_K
 /** how long the omiki offered stands there, and the extra custom it brings (ms) */
 const OMIKI_MS = 180000
 /** the small shrine's offering table (blender/kamidana.py's KamiTable): three keyaki boards, a dark lip with a gold line inside it, gold front

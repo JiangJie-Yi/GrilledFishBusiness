@@ -7,7 +7,7 @@ import { inkModel } from '@/scene/render/inkHull'
 import { drawRoundPaper } from './roundWindow'
 import { onSky, skyNow } from './ambient'
 import { SIGN_FONT } from '@/scene/props/signFont'
-import { STORE, STORE_STATE, WALL_OUT, FRIDGE_GAP, FRIDGE, handOver, nameOver, WC_ROOM, BACK_TOP } from '@/shops/grill/bar'
+import { STORE, STORE_STATE, WALL_OUT, FRIDGE_GAP, FRIDGE, handOver, nameOver, WC_ROOM, BACK_TOP, ROOM_K } from '@/shops/grill/bar'
 import { EditBlock, Movable } from '@/shops/grill/editor/Movable'
 import { PatternMat } from '@/scene/props/PatternMat'
 import { getEdit } from '@/shops/grill/edit'
@@ -37,7 +37,8 @@ export const STORE_POST = STORE.post, STORE_HEAD = 0.07
 // and the noren's top: hung 5 cm over the opening it left 7.75 cm of plaster under the rail. Up on a rod just under the rail now, its hem
 // where it was: 1.2 long)
 // (item 1052, the owner's 「倉庫的門簾再長一些」: 1.4, its hem 0.59 over the floor (0.76 before), the crates behind still seen under it)
-const STORE_NOREN_L = 1.4
+// (item 1096: ROOM_K of that, with the room's walls: its hem as high over the floor to the people)
+const STORE_NOREN_L = 1.4 * ROOM_K
 /**
  * (item 1053, the owner's 「紅框區那一塊挖掉，讓門簾桿往內進去一些，記得另一面也得同步。」, a red box round the strip over the noren's top from
  * the shop: the dark rail under the frieze and the plaster down to the rod) the doorway open up to the frieze's foot (its top 1.85 before,
@@ -45,7 +46,7 @@ const STORE_NOREN_L = 1.4
  * wall's thickness over the opening from there up, the lintel at its top, seen the same from the stock room; and the noren's rod in the
  * opening, ROD_IN back from the wall's face, as long as the opening is wide, the noren hung from it inside the doorway
  */
-export const STORE_OPEN_TOP = WALL_H - 0.3
+export const STORE_OPEN_TOP = WALL_H - 0.3 * ROOM_K
 const ROD_IN = 0.03
 /** (item 1022) the shop wall's dark rail under its frieze (DiningRoom's, at WALL_H - 0.31, 2.5 cm high): its foot; the noren's rod just
  * under it (its top 2 mm under the rail's foot, in front of the wall as the rail is), and the noren's top round the rod */
@@ -53,7 +54,7 @@ const ROD_IN = 0.03
 const ROD_R = 0.011, ROD_Y = STORE_OPEN_TOP - 0.003 - ROD_R, NOREN_TOP = ROD_Y
 /** (item 1022, 「褐色梁要上」) the lintel over the opening, in the wall's thickness: how high (its foot 2 mm under the opening's top, over the
  * small wall's foot) */
-const LINTEL_H = 0.062
+const LINTEL_H = 0.062 * ROOM_K
 /**
  * The stock room's noren (item 430, the owner's 「這邊挖空並加上掛簾，後面是小儲藏室，倉儲員工專用」): indigo cotton, the shop's back rooms'
  * plain kind: its top band darker where it's sewn over the rod; across its middle, where its two panels part, a white ring round 倉 (the
@@ -124,7 +125,8 @@ function storeNorenMat(wide: number) {
  * there from the start (no light added after: rule 6) and lit or put out by its strength alone. Its frame: on the wall's face (z 0, the room
  * toward -z), x across the room, y down from the arm.
  */
-const LAMP_ARM = 0.42, LAMP_CORD = 0.3
+// (item 1096: its cord ROOM_K as long, the room's top as much lower: the shade over the stocker's head)
+const LAMP_ARM = 0.42, LAMP_CORD = 0.3 * ROOM_K
 const LAMP_SHADE = new THREE.LatheGeometry([[0.104, -0.082], [0.098, -0.076], [0.06, -0.046], [0.024, -0.014], [0.017, 0]].map(([r, y]) => new THREE.Vector2(r, y)), 12)
 const LAMP_SOCKET = new THREE.CylinderGeometry(0.019, 0.021, 0.034, 8, 1, true)
 const LAMP_CORD_GEO = new THREE.CylinderGeometry(0.0035, 0.0035, LAMP_CORD, 5, 1, true)
@@ -792,12 +794,13 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
       </Movable>
       {/* (item 1052: its window, up in the back wall by the far end; out of sight from behind the shop, where the back's open) */}
       <HiddenFromBehind back={deep - 0.004}>
-        <Suspense fallback={null}><StoreWindow x={deep} y0={top - 0.24 - WIN_H} zc={zE - 0.06 - WIN_W / 2} /></Suspense>
+        {/* (item 1096: ROOM_K the size, as far under the top and from the end wall as it was in its measure) */}
+        <Suspense fallback={null}><StoreWindow x={deep} y0={top - (0.24 + WIN_H) * ROOM_K} zc={zE - (0.06 + WIN_W / 2) * ROOM_K} /></Suspense>
       </HiddenFromBehind>
       {/* (its lamp's light kept in it (item 754): unseen slabs where its open back and near end are, casting) */}
       <mesh castShadow geometry={shadeGeo} material={STORE_SHADE_MAT} raycast={NO_RAY} userData={shadeData} />
       {/* (its lamp, on a bracket from the top of its far end wall, over the stock (item 713)) */}
-      <StoreLamp at={[(WALL_OUT + deep) / 2, top - 0.1, zE - 0.006]} />
+      <StoreLamp at={[(WALL_OUT + deep) / 2, top - 0.1 * ROOM_K, zE - 0.006]} />
       {/* (the wall's face on the shop's side over the doorway, and on past it to the far end, the fridges' with it: the pointer stopped there,
           the goods behind not pointed at through it; the fridges' own in front of it) */}
       <mesh position={[-0.004, (STORE_OPEN_TOP + WALL_H) / 2, (door[0] + door[1]) / 2]} rotation-y={-Math.PI / 2} material={STORE_BLOCK_MAT}
@@ -954,9 +957,10 @@ function StoreWindow({ x, y0, zc }: { x: number; y0: number; zc: number }) {
   }
   // (its parts in the stock room's frame: along the wall z, up y, out of the wall's face toward the room -x; the model's origin the window's
   // middle on the wall's face)
-  const yc = y0 + WIN_H / 2, side = WIN_IW / 4 - 0.006
+  // (item 1096: all of it ROOM_K the size about its middle on the wall's face)
+  const yc = y0 + WIN_H * ROOM_K / 2, side = WIN_IW / 4 - 0.006
   return (
-    <group position={[x, yc, zc]}>
+    <group position={[x, yc, zc]} scale={ROOM_K}>
       {/* (the outside seen through the gap: just off the wall's face, behind the lattice) */}
       <mesh position={[-0.0005, 0, 0]} rotation-y={-Math.PI / 2} material={WIN_OUT} raycast={NO_RAY}><planeGeometry args={[WIN_IW, WIN_IH]} /></mesh>
       {/* (the frame, the lattice and the far shoji, fixed on the back track) */}

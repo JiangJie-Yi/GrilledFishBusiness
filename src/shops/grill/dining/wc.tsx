@@ -9,7 +9,7 @@ import { inkModel } from '@/scene/render/inkHull'
 import { heard } from '@/scene/interact/sfx'
 import { useGLTF } from '@react-three/drei'
 import { SIGN_FONT } from '@/scene/props/signFont'
-import { tipOver, POINTER_HINT, TOILETS, WALL_OUT, WC_ROOM, WC_SLIDE, WC_W, BACK_TOP } from '@/shops/grill/bar'
+import { tipOver, POINTER_HINT, TOILETS, WALL_OUT, WC_ROOM, WC_SLIDE, WC_W, BACK_TOP, ROOM_K } from '@/shops/grill/bar'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { getEdit } from '@/shops/grill/edit'
 import { setTip } from '@/scene/interact/hoverTip'
@@ -1019,13 +1019,14 @@ function WcRoom({ w, h, who, wing }: { w: number; h: number; who: 'm' | 'f'
           rail, its nozzle at 1.02 so the hands it dried in the Jet Towel's slot (0.88: the owner's, 0.85 to 0.95) are held some 14 cm under
           it; the towel box beside it, clear over the rail (it sat on it)) */}
       <Movable id={`wc2-${who}-dryer`} label={`烘手機（${name}）`}>
-        <group position={[D - 0.59, 1.3, -s * (w / 2 - 0.004)]} rotation-y={s > 0 ? 0 : Math.PI}>
-          <WcDryer who={who} />
-          <group name={`wc-dryer-${who}`} position={[0, -1.3, 0.4]} />
+        {/* (item 1096: ROOM_K as high and the size, with the room; where hands are held out under it on the floor before it as far out) */}
+        <group position={[D - 0.59, 1.3 * ROOM_K, -s * (w / 2 - 0.004)]} rotation-y={s > 0 ? 0 : Math.PI}>
+          <group scale={ROOM_K}><WcDryer who={who} /></group>
+          <group name={`wc-dryer-${who}`} position={[0, -1.3 * ROOM_K, 0.4]} />
         </group>
       </Movable>
       <Movable id={`wc2-${who}-towelbox`} label={`擦手紙盒（${name}）`}>
-        <group position={[D - 0.26, 1.25, -s * (w / 2 - 0.004)]} rotation-y={s > 0 ? 0 : Math.PI}><WcTowelBox who={who} /></group>
+        <group position={[D - 0.26, 1.25 * ROOM_K, -s * (w / 2 - 0.004)]} rotation-y={s > 0 ? 0 : Math.PI} scale={ROOM_K}><WcTowelBox who={who} /></group>
       </Movable>
       {/* (no お手洗い plaque on the wall: the owner's, the wall kept clean) */}
       <Movable id={`wc2-${who}-duck`} label={`簀之子踏板（${name}）`}><StaticBatch plain>
@@ -1061,7 +1062,8 @@ function WcRoom({ w, h, who, wing }: { w: number; h: number; who: 'm' | 'f'
         <StaticBatch plain>
         {/* (the shoji window by the toilet: washi in a dark lattice, lit from outside; on the back wall, the shop's outside, for both toilets
             alike (the owner's: on each one's end wall, they faced opposite ways)) */}
-        <group position={[E - 0.42, 1.38, -s * (W2 - 0.006)]} rotation-y={s > 0 ? 0 : Math.PI}>
+        {/* (item 1096: ROOM_K as high and the size, with the room) */}
+        <group position={[E - 0.42, 1.38 * ROOM_K, -s * (W2 - 0.006)]} rotation-y={s > 0 ? 0 : Math.PI} scale={ROOM_K}>
           {/* (daylight through the washi, soft and white (the owner's: it read grey, a model shut in the dark): drawn after the room's dark
               so its switch doesn't dim the sky outside) */}
           <mesh position-z={0.0015} renderOrder={5}><planeGeometry args={[0.46, 0.34]} /><meshBasicMaterial color="#fff8ea" toneMapped={false} transparent depthWrite={false} /></mesh>
@@ -1081,12 +1083,13 @@ function WcRoom({ w, h, who, wing }: { w: number; h: number; who: 'm' | 'f'
             was half behind it), its flush unit on the toilet's side of it; on the wall the camera sees (the men's room's turned the other
             way: on its left-hand wall, the cut-away one, it was seen from behind; the owner's)) */}
         <Movable id={`wc2-${who}-remote3`} label={`免治馬桶遙控器（${name}）`}>
-          <group position={[E - 0.55, 1.06, who === 'f' ? W2 : -W2]} rotation-y={who === 'f' ? Math.PI : 0}><WcRemote who={who} flushAt={who === 'f' ? -0.15 : 0.15} /></group>
+          <group position={[E - 0.55, 1.06 * ROOM_K, who === 'f' ? W2 : -W2]} rotation-y={who === 'f' ? Math.PI : 0} scale={ROOM_K}><WcRemote who={who} flushAt={who === 'f' ? -0.15 : 0.15} /></group>
         </Movable>
         {/* (the Otohime in the women's only: the owner's) */}
         {who === 'f' && (
           <Movable id="wc2-f-oto" label="音姬（女廁）">
-            <group position={[E, 1.0, W2 - 0.12]} rotation-y={-Math.PI / 2}><WcOtohime who={who} /></group>
+            {/* (item 1096: the size with the room, over the cistern still (it's on the floor and stays: at ROOM_K of 1.0 it was in its neck)) */}
+            <group position={[E, 0.85, W2 - 0.12]} rotation-y={-Math.PI / 2} scale={ROOM_K}><WcOtohime who={who} /></group>
           </Movable>
         )}
         <Movable id={`wc2-${who}-brush`} label={`馬桶刷（${name}）`}>
@@ -1098,7 +1101,8 @@ function WcRoom({ w, h, who, wing }: { w: number; h: number; who: 'm' | 'f'
           {/* the paper, on its walnut holder on the wall by the toilet (Restroom: thinning with use, a new roll at a click) */}
           {/* (just forward of the seat, clear of the lid as it lifts, on the wall the camera sees in each (the owner's, 2026-11-12: the
               women's on the same side as the men's; it was on the far wall in theirs, the room being turned the other way)) */}
-          <group position={[E - 0.62, 0.62, who === 'f' ? W2 : -W2]} rotation-y={who === 'f' ? Math.PI : 0}><WcPaper who={who} /></group>
+          {/* (item 1096: the size with the room, a little over the seat still (the seat's on the floor and stays: ROOM_K of 0.62 is under it)) */}
+          <group position={[E - 0.62, 0.5, who === 'f' ? W2 : -W2]} rotation-y={who === 'f' ? Math.PI : 0} scale={ROOM_K}><WcPaper who={who} /></group>
         </Movable>
         {who === 'f' && (
           <Movable id="wc2-f-bin" label="生理用品垃圾桶（女廁）">
@@ -1109,7 +1113,7 @@ function WcRoom({ w, h, who, wing }: { w: number; h: number; who: 'm' | 'f'
           <Movable id="wc2-f-pads" label="衛生棉（女廁）">
             {/* (the sanitary pads, free to take, on their shelf on the wall across from the paper) */}
             {/* (along toward the cistern, clear of the remote (the owner's)) */}
-            <group position={[E - 0.22, 0.98, W2]} rotation-y={Math.PI}><WcPads /></group>
+            <group position={[E - 0.22, 0.98 * ROOM_K, W2]} rotation-y={Math.PI} scale={ROOM_K}><WcPads /></group>
           </Movable>
         )}
         <Movable id={`wc2-${who}-lamp2`} label={`隔間紙燈（${name}）`}>
@@ -1265,7 +1269,8 @@ export function ToiletPanel({ who }: { who: 'm' | 'f' }) {
       <group ref={g} onClick={(ev) => { ev.stopPropagation(); if (getEdit().on) return; doorClick(who, Math.max(0, 1 - ev.distance / 8)) }}
         {...tipOver('廁所門', '點一下開關（有人時會敲門）')}>
         <group position={[-0.03, H / 2, 0]}>
-          <primitive object={panel} position-y={-H / 2} />
+          {/* (item 1096: the panel as made for a door 1.85 high, ROOM_K that up, as wide) */}
+          <primitive object={panel} position-y={-H / 2} scale-y={ROOM_K} />
           {/* the lock's little window on its brass plate, over the pull: 使用中 in red while someone's in, 空き in blue */}
           <LockWindow who={who} />
         </group>
@@ -1333,7 +1338,7 @@ export function ToiletHit({ who }: { who: 'm' | 'f' }) {
 }
 /** the door noren's place: its cloth's plane (in front of the panel slid out onto its track, its face at -0.109), its top (up over the
  * head, WC_H to WC_H + 0.07), its rod's height (in front of the head's middle) and the slit between its panels */
-const NOREN_X = -0.138, NOREN_TOP = WC_H + 0.08, NOREN_SLIT = 0.008
+const NOREN_X = -0.138, NOREN_TOP = WC_H + 0.08 * ROOM_K, NOREN_SLIT = 0.008
 export function ToiletDoor({ who, wing }: { who: 'm' | 'f'
   /** (WcRoom's) where the shop's wall's outer face is, past its end, when its end is at the shop's side (item 747) */
   wing?: number }) {
@@ -1353,7 +1358,8 @@ export function ToiletDoor({ who, wing }: { who: 'm' | 'f'
   return (
     <group>
       {/* the frame round the opening: dark cedar posts, the head over them and the sill (blender/wcdoor.py) */}
-      <primitive object={frame} />
+      {/* (item 1096: as made for a door 1.85 high, ROOM_K that up, as wide: the way through as wide for the people) */}
+      <group scale-y={ROOM_K}><primitive object={frame} /></group>
       {/* (the sliding panel: ToiletPanel, not merged) and the little room behind it */}
       <WcRoom w={W} h={H} who={who} wing={wing} />
       {/* the noren, hung from its rod in front of the head: the rod on two little brackets off the head's face, just above the panel's
@@ -1384,7 +1390,7 @@ export function ToiletDoor({ who, wing }: { who: 'm' | 'f'
       </Movable>
       {/* the plaque over it, up on the wall clear of the noren's top: a board with its thickness, its back on the wall's face (the frieze, at
           -0.004; the flat picture had stood 7 cm out in front of it, where a board would be seen floating from the side) */}
-      <mesh geometry={WC_PLAQUE_GEO} position={[-0.006, NOREN_TOP + 0.13, 0]} rotation-y={-Math.PI / 2}>
+      <mesh geometry={WC_PLAQUE_GEO} position={[-0.006, NOREN_TOP + 0.13 * ROOM_K, 0]} rotation-y={-Math.PI / 2} scale={ROOM_K}>
         <meshToonMaterial color="#ffffff" map={wcSign(who)} emissive={WC_ICON[who]} emissiveMap={wcSign(who, true)} emissiveIntensity={0.2} />
       </mesh>
     </group>

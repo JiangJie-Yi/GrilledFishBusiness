@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { shopPicture } from '@/scene/render/flatGate'
 import { signTexture } from '@/scene/props/signFont'
+import { ROOM_K } from '@/shops/grill/bar'
 
 /**
  * The customers' side of the room, behind the aisle: a wall of cream plaster over a dark wooden wainscot, a frieze of
@@ -13,12 +14,18 @@ import { signTexture } from '@/scene/props/signFont'
 export const INK = '#2a1a10'
 export const WP = new THREE.Vector3()
 export const NORMAL = new THREE.Vector3()
-export const WALL_H = 2.3
+/** (item 1096, the owner's 「看到畫面中的紅線，我需要等比例均減，已符合角色人物的比例尺」, a red line up the wall from its top to the floor)
+ * the room's heights in the people's measure: the walls and all on them, the doorways and the lamps hung in it, this much of what they
+ * were, and what's hung on them this much the size: the walls stood 4.6 in the world over the floor to the staff's 1.75 to 1.9 (2.5 times
+ * them), the doors 2.3 times, the wainscot's top at their crowns. At this the walls are 1.5 times them, the doors 1.2 to 1.4, the wainscot
+ * at their middle, the switches at their hands, the pictures at their eyes */
+export { ROOM_K }
+export const WALL_H = 2.3 * ROOM_K
 /** how thick the room's walls are, behind their face */
 export const WALL_T = 0.2
 /** how far down the shop's base goes under the room's floor, for the wall's thickness to stand on it all the way */
 export const BASE_DEPTH = 0.46
-export const WAINSCOT = 0.85
+export const WAINSCOT = 0.85 * ROOM_K
 
 /** a canvas texture of the given size, drawn by `draw` */
 export function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, repeat = false) {
@@ -219,8 +226,8 @@ export function Box({ size, color, ...rest }: { size: [number, number, number]; 
   )
 }
 /** the plaque over the toilet door: お手洗い, and 廁所 under it */
-/** a toilet's door's height */
-export const WC_H = 1.85
+/** a toilet's door's height (item 1096: with the room's, ROOM_K) */
+export const WC_H = 1.85 * ROOM_K
 /** a stretch of the wall (the wall's own frame: z along it, y up), plaster or the dark wainscot, the plaster's
  * pattern laid from the wall's own z so stretches side by side run on into each other */
 /** upright boards of warm brown wood for the wall's foot (the wainscot), twelve to a tile 1.44 across and the wainscot's height, each its own
@@ -256,7 +263,9 @@ export function WallPiece({ z0, z1, y0, y1, plaster = false }: { z0: number; z1:
     const g = new THREE.PlaneGeometry(z1 - z0, y1 - y0)
     // (the plaster a tile every 1.2; the boards twelve centimetres across, running up the wainscot's whole height in one: as the picture's
     // repeat and offset were, uv × repeat + offset)
-    const [ru, rv, ou, ov] = plaster ? [(z1 - z0) / 1.2, (y1 - y0) / 1.2, -z1 / 1.2, y0 / 1.2] : [(z1 - z0) / 1.44, (y1 - y0) / WAINSCOT, -z1 / 1.44, y0 / WAINSCOT]
+    // (item 1096: the boards as much narrower as the wainscot's lower, ROOM_K, their picture's shape kept)
+    const BOARDS = 1.44 * ROOM_K
+    const [ru, rv, ou, ov] = plaster ? [(z1 - z0) / 1.2, (y1 - y0) / 1.2, -z1 / 1.2, y0 / 1.2] : [(z1 - z0) / BOARDS, (y1 - y0) / WAINSCOT, -z1 / BOARDS, y0 / WAINSCOT]
     const uv = g.attributes.uv as THREE.BufferAttribute
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * ru + ou, uv.getY(i) * rv + ov)
     return plaster ? tintByHeight(g, (y0 + y1) / 2) : g

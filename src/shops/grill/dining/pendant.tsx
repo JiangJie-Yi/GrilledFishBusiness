@@ -9,7 +9,7 @@ import { AnchoredLight } from '@/scene/render/AnchoredLight'
 import { QUALITY } from '@/scene/render/quality'
 import { lampLit } from '@/shops/grill/decor/lampShades'
 import { nightGlow } from './ambient'
-import { INK, WALL_H } from './base'
+import { INK, WALL_H, ROOM_K } from './base'
 import { GLOW } from './shrine'
 
 /**
@@ -237,6 +237,9 @@ export function Pendant({ z, drop, pool, band = 0, hang = 0 }: { z: number; drop
   hang?: number }) {
   return (
     <group position={[0, WALL_H, z]}>
+      {/* (item 1096: the lamp, its cord and its glow ROOM_K the size, hung from the room's top as much lower: its pool of light on the bar top
+          where it falls, outside it) */}
+      <group scale={ROOM_K}>
       {/* (a paper lantern: the oval of ribbed washi, a pale wooden ring at each end, a little ring at the top for the cord; the cord, the
           rings and the loop never move: drawn as one) */}
       <StaticBatch plain>
@@ -256,6 +259,7 @@ export function Pendant({ z, drop, pool, band = 0, hang = 0 }: { z: number; drop
         <sprite scale={2.2} material={PENDANT_BLOOM} raycast={NO_RAY} />
         {/* (and its own light, a little under the lantern's middle (item 194)) */}
         {QUALITY.tier !== 'low' && <PendantLight y={-0.12} />}
+      </group>
       </group>
       {/* (the pool of light on the bar top below, down from the lamp's height) */}
       <mesh position-y={pool - WALL_H + 0.004} rotation-x={-Math.PI / 2} renderOrder={1} raycast={NO_RAY} geometry={PENDANT_POOL_GEO}>
