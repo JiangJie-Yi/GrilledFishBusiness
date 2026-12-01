@@ -29,6 +29,14 @@ export const sayTip = (t: NonNullable<Tip>, ms = 2500) => {
   holdTill = performance.now() + ms
 }
 export const setTip = (t: Tip) => {
+  // (the owner carried (items 1103, 1104): nothing under the pointer named, its tag over him; only where he'd be put down (dropTip))
+  if (HOVER.carry) return
+  showTip(t)
+}
+/** (items 1103, 1104) the tag for where the one carried would be put down (a waiting bench, the till), or none: the only one put up while
+ * they're carried (staff/Boss.tsx) */
+export const dropTip = (t: Tip) => showTip(t)
+const showTip = (t: Tip) => {
   if (t && holdTill && performance.now() < holdTill && !(t.title === tip?.title && t.hint === tip?.hint)) return
   if (!t) holdTill = 0
   if (t && HOVER.paused) t = null

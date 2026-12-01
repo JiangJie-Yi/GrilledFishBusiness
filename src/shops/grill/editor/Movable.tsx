@@ -798,8 +798,9 @@ export function EditBlock({ children, whole = true }: { children: ReactNode; who
   return <group userData={whole ? { editBlock: true } : {}} onPointerDown={stop} onPointerOver={stop} onPointerMove={stop} onClick={click}>{children}</group>
 }
 
-/** each piece's group by its id (item 213: what's chosen found to be drawn over the veil) */
-const PIECE_GROUPS = new Map<string, Set<THREE.Object3D>>()
+/** each piece's group by its id (item 213: what's chosen found to be drawn over the veil; items 1103, 1104: the till's and the benches', lit
+ * as where the owner carried would be put down, staff/Boss.tsx) */
+export const PIECE_GROUPS = new Map<string, Set<THREE.Object3D>>()
 /** how dark the rest of the room is while something's chosen (what it's multiplied by) */
 const DIM = 0.4
 /** the veil's place in the drawing (after everything solid in the room, before the handles: 1000 up) and how far what's chosen is lifted */

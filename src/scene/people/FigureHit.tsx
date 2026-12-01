@@ -43,12 +43,16 @@ function FigureHitImpl({ title, hint, onPointerDown, grabbable, cursor }: { titl
   grabbable?: () => boolean }) {
   const box = useRef<THREE.Mesh>(null)
   const fits = useRef(0)
+  /** (items 1103, 1104) left by the pointer while being carried: what's to be put out once they're let go (below), unless the pointer's come
+   * back onto them meanwhile. The owner carried to the till, the pointer a little ahead of him, went on glowing where he was let down */
+  const left = useRef<THREE.Object3D | null>(null)
   const over = useMemo(() => {
     const w = whoOver(title, hint)
     if (!grabbable && !cursor) return w
     let mine = ''
     return {
       onPointerOver: (e: ThreeEvent<PointerEvent>) => {
+        left.current = null
         w.onPointerOver(e)
         const el = e.nativeEvent?.target as HTMLElement | null
         // (their own pointer over them (item 624), else the grabbing hand where they can be taken up)
@@ -60,7 +64,7 @@ function FigureHitImpl({ title, hint, onPointerDown, grabbable, cursor }: { titl
       },
       onPointerOut: (e: ThreeEvent<PointerEvent>) => {
         w.onPointerOut(e)
-        if (GRABBING.on) return
+        if (GRABBING.on) { left.current = e.eventObject.parent; return }
         const el = e.nativeEvent?.target as HTMLElement | null
         if (el?.style && mine && el.style.cursor === mine) el.style.cursor = ''
         if (mine && FIGURE_CURSOR.cursor === mine) FIGURE_CURSOR.cursor = ''
@@ -70,6 +74,8 @@ function FigureHitImpl({ title, hint, onPointerDown, grabbable, cursor }: { titl
     }
   }, [title, hint, grabbable, cursor])
   useFrame(() => {
+    // (let go, the pointer gone off them while they were carried: their glow put out now (it was kept on through the carry))
+    if (left.current && !GRABBING.on) { glowOff(left.current); left.current = null }
     const me = box.current, p = me?.parent
     if (!me || !p) return
     // (a figure not shown (upstairs while at work, gone home) isn't pointed at (item 540): R3F points at hidden meshes too, and its box

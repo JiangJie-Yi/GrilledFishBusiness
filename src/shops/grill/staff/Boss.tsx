@@ -17,15 +17,19 @@ import { getClock } from '@/ui/kit/clockStore'
 import { DrinkBottle } from '@/shops/grill/dining/bottles'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
 import { BAR_GATES, BOSS_BED, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, OWNER_GRILL, OWNER_OUT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
-  kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, type DrinkId } from '@/shops/grill/bar'
+  kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, TAKEOUT_STAND, TILL, TILL_STATE, type DrinkId } from '@/shops/grill/bar'
 import { BENCH_MARKS } from '@/shops/grill/guestbar/seats'
+import { PIECE_GROUPS } from '@/shops/grill/editor/Movable'
+import { dropGlow, HOVER } from '@/scene/interact/hoverGlow'
+import { dropTip, FIGURE_CURSOR, type Tip } from '@/scene/interact/hoverTip'
+import { TILL_MIND, overTill, ringsUp, tillMindOver, tillSeatFor, type TillSeat } from '@/game/money/ownerTill'
 import { PEOPLE_SCALE } from '@/shops/grill/guestbar/staffPoses'
 import { dormDoing } from '@/game/staff/dormLife'
 import { businessDay } from '@/game/world/weather'
 import { BOSS_BODY, bossWorn, layBeat, riseBeat, sleepsDown, wakesUp, shaken, shakenAwake, sleepsAgain, relieBeat, RISE_S } from '@/game/staff/bossStamina'
 import { footDust, newSteps } from '@/scene/effects/DustPuffs'
 const FEET = new THREE.Vector3()
-import { RUSH, SPEAKERS, STAFF_TALK } from '@/game/world/shopState'
+import { CREW_ROLES, RUSH, SPEAKERS, STAFF_TALK } from '@/game/world/shopState'
 import { crewPace, holdFor, typedMs } from '@/game/world/speechPace'
 import { Typed } from '@/ui/kit/Typed'
 import { FigureHit, GRABBING } from '@/scene/people/FigureHit'
@@ -246,6 +250,18 @@ const AWAY_RULE = { on: true }
 const SIT_REACH = 0.4, BENCH_TOP = 0.29 * PEOPLE_SCALE, SIT_LEAN = -0.07
 const SIT_OPEN: [number, number] = [8, 5], SIT_SHUT: [number, number] = [40, 25]
 const SIT_W = new THREE.Vector3(), SIT_A = new THREE.Vector3(), SIT_B = new THREE.Vector3(), SIT_INV = new THREE.Matrix4()
+/** (item 1103) scratch for the till as somewhere to put him: where he's held and its two seats, in its own frame; the way a seat faces */
+const TILL_L = new THREE.Vector3(), TILL_S = new THREE.Vector3(), TILL_H = new THREE.Vector3(), TILL_DIR = new THREE.Vector3()
+/** (items 1103, 1104) where he's held while he's carried (the world's), looked at each frame for where he'd be put down; how long where he's
+ * let down onto stays lit as he lands (ms: the press's own flash is a fifth of a second, hoverGlow's) */
+const DROP_W = new THREE.Vector3(), DROP_LINGER = 450
+/** (items 1103, 1104) a piece's group (editor/Movable's, by its id): what's lit as where he'd be put down */
+const pieceRoot = (id: string) => PIECE_GROUPS.get(id)?.values().next().value ?? null
+/** (items 1103, 1104) what the tag by the pointer says over where he'd be put down, in the page's language */
+const dropSays = (to: 'bench' | TillSeat): NonNullable<Tip> => to === 'bench'
+  ? { title: pick3('候位長凳', '待合のベンチ', 'Waiting bench'), hint: pick3('放開：老闆坐下來歇一會兒', '離すと：店主が腰かけてひと休み', 'Let go: he sits down for a rest') }
+  : { title: pick3('收銀台', '帳場', 'Till'), hint: to === 'cashier' ? pick3('放開：老闆坐下來顧收銀，幫客人結帳', '離すと：店主がレジに座って会計する', 'Let go: he minds the till and rings people up')
+    : pick3('放開：老闆坐在收銀員旁邊陪著', '離すと：店主がレジ係の隣に座る', 'Let go: he sits by the cashier') }
 /** whether the shop was open the frame before (the module's, not his: he's drawn afresh as the shop shuts, and his own memory of it went
  * with the old one, the moment it shut never seen) */
 const SHOP_WAS = { open: false }
@@ -912,9 +928,60 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   /** (item 652) put down off his round's line by the player: since when (performance.now()), how long he stays there before going back of
    * his own accord (sooner if he's wanted: the shop open, a taste or a drink for him, bed) */
   // (`keys`: left there by the keys (item 802), not put down; `round`: let go on his round's line, on with his round from there once it's up)
-  const away = useRef<{ since: number; stay: number; keys?: boolean; round?: boolean; bench?: boolean } | null>(null)
-  /** (item 1056) the waiting bench's place he sits on, let down over it: its number, the seat's top (his parent's frame), which way it faces */
-  const sit = useRef<{ k: number; x: number; z: number; y: number; yaw: number } | null>(null)
+  // (`bench`, item 1056: sat on the waiting bench; `till`, item 1103: sat at the till, in which of its seats)
+  const away = useRef<{ since: number; stay: number; keys?: boolean; round?: boolean; bench?: boolean; till?: TillSeat } | null>(null)
+  /** (item 1056) the waiting bench's place he sits on, let down over it: its number, the seat's top (his parent's frame), which way it faces;
+   * (item 1103) or the till's seat, `till` which (`k` -1: no place of the bench's) */
+  const sit = useRef<{ k: number; x: number; z: number; y: number; yaw: number; till?: TillSeat } | null>(null)
+  /** (items 1103, 1104) where he'd be put down just now as he's carried, lit (a bench, the till with the seat he'd take): its key, lit afresh
+   * only as it changes */
+  const dropKey = useRef('')
+  /** (item 1103) the till's seats' marks (register.tsx's `cashier-seat`, `helper-seat`): found once and kept while they're in the room,
+   * looked for again (through the whole room) no more than once a second while they aren't */
+  const tillMarks = useRef(new Map<string, { o: THREE.Object3D | null; at: number }>())
+  const tillMark = (name: string) => {
+    const k = tillMarks.current.get(name)
+    if (k?.o?.parent) return k.o
+    if (k && performance.now() - k.at < 1000) return null
+    const o = scene.getObjectByName(name) ?? null
+    tillMarks.current.set(name, { o, at: performance.now() })
+    return o
+  }
+  /** (item 1103) the till's seat he'd sit on, let go where he's held (the world's): over its counter or near its seats (game/money/ownerTill's
+   * overTill, in the till's own frame, the cashier's chair's mark's); the cashier's chair with no cashier on tonight, else the helper's stool
+   * beside it; its top and which way it faces (the mark's -z, as the cashier's sat in it: Roasting's crewWalk), in his parent's frame */
+  const tillSeat = (at: THREE.Vector3, parent: THREE.Object3D) => {
+    const cm = tillMark('cashier-seat'), hm = tillMark('helper-seat'), f = cm?.parent
+    if (!cm || !f) return null
+    f.updateWorldMatrix(true, false)
+    f.worldToLocal(TILL_L.copy(at))
+    f.worldToLocal(cm.getWorldPosition(TILL_S))
+    const seats: [number, number][] = [[TILL_S.x, TILL_S.z]]
+    if (hm) { f.worldToLocal(hm.getWorldPosition(TILL_H)); seats.push([TILL_H.x, TILL_H.z]) }
+    if (!overTill(TILL_L.x, TILL_L.z, TILL.W, TILL.D, seats)) return null
+    const seat: TillSeat = hm ? tillSeatFor([...CREW_ROLES.values()].includes('cashier')) : 'cashier'
+    const mk = seat === 'helper' && hm ? hm : cm
+    parent.updateWorldMatrix(true, false)
+    const top = parent.worldToLocal(mk.getWorldPosition(SIT_W))
+    TILL_DIR.set(0, 0, -1).transformDirection(mk.matrixWorld).transformDirection(SIT_INV.copy(parent.matrixWorld).invert())
+    return { k: -1, x: top.x, z: top.z, y: top.y, yaw: Math.atan2(TILL_DIR.x, TILL_DIR.z), till: seat }
+  }
+  /** (items 1103, 1104) the putting out of where he was let down, a moment after he lands there (its timer) */
+  const dropOut = useRef(0)
+  /** (items 1103, 1104) let go: the pointer lights and names what it's over again; where he'd have gone put out, or, let down onto it, lit a
+   * moment more as he lands (DROP_LINGER: it took him) */
+  const endDrop = () => {
+    HOVER.carry = false
+    const landed = !!dropKey.current
+    dropKey.current = ''
+    window.clearTimeout(dropOut.current)
+    if (landed) dropOut.current = window.setTimeout(() => dropGlow([]), DROP_LINGER)
+    else dropGlow([])
+    dropTip(null)
+    if (FIGURE_CURSOR.cursor === CURSOR_HOLD) FIGURE_CURSOR.cursor = ''
+  }
+  // (gone, carried or just let down (drawn afresh as the shop shuts): the pointer's its own again all the same, nothing left lit)
+  useEffect(() => () => { window.clearTimeout(dropOut.current); HOVER.carry = false; dropGlow([]) }, [])
   /** (item 1056) the bench's free place nearest where he's let go (the world's), if he's near enough it: where on it he sits */
   const benchSeat = (at: THREE.Vector3, parent: THREE.Object3D) => {
     let best = -1, bd = SIT_REACH
@@ -1124,8 +1191,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       // want its places: given up to them with a word)
       const giveUp = !!aw.bench && BOSS_BENCH.taken.size >= BENCH_SEATS - 1
       if (giveUp) setSay({ text: pick3('來來，請坐請坐。', 'どうぞどうぞ、座って。', 'Here, have a seat.'), key: Date.now() })
+      // (item 1103: at the till, his while there over (ringing them up, not while anyone's still to pay: game/money/ownerTill), wanted or not)
+      const tillOver = !!aw.till && tillMindOver((performance.now() - aw.since) / 1000, aw.stay, ringsUp(aw.till), TILL_STATE.queue, TILL_STATE.k >= 0)
+      if (tillOver) setSay({ text: pick3('好，回去顧火了。', 'さて、火の番に戻るか。', 'Right, back to the fire.'), key: Date.now() })
       if (aw.round && !wanted && performance.now() - aw.since > aw.stay * 1000 && onRound(s.x, s.z)) away.current = null
-      else if (giveUp || performance.now() - aw.since > (wanted && !aw.bench ? (aw.keys ? DRIVE_WANTED * 1000 : 1500) : aw.stay * 1000)) {
+      else if (giveUp || tillOver || (!aw.till && performance.now() - aw.since > (wanted && !aw.bench ? (aw.keys ? DRIVE_WANTED * 1000 : 1500) : aw.stay * 1000))) {
         if (sit.current) { sit.current = null; BOSS_BENCH.k = -1 }
         const frame = BOSS_BED.frame
         const here = frame.worldToLocal(m.getWorldPosition(new THREE.Vector3()))
@@ -1345,6 +1415,21 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           s.x += vx; s.z += (CARRY_AT.z - s.z) * k
           b.rotation.z = Math.max(-0.5, Math.min(0.5, -vx * 18))
         }
+        // (items 1103, 1104, the owner's 「老闆也可以拖至收銀台，且會發亮。」「候位長椅也要可以發亮。」: where he'd be put down if he were let
+        // go now, lit as what the pointer's over is and named by the pointer: a waiting bench with a place free near him (he'd sit on it),
+        // the till's counter and the seat he'd take at it; nothing else lights while he's carried (hoverGlow's HOVER.carry). Looked at as
+        // his letting go is, so what's lit is where he goes)
+        const at = m.parent.localToWorld(DROP_W.set(s.x, 0, s.z))
+        const bench = benchSeat(at, m.parent)
+        const till = bench ? null : tillSeat(at, m.parent)
+        const key = bench ? `bench${bench.k < BENCH_EACH ? 0 : 1}` : till?.till ? `till-${till.till}` : ''
+        if (key !== dropKey.current) {
+          dropKey.current = key
+          const lit = bench ? [pieceRoot(bench.k < BENCH_EACH ? 'bench' : 'bench2')]
+            : till ? [pieceRoot('till-counter'), pieceRoot(till.till === 'helper' ? 'till-stool-lo' : 'till-stool-hi')] : []
+          dropGlow(lit.filter((o): o is THREE.Object3D => !!o))
+          dropTip(bench ? dropSays('bench') : till?.till ? dropSays(till.till) : null)
+        }
       } else {
         const k = Math.max(0, Math.min(1, 1 - (cr.until - performance.now()) / 260))
         s.x += (cr.to[0] - s.x) * k; s.z += (cr.to[1] - s.z) * k
@@ -1505,10 +1590,16 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       if (edit || g <= s.y + STEP_UP) s.ground = g
     }
     // (item 1056: off the bench once he's no longer put there (taken up, off to bed from it at closing, sent back): not turned to it on his way)
-    if (sit.current && (!away.current?.bench || bd.phase !== 'off')) { sit.current = null; BOSS_BENCH.k = -1 }
+    // (item 1103: and off the till's seat likewise)
+    if (sit.current && (!(away.current?.bench || away.current?.till) || bd.phase !== 'off')) { sit.current = null; BOSS_BENCH.k = -1 }
     // (item 1056: let down onto the bench, its seat's what's under him (its boards are in a batch: not found by a ray), turned to face the room)
     const sat = sit.current
-    if (sat && !carry.current?.on) { s.ground = sat.y; s.yaw = sat.yaw }
+    if (sat && !carry.current?.on) {
+      s.ground = sat.y; s.yaw = sat.yaw
+      // (item 1103: in the cashier's chair, he's the one at the till: those paying rung up by him (bar's cashierIn: no one called round to
+      // them), turned round to the takeaway stand behind him and back as he hands a bag over it, as the cashier is (Roasting's crewWalk))
+      if (sat.till && ringsUp(sat.till)) { TAKEOUT_STAND.cashierAt = performance.now(); s.yaw += TAKEOUT_STAND.turn * Math.PI * 0.8 }
+    }
     const scale = m.parent?.getWorldScale(new THREE.Vector3()).y || 1
     // (item 748: a jump asked for, on his feet: up he springs (the fall below brings him down, a little bounce as he lands))
     if (kk.jump) { kk.jump = false; if (!bedOn && !carry.current && canJump(s.y, s.ground, s.vy)) s.vy = DRIVE.jump / scale }
@@ -1809,7 +1900,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   const bossHint = useMemo(() => () => (bed.current.phase === 'sleep' ? pick3('睡著了｜多搖幾下把他搖醒（沒事的話會再睡）', '眠っている｜何度か揺すると起きる（用がなければまた寝る）', 'Asleep | shake him a few times to wake him (nothing to do, he sleeps on)')
     : bed.current.phase === 'awake' ? pick3('醒了｜按一下叫他起來（三秒內不叫就再睡）', '起きた｜クリックで起こす（3秒以内に呼ばないとまた寝る）', 'Awake | click to get him up (3 s, or he lies back down)')
     : canCarry() ? pick3('按住拖著走，放在哪裡就站在哪裡', 'ドラッグで運べる（下ろした所に立つ）', "Drag to carry him (he stands where he's put)") : ''), [canCarry])
-  const bossCursor = useMemo(() => () => (bed.current.phase === 'sleep' ? CURSOR_SHAKE : bed.current.phase === 'awake' ? CURSOR_GRAB : canCarry() ? CURSOR_GRAB : null), [canCarry])
+  // (held, the closed hand: the pointer back onto him as he's carried, it had turned to the open one)
+  const bossCursor = useMemo(() => () => (carry.current?.on ? CURSOR_HOLD : bed.current.phase === 'sleep' ? CURSOR_SHAKE : bed.current.phase === 'awake' ? CURSOR_GRAB : canCarry() ? CURSOR_GRAB : null), [canCarry])
   /** (item 635) taken up by the pointer: carried after it, held off the floor, swinging; let go, down on his round's line near there and on
    * with his round from it; (item 652) let go anywhere else in the shop, down there (or as near it as he'd stand clear), where he stays a
    * while before he finds his way back */
@@ -1819,11 +1911,19 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     const bd0 = bed.current
     if (bd0.phase === 'back' && bd0.home) { bd0.phase = 'off'; bd0.home = false }
     away.current = null
-    // (taken up off the bench, item 1056)
+    // (taken up off the bench, item 1056, or the till's seat, item 1103)
     if (sit.current) { sit.current = null; BOSS_BENCH.k = -1 }
     dropStop.current?.()
     dropStop.current = null
     carry.current = { on: true, px: x, py: y, from: [s.x, s.z], to: [s.x, s.z], until: 0 }
+    // (items 1103, 1104: while he's carried, only where he'd be put down lights up and is named (hoverGlow's HOVER.carry, the frame's look at
+    // it): his own tag down, and the closed hand kept over whatever he's carried across (bar's handOver leaves a person's own pointer be))
+    HOVER.carry = true
+    dropKey.current = ''
+    window.clearTimeout(dropOut.current)
+    dropGlow([])
+    dropTip(null)
+    FIGURE_CURSOR.cursor = CURSOR_HOLD
     // (gone from his fire this moment, not a second on (Roasting's grace for him: a piece it took up for him meanwhile went to where his
     // hands had been))
     if (AWAY_RULE.on) OWNER_GRILL.seenAt = -1e9
@@ -1836,6 +1936,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up)
       if (controls) controls.enabled = true
       GRABBING.on = false
+      endDrop()
       document.body.style.cursor = ''
       if (el?.style && el.style.cursor === CURSOR_HOLD) el.style.cursor = ''
       const c = carry.current
@@ -1872,6 +1973,28 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         setSay({ text: [pick3('哦，坐一下也好。', 'おっ、ちょっと座るか。', 'Oh, a sit-down. Why not.'),
           pick3('嘿咻……腳歇一下。', 'よっこいしょ……足を休めるか。', 'Hup... rest the feet a bit.'),
           pick3('等位子的椅子，坐起來還不錯嘛。', '待合のベンチ、座り心地いいな。', 'Not bad, this waiting bench.')][r], key: Date.now() })
+        return
+      }
+      // (item 1103, the owner's 「老闆也可以拖至收銀台，且會發亮。」: let go over the till, he sits at it: in the cashier's chair with no
+      // cashier on tonight, those paying rung up by him and the takeaways' bags handed over it; with one on, on the helper's stool beside her
+      // chair, keeping her company. A while, longer while anyone's still to pay (game/money/ownerTill), then back to his fire as from anywhere)
+      const tillAt = mv?.parent ? tillSeat(mv.getWorldPosition(DROP_W), mv.parent) : null
+      if (tillAt?.till) {
+        dropStop.current?.()
+        dropStop.current = null
+        ++dropToken.current
+        sit.current = tillAt
+        c.to = [tillAt.x, tillAt.z]
+        const [least, more] = openRef.current ? TILL_MIND.open : TILL_MIND.shut
+        away.current = { since: performance.now(), stay: least + Math.random() * more, till: tillAt.till }
+        const r = Math.floor(Math.random() * 3)
+        setSay({ text: tillAt.till === 'cashier'
+          ? [pick3('好，收銀我來顧！', 'よし、レジは任せとけ！', "Right, I'll mind the till!"),
+            pick3('來來，要結帳的這邊請～', 'はいはい、お会計はこちらへ〜', 'This way to pay, folks~'),
+            pick3('偶爾坐坐收銀台也不錯。', 'たまには帳場に座るのもいいな。', 'The till, for a change. Not bad.')][r]
+          : [pick3('我在旁邊陪你顧。', '隣で見てるからな。', "I'll keep you company here."),
+            pick3('收銀辛苦了，我坐一下。', 'レジお疲れさん、ちょっと座るよ。', 'Good work at the till. Mind if I sit?'),
+            pick3('嗯，從這裡看得到整間店。', 'うん、ここから店がよく見える。', 'Hm, you see the whole shop from here.')][r], key: Date.now() })
         return
       }
       const ask = mv?.parent && fr ? fr.worldToLocal(mv.getWorldPosition(new THREE.Vector3())) : null

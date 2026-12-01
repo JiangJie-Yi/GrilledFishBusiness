@@ -6,6 +6,7 @@ import { RegionAtlas } from '@/scene/render/RegionAtlas'
 import { Omamori } from '@/shops/grill/decor/Omamori'
 import type { Lang } from '@/data/i18n'
 import { setTip } from '@/scene/interact/hoverTip'
+import { HOVER } from '@/scene/interact/hoverGlow'
 import { LuckyCat } from '@/shops/grill/decor/LuckyCat'
 import { IpadModel } from '@/shops/grill/till/Ipad'
 import { TillBoxes } from '@/shops/grill/till/TillBoxes'
@@ -35,6 +36,11 @@ const TILL_BOXES = [['bags', '紙袋'], ['napkins', '紙巾'], ['rolls', '收銀
  * the takeaway stand behind it still 10 cm clear of its back) */
 const TILL_CHAIR: [number, number, number] = [0.05, 0, 0.70]
 const TILL_SEAT = 0.452
+/** the helper's stool along from the chair, turned a little to it (blender/tillstools.py's TillStoolLow, 34 cm to its seat), and its seat's
+ * height as the chair's is measured (the rush's dome over the frame): where the owner sits, put at the till with a cashier on (item 1103) */
+const TILL_STOOL: [number, number, number] = [-0.44, 0, 0.68]
+const TILL_STOOL_YAW = -0.28
+const STOOL_SEAT = 0.352
 // (the till and all on and about it, some thirty pieces: likewise drawn again only for its own changes)
 export const Register = memo(RegisterImpl, (a, b) => a.yaw === b.yaw && a.top === b.top && a.lang === b.lang && a.at.equals(b.at))
 function RegisterImpl({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; top: number; lang: Lang }) {
@@ -50,8 +56,11 @@ function RegisterImpl({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
         <group position={at} rotation-y={yaw}><group name="cashier-seat" position={[TILL_CHAIR[0], TILL_SEAT * PEOPLE_SCALE, TILL_CHAIR[2]]} /></group>
       </Movable>
       <Movable id="till-stool-lo" label="收銀矮凳"><StaticBatch plain>
-        <group position={at} rotation-y={yaw}><group position={[-0.44, 0, 0.68]} rotation-y={-0.28} scale={PEOPLE_SCALE}><TillStoolModel which="Low" /></group></group>
-      </StaticBatch></Movable>
+        <group position={at} rotation-y={yaw}><group position={TILL_STOOL} rotation-y={TILL_STOOL_YAW} scale={PEOPLE_SCALE}><TillStoolModel which="Low" /></group></group>
+      </StaticBatch>
+        {/* (its seat's mark, as the chair's: the owner's, put at the till with a cashier on (item 1103, staff/Boss.tsx); facing as it does) */}
+        <group position={at} rotation-y={yaw}><group name="helper-seat" position={[TILL_STOOL[0], STOOL_SEAT * PEOPLE_SCALE, TILL_STOOL[2]]} rotation-y={TILL_STOOL_YAW} /></group>
+      </Movable>
       <Movable id="till-counter" label="收銀櫃檯" blocks><StaticBatch plain>
       <group position={at} rotation-y={yaw}>
       {/* (local x along the bar, +z toward the cashier, behind it) */}
@@ -401,8 +410,9 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
           window.dispatchEvent(new CustomEvent('jgs-till', { detail: TILL_STATE.manual }))
         }} onPointerMove={(e) => {
           e.stopPropagation()
-          // (only its front can be taken hold of, and only where it can be seen: not through the case from the side or behind)
-          const seen = !getEdit().on && !behindBody(e)
+          // (only its front can be taken hold of, and only where it can be seen: not through the case from the side or behind; nor with the
+          // owner carried over it (item 1103: only where he'd be put lights up))
+          const seen = !getEdit().on && !HOVER.carry && !behindBody(e)
           const onKey = seen && DRAWER_KEY.test(e.object.name)
           setDrawerKeyHover(onKey, e.nativeEvent)
           setDrawerHover(seen && !onKey && DRAWER_FRONT.test(e.object.name), e.nativeEvent)

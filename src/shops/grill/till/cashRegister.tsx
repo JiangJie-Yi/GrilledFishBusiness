@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { inkModel } from '@/scene/render/inkHull'
 import { colourVertices, mergeByMaterial } from '@/scene/render/StaticBatch'
 import { setTip } from '@/scene/interact/hoverTip'
+import { HOVER } from '@/scene/interact/hoverGlow'
 import { DEPTS, newRegister, pressKey, REG_MODES, REG_TAG_TEXT, regFigure, setMode, settle, turnDrawerKey, type Receipt, type RegKey } from '@/game/money/register'
 import { keyHelp } from '@/data/registerKeys'
 import type { Lang } from '@/data/i18n'
@@ -510,8 +511,8 @@ export function RegisterKeys({ lang }: { lang: Lang }) {
       <group
         onPointerMove={(e: Ev) => {
           e.stopPropagation()
-          // (seen from the side or behind, the body's in front of them: nothing to point at)
-          const key = behindBody(e) || getEdit().on ? null : keyOf(e.object)
+          // (seen from the side or behind, the body's in front of them: nothing to point at; nor with the owner carried over them (item 1103))
+          const key = behindBody(e) || getEdit().on || HOVER.carry ? null : keyOf(e.object)
           if (key === hovered.current) return
           liftOn(hovered.current, false)
           if (!!key !== !!hovered.current) point(e, !!key)
@@ -535,7 +536,7 @@ export function RegisterKeys({ lang }: { lang: Lang }) {
         <primitive object={keysAll} />
       </group>
       <group
-        onPointerEnter={(e: Ev) => { if (behindBody(e)) return; liftOn(modeKey, true); point(e, true); showHelp('MODE') }}
+        onPointerEnter={(e: Ev) => { if (behindBody(e) || HOVER.carry) return; liftOn(modeKey, true); point(e, true); showHelp('MODE') }}
         onPointerLeave={(e: Ev) => { if (!WAS_LIFTED(modeKey)) return; liftOn(modeKey, false); point(e, false); showHelp(null) }}
         onClick={(e: Ev) => {
           e.stopPropagation()

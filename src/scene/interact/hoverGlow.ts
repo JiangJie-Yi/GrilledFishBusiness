@@ -38,14 +38,28 @@ function brighten(m: THREE.Material): THREE.Material {
  * glowing one: the sponge taken up in hand came out lit white, item 458) */
 export const restingMaterial = (m: THREE.Mesh) => WAS.get(m) ?? m.material
 
-/** while edit mode is on, nothing in the room lights up under the pointer (edit.ts sets it) */
-export const HOVER = { paused: false }
+/** while edit mode is on, nothing in the room lights up under the pointer (edit.ts sets it). `carry`: while the owner's carried (items 1103,
+ * 1104, staff/Boss.tsx sets it), nothing under the pointer lights up either (the pointer's through him on what's behind: the till's drawer,
+ * its keys, lit as he went over them), only where he'd be put down (dropGlow); nothing's named but that (hoverTip's dropTip) */
+export const HOVER = { paused: false, carry: false }
 
 /** anything lit by the pointer just now (the room's merge (scene/WorldBatch) isn't made while it is: it would take in a glowing copy) */
 export const anyLit = () => LIT.size > 0
 
 export function glowOn(root: THREE.Object3D | null | undefined) {
-  if (!root || LIT.has(root) || HOVER.paused) return
+  if (!root || LIT.has(root) || HOVER.paused || HOVER.carry) return
+  lightUp(root)
+}
+/** (items 1103, 1104) what's lit as where the one carried would be put down just now (a waiting bench, the till and the seat he'd take) */
+let dropLit: THREE.Object3D[] = []
+/** (items 1103, 1104, the owner's 「老闆也可以拖至收銀台，且會發亮。」「候位長椅也要可以發亮。」) where the one carried would be put down, lit
+ * as the pointer lights what it's over, and nothing else: the last ones put out; none, none lit */
+export function dropGlow(roots: readonly THREE.Object3D[]) {
+  for (const r of dropLit) if (!roots.includes(r)) glowOff(r)
+  dropLit = [...roots]
+  if (!HOVER.paused) for (const r of dropLit) if (!LIT.has(r)) lightUp(r)
+}
+function lightUp(root: THREE.Object3D) {
   LIT.add(root)
   root.traverse((o) => {
     const m = o as THREE.Mesh
