@@ -736,7 +736,7 @@ const SCROLL_BROCADE = canvasTex(256, 512, (g) => {
 export const PRINTS: ArtKey[] = ['akaFuji', 'fuji', 'rainBridge', 'wave', 'koi']
 export const SCROLLS: ArtKey[] = ['calligraphy', 'kabuki', 'plum', 'bijin']
 
-/** a print behind glass in a thin dark frame */
+/** a print behind glass in a thin frame of black lacquer (和額: item 1137; it had a Western gallery's look, a gilt lip on a bright cream mat) */
 export function Framed({ art }: { art: ArtKey }) {
   const W = 0.5, H = 0.36, M = 0.045, F = 0.032
   const OW = W + 2 * M, OH = H + 2 * M
@@ -747,27 +747,27 @@ export function Framed({ art }: { art: ArtKey }) {
         <boxGeometry args={[0.012, OH + 2 * F, OW + 2 * F]} />
         <meshToonMaterial color="#24160d" />
       </mesh>
-      {/* (the frame's four sides: a dark moulding with a lighter bead along its inner edge) */}
+      {/* (the frame's four sides: black lacquer, a dark wooden bead along its inner edge) */}
       {([[0, OH / 2 + F / 2, OW + 2 * F, F], [0, -OH / 2 - F / 2, OW + 2 * F, F], [OW / 2 + F / 2, 0, F, OH], [-OW / 2 - F / 2, 0, F, OH]] as const).map(([z, y, w, h], i) => (
         <group key={i}>
           <mesh position={[-0.026, y, z]}>
             <boxGeometry args={[0.024, h, w]} />
-            <meshToonMaterial color="#3a2416" />
+            <meshToonMaterial color="#1e1713" />
           </mesh>
           <mesh position={[-0.039, y, z]} scale={[1, h > w ? 1 : 0.3, h > w ? 0.3 : 1]}>
             <boxGeometry args={[0.004, h, w]} />
-            <meshToonMaterial color="#7a5434" />
+            <meshToonMaterial color="#4a3526" />
           </mesh>
         </group>
       ))}
-      {/* (the cream mat round the print, and the gold lip at its edge) */}
+      {/* (the mat round the print a washi's warm off-white (鳥の子), and at its edge a fine dark wooden inner frame, not a gilt lip) */}
       <mesh position-x={-0.0155} rotation-y={-Math.PI / 2}>
         <planeGeometry args={[OW, OH]} />
-        <meshToonMaterial color="#efe5cf" />
+        <meshToonMaterial color="#e2d5b6" />
       </mesh>
       <mesh position-x={-0.0165} rotation-y={-Math.PI / 2}>
-        <planeGeometry args={[W + 0.012, H + 0.012]} />
-        <meshToonMaterial color="#c9a24a" />
+        <planeGeometry args={[W + 0.008, H + 0.008]} />
+        <meshToonMaterial color="#5b4330" />
       </mesh>
       <mesh position-x={-0.0172} rotation-y={-Math.PI / 2}>
         <planeGeometry args={[W, H]} />
