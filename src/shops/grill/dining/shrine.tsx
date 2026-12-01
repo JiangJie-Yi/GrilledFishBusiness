@@ -377,10 +377,10 @@ export const STAR = (() => {
 /** a gentle ease out */
 export const easeOut = (q: number) => 1 - (1 - q) ** 3
 /** the shrine's doors: each pair swings open about its hinges when clicked, and shut again */
-/** the shrine drawn wider than it was modelled, across its front (along z): the owner's 1.1 (it was 1.25, too wide for its height) */
-export const SHRINE_WIDE = 1.1
-/** and a little shallower front to back, its back still to the wall (the offerings' shelf in front of it as it was) */
-// (0.72 now: shallower again (the owner's, 2026-11-11))
+/** how much shallower front to back the shrine is than it was first modelled, its back still to the wall (the owner's 0.72, 2026-11-11; and
+ * 1.1 wider across its front, blender/kamidana.py's SHRINE_WIDE). Since item 1131 built so in the model, its round parts round: the game had
+ * drawn it so with a scale on its group, and its onion caps, ridge logs, the masakaki's mirror and the rope came out oval. Kept for where the
+ * Ebisu's feet are (altar.tsx's EBISU_FEET) */
 export const SHRINE_DEEP = 0.72
 /** how far the doors swing open (radians): wide, square to the front and a little past (the owner's: the railing round the outside, nothing
  * across the front; it ran before the side bays' doors and beside the steps, and stopped them at 57° and 70°) */
@@ -391,28 +391,11 @@ export function ShrineDoors() {
   const gltf = useGLTF(KAMIDANA_URL) as unknown as { scene: THREE.Group }
   const doors = useMemo(() => {
     const d = kamidanaOf(gltf.scene).doors
-    // (widened with the shrine: each leaf's hinge moved out, the leaf itself widened in its own frame, so it still swings true when opened)
+    // (each leaf as the model has it, hung from its hinge: the model builds the shrine as wide as it's drawn, the crests on the doors round,
+    // their plates square (item 1131; each leaf had been widened here, its hinge moved out, its crest and plates narrowed back))
     if (!d.userData.wide) {
       d.updateMatrixWorld(true)
       for (const leaf of d.children) {
-        // (but the crest and the gold plates on it kept their shape (a round crest, square plates): their meshes narrowed back by as much,
-        // the crest about the line where the doors meet, the plates about their own middles)
-        const toLeaf = new THREE.Matrix4(), back = new THREE.Matrix4(), box = new THREE.Box3()
-        const meshes: THREE.Mesh[] = []
-        leaf.traverse((o) => { if ((o as THREE.Mesh).isMesh && /Crest|DoorPlate/.test(o.name + (o.parent?.name ?? ''))) meshes.push(o as THREE.Mesh) })
-        for (const m of meshes) {
-          toLeaf.copy(leaf.matrixWorld).invert().multiply(m.matrixWorld)
-          m.geometry = m.geometry.clone()
-          m.geometry.applyMatrix4(toLeaf)
-          box.setFromBufferAttribute(m.geometry.getAttribute('position') as THREE.BufferAttribute)
-          const crest = /Crest/.test(m.name + (m.parent?.name ?? ''))
-          const pivot = crest ? (Math.abs(box.max.z) > Math.abs(box.min.z) ? box.max.z : box.min.z) : (box.min.z + box.max.z) / 2
-          m.geometry.applyMatrix4(back.makeTranslation(0, 0, -pivot)).applyMatrix4(back.makeScale(1, 1, 1 / SHRINE_WIDE)).applyMatrix4(back.makeTranslation(0, 0, pivot))
-          m.geometry.applyMatrix4(toLeaf.invert())
-          m.geometry.computeBoundingSphere(); m.geometry.computeBoundingBox()
-        }
-        leaf.position.z *= SHRINE_WIDE
-        leaf.scale.z *= SHRINE_WIDE
         // (each leaf swings as one: its board, its gold crest and plates and its ink folded together by material (six leaves, some
         // twenty-five draws))
         plainColours(leaf)
@@ -500,7 +483,7 @@ export function Kamidana({ part = 'all' }: { part?: 'all' | 'shrine' | 'vase-1' 
         <group key={sd} position={[-0.15, VASE_LIFT, sd * 0.3]}><BouquetPick slot={sd < 0 ? 0 : 1} /><ContactShadow r={0.05} y={0.0013} /></group>
       ))}
       {/* the cups' stand (blender/kamidana.py), the cups on it */}
-      {(part === 'all' || part === 'cups') && <group position={[-0.3, 0, 0]}><group scale-z={CUPSTAND_SHORT}><KamidanaModel part="cupstand" /></group><ContactShadow r={0.15 * CUPSTAND_SHORT} /></group>}
+      {(part === 'all' || part === 'cups') && <group position={[-0.3, 0, 0]}><KamidanaModel part="cupstand" /><ContactShadow r={0.15 * CUPSTAND_SHORT} /></group>}
       {(part === 'all' || part === 'cups') && [-CUP_DZ, 0, CUP_DZ].map((z) => (
         <group key={z} position={[-0.3, 0.03, z]}>
           {/* (a cup with a wall of its own: a thick rim, a foot ring, a floor, the sake poured in is seen in it) */}
@@ -517,7 +500,7 @@ export const KAMI_SC = 1.25
 export const SHRINE_BACK = 0.018
 /** the cups' glass stand drawn shorter, and the cups on it closer (the owner's, 2026-11-11: the stand shortened, the cups the closer; they
  * were 0.09 apart): their spacing in the cups' own frame, and in the altar's (KAMI_SC), which the pour goes by */
-// (0.6 now: shorter again, the owner's)
+// (0.6 now: shorter again, the owner's; item 1131: the model builds the stand that short (blender/kamidana.py's RZ_S), not scaled here)
 const CUPSTAND_SHORT = 0.6
 const CUP_DZ = 0.09 * CUPSTAND_SHORT
 export const CUP_DZ_ALTAR = CUP_DZ * KAMI_SC
