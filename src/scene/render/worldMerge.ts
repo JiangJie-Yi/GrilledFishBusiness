@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { CELLS, growCell } from './cellRuns'
-import { DRAW_HIDDEN } from './hiddenMatrices'
+import { DRAW_HIDDEN, MERGE_DRAWN, ROOTS_DRAWN } from './hiddenMatrices'
 
 /**
  * The room's meshes merged across it (item 367, the owner's perf brief: draw calls; scene/WorldBatch makes it): every piece of the room is
@@ -78,7 +78,9 @@ export function watchDrawing(gl: { render: (scene: THREE.Object3D, camera: THREE
 }
 /** (item 767) the merged-away meshes the merge draws just now (merged away, not lifted for the pointer's glow), hidden while it's drawing;
  * those hidden this time, shown again after (both kept through a hot update of this file, as STATE is) */
-const HIDDEN: Set<THREE.Mesh> = (import.meta.hot?.data.hidden as Set<THREE.Mesh> | undefined) ?? new Set()
+// (item 767: one set the browser keeps (hiddenMatrices' MERGE_DRAWN): the matrix pass tells these, hidden while drawn, from those hidden by
+// their code)
+const HIDDEN = MERGE_DRAWN as Set<THREE.Mesh>
 const HIDING: THREE.Mesh[] = (import.meta.hot?.data.hiding as THREE.Mesh[] | undefined) ?? []
 if (import.meta.hot) { import.meta.hot.data.hidden = HIDDEN; import.meta.hot.data.hiding = HIDING }
 function hideMerged() {
@@ -124,9 +126,9 @@ export const shownByCode = (o: THREE.Object3D) => o.visible || (WORLD.drawing > 
  * 2.7: the whole room only after new merges are made (WORLD.rootsAll), and one stopped only when something under it may let it be one again
  */
 const ROOTS = DRAW_HIDDEN
-/** the roots hidden for this drawing, shown again after it */
-const ROOTS_HID: Set<THREE.Object3D> = (import.meta.hot?.data.rootsHid as Set<THREE.Object3D> | undefined) ?? new Set()
-if (import.meta.hot) import.meta.hot.data.rootsHid = ROOTS_HID
+/** the roots hidden for this drawing, shown again after it (one set the browser keeps, hiddenMatrices' ROOTS_DRAWN: the matrix pass tells
+ * these, hidden while drawn, from one its code hid) */
+const ROOTS_HID = ROOTS_DRAWN
 const drawnThing = (o: THREE.Object3D) => (o as THREE.Mesh).isMesh || (o as THREE.Sprite).isSprite || (o as THREE.Line).isLine || (o as THREE.Points).isPoints
 /** what may be under a root: a mesh merged away and drawn by the merge, or a shown group or holder that's nothing the walk must find */
 function rootable(o: THREE.Object3D) {

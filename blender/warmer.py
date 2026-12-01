@@ -207,6 +207,10 @@ def lathe(name, x, y0, z, prof, mat, segs=16, top=True):
     bpy.context.collection.objects.link(o)
     cyl_uv(o)
     finish(o, name, M[mat])
+    # (its top shaded flat (item 901): smooth with the side's last ring, the side's normals were carried across it and it shaded as a dome,
+    # in bands in the toon light: the soup bowls' stacks, their lids', the small dishes' and the stock pot's knob, 22 to 56 degrees off)
+    if top:
+        flat_ends(o)
     parts.append(o)
     return o
 
@@ -255,8 +259,11 @@ def disc(name, x, y, z, radius, depth, mat, segs=20, facing="up", r1=None):
         bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
     cyl_uv(o)
     finish(o, name, M[mat])
+    # (its two faces flat, its round smooth: along its axis, Blender's up lying flat, its -y stood facing the front (item 901: stood up, its
+    # faces were taken by their z, which they haven't, and shaded smooth with the round: the knob's, the dial's, the lamp's faces domes,
+    # 31 to 48 degrees off, on the counter's front)
     for p in o.data.polygons:
-        p.use_smooth = abs(p.normal.z) < 0.9
+        p.use_smooth = abs(p.normal.y if facing == "front" else p.normal.z) < 0.9
     parts.append(o)
     return o
 

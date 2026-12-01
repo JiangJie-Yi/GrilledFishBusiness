@@ -243,9 +243,10 @@ const FRIDGE_GLASS_TEX = (() => {
 const FRIDGE_LED = (() => {
   const t = canvasTex(64, 512, (g) => {
     g.fillStyle = '#d6e2ea'; g.fillRect(0, 0, 64, 512)
-    const top = 2.17 - 0.27, foot = 0.14
+    // (item 1101: its shelves and height as bar's FRIDGE_UNITS and FRIDGE_MODEL have them now)
+    const shelfYs = FRIDGE_UNITS[0].shelves.map((s) => s.y), top = FRIDGE_MODEL.H - 0.27, foot = 0.14
     const rowOf = (y: number) => ((top - y) / (top - foot)) * 512
-    for (const y of [top, 0.27, 0.72, 1.19, 1.63]) {
+    for (const y of [top, ...shelfYs]) {
       const r = rowOf(y)
       const w = g.createLinearGradient(0, r, 0, r + 150)
       w.addColorStop(0, 'rgba(250,253,255,1)'); w.addColorStop(0.25, 'rgba(232,244,252,0.85)'); w.addColorStop(1, 'rgba(232,244,252,0)')
@@ -254,7 +255,7 @@ const FRIDGE_LED = (() => {
     // (the back panel of a commercial cooler (the owner's: its inside finer): rows of small air holes in the band under each shelf, where the
     // cold comes out, and a fine seam down its middle)
     g.fillStyle = 'rgba(70,90,105,0.32)'
-    for (const y of [0.27, 0.72, 1.19, 1.63]) {
+    for (const y of shelfYs) {
       const r = rowOf(y) - 16
       for (let row = 0; row < 3; row++) for (let x = 5 + (row % 2) * 3; x < 64; x += 6) { g.beginPath(); g.arc(x, r + row * 5, 1.1, 0, Math.PI * 2); g.fill() }
     }
@@ -645,10 +646,11 @@ const REAR_SLIDE = 0.33
 const FRIDGE_DOOR_AT = new THREE.Vector3()
 /**
  * (item 615) a drink fridge's thermostat display, in the header's strip over its doors at the right (blender/drinkfridge.py: the doors'
- * opening to 1.90, the sign from 1.935): the inside's temperature in green on dark glass, red once it's too warm for a cold drink (game/
- * fridgeTemp's WARM_AT), the setting with SET beside it just after a press; a left click colder, a right warmer, as the freezer's knob
+ * opening to its header (H - 0.27), the sign from 3.5 cm over that): the inside's temperature in green on dark glass, red once it's too warm
+ * for a cold drink (game/fridgeTemp's WARM_AT), the setting with SET beside it just after a press; a left click colder, a right warmer, as
+ * the freezer's knob. (Item 1101: from the header's foot as the fridge's height has it; at 1.9175, the 2.17 fridge's, it hung over the 1.62's top)
  */
-const TEMP_PANEL = { x: 0.3, y: 1.9175, w: 0.09, h: 0.03 }
+const TEMP_PANEL = { x: 0.3, y: FRIDGE_MODEL.H - 0.27 + 0.0175, w: 0.09, h: 0.03 }
 function drawDrinkTemp(g: CanvasRenderingContext2D, t: number, setting: boolean, warm: boolean) {
   g.fillStyle = '#0e1612'; g.fillRect(0, 0, 256, 86)
   g.fillStyle = warm && !setting ? '#ff6a5a' : '#5affb0'; g.textBaseline = 'middle'

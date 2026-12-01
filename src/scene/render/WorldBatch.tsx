@@ -8,7 +8,7 @@ import { laterPending, laterSeen, sceneDrawn } from './Later'
 import { HOVER, anyLit } from '@/scene/interact/hoverGlow'
 import { HOME_LOOKS, WORLD, asDrawn, clearRoots, findRoots, giveBack, mergeAway, mergeState, putBack, rootsToFind, shownByCode, takeOut, watchDrawing, type MergeState, type WorldSpan } from './worldMerge'
 import { CELLS } from './cellRuns'
-import { markRecord, worldMark } from './hiddenMatrices'
+import { STILL, markRecord, worldMark } from './hiddenMatrices'
 import { paused } from '@/scene/kit/speed'
 import { NO_RAY } from '@/scene/interact/pickable'
 
@@ -422,6 +422,8 @@ export const WorldBatch = memo(function WorldBatch() {
     else built.current = made.length ? { meshes: made, watch, base: made.length } : null
   }
   useFrame(() => {
+    // (item 767: the matrix pass's still groups gone into a frame in three only while the editor's off: hiddenMatrices' STILL)
+    STILL.on = !HOVER.paused
     if (OFF) return
     frame.current++
     // (the editor on: everything as it is, to be picked and moved)

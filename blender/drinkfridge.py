@@ -24,7 +24,9 @@ plain boxes and planes, about 400 triangles.
 - The foot: six louvre slats and a small silver maker's plate (FridgeMetal).
 
 The game's frame, in the room's units: y up, the door's face toward +z, the middle of its foot at the origin; as big as bar.ts's FRIDGE
-(0.86 across, 2.17 up, 0.75 deep), the shelves where FRIDGE_UNITS puts the drinks (0.27, 0.72, 1.19, 1.63 up).
+(0.86 across, 1.62 up, 0.75 deep), the shelves where FRIDGE_UNITS puts the drinks (0.27, 0.636, 0.918, 1.192 up).
+(Item 1101, the owner's 「先調回本來比例，然後把紅框高度給去除」: each shelf a lip's depth and a hand's breadth over the tallest drink on the
+one under it, the cabinet's top inside 3 cm over the top shelf's; 2.17 up before, its shelves 0.45 apart, 13 to 23 cm bare over each row.)
 
 Run:
     blender -b --factory-startup --python blender/drinkfridge.py -- <project path> [preview.png]
@@ -45,11 +47,11 @@ PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(_
 PREVIEW = argv[1] if len(argv) > 1 else None
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
-W, H, D = 0.86, 2.17, 0.75
+W, H, D = 0.86, 1.62, 0.75
 T = 0.035                     # the walls' thickness
 PLINTH = 0.14                 # the louvred foot
 HEAD = 0.27                   # the header over the door, the sign in it
-SHELVES = (0.27, 0.72, 1.19, 1.63)
+SHELVES = (0.27, 0.636, 0.918, 1.192)
 SLOPE = 0.035                 # how much higher each shelf's wire is at the back than at the front
 
 
@@ -289,6 +291,7 @@ fx0, fx1, fy0, fy1 = x0 + 0.008, x1 - 0.008, open_y0 - 0.01, open_y1 + 0.006
 fw = 0.04
 # (item 422: 3.5 cm in four steps and 8 mm in two before; 8 mm in two and 3 mm in one now, the pane's opening 5 mm in one)
 DOOR_R, DOOR_ROUND = 0.008, 0.003
+HANDLE_L = 0.8               # the door's handle, its bar's length
 doors = []
 for side, (ax, bx) in (("L", (fx0, -0.002)), ("R", (0.002, fx1))):
     inner = bx if side == "L" else ax
@@ -297,14 +300,18 @@ for side, (ax, bx) in (("L", (fx0, -0.002)), ("R", (0.002, fx1))):
     # (item 379: each door's frame one piece round its pane, its corners rounded (DOOR_R, the pane's opening a little), its edges front and
     # back rounded over; the handle a round bar on two round posts, its ends rounded. They were four boxes and a square bar, every edge sharp)
     hx = (hx0 + hx1) / 2
+    # (item 1101's, the owner's 「你的飲料櫃們把?」: the bar as long as it was (0.8) at its door's middle; written in at 0.75 to 1.55 for the
+    # 2.17 fridge's door, on the 1.62's it ran up out of the door into the header)
+    hy0 = (fy0 + fy1) / 2 - HANDLE_L / 2
+    hy1 = hy0 + HANDLE_L
     parts_ = [
         slab(f"dframe{side}", [rounded_loop(ax, bx, fy0, fy1, DOOR_R, 2),
                                rounded_loop(ax + fw, bx - fw, fy0 + fw * 1.4, fy1 - fw, 0.005, 1)], dz0, dz1, "shell", DOOR_ROUND, 1),
         quad(f"pane{side}", [(ax + fw, fy0 + fw * 1.4, (dz0 + dz1) / 2), (bx - fw, fy0 + fw * 1.4, (dz0 + dz1) / 2),
                              (bx - fw, fy1 - fw, (dz0 + dz1) / 2), (ax + fw, fy1 - fw, (dz0 + dz1) / 2)], "glass"),
-        rod(f"handle{side}", (hx, 0.75, dz1 + 0.038), (hx, 1.55, dz1 + 0.038), 0.011, "metal"),
-        rod(f"post-t{side}", (hx, 1.515, dz1 - 0.004), (hx, 1.515, dz1 + 0.036), 0.0065, "metal", segs=8, round_ends=False),
-        rod(f"post-b{side}", (hx, 0.785, dz1 - 0.004), (hx, 0.785, dz1 + 0.036), 0.0065, "metal", segs=8, round_ends=False),
+        rod(f"handle{side}", (hx, hy0, dz1 + 0.038), (hx, hy1, dz1 + 0.038), 0.011, "metal"),
+        rod(f"post-t{side}", (hx, hy1 - 0.035, dz1 - 0.004), (hx, hy1 - 0.035, dz1 + 0.036), 0.0065, "metal", segs=8, round_ends=False),
+        rod(f"post-b{side}", (hx, hy0 + 0.035, dz1 - 0.004), (hx, hy0 + 0.035, dz1 + 0.036), 0.0065, "metal", segs=8, round_ends=False),
     ]
     doors.append(join(parts_, f"FridgeDoor{side}"))
 
@@ -320,8 +327,8 @@ for side, (ax, bx) in (("L", (fx0, -0.002)), ("R", (0.002, fx1))):
 # swinging out of the back swept through him or he backed into the cartons. Each with its piece of the liner on its inside face, a finger
 # pull let into it by its outer edge (flat: the outer slides over the inner's)
 HX0, HX1 = -0.34, 0.34      # the opening across the back (its middle; his two hands and what's in them in it with room either side)
-HY0, HY1 = 0.19, 1.875      # ...and up it: from under the lowest shelf (0.27) to under the cabinet's top inside (1.90), the top shelf's tallest
-                            # bottles (to 1.87) in its reach
+HY0, HY1 = 0.19, H - HEAD - 0.025  # ...and up it: from under the lowest shelf (0.27) to under the cabinet's top inside (H - HEAD), the top
+                            # shelf's tallest (to 1.33) in its reach
 HG = 0.003                  # the seam round each door in its opening
 HO = 0.02                   # how far each runs past the middle, behind or over the other
 lz = iz0 + LO

@@ -435,50 +435,47 @@
 }
 
 /* (item 1088) the bubble's tail, under its middle, pointing down at the head it's over (over its edge by a pixel, so no seam shows). Item
-   1095, the owner's 「這個"Speech Bubbles"的尾端可以做特別一點、創意一點」 (it was a little wedge of the glass): a brush's flick (払い) of the
-   same glass, broad out of the bubble and swept down and to the left to a fine point, its tip a coal of the shop's hibachi (火鉢), glowing
-   brighter and dimmer as it sways a little; and now and then a spark up off it (::before). Both move and fade only (transform, opacity,
-   filter): nothing laid out again, no timer */
+   1095 made it a brush's flick with a coal at its tip and a spark off it; item 1105, the owner's 「這設計不行」 over it: at its size in the
+   game (30 by 20 under 12 px words) it read as a drop of blood, or a little flame, under the bubble, not as the bubble pointing at who's
+   speaking, and its sway, its glow and its spark drew the eye off the words. Now it's the bubble's own glass, one piece with it: a speech
+   balloon's tail as drawn by hand, 20 by 13, its sides curving in, its tip rounded a little and a touch to one side, the bubble's faint
+   lamp-lit edge carried down its two sides (::before: the left a little brighter, as the light falls). It flicks out of the bubble as the
+   line starts, past its length and back, and then keeps still. Only its transform moves: nothing laid out again, no timer; no blur of its
+   own (the bubble's is behind it; one more for every bubble wasn't worth it at its size) */
 .g3-bubble::after {
   content: '';
   position: absolute;
   top: calc(100% - 1px);
   left: 50%;
-  width: 30px;
-  height: 20px;
-  margin-left: -15px;
-  background: linear-gradient(200deg, var(--glass) 0 38%, rgb(150 54 20 / 0.92) 56%, rgb(255 128 48) 78%, rgb(255 226 160) 100%);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 20'%3E%3Cpath d='M5 0H25C20 4 13.5 10.5 8 20C10 12.5 9 5.5 5 0Z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 20'%3E%3Cpath d='M5 0H25C20 4 13.5 10.5 8 20C10 12.5 9 5.5 5 0Z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+  width: 20px;
+  height: 13px;
+  margin-left: -10px;
+  background: var(--glass);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 13'%3E%3Cpath d='M0 0H20C14.8 2.4 11.4 6.2 9.4 11.6Q8.9 13 8.3 11.6C7.7 6.4 5.2 2.4 0 0Z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 13'%3E%3Cpath d='M0 0H20C14.8 2.4 11.4 6.2 9.4 11.6Q8.9 13 8.3 11.6C7.7 6.4 5.2 2.4 0 0Z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
   transform-origin: 50% 0;
-  animation: say-tail 3.2s ease-in-out infinite;
+  animation: say-tail-in 0.28s ease-out 0.12s both;
 }
 
-/* (item 1095) a spark off the coal at the tail's tip: up and away to its left, fading, every few seconds */
+/* (item 1105) the tail's edge: the bubble's own lamp-lit edge, down the tail's two sides */
 .g3-bubble::before {
   content: '';
   position: absolute;
-  top: calc(100% + 16px);
-  left: calc(50% - 9px);
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: radial-gradient(circle, #fff3c4 0 30%, #ffb054 60%, rgb(255 110 30 / 0.6) 100%);
-  box-shadow: 0 0 4px 1px rgb(255 120 40 / 0.9);
-  opacity: 0;
+  top: calc(100% - 1px);
+  left: 50%;
+  width: 20px;
+  height: 13px;
+  margin-left: -10px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 13' fill='none' stroke-width='1'%3E%3Cpath d='M0.4 0.2C5.2 2.4 7.7 6.4 8.3 11.6' stroke='%23ffe0b4' stroke-opacity='0.4'/%3E%3Cpath d='M19.6 0.2C14.8 2.4 11.4 6.2 9.4 11.6' stroke='%23e6c8a0' stroke-opacity='0.2'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
   pointer-events: none;
-  animation: say-spark 2.8s ease-out 0.9s infinite;
+  transform-origin: 50% 0;
+  animation: say-tail-in 0.28s ease-out 0.12s both;
 }
 
-@keyframes say-tail {
-  0%, 100% { transform: rotate(-2deg); filter: brightness(1); }
-  50% { transform: rotate(2deg); filter: brightness(1.45); }
-}
-
-@keyframes say-spark {
-  0% { opacity: 0; transform: translate(0, 0) scale(1); }
-  12% { opacity: 1; }
-  100% { opacity: 0; transform: translate(-8px, -14px) scale(0.3); }
+@keyframes say-tail-in {
+  0% { transform: scaleY(0); }
+  65% { transform: scaleY(1.18); }
+  100% { transform: scaleY(1); }
 }
 
 /* (a couple's heart before the name: pink, the name after it yellow as ever, beating softly) */
@@ -501,8 +498,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .g3-bubble .say-heart { animation: none; }
-  .g3-bubble::after { animation: none; }
-  .g3-bubble::before { display: none; }
+  .g3-bubble::after, .g3-bubble::before { animation: none; }
 }
 
 .g3-bubble .say-who {
