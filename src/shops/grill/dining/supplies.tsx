@@ -151,11 +151,12 @@ const CARTON_PRINT = canvasTex(1536, 512, (g) => {
   }
 })
 /** packing tape as it is: clear, a little yellow, glossy (the studio in it), the board's print through it (the owner's: it was an opaque
- * brown strip); made once, shared by every carton's */
+ * brown strip); made once, shared by every carton's. (Item 1119, the owner's 「會有奇怪的紋路」: at roughness 0.12 the studio's box lights
+ * stood in it as hard white bars down each strip; its sheen soft now, the studio's light spread over it, a little less of it) */
 let tapeMat: THREE.MeshStandardMaterial | null = null
 export function clearTape() {
   if (!tapeMat) {
-    tapeMat = new THREE.MeshStandardMaterial({ color: '#fbf3df', transparent: true, opacity: 0.32, roughness: 0.12, metalness: 0, depthWrite: false })
+    tapeMat = new THREE.MeshStandardMaterial({ color: '#fbf3df', transparent: true, opacity: 0.32, roughness: 0.5, metalness: 0, depthWrite: false, envMapIntensity: 0.6 })
     reflectStudio(tapeMat)
   }
   return tapeMat
