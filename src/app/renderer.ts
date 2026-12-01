@@ -1,6 +1,7 @@
 import { normalizeRenderer } from '@/scene/render/materialNormalize'
 import { watchDrawing } from '@/scene/render/worldMerge'
 import { sortByProgram } from '@/scene/render/programSort'
+import { cellDrawing } from '@/scene/render/cellRuns'
 import * as THREE from 'three'
 import { QUALITY } from '@/scene/render/quality'
 
@@ -35,6 +36,8 @@ export const makeRenderer = ({ canvas }: { canvas: any }) => {
       watchDrawing(r)
       // (item 767: what's opaque drawn program by program, then material by material: scene/render/programSort)
       sortByProgram(r)
+      // (item 767: a look of the room's merge drawn in one call, its stretches out of the camera's view left out: scene/render/cellRuns)
+      cellDrawing(r)
       return r
     } catch (e) {
       last = e

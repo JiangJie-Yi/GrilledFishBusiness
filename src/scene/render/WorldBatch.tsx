@@ -7,6 +7,7 @@ import { bakeable, colourVertices, keepAttrsOf, keptExtras, keyOf, plainShared }
 import { laterPending, laterSeen, sceneDrawn } from './Later'
 import { HOVER, anyLit } from '@/scene/interact/hoverGlow'
 import { HOME_LOOKS, WORLD, asDrawn, giveBack, mergeAway, mergeState, putBack, shownByCode, takeOut, watchDrawing, type MergeState, type WorldSpan } from './worldMerge'
+import { CELLS } from './cellRuns'
 import { worldMark } from './hiddenMatrices'
 import { paused } from '@/scene/kit/speed'
 import { NO_RAY } from '@/scene/interact/pickable'
@@ -38,7 +39,13 @@ const OFF = !INK_ONLY && WORLD_ASK !== '1' && WORLD_ASK !== null
 // not their triangles: busy, the overview 1,755 draws to 1,506 and 32.8 ms a frame to 26.9 (30 to 37 frames a second), shut 1,104 to 1,001,
 // the triangles the same in every view, the worst 1% of the views' frames 25 to 36 a second; one for the whole room, 1,439 and 26.3 ms)
 const CELL = typeof location === 'undefined' ? 0 : Number(new URLSearchParams(location.search).get('wcell')) || (WORLD_ASK === '1' ? 0 : 6)
+/** (item 767) each look of the room's own one mesh, its stretches laid out one after another and drawn as they're in view (scene/render/
+ * cellRuns): one draw for the look however much of the room is seen, and a close view still leaves out what it doesn't (`?wruns=0`: a mesh
+ * for each stretch, as before) */
+const RUNS = CELL > 0 && (typeof location === 'undefined' || new URLSearchParams(location.search).get('wruns') !== '0')
 const CENTRE = new THREE.Vector3()
+/** a stretch's place in the order they're laid out: along the room's depth, then across */
+const cellOrder = (a: string, b: string) => { const [ax, az] = a.split(',').map(Number), [bx, bz] = b.split(',').map(Number); return az - bz || ax - bx }
 
 /** a mesh the room's merge can take: one material, opaque, drawn whole, nothing of its own done as it's drawn */
 function mergeable(o: THREE.Object3D): o is THREE.Mesh {
@@ -243,6 +250,8 @@ export const WorldBatch = memo(function WorldBatch() {
       tried.current = new WeakSet()
     }
     const groups = new Map<string, { mat: THREE.Material; list: THREE.Mesh[]; cast: boolean; take: boolean; order: number; colours: boolean; root: THREE.Object3D; layers: number; plain: boolean }>()
+    /** (item 767) each mesh's stretch of the room, its look's mesh laid out stretch by stretch (RUNS) */
+    const cellOf = new Map<THREE.Mesh, string>()
     for (const m of list) {
       if ((strikes.current.get(m) ?? 0) >= 2 || !mergeable(m) || !m.visible || !inRoom(m, scene)) continue
       // (a plain colour drawn with the material every plain colour drawn its way shares, its colour on its points (item 598): one draw a
@@ -260,7 +269,8 @@ export const WorldBatch = memo(function WorldBatch() {
       // (an ink hull's width left out of its look (item 598): each one's pushed out by its own as it's baked, the merged one drawn with none;
       // apart by width, the ink was 38 of the room's draws)
       const look = isHull(mat) ? keyOf(mat).replace(/\|uWidth=[^|]*/, '') : keyOf(mat)
-      const key = `${look}|${m.renderOrder}|${m.castShadow}|${m.receiveShadow}|${root.uuid}|${cell}|L${m.layers.mask}`
+      if (RUNS && cell) cellOf.set(m, cell)
+      const key = `${look}|${m.renderOrder}|${m.castShadow}|${m.receiveShadow}|${root.uuid}|${RUNS ? '' : cell}|L${m.layers.mask}`
       const g = groups.get(key) ?? { mat, list: [], cast: m.castShadow, take: m.receiveShadow, order: m.renderOrder, colours: !!(mat as THREE.MeshToonMaterial).vertexColors, root, layers: m.layers.mask, plain: !!plain }
       g.list.push(m)
       groups.set(key, g)
@@ -288,6 +298,8 @@ export const WorldBatch = memo(function WorldBatch() {
     const watch: Watch[] = []
     for (const g of groups.values()) {
       if (g.list.length < 2) continue
+      // (item 767: laid out stretch by stretch of the room, each stretch's run of points one after another; the same order within one)
+      if (RUNS && g.root === scene) g.list.sort((a, b) => cellOrder(cellOf.get(a) ?? '0,0', cellOf.get(b) ?? '0,0'))
       // (in its root's frame: under the wall it's on, it goes where the wall goes)
       g.root.updateWorldMatrix(true, false)
       const toRoot = g.root === scene ? null : new THREE.Matrix4().copy(g.root.matrixWorld).invert()
@@ -308,6 +320,28 @@ export const WorldBatch = memo(function WorldBatch() {
         return x
       })
       const counts = geos.map((x) => x.attributes.position.count)
+      // (item 767) each stretch's run and box (the box round its pieces as they're baked, in the look's mesh's frame), and which stretch each
+      // piece is in; kept with the mesh only where it spans more than one
+      const cellIx: number[] = []
+      let runs: { first: number[]; count: number[]; box: number[] } | null = null
+      if (RUNS && g.root === scene) {
+        runs = { first: [], count: [], box: [] }
+        let at = 0, last: string | undefined
+        g.list.forEach((m, i) => {
+          const c = cellOf.get(m) ?? '0,0'
+          if (c !== last) { last = c; runs!.first.push(at); runs!.count.push(0); runs!.box.push(Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity) }
+          const k = runs!.first.length - 1
+          runs!.count[k] += counts[i]
+          at += counts[i]
+          cellIx.push(k)
+          const x = geos[i]
+          x.computeBoundingBox()
+          const bb = x.boundingBox!, b = runs!.box, o = 6 * k
+          b[o] = Math.min(b[o], bb.min.x); b[o + 1] = Math.min(b[o + 1], bb.min.y); b[o + 2] = Math.min(b[o + 2], bb.min.z)
+          b[o + 3] = Math.max(b[o + 3], bb.max.x); b[o + 4] = Math.max(b[o + 4], bb.max.y); b[o + 5] = Math.max(b[o + 5], bb.max.z)
+        })
+        if (runs.first.length < 2) runs = null
+      }
       const more = keptExtras(geos)
       const geo = mergeGeometries(geos)
       for (const x of geos) x.dispose()
@@ -327,10 +361,27 @@ export const WorldBatch = memo(function WorldBatch() {
       g.root.add(mesh)
       mesh.updateMatrixWorld(true)
       made.push(mesh)
+      const total = geo.attributes.position.count
+      if (runs) {
+        // (and each stretch's sphere as three would make it for a mesh of the stretch alone (its box's middle, out to its farthest point):
+        // the shadows' maps leave a stretch out as the shadow pacer would such a mesh (too small to cast, or indoors for the sun's))
+        const sphere = new Float32Array(4 * runs.first.length), p = geo.attributes.position.array as Float32Array
+        for (let k = 0; k < runs.first.length; k++) {
+          const b = runs.box, o = 6 * k
+          const cx = (b[o] + b[o + 3]) / 2, cy = (b[o + 1] + b[o + 4]) / 2, cz = (b[o + 2] + b[o + 5]) / 2
+          let far = 0
+          for (let v = runs.first[k], end = v + runs.count[k]; v < end; v++) {
+            const dx = p[3 * v] - cx, dy = p[3 * v + 1] - cy, dz = p[3 * v + 2] - cz
+            far = Math.max(far, dx * dx + dy * dy + dz * dz)
+          }
+          sphere.set([cx, cy, cz, Math.sqrt(far)], 4 * k)
+        }
+        CELLS.set(mesh, { first: Int32Array.from(runs.first), count: Int32Array.from(runs.count), box: Float32Array.from(runs.box), sphere, total })
+      }
       let from = 0
       g.list.forEach((m, i) => {
         const n = counts[i]
-        const span: WorldSpan = { mesh, from, n, src: m, toRoot, push: pushOf(m.material as THREE.Material) }
+        const span: WorldSpan = { mesh, from, n, src: m, toRoot, push: pushOf(m.material as THREE.Material), cell: runs ? cellIx[i] : -1 }
         from += n
         const mat = m.material as THREE.Material
         watch.push({ m, at: m.matrixWorld.clone(), mat, colour: hexOf(mat, 'color'), glow: hexOf(mat, 'emissive'), geo: m.geometry, ver: (m.geometry.attributes.position as THREE.BufferAttribute).version, layers: m.layers.mask, st: undefined, mark: worldMark(m), last: null })

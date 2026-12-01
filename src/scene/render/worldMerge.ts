@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { CELLS, growCell } from './cellRuns'
 
 /**
  * The room's meshes merged across it (item 367, the owner's perf brief: draw calls; scene/WorldBatch makes it): every piece of the room is
@@ -103,7 +104,9 @@ const legacy = (m: THREE.Object3D) => !!Object.getOwnPropertyDescriptor(m, 'visi
  * of every merged piece's positions was the most of the heap the merge took, item 374) */
 export type WorldSpan = { mesh: THREE.Mesh; from: number; n: number; src: THREE.Mesh; toRoot: THREE.Matrix4 | null
   /** an ink hull's: how far it was pushed out along its normals as it was merged (WorldBatch's pushedOut), 0 for anything else */
-  push: number }
+  push: number
+  /** (item 767) the stretch of the room its look's mesh has it in (scene/render/cellRuns), -1 or none: the mesh has no stretches */
+  cell?: number }
 
 const M = new THREE.Matrix4()
 const V = new THREE.Vector3()
@@ -143,6 +146,9 @@ function growTo(s: WorldSpan) {
   // (an ink hull's pushed out along its normals, in its own units)
   S.radius += s.push
   b.union(S.applyMatrix4(M))
+  // (and its stretch's box, which the drawing leaves the stretch out by)
+  const runs = CELLS.get(s.mesh)
+  if (runs && s.cell !== undefined && s.cell >= 0) growCell(runs, s.cell, S)
 }
 /** its stretch of the room's mesh drawn in to one point, its first (covering nothing, casting nothing), or put back */
 function collapse(s: WorldSpan, on: boolean) {

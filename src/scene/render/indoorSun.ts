@@ -135,3 +135,27 @@ export function indoorSunPaused(on: boolean) {
   paused = on
   for (let i = 0; i < BOXES; i++) if (MATS[i]) MATS[i][15] = on ? 0 : SOFT[i]
 }
+
+// ---- (moved here from app/sceneParts' ShadowPacer, item 767: the room merge's drawing (scene/render/cellRuns) leaves its stretches out of
+// the sun's map, and every map, by the same rules as the pacer its meshes)
+/** how big (its bounding sphere's radius, in the world) a piece must be to cast a shadow: the plates, bottles, cups and little things on
+ * the tables cast none (too small to show in a map spanning the shop), so the shadow maps draw a fraction of the meshes (three's shadow pass
+ * tests layers against the view's camera, not the light's, so this is done by castShadow) */
+export const CASTER_R = 0.3
+/** how far (world units) a caster's sphere must be clear of an indoor box's every side for the sun's map to leave it out: the walls, floor
+ * and roof round the boxes kept in it (they cast the building's shadow out of doors) */
+export const SUN_IN_MARGIN = 0.15
+/** (item 724, the owner's 「泥土地有奇怪的陰影」) and a piece smaller than this (its sphere's radius, world units) whose middle's indoors, left
+ * out of the sun's map as well: the room's furniture, all of it. By the room's open side their spheres reached out past the box, and with
+ * the sun low they cast long shadows out over the earth (the drink fridges, the plate cabinets, the freezer, the sink, the bins); the walls,
+ * the floor's base and the whole room's batches are bigger (3.1 to 6.6), and kept */
+export const SUN_PIECE_R = 3
+/** (how far out of a box's side such a piece's middle may stand: the plate cabinets' backs stand 3.5 cm of the room's units (7 cm of the
+ * world's) out past the floor's open edge) */
+export const SUN_EDGE = 0.1
+/** whether the sun's map is drawn without a caster whose sphere in the world is this (x, y, z its middle, r its radius): wholly within an
+ * indoor box, SUN_IN_MARGIN clear of its sides, or a piece under SUN_PIECE_R whose middle's in one (SUN_EDGE out past its side at most) */
+export const sunLeavesOut = (x: number, y: number, z: number, r: number) =>
+  insideIndoors(x, y, z, r, SUN_IN_MARGIN) || (r < SUN_PIECE_R && centreIndoors(x, y, z, SUN_EDGE))
+/** the sun's shadow map's camera, as the ShadowPacer last found the sun: a draw with it is a draw of the sun's map */
+export const SUN_MAP: { camera: THREE.Camera | null } = { camera: null }
