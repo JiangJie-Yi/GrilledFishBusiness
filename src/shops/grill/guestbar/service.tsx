@@ -104,9 +104,10 @@ export const FLY_PER = 0.3
 export const HOME_S = 0.8
 /** what's set out on the plating place goes once it's been all there this long (a moment for anything more for the seat to come off the fire) */
 export const READY_S = 1.2
-/** a plate's size on the cook table at the plating place (a little smaller: the room there's between the tasting bowl and the bin), and how many of its stack are drawn at most (a few over what the kitchen
- * keeps there: those put back from a slot whose customer left) */
-export const ON_TABLE = 0.85
+/** a plate's size on the cook table at the plating place, against its own: its own (item 1131: it was 0.85, the room there between the
+ * tasting bowl and the bin, and grew back by as much the moment a server took it up; the same plate wherever it is, as the owner wanted of
+ * the sink's (item 203); the long plate's smaller now, the room there's more) */
+export const ON_TABLE = 1
 /** the plater's rice bowl (a wooden rice-washing bowl, open), and the rice in it */
 /** the plater's hand props for the fire and the soup: binchotan sticks, a wooden dipper (made once) */
 export const X_AXIS = new THREE.Vector3(1, 0, 0)
