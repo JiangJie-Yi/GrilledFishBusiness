@@ -743,6 +743,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const tillLine = useRef<number[]>([])
   /** (item 1134) a takeaway at the till, or just leaving it (the visitors' last frame) */
   const tillTaken = useRef(false)
+  /** (item 1133) the staff's stepping aside for each other: each one moved its step aside (the bar's frame), the shift it was drawn with in
+   * its parent's frame and where (to take it off again if nothing's put them since); where each about was last (who's walking); the side
+   * each two pass each other on */
+  const staffAway = useRef({ off: new Map<THREE.Object3D, { bx: number; bz: number; lx: number; lz: number; dx: number; dz: number; f: number }>(),
+    last: new Map<THREE.Object3D, { x: number; z: number; f: number }>(), passing: new Map<string, { x: number; z: number }>(), stamp: 0 })
   /** (item 1134) where a takeaway's bag will hang in their hand and how it'll be turned, in the bar's frame (a bag there in the frame's units):
    * from their figure's `held` group (FolkFigure's, in their right hand), its foot BAG_GRIP below the fist; none while they're not drawn */
   const heldPose = (v: { id: number }, p: THREE.Vector3, q: THREE.Quaternion) => {
@@ -7389,6 +7394,108 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const pr = runObjs.current.get(w.run ?? -1)
       if (pr) h.push(pr)
     })
+    // (item 1133, the owner's 「角色間行為避免僵硬」: the staff walked through one another, two servers back the same way as one, two setting
+    // bowls down in the one place, a server through a cook stood at their work (17% of a busy evening's frames had two of them nearer than
+    // a body: tests/e2e/_staffpass1133.mjs). Now, as the crowd do: one walking steps aside as they come up to one stood at their work (all
+    // of the step: those at their work keep to it), two walking each half; seen coming (the nearest they'll pass in AHEAD_S), eased out and
+    // back no quicker than ASIDE_V; never into what stands on the floor (the floor map, FLOOR_CHECK: half of it, a quarter, or none); their
+    // tray and what's on it, what's in their hands, with them (CARRIED). Only those drawn here move (the servers, the third cook out on the
+    // floor); the cooks at the fire and the board, the stock keeper, the owner are kept clear of)
+    {
+      const SA = staffAway.current, fb = frame.current
+      if (fb && step > 0) {
+        SA.stamp++
+        const ppl = STAFF_PPL
+        let n = 0
+        const one = (o: THREE.Object3D | null | undefined, moves: boolean) => {
+          if (!o || !o.parent || !o.visible || SA_SEEN.has(o)) return
+          SA_SEEN.add(o)
+          // (where they are without the step aside they were drawn with last, if nothing's put them since)
+          const a = SA.off.get(o)
+          if (a && moves && o.position.x === a.dx && o.position.z === a.dz) { o.position.x -= a.lx; o.position.z -= a.lz }
+          o.getWorldPosition(SA_W); fb.worldToLocal(SA_W)
+          const l = SA.last.get(o)
+          const vx = l ? (SA_W.x - l.x) / step : 0, vz = l ? (SA_W.z - l.z) / step : 0
+          if (l) { l.x = SA_W.x; l.z = SA_W.z; l.f = SA.stamp } else SA.last.set(o, { x: SA_W.x, z: SA_W.z, f: SA.stamp })
+          const v2 = vx * vx + vz * vz, walking = v2 > STAFF_WALKING * STAFF_WALKING && v2 < WALK_MOST * WALK_MOST
+          const e = ppl[n] ?? (ppl[n] = { o, x: 0, z: 0, vx: 0, vz: 0, moves: false, walking: false, ax: 0, az: 0 })
+          e.o = o; e.x = SA_W.x; e.z = SA_W.z; e.vx = walking ? vx : 0; e.vz = walking ? vz : 0; e.moves = moves; e.walking = walking; e.ax = 0; e.az = 0
+          n++
+        }
+        SA_SEEN.clear()
+        waiterObjs.current.forEach((o) => one(o, true))
+        one(platerObj.current, true)
+        // (the rest of the staff: the cooks, the stock keeper, the owner (not the customers, who keep clear of the servers themselves))
+        FIGURES.forEach((role, o) => { if (role !== 'other' || o.userData.staffId !== undefined || KITCHEN_FOLK.has(o)) one(o, false) })
+        const met = SA_MET
+        met.clear()
+        for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+          const a = ppl[i], b = ppl[j]
+          const ga = a.moves && a.walking, gb = b.moves && b.walking
+          if (!ga && !gb) continue
+          const rx = a.x - b.x, rz = a.z - b.z, d = Math.hypot(rx, rz)
+          if (d > STAFF_R * 3) continue
+          const ux = a.vx - b.vx, uz = a.vz - b.vz, uu = ux * ux + uz * uz
+          const tc = uu > 1e-6 ? THREE.MathUtils.clamp(-(rx * ux + rz * uz) / uu, 0, AHEAD_S) : 0
+          const cx = rx + ux * tc, cz = rz + uz * tc, dc = Math.hypot(cx, cz)
+          const need = Math.max(STAFF_R - d, (STAFF_R - dc) * (1 - tc / AHEAD_S))
+          if (need <= 0) continue
+          // (which way a steps from b: the side they'd pass on as it was first seen, kept till they're by)
+          const key = `${a.o.id}|${b.o.id}`
+          met.add(key)
+          let side = SA.passing.get(key)
+          if (!side) {
+            let sx = cx, sz = cz, sl = dc
+            if (sl < 0.02) { sx = -uz; sz = ux; sl = Math.sqrt(uu) }
+            if (sl < 1e-4) { sx = 1; sz = 0; sl = 1 }
+            side = { x: sx / sl, z: sz / sl }
+            SA.passing.set(key, side)
+          }
+          const sa = ga ? (gb ? need * 0.5 : need) : 0, sb = gb ? (ga ? need * 0.5 : need) : 0
+          a.ax += side.x * sa; a.az += side.z * sa
+          b.ax -= side.x * sb; b.az -= side.z * sb
+        }
+        for (const k of SA.passing.keys()) if (!met.has(k)) SA.passing.delete(k)
+        // (each one moved eased to their step aside (the bar's frame: bx, bz), kept out of what's on the floor; drawn there with what they've
+        // in hand, the shift in their parent's frame kept (lx, lz) to take off again next frame if nothing's put them since)
+        const most = ASIDE_V * step, check = FLOOR_CHECK.inSomething
+        for (let i = 0; i < n; i++) {
+          const e = ppl[i]
+          if (!e.moves) continue
+          let a = SA.off.get(e.o)
+          if (!a) { if (e.ax === 0 && e.az === 0) continue; a = { bx: 0, bz: 0, lx: 0, lz: 0, dx: NaN, dz: NaN, f: 0 }; SA.off.set(e.o, a) }
+          a.f = SA.stamp
+          const tx = e.ax - a.bx, tz = e.az - a.bz, t = Math.hypot(tx, tz), k = t > most ? most / t : 1
+          let ox = a.bx + tx * k, oz = a.bz + tz * k
+          // (a step that'd put them in something not taken: they stay as far aside as they were; still in it (their own way's brought them
+          // up against it), back toward their way, no quicker than a step (cut back at once, they jumped half of it in a frame))
+          if (check && (ox || oz) && !check(SA_P.set(e.x, 0, e.z)) && check(SA_P.set(e.x + ox, 0, e.z + oz))) {
+            ox = a.bx; oz = a.bz
+            if ((ox || oz) && check(SA_P.set(e.x + ox, 0, e.z + oz))) { const l = Math.hypot(ox, oz), b = l > most ? (l - most) / l : 0; ox *= b; oz *= b }
+          }
+          a.bx = ox; a.bz = oz
+          if (Math.abs(ox) + Math.abs(oz) < 1e-5) { a.lx = 0; a.lz = 0; a.dx = NaN; a.dz = NaN; if (e.ax === 0 && e.az === 0) SA.off.delete(e.o); continue }
+          // (the step in the world, and into their own parent's frame)
+          SA_W.set(e.x + ox, 0, e.z + oz); fb.localToWorld(SA_W)
+          SA_P.set(e.x, 0, e.z); fb.localToWorld(SA_P)
+          SA_W.sub(SA_P)
+          e.o.getWorldPosition(SA_P).add(SA_W)
+          e.o.parent!.worldToLocal(SA_P)
+          a.lx = SA_P.x - e.o.position.x; a.lz = SA_P.z - e.o.position.z
+          e.o.position.x = SA_P.x; e.o.position.z = SA_P.z
+          a.dx = e.o.position.x; a.dz = e.o.position.z
+          const held = CARRIED.get(e.o)
+          if (held) for (const c of held) {
+            if (!c.parent || !c.visible) continue
+            c.getWorldPosition(SA_P).add(SA_W)
+            c.parent.worldToLocal(SA_P)
+            c.position.copy(SA_P)
+          }
+        }
+        SA.off.forEach((a, o) => { if (a.f !== SA.stamp) SA.off.delete(o) })
+        SA.last.forEach((l, o) => { if (l.f !== SA.stamp) SA.last.delete(o) })
+      }
+    }
   })
 
   // (the customers' shoes at the door and the soy at their places, for SeatBits: worked out again only when who's in, and where, changes)
@@ -8055,6 +8162,11 @@ const HELPER_DIR = new THREE.Vector3(), HELPER_INV = new THREE.Matrix4(), HELPER
  * turn; how long the cashier's copy waits in a hand for theirs to be drawn (seconds of the game's) */
 const HB_FROM = new THREE.Vector3(), HB_AT = new THREE.Vector3(), HB_Q = new THREE.Quaternion(), HP_S = new THREE.Vector3(), HP_Q = new THREE.Quaternion()
 const HAND_OFF_S = 0.3
+/** (item 1133) the staff's stepping aside: a body's width for them (the bar's frame), and how fast one must go to be walking (a second);
+ * each frame's list of them (kept, refilled), those already in it, the pairs met, two spares */
+const STAFF_R = 0.36, STAFF_WALKING = 0.15
+const STAFF_PPL: { o: THREE.Object3D; x: number; z: number; vx: number; vz: number; moves: boolean; walking: boolean; ax: number; az: number }[] = []
+const SA_SEEN = new Set<THREE.Object3D>(), SA_MET = new Set<string>(), SA_W = new THREE.Vector3(), SA_P = new THREE.Vector3()
 /** (item 1133) how long a customer looks round at the server bringing their food (ms) */
 const LOOK_UP_MS = 1800
 /** (item 1134) how far from the till's place a takeaway's gone before it's free for the next (a body's width and a little) */
