@@ -250,6 +250,142 @@ if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, 
 const NOTHING = { n: 0 }
 if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __nothingDrawn: NOTHING })
 
+/**
+ * (item 767) A uniform that's a single matrix or a vector of three (a 4x4, a 3x3, a colour) given its last value as numbers of its own (a
+ * Float64Array) and a setter of its own that reads them. three keeps each uniform's last value in a plain list (`cache`), compared and copied
+ * by two functions every kind of uniform shares (arraysEqual, copyArray): handed lists of every kind, V8 reads and writes each number there as
+ * an object made for it. Every draw sends two 4x4s and a 3x3 so, the matrices' setter some 850 ns and 140 bytes of garbage a call
+ * (tests/e2e/_mm767.mjs), some 13 MB of garbage a second open with a crowd (tests/e2e/_alloc767.mjs); the lists made Float64Arrays alone were
+ * slower still, read through the same shared functions. The same compares and uploads here, by setters only ever handed a Float64Array.
+ * And a list of matrices or vectors (the lights' shadow matrices, sent each time a program's switched to) flattened without asking first whether
+ * a matrix is a number (three's flatten: `first <= 0 || first > 0`, a matrix made a string and the string a number, twice a call: 1.1% of a
+ * busy frame's time). A uniform of any other kind, or with a setter three didn't give it, left as it is. `?uniforms=0`: three's for all, as before
+ */
+type Uni = {
+  addr: WebGLUniformLocation; type: number; size?: number; cache: number[] | Float64Array; seq?: Uni[]
+  setValue: (this: Uni, gl: WebGL2RenderingContext, v: any, textures?: unknown) => void
+}
+const OWN_UNIFORMS = !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('uniforms') === '0')
+const M4_UP = new Float32Array(16), M3_UP = new Float32Array(9)
+/** (a plain list or a typed array set against the numbers kept, kept if they differ; whether they did: three's arraysEqual then copyArray, a
+ * list of another length never the same) */
+function keepList(c: Float64Array, v: ArrayLike<number>) {
+  const n = c.length
+  let same = v.length === n
+  for (let i = 0; same && i < n; i++) same = c[i] === v[i]
+  if (same) return false
+  for (let i = 0, l = Math.min(n, v.length); i < l; i++) c[i] = v[i]
+  return true
+}
+function setM4(this: Uni, gl: WebGL2RenderingContext, v: { elements?: ArrayLike<number> }) {
+  const c = this.cache as Float64Array, e = v.elements
+  if (e === undefined) { if (keepList(c, v as unknown as ArrayLike<number>)) gl.uniformMatrix4fv(this.addr, false, v as unknown as Float32List); return }
+  let i = 0
+  while (i < 16 && c[i] === e[i]) i++
+  if (i === 16) return
+  for (; i < 16; i++) c[i] = e[i]
+  for (let j = 0; j < 16; j++) M4_UP[j] = c[j]
+  gl.uniformMatrix4fv(this.addr, false, M4_UP)
+}
+function setM3(this: Uni, gl: WebGL2RenderingContext, v: { elements?: ArrayLike<number> }) {
+  const c = this.cache as Float64Array, e = v.elements
+  if (e === undefined) { if (keepList(c, v as unknown as ArrayLike<number>)) gl.uniformMatrix3fv(this.addr, false, v as unknown as Float32List); return }
+  let i = 0
+  while (i < 9 && c[i] === e[i]) i++
+  if (i === 9) return
+  for (; i < 9; i++) c[i] = e[i]
+  for (let j = 0; j < 9; j++) M3_UP[j] = c[j]
+  gl.uniformMatrix3fv(this.addr, false, M3_UP)
+}
+/** (a vector's three numbers sent in a Float32Array, not as three of the call's own (uniform3f), and read from a Vector3 or a Colour each in a
+ * way of its own, known by its flag: a vector, a colour and a list asked first for their `x` all at one place (three's way), the answer could
+ * be a number or nothing, and V8 made each number read so an object of its own, some 1.7 MB of garbage a second open with a crowd; anything
+ * else asked as three asks. The GL is given the same floats either way) */
+const V3_UP = new Float32Array(3)
+type V3 = { isVector3?: boolean; isColor?: boolean; x?: number; y: number; z: number; r?: number; g: number; b: number }
+function setV3(this: Uni, gl: WebGL2RenderingContext, v: V3) {
+  const c = this.cache as Float64Array
+  if (v.isVector3 === true) {
+    const x = v.x!, y = v.y, z = v.z
+    if (c[0] !== x || c[1] !== y || c[2] !== z) { c[0] = V3_UP[0] = x; c[1] = V3_UP[1] = y; c[2] = V3_UP[2] = z; gl.uniform3fv(this.addr, V3_UP) }
+  } else if (v.isColor === true) {
+    const r = v.r!, g = v.g, b = v.b
+    if (c[0] !== r || c[1] !== g || c[2] !== b) { c[0] = V3_UP[0] = r; c[1] = V3_UP[1] = g; c[2] = V3_UP[2] = b; gl.uniform3fv(this.addr, V3_UP) }
+  } else setV3Else(this, gl, c, v)
+}
+/** (anything else a vec3 uniform's given, asked as three asks: an `x`, an `r`, or a list) */
+function setV3Else(u: Uni, gl: WebGL2RenderingContext, c: Float64Array, v: V3) {
+  if (v.x !== undefined) {
+    const x = v.x, y = v.y, z = v.z
+    if (c[0] !== x || c[1] !== y || c[2] !== z) { c[0] = V3_UP[0] = x; c[1] = V3_UP[1] = y; c[2] = V3_UP[2] = z; gl.uniform3fv(u.addr, V3_UP) }
+  } else if (v.r !== undefined) {
+    const r = v.r, g = v.g, b = v.b
+    if (c[0] !== r || c[1] !== g || c[2] !== b) { c[0] = V3_UP[0] = r; c[1] = V3_UP[1] = g; c[2] = V3_UP[2] = b; gl.uniform3fv(u.addr, V3_UP) }
+  } else if (keepList(c, v as unknown as ArrayLike<number>)) gl.uniform3fv(u.addr, v as unknown as Float32List)
+}
+/** (each kind of single uniform given its own: how many numbers it keeps, and its setter) */
+const OWN_ONE: Partial<Record<number, readonly [number, Uni['setValue']]>> = { 0x8b5c: [16, setM4], 0x8b5b: [9, setM3], 0x8b51: [3, setV3] }
+/** (the numbers in each of a list's matrices or vectors, by the list's kind) */
+const LIST_SIZE: Partial<Record<number, number>> = { 0x8b50: 2, 0x8b51: 3, 0x8b52: 4, 0x8b5a: 4, 0x8b5b: 9, 0x8b5c: 16 }
+/** (the setters three gave each kind, kept as each is first met: a uniform with another left alone, and a list that isn't of matrices or
+ * vectors handed back to three's) */
+const THREE_ONE = new Map<number, Uni['setValue']>(), THREE_LIST = new Map<number, Uni['setValue']>()
+/** (in development: three's setters by kind, `__threeSetters.one` and `.list`, to draw a frame with them again and set the two side by side) */
+if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __threeSetters: { one: THREE_ONE, list: THREE_LIST } })
+/** (a list's numbers all together, one Float32Array for each count of them, as three's) */
+const FLAT = new Map<number, Float32Array>()
+type Flat = { toArray(a: Float32Array, at: number): unknown } & Partial<Record<'isMatrix4' | 'isMatrix3' | 'isMatrix2' | 'isVector4' | 'isVector3' | 'isVector2' | 'isColor', boolean>>
+function setList(this: Uni, gl: WebGL2RenderingContext, v: ArrayLike<Flat>) {
+  const first = v[0]
+  if (!first || !(first.isMatrix4 || first.isMatrix3 || first.isVector3 || first.isColor || first.isVector2 || first.isVector4 || first.isMatrix2)) {
+    THREE_LIST.get(this.type)!.call(this, gl, v)
+    return
+  }
+  const size = LIST_SIZE[this.type]!, blocks = this.size!, n = blocks * size
+  let r = FLAT.get(n)
+  if (r === undefined) FLAT.set(n, (r = new Float32Array(n)))
+  for (let i = 0; i < blocks; i++) v[i].toArray(r, i * size)
+  switch (this.type) {
+    case 0x8b5c: gl.uniformMatrix4fv(this.addr, false, r); break
+    case 0x8b5b: gl.uniformMatrix3fv(this.addr, false, r); break
+    case 0x8b5a: gl.uniformMatrix2fv(this.addr, false, r); break
+    case 0x8b52: gl.uniform4fv(this.addr, r); break
+    case 0x8b51: gl.uniform3fv(this.addr, r); break
+    case 0x8b50: gl.uniform2fv(this.addr, r); break
+  }
+}
+/** a program's uniforms (three's WebGLUniforms' `seq`, and the members of any structure in it) given their own setters, the numbers already
+ * kept carried over (exported for its test) */
+export function ownSetters(seq: Uni[]) {
+  for (let i = 0; i < seq.length; i++) {
+    const u = seq[i]
+    if (u.seq) { ownSetters(u.seq); continue }
+    if (u.size === undefined) {
+      const own = OWN_ONE[u.type]
+      if (!own || u.setValue === own[1] || !Array.isArray(u.cache)) continue
+      if (!THREE_ONE.has(u.type)) THREE_ONE.set(u.type, u.setValue)
+      if (THREE_ONE.get(u.type) !== u.setValue) continue
+      const was = u.cache, c = new Float64Array(own[0]).fill(NaN)
+      for (let j = 0; j < c.length && j < was.length; j++) if (typeof was[j] === 'number') c[j] = was[j]
+      u.cache = c
+      u.setValue = own[1]
+    } else if (LIST_SIZE[u.type] !== undefined && u.setValue !== setList) {
+      if (!THREE_LIST.has(u.type)) THREE_LIST.set(u.type, u.setValue)
+      if (THREE_LIST.get(u.type) === u.setValue) u.setValue = setList
+    }
+  }
+}
+type Prog = { getUniforms: () => { seq: Uni[] } }
+/** (the programs met: each one's `getUniforms`, three's own way to its uniforms, wrapped till it's first called, as three makes them or with
+ * them made already) */
+const OWNED = new WeakSet<Prog>()
+function ownProgram(p: Prog) {
+  if (OWNED.has(p)) return
+  OWNED.add(p)
+  const made = p.getUniforms
+  p.getUniforms = () => { p.getUniforms = made; const u = made.call(p); ownSetters(u.seq); return u }
+}
+
 /** every material the renderer draws or compiles, normalised the first time it's met */
 export function normalizeRenderer(r: THREE.WebGLRenderer) {
   const draw = r.renderBufferDirect.bind(r)
@@ -352,8 +488,18 @@ export function normalizeRenderer(r: THREE.WebGLRenderer) {
   // their own, given their white only as they were drawn, not yet on the GPU: drawn black into one side of it, the brass and the fridges'
   // frames reflected a darker room)
   const seenScenes = new WeakSet<THREE.Object3D>()
+  // (item 767: each program met given its uniforms' own setters (ownProgram), looked for as the list of them changes, and with the scene's
+  // look every 20 frames: one let go and another made in a frame leave its length as it was)
+  let programs = -1
+  const ownPrograms = () => {
+    const ps = r.info.programs as unknown as Prog[] | null
+    if (!ps) return
+    programs = ps.length
+    if (OWN_UNIFORMS) for (let i = 0; i < ps.length; i++) ownProgram(ps[i])
+  }
   r.render = (scene, camera) => {
-    if (frame++ % 20 === 0 || !seenScenes.has(scene)) { seenScenes.add(scene); visit(scene) }
+    if (frame++ % 20 === 0 || !seenScenes.has(scene)) { seenScenes.add(scene); visit(scene); ownPrograms() }
+    else if (r.info.programs && r.info.programs.length !== programs) ownPrograms()
     render(scene, camera)
   }
   // (compiled ahead with the program it'll be drawn with: two-sided, in one pass: a transparent two-sided material is otherwise compiled for
