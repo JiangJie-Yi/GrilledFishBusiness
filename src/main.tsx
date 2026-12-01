@@ -17,18 +17,22 @@ import '@/scene/render/hiddenMatrices'
 import '@/scene/interact/sfx'
 // (every button's press sinks at once and springs back as it's let go, as an iPhone's: item 179)
 import '@/ui/kit/pressFeel'
-import { StrictMode } from 'react'
+import { Fragment, StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App'
 import { Crash } from '@/ui/screens/Crash'
 
+// (item 767: `?strict=0` in the address, the page without React's StrictMode, which in development renders every component twice; StrictMode
+// as ever otherwise)
+const Strict = new URLSearchParams(location.search).get('strict') === '0' ? Fragment : StrictMode
+
 createRoot(document.getElementById('root')!).render(
-  <StrictMode>
+  <Strict>
     <Crash>
       <App />
     </Crash>
-  </StrictMode>,
+  </Strict>,
 )
 
 // started fine: a later failed load (after another deploy) may retry again
