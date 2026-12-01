@@ -425,7 +425,9 @@ export function Altar({ omiki }: { omiki?: { pouredAt: number | null; onPour: ()
       <pointLight ref={lamp} position={[EBISU_AT[0] - 0.06, EBISU_AT[1] + 0.02, EBISU_AT[2]]} color="#ffc070" intensity={0} distance={0.9} decay={2} />
       {/* the offering of sake (御神酒): a pair of white flasks either side of the oranges, and a flat cup before them that the
           sake's poured into: only the shrine itself is clicked, to make the offering */}
-      <Movable id="sutra" label="經書"><group {...nameOver('經書', '般若心經，供在神前')}><Sutra /></group></Movable>
+      {/* (item 1137: the book the model makes is the 大祓詞, the Shinto great purification's prayer, as fits the god's shelf; it was named a
+          sutra here, 般若心經, a Buddhist one, which is read before a Buddhist altar, not a shrine) */}
+      <Movable id="sutra" label="祝詞本"><group {...nameOver('祝詞本', '大祓詞，神道的祝詞，供在神前')}><Sutra /></group></Movable>
       <Movable id="flask" label="御神酒壺"><group ref={flaskRef} position={[FLASK_X, 0, 0.3]}>{flask(0, 'f')}</group>
         {/* (its shadow stays on the stand where it stood: fading and spreading as it's lifted off, not carried up with it) */}
         <group ref={flaskShadow} position={[FLASK_X, 0, 0.3]}><ContactShadow r={0.055} /></group></Movable>
