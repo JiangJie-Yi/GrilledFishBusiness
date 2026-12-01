@@ -1209,11 +1209,13 @@ const doorAt = new THREE.Vector3()
 const WC_PAPER_GLOW = new THREE.Color('#ffe4a0')
 /**
  * (item 1014, the owner's 「應該是網格狀，然後正常來說是有點距離的」, red rings round the soft glow at each door's foot) the light of the toilet's
- * lamp through its door's washi, shut, as it falls on the floor: its kumiko's grid (four across, blender/wcdoor.py's three uprights) and the
- * rows the noren over the door's head leaves showing (the lowest three of five); thrown down and out from the paper's height, so it lies a
- * way out from the door, not at its foot, each row longer and a little wider than the one before it, fainter as it goes; soft, as through
- * paper. Canvas: across it along the door, down it out from the door (its top the near side)
+ * lamp through its door's washi, shut, as it falls on the floor: its kumiko's grid (WC_GRID_COLS across) and the rows the noren over the
+ * door's head leaves showing (the lowest three of five); thrown down and out from the paper's height, so it lies a way out from the door, not
+ * at its foot, each row longer and a little wider than the one before it, fainter as it goes; soft, as through paper. Canvas: across it along
+ * the door, down it out from the door (its top the near side)
  */
+/** (the door's columns of panes: blender/wcdoor.py's NV, its four uprights since item 1113; they were four, and the floor kept four, item 1122) */
+const WC_GRID_COLS = 5
 const WC_GRID_TEX = (() => {
   if (typeof document === 'undefined') return null
   const c = document.createElement('canvas')
@@ -1223,11 +1225,12 @@ const WC_GRID_TEX = (() => {
   // (the three rows' near and far edges down the canvas (their depth grows as they're thrown further), each's brightness)
   const rows: [number, number, number][] = [[14, 70, 1], [80, 150, 0.72], [160, 242, 0.45]]
   for (const [y0, y1, a] of rows) {
-    for (let k = 0; k < 4; k++) {
+    for (let k = 0; k < WC_GRID_COLS; k++) {
       // (each column a little wider the further out (the light spreading from the lamp), the kumiko between them a dark line)
       const spread = (y: number) => 1 + 0.16 * (y / 256)
       const cell = (x: number, y: number) => 128 + (x - 128) * spread(y)
-      const xa = 16 + k * 56 + 4, xb = 16 + (k + 1) * 56 - 4
+      const w = 224 / WC_GRID_COLS
+      const xa = 16 + k * w + 4, xb = 16 + (k + 1) * w - 4
       g.fillStyle = `rgba(255,255,255,${a})`
       g.beginPath()
       g.moveTo(cell(xa, y0), y0); g.lineTo(cell(xb, y0), y0); g.lineTo(cell(xb, y1), y1); g.lineTo(cell(xa, y1), y1)

@@ -183,7 +183,8 @@ kw, kd = 0.011, 0.016
 # crossing lay in one plane and fought for the depth, the rows' grain across and the uprights' grain up showing in turn (item 901,
 # batch 14); 2 mm as the pull's well below)
 KR = 0.002
-# (four uprights, as many as the rows across, five columns of panes: the owner's 「門應該是縱向也4條」 (item 1113; it had three))
+# (four uprights, as many as the rows across, five columns of panes: the owner's 「門應該是縱向也4條」 (item 1113; it had three). The light
+# through them on the floor before a toilet's shut door is drawn by src/shops/grill/dining/wc.tsx's WC_GRID_TEX: its WC_GRID_COLS is this NV)
 NV = 5
 for k in range(1, NV):
     z = z0 + SW + (DW - 2 * SW) * k / NV
