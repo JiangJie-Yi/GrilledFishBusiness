@@ -22,7 +22,9 @@ const UP = new THREE.Vector3(0, 1, 0)
 /** the paddle and the ladle drawn larger than life, to read beside the cooker and the pot (each drawn larger itself: the cooker half again
  * its size, the owner's) and in the staff's big hands; the paddle's blade's middle, out along it from the grip (blender/sidebowls.py), and
  * the ladle's cup from its grip (in its own frame), at that size */
-export const PADDLE_SCALE = 1.8, LADLE_SCALE = 1.6
+// (item 1131, the owner's 「物件的比例都有對照清楚了嗎?」: the ladle 0.68 long with an 18 cm cup it was drawn, the paddle 0.34, twice and one
+// and a half times their size beside the staff (1.77 tall); a 30 cm otama with an 8 cm cup now, a 22 cm paddle)
+export const PADDLE_SCALE = 1.18, LADLE_SCALE = 0.72
 const BLADE = 0.058 * PADDLE_SCALE
 const CUP = new THREE.Vector3(-0.185, -0.106, 0).multiplyScalar(LADLE_SCALE)
 /** the ladle's handle as made (blender/sidebowls.py's OtamaHandle: from its cup's rim up and out to the grip), in the ladle's own frame

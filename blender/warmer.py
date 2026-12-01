@@ -42,7 +42,9 @@ KICK = 0.1               # the black kick under the cabinet, set back
 # (the warmer cut to half its length, its left end kept, the rice-ball counter pushed up against its right end (the owner's, 2026-11-11: 併桌);
 # its well in its middle (kept where it stood, it came 2 cm from the counter's end: the owner's, moved off its place)
 WARMER_L, PREP_L = 1.4, 3.0
-WELL_X, WELL_R = 0.0, 0.4
+# (item 1131: the well as wide as the miso pot that stands in it (0.33 across now, Decor's MISO_SCALE), a ring of it showing round its foot;
+# 0.8 across it was, for a pot twice the size)
+WELL_X, WELL_R = 0.0, 0.19
 # (one counter, the two of them joined (the owner's, 2026-11-11: they're one): its body all in warmer.glb, from the warmer's left end to the
 # rice-ball counter's right, one top across both; the rice-ball counter's origin PREP_DX along it from the warmer's (Decor's PREP_AT), its
 # model only what stands on it)
@@ -299,9 +301,22 @@ def hole(o, xs, zs, y0, y1):
     bpy.data.objects.remove(c, do_unlink=True)
 
 
+# (item 1137, the owner's 「遊戲內的模型有些比較沒日式味」: each door's pull a round sunk one (丸引手) as a Japanese cupboard's, black lacquer
+# in a brass rim, the toilets' doors' kind (blender/wcdoor.py); a brass bar standing up the door it was, a modern western kitchen's)
+PULL_R, PULL_DY = 0.028, 0.3
+
+
+def hikite(name, x, y, face, k):
+    """a round sunk pull on a door's face (`face` its z): its brass rim 2 mm proud of the door, its black well 2 mm proud of the rim (a hair
+    apart they fight for the depth, item 901), 5.6 cm across"""
+    rim = disc(f"{name}rim", x, y, face, PULL_R, 0.004, k + "brass", segs=20, facing="front")
+    well = disc(f"{name}well", x, y, face + 0.002, PULL_R * 0.76, 0.004, "lacquerin", segs=20, facing="front")
+    return [rim, well]
+
+
 def counter(L, pre, doors, cx=0.0):
-    """the counter's body: the black kick set back, the sugi cabinet with its doors' panels proud of it and a brass pull on each, the
-    terrazzo top a little proud all round (no upstand along its back: the owner's, 2026-11-11, taken away)"""
+    """the counter's body: the black kick set back, the sugi cabinet with its doors' panels proud of it and a round sunk pull (引手) on
+    each, the terrazzo top a little proud all round (no upstand along its back: the owner's, 2026-11-11, taken away)"""
     k = "" if pre == "Warmer" else "p_"
     x0, x1, z0, z1 = cx - L / 2, cx + L / 2, -D / 2, D / 2
     front = z1 - 0.04
@@ -328,7 +343,7 @@ def counter(L, pre, doors, cx=0.0):
         if pre != "Warmer":
             o.append(box(f"door{i}", a + 0.02, a + dw - 0.02, KICK + 0.05, H - TT - 0.16, front, front + 0.018, k + "sugi", bev=0.006))
             px = a + (dw - 0.1 if i % 2 == 0 else 0.1)
-            o.append(box(f"pull{i}", px - 0.012, px + 0.012, H - TT - 0.42, H - TT - 0.26, front + 0.018, front + 0.032, k + "brass"))
+            o += hikite(f"pull{i}", px, H - TT - PULL_DY, front + 0.018, k)
             continue
         # (each door and its pull its own node, its origin on its hinge: the edge away from its pull, at the door's back face; each pair's
         # free edges meeting in the middle, a hair apart (item 277: no mullion between them now, and through the gap left for it the lit
@@ -337,9 +352,9 @@ def counter(L, pre, doors, cx=0.0):
         dx1 = 0.0015 if i % 2 == 0 else 0.02
         door = box(f"door{i}", a + dx0, a + dw - dx1, KICK + 0.05, H - TT - 0.16, front + 0.0035, front + 0.0215, k + "sugi", bev=0.006)
         px = a + (dw - 0.1 if i % 2 == 0 else 0.1)
-        pull = box(f"pull{i}", px - 0.012, px + 0.012, H - TT - 0.42, H - TT - 0.26, front + 0.0215, front + 0.0355, k + "brass")
+        pull = hikite(f"pull{i}", px, H - TT - PULL_DY, front + 0.0215, k)
         hx = a + 0.02 if i % 2 == 0 else a + dw - 0.02
-        leaf = join([door, pull], f"{pre}Door{i}")
+        leaf = join([door] + pull, f"{pre}Door{i}")
         bpy.context.scene.cursor.location = P(hx, (KICK + H - TT) / 2, front + 0.0035)
         bpy.ops.object.select_all(action="DESELECT"); leaf.select_set(True); bpy.context.view_layer.objects.active = leaf
         bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
