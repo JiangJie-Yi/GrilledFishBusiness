@@ -28,7 +28,9 @@ export function canopyScale(open: number, out: THREE.Vector3) {
 /** a customer's rain things this frame, for their figure: the umbrella (its colour, -1 none in hand), its pose (game/rainGear), where its
  * grip goes in the stand (the world's) when it's being put in or taken out; the raincoat (its colour, -1 none), whether it's on, the hands
  * at it; the folded coat: 0 none, 1 between the hands, 2 in the left hand (by the stool while they sit) */
-export type GearAt = { umb: number; pose: UmbPose; standAt: THREE.Vector3 | null; coat: number; worn: boolean; coatPose: CoatPose | null; bundle: 0 | 1 | 2 }
+export type GearAt = { umb: number; pose: UmbPose; standAt: THREE.Vector3 | null; coat: number; worn: boolean; coatPose: CoatPose | null; bundle: 0 | 1 | 2
+  /** (item 1106) the shoe cupboard's door they've a hand on (its handle, the world's) and how far the right hand's out to it (0..1) */
+  shoe?: { at: THREE.Vector3; k: number } }
 
 /** the shapes, shared (the model's own, never let go); their colours three plain floats a point, as the shop's other pieces have theirs (the
  * glTF's come as four shorts a point: the room's merging of like pieces (WorldBatch) failed on the jar's, again and again) */

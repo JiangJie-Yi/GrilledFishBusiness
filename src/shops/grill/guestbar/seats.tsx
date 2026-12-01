@@ -102,7 +102,14 @@ export type Shown = { payK?: number; id: number; seat: number; phase: 'enter' | 
   /** the height they were last shown at (item 410: eased up and down the sliding door's steps) */
   shownY?: number }
 /** how long they stand at the genkan's step changing their shoes */
-export const SHOES_S = 1.2
+// (item 1106: 1.2 while they stood at the step and the door swung open by itself; now they go to it, open it, shut it and come back)
+export const SHOES_S = 2.6
+/** (item 1106) how far out from a cubby's door's handle one stands to open it (the world's units: an arm's reach and a little) */
+// (0.55 at first: the right hand 0.52 to 0.62 from its shoulder at the handle, near the most it reaches (FolkFigure's ARM_MOST 0.66))
+const SHOE_STAND_OUT = 0.42
+/** (item 1106) the beats of it, of SHOES_S: over to the cubby; the hand out to its handle; the door pulled open with it; the shoes put in (or
+ * taken out), bowed to it; the door pushed shut; the hand back and back to the step */
+const SHOE_BEATS = { over: 0.18, reach: 0.3, open: 0.4, put: 0.72, shut: 0.82, back: 1 }
 /** (item 410) how long one coming stands on the step at the sliding door while it's slid open (game/slideDoor: it's wanted open DOOR_SEEN_S
  * after they show out there, and open in DOOR_OPEN_S; a beat more); one going, just in from it as they slide it */
 export const DOOR_WAIT_S = 0.9, DOOR_SLIDE_S = 0.35
@@ -278,17 +285,42 @@ export function RainGearWarm() {
   return null
 }
 
+const SHOE_V = new THREE.Vector3(), SHOE_W = new THREE.Vector3()
+const ease01 = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k) }
 export function shoeStep(s: Shown, g: THREE.Object3D | undefined, f: number, entering: boolean) {
   if (!g) return
-  if (f < 0 || f > 1) { g.rotation.x = 0; return }
+  const ga = gearAtOf(s)
+  if (f < 0 || f > 1) { g.rotation.x = 0; if (ga.shoe) ga.shoe.k = 0; return }
   const cell = s.seat % SHOE_CUBBIES
-  if (SHOE_CELLS.ready && g.parent) {
-    const at = g.parent.worldToLocal(SHOE_CELLS.at.clone())
-    g.rotation.y = Math.atan2(at.x - g.position.x, at.z - g.position.z)
+  const B = SHOE_BEATS, handle = SHOE_CELLS.handle[cell]
+  // (item 1106, the owner's 「我有發現鞋櫃門先開客人才走進來，應該要客人進來，然後去拉門」: the door swung open as they came to the step and they
+  // turned to the cupboard from there; now over to their own cubby first, stood before its door, the right hand out to its handle, the door
+  // pulled open with it, shoes in (or out) bowing to it, pushed shut, and back to the step)
+  if (SHOE_CELLS.ready && g.parent && handle) {
+    // (where they stand: an arm's reach out from its door, level with where they were)
+    const p = g.parent, here = SHOE_W.copy(g.position)
+    const stand = p.worldToLocal(SHOE_V.copy(handle).addScaledVector(SHOE_CELLS.out, SHOE_STAND_OUT)).setY(here.y)
+    // (back to the step once the hand's off the door, not while it's still on it)
+    const go = ease01(f / B.over) * (1 - ease01((f - B.shut - 0.05) / (B.back - B.shut - 0.05)))
+    g.position.lerp(stand, go)
+    // (turned to the door as they go to it; back to the way on as they leave it)
+    const at = p.worldToLocal(SHOE_V.copy(handle))
+    const face = Math.atan2(at.x - g.position.x, at.z - g.position.z)
+    g.rotation.y += Math.atan2(Math.sin(face - g.rotation.y), Math.cos(face - g.rotation.y)) * Math.min(1, go * 1.4)
+    // (the hand: out to the handle, on it while it's opened, the shoes put in and it's shut; back)
+    const k = ease01((f - B.over * 0.7) / (B.reach - B.over * 0.7)) * (1 - ease01((f - B.shut) / 0.06))
+    ga.shoe = ga.shoe ?? { at: new THREE.Vector3(), k: 0 }
+    ga.shoe.at.copy(handle)
+    ga.shoe.k = k
+    // (bowed to it while the shoes go in or come out: deeper for the low row)
+    const low = handle.y < (SHOE_CELLS.at.y + 0.2) ? 1 : 0
+    g.rotation.x = (0.16 + 0.12 * low) * Math.sin(Math.PI * Math.min(1, Math.max(0, (f - B.open) / (B.put - B.open))))
+    // (its door open from the hand's pull till it's pushed shut)
+    if (f > B.reach && f < B.shut) SHOE_CELLS.kick.set(cell, performance.now())
+  } else {
+    g.rotation.x = 0.16 * Math.sin(Math.PI * f)
+    if (f > 0.12 && f < 0.85) SHOE_CELLS.kick.set(cell, performance.now())
   }
-  g.rotation.x = 0.16 * Math.sin(Math.PI * f)
-  // (its door open while they're at it, shut a moment after)
-  if (f > 0.12 && f < 0.85) SHOE_CELLS.kick.set(cell, performance.now())
   if (f > 0.55 && entering && !s.shoesIn) { s.shoesIn = true; SHOE_CELLS.shoes.set(cell, shoeKey(s.id)) }
   if (f > 0.55 && !entering && s.shoesIn !== false) { s.shoesIn = false; SHOE_CELLS.shoes.delete(cell) }
 }

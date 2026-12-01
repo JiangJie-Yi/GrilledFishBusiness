@@ -230,7 +230,9 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
  * the owner's 「草蓆要延伸」, a red box over the strip of boards left between it and that seam: it began 5 cm in front of the sacks)
  */
 export const RICE_MAT = { x: [-4.42, -2.68] as [number, number], z: [2.41, 3.67] as [number, number], t: 0.006 }
-export const SHOE_CELLS = keep(import.meta.hot, 'SHOE_CELLS', { shoes: new Map<number, string>(), kick: new Map<number, number>(), at: new THREE.Vector3(), ready: false })
+export const SHOE_CELLS = keep(import.meta.hot, 'SHOE_CELLS', { shoes: new Map<number, string>(), kick: new Map<number, number>(), at: new THREE.Vector3(), ready: false,
+  /** (item 1106) each cubby's door's handle (its free edge's middle, shut; the world's) and the way out of the cupboard's front (level) */
+  handle: [] as THREE.Vector3[], out: new THREE.Vector3(0, 0, 1) })
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __shoes?: typeof SHOE_CELLS }).__shoes = SHOE_CELLS
 export const TISSUES_KEY = 'jgs-tissues-1'
 /** each place's box of tissues (sheets left; game/tissues): a customer takes a few as they finish, the owner one at a time from the
