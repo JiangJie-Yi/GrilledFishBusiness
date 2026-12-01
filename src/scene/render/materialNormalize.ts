@@ -93,9 +93,11 @@ export function normalizeMaterial(mat: THREE.Material) {
  * own way.
  */
 function oneProgramForSides(m: Any, side: THREE.Side) {
-  if (side === THREE.DoubleSide || m.isShaderMaterial || m.userData?.keepProgram) return false
-  return !!(m.isMeshToonMaterial || m.isMeshStandardMaterial || m.isMeshBasicMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshDepthMaterial || m.isMeshDistanceMaterial)
+  if (side === THREE.DoubleSide || m.userData?.keepProgram) return false
+  return sidesKind(m)
 }
+/** (the kinds oneProgramForSides takes: built-in, not a shader of one's own) */
+const sidesKind = (m: Any) => !m.isShaderMaterial && !!(m.isMeshToonMaterial || m.isMeshStandardMaterial || m.isMeshBasicMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshDepthMaterial || m.isMeshDistanceMaterial)
 
 /**
  * A shadow's depth material given the white map and the tiny alphaTest too: three draws the shadow of a material without a picture with a
@@ -257,6 +259,11 @@ const CULLED = { n: 0, ms: 0, off: false }
 if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __culled: CULLED })
 /** (in development: how many draws drawsNothing has spared, all told: `__nothingDrawn.n`) */
 const NOTHING = { n: 0 }
+/** (item 767) each material drawn: what each draw of it asks, worked out the first time (PLAN_DEPTH: a shadow's depth material; PLAN_SIDES: one
+ * of oneProgramForSides' kinds); kept beside it, not on it (a property put on a material gives it a shape of its own, and three reads its
+ * materials everywhere) */
+const PLANS = new WeakMap<THREE.Material, number>()
+const PLAN_DEPTH = 1, PLAN_SIDES = 2
 if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __nothingDrawn: NOTHING })
 
 /**
@@ -402,23 +409,28 @@ export function normalizeRenderer(r: THREE.WebGLRenderer) {
   let held: Any | null = null
   let heldSide: THREE.Side = THREE.FrontSide
   const setMaterial = r.state.setMaterial.bind(r.state)
-  r.state.setMaterial = (material, ...rest) => {
+  // (item 767: its arguments as three's has them, not a list made of them for every draw)
+  r.state.setMaterial = (material, frontFaceCW, clipping) => {
     // (any other back to culling back faces, after a back-sided one; not a two-sided one: setCullFace turns culling on)
-    if (material !== held) { setMaterial(material, ...rest); if (material.side !== THREE.DoubleSide) r.state.setCullFace(THREE.CullFaceBack); return }
+    if (material !== held) { setMaterial(material, frontFaceCW, clipping); if (material.side !== THREE.DoubleSide) r.state.setCullFace(THREE.CullFaceBack); return }
     // (culled as a front-sided one, the GL's front face as for it; then a back-sided one's front faces culled instead of its back)
     material.side = THREE.FrontSide
-    setMaterial(material, ...rest)
+    setMaterial(material, frontFaceCW, clipping)
     r.state.setCullFace(heldSide === THREE.BackSide ? THREE.CullFaceFront : THREE.CullFaceBack)
     material.side = THREE.DoubleSide
   }
   r.renderBufferDirect = (camera, scene, geometry, material, object, group) => {
+    // (item 767: what's only an instanced mesh's asked behind one look at its kind)
+    const inst = (object as THREE.InstancedMesh).isInstancedMesh === true
     // (item 589) an instanced mesh with no colour for each copy given its white, and left out till three has sent it (whiteNotSent): before
     // the two first-met marks below, so a draw held back isn't taken for the first one (the Origin window's: an empty instanced mesh met
     // first here was marked met, held back, and never drawn again while empty: its program made only as its first copy came, mid-business)
-    ownColour(object)
-    if (whiteNotSent(object)) {
-      if (import.meta.env.DEV) { WHITE_HELD.n++; if (WHITE_HELD.who.length < 20) WHITE_HELD.who.push(`${heldName(object)}${scene ? '' : ' (shadow)'}`) }
-      return
+    if (inst) {
+      ownColour(object)
+      if (whiteNotSent(object)) {
+        if (import.meta.env.DEV) { WHITE_HELD.n++; if (WHITE_HELD.who.length < 20) WHITE_HELD.who.push(`${heldName(object)}${scene ? '' : ' (shadow)'}`) }
+        return
+      }
     }
     // (item 804) one that would leave nothing in the picture not drawn at all, before its program's set and its uniforms sent: see-through
     // at nought (an effect between its showings, a glow, a ripple, a spark; a pointer's unseen box) with plain or additive blending and no
@@ -434,7 +446,7 @@ export function normalizeRenderer(r: THREE.WebGLRenderer) {
     // stand's, the dust puffs between their showings: 35 of a shut frame's draws, 16 of a busy one's, their programs set and uniforms sent
     // for nothing). Each drawn once all the same, the first time it's met empty: its instanced program made as the page loads, not as its
     // first copy comes mid-business
-    if (scene && !DRAW_ALL && (object as THREE.InstancedMesh).isInstancedMesh && (object as THREE.InstancedMesh).count === 0) {
+    if (inst && scene && !DRAW_ALL && (object as THREE.InstancedMesh).count === 0) {
       if (EMPTY_MET.has(object)) { if (import.meta.env.DEV) NOTHING.n++; return }
       EMPTY_MET.add(object)
     }
@@ -444,7 +456,7 @@ export function normalizeRenderer(r: THREE.WebGLRenderer) {
     // Each drawn once all the same, the first time it's met
     // (one whose shader moves its points further than MARGIN marked `userData.cullFree` and drawn whatever the view, as before (the Origin
     // window's: a key for its effects to come))
-    if (scene && !DRAW_ALL && object.frustumCulled === false && (object as THREE.InstancedMesh).isInstancedMesh && !object.userData.cullFree) {
+    if (inst && scene && !DRAW_ALL && object.frustumCulled === false && !object.userData.cullFree) {
       if (!CULL_MET.has(object)) CULL_MET.add(object)
       else if (!CULLED.off) {
         const t0 = import.meta.env.DEV ? performance.now() : 0
@@ -456,16 +468,24 @@ export function normalizeRenderer(r: THREE.WebGLRenderer) {
     // (a figure bent by bones, or a mesh drawn as instances, casting its shadow: from the next shadow on, with a depth material of its own,
     // one for each kind; drawn with three's own shared one, that switched program between them and everything else it drew (item 374: some
     // 77 draws a second worked out afresh))
-    const kind = (object as THREE.SkinnedMesh).isSkinnedMesh ? 0 : (object as THREE.InstancedMesh).isInstancedMesh ? 1 : -1
+    const kind = (object as THREE.SkinnedMesh).isSkinnedMesh ? 0 : inst ? 1 : -1
     if (kind >= 0) {
       const o = object as THREE.Object3D & { customDepthMaterial?: THREE.Material; customDistanceMaterial?: THREE.Material }
       if ((material as Any).isMeshDepthMaterial && !o.customDepthMaterial) o.customDepthMaterial = OWN_DEPTH[kind]
       else if ((material as Any).isMeshDistanceMaterial && !o.customDistanceMaterial) o.customDistanceMaterial = OWN_DISTANCE[kind]
     }
-    normalizeMaterial(material)
-    shadowDepth(material as Any)
+    // (item 767: what a material asks of each draw worked out the first time it's drawn and kept (PLANS): normalised, a shadow's depth material
+    // (given its stand-ins every draw), one of oneProgramForSides' kinds; its side and keepProgram looked at every draw as before)
+    let plan = PLANS.get(material)
+    if (plan === undefined) {
+      normalizeMaterial(material)
+      const m = material as Any
+      plan = (m.isMeshDepthMaterial || m.isMeshDistanceMaterial ? PLAN_DEPTH : 0) | (sidesKind(m) ? PLAN_SIDES : 0)
+      PLANS.set(material, plan)
+    }
+    if (plan & PLAN_DEPTH) shadowDepth(material as Any)
     const side = material.side
-    const swap = oneProgramForSides(material as Any, side)
+    const swap = (plan & PLAN_SIDES) !== 0 && side !== THREE.DoubleSide && !(material as Any).userData?.keepProgram
     if (swap) { held = material as Any; heldSide = side; material.side = THREE.DoubleSide }
     try { draw(camera, scene, geometry, material, object, group) } finally { if (swap) { material.side = side; held = null } }
     // (in development, `__progSeen = new Set()` gathers the programs actually drawn with, to set against all that are held)
