@@ -1579,12 +1579,13 @@ const PREP_URL = import.meta.env.BASE_URL + 'models/prepcounter.glb'
 useGLTF.preload(PREP_URL)
 // (up against the warmer's right end, in line with it (the owner's, 2026-11-11: 併桌): their tops' ends 2 mm apart (each 0.02 proud of its
 // cabinet); it stood back in the kitchen at along 5.19, lay 3.4)
-/** the board's middle along the counter and the counter's top, in its own frame (blender/warmer.py's BOARD_X, H + the board; right of the
- * fryer since item 494, the rice balls' things in half the room they had) */
-const PREP_BOARD_X = 0.47, PREP_TOP = WORK_TOP + 0.035
-/** (item 392) the garnishes' grater along the rice-ball counter (blender/warmer.py's GX): at its right end since item 494 (between the
- * cooker and the hand-water bowl it was, where the fryer stands now) */
-const PREP_GRATER_X = 1.15
+/** the board's middle along the counter and across it, and the counter's top, in its own frame (blender/warmer.py's BOARD_X, BZ, H + the
+ * board; right of the fryer since item 494, the rice balls' things in half the room they had; forward at the counter's front since item 1132,
+ * its mise en place in a row behind it) */
+const PREP_BOARD_X = 0.47, PREP_BOARD_Z = 0.22, PREP_TOP = WORK_TOP + 0.035
+/** (item 392) the garnishes' grater along the rice-ball counter and across it (blender/warmer.py's GX, GZ): at its right end since item 494
+ * (between the cooker and the hand-water bowl it was, where the fryer stands now); in the board's row at the front since item 1132 */
+const PREP_GRATER_X = 1.22, PREP_GRATER_Z = 0.22
 const GRATE_V = new THREE.Vector3(), GRATE_W = new THREE.Vector3(), GRATE_UP = new THREE.Vector3(0, 1, 0)
 const PREP_AT = { along: 4.3, lay: -0.5 + 0.7 + 0.02 + 0.002 + 0.02 + 1.5 - 0.937 }
 function PrepCounter() {
@@ -1655,10 +1656,10 @@ function PrepCounter() {
       {...nameOver('料理台', '味噌湯在加熱座上保溫；白飯從電鍋取，三廚在砧板上捏飯糰，捏好的放竹盤')}>
       <primitive object={model} />
       {/* (where the third cook shapes the rice balls: the board's middle, and a step out from the counter's front before it (item 129)) */}
-      <group name="prep-board" position={[PREP_BOARD_X, PREP_TOP + 0.06, 0.04]} />
+      <group name="prep-board" position={[PREP_BOARD_X, PREP_TOP + 0.06, PREP_BOARD_Z]} />
       <group name="prep-front" position={[PREP_BOARD_X, 0, WARMER_D / 2 + STAND_OFF]} />
       {/* (the garnishes' grater (item 392: blender/warmer.py's GX), its top's middle; and where the third cook stands to grate the daikon on it) */}
-      <group name="prep-grater" position={[PREP_GRATER_X, PREP_TOP - 0.035 + 0.012, 0.1]} />
+      <group name="prep-grater" position={[PREP_GRATER_X, PREP_TOP - 0.035 + 0.012, PREP_GRATER_Z]} />
       <group name="prep-garnish-front" position={[PREP_GRATER_X, 0, WARMER_D / 2 + STAND_OFF]} />
     </group>
   )

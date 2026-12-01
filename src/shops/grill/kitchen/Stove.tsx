@@ -52,7 +52,7 @@ const STAND_ALONG = 3.816 - 0.47
 /** the stove's state, the game's: lit or not (the cook's work sets it) */
 export const STOVE = { on: false, flame: 0 }
 
-const SAYS = nameOver('【廚具】卡式瓦斯爐', '煎玉子燒、蛋包飯的蛋皮，雪平鍋煮蛋花湯；平底鍋在爐上，玉子燒鍋掛在旁邊架子上，後面筷筒插著湯勺、鍋鏟、長筷，左前方一碗打好的蛋')
+const SAYS = nameOver('【廚具】卡式瓦斯爐', '煎玉子燒、蛋包飯的蛋皮，雪平鍋煮蛋花湯；平底鍋在爐上，玉子燒鍋掛在旁邊架子上，後面筷筒插著湯勺、鍋鏟、長筷，左後方一碗打好的蛋，雪平鍋放在它後面')
 
 /** a model's materials made the shop's toon (those lit from within kept so), each once */
 function toToon(r: THREE.Object3D, lit: (name: string) => THREE.Material | null) {
