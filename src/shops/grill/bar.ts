@@ -592,7 +592,9 @@ export function fridgesOf(cs: Counter[]) {
     // where he fills it, the outer door 2 cm proud of it))
     // (both reckoned from its back's face (item 746: the fridge moved back to the stock room's floor, he stands as far from it as he did))
     const mid = farOf(c) + FRIDGE_GAP + FRIDGE.D / 2, backFace = farOf(c) + FRIDGE_GAP
+    // (`glass`: the middle of its glass front, on the floor (item 1128: its light out through it))
     return { n, z, at: at(mid), yaw: Math.atan2(c.lay.x, c.lay.z), front: at(mid + FRIDGE.D / 2 + 0.33).add(side), aisle: at(-aisleOf(c)),
+      glass: at(mid + FRIDGE.D / 2),
       back: at(backFace - FRIDGE_FILL).sub(side), wait: at(backFace - FRIDGE_FILL - 0.04).sub(side) }
   })
 }

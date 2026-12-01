@@ -55,6 +55,7 @@ import { oribeLong, roundGlaze } from '@/shops/grill/kitchen/wareGlazes'
 import { DiningWall, ShopProps } from './DiningRoom'
 import { SakeCup } from './dining/cups'
 import { cupped } from './dining/drinkKinds'
+import { FridgeGlow, FRIDGE_GLOW_OUT } from './dining/fridge'
 import { Tokkuri } from '@/shops/grill/kitchen/Tokkuri'
 import { SakeStation, STATION, STATION_OBJ, stationPose, STATION_STREAM_TO } from '@/shops/grill/kitchen/SakeStation'
 import { drawerOpens, paysByCard, tabletActive, tenderOf } from '@/game/money/till'
@@ -290,6 +291,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   }
   const wcs = useMemo(() => (given ? toiletsOf(counters) : null), [counters, given])
   const fridges = useMemo(() => (given ? fridgesOf(counters) : null), [counters, given])
+  // (item 1128: their light just out in front of their glass, between the two, at half their height)
+  const fridgeGlowAt = useMemo(() => {
+    if (!fridges) return null
+    const mid = fridges[0].at.clone().lerp(fridges[1].at, 0.5), glass = fridges[0].glass.clone().lerp(fridges[1].glass, 0.5)
+    return glass.addScaledVector(glass.clone().sub(mid).setY(0).normalize(), FRIDGE_GLOW_OUT).setY(FRIDGE.H * 0.5)
+  }, [fridges])
   // (the stretches of the side wall kept clear for the fridges: one array, so the wall (memo'd) isn't drawn again with every redraw here)
   // (the stock room behind the side wall (items 430, 431): its doorway, its two ends, how deep it is, and the fridges set into the wall; one
   // object, as the clear stretches are, so the wall isn't drawn again with every redraw here)
@@ -7582,12 +7589,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       {/* (a customer's tokkuri and its cup on their way: poured into at the sake station, waiting at the pass, on a server's tray (item 177)) */}
       {given && <group ref={sakeJugObj} name="sake-going-jug" visible={false}><Tokkuri /></group>}
       {given && <group ref={sakeCupObj} name="sake-going-cup" visible={false}><SakeCup level={0} /></group>}
-      {/* (the fridges' own light inside, always on: it lights the drinks whatever the room's light, and shows the more with the lamps out; one
-          for the pair, between them, and here from the first, not with the fridges as they come in later: a light added to the scene has every
-          material in it made again, a stall) */}
-      {fridges && QUALITY.tier === 'high' && (
-        <pointLight position={fridges[0].at.clone().lerp(fridges[1].at, 0.5).setY(FRIDGE.H * 0.55)} color="#eaf4ff" intensity={1.1} distance={FRIDGE.H * 2.4} decay={1.4} />
-      )}
+      {/* (the fridges' own light, always on: it lights the drinks whatever the room's light, and the floor before them with the lamps out
+          (item 1128, dining/fridge's FridgeGlow); one for the pair, and here from the first, not with the fridges as they come in later: a
+          light added to the scene has every material in it made again, a stall) */}
+      {fridgeGlowAt && QUALITY.tier === 'high' && <FridgeGlow at={fridgeGlowAt} />}
       {fridges && fridgesLater}
       {/* what each has fetched from the fridge, stood beside their plate, toward the cook (a sake's cup a little nearer them): drunk down sip by
           sip, off the bar in their hand while it's up at their mouth */}

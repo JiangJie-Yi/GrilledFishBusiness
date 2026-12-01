@@ -3,6 +3,7 @@ import { memo, useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { warmLater } from '@/scene/render/Prewarm'
+import { useLights } from '@/scene/render/lightsStore'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { homeCopy, plainColours, mergeByMaterial } from '@/scene/render/StaticBatch'
 import { inkModel } from '@/scene/render/inkHull'
@@ -458,6 +459,19 @@ useGLTF.preload(FRIDGE_URL)
 // (the fridge, its door and its stock each drawn again only when its own props change: with eighty-odd bottles apiece they were redrawn every
 // time the room above them was, several times a second while the shop's open)
 export const DrinkFridge = memo(DrinkFridgeImpl)
+
+/** (item 1128, the owner's 「冷藏櫃的光應該照出來」, a shot of the shop with the lamps out: the fridges lit inside, the floor before them as
+ * dark as the rest) the drinks fridges' own light, always on: one for the pair, out through their glass, FRIDGE_GLOW_OUT in front of it
+ * between them at half their height (it was in among them, behind their glass, at their middle's depth); with the room's lamps on it lights
+ * the drinks as it did (FRIDGE_LIT), with them out its cold light's on the floor before them and round about (FRIDGE_SPILL). Its strength
+ * alone changes, the light itself there from the first (a light added has every material made again) */
+export const FRIDGE_GLOW_OUT = 0.22
+export const FRIDGE_LIT = 1.1
+export const FRIDGE_SPILL = 3.2
+export const FridgeGlow = memo(function FridgeGlow({ at }: { at: THREE.Vector3 }) {
+  const lights = useLights()
+  return <pointLight position={at} color="#eaf4ff" intensity={lights.on ? FRIDGE_LIT : FRIDGE_SPILL} distance={FRIDGE_MODEL.H * 2.4} decay={1.4} />
+})
 /**
  * The flyers taped up on the fridges' outer sides (the owner's, 2026-11-10: the black sides were bare): the shop's own promotions and what's
  * new in, as a small izakaya pins them up, a little askew, tape across their corners. All six drawn in one picture (a cell each), each fridge

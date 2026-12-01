@@ -399,6 +399,9 @@ const FRIDGE_READOUT = (() => {
 })()
 /** how bright a cupboard's lamp is, its doors open */
 const CUBBY_LAMP = 3.2
+/** (item 1128) the lamp this far in behind its glass, aimed at the kitchen's floor this far out before it */
+const CUBBY_IN = 0.15
+const CUBBY_SPILL = 0.15
 /** how far a leaf swings open (a little past square) */
 const LEAF_SWING = 1.75
 /** how near someone's middle may come to where a cupboard's doors swing (a body's half-width and a little), and how far ahead of a walker
@@ -435,7 +438,7 @@ function CubbyDoors({ along: [a0, a1], hinge, front = COOK_TABLE.lay[1] - 0.11, 
   const frame = useRef<THREE.Group>(null)
   const st = useRef({ k: 0, kept: false, blocked: false })
   const lamp = useRef<THREE.SpotLight>(null)
-  // (where the cupboard's lamp shines: straight down, onto its floor)
+  // (where the cupboard's lamp shines: down onto its floor and out through its glass onto the kitchen's floor before it (item 1128))
   const lampAim = useMemo(() => new THREE.Object3D(), [])
   const strip = useRef<THREE.MeshBasicMaterial>(null)
   // (how open it is, for the cold that spills out)
@@ -505,14 +508,16 @@ function CubbyDoors({ along: [a0, a1], hinge, front = COOK_TABLE.lay[1] - 0.11, 
             <boxGeometry args={[span - 0.12, 0.012, 0.022]} />
             <meshBasicMaterial ref={strip} color={STRIP_OFF} toneMapped={false} />
           </mesh>
-          {/* (shining down only, a wide cone from just under its top, and no further than its floor: a lamp in all directions lit the
-              table's top above it as well (no shadows, and the toon light lights even what faces away a little), the top and the plate on it
-              glowing as the doors opened) */}
+          {/* (shining down, a wide cone from just under its top, never up: a lamp in all directions lit the table's top above it as well (no
+              shadows, and the toon light lights even what faces away a little), the top and the plate on it glowing as the doors opened.
+              Item 1128, the owner's 「冷藏櫃的光應該照出來」 with the lamps out: it shone straight down from 40% of its depth, no further than
+              its floor, the kitchen's floor before its glass as dark as the rest; now from just in behind the glass, tipped out toward the
+              cook, its cold light out through the glass onto the floor before it, as far as the cook's feet) */}
           {QUALITY.tier === 'high' && (
             <>
-              <primitive object={lampAim} position={[0, bottom, (back - front) * 0.4]} />
-              <spotLight ref={lamp} position={[0, top - 0.03, (back - front) * 0.4]} target={lampAim} color="#e6f2ff" intensity={0}
-                angle={1.25} penumbra={0.55} distance={(top - bottom) * 1.8} decay={1.6} />
+              <primitive object={lampAim} position={[0, floor, CUBBY_SPILL]} />
+              <spotLight ref={lamp} position={[0, top - 0.03, -CUBBY_IN]} target={lampAim} color="#e6f2ff" intensity={0}
+                angle={1.25} penumbra={0.55} distance={(top - floor) * 2.4} decay={1.6} />
             </>
           )}
           {/* (a fridge's white lining: its back, its two ends, its ceiling, its floor; the shelf lined white too) */}
