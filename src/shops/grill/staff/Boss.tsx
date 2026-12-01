@@ -95,7 +95,7 @@ import { warmLater } from '@/scene/render/Prewarm'
 import { worldMark } from '@/scene/render/hiddenMatrices'
 import { treeLater, treeRaycast } from '@/scene/render/rayTree'
 import { NO_RAY } from '@/scene/interact/pickable'
-import { UCHIWA_URL, uchiwaInHand } from '@/scene/people/uchiwa'
+import { FAN_FLICK, UCHIWA_URL, fanStroke, uchiwaInHand } from '@/scene/people/uchiwa'
 import { GIVE, giveWay, type Floor, type GiveWay } from '@/game/staff/giveWay'
 import { steppingAside } from '@/shops/grill/roasting/hearthGuard'
 import { CHEF_AT, KITCHEN_FLOOR_Y, floorAt, fromBar, toBar } from '@/shops/grill/roasting/kitchen'
@@ -212,6 +212,10 @@ export function dressBoss(outfit: Outfit, regions: Pic | null) {
 
 /** where his hands hang at rest (as modelled, the node's own frame) */
 const REST = { L: new THREE.Vector3(-0.31, 0.26, 0.05), R: new THREE.Vector3(0.31, 0.26, 0.05) }
+/** (item 1135) his fan at the fire: how far out the hand goes, how high over the cook table's top (over the seasonings' rack, its top 0.49),
+ * and the paper's tilt about the fan's x (past level, down at the coals beyond the rack: scene/uchiwa's FAN_TILT is level-ish, for a fire
+ * right before one) */
+const BOSS_FAN_OUT = 0.36, BOSS_FAN_UP = 0.72, BOSS_FAN_TILT = 1.75
 type Phase = { act: 'tongs' | 'walk' | 'fan' | 'run' | 'wave' | 'idle' | 'phone'; len: number }
 /** his round of the day, in seconds: the fire fanned from his place, turned to it (item 203: he walked 1.7 off down the aisle and fanned the
  * air there, facing the way he faces at home); the run home kept, last, for after a taste or a drink taken down the aisle */
@@ -1684,7 +1688,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // (and Overcooked's squash and stretch, as he starts to say something or his face changes (BOSS_FACE.at))
     const [jw, jh] = jelly((performance.now() - BOSS_FACE.at) / 1000)
     b.scale.set((2 - squash) * jw, squash * jh, (2 - squash) * jw)
-    const lean = sat && !carry.current?.on ? SIT_LEAN : moving ? (run ? 0.26 : 0.09) : act === 'hold' ? OWNER_GRILL.lean : act === 'fan' ? 0.06 : act === 'dab' ? 0.12 : act === 'pierce' ? 0.14 : act === 'phone' ? 0.1 : 0
+    const lean = sat && !carry.current?.on ? SIT_LEAN : moving ? (run ? 0.26 : 0.09) : act === 'hold' ? OWNER_GRILL.lean : act === 'fan' ? 0.11 : act === 'dab' ? 0.12 : act === 'pierce' ? 0.14 : act === 'phone' ? 0.1 : 0
     b.rotation.x += (lean - b.rotation.x) * Math.min(1, dt * 8)
     b.rotation.z = moving ? Math.sin(step * Math.PI) * (run ? 0.13 : 0.09) : Math.sin(T * 0.7) * 0.025
     // (a little hop of joy as he waves)
@@ -1757,8 +1761,14 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       L.set(0.06, 0, 0.32); wantL = at(0.08)
       R.set(-0.24 + 0.2 * shove, 0, 0.3); wantR = at(0.1)
     } else if (act === 'fan') {
-      R.set(-0.06, 0, 0.3); wantR = at(0.25)
-      L.set(0.08, 0, 0.2); wantL = at(0.12) + Math.sin(T * 1.6) * 0.016
+      // (item 1135, the owner's 「看起來也不像再煽木炭」: the fan stood up by his face, its face to the front, rocked to and fro. The seasonings'
+      // rack stands between him and his fire, as high as his chin (its top 0.49 over the table's, 0.3 to 0.45 out past his hands; the coals
+      // from 0.65 on: tests/e2e/_profile1135.mjs), the whole fire's width: so the hand goes up over the rack, the fan's paper out past it
+      // and down at the coals, flicked down at them and lifted back (scene/uchiwa's fanStroke), the forearm going a little with it; the
+      // left hand down on the table's edge)
+      const st = fanStroke(T)
+      R.set(-0.1, 0, BOSS_FAN_OUT + st * 0.012); wantR = at(BOSS_FAN_UP) - st * 0.025
+      L.set(0.09, 0, 0.22); wantL = at(0.03)
     } else if (act === 'taste') {
       // (the bowl held up under his chin in the left hand; the right with the chopsticks bringing a bite up from it to his mouth, chewing)
       const chew = Math.max(0, Math.sin((T - BOSS_TASTE.since) * 7))
@@ -1891,8 +1901,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       parts.fan.scale.setScalar(act === 'fan' ? 1 : 0)
       parts.fan.visible = act === 'fan'
       parts.fan.position.copy(hand).add(new THREE.Vector3(0, 0.0, 0.02))
-      // (fanned to and fro at the fire, quick)
-      parts.fan.rotation.set(-0.5 + Math.sin(T * 13) * 0.55, 0, -0.15)
+      // (item 1135: its paper out past the seasonings' rack and down at the coals, flicked down at them and lifted back, three times a second
+      // (scene/uchiwa's fanStroke); it stood up by his face before, rocked to and fro)
+      parts.fan.rotation.set(BOSS_FAN_TILT + fanStroke(T) * FAN_FLICK, 0, -0.1)
     }
 
     // ---- his face (setExpression): what he's doing says it (focused at the fan and the tongs, a squeezed-shut gulp as he drinks and a

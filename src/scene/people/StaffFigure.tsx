@@ -21,7 +21,7 @@ import { makeEmote, type Emote } from './crewEmote'
 import { activityOf } from '@/data/staff'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { FigureHit } from './FigureHit'
-import { UCHIWA_URL, uchiwaInHand } from './uchiwa'
+import { FAN_FLICK, FAN_TILT, UCHIWA_URL, fanStroke, uchiwaInHand } from './uchiwa'
 import { tick } from '@/scene/kit/speed'
 
 /*
@@ -830,7 +830,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       }
     }
     if (cook) {
-      fanning.current = !offDuty && (job?.fetcher ? !!job.fanNow : (t + seed * 3.7) % 17 < 6 && !going && !playing)
+      // (item 1135: only when they're asked to, at the fire (job.fanNow); a cook not the fetcher fanned six seconds in seventeen wherever they
+      // stood, at the board, by the till or the door, fanning the air: the fire is the owner's to fan now)
+      fanning.current = !offDuty && !!job?.fanNow
     }
     // (a waddle as they walk, as Overcooked's cooks do: bobbing at each step, rocking side to side; standing, breathing)
     // (their step's beat: quicker pressed, slower worn out (its own phase, so a change of pace never jumps it))
@@ -1055,8 +1057,11 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         hand.rotation.x = -1.3
       }
       if (cook && fanning.current && sd > 0) {
-        hand.position.set(0.3, 0.42 + Math.sin(t * 7) * 0.03, 0.18)
-        hand.rotation.z = Math.sin(t * 7) * 0.4
+        // (item 1135: the hand low out in front over the fire, the forearm going a little down and in with each flick of the fan (it was
+        // held up at the chest and the fan waved side to side, like waving to someone))
+        const st = fanStroke(t)
+        hand.position.set(0.12, 0.42 - st * 0.02, 0.34 + st * 0.012)
+        hand.rotation.z = 0
       } else hand.rotation.z = 0
     }
     if (reachK.current > 0.002) {
@@ -1089,7 +1094,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       const shown = cook && fanning.current
       fig.fan.scale.setScalar(shown ? 1 : 0)
       fig.fan.visible = shown
-      if (shown) { fig.fan.position.copy(fig.handR.position).add(FAN_OFF); fig.fan.rotation.z = fig.handR.rotation.z }
+      // (item 1135: its paper out ahead over the coals, flicked down at them and lifted back: scene/uchiwa's fanStroke)
+      if (shown) { fig.fan.position.copy(fig.handR.position).add(FAN_OFF); fig.fan.rotation.set(FAN_TILT + fanStroke(t) * FAN_FLICK, 0, -0.1) }
     }
     // (the stock keeper's clipboard, held up while they stand)
     fig.clip?.scale.setScalar(role === 'stock' && !offDuty && !going && !slack ? 1 : 0)
