@@ -905,7 +905,9 @@ useGLTF.preload(MISOPOT_URL)
 // (in the warming counter's one well (WARMER: its WELL_X, -0.4 along it), the counter moved up between the cook table and the till)
 // (in the middle of the warmer cut to half, its well there (2026-11-11)); the counters moved up against the bar's back (WARMER_AT)
 const MISO_AT = { along: 4.28, lay: -0.5 - 0.937 }
-const MISO_SCALE = 1.05
+// (item 1131, the owner's 「物件的比例都有對照清楚了嗎?確定有的不會太大或太小?」: 0.665 across and 0.42 tall it was drawn, twice a kitchen's
+// 30 cm pot beside the staff (1.77 tall); 0.33 across now, 0.21 tall)
+const MISO_SCALE = 0.52
 const MISO_TOP = COUNTER_TOP
 /** the soup's surface in the miso pot's model, brim-full, and the lowest it's drawn (blender/misopot.py's SOUP; its inside straight to 0.03) */
 const SOUP_TOP = 0.31, SOUP_LOW = 0.05
@@ -1028,7 +1030,8 @@ useGLTF.preload(DENKI_URL)
 // (moved left up to the miso pot, 5 cm clear of it (item 461, the owner's 「電鍋往左移，右邊加一個瓦斯爐灶」): its right freed for its rice
 // bowl's place and the gas stove (Stove.tsx); its paddle's holder behind it then (item 618: clipped to its front right now, part of it))
 const DENKI_AT = { along: 4.3, lay: 1.742 - 1.1 - 0.937 - 0.43 }
-const DENKI_SCALE = 1.45
+// (item 1131: 0.66 across it was, 1.4 times a shop's big cooker beside the staff; 0.48 now, a 2-sho cooker's size)
+const DENKI_SCALE = 1.05
 const DENKI_TOP = COUNTER_TOP
 const LAMP_OFF = new THREE.Color('#3a1a14'), LAMP_COOK = new THREE.Color('#ff3a20'), LAMP_WARM = new THREE.Color('#ffb030')
 /** cooked rice from above: grains packed, each a little oval catching the light, a soft shadow between them; and lit a little from within,
