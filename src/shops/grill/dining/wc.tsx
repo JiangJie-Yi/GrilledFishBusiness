@@ -843,6 +843,9 @@ const WC_PAPER_LIT = { lantern: new THREE.Color('#fff1cc'), andon: new THREE.Col
  * (64 cm, its pot 21 across). The toilet itself, and the remote's and the paper's height over it, are the plan with item 1131
  */
 const SLIPPER_K = 0.55, ANDON_K = 0.8, REMOTE_K = 0.65, OTO_K = 0.65, PADS_K = 0.62, BRUSH_K = 0.55
+/** (item 1131) the men's moss ball on its dish 0.7 of what it was, about its foot: the ball 0.12 m against the people (0.17 it was; a moss
+ * ball's 0.08 to 0.12), the whole 0.28 m tall with its fern */
+const MOSS_K = 0.7
 function WcSconce({ who, at, yaw, bright = false, kind = 'lantern', size = 1 }: { who: 'm' | 'f'; at: [number, number, number]; yaw: number; bright?: boolean; kind?: 'lantern' | 'andon'; size?: number }) {
   // (the hanging wall lantern again, the better one (item 127, the owner's, 2026-11-15: "not the one it went back to: the upgraded one you
   // made"): blender/wcdecor.py's WcLantern, a round washi shade hung off a bent arm from a backboard on the wall, its paper lit on the
@@ -1056,7 +1059,7 @@ function WcRoom({ w, h, who, wing }: { w: number; h: number; who: 'm' | 'f'
           set apart); the women's its bamboo vase of camellia) */}
       {who === 'm' && (
         <Movable id="wc2-m-moss" label="苔玉（男廁）">
-          <group position={[D - 0.14, WASH_TOP + 0.004, 0.19]}><WcPlant name="Kokedama" /></group>
+          <group position={[D - 0.14, WASH_TOP + 0.004, 0.19]} scale={MOSS_K}><WcPlant name="Kokedama" /></group>
         </Movable>
       )}
       {/* (a bamboo vase of camellia on the washstand's counter, beside the bowl, clear of the counter's back rail; in the women's on the bowl's
