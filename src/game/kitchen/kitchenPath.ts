@@ -273,3 +273,97 @@ function wayBetween(from: P, to: P, room: Rect, blocks: Rect[], cell: number): P
   }
   return out
 }
+
+/** (items 1031, 1034) how far before and after a narrow stretch a way comes over to its middle, and goes back again (the bar's units) */
+export const NARROW_RAMP = 0.3
+
+/** how far from `p` along the unit `d` the nearest of `solids` is (0 in one), or `most` if none is nearer */
+function rayTo(p: P, d: P, solids: Rect[], most: number) {
+  let best = most
+  for (const r of solids) {
+    let t0 = 0, t1 = best
+    if (Math.abs(d[0]) < 1e-9) { if (p[0] <= r.x0 || p[0] >= r.x1) continue } else {
+      const a = (r.x0 - p[0]) / d[0], b = (r.x1 - p[0]) / d[0]
+      t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b))
+    }
+    if (Math.abs(d[1]) < 1e-9) { if (p[1] <= r.z0 || p[1] >= r.z1) continue } else {
+      const a = (r.z0 - p[1]) / d[1], b = (r.z1 - p[1]) / d[1]
+      t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b))
+    }
+    if (t0 <= t1 && t0 < best) best = t0
+  }
+  return best
+}
+
+/** how far `p` is from `r` (0 in it) */
+const offRect = (p: P, r: Rect) => Math.hypot(Math.max(r.x0 - p[0], 0, p[0] - r.x1), Math.max(r.z0 - p[1], 0, p[1] - r.z1))
+
+/**
+ * (items 1031, 1034) the move across (`n`, a unit, either way) from `p` to the middle between the nearest of `solids` on either side of it,
+ * where they're nearer together than `narrow`; null where they aren't, or there's nothing on one side
+ */
+export function narrowShift(p: P, n: P, solids: Rect[], narrow: number): P | null {
+  const l = rayTo(p, n, solids, narrow), r = rayTo(p, [-n[0], -n[1]], solids, narrow)
+  return l + r < narrow ? [(n[0] * (l - r)) / 2, (n[1] * (l - r)) / 2] : null
+}
+
+/**
+ * (items 1031, 1034: the Tester window's 884, Optimization's 11-29) a way drawn over to the middle of each narrow stretch it goes along:
+ * where what stands either side of it (`solids`: the pieces' own footprints, not the room left round them) is nearer together across it
+ * than `narrow`, its points there moved over to halfway between them, and for `ramp` before and after part way; its first and last points
+ * where they are; no point moved nearer a piece than that piece's own room (`rooms`, by its place in `solids`) unless it was nearer
+ * already, and then no nearer than it was. The grid's squares (0.1) put a way only at their middles, and a way into the kitchen is laid by
+ * hand down its gate's middle: between the freezer and the serving counter's back (0.51 apart) the second server's way went 0.19 off the
+ * freezer and 0.32 off the counter, their round body 9 to 11 cm into the freezer's lid; in through the first gate, 0.197 off the till
+ * counter's end and 0.25 off the warmer's side (0.449 apart), 6 to 7 cm into the till's (tests/e2e/sinkin.mjs). Its corners as they are
+ * (each moved, or not), and the points where its moving across begins and ends; each with how far along the way it was (`s`) and how far
+ * it's been moved (`by`); null if it goes along nothing narrow (the way as it is)
+ */
+export function midNarrowsAt(way: P[], solids: Rect[], rooms: readonly number[], narrow: number, ramp = NARROW_RAMP, step = 0.05): { pts: P[]; s: number[]; by: P[] } | null {
+  if (way.length < 2 || !solids.length) return null
+  // (the way's points every `step` along it, its own corners among them; each with its square across and how far along it is)
+  const pts: { p: P; n: P; s: number; corner: boolean }[] = []
+  let len = 0
+  for (let i = 1; i < way.length; i++) {
+    const a = way[i - 1], b = way[i], L = Math.hypot(b[0] - a[0], b[1] - a[1])
+    if (L < 1e-6) continue
+    const n: P = [-(b[1] - a[1]) / L, (b[0] - a[0]) / L], m = Math.max(1, Math.ceil(L / step))
+    for (let k = pts.length ? 1 : 0; k <= m; k++) {
+      pts.push({ p: [a[0] + ((b[0] - a[0]) * k) / m, a[1] + ((b[1] - a[1]) * k) / m], n, s: len + (L * k) / m, corner: k === 0 || k === m })
+    }
+    len += L
+  }
+  if (pts.length < 2) return null
+  // (across each, to what stands either side of it: narrower than `narrow`, the move to the middle between them)
+  const narrows: { s: number; by: P }[] = []
+  for (const q of pts) {
+    const by = narrowShift(q.p, q.n, solids, narrow)
+    if (by && Math.hypot(by[0], by[1]) > 1e-4) narrows.push({ s: q.s, by })
+  }
+  if (!narrows.length) return null
+  const by = pts.map(({ p, s }): P => {
+    // (the nearest narrow point's move, the less the further off it is (over `ramp`), and none at the way's two ends)
+    let k = 0, b: P = [0, 0]
+    for (const x of narrows) {
+      const kx = 1 - Math.abs(x.s - s) / ramp
+      if (kx > k) { k = kx; b = x.by }
+    }
+    k = Math.min(k, s / ramp, (len - s) / ramp, 1)
+    if (k <= 0) return [0, 0]
+    const q: P = [p[0] + b[0] * k, p[1] + b[1] * k]
+    return solids.every((r, i) => offRect(q, r) + 1e-6 >= Math.min(offRect(p, r), rooms[i] ?? 0)) ? [b[0] * k, b[1] * k] : [0, 0]
+  })
+  const moved = pts.map((q, i): P => [q.p[0] + by[i][0], q.p[1] + by[i][1]])
+  // (its own corners kept; of the points between, only those it bends at)
+  const keep: number[] = [0]
+  for (let i = 1; i < pts.length - 1; i++) {
+    if (pts[i].corner) { keep.push(i); continue }
+    const a = moved[keep[keep.length - 1]], b = moved[i], c = moved[i + 1], ac = Math.hypot(c[0] - a[0], c[1] - a[1])
+    if (ac > 1e-9 && Math.abs((c[0] - a[0]) * (b[1] - a[1]) - (c[1] - a[1]) * (b[0] - a[0])) / ac > 0.002) keep.push(i)
+  }
+  keep.push(pts.length - 1)
+  return { pts: keep.map((i) => moved[i]), s: keep.map((i) => pts[i].s), by: keep.map((i) => by[i]) }
+}
+/** (items 1031, 1034) midNarrowsAt's way alone: the way as it was if it goes along nothing narrow */
+export const midNarrows = (way: P[], solids: Rect[], rooms: readonly number[], narrow: number, ramp = NARROW_RAMP): P[] =>
+  midNarrowsAt(way, solids, rooms, narrow, ramp)?.pts ?? way

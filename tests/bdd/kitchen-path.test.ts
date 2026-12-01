@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { kitchenPath, kitchenPathThrough, outOfPieces, reachableNear, type Rect } from '@/game/kitchen/kitchenPath'
+import { NARROW_RAMP, kitchenPath, kitchenPathThrough, midNarrows, outOfPieces, reachableNear, type Rect } from '@/game/kitchen/kitchenPath'
 
 // (item 333, the owner's, 2026-11-18: 「外場路線有問題，可否設置碰撞點?」)
 const MARGIN = 0.13
@@ -73,5 +73,52 @@ feature('廚房的路被擋住時不拉直線穿過擺設（第 670 項）', () 
   })
   scenario('站位本來就走得到，就不動', ({ then }) => {
     then('照原本的位置', () => { expect(reachableNear([3.0, 1.0], [3.0, 2.0], box, [grow({ x0: 0, z0: 0.8, x1: 1.0, z1: 1.0 })], 0.1)).toEqual([3.0, 1.0]) })
+  })
+})
+
+// (items 1031, 1034: the second server's way between the freezer and the serving counter's back (0.51 apart) went 0.19 off the freezer, the
+// grid's squares (0.1) only at their middles; in through the first gate 0.197 off the till counter's end and 0.25 off the warmer's side)
+const NARROW = 2 * (0.22 + 0.13), ROOM = 0.13
+const below: Rect = { x0: 0, z0: 0, x1: 2, z1: 1 }, above: Rect = { x0: 0, z0: 1.51, x1: 2, z1: 2.5 }
+const offOf = (p: [number, number], r: Rect) => Math.hypot(Math.max(r.x0 - p[0], 0, p[0] - r.x1), Math.max(r.z0 - p[1], 0, p[1] - r.z1))
+/** a way's points every centimetre along it */
+const pointsOf = (way: [number, number][]) => {
+  const out: [number, number][] = []
+  for (let i = 1; i < way.length; i++) {
+    const L = Math.hypot(way[i][0] - way[i - 1][0], way[i][1] - way[i - 1][1]), k = Math.max(1, Math.ceil(L / 0.01))
+    for (let s = 0; s <= k; s++) out.push([way[i - 1][0] + ((way[i][0] - way[i - 1][0]) * s) / k, way[i - 1][1] + ((way[i][1] - way[i - 1][1]) * s) / k])
+  }
+  return out
+}
+
+feature('廚房的窄走道走正中間（第 1031、1034 項）', () => {
+  scenario('兩件擺設之間比身體加兩邊空間窄的走道，路拉到正中間', ({ given, when, then, and }) => {
+    given('兩件擺設相隔 0.51，路沿著走道、離下面那件 0.19 走過去', (w) => { w.way = [[-1, 1.19], [3, 1.19]] })
+    when('拉到窄走道的中線', (w) => { w.out = midNarrows(w.way, [below, above], [ROOM, ROOM], NARROW) })
+    then('在走道裡離兩邊一樣遠（各 0.255）', (w) => {
+      for (const p of pointsOf(w.out)) if (p[0] > 0.05 && p[0] < 1.95) {
+        expect(offOf(p, below)).toBeCloseTo(0.255, 2)
+        expect(offOf(p, above)).toBeCloseTo(0.255, 2)
+      }
+    })
+    and('起點與終點不動', (w) => { expect(w.out[0]).toEqual(w.way[0]); expect(w.out.at(-1)).toEqual(w.way.at(-1)) })
+    and('只在走道前後一小段漸漸靠過去，再往外照原路', (w) => {
+      for (const p of pointsOf(w.out)) if (p[0] < -NARROW_RAMP - 0.01 || p[0] > 2 + NARROW_RAMP + 0.01) expect(p[1]).toBeCloseTo(1.19, 6)
+    })
+  })
+  scenario('夠寬的走道照原路', ({ given, when, then }) => {
+    given('兩件擺設相隔 0.9，路離下面那件 0.3 走過去', (w) => { w.way = [[-1, 1.3], [3, 1.3]] })
+    when('拉到窄走道的中線', (w) => { w.out = midNarrows(w.way, [below, { ...above, z0: 1.9 }], [ROOM, ROOM], NARROW) })
+    then('路不變', (w) => { expect(w.out).toBe(w.way) })
+  })
+  scenario('拉過去不會比原本更靠近別的擺設', ({ given, when, then }) => {
+    given('走道口外有一件擺設，路從它旁邊 0.14 經過再進走道', (w) => {
+      w.third = { x0: -0.6, z0: 1.33, x1: -0.3, z1: 1.8 }
+      w.way = [[-1, 1.19], [3, 1.19]]
+    })
+    when('拉到窄走道的中線', (w) => { w.out = midNarrows(w.way, [below, above, w.third], [ROOM, ROOM, ROOM], NARROW) })
+    then('每一點離那件擺設都不比原本近，或還留著 0.13', (w) => {
+      for (const p of pointsOf(w.out)) expect(offOf(p, w.third)).toBeGreaterThanOrEqual(Math.min(0.14, ROOM) - 1e-6)
+    })
   })
 })

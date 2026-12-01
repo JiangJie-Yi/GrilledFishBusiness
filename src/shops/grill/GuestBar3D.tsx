@@ -63,7 +63,7 @@ import { getEdit, offsetOf, setLocked } from './edit'
 import { WASH_GUIDE, basinHint, guideOff, guideOn } from '@/shops/grill/kitchen/Sink'
 import { paysAtTill } from '@/game/money/till'
 import { dryerPhase, DRY_S, DRYER_CAP, LOW_FULL, PLATES_ALL, STACK_CAP, dryerTick, dutyOf, lowGoes, lowToBring, nextChore, onTheWay, plateSource, platerGoes, platesToBring, playerLoad, putBack, rackAtStart, START_DIRTY, START_DRAIN, unload, washOne, DRAIN_CAP, drainTick, handOne, unbasket, CLEAN_AT, DIRT_BASE, handTime, plateDirt, soakStep } from '@/game/service/plates'
-import { kitchenPath, kitchenPathThrough, outOfPieces, reachSpot, reachableNear, standClear, type Rect } from '@/game/kitchen/kitchenPath'
+import { kitchenPath, kitchenPathThrough, midNarrowsAt, outOfPieces, reachSpot, reachableNear, standClear, type Rect } from '@/game/kitchen/kitchenPath'
 import { PER_RACK } from '@/shops/grill/kitchen/PlateRack'
 import { RICE_FULL, SCOOP_S, SHAPE_EACH, TRAY_MAX, WASH_S, emptyKama, kamaTick, riceGoes, setOn, takeRice, trayWants } from '@/game/kitchen/rice'
 import { MAKE_S, SOUP_BOWLS, emptyPot, heatNow, heatRate, potTick, setSoup, soupGoes, soupReady, takeBowl, topUpGoes } from '@/game/kitchen/soup'
@@ -98,7 +98,7 @@ import { SHOE_CUBBIES, BenchShoes } from './guestbar/genkan'
 import { shoeKey } from '@/game/guests/shoes'
 import { GENKAN_SUNK, DiningFloor, RoomFloor } from './guestbar/floors'
 import { STOOL_STAND, STOOL_OUT, STOOL_LEAVE, STOOL_TOP, STOOL_TRAY_NEAR, STOOL_TRAY_EASE, SEAT_MARKS, BENCH_MARKS, SEAT_SHIFT, BENCH_AT, BENCH_A, BENCH_B, STOOL_PULL_S, STOOL_STEP_S, STOOL_SLIDE_S, STOOL_HOME_AT, backOf, type Shown, SHOES_S, DOOR_STEP_IN_S, DOOR_SLIDE_S, STEP_Y_RATE, NO_SHOES, PayFloat, PAY_S, PAY_HURRY, QUEUE_GAP, STEP_TURN, billFor, TRAY_ERRANDS, placedOnce, withPause, UMB_STAND, standGrip, gearFor, gearAtOf, COAT_POSE, GEAR_P, GEAR_Q, shoeStep, SeatBits, Fridges, Stools } from './guestbar/seats'
-import { HER, WC_TO_SEAT, WC_SIT_LIFT, wcStayOf, HAND_S, HAND_DRY_S, REFILL_RATE, DRINKS_MAX, drinkRate, wcRate, DRINK_STAY, type PlateRun, STACK_GAP, NEST_GAP, SURFACE_RAY, SURFACE_HITS, TOP_FROM, DOWN_Y, UP_Y, binThrow, SERVE_S, CLEAR_S, CLEAR_DELAY, LAY_S, FLY_PER, HOME_S, READY_S, ON_TABLE, X_AXIS, COAL_STICK_GEO, COAL_STICK_MAT, DIPPER_CUP_GEO, DIPPER_HANDLE_GEO, DIPPER_MAT, DIPPER_WATER_GEO, DIPPER_WATER_MAT, SOUP_EVERY, STIR_S, GRATE_EVERY, GRATE_S, DIP_NEAR, DIP_REACH, RICE_BOWL_GEO, BOWL_HOLD, RICE_WASH_PHASES, WASH_BOWL_HANDS, WASH_BOWL_ON, riceBowlHands, RICE_IN_GEO, WIPE_S, CLEAR_REACH, CLEAR_LIFT, CHOP_ON, WARE_LEFT, WARE_RINSE, SINK_BOWLS_SHOWN, POT_PAIRS_SHOWN, POT_RENGE_SHOWN, BOWL_NEST, CLEAR_WIPE_AT, CLEAR_HANDS, SINK_HANDS, CLEAR_SIDE, WIPE_HAND_Z, CLEAR_TOWARD, WIPE_STAND, RAG_GEO, PASS_STACK_SHOWN, IN_SINK, SINK_SHOWN, IN_DRAIN, WASH_EACH, frontOf, KITCHEN_BLOCKS, PASS_ROOM, HEAD_HIGH, NAMED_BLOCKS, HEAD_ROOM, BELLY_ROOM, HOME_ROOM, TRAY_REACH, SINK_BACK, TILL_WAIT_MAX, TILL_BY_PLATER, TAKEOUT_ASIDE, TAKEOUT_NEXT, SHOE_OFF_S, SHOES_BACK, STOOL_HALF, STOOL_STEP, STOOL_CLIMB, PLATE_R, PLATE_GEO, DISH_ALONG, DISH_STEP, DISH_LAY, turnBy, PASS_YAW, FOAM_AT, FOAM_GEO, FOAM_MAT, DRIP_GEO, DRIP_MAT, WASH_SHIFT, WORK_IN, WORK_UP, WASH_FWD, SPOUT_AT, STREAM_W, HAND_TO, HAND_TO_BASKET_S, STATION_POUR_AT, HAND_STREAM, HAND_NDC, HAND_PLANE, HAND_HIT, HAND_TOP, HAND_W, HAND_BOX, UNDER_MAX, PILE_STEP, PILE_AT, SPONGE_BACK_S, RUB_BOX, RUB_C, CARRY_UP, CARRY_CLEAR, CARRY_RAY, CARRY_FROM, CARRY_DOWN, DRIP_LOW, smearOpacity, GLASS_ON, TISSUE_ON, WIPE_MOUTH_MS, SIP_S, SOUP_SIP_S, SIP_GAP, SIPS } from './guestbar/service'
+import { HER, WC_TO_SEAT, WC_SIT_LIFT, wcStayOf, HAND_S, HAND_DRY_S, REFILL_RATE, DRINKS_MAX, drinkRate, wcRate, DRINK_STAY, type PlateRun, STACK_GAP, NEST_GAP, SURFACE_RAY, SURFACE_HITS, TOP_FROM, DOWN_Y, UP_Y, binThrow, SERVE_S, CLEAR_S, CLEAR_DELAY, LAY_S, FLY_PER, HOME_S, READY_S, ON_TABLE, X_AXIS, COAL_STICK_GEO, COAL_STICK_MAT, DIPPER_CUP_GEO, DIPPER_HANDLE_GEO, DIPPER_MAT, DIPPER_WATER_GEO, DIPPER_WATER_MAT, SOUP_EVERY, STIR_S, GRATE_EVERY, GRATE_S, DIP_NEAR, DIP_REACH, RICE_BOWL_GEO, BOWL_HOLD, RICE_WASH_PHASES, WASH_BOWL_HANDS, WASH_BOWL_ON, riceBowlHands, RICE_IN_GEO, WIPE_S, CLEAR_REACH, CLEAR_LIFT, CHOP_ON, WARE_LEFT, WARE_RINSE, SINK_BOWLS_SHOWN, POT_PAIRS_SHOWN, POT_RENGE_SHOWN, BOWL_NEST, CLEAR_WIPE_AT, CLEAR_HANDS, SINK_HANDS, CLEAR_SIDE, WIPE_HAND_Z, CLEAR_TOWARD, WIPE_STAND, RAG_GEO, PASS_STACK_SHOWN, IN_SINK, SINK_SHOWN, IN_DRAIN, WASH_EACH, frontOf, KITCHEN_BLOCKS, PASS_ROOM, HEAD_HIGH, NAMED_BLOCKS, HEAD_ROOM, BELLY_ROOM, HOME_ROOM, NARROW_SOLIDS, TRAY_REACH, SINK_BACK, TILL_WAIT_MAX, TILL_BY_PLATER, TAKEOUT_ASIDE, TAKEOUT_NEXT, SHOE_OFF_S, SHOES_BACK, STOOL_HALF, STOOL_STEP, STOOL_CLIMB, PLATE_R, PLATE_GEO, DISH_ALONG, DISH_STEP, DISH_LAY, turnBy, PASS_YAW, FOAM_AT, FOAM_GEO, FOAM_MAT, DRIP_GEO, DRIP_MAT, WASH_SHIFT, WORK_IN, WORK_UP, WASH_FWD, SPOUT_AT, STREAM_W, HAND_TO, HAND_TO_BASKET_S, STATION_POUR_AT, HAND_STREAM, HAND_NDC, HAND_PLANE, HAND_HIT, HAND_TOP, HAND_W, HAND_BOX, UNDER_MAX, PILE_STEP, PILE_AT, SPONGE_BACK_S, RUB_BOX, RUB_C, CARRY_UP, CARRY_CLEAR, CARRY_RAY, CARRY_FROM, CARRY_DOWN, DRIP_LOW, smearOpacity, GLASS_ON, TISSUE_ON, WIPE_MOUTH_MS, SIP_S, SOUP_SIP_S, SIP_GAP, SIPS } from './guestbar/service'
 import { LONG_GEO, ROUND_GEO, Plate, PlateKinds, showKind, smearsOf, pickupReady } from './guestbar/plates'
 import { WaitingBench, KraftBag, TakeoutStandModel, STAND_TOP, STAND_SLOTS, WARM_TUB_Z, WarmTub, STAND_TURN, STAND_LIFT, STAND_GIVE, TakeoutBag, RiderGear } from './guestbar/takeoutStand'
 import { GuestLabel, CUP_AHEAD, CUP_SIDE, SeatDrink, PersonClock } from './guestbar/labels'
@@ -216,6 +216,9 @@ function Counter({ length }: { length: number }) {
   )
 }
 
+/** (items 1031, 1034) a kitchen's way is narrow where what stands either side of it is nearer together than a server's round body and
+ * the room left round a piece on both sides (kitchenPath's midNarrows: drawn down its middle there) */
+const NARROW_WAY = 2 * (SERVER_HALF + PASS_ROOM)
 /** (item 1023) the phases a server has someone's food in hand in, on the way out to their place or putting it down there (made once, not
  * each time the bar's drawn) */
 const IN_HAND_PHASES: ReadonlySet<string> = new Set(['go', 'set', 'bowlGo', 'bowlSet', 'sakeGo', 'sakeSet'])
@@ -1676,6 +1679,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   /** what stands on the kitchen's floor, as rectangles in that frame, each grown by room to pass: the cook's table, the rice tub, the freezer,
    * the racks and the sink, from where their shapes really reach (worked out once a day: nothing's moved while the shop's open) */
   const blocksMade = useRef<Rect[] | null>(null)
+  /** (items 1031, 1034) what stands on the kitchen's floor as it really is (each block less its room), with that room: made with the blocks */
+  const solidsMade = useRef<{ solids: Rect[]; rooms: number[] }>({ solids: [], rooms: [] })
   /** which piece each of them is (the cook's table 'cooktable'), for the paths' map (item 168) */
   const blockIds = useRef<string[]>([])
   const kitchenBlocks = (): Rect[] => {
@@ -1686,7 +1691,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const toBar = new THREE.Matrix4().copy(f.matrixWorld).invert()
     const out: Rect[] = []
     const ids: string[] = []
-    const grown = (fl: [number, number][], id = '', room = PASS_ROOM) => ids.push(id) && out.push({ x0: Math.min(...fl.map((q) => q[0])) - room, z0: Math.min(...fl.map((q) => q[1])) - room,
+    const rooms: number[] = []
+    const grown = (fl: [number, number][], id = '', room = PASS_ROOM) => ids.push(id) && rooms.push(room) && out.push({ x0: Math.min(...fl.map((q) => q[0])) - room, z0: Math.min(...fl.map((q) => q[1])) - room,
       x1: Math.max(...fl.map((q) => q[0])) + room, z1: Math.max(...fl.map((q) => q[1])) + room })
     const v = new THREE.Vector3(), m4 = new THREE.Matrix4()
     /** a thing's footprint on the kitchen's floor, from its meshes' points (every third) */
@@ -1722,6 +1728,16 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     }
     const t0 = markOf('cook-table-c0'), t1 = markOf('cook-table-c1')
     if (t0 && t1) grown([flat(f.worldToLocal(t0.getWorldPosition(new THREE.Vector3()))), flat(f.worldToLocal(t1.getWorldPosition(new THREE.Vector3())))], 'cooktable')
+    // (items 1031, 1034: and each as it really stands, with the room it's kept, for the narrow ways between them (midNarrows); with the pieces
+    // a way in goes by that aren't on the map (NARROW_SOLIDS: the till counter's end by the first gate))
+    const solids = out.map((r, i) => ({ x0: r.x0 + rooms[i], z0: r.z0 + rooms[i], x1: r.x1 - rooms[i], z1: r.z1 - rooms[i] })), solidRooms = [...rooms]
+    for (const id of NARROW_SOLIDS) {
+      let o: THREE.Object3D | null = null
+      scene.traverse((q) => { if (!o && q.userData?.editId === id && q.parent?.userData?.editId !== id) o = q })
+      const fl = o ? footOf(o) : null
+      if (fl) { solids.push({ x0: fl[0][0], z0: fl[0][1], x1: fl[1][0], z1: fl[1][1] }); solidRooms.push(PASS_ROOM) }
+    }
+    solidsMade.current = { solids, rooms: solidRooms }
     blocksMade.current = out
     blockIds.current = ids
     return out
@@ -1782,6 +1798,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const a = flat(stops[i - 1]), b = flat(stops[i])
       let way = kitchenPath(a, b, area, blocks)
       if (!way) { way = kitchenPathThrough(a, b, area, blocks); if (import.meta.env.DEV) KITCHEN_THROUGH.n++ }
+      // (items 1031, 1034: down the middle of a stretch narrower than a body and the room either side of it, not where the grid's squares put it)
+      const sol = solidsMade.current
+      way = midNarrowsAt(way, sol.solids, sol.rooms, NARROW_WAY)?.pts ?? way
       const leg = way.map(back)
       out = i === 1 ? leg : [...out, ...leg.slice(1)]
     }
@@ -1789,6 +1808,28 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // clear floor at the way's start, they set off from there, 0.7 away, a jump each time (item 411))
     if (start !== from && out.length && out[0].distanceTo(from.clone().setY(0)) > 0.02) out.unshift(from.clone().setY(0))
     return out
+  }
+  /** (items 1031, 1034) a way in the bar's frame drawn over to the middle of the narrow stretches it goes along between what stands on the
+   * kitchen's floor and the till counter's end by the first gate (kitchenPath's midNarrowsAt): its points moved only across, their heights
+   * as the way had them there; its own corners where they were unless moved, not round the first counter's frame and back (item 802: 0.4%
+   * of the way from the counter's middle off) */
+  const narrowWay = (path: THREE.Vector3[]): THREE.Vector3[] => {
+    if (path.length < 2) return path
+    kitchenBlocks()
+    const sol = solidsMade.current
+    if (!sol.solids.length) return path
+    const fl = path.map((v) => flat(v)), m = midNarrowsAt(fl, sol.solids, sol.rooms, NARROW_WAY)
+    if (!m) return path
+    const c0 = counters[0], L: number[] = [0]
+    for (let i = 1; i < fl.length; i++) L.push(L[i - 1] + Math.hypot(fl[i][0] - fl[i - 1][0], fl[i][1] - fl[i - 1][1]))
+    return m.s.map((s, k) => {
+      let i = 1
+      while (i < L.length - 1 && L[i] < s - 1e-9) i++
+      const t = L[i] - L[i - 1] > 1e-9 ? (s - L[i - 1]) / (L[i] - L[i - 1]) : 1
+      const at = t >= 1 - 1e-9 ? path[i].clone() : t <= 1e-9 ? path[i - 1].clone() : path[i - 1].clone().lerp(path[i], t)
+      const [da, dl] = m.by[k]
+      return da || dl ? at.addScaledVector(c0.along, da).addScaledVector(c0.lay, dl) : at
+    })
   }
   /** the paths' map (item 168, PathMap) filled: what's in the way, looked at afresh (it may have been moved in edit mode); the staff's usual
    * ways (from each one's place, and the owner's, to the sink, the racks and the plating place), worked out again only when that's changed;
@@ -1935,6 +1976,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   // (the crew's way home goes round the same things: Roasting asks for it as they leave)
   useEffect(() => {
     KITCHEN_ROUTE.route = (from, to) => kitchenRoute(from, to)
+    // (items 1031, 1034: the stock keeper's way in through the first gate down the middle by the till counter's end)
+    KITCHEN_ROUTE.narrow = (path) => narrowWay(path)
     // (and where to stand clear of it all: the third cook's place was under the warming counter put where he stood)
     KITCHEN_ROUTE.clear = (at) => {
       const blocks = kitchenBlocks()
@@ -1951,7 +1994,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       for (const r of kitchenBlocks()) if (a > r.x0 && a < r.x1 && l > r.z0 && l < r.z1) deep = Math.max(deep, Math.min(a - r.x0, r.x1 - a, l - r.z0, r.z1 - l))
       return deep
     }
-    return () => { KITCHEN_ROUTE.route = null; KITCHEN_ROUTE.clear = null; KITCHEN_ROUTE.inside = null }
+    return () => { KITCHEN_ROUTE.route = null; KITCHEN_ROUTE.clear = null; KITCHEN_ROUTE.inside = null; KITCHEN_ROUTE.narrow = null }
   })
 
   // the plates: those out at the seats (or on their way), and the two stacks
@@ -5369,7 +5412,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const c0 = counters[0], line = -aisleOf(c0)
         const zones = stoolLine && wallKeep.current.boxes.length ? aisleSqueeze(wallKeep.current.boxes, line, stoolLine.back, SERVER_HALF) : []
         const back = phase === 'back'
-        const bent = squeezePath(back ? [...path].reverse() : path, c0, line, zones)
+        // (items 1031, 1034: down the middle of the kitchen's narrow ways, the gate's way in by the till counter's end among them)
+        const mid = narrowWay(path)
+        const bent = squeezePath(back ? [...mid].reverse() : mid, c0, line, zones)
         // (item 675: back from tipping what they cleared into the sink, their tray picked up off its top and lowered as they go; item 689: and
         // from washing up there, their hands up out of it over its top a step before they come down to their sides (let down at once, the
         // hands went through its cabinet as they turned away from it, 13 cm))
@@ -5379,7 +5424,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           || (phase === 'unloadCarry' && (w.phase === 'unloadTake' || w.phase === 'basketTake'))
           // (and the washed skewers carried off to their holder: up out of the basin over the top first, the bundle with the hands)
           || (phase === 'skHolderGo' && w.phase === 'skWash')
-        w.path = back && bent !== path ? bent.reverse() : bent; w.len = pathLength(w.path); w.phase = phase; w.t = 0
+        w.path = back && bent !== mid ? bent.reverse() : bent; w.len = pathLength(w.path); w.phase = phase; w.t = 0
         // (item 722: off from waiting by the takeaway stand: a way begun at their place inside their gate (the ways out all are) set off on
         // from the stand, round what's in the kitchen, straight on to its next turn (back in to their place first, they passed the stand again:
         // the way to the chef goes round the cook table's end by it); one begun where they stand is from there already)

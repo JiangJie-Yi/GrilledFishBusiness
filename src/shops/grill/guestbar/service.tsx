@@ -227,6 +227,11 @@ export const HEAD_ROOM = 0.27
 export const BELLY_ROOM: Readonly<Record<string, number>> = { freezer: 0.22 }
 /** and the more a server's own place is kept off it, their hands hanging at their sides (the bar's units: 0.1, 20 cm in the world) */
 export const HOME_ROOM = 0.1
+/** (item 1034, Optimization's 11-29) what a way into the kitchen goes by that isn't on its map, by its piece, for the narrow ways between it
+ * and what is (kitchenPath's midNarrows): the till counter's end, by the first gate (it stands off the kitchen's floor, but for the end of it the
+ * servers and the stock keeper go by coming in through the gate, 0.449 from the warmer's side; on the gate's middle they went 0.197 off it,
+ * their bodies 6 to 7 cm into it, sinkin.mjs) */
+export const NARROW_SOLIDS = ['till-counter']
 /** how far before a server what they hold is (their tray and hands: StaffFigure's, 0.6 out in the world; the bar's units) */
 export const TRAY_REACH = 0.3
 /** how far back off the sink's front mark a server stands at it (the bar's units: 16 cm in the world) */

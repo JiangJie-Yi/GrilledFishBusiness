@@ -363,11 +363,14 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     const inner = route(gateIn, before)
     if (!inner.length || inner[inner.length - 1].distanceTo(before) > 0.02) inner.push(before)
     inner.push(bin.clone())
-    const toBin = [home.clone(), ...outOfStore(), homeAisle.clone(), aisleCornerOf(counters, c1), gateLine.clone(), gateOut.clone(), gate.clone(), gateIn.clone(), ...inner.slice(1)]
+    // (items 1031, 1034: in through the gate down the middle between the till counter's end and the warmer's side, 0.449 apart: on the
+    // gate's middle he went 0.197 off the till's, his round body 6.6 to 7 cm into it, sinkin.mjs)
+    const narrow = KITCHEN_ROUTE.narrow ?? ((p: THREE.Vector3[]) => p)
+    const toBin = narrow([home.clone(), ...outOfStore(), homeAisle.clone(), aisleCornerOf(counters, c1), gateLine.clone(), gateOut.clone(), gate.clone(), gateIn.clone(), ...inner.slice(1)])
     sd.updateWorldMatrix(true, false)
     const dW = sd.getWorldPosition(new THREE.Vector3()), room = sd.localToWorld(new THREE.Vector3(-1, 0, 0)).sub(dW).setY(0).normalize()
     const at = (k: number) => par.worldToLocal(dW.clone().addScaledVector(room, k)).setY(0)
-    const toDoor = [...[...inner].reverse(), gateIn.clone(), gate.clone(), gateOut.clone(), gateLine.clone(), aisleCornerOf(counters, c1), at(1.6), at(0.75), at(0), at(-0.6)]
+    const toDoor = narrow([...[...inner].reverse(), gateIn.clone(), gate.clone(), gateOut.clone(), gateLine.clone(), aisleCornerOf(counters, c1), at(1.6), at(0.75), at(0), at(-0.6)])
     // (the bags in his hands at the sink's own size: his figure's drawn smaller than the room)
     const sk = (mouth as THREE.Object3D).getWorldScale(new THREE.Vector3()).x, gs = o.getWorldScale(new THREE.Vector3()).x
     // (item 855: the cupboard under the basin from where he stands before the bins, in the sink's metres (STOW_AT, NOREN_AT): along from the
