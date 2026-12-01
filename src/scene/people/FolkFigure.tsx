@@ -3,6 +3,7 @@ import { GUEST_FACES, LOOKS, guestFaceStrip, guestFrame, type FaceKind, type Gue
 import { PHONE_OUT_S, phoneBeat, unit2, type PhoneAt, type PhoneBeat } from '@/game/guests/phoneBeats'
 import { faceNow, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
 import { GAZE, LATE } from '@/game/world/shopState'
+import { GUEST_SAYING } from '@/game/world/speechPace'
 /** (where one's looking at a thing in the room, worked out) */
 const GZ_P = new THREE.Vector3()
 /** how tall each shape stands in its own units, its copies sharing its position data (the key); and a vector for the world's scale on one */
@@ -1251,8 +1252,10 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
     // (the face: their mood; blinking now and then; delighted when the food's just come; chewing; talking)
     const delighted = since >= 0 && since < 1.2
     const joy = mood === 'joy' || delighted
-    // (a word of theirs up: said in phrases, a breath between (the mouth's syllables are the face's life's))
-    const talking = !!talk && !eating && Math.sin(t * 1.3 + id) > -0.2
+    // (a word of theirs up: said in phrases, a breath between (the mouth's syllables are the face's life's); and (item 1099) their own line
+    // over their head as it's said, at their pace, the mouth still once it's out, as the staff's go with their words)
+    const own = GUEST_SAYING.get(id), saying = !!own && own.until > performance.now()
+    const talking = !eating && (saying || (!!talk && Math.sin(t * 1.3 + id) > -0.2))
     // (the deep night: some, sat with nothing to do, sleepy (item 368))
     const sleepy = !walking && !eating && LATE.on && hash(id, 31) < 0.45
     // (getting cross, sat waiting: the mark by the head, the face, the steam (item 347); walked out angry, all of it)
@@ -1276,7 +1279,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
     const yawNow = look.current.yaw
     const headTurn = dt > 0 ? (yawNow - headYaw.current) / dt : 0
     headYaw.current = yawNow
-    const lifeNow = faceNow(fl, t, want, { free: !walking && !eating && !talking && want === 'idle', turn: headTurn, talk: talking })
+    const lifeNow = faceNow(fl, t, want, { free: !walking && !eating && !talking && want === 'idle', turn: headTurn, talk: talking, rate: saying ? own.pace : 1 })
     setExpr(guestFrame(lifeNow.face as Expr, lifeNow, jaw))
   })
 

@@ -140,6 +140,19 @@ export const guestVoice = (id: number): Voice => {
 /** how quick customer number `id` speaks (their pace), and how long they stop after a mark (their breath) */
 export const guestPace = (id: number) => guestVoice(id).rate
 export const guestBreath = (id: number) => guestVoice(id).breath
+/** each customer's line while it's being said: which (`key`), till when (performance.now()) and at their pace. Their mouth moves till then,
+ * its syllables at that pace (scene/people/FolkFigure), as the staff's go with their words (StaffWord's `out`); it was only ever moving as
+ * they chatted to the one they came with, still as their own order came out a character at a time (item 1099). ui/kit/speechStore keeps
+ * it with the line (guestSays, guestDone) */
+export const GUEST_SAYING = keep(import.meta.hot, 'GUEST_SAYING', new Map<number, { key: number; until: number; pace: number }>())
+export function guestSays(id: number, key: number, text: string, now = performance.now()) {
+  const v = guestVoice(id)
+  GUEST_SAYING.set(id, { key, until: now + typedMs(text, v.rate, v.breath), pace: v.rate })
+}
+/** that line taken down (a newer one of theirs stays) */
+export function guestDone(id: number, key: number) {
+  if (GUEST_SAYING.get(id)?.key === key) GUEST_SAYING.delete(id)
+}
 
 /** one of the staff's temper, from what's known of them: their special skill first (quick hands, quick words: 手腳俐落, 疾風, 天才 brisk;
  * 職人魂, a craftsman's few words, steady; the early bird lively, the night owl easy), else how quick they are about their work (their

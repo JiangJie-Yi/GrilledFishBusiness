@@ -1,10 +1,11 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import {
-  CJK_PER_S, GUEST_VOICE, LATIN_PER_S, OWNER_PACE, PAUSE, READ_MS, START_MS, VOICES, WORN_PACE, crewBreath, crewPace, crewWord, guestBreath,
-  guestPace, holdFor, setVoices, staffVoice, typeTimes, typedMs, type Speaker,
+  CJK_PER_S, GUEST_SAYING, GUEST_VOICE, LATIN_PER_S, OWNER_PACE, PAUSE, READ_MS, START_MS, VOICES, WORN_PACE, crewBreath, crewPace, crewWord,
+  guestBreath, guestDone, guestPace, guestSays, holdFor, setVoices, staffVoice, typeTimes, typedMs, type Speaker,
 } from '@/game/world/speechPace'
 import { STAFF_TIRED } from '@/game/world/shopState'
+import { faceNow, newFaceLife } from '@/game/staff/faceLife'
 import { KINDS, kindOf, type GuestKind } from '@/data/guests'
 
 feature('話一個字一個字說出來，快慢照說話速度（第 1088 項）', () => {
@@ -165,6 +166,47 @@ feature('每個人說話的快慢照年齡與性格（第 1099 項）', () => {
       expect(w.breath).toBeCloseTo(staffVoice(old).breath)
       expect(w.out).toBe(1000 + typedMs('嗯，火候剛好。', w.pace, w.breath))
       VOICES.clear()
+    })
+  })
+
+  scenario('客人說話時嘴巴動到那句說完為止，長輩說得久，嘴巴也動得久', ({ given, when, then, and }) => {
+    let y: number, o: number
+    given('一位女高中生和一位老爺爺', () => { y = idsOf('schoolgirl', 1)[0]; o = idsOf('grandpa', 1)[0] })
+    when('兩人在第 1000 毫秒同時說同一句', () => { guestSays(y, 1, line, 1000); guestSays(o, 2, line, 1000) })
+    then('嘴巴各自動到說完的那一刻（照各自的快慢與停頓）', () => {
+      expect(GUEST_SAYING.get(y)?.until).toBe(1000 + said(y, line))
+      expect(GUEST_SAYING.get(o)?.until).toBe(1000 + said(o, line))
+      expect((GUEST_SAYING.get(o)?.until ?? 0) - 1000).toBeGreaterThan(((GUEST_SAYING.get(y)?.until ?? 0) - 1000) * 1.8)
+    })
+    and('嘴巴開合的快慢是各自說話的快慢', () => {
+      expect(GUEST_SAYING.get(y)?.pace).toBeCloseTo(guestPace(y))
+      expect(GUEST_SAYING.get(o)?.pace).toBeCloseTo(guestPace(o))
+    })
+    and('話收起來就不再算在說，別句話的不影響', () => {
+      guestDone(y, 1)
+      guestDone(o, 99)
+      expect(GUEST_SAYING.has(y)).toBe(false)
+      expect(GUEST_SAYING.has(o)).toBe(true)
+      guestDone(o, 2)
+      expect(GUEST_SAYING.has(o)).toBe(false)
+    })
+  })
+
+  scenario('嘴巴開合的節奏照說話的快慢', ({ then }) => {
+    // (how many times the mouth opens in 6 s of talking at `rate`)
+    const opens = (rate: number) => {
+      const s = newFaceLife(3.3, 'idle', 0)
+      let n = 0, was = 0
+      for (let t = 0; t < 6; t += 0.005) {
+        const m = faceNow(s, t, 'idle', { talk: true, rate }).mouth
+        if (m && !was) n++
+        was = m
+      }
+      return n
+    }
+    then('照老爺爺的速度（0.64）張嘴的次數，不到女高中生（1.3）的六成', () => {
+      expect(opens(0.64)).toBeLessThan(opens(1.3) * 0.6)
+      expect(opens(1)).toBeGreaterThan(opens(0.64))
     })
   })
 

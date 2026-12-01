@@ -63,9 +63,10 @@ export type FaceMoment = {
 
 /**
  * The face's moment at `t` s (moving `s` on): `want` the face the figure means (its mood, its work); `free` whether its eyes may wander (at
- * ease, not at a task, not talking); `turn` how fast its head's turning (rad/s, + one way); `talk` whether a word of its is up
+ * ease, not at a task, not talking); `turn` how fast its head's turning (rad/s, + one way); `talk` whether a word of its is up; `rate` its
+ * syllables against the usual (the speaker's pace, game/world/speechPace, item 1099: an old one's mouth slower, a delinquent's quicker)
  */
-export function faceNow(s: FaceLife, t: number, want: string, o: { free?: boolean; turn?: number; talk?: boolean } = {}): FaceMoment {
+export function faceNow(s: FaceLife, t: number, want: string, o: { free?: boolean; turn?: number; talk?: boolean; rate?: number } = {}): FaceMoment {
   // ---- a change of face: a blink set off now (if none's under way that hasn't yet shut), the new face shown from its shut
   if (want !== s.want) {
     s.want = want
@@ -106,7 +107,7 @@ export function faceNow(s: FaceLife, t: number, want: string, o: { free?: boolea
   // ---- the mouth in a word: each syllable open in its middle, wide or a little by the draw, a beat's pause now and then
   let mouth: FaceMoment['mouth'] = 0
   if (o.talk) {
-    const k = t / SYLLABLE + s.seed * 3.1, i = Math.floor(k), u = k - i, r = draw(s.seed + 7, i)
+    const k = t * (o.rate ?? 1) / SYLLABLE + s.seed * 3.1, i = Math.floor(k), u = k - i, r = draw(s.seed + 7, i)
     if (r >= 0.12 && u > 0.15 && u < 0.8) mouth = r > 0.58 ? 2 : 1
   }
   return { face: s.shown, blink, look, mouth }

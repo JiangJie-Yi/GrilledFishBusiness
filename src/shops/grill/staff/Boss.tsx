@@ -1759,10 +1759,12 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     else if (bedPhase !== 'off' || (bossWorn(BOSS_BODY.fatigue) && face === 'idle')) face = 'tired'
     const base = face
     // (the face's life over it (item 368, game/faceLife): a blink at no fixed beat that closes and opens, now and then twice; a new face
-    // through a blink; the mouth in syllables while a line of his is up (his muttering or a word to the shop); a glance aside, idle)
-    const word = talking || STAFF_TALK.some((w) => w.id === 'owner' && now < w.out)
+    // through a blink; the mouth in syllables while a line of his is up (his muttering or a word to the shop), at that line's pace (item 1099);
+    // a glance aside, idle)
+    const spoken = talking ? undefined : STAFF_TALK.find((w) => w.id === 'owner' && now < w.out)
+    const word = talking || !!spoken
     const fl = (bossLife.current ??= newFaceLife(4.2, face, T))
-    const lifeNow = faceNow(fl, T, face, { free: face === 'idle' && act === 'idle', talk: word })
+    const lifeNow = faceNow(fl, T, face, { free: face === 'idle' && act === 'idle', talk: word, rate: talking ? paceOf.current.pace : spoken?.pace })
     face = crewFrame(lifeNow.face as CrewFace, lifeNow)
     void gape
     // (a new face (not a blink, not the flap of a word) sets off a squash and stretch; so does starting to talk. Item 1072, the owner's

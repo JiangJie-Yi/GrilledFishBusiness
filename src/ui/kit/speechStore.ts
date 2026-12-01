@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { guestDone, guestSays } from '@/game/world/speechPace'
 
 /**
  * What each customer is saying just now, over their head (App's talk puts it here, GuestBar3D's label over each customer reads its own).
@@ -10,13 +11,15 @@ let said: Record<number, Said> = {}
 const subs = new Set<() => void>()
 const emit = () => subs.forEach((f) => f())
 const sub = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }
-/** a customer's line put up over them (it replaces what they were saying) */
+/** a customer's line put up over them (it replaces what they were saying); their mouth going till it's said (item 1099, guestSays) */
 export function sayOver(id: number, s: Said) {
   said = { ...said, [id]: s }
+  guestSays(id, s.key, s.text)
   emit()
 }
 /** that line taken down, if it's still the one up (a newer one stays) */
 export function unsayOver(id: number, key: number) {
+  guestDone(id, key)
   if (said[id]?.key !== key) return
   const next = { ...said }
   delete next[id]

@@ -838,8 +838,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const yawNow = Math.atan2(fig.root.matrixWorld.elements[8], fig.root.matrixWorld.elements[10])
     const turn = dt > 0 ? Math.atan2(Math.sin(yawNow - yawWas.current), Math.cos(yawNow - yawWas.current)) / dt : 0
     yawWas.current = yawNow
-    // (the mouth going only while their word's coming out, a character at a time (item 1088))
-    const lifeNow = faceNow(fl, t, face, { free: !faceAsked && walk < 0.2 && !slack && face === 'idle', turn, talk: !faceAsked && !!word && now < word.out })
+    // (the mouth going only while their word's coming out, a character at a time (item 1088), its syllables at their pace (item 1099))
+    const lifeNow = faceNow(fl, t, face, { free: !faceAsked && walk < 0.2 && !slack && face === 'idle', turn, talk: !faceAsked && !!word && now < word.out, rate: word?.pace })
     face = crewFrame(lifeNow.face as CrewFace, lifeNow)
     const fw = faceWas.current
     const settled = (f: CrewFace) => (f === 'blink' || f === 'half' || f === 'talk' || f === 'talkWide' || f === 'lookL' || f === 'lookR' ? 'idle' : f)
