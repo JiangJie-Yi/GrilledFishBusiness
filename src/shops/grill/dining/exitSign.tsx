@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { inkModel } from '@/scene/render/inkHull'
 import { reflectStudio } from '@/scene/render/studio'
@@ -6,25 +6,16 @@ import { useGLTF } from '@react-three/drei'
 import { canvasTex } from './base'
 
 const EXIT_URL = import.meta.env.BASE_URL + 'models/exitsign.glb'
-/** the language on screen (App sets the page's lang), followed as it's switched */
-function useDocLang() {
-  const read = () => (typeof document === 'undefined' ? 'zh-Hant' : document.documentElement.lang || 'zh-Hant')
-  const [lang, setLang] = useState(read)
-  useEffect(() => {
-    const mo = new MutationObserver(() => setLang(read()))
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] })
-    return () => mo.disconnect()
-  }, [])
-  return lang
-}
 /** the exit sign's pane (blender/exitsign.py's PW, PH): a little shorter than it was (the owner's: 0.42) */
 const EXIT_PANE = { w: 0.38, h: 0.155 }
 /** the exit sign's face, as Taiwan's edge-lit ones: green, lit; in the very middle a white doorway with the running figure leaving by it, its
  * step a line under it as wide either side (the owner's: the sign balanced about the doorway; its step ran out to the right only, and the
  * doorway sat wherever EXIT and the words left it); EXIT spaced out in the middle of the half to its left, the words in the language on
  * screen in the middle of the half to its right, set smaller if they don't fit; each centred on the pane's middle by its own letters' height */
-const exitFace = (lang: string) => {
-  const words = lang === 'ja' ? '非常口' : lang === 'en' ? 'WAY OUT' : '緊急出口'
+// (item 1137: the words 非常口 whatever the page's language, as a shop in Japan's sign has; they followed the page: 緊急出口, Taiwan's, and
+// WAY OUT)
+const exitFace = () => {
+  const words = '非常口'
   const H = 378, W = Math.round((H * EXIT_PANE.w) / EXIT_PANE.h)
   return canvasTex(W, H, (g) => {
     const MID = H / 2
@@ -49,8 +40,8 @@ const exitFace = (lang: string) => {
     const TRACK = Math.max(6, Math.min(22, (half - inked) / (letters.length - 1)))
     const wExit = inked + TRACK * (letters.length - 1)
     const exitM = g.measureText('EXIT')
-    let size = lang === 'en' ? 76 : 96
-    const wordFont = (px: number) => (lang === 'en' ? `700 ${px}px "Arial", "Helvetica", sans-serif` : `700 ${px}px "Noto Sans TC", "Noto Sans JP", "Microsoft JhengHei", sans-serif`)
+    let size = 96
+    const wordFont = (px: number) => `700 ${px}px "Noto Sans JP", "Noto Sans TC", "Microsoft JhengHei", sans-serif`
     g.font = wordFont(size)
     let wWords = g.measureText(words).width
     if (wWords > half) { size = Math.floor((size * half) / wWords); g.font = wordFont(size); wWords = g.measureText(words).width }
@@ -100,22 +91,21 @@ const EXIT_HALO = softRect(Math.round((EXIT_PANE.w + 0.2) * 516), 180, Math.roun
 const EXIT_SPILL = softRect(256, 160, 110, 50, 40)
 /**
  * The emergency exit sign on the wall by the way out (blender/exitsign.py): an aluminium housing along the top, an acrylic pane hanging from
- * it lit from its edge, its face (both sides) lit whatever the room's lights, the words in the language on screen
+ * it lit from its edge, its face (both sides) lit whatever the room's lights, its words 非常口
  */
 /** where the exit sign's little spot is aimed: down from it and out from the wall: its pool on the floor in front, not a streak down the wall */
 const EXIT_SPOT_AIM = (() => { const o = new THREE.Object3D(); o.position.set(0, -1.5, 0.75); return o })()
 export function ExitSign() {
-  const lang = useDocLang()
   const gltf = useGLTF(EXIT_URL) as unknown as { scene: THREE.Group }
   const face = useMemo(() => new THREE.MeshBasicMaterial({ toneMapped: false, side: THREE.FrontSide }), [])
   useEffect(() => {
-    const t = exitFace(lang)
+    const t = exitFace()
     if (!t) return
     t.flipY = false
     face.map = t
     face.needsUpdate = true
     return () => t.dispose()
-  }, [lang, face])
+  }, [face])
   const model = useMemo(() => {
     const root = gltf.scene.clone(true)
     const alu = new THREE.MeshStandardMaterial({ color: '#c9cdd2', metalness: 1, roughness: 0.34 })

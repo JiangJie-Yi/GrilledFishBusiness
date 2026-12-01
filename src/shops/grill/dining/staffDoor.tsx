@@ -294,8 +294,7 @@ export const KSTAND_H = 0.7, KSTAND_OFF = 0.215, KSTAND_ALONG = 0.68
 export const OUTING_W = 0.46, OUTING_H = 0.36, OUTING_T = 0.02
 /** its middle along the wall from the staff door's (the door's frame ends 0.47 along, the scroll starts 1.33 along: the middle of between) */
 export const OUTING_ALONG = 0.9
-let OUTING_ZH = true
-const OUTING_TEX = signTexture(640, 500, (g, w, h) => paintOuting(g, w, h, OUTING_ZH))
+const OUTING_TEX = signTexture(640, 500, (g, w, h) => paintOuting(g, w, h))
 const OUTING_FACE = new THREE.MeshToonMaterial({ color: '#ffffff', map: OUTING_TEX })
 const OUTING_EDGE = new THREE.MeshToonMaterial({ color: '#3a2416' })
 export function OutingPhoto() {
@@ -323,15 +322,14 @@ export function OutingPhoto() {
     return g
   }, [])
   useEffect(() => () => { obj.traverse((o) => (o as THREE.Mesh).geometry?.dispose()) }, [obj])
-  // (its sign in the page's language, painted again as that changes; once more as the brush hand's letters are in)
+  // (its sign in Japanese whatever the page's language (item 1137); painted once more as the brush hand's letters are in)
   const lang = useRef('')
   useFrame(() => {
     const l = document.documentElement.lang
     if (l === lang.current || !OUTING_TEX) return
     lang.current = l
-    OUTING_ZH = l !== 'ja' && l !== 'en'
     const c = OUTING_TEX.image as HTMLCanvasElement
-    const repaint = () => { paintOuting(c.getContext('2d')!, c.width, c.height, OUTING_ZH); OUTING_TEX.needsUpdate = true }
+    const repaint = () => { paintOuting(c.getContext('2d')!, c.width, c.height); OUTING_TEX.needsUpdate = true }
     repaint()
     void document.fonts?.load('700 40px "LXGW WenKai TC"', '員工旅遊社員旅行').then(repaint).catch(() => {})
   })

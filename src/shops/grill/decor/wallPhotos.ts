@@ -197,9 +197,9 @@ export function filmLook(g: CanvasRenderingContext2D, r: { x: number; y: number;
  * The owner and the staff out together (item 296, the owner's, 2026-11-17: 「員工專用與美人圖這邊加一張老闆與員工出遊的合照」): a snapshot by
  * a lake under the mountain, a clear autumn day: the sky, Fuji with its snow, the lake and the far shore's woods in their reds and golds,
  * the shop's people lined up on the near bank smiling, the owner in the middle holding up the trip's sign, one of the young ones making a
- * peace sign; the camera's date in the corner. `zh`: the sign in Chinese (員工旅遊), or Japanese (社員旅行)
+ * peace sign; the camera's date in the corner; the sign in Japanese (社員旅行) whatever the page's language (item 1137)
  */
-export function paintOuting(g: CanvasRenderingContext2D, W: number, H: number, zh: boolean) {
+export function paintOuting(g: CanvasRenderingContext2D, W: number, H: number) {
   const r = frameAndMat(g, W, H, 26, 16)
   g.save()
   g.beginPath(); g.rect(r.x, r.y, r.w, r.h); g.clip()
@@ -239,7 +239,7 @@ export function paintOuting(g: CanvasRenderingContext2D, W: number, H: number, z
   const cast: Who[] = [
     { id: 'outing-stock', role: 'stock', look: { age: 'old', female: false } as Look },
     { id: 'outing-chefF', role: 'chef', look: { age: 'young', female: true } as Look },
-    { id: 'outing-owner', role: 'owner', look: { age: 'middle', female: false } as Look, sign: zh ? '員工旅遊' : '社員旅行' },
+    { id: 'outing-owner', role: 'owner', look: { age: 'middle', female: false } as Look, sign: '社員旅行' },
     { id: 'outing-serverF', role: 'server', look: { age: 'young', female: true } as Look },
     { id: 'outing-server', role: 'server', look: { age: 'young', female: false } as Look, peace: true },
   ]
@@ -319,9 +319,9 @@ export const WALL_PIECES: WallPiece[] = [
   { id: 'sign-photo1', label: '合照（開店紀念）', back: 0.792, up: 1.66, t: 0.012, tilt: 0, layer: 0, rect: WALL_SIGNS.photos[1], edge: WALL_SIGNS.wood },
   { id: 'sign-card1', label: '簽名色紙（黒川）', back: 1.027, up: 0, t: 0.004, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[0], edge: WALL_SIGNS.gold, lean: true },
   { id: 'sign-card2', label: '圓色紙（さくら）', back: 0.792, up: 0, t: 0.005, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[1], edge: WALL_SIGNS.gold, lean: true, round: true },
-  { id: 'sign-card3', label: '黑卡金字（Ken & Yui）', back: 0.4, up: 1.645, t: 0.002, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[2], edge: WALL_SIGNS.black },
-  { id: 'sign-card4', label: '拍立得（林小雨）', back: 0.4, up: 1.435, t: 0.002, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[3], edge: WALL_SIGNS.card },
-  { id: 'sign-card5', label: '木牌（阿翔）', back: 0.4, up: 1.24, t: 0.008, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[4], edge: WALL_SIGNS.hinoki },
+  { id: 'sign-card3', label: '黑卡金字（健與結衣）', back: 0.4, up: 1.645, t: 0.002, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[2], edge: WALL_SIGNS.black },
+  { id: 'sign-card4', label: '拍立得（林小春）', back: 0.4, up: 1.435, t: 0.002, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[3], edge: WALL_SIGNS.card },
+  { id: 'sign-card5', label: '木牌（翔太）', back: 0.4, up: 1.24, t: 0.008, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[4], edge: WALL_SIGNS.hinoki },
   { id: 'sign-card6', label: '金箔小色紙（美咲）', back: 0.599, up: 0, t: 0.003, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[5], edge: WALL_SIGNS.gold, lean: true },
   { id: 'sign-card7', label: '短冊（青嵐）', back: 1.2, up: 0, t: 0.002, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[6], edge: WALL_SIGNS.gold, lean: true },
 ]
@@ -365,7 +365,7 @@ function snapshot(g: CanvasRenderingContext2D, [x, y, w, h]: number[], draw: (fr
   draw(fr)
   g.restore()
 }
-export function paintWallSigns(g: CanvasRenderingContext2D, zh: boolean) {
+export function paintWallSigns(g: CanvasRenderingContext2D) {
   const [W, H] = WALL_SIGNS.size
   // (painted at twice its places' pixels (item 356: close to, it blurred): the canvas is WALL_SIGNS.size times SIGNS_PX)
   g.setTransform(SIGNS_PX, 0, 0, SIGNS_PX, 0, 0)
@@ -484,7 +484,7 @@ export function paintWallSigns(g: CanvasRenderingContext2D, zh: boolean) {
     const yg = g.createLinearGradient(0, -41, 0, 41); yg.addColorStop(0, '#fff6a6'); yg.addColorStop(1, '#f6e47c')
     g.fillStyle = yg; g.beginPath(); g.moveTo(-48, -41); g.lineTo(48, -41); g.lineTo(48, 25); g.lineTo(32, 41); g.lineTo(-48, 41); g.closePath(); g.fill()
     g.fillStyle = '#e8d266'; g.beginPath(); g.moveTo(48, 25); g.lineTo(32, 41); g.lineTo(36, 27); g.closePath(); g.fill()
-    hand(zh ? '謝謝招待！' : 'ごちそうさま！', 0, -25, 19, 86)
+    hand('ごちそうさま！', 0, -25, 19, 86)
     penFish(-4, 5, 46, '#f4b46c', true, '#23284a')
     for (let k = 0; k < 5; k++) star(-26 + k * 11, 29, 4.3, '#e0951a')
   })
@@ -492,8 +492,8 @@ export function paintWallSigns(g: CanvasRenderingContext2D, zh: boolean) {
   note(1, () => {
     const pg = g.createLinearGradient(0, -38, 0, 38); pg.addColorStop(0, '#ffd9e4'); pg.addColorStop(1, '#f9c2d2')
     g.fillStyle = pg; g.fillRect(-43, -38, 86, 76)
-    hand(zh ? '老闆好帥！' : '大将かっこいい！', 0, -14, 20, 80)
-    hand(zh ? '— 隔壁桌' : '— となりの席', 12, 12, 12, 58, '#7a3a50')
+    hand('大将かっこいい！', 0, -14, 20, 80)
+    hand('— となりの席', 12, 12, 12, 58, '#7a3a50')
     heart(-26, 22, 6.5, '#e0506e'); heart(-14, 27, 4, '#ea7a92')
   })
   // 3 (a polaroid of the grilled fish: on a long plate on the dark wood, a lemon's wedge and grated daikon by it, steam over it)
@@ -520,7 +520,7 @@ export function paintWallSigns(g: CanvasRenderingContext2D, zh: boolean) {
     g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 1.6
     for (const x of [-12, 0, 12]) { g.beginPath(); g.moveTo(x, -30); g.bezierCurveTo(x - 4, -36, x + 4, -40, x, -46); g.stroke() }
     g.restore()
-    hand(zh ? '烤魚超讚！' : '焼き魚最高！', 0, 45, 15, 82)
+    hand('焼き魚最高！', 0, 45, 15, 82)
   })
   // 4 (a polaroid of a table of colleagues, a warm night in the shop: three of them, two raising their beers, one making a peace sign)
   note(3, () => {
@@ -551,7 +551,7 @@ export function paintWallSigns(g: CanvasRenderingContext2D, zh: boolean) {
       g.strokeStyle = '#d8d0c0'; g.lineWidth = 1.4; g.beginPath(); g.arc(mx + (x < 0 ? 5 : -5), my, 3, x < 0 ? -1.2 : 1.9, x < 0 ? 1.2 : 4.3); g.stroke()
     }
     g.restore()
-    hand(zh ? '同事聚餐 11/03' : '会社の飲み会 11/03', 0, 40, 13, 118)
+    hand('会社の飲み会 11/03', 0, 40, 13, 118)
   })
   // 5 (a print of the shop at night (item 413: it was a dark blur): the night sky and the moon, the front's dark wood under its eave, the
   // sliding door's two leaves lit warm from inside, the indigo noren over it, the red lantern by it lit, 燒 on it, its glow, the light
@@ -586,13 +586,13 @@ export function paintWallSigns(g: CanvasRenderingContext2D, zh: boolean) {
     const lp = g.createRadialGradient(-35, -6, 1, -33, -2, 12); lp.addColorStop(0, '#ff8a5a'); lp.addColorStop(1, '#c8281a')
     g.fillStyle = lp; g.beginPath(); g.ellipse(-33, -2, 9, 13, 0, 0, Math.PI * 2); g.fill()
     g.fillStyle = '#140c08'; g.fillRect(-38, -16, 10, 3); g.fillRect(-38, 10, 10, 3)
-    hand(zh ? '燒' : '焼', -33, -1, 13, 14, '#fff4e4')
+    hand('焼', -33, -1, 13, 14, '#fff4e4')
     // (the light spilt on the street before the door)
     const sp = g.createLinearGradient(0, 26, 0, f.y + f.h); sp.addColorStop(0, 'rgba(255,190,110,0.55)'); sp.addColorStop(1, 'rgba(255,190,110,0)')
     g.fillStyle = '#1a1612'; g.fillRect(f.x, 26, f.w, f.y + f.h - 26)
     g.fillStyle = sp; g.beginPath(); g.moveTo(-14, 26); g.lineTo(22, 26); g.lineTo(34, f.y + f.h); g.lineTo(-26, f.y + f.h); g.closePath(); g.fill()
     g.restore()
-    hand(zh ? '秋夜' : '秋の夜', 0, 38, 13, 60)
+    hand('秋の夜', 0, 38, 13, 60)
   })
   // 6 (a child's crayon drawing: the sun, the boss in his headband holding up a big fish, the grass; written in crayon, wobbly)
   note(5, () => {
@@ -628,8 +628,8 @@ export function paintWallSigns(g: CanvasRenderingContext2D, zh: boolean) {
     crayon('#b84a10', 1.4, () => { g.ellipse(-16, -8, 15, 8, -0.15, 0, Math.PI * 2) })
     crayon('#3a2a20', 1.6, () => { g.moveTo(-6, -11); g.lineTo(-5.5, -10.5); g.moveTo(-9, -5); g.quadraticCurveTo(-6, -2, -3, -5) })
     // (written in red crayon, wobbly; her name and age)
-    g.save(); g.rotate(-0.06); hand(zh ? '老闆加油！' : 'たいしょう がんばって！', -12, 24, 15, 76, '#d23a2a'); g.restore()
-    hand(zh ? '小晴 5歲' : 'はるな 5さい', 44, 42, 9, 34, '#3a5ac8')
+    g.save(); g.rotate(-0.06); hand('たいしょう がんばって！', -12, 24, 15, 76, '#d23a2a'); g.restore()
+    hand('はるな 5さい', 44, 42, 9, 34, '#3a5ac8')
   })
   // 7 (a pale blue card in English)
   note(6, () => {
@@ -651,7 +651,7 @@ export function paintWallSigns(g: CanvasRenderingContext2D, zh: boolean) {
     g.fillStyle = '#d6b88a'; g.fillRect(-46, -46, 92, 92)
     g.strokeStyle = 'rgba(120,80,40,0.22)'; g.lineWidth = 1
     for (let k = 0; k < 7; k++) { g.beginPath(); g.moveTo(-46, -38 + k * 13); g.lineTo(46, -36 + k * 13); g.stroke() }
-    hand(zh ? '生日快樂' : 'お誕生日おめでとう', 0, -33, 17, 84, '#5a2a18')
+    hand('お誕生日おめでとう', 0, -33, 17, 84, '#5a2a18')
     // (the plate, the tiers)
     g.fillStyle = '#efe6d6'; g.beginPath(); g.ellipse(0, 22, 30, 3.5, 0, 0, Math.PI * 2); g.fill()
     g.fillStyle = '#f8eedd'; g.fillRect(-24, 4, 48, 18)
@@ -670,7 +670,7 @@ export function paintWallSigns(g: CanvasRenderingContext2D, zh: boolean) {
       g.fillStyle = '#8ab0e8'; g.fillRect(x - 1, -20, 2, 9)
       g.fillStyle = '#ffb030'; g.beginPath(); g.ellipse(x, -23, 1.8, 3, 0, 0, Math.PI * 2); g.fill()
     }
-    hand(zh ? '小翔 6歲' : 'しょう 6さい', 0, 31, 11, 60, '#5a2a18')
+    hand('しょう 6さい', 0, 31, 11, 60, '#5a2a18')
     hand('2026.10', 0, 41, 8.5, 40, '#7a4a28')
   })
   // 9 (a till slip, its foot torn zigzag: the saba circled, a must)
@@ -680,20 +680,20 @@ export function paintWallSigns(g: CanvasRenderingContext2D, zh: boolean) {
     g.beginPath(); g.moveTo(-34, -41); g.lineTo(34, -41); g.lineTo(34, 35)
     for (let i = 0; i <= 8; i++) g.lineTo(34 - i * 8.5, 35 + (i % 2 ? 5 : 0))
     g.closePath(); g.fill()
-    hand(zh ? '收據' : 'レシート', 0, -32, 9, 40, '#555555')
+    hand('レシート', 0, -32, 9, 40, '#555555')
     g.strokeStyle = 'rgba(60,60,60,0.35)'; g.setLineDash([3, 3]); g.lineWidth = 1
     g.beginPath(); g.moveTo(-28, -24); g.lineTo(28, -24); g.stroke(); g.setLineDash([])
-    hand(zh ? '鹽烤鯖魚' : '鯖の塩焼き', 0, -10, 14, 58, '#2a2a2a')
+    hand('鯖の塩焼き', 0, -10, 14, 58, '#2a2a2a')
     hand('NT$ 280', 0, 4, 10, 50, '#444444')
     g.strokeStyle = '#c0281c'; g.lineWidth = 1.6; g.beginPath(); g.ellipse(0, -4, 31, 16, 0.04, 0, Math.PI * 2); g.stroke()
-    hand(zh ? '必點！' : '必食！', 0, 24, 17, 56, '#c0281c')
+    hand('必食！', 0, 24, 17, 56, '#c0281c')
   })
   // 10 (a stamp card: ten places, seven stamped with a red fish; ten get a grilled rice ball)
   note(9, () => {
     g.fillStyle = 'rgba(0,0,0,0.1)'; g.fillRect(-48.5, -28.5, 100, 60)
     g.fillStyle = '#fffaf0'; g.fillRect(-50, -30, 100, 60)
     g.strokeStyle = '#c0382a'; g.lineWidth = 1.4; g.strokeRect(-47, -27, 94, 54)
-    hand(zh ? '集點卡' : 'スタンプカード', 0, -19, 11, 70, '#c0382a')
+    hand('スタンプカード', 0, -19, 11, 70, '#c0382a')
     for (let k = 0; k < 10; k++) {
       const x = -32 + (k % 5) * 16, y = -4 + Math.floor(k / 5) * 14
       g.strokeStyle = 'rgba(192,56,42,0.55)'; g.lineWidth = 1; g.beginPath(); g.arc(x, y, 6, 0, Math.PI * 2); g.stroke()
@@ -703,7 +703,7 @@ export function paintWallSigns(g: CanvasRenderingContext2D, zh: boolean) {
         g.beginPath(); g.moveTo(x + 1.8, y); g.lineTo(x + 3.6, y - 1.6); g.lineTo(x + 3.6, y + 1.6); g.closePath(); g.fill()
       }
     }
-    hand(zh ? '集滿 10 點送烤飯糰' : '10個で焼きおにぎり', 0, 22, 8.5, 90, '#8a2a20')
+    hand('10個で焼きおにぎり', 0, 22, 8.5, 90, '#8a2a20')
   })
   // 11 (the board's heading: a strip of cream paper taped up across its top, written large; two hearts)
   note(10, () => {
@@ -714,7 +714,7 @@ export function paintWallSigns(g: CanvasRenderingContext2D, zh: boolean) {
     g.fillStyle = '#fff2f6'; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(-9 + i * 6, 0, 1.4, 0, Math.PI * 2); g.fill() }
     g.restore()
     g.save(); g.translate(104, -14); g.rotate(0.5); g.fillStyle = 'rgba(184,226,208,0.92)'; g.fillRect(-12, -5, 24, 10); g.restore()
-    hand(zh ? '客人的話' : 'お客様の声', 0, 1, 26, 150, '#5a2a18')
+    hand('お客様の声', 0, 1, 26, 150, '#5a2a18')
     heart(-88, 2, 7, '#e0506e'); heart(88, 2, 7, '#e0506e')
   })
   // (the owner with a famous guest before the noren, signed across in silver pen)
@@ -776,7 +776,7 @@ export function paintWallSigns(g: CanvasRenderingContext2D, zh: boolean) {
     g.fillStyle = '#3a2a1a'
     g.font = `700 13px ${BRUSH}`
     g.textAlign = 'left'; g.textBaseline = 'alphabetic'
-    g.fillText(zh ? '開店紀念 2024' : '開店記念 2024', fr.x + 6, fr.y + 16)
+    g.fillText('開店記念 2024', fr.x + 6, fr.y + 16)
   })
   // (the signed pieces, each of its kind)
   SIGN_PIECES.forEach((c, k) => PAINT[c.kind](g, WALL_SIGNS.signs[k], c))
@@ -807,10 +807,12 @@ type SignPiece = { kind: SignKind; to: string; sign: string; name: string; lines
 export const SIGN_PIECES: SignPiece[] = [
   { kind: 'shikishi', to: '大将へ', sign: 'Kurokawa', name: '黒川', lines: ['魚が主役の店'], date: '令和七年 師走', pen: 'sumi', seed: 67, cap: 0, end: 'loop', seal: '黒川' },
   { kind: 'round', to: '', sign: 'Sakura', name: 'さくら', lines: ['炭火の香り'], date: '', pen: 'sumi', seed: 11, cap: 1, end: 'under', seal: '桜' },
-  { kind: 'black', to: 'To Chef', sign: 'Kenyui', name: 'Ken & Yui', lines: ['Happy 1st Anniversary'], date: '2026.11.8', pen: 'black', seed: 37, cap: 2, end: 'loop', doodle: 'heart' },
-  { kind: 'polaroid', to: 'To 火鉢', sign: 'Xiaoyu', name: '林小雨', lines: ['好吃到想哭！'], date: '2026.6.12', pen: 'blue', seed: 23, cap: 2, end: 'rise' },
-  { kind: 'wood', to: '給老闆', sign: 'Ahsiang', name: '阿翔', lines: ['老闆加油！'], date: '2026.11.15', pen: 'black', seed: 41, cap: 0, end: 'under', doodle: 'fish' },
-  { kind: 'gold', to: '店長さんへ', sign: 'Misaki', name: '大阪より 美咲', lines: ['また来ます！'], date: '2026.10.21', pen: 'pink', seed: 53, cap: 1, end: 'rise', doodle: 'heart' },
+  // (item 1137: in Japanese, as a shop in Japan's regulars write: they were in English, in Chinese, in Taiwan's way of saying it)
+  { kind: 'black', to: '大将へ', sign: 'Kenyui', name: '健 & 結衣', lines: ['一周年おめでとう！'], date: '2026.11.8', pen: 'black', seed: 37, cap: 2, end: 'loop', doodle: 'heart' },
+  { kind: 'polaroid', to: '火鉢さんへ', sign: 'Koharu', name: '林 小春', lines: ['泣けるほどおいしい！'], date: '2026.6.12', pen: 'blue', seed: 23, cap: 2, end: 'rise' },
+  { kind: 'wood', to: '大将へ', sign: 'Shota', name: '翔太', lines: ['応援してます！'], date: '2026.11.15', pen: 'black', seed: 41, cap: 0, end: 'under', doodle: 'fish' },
+  // (her name written by hand in kana, not a Latin flourish: sign in kana is drawn as handwriting (signGold))
+  { kind: 'gold', to: '店長さんへ', sign: 'みさき', name: '大阪より 美咲', lines: ['また来ます！'], date: '2026.10.21', pen: 'pink', seed: 53, cap: 1, end: 'rise', doodle: 'heart' },
   { kind: 'tanzaku', to: '', sign: 'Seiran', name: '青嵐', lines: ['串焼きの煙', 'やさしき夜長かな'], date: '', pen: 'sumi', seed: 29, cap: 0, end: 'under', seal: '青' },
 ]
 /** a point of an autograph in its own frame: x along it, y up it, its capital about a unit tall */
@@ -1187,7 +1189,9 @@ function signGold(g: CanvasRenderingContext2D, [x0, y0, w0, h0]: number[], c: Si
   const ink = PENS[c.pen]
   g.fillStyle = ink; g.strokeStyle = ink; g.lineCap = 'round'; g.lineJoin = 'round'
   words(g, c.to, x + w * 0.08, y + h * 0.14, h * 0.072, 'left')
-  signInto(g, autograph(c.sign, c.seed, c.cap, c.end), [x + w * 0.1, y + h * 0.2, w * 0.78, h * 0.44], 0.22, h * 0.03)
+  // (a name in kana written large by hand, a little aslant, where a Latin one is a flourish (item 1137))
+  if (/[^\x00-\x7f]/.test(c.sign)) { g.save(); g.translate(x + w * 0.46, y + h * 0.44); g.rotate(-0.1); words(g, c.sign, 0, 0, h * 0.17, 'center'); g.restore() }
+  else signInto(g, autograph(c.sign, c.seed, c.cap, c.end), [x + w * 0.1, y + h * 0.2, w * 0.78, h * 0.44], 0.22, h * 0.03)
   if (c.doodle) { doodle(g, c.doodle, x + w * 0.86, y + h * 0.22, h * 0.1); doodle(g, c.doodle, x + w * 0.76, y + h * 0.13, h * 0.06) }
   doodle(g, 'star', x + w * 0.14, y + h * 0.66, h * 0.07)
   words(g, c.lines[0], x + w / 2, y + h * 0.79, h * 0.088, 'center')
