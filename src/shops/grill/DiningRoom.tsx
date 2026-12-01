@@ -14,7 +14,7 @@ import { type ArtKey, ART_ZH, PRINTS, SCROLLS, Framed, KOI_SAYS, BIJIN_SAYS, BAM
 import { Sudare, RoundShoji, ROUND_AT, WindowDust, RoundWindow } from './dining/roundWindow'
 import { MenuTags } from './dining/menuTags'
 import { WallSigns } from './dining/wallSigns'
-import { ToiletPanel, ToiletHit, ToiletDoor, WC_T } from './dining/wc'
+import { ToiletPanel, ToiletHit, ToiletDoor, WC_T, WC_PLAQUE_W } from './dining/wc'
 import { STORE_POST, STORE_OPEN_TOP, StoreRoom } from './dining/storeRoom'
 import { CornerSupplies } from './dining/supplies'
 import { STAFF_W, KSTAND_H, KSTAND_OFF, KSTAND_ALONG, OUTING_T, OUTING_ALONG, OutingPhoto, KabutoStandModel, StaffDoor } from './dining/staffDoor'
@@ -35,12 +35,15 @@ const RAIL_FOOT = 2.3 - 0.11 - 0.0125 - FRIEZE_H
  * window (its blind's top 1.445) and the cat clock (its ears' 1.42) hung lower to stay under it (in ROOM_K's measure: 1.4 and 1.62 they
  * were), their tops 1 cm under the rail's foot (1.383; 2 cm in the room's own measure, the bar's being half of it); the clock a little
  * bigger. (Item 1126, the owner's 「圓窗稍微上去一些」: the frieze's foot up again, they go up with the rail, the same 1 cm under it: hung
- * from RAIL_FOOT by what they were under it in 1120, 1.305 and 1.53 then) */
-const ROUND_Y = RAIL_FOOT - 0.539, CLOCK_Y = RAIL_FOOT - 0.314, CLOCK_GROW = 1.1
+ * from RAIL_FOOT by what they were under it in 1120, 1.305 and 1.53 then.) (Item 1130, the owner's 「上排恢復到原本的兩層」: the frieze its two
+ * rows again, the rail's foot back where it was before 1120; they hang where they did then, 1.4 and 1.62, the blind's top 3.8 cm under the
+ * rail and the clock's ears 4.3 cm, the clock still the tenth bigger the owner asked for: the round window 1.4 cm over where 1126 had it) */
+const ROUND_Y = RAIL_FOOT - 0.5775, CLOCK_Y = RAIL_FOOT - 0.3575, CLOCK_GROW = 1.1
 /** (item 1120) the scrolls hung from the rail as they were (their cord's top 3 mm up behind its foot: 1.42 in ROOM_K's measure they hung,
  * their foot 6 cm over the wainscot's rail), and a little smaller to go between it and that rail (2 cm over it). (Item 1126: up with the
- * rail, 1.332 in 1120; as big, with more room under them now) */
-const SCROLL_Y = RAIL_FOOT - 0.512, SCROLL_K = 0.92
+ * rail, 1.332 in 1120; as big, with more room under them now.) (Item 1130: the rail back where it was before 1120, their foot 6 cm over the
+ * wainscot's rail again at their full size, as they were then: hung from the rail by their own height) */
+const SCROLL_K = 1, SCROLL_Y = RAIL_FOOT - 0.5575 * SCROLL_K
 /**
  * One counter's stretch of the room: the wall behind its aisle (from/to along it, in the counter's own frame), and
  * pendant lamps over it.
@@ -105,10 +108,16 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
   }, [from, to, door, store?.door[0], store?.door[1], store?.fridges.map((f) => f.join()).join()])
   // (the dark rail under the frieze, along the wall but over the stock room's doorway (item 1053). Item 1120 broke it short of the toilets'
   // doors' frames and the staff's door's, the band's foot under their heads (WC_H + 0.07 high) then; item 1126: its foot on their heads, it
-  // runs on over them again, as it did before 1120)
+  // runs on over them again, as it did before 1120. Item 1130: up again where it was before 1120 (1.483 to 1.502 over the floor), over the
+  // doors' heads, but across the lower part of the toilets' plaques over them (1.455 to 1.635, their faces 2.5 mm behind its front: it went
+  // through them before 1120): stopped 1.5 mm short of each one's sides, so it's seen to run on behind it)
   const railRuns = useMemo(() => {
     const cuts: number[][] = []
     if (store) cuts.push([store.door[0] - STORE_POST, store.door[1] + STORE_POST])
+    if (door !== undefined) for (const k of [-1, 1]) {
+      const at = door + k * (WC_W / 2 + 0.06)
+      cuts.push([at - WC_PLAQUE_W / 2 - 0.0015, at + WC_PLAQUE_W / 2 + 0.0015])
+    }
     let runs = [[mid - l / 2, mid + l / 2]]
     for (const [c0, c1] of cuts) runs = runs.flatMap(([p, q]) => (q <= c0 || p >= c1 ? [[p, q]] : [[p, Math.min(q, c0)], [Math.max(p, c1), q]]))
     return runs.filter(([p, q]) => q - p > 0.001)
