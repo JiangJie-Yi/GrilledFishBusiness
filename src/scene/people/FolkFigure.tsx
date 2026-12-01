@@ -95,12 +95,15 @@ const tuckSays = (o: THREE.Object3D) => {
  * of the round fist (held at a quarter of their length they were all inside it, a red stick under the hand being all there was to see). One
  * shape for every customer, its colours in its vertices; a bite at the tips going up to the mouth.
  */
-const CHOP_LEN = 0.3
-const CHOP_GRIP = 0.13
+// (item 1131: 0.88 of the 0.3 they were, 25 cm against the people (1.2 of true, as the pair on the rest and the rest itself now are; they were
+// 1.36 in the hand, 1.9 on the rest), held at the same part of their length, as much thinner)
+const CHOP_SIZE = 0.88
+const CHOP_LEN = 0.3 * CHOP_SIZE
+const CHOP_GRIP = 0.13 * CHOP_SIZE
 const CHOP_GEO = (() => {
   const parts: THREE.BufferGeometry[] = []
   const y0 = -CHOP_GRIP, y1 = CHOP_LEN - CHOP_GRIP, third = y0 + CHOP_LEN / 3
-  const r = (y: number) => 0.0062 - (0.0032 * (y - y0)) / CHOP_LEN
+  const r = (y: number) => (0.0062 - (0.0032 * (y - y0)) / CHOP_LEN) * CHOP_SIZE
   const SIDES = 6
   // (a band of a stick: an open six-sided tube from a to b, its colour in its vertices; the back end shut by a cap fanned from its rim (no
   // point in its middle), the tips left open (3 mm across): 40 triangles a stick, they were 72)
