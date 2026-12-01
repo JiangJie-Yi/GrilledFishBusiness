@@ -8,7 +8,7 @@ import { setTip } from '@/scene/interact/hoverTip'
 import { FLIES_AT, DIRTY_AT, newRoll, pullSheet, ROLL_USES, scrubRoom } from '@/game/guests/restroom'
 import { mergeByMaterial, plainColours } from '@/scene/render/StaticBatch'
 import { toonOf } from '@/shops/grill/decor/BarFurnish'
-import { handOver, TOILETS, meterWater, SUPPLIES, scrubDose } from '@/shops/grill/bar'
+import { handOver, TOILETS, meterWater, SUPPLIES, scrubDose, WASH_SPOT } from '@/shops/grill/bar'
 import { ROLL, SOAP, SOAP_FULL, takeOne, TOWEL, TOWEL_FULL } from '@/game/guests/washroom'
 import { getEdit } from '@/shops/grill/edit'
 import { roundMirror } from '@/shops/grill/decor/mirror'
@@ -830,8 +830,12 @@ export const HAND_MS = 1500
  * how wide the water stands at a height and how deep over its floor; how high it stands full (the lower edge of the overflow in its wall
  * under the tap, blender/wc.py's OV_*: 2.5 cm under the rim's inner lip; whatever more runs in goes away down it) and the least that shows
  * (a hair over the drain) */
-const BOWL_IN: [number, number][] = [[0.036, -0.002], [0.076, 0.005], [0.11, 0.021], [0.135, 0.047], [0.151, 0.078], [0.157, 0.096]]
-const WATER_TOP = 0.0672, WATER_LOW = 0.0015
+/** (item 1131) how big the bowl is to what it was (blender/wc.py's BOWL_K): it and all that's sized by it here, its water, its stopper, its
+ * ripples and swirl, 0.6 of what they were; its inside, below, as it was turned and BASIN_K of it */
+const BASIN_K = 0.6
+const BOWL_IN: [number, number][] = ([[0.036, -0.002], [0.076, 0.005], [0.11, 0.021], [0.135, 0.047], [0.151, 0.078], [0.157, 0.096]] as [number, number][])
+  .map(([r, y]) => [r * BASIN_K, y * BASIN_K])
+const WATER_TOP = 0.0672 * BASIN_K, WATER_LOW = 0.0015 * BASIN_K
 const waterY = (level: number) => WATER_LOW + level * (WATER_TOP - WATER_LOW)
 /** the bowl's inside radius at a height over the drain: its 32 flat faces' insides, a little in from the turned profile */
 function bowlR(y: number) {
@@ -948,30 +952,32 @@ const RING_GEO = new THREE.RingGeometry(RING_OUT * 0.9, RING_OUT, 24).rotateX(-M
  * dark inside it, and the cap riding in it on its stem (a flat top eased round its edge, a short skirt), its origin where its skirt's foot
  * sits seated on the strainer, lifted OPEN_LIFT when it's popped up (the dark gap under it then plain round its stem). Each lathe's profile
  * runs so its faces look out (three's LatheGeometry faces the way its points run) */
-const OPEN_LIFT = 0.008
+const OPEN_LIFT = 0.008 * BASIN_K
 const lathe = (pts: [number, number][], n: number) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), n)
+// (item 1131: each BASIN_K as big as it was made, with the drain it's set on)
 const STOPPER_GEO = mergeGeometries([
   rungDisc(20).scale(0.0204, 1, 0.0204).translate(0, 0.004, 0),
   lathe([[0.0215, 0.0002], [0.0215, 0.003], [0.0212, 0.0037], [0.0204, 0.004]], 20),
   new THREE.CylinderGeometry(0.0035, 0.0035, 0.008, 8, 1, true).translate(0, -0.0038, 0),
-])!
+])!.scale(BASIN_K, BASIN_K, BASIN_K)
 const DRAIN_RING_GEO = lathe([[0.0262, -0.0004], [0.0262, 0.0032], [0.0258, 0.0036], [0.0222, 0.0036], [0.0218, 0.0032], [0.0218, -0.0004]], 24)
-const THROAT_GEO = rungDisc(20).scale(0.0218, 1, 0.0218).translate(0, 0.0004, 0)
+  .scale(BASIN_K, BASIN_K, BASIN_K)
+const THROAT_GEO = rungDisc(20).scale(0.0218 * BASIN_K, 1, 0.0218 * BASIN_K).translate(0, 0.0004 * BASIN_K, 0)
 const STOPPER_MAT = new THREE.MeshStandardMaterial({ color: '#c9a04a', metalness: 0.85, roughness: 0.28 })
 reflectStudio(STOPPER_MAT)
 const THROAT_MAT = new THREE.MeshBasicMaterial({ color: '#0f0c09', polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
 /** the cap's lift a moment (`e` s) after it's pressed home, from where it was: down into its ring in 0.12 s, quicker as it goes, a hair past
  * its seat and eased back onto it */
 function sealAt(e: number, from: number) {
-  if (e < 0.12) { const x = e / 0.12; return from + (-0.0006 - from) * x * x }
-  if (e < 0.2) { const x = (e - 0.12) / 0.08; return -0.0006 * (1 - x * x * (3 - 2 * x)) }
+  if (e < 0.12) { const x = e / 0.12; return from + (-0.0006 * BASIN_K - from) * x * x }
+  if (e < 0.2) { const x = (e - 0.12) / 0.08; return -0.0006 * BASIN_K * (1 - x * x * (3 - 2 * x)) }
   return 0
 }
 /** the cap's lift a moment after it's let go: a little dip as its latch frees (0.05 s), then up on its spring (damped: some 1.5 mm over its
  * 8 mm at 0.12 s, settled by 0.35 s) */
 function popAt(e: number, from: number) {
   const DIP = 0.05
-  if (e < DIP) return from - 0.0012 * Math.sin((Math.PI * e) / DIP)
+  if (e < DIP) return from - 0.0012 * BASIN_K * Math.sin((Math.PI * e) / DIP)
   const t = e - DIP, z = 0.47, w = 30, wd = w * Math.sqrt(1 - z * z)
   if (t > 0.6) return OPEN_LIFT
   return from + (OPEN_LIFT - from) * (1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + ((z * w) / wd) * Math.sin(wd * t)))
@@ -1164,6 +1170,10 @@ export function WashstandLive({ who }: { who: Who }) {
     if (parts.plain) parts.plain.visible = !showing
     const t = TOILETS[who]
     const s = st.current
+    // (item 1131: where a guest washing here holds their hands, in the world (bar's WASH_SPOT; their figure reaches to it): over the drain,
+    // 2.5 cm over the bowl's inner lip, under the tap's mouth; each frame, as the stand can be moved in edit mode)
+    const spot = (WASH_SPOT[who] ??= new THREE.Vector3())
+    spot.set(parts.floor.x, parts.floor.y + BOWL_IN[BOWL_IN.length - 1][1] + 0.025, parts.floor.z).applyMatrix4(parts.root.matrixWorld)
     const on = t.tap || now() - t.handAt < HAND_MS
     // (the handle heard as it's turned, by a click or a guest washing their hands, as loud as the room's near)
     if (on !== s.was) { s.was = on; tapTurnSound(on, nearOf(parts.root, camera)) }
@@ -1181,7 +1191,8 @@ export function WashstandLive({ who }: { who: Who }) {
     // (the pump's head pressed down 5 mm and back, heard as it's pressed)
     if (t.pumpAt !== s.pumped) { s.pumped = t.pumpAt; pumpSound(nearOf(parts.root, camera)) }
     const pu = (now() - t.pumpAt) / 1000
-    parts.pump.position.y = pu >= 0 && pu < 0.32 ? -0.005 * Math.sin(Math.PI * Math.min(1, pu / 0.32)) : 0
+    // (item 1131: 3 mm, the bottle 0.6 of what it was, blender/wc.py's SK; 5 mm it went)
+    parts.pump.position.y = pu >= 0 && pu < 0.32 ? -0.003 * Math.sin(Math.PI * Math.min(1, pu / 0.32)) : 0
     // (the soap in the bottle as high as there's soap left (item 199): seen through the glass going down as it's pressed, full again when a
     // refill's put in)
     if (parts.liquid) {
@@ -1208,7 +1219,8 @@ export function WashstandLive({ who }: { who: Who }) {
     // (how deep it stands out from its middle to its edge, for its shader's colour and see-through; its ripples drifting (the owner's
     // numbers), the second layer finer and the other way in the shader)
     const R = r / 0.985, dep = look.u.uDepth.value
-    for (let i = 0; i < 8; i++) dep[i] = Math.max(0, y - floorAt((R * i) / 7))
+    // (item 1131: read as deep as it was in the bigger bowl: its tint as it was, the shader's depths the old bowl's)
+    for (let i = 0; i < 8; i++) dep[i] = Math.max(0, y - floorAt((R * i) / 7)) / BASIN_K
     look.u.uTime.value = k
     RIPPLE?.offset.set((k * 0.02) % 1, (k * 0.015) % 1)
     // (the stream from the spout down to the water standing in the bowl, or to the drain)
@@ -1219,12 +1231,12 @@ export function WashstandLive({ who }: { who: Who }) {
       if (on) stream.current.scale.set(1 + Math.sin(k * 31) * 0.12, (parts.tip.y - bottom) / len, 1 + Math.cos(k * 27) * 0.12)
     }
     // (rings spreading from where it lands, three a third of a beat apart, out to the water's edge; on a bare drain, small)
-    const reach = wet ? Math.min(r * 0.9, 0.1) : 0.03
+    const reach = wet ? Math.min(r * 0.9, 0.1 * BASIN_K) : 0.03 * BASIN_K
     rings.current.forEach((m, i) => {
       if (!m) return
       m.visible = on
       if (!on) return
-      const p = (k * 1.5 + i / 3) % 1, sc = (0.008 + p * (reach - 0.008)) / RING_OUT
+      const p = (k * 1.5 + i / 3) % 1, sc = (0.008 * BASIN_K + p * (reach - 0.008 * BASIN_K)) / RING_OUT
       m.position.set(parts.tip.x, bottom + 0.0008, parts.tip.z)
       m.scale.set(sc, sc, sc)
       look.rings[i].opacity = 0.42 * (1 - p)
@@ -1235,7 +1247,7 @@ export function WashstandLive({ who }: { who: Who }) {
       swirl.current.visible = wet && f.swirl > 0.02
       swirl.current.position.set(parts.floor.x, surf + 0.0006, parts.floor.z)
       swirl.current.rotation.y = -k * 5.5
-      const sr = Math.min(0.05, r * 0.65)
+      const sr = Math.min(0.05 * BASIN_K, r * 0.65)
       swirl.current.scale.set(sr, 1, sr)
       look.swirl.opacity = 0.3 * f.swirl
     }
@@ -1247,7 +1259,7 @@ export function WashstandLive({ who }: { who: Who }) {
       if (!m) return
       m.visible = wet && f.over > 0.02
       if (!m.visible) return
-      const p = (k * 1.1 + i / 2) % 1, sc = (0.0035 + 0.015 * (1 - p)) / RING_OUT
+      const p = (k * 1.1 + i / 2) % 1, sc = (0.0035 + 0.015 * (1 - p)) * BASIN_K / RING_OUT
       m.position.set(parts.floor.x + r * 0.99, surf + 0.0009, parts.floor.z)
       m.scale.set(sc, sc, sc)
       look.over[i].opacity = 0.32 * Math.sin(Math.PI * p) * f.over
@@ -1295,7 +1307,7 @@ export function WashstandLive({ who }: { who: Who }) {
     const B = TOILETS[who].basin, wet = B.level > 0.004
     const tipIn = r.worldToLocal(tip.clone()), mid = parts.floor
     const toward = new THREE.Vector3(tipIn.x - mid.x, 0, tipIn.z - mid.z).normalize()
-    const rad = 0.09
+    const rad = 0.09 * BASIN_K
     const landIn = new THREE.Vector3(mid.x + toward.x * rad, mid.y + Math.max(floorAt(rad), wet ? waterY(B.level) : 0) + 0.003, mid.z + toward.z * rad)
     drip({ from: tip, to: r.localToWorld(landIn), kind: 'foam', delay: 0.14, arc: 0.25, onLand: () => plipSound(nearOf(r, camera), wet) })
   }
@@ -1334,7 +1346,8 @@ export function WashstandLive({ who }: { who: Who }) {
         <primitive object={parts.handle} />
       </group>
       <mesh position={[parts.tip.x, parts.floor.y + len / 2, parts.tip.z]} ref={stream} material={WASH_STREAM} visible={false} raycast={() => {}}>
-        <cylinderGeometry args={[0.0045, 0.006, len, 8, 1, true]} />
+        {/* (item 1131: as thick as the smaller tap's mouth lets out, blender/wc.py's TAP_K 0.55: 0.0045 and 0.006 it was) */}
+        <cylinderGeometry args={[0.0025, 0.0033, len, 8, 1, true]} />
       </mesh>
       {/* (the water standing in the bowl, the ripples spreading from where the stream lands, the swirl over the drain as it's let go) */}
       <mesh ref={water} name={`basin-water-${who}`} geometry={WATER_GEO} material={BASIN_LOOK[who].water} visible={false} renderOrder={1} raycast={() => {}} />
@@ -1353,7 +1366,7 @@ export function WashstandLive({ who }: { who: Who }) {
         <mesh geometry={DRAIN_RING_GEO} material={STOPPER_MAT} position={[parts.floor.x, parts.floor.y, parts.floor.z]} />
         <mesh geometry={THROAT_GEO} material={THROAT_MAT} position={[parts.floor.x, parts.floor.y, parts.floor.z]} />
         <mesh ref={stopper} name={`basin-stopper-${who}`} geometry={STOPPER_GEO} material={STOPPER_MAT} position={[parts.floor.x, parts.floor.y, parts.floor.z]} />
-        <mesh geometry={BOWL_HIT_GEO} position={[parts.floor.x, parts.floor.y + 0.075, parts.floor.z]} scale={[0.148, 1, 0.148]} visible={false} />
+        <mesh geometry={BOWL_HIT_GEO} position={[parts.floor.x, parts.floor.y + 0.075 * BASIN_K, parts.floor.z]} scale={[0.148 * BASIN_K, 1, 0.148 * BASIN_K]} visible={false} />
       </group>
     </group>
   )

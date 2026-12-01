@@ -24,7 +24,7 @@ import { ALTAR_SCALE, ALTAR_D, ALTAR_Y, AltarTable, Altar } from './dining/altar
 import { SakeStack, WillowModel, LAMP_DROP } from './dining/props'
 import { MilkCrate, DrinkCartons, SakeHit, CrateBoxes, CrateBottles, StockHit } from './dining/crates'
 import { WallSpeaker } from './dining/speaker'
-import { ExitSign } from './dining/exitSign'
+import { ExitSign, EXIT_SIZE } from './dining/exitSign'
 import { GENKAN_SWITCH, SWITCH_STEP, SWITCH_SIZE, DOUBLE_SIZE, WC_POST_FACE, LightSwitch, DoubleSwitch } from './dining/switches'
 import { RiceSacks } from './dining/riceSacks'
 
@@ -331,7 +331,9 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
           <group position={[-KSTAND_OFF - 0.0453, KSTAND_H + 0.0035, staffDoor + KSTAND_ALONG]} rotation-y={Math.PI / 2} scale={0.48 * 1.25}><Kabuto /></group>
         </Movable>}
         {/* (the exit sign on the frieze by the way out, its arrow and running figure toward the door at the wall's end) */}
-        {altar && <Movable id="exitsign" label="逃生出口燈"><group name="look-exit" position={[-0.045 * ROOM_K, 2.08 * ROOM_K, to - 0.62]} rotation-y={-Math.PI / 2} scale={ROOM_K}><ExitSign /></group></Movable>}
+        {/* (item 1131: EXIT_SIZE as big about its pane's middle, as high, its housing's back (0.035 behind its middle as it's made) on the wall
+            where it was) */}
+        {altar && <Movable id="exitsign" label="逃生出口燈"><group name="look-exit" position={[-(0.01 + 0.035 * EXIT_SIZE) * ROOM_K, 2.08 * ROOM_K, to - 0.62]} rotation-y={-Math.PI / 2} scale={ROOM_K * EXIT_SIZE}><ExitSign /></group></Movable>}
         {/* (by the way in, at hand height, between the shoe cupboard and the corner: the room's light switch, and beside it the door's lanterns'
             (the owner's: moved from by the round window; neither puts out the exit sign, the emergency light)) */}
         {/* (item 1131: each plate a JIS wide plate's size, SWITCH_SIZE, about its middle) */}

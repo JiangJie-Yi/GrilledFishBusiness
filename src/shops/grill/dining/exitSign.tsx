@@ -19,6 +19,9 @@ function useDocLang() {
 }
 /** the exit sign's pane (blender/exitsign.py's PW, PH): a little shorter than it was (the owner's: 0.42) */
 const EXIT_PANE = { w: 0.38, h: 0.155 }
+/** (item 1131) how big it's hung to how it's made (DiningRoom): its face 0.55 by 0.22 m against the people, 1.5 of a small (C class) exit
+ * sign's; kept so, the owner's own (their 「牌子稍微短一點」: EXIT_PANE above), as told them (0.65 was tried, 0.36 by 0.15 m) */
+export const EXIT_SIZE = 1
 /** the exit sign's face, as Taiwan's edge-lit ones: green, lit; in the very middle a white doorway with the running figure leaving by it, its
  * step a line under it as wide either side (the owner's: the sign balanced about the doorway; its step ran out to the right only, and the
  * doorway sat wherever EXIT and the words left it); EXIT spaced out in the middle of the half to its left, the words in the language on
