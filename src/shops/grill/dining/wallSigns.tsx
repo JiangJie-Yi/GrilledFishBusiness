@@ -19,7 +19,8 @@ import { Movable } from '@/shops/grill/editor/Movable'
  * shrine's shelf ends 1.27 back, from 1.46 up; the doorway's front starts 0.26 back). Their pictures one canvas, one material (seen through
  * where a paper's cut); the still ones merged into one draw by the room's merge (userData.worldMerge), one taken out as it's moved.
  */
-const SIGNS_TEX = signTexture(WALL_SIGNS.size[0] * SIGNS_PX, WALL_SIGNS.size[1] * SIGNS_PX, (g) => paintWallSigns(g))
+let SIGNS_ZH = true
+const SIGNS_TEX = signTexture(WALL_SIGNS.size[0] * SIGNS_PX, WALL_SIGNS.size[1] * SIGNS_PX, (g) => paintWallSigns(g, SIGNS_ZH))
 // (fine handwriting: kept at up to twice the machine's cap (scene/textureCap))
 if (SIGNS_TEX) SIGNS_TEX.userData.capScale = 2
 const SIGNS_MAT = new THREE.MeshToonMaterial({ color: '#ffffff', map: SIGNS_TEX, alphaTest: 0.5 })
@@ -232,15 +233,16 @@ function CorkNoteView({ n, k, end }: { n: (typeof CORK_NOTES)[number]; k: number
   )
 }
 export function WallSigns({ end }: { end: number }) {
-  // (their words in Japanese whatever the page's language (item 1137: a shop in Japan's walls); painted once more as the hand's letters are
-  // in, both its weights (item 390: painted before they were, they were in the system's plain letters))
+  // (their words in the page's language, painted again as that changes; once more as the hand's letters are in, both its weights (item 390:
+  // painted before they were, they were in the system's plain letters))
   const lang = useRef('')
   useFrame(() => {
     const l = document.documentElement.lang
     if (l === lang.current || !SIGNS_TEX) return
     lang.current = l
+    SIGNS_ZH = l !== 'ja' && l !== 'en'
     const c = SIGNS_TEX.image as HTMLCanvasElement
-    const repaint = () => { paintWallSigns(c.getContext('2d')!); SIGNS_TEX.needsUpdate = true }
+    const repaint = () => { paintWallSigns(c.getContext('2d')!, SIGNS_ZH); SIGNS_TEX.needsUpdate = true }
     repaint()
     void Promise.all(['700', '400'].map((w) => document.fonts?.load(`${w} 40px "LXGW WenKai TC"`,
       '謝謝招待下次再來烤魚超讚老闆好帥生日快樂鹽烤鯖魚ごちそうさままた来ます焼き魚最高大将お誕生日鯖の塩焼き開店紀念記念秋夜の隔壁桌となりの席小美みき必點食'
