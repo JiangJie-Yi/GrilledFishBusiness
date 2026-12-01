@@ -72,7 +72,7 @@ import { SeatBowls, fillRice, fillSoup, ladleRest, leftOf, riceFillPose, soupFil
 import { addWares, cabinetAtStart, canFill, layPlace, leftAdded, noWares, takeForFill, wareCount, wareIntoWasher, wareOut, wareTrip, wareUrgent, wareWashNow, type Wares } from '@/game/service/ware'
 import { coatSound, umbrellaSound } from '@/shops/grill/sounds/restroomSound'
 import { bottleClink, lightSwitchSound, plateClink, plateDownSound, scrubSound, stoolSound, washSplash } from '@/shops/grill/sounds/restroomSound'
-import { LAST_CALL, ON_DUTY, SHOP, clockIn } from '@/game/world/shopState'
+import { LAST_CALL, ON_DUTY, SHOP, clockIn, comeInNow } from '@/game/world/shopState'
 import { flowerBuffs } from '@/game/world/shrineFlowers'
 import { murmur } from '@/game/kitchen/fireSound'
 import { crowdAmbience } from '@/shops/grill/sounds/fireAmbience'
@@ -612,6 +612,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   }
   /** from a server's place to a seat the shortest way (out through their gate): walked backwards, it's their way back */
   const backPath = (wi: number, n: number) => backPathOf(homeOf(wi), n)
+  /** (item 1117) the kth of a floor server's seats to wipe the bar down at in the day's getting ready (-1: none left): their stretch of the
+   * bar's seats, the seats shared out in runs between the floor's servers */
+  const prepSeat = (wi: number, k: number) => {
+    const m = Math.ceil(seats.length / Math.max(1, Math.min(servers.length, homes.length))), n = wi * m + k
+    return k < m && n < seats.length ? n : -1
+  }
   const backPathOf = (h: (typeof homes)[number], n: number) => {
     const st = seats[n]
     if (h.way.length < 2) return [h.at.clone(), aisleBeside(n), besideSeat(n)]
@@ -656,6 +662,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     | 'toBox' | 'boxTake' | 'toTill' | 'hand' | 'toStand' | 'standPut'
     // (item 722: the floor's server off to wait by the takeaway stand, nothing to do)
     | 'toWait'
+    // (item 1117: the day's getting ready, the shop not open yet: to a seat, and its stretch of the bar wiped down)
+    | 'prepGo' | 'prepWipe'
     | 'skTrayGo' | 'skTake' | 'skSinkGo' | 'skWash' | 'skHolderGo' | 'skPut'
     | 'tillGo' | 'tillAt'
     | 'sweepGo' | 'sweep' | 'wipeFloor'
@@ -677,6 +685,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     spill?: number; broom?: boolean
     /** their tray put down for an errand (TRAY_ERRANDS), till they're back at their place (item 249) */
     trayDown?: boolean
+    /** (item 1117) how far through their seats they are, wiping the bar down in the day's getting ready (their share: every nth seat) */
+    prepNext?: number
     /** (item 675) how far their tray's lifted (the bar's units) over the sink's top as they come up to it with what they've cleared, and as
      * they go from it after; whether the way back they're on is from tipping that into the sink */
     lift?: number; fromSink?: boolean
@@ -5383,11 +5393,15 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (!ownerServes && !w.arrived && wi !== H) {
         const o = waiterObjs.current[wi], id = servers[wi]?.id ?? `server${wi}`
         if (!w.in) {
-          if (o && performance.now() - SHOP.openedAt < 4000) {
+          // (item 1117: as the shop opens, or each at their own time of the day's getting ready before it (game/shopState's comeInNow); not
+          // yet: unseen, at home still; come while the time was skipped over, there at their place)
+          const how = comeInNow(id, minutesNow())
+          if (how === 'wait') { if (o) o.visible = false; return }
+          if (o && how === 'walk') {
             const way = [home.at.clone(), ...home.way.slice(1).map((v) => v.clone()), ...(home.counter ? [aisleCorner(counters[home.counter])] : []), doorOf(counters)]
             way.push(...doorOutOf(counters))
-            w.in = makeTrip(id, 'in', commuteWay(way).reverse(), delayOf(id, SHOP.day + 0.5) * 0.8 + 0.8, paceOf(id))
-          } else { w.arrived = true; clockIn(id, minutesNow()) }
+            w.in = makeTrip(id, 'in', commuteWay(way).reverse(), SHOP.open ? delayOf(id, SHOP.day + 0.5) * 0.8 + 0.8 : 0.2, paceOf(id))
+          } else { w.arrived = true; clockIn(id, minutesNow()); if (o) o.visible = true }
         }
         if (w.in && o) {
           walkCommute(o, w.in, w)
@@ -5744,6 +5758,18 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
               const to = stationSpot(), path = kitchenRoute(w.pos, to)
               if (!path.length || path[path.length - 1].distanceTo(to) > 0.02) path.push(to.clone())
               go(path, 'toSakePass')
+              return
+            }
+          }
+          // (item 1117, the owner's 「再還未營業前員工就應該得陸續先進店裡來忙一些前置作業。」: the shop not open yet, in for its getting ready:
+          // the bar wiped down seat by seat (each their share of the seats, along the bar in turn), as it's wiped once a place is cleared; done,
+          // at their place till the doors open)
+          if (!open && !SHOP.leaving && given && !ownerServes && wi !== H) {
+            const n = prepSeat(wi, w.prepNext ?? 0)
+            if (n >= 0) {
+              w.prepNext = (w.prepNext ?? 0) + 1
+              w.seat = n
+              go(backPath(wi, n), 'prepGo')
               return
             }
           }
@@ -6213,6 +6239,16 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           back[0] = w.pos.clone()
           go([...back, ...kitchenRoute(home.at, sinkFront()).slice(1)], 'clearBack')
         }
+      } else if (w.phase === 'prepGo') walk(() => { faceBar(w, w.seat); w.phase = 'prepWipe'; w.t = 0 })
+      else if (w.phase === 'prepWipe' && w.t > WIPE_S) {
+        // (item 1117: on along the aisle to the next of their seats, the shop not open yet; or back to their place)
+        const n = !open && !SHOP.leaving ? prepSeat(wi, w.prepNext ?? 0) : -1
+        if (n >= 0) {
+          const from = w.seat
+          w.prepNext = (w.prepNext ?? 0) + 1
+          w.seat = n
+          go([w.pos.clone(), aisleBeside(from), aisleBeside(n), besideSeat(n)], 'prepGo')
+        } else go(backPath(wi, w.seat), 'back')
       } else if (w.phase === 'drop' && w.t > 0.5) {
         // (into the sink with the dirty ones; the sticks left on them into the bin beside it (the owner's); the bones and the tissues with
         // them, and the bottles and cans into the recycling bin (item 208))
@@ -6450,8 +6486,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (out on the floor, or gone to wash up for the player while the shop's shut (item 166): out either way, not at his place)
       if (ownerServes) ownerAway('serve', w.phase !== 'idle')
       // (the plate up on the tray, the bar where it was wiped down with a cloth, twice along and back (the owner's))
-      const wiping = w.phase === 'clearTake' && w.t > CLEAR_WIPE_AT && w.t < CLEAR_WIPE_AT + WIPE_S && w.seat >= 0
-      if (o) o.userData.wipe = wiping ? (w.t - CLEAR_WIPE_AT) / WIPE_S : undefined
+      // (item 1117: and the getting ready's wipe of the bar, its own from its start)
+      const wipeT = w.phase === 'prepWipe' ? w.t : w.t - CLEAR_WIPE_AT
+      const wiping = (w.phase === 'clearTake' || w.phase === 'prepWipe') && wipeT > 0 && wipeT < WIPE_S && w.seat >= 0
+      if (o) o.userData.wipe = wiping ? wipeT / WIPE_S : undefined
       // (sweeping up broken glass: how long into it; the broom in hand there and back (StaffFigure, the owner's SweepBroom))
       // (wiping the floor after: stooped as they sweep, the broom put by, the cloth in their hand on the floor (item 116))
       // (wiping the floor its own: stooped as for the sweep, but the broom and the dustpan put by and the cloth in hand (item 164: the three
@@ -6545,7 +6583,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         }
       }
       if (wiping) {
-        const st = seats[w.seat], c = counters[st.counter], p = (w.t - CLEAR_WIPE_AT) / WIPE_S
+        const st = seats[w.seat], c = counters[st.counter], p = wipeT / WIPE_S
         // (along the bar where they stand beside it (besideAlong, item 591), in toward it only: wiped from WIPE_STAND's 0.34 along when they
         // stood at 0.45 or the end seat's other side, a step in that's a fifth of a second covered as much as 0.79 of the bar along it, a
         // jump of 0.67 to 0.89 m a frame (the Tester's dayaudit, clearTake))

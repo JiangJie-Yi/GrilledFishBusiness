@@ -9,7 +9,7 @@ import { CLIMB_S, downBeat, downLength, dormDoing, upBeat, upstairs } from '@/ga
 import { bedFit } from '@/game/staff/nightTogether'
 import { TV_FREE, nextChannel, pastimeOf, tvNow, tvSwitched, upstairsDoing, type TvHold } from '@/game/staff/dormTv'
 import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
-import { COMPANION, SHOP } from '@/game/world/shopState'
+import { COMPANION, SHOP, PREP_CREW } from '@/game/world/shopState'
 import { toDorm } from '@/scene/props/floors'
 import { inkModel } from '@/scene/render/inkHull'
 import { mergeByMaterial } from '@/scene/render/StaticBatch'
@@ -239,7 +239,8 @@ function upNow(id: string, open: boolean, walk: number, off = false) {
   // (item 696: his companion down with him by day (GuestBar3D's CompanionAtBar): not up here meanwhile)
   // (item 770: and one down at the bar for an hour with him after hours (CompanionAtBar))
   if ((COMPANION.down && COMPANION.id === id) || (UP_WITH.down && UP_WITH.id === id)) return { here: false, downFor, upFor }
-  return { here: off || upstairs(open, SHOP.walking.has(id), downFor, downLength(walk), up !== undefined), downFor, upFor }
+  // (item 1117: come down before the shop opened, to its getting ready: as at work, up here only while still on the way down)
+  return { here: off || upstairs(open || PREP_CREW.came.has(id), SHOP.walking.has(id), downFor, downLength(walk), up !== undefined), downFor, upFor }
 }
 /** (each sleeper's futon down: laid as they come to it, the table folded away with it) */
 const BEDS_LAID: boolean[] = [false, false]

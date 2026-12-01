@@ -17,7 +17,7 @@ import { worldMark } from '@/scene/render/hiddenMatrices'
 import { activityOf, type Look as StaffLook } from '@/data/staff'
 import { useBinBags } from '@/shops/grill/kitchen/Sink'
 import { bottleClink } from '@/shops/grill/sounds/restroomSound'
-import { SHOP, clockIn } from '@/game/world/shopState'
+import { SHOP, clockIn, comeInNow } from '@/game/world/shopState'
 import { newRoll } from '@/game/guests/restroom'
 import { FIGURES, aisleCornerOf, aisleOf, DRAWER_HELD, SHOP_PURSE, STOCKER_WC, SUPPLIES, setTissues, tissuesAt, KITCHEN_ROUTE, SINK_BIN, AISLE, SEATS_TAKEN, BAR_GATES, TOILETS, DRINK_BACK, FRIDGE, FRIDGE_AT, FRIDGE_STATE, FRIDGE_STOCK, placesOf, FRIDGE_UNITS, farOf, fridgesOf, storeOf, STORE_STATE, gateOf, toiletsOf, alongPath, doorOf, doorOutOf, pathLength, seatsOf, type Counter, genkanY, STAFF_DOOR_HOLD, DRINK_COMING, FRIDGE_GAP } from '@/shops/grill/bar'
 import { caseCost, emptyFillable, emptyGaps, orderCase, restockRun } from '@/game/stock/drinkStock'
@@ -420,8 +420,13 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       }
       if (!c.arrived) {
         if (!c.trip) {
-          if (performance.now() - SHOP.openedAt < 4000) c.trip = makeTrip(who.id, 'in', wayFrom(home).reverse(), delayOf(who.id, SHOP.day + 0.5) * 0.8 + 1.2, paceOf(who.id))
-          else { c.arrived = true; clockIn(who.id, minutesNow()) }
+          // (item 1117: as the shop opens, or at his own time of the day's getting ready before it (game/shopState's comeInNow); not yet:
+          // unseen, at home still; come while the time was skipped over, there at his place. In before it opens, his rounds are its getting
+          // ready: the fridges filled, the tissues and the rolls seen to)
+          const how = comeInNow(who.id, minutesNow())
+          if (how === 'wait') { o.visible = false; return }
+          if (how === 'walk') c.trip = makeTrip(who.id, 'in', wayFrom(home).reverse(), SHOP.open ? delayOf(who.id, SHOP.day + 0.5) * 0.8 + 1.2 : 0.2, paceOf(who.id))
+          else { c.arrived = true; clockIn(who.id, minutesNow()); o.visible = true }
         }
         if (c.trip) {
           apply(c.trip)
@@ -481,7 +486,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         // that moment); brought round DELIVERY_MIN later, paid for then)
         const ids = FRIDGE_UNITS.flatMap((u) => u.shelves.flatMap((sh) => sh.ids))
         const want = drinksToOrder(DRINK_BACK.back, ids, DRINK_COMING.list)[0]
-        if (want && SHOP_PURSE.cash() >= caseCost(want)) {
+        // (item 1117: ordered once the shop's open, the day's books begun: not before it, in its getting ready)
+        if (want && SHOP.open && SHOP_PURSE.cash() >= caseCost(want)) {
           DRINK_COMING.list = orderCase(DRINK_COMING.list, want, getClock().day * 1440 + getClock().minute)
           DRINK_BACK.ver++
         }

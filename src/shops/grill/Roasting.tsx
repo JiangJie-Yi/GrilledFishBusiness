@@ -205,7 +205,7 @@ function takeoutReady(guest: unknown) {
 /** (item 1079) the potatoes' foil, as drawn: a cool silver grey (the model's 0.82 to 0.86 was near white in the toon light) */
 const FOIL_GREY = new THREE.Color(0.42, 0.45, 0.5)
 function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false, fire, heat, onOffFire, onEat,
-  onNotice, smoke, blackSmoke, ai = false, research = false, onOrder, onAddCharcoal, onSay, chef = CHEFS[1], onGuests, space = 'closed',
+  onNotice, smoke, blackSmoke, ai = false, research = false, onOrder, onAddCharcoal, onSay, chef = CHEFS[1], onGuests, space = 'closed', crewIn = false,
   locked = false, notes = {}, crowd = 1, blessed = false, onDrink, onWalkOut, onVisit, lang = 'zh', names = {}, crew = [], bar = true,
   entries, onOrderEntry }: RoastingProps) {
   const L = () => LINES[lang]
@@ -4971,7 +4971,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         {/* (the staff's outfits drawn a moment under the notch's floor as the shop loads: their programs made then, not as they first walk in) */}
         <Suspense fallback={null}><group position={CHEF_AT}><StaffWarm /></group></Suspense>
       </>)}
-      {space === 'open' && bar && crewWalks}
+      {(space === 'open' || crewIn) && bar && crewWalks}
       </group>
       {bar && <Bar />}
       </group>

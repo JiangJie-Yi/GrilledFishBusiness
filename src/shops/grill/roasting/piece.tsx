@@ -246,6 +246,8 @@ export type RoastingProps = {
   onSay?: (who: 'chef' | 'guest', text: string, guest?: number) => void
   /** which table is out: the player's tasting (closed) or the shop's (open); each keeps its own food */
   space?: 'closed' | 'open'
+  /** (item 1117) the crew in, the shop not open yet: the day's getting ready (they come in one after another before it opens) */
+  crewIn?: boolean
   /** draw the bar (with the shop open) the food is served onto; a phone shows its customers in 2D, without it */
   bar?: boolean
   /** who's hired to help the owner (the head chef): a second chef, a sous chef */

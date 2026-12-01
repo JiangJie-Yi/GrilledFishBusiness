@@ -42,6 +42,30 @@ export const clockOut = (id: string) => { ON_DUTY.out.add(id); ON_DUTY.coming.de
  * the pointer says over them (StaffFigure's staffHint), not 「下班了」 for the moment between the door and their place */
 export const comingIn = (id: string) => { if (!ON_DUTY.in.has(id)) ON_DUTY.coming.add(id) }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __onDuty: ON_DUTY })
+/**
+ * (item 1117, the owner's 「有一些Bug，再還未營業前員工就應該得陸續先進店裡來忙一些前置作業。」: they all walked in in the first seconds after the
+ * shop opened, none before) the staff coming in before the shop opens: for which business day (dutyDay's), when each comes in (the game's
+ * minutes from day 0, App from game/staff/commute's arrivalsOf), and who's come (their walk in begun, or there: not walked in again as it
+ * opens). App sets it as the getting ready begins and keeps who's on duty from then (ON_DUTY begun afresh then, not again at the opening)
+ */
+export const PREP_CREW = keep(import.meta.hot, 'PREP_CREW', { day: -1, at: new Map<string, number>(), came: new Set<string>() })
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __prepCrew: PREP_CREW })
+/** (item 1117) how long past their time someone's taken to have come in while the time was skipped over (the next working day's button):
+ * there at their place, not walking in all together from the door */
+export const ARRIVE_LATE = 2
+/**
+ * (item 1117) what one of the staff's walk in to work is to do now (`now`: the game's minutes from day 0), for whoever walks them (Roasting's
+ * crew, GuestBar3D's servers and stock keeper): 'walk' in from the door (or down the stair) now; 'there' at their place at once; 'wait': not
+ * yet, unseen. Open: as it opened (in the first seconds after, those not in yet walk in; later, there at once), and whoever came before it
+ * is there; shut: each at their own time of the day's getting ready (PREP_CREW)
+ */
+export function comeInNow(id: string, now: number): 'walk' | 'there' | 'wait' {
+  if (SHOP.open) return PREP_CREW.came.has(id) || performance.now() - SHOP.openedAt >= 4000 ? 'there' : 'walk'
+  const at = PREP_CREW.day === dutyDay(false) ? PREP_CREW.at.get(id) : undefined
+  if (at === undefined || now < at) return 'wait'
+  PREP_CREW.came.add(id)
+  return now - at > ARRIVE_LATE ? 'there' : 'walk'
+}
 /** the staff worn out just now (data/staff's isTired, App keeps it): at half pace in the 3D, a badge beside them */
 export const STAFF_TIRED = keep(import.meta.hot, 'STAFF_TIRED', new Set<string>())
 /** each of the staff's special skills (data/staff's SKILLS), and whether it's the deep night (game/hours' isLate): App keeps both */

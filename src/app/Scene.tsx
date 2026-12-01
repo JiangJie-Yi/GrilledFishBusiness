@@ -78,6 +78,8 @@ type SceneProps = {
   notes: Notes
   /** AI simulation on, and what it does through the app */
   ai: boolean
+  /** (item 1117) the day's getting ready under way: the staff coming in one after another before the shop opens (App's PREP_CREW) */
+  prep?: boolean
   /** the shop's shut and being worked by hand (研製料理) */
   research: boolean
   onOrder: (id: string, guest?: number, reuse?: boolean) => boolean
@@ -119,7 +121,7 @@ const HOUSE_SERVER: CrewMember = { id: 'house-server', role: 'server', look: { f
 /** the owner's eyes in his first-person view (item 771): how high (his frame's units) and how far in front of his middle (at his eyes, inside
  * his head: it's folded away for this view's own draw, staff/Boss), and how far down it looks over 1.6 on (0.55 was 19 degrees; 0.8, 27) */
 const BOSS_EYE = { up: 0.84, out: 0.28, down: 0.8 }
-export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, heat, frame, onOffFire, onEat, onNotice, resetView, pins = false, view, onView, ai, research, lang, spotOn, chefOf, crowdOf, crewOf, livingOf, guestsBy, onWalkOut, onVisit, onGuests, notes, inUse, phone, entriesOf, onOrderEntry,
+export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, heat, frame, onOffFire, onEat, onNotice, resetView, pins = false, view, onView, ai, prep = false, research, lang, spotOn, chefOf, crowdOf, crewOf, livingOf, guestsBy, onWalkOut, onVisit, onGuests, notes, inUse, phone, entriesOf, onOrderEntry,
   onOrder, onAddCharcoal, onSay, blessed = false, onDrink, dorm = false, onDormDrawn }: SceneProps) {
   const groups = useRef<(THREE.Group | null)[]>([])
   const controls = useRef<OrbitControlsImpl>(null)
@@ -689,22 +691,22 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
                   onWalkOut={(ids, g, why) => onWalkOut(ids, dish, g, why)} onVisit={onVisit} lang={lang}
                   entries={ai ? entriesOf(dish.id) : undefined} onOrderEntry={onOrderEntry}
                   names={Object.fromEntries(dish.items.map((x) => [x.id, nameIn(lang, x)]))}
-                  space={ai ? 'open' : 'closed'} locked={editing}
+                  space={ai ? 'open' : 'closed'} crewIn={prep} locked={editing}
                   notes={Object.fromEntries(Object.entries(notes).map(([k, n]) => [k, bestOf(n)]))} />
               )}
               {(ai || !!dish.roast) && i === active && !phone && (
                 // the customers, in 3D (a phone has them in 2D on the guest board, and no 3D bar at all), at the bar behind (the grill's bar is drawn by Roasting, which serves onto it);
                 // the grill's room is there before it opens too, empty
                 <group position={dish.roast ? FIRE_SHIFT.clone().negate() : undefined}><GuestBar3D open={ai} guests={ai ? guestsBy[dish.id] ?? [] : []} lang={lang} drawCounter={!dish.roast}
-                  servers={dish.roast && ai ? (() => { const hired = crewOf(dish.id).filter((w) => w.role === 'server'); return hired.length ? hired : [HOUSE_SERVER] })() : []}
-                  plater={dish.roast && ai ? (() => {
+                  servers={dish.roast && (ai || prep) ? (() => { const hired = crewOf(dish.id).filter((w) => w.role === 'server'); return hired.length ? hired : [HOUSE_SERVER] })() : []}
+                  plater={dish.roast && (ai || prep) ? (() => {
                     // (who plates at the pass, fetching its plates from the racks, and keeps the fire: the third cook; with none, the second (hired,
                     // or the shop's own), between his rounds of the orders: the owner's at the fire, taking things on and off it)
                     const m = platerOf(crewOf(dish.id), HOUSE_CHEF)
                     return { id: m.id, role: m.role as 'chef' | 'sous', look: m.look }
                   })() : null}
-                  stocker={dish.roast && ai ? crewOf(dish.id).find((w) => w.role === 'stock') ?? null : null}
-                  helper={dish.roast && ai ? (() => {
+                  stocker={dish.roast && (ai || prep) ? crewOf(dish.id).find((w) => w.role === 'stock') ?? null : null}
+                  helper={dish.roast && (ai || prep) ? (() => {
                     // (item 845: with a third cook at the plating, the second (hired, or the shop's own) lends the floor a hand between his rounds)
                     const m = helperOf(crewOf(dish.id), HOUSE_CHEF)
                     return m ? { id: m.id, look: m.look } : null
