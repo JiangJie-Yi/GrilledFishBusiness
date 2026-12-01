@@ -14,8 +14,9 @@ export type CellRuns = {
   count: Int32Array
   /** each stretch's box in the mesh's own frame (min x, y, z, max x, y, z) */
   box: Float32Array
-  /** each stretch's sphere in the mesh's own frame (middle x, y, z, radius) as three would make it for a mesh of the stretch alone: the
-   * shadows' maps leave a stretch out as app/sceneParts' ShadowPacer would leave out such a mesh */
+  /** the sphere each stretch's shadows are judged by, in the mesh's own frame (middle x, y, z, radius): three's for a mesh of what's in the
+   * stretch's six-unit stretch of the look (WorldBatch's SHADE_CELL); the shadows' maps leave the stretch out as app/sceneParts' ShadowPacer
+   * would leave out such a mesh */
   sphere: Float32Array
   /** all its points (what a draw of the whole of it draws) */
   total: number

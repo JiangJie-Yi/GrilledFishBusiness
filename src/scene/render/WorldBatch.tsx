@@ -38,11 +38,19 @@ const OFF = !INK_ONLY && WORLD_ASK !== '1' && WORLD_ASK !== null
 // (item 529, the owner's 「這遊戲玩到後面都很卡」: six across, not three: with the shop full the CPU's held up by how many things are drawn,
 // not their triangles: busy, the overview 1,755 draws to 1,506 and 32.8 ms a frame to 26.9 (30 to 37 frames a second), shut 1,104 to 1,001,
 // the triangles the same in every view, the worst 1% of the views' frames 25 to 36 a second; one for the whole room, 1,439 and 26.3 ms)
-const CELL = typeof location === 'undefined' ? 0 : Number(new URLSearchParams(location.search).get('wcell')) || (WORLD_ASK === '1' ? 0 : 6)
+// (item 767: three across again with the stretches drawn as runs (RUNS): a look's one draw however many stretches it has, and the close
+// views leave out more, 14 to 20% fewer triangles, the draws the same (tests/e2e/_cells767.mjs outside git); six without them)
+const RUNS_OFF = typeof location !== 'undefined' && new URLSearchParams(location.search).get('wruns') === '0'
+const CELL = typeof location === 'undefined' ? 0 : Number(new URLSearchParams(location.search).get('wcell')) || (WORLD_ASK === '1' ? 0 : RUNS_OFF ? 6 : 3)
 /** (item 767) each look of the room's own one mesh, its stretches laid out one after another and drawn as they're in view (scene/render/
  * cellRuns): one draw for the look however much of the room is seen, and a close view still leaves out what it doesn't (`?wruns=0`: a mesh
  * for each stretch, as before) */
-const RUNS = CELL > 0 && (typeof location === 'undefined' || new URLSearchParams(location.search).get('wruns') !== '0')
+const RUNS = CELL > 0 && !RUNS_OFF
+/** (item 767) the stretches the shadows' maps judge the room's merge by (whose sphere's too small to cast, or indoors for the sun's): six
+ * across, the meshes the shadow pacer's rules were made on (item 724: the walls' and the floor's batches, 3.1 to 6.6 across, kept in the
+ * sun's map, cast the building's shadow out of doors; judged a three-across stretch at a time, a wall by the room's open side would drop out
+ * of it). A stretch is judged by the one of these it lies in (three across lie each in one) */
+const SHADE_CELL = 6
 const CENTRE = new THREE.Vector3()
 /** a stretch's place in the order they're laid out: along the room's depth, then across */
 const cellOrder = (a: string, b: string) => { const [ax, az] = a.split(',').map(Number), [bx, bz] = b.split(',').map(Number); return az - bz || ax - bx }
@@ -323,13 +331,13 @@ export const WorldBatch = memo(function WorldBatch() {
       // (item 767) each stretch's run and box (the box round its pieces as they're baked, in the look's mesh's frame), and which stretch each
       // piece is in; kept with the mesh only where it spans more than one
       const cellIx: number[] = []
-      let runs: { first: number[]; count: number[]; box: number[] } | null = null
+      let runs: { first: number[]; count: number[]; box: number[]; key: string[] } | null = null
       if (RUNS && g.root === scene) {
-        runs = { first: [], count: [], box: [] }
+        runs = { first: [], count: [], box: [], key: [] }
         let at = 0, last: string | undefined
         g.list.forEach((m, i) => {
           const c = cellOf.get(m) ?? '0,0'
-          if (c !== last) { last = c; runs!.first.push(at); runs!.count.push(0); runs!.box.push(Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity) }
+          if (c !== last) { last = c; runs!.first.push(at); runs!.count.push(0); runs!.box.push(Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity); runs!.key.push(c) }
           const k = runs!.first.length - 1
           runs!.count[k] += counts[i]
           at += counts[i]
@@ -363,18 +371,33 @@ export const WorldBatch = memo(function WorldBatch() {
       made.push(mesh)
       const total = geo.attributes.position.count
       if (runs) {
-        // (and each stretch's sphere as three would make it for a mesh of the stretch alone (its box's middle, out to its farthest point):
-        // the shadows' maps leave a stretch out as the shadow pacer would such a mesh (too small to cast, or indoors for the sun's))
+        // (and the sphere each stretch's shadows are judged by: three's for a mesh of what's in its SHADE_CELL stretch of the look (the box
+        // round that's middle, out to its farthest point), as the shadow pacer judged such a mesh (too small to cast, or indoors for the sun's))
         const sphere = new Float32Array(4 * runs.first.length), p = geo.attributes.position.array as Float32Array
-        for (let k = 0; k < runs.first.length; k++) {
-          const b = runs.box, o = 6 * k
-          const cx = (b[o] + b[o + 3]) / 2, cy = (b[o + 1] + b[o + 4]) / 2, cz = (b[o + 2] + b[o + 5]) / 2
-          let far = 0
-          for (let v = runs.first[k], end = v + runs.count[k]; v < end; v++) {
-            const dx = p[3 * v] - cx, dy = p[3 * v + 1] - cy, dz = p[3 * v + 2] - cz
-            far = Math.max(far, dx * dx + dy * dy + dz * dz)
+        const shade = new Map<string, number[]>()
+        runs.key.forEach((key, k) => {
+          const [x, z] = key.split(',').map(Number), s = `${Math.floor((x * CELL) / SHADE_CELL)},${Math.floor((z * CELL) / SHADE_CELL)}`
+          const list = shade.get(s) ?? []
+          list.push(k)
+          shade.set(s, list)
+        })
+        for (const list of shade.values()) {
+          const b = runs.box
+          let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity
+          for (const k of list) {
+            const o = 6 * k
+            x0 = Math.min(x0, b[o]); y0 = Math.min(y0, b[o + 1]); z0 = Math.min(z0, b[o + 2])
+            x1 = Math.max(x1, b[o + 3]); y1 = Math.max(y1, b[o + 4]); z1 = Math.max(z1, b[o + 5])
           }
-          sphere.set([cx, cy, cz, Math.sqrt(far)], 4 * k)
+          const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2
+          let far = 0
+          for (const k of list) {
+            for (let v = runs.first[k], end = v + runs.count[k]; v < end; v++) {
+              const dx = p[3 * v] - cx, dy = p[3 * v + 1] - cy, dz = p[3 * v + 2] - cz
+              far = Math.max(far, dx * dx + dy * dy + dz * dz)
+            }
+          }
+          for (const k of list) sphere.set([cx, cy, cz, Math.sqrt(far)], 4 * k)
         }
         CELLS.set(mesh, { first: Int32Array.from(runs.first), count: Int32Array.from(runs.count), box: Float32Array.from(runs.box), sphere, total })
       }
