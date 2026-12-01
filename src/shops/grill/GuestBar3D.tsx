@@ -7485,6 +7485,26 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       </Movable>
     </>
   ), [given, takeoutWay])
+  // (item 767) the servers' stacks of dried plates and their cloths, the same for so many servers whatever else is drawn again: made once
+  // for so many (made afresh with every redraw before, some 2.6 a second open with a crowd, their pointer's handlers new each time and set
+  // again: the stacks 0.32% of a busy frame's work in development, the most of GuestBar3DImpl's lists after the customers')
+  const waiterCount = waiters.current.length
+  const waiterKit = useMemo(() => (
+    <>
+      {/* (a server's stack of dried plates, on their tray on the way from the dryer back to the racks) */}
+      {Array.from({ length: waiterCount }, (_, wi) => (
+        <group key={`stack${wi}`} name={`server-stack-${wi}`} ref={(o) => { stackObjs.current[wi] = o }} visible={false} {...shownOver('洗好的盤子', '外場搬回碗盤架')}>
+          {Array.from({ length: 5 }, (_, i) => <group key={i} position={[0, i * NEST_GAP * IN_SINK, 0]} rotation-y={i * 1.1} scale={IN_SINK} name={`stack-plate-${i}`}><Plate design={i + 3} /></group>)}
+        </group>
+      ))}
+      {/* (each server's cloth, out on the bar as they wipe it down) */}
+      {Array.from({ length: waiterCount }, (_, wi) => (
+        <mesh key={`rag${wi}`} name={`bar-rag-${wi}`} ref={(o) => { ragObjs.current[wi] = o }} geometry={RAG_GEO} visible={false} raycast={() => {}}>
+          <meshToonMaterial color="#f2efe6" />
+        </mesh>
+      ))}
+    </>
+  ), [waiterCount])
   return (
     <group ref={frame} name="bar-frame" scale={scale} position={offset}>
       {/* (the walking paths' map, in edit mode when asked for (item 168)) */}
@@ -7602,18 +7622,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         </group>
       )}
       {carryKit}
-      {/* (a server's stack of dried plates, on their tray on the way from the dryer back to the racks) */}
-      {waiters.current.map((_, wi) => (
-        <group key={`stack${wi}`} name={`server-stack-${wi}`} ref={(o) => { stackObjs.current[wi] = o }} visible={false} {...shownOver('洗好的盤子', '外場搬回碗盤架')}>
-          {Array.from({ length: 5 }, (_, i) => <group key={i} position={[0, i * NEST_GAP * IN_SINK, 0]} rotation-y={i * 1.1} scale={IN_SINK} name={`stack-plate-${i}`}><Plate design={i + 3} /></group>)}
-        </group>
-      ))}
-      {/* (each server's cloth, out on the bar as they wipe it down) */}
-      {waiters.current.map((_, wi) => (
-        <mesh key={`rag${wi}`} name={`bar-rag-${wi}`} ref={(o) => { ragObjs.current[wi] = o }} geometry={RAG_GEO} visible={false} raycast={() => {}}>
-          <meshToonMaterial color="#f2efe6" />
-        </mesh>
-      ))}
+      {waiterKit}
       {runs.current.map((r) => (
         // (pointed at, it says whose it is and where it is in its round (item 279): read as the pointer comes onto it, the run as it is then)
         <group key={r.key} name={`plate-run-${r.key}`}
