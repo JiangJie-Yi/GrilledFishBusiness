@@ -35,7 +35,7 @@ const TILL_BOXES = [['bags', '紙袋'], ['napkins', '紙巾'], ['rolls', '收銀
 const DESK_K = 0.55
 /** the walnut stand's place on the counter, in the till's frame (its group's) */
 const STAND_AT = [-0.21, -0.005] as const
-const BELL_K = 0.55, TRAY_K = 0.57, INGOT_K = 0.5, TREE_K = 0.6
+const BELL_K = 0.55, TRAY_K = 0.57, INGOT_K = 0.5, TREE_K = 0.6, CAT_K = 0.6
 const UP = new THREE.Vector3(0, 1, 0)
 /**
  * (item 1131) a piece that stands on the walnut stand, drawn DESK_K the size about the stand's foot: on the stand still, where it was on it,
@@ -178,9 +178,12 @@ function RegisterImpl({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
       </StaticBatch></Movable>
       <Movable id="till-cat" label="櫃檯招財貓" baseTurn={[0, -45, 0]}>
       <group position={at} rotation-y={yaw}>
-      <group position={[0.45, top, -0.21]} rotation-y={Math.PI}>
+      <group position={[0.45, top, -0.21]} rotation-y={Math.PI} scale={CAT_K}>
         {/* the beckoning cat, bigger, at the till's corner by the door, facing the customers, sat up on a river stone (blender/tilldesk.py);
             not batched: it waves its paw (a batch would take every pose of the wave at once, a fan of paws) */}
+        {/* (item 1131: the cat and its stone CAT_K together, about the stone's foot, the cat sat on it as it was: the stone the owner's
+            (10-26, 「櫃台招財貓需要有個東西把它墊高，也許是石頭或是裝飾品」), the cat's size ours (10-20, "bigger"), 46 cm and its stone 33 in
+            the people's measure, twice the 7 to 10 gou a counter's cat is) */}
         <TillDeskPiece name="TillCatStand" />
         <group position-y={CAT_STAND_H}><LuckyCat kind={1} height={0.46} /></group>
       </group>

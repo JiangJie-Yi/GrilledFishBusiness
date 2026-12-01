@@ -9,10 +9,13 @@ const BARRELS_URL = import.meta.env.BASE_URL + 'models/komodaru.glb'
 // all, sent for 11.8 s into the load, the props' stage held for them)
 useGLTF.preload(BARRELS_URL)
 /** a stack of straw-wrapped sake barrels (菰樽, blender/komodaru.py: two on the floor, one on them), toon-shaded and inked, stood on the
- * floor, 1.13 across as it always was (item 72: the barrels squatter now, as real ones, so it's the width kept, not the height); `part`
+ * floor, STACK_W across (item 72: the barrels squatter now, as real ones, so it's the width kept, not the height); `part`
  * turns each stack its own way so two never look alike. Low-poly, its straw, cords and print all in its pictures: the normal map kept
  * (the weave's rows and the cords stand proud in the light), the frayed straw over the rims and the cords' ends on cards cut out by their
  * alpha (double-sided, no ink: a line round each card would draw its edges) */
+// (item 1131: 0.65 of the 1.13 it was, our own size: each barrel some 0.6 m against the people, 1.2 of a four-to (四斗) display barrel's 0.52;
+// they stood 0.9, 1.7 of it)
+const STACK_W = 1.13 * 0.65
 export function SakeStack({ part }: { part: number }) {
   const gltf = useGLTF(BARRELS_URL) as unknown as { scene: THREE.Group }
   const stack = useMemo(() => {
@@ -35,7 +38,7 @@ export function SakeStack({ part }: { part: number }) {
     inkModel(root, (m) => /Cards/.test(m.name), { width: 0.0018, weld: true })
     const box = new THREE.Box3().setFromObject(root)
     const size = box.getSize(new THREE.Vector3())
-    const k = 1.13 / (size.x || 1)
+    const k = STACK_W / (size.x || 1)
     const c = box.getCenter(new THREE.Vector3())
     const out = new THREE.Group()
     root.position.set(-c.x, -box.min.y, -c.z)

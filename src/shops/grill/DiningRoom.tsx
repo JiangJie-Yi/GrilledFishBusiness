@@ -426,6 +426,12 @@ function ShopPropsImpl({ counters }: { counters: Counter[] }) {
   // room's end wall, the cartons beside them, the milk crates beside those, 3 cm between each stack (measured, tests/e2e/_store490.mjs: the
   // beer crates 0.43 across, the cartons 0.83, the milk crates' two stacks 0.73 from the first's middle); they were spread along it behind
   // the fridges and the doorway, 0.44 bare by the end)
+  // (item 1131, the owner's 「物件的比例都有對照清楚了嗎?」: the stock room's crates and cartons and the rice sacks at their own size in the
+  // people's measure (1.70 m = 1.766 in the world): modelled in metres in the room's frame, 2 to the world, they were 1.3 to 2 times a beer
+  // crate's 47 by 33 by 30 cm and a 30 kg sack's (its masu a 20 cm cube); each scaled about where it stands, its bottles, its cans and the
+  // stocker's reach (made off the crates' own faces) with it. The warming tub on the takeaway table is the owner's size (1.65 and 1.1 times,
+  // 2026-11-11): left as it is)
+  const CRATE_K = 0.65, RICE_K = 0.66
   const crateAt = useMemo(() => (fr && st ? st.at(st.room[1] - 0.241, STORE.deep - 0.16) : new THREE.Vector3()), [fr, st])
   // (the milk crates of cold drinks (item 437): behind the doorway against the back wall, two stacked by the room's end, one beside them,
   // seen through the doorway; clear of the room's end (2.5 cm) and of the cartons (1.7 cm), their backs a centimetre off the wall)
@@ -457,7 +463,7 @@ function ShopPropsImpl({ counters }: { counters: Counter[] }) {
           of more than one thing, and a batch is two (the owner saw its object and world places read the same)) */}
       {/* (the sacks of rice beside the sake, between it and the willow (the owner's circle)) */}
       <Movable id="ricesacks" label="白米袋">
-        <group position-y={RICE_MAT.t}><group position={at(3.5, 2.97)} rotation-y={face + 0.15}><RiceSacks /></group></group>
+        <group position-y={RICE_MAT.t}><group position={at(3.5, 2.97)} rotation-y={face + 0.15} scale={RICE_K}><RiceSacks /></group></group>
       </Movable>
       <Movable id="willow" label="柳樹">
         <group position={at(3.55, 2.95)} rotation-y={1.4} scale={0.9}><StaticBatch plain><WillowModel /></StaticBatch></group>
@@ -471,25 +477,25 @@ function ShopPropsImpl({ counters }: { counters: Counter[] }) {
       </Movable>
       {/* (the crates of red bottles and the cartons of cans, in the stock room behind the side wall now, along its back wall (item 430)) */}
       {fr && <Movable id="crates" label="酒箱"><group ref={cratesRef}><StaticBatch plain>
-        <group position={crateAt} rotation-y={Math.atan2(counters[1].lay.x, counters[1].lay.z)}>
+        <group position={crateAt} rotation-y={Math.atan2(counters[1].lay.x, counters[1].lay.z)} scale={CRATE_K}>
           <CrateBoxes />
         </group>
         {/* (the milk crates of cold drinks behind the doorway (item 437): standing still, in the batch with the beer crates) */}
         {milkAt && <>
-          <group name="look-milkcrates" position={milkAt[0]} rotation-y={Math.atan2(counters[1].lay.x, counters[1].lay.z)}>
+          <group name="look-milkcrates" position={milkAt[0]} rotation-y={Math.atan2(counters[1].lay.x, counters[1].lay.z)} scale={CRATE_K}>
             <MilkCrate />
             <group position={[0.004, 0.25, -0.003]} rotation-y={0.035}><MilkCrate /></group>
           </group>
-          <group position={milkAt[1]} rotation-y={Math.atan2(counters[1].lay.x, counters[1].lay.z) - 0.05}><MilkCrate /></group>
+          <group position={milkAt[1]} rotation-y={Math.atan2(counters[1].lay.x, counters[1].lay.z) - 0.05} scale={CRATE_K}><MilkCrate /></group>
         </>}
       </StaticBatch>
         {/* (the bottles in the crates, out of the batch, as many as the back stock has; and beside them the cartons of canned drinks, as many as
             the back has cans for, laid out again as that changes (item 199): out of the batch too, which merges only what's there as it's
             made and hides the rest) */}
-        <group position={crateAt} rotation-y={Math.atan2(counters[1].lay.x, counters[1].lay.z)}>
+        <group position={crateAt} rotation-y={Math.atan2(counters[1].lay.x, counters[1].lay.z)} scale={CRATE_K}>
           <CrateBottles />
         </group>
-        <group name="look-crates" position={cartonAt} rotation-y={Math.atan2(counters[1].lay.x, counters[1].lay.z) + 0.02}><DrinkCartons /></group>
+        <group name="look-crates" position={cartonAt} rotation-y={Math.atan2(counters[1].lay.x, counters[1].lay.z) + 0.02} scale={CRATE_K}><DrinkCartons /></group>
 
       </group>
         {/* (the back stock pointed at itself (item 735, the owner's 「應該是點擊貨物而非門簾」; it was the stock room's doorway, item 430):

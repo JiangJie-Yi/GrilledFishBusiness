@@ -115,7 +115,7 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   收據: ['レシート', 'Receipt'],
   神棚: ['神棚', 'Kamidana shrine'],
   神棚門: ['神棚の扉', 'Shrine doors'],
-  經書: ['経本', 'Sutra book'],
+  祝詞本: ['祝詞の本（大祓詞）', 'Book of prayers (Ōharae)'],
   羽釜與爐灶: ['羽釜とかまど', 'Rice pot and stove'],
   老闆: ['店主', 'Owner'],
   '菰樽（清酒）': ['菰樽（清酒）', 'Komodaru (sake)'],

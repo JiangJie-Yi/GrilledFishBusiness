@@ -291,7 +291,9 @@ export const KSTAND_H = 0.7, KSTAND_OFF = 0.215, KSTAND_ALONG = 0.68
  * frame and mat (wallPhotos' paintOuting: the shop's people as they're drawn, by a lake under Fuji), its edges the frame's wood, hung a
  * little off the wall (clear of the light that spills from the stair by it, behind where the door's panel slides open past it)
  */
-export const OUTING_W = 0.46, OUTING_H = 0.36, OUTING_T = 0.02
+// (item 1131: 0.55 of the 0.46 by 0.36 it was, our own size (the owner asked for the photograph, not its size): some 0.36 by 0.28 m against
+// the people, a framed print's 1.2 (it was 0.66 by 0.52, twice that))
+export const OUTING_W = 0.46 * 0.55, OUTING_H = 0.36 * 0.55, OUTING_T = 0.02
 /** its middle along the wall from the staff door's (the door's frame ends 0.47 along, the scroll starts 1.33 along: the middle of between) */
 export const OUTING_ALONG = 0.9
 let OUTING_ZH = true
