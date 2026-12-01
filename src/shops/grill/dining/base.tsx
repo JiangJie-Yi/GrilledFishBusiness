@@ -143,8 +143,11 @@ export const seal = (g: CanvasRenderingContext2D, x: number, y: number, s: numbe
 // band), four rings to each instead of five, finer, with more of the ground between them)
 export const SEIGAIHA_TILE = 0.8
 /** (item 1120, the owner's 「牆上的海浪紋高度可以再往下推一些，比例佔多點。」) the seigaiha frieze's height under the beam (in ROOM_K's measure,
- * as the walls are: 0.2 it was, two rows of half waves; its waves the same size, more rows of them down the wall) */
-export const FRIEZE_H = 1 / 3
+ * as the walls are: 0.2 it was, two rows of half waves; its waves the same size, more rows of them down the wall). (Item 1126, the owner's
+ * 「牆壁上層這段不要，有點過高」, a red box round its lowest waves and the dark rail under them: 1/3 it went to was too much.) Down to where
+ * the dark rail under it sits on the toilets' and the staff's doors' heads (1.92: WC_H's 1.85 and 0.07), as a nageshi on the lintels, the
+ * rail whole along the wall again: 2.3 less the beam's 0.1, the rail's 0.01 down from the frieze's foot and its half height, and that */
+export const FRIEZE_H = 2.3 - 0.11 - 0.0125 - (1.85 + 0.07)
 export const SEIGAIHA = canvasTex(2048, 512, (g) => {
   const W = 2048, H = 512, R = 512, COLS = W / (2 * R)
   const GROUND = '#ece2c9'
