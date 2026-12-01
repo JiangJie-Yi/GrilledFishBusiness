@@ -18,7 +18,7 @@ import { Movable } from '@/shops/grill/editor/Movable'
 import { BASES, getEdit } from '@/shops/grill/edit'
 import { changeOf, CoinPile, CoinStack, isNote, NoteStack, type CoinKind, type Note } from '@/shops/grill/till/Cash'
 import { takeOut, type Denom } from '@/game/money/till'
-import { TILL_CASH, TILL_STATE, POINTER_HINT, tipOver } from '@/shops/grill/bar'
+import { TILL, TILL_CASH, TILL_STATE, POINTER_HINT, tipOver } from '@/shops/grill/bar'
 import { tl } from '@/data/i18n'
 import { PEOPLE_SCALE } from './staffPoses'
 
@@ -67,6 +67,12 @@ const TILL_SEAT = 0.452
 const TILL_STOOL: [number, number, number] = [-0.44, 0, 0.68]
 const TILL_STOOL_YAW = -0.28
 const STOOL_SEAT = 0.352
+/** (item 1131) the till's top came down by TOP_DROP (bar.ts TILL.rise: 0.22 the chairs were made for), some 1.33 m to 0.96 against the
+ * people; the chair and the stool with it, each scaled about its feet so its seat's as far under the top as it was (the cashier's hands on
+ * the counter, the owner sat on the stool, the bag held out over it, as they were): the chair's seat 0.77 m (1.10 it was), the stool's 0.52
+ * (0.88), and their size with it (they were twice the people's: the chair some 0.62 by 0.58 m now, the stool 0.45 by 0.42) */
+const TOP_DROP = 0.22 - TILL.rise
+const HI_K = 1 - TOP_DROP / (TILL_SEAT * PEOPLE_SCALE), LO_K = 1 - TOP_DROP / (STOOL_SEAT * PEOPLE_SCALE)
 // (the till and all on and about it, some thirty pieces: likewise drawn again only for its own changes)
 export const Register = memo(RegisterImpl, (a, b) => a.yaw === b.yaw && a.top === b.top && a.lang === b.lang && a.at.equals(b.at))
 function RegisterImpl({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; top: number; lang: Lang }) {
@@ -77,15 +83,15 @@ function RegisterImpl({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
           stool of the same make along from it) */}
       <Movable id="till-stool-hi" label="收銀高腳凳">
         <StaticBatch plain>
-          <group position={at} rotation-y={yaw}><group position={TILL_CHAIR} scale={PEOPLE_SCALE}><TillStoolModel which="High" /></group></group>
+          <group position={at} rotation-y={yaw}><group position={TILL_CHAIR} scale={PEOPLE_SCALE * HI_K}><TillStoolModel which="High" /></group></group>
         </StaticBatch>
-        <group position={at} rotation-y={yaw}><group name="cashier-seat" position={[TILL_CHAIR[0], TILL_SEAT * PEOPLE_SCALE, TILL_CHAIR[2]]} /></group>
+        <group position={at} rotation-y={yaw}><group name="cashier-seat" position={[TILL_CHAIR[0], TILL_SEAT * PEOPLE_SCALE * HI_K, TILL_CHAIR[2]]} /></group>
       </Movable>
       <Movable id="till-stool-lo" label="收銀矮凳"><StaticBatch plain>
-        <group position={at} rotation-y={yaw}><group position={TILL_STOOL} rotation-y={TILL_STOOL_YAW} scale={PEOPLE_SCALE}><TillStoolModel which="Low" /></group></group>
+        <group position={at} rotation-y={yaw}><group position={TILL_STOOL} rotation-y={TILL_STOOL_YAW} scale={PEOPLE_SCALE * LO_K}><TillStoolModel which="Low" /></group></group>
       </StaticBatch>
         {/* (its seat's mark, as the chair's: the owner's, put at the till with a cashier on (item 1103, staff/Boss.tsx); facing as it does) */}
-        <group position={at} rotation-y={yaw}><group name="helper-seat" position={[TILL_STOOL[0], STOOL_SEAT * PEOPLE_SCALE, TILL_STOOL[2]]} rotation-y={TILL_STOOL_YAW} /></group>
+        <group position={at} rotation-y={yaw}><group name="helper-seat" position={[TILL_STOOL[0], STOOL_SEAT * PEOPLE_SCALE * LO_K, TILL_STOOL[2]]} rotation-y={TILL_STOOL_YAW} /></group>
       </Movable>
       <Movable id="till-counter" label="收銀櫃檯" blocks><StaticBatch plain>
       <group position={at} rotation-y={yaw}>

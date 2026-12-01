@@ -12,9 +12,9 @@ import { lampLit } from '@/shops/grill/decor/lampShades'
 const URL = import.meta.env.BASE_URL + 'models/tillcounter.glb'
 /** (item 1136) said once, a top the model wasn't built for */
 let warned = false
-// (item 1136, the owner's 「這還是橢圓沒改?」「應該要正圓」: built at the top it stands at (the bar's 0.47 + the till's rise 0.22, bar.ts); at
-// 0.86 it was drawn squashed to 0.802, its round window an ellipse)
-export const TILL_TOP = 0.69
+// (item 1136, the owner's 「這還是橢圓沒改?」「應該要正圓」: built at the top it stands at (the bar's 0.47 + the till's rise, bar.ts); at
+// 0.86 it was drawn squashed to 0.802, its round window an ellipse. Item 1131: 0.50, the rise 0.03 (0.69 it was, the rise 0.22))
+export const TILL_TOP = 0.50
 const UNINKED = /^(TillWindowPaper|TillWindowSleeve|TillBambooGlow|TillLattice|TillRope|TillSlat|TillBack|TillShoe)|Node\d/
 
 /** the bamboo's shades, culm to culm: a fresh green, a yellower one, a deeper one… (laid over the one skin) */
