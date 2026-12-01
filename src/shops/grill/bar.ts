@@ -434,10 +434,6 @@ export const gateCut = (g: { w: number; shift?: number }) => g.w - (g.shift ?? 0
  * base, a post through it; the case is 26 deep from the top's front edge, its back at -0.036): 3 cm behind them, the cove light's lip too
  */
 export const BAR_BASE_Z = [0.02, 0.28] as const
-/** (item 1131) how much bigger than true a place's own things are: the chopstick rest, the soy dish and the soy in it, as the chopsticks are
- * now in a hand and on the rest alike (the people's hands a little bigger than true: the sticks were 1.9 on the rest and 1.36 in the hand,
- * the rest and the dish 1.0, measured against the standing staff as 1.7 m) */
-export const WARE_K = 1.2
 /** where each place's soy dish stands (the world's; Roasting's BarTableware, as it may be moved in edit mode): the soy's poured there */
 export const SOY_DISH_AT = keep(import.meta.hot, 'SOY_DISH_AT', new Map<number, THREE.Vector3>())
 export function gateOf(c: Counter, g: Gate) {
@@ -497,11 +493,6 @@ export const WC_SLIDE = WC_W - 0.1
  * In the room's own frame: x from the door's wall back, z across the door from its middle.
  */
 export const WC_ROOM = { D: 0.9, E: 0.84, X0: 0.24 }
-/** (item 1131) how big the toilets are drawn to how they're made (blender/wc.py's toilet, made in metres and drawn in the bar's frame, twice
- * the people's: its seat 0.81 m up, its cistern 1.7 m): 0.55, its seat at the bar stools' height (0.45 m: guestbar/service's WC_SEAT_TOP,
- * those sat on it as on a stool), its cistern 0.95 m; scaled about its cistern's back on the far wall, what's sat on, on the walls by it
- * and the brush's way into it with it (dining/wc) */
-export const TOILET_K = 0.55
 /** how much further the toilets stand back from the corner than their doors need (item 425, measured: the women's end wall stood 2.14 cm out
  * past the shop's floor at the corner (its plaster at 1.6783 of the room-floor's x, the floor's edge at 1.6569), and the end of the shop's back
  * wall, inside it, at 1.6500: 2.6 cm takes its corner post (2 mm proud) 2.6 mm inside the floor's edge, its base flush with the shop's, its
@@ -920,10 +911,6 @@ export const drinkFor = (kind: string, id: number): DrinkId => {
 const wcOf = () => ({ passing: 0, inside: 0, open: false, room: freshRoom(), tap: false, basin: emptyBasin(), flushAt: -1e9, scrubAt: -1e9, otoAt: -1e9,
   knockAt: -1e9, rollAt: -1e9, washAt: -1e9, handAt: -1e9, dryAt: -1e9, towels: TOWEL_FULL, soap: SOAP_FULL, towelAt: -1e9, pumpAt: -1e9 })
 export const TOILETS = keep(import.meta.hot, 'TOILETS', { m: wcOf(), f: wcOf() })
-/** (item 1131) where a guest washing their hands at each washroom's washstand holds them, in the world (Restroom's WashstandLive keeps it,
- * their figure reaches to it, guestbar/labels): over its bowl's drain, a little over its inner lip, under the tap's mouth; none till the
- * stand's drawn */
-export const WASH_SPOT = keep(import.meta.hot, 'WASH_SPOT', { m: null as THREE.Vector3 | null, f: null as THREE.Vector3 | null })
 /** points off the taste of what each guest eats, for what they found in the toilet (Roasting reads it) */
 export const WC_GRUMBLE = keep(import.meta.hot, 'WC_GRUMBLE', new Map<number, number>())
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __toilets?: typeof TOILETS }).__toilets = TOILETS
@@ -975,9 +962,7 @@ export function kitchenGatesOf(cs: Counter[]) {
 }
 
 /** the till: how far past the first counter's middle it stands (it butts on to the counter's end), and its size */
-// (item 1131: `rise` 0.03, its top 0.50 (0.96 m against the people, a till's 0.9 to 1.0); 0.22 it was, at their chests (1.33 m): item 1085
-// lowered the bar and it wasn't lowered with it. blender/tillcounter.py's TOP and TillCounter's TILL_TOP with it; register's chairs follow)
-export const TILL = { along: 0.75, W: 1.2, D: 0.82, rise: 0.03,
+export const TILL = { along: 0.75, W: 1.2, D: 0.82, rise: 0.22,
   /** how far back from the first counter's line (toward the kitchen) its middle stands */
   lay: 0.3 }
 

@@ -578,14 +578,9 @@ def washstand():
     # numbers alone) the bowl's well (0.577) was over their hands and their hands in the cabinet; at 0.40, half a guest's height, as a
     # counter is a grown-up's, the well's floor is at 0.433 and the rim 0.538, their hands (the Wash pose a little higher, 0.51) in it)
     T = 0.40
-    # (item 1131: the bowl, its drain and its overflow 0.6 of what they were, about its foot's middle: 0.34 across and 0.138 tall they were in
-    # the room's frame, 0.65 by 0.27 m against the people (1.7 of a vessel bowl's 0.35 to 0.45 m across, 0.12 to 0.18 tall); 0.204 by
-    # 0.083 now, 0.39 by 0.16 m. The game's Restroom BASIN_K follows it (the water, the stopper, the ripples)
-    BOWL_K = 0.6
-    prof = [(r * BOWL_K, T + h * BOWL_K) for r, h in (
-            (0.0, 0.0), (0.06, 0.0), (0.066, 0.005), (0.068, 0.014), (0.064, 0.018), (0.088, 0.026),
-            (0.124, 0.05), (0.151, 0.083), (0.165, 0.112), (0.17, 0.129), (0.168, 0.136), (0.162, 0.138),
-            (0.157, 0.133), (0.151, 0.115), (0.135, 0.084), (0.11, 0.058), (0.076, 0.042), (0.036, 0.035), (0.0, 0.033))]
+    prof = [(0.0, T), (0.06, T), (0.066, T + 0.005), (0.068, T + 0.014), (0.064, T + 0.018), (0.088, T + 0.026),
+            (0.124, T + 0.05), (0.151, T + 0.083), (0.165, T + 0.112), (0.17, T + 0.129), (0.168, T + 0.136), (0.162, T + 0.138),
+            (0.157, T + 0.133), (0.151, T + 0.115), (0.135, T + 0.084), (0.11, T + 0.058), (0.076, T + 0.042), (0.036, T + 0.035), (0.0, T + 0.033)]
     # (32 round: seen from above, its rim is the round to keep (item 901 tried 24, and close to its rim showed corners); the overflow below
     # is laid on its facets, so the same)
     BOWL_SEGS = 32
@@ -698,7 +693,7 @@ def washstand():
         fin(rbox(f"WashPull{k}", (0.006, 0.055, 0.009), (x0 - 0.013, (y0 + y1) / 2, pz), 0.002, 1), f"WashPull{k}", M["shadow"], parts)
     # ---- the bowl, on the counter, and its brass drain
     flat_ends(fin(bowl, "WashBowl", M["bowl"], parts))
-    bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.027 * BOWL_K, depth=0.004 * BOWL_K, location=P(-0.21, T + 0.035 * BOWL_K, 0))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.027, depth=0.004, location=P(-0.21, T + 0.035, 0))
     # (the drain's, its holes', the tap's round parts' and the pump's neck's ends shaded flat (item 901): each a cylinder smooth all over, its
     # faces shaded as domes, 48 to 51 degrees off at their rims; the soap bottle's glass left as it is: glossy, and its top and foot hardly seen;
     # and the tap's body: its free end faces the one at the basin, and flat, the polished brass took the dark room behind them as one dull brown
@@ -706,18 +701,16 @@ def washstand():
     flat_ends(fin(active(), "WashDrain", M["brass"], parts))
     for k in range(6):
         a = k * math.pi / 3
-        bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.0035 * BOWL_K, depth=0.002 * BOWL_K,
-                                            location=P(-0.21 + 0.014 * BOWL_K * math.cos(a), T + 0.0372 * BOWL_K, 0.014 * BOWL_K * math.sin(a)))
+        bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.0035, depth=0.002, location=P(-0.21 + 0.014 * math.cos(a), T + 0.0372, 0.014 * math.sin(a)))
         flat_ends(fin(active(), f"WashDrainHole{k}", M["outlet"], parts))
     # ---- the overflow (the owner's, 2026-11-10: high water should run away somewhere): an oblong opening in the bowl's wall under the tap
     # (its far side, toward the wall), its middle 2.5 cm under the rim's inner lip, in a brass frame. Laid on the wall as it's turned (its
     # BOWL_SEGS flat faces: a point's radius there is its facet's, not the circle's): the frame's face 3.5 mm out from the clay and its foot 1 mm
     # into it, the dark opening a face 2 mm out inside it (never on the clay itself: two faces that close shimmer at a distance). The water
     # stands at the opening's lower edge (the game's WATER_TOP, 0.0672 over the drain's top)
-    # (item 1131: BOWL_K as big and as high; its frame's and opening's lifts off the clay as they were: they keep the faces apart)
-    OV_Y = T + 0.108 * BOWL_K
-    (oa, ob), (ia, ib) = (0.0125 * BOWL_K, 0.0068 * BOWL_K), (0.0095 * BOWL_K, 0.0042 * BOWL_K)  # (the frame's half width round the wall and half height up it; the opening's)
-    (ra, ya), (rb, yb) = (0.135 * BOWL_K, T + 0.084 * BOWL_K), (0.151 * BOWL_K, T + 0.115 * BOWL_K)  # (the stretch of the inner profile it's on)
+    OV_Y = T + 0.108
+    (oa, ob), (ia, ib) = (0.0125, 0.0068), (0.0095, 0.0042)  # (the frame's half width round the wall and half height up it; the opening's)
+    (ra, ya), (rb, yb) = (0.135, T + 0.084), (0.151, T + 0.115)  # (the stretch of the inner profile it's on)
     sl = math.hypot(rb - ra, yb - ya)
     tr, ty = (rb - ra) / sl, (yb - ya) / sl  # (up the wall)
     nr, ny = -ty, tr  # (out of it, into the bowl)
@@ -770,46 +763,40 @@ def washstand():
     bpy.context.collection.objects.link(o)
     fin(o, "WashOverflowHole", M["hole"], parts, smooth=False)
     # ---- the tap: its rose on the wall, its body out of it, the bonnet on top, the spout running on and turning down over the drain
-    # (item 1131: the tap 0.55 of what it was (TAP_K), every part of it, about where it comes out of the wall; its spout still reaching out
-    # over the bowl's middle and turned down there, its bend TAP_K as big: the spout 1.3 cm thick in the room's frame, 2.4 cm against the
-    # people (4.4 it was; a wall spout's 2 to 2.5), the cross handle 7.4 cm across (13.5). Its mouth 6.7 cm over the smaller bowl's rim
-    # (13 cm against the people), a guest's hands under it (item 1080's: 4.6 cm over the rim it was, 0.33 over the counter before that))
-    TAP_K = 0.55
-    HY = T + 0.20
+    # (item 1080: its spout's mouth 4.6 cm over the bowl's rim, a guest's hands in the stream under it, its handle under the mirror; 0.33 over
+    # the counter it was)
+    HY = T + 0.27
     # (the tap's round parts 16 round, its spout a tube 8 round and 3 steps to each bend (item 901: 20 to 24 round, the spout 12 round and 6
     # steps, 396 triangles for a pipe 2.3 cm thick))
-    K = TAP_K
-    bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.026 * K, depth=0.01 * K, location=P(-0.005 * K, HY, 0), rotation=(0, math.pi / 2, 0))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.026, depth=0.01, location=P(-0.005, HY, 0), rotation=(0, math.pi / 2, 0))
     flat_ends(fin(active(), "WashTapRose", M["brass"], parts))
-    bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.015 * K, depth=0.08 * K, location=P(-0.045 * K, HY, 0), rotation=(0, math.pi / 2, 0))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.015, depth=0.08, location=P(-0.045, HY, 0), rotation=(0, math.pi / 2, 0))
     fin(active(), "WashTapBody", M["brass"], parts)
-    bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.017 * K, depth=0.03 * K, location=P(-0.045 * K, HY + 0.022 * K, 0))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.017, depth=0.03, location=P(-0.045, HY + 0.022, 0))
     flat_ends(fin(active(), "WashTapBonnet", M["brass"], parts))
-    fin(tube("WashTapSpout", [(-0.08 * K, HY, 0.0), (-0.13, HY + 0.002 * K, 0.0), (-0.21 + 0.03 * K, HY - 0.012 * K, 0.0),
-                              (-0.21 + 0.006 * K, HY - 0.045 * K, 0.0), (-0.21, HY - 0.07 * K, 0.0)],
-             0.0115 * K, caps=True, res=1, ru=3), "WashTapSpout", M["brass"], parts)
-    bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.0135 * K, depth=0.016 * K, location=P(-0.21, HY - 0.076 * K, 0))
+    fin(tube("WashTapSpout", [(-0.08, HY, 0.0), (-0.13, HY + 0.002, 0.0), (-0.18, HY - 0.012, 0.0), (-0.204, HY - 0.045, 0.0), (-0.21, HY - 0.07, 0.0)],
+             0.0115, caps=True, res=1, ru=3), "WashTapSpout", M["brass"], parts)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.0135, depth=0.016, location=P(-0.21, HY - 0.076, 0))
     flat_ends(fin(active(), "WashTapMouth", M["brass"], parts))
-    bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.009 * K, depth=0.002 * K, location=P(-0.21, HY - 0.0845 * K, 0))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.009, depth=0.002, location=P(-0.21, HY - 0.0845, 0))
     flat_ends(fin(active(), "WashTapOutlet", M["outlet"], parts))
     # (the cross handle: four arms with a ball on each end, a cap in the middle, on a short spindle: its own node, turned about the spindle)
     handle = bpy.data.objects.new("WashTapHandle", None)
     bpy.context.collection.objects.link(handle)
-    handle.location = P(-0.045 * K, HY + 0.037 * K, 0)
+    handle.location = P(-0.045, HY + 0.037, 0)
     bpy.context.view_layer.update()
     hparts = []
-    bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.006 * K, depth=0.022 * K, location=P(-0.045 * K, HY + 0.046 * K, 0))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.006, depth=0.022, location=P(-0.045, HY + 0.046, 0))
     flat_ends(fin(active(), "WashHandleSpindle", M["brass"], hparts))
     for a in (0.0, math.pi / 2):
-        fin(rbox(f"WashHandleArm{int(a * 10)}", ((0.07 if a == 0 else 0.009) * K, 0.008 * K, (0.009 if a == 0 else 0.07) * K),
-                 (-0.045 * K, HY + 0.058 * K, 0), 0.003 * K, 2), f"WashHandleArm{int(a * 10)}", M["brass"], hparts)
+        fin(rbox(f"WashHandleArm{int(a * 10)}", (0.07 if a == 0 else 0.009, 0.008, 0.009 if a == 0 else 0.07), (-0.045, HY + 0.058, 0), 0.003, 2),
+            f"WashHandleArm{int(a * 10)}", M["brass"], hparts)
     for k in range(4):
         a = k * math.pi / 2
         # (an icosphere, 80 triangles: a uv sphere's 12 gathered at each pole shade in a dark spot, the owner's low-poly rule; 168 before)
-        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.008 * K,
-                                              location=P((-0.045 + 0.035 * math.cos(a)) * K, HY + 0.058 * K, 0.035 * K * math.sin(a)))
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.008, location=P(-0.045 + 0.035 * math.cos(a), HY + 0.058, 0.035 * math.sin(a)))
         fin(active(), f"WashHandleBall{k}", M["brass"], hparts)
-    bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.011 * K, depth=0.01 * K, location=P(-0.045 * K, HY + 0.064 * K, 0))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.011, depth=0.01, location=P(-0.045, HY + 0.064, 0))
     flat_ends(fin(active(), "WashHandleCap", M["brass"], hparts))
     bpy.context.view_layer.update()
     for o in hparts:
@@ -821,49 +808,37 @@ def washstand():
     # (item 199, the owner's 「庫存的東西沒對上」: celadon china before, how much soap was in it never seen. Now celadon-tinted glass (the game
     # draws it see-through), the soap in it a piece of its own, its origin at its foot for the game to stand it as high as there's soap left
     # (9/10 of the glass's inside, a millimetre in, from 4 mm over the foot up to under the shoulder), and the pump's dip tube down to the foot)
-    # (item 1131: the bottle and its pump 0.6 of what they were (SK), about its foot: 0.062 across and 0.13 tall in the room's frame, 12 by
-    # 25 cm against the people, now 7 by 15 as a pump bottle is; stood nearer the smaller bowl, more than 3 cm clear of it (0.215 out to
-    # the side it was))
-    SK = 0.6
-    sx, sz = -0.1, -0.14
-    fin(lathe_oval("WashSoapGlass", [(r * SK, T + h * SK) for r, h in ((0.0, 0.0), (0.026, 0.0), (0.03, 0.008), (0.031, 0.058), (0.027, 0.078),
-                                                                       (0.013, 0.09), (0.012, 0.098), (0.0, 0.098))], 1, 1, 16, sx, sz),
-        "WashSoapGlass", M["soapglass"], parts)
-    liq = lathe_oval("WashSoapLiquid", [(r * SK, h * SK) for r, h in ((0.0242, 0.0), (0.026, 0.004), (0.0269, 0.054), (0.0244, 0.068))], 1, 1, 12, 0.0, 0.0)
-    liq.location = P(sx, T + 0.004 * SK, sz)
+    sx, sz = -0.1, -0.215
+    fin(lathe_oval("WashSoapGlass", [(0.0, T), (0.026, T), (0.03, T + 0.008), (0.031, T + 0.058), (0.027, T + 0.078), (0.013, T + 0.09),
+                                     (0.012, T + 0.098), (0.0, T + 0.098)], 1, 1, 16, sx, sz), "WashSoapGlass", M["soapglass"], parts)
+    liq = lathe_oval("WashSoapLiquid", [(0.0242, 0.0), (0.026, 0.004), (0.0269, 0.054), (0.0244, 0.068)], 1, 1, 12, 0.0, 0.0)
+    liq.location = P(sx, T + 0.004, sz)
     flat_ends(fin(liq, "WashSoapLiquid", M["soap"], parts))
-    fin(tube("WashPumpTube", [(sx, T + 0.007 * SK, sz), (sx, T + 0.1 * SK, sz)], 0.0018 * SK, caps=True, res=1, ru=1), "WashPumpTube", M["tube"], parts)
-    bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.007 * SK, depth=0.02 * SK, location=P(sx, T + 0.106 * SK, sz))
+    fin(tube("WashPumpTube", [(sx, T + 0.007, sz), (sx, T + 0.1, sz)], 0.0018, caps=True, res=1, ru=1), "WashPumpTube", M["tube"], parts)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.007, depth=0.02, location=P(sx, T + 0.106, sz))
     flat_ends(fin(active(), "WashPumpNeck", M["brass"], parts))
-    fin(rbox("WashPumpHead", (0.024 * SK, 0.01 * SK, 0.016 * SK), (sx - 0.006 * SK, T + 0.12 * SK, sz), 0.003 * SK, 2), "WashPumpHead", M["brass"], parts)
-    fin(tube("WashPumpNozzle", [(sx - 0.014 * SK, T + 0.121 * SK, sz), (sx - 0.034 * SK, T + 0.118 * SK, sz)], 0.003 * SK, caps=True, res=1, ru=2),
-        "WashPumpNozzle", M["brass"], parts)
+    fin(rbox("WashPumpHead", (0.024, 0.01, 0.016), (sx - 0.006, T + 0.12, sz), 0.003, 2), "WashPumpHead", M["brass"], parts)
+    fin(tube("WashPumpNozzle", [(sx - 0.014, T + 0.121, sz), (sx - 0.034, T + 0.118, sz)], 0.003, caps=True, res=1, ru=2), "WashPumpNozzle", M["brass"], parts)
     # ---- the mirror over it all: round, a slim black-lacquered frame, a fine brass ring at the glass's edge
     # (item 1080: low enough that a guest sees the top of their head in it, as a child at a grown-up's mirror, its foot just over the tap's
     # handle; 0.66 over the counter it was. A little smaller (MR: 0.205 it was), and stood off the wall by MO on two pads, clear of the
     # washroom's waist rail (0.9 up, 2.7 cm out from the wall: wc.tsx's WcWall) that it's over now, the pads above and below it)
-    # (item 1131: 0.75 of what it was (MK), all of it but how far it stands off the wall: 0.34 across in the room's frame, 0.65 m against the
-    # people, its top 0.4 m over their heads; 0.255 now, 0.49 m, its middle at their eyes (1.54 m; 1.79 it was), its foot 3.5 cm clear over
-    # the smaller tap's handle)
-    MK = 0.75
-    MY, MR, MO = T + 0.40, 0.17 * MK, 0.03
+    MY, MR, MO = T + 0.53, 0.17, 0.03
     # (the frame and the glass 64 round: at 48 the frame's edge showed its corners close to; the ring between them 48 round and its tube four
     # (item 25): 64 by six it was 768 triangles, a ring 6 mm thick; at 48 it's 0.4 mm off the circle at most, between the two)
-    bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=MR, depth=0.022 * MK, location=P(-0.011 * MK - MO, MY, 0), rotation=(0, math.pi / 2, 0))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=MR, depth=0.022, location=P(-0.011 - MO, MY, 0), rotation=(0, math.pi / 2, 0))
     flat_ends(fin(active(), "WashMirrorFrame", M["frame"], parts))
-    bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=MR - 0.017 * MK, depth=0.004 * MK, location=P(-0.0235 * MK - MO, MY, 0), rotation=(0, math.pi / 2, 0))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=MR - 0.017, depth=0.004, location=P(-0.0235 - MO, MY, 0), rotation=(0, math.pi / 2, 0))
     flat_ends(fin(active(), "WashMirror", M["mirror"], parts))
-    bpy.ops.mesh.primitive_torus_add(major_radius=MR - 0.015 * MK, minor_radius=0.0032 * MK, major_segments=48, minor_segments=4,
-                                     location=P(-0.024 * MK - MO, MY, 0), rotation=(0, math.pi / 2, 0))
+    bpy.ops.mesh.primitive_torus_add(major_radius=MR - 0.015, minor_radius=0.0032, major_segments=48, minor_segments=4, location=P(-0.024 - MO, MY, 0), rotation=(0, math.pi / 2, 0))
     fin(active(), "WashMirrorRing", M["brass"], parts)
-    # (its two pads to the wall behind it, both under the room's waist rail (0.9 up, 0.035 tall, 2.7 cm out: WcWall's), which runs behind its
-    # top now, clear of it (at 0.11 over its middle the upper one went through it))
-    for k, dy in enumerate((0.05, -0.08)):
-        bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.035 * MK, depth=MO, location=P(-MO / 2, MY + dy, 0), rotation=(0, math.pi / 2, 0))
+    # (its two pads to the wall, one over the rail and one under it)
+    for k, dy in enumerate((0.11, -0.11)):
+        bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.035, depth=MO, location=P(-MO / 2, MY + dy, 0), rotation=(0, math.pi / 2, 0))
         flat_ends(fin(active(), f"WashMirrorPad{k}", M["frame"], parts))
     # (the marks the game reads: the spout's mouth, the drain)
     marks = []
-    for name, at in (("WashSpoutTip", (-0.21, HY - 0.086 * TAP_K, 0)), ("WashBowlFloor", (-0.21, T + 0.037 * BOWL_K, 0))):
+    for name, at in (("WashSpoutTip", (-0.21, HY - 0.086, 0)), ("WashBowlFloor", (-0.21, T + 0.037, 0))):
         e = bpy.data.objects.new(name, None)
         bpy.context.collection.objects.link(e)
         e.location = P(*at)

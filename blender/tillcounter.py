@@ -33,10 +33,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 # (bar.ts GRILL_BAR_TOP, TILL.rise; TillCounter.tsx's TILL_TOP): built at 0.86 it was drawn squashed to 0.802 (TillCounter's [1, k, 1]), its
 # round window an ellipse 0.39 across and 0.31 tall, its rails' bamboo flattened. What has a height of its own (the marble's thickness, the
 # kick, the rails, the high shelf, the partition) kept as it was seen (KV of what it was made at); the window a circle (WR))
-# (item 1131: its top brought down to a till's height against the people: the bar's 0.47 and the till's rise 0.03 now (bar.ts TILL.rise
-# 0.22 it was, item 1085 lowered the bar and it wasn't lowered with it): 0.50, some 0.96 m (1.33 it stood, at the people's chests); what has
-# a height of its own kept as seen (KV), the round window a circle the body has room for (WR))
-W, D, TOP = 1.2, 0.82, 0.50
+W, D, TOP = 1.2, 0.82, 0.69
 KV = 0.802
 
 
@@ -335,9 +332,8 @@ def holed_end(name, x0, x1, y0, y1, z0, z1, cy, cz, r, segs=24):
     return o
 
 
-# (the window's radius: a circle of the ellipse's area (0.392 x 0.314 as drawn), 0.35 across it was; item 1131: 0.30, its ring 2 cm clear
-# of the body's top and the counter's top over it (the body 0.46 tall now, 0.65 it was); its ring, sleeve, paper and lattice from it)
-WR = 0.15
+# (the window's radius: a circle of the ellipse's area (0.392 x 0.314 as drawn), 0.35 across; its ring, sleeve, paper and lattice from it)
+WR = 0.175
 for sx in (-1, 1):
     if sx == 1:
         # (the round window: a hole through the end, its ring and lattice and lit paper set in it)
@@ -509,15 +505,13 @@ while True:
     z = FACE_Z - GAP_BACK - r - float(brng.uniform(0, 0.006))
     first = float(brng.uniform(0.06, 0.2))
     step = float(brng.uniform(0.16, 0.24))
-    # (item 1136: each culm drawn as it was made at 0.86 (the same draws, so the same culms) and set at KC of its height, as it was seen:
-    # its nodes, its length, its lean and its swell's wave; its round still round. Item 1131: KC the body's room for them over what they were
-    # made in, KV while the top stood at 0.69; 0.55 with it at 0.50, their nodes closer)
+    # (item 1136: each culm drawn as it was made at 0.86 (the same draws, so the same culms) and set at KV of its height, as it was seen:
+    # its nodes, its length, its lean and its swell's wave; its round still round)
     BH0 = 0.86 - 0.1
-    KC = (TOP - 0.1 * KV) / BH0
-    nodes_at = [(0.06 + first + n * step) * KC for n in range(6) if 0.06 + first + n * step < 0.06 + BH0 - 0.04]
-    o = culm(f"TillBamboo{k}", cx, r, KICK_H, (BH0 - float(brng.uniform(0, 0.012))) * KC, z,
-             float(brng.normal(0, 0.012)) / KC, float(brng.uniform(-0.006, 0.006)), float(brng.uniform(0, 1.0)), nodes_at,
-             (float(brng.uniform(0.04, 0.11)), float(brng.uniform(0.25, 0.6)) * KC, float(brng.uniform(0, 6.28))), int(brng.integers(0, 5)))
+    nodes_at = [(0.06 + first + n * step) * KV for n in range(6) if 0.06 + first + n * step < 0.06 + BH0 - 0.04]
+    o = culm(f"TillBamboo{k}", cx, r, KICK_H, (BH0 - float(brng.uniform(0, 0.012))) * KV, z,
+             float(brng.normal(0, 0.012)) / KV, float(brng.uniform(-0.006, 0.006)), float(brng.uniform(0, 1.0)), nodes_at,
+             (float(brng.uniform(0.04, 0.11)), float(brng.uniform(0.25, 0.6)) * KV, float(brng.uniform(0, 6.28))), int(brng.integers(0, 5)))
     bd += o
     culms.append((cx, r, z))
     x += 2 * r + float(brng.uniform(0.005, 0.018))

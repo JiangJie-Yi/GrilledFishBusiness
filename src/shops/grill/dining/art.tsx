@@ -738,10 +738,7 @@ export const SCROLLS: ArtKey[] = ['calligraphy', 'kabuki', 'plum', 'bijin']
 
 /** a print behind glass in a thin frame of black lacquer (和額: item 1137; it had a Western gallery's look, a gilt lip on a bright cream mat) */
 export function Framed({ art }: { art: ArtKey }) {
-  // (item 1131: 0.65 of what they were, our own size: some 0.6 m across against the people, as a framed print in a shop is; they were 0.94,
-  // 1.4 to 2 of it; their depths as they were)
-  const FRAME_K = 0.65
-  const W = 0.5 * FRAME_K, H = 0.36 * FRAME_K, M = 0.045 * FRAME_K, F = 0.032 * FRAME_K
+  const W = 0.5, H = 0.36, M = 0.045, F = 0.032
   const OW = W + 2 * M, OH = H + 2 * M
   return (
     <group>

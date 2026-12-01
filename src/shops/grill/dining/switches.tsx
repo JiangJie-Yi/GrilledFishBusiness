@@ -24,12 +24,7 @@ const SWITCH_SLIM_URL = import.meta.env.BASE_URL + 'models/lightswitch-slim.glb'
 // (and 0.5 further along the wall, toward the round window (item 298, the owner's, 2026-11-17: 「店內電燈與門口燈籠 都X:-0.5 然後 Reset」: the
 // panel's X runs along the wall the other way, its parent's z))
 export const GENKAN_SWITCH = 1.36
-/** (item 1131, the owner's 「物件的比例都有對照清楚了嗎?」: the same kind the same size, as big as it is) how big the plates are drawn: each as
- * high as a JIS wide plate, 12 cm (in the people's measure, 1.70 m = 1.766 in the world). Modelled 14 and 12 cm high, ROOM_K and the room's
- * 2 made them 21 and 18 in the world (1.75 and 1.5 times), the single room switch's bigger than the toilets' double one */
-export const SWITCH_SIZE = 0.594, DOUBLE_SIZE = 0.693
-/** the door lanterns' switch along from the room's: a plate's width (9 cm as modelled) and 2 cm */
-export const SWITCH_STEP = 0.09 * SWITCH_SIZE + 0.02
+export const SWITCH_STEP = 0.11
 /** how far out from the wall the post between the toilets' doors stands (its face): the toilets' switch plate on it */
 export const WC_POST_FACE = 0.06
 /** each switch's name, and what pressing it does */

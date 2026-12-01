@@ -42,9 +42,7 @@ KICK = 0.1               # the black kick under the cabinet, set back
 # (the warmer cut to half its length, its left end kept, the rice-ball counter pushed up against its right end (the owner's, 2026-11-11: 併桌);
 # its well in its middle (kept where it stood, it came 2 cm from the counter's end: the owner's, moved off its place)
 WARMER_L, PREP_L = 1.4, 3.0
-# (item 1131: the well as wide as the miso pot that stands in it (0.33 across now, Decor's MISO_SCALE), a ring of it showing round its foot;
-# 0.8 across it was, for a pot twice the size)
-WELL_X, WELL_R = 0.0, 0.19
+WELL_X, WELL_R = 0.0, 0.4
 # (one counter, the two of them joined (the owner's, 2026-11-11: they're one): its body all in warmer.glb, from the warmer's left end to the
 # rice-ball counter's right, one top across both; the rice-ball counter's origin PREP_DX along it from the warmer's (Decor's PREP_AT), its
 # model only what stands on it)
@@ -771,20 +769,22 @@ def rice_ball(name, x, y0, z, r, t):
 
 # (the hinoki board, its edges eased; two rice balls on it, shaped, and the third cook's one in the making between them is the game's)
 # (item 1132, the owner's 「這一區感覺有點隨便，正統餐廳會長這樣嗎?」: forward at the counter's front, 10 cm in from its edge, where the cook's
-# hands are (they shaped in front of it before), its mise en place in a row behind it; item 1131: the rice balls 9 cm across as a hand
-# shapes them (13 they were on the board, 11 on the tray), one size on both)
-BZ0, BZ1 = 0.04, 0.40
-BZ = (BZ0 + BZ1) / 2
-ONI_R, ONI_T = 0.052, 0.042
+# hands are (they shaped in front of it before), its mise en place in a row behind it. Item 1142, the owner's 「只要是昨天晚上你改的都條回
+#來，都改得太小了!」: the board 42 cm deep and the rice balls their sizes again, as they were before items 1131 and 1132 (1132 had made the
+# board 36 deep and the rice balls 9 cm across, both kinds))
+BZ0, BZ1 = -0.02, 0.40
+BZ = 0.22   # (the line the cook works along, the rice balls and the grater on it: Decor's PREP_BOARD_Z, PREP_GRATER_Z)
+ONI_R, ONI_T = 0.072, 0.056
+DONE_R, DONE_T = 0.06, 0.046
 made(boxed("board", BOARD_X - 0.21, BOARD_X + 0.21, H, H + 0.035, BZ0, BZ1, parts, AM, bev=0.006, segs=2), "hinoki")
-for i, dx in enumerate((-0.08, 0.08)):
+for i, dx in enumerate((-0.12, 0.12)):
     set_.extend(rice_ball(f"onigiri{i}", BOARD_X + dx, H + 0.035, BZ, ONI_R, ONI_T))
 # (the row behind the board: the salt, the sesame and the three fillings, all at FZ; the back row behind them at the shelf's foot)
 FZ = -0.1
 
 # (the bowl of hand water (手水): a lacquered bowl on a foot ring, red without and black within, the water a little under its rim)
-# (item 1131: 19 cm across as a tesu bowl is (25 it was, wider than a soup bowl), its height with it (WK); beside the board's back half)
-WX, WZ, WK = BOARD_X - 0.34, 0.16, 0.75
+# (beside the board's back half; item 1142: 25 cm across again (WK 1), item 1131 had made it 19)
+WX, WZ, WK = BOARD_X - 0.34, 0.15, 1.0
 made(facing(turned("bowl", WX, H, WZ, [(r_ * WK, y_ * WK) for r_, y_ in [(0.068, 0.0), (0.072, 0.012), (0.076, 0.016), (0.096, 0.034),
                                         (0.116, 0.066), (0.125, 0.092), (0.123, 0.0985), (0.119, 0.0992), (0.117, 0.097)]], parts, AM, segs=20,
                    cap=False), True), "lacq")
@@ -881,10 +881,10 @@ def sasa(name, lx, y, lz, ang, L_=0.24, W_=0.07):
     return made(o, "sasa")
 
 
-# (one under each rice ball, 13 cm apart (item 1132: the rice balls smaller))
-ONI_Z = [TZ0 + 0.12 + k * 0.13 for k in range(3)]
+# (one under each rice ball, 15 cm apart (item 1142: as before item 1132, the rice balls their size again))
+ONI_Z = [TZ0 + 0.09 + k * 0.15 for k in range(3)]
 for k in range(3):
-    sasa(f"sasa{k}", (TX0 + TX1) / 2, H + 0.0095 + 0.0006 * k, ONI_Z[k], (k - 1) * 0.15, L_=0.15)
+    sasa(f"sasa{k}", (TX0 + TX1) / 2, H + 0.0095 + 0.0006 * k, ONI_Z[k], (k - 1) * 0.15, L_=0.17)
 
 done_ = []
 
@@ -892,7 +892,7 @@ done_ = []
 def onigiri_at(name, x, y0, z):
     """a finished rice ball on the tray: its own node (the game shows as many as the tray holds, game/rice's TRAY_MAX: item 129), its rice
     and its nori one mesh"""
-    o, nori = rice_ball(name, x, y0, z, ONI_R, ONI_T)
+    o, nori = rice_ball(name, x, y0, z, DONE_R, DONE_T)
     done_.append(join([o, nori], name))
 
 

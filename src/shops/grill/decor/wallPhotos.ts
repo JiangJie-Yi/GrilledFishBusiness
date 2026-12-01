@@ -299,9 +299,7 @@ export type Hold = 'tape' | 'tape1'
 // (`wall`, item 1112: its place along the wall is the wall's own, not drawn in toward the door with the rest (the cork board, under the
 // shrine's shelf): dining/wallSigns' alongOf)
 export type WallPiece = { id: string; label: string; back: number; up: number; t: number; tilt: number; layer: number
-  rect: Rect; edge: Rect; hold?: Hold; tape?: number; lean?: boolean; round?: boolean; wall?: boolean
-  /** (item 1131) how big it's drawn against its picture's size: a few of ours were near twice true */
-  k?: number }
+  rect: Rect; edge: Rect; hold?: Hold; tape?: number; lean?: boolean; round?: boolean; wall?: boolean }
 /** the display ledge (item 409): a slim shelf of the frames' dark wood, `deep` out from the wall, `thick`, its lip along its front `lip`
  * thick and `lipUp` over its top; from `back0` to `back1` back, its top `up` */
 // (item 792, the owner's 「薄一點」: its front 3 cm tall (the shelf 18 mm, the lip 12 mm over it) read as a heavy dark beam under the boards;
@@ -324,8 +322,7 @@ export const WALL_PIECES: WallPiece[] = [
   { id: 'sign-card3', label: '黑卡金字（健與結衣）', back: 0.4, up: 1.645, t: 0.002, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[2], edge: WALL_SIGNS.black },
   { id: 'sign-card4', label: '拍立得（林小雨）', back: 0.4, up: 1.435, t: 0.002, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[3], edge: WALL_SIGNS.card },
   { id: 'sign-card5', label: '木牌（阿翔）', back: 0.4, up: 1.24, t: 0.008, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[4], edge: WALL_SIGNS.hinoki },
-  // (item 1131: 0.65, as a little shikishi (寸松庵) is, 12 by 14 cm against the people; it was 1.6 of it)
-  { id: 'sign-card6', label: '金箔小色紙（美咲）', back: 0.599, up: 0, t: 0.003, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[5], edge: WALL_SIGNS.gold, lean: true, k: 0.65 },
+  { id: 'sign-card6', label: '金箔小色紙（美咲）', back: 0.599, up: 0, t: 0.003, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[5], edge: WALL_SIGNS.gold, lean: true },
   { id: 'sign-card7', label: '短冊（青嵐）', back: 1.2, up: 0, t: 0.002, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[6], edge: WALL_SIGNS.gold, lean: true },
 ]
 /**
@@ -344,9 +341,8 @@ export const SIGNS_REACH = Math.max(WALL_LEDGE.back1, ...WALL_PIECES.filter((p) 
  * lantern lit), the guests' notes (thanks with the fish drawn properly, the boss is handsome, a birthday with its cake, a child's crayon
  * drawing of the boss with a fish, a note in English, the saba circled on a till slip) and a stamp card */
 export const CORK_NOTES = [
-  // (item 1131: the sticky notes 0.55 of their picture, 7.5 cm square as they are, with their pins; they were near twice that)
-  { id: 'cork-thanks', label: '便利貼（黃）', dz: -0.085, dy: 0.032, rot: -0.05, pins: [[-0.039, 0.035, 0]], curl: true, size: 0.55 },
-  { id: 'cork-boss', label: '便利貼（粉紅）', dz: -0.095, dy: -0.075, rot: 0.05, pins: [[0.035, 0.031, 1]], size: 0.55 },
+  { id: 'cork-thanks', label: '便利貼（黃）', dz: -0.085, dy: 0.032, rot: -0.05, pins: [[-0.039, 0.035, 0]], curl: true },
+  { id: 'cork-boss', label: '便利貼（粉紅）', dz: -0.095, dy: -0.075, rot: 0.05, pins: [[0.035, 0.031, 1]] },
   { id: 'cork-fish', label: '烤魚的照片', dz: 0.05, dy: 0.028, rot: -0.035, pins: [[0, 0.05, 2]] },
   { id: 'cork-toast', label: '合照（乾杯）', dz: -0.215, dy: 0.083, rot: -0.04, pins: [[0, 0.044, 3]] },
   { id: 'cork-night', label: '店面夜景的照片', dz: 0.212, dy: 0.088, rot: 0.03, pins: [[-0.054, 0.04, 2], [0.054, 0.04, 0]] },

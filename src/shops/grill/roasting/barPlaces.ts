@@ -1,6 +1,5 @@
 import * as THREE from 'three'
 import { PLATE_SPREAD, plateSide, plateSpot, type PlateKind } from '@/game/service/plateSize'
-import { plateFoodK } from '@/game/service/plateFood'
 import { readyAlong, ALONG, platingOf, GRILL_BAR_TOP, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, LAY, toGrillScene, CUBBY, CUBBY2, COOK_NOTCH, seatTurn } from '@/shops/grill/bar'
 import { UP_AXIS } from './hearth'
 
@@ -16,34 +15,6 @@ const BAR_TOP_SCENE = BAR_TOP * GRILL_SCALE + GRILL_OFFSET.y
 /** how big food is on a plate, next to the fire's: a whole fish no longer than the plate is wide (the owner's: at the fire's size, laid
  * across the plating place, a fish's tail hung off the table's edge, three mushrooms ran off the plate onto the wood) */
 export const BAR_FOOD_SCALE = 0.3 * GRILL_SCALE
-/** (item 1131) each kind's own size on its plate, over BAR_FOOD_SCALE: the models weren't made in proportion to each other (a row of shiitake
- * came out 3.5 times a real one's, a hokke 0.94), so each is brought to its own real size by the seat's measure (game/service/plateFood).
- * Worked out once a kind, the first time one of it's plated, from its food's own length as the model has it (its meshes in its own frame, by
- * the size it was authored at, in the frame it's drawn in): not each piece's, so each keeps the little size of its own it was given */
-const PLATE_K = new Map<string, number>()
-const PK_INV = new THREE.Matrix4(), PK_M = new THREE.Matrix4(), PK_BOX = new THREE.Box3(), PK_B = new THREE.Box3()
-const PK_SIZE = new THREE.Vector3(), PK_WS = new THREE.Vector3()
-export function plateKOf(p: { id: string; node: THREE.Object3D; food: THREE.Mesh[] }) {
-  const was = PLATE_K.get(p.id)
-  if (was !== undefined) return was
-  const parent = p.node.parent
-  if (!p.food.length || !parent) return 1
-  p.node.updateWorldMatrix(true, true)
-  PK_INV.copy(p.node.matrixWorld).invert()
-  PK_BOX.makeEmpty()
-  for (const m of p.food) {
-    if (!m.geometry.boundingBox) m.geometry.computeBoundingBox()
-    PK_BOX.union(PK_B.copy(m.geometry.boundingBox!).applyMatrix4(PK_M.multiplyMatrices(PK_INV, m.matrixWorld)))
-  }
-  if (PK_BOX.isEmpty()) return 1
-  PK_BOX.getSize(PK_SIZE)
-  // (as authored, not as this piece was varied: Dish keeps it on every piece of the kind)
-  const a = (p.node.userData.authoredScale ?? p.node.userData.home?.s ?? { x: 1, y: 1, z: 1 }) as { x: number; y: number; z: number }
-  const own = Math.max(Math.abs(PK_SIZE.x * a.x), Math.abs(PK_SIZE.y * a.y), Math.abs(PK_SIZE.z * a.z))
-  const k = plateFoodK(p.id, own * parent.getWorldScale(PK_WS).x * BAR_FOOD_SCALE)
-  PLATE_K.set(p.id, k)
-  return k
-}
 /** how much smaller what's grilled lies in a takeaway's box than on a plate (item 331: a whole saury fits its main cell's length) */
 export const TAKEOUT_FOOD = 0.8
 /** the chef's plating place (bar.ts's platingOf), on the cook table right beside him: what's grilled is plated there, ready (ORDER_READY), and

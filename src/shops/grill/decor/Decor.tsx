@@ -29,7 +29,7 @@ import { Movable } from '@/shops/grill/editor/Movable'
 import { Fryer, GasStove } from '@/shops/grill/kitchen/Stove'
 import { COOK_S, RICE_FULL, riceGoes, setOn } from '@/game/kitchen/rice'
 import { HEAT_S, heatNow, nextHeat, setSoup, soupGoes, SOUP_BOWLS } from '@/game/kitchen/soup'
-import { LOW_RACK_SCALE, LowPlateRack, PlateRack, RACK_SCALE } from '@/shops/grill/kitchen/PlateRack'
+import { LowPlateRack, PlateRack } from '@/shops/grill/kitchen/PlateRack'
 import { SINK_SETS, STEP_STOOL_AT, SinkModel, SinkPart, StepStoolModel } from '@/shops/grill/kitchen/Sink'
 import { CharcoalSack, ProduceSacks, VegBasket, type VegNode } from '@/shops/grill/kitchen/KitchenStores'
 import { coolerDoorSound, lightSwitchSound } from '@/shops/grill/sounds/restroomSound'
@@ -53,7 +53,7 @@ export const DECOR = {
   crate: { at: [0.62, -2.0], r: 0.38 },
   // (lying at the table's back, left of the knives: the front middle is the notch cut in under the hearth, its right the tasting bowl)
   fan: { at: [-1.79, -0.68], r: 0.3 },
-  // (drawn its own size (item 1131; 1.8 times it was), at the table's back, left of the middle, well in from the bar's lip (its corner, where it stood, had it
+  // (drawn 1.8 times its own size, at the table's back, left of the middle, well in from the bar's lip (its corner, where it stood, had it
   // into the lip), clear of the hearth's frame and the crate; what's drawn is this and the edit's own offset for it (edit.ts BASES))
   // (moved 0.45 to the left along the table, as the owner drew: out of the hearth's corner)
   lantern: { at: [-1.612, -0.937], r: 0.34 },
@@ -337,9 +337,7 @@ const GLOW = canvas(128, 128, (g) => {
  * brightens and dims a little as it flickers, a warm halo hangs round it, and (on a strong GPU) it throws a little
  * flickering light on what's near. A click puts it out or lights it again; it isn't moved by hand (only in edit mode).
  */
-// (item 1131, the owner's 「物件的比例都有對照清楚了嗎?確定有的不會太大或太小?」: drawn 1.8 times its own size it stood 1.11 tall on the
-// table, two thirds of the staff's height (1.77); a floor andon's own size now, 0.62)
-const LANTERN_SCALE = 1.0
+const LANTERN_SCALE = 1.8
 const ANDON_URL = import.meta.env.BASE_URL + 'models/andon.glb'
 /** the kumiko's tint lit (its own pale wood, warm against the glowing paper) and out (the frame's dark brown) */
 const KUMIKO_LIT = new THREE.Color('#ffffff')
@@ -738,8 +736,10 @@ function FridgeAt() {
   return <Movable id="freezer" label="冷藏櫃" baseScale={1.6} ground={floor}><group name="look-freezer" position={[p.x, floor, p.z]} rotation-y={Math.atan2(-LAY.x, -LAY.z)}><IngredientFridge /></group></Movable>
 }
 // (two low racks side by side where the one tall cabinet stood, each half its width: their middles this far either side of where its was)
-// (both a size up (RACK_SCALE, kitchen/PlateRack: item 93, the owner's): their middles as much further apart, the gap between them as it
-// was; the pair moved along away from the ingredients' fridge by the second's growth toward it, clear of it as they were)
+// (both a size up, 1.12 -> 1.22, taller and wider (item 93, the owner's, 2026-11-14: "the dish racks a little taller, a little bigger"): their
+// middles as much further apart, the gap between them as it was; the pair moved along away from the ingredients' fridge by the second's
+// growth toward it, clear of it as they were)
+const RACK_SCALE = 1.22
 const RACK_AT = { along: 1.12 - 0.11, lay: 5.05, apart: 0.62 * RACK_SCALE / 1.12 }
 // (its size is taken about its middle: grown, its foot went 8 cm down into the floor; set back up on it, its foot where it was, measured)
 const RACK_RISE = 0.078
@@ -758,7 +758,7 @@ function RackAt() {
       <Movable id="platerack2" label="碗盤架 2" baseScale={RACK_SCALE} ground={floor}><group position={[q.x, floor + RACK_RISE, q.z]} rotation-y={Math.atan2(-LAY.x, -LAY.z)}><PlateRack part={1} /></group></Movable>
       {/* (the low rack by the cook table: against the table's end beside the third cook's bay, toward the plating place, its front out to the
           kitchen's floor (the owner's, 2026-11-11)) */}
-      <Movable id="lowrack" label="矮碗盤架" baseScale={LOW_RACK_SCALE} ground={floor}><group position={[lo.x, floor, lo.z]} rotation-y={Math.atan2(ALONG.x, ALONG.z)}><LowPlateRack /></group></Movable>
+      <Movable id="lowrack" label="矮碗盤架" baseScale={1.12} ground={floor}><group position={[lo.x, floor, lo.z]} rotation-y={Math.atan2(ALONG.x, ALONG.z)}><LowPlateRack /></group></Movable>
     </>
   )
 }
@@ -838,9 +838,7 @@ const KNIVES_URL = import.meta.env.BASE_URL + 'models/knives.glb'
 /** the knife board (blender/knives.py) on the hearth frame's right-hand face: how far along that face is, where along the side its middle is,
  * how high it's hung, and its size (the model's real size, drawn up a little to the hearth's) */
 /** the rack's middle, how high (its handles just under the top's edge over the notch), and how big it's drawn */
-// (item 1131: drawn 1.3 times the model's real size it was, the board 0.57 wide and the knives a third as long again as a cook's; its real
-// size now, its top where it was (y raised as much as the top came down))
-const KNIFE_BOARD = { y: -0.417, scale: 1.0 }
+const KNIFE_BOARD = { y: -0.51, scale: 1.3 }
 /** what's metal on it: the blades' steel, the gyuto's nickel spacer, the brass screws (real metal, the studio in them, so the steel gleams) */
 const KNIFE_METAL = /Steel|Silver|Screw/
 function KnifeSet() {
@@ -907,9 +905,7 @@ useGLTF.preload(MISOPOT_URL)
 // (in the warming counter's one well (WARMER: its WELL_X, -0.4 along it), the counter moved up between the cook table and the till)
 // (in the middle of the warmer cut to half, its well there (2026-11-11)); the counters moved up against the bar's back (WARMER_AT)
 const MISO_AT = { along: 4.28, lay: -0.5 - 0.937 }
-// (item 1131, the owner's 「物件的比例都有對照清楚了嗎?確定有的不會太大或太小?」: 0.665 across and 0.42 tall it was drawn, twice a kitchen's
-// 30 cm pot beside the staff (1.77 tall); 0.33 across now, 0.21 tall)
-const MISO_SCALE = 0.52
+const MISO_SCALE = 1.05
 const MISO_TOP = COUNTER_TOP
 /** the soup's surface in the miso pot's model, brim-full, and the lowest it's drawn (blender/misopot.py's SOUP; its inside straight to 0.03) */
 const SOUP_TOP = 0.31, SOUP_LOW = 0.05
@@ -1032,8 +1028,7 @@ useGLTF.preload(DENKI_URL)
 // (moved left up to the miso pot, 5 cm clear of it (item 461, the owner's 「電鍋往左移，右邊加一個瓦斯爐灶」): its right freed for its rice
 // bowl's place and the gas stove (Stove.tsx); its paddle's holder behind it then (item 618: clipped to its front right now, part of it))
 const DENKI_AT = { along: 4.3, lay: 1.742 - 1.1 - 0.937 - 0.43 }
-// (item 1131: 0.66 across it was, 1.4 times a shop's big cooker beside the staff; 0.48 now, a 2-sho cooker's size)
-const DENKI_SCALE = 1.05
+const DENKI_SCALE = 1.45
 const DENKI_TOP = COUNTER_TOP
 const LAMP_OFF = new THREE.Color('#3a1a14'), LAMP_COOK = new THREE.Color('#ff3a20'), LAMP_WARM = new THREE.Color('#ffb030')
 /** cooked rice from above: grains packed, each a little oval catching the light, a soft shadow between them; and lit a little from within,
@@ -1079,14 +1074,9 @@ function DenkiNabe() {
       const src = m.material as THREE.MeshStandardMaterial
       let t = made.get(src)
       if (!t) {
-        // (the stainless rim and lid real metal, the studio in it, and its body a brushed stainless (item 1137: a pastel green toon it was);
-        // the lamp lit by the game; the rest in the room's toon light)
+        // (the stainless rim and lid real metal, the studio in it; the lamp lit by the game; the rest in the room's toon light)
         if (src.name === 'DenkiLamp') t = lamp
-        else if (src.name === 'DenkiSteel' || src.name === 'DenkiPot' || src.name === 'DenkiBody') {
-          const g = new THREE.MeshStandardMaterial({ color: src.color.clone(), metalness: 0.85, roughness: src.name === 'DenkiBody' ? 0.38 : 0.28, envMapIntensity: 0.9 })
-          reflectStudio(g)
-          t = g
-        }
+        else if (src.name === 'DenkiSteel' || src.name === 'DenkiPot') { const g = new THREE.MeshStandardMaterial({ color: src.color.clone(), metalness: 0.85, roughness: 0.28, envMapIntensity: 0.9 }); reflectStudio(g); t = g }
         else t = new THREE.MeshToonMaterial({ color: src.color.clone(), map: src.map ?? null })
         made.set(src, t)
       }

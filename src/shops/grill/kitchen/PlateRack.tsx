@@ -6,8 +6,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
-import { GRILL_SCALE, LOW_RACK, PLATE_COUNT, PLATE_RACK, WARE, tipOver } from '@/shops/grill/bar'
-import { PLATE_DIMS } from '@/game/service/plateSize'
+import { LOW_RACK, PLATE_COUNT, PLATE_RACK, WARE, tipOver } from '@/shops/grill/bar'
 import { PER_CABINET } from '@/game/service/tableware'
 import { getEdit } from '@/shops/grill/edit'
 import { coolerDoorSound } from '@/shops/grill/sounds/restroomSound'
@@ -108,14 +107,7 @@ function CabinetFront({ cab, part }: { cab: ReturnType<typeof useCabinet>; part:
   )
 }
 useGLTF.preload(CABINET_URL)
-/** the dish racks' size in the kitchen (Decor's baseScale for them): both a size up, 1.12 -> 1.22, taller and wider (item 93, the owner's,
- * 2026-11-14: "the dish racks a little taller, a little bigger"); and the low rack's (the owner's, 2026-11-11) */
-export const RACK_SCALE = 1.22, LOW_RACK_SCALE = 1.12
-/** a plate's radius on a rack drawn `scale` times its size: the shop's round plate as it's served (PLATE_DIMS.round, the bar's units,
- * GRILL_SCALE of them in the world), the same plate wherever it is (item 1131: the racks' plates went up with the racks, 0.17 of the rack's
- * own: 0.40 m across on the dish racks and 0.36 on the low one against the people, where a served one is 0.25) */
-const rackPlateR = (scale: number) => (PLATE_DIMS.round.w * GRILL_SCALE) / 2 / scale
-const PLATE_R = rackPlateR(RACK_SCALE), LOW_PLATE_R = rackPlateR(LOW_RACK_SCALE)
+const PLATE_R = 0.17
 const SHELVES = [0.1, 0.5]
 const WOOD = '#a9774a'
 const WOOD_DARK = '#7d5430'
@@ -131,15 +123,14 @@ function plateProfile(R: number): [number, number][] {
 // (twelve round (sixteen before: the owner's, 2026-11-12, the triangle count rose; 216 faces each): fifty of them stand in the racks, each inked, seen from across the kitchen, stood on edge or stacked; 288 faces each,
 // 680 before (the owner's: the racks drew 68,000 between them))
 const GEO = wareGeometry(plateProfile(PLATE_R), PLATE_R, 12)
-const LOW_GEO = wareGeometry(plateProfile(LOW_PLATE_R), LOW_PLATE_R, 12)
 /** a plate's place; `pile`: which pile it's in, if it's in one (its plates drawn as the bottom one, the top one and the rims between: thinPiles) */
 type Spot = { m: THREE.Matrix4; design: number; pile?: number }
 /** a pile's middle (the owner's, 2026-11-12: most plates in a pile can't be seen, only the stack of their rims: one column each): where it stands,
  * how tall, how many plates' rims it shows */
-type Column = { x: number; y: number; z: number; h: number; n: number; r: number }
+type Column = { x: number; y: number; z: number; h: number; n: number }
 /** what's drawn of the plates shown, by design: whole, every plate not in a pile and each pile's bottom and top one; and one striped column
  * for all the plates between them */
-function thinPiles(shown: Spot[], R = PLATE_R) {
+function thinPiles(shown: Spot[]) {
   const whole: Matrix4List[] = Array.from({ length: DESIGN_COUNT }, () => [])
   const cols: Column[] = []
   const piles = new Map<number, Spot[]>()
@@ -152,8 +143,8 @@ function thinPiles(shown: Spot[], R = PLATE_R) {
     if (l.length < 3) continue
     const at = (sp: Spot) => new THREE.Vector3().setFromMatrixPosition(sp.m)
     const a = at(l[0]), b = at(l[l.length - 1])
-    const y0 = a.y + 0.17 * R, y1 = b.y + 0.135 * R
-    if (y1 > y0 + 0.002) cols.push({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, y: y0, h: y1 - y0, n: Math.max(1, l.length - 2), r: R })
+    const y0 = a.y + 0.17 * PLATE_R, y1 = b.y + 0.135 * PLATE_R
+    if (y1 > y0 + 0.002) cols.push({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, y: y0, h: y1 - y0, n: Math.max(1, l.length - 2) })
   }
   return { whole, cols }
 }
@@ -175,11 +166,11 @@ function columnMap() {
 /** a pile's middle as a striped tube, twelve round, open at both ends (24 faces for what was a rim of 40 faces for each plate) */
 function PileColumn({ col }: { col: Column }) {
   const geo = useMemo(() => {
-    const g = new THREE.CylinderGeometry(0.975 * col.r, 0.975 * col.r, col.h, 12, 1, true)
+    const g = new THREE.CylinderGeometry(0.975 * PLATE_R, 0.975 * PLATE_R, col.h, 12, 1, true)
     const uv = g.attributes.uv
     for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * col.n)
     return g
-  }, [col.h, col.n, col.r])
+  }, [col.h, col.n])
   useLayoutEffect(() => () => geo.dispose(), [geo])
   return (
     <mesh geometry={geo} position={[col.x, col.y + col.h / 2, col.z]} castShadow receiveShadow>
@@ -190,7 +181,7 @@ function PileColumn({ col }: { col: Column }) {
 
 /** how far each plate in a pile stands above the one under it: they nest, foot in the one below's well (the plate's well sits 0.04 R up,
  * its foot 0.02 R into the one below) */
-const NEST = 0.045 * PLATE_R, LOW_NEST = 0.045 * LOW_PLATE_R
+const NEST = 0.045 * PLATE_R
 /** the slots on the lowest shelf: how far apart the plates stand in them, and how many */
 const SLOT = 0.075, SLOTS = 11
 const slotX = (k: number) => -((SLOTS - 1) * SLOT) / 2 + k * SLOT
@@ -420,7 +411,7 @@ const LOW_SPOTS: Spot[] = (() => {
     for (let j = 0; j < LOW_PILE; j++) {
       e.set(0, k * 1.1 + j * 0.7, 0)
       q.setFromEuler(e)
-      p.set(Math.sin(j * 2.1 + k) * 0.004, y + 0.002 + j * LOW_NEST, 0.01 + Math.cos(j * 1.7 + k) * 0.004)
+      p.set(Math.sin(j * 2.1 + k) * 0.004, y + 0.002 + j * NEST, 0.01 + Math.cos(j * 1.7 + k) * 0.004)
       out.push({ m: new THREE.Matrix4().compose(p.clone(), q.clone(), s), design: k + 2, pile: k })
     }
   }
@@ -446,7 +437,7 @@ export function LowPlateRack() {
   }, [gltf])
   const [count, setCount] = useState(LOW_RACK.n)
   useFrame(() => { if (LOW_RACK.n !== count) setCount(LOW_RACK.n) })
-  const { whole, cols } = useMemo(() => thinPiles(LOW_SPOTS.slice(0, Math.min(count, LOW_SPOTS.length)), LOW_PLATE_R), [count])
+  const { whole, cols } = useMemo(() => thinPiles(LOW_SPOTS.slice(0, Math.min(count, LOW_SPOTS.length))), [count])
   return (
     <group>
       <mesh position={[0, 0.22, 0]} visible={false}
@@ -457,8 +448,8 @@ export function LowPlateRack() {
       <group name="lowrack-front" position={[0, 0, LOW_D / 2 + 0.45]} />
       <group name="lowrack-top" position={[0, LOW_SHELVES[1] + 0.08, 0.02]} />
       <primitive object={body} />
-      {whole.map((list, i) => <Plates key={`${i}-${list.length}`} design={i} list={list} ink={false} geo={LOW_GEO} />)}
-      <PlatesInk lists={whole} geo={LOW_GEO} />
+      {whole.map((list, i) => <Plates key={`${i}-${list.length}`} design={i} list={list} ink={false} />)}
+      <PlatesInk lists={whole} />
       {cols.map((c, i) => <PileColumn key={`c${i}-${c.n}`} col={c} />)}
     </group>
   )
