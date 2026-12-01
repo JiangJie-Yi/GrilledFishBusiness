@@ -193,6 +193,9 @@ export const DOOR_RUN: Record<string, number> = { GenkanDoorN: -0.56 }
  * kept 2 cm off the wall before; and how far in and out of the leaves' line they're kept to it, full within its middle (two come together,
  * stood side by side out on the step (the crowd's stepping aside), go through it one after the other) */
 const DOOR_WAY = { x: [0.144, 0.154] as const, z: [0.08, 0.78] as const, ease: 0.2 }
+/** (item 1134) who's going through it: moving to or from it at least this fast (the doorway's frame a second of the game's), or held at it
+ * as it's slid open for them; and how quickly one's drawn to its middle and let go (a share a second) */
+const DOOR_GOING = 0.15, DOOR_PULL_RATE = 6
 /** what the door's called by the pointer, and what a click does now */
 const DOOR_TIP = '玄關拉門'
 const doorHint = (open: boolean) => (open ? '點一下關上（客人進出時照樣自己開關）' : '點一下拉開，一直開著')
@@ -250,7 +253,8 @@ function GenkanDoorImpl() {
   const clock = useRef(0)
   /** each one about, where they were last (the doorway's frame), when, and since when they've been seen; and each frame's list of them for
    * game/slideDoor, its entries kept from frame to frame (nothing made each frame: it runs before every frame's drawing) */
-  const seen = useMemo(() => new Map<THREE.Object3D, { z: number; t: number; since: number }>(), [])
+  // (item 1134: and how far each is drawn to the door's middle just now (`pull`, 0 to 1, eased))
+  const seen = useMemo(() => new Map<THREE.Object3D, { z: number; t: number; since: number; pull: number }>(), [])
   const walkers = useMemo(() => ({ list: [] as DoorWalker[], pool: [] as DoorWalker[] }), [])
   useEffect(() => {
     const was = scene.onBeforeRender
@@ -262,17 +266,23 @@ function GenkanDoorImpl() {
       o.getWorldPosition(DOOR_W)
       DOOR_P.copy(DOOR_W).applyMatrix4(DOOR_INV)
       let was1 = seen.get(o)
-      if (!was1) { was1 = { z: DOOR_P.z, t: now, since: now }; seen.set(o, was1) }
-      const dz = now > was1.t ? (DOOR_P.z - was1.z) / (now - was1.t) : 0
+      if (!was1) { was1 = { z: DOOR_P.z, t: now, since: now, pull: 0 }; seen.set(o, was1) }
+      const step = now > was1.t ? now - was1.t : 0
+      const dz = step > 0 ? (DOOR_P.z - was1.z) / step : 0
       const age = now - was1.since
       if (now > was1.t) { was1.z = DOOR_P.z; was1.t = now }
+      // (item 1134, the owner's 「外送員也是」: only those going through it drawn to its middle (to it or from it, or held at it as it opens),
+      // eased in and out; every one stood within 0.78 of it was, a takeaway and a rider waiting side by side drawn into the one place, one in
+      // the other, and one walking across it pulled aside)
+      const pull = was1.pull ?? 0
+      was1.pull = pull + ((DOOR_BOUND.has(o) || Math.abs(dz) > DOOR_GOING ? 1 : 0) - pull) * Math.min(1, step * DOOR_PULL_RATE)
       const wk = walkers.pool[ws.length] ?? (walkers.pool[ws.length] = { x: 0, z: 0, dz: 0, age: 0 })
       wk.x = DOOR_P.x; wk.z = DOOR_P.z; wk.dz = DOOR_BOUND.has(o) ? Math.max(dz, 0.1) : dz; wk.age = age
       ws.push(wk)
       // (going through: kept to its open way, eased in and out of it either side of the leaves' line; only where they're drawn)
       const z0 = DOOR_WAY.z[0], z1 = DOOR_WAY.z[1]
       if (DOOR_P.z <= z0 || DOOR_P.z >= z1 || DOOR_P.x < -0.75 || DOOR_P.x > 0.6) return
-      const w = Math.min(1, (DOOR_P.z - z0) / DOOR_WAY.ease, (z1 - DOOR_P.z) / DOOR_WAY.ease)
+      const w = Math.min(1, (DOOR_P.z - z0) / DOOR_WAY.ease, (z1 - DOOR_P.z) / DOOR_WAY.ease) * was1.pull
       const to = Math.min(DOOR_WAY.x[1], Math.max(DOOR_WAY.x[0], DOOR_P.x))
       const nx = DOOR_P.x + (to - DOOR_P.x) * w
       if (Math.abs(nx - DOOR_P.x) < 1e-4) return

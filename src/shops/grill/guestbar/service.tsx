@@ -248,13 +248,17 @@ export const TILL_BY_PLATER = 99
  * the till and walked through as the first went up for their bag, and both in the corner where those paying stand: tests/e2e/_take1134.mjs).
  * Where everyone walks and stands through a busy evening (tests/e2e/_genkanlanes1134.mjs): in and out down the door's side of it (the door's
  * at lay -1.3) to the step; those paying at the till's corner (along 0.65 to 1.1, lay -0.75 to -0.4); and the corner to the right of the
- * door, by the till's end (along 1.15 to 1.45, lay -1.0 to -0.42), nobody. The first waits in that corner, the second beside them toward the
- * door, 0.42 apart (a body's width, 0.38, and a little); the second moves up to the first's place once it's free
+ * door, by the till's end (along 1.15 to 1.45, lay -1.0 to -0.42), nobody. One waits in that corner; a second (TAKEOUT_MAX: two orders at
+ * once) waits out before the door till it's free, stood on the way in past the bed, and comes in then: the genkan's stone is 0.74 across
+ * from the door's way (all going through it are drawn to its middle) to the step, room for the one and those going by, no more (a second
+ * stood beside the first, 0.4 apart, they went by 0.11 from them, and one called up to the till stood in the first)
  */
 // (item 203: off the line those paying walk out along; item 410: in a little from the sliding door, its leaves on the sill)
-// (the second at (1.2, -1.02) stood 0.12 from the way in and out at first: those going by kept clear of them but just (the way in runs at
-// lay -1.25 to -1.15 there), a little further into the corner now)
-export const TAKEOUT_WAIT: readonly [number, number] = [1.24, -0.58], TAKEOUT_NEXT: readonly [number, number] = [1.22, -0.98]
+export const TAKEOUT_WAIT: readonly [number, number] = [1.24, -0.58]
+/** (item 1134) where the second waits outside: this far out from the door (the doorway's frame, as DOOR_LANE's z: past its steps and the
+ * bed, on the earth; out of the door's reach too, which slides open for one stood within 1.05 of it), and this far to the side of the way
+ * in and out (its x): stood on it, those going out walked through them */
+export const TAKEOUT_OUT_Z = 1.4, TAKEOUT_OUT_X = 0.5
 /** (item 1134) seconds: a takeaway's hand out for the bag; their little bow of thanks with it in hand before they turn to go; and how long, as
  * they wait, they stand turned one way before another (give or take their own) */
 export const TAKE_REACH_S = 0.35, THANK_S = 0.8, WAIT_TURN_S = 5
