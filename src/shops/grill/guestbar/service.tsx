@@ -293,9 +293,14 @@ export const DRIP_MAT = new THREE.MeshBasicMaterial({ color: '#d6ecf7' })
 /** how far along the sink's front the owner stands over toward the basket to wash (the bar's units), and where he works a plate: in from the
  * basin's middle toward him, and up over the water */
 export const WASH_SHIFT = 0.22
-// (0.16 in, the plate's edge came over the basin's near wall onto the counter)
-export const WORK_IN = 0.05
+// (0.16 in, the plate's edge came over the basin's near wall onto the counter; item 1115, the owner's 「好像哪裡怪怪的?」: at 0.05, the sink made
+// deeper (0.85, 0.62 it was), his hands were out in the basin's middle 0.45 past his belly, at its counter's edge: two hands on their own in
+// the sink. 0.12: the plate's near edge 4 cm in from the wall)
+export const WORK_IN = 0.12
 export const WORK_UP = 0.035
+/** (item 1115) how far under the basin's water line (its overflow) he works a plate at the lowest, its water lower than that or none: with the
+ * basin empty, at its floor his hands were down in it 0.4 to 0.65 under its top, out of sight under the counter's edge, far off his body */
+export const WORK_BELOW = 0.06
 // (scratch, kept)
 export const WASH_FWD = new THREE.Vector3()
 export const SPOUT_AT = new THREE.Vector3()
