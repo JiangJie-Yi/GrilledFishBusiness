@@ -718,8 +718,8 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
     return { run, keep: [[run.a[0] - 0.01, run.a[1] - out, run.b[0] + 0.01, run.a[1] + 0.01]] as Rect[] }
   }, [back, bump, plinth])
   // (the recycling cart (item 853, the owner's 「這邊增加子母回收車」, a red box on the front gravel's end at the building's corner under the
-  // sake): on the gravel there, its end 6 cm in from the gravel's end (ShopGround's apron: the building's front corner less the plinth's
-  // reach), its back 2 cm off the plinth's foot, its labels out to the street, its handle along toward the door)
+  // sake; its three bins the owner's wheelie bins since item 1114): on the gravel there, its end 6 cm in from the gravel's end (ShopGround's
+  // apron: the building's front corner less the plinth's reach), its back 2 cm off the plinth's foot, its labels out to the street)
   const cartAt = useMemo((): [number, number, number] => {
     const atFront = footprint.filter((r) => Math.abs(r[3] - a1) < 0.05)
     const corner = Math.min(...(atFront.length ? atFront : footprint).map((r) => r[0])) - PLINTH_OUT
@@ -768,8 +768,8 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
       </Movable>}
       {/* (the rush mat under the rice by the sake (item 717)) */}
       <Movable id="ricemat" label="草蓆" ground={0}><RiceMat /></Movable>
-      {/* (the recycling cart on the gravel at the corner under the sake (item 853)) */}
-      <Movable id="recyclecart" label="子母回收車" ground={GRAVEL_Y} baseScale={RECYCLE_CART.scale}>
+      {/* (the recycling bins on the gravel at the corner under the sake: item 853's cart, the owner's wheelie bins for it since item 1114) */}
+      <Movable id="recyclecart" label="分類回收桶" ground={GRAVEL_Y} baseScale={RECYCLE_CART.scale}>
         <group position={cartAt}><RecycleCart /></group>
       </Movable>
       {/* the genkan: its stones laid crazy-paving in pebble-wash, the shoe-off stone at the step, the threshold, the polished keyaki step

@@ -345,8 +345,9 @@ PIECES_JA['門口暖簾（女廁）'] = '入口ののれん（女性用）'
 PIECES_EN['門口暖簾（男廁）'] = 'Door noren (men’s)'
 PIECES_EN['門口暖簾（女廁）'] = 'Door noren (women’s)'
 PIECES_EN['草蓆'] = 'Rush mat'
-PIECES_JA['子母回收車'] = 'リサイクルカート'
-PIECES_EN['子母回收車'] = 'Recycling cart'
+// (item 1114: the cart's bins the owner's wheelie bins)
+PIECES_JA['分類回收桶'] = '分別リサイクルごみ箱'
+PIECES_EN['分類回收桶'] = 'Recycling bins'
 export const NAMED_PIECES: Record<string, string> = { 'skewer-tray': '回收燒烤串木桶', 'skewer-holder': '燒烤串木桶' }
 PIECES_JA['回收燒烤串木桶'] = '使用済み焼き串の木桶'
 PIECES_JA['燒烤串木桶'] = '焼き串の木桶'

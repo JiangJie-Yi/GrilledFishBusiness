@@ -55,7 +55,7 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   平板: ['タブレット', 'Tablet'],
   廁所門: ['トイレの戸', 'Toilet door'],
   御守: ['お守り', 'Omamori charm'],
-  子母回收車: ['リサイクルカート', 'Recycling cart'],
+  分類回收桶: ['分別リサイクルごみ箱', 'Recycling bins'],
   御神酒: ['御神酒', 'Sacred sake'],
   惠比壽石像: ['恵比寿像', 'Ebisu figure'],
   抽屜: ['引き出し', 'Drawer'],
