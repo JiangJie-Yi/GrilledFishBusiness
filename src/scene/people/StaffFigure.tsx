@@ -77,31 +77,28 @@ export function sweepPose(t: number, lean = SWEEP_LEAN.server) {
 /**
  * The owner sweeps stooped over a hand broom and a dustpan (the owner's, 2026-11-12: bent over, with a little broom; then "change the broom, and
  * his hands don't move": the long broom made smaller was a thin stick, and his hands, set by their bones' origins, stood out wide or inside
- * his belly). His whole figure tipped forward `OWNER_BEND` about his feet (GuestBar3D's OwnerWalker); a short hand broom (a straw fan bound
- * on a bamboo handle, 手箒) in his right hand, swept across toward the dustpan held flat on the floor in his left. Worked out in the room's
- * upright frame (the floor at y 0, forward +z; his right hand at +x) and carried back into his tipped one, so what's on the floor stays on it
+ * his belly), as the staff do; a short hand broom (a straw fan bound on a bamboo handle, 手箒) in his right hand, swept across toward the
+ * dustpan held flat on the floor in his left. Bent at the waist (item 1129, the owner's 「再打掃的時候應該要彎喲?」: his whole figure was
+ * tipped forward about his feet, like a tumbler going over; the staff's STAFF_STOOP, his ownerWalker's OWNER_STOOP), the frame they stand
+ * in upright: all of it worked out in it (the floor at y 0, forward +z; the right hand at +x). OWNER_BEND: what the stoop was, about the
+ * feet; a share of it the lean he puts into washing up (ownerWalker's)
  */
 export const OWNER_BEND = 0.5
 /** the hand broom's whole length (the straw and the handle), in the figure's frame */
 export const HAND_BROOM_LEN = 0.2
 const OWNER_SWEEP = { foot: new THREE.Vector3(), dir: new THREE.Vector3(), upper: new THREE.Vector3(), lower: new THREE.Vector3(), pan: new THREE.Vector3() }
 const OWNER_TOP = new THREE.Vector3()
-const unbend = (v: THREE.Vector3) => {
-  const c = Math.cos(OWNER_BEND), n = Math.sin(OWNER_BEND)
-  return v.set(v.x, v.y * c + v.z * n, -v.y * n + v.z * c)
-}
 /**
  * Wiping a spill off the floor after sweeping its glass up (item 164, the owner's, 2026-11-15: "the cloth and the little broom out together?":
  * the stoop was the sweep's, and with it the broom and the dustpan): stooped the same, the broom and the pan put by; the right hand flat on
- * the cloth where it goes round on the floor (`at`: the cloth, in the figure's upright frame), the left on the knee. The same tipped frame as
- * the sweep's
+ * the cloth where it goes round on the floor (`at`: the cloth, in the figure's upright frame), the left on the knee. Upright, as the sweep's
  */
 const WIPE_POSE = { right: new THREE.Vector3(), left: new THREE.Vector3() }
 const WIPE_AT = new THREE.Vector3()
 export function floorWipePose(at: THREE.Vector3) {
   // (the palm a hand's thickness over the cloth)
-  unbend(WIPE_POSE.right.set(at.x, at.y + 0.03, at.z))
-  unbend(WIPE_POSE.left.set(-0.13, 0.3, 0.36))
+  WIPE_POSE.right.set(at.x, at.y + 0.03, at.z)
+  WIPE_POSE.left.set(-0.13, 0.3, 0.36)
   return WIPE_POSE
 }
 /** how far out in front of their feet the hand broom's straw tip sweeps (the figure's upright frame): where they stand for glass on the floor is
@@ -118,7 +115,6 @@ export function ownerSweepPose(t: number) {
   f.upper.copy(f.foot).addScaledVector(f.dir, HAND_BROOM_LEN * 0.9)
   f.pan.set(-0.12, 0.006, 0.68)
   f.lower.set(-0.15, 0.06, 0.6)
-  unbend(f.foot); unbend(f.upper); unbend(f.lower); unbend(f.dir); unbend(f.pan)
   return f
 }
 /** the hand broom and the dustpan, made once in plain colours (a few dozen faces each; Low-Poly rule): the broom's straw tip at its origin, up +y */
@@ -199,7 +195,7 @@ export function SweepBroom({ lean = SWEEP_LEAN.server, owner = false }: { lean?:
     poseBroom(broom, job?.sweep, !!job?.broom, null, lean, owner)
     if (pan) {
       pan.visible = job?.sweep !== undefined
-      if (pan.visible) { pan.position.copy(ownerSweepPose(job!.sweep!).pan); pan.rotation.set(-OWNER_BEND, 0, 0) }
+      if (pan.visible) { pan.position.copy(ownerSweepPose(job!.sweep!).pan); pan.rotation.set(0, 0, 0) }
     }
   })
   return <group ref={g}><primitive object={broom} />{pan && <primitive object={pan} />}</group>
@@ -347,7 +343,14 @@ const HANDHELD_MAT = new THREE.MeshToonMaterial({ vertexColors: true })
 
 type Built = { root: THREE.Group }
 /** the parts that move (the figure's bones), in the order the mesh's vertices name them */
-const BONES = ['body', 'eyes', 'glasses', 'handL', 'handR', 'fan', 'tray', 'clip'] as const
+const BONES = ['body', 'eyes', 'glasses', 'handL', 'handR', 'fan', 'tray', 'clip', 'waist'] as const
+/** (item 1129, the owner's 「再打掃的時候應該要彎喲?」, a shot of one of the staff sweeping, the whole of them tipped forward about their
+ * feet like a tumbler going over) where they bend to stoop: STOOP_AT of their body's height up from its foot, its upper part on the waist's
+ * bone, blended into the lower over STOOP_BAND of their height either side; how far they bend over a hand broom or a cloth on the floor (no
+ * further forward than their head went tipped OWNER_BEND about their feet: their sweeping's places by the bar, GuestBar3D's STOOP_CLEAR, hold) */
+const STOOP_AT = 0.32, STOOP_BAND = 0.07
+export const STAFF_STOOP = 0.7
+const smooth01 = (u: number) => { const c = Math.min(1, Math.max(0, u)); return c * c * (3 - 2 * c) }
 type Part = (typeof BONES)[number]
 /** where in a part's mesh the skin or the hair is (its vertices from `start`, `count` of them), coloured for each person; `head`: the head's
  * (its skin, face and nose shaded as they're worn out, item 1087) */
@@ -476,6 +479,18 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D): Built {
     if (p.tint) tints.push({ start, count: n, tint: p.tint, ...(p.head ? { head: true } : {}) })
     start += n
   }
+  // (item 1129: the waist's bone where they bend, the eyes and the glasses on it with the head; the body's pieces from below the band the
+  // body's, above it the waist's, between the two blended (at rest the same place: nothing moves till they stoop))
+  {
+    const waist = bones[BONES.indexOf('waist')]
+    let lo = Infinity, hi = -Infinity
+    for (const p of pieces) if (p.bone === 0) { p.geo.computeBoundingBox(); lo = Math.min(lo, p.geo.boundingBox!.min.y); hi = Math.max(hi, p.geo.boundingBox!.max.y) }
+    const wy = lo + STOOP_AT * (hi - lo), band = STOOP_BAND * (hi - lo)
+    waist.position.set(0, wy, 0)
+    for (const n of ['eyes', 'glasses'] as const) { const g = bones[BONES.indexOf(n)]; g.position.y -= wy; waist.add(g) }
+    const wb = BONES.indexOf('waist')
+    for (const p of pieces) if (p.bone === 0) p.blend = { bone: wb, w: (_x, y) => smooth01((y - (wy - band)) / (2 * band)) }
+  }
   const { mesh } = rigidFigure(root, pieces, mat, bones, 0.006)
   markFace(mesh, faceRange(pieces, face))
   for (const p of pieces) p.geo.dispose()
@@ -558,7 +573,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     get('glasses')?.scale.setScalar(glasses ? 1 : 0)
     get('tray')?.scale.setScalar(trays ? 1 : 0)
     get('clip')?.scale.setScalar(0)
-    return { root, body: root, handL: get('handL'), handR: get('handR'), fan: get('fan'), eyes: get('eyes'), clip: get('clip'), tray: get('tray') }
+    return { root, body: root, handL: get('handL'), handR: get('handR'), fan: get('fan'), eyes: get('eyes'), clip: get('clip'), tray: get('tray'), waist: get('waist') }
   }, [gltf, fan, v, own.glasses, trays])
   // (their skeleton's picture let go as they go)
   useEffect(() => () => releaseFigure(fig.root), [fig])
@@ -953,7 +968,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       }
       // (sweeping up broken glass: both hands on the broom's handle, the right above the left, going with it from side to side)
       if (job?.sweep !== undefined) {
-        // (stooped (the body tipped below): the right hand on the hand broom's handle, the left on the dustpan's grip, both out in front)
+        // (stooped (bent at the waist below, item 1129): the right hand on the hand broom's handle, the left on the dustpan's grip, both out in
+        // front, in their upright frame)
         const p = ownerSweepPose(job.sweep)
         hand.position.copy(sd > 0 ? p.upper : p.lower)
         hand.rotation.set(-0.5, 0, 0)
@@ -1078,12 +1094,13 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (the stock keeper's clipboard, held up while they stand)
     fig.clip?.scale.setScalar(role === 'stock' && !offDuty && !going && !slack ? 1 : 0)
     // (a server's broom: swept, or carried at their side in their right hand, there and back; their tray put by meanwhile)
-    // (stooped over it while they sweep, upright after: the whole figure tipped about its feet, the broom and pan in its frame with it)
-    bend.current += ((stooped ? OWNER_BEND : 0) - bend.current) * Math.min(1, dt * 8)
-    fig.body.rotation.x += bend.current
+    // (stooped over it while they sweep, upright after: bent at the waist (item 1129: the whole figure was tipped about its feet, like a
+    // tumbler going over), their feet where they stand; the broom and the pan on the floor in their upright frame)
+    bend.current += ((stooped ? STAFF_STOOP : 0) - bend.current) * Math.min(1, dt * 8)
+    if (fig.waist) fig.waist.rotation.x = bend.current
     poseBroom(broom, job?.sweep, !!job?.broom, fig.handR, undefined, true)
     pan.visible = job?.sweep !== undefined
-    if (pan.visible) { pan.position.copy(ownerSweepPose(job!.sweep!).pan); pan.rotation.set(-OWNER_BEND, 0, 0) }
+    if (pan.visible) { pan.position.copy(ownerSweepPose(job!.sweep!).pan); pan.rotation.set(0, 0, 0) }
     // (nor while they're down wiping the floor)
     // (nor while both hands are at a job (pouring the sake, item 177))
     // (nor while they're on an errand (GuestBar3D's trayDown: the till, the skewers, the sink, sweeping up): the tray's put down for it, picked
