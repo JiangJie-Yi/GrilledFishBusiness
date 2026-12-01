@@ -133,6 +133,7 @@ import { startAdminLink, type AdminSnap } from '@/ui/admin/link'
 import { GameClock, NextDayButton } from '@/ui/hud/GameClock'
 import { ageFresh } from '@/game/stock/freshness'
 import { ageLots, lotsFrom, lotsTotal, settleLots, stalest, tossSpoiled, type Lot } from '@/game/stock/lots'
+import { keeperIn } from '@/game/stock/stocker'
 import { orderSaid, saidAgain, withOrder, type OrderSaid } from '@/game/kitchen/orderTally'
 import { FREEZER, FREEZER_TEMP } from '@/shops/grill/decor/Decor'
 import { LOG_MAX, ChatLog } from '@/app/chatLog'
@@ -2035,8 +2036,12 @@ export default function App() {
       const { cash, menuBy, hired, active, lang } = restockRef.current
       let money = cash
       for (const d of DISHES) {
-        const keeper = (CANDIDATES[d.id] ?? []).find((w) => w.role === 'stock' && hired[d.id]?.[w.id])
-        if (!keeper) continue
+        // (item 1100: the keeper in the shop just now, the shop open and they clocked in and not gone home (game/stock/stocker's keeperIn),
+        // not just one hired: after the night's shut their rounds went on all night in their name. With none in, nothing's thrown out or
+        // ordered in a keeper's name: what goes off waits for them at the next opening (or the owner's own 丟掉 in the stock), and their use
+        // is counted afresh from then)
+        const keeper = keeperIn(CANDIDATES[d.id] ?? [], hired[d.id], ON_DUTY, SHOP.open)
+        if (!keeper) { delete roundLeft.current[d.id]; continue }
         const fatigue = hired[d.id][keeper.id].fatigue
         const now = Date.now()
         // (their pace in the shop's own time (item 630: by the clock on the wall, at x2 one round in an hour and a half of the shop's))
@@ -2555,8 +2560,9 @@ export default function App() {
       if (autoSweep(ai, cash, r.amount)) { fromTill(r); return }
     }
     if (ai) {
-      // no stock keeper: order in what the menu's running low on, as one would
-      const keeper = (CANDIDATES[d.id] ?? []).some((w) => w.role === 'stock' && mine[w.id])
+      // no stock keeper in the shop (one hired but not in yet, or on the other shift: item 1100's keeperIn): order in what the menu's
+      // running low on, as one would
+      const keeper = keeperIn(CANDIDATES[d.id] ?? [], mine, ON_DUTY, ai)
       if (!keeper) {
         const { buy, cost, fuel } = restockOrder(d, entriesOf(d.id), stock, cash, 60)
         if (cost || fuel) {

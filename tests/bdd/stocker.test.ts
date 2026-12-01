@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { BOX_LOW, FRIDGE_SHORT, ROLL_LOW, drinksToOrder, stockerChore } from '@/game/stock/stocker'
+import { BOX_LOW, FRIDGE_SHORT, ROLL_LOW, drinksToOrder, keeperIn, stockerChore } from '@/game/stock/stocker'
 import { CASE_SIZE } from '@/game/stock/drinkStock'
 
 const calm = { rolls: { m: 1, f: 1 }, wcBusy: { m: false, f: false }, fridgeShort: [0, 0], boxes: [200, 200, 200], seatTaken: () => false, spares: 5 }
@@ -66,5 +66,45 @@ feature('倉儲員工：自己進貨、補貨，走去補飲料、吧台的衛�
     and(`可樂剛好一箱（${CASE_SIZE.cola}）：不叫`, () => { expect(drinksToOrder({ cola: CASE_SIZE.cola }, ['cola'])).toEqual([]) })
     and('啤酒剩 5 瓶但已經叫了一箱在路上：不再叫', () => { expect(drinksToOrder({ beer: 5 }, ['beer'], [{ id: 'beer' }])).toEqual([]) })
     and('同一種在櫃子裡好幾格，只叫一次', () => { expect(drinksToOrder({ beer: 0 }, ['beer', 'beer', 'beer'])).toEqual(['beer']) })
+  })
+})
+
+// (item 1100) who of the staff is in the shop: clocked in at their place, gone home (game/world/shopState's ON_DUTY, as App passes it),
+// and whether the shop's open (SHOP.open: its staff are drawn only then)
+const keepers = [{ id: 'tanaka', role: 'stock' }, { id: 'sato', role: 'stock' }, { id: 'mori', role: 'server' }]
+const dutyNow = () => ({ in: new Map<string, number>(), out: new Set<string>() })
+
+feature('倉儲只在店裡的時候巡貨：丟壞掉的、叫貨，都是當下在店裡的那一位做（第 1100 項）', () => {
+  scenario('開店了，倉儲還在走進來的路上：還沒有人巡貨；走到自己的位置打卡後才由他巡', ({ given, when, then }) => {
+    const duty = dutyNow()
+    given('雇了田中，今天還沒打卡', () => { expect(keeperIn(keepers, { tanaka: {} }, duty, true)).toBeUndefined() })
+    when('他走到自己的位置打卡', () => { duty.in.set('tanaka', 990) })
+    then('由田中巡貨', () => { expect(keeperIn(keepers, { tanaka: {} }, duty, true)?.id).toBe('tanaka') })
+  })
+  scenario('收店後倉儲回家了：下班後不會再看到他丟壞掉的或叫貨', ({ given, when, then }) => {
+    const duty = dutyNow()
+    given('田中在班', () => { duty.in.set('tanaka', 990); expect(keeperIn(keepers, { tanaka: {} }, duty, true)?.id).toBe('tanaka') })
+    when('收店後他走出門回家', () => { duty.out.add('tanaka') })
+    then('沒有人巡貨', () => { expect(keeperIn(keepers, { tanaka: {} }, duty, true)).toBeUndefined() })
+  })
+  scenario('店關了，還沒走到門口就被收掉的倉儲（沒打到下班卡）也不算在店裡', ({ given, when, then }) => {
+    const duty = dutyNow()
+    given('田中在班，收店時往門口走', () => { duty.in.set('tanaka', 990); expect(keeperIn(keepers, { tanaka: {} }, duty, true)?.id).toBe('tanaka') })
+    when('他還沒走到門口，店就關了（最晚出發後 40 秒或遊戲裡 45 分鐘）', () => { /* (not clocked out: duty.out without him) */ })
+    then('沒有人巡貨', () => { expect(keeperIn(keepers, { tanaka: {} }, duty, false)).toBeUndefined() })
+  })
+  scenario('兩位倉儲輪班：巡貨的是今天在店裡的那一位，不是名單上的第一位', ({ given, then }) => {
+    const duty = dutyNow()
+    given('田中、佐藤都雇了，今天是佐藤的班，他已經打卡', () => { duty.in.set('sato', 995) })
+    then('巡貨的是佐藤', () => { expect(keeperIn(keepers, { tanaka: {}, sato: {} }, duty, true)?.id).toBe('sato') })
+  })
+  scenario('不是倉儲、或沒雇的人，在店裡也不算', ({ given, then, but }) => {
+    const duty = dutyNow()
+    given('外場森打卡在店裡', () => { duty.in.set('mori', 990) })
+    then('沒有人巡貨', () => { expect(keeperIn(keepers, { tanaka: {}, mori: {} }, duty, true)).toBeUndefined() })
+    but('田中已經被辭退：就算記錄裡打過卡也不巡', () => {
+      duty.in.set('tanaka', 990)
+      expect(keeperIn(keepers, { mori: {} }, duty, true)).toBeUndefined()
+    })
   })
 })
