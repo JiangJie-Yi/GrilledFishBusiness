@@ -8,7 +8,7 @@ import { laterPending, laterSeen, sceneDrawn } from './Later'
 import { HOVER, anyLit } from '@/scene/interact/hoverGlow'
 import { HOME_LOOKS, WORLD, asDrawn, giveBack, mergeAway, mergeState, putBack, shownByCode, takeOut, watchDrawing, type MergeState, type WorldSpan } from './worldMerge'
 import { CELLS } from './cellRuns'
-import { worldMark } from './hiddenMatrices'
+import { markRecord, worldMark } from './hiddenMatrices'
 import { paused } from '@/scene/kit/speed'
 import { NO_RAY } from '@/scene/interact/pickable'
 
@@ -110,7 +110,7 @@ const sameTurn = (a: THREE.Matrix4, b: THREE.Matrix4) => {
  * mark the same), or set against where it was merged (some 970 a frame, every frame: each one's matrix set against it, a fifth of the
  * room's merge's own time a frame) */
 const stillAt = (w: Watch) => {
-  const mark = worldMark(w.m)
+  const mark = w.rec === null ? null : w.rec.mark
   if (mark !== null && mark === w.mark) return true
   if (!sameAt(w.m.matrixWorld, w.at)) return false
   w.mark = mark
@@ -157,6 +157,9 @@ function flatInk(mat: THREE.Material) {
  * its matrix needn't be set against where it was merged) */
 type Watch = { m: THREE.Mesh; at: THREE.Matrix4; mat: THREE.Material; colour: number; glow: number; geo: THREE.BufferGeometry; ver: number; layers: number
   st: MergeState | undefined; mark: number | null
+  /** (item 767) its shape's points (the attribute, read each frame for its version without going through its shape's attributes, a shape of
+   * their own for every kind of shape), and its record of its matrices (hiddenMatrices' markRecord: its mark read there, not on it) */
+  pos: THREE.BufferAttribute; rec: { readonly mark: number } | null
   /** (item 767) where it stood at the last look while it was out of the merge (null: not looked at since it was taken out) */
   last: THREE.Matrix4 | null }
 const hexOf = (m: THREE.Material, k: 'color' | 'emissive') => ((m as THREE.MeshToonMaterial)[k] as THREE.Color | undefined)?.getHex() ?? -1
@@ -407,7 +410,7 @@ export const WorldBatch = memo(function WorldBatch() {
         const span: WorldSpan = { mesh, from, n, src: m, toRoot, push: pushOf(m.material as THREE.Material), cell: runs ? cellIx[i] : -1 }
         from += n
         const mat = m.material as THREE.Material
-        watch.push({ m, at: m.matrixWorld.clone(), mat, colour: hexOf(mat, 'color'), glow: hexOf(mat, 'emissive'), geo: m.geometry, ver: (m.geometry.attributes.position as THREE.BufferAttribute).version, layers: m.layers.mask, st: undefined, mark: worldMark(m), last: null })
+        watch.push({ m, at: m.matrixWorld.clone(), mat, colour: hexOf(mat, 'color'), glow: hexOf(mat, 'emissive'), geo: m.geometry, ver: (m.geometry.attributes.position as THREE.BufferAttribute).version, layers: m.layers.mask, st: undefined, mark: worldMark(m), last: null, pos: m.geometry.attributes.position as THREE.BufferAttribute, rec: markRecord(m) })
         mergeAway(m, span)
       })
     }
@@ -430,10 +433,12 @@ export const WorldBatch = memo(function WorldBatch() {
         const w = b.watch[i], m = w.m
         const st = w.st ?? (w.st = mergeState(m))
         if (!st?.hidden || st.lifted) continue
-        const gone = m.material !== w.mat ? 'material' : m.geometry !== w.geo || (m.geometry.attributes.position as THREE.BufferAttribute).version !== w.ver ? 'shape'
+        const gone = m.material !== w.mat ? 'material' : m.geometry !== w.geo || w.pos.version !== w.ver ? 'shape'
           : !stillAt(w) ? 'moved' : m.layers.mask !== w.layers ? 'layers'
-            // (and, a few at a time, whether it's still in the room and shown, and its colour and glow as they were)
-            : (i + f) % 6 !== 0 ? '' : !inRoom(m, scene) || w.mat.visible === false ? 'hidden' : hexOf(w.mat, 'color') !== w.colour ? 'colour' : hexOf(w.mat, 'emissive') !== w.glow ? 'glow' : ''
+            // (and, a few at a time, whether its shape's points are the same attribute still, it's still in the room and shown, and its colour
+            // and glow as they were)
+            : (i + f) % 6 !== 0 ? '' : w.geo.attributes.position !== w.pos ? 'shape' : !inRoom(m, scene) || w.mat.visible === false ? 'hidden'
+              : hexOf(w.mat, 'color') !== w.colour ? 'colour' : hexOf(w.mat, 'emissive') !== w.glow ? 'glow' : ''
         if (gone) { takeOut(m, gone); strikes.current.set(m, (strikes.current.get(m) ?? 0) + 1) }
       }
     }

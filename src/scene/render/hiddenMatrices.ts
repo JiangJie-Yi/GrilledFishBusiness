@@ -79,7 +79,8 @@ class Kept {
     this.s = o.scale
   }
 }
-const KEPT = Symbol('kept')
+// (one key the browser keeps (item 767): a record kept by another file (WorldBatch's watch) still the object's after a hot update of this one)
+const KEPT = Symbol.for('jgs-matrices-kept')
 let marks = 0
 type Posed = THREE.Object3D & { [KEPT]?: Kept; pivot?: unknown }
 const keptOf = (o: Posed) => o[KEPT] ?? (o[KEPT] = new Kept(o))
@@ -89,6 +90,13 @@ const keptOf = (o: Posed) => o[KEPT] ?? (o[KEPT] = new Kept(o))
  * itself (scene/render/WorldBatch's watch on what's merged, item 804)
  */
 export const worldMark = (o: THREE.Object3D): number | null => (OFF ? null : ((o as Posed)[KEPT]?.mark ?? 0))
+/**
+ * (item 767) An object's own record of its matrices, made if it hasn't one yet, its world matrix's mark in `mark` (as worldMark reads it):
+ * kept by what asks for an object's mark every frame (WorldBatch's watch on what's merged, some thousand a frame), read through the record,
+ * all of one shape, not through the object (every kind of object a shape of its own, the key looked up anew each time); null when the marks
+ * aren't kept (`?hidmat=0`)
+ */
+export const markRecord = (o: THREE.Object3D): { readonly mark: number } | null => (OFF ? null : keptOf(o as Posed))
 /** whether an object's place, turn or size isn't as its matrix was last made from (or it's not been made here yet); kept as they are now
  * (one with a pivot (three's, a point it's turned about) made every time, as three does) */
 function moved(o: Posed, k: Kept) {
