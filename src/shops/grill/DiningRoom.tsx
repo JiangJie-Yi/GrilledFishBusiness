@@ -348,8 +348,8 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
         {altar && <Movable id="altar" label="供桌" blocks><StaticBatch plain><group position={[(-ALTAR_D / 2) * ALTAR_SCALE, ALTAR_Y, shelfZ]} scale={ALTAR_SCALE}><AltarTable />
           {/* hung on the wall on two cloud brackets (雲形の棚受け, blender/kamidana.py's KamiBracket, the owner's after their photo): an arm under
               the shelf ending in a cloud's head, the cloud stepping back down to the plate on the wall, which runs on below to a rounded end */}
-          {/* (half as long down the wall as they were (the owner's, 2026-11-11), from the shelf's underside) */}
-          {[-0.35, 0.35].map((z) => <group key={z} position={[ALTAR_D / 2, -0.034, z]} scale-y={0.5}><KamiCopy part="bracket" /></group>)}</group></StaticBatch></Movable>}
+          {/* (half as long down the wall as they were (the owner's, 2026-11-11), from the shelf's underside: the model builds them so, item 1131) */}
+          {[-0.35, 0.35].map((z) => <group key={z} position={[ALTAR_D / 2, -0.034, z]}><KamiCopy part="bracket" /></group>)}</group></StaticBatch></Movable>}
         {/* (the visitors' signed boards, notes and photographs on the plaster over the shoe cupboard, by the way in (item 295)) */}
         {/* (item 1096: all of them ROOM_K the size and as high, laid out from the wall's end as they were) */}
         {altar && <group position-z={to} scale={ROOM_K}><WallSigns end={0} /></group>}
