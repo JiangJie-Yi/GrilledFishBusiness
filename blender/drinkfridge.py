@@ -24,7 +24,9 @@ plain boxes and planes, about 400 triangles.
 - The foot: six louvre slats and a small silver maker's plate (FridgeMetal).
 
 The game's frame, in the room's units: y up, the door's face toward +z, the middle of its foot at the origin; as big as bar.ts's FRIDGE
-(0.86 across, 2.17 up, 0.75 deep), the shelves where FRIDGE_UNITS puts the drinks (0.27, 0.72, 1.19, 1.63 up).
+(0.86 across, 1.62 up, 0.75 deep), the shelves where FRIDGE_UNITS puts the drinks (0.27, 0.636, 0.918, 1.192 up).
+(Item 1101, the owner's 「先調回本來比例，然後把紅框高度給去除」: each shelf a lip's depth and a hand's breadth over the tallest drink on the
+one under it, the cabinet's top inside 3 cm over the top shelf's; 2.17 up before, its shelves 0.45 apart, 13 to 23 cm bare over each row.)
 
 Run:
     blender -b --factory-startup --python blender/drinkfridge.py -- <project path> [preview.png]
@@ -45,11 +47,11 @@ PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(_
 PREVIEW = argv[1] if len(argv) > 1 else None
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
-W, H, D = 0.86, 2.17, 0.75
+W, H, D = 0.86, 1.62, 0.75
 T = 0.035                     # the walls' thickness
 PLINTH = 0.14                 # the louvred foot
 HEAD = 0.27                   # the header over the door, the sign in it
-SHELVES = (0.27, 0.72, 1.19, 1.63)
+SHELVES = (0.27, 0.636, 0.918, 1.192)
 SLOPE = 0.035                 # how much higher each shelf's wire is at the back than at the front
 
 
@@ -320,8 +322,8 @@ for side, (ax, bx) in (("L", (fx0, -0.002)), ("R", (0.002, fx1))):
 # swinging out of the back swept through him or he backed into the cartons. Each with its piece of the liner on its inside face, a finger
 # pull let into it by its outer edge (flat: the outer slides over the inner's)
 HX0, HX1 = -0.34, 0.34      # the opening across the back (its middle; his two hands and what's in them in it with room either side)
-HY0, HY1 = 0.19, 1.875      # ...and up it: from under the lowest shelf (0.27) to under the cabinet's top inside (1.90), the top shelf's tallest
-                            # bottles (to 1.87) in its reach
+HY0, HY1 = 0.19, H - HEAD - 0.025  # ...and up it: from under the lowest shelf (0.27) to under the cabinet's top inside (H - HEAD), the top
+                            # shelf's tallest (to 1.33) in its reach
 HG = 0.003                  # the seam round each door in its opening
 HO = 0.02                   # how far each runs past the middle, behind or over the other
 lz = iz0 + LO
