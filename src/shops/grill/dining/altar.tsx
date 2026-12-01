@@ -81,6 +81,10 @@ const TABLE_DEEP = 0.36 / ALTAR_D
 const SHRINE_LAMP_X = 0.0, SHRINE_LAMP_Z = 0.25, SHRINE_LAMP_SC = 0.75
 /** where the flask stands, by the cups' stand (back 0.02 with them) */
 const FLASK_X = -0.04
+/** the flask drawn smaller than it's modelled, from its foot (item 1131: it stood 26 cm against the people, 1.7 times a real 御神酒徳利 of
+ * 15 cm and twice the shrine's own things, its cups, lamps and stands; now 18 cm, a big six-sun one): its pour, its stream and its shadow
+ * go by it */
+const FLASK_K = 0.7
 /** and its height: up over the beckoning cats' stand below it, by the door (item 1096: ROOM_K as high, with the room's walls) */
 export const ALTAR_Y = 1.42 * ROOM_K
 /** how long the omiki offered stands there, and the extra custom it brings (ms) */
@@ -297,9 +301,10 @@ export function Altar({ omiki }: { omiki?: { pouredAt: number | null; onPour: ()
     const k = on && since < 4.6 ? THREE.MathUtils.smootherstep(since, 0, 0.7) * (1 - THREE.MathUtils.smootherstep(since, 4.0, 4.6)) : 0
     if (f) {
       // (it pours from beside each cup, on the side away from the oranges: the first two from the near side, the last from the far one,
-      // lifted up over the cups to get there, turning upright on the way and tipping the other way)
+      // lifted up over the cups to get there, turning upright on the way and tipping the other way; at the full tip (1.1) its lip, 0.15 up
+      // it, is over the cup's middle: as far beside it as the flask is drawn)
       const side = (i: number) => (i === 2 ? 1 : -1)
-      const zAt = (i: number) => cupZ[i] + side(i) * 0.1337
+      const zAt = (i: number) => cupZ[i] + side(i) * 0.1337 * FLASK_K
       const z = which <= 0 ? zAt(0) : THREE.MathUtils.lerp(zAt(which - 1), zAt(which), glide)
       const tipSide = which <= 0 ? -1 : THREE.MathUtils.lerp(side(which - 1), side(which), glide)
       const hop = which > 0 ? Math.sin(Math.PI * glide) * (side(which) !== side(which - 1) ? 0.16 : 0.025) : 0
@@ -334,7 +339,7 @@ export function Altar({ omiki }: { omiki?: { pouredAt: number | null; onPour: ()
       streamRef.current.visible = pouring
       if (pouring) {
         const z = cupZ[which]
-        const a = POUR_Y + 0.068, b = CUP_TOP
+        const a = POUR_Y + 0.068 * FLASK_K, b = CUP_TOP
         // (the stream thins in as it starts and out as it stops, wavering a little)
         streamRef.current.position.set(CUP_X, (a + b) / 2, z)
         streamRef.current.scale.set(pourK * (0.85 + 0.15 * Math.sin(since * 23)), a - b, pourK * (0.85 + 0.15 * Math.cos(since * 19)))
@@ -358,8 +363,10 @@ export function Altar({ omiki }: { omiki?: { pouredAt: number | null; onPour: ()
   // (the flask (blender/kamidana.py): clicked, it's lifted and pours the offering; a box round it to point at)
   const flask = (z: number, key: string) => (
     <group key={key} position={[0, 0, z]} onClick={offer} {...tipOver('御神酒', '點一下供清酒')}>
-      <KamidanaModel part="flask" />
-      <mesh position={[0, 0.075, 0]} visible={false}><boxGeometry args={[0.09, 0.16, 0.09]} /></mesh>
+      <group scale={FLASK_K}>
+        <KamidanaModel part="flask" />
+        <mesh position={[0, 0.075, 0]} visible={false}><boxGeometry args={[0.09, 0.16, 0.09]} /></mesh>
+      </group>
     </group>
   )
   return (
@@ -430,7 +437,7 @@ export function Altar({ omiki }: { omiki?: { pouredAt: number | null; onPour: ()
       <Movable id="sutra" label="祝詞本"><group {...nameOver('祝詞本', '大祓詞，神道的祝詞，供在神前')}><Sutra /></group></Movable>
       <Movable id="flask" label="御神酒壺"><group ref={flaskRef} position={[FLASK_X, 0, 0.3]}>{flask(0, 'f')}</group>
         {/* (its shadow stays on the stand where it stood: fading and spreading as it's lifted off, not carried up with it) */}
-        <group ref={flaskShadow} position={[FLASK_X, 0, 0.3]}><ContactShadow r={0.055} /></group></Movable>
+        <group ref={flaskShadow} position={[FLASK_X, 0, 0.3]}><ContactShadow r={0.055 * FLASK_K} /></group></Movable>
       {/* (the clear sake: a thin stream down into the cup, and the cups, each filling with it) */}
       <mesh ref={streamRef} visible={false}>
         <cylinderGeometry args={[0.0012, 0.0012, 1, 6]} /><meshBasicMaterial color="#e6f4ff" transparent opacity={0.55} depthWrite={false} />
