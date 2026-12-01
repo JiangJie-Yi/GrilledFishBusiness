@@ -34,12 +34,41 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 jit = np.random.default_rng(5)
 
 
+# (item 1131: the shrine itself built as the game draws it, wider across its front (along the game's z) and shallower front to back (along
+# x, about x = SHRINE_PIVOT, where the game's shrine group stands it, its back still to the wall). The game drew it so with a scale on its
+# whole group (shrine.tsx's SHRINE_WIDE and SHRINE_DEEP, the owner's 1.1 and 0.72), which drew its round parts oval: the railing posts'
+# onion caps, the ridge logs and their caps, the masakaki's mirror, its rods, the rope. Built so here, a round part keeps its round: its place
+# and its length along x or z go with the rest (P, S, and the lengths that use KX, KZ), its radius doesn't. Only while `_K[0]` is on: from
+# the base to the rope, less the Ebisu (the game sets him in his bay unsquashed, his own piece))
+SHRINE_WIDE, SHRINE_DEEP, SHRINE_PIVOT = 1.1, 0.72, 0.14
+_K = [False]
+
+
+def KX():
+    return SHRINE_DEEP if _K[0] else 1.0
+
+
+def KZ():
+    return SHRINE_WIDE if _K[0] else 1.0
+
+
+def T(x, z):
+    """a point's x and z (game frame) where the shrine built as the game draws it has it"""
+    return (SHRINE_PIVOT + (x - SHRINE_PIVOT) * SHRINE_DEEP, z * SHRINE_WIDE) if _K[0] else (x, z)
+
+
 def P(x, y, z):
+    x, z = T(x, z)
+    return (x, -z, y)
+
+
+def P0(x, y, z):
+    """P without the shrine's widening (a round part's own points about a middle already placed)"""
     return (x, -z, y)
 
 
 def S(w, h, d):
-    return (w, d, h)
+    return (w * KX(), d * KZ(), h)
 
 
 def lin(hexs):
@@ -202,6 +231,7 @@ def giboshi(name, at, r):
 
 
 parts = []
+_K[0] = True
 # =====================================================================
 # The base: two stepped plinths, gold plates along their fronts; three steps up the front to the middle bay, gold plates on their risers
 # =====================================================================
@@ -292,19 +322,21 @@ def crest_half(name, at, rad, sd):
     """the family crest (三つ柏: three oak leaves in a ring, gold on a black lacquer disc) facing out of the doors at at (game frame), rad its
     radius; only the half on door leaf sd's side of the meeting line, so each leaf carries its half and they part when the doors open"""
     x, y, z = at
+    # (item 1131: its middle where the shrine built wide puts it, the crest itself round about it (the game had narrowed it back so))
+    x, z = T(x, z)
     f = rad / 0.0105
     objs = []
     # (item 574: low, as it's seen: some 25 pixels across in the shrine's view; a disc of 24, its ring 32 round (its outline the first to
     # show corners, close to) and 4 about, the leaves balls of quads (a UV sphere's poles fan their triangles into a point): 802 triangles a
     # half before, the ring 48 by 6, the leaves 16 by 8)
-    bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=rad, depth=0.0016, location=P(x, y, z), rotation=(0, math.pi / 2, 0))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=rad, depth=0.0016, location=P0(x, y, z), rotation=(0, math.pi / 2, 0))
     objs.append((active(), M["plaque"]))
-    bpy.ops.mesh.primitive_torus_add(major_radius=rad * 0.86, minor_radius=0.0006 * f, major_segments=32, minor_segments=4, location=P(x - 0.0009, y, z),
+    bpy.ops.mesh.primitive_torus_add(major_radius=rad * 0.86, minor_radius=0.0006 * f, major_segments=32, minor_segments=4, location=P0(x - 0.0009, y, z),
                                      rotation=(0, math.pi / 2, 0))
     objs.append((active(), M["gold"]))
     for j in range(3):
         a_ = math.pi / 2 + j * 2 * math.pi / 3
-        bpy.ops.mesh.primitive_cube_add(size=2, location=P(x - 0.0009, y + math.sin(a_) * 0.0046 * f, z + math.cos(a_) * 0.0046 * f))
+        bpy.ops.mesh.primitive_cube_add(size=2, location=P0(x - 0.0009, y + math.sin(a_) * 0.0046 * f, z + math.cos(a_) * 0.0046 * f))
         lf = active()
         bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.mesh.subdivide(number_cuts=2)
         bpy.ops.object.mode_set(mode="OBJECT")
@@ -314,7 +346,7 @@ def crest_half(name, at, rad, sd):
         lf.rotation_euler = (a_ - math.pi / 2, 0, 0)
         objs.append((lf, M["gold"]))
         # (its midrib, cut dark down the leaf from the middle out)
-        bpy.ops.mesh.primitive_cube_add(size=1, location=P(x - 0.0014, y + math.sin(a_) * 0.0042 * f, z + math.cos(a_) * 0.0042 * f))
+        bpy.ops.mesh.primitive_cube_add(size=1, location=P0(x - 0.0014, y + math.sin(a_) * 0.0042 * f, z + math.cos(a_) * 0.0042 * f))
         vn = active()
         vn.scale = (0.0003, 0.0003 * f, 0.0084 * f)
         vn.rotation_euler = (a_ - math.pi / 2, 0, 0)
@@ -324,13 +356,13 @@ def crest_half(name, at, rad, sd):
         bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.context.view_layer.objects.active = o
         bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
         bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
-        bpy.ops.mesh.bisect(plane_co=P(x, y, z), plane_no=(0, -sd, 0), clear_inner=True, use_fill=True)
+        bpy.ops.mesh.bisect(plane_co=P0(x, y, z), plane_no=(0, -sd, 0), clear_inner=True, use_fill=True)
         bpy.ops.object.mode_set(mode="OBJECT")
         # (the cut closed with a ladder here, not left as the fill's one face (a leaf's cut is a 12-gon) for the export to cut as it may: its
         # test for a convex face reads a few millimetres' turns at the edge of what it can tell)
         bm_ = bmesh.new()
         bm_.from_mesh(o.data)
-        pc, pn = Vector(P(x, y, z)), Vector((0, -sd, 0))
+        pc, pn = Vector(P0(x, y, z)), Vector((0, -sd, 0))
         uvl_ = bm_.loops.layers.uv.active
         for fc in [fc for fc in bm_.faces if len(fc.verts) > 4 and all(abs((v.co - pc).dot(pn)) < 1e-6 for v in fc.verts)]:
             ring, mat_ = [lp.vert for lp in fc.loops], fc.material_index
@@ -462,7 +494,8 @@ def bay(tag, zc, width, body_h, ridge_h, depth=0.13):
         leaf.location = hinge
         kids = [box(f"Kami{tag}Door{sd}", S(0.0025, OH - 0.001, DW - 0.0006), P(fx - 0.0025, OY, zc + sd * (OW / 2 - DW / 2)), wood())]
         for sv in (-1, 1):
-            kids.append(box(f"Kami{tag}DoorPlate{sd}{sv}", S(0.0012, 0.009, 0.009), P(fx - 0.0045, OY + sv * OH * 0.44, zc + sd * (OW / 2 - 0.006)), M["gold"], uv=0))
+            # (square, as the game had kept them when it drew the doors wider (item 1131))
+            kids.append(box(f"Kami{tag}DoorPlate{sd}{sv}", S(0.0012, 0.009, 0.009 / KZ()), P(fx - 0.0045, OY + sv * OH * 0.44, zc + sd * (OW / 2 - 0.006)), M["gold"], uv=0))
         # (the crest's half on this leaf: on the big middle doors the family crest, on the side bays a gold half disc at its meeting edge)
         if tag == "M":
             kids += crest_half(f"Kami{tag}Crest{sd}_", (fx - 0.0045, OY, zc), width * 0.085, sd)
@@ -528,10 +561,11 @@ def bay(tag, zc, width, body_h, ridge_h, depth=0.13):
         sol.material_offset_rim = 1
         sol.use_rim = True
         apply_mods(o)
-        # (the rim along the ridge (both its upper corners there): back to back with the other slope's, inside the roof under the ridge)
+        # (the rim along the ridge (both its upper corners there): back to back with the other slope's, inside the roof under the ridge; the
+        # ridge's x where the shrine built wide has it, item 1131)
         bm = bmesh.new()
         bm.from_mesh(o.data)
-        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index == 1 and sum(abs(v.co.x - cx0) < 1e-6 for v in f.verts) >= 2],
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index == 1 and sum(abs(v.co.x - T(cx0, 0)[0]) < 1e-6 for v in f.verts) >= 2],
                          context="FACES")
         bm.to_mesh(o.data)
         bm.free()
@@ -586,7 +620,7 @@ def bay(tag, zc, width, body_h, ridge_h, depth=0.13):
             hw = run * reach(min(y + BH, under(0) - 0.0005))
             if hw < 0.002:
                 break
-            lg_ = cyl(f"Kami{tag}GableLog{sz}{i}", BH / 2, 2 * hw, P(cx0, y + BH / 2, zf), M["woodDark"], rot=(0, math.pi / 2, 0), verts=12)
+            lg_ = cyl(f"Kami{tag}GableLog{sz}{i}", BH / 2, 2 * hw * KX(), P(cx0, y + BH / 2, zf), M["woodDark"], rot=(0, math.pi / 2, 0), verts=12)
             uv_grain(lg_, 0.08)
             hi_.append(lg_)
             y += BH
@@ -614,7 +648,7 @@ def bay(tag, zc, width, body_h, ridge_h, depth=0.13):
             if kind == "back":
                 hi_.append(o_)
             else:
-                GABLE_LO.append({"obj": o_, "box": (cx0 - run * 0.98, cx0 + run * 0.98, top, under(0))})
+                GABLE_LO.append({"obj": o_, "box": (T(cx0 - run * 0.98, 0)[0], T(cx0 + run * 0.98, 0)[0], top, under(0))})
         GABLE_HI.extend(hi_)
     # (the bargeboards and the crossed finials (千木): at each gable, each slope's board runs from the eave up along the roof's edge and on
     # past the ridge, straight, as one finial; the two cross over the ridge as one piece of wood (joined where they cross))
@@ -658,7 +692,7 @@ def bay(tag, zc, width, body_h, ridge_h, depth=0.13):
     # grain running along it, a gold cap on each end)
     n = 3 if width > 0.12 else 2
     gap = width * (0.32 if n == 3 else 0.55)
-    LL = 0.05
+    LL = 0.05 * KX()   # (item 1131: as long as the shallower roof is deep, round across)
     for k in range(n):
         z = zc + (k - (n - 1) / 2) * gap
         # (item 573: eight round (twelve), three cuts along it (four), its ends taken off inside the gold caps: 64 triangles, it was 140)
@@ -690,7 +724,7 @@ def bay(tag, zc, width, body_h, ridge_h, depth=0.13):
         out.append(lg)
         for sx in (-1, 1):
             # (item 573: eight round (twelve), the face against the log taken off: 22 triangles, they were 44)
-            cp_ = cyl(f"Kami{tag}KatsuogiCap{k}{sx}", 0.0058, 0.0045, P(cx0 + sx * (LL / 2 - 0.0005), ridge_h + 0.025, z), M["gold"], rot=(0, math.pi / 2, 0), verts=8)
+            cp_ = cyl(f"Kami{tag}KatsuogiCap{k}{sx}", 0.0058, 0.0045 * KX(), P0(T(cx0, z)[0] + sx * (LL / 2 - 0.0005 * KX()), ridge_h + 0.025, T(cx0, z)[1]), M["gold"], rot=(0, math.pi / 2, 0), verts=8)
             bm = bmesh.new()
             bm.from_mesh(cp_.data)
             bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.normal.z * sx < -0.9], context="FACES")
@@ -811,6 +845,7 @@ for sz in (-1, 1):
             parts.append(box(f"KamiGoheiShide{sz}{side}{j}", S(0.0004, 0.0085, 0.0055),
                              P(GX - 0.0012, DY + 0.104 - 0.0045 - j * 0.0073, gz + side * (0.0036 + (0.0024 if j % 2 else 0))), M["shide"], uv=0))
 
+_K[0] = False
 # =====================================================================
 # Inside: in the middle bay a little stone Ebisu (恵比寿), seated, round and smiling under his folded eboshi, a sea bream under his left arm
 # and his fishing rod over his right shoulder, carved from one grey granite; in each side bay a talisman (御札) in its paper wrapper,
@@ -1064,7 +1099,31 @@ hi.select_set(True)
 lo.select_set(True); bpy.context.view_layer.objects.active = lo
 bake("DIFFUSE", img_c, pass_filter={"COLOR"})
 bpy.ops.object.select_all(action="DESELECT"); hi.select_set(True); lo.select_set(True); bpy.context.view_layer.objects.active = lo
+
+
+def _shrine_as_modelled(back):
+    """(item 1131) the shrine built so far (its every mesh, in the world) taken back to the size it was modelled at before it was built as wide
+    as the game draws it (back=True), or out to that again (back=False): his hollows' shadow (the AO bake, the one bake that sees what's
+    round him) is baked with the shrine about him as it always was, so his colour comes out as it was (built wide, the bay's front wall stood
+    where he's baked, and darkened 6% of his picture by up to a third)"""
+    for o in parts:
+        if o.type != "MESH":
+            continue
+        mw = o.matrix_world.copy()
+        inv = mw.inverted()
+        for vt in o.data.vertices:
+            w = mw @ vt.co
+            if back:
+                w.x, w.y = SHRINE_PIVOT + (w.x - SHRINE_PIVOT) / SHRINE_DEEP, w.y / SHRINE_WIDE
+            else:
+                w.x, w.y = SHRINE_PIVOT + (w.x - SHRINE_PIVOT) * SHRINE_DEEP, w.y * SHRINE_WIDE
+            vt.co = inv @ w
+        o.data.update()
+
+
+_shrine_as_modelled(True)
 bake("AO", img_a)
+_shrine_as_modelled(False)
 # (the colour darkened where the shadows gather in the cuts and hollows, so they read as carved even under flat light)
 col = np.array(img_c.pixels[:], np.float32).reshape(BK, BK, 4)
 ao = np.array(img_a.pixels[:], np.float32).reshape(BK, BK, 4)[..., :1]
@@ -1127,8 +1186,11 @@ for o in eb:
     mw = o.matrix_world.copy()
     o.parent = ebisu
     o.matrix_world = mw
-ebisu.location = P(BX + 0.012, DY + 0.005 + 0.016, 0)
+# (item 1131: where the game had him, in the shrine it drew shallower: it took his place back with the shrine about its pivot and then
+# undid that for him alone, so he stood SHRINE_PIVOT * (1 - SHRINE_DEEP) further back than the bay's floor's own shift)
+ebisu.location = P(BX + 0.012 + SHRINE_PIVOT * (1 - SHRINE_DEEP), DY + 0.005 + 0.016, 0)
 parts += eb + [ebisu]
+_K[0] = True
 # (the talismans in the side bays, against their back walls; before each a masakaki (真榊), the pair of them flanking the god (the owner's: the
 # bays had held two little vases of sakaki and a stand of rice cakes with an orange). Each a black-lacquered stand, a wooden pole with a
 # gilt cap and a sprig of sakaki at its top, the five colours of silk (五色絹: green, yellow, red, white, purple) hanging from a gilt
@@ -1179,7 +1241,9 @@ def masakaki(tag, x, zc, right):
     # just before it)
     bar = top - 0.006
     # (the silk: the five colours across, from where it's tied to below the middle; a face to the front and one to the back)
-    W_, L_, xs, G_ = 0.026, 0.044, x - 0.0012, 0.005
+    # (the silk and what hangs before it as far in front of the pole as they were, not drawn in with the shallower shrine (item 1131: at 0.72
+    # of 1.2 mm the silk cut into the pole, and lay a quarter of a millimetre off the mirror's back))
+    W_, L_, xs, G_ = 0.026, 0.044, x - 0.0012 / KX(), 0.005
     # (bound to the pole where it's tied by a gilt band, its five strips a centimetre across there, spreading to their full width below)
     out.append(cyl(f"Kami{tag}SilkBand", 0.0019, 0.0022, P(x, bar - 0.0004, zc), M["gold"], verts=8))
     q = [P(xs, bar - 0.0007, zc - G_), P(xs, bar - 0.0007, zc + G_), P(xs, bar - L_, zc + W_ / 2), P(xs, bar - L_, zc - W_ / 2)]
@@ -1190,7 +1254,7 @@ def masakaki(tag, x, zc, right):
             vi = silk.data.loops[li].vertex_index % 4
             uvl[li].uv = ((0, 1, 1, 0)[vi], (1, 1, 0, 0)[vi])
     out.append(silk)
-    hx = x - 0.0024
+    hx = x - 0.0024 / KX()
     if right:
         # (the mirror, a gilt disc on its cord from the pole; the jewel, a green bead, hung under it)
         out.append(box(f"Kami{tag}Cord", S(0.0005, 0.005, 0.0005), P(hx, bar - 0.0025, zc), M["shide"], uv=0))
@@ -1225,8 +1289,10 @@ sn = []
 
 
 def tube(name, pts, radii, mat_, ring=10):
-    """a tube along pts (game frame), radius radii[i] at each; its UVs round it and along it"""
+    """a tube along pts (game frame), radius radii[i] at each; its UVs round it and along it. (Item 1131: its line where the shrine built
+    wide puts it, the tube round about it)"""
     bm = bmesh.new() if False else None
+    pts = [(T(q_[0], q_[2])[0], q_[1], T(q_[0], q_[2])[1]) for q_ in pts]
     vs, fs, uvs = [], [], []
     n = len(pts)
     for i, p_ in enumerate(pts):
@@ -1240,7 +1306,7 @@ def tube(name, pts, radii, mat_, ring=10):
         for k in range(ring):
             ang = 2 * math.pi * k / ring
             q = Vector(p_) + (u_ * math.cos(ang) + w_ * math.sin(ang)) * radii[i]
-            vs.append(P(q.x, q.y, q.z))
+            vs.append(P0(q.x, q.y, q.z))
             uvs.append((k / ring, i / (n - 1) * 6))
     for i in range(n - 1):
         for k in range(ring):
@@ -1359,6 +1425,7 @@ for k, t in enumerate((0.07, 0.375, 0.625, 0.93)):
     h = 3 * (SH_ - 0.0022) + SH_ * 1.15
     sn.append(card(f"KamiShide{k}", (c.x - r * 1.1 - 0.0004, y - h / 2, c.z), SW * 1.6, h, "x", M["shideCard"]))
 parts += sn
+_K[0] = False
 
 root = bpy.data.objects.new("Kamidana", None)
 bpy.context.collection.objects.link(root)
@@ -1822,7 +1889,9 @@ for o in sx_:
 # (no apron under it: it's a shelf hung on the wall now, on two cloud brackets, the owner's)
 # =====================================================================
 tx_ = []
-TD, TL, TT = 0.58, 0.9, 0.034
+# (item 1131: built at the size the game draws it, 0.36 deep and 0.837 long (it drew a 0.58 by 0.9 one scaled down to that, TABLE_DEEP and
+# TABLE_LONG, its gold corners oblong, its nails oval, its front lip thinner than its sides): its corners square, its lips alike, its nails round)
+TD, TL, TT = 0.36, 0.9 * 0.93, 0.034
 M["keyaki"] = [pbr(f"KamiTable{k}", (1, 1, 1), tex=t, rough=0.45) for k, t in enumerate(keyaki_texs)]
 M["keyakiDark"] = pbr("KamiTableDark", (1, 1, 1), tex=keyaki_dark_tex, rough=0.5)
 for k in range(3):
@@ -1869,7 +1938,9 @@ BR_PROFILE = [(0.0, 0.0), (BR_D, 0.0),
               (0.05, -0.236), (0.036, -0.262),
               (0.036, -0.33), (0.03, -0.35), (0.018, -0.36), (0.006, -0.356), (0.0, -0.35)]
 _nb = len(BR_PROFILE)
-_bv = [P(-u, v, -BR_T / 2) for u, v in BR_PROFILE] + [P(-u, v, BR_T / 2) for u, v in BR_PROFILE]
+# (item 1131: half as long down the wall as it was drawn first, the owner's (2026-11-11), built so here: the game had drawn it with half its
+# height, a scale on it)
+_bv = [P(-u, v * 0.5, -BR_T / 2) for u, v in BR_PROFILE] + [P(-u, v * 0.5, BR_T / 2) for u, v in BR_PROFILE]
 _bf = [tuple(range(_nb))[::-1], tuple(range(_nb, 2 * _nb))] + [(i, (i + 1) % _nb, _nb + (i + 1) % _nb, _nb + i) for i in range(_nb)]
 bracket_ = mesh_obj("KamiBracketBoard", _bv, _bf, M["keyakiDark"])
 _bm = bmesh.new(); _bm.from_mesh(bracket_.data)
@@ -2223,7 +2294,9 @@ glaze_ = mix(glaze_, (0.04, 0.26, 0.3), smooth(0.74, 0.93, band) * smooth(0.35, 
 glaze_ = mix(glaze_, (0.05, 0.24, 0.14), smooth(0.8, 0.95, fbm(512, 5, 5, 4)) * 0.6)              # (emerald pools)
 glaze_ = mix(glaze_, (0.3, 0.42, 0.46), smooth(0.94, 0.995, band) * 0.25)                         # (paler where it thinned)
 M["ruri"] = pbr("KamiRuri", (1, 1, 1), tex=image("ruri", glaze_), rough=0.08, coat=1.0)
-CST, RX_S, RZ_S = 0.0175, 0.029, 0.128
+# (item 1131: as long as the game draws it, 0.6 of the 0.128 it was modelled with (CUPSTAND_SHORT): the same rounded oblong, the game's scale
+# on it taken off)
+CST, RX_S, RZ_S = 0.0175, 0.029, 0.128 * 0.6
 # (the section from the foot's middle out and round to the well's middle: (how far out, as a part of the outline), height)
 SEC = [(0.0, 0.0), (0.78, 0.0), (0.82, 0.0015), (0.83, 0.0045), (0.8, 0.006), (0.86, 0.008), (0.94, 0.012), (1.0, 0.0165), (1.035, 0.021),
        (1.045, 0.0232), (1.025, 0.0238), (0.985, 0.0212), (0.95, 0.0185), (0.9, 0.0176), (0.0, CST)]

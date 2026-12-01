@@ -10,7 +10,7 @@ import { Movable } from '@/shops/grill/editor/Movable'
 import { getEdit } from '@/shops/grill/edit'
 import { setTip } from '@/scene/interact/hoverTip'
 import { canvasTex, ROOM_K } from './base'
-import { KAMIDANA_URL, kamidanaOf, KamiCopy, OrangePlate, SANBO_FLOOR, SanboPart, Sanbo, KamidanaModel, ContactShadow, BLESSING, SHRINE_OPEN, RIPPLE, SPARKS, MOTES, pointsEach, STAR, easeOut, SHRINE_WIDE, SHRINE_DEEP, ShrineDoors, SHRINE_LIFT, Kamidana, KAMI_SC, SHRINE_BACK, CUP_DZ_ALTAR, CUP_FLOOR, CUP_FULL, cupInnerR, GLOW } from './shrine'
+import { KAMIDANA_URL, kamidanaOf, KamiCopy, OrangePlate, SANBO_FLOOR, SanboPart, Sanbo, KamidanaModel, ContactShadow, BLESSING, SHRINE_OPEN, RIPPLE, SPARKS, MOTES, pointsEach, STAR, easeOut, SHRINE_DEEP, ShrineDoors, SHRINE_LIFT, Kamidana, KAMI_SC, SHRINE_BACK, CUP_DZ_ALTAR, CUP_FLOOR, CUP_FULL, cupInnerR, GLOW } from './shrine'
 
 /**
  * The altar on the shelf by the door: the household shrine (神棚), a pair of sake flasks (御神酒徳利) and a cup set out before it, a
@@ -70,9 +70,9 @@ export const ALTAR_D = 0.58
 // 1.5 cm before the front of the cups' stand, the foremost thing on it: 0.39)
 // (and again, a little shallower and a little shorter (the owner's, 2026-11-15, item 119), the cups' stand set back 2.5 cm to stay on it, the
 // vases and the book in toward the middle)
+// (item 1131: the model builds it this deep (0.36) and 0.837 long, where the game had scaled a 0.58 by 0.9 one; this is how far forward of the
+// wall it then stands, its back to the wall)
 const TABLE_DEEP = 0.36 / ALTAR_D
-/** and shorter along the wall than it was modelled, about its middle */
-const TABLE_LONG = 0.93
 /** where the two little lanterns stand on the shelf, in its frame: beside the shrine's base's front corners (its plinth out to 0.2475 across,
  * its front at 0.065), between it and the vases (from 0.325 across), behind the flask and the book */
 // (forward of where they stood and in a little, either side of the cups' shortened stand, and a little smaller (the owner's, 2026-11-11):
@@ -88,7 +88,9 @@ const OMIKI_MS = 180000
 /** the small shrine's offering table (blender/kamidana.py's KamiTable): three keyaki boards, a dark lip with a gold line inside it, gold front
  * corners, the arched apron below; in the altar's own frame (its top's surface at y = 0, its front at x = -D/2) */
 export function AltarTable() {
-  return <group position-x={(ALTAR_D / 2) * (1 - TABLE_DEEP)} scale={[TABLE_DEEP, 1, TABLE_LONG]}><KamidanaModel part="table" /></group>
+  // (the model builds it this deep and long (0.36 by 0.837), its corners square and its nails round: it was drawn so with a scale here, item
+  // 1131)
+  return <group position-x={(ALTAR_D / 2) * (1 - TABLE_DEEP)}><KamidanaModel part="table" /></group>
 }
 function Sutra() {
   return (
@@ -368,13 +370,14 @@ export function Altar({ omiki }: { omiki?: { pouredAt: number | null; onPour: ()
         {/* (pointed at, the shrine is only named (it isn't clicked: no glow, the cursor as it is); its doors and the flask are what's worked) */}
         <group onPointerOver={(e) => { e.stopPropagation(); if (getEdit().on) return; setTip({ title: '神棚', hint: '供奉惠比壽；點御神酒供酒，點門開關' }) }}
           onPointerOut={() => setTip(null)}>
-          <group scale-z={SHRINE_WIDE} scale-x={SHRINE_DEEP}><StaticBatch plain><Kamidana part="shrine" /></StaticBatch></group>
+          {/* (as wide and as shallow as the model builds it: it was drawn so with a scale here, its round parts oval, item 1131) */}
+          <StaticBatch plain><Kamidana part="shrine" /></StaticBatch>
         </group>
-        {/* (its doors, which open; the Ebisu inside, a piece of its own: brought back with the shallower shrine, he himself not squashed) */}
-        <group scale-x={SHRINE_DEEP}><group position={[-0.14, SHRINE_LIFT, 0]}>
+        {/* (its doors, which open; the Ebisu inside, a piece of its own: where the model has them, built as the shrine's drawn (item 1131)) */}
+        <group position={[-0.14, SHRINE_LIFT, 0]}>
           <ShrineDoors />
-          <Movable id="ebisu" label="惠比壽石像"><group scale-x={1 / SHRINE_DEEP} {...nameOver('惠比壽石像', '七福神之一，保佑生意興隆、漁獲豐收')}><KamidanaModel part="ebisu" /></group></Movable>
-        </group></group>
+          <Movable id="ebisu" label="惠比壽石像"><group {...nameOver('惠比壽石像', '七福神之一，保佑生意興隆、漁獲豐收')}><KamidanaModel part="ebisu" /></group></Movable>
+        </group>
       </group></Movable>
       {/* (the vases and the cups beside it, each its own piece: not part of what's pointed at, they don't light with it; the vases not batched,
           a batch takes no clicks, and clicked they change their flowers) */}

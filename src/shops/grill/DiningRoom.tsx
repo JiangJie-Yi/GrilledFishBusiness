@@ -25,7 +25,7 @@ import { SakeStack, WillowModel, LAMP_DROP } from './dining/props'
 import { MilkCrate, DrinkCartons, SakeHit, CrateBoxes, CrateBottles, StockHit } from './dining/crates'
 import { WallSpeaker } from './dining/speaker'
 import { ExitSign } from './dining/exitSign'
-import { GENKAN_SWITCH, SWITCH_STEP, WC_POST_FACE, LightSwitch, DoubleSwitch } from './dining/switches'
+import { GENKAN_SWITCH, SWITCH_STEP, SWITCH_SIZE, DOUBLE_SIZE, WC_POST_FACE, LightSwitch, DoubleSwitch } from './dining/switches'
 import { RiceSacks } from './dining/riceSacks'
 
 /** (item 1126) the dark rail's foot under the frieze, in ROOM_K's measure (the wall's 2.3 less the beam's 0.1, the frieze, and the rail's
@@ -334,22 +334,23 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
         {altar && <Movable id="exitsign" label="逃生出口燈"><group name="look-exit" position={[-0.045 * ROOM_K, 2.08 * ROOM_K, to - 0.62]} rotation-y={-Math.PI / 2} scale={ROOM_K}><ExitSign /></group></Movable>}
         {/* (by the way in, at hand height, between the shoe cupboard and the corner: the room's light switch, and beside it the door's lanterns'
             (the owner's: moved from by the round window; neither puts out the exit sign, the emergency light)) */}
-        {altar && <Movable id="lightswitch-room" label="店內電燈開關"><group position={[-0.002, 1.12 * ROOM_K, to - GENKAN_SWITCH]} scale={ROOM_K}><LightSwitch circuit="room" /></group></Movable>}
-        {altar && <Movable id="lightswitch-door" label="門口燈籠開關"><group position={[-0.002, 1.12 * ROOM_K, to - GENKAN_SWITCH + SWITCH_STEP * ROOM_K]} scale={ROOM_K}><LightSwitch circuit="door" /></group></Movable>}
+        {/* (item 1131: each plate a JIS wide plate's size, SWITCH_SIZE, about its middle) */}
+        {altar && <Movable id="lightswitch-room" label="店內電燈開關"><group position={[-0.002, 1.12 * ROOM_K, to - GENKAN_SWITCH]} scale={ROOM_K * SWITCH_SIZE}><LightSwitch circuit="room" /></group></Movable>}
+        {altar && <Movable id="lightswitch-door" label="門口燈籠開關"><group position={[-0.002, 1.12 * ROOM_K, to - GENKAN_SWITCH + SWITCH_STEP * ROOM_K]} scale={ROOM_K * SWITCH_SIZE}><LightSwitch circuit="door" /></group></Movable>}
         {/* (and each toilet's lights' switch, slim, on the post between the two doors, each on its own door's side of it (the owner's): beside
             each door's outer side the door slid open over it) */}
         {/* (one plate with two rockers, the men's and the women's, in the middle of the post (the owner's: two slim plates side by side
             showed a seam between them, their edges near the post's)) */}
         {door !== undefined && (
           <Movable id="wcswitch" label="廁所電燈開關">
-            <group position={[-WC_POST_FACE - 0.002, 1.12 * ROOM_K, door]} scale={ROOM_K}><DoubleSwitch circuits={['wcM', 'wcF']} /></group>
+            <group position={[-WC_POST_FACE - 0.002, 1.12 * ROOM_K, door]} scale={ROOM_K * DOUBLE_SIZE}><DoubleSwitch circuits={['wcM', 'wcF']} /></group>
           </Movable>
         )}
         {altar && <Movable id="altar" label="供桌" blocks><StaticBatch plain><group position={[(-ALTAR_D / 2) * ALTAR_SCALE, ALTAR_Y, shelfZ]} scale={ALTAR_SCALE}><AltarTable />
           {/* hung on the wall on two cloud brackets (雲形の棚受け, blender/kamidana.py's KamiBracket, the owner's after their photo): an arm under
               the shelf ending in a cloud's head, the cloud stepping back down to the plate on the wall, which runs on below to a rounded end */}
-          {/* (half as long down the wall as they were (the owner's, 2026-11-11), from the shelf's underside) */}
-          {[-0.35, 0.35].map((z) => <group key={z} position={[ALTAR_D / 2, -0.034, z]} scale-y={0.5}><KamiCopy part="bracket" /></group>)}</group></StaticBatch></Movable>}
+          {/* (half as long down the wall as they were (the owner's, 2026-11-11), from the shelf's underside: the model builds them so, item 1131) */}
+          {[-0.35, 0.35].map((z) => <group key={z} position={[ALTAR_D / 2, -0.034, z]}><KamiCopy part="bracket" /></group>)}</group></StaticBatch></Movable>}
         {/* (the visitors' signed boards, notes and photographs on the plaster over the shoe cupboard, by the way in (item 295)) */}
         {/* (item 1096: all of them ROOM_K the size and as high, laid out from the wall's end as they were) */}
         {altar && <group position-z={to} scale={ROOM_K}><WallSigns end={0} /></group>}

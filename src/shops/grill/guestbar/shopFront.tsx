@@ -15,7 +15,7 @@ import { slideDoorSound } from '@/shops/grill/sounds/restroomSound'
 import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
 import { FIGURES, CARRIED, DOOR_LANE, ROOM_K } from '@/shops/grill/bar'
 import { tick } from '@/scene/kit/speed'
-import { paperColour } from './lanterns'
+import { paperColour, DOOR_GAP } from './lanterns'
 
 /**
  * The shop's front over the way in (item 300, the owner's, 2026-11-17: 「玄關門的門改成，這樣。」「指屋頂」, after a picture of an izakaya's
@@ -201,7 +201,7 @@ function GenkanDoorImpl() {
   const gltf = useGLTF(DOOR_URL) as unknown as { scene: THREE.Group }
   const ref = useRef<THREE.Group>(null)
   const scene = useThree((s) => s.scene)
-  const { obj, moving, leaves } = useMemo(() => {
+  const { obj, moving, leaves, lintel } = useMemo(() => {
     const r = gltf.scene.clone(true)
     const wood = new Map<THREE.Material, THREE.Material>()
     r.traverse((o) => {
@@ -235,8 +235,13 @@ function GenkanDoorImpl() {
     s0?.parent?.add(leaves)
     for (const n of ['GenkanDoorS', 'GenkanDoorN']) { const o = r.getObjectByName(n); if (o) leaves.add(o) }
     const moving = Object.entries(DOOR_RUN).flatMap(([n, run]) => { const o = r.getObjectByName(n); return o ? [{ o, run, x0: o.position.x }] : [] })
-    return { obj: r, moving, leaves }
+    // (item 1131: the lintel's underside, the leaves' tops, in the door's own frame (the model's drawn as it is, nothing scaling it): where
+    // the noren folds out over one walking out is worked out from it (entrance, DOOR_GAP))
+    r.updateMatrixWorld(true)
+    const lintel = new THREE.Box3().setFromObject(leaves).max.y
+    return { obj: r, moving, leaves, lintel }
   }, [gltf])
+  useEffect(() => { DOOR_GAP.lintel = lintel }, [lintel])
   const st = useRef<DoorState>(doorShut())
   const wanted = useRef(false)
   /** held open by the player (clicked open: it stays open till it's clicked again; item 415, the owner's 「我也可以互動」) */
@@ -318,8 +323,9 @@ function GenkanDoorImpl() {
   // open, or let go (doorClicked); in edit mode nothing: the piece is picked as any other)
   return (
     <group ref={ref}>
-      {/* (item 1096: ROOM_K as high about its sill, as wide: the way through as wide for the people) */}
-      <group position-y={DOOR_SILL}><group scale-y={ROOM_K}><group position-y={-DOOR_SILL}>
+      {/* (item 1096: ROOM_K as high about its sill, as wide: the way through as wide for the people. Item 1131: built so in
+          blender/genkandoor.py (its heights as seen, its carvings round and its brass square at them), drawn as it is: the scale-y here
+          that squashed it is gone) */}
       <primitive object={obj}
         onPointerOver={(e: ThreeEvent<PointerEvent>) => {
           if (getEdit().on) return
@@ -336,7 +342,6 @@ function GenkanDoorImpl() {
           held.current = doorClicked(st.current)
           setTip({ title: DOOR_TIP, hint: doorHint(held.current) })
         }} />
-      </group></group></group>
     </group>
   )
 }

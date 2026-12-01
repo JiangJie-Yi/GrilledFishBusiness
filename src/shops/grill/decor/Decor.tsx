@@ -53,7 +53,7 @@ export const DECOR = {
   crate: { at: [0.62, -2.0], r: 0.38 },
   // (lying at the table's back, left of the knives: the front middle is the notch cut in under the hearth, its right the tasting bowl)
   fan: { at: [-1.79, -0.68], r: 0.3 },
-  // (drawn 1.8 times its own size, at the table's back, left of the middle, well in from the bar's lip (its corner, where it stood, had it
+  // (drawn its own size (item 1131; 1.8 times it was), at the table's back, left of the middle, well in from the bar's lip (its corner, where it stood, had it
   // into the lip), clear of the hearth's frame and the crate; what's drawn is this and the edit's own offset for it (edit.ts BASES))
   // (moved 0.45 to the left along the table, as the owner drew: out of the hearth's corner)
   lantern: { at: [-1.612, -0.937], r: 0.34 },
@@ -337,7 +337,9 @@ const GLOW = canvas(128, 128, (g) => {
  * brightens and dims a little as it flickers, a warm halo hangs round it, and (on a strong GPU) it throws a little
  * flickering light on what's near. A click puts it out or lights it again; it isn't moved by hand (only in edit mode).
  */
-const LANTERN_SCALE = 1.8
+// (item 1131, the owner's 「物件的比例都有對照清楚了嗎?確定有的不會太大或太小?」: drawn 1.8 times its own size it stood 1.11 tall on the
+// table, two thirds of the staff's height (1.77); a floor andon's own size now, 0.62)
+const LANTERN_SCALE = 1.0
 const ANDON_URL = import.meta.env.BASE_URL + 'models/andon.glb'
 /** the kumiko's tint lit (its own pale wood, warm against the glowing paper) and out (the frame's dark brown) */
 const KUMIKO_LIT = new THREE.Color('#ffffff')
@@ -838,7 +840,9 @@ const KNIVES_URL = import.meta.env.BASE_URL + 'models/knives.glb'
 /** the knife board (blender/knives.py) on the hearth frame's right-hand face: how far along that face is, where along the side its middle is,
  * how high it's hung, and its size (the model's real size, drawn up a little to the hearth's) */
 /** the rack's middle, how high (its handles just under the top's edge over the notch), and how big it's drawn */
-const KNIFE_BOARD = { y: -0.51, scale: 1.3 }
+// (item 1131: drawn 1.3 times the model's real size it was, the board 0.57 wide and the knives a third as long again as a cook's; its real
+// size now, its top where it was (y raised as much as the top came down))
+const KNIFE_BOARD = { y: -0.417, scale: 1.0 }
 /** what's metal on it: the blades' steel, the gyuto's nickel spacer, the brass screws (real metal, the studio in them, so the steel gleams) */
 const KNIFE_METAL = /Steel|Silver|Screw/
 function KnifeSet() {
@@ -1077,9 +1081,14 @@ function DenkiNabe() {
       const src = m.material as THREE.MeshStandardMaterial
       let t = made.get(src)
       if (!t) {
-        // (the stainless rim and lid real metal, the studio in it; the lamp lit by the game; the rest in the room's toon light)
+        // (the stainless rim and lid real metal, the studio in it, and its body a brushed stainless (item 1137: a pastel green toon it was);
+        // the lamp lit by the game; the rest in the room's toon light)
         if (src.name === 'DenkiLamp') t = lamp
-        else if (src.name === 'DenkiSteel' || src.name === 'DenkiPot') { const g = new THREE.MeshStandardMaterial({ color: src.color.clone(), metalness: 0.85, roughness: 0.28, envMapIntensity: 0.9 }); reflectStudio(g); t = g }
+        else if (src.name === 'DenkiSteel' || src.name === 'DenkiPot' || src.name === 'DenkiBody') {
+          const g = new THREE.MeshStandardMaterial({ color: src.color.clone(), metalness: 0.85, roughness: src.name === 'DenkiBody' ? 0.38 : 0.28, envMapIntensity: 0.9 })
+          reflectStudio(g)
+          t = g
+        }
         else t = new THREE.MeshToonMaterial({ color: src.color.clone(), map: src.map ?? null })
         made.set(src, t)
       }

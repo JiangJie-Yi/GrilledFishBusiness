@@ -319,7 +319,7 @@ export const WALL_PIECES: WallPiece[] = [
   { id: 'sign-photo1', label: '合照（開店紀念）', back: 0.792, up: 1.66, t: 0.012, tilt: 0, layer: 0, rect: WALL_SIGNS.photos[1], edge: WALL_SIGNS.wood },
   { id: 'sign-card1', label: '簽名色紙（黒川）', back: 1.027, up: 0, t: 0.004, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[0], edge: WALL_SIGNS.gold, lean: true },
   { id: 'sign-card2', label: '圓色紙（さくら）', back: 0.792, up: 0, t: 0.005, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[1], edge: WALL_SIGNS.gold, lean: true, round: true },
-  { id: 'sign-card3', label: '黑卡金字（Ken & Yui）', back: 0.4, up: 1.645, t: 0.002, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[2], edge: WALL_SIGNS.black },
+  { id: 'sign-card3', label: '黑卡金字（健與結衣）', back: 0.4, up: 1.645, t: 0.002, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[2], edge: WALL_SIGNS.black },
   { id: 'sign-card4', label: '拍立得（林小雨）', back: 0.4, up: 1.435, t: 0.002, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[3], edge: WALL_SIGNS.card },
   { id: 'sign-card5', label: '木牌（阿翔）', back: 0.4, up: 1.24, t: 0.008, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[4], edge: WALL_SIGNS.hinoki },
   { id: 'sign-card6', label: '金箔小色紙（美咲）', back: 0.599, up: 0, t: 0.003, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[5], edge: WALL_SIGNS.gold, lean: true },
@@ -807,10 +807,13 @@ type SignPiece = { kind: SignKind; to: string; sign: string; name: string; lines
 export const SIGN_PIECES: SignPiece[] = [
   { kind: 'shikishi', to: '大将へ', sign: 'Kurokawa', name: '黒川', lines: ['魚が主役の店'], date: '令和七年 師走', pen: 'sumi', seed: 67, cap: 0, end: 'loop', seal: '黒川' },
   { kind: 'round', to: '', sign: 'Sakura', name: 'さくら', lines: ['炭火の香り'], date: '', pen: 'sumi', seed: 11, cap: 1, end: 'under', seal: '桜' },
-  { kind: 'black', to: 'To Chef', sign: 'Kenyui', name: 'Ken & Yui', lines: ['Happy 1st Anniversary'], date: '2026.11.8', pen: 'black', seed: 37, cap: 2, end: 'loop', doodle: 'heart' },
+  // (item 1137: the shop's a Japanese izakaya in Taiwan: its Taiwanese regulars' cards in their Chinese (林小雨, 阿翔), the Japanese visitors' in
+  // Japanese (健 & 結衣's was in English, 美咲 signed in a pink Latin flourish))
+  { kind: 'black', to: '大将へ', sign: 'Kenyui', name: '健 & 結衣', lines: ['一周年おめでとう！'], date: '2026.11.8', pen: 'black', seed: 37, cap: 2, end: 'loop', doodle: 'heart' },
   { kind: 'polaroid', to: 'To 火鉢', sign: 'Xiaoyu', name: '林小雨', lines: ['好吃到想哭！'], date: '2026.6.12', pen: 'blue', seed: 23, cap: 2, end: 'rise' },
   { kind: 'wood', to: '給老闆', sign: 'Ahsiang', name: '阿翔', lines: ['老闆加油！'], date: '2026.11.15', pen: 'black', seed: 41, cap: 0, end: 'under', doodle: 'fish' },
-  { kind: 'gold', to: '店長さんへ', sign: 'Misaki', name: '大阪より 美咲', lines: ['また来ます！'], date: '2026.10.21', pen: 'pink', seed: 53, cap: 1, end: 'rise', doodle: 'heart' },
+  // (her name written by hand in kana, not a Latin flourish: a sign in kana is drawn as handwriting (signGold))
+  { kind: 'gold', to: '店長さんへ', sign: 'みさき', name: '大阪より 美咲', lines: ['また来ます！'], date: '2026.10.21', pen: 'pink', seed: 53, cap: 1, end: 'rise', doodle: 'heart' },
   { kind: 'tanzaku', to: '', sign: 'Seiran', name: '青嵐', lines: ['串焼きの煙', 'やさしき夜長かな'], date: '', pen: 'sumi', seed: 29, cap: 0, end: 'under', seal: '青' },
 ]
 /** a point of an autograph in its own frame: x along it, y up it, its capital about a unit tall */
@@ -1187,7 +1190,9 @@ function signGold(g: CanvasRenderingContext2D, [x0, y0, w0, h0]: number[], c: Si
   const ink = PENS[c.pen]
   g.fillStyle = ink; g.strokeStyle = ink; g.lineCap = 'round'; g.lineJoin = 'round'
   words(g, c.to, x + w * 0.08, y + h * 0.14, h * 0.072, 'left')
-  signInto(g, autograph(c.sign, c.seed, c.cap, c.end), [x + w * 0.1, y + h * 0.2, w * 0.78, h * 0.44], 0.22, h * 0.03)
+  // (a name in kana written large by hand, a little aslant, where a Latin one is a flourish (item 1137))
+  if (/[^\x00-\x7f]/.test(c.sign)) { g.save(); g.translate(x + w * 0.46, y + h * 0.44); g.rotate(-0.1); words(g, c.sign, 0, 0, h * 0.17, 'center'); g.restore() }
+  else signInto(g, autograph(c.sign, c.seed, c.cap, c.end), [x + w * 0.1, y + h * 0.2, w * 0.78, h * 0.44], 0.22, h * 0.03)
   if (c.doodle) { doodle(g, c.doodle, x + w * 0.86, y + h * 0.22, h * 0.1); doodle(g, c.doodle, x + w * 0.76, y + h * 0.13, h * 0.06) }
   doodle(g, 'star', x + w * 0.14, y + h * 0.66, h * 0.07)
   words(g, c.lines[0], x + w / 2, y + h * 0.79, h * 0.088, 'center')
