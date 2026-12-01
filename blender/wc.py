@@ -695,7 +695,9 @@ def washstand():
     flat_ends(fin(bowl, "WashBowl", M["bowl"], parts))
     bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.027, depth=0.004, location=P(-0.21, T + 0.035, 0))
     # (the drain's, its holes', the tap's round parts' and the pump's neck's ends shaded flat (item 901): each a cylinder smooth all over, its
-    # faces shaded as domes, 48 to 51 degrees off at their rims; the soap bottle's glass left as it is: glossy, and its top and foot hardly seen)
+    # faces shaded as domes, 48 to 51 degrees off at their rims; the soap bottle's glass left as it is: glossy, and its top and foot hardly seen;
+    # and the tap's body: its free end faces the one at the basin, and flat, the polished brass took the dark room behind them as one dull brown
+    # disc, a hole in the tap (shots/w901, the same camera before and after), where the dome's sheen reads as a brass end)
     flat_ends(fin(active(), "WashDrain", M["brass"], parts))
     for k in range(6):
         a = k * math.pi / 3
@@ -769,7 +771,7 @@ def washstand():
     bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.026, depth=0.01, location=P(-0.005, HY, 0), rotation=(0, math.pi / 2, 0))
     flat_ends(fin(active(), "WashTapRose", M["brass"], parts))
     bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.015, depth=0.08, location=P(-0.045, HY, 0), rotation=(0, math.pi / 2, 0))
-    flat_ends(fin(active(), "WashTapBody", M["brass"], parts))
+    fin(active(), "WashTapBody", M["brass"], parts)
     bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.017, depth=0.03, location=P(-0.045, HY + 0.022, 0))
     flat_ends(fin(active(), "WashTapBonnet", M["brass"], parts))
     fin(tube("WashTapSpout", [(-0.08, HY, 0.0), (-0.13, HY + 0.002, 0.0), (-0.18, HY - 0.012, 0.0), (-0.204, HY - 0.045, 0.0), (-0.21, HY - 0.07, 0.0)],
