@@ -94,3 +94,15 @@ export const BOWL_RUN = 3
  * rice cooked or the soup hot, a clean bowl); a row free at the counter for them (`row`) */
 export const bowlRunGoes = (done: number, s: { pressing: boolean; fillable: boolean; row: boolean }) =>
   done < BOWL_RUN && !s.pressing && s.fillable && s.row
+
+/**
+ * (item 1098, the owner's 「我覺得打飯 + 味僧湯，可以交給服務員就好，動線規劃好即可。」) whose a customer's rice and soup are to fill at the
+ * warmer (the cooker and the pot) and carry out: the servers' while one's at work (in at their place, not gone home), the owner's serving the
+ * floor with none hired, and anyone's with no crew at all; the third cook's only with no server in (before they've come, after they've gone),
+ * as they all were before. Their cooking stays his: the rice washed and put on, the soup made and topped up.
+ */
+export const bowlsByServers = (s: { crew: boolean; ownerServes: boolean; serversIn: number }) => !s.crew || s.ownerServes || s.serversIn > 0
+/** (item 1098) how much longer (the game's minutes) a customer's bowls have waited than what's plated before a free server fills them first:
+ * the hot food a little ahead, then whichever's waited the longer (the bowls from their asking, the food from the first of it set out) */
+export const FILL_LATE = 6
+export const bowlsBeforeFood = (bowlsWait: number, foodWait: number) => bowlsWait >= 0 && (foodWait < 0 || bowlsWait - FILL_LATE >= foodWait)

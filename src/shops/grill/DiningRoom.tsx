@@ -384,7 +384,10 @@ function ShopPropsImpl({ counters }: { counters: Counter[] }) {
   const speaker = useMemo(() => {
     const along = Math.min(-c0.length / 2 - 0.35, ...counters.slice(1).map((o) => o.at.clone().addScaledVector(o.lay, farOf(o)).sub(c0.at).dot(c0.along)))
     const p = c0.at.clone().addScaledVector(c0.along, along + 0.145).addScaledVector(c0.lay, farOf(c0) + 0.115)
-    p.y += 1.55 * ROOM_K
+    // (item 1108, the owner's 「變小了，也跑位」: as far under the wall's top as it hung before item 1096 (its middle 0.76 under it, its top just
+    // under the wall's), whatever the wall's height: 1.55 ROOM_K over the floor, the editor's 0.518 over that not shrunk with it, its top
+    // came 0.13 over the lowered wall, up in the dark over the frieze (tests/e2e/_speaker1108.mjs))
+    p.y += WALL_H - 0.76
     return { p, yaw: Math.atan2(c0.lay.x, c0.lay.z) }
   }, [c0, counters])
   // (the drinks' stock in the stock room now (item 430: its doorway's where they stood): along its back wall, the beer crates behind the near
@@ -408,7 +411,8 @@ function ShopPropsImpl({ counters }: { counters: Counter[] }) {
     // (not keyed by the language any more: that was for a mat with words on it, long gone, and each switch built all four again, their
     // copies, pictures and ink lines left behind each time)
     <>
-      <Movable id="speaker" label="音箱" baseTurn={[0, 45, 0]} baseScale={0.82 * ROOM_K}><group position={speaker.p} rotation-y={speaker.yaw}><WallSpeaker /></group></Movable>
+      {/* (item 1108: its own size, not ROOM_K's: a speaker's as big beside the people whatever the walls (0.615, the owner saw it smaller)) */}
+      <Movable id="speaker" label="音箱" baseTurn={[0, 45, 0]} baseScale={0.82}><group position={speaker.p} rotation-y={speaker.yaw}><WallSpeaker /></group></Movable>
       {/* (one stack, standing where the two used to) */}
       {/* (on the rush mat (item 717): stood its thickness up, not sunk into it) */}
       <Movable id="sake" label="酒樽"><group ref={sake} position-y={RICE_MAT.t}><StaticBatch plain>
