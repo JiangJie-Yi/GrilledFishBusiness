@@ -89,7 +89,8 @@ export const paceOfStaff = (id: string | null | undefined) =>
     * urgePace(URGED.get(id), typeof performance === 'undefined' ? 0 : performance.now())
 /** a customer looking at something in the room a while (item 348: the shrine, the round window, the fridge, the lucky cat, as they say a word
  * of it): where (the world's x, z), till when (performance.now()); FolkFigure turns their head to it */
-export const GAZE = keep(import.meta.hot, 'GAZE', new Map<number, { x: number; z: number; until: number }>())
+// (item 1133: `from` when it began and `nod`: a little nod of thanks half way through it (to a server setting their food down before them))
+export const GAZE = keep(import.meta.hot, 'GAZE', new Map<number, { x: number; z: number; until: number; from?: number; nod?: boolean }>())
 
 /** a word said by one of the staff (or the owner, 'owner'), shown over their head till `until` (performance.now()); said a character at a
  * time (item 1088, game/world/speechPace's crewWord): from `at`, at `pace`, each stop after a mark `breath` as long (item 1099: their own

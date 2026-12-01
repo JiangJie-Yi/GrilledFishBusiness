@@ -5,7 +5,8 @@
 //   - frames one moved more than JUMP (default 0.2) in a frame (LIST=1 prints each with everyone near it, the frame before and this one);
 //   - frames two stood in each other (nearer than IN, default 0.22; one of them a customer on their feet, the other a customer, a server
 //     or the stock keeper), and who with whom; two customers in each other by what each was doing and where (the bar's frame); those on
-//     the genkan's bench and on their way to it or from it count as customers (`bench-in`, `bench-out`: item 414);
+//     the genkan's bench and on their way to it or from it count as customers (`bench-in`, `bench-out`: item 414), and so do the takeaways
+//     and riders in the genkan (`takeout-<phase>`: item 1134);
 //   - a customer's time in a phase going back (their entry swapped for an older copy).
 // Before item 45, 200 s of it: 225 frames too quick (7.55 a second at most), 15 over 0.2, 942 in each other, 18 times back; after it: 40
 // (3.28), 3, 253, 0.
@@ -58,6 +59,12 @@ await p.evaluate(([JUMP, FAST, IN]) => {
       const w = waiters.find((x) => Math.hypot(x.pos.x - o.position.x, x.pos.z - o.position.z) < 1e-3)
       now.set('s:' + u.staffId, { x: o.position.x, z: o.position.z, o, up: false, ph: w ? `${w.phase} t${(+w.t).toFixed(2)}` : u.role ?? 'staff' })
     }
+    // (item 1134: and the takeaways and riders in the genkan, customers too (keyed 'v' and their id), shown as they've come in)
+    const visitors = window.__visitors?.current, visitorObjs = window.__visitorObjs?.current
+    if (visitors && visitorObjs) for (const [id, o] of visitorObjs) {
+      const v = visitors.get(id)
+      if (v && o.visible && v.fade > 0.05) now.set('v' + id, { x: o.position.x, z: o.position.z, o, up: true, ph: `takeout-${v.phase} t${(+v.t).toFixed(2)}` })
+    }
     const list = [...now.entries()]
     for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
       const [ka, a] = list[i], [kb, b] = list[j]
@@ -65,7 +72,7 @@ await p.evaluate(([JUMP, FAST, IN]) => {
       if (Math.hypot(a.x - b.x, a.z - b.z) < IN) {
         A.inside++
         const kind = `${ka[0] === 'g' ? 'guest' : a.ph}-${kb[0] === 'g' ? 'guest' : b.ph}`.replace(/ t[0-9.]+/g, '')
-        const cust = (k) => k[0] === 'g' || k[0] === 'b'
+        const cust = (k) => k[0] === 'g' || k[0] === 'b' || k[0] === 'v'
         A.insideBy[kind] = (A.insideBy[kind] ?? 0) + 1
         // (two customers: what each was doing, and where (the bar's frame, to a tenth))
         if (cust(ka) && cust(kb)) { const w = [a.ph, b.ph].map((x) => x.replace(/ t[0-9.]+/g, '')).sort().join(' + ') + ` @${((a.x + b.x) / 2).toFixed(1)},${((a.z + b.z) / 2).toFixed(1)}`; A.guestPairs[w] = (A.guestPairs[w] ?? 0) + 1 }

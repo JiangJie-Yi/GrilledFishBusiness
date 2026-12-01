@@ -2301,8 +2301,11 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         if (!both) for (const g of guests.current) if (ids.includes(g.id)) g.partner = undefined
       }
       // (only those still here and the last few gone are kept: the list doesn't grow all day)
+      // (item 1134: and a takeaway's kept while their order is (till they're out of the door with it, or gone without): let go as a busy
+      // evening's dozen came after them, their order went with them, the rider still at the till or walking out: a third came in behind the
+      // two (game/takeout's TAKEOUT_MAX counts the orders) and stood in the second's place, and one still waiting went without their bag)
       guests.current = guests.current.filter((g, i, all) => g.state === 'waiting' || g.state === 'eating' || !g.cleared ||
-        i >= all.length - 12)
+        i >= all.length - 12 || (g.takeout && TAKEOUT.orders.some((o) => o.id === g.id && !o.gone)))
       report()
     }
     // takeaways and deliveries (game/takeout, the owner's): now and then one at the till, more often in the last half hour; not on a phone (no

@@ -242,11 +242,28 @@ export const SINK_BACK = 0.08
 export const TILL_WAIT_MAX = 45
 /** (the till's call taken by the third cook, not a server: tillCall's `staff`) */
 export const TILL_BY_PLATER = 99
-/** where a takeaway waits in the genkan, off the line those paying walk out along (item 203): this far to its side, toward the till, and a
- * second this much further (the genkan's stone reaches 0.6 that way: tests/e2e/_genkan203.mjs) */
-// (item 410: in a little from the sliding door, its leaves on the sill (-0.25 stood one's head in the shut south leaf); a second along the
-// line toward the till rather than out beside the first, where the door is)
-export const TAKEOUT_ASIDE = -0.22, TAKEOUT_NEXT = 0.25
+/**
+ * Where takeaways wait in the genkan, in its own terms (along past the first counter's end, lay; bar.ts's GENKAN), off the ways everyone
+ * walks (item 1134, the owner's 「外送員也是」: the two of them stood 0.09 to 0.11 apart, one in the other, the second between the first and
+ * the till and walked through as the first went up for their bag, and both in the corner where those paying stand: tests/e2e/_take1134.mjs).
+ * Where everyone walks and stands through a busy evening (tests/e2e/_genkanlanes1134.mjs): in and out down the door's side of it (the door's
+ * at lay -1.3) to the step; those paying at the till's corner (along 0.65 to 1.1, lay -0.75 to -0.4); and the corner to the right of the
+ * door, by the till's end (along 1.15 to 1.45, lay -1.0 to -0.42), nobody. One waits in that corner; a second (TAKEOUT_MAX: two orders at
+ * once) waits out before the door till it's free, stood on the way in past the bed, and comes in then: the genkan's stone is 0.74 across
+ * from the door's way (all going through it are drawn to its middle) to the step, room for the one and those going by, no more (a second
+ * stood beside the first, 0.4 apart, they went by 0.11 from them, and one called up to the till stood in the first)
+ */
+// (item 203: off the line those paying walk out along; item 410: in a little from the sliding door, its leaves on the sill)
+export const TAKEOUT_WAIT: readonly [number, number] = [1.24, -0.58]
+/** (item 1134) where the second waits outside: this far out from the door (the doorway's frame, as DOOR_LANE's z: past its steps and the
+ * bed, on the earth; out of the door's reach too, which slides open for one stood within 1.05 of it), and this far to the side of the way
+ * in and out (its x): stood on it, those going out walked through them */
+export const TAKEOUT_OUT_Z = 1.4, TAKEOUT_OUT_X = 0.5
+/** (item 1134) seconds: a takeaway's hand out for the bag; their little bow of thanks with it in hand before they turn to go; and how long, as
+ * they wait, they stand turned one way before another (give or take their own) */
+export const TAKE_REACH_S = 0.35, THANK_S = 0.8, WAIT_TURN_S = 5
+/** (item 1134) how far a takeaway waiting stands turned from the till, one way or the other, a while at a time (radians) */
+export const WAIT_LEANS = [-0.45, -0.15, 0.2, 0.4]
 /** those waiting for a stool, at the genkan's step: how long they stop there to step out of their shoes (or into them going), and how far
  * the pair's left on the stone back from where they stepped up, toes out (item 203: the bench is on the room's boards, and they walked up
  * onto them in their shoes) */

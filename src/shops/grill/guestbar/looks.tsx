@@ -12,7 +12,9 @@ import { warmLater } from '@/scene/render/Prewarm'
  * its opacity, no program made then: the bag in a hand was switched to hashed by the figure's fade as they went, a 100 ms hitch the first
  * time), its own copy for each customer (the fade sets the opacity: shared, one fading out faded every other bag), the hashed program made at
  * loading (warmLater) */
-const fading = (color: string) => { const m = new THREE.MeshToonMaterial({ color, alphaHash: true }); m.userData.hashed = true; return m }
+// (item 1134: whole at the start, said so (FolkFigure's fade takes what a material's at when it first fades it as its whole: worn on the
+// figure now, a helmet first faded by its own loop part way in would have been taken at that)
+export const fading = (color: string) => { const m = new THREE.MeshToonMaterial({ color, alphaHash: true }); m.userData.hashed = true; m.userData.base = { opacity: 1, transparent: false }; return m }
 const TO_LOOKS = { bag: '#c9a274', seal: '#b3241c', helmet: '#2a2d33', band: '#e0a21c', dark: '#3a3a3e', stripe: '#f2f2ee', strap: '#26282c' }
 const ownLooks = () => Object.fromEntries(Object.entries(TO_LOOKS).map(([k, c]) => [k, fading(c)])) as Record<keyof typeof TO_LOOKS, THREE.MeshToonMaterial>
 if (typeof document !== 'undefined') {
