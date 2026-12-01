@@ -421,6 +421,8 @@ const COAT_AT = {
   foldL: new THREE.Vector3(-0.06, 0.38, 0.32), foldR: new THREE.Vector3(0.06, 0.38, 0.32),
 }
 const GEAR_V = new THREE.Vector3()
+/** (item 1138) what's left lying by the stool, from the world back into the figure's frame */
+const AWAY_M = new THREE.Matrix4()
 const PH_POCKET = new THREE.Vector3(0.24, 0.2, 0.14)
 /** the left hand's turn holding it; the phone's own turn from upright with it (its screen up and back toward the face), and in the pocket */
 const PH_TURN = -0.2
@@ -687,12 +689,15 @@ function FolkWarmImpl() {
  */
 // (item 374: drawn again only when its own props change: what it does frame by frame it reads through its callbacks)
 export const FolkFigure = memo(FolkFigureImpl)
-function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = null, fade, pose, washAt, held, fit = 1, ground = false, seat = SEAT, plate, sip, drinkAt, heldShown, cup = false, bite, soup, soupAt, soupKey, fume, gear, gearScale = 1, reach: reachOut, bow, phoneOften = false, hat, pack }: {
+function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = null, fade, pose, washAt, away, held, fit = 1, ground = false, seat = SEAT, plate, sip, drinkAt, heldShown, cup = false, bite, soup, soupAt, soupKey, fume, gear, gearScale = 1, reach: reachOut, bow, phoneOften = false, hat, pack }: {
   id: number; eating: boolean; walking: boolean; still?: () => boolean; clock?: { current: number }; talk?: number; mood?: Mood | null
   fade?: () => number; slippers?: () => boolean; pose?: string; held?: ReactNode; fit?: number
   /** (pose 'Wash', item 1131) where the basin they wash at has them hold their hands, in the world: both to it, rubbing round each other
    * there, whatever their height, as far as an arm goes; none given, out in front at their own height (item 1080's) */
   washAt?: () => THREE.Vector3 | null
+  /** (item 1138) up from their place a while (to the toilet, to the fridge): what they'd put down by their stool (their briefcase, their
+   * folded raincoat) left lying there as it lay, not carried off with them and into the washroom */
+  away?: () => boolean
   /** (sat eating) where their food is, in the world: their plate's middle, for the chopsticks to come down on */
   plate?: () => THREE.Vector3 | null
   /** (sat with a drink) how far into a sip they are (0 to 1; below 0, not sipping), and where their drink stands on the bar, in the world:
@@ -795,6 +800,8 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
   const kasa = useKasa()
   /** the umbrella (its rod, its canopy on a pivot at the rod's tip, scaled about it to furl it) and the folded coat: their own meshes of the
    * shared shapes and materials, hidden till there's one; none casts a shadow */
+  /** (item 1138) where their briefcase and folded raincoat last lay by the stool, in the world (kept as they sit), for while they're away */
+  const left = useMemo(() => ({ parked: new THREE.Matrix4(), bundle: new THREE.Matrix4(), hasParked: false, hasBundle: false }), [])
   const rain = useMemo(() => {
     const m = rainMats()
     const root = new THREE.Group(), pivot = new THREE.Group()
@@ -1306,7 +1313,12 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
         const m = rainMats(), kk = fit * spec.size
         if (rain.bundle.material !== m.bundle[ga.coat]) rain.bundle.material = m.bundle[ga.coat]
         rain.bundle.scale.setScalar(gearScale)
-        if (ga.bundle === 1) {
+        if ((away?.() ?? false) && left.hasBundle) {
+          // (item 1138: up from their place a while: left lying by the stool where it lay, not in their hand to the washroom)
+          fig.root.updateWorldMatrix(true, false)
+          AWAY_M.copy(fig.root.matrixWorld).invert().multiply(left.bundle)
+          AWAY_M.decompose(rain.bundle.position, rain.bundle.quaternion, rain.bundle.scale)
+        } else if (ga.bundle === 1) {
           GEAR_V.copy(L.position).add(Rh.position).multiplyScalar(0.5)
           GEAR_V.z += 0.03
           fig.root.worldToLocal(fig.body.localToWorld(GEAR_V))
@@ -1323,6 +1335,10 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
           const lift = lifted.current ?? (ground ? 0 : seat)
           rain.bundle.position.set(0.22 / kk, -lift / kk + 0.0225 * gearScale, 0.12 / kk)
           rain.bundle.rotation.set(0, 0.4, 0)
+          // (item 1138: where it lies, kept for while they're up and away from it)
+          rain.bundle.updateWorldMatrix(true, false)
+          left.bundle.copy(rain.bundle.matrixWorld)
+          left.hasBundle = true
         }
       }
       // (the raincoat on: its picture over their clothes' while they wear it)
@@ -1352,15 +1368,26 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
     phoneShown.current = pb ? (PH_POSE.shown > phoneShown.current ? Math.min(1, phoneShown.current + dt / 0.08) : PH_POSE.shown) : phoneShown.current * (1 - follow(dt, 14))
     if (phoneShown.current < 0.02) phoneShown.current = 0
     fig.phone?.scale.setScalar(phoneShown.current)
-    fig.carried?.scale.setScalar(spec.briefcase && walking ? 1.4 : 0)
+    // (item 1138: not while they're up from their place a while: it's lying by their stool)
+    const isAway = away?.() ?? false
+    fig.carried?.scale.setScalar(spec.briefcase && walking && !(isAway && left.hasParked) ? 1.4 : 0)
     // (by the stool while they sit: in the figure's frame, which is scaled to their size and lifted to the seat)
     if (fig.parked) {
       // (on the floor by the stool, however far up onto the seat they've got)
       const kk = fit * spec.size, lift = lifted.current ?? (walking || ground ? 0 : seat)
-      if (spec.briefcase && !walking) {
+      if (spec.briefcase && isAway && left.hasParked) {
+        // (item 1138: up from their place a while: left lying by the stool where it lay, not in their hand to the washroom)
+        fig.root.updateWorldMatrix(true, false)
+        AWAY_M.copy(fig.root.matrixWorld).invert().multiply(left.parked)
+        AWAY_M.decompose(fig.parked.position, fig.parked.quaternion, fig.parked.scale)
+      } else if (spec.briefcase && !walking) {
         fig.parked.position.set(-0.22 / kk, -lift / kk, 0.12 / kk)
-        fig.parked.rotation.y = 0.3
+        fig.parked.rotation.set(0, 0.3, 0)
         fig.parked.scale.setScalar(1.4 / spec.size)
+        // (item 1138: where it lies, kept for while they're up and away from it)
+        fig.parked.updateWorldMatrix(true, false)
+        left.parked.copy(fig.parked.matrixWorld)
+        left.hasParked = true
       } else fig.parked.scale.setScalar(0)
     }
     // (the face: their mood; blinking now and then; delighted when the food's just come; chewing; talking)
