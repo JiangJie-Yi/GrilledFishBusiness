@@ -179,11 +179,15 @@ bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 paper.data.materials.append(M["paper"])
 pp.append(paper)
 kw, kd = 0.011, 0.016
+# (the uprights KR shallower on each face than the rows across, which pass in front of them. Flush, as they were, the two faces at each
+# crossing lay in one plane and fought for the depth, the rows' grain across and the uprights' grain up showing in turn (item 901,
+# batch 14); 2 mm as the pull's well below)
+KR = 0.002
 # (four uprights, as many as the rows across, five columns of panes: the owner's 「門應該是縱向也4條」 (item 1113; it had three))
 NV = 5
 for k in range(1, NV):
     z = z0 + SW + (DW - 2 * SW) * k / NV
-    beam(f"WcKumikoV{k}", (-kd / 2 - 0.002, kd / 2 - 0.002), (y_waist1, y_head), (z - kw / 2, z + kw / 2), M["cedar"], pp)
+    beam(f"WcKumikoV{k}", (-kd / 2 - 0.002 + KR, kd / 2 - 0.002 - KR), (y_waist1, y_head), (z - kw / 2, z + kw / 2), M["cedar"], pp)
 # (four rows across, evenly spaced: half what there were (the owner's))
 NR = 5
 for k in range(1, NR):
