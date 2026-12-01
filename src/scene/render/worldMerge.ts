@@ -112,6 +112,56 @@ if (import.meta.hot) import.meta.hot.data.hooks = HOOKS
 /** shown as its own code has it: a merged-away mesh reads hidden only while it's drawn by the merge (the renderer's drawing, a walk asDrawn
  * runs), and its code had it shown then */
 export const shownByCode = (o: THREE.Object3D) => o.visible || (WORLD.drawing > 0 && (HIDDEN.has(o as THREE.Mesh) || ROOTS_HID.has(o)))
+/** shown, it and all it's under up to its root (the root's own hiding hides its merge with it), and in the room */
+// (item 804) what it's under shown as its code has it: one drawn by the merge itself reads hidden (worldMerge's getter), and every mesh under
+// one (an ink line round its part, a knob on a lid) was taken out as hidden a few frames after the merge was made, its stretch drawn in and
+// itself under a hidden parent, drawn by nothing: 95 of them shut (89 ink lines round 38 pieces, the restrooms' andon papers and switch
+// lamps, the electric pot's knob, the food bin's handle), gone from the room since the merge was made the default (item 523)
+export function inRoom(o: THREE.Object3D, scene: THREE.Object3D) {
+  let q: THREE.Object3D | null = o.parent
+  for (; q; q = q.parent) {
+    if (q === scene) return true
+    if (q.userData.hideRoot) { for (let r = q.parent; r; r = r.parent) if (r === scene) return true; return false }
+    if (!shownByCode(q)) return false
+  }
+  return false
+}
+/** (item 767) a watched mesh and what's above it as inRoomOf last found it (WorldBatch's watch) */
+export type Above = { readonly m: THREE.Object3D; up: THREE.Object3D[] | null; upEnd: THREE.Object3D | null }
+/**
+ * (item 767) inRoom for a watched mesh, through what's above it as it was last found (w.up), each link set against its parents as they are
+ * now and found again when one's changed (put under another, taken away): not each one walked up to through its userData every time
+ * (`userData.hideRoot`, looked up on each, missing on all but a few: the watch's biggest part, 0.78% of a busy frame's work against its own
+ * lines' 0.55%, tests/e2e/_crowdprof767.mjs outside git). The same answer as inRoom's: hidden by its code above it, out; its end the room,
+ * in; its end a hideRoot, in if that's in the room, shown or not (its hiding hides its merge with it)
+ */
+export function inRoomOf(w: Above, scene: THREE.Object3D) {
+  for (let pass = 0; pass < 2; pass++) {
+    const up = w.up
+    if (up !== null) {
+      let q: THREE.Object3D | null = w.m.parent, shown = true, i = 0
+      for (; i < up.length; i++) {
+        if (q !== up[i]) break
+        if (shown && !shownByCode(q)) shown = false
+        q = q.parent
+      }
+      if (i === up.length && q !== null && q === w.upEnd) {
+        if (!shown) return false
+        if (q === scene) return true
+        for (let r = q.parent; r; r = r.parent) if (r === scene) return true
+        return false
+      }
+    }
+    // (found again: what it's under up to the room or its hideRoot)
+    const list: THREE.Object3D[] = []
+    let end: THREE.Object3D | null = null
+    for (let q = w.m.parent; q; q = q.parent) { if (q === scene || q.userData.hideRoot) { end = q; break } list.push(q) }
+    if (end === null) { w.up = null; w.upEnd = null; return false }
+    w.up = list
+    w.upEnd = end
+  }
+  return false
+}
 
 /**
  * (item 767) The roots: groups every drawn thing below which is merged away (and nothing else the renderer's walk must find: no light,
