@@ -7690,24 +7690,17 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           <StaffFigure id={aide.id} role="chef" look={aide.look} tray />
         </group>
       )}
+      {/* (item 767: each one a component of its own (Customer), given what it shows, drawn again only as that changes) */}
       {people && shown.map((s) => {
         const g = guests.find((x) => x.id === s.id)
         const walking = s.phase !== 'sit'
         return (
-          <group key={s.id} position={s.from ?? doorLead.start ?? wayIn} userData={{ guest: s.id }} ref={(o) => { if (o) { groups.current.set(s.id, o); FIGURES.set(o, 'other') } else groups.current.delete(s.id) }}>
-            {/* (a soft shadow under them, sat or walking) */}
-            <BlobShadow r={0.17 * PEOPLE_SCALE} />
-            <group scale={PEOPLE_SCALE}>
-              <PersonClock s={s} phase={s.wcSit ? 'wcSit' : s.phase === 'sit' && s.wipeAt ? 'wipe' : s.phase} drink={s.drink} eating={s.phase === 'sit' && FED.has(s.id)}
-                clock={clock} talk={talkSide(s)} mood={g ? moodOf(g) : null} plateOf={plateWorld} drinkOf={drinkWorld} soupOf={soupWorld} drunk={s.drunk} />
-              {/* (named as the pointer's over them; picked up and carried to another stool while they wait) */}
-              <FigureHit {...hitOf(s.id)} />
-            </group>
-            {/* (their label just over their head, sat up on the seat or standing) */}
-            <GuestLabel id={s.id} y={((walking ? 0 : FOLK_SEAT) + FOLK_HEIGHT * FOLK_FIT * folkSpec(s.id).size) * PEOPLE_SCALE + 0.08}
-              dots={!!g && !walking && g.state === 'waiting' && g.rating === null} rating={g?.rating ?? null} angry={g?.state === 'angry'}
-              partner={g?.partner !== undefined && !g?.family} name={guestLabel(s.id, lang)} onEl={labelEl}  lang={lang} />
-          </group>
+          <Customer key={s.id} s={s} from={s.from ?? doorLead.start ?? wayIn} phase={s.wcSit ? 'wcSit' : s.phase === 'sit' && s.wipeAt ? 'wipe' : s.phase} drink={s.drink}
+            eating={s.phase === 'sit' && FED.has(s.id)} talk={talkSide(s)} mood={g ? moodOf(g) : null} drunk={s.drunk}
+            labelY={((walking ? 0 : FOLK_SEAT) + FOLK_HEIGHT * FOLK_FIT * folkSpec(s.id).size) * PEOPLE_SCALE + 0.08}
+            dots={!!g && !walking && g.state === 'waiting' && g.rating === null} rating={g?.rating ?? null} angry={g?.state === 'angry'}
+            partner={g?.partner !== undefined && !g?.family} name={guestLabel(s.id, lang)} lang={lang}
+            clock={clock} plateOf={plateWorld} drinkOf={drinkWorld} soupOf={soupWorld} onEl={labelEl} hit={hitOf(s.id)} groups={groups} />
         )
       })}
       {/* the takeaway stand behind the cashier's chair (bar.ts's TAKEOUT_STAND): its bags on its top, set there by the servers */}
@@ -7716,31 +7709,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       {benchPieces}
       {/* (gone from the bench's list, faded out: drawn so until React takes them away, never back at full (it was ?? 1: a blink of them whole in the
           doorway as they went, the last frame)) */}
-      {people && sitterList.map((v) => (
-        <group key={`bench${v.id}`} name={`bench-sitter-${v.id}`} ref={(o) => { if (o) { if (!placedOnce.has(o)) o.visible = false; sitterObjs.current.set(v.id, o); FIGURES.set(o, 'other') } else sitterObjs.current.delete(v.id) }}>
-          <BlobShadow r={0.17 * PEOPLE_SCALE} />
-          <group scale={PEOPLE_SCALE}>
-            <Suspense fallback={null}>
-              <FolkFigure id={v.id} eating={false} walking={!v.sat} clock={clock} fade={benchFadeOf(v.id)} fit={FOLK_FIT} seat={BENCH_SEAT} />
-            </Suspense>
-          </group>
-        </group>
-      ))}
+      {people && sitterList.map((v) => <BenchSitter key={`bench${v.id}`} id={v.id} sat={v.sat} clock={clock} fade={benchFadeOf(v.id)} objs={sitterObjs} />)}
       {/* (the shoes of those waiting on the bench, left on the genkan's stone at the step, toes out (item 203)) */}
       {people && given && <BenchShoes sitters={sitters} />}
       {/* takeaway customers and riders waiting in the genkan, and the boxes the servers carry out to them */}
-      {people && visitorList.map((v) => (
-        <group key={`takeout${v.id}`} ref={(o) => { if (o) { visitorObjs.current.set(v.id, o); FIGURES.set(o, 'other') } else visitorObjs.current.delete(v.id) }}>
-          <BlobShadow r={0.17 * PEOPLE_SCALE} />
-          <group scale={PEOPLE_SCALE}>
-            <Suspense fallback={null}>
-              <FolkFigure id={v.id} eating={false} walking still={visitorOf(v.id).still} clock={clock}
-                fade={visitorOf(v.id).fade} fit={FOLK_FIT} held={v.has ? <TakeoutBag /> : undefined} />
-            </Suspense>
-            {v.rider && <RiderGear id={v.id} size={folkSpec(v.id).size} fade={visitorOf(v.id).fade} />}
-          </group>
-        </group>
-      ))}
+      {people && visitorList.map((v) => <TakeoutVisitor key={`takeout${v.id}`} id={v.id} rider={v.rider} has={v.has} clock={clock} calls={visitorOf(v.id)} objs={visitorObjs} />)}
       {/* (and one past the servers' for the second cook, out with a takeaway (item 1004): his place in the list is the one after theirs) */}
       {people && [...homes, null].map((_, i) => (
         <group key={`box${i}`} ref={(o) => { waiterBoxes.current[i] = o }} visible={false}><KraftBag /></group>
@@ -7751,6 +7724,70 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     </group>
   )
 }
+/**
+ * (item 767) A customer at the bar (or on their way there, or out), the bench's and the genkan's waiting ones: each a component of its own,
+ * drawn again only as what it shows changes. GuestBar3DImpl is drawn again some 2.6 times a second open with a crowd (its own `redraw` the
+ * most, for the plates), and every one of them was made afresh each time, their group, shadow, figure, pointer's box and label, each group's
+ * ref let go and taken again: the customers' list 0.48% of a busy frame's work in development, the bench's 0.27%, the most of its lists
+ * (tests/e2e/_crowdprof767.mjs CALLEES, outside git); a takeaway's bag in hand a new element each time, their figure drawn again with it. What
+ * they show is read off them as GuestBar3DImpl draws, as before (their `Shown` changed in place and `redraw` called), and given as props;
+ * one whose props are as they were is left as it is. Their figures' own components were already memoized: what's left out is the making
+ * and the going through
+ */
+type Hit = { title: () => string; hint: () => string; onPointerDown: (e: ThreeEvent<PointerEvent>) => void; grabbable: () => boolean }
+type Held = { current: Map<number, THREE.Group> }
+const Customer = memo(function Customer({ s, from, phase, drink, eating, talk, mood, drunk, labelY, dots, rating, angry, partner, name, lang, clock, plateOf,
+  drinkOf, soupOf, onEl, hit, groups }: { s: Shown; from: THREE.Vector3; phase: string; drink?: string; eating: boolean; talk: number; mood: ReturnType<typeof moodOf>
+  drunk?: number; labelY: number; dots: boolean; rating: number | null; angry: boolean; partner: boolean; name: string; lang: Parameters<typeof guestLabel>[1]
+  clock: { current: number }; plateOf: (seat: number) => THREE.Vector3 | null; drinkOf: (seat: number, cup: boolean) => THREE.Vector3 | null
+  soupOf: (seat: number) => THREE.Vector3 | null; onEl: (id: number, el: HTMLElement | null) => void; hit: Hit; groups: Held }) {
+  const id = s.id
+  const ref = useCallback((o: THREE.Group | null) => { if (o) { groups.current.set(id, o); FIGURES.set(o, 'other') } else groups.current.delete(id) }, [groups, id])
+  const userData = useMemo(() => ({ guest: id }), [id])
+  return (
+    <group position={from} userData={userData} ref={ref}>
+      {/* (a soft shadow under them, sat or walking) */}
+      <BlobShadow r={0.17 * PEOPLE_SCALE} />
+      <group scale={PEOPLE_SCALE}>
+        <PersonClock s={s} phase={phase} drink={drink} eating={eating} clock={clock} talk={talk} mood={mood} plateOf={plateOf} drinkOf={drinkOf} soupOf={soupOf} drunk={drunk} />
+        {/* (named as the pointer's over them; picked up and carried to another stool while they wait) */}
+        <FigureHit {...hit} />
+      </group>
+      {/* (their label just over their head, sat up on the seat or standing) */}
+      <GuestLabel id={id} y={labelY} dots={dots} rating={rating} angry={angry} partner={partner} name={name} onEl={onEl} lang={lang} />
+    </group>
+  )
+})
+/** (item 767) one waiting on the bench in the genkan for a stool */
+const BenchSitter = memo(function BenchSitter({ id, sat, clock, fade, objs }: { id: number; sat: boolean; clock: { current: number }; fade: () => number; objs: Held }) {
+  const ref = useCallback((o: THREE.Group | null) => { if (o) { if (!placedOnce.has(o)) o.visible = false; objs.current.set(id, o); FIGURES.set(o, 'other') } else objs.current.delete(id) }, [objs, id])
+  return (
+    <group name={`bench-sitter-${id}`} ref={ref}>
+      <BlobShadow r={0.17 * PEOPLE_SCALE} />
+      <group scale={PEOPLE_SCALE}>
+        <Suspense fallback={null}>
+          <FolkFigure id={id} eating={false} walking={!sat} clock={clock} fade={fade} fit={FOLK_FIT} seat={BENCH_SEAT} />
+        </Suspense>
+      </group>
+    </group>
+  )
+})
+/** (item 767) a takeaway customer or a rider waiting in the genkan, the bag in hand once it's been given */
+const TakeoutVisitor = memo(function TakeoutVisitor({ id, rider, has, clock, calls, objs }: { id: number; rider: boolean; has: boolean; clock: { current: number }
+  calls: { fade: () => number; still: () => boolean }; objs: Held }) {
+  const ref = useCallback((o: THREE.Group | null) => { if (o) { objs.current.set(id, o); FIGURES.set(o, 'other') } else objs.current.delete(id) }, [objs, id])
+  return (
+    <group ref={ref}>
+      <BlobShadow r={0.17 * PEOPLE_SCALE} />
+      <group scale={PEOPLE_SCALE}>
+        <Suspense fallback={null}>
+          <FolkFigure id={id} eating={false} walking still={calls.still} clock={clock} fade={calls.fade} fit={FOLK_FIT} held={has ? <TakeoutBag /> : undefined} />
+        </Suspense>
+        {rider && <RiderGear id={id} size={folkSpec(id).size} fade={calls.fade} />}
+      </group>
+    </group>
+  )
+})
 /** (item 374) the bar drawn again only when what it's given has changed: the page draws it a few times a second while the shop's open (its
  * clock, its log), each time with its crew made afresh (the same people in new objects) and its place a new vector; drawn again with them,
  * all of the bar (some five hundred elements) went through React again for nothing. Its crew compared by who they are, a place by where */
