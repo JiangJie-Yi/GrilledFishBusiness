@@ -434,6 +434,10 @@ export const gateCut = (g: { w: number; shift?: number }) => g.w - (g.shift ?? 0
  * base, a post through it; the case is 26 deep from the top's front edge, its back at -0.036): 3 cm behind them, the cove light's lip too
  */
 export const BAR_BASE_Z = [0.02, 0.28] as const
+/** (item 1131) how much bigger than true a place's own things are: the chopstick rest, the soy dish and the soy in it, as the chopsticks are
+ * now in a hand and on the rest alike (the people's hands a little bigger than true: the sticks were 1.9 on the rest and 1.36 in the hand,
+ * the rest and the dish 1.0, measured against the standing staff as 1.7 m) */
+export const WARE_K = 1.2
 /** where each place's soy dish stands (the world's; Roasting's BarTableware, as it may be moved in edit mode): the soy's poured there */
 export const SOY_DISH_AT = keep(import.meta.hot, 'SOY_DISH_AT', new Map<number, THREE.Vector3>())
 export function gateOf(c: Counter, g: Gate) {
