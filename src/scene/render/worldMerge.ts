@@ -83,12 +83,16 @@ export function watchDrawing(gl: { render: (scene: THREE.Object3D, camera: THREE
 const HIDDEN = MERGE_DRAWN as Set<THREE.Mesh>
 const HIDING: THREE.Mesh[] = (import.meta.hot?.data.hiding as THREE.Mesh[] | undefined) ?? []
 if (import.meta.hot) { import.meta.hot.data.hidden = HIDDEN; import.meta.hot.data.hiding = HIDING }
+/** (item 767: how many of HIDING are this draw's. The list is kept as long as it's grown and filled again from its start each draw, not
+ * emptied: emptied, it let its room go and was given it again bit by bit as it was filled, thousands of meshes a frame, some 0.65 MB of garbage
+ * a second open with a crowd (tests/e2e/_alloc767.mjs); cut back only when it's far longer than a draw's, so it holds on to few let go) */
+let hidingN = 0
 function hideMerged() {
   for (const m of HIDDEN) {
     // (hidden by its own code since it was last drawn: out of the merge for good, as setting it hidden took it out at once before)
     if (!m.visible) { takeOut(m); continue }
     m.visible = false
-    HIDING.push(m)
+    HIDING[hidingN++] = m
   }
   // (item 767) and the roots, groups all merged away below, shown by their code (one hidden by its code hidden as ever)
   for (const g of ROOTS) {
@@ -98,8 +102,9 @@ function hideMerged() {
   }
 }
 function showMerged() {
-  for (let i = 0; i < HIDING.length; i++) HIDING[i].visible = true
-  HIDING.length = 0
+  for (let i = 0; i < hidingN; i++) HIDING[i].visible = true
+  if (HIDING.length > hidingN + 64) HIDING.length = hidingN
+  hidingN = 0
   for (const g of ROOTS_HID) g.visible = true
   ROOTS_HID.clear()
 }
