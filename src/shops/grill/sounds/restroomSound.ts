@@ -1175,3 +1175,33 @@ export function rainAmbience(at?: BaseAudioContext) {
     },
   }
 }
+
+/**
+ * (items 1123 to 1125) A wheelie bin's lid, heard at `at` (`k` how hard: its speed as it comes to its stop or down): `lift` its lip let go of
+ * the rim, a soft pop of plastic and a hollow note under it; `stop` swung back to rest behind, a light knock; `shut` let fall onto the rim, the
+ * tub's hollow thunk and the little second tap of its bounce
+ */
+export function binLidSound(how: 'lift' | 'stop' | 'shut', at: THREE.Vector3, k = 1) {
+  const a = ctx()
+  const { near, pan } = heard(at)
+  if (!a || near < 0.02 || !gate(`binlid${how}${at.x.toFixed(1)}`, 90)) return
+  const t = a.currentTime, kk = Math.min(1, Math.max(0.25, k))
+  if (how === 'lift') {
+    const o = out(a, 0.16 * near, pan)
+    const s = noise(a, 0.05, (x) => Math.min(1, x * 30) * (1 - x) ** 2, 0.35)
+    const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = 0.8
+    s.connect(bp).connect(o); s.start(t)
+    ping(a, t + 0.004, 230, 0.35, 0.09, o)
+    return
+  }
+  const o = out(a, (how === 'shut' ? 0.34 : 0.16) * near * kk, pan)
+  // (the bounce's tap when the lid comes down on the rim again: 0.15 s after, as recycleCart's lid falls (bounced up 2 degrees))
+  const taps: [number, number][] = how === 'shut' ? [[0, 1], [0.15, 0.3]] : [[0, 1]]
+  for (const [dt, g] of taps) {
+    const n = noise(a, 0.08, (x) => (1 - x) ** 3, 0.55)
+    const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = how === 'shut' ? 480 : 700; lp.Q.value = 0.9
+    const ng = a.createGain(); ng.gain.value = g
+    n.connect(lp).connect(ng).connect(o); n.start(t + dt)
+    ping(a, t + dt, (how === 'shut' ? 150 : 260) + Math.random() * 15, 0.55 * g, how === 'shut' ? 0.16 : 0.07, o)
+  }
+}

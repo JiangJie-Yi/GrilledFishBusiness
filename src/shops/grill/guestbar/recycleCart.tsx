@@ -1,128 +1,203 @@
-// The recycling bins before the shop (item 1114, the owner's 「請用 trash_can.glb 取代掉  外面的垃圾桶」: his own model, four wheelie bins in
-// a row (grey, black, blue, green; Sketchfab's, public/models/trash_can.glb, its pictures made JPEG by blender/shrink_textures.py), for item
-// 853's cart (子母回收車, 「這邊增加子母回收車」, blender/recyclecart.py: a steel cart on casters, three small bins on it) on the front gravel's
-// end at the building's corner under the sake): three of them side by side there, each by what goes in as the cart's were (PET bottles blue,
-// cans yellow (the grey one's picture coloured), glass bottles green), its label on its front: the cart's own three, cut from its picture.
-// Not to be clicked: pointed at, they're named
-import { useMemo } from 'react'
+// The recycling bins before the shop, on the front gravel's end at the building's corner under the sake (item 853's cart, 「這邊增加子母回收
+// 車」; the owner's own wheelie bins in item 1114). Items 1123 to 1125, the owner's 「這三張紙拿掉，然後我需要複刻一份 就是3個垃圾桶 用 hover 也
+// 能辨別的出差異。」「也能互動打開」「複刻候取代掉它」: his trash_can.glb (Sketchfab's, each bin one mesh with its lid) made again our own way
+// (blender/wheeliebin.py: a lid of its own on a hinge along its back, what's in it under the rim, no paper on its front), and three of it here,
+// each its own: tinted by what goes in (PET bottles blue, cans yellow, glass green), named as the pointer's over it (it lights up, its tag
+// says what goes in and what a click does), its lid lifted with a click and let down with another.
+import { useMemo, useRef } from 'react'
+import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { inkModel } from '@/scene/render/inkHull'
-import { nameOver } from '@/shops/grill/bar'
+import { setTip } from '@/scene/interact/hoverTip'
+import { handOver } from '@/shops/grill/bar'
+import { getEdit } from '@/shops/grill/edit'
+import { binLidSound } from '@/shops/grill/sounds/restroomSound'
 
-const URL = import.meta.env.BASE_URL + 'models/trash_can.glb'
-/** (the cart that was, for its labels' picture: the bins' material's, three columns, a bin's each) */
-const CART_URL = import.meta.env.BASE_URL + 'models/recyclecart.glb'
+const URL = import.meta.env.BASE_URL + 'models/wheeliebin.glb'
 useGLTF.preload(URL)
-useGLTF.preload(CART_URL)
 
-/** the bins left to right as one faces them: which of the model's, how its picture's coloured (linear; none: as made), which of the cart's
- * labels on its front, and how far along from its middle (its own mark drawn a little to one side on the green one) */
-const BINS: { node: string; tint: [number, number, number] | null; label: number; dx: number }[] = [
-  { node: 'TrashCan_Blue', tint: null, label: 0, dx: 0 },
-  { node: 'TrashCan_Grey', tint: [3.4, 2.15, 0.16], label: 1, dx: 0 },
-  { node: 'TrashCan_Green', tint: null, label: 2, dx: -0.008 },
-]
-/** a bin (the model's own, made in centimetres: metres here): across, front to back (its lid's hinge and handle at the back), tall; and
- * between two of them */
-const BIN_W = 0.59, BIN_D = 0.608, BIN_GAP = 0.05
-/** a label on a bin's front (metres, the cart's card's shape: 0.156 by 0.27 it was, on a bin half the size): across, how high its middle:
- * over the model's own mark on the front's upper panel, its word (RECYCLE) left whole under it (over both, the word's ends stood out either
- * side of it) */
-const LABEL_W = 0.148, LABEL_H = 0.256, LABEL_Y = 0.866
-/** the cart's label in its picture, bin k's (its column k of three, 341 px; the card on its front's flat, 0.022 to 0.178 across of 0.2, and
- * 0.2 to 0.47 up of 0.56 (blender/recyclecart.py's KINDS, FRONT_R, the card's cl, cr, cb, ct); as glTF's pictures are read, from the top) */
-/** (scratch: a ray in at a bin's front) */
-const FRONT_RAY = new THREE.Raycaster(), FRONT_FROM = new THREE.Vector3(), FRONT_IN = new THREE.Vector3(0, 0, -1)
-const labelUV = (k: number) => ({ u0: (k * 341 + 37.5) / 1024, u1: (k * 341 + 303.5) / 1024, top: 1 - (256 + (0.47 / 0.56) * 512) / 1024, bottom: 1 - (256 + (0.2 / 0.56) * 512) / 1024 })
+/** the bins left to right as one faces them: the bin's name and what its tag says goes in, its tint (the model's body is a grey to be
+ * coloured, its moulded arrows and word white: navy, mustard and a deep green as item 1114's were, a little lighter than they were in the
+ * building's shade, each plain at a glance; the word a lighter shade of it), which of the model's insides is its (what's in it: PET bottles,
+ * cans, glass bottles) */
+const KINDS = [
+  { name: '寶特瓶回收桶', what: '空的寶特瓶丟這裡', tint: '#3e5fb4', inside: 0 },
+  { name: '鐵鋁罐回收桶', what: '空的鐵罐、鋁罐丟這裡', tint: '#ebb435', inside: 1 },
+  { name: '玻璃瓶回收桶', what: '空的玻璃瓶丟這裡', tint: '#408f52', inside: 2 },
+] as const
+/** a bin (the model's, made in metres): across at its lid, how far it reaches back (its wheels) and forward (its lid's lip), and between two
+ * of them */
+const BIN_W = 0.604, BIN_BACK = -0.37, BIN_FRONT = 0.345, BIN_GAP = 0.05
+/** its lid's swing, in radians up from shut (turned the other way about x as it's drawn): where it rests open (on its stop, a little past
+ * upright, leaning back toward the handle), where the hand lets it go as it lifts it (it swings on over upright by itself) and where it lets
+ * it go as it pushes it shut (back over upright: it falls), and the pull of its weight (its turn's quickening, lying level) */
+const LID = { stop: 1.75, lifted: 1.25, pushed: 1.42, fall: 18 }
+/** the hand's moves: how long it takes to lift the lid from shut to where it lets it go, and how fast it's turning then; the same for pushing
+ * it from open to where it falls */
+const LIFT = { t: 0.42, v: 2.6 }, PUSH = { t: 0.3, v: 0.9 }
 
 /** the row's size (made in metres, its foot's middle at its origin, its fronts toward +z): how far it reaches each way along x and z, and
- * the metre's length in the floor's frame it stands in (a wheelie bin 1.13 tall, two thirds of a person: as tall as the cart's handle was,
- * by the sake's barrels) */
-export const RECYCLE_CART = { x: [-(1.5 * BIN_W + BIN_GAP), 1.5 * BIN_W + BIN_GAP], z: [-BIN_D / 2, BIN_D / 2], scale: 0.52 }
+ * the metre's length in the floor's frame it stands in (as tall as item 1114's bins stood, 1.13 at 0.52: two thirds of a person, by the
+ * sake's barrels; these 1.054 tall) */
+export const RECYCLE_CART = { x: [-(1.5 * BIN_W + BIN_GAP), 1.5 * BIN_W + BIN_GAP], z: [BIN_BACK, BIN_FRONT], scale: 0.52 * 1.131 / 1.054 }
 
-/** the bins, standing (the row's foot's middle at the origin, their fronts toward +z): pointed at, they say what they are */
+/** a lid's state: open or shut as last asked, its angle (up from shut, negative) and turn; the hand's move under way (from, to, the turn it
+ * starts and ends with, how far through and how long), and whether it's hit its rim or stop since it was last clicked */
+type LidState = {
+  open: boolean; a: number; v: number; moving: boolean; hit: boolean
+  hand: { a0: number; a1: number; v0: number; v1: number; t: number; T: number } | null
+}
+type Bin = { group: THREE.Group; pivot: THREE.Group }
+
+/** the model's materials as the room's toon ones, their pictures kept (`colours`: coloured by its points' colours as well), one for each for
+ * as long as the page is open (the model's cached as long) */
+const TOONS = new Map<string, THREE.MeshToonMaterial>()
+function toon(made: THREE.Material | THREE.Material[], colours = false) {
+  const m = (Array.isArray(made) ? made[0] : made) as THREE.MeshStandardMaterial
+  const key = `${m.uuid}|${colours}`
+  let t = TOONS.get(key)
+  if (!t) {
+    t = new THREE.MeshToonMaterial({ map: m.map ?? null, normalMap: m.normalMap ?? null, color: colours ? '#ffffff' : m.color, vertexColors: colours })
+    t.name = m.name
+    TOONS.set(key, t)
+  }
+  return t
+}
+/** a bin's body: the model's shape with its tint on its points (the three one material: the room's merge draws them as one, where each its
+ * own tinted material was a draw of its own, the merge having nothing to put it with), one for each tint for as long as the page is open */
+const BODIES = new Map<string, THREE.BufferGeometry>()
+function tinted(geo: THREE.BufferGeometry, tint: string) {
+  const key = `${geo.uuid}|${tint}`
+  let g = BODIES.get(key)
+  if (!g) {
+    g = geo.clone()
+    const c = new THREE.Color(tint), n = g.attributes.position.count, col = new Float32Array(n * 3)
+    for (let k = 0; k < n; k++) { col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3))
+    BODIES.set(key, g)
+  }
+  return g
+}
+
+/** the bins, standing (the row's foot's middle at the origin, their fronts toward +z): pointed at, each says what it is; clicked, its lid goes
+ * up or down */
 export function RecycleCart() {
   const gltf = useGLTF(URL) as unknown as { scene: THREE.Group }
-  const cart = useGLTF(CART_URL) as unknown as { scene: THREE.Group }
-  const obj = useMemo(() => {
-    const out = new THREE.Group()
-    out.name = 'RecycleBins'
-    gltf.scene.updateMatrixWorld(true)
-    let pic: THREE.Texture | null = null
-    cart.scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (!pic && m?.name === 'RecycleBins' && m.map) pic = m.map })
-    const labels: THREE.BufferGeometry[] = []
-    BINS.forEach((b, i) => {
-      let src: THREE.Mesh | null = null
-      gltf.scene.getObjectByName(b.node)?.traverse((o) => { if (!src && (o as THREE.Mesh).isMesh) src = o as THREE.Mesh })
-      if (!src) return
-      const m = src as THREE.Mesh
-      // (its own shape where it stands in the model, its foot's middle to the origin, in metres, turned so its front (the model's -x) is +z;
-      // then along the row to its place)
-      const geo = m.geometry.clone().applyMatrix4(m.matrixWorld)
-      geo.computeBoundingBox()
-      const bb = geo.boundingBox!
-      geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2).scale(0.01, 0.01, 0.01).rotateY(Math.PI / 2)
-      const x = (i - 1) * (BIN_W + BIN_GAP)
-      geo.translate(x, 0, 0)
-      const made = m.material as THREE.MeshStandardMaterial
-      const mat = new THREE.MeshToonMaterial({ map: made.map ?? null, normalMap: made.normalMap ?? null, color: '#ffffff' })
-      if (b.tint) mat.color.setRGB(...b.tint)
-      mat.name = `RecycleBin${i}`
-      const bin = new THREE.Mesh(geo, mat)
-      bin.name = `RecycleBin${i}`
-      bin.castShadow = true
-      bin.receiveShadow = true
-      out.add(bin)
-      // (its label on its front, as the front leans there: where the front is at the label's foot and its top, found by a ray in from before it
-      // at its middle (the front's a few large faces: no points of its own there), a few millimetres off it)
-      const y0 = LABEL_Y - LABEL_H / 2, y1 = LABEL_Y + LABEL_H / 2
-      bin.updateMatrixWorld(true)
-      const frontAt = (y: number) => { FRONT_RAY.set(FRONT_FROM.set(x + b.dx, y, 2), FRONT_IN); return FRONT_RAY.intersectObject(bin, false)[0]?.point.z }
-      const zLow = frontAt(y0), zHigh = frontAt(y1), zMid = frontAt(LABEL_Y)
-      if (zLow === undefined || zHigh === undefined || zMid === undefined) return
-      const uv = labelUV(b.label)
-      const card = new THREE.PlaneGeometry(LABEL_W, LABEL_H)
-      const u = card.attributes.uv
-      for (let k = 0; k < u.count; k++) u.setXY(k, u.getX(k) < 0.5 ? uv.u0 : uv.u1, u.getY(k) > 0.5 ? uv.top : uv.bottom)
-      card.rotateX(-Math.atan2(zHigh - zLow, y1 - y0))
-      // (and out as far again as the front bulges out at its middle past the line between its foot and top)
-      card.translate(x + b.dx, LABEL_Y, (zLow + zHigh) / 2 + Math.max(0, zMid - (zLow + zHigh) / 2) + 0.005)
-      labels.push(card)
+  const bins = useMemo((): Bin[] => {
+    const src = gltf.scene
+    src.updateMatrixWorld(true)
+    const node = (name: string) => src.getObjectByName(name) as THREE.Mesh | undefined
+    const body = node('WheelieBody'), lidNode = node('WheelieLid')
+    // (the parts each has the same of: its wheels, the steel of its axle and lift bar, the dark plastic of its handle and feet)
+    const shared = ['WheelieWheels', 'WheelieSteel', 'WheelieDark'].map((n) => node(n)).filter((m): m is THREE.Mesh => !!m)
+    return KINDS.map((k, i) => {
+      const group = new THREE.Group()
+      group.name = `RecycleBin${i}`
+      group.position.x = (i - 1) * (BIN_W + BIN_GAP)
+      const add = (from: THREE.Mesh, mat: THREE.Material, geo = from.geometry) => {
+        const m = new THREE.Mesh(geo, mat)
+        from.matrixWorld.decompose(m.position, m.quaternion, m.scale)
+        m.castShadow = true
+        m.receiveShadow = true
+        group.add(m)
+        return m
+      }
+      if (body) add(body, toon(body.material, true), tinted(body.geometry, k.tint)).name = `RecycleBinBody${i}`
+      // (what's in it, under its rim: seen only with its lid up, deep in the tub; casting nothing)
+      const inside = node(`WheelieInside${k.inside}`)
+      if (inside) { const m = add(inside, toon(inside.material)); m.castShadow = false; m.userData.inside = true }
+      for (const s of shared) add(s, toon(s.material))
+      // (its lid on a pivot on the hinge's line (the lid's own origin, blender/wheeliebin.py): lifted by turning the pivot about x)
+      const pivot = new THREE.Group()
+      pivot.name = `RecycleBinLid${i}`
+      if (lidNode) {
+        lidNode.matrixWorld.decompose(pivot.position, pivot.quaternion, pivot.scale)
+        const lid = new THREE.Mesh(lidNode.geometry, toon(lidNode.material))
+        lid.castShadow = true
+        lid.receiveShadow = true
+        pivot.add(lid)
+      }
+      group.add(pivot)
+      // (the ink round each, but not round what's in it)
+      inkModel(group, (m) => !!m.userData.inside, { width: 0.0018, weld: true })
+      return { group, pivot }
     })
-    if (labels.length && pic) {
-      const geo = labels.length === 1 ? labels[0] : (() => {
-        // (the three one shape: one draw)
-        const g = new THREE.BufferGeometry()
-        const n = labels.reduce((s, l) => s + l.attributes.position.count, 0)
-        const p = new Float32Array(n * 3), nm = new Float32Array(n * 3), t = new Float32Array(n * 2), idx: number[] = []
-        let at = 0
-        for (const l of labels) {
-          p.set(l.attributes.position.array as Float32Array, at * 3)
-          nm.set(l.attributes.normal.array as Float32Array, at * 3)
-          t.set(l.attributes.uv.array as Float32Array, at * 2)
-          for (const v of l.index!.array) idx.push(v + at)
-          at += l.attributes.position.count
-          l.dispose()
+  }, [gltf])
+  const lids = useRef<LidState[]>(KINDS.map(() => ({ open: false, a: 0, v: 0, moving: false, hit: false, hand: null })))
+  const at = useRef(new THREE.Vector3())
+  const where = (i: number) => bins[i].pivot.getWorldPosition(at.current)
+  /** what a bin's tag says: what goes in, and what a click does now */
+  const hintOf = (i: number) => `${KINDS[i].what}｜${lids.current[i].open ? '點一下蓋上' : '點一下打開蓋子'}`
+  const handlers = useMemo(() => KINDS.map((k, i) => ({
+    onPointerOver: (e: ThreeEvent<PointerEvent>) => { handOver.onPointerOver(e); if (!getEdit().on) setTip({ title: k.name, hint: hintOf(i) }) },
+    onPointerOut: (e: ThreeEvent<PointerEvent>) => { handOver.onPointerOut(e); setTip(null) },
+    onClick: (e: ThreeEvent<MouseEvent>) => {
+      e.stopPropagation()
+      if (getEdit().on) return
+      const s = lids.current[i]
+      s.open = !s.open
+      s.moving = true
+      s.hit = false
+      s.hand = null
+      if (s.open) {
+        // (lifted: the hand takes its lip (the lip let go of the rim with a pop, if it was shut) and lifts it, quicker as it goes, and lets it
+        // go short of upright, still turning: on over by itself onto its stop. Already past there: helped on its way)
+        if (s.a > -0.05) binLidSound('lift', where(i))
+        if (s.a > -LID.lifted) s.hand = { a0: s.a, a1: -LID.lifted, v0: s.v, v1: -LIFT.v, t: 0, T: Math.max(0.1, LIFT.t * (s.a + LID.lifted) / LID.lifted) }
+        else s.v = Math.min(s.v, -1)
+      } else if (s.a < -LID.pushed) {
+        // (let down: pushed back over upright, and let go to fall shut by its own weight)
+        s.hand = { a0: s.a, a1: -LID.pushed, v0: s.v, v1: PUSH.v, t: 0, T: Math.max(0.1, PUSH.t * (-LID.pushed - s.a) / (LID.stop - LID.pushed)) }
+      } else s.v = Math.max(s.v, 0)
+      setTip({ title: k.name, hint: hintOf(i) })
+    },
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  })), [bins])
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.05)
+    for (let i = 0; i < bins.length; i++) {
+      const s = lids.current[i]
+      if (!s.moving) continue
+      const h = s.hand
+      if (h) {
+        // (in the hand: eased from where it was to where it's let go, from the turn it had to the turn it's let go with (Hermite's))
+        h.t = Math.min(h.T, h.t + dt)
+        const u = h.t / h.T, u2 = u * u, u3 = u2 * u, d = h.a1 - h.a0
+        s.a = h.a0 + d * (3 * u2 - 2 * u3) + h.v0 * h.T * (u3 - 2 * u2 + u) + h.v1 * h.T * (u3 - u2)
+        s.v = (d * (6 * u - 6 * u2) + h.v0 * h.T * (3 * u2 - 4 * u + 1) + h.v1 * h.T * (3 * u2 - 2 * u)) / h.T
+        if (u >= 1) { s.hand = null; s.v = h.v1 }
+      } else {
+        // (let go: its weight turns it toward where it falls, shut short of upright, onto its stop past it)
+        s.v += LID.fall * Math.cos(s.a) * dt
+        s.a += s.v * dt
+        if (s.a <= -LID.stop) {
+          // (back against its stop: a knock, a degree's bounce off it, and back again (its weight's pull there is slight, leaning back but a
+          // little: bounced off as far as off the rim, it floated a third of a second before it came back))
+          s.a = -LID.stop
+          if (s.v < 0) {
+            if (!s.hit && s.v < -0.8) binLidSound('stop', where(i), -s.v / 4)
+            s.hit = true
+            s.v = s.v < -0.35 ? -s.v * 0.15 : 0
+          }
+        } else if (s.a >= 0) {
+          // (down on the rim: a thunk, a little bounce up off it, and down again)
+          s.a = 0
+          if (s.v > 0) {
+            if (!s.hit) binLidSound('shut', where(i), s.v / 6)
+            s.hit = true
+            s.v = s.v > 0.6 ? -s.v * 0.22 : 0
+          }
         }
-        g.setAttribute('position', new THREE.BufferAttribute(p, 3))
-        g.setAttribute('normal', new THREE.BufferAttribute(nm, 3))
-        g.setAttribute('uv', new THREE.BufferAttribute(t, 2))
-        g.setIndex(idx)
-        return g
-      })()
-      const card = new THREE.Mesh(geo, new THREE.MeshToonMaterial({ map: pic, color: '#ffffff' }))
-      card.name = 'RecycleLabels'
-      card.userData.label = true
-      card.receiveShadow = true
-      out.add(card)
+        // (come to rest: open or shut as it lies)
+        if (s.v === 0 && (s.a === 0 || s.a === -LID.stop)) { s.moving = false; s.open = s.a !== 0 }
+      }
+      bins[i].pivot.rotation.x = s.a
     }
-    inkModel(out, (m) => !!m.userData.label, { width: 0.0018, weld: true })
-    return out
-  }, [gltf, cart])
+  })
   return (
-    <group {...nameOver('分類回收桶', '空瓶空罐分類回收')}>
-      <primitive object={obj} />
+    <group>
+      {bins.map((b, i) => <primitive key={i} object={b.group} {...handlers[i]} />)}
     </group>
   )
 }
