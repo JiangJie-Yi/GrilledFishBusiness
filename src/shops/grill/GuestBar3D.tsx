@@ -54,10 +54,10 @@ import { Later } from '@/scene/render/Later'
 import { designOf } from '@/shops/grill/kitchen/wareDesigns'
 import { oribeLong, roundGlaze } from '@/shops/grill/kitchen/wareGlazes'
 import { DiningWall, ShopProps } from './DiningRoom'
-import { SakeCup } from './dining/cups'
+import { SakeCup, SEAT_CUP_K } from './dining/cups'
 import { cupped } from './dining/drinkKinds'
 import { FridgeGlow, FRIDGE_GLOW_OUT } from './dining/fridge'
-import { Tokkuri } from '@/shops/grill/kitchen/Tokkuri'
+import { SEAT_JUG_K, Tokkuri } from '@/shops/grill/kitchen/Tokkuri'
 import { SakeStation, STATION, STATION_OBJ, stationPose, STATION_STREAM_TO } from '@/shops/grill/kitchen/SakeStation'
 import { drawerOpens, paysByCard, tabletActive, tenderOf } from '@/game/money/till'
 import { Movable } from '@/shops/grill/editor/Movable'
@@ -7846,11 +7846,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       {given && <Suspense fallback={null}><KitchenDishes seat={seatDishes} moving={movingDishes} /></Suspense>}
       {given && <><primitive object={side.chawan} /><primitive object={side.wan} /><primitive object={side.shamoji} /><primitive object={side.otama} /><primitive object={side.stream} /></>}
       {given && seatSakes.map((k, i) => (
-        <group key={i} position={k.at}><Tokkuri /><group position={k.cup}><SakeCup level={0.8} /></group></group>
+        <group key={i} position={k.at}><group scale={SEAT_JUG_K}><Tokkuri /></group><group position={k.cup} scale={SEAT_CUP_K}><SakeCup level={0.8} /></group></group>
       ))}
       {/* (a customer's tokkuri and its cup on their way: poured into at the sake station, waiting at the pass, on a server's tray (item 177)) */}
-      {given && <group ref={sakeJugObj} name="sake-going-jug" visible={false}><Tokkuri /></group>}
-      {given && <group ref={sakeCupObj} name="sake-going-cup" visible={false}><SakeCup level={0} /></group>}
+      {given && <group ref={sakeJugObj} name="sake-going-jug" visible={false}><group scale={SEAT_JUG_K}><Tokkuri /></group></group>}
+      {given && <group ref={sakeCupObj} name="sake-going-cup" visible={false}><group scale={SEAT_CUP_K}><SakeCup level={0} /></group></group>}
       {/* (the fridges' own light, always on: it lights the drinks whatever the room's light, and the floor before them with the lamps out
           (item 1128, dining/fridge's FridgeGlow); one for the pair, and here from the first, not with the fridges as they come in later: a
           light added to the scene has every material in it made again, a stall) */}
