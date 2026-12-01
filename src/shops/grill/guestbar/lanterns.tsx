@@ -94,8 +94,11 @@ export const NOREN_FOLD = 0.9
 export const NOREN_UNDER = 0.12, NOREN_GOING = 0.15
 /** the sliding door in its own frame (GenkanDoor's group), measured off genkandoor.glb (tests/e2e/_norenx559.mjs): its open way's sides once
  * open (the fixed leaf's edge, the wall's end; shut, the moving leaf's run (DOOR_RUN) back across it), the lintel's underside (the leaves'
- * tops), the leaves' inner faces' line (z, out toward the street) */
-export const DOOR_GAP = { x: [-0.131, 0.429] as const, lintel: 1.975, leaves: 0.387 }
+ * tops), the leaves' inner faces' line (z, out toward the street). Item 1131: the lintel's underside is taken off the door's model as it's
+ * loaded (shopFront's GenkanDoor: its leaves' top), not written here: it stayed 1.975, the door's height before item 1096 drew it ROOM_K as
+ * high, so where the noren folds out over one walking out was worked out from above its top and held at its top (uFoldAt 0.05); the 1.43
+ * here (the leaves' top since) only till the model's in */
+export const DOOR_GAP = { x: [-0.131, 0.429] as const, lintel: 1.43, leaves: 0.387 }
 /** the street's air at the way in's noren, panel `i` (item 559): gusts that come and go (their swell slow), within them a flutter, each panel a
  * little behind the one before it; about -1 to 1 */
 export const norenBreeze = (t: number, i: number) => {

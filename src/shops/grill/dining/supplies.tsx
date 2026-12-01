@@ -16,8 +16,8 @@ import { canvasTex } from './base'
 
 const SUPPLIES_URL = import.meta.env.BASE_URL + 'models/supplies.glb'
 useGLTF.preload(SUPPLIES_URL)
-/** the cartons' print (blender/supplies.py's SupplyCartonPrint): two cells, one for each carton; in each a long side's print (衛生紙, 200抽 ×
- * 5盒, a box of tissues drawn), an end's (衛生紙, this way up), and the plain board of the top along the cell's foot */
+/** the cartons' print (blender/supplies.py's SupplyCartonPrint): two cells, one for each carton; in each a long side's print (ティッシュ,
+ * 200組 × 5箱, a box of tissues drawn), an end's (ティッシュ, this way up), and the plain board of the top along the cell's foot */
 /** the corner's cartons as blender/supplies.py lays them out on their print (1536 x 512, 750 px to the metre): each one's piece from x along
  * it, its front (and back) W x H at the top, an end D x H beside it, its top W x D under the front */
 const CARTON_PIECES: { x: number; W: number; D: number; H: number; kind: 'tissue' | 'clean' }[] = [
@@ -28,9 +28,10 @@ const CARTON_PIECES: { x: number; W: number; D: number; H: number; kind: 'tissue
 /**
  * The corner's cartons' print (the owner's: some design to them, and nothing printed running off a face: each face is drawn at its own
  * shape now, every word measured and made smaller till it fits): kraft board, its fluting showing, each face printed in one ink and a red:
- * the tissues' in navy, a band along the top (TISSUE PAPER), 衛生紙 big in brush lettering, ティッシュペーパー under it, a red tag (200抽 ×
- * 5盒) and a little box of tissues drawn at the side inside a fine double rule; their ends 衛生紙 again with this-way-up arrows and 天地無用;
- * their tops a round stamp. The cleaning things' the same in green: 清潔劑, 業務用洗剤, a spray bottle, 6本入.
+ * the tissues' in navy, a band along the top (TISSUE PAPER), ティッシュ big in brush lettering, ボックスティッシュ under it, a red tag (200組 ×
+ * 5箱) and a little box of tissues drawn at the side inside a fine double rule; their ends ティッシュ again with this-way-up arrows and 天地無用;
+ * their tops a round stamp (紙). The cleaning things' the same in green: 洗剤, 業務用洗剤, a spray bottle, 6本入. (Item 1137: all of it a
+ * Japanese shop's carton's; 衛生紙, 清潔劑, 200抽 × 5盒 and 5盒入 were the Chinese words for them.)
  */
 const CARTON_PRINT = canvasTex(1536, 512, (g) => {
   g.save()
@@ -90,12 +91,12 @@ const CARTON_PRINT = canvasTex(1536, 512, (g) => {
       // (the name, big, brushed, on the left two thirds; the Japanese under it)
       const left = x0 + m + 10, colW = (W - 2 * m) * 0.6
       const body = y0 + m + 4 + bandH, bodyH = H - 2 * m - 8 - bandH
-      brush(tissue ? '衛生紙' : '清潔劑', left + colW / 2, body + bodyH * 0.36, colW - 8, bodyH * 0.42, ink)
-      fit(tissue ? 'ティッシュペーパー' : '業務用洗剤', left + colW / 2, body + bodyH * 0.68, colW - 8, bodyH * 0.13, ink, 'sans-serif', 'bold', 1)
+      brush(tissue ? 'ティッシュ' : '洗剤', left + colW / 2, body + bodyH * 0.36, colW - 8, bodyH * 0.42, ink)
+      fit(tissue ? 'ボックスティッシュ' : '業務用洗剤', left + colW / 2, body + bodyH * 0.68, colW - 8, bodyH * 0.13, ink, 'sans-serif', 'bold', 1)
       // (what's in it, white on a red tag at the foot of the left column)
       const tagW = colW * 0.72, tagH = bodyH * 0.17, tagX = left + (colW - tagW) / 2, tagY = body + bodyH * 0.8
       g.fillStyle = red; round(tagX, tagY, tagW, tagH, tagH * 0.35); g.fill()
-      fit(tissue ? '200抽 × 5盒' : '2L × 6本入', tagX + tagW / 2, tagY + tagH / 2, tagW - 10, tagH * 0.7, '#fff6ea')
+      fit(tissue ? '200組 × 5箱' : '2L × 6本入', tagX + tagW / 2, tagY + tagH / 2, tagW - 10, tagH * 0.7, '#fff6ea')
       // (a picture on the right: a box of tissues with one standing up out of it, or a spray bottle)
       const px = left + colW + (W - 2 * m - colW - 10) / 2, py = body + bodyH * 0.55, s2 = Math.min((W - 2 * m - colW) * 0.75, bodyH * 0.62)
       g.lineWidth = 2; g.strokeStyle = ink; g.lineJoin = 'round'
@@ -122,7 +123,7 @@ const CARTON_PRINT = canvasTex(1536, 512, (g) => {
       const x0 = c.x + c.W, W = c.D, H = c.H, m = Math.min(W, H) * 0.07
       g.beginPath(); g.rect(x0, 0, W, H); g.clip()
       g.strokeStyle = ink; g.lineWidth = 2; g.strokeRect(x0 + m, m, W - 2 * m, H - 2 * m)
-      brush(tissue ? '衛生紙' : '清潔劑', x0 + W / 2, H * 0.32, W - 2 * m - 16, H * 0.24, ink)
+      brush(tissue ? 'ティッシュ' : '洗剤', x0 + W / 2, H * 0.32, W - 2 * m - 16, H * 0.24, ink)
       // (this way up: two arrows over a bar, and 天地無用)
       g.fillStyle = ink
       const ay = H * 0.6, as = Math.min(W, H) * 0.09
@@ -143,9 +144,9 @@ const CARTON_PRINT = canvasTex(1536, 512, (g) => {
       const r = Math.min(W * 0.17, D * 0.3), sx = x0 + W * 0.22, sy = y0 + D * 0.5
       g.strokeStyle = red; g.lineWidth = 2.5; g.beginPath(); g.arc(sx, sy, r, 0, Math.PI * 2); g.stroke()
       g.lineWidth = 1; g.beginPath(); g.arc(sx, sy, r * 0.82, 0, Math.PI * 2); g.stroke()
-      brush(tissue ? '衛' : '潔', sx, sy - r * 0.12, r * 1.1, r * 0.95, red)
-      fit(tissue ? '5盒入' : '6本入', sx, sy + r * 0.52, r * 1.3, r * 0.3, red)
-      fit(tissue ? 'TISSUE · 衛生紙' : 'CLEANING · 清潔劑', x0 + W * 0.74, y0 + D * 0.5, W * 0.36, D * 0.1, ink, 'sans-serif', 'bold', 1)
+      brush(tissue ? '紙' : '洗', sx, sy - r * 0.12, r * 1.1, r * 0.95, red)
+      fit(tissue ? '5箱入' : '6本入', sx, sy + r * 0.52, r * 1.3, r * 0.3, red)
+      fit(tissue ? 'TISSUE · ティッシュ' : 'CLEANING · 洗剤', x0 + W * 0.74, y0 + D * 0.5, W * 0.36, D * 0.1, ink, 'sans-serif', 'bold', 1)
       g.restore()
     }
   }

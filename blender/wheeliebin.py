@@ -215,7 +215,7 @@ chan = (np.abs(X) < CH_OUT) & (Y > CH_Y[0]) & (Y < CH_Y[3])
 front = np.where(chan, front * 0.93, front)
 mark_h = np.zeros_like(front)
 # (the chasing arrows: three, each a third of a ring bent round, its head on round; their middle 0.80 up)
-mcx, mcy, mr = 0.0, 0.815, 0.055
+mcx, mcy, mr = 0.0, 0.845, 0.055   # (item 1131: 3 cm higher, the word's label under them)
 arrows = []
 for j in range(3):
     a0 = math.pi / 2 + j * 2 * math.pi / 3
@@ -233,13 +233,7 @@ for j in range(3):
 sx_, sy_ = fw / (FX1 - FX0), fh / (FY1 - FY0)
 to_px = lambda t: [((x - FX0) * sx_, (y - FY0) * sy_) for x, y in t]
 mark_h = np.maximum(mark_h, raster([to_px(t) for t in arrows], fh, fw))
-g = glyphs("RECYCLE", FONT_GOTHIC)
-if g:
-    ys = [p[1] for t in g for p in t]
-    xs = [p[0] for t in g for p in t]
-    k = 0.042 / max(1e-6, max(ys) - min(ys))
-    k = min(k, 0.30 / max(1e-6, max(xs) - min(xs)))
-    mark_h = np.maximum(mark_h, raster([to_px([(x * k, 0.705 + y * k) for x, y in t]) for t in g], fh, fw))
+# (item 1131/1137: no RECYCLE moulded here; each bin says in Japanese what goes in it, on a label of its own over this (LABEL below))
 front = front * (1 - mark_h) + 1.0 * mark_h
 # (grime toward its foot, and a scuff or two)
 dirt = np.clip((0.16 - Y) / 0.16, 0, 1) * (0.35 + 0.4 * streak[TOP_V[1]:, :fw])
@@ -261,6 +255,34 @@ tv = TOP_V[1] - TOP_V[0]
 V = ((np.arange(tv) + 0.5) / tv)[:, None].repeat(AW, 1)
 BODY[:TOP_V[1], :] = 0.66 + 0.03 * (grain[:TOP_V[1], :] - 0.5)
 BODY[:128, :] *= np.clip(0.30 + 0.62 * (V[:128] / 0.5) ** 1.5, 0.30, 0.92)   # (the inner walls: rows 0 to 128, darker down into it)
+
+# ---- (item 1131/1137) the words each bin says what it takes in Japanese, as a Japanese shop's bins do (ペットボトル, かん, びん: the moulded
+# RECYCLE was the same on all three, and English): a label over the front where RECYCLE was, its picture the front's own plastic there
+# (copied, so it can't be told from the front round it) with the word moulded white over it, as the arrows are; the three side by side in
+# the middle of the rows the level faces have (rows 128 to 256), where only the foot's underside fell, never seen
+LABEL = {"x": (-0.15, 0.15), "y": (0.705, 0.772), "lift": 0.0015, "cols": (176, 224), "rows": (168, 50)}
+LABEL_WORDS = ("ペットボトル", "かん", "びん")
+lx0, lx1 = LABEL["x"]
+ly0, ly1 = LABEL["y"]
+c0, cw = LABEL["cols"]
+r0, rh = LABEL["rows"]
+fi = lambda y: int(round((y - FY0) / (FY1 - FY0) * fh - 0.5))
+fj = lambda x: int(round((x - FX0) / (FX1 - FX0) * fw - 0.5))
+under = front[fi(ly0):fi(ly1) + 1, fj(lx0):fj(lx1) + 1]
+cell_bg = under[np.linspace(0, under.shape[0] - 1, rh).round().astype(int)][:, np.linspace(0, under.shape[1] - 1, cw).round().astype(int)]
+for k, word in enumerate(LABEL_WORDS):
+    gw = glyphs(word, FONT_GOTHIC)
+    mask = np.zeros((rh, cw), np.float32)
+    if gw:
+        ys = [p[1] for t in gw for p in t]
+        xs = [p[0] for t in gw for p in t]
+        # (the letters 4.5 cm high, no wider than 27 cm: the label's px a metre across it)
+        ppm = cw / (lx1 - lx0)
+        sc = min(0.045 * ppm / max(1e-6, max(ys) - min(ys)), 0.27 * ppm / max(1e-6, max(xs) - min(xs)))
+        mask = raster([[(cw / 2 + x * sc, rh / 2 + y * sc) for x, y in t] for t in gw], rh, cw)
+    cs = slice(c0 + k * cw, c0 + (k + 1) * cw)
+    BODY[r0:r0 + rh, cs] = cell_bg * (1 - mask) + 1.0 * mask
+    HEIGHT[r0:r0 + rh, cs] = blur(mask, 1)
 
 # (all of it as a colour picture, the grey in each channel; its normals from the moulding's height)
 body_rgb = np.repeat(np.clip(BODY, 0, 1)[:, :, None], 3, axis=2)
@@ -454,6 +476,23 @@ for kind in range(3):
         if f.normal.z < 0:
             f.normal_flip()
     link(f"WheelieInside{kind}", bm, M["inside"], smooth=False)
+
+# ---------------------------------------------------------------- (item 1131/1137) each bin's word: a label 1.5 mm proud of the front where
+# RECYCLE was, its own node (the game puts each bin's on it), in the body's picture and material (tinted with its body, drawn with it)
+for kind in range(len(LABEL_WORDS)):
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new()
+    zf = lambda y: size_at(y)[1] / 2 + LABEL["lift"]
+    pts = [(lx0, ly0), (lx1, ly0), (lx1, ly1), (lx0, ly1)]
+    vs = [bm.verts.new(P(x, y, zf(y))) for x, y in pts]
+    f = bm.faces.new(vs)
+    f.normal_update()
+    if f.normal.dot(P(0, 0, 1)) < 0:
+        f.normal_flip()
+    for lp in f.loops:
+        x, y = lp.vert.co.x, lp.vert.co.z
+        lp[uvl].uv = ((c0 + kind * cw + (x - lx0) / (lx1 - lx0) * cw) / AW, (r0 + (y - ly0) / (ly1 - ly0) * rh) / AW)
+    link(f"WheelieLabel{kind}", bm, M["body"], smooth=False)
 
 # ---------------------------------------------------------------- the lid
 LID_W = w_r + 2 * (LIP + LID_OVER)
