@@ -19,6 +19,12 @@ back to the beam's front, 0.338), from the post to the wall.
 
 Low: boxes, the glass one square each (seen from both sides), the slats boxes; the wood's grain in its picture.
 
+Built at the height it's seen (item 1131, after the till window's 「應該要正圓」, item 1136): item 1096 had the game draw it ROOM_K (0.75)
+as high about its sill (shopFront's scale-y), as wide, so the carved crests and their waves, the lintel's seven treasures and the
+transom's hemp leaves went flat into ovals, its square brass and its pulls squashed. Every height here is now the one seen (`Y`: the old
+ones ROOM_K as high about the sill, the rails as thin as they're seen), the game draws it as it is (no scale), and what's round or
+square is drawn so at these heights: the pictures laid out in metres on their faces, the pulls and the brass their own size.
+
 Run:
     blender -b --factory-startup --python blender/genkandoor.py -- <project path> [preview.png]
 """
@@ -47,27 +53,40 @@ def P(x, y, z):
 
 
 # --- the measures (the doorway's frame) ------------------------------------------------------------------------
+# (item 1131: the heights as they're seen since item 1096: the ones it was made at, ROOM_K (0.75) as high about the sill, the game's pivot)
+KV, SILL = 0.75, -0.095
+
+
+def Y(y):
+    """a height as made (before item 1096) where it's seen now: ROOM_K as high about the sill"""
+    return round(SILL + (y - SILL) * KV, 5)
+
+
 X_POST, X_WALL = -0.712, 0.43       # the post's inner face, the north wall's end
 X_S = X_POST + 0.001                 # the leaves' and the lintel's south end: at the post (the red lantern hung clear of it, item 415)
-TRACK_Y = (-0.0955, -0.084)          # the track (敷居) on the sill
-LEAF_Y = (-0.082, 1.975)             # a leaf, from the track up into the lintel
-LINTEL_Y = (1.96, 2.03)
-TRANSOM_Y = (2.03, 2.28)
-HEAD_Y = (2.28, 2.304)               # the head rail into the beam's front (under its foot, 2.305)
+TRACK_Y = (Y(-0.0955), Y(-0.084))    # the track (敷居) on the sill
+LEAF_Y = (Y(-0.082), Y(1.975))       # a leaf, from the track up into the lintel
+LINTEL_Y = (Y(1.96), Y(2.03))
+TRANSOM_Y = (Y(2.03), Y(2.28))
+HEAD_Y = (Y(2.28), Y(2.304))         # the head rail into the beam's front (under its foot)
 FRAME_Z = (0.385, 0.43)              # the track's and the lintel's depth (on the threshold stone, z 0.384 to 0.459)
 TRACK_Z = [(0.388, 0.406), (0.409, 0.427)]      # the south leaf's (inner), the north leaf's (outer)
 OVERLAP = 0.02                       # how far the two overlap shut, at the middle
 W_LEAF = round(((X_WALL - 0.001) - X_S + OVERLAP) / 2, 4)
 LEAF_X = [(X_S, X_S + W_LEAF), (X_WALL - 0.001 - W_LEAF, X_WALL - 0.001)]
-CROSS_K, CROSS_H = 0.62, 0.014       # the lattice's cross rail: how far up the glass, how deep
-PULL = (0.012, 0.07, 0.86)           # a pull's width, height and its middle's height
-STILE, TOP_RAIL, BOTTOM_RAIL, MID_RAIL = 0.03, 0.045, 0.11, 0.035
-MID_Y = 0.56                         # the middle rail's foot, over the leaf's foot
+CROSS_K, CROSS_H = 0.62, 0.014 * KV  # the lattice's cross rail: how far up the glass, how deep (as seen)
+PULL = (0.012, 0.07, Y(0.86))        # a pull's width and height (its own, as made: item 1096 squashed it to 5.25 cm), its middle's height
+STILE, TOP_RAIL, BOTTOM_RAIL, MID_RAIL = 0.03, 0.045 * KV, 0.11 * KV, 0.035 * KV   # (the rails as deep as they're seen)
+MID_Y = Y(0.56)                      # the middle rail's foot
 SLAT_W, SLAT_GAP = 0.009, 0.036      # the lattice's slats: their width, their pitch (fine: at 12 mm and 46 they read as bars)
-BRASS_S = 0.07                       # a corner's brass fitting, its side (item 421)
+BRASS_S = 0.07                       # a corner's brass fitting, its side (item 421): square again (item 1096 squashed it to 7 by 5.25 cm)
+BAND_Y0 = Y(1.976)                   # the lintel's carved face's foot, over the leaves' tops
 # the north jamb's pieces, foot to top: from, to, how far north (item 419: the wall's face 0.498, its chair rail's 0.453, its nageshi's 0.473,
-# the plaster's over that 0.494; half a millimetre to one short of each)
-JAMB = [(TRACK_Y[0], 0.824, 0.4975), (0.824, 0.876, 0.4525), (0.876, 1.976, 0.4975), (1.976, 2.004, 0.4725), (2.004, 2.199, 0.4935)]
+# the plaster's over that 0.494; half a millimetre to one short of each), at the heights they're seen
+JAMB = [(TRACK_Y[0], Y(0.824), 0.4975), (Y(0.824), Y(0.876), 0.4525), (Y(0.876), Y(1.976), 0.4975), (Y(1.976), Y(2.004), 0.4725), (Y(2.004), Y(2.199), 0.4935)]
+# (the carved panel's face: across between the stiles, up from the bottom rail to the middle rail's foot; its picture laid on it whole)
+PANEL_W = W_LEAF - 2 * STILE + 0.004
+PANEL_H = (MID_Y + 0.002) - (LEAF_Y[0] + BOTTOM_RAIL - 0.002)
 
 
 # --- pictures -----------------------------------------------------------------------------------------------------
@@ -82,21 +101,26 @@ def wood_picture(n=256):
     return (base[None, None, :] * k[..., None]).clip(0, 1).astype(np.float32)
 
 
-def carve_pictures(n=512):
+def carve_pictures(nx=512, A=1.0):
     """the leaves' lower panels (腰板), carved as a main door's are (item 421, the owner's 「畢竟是大門，會有些華麗的刻文」): a bead and a groove
     round the edge; the field cut in blue-sea waves (青海波), rings of circles each row over the one above it; in the middle a round crest, its
     rim raised and a cut round it, a sea bream (鯛, the shop's grilled fish) raised in it, its eye and its gill cut. The wood's colour darker
-    down in the cuts, lighter on what stands up. Returns (colour, normal)"""
-    u, v = grid01(n)
-    h = np.full((n, n), 0.5, np.float32)
-    d = np.minimum(np.minimum(u, 1 - u), np.minimum(v, 1 - v))
+    down in the cuts, lighter on what stands up. Laid out in the panel's own measure (item 1131): x across it 0 to 1, y up it 0 to `A` (its
+    height over its width), so the circles are round on it at any height; the picture `nx` across, as many rows as keep its pixels square.
+    Returns (colour, normal)"""
+    ny = int(round(nx * A / 8)) * 8
+    u = np.tile((np.arange(nx) + 0.5) / nx, (ny, 1))
+    v = np.tile(((np.arange(ny) + 0.5) / ny)[:, None], (1, nx)) * A   # (row 0 the bottom, as grid01's)
+    mid = A / 2
+    h = np.full((ny, nx), 0.5, np.float32)
+    d = np.minimum(np.minimum(u, 1 - u), np.minimum(v, A - v))
     h += 0.22 * np.sqrt(np.clip(1 - np.abs(d - 0.022) / 0.010, 0, 1))
     h -= 0.18 * np.clip(1 - np.abs(d - 0.038) / 0.005, 0, 1)
     field = d > 0.044
     # (the waves: circles R across, rows half R apart and every other one half a circle along; a point is the lowest row's that reaches it)
     R = 0.09
-    found = np.zeros((n, n), bool)
-    dist = np.zeros((n, n), np.float32)
+    found = np.zeros((ny, nx), bool)
+    dist = np.zeros((ny, nx), np.float32)
     jlo = np.floor((v - R) / (0.5 * R)).astype(int) + 1
     for k in range(5):
         j = jlo + k
@@ -115,24 +139,24 @@ def carve_pictures(n=512):
     h -= np.where(field & found, 0.22 * g, 0)
     # (the crest: cleared of the waves, its rim raised, a cut round it)
     CR = 0.2
-    rc = np.hypot(u - 0.5, v - 0.5)
+    rc = np.hypot(u - 0.5, v - mid)
     inside = rc < CR
     h = np.where(inside, 0.52, h)
     h += 0.2 * np.clip(1 - np.abs(rc - (CR - 0.012)) / 0.01, 0, 1)
     h -= 0.14 * np.clip(1 - np.abs(rc - (CR + 0.008)) / 0.005, 0, 1)
     # (the bream, its head to the right: a domed body, a low ridge of a back fin, a forked tail off a narrow root)
-    body = np.sqrt(np.clip(1 - ((u - 0.515) / 0.105) ** 2 - ((v - 0.5) / 0.06) ** 2, 0, 1))
-    fin = np.sqrt(np.clip(1 - ((u - 0.5) / 0.07) ** 2 - ((v - 0.565) / 0.022) ** 2, 0, 1))
+    body = np.sqrt(np.clip(1 - ((u - 0.515) / 0.105) ** 2 - ((v - mid) / 0.06) ** 2, 0, 1))
+    fin = np.sqrt(np.clip(1 - ((u - 0.5) / 0.07) ** 2 - ((v - mid - 0.065) / 0.022) ** 2, 0, 1))
     tx = (0.415 - u) / 0.055
     spread = 0.012 + 0.048 * tx
-    tail = np.where((tx >= 0) & (tx <= 1), np.clip(1 - np.abs(v - 0.5) / spread, 0, 1), 0)
-    tail = np.where((tx > 0.7) & (np.abs(v - 0.5) < (tx - 0.7) * 0.09), 0, tail)
+    tail = np.where((tx >= 0) & (tx <= 1), np.clip(1 - np.abs(v - mid) / spread, 0, 1), 0)
+    tail = np.where((tx > 0.7) & (np.abs(v - mid) < (tx - 0.7) * 0.09), 0, tail)
     relief = np.maximum(np.maximum(body, 0.55 * fin), 0.55 * tail)
     h = np.where(inside, h + 0.32 * relief, h)
-    h -= 0.25 * np.clip(1 - np.hypot(u - 0.585, v - 0.512) / 0.009, 0, 1)
-    gill = np.clip(1 - np.abs(np.hypot(u - 0.62, v - 0.5) - 0.07) / 0.004, 0, 1) * (np.abs(v - 0.5) < 0.045) * (u < 0.57) * (relief > 0.3)
+    h -= 0.25 * np.clip(1 - np.hypot(u - 0.585, v - mid - 0.012) / 0.009, 0, 1)
+    gill = np.clip(1 - np.abs(np.hypot(u - 0.62, v - mid) - 0.07) / 0.004, 0, 1) * (np.abs(v - mid) < 0.045) * (u < 0.57) * (relief > 0.3)
     h -= 0.12 * gill
-    k = 0.84 + 0.12 * fbm(n, 24, 2, 4)
+    k = 0.84 + 0.12 * fbm(max(nx, ny), 24, 2, 4)[:ny, :nx]
     base = np.array((0.42, 0.28, 0.17), np.float32)
     # (the flat of it the door's own wood; only the cuts darker and what stands up lighter: at 0.72 the whole panel read darker than the door)
     ao = np.clip(1.0 + 1.25 * (h - 0.5), 0.55, 1.35)
@@ -210,10 +234,12 @@ def band_pictures(w=1024, h=64, W=1.14, H=0.053):
     return col.clip(0, 1).astype(np.float32), to_normal(hgt, 5.0).astype(np.float32)
 
 
-CARVE_COL, CARVE_NRM = carve_pictures()
-KUMIKO_COL, KUMIKO_A = kumiko_picture()
+# (item 1131: each picture in the measure of the face it's on, at the heights it's seen: round on it, the transom's triangles equal-sided;
+# the brass its own square)
+CARVE_COL, CARVE_NRM = carve_pictures(512, PANEL_H / PANEL_W)
+KUMIKO_COL, KUMIKO_A = kumiko_picture(h=192, W=(X_WALL - 0.001 - STILE + 0.001) - (X_S + STILE - 0.001), H=TRANSOM_Y[1] - TRANSOM_Y[0])
 BRASS_COL, BRASS_A, BRASS_NRM = brass_pictures()
-BAND_COL, BAND_NRM = band_pictures()
+BAND_COL, BAND_NRM = band_pictures(h=48, W=(X_WALL - 0.001) - X_S, H=(LINTEL_Y[1] - 0.001) - BAND_Y0)
 
 M = {
     "wood": pbr("GenkanDoorWood", (1, 1, 1), tex=image("genkan_door_wood", wood_picture()), rough=0.6),
@@ -358,7 +384,7 @@ def leaf(name, xa, xb, za, zb, meet):
     def brass(bm, uvl):
         # (a brass fitting on each corner, both faces, a little proud: from just over the track to just under the lintel, their arms along the
         # stile and the rail; the picture's L turned to each corner)
-        S, yb, yt = BRASS_S, TRACK_Y[1] + 0.006, LINTEL_Y[0] - 0.006
+        S, yb, yt = BRASS_S, TRACK_Y[1] + 0.006 * KV, LINTEL_Y[0] - 0.006 * KV
         for (cx0, cy0, fu, fv) in ((xa, yb, 0, 0), (xb - S, yb, 1, 0), (xa, yt - S, 0, 1), (xb - S, yt - S, 1, 1)):
             for z, out in ((zb + 0.0012, (0, 0, 1)), (za - 0.0012, (0, 0, -1))):
                 pts = [(cx0, cy0, z), (cx0 + S, cy0, z), (cx0 + S, cy0 + S, z), (cx0, cy0 + S, z)]
@@ -411,7 +437,7 @@ def frame_kumiko(bm, uvl):
 
 def frame_band(bm, uvl):
     """the lintel's street face carved (item 421): one face of its picture, a hair proud, over the leaves' tops to the transom"""
-    x0, x1, y0, y1, z = X_S, X_WALL - 0.001, 1.976, LINTEL_Y[1] - 0.001, FRAME_Z[1] + 0.0012
+    x0, x1, y0, y1, z = X_S, X_WALL - 0.001, BAND_Y0, LINTEL_Y[1] - 0.001, FRAME_Z[1] + 0.0012
     quad_uv(bm, uvl, [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], [(0, 0), (1, 0), (1, 1), (0, 1)], (0, 0, 1))
 
 

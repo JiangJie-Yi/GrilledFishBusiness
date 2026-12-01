@@ -53,7 +53,7 @@ export const DECOR = {
   crate: { at: [0.62, -2.0], r: 0.38 },
   // (lying at the table's back, left of the knives: the front middle is the notch cut in under the hearth, its right the tasting bowl)
   fan: { at: [-1.79, -0.68], r: 0.3 },
-  // (drawn 1.8 times its own size, at the table's back, left of the middle, well in from the bar's lip (its corner, where it stood, had it
+  // (drawn its own size (item 1131; 1.8 times it was), at the table's back, left of the middle, well in from the bar's lip (its corner, where it stood, had it
   // into the lip), clear of the hearth's frame and the crate; what's drawn is this and the edit's own offset for it (edit.ts BASES))
   // (moved 0.45 to the left along the table, as the owner drew: out of the hearth's corner)
   lantern: { at: [-1.612, -0.937], r: 0.34 },
@@ -337,7 +337,9 @@ const GLOW = canvas(128, 128, (g) => {
  * brightens and dims a little as it flickers, a warm halo hangs round it, and (on a strong GPU) it throws a little
  * flickering light on what's near. A click puts it out or lights it again; it isn't moved by hand (only in edit mode).
  */
-const LANTERN_SCALE = 1.8
+// (item 1131, the owner's 「物件的比例都有對照清楚了嗎?確定有的不會太大或太小?」: drawn 1.8 times its own size it stood 1.11 tall on the
+// table, two thirds of the staff's height (1.77); a floor andon's own size now, 0.62)
+const LANTERN_SCALE = 1.0
 const ANDON_URL = import.meta.env.BASE_URL + 'models/andon.glb'
 /** the kumiko's tint lit (its own pale wood, warm against the glowing paper) and out (the frame's dark brown) */
 const KUMIKO_LIT = new THREE.Color('#ffffff')
@@ -838,7 +840,9 @@ const KNIVES_URL = import.meta.env.BASE_URL + 'models/knives.glb'
 /** the knife board (blender/knives.py) on the hearth frame's right-hand face: how far along that face is, where along the side its middle is,
  * how high it's hung, and its size (the model's real size, drawn up a little to the hearth's) */
 /** the rack's middle, how high (its handles just under the top's edge over the notch), and how big it's drawn */
-const KNIFE_BOARD = { y: -0.51, scale: 1.3 }
+// (item 1131: drawn 1.3 times the model's real size it was, the board 0.57 wide and the knives a third as long again as a cook's; its real
+// size now, its top where it was (y raised as much as the top came down))
+const KNIFE_BOARD = { y: -0.417, scale: 1.0 }
 /** what's metal on it: the blades' steel, the gyuto's nickel spacer, the brass screws (real metal, the studio in them, so the steel gleams) */
 const KNIFE_METAL = /Steel|Silver|Screw/
 function KnifeSet() {
@@ -905,7 +909,9 @@ useGLTF.preload(MISOPOT_URL)
 // (in the warming counter's one well (WARMER: its WELL_X, -0.4 along it), the counter moved up between the cook table and the till)
 // (in the middle of the warmer cut to half, its well there (2026-11-11)); the counters moved up against the bar's back (WARMER_AT)
 const MISO_AT = { along: 4.28, lay: -0.5 - 0.937 }
-const MISO_SCALE = 1.05
+// (item 1131, the owner's 「物件的比例都有對照清楚了嗎?確定有的不會太大或太小?」: 0.665 across and 0.42 tall it was drawn, twice a kitchen's
+// 30 cm pot beside the staff (1.77 tall); 0.33 across now, 0.21 tall)
+const MISO_SCALE = 0.52
 const MISO_TOP = COUNTER_TOP
 /** the soup's surface in the miso pot's model, brim-full, and the lowest it's drawn (blender/misopot.py's SOUP; its inside straight to 0.03) */
 const SOUP_TOP = 0.31, SOUP_LOW = 0.05
@@ -1028,7 +1034,8 @@ useGLTF.preload(DENKI_URL)
 // (moved left up to the miso pot, 5 cm clear of it (item 461, the owner's 「電鍋往左移，右邊加一個瓦斯爐灶」): its right freed for its rice
 // bowl's place and the gas stove (Stove.tsx); its paddle's holder behind it then (item 618: clipped to its front right now, part of it))
 const DENKI_AT = { along: 4.3, lay: 1.742 - 1.1 - 0.937 - 0.43 }
-const DENKI_SCALE = 1.45
+// (item 1131: 0.66 across it was, 1.4 times a shop's big cooker beside the staff; 0.48 now, a 2-sho cooker's size)
+const DENKI_SCALE = 1.05
 const DENKI_TOP = COUNTER_TOP
 const LAMP_OFF = new THREE.Color('#3a1a14'), LAMP_COOK = new THREE.Color('#ff3a20'), LAMP_WARM = new THREE.Color('#ffb030')
 /** cooked rice from above: grains packed, each a little oval catching the light, a soft shadow between them; and lit a little from within,
@@ -1074,9 +1081,14 @@ function DenkiNabe() {
       const src = m.material as THREE.MeshStandardMaterial
       let t = made.get(src)
       if (!t) {
-        // (the stainless rim and lid real metal, the studio in it; the lamp lit by the game; the rest in the room's toon light)
+        // (the stainless rim and lid real metal, the studio in it, and its body a brushed stainless (item 1137: a pastel green toon it was);
+        // the lamp lit by the game; the rest in the room's toon light)
         if (src.name === 'DenkiLamp') t = lamp
-        else if (src.name === 'DenkiSteel' || src.name === 'DenkiPot') { const g = new THREE.MeshStandardMaterial({ color: src.color.clone(), metalness: 0.85, roughness: 0.28, envMapIntensity: 0.9 }); reflectStudio(g); t = g }
+        else if (src.name === 'DenkiSteel' || src.name === 'DenkiPot' || src.name === 'DenkiBody') {
+          const g = new THREE.MeshStandardMaterial({ color: src.color.clone(), metalness: 0.85, roughness: src.name === 'DenkiBody' ? 0.38 : 0.28, envMapIntensity: 0.9 })
+          reflectStudio(g)
+          t = g
+        }
         else t = new THREE.MeshToonMaterial({ color: src.color.clone(), map: src.map ?? null })
         made.set(src, t)
       }
@@ -1579,12 +1591,13 @@ const PREP_URL = import.meta.env.BASE_URL + 'models/prepcounter.glb'
 useGLTF.preload(PREP_URL)
 // (up against the warmer's right end, in line with it (the owner's, 2026-11-11: 併桌): their tops' ends 2 mm apart (each 0.02 proud of its
 // cabinet); it stood back in the kitchen at along 5.19, lay 3.4)
-/** the board's middle along the counter and the counter's top, in its own frame (blender/warmer.py's BOARD_X, H + the board; right of the
- * fryer since item 494, the rice balls' things in half the room they had) */
-const PREP_BOARD_X = 0.47, PREP_TOP = WORK_TOP + 0.035
-/** (item 392) the garnishes' grater along the rice-ball counter (blender/warmer.py's GX): at its right end since item 494 (between the
- * cooker and the hand-water bowl it was, where the fryer stands now) */
-const PREP_GRATER_X = 1.15
+/** the board's middle along the counter and across it, and the counter's top, in its own frame (blender/warmer.py's BOARD_X, BZ, H + the
+ * board; right of the fryer since item 494, the rice balls' things in half the room they had; forward at the counter's front since item 1132,
+ * its mise en place in a row behind it) */
+const PREP_BOARD_X = 0.47, PREP_BOARD_Z = 0.22, PREP_TOP = WORK_TOP + 0.035
+/** (item 392) the garnishes' grater along the rice-ball counter and across it (blender/warmer.py's GX, GZ): at its right end since item 494
+ * (between the cooker and the hand-water bowl it was, where the fryer stands now); in the board's row at the front since item 1132 */
+const PREP_GRATER_X = 1.22, PREP_GRATER_Z = 0.22
 const GRATE_V = new THREE.Vector3(), GRATE_W = new THREE.Vector3(), GRATE_UP = new THREE.Vector3(0, 1, 0)
 const PREP_AT = { along: 4.3, lay: -0.5 + 0.7 + 0.02 + 0.002 + 0.02 + 1.5 - 0.937 }
 function PrepCounter() {
@@ -1655,10 +1668,10 @@ function PrepCounter() {
       {...nameOver('料理台', '味噌湯在加熱座上保溫；白飯從電鍋取，三廚在砧板上捏飯糰，捏好的放竹盤')}>
       <primitive object={model} />
       {/* (where the third cook shapes the rice balls: the board's middle, and a step out from the counter's front before it (item 129)) */}
-      <group name="prep-board" position={[PREP_BOARD_X, PREP_TOP + 0.06, 0.04]} />
+      <group name="prep-board" position={[PREP_BOARD_X, PREP_TOP + 0.06, PREP_BOARD_Z]} />
       <group name="prep-front" position={[PREP_BOARD_X, 0, WARMER_D / 2 + STAND_OFF]} />
       {/* (the garnishes' grater (item 392: blender/warmer.py's GX), its top's middle; and where the third cook stands to grate the daikon on it) */}
-      <group name="prep-grater" position={[PREP_GRATER_X, PREP_TOP - 0.035 + 0.012, 0.1]} />
+      <group name="prep-grater" position={[PREP_GRATER_X, PREP_TOP - 0.035 + 0.012, PREP_GRATER_Z]} />
       <group name="prep-garnish-front" position={[PREP_GRATER_X, 0, WARMER_D / 2 + STAND_OFF]} />
     </group>
   )

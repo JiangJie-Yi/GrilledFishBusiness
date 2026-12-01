@@ -318,8 +318,9 @@ function GenkanDoorImpl() {
   // open, or let go (doorClicked); in edit mode nothing: the piece is picked as any other)
   return (
     <group ref={ref}>
-      {/* (item 1096: ROOM_K as high about its sill, as wide: the way through as wide for the people) */}
-      <group position-y={DOOR_SILL}><group scale-y={ROOM_K}><group position-y={-DOOR_SILL}>
+      {/* (item 1096: ROOM_K as high about its sill, as wide: the way through as wide for the people. Item 1131: built so in
+          blender/genkandoor.py (its heights as seen, its carvings round and its brass square at them), drawn as it is: the scale-y here
+          that squashed it is gone) */}
       <primitive object={obj}
         onPointerOver={(e: ThreeEvent<PointerEvent>) => {
           if (getEdit().on) return
@@ -336,7 +337,6 @@ function GenkanDoorImpl() {
           held.current = doorClicked(st.current)
           setTip({ title: DOOR_TIP, hint: doorHint(held.current) })
         }} />
-      </group></group></group>
     </group>
   )
 }

@@ -42,7 +42,9 @@ KICK = 0.1               # the black kick under the cabinet, set back
 # (the warmer cut to half its length, its left end kept, the rice-ball counter pushed up against its right end (the owner's, 2026-11-11: 併桌);
 # its well in its middle (kept where it stood, it came 2 cm from the counter's end: the owner's, moved off its place)
 WARMER_L, PREP_L = 1.4, 3.0
-WELL_X, WELL_R = 0.0, 0.4
+# (item 1131: the well as wide as the miso pot that stands in it (0.33 across now, Decor's MISO_SCALE), a ring of it showing round its foot;
+# 0.8 across it was, for a pot twice the size)
+WELL_X, WELL_R = 0.0, 0.19
 # (one counter, the two of them joined (the owner's, 2026-11-11: they're one): its body all in warmer.glb, from the warmer's left end to the
 # rice-ball counter's right, one top across both; the rice-ball counter's origin PREP_DX along it from the warmer's (Decor's PREP_AT), its
 # model only what stands on it)
@@ -299,9 +301,22 @@ def hole(o, xs, zs, y0, y1):
     bpy.data.objects.remove(c, do_unlink=True)
 
 
+# (item 1137, the owner's 「遊戲內的模型有些比較沒日式味」: each door's pull a round sunk one (丸引手) as a Japanese cupboard's, black lacquer
+# in a brass rim, the toilets' doors' kind (blender/wcdoor.py); a brass bar standing up the door it was, a modern western kitchen's)
+PULL_R, PULL_DY = 0.028, 0.3
+
+
+def hikite(name, x, y, face, k):
+    """a round sunk pull on a door's face (`face` its z): its brass rim 2 mm proud of the door, its black well 2 mm proud of the rim (a hair
+    apart they fight for the depth, item 901), 5.6 cm across"""
+    rim = disc(f"{name}rim", x, y, face, PULL_R, 0.004, k + "brass", segs=20, facing="front")
+    well = disc(f"{name}well", x, y, face + 0.002, PULL_R * 0.76, 0.004, "lacquerin", segs=20, facing="front")
+    return [rim, well]
+
+
 def counter(L, pre, doors, cx=0.0):
-    """the counter's body: the black kick set back, the sugi cabinet with its doors' panels proud of it and a brass pull on each, the
-    terrazzo top a little proud all round (no upstand along its back: the owner's, 2026-11-11, taken away)"""
+    """the counter's body: the black kick set back, the sugi cabinet with its doors' panels proud of it and a round sunk pull (引手) on
+    each, the terrazzo top a little proud all round (no upstand along its back: the owner's, 2026-11-11, taken away)"""
     k = "" if pre == "Warmer" else "p_"
     x0, x1, z0, z1 = cx - L / 2, cx + L / 2, -D / 2, D / 2
     front = z1 - 0.04
@@ -328,7 +343,7 @@ def counter(L, pre, doors, cx=0.0):
         if pre != "Warmer":
             o.append(box(f"door{i}", a + 0.02, a + dw - 0.02, KICK + 0.05, H - TT - 0.16, front, front + 0.018, k + "sugi", bev=0.006))
             px = a + (dw - 0.1 if i % 2 == 0 else 0.1)
-            o.append(box(f"pull{i}", px - 0.012, px + 0.012, H - TT - 0.42, H - TT - 0.26, front + 0.018, front + 0.032, k + "brass"))
+            o += hikite(f"pull{i}", px, H - TT - PULL_DY, front + 0.018, k)
             continue
         # (each door and its pull its own node, its origin on its hinge: the edge away from its pull, at the door's back face; each pair's
         # free edges meeting in the middle, a hair apart (item 277: no mullion between them now, and through the gap left for it the lit
@@ -337,9 +352,9 @@ def counter(L, pre, doors, cx=0.0):
         dx1 = 0.0015 if i % 2 == 0 else 0.02
         door = box(f"door{i}", a + dx0, a + dw - dx1, KICK + 0.05, H - TT - 0.16, front + 0.0035, front + 0.0215, k + "sugi", bev=0.006)
         px = a + (dw - 0.1 if i % 2 == 0 else 0.1)
-        pull = box(f"pull{i}", px - 0.012, px + 0.012, H - TT - 0.42, H - TT - 0.26, front + 0.0215, front + 0.0355, k + "brass")
+        pull = hikite(f"pull{i}", px, H - TT - PULL_DY, front + 0.0215, k)
         hx = a + 0.02 if i % 2 == 0 else a + dw - 0.02
-        leaf = join([door, pull], f"{pre}Door{i}")
+        leaf = join([door] + pull, f"{pre}Door{i}")
         bpy.context.scene.cursor.location = P(hx, (KICK + H - TT) / 2, front + 0.0035)
         bpy.ops.object.select_all(action="DESELECT"); leaf.select_set(True); bpy.context.view_layer.objects.active = leaf
         bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
@@ -755,31 +770,42 @@ def rice_ball(name, x, y0, z, r, t):
 
 
 # (the hinoki board, its edges eased; two rice balls on it, shaped, and the third cook's one in the making between them is the game's)
-made(boxed("board", BOARD_X - 0.21, BOARD_X + 0.21, H, H + 0.035, -0.2, 0.22, parts, AM, bev=0.006, segs=2), "hinoki")
-for i, dx in enumerate((-0.12, 0.12)):
-    set_.extend(rice_ball(f"onigiri{i}", BOARD_X + dx, H + 0.035, 0.04, 0.072, 0.056))
+# (item 1132, the owner's 「這一區感覺有點隨便，正統餐廳會長這樣嗎?」: forward at the counter's front, 10 cm in from its edge, where the cook's
+# hands are (they shaped in front of it before), its mise en place in a row behind it; item 1131: the rice balls 9 cm across as a hand
+# shapes them (13 they were on the board, 11 on the tray), one size on both)
+BZ0, BZ1 = 0.04, 0.40
+BZ = (BZ0 + BZ1) / 2
+ONI_R, ONI_T = 0.052, 0.042
+made(boxed("board", BOARD_X - 0.21, BOARD_X + 0.21, H, H + 0.035, BZ0, BZ1, parts, AM, bev=0.006, segs=2), "hinoki")
+for i, dx in enumerate((-0.08, 0.08)):
+    set_.extend(rice_ball(f"onigiri{i}", BOARD_X + dx, H + 0.035, BZ, ONI_R, ONI_T))
+# (the row behind the board: the salt, the sesame and the three fillings, all at FZ; the back row behind them at the shelf's foot)
+FZ = -0.1
 
 # (the bowl of hand water (手水): a lacquered bowl on a foot ring, red without and black within, the water a little under its rim)
-WX, WZ = BOARD_X - 0.345, 0.02
-made(facing(turned("bowl", WX, H, WZ, [(0.068, 0.0), (0.072, 0.012), (0.076, 0.016), (0.096, 0.034), (0.116, 0.066), (0.125, 0.092),
-                                        (0.123, 0.0985), (0.119, 0.0992), (0.117, 0.097)], parts, AM, segs=20, cap=False), True), "lacq")
-made(facing(turned("bowlin", WX, H, WZ, [(0.117, 0.097), (0.114, 0.088), (0.1, 0.058), (0.082, 0.036), (0.06, 0.026)], parts, AM, segs=20,
-                   cap=True, uv="cyl"), False), "lacqin")
-made(facing(turned("water", WX, H, WZ, [(0.104, 0.072)], parts, AM, segs=20, cap=True, uv="polar"), up=True), "water")
+# (item 1131: 19 cm across as a tesu bowl is (25 it was, wider than a soup bowl), its height with it (WK); beside the board's back half)
+WX, WZ, WK = BOARD_X - 0.34, 0.16, 0.75
+made(facing(turned("bowl", WX, H, WZ, [(r_ * WK, y_ * WK) for r_, y_ in [(0.068, 0.0), (0.072, 0.012), (0.076, 0.016), (0.096, 0.034),
+                                        (0.116, 0.066), (0.125, 0.092), (0.123, 0.0985), (0.119, 0.0992), (0.117, 0.097)]], parts, AM, segs=20,
+                   cap=False), True), "lacq")
+made(facing(turned("bowlin", WX, H, WZ, [(r_ * WK, y_ * WK) for r_, y_ in [(0.117, 0.097), (0.114, 0.088), (0.1, 0.058), (0.082, 0.036),
+                                                                         (0.06, 0.026)]], parts, AM, segs=20, cap=True, uv="cyl"), False), "lacqin")
+made(facing(turned("water", WX, H, WZ, [(0.104 * WK, 0.072 * WK)], parts, AM, segs=20, cap=True, uv="polar"), up=True), "water")
 
-# (the fillings, each in a little sometsuke dish before the board: pickled plums, flaked salmon, kombu)
+# (the fillings, each in a little sometsuke dish: pickled plums, flaked salmon, kombu; behind the board in its row (FZ; item 1132: before it
+# they were, at the counter's front edge in the cook's way))
 DISH = [(0.03, 0.0), (0.034, 0.006), (0.05, 0.016), (0.055, 0.0225), (0.05, 0.0215), (0.037, 0.012), (0.032, 0.0095)]
 for i, (fill, dx) in enumerate((("ume", -0.115), ("salmon", 0.0), ("kombu", 0.115))):
     x = BOARD_X + dx
-    made(facing(turned(f"dish{i}", x, H, 0.345, DISH, parts, AM, segs=16, cap=True, uv="polar", R=0.056), True), "dish")
+    made(facing(turned(f"dish{i}", x, H, FZ, DISH, parts, AM, segs=16, cap=True, uv="polar", R=0.056), True), "dish")
     if fill == "ume":
         for k, (ox, oz) in enumerate(((-0.012, -0.006), (0.011, -0.008), (0.0, 0.011))):
             rr_ = 0.0125 - 0.001 * k
             prof = [(rr_ * math.sin(t_), rr_ * (1 - math.cos(t_)) * 0.85) for t_ in (0.45, 0.9, 1.35, 1.8, 2.25, 2.6)]
-            made(facing(turned(f"fill{i}u{k}", x + ox, H + 0.0095 + 0.0008 * k, 0.345 + oz, prof, parts, AM, segs=8, cap=True, uv="cyl"), True), "ume")
+            made(facing(turned(f"fill{i}u{k}", x + ox, H + 0.0095 + 0.0008 * k, FZ + oz, prof, parts, AM, segs=8, cap=True, uv="cyl"), True), "ume")
     else:
         prof = [(0.031, 0.0), (0.03, 0.006), (0.025, 0.012), (0.016, 0.0165), (0.007, 0.0185)]
-        o = turned(f"fill{i}", x, H + 0.0096, 0.345, prof, parts, AM, segs=16, cap=True, uv="polar", R=0.032)
+        o = turned(f"fill{i}", x, H + 0.0096, FZ, prof, parts, AM, segs=16, cap=True, uv="polar", R=0.032)
         made(facing(jitter(o, 0.06, 353 + i), True), fill)
 
 # (behind the board: the rice paddle on its little rest, a dish of pickled daikon; the pot of sesame behind the hand-water bowl (item 494:
@@ -794,28 +820,30 @@ half = [(0.018 * math.cos(a), 0.018 * math.sin(a)) for a in np.linspace(0, math.
 for k in range(3):
     made(slab(f"takuan{k}", half, H + 0.0098 + k * 0.0032, 0.003, parts, AM, x=BOARD_X + 0.13 - 0.012 + k * 0.012, z=-0.326 + 0.006 * k,
               turn=-0.3 + k * 0.25), "takuan")
-made(facing(turned("sesamepot", BOARD_X - 0.42, H, -0.32, [(0.025, 0.0), (0.03, 0.006), (0.034, 0.025), (0.033, 0.048), (0.027, 0.062),
-                                                         (0.025, 0.068)], parts, AM, segs=16, cap=False), True), "stoneware")
-made(facing(turned("sesamelid", BOARD_X - 0.42, H, -0.32, [(0.0285, 0.067), (0.03, 0.072), (0.027, 0.077), (0.014, 0.0795)], parts, AM,
+# (item 1132: the sesame and the salt in the mise en place's row behind the water bowl, side by side (they stood at the shelf's foot, apart))
+SEX, SAX = BOARD_X - 0.28, BOARD_X - 0.38
+made(facing(turned("sesamepot", SEX, H, FZ, [(0.025, 0.0), (0.03, 0.006), (0.034, 0.025), (0.033, 0.048), (0.027, 0.062),
+                                            (0.025, 0.068)], parts, AM, segs=16, cap=False), True), "stoneware")
+made(facing(turned("sesamelid", SEX, H, FZ, [(0.0285, 0.067), (0.03, 0.072), (0.027, 0.077), (0.014, 0.0795)], parts, AM,
                    segs=16, cap=True, uv="cyl"), True), "wood")
-made(facing(turned("sesameknob", BOARD_X - 0.42, H, -0.32, [(0.006, 0.0792), (0.0075, 0.084), (0.005, 0.088)], parts, AM, segs=8, cap=True), True), "wood")
+made(facing(turned("sesameknob", SEX, H, FZ, [(0.006, 0.0792), (0.0075, 0.084), (0.005, 0.088)], parts, AM, segs=8, cap=True), True), "wood")
 
-# (a folded tenugui, its indigo dots, between the water bowl and the board's front corner)
-made(boxed("towel", BOARD_X - 0.47, BOARD_X - 0.31, H, H + 0.034, 0.28, 0.4, parts, AM, bev=0.011, segs=2), "tenugui")
+# (a folded tenugui, its indigo dots, before the water bowl at the board's left, its front in line with the board's (item 1132))
+made(boxed("towel", BOARD_X - 0.42, BOARD_X - 0.26, H, H + 0.034, BZ1 - 0.12, BZ1, parts, AM, bev=0.011, segs=2), "tenugui")
 
 # (the box of nori sheets, black lacquer, its lid slid back off half of it; the box of food wrap behind it; the little porcelain salt pot)
-NX0, NX1, NZ0, NZ1 = BOARD_X + 0.23, BOARD_X + 0.45, -0.33, -0.11
+NX0, NX1, NZ0, NZ1 = BOARD_X + 0.25, BOARD_X + 0.47, -0.33, -0.12
 made(boxed("noribox", NX0, NX1, H, H + 0.055, NZ0, NZ1, parts, AM, bev=0.004), "black")
 made(boxed("norisheets", NX0 + 0.012, NX1 - 0.012, H + 0.0552, H + 0.0585, NZ0 + 0.136, NZ1 - 0.012, parts, AM), "nori")
 made(boxed("norilid", NX0 - 0.004, NX1 + 0.004, H + 0.0552, H + 0.0672, NZ0 - 0.004, NZ0 + 0.13, parts, AM, bev=0.004), "black")
-made(facing(turned("salt", BOARD_X - 0.33, H, -0.33, [(0.026, 0.0), (0.033, 0.01), (0.036, 0.045), (0.03, 0.064), (0.031, 0.07)], parts, AM,
+made(facing(turned("salt", SAX, H, FZ, [(0.026, 0.0), (0.033, 0.01), (0.036, 0.045), (0.03, 0.064), (0.031, 0.07)], parts, AM,
                    segs=16, cap=False), True), "porcelain")
-made(facing(turned("saltlid", BOARD_X - 0.33, H, -0.33, [(0.0335, 0.0695), (0.034, 0.074), (0.026, 0.08), (0.012, 0.083)], parts, AM,
+made(facing(turned("saltlid", SAX, H, FZ, [(0.0335, 0.0695), (0.034, 0.074), (0.026, 0.08), (0.012, 0.083)], parts, AM,
                    segs=16, cap=True), True), "porcelain")
 
 # (the bamboo tray of finished rice balls at the right end: its floor and four low walls, eased; bamboo leaves laid on it under them)
 # (turned to run front to back beside the board (item 494), the three in a row toward the cook, the nori's box behind it)
-TX0, TX1, TZ0, TZ1 = BOARD_X + 0.23, BOARD_X + 0.45, -0.06, 0.42
+TX0, TX1, TZ0, TZ1 = BOARD_X + 0.25, BOARD_X + 0.47, -0.08, BZ1
 made(boxed("trayfloor", TX0, TX1, H, H + 0.008, TZ0, TZ1, parts, AM, bev=0.002), "bamboo")
 for nm, a0, a1, b0, b1 in (("traywallb", TX0, TX1, TZ0, TZ0 + 0.012), ("traywallf", TX0, TX1, TZ1 - 0.012, TZ1),
                           ("traywalll", TX0, TX0 + 0.012, TZ0 + 0.012, TZ1 - 0.012), ("traywallr", TX1 - 0.012, TX1, TZ0 + 0.012, TZ1 - 0.012)):
@@ -853,8 +881,10 @@ def sasa(name, lx, y, lz, ang, L_=0.24, W_=0.07):
     return made(o, "sasa")
 
 
+# (one under each rice ball, 13 cm apart (item 1132: the rice balls smaller))
+ONI_Z = [TZ0 + 0.12 + k * 0.13 for k in range(3)]
 for k in range(3):
-    sasa(f"sasa{k}", (TX0 + TX1) / 2, H + 0.0095 + 0.0006 * k, TZ0 + 0.09 + k * 0.15, (k - 1) * 0.15, L_=0.17)
+    sasa(f"sasa{k}", (TX0 + TX1) / 2, H + 0.0095 + 0.0006 * k, ONI_Z[k], (k - 1) * 0.15, L_=0.15)
 
 done_ = []
 
@@ -862,12 +892,12 @@ done_ = []
 def onigiri_at(name, x, y0, z):
     """a finished rice ball on the tray: its own node (the game shows as many as the tray holds, game/rice's TRAY_MAX: item 129), its rice
     and its nori one mesh"""
-    o, nori = rice_ball(name, x, y0, z, 0.06, 0.046)
+    o, nori = rice_ball(name, x, y0, z, ONI_R, ONI_T)
     done_.append(join([o, nori], name))
 
 
 for k in range(3):
-    onigiri_at(f"PrepDone{k}", (TX0 + TX1) / 2, H + 0.017, TZ0 + 0.09 + k * 0.15)
+    onigiri_at(f"PrepDone{k}", (TX0 + TX1) / 2, H + 0.017, ONI_Z[k])
 # ---- (item 392) the prep station's other things
 from mathutils import Matrix  # noqa: E402
 
@@ -882,22 +912,24 @@ def laid(o, at, turn):
 
 # (the garnishes: a ceramic grater with half a daikon lying on it, a bowl of grated daikon, a dish of lemon slices and sudachi halves; at the
 # counter's right end past the rice balls' things since item 494 (they were between the cooker and the hand-water bowl, where the fryer is))
-GX = 1.15
+# (item 1132: in the counter's rows as the rest: the grater at the front (GZ, the board's middle row), the daikon laid straight beside it
+# (aslant half on the grater it was), the grated daikon and the citrus behind in the mise en place's row)
+GX, GZ = 1.22, BZ
 made(slab("grater", [(0.055 * math.cos(a), 0.095 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 16, endpoint=False)], H, 0.012, parts, AM,
-          x=GX, z=0.1), "oroshi")
+          x=GX, z=GZ), "oroshi")
 # (the daikon its own node, made upright from its top's end at the origin and laid down by its transform, not its vertices: the game takes
 # it up in the third cook's hand as he grates (GuestBar3D's grate, Decor's PrepCounter))
 dk = turned("PrepDaikon", 0.0, 0.0, 0.0, [(0.009, 0.0), (0.02, 0.006), (0.027, 0.02), (0.03, 0.05), (0.032, 0.09), (0.033, 0.125), (0.033, 0.13)],
             parts, AM, segs=12, cap=True, uv="cyl")
 made(dk, "daikon")
-dk.rotation_euler = (0.0, math.pi / 2, 0.5)
-dk.location = P(GX - 0.07, H + 0.012 + 0.033 + 0.002, 0.05)
-OX, OZ = GX - 0.065, -0.17
+dk.rotation_euler = (0.0, math.pi / 2, 0.0)
+dk.location = P(GX - 0.215, H + 0.033 + 0.001, GZ)
+OX, OZ = GX - 0.09, FZ
 made(facing(turned("oroshibowl", OX, H, OZ, [(0.025, 0.0), (0.03, 0.006), (0.043, 0.02), (0.048, 0.036), (0.045, 0.037), (0.041, 0.03)], parts, AM,
                    segs=16, cap=False, uv="polar", R=0.048), True), "dish")
 made(facing(turned("oroshi", OX, H + 0.02, OZ, [(0.038, 0.0), (0.034, 0.012), (0.024, 0.021), (0.01, 0.026)], parts, AM, segs=12, cap=True,
                    uv="polar", R=0.038), True), "daikon")
-LX, LZ = GX + 0.07, -0.2
+LX, LZ = GX + 0.09, FZ
 made(facing(turned("citrusdish", LX, H, LZ, DISH, parts, AM, segs=16, cap=True, uv="polar", R=0.056), True), "dish")
 for k, (ox, oz) in enumerate(((-0.014, 0.008), (0.002, -0.004), (0.016, 0.01))):
     made(facing(turned(f"lemon{k}", LX + ox, H + 0.0098 + 0.0025 * k, LZ + oz, [(0.022, 0.0), (0.023, 0.003)], parts, AM, segs=12, cap=True,
@@ -908,8 +940,8 @@ for k, (ox, oz) in enumerate(((-0.02, -0.025), (0.018, -0.026))):
 
 # (a knife laid along the back of the hinoki board, its blade toward the rice balls' side, its handle off to the right)
 blade = [(-0.11, 0.0), (0.06, 0.0), (0.075, 0.004), (0.075, 0.02), (-0.06, 0.02), (-0.1, 0.012)]
-made(slab("knifeblade", blade, H + 0.035, 0.003, parts, AM, x=BOARD_X - 0.06, z=-0.165), "steel")
-made(boxed("knifehandle", BOARD_X + 0.015, BOARD_X + 0.125, H + 0.035, H + 0.053, -0.163, -0.145, parts, AM, bev=0.004), "wood")
+made(slab("knifeblade", blade, H + 0.035, 0.003, parts, AM, x=BOARD_X - 0.06, z=BZ0 + 0.035), "steel")
+made(boxed("knifehandle", BOARD_X + 0.015, BOARD_X + 0.125, H + 0.035, H + 0.053, BZ0 + 0.037, BZ0 + 0.055, parts, AM, bev=0.004), "wood")
 
 # (the shelf over the back of it, two tiers of planks on three uprights, clear of what's on the counter under it)
 SX, SZ0, SZ1 = (-0.725, 0.47, 1.455), -0.49, -0.345

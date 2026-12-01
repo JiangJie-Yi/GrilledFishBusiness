@@ -345,9 +345,10 @@ box(bm, (CX + 0.0, 0.222, CZ - 0.0155), (CX + 0.062, 0.3, CZ - 0.0125), mi=2)
 for dx in (0.0, 0.009):
     stick(bm, (CX + 0.004 + dx, 0.035, CZ + 0.012), (CX - 0.004 + dx * 2, 0.33, CZ + 0.03), 0.006, 0.0035, 4)
 TOOLS.append(obj_of("tc", bm, [M["crock"], M["crockin"], M["steel"], M["pan"], M["bamboo"]], smooth=True))
-# (the bowl of beaten egg, at the stove's front left: white porcelain, an indigo line round under its rim, the egg in it, its chopsticks
-# laid across it)
-EX, EZ = -0.286, 0.353
+# (the bowl of beaten egg: white porcelain, an indigo line round under its rim, the egg in it, its chopsticks laid across it; behind the
+# stove's left by the rice cooker (item 1132, the owner's 「這一區感覺有點隨便」: at the stove's front left it was, in the cook's way at the
+# counter's front, its chopsticks aslant), the yukihira pot behind it)
+EX, EZ = -0.254, -0.068
 bm = bmesh.new()
 out = lathe(bm, EX, EZ, [(0.032, 0.0), (0.056, 0.03), (0.062, 0.044)], 16, mi=0, shut=(True, False))
 band = lathe(bm, EX, EZ, [(0.062, 0.044), (0.066, 0.055)], 16, mi=1, shut=(False, False))
@@ -359,7 +360,7 @@ for k in range(16):
 for f in ladder_fill(bm, inn[0]):
     f.material_index = 2
 for dz in (-0.006, 0.006):
-    stick(bm, (EX - 0.09, 0.062, EZ + dz - 0.03), (EX + 0.11, 0.058, EZ + dz + 0.03), 0.0055, 0.0035, 3)
+    stick(bm, (EX - 0.09, 0.062, EZ + dz), (EX + 0.11, 0.058, EZ + dz), 0.0055, 0.0035, 3)
 TOOLS.append(obj_of("tb", bm, [M["bowl"], M["indigo"], M["egg"], M["bamboo"]], smooth=True))
 bpy.ops.object.select_all(action="DESELECT")
 for o in TOOLS:
@@ -371,7 +372,8 @@ tools.name = "StoveTools"
 parts.append(tools)
 
 # ---- (item 494) the yukihira pot: straight walls a little flared, hammered aluminium (its dimples in the light), its wooden handle on a
-# socket out to its left, rising a little; its bottom's middle at its origin, where it waits at the stove's front left
+# socket out to its left, rising a little; its bottom's middle at its origin, where it waits: behind the stove's left, by the crock, its
+# handle out behind the rice cooker (item 1132: at the counter's front edge it waited, its handle out over the cook's way)
 bm = bmesh.new()
 out = lathe(bm, 0, 0, [(0.072, 0.0), (0.078, 0.062), (0.079, 0.066)], 16, mi=0, shut=(True, False))
 inn = lathe(bm, 0, 0, [(0.07, 0.006), (0.076, 0.066)], 16, mi=1, shut=(True, False))
@@ -381,7 +383,7 @@ for k in range(16):
 box(bm, (-0.098, 0.034, -0.009), (-0.074, 0.052, 0.009), mi=0)
 stick(bm, (-0.098, 0.043, 0.0), (-0.235, 0.075, 0.0), 0.02, 0.017, 2)
 POT = obj_of("SoupPot", bm, [M["alu"], M["aluin"], M["wood"]], smooth=True)
-POT.location = P(-0.307, 0.0, 0.553)
+POT.location = P(-0.223, 0.0, -0.237)
 parts.append(POT)
 
 root = bpy.data.objects.new("GasStoveRoot", None)

@@ -338,6 +338,24 @@ export function uchiwaModel(scene: THREE.Object3D): THREE.Group {
   return g
 }
 
+/**
+ * (item 1135, the owner's 「看起來也不像再煽木炭」: the owner held the fan up by his face, its face to the front, rocked to and fro; a cook
+ * stood it up and waved it side to side, wherever they were: showing it, not fanning) How a fan is worked at the coals: its paper out ahead
+ * of the hand over the fire, a little down (FAN_TILT about the node's x, the paper's +y turned toward the fire's +z and past it), flicked
+ * down at the coals and lifted back (FAN_FLICK either way of it, `fanStroke`), the forearm going a little with it
+ */
+export const FAN_TILT = 1.72, FAN_FLICK = 0.32
+/** strokes a second, and the share of each that's the sweep down */
+const FAN_HZ = 3, FAN_DOWN = 0.35
+/** a stroke's place at time `t` (s): -1 lifted, 1 swept down; swept down fast in the first third of each, easing out, and lifted back over
+ * the rest, eased both ways: a flick of the wrist that pushes the air down at the fire, not a swing to and fro */
+export function fanStroke(t: number) {
+  const u = (((t * FAN_HZ) % 1) + 1) % 1
+  if (u < FAN_DOWN) { const k = 1 - u / FAN_DOWN; return 1 - 2 * k * k }
+  const k = (u - FAN_DOWN) / (1 - FAN_DOWN)
+  return 1 - 2 * k * k * (3 - 2 * k)
+}
+
 /** where a hand holds it: on its handle, 0.235 down from the paper's middle (the handle runs from 0.118 to 0.300) */
 const GRIP = 0.235
 /** how big it's drawn in a figure's hand, in the figure's own frame: the size it stands in its holder (Decor draws it 1.6 times, the
