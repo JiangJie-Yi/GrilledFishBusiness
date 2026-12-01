@@ -49,6 +49,8 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   女廁電燈: ['女子トイレの照明', 'Women’s light'],
   男廁電燈: ['男子トイレの照明', 'Men’s light'],
   店內電燈: ['店内の照明', 'Room lights'],
+  // (item 1127: the andon on the cook table goes out with them)
+  店內電燈關著: ['店内の照明が消えている', 'The room lights are off'],
   儲藏室電燈: ['倉庫の電球', 'Store room bulb'],
   門口燈籠: ['入口の提灯', 'Door lanterns'],
   小判金幣: ['小判', 'Koban coin'],

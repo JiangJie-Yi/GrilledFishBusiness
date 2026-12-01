@@ -1430,8 +1430,10 @@ export function ToiletDoor({ who, wing }: { who: 'm' | 'f'
       ))}
       </Movable>
       {/* the plaque over it, up on the wall clear of the noren's top: a board with its thickness, its back on the wall's face (the frieze, at
-          -0.004; the flat picture had stood 7 cm out in front of it, where a board would be seen floating from the side) */}
-      <mesh geometry={WC_PLAQUE_GEO} position={[-0.006, NOREN_TOP + 0.13 * ROOM_K, 0]} rotation-y={-Math.PI / 2} scale={ROOM_K}>
+          -0.004; the flat picture had stood 7 cm out in front of it, where a board would be seen floating from the side). (Item 1126: its foot
+          on the frieze's dark rail, run on over the doors again on their heads (its top WC_H + 0.095 high), as a plaque stood on a nageshi;
+          0.13 it was, its foot 3.75 mm down in the rail's top) */}
+      <mesh geometry={WC_PLAQUE_GEO} position={[-0.006, NOREN_TOP + 0.135 * ROOM_K, 0]} rotation-y={-Math.PI / 2} scale={ROOM_K}>
         <meshToonMaterial color="#ffffff" map={wcSign(who)} emissive={WC_ICON[who]} emissiveMap={wcSign(who, true)} emissiveIntensity={0.2} />
       </mesh>
     </group>

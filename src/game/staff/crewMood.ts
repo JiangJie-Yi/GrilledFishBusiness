@@ -18,7 +18,15 @@
  *   another now and then while it lasts, between them only their hurry
  * - note (getting on well and not pressed): now and then humming, a note over them
  * - a sigh (cold with the owner, not pressed): now and then the gloom lines, a moment
+ *
+ * Each at something (item 1118, the owner's 「同時會有很多員工都有表情冒出是什時候? 通常應該會有針對的人、事、物。」, a shot of five of
+ * the staff sweating at once): the shop's load came over them all the same frame, a burst of sweat over every head together, the cashier's
+ * and the stock keeper's too; a complaint startled every one of them wherever they were. Now the load's on those the waiting customers wait
+ * on (the cooks and the servers, at their work just then: loadFor), and each one's first burst of sweat a while of their own after it comes
+ * on (firstBurstOf), as the later ones are, so a burst over one head, then another's, and none while BURST_CROWD of the others are sweating;
+ * a complaint's heard by the nearest of them to the customer (HEAR_MOST, within HEAR_R), the nearer the sooner (heardAt)
  */
+import type { Role } from '@/data/staff'
 
 export type CrewEmote = 'none' | 'alarm' | 'anger' | 'shy' | 'sparkle' | 'gloom' | 'sweat' | 'note'
 
@@ -29,17 +37,19 @@ export type CrewMoodIn = {
   now: number
   /** worn out (data/staff's isTired: STAFF_TIRED) */
   tired: boolean
-  /** how hard pressed the shop is for them (0..1: CREW_LOAD) */
+  /** how hard pressed the shop is for them (0..1: CREW_LOAD, as loadFor gives it them) */
   load: number
   /** their bond with the owner (0..100), and the shop's atmosphere (0..100) */
   bond: number
   atmos: number
-  /** when a customer last complained of the wait (ms: RUSH.at) */
+  /** when they heard a customer last complain of the wait (ms: heardAt of RUSH; long ago if they didn't) */
   rushAt: number
   /** when they were last urged on (ms: URGED), if ever */
   urgedAt?: number
   /** a feeling put on them a while (CREW_MOOD): what, and till when (ms) */
   feel?: { face: CrewFeel; until: number }
+  /** (item 1118) how many of the others are sweating just now, for whatever (StaffFigure keeps them) */
+  crowd?: number
 }
 
 /** what they carry from one frame to the next: whether they're feeling pressed (and since when the load's been up), their next hum or sigh;
@@ -61,11 +71,36 @@ export type CrewMoodOut = { emote: CrewEmote; level: number; slump: number; boun
 export const PRESS_ON = 0.55
 export const PRESS_OFF = 0.4
 export const PRESS_HOLD = 1500
+/** (item 1118) whom the waiting customers press: those they wait on, the cooks and the servers, while they're at their work (an idle
+ * moment, nothing in hand: nothing to sweat over); not the cashier, nor the stock keeper */
+export const LOADED_ROLES: ReadonlySet<Role> = new Set<Role>(['chef', 'sous', 'server'])
+export const loadFor = (role: Role, idle: boolean, load: number) => (LOADED_ROLES.has(role) && !idle ? load : 0)
+/** (item 1118) a customer's complaint (RUSH: when, and where in the world, x and z, their seat): heard by the nearest HEAR_MOST of the staff
+ * within HEAR_R of it (`closer`: how many of the others are nearer it), the nearer the sooner (HEAR_LAG, and up to HEAR_LAG_FAR more at the
+ * edge); by none where it isn't known. When they hear it (long ago: they don't) */
+export const HEAR_R = 3.5
+export const HEAR_MOST = 2
+export const HEAR_LAG = 150
+export const HEAR_LAG_FAR = 450
+export function heardAt(rush: { at: number; x?: number; z?: number }, x: number, z: number, closer = 0) {
+  const rx = rush.x ?? NaN, rz = rush.z ?? NaN
+  if (!Number.isFinite(rx) || !Number.isFinite(rz) || closer >= HEAR_MOST) return -1e9
+  const d = Math.hypot(x - rx, z - rz)
+  return d > HEAR_R ? -1e9 : rush.at + HEAR_LAG + HEAR_LAG_FAR * (d / HEAR_R)
+}
 /** a burst of cold sweat (ms): as they go pressed or are urged on; and after a fright (a customer's complaint), once the "!" is gone. Pressed
  * still, the next burst 14 to 24 s on, each their own (item 510) */
 export const SWEAT_MS = 3200
 export const SWEAT_AFTER_ALARM_MS = 2400
 const sweatGap = (seed: number, n: number) => 14000 + 10000 * frac(Math.sin(seed * 39.3468 + n * 11.135) * 24634.6345)
+/** (item 1118) the first burst as they go pressed: not that moment for all of them (the load comes on for all at once), each their own while
+ * after it, FIRST_BURST and up to FIRST_SPREAD more, by who they are */
+export const FIRST_BURST = 300
+export const FIRST_SPREAD = 8000
+export const firstBurstOf = (seed: number) => FIRST_BURST + FIRST_SPREAD * frac(Math.sin(seed * 91.7311 + 3.17) * 15731.743)
+/** (item 1118) no more than this many in a burst of it at once: another's due, it waits BURST_WAIT and looks again */
+export const BURST_CROWD = 2
+export const BURST_WAIT = 800
 /** how long a customer's complaint startles them (ms); how long after being urged they hurry (ms) */
 export const ALARM_MS = 1600
 export const URGE_MS = 6000
@@ -94,8 +129,12 @@ export function crewMood(s: CrewMoodState, i: CrewMoodIn, seed: number): CrewMoo
   if (i.load >= PRESS_ON) { if (s.loadSince < 0) s.loadSince = now } else s.loadSince = -1
   if (!s.pressed && s.loadSince >= 0 && now - s.loadSince >= PRESS_HOLD) s.pressed = true
   if (s.pressed && i.load < PRESS_OFF) s.pressed = false
-  // (a burst of cold sweat as the shop goes pressed, and another now and then while it stays so)
-  if (s.pressed && (!s.wasPressed || now >= s.nextBurstAt)) { s.burstUntil = now + SWEAT_MS; s.nextBurstAt = now + SWEAT_MS + sweatGap(seed, now / 1000) }
+  // (a burst of cold sweat a while of their own after the shop goes pressed (item 1118), and another now and then while it stays so)
+  if (s.pressed && !s.wasPressed) s.nextBurstAt = now + firstBurstOf(seed)
+  if (s.pressed && now >= s.nextBurstAt) {
+    if ((i.crowd ?? 0) >= BURST_CROWD) s.nextBurstAt = now + BURST_WAIT
+    else { s.burstUntil = now + SWEAT_MS; s.nextBurstAt = now + SWEAT_MS + sweatGap(seed, now / 1000) }
+  }
   s.wasPressed = s.pressed
   const urged = i.urgedAt !== undefined && now - i.urgedAt < URGE_MS
   const sinceRush = now - i.rushAt
@@ -114,7 +153,7 @@ export function crewMood(s: CrewMoodState, i: CrewMoodIn, seed: number): CrewMoo
   if (s.pressed || i.tired || urged) s.spell = 'none'
 
   const out: CrewMoodOut = { emote: 'none', level: 0, slump: i.tired ? 1 : 0, bounce: 0, hurry: s.pressed || urged ? 1 : 0 }
-  if (now - i.rushAt < ALARM_MS || feel?.face === 'surprised') return { ...out, emote: 'alarm', level: 1 }
+  if ((sinceRush >= 0 && sinceRush < ALARM_MS) || feel?.face === 'surprised') return { ...out, emote: 'alarm', level: 1 }
   if (feel?.face === 'mad') return { ...out, emote: 'anger', level: Math.max(0.6, left) }
   // (cold with the owner and pressed hard: cross with it, the anger mark, a little)
   if (cold && s.pressed && i.load >= 0.8) return { ...out, emote: 'anger', level: 0.6 }

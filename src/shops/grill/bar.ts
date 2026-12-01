@@ -250,9 +250,10 @@ export function setTissues(seat: number, sheets: number) {
 }
 /** what's put each customer out while they're here (game/reputation's gripes), for their visit's score as they go (Roasting) */
 export const GRIPES = keep(import.meta.hot, 'GRIPES', new Map<number, Set<Gripe>>())
-export const gripe = (id: number, g: Gripe) => {
+export const gripe = (id: number, g: Gripe, where?: { x: number; z: number }) => {
   const s = GRIPES.get(id) ?? new Set<Gripe>(); s.add(g); GRIPES.set(id, s)
-  if (g === 'wait') RUSH.at = performance.now()
+  // (item 1118: where they complained, their seat, for the staff near it to hear)
+  if (g === 'wait') { RUSH.at = performance.now(); RUSH.x = where?.x ?? NaN; RUSH.z = where?.z ?? NaN }
 }
 /** a gripe that comes after a customer's visit's been scored (at the till, paying: no receipt), added to it by App, and said */
 export const LATE_GRIPE: { add: (id: number, g: Gripe) => void } = { add: gripe }
@@ -591,7 +592,9 @@ export function fridgesOf(cs: Counter[]) {
     // where he fills it, the outer door 2 cm proud of it))
     // (both reckoned from its back's face (item 746: the fridge moved back to the stock room's floor, he stands as far from it as he did))
     const mid = farOf(c) + FRIDGE_GAP + FRIDGE.D / 2, backFace = farOf(c) + FRIDGE_GAP
+    // (`glass`: the middle of its glass front, on the floor (item 1128: its light out through it))
     return { n, z, at: at(mid), yaw: Math.atan2(c.lay.x, c.lay.z), front: at(mid + FRIDGE.D / 2 + 0.33).add(side), aisle: at(-aisleOf(c)),
+      glass: at(mid + FRIDGE.D / 2),
       back: at(backFace - FRIDGE_FILL).sub(side), wait: at(backFace - FRIDGE_FILL - 0.04).sub(side) }
   })
 }

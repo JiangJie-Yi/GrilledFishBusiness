@@ -28,14 +28,19 @@ import { ExitSign } from './dining/exitSign'
 import { GENKAN_SWITCH, SWITCH_STEP, WC_POST_FACE, LightSwitch, DoubleSwitch } from './dining/switches'
 import { RiceSacks } from './dining/riceSacks'
 
+/** (item 1126) the dark rail's foot under the frieze, in ROOM_K's measure (the wall's 2.3 less the beam's 0.1, the frieze, and the rail's
+ * 0.01 down from its foot and half its 2.5 cm): what the round window, the cat clock and the scrolls hang under */
+const RAIL_FOOT = 2.3 - 0.11 - 0.0125 - FRIEZE_H
 /** (item 1120, the owner's 「牆上的海浪紋高度可以再往下推一些…黑貓時鐘比例稍微大一點點」) the frieze down to 1.40 over the floor (FRIEZE_H): the round
  * window (its blind's top 1.445) and the cat clock (its ears' 1.42) hung lower to stay under it (in ROOM_K's measure: 1.4 and 1.62 they
  * were), their tops 1 cm under the rail's foot (1.383; 2 cm in the room's own measure, the bar's being half of it); the clock a little
- * bigger */
-const ROUND_Y = 1.305, CLOCK_Y = 1.53, CLOCK_GROW = 1.1
+ * bigger. (Item 1126, the owner's 「圓窗稍微上去一些」: the frieze's foot up again, they go up with the rail, the same 1 cm under it: hung
+ * from RAIL_FOOT by what they were under it in 1120, 1.305 and 1.53 then) */
+const ROUND_Y = RAIL_FOOT - 0.539, CLOCK_Y = RAIL_FOOT - 0.314, CLOCK_GROW = 1.1
 /** (item 1120) the scrolls hung from the rail as they were (their cord's top 3 mm up behind its foot: 1.42 in ROOM_K's measure they hung,
- * their foot 6 cm over the wainscot's rail), and a little smaller to go between it and that rail (2 cm over it) */
-const SCROLL_Y = 1.332, SCROLL_K = 0.92
+ * their foot 6 cm over the wainscot's rail), and a little smaller to go between it and that rail (2 cm over it). (Item 1126: up with the
+ * rail, 1.332 in 1120; as big, with more room under them now) */
+const SCROLL_Y = RAIL_FOOT - 0.512, SCROLL_K = 0.92
 /**
  * One counter's stretch of the room: the wall behind its aisle (from/to along it, in the counter's own frame), and
  * pendant lamps over it.
@@ -98,13 +103,12 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
     return out
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [from, to, door, store?.door[0], store?.door[1], store?.fridges.map((f) => f.join()).join()])
-  // (the dark rail under the frieze, along the wall but over the stock room's doorway (item 1053); and (item 1120: the band's foot under the
-  // doors' heads now, WC_H + 0.07 high) short of the toilets' doors' frames and the staff's door's, as the waist rail is)
+  // (the dark rail under the frieze, along the wall but over the stock room's doorway (item 1053). Item 1120 broke it short of the toilets'
+  // doors' frames and the staff's door's, the band's foot under their heads (WC_H + 0.07 high) then; item 1126: its foot on their heads, it
+  // runs on over them again, as it did before 1120)
   const railRuns = useMemo(() => {
     const cuts: number[][] = []
     if (store) cuts.push([store.door[0] - STORE_POST, store.door[1] + STORE_POST])
-    if (door !== undefined) cuts.push([door - WC_W - 0.12, door + WC_W + 0.12])
-    if (staffDoor !== undefined) cuts.push([staffDoor - STAFF_W / 2 - 0.07, staffDoor + STAFF_W / 2 + 0.07])
     let runs = [[mid - l / 2, mid + l / 2]]
     for (const [c0, c1] of cuts) runs = runs.flatMap(([p, q]) => (q <= c0 || p >= c1 ? [[p, q]] : [[p, Math.min(q, c0)], [Math.max(p, c1), q]]))
     return runs.filter(([p, q]) => q - p > 0.001)
