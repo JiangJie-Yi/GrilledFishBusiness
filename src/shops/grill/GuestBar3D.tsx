@@ -3296,6 +3296,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (d >= stand && (s.pullT ?? 0) >= STOOL_PULL_S + STOOL_STEP_S) {
           s.phase = 'sit'
           s.slideT = 0
+          // (item 1138: their figure told at once they've sat (its `walking`): their briefcase and folded coat put down by the stool now, not
+          // in their hand a second or two after)
+          redraw()
           // (what they're having said now they're sat (item 203: it was called out from the doorway))
           const said = SAY_SEATED.lines.get(s.id)
           if (said !== undefined) { SAY_SEATED.lines.delete(s.id); SAY_SEATED.say(s.id, said) }
@@ -3404,6 +3407,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (s.phase === 'wcGo') SICK.delete(s.id)
           s.phase = s.phase === 'wcGo' ? 'wcIn' : s.leaving ? 'leave' : 'sit'
           s.t = 0
+          // (item 1138: back at their place: their figure told at once (its `walking`), what they left by the stool not taken up into their
+          // hand for a second or two)
+          if (s.phase === 'sit') redraw()
         }
       } else if (s.phase === 'wcIn') {
         // (in a toilet (the owner's, 2026-11-12: its light switched on going in, and seen using it): its light on if it's off, the last steps
