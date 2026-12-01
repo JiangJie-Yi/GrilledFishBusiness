@@ -4,8 +4,8 @@ import * as THREE from 'three'
 import { StaticBatch } from '@/scene/render/StaticBatch'
 import { useGLTF } from '@react-three/drei'
 import { inkModel } from '@/scene/render/inkHull'
-import { drawRoundPaper } from './roundWindow'
 import { onSky, skyNow } from './ambient'
+import type { Sky } from '@/game/world/clock'
 import { SIGN_FONT } from '@/scene/props/signFont'
 import { STORE, STORE_STATE, WALL_OUT, FRIDGE_GAP, FRIDGE, handOver, nameOver, WC_ROOM, BACK_TOP, ROOM_K } from '@/shops/grill/bar'
 import { EditBlock, Movable } from '@/shops/grill/editor/Movable'
@@ -884,7 +884,8 @@ const NOREN_PUSH_AT = 0.53, NOREN_HANG = 0.22, NOREN_BEND = 0.12, NOREN_ROWS = 1
  * behind the stock room). WIN_W by WIN_H, its members WIN_BAR; WIN_SLIDE_S to slide. (Item 1093, the owner's 「小窗戶看起來很像門」: each
  * shoji a waist board under its lattice, as tall as it was wide, 0.62 by 0.4 the window, a pair of sliding doors to look at) wider than tall,
  * its shoji's panes too, no waist boards, a window board (膳板) under the sill out into the room; its top where it was, its end as far
- * from the end wall
+ * from the end wall. (Item 1109, the owner's 「沒看過日式裝潢是這樣的。」: its frame slim and an aged sugi brown, no window board, the shoji's
+ * lattice finer (横繁, three by six), its paper the shop's own washi (drawShojiPaper), not the round window's sky)
  */
 const WIN_W = 0.76, WIN_H = 0.36, WIN_BAR = 0.03, WIN_SLIDE_S = 0.45, WIN_AIR = 0.2
 const WIN_IW = WIN_W - 2 * WIN_BAR, WIN_IH = WIN_H - 2 * WIN_BAR
@@ -894,7 +895,30 @@ useGLTF.preload(STORE_WIN_URL)
 const WIN_OUT = new THREE.MeshToonMaterial({ color: '#2b3646' })
 /** what's seen out of it in each part of the day: a pale overcast sky by day, a warm one at dawn and dusk, the night's dark blue */
 const WIN_SKY = { day: new THREE.Color('#aebfcc'), dawn: new THREE.Color('#c8ad94'), dusk: new THREE.Color('#9a7f86'), night: new THREE.Color('#2b3646') }
-/** the shoji's paper: the light through it as the round window's (drawRoundPaper on a small canvas of its own, half its size), drawn again
+/**
+ * (item 1109, the owner's 「沒看過日式裝潢是這樣的。」: drawn as the round window's (its sky's blue through it: the owner's for that one), the
+ * panes read as glass in a sash) the shoji's washi as the light outside falls on it: warm white by day, a pale rose at dawn, amber at dusk,
+ * dim by night; the fibres of handmade paper on it. In the round window's 512 square's measure
+ */
+function drawShojiPaper(g: CanvasRenderingContext2D, sky: Sky) {
+  const tone: Record<Sky, [string, string]> = { day: ['#fcf8ee', '#f1e8d3'], dawn: ['#f8eee8', '#ecdcd4'], dusk: ['#fce8c8', '#f0ca98'], night: ['#6e6b66', '#57544f'] }
+  const [top, foot] = tone[sky] ?? tone.day
+  const gr = g.createLinearGradient(0, 0, 0, 512)
+  gr.addColorStop(0, top); gr.addColorStop(1, foot)
+  g.fillStyle = gr; g.fillRect(0, 0, 512, 512)
+  const night = sky === 'night'
+  // (its short fibres a shade darker, its long ones and the odd thick one lighter)
+  g.lineWidth = 1
+  g.strokeStyle = night ? 'rgba(30,26,20,0.14)' : 'rgba(150,118,76,0.13)'
+  for (let k = 0; k < 170; k++) { const x = (k * 97) % 512, y = (k * 233) % 512; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 14, y + (k % 5) - 2); g.stroke() }
+  g.strokeStyle = night ? 'rgba(255,250,240,0.07)' : 'rgba(255,255,255,0.6)'
+  for (let k = 0; k < 60; k++) {
+    const x = (k * 151) % 512, y = (k * 89) % 512, a = (k * 0.71) % Math.PI
+    g.lineWidth = k % 9 ? 0.8 : 1.6
+    g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * 18 + 6, y + Math.sin(a) * 18 - 4, x + Math.cos(a) * 34, y + Math.sin(a) * 34); g.stroke()
+  }
+}
+/** the shoji's paper: drawShojiPaper on a small canvas of its own, half the round window's size, drawn again
  * as the part of the day turns */
 const WIN_PAPER = (() => {
   if (typeof document === 'undefined') return null
@@ -903,7 +927,7 @@ const WIN_PAPER = (() => {
   const g = c.getContext('2d')!
   const t = new THREE.CanvasTexture(c)
   t.colorSpace = THREE.SRGBColorSpace
-  const draw = () => { g.setTransform(0.5, 0, 0, 0.5, 0, 0); drawRoundPaper(g, skyNow(), false); t.needsUpdate = true }
+  const draw = () => { g.setTransform(0.5, 0, 0, 0.5, 0, 0); drawShojiPaper(g, skyNow()); t.needsUpdate = true }
   draw()
   onSky(draw)
   return t
