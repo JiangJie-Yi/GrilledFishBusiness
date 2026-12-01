@@ -774,7 +774,7 @@ const CORE_HOLE = rungDisc(24).rotateX(Math.PI / 2).scale(0.0155, 0.0155, 1)
 const CORE_HOLE_MAT = new THREE.MeshBasicMaterial({ color: '#2a2622' })
 
 /** the brush in its pot on the floor at `at`; scrubbing, it goes over into the bowl (at `bowl`, in the room) and round, and back */
-export function WcBrush({ who, at, bowl }: { who: Who; at: [number, number, number]; bowl: [number, number, number] }) {
+export function WcBrush({ who, at, bowl, size = 1 }: { who: Who; at: [number, number, number]; bowl: [number, number, number]; size?: number }) {
   const b = useBits()
   const brush = useRef<THREE.Group>(null)
   useFrame(() => {
@@ -798,9 +798,10 @@ export function WcBrush({ who, at, bowl }: { who: Who; at: [number, number, numb
     o.rotation.z = k > 0.5 && k < 1.55 ? -0.35 : 0
   })
   return (
+    // (item 1131: the pot and the brush `size` of themselves, about their feet; where it goes into the bowl as it was)
     <group position={at}>
-      <primitive object={b.pot} />
-      <group ref={brush}><primitive object={b.brush} /></group>
+      <group scale={size}><primitive object={b.pot} /></group>
+      <group ref={brush}><group scale={size}><primitive object={b.brush} /></group></group>
     </group>
   )
 }
