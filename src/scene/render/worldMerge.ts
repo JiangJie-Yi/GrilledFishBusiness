@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { CELLS, growCell } from './cellRuns'
+import { DRAW_HIDDEN } from './hiddenMatrices'
 
 /**
  * The room's meshes merged across it (item 367, the owner's perf brief: draw calls; scene/WorldBatch makes it): every piece of the room is
@@ -17,6 +18,9 @@ const FRESH = {
   /** (item 804) how many taken out have been put back since, back where and as they were merged; (dev) the time spent looking them over */
   backs: 0,
   backMs: 0,
+  /** (dev, item 767) the roots found again (findRoots): how many times, and their time all told */
+  rootsN: 0,
+  rootsMs: 0,
   /** (dev) the last pieces taken out and why: what a piece's own code does to it that the merge can't keep (item 374) */
   outs: [] as string[],
   /** made again soon (the editor left, many taken out) */
@@ -29,6 +33,8 @@ const FRESH = {
   /** (item 804) how deep in the renderer's drawing, or in a walk that asks what's drawn by itself, it is just now (asDrawn): only then does a
    * merged-away mesh read hidden */
   drawing: 0,
+  /** (item 767) the roots (groups all merged away below) to be found again through the whole room (findRoots): new merges made since */
+  rootsAll: true,
 }
 // (this file's state kept through a hot update of it in dev (import.meta.hot.data), the merge's and the merged-away meshes' (STATE below):
 // made anew, the meshes the old copy had merged away were left hidden by its getter, unknown to the new one's STATE and never given back;
@@ -82,10 +88,18 @@ function hideMerged() {
     m.visible = false
     HIDING.push(m)
   }
+  // (item 767) and the roots, groups all merged away below, shown by their code (one hidden by its code hidden as ever)
+  for (const g of ROOTS) {
+    if (!g.visible) continue
+    g.visible = false
+    ROOTS_HID.add(g)
+  }
 }
 function showMerged() {
   for (let i = 0; i < HIDING.length; i++) HIDING[i].visible = true
   HIDING.length = 0
+  for (const g of ROOTS_HID) g.visible = true
+  ROOTS_HID.clear()
 }
 /** (the renderer's wrapper, made once for good, reaches this file's newest copy through here after a hot update) */
 type Hooks = { hide: () => void; show: () => void }
@@ -95,7 +109,114 @@ HOOKS.show = showMerged
 if (import.meta.hot) import.meta.hot.data.hooks = HOOKS
 /** shown as its own code has it: a merged-away mesh reads hidden only while it's drawn by the merge (the renderer's drawing, a walk asDrawn
  * runs), and its code had it shown then */
-export const shownByCode = (o: THREE.Object3D) => o.visible || (WORLD.drawing > 0 && HIDDEN.has(o as THREE.Mesh))
+export const shownByCode = (o: THREE.Object3D) => o.visible || (WORLD.drawing > 0 && (HIDDEN.has(o as THREE.Mesh) || ROOTS_HID.has(o)))
+
+/**
+ * (item 767) The roots: groups every drawn thing below which is merged away (and nothing else the renderer's walk must find: no light,
+ * camera, level of detail or bone, and nothing hidden by its code that it may show again), the biggest such, hidden as the merged-away
+ * meshes are while the renderer draws (and in the walks that ask what's drawn by itself): its walk over the room (projectObject, and the
+ * shadows' maps') went into every one of them for nothing (shut, 2,272 of its 5,883 visits a frame, in 192 groups: tests/e2e/
+ * _walkcount767.mjs outside git). The matrix pass goes in as ever (hiddenMatrices' DRAW_HIDDEN, this set). One stops being a root the moment
+ * anything under it does (a mesh taken out of the merge, takeOut; lifted for the pointer's glow; anything put under it, materialNormalize's
+ * 'added': unroot), and is looked at again at a merge's look (findRoots), its own below only (RECHECK), as anything under it is merged
+ * again (put back, let down from the glow: DUE), till it's a root again. Found through the whole room at every look, it was 6.1 ms a look
+ * with a crowd, 74 in a minute and a half (tests/e2e/_roots767.mjs); each one that had stopped being a root looked at again at every look,
+ * 2.7: the whole room only after new merges are made (WORLD.rootsAll), and one stopped only when something under it may let it be one again
+ */
+const ROOTS = DRAW_HIDDEN
+/** the roots hidden for this drawing, shown again after it */
+const ROOTS_HID: Set<THREE.Object3D> = (import.meta.hot?.data.rootsHid as Set<THREE.Object3D> | undefined) ?? new Set()
+if (import.meta.hot) import.meta.hot.data.rootsHid = ROOTS_HID
+const drawnThing = (o: THREE.Object3D) => (o as THREE.Mesh).isMesh || (o as THREE.Sprite).isSprite || (o as THREE.Line).isLine || (o as THREE.Points).isPoints
+/** what may be under a root: a mesh merged away and drawn by the merge, or a shown group or holder that's nothing the walk must find */
+function rootable(o: THREE.Object3D) {
+  if (!o.visible) return false
+  const x = o as THREE.Object3D & { isLight?: boolean; isCamera?: boolean; isLOD?: boolean; isBone?: boolean }
+  if (x.isLight || x.isCamera || x.isLOD || x.isBone) return false
+  if (!drawnThing(o)) return true
+  const st = STATE.get(o)
+  return !!st && st.hidden && !st.lifted && HIDDEN.has(o as THREE.Mesh)
+}
+/** the roots that stopped being roots, each looked at again at the merge's looks (its own below only) till it's one again (kept through a
+ * hot update of this file, as STATE is) */
+const RECHECK: Set<THREE.Object3D> = (import.meta.hot?.data.recheck as Set<THREE.Object3D> | undefined) ?? new Set()
+/** those of them to be looked at again at the next look: just stopped, or something under them merged again since */
+const DUE: Set<THREE.Object3D> = (import.meta.hot?.data.due as Set<THREE.Object3D> | undefined) ?? new Set()
+if (import.meta.hot) { import.meta.hot.data.recheck = RECHECK; import.meta.hot.data.due = DUE }
+/** something under these merged again (a mesh put back, let down from the glow): the ones that stopped being roots above it to be looked at again */
+function dueAbove(m: THREE.Object3D) {
+  if (!RECHECK.size) return
+  for (let p = m.parent; p; p = p.parent) if (RECHECK.has(p)) DUE.add(p)
+}
+const ALL_IN = new Set<THREE.Object3D>()
+/** whether `o` and all below it are rootable (the room itself never: what's directly in it all merged away below, each of those a root);
+ * each such put in ALL_IN */
+function allIn(o: THREE.Object3D, scene: THREE.Object3D): boolean {
+  let all = rootable(o)
+  const kids = o.children
+  for (let i = 0; i < kids.length; i++) if (!allIn(kids[i], scene)) all = false
+  if (all && o !== scene) ALL_IN.add(o)
+  return all
+}
+/** whether one of ALL_IN's is to be a root: a group with something in it, the biggest such (what it's under isn't), under no root already */
+function rootHere(o: THREE.Object3D) {
+  if (drawnThing(o) || !o.children.length || !o.parent || ALL_IN.has(o.parent)) return false
+  for (let q: THREE.Object3D | null = o.parent; q; q = q.parent) if (ROOTS.has(q)) return false
+  return true
+}
+/** whether `r` is somewhere below `q` */
+function below(r: THREE.Object3D, q: THREE.Object3D) {
+  for (let p = r.parent; p; p = p.parent) if (p === q) return true
+  return false
+}
+/** whether there's something to find (findRoots), at a look */
+export const rootsToFind = () => WORLD.rootsAll || DUE.size > 0
+/** the roots found: through the whole room after new merges (WORLD.rootsAll); else what's stopped being a root looked at again, its own below */
+export function findRoots(scene: THREE.Object3D) {
+  if (WORLD.rootsAll) {
+    WORLD.rootsAll = false
+    RECHECK.clear()
+    DUE.clear()
+    ROOTS.clear()
+    allIn(scene, scene)
+    for (const o of ALL_IN) if (rootHere(o)) ROOTS.add(o)
+    ALL_IN.clear()
+    return
+  }
+  for (const q of DUE) {
+    DUE.delete(q)
+    // (out of the room since: let go of)
+    if (!below(q, scene)) { RECHECK.delete(q); continue }
+    if (allIn(q, scene)) {
+      // (all merged away below it again: a root again, the biggest, any found below it since let go of)
+      for (const r of ROOTS) if (below(r, q)) ROOTS.delete(r)
+      ROOTS.add(q)
+      RECHECK.delete(q)
+    } else for (const o of ALL_IN) if (rootHere(o)) ROOTS.add(o)
+    ALL_IN.clear()
+  }
+}
+/** no roots at all (the room's merge given back whole: the editor on) */
+export function clearRoots() {
+  for (const g of ROOTS_HID) g.visible = true
+  ROOTS_HID.clear()
+  ROOTS.clear()
+  RECHECK.clear()
+  DUE.clear()
+  WORLD.rootsAll = true
+}
+/** a root no more: the one `o` is under (or is), something under it having changed (looked at again at the merge's next look); shown
+ * again at once if it's hidden for this drawing */
+export function unroot(o: THREE.Object3D) {
+  if (!ROOTS.size) return
+  for (let q: THREE.Object3D | null = o; q; q = q.parent) {
+    if (!ROOTS.delete(q)) continue
+    RECHECK.add(q)
+    DUE.add(q)
+    if (ROOTS_HID.delete(q)) q.visible = true
+    return
+  }
+}
 /** (dev, a hot update from before item 767: one merged away then is hidden by an accessor of its own still) */
 const legacy = (m: THREE.Object3D) => !!Object.getOwnPropertyDescriptor(m, 'visible')?.get
 
@@ -187,11 +308,14 @@ export function mergeAway(m: THREE.Mesh, span: WorldSpan) {
   const st: MergeState = { span, hidden: true, lifted: false, wait: HOME_LOOKS, backAt: -1e9 }
   STATE.set(m, st)
   HIDDEN.add(m)
+  WORLD.rootsAll = true
 }
 /** taken out of the room's merge for good: its stretch drawn in, it drawn by itself (as its code wants it); `why` for the dev's list */
 export function takeOut(m: THREE.Mesh, why = 'hidden') {
   const st = STATE.get(m)
   if (!st || !st.hidden) return
+  // (item 767: the root it's under, if any, a root no more: drawn by itself now, it's for the renderer's walk to find)
+  unroot(m)
   const s = st.span
   if (import.meta.env?.DEV) {
     // (named by the nearest piece it's part of (its edit id) and the first hidden group above it)
@@ -233,6 +357,7 @@ export function putBack(m: THREE.Mesh, moved = false) {
   st.hidden = true
   st.lifted = false
   if (!legacy(m)) HIDDEN.add(m)
+  dueAbove(m)
   st.backAt = performance.now()
   WORLD.out = Math.max(0, WORLD.out - 1)
   WORLD.backs = (WORLD.backs ?? 0) + 1
@@ -247,6 +372,7 @@ export function putBack(m: THREE.Mesh, moved = false) {
 export function giveBack(m: THREE.Mesh) {
   const st = STATE.get(m)
   if (!st) return
+  unroot(m)
   HIDDEN.delete(m)
   // (one merged away before a hot update of this file: its own accessor and clone let go of, its `visible` a plain property again)
   if (legacy(m)) {
@@ -266,7 +392,7 @@ export function lift(m: THREE.Mesh, on: boolean) {
   const st = STATE.get(m)
   if (!st || !st.hidden || st.lifted === on) return
   st.lifted = on
-  if (on) HIDDEN.delete(m)
-  else if (!legacy(m)) HIDDEN.add(m)
+  // (item 767: lifted, drawn by itself for the glow: the root it's under a root no more; let down, the roots found again)
+  if (on) { HIDDEN.delete(m); unroot(m) } else { if (!legacy(m)) HIDDEN.add(m); dueAbove(m) }
   collapse(st.span, on)
 }

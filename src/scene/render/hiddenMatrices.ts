@@ -18,6 +18,12 @@ const OFF = typeof location !== 'undefined' && new URLSearchParams(location.sear
 const SWEPT = new WeakMap<THREE.Object3D, number>()
 let now = 0, nowAt = -1
 
+/**
+ * (item 767) Groups hidden while the renderer draws only (the room's merge's: worldMerge's roots, every drawn thing under them merged away):
+ * their insides kept up all the same, as a shown group's (the merge watches their meshes' matrices). One set the browser keeps, the same
+ * through a hot update of this file or worldMerge's
+ */
+export const DRAW_HIDDEN: Set<THREE.Object3D> = ((globalThis as unknown as Record<symbol, Set<THREE.Object3D> | undefined>)[Symbol.for('jgs-draw-hidden')] ??= new Set())
 /** whether to leave a hidden group's insides as they are this frame */
 function keepAsIs(o: THREE.Object3D) {
   // (the clock read once a frame's worth: a hundred hidden groups a frame each asking for it, for nothing)
@@ -184,7 +190,7 @@ if (!OFF) {
     for (let i = 0, l = children.length; i < l; i++) {
       const c = children[i]
       // (a hidden group, its insides as they were (a hidden mesh as ever: below))
-      if (c.visible === false && !(c as THREE.Mesh).isMesh && keepAsIs(c)) continue
+      if (c.visible === false && !(c as THREE.Mesh).isMesh && !DRAW_HIDDEN.has(c) && keepAsIs(c)) continue
       c.updateMatrixWorld(force)
     }
   }

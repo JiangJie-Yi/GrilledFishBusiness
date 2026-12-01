@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { bakeable, colourVertices, keepAttrsOf, keptExtras, keyOf, plainShared } from './StaticBatch'
 import { laterPending, laterSeen, sceneDrawn } from './Later'
 import { HOVER, anyLit } from '@/scene/interact/hoverGlow'
-import { HOME_LOOKS, WORLD, asDrawn, giveBack, mergeAway, mergeState, putBack, shownByCode, takeOut, watchDrawing, type MergeState, type WorldSpan } from './worldMerge'
+import { HOME_LOOKS, WORLD, asDrawn, clearRoots, findRoots, giveBack, mergeAway, mergeState, putBack, rootsToFind, shownByCode, takeOut, watchDrawing, type MergeState, type WorldSpan } from './worldMerge'
 import { CELLS } from './cellRuns'
 import { markRecord, worldMark } from './hiddenMatrices'
 import { paused } from '@/scene/kit/speed'
@@ -203,6 +203,7 @@ export const WorldBatch = memo(function WorldBatch() {
     built.current = null
     for (const m of b.meshes) { m.removeFromParent(); m.geometry.dispose() }
     for (const w of b.watch) giveBack(w.m)
+    clearRoots()
     WORLD.dirty = true
     WORLD.changedAt = performance.now()
   }
@@ -454,6 +455,12 @@ export const WorldBatch = memo(function WorldBatch() {
       const t0 = import.meta.env.DEV ? performance.now() : 0
       bringBack(b)
       if (import.meta.env.DEV) WORLD.backMs = (WORLD.backMs ?? 0) + performance.now() - t0
+      // (item 767) the roots (groups all merged away below, hidden while drawn) found again, something under one having changed since
+      if (rootsToFind()) {
+        const r0 = import.meta.env.DEV ? performance.now() : 0
+        findRoots(scene)
+        if (import.meta.env.DEV) { WORLD.rootsMs = (WORLD.rootsMs ?? 0) + performance.now() - r0; WORLD.rootsN = (WORLD.rootsN ?? 0) + 1 }
+      }
     }
     const was = seen.current, next = new Map<THREE.Mesh, THREE.Matrix4>(), keep: THREE.Mesh[] = []
     const wasSince = since.current, nextSince = new Map<THREE.Mesh, number>()
