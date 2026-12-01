@@ -104,6 +104,10 @@ export function RecycleCart() {
         return m
       }
       if (body) add(body, toon(body.material, true), tinted(body.geometry, k.tint)).name = `RecycleBinBody${i}`
+      // (item 1131/1137: what it takes, in Japanese, on its front where RECYCLE was (ペットボトル, かん, びん): the model's label for it, in the
+      // body's material and tinted with it, so drawn with the bodies; no ink round it, casting nothing)
+      const label = node(`WheelieLabel${k.inside}`)
+      if (label && body) { const m = add(label, toon(body.material, true), tinted(label.geometry, k.tint)); m.castShadow = false; m.userData.inside = true }
       // (what's in it, under its rim: seen only with its lid up, deep in the tub; casting nothing)
       const inside = node(`WheelieInside${k.inside}`)
       if (inside) { const m = add(inside, toon(inside.material)); m.castShadow = false; m.userData.inside = true }
