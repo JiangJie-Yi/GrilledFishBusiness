@@ -19,6 +19,11 @@ const OWNER_AT = new THREE.Vector3()
  * job), swinging forward and back opposite each other (SWING, his hands' own units, as Boss's), a little up as they come forward
  */
 const STEP_OF = 0.2, BOB_OF = 0.025, ROCK = 0.09, LEAN = 0.09, SQUASH = 0.04, SWING = 0.08
+/** (item 1129, the owner's 「再打掃的時候應該要彎喲?」, a shot of the owner sweeping, the whole of him tipped forward about his feet like a
+ * tumbler going over) how far he bends at his waist to sweep or wipe the floor: his body over it, his hips' part (Boss's BossHips) kept
+ * upright under him and his hips where they were, as he bends at the waist in his futon (items 1110, 1111). No further than his head went
+ * tipped (OWNER_BEND about his feet), so his sweeping's places by the bar (GuestBar3D's STOOP_CLEAR) hold: as far forward at most */
+const OWNER_STOOP = 0.65
 const WAS_AT = new THREE.Vector3(), TALL_BOX = new THREE.Box3(), TALL_SIZE = new THREE.Vector3()
 export const OwnerWalker = memo(OwnerWalkerImpl)
 function OwnerWalkerImpl() {
@@ -32,6 +37,9 @@ function OwnerWalkerImpl() {
   const tall = useRef<{ world: number; own: number } | null>(null)
   /** his hands (the model's own nodes) and where they rest, found once he's drawn */
   const hands = useRef<{ node: THREE.Object3D; at: THREE.Vector3; q: THREE.Quaternion; upper: boolean }[] | null>(null)
+  /** (item 1129) how far he's bent at the waist just now, and where his model stands in his figure upright */
+  const stoop = useRef(0)
+  const modelAt = useRef<THREE.Vector3 | null>(null)
   useFrame((_, delta) => {
     const o = g.current
     if (!o) return
@@ -86,9 +94,23 @@ function OwnerWalkerImpl() {
     // (washing a plate up by hand (item 174): each hand where the washing has it, in the world: the left on the plate, the right with the sponge)
     // (or both at a job's places in the world: the open sake bottle as he pours a customer's tokkuri at the sake station (item 177))
     const washHands = (o.parent?.userData.washHands ?? o.parent?.userData.handsAt) as { left: THREE.Vector3; right: THREE.Vector3 } | undefined
-    // (stooped over the small broom while he sweeps, upright after)
+    // (stooped over the small broom while he sweeps, upright after: bent at the waist, item 1129, his figure upright under it)
     // (leant in a little as he walks, item 1055)
-    o.rotation.x += ((sweep !== undefined || floorWipe !== undefined ? OWNER_BEND : scrub !== undefined || washHands ? OWNER_BEND * 0.35 : LEAN * k) - o.rotation.x) * 0.2
+    const stooped = sweep !== undefined || floorWipe !== undefined
+    o.rotation.x += ((stooped ? 0 : scrub !== undefined || washHands ? OWNER_BEND * 0.35 : LEAN * k) - o.rotation.x) * 0.2
+    stoop.current += ((stooped ? OWNER_STOOP : 0) - stoop.current) * 0.2
+    {
+      const model = body.current?.children[0], hips = model?.getObjectByName('BossHips')
+      if (model && hips) {
+        // (his body turned forward about his hips' joint (J, in his model's frame), his hips' part turned back as much: his legs as they
+        // stood, his hips where they were)
+        modelAt.current ??= model.position.clone()
+        const th = stoop.current, J = hips.position, c = Math.cos(th), s = Math.sin(th)
+        model.rotation.x = th
+        hips.rotation.x = -th
+        model.position.set(modelAt.current.x, modelAt.current.y + J.y - (J.y * c - J.z * s), modelAt.current.z + J.z - (J.y * s + J.z * c))
+      }
+    }
     const posing = sweep !== undefined || scrub !== undefined || floorWipe !== undefined || !!washHands
     // (each hand's palm, where it's drawn, from its bone's origin, in the bone's parent's frame: worked out afresh each frame he's at a job,
     // his whole figure's matrices and its skin's brought up to date first (item 174: worked out once, as he came to a job and leant in, it
