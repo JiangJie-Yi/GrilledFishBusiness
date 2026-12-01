@@ -9,7 +9,7 @@ import { EditBlock, Movable } from '@/shops/grill/editor/Movable'
 import { CatClock } from '@/shops/grill/decor/CatClock'
 import { SIGNS_REACH } from '@/shops/grill/decor/wallPhotos'
 import { Kabuto } from '@/shops/grill/decor/Kabuto'
-import { WP, NORMAL, WALL_H, WALL_T, BASE_DEPTH, WAINSCOT, SEIGAIHA_TILE, SEIGAIHA, Box, WC_H, WallPiece, ROOM_K } from './dining/base'
+import { WP, NORMAL, WALL_H, WALL_T, BASE_DEPTH, WAINSCOT, SEIGAIHA_TILE, SEIGAIHA, FRIEZE_H, Box, WC_H, WallPiece, ROOM_K } from './dining/base'
 import { type ArtKey, ART_ZH, PRINTS, SCROLLS, Framed, KOI_SAYS, BIJIN_SAYS, BAMBOO_SAYS, Scroll } from './dining/art'
 import { Sudare, RoundShoji, ROUND_AT, WindowDust, RoundWindow } from './dining/roundWindow'
 import { MenuTags } from './dining/menuTags'
@@ -28,6 +28,14 @@ import { ExitSign } from './dining/exitSign'
 import { GENKAN_SWITCH, SWITCH_STEP, WC_POST_FACE, LightSwitch, DoubleSwitch } from './dining/switches'
 import { RiceSacks } from './dining/riceSacks'
 
+/** (item 1120, the owner's 「牆上的海浪紋高度可以再往下推一些…黑貓時鐘比例稍微大一點點」) the frieze down to 1.40 over the floor (FRIEZE_H): the round
+ * window (its blind's top 1.445) and the cat clock (its ears' 1.42) hung lower to stay under it (in ROOM_K's measure: 1.4 and 1.62 they
+ * were), their tops 1 cm under the rail's foot (1.383; 2 cm in the room's own measure, the bar's being half of it); the clock a little
+ * bigger */
+const ROUND_Y = 1.305, CLOCK_Y = 1.53, CLOCK_GROW = 1.1
+/** (item 1120) the scrolls hung from the rail as they were (their cord's top 3 mm up behind its foot: 1.42 in ROOM_K's measure they hung,
+ * their foot 6 cm over the wainscot's rail), and a little smaller to go between it and that rail (2 cm over it) */
+const SCROLL_Y = 1.332, SCROLL_K = 0.92
 /**
  * One counter's stretch of the room: the wall behind its aisle (from/to along it, in the counter's own frame), and
  * pendant lamps over it.
@@ -90,14 +98,18 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
     return out
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [from, to, door, store?.door[0], store?.door[1], store?.fridges.map((f) => f.join()).join()])
-  // (the dark rail under the frieze, along the wall but over the stock room's doorway (item 1053))
+  // (the dark rail under the frieze, along the wall but over the stock room's doorway (item 1053); and (item 1120: the band's foot under the
+  // doors' heads now, WC_H + 0.07 high) short of the toilets' doors' frames and the staff's door's, as the waist rail is)
   const railRuns = useMemo(() => {
-    const a = mid - l / 2, b = mid + l / 2
-    if (!store) return [[a, b]]
-    const g0 = store.door[0] - STORE_POST, g1 = store.door[1] + STORE_POST
-    return [[a, Math.min(b, g0)], [Math.max(a, g1), b]].filter(([p, q]) => q - p > 0.001)
+    const cuts: number[][] = []
+    if (store) cuts.push([store.door[0] - STORE_POST, store.door[1] + STORE_POST])
+    if (door !== undefined) cuts.push([door - WC_W - 0.12, door + WC_W + 0.12])
+    if (staffDoor !== undefined) cuts.push([staffDoor - STAFF_W / 2 - 0.07, staffDoor + STAFF_W / 2 + 0.07])
+    let runs = [[mid - l / 2, mid + l / 2]]
+    for (const [c0, c1] of cuts) runs = runs.flatMap(([p, q]) => (q <= c0 || p >= c1 ? [[p, q]] : [[p, Math.min(q, c0)], [Math.max(p, c1), q]]))
+    return runs.filter(([p, q]) => q - p > 0.001)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mid, l, store?.door[0], store?.door[1]])
+  }, [mid, l, store?.door[0], store?.door[1], door, staffDoor])
   // (pictures along the wall, a print then a scroll in turn, about a metre apart, leaving the shelf's stretch clear)
   // (the shelf in the far third of the wall, or the near one if the door's in the far one)
   const shelfZ0 = door !== undefined && Math.abs(door - (mid + l * 0.3)) < 1.3 ? mid - l * 0.3 : mid + l * 0.3
@@ -166,10 +178,13 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
   const frieze = useMemo(() => {
     if (!SEIGAIHA) return null
     const t = SEIGAIHA.clone()
-    // (item 1096: the band ROOM_K as high, its waves as much narrower, round still)
-    t.repeat.set(l / (SEIGAIHA_TILE * ROOM_K), 1)
-    // (once down the band, no wrapping at its top and foot)
-    t.wrapT = THREE.ClampToEdgeWrapping
+    // (item 1096: the band ROOM_K as high, its waves as much narrower, round still; item 1120: FRIEZE_H high, its waves as they were, more
+    // rows of them down the band (its picture repeats down it), its top as it was under the beam)
+    const rows = FRIEZE_H / 0.2
+    t.repeat.set(l / (SEIGAIHA_TILE * ROOM_K), rows)
+    t.offset.y = 1 - rows
+    // (down the band as many times as it's the picture's rows high (item 1120; once down it before, no wrapping at its top and foot))
+    t.wrapT = THREE.RepeatWrapping
     t.needsUpdate = true
     return t
   }, [l])
@@ -246,12 +261,12 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
         ))}
         {/* (no upright posts along it) */}
         {/* a frieze of seigaiha waves under the beam, and the pictures hung along the plaster */}
-        <mesh position={[-0.004, WALL_H - 0.2 * ROOM_K, mid]} rotation-y={-Math.PI / 2}>
-          <planeGeometry args={[l, 0.2 * ROOM_K]} />
+        <mesh position={[-0.004, WALL_H - (0.1 + FRIEZE_H / 2) * ROOM_K, mid]} rotation-y={-Math.PI / 2}>
+          <planeGeometry args={[l, FRIEZE_H * ROOM_K]} />
           <meshToonMaterial color="#ffffff" map={frieze} />
         </mesh>
         {/* (item 1053, the owner's 「紅框區那一塊挖掉」: not over the stock room's doorway, open up to the frieze there) */}
-        {railRuns.map(([a, b]) => <Box key={a} size={[0.03, 0.025 * ROOM_K, b - a]} color="#3a2416" position={[-0.01, WALL_H - 0.31 * ROOM_K, (a + b) / 2]} />)}
+        {railRuns.map(([a, b]) => <Box key={a} size={[0.03, 0.025 * ROOM_K, b - a]} color="#3a2416" position={[-0.01, WALL_H - (0.11 + FRIEZE_H) * ROOM_K, (a + b) / 2]} />)}
         </StaticBatch>
         <RegionAtlas name="wall" />
         </group>
@@ -259,19 +274,19 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
         {art.filter((a) => !a.bare).map((a) => (
           <Movable key={a.z} id={`art${from.toFixed(1)}_${a.z.toFixed(2)}`} label={a.round ? '圓窗' : `${a.scroll ? '掛軸' : '畫'}（${ART_ZH[a.scroll ?? a.print]}）`}><StaticBatch plain>
             {/* (item 1096: hung ROOM_K as high, and as much the size: at the people's eyes, as tall to them as they were made) */}
-            <group position={[0, (a.round ? 1.4 : a.scroll ? 1.42 : 1.5) * ROOM_K, a.z + nudgeArt(a.z)]} scale={ROOM_K}>
+            <group position={[0, (a.round ? ROUND_Y : a.scroll ? SCROLL_Y : 1.5) * ROOM_K, a.z + nudgeArt(a.z)]} scale={ROOM_K * (a.scroll ? SCROLL_K : 1)}>
               {a.round ? <RoundWindow /> : a.scroll ? <Scroll art={a.scroll} /> : <Framed art={a.print} />}
             </group>
           </StaticBatch>
           {/* (the moon's dust in its shaft by night, outside the batch: it drifts, and a batch's pieces stand still) */}
-          {a.round && <group position={[0, 1.4 * ROOM_K, a.z + nudgeArt(a.z)]} scale={ROOM_K}><WindowDust /><RoundShoji /><Suspense fallback={null}><Sudare /></Suspense></group>}
+          {a.round && <group position={[0, ROUND_Y * ROOM_K, a.z + nudgeArt(a.z)]} scale={ROOM_K}><WindowDust /><RoundShoji /><Suspense fallback={null}><Sudare /></Suspense></group>}
           {/* (the beauty with her shamisen: only to look at (the owner's), named when pointed at, the cursor left an arrow) */}
           {/* (the koi print: only to look at, named when pointed at (the owner's, 2026-11-11)) */}
           {!a.round && !a.scroll && a.print === 'koi' && (
             <mesh visible={false} position={[-0.01, 1.5 * ROOM_K, a.z + nudgeArt(a.z)]} scale={ROOM_K} {...KOI_SAYS}><boxGeometry args={[0.02, 0.52, 0.66]} /></mesh>
           )}
           {a.scroll === 'bijin' && (
-            <mesh visible={false} position={[-0.01, 1.42 * ROOM_K, a.z + nudgeArt(a.z)]} scale={ROOM_K} {...BIJIN_SAYS}><boxGeometry args={[0.02, 0.92, 0.34]} /></mesh>
+            <mesh visible={false} position={[-0.01, SCROLL_Y * ROOM_K, a.z + nudgeArt(a.z)]} scale={ROOM_K * SCROLL_K} {...BIJIN_SAYS}><boxGeometry args={[0.02, 0.92, 0.34]} /></mesh>
           )}
           </Movable>
         ))}
@@ -280,7 +295,7 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
             3 mm off the plaster) */}
         {art.filter((a) => a.round).slice(0, 1).map((a) => (
           <Movable key="catclock" id="catclock" label="貓咪掛鐘">
-            <group position={[-0.003, 1.62 * ROOM_K, a.z + nudgeArt(a.z) + 0.68 * ROOM_K]} rotation-y={-Math.PI / 2} scale={ROOM_K}><Suspense fallback={null}><CatClock /></Suspense></group>
+            <group position={[-0.003, CLOCK_Y * ROOM_K, a.z + nudgeArt(a.z) + 0.68 * ROOM_K]} rotation-y={-Math.PI / 2} scale={ROOM_K * CLOCK_GROW}><Suspense fallback={null}><CatClock /></Suspense></group>
           </Movable>
         ))}
         {/* (the staff's door, where asked: up the stairs behind it, 員工專用) */}

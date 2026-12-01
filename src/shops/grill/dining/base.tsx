@@ -142,6 +142,9 @@ export const seal = (g: CanvasRenderingContext2D, x: number, y: number, s: numbe
 // (the owner's, 2026-11-10 evening: still a little dense; the waves a third bigger again (two to 0.8 instead of 0.6, two rows in the
 // band), four rings to each instead of five, finer, with more of the ground between them)
 export const SEIGAIHA_TILE = 0.8
+/** (item 1120, the owner's 「牆上的海浪紋高度可以再往下推一些，比例佔多點。」) the seigaiha frieze's height under the beam (in ROOM_K's measure,
+ * as the walls are: 0.2 it was, two rows of half waves; its waves the same size, more rows of them down the wall) */
+export const FRIEZE_H = 1 / 3
 export const SEIGAIHA = canvasTex(2048, 512, (g) => {
   const W = 2048, H = 512, R = 512, COLS = W / (2 * R)
   const GROUND = '#ece2c9'
