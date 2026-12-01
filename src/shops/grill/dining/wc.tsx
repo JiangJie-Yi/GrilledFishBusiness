@@ -126,6 +126,8 @@ function wcSign(who: 'm' | 'f', glow = false) {
  * thick, its corners rounded and its edges bevelled; its uvs laid from its face, so its edges and bevel take the picture's rim (end grain);
  * its back on the wall at z 0, its face out along +z */
 const WC_PLAQUE = { w: 0.4, h: 0.24, d: 0.022, r: 0.016, b: 0.004 }
+/** (item 1130) a plaque's width along the wall, as it's hung (ROOM_K the size): the frieze's dark rail stops at its sides (DiningRoom) */
+export const WC_PLAQUE_W = WC_PLAQUE.w * ROOM_K
 const WC_PLAQUE_GEO = (() => {
   const { w, h, d, r, b } = WC_PLAQUE
   const x = w / 2 - b, y = h / 2 - b, q = r - b
@@ -1431,9 +1433,10 @@ export function ToiletDoor({ who, wing }: { who: 'm' | 'f'
       </Movable>
       {/* the plaque over it, up on the wall clear of the noren's top: a board with its thickness, its back on the wall's face (the frieze, at
           -0.004; the flat picture had stood 7 cm out in front of it, where a board would be seen floating from the side). (Item 1126: its foot
-          on the frieze's dark rail, run on over the doors again on their heads (its top WC_H + 0.095 high), as a plaque stood on a nageshi;
-          0.13 it was, its foot 3.75 mm down in the rail's top) */}
-      <mesh geometry={WC_PLAQUE_GEO} position={[-0.006, NOREN_TOP + 0.135 * ROOM_K, 0]} rotation-y={-Math.PI / 2} scale={ROOM_K}>
+          on the frieze's dark rail, then on the doors' heads, 0.135; item 1130: the rail back up where it was before 1120, across its lower
+          part, and stopped at its sides (DiningRoom's railRuns): where it hung before 1126, 1.455 to 1.635 over the floor, 1.5 cm under the
+          beam) */}
+      <mesh geometry={WC_PLAQUE_GEO} position={[-0.006, NOREN_TOP + 0.13 * ROOM_K, 0]} rotation-y={-Math.PI / 2} scale={ROOM_K}>
         <meshToonMaterial color="#ffffff" map={wcSign(who)} emissive={WC_ICON[who]} emissiveMap={wcSign(who, true)} emissiveIntensity={0.2} />
       </mesh>
     </group>

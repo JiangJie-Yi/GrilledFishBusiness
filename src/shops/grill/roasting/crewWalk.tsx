@@ -4,7 +4,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { tick } from '@/scene/kit/speed'
 import { TRAY_AT } from '@/scene/people/StaffFigure'
-import { commuteOf, delayOf, paceOf } from '@/game/staff/commute'
+import { commuteOf, delayOf, paceOf, unit } from '@/game/staff/commute'
 import { COMMUTERS, makeTrip, tripStep, turnToward, type Trip } from '@/shops/grill/staff/commuteWalk'
 import { afterPhase, CHEF_PACE, TAKE_S } from '@/game/kitchen/chefFlow'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
@@ -12,10 +12,14 @@ import { fromTray, takeRice } from '@/game/kitchen/rice'
 import type { Role } from '@/data/staff'
 import { FRIDGE_KICK } from '@/shops/grill/decor/Decor'
 import { TAKEOUT_STAND } from '@/shops/grill/bar'
-import { SHOP, clockIn, idleTick, paceOfStaff } from '@/game/world/shopState'
+import { SHOP, clockIn, comeInNow, idleTick, paceOfStaff } from '@/game/world/shopState'
 import { aisleCornerOf, aisleOf, FIGURES, STAFF_DOOR_HOLD, CUBBY_KICK, KITCHEN_ROUTE, PLATER_OUT, HELPER_OUT, FETCHER, RICE, genkanY, ONIGIRI_TRAY, staffWayOut, doorOutOf, alongPath, pathLength, KITCHEN_FOLK, BAR_GATES, gateOf, GRILL_COUNTERS, GRILL_SCALE } from '@/shops/grill/bar'
 import { CHEF_SCALE, fromBar, toBar, floorAt } from './kitchen'
 import { CHEF_TRIP, prepOf, takeOf, storeSpot, SACK_MOUTH, SACK_ACROSS, SACK_HAND_GAP, SACK_BEND, SACK_HANDS, SACK_LIFT_AT, SACK_CLEAR_WALK, ARRIVE_TURN, sackLift, chefWay, SIT_S, SIT_HOP } from './crew'
+
+/** (item 1117) a cook in before the shop opens, at work getting ready just now: READY_ON seconds of it and READY_OFF off, each their own beat */
+const READY_ON = 5, READY_OFF = 2
+const readying = (id: string) => (performance.now() / 1000 + (READY_ON + READY_OFF) * unit(id, 'ready')) % (READY_ON + READY_OFF) < READY_ON
 
 /** (item 1024) how long the cashier stays on at the till for those still to pay after the others set off home (the game's minutes) */
 const TILL_STAY = 25
@@ -61,6 +65,8 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, childre
     // and they swept through the onions' sack and the vegetables' basket behind him; turning, they're at his sides)
     const toWork = Math.abs(Math.atan2(Math.sin(yaw - o.rotation.y), Math.cos(yaw - o.rotation.y))) < 0.35
     o.userData.prep = (T.phase === 'prepping' && toWork) || (T.phase === 'taking' && T.store === 'ricetub' && T.shape > 0 && T.t > TAKE_S)
+      // (item 1117: in before the shop opens, at the board getting ready, a pause now and then)
+      || (!SHOP.open && T.phase === 'idle' && toWork && readying(id))
     const pierced = performance.now() - T.pierceAt
     o.userData.pierce = T.phase === 'prepping' && pierced < 600 ? pierced / 600 : undefined
     o.userData.fanNow = false
@@ -215,11 +221,14 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, childre
       o.visible = PLATER_OUT.id !== id && HELPER_OUT.id !== id
       if (fetcher) HELPER_OUT.atBoard = false
       // (coming in as the shop opens: in at the front door, or down the stair through the staff door, each at their own moment; unseen
-      // before it)
+      // before it. Item 1117: each at their own time of the day's getting ready before it opens (game/shopState's comeInNow), unseen till
+      // then (at home, or upstairs still); come while the time was skipped over, there at their place)
       if (!arrived.current) {
         if (!commute.current || commute.current.dir !== 'in') {
-          const w = performance.now() - SHOP.openedAt < 4000 ? wayOf(placeOf().clone(), o) : null
-          if (w && w.length > 2) commute.current = makeTrip(id, 'in', w.reverse(), delayOf(id, SHOP.day + 0.5) * 0.8, paceOf(id))
+          const how = comeInNow(id, minutesNow())
+          if (how === 'wait') { o.visible = false; return }
+          const w = how === 'walk' ? wayOf(placeOf().clone(), o) : null
+          if (w && w.length > 2) commute.current = makeTrip(id, 'in', w.reverse(), SHOP.open ? delayOf(id, SHOP.day + 0.5) * 0.8 : 0.2, paceOf(id))
           else { arrived.current = true; clockIn(id, minutesNow()) }
           // (living upstairs: off down the stair up there as they set off (item 339))
           if (commuteOf(role, id) === 'dorm') { DORM_LIFE.downAt.set(id, performance.now()); DORM_LIFE.upAt.delete(id) }
@@ -233,6 +242,12 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, childre
       // (off plating or at the fire's charcoal, with no third cook to: the orders wait in their stores for him, not out onto the board by themselves)
       if (fetcher && !o.visible) { CHEF_TRIP.seenAt = performance.now(); FETCHER.id = id; FETCHER.busy = CHEF_TRIP.phase !== 'idle' }
       if (fetcher && o.visible && walkTrip(o, tick(dt))) return
+      // (item 1117: the other cooks in before the shop opens busy at the counter before them, getting ready (the board work's own motion), a
+      // pause now and then; put by as it opens, the shop's own work theirs then)
+      if (!fetcher && !seat) {
+        const busy = !SHOP.open && arrived.current && readying(id)
+        if (busy || o.userData.readying) { o.userData.prep = busy; o.userData.readying = busy }
+      }
       if (seat && o.parent) {
         if (!mark.current?.parent) mark.current = scene.getObjectByName(seat) ?? null
         const m = mark.current

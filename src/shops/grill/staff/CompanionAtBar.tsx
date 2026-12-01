@@ -15,8 +15,8 @@ import * as THREE from 'three'
 import { StaffFigure } from '@/scene/people/StaffFigure'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { tick } from '@/scene/kit/speed'
-import { getClock } from '@/ui/kit/clockStore'
-import { COMPANION, SHOP } from '@/game/world/shopState'
+import { getClock, minutesNow } from '@/ui/kit/clockStore'
+import { COMPANION, PREP_CREW, SHOP } from '@/game/world/shopState'
 import { businessDay } from '@/game/world/weather'
 import { hourOver } from '@/game/staff/afterWork'
 import { CANDIDATES } from '@/game/staff/hiring'
@@ -29,6 +29,8 @@ import type { CrewFace } from '@/scene/people/faceSheet'
 
 /** from when she comes down (a few minutes after the dorm's morning) till when she goes back up to get ready (before the shop opens) */
 const DOWN_FROM = 11 * 60 + 5, UP_AT = 16 * 60 + 20
+/** (item 1117) on the day's shift, gone up this long (the game's minutes) before her time to come in to its getting ready (PREP_CREW) */
+const UP_EARLY = 10
 /** her stool's seat (the bar's frame: the stool's top, its cushion on it), and her hands' height over it in her own frame: round a cup on the
  * low bar */
 const SIT_Y = 0.41, HANDS = 0.09
@@ -62,7 +64,9 @@ export const CompanionAtBar = memo(function CompanionAtBar({ seats, open, top }:
     // (item 770: tonight's hour together, the shop shut, not over; his companion by day as before. Who's to be down: while one is, them
     // till they've gone back up; else the hour's one (once up the stair from work, not still on their way out), else his companion)
     const hourOn = !!UP_WITH.id && !UP_WITH.done && UP_WITH.day === businessDay(ck.day, Math.floor(minute)) && !open
-    const herOn = !!COMPANION.id && !open && minute >= DOWN_FROM && minute < UP_AT
+    // (item 1117: on today's shift, up in time to come down to its getting ready at her time: UP_EARLY before it)
+    const herTime = COMPANION.id ? PREP_CREW.at.get(COMPANION.id) : undefined
+    const herOn = !!COMPANION.id && !open && minute >= DOWN_FROM && minute < UP_AT && (herTime === undefined || minutesNow() < herTime - UP_EARLY)
     const target = me.phase !== 'away' ? id : hourOn && !SHOP.walking.has(UP_WITH.id!) ? UP_WITH.id : herOn ? COMPANION.id : null
     if (target !== id) setId(target)
     // (none to have down, none drawn: nothing more to do)

@@ -24,6 +24,17 @@ export function unit2(a: number, b: number) {
   h = Math.imul(h ^ (h >>> 15), 0x846ca68b) >>> 0
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296
 }
+/** (item 1117, the owner's 「有一些Bug，再還未營業前員工就應該得陸續先進店裡來忙一些前置作業。」: all of them walked in in the first few
+ * seconds after the shop opened, none before) when each of the day's staff comes in, the shop not open yet (the game's minutes): one after
+ * another through ARRIVE_FROM..ARRIVE_TO, in an order of the day's own, each in a slot of the window of their own and a little either way
+ * in it (a quarter of a slot), so no two come in together; time for their getting ready before the doors open at 16:30 */
+export const ARRIVE_FROM = 15 * 60 + 40
+export const ARRIVE_TO = 16 * 60 + 25
+export function arrivalsOf(ids: readonly string[], day: number): Map<string, number> {
+  const order = [...ids].sort((a, b) => unit(a, `arrive${day}`) - unit(b, `arrive${day}`) || (a < b ? -1 : 1))
+  const slot = (ARRIVE_TO - ARRIVE_FROM) / Math.max(1, order.length)
+  return new Map(order.map((id, k) => [id, ARRIVE_FROM + slot * (k + 0.5) + (unit(id, `arriveJ${day}`) - 0.5) * slot * 0.5]))
+}
 /** seconds each one finishes up for before they set off (a wipe of the counter, the last bowl to the sink, a stretch): 0.5 to 4 */
 export const delayOf = (id: string, day = 0) => 0.5 + 3.5 * unit(id, `delay${day}`)
 /** each one's own pace, 0.9 to 1.1 of everyone's */

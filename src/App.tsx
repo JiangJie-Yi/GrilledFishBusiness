@@ -38,8 +38,8 @@ import type { StockTab } from '@/shops/grill/stock/StockPanel'
 import { getLights, setLightSwitch } from '@/scene/render/lightsStore'
 import { lanternsLit } from '@/game/world/roomLights'
 import { FramePacer, holdPacer, usePacedDpr } from '@/scene/render/FramePacer'
-import { ATMOS, COMPANION, CREW_BONDS, CREW_ROLES, CROWD, dutyDay, moodFor, URGED, idleTick, LAST_CALL, LATE, LODGERS, ON_DUTY, RATING_FLOW, SHOP, STAFF_BOND, STAFF_IDLE, SPEAKERS, STAFF_SAY, STAFF_SKILLS, STAFF_TALK, STAFF_TIRED } from '@/game/world/shopState'
-import { commuteOf, delayOf, lineOf, talkersOf } from '@/game/staff/commute'
+import { ATMOS, COMPANION, CREW_BONDS, CREW_ROLES, CROWD, dutyDay, moodFor, URGED, idleTick, LAST_CALL, LATE, LODGERS, ON_DUTY, PREP_CREW, RATING_FLOW, SHOP, STAFF_BOND, STAFF_IDLE, SPEAKERS, STAFF_SAY, STAFF_SKILLS, STAFF_TALK, STAFF_TIRED } from '@/game/world/shopState'
+import { ARRIVE_FROM, arrivalsOf, commuteOf, delayOf, lineOf, talkersOf } from '@/game/staff/commute'
 import { CLOSE_DORM, CLOSE_HOME, LAST_ORDER, OPEN_DORM, OPEN_HOME } from '@/data/commuteLines'
 import { GAME_SPEED, paused } from '@/scene/kit/speed'
 import { BOARD_SLOTS } from '@/game/kitchen/fireSlots'
@@ -462,10 +462,15 @@ export default function App() {
   useEffect(() => {
     if (!ai) return
     SHOP.openedAt = performance.now()
-    // (nobody clocked in yet: each from when they're in at their place (game/shopState's ON_DUTY, item 336), their eight hours from then)
-    ON_DUTY.in.clear()
-    ON_DUTY.out.clear()
-    ON_DUTY.coming.clear()
+    // (nobody clocked in yet: each from when they're in at their place (game/shopState's ON_DUTY, item 336), their eight hours from then;
+    // item 1117: begun as the day's getting ready began, if it did, those come in then on duty from when they came)
+    const prepped = PREP_CREW.day === SHOP.day + 1
+    if (!prepped) {
+      ON_DUTY.in.clear()
+      ON_DUTY.out.clear()
+      ON_DUTY.coming.clear()
+    }
+    lastOpenDay.current = getClock().day
     // (the rent, a day at a time, for every day since it was last paid, this one's too (game/costs, item 210): a day shut is paid for as well)
     {
       const due = rentDue(rentPaid.current, getClock().day)
@@ -498,7 +503,8 @@ export default function App() {
     setDaySum(null)
     const day = SHOP.day
     const timers = [window.setTimeout(() => sayStaff.current('owner', OPEN_DORM, day), 1200)]
-    talkersOf(commuters().map((w) => w.id), day).forEach((id, k) => {
+    // (their good mornings as they come in at the door: said as they came, the day's getting ready, if it began)
+    if (!prepped) talkersOf(commuters().map((w) => w.id), day).forEach((id, k) => {
       timers.push(window.setTimeout(() => sayStaff.current(id, OPEN_HOME, day, k), (delayOf(id, day + 0.5) * 0.8 + 5.5 + k * 1.6) * 1000))
     })
     return () => { for (const t of timers) window.clearTimeout(t) }
@@ -1973,6 +1979,22 @@ export default function App() {
   const shiftNow = staffOf(DISHES[active].id).map((w) => ({ id: w.id, wage: payOf(DISHES[active].id, w) }))
   const aiRef = useRef({ ai, crew: shiftNow, shop: DISHES[active].id })
   aiRef.current = { ai, crew: shiftNow, shop: DISHES[active].id }
+  // (item 1117: who comes in before the shop opens: the shift coming (as it's shut), and the shop's own server and cook where none's hired of
+  // them (Scene's HOUSE_SERVER, Roasting's HOUSE_CHEF))
+  const prepIds = (() => {
+    const ws = staffOf(DISHES[active].id), ids = ws.map((w) => w.id)
+    if (!ws.some((w) => w.role === 'server')) ids.push('house-server')
+    if (!ws.some((w) => w.role === 'chef')) ids.push('house-chef')
+    return ids
+  })()
+  const prepIdsRef = useRef(prepIds)
+  prepIdsRef.current = prepIds
+  /** (item 1117) the day's getting ready under way (its staff coming in, the shop not open yet); the calendar day the shop last opened on; who's
+   * said good morning as they came in */
+  const [prep, setPrep] = useState(false)
+  const prepRef = useRef(false)
+  const lastOpenDay = useRef(-1)
+  const prepSaid = useRef(new Set<string>())
   const stockRef = useRef(stock)
   stockRef.current = stock
   /** a change to the stock, at once (stockRef, for what reads it before the next draw) and in state */
@@ -2150,6 +2172,34 @@ export default function App() {
       advanceClock(GAME_SPEED.value)
       // (a new day: a new lot of applicants, and the dice back to two (the owner's))
       if (getClock().day !== dayWas) newDay.current(getClock().day)
+      // (item 1117: the day's getting ready: from ARRIVE_FROM on a day the shop's not opened on yet, the shift coming in one after another,
+      // each at their own time (PREP_CREW; who's on duty begun afresh as it begins); the first two to come say good morning as they come.
+      // The day's times known from noon (his companion down at the bar goes up in time for hers, CompanionAtBar), worked out again as it
+      // begins (anyone hired meanwhile))
+      {
+        const c = getClock()
+        const coming = !aiRef.current.ai && c.day > lastOpenDay.current
+        const times = () => new Map([...arrivalsOf(prepIdsRef.current, dutyDay(false))].map(([id, m]) => [id, c.day * 1440 + m]))
+        if (coming && c.minute >= 12 * 60 && PREP_CREW.day !== dutyDay(false)) {
+          PREP_CREW.day = dutyDay(false)
+          PREP_CREW.at = times()
+          PREP_CREW.came.clear()
+        }
+        const prepNow = coming && c.minute >= ARRIVE_FROM && PREP_CREW.day === dutyDay(false)
+        if (prepNow && !prepRef.current) {
+          PREP_CREW.at = times()
+          ON_DUTY.in.clear()
+          ON_DUTY.out.clear()
+          ON_DUTY.coming.clear()
+          prepSaid.current.clear()
+        }
+        if (prepNow) for (const id of PREP_CREW.came) {
+          if (prepSaid.current.has(id)) continue
+          prepSaid.current.add(id)
+          if (prepSaid.current.size <= 2 && !id.startsWith('house-')) sayStaff.current(id, OPEN_HOME, PREP_CREW.day, prepSaid.current.size - 1)
+        }
+        if (prepNow !== prepRef.current) { prepRef.current = prepNow; setPrep(prepNow) }
+      }
       // (the deep night, past midnight till the sky lightens (game/hours): the staff tire faster, a different crowd comes in, the night
       // owls at their best)
       LATE.on = isLate(getClock().minute)
@@ -2991,7 +3041,7 @@ export default function App() {
           {!NO_SCENE && <Scene active={active} orders={orders} theme={theme} sky={sky} reducedMotion={reducedMotion}
             fire={fire} heat={heat} frame={frame} onOffFire={sceneOffFire}
             onEat={onEat} onNotice={sceneNotice}
-            resetView={resetView} pins={viewMenu} view={view} onView={(v) => goView(v)} dorm={dorm} onDormDrawn={onDormDrawn} ai={ai} research={research} onOrder={sceneOrder} onAddCharcoal={addCharcoal} onSay={talk}
+            resetView={resetView} pins={viewMenu} view={view} onView={(v) => goView(v)} dorm={dorm} onDormDrawn={onDormDrawn} ai={ai} prep={prep} research={research} onOrder={sceneOrder} onAddCharcoal={addCharcoal} onSay={talk}
             lang={lang} notes={notes} spotOn={spotOn && !opened[dish.id]} chefOf={chefOf} crowdOf={(id) => (staffOf(id, 'cashier').length ? 1 : 1.8) * (blessed ? 0.65 : 1)} blessed={blessed}
             omiki={omikiProp} onDrink={onDrink} onWalkOut={refund} onVisit={addVisit} entriesOf={entriesOf} onOrderEntry={onOrderEntry}
             guestsBy={guestsBy}
