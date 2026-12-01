@@ -18,6 +18,7 @@ import * as THREE from 'three'
 import { capMaterial } from './textureCap'
 import { unroot } from './worldMerge'
 import { stir } from './hiddenMatrices'
+import { castersIn, castersOnly } from './shadowCasters'
 
 const white = (() => {
   const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)
@@ -189,6 +190,8 @@ const DRAW_ALL = typeof location !== 'undefined' && new URLSearchParams(location
  * ink, held back as a plate was put on the low rack, the first try). (Three's own kept under a key of the browser's, so a hot update of this
  * file wraps three's, not the last wrapper)
  */
+/** (what's put into a scene, and all under it: its white for each copy (ownColour, item 589), and noted if it casts (castersIn, item 767)) */
+const putIn = (o: THREE.Object3D) => { ownColour(o); castersIn(o) }
 {
   const P = THREE.Object3D.prototype
   const kept = P as unknown as Record<symbol, THREE.Object3D['dispatchEvent'] | undefined>
@@ -197,7 +200,8 @@ const DRAW_ALL = typeof location !== 'undefined' && new URLSearchParams(location
   const inScene = (o: THREE.Object3D | null) => { for (let q = o; q; q = q.parent) if ((q as THREE.Scene).isScene) return true; return false }
   P.dispatchEvent = function (this: THREE.Object3D, event: { type: string }) {
     dispatch.call(this, event as Parameters<THREE.Object3D['dispatchEvent']>[0])
-    if (event.type === 'added' && !DRAW_ALL && inScene(this)) this.traverse(ownColour)
+    // (and, item 767, what casts noted for the shadows' maps: scene/render/shadowCasters)
+    if (event.type === 'added' && inScene(this)) this.traverse(putIn)
     // (item 767: put under a root of the room's merge (a group all merged away below, hidden while drawn), it's a root no more: worldMerge;
     // and what it's under gone into whole by the matrix pass the next frame, still or not: hiddenMatrices' stir)
     if (event.type === 'added') { unroot(this); stir(this) }
@@ -511,4 +515,6 @@ export function normalizeRenderer(r: THREE.WebGLRenderer) {
     o.traverse((c) => { for (const m of ([] as Any[]).concat((c as THREE.Mesh).material ?? [])) if (oneProgramForSides(m, m.side)) { was.push([m, m.side, m.forceSinglePass]); m.side = THREE.DoubleSide; m.forceSinglePass = true } })
     try { return compile(o, camera, target) } finally { for (const [m, side, single] of was) { m.side = side; m.forceSinglePass = single } }
   }
+  // (item 767: the shadows' maps drawn from the list of what casts, scene/render/shadowCasters)
+  castersOnly(r)
 }
