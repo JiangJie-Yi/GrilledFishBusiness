@@ -132,14 +132,11 @@ M = {
     "navy": pbr("FolkNavy", lin("#1e2a44"), rough=0.5),
     "capblue": pbr("FolkCap", lin("#2e4a6e"), rough=0.6),
     "case": pbr("FolkCase", lin("#1c1c20"), rough=0.5),
-    # (item 464: the band man's guitar itself, not its black bag: a mahogany body, sides and neck, a spruce top, the rosette's cream ring and
-    # the sound hole, a rosewood bridge, fretboard and head plate, its strap woven red)
-    "gwood": pbr("FolkGuitarWood", lin("#7b3f22"), rough=0.5),
-    "gtop": pbr("FolkGuitarTop", lin("#e3b46e"), rough=0.5),
-    "gring": pbr("FolkGuitarRing", lin("#f1e4c2"), rough=0.5),
-    "ghole": pbr("FolkGuitarHole", lin("#1b120c"), rough=0.5),
-    "gboard": pbr("FolkGuitarBoard", lin("#33201a"), rough=0.5),
-    "gstrap": pbr("FolkGuitarStrap", lin("#a8322a"), rough=0.8),
+    # (item 464 had the band man's guitar itself, out of its bag (mahogany, a spruce top, a red strap); item 1121, the owner's 「應該要背吉他袋」:
+    # the guitar in its gig bag: padded nylon, a zip round its edge, its strap black webbing)
+    "gbag": pbr("FolkGuitarBag", lin("#363b45"), rough=0.85),
+    "gzip": pbr("FolkGuitarZip", lin("#a3a8ae"), rough=0.45),
+    "gweb": pbr("FolkGuitarWeb", lin("#1d1f23"), rough=0.8),
     "canvas": pbr("FolkCanvas", lin("#d8cba8"), rough=0.9),
     "leek": pbr("FolkLeek", lin("#4a8a3a"), rough=0.6),
 }
@@ -1116,7 +1113,7 @@ _cp = lathe("cpd", [(C.y + 0.07, R + 0.048), (C.y + 0.2, R + 0.013), (C.y + 0.28
 _cv = lathe("cpv", [(C.y + 0.088, R + 0.044), (C.y + 0.072, R + 0.16)], M["capblue"], seg=6, a0=-0.75, a1=0.75, solid=0.012)
 _ct = sphere("cpt", Vector((0.0, C.y + 0.327, 0.0)), 0.02, M["capblue"], seg=6, rings=3, scale=(1, 0.6, 1))
 acc("cap", [_cp, _cv, _ct])
-# (the band man's guitar on his back (item 464, the owner's ??隞?憭芰陛???? it was its black bag, two black balls and a bar): an acoustic
+# (the band man's guitar on his back (item 464, the owner's 「吉他也太簡陋了」: it was its black bag, two black balls and a bar): an acoustic
 # guitar as a real one's made, slung across his back by its strap, its neck up past his head a little to the side (behind it: the head's back
 # and its hair are 0.27 back there, its neck 0.31), its top (the sound hole's side) out from his back. In its own frame: x across it, y up it
 # from the body's foot, z through it (out from his back less); tipped GT in its plane about GPV, its centre plane at GZ
@@ -1172,28 +1169,32 @@ def gdisc(r, cy, n=10):
 
 
 ZT = -GD / 2 - 0.0015                                 # (the top's face: a plate over the body's front, a little in from its edge)
-_gb = gslab("gtb", gring(0.0), -GD / 2, GD / 2, M["gwood"])
-_gp = gslab("gtp", gring(0.006), ZT, -GD / 2, M["gtop"])
 HOLE_Y = 0.62 * GL
-_gr = gslab("gtr", gdisc(0.052, HOLE_Y), ZT - 0.001, ZT, M["gring"])
-_gh = gslab("gth", gdisc(0.04, HOLE_Y), ZT - 0.002, ZT - 0.001, M["ghole"])
-_gbr = gbox("gtbr", (-0.046, 0.2 * GL - 0.009, ZT - 0.006), (0.046, 0.2 * GL + 0.009, ZT), M["gboard"])
-# (the neck from in the body's top to the head, its fretboard over it on out over the body to by the sound hole; the head a little set
-# back, its face plate, three gold tuners either side)
 NK0, NK1 = GL - 0.02, GL + 0.4
-_gnk = gbox("gtnk", (-0.025, NK0, -GD / 2 - 0.002), (0.025, NK1, -GD / 2 + 0.03), M["gwood"])
-_gfb = gbox("gtfb", (-0.023, HOLE_Y + 0.056, -GD / 2 - 0.007), (0.023, NK1, -GD / 2 - 0.002), M["gboard"])
 HD1 = NK1 + 0.14
-_ghd = gbox("gthd", (-0.036, NK1 - 0.004, -GD / 2 + 0.002), (0.036, HD1, -GD / 2 + 0.022), M["gwood"])
-_ghp = gbox("gthp", (-0.033, NK1 + 0.004, -GD / 2), (0.033, HD1 - 0.004, -GD / 2 + 0.002), M["gboard"])
-_gpg = [gbox(f"gtpg{k}", (sd * 0.036 if sd > 0 else -0.06, NK1 + 0.035 + 0.038 * j - 0.006, -GD / 2 + 0.006),
-             (0.06 if sd > 0 else -0.036, NK1 + 0.035 + 0.038 * j + 0.006, -GD / 2 + 0.018), M["gold"])
-        for k, (sd, j) in enumerate((s_, j_) for s_ in (-1, 1) for j_ in range(3))]
-# (its strap: from the neck's foot up over his shoulder, across his chest, round his far hip to the pin at the body's foot)
+# (item 1121, the owner's 「應該要背吉他袋」: the guitar in its gig bag, as it's carried (item 464 had it out of its bag: that bag was two black
+# balls and a bar, 「吉他也太簡陋了」): a padded bag on the guitar's own outline, BAG out round it and as much thicker each side; its neck in
+# the bag's sleeve, its head in a wider pocket; a zip round its edge at its middle, 2 mm proud of its side; a zipped pocket on its front over
+# the lower bout; slung as the guitar was, on black webbing)
+BAG = 0.012
+ZF = -GD / 2 - BAG                                    # (the bag's front face, out from his back)
+_bb = gslab("gbb", gring(-BAG), ZF, GD / 2 + BAG, M["gbag"])
+_bz = gslab("gbz", gring(-BAG - 0.002), -0.002, 0.002, M["gzip"])
+# (padded: round its sides smooth, its two faces flat, the edge between them sharp (its sides turn 20 degrees at most from one face to the
+# next, the faces 90 from the sides))
+for _o in (_bb, _bz):
+    for _f in _o.data.polygons:
+        _f.use_smooth = True
+    _o.data.set_sharp_from_angle(angle=math.radians(50))
+_bn = gbox("gbn", (-0.036, NK0 - 0.02, ZF + 0.002), (0.036, NK1, -GD / 2 + 0.042), M["gbag"])
+_bh = gbox("gbh", (-0.052, NK1 - 0.004, ZF + 0.004), (0.052, HD1 + 0.02, -GD / 2 + 0.034), M["gbag"])
+_bp = gbox("gbp", (-0.085, 0.07 * GL, ZF - 0.014), (0.085, 0.36 * GL, ZF), M["gbag"])
+_bpz = gbox("gbpz", (-0.075, 0.36 * GL - 0.012, ZF - 0.0155), (0.075, 0.36 * GL - 0.006, ZF - 0.0138), M["gzip"])
+# (its strap: from the neck's foot up over his shoulder, across his chest, round his far hip to the bag's foot)
 _gs = tube("gts", [gpt(0.02, NK0 + 0.01, -GD / 2 + 0.03) + Vector((0.0, 0.0, 0.03)), Vector((0.15, 0.6, -0.17)), on_body(0.11, 0.55, 0.008),
-                   on_body(-0.04, 0.4, 0.008), on_body(-0.19, 0.26, 0.008), Vector((-0.21, 0.2, -0.2)), gpt(0.0, -0.004, 0.0)],
-           0.012, M["gstrap"], most=7)
-acc("guitar", [_gb, _gp, _gr, _gh, _gbr, _gnk, _gfb, _ghd, _ghp, _gs] + _gpg)
+                   on_body(-0.04, 0.4, 0.008), on_body(-0.19, 0.26, 0.008), Vector((-0.21, 0.2, -0.2)), gpt(0.0, -0.004 - BAG, 0.0)],
+           0.012, M["gweb"], most=7)
+acc("guitar", [_bb, _bz, _bn, _bh, _bp, _bpz, _gs])
 # (the mother's shopping bag over her shoulder, at her side behind her hand, a leek out of its top: white, then green, two leaves)
 bpy.ops.mesh.primitive_cube_add(size=1, location=P(0.25, 0.25, -0.2))
 _eb = active()
