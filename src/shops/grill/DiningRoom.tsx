@@ -7,6 +7,7 @@ import { RegionAtlas } from '@/scene/render/RegionAtlas'
 import { GENKAN, fridgesOf, farOf, storeOf, STORE, FRIDGE, WC_W, WC_ROOM, WALL_OUT, lampsAlong, RICE_MAT, type Counter } from './bar'
 import { EditBlock, Movable } from '@/shops/grill/editor/Movable'
 import { CatClock } from '@/shops/grill/decor/CatClock'
+import { SIGNS_REACH } from '@/shops/grill/decor/wallPhotos'
 import { Kabuto } from '@/shops/grill/decor/Kabuto'
 import { WP, NORMAL, WALL_H, WALL_T, BASE_DEPTH, WAINSCOT, SEIGAIHA_TILE, SEIGAIHA, Box, WC_H, WallPiece, ROOM_K } from './dining/base'
 import { type ArtKey, ART_ZH, PRINTS, SCROLLS, Framed, KOI_SAYS, BIJIN_SAYS, BAMBOO_SAYS, Scroll } from './dining/art'
@@ -116,8 +117,11 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
       const n = Math.max(0, Math.floor(w / 0.95))
       for (let i = 0; i < n; i++) spots.push(posts[b] + (w / n) * (i + 0.5))
     }
+    // (item 1112: and with the shrine on it, its end by the door, where the signed pieces are (WallSigns, ROOM_K the size from that end),
+    // as clear as the shelf's stretch is: item 1096 drew the shrine ROOM_K the size, its stretch narrower, a place by it came free and the
+    // wave print hung over the signed photographs and boards (the owner's 「玄關的簽名刊版調整一下」); no other place moved, it was the last)
     const kept = spots.filter((z) => (!shelf || Math.abs(z - shelfZ) > 0.85 * ALTAR_SCALE) && isClear(z, 0.3) && (door === undefined || Math.abs(z - door) > 0.95)
-      && (door === undefined || Math.abs(z - door) > WC_W * 2 + 0.3))
+      && (door === undefined || Math.abs(z - door) > WC_W * 2 + 0.3) && (!altar || z < to - SIGNS_REACH * ROOM_K - 0.3))
     // (and on the back wall a second round window: the place nearest its spot)
     const extra = shelf && kept.length ? kept.reduce((m, z) => (Math.abs(z - ROUND_AT) < Math.abs(m - ROUND_AT) ? z : m), kept[0]) : null
     return kept
@@ -131,7 +135,7 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
       .filter((a) => staffDoor === undefined || Math.abs(a.z - staffDoor) > STAFF_W / 2 + 0.3)
       .concat(hang.map((h) => ({ z: h.z, scroll: undefined, print: h.print, round: false, bare: false })))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [l, from, to, mid, shelfZ, c.length, door, shelf, clear, staffDoor, hang.map((h) => `${h.z}${h.print}`).join()])
+  }, [l, from, to, mid, shelfZ, c.length, door, shelf, clear, staffDoor, !!altar, hang.map((h) => `${h.z}${h.print}`).join()])
   // (the menu's tags' stretch of wall (item 293): from past the round window's frame to short of the shrine's shelf)
   const tagSpan = useMemo(() => {
     const r = art.find((a) => a.round)

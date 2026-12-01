@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { inkTogether } from '@/scene/render/inkHull'
 import { CARD_CHARS, CORK_NOTES, paintWallSigns, SIGNS_PX, WALL_LEDGE, WALL_PIECES, WALL_SIGNS, type WallPiece } from '@/shops/grill/decor/wallPhotos'
 import { signTexture } from '@/scene/props/signFont'
-import { nameOver } from '@/shops/grill/bar'
+import { nameOver, ROOM_K } from '@/shops/grill/bar'
 import { Movable } from '@/shops/grill/editor/Movable'
 
 /**
@@ -138,6 +138,13 @@ function ledgeGeometry(len: number) {
   }
   return facesGeometry(quads)
 }
+/**
+ * How far back from the wall's end a piece stands, in the signs' own units (DiningRoom draws them all ROOM_K the size from that end): its
+ * `back`, or, a piece whose place is the wall's own (`wall`: the cork board under the shrine's shelf, the shelf where it was on the wall),
+ * its `back` in the wall's units (item 1112: drawn in toward the door with the rest by item 1096, the cork board went over the two light
+ * switches by the way in, out from under the shelf)
+ */
+const alongOf = (p: WallPiece) => (p.wall ? p.back / ROOM_K : p.back)
 /** where a board standing on the ledge goes (item 409): its foot's front against the ledge's lip, its top's back 1.5 mm off the wall, so it
  * leans back the room between over its height; its back's middle then, and how far it leans */
 function leanOn(p: WallPiece) {
@@ -185,7 +192,7 @@ function WallPieceView({ p, end }: { p: WallPiece; end: number }) {
   const at = p.lean ? leanOn(p) : null
   return (
     <Movable id={p.id} label={p.label}>
-      <primitive object={obj} position={at ? [at.x, at.y, end - p.back] : [-0.004 - p.layer * 0.003, p.up, end - p.back]}
+      <primitive object={obj} position={at ? [at.x, at.y, end - alongOf(p)] : [-0.004 - p.layer * 0.003, p.up, end - alongOf(p)]}
         rotation={at ? [0, 0, -at.th] : [p.tilt * DEG2, 0, 0]} {...nameOver(...SIGN_TIP)} />
     </Movable>
   )
@@ -221,7 +228,7 @@ function CorkNoteView({ n, k, end }: { n: (typeof CORK_NOTES)[number]; k: number
   useEffect(() => () => obj.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !PIN_GEOS.includes(m.geometry)) m.geometry.dispose() }), [obj])
   return (
     <Movable id={n.id} label={n.label}>
-      <primitive object={obj} position={[-0.004 - cork.t - 0.0006 - (n.layer ?? 0) * 0.0012, cork.up + n.dy, end - cork.back + n.dz]} rotation-x={n.rot} {...nameOver(...SIGN_TIP)} />
+      <primitive object={obj} position={[-0.004 - cork.t - 0.0006 - (n.layer ?? 0) * 0.0012, cork.up + n.dy, end - alongOf(cork) + n.dz]} rotation-x={n.rot} {...nameOver(...SIGN_TIP)} />
     </Movable>
   )
 }

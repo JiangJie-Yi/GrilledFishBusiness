@@ -296,8 +296,10 @@ export type Hold = 'tape' | 'tape1'
  * + turning its top toward the door), how far over what's under it (layer: 3 mm each), its picture (its size: a millimetre a unit), its edges'
  * picture, how it's held and which tape; `lean`: it stands on the ledge (WALL_LEDGE) leaning back on the wall, its foot against the ledge's
  * lip (its `up` not its own then); `round`: a disc, its picture's square's circle */
+// (`wall`, item 1112: its place along the wall is the wall's own, not drawn in toward the door with the rest (the cork board, under the
+// shrine's shelf): dining/wallSigns' alongOf)
 export type WallPiece = { id: string; label: string; back: number; up: number; t: number; tilt: number; layer: number
-  rect: Rect; edge: Rect; hold?: Hold; tape?: number; lean?: boolean; round?: boolean }
+  rect: Rect; edge: Rect; hold?: Hold; tape?: number; lean?: boolean; round?: boolean; wall?: boolean }
 /** the display ledge (item 409): a slim shelf of the frames' dark wood, `deep` out from the wall, `thick`, its lip along its front `lip`
  * thick and `lipUp` over its top; from `back0` to `back1` back, its top `up` */
 // (item 792, the owner's 「薄一點」: its front 3 cm tall (the shelf 18 mm, the lip 12 mm over it) read as a heavy dark beam under the boards;
@@ -312,7 +314,7 @@ export const WALL_PIECES: WallPiece[] = [
   // (item 616, the owner's 「留言板移駕到紅框區。」: under the shrine's shelf, its middle under the shrine's (back 1.98, its 1.48 to 2.49), its top
   // 10 cm under the shelf's foot (up 1.46): 0.30 clear of the light switches (1.41), well over the bench under it (0.38); it was under the
   // ledge, 0.88 back, 1.1 up)
-  { id: 'sign-cork', label: '軟木留言板', back: 1.984, up: 1.2, t: 0.02, tilt: 0, layer: 0, rect: WALL_SIGNS.board, edge: WALL_SIGNS.wood },
+  { id: 'sign-cork', label: '軟木留言板', back: 1.984, up: 1.2, t: 0.02, tilt: 0, layer: 0, rect: WALL_SIGNS.board, edge: WALL_SIGNS.wood, wall: true },
   { id: 'sign-photo0', label: '合照（名人來店）', back: 1.027, up: 1.66, t: 0.012, tilt: 0, layer: 0, rect: WALL_SIGNS.photos[0], edge: WALL_SIGNS.wood },
   { id: 'sign-photo1', label: '合照（開店紀念）', back: 0.792, up: 1.66, t: 0.012, tilt: 0, layer: 0, rect: WALL_SIGNS.photos[1], edge: WALL_SIGNS.wood },
   { id: 'sign-card1', label: '簽名色紙（黒川）', back: 1.027, up: 0, t: 0.004, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[0], edge: WALL_SIGNS.gold, lean: true },
@@ -323,6 +325,13 @@ export const WALL_PIECES: WallPiece[] = [
   { id: 'sign-card6', label: '金箔小色紙（美咲）', back: 0.599, up: 0, t: 0.003, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[5], edge: WALL_SIGNS.gold, lean: true },
   { id: 'sign-card7', label: '短冊（青嵐）', back: 1.2, up: 0, t: 0.002, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[6], edge: WALL_SIGNS.gold, lean: true },
 ]
+/**
+ * (item 1112, the owner's 「玄關的簽名刊版調整一下」) How far along the wall from its end at the door the signed pieces reach, in their own
+ * units (their ledge, the photographs, the boards and the column by the door; the cork board apart, under the shrine's shelf, whose stretch is
+ * clear already): no picture's hung over that stretch (DiningRoom). Item 1096 drew the shrine's shelf ROOM_K the size and the stretch kept
+ * clear round it narrower; a place by it came free, and the wave print hung over the photographs and the boards on the ledge
+ */
+export const SIGNS_REACH = Math.max(WALL_LEDGE.back1, ...WALL_PIECES.filter((p) => !p.wall).map((p) => p.back + p.rect[2] / 2000))
 /** the notes pinned on the cork board (item 402: each a piece of its own): about the board's middle (along it, + toward the door; up) (its
  * size its picture's place's, WALL_SIGNS.notes), its slant (radians, as the picture turns: + clockwise to the eye), its pins about its middle (along, up, which colour), the
  * yellow one's corner curling up off the board; `layer` how many papers' thickness over the cork (one lying a little over another).
