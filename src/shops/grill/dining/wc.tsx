@@ -1312,8 +1312,9 @@ export function ToiletPanel({ who }: { who: 'm' | 'f' }) {
       <group ref={g} onClick={(ev) => { ev.stopPropagation(); if (getEdit().on) return; doorClick(who, Math.max(0, 1 - ev.distance / 8)) }}
         {...tipOver('廁所門', '點一下開關（有人時會敲門）')}>
         <group position={[-0.03, H / 2, 0]}>
-          {/* (item 1096: the panel as made for a door 1.85 high, ROOM_K that up, as wide) */}
-          <primitive object={panel} position-y={-H / 2} scale-y={ROOM_K} />
+          {/* (item 1096: ROOM_K as high with the room, as wide; made so in blender/wcdoor.py since item 1131: drawn squashed to it, its
+              round pull was an oval) */}
+          <primitive object={panel} position-y={-H / 2} />
           {/* the lock's little window on its brass plate, over the pull: 使用中 in red while someone's in, 空き in blue */}
           <LockWindow who={who} />
         </group>
@@ -1401,8 +1402,9 @@ export function ToiletDoor({ who, wing }: { who: 'm' | 'f'
   return (
     <group>
       {/* the frame round the opening: dark cedar posts, the head over them and the sill (blender/wcdoor.py) */}
-      {/* (item 1096: as made for a door 1.85 high, ROOM_K that up, as wide: the way through as wide for the people) */}
-      <group scale-y={ROOM_K}><primitive object={frame} /></group>
+      {/* (item 1096: ROOM_K as high with the room, as wide: the way through as wide for the people; made so in blender/wcdoor.py since
+          item 1131, not squashed here) */}
+      <primitive object={frame} />
       {/* (the sliding panel: ToiletPanel, not merged) and the little room behind it */}
       <WcRoom w={W} h={H} who={who} wing={wing} />
       {/* the noren, hung from its rod in front of the head: the rod on two little brackets off the head's face, just above the panel's

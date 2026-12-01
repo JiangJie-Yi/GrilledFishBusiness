@@ -4,7 +4,7 @@
   rail, a rail across at the waist), below it a board of figured cedar (板目, its grain in arches across it) and above a lattice of fine
   kumiko (four upright and four rows across, item 1113) over washi; on the board near the free edge a small brass plate for the lock's little
   window (the game lays 使用中 / 空き on it) and under it a sunk oval pull (引手), black lacquer in a brass rim. Its origin the middle of its
-  foot, in the middle of its thickness; its face toward -x (the room), z across it, y up: 0.80 wide and 1.83 tall.
+  foot, in the middle of its thickness; its face toward -x (the room), z across it, y up: 0.80 wide and 1.83 x K tall.
 - "WcDoorFrame": the doorway round it, dark cedar: two posts, the head over them and the sill, in the doorway's frame (its middle at z = 0,
   the wall's face at x = 0, the room toward -x).
 
@@ -28,8 +28,12 @@ PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(_
 PREVIEW = argv[1] if len(argv) > 1 else None
 bpy.ops.wm.read_factory_settings(use_empty=True)
 # (the doorway's opening as the game has it: WC_W 0.82 by WC_H 1.85; one repeat of the wood's picture over 0.4 of the wood)
-OW, OH = 0.82, 1.85
-DW, DH = 0.80, 1.83
+# (item 1131, after item 1136's ellipse: built at the height it stands at in the game, K (bar.ts ROOM_K) of the 1.85 it was made for; drawn
+# squashed to it (scale-y ROOM_K in wc.tsx and staffDoor.tsx) its round pull was an oval again, 0.75 as tall as wide (the owner's: round).
+# What has a height of its own kept as it was seen (K of it); the pull round)
+K = 0.75
+OW, OH = 0.82, 1.85 * K
+DW, DH = 0.80, 1.83 * K
 TILE = 0.4
 
 
@@ -89,12 +93,12 @@ M = {"cedar": pbr("WcDoorCedar", (1, 1, 1), tex=image("wcdoorcedar", wood((0.5, 
      "lacquer": pbr("WcDoorLacquer", lin("#141010"), rough=0.3)}
 
 
-def beam(name, x, y, z, mat, parts, fit=False):
+def beam(name, x, y, z, mat, parts, fit=False, along=None):
     """a box from x[0]..x[1], y[0]..y[1], z[0]..z[1] (the game's frame), its UVs on each face from the face's own two axes, the box's
-    longest axis along v, so the grain runs along the member"""
+    longest axis along v, so the grain runs along the member (`along`: that axis given, 0 x, 1 y, 2 z)"""
     lo, hi = (x[0], y[0], z[0]), (x[1], y[1], z[1])
     size = [hi[i] - lo[i] for i in range(3)]
-    long_ax = max(range(3), key=lambda i: size[i])
+    long_ax = along if along is not None else max(range(3), key=lambda i: size[i])
     bm = bmesh.new()
     uvl = bm.loops.layers.uv.new()
     corners = {}
@@ -159,7 +163,7 @@ pp = []
 T = 0.014                        # (half its thickness)
 SW = 0.045                       # (each stile's width)
 z0, z1 = -DW / 2, DW / 2
-y_foot, y_waist0, y_waist1, y_head = 0.075, 1.0, 1.04, DH - 0.05
+y_foot, y_waist0, y_waist1, y_head = 0.075 * K, 1.0 * K, 1.04 * K, DH - 0.05 * K
 # (the frame: the stiles the whole height, the rails between them)
 for sd in (-1, 1):
     beam(f"WcStile{sd}", (-T, T), (0, DH), (sd * (DW / 2 - SW) if sd > 0 else z0, z1 if sd > 0 else z0 + SW), M["cedar"], pp)
@@ -167,7 +171,8 @@ beam("WcRailFoot", (-T, T), (0, y_foot), (z0 + SW, z1 - SW), M["cedar"], pp)
 beam("WcRailWaist", (-T, T), (y_waist0, y_waist1), (z0 + SW, z1 - SW), M["cedar"], pp)
 beam("WcRailHead", (-T, T), (y_head, DH), (z0 + SW, z1 - SW), M["cedar"], pp)
 # (the board below: set back a little in the frame, its flame figure running up it)
-beam("WcBoard", (-0.006, 0.006), (y_foot, y_waist0), (z0 + SW - 0.004, z1 - SW + 0.004), M["board"], pp, fit=True)
+# (its figure up the board as it was made (item 1131: built K as high, the board's now wider than tall, and the longest side's grain ran across))
+beam("WcBoard", (-0.006, 0.006), (y_foot, y_waist0), (z0 + SW - 0.004, z1 - SW + 0.004), M["board"], pp, fit=True, along=1)
 # (the paper above, in the middle of the frame's thickness; the kumiko over it, close-set rows across and three uprights)
 bpy.ops.mesh.primitive_plane_add(size=1)
 paper = bpy.context.view_layer.objects.active
@@ -196,8 +201,8 @@ for k in range(1, NR):
     beam(f"WcKumikoH{k}", (-kd / 2 - 0.002, kd / 2 - 0.002), (y - kw / 2, y + kw / 2), (z0 + SW, z1 - SW), M["cedar"], pp)
 # (the lock's little brass plate near the free edge, its window the game's, and the pull under it: a black oval sunk in a brass rim)
 LZ = DW / 2 - 0.08
-lock = beam("WcLockPlate", (-0.0095, -0.006), (0.915, 0.975), (LZ - 0.048, LZ + 0.048), M["brass"], pp)
-bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.03, depth=0.004, location=P(-0.0075, 0.8, LZ))
+lock = beam("WcLockPlate", (-0.0095, -0.006), (0.915 * K, 0.975 * K), (LZ - 0.048, LZ + 0.048), M["brass"], pp)
+bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.03, depth=0.004, location=P(-0.0075, 0.8 * K, LZ))
 rim = bpy.context.view_layer.objects.active
 rim.rotation_euler = (0, math.pi / 2, 0)
 # (round, the owner's: it was an oval half again as tall as wide)
@@ -208,7 +213,7 @@ rim.data.materials.append(M["brass"])
 pp.append(rim)
 # (the black well 2 mm proud of the brass rim's face (they were 0.65 mm apart: from a distance they fought for the same depth, flickering at
 # the door's edge, the owner's))
-bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.024, depth=0.004, location=P(-0.0095, 0.8, LZ))
+bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.024, depth=0.004, location=P(-0.0095, 0.8 * K, LZ))
 well = bpy.context.view_layer.objects.active
 well.rotation_euler = (0, math.pi / 2, 0)
 well.scale = (1, 1, 1)
@@ -230,9 +235,9 @@ for o in pp:
 fp = []
 for sd in (-1, 1):
     zc = sd * (OW / 2 + 0.03)
-    beam(f"WcPost{sd}", (-0.06, 0.0), (0.0, OH + 0.06), (zc - 0.03, zc + 0.03), M["frame"], fp)
-beam("WcHead", (-0.07, 0.0), (OH, OH + 0.07), (-(OW / 2 + 0.06), OW / 2 + 0.06), M["frame"], fp)
-beam("WcSill", (-0.055, 0.0), (0.0, 0.025), (-(OW / 2 + 0.06), OW / 2 + 0.06), M["frame"], fp)
+    beam(f"WcPost{sd}", (-0.06, 0.0), (0.0, OH + 0.06 * K), (zc - 0.03, zc + 0.03), M["frame"], fp)
+beam("WcHead", (-0.07, 0.0), (OH, OH + 0.07 * K), (-(OW / 2 + 0.06), OW / 2 + 0.06), M["frame"], fp)
+beam("WcSill", (-0.055, 0.0), (0.0, 0.025 * K), (-(OW / 2 + 0.06), OW / 2 + 0.06), M["frame"], fp)
 frame_root = bpy.data.objects.new("WcDoorFrame", None)
 bpy.context.collection.objects.link(frame_root)
 for o in fp:
