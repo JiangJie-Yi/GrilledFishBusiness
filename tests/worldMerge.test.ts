@@ -57,6 +57,21 @@ describe('the room merge', () => {
     expect(m.visible).toBe(true)
     expect(pos()).toEqual([2, 0, 0, 3, 0, 0, 2, 1, 0])
   })
+  it('puts one moved along back where it stands (item 767): its stretch written from there, the merge\'s bounds grown to take it in', () => {
+    const { m, pos } = merged()
+    const merge = mergeState(m)!.span.mesh
+    merge.geometry.computeBoundingSphere()
+    takeOut(m, 'moved')
+    // (a stool pulled out to be sat on: along the floor, turned and sized as it was)
+    m.position.set(5, 0, 0)
+    m.updateMatrixWorld(true)
+    putBack(m, true)
+    expect(mergeState(m)?.hidden).toBe(true)
+    expect(asDrawn(() => m.visible)).toBe(false)
+    expect(pos()).toEqual([5, 0, 0, 6, 0, 0, 5, 1, 0])
+    const s = merge.geometry.boundingSphere!
+    for (const p of [[5, 0, 0], [6, 0, 0], [5, 1, 0], [2, 0, 0]] as const) expect(s.containsPoint(new THREE.Vector3(...p)), `${p}`).toBe(true)
+  })
   it('makes one taken out again soon after it was put back wait twice as long before the next time', () => {
     const { m } = merged()
     expect(mergeState(m)?.wait).toBe(HOME_LOOKS)

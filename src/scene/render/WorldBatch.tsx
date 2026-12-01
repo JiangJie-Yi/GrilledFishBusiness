@@ -84,6 +84,13 @@ function inRoom(o: THREE.Object3D, scene: THREE.Object3D) {
 /** what the renderer draws (hidden, a parent hides it with it) */
 const drawable = (o: THREE.Object3D) => (o as THREE.Mesh).isMesh || (o as THREE.Sprite).isSprite || (o as THREE.Points).isPoints || (o as THREE.Line).isLine
 const sameAt = (a: THREE.Matrix4, b: THREE.Matrix4) => { for (let i = 0; i < 16; i++) if (Math.abs(a.elements[i] - b.elements[i]) > 1e-6) return false; return true }
+/** (item 767) turned and sized the same (a matrix's first three columns), wherever it is: moved along only, its normals in the merge (worked out
+ * as it was merged, never written again) still right for it */
+const sameTurn = (a: THREE.Matrix4, b: THREE.Matrix4) => {
+  const x = a.elements, y = b.elements
+  for (let c = 0; c < 12; c += 4) for (let i = c; i < c + 3; i++) if (Math.abs(x[i] - y[i]) > 1e-6) return false
+  return true
+}
 /** (item 804) whether a merged-away mesh is still where it was merged: its world matrix not worked out again since it was last found so (its
  * mark the same), or set against where it was merged (some 970 a frame, every frame: each one's matrix set against it, a fifth of the
  * room's merge's own time a frame) */
@@ -134,7 +141,9 @@ function flatInk(mat: THREE.Material) {
  * when it was last found where it was merged (scene/render/hiddenMatrices' worldMark): the same, it hasn't been worked out again since, and
  * its matrix needn't be set against where it was merged) */
 type Watch = { m: THREE.Mesh; at: THREE.Matrix4; mat: THREE.Material; colour: number; glow: number; geo: THREE.BufferGeometry; ver: number; layers: number
-  st: MergeState | undefined; mark: number | null }
+  st: MergeState | undefined; mark: number | null
+  /** (item 767) where it stood at the last look while it was out of the merge (null: not looked at since it was taken out) */
+  last: THREE.Matrix4 | null }
 const hexOf = (m: THREE.Material, k: 'color' | 'emissive') => ((m as THREE.MeshToonMaterial)[k] as THREE.Color | undefined)?.getHex() ?? -1
 
 /**
@@ -185,32 +194,45 @@ export const WorldBatch = memo(function WorldBatch() {
    * in, a bottle back on its shelf), so through as many looks running as it must wait (worldMerge's `wait`: 3 at first, more for one that
    * comes and goes): drawn by its stretch of the merge again (worldMerge's putBack), as it was before it moved. Taken out for good, all that
    * came and went in an evening was drawn by itself from its first move on (busy, some 110 meshes, the stools, the doors and drawers, the
-   * fridges' bottles); only with all that's drawn under it drawn by the merge too, or going back with it (hidden, it hides what's under it)
+   * fridges' bottles); only with all that's drawn under it drawn by the merge too, or going back with it (hidden, it hides what's under it).
+   * (item 767) Or moved along only and kept still there since the last look, turned and sized as it was merged (a stool pulled out to be sat
+   * on, a door slid open): drawn by the merge where it stands (its positions written from there, its normals as they were, still right),
+   * where it is from then on its place in the merge; the stools sat on all through business were drawn by themselves, 13 to 27 draws a frame
+   * in a busy shop (tests/e2e/_slid767.mjs outside git)
    */
   const bringBack = (b: NonNullable<typeof built.current>) => {
-    const ready = new Set<THREE.Mesh>()
+    const ready = new Map<THREE.Mesh, Watch>()
     for (const w of b.watch) {
       const m = w.m, st = mergeState(m)
-      if (!st || st.hidden || st.lifted) continue
+      if (!st || st.hidden || st.lifted) { w.last = null; continue }
+      const here = sameAt(m.matrixWorld, w.at), still = w.last !== null && sameAt(m.matrixWorld, w.last)
+      if (w.last) w.last.copy(m.matrixWorld)
+      else w.last = m.matrixWorld.clone()
       const back = m.visible && m.material === w.mat && m.geometry === w.geo && (m.geometry.attributes.position as THREE.BufferAttribute).version === w.ver
         && m.layers.mask === w.layers && w.mat.visible !== false && hexOf(w.mat, 'color') === w.colour && hexOf(w.mat, 'emissive') === w.glow
-        && sameAt(m.matrixWorld, w.at) && inRoom(m, scene)
+        && (here || (still && sameTurn(m.matrixWorld, w.at))) && inRoom(m, scene)
       if (!back) { homeLooks.current.delete(m); continue }
       const n = (homeLooks.current.get(m) ?? 0) + 1
       homeLooks.current.set(m, n)
-      if (n >= (st.wait || HOME_LOOKS)) ready.add(m)
+      if (n >= (st.wait || HOME_LOOKS)) ready.set(m, w)
     }
     if (!ready.size) return
     for (let pass = 0; pass < 4; pass++) {
       let held = 0
-      for (const m of ready) {
+      for (const m of ready.keys()) {
         let ok = true
         m.traverse((d) => { if (ok && d !== m && drawable(d) && !ready.has(d as THREE.Mesh) && !mergeState(d)?.hidden) ok = false })
         if (!ok) { ready.delete(m); held++ }
       }
       if (!held) break
     }
-    for (const m of ready) { putBack(m); homeLooks.current.delete(m) }
+    for (const [m, w] of ready) {
+      // (moved along: put back where it stands, and that its place from now on)
+      const moved = !sameAt(m.matrixWorld, w.at)
+      putBack(m, moved)
+      if (moved) w.at.copy(m.matrixWorld)
+      homeLooks.current.delete(m)
+    }
   }
   /** `list` merged, a mesh for each look they share; `more`: added to what's merged (what's come in and kept still since), not made anew */
   const build = (list: THREE.Mesh[], more = false) => {
@@ -311,7 +333,7 @@ export const WorldBatch = memo(function WorldBatch() {
         const span: WorldSpan = { mesh, from, n, src: m, toRoot, push: pushOf(m.material as THREE.Material) }
         from += n
         const mat = m.material as THREE.Material
-        watch.push({ m, at: m.matrixWorld.clone(), mat, colour: hexOf(mat, 'color'), glow: hexOf(mat, 'emissive'), geo: m.geometry, ver: (m.geometry.attributes.position as THREE.BufferAttribute).version, layers: m.layers.mask, st: undefined, mark: worldMark(m) })
+        watch.push({ m, at: m.matrixWorld.clone(), mat, colour: hexOf(mat, 'color'), glow: hexOf(mat, 'emissive'), geo: m.geometry, ver: (m.geometry.attributes.position as THREE.BufferAttribute).version, layers: m.layers.mask, st: undefined, mark: worldMark(m), last: null })
         mergeAway(m, span)
       })
     }

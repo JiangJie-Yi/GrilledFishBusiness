@@ -130,6 +130,20 @@ function bakeInto(s: WorldSpan, arr: Float32Array) {
     arr[o + 2] = V.z
   }
 }
+const S = new THREE.Sphere()
+/** (item 767) the merge's bounds (its sphere, what the renderer culls it by) grown to take in a piece where it stands now, moved along since it
+ * was merged; not worked out yet, they will be from its positions as they are then */
+function growTo(s: WorldSpan) {
+  const b = s.mesh.geometry.boundingSphere, g = s.src.geometry
+  if (!b) return
+  if (!g.boundingSphere) g.computeBoundingSphere()
+  M.copy(s.src.matrixWorld)
+  if (s.toRoot) M.premultiply(s.toRoot)
+  S.copy(g.boundingSphere!)
+  // (an ink hull's pushed out along its normals, in its own units)
+  S.radius += s.push
+  b.union(S.applyMatrix4(M))
+}
 /** its stretch of the room's mesh drawn in to one point, its first (covering nothing, casting nothing), or put back */
 function collapse(s: WorldSpan, on: boolean) {
   const pos = s.mesh.geometry.attributes.position as THREE.BufferAttribute
@@ -202,11 +216,13 @@ const WAIT_MAX = 50
 /**
  * (item 804) one taken out drawn by the merge again: its stretch written back from where it is and it hidden, as it was merged. Only for one
  * back where and as it was merged (WorldBatch's bringBack: the same place, material, shape, colour and glow, shown, and all under it merged,
- * through as many looks as it must wait)
+ * through as many looks as it must wait), or (item 767, `moved`) moved along only, turned and sized as it was merged: the merge's bounds
+ * grown to take it in where it stands
  */
-export function putBack(m: THREE.Mesh) {
+export function putBack(m: THREE.Mesh, moved = false) {
   const st = STATE.get(m)
   if (!st || st.hidden || !m.visible) return
+  if (moved) growTo(st.span)
   collapse(st.span, false)
   st.hidden = true
   st.lifted = false
