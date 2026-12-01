@@ -20,13 +20,18 @@ import { unroot } from './worldMerge'
 import { stir } from './hiddenMatrices'
 import { castersIn, castersOnly } from './shadowCasters'
 
+// (item 767: the stand-ins' picture placing (offset, repeat, turn) never changes, its matrix kept as made, the one that changes nothing: three
+// otherwise works each picture's matrix out again (sines and cosines) every time a material's uniforms are sent, for the white four or five
+// times a material, some 660 a frame)
 const white = (() => {
   const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)
+  t.matrixAutoUpdate = false
   t.needsUpdate = true
   return t
 })()
 const flatNormal = (() => {
   const t = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1)
+  t.matrixAutoUpdate = false
   t.needsUpdate = true
   return t
 })()
