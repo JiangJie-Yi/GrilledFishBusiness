@@ -348,6 +348,9 @@ PIECES_EN['草蓆'] = 'Rush mat'
 // (item 1114: the cart's bins the owner's wheelie bins)
 PIECES_JA['分類回收桶'] = '分別リサイクルごみ箱'
 PIECES_EN['分類回收桶'] = 'Recycling bins'
+// (item 1162: the dumpster at the corner, the owner's, drawn again as ours)
+PIECES_JA['大型垃圾箱'] = '業務用ゴミコンテナ'
+PIECES_EN['大型垃圾箱'] = 'Dumpster'
 export const NAMED_PIECES: Record<string, string> = { 'skewer-tray': '回收燒烤串木桶', 'skewer-holder': '燒烤串木桶' }
 PIECES_JA['回收燒烤串木桶'] = '使用済み焼き串の木桶'
 PIECES_JA['燒烤串木桶'] = '焼き串の木桶'

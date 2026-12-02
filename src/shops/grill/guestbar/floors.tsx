@@ -16,6 +16,7 @@ import { seigaiha } from '@/scene/props/edoPatterns'
 import { EARTH_Y, GRAVEL_Y, GROUND_WET, ShopGround } from './ground'
 import { GUTTER, GUTTER_CLEAR, ShopGutter } from './drain'
 import { RECYCLE_CART, RecycleCart } from './recycleCart'
+import { DUMPSTER, Dumpster } from './dumpster'
 import { plinthWall, type WallAtlas, type WallPiece } from './castleWall'
 
 /**
@@ -720,11 +721,16 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
   // (the recycling cart (item 853, the owner's 「這邊增加子母回收車」, a red box on the front gravel's end at the building's corner under the
   // sake; its three bins wheelie bins since item 1114, our own since item 1125): on the gravel there, its end 6 cm in from the gravel's end (ShopGround's
   // apron: the building's front corner less the plinth's reach), its back (the wheels') 2 cm off the plinth's foot, its fronts out to the street)
-  const cartAt = useMemo((): [number, number, number] => {
+  // (item 1162, the owner's: the dumpster in the bins' place at the corner (its end 6 cm in from the gravel's end, its back 2 cm off the
+  // plinth's foot, as theirs were), the bins beside it toward the door, 8 cm on)
+  const { cartAt, dumpAt } = useMemo(() => {
     const atFront = footprint.filter((r) => Math.abs(r[3] - a1) < 0.05)
     const corner = Math.min(...(atFront.length ? atFront : footprint).map((r) => r[0])) - PLINTH_OUT
-    const { x, z, scale } = RECYCLE_CART
-    return [corner + 0.06 - x[0] * scale, GRAVEL_Y, a1 + PLINTH_OUT + 0.02 - z[0] * scale]
+    const d = DUMPSTER, k = RECYCLE_CART
+    const dumpAt: [number, number, number] = [corner + 0.06 - d.x[0] * d.scale, GRAVEL_Y, a1 + PLINTH_OUT + 0.02 - d.z[0] * d.scale]
+    const next = corner + 0.06 + (d.x[1] - d.x[0]) * d.scale + 0.08
+    const cartAt: [number, number, number] = [next - k.x[0] * k.scale, GRAVEL_Y, a1 + PLINTH_OUT + 0.02 - k.z[0] * k.scale]
+    return { cartAt, dumpAt }
   }, [footprint, a1])
   // (the kitchen's cut out of the boards: it lies lower, KitchenPit)
   const piece = (al: [number, number], ly: [number, number], k: string) => minus(al, ly, kitchen).map(([a, l], i) => (
@@ -771,6 +777,10 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
       {/* (the recycling bins on the gravel at the corner under the sake: item 853's cart, wheelie bins for it since item 1114 (ours since 1125)) */}
       <Movable id="recyclecart" label="分類回收桶" ground={GRAVEL_Y} baseScale={RECYCLE_CART.scale}>
         <group position={cartAt}><RecycleCart /></group>
+      </Movable>
+      {/* (item 1162: the dumpster at the corner, in the bins' old place) */}
+      <Movable id="dumpster" label="大型垃圾箱" ground={GRAVEL_Y} baseScale={DUMPSTER.scale}>
+        <group position={dumpAt}><Dumpster /></group>
       </Movable>
       {/* the genkan: its stones laid crazy-paving in pebble-wash, the shoe-off stone at the step, the threshold, the polished keyaki step
           (item 185: one flat picture of stones and two thin boards before) */}
