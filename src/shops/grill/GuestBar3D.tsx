@@ -1971,6 +1971,52 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     if (mine) mine.behind = whom
     return most
   }
+  /** (item 1133, its fifth batch) the cooks stood at their work in the kitchen this frame (the bar's frame; the first `standingN`), where
+   * each of the kitchen's people was the frame before, and each server's step aside past them as it is now */
+  const standingCooks = useRef<{ x: number; z: number }[]>([])
+  const standingN = useRef(0)
+  const cookWas = useRef(new WeakMap<THREE.Object3D, { x: number; z: number }>())
+  const pastOff = useRef(new Map<number, { x: number; z: number }>())
+  /** whether one can be at (x, z) (the bar's frame) in the kitchen clear of what stands on its floor (kitchenBlocks: each grown by the room
+   * one walking by it needs), and whether it's in the kitchen at all */
+  const inKitchenArea = (v: THREE.Vector3) => {
+    const [a, l] = flat(v)
+    return a >= kitchen.along[0] && a <= kitchen.along[1] && l >= kitchen.lay[0] && l <= kitchen.lay[1]
+  }
+  const roomAt = (x: number, z: number) => {
+    const [a, l] = flat(PAST_W.set(x, 0, z))
+    if (a < kitchen.along[0] || a > kitchen.along[1] || l < kitchen.lay[0] || l > kitchen.lay[1]) return false
+    for (const r of kitchenBlocks()) if (a > r.x0 && a < r.x1 && l > r.z0 && l < r.z1) return false
+    return true
+  }
+  /** (item 1133, its fifth batch) server `wi`'s step aside at `p` going `dir`, `d` along a way `len` long: away from the cooks stood at their
+   * work by their way, as far as there's room for it, eased; nothing (and let go of) once they're there */
+  const pastStep = (p: THREE.Vector3, dir: THREE.Vector3, d: number, len: number, wi: number, step: number) => {
+    let off = pastOff.current.get(wi)
+    if (!off) { off = { x: 0, z: 0 }; pastOff.current.set(wi, off) }
+    if (d >= len) { off.x = 0; off.z = 0; return PAST_NONE }
+    let wx = 0, wz = 0, want = 0
+    const fade = Math.min(1, Math.max(0, (len - d - 0.05) / PAST_END))
+    if (STAFF_PAST.on && fade > 0 && roomAt(p.x, p.z)) {
+      const nx = dir.z, nz = -dir.x, sc = standingCooks.current
+      for (let i = 0; i < standingN.current; i++) {
+        const rx = sc[i].x - p.x, rz = sc[i].z - p.z
+        const along = rx * dir.x + rz * dir.z, across = rx * nx + rz * nz
+        if (along < -PAST_BACK || along > PAST_R || Math.abs(across) >= PAST_R) continue
+        const need = (PAST_R - Math.abs(across)) * fade
+        // (away from them; dead on their way, to whichever side has the room)
+        let sg = across > 0.02 ? -1 : across < -0.02 ? 1 : 0
+        if (sg === 0) sg = roomAt(p.x + nx * need, p.z + nz * need) ? 1 : -1
+        let k = need
+        while (k > 0.02 && !roomAt(p.x + nx * sg * k, p.z + nz * sg * k)) k *= 0.5
+        if (k <= 0.02 || k <= want) continue
+        want = k; wx = nx * sg * k; wz = nz * sg * k
+      }
+    }
+    const most = PAST_V * step, tx = wx - off.x, tz = wz - off.z, t = Math.hypot(tx, tz), f = t > most ? most / t : 1
+    off.x += tx * f; off.z += tz * f
+    return off
+  }
   const serverHold = (p: THREE.Vector3, dir: THREE.Vector3, wi: number, adv: number) => {
     const b = bossMover.current ?? (bossMover.current = scene.getObjectByName('BossFollow') ?? null)
     if (!SERVER_HOLD.on || !b?.parent || !b.visible || !frame.current) return 0
@@ -5656,6 +5702,23 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       }
       waiters.current.forEach((w, wi) => note(wi, w.pos, !!waiterObjs.current[wi]?.visible))
       note(PLATER_KEY, platerRun.current.pos, !!platerObj.current?.visible)
+      // (item 1133, its fifth batch: and the cooks stood at their work: the kitchen's people less the servers, in the kitchen, still since
+      // the frame before)
+      const fb = frame.current, sc = standingCooks.current
+      let n = 0
+      if (fb && STAFF_PAST.on) for (const o of KITCHEN_FOLK) {
+        if (!o.visible || !o.parent || waiterObjs.current.includes(o as THREE.Group)) continue
+        fb.worldToLocal(o.getWorldPosition(PAST_AT))
+        const was = cookWas.current.get(o)
+        if (!was) { cookWas.current.set(o, { x: PAST_AT.x, z: PAST_AT.z }); continue }
+        const still = step > 0 && Math.hypot(PAST_AT.x - was.x, PAST_AT.z - was.z) < STAND_V * step
+        was.x = PAST_AT.x; was.z = PAST_AT.z
+        if (!still || !inKitchenArea(PAST_AT)) continue
+        const e = sc[n] ?? (sc[n] = { x: 0, z: 0 })
+        e.x = PAST_AT.x; e.z = PAST_AT.z
+        n++
+      }
+      standingN.current = n
     }
     waiters.current.forEach((w, wi) => {
       const home = homeOf(wi)
@@ -5769,6 +5832,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (g) g.waitedAt = performance.now()
           w.t = Math.max(0, w.t - adv); d = rampedAlong(w.t, w.len); ({ p, dir } = alongPath(w.path, d))
         } else if (d <= w.len - STAFF_R) w.queued = 0
+        // (item 1133, its fifth batch: by a cook stood at their work, a step aside from them)
+        const po = pastStep(p, dir, d, w.len, wi, step)
+        p.x += po.x; p.z += po.z
         w.pos.copy(p)
         if (dir.x || dir.z) w.yaw = Math.atan2(dir.x, dir.z)
         if (d >= w.len) { w.t = 0; then() }
@@ -8196,6 +8262,15 @@ const FOLLOW_AHEAD = 0.62, FOLLOW_STOP = 0.36, FOLLOW_SIDE = 0.26, FOLLOW_SAME =
 const IN_LINE_MS = 250
 const STAFF_FOLLOW = { on: true }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __staffFollow: STAFF_FOLLOW })
+/** (item 1133, its fifth batch) a server walking by one of the cooks stood at their work in the kitchen (moving under STAND_V a second):
+ * within PAST_R across their way, from PAST_BACK behind to PAST_R ahead along it, they step aside away from them as far as what stands on
+ * the kitchen's floor lets them (kitchenBlocks), eased at PAST_V a second; back onto their way within PAST_END of where it ends (where
+ * they're going may be at the cook's elbow: the rice cooker by the stove). They walked through the third cook at the stove, the second at
+ * his board (2.4 to 3.4% of a busy evening's frames, tests/e2e/_whostands1133). Dev `__staffPast.on = false`: as before */
+const PAST_R = 0.34, PAST_BACK = 0.2, PAST_V = 1.6, PAST_END = 0.4, STAND_V = 0.1
+const STAFF_PAST = { on: true }
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __staffPast: STAFF_PAST })
+const PAST_AT = new THREE.Vector3(), PAST_W = new THREE.Vector3(), PAST_NONE = { x: 0, z: 0 }
 /** (item 1133) how long a customer looks round at the server bringing their food (ms) */
 const LOOK_UP_MS = 1800
 /** (item 1134) how far from the till's place a takeaway's gone before it's free for the next (a body's width and a little) */
