@@ -9,7 +9,7 @@ import { homeCopy, StaticBatch, type BatchParts } from '@/scene/render/StaticBat
 import { inkModel } from '@/scene/render/inkHull'
 import { signTexture } from '@/scene/props/signFont'
 import { paintShikigami, SHIKI_SIZE } from '@/shops/grill/decor/shikigami'
-import { DRAWER_HELD, setTissues, tissuesAt } from '@/shops/grill/bar'
+import { DRAWER_HELD, setTissues, tissuesAt, SHIKI } from '@/shops/grill/bar'
 import { BOX_SHEETS } from '@/game/stock/tissues'
 import { getEdit, positionOf, useEditSel, type V3 } from '@/shops/grill/edit'
 import { setTip } from '@/scene/interact/hoverTip'
@@ -42,6 +42,121 @@ if (typeof document !== 'undefined') whenDrawn(() => void document.fonts?.load('
   paintShikigami(c.getContext('2d')!)
   SHIKI_TEX!.needsUpdate = true
 }).catch(() => {}))
+/** the places in the bar's order (each counter's in turn): where each one's paper lies (its counter's frame turned into the bar's), its
+ * customer's side -z in the counter's frame (the chopsticks lie toward them, the plate beyond) */
+const SHIKI_HOMES = (() => {
+  const out: THREE.Matrix4[] = []
+  for (const c of GRILL_COUNTERS) {
+    const yaw = Math.atan2(-c.along.z, c.along.x)
+    for (let n = 0; n < c.seats; n++) {
+      out.push(new THREE.Matrix4().makeTranslation(c.at.x, c.at.y, c.at.z).multiply(new THREE.Matrix4().makeRotationY(yaw))
+        .multiply(new THREE.Matrix4().makeTranslation(seatAlong(c, n) - 0.0125, BAR_TOP + 0.0005, SHIKI_Z)))
+    }
+  }
+  return out
+})()
+/** (item 1157) a paper eaten over: drops of soy about where the soy dish and the plate were, a grease spot the fish left, a few charred crumbs
+ * (painted once, transparent but for them, over the paper's print: the same size and way round as it) */
+function paintStains(g: CanvasRenderingContext2D) {
+  const W = g.canvas.width, H = g.canvas.height
+  let seed = 1157
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
+  g.clearRect(0, 0, W, H)
+  // (a grease spot, soft edged, where the plate stood)
+  const gx = W * 0.47, gy = H * 0.45
+  const grad = g.createRadialGradient(gx, gy, 2, gx, gy, W * 0.09)
+  grad.addColorStop(0, 'rgba(196, 150, 70, 0.32)')
+  grad.addColorStop(0.7, 'rgba(196, 150, 70, 0.18)')
+  grad.addColorStop(1, 'rgba(196, 150, 70, 0)')
+  g.fillStyle = grad
+  g.beginPath(); g.ellipse(gx, gy, W * 0.09, H * 0.12, 0.3, 0, Math.PI * 2); g.fill()
+  // (drops of soy, each with a fainter ring and a speck or two beside it, either side of the plate)
+  for (let k = 0; k < 9; k++) {
+    const x = W * (0.18 + rnd() * 0.64), y = H * (0.25 + rnd() * 0.5), r = 2.5 + rnd() * 5
+    g.fillStyle = `rgba(92, 44, 18, ${0.45 + rnd() * 0.25})`
+    g.beginPath(); g.ellipse(x, y, r * (1 + rnd() * 0.5), r, rnd() * 3, 0, Math.PI * 2); g.fill()
+    g.fillStyle = 'rgba(92, 44, 18, 0.18)'
+    g.beginPath(); g.ellipse(x, y, r * 1.9, r * 1.6, rnd() * 3, 0, Math.PI * 2); g.fill()
+    for (let j = 0; j < 2; j++) {
+      g.fillStyle = 'rgba(92, 44, 18, 0.5)'
+      g.beginPath(); g.arc(x + (rnd() - 0.5) * r * 6, y + (rnd() - 0.5) * r * 6, 0.8 + rnd() * 1.6, 0, Math.PI * 2); g.fill()
+    }
+  }
+  // (a few charred crumbs)
+  for (let k = 0; k < 14; k++) {
+    g.fillStyle = `rgba(40, 26, 18, ${0.5 + rnd() * 0.3})`
+    g.beginPath(); g.arc(W * (0.25 + rnd() * 0.5), H * (0.3 + rnd() * 0.45), 0.8 + rnd() * 1.4, 0, Math.PI * 2); g.fill()
+  }
+}
+const STAIN_TEX = signTexture(SHIKI_SIZE[0] / 2, SHIKI_SIZE[1] / 2, paintStains)
+// (over the paper a hair, a draw of its own: transparent, writing no depth)
+const STAIN_MAT = new THREE.MeshToonMaterial({ map: STAIN_TEX, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
+const NONE = new THREE.Matrix4().makeScale(0, 0, 0)
+const easeOut = (k: number) => 1 - (1 - k) * (1 - k)
+/**
+ * (item 1157, the owner's 「白色的紙客人走後就換一張新的」) the places' papers, one instanced draw (out of the tableware's one copy: each place's
+ * changed by itself), and over each its stains once its plate's been eaten clean (bar's SHIKI.used). As a place's plate is taken up
+ * (SHIKI.swap's off) its paper goes up with it: lifted, drawn toward the one clearing on the customer's side, folded smaller, gone; the bar's
+ * bare as it's wiped; as the wipe's last stroke ends (lay, with the clean chopsticks) a new one comes down onto the place from a little over
+ * it, a touch bigger, settling. A change not heard of for two seconds (a clearing broken off) is laid new at once.
+ */
+function ShikiPapers() {
+  const papers = useRef<THREE.InstancedMesh>(null)
+  const stains = useRef<THREE.InstancedMesh>(null)
+  const n = SHIKI_HOMES.length
+  const at = useMemo(() => ({ m: new THREE.Matrix4(), t: new THREE.Matrix4(), s: new THREE.Matrix4(), key: '' }), [])
+  useFrame(() => {
+    const P = papers.current, S = stains.current
+    if (!P || !S) return
+    const now = performance.now()
+    let key = ''
+    for (let i = 0; i < n; i++) {
+      const sw = SHIKI.swap.get(i)
+      if (sw && now - sw.at > 2000) { SHIKI.swap.delete(i); SHIKI.used.delete(i) }
+      const w = SHIKI.swap.get(i)
+      key += `${SHIKI.used.has(i) ? 1 : 0}${w ? `${w.off.toFixed(2)},${w.lay.toFixed(2)}` : ''};`
+    }
+    if (key === at.key) return
+    at.key = key
+    for (let i = 0; i < n; i++) {
+      const w = SHIKI.swap.get(i), used = SHIKI.used.has(i)
+      let paper: THREE.Matrix4 = SHIKI_HOMES[i], stain: THREE.Matrix4 | null = used ? SHIKI_HOMES[i] : null
+      if (w && w.lay > 0) {
+        // (the new one coming down: from 4 cm over the place and 5 cm toward the customer, 4% bigger, settling)
+        const k = easeOut(w.lay)
+        at.t.makeTranslation(0, 0.04 * (1 - k), -0.05 * (1 - k))
+        at.s.makeScale(1 + 0.04 * (1 - k), 1, 1 + 0.04 * (1 - k))
+        paper = at.m.copy(SHIKI_HOMES[i]).multiply(at.t).multiply(at.s).clone()
+        stain = null
+      } else if (w && w.off > 0) {
+        // (the old one going up with the plate: lifted, drawn toward the customer's side, folded smaller, gone at its end)
+        const k = w.off
+        if (k >= 1) paper = NONE
+        else {
+          at.t.makeTranslation(0, 0.05 * Math.sin(k * Math.PI * 0.5), -0.14 * k)
+          at.s.makeScale(1 - 0.45 * k, 1, 1 - 0.3 * k)
+          paper = at.m.copy(SHIKI_HOMES[i]).multiply(at.t).multiply(at.s).clone()
+        }
+        stain = used && k < 1 ? paper : null
+      }
+      P.setMatrixAt(i, paper)
+      S.setMatrixAt(i, stain ? at.m.copy(stain).multiply(at.t.makeTranslation(0, 0.0003, 0)) : NONE)
+    }
+    P.instanceMatrix.needsUpdate = true
+    S.instanceMatrix.needsUpdate = true
+    // (bounds kept to all the places: none culled as one's lifted off)
+    P.computeBoundingSphere()
+    S.computeBoundingSphere()
+  })
+  return (
+    <>
+      <instancedMesh ref={papers} args={[SHIKI_GEO, SHIKI_MAT, n]} receiveShadow name="shiki-papers"
+        {...nameOver('敷紙', '和紙的餐墊，印著本店的木版畫｜每個座位一張，客人走後換新的')} />
+      <instancedMesh ref={stains} args={[SHIKI_GEO, STAIN_MAT, n]} receiveShadow name="shiki-stains" />
+    </>
+  )
+}
+
 /**
  * The bar's tableware, each piece its own (the owner's, 2026-11-10: they were part of the bar's one batch, nothing when pointed at and not
  * to be moved in edit mode): at each place its chopsticks on their rest (one piece: they go together) and its little soy dish; each two
@@ -88,6 +203,7 @@ export const BarTableware = memo(function BarTableware() {
   let k = 0, first = 0
   return (
     <group ref={root}>
+      <ShikiPapers />
       {GRILL_COUNTERS.map((c, ci) => {
         const yaw = Math.atan2(-c.along.z, c.along.x), gate = BAR_GATES[ci]
         const base = first
@@ -98,10 +214,7 @@ export const BarTableware = memo(function BarTableware() {
               const x = seatAlong(c, n), seat = base + n, no = seatLabel(seat)
               return (
                 <group key={n}>
-                  {/* (the place's printed paper (item 310), under its plate, its chopsticks and its soy dish: drawn with the rest of the tableware) */}
-                  <group ref={keep(k++)} name={`shiki-${seat}`} position={[x - 0.0125, BAR_TOP + 0.0005, SHIKI_Z]} {...nameOver('敷紙', '和紙的餐墊，印著本店的木版畫｜每個座位一張')}>
-                    <mesh geometry={SHIKI_GEO} material={SHIKI_MAT} receiveShadow />
-                  </group>
+                  {/* (the place's printed paper (item 310) is ShikiPapers' (item 1157): each place's its own, changed as its plate's cleared) */}
                   {/* (the chopstick rest: its own piece (the owner's, 2026-11-12: the chopsticks themselves a piece to be moved, said three times)) */}
                   <Movable id={`chopsticks${seat}`} label={`筷架（座位 ${no}）`}>
                     <group ref={keep(k++)} name={`chop-set-${seat}`} position={[x, BAR_TOP, PLACE.chop]} {...nameOver('筷架', '靛藍釉的筷架，黑漆塗箸擱在上面')}>

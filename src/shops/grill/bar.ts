@@ -1336,6 +1336,13 @@ export const CHOPS_OFF = keep(import.meta.hot, 'CHOPS_OFF', new Set<number>())
  * standing in the soaking pot, on the way to a place); GuestBar3D lays them out every frame, `n` of them, `ver` changed when they move */
 export const CHOPS_LOOSE = keep(import.meta.hot, 'CHOPS_LOOSE', { m: Array.from({ length: 96 }, () => new THREE.Matrix4()), n: 0, ver: 0 })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __ware: WARE, __seatLeft: SEAT_LEFT, __chopsOff: CHOPS_OFF, __chopsLoose: CHOPS_LOOSE })
+/**
+ * (item 1157, the owner's 「白色的紙客人走後就換一張新的」) each place's paper (敷紙): `used`, the places whose paper's been eaten over (spotted
+ * with soy and grease once their plate's empty); `swap`, a place's paper being changed as its plate's cleared: how far the old one's been
+ * taken up with the plate (`off`, 0..1) and the new one laid as the wipe ends (`lay`, 0..1), and when that was last said (performance.now():
+ * a clearing broken off leaves no place bare: the barTableware's ShikiPapers lays it new after a while)
+ */
+export const SHIKI = keep(import.meta.hot, 'SHIKI', { used: new Set<number>(), swap: new Map<number, { off: number; lay: number; at: number }>() })
 /** the bins by the sink (item 208, game/bins): how many used sticks are in the rubbish one (cleared off the customers' plates with them;
  * the owner's: thrown away there), how full each is and the bottles and cans in the recycling one; each lid asked open (a click) or
  * lifted till then (something thrown in, the stock keeper at it); and the bin whose bag is out just now (being carried off by the stock
