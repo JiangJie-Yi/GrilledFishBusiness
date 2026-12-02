@@ -1,0 +1,61 @@
+// (item 1140: out of App.tsx) the save's shape and keys, and the game kept from a lost 3D view
+import type { Rota } from '@/game/staff/shifts'
+import type { Notes } from '@/game/types'
+import type { Lot } from '@/game/stock/lots'
+import type { Entry } from '@/data/recipes'
+import type { Clock } from '@/game/world/clock'
+import type { Lang } from '@/data/i18n'
+import { CANDIDATES } from '@/game/staff/hiring'
+import { resumeFrom } from '@/game/system/resume'
+import { setClock } from '@/ui/kit/clockStore'
+import { drawerFrom } from '@/game/money/till'
+import { TILL_CASH } from '@/shops/grill/bar'
+
+export const SAVE_KEY = 'canteen-save'
+/** the game as it was the moment its 3D view was lost, kept for the page brought back (this tab only, read once) */
+export const RESUME_KEY = 'jgs-resume-1'
+export type Saved = { v: number; ledger: { revenue: number; food: number; fuel: number; wage: number; bought: number; setup?: number; offering?: number; till?: number; tillIn?: number; utility?: number; promo?: number
+    overtime?: number; night?: number; rent?: number; platform?: number; cardFee?: number; tossed?: number; refunds?: number; gift?: number }
+  /** the last of the game's days the rent's been paid for (game/costs' rentDue) */
+  rentPaid?: number
+  /** each pair of the staff's feeling for each other (game/affinity's pairKey); the business day the staff last had their meal (item 323) */
+  pairs?: Record<string, number>; mealDay?: number
+  stock: Record<string, number>; hired: Record<string, Record<string, Rota>>; notes: Notes; owner: string | null; opened: Record<string, boolean>
+  fresh?: Record<string, number>
+  /** each food's lots, as bought (game/lots) */
+  lots?: Record<string, Lot[]>
+  /** (kept across a lost 3D view only) the menus put out, the game's clock (the day and the time of day), the language, and the people who'd
+   * applied for the jobs (made at random each visit: the staff taken on are some of them) */
+  menuBy?: Record<string, Entry[]>; clock?: Clock; lang?: Lang; candidates?: typeof CANDIDATES; rolls?: { day: number; left: number }
+  /** (kept across a lost 3D view only) the till's drawer, as it was (an older one's coin rolls let go: item 204, there are none now) */
+  till?: { drawer: unknown; rolls?: unknown } }
+// Nothing is kept between visits: a reload starts everything over (the name, the money, the shops, the staff). The one exception is a page
+// brought back because its 3D view was lost (game/resume): it goes on from where it was, once.
+// (Any save left by an older version is cleared.)
+export const SAVED: Saved | null = (() => {
+  let back: Saved | null = null
+  try {
+    back = resumeFrom<Saved>(sessionStorage.getItem(RESUME_KEY), Date.now())
+    sessionStorage.removeItem(RESUME_KEY)
+  } catch {
+    // storage blocked
+  }
+  try {
+    for (const k of [SAVE_KEY, 'canteen-theme', 'canteen-lang', 'canteen-pos-guests', 'canteen-pos-ledger', 'canteen-pos-chat',
+      'canteen-pos-office', 'canteen-pos-notebook']) localStorage.removeItem(k)
+  } catch {
+    // storage blocked
+  }
+  // (a fresh game (not one brought back): the last game's days gone from the books)
+  // (and its reviews: a new shop starts with none, nought stars (the owner's, 2026-11-10: the last game's were still there))
+  if (!back) try { localStorage.removeItem('jgs-days-1'); localStorage.removeItem('jgs-reputation-1') } catch { /* (storage blocked) */ }
+  // (the same applicants as before, so the staff taken on are still among them)
+  if (back?.candidates) for (const [shop, ws] of Object.entries(back.candidates)) CANDIDATES[shop] = ws
+  // (and the clock as it was: the same day, the same time of day)
+  if (back?.clock && typeof back.clock.day === 'number' && typeof back.clock.minute === 'number') setClock(back.clock)
+  // (and the till's drawer and coin rolls as they were (item 195): they were back to the day's float, the money in them not taken out yet
+  // lost, and the float and the rolls there to be taken again)
+  const drawer = drawerFrom(back?.till?.drawer)
+  if (drawer) TILL_CASH.drawer = drawer
+  return back
+})()

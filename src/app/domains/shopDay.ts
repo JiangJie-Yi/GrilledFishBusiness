@@ -1,0 +1,201 @@
+// (item 1140: out of App.tsx) the shop's day: the omiki, closing, leaving, the next workday, the staff's sayings
+import { useState, useRef, useCallback, useEffect, useMemo } from 'react'
+import { useClock, getClock, setClock } from '@/ui/kit/clockStore'
+import { isLate, hoursText } from '@/game/world/hours'
+import { PREP_AT, gameMinutes } from '@/app/timing'
+import { restPerHour, type Role } from '@/data/staff'
+import { dayTurnSound } from '@/ui/kit/uiSound'
+import { SHOP, STAFF_SAY, STAFF_TALK, PREP_CREW, ON_DUTY, RATING_FLOW, CROWD } from '@/game/world/shopState'
+import { setLightSwitch } from '@/scene/render/lightsStore'
+import { lanternsLit } from '@/game/world/roomLights'
+import { NIGHT_WITH } from '@/shops/grill/bar'
+import { LINES } from '@/data/lines'
+import type { CrowdPart } from '@/data/guests'
+import { SAVED } from '@/app/saved'
+import { tl, type Lang } from '@/data/i18n'
+import { DISHES } from '@/data/menu'
+import { commuteOf, lineOf, talkersOf, delayOf } from '@/game/staff/commute'
+import { crewWord } from '@/game/world/speechPace'
+import { personName } from '@/data/people'
+import { rentDue } from '@/game/money/costs'
+import { flowOf } from '@/game/guests/reputation'
+import { goalStreak, goalBonus, dayGoal } from '@/game/money/dayGoal'
+import { openDay } from '@/game/staff/shifts'
+import { hhmm } from '@/game/world/clock'
+import { OPEN_DORM, OPEN_HOME } from '@/data/commuteLines'
+import { OMIKI_MS, OFFERING_COST } from '@/app/dishes'
+import type { DayLogPart } from './dayLog'
+import type { ShopCore } from '@/app/core/shop'
+import type { ChatCore } from '@/app/core/chat'
+import type { KitchenCore } from '@/app/core/kitchen'
+import type { MoneyCore } from '@/app/core/money'
+
+export function useShopDay(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: ShopCore, kitchenCore: KitchenCore, dayLogPart: DayLogPart) {
+  const { chatId, chatPinned, lang, say, setChat, talk } = chatCore
+  const { book, cash, dayStart, entryCountNow, ledgerNow, setDays } = moneyCore
+  const { ai, lastOpenDay, newDay, setHired, shopRatingRef, staffOf, visitsNow } = shopCore
+  const { active } = kitchenCore
+  const { dayLogNow, setDaySum } = dayLogPart
+  // the omiki (御神酒) offered at the shrine by the door: for a while more come in and they order more
+  const [omikiAt, setOmikiAt] = useState<number | null>(null)
+  const [blessed, setBlessed] = useState(false)
+  // closing: shut by the owner, the last customers finishing; leaving: they've gone and the staff are walking out
+  // (past midnight: the sign's 深夜 stamp (the owner's: only then, not all evening))
+  const lateNow = useClock((c) => isLate(c.minute))
+  const [closing, setClosing] = useState(false)
+  /**
+   * The day's sheet put away (收工, or its own countdown): only that, the clock going on (item 327, the owner's, 2026-11-18: 「然後我發現下班後
+   * 就直接馬上轉到下一個上班日?」「下班後就直接馬上轉到下一個上班日(做個button)作為切換使用」: it went on to the next day's getting ready by
+   * itself; the button under the clock does that now, toNextWorkday)
+   */
+  const dayDone = () => setDaySum(null)
+  /**
+   * On to the next business day's getting ready (PREP_AT, half an hour before opening), not the hours sat through (the owner's): the button
+   * under the clock while the shop's shut (item 327); today's if it's still to come, else tomorrow's. The staff rested those hours as they
+   * would have, no more than a run of days lets them (game/shifts' floor: the owner keeps that rule); past midnight, the new day's applicants
+   */
+  const toNextWorkday = () => {
+    const c = getClock()
+    const next = c.minute < PREP_AT ? { day: c.day, minute: PREP_AT } : { day: c.day + 1, minute: PREP_AT }
+    const hours = ((next.day - c.day) * 1440 + next.minute - c.minute) / 60
+    setClock(next)
+    if (next.day !== c.day) newDay.current(next.day)
+    setHired((h) => Object.fromEntries(Object.entries(h).map(([shop, ws]) => [shop, Object.fromEntries(Object.entries(ws).map(([id, st]) =>
+      [id, { ...st, fatigue: Math.max(Math.min(st.fatigue, st.floor ?? 0), st.fatigue - restPerHour * hours) }]))])))
+    dayTurnSound()
+  }
+  // (one function for the button through every redraw of the app: it doesn't redraw with it)
+  const nextDayRef = useRef(toNextWorkday)
+  nextDayRef.current = toNextWorkday
+  const onNextDay = useCallback(() => nextDayRef.current(), [])
+  /** when closing up began (the game's minutes from day 0: gameMinutes) */
+  const closingAt = useRef(0)
+  useEffect(() => { if (closing) closingAt.current = gameMinutes(); else SHOP.hurry = false }, [closing])
+  const [leaving, setLeaving] = useState(false)
+  useEffect(() => { SHOP.closing = closing; SHOP.leaving = leaving; SHOP.open = ai }, [closing, leaving, ai])
+  // (the door's lanterns lit as the shop opens and put out at its last order (the owner's: shut, or the room's lights off for the night,
+  // they still shone on): their switch by the way in thrown by the shop itself; pressed by hand, it still puts them out or lights them between)
+  useEffect(() => { setLightSwitch('door', lanternsLit(ai, closing)) }, [ai, closing])
+  // (shut: the day's counted done, the next shift's on duty from now (game/shifts' dutyDay))
+  useEffect(() => { if (!ai) SHOP.counted = false }, [ai])
+  // (open again: the night upstairs over with (item 637); the owner, wanted, comes down for it if he's still up there)
+  useEffect(() => { if (ai) NIGHT_WITH.id = null }, [ai])
+  /** the last half hour begun: said in the kitchen's log (the current language and shop: the clock's timer is made once) */
+  const lastCallSay = useRef(() => {})
+  // (into the day's log, where the shop's going on is told (talk): it went into the chat with the second cook (addTalk), unseen while the shop's
+  // open, and the last half hour began without a word (the owner's item 39, a whole day's log: only the owner's closing words at 04:30))
+  lastCallSay.current = () => talk('chef', LINES[lang].lastCall)
+  /** a new part of the night begun while the shop's open: who's coming in now, said in the day's log (item 377, data/guests' crowdPart) */
+  const crowdSay = useRef((_p: CrowdPart) => {})
+  crowdSay.current = (p) => talk('chef', LINES[lang].crowd[p])
+  const crowdWas = useRef<CrowdPart | null>(null)
+  /** the last of the game's days the rent's been paid for (0: none yet) */
+  const rentPaid = useRef(SAVED?.rentPaid ?? 0)
+  /** the hours over: shut up as by hand (the button's way: no auto-run reopening it till they come round again) */
+  const hoursOver = useRef<() => void>(() => {})
+  hoursOver.current = () => {
+    if (closing || leaving) return
+    say(tl(lang, `${hoursText().split('–')[1]} 打烊時間到了`, `${hoursText().split('–')[1]}、閉店の時間です`, `${hoursText().split('–')[1]}: closing time`))
+    setClosing(true)
+  }
+  /** who goes home through the front door at the day's end and comes in by it in the morning (game/commute): the hired staff but the
+   * cooks who live upstairs, and the shop's own server when none's hired */
+  const commuters = () => {
+    const d = DISHES[active].id
+    const crew = staffOf(d).filter((w) => commuteOf(w.role, w.id) === 'home')
+    return staffOf(d, 'server').length ? crew : [...crew, { id: 'house-server', zh: '', ja: '', role: 'server' as Role }]
+  }
+  /** a word from one of the staff (or the owner): over their head, and in the log with their name */
+  const sayStaff = useRef<(id: string, pool: Record<Lang, readonly string[]>, day: number, k?: number) => void>(() => {})
+  STAFF_SAY.say = (id, pool) => sayStaff.current(id, pool, SHOP.day)
+  sayStaff.current = (id, pool, day, k = 0) => {
+    const text = lineOf(pool[lang], k, day)
+    STAFF_TALK.push(crewWord(++chatId.current, id, text, 4800))
+    const w = id === 'owner' ? null : staffOf(DISHES[active].id).find((x) => x.id === id)
+    const name = w ? personName(w, lang) : ''
+    talk(id === 'owner' ? 'owner' : 'staff', name ? `${name}${lang === 'ja' ? '「' : lang === 'en' ? ': ' : '：'}${text}${lang === 'ja' ? '」' : ''}` : text)
+  }
+  // (opened: the staff walk in from now, each at their own moment (Roasting, GuestBar3D); the owner says good morning, then one or two of
+  // those coming in at the door as they reach their places)
+  useEffect(() => {
+    if (!ai) return
+    SHOP.openedAt = performance.now()
+    // (nobody clocked in yet: each from when they're in at their place (game/shopState's ON_DUTY, item 336), their eight hours from then;
+    // item 1117: begun as the day's getting ready began, if it did, those come in then on duty from when they came)
+    const prepped = PREP_CREW.day === SHOP.day + 1
+    if (!prepped) {
+      ON_DUTY.in.clear()
+      ON_DUTY.out.clear()
+      ON_DUTY.coming.clear()
+    }
+    lastOpenDay.current = getClock().day
+    // (the rent, a day at a time, for every day since it was last paid, this one's too (game/costs, item 210): a day shut is paid for as well)
+    {
+      const due = rentDue(rentPaid.current, getClock().day)
+      if (due.amount > 0) book('rent', due.amount)
+      rentPaid.current = Math.max(rentPaid.current, getClock().day)
+    }
+    SHOP.day++
+    // (the day's log begun afresh (the owner's: a day's worth of it))
+    setChat([])
+    chatPinned.current = true
+    // (the shop's name, as it stands this morning, bringing them in, or keeping them away (game/reputation's flowOf; the owner's))
+    Object.assign(RATING_FLOW, flowOf(shopRatingRef.current.stars))
+    // (and word of the days running its target's been met going round (game/dayGoal's goalBonus, item 650, the owner's 「達標會有甚麼好處」):
+    // customers come in that much more often today)
+    const streak = goalStreak(dayLogNow.current), bonus = goalBonus(streak)
+    RATING_FLOW.more *= 1 + bonus
+    // (and for the crowd's cap (game/guests/crowdCap, item 1084): the stars and the target's run of days as the day's business opens)
+    CROWD.stars = shopRatingRef.current.stars
+    CROWD.streak = streak
+    SHOP.counted = true
+    // (the day's shift on (game/shifts): each one's run of days counted, those off resting it all)
+    {
+      const today = SHOP.day
+      setHired((h) => Object.fromEntries(Object.entries(h).map(([shop, ws]) => [shop, Object.fromEntries(Object.entries(ws).map(([id, r]) => [id, openDay(r, today)]))])))
+    }
+    // (the day's books as they stand at opening, for its closing sheet; one still up from the last day put away)
+    // (and the day's target for its takings: the last day's a tenth more (game/dayGoal, item 175))
+    dayStart.current = { ledger: { ...ledgerNow.current }, seen: new Set(visitsNow.current.map((v) => v.id)), sold: { ...entryCountNow.current }, day: getClock().day,
+      from: hhmm(getClock().minute), goal: dayGoal(dayLogNow.current), streak, bonus }
+    setDaySum(null)
+    const day = SHOP.day
+    const timers = [window.setTimeout(() => sayStaff.current('owner', OPEN_DORM, day), 1200)]
+    // (their good mornings as they come in at the door: said as they came, the day's getting ready, if it began)
+    if (!prepped) talkersOf(commuters().map((w) => w.id), day).forEach((id, k) => {
+      timers.push(window.setTimeout(() => sayStaff.current(id, OPEN_HOME, day, k), (delayOf(id, day + 0.5) * 0.8 + 5.5 + k * 1.6) * 1000))
+    })
+    return () => { for (const t of timers) window.clearTimeout(t) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ai, lastOpenDay, setChat, chatPinned, shopRatingRef, dayLogNow, setHired, dayStart, ledgerNow, visitsNow, entryCountNow, setDaySum])
+  const offerOmiki = () => {
+    // (offered already and its blessing on: said so, how long it has left (item 58: a click then did nothing at all, and read as the sake
+    // gone from the shrine))
+    if (omikiAt !== null && performance.now() - omikiAt < OMIKI_MS) {
+      const s = Math.ceil((OMIKI_MS - (performance.now() - omikiAt)) / 1000)
+      say(tl(lang, `御神酒已經供上了：加持還有 ${s} 秒`, `お神酒はお供え済みです：ご加護はあと ${s} 秒`, `The sake's offered already: its blessing has ${s} s left`))
+      return
+    }
+    if (cash < OFFERING_COST) {
+      say(tl(lang, '現金不足：供清酒需要 NT$1,000', 'お金が足りません：お神酒をお供えするには NT$1,000 かかります', 'Not enough cash: offering sake costs NT$1,000'))
+      return
+    }
+    book('offering', OFFERING_COST)
+    setOmikiAt(performance.now())
+    setBlessed(true)
+    window.setTimeout(() => setBlessed(false), OMIKI_MS)
+    say(tl(lang, '供了一杯清酒（花費 NT$1,000）：這三分鐘客人會變多，也點得比較多', 'お神酒をお供えしました（NT$1,000）：三分間、お客さんが増えて、よく注文してくれます', 'Sake offered (NT$1,000): for three minutes more customers come, and order more'))
+  }
+  // (the shrine's offering as the room is given it: the same object until it's offered again, its handler always the latest (it reads the
+  // cash), so the wall it hangs on isn't drawn again with every redraw of the app)
+  const offerRef = useRef(offerOmiki)
+  offerRef.current = offerOmiki
+  const omikiProp = useMemo(() => ({ pouredAt: omikiAt, onPour: () => offerRef.current() }), [omikiAt])
+  // (a new day on the clock (midnight) starts today's count of guests over)
+  const clockDay = useClock((c) => c.day)
+  useEffect(() => {
+    setDays((d) => (d.today ? { ...d, today: 0 } : d))
+  }, [clockDay, setDays])
+  return { blessed, clockDay, closing, closingAt, commuters, crowdSay, crowdWas, dayDone, hoursOver, lastCallSay, lateNow, leaving, omikiProp, onNextDay, rentPaid, sayStaff, setClosing, setLeaving }
+}
+export type ShopDayPart = ReturnType<typeof useShopDay>

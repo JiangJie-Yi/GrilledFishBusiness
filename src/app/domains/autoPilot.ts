@@ -1,0 +1,385 @@
+// (item 1140: out of App.tsx) running the shop on its own, and going bust
+import { useState, useRef, useEffect } from 'react'
+import { warningsDue, bankrupt, restockOrder, autoOpeningOrder } from '@/game/money/economy'
+import { tl, UI } from '@/data/i18n'
+import { SHOP, ON_DUTY } from '@/game/world/shopState'
+import { usePanelSound, boxesSound } from '@/ui/kit/uiSound'
+import { LAST_ORDER, CLOSE_HOME, CLOSE_DORM } from '@/data/commuteLines'
+import { gameMinutes, CLOSE_HURRY, CLOSE_HARD, CLOSE_LAST } from '@/app/timing'
+import { DISHES } from '@/data/menu'
+import { talkersOf, delayOf, lineOf } from '@/game/staff/commute'
+import { minutesNow, getClock } from '@/ui/kit/clockStore'
+import { type Worker as Hand, ROLES } from '@/data/staff'
+import { dayBond, payBond, WORN_AT, givesNotice, QUIT_AFTER, bondLogged, bondOf, dayPairs, LOW_BOND } from '@/game/staff/affinity'
+import { CANDIDATES, wageOf, pickHires, valueOf } from '@/game/staff/hiring'
+import { lodgeDayBond, movesOut, asksToday, hasRoom, lodgeWhy } from '@/game/staff/lodging'
+import { companionDayBond, staysCompanion, type Mate, asksToStay } from '@/game/staff/companion'
+import { type Lodger, tonightWith, afterTogether, TOGETHER_BOND } from '@/game/staff/nightTogether'
+import { NIGHT_WITH, payIn, TILL_CASH } from '@/shops/grill/bar'
+import { personName } from '@/data/people'
+import { type AfterId, nightBond } from '@/game/staff/afterWork'
+import { shutDay, type Shift, arrange } from '@/game/staff/shifts'
+import { AFTER_NIGHT } from '@/data/afterLines'
+import { tabTotal, paysByCard, tenderOf, takeTakings, autoSweep } from '@/game/money/till'
+import { daySummary, soldBetween, addDay } from '@/game/money/daySummary'
+import { hhmm } from '@/game/world/clock'
+import { inHours, lateBy, CLOSE_AT, buyingNow } from '@/game/world/hours'
+import { DAYS_KEY } from '@/app/keys'
+import { REGISTER } from '@/shops/grill/till/cashRegister'
+import { keeperIn } from '@/game/stock/stocker'
+import { menuMix } from '@/game/kitchen/menuMix'
+import { MENU_MIN } from '@/data/recipes'
+import { CHEF_TALK } from '@/data/chefTalk'
+import { paused } from '@/scene/kit/speed'
+import type { MoneyCore } from '@/app/core/money'
+import type { ChatCore } from '@/app/core/chat'
+import type { ShopCore } from '@/app/core/shop'
+import type { ShopDayPart } from './shopDay'
+import type { GuestsPart } from './guests'
+import type { KitchenCore } from '@/app/core/kitchen'
+import type { StagePart } from './stage'
+import type { StockPart } from './stock'
+import type { StaffPart } from './staff'
+import type { DayLogPart } from './dayLog'
+import type { OwnerTillPart } from './ownerTill'
+import type { ChefPart } from './chef'
+
+export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: ShopCore, kitchenCore: KitchenCore, dayLogPart: DayLogPart, shopDayPart: ShopDayPart, staffPart: StaffPart, guestsPart: GuestsPart, stockPart: StockPart, ownerTillPart: OwnerTillPart, chefPart: ChefPart, stagePart: StagePart) {
+  const { lang, say, talk } = chatCore
+  const { bills, book, cash, dayStart, entriesOf, entryCountNow, ledgerNow, owing, savings } = moneyCore
+  const { ai, auto, hired, setAi, setAuto, setHired, visitsNow } = shopCore
+  const { active, sellable, setStock, stock } = kitchenCore
+  const { setDayLog, setDaySum } = dayLogPart
+  const { closing, closingAt, commuters, leaving, sayStaff, setClosing, setLeaving } = shopDayPart
+  const { hire, hiredNow, setPairs } = staffPart
+  const { guestsRef } = guestsPart
+  const { cashNow } = stockPart
+  const { fromTill } = ownerTillPart
+  const { addTalk, cooksNow, makeMenu } = chefPart
+  const { dousing } = stagePart
+  // (the shop's savings watched (item 239, the owner's, 2026-11-17: 「存款-10w就直接收店」): said once each on the way down, under nought and
+  // under -50,000; at -100,000 the business stopped at once (those in the room gone with it, as stopping it by hand does), the closing-down
+  // sheet over everything, and only starting over goes on)
+  const [bust, setBust] = useState<{ day: number; savings: number } | null>(null)
+  const warnedAt = useRef<number[]>([])
+  useEffect(() => {
+    if (bust) return
+    for (const w of warningsDue(savings, warnedAt.current)) {
+      warnedAt.current = [...warnedAt.current, w]
+      say(w === 0
+        ? tl(lang, '存款見底了：跌到 NT$-100,000 就得收店', '貯金が底をつきました：NT$-100,000 で閉店です', 'Savings gone: at NT$-100,000 the shop closes for good')
+        : tl(lang, '存款跌破 NT$-50,000：再少 5 萬就得收店', '貯金が NT$-50,000 を割りました：あと 5 万で閉店です', 'Savings under NT$-50,000: 50,000 more and the shop closes'))
+    }
+    if (!bankrupt(savings)) return
+    setBust({ day: Math.max(1, SHOP.day), savings })
+    setAuto(false)
+    setClosing(false)
+    setLeaving(false)
+    setAi(false)
+    SHOP.walking.clear()
+    SHOP.hurry = false
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savings, bust, setAuto, setClosing, setLeaving, setAi])
+  usePanelSound(!!bust)
+  // (shut up for the day: the owner calls last orders; nobody more comes in (Roasting), those here eat, pay and walk out of the door)
+  useEffect(() => {
+    if (!closing || !ai) return
+    sayStaff.current('owner', LAST_ORDER, SHOP.day)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [closing, sayStaff])
+  // (the last customer out of the door (not just done eating: those paying, at the toilet, walking out are still in the room, and stopping
+  // the business took them all away at once): the staff walk out, and then the shop is shut)
+  useEffect(() => {
+    if (!closing || leaving) return
+    if (!ai) {
+      setClosing(false)
+      return
+    }
+    // (by the game's clock, not the wall's: at ×2 a wait of seconds was twice the hours, and one customer left waiting or eating for ever
+    // kept the shop open till morning (the owner saw the day's sheet at 08:08): half an hour past closing time those left are hurried out
+    // (SHOP.hurry: Roasting), an hour past it the shop's shut whoever's still in (CLOSE_HARD))
+    const wait = window.setInterval(() => {
+      const late = gameMinutes() - closingAt.current
+      SHOP.hurry = late >= CLOSE_HURRY
+      // (item 838, the Tester window's: at CLOSE_HARD the staff went home with the last still in the till's queue, the cashier with them, a
+      // server called round to ring each up, the shop shut 54 minutes past its time. Those still eating or waiting are seen out at
+      // CLOSE_HARD as before; those already up and paying, walking out, are waited for a while more (CLOSE_LAST), the cashier stays)
+      const eating = (guestsRef.current[DISHES[active].id] ?? []).some((g) => g.state === 'waiting' || g.state === 'eating')
+      if ((eating && late < CLOSE_HARD) || (SHOP.inRoom > 0 && late < CLOSE_HARD + CLOSE_LAST)) return
+      window.clearInterval(wait)
+      setLeaving(true)
+    }, 300)
+    return () => window.clearInterval(wait)
+  }, [closing, leaving, ai, active, setClosing, closingAt, guestsRef, setLeaving])
+  useEffect(() => {
+    if (!leaving) return
+    // (one or two of those going home say goodbye on their way to the door, the owner answering (game/commute))
+    const day = SHOP.day, goers = commuters()
+    let first = Infinity
+    const timers: number[] = []
+    talkersOf(goers.map((w) => w.id), day).forEach((id, k) => {
+      const at = (delayOf(id, day) + 0.6 + k * 1.8) * 1000
+      first = Math.min(first, at)
+      timers.push(window.setTimeout(() => sayStaff.current(id, CLOSE_HOME, day, k), at))
+    })
+    timers.push(window.setTimeout(() => sayStaff.current('owner', CLOSE_DORM, day), (Number.isFinite(first) ? first : 600) + 1800))
+    // (shut once everyone's out of the door or up the stair (each walks off at their own moment: game/commute), at the latest after 40 s)
+    const t0 = performance.now(), setOff = gameMinutes()
+    const poll = window.setInterval(() => {
+      const gone = performance.now() - t0
+      // (the latest by the wall's clock, 40 s from when they set off, or 45 of the game's minutes after it (item 339: it was the hour
+      // customers are seen out at, so when the last were seen out at it the shop shut a moment later, whoever was still on their way out:
+      // those going up the stair gone mid-walk, never reaching it). Item 838: from when they set off, not from that hour: those still
+      // paying are waited for now (CLOSE_LAST), so they can set off 20 minutes after it, and tired (walking at half) they took 22 of the
+      // 25 left, the shop shutting at 05:40 against a cut-off of 05:45)
+      if ((gone > 1500 && SHOP.walking.size === 0) || gone > 40000 || gameMinutes() - setOff >= 45) {
+        window.clearInterval(poll)
+        // (item 1040, the Tester window's 895: not leaving from this moment for those who walk them out (GuestBar3D's servers), not from the
+        // effect's after the redraw: in the frame or two between, a server just done and idle was sent out again and put back among those
+        // walking, the trip dropped as it went false and never taken off: the next night's close waited its 40 s or 45 minutes for him)
+        SHOP.leaving = false
+        SHOP.walking.clear()
+        SHOP.hurry = false
+        setAi(false)
+        setClosing(false)
+        setLeaving(false)
+        // (the night's done: the fire put out (item 270))
+        dousing.current = true
+        // (the night's rest won't take all of a run of days' tiredness away (game/shifts)); and the day's feelings (game/affinity, item 323):
+        // each who worked it by their hours, how worn they went home, whether the shop paid its way; the pairs by who worked it together;
+        // one unhappy too long gives notice (a day before, they look it)
+        {
+          const day = SHOP.day, nowM = minutesNow(), unpaid = cashNow.current < 0
+          const res = new Map<string, { bond: number; low: number }>()
+          const crew: { id: string; dorm: boolean; worn: boolean }[] = []
+          const quits: { shop: string; w: Hand }[] = [], warns: Hand[] = []
+          for (const [shop, ws] of Object.entries(hiredNow.current)) for (const [id, r] of Object.entries(ws)) {
+            if (r.last !== day) continue
+            const since = ON_DUTY.in.get(id)
+            const out = dayBond(r.bond, { hours: since === undefined ? 0 : (nowM - since) / 60, fatigue: r.fatigue, unpaid }, r.low)
+            const w = CANDIDATES[shop]?.find((x) => x.id === id)
+            if (!w) { res.set(id, out); continue }
+            // (paid against the going rate, and living in as they wanted (items 370, 361))
+            // (and his companion's day with him, item 696)
+            out.bond = Math.max(0, Math.min(100, out.bond + payBond(w.wage + (r.raise ?? 0), wageOf(w.role, w)) + lodgeDayBond(id, r.lives)
+              + companionDayBond({ id, female: w.look.female, years: w.years, bond: out.bond, lives: r.lives, companion: r.companion })))
+            res.set(id, out)
+            crew.push({ id, dorm: !!r.lives, worn: r.fatigue >= WORN_AT })
+            if (givesNotice(out.low)) quits.push({ shop, w })
+            else if (out.low === QUIT_AFTER - 1) warns.push(w)
+          }
+          // (a night together upstairs (game/nightTogether, item 637): of those living in and staying on, a woman of age fond enough, the
+          // fondest, if the night's dice say so; the owner goes up the stair to her instead of to his futon (Boss), the room upstairs shows
+          // the two of them (DormRoom); her feeling up a little for it)
+          const lodgers: Lodger[] = []
+          for (const [shop, ws] of Object.entries(hiredNow.current)) for (const [id, r] of Object.entries(ws)) {
+            const w = CANDIDATES[shop]?.find((x) => x.id === id)
+            if (!w || quits.some((q) => q.w.id === id)) continue
+            lodgers.push({ id, female: w.look.female, years: w.years, lives: !!r.lives, bond: res.get(id)?.bond ?? r.bond ?? 0 })
+          }
+          // (item 696: his companion, staying on and still that, goes up with him every night, not by chance)
+          let mine: string | null = null
+          for (const [shop, ws] of Object.entries(hiredNow.current)) for (const [id, r] of Object.entries(ws)) {
+            const w = CANDIDATES[shop]?.find((x) => x.id === id)
+            if (mine || !w || quits.some((q) => q.w.id === id)) continue
+            if (staysCompanion({ id, female: w.look.female, years: w.years, bond: res.get(id)?.bond ?? r.bond ?? 0, lives: r.lives, companion: r.companion })) mine = id
+          }
+          const her = tonightWith(lodgers, day, undefined, mine)
+          NIGHT_WITH.id = her; NIGHT_WITH.day = day; NIGHT_WITH.up = false
+          if (her) {
+            const w = Object.values(CANDIDATES).flat().find((x) => x.id === her)
+            if (w && her === mine) window.setTimeout(() => talk('owner', tl(lang, `收拾好店面，${personName(w, lang)}在樓梯口等著。兩人關了燈，一起上了二樓。`,
+              `店を片付けると、${personName(w, lang)}が階段の下で待っていた。二人で灯りを消し、一緒に二階へ上がった。`,
+              `The shop put to bed, ${personName(w, lang)} is waiting at the foot of the stair. The lights out, the two of them go up together.`)), 0)
+            else if (w) window.setTimeout(() => talk('owner', tl(lang, `收拾好店面，老闆沒有鋪自己的地鋪，悄悄上了二樓。${personName(w, lang)}還沒睡。`,
+              `片付けを終えた店主は、自分の布団は敷かずに、そっと二階へ上がった。${personName(w, lang)}はまだ起きている。`,
+              `The shop put to bed, the boss doesn't lay out his own futon tonight; he slips upstairs. ${personName(w, lang)} is still awake.`)), 0)
+          }
+          // (and living upstairs (game/lodging, item 361): one who wants to and is fond enough asks; one fallen out with him moves out)
+          const asks: Hand[] = [], leaves: Hand[] = [], stays: Hand[] = [], ends: Hand[] = [], nights: { w: Hand; id: AfterId }[] = []
+          setHired((h) => {
+            // (item 696: one asking to stay at a time; none while he has a companion)
+            let taken = Object.values(h).some((ws) => Object.values(ws).some((r) => r.companion || (r.compAsk ?? -1) >= 0))
+            return Object.fromEntries(Object.entries(h).map(([shop, ws]) => [shop, Object.fromEntries(Object.entries(ws)
+            .filter(([id]) => !quits.some((q) => q.shop === shop && q.w.id === id))
+            .map(([id, r]) => {
+              let next = { ...shutDay(r, day), ...(res.get(id) ?? {}) }
+              // (each one's day, its ups and downs together, in their log (item 696); and the night together's own)
+              next = { ...next, bondLog: bondLogged(next.bondLog, { d: day, k: 'day', v: bondOf(next.bond) - bondOf(r.bond) }) }
+              if (id === her) next = { ...next, bond: afterTogether(next.bond ?? 0), bondLog: bondLogged(next.bondLog, { d: day, k: 'night', v: TOGETHER_BOND }) }
+              const w = CANDIDATES[shop]?.find((x) => x.id === id)
+              // (items 770: one living upstairs, not hers tonight, comes to him of their own accord some nights (game/afterWork's nightBond))
+              const nb = w && id !== her && next.lives ? nightBond({ id, female: w.look.female, lives: true, bond: bondOf(next.bond) }, day, next) : null
+              if (w && nb) {
+                next = { ...next, afterDay: day, bond: Math.min(100, bondOf(next.bond) + nb.bond), bondLog: bondLogged(next.bondLog, { d: day, k: nb.act.id, v: nb.bond }) }
+                if (!nights.some((q) => q.w === w)) nights.push({ w, id: nb.act.id })
+              }
+              if (w && movesOut(next)) { next = { ...next, lives: false }; if (!leaves.includes(w)) leaves.push(w) }
+              else if (w && asksToday(id, next, day + 1)) { next = { ...next, lodgeAsk: day + 1 }; if (!asks.includes(w)) asks.push(w) }
+              // (item 696: his companion fallen out of fondness, or moved out, his companion no longer; one this fond asks to stay)
+              const mate: Mate | null = w ? { id, female: w.look.female, years: w.years, bond: bondOf(next.bond), lives: next.lives, companion: next.companion, compAsk: next.compAsk, compNo: next.compNo } : null
+              if (w && mate && next.companion && !staysCompanion(mate)) { next = { ...next, companion: false }; if (!ends.includes(w)) ends.push(w) }
+              else if (w && mate && asksToStay(mate, day + 1, taken, hasRoom(Object.values(ws).filter((x) => x.lives).length))) {
+                next = { ...next, compAsk: day + 1 }
+                taken = true
+                if (!stays.includes(w)) stays.push(w)
+              }
+              return [id, next]
+            }))]))
+          })
+          window.setTimeout(() => {
+            for (const w of asks) {
+              const why = lodgeWhy(w.id)[lang === 'ja' ? 'ja' : lang === 'en' ? 'en' : 'zh']
+              talk('staff', tl(lang, `${personName(w, lang)}：「老闆，我可以住二樓嗎？${why}……」（到辦公室的員工卡片准或不准）`,
+                `${personName(w, lang)}「店長、二階に住ませてもらえませんか？${why}……」（事務所のスタッフカードで決める）`,
+                `${personName(w, lang)}: "Boss, could I live upstairs? ${why}..." (Yes or no on their card in the office)`))
+            }
+            for (const w of stays) talk('staff', tl(lang, `${personName(w, lang)}紅著臉，小聲地說：「老闆……我可以住下來嗎？想離你近一點。」（到辦公室的「關係」回答）`,
+              `${personName(w, lang)}が顔を赤らめて小声で言った。「店長……ここに住んでもいいですか？もっと近くにいたいんです。」（事務所の「関係」で答える）`,
+              `${personName(w, lang)}, blushing, says quietly: "Boss... could I stay here? I'd like to be closer to you." (Answer in the office's Relations)`))
+            for (const w of ends) talk('staff', tl(lang, `${personName(w, lang)}：「我們……還是當同事就好。」（好感降了，不再陪伴老闆）`,
+              `${personName(w, lang)}「私たち……やっぱり同僚のままでいましょう。」（好感度が下がり、付き添いをやめた）`,
+              `${personName(w, lang)}: "Maybe we should... just be colleagues." (Her bond fell; she no longer keeps you company)`))
+            for (const w of leaves) talk('staff', tl(lang, `${personName(w, lang)}搬出了二樓：「我還是自己住好了。」`, `${personName(w, lang)}が二階を出た。「やっぱり自分で部屋を借ります。」`,
+              `${personName(w, lang)} moved out from upstairs: "I'd rather find my own place."`))
+            // (items 770: the nights one of them came to him of their own accord)
+            for (const { w, id } of nights) {
+              const pool = AFTER_NIGHT[id]
+              if (pool) talk('staff', `${lineOf(pool[lang], 0, day).replaceAll('{n}', personName(w, lang))}${tl(lang, '（好感上升）', '（好感度アップ）', ' (fonder)')}`)
+            }
+          }, 0)
+          setPairs((p) => dayPairs(p, crew))
+          for (const { w } of quits) talk('staff', tl(lang, `${personName(w, lang)}遞了辭呈：「老闆，我做到今天就好……」（好感度連續 ${QUIT_AFTER} 天低於 ${LOW_BOND}）`,
+            `${personName(w, lang)}が辞表を出した：「店長、今日で辞めさせてください……」（好感度が${QUIT_AFTER}日続けて${LOW_BOND}未満）`,
+            `${personName(w, lang)} handed in their notice: "Boss, today's my last day..." (their bond under ${LOW_BOND} ${QUIT_AFTER} days running)`))
+          for (const w of warns) talk('staff', tl(lang, `${personName(w, lang)}看起來很不開心，再這樣下去可能會辭職（稱讚、員工餐、讓人休息會好一點）`,
+            `${personName(w, lang)}はかなり不満そうだ。このままだと辞めるかも（褒める、まかない、休ませる）`,
+            `${personName(w, lang)} looks very unhappy and may quit (praise, a staff meal or rest would help)`))
+        }
+        // (a bill still not paid with the last customer gone (their figure gone some way without getting to the till): paid on their way out
+        // as anyone's is (item 210: counted as paid, its money in hand with no card's fee and never in the drawer), a card's or cash into the
+        // drawer, then nothing owed)
+        for (const tabs of Object.values(bills.current)) for (const [g, t] of Object.entries(tabs)) {
+          if (!owing.current.has(t)) continue
+          const id = Number(g), due = tabTotal(t)
+          if (due > 0) payIn(id, due, paysByCard(id), tenderOf(due, id))
+        }
+        for (const t of owing.current) t.settled = true
+        owing.current.clear()
+        // (the day's closing sheet: the books since opening, the customers who came, what sold)
+        const st = dayStart.current
+        if (st) {
+          dayStart.current = null
+          const sum = daySummary(st.ledger, ledgerNow.current, visitsNow.current.filter((v) => !st.seen.has(v.id)), soldBetween(st.sold, entryCountNow.current))
+          const made = !!st.made || sum.revenue >= st.goal
+          setDaySum({ s: sum, day: st.day, from: st.from, to: hhmm(getClock().minute), goal: st.goal, made, streak: made ? st.streak + 1 : 0, broke: !made && st.streak > 0 })
+          setDayLog((log) => {
+            // (with its hours: opened, shut, and how far past the hours' end (the owner's, 2026-11-15: "the hours must be kept too"))
+            const shut = getClock().minute
+            const next = addDay(log, st.day, sum, { open: st.from, close: hhmm(shut), late: Math.max(0, inHours(shut) ? 0 : lateBy(CLOSE_AT, shut)) }, { goal: st.goal, made })
+            try { localStorage.setItem(DAYS_KEY, JSON.stringify(next)) } catch { /* (not kept) */ }
+            return next
+          })
+        }
+      }
+    }, 300)
+    return () => { window.clearInterval(poll); for (const t of timers) window.clearTimeout(t) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leaving, sayStaff, setAi, setClosing, setLeaving, dousing, cashNow, hiredNow, setHired, setPairs, bills, owing, dayStart, ledgerNow, visitsNow, entryCountNow, setDaySum, setDayLog])
+  const autoStep = useRef<() => void>(() => {})
+  /** which of its ways the manager says the next thing (item 268: never the same line twice running), and when it last said it bought in
+   * while open (once a minute at most: it tops up every few seconds) */
+  const autoSaid = useRef({ k: 0, bought: 0 })
+  const autoK = () => (autoSaid.current.k += 1 + Math.floor(Math.random() * 2))
+  autoStep.current = () => {
+    // (shut for the day by hand: it stays shut)
+    if (closing || leaving) return
+    const d = DISHES[active]
+    const T = UI[lang]
+    const mine = hired[d.id] ?? {}
+    // (item 822: the takings in the register's drawer into the cash in hand, the float left for change (game/money/till's autoSweep): after
+    // the night's close, and while it's open once the cash runs short; not while the cashier has the drawer. Left there, on its seventh day
+    // the auto-run had no cash to buy in with, sold out and stopped, NT$68,000 in the drawer)
+    if (!REGISTER.state.drawerLocked) {
+      const r = takeTakings(TILL_CASH.drawer)
+      if (autoSweep(ai, cash, r.amount)) { fromTill(r); return }
+    }
+    if (ai) {
+      // no stock keeper in the shop (one hired but not in yet, or on the other shift: item 1100's keeperIn): order in what the menu's
+      // running low on, as one would
+      const keeper = keeperIn(CANDIDATES[d.id] ?? [], mine, ON_DUTY, ai)
+      if (!keeper) {
+        const { buy, cost, fuel } = restockOrder(d, entriesOf(d.id), stock, cash, 60)
+        if (cost || fuel) {
+          book('bought', cost)
+          if (fuel) book('fuel', fuel)
+          if (auto && cost + fuel >= 300 && performance.now() - autoSaid.current.bought > 60000) {
+            autoSaid.current.bought = performance.now()
+            say(T.autoRestock(cost + fuel, autoK()))
+          }
+          setStock((st) => {
+            const next = { ...st }
+            for (const [k, q] of Object.entries(buy)) next[k] = (next[k] ?? 0) + q
+            return next
+          })
+        }
+      }
+      return
+    }
+    // (two shifts' worth taken on (the owner's: two lots, turn about))
+    const hires = pickHires(CANDIDATES[d.id] ?? [], (ROLES[d.id] ?? []).map((r) => ({ ...r, max: r.max * 2 })), mine)
+    if (hires.length) {
+      hire(d.id, hires)
+      say(T.autoHired(hires.length, autoK()))
+      return
+    }
+    // (and the rota made out by itself (game/shifts' arrange): A, then B, the best on both where a shift's short of hands)
+    {
+      const want: Record<string, Shift> = {}
+      for (const r of ROLES[d.id] ?? []) Object.assign(want, arrange((CANDIDATES[d.id] ?? []).filter((w) => w.role === r.role && mine[w.id]).sort((a, b) => valueOf(b) - valueOf(a)), r.max))
+      if (Object.entries(want).some(([id, k]) => (mine[id]?.shift ?? 'A') !== k)) {
+        setHired((h) => ({ ...h, [d.id]: Object.fromEntries(Object.entries(h[d.id] ?? {}).map(([id, r]) => [id, want[id] ? { ...r, shift: want[id] } : r])) }))
+        say(T.autoRota(autoK()))
+        return
+      }
+    }
+    // (item 630: what the menu uses, what goes off soon kept lean (economy's autoOpeningOrder: item 343's rule), not every good the shop
+    // sells topped up to ten, on the menu or not: most of the chilled and the ambient went off before they were used)
+    // (item 617: twenty to open, white rice and miso soup not counted, each kind its share: as many made as it's short of)
+    const mix = menuMix(entriesOf(d.id), MENU_MIN[d.id] ?? 1)
+    // (no menu yet: a lean few of each good, for the cooks to make one from)
+    // (item 787: bought only from an hour and a half before the hours (game/hours' buyingNow): after a night's close it bought at once, ten
+    // hours early, and what goes off was half gone by the opening)
+    const order = buyingNow(getClock().minute) ? autoOpeningOrder(d, entriesOf(d.id), stock, cash, mix.ok) : { buy: {} as Record<string, number>, cost: 0, fuel: 0 }
+    if (order.cost + order.fuel > 0) {
+      book('bought', order.cost)
+      if (order.fuel) book('fuel', order.fuel)
+      boxesSound()
+      setStock((st) => {
+        const next = { ...st }
+        for (const [k, q] of Object.entries(order.buy)) next[k] = (next[k] ?? 0) + q
+        return next
+      })
+      say(T.autoRestock(order.cost + order.fuel, autoK()))
+      return
+    }
+    if (!mix.ok && cooksNow(d).length) {
+      const { up, who } = makeMenu(d, Math.max(mix.min - mix.n, mix.short.reduce((s, x) => s + x.need - x.have, 0), 1))
+      if (up.length) addTalk(d.id, 'chef', CHEF_TALK[lang].menuMade(up.map((m) => m.name), who))
+      return
+    }
+    // (opened only in the shop's hours (16:30 to 04:30, the owner's): ready before, it waits for them)
+    if (mix.ok && sellable(d) && inHours(getClock().minute)) {
+      setAi(true)
+      say(T.autoOpen(autoK()))
+    }
+  }
+  useEffect(() => {
+    if (!auto) return
+    autoStep.current()
+    const id = window.setInterval(() => { if (!paused()) autoStep.current() }, 2500)
+    return () => window.clearInterval(id)
+  }, [auto])
+  return { bust }
+}
+export type AutoPilotPart = ReturnType<typeof useAutoPilot>

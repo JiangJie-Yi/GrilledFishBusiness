@@ -33,11 +33,11 @@ React 19 + TypeScript + Vite + three.js（@react-three/fiber / drei）。推到 
 與 `HANDOFF.md` 第 4 節是同一份；行號以 2026-11-10 的 `0689e3f` 為準。
 
 **存檔**
-1. **瀏覽器存的飲料庫存不能被清掉。** 存在 localStorage `jgs-drinks-1`（`src/shops/grill/bar.ts` 第 399 行 `DRINKS_KEY`）。讀取的 `readDrinks`（`src/game/drinkStock.ts` 第 78 行）只要櫃數、層數、每層格數跟 `FRIDGE_UNITS`（`bar.ts` 第 373 行）對不上，或有不認得的飲料 id，就整個當新店、櫃子清空。所以：不改這個 key 的名字；不把它加進載入時清除的清單（`src/App.tsx` 第 150 行）；改 `FRIDGE_UNITS` 的格數或飲料以前，先寫好把舊存檔對到新位置的轉換。只有玩家按「重新開始」才清（`App.tsx` 第 2980 行）。
+1. **瀏覽器存的飲料庫存不能被清掉。** 存在 localStorage `jgs-drinks-1`（`src/shops/grill/bar.ts` 第 399 行 `DRINKS_KEY`）。讀取的 `readDrinks`（`src/game/drinkStock.ts` 第 78 行）只要櫃數、層數、每層格數跟 `FRIDGE_UNITS`（`bar.ts` 第 373 行）對不上，或有不認得的飲料 id，就整個當新店、櫃子清空。所以：不改這個 key 的名字；不把它加進載入時清除的清單（`src/App.tsx` 第 150 行；第 1140 項起在 `src/app/saved.ts` 的 `SAVED`）；改 `FRIDGE_UNITS` 的格數或飲料以前，先寫好把舊存檔對到新位置的轉換。只有玩家按「重新開始」才清（`App.tsx` 第 2980 行；第 1140 項起在 `src/app/domains/orders.ts` 的 `startOver`）。
 
 **燈光與開關**
 2. **玄關有兩個開關，各管一條線路**：`lightswitch-room` 是店內電燈（線路 `room`），`lightswitch-door` 是門口兩盞長提灯與魚燈（線路 `door`），在 `src/shops/grill/DiningRoom.tsx` 第 4313–4314 行；線路定義在 `src/game/roomLights.ts` 第 10 行（`room`、`door`、`wcM`、`wcF`）；男、女廁另有一個雙聯開關（`DiningRoom.tsx` 第 4321 行）。
-3. **營業中只關店內電燈時，門口燈籠會繼續亮**：兩條線路各自獨立（`lightOn`，`roomLights.ts` 第 15 行）；門口燈籠只在開店時自動點亮、開始收店（最後點餐）時自動熄滅（`lanternsLit`，同檔第 28 行；`App.tsx` 第 1314 行），中間照樣能用開關手動切。
+3. **營業中只關店內電燈時，門口燈籠會繼續亮**：兩條線路各自獨立（`lightOn`，`roomLights.ts` 第 15 行）；門口燈籠只在開店時自動點亮、開始收店（最後點餐）時自動熄滅（`lanternsLit`，同檔第 28 行；`App.tsx` 第 1314 行；第 1140 項起在 `src/app/domains/shopDay.ts`），中間照樣能用開關手動切。
 4. 逃生出口燈哪個開關都關不掉（`exitSignLit`，`roomLights.ts` 第 31 行）。
 
 **渲染**
@@ -69,8 +69,8 @@ data  ←  game  ←  scene  ←  ui  ←  shops/*  ←  app/  ←  App.tsx
 | `src/scene/` | 各店共用的 3D 元件，分子資料夾（第 604 項）：`people/` 人物（`FolkFigure`、`StaffFigure`、表情 `faceSheet`）、`render/` 繪製與效能（`StaticBatch`、`WorldBatch`、`Prewarm`、裝置等級 `quality`、`studio`、`AnchoredLight`、`flatGate`、`ktx2`）、`effects/` 煙霧水滴影子（`Steam`、`BlobShadow`）、`interact/` 指標與提示（`hoverGlow`、`hoverTip`、`Html`、`sfx`）、`props/` 共用的擺設元件（`Dish`、`OpeningSpot`、`FloorPiece`）、`kit/` 小工具（`sameProps`、`steadyProps`、`hot`、`speed`）、`shaders/` | data、game |
 | `src/ui/` | 2D 介面，分子資料夾（第 604 項）：`panels/` 面板（菜單 `Menu`、辦公室 `Office`、收銀 `TillPanel`、評價 `Reputation`…）、`hud/` 畫面上常駐的（時鐘 `GameClock`、現金、今日目標、視角提示…）、`screens/` 整頁畫面（歡迎頁、載入、打烊結算、手機暫不開放…）、`art/` 圖示與插畫（`glyphs`、`GameIcons`、頭像、食物圖）、`kit/` 共用的 store 與小工具（`clockStore`、`uiSound`、`useDrag`、`FitLine`）、`admin/` 後台 | data、game、scene |
 | `src/shops/grill/` | 烤魚店的 3D 與互動：根目錄是兩邊溝通用的共用狀態 `bar.ts`、開發者模式 `edit.ts` 與三個大檔（`Roasting`、`GuestBar3D`、`DiningRoom`，各自拆出的部分在 `roasting/`、`guestbar/`、`dining/`）；其餘分子資料夾（第 604 項）：`kitchen/` 爐火、料理台、水槽、碗盤與鐵串、`sounds/` 音效、`till/` 收銀台、`decor/` 擺設（`Decor`、招財貓、頭盔、牆上的照片…）、`staff/` 老闆與員工（`Boss`、他們說的話、上下班的路）、`rooms/` 宿舍與廁所、`editor/` 店面編輯器（`Movable`、動線圖、角色預覽）、`stock/` 庫存面板 | data、game、scene、ui |
-| `src/app/` | App 組起來用的部分（第 604 項從 `App.tsx` 搬出）：場景 `Scene.tsx`、場景裡的小元件 `sceneParts.tsx`（視角攝影機、影子、地板…）、鏡頭 `camera.ts`、光 `lighting.ts`、渲染器 `renderer.ts`、存檔的鍵 `keys.ts`、日誌 `chatLog.tsx`、時刻 `timing.ts`、菜與供品 `dishes.ts`、共用的 hook `hooks.ts` | 全部 |
-| `src/App.tsx` | 把各部分組起來：存檔、帳本、營業模擬的計時器、介面 | 全部 |
+| `src/app/` | App 組起來用的部分（第 604 項從 `App.tsx` 搬出）：場景 `Scene.tsx`、場景裡的小元件 `sceneParts.tsx`（視角攝影機、影子、地板…）、鏡頭 `camera.ts`、光 `lighting.ts`、渲染器 `renderer.ts`、存檔的鍵 `keys.ts`、日誌 `chatLog.tsx`、時刻 `timing.ts`、菜與供品 `dishes.ts`、共用的 hook `hooks.ts`；第 1140 項把 App 元件本體也搬出：`core/`（別的部分要先用到的狀態與函式：`chat` 說話與日誌、`view` 視角與面板開關、`money` 帳本與現金、`shop` 營業中、員工與評價、`kitchen` 菜、點單、庫存與賣出一份）、`domains/`（21 個領域的 hook：試吃、面板、引導、日誌、營業日、員工、客人、庫存、老闆與收銀台、菜單、主廚、對話紀錄、天色、視角、裝置、舞台與火、備料、營業模擬、自動經營、點單、菜單板）、`screen/`（畫面五塊：3D 畫布、舞台、對話與面板、按鈕列、浮層）、`saved.ts`（存檔的形狀與鍵、3D 畫面掉了接著玩的那一份） | 全部 |
+| `src/App.tsx` | 只做組裝（第 1140 項起約 100 行）：依序呼叫 `app/core`、`app/domains` 的 hook，結果交給 `app/screen` 的五塊畫面；新的狀態、流程、畫面寫進對應的檔案，不寫回 App.tsx | 全部 |
 | `src/styles/` | 介面的樣式，一區一檔（`menu.css`、`office.css`、`till.css`…）；`src/index.css` 只照層疊的順序 `@import` 它們（第 604 項：原本 7,958 行一個檔） | （CSS） |
 
 規則：

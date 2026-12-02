@@ -1,0 +1,162 @@
+// (item 1140: out of App.tsx) orders: starting over, refunds, the menu's entries ordered, drinks and sides sold
+import { SAVE_KEY, RESUME_KEY } from '@/app/saved'
+import { DRINKS_KEY, TISSUES_KEY, TASTED_KEY, TILL_CASH, SIDE_SALE, CALM_ASK, RIDERS, type DrinkId, DRINKS } from '@/shops/grill/bar'
+import { METER_KEY, VISITS_KEY, DAYS_KEY, BOSS_FATIGUE_KEY } from '@/app/keys'
+import { startingSupplies } from '@/game/stock/supplies'
+import { useRef, useEffect, useCallback } from 'react'
+import { BOSS_FX } from '@/shops/grill/staff/Boss'
+import { tl, nameIn } from '@/data/i18n'
+import { CALM } from '@/game/guests/calm'
+import { cardFee, platformCut } from '@/game/money/costs'
+import { type Dish as DishInfo, DISHES } from '@/data/menu'
+import { refundFor } from '@/game/money/till'
+import { ALL_ITEMS } from '@/app/dishes'
+import { type Entry, partEn, findItem } from '@/data/recipes'
+import { needOf, canServe, entryCost, partsOf } from '@/game/money/economy'
+import { unitCost } from '@/game/stock/drinkStock'
+import type { OwnerTillPart } from './ownerTill'
+import type { ChatCore } from '@/app/core/chat'
+import type { MoneyCore } from '@/app/core/money'
+import type { KitchenCore } from '@/app/core/kitchen'
+import type { StockPart } from './stock'
+import type { GuestsPart } from './guests'
+import type { MenuPart } from './menu'
+
+export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore: KitchenCore, guestsPart: GuestsPart, stockPart: StockPart, ownerTillPart: OwnerTillPart, menuPart: MenuPart) {
+  const { lang, langRef, say, talk } = chatCore
+  const { bills, book, owing, setEntryCount } = moneyCore
+  const { active, sayOrder, sellSide, sellSideRef, setOrdersBy, setStock, stockRef } = kitchenCore
+  const { feedSeq, setFeed } = guestsPart
+  const { setPaidTick } = stockPart
+  const { saveRef } = ownerTillPart
+  const { menuByRef } = menuPart
+  /** the game started over: every save cleared, the page loaded fresh (the shop menu's 重新開始 after it asks; the closing-down sheet's
+   * button, item 239: the player's own press either way, the only thing that clears the drinks' save) */
+  const startOver = () => {
+    try {
+      localStorage.removeItem(SAVE_KEY)
+      localStorage.removeItem(DRINKS_KEY)
+      localStorage.removeItem(METER_KEY)
+      localStorage.removeItem(VISITS_KEY)
+      localStorage.removeItem(DAYS_KEY)
+      localStorage.removeItem(TISSUES_KEY)
+      // (and the sake the owner's tasted at the stand (item 363))
+      localStorage.removeItem(TASTED_KEY)
+      // (and how tired the owner is (item 444))
+      localStorage.removeItem(BOSS_FATIGUE_KEY)
+      // (and this tab's kept progress, from a lost 3D view: never brought back over the fresh start)
+      sessionStorage.removeItem(RESUME_KEY)
+    } catch {
+      // storage blocked
+    }
+    saveRef.current = { ledger: { revenue: 0, food: 0, fuel: 0, wage: 0, bought: 0, offering: 0, promo: 0, till: 0, tillIn: 0, utility: 0, overtime: 0, night: 0, rent: 0, platform: 0, cardFee: 0, tossed: 0, refunds: 0, gift: 0 }, stock: startingSupplies(), hired: {}, notes: {}, owner: null, opened: {} }
+    window.location.replace(window.location.pathname + '?v=' + Date.now())
+  }
+  // (the owner taking money out of the register's drawer: it goes into the shop's cash)
+  const sayRef = useRef(say)
+  sayRef.current = say
+  useEffect(() => {
+    TILL_CASH.onTake = (amount) => {
+      book('till', amount)
+      // (and the boss, wherever he is, delighted (the owner's): a line, a hop, coins and hearts)
+      BOSS_FX.joyAt = performance.now()
+      sayRef.current(tl(langRef.current, `從收銀機取出 NT$${amount.toLocaleString()}`, `レジから NT$${amount.toLocaleString()} を取り出しました`, `Took NT$${amount.toLocaleString()} from the till`))
+    }
+    // (a bill paid at the till, as the cash key's pressed (bar's payIn): settled; cash into the drawer, apart from the cash in hand till it's
+    // taken out; a card's in hand at once)
+    SIDE_SALE.sell = (id, guest) => sellSideRef.current(id, guest)
+    // (a customer kept waiting given a dish on the house (item 348, game/calm): its cost the shop's)
+    CALM_ASK.onDone = (_id, kind) => { if (CALM[kind].cost) book('food', CALM[kind].cost) }
+    TILL_CASH.onPaid = (guest, amount, card) => {
+      for (const tabs of Object.values(bills.current)) { const t = tabs[guest]; if (t) { t.settled = true; owing.current.delete(t) } }
+      // (a card's money in the bank at once, less what the card company keeps of it (game/costs, item 210))
+      if (card) { setPaidTick((n) => n + 1); book('cardFee', cardFee(amount)) }
+      else book('tillIn', amount)
+    }
+    return () => { TILL_CASH.onTake = null; TILL_CASH.onPaid = null; CALM_ASK.onDone = null; SIDE_SALE.sell = () => false }
+  }, [langRef, sellSideRef, bills, owing, setPaidTick, book])
+  /** a customer walked out: take back the price of what they didn't eat */
+  const refund = (ids: string[], d: DishInfo, guest?: number, why?: string) => {
+    // (what they paid for the menu's dishes, in proportion to what of it they didn't get)
+    // (a side at its own price, the rest their share of what the dishes came to (item 203))
+    const bill = guest !== undefined ? bills.current[d.id]?.[guest] : undefined
+    const back = bill ? refundFor(bill, ids) : null
+    const total = back ? back.back
+      : ids.reduce((n, id) => n + ((ALL_ITEMS.get(id) ?? d.bases.find((b) => b.id === id))?.price ?? 0), 0)
+    // (and off what they pay at the till: it rang up the whole bill all the same, into the drawer (item 195))
+    if (bill && back) Object.assign(bill, back.tab)
+    if (total) { book('revenue', -total, `refund-${why ?? 'other'}`); book('refunds', total) }
+  }
+  /**
+   * A customer orders a dish off the menu: its parts come out of stock, it's paid at the menu's price, its cost is
+   * the food and the seasonings, and its food is put out to be cooked. False if it can't be had now.
+   */
+  /** `reuse`: how many of each of its parts the kitchen makes from portions already put out and eaten (no new ones put out for those) */
+  /** `atTill`: they pay at the till as they leave (sat in), not as they order (a takeaway) */
+  /** `warm`: so many of its parts' ids served from what's kept warm, cooked and paid for already: none taken from stock nor costed again
+   * (item 203) */
+  const orderEntry = (e: Entry, guest: number, reuse: Record<string, number> = {}, atTill = true, warm: Record<string, number> = {}): boolean => {
+    const d = DISHES.find((x) => x.id === e.shop)!
+    const need = needOf(e, warm)
+    if (!canServe(e, stockRef.current, warm)) return false
+    // (a full fire doesn't turn the order away (item 203: with its eight places taken, every skewer ordered was refused, and the customer
+    // went out with "nothing to be had"): the kitchen takes it all the same, and it waits its turn in the fridge, then on the board, till a
+    // place round the fire comes free (game/fireSlots); the test grill, the shop closed, still holds to the fire's room)
+    stockRef.current = { ...stockRef.current }
+    for (const [k, q] of Object.entries(need)) stockRef.current[k] = (stockRef.current[k] ?? 0) - q
+    setStock((st) => {
+      const next = { ...st }
+      for (const [k, q] of Object.entries(need)) next[k] = (next[k] ?? 0) - q
+      return next
+    })
+    book('revenue', e.price, 'dish')
+    book('food', entryCost(e, warm), 'dish')
+    // (a delivery's order, placed through the platform its rider rides for: what it keeps of it (game/costs, item 210))
+    if (!atTill && RIDERS.has(guest)) book('platform', platformCut(e.price))
+    setOrdersBy((b) => {
+      const cur = { ...b.open[d.id] }
+      for (const [k, q] of Object.entries(partsOf(e))) cur[k] = (cur[k] ?? 0) + Math.max(0, q - (reuse[k] ?? 0))
+      return { ...b, open: { ...b.open, [d.id]: cur } }
+    })
+    const tabs = (bills.current[d.id] ??= {})
+    let bill = tabs[guest]
+    if (!bill) { bill = tabs[guest] = { paid: 0, parts: 0, atTill }; if (atTill) owing.current.add(bill) }
+    bill.paid += e.price
+    bill.parts += e.parts.length
+    setEntryCount((c) => ({ ...c, [e.key]: (c[e.key] ?? 0) + 1 }))
+    const key = ++feedSeq.current
+    setFeed((fd) => [...fd.slice(-2), { key, id: e.key, guest }])
+    // (in English, its name made the menu's way, from its parts: the entry carries only the Chinese and the Japanese)
+    const en = e.parts.map((pt) => partEn(findItem(d, pt.id)?.en, pt.dabs, d.roast ? 'grill' : 'plain', pt.id) ?? pt.name).join(' & ')
+    sayOrder(guest, e.key, nameIn(lang, { ...e, en }))
+    window.setTimeout(() => setFeed((fd) => fd.filter((x) => x.key !== key)), 3200)
+    return true
+  }
+  /** a customer helped themselves to a drink from the fridge: paid for at its price, its cost what the bottle cost (its case's share, item 203) */
+  const sellDrink = (guest: number, id: DrinkId) => {
+    const d = DRINKS.find((x) => x.id === id)
+    if (!d) return
+    book('revenue', d.price, 'drink')
+    book('food', unitCost(id), 'drink')
+    // (dev: how many drinks have been sold, for tests/e2e)
+    if (import.meta.env.DEV) { const w = window as unknown as { __drinksSold?: number }; w.__drinksSold = (w.__drinksSold ?? 0) + 1 }
+    // (and on their bill, paid with their dishes at the till)
+    const tabs = (bills.current[DISHES[active].id] ??= {})
+    let t = tabs[guest]
+    if (!t) { t = tabs[guest] = { paid: 0, parts: 0, atTill: true }; owing.current.add(t) }
+    t.drink = (t.drink ?? 0) + d.price
+    talk('order', lang === 'en' ? `took a ${((d as { en?: string }).en ?? d.zh).toLowerCase()} from the fridge` : lang === 'ja' ? `冷蔵庫から${d.ja}を取った` : `從冰箱拿了 ${d.zh}`, guest)
+  }
+  const sellDrinkRef = useRef(sellDrink)
+  sellDrinkRef.current = sellDrink
+  sellSideRef.current = sellSide
+  const onDrink = useCallback((guest: number, id: DrinkId) => sellDrinkRef.current(guest, id), [])
+  const orderEntryRef = useRef(orderEntry)
+  orderEntryRef.current = orderEntry
+  const onOrderEntry = useCallback((key: string, guest: number, reuse?: Record<string, number>, atTill?: boolean, warm?: Record<string, number>) => {
+    const e = Object.values(menuByRef.current).flat().find((x) => x.key === key)
+    return !!e && orderEntryRef.current(e, guest, reuse, atTill, warm)
+  }, [menuByRef])
+  return { onDrink, onOrderEntry, refund, startOver }
+}
+export type OrdersPart = ReturnType<typeof useOrders>

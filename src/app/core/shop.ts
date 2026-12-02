@@ -1,0 +1,44 @@
+// (item 1140: out of App.tsx) the shop running or not, the staff hired and the customers' reviews
+import { useState, useRef, useMemo } from 'react'
+import { type Rota, onShift } from '@/game/staff/shifts'
+import { SAVED } from '@/app/saved'
+import type { Role } from '@/data/staff'
+import { CANDIDATES } from '@/game/staff/hiring'
+import { dutyDay, ON_DUTY } from '@/game/world/shopState'
+import { minutesNow } from '@/ui/kit/clockStore'
+import { type Visit, reviewsOf, rateShop } from '@/game/guests/reputation'
+import { VISITS_KEY } from '@/app/keys'
+
+export function useShopCore() {
+  // AI simulation: a chef and customers, and what they've said lately
+  // (the running costs are ticked in a second-by-second effect further down)
+  const [ai, setAi] = useState(false)
+  /** a new day by the game's clock: the applicants' new lot, the dice back */
+  const newDay = useRef<(day: number) => void>(() => {})
+  // the staff hired at each shop (by worker id) and how tired each is
+  const [hired, setHired] = useState<Record<string, Record<string, Rota>>>(() => SAVED?.hired ?? {})
+  // (only the shift on duty (game/shifts, the owner's): the business day open, or the one coming while it's shut)
+  const staffOf = (dishId: string, role?: Role) =>
+    (CANDIDATES[dishId] ?? []).filter((w) => hired[dishId]?.[w.id] && onShift(hired[dishId][w.id].shift, dutyDay(ai)) && (!role || w.role === role))
+  /** how many hours they've been on today (clocked in since the opening) */
+  const hoursToday = (id: string) => { const since = ON_DUTY.in.get(id); return since === undefined || !ai ? 0 : Math.max(0, (minutesNow() - since) / 60) }
+  // the customers' visits, scored as they went (game/reputation): the shop's rating, shown from its sign (the owner's); kept in the browser
+  const [shopVisits, setShopVisits] = useState<Visit[]>(() => {
+    try { const v = JSON.parse(localStorage.getItem(VISITS_KEY) ?? 'null'); if (Array.isArray(v)) return v as Visit[] } catch { /* (none kept) */ }
+    return []
+  })
+  // (the reviews: the visits written up; the rating's of them (item 210))
+  const shopReviews = useMemo(() => reviewsOf(shopVisits), [shopVisits])
+  const shopRating = useMemo(() => rateShop(shopReviews), [shopReviews])
+  const shopRatingRef = useRef(shopRating)
+  // (a gripe after the visit's been scored: no receipt as they paid, the printer out of paper and no spare roll (game/receipts); added to their
+  // visit, or kept for it if it isn't scored yet)
+  const visitsNow = useRef(shopVisits)
+  const lastOpenDay = useRef(-1)
+  // 自動營運: the whole shop runs itself — hiring whoever's missing, buying in, having the kitchen work out a menu,
+  // opening, ordering more as it sells, and shutting for a rest when the staff are worn out — one step every few
+  // seconds (each step acts on the state as it is then, so it does one thing at a time)
+  const [auto, setAuto] = useState(false)
+  return { ai, auto, hired, hoursToday, lastOpenDay, newDay, setAi, setAuto, setHired, setShopVisits, shopRating, shopRatingRef, shopReviews, shopVisits, staffOf, visitsNow }
+}
+export type ShopCore = ReturnType<typeof useShopCore>

@@ -100,6 +100,7 @@
 ### 2-00d　2026-11-24（細節在 `TASKS.md` 第 604、611、630、652 項、`WORKLOG.md`）
 
 - 整理資料夾與大檔（第 604 項，店主 11-23「資料夾跟 code 沒分類好，App.tsx 4000 多行，index.css 7000 多?」）：全部是純搬移、程式碼逐行相同。`index.css` 拆成 `src/styles/` 38 檔（建置出的 CSS 逐位元組相同）；`App.tsx` 的場景、鏡頭、燈光等到 `src/app/`；`DiningRoom`、`Roasting`、`GuestBar3D` 三個萬行檔拆出 `dining/`、`roasting/`、`guestbar/`（各自的主元件 `RoastingImpl`、`GuestBar3DImpl` 留原檔）；`game/`、`ui/`、`scene/`、`shops/grill/` 照領域分子資料夾（CLAUDE.md 的資料夾表）。探針用網址載模組的路徑改寫：`tests/e2e/_moves604.mjs`（在 git 外）。
+- App 元件本體拆開（第 1140 項，店主 12-02「不是阿，App.tsx 還是3498行，你沒動」「這份優化你必須先完成它」；第 604 項只做了前半，App 元件本體留著，長回 3,497 行）：`App.tsx` 3,497 → 97 行，只剩組裝。本體 419 個敘述照領域搬進 `src/app/core/`（5 個：說話、視角、錢、店、廚房，別的部分要先用到的狀態與函式）與 `src/app/domains/`（21 個 hook，照原本的順序呼叫，effect 的先後不變），JSX 照區塊搬進 `src/app/screen/` 五個元件（片段，畫出的 DOM 一樣），存檔的形狀與 `SAVED` 到 `src/app/saved.ts`。用 TypeScript 的型別檢查器解析每個名字指到哪裡、用腳本自動搬（一次性的工具，不進 git），程式逐字相同，只改了這幾處：`researchDish` 不用元件裡的任何值，提到模組層；`book` 包成 `useCallback(…, [])`（它只呼叫穩定的 `setLedger`）；從別的 hook 拿到的 setter 與 ref 列進依賴陣列（身分不變，不影響行為；lint 在 App 裡認得它們穩定，跨過 hook 的參數就認不得）；一處 `SAVED.lang` 改 `SAVED?.lang`（同檔的常數 TypeScript 在回呼裡認得已排除 null，import 進來的就不認得）；`saved.ts` 的宣告加上 `export`。驗證：tsc、npm test 1,156、build、e2e（`flow.mjs`）、一整天的 dayaudit 通過；lint 的 exhaustive-deps 21 = 21，React Compiler 的規則（refs、immutability…）多了 40 個：原本的 App 太大，編譯器整個略過，拆開後才看得到裡面原本就有的寫法（render 時讀寫 ref），不是新寫的。新的狀態與流程寫進對應的 hook，不要寫回 App.tsx。
 - 客人等太久、浪費食材（第 630 項）：盤子補得勤、烤製時間 ×0.75、清酒單修好、吃過一道的客人等下一道 40 分鐘、自動營運開店前少量補貨；等第一口中位數 52.8 → 40.8 分、退款 2,678 → 488。
 - 老闆被拖曳放下（第 652 項）：落點離每個人身體中心 0.6 m、睡覺的路照地圖繞過凳子；清酒杯台往前 0.035 並 Reset（第 611 項，店主寫 Z 0.35，照字面會浮在半空）。
 
@@ -174,8 +175,8 @@
 1. **瀏覽器存的飲料庫存不能被清掉。**
    - 存在 localStorage `jgs-drinks-1`（`grill/bar.ts` 第 399 行 `DRINKS_KEY`）。
    - 讀取的 `readDrinks`（`game/drinkStock.ts` 第 78 行）只要存檔的櫃數、層數、每層格數跟 `FRIDGE_UNITS`（`grill/bar.ts` 第 373 行）對不上，或有不認得的飲料 id，就整個當新店、櫃子清空。
-   - 所以：不改這個 key 的名字；不把它加進載入時清除的清單（`App.tsx` 第 150 行那一串）；改 `FRIDGE_UNITS` 的格數或飲料以前，先寫好把舊存檔對到新位置的轉換，不能讓 `readDrinks` 退回空櫃。
-   - 只有玩家按「重新開始」才清（`App.tsx` 第 2980 行）。
+   - 所以：不改這個 key 的名字；不把它加進載入時清除的清單（`App.tsx` 第 150 行那一串；第 1140 項起在 `src/app/saved.ts` 的 `SAVED`）；改 `FRIDGE_UNITS` 的格數或飲料以前，先寫好把舊存檔對到新位置的轉換，不能讓 `readDrinks` 退回空櫃。
+   - 只有玩家按「重新開始」才清（`App.tsx` 第 2980 行；第 1140 項起在 `src/app/domains/orders.ts` 的 `startOver`）。
 
 **燈光與開關**
 
@@ -184,7 +185,7 @@
    - 線路定義在 `game/roomLights.ts` 第 10 行：`room`、`door`、`wcM`、`wcF`。男、女廁另有一個雙聯開關（`DiningRoom.tsx` 第 4321 行）。
 3. **營業中只關店內電燈時，門口燈籠會繼續亮。**
    - 兩條線路各自獨立（`lightOn`，`game/roomLights.ts` 第 15 行）。
-   - 門口燈籠只在開店時自動點亮、開始收店（最後點餐）時自動熄滅（`lanternsLit`，同檔第 28 行；`App.tsx` 第 1314 行），中間照樣能用開關手動切。
+   - 門口燈籠只在開店時自動點亮、開始收店（最後點餐）時自動熄滅（`lanternsLit`，同檔第 28 行；`App.tsx` 第 1314 行；第 1140 項起在 `src/app/domains/shopDay.ts`），中間照樣能用開關手動切。
 4. 逃生出口燈哪個開關都關不掉（`exitSignLit`，`game/roomLights.ts` 第 31 行）。
 
 **渲染**
@@ -261,7 +262,7 @@ $env:WC_ONLY = "washstand"; & "C:\Program Files\Blender Foundation\Blender 5.2\b
 
 | 東西 | 檔案 | 說明 |
 |---|---|---|
-| 整間店的 3D | `App.tsx`（Canvas、燈光、視角、時鐘、帳本） | 場景分三批載入（`scene/render/Later.tsx`），載入畫面等全部畫出來、著色程式編好（`scene/render/Prewarm.tsx`）才收起 |
+| 整間店的 3D | `app/screen/AppCanvas.tsx`、`app/Scene.tsx`（Canvas、燈光、視角）；時鐘、帳本在 `app/core`、`app/domains`（第 1140 項起，以前在 `App.tsx`） | 場景分三批載入（`scene/render/Later.tsx`），載入畫面等全部畫出來、著色程式編好（`scene/render/Prewarm.tsx`）才收起 |
 | 灶台、吧台本體、烤物流程 | `grill/Roasting.tsx` | 灶台上的擺設由桌面位移 `moved` 定位；調味架固定（`FIXED`） |
 | 客人、外場、收銀台、地板、玄關 | `grill/GuestBar3D.tsx` | 地板是 `RoomFloorImpl`；客人的鞋子、醬油碟是 `SeatBits` |
 | 牆、牆上的東西、廁所房間、飲料櫃、圓窗 | `grill/DiningRoom.tsx` | 圓窗 `RoundWindow`、拉門與窗外景色 `RoundShoji`、景色著色器 `ROUND_VIEW` |

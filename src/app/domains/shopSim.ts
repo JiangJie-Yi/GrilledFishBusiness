@@ -1,0 +1,361 @@
+// (item 1140: out of App.tsx) the shop as it runs: its rounds, its timers, its costs
+import { useEffect, useRef } from 'react'
+import { paused, GAME_SPEED } from '@/scene/kit/speed'
+import { DISHES } from '@/data/menu'
+import { keeperIn } from '@/game/stock/stocker'
+import { CANDIDATES } from '@/game/staff/hiring'
+import { ON_DUTY, SHOP, LATE, dutyDay, idleTick, STAFF_IDLE, STAFF_SKILLS, STAFF_TIRED, PREP_CREW, LAST_CALL } from '@/game/world/shopState'
+import { keeperEvery, keepsDry, restockOrder } from '@/game/money/economy'
+import { isSupply, supplyName } from '@/game/stock/supplies'
+import { UI, nameIn } from '@/data/i18n'
+import { personName } from '@/data/people'
+import { ALL_ITEMS } from '@/app/dishes'
+import { buyingNow, isLate, lastCall, hoursEnd, crewPay } from '@/game/world/hours'
+import { getClock, advanceClock } from '@/ui/kit/clockStore'
+import { effective, workFatigue, tireNow, activityOf, restPerHour, isTired } from '@/data/staff'
+import { bossTire, BOSS_BODY, bossRest } from '@/game/staff/bossStamina'
+import { BOSS_FATIGUE_KEY, METER_KEY } from '@/app/keys'
+import { onShift } from '@/game/staff/shifts'
+import { TILL_STATE, UTILITY, SINK, DRAIN_FLOW, TOILETS, CUBBY_OPEN, GRILL_SEATS, tissuesAt, setTissues } from '@/shops/grill/bar'
+import { crewChatTick } from '@/shops/grill/staff/crewTalk'
+import { arrivalsOf, ARRIVE_FROM } from '@/game/staff/commute'
+import { OPEN_HOME } from '@/data/commuteLines'
+import { crowdPart } from '@/data/guests'
+import { pour } from '@/game/world/drain'
+import { meterAdd, energyOver, nextDay } from '@/game/money/utilities'
+import { getLights } from '@/scene/render/lightsStore'
+import { getBgmOff } from '@/ui/kit/bgmStore'
+import { FREEZER_TEMP, FREEZER } from '@/shops/grill/decor/Decor'
+import { TISSUE, refillBoxes } from '@/game/stock/tissues'
+import { TOWEL, SOAP, topUp, TOWEL_FULL, TOWEL_REFILL_AT, SOAP_FULL, SOAP_REFILL_AT } from '@/game/guests/washroom'
+import { IS_TOUCH } from '@/app/renderer'
+import { setPull, pullNow } from '@/ui/kit/pullStore'
+import type { PrepPart } from './prep'
+import type { KitchenCore } from '@/app/core/kitchen'
+import type { ChefPart } from './chef'
+import type { ChatCore } from '@/app/core/chat'
+import type { MoneyCore } from '@/app/core/money'
+import type { GuestsPart } from './guests'
+import type { StaffPart } from './staff'
+import type { ShopCore } from '@/app/core/shop'
+import type { ShopDayPart } from './shopDay'
+import type { StagePart } from './stage'
+import type { OwnerTillPart } from './ownerTill'
+
+export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: ShopCore, kitchenCore: KitchenCore, shopDayPart: ShopDayPart, staffPart: StaffPart, guestsPart: GuestsPart, ownerTillPart: OwnerTillPart, chefPart: ChefPart, stagePart: StagePart, prepPart: PrepPart) {
+  const { lang, langRef, say, talk } = chatCore
+  const { book } = moneyCore
+  const { ai, lastOpenDay, newDay, setAi, setAuto, setHired } = shopCore
+  const { active, sellable, setActive, setStock, shiftStockRef, stock, stockRef } = kitchenCore
+  const { closing, crowdSay, crowdWas, hoursOver, lastCallSay, sayStaff, setClosing } = shopDayPart
+  const { pairsNow, setBossFatigue } = staffPart
+  const { guestsBy, guestsRef, meterRef, meterTick, setMeterShown } = guestsPart
+  const { opened } = ownerTillPart
+  const { tossRef } = chefPart
+  const { fire } = stagePart
+  const { aiRef, lastRound, prepIdsRef, prepRef, prepSaid, restockRef, roundLeft, setPrep } = prepPart
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      if (paused()) return
+      const { cash, menuBy, hired, active, lang } = restockRef.current
+      let money = cash
+      for (const d of DISHES) {
+        // (item 1100: the keeper in the shop just now, the shop open and they clocked in and not gone home (game/stock/stocker's keeperIn),
+        // not just one hired: after the night's shut their rounds went on all night in their name. With none in, nothing's thrown out or
+        // ordered in a keeper's name: what goes off waits for them at the next opening (or the owner's own 丟掉 in the stock), and their use
+        // is counted afresh from then)
+        const keeper = keeperIn(CANDIDATES[d.id] ?? [], hired[d.id], ON_DUTY, SHOP.open)
+        if (!keeper) { delete roundLeft.current[d.id]; continue }
+        const fatigue = hired[d.id][keeper.id].fatigue
+        const now = Date.now()
+        // (their pace in the shop's own time (item 630: by the clock on the wall, at x2 one round in an hour and a half of the shop's))
+        if (now - (lastRound.current[d.id] ?? 0) < keeperEvery(keeper.speed, fatigue, GAME_SPEED.value) * 1000) continue
+        lastRound.current[d.id] = now
+        // (what's gone off past eating thrown out first (item 203): counted as stock, it was never reordered, and went on the fire)
+        // (how much of each went since the last round, before anything gone off's thrown out (item 343): what to have for the next)
+        const seen = stockRef.current, last = roundLeft.current[d.id]
+        const use = last ? Object.fromEntries(Object.entries(last).map(([k, n]) => [k, Math.max(0, (n as number) - (seen[k] ?? 0))])) : undefined
+        const tossed = Object.keys(stockRef.current).filter((k) => !isSupply(k) && !keepsDry(k)).map((k) => [k, tossRef.current(k)] as const).filter(([, n]) => n > 0)
+        if (tossed.length && DISHES[active].id === d.id) talk('stock', UI[lang].tossed(personName(keeper, lang), tossed.map(([k, n]) => {
+          const it = ALL_ITEMS.get(k) ?? d.bases.find((b) => b.id === k)
+          return `${(it ? nameIn(lang, it) : null) ?? k} ${n}`
+        }).join('、')))
+        // (item 787: bought only from an hour and a half before the hours (game/hours' buyingNow); the rest of the day what's gone off is thrown
+        // out and nothing bought: from six in the morning on the chilled was bought at once, half gone by the opening and out the morning after)
+        const { buy, cost, fuel } = buyingNow(getClock().minute)
+          ? restockOrder(d, menuBy[d.id] ?? [], stockRef.current, money, effective(keeper, fatigue, LATE.on) * 100, use)
+          : { buy: {} as Record<string, number>, cost: 0, fuel: 0 }
+        roundLeft.current[d.id] = { ...stockRef.current }
+        for (const [k, n] of Object.entries(buy)) roundLeft.current[d.id][k] = (roundLeft.current[d.id][k] ?? 0) + n
+        if (!cost && !fuel) continue
+        money -= cost + fuel
+        book('bought', cost)
+        // (the charcoal's sacks are fuel)
+        if (fuel) book('fuel', fuel)
+        stockRef.current = { ...stockRef.current }
+        for (const [k, n] of Object.entries(buy)) stockRef.current[k] = (stockRef.current[k] ?? 0) + n
+        setStock((st) => {
+          const next = { ...st }
+          for (const [k, n] of Object.entries(buy)) next[k] = (next[k] ?? 0) + n
+          return next
+        })
+        if (DISHES[active].id === d.id) {
+          const names = Object.entries(buy).map(([k, n]) => {
+            const it = ALL_ITEMS.get(k) ?? d.bases.find((b) => b.id === k)
+            return `${(it ? nameIn(lang, it) : null) ?? supplyName(k, lang) ?? k} ${n}`
+          })
+          talk('stock', UI[lang].restocked(personName(keeper, lang), names.join('、')))
+        }
+      }
+    }, 1000)
+    return () => window.clearInterval(id)
+    // (everything it reads is in restockRef; book and talk only set state)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restockRef, roundLeft, lastRound, stockRef, tossRef, setStock])
+  // tiredness: the open shop's staff tire as they work (the less stamina, the faster), everyone else rests; and wages
+  // (the clock, the meter and what's counted by the second still tick every second; the staff's tiredness and the wage and the water and
+  // power booked to the ledger every fifth, as five seconds' worth: each of those is a redraw of the whole page, and at one a second, with the
+  // payments and the talk, the page was drawn three times a second, each one 30-50 ms in the dev build: the stutter at closing time, item 24)
+  const slowTick = useRef({ n: 0, wage: 0, utility: 0, overtime: 0, night: 0 })
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const st5 = slowTick.current
+      st5.n++
+      const fifth = st5.n % 5 === 0
+      // (the owner too (item 444): at his fire with the shop open, tiring, busy while someone's waiting for their food; with it shut, resting,
+      // faster asleep on his futon down here (game/bossStamina))
+      if (fifth) {
+        const hours = GAME_SPEED.value * 5 / 60
+        const busy = (guestsRef.current[aiRef.current.shop] ?? []).some((g) => g.state === 'waiting')
+        const f = aiRef.current.ai ? bossTire(BOSS_BODY.fatigue, hours, busy, LATE.on) : bossRest(BOSS_BODY.fatigue, hours, BOSS_BODY.bed === 'asleep')
+        if (Math.abs(f - BOSS_BODY.fatigue) > 1e-6) {
+          BOSS_BODY.fatigue = f
+          setBossFatigue(Math.round(f * 10) / 10)
+          try { localStorage.setItem(BOSS_FATIGUE_KEY, f.toFixed(2)) } catch { /* (storage blocked) */ }
+        }
+      }
+      if (fifth) setHired((h) => {
+        // (nothing changes for someone fully rested and resting: then nothing re-renders)
+        let changed = false
+        const next: typeof h = {}
+        for (const [shop, ws] of Object.entries(h)) {
+          next[shop] = {}
+          for (const [wid, st] of Object.entries(ws)) {
+            const w = CANDIDATES[shop].find((x) => x.id === wid)!
+            // (at work: the shop open and their shift on (game/shifts))
+            const working = aiRef.current.ai && aiRef.current.shop === shop && onShift(st.shift, dutyDay(true))
+            // (by the game's clock: a minute of it a second, sped up with the game)
+            // (faster in the deep night, and as their special skills make it (the owner's); resting, not below what a run of days leaves)
+            // (at work, as they're about (the owner's): busy, tiring; standing by, hardly; slacking, getting a little back (data/staff's
+            // workFatigue); the cashier idle while no one's paying)
+            if (working && w.role === 'cashier') idleTick(wid, TILL_STATE.k < 0, GAME_SPEED.value * 5)
+            const fatigue = working ? workFatigue(st.fatigue, tireNow(w, LATE.on), activityOf(STAFF_IDLE.get(wid)), GAME_SPEED.value * 5 / 60)
+              : Math.max(Math.min(st.fatigue, st.floor ?? 0), st.fatigue - restPerHour / 60 * GAME_SPEED.value * 5)
+            if (w.skills?.length) STAFF_SKILLS.set(wid, w.skills)
+            else STAFF_SKILLS.delete(wid)
+            if (fatigue !== st.fatigue) changed = true
+            next[shop][wid] = fatigue === st.fatigue ? st : { ...st, fatigue }
+            // (worn out: at half, and it shows beside them (StaffWords' TiredBadges, the 3D's own paces))
+            if (isTired(fatigue)) STAFF_TIRED.add(wid)
+            else STAFF_TIRED.delete(wid)
+          }
+        }
+        return changed ? next : h
+      })
+      // (open and not busy (few waiting for their food): now and then two of the crew have a word, as they get on (crewTalk, item 324))
+      if (aiRef.current.ai) crewChatTick(langRef.current, 1, (guestsRef.current[aiRef.current.shop] ?? []).filter((g) => g.state === 'waiting').length > 5, pairsNow.current,
+        getClock().minute)
+      // (the game's clock: a minute of the game's for each second (the owner's), sped up with the game; only its face redraws, and the page
+      // at dusk, at dawn and at midnight)
+      const was = getClock().minute
+      const dayWas = getClock().day
+      advanceClock(GAME_SPEED.value)
+      // (a new day: a new lot of applicants, and the dice back to two (the owner's))
+      if (getClock().day !== dayWas) newDay.current(getClock().day)
+      // (item 1117: the day's getting ready: from ARRIVE_FROM on a day the shop's not opened on yet, the shift coming in one after another,
+      // each at their own time (PREP_CREW; who's on duty begun afresh as it begins); the first two to come say good morning as they come.
+      // The day's times known from noon (his companion down at the bar goes up in time for hers, CompanionAtBar), worked out again as it
+      // begins (anyone hired meanwhile))
+      {
+        const c = getClock()
+        const coming = !aiRef.current.ai && c.day > lastOpenDay.current
+        const times = () => new Map([...arrivalsOf(prepIdsRef.current, dutyDay(false))].map(([id, m]) => [id, c.day * 1440 + m]))
+        if (coming && c.minute >= 12 * 60 && PREP_CREW.day !== dutyDay(false)) {
+          PREP_CREW.day = dutyDay(false)
+          PREP_CREW.at = times()
+          PREP_CREW.came.clear()
+        }
+        const prepNow = coming && c.minute >= ARRIVE_FROM && PREP_CREW.day === dutyDay(false)
+        if (prepNow && !prepRef.current) {
+          PREP_CREW.at = times()
+          ON_DUTY.in.clear()
+          ON_DUTY.out.clear()
+          ON_DUTY.coming.clear()
+          prepSaid.current.clear()
+        }
+        if (prepNow) for (const id of PREP_CREW.came) {
+          if (prepSaid.current.has(id)) continue
+          prepSaid.current.add(id)
+          if (prepSaid.current.size <= 2 && !id.startsWith('house-')) sayStaff.current(id, OPEN_HOME, PREP_CREW.day, prepSaid.current.size - 1)
+        }
+        if (prepNow !== prepRef.current) { prepRef.current = prepNow; setPrep(prepNow) }
+      }
+      // (the deep night, past midnight till the sky lightens (game/hours): the staff tire faster, a different crowd comes in, the night
+      // owls at their best)
+      LATE.on = isLate(getClock().minute)
+      // (the last half hour: takeaways only (game/hours' lastCall); said once as it starts)
+      const lastNow = lastCall(getClock().minute)
+      if (lastNow && !LAST_CALL.on && aiRef.current.ai) lastCallSay.current()
+      LAST_CALL.on = lastNow
+      // (a new part of the night, and so another crowd (item 377): said as it begins, while the shop's open (not at its opening: its first
+      // part's said then too, once))
+      const partNow = crowdPart(getClock().minute)
+      if (!aiRef.current.ai) crowdWas.current = null
+      else if (partNow !== crowdWas.current) { crowdWas.current = partNow; if (!lastNow) crowdSay.current(partNow) }
+      // (the hours over (04:30, the owner's): shut up as by hand, last orders and all)
+      if (aiRef.current.ai && hoursEnd(was, getClock().minute)) hoursOver.current()
+      // (and the staff's wages while the shop's open, by the game's clock: each tick is GAME_SPEED of its minutes, and an hour of it is an
+      // hour's pay (item 210: a minute was paid as a second, a sixtieth of the wage); in the same tick, so the two are one redraw of the page)
+      // (as Japan's labour law has it (game/hours' payFor, the owner's, 2026-11-16: the shop's in Osaka): the hours past eight and the night's
+      // (22:00 to 05:00) a quarter more each, the two extras kept apart too, as the books' notes of them)
+      // (each of them from when they're in at their place till they've gone home (game/hours' crewPay, item 336, the owner's: 「沒來上班也
+      // 扣?」): not the whole shift from the moment the shop opened, those still on their way in as well; their eight hours their own)
+      if (aiRef.current.ai) {
+        const now = getClock()
+        const p = crewPay(aiRef.current.crew.map((w) => ({ wage: w.wage, since: ON_DUTY.in.get(w.id), gone: ON_DUTY.out.has(w.id) })), GAME_SPEED.value,
+          now.day * 1440 + now.minute)
+        st5.wage += p.pay
+        st5.overtime += p.over
+        st5.night += p.night
+      }
+      // (and the water and power (the owner's: what keeping it going costs), metered by the second against the month)
+      const k = GAME_SPEED.value
+      const uses = UTILITY.uses
+      UTILITY.uses = {}
+      // (the sink's tap left running: a minute's worth a minute of the game's clock, k of them a tick (item 210: it was counted as a second's))
+      // (and down the drain at the back as it runs (item 764): a second's worth of its minute a tick, the drain's clock being the pictures')
+      if (SINK.tap) { uses.tap = (uses.tap ?? 0) + k; pour(DRAIN_FLOW, 'tap', k / 60) }
+      // (and the toilets' washstand taps, turned on by hand and left running)
+      for (const w of [TOILETS.m, TOILETS.f]) if (w.tap) { uses.wcTap = (uses.wcTap ?? 0) + k; pour(DRAIN_FLOW, 'wcTap', k / 60) }
+      // (and the power drawn over the tick's k minutes of the game's clock (item 210: drawn over k seconds, a sixtieth of it))
+      const m = meterAdd(meterRef.current, energyOver(k * 60, { open: aiRef.current.ai, lights: getLights().on, door: getLights().door, wcM: getLights().wc.m, wcF: getLights().wc.f, fire: fire.current > 0, music: !getBgmOff(),
+        freezerSet: FREEZER_TEMP.set, freezerOpen: FREEZER.open, fridgeOpen: CUBBY_OPEN.left || CUBBY_OPEN.right }), uses)
+      meterRef.current = m.meter
+      if (m.cost > 0) st5.utility += m.cost
+      // (booked every fifth second, together: one redraw)
+      if (fifth) {
+        if (st5.wage > 0) book('wage', st5.wage)
+        if (st5.overtime > 0) book('overtime', st5.overtime)
+        if (st5.night > 0) book('night', st5.night)
+        if (st5.utility > 0) book('utility', st5.utility)
+        st5.wage = 0; st5.utility = 0; st5.overtime = 0; st5.night = 0
+      }
+      meterTick.current++
+      if (meterTick.current % 5 === 0) setMeterShown(m.meter)
+      if (meterTick.current % 15 === 0) { try { localStorage.setItem(METER_KEY, JSON.stringify(m.meter)) } catch { /* (not kept) */ } }
+    }, 1000)
+    return () => window.clearInterval(id)
+  }, [guestsRef, aiRef, setBossFatigue, setHired, langRef, pairsNow, newDay, lastOpenDay, prepIdsRef, prepRef, prepSaid, sayStaff, setPrep, lastCallSay, crowdWas, crowdSay, hoursOver, meterRef, fire, meterTick, setMeterShown, book])
+  // (a new opening day each time the shop opens: the month's next day (the water meter's basic charge on its first), the floors mopped)
+  useEffect(() => {
+    if (!ai) return
+    const d = nextDay(meterRef.current)
+    meterRef.current = d.meter
+    if (d.charge) book('utility', d.charge)
+    UTILITY.uses.mop = (UTILITY.uses.mop ?? 0) + 1
+    // (the mop's bucket emptied down the drain at the back (item 764))
+    pour(DRAIN_FLOW, 'mop')
+    setMeterShown(d.meter)
+    const boxes = Array.from({ length: GRILL_SEATS.length }, (_, i) => tissuesAt(i))
+    const spares = stockRef.current[TISSUE] ?? 0
+    const t = refillBoxes(boxes, spares)
+    t.boxes.forEach((n, i) => { if (n !== boxes[i]) setTissues(i, n) })
+    if (t.spares !== spares) shiftStockRef.current({ [TISSUE]: t.spares - spares })
+    // (and each washroom's paper towels and hand soap topped up from the spares, as the rooms are cleaned before opening (game/washroom))
+    const had = { towel: stockRef.current[TOWEL] ?? 0, soap: stockRef.current[SOAP] ?? 0 }
+    let towels = had.towel, soaps = had.soap
+    for (const w of [TOILETS.m, TOILETS.f]) {
+      const tw = topUp(w.towels, TOWEL_FULL, TOWEL_REFILL_AT, towels); w.towels = tw.level; towels = tw.spares
+      const sp = topUp(w.soap, SOAP_FULL, SOAP_REFILL_AT, soaps); w.soap = sp.level; soaps = sp.spares
+    }
+    if (towels !== had.towel || soaps !== had.soap) shiftStockRef.current({ [TOWEL]: towels - had.towel, [SOAP]: soaps - had.soap })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ai, meterRef, setMeterShown, stockRef, shiftStockRef])
+  // touch gestures over the 3D view (not on the menu or a button):
+  //  - one finger flicked left or right switches dishes
+  //  - pulled down from the top half of the screen and let go, reloads the page, like other sites
+  // A drag that picked up food or a tool (the page gets is-carrying) is neither.
+  // (how far it's pulled is ui/pullStore's, drawn by ui/PullRefresh alone: in this page's state, every move of the finger drew the page again)
+  useEffect(() => {
+    if (!IS_TOUCH) return
+    let s: { x: number; y: number; t: number; carrying: boolean } | null = null
+    const skip = (t: EventTarget | null) => t instanceof Element && !!t.closest('.menu, button, input, .side-boards, .menu-fold')
+    const start = (e: TouchEvent) => {
+      if (e.touches.length !== 1 || skip(e.target)) {
+        s = null
+        return
+      }
+      const p = e.touches[0]
+      s = { x: p.clientX, y: p.clientY, t: performance.now(), carrying: false }
+    }
+    const move = (e: TouchEvent) => {
+      if (!s) return
+      if (e.touches.length !== 1) {
+        s = null
+        setPull(0)
+        return
+      }
+      if (document.body.classList.contains('is-carrying')) s.carrying = true
+      const p = e.touches[0]
+      const dx = p.clientX - s.x
+      const dy = p.clientY - s.y
+      const pulling = !s.carrying && s.y < window.innerHeight * 0.5 && dy > 0 && dy > Math.abs(dx) * 1.6
+      setPull(pulling ? Math.min(1, dy / 140) : 0)
+    }
+    const end = (e: TouchEvent) => {
+      const g = s
+      s = null
+      const v = pullNow()
+      if (v >= 1 && g && !g.carrying) window.setTimeout(() => window.location.reload(), 120)
+      setPull(v >= 1 ? 1 : 0)
+      if (!g || g.carrying || e.changedTouches.length !== 1 || document.body.classList.contains('is-carrying')) return
+      const p = e.changedTouches[0]
+      const dx = p.clientX - g.x
+      const dy = p.clientY - g.y
+      if (performance.now() - g.t > 1200 || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.6) return
+      const n = DISHES.length
+      setActive((i) => (dx < 0 ? (i + 1) % n : (i - 1 + n) % n))
+    }
+    window.addEventListener('touchstart', start, { passive: true })
+    window.addEventListener('touchmove', move, { passive: true })
+    window.addEventListener('touchend', end)
+    // (named, to be taken off with the rest: unnamed, it was left on the window)
+    const cancel = () => { s = null; setPull(0) }
+    window.addEventListener('touchcancel', cancel)
+    return () => {
+      window.removeEventListener('touchstart', start)
+      window.removeEventListener('touchmove', move)
+      window.removeEventListener('touchend', end)
+      window.removeEventListener('touchcancel', cancel)
+    }
+  }, [setActive])
+  // sold out: once there's nothing left to sell, no new customers can order; when the last one has finished, the
+  // shop closes by itself
+  useEffect(() => {
+    if (!ai) return
+    const d = DISHES[active]
+    if (!opened[d.id]) {
+      // (switched over to a shop that hasn't opened yet: business stops)
+      setAi(false)
+      return
+    }
+    if (sellable(d) || closing) return
+    // (sold out: shut up as by hand, those here finishing and walking out first)
+    setAuto(false)
+    setClosing(true)
+    say(UI[lang].soldOut)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ai, stock, guestsBy, active, opened, closing, setAi, setAuto, setClosing])
+  return {}
+}
+export type ShopSimPart = ReturnType<typeof useShopSim>

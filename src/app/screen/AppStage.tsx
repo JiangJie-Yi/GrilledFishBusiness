@@ -1,0 +1,291 @@
+// (item 1140: out of App.tsx) the stage: the brand, the reputation and its pop-up, the fire, the fullness, the dishes, the cash, the
+// notebook, the office, the talk log, the guide
+import { Brand } from '@/ui/art/Brand'
+import { Suspense } from 'react'
+import { Reputation, Office } from '@/app/lazyPanels'
+import { ReviewPop } from '@/ui/panels/ReviewPop'
+import { FireControl } from '@/shops/grill/kitchen/FireControl'
+import { COAL_BRIDGE, TILL_CASH } from '@/shops/grill/bar'
+import { Fullness } from '@/ui/hud/Fullness'
+import { FULL_KCAL } from '@/app/dishes'
+import { tl, UI, nameIn } from '@/data/i18n'
+import { CashChip } from '@/ui/hud/CashChip'
+import { drawerTotal } from '@/game/money/till'
+import { StarIcon } from '@/ui/art/GameIcons'
+import { Notebook } from '@/ui/panels/Notebook'
+import { partCost, SHOP_COST } from '@/game/money/economy'
+import { personName } from '@/data/people'
+import { MENU_MAX } from '@/data/recipes'
+import { stampSound } from '@/ui/kit/uiSound'
+import { entriesBySection } from '@/data/kitchenDishes'
+import { dutyDay } from '@/game/world/shopState'
+import { MEAL_COST, canPraise } from '@/game/staff/affinity'
+import { wageOf } from '@/game/staff/hiring'
+import { ChatLog } from '@/app/chatLog'
+import { DishSwitcher } from '@/ui/hud/DishSwitcher'
+import { DISHES } from '@/data/menu'
+import { GameGuide } from '@/ui/screens/GameGuide'
+import { ViewToast } from '@/ui/hud/ViewToast'
+import { VIEW_SPOTS, viewKey, viewName } from '@/data/views'
+import { PullRefresh } from '@/ui/screens/PullRefresh'
+import type { ChatCore } from '@/app/core/chat'
+import type { ViewCore } from '@/app/core/view'
+import type { MoneyCore } from '@/app/core/money'
+import type { ShopCore } from '@/app/core/shop'
+import type { KitchenCore } from '@/app/core/kitchen'
+import type { TastingPart } from '@/app/domains/tasting'
+import type { PanelsPart } from '@/app/domains/panels'
+import type { GuidePart } from '@/app/domains/guide'
+import type { DayLogPart } from '@/app/domains/dayLog'
+import type { ShopDayPart } from '@/app/domains/shopDay'
+import type { StaffPart } from '@/app/domains/staff'
+import type { GuestsPart } from '@/app/domains/guests'
+import type { OwnerTillPart } from '@/app/domains/ownerTill'
+import type { MenuPart } from '@/app/domains/menu'
+import type { ChefPart } from '@/app/domains/chef'
+import type { ChatLogPart } from '@/app/domains/chatLog'
+import type { SkyPart } from '@/app/domains/sky'
+import type { StagePart } from '@/app/domains/stage'
+import type { OrdersPart } from '@/app/domains/orders'
+
+export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore, tastingPart, panelsPart, guidePart, dayLogPart, shopDayPart, staffPart, guestsPart, ownerTillPart, menuPart, chefPart, chatLogPart, skyPart, stagePart, ordersPart }: { chatCore: ChatCore; viewCore: ViewCore; moneyCore: MoneyCore; shopCore: ShopCore; kitchenCore: KitchenCore; tastingPart: TastingPart; panelsPart: PanelsPart; guidePart: GuidePart; dayLogPart: DayLogPart; shopDayPart: ShopDayPart; staffPart: StaffPart; guestsPart: GuestsPart; ownerTillPart: OwnerTillPart; menuPart: MenuPart; chefPart: ChefPart; chatLogPart: ChatLogPart; skyPart: SkyPart; stagePart: StagePart; ordersPart: OrdersPart }) {
+  const { chat, lang, notice, say } = chatCore
+  const { goView, office, setOffice, setViewMenu, showRating, tillOpen, view, viewMenu } = viewCore
+  const { cash, entriesOf, ledger, menuBy, setMenuBy } = moneyCore
+  const { ai, auto, hired, hoursToday, setAuto, setHired, shopRating, shopReviews, staffOf } = shopCore
+  const { active, dish, setActive } = kitchenCore
+  const { kcal, lastTry, notes, rating } = tastingPart
+  const { editOn, showFire, showFull } = panelsPart
+  const { replayGuide } = guidePart
+  const { dayLog } = dayLogPart
+  const { clockDay, lateNow } = shopDayPart
+  const { atmosNow, bossFatigue, changePay, gift, giveMeal, hire, lodge, lodgerCount, mealDay, pairs, payOf, praise, rollApplicants, rolls, stay } = staffPart
+  const { closeRating, onBuyReviews, openRating, reviewPop, toggleRating } = guestsPart
+  const { ignite, openLedger, opened, owner, setAsking, setSpotOn, tillSum, toggleTill } = ownerTillPart
+  const { menuByRef } = menuPart
+  const { chefChat, talkBy } = chefPart
+  const { chatEl, onChatScroll, ooiri, setOoiri } = chatLogPart
+  const { theme } = skyPart
+  const { addCharcoal, stageRef } = stagePart
+  const { startOver } = ordersPart
+  return (
+    <>
+<div className="stage" ref={stageRef}>
+        <Brand night={theme === 'dark'} late={lateNow} lang={lang} shop={dish.id} dark={!opened[dish.id]} ignite={ignite}
+          onClick={editOn ? undefined : toggleRating} />
+        {/* (the shop's rating, from its sign (the owner's): every customer's satisfaction made into its stars; a drawer out from the left, kept
+            drawn so it slides back in as it slid out) */}
+        {!editOn && <Suspense fallback={null}><Reputation open={showRating} lang={lang} rating={shopRating} visits={shopReviews} today={clockDay} cash={cash} onBuy={onBuyReviews} onClose={closeRating} /></Suspense>}
+        {!editOn && !showRating && <ReviewPop pop={reviewPop} lang={lang} onOpen={openRating} />}
+        {/* (the fire is the grill's own (research, at the grill's view); how full is the owner's own, on his view: the rest of the time they're
+            out of the way, and the buttons under them move up into the room left) */}
+        {showFire && <FireControl onAdd={() => addCharcoal(COAL_BRIDGE.place ? COAL_BRIDGE.place() : undefined)} lang={lang} />}
+        {showFull && <Fullness kcal={kcal} full={FULL_KCAL} lang={lang} rating={rating.n ? rating.sum / rating.n : null} lastTry={lastTry} />}
+        {/* (item 748: in his eyes, how to walk him: the keys) */}
+        {showFull && !editOn && (
+          <div className="boss-keys" aria-label={tl(lang, '操作', '操作', 'Keys')}>
+            <kbd>W</kbd><kbd>S</kbd><span>{tl(lang, '前進後退', '前後に歩く', 'walk')}</span>
+            <kbd>A</kbd><kbd>D</kbd><span>{tl(lang, '轉身', '向きを変える', 'turn')}</span>
+            <kbd className="wide">{tl(lang, '空白', 'スペース', 'Space')}</kbd><span>{tl(lang, '跳', 'ジャンプ', 'jump')}</span>
+          </div>
+        )}
+        {/* (on a wide screen 經營 and 自動營運 are round buttons in the row top right, and the cash stands on its own here, where 經營 was:
+            a click on it opens the books) */}
+        {/* (and a click again shuts it, whichever of its pages is open (the owner's)) */}
+        {/* (the full house's stamp, come down over the room and gone (item 209)) */}
+        {ooiri > 0 && (
+          <div key={ooiri} className="ooiri" aria-hidden="true" onAnimationEnd={(e) => { if (e.target === e.currentTarget) setOoiri(0) }}>
+            {/* (as an ooiri-bukuro (大入袋, item 319, the owner's: 「稍微優化精美下」): a tall red card in a gold double line, gold knots at its
+                corners, 大入 down it in the brush; under it a little seal; stamped down with a puff of dust) */}
+            <span className="ooiri-card">
+              <svg className="ooiri-corners" viewBox="0 0 84 124" aria-hidden="true">
+                {[[8, 8, 1, 1], [76, 8, -1, 1], [8, 116, 1, -1], [76, 116, -1, -1]].map(([x, y, sx, sy]) => (
+                  <g key={`${x}-${y}`} transform={`translate(${x} ${y}) scale(${sx} ${sy})`}>
+                    <path d="M0 13 V0 H13" />
+                    <path d="M4 4 l3.2 -3.2 l3.2 3.2 l-3.2 3.2 z" transform="translate(-0.6 3.6)" />
+                  </g>
+                ))}
+              </svg>
+              <b>大入</b>
+            </span>
+            <small>{tl(lang, '滿座', '満席', 'Full house')}</small>
+          </div>
+        )}
+        {/* (counting up as money comes in, what came in floating out of it: item 209) */}
+        <CashChip cash={cash} open={!!office} onClick={openLedger}
+          title={tl(lang, '現金（點一下看帳簿，再點一下關上）', '現金（クリックで帳簿、もう一度で閉じる）', 'Cash (click for the ledger, again to close it)')}
+          tillRead={tillSum} tillOpen={tillOpen} onTill={toggleTill}
+          tillTitle={tl(lang, '收銀機裡的錢（點一下打開收銀機，取出來才能用）', 'レジの中のお金（クリックでレジを開く、取り出すと使える）', "The money in the till (click to open it; it's yours to spend once taken out)")} />
+        <button type="button" className="office-toggle" onClick={() => setOffice((o) => (o ? null : 'book'))} aria-expanded={!!office}
+          aria-label={tl(lang, '經營', '経営', 'Office')} title={tl(lang, '經營（廚房・人事・帳簿）', '開発ノート・人事・帳簿', 'Office (kitchen · staff · ledger)')}>
+          <svg className="office-icon" viewBox="0 0 28 28" aria-hidden="true">
+            {/* the shop front: a tiled eave, a noren split in three with the shop's mark, a lantern at the side */}
+            <path d="M3 10.5 14 4l11 6.5z" fill="#3b2a20" />
+            <path d="M4.5 10.5h19" stroke="#c79a5a" strokeWidth="1.2" />
+            <rect x="5.5" y="11" width="17" height="13" rx="1" fill="#efe2c8" stroke="#3b2a20" strokeWidth="1.1" />
+            <path d="M6.5 11.6h15v6.4c-1.3.6-2.6.6-3.75 0-1.3.6-2.6.6-3.75 0-1.3.6-2.6.6-3.75 0-1.3.6-2.6.6-3.75 0z" fill="#c4442f" />
+            <path d="M10.25 11.6v6.6M14 11.6v6.6M17.75 11.6v6.6" stroke="#8f2a20" strokeWidth=".7" />
+            <circle cx="14" cy="14.4" r="1.6" fill="none" stroke="#fbf3e4" strokeWidth=".9" />
+            <rect x="11.5" y="19.5" width="5" height="4.5" fill="#5a3a26" />
+            <ellipse cx="24.6" cy="15" rx="1.6" ry="2.2" fill="#f2b84b" stroke="#3b2a20" strokeWidth=".7" />
+          </svg><em>{tl(lang, '經營', '経営', 'Office')}</em><b className="money">NT${Math.round(cash).toLocaleString()}</b>
+        </button>
+        <button type="button" className={`auto-toggle${auto ? ' is-on' : ''}`} aria-pressed={auto} title={UI[lang].autoLabel} aria-label={UI[lang].auto}
+          onClick={() => {
+            setAuto((v) => !v)
+            say(auto ? UI[lang].autoOff : UI[lang].autoOn)
+          }}>
+          <span className="auto-lamp" aria-hidden="true" /><b className="auto-short" aria-hidden="true">{tl(lang, '自', '自', 'A')}</b>
+          <span className="auto-long">{UI[lang].auto}</span>
+        </button>
+        {/* (the drinks' stock, opened from the back stock by the fridges) */}
+        {office && (<Suspense fallback={null}>
+          <Office dish={dish} lang={lang} cash={cash} owner={owner ?? ''} onClose={() => setOffice(null)}
+            tab={office} onTab={setOffice}
+            ledger={(
+              <>
+                <p className="ledger-cash"><span>{tl(lang, '現金', '現金', 'Cash')}</span><b className="money">NT${Math.round(cash).toLocaleString()}</b></p>
+                <p><span>{tl(lang, '開業費用', '開業費', 'Opening cost')}</span><b className="money">−{Math.round(ledger.setup ?? 0).toLocaleString()}</b></p>
+                <p><span>{tl(lang, '採買支出', '仕入れ', 'Purchasing')}</span><b className="money">−{Math.round(ledger.bought).toLocaleString()}</b></p>
+                <p><span>{tl(lang, '收銀機取款', 'レジから取り出し', 'Taken from till')}</span><b className="money">+{Math.round(ledger.till ?? 0).toLocaleString()}</b></p>
+                {/* (and what's in its drawer, the float and the cash customers' bills, not in the cash till it's taken out (item 195)) */}
+                <p><span>{tl(lang, '收銀機裡（還沒取出）', 'レジの中（未回収）', 'In the till, not taken')}</span>
+                  <b className="money">{Math.round(drawerTotal(TILL_CASH.drawer)).toLocaleString()}</b></p>
+                <p><span>{tl(lang, '供品費用', 'お供え', 'Offerings')}</span><b className="money">−{Math.round(ledger.offering ?? 0).toLocaleString()}</b></p>
+                <p><span>{tl(lang, '宣傳費（買評價）', '宣伝費（クチコミ）', 'Promotion (reviews)')}</span><b className="money">−{Math.round(ledger.promo ?? 0).toLocaleString()}</b></p>
+                {/* (item 696: what's gone on gifts for the staff) */}
+                <p><span>{tl(lang, '員工禮物', 'スタッフへの贈り物', 'Gifts for the staff')}</span><b className="money">−{Math.round(ledger.gift ?? 0).toLocaleString()}</b></p>
+                {/* (and the rent, the delivery platform's cut and the card company's fee (item 210: a shop in Osaka)) */}
+                {([['revenue', ledger.revenue], ['foodCost', -ledger.food], ['fuel', -ledger.fuel], ['utility', -(ledger.utility ?? 0)], ['wage', -ledger.wage],
+                  ['rent', -(ledger.rent ?? 0)], ['platform', -(ledger.platform ?? 0)], ['cardFee', -(ledger.cardFee ?? 0)]] as const)
+                  .map(([k, v]) => (
+                    <p key={k}><span>{UI[lang][k]}</span><b className="money">{v < 0 ? '−' : ''}{Math.abs(v).toFixed(k === 'fuel' || k === 'utility' || k === 'cardFee' ? 1 : 0)}</b></p>
+                  ))}
+                {(() => {
+                  // (as the day's sheet reckons it (game/daySummary): the rent and the fees out of it, and the reviews bought and the offerings)
+                  const profit = ledger.revenue - ledger.food - ledger.fuel - ledger.wage - (ledger.utility ?? 0) - (ledger.rent ?? 0) - (ledger.platform ?? 0)
+                    - (ledger.cardFee ?? 0) - (ledger.promo ?? 0) - (ledger.offering ?? 0) - (ledger.gift ?? 0)
+                  return (
+                    <>
+                      <p className={`ledger-profit${profit < 0 ? ' is-loss' : ''}`}><span>{UI[lang].profit}</span>
+                        <b className={profit < 0 ? '' : 'money'}>{profit < 0 ? '−' : ''}NT${Math.abs(profit).toFixed(0)}</b></p>
+                      <p className="ledger-margin"><span>{UI[lang].margin}</span>
+                        <b>{ledger.revenue > 0 ? `${((profit / ledger.revenue) * 100).toFixed(1)}%` : '—'}</b></p>
+                      {/* (the wages over the takings (人件費率, item 210): what a shop's run on, beside the food's) */}
+                      <p className="ledger-margin"><span>{UI[lang].labour}</span>
+                        <b>{ledger.revenue > 0 ? `${((ledger.wage / ledger.revenue) * 100).toFixed(1)}%` : '—'}</b></p>
+                      {/* each day's closing sheet, gathered into the books (the owner's), the latest first */}
+                      {dayLog.length > 0 && (
+                        <section className="ledger-days">
+                          <h4>{tl(lang, '每日結算', '日ごとの締め', 'Day by day')}</h4>
+                          <div className="ledger-days-scroll"><table>
+                            <thead><tr><th>{tl(lang, '天', '日', 'Day')}</th><th>{tl(lang, '營業時間', '営業時間', 'Hours')}</th><th>{tl(lang, '營業額', '売上', 'Takings')}</th><th>{UI[lang].profit}</th><th>{UI[lang].labour}</th><th>{tl(lang, '加班費', '残業代', 'Overtime')}</th><th>{tl(lang, '來客', '来客', 'Guests')}</th><th aria-label={tl(lang, '星數', '星', 'Stars')}><StarIcon size={12} /></th></tr></thead>
+                            <tbody>
+                              {[...dayLog].reverse().map((d) => (
+                                <tr key={d.day} title={d.best ? `${tl(lang, '最暢銷', '一番人気', 'Best seller')}${lang === 'en' ? ': ' : '：'}${(() => { const e = Object.values(menuByRef.current).flat().find((x) => x.key === d.best!.key); return e ? nameIn(lang, e) : d.best.key })()} ×${d.best.n}` : undefined}>
+                                  <td>{tl(lang, `第 ${d.day} 天`, `${d.day} 日目`, `${d.day}`)}</td>
+                                  {/* (when it opened and shut, the shutting red when it was past the hours' end, how late on pointing) */}
+                                  <td className={d.late ? 'is-loss' : undefined} title={d.late ? tl(lang, `晚 ${Math.floor(d.late / 60)} 小時 ${d.late % 60} 分收店`, `${Math.floor(d.late / 60)}時間${d.late % 60}分遅れて閉店`, `Shut ${Math.floor(d.late / 60)} h ${d.late % 60} min late`) : undefined}>
+                                    {d.open && d.close ? `${d.open}–${d.close}` : '—'}</td>
+                                  <td>{Math.round(d.revenue).toLocaleString('en-US')}</td>
+                                  <td className={d.profit < 0 ? 'is-loss' : 'is-gain'}>{d.profit < 0 ? '−' : ''}{Math.abs(Math.round(d.profit)).toLocaleString('en-US')}</td>
+                                  <td>{d.wage !== undefined && d.revenue > 0 ? `${Math.round((d.wage / d.revenue) * 100)}%` : '—'}</td>
+                                  <td className={d.overtime ? 'is-loss' : undefined}>{d.overtime ? Math.round(d.overtime).toLocaleString('en-US') : '—'}</td>
+                                  <td>{d.guests}</td>
+                                  <td>{d.stars === null ? '—' : d.stars.toFixed(1)}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table></div>
+                        </section>
+                      )}
+                    </>
+                  )
+                })()}
+              </>
+            )}
+            book={(
+              <Notebook dish={dish} lang={lang} notes={notes} entries={entriesOf(dish.id)}
+                partCost={(p) => partCost(dish, p)}
+                chef={(() => { const c = staffOf(dish.id, 'chef')[0]; return c ? personName(c, lang) : null })()}
+                talk={talkBy[dish.id] ?? []} onTalk={(text) => chefChat(dish, text)}
+                onPublish={(e) => {
+                  // (put on the menu: stamped on, heard (item 320))
+                  const cur = menuBy[e.shop] ?? []
+                  if (cur.length < MENU_MAX && !cur.some((x) => x.key === e.key)) stampSound()
+                  setMenuBy((m) => {
+                    const cur = m[e.shop] ?? []
+                    if (cur.length >= MENU_MAX || cur.some((x) => x.key === e.key)) return m
+                    return { ...m, [e.shop]: entriesBySection([...cur, e]) }
+                  })
+                }}
+                onUnpublish={(key) => setMenuBy((m) => ({ ...m, [dish.id]: (m[dish.id] ?? []).filter((x) => x.key !== key) }))}
+                onReprice={(key, price) => setMenuBy((m) => ({ ...m, [dish.id]: (m[dish.id] ?? []).map((x) => (x.key === key ? { ...x, price } : x)) }))} />
+            )}
+            onReset={() => {
+              if (!window.confirm(tl(lang, '確定要重新開始？資金、庫存、員工和試吃筆記都會清空。', '資金・在庫・スタッフ・ノートを全部リセットしますか？', 'Start over? Money, stock, staff and tasting notes will all be cleared.'))) return
+              startOver()
+            }}
+            hired={hired[dish.id] ?? {}}
+            rollsLeft={rolls.left} onRoll={rollApplicants}
+            onHire={(w) => hire(dish.id, [w])}
+            today={dutyDay(ai)}
+            onShift={(w, k) => setHired((h) => ({ ...h, [dish.id]: { ...(h[dish.id] ?? {}), [w.id]: { ...h[dish.id][w.id], shift: k } } }))}
+            shopOpen={ai}
+            pairs={pairs} atmos={atmosNow} mealDone={mealDay === dutyDay(ai)} mealCost={MEAL_COST * staffOf(dish.id).length}
+            onPraise={(w) => praise(dish.id, w)} onMeal={() => giveMeal(dish.id)}
+            praiseOk={(w) => canPraise(hoursToday(w.id), hired[dish.id]?.[w.id]?.praised === dutyDay(ai))} hoursOf={(w) => hoursToday(w.id)}
+            bossFatigue={bossFatigue}
+            payOf={(w) => payOf(dish.id, w)} marketOf={(w) => wageOf(w.role, w)} onPay={(w, dir) => changePay(dish.id, w, dir)}
+            lodgers={lodgerCount(dish.id)} onLodge={(w, act) => lodge(dish.id, w, act)}
+            onGift={(w, g) => gift(dish.id, w, g)} onStay={(w, act) => stay(dish.id, w, act)}
+            onFire={(w) => setHired((h) => {
+              const mine = { ...(h[dish.id] ?? {}) }
+              delete mine[w.id]
+              return { ...h, [dish.id]: mine }
+            })} />
+        </Suspense>)}
+        {chat.length > 0 && (
+          // (the day's log, as an online game's chat window (the owner's): the newest at the foot, older ones up it fading, the wheel to read
+          // back; held at the newest unless it's been scrolled up to read)
+          // (not dragged about, and not in the way (the owner's, 2026-11-10: it took the pointer over the room's corner, so a drag there moved
+          // it instead of turning the view or carrying a customer): the pointer goes through it to the room; the wheel over it reads back)
+          <ChatLog chat={chat} lang={lang} listRef={chatEl} onScroll={onChatScroll} />
+        )}
+        <DishSwitcher dishes={DISHES} index={active} onChange={setActive} lang={lang} />
+        <button type="button" className={`view-reset${viewMenu ? ' is-open' : ''}`} onClick={() => setViewMenu((o) => !o)}
+          aria-label={UI[lang].resetView} title={UI[lang].resetView} aria-expanded={viewMenu}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" /><circle cx="12" cy="12" r="3.2" /><circle cx="12" cy="12" r="1" fill="currentColor" /></svg>
+        </button>
+        {/* the game's guide (item 388): the fish beside the eye, its booklet; the first day's guide shown again from it */}
+        <GameGuide lang={lang} onReplay={replayGuide} />
+        {/* the view's name a moment at the foot of the screen as the camera's changed to it */}
+        <ViewToast view={view} lang={lang} quiet={editOn} />
+        {/* the views: the grill's own, the whole shop, and each part of it (data/views); the one chosen again glides back to it */}
+        {viewMenu && (
+          <ul className="view-menu" role="menu">
+            {VIEW_SPOTS.map((v, i) => (
+              <li key={v.id}>
+                <button type="button" role="menuitemradio" aria-checked={view === v.id} className={view === v.id ? 'is-on' : ''}
+                  onClick={() => goView(v.id)} title={v.about[lang]}>
+                  <i>{viewKey(i)}</i>{viewName(v, lang)}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {owner !== null && !opened[dish.id] && (
+          // not open yet: the whole shop is greyed out (see .is-unopened) until its sign is clicked and paid for
+          <button type="button" className="unopened-hint" onClick={() => setAsking(true)}
+            onPointerEnter={() => setSpotOn(true)} onPointerLeave={() => setSpotOn(false)}
+            onFocus={() => setSpotOn(true)} onBlur={() => setSpotOn(false)}>
+            <b>{tl(lang, '開業', '開業する', 'Open the shop')}</b>
+            <small>{`「${nameIn(lang, dish)}」・NT$${SHOP_COST.toLocaleString()}`}</small>
+          </button>
+        )}
+        <p className={`notice${notice ? ' is-shown' : ''}`} role="status" aria-live="polite">{notice}</p>
+        <PullRefresh lang={lang} />
+      </div>
+    </>
+  )
+}
