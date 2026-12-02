@@ -64,15 +64,18 @@ const due = (kind: string, ms: number) => { const now = performance.now(); if (n
 
 /** a customer in: the welcome, called first by one on the floor (who see the door; the owner only with nobody else in), passed on by one
  * or two more, the owner among them a third of the time, each their own way of calling it */
-export function crewWelcome(lang: Lang) {
-  if (!due('welcome', 2500)) return
+// (item 1133: those who call it given back, each with how long after the first they start, for them to look round at whoever's come in)
+export function crewWelcome(lang: Lang): { id: string; after: number }[] {
+  if (!due('welcome', 2500)) return []
   const all = inShop()
   const floor = shuffled(all.filter(onFloor))
   const first = floor[0] ?? shuffled(all.filter((id) => id !== 'owner'))[0] ?? 'owner'
   const more = shuffled(all.filter((id) => id !== first && id !== 'owner')).slice(0, Math.random() < 0.5 ? 1 : 2)
   if (first !== 'owner' && Math.random() < 0.35) more.splice(Math.floor(Math.random() * (more.length + 1)), 0, 'owner')
   sayOver(first, pick('welcome', CREW_WELCOME[lang]), 0, 2600)
-  more.forEach((id, k) => sayOver(id, pick('welcome', CREW_WELCOME[lang]), 280 + k * (260 + Math.random() * 260), 2400))
+  const callers = [{ id: first, after: 0 }]
+  more.forEach((id, k) => { const after = 280 + k * (260 + Math.random() * 260); callers.push({ id, after }); sayOver(id, pick('welcome', CREW_WELCOME[lang]), after, 2400) })
+  return callers
 }
 /** a customer out of the door: thanks from one or two (not `except`, who's said theirs) */
 export function crewThanks(lang: Lang, except?: string) {

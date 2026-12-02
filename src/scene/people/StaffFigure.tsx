@@ -14,7 +14,7 @@ import { warmLater } from '@/scene/render/Prewarm'
 import { holdVeil } from '@/scene/render/Later'
 import { crewFaceSheet, crewFrame, faceRange, markFace, ownShape, setFace, squash as jelly, type CrewFace, type FaceKind } from './faceSheet'
 import { faceNow, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
-import { ATMOS, CREW_BONDS, CREW_LOAD, CREW_MOOD, ON_DUTY, RUSH, SPEAKERS, STAFF_IDLE, STAFF_SAY, STAFF_TALK, STAFF_TIRED, URGED } from '@/game/world/shopState'
+import { ATMOS, CREW_BONDS, CREW_LOAD, CREW_MOOD, ON_DUTY, RUSH, SPEAKERS, STAFF_GAZE, STAFF_IDLE, STAFF_SAY, STAFF_TALK, STAFF_TIRED, URGED } from '@/game/world/shopState'
 import { crewMood, heardAt, loadFor, newCrewMood, type CrewEmote, type CrewMoodState } from '@/game/staff/crewMood'
 import { CREW_BUSY, CREW_TIRED } from '@/data/crewMoodLines'
 import { makeEmote, type Emote } from './crewEmote'
@@ -525,6 +525,9 @@ const CREW_FEEL = new Map<string, unknown>()
 const GLOOM_FACE = new THREE.Color(0.1, 0.1, 0.22), GLOOM_MIX = 0.7
 /** (scratch for each frame: where a figure is, its hand held out, the fan off its hand; none made anew each frame, item 374) */
 const AT_NOW = new THREE.Vector3(), HAND_OUT = new THREE.Vector3(), FAN_OFF = new THREE.Vector3(0, 0.03, 0.02)
+/** (item 1133) turned round to what they look at (STAFF_GAZE): as far as LOOK_MOST either way of how they stand, eased at LOOK_RATE (a
+ * second's share); where it is, in their own frame */
+const LOOK_MOST = 0.9, LOOK_RATE = 5, LOOK_V = new THREE.Vector3()
 if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __crewFeel: CREW_FEEL })
 export const StaffFigure = memo(StaffFigureImpl)
 /** (item 804) a fading figure's mesh given its own look back (StaffFigureImpl's fade: the map's forEach, made once) */
@@ -634,6 +637,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   const outer = useRef<THREE.Group>(null)
   const last = useRef<THREE.Vector3 | null>(null)
   const pace = useRef(0)
+  /** (item 1133) how far they're turned round to what they look at (STAFF_GAZE), eased */
+  const lookK = useRef(0)
   // (their footfalls' puffs of dust (scene/DustPuffs), and how tall they stand in the world, measured once)
   const steps = useRef(newSteps())
   const tall = useRef(0)
@@ -919,7 +924,17 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     if (word) fig.body.rotation.x += Math.max(0, Math.sin(Math.min(1, (t - fw.saidAt) / 0.55) * Math.PI)) * 0.16
     // (and, standing free (not at a task that holds them: the till, a wipe, a sweep, a reach, the handheld), looking about now and then)
     const free = !sat && !slack && !job?.handsAt && job?.wipe === undefined && job?.sweep === undefined && job?.floorWipe === undefined && !id.startsWith('viewer-')
-    fig.body.rotation.y = free ? (1 - walk) * (Math.sin(t * 0.31 + seed * 1.7) * 0.13 + Math.sin(t * 0.73 + seed) * 0.04) : 0
+    // (item 1133: and turned round to whoever they're looking at (STAFF_GAZE: the one come in at the door, as they call the welcome), free and
+    // stood, as far as LOOK_MOST either way, eased there and back; they called it to the wall)
+    const gz = STAFF_GAZE.get(id), gzNow = performance.now()
+    let lookWant = 0
+    if (gz && gzNow >= gz.until) STAFF_GAZE.delete(id)
+    else if (gz && free && walk < 0.5 && gzNow >= gz.from) {
+      const v = o.worldToLocal(LOOK_V.set(gz.x, o.matrixWorld.elements[13], gz.z))
+      lookWant = THREE.MathUtils.clamp(Math.atan2(v.x, v.z), -LOOK_MOST, LOOK_MOST) * (1 - walk)
+    }
+    lookK.current += (lookWant - lookK.current) * Math.min(1, dt * LOOK_RATE)
+    fig.body.rotation.y = (free ? (1 - walk) * (Math.sin(t * 0.31 + seed * 1.7) * 0.13 + Math.sin(t * 0.73 + seed) * 0.04) : 0) + lookK.current
     // (no squash and stretch while they sweep, stooped: it pushed the broom's straw and the dustpan into the floor and lifted them off it)
     const stooped = job?.sweep !== undefined || job?.floorWipe !== undefined
     const [jw, jh] = stooped ? [1, 1] : jelly(t - fw.at)

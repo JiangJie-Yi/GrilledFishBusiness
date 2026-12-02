@@ -25,7 +25,7 @@ import { FOLK_HEIGHT, FolkFigure, FolkWarm, SEAT as FOLK_SEAT, BENCH_SEAT, folkS
 import { delayOf, FADE_S, paceOf } from '@/game/staff/commute'
 import { makeTrip, tripStep, turnSmooth, turnToward, type Trip } from '@/shops/grill/staff/commuteWalk'
 import { StaffWords, TiredBadges } from '@/shops/grill/staff/StaffWords'
-import { GAZE, STAFF_SAY, STAFF_TALK, idleTick, paceOfStaff } from '@/game/world/shopState'
+import { GAZE, STAFF_GAZE, STAFF_SAY, STAFF_TALK, idleTick, paceOfStaff } from '@/game/world/shopState'
 import { crewWord } from '@/game/world/speechPace'
 import { PILE_LINE, bossCleans, pileLeft, staffSink } from '@/game/service/sinkPile'
 import { HAND_WASH_LINES, SPONGE_S, beatLength, handClean, handSays, handStops, scrubbed, washBeat, washPlateS, type HandAt } from '@/game/service/handWash'
@@ -3332,7 +3332,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 832: as they come in at the door, not as they're first seen out in the street)
         if (!s.welcomed && s.t > 0.5 && (!!s.from || d >= doorLead.waitD)) {
           s.welcomed = true
-          crewWelcome(lang)
+          // (item 1133: and those calling it look round at them as they say it, free (StaffFigure); they called it to the wall)
+          const callers = crewWelcome(lang)
+          if (g && callers.length) {
+            g.getWorldPosition(WELCOME_AT)
+            const nowMs = performance.now()
+            for (const c of callers) STAFF_GAZE.set(c.id, { x: WELCOME_AT.x, z: WELCOME_AT.z, from: nowMs + c.after, until: nowMs + c.after + WELCOME_LOOK_MS })
+          }
         }
         // (item 623, part three: at the door with an umbrella: closed, turned over, shaken; item 700: carried in furled, tip down, and just
         // inside turned to the stand and stood in it, turned back; the beat's own clock the time they've been shown out at the door, held as
@@ -8260,6 +8266,8 @@ const FOLLOW_AHEAD = 0.62, FOLLOW_STOP = 0.36, FOLLOW_SIDE = 0.26, FOLLOW_SAME =
 /** (item 1133, its third batch) how lately one stood waiting for a place (placeTaken's) to be in line for it still (ms); dev
  * `__staffFollow.on = false`: none of the third batch's keeping back (the before, for its probes) */
 const IN_LINE_MS = 250
+/** (item 1133) how long those calling the welcome look round at the one come in (ms), and where they are (the world) */
+const WELCOME_LOOK_MS = 1800, WELCOME_AT = new THREE.Vector3()
 const STAFF_FOLLOW = { on: true }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __staffFollow: STAFF_FOLLOW })
 /** (item 1133, its fifth batch) a server walking by one of the cooks stood at their work in the kitchen (moving under STAND_V a second):
