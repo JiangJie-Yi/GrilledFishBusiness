@@ -1949,7 +1949,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
    * index, the plater as PLATER_KEY; whether they're to be seen; whom each is keeping back behind just now (-1 none: the one behind keeps
    * back, never the two for each other) */
   // (`waitedAt`: when they last stood waiting short of a place someone else had (placeTaken's), performance.now()'s: in line for it)
-  const staffGoing = useRef(new Map<number, { x: number; z: number; vx: number; vz: number; shown: boolean; behind: number; waitedAt: number }>())
+  // (item 1133, its seventh batch: `hx`, `hz`: where their way has them, less their step aside for the staff coming at them (headOnStep's),
+  // and `hvx`, `hvz` how that went; seen from there, each steps aside the whole of what's needed, not less what the other's stepped already)
+  const staffGoing = useRef(new Map<number, { x: number; z: number; vx: number; vz: number; shown: boolean; behind: number; waitedAt: number; hx: number; hz: number; hvx: number; hvz: number }>())
   /** (item 1133, its third batch) how much of their step one of the staff (`me`: a server's index, or PLATER_KEY) at `p` going `dir` (the bar's
    * frame) holds back for another walking just ahead on their line the same way, or stood in line there for a place (0 .. 1): a body's
    * length behind them at the most (two sent to the one place both waited a body's length short of it, in each other: 0.01 apart) */
@@ -1982,6 +1984,86 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const inKitchenArea = (v: THREE.Vector3) => {
     const [a, l] = flat(v)
     return a >= kitchen.along[0] && a <= kitchen.along[1] && l >= kitchen.lay[0] && l <= kitchen.lay[1]
+  }
+  /** how far one can step that way (sx, sz) from `p` (the bar's frame) before they'd touch what stands against the first counter's wall, or,
+   * the other way, the first counter's stools (a body's half width (CROWD_R's) and 2 cm from either); no end to it if neither is that way
+   * (item 1133: the crowd's, lifted out to be shared with the staff's passing each other; what's against the wall measured by the crowd) */
+  const aisleRoom = (p: THREE.Vector3, sx: number, sz: number) => {
+    const wallC = counters[0], keep = wallKeep.current, R = CROWD_R
+    if (!wallC || !keep.boxes.length) return Infinity
+    const toWall = -(sx * wallC.lay.x + sz * wallC.lay.z)
+    if (Math.abs(toWall) <= 1e-3) return Infinity
+    const dx = p.x - wallC.at.x, dz = p.z - wallC.at.z
+    const al = dx * wallC.along.x + dz * wallC.along.z, ly = dx * wallC.lay.x + dz * wallC.lay.z
+    let room = Infinity
+    if (toWall > 0) { for (const b of keep.boxes) if (al >= b.a0 - R / 2 && al <= b.a1 + R / 2) room = Math.min(room, Math.max(0, ly - (b.front + R / 2 + 0.02)) / toWall) }
+    else if (stoolLine && ly < stoolLine.back && al >= stoolLine.a0 && al <= stoolLine.a1) room = Math.max(0, stoolLine.back - R / 2 - 0.02 - ly) / -toWall
+    return room
+  }
+  /** (item 1133, its seventh batch) each walker's step aside for the staff coming at them or stood on their way, as it is now (a server's
+   * index, or PLATER_KEY); this frame's count (headTick: the staff's going noted); when each last stepped aside so (headStepped: the other
+   * steps aside too, half of it theirs); which way each steps for whom as they first met (the bar's frame), kept till they're by */
+  const headOff = useRef(new Map<number, { x: number; z: number }>())
+  const headTick = useRef(0)
+  const headStepped = useRef(new Map<number, number>())
+  const headSide = useRef(new Map<number, { x: number; z: number; at: number }>())
+  /** (item 1133, its seventh batch) all those a walker steps aside for this frame, built as the staff's going is noted: the staff going (where
+   * their ways have them, less their steps; `steps`: a server or the plater, who step aside too), the cooks walking in the kitchen and the
+   * stock keeper (who don't); keyed as the staff's going is, a cook by their figure's id past COOK_KEY, the stock keeper by STOCKER_KEY; and
+   * where the stock keeper was the frame before */
+  const headOthers = useRef<{ key: number; x: number; z: number; vx: number; vz: number; steps: boolean }[]>([])
+  const headOthersN = useRef(0)
+  const stockerWas = useRef({ x: 0, z: 0, seen: false })
+  /** (item 1133, its seventh batch) the step aside of `me` (a server's index, or PLATER_KEY) at `p` (where their way has them) going `dir`,
+   * `d` along a way `len` long, for the others of the staff (headOthers: where their ways have them): one walking at them on their line, or
+   * stood on it ahead, from as they come up till they're HEAD_BACK by; to the side they'll pass on as they first met (away from them; dead
+   * on, their own right, or for one who won't step aside, whichever side there's room), as far as a body's width between the two needs
+   * (HEAD_R), half of it if the other steps aside too; as far as there's room (in the kitchen, roomAt; in the first counter's aisle,
+   * aisleRoom; else HEAD_MOST); less near either end of their way; eased at PAST_V */
+  const headOnStep = (p: THREE.Vector3, dir: THREE.Vector3, d: number, len: number, me: number, step: number) => {
+    let off = headOff.current.get(me)
+    if (!off) { off = { x: 0, z: 0 }; headOff.current.set(me, off) }
+    if (d >= len) { off.x = 0; off.z = 0; return PAST_NONE }
+    const ht = headTick.current
+    headStepped.current.set(me, ht)
+    let wx = 0, wz = 0, want = 0
+    const fade = Math.min(1, Math.max(0, (len - d - 0.05) / PAST_END), Math.max(0, d / PAST_END))
+    if (STAFF_PASS.on && fade > 0) {
+      const nx = dir.z, nz = -dir.x, inK = inKitchenArea(p)
+      const hos = headOthers.current
+      for (let i = 0; i < headOthersN.current; i++) {
+        const o = hos[i], k = o.key
+        if (k === me) continue
+        const rx = o.x - p.x, rz = o.z - p.z, along = rx * dir.x + rz * dir.z, across = rx * nx + rz * nz
+        if (Math.abs(across) >= HEAD_R || along <= -HEAD_BACK) continue
+        // (walking at them, or stood (a server at a seat, the plater at their station): not one going the same way (the one behind keeps
+        // back: followHold), nor across and off)
+        const stood = o.vx * o.vx + o.vz * o.vz < HEAD_STOOD_V * HEAD_STOOD_V
+        if (!stood && o.vx * dir.x + o.vz * dir.z > -FOLLOW_SAME) continue
+        if (along > (stood ? HEAD_STOOD_AHEAD : HEAD_AHEAD)) continue
+        // (half of it each when they step aside too: walking at them, and stepping aside so this frame or the last)
+        const both = o.steps && !stood && (headStepped.current.get(k) ?? -9) >= ht - 1
+        const need = (HEAD_R - Math.abs(across)) * (both ? 0.5 : 1) * fade
+        const key = (me + 2) * 1e9 + k + 2
+        let side = headSide.current.get(key)
+        if (!side || side.at < ht - 2) {
+          // (away from them; dead on, their own right (-n: they face +dir), or by one who won't step aside, whichever side has the room)
+          let sg = across > 0.02 ? -1 : across < -0.02 ? 1 : -1
+          if (!both && Math.abs(across) <= 0.02 && inK && !roomAt(p.x + nx * sg * need, p.z + nz * sg * need)) sg = -sg
+          side = { x: nx * sg, z: nz * sg, at: ht }
+          headSide.current.set(key, side)
+        }
+        side.at = ht
+        let k2 = need
+        if (inK) { while (k2 > 0.02 && !roomAt(p.x + side.x * k2, p.z + side.z * k2)) k2 *= 0.5; if (k2 <= 0.02) k2 = 0 }
+        else k2 = Math.min(k2, aisleRoom(p, side.x, side.z), HEAD_MOST)
+        if (k2 <= want) continue
+        want = k2; wx = side.x * k2; wz = side.z * k2
+      }
+    }
+    const most = PAST_V * step, tx = wx - off.x, tz = wz - off.z, t = Math.hypot(tx, tz), f = t > most ? most / t : 1
+    off.x += tx * f; off.z += tz * f
+    return off
   }
   const roomAt = (x: number, z: number) => {
     const [a, l] = flat(PAST_W.set(x, 0, z))
@@ -3980,17 +4062,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (given && wallC && frame.current && (nowS - keep.at > 3 || nowS < keep.at)) { keep.at = nowS; measureWall(scene, frame.current, wallC, keep) }
       /** how far one can step that way (sx, sz) from where their way has them before they'd touch what stands against the first counter's
        * wall, or, the other way, the first counter's stools (a body's half width and 2 cm from either); no end to it if neither is that way */
-      const roomToward = (p: THREE.Vector3, sx: number, sz: number) => {
-        if (!wallC || !keep.boxes.length) return Infinity
-        const toWall = -(sx * wallC.lay.x + sz * wallC.lay.z)
-        if (Math.abs(toWall) <= 1e-3) return Infinity
-        const dx = p.x - wallC.at.x, dz = p.z - wallC.at.z
-        const al = dx * wallC.along.x + dz * wallC.along.z, ly = dx * wallC.lay.x + dz * wallC.lay.z
-        let room = Infinity
-        if (toWall > 0) { for (const b of keep.boxes) if (al >= b.a0 - R / 2 && al <= b.a1 + R / 2) room = Math.min(room, Math.max(0, ly - (b.front + R / 2 + 0.02)) / toWall) }
-        else if (stoolLine && ly < stoolLine.back && al >= stoolLine.a0 && al <= stoolLine.a1) room = Math.max(0, stoolLine.back - R / 2 - 0.02 - ly) / -toWall
-        return room
-      }
+      // (item 1133: aisleRoom, the component's, shared with the staff's passing each other)
+      const roomToward = aisleRoom
       // (and those walking the first counter's aisle past what stands out from its wall keep in toward the counter, eased in and out as a
       // step aside is (item 387: by the cats' stand, kept to the aisle's line, customers went into the cat at its front: aisleSqueeze))
       if (wallC && stoolLine && keep.boxes.length) {
@@ -4321,6 +4394,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (g) g.waitedAt = performance.now()
           pl.t = Math.max(0, pl.t - adv); d = Math.min(pl.len, pl.t * SERVER_SPEED); ({ p, dir } = alongPath(pl.path, d))
         } else if (d <= pl.len - STAFF_R) pl.queued = 0
+        // (item 1133, its seventh batch: one of the staff coming at them on their line, or stood on it: a step aside, as the servers take)
+        const ho = headOnStep(p, dir, d, pl.len, PLATER_KEY, step)
+        p.x += ho.x; p.z += ho.z
         pl.pos.copy(p)
         // (turned to the way quickly but not at once: setting off from their place, they snapped round from how they stood there)
         if (dir.x || dir.z) pl.yawTo = Math.atan2(dir.x, dir.z)
@@ -5698,11 +5774,17 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // already this frame, the servers next), for keeping back behind one another (followHold); no one's keeping back yet this frame)
     {
       const sg = staffGoing.current
+      // (item 1133, its seventh batch: this frame's count, for who's lately stepped aside for those coming at them (headOnStep); which way
+      // they stepped for whom forgotten a while after they're by)
+      const ht = ++headTick.current
+      if ((ht & 63) === 0) for (const [key, v] of headSide.current) if (v.at < ht - 30) headSide.current.delete(key)
       const note = (k: number, p: THREE.Vector3, shown: boolean) => {
+        const ho = headOff.current.get(k), hx = p.x - (ho?.x ?? 0), hz = p.z - (ho?.z ?? 0)
         let s = sg.get(k)
-        if (!s) { s = { x: p.x, z: p.z, vx: 0, vz: 0, shown, behind: -1, waitedAt: -1e9 }; sg.set(k, s) }
-        if (step > 0 && shown && s.shown) { s.vx = (p.x - s.x) / step; s.vz = (p.z - s.z) / step } else { s.vx = 0; s.vz = 0 }
-        s.x = p.x; s.z = p.z; s.shown = shown
+        if (!s) { s = { x: p.x, z: p.z, vx: 0, vz: 0, shown, behind: -1, waitedAt: -1e9, hx, hz, hvx: 0, hvz: 0 }; sg.set(k, s) }
+        if (step > 0 && shown && s.shown) { s.vx = (p.x - s.x) / step; s.vz = (p.z - s.z) / step; s.hvx = (hx - s.hx) / step; s.hvz = (hz - s.hz) / step }
+        else { s.vx = 0; s.vz = 0; s.hvx = 0; s.hvz = 0 }
+        s.x = p.x; s.z = p.z; s.hx = hx; s.hz = hz; s.shown = shown
         // (the plater's own, as they walked this frame, kept)
         if (k !== PLATER_KEY) s.behind = -1
       }
@@ -5712,19 +5794,44 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // the frame before)
       const fb = frame.current, sc = standingCooks.current
       let n = 0
-      if (fb && STAFF_PAST.on) for (const o of KITCHEN_FOLK) {
+      // (item 1133, its seventh batch: and all those a walker steps aside for (headOnStep): the staff going, where their ways have them (not
+      // one leaping, a phase begun somewhere else); the cooks walking in the kitchen; the stock keeper)
+      const hos = headOthers.current
+      let h = 0
+      const other = (key: number, x: number, z: number, vx: number, vz: number, steps: boolean) => {
+        const e = hos[h] ?? (hos[h] = { key: 0, x: 0, z: 0, vx: 0, vz: 0, steps: false })
+        e.key = key; e.x = x; e.z = z; e.vx = vx; e.vz = vz; e.steps = steps
+        h++
+      }
+      if (STAFF_PASS.on) for (const [k, s] of sg) if (s.shown && s.hvx * s.hvx + s.hvz * s.hvz < WALK_MOST * WALK_MOST) other(k, s.hx, s.hz, s.hvx, s.hvz, true)
+      if (fb && (STAFF_PAST.on || STAFF_PASS.on)) for (const o of KITCHEN_FOLK) {
         if (!o.visible || !o.parent || waiterObjs.current.includes(o as THREE.Group)) continue
         fb.worldToLocal(o.getWorldPosition(PAST_AT))
         const was = cookWas.current.get(o)
         if (!was) { cookWas.current.set(o, { x: PAST_AT.x, z: PAST_AT.z }); continue }
         const still = step > 0 && Math.hypot(PAST_AT.x - was.x, PAST_AT.z - was.z) < STAND_V * step
+        const vx = step > 0 ? (PAST_AT.x - was.x) / step : 0, vz = step > 0 ? (PAST_AT.z - was.z) / step : 0
         was.x = PAST_AT.x; was.z = PAST_AT.z
-        if (!still || !inKitchenArea(PAST_AT)) continue
-        const e = sc[n] ?? (sc[n] = { x: 0, z: 0 })
-        e.x = PAST_AT.x; e.z = PAST_AT.z
-        n++
+        if (!inKitchenArea(PAST_AT)) continue
+        if (still) {
+          if (!STAFF_PAST.on) continue
+          const e = sc[n] ?? (sc[n] = { x: 0, z: 0 })
+          e.x = PAST_AT.x; e.z = PAST_AT.z
+          n++
+        }
+        // (item 1133, its seventh batch: walking, at a walk; the plater's among the staff going already)
+        else if (STAFF_PASS.on && o !== platerObj.current && vx * vx + vz * vz < WALK_MOST * WALK_MOST) other(COOK_KEY + o.id, PAST_AT.x, PAST_AT.z, vx, vz, false)
       }
       standingN.current = n
+      // (item 1133, its seventh batch: and the stock keeper (they walked through one of them coming the other way out on the floor))
+      const so = STOCKER_FIG.o, sw = stockerWas.current
+      if (fb && so?.visible && so.parent) {
+        fb.worldToLocal(so.getWorldPosition(PAST_AT))
+        const vx = sw.seen && step > 0 ? (PAST_AT.x - sw.x) / step : 0, vz = sw.seen && step > 0 ? (PAST_AT.z - sw.z) / step : 0
+        sw.x = PAST_AT.x; sw.z = PAST_AT.z; sw.seen = true
+        if (STAFF_PASS.on && vx * vx + vz * vz < WALK_MOST * WALK_MOST) other(STOCKER_KEY, PAST_AT.x, PAST_AT.z, vx, vz, false)
+      } else sw.seen = false
+      headOthersN.current = h
     }
     waiters.current.forEach((w, wi) => {
       const home = homeOf(wi)
@@ -5841,6 +5948,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1133, its fifth batch: by a cook stood at their work, a step aside from them)
         const po = pastStep(p, dir, d, w.len, wi, step)
         p.x += po.x; p.z += po.z
+        // (item 1133, its seventh batch: one of the staff coming at them on their line: each to their own side)
+        const ho = headOnStep(p, dir, d, w.len, wi, step)
+        p.x += ho.x; p.z += ho.z
         w.pos.copy(p)
         if (dir.x || dir.z) w.yaw = Math.atan2(dir.x, dir.z)
         if (d >= w.len) { w.t = 0; then() }
@@ -6561,6 +6671,16 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (picking up their pace on the way back too (item 183))
         const d = rampedAlong(w.t, w.len)
         const { p, dir } = alongPath(w.path, w.len - d)
+        // (item 1133, its seventh batch: stepping aside on it as on any way of theirs (walk()): past the cooks stood at their work, and for the
+        // staff coming at them or stood on it (on their way back they stepped aside for no one: the one coming at them stepped half of it, and
+        // they went through each other); walked from the way's end, so the way they go is the other way along it)
+        if (STAFF_PASS.on) {
+          BACK_DIR.set(-dir.x, 0, -dir.z)
+          const po = pastStep(p, BACK_DIR, d, w.len, wi, step)
+          p.x += po.x; p.z += po.z
+          const ho = headOnStep(p, BACK_DIR, d, w.len, wi, step)
+          p.x += ho.x; p.z += ho.z
+        }
         w.pos.copy(p)
         w.yaw = Math.atan2(-dir.x, -dir.z)
         if (d >= w.len) {
@@ -8279,6 +8399,19 @@ const PAST_R = 0.34, PAST_BACK = 0.2, PAST_V = 1.6, PAST_END = 0.4, STAND_V = 0.
 const STAFF_PAST = { on: true }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __staffPast: STAFF_PAST })
 const PAST_AT = new THREE.Vector3(), PAST_W = new THREE.Vector3(), PAST_NONE = { x: 0, z: 0 }
+/** (item 1133, its seventh batch) two of the staff coming at each other on one line (within HEAD_R across, the other HEAD_AHEAD ahead at
+ * most, going the other way), or one stood on the other's way (HEAD_STOOD_AHEAD ahead at most, moving under HEAD_STOOD_V a second): they
+ * step aside from each other till they're HEAD_BACK by, a body's width between them, half of it each when both are walking and stepping
+ * aside so, as far as there's room (HEAD_MOST outside the kitchen and the first counter's aisle); the crowd's body width (aisleRoom's).
+ * Two servers met head on walked through each other, trays and all (1.0 to 1.3% of a busy evening's frames, tests/e2e/_whostands1133): one
+ * on their way back (walked from its end, stepping aside for no one), or the other back on their way as soon as they were level, or the
+ * plater, who stepped aside for no one. Dev `__staffPass.on = false`: as before; BACK_DIR the way back's going */
+const HEAD_R = 0.36, HEAD_AHEAD = 1.1, HEAD_BACK = 0.3, HEAD_STOOD_AHEAD = 0.6, HEAD_STOOD_V = 0.3, HEAD_MOST = 0.24, CROWD_R = 0.38
+/** (item 1133, its seventh batch) a cook walking in the kitchen among those a walker steps aside for: keyed by their figure's id past this */
+const COOK_KEY = 100000
+const BACK_DIR = new THREE.Vector3()
+const STAFF_PASS = { on: true }
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __staffPass: STAFF_PASS })
 /** (item 1133) how long a customer looks round at the server bringing their food (ms) */
 const LOOK_UP_MS = 1800
 /** (item 1134) how far from the till's place a takeaway's gone before it's free for the next (a body's width and a little) */
