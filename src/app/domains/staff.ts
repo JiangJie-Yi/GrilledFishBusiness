@@ -206,8 +206,9 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
     if (act === 'yes') {
       set({ lives: true, lodgeAsk: undefined })
       moodFor(w.id, 'happy', 3600)
-      talk('staff', tl(lang, `讓${name}住進二樓。${name}：「太好了，謝謝老闆！」`, `${name}を二階に住ませた。${name}「助かります、ありがとうございます！」`,
-        `Let ${name} move in upstairs. ${name}: "That's a weight off, thank you!"`))
+      // (item 1158: said as an answer to their own asking, not as if the owner had asked them)
+      talk('staff', tl(lang, `答應了${name}自己提的住二樓。${name}：「太好了，謝謝老闆！」`, `${name}の住み込みの願いを聞き入れた。${name}「助かります、ありがとうございます！」`,
+        `Said yes to ${name}'s own asking to live upstairs. ${name}: "That's a weight off, thank you!"`))
     } else if (act === 'no') {
       set({ lodgeAsk: undefined, lodgeNo: today, bond: Math.max(0, bondOf(r.bond) + NO_BOND),
         bondLog: bondLogged(r.bondLog, { d: today, k: 'lodgeNo', v: Math.max(0, bondOf(r.bond) + NO_BOND) - bondOf(r.bond) }) })

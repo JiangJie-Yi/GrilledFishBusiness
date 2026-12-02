@@ -346,12 +346,14 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                               title={wantsLodging(w.id) ? t3('請他搬出（他想住，好感 -6）', '出てもらう（住みたいので好感度 -6）', 'Ask them to move out (they want to stay: bond -6)') : t3('請他搬出', '出てもらう', 'Ask them to move out')}>
                               {t3('請搬出', '退去', 'Move out')}</button>
                           </>)
+                          // (their own asking (item 1158, the owner's 「我剛剛還沒請它邀住宿它就來了」: 「想住二樓 准」 read as nothing of theirs, the
+                          // 准 taken for an offer): who asked said, and the answer to it worded as one, 答應 or 婉拒)
                           if (r.lodgeAsk !== undefined) return (<>
-                            <em className="ofc-lodge is-ask" title={wy}>{t3('想住二樓', '住み込み希望', 'Asks to live in')}</em>
+                            <em className="ofc-lodge is-ask" title={wy}>{t3(`${w.look.female ? '她' : '他'}想住二樓`, '住み込み希望', 'Asks to live in')}</em>
                             <button type="button" className="ofc-praise" disabled={full} onClick={() => onLodge?.(w, 'yes')}
-                              title={full ? t3(`二樓已住滿（${DORM_CAP} 人）`, `二階は満室（${DORM_CAP} 人）`, `Upstairs is full (${DORM_CAP})`) : t3(`答應：${wy}`, `許可：${wy}`, `Yes: ${wy}`)}>{t3('准', '許可', 'Yes')}</button>
+                              title={full ? t3(`二樓已住滿（${DORM_CAP} 人）`, `二階は満室（${DORM_CAP} 人）`, `Upstairs is full (${DORM_CAP})`) : t3(`答應${w.look.female ? '她' : '他'}自己提的：${wy}`, `許可：${wy}`, `Yes to their asking: ${wy}`)}>{t3('答應', '許可', 'Yes')}</button>
                             <button type="button" className="ofc-praise" onClick={() => onLodge?.(w, 'no')}
-                              title={t3('不准：好感 -4，一星期內不再提', '断る：好感度 -4、1週間は言わない', 'No: bond -4, won\'t ask for a week')}>{t3('不准', '断る', 'No')}</button>
+                              title={t3('婉拒：好感 -4，一星期內不再提', '断る：好感度 -4、1週間は言わない', 'No: bond -4, won\'t ask for a week')}>{t3('婉拒', '断る', 'No')}</button>
                           </>)
                           return (
                             <button type="button" className="ofc-praise" disabled={full} onClick={() => onLodge?.(w, 'offer')}
