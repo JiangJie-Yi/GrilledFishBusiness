@@ -357,8 +357,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const known = stepMemo.get(path)
     if (known !== undefined) return known
     // (from out past the sliding door now (item 410): where it leaves the genkan having come into it)
+    // (item 1139: along the whole way, not its first 3: since they come in from the street (item 832, DOOR_LANE.street) the step was past 3
+    // along it for most of the stools, found nowhere, 0: their shoes changed out in the street, drawn off it to their cubby and back (3 to 4
+    // in a frame or two at x2, dayaudit's 311 leaps), slippers on outside; going, the shoes changed out in the street past the door)
     let at = 0, seen = false
-    for (let d = 0; d < 3; d += 0.02) {
+    const len = pathLength(path)
+    for (let d = 0; d < len; d += 0.02) {
       if (inGenkan(counters, alongPath(path, d).p)) seen = true
       else if (seen) { at = d; break }
     }
