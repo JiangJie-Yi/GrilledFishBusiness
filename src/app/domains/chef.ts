@@ -176,8 +176,11 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
         break
       }
       case 'menu': {
-        // a whole menu at once (see makeMenu)
-        const { up, who } = makeMenu(d, intent.n)
+        // a whole menu at once (see makeMenu), no more than the menu has room for (item 1155: 「我菜單要滿」 asks for as many as fit;
+        // none cooked past them), and he says so when it's full already
+        const room = MENU_MAX - entriesOf(d.id).length
+        if (room <= 0) { reply = T.menuFull(MENU_MAX); break }
+        const { up, who } = makeMenu(d, Math.min(intent.n, room))
         reply = up.length ? T.menuMade(up.map((m) => m.name), who) : T.menuNone()
         break
       }

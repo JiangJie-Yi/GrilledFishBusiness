@@ -79,6 +79,7 @@ export const CHEF_TALK = {
     menuMade: (dishes: string[], who: string) => pick([`${who}一口氣排了 ${dishes.length} 道：${dishes.join('、')}。都上架了，價錢你再看看。`,
       `好，菜單弄好了！${who}做了${dishes.join('、')}，共 ${dishes.length} 道，已經上架。`]),
     menuNone: () => pick(['沒得排了：要嘛都上架了，要嘛材料不夠，先補貨吧。', '材料不夠排菜單，先叫點貨。']),
+    menuFull: (max: number) => pick([`菜單已經滿 ${max} 道了，要換新的就先下架幾道。`, `滿了滿了，${max} 道都排上了。想換菜的話，先拿掉幾道吧。`]),
     together: (a: string, b: string) => `${a}跟${b}`,
   },
   ja: {
@@ -117,6 +118,7 @@ export const CHEF_TALK = {
     chips: ['メニュー20品おまかせ', 'おすすめは？', '3品おまかせ', '在庫は？'],
     menuMade: (dishes: string[], who: string) => `${who}で${dishes.length}品作って、メニューに載せました：${dishes.join('、')}`,
     menuNone: () => 'もう載せられるものがないか、材料が足りません。',
+    menuFull: (max: number) => `お品書きはもう ${max} 品でいっぱいです。入れ替えるなら、先にいくつか下げてください。`,
     together: (a: string, b: string) => `${a}と${b}`,
   },
   en: {
@@ -162,6 +164,7 @@ export const CHEF_TALK = {
     chips: ['Make a 20-dish menu', 'Any recommendations?', 'Try 3 at random', 'Enough stock?'],
     menuMade: (dishes: string[], who: string) => `${who} put together ${dishes.length} dishes: ${dishes.join(', ')}. All on the menu; check the prices.`,
     menuNone: () => pick(['Nothing more to add: all on already, or not enough ingredients. Stock up first.']),
+    menuFull: (max: number) => `The menu’s full already, all ${max}. Take a few off first if you want new ones on.`,
     together: (a: string, b: string) => `${a} and ${b}`,
   },
 } satisfies Record<Lang, unknown>

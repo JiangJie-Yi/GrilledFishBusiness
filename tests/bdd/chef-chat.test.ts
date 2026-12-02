@@ -2,6 +2,7 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { understand } from '@/game/kitchen/chefChat'
 import { DISHES } from '@/data/menu'
+import { MENU_MAX } from '@/data/recipes'
 
 const shop = DISHES.find((d) => d.id === 'grilledfish')!
 
@@ -28,6 +29,28 @@ feature('跟二廚說話（中、日、英都聽得懂）', () => {
     then('make salt-grilled corn：玉米、加鹽', () => {
       const i = understand('make salt-grilled corn', shop)
       expect(i).toEqual({ kind: 'make', id: 'GrilledCorn', dabs: ['salt'] })
+    })
+  })
+  // (item 1155, the owner's 「這有點BUG，而且他都聽不懂」: 「我菜單要滿」 and 「都可」 were neither taken)
+  scenario('說要把菜單排滿：排到菜單放得下的為止', ({ then, and }) => {
+    then('「我菜單要滿」「菜單補滿」「幫我排滿」都是排到上限', () => {
+      for (const said of ['我菜單要滿', '菜單補滿', '幫我排滿', 'メニューを埋めて', 'fill the menu']) {
+        expect(understand(said, shop), said).toEqual({ kind: 'menu', n: MENU_MAX })
+      }
+    })
+    and('說了幾道就排幾道，最多到上限（以前最多 20）', () => {
+      expect(understand('一鍵生成菜單 20 道', shop)).toEqual({ kind: 'menu', n: 20 })
+      expect(understand('一鍵生成菜單 30 道', shop)).toEqual({ kind: 'menu', n: 30 })
+    })
+  })
+  scenario('他問「魚、肉還是蔬菜？」，回「都可」：他自己挑一道', ({ then, but }) => {
+    then('都可、都行、隨你、沒差都交給他挑一道', () => {
+      for (const said of ['都可', '都行', '都可以', '隨你', '沒差', 'なんでもいい', 'anything is fine']) {
+        expect(understand(said, shop), said).toEqual({ kind: 'batch', n: 1 })
+      }
+    })
+    but('「都好吃」是在誇他，不是叫他做', () => {
+      expect(understand('都好吃', shop)).toEqual({ kind: 'chat', topic: 'praise' })
     })
   })
 })
