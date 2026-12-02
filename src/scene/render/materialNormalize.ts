@@ -144,6 +144,20 @@ function drawsNothing(m: THREE.Material) {
 const MET = new WeakSet<THREE.Material>()
 /** (item 804) the instanced meshes drawn once with no copy (the first time each is met so) */
 const EMPTY_MET = new WeakSet<THREE.Object3D>()
+/** (item 1167) whether an object's put away by being scaled down to nothing, along any of its axes, as it's placed in the world (to under a
+ * thousandth: the way here is a ten-thousandth of its size, the owner's tasting bowl and chopsticks not in his hands at 0.00017 in the
+ * world; nothing shown in the shop stands under 0.002 (tests/e2e/_tiny1167.mjs)): its points all within a hair of one place, nothing in the
+ * picture. Its world matrix's columns read as they are, no vector made */
+function scaledAway(o: THREE.Object3D) {
+  const e = o.matrixWorld.elements
+  return e[0] * e[0] + e[1] * e[1] + e[2] * e[2] < 1e-6 || e[4] * e[4] + e[5] * e[5] + e[6] * e[6] < 1e-6 || e[8] * e[8] + e[9] * e[9] + e[10] * e[10] < 1e-6
+}
+/** (item 1167) the objects drawn once scaled to nothing (the first time each is met so) */
+const GONE_MET = new WeakSet<THREE.Object3D>()
+/** (item 1167, in development: how many draws scaledAway has spared, all told: `__scaledAway.n`; `__scaledAway.off = true` draws them all, to
+ * set the two counts side by side) */
+const GONE = { n: 0, off: false }
+if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __scaledAway: GONE })
 /** (item 589) the white colours for each copy given here, each instanced mesh's own */
 const WHITE_COPIES = new WeakMap<THREE.InstancedMesh, THREE.InstancedBufferAttribute>()
 /** (and those of them three has sent to the GPU: each tells as it's sent, `onUpload`) */
@@ -449,6 +463,14 @@ export function normalizeRenderer(r: THREE.WebGLRenderer) {
     if (inst && scene && !DRAW_ALL && (object as THREE.InstancedMesh).count === 0) {
       if (EMPTY_MET.has(object)) { if (import.meta.env.DEV) NOTHING.n++; return }
       EMPTY_MET.add(object)
+    }
+    // (item 1167) and one scaled down to nothing, the way much here is put away (what the owner's figure isn't holding, a dozen small parts
+    // out of use): its points all within a hair of one place, nothing in the picture, but its program set and its uniforms sent as for the
+    // rest: some sixteen of a busy overview's draws (tests/e2e/_tiny1167.mjs). Drawn once all the same, the first time it's met so (its
+    // program made as the page loads)
+    if (scene && !DRAW_ALL && !GONE.off && scaledAway(object)) {
+      if (GONE_MET.has(object)) { if (import.meta.env.DEV) { NOTHING.n++; GONE.n++ } return }
+      GONE_MET.add(object)
     }
     // (item 804) and an instanced mesh drawn whatever the view (frustumCulled off: its copies move as they're set, and three's own sphere for
     // them is made once) left out when all its copies are out of the camera's view (outOfView). In a close view some 40 to 50 of a frame's

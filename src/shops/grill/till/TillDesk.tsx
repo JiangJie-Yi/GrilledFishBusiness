@@ -248,8 +248,11 @@ export function TillMatLive({ tip, editing }: { tip: (open: boolean) => Record<s
   const home = useMemo(() => (mat.userData.home ??= homeCopy(mat, drawers.filter(Boolean))) as ReturnType<typeof homeCopy>, [mat, drawers])
   const open = useRef([false, false])
   const at = useRef([0, 0])
+  /** (item 1167) whether a drawer's home for the copy: in, shut, not pointed at (made once, asked every frame) */
+  const drawerHome = useMemo(() => (k: number) => hover.current !== k && at.current[k] === 0 && !open.current[k], [])
   useFrame((_, dt) => {
-    home.home(hover.current < 0 && at.current.every((v, k) => v === 0 && !open.current[k]))
+    // (item 1167: each drawer on its own, the one pulled or pointed at by itself, the other still in the copy)
+    home.homeEach(drawerHome)
     drawers.forEach((d, k) => {
       if (!d) return
       const want = open.current[k] ? 1 : 0

@@ -395,7 +395,8 @@ const noteMats = (kind: Note) => {
   if (had) return had
   if (!noteTex.has(kind)) noteTex.set(kind, noteFace(kind))
   const edge = new THREE.MeshToonMaterial({ color: '#e9e4d0' })
-  const out = [edge, edge, new THREE.MeshToonMaterial({ color: '#ffffff', map: noteTex.get(kind) }), edge, edge, edge]
+  // (its edges and underside, then its face: NOTE_GEO's two groups)
+  const out = [edge, new THREE.MeshToonMaterial({ color: '#ffffff', map: noteTex.get(kind) })]
   noteMatsMade.set(kind, out)
   return out
 }
@@ -471,7 +472,21 @@ export const coinRollMats = (kind: CoinKind) => {
   rollMatsMade.set(kind, out)
   return out
 }
-const NOTE_GEO = new THREE.BoxGeometry(NOTE_W, 1, NOTE_D)
+/** a note's box: its top (the face, its picture) a group of its own and the rest (its four edges and its underside, the paper's colour) one
+ * more: two draws a stack (item 1167: as a box's six sides, each its own group, three drew a stack in six, five of them the edge's colour;
+ * a busy till's open drawer some twenty draws for nothing) */
+const NOTE_GEO = (() => {
+  const g = new THREE.BoxGeometry(NOTE_W, 1, NOTE_D)
+  const idx = g.index!.array
+  const rest: number[] = [], top: number[] = []
+  // (BoxGeometry's groups: +x, -x, +y, -y, +z, -z; the top is the third)
+  for (const gr of g.groups) for (let i = gr.start; i < gr.start + gr.count; i++) (gr.materialIndex === 2 ? top : rest).push(idx[i])
+  g.setIndex([...rest, ...top])
+  g.clearGroups()
+  g.addGroup(0, rest.length, 0)
+  g.addGroup(rest.length, top.length, 1)
+  return g
+})()
 /**
  * A coin as a card lying flat, its face up (item 550, the owner's 「錢可以做成一片一片」「用貼圖」): a square of two triangles, its picture
  * the coin, clear round it and through its hole (alphaTest); a coin is 1.6 mm thick, its edge never seen from the till. It was a cylinder

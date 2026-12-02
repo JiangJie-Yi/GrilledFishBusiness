@@ -433,53 +433,91 @@ export function pileBatch(root: THREE.Object3D, items: THREE.Mesh[][]) {
 }
 
 /**
- * Parts that move only now and then (a shrine's doors, swung open on a click), drawn as one while they're all home: a copy of them as they're
- * posed now, one mesh per material, put under `root`, hidden till `home(true)`, when it's shown and the parts themselves hidden (still pointed
- * at: the pointer's rays don't mind what's hidden); `home(false)` the other way, as soon as any is to move. Six doors of four draws each are
- * four. If any material's pieces don't merge, the copy's left out and the parts are drawn as they were.
+ * Parts that move only now and then (a shrine's doors, swung open on a click), drawn as one while they're home: a copy of them as they're
+ * posed now, one mesh per material, put under `root`; `home(true)` shows it and hides the parts themselves (still pointed at: the pointer's
+ * rays don't mind what's hidden), `home(false)` the other way, as soon as any is to move. Six doors of four draws each are four. If any
+ * material's pieces don't merge, the copy's left out and the parts are drawn as they were.
+ * (item 1167) `homeEach(at)`: each part on its own, `at(i)` whether `movers[i]` is home (a test made once: called every frame, nothing made
+ * for it then): the copy draws those that are and the others are
+ * drawn as themselves (a rush's shoe cupboard, a door or two always swinging: its eight doors were all drawn each on its own, three draws a
+ * door, while any one of them moved). Each material's copy keeps where every part's triangles lie in it and writes its list of them again,
+ * only those at home, as that changes.
  */
 export function homeCopy(root: THREE.Object3D, movers: THREE.Object3D[]) {
   root.updateWorldMatrix(true, true)
   const inv = new THREE.Matrix4().copy(root.matrixWorld).invert()
-  const groups = new Map<THREE.Material, { geos: THREE.BufferGeometry[]; shadow: boolean; take: boolean; order: number }>()
-  for (const mv of movers) mv.traverse((m) => {
+  const groups = new Map<THREE.Material, { geos: THREE.BufferGeometry[]; of: number[]; shadow: boolean; take: boolean; order: number }>()
+  movers.forEach((mv, k) => mv.traverse((m) => {
     // (shown as its own code has it: one the room's merge has taken reads hidden while it's drawn by the merge (worldMerge's mergeAway), and
     // a copy made again after it was taken left it out, its part then hidden by home(true) and drawn by neither (the Art window's report,
     // seen at the sake stand, item 560))
     const shown = shownByCode(m)
     if (!(m instanceof THREE.Mesh) || m instanceof THREE.SkinnedMesh || m instanceof THREE.InstancedMesh || Array.isArray(m.material) || !shown) return
-    const g = groups.get(m.material) ?? { geos: [], shadow: false, take: false, order: m.renderOrder }
-    g.geos.push(bakeable(m.geometry, new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)))
+    const g = groups.get(m.material) ?? { geos: [], of: [], shadow: false, take: false, order: m.renderOrder }
+    const geo = bakeable(m.geometry, new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld))
+    // (each piece with a list of its triangles' corners, so where its triangles lie in the copy is known (homeEach))
+    if (!geo.index) geo.setIndex([...Array(geo.attributes.position.count).keys()])
+    g.geos.push(geo)
+    g.of.push(k)
     g.shadow ||= m.castShadow
     // (and takes one as its parts do (item 533): it took one whatever they did, so a fridge's shut doors (none of it takes one: the owner's)
     // were shaded as they rest and not as they swung, and the room's merge, keyed by it, left the copy apart from the still parts it matches)
     g.take ||= m.receiveShadow
     groups.set(m.material, g)
-  })
+  }))
   const copy = new THREE.Group()
   copy.name = 'home-copy'
   copy.visible = false
   let whole = groups.size > 0
-  for (const [mat, { geos, shadow, take, order }] of groups) {
+  /** each material's copy: its list of corners as merged (`full`), and each piece's run of it, whose part */
+  const runs: { mesh: THREE.Mesh; full: ArrayLike<number>; parts: { mover: number; start: number; count: number }[] }[] = []
+  for (const [mat, { geos, of, shadow, take, order }] of groups) {
+    const counts = geos.map((x) => x.index!.count)
     const geo = mergeGeometries(geos)
     for (const x of geos) x.dispose()
-    if (!geo) { whole = false; continue }
+    if (!geo || !geo.index) { whole = false; geo?.dispose(); continue }
     const mesh = new THREE.Mesh(geo, mat)
     mesh.castShadow = shadow
     mesh.receiveShadow = take
     mesh.renderOrder = order
     mesh.raycast = NO_RAY
     copy.add(mesh)
+    let at = 0
+    runs.push({ mesh, full: geo.index.array.slice(), parts: counts.map((count, i) => { const r = { mover: of[i], start: at, count }; at += count; return r }) })
   }
   if (whole) root.add(copy)
   else for (const c of copy.children) (c as THREE.Mesh).geometry.dispose()
-  let at = false
+  /** whether each part's home as the copy draws them now (none, to begin with, as made: the copy hidden, the parts as they were) */
+  const home = movers.map(() => false)
+  /** the copy drawn again for `home` as it is now: each material's list of corners written again, only the parts at home, drawn that far */
+  const apply = () => {
+    let any = false
+    for (const h of home) any ||= h
+    if (any) {
+      for (const r of runs) {
+        const idx = r.mesh.geometry.index!
+        const arr = idx.array as Uint16Array | Uint32Array
+        let n = 0
+        for (const p of r.parts) if (home[p.mover]) { for (let i = 0; i < p.count; i++) arr[n + i] = r.full[p.start + i]; n += p.count }
+        r.mesh.geometry.setDrawRange(0, n)
+        idx.needsUpdate = true
+      }
+    }
+    copy.visible = any
+    for (let i = 0; i < movers.length; i++) { movers[i].visible = !home[i]; movers[i].userData.drawnElsewhere = home[i] }
+  }
   return {
     home(h: boolean) {
-      if (!whole || h === at) return
-      at = h
-      copy.visible = h
-      for (const mv of movers) { mv.visible = !h; mv.userData.drawnElsewhere = h }
+      if (!whole) return
+      let same = true
+      for (let i = 0; i < home.length; i++) { same &&= home[i] === h; home[i] = h }
+      if (!same) apply()
+    },
+    homeEach(at: (i: number) => boolean) {
+      if (!whole) return
+      let same = true
+      for (let i = 0; i < home.length; i++) { const h = at(i); same &&= home[i] === h; home[i] = h }
+      if (!same) apply()
     },
   }
 }

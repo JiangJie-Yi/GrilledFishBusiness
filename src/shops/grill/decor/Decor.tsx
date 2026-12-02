@@ -616,6 +616,9 @@ function IngredientFridge() {
     // (what's in it kept apart too: drawn only while the lid's up, some thirty draws saved the rest of the time)
     plainColours(root)
     mergeByMaterial(root, (o) => /^FreezerLid|^FreezerGoods/.test(o.name))
+    // (item 1167: and each of those two merged in itself, as they move and show as one: the lid's parts swing up together, what's in it shows
+    // and hides together; open in a rush, its goods were fourteen draws of the one plain material, the lid's parts three)
+    for (const n of ['FreezerLid', 'FreezerGoods']) { const g = root.getObjectByName(n); if (g) mergeByMaterial(g) }
     return root
   }, [fz])
   // (its lid and what's in it, looked up in the model as drawn)
@@ -1452,22 +1455,23 @@ function Warmer() {
   /** the door under the pointer (-1: none): its own drawn while it is, so its hover glow is seen (the owner, 2026-11-15: the doors drawn as
    * one copy while shut, the glow went on the hidden door) */
   const hovered = useRef(-1)
+  /** (item 1167) whether a door's home for the copy: shut, settled, not pointed at (made once, asked every frame) */
+  const doorHome = useMemo(() => (i: number) => !open.current[i] && (swing.current[i] ?? 0) === 0 && hovered.current !== i, [])
   // (its glow and pilot lamp as its heat is (game/soup's heatNow): dark off, a dull red low, bright high; eased, as a ring warms and cools)
   useFrame((_, dt) => {
     const n = heatNow(SOUP.heat, SOUP.pot), k = Math.min(1, dt * 1.5)
     model.glow?.color.lerp(GLOW_AT[n], k)
     model.lamp?.color.lerp(LAMP_AT[n], Math.min(1, dt * 8))
     // (the doors on their hinges: the even ones hung on their left, the odd on their right, each swinging out toward whoever opened it)
-    let still = true
     model.doors.forEach((d, i) => {
       let k = (swing.current[i] ?? 0) + (((open.current[i] ? 1 : 0) - (swing.current[i] ?? 0)) * Math.min(1, dt * 6))
       // (settled shut: exactly shut, so the copy drawn for them all fits)
       if (!open.current[i] && k < 0.002) k = 0
       swing.current[i] = k
-      if (open.current[i] || k > 0) still = false
       d.rotation.y = (i % 2 === 0 ? -1 : 1) * DOOR_OPEN * k * k * (3 - 2 * k)
     })
-    model.shut.home(still && hovered.current < 0)
+    // (shut and not pointed at, drawn in the one copy; one swinging or pointed at, it by itself, the rest still the copy (item 1167))
+    model.shut.homeEach(doorHome)
     // (each cupboard's lamp: on once a door of it's a little open, a tube's flicker as it comes on (a flash, dark, a dim flash, on); off at
     // once as they shut; its veil thinning as it lights)
     const now = performance.now()

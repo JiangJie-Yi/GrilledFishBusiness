@@ -418,6 +418,8 @@ export function ShoeCupboard() {
     setTip(null)
   }
   const g = useRef<THREE.Group>(null)
+  /** (item 1167) whether a door's home for the shut doors' one drawing: shut, and not pointed at (made once, asked every frame) */
+  const doorHome = useMemo(() => (i: number) => model.doors[i].o.rotation.y === 0 && hov.current !== model.doors[i].cell, [model])
   // (every cubby's pairs of shoes of a kind one instanced mesh, each shoe its customer's colour (item 227: two meshes a pair, a material
   // each, some thirty draws with the cupboard full; item 712: a mesh a kind); made with the rest, its program at load, none drawn at first)
   const shapes = useShoeShapes()
@@ -446,9 +448,10 @@ export function ShoeCupboard() {
       const e = d.k * d.k * (3 - 2 * d.k)
       d.o.rotation.y = d.s * e * (75 * Math.PI / 180)
     })
-    // (shut, the one drawing of them all; the doors themselves hidden (still pointed at: the pointer's rays don't mind)); and while a door's
-    // pointed at, each drawn by itself, the one lit alone (item 528)
-    model.shut.home(model.doors.every((d) => d.o.rotation.y === 0) && !(hov.current !== null && hov.current >= 0))
+    // (shut, the one drawing of them all; the doors themselves hidden (still pointed at: the pointer's rays don't mind)); a door swinging, or
+    // pointed at (lit alone, item 528), drawn by itself, the rest still the one drawing (item 1167: in a rush a door or two was always
+    // swinging, and all eight were drawn each on its own, 24 draws)
+    model.shut.homeEach(doorHome)
     // (only the shoes in a cubby whose door's open, or opening (item 718, the owner's 「鞋子放進鞋櫃內，就停止渲染，已減少運算，等打開再渲染」):
     // shut in, none drawn; a door opening, its pair's there before it's open enough to see in)
     let changed = false
