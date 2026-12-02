@@ -9,6 +9,14 @@ export type Shift = 'A' | 'B' | 'both'
 export const crewOf = (day: number): 'A' | 'B' => (day % 2 === 1 ? 'A' : 'B')
 /** whether someone on `shift` works business day `day` */
 export const onShift = (shift: Shift | undefined, day: number) => (shift ?? 'A') === 'both' || (shift ?? 'A') === crewOf(day)
+/** (item 1164, the owner's 「沒得選，有BUG」) a shop's hired, each of them, on the day's shift or not: the people the owner knows by name and
+ * can treat after work. One living upstairs on their day off was left out with the day's shift: sat up there under their job alone (外場,
+ * no name), and a click on them, promised 「慰勞或陪伴」, opened nothing */
+export const hiredAmong = <W extends { id: string }>(people: readonly W[], hired: Readonly<Record<string, unknown>> | undefined): W[] =>
+  people.filter((w) => !!hired?.[w.id])
+/** those of them on the shift that works business day `day` */
+export const onDutyAmong = <W extends { id: string }>(people: readonly W[], hired: Readonly<Record<string, { shift?: Shift }>> | undefined, day: number): W[] =>
+  hiredAmong(people, hired).filter((w) => onShift(hired?.[w.id]?.shift, day))
 /** how much of a day's tiredness a night's rest takes away, by how many days running they've worked (1: the first, all of it) */
 export const RECOVER = [1, 4 / 5, 3 / 4, 2 / 3, 1 / 2]
 export const recoverShare = (streak: number) => RECOVER[Math.min(Math.max(0, streak - 1), RECOVER.length - 1)]

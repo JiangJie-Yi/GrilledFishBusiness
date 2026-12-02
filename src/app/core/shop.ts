@@ -1,6 +1,6 @@
 // (item 1140: out of App.tsx) the shop running or not, the staff hired and the customers' reviews
 import { useState, useRef, useMemo } from 'react'
-import { type Rota, onShift } from '@/game/staff/shifts'
+import { type Rota, hiredAmong, onDutyAmong } from '@/game/staff/shifts'
 import { SAVED } from '@/app/saved'
 import type { Role } from '@/data/staff'
 import { CANDIDATES } from '@/game/staff/hiring'
@@ -19,7 +19,10 @@ export function useShopCore() {
   const [hired, setHired] = useState<Record<string, Record<string, Rota>>>(() => SAVED?.hired ?? {})
   // (only the shift on duty (game/shifts, the owner's): the business day open, or the one coming while it's shut)
   const staffOf = (dishId: string, role?: Role) =>
-    (CANDIDATES[dishId] ?? []).filter((w) => hired[dishId]?.[w.id] && onShift(hired[dishId][w.id].shift, dutyDay(ai)) && (!role || w.role === role))
+    onDutyAmong(CANDIDATES[dishId] ?? [], hired[dishId], dutyDay(ai)).filter((w) => !role || w.role === role)
+  /** (item 1164) every one of them hired, on today's shift or not: named over their heads, and the owner's after work's with them (one
+   * living upstairs on their day off among them) */
+  const hiredOf = (dishId: string) => hiredAmong(CANDIDATES[dishId] ?? [], hired[dishId])
   /** how many hours they've been on today (clocked in since the opening) */
   const hoursToday = (id: string) => { const since = ON_DUTY.in.get(id); return since === undefined || !ai ? 0 : Math.max(0, (minutesNow() - since) / 60) }
   // the customers' visits, scored as they went (game/reputation): the shop's rating, shown from its sign (the owner's); kept in the browser
@@ -39,6 +42,6 @@ export function useShopCore() {
   // opening, ordering more as it sells, and shutting for a rest when the staff are worn out — one step every few
   // seconds (each step acts on the state as it is then, so it does one thing at a time)
   const [auto, setAuto] = useState(false)
-  return { ai, auto, hired, hoursToday, lastOpenDay, newDay, setAi, setAuto, setHired, setShopVisits, shopRating, shopRatingRef, shopReviews, shopVisits, staffOf, visitsNow }
+  return { ai, auto, hired, hiredOf, hoursToday, lastOpenDay, newDay, setAi, setAuto, setHired, setShopVisits, shopRating, shopRatingRef, shopReviews, shopVisits, staffOf, visitsNow }
 }
 export type ShopCore = ReturnType<typeof useShopCore>

@@ -1,6 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { HOUR_TOGETHER, afterActs, afterDone, hourOver, nightBond, nightOdds, type AfterDone } from '@/game/staff/afterWork'
+import { crewOf, hiredAmong, onDutyAmong, type Shift } from '@/game/staff/shifts'
 
 const ids = (l: ReturnType<typeof afterActs>) => l.map((x) => x.act.id)
 
@@ -78,5 +79,27 @@ feature('下班後跟員工相處：住二樓的才有一起度過的時間，�
       for (const a of acts.filter((x) => x.act.dorm)) expect(a.why).toBe('busy')
     })
     and('道聲辛苦了照樣可以', () => { expect(acts.find((x) => x.act.id === 'thanks')?.why).toBeNull() })
+  })
+})
+
+feature('住二樓、今天輪休的員工，老闆一樣叫得出名字、點了有下班後的選項（第 1164 項，店主「沒得選，有BUG」）', () => {
+  scenario('輪休的那天她不在今天的班表上，但還是雇用的人：名字照樣有，下班後的事照樣能做', ({ given, when, then, and }) => {
+    const people = [{ id: 'cook', role: 'chef' }, { id: 'hana', role: 'server' }, { id: 'till', role: 'cashier' }]
+    const hired: Record<string, { shift: Shift; lives?: boolean }> = { cook: { shift: 'A' }, hana: { shift: 'B', lives: true }, till: { shift: 'both' } }
+    const day = 7
+    given('二廚上 A 班，住二樓的外場上 B 班，收銀兩班都上；還有一位沒雇用的應徵者', () => {
+      people.push({ id: 'walkin', role: 'server' })
+      expect(crewOf(day)).toBe('A')
+    })
+    when('今天是 A 班的營業日', () => { expect(onDutyAmong(people, hired, day).map((w) => w.id)).toEqual(['cook', 'till']) })
+    then('雇用的三位都算（叫得出名字、點了找得到人），沒雇用的不算', () => {
+      expect(hiredAmong(people, hired).map((w) => w.id)).toEqual(['cook', 'hana', 'till'])
+    })
+    and('住二樓的外場今天輪休，點她有辛苦了、喝杯茶、請吃宵夜，聊家鄉要再熟一點', () => {
+      const acts = afterActs({ female: true, lives: !!hired.hana.lives, bond: 20 }, {}, day)
+      expect(acts.filter((x) => x.why === null).map((x) => x.act.id)).toEqual(['thanks', 'tea', 'latebite'])
+      expect(acts.find((x) => x.act.id === 'hometown')?.why).toBe('bond')
+    })
+    and('隔天輪到 B 班，她在今天的班表上了', () => { expect(onDutyAmong(people, hired, day + 1).map((w) => w.id)).toEqual(['hana', 'till']) })
   })
 })

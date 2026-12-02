@@ -56,7 +56,7 @@ export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCo
   const { lang } = chatCore
   const { tillOpen } = viewCore
   const { cash, dayStart, ledger } = moneyCore
-  const { ai, hired, hoursToday, staffOf } = shopCore
+  const { ai, hired, hiredOf, hoursToday } = shopCore
   const { dish } = kitchenCore
   const { editOn } = panelsPart
   const { guide, guideDone, tipLater, tipPut, tipsSeen } = guidePart
@@ -88,7 +88,8 @@ export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCo
       })()}
       <RegisterManual lang={lang} />
       {(() => {
-        const w = staffPop ? staffOf(dish.id).find((x) => x.id === staffPop.id) : undefined
+        // (any of the hired, on today's shift or not: one living upstairs on their day off clicked is after work's too (item 1164))
+        const w = staffPop ? hiredOf(dish.id).find((x) => x.id === staffPop.id) : undefined
         const r = w ? hired[dish.id]?.[w.id] : undefined
         const h = w ? hoursToday(w.id) : 0, done = r?.praised === dutyDay(ai), ok = !!w && !!r && canPraise(h, done)
         // (off duty (out of the door, up the stair, or not on today): after work's things instead (items 770, 796))

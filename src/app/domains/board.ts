@@ -20,7 +20,7 @@ import type { StaffPart } from './staff'
 
 export function useBoard(moneyCore: MoneyCore, shopCore: ShopCore, kitchenCore: KitchenCore, panelsPart: PanelsPart, guidePart: GuidePart, staffPart: StaffPart, chefPart: ChefPart, stagePart: StagePart) {
   const { entriesOf, ledger, menuBy } = moneyCore
-  const { ai, staffOf } = shopCore
+  const { ai, hiredOf } = shopCore
   const { changeQty, dish, stock } = kitchenCore
   const { hand, setFridgeOpen } = panelsPart
   const { guide, guideHours } = guidePart
@@ -43,8 +43,8 @@ export function useBoard(moneyCore: MoneyCore, shopCore: ShopCore, kitchenCore: 
     menu: ((m) => (m.ok ? m.min : Math.min(m.n, m.min - 1)))(menuMix(entriesOf(dish.id), MENU_MIN[dish.id] ?? 1)),
     menuMin: MENU_MIN[dish.id] ?? 1, open: ai, inHours: guideHours, sold: ledger.revenue > 0 } : null)
   const guideEv = useSteady({ onSkipTime: () => setClock({ ...getClock(), minute: OPEN_AT }) })
-  // (the one clicked in the room (staffPop), as the pop-up's buttons are pressed)
-  const popWho = () => (staffPop ? staffOf(dish.id).find((x) => x.id === staffPop.id) : undefined)
+  // (the one clicked in the room (staffPop), as the pop-up's buttons are pressed: any of the hired, on today's shift or not (item 1164))
+  const popWho = () => (staffPop ? hiredOf(dish.id).find((x) => x.id === staffPop.id) : undefined)
   const popEv = useSteady({
     onPraise: () => { const w = popWho(); if (w) praise(dish.id, w); setStaffPop(null) },
     onUrge: () => { const w = popWho(); if (w) urge(dish.id, w); setStaffPop(null) },

@@ -627,6 +627,11 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     if (asleep) return l.startsWith('ja') ? 'ぐっすり眠っている' : l.startsWith('en') ? 'Fast asleep' : '睡著了'
     // (item 1026: those walking in to work not taken as off, their hint the working one from the door)
     const off = offDuty || (CREW_BONDS.has(id) && ((!ON_DUTY.in.has(id) && !ON_DUTY.coming.has(id)) || ON_DUTY.out.has(id)))
+    // (item 1164: one not of the hired (the shop's own second cook upstairs when nobody lives in, its own server when none's hired): nothing
+    // for a click to open (App's popover is the hired's), so nothing promised; off, said so)
+    const hired = CREW_BONDS.has(id)
+    if (off && !hired) return l.startsWith('ja') ? '退勤後' : l.startsWith('en') ? 'Off duty' : '下班了'
+    if (!hired) return ''
     if (off) return l.startsWith('ja') ? '退勤後・クリック：ねぎらう・付き合う' : l.startsWith('en') ? 'Off duty · Click: thank them or keep them company' : '下班了・點一下：慰勞或陪伴'
     return l.startsWith('ja') ? 'クリック：褒める・急かす' : l.startsWith('en') ? 'Click: praise or hurry them' : '點一下：稱讚或催促'
   }, [id, offDuty, asleep])

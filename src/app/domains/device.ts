@@ -31,7 +31,7 @@ import type { StaffPart } from './staff'
 export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: ShopCore, kitchenCore: KitchenCore, tastingPart: TastingPart, panelsPart: PanelsPart, dayLogPart: DayLogPart, staffPart: StaffPart, guestsPart: GuestsPart, ownerTillPart: OwnerTillPart) {
   const { chat, lang, langRef, phoneRef, say, setLang, talk } = chatCore
   const { cash, ledger, menuBy } = moneyCore
-  const { ai, hired, shopRating, shopReviews, shopVisits, staffOf } = shopCore
+  const { ai, hired, hiredOf, shopRating, shopReviews, shopVisits, staffOf } = shopCore
   const { active, fresh, lots, ordersBy, stock } = kitchenCore
   const { notes } = tastingPart
   const { setSpeed, speed } = panelsPart
@@ -69,9 +69,11 @@ export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
     if (cmd.kind === 'speed') setSpeed(cmd.x > 1 ? 2 : 1)
     else if (cmd.kind === 'clock') setClock({ day: cmd.day, minute: Math.max(0, Math.min(1439, Math.round(cmd.minute))) })
   }), [setSpeed])
-  // (each speaker's tag over their bubbles: the role and the name, in the game's language; the till's whoever's at it, the owner if nobody)
+  // (each speaker's tag over their bubbles: the role and the name, in the game's language; the till's whoever's at it, the owner if nobody.
+  // Every one of the hired named, not only today's shift (item 1164: one living upstairs on their day off sat there as 外場 alone, no name),
+  // with their job and their way of speaking; the till's from today's)
   {
-    const crew = staffOf(DISHES[active].id)
+    const crew = staffOf(DISHES[active].id), all = hiredOf(DISHES[active].id)
     const roleName: Record<Role, [string, string, string]> = { chef: ['二廚', '二番手', 'Second cook'], sous: ['三廚', '追い回し', 'Third cook'], server: ['外場', 'ホール', 'Server'],
       cashier: ['收銀', 'レジ', 'Cashier'], stock: ['倉儲', '仕入れ', 'Stock'] }
     const tag = (r: Role, name: string) => `${roleName[r]?.[lang === 'ja' ? 1 : lang === 'en' ? 2 : 0] ?? ''} ${name}`.trim()
@@ -80,16 +82,17 @@ export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
     // (the owner's own name after it, unless they've kept the default (老闆 老闆))
     const boss = owner && owner !== '老闆' ? `${bossRole} ${owner}` : bossRole
     SPEAKERS.set('owner', boss)
-    for (const w of crew) SPEAKERS.set(w.id, tag(w.role, personName(w, lang)))
+    for (const w of all) SPEAKERS.set(w.id, tag(w.role, personName(w, lang)))
     SPEAKERS.set('house-server', tag('server', ''))
     // (and each one's job, for who says what (crewTalk, item 372))
     CREW_ROLES.clear()
-    for (const w of crew) CREW_ROLES.set(w.id, w.role)
+    for (const w of all) CREW_ROLES.set(w.id, w.role)
     CREW_ROLES.set('house-server', 'server')
     const cashier = crew.find((w) => w.role === 'cashier')
     SPEAKERS.set('role:cashier', cashier ? tag('cashier', personName(cashier, lang)) : boss)
-    // (and each one's way of speaking, by their years and what they're like (item 1099), the till's whoever's at it)
-    setVoices(crew)
+    // (and each one's way of speaking, by their years and what they're like (item 1099), the till's whoever's at it: today's shift first, so
+    // the till's voice is today's cashier's, not the other shift's)
+    setVoices([...crew, ...all.filter((w) => !crew.includes(w))])
   }
   // (what a customer says at the till with no receipt to be had)
   useEffect(() => {
