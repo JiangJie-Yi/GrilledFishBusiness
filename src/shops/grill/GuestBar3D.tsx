@@ -5999,7 +5999,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const ho = headOnStep(p, dir, d, w.len, wi, step)
         p.x += ho.x; p.z += ho.z
         w.pos.copy(p)
-        if (dir.x || dir.z) w.yaw = Math.atan2(dir.x, dir.z)
+        // (item 1145: a short first leg off a sharp turn (stepping back out from beside a customer to the aisle) walked turning to the next)
+        const pv = STAFF_PIVOT.on ? pivotDir(w.path, d, false, PIVOT_DIR) : null
+        if (pv) w.yaw = Math.atan2(pv.x, pv.z)
+        else if (dir.x || dir.z) w.yaw = Math.atan2(dir.x, dir.z)
         if (d >= w.len) { w.t = 0; then() }
       }
       const face = (at: THREE.Vector3) => { w.yaw = Math.atan2(at.x - w.pos.x, at.z - w.pos.z) }
@@ -6745,7 +6748,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           p.x += ho.x; p.z += ho.z
         }
         w.pos.copy(p)
-        w.yaw = Math.atan2(-dir.x, -dir.z)
+        // (item 1145: stepping back out from beside the customer to the aisle, turned to the way on as they go: pivotDir)
+        const pv = STAFF_PIVOT.on ? pivotDir(w.path, d, true, PIVOT_DIR) : null
+        w.yaw = pv ? Math.atan2(pv.x, pv.z) : Math.atan2(-dir.x, -dir.z)
         if (d >= w.len) {
           w.phase = 'idle'
           w.pos.copy(home.at)
@@ -8585,6 +8590,28 @@ const PICK_NEAR = 0.4, PICK_FAR = 0.55, PICK_LEAN_FAR = 0.25
  * pace, about the 0.3 s StaffFigure's reach takes), to the nearer bowl's rim (BOWL_RIM their side of its middle, BOWL_GRIP_UP over its
  * foot), leaning in BOWL_LEAN at the most */
 const BOWL_AHEAD = 0.5, BOWL_RIM = 0.035, BOWL_GRIP_UP = 0.03, BOWL_LEAN = 0.08
+/** (item 1145) a path's first leg as short as this or shorter, turning sharper than STEP_OUT_TURN into the next (stepping back out from beside
+ * a customer to the aisle, 0.14 to 0.15), is walked facing the next leg's way: a pivot, as one steps back from a counter turning to go on.
+ * Walked facing that short leg's own way, they turned right round on it and backed out to the aisle with their back to the wall, 0.25 of
+ * them behind their middle (at their side 0.215): by the door cats' shelf, beside seat 1, their back 4 to 5 cm into its lower step */
+const STEP_OUT = 0.3
+/** (item 1145) how sharp a turn from the short first leg into the next is pivoted: the cosine between them at most this (60 degrees) */
+const STEP_OUT_TURN = 0.5
+/** (item 1145, dev: __staffPivot.on = false for the before) */
+const STAFF_PIVOT = { on: true }
+if (import.meta.env.DEV) (window as unknown as { __staffPivot: typeof STAFF_PIVOT }).__staffPivot = STAFF_PIVOT
+const PIVOT_DIR = new THREE.Vector3()
+/** (item 1145) the way to face `d` along a path's first leg, if that's a short one turning sharply into the next (STEP_OUT): the next leg's
+ * way (written into `out`); null otherwise (the leg's own). `back`: walked from its end (the way back) */
+function pivotDir(path: THREE.Vector3[], d: number, back: boolean, out: THREE.Vector3): THREE.Vector3 | null {
+  const n = path.length
+  if (n < 3) return null
+  const a = back ? path[n - 1] : path[0], b = back ? path[n - 2] : path[1], c = back ? path[n - 3] : path[2]
+  const l0 = Math.hypot(b.x - a.x, b.z - a.z), l1 = Math.hypot(c.x - b.x, c.z - b.z)
+  if (l0 < 1e-4 || l0 > STEP_OUT || d > l0 || l1 < 1e-4) return null
+  if (((b.x - a.x) * (c.x - b.x) + (b.z - a.z) * (c.z - b.z)) / (l0 * l1) > STEP_OUT_TURN) return null
+  return out.set((c.x - b.x) / l1, 0, (c.z - b.z) / l1)
+}
 /** (item 1133, its eleventh batch) a plate set down before its customer: how far over they lean as it goes down (and up again) */
 const SET_LEAN = 0.08
 /** (item 1145) how far off the first counter's aisle's line a server's still taken to be walking it (squeezing through), and how much less room
