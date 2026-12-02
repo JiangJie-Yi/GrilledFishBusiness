@@ -66,6 +66,9 @@ export type Shown = { payK?: number; id: number; seat: number; phase: 'enter' | 
   fromWay?: { path: THREE.Vector3[]; len: number }
   /** their shoes in a cubby of the cupboard; welcomed in */
   shoesIn?: boolean; welcomed?: boolean
+  /** (item 1146) whether they slide the genkan's door open themselves, coming in and going out (decided as they come up to it: shut, and no
+   * one else's hand on it) */
+  doorPull?: boolean; doorPullOut?: boolean
   /** (leaving) how long they've stood in the queue for the till, or for the genkan's step; what's been said on the way out (getting up,
    * paying, thanks) */
   hold?: number; said?: number

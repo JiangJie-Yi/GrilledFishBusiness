@@ -1,6 +1,6 @@
 import { feature, scenario } from './bdd'
 import { expect } from 'vitest'
-import { DOOR_HOLD_S, DOOR_OPEN_S, DOOR_SEEN_S, DOOR_SHUT_S, doorClicked, doorShown, doorShut, doorStep, doorWantOpen, doorWanted, type DoorState, type DoorWalker } from '@/game/world/slideDoor'
+import { DOOR_DRAWN, DOOR_HOLD_S, DOOR_OPEN_S, DOOR_PULL_S, DOOR_SEEN_S, DOOR_SHUT_S, doorClicked, doorKOpening, doorPullBeat, doorShown, doorShut, doorStep, doorWantOpen, doorWanted, type DoorState, type DoorWalker } from '@/game/world/slideDoor'
 
 // (item 410, the owner's 「玄關試著做和式拉門」「客人進來的時候會先開拉門再脫鞋」; item 415's 「拉門我要兩節，和式得那種，且我也可以互動」)
 feature('玄關的拉門', () => {
@@ -83,5 +83,39 @@ feature('玄關的拉門', () => {
     when('店主點一下門', () => { w.held = doorClicked(w.st); w.st = run(w.st, w.ws, w.held, 1) })
     then('門還開著', () => expect(doorShown(w.st.k, w.st.opening)).toBeCloseTo(1, 5))
     and('他走出去以後，門才關上', () => { w.st = run(w.st, [], w.held, DOOR_HOLD_S + DOOR_SHUT_S + 0.1); expect(doorShown(w.st.k, w.st.opening)).toBe(0) })
+  })
+})
+
+// (item 1146: the customer's own hand slides it open: the owner's item 410 「客人進來的時候會先開拉門再脫鞋」, it had opened on its own)
+feature('客人自己伸手拉開玄關拉門', () => {
+  scenario('手先伸到門把上，門才開始動', ({ when, then }) => {
+    const w: { beats: { hand: number; drawn: number }[] } = { beats: [] }
+    when('拉門的每一刻', () => { for (let t = 0; t <= DOOR_PULL_S + 1e-9; t += 0.01) w.beats.push(doorPullBeat(t)) })
+    then('手還沒整隻伸到門把上以前，門一點也沒動', () => {
+      const on = w.beats.findIndex((x) => x.hand >= 0.999)
+      expect(on).toBeGreaterThan(0)
+      for (const b of w.beats.slice(0, on)) expect(b.drawn).toBe(0)
+    })
+  })
+  scenario('門被拉著走、放手後自己滑到底，一路只往開的方向，不會一下子跳一大段', ({ when, then, and }) => {
+    const w: { drawn: number[] } = { drawn: [] }
+    when('每 0.01 秒看門開了多少', () => { for (let t = 0; t <= DOOR_PULL_S + 1e-9; t += 0.01) w.drawn.push(doorPullBeat(t).drawn) })
+    then('從來不往回關', () => { for (let i = 1; i < w.drawn.length; i++) expect(w.drawn[i]).toBeGreaterThanOrEqual(w.drawn[i - 1] - 1e-9) })
+    and('每 0.01 秒最多動門的 3%（比門自己滑開的最快速度還慢）', () => { for (let i = 1; i < w.drawn.length; i++) expect(w.drawn[i] - w.drawn[i - 1]).toBeLessThan(0.03) })
+    and('拉門的時間結束時，門全開', () => expect(w.drawn[w.drawn.length - 1]).toBeCloseTo(1, 5))
+  })
+  scenario(`手拉到門開了 ${DOOR_DRAWN * 100}% 就放開，收回身邊，門自己繼續滑`, ({ when, then, and }) => {
+    const w: { let: number; back: { hand: number; drawn: number } } = { let: 0, back: { hand: 1, drawn: 0 } }
+    when('看手放開那一刻與收回以後', () => {
+      w.let = Math.max(...Array.from({ length: 121 }, (_, i) => doorPullBeat(i / 100)).filter((b) => b.hand >= 0.999).map((b) => b.drawn))
+      w.back = doorPullBeat(DOOR_PULL_S)
+    })
+    then(`手放開時門開到 ${DOOR_DRAWN * 100}% 左右`, () => expect(w.let).toBeLessThanOrEqual(DOOR_DRAWN + 0.03))
+    and('手收回身邊了', () => expect(w.back.hand).toBe(0))
+  })
+  scenario('門從手放開的地方接著自己的動作，不跳回去', ({ then }) => {
+    then('門開了多少換回它的進度再換回來，是同一個開度', () => {
+      for (const s of [0, 0.1, DOOR_DRAWN, 0.8, 1]) expect(doorShown(doorKOpening(s), true)).toBeCloseTo(s, 6)
+    })
   })
 })

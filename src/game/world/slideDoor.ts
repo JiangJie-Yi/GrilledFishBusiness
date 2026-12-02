@@ -59,3 +59,27 @@ export function doorShown(k: number, opening: boolean): number {
   if (t > KNOCK) { const u = (t - KNOCK) / (1 - KNOCK); return u * u * (3 - 2 * u) }
   return 0.018 * Math.sin((Math.PI * t) / KNOCK)
 }
+
+/** (item 1146, the owner's item 410: 「客人進來的時候會先開拉門再脫鞋」: a customer slides it open themselves, it doesn't open on its own as
+ * they come near) a customer's hand at its pull over DOOR_PULL_S at the door: out to the pull and onto it, drawing the leaf along with it,
+ * quicker as it goes, to DOOR_DRAWN of its way, let go there and back to their side, the leaf rolling on open from the speed it was let go
+ * at, slowing to its stop. `hand` how far their hand's out to the pull (0 to 1), `drawn` how far open it's been slid (as shown, 0 to 1) */
+export const DOOR_PULL_S = 1.2, DOOR_DRAWN = 0.45
+/** the beat's times (s): the hand on the pull; let go; back to their side */
+const PULL_ON_S = 0.3, PULL_LET_S = 0.7, PULL_BACK_S = 1.0
+/** the leaf's speed as it's let go (shown a second: drawn quicker and quicker, from still, to DOOR_DRAWN), and how long it rolls on after */
+const PULL_V = (2 * DOOR_DRAWN) / (PULL_LET_S - PULL_ON_S), PULL_ROLL_S = (2 * (1 - DOOR_DRAWN)) / PULL_V
+const ease01 = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k) }
+export function doorPullBeat(t: number): { hand: number; drawn: number } {
+  const hand = t <= 0 ? 0 : t < PULL_ON_S ? ease01(t / PULL_ON_S) : t < PULL_LET_S ? 1 : t < PULL_BACK_S ? 1 - ease01((t - PULL_LET_S) / (PULL_BACK_S - PULL_LET_S)) : 0
+  if (t <= PULL_ON_S) return { hand, drawn: 0 }
+  if (t < PULL_LET_S) { const x = (t - PULL_ON_S) / (PULL_LET_S - PULL_ON_S); return { hand, drawn: DOOR_DRAWN * x * x } }
+  const r = Math.min(PULL_ROLL_S, t - PULL_LET_S)
+  return { hand, drawn: Math.min(1, DOOR_DRAWN + PULL_V * r - ((PULL_V * PULL_V) / (4 * (1 - DOOR_DRAWN))) * r * r) }
+}
+/** the run's place (`k`, as doorStep keeps it) at which, opening, it shows `shown` open: doorShown's opening curve backwards, for the leaf
+ * slid to there by a hand, to go on from there */
+export function doorKOpening(shown: number): number {
+  const s = Math.min(1, Math.max(0, shown))
+  return s <= 0 ? 0 : 0.06 + 0.94 * (1 - Math.cbrt(1 - s))
+}

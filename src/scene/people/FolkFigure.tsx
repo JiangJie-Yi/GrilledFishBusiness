@@ -1286,8 +1286,16 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
         rp.lerp(GEAR_V, ga.shoe.k)
         rr = -0.5 * ga.shoe.k
       }
-      const gearOn = !!ga && (ga.umb >= 0 || !!ga.coatPose || (ga.shoe?.k ?? 0) > 0)
-      const kL = follow(dt, eating || sipping ? 24 : pb ? 28 : gearOn ? 16 : 10), kR = follow(dt, souping ? 24 : pb ? 28 : gearOn ? 16 : 10)
+      // (item 1146: the genkan door's pull in a hand, as far as it's out to it (their left coming in, their right going out): the door slid
+      // open by it, the hand on it as it runs)
+      const onPull = (ga?.door?.k ?? 0) > 0
+      if (onPull && ga?.door) {
+        fig.body.worldToLocal(GEAR_V.copy(ga.door.at))
+        if (ga.door.left) { rp.lerp(GEAR_V, ga.door.k); rr = -0.5 * ga.door.k } else { lp.lerp(GEAR_V, ga.door.k); lr = -0.5 * ga.door.k }
+      }
+      const gearOn = !!ga && (ga.umb >= 0 || !!ga.coatPose || (ga.shoe?.k ?? 0) > 0 || onPull)
+      // (item 1146: and on the pull closely as it runs: at 16 a second the hand fell behind it)
+      const kL = follow(dt, eating || sipping ? 24 : pb || onPull ? 28 : gearOn ? 16 : 10), kR = follow(dt, souping ? 24 : pb || onPull ? 28 : gearOn ? 16 : 10)
       // (item 676, the owner's 「客人會穿越」: the hand on a side that's up against something as they walk by it drawn in to their side, as one does
       // squeezing past (whoever moves them says which, on their group: tuckL / tuckR); coming in by the cats' stand at the door, the passage
       // narrower than their arms, their hands went 13 to 19 cm into it)
@@ -1303,6 +1311,9 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
       }
       L.position.lerp(lp, kL)
       Rh.position.lerp(rp, kR)
+      // (item 1146: the hand on the door's pull itself while it slides, not easing after it: at 28 a second it was over a frame behind the
+      // running pull, some 14 cm at its quickest)
+      if (onPull && ga?.door && ga.door.k >= 0.999) { if (ga.door.left) Rh.position.copy(rp); else L.position.copy(lp) }
       L.rotation.x += (lr - L.rotation.x) * kL
       Rh.rotation.x += (rr - Rh.rotation.x) * kR
       // (item 1133: where the reaching hand is now, for what's held in it)
