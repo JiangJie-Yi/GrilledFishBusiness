@@ -6,7 +6,7 @@ import { SKEWER_WASH_S, WASH_LOW, pickUpDirty, putBackClean, washAll, washGoes, 
 import { stepFrame, waitsForStep } from '@/game/guests/genkanStep'
 import { rattleSound } from '@/shops/grill/sounds/skewerSound'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
-import { crewCall, crewThanks, crewWelcome } from '@/shops/grill/staff/crewTalk'
+import { crewCall, crewHandOff, crewThanks, crewWelcome } from '@/shops/grill/staff/crewTalk'
 import { nextClean, sweeps, SWEEP_S, WIPE_S as FLOOR_WIPE_S } from '@/game/service/spills'
 import { FigureHit, GRABBING } from '@/scene/people/FigureHit'
 import { glowOff, restingMaterial } from '@/scene/interact/hoverGlow'
@@ -81,7 +81,7 @@ import { LINES } from '@/data/lines'
 import { looksOf, openRoom, penaltyOf, visitRoom } from '@/game/guests/restroom'
 import { HELP_AFTER, HELP_FILL, bowlRunGoes, bowlsBeforeFood, bowlsByServers, helperJobs, platerFree, sakeOverdue } from '@/game/kitchen/kitchenCrew'
 import { WARE, SEAT_LEFT, CHOPS_USED, CHOPS_OFF, CHOPS_LOOSE, SEATS_UNCLEARED, FLOOR_CHECK, type PathCross, BOSS_BED } from './bar'
-import { bossAway, BOSS_BENCH, DRAIN_KINDS, PLATE_FACES, SEATS_SAT, DRAWER_KICK, seatTurn, GRATING, ONIGIRI_TRAY, HAND_WASH, FIGURES, CARRIED, SOY_DISH_AT, FETCHER, FIRE_TEND, SKEWERS, SEAT_MOVE, SEAT_PULL, STOOL_TUCK, SHOE_CELLS, aisleCornerOf, aisleOf, SHOP_PURSE, STOCKER_WC, SUPPLIES, CHOPS_UP, FED, ON_ITS_WAY, IN_HAND, BENCH, BENCH_SEATS, BENCH_EACH, BENCH_PLACE, BENCH2_ALONG, TAKEOUT_STAND, STAND_AT, cashierIn, gripe, setTissues, tissuesAt, meterWater, OWNER_OUT, OWNER_SPOT, OWNER_YAW, FIRE_SHIFT, KITCHEN_ROUTE, PATH_MAP, type PathRoute, SERVE_COUNTER, PLACE, SICK, SHRINE_FLOWERS, PLATING, READY_SLOTS, PLATE_STACK_ALONG, PLATE_STACK_ACROSS, readyAlong, PLATES_OUT, PLATER_OUT, DRYER, DRAIN, PLATE_COUNT, SINK_BIN, SEAT_STICKS, SEAT_BONES, RICE, SOUP, SOUP_SEATS, SAKE, SAKE_SEATS, SAKE_AT, SAKE_MIN, HELPER_OUT, LOW_RACK, takeDrink, KITCHEN_DROP, kitchenOf, FLOOR_FAR, FLOOR_NEAR, PLATES_SET, SINK, PILE, KITCHEN_FOLK, GENKAN, inGenkan, sauceSide, SEATS_TAKEN, SERVICE, BAR_GATES, TILL, TILL_CASH, anyInStock, batchOf, payIn, TILL_STATE, PLATE_RACK, GUEST_BILLS, DRINKS, yen, payOf, TAKEOUT, takeoutOf, tipOver, TOILETS, WC_GRUMBLE, DRINK_BACK, FRIDGE, FRIDGE_AT, FRIDGE_STATE, isCan, drinkFor, farOf, fridgesOf, storeOf, fridgeUnitOf, gateOf, toiletsOf, type DrinkId, platingOf, alongPath, doorOf, wayInOf, doorAt, doorOutOf, DOOR_LANE, pathLength, pathTo, seatsOf, singleCounter, type Counter, SPILLS, IRONS, type Spill, genkanY, soapPlate, scrubDose, SAY_SEATED, BOWLS, RICE_SEATS, sakeLeft, ownerAway, ownerFree, ownerBack, DRINK_COMING, KITCHEN, DRINK_FRIDGE_TEMP, BAG_HANDS, PAY_HANDS } from './bar'
+import { bossAway, OWNER_GRILL, CARRIED_NODES, BOSS_BENCH, DRAIN_KINDS, PLATE_FACES, SEATS_SAT, DRAWER_KICK, seatTurn, GRATING, ONIGIRI_TRAY, HAND_WASH, FIGURES, CARRIED, SOY_DISH_AT, FETCHER, FIRE_TEND, SKEWERS, SEAT_MOVE, SEAT_PULL, STOOL_TUCK, SHOE_CELLS, aisleCornerOf, aisleOf, SHOP_PURSE, STOCKER_WC, SUPPLIES, CHOPS_UP, FED, ON_ITS_WAY, IN_HAND, BENCH, BENCH_SEATS, BENCH_EACH, BENCH_PLACE, BENCH2_ALONG, TAKEOUT_STAND, STAND_AT, cashierIn, gripe, setTissues, tissuesAt, meterWater, OWNER_OUT, OWNER_SPOT, OWNER_YAW, FIRE_SHIFT, KITCHEN_ROUTE, PATH_MAP, type PathRoute, SERVE_COUNTER, PLACE, SICK, SHRINE_FLOWERS, PLATING, READY_SLOTS, PLATE_STACK_ALONG, PLATE_STACK_ACROSS, readyAlong, PLATES_OUT, PLATER_OUT, DRYER, DRAIN, PLATE_COUNT, SINK_BIN, SEAT_STICKS, SEAT_BONES, RICE, SOUP, SOUP_SEATS, SAKE, SAKE_SEATS, SAKE_AT, SAKE_MIN, HELPER_OUT, LOW_RACK, takeDrink, KITCHEN_DROP, kitchenOf, FLOOR_FAR, FLOOR_NEAR, PLATES_SET, SINK, PILE, KITCHEN_FOLK, GENKAN, inGenkan, sauceSide, SEATS_TAKEN, SERVICE, BAR_GATES, TILL, TILL_CASH, anyInStock, batchOf, payIn, TILL_STATE, PLATE_RACK, GUEST_BILLS, DRINKS, yen, payOf, TAKEOUT, takeoutOf, tipOver, TOILETS, WC_GRUMBLE, DRINK_BACK, FRIDGE, FRIDGE_AT, FRIDGE_STATE, isCan, drinkFor, farOf, fridgesOf, storeOf, fridgeUnitOf, gateOf, toiletsOf, type DrinkId, platingOf, alongPath, doorOf, wayInOf, doorAt, doorOutOf, DOOR_LANE, pathLength, pathTo, seatsOf, singleCounter, type Counter, SPILLS, IRONS, type Spill, genkanY, soapPlate, scrubDose, SAY_SEATED, BOWLS, RICE_SEATS, sakeLeft, ownerAway, ownerFree, ownerBack, DRINK_COMING, KITCHEN, DRINK_FRIDGE_TEMP, BAG_HANDS, PAY_HANDS } from './bar'
 import { servedWarm } from '@/game/stock/fridgeTemp'
 import { arrivals, buyCase, caseCost } from '@/game/stock/drinkStock'
 import { GAME_SPEED, tick } from '@/scene/kit/speed'
@@ -689,6 +689,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     look?: number
     /** (serving) the plating place's slot they've come for */
     slot?: number
+    /** (item 1133) taking their plate up off the plating place: how long into it (their pace's seconds), and where it lay */
+    pick?: number; pickFrom?: THREE.Vector3
     /** (clearing) the dirty plates they've come for, on their tray once taken; (from the dryer) how many dried plates are on their tray */
     carry?: number[]; stack?: number
     /** (a takeaway) the order whose box they've gone for, and carry out to its customer waiting in the genkan */
@@ -1951,6 +1953,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   // (`waitedAt`: when they last stood waiting short of a place someone else had (placeTaken's), performance.now()'s: in line for it)
   // (item 1133, its seventh batch: `hx`, `hz`: where their way has them, less their step aside for the staff coming at them (headOnStep's),
   // and `hvx`, `hvz` how that went; seen from there, each steps aside the whole of what's needed, not less what the other's stepped already)
+  /** (item 1133) a piece carried on a tray at `now` (the shop's) this frame: the piece itself moved on there with its plate, from where the
+   * kitchen (Roasting, mounted before this) drew it this frame (the place given it the frame before), and its place given for the next */
+  const carryTo = (key: string, now: THREE.Vector3) => {
+    const used = SERVICE.carried.get(key), node = CARRIED_NODES.get(key)
+    if (CARRY_SYNC.on && used && node) node.position.add(CARRY_D.subVectors(now, used))
+    SERVICE.carried.set(key, now)
+  }
   const staffGoing = useRef(new Map<number, { x: number; z: number; vx: number; vz: number; shown: boolean; behind: number; waitedAt: number; hx: number; hz: number; hvx: number; hvz: number }>())
   /** (item 1133, its third batch) how much of their step one of the staff (`me`: a server's index, or PLATER_KEY) at `p` going `dir` (the bar's
    * frame) holds back for another walking just ahead on their line the same way, or stood in line there for a place (0 .. 1): a body's
@@ -3119,6 +3128,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __shown?: typeof shownRef }).__shown = shownRef
   if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __waiters: waiters, __visitors: visitors, __visitorObjs: visitorObjs, __waiterBoxes: waiterBoxes, __takeoutWay: takeoutWay, __tillSide: () => (takeoutWay ? tillSide(takeoutWay.wait) : null), __inGenkan: (v: THREE.Vector3) => inGenkan(counters, v), __dirty: dirty, __barFrame: frame, __platingAt: plating.at, __platingOut: plating.out, __platerRun: platerRun, __sakeJob: sakeJob, __sakeSpot: (n: number) => sakeSpotOf(n), __sakeAround: (n: number) => { const st = seats[n], c = counters[st.counter], x = st.mid.clone().sub(c.at).dot(c.along); return { plate: st.plate.clone(), soup: st.mid.clone().addScaledVector(c.along, -sauceSide(c, BAR_GATES[st.counter], x) * 1.15).addScaledVector(c.lay, PLACE.sauce[1]), drink: new THREE.Vector3(...drinkSpot(n, false)), cup: new THREE.Vector3(...drinkSpot(n, true)) } }, __runs: runs, __sitters: sitters, __tillCall: tillCall, __kitchenBlocks: () => kitchenBlocks(), __kitchenRoute: (a: THREE.Vector3, b: THREE.Vector3) => kitchenRoute(a, b), __kitchenRoom: () => kitchenOf(counters), __pickupSpot: () => pickupSpot, __homeOf: (wi: number) => homeOf(wi), __flat: (v: THREE.Vector3) => flat(v), __shown: shownRef, __guestGroups: groups, __guestClock: clock, __grateNow: () => { grateAt.current = -1e9 }, __aside: aside, __waiterObjs: waiterObjs })
 
+  if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __runObjs: runObjs })
   shownRef.current = shown
   // (how many are still in the room: the shop shuts only once they're all out of the door)
   useEffect(() => { SHOP.inRoom = shown.length + visitorList.length + sitterList.length; return () => { SHOP.inRoom = 0 } }, [shown, visitorList, sitterList])
@@ -5777,6 +5787,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (item 1133, its seventh batch: this frame's count, for who's lately stepped aside for those coming at them (headOnStep); which way
       // they stepped for whom forgotten a while after they're by)
       const ht = ++headTick.current
+      // (item 1133: the kitchen's note of the pieces on a tray, of those on one still (carryTo))
+      for (const key of CARRIED_NODES.keys()) if (!SERVICE.carried.has(key)) CARRIED_NODES.delete(key)
       if ((ht & 63) === 0) for (const [key, v] of headSide.current) if (v.at < ht - 30) headSide.current.delete(key)
       const note = (k: number, p: THREE.Vector3, shown: boolean) => {
         const ho = headOff.current.get(k), hx = p.x - (ho?.x ?? 0), hz = p.z - (ho?.z ?? 0)
@@ -5976,6 +5988,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         }
         w.run = null
         w.slot = undefined
+        w.pick = undefined
         // (back over the corners already passed, from where they are: none still ahead of them)
         const walked = w.phase === 'go' || w.phase === 'fetch' ? Math.min(w.len, w.t * SERVER_SPEED) : w.len
         const passed: THREE.Vector3[] = []
@@ -6585,37 +6598,52 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           else go(backPath(wi, seat).slice(0, -1).concat(w.pos.clone()), 'back')
         }
       }
-      else if (w.phase === 'pickup' && pickupReady(w.slot, w.t)) {
-        // (what's set out for the seat taken up off the plating place, once nothing more's flying to it: its plate, if one's laid there, onto the tray,
-        // and the food with it; the slot free)
-        const k = w.slot ?? -1
-        w.keys = [...SERVICE.waiting.entries()].filter(([, n]) => n === w.seat).map(([key]) => key)
-        for (const key of w.keys) {
-          SERVICE.waiting.delete(key)
-          SERVICE.claimed.add(key)
-        }
-        const r = runs.current.find((x) => x.phase === 'ready' && x.slot === k)
-        if (r) {
-          r.phase = 'carry'
-          r.slot = undefined
-          w.run = r.key
-          runObjs.current.get(r.key)?.scale.setScalar(1)
-        }
-        if (k >= 0) PLATING.slots[k] = null
-        w.slot = undefined
-        // (that customer's bowls waiting at the counter taken out with it, on the same tray beside the plate: a meal goes out together (item
-        // 207: a trip of their own each, the bowls had both servers going all evening, the food left waiting at the plating place behind them))
-        const withIt = passQ.current.find((b) => b.server === undefined && b.seat === w.seat && guestSits(b.guest, b.seat))
-        if (withIt) {
-          withIt.server = wi
-          withIt.with = true
-          const to = passSpot(), path = kitchenRoute(w.pos, to)
-          if (!path.length || path[path.length - 1].distanceTo(to) > 0.02) path.push(to.clone())
-          go(path, 'toBowlWith')
-        } else {
-          const rt = routeTo(w.seat, wi)
-          rt.path[0] = w.pos.clone()
-          go(rt.path, 'go')
+      else if (w.phase === 'pickup' && (w.pick !== undefined || pickupReady(w.slot, w.t))) {
+        if (w.pick === undefined) {
+          // (what's set out for the seat taken up off the plating place, once nothing more's flying to it: its plate, if one's laid there, onto the
+          // tray, and the food with it; the slot free)
+          const k = w.slot ?? -1
+          w.keys = [...SERVICE.waiting.entries()].filter(([, n]) => n === w.seat).map(([key]) => key)
+          for (const key of w.keys) {
+            SERVICE.waiting.delete(key)
+            SERVICE.claimed.add(key)
+          }
+          const r = runs.current.find((x) => x.phase === 'ready' && x.slot === k)
+          if (r) {
+            r.phase = 'carry'
+            r.slot = undefined
+            w.run = r.key
+            // (item 1133, the owner's 「外場與內場交接」: taken up in the right hand from where it lies onto the tray on the left (pick), at the
+            // plating place's size till then (it was on the tray in a frame, a size bigger); the owner at the fire hands it over with a word
+            // now and then, and they answer)
+            const po = runObjs.current.get(r.key)
+            if (po && STAFF_PICK.on) {
+              w.pick = 0
+              w.pickFrom = (w.pickFrom ?? new THREE.Vector3()).copy(po.position)
+              const id = crewAt(wi)?.id
+              if (id && !ownerServes && performance.now() - OWNER_GRILL.seenAt < 1000) crewHandOff(lang, id)
+            } else po?.scale.setScalar(1)
+          }
+          if (k >= 0) PLATING.slots[k] = null
+          w.slot = undefined
+        } else w.pick += adv
+        if (w.pick === undefined || w.pick >= PICK_REACH + PICK_LIFT) {
+          if (w.pick !== undefined) runObjs.current.get(w.run ?? -1)?.scale.setScalar(1)
+          w.pick = undefined
+          // (that customer's bowls waiting at the counter taken out with it, on the same tray beside the plate: a meal goes out together (item
+          // 207: a trip of their own each, the bowls had both servers going all evening, the food left waiting at the plating place behind them))
+          const withIt = passQ.current.find((b) => b.server === undefined && b.seat === w.seat && guestSits(b.guest, b.seat))
+          if (withIt) {
+            withIt.server = wi
+            withIt.with = true
+            const to = passSpot(), path = kitchenRoute(w.pos, to)
+            if (!path.length || path[path.length - 1].distanceTo(to) > 0.02) path.push(to.clone())
+            go(path, 'toBowlWith')
+          } else {
+            const rt = routeTo(w.seat, wi)
+            rt.path[0] = w.pos.clone()
+            go(rt.path, 'go')
+          }
         }
       } else if (w.phase === 'toBowlWith') walk(() => {
         const b = passQ.current.find((x) => x.server === wi && x.with)
@@ -6944,18 +6972,36 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const plateTo = w.seat >= 0 ? plateAt(w.seat) : tray
       const hold = tray.clone().lerp(plateTo, k * k * (3 - 2 * k))
       hold.y += Math.sin(Math.PI * k) * 0.04
+      // (item 1133: taken up off the plating place: the right hand out to it first (PICK_REACH), then up in a little arc onto the tray, and from
+      // the plating place's size to the tray's)
+      const pk = w.phase === 'pickup' && w.pick !== undefined && w.pickFrom ? Math.min(1, Math.max(0, (w.pick - PICK_REACH) / PICK_LIFT)) : -1
+      const pe = pk > 0 ? pk * pk * (3 - 2 * pk) : 0
+      if (pk >= 0) { hold.lerpVectors(PICK_AT.copy(w.pickFrom!).setY(w.pickFrom!.y - 0.006), tray, pe); hold.y += Math.sin(Math.PI * pe) * PICK_ARC }
+      let pickHand = false
       // (their bowls, brought with the food, set down as it is)
       if (w.phase === 'set') for (const b of passQ.current) if (b.server === wi && b.with) b.down = Math.min(1, w.t / 0.4)
-      if (w.phase === 'go' || w.phase === 'set' || w.phase === 'toBowlWith' || w.phase === 'bowlWith') {
+      if (w.phase === 'go' || w.phase === 'set' || w.phase === 'toBowlWith' || w.phase === 'bowlWith' || pk >= 0) {
         const pr = runObjs.current.get(w.run ?? -1)
         // (the plate, carried on the tray as it lay at the plating place, and turned as it's set down to lie along its customer's counter
         // (item 228: seatTurn); what's on it with it, side by side across it as far apart as the plate's kind has them, turned with it)
         const turn = w.seat >= 0 ? seatTurn(w.seat) * k * k * (3 - 2 * k) : 0
         if (pr && run()?.phase === 'carry') { pr.position.copy(hold.clone().setY(hold.y + 0.006)); pr.rotation.y = PASS_YAW + turn }
+        // (item 1133: taken up: its size growing to the tray's, the right hand on its rim on their side as it lies and as it's lifted)
+        if (pk >= 0 && pr && run()?.phase === 'carry') {
+          pr.scale.setScalar(ON_TABLE + (1 - ON_TABLE) * pe)
+          const f = frame.current
+          if (f && wi < PICK_HANDS.length) {
+            PICK_TOWARD.copy(w.pos).sub(pr.position).setY(0)
+            if (PICK_TOWARD.lengthSq() < 1e-8) PICK_TOWARD.set(0, 0, 1); else PICK_TOWARD.normalize()
+            f.localToWorld(PICK_HANDS[wi].copy(pr.position).addScaledVector(PICK_TOWARD, PLATE_R * 0.8 * (pr.scale.x || 1)).setY(pr.position.y + 0.012))
+            pickHand = true
+          }
+        }
         const spread = PLATE_SPREAD[run()?.kind ?? 'round'], across = plating.across.clone().applyAxisAngle(UP_Y, turn)
         w.keys.forEach((key, i) => {
           const sd = plateSide(i)
-          SERVICE.carried.set(key, toShop(hold.clone().addScaledVector(across, sd.across * spread).add(new THREE.Vector3(0, 0.035 + sd.layer * 0.03, 0))))
+          // (item 1133: the piece itself there now, with its plate (carryTo))
+          carryTo(key, toShop(hold.clone().addScaledVector(across, sd.across * spread).add(new THREE.Vector3(0, 0.035 + sd.layer * 0.03, 0))))
           SERVICE.turn.set(key, turn)
         })
       }
@@ -7032,6 +7078,15 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         : w.phase === 'drop' && sinkHands() ? SINK_HANDS[wi]
           // (item 1133: ringing a customer up in the cashier's place: at the drawer as the money goes in and out of it)
           : w.phase === 'tillAt' && PAY_HANDS.on ? PAY_HANDS : undefined
+      // (item 1133: taking their plate up off the plating place, the right hand alone on it, leaning in to it as it's reached and up again
+      // as it's lifted: the further along the plating place it lies, the further over (the far slots' plates lie beyond the near ones', and
+      // there's no standing nearer them: the hand out 0.87 and the body upright, it was a hand off on its own))
+      if (o) {
+        o.userData.reachR = pickHand ? PICK_HANDS[wi] : undefined
+        const pt = w.pick ?? 0, far = w.pickFrom ? Math.hypot(w.pickFrom.x - w.pos.x, w.pickFrom.z - w.pos.z) : 0
+        const most = PICK_LEAN + PICK_LEAN_FAR * Math.min(1, Math.max(0, (far - PICK_NEAR) / PICK_FAR))
+        o.userData.lean = pickHand ? most * (pt < PICK_REACH ? Math.sin((Math.PI / 2) * (pt / PICK_REACH)) : 1 - pe) : undefined
+      }
       if (sakeJob.current?.server === wi) { SAKE_TRAY.copy(trayAt()); SAKE_TRAY_YAW.v = w.look ?? w.yaw }
       {
         const tn = trayNow.current.get(wi) ?? { at: new THREE.Vector3(), yaw: 0 }
@@ -8409,6 +8464,22 @@ const PAST_AT = new THREE.Vector3(), PAST_W = new THREE.Vector3(), PAST_NONE = {
 const HEAD_R = 0.36, HEAD_AHEAD = 1.1, HEAD_BACK = 0.3, HEAD_STOOD_AHEAD = 0.6, HEAD_STOOD_V = 0.3, HEAD_MOST = 0.24, CROWD_R = 0.38
 /** (item 1133, its seventh batch) a cook walking in the kitchen among those a walker steps aside for: keyed by their figure's id past this */
 const COOK_KEY = 100000
+/** (item 1133, its eighth batch, the owner's 「外場與內場交接」) a server taking their plate up off the plating place: the right hand out to it
+ * (PICK_REACH, their pace's seconds: StaffFigure's reach takes 0.3), then lifted in an arc PICK_ARC high onto the tray on the left
+ * (PICK_LIFT), leaning in to it PICK_LEAN at the most; it was on the tray in a frame, a size bigger. PICK_HANDS where each one's right hand
+ * is on it (the world). Dev `__staffPick.on = false`: as before */
+const PICK_REACH = 0.3, PICK_LIFT = 0.35, PICK_ARC = 0.05, PICK_LEAN = 0.1
+/** (item 1133) the further along the plating place a plate lies (from where they stand, PICK_NEAR the nearest slot's, PICK_FAR more the
+ * furthest's), up to PICK_LEAN_FAR more lean: reaching over the near slots for it */
+const PICK_NEAR = 0.4, PICK_FAR = 0.55, PICK_LEAN_FAR = 0.25
+const PICK_AT = new THREE.Vector3(), PICK_TOWARD = new THREE.Vector3(), PICK_HANDS = [0, 1, 2, 3].map(() => new THREE.Vector3())
+const STAFF_PICK = { on: true }
+/** (item 1133) a carried piece moved on with its plate in the frame its place is worked out (carryTo); CARRY_D scratch. Dev
+ * `__carrySync.on = false`: a frame behind its plate, as before */
+const CARRY_D = new THREE.Vector3()
+const CARRY_SYNC = { on: true }
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __carrySync: CARRY_SYNC })
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __staffPick: STAFF_PICK })
 const BACK_DIR = new THREE.Vector3()
 const STAFF_PASS = { on: true }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __staffPass: STAFF_PASS })

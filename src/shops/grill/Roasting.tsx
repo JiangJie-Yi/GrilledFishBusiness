@@ -73,7 +73,7 @@ import { plateFor, type PlateKind } from '@/game/service/plateSize'
 import { CREW_LOAD, GAZE, SHOP, STAFF_SAY, LATE, LAST_CALL, RATING_FLOW, STAFF_TALK, MUSIC, CROWD } from '@/game/world/shopState'
 import { crewWord } from '@/game/world/speechPace'
 import { loadOf } from '@/game/staff/crewMood'
-import { FED, ON_ITS_WAY, IN_HAND, EAT_PHASE, PLATE_FACES, SAY_SEATED, BOWLS, RICE_SEATS, SIDE_SALE, FIRE_TEND, SKEWERS, SEAT_MOVE, CHOPS_USED, CHOPS_OFF, SEAT_LEFT, SEATS_UNCLEARED, GRIPES, gripe, meterWater, SUPPLIES, SICK, PLATING, READY_SLOTS, PLATES_OUT, PLATER_OUT, HELPER_OUT, OWNER_GRILL, FETCHER, SEAT_STICKS, SEAT_BONES, WHOLE_FISH, ALONG, drinkFor, POINTER_HINT, PLATES_SET, SEATS_TAKEN, SERVICE, PANTRY, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, COOK_NOTCH, SOUS_NOTCH, seatTurn } from './bar'
+import { FED, CARRIED_NODES, ON_ITS_WAY, IN_HAND, EAT_PHASE, PLATE_FACES, SAY_SEATED, BOWLS, RICE_SEATS, SIDE_SALE, FIRE_TEND, SKEWERS, SEAT_MOVE, CHOPS_USED, CHOPS_OFF, SEAT_LEFT, SEATS_UNCLEARED, GRIPES, gripe, meterWater, SUPPLIES, SICK, PLATING, READY_SLOTS, PLATES_OUT, PLATER_OUT, HELPER_OUT, OWNER_GRILL, FETCHER, SEAT_STICKS, SEAT_BONES, WHOLE_FISH, ALONG, drinkFor, POINTER_HINT, PLATES_SET, SEATS_TAKEN, SERVICE, PANTRY, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, COOK_NOTCH, SOUS_NOTCH, seatTurn } from './bar'
 import { freshFactor, sickChance } from '@/game/stock/freshness'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { GAZE_AT, baseName, SIDE_LEAD, TURN_AT, TURN_S, STICK_AXIS, FIRE_SIDE, FIRE_INV, STICK_TURN, DONE_TINT, BURNT_TINT, CHAR_START, CHAR_FULL, FACE_CAMERA, SIPS, SOUP_TASTE, DISH_TASTE, FAN_GAIN, FAN_MAX, FAN_FADE, FAN_RISE, FAN_BURN, FIRE_FANNED_MAX, FAN_OVER_BURN, SIDE_EAT_S, FLIGHT_SECONDS, PIERCE_MS, LAY_DIR, STACK_DIR, ON_BOARD, ONE, PLATE_R, SLOT_GAP, PER_LAYER, PER_PLATE, ASH_GAIN, ASH_TINT, PLATE_STEP, DISH_TOP, BASKET_TOP, CONTAINER_TIP, BOWL_TOP, BOWL_R, FATTY, TRAY_REST, TRAY_SIDE, TRAY_OFF, TONG_LEN, TONG_REST_OUT, TONG_LIE, TONG_LIFT_S, TONG_BACK_S, type TongPhase, TONG_X, TONG_Y, TONG_Z, TONG_M, TONG_QR, TONG_QU, TONG_AT, TONG_REST_TIP, BONE_SCALE, BONES_TIP, BOWL_PUSH, BOWL_RIM, EDIT_PIECES, DRAG_PIECES, PLATE_TOP, EAT_SECONDS, GUEST_EAT_SECONDS, BITES_PER_PIECE, UP, ZERO, SIZZLE_AT, HAND_OFFSET, BUCKET_SCALE, BIN_R, ROD_WS, TRASH_R, TRASH_H, FLOOR_BUCKET, FLOOR_TRASH } from './roasting/tuning'
@@ -4376,6 +4376,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
             p.flight = 1
           } else if (SERVICE.carried.has(p.key)) {
             // (on the server's tray, where they hold it: its spot moved with it, as above; the bar hands it in its own frame)
+            // (item 1133: and noted, for the server's frame to move it on with its plate this frame (CARRIED_NODES))
+            CARRIED_NODES.set(p.key, p.node)
             p.fromP.copy(SERVICE.carried.get(p.key)!).sub(FIRE_SHIFT)
             p.toP.copy(p.fromP)
             // (and turned as its plate's turned, set down before its customer (item 228))
@@ -4473,7 +4475,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
                 // (from over the middle of what's drawn of it, not its origin, which can be at a stick's end: from there the ray found the
                 // fish beside it, and it hung over the plate on that)
                 REST_RAY.ray.origin.copy(par.localToWorld(LOW_AT.set(p.node.position.x + (p.restDrop?.cx ?? 0), p.node.position.y + 0.25, p.node.position.z + (p.restDrop?.cz ?? 0)).addScaledVector(across, side * REST_SIDE)))
-                const hit = REST_RAY.intersectObjects(under, true).find((h) => drawnUp(h.object))
+                // (item 1133: on a tray, nothing over where it is: lifted onto the tray off the plating place, it went down past the plates still
+                // lying there, and the ray down from over it found one of those first, 0.17 over its own plate: it rose off its plate that much till
+                // it was measured again, a tenth of a second on)
+                const hit = REST_RAY.intersectObjects(under, true).find((h) => drawnUp(h.object) && (!carried || par.worldToLocal(LOW_AT.copy(h.point)).y <= p.node.position.y + 0.01))
                 return hit ? par.worldToLocal(LOW_AT.copy(hit.point)).y : null
               }
               const mid = faceAt(0)

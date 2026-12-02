@@ -11,7 +11,7 @@
  * of them call to each other at their work (CREW_BUSY) every 8 to 14 s; and each of those in has a word to themselves now and then, of
  * their own job or the part of the night it is (CREW_SELF, CREW_SELF_TIME).)
  */
-import { CREW_ANSWER, CREW_BUSY, CREW_CHAT, CREW_COAL, CREW_ECHO, CREW_PLATES, CREW_SELF, CREW_SELF_TIME, CREW_THANKS, CREW_WELCOME, OWNER_LIFT } from '@/data/crewLines'
+import { CREW_ANSWER, CREW_BUSY, CREW_CHAT, CREW_COAL, CREW_ECHO, CREW_HANDOFF, CREW_PLATES, CREW_SELF, CREW_SELF_TIME, CREW_TAKE, CREW_THANKS, CREW_WELCOME, OWNER_LIFT } from '@/data/crewLines'
 import type { Lang } from '@/data/i18n'
 import type { Role } from '@/data/staff'
 import { pairKey } from '@/game/staff/affinity'
@@ -96,6 +96,13 @@ export function crewAnswer(lang: Lang) {
   const id = shuffled(inShop().filter(onFloor))[0]
   if (!id || !due('answer', 3000)) return
   sayOver(id, pick('answer', CREW_ANSWER[lang]), 700, 1800)
+}
+/** (item 1133) a plate taken up off the plating place by `id` (a server): the owner at the fire hands it over with a word and they answer
+ * it, now and then (a third of the time, not oftener than every 9 s: every plate of a rush, the owner was never quiet) */
+export function crewHandOff(lang: Lang, id: string) {
+  if (!id || Math.random() > 0.35 || !due('handoff', 9000)) return
+  sayOver('owner', pick('handoff', CREW_HANDOFF[lang]), 0, 1800)
+  sayOver(id, pick('take', CREW_TAKE[lang]), 650, 1500)
 }
 /** busy: a call from `id` (the plates short, the fire wanting coal), not oftener than every half a minute each */
 export function crewCall(lang: Lang, kind: 'plates' | 'coal', id: string) {

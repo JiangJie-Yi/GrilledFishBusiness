@@ -33,6 +33,17 @@ export const CREW_ANSWER: Pool = {
   ja: ['はーい！', '今行きます！', 'はい、持っていきます！'],
   en: ['Coming!', 'On my way!', 'Got it!'],
 }
+/** (item 1133) a plate taken up off the plating place: the owner at the fire hands it over, and the server taking it answers */
+export const CREW_HANDOFF: Pool = {
+  zh: ['麻煩了！', '小心燙！', '這盤拜託了！'],
+  ja: ['お願いします！', '熱いから気をつけて！', '頼んだよ！'],
+  en: ['All yours!', "Careful, it's hot!", 'Thanks!'],
+}
+export const CREW_TAKE: Pool = {
+  zh: ['好！', '收到！', '我端過去！'],
+  ja: ['はい！', 'お預かりします！', '持っていきます！'],
+  en: ['Got it!', 'On it!', 'Taking it out!'],
+}
 /** busy: the plates running short, the fire wanting coal */
 export const CREW_PLATES: Pool = {
   zh: ['盤子快不夠了，我去拿！', '補盤子！', '碗盤不夠，先洗一輪！'],

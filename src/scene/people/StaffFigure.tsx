@@ -232,6 +232,8 @@ const TUCK_X = 0.15, TUCK_Z = 0.28
 /** (item 693) how long a hand takes to be drawn in, or let out (seconds of the game's) */
 const TUCK_EASE_S = 0.2
 const REACH_A = new THREE.Vector3(), REACH_B = new THREE.Vector3()
+/** (item 1133) with the right hand alone out at something (job's reachR), the left under the tray's middle, holding it alone (own frame) */
+const ONE_HOLD_X = -0.03
 /** (item 689) the fastest a hand goes (their own frame, a second of the game's), and a hand's move this frame kept to it: up, the height
  * first and then out; down, out first and then the height (as a reach goes: straight across, a hand kept back cut through a counter's front
  * edge on its way down into the sink, 7 cm) */
@@ -666,6 +668,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   const reachK = useRef(0)
   /** (item 689) how far through reaching out (or back) they are, in time: reachK is it eased */
   const reachLin = useRef(0)
+  /** (item 1133) the right hand alone out to something (job's reachR): how far through it in time, eased, and where it is in their own frame */
+  const oneLin = useRef(0)
+  const oneK = useRef(0)
+  const oneAt = useRef(new THREE.Vector3())
   /** (item 676) how far each hand's drawn in (left, right), eased to what whoever moves them asks (job's tuckL / tuckR) */
   const tuckK = useRef([0, 0])
   /** (item 693) how far through drawing each hand in (or letting it out) they are, in time: tuckK is it eased */
@@ -790,6 +796,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       floorWipe?: number; wipeAt?: [number, number, number]
       /** both hands where a job wants them, in the world (item 177: on the open sake bottle as it's poured, a tokkuri, a cup) */
       handsAt?: { left: THREE.Vector3; right: THREE.Vector3 }
+      /** (item 1133) the right hand alone out to this (the world), the tray held on the left under its middle: a plate taken up off the
+       * plating place onto it */
+      reachR?: THREE.Vector3
       /** (a server on an errand: their tray put down, item 249) */
       trayDown?: boolean
       /** (item 675) their tray lifted (their own frame) over the sink's top as they come up to it and go from it, the hands under it */
@@ -923,7 +932,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (a little nod of the head and shoulders as they start to say something, as one does greeting or serving (item 183))
     if (word) fig.body.rotation.x += Math.max(0, Math.sin(Math.min(1, (t - fw.saidAt) / 0.55) * Math.PI)) * 0.16
     // (and, standing free (not at a task that holds them: the till, a wipe, a sweep, a reach, the handheld), looking about now and then)
-    const free = !sat && !slack && !job?.handsAt && job?.wipe === undefined && job?.sweep === undefined && job?.floorWipe === undefined && !id.startsWith('viewer-')
+    const free = !sat && !slack && !job?.handsAt && !job?.reachR && job?.wipe === undefined && job?.sweep === undefined && job?.floorWipe === undefined && !id.startsWith('viewer-')
     // (item 1133: and turned round to whoever they're looking at (STAFF_GAZE: the one come in at the door, as they call the welcome), free and
     // stood, as far as LOOK_MOST either way, eased there and back; they called it to the wall)
     const gz = STAFF_GAZE.get(id), gzNow = performance.now()
@@ -965,6 +974,12 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // of it, the hand a metre in a frame to a plate on the bar)
     reachLin.current = Math.min(1, Math.max(0, reachLin.current + (reach ? 1 : -1) * dt / REACH_S))
     reachK.current = reachLin.current * reachLin.current * (3 - 2 * reachLin.current)
+    // (item 1133: the right hand alone out to something and back (job's reachR: a plate taken up off the plating place onto the tray), eased
+    // as a reach of both is)
+    const one = job?.reachR
+    oneLin.current = Math.min(1, Math.max(0, oneLin.current + (one ? 1 : -1) * dt / REACH_S))
+    oneK.current = oneLin.current * oneLin.current * (3 - 2 * oneLin.current)
+    if (one) { fig.root.updateWorldMatrix(true, false); fig.root.worldToLocal(oneAt.current.copy(one)) }
     if (reach) {
       fig.root.updateWorldMatrix(true, false)
       const a = fig.root.worldToLocal(REACH_A.copy(reach.left)), b = fig.root.worldToLocal(REACH_B.copy(reach.right))
@@ -1095,6 +1110,17 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         hand.rotation.x += (-0.9 - hand.rotation.x) * reachK.current
         hand.rotation.z *= 1 - reachK.current
       }
+    }
+    // (item 1133: the right hand alone out to it, up first then out as a reach of both goes, the left under the tray's middle holding it alone)
+    if (oneK.current > 0.002 && reachK.current < 0.002) {
+      const k = oneK.current, up = 1 - (1 - k) ** 3, out = k ** 3
+      if (fig.handR) {
+        const hand = fig.handR, to = oneAt.current, down = to.y < hand.position.y
+        hand.position.set(hand.position.x + (to.x - hand.position.x) * (down ? up : out), hand.position.y + (to.y - hand.position.y) * (down ? out : up),
+          hand.position.z + (to.z - hand.position.z) * (down ? up : out))
+        hand.rotation.x += (-0.9 - hand.rotation.x) * k
+      }
+      if (fig.handL) fig.handL.position.x += (ONE_HOLD_X - fig.handL.position.x) * k
     }
     // (item 689: no hand across more than HAND_SPEED of their own frame a second (the game's): a pose put on at once (the scrub at the sink,
     // a stretch, the board's), a reach eased in a frame or two at double speed in a slow frame, and a hand went a metre in one frame (a

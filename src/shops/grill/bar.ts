@@ -415,6 +415,10 @@ export const SERVICE = keep(import.meta.hot, 'SERVICE', {
 })
 // (in development, to be watched from the console)
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __service?: typeof SERVICE }).__service = SERVICE
+/** (item 1133) the pieces the kitchen (Roasting) draws on a server's tray this frame, by key (from SERVICE.carried, as set the frame before):
+ * the server's frame (GuestBar3D, mounted after it) moves each on with its plate as its place is worked out, or it was a frame behind its
+ * plate all the way (0.14 at x2 walking, off its rim) */
+export const CARRIED_NODES = keep(import.meta.hot, 'CARRIED_NODES', new Map<string, THREE.Object3D>())
 /**
  * The staff's way through each counter, at its outer end (GRILL_COUNTERS order): which end, how wide the gap in the
  * base and top is, and how wide the swing door across it (the first counter's reaches on to the till, which stands
