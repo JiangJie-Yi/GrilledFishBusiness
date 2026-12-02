@@ -129,7 +129,8 @@ feature('石台像日本古城的石垣（第 751 項）', () => {
         }
       }
     })
-  }, 20000)
+    // (item 1144: 60 s, not 20: about 1 s on a quiet machine, it took 21.6 with two software-GL dayaudits running beside it (w961, 12-02))
+  }, 60_000)
 
   scenario('同一個石台每次排出來都一樣', ({ given, then }) => {
     let a: ReturnType<typeof plan>, b: ReturnType<typeof plan>
