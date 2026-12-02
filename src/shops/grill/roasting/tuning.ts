@@ -102,6 +102,9 @@ export const TONG_LEN = 0.41, TONG_REST_OUT = 0.53
 /** how high their hinge lies over the table, on their side (their lower arm's widest, and its thickness) */
 export const TONG_LIE = 0.028
 export const TONG_LIFT_S = 0.32, TONG_BACK_S = 0.3
+/** (item 1148) how long a plate's server stands waiting for its food on the tray with the owner not come to lift it over (his hands full at
+ * the fire) before the tray's tongs lift it by themselves, as they did before (ms) */
+export const TONG_WAIT_MS = 2500
 export type TongPhase = 'rest' | 'reach' | 'lift' | 'back'
 /** (scratch) the tongs' pose */
 export const TONG_X = new THREE.Vector3(), TONG_Y = new THREE.Vector3(), TONG_Z = new THREE.Vector3(), TONG_M = new THREE.Matrix4()

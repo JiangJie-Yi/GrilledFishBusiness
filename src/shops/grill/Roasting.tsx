@@ -73,10 +73,10 @@ import { plateFor, type PlateKind } from '@/game/service/plateSize'
 import { CREW_LOAD, GAZE, SHOP, STAFF_SAY, LATE, LAST_CALL, RATING_FLOW, STAFF_TALK, MUSIC, CROWD } from '@/game/world/shopState'
 import { crewWord } from '@/game/world/speechPace'
 import { loadOf } from '@/game/staff/crewMood'
-import { FED, CARRIED_NODES, ON_ITS_WAY, IN_HAND, EAT_PHASE, PLATE_FACES, SAY_SEATED, BOWLS, RICE_SEATS, SIDE_SALE, FIRE_TEND, SKEWERS, SEAT_MOVE, CHOPS_USED, CHOPS_OFF, SEAT_LEFT, SEATS_UNCLEARED, GRIPES, gripe, meterWater, SUPPLIES, SICK, PLATING, READY_SLOTS, PLATES_OUT, PLATER_OUT, HELPER_OUT, OWNER_GRILL, FETCHER, SEAT_STICKS, SEAT_BONES, WHOLE_FISH, ALONG, drinkFor, POINTER_HINT, PLATES_SET, SEATS_TAKEN, SERVICE, PANTRY, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, COOK_NOTCH, SOUS_NOTCH, seatTurn } from './bar'
+import { FED, CARRIED_NODES, type ReadyPlate, ON_ITS_WAY, IN_HAND, EAT_PHASE, PLATE_FACES, SAY_SEATED, BOWLS, RICE_SEATS, SIDE_SALE, FIRE_TEND, SKEWERS, SEAT_MOVE, CHOPS_USED, CHOPS_OFF, SEAT_LEFT, SEATS_UNCLEARED, GRIPES, gripe, meterWater, SUPPLIES, SICK, PLATING, READY_SLOTS, PLATES_OUT, PLATER_OUT, HELPER_OUT, OWNER_GRILL, FETCHER, SEAT_STICKS, SEAT_BONES, WHOLE_FISH, ALONG, drinkFor, POINTER_HINT, PLATES_SET, SEATS_TAKEN, SERVICE, PANTRY, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, COOK_NOTCH, SOUS_NOTCH, seatTurn } from './bar'
 import { freshFactor, sickChance } from '@/game/stock/freshness'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
-import { GAZE_AT, baseName, SIDE_LEAD, TURN_AT, TURN_S, STICK_AXIS, FIRE_SIDE, FIRE_INV, STICK_TURN, DONE_TINT, BURNT_TINT, CHAR_START, CHAR_FULL, FACE_CAMERA, SIPS, SOUP_TASTE, DISH_TASTE, FAN_GAIN, FAN_MAX, FAN_FADE, FAN_RISE, FAN_BURN, FIRE_FANNED_MAX, FAN_OVER_BURN, SIDE_EAT_S, FLIGHT_SECONDS, PIERCE_MS, LAY_DIR, STACK_DIR, ON_BOARD, ONE, PLATE_R, SLOT_GAP, PER_LAYER, PER_PLATE, ASH_GAIN, ASH_TINT, PLATE_STEP, DISH_TOP, BASKET_TOP, CONTAINER_TIP, BOWL_TOP, BOWL_R, FATTY, TRAY_REST, TRAY_SIDE, TRAY_OFF, TONG_LEN, TONG_REST_OUT, TONG_LIE, TONG_LIFT_S, TONG_BACK_S, type TongPhase, TONG_X, TONG_Y, TONG_Z, TONG_M, TONG_QR, TONG_QU, TONG_AT, TONG_REST_TIP, BONE_SCALE, BONES_TIP, BOWL_PUSH, BOWL_RIM, EDIT_PIECES, DRAG_PIECES, PLATE_TOP, EAT_SECONDS, GUEST_EAT_SECONDS, BITES_PER_PIECE, UP, ZERO, SIZZLE_AT, HAND_OFFSET, BUCKET_SCALE, BIN_R, ROD_WS, TRASH_R, TRASH_H, FLOOR_BUCKET, FLOOR_TRASH } from './roasting/tuning'
+import { GAZE_AT, baseName, SIDE_LEAD, TURN_AT, TURN_S, STICK_AXIS, FIRE_SIDE, FIRE_INV, STICK_TURN, DONE_TINT, BURNT_TINT, CHAR_START, CHAR_FULL, FACE_CAMERA, SIPS, SOUP_TASTE, DISH_TASTE, FAN_GAIN, FAN_MAX, FAN_FADE, FAN_RISE, FAN_BURN, FIRE_FANNED_MAX, FAN_OVER_BURN, SIDE_EAT_S, FLIGHT_SECONDS, PIERCE_MS, LAY_DIR, STACK_DIR, ON_BOARD, ONE, PLATE_R, SLOT_GAP, PER_LAYER, PER_PLATE, ASH_GAIN, ASH_TINT, PLATE_STEP, DISH_TOP, BASKET_TOP, CONTAINER_TIP, BOWL_TOP, BOWL_R, FATTY, TRAY_REST, TRAY_SIDE, TRAY_OFF, TONG_LEN, TONG_REST_OUT, TONG_LIE, TONG_LIFT_S, TONG_BACK_S, TONG_WAIT_MS, type TongPhase, TONG_X, TONG_Y, TONG_Z, TONG_M, TONG_QR, TONG_QU, TONG_AT, TONG_REST_TIP, BONE_SCALE, BONES_TIP, BOWL_PUSH, BOWL_RIM, EDIT_PIECES, DRAG_PIECES, PLATE_TOP, EAT_SECONDS, GUEST_EAT_SECONDS, BITES_PER_PIECE, UP, ZERO, SIZZLE_AT, HAND_OFFSET, BUCKET_SCALE, BIN_R, ROD_WS, TRASH_R, TRASH_H, FLOOR_BUCKET, FLOOR_TRASH } from './roasting/tuning'
 import { type Guest, MAX_SEATED, COUPLE_HIM, COUPLE_HER, PATIENCE } from './roasting/guests'
 import { BAR_SEATS, BAR_AT_SCENE, BAR_FOOD_SCALE, TAKEOUT_FOOD, PLATING_FRAME, SKEWER_SCALE, SKEWER_DROP, skewerHolderAt, skewerUsedAt, PLATING_DIR, readyFoodAt, TURN_Q, LOW_AT, REST_RAY, REST_STALE, TRAY_SPOT, TRAY_REST_MS, REST_SIDE, REST_ACROSS, REST_LONG, REST_ROLL, REST_BOX, drawnUp, seatFoodAt, HOVER_GLOW } from './roasting/barPlaces'
 import { coalClink } from './roasting/sounds'
@@ -111,6 +111,12 @@ import { SEAT_MARKS } from './guestbar/seats'
  */
 /** the last number given a piece, its face kept on the plate under it (roasting/barPlaces' REST_STALE) */
 let REST_HID = 0
+/** (item 1148) when each plate at the plating place first had its server stood there for it (tongStep: the owner not come to lift its food
+ * over TONG_WAIT_MS on, the tray's tongs lift it by themselves); and the item's dev switch (`__staffTongs.on = false`: the tongs for the
+ * server waiting there, by themselves, as before) */
+const TONG_WAITED = new WeakMap<ReadyPlate, number>()
+const STAFF_TONGS = { on: true }
+if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __staffTongs?: typeof STAFF_TONGS }).__staffTongs = STAFF_TONGS
 /** how many times the shop has opened since the page was loaded (each opening draws the next pattern of trade) */
 const OPENINGS = { n: 0 }
 /** a session of trade, on the shop's clock (runGuests counts 0.8 a beat): what the day's pattern is laid over */
@@ -1085,13 +1091,49 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (lying on their side, one arm on the table and the other over it)
     restTip.y = b.y + TONG_LIE
     // (the next piece to lift: one on the tray for a plate whose server's there, down on it, its skewer drawn out of it)
+    const liftable = (k: number) => pieces.current.find((x) => x.readyAt === k && x.trayAt !== undefined && x.flight >= 1 && !x.eaten && x.trash < 0 &&
+      !(x.skewerAt !== undefined && (x.pullAt === undefined || now - x.pullAt < PULL_MS)))
+    // (item 1148: the kitchen plates, the floor carries: what waits on the tray for its plate, lifted over by the owner at the fire, his hands
+    // free, as he takes anything off it (CHEF_CARRY: reached for, taken up by its foot, his long chopsticks out to it if it's further than his
+    // arm, carried round and set down on its plate), the plate whose server's stood waiting first; the tray is where his tasting bowl stands
+    // when the shop's shut, by him. The tongs went by themselves for the server: from where the floor's server stands they're 0.72 off, from
+    // the nearest the third cook can stand 0.8, the hand off the arm (item 1133's fourteenth batch, this item's first try). Only a plate
+    // whose server's waited TONG_WAIT_MS with him not come to it, or him away from the fire, has the tongs lift it, by themselves as before)
+    const ownerHere = now - OWNER_GRILL.seenAt < 1000
+    for (let k = 0; k < READY_SLOTS; k++) { const sl = PLATING.slots[k]; if (sl?.tongs && !TONG_WAITED.has(sl)) TONG_WAITED.set(sl, now) }
+    if (STAFF_TONGS.on && space === 'open' && ownerHere && CHEF_CARRY.key === null && T.phase === 'rest') {
+      let pick: { q: Piece; k: number } | null = null, pickWaited = false
+      for (let k = 0; k < READY_SLOTS; k++) {
+        const sl = PLATING.slots[k]
+        if (!sl?.onTray) continue
+        const q = liftable(k)
+        if (q && (!pick || (sl.tongs && !pickWaited))) { pick = { q, k }; pickWaited = sl.tongs }
+      }
+      if (pick) {
+        const { q: p, k } = pick
+        // (onto its plate beside what's on it already, as the tongs set it: its place there now its own, the tray's left)
+        const row = pieces.current.filter((q) => q !== p && q.readyAt === k && q.tonged && !q.eaten && q.trash < 0 &&
+          !SERVICE.claimed.has(q.key) && !SERVICE.carried.has(q.key)).length
+        p.fromP.copy(p.node.position)
+        p.fromQ.copy(p.node.quaternion)
+        p.toP.copy(readyFoodAt(k, row, true, plateOfSeat(p.seat)))
+        p.local.copy(p.toP).sub(containerAt('bar'))
+        p.trayAt = undefined
+        p.tonged = true
+        p.flight = 0
+        const C = CHEF_CARRY
+        C.key = p.key; C.kind = 'toPlate'; C.phase = 'reach'; C.t = 0
+        C.from.copy(p.node.position); C.fromQ.copy(p.node.quaternion)
+        footOf(p, C.foot)
+      }
+    }
     const next = () => {
       if (space !== 'open') return null
       for (let k = 0; k < READY_SLOTS; k++) {
         const sl = PLATING.slots[k]
         if (!sl?.tongs || !sl.onTray) continue
-        const q = pieces.current.find((x) => x.readyAt === k && x.trayAt !== undefined && x.flight >= 1 && !x.eaten && x.trash < 0 &&
-          !(x.skewerAt !== undefined && (x.pullAt === undefined || now - x.pullAt < PULL_MS)))
+        if (STAFF_TONGS.on && ownerHere && now - (TONG_WAITED.get(sl) ?? now) < TONG_WAIT_MS) continue
+        const q = liftable(k)
         if (q) return { q, k }
       }
       return null
