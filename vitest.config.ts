@@ -12,5 +12,8 @@ export default defineConfig((env) => mergeConfig(viteConfig(env), {
   test: {
     alias: [{ find: /^@react-three\/fiber$/, replacement: FIBER_ESM }],
     server: { deps: { inline: [/@react-three\//] } },
+    // (item 1144) a test's time limit 20 s, not vitest's 5: with other windows' browsers and builds on the machine, scenarios of 0.1 to 0.9 s
+    // went over 5 (hearth-guard, restock-fair, stone-wall), and the nightly push skips its push when a test fails
+    testTimeout: 20_000,
   },
 }))
