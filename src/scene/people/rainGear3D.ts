@@ -46,10 +46,21 @@ function floatColours(g: THREE.BufferGeometry) {
   }
   return g
 }
+/** (item 1138) the four shapes in one object, made once for the loaded file and kept: a new one each call (each time a figure was drawn) made
+ * every customer's umbrella and folded coat (FolkFigure's `rain`, memo'd on it) afresh each time their figure was drawn again, three meshes
+ * and two groups, the new ones hidden till its next frame: a folded raincoat by the stool blinked out as they got up or sat down, and stayed
+ * out if the game was held still on that frame (tests/e2e/_umb1138b.mjs HOOK=1, _kasa1138.mjs); and the stand's two instanced meshes made
+ * again and the old ones let go */
+const KASA = new WeakMap<object, { stand: THREE.BufferGeometry; canopy: THREE.BufferGeometry; rod: THREE.BufferGeometry; bundle: THREE.BufferGeometry }>()
 export function useKasa() {
   const gltf = useGLTF(KASA_URL) as unknown as { nodes: Record<string, THREE.Mesh> }
-  const n = gltf.nodes
-  return { stand: floatColours(n.KasaStand.geometry), canopy: floatColours(n.KasaCanopy.geometry), rod: floatColours(n.KasaRod.geometry), bundle: floatColours(n.KasaBundle.geometry) }
+  let k = KASA.get(gltf)
+  if (!k) {
+    const n = gltf.nodes
+    k = { stand: floatColours(n.KasaStand.geometry), canopy: floatColours(n.KasaCanopy.geometry), rod: floatColours(n.KasaRod.geometry), bundle: floatColours(n.KasaBundle.geometry) }
+    KASA.set(gltf, k)
+  }
+  return k
 }
 if (typeof window !== 'undefined') useGLTF.preload(KASA_URL)
 
