@@ -87,7 +87,7 @@ import { arrivals, buyCase, caseCost } from '@/game/stock/drinkStock'
 import { GAME_SPEED, tick } from '@/scene/kit/speed'
 import { Register } from './guestbar/register'
 import { SOUND_AT, LAY, ALONG, SPEED, RAKE_S, SERVER_SPEED, rampedAlong, AHEAD_S, ASIDE_V, WALK_MOST, STOCKER_KEY, BOSS_KEY, BOSS_AT, SITTER_KEY, visitorKey } from './guestbar/walking'
-import { type WallKeep, measureWall, SERVER_HALF, BESIDE_LEAST, BESIDE_MOST, aisleSqueeze, squeezeLay, squeezePath } from './guestbar/aisle'
+import { type WallKeep, measureWall, SERVER_HALF, BESIDE_LEAST, BESIDE_MOST, aisleShort, aisleSqueeze, squeezeLay, squeezePath } from './guestbar/aisle'
 import { Part } from './guestbar/part'
 import { PEOPLE_SCALE, STAFF_SCALE, BALL_GEO, BALL_NORI_GEO, STATION_POSE, SAKE_HANDS, SAKE_HANDS_ON, BOWL_HANDS, BOWL_HANDS_ON, STIR_HANDS, STIR_HANDS_ON, COOK_HANDS, COOK_HANDS_ON, GRATE_HANDS, GRATE_ON, BOWL_PASS, RICE_LEN, SOUP_LEN, BOWL_PUT_S, BOWL_UP_S, BOWL_SET_S, PASS_MAX, PASS_Z, TRAY_SETS, SAKE_TRAY, SAKE_TRAY_YAW } from './guestbar/staffPoses'
 import { OwnerWalker } from './guestbar/ownerWalker'
@@ -7165,6 +7165,18 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           bowlLean = w.phase === 'sakeSet' ? BOWL_LEAN * Math.sin(Math.PI * down) : w.phase === 'sakeUp' ? BOWL_LEAN * (1 - up * up * (3 - 2 * up)) : 0
         }
       }
+      // (item 1145: squeezing through a stretch of the first counter's aisle narrower than them (by the door cats' shelf beside seat 1): no
+      // sway side to side (StaffFigure), eased in and out over the stretch's ramps; only walking along it, within AISLE_SQUEEZE_BAND of its line)
+      if (o) {
+        let sq = 0
+        const c0 = counters[0], keep = wallKeep.current
+        if (STAFF_TIGHT.on && c0 && stoolLine && keep.boxes.length) {
+          const dx = w.pos.x - c0.at.x, dz = w.pos.z - c0.at.z
+          const al = dx * c0.along.x + dz * c0.along.z, ly = dx * c0.lay.x + dz * c0.lay.z
+          if (Math.abs(ly + aisleOf(c0)) < AISLE_SQUEEZE_BAND) sq = Math.min(1, aisleShort(keep.boxes, stoolLine.back, stoolLine.a0, stoolLine.a1, SERVER_HALF, 0, al) / TIGHT_FULL)
+        }
+        o.userData.squeeze = sq > 0.001 ? sq : undefined
+      }
       if (o) {
         o.userData.reachR = pickHand ? PICK_HANDS[wi] : undefined
         const pt = w.pick ?? 0, far = w.pickFrom ? Math.hypot(w.pickFrom.x - w.pos.x, w.pickFrom.z - w.pos.z) : 0
@@ -8575,6 +8587,11 @@ const PICK_NEAR = 0.4, PICK_FAR = 0.55, PICK_LEAN_FAR = 0.25
 const BOWL_AHEAD = 0.5, BOWL_RIM = 0.035, BOWL_GRIP_UP = 0.03, BOWL_LEAN = 0.08
 /** (item 1133, its eleventh batch) a plate set down before its customer: how far over they lean as it goes down (and up again) */
 const SET_LEAN = 0.08
+/** (item 1145) how far off the first counter's aisle's line a server's still taken to be walking it (squeezing through), and how much less room
+ * than they are wide is all of it (the sway gone wholly); dev `__staffTight.on = false`: they sway through as before */
+const AISLE_SQUEEZE_BAND = 0.16, TIGHT_FULL = 0.01
+const STAFF_TIGHT = { on: true }
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __staffTight: STAFF_TIGHT })
 /** (item 1133, its twelfth batch) the tokkuri held by its belly: JUG_RIM their side of its middle, JUG_GRIP_UP over its foot */
 const JUG_RIM = 0.03, JUG_GRIP_UP = 0.04
 const PICK_AT = new THREE.Vector3(), PICK_TOWARD = new THREE.Vector3(), PICK_HANDS = [0, 1, 2, 3].map(() => new THREE.Vector3())

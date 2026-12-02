@@ -90,6 +90,21 @@ export function aisleSqueeze(boxes: WallKeep['boxes'], line: number, stools: num
   }
   return merged
 }
+/** (item 1145) how much less room than a body (`half` either side, and `gap` more each side) the aisle has at a place along it (`a`, the
+ * first counter's): between what stands against its wall and the stools' backs (`stools`, within their stretch `s0`..`s1`), 0 where there's
+ * enough; eased in over SQUEEZE_RAMP before and after each piece, as the way's drawn in */
+export function aisleShort(boxes: WallKeep['boxes'], stools: number, s0: number, s1: number, half: number, gap: number, a: number) {
+  if (a < s0 - SQUEEZE_RAMP || a > s1 + SQUEEZE_RAMP) return 0
+  let most = 0
+  for (const b of boxes) {
+    const short = 2 * (half + gap) - (stools - b.front)
+    if (short <= 0) continue
+    const lo = b.a0 - half, hi = b.a1 + half
+    const k = a < lo ? 1 - (lo - a) / SQUEEZE_RAMP : a > hi ? 1 - (a - hi) / SQUEEZE_RAMP : 1
+    if (k > 0) most = Math.max(most, short * Math.min(1, k))
+  }
+  return most
+}
 /** where in the aisle one keeps to at a place along it (`a`, the first counter's): its own line, or in toward the counter by a stretch
  * (over SQUEEZE_RAMP before and after it) */
 export function squeezeLay(zones: Squeeze[], line: number, a: number) {

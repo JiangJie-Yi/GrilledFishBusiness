@@ -799,6 +799,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       /** (item 1133) the right hand alone out to this (the world), the tray held on the left under its middle: a plate taken up off the
        * plating place onto it */
       reachR?: THREE.Vector3
+      /** (item 1145) squeezing through a stretch narrower than them (0 to 1): no sway side to side as they walk */
+      squeeze?: number
       /** (a server on an errand: their tray put down, item 249) */
       trayDown?: boolean
       /** (item 675) their tray lifted (their own frame) over the sink's top as they come up to it and go from it, the hands under it */
@@ -855,7 +857,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (the bob of each step bigger glad, flatter worn out; and glad standing, a little bounce on their toes)
     fig.body.position.y = walk * Math.abs(Math.sin(ph)) * 0.035 * (1 + 0.9 * B.bounce - 0.45 * B.slump) + (1 - walk) * B.bounce * Math.max(0, Math.sin(t * 7.5)) * 0.016
     // (and standing, never quite still (item 183, the owner's: "the staff are far too stiff"): their weight shifted from foot to foot, slowly)
-    fig.body.rotation.z = walk * Math.sin(ph) * 0.07 + (1 - walk) * Math.sin(t * 0.8 + seed * 2.1) * 0.022
+    // (item 1145: none of the walk's sway side to side squeezing through a stretch narrower than them: by the door cats' shelf it took their
+    // belly 1.7 cm further into it, the shelf's front and seat 1's stool 0.413 apart, they 0.43 across there)
+    fig.body.rotation.z = (walk * Math.sin(ph) * 0.07 + (1 - walk) * Math.sin(t * 0.8 + seed * 2.1) * 0.022) * (1 - Math.min(1, Math.max(0, job?.squeeze ?? 0)))
     // (a bow of the head and shoulders at the door)
     const workLean = job?.lean ?? 0
     fig.body.rotation.x = walk * 0.08 + (sat ? 0.07 : 0) + (job?.nod ?? 0) * 0.28 + workLean + (playing || (!id.startsWith('viewer-') && walk < 0.2 && activityOf(STAFF_IDLE.get(id)) === 'slack') ? 0.1 : 0)
