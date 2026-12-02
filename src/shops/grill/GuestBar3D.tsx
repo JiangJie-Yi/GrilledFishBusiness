@@ -3896,7 +3896,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             const by = cashierIn() || tcs < 0 ? 'role:cashier' : tcs === TILL_BY_PLATER ? plater?.id ?? 'role:cashier' : ownerServes ? 'owner' : servers[tcs]?.id ?? 'role:cashier'
             STAFF_TALK.push(crewWord(performance.now() + s.id, by, LINES[lang].cashierThanks(`NT$${yen(bill)}`, Math.floor(getClock().minute / 60)), 3800))
             // (and thanks from one or two more of those in (item 324))
-            crewThanks(lang, by)
+            // (item 1133: and those saying it look round at them as they say it, free and stood (StaffFigure), as at the welcome: they said it
+            // to the wall, their board or the fire)
+            const thankers = crewThanks(lang, by)
+            if (g && thankers.length && STAFF_THANKS_LOOK.on) {
+              g.getWorldPosition(WELCOME_AT)
+              const nowMs = performance.now()
+              for (const c of thankers) STAFF_GAZE.set(c.id, { x: WELCOME_AT.x, z: WELCOME_AT.z, from: nowMs + c.after, until: nowMs + c.after + WELCOME_LOOK_MS })
+            }
           }
           if ((s.said ?? 0) < 3 && k > 0.62 && TILL_STATE.payer === s.id) {
             s.said = 3
@@ -8555,8 +8562,12 @@ const FOLLOW_AHEAD = 0.62, FOLLOW_STOP = 0.36, FOLLOW_SIDE = 0.26, FOLLOW_SAME =
 /** (item 1133, its third batch) how lately one stood waiting for a place (placeTaken's) to be in line for it still (ms); dev
  * `__staffFollow.on = false`: none of the third batch's keeping back (the before, for its probes) */
 const IN_LINE_MS = 250
-/** (item 1133) how long those calling the welcome look round at the one come in (ms), and where they are (the world) */
+/** (item 1133) how long those calling the welcome look round at the one come in (ms), and where they are (the world); the same for those
+ * saying their thanks to one paying to go */
 const WELCOME_LOOK_MS = 1800, WELCOME_AT = new THREE.Vector3()
+/** (item 1133, dev: `__staffThanksLook.on = false` for the before: those saying their thanks looking as they were) */
+const STAFF_THANKS_LOOK = { on: true }
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __staffThanksLook: STAFF_THANKS_LOOK })
 const STAFF_FOLLOW = { on: true }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __staffFollow: STAFF_FOLLOW })
 /** (item 1133, its fifth batch) a server walking by one of the cooks stood at their work in the kitchen (moving under STAND_V a second):

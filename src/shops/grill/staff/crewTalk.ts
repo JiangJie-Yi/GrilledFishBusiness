@@ -78,10 +78,16 @@ export function crewWelcome(lang: Lang): { id: string; after: number }[] {
   return callers
 }
 /** a customer out of the door: thanks from one or two (not `except`, who's said theirs) */
-export function crewThanks(lang: Lang, except?: string) {
-  if (!due('thanks', 2000)) return
+// (item 1133: those who say it given back, each with how long after the cashier's thanks they start, for them to look round at whoever's
+// going, as at the welcome)
+export function crewThanks(lang: Lang, except?: string): { id: string; after: number }[] {
+  if (!due('thanks', 2000)) return []
   const who = shuffled(inShop().filter((id) => id !== except)).slice(0, 1 + (Math.random() < 0.5 ? 1 : 0))
-  who.forEach((id, k) => sayOver(id, pick('thanks', CREW_THANKS[lang]), 500 + k * 380, 2400))
+  return who.map((id, k) => {
+    const after = 500 + k * 380
+    sayOver(id, pick('thanks', CREW_THANKS[lang]), after, 2400)
+    return { id, after }
+  })
 }
 /** an order taken, said back by the kitchen: the second cook, who takes its makings out, six times in ten when there's one in; else the
  * owner at the grill (or `by`); not oftener than every 2.5 s (two orders a second apart, both said back, was the owner never quiet) */
