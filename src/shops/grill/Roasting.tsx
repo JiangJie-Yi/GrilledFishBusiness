@@ -4166,8 +4166,11 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         p.unwrapped = false
         p.unwrapT = 0
         p.chefSeasoned = false
-        for (const k of Object.keys(p.dabs) as Seasoning[]) p.dabs[k] = 0
-        p.steps = []
+        // (item 767: put back like this every frame it's off the order, thirty of the forty a rush: nothing made for it each time (its keys'
+        // and its looks' lists, an empty list of steps, every frame for each: some 0.4 MB of garbage a second), the keys walked where they are,
+        // the steps' list made anew only when there's something in it)
+        for (const k in p.dabs) p.dabs[k as Seasoning] = 0
+        if (p.steps.length) p.steps = []
         p.progress = 0
         p.lead = 0; p.turned = false; p.turnT = 0; p.sideSet = false; p.wasDone = false
         p.netSpot = null
@@ -4176,7 +4179,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         p.carried = false
         p.trash = -1
         p.body = null
-        for (const u of Object.values(p.looks)) { if (typeof u.value === 'number') u.value = 0; else u.value.set(1, 0, 0) }
+        for (const k in p.looks) { const u = p.looks[k as keyof Looks]; if (!u) continue; if (typeof u.value === 'number') u.value = 0; else u.value.set(1, 0, 0) }
         p.stickOnly = false
         // (its bitten-away parts back; not the piece itself where it's a single mesh (the daikon, the onion, the mochi): that's Dish's to show
         // or hide, and set shown here every frame it was drawn shrunk to nothing on the net, never ordered)
