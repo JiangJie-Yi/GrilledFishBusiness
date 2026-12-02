@@ -1993,6 +1993,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
    * soup's), and on which of the frames (headTick's): their right hand to it */
   const bowlHand = useRef(new Map<number, THREE.Vector3>())
   const bowlHandTick = useRef(new Map<number, number>())
+  /** (item 1133, its twelfth batch) where the tokkuri being taken up or set down was drawn (the bar's frame), on which frame (headTick's), for
+   * which server: their right hand to it */
+  const sakeHand = useRef({ at: new THREE.Vector3(), tick: -9, server: -1 })
   /** (item 1133, its ninth batch) server `wi` squeezing past behind the cook `o` at their work, no room to step aside: the cook leans in out of
    * their way (SQUEEZE_BY), and once a pass the server says so (crewBehind) */
   const squeezePast = (wi: number, o: THREE.Object3D | undefined) => {
@@ -7148,6 +7151,20 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             : BOWL_LEAN * (lifting ? 1 - up * up * (3 - 2 * up) : Math.min(1, Math.max(0, 1 - left / BOWL_AHEAD)))
         }
       }
+      // (item 1133, its twelfth batch: and the tokkuri the same: taken up off the sake station's counter (coming up to it: the way's last
+      // BOWL_AHEAD) and set down before the customer (coming up to their place) in the right hand, on its belly)
+      if (!pickHand && STAFF_PICK.on && fr && wi < PICK_HANDS.length) {
+        const sh = sakeHand.current, jj = sakeJob.current
+        const sLeft = w.phase === 'sakeGo' || w.phase === 'toSakePass' ? w.len - rampedAlong(w.t, w.len) : Infinity
+        if ((w.phase === 'sakeUp' || w.phase === 'sakeSet' || sLeft < BOWL_AHEAD) && sh.server === wi && sh.tick >= headTick.current - 1) {
+          PICK_TOWARD.copy(w.pos).sub(sh.at).setY(0)
+          if (PICK_TOWARD.lengthSq() < 1e-8) PICK_TOWARD.set(0, 0, 1); else PICK_TOWARD.normalize()
+          fr.localToWorld(PICK_HANDS[wi].copy(sh.at).addScaledVector(PICK_TOWARD, JUG_RIM).setY(sh.at.y + JUG_GRIP_UP))
+          pickHand = true
+          const up = jj?.up ?? 1, down = jj?.down ?? 0
+          bowlLean = w.phase === 'sakeSet' ? BOWL_LEAN * Math.sin(Math.PI * down) : w.phase === 'sakeUp' ? BOWL_LEAN * (1 - up * up * (3 - 2 * up)) : 0
+        }
+      }
       if (o) {
         o.userData.reachR = pickHand ? PICK_HANDS[wi] : undefined
         const pt = w.pick ?? 0, far = w.pickFrom ? Math.hypot(w.pickFrom.x - w.pos.x, w.pickFrom.z - w.pos.z) : 0
@@ -7410,6 +7427,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         }
         jo.visible = !!jug
         if (jug) jo.position.copy(jug)
+        // (item 1133, its twelfth batch: and noted, for the right hand of the server taking it up or setting it down, next frame)
+        if (jug && j && j.t >= POUR_TOTAL && j.server !== undefined) { const sh = sakeHand.current; sh.at.copy(jug); sh.tick = headTick.current; sh.server = j.server }
         co.visible = !!cup
         if (cup) co.position.copy(cup)
       }
@@ -8556,6 +8575,8 @@ const PICK_NEAR = 0.4, PICK_FAR = 0.55, PICK_LEAN_FAR = 0.25
 const BOWL_AHEAD = 0.5, BOWL_RIM = 0.035, BOWL_GRIP_UP = 0.03, BOWL_LEAN = 0.08
 /** (item 1133, its eleventh batch) a plate set down before its customer: how far over they lean as it goes down (and up again) */
 const SET_LEAN = 0.08
+/** (item 1133, its twelfth batch) the tokkuri held by its belly: JUG_RIM their side of its middle, JUG_GRIP_UP over its foot */
+const JUG_RIM = 0.03, JUG_GRIP_UP = 0.04
 const PICK_AT = new THREE.Vector3(), PICK_TOWARD = new THREE.Vector3(), PICK_HANDS = [0, 1, 2, 3].map(() => new THREE.Vector3())
 const STAFF_PICK = { on: true }
 /** (item 1133, its ninth batch) a server going by a cook stood at their work with SQUEEZE_SHORT less room than stepping aside wants, within
