@@ -11,7 +11,7 @@
  * of them call to each other at their work (CREW_BUSY) every 8 to 14 s; and each of those in has a word to themselves now and then, of
  * their own job or the part of the night it is (CREW_SELF, CREW_SELF_TIME).)
  */
-import { CREW_ANSWER, CREW_BUSY, CREW_CHAT, CREW_COAL, CREW_ECHO, CREW_HANDOFF, CREW_PLATES, CREW_SELF, CREW_SELF_TIME, CREW_TAKE, CREW_THANKS, CREW_WELCOME, OWNER_LIFT } from '@/data/crewLines'
+import { CREW_ANSWER, CREW_BEHIND, CREW_BEHIND_OK, CREW_BUSY, CREW_CHAT, CREW_COAL, CREW_ECHO, CREW_HANDOFF, CREW_PLATES, CREW_SELF, CREW_SELF_TIME, CREW_TAKE, CREW_THANKS, CREW_WELCOME, OWNER_LIFT } from '@/data/crewLines'
 import type { Lang } from '@/data/i18n'
 import type { Role } from '@/data/staff'
 import { pairKey } from '@/game/staff/affinity'
@@ -103,6 +103,16 @@ export function crewHandOff(lang: Lang, id: string) {
   if (!id || Math.random() > 0.35 || !due('handoff', 9000)) return
   sayOver('owner', pick('handoff', CREW_HANDOFF[lang]), 0, 1800)
   sayOver(id, pick('take', CREW_TAKE[lang]), 650, 1500)
+}
+/** (item 1133) squeezing past behind one of the cooks at their work (`cook`, theirs if known), no room to go round: `id` (a server) says so,
+ * the cook now and then answers; not oftener than every 4 s in the shop, nor from the same one within 10 s */
+export function crewBehind(lang: Lang, id: string, cook?: string) {
+  const now = performance.now()
+  if (!id || now - (lastAt.get('behind') ?? -1e9) < 4000 || now - (lastAt.get(`behind-${id}`) ?? -1e9) < 10000) return
+  lastAt.set('behind', now)
+  lastAt.set(`behind-${id}`, now)
+  sayOver(id, pick('behind', CREW_BEHIND[lang]), 0, 1400)
+  if (cook && cook !== id && Math.random() < 0.4) sayOver(cook, pick('behindOk', CREW_BEHIND_OK[lang]), 550, 1200)
 }
 /** busy: a call from `id` (the plates short, the fire wanting coal), not oftener than every half a minute each */
 export function crewCall(lang: Lang, kind: 'plates' | 'coal', id: string) {

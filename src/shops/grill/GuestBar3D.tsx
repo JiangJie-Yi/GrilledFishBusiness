@@ -6,7 +6,7 @@ import { SKEWER_WASH_S, WASH_LOW, pickUpDirty, putBackClean, washAll, washGoes, 
 import { stepFrame, waitsForStep } from '@/game/guests/genkanStep'
 import { rattleSound } from '@/shops/grill/sounds/skewerSound'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
-import { crewCall, crewHandOff, crewThanks, crewWelcome } from '@/shops/grill/staff/crewTalk'
+import { crewBehind, crewCall, crewHandOff, crewThanks, crewWelcome } from '@/shops/grill/staff/crewTalk'
 import { nextClean, sweeps, SWEEP_S, WIPE_S as FLOOR_WIPE_S } from '@/game/service/spills'
 import { FigureHit, GRABBING } from '@/scene/people/FigureHit'
 import { glowOff, restingMaterial } from '@/scene/interact/hoverGlow'
@@ -1984,7 +1984,23 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   }
   /** (item 1133, its fifth batch) the cooks stood at their work in the kitchen this frame (the bar's frame; the first `standingN`), where
    * each of the kitchen's people was the frame before, and each server's step aside past them as it is now */
-  const standingCooks = useRef<{ x: number; z: number }[]>([])
+  const standingCooks = useRef<{ x: number; z: number; o?: THREE.Object3D }[]>([])
+  /** (item 1133, its ninth batch) whom each server last squeezed past behind (their figure), and when (performance.now()'s); how far the
+   * plater's leaned in out of the way of one squeezing past behind them, eased */
+  const squeezed = useRef(new Map<number, { o: THREE.Object3D; at: number }>())
+  const platerTuck = useRef(0)
+  /** (item 1133, its ninth batch) server `wi` squeezing past behind the cook `o` at their work, no room to step aside: the cook leans in out of
+   * their way (SQUEEZE_BY), and once a pass the server says so (crewBehind) */
+  const squeezePast = (wi: number, o: THREE.Object3D | undefined) => {
+    if (!o || !STAFF_SQUEEZE.on) return
+    const now = performance.now()
+    SQUEEZE_BY.set(o, now + SQUEEZE_HOLD_MS)
+    const was = squeezed.current.get(wi)
+    if (was && was.o === o && now - was.at < SQUEEZE_AGAIN_MS) { was.at = now; return }
+    squeezed.current.set(wi, { o, at: now })
+    const id = crewAt(wi)?.id
+    if (id) crewBehind(lang, id, staffIdOf(o))
+  }
   const standingN = useRef(0)
   const cookWas = useRef(new WeakMap<THREE.Object3D, { x: number; z: number }>())
   const pastOff = useRef(new Map<number, { x: number; z: number }>())
@@ -2100,6 +2116,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (sg === 0) sg = roomAt(p.x + nx * need, p.z + nz * need) ? 1 : -1
         let k = need
         while (k > 0.02 && !roomAt(p.x + nx * sg * k, p.z + nz * sg * k)) k *= 0.5
+        // (item 1133, its ninth batch: short of the room to go by them, coming up to them: squeezing past behind them)
+        if (need - (k > 0.02 ? k : 0) > SQUEEZE_SHORT && along > -0.05 && along < SQUEEZE_AHEAD) squeezePast(wi, sc[i].o)
         if (k <= 0.02 || k <= want) continue
         want = k; wx = nx * sg * k; wz = nz * sg * k
       }
@@ -5093,6 +5111,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           : pl.phase === 'rake' ? 0.26 * bend(RAKE_S)
           : pl.phase === 'takeCoal' ? 0.18 * bend(0.6) : pl.phase === 'fillCrate' ? 0.22 * Math.sin(Math.PI * Math.max(0, Math.min(1, (pl.t - 0.2) / 0.7))) : pl.phase === 'stir' ? 0.14
           : pl.phase === 'shape' ? 0.12 : pl.phase === 'grate' ? 0.16 : pl.phase === 'pourSake' ? 0.06 : pl.phase === 'cookStation' ? 0.12 : 0
+        // (item 1133, its ninth batch: one squeezing past behind them at their work: leaned in to it a little more, out of the way, eased in and out)
+        const atWork = pl.phase === 'cookStation' || pl.phase === 'stir' || pl.phase === 'shape' || pl.phase === 'grate'
+        platerTuck.current += ((atWork && (SQUEEZE_BY.get(o) ?? 0) > performance.now() ? 1 : 0) - platerTuck.current) * Math.min(1, dt * SQUEEZE_RATE)
+        if (platerTuck.current > 0.002) o.userData.lean = (o.userData.lean ?? 0) + SQUEEZE_LEAN * platerTuck.current
         // (bent at the waist at the work counter as anywhere (item 1085: it was bent where the counter's top was, 72% of his height, his chin
         // and glasses under its slab otherwise (item 509); the counter's at half his height now, under his waist: bar.ts's WORK_TOP))
         // (shaping a rice ball: both hands cupped round it before them, pressed together and turned, three presses to one (StaffFigure))
@@ -5828,7 +5850,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (still) {
           if (!STAFF_PAST.on) continue
           const e = sc[n] ?? (sc[n] = { x: 0, z: 0 })
-          e.x = PAST_AT.x; e.z = PAST_AT.z
+          e.x = PAST_AT.x; e.z = PAST_AT.z; e.o = o
           n++
         }
         // (item 1133, its seventh batch: walking, at a walk; the plater's among the staff going already)
@@ -8474,6 +8496,20 @@ const PICK_REACH = 0.3, PICK_LIFT = 0.35, PICK_ARC = 0.05, PICK_LEAN = 0.1
 const PICK_NEAR = 0.4, PICK_FAR = 0.55, PICK_LEAN_FAR = 0.25
 const PICK_AT = new THREE.Vector3(), PICK_TOWARD = new THREE.Vector3(), PICK_HANDS = [0, 1, 2, 3].map(() => new THREE.Vector3())
 const STAFF_PICK = { on: true }
+/** (item 1133, its ninth batch) a server going by a cook stood at their work with SQUEEZE_SHORT less room than stepping aside wants, within
+ * SQUEEZE_AHEAD ahead: squeezing past behind them; the cook leaned in out of the way SQUEEZE_LEAN more (eased at SQUEEZE_RATE a second)
+ * while it lasts and SQUEEZE_HOLD_MS after; said once a pass (the same cook again within SQUEEZE_AGAIN_MS: the same pass). SQUEEZE_BY: each
+ * cook's figure squeezed past till when (performance.now()'s). Dev `__staffSqueeze.on = false`: as before */
+const SQUEEZE_SHORT = 0.08, SQUEEZE_AHEAD = 0.5, SQUEEZE_LEAN = 0.12, SQUEEZE_RATE = 6, SQUEEZE_HOLD_MS = 600, SQUEEZE_AGAIN_MS = 4000
+const SQUEEZE_BY = new Map<THREE.Object3D, number>()
+const STAFF_SQUEEZE = { on: true }
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __staffSqueeze: STAFF_SQUEEZE })
+/** the id of the one of the staff a figure (or what holds it) is, if it's known */
+const staffIdOf = (o: THREE.Object3D) => {
+  let id: unknown = o.userData?.staffId
+  if (id === undefined) o.traverse((q) => { if (id === undefined && q.userData?.staffId !== undefined) id = q.userData.staffId })
+  return typeof id === 'string' ? id : undefined
+}
 /** (item 1133) a carried piece moved on with its plate in the frame its place is worked out (carryTo); CARRY_D scratch. Dev
  * `__carrySync.on = false`: a frame behind its plate, as before */
 const CARRY_D = new THREE.Vector3()

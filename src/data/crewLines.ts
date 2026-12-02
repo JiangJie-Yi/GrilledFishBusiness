@@ -39,6 +39,17 @@ export const CREW_HANDOFF: Pool = {
   ja: ['お願いします！', '熱いから気をつけて！', '頼んだよ！'],
   en: ['All yours!', "Careful, it's hot!", 'Thanks!'],
 }
+/** (item 1133) squeezing past behind one of the cooks at their work, no room to go round: the server says so, the cook now and then answers */
+export const CREW_BEHIND: Pool = {
+  zh: ['借過！', '後面借過一下！', '小心後面！'],
+  ja: ['後ろ通ります！', '後ろ失礼します！', '後ろ、通ります！'],
+  en: ['Behind you!', 'Coming through behind!', 'Behind!'],
+}
+export const CREW_BEHIND_OK: Pool = {
+  zh: ['好！', '請過！'],
+  ja: ['はい！', 'どうぞ！'],
+  en: ['Go ahead!', 'Okay!'],
+}
 export const CREW_TAKE: Pool = {
   zh: ['好！', '收到！', '我端過去！'],
   ja: ['はい！', 'お預かりします！', '持っていきます！'],
