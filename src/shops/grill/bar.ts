@@ -911,6 +911,10 @@ export const drinkFor = (kind: string, id: number): DrinkId => {
 const wcOf = () => ({ passing: 0, inside: 0, open: false, room: freshRoom(), tap: false, basin: emptyBasin(), flushAt: -1e9, scrubAt: -1e9, otoAt: -1e9,
   knockAt: -1e9, rollAt: -1e9, washAt: -1e9, handAt: -1e9, dryAt: -1e9, towels: TOWEL_FULL, soap: SOAP_FULL, towelAt: -1e9, pumpAt: -1e9 })
 export const TOILETS = keep(import.meta.hot, 'TOILETS', { m: wcOf(), f: wcOf() })
+/** (items 1131, 1142) where a guest washing their hands at each washroom's washstand holds them, in the world (Restroom's WashstandLive keeps
+ * it, their figure reaches to it, guestbar/labels): over its bowl's drain, a little over its inner lip, under the tap's mouth; none till the
+ * stand's drawn */
+export const WASH_SPOT = keep(import.meta.hot, 'WASH_SPOT', { m: null as THREE.Vector3 | null, f: null as THREE.Vector3 | null })
 /** points off the taste of what each guest eats, for what they found in the toilet (Roasting reads it) */
 export const WC_GRUMBLE = keep(import.meta.hot, 'WC_GRUMBLE', new Map<number, number>())
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __toilets?: typeof TOILETS }).__toilets = TOILETS

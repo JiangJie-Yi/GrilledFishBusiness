@@ -170,6 +170,9 @@ const CHOP_PLATE = new THREE.Vector3(-0.03, 0.3, 0.72)
  * food); how far forward they lean in at most when it's further */
 // (their hands are round mitts with no arm drawn to them: one goes as far as it must, and the body leans in past the arm's own reach)
 const SHOULDER_R = new THREE.Vector3(-0.2, 0.6, 0.08)
+/** (items 1131, 1142) the left shoulder, for the left hand's reach as the right's; and where a basin has them wash, in the body's frame */
+const SHOULDER_L = new THREE.Vector3(0.2, 0.6, 0.08)
+const WASH_HANDS = new THREE.Vector3()
 const ARM = 0.42
 const ARM_MOST = 0.66
 const TIP_IN = (CHOP_LEN - CHOP_GRIP) * 0.93
@@ -683,9 +686,12 @@ function FolkWarmImpl() {
  */
 // (item 374: drawn again only when its own props change: what it does frame by frame it reads through its callbacks)
 export const FolkFigure = memo(FolkFigureImpl)
-function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = null, fade, pose, away, held, fit = 1, ground = false, seat = SEAT, plate, sip, drinkAt, heldShown, cup = false, bite, soup, soupAt, soupKey, fume, gear, gearScale = 1, reach: reachOut, bow, phoneOften = false, hat, pack }: {
+function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = null, fade, pose, washAt, away, held, fit = 1, ground = false, seat = SEAT, plate, sip, drinkAt, heldShown, cup = false, bite, soup, soupAt, soupKey, fume, gear, gearScale = 1, reach: reachOut, bow, phoneOften = false, hat, pack }: {
   id: number; eating: boolean; walking: boolean; still?: () => boolean; clock?: { current: number }; talk?: number; mood?: Mood | null
   fade?: () => number; slippers?: () => boolean; pose?: string; held?: ReactNode; fit?: number
+  /** (pose 'Wash', items 1131, 1142) where the basin they wash at has them hold their hands, in the world: both to it, rubbing round each
+   * other there, whatever their height, as far as an arm goes; none given, out in front at their own height (item 1080's) */
+  washAt?: () => THREE.Vector3 | null
   /** (item 1138) up from their place a while (to the toilet, to the fridge): what they'd put down by their stool (their briefcase, their
    * folded raincoat) left lying there as it lay, not carried off with them and into the washroom */
   away?: () => boolean
@@ -1166,9 +1172,20 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
       // (washing their hands at a basin: both out in front, rubbing round each other under the tap)
       if (pose === 'Wash') {
         const r = Math.sin(t * 11 + id) * 0.025, q = Math.cos(t * 11 + id) * 0.015
-        // (item 1080: up and out into the washstand's bowl, lowered to their height, a step further from it: 0.5 up and 0.4 out they were,
-        // in the cabinet under its counter)
-        lp.set(-0.045 + r, 0.62 + q, 0.55); rp.set(0.045 - r, 0.62 - q, 0.55)
+        // (items 1131, 1142: at the basin's own spot, over its drain under the tap, whatever their height (at their own height, set in their
+        // frame, a schoolchild's hands were down at the counter under the bowl's foot, a grown-up's off its side), as far as an arm goes from
+        // its shoulder)
+        const w = washAt?.() ?? null
+        if (w) {
+          fig.body.worldToLocal(WASH_HANDS.copy(w))
+          lp.set(WASH_HANDS.x - 0.045 + r, WASH_HANDS.y + q, WASH_HANDS.z); rp.set(WASH_HANDS.x + 0.045 - r, WASH_HANDS.y - q, WASH_HANDS.z)
+          if (lp.distanceTo(SHOULDER_R) > ARM_MOST) lp.sub(SHOULDER_R).setLength(ARM_MOST).add(SHOULDER_R)
+          if (rp.distanceTo(SHOULDER_L) > ARM_MOST) rp.sub(SHOULDER_L).setLength(ARM_MOST).add(SHOULDER_L)
+        } else {
+          // (item 1080: up and out into the washstand's bowl, lowered to their height, a step further from it: 0.5 up and 0.4 out they
+          // were, in the cabinet under its counter)
+          lp.set(-0.045 + r, 0.62 + q, 0.55); rp.set(0.045 - r, 0.62 - q, 0.55)
+        }
         lr = rr = -1.25
       }
       // (done eating: first the right hand down under the bar's edge to their drawer for a tissue, the head bowed to it (item 269: the drawer

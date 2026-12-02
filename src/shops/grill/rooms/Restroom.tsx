@@ -8,7 +8,7 @@ import { setTip } from '@/scene/interact/hoverTip'
 import { FLIES_AT, DIRTY_AT, newRoll, pullSheet, ROLL_USES, scrubRoom } from '@/game/guests/restroom'
 import { mergeByMaterial, plainColours } from '@/scene/render/StaticBatch'
 import { toonOf } from '@/shops/grill/decor/BarFurnish'
-import { handOver, TOILETS, meterWater, SUPPLIES, scrubDose } from '@/shops/grill/bar'
+import { handOver, TOILETS, meterWater, SUPPLIES, scrubDose, WASH_SPOT } from '@/shops/grill/bar'
 import { ROLL, SOAP, SOAP_FULL, takeOne, TOWEL, TOWEL_FULL } from '@/game/guests/washroom'
 import { getEdit } from '@/shops/grill/edit'
 import { roundMirror } from '@/shops/grill/decor/mirror'
@@ -1163,6 +1163,10 @@ export function WashstandLive({ who }: { who: Who }) {
     if (parts.plain) parts.plain.visible = !showing
     const t = TOILETS[who]
     const s = st.current
+    // (items 1131, 1142: where a guest washing here holds their hands, in the world (bar's WASH_SPOT; their figure reaches to it): over the
+    // drain, 2.5 cm over the bowl's inner lip, under the tap's mouth; each frame, as the stand can be moved in edit mode)
+    const spot = (WASH_SPOT[who] ??= new THREE.Vector3())
+    spot.set(parts.floor.x, parts.floor.y + BOWL_IN[BOWL_IN.length - 1][1] + 0.025, parts.floor.z).applyMatrix4(parts.root.matrixWorld)
     const on = t.tap || now() - t.handAt < HAND_MS
     // (the handle heard as it's turned, by a click or a guest washing their hands, as loud as the room's near)
     if (on !== s.was) { s.was = on; tapTurnSound(on, nearOf(parts.root, camera)) }
