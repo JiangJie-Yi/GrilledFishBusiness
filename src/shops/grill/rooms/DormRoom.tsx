@@ -18,7 +18,7 @@ import { SIGN_FONT, signTexture } from '@/scene/props/signFont'
 import { StaffFigure } from '@/scene/people/StaffFigure'
 import { isFigureHit } from '@/scene/people/FigureHit'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
-import { DORM_LIFE, GRILL_OFFSET, NIGHT_WITH, UP_WITH } from '@/shops/grill/bar'
+import { DORM_LIFE, GRILL_OFFSET, NIGHT_WITH, UP_WITH, nameOver } from '@/shops/grill/bar'
 import { BossModel } from '@/shops/grill/staff/Boss'
 import { slideDoorSound, tvChannelSound, tvMurmur, tvSwitchSound } from '@/shops/grill/sounds/restroomSound'
 import { TV_H, TV_SHOWS, TV_W, drawTv, tvBusy, type TvPicture } from './dormTvShows'
@@ -65,6 +65,21 @@ function windowTo(m: THREE.MeshToonMaterial | null) {
 }
 // (not fetched with the page (item 457, the owner's 「loading 時1層1層」): only as the room's first gone up to, under the cover's bar)
 const DORM_URL = import.meta.env.BASE_URL + 'models/dorm.glb'
+// (the wastebasket by the stair (item 1163, the owner's 「追加了room_Trash_Can.glb，幫我放在2樓，然後重畫。」「一樣重畫候移除」): his model
+// drawn again as our own (blender/roomTrashCan.py, a steel-mesh cone between two rolled rims), fetched with the room as the room is)
+const BIN_URL = import.meta.env.BASE_URL + 'models/roomTrashCan.glb'
+/** where it stands if the room's model hasn't its mark (blender/dorm.py's DormBinSpot: on the mats, 20 cm in from their right and front) */
+const BIN_SPOT = new THREE.Vector3(0.7, 0.055, 1.15)
+/** its mesh's toon: drawn both sides (the far side's wires seen through the near side's) and blended, writing no depth; its program made
+ * with the shop's as the page loads (none made going up the stair) */
+const BIN_WIRE = { transparent: true, depthWrite: false, side: THREE.DoubleSide } as const
+if (typeof document !== 'undefined') {
+  const w = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshToonMaterial({ map: new THREE.Texture(), emissive: new THREE.Color('#2a1f14'), ...BIN_WIRE }))
+  w.receiveShadow = true
+  warmLater(w)
+}
+/** pointed at, named (nothing to do with it) */
+const BIN_TIP = nameOver('網狀垃圾桶', '房間的垃圾丟這裡；滿了拿下樓，倒進門口的大型垃圾箱')
 /** where it stands in the world: off to the side of the shop, on its floor's level (the dining room's floor, the staff door's foot: bar.ts's
  * GRILL_OFFSET; -1.16 it was written, the floor's level till item 1085 brought the floors up 0.22 with the lowered bar) */
 export const DORM_AT = new THREE.Vector3(60, GRILL_OFFSET.y, -1.69)
@@ -558,9 +573,16 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
   /** the ids of those on today's shift (the rest of those living in are off: up here all day); none given, all of them are */
   working?: readonly string[] }) {
   const gltf = useGLTF(DORM_URL) as unknown as { scene: THREE.Group }
-  const { root, look, marks, pieces, quilts, leftCut, leftX, bathDoor, bathX, bathCut, bathCutX, bathWin, mats, tv } = useMemo(() => {
+  const binGltf = useGLTF(BIN_URL) as unknown as { scene: THREE.Group }
+  const { root, look, marks, pieces, quilts, leftCut, leftX, bathDoor, bathX, bathCut, bathCutX, bathWin, mats, tv, binAt } = useMemo(() => {
     const r = (gltf.scene.getObjectByName('DormRoot') ?? gltf.scene).clone(true)
     r.position.set(0, 0, 0)
+    // (the wastebasket (item 1163): its own model stood on the room's mark, one of the room's things from here on: its toon with the room's
+    // glow, its line, merged with the rest)
+    const binAt = r.getObjectByName('DormBinSpot')?.position.clone() ?? BIN_SPOT.clone()
+    const bin = binGltf.scene.clone(true)
+    bin.position.copy(binAt)
+    r.add(bin)
     const made = new Map<THREE.Material, THREE.Material>()
     // (the television's screen (items 612, 613): its own small canvas, what's on drawn into it (dormTvShows); unlit, as the drink fridges'
     // thermostats' displays are (the one shader for both, made with theirs as the shop loads: none made going up the stair))
@@ -581,7 +603,8 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
         t = src.name === 'DormLampShade' ? new THREE.MeshBasicMaterial({ color: '#ffe6b8' })
           : src.name === 'DormNightView' ? new THREE.MeshBasicMaterial({ visible: false })
             : src.name === 'DormScreen' ? new THREE.MeshBasicMaterial({ map: tvTex, toneMapped: false })
-              : new THREE.MeshToonMaterial({ color: src.color.clone(), map: src.map ?? null, emissive: new THREE.Color('#2a1f14'), emissiveIntensity: 1 })
+              : src.name === 'TrashCanMesh' ? new THREE.MeshToonMaterial({ map: src.map ?? null, emissive: new THREE.Color('#2a1f14'), emissiveIntensity: 1, ...BIN_WIRE })
+                : new THREE.MeshToonMaterial({ color: src.color.clone(), map: src.map ?? null, emissive: new THREE.Color('#2a1f14'), emissiveIntensity: 1 })
         t.name = src.name
         made.set(src, t)
       }
@@ -592,12 +615,12 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
         planar(m.geometry)
         screen = m
       }
-      m.castShadow = src.name !== 'DormLampShade' && src.name !== 'DormNightView'
+      m.castShadow = src.name !== 'DormLampShade' && src.name !== 'DormNightView' && src.name !== 'TrashCanMesh'
       m.receiveShadow = src.name !== 'DormScreen'
     })
     // (the room's line, in its own metres: the dining room's 0.0016 a metre; none round the glow, the night, the screen)
-    // (nor round the bathroom's water, its mirror, its frosted panes (items 427, 456))
-    inkModel(r, (m) => /DormLampShade|DormNightView|DormScreen|DormBathWater|DormMirror|DormFrosted|DormBathWindow/.test((m.material as THREE.Material).name), { width: 0.0016, weld: true })
+    // (nor round the bathroom's water, its mirror, its frosted panes (items 427, 456), nor the wastebasket's mesh (item 1163: its rims are))
+    inkModel(r, (m) => /DormLampShade|DormNightView|DormScreen|DormBathWater|DormMirror|DormFrosted|DormBathWindow|TrashCanMesh/.test((m.material as THREE.Material).name), { width: 0.0016, weld: true })
     // (the left wall, its trims and the closet's shell, a piece of their own (blender/dorm.py's DormLeftCut), not merged: the view turned round
     // to that side (item 426), they're taken away as a doll's house's near wall is, the closet's floor, shelf and what's in it left; the
     // wall's inner face's x (the piece's furthest in less its trims' 2.2 cm))
@@ -631,8 +654,8 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
     return { root: r, look: lk ? lk.position.clone() : new THREE.Vector3(0.15, 0.6, 0.1), marks: mk, pieces: ps, quilts: [byName('DormFutonBlue'), byName('DormFutonPink')],
       leftCut, leftX, bathDoor, bathX: bathDoor?.position.x ?? 0, bathCut, bathCutX, bathWin: byName('DormBathWindow') as THREE.MeshToonMaterial | null,
       mats: [...made.values(), halo],
-      tv: { g: tvCanvas.getContext('2d')!, tex: tvTex, box: tvBox, halo, last: -1, dark: false } }
-  }, [gltf])
+      tv: { g: tvCanvas.getContext('2d')!, tex: tvTex, box: tvBox, halo, last: -1, dark: false }, binAt }
+  }, [gltf, binGltf])
   // (what's on the television heard low across the room while it's on (items 612, 613), let go as the room's gone down from)
   const hum = useMemo(() => tvMurmur(), [])
   useEffect(() => {
@@ -786,6 +809,10 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
           </mesh>
         </>
       )}
+      {/* (the wastebasket (item 1163): pointed at, named; its shape for the pointer, a little over the model's 26.8 cm) */}
+      <mesh position={[binAt.x, binAt.y + 0.134, binAt.z]} visible={false} {...BIN_TIP}>
+        <cylinderGeometry args={[0.136, 0.096, 0.27, 12]} />
+      </mesh>
       {/* (the bathroom's door (item 427): pointed at, what's behind it; clicked, slid open or shut) */}
       <mesh position={[BATH.x, BATH.y, BATH.z + 0.06]} visible={false} {...things.bath}>
         <boxGeometry args={[BATH.w, BATH.h, 0.04]} />

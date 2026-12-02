@@ -471,8 +471,9 @@ for nm, prof, mat in (("DormClockRim", [(0.12, 0.0), (0.12, 0.035), (0.105, 0.03
 block("DormClockHandH", (0.448, 1.86, Z0 + 0.041), (0.456, 1.92, Z0 + 0.045), "dark", 0.2)
 block("DormClockHandM", (0.452, 1.79, Z0 + 0.045), (0.46, 1.87, Z0 + 0.049), "dark", 0.2)
 # (the work clothes: on hooks on the bathroom's door now, where they hung on the wall before it (item 427); built with the door below)
-# (a waste bin at the mats' front right)
-lathe("DormBin", TX1 - 0.2, FLOOR, Z1 - 0.2, [(0.11, 0.0), (0.13, 0.26), (0.125, 0.26), (0.105, 0.012)], "box", 16)
+# (a waste bin at the mats' front right: the steel-mesh one of its own model now (item 1163, blender/roomTrashCan.py), stood at the
+# DormBinSpot mark below by the game; the plain turned bin that stood here gone)
+BIN_AT = (TX1 - 0.2, FLOOR, Z1 - 0.2)     # (the mats' TX1 here: the bath's tiles take the name further down)
 
 # ---------------------------------------------------------------------------------------------------- the table and the cushions
 # (the round low table in the middle of the mats: its top on four legs; a teapot with its spout and handle, three cups, a caddy, mandarins)
@@ -807,6 +808,8 @@ for k, (bx, _) in enumerate(BEDS):
     mark(f"DormBed{k}", bx, FLOOR + 0.07, Z0 + 0.8)
 mark("DormStairTop", (SX0 + SX1) / 2, FLOOR, SZ0 - 0.25)
 mark("DormStairFoot", (SX0 + SX1) / 2, FLOOR - RISE * 6, SZ0 + GO * 6)
+# (where the wastebasket stands (item 1163): its foot's middle on the mats, 20 cm in from their right edge and their front)
+mark("DormBinSpot", *BIN_AT)
 for e in marks:
     bpy.context.collection.objects.link(e)
     e.parent = root
