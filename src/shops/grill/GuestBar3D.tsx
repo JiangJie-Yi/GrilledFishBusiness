@@ -357,8 +357,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const known = stepMemo.get(path)
     if (known !== undefined) return known
     // (from out past the sliding door now (item 410): where it leaves the genkan having come into it)
+    // (item 1139: along the whole way, not its first 3: since they come in from the street (item 832, DOOR_LANE.street) the step was past 3
+    // along it for most of the stools, found nowhere, 0: their shoes changed out in the street, drawn off it to their cubby and back (3 to 4
+    // in a frame or two at x2, dayaudit's 311 leaps), slippers on outside; going, the shoes changed out in the street past the door)
     let at = 0, seen = false
-    for (let d = 0; d < 3; d += 0.02) {
+    const len = pathLength(path)
+    for (let d = 0; d < len; d += 0.02) {
       if (inGenkan(counters, alongPath(path, d).p)) seen = true
       else if (seen) { at = d; break }
     }
@@ -844,7 +848,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     yawTo?: number
     /** (Optimization's 11-30 profile: the soup pot's places worked out afresh every frame of a stir, the cooker's, the pot's and the place beside
      * them each a few world matrices and new vectors) the pot's places as they were when the stir began, for its frames */
-    stirAt?: FillAt }>({ phase: 'idle', t: 0, path: [], len: 0, pos: new THREE.Vector3(), yaw: 0, n: 0 })
+    stirAt?: FillAt
+    /** (item 1133, its third batch) how long they've waited short of where their way ends for a server stood there (their pace's seconds) */
+    queued?: number }>({ phase: 'idle', t: 0, path: [], len: 0, pos: new THREE.Vector3(), yaw: 0, n: 0 })
   /**
    * A customer's tokkuri of sake (item 177, the owner's, 2026-11-15: "that sake stand: the way it goes looks odd, and not professional"): taken
    * off SAKE.want by the plater (the third cook; with no plater, a server), poured by hand at the sake station on the serving counter
@@ -1921,17 +1927,49 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   /** how much of their step a server at `p` going `dir` (the bar's frame) holds back for the owner just ahead on their line (0 .. 1) */
   /** (item 1133) whether where server `wi`'s way ends is someone else's just now: another server stood there (within a body's width of it), or
    * on their own way to the same place and nearer it (they're there first); straight-line nearness, those near enough to matter */
+  // (item 1133, its third batch: `wi` PLATER_KEY, the plater's own way; and the plater stood there, or on their way to it and nearer, has it
+  // as a server would (the third cook setting a dish down at the serving counter, and a server come for a plate where they stood: 0.03 apart))
   const placeTaken = (wi: number, w: { pos: THREE.Vector3; path: THREE.Vector3[] }) => {
     const end = w.path[w.path.length - 1]
     if (!end) return false
     const mine = Math.hypot(w.pos.x - end.x, w.pos.z - end.z)
-    return waiters.current.some((o, j) => {
-      if (j === wi || !waiterObjs.current[j]?.visible) return false
-      const theirs = Math.hypot(o.pos.x - end.x, o.pos.z - end.z)
+    const has = (at: THREE.Vector3, path: THREE.Vector3[], going: boolean) => {
+      const theirs = Math.hypot(at.x - end.x, at.z - end.z)
       if (theirs < STAFF_R * 0.8) return true
-      const oEnd = o.path[o.path.length - 1]
-      return !!oEnd && theirs < mine && theirs < 1.2 && Math.hypot(oEnd.x - end.x, oEnd.z - end.z) < STAFF_R * 0.8
-    })
+      const oEnd = path[path.length - 1]
+      return going && !!oEnd && theirs < mine && theirs < 1.2 && Math.hypot(oEnd.x - end.x, oEnd.z - end.z) < STAFF_R * 0.8
+    }
+    if (STAFF_FOLLOW.on && wi !== PLATER_KEY && platerObj.current?.visible) {
+      const g = staffGoing.current.get(PLATER_KEY)
+      if (has(platerRun.current.pos, platerRun.current.path, !!g && g.vx * g.vx + g.vz * g.vz > FOLLOW_SAME * FOLLOW_SAME)) return true
+    }
+    return waiters.current.some((o, j) => j !== wi && !!waiterObjs.current[j]?.visible && has(o.pos, o.path, true))
+  }
+  /** (item 1133, its third batch) how each of the staff walking went the frame before (the bar's frame, a second): the servers by their
+   * index, the plater as PLATER_KEY; whether they're to be seen; whom each is keeping back behind just now (-1 none: the one behind keeps
+   * back, never the two for each other) */
+  // (`waitedAt`: when they last stood waiting short of a place someone else had (placeTaken's), performance.now()'s: in line for it)
+  const staffGoing = useRef(new Map<number, { x: number; z: number; vx: number; vz: number; shown: boolean; behind: number; waitedAt: number }>())
+  /** (item 1133, its third batch) how much of their step one of the staff (`me`: a server's index, or PLATER_KEY) at `p` going `dir` (the bar's
+   * frame) holds back for another walking just ahead on their line the same way, or stood in line there for a place (0 .. 1): a body's
+   * length behind them at the most (two sent to the one place both waited a body's length short of it, in each other: 0.01 apart) */
+  const followHold = (p: THREE.Vector3, dir: THREE.Vector3, me: number) => {
+    let most = 0, whom = -1
+    const nowMs = performance.now()
+    if (!STAFF_FOLLOW.on) return 0
+    for (const [k, o] of staffGoing.current) {
+      if (k === me || !o.shown || o.behind === me) continue
+      const rx = o.x - p.x, rz = o.z - p.z, along = rx * dir.x + rz * dir.z
+      // (two whose ways meet side by side, neither ahead: the one with the higher key gives way (the plater's coming home and a server's on
+      // their way to the soup met at a point and went on in each other, 0.01 apart))
+      if (along <= (k < me ? -FOLLOW_TIE : 0) || along > FOLLOW_AHEAD || Math.abs(rx * dir.z - rz * dir.x) > FOLLOW_SIDE) continue
+      if (o.vx * dir.x + o.vz * dir.z < FOLLOW_SAME && nowMs - o.waitedAt > IN_LINE_MS) continue
+      const h = Math.max(0, Math.min(1, 1 - (along - FOLLOW_STOP) / (FOLLOW_AHEAD - FOLLOW_STOP)))
+      if (h > most) { most = h; whom = k }
+    }
+    const mine = staffGoing.current.get(me)
+    if (mine) mine.behind = whom
+    return most
   }
   const serverHold = (p: THREE.Vector3, dir: THREE.Vector3, wi: number, adv: number) => {
     const b = bossMover.current ?? (bossMover.current = scene.getObjectByName('BossFollow') ?? null)
@@ -4219,8 +4257,18 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         return Math.atan2(z.x, z.z)
       }
       const walk = (then: () => void) => {
-        const d = Math.min(pl.len, pl.t * SERVER_SPEED)
-        const { p, dir } = alongPath(pl.path, d)
+        let d = Math.min(pl.len, pl.t * SERVER_SPEED)
+        let { p, dir } = alongPath(pl.path, d)
+        // (item 1133, its third batch: a body's length behind one of the staff walking just ahead of them the same way; a server stood where
+        // their way ends (or on their own way to it and nearer) waited for a body's length short of it, a while at most, as the servers do)
+        const adv = step * paceOfStaff(plater?.id), hold = followHold(p, dir, PLATER_KEY)
+        if (hold > 0) { pl.t = Math.max(0, pl.t - adv * hold); d = Math.min(pl.len, pl.t * SERVER_SPEED); ({ p, dir } = alongPath(pl.path, d)) }
+        else if (STAFF_FOLLOW.on && pl.len > 0 && d > pl.len - STAFF_R && (pl.queued ?? 0) < QUEUE_MOST && placeTaken(PLATER_KEY, pl)) {
+          pl.queued = (pl.queued ?? 0) + adv
+          const g = staffGoing.current.get(PLATER_KEY)
+          if (g) g.waitedAt = performance.now()
+          pl.t = Math.max(0, pl.t - adv); d = Math.min(pl.len, pl.t * SERVER_SPEED); ({ p, dir } = alongPath(pl.path, d))
+        } else if (d <= pl.len - STAFF_R) pl.queued = 0
         pl.pos.copy(p)
         // (turned to the way quickly but not at once: setting off from their place, they snapped round from how they stood there)
         if (dir.x || dir.z) pl.yawTo = Math.atan2(dir.x, dir.z)
@@ -4244,6 +4292,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       }
       // (worn out, at half pace (the owner's))
       pl.t += step * paceOfStaff(plater?.id)
+      // (item 1133, its third batch: keeping back behind no one yet this frame (followHold, as they walk))
+      const plGoing = staffGoing.current.get(PLATER_KEY)
+      if (plGoing) plGoing.behind = -1
       // (item 1006: what's left at a station cooking by itself goes on at the game's pace, not his, to where he's to see to it (FINISH_S
       // short of its end: the fryer's basket lifted on its timer, the fries draining on the rack, the soup kept at the simmer); the shop
       // shut, it's put by)
@@ -5589,6 +5640,21 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const by = sp.by === null ? null : waiters.current[sp.by]
       if (sp.by !== null && (!by || by.spill !== sp.key || (by.phase !== 'sweepGo' && by.phase !== 'sweep' && by.phase !== 'wipeFloor'))) sp.by = null
     }
+    // (item 1133, its third batch: where each of the staff walking is now and how they went since the frame before (the plater's moved
+    // already this frame, the servers next), for keeping back behind one another (followHold); no one's keeping back yet this frame)
+    {
+      const sg = staffGoing.current
+      const note = (k: number, p: THREE.Vector3, shown: boolean) => {
+        let s = sg.get(k)
+        if (!s) { s = { x: p.x, z: p.z, vx: 0, vz: 0, shown, behind: -1, waitedAt: -1e9 }; sg.set(k, s) }
+        if (step > 0 && shown && s.shown) { s.vx = (p.x - s.x) / step; s.vz = (p.z - s.z) / step } else { s.vx = 0; s.vz = 0 }
+        s.x = p.x; s.z = p.z; s.shown = shown
+        // (the plater's own, as they walked this frame, kept)
+        if (k !== PLATER_KEY) s.behind = -1
+      }
+      waiters.current.forEach((w, wi) => note(wi, w.pos, !!waiterObjs.current[wi]?.visible))
+      note(PLATER_KEY, platerRun.current.pos, !!platerObj.current?.visible)
+    }
     waiters.current.forEach((w, wi) => {
       const home = homeOf(wi)
       // (coming in as the shop opens: in at the front door, along the aisle and through their gate to their place, each at their own
@@ -5688,13 +5754,17 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 659 d's next: the owner on his way home just ahead of them, on their line: slowed behind him, at a stand at a body's width,
         // so what they carry stays where it is on the tray (they're not pushed aside); stood, the stand-aside steps them off his way. No
         // longer than SERVER_HOLD_MOST at a time)
-        const hold = BOSS_BED.passing && !ownerServes ? serverHold(p, dir, wi, adv) : 0
+        // (item 1133, its third batch: and a body's length behind one of the staff walking just ahead of them the same way)
+        const hold = Math.max(BOSS_BED.passing && !ownerServes ? serverHold(p, dir, wi, adv) : 0, followHold(p, dir, wi))
         if (hold > 0) { w.t = Math.max(0, w.t - adv * hold); d = rampedAlong(w.t, w.len); ({ p, dir } = alongPath(w.path, d)) }
         // (item 1133: another server stood where this way ends, or nearer it on their own way there (two sent to the one place: the pass, the
         // rice, the sink): they stop a body's length short of it and wait for them to step off it (they stood in each other there); a while
         // at most (QUEUE_MOST), in case the other's there to stay)
         else if (w.len > 0 && d > w.len - STAFF_R && (w.queued ?? 0) < QUEUE_MOST && placeTaken(wi, w)) {
           w.queued = (w.queued ?? 0) + adv
+          // (item 1133, its third batch: in line for it, the next a body's length behind them (followHold))
+          const g = staffGoing.current.get(wi)
+          if (g) g.waitedAt = performance.now()
           w.t = Math.max(0, w.t - adv); d = rampedAlong(w.t, w.len); ({ p, dir } = alongPath(w.path, d))
         } else if (d <= w.len - STAFF_R) w.queued = 0
         w.pos.copy(p)
@@ -8112,6 +8182,16 @@ const STAFF_R = 0.36
 /** (item 1133) how long a server waits short of a place someone else is at before going on anyway (their pace's seconds: the floor's
  * server waiting by the takeaway stand stands where a bag's put down; never a bag left in hand for it) */
 const QUEUE_MOST = 3
+/** (item 1133, its third batch) one of the staff walking just ahead on another's line (within FOLLOW_SIDE of it, the bar's frame) and going
+ * the same way (FOLLOW_SAME a second along it at least): the one behind slows from FOLLOW_AHEAD back to a stand at FOLLOW_STOP, a body's
+ * length. Two servers sent to the one customer at once (their food, their rice and soup) went out the same way 0.16 apart, set down in each
+ * other and came back the same (168 frames in 5,018, tests/e2e/_whostands1133); the plater's key in the staff's going (staffGoing) */
+const FOLLOW_AHEAD = 0.62, FOLLOW_STOP = 0.36, FOLLOW_SIDE = 0.26, FOLLOW_SAME = 0.3, FOLLOW_TIE = 0.06, PLATER_KEY = -1
+/** (item 1133, its third batch) how lately one stood waiting for a place (placeTaken's) to be in line for it still (ms); dev
+ * `__staffFollow.on = false`: none of the third batch's keeping back (the before, for its probes) */
+const IN_LINE_MS = 250
+const STAFF_FOLLOW = { on: true }
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __staffFollow: STAFF_FOLLOW })
 /** (item 1133) how long a customer looks round at the server bringing their food (ms) */
 const LOOK_UP_MS = 1800
 /** (item 1134) how far from the till's place a takeaway's gone before it's free for the next (a body's width and a little) */
