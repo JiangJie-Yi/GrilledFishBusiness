@@ -534,6 +534,72 @@
 :root[data-theme='dark'] .office .nb-chat .from-me { background: #c4442f; color: #fff !important; border: 0; }
 :root[data-theme='dark'] .office .ofc-seat.is-open small { color: #ff8f78; }
 :root[data-theme='dark'] .office .ofc-roster-role { color: #d8c8b2; }
+/* (items 1171, 1172, the owner's 「Button 改一下、星星要黃的」「這也看不清楚」: what has a light ground of its own in the office kept
+   readable by night: the dark office gives every word light letters, so these get a dark ground of their own, or their own colour) */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .office .rcp-stars { color: #f2b84b !important; }
+  :root:not([data-theme='light']) .office .nb-publish button.nb-off { background: rgb(196 68 47 / 0.18); border-color: #d9654f; color: #ffb3a3 !important; }
+  :root:not([data-theme='light']) .office .nb-publish button.nb-off:hover { background: rgb(196 68 47 / 0.32); }
+  :root:not([data-theme='light']) .office .nb-publish button.nb-off.is-armed { background: #c4442f; border-color: #c4442f; color: #fff !important; }
+  :root:not([data-theme='light']) .office .nb-publish button:not(.nb-off) { color: #fff !important; }
+  :root:not([data-theme='light']) .office .rel-card { background: rgb(255 255 255 / 0.05); box-shadow: inset 0 0 0 1px rgb(246 236 216 / 0.16); }
+  :root:not([data-theme='light']) .office .rel-who { background: rgb(255 255 255 / 0.06); border-bottom-color: rgb(246 236 216 / 0.14); }
+  :root:not([data-theme='light']) .office .rel-who-id small, :root:not([data-theme='light']) .office .rel-next, :root:not([data-theme='light']) .office .rel-gifts p small, :root:not([data-theme='light']) .office .rel-gift small, :root:not([data-theme='light']) .office .rel-log li small, :root:not([data-theme='light']) .office .rel-log > small, :root:not([data-theme='light']) .office .rel-key, :root:not([data-theme='light']) .office .rel-none, :root:not([data-theme='light']) .office .rel-bond > span { color: #c9bfae !important; }
+  :root:not([data-theme='light']) .office .rel-chips em { background: rgb(255 255 255 / 0.08); color: #d8c8b2 !important; }
+  :root:not([data-theme='light']) .office .rel-chips em.is-on { background: rgb(63 154 90 / 0.26); color: #8fdca6 !important; }
+  :root:not([data-theme='light']) .office .rel-chips em.is-dorm { background: rgb(217 164 65 / 0.24); color: #f2c46b !important; }
+  :root:not([data-theme='light']) .office .rel-chips em.is-mate { background: rgb(217 84 110 / 0.26); color: #ff9db0 !important; }
+  :root:not([data-theme='light']) .office .rel-bond i { background: rgb(255 255 255 / 0.14); }
+  :root:not([data-theme='light']) .office .rel-bond i s { background: rgb(246 236 216 / 0.4); }
+  :root:not([data-theme='light']) .office .rel-ask, :root:not([data-theme='light']) .office .rel-mate { background: rgb(217 84 110 / 0.16); }
+  :root:not([data-theme='light']) .office .rel-ask p, :root:not([data-theme='light']) .office .rel-mate p { color: #f0dcd4 !important; }
+  :root:not([data-theme='light']) .office .rel-ask button, :root:not([data-theme='light']) .office .rel-mate button, :root:not([data-theme='light']) .office .rel-gift { background: rgb(255 255 255 / 0.06); border-color: rgb(246 236 216 / 0.28); }
+  :root:not([data-theme='light']) .office .rel-ask button:first-child { background: #d9546e; border-color: #a3324a; color: #fff !important; }
+  :root:not([data-theme='light']) .office .rel-gift:not(:disabled):hover { background: rgb(255 255 255 / 0.13); }
+  :root:not([data-theme='light']) .office .rel-gift em { color: #a99a8c !important; }
+  :root:not([data-theme='light']) .office .rel-gift.is-love em { color: #ff8fa8 !important; }
+  :root:not([data-theme='light']) .office .rel-gift.is-like em { color: #8fdca6 !important; }
+  :root:not([data-theme='light']) .office .rel-gift.is-meh em { color: #c9bfae !important; }
+  :root:not([data-theme='light']) .office .rel-gift.is-dislike em { color: #e8a27a !important; }
+  :root:not([data-theme='light']) .office .rel-log li em.is-up { color: #8fdca6 !important; }
+  :root:not([data-theme='light']) .office .rel-log li em.is-down { color: #ff8f78 !important; }
+  :root:not([data-theme='light']) .office .rel-face small { background: rgb(30 26 22 / 0.92); }
+  :root:not([data-theme='light']) .office .ofc-shift-tag { color: #fff !important; border-color: #2a241e; }
+  :root:not([data-theme='light']) .office .ofc-shift-tag.is-B { background: #b86a14; }
+  :root:not([data-theme='light']) .office .ofc-shift-tag.is-both { color: #3b2a10 !important; }
+  :root:not([data-theme='light']) .office .ofc-meal { color: #3b2a20 !important; }
+}
+:root[data-theme='dark'] .office .rcp-stars { color: #f2b84b !important; }
+:root[data-theme='dark'] .office .nb-publish button.nb-off { background: rgb(196 68 47 / 0.18); border-color: #d9654f; color: #ffb3a3 !important; }
+:root[data-theme='dark'] .office .nb-publish button.nb-off:hover { background: rgb(196 68 47 / 0.32); }
+:root[data-theme='dark'] .office .nb-publish button.nb-off.is-armed { background: #c4442f; border-color: #c4442f; color: #fff !important; }
+:root[data-theme='dark'] .office .nb-publish button:not(.nb-off) { color: #fff !important; }
+:root[data-theme='dark'] .office .rel-card { background: rgb(255 255 255 / 0.05); box-shadow: inset 0 0 0 1px rgb(246 236 216 / 0.16); }
+:root[data-theme='dark'] .office .rel-who { background: rgb(255 255 255 / 0.06); border-bottom-color: rgb(246 236 216 / 0.14); }
+:root[data-theme='dark'] .office .rel-who-id small, :root[data-theme='dark'] .office .rel-next, :root[data-theme='dark'] .office .rel-gifts p small, :root[data-theme='dark'] .office .rel-gift small, :root[data-theme='dark'] .office .rel-log li small, :root[data-theme='dark'] .office .rel-log > small, :root[data-theme='dark'] .office .rel-key, :root[data-theme='dark'] .office .rel-none, :root[data-theme='dark'] .office .rel-bond > span { color: #c9bfae !important; }
+:root[data-theme='dark'] .office .rel-chips em { background: rgb(255 255 255 / 0.08); color: #d8c8b2 !important; }
+:root[data-theme='dark'] .office .rel-chips em.is-on { background: rgb(63 154 90 / 0.26); color: #8fdca6 !important; }
+:root[data-theme='dark'] .office .rel-chips em.is-dorm { background: rgb(217 164 65 / 0.24); color: #f2c46b !important; }
+:root[data-theme='dark'] .office .rel-chips em.is-mate { background: rgb(217 84 110 / 0.26); color: #ff9db0 !important; }
+:root[data-theme='dark'] .office .rel-bond i { background: rgb(255 255 255 / 0.14); }
+:root[data-theme='dark'] .office .rel-bond i s { background: rgb(246 236 216 / 0.4); }
+:root[data-theme='dark'] .office .rel-ask, :root[data-theme='dark'] .office .rel-mate { background: rgb(217 84 110 / 0.16); }
+:root[data-theme='dark'] .office .rel-ask p, :root[data-theme='dark'] .office .rel-mate p { color: #f0dcd4 !important; }
+:root[data-theme='dark'] .office .rel-ask button, :root[data-theme='dark'] .office .rel-mate button, :root[data-theme='dark'] .office .rel-gift { background: rgb(255 255 255 / 0.06); border-color: rgb(246 236 216 / 0.28); }
+:root[data-theme='dark'] .office .rel-ask button:first-child { background: #d9546e; border-color: #a3324a; color: #fff !important; }
+:root[data-theme='dark'] .office .rel-gift:not(:disabled):hover { background: rgb(255 255 255 / 0.13); }
+:root[data-theme='dark'] .office .rel-gift em { color: #a99a8c !important; }
+:root[data-theme='dark'] .office .rel-gift.is-love em { color: #ff8fa8 !important; }
+:root[data-theme='dark'] .office .rel-gift.is-like em { color: #8fdca6 !important; }
+:root[data-theme='dark'] .office .rel-gift.is-meh em { color: #c9bfae !important; }
+:root[data-theme='dark'] .office .rel-gift.is-dislike em { color: #e8a27a !important; }
+:root[data-theme='dark'] .office .rel-log li em.is-up { color: #8fdca6 !important; }
+:root[data-theme='dark'] .office .rel-log li em.is-down { color: #ff8f78 !important; }
+:root[data-theme='dark'] .office .rel-face small { background: rgb(30 26 22 / 0.92); }
+:root[data-theme='dark'] .office .ofc-shift-tag { color: #fff !important; border-color: #2a241e; }
+:root[data-theme='dark'] .office .ofc-shift-tag.is-B { background: #b86a14; }
+:root[data-theme='dark'] .office .ofc-shift-tag.is-both { color: #3b2a10 !important; }
+:root[data-theme='dark'] .office .ofc-meal { color: #3b2a20 !important; }
 /* nothing on a tag runs past its edges: the cost and stock as label-over-number, the 缺 tab inside the corner */
 .menu .strip-stock {
   max-width: calc(100% - 4px);

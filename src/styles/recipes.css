@@ -16,6 +16,12 @@
 .rcp-empty {
   margin: 8px 14px 14px;
 }
+/* (items 1173, 1174) the card's one button, 上架: its plus and its word a little apart, as 下架's minus is */
+.rcp-put {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
 .rcp-section {
   padding: 12px 0 3px;
   border-bottom: 2px solid rgb(43 61 90 / 0.35);

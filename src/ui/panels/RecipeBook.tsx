@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import type { Lang } from '@/data/i18n'
 import { nameIn } from '@/data/i18n'
 import type { Dish } from '@/data/menu'
@@ -9,7 +9,7 @@ import { starsOf } from '@/game/kitchen/taste'
 import { idealSteps, recipeSteps, timingTips } from '@/game/kitchen/research'
 import { menuPrice } from '@/game/money/economy'
 import type { Notes } from '@/game/types'
-import { Stars } from '@/ui/art/GameIcons'
+import { Glyph, Stars } from '@/ui/art/GameIcons'
 import { FoodArt } from '@/ui/art/FoodArt'
 import { FitLine } from '@/ui/kit/FitLine'
 import { donenessWord, MenuProgress, recipesOf, UnlistButton, type Recipe } from './Notebook'
@@ -17,10 +17,11 @@ import { donenessWord, MenuProgress, recipesOf, UnlistButton, type Recipe } from
 /*
  * The office's recipe book (item 1156, the owner's 「這邊增加一個食譜，然後食譜圖用該SVG的正面照」: a tab beside 廚房): every dish the kitchen
  * has worked out, as a recipe card: its food's own picture whole (the pantry's drawing of it, its round tile, not cropped to a band), its
- * name, how good it came out at best, what goes into it, how it's made step by step, in the menu's sections (recipesOf). And where it's put
- * on the menu (item 1166, the owner's 「食譜跟廚房也不少重疊，看要不要整合一下」: the kitchen's 試菜 list was these dishes again, with the
- * price and 上架 the cards lacked; it's gone, its part here): each card's price, its margin, 上架, or once it's on, its price changed there
- * and 下架; the menu's way to opening over them all (MenuProgress, the kitchen's own). Sets are still made up on the kitchen's menu.
+ * name, how good it came out at best, what goes into it, how it's made step by step, in the menu's sections (recipesOf). And whether it's
+ * on the menu (item 1166, the owner's 「食譜跟廚房也不少重疊，看要不要整合一下」: the kitchen's 試菜 list was these dishes again, with 上架
+ * the cards lacked; it's gone, its part here): one button, 上架 or 下架, the menu's way to opening over them all (MenuProgress, the
+ * kitchen's own). A recipe isn't a dish on the menu (items 1173, 1174, the owner's 「有食譜，但不一定要上架」「info不跟菜單同步」): no
+ * price, margin, cost or tries on the card (the menu's, kept on the kitchen's menu); put on, it goes at the menu's own price, changed there.
  */
 
 /** a dish off the fire pictured by what's most of it (there's no drawing of the dish itself): the egg's, the chips' potato, the tempura's
@@ -40,7 +41,8 @@ type Props = {
   entries: Entry[]
   /** what a part costs to make (the food and what goes on it) */
   partCost: (p: Part) => number
-  /** (item 1166) on the menu at a price, its price changed, off it: the kitchen's own (App's menuBy) */
+  /** (item 1166) on the menu at a price, its price changed, off it: the kitchen's own (App's menuBy; its price changed on the kitchen's menu,
+   * items 1173, 1174, not here) */
   onPublish: (e: Entry) => void
   onUnpublish: (key: string) => void
   onReprice: (key: string, price: number) => void
@@ -49,17 +51,11 @@ type Props = {
 const t = (lang: Lang, zh: string, ja: string, en: string) => (lang === 'ja' ? ja : lang === 'en' ? en : zh)
 const pick = (lang: Lang, x: [string, string, string]) => x[lang === 'ja' ? 1 : lang === 'en' ? 2 : 0]
 
-export function RecipeBook({ dish, lang, notes, entries, partCost, onPublish, onUnpublish, onReprice }: Props) {
+export function RecipeBook({ dish, lang, notes, entries, partCost, onPublish, onUnpublish }: Props) {
   const recipes = recipesOf(dish, notes, partCost)
   const listed = new Map(entries.map((e) => [e.key, e.price]))
   const roast = dish.roast
   const full = entries.length >= MENU_MAX
-  // (a price typed for a dish not on the menu yet, kept as it's typed: the menu's suggested price till then)
-  const [prices, setPrices] = useState<Record<string, string>>({})
-  const priceOf = (key: string, fallback: number) => {
-    const v = Number(prices[key])
-    return Number.isFinite(v) && v > 0 ? Math.round(v) : fallback
-  }
   const nameOf = (p: Part) => {
     if (lang === 'ja') return p.ja
     if (lang !== 'en') return p.name
@@ -112,36 +108,22 @@ export function RecipeBook({ dish, lang, notes, entries, partCost, onPublish, on
             {price !== undefined ? <span className="rcp-on">{t(lang, '菜單上', 'お品書き', 'On menu')} NT${price}</span>
               : <span className="rcp-off">{t(lang, '未上架', '未掲載', 'Not listed')}</span>}
           </div>
-          <p className="rcp-meta">{t(lang, '美味', '美味', 'Taste')} {Math.round(r.best.taste)}・{t(lang, '成本', '原価', 'Cost')} NT${r.cost}・{t(lang, `試了 ${r.tries} 次`, `${r.tries}回試作`, `${r.tries} ${r.tries === 1 ? 'try' : 'tries'}`)}</p>
           <p className="rcp-needs"><b>{t(lang, '材料', '材料', 'Needs')}</b>{needs(r)}</p>
           {how.list.length > 0 && <ol className="rcp-steps">{how.list.map((x, i) => <li key={i}>{x}</li>)}</ol>}
           {how.tips.length > 0 && <p className="rcp-tip">{t(lang, '小提醒：', 'ひとこと：', 'Tip: ')}{how.tips.join(lang === 'en' ? '; ' : '；')}</p>}
-          {/* (item 1166) on the menu from here: its price and margin, 上架; once on, its price changed here and 下架 */}
-          {(() => {
-            if (price !== undefined) {
+          {/* (item 1166) on the menu from here or off it, one button (items 1173, 1174: no price row: the menu's own, on the kitchen's menu) */}
+          <div className="nb-publish rcp-publish">
+            {price !== undefined ? <UnlistButton lang={lang} onConfirm={() => onUnpublish(r.key)} /> : (() => {
+              const at = roast ? menuPrice(dish, r.part) : suggestPrice(r.cost)
               return (
-                <div className="nb-publish rcp-publish">
-                  <label>NT$<input type="number" min={1} inputMode="numeric" value={price}
-                    onChange={(ev) => { const v = Math.round(Number(ev.target.value)); if (v > 0) onReprice(r.key, v) }} /></label>
-                  <small>{t(lang, '毛利', '粗利', 'Margin')} {Math.round((1 - r.cost / price) * 100)}%</small>
-                  <UnlistButton lang={lang} onConfirm={() => onUnpublish(r.key)} />
-                </div>
-              )
-            }
-            const fallback = roast ? menuPrice(dish, r.part) : suggestPrice(r.cost)
-            const at = priceOf(r.key, fallback)
-            return (
-              <div className="nb-publish rcp-publish">
-                <label>NT$<input type="number" min={1} inputMode="numeric" value={prices[r.key] ?? fallback}
-                  onChange={(ev) => setPrices((p) => ({ ...p, [r.key]: ev.target.value }))} /></label>
-                <small>{t(lang, '毛利', '粗利', 'Margin')} {Math.round((1 - r.cost / at) * 100)}%</small>
                 <button type="button" className="rcp-put" disabled={full}
-                  title={full ? t(lang, `菜單滿了（${MENU_MAX} 樣）`, `メニューがいっぱい（${MENU_MAX} 品）`, `The menu’s full (${MENU_MAX})`) : undefined}
+                  title={full ? t(lang, `菜單滿了（${MENU_MAX} 樣）`, `メニューがいっぱい（${MENU_MAX} 品）`, `The menu’s full (${MENU_MAX})`)
+                    : t(lang, `放上菜單：NT$${at}（價錢在廚房的菜單改）`, `メニューに載せる：NT$${at}（値段は厨房のメニューで）`, `On the menu at NT$${at} (priced on the kitchen’s menu)`)}
                   onClick={() => onPublish({ key: r.key, shop: dish.id, name: r.part.name, ja: r.part.ja, price: at, parts: [r.part] })}>
-                  {t(lang, '上架', '掲載', 'List')}</button>
-              </div>
-            )
-          })()}
+                  <Glyph id="plus" size="12px" />{t(lang, '上架', '掲載', 'List')}</button>
+              )
+            })()}
+          </div>
         </div>
       </li>,
     )
