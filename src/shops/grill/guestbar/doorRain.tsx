@@ -19,9 +19,27 @@ import { RAIN_NOW, FACADE_DROP } from './shopFront'
 // (item 1096: the front let down, FACADE_DROP)
 const EAVE = { x: [-1.36, 1.12] as const, y: 2.35 - FACADE_DROP, z: 1.11 }
 const GROUND_Y = -0.452
-const AREA = { x: [-2.3, 2.5] as const, z: [1.17, 2.8] as const, top: 3.3 - FACADE_DROP }
+// (item 1159, the owner's 「雨下在紅框內，不超出」, his red box round the ground before the shop: it fell out to z 2.8 and x 2.5, a metre past
+// the ground's edge into nothing, and not at all along the front past x -2.3 to the recycling bins. Measured, tests/e2e/_rain1159.mjs: the
+// ground's top x -6.08 to 1.48, out to z 1.80; the gravel x -5.72 to 0.53, z 0.46 (the front's foot) to 1.29. So the whole strip before the
+// shop, a few centimetres in from the ground's edges, from the front's foot out; none under the eave nor through the door's bamboo (spot))
+const AREA = { x: [-5.6, 1.42] as const, z: [0.55, 1.74] as const, top: 3.3 - FACADE_DROP }
 const BAMBOO_X = [0.38, 1.02] as const
 const STREAKS = 320, DRIPS = 16, SPLASHES = 24
+/** how high a streak starts over a place along the front: over the way in, from over the eave as before; along the low front to its left
+ * (the store's and the kitchen's, a stone base and no more: seen from over the street, a streak from 3 m up stood over the room inside and
+ * out past the ground's end into nothing), from 1.2 m up; and from the gravel's left end in, not over the bare earth past it */
+const topAt = (x: number) => (x < EAVE.x[0] - 0.3 ? GROUND_Y + 1.2 : AREA.top)
+/** a streak's place in the area (x, z), not under the eave nor in the door's bamboo (as far out as it reaches, 1.36: say 1.4) */
+function spot(): [number, number] {
+  for (let k = 0; k < 24; k++) {
+    const x = rnd(AREA.x[0], AREA.x[1]), z = rnd(AREA.z[0], AREA.z[1])
+    if (x > EAVE.x[0] - 0.04 && x < EAVE.x[1] + 0.04 && z < EAVE.z + 0.06) continue
+    if (x > BAMBOO_X[0] && x < BAMBOO_X[1] && z < 1.4) continue
+    return [x, z]
+  }
+  return [AREA.x[0] + 0.3, AREA.z[1] - 0.1]
+}
 /** how fast the rain falls (the bar's units a second: twice the metres) and the drips' gravity; how long a splash lasts (s) */
 const FALL = 11, GRAVITY = 19.6, SPLASH_S = 0.32
 
@@ -91,7 +109,7 @@ export const DoorRain = memo(function DoorRain() {
     for (let i = 0; i < SPLASHES; i++) splashes.setColorAt(i, black)
     // (the streaks: each its place and its own pace a little; the drips: each its place along the eave's edge (none over the bamboo), when it
     // lets go next, whether its drop's falling, its height and speed as it does; the splashes: where, and how far through)
-    const st = Array.from({ length: STREAKS }, () => ({ x: rnd(AREA.x[0], AREA.x[1]), y: rnd(GROUND_Y, AREA.top), z: rnd(AREA.z[0], AREA.z[1]), v: rnd(0.85, 1.15) }))
+    const st = Array.from({ length: STREAKS }, () => { const [x, z] = spot(); return { x, y: rnd(GROUND_Y, topAt(x)), z, v: rnd(0.85, 1.15) } })
     const along: number[] = []
     for (let i = 0; along.length < DRIPS && i < DRIPS * 4; i++) {
       const x = EAVE.x[0] + ((i + 0.5) / (DRIPS * 1.6)) * (EAVE.x[1] - EAVE.x[0])
@@ -122,7 +140,7 @@ export const DoorRain = memo(function DoorRain() {
     for (let i = 0; i < n; i++) {
       const s = st[i]
       s.y -= FALL * s.v * dt
-      if (s.y < GROUND_Y) { s.y += AREA.top - GROUND_Y; s.x = rnd(AREA.x[0], AREA.x[1]); s.z = rnd(AREA.z[0], AREA.z[1]) }
+      if (s.y < GROUND_Y) { [s.x, s.z] = spot(); s.y += topAt(s.x) - GROUND_Y }
       m4.makeTranslation(s.x, s.y, s.z)
       streaks.setMatrixAt(i, m4)
     }
