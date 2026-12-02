@@ -27,7 +27,34 @@ export const donenessWord = (r: number, lang: Lang) =>
 export const bestOf = (n: Notes[string]) => n.tries.reduce((a, b) => (b.taste > a.taste ? b : a))
 
 /** a dish worked out by trying it: a food, cooked one way (at the grill: with these seasonings) */
-type Recipe = { key: string; part: Part; best: Try; tries: number; cost: number }
+export type Recipe = { key: string; part: Part; best: Try; tries: number; cost: number }
+
+/** every way each food of a shop has been tried, by recipe, each with its best try: in the menu's sections (item 470), the tastiest first
+ * in each (the kitchen's 試菜 list, and the office's recipe book, item 1156) */
+export function recipesOf(dish: Dish, notes: Notes, partCost: (p: Part) => number): Recipe[] {
+  const roast = dish.roast
+  const kind = roast ? 'grill' : 'plain'
+  const seasoned = kind !== 'plain'
+  const short = (id: string) => roast?.names[id] ?? findItem(dish, id)?.name ?? id
+  const recipes: Recipe[] = []
+  for (const [id, n] of Object.entries(notes)) {
+    const item = findItem(dish, id)
+    // (the grill's ready-made sets aren't a dish to work out: their parts are)
+    if (!item || (roast && (item as { includes?: object }).includes)) continue
+    const by = new Map<string, Try[]>()
+    for (const tr of n.tries) {
+      const dabs = seasoned ? signature(tr.dabs) : []
+      const k = recipeKey(id, dabs)
+      by.set(k, [...(by.get(k) ?? []), tr])
+    }
+    for (const [k, tries] of by) {
+      const dabs = seasoned ? signature(tries[0].dabs) : []
+      const part: Part = { id, dabs, name: partName(item, short(id), id, dabs, 'zh', kind), ja: partName(item, short(id), id, dabs, 'ja', kind) }
+      recipes.push({ key: k, part, best: tries.reduce((a, b) => (b.taste > a.taste ? b : a)), tries: tries.length, cost: partCost(part) })
+    }
+  }
+  return recipes.sort((a, b) => sectionRank(a.part.id) - sectionRank(b.part.id) || b.best.taste - a.best.taste)
+}
 
 type Props = {
   dish: Dish
@@ -76,28 +103,9 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
   // (at the grill what goes on a food makes it a dish of its own)
   const kind = roast ? 'grill' : 'plain'
   const seasoned = kind !== 'plain'
-  const short = (id: string) => roast?.names[id] ?? findItem(dish, id)?.name ?? id
 
-  // every way each food of this shop has been tried, by recipe
-  const recipes: Recipe[] = []
-  for (const [id, n] of Object.entries(notes)) {
-    const item = findItem(dish, id)
-    // (the grill's ready-made sets aren't a dish to work out: their parts are)
-    if (!item || (roast && (item as { includes?: object }).includes)) continue
-    const by = new Map<string, Try[]>()
-    for (const tr of n.tries) {
-      const dabs = seasoned ? signature(tr.dabs) : []
-      const k = recipeKey(id, dabs)
-      by.set(k, [...(by.get(k) ?? []), tr])
-    }
-    for (const [k, tries] of by) {
-      const dabs = seasoned ? signature(tries[0].dabs) : []
-      const part: Part = { id, dabs, name: partName(item, short(id), id, dabs, 'zh', kind), ja: partName(item, short(id), id, dabs, 'ja', kind) }
-      recipes.push({ key: k, part, best: tries.reduce((a, b) => (b.taste > a.taste ? b : a)), tries: tries.length, cost: partCost(part) })
-    }
-  }
-  // (in the menu's sections (item 470), the tastiest first in each)
-  recipes.sort((a, b) => sectionRank(a.part.id) - sectionRank(b.part.id) || b.best.taste - a.best.taste)
+  // every way each food of this shop has been tried, by recipe (recipesOf: the office's recipe book (item 1156) lists the same)
+  const recipes = recipesOf(dish, notes, partCost)
   const onMenu = new Set(entries.map((e) => e.key))
   const full = entries.length >= MENU_MAX
   const min = MENU_MIN[dish.id] ?? 1

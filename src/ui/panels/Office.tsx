@@ -20,8 +20,8 @@ import { bondOf, CUT_MAX, moodWord, PRAISE_AFTER_H, RAISE_MAX, RAISE_STEP, stage
 import { DORM_CAP, lodgeWhy, wantsLodging } from '@/game/staff/lodging'
 import type { GiftId } from '@/game/staff/gifts'
 
-/** the office's tabs: the kitchen's notebook, the staff, the books; the staff's relations chart (item 323) */
-export type OfficeTab = 'book' | 'staff' | 'ledger' | 'bonds'
+/** the office's tabs: the kitchen's notebook, the staff, the books; the staff's relations chart (item 323); the recipe book (item 1156) */
+export type OfficeTab = 'book' | 'staff' | 'ledger' | 'bonds' | 'recipes'
 
 type Props = {
   dish: Dish
@@ -67,6 +67,8 @@ type Props = {
   tab: OfficeTab
   onTab: (t: OfficeTab) => void
   book: ReactNode
+  /** (item 1156) the recipe book, beside the kitchen */
+  recipes: ReactNode
   ledger: ReactNode
   /** start the business over (wipes the save) */
   onReset: () => void
@@ -94,7 +96,7 @@ const Stat = ({ label, v }: { label: string; v: number }) => (
  * two cooks, someone on the floor and at the till — each filled with a face, or open, with the people who could
  * fill it. (Buying in is done on the 試做 board itself, tag by tag.)
  */
-export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onReset, owner, tab, onTab, book, ledger, shopOpen = false, rollsLeft, onRoll, today, onShift,
+export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onReset, owner, tab, onTab, book, recipes, ledger, shopOpen = false, rollsLeft, onRoll, today, onShift,
   pairs, atmos, mealDone, mealCost, onPraise, onMeal, praiseOk, hoursOf, payOf, marketOf, onPay, lodgers = 0,
   onLodge, onGift, onStay, bossFatigue = 0 }: Props) {
   const roles = ROLES[dish.id] ?? []
@@ -146,10 +148,12 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
           {/* (beside 人事, the staff's relations (item 323)) */}
           <button type="button" role="tab" data-tab="bonds" aria-selected={tab === 'bonds'} onClick={() => onTab('bonds')}>{t3('關係', '関係', 'Relations')}</button>
           <button type="button" role="tab" data-tab="book" aria-selected={tab === 'book'} onClick={() => onTab('book')}>{t('廚房', '厨房')}</button>
+          {/* (beside 廚房, the recipe book (item 1156, the owner's 「這邊增加一個食譜」)) */}
+          <button type="button" role="tab" data-tab="recipes" aria-selected={tab === 'recipes'} onClick={() => onTab('recipes')}>{t3('食譜', 'レシピ', 'Recipes')}</button>
         </div>
         <button type="button" className="panel-x" onClick={onClose} aria-label={t('關閉', '閉じる')}>×</button>
       </header>
-      {tab === 'book' ? book : tab === 'ledger' ? <div className="ofc-ledger ledger">{ledger}</div>
+      {tab === 'book' ? book : tab === 'recipes' ? recipes : tab === 'ledger' ? <div className="ofc-ledger ledger">{ledger}</div>
         : tab === 'bonds' ? <div className="ofc-bonds"><Relations people={people} hired={hired} pairs={pairs} atmos={atmos} today={today} lang={lang}
           cash={cash} lodgers={lodgers} roleName={roleName} onGift={onGift} onStay={onStay} /></div> : (
         <div className="ofc-staff" onScroll={(e) => { e.currentTarget.querySelector('.ofc-roster-bar')?.classList.toggle('is-scrolled', e.currentTarget.scrollTop > 2) }}>

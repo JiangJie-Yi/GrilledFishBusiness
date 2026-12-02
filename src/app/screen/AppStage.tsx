@@ -13,6 +13,7 @@ import { CashChip } from '@/ui/hud/CashChip'
 import { drawerTotal } from '@/game/money/till'
 import { StarIcon } from '@/ui/art/GameIcons'
 import { Notebook } from '@/ui/panels/Notebook'
+import { RecipeBook } from '@/ui/panels/RecipeBook'
 import { partCost, SHOP_COST } from '@/game/money/economy'
 import { personName } from '@/data/people'
 import { MENU_MAX } from '@/data/recipes'
@@ -204,6 +205,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
                 })()}
               </>
             )}
+            recipes={<RecipeBook dish={dish} lang={lang} notes={notes} entries={entriesOf(dish.id)} partCost={(p) => partCost(dish, p)} />}
             book={(
               <Notebook dish={dish} lang={lang} notes={notes} entries={entriesOf(dish.id)}
                 partCost={(p) => partCost(dish, p)}

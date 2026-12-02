@@ -1,0 +1,103 @@
+/* The office's recipe book (item 1156, the owner's 「這邊增加一個食譜，然後食譜圖用該SVG的正面照」, ui/panels/RecipeBook): a card a dish, its
+   food's picture whole on its round tile at the left, its name, stars and whether it's on the menu over what goes in and the numbered steps;
+   the menu's sections over them in the notebook's indigo. Scrolls as the other tabs do. */
+.rcp {
+  padding: 6px 14px 14px;
+  overflow-y: auto;
+  min-height: 0;
+}
+.rcp-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rcp-section {
+  padding: 12px 0 3px;
+  border-bottom: 2px solid rgb(43 61 90 / 0.35);
+  color: #2b3d5a;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+}
+.rcp-card {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  padding: 10px 0;
+  border-bottom: 1px dashed rgb(59 42 32 / 0.15);
+}
+.rcp-pic {
+  width: 92px;
+  height: 92px;
+}
+.rcp-pic .food-art {
+  display: block;
+}
+.rcp-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.rcp-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+.rcp-stars {
+  flex: none;
+  color: #d39a1c;
+  white-space: nowrap;
+}
+.rcp-on,
+.rcp-off {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.rcp-on {
+  background: rgb(63 134 72 / 0.14);
+  color: #2f6b38;
+}
+.rcp-off {
+  background: rgb(59 42 32 / 0.08);
+  color: #8a7560;
+}
+.rcp-meta {
+  margin: 2px 0 4px;
+  color: #8a7560;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.rcp-needs {
+  margin: 0 0 2px;
+  font-size: 12.5px;
+}
+.rcp-needs b {
+  margin-right: 6px;
+  color: #c4442f;
+  white-space: nowrap;
+}
+/* the steps written out as the kitchen's 試菜 list writes them (its .nb-recipe): numbered, in a soft card */
+.rcp-steps {
+  margin: 6px 0 4px;
+  padding: 8px 10px 8px 30px;
+  border-radius: 10px;
+  background: rgb(232 176 74 / 0.1);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.rcp-steps li::marker {
+  color: #c4442f;
+  font-weight: 700;
+}
+.rcp-tip {
+  margin: 2px 0 4px;
+  color: #a8352a;
+  font-size: 12px;
+}

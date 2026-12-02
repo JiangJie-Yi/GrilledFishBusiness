@@ -37,5 +37,6 @@
 @import './styles/day-summary.css';      /* the day's closing sheet */
 @import './styles/staff-badges.css';     /* what's over the staff's heads; the office's staff list */
 @import './styles/office-books.css';     /* the books' day by day, special skills, the rota */
+@import './styles/recipes.css';          /* the office's recipe book (item 1156) */
 @import './styles/icons-toasts.css';     /* the game's drawn icons, the view's name, 人事's 替換 */
 @import './styles/editor.css';           /* the shop's editor (editor.html) */
