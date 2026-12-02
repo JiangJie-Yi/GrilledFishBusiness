@@ -15,7 +15,7 @@ import type { Lang } from '@/data/i18n'
 import { DrinkBottle } from '@/shops/grill/dining/bottles'
 import { DrinkCup } from '@/shops/grill/dining/cups'
 import { cupped } from '@/shops/grill/dining/drinkKinds'
-import { CALM_ASK, FUMING, EAT_PHASE, WASH_SPOT, type DrinkId } from '@/shops/grill/bar'
+import { CALM_ASK, FUMING, EAT_PHASE, PAY_REACH, WASH_SPOT, type DrinkId } from '@/shops/grill/bar'
 import { tl } from '@/data/i18n'
 import { PEOPLE_SCALE, STAFF_SCALE } from './staffPoses'
 import { FOLK_FIT } from './decorTex'
@@ -163,5 +163,7 @@ function PersonClockImpl({ s, eating, clock, talk, mood, plateOf, drinkOf, soupO
     sip={() => (s.phase === 'sit' && s.drink ? sipK() : -1)} drinkAt={() => (s.drink ? drinkOf(s.seat, cup) : null)} bite={() => EAT_PHASE.get(s.id)}
     soup={() => (s.phase === 'sit' && s.soupSipAt !== undefined ? (clock.current - s.soupSipAt) / SOUP_SIP_S : -1)} soupAt={() => soupOf?.(s.seat) ?? null}
     soupKey={s.phase === 'sit' ? `soup:${s.seat}` : undefined} fume={() => FUMING.get(s.id) ?? 0}
-    plate={() => (s.phase === 'sit' ? plateOf(s.seat) : null)} /></Suspense>
+    plate={() => (s.phase === 'sit' ? plateOf(s.seat) : null)}
+    reach={() => (PAY_REACH.id === s.id ? PAY_REACH.k : 0)} reachAt={() => (PAY_REACH.id === s.id ? PAY_REACH.at : null)}
+    reachHand={(v) => { if (PAY_REACH.id === s.id) { PAY_REACH.hand.copy(v); PAY_REACH.handAt = performance.now() } }} /></Suspense>
 }

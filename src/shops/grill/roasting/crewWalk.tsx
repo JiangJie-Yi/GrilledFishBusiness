@@ -11,7 +11,7 @@ import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { fromTray, takeRice } from '@/game/kitchen/rice'
 import type { Role } from '@/data/staff'
 import { FRIDGE_KICK } from '@/shops/grill/decor/Decor'
-import { TAKEOUT_STAND, BAG_HANDS } from '@/shops/grill/bar'
+import { TAKEOUT_STAND, BAG_HANDS, PAY_HANDS } from '@/shops/grill/bar'
 /** (item 1134) how far the cashier leans out over the till as she holds a takeaway's bag out to its customer (radians) */
 const GIVE_LEAN = 0.2
 import { SHOP, clockIn, comeInNow, idleTick, paceOfStaff } from '@/game/world/shopState'
@@ -274,7 +274,8 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, childre
             const lean = (o.userData.lean as number | undefined) ?? 0
             o.userData.lean = lean + (Math.sin((Math.PI / 2) * TAKEOUT_STAND.give) * GIVE_LEAN - lean) * Math.min(1, tick(dt) * 8)
             // (item 1131: their hands at the bag's handles while it's held out, lifting it over the till's partition (GuestBar3D's BAG_HANDS))
-            o.userData.handsAt = TAKEOUT_STAND.give > 0 ? BAG_HANDS : undefined
+            // (item 1133: and at the register's drawer as a customer's note goes into it and their change comes out (guestbar/register's))
+            o.userData.handsAt = TAKEOUT_STAND.give > 0 ? BAG_HANDS : PAY_HANDS.on ? PAY_HANDS : undefined
           }
           return
         }

@@ -1188,6 +1188,16 @@ export const cashierIn = () => performance.now() - TAKEOUT_STAND.cashierAt < 800
 /** (item 1131) where the cashier's hands hold a takeaway's bag by its handles as it's handed over the till, in the world (GuestBar3D keeps
  * them, crewWalk puts the cashier's hands there while it's given): up over the till's partition with it */
 export const BAG_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3() }
+/** (item 1133, the owner's 「角色間行為避免僵硬」: no money going from hand to hand by itself) the customer paying at the till: their hand out
+ * to where their note goes down on the register's coin tray and their change comes up off it, or to the card reader with their card (the
+ * world: guestbar/register's RegisterLive puts it there, their figure reaches for it: guestbar/labels' PersonClock); whose, how far out (0..1) */
+// (and where their hand is just now, as their figure says (FolkFigure's reachHand), and when it last said (performance.now()'s): the
+// note's held in it, the change taken up into it)
+export const PAY_REACH = { id: -1, at: new THREE.Vector3(), k: 0, hand: new THREE.Vector3(), handAt: -1e9 }
+/** (item 1133) the cashier's hands at the register's drawer as the note goes into it and the change comes out of its cups (the world, eased
+ * there by StaffFigure's handsAt): on while it does (roasting/crewWalk's cashier in their chair; GuestBar3D's server or plater ringing up
+ * in their place) */
+export const PAY_HANDS = { on: false, left: new THREE.Vector3(), right: new THREE.Vector3() }
 /** where the stand is, in the bar's frame: right behind the cashier's chair, its front to it */
 export const STAND_AT = { x: 1.72, z: -2.14, yaw: Math.atan2(-0.59, -0.81) }
 /**

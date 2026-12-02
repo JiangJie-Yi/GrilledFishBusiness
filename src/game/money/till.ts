@@ -12,6 +12,26 @@ export const tabletActive = (queue: number, card: boolean) => card || queue >= B
 /** whether the cash drawer comes out for a payment: only for cash (a card's paid on the reader) */
 export const drawerOpens = (card: boolean) => !card
 
+/** a smooth step from 0 at `e0` to 1 at `e1` */
+const ease = (e0: number, e1: number, x: number) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t) }
+/**
+ * (item 1133, the owner's 「角色間行為避免僵硬」: no money going from hand to hand by itself) who has a hand on the money as a customer pays
+ * at the till, by how far along their paying is (`k`, 0 to 1, below 0 not paying): the customer's hand out (`reach`, 0 to 1) and with
+ * what: their note held out toward the tray in it and let go of onto it (0.28 to 0.5), their card held to the reader while it's paid
+ * (0.24 to 0.68), their change taken up off the tray into it (0.82 on); the cashier's hands at the drawer while it's out, at the note going into it (0.5 to 0.64), then at
+ * the coins coming out of its cups (to 0.76). A card's paid on the reader: no drawer, the cashier's hands free
+ */
+export function payHands(k: number, card: boolean): { reach: number; with: 'note' | 'card' | 'change' | null; cashier: 'note' | 'coins' | null } {
+  if (k < 0) return { reach: 0, with: null, cashier: null }
+  if (card) {
+    const reach = ease(0.24, 0.32, k) * (1 - ease(0.6, 0.68, k))
+    return { reach, with: reach > 0 ? 'card' : null, cashier: null }
+  }
+  const note = k >= 0.28 && k < 0.5, change = k >= 0.82
+  const reach = note ? ease(0.28, 0.34, k) * (1 - ease(0.44, 0.5, k)) : change ? ease(0.82, 0.88, k) * (1 - ease(0.95, 1, k)) : 0
+  return { reach, with: reach > 0 ? (note ? 'note' : 'change') : null, cashier: k >= 0.5 && k < 0.64 ? 'note' : k >= 0.64 && k < 0.76 ? 'coins' : null }
+}
+
 /** the notes and coins a till holds, biggest first */
 export const DENOMS = [10000, 5000, 1000, 500, 100, 50, 10, 5, 1] as const
 export type Denom = (typeof DENOMS)[number]

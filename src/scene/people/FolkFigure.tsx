@@ -88,6 +88,8 @@ const STAND_SETTLE_S = 0.5, STAND_PHONE_S = 2.5, TURN_STEP = 0.7
 // (item 1131: 0.7 up, out over the till's front edge for the bag let down to them there, held at a hip's height it was (0.4): the bag
 // handed down to it from over the partition fell a metre in a fifth of a second)
 const REACH_OUT = new THREE.Vector3(-0.12, 0.7, 0.44)
+/** (item 1133) a hand's place out in the world, in the body's frame (reachAt's) */
+const REACH_AT = new THREE.Vector3(), REACH_HAND = new THREE.Vector3()
 /** (item 1134) stood waiting, their hands together before their belly (just clear of it: its front some 0.25 out there) */
 const CLASP_L = new THREE.Vector3(-0.06, 0.24, 0.31), CLASP_R = new THREE.Vector3(0.06, 0.24, 0.31)
 const STAND_BREATH = 0.011, WEIGHT_SWAY = 0.035, WEIGHT_MOVE_S = 0.6
@@ -686,7 +688,7 @@ function FolkWarmImpl() {
  */
 // (item 374: drawn again only when its own props change: what it does frame by frame it reads through its callbacks)
 export const FolkFigure = memo(FolkFigureImpl)
-function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = null, fade, pose, washAt, away, held, fit = 1, ground = false, seat = SEAT, plate, sip, drinkAt, heldShown, cup = false, bite, soup, soupAt, soupKey, fume, gear, gearScale = 1, reach: reachOut, bow, phoneOften = false, hat, pack }: {
+function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = null, fade, pose, washAt, away, held, fit = 1, ground = false, seat = SEAT, plate, sip, drinkAt, heldShown, cup = false, bite, soup, soupAt, soupKey, fume, gear, gearScale = 1, reach: reachOut, reachAt, reachHand, bow, phoneOften = false, hat, pack }: {
   id: number; eating: boolean; walking: boolean; still?: () => boolean; clock?: { current: number }; talk?: number; mood?: Mood | null
   fade?: () => number; slippers?: () => boolean; pose?: string; held?: ReactNode; fit?: number
   /** (pose 'Wash', items 1131, 1142) where the basin they wash at has them hold their hands, in the world: both to it, rubbing round each
@@ -727,6 +729,10 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
   gearScale?: number
   /** (item 1134) how far their right hand's out before them for something handed to them (0 to 1: a takeaway's bag over the till) */
   reach?: () => number
+  /** (item 1133) where that hand goes in the world instead of before them (null: before them): their money at the till */
+  reachAt?: () => THREE.Vector3 | null
+  /** (item 1133) told where that hand is (the world) every frame it's out: what's held in it drawn there */
+  reachHand?: (at: THREE.Vector3) => void
   /** (item 1134) how far through a little bow of thanks they are (0 to 1) */
   bow?: () => number
   /** (item 1134) stood waiting, their phone the pastime they turn to most (a rider: the delivery app) */
@@ -864,6 +870,8 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
   /** (item 687) how far each hand's drawn in (left, right), eased in time to what whoever moves them says */
   const tuckEase = useRef([0, 0])
   const leanWant = useRef(0)
+  /** (item 1133) how far they lean in to reach what's past their arm (reachAt's), wanted and as it is */
+  const reachLeanWant = useRef(0), reachLean = useRef(0)
   const faded = useRef(1)
   const look = useRef({ yaw: 0, pitch: 0 })
   const pace = useRef(0)
@@ -1033,9 +1041,11 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
     b.rotation.z = walk * Math.sin(ph) * 0.07 + (sk > 0.01 ? weightOn(t, id) * WEIGHT_SWAY * sk : 0)
     // (leaning in to reach their plate, if it's further than the arm goes (below))
     eatLean.current += ((eating && !walking ? leanWant.current : 0) - eatLean.current) * follow(dt, 4)
+    // (item 1133: and in over the till's counter to the tray, past their arm)
+    reachLean.current += (reachLeanWant.current - reachLean.current) * follow(dt, 4)
     // (item 1134: and a little bow of thanks, when asked (a takeaway's bag in hand): down, a beat, up)
     const bk = bow?.() ?? 0
-    b.rotation.x = walk * 0.08 + eatLean.current + phoneLean.current + (bk > 0 && bk < 1 ? Math.sin(Math.PI * bk) * 0.24 : 0)
+    b.rotation.x = walk * 0.08 + eatLean.current + reachLean.current + phoneLean.current + (bk > 0 && bk < 1 ? Math.sin(Math.PI * bk) * 0.24 : 0)
     // (talking to the one they came with: turned toward them)
     const turn = !walking && talk && !eating ? talk * 0.35 : 0
     b.rotation.y += (turn - b.rotation.y) * follow(dt, 4)
@@ -1232,7 +1242,22 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
       if (held && !eating && !sipping) { lp.set(-0.22, 0.34, 0.2); lr = -0.3 }
       // (item 1134: their right hand out before them for what's handed to them (a takeaway's bag over the till), and back)
       const rk = reachOut?.() ?? 0
-      if (rk > 0) { lp.lerp(REACH_OUT, rk); lr += (-0.9 - lr) * rk }
+      if (rk <= 0) reachLeanWant.current = 0
+      if (rk > 0) {
+        // (item 1133: or out to a place in the world (their note over the till's tray, their change up off it, their card to the reader), as
+        // far as an arm goes from its shoulder)
+        const to = reachAt?.() ?? null
+        reachLeanWant.current = 0
+        if (to) {
+          fig.body.worldToLocal(REACH_AT.copy(to))
+          // (past the arm: leaning in for it, as for their food)
+          const d = REACH_AT.distanceTo(SHOULDER_R)
+          reachLeanWant.current = Math.min(LEAN_MAX, Math.max(0, (d - ARM) * 1.2)) * rk
+          if (d > ARM_MOST) REACH_AT.sub(SHOULDER_R).setLength(ARM_MOST).add(SHOULDER_R)
+          lp.lerp(REACH_AT, rk)
+        } else lp.lerp(REACH_OUT, rk)
+        lr += (-0.9 - lr) * rk
+      }
       if (heldRef.current) heldRef.current.visible = !!held && (heldShown ? heldShown() : true)
       // (item 623, part three: an umbrella at the door: up by the head open, at the shoulder furled and turned over, shaken, out to the stand
       // high over it and down into it (or out of it); a raincoat at the step: the hands at its collar, spread as it's shrugged, folding it)
@@ -1280,6 +1305,8 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
       Rh.position.lerp(rp, kR)
       L.rotation.x += (lr - L.rotation.x) * kL
       Rh.rotation.x += (rr - Rh.rotation.x) * kR
+      // (item 1133: where the reaching hand is now, for what's held in it)
+      if (reachHand && (reachOut?.() ?? 0) > 0) reachHand(L.getWorldPosition(REACH_HAND))
       // (the bowl in their hands, from when they've hold of it till it's down again: midway between them, as they are, tipped with them)
       if (soupKey) {
         if (souping && soupK > 0.17 && soupK < 0.89) {
