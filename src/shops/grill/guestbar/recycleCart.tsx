@@ -119,8 +119,8 @@ export function RecycleCart() {
         pivot.add(lid)
       }
       group.add(pivot)
-      // (the ink round each, but not round what's in it)
-      inkModel(group, (m) => !!m.userData.inside, { width: 0.0018, weld: true })
+      // (the ink round each, and round its bags as well (item 1153: what was in it a flat picture, its bags have a shape of their own))
+      inkModel(group, undefined, { width: 0.0018, weld: true })
       return { group, pivot }
     })
   }, [gltf])

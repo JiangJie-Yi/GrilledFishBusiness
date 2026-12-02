@@ -7,8 +7,9 @@ across at its rim, 0.61 deep with its handle, 1.06 tall with its lid shut):
 - "WheelieBody": the moulded tub, narrower at its foot, flared out at its shoulder two thirds up to its rim; a channel down the lower front
   with the lift bar across it (in WheelieSteel); a lip round its rim; open at the top, its walls folded in over the rim and down to its
   floor under it, so what's in it shows with the lid up.
-- "WheelieInside0" to "WheelieInside2": what's in it, a little over that floor: PET bottles, cans, glass bottles (the game keeps each
-  bin's own).
+- "WheelieInside0" to "WheelieInside2": what's in it, on that floor: its tied bags (item 1153, the owner's 「貼圖不太像，記得有垃圾袋」:
+  what's put out is bagged, items 208 and 318), three a bin, the film showing what's in them through it (PET bottles, cans, glass bottles;
+  the game keeps each bin's own), squeezed in by its walls, under its lid shut.
 - "WheelieLid": its lid, its origin on the hinge's line along its back (along x): a slab over the rim and its lip, a raised panel on its
   top, a lip down along its front to lift it by.
 - "WheelieWheels" (rubber, their hubs grey), "WheelieSteel" (the axle, the lift bar), "WheelieDark" (the handle bar behind the top and
@@ -278,12 +279,22 @@ lid = np.where(edge, lid * 0.7, lid)
 lid_rgb = np.stack([lid * 1.0, lid * 1.02, lid * 1.06], axis=2)
 LID_PIC = image("wheelie_lid", np.clip(lid_rgb, 0, 1).astype(np.float32))
 
-# ---- what's in each (one picture, three across: PET bottles, cans, glass bottles), seen from above over the floor's 0.52 x 0.56: each a
-# heap of its things lying every way, each lit from one side, a dark gap between
-IW, IH = 1536, 512
-inside = np.zeros((IH, IW, 3), np.float32) + np.array(hx("#1a1b1d"), np.float32)
-rng = np.random.default_rng(1125)
-CW = IW // 3
+# ---- what's in each: its tied bags (item 1153: the old picture of its things lying loose on its floor didn't look it). One picture four
+# across, a cell each: a bag's film over what's in it (PET bottles, cans, glass bottles), seen from above round the bag's middle (its
+# neck): its things pressed against the film, the film milky over them, gathered in pleats in to the neck, a crinkle's sheen across it,
+# its sides down into the shade at its edge; the fourth cell the knot's twisted film (its upper half) and its ears' (its lower)
+BS = 512                                   # a cell as painted (kept at half: 256 a cell, the picture 1024 x 256)
+rng = np.random.default_rng(1153)
+_yy, _xx = np.mgrid[0:BS, 0:BS].astype(np.float32) + 0.5
+NX, NZ = _xx / BS * 2 - 1, _yy / BS * 2 - 1   # (-1 to 1 across a cell: the bag's own frame, its neck at the middle)
+RR, TH = np.hypot(NX, NZ), np.arctan2(NZ, NX)
+FILM = np.array(hx("#e2e8eb"), np.float32)
+
+
+def crinkle(cx, cy, oct_=4):
+    """a crinkled film's lines: thin ridges along the middle contour of a noise (1 on a ridge, 0 off it)"""
+    n = fbm(BS, cx, cy, oct_)
+    return 1 - np.abs(2 * n - 1)
 
 
 def lying(cell, cx, cy, ang, length, width, profile, col, extra=None):
@@ -316,11 +327,15 @@ CAN = [(0.0, 0.9), (0.02, 1.0), (0.98, 1.0), (1.0, 0.9)]
 GLASS = [(0.0, 0.9), (0.03, 1.0), (0.60, 1.0), (0.74, 0.36), (0.96, 0.33), (0.97, 0.4), (1.0, 0.4)]
 
 
+bags_pic = np.zeros((BS, BS * 4, 3), np.float32)
+SC = 1.3                                   # (the things' sizes as the old picture had them, 985 px a metre, at this one's 1,280)
 for kind in range(3):
-    cell = inside[:, kind * CW:(kind + 1) * CW]
-    n = (26, 34, 20)[kind]
+    # (what's in the bag, close against its film (a bag's 0.4 m across the cell: 1,280 px a metre as painted): heaped every way over the
+    # bag's dim inside)
+    cell = np.zeros((BS, BS, 3), np.float32) + np.array(hx("#3d4349"), np.float32)
+    n = (30, 44, 22)[kind]
     for _ in range(n):
-        cx, cy, ang = rng.uniform(10, CW - 10), rng.uniform(10, IH - 10), rng.uniform(0, math.pi)
+        cx, cy, ang = rng.uniform(0, BS), rng.uniform(0, BS), rng.uniform(0, math.pi)
         if kind == 0:
             # (a PET bottle: clear with a blue cast, a label band round it, its cap at one end)
             band = [hx("#d9473c"), hx("#3a8c4e"), hx("#f2f2ee"), hx("#2b6fb5")][rng.integers(4)]
@@ -329,7 +344,7 @@ for kind in range(3):
             def pet(p, t, a, band=band, cap=cap):
                 p = np.where(((t > 0.30) & (t < 0.58))[:, :, None], np.array(band, np.float32) * (0.8 + 0.3 * (1 - np.abs(a)))[:, :, None], p)
                 return np.where((t > 0.94)[:, :, None], np.array(cap, np.float32) * (0.85 + 0.2 * (1 - np.abs(a)))[:, :, None], p)
-            lying(cell, cx, cy, ang, rng.uniform(160, 190), rng.uniform(48, 58), PET, hx("#cfe2ec"), pet)
+            lying(cell, cx, cy, ang, SC * rng.uniform(160, 190), SC * rng.uniform(48, 58), PET, hx("#cfe2ec"), pet)
         elif kind == 1:
             # (a can: aluminium, its maker's colour round most of it, its ends a ring of bare metal lighter)
             band = [hx("#c8302b"), hx("#2a5fa8"), hx("#3e8a44"), hx("#d4a52a"), hx("#e8e6e0")][rng.integers(5)]
@@ -337,7 +352,7 @@ for kind in range(3):
             def can(p, t, a, band=band):
                 p = np.where(((t > 0.12) & (t < 0.88))[:, :, None], np.array(band, np.float32) * (0.75 + 0.35 * (1 - np.abs(a)))[:, :, None], p)
                 return np.where(((t < 0.05) | (t > 0.95))[:, :, None], p * 1.15, p)
-            lying(cell, cx, cy, ang, rng.uniform(100, 116), rng.uniform(56, 62), CAN, hx("#c4c8cc"), can)
+            lying(cell, cx, cy, ang, SC * rng.uniform(100, 116), SC * rng.uniform(56, 62), CAN, hx("#c4c8cc"), can)
         else:
             # (a glass bottle: brown, green or clear, a paper label round its body, its long neck to the mouth)
             col = [hx("#6a3b18"), hx("#2f6a3a"), hx("#cfdcd6")][rng.integers(3)]
@@ -345,16 +360,37 @@ for kind in range(3):
 
             def glass(p, t, a, label=label):
                 return np.where(((t > 0.18) & (t < 0.48))[:, :, None], np.array(label, np.float32) * (0.8 + 0.25 * (1 - np.abs(a)))[:, :, None], p)
-            lying(cell, cx, cy, ang, rng.uniform(176, 206), rng.uniform(56, 64), GLASS, col, glass)
-# (painted at 512 a cell, kept at 256: the game halves a picture over 1024 across before it's on the card (scene/render/textureCap), so
-# 1536 across was downloaded only to be drawn at 768)
-inside = inside.reshape(IH // 2, 2, IW // 2, 2, 3).mean(axis=(1, 3))
-INSIDE_PIC = image("wheelie_inside", np.clip(inside, 0, 1).astype(np.float32))
+            lying(cell, cx, cy, ang, SC * rng.uniform(176, 206), SC * rng.uniform(56, 64), GLASS, col, glass)
+    # (the film over it: milky, more so where it's folded; gathered in to the neck, nothing seen through it there, its pleats running in to
+    # it light and dark; a crinkle's sheen across it and its fine dark creases; its sides down into the shade at its edge)
+    f = 0.38 + 0.2 * fbm(BS, 5, 5, 4)
+    pleat = smooth(0.60, 0.12, RR)
+    f = np.clip(f + 0.55 * pleat, 0, 0.94)
+    out = cell * (1 - f[..., None]) + FILM * f[..., None]
+    ribs = 0.5 + 0.5 * np.sin(TH * 13 + 2.5 * fbm(BS, 3, 3, 3))
+    out *= (1 + 0.32 * pleat * (ribs - 0.5))[..., None]
+    sheen = smooth(0.90, 0.985, crinkle(7, 7)) * (1 - 0.6 * pleat)
+    crease = smooth(0.93, 0.99, crinkle(11, 11))
+    out = out * (1 - 0.22 * crease)[..., None]
+    out = out + 0.55 * sheen[..., None] * (1 - out)
+    out *= (1 - 0.42 * smooth(0.68, 1.0, RR))[..., None]
+    bags_pic[:, kind * BS:(kind + 1) * BS] = out
+# (the knot's twisted film in the fourth cell's upper half (its rows toward 0): ribs slanting round it; its ears' film in the lower:
+# creased along their length, a little darker toward their ends; the crinkle's sheen over both)
+twist = 0.5 + 0.5 * np.sin((NX * 2.0 + NZ * 6.0) * math.pi + 1.5 * fbm(BS, 3, 3, 3))
+along = 0.5 + 0.5 * np.sin(NX * 9 * math.pi + 1.2 * fbm(BS, 4, 4, 3))
+shade = np.where(NZ < 0, 0.70 + 0.24 * twist, 0.84 + 0.14 * along - 0.18 * smooth(0.5, 1.0, NZ))
+knot = FILM[None, None, :] * shade[..., None]
+knot = knot + 0.5 * smooth(0.90, 0.985, crinkle(9, 9))[..., None] * (1 - knot)
+bags_pic[:, 3 * BS:] = knot
+# (painted at 512 a cell, kept at 256: the game halves a picture over 1024 across before it's on the card (scene/render/textureCap))
+bags_pic = bags_pic.reshape(BS // 2, 2, BS * 2, 2, 3).mean(axis=(1, 3))
+BAGS_PIC = image("wheelie_bags", np.clip(bags_pic, 0, 1).astype(np.float32))
 
 M = {
     "body": pbr("WheelieBody", (1, 1, 1), tex=BODY_PIC, nrm=BODY_NRM, nrm_strength=1.0, rough=0.6),
     "lid": pbr("WheelieLid", (1, 1, 1), tex=LID_PIC, rough=0.5),
-    "inside": pbr("WheelieInside", (1, 1, 1), tex=INSIDE_PIC, rough=0.7),
+    "bags": pbr("WheelieBags", (1, 1, 1), tex=BAGS_PIC, rough=0.4),
     "rubber": pbr("WheelieRubber", hx("#202022"), rough=0.85),
     "steel": pbr("WheelieSteel", hx("#8d949a"), rough=0.35, metal=0.8),
     "dark": pbr("WheelieDark", hx("#2b2c30"), rough=0.6),
@@ -437,23 +473,136 @@ for f in bm.faces:
 body = link("WheelieBody", bm, M["body"])
 body.data.set_sharp_from_angle(angle=math.radians(50))
 
-# ---------------------------------------------------------------- what's in it: a slab of its things a little over the floor (each kind its
-# own node, its third of the picture)
+# ---------------------------------------------------------------- what's in it: its tied bags (each kind its own node, its cell of the
+# picture), on the floor and up toward the rim, pressed in by the walls, under the lid shut
+IN_FOOT = (w_f - 2 * WALL - 0.008, d_f - 2 * WALL - 0.008)   # the inner walls across and deep at the floor, and at the rim (the tub's rings)
+IN_RIM = (w_r - 2 * WALL, d_r - 2 * WALL)
+IN_R = CORNER_R - WALL * 0.5
+FIT = 0.006                          # kept off the walls
+BAG_TOP = RIM_Y - 0.014              # nothing over it: the lid shut lies on the rim, its underside 4 mm over it
+BAG_SEG = 12                         # round a bag (10 showed its corners round its belly from above)
+# (a bag's rings, foot to neck: of its foot's size out, of its height up: its foot a little into the floor, its belly out, its shoulder
+# in, its neck gathered)
+BAG_RINGS = [(1.00, -0.06), (1.05, 0.48), (0.66, 0.90), (0.13, 1.00)]
+UV_K = 1.12                          # its foot's size, of its cell's half (its belly inside the cell)
+# (each bin's three: its foot's middle (x, z) and half across and deep, its turn, its height over the floor, which way its knot leans; the
+# two at the back side by side, the big one at the front leaning on them; the glass ones' less full, lower)
+BAGS = [
+    [((-0.120, -0.118), (0.160, 0.165), 0.35, 0.094, 0.8), ((0.130, -0.105), (0.148, 0.175), -0.45, 0.082, 2.6),
+     ((-0.010, 0.140), (0.240, 0.150), 0.06, 0.100, -1.9)],
+    [((0.115, -0.125), (0.165, 0.158), -0.30, 0.090, 2.2), ((-0.135, -0.090), (0.140, 0.185), 0.50, 0.096, 0.4),
+     ((0.020, 0.150), (0.235, 0.140), -0.10, 0.086, -1.2)],
+    [((-0.100, -0.060), (0.170, 0.215), 0.20, 0.088, 1.4), ((0.140, -0.020), (0.130, 0.250), -0.15, 0.078, -2.8),
+     ((0.000, 0.190), (0.200, 0.100), 0.00, 0.066, -0.6)],
+]
+
+
+def fit_in(x, z, y):
+    """a point pulled in to the inner walls (their rounded outline at its height, FIT off them): what's in it is pressed against them"""
+    k = min(1.0, max(0.0, (y - FLOOR_Y) / (RIM_Y - FLOOR_Y)))
+    hx_ = (IN_FOOT[0] + (IN_RIM[0] - IN_FOOT[0]) * k) / 2 - FIT
+    hz_ = (IN_FOOT[1] + (IN_RIM[1] - IN_FOOT[1]) * k) / 2 - FIT
+    ax, az, cx_, cz_ = abs(x), abs(z), hx_ - IN_R, hz_ - IN_R
+    if ax > cx_ and az > cz_:
+        dx, dz = ax - cx_, az - cz_
+        d = math.hypot(dx, dz)
+        if d > IN_R:
+            ax, az = cx_ + dx * IN_R / d, cz_ + dz * IN_R / d
+    else:
+        ax, az = min(ax, hx_), min(az, hz_)
+    return math.copysign(ax, x), math.copysign(az, z)
+
+
+def bag(bm, uv_of, kind, mid, half, turn, height, lean, rnd):
+    """one tied bag into `bm`: its body round its middle, BAG_RINGS up from its foot (a little lumpy: what's in it), its neck closed across
+    (a ladder) under its knot; the knot a six-sided stub leaning `lean`'s way, its ends closed across; its two ears (the tied handles) out
+    either side of it, laid down toward the bag. `uv_of` takes each point's place in the picture"""
+    cx, cz = mid
+    ca, sa = math.cos(turn), math.sin(turn)
+    faces = []
+    rings = []
+    for j, (k, up) in enumerate(BAG_RINGS):
+        ring = []
+        for s in range(BAG_SEG):
+            a = 2 * math.pi * s / BAG_SEG
+            lump = 1 + (rnd.uniform(-0.06, 0.06) if j in (1, 2) else 0)
+            lx, lz = half[0] * k * lump * math.cos(a), half[1] * k * lump * math.sin(a)
+            y = FLOOR_Y + height * up * (1 + (rnd.uniform(-0.08, 0.05) if j == 2 else 0))
+            x, z = fit_in(cx + lx * ca - lz * sa, cz + lx * sa + lz * ca, y)
+            v = bm.verts.new(P(x, min(y, BAG_TOP), z))
+            uv_of[v] = ((kind + 0.5 + 0.5 * lx / (half[0] * UV_K)) / 4, 0.5 + 0.5 * lz / (half[1] * UV_K))
+            ring.append(v)
+        rings.append(ring)
+    for r0, r1 in zip(rings, rings[1:]):
+        for s in range(BAG_SEG):
+            s2 = (s + 1) % BAG_SEG
+            faces.append(bm.faces.new((r0[s], r0[s2], r1[s2], r1[s])))
+    faces += ladder_fill(bm, rings[-1])
+    axis_at = P(cx, FLOOR_Y + height * 0.5, cz)
+    for f in faces:
+        # (each facing out from the bag's middle, its neck's top up: a new face's normal is worked out first, it's nought till then)
+        f.normal_update()
+        if (f.calc_center_median() - axis_at).dot(f.normal) < 0:
+            f.normal_flip()
+    # (the knot: from the neck's top, leaning)
+    tilt = 0.45
+    ax_ = Vector((math.cos(lean) * math.sin(tilt), math.cos(tilt), math.sin(lean) * math.sin(tilt)))   # the game's frame
+    side = Vector((-math.sin(lean), 0.0, math.cos(lean)))
+    fwd_ = ax_.cross(side).normalized()
+    base = Vector((cx, FLOOR_Y + height - 0.004, cz))
+    knot_rings = []
+    for e, r in ((0.0, 0.016), (0.024, 0.012)):
+        ring = []
+        for s in range(6):
+            a = 2 * math.pi * s / 6
+            p = base + ax_ * e + side * (r * math.cos(a)) + fwd_ * (r * math.sin(a))
+            v = bm.verts.new(P(p.x, p.y, p.z))
+            uv_of[v] = ((3 + 0.1 + 0.8 * s / 6) / 4, 0.05 + 0.35 * e / 0.024)
+            ring.append(v)
+        knot_rings.append(ring)
+    kf = [bm.faces.new((knot_rings[0][s], knot_rings[0][(s + 1) % 6], knot_rings[1][(s + 1) % 6], knot_rings[1][s])) for s in range(6)]
+    kf += ladder_fill(bm, knot_rings[1]) + ladder_fill(bm, list(reversed(knot_rings[0])))
+    knot_mid = base + ax_ * 0.012
+    for f in kf:
+        f.normal_update()
+        if (f.calc_center_median() - P(knot_mid.x, knot_mid.y, knot_mid.z)).dot(f.normal) < 0:
+            f.normal_flip()
+    # (the ears: from the stub's top out either side, flopped down toward the bag; each a leaf, its two faces back to back a hair apart)
+    top = base + ax_ * 0.024
+    for sgn in (-1, 1):
+        d = Vector((math.cos(lean + sgn * 1.15), -0.30, math.sin(lean + sgn * 1.15))).normalized()
+        across = d.cross(Vector((0.0, 1.0, 0.0))).normalized()
+        pts = [top + across * 0.010, top - across * 0.010, top + d * 0.046 - across * 0.005, top + d * 0.046 + across * 0.005]
+        lift = d.cross(across).normalized() * 0.0006
+        for face_sgn in (1, -1):
+            vs = []
+            for q, (u, w) in zip(pts, ((0.1, 0.55), (0.9, 0.55), (0.7, 0.95), (0.3, 0.95))):
+                q2 = q + lift * face_sgn
+                v = bm.verts.new(P(q2.x, min(q2.y, BAG_TOP), q2.z))
+                uv_of[v] = ((3 + u) / 4, w)
+                vs.append(v)
+            f = bm.faces.new(vs if face_sgn > 0 else list(reversed(vs)))
+            f.normal_update()
+            want = lift * face_sgn
+            if f.normal.dot(P(want.x, want.y, want.z) - P(0, 0, 0)) < 0:
+                f.normal_flip()
+
+
 for kind in range(3):
     bm = bmesh.new()
     uvl = bm.loops.layers.uv.new()
-    ring = [bm.verts.new(P(x, FLOOR_Y + 0.006, z)) for x, z in outline(w_f - 2 * WALL - 0.014, d_f - 2 * WALL - 0.014, CORNER_R - WALL * 0.5 - 0.003, 0)]
-    faces = tub_fill(bm, ring)
-    hw_, hd_ = (w_f - 2 * WALL) / 2, (d_f - 2 * WALL) / 2
+    uv_of = {}
+    rnd = __import__("random").Random(1153 + kind)
+    for mid, half, turn, height, lean in BAGS[kind]:
+        bag(bm, uv_of, kind, mid, half, turn, height, lean, rnd)
     for f in bm.faces:
         for lp in f.loops:
-            x, z = lp.vert.co.x, -lp.vert.co.y
-            lp[uvl].uv = ((kind + (x / hw_ * 0.5 + 0.5)) / 3, z / hd_ * 0.5 + 0.5)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    for f in bm.faces:
-        if f.normal.z < 0:
-            f.normal_flip()
-    link(f"WheelieInside{kind}", bm, M["inside"], smooth=False)
+            lp[uvl].uv = uv_of[lp.vert]
+    top_y = max(v.co.z for v in bm.verts)
+    print("WHEELIEBIN_BAGS", kind, "tris", sum(len(f.verts) - 2 for f in bm.faces), "top", round(top_y, 4), "lid at", round(RIM_Y + 0.004, 4))
+    assert top_y <= BAG_TOP + 1e-6, "a bag over the rim"
+    o = link(f"WheelieInside{kind}", bm, M["bags"])
+    o.data.set_sharp_from_angle(angle=math.radians(50))
 
 # ---------------------------------------------------------------- the lid
 LID_W = w_r + 2 * (LIP + LID_OVER)
@@ -581,7 +730,8 @@ if PREVIEW:
 export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "wheeliebin.glb"),
             os.path.join(PROJECT, "blender", "wheeliebin.blend"), PREVIEW)
 if PREVIEW:
-    # (and one with its lid up as the game lifts it, after it's out: what's in it, and the lid clear of the handle; only the PET bottles in)
+    # (and one with its lid up as the game lifts it, after it's out: what's in it, and the lid clear of the handle; only the PET bottles'
+    # bags in)
     lid_o.rotation_euler.x = math.radians(-105)
     for o in parts:
         if o.name.startswith("WheelieInside") and o.name != "WheelieInside0":
