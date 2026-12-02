@@ -9,12 +9,8 @@ const BRUSH = '"LXGW WenKai TC", "Noto Serif TC", serif'
 /** a seeded random sequence, so the paper's fibres and the charcoal fall the same each time */
 const seeded = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
 
-/** the paper's size (px): its 0.32 by 0.23 (the bar's units; item 1131: 0.61 by 0.44 m against the people, 0.60 by 0.34 before, 1.15 by
- * 0.65 m), a pixel as long one way as the other */
-export const SHIKI_SIZE: [number, number] = [1024, 736]
-/** the print's own height on it (px): as it was drawn for the paper before, kept so (item 1131: the paper deeper for its length now, its
- * margin above and below the print wider, nothing in the print stretched) */
-const PRINT_H = 580
+/** the paper's size (px): its 0.60 by 0.34 m, a pixel as long one way as the other */
+export const SHIKI_SIZE: [number, number] = [1024, 580]
 
 /** a fish on a skewer leaning into the fire, its head down: `x, y` where the skewer's foot is in the ash, `a` its lean, `s` its size */
 function fishOnSkewer(g: CanvasRenderingContext2D, x: number, y: number, a: number, s: number) {
@@ -60,24 +56,22 @@ function smoke(g: CanvasRenderingContext2D, x: number, y: number, h: number, rnd
 
 /** the paper (cream washi, its fibres) with the print on it; `zh` only for nothing: it's the shop's own print, in Japanese, as the reference */
 export function paintShikigami(g: CanvasRenderingContext2D) {
-  const [W, PH] = SHIKI_SIZE, H = PRINT_H
+  const [W, H] = SHIKI_SIZE
   const rnd = seeded(310)
   g.setTransform(1, 0, 0, 1, 0, 0)
   // (the washi: cream, a little uneven, long fibres through it)
   g.fillStyle = '#e9ddc2'
-  g.fillRect(0, 0, W, PH)
+  g.fillRect(0, 0, W, H)
   for (let k = 0; k < 900; k++) {
     g.strokeStyle = rnd() < 0.5 ? 'rgba(160, 130, 90, 0.18)' : 'rgba(255, 250, 235, 0.45)'
     g.lineWidth = 0.6 + rnd() * 0.8
-    const x = rnd() * W, y = rnd() * PH, a = rnd() * Math.PI, l = 6 + rnd() * 22
+    const x = rnd() * W, y = rnd() * H, a = rnd() * Math.PI, l = 6 + rnd() * 22
     g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l * 0.5 + (rnd() - 0.5) * 6, y + Math.sin(a) * l * 0.5 + (rnd() - 0.5) * 6, x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke()
   }
   // (a double rule round it)
   g.strokeStyle = INK
-  g.lineWidth = 3; g.strokeRect(22, 22, W - 44, PH - 44)
-  g.lineWidth = 1.2; g.strokeRect(31, 31, W - 62, PH - 62)
-  // (the print in the middle of the paper's depth)
-  g.translate(0, (PH - H) / 2)
+  g.lineWidth = 3; g.strokeRect(22, 22, W - 44, H - 44)
+  g.lineWidth = 1.2; g.strokeRect(31, 31, W - 62, H - 62)
   // ---- the print, its left third: the hearth's frame in a slant, the charcoal heaped in it, three fish leaning in, the smoke, a fan
   g.save()
   g.beginPath(); g.rect(36, 36, W * 0.38, H - 72); g.clip()

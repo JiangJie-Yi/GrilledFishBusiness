@@ -1,7 +1,5 @@
 """The kitchen's electric rice cooker (電鍋, the owner's: the rice for the rice balls is cooked in it), denkinabe.glb, in the game's units (the
-rice tub's): the Japanese electric cooker's shape (Toshiba's of 1955, the one Taiwan's cookers took after), in a shop's brushed stainless
-(item 1137, the owner's 「遊戲內的模型有些比較沒日式味」: its body was a soft pastel green, a Taiwanese household cooker's), its round body
-rounded at the shoulder and foot, a stainless rim and domed
+rice tub's): a classic Taiwanese cooker, its round body a soft pastel green rounded at the shoulder and foot, a stainless rim and domed
 stainless lid with a black knob (node "DenkiLid": the game lifts it a little as the rice boils), two black side handles, and at the front
 the switch: a black lever (node "DenkiLever": down while it cooks, popped up when it's done) and its little lamp (material "DenkiLamp": the
 game lights it red cooking, amber keeping warm); on its front right a cream clip-on holder for the rice paddle (item 618: nodes
@@ -46,7 +44,7 @@ R, H = 0.2, 0.25        # (the body's radius, its height to the rim)
 SEG = 24
 
 M = {
-    "body": pbr("DenkiBody", lin("#c3c7cc"), rough=0.35, metal=0.85),
+    "body": pbr("DenkiBody", lin("#9fd2b4"), rough=0.35),
     "steel": pbr("DenkiSteel", lin("#c9ccd0"), rough=0.25, metal=0.9),
     "black": pbr("DenkiBlack", lin("#1e1c1b"), rough=0.5),
     "lamp": pbr("DenkiLamp", lin("#3a1a14"), rough=0.4),
@@ -101,7 +99,7 @@ def box(name, size, at, mat, parent=None):
     return o
 
 
-# ---- the body: a black foot ring, the stainless body rounded at its foot and shoulder, a stainless rim at the top ----
+# ---- the body: a black foot ring, the green body rounded at its foot and shoulder, a stainless rim at the top ----
 lathe("DenkiFoot", [(R * 0.8, 0.0), (R * 0.92, 0.0), (R * 0.95, 0.018)], "black")
 lathe("DenkiBody", [(R * 0.93, 0.016), (R * 0.99, 0.04), (R, 0.08), (R, H - 0.05), (R * 0.97, H - 0.015), (R * 0.9, H)], "body")
 lathe("DenkiRim", [(R * 0.9, H - 0.002), (R * 0.93, H + 0.006), (R * 0.88, H + 0.014), (R * 0.84, H + 0.008)], "steel")
@@ -136,10 +134,8 @@ box("DenkiBadge", (0.08, 0.026, 0.006), (0.0, 0.16, R + 0.003), "badge")
 # drawn PADDLE_SCALE x GRILL_SCALE, the hands' own) stands in it blade down, its face out, leaning out a little: nodes "DenkiPaddleTip" (its
 # blade's tip, on the pocket's floor) and "DenkiPaddleGrip" (its grip's end, up out of it); the game draws it there, and the hands take it
 # from there and put it back ----
-# (item 1131: the paddle (SideBowls' PADDLE_SCALE) and the cooker (Decor's DENKI_SCALE) drawn at their real sizes now, 1.18 and 1.05: they
-# were 1.8 and 1.45, the pocket and its marks from them)
-PADDLE_LEN = 0.0936 * 1.18 * 2 / 1.05      # (the Shamoji grip to tip, at the game's size, in the cooker's units: 0.210)
-PADDLE_HALF_W = 0.0277 * 1.18 * 2 / 1.05   # (half its blade's width: 0.062)
+PADDLE_LEN = 0.0936 * 1.8 * 2 / 1.45      # (the Shamoji grip to tip, at the game's size, in the cooker's units: 0.232)
+PADDLE_HALF_W = 0.0277 * 1.8 * 2 / 1.45   # (half its blade's width: 0.069)
 PADDLE_LEAN = 0.15                        # (how far it leans out from upright as it stands in the pocket, rad)
 HOLD_A = math.radians(45)                 # (round from the front toward the right)
 HOLD_WALL, HOLD_FLOOR, HOLD_GAP, HOLD_RC = 0.004, 0.005, 0.004, 0.012

@@ -10,7 +10,7 @@ import { inkModel } from '@/scene/render/inkHull'
 import { heard } from '@/scene/interact/sfx'
 import { useGLTF } from '@react-three/drei'
 import { SIGN_FONT } from '@/scene/props/signFont'
-import { tipOver, POINTER_HINT, TOILETS, WALL_OUT, WC_ROOM, WC_SLIDE, WC_W, BACK_TOP, ROOM_K, TOILET_K } from '@/shops/grill/bar'
+import { tipOver, POINTER_HINT, TOILETS, WALL_OUT, WC_ROOM, WC_SLIDE, WC_W, BACK_TOP, ROOM_K } from '@/shops/grill/bar'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { getEdit } from '@/shops/grill/edit'
 import { setTip } from '@/scene/interact/hoverTip'
@@ -835,21 +835,7 @@ const WC_PAPER_LIT = { lantern: new THREE.Color('#fff1cc'), andon: new THREE.Col
  * switch by the door (WcLamp's way), a soft glow round it on the wall; `bright`, the one by the washroom's door, its glow the stronger and
  * wider. `kind`: the hanging wall lantern (掛け行灯 with its round shade: the toilet's own, over the toilet) or the wall andon (the
  * washstand's, item 702) */
-/**
- * (item 1131, the owner's 「物件的比例都有對照清楚了嗎?」) the toilets' small things at their own size in the people's measure (1.70 m =
- * 1.766 in the world): modelled in metres in the rooms' frame, the bar's, 2 to the world (the wall ones ROOM_K of it), they were 1.4 to 2
- * times the things they are; each brought to about 1.0 to 1.2 times, about where it stands or hangs: the slippers (each 50 cm long, the
- * people's feet 25), the wall andon (26 by 43 cm), the washlet's wall remote (16 cm high), the Otohime (19), the pads' shelf, the brush
- * (64 cm, its pot 21 across). The toilet itself, and the remote's and the paper's height over it, are the plan with item 1131
- */
-const SLIPPER_K = 0.55, ANDON_K = 0.8, REMOTE_K = 0.65, OTO_K = 0.65, PADS_K = 0.62, BRUSH_K = 0.55
-/** (item 1131) the toilet's middle along its room (its foot's: blender/wc.py's toilet runs 0.285 before it to 0.39 behind, its cistern's back),
- * TOILET_K of itself with its cistern's back 1 cm off the far wall, as it stood; where it's sat on 0.1 of it before its middle */
-const TOILET_X = WC_ROOM.E - 0.01 - 0.39 * TOILET_K, TOILET_SEAT = TOILET_X - 0.1 * TOILET_K
-/** (item 1131) the men's moss ball on its dish 0.7 of what it was, about its foot: the ball 0.12 m against the people (0.17 it was; a moss
- * ball's 0.08 to 0.12), the whole 0.28 m tall with its fern */
-const MOSS_K = 0.7
-function WcSconce({ who, at, yaw, bright = false, kind = 'lantern', size = 1 }: { who: 'm' | 'f'; at: [number, number, number]; yaw: number; bright?: boolean; kind?: 'lantern' | 'andon'; size?: number }) {
+function WcSconce({ who, at, yaw, bright = false, kind = 'lantern' }: { who: 'm' | 'f'; at: [number, number, number]; yaw: number; bright?: boolean; kind?: 'lantern' | 'andon' }) {
   // (the hanging wall lantern again, the better one (item 127, the owner's, 2026-11-15: "not the one it went back to: the upgraded one you
   // made"): blender/wcdecor.py's WcLantern, a round washi shade hung off a bent arm from a backboard on the wall, its paper lit on the
   // switch; it had been put back to a small box of a lantern on 2026-11-12. By the washstand, the wall andon (item 702, the owner's,
@@ -873,9 +859,8 @@ function WcSconce({ who, at, yaw, bright = false, kind = 'lantern', size = 1 }: 
   })
   return (
     <group position={[at[0], at[1] - 0.08, at[2]]} rotation-y={yaw}>
-      {/* (item 1131: `size` of it about where it hangs on the wall, its light's halo with it) */}
-      <group scale={size}><primitive object={obj} /></group>
-      <group position={[0, 0, 0.004]}><WcHalo who={who} size={(bright ? 0.75 : 0.5) * size} strength={bright ? 0.9 : 0.6} /></group>
+      <primitive object={obj} />
+      <group position={[0, 0, 0.004]}><WcHalo who={who} size={bright ? 0.75 : 0.5} strength={bright ? 0.9 : 0.6} /></group>
     </group>
   )
 }
@@ -907,17 +892,15 @@ export function WcFloor({ wx, wz, at }: { wx: number; wz: number; at: [number, n
 /** a pair of slippers set side by side, toes out: rounded soles, a cloth band over the toes, in `sole` and `band` */
 function SlipperPair({ sole, band }: { sole: string; band: string }) {
   return (
-    // (item 1131: SLIPPER_K the size about where they stand on the duckboard: as modelled, in the room's frame (2 to the world), each was
-    // 50 cm long, the people's feet 25)
-    <group position={[0.15, 0.03, 0]} scale={SLIPPER_K}>
+    <>
       {[-1, 1].map((sd) => (
-        <group key={sd} position={[0, 0, sd * 0.055]} rotation-y={sd * 0.06}>
+        <group key={sd} position={[0.15, 0.03, sd * 0.055]} rotation-y={sd * 0.06}>
           <mesh position-y={0.008} scale={[0.13, 0.016, 0.046]}><cylinderGeometry args={[1, 1, 1, 18]} /><meshToonMaterial color={sole} /></mesh>
           <mesh position-y={0.017} scale={[0.125, 0.004, 0.042]}><cylinderGeometry args={[1, 1, 1, 18]} /><meshToonMaterial color={band} /></mesh>
           <mesh position={[-0.055, 0.024, 0]} rotation-x={Math.PI / 2} scale={[1, 1, 0.8]}><torusGeometry args={[0.04, 0.016, 6, 16, Math.PI]} /><meshToonMaterial color={band} /></mesh>
         </group>
       ))}
-    </group>
+    </>
   )
 }
 /**
@@ -1062,7 +1045,7 @@ function WcRoom({ w, h, who, wing }: { w: number; h: number; who: 'm' | 'f'
           set apart); the women's its bamboo vase of camellia) */}
       {who === 'm' && (
         <Movable id="wc2-m-moss" label="苔玉（男廁）">
-          <group position={[D - 0.14, WASH_TOP + 0.004, 0.19]} scale={MOSS_K}><WcPlant name="Kokedama" /></group>
+          <group position={[D - 0.14, WASH_TOP + 0.004, 0.19]}><WcPlant name="Kokedama" /></group>
         </Movable>
       )}
       {/* (a bamboo vase of camellia on the washstand's counter, beside the bowl, clear of the counter's back rail; in the women's on the bowl's
@@ -1101,7 +1084,7 @@ function WcRoom({ w, h, who, wing }: { w: number; h: number; who: 'm' | 'f'
       {/* a paper lamp on the wall toward the other toilet, on its arm: on a motion sensor, bright while someone's in or the door's open, dim
           otherwise */}
       {/* (a wall andon (item 702): the toilet's own lamp, over the toilet, is the round lantern still) */}
-      <WcSconce who={who} at={[D * 0.62, h - 0.02, -s * w / 2]} yaw={s > 0 ? 0 : Math.PI} bright kind="andon" size={ANDON_K} />
+      <WcSconce who={who} at={[D * 0.62, h - 0.02, -s * w / 2]} yaw={s > 0 ? 0 : Math.PI} bright kind="andon" />
       </Movable>
       {/* ---- the toilet's room, in its own frame: x from the way in (0) to its far end (E), z across it */}
       <group position={[SX, 0, s * w / 2]} rotation-y={-s * Math.PI / 2}>
@@ -1109,11 +1092,10 @@ function WcRoom({ w, h, who, wing }: { w: number; h: number; who: 'm' | 'f'
         {/* the toilet with its washlet, facing the way in, its cistern to the far wall (blender/wc.py; Restroom: its lid, flush, scrubbing) */}
         {/* (as modelled: its washlet's panel on the sitter's left (+z), the wall remote's side; the paper on the right, to the right hand
             (the owner's: the panel and the paper were both on the right, crowding the one hand)) */}
-        {/* (item 1131: TOILET_K of its size, its cistern's back on the wall as it was (it was at E - 0.4, its seat 0.81 m up)) */}
-        <ToiletLive who={who} at={[TOILET_X, 0, 0]} size={TOILET_K} />
+        <ToiletLive who={who} at={[E - 0.4, 0, 0]} />
         {/* (where a customer sits on it, and the way they face sat there (GuestBar3D: they walk in round the corner, sit, and get up again)) */}
-        <group name={`wc-seat-${who}`} position={[TOILET_SEAT, 0, 0]} userData={{ marker: true }} />
-        <group name={`wc-seatface-${who}`} position={[TOILET_SEAT - 0.5, 0, 0]} userData={{ marker: true }} />
+        <group name={`wc-seat-${who}`} position={[E - 0.5, 0, 0]} userData={{ marker: true }} />
+        <group name={`wc-seatface-${who}`} position={[E - 1.0, 0, 0]} userData={{ marker: true }} />
         </Movable>
         {/* (marks on the floor before it as it gets dirty) */}
         <WcMarks who={who} at={[0.03, 0.006, 0]} size={[0.3, 0.5]} />
@@ -1141,31 +1123,26 @@ function WcRoom({ w, h, who, wing }: { w: number; h: number; who: 'm' | 'f'
             was half behind it), its flush unit on the toilet's side of it; on the wall the camera sees (the men's room's turned the other
             way: on its left-hand wall, the cut-away one, it was seen from behind; the owner's)) */}
         <Movable id={`wc2-${who}-remote3`} label={`免治馬桶遙控器（${name}）`}>
-          {/* (item 1131: by the smaller toilet, in the sitter's reach, some 0.87 m up and 27 cm before the bowl's front (1.53 m up it was, over
-              the wainscot's rail, by the toilet's front then)) */}
-          <group position={[TOILET_X - 0.3, 0.45, who === 'f' ? W2 : -W2]} rotation-y={who === 'f' ? Math.PI : 0} scale={ROOM_K * REMOTE_K}><WcRemote who={who} flushAt={who === 'f' ? -0.15 : 0.15} /></group>
+          <group position={[E - 0.55, 1.06 * ROOM_K, who === 'f' ? W2 : -W2]} rotation-y={who === 'f' ? Math.PI : 0} scale={ROOM_K}><WcRemote who={who} flushAt={who === 'f' ? -0.15 : 0.15} /></group>
         </Movable>
         {/* (the Otohime in the women's only: the owner's) */}
         {who === 'f' && (
           <Movable id="wc2-f-oto" label="音姬（女廁）">
             {/* (item 1096: the size with the room, over the cistern still (it's on the floor and stays: at ROOM_K of 1.0 it was in its neck)) */}
-            {/* (item 1131: over the smaller cistern as it was over the old one, 0.12 over its top) */}
-            <group position={[E, 0.899 * TOILET_K + 0.12, W2 - 0.12]} rotation-y={-Math.PI / 2} scale={ROOM_K * OTO_K}><WcOtohime who={who} /></group>
+            <group position={[E, 0.85, W2 - 0.12]} rotation-y={-Math.PI / 2} scale={ROOM_K}><WcOtohime who={who} /></group>
           </Movable>
         )}
         <Movable id={`wc2-${who}-brush`} label={`馬桶刷（${name}）`}>
           {/* (in the corner by the cistern on the side the camera sees: the men's room's turned the other way, its brush was behind the
               toilet (the owner's: "the men's has none")) */}
-          {/* (item 1131: into the smaller bowl, as far down and round in it as it is of the one it was made for) */}
-          <WcBrush who={who} at={[E - 0.08, 0, who === 'f' ? -W2 + 0.08 : W2 - 0.08]} bowl={[TOILET_X - 0.03 * TOILET_K, 0.31 * TOILET_K, 0]} size={BRUSH_K} round={TOILET_K} />
+          <WcBrush who={who} at={[E - 0.08, 0, who === 'f' ? -W2 + 0.08 : W2 - 0.08]} bowl={[E - 0.43, 0.31, 0]} />
         </Movable>
         <Movable id={`wc2-${who}-paper`} label={`衛生紙架（${name}）`}>
           {/* the paper, on its walnut holder on the wall by the toilet (Restroom: thinning with use, a new roll at a click) */}
           {/* (just forward of the seat, clear of the lid as it lifts, on the wall the camera sees in each (the owner's, 2026-11-12: the
               women's on the same side as the men's; it was on the far wall in theirs, the room being turned the other way)) */}
           {/* (item 1096: the size with the room, a little over the seat still (the seat's on the floor and stays: ROOM_K of 0.62 is under it)) */}
-          {/* (item 1131: by the smaller toilet's front, some 0.58 m up, as a paper holder is (0.96 m it was)) */}
-          <group position={[TOILET_X - 0.18, 0.3, who === 'f' ? W2 : -W2]} rotation-y={who === 'f' ? Math.PI : 0} scale={ROOM_K}><WcPaper who={who} /></group>
+          <group position={[E - 0.62, 0.5, who === 'f' ? W2 : -W2]} rotation-y={who === 'f' ? Math.PI : 0} scale={ROOM_K}><WcPaper who={who} /></group>
         </Movable>
         {who === 'f' && (
           <Movable id="wc2-f-bin" label="生理用品垃圾桶（女廁）">
@@ -1176,8 +1153,7 @@ function WcRoom({ w, h, who, wing }: { w: number; h: number; who: 'm' | 'f'
           <Movable id="wc2-f-pads" label="衛生棉（女廁）">
             {/* (the sanitary pads, free to take, on their shelf on the wall across from the paper) */}
             {/* (along toward the cistern, clear of the remote (the owner's)) */}
-            {/* (item 1131: lower with the toilet, some 1.06 m up (1.41 it was), clear over the paper and the remote) */}
-            <group position={[E - 0.22, 0.55, W2]} rotation-y={Math.PI} scale={ROOM_K * PADS_K}><WcPads /></group>
+            <group position={[E - 0.22, 0.98 * ROOM_K, W2]} rotation-y={Math.PI} scale={ROOM_K}><WcPads /></group>
           </Movable>
         )}
         <Movable id={`wc2-${who}-lamp2`} label={`隔間紙燈（${name}）`}>

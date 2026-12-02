@@ -3,13 +3,13 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { warmLater } from '@/scene/render/Prewarm'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import { LONG_K, PLATE_DIMS, type PlateKind } from '@/game/service/plateSize'
+import { PLATE_DIMS, type PlateKind } from '@/game/service/plateSize'
 import { CARRY_FRONT, HOLD_AIR } from '@/scene/people/StaffFigure'
 import { wareGeometry } from '@/shops/grill/kitchen/ware'
 import { HAND_MS } from '@/shops/grill/rooms/Restroom'
 import { STACK_CAP } from '@/game/service/plates'
 import { type Wares } from '@/game/service/ware'
-import { TISSUE_REACH_MS, SINK_BIN, isCan, type DrinkId, platingOf, TOILET_K } from '@/shops/grill/bar'
+import { TISSUE_REACH_MS, SINK_BIN, isCan, type DrinkId, platingOf } from '@/shops/grill/bar'
 import { SEAT } from '@/scene/people/FolkFigure'
 import { PEOPLE_SCALE } from './staffPoses'
 import { BONES_GEO } from '@/shops/grill/kitchen/fishBones'
@@ -23,9 +23,8 @@ const WC_STAY = 6
 /** seconds from the stall's way in to sat on the toilet; and how far a customer sat on it is lifted off the floor (the bar's units) so their
  * bottom's on its seat: blender/wc.py's WcSeat's top, 0.422, the toilet drawn at the bar's own size, less where they sit in their own frame
  * (FolkFigure's SEAT, PEOPLE_SCALE to the bar's). Item 1085: 0.40 - 0.31 it was, the figure's units taken for the toilet's, their bottoms 5
- * to 9 cm over the seat (tests/e2e/_wcsit1085); the stools' seat lowered since (SEAT 0.31 to 0.178), the toilet not. Item 1131: the toilet
- * drawn TOILET_K (bar.ts) of its size, its seat with it at the stools' own height, so they sit on it as on one (the lift all but none) */
-export const WC_TO_SEAT = 1.0, WC_SEAT_TOP = 0.422 * TOILET_K, WC_SIT_LIFT = WC_SEAT_TOP - SEAT * PEOPLE_SCALE
+ * to 9 cm over the seat (tests/e2e/_wcsit1085); the stools' seat lowered since (SEAT 0.31 to 0.178), the toilet not */
+export const WC_TO_SEAT = 1.0, WC_SEAT_TOP = 0.422, WC_SIT_LIFT = WC_SEAT_TOP - SEAT * PEOPLE_SCALE
 /** how long each one's in the toilet: 4 to 6 seconds, their own (the owner's) */
 export const wcStayOf = (id: number) => WC_STAY - 2 + ((id * 7919) % 100) / 50
 /** and how long they wash their hands at the washstand after, the tap running (Restroom's HAND_MS) */
@@ -68,9 +67,7 @@ export type PlateRun = { key: number; seat: number; guest: number; phase: 'ready
   /** (done with) the bowls, the renge and the chopsticks left at its place (item 600), cleared with it to the sink; `bare`: no plate, only
    * those (a customer who'd had no plate, or whose plate was taken before they went) */
   ware?: Wares; bare?: boolean }
-/** the step a plate on or under a long one stands in a stack: a long plate's whole depth (item 1131: the long one drawn LONG_K the size,
- * its depth 0.0195 now, and kept to the round one's with its outline, 0.0207, so a round one on it isn't into it either) */
-export const STACK_GAP = Math.max(0.026 * LONG_K, 0.021)
+export const STACK_GAP = 0.026
 /** the step between two round plates nested in a stack (item 358, the owner's 「漂浮?」: at STACK_GAP each stood a plate's whole depth and
  * more over the one under it, a gap of air between every two, a stack of plates floating over one another): a real stack's, about a third
  * of a plate's depth (the round one 0.0198 deep, its outline 0.0207: clear of the one under's outline and its smear) */
@@ -104,10 +101,9 @@ export const FLY_PER = 0.3
 export const HOME_S = 0.8
 /** what's set out on the plating place goes once it's been all there this long (a moment for anything more for the seat to come off the fire) */
 export const READY_S = 1.2
-/** a plate's size on the cook table at the plating place, against its own: its own (item 1131: it was 0.85, the room there between the
- * tasting bowl and the bin, and grew back by as much the moment a server took it up; the same plate wherever it is, as the owner wanted of
- * the sink's (item 203); the long plate's smaller now, the room there's more) */
-export const ON_TABLE = 1
+/** a plate's size on the cook table at the plating place (a little smaller: the room there's between the tasting bowl and the bin), and how many of its stack are drawn at most (a few over what the kitchen
+ * keeps there: those put back from a slot whose customer left) */
+export const ON_TABLE = 0.85
 /** the plater's rice bowl (a wooden rice-washing bowl, open), and the rice in it */
 /** the plater's hand props for the fire and the soup: binchotan sticks, a wooden dipper (made once) */
 export const X_AXIS = new THREE.Vector3(1, 0, 0)
@@ -286,9 +282,8 @@ export const PLATE_GEO = wareGeometry(([[0, 0], [0.32, 0], [0.4, 0.012], [0.47, 
 export const SMEAR_GEO = new THREE.CircleGeometry(0.058, 18)
 /** how high a plate's floor is in its own units (where what's left on it lies): the long one's and the round one's (item 251's) */
 export const FLOOR_LONG = 0.008, FLOOR_ROUND = 0.009
-/** each kind of plate's size against the shop's round plate as it's drawn (PLATE_GEO, 2 x PLATE_R across its rim): the long one against its
- * own model's (longplate.glb, made 0.3 by 0.115), LONG_K of it (item 1131), wherever it is: served, in the sink, the basket, in hand */
-export const KIND_SCALE: Record<PlateKind, number> = { round: PLATE_DIMS.round.w / (2 * PLATE_R), mame: PLATE_DIMS.mame.w / (2 * PLATE_R), long: LONG_K }
+/** each kind of plate's size against the shop's round plate as it's drawn (PLATE_GEO, 2 x PLATE_R across its rim): the long one's own */
+export const KIND_SCALE: Record<PlateKind, number> = { round: PLATE_DIMS.round.w / (2 * PLATE_R), mame: PLATE_DIMS.mame.w / (2 * PLATE_R), long: 1 }
 /** a place's dishes from the stove and the fryer (items 461, 469; their plates 0.138 across, Stove's DISH_SCALE): the first this far either
  * side of the place's middle (the long plate's end at 0.15, 2 cm clear), each next pair this much further out, all this far in front of the
  * counter's line (the plate's back at 0.04, the chopsticks' front row at -0.135 and only 0.11 to either side; the drink, the soup and the soy

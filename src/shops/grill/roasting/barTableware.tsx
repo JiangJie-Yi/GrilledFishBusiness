@@ -9,7 +9,7 @@ import { homeCopy, StaticBatch, type BatchParts } from '@/scene/render/StaticBat
 import { inkModel } from '@/scene/render/inkHull'
 import { signTexture } from '@/scene/props/signFont'
 import { paintShikigami, SHIKI_SIZE } from '@/shops/grill/decor/shikigami'
-import { DRAWER_HELD, setTissues, tissuesAt, WARE_K } from '@/shops/grill/bar'
+import { DRAWER_HELD, setTissues, tissuesAt } from '@/shops/grill/bar'
 import { BOX_SHEETS } from '@/game/stock/tissues'
 import { getEdit, positionOf, useEditSel, type V3 } from '@/shops/grill/edit'
 import { setTip } from '@/scene/interact/hoverTip'
@@ -30,11 +30,7 @@ import { TRAY_WOOD, BAR_DEPTH, barBrassOf } from './common'
  * print the right way up for the one sitting there (its top toward the cook). One geometry and one material for every place, painted again
  * once the brush hand's letters are in
  */
-// (item 1131: under the plate and the chopsticks, as a big real one is under a place's setting: 0.32 by 0.23, 0.61 by 0.44 m against the
-// people (it was 3.2 times a real one, 1.15 by 0.65 m); against the people, the long plate inside it with 7 and 12 cm to spare at its ends,
-// the chopsticks 3 cm before its far edge, the soy dish beside it on the wood (0.4 m along from the place's middle, the stools' spacing the
-// owner's, item 1085); from 2 cm before the plate's near edge to 4 cm short of the step up to the lip)
-const SHIKI_W = 0.32, SHIKI_D = 0.23, SHIKI_Z = 0.1
+const SHIKI_W = 0.6, SHIKI_D = 0.34, SHIKI_Z = 0.063
 const SHIKI_GEO = new THREE.PlaneGeometry(SHIKI_W, SHIKI_D).rotateX(-Math.PI / 2).rotateY(Math.PI)
 const SHIKI_TEX = signTexture(SHIKI_SIZE[0], SHIKI_SIZE[1], (g) => paintShikigami(g))
 if (SHIKI_TEX) SHIKI_TEX.anisotropy = 8
@@ -112,18 +108,18 @@ export const BarTableware = memo(function BarTableware() {
                       {/* (itself, 136 triangles, its glaze shining (item 281): as a flat sheet (item 144) it was a blue line along the bar) */}
                       {/* (its model's own shapes, the same for every place (item 492: batched one by one, each place made its own copy of each, sixteen
                           on the card for two)) */}
-                      <group position={[SETTING.restX, 0, 0]} rotation-y={Math.PI / 2} scale={WARE_K}><BarPiece name="BarHashioki" /></group>
+                      <group position={[SETTING.restX, 0, 0]} rotation-y={Math.PI / 2}><BarPiece name="BarHashioki" /></group>
                     </group>
                   </Movable>
                   {/* (the pair of chopsticks: a piece of its own, moved apart from the rest; BarChopsticks, instanced, lays them where this stands, and
                       picks them up for its customer; the box here is only their reach, to be pointed at and chosen: marked the piece's stand-in
                       (`proxy`), or the edit mode's picking passed it by as unseen and a click on the sticks chose the seat they're drawn with (the
-                      owner, 2026-11-15, said four times)); fitted to the two sticks as drawn (measured: 22.2 cm long in the bar's frame, 2.4 cm
-                      across the pair, their sheets 2.7 to 11 mm over the top as they rise onto the rest; item 1131: 0.6 of that now), so its
-                      AABB and OBB are theirs (it stood 2.6 cm tall and 4 cm across, and a low camera's ray to the bar top past their end met it first) */}
+                      owner, 2026-11-15, said four times)); fitted to the two sticks as drawn (measured: 22.2 cm long, 2.4 cm across the pair,
+                      their sheets 2.7 to 11 mm over the top as they rise onto the rest), so its AABB and OBB are theirs (it stood 2.6 cm tall and
+                      4 cm across, and a low camera's ray to the bar top past their end met it first) */}
                   <Movable id={`chopstickpair${seat}`} label={`筷子（座位 ${no}）`}>
                     <group ref={keep(k++)} name={`chop-pair-${seat}`} position={[x, BAR_TOP, PLACE.chop]} {...nameOver('筷子', '黑漆塗箸，客人開動時拿起來')}>
-                      <mesh visible={false} userData={{ proxy: true }} position={[0, 0.007, 0]}><boxGeometry args={[SETTING.chopL + 0.003, 0.011, 0.024 * CHOP_K]} /></mesh>
+                      <mesh visible={false} userData={{ proxy: true }} position={[0, 0.007, 0]}><boxGeometry args={[SETTING.chopL + 0.003, 0.011, 0.024]} /></mesh>
                     </group>
                   </Movable>
                   <Movable id={`soydish${seat}`} label={`醬油碟（座位 ${no}）`}>
@@ -135,7 +131,7 @@ export const BarTableware = memo(function BarTableware() {
                       {/* (itself, its little well and rim in the round (item 344, the owner's: 「醬油碟是平的?」): one flat sheet with its picture from
                           above it was (item 144), and the soy poured into it lay on nothing) */}
                       {/* (its shape the model's own, shared by every place (item 492), not batched into a copy of its own) */}
-                      <group scale={WARE_K}><BarPiece name="BarSoyDish" design={n} /></group>
+                      <BarPiece name="BarSoyDish" design={n} />
                     </group>
                   </Movable>
                 </group>
@@ -369,8 +365,7 @@ export const BarChopsticks = memo(function BarChopsticks() {
     const m0 = mesh as THREE.Mesh
     // (its shape in the piece's own frame, its root at the origin, as BarPiece lays it)
     src.updateMatrixWorld(true)
-    // (item 1131: CHOP_K of the model's length and thickness, as long as the pair in a customer's hand)
-    const geo = m0.geometry.clone().applyMatrix4(new THREE.Matrix4().copy(src.matrixWorld).invert().multiply(m0.matrixWorld)).scale(CHOP_K, CHOP_K, CHOP_K)
+    const geo = m0.geometry.clone().applyMatrix4(new THREE.Matrix4().copy(src.matrixWorld).invert().multiply(m0.matrixWorld))
     const was = m0.material as THREE.MeshStandardMaterial
     // (black lacquer with the studio's gleam along it: a stick shows its round by its light (item 281))
     const mat = new THREE.MeshStandardMaterial({ color: was.color.clone(), map: was.map, roughness: 0.28, metalness: 0, envMapIntensity: 0.9 })
@@ -384,7 +379,7 @@ export const BarChopsticks = memo(function BarChopsticks() {
     // there, and moved with their own piece once it's drawn (BarTableware's chop-pair-<place>, moved in edit mode as it may be))
     const places: THREE.Matrix4[][] = []
     const e = new THREE.Euler(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1)
-    const onSet = [-1, 1].map((sd) => new THREE.Matrix4().compose(new THREE.Vector3(-SETTING.chopL / 2, 0.0015 * CHOP_K, sd * 0.0075 * CHOP_K),
+    const onSet = [-1, 1].map((sd) => new THREE.Matrix4().compose(new THREE.Vector3(-SETTING.chopL / 2, 0.0015, sd * 0.0075),
       new THREE.Quaternion().setFromEuler(new THREE.Euler(0, sd * 0.012, SETTING.chopTilt)), one))
     for (const c of GRILL_COUNTERS) {
       const bar = new THREE.Matrix4().compose(c.at, q.setFromEuler(e.set(0, Math.atan2(-c.along.z, c.along.x), 0)), one)
@@ -456,11 +451,7 @@ export const BarChopsticks = memo(function BarChopsticks() {
 /** where a place's chopsticks lie (across it, nearest the customer), how long they are, how far along their rest stands under their tips, and the
  * slope they lie at from the table up onto it */
 // (the rest lies across the chopsticks now (the owner's): they cross its drawn-in waist, lower than its ends, so they slope less)
-// (item 1131: the bar's frame is drawn twice as big as the world (the people's measure), and the sticks had been made 22 cm in it, 42 cm against
-// the people (1.9 of true; the pair in a customer's hand 1.36, the rest and the soy dish 1.0): now CHOP_K of that, 25 cm, the same as in the hand
-// (FolkFigure's CHOP_LEN), the rest and the dish WARE_K; the rest a little in from the tips (1.6 cm in this frame), its waist WARE_K higher)
-const CHOP_K = 0.6
-const SETTING = { chopL: 0.22 * CHOP_K, restX: 0.22 * CHOP_K / 2 - 0.016, chopTilt: Math.atan2(0.0075 * WARE_K, 0.22 * CHOP_K - 0.016) }
+const SETTING = { chopL: 0.22, restX: 0.088, chopTilt: Math.atan2(0.0075, 0.198) }
 /** how long a pulled tissue takes to come out and drift off, fading; how long it is (BarTissuePull hangs this far from its top edge); and how
  * high the box's slot stands over the box's foot */
 const TISSUE_FLY = 1.8

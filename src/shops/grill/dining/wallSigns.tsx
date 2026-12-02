@@ -148,7 +148,7 @@ const alongOf = (p: WallPiece) => (p.wall ? p.back / ROOM_K : p.back)
 /** where a board standing on the ledge goes (item 409): its foot's front against the ledge's lip, its top's back 1.5 mm off the wall, so it
  * leans back the room between over its height; its back's middle then, and how far it leans */
 function leanOn(p: WallPiece) {
-  const h = (p.rect[3] / 1000) * (p.k ?? 1), { up, deep, lip } = WALL_LEDGE
+  const h = p.rect[3] / 1000, { up, deep, lip } = WALL_LEDGE
   const th = Math.asin(Math.min(0.5, (deep - lip - 0.002 - p.t) / h)), s = Math.sin(th), c = Math.cos(th)
   return { x: -0.0015 - (h / 2) * s, y: up + 0.0005 + (h / 2) * c, th }
 }
@@ -185,8 +185,6 @@ function WallPieceView({ p, end }: { p: WallPiece; end: number }) {
       t.rotation.x = 4 * DEG2
       g.add(t)
     }
-    // (item 1131: its own size against its picture's, about its middle)
-    g.scale.setScalar(p.k ?? 1)
     return g
   }, [p])
   useEffect(() => () => obj.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !PIN_GEOS.includes(m.geometry)) m.geometry.dispose() }), [obj])
@@ -225,8 +223,6 @@ function CorkNoteView({ n, k, end }: { n: (typeof CORK_NOTES)[number]; k: number
       pin.position.set(-0.0004, dy, dz)
       g.add(pin)
     }
-    // (item 1131: a note drawn smaller than its picture (the sticky notes), its pins with it)
-    g.scale.setScalar((n as { size?: number }).size ?? 1)
     return g
   }, [n, k])
   useEffect(() => () => obj.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !PIN_GEOS.includes(m.geometry)) m.geometry.dispose() }), [obj])

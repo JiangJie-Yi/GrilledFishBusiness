@@ -14,7 +14,7 @@ import { FridgeStock } from '@/shops/grill/dining/fridgeStock'
 import { StoolModel } from '@/shops/grill/decor/BarFurnish'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { dishLines } from '@/game/money/till'
-import { WARE_K, SEAT_PULL, STOOL_TUCK, SHOE_CELLS, BENCH_SEATS, billOf, GUEST_BILLS, DRINKS, fridgesOf, type DrinkId, seatsOf } from '@/shops/grill/bar'
+import { SEAT_PULL, STOOL_TUCK, SHOE_CELLS, BENCH_SEATS, billOf, GUEST_BILLS, DRINKS, fridgesOf, type DrinkId, seatsOf } from '@/shops/grill/bar'
 import { tick } from '@/scene/kit/speed'
 import { PEOPLE_SCALE } from './staffPoses'
 import { RAIN_NOW } from './shopFront'
@@ -394,9 +394,8 @@ export const SeatBits = memo(function SeatBits({ shoes, soys, soups = NO_SOUPS }
     if (!a || !b) return
     const n = Math.min(BITS_MAX, soys.length)
     for (let i = 0; i < n; i++) {
-      // (item 1131: the soy and its daikon WARE_K as big, as the dish is)
-      a.setMatrixAt(i, BIT_M.compose(soys[i], BIT_Q.setFromAxisAngle(BIT_X, -Math.PI / 2), BIT_S.set(WARE_K, WARE_K, WARE_K)))
-      b.setMatrixAt(i, BIT_M.compose(BIT_P.copy(soys[i]).add(BIT_S.set(0.008 * WARE_K, 0.004 * WARE_K, 0.004 * WARE_K)), BIT_ID, BIT_S.set(WARE_K, 0.5 * WARE_K, WARE_K)))
+      a.setMatrixAt(i, BIT_M.compose(soys[i], BIT_Q.setFromAxisAngle(BIT_X, -Math.PI / 2), BIT_S.set(1, 1, 1)))
+      b.setMatrixAt(i, BIT_M.compose(BIT_P.copy(soys[i]).add(BIT_S.set(0.008, 0.004, 0.004)), BIT_ID, BIT_S.set(1, 0.5, 1)))
     }
     a.count = n; b.count = n
     a.instanceMatrix.needsUpdate = true; b.instanceMatrix.needsUpdate = true
