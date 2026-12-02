@@ -10,6 +10,10 @@ const waiting = new Set<THREE.MeshStandardMaterial>()
 /** every material given the studio, with how strongly it reflects it at full light; and how much of the light there is now (setStudioLight) */
 const given = new Map<THREE.MeshStandardMaterial, number>()
 let level = 1
+/** (item 1165) materials whose own warm glow follows the room's light too, with their glow at full light: never quite out (40% of it in the
+ * dark), the gold still gold where the room's dim */
+const glows = new Map<THREE.MeshStandardMaterial, number>()
+const glowAt = (k: number) => 0.4 + 0.6 * k
 
 /** give these materials the studio to reflect (now, or as soon as a renderer's there to make it) */
 export function reflectStudio(...mats: THREE.MeshStandardMaterial[]) {
@@ -20,10 +24,19 @@ export function reflectStudio(...mats: THREE.MeshStandardMaterial[]) {
   }
 }
 
+/** (item 1165) these materials' own glow (their emissive) turned with the room's light as the reflection is: given at its full light's */
+export function glowWithStudio(...mats: THREE.MeshStandardMaterial[]) {
+  for (const m of mats) {
+    if (!glows.has(m)) glows.set(m, m.emissiveIntensity)
+    m.emissiveIntensity = glows.get(m)! * glowAt(level)
+  }
+}
+
 /** how much of the studio's light the metal reflects (1 all of it): the room's light, so the gold and brass don't shine in the dark */
 export function setStudioLight(k: number) {
   level = k
   for (const [m, base] of given) m.envMapIntensity = base * k
+  for (const [m, base] of glows) m.emissiveIntensity = base * glowAt(k)
 }
 
 /** make the studio, once, with this renderer (call it from any component that shows polished metal) */

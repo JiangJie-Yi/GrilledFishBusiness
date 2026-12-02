@@ -12,7 +12,7 @@ import { inkModel } from '@/scene/render/inkHull'
 import { normalFromHeight } from '@/scene/render/normalFromHeight'
 import { plainColours, mergeByMaterial } from '@/scene/render/StaticBatch'
 import { brushText, signTexture } from '@/scene/props/signFont'
-import { reflectStudio } from '@/scene/render/studio'
+import { glowWithStudio, reflectStudio } from '@/scene/render/studio'
 import { nameOver } from '@/shops/grill/bar'
 
 const URL = import.meta.env.BASE_URL + 'models/koban.glb'
@@ -205,12 +205,17 @@ export function Koban() {
       bump.anisotropy = 4
     }
     // (brighter (the owner's): the studio's reflection 1.6 times as strong, a smoother polish, and its own picture glowing a little warm, so
-    // it's gold even where the room's dim)
-    const gold = new THREE.MeshStandardMaterial({ color: '#ffffff', map: pic, normalMap: bump, metalness: 1, roughness: 0.24, envMapIntensity: 1.6,
-      emissive: '#6a4a14', emissiveMap: pic, emissiveIntensity: 0.45 })
-    const line = new THREE.MeshStandardMaterial({ color: '#d9a944', metalness: 1, roughness: 0.35 })
+    // it's gold even where the room's dim. Item 1165, the owner's 「金幣白天黑黑的」: on his Mac the studio's reflection comes out black (his
+    // shot's coin #2c1001; ours with the reflection taken away #2a0d00, the same): all metal, nothing but the reflection gave it its colour,
+    // and the little glow left it dark brown. Half metal now: the room's own light on its gold as well, a warmer glow turned with the room's
+    // light (glowWithStudio), and the studio's gleam over that wherever it's there, 0.7 of it (at 1.6 over the rest it went pale, near
+    // cream): from his look onto it, by day, #290d01 to #b47b25 with no reflection, #dbc58b to #e1c57e with it)
+    const gold = new THREE.MeshStandardMaterial({ color: '#ffffff', map: pic, normalMap: bump, metalness: 0.5, roughness: 0.32, envMapIntensity: 0.7,
+      emissive: '#8a6420', emissiveMap: pic, emissiveIntensity: 0.9 })
+    const line = new THREE.MeshStandardMaterial({ color: '#d9a944', metalness: 0.5, roughness: 0.35, emissive: '#5a3c10', emissiveIntensity: 0.6 })
     const lacquer = new THREE.MeshToonMaterial({ color: '#1c130f' })
     reflectStudio(gold, line)
+    glowWithStudio(gold, line)
     r.traverse((o) => {
       const m = o as THREE.Mesh
       if (!m.isMesh) return
