@@ -1989,6 +1989,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
    * plater's leaned in out of the way of one squeezing past behind them, eased */
   const squeezed = useRef(new Map<number, { o: THREE.Object3D; at: number }>())
   const platerTuck = useRef(0)
+  /** (item 1133, its tenth batch) where each server's bowls being taken up off the counter were drawn (the bar's frame: the rice's, else the
+   * soup's), and on which of the frames (headTick's): their right hand to it */
+  const bowlHand = useRef(new Map<number, THREE.Vector3>())
+  const bowlHandTick = useRef(new Map<number, number>())
   /** (item 1133, its ninth batch) server `wi` squeezing past behind the cook `o` at their work, no room to step aside: the cook leans in out of
    * their way (SQUEEZE_BY), and once a pass the server says so (crewBehind) */
   const squeezePast = (wi: number, o: THREE.Object3D | undefined) => {
@@ -7103,11 +7107,29 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (item 1133: taking their plate up off the plating place, the right hand alone on it, leaning in to it as it's reached and up again
       // as it's lifted: the further along the plating place it lies, the further over (the far slots' plates lie beyond the near ones', and
       // there's no standing nearer them: the hand out 0.87 and the body upright, it was a hand off on its own))
+      // (item 1133, its tenth batch: and their bowls taken up off the counter the same way, the right hand out to them as they come up to it (the
+      // way's last BOWL_AHEAD) and on the nearer one's rim as it's lifted (they glided up onto the tray on their own))
+      let bowlLean = -1
+      const fr = frame.current
+      if (!pickHand && STAFF_PICK.on && fr && wi < PICK_HANDS.length) {
+        const lifting = w.phase === 'bowlUp' || w.phase === 'bowlWith'
+        const left = w.phase === 'toBowlPass' || w.phase === 'toBowlWith' ? w.len - rampedAlong(w.t, w.len) : Infinity
+        const at = bowlHand.current.get(wi)
+        if ((lifting || left < BOWL_AHEAD) && at && (bowlHandTick.current.get(wi) ?? -9) >= headTick.current - 1) {
+          let up = 1
+          for (const b of passQ.current) if (b.server === wi && b.row >= 0 && b.up < up) up = b.up
+          PICK_TOWARD.copy(w.pos).sub(at).setY(0)
+          if (PICK_TOWARD.lengthSq() < 1e-8) PICK_TOWARD.set(0, 0, 1); else PICK_TOWARD.normalize()
+          fr.localToWorld(PICK_HANDS[wi].copy(at).addScaledVector(PICK_TOWARD, BOWL_RIM).setY(at.y + BOWL_GRIP_UP))
+          pickHand = true
+          bowlLean = BOWL_LEAN * (lifting ? 1 - up * up * (3 - 2 * up) : Math.min(1, Math.max(0, 1 - left / BOWL_AHEAD)))
+        }
+      }
       if (o) {
         o.userData.reachR = pickHand ? PICK_HANDS[wi] : undefined
         const pt = w.pick ?? 0, far = w.pickFrom ? Math.hypot(w.pickFrom.x - w.pos.x, w.pickFrom.z - w.pos.z) : 0
         const most = PICK_LEAN + PICK_LEAN_FAR * Math.min(1, Math.max(0, (far - PICK_NEAR) / PICK_FAR))
-        o.userData.lean = pickHand ? most * (pt < PICK_REACH ? Math.sin((Math.PI / 2) * (pt / PICK_REACH)) : 1 - pe) : undefined
+        o.userData.lean = !pickHand ? undefined : bowlLean >= 0 ? bowlLean : most * (pt < PICK_REACH ? Math.sin((Math.PI / 2) * (pt / PICK_REACH)) : 1 - pe)
       }
       if (sakeJob.current?.server === wi) { SAKE_TRAY.copy(trayAt()); SAKE_TRAY_YAW.v = w.look ?? w.yaw }
       {
@@ -7472,6 +7494,17 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             const seatYaw = dishYawOf(b.seat)
             const yaw = !tray ? seatYaw : b.down > 0 ? turnBy(tray.yaw, seatYaw, ez(b.down)) : b.row >= 0 && b.up < 1 ? turnBy(seatYaw, tray.yaw, ez(b.up)) : tray.yaw
             movingDishes.current.push({ key: `pass:dish:${b.guest}:${b.dish}`, id: b.dish, at, yaw })
+          }
+        }
+        // (item 1133, its tenth batch: what a server's taking up off the counter (or coming up to) as it's drawn, the rice's bowl, else the soup's,
+        // else the dish's, for their right hand next frame)
+        if (b.server !== undefined && b.row >= 0 && b.up < 1) {
+          const last = b.rice ? mv.rice[mv.rice.length - 1]?.at : b.soup ? mv.soup[mv.soup.length - 1]?.at : b.dish ? movingDishes.current[movingDishes.current.length - 1]?.at : undefined
+          if (last) {
+            let h = bowlHand.current.get(b.server)
+            if (!h) { h = new THREE.Vector3(); bowlHand.current.set(b.server, h) }
+            h.copy(last)
+            bowlHandTick.current.set(b.server, headTick.current)
           }
         }
       }
@@ -8494,6 +8527,10 @@ const PICK_REACH = 0.3, PICK_LIFT = 0.35, PICK_ARC = 0.05, PICK_LEAN = 0.1
 /** (item 1133) the further along the plating place a plate lies (from where they stand, PICK_NEAR the nearest slot's, PICK_FAR more the
  * furthest's), up to PICK_LEAN_FAR more lean: reaching over the near slots for it */
 const PICK_NEAR = 0.4, PICK_FAR = 0.55, PICK_LEAN_FAR = 0.25
+/** (item 1133, its tenth batch) bowls taken up off the counter: the right hand out to them over the way's last BOWL_AHEAD (at a server's
+ * pace, about the 0.3 s StaffFigure's reach takes), to the nearer bowl's rim (BOWL_RIM their side of its middle, BOWL_GRIP_UP over its
+ * foot), leaning in BOWL_LEAN at the most */
+const BOWL_AHEAD = 0.5, BOWL_RIM = 0.035, BOWL_GRIP_UP = 0.03, BOWL_LEAN = 0.08
 const PICK_AT = new THREE.Vector3(), PICK_TOWARD = new THREE.Vector3(), PICK_HANDS = [0, 1, 2, 3].map(() => new THREE.Vector3())
 const STAFF_PICK = { on: true }
 /** (item 1133, its ninth batch) a server going by a cook stood at their work with SQUEEZE_SHORT less room than stepping aside wants, within
@@ -8515,7 +8552,7 @@ const staffIdOf = (o: THREE.Object3D) => {
 const CARRY_D = new THREE.Vector3()
 const CARRY_SYNC = { on: true }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __carrySync: CARRY_SYNC })
-if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __staffPick: STAFF_PICK })
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __staffPick: STAFF_PICK, __pickHands: PICK_HANDS })
 const BACK_DIR = new THREE.Vector3()
 const STAFF_PASS = { on: true }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __staffPass: STAFF_PASS })
