@@ -1,6 +1,6 @@
 import { feature, scenario } from './bdd'
 import { expect } from 'vitest'
-import { DOOR_DRAWN, DOOR_HOLD_S, DOOR_OPEN_S, DOOR_PULL_S, DOOR_SEEN_S, DOOR_SHUT_S, doorClicked, doorKOpening, doorPullBeat, doorShown, doorShut, doorStep, doorWantOpen, doorWanted, type DoorState, type DoorWalker } from '@/game/world/slideDoor'
+import { DOOR_DRAWN, DOOR_HOLD_S, DOOR_OPEN_S, DOOR_PULL_S, DOOR_SEEN_S, DOOR_SHOVE_S, DOOR_SHOVED, DOOR_SHUT_S, doorClicked, doorKOpening, doorPullBeat, doorShoveBeat, doorShown, doorShut, doorStep, doorWantOpen, doorWanted, type DoorState, type DoorWalker } from '@/game/world/slideDoor'
 
 // (item 410, the owner's 「玄關試著做和式拉門」「客人進來的時候會先開拉門再脫鞋」; item 415's 「拉門我要兩節，和式得那種，且我也可以互動」)
 feature('玄關的拉門', () => {
@@ -119,3 +119,33 @@ feature('客人自己伸手拉開玄關拉門', () => {
     })
   })
 })
+
+// (item 1147: the stock keeper with a case in both hands slides the fridge's back door with his back; it had slid by itself)
+feature('倉儲兩手抱箱時，用背頂著飲料櫃的背門滑開、關上', () => {
+  const beats = () => Array.from({ length: Math.round(DOOR_SHOVE_S * 100) + 1 }, (_, i) => doorShoveBeat(i / 100))
+  scenario('先轉身、倒退到背貼著門，門才開始動', ({ then }) => {
+    then('門開始動的那一刻，他已經整個轉過身、背也貼上門面', () => {
+      const bs = beats(), first = bs.findIndex((b) => b.drawn > 0)
+      expect(first).toBeGreaterThan(0)
+      expect(bs[first].side).toBeCloseTo(1, 5)
+      expect(bs[first].inward).toBeCloseTo(1, 5)
+    })
+  })
+  scenario('他推的那一段，人跟門一起走，同樣的距離', ({ then }) => {
+    then(`推的時候，他走的（門全程的 ${DOOR_SHOVED * 100}% 之內）等於門滑的`, () => {
+      for (const b of beats()) if (b.side >= 0.999 && b.inward >= 0.999 && b.drawn > 0 && b.drawn < DOOR_SHOVED) expect(b.along * DOOR_SHOVED).toBeCloseTo(b.drawn, 6)
+    })
+  })
+  scenario('門一路只往同一個方向、不會一下子跳一大段，最後到底', ({ then, and }) => {
+    const d = beats().map((b) => b.drawn)
+    then('從不往回', () => { for (let i = 1; i < d.length; i++) expect(d[i]).toBeGreaterThanOrEqual(d[i - 1] - 1e-9) })
+    and('每 0.01 秒最多動 3%', () => { for (let i = 1; i < d.length; i++) expect(d[i] - d[i - 1]).toBeLessThan(0.03) })
+    and('節拍結束時到底', () => expect(d[d.length - 1]).toBeCloseTo(1, 5))
+  })
+  scenario('放開後往前一步、轉回來，回到原本站的地方（關門時走回原位）', ({ then, and }) => {
+    const end = doorShoveBeat(DOOR_SHOVE_S)
+    then('轉回來、離開門面', () => { expect(end.side).toBe(0); expect(end.inward).toBe(0) })
+    and('開門時回到原位，關門時走完全程', () => { expect(end.along).toBe(0); expect(end.on).toBeCloseTo(1, 6) })
+  })
+})
+

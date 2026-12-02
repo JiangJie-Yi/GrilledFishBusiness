@@ -14,7 +14,7 @@ import { DRINK_MAX, DRINK_MIN, driftDrinkTemp, servedWarm } from '@/game/stock/f
 import { ColdMist } from '@/scene/effects/ColdMist'
 import { useGLTF } from '@react-three/drei'
 import { SIGN_FONT } from '@/scene/props/signFont'
-import { DRINK_FRIDGE_TEMP, pressDrinkTemp, DRINKS, FRIDGE_MODEL, FRIDGE_AT, FRIDGE_STATE, FRIDGE_UNITS, tipOver, handOver } from '@/shops/grill/bar'
+import { DRINK_FRIDGE_TEMP, pressDrinkTemp, DRINKS, FRIDGE_MODEL, FRIDGE_AT, FRIDGE_STATE, FRIDGE_REARS, FRIDGE_UNITS, tipOver, handOver } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
 import { setTip } from '@/scene/interact/hoverTip'
 import { ON_LANG } from './ambient'
@@ -657,7 +657,7 @@ export const FridgeDoor = memo(FridgeDoorImpl)
 /** how far a fridge's back's outer door slides across, over the inner (item 554): its left edge past the inner's, the left half open, its
  * right end 2 mm short of the steel trim's outer edge */
 const REAR_SLIDE = 0.33
-const FRIDGE_DOOR_AT = new THREE.Vector3()
+const FRIDGE_DOOR_AT = new THREE.Vector3(), REAR_W = new THREE.Vector3()
 /**
  * (item 615) a drink fridge's thermostat display, in the header's strip over its doors at the right (blender/drinkfridge.py: the doors'
  * opening to its header (H - 0.27), the sign from 3.5 cm over that): the inside's temperature in green on dark glass, red once it's too warm
@@ -721,7 +721,9 @@ function FridgeDoorImpl({ n = 0 }: { n?: number }) {
     const r = rear.current, wantR = FRIDGE_STATE[n].stocker || FRIDGE_STATE[n].rearOpen ? 1 : 0
     if (wantR && !r.sounded) { r.sounded = true; coolerDoorSound(true, near() * 0.6) }
     else if (!wantR && r.sounded && r.k < 0.04) { r.sounded = false; coolerDoorSound(false, near() * 0.6) }
-    r.k += Math.sign(wantR - r.k) * Math.min(Math.abs(wantR - r.k), Math.min(dt, 0.1) * 2.2)
+    // (item 1147: the stock keeper's back on it, a case in his hands: where he has it, not its own run)
+    const by = FRIDGE_STATE[n].rearBy
+    r.k = by !== null ? Math.min(1, Math.max(0, by)) : r.k + Math.sign(wantR - r.k) * Math.min(Math.abs(wantR - r.k), Math.min(dt, 0.1) * 2.2)
     FRIDGE_STATE[n].rear = r.k
     // (item 615) the inside drifting: toward the room's air while a door's open (its front, its back's, a hand in it), back to its setting
     // shut; the display showing it (or the setting, a moment after a press)
@@ -738,8 +740,11 @@ function FridgeDoorImpl({ n = 0 }: { n?: number }) {
     {
       const q = r.k, h = rears[0], rest = h.userData.rest as THREE.Vector3 | undefined
       // (opening: eased out to its stop by four fifths of the way, then a rebound of a centimetre off it; shutting: eased in and out)
-      const e = !wantR ? q * q * (3 - 2 * q) : q < 0.8 ? 1 - (1 - q / 0.8) ** 2 : 1 - 0.035 * Math.sin(((q - 0.8) / 0.2) * Math.PI)
+      const e = by !== null ? q : !wantR ? q * q * (3 - 2 * q) : q < 0.8 ? 1 - (1 - q / 0.8) ** 2 : 1 - 0.035 * Math.sin(((q - 0.8) / 0.2) * Math.PI)
       if (rest) h.position.x = rest.x + e * REAR_SLIDE
+      // (item 1147: its way across in the world, for the stock keeper's shuffle along with it; its leaf, for him to set where his back has it)
+      if (h.parent && !FRIDGE_STATE[n].rearRun) FRIDGE_STATE[n].rearRun = h.parent.getWorldScale(REAR_W).x * REAR_SLIDE
+      if (rest && FRIDGE_REARS[n]?.leaf !== h) FRIDGE_REARS[n] = { leaf: h, restX: rest.x, slide: REAR_SLIDE }
     }
     rearHome.home(r.k === 0)
   })

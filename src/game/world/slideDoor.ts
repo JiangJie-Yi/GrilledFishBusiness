@@ -77,6 +77,27 @@ export function doorPullBeat(t: number): { hand: number; drawn: number } {
   const r = Math.min(PULL_ROLL_S, t - PULL_LET_S)
   return { hand, drawn: Math.min(1, DOOR_DRAWN + PULL_V * r - ((PULL_V * PULL_V) / (4 * (1 - DOOR_DRAWN))) * r * r) }
 }
+/** (item 1147: the stock keeper, a case in both hands, the fridge's back door slid with his back, as a sliding door is with full hands:
+ * it had slid open by itself) his beat at it over DOOR_SHOVE_S: turned round, his back to it, backed up to its face, shuffled along it with
+ * it, quicker as it goes, to DOOR_SHOVED of its way, let go, a step forward off it and turned back round, back to where he stood, the door
+ * rolling on from the speed he let go of it at, slowing to its stop. `side` how far he's turned round (0 to 1), `inward` how far he's
+ * backed up to its face (0 to 1), `along` how far he's shuffled along with it (0 to 1 of DOOR_SHOVED of its way: back to 0 once he's let
+ * go), `on` how far along its way he is shutting it (0 to 1: with it to DOOR_SHOVED, then on to where he stands), `drawn` how far it's slid */
+export const DOOR_SHOVE_S = 1.85, DOOR_SHOVED = 0.4
+/** the beat's times (s): turned round; backed up to it; let go; off it and round again */
+const SH_TURN_S = 0.4, SH_IN_S = 0.55, SH_LET_S = 1.05, SH_OUT_S = 1.5
+/** its speed as he lets go of it (its way a second), and how long it rolls on after */
+const SH_V = (2 * DOOR_SHOVED) / (SH_LET_S - SH_IN_S), SH_ROLL_S = (2 * (1 - DOOR_SHOVED)) / SH_V
+export function doorShoveBeat(t: number): { side: number; inward: number; along: number; on: number; drawn: number } {
+  const off = (u: number) => ease01((u - SH_LET_S) / (SH_OUT_S - SH_LET_S))
+  const side = t <= 0 ? 0 : t < SH_TURN_S ? ease01(t / SH_TURN_S) : t < SH_LET_S ? 1 : 1 - off(t)
+  const inward = t <= SH_TURN_S / 2 ? 0 : t < SH_IN_S ? ease01((t - SH_TURN_S / 2) / (SH_IN_S - SH_TURN_S / 2)) : t < SH_LET_S ? 1 : 1 - off(t)
+  if (t <= SH_IN_S) return { side, inward, along: 0, on: 0, drawn: 0 }
+  if (t < SH_LET_S) { const x = (t - SH_IN_S) / (SH_LET_S - SH_IN_S); return { side, inward, along: x * x, on: DOOR_SHOVED * x * x, drawn: DOOR_SHOVED * x * x } }
+  const r = Math.min(SH_ROLL_S, t - SH_LET_S)
+  return { side, inward, along: 1 - off(t), on: DOOR_SHOVED + (1 - DOOR_SHOVED) * off(t),
+    drawn: Math.min(1, DOOR_SHOVED + SH_V * r - ((SH_V * SH_V) / (4 * (1 - DOOR_SHOVED))) * r * r) }
+}
 /** the run's place (`k`, as doorStep keeps it) at which, opening, it shows `shown` open: doorShown's opening curve backwards, for the leaf
  * slid to there by a hand, to go on from there */
 export function doorKOpening(shown: number): number {

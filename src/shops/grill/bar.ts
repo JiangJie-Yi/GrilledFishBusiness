@@ -622,12 +622,18 @@ export const FRIDGE = FRIDGE_MODEL
  * room's end walls, the top's edge in two pieces at two heights): the toilets' and the stock room's walls' caps' tops level with the head's
  */
 export const BACK_TOP = FRIDGE.H + 0.012 + 0.07 * ROOM_K
+/** (item 1147) each drink fridge's back's outer door, its leaf, where it rests (its x) and its way across (its frame's), for the stock keeper
+ * to put it where his back has it the same frame he's there (DiningRoom's fridge's own frame is worked out before his, a frame behind him) */
+export const FRIDGE_REARS: ({ leaf: THREE.Object3D; restX: number; slide: number } | null)[] = [null, null]
 /** each fridge's door: how many are at it just now (GuestBar3D), whether the stocker's filling it (its back's hatch held open for him,
  * from the stock room: items 431, 535; its front door before), and whether the player's opened it (a click) */
 // (`rear`: how far its back's doors are open, 0 shut to 1 open past square (item 554: DiningRoom's FridgeDoor keeps it; the stocker waits on it))
 /** (each fridge: who's passing it, whether its stocker's at its back, its door left open, how far its back's doors are open; and whether the
- * player's slid its back's doors open from the stock room (item 614, the owner's 「是用拉門式的，這邊可以互動」)) */
-export const FRIDGE_STATE = [{ passing: 0, stocker: false, open: false, rear: 0, rearOpen: false }, { passing: 0, stocker: false, open: false, rear: 0, rearOpen: false }]
+ * player's slid its back's doors open from the stock room (item 614, the owner's 「是用拉門式的，這邊可以互動」); and (item 1147) its back's
+ * outer door: `rearBy` how far along its way the stock keeper has it with his back (null: its own run), `rearRun` its way across in the
+ * world (DiningRoom's fridge keeps it)) */
+export const FRIDGE_STATE = [{ passing: 0, stocker: false, open: false, rear: 0, rearOpen: false, rearBy: null as number | null, rearRun: 0 },
+  { passing: 0, stocker: false, open: false, rear: 0, rearOpen: false, rearBy: null as number | null, rearRun: 0 }]
 /**
  * (item 615, the owner's 「然後冰箱也有溫度可以調整，門開太久溫度會上升」) each drink fridge's thermostat (game/fridgeTemp): its setting (kept in
  * the browser, `jgs-drinkfridge-temp-1`: not the drinks' own key), the inside's temperature as it drifts (DiningRoom's fridge keeps it), and

@@ -8,6 +8,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { Html } from '@/scene/interact/Html'
 import * as THREE from 'three'
 import { delayOf, paceOf } from '@/game/staff/commute'
+import { DOOR_SHOVE_S, DOOR_SHOVED, doorShoveBeat } from '@/game/world/slideDoor'
 import { makeTrip, tripStep, turnToward, type Trip } from '@/shops/grill/staff/commuteWalk'
 import { STAFF_IDLE, idleTick, paceOfStaff } from '@/game/world/shopState'
 import { StaffFigure, TRAY_AT as HELD_AT } from '@/scene/people/StaffFigure'
@@ -19,7 +20,7 @@ import { useBinBags } from '@/shops/grill/kitchen/Sink'
 import { bottleClink } from '@/shops/grill/sounds/restroomSound'
 import { SHOP, clockIn, comeInNow } from '@/game/world/shopState'
 import { newRoll } from '@/game/guests/restroom'
-import { FIGURES, aisleCornerOf, aisleOf, DRAWER_HELD, SHOP_PURSE, STOCKER_WC, SUPPLIES, setTissues, tissuesAt, KITCHEN_ROUTE, SINK_BIN, AISLE, SEATS_TAKEN, BAR_GATES, TOILETS, DRINK_BACK, FRIDGE, FRIDGE_AT, FRIDGE_STATE, FRIDGE_STOCK, placesOf, FRIDGE_UNITS, farOf, fridgesOf, storeOf, STORE_STATE, gateOf, toiletsOf, alongPath, doorOf, doorOutOf, pathLength, seatsOf, type Counter, genkanY, STAFF_DOOR_HOLD, DRINK_COMING, FRIDGE_GAP } from '@/shops/grill/bar'
+import { FIGURES, aisleCornerOf, aisleOf, DRAWER_HELD, SHOP_PURSE, STOCKER_WC, SUPPLIES, setTissues, tissuesAt, KITCHEN_ROUTE, SINK_BIN, AISLE, SEATS_TAKEN, BAR_GATES, TOILETS, DRINK_BACK, FRIDGE, FRIDGE_AT, FRIDGE_STATE, FRIDGE_REARS, FRIDGE_STOCK, placesOf, FRIDGE_UNITS, farOf, fridgesOf, storeOf, STORE_STATE, gateOf, toiletsOf, alongPath, doorOf, doorOutOf, pathLength, seatsOf, type Counter, genkanY, STAFF_DOOR_HOLD, DRINK_COMING, FRIDGE_GAP } from '@/shops/grill/bar'
 import { caseCost, emptyFillable, emptyGaps, orderCase, restockRun } from '@/game/stock/drinkStock'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { STAFF_SCALE } from './staffPoses'
@@ -42,6 +43,17 @@ const TAKE_REACH = 0.44, TAKE_BACK_MOST = 0.22, TAKE_ACROSS = 0.25, TAKE_TURN_BA
  * them 1 cm off the fridge's back door, 2 cm proud of its back's face (FRIDGE_GAP's). Taking from 0.268 off the wall's face at the first
  * fridge, bent 0.4, his heels went 4.3 cm into its door, at the second (0.317) 3.5 (tests/e2e/sinkin.mjs, drinkfridge0, 1 Cube020) */
 const TAKE_LEAN = 0.4, HEELS_K = 0.55 * 0.92, HEELS = 0.14
+/** (item 1147) how far in toward the fridge's back he backs up to it, the back of him on its face (his frame: from where he waits, 0.43 off
+ * its face, to his middle 0.3 off it: the back of his head 0.3 behind his middle (tests/e2e/_rear1147.mjs: at 0.13 off it, 0.17 of him went
+ * into the door)), and how long the step over to its middle before he shuts it */
+const SHOVE_IN = 0.12, SHUT_PRE_S = 0.45
+const SH_N = new THREE.Vector3(), SH_X = new THREE.Vector3(), SH_S = new THREE.Vector3()
+/** (item 1147) the fridge's back's outer door set where his back has it, the frame he's there (its own frame, worked out first, a frame behind) */
+const rearTo = (unit: number, k: number) => {
+  const r = FRIDGE_REARS[unit], q = Math.min(1, Math.max(0, k))
+  if (r) r.leaf.position.x = r.restX + r.slide * q
+  FRIDGE_STATE[unit].rear = q
+}
 const takeLeanAt = (at: number) => Math.min(TAKE_LEAN, Math.asin(Math.min(1, Math.max(0, (at - (0.02 - FRIDGE_GAP) - 0.01 - HEELS) / HEELS_K))))
 /** (item 854) how far short of the stock's front his way along the stock room keeps: his shoulder's breadth walking (0.30 at its widest,
  * tests/e2e/_stock852.mjs) and a hair; how far either side of a point on his way the stock counts */
@@ -210,6 +222,9 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     /** (item 554) how far he's stepped in from where he stands while its back's door slides (0) to where he fills it (1), and how long he's
      * been filling it */
     slide: 0, fill: 0,
+    /** (item 1147) how far through his beat with his back to the fridge's back door, opening it and shutting it; and turned as the beat has
+     * it, not eased round at a radian a second (a half turn took three seconds) */
+    shove: 0, shut: 0, turnNow: false,
     /** (a bin's bag, item 208) which part of the round he's at (0 to the bins, 1 out to the staff door with it, 2 gone down the stair, 3 back
      * to the bins with a new one), his ways, and what's in his hands */
     leg: 0, ways: null as BinWays | null, bag: null as BinKind | 'new' | null,
@@ -509,7 +524,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         if (next && !(next.kind === 'roll' && !wcs) && !(next.kind === 'bin' && !ways)) {
           s.chore = next
           s.done = false
-          s.slide = 0; s.fill = 0; s.filled = false; s.backOff = NaN
+          s.slide = 0; s.fill = 0; s.filled = false; s.backOff = NaN; s.shove = 0; s.shut = 0; s.turnNow = false
           if (next.kind === 'drinks') {
             const f = fridges.find((x) => x.n === next.unit)!
             // (in through the stock room's noren and along behind the fridges to this one's back (item 431); to its front, as before, if
@@ -602,22 +617,58 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
           // drinks put in row by row through the open half (seen through the glass from the room), a step back, slid shut, and away only
           // once it's home (he'd walk off with it still sliding). His own mark held each frame while it's to be open, as the bar counts those
           // at it afresh each frame (a count added to here was lost to that, and he filled it through the shut glass))
-          const rear = FRIDGE_STATE[c.unit].rear
+          const fs = FRIDGE_STATE[c.unit], rear = fs.rear
+          // (item 1147: a case in both hands, its back's door slid with his back, not sliding by itself: turned round, backed up to its face,
+          // shuffled along with it a way and let go, it rolling on; shut the same, over at it and the other way. The way it opens is his left
+          // as he faces it (its outer leaf to its own +x); its way across in his frame, the world's over his own frame's scale)
+          const toward = SH_N.subVectors(f.back, f.wait).setY(0).normalize(), along = SH_X.set(toward.z, 0, -toward.x)
+          const run = (fs.rearRun || 0.66) / (g.current?.parent?.getWorldScale(SH_S).x || 2)
           if (!s.filled) {
-            FRIDGE_STATE[c.unit].stocker = true
-            if (rear > 0.97) s.slide = Math.min(1, s.slide + dt / 0.25)
-            if (s.slide >= 1) {
-              s.fill += dt
-              if (s.fill > 1.6) { fillIn(); s.filled = true }
+            if (s.shove < DOOR_SHOVE_S) {
+              s.shove += dt
+              const b = doorShoveBeat(s.shove)
+              fs.rearBy = b.drawn
+              fs.stocker = b.drawn > 0
+              rearTo(c.unit, b.drawn)
+              s.pos.copy(f.wait).addScaledVector(along, run * DOOR_SHOVED * b.along).addScaledVector(toward, SHOVE_IN * b.inward)
+              s.yaw = f.yaw + Math.PI * b.side
+              s.turnNow = true
+            } else {
+              fs.rearBy = null
+              fs.stocker = true
+              s.turnNow = false
+              if (rear > 0.97) s.slide = Math.min(1, s.slide + dt / 0.25)
+              if (s.slide >= 1) {
+                s.fill += dt
+                if (s.fill > 1.6) { fillIn(); s.filled = true }
+              }
+              const e = s.slide * s.slide * (3 - 2 * s.slide)
+              s.pos.lerpVectors(f.wait, f.back, e)
             }
-          } else {
+          } else if (s.slide > 0) {
             s.slide = Math.max(0, s.slide - dt / 0.25)
-            FRIDGE_STATE[c.unit].stocker = s.slide > 0
+            const e = s.slide * s.slide * (3 - 2 * s.slide)
+            s.pos.lerpVectors(f.wait, f.back, e)
+          } else if (s.shut < SHUT_PRE_S + DOOR_SHOVE_S) {
+            // (over to its middle, along its way, then his back to it and it shoved home, on to where he stands as it rolls shut)
+            s.shut += dt
+            const pre = Math.min(1, s.shut / SHUT_PRE_S), b = doorShoveBeat(Math.max(0, s.shut - SHUT_PRE_S))
+            fs.rearBy = 1 - b.drawn
+            fs.stocker = b.drawn < 1
+            rearTo(c.unit, 1 - b.drawn)
+            const pe = pre * pre * (3 - 2 * pre)
+            s.pos.copy(f.wait).addScaledVector(along, run * (pe - b.on)).addScaledVector(toward, SHOVE_IN * b.inward)
+            s.yaw = f.yaw + Math.PI * b.side
+            s.turnNow = true
+          } else {
+            fs.rearBy = null
+            fs.stocker = false
+            s.turnNow = false
+            s.pos.copy(f.wait)
+            s.yaw = f.yaw
             // (item 854: home the way he came, from where he waits (his way there ended where he took the case))
-            if (s.slide <= 0 && rear < 0.02) { s.filled = false; s.fill = 0; set([home.clone(), ...laneTo(f.wait), f.wait.clone()]); s.phase = 'back' }
+            if (rear < 0.02) { s.filled = false; s.fill = 0; set([home.clone(), ...laneTo(f.wait), f.wait.clone()]); s.phase = 'back' }
           }
-          const e = s.slide * s.slide * (3 - 2 * s.slide)
-          s.pos.lerpVectors(f.wait, f.back, e)
         } else {
           // (from the front, the room's glass door open while he fills it)
           if (!s.filled) FRIDGE_STATE[c.unit].stocker = true
@@ -748,7 +799,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     if (g.current) {
       g.current.position.copy(s.pos)
       // (turned toward the way he's to face a frame at a time: set at once, he spun round at each corner and at the fridge, 130° in a frame)
-      g.current.rotation.y = turnToward(g.current.rotation.y, s.yaw, dt)
+      g.current.rotation.y = s.turnNow ? s.yaw : turnToward(g.current.rotation.y, s.yaw, dt)
       // (seen all the way in the toilet's stall changing the roll, as the customers are since the owner's 2026-11-12 (item 203: he alone still
       // faded out in there); faded only through the staff door, taking a bin's bag out (item 208))
       g.current.userData.fade = fade
@@ -796,7 +847,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
   })
   // (shut, nothing of his left about: no drawer held out, no toilet waiting on him)
   useEffect(() => () => {
-    STOCKER_WC.who = null; STOCKER_WC.near = false; STOCKER_WC.inside = false; DRAWER_HELD.clear(); for (const f of FRIDGE_STATE) f.stocker = false
+    STOCKER_WC.who = null; STOCKER_WC.near = false; STOCKER_WC.inside = false; DRAWER_HELD.clear(); for (const f of FRIDGE_STATE) { f.stocker = false; f.rearBy = null }
     // (a bin's bag he had out: put back in as it was (gone home or let go mid-round), the bin as he left it)
     SINK_BIN.out = null
   }, [])
