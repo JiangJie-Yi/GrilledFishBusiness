@@ -24,7 +24,7 @@ import { canvasTex } from './base'
  * against its back wall behind the doorway, seen through it from the room. The plastic glossy as the beer crates' is (the studio in it, a
  * little), the lattice cut by its picture's holes (no mipmaps: shrunk, the holes' edges went grey and speckled), the drinks toon-lit.
  */
-const MILK_URL = import.meta.env.BASE_URL + 'models/milkcrate.glb'
+const MILK_URL = import.meta.env.BASE_URL + 'models/milkCrate.glb'
 useGLTF.preload(MILK_URL)
 /** how much of the studio the crates' plastic takes (scene/render/studio: at the room's light) (item 795, the owner's 「光影感要真實」: at 0.35 and
  * the beer crates' 0.85 the studio's even light lit them through, as bright in the dim stock room at night as in the lit room, every face of
@@ -73,7 +73,7 @@ export function MilkCrate() {
 }
 /** plastic crates of bottles (P箱), stacked by the fridges, where the stock's seen to (blender/bottlecrate.py: the owner's, their hand-holds
  * cut through and plastic to look at; they were boxes with a black slot painted on) */
-const CRATE_URL = import.meta.env.BASE_URL + 'models/bottlecrate.glb'
+const CRATE_URL = import.meta.env.BASE_URL + 'models/bottleCrate.glb'
 useGLTF.preload(CRATE_URL)
 /** the brewer's name moulded white on a crate's long sides: ビール big, 20本入 · 中瓶 under it, on clear (the planes over the smooth panels) */
 const CRATE_LETTERS = canvasTex(600, 128, (g) => {
@@ -125,7 +125,7 @@ export const drinkLabel = (id: string) => DRINKS.find((d) => d.id === id)?.zh ??
 /** the drinks that live in the fridges, the lowest in the back first */
 export const lowestBack = () => [...new Set(FRIDGE_UNITS.flatMap((u) => u.shelves.flatMap((sh) => sh.ids)))]
   .sort((a, b) => (DRINK_BACK.back[a] ?? 0) / (CASE_SIZE[a] ?? 24) - (DRINK_BACK.back[b] ?? 0) / (CASE_SIZE[b] ?? 24))
-const CARTONS_URL = import.meta.env.BASE_URL + 'models/drinkcartons.glb'
+const CARTONS_URL = import.meta.env.BASE_URL + 'models/drinkCartons.glb'
 /** how far up each layer of the stack stands (blender/drinkcartons.py: a case 0.21 tall, sat on the tape of the one under it), and where its
  * two columns' middles are along it */
 const CASE_STEP = 0.213

@@ -92,7 +92,7 @@ export const NOREN_FOLD = 0.9
 /** (item 559) one this near its line (out or in) is under it and has it, going or not; further off, only one going through the way in, at
  * this pace along it (a walk's 1.1 a second; one stood swaying, or walking along it, far under it) */
 export const NOREN_UNDER = 0.12, NOREN_GOING = 0.15
-/** the sliding door in its own frame (GenkanDoor's group), measured off genkandoor.glb (tests/e2e/_norenx559.mjs): its open way's sides once
+/** the sliding door in its own frame (GenkanDoor's group), measured off genkanDoor.glb (tests/e2e/_norenx559.mjs): its open way's sides once
  * open (the fixed leaf's edge, the wall's end; shut, the moving leaf's run (DOOR_RUN) back across it), the lintel's underside (the leaves'
  * tops), the leaves' inner faces' line (z, out toward the street). Item 1131: the lintel's underside is taken off the door's model as it's
  * loaded (shopFront's GenkanDoor: its leaves' top), not written here: it stayed 1.975, the door's height before item 1096 drew it ROOM_K as
@@ -338,7 +338,7 @@ export const FISH_LANTERN_OUT = 0.44
 const FISH_LANTERN_CORD = 0.1
 /** the arm it hangs from, out of the wall's end (its own frame's units, before its scale) */
 const FISH_ARM = 0.42
-const FISH_LANTERN_URL = import.meta.env.BASE_URL + 'models/fishlantern.glb'
+const FISH_LANTERN_URL = import.meta.env.BASE_URL + 'models/fishLantern.glb'
 useGLTF.preload(FISH_LANTERN_URL)
 /** the fish's radius down its length (t 0 its head's top, 1 the root of its tail), as blender/fishlantern.py turns it: to paint its flowers
  * round wherever they are on it (the paper's u is the same width round its narrow tail as round its shoulders) */

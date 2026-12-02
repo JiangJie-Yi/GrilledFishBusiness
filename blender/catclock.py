@@ -1,4 +1,4 @@
-"""The cat wall clock (catclock.glb; item 477, the owner's, 2026-11-21: 「這邊增加一個喵咪掛鐘」; black since item 483: 「貓咪時鐘要黑貓」): our
+"""The cat wall clock (catClock.glb; item 477, the owner's, 2026-11-21: 「這邊增加一個喵咪掛鐘」; black since item 483: 「貓咪時鐘要黑貓」): our
 own, a black cat sitting up, its round belly the clock's case with the dial on it, its face over it, a red collar and a gold bell at its
 neck, its two front paws at the dial's foot, its tail hanging under it for the pendulum. Hung on the back wall right of the round window.
 
@@ -381,6 +381,6 @@ for o in (BODY, HOUR, MINUTE, TAIL, TIP):
     print("CATCLOCK_PART", o.name, sum(len(p_.vertices) - 2 for p_ in o.data.polygons))
 print("CATCLOCK_TRIS", sum(len(p_.vertices) - 2 for o in (BODY, HOUR, MINUTE, TAIL, TIP) for p_ in o.data.polygons))
 
-export_dish(root, [BODY, HOUR, MINUTE, TAIL, TIP, root], os.path.join(PROJECT, "public", "models", "catclock.glb"),
+export_dish(root, [BODY, HOUR, MINUTE, TAIL, TIP, root], os.path.join(PROJECT, "public", "models", "catClock.glb"),
             os.path.join(PROJECT, "blender", "catclock.blend"), PREVIEW)
 print("CATCLOCK_DONE")

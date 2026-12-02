@@ -1,6 +1,6 @@
 """A plastic milk crate (牛奶籃) of cold drinks, the other style of crate by the drinks (item 437, the owner's: 「新整另一種籃子風格，裡面也是
 用來裝冷飲類」, after a photo of one: moulded magenta plastic, a rim of ribs round its top, a hand-hold through each end, its sides a criss-cross
-lattice, a solid band round its foot, worn): milkcrate.glb, nodes "MilkCrate" (its "MilkCrateLattice" in it) and "MilkCrateDrinks" under
+lattice, a solid band round its foot, worn): milkCrate.glb, nodes "MilkCrate" (its "MilkCrateLattice" in it) and "MilkCrateDrinks" under
 "MilkCrateRoot".
 
 The game's frame: y up, x along its long sides, z across, its floor's middle (its foot) at the origin. The beer crate's footprint
@@ -1175,6 +1175,6 @@ if PREVIEW:
         scene.render.filepath = base + suffix + ext
         bpy.ops.render.render(write_still=True)
     aim((0.5, 0.42, 0.78), (0.0, 0.11, 0.0), 50)
-export_dish(root, [crate, lattice, drinks, root], os.path.join(PROJECT, "public", "models", "milkcrate.glb"),
+export_dish(root, [crate, lattice, drinks, root], os.path.join(PROJECT, "public", "models", "milkCrate.glb"),
             os.path.join(PROJECT, "blender", "milkcrate.blend"), PREVIEW, ladder=False)
 print("MILKCRATE_DONE")

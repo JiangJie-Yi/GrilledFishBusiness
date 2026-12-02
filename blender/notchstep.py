@@ -1,5 +1,5 @@
 """The wooden steps (木台階) on the floor of the cook table's notch, for the owner to stand on at the fire, and of the third cook's bay at
-its far end (the owner's): notchstep.glb, nodes "NotchStep" and "SousStep", each the size of its recess at the floor (from wall to wall
+its far end (the owner's): notchStep.glb, nodes "NotchStep" and "SousStep", each the size of its recess at the floor (from wall to wall
 across, 2 to 3 mm off each, and from its back wall out: the owner's past the table's edge to under his feet, the third cook's to the
 table's end).
 
@@ -139,5 +139,5 @@ if PREVIEW:
     world = bpy.data.worlds.new("PreviewWorld")
     world.color = (0.45, 0.43, 0.4)
     bpy.context.scene.world = world
-export_dish(roots[0], parts + roots, os.path.join(PROJECT, "public", "models", "notchstep.glb"), os.path.join(PROJECT, "blender", "notchstep.blend"), PREVIEW)
+export_dish(roots[0], parts + roots, os.path.join(PROJECT, "public", "models", "notchStep.glb"), os.path.join(PROJECT, "blender", "notchstep.blend"), PREVIEW)
 print("STEP_DONE")

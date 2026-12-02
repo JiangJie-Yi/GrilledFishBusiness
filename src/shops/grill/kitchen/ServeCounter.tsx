@@ -18,7 +18,7 @@ import { BlobShadow } from '@/scene/effects/BlobShadow'
  * All bamboo, its two doors sliding (item 438, the owner's, 2026-11-21: 「這個我要全竹子的，拉門可拉」): each its own, pointed at it lights and
  * says what's in there, clicked it slides open across the other (a little pull back first, a soft knock as it stops), again and it slides shut.
  */
-const URL = import.meta.env.BASE_URL + 'models/servecounter.glb'
+const URL = import.meta.env.BASE_URL + 'models/serveCounter.glb'
 useGLTF.preload(URL)
 /** how far each door slides open (blender/servecounter.py's SERVE_DOOR: to the far leg's face, 2 mm short), and how long it takes */
 const DOOR_SLIDE = 0.426

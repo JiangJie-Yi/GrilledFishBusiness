@@ -1,5 +1,5 @@
 """The sacks of white rice (白米) by the sake barrels, for the rice balls (the owner's: the room-temperature stock wants rice, its sacks
-piled by the sake; after two scanned burlap bags on Sketchfab, looked at only): ricesacks.glb, node "RiceSacks".
+piled by the sake; after two scanned burlap bags on Sketchfab, looked at only): riceSacks.glb, node "RiceSacks".
 
 Three sacks: two unopened, sewn shut at both ends, lying one on the other; the third open, stood beside them (below). Each a pillow
 of a shape: full and round in its middle, thin and flat toward its sewn edges, its corners pulled out into little ears where the seams
@@ -338,5 +338,5 @@ if PREVIEW:
     world = bpy.data.worlds.new("PreviewWorld")
     world.color = (0.45, 0.43, 0.4)
     bpy.context.scene.world = world
-export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "ricesacks.glb"), os.path.join(PROJECT, "blender", "ricesacks.blend"), PREVIEW)
+export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "riceSacks.glb"), os.path.join(PROJECT, "blender", "ricesacks.blend"), PREVIEW)
 print("RICE_DONE")

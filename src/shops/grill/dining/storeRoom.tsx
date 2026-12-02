@@ -892,7 +892,7 @@ const NOREN_PUSH_AT = 0.53, NOREN_HANG = 0.22, NOREN_BEND = 0.12, NOREN_ROWS = 1
 const WIN_W = 0.76, WIN_H = 0.36, WIN_BAR = 0.03, WIN_SLIDE_S = 0.45, WIN_AIR = 0.2
 const WIN_IW = WIN_W - 2 * WIN_BAR, WIN_IH = WIN_H - 2 * WIN_BAR
 const WIN_TRACK = [-0.0102, -0.0212] as const
-const STORE_WIN_URL = import.meta.env.BASE_URL + 'models/storewindow.glb'
+const STORE_WIN_URL = import.meta.env.BASE_URL + 'models/storeWindow.glb'
 useGLTF.preload(STORE_WIN_URL)
 const WIN_OUT = new THREE.MeshToonMaterial({ color: '#2b3646' })
 /** what's seen out of it in each part of the day: a pale overcast sky by day, a warm one at dawn and dusk, the night's dark blue */

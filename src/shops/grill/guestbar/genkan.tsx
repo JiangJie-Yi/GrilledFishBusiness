@@ -184,7 +184,7 @@ export const SHOE_CAB_X = 0.46 - 0.2 / 2
 const SHOE_TOP = 0.56
 /** its cubbies (two rows of four: one to each of the eight places) */
 export const SHOE_CUBBIES = 8
-const SHOE_URL = import.meta.env.BASE_URL + 'models/shoecab.glb'
+const SHOE_URL = import.meta.env.BASE_URL + 'models/shoeCab.glb'
 useGLTF.preload(SHOE_URL)
 /**
  * The genkan's shoe cupboard (blender/shoecab.py; the owner's): a low, long walnut cabinet, two rows of four shoji-latticed doors over empty
@@ -570,7 +570,7 @@ export const FELT_TOP = FELT_T + 0.0018
  * CAT_TOP, FELT_TOP). Toon-lit in its own colours, an ink line round it, casting as the boxes did. 580 triangles (the boxes and felts were
  * some 2,000).
  */
-const CAT_STAND_URL = import.meta.env.BASE_URL + 'models/catstand.glb'
+const CAT_STAND_URL = import.meta.env.BASE_URL + 'models/catStand.glb'
 useGLTF.preload(CAT_STAND_URL)
 const CAT_STAND_MATS = new Map<string, THREE.MeshToonMaterial>()
 export function CatStand() {

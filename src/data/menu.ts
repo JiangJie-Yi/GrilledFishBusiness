@@ -145,7 +145,7 @@ export const DISHES: Dish[] = [
     id: 'grilledfish',
     name: '日式烤魚',
     ja: '炭火焼き',
-    model: asset('models/grilledfish.glb'),
+    model: asset('models/grilledFish.glb'),
     // every set comes with one fish, a rice ball, shishito, king oyster mushroom and a potato; extras on top are ordered separately
     bases: [
       { id: 'ayu', name: '鹽烤香魚套餐', ja: '鮎定食', en: 'Ayu Set', price: 420,

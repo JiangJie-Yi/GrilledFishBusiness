@@ -5,7 +5,7 @@ mat the reader, the printer, the pens and the tablet stand on. Each device's lea
 
 Run:
     blender -b --factory-startup --python blender/tilldesk.py -- <project path> [preview.png]
-Writes public/models/tilldesk.glb and blender/tilldesk.blend.
+Writes public/models/tillDesk.glb and blender/tilldesk.blend.
 
 Frame: the till's own (+y up, the cashier at +z); each piece built round its own origin (the middle of its foot), as its group in the game
 stands it. Node names the game looks for: TillPens, TillPrinter, TillCardReader, TillBell, TillMat.
@@ -1280,5 +1280,5 @@ if PREVIEW:
         e.location = (0, 0, 0)
 
 os.makedirs(os.path.join(PROJECT, "public", "models"), exist_ok=True)
-export_dish(root, parts, os.path.join(PROJECT, "public", "models", "tilldesk.glb"), os.path.join(PROJECT, "blender", "tilldesk.blend"))
+export_dish(root, parts, os.path.join(PROJECT, "public", "models", "tillDesk.glb"), os.path.join(PROJECT, "blender", "tilldesk.blend"))
 print("TILLDESK_DONE", len(parts), "parts")

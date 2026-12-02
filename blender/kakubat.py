@@ -227,5 +227,5 @@ if PREVIEW:
     world = bpy.data.worlds.new("PreviewWorld")
     world.color = (0.4, 0.38, 0.36)
     bpy.context.scene.world = world
-export_dish(top, parts + [tray, tongs, top], os.path.join(PROJECT, "public", "models", "kakubat.glb"), os.path.join(PROJECT, "blender", "kakubat.blend"), PREVIEW)
+export_dish(top, parts + [tray, tongs, top], os.path.join(PROJECT, "public", "models", "kakuBat.glb"), os.path.join(PROJECT, "blender", "kakubat.blend"), PREVIEW)
 print("KAKUBAT_DONE", tris(parts))

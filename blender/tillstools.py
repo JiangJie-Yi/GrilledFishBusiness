@@ -420,5 +420,5 @@ hi.parent = till
 lo.parent = till
 if PREVIEW:
     preview_rig(0.36, 1.6)
-export_dish(till, hp + lp + [hi, lo, till], os.path.join(PROJECT, "public", "models", "tillstool.glb"), os.path.join(PROJECT, "blender", "tillstool.blend"), PREVIEW)
+export_dish(till, hp + lp + [hi, lo, till], os.path.join(PROJECT, "public", "models", "tillStool.glb"), os.path.join(PROJECT, "blender", "tillstool.blend"), PREVIEW)
 print("TILLSTOOL_DONE", tris(hp), tris(lp))

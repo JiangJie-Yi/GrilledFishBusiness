@@ -279,7 +279,7 @@ const STAFF_SPILL_MAT = new THREE.MeshBasicMaterial({ map: STAFF_SPILL ?? undefi
  * and pulls in its picture; its two sliding doors each slid open by a click (the left in the back track to the right, the right in the
  * front one to the left), the helmet's lacquered box and a shelf inside
  */
-const KSTAND_URL = import.meta.env.BASE_URL + 'models/kabutostand.glb'
+const KSTAND_URL = import.meta.env.BASE_URL + 'models/kabutoStand.glb'
 useGLTF.preload(KSTAND_URL)
 // (its back 6 mm clear of the panel slid open (out 0.065, its face 0.109 off the wall), its front 0.315 out: 0.28 deep and 0.28 out, its
 // front was 0.42 out, and all who went along the wall into the side counter's aisle (the servers to their gate, the stock keeper, the staff

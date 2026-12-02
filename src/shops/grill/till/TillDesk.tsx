@@ -13,7 +13,7 @@ import { sharedAudio } from '@/scene/interact/sfx'
  * walnut stand with its drawers, the change tray (カルトン) and the cat's stand (a river stone). Each is its own node, shown wherever its group stands it (its own Movable in GuestBar3D); materials made toon, the bell's
  * dome and the steel bits real metal, an ink line round the bigger parts.
  */
-const URL = import.meta.env.BASE_URL + 'models/tilldesk.glb'
+const URL = import.meta.env.BASE_URL + 'models/tillDesk.glb'
 export type DeskPiece = 'TillPens' | 'TillPrinter' | 'TillCardReader' | 'TillBell' | 'TillMat' | 'TillCatStand' | 'TillTray' | 'TillMoneyTree' | 'TillIngot'
 /** how high the cat's stand lifts the cat: the stone's worn-flat top */
 export const CAT_STAND_H = 0.166

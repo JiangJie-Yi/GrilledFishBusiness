@@ -14,7 +14,7 @@ import { handOver } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
 import { binLidSound } from '@/shops/grill/sounds/restroomSound'
 
-const URL = import.meta.env.BASE_URL + 'models/wheeliebin.glb'
+const URL = import.meta.env.BASE_URL + 'models/wheeledRecyclingBins.glb'
 useGLTF.preload(URL)
 
 /** the bins left to right as one faces them: the bin's name and what its tag says goes in, its tint (the model's body is a grey to be

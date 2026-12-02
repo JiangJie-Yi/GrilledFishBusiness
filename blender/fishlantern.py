@@ -325,4 +325,4 @@ if PREVIEW:
     sun = bpy.data.objects.new("Sun", bpy.data.lights.new("Sun", "SUN"))
     bpy.context.collection.objects.link(sun)
     sun.rotation_euler = (0.6, 0.2, 0.4)
-export_dish(root, parts, os.path.join(PROJECT, "public", "models", "fishlantern.glb"), os.path.join(PROJECT, "blender", "fishlantern.blend"), PREVIEW)
+export_dish(root, parts, os.path.join(PROJECT, "public", "models", "fishLantern.glb"), os.path.join(PROJECT, "blender", "fishlantern.blend"), PREVIEW)

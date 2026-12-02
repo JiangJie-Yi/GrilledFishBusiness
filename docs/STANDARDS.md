@@ -120,12 +120,12 @@
 - **總量**：100 個模型、33.2 萬個三角面、2,983 個扁三角，其中 **1,683 個在平滑曲面上**（會出條紋的那種）；細長三角 46,076 個，多半是長條四邊形，不算錯。
 - **曲面上的扁三角最多的**（`MODEL=1 node scripts/topo-audit.mjs`，照這個排序還）：
   - `kamidana.glb`（神棚）744：其中 399 在惠比壽，是店主第 610 項要的高模，不動；333 在供盤的鈷藍線（被減面工具切碎），但三方上的盤子與藍線店主 11-11 說不要，遊戲裡不畫，不在畫面上，下次因為別的原因重新產生神棚時再改成跟盤子一樣 64 圈、4 段
-  - `luckycat2.glb` 110、`luckycat3.glb` 49、`luckycat1.glb` 36：招財貓是店主說佈線方向對的那幾個，先不動
-  - `grilledfish.glb`（灶台與食材）89
-  - `washstand.glb` 80、`toilet.glb` 28：Art 視窗的第 901 項
-  - `tilldesk.glb` 66，另有 73 個退化
-  - `sakestand.glb` 52、`ricetub.glb` 41、`produce.glb` 35、`register.glb` 33（另有 50 個退化）
-  - `lightswitch-double.glb` 32、`lightswitch-slim.glb` 24、`folk.glb`（客人）25、`catclock.glb` 25
+  - `luckyCat2.glb` 110、`luckyCat3.glb` 49、`luckyCat1.glb` 36：招財貓是店主說佈線方向對的那幾個，先不動
+  - `grilledFish.glb`（灶台與食材）89
+  - `washStand.glb` 80、`toilet.glb` 28：Art 視窗的第 901 項
+  - `tillDesk.glb` 66，另有 73 個退化
+  - `sakeStand.glb` 52、`riceTub.glb` 41、`produce.glb` 35、`register.glb` 33（另有 50 個退化）
+  - `lightSwitchDouble.glb` 32、`lightSwitchSlim.glb` 24、`folk.glb`（客人）25、`catClock.glb` 25
 - **第 843 項已改**：
   - 灶台的爐框：816 → 472 個三角面，扁三角 100 → 72，退化 8 → 0
   - 花魚：扁三角 77 → 37，極點 23 → 9，退化 2 → 0

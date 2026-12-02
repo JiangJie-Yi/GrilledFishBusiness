@@ -170,7 +170,7 @@ export function stationPose(beat: string, k: number, p: StationPose) {
 /** whether the stream runs from the bottle's mouth down into the tokkuri, at this beat */
 export const STATION_STREAM_TO = () => STATION.jug.clone().add(new THREE.Vector3(0, TOKKURI_H - 0.02, 0))
 
-const SAKESTAND_URL = import.meta.env.BASE_URL + 'models/sakestand.glb'
+const SAKESTAND_URL = import.meta.env.BASE_URL + 'models/sakeStand.glb'
 /** the open bottle: one of the stand's 1.8-litre bottles (the same make, its label to the front), dressed as the stand's are */
 const OPEN_BOTTLE = 'SakeBottle1'
 // (item 374: drawn again only when its own props change, not each time what holds it is drawn)

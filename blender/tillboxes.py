@@ -5,7 +5,7 @@ biggest the register's operating manual, a bound book.
 
 Run:
     blender -b --factory-startup --python blender/tillboxes.py -- <project path> [preview.png]
-Writes public/models/tillboxes.glb and blender/tillboxes.blend.
+Writes public/models/tillBoxes.glb and blender/tillboxes.blend.
 
 Frame: the till's own (GuestBar3D's Register group: +y up, the shelf's top at y 0.115, the cashier's side +z). Blender gets (x, -z, y).
 Node names the game looks for:
@@ -326,5 +326,5 @@ if PREVIEW:
 
 PRINT.finish()
 os.makedirs(os.path.join(PROJECT, "public", "models"), exist_ok=True)
-export_dish(root, parts, os.path.join(PROJECT, "public", "models", "tillboxes.glb"), os.path.join(PROJECT, "blender", "tillboxes.blend"), PREVIEW)
+export_dish(root, parts, os.path.join(PROJECT, "public", "models", "tillBoxes.glb"), os.path.join(PROJECT, "blender", "tillboxes.blend"), PREVIEW)
 print("TILLBOXES_DONE", len(parts), "parts")

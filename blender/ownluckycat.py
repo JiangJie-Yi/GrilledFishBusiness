@@ -1,5 +1,5 @@
-"""The shop's own beckoning cat (ownluckycat.glb, node "OwnLuckyCat"; items 97, 118, 121, the owner's): made after the big cat at the door
-(luckycat3.glb, the one the owner circled, 2026-11-15: "the shape's still far off"), as the owner wants the shop's figures made: a clean
+"""The shop's own beckoning cat (ownLuckyCat.glb, node "OwnLuckyCat"; items 97, 118, 121, the owner's): made after the big cat at the door
+(luckyCat3.glb, the one the owner circled, 2026-11-15: "the shape's still far off"), as the owner wants the shop's figures made: a clean
 low-poly mesh of quads over its shape, its colour baked into a picture (as the beckoning cats and the Ebisu are), not built up of balls.
 
 How: the door cat's mesh, turned to face -y and brought to 0.30 tall, is fused whole (a fine voxel remesh) and retopologised by QuadriFlow into
@@ -113,7 +113,7 @@ def select_only(*objs, active=None):
 
 
 # ---- the door cat, whole, facing -y, its foot's middle at the origin, TALL high
-bpy.ops.import_scene.gltf(filepath=os.path.join(PROJECT, "public", "models", "luckycat3.glb"))
+bpy.ops.import_scene.gltf(filepath=os.path.join(PROJECT, "public", "models", "luckyCat3.glb"))
 src = [o for o in bpy.data.objects if o.type == "MESH"][0]
 select_only(src)
 bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
@@ -395,5 +395,5 @@ bpy.context.collection.objects.link(root)
 for o in (lp, koban, bell):
     o.parent = root
 print("OWNCAT_TRIS", sum(len(p.vertices) - 2 for p in lp.data.polygons))
-export_dish(root, [lp, koban, root, bell], os.path.join(PROJECT, "public", "models", "ownluckycat.glb"), os.path.join(PROJECT, "blender", "ownluckycat.blend"), PREVIEW, ladder=False)
+export_dish(root, [lp, koban, root, bell], os.path.join(PROJECT, "public", "models", "ownLuckyCat.glb"), os.path.join(PROJECT, "blender", "ownluckycat.blend"), PREVIEW, ladder=False)
 print("OWNCAT_DONE")

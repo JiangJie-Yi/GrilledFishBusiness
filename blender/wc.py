@@ -4,14 +4,14 @@
   the rim, its oval well; the washlet's ivory body with its seam, power lamp and wand shutter; the seat; the lid (node "WcLid", its origin
   on the hinge, made closed, for the game to lift); the water (node "WcWater", to swirl); the cistern behind with the hand basin on its
   lid (手洗い付き), its spout curving over, the lever at its side.
-- wcbits.glb, node "WcBits": the room's small fittings, each its own node, made with its back to a wall at z=0 facing +z: the wall
+- wcBits.glb, node "WcBits": the room's small fittings, each its own node, made with its back to a wall at z=0 facing +z: the wall
   remote "WcRemote" (screen, stop, wash and bidet keys), the flush keys "WcFlushKey", the hand dryer "WcHandDryer" (wall-mounted, blowing down: its
   nozzle and sensor underneath; its origin on the wall at its top), the paper towel dispenser "WcTowelBox" (matt warm-white ABS, a smoked
   window on the stack, a lock on top, a curved lip under it; its origin on the wall at its middle), the Otohime "WcOtohime" (sakura on its face) and
   its lit ring "WcOtoLed", the walnut paper holder "WcHolder" with the roll "WcRoll" (unit radius, scaled by what's left), its core
   "WcCore" and the folded point "WcFold"; on the floor the brush pot "WcBrushPot" and brush "WcBrush", and the sanitary bin "WcBin"; the
   women's sanitary pads "WcPads" (a hinoki wall shelf, a rattan basket of them in pastel wrappers).
-- washstand.glb, node "WcWashstand": the washroom's vanity against its back wall (its back +x three): a hinoki counter on a dark cedar
+- washStand.glb, node "WcWashstand": the washroom's vanity against its back wall (its back +x three): a hinoki counter on a dark cedar
   cabinet with sliding lattice doors, a Shigaraki vessel bowl with a brass drain, a soap bottle, a brass wall tap whose cross handle is
   its own node ("WashTapHandle"), the marks "WashSpoutTip" and "WashBowlFloor" for the game's water, and a round mirror over it.
 
@@ -487,7 +487,7 @@ def bits():
     bpy.context.collection.objects.link(root)
     for g in groups:
         bpy.data.objects[g].parent = root
-    export_dish(root, allp + [root], os.path.join(PROJECT, "public", "models", "wcbits.glb"), os.path.join(PROJECT, "blender", "wcbits.blend"), None)
+    export_dish(root, allp + [root], os.path.join(PROJECT, "public", "models", "wcBits.glb"), os.path.join(PROJECT, "blender", "wcbits.blend"), None)
     print("BITS_DONE", sum(len(o.data.polygons) for o in allp if o.type == "MESH"))
 
 
@@ -847,7 +847,7 @@ def washstand():
     bpy.context.collection.objects.link(root)
     for o in parts + marks + [handle]:
         o.parent = root
-    export_dish(root, parts + hparts + marks + [handle, root], os.path.join(PROJECT, "public", "models", "washstand.glb"),
+    export_dish(root, parts + hparts + marks + [handle, root], os.path.join(PROJECT, "public", "models", "washStand.glb"),
                 os.path.join(PROJECT, "blender", "washstand.blend"), None)
     print("WASH_DONE", sum(len(o.data.polygons) for o in parts + hparts))
 

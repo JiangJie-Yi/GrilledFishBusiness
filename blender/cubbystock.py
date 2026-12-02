@@ -1,4 +1,4 @@
-"""What's kept in the cook's table's two cupboards (cubbystock.glb), which are fridges (the owner's: under-counter fridges, a cold white
+"""What's kept in the cook's table's two cupboards (cubbyStock.glb), which are fridges (the owner's: under-counter fridges, a cold white
 lining inside, what's kept cold kept there): no plates or bowls (those are all on the dish racks), nor anything that keeps at room temperature.
 "StockRight" for the right-hand fridge (1.15 across now, as wide as the left-hand one, the owner's; a shelf over its outer, right-hand half,
 its other half by the cook's notch the whole height for the soy sauce and the seasonings): two big 1.8-litre bottles (一升瓶) of soy sauce
@@ -362,6 +362,6 @@ if PREVIEW:
     world = bpy.data.worlds.new("PreviewWorld")
     world.color = (0.45, 0.43, 0.4)
     bpy.context.scene.world = world
-export_dish(roots["right"], allp + list(roots.values()), os.path.join(PROJECT, "public", "models", "cubbystock.glb"),
+export_dish(roots["right"], allp + list(roots.values()), os.path.join(PROJECT, "public", "models", "cubbyStock.glb"),
             os.path.join(PROJECT, "blender", "cubbystock.blend"), PREVIEW)
 print("CUBBYSTOCK_DONE")

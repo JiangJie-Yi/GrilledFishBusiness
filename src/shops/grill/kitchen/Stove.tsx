@@ -18,10 +18,10 @@ import { sizzleSound } from '@/shops/grill/sounds/chewSound'
  * (the omurice's, the egg-drop soup's), or the square pan taken down onto the burner for a tamagoyaki, rolled up there layer by layer; a
  * sizzle as it goes in and now and then after, a wisp of steam over the pan.
  */
-const URL = import.meta.env.BASE_URL + 'models/gasstove.glb'
+const URL = import.meta.env.BASE_URL + 'models/gasStove.glb'
 useGLTF.preload(URL)
 /** what the stove and the fryer make, and what's seen in their pans (blender/stovefood.py) */
-const FOOD_URL = import.meta.env.BASE_URL + 'models/stovefood.glb'
+const FOOD_URL = import.meta.env.BASE_URL + 'models/stoveFood.glb'
 useGLTF.preload(FOOD_URL)
 
 /** where it stands on the counter (Decor's frame: along the counter (LAY), across it (ALONG)), how big (its model's metres to the bar's

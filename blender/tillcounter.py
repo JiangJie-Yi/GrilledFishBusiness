@@ -5,7 +5,7 @@ and a walnut partition of fine slats along the customers' side and down the end 
 
 Run:
     blender -b --factory-startup --python blender/tillcounter.py -- <project path> [preview.png]
-Writes public/models/tillcounter.glb and blender/tillcounter.blend.
+Writes public/models/tillCounter.glb and blender/tillcounter.blend.
 
 Frame: the till's own (GuestBar3D's Register group): +y up, x along the bar, the cashier at +z, the customers at -z; the top's surface at
 TOP. Node names the game looks for: TillCounterBody, TillCounterTop (the marble), TillShield (the partition), TillWindowPaper and TillBambooGlow (lit).
@@ -821,5 +821,5 @@ if PREVIEW:
     bpy.context.scene.world = world
 
 os.makedirs(os.path.join(PROJECT, "public", "models"), exist_ok=True)
-export_dish(root, parts, os.path.join(PROJECT, "public", "models", "tillcounter.glb"), os.path.join(PROJECT, "blender", "tillcounter.blend"), PREVIEW)
+export_dish(root, parts, os.path.join(PROJECT, "public", "models", "tillCounter.glb"), os.path.join(PROJECT, "blender", "tillcounter.blend"), PREVIEW)
 print("TILLCOUNTER_DONE", len(parts), "parts")

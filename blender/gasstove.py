@@ -1,4 +1,4 @@
-"""The work counter's gas stove and its pans (gasstove.glb; item 461, the owner's, 2026-11-21: 「電鍋往左移，右邊加一個瓦斯爐灶，用平底鍋
+"""The work counter's gas stove and its pans (gasStove.glb; item 461, the owner's, 2026-11-21: 「電鍋往左移，右邊加一個瓦斯爐灶，用平底鍋
 來煎料。」「需要蛋有蛋料理，蛋花湯、玉子燒、蛋包飯等等..」): a one-burner cassette gas stove (カセットコンロ), as a small kitchen's counter
 has, its gas can under the lid at its right (the counter left room for one burner only, between the rice cooker moved left and the rice-ball
 things: a two-burner's 81 cm, scaled as the cooker is, ran over them), the frying pan on it; the square copper tamagoyaki pan hung by it.
@@ -392,4 +392,4 @@ for o_ in parts:
     o_.parent = root
     print(o_.name, sum(len(p_.vertices) - 2 for p_ in o_.data.polygons))
 
-export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "gasstove.glb"), os.path.join(PROJECT, "blender", "gasstove.blend"), PREVIEW)
+export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "gasStove.glb"), os.path.join(PROJECT, "blender", "gasstove.blend"), PREVIEW)

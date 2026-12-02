@@ -6,7 +6,7 @@ import { inkModel } from '@/scene/render/inkHull'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { NOTCH_STEP_AT, NOTCH_STEP_YAW } from './kitchen'
 
-const STEP_URL = import.meta.env.BASE_URL + 'models/notchstep.glb'
+const STEP_URL = import.meta.env.BASE_URL + 'models/notchStep.glb'
 useGLTF.preload(STEP_URL)
 /** a notch's wooden step (blender/notchstep.py, the owner's 木台階: one block): its top in the table's keyaki, its sides the bar's standing
  * boards; inked, merged, standing still. The owner's in his notch, and the same in the third cook's bay */

@@ -214,7 +214,7 @@ const ROUND_PAPER = (() => {
  * with the grain running round, and inside, a lattice of sugi over washi lit from outside (day or night: ROUND_PAPER; blender/roundwindow.py
  * for the woodwork); hung low, its frame just clear of the rail over the wainscot
  */
-const ROUND_URL = import.meta.env.BASE_URL + 'models/roundwindow.glb'
+const ROUND_URL = import.meta.env.BASE_URL + 'models/roundWindow.glb'
 /** the window's woodwork, in the room's toon light, its frame inked round, drawn a few parts at a time (it never moves) */
 function RoundWood() {
   const gltf = useGLTF(ROUND_URL) as unknown as { scene: THREE.Group }

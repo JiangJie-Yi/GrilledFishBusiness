@@ -15,7 +15,7 @@ import { canvasTex } from './base'
  * 白米 big in black over its weave, 新米 in red above, its weight under, a red seal. Pointed at, they say how much rice there is; clicked, the
  * stock opens on its room-temperature tab, at the rice
  */
-const RICE_URL = import.meta.env.BASE_URL + 'models/ricesacks.glb'
+const RICE_URL = import.meta.env.BASE_URL + 'models/riceSacks.glb'
 useGLTF.preload(RICE_URL)
 const riceSackPrint = (weave: CanvasImageSource | null) => canvasTex(512, 512, (g) => {
   g.save()

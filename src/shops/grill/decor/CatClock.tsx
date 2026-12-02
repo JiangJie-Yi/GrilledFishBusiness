@@ -15,7 +15,7 @@ import { nameOver } from '@/shops/grill/bar'
  * swung; the head's front and the dial painted here in one picture (the face on its left half, the dial on its right), as the drinks
  * fridge's sign is. In the scene from the first, its programs made at loading.
  */
-const URL = import.meta.env.BASE_URL + 'models/catclock.glb'
+const URL = import.meta.env.BASE_URL + 'models/catClock.glb'
 useGLTF.preload(URL)
 
 /** the eyes' middles and their size on the face's square (px; the square PRINT_HEAD 0.2 m across the head, blender/catclock.py): big (item

@@ -1220,5 +1220,5 @@ if PREVIEW:
     w.node_tree.nodes["Background"].inputs[0].default_value = (0.5, 0.5, 0.5, 1)
     bpy.context.scene.world = w
 OUT = f"crew_{CREW}" if CREW else "boss"
-export_dish(root, parts + list(hands.values()) + props + [root], os.path.join(PROJECT, "public", "models", f"{OUT}.glb"), os.path.join(PROJECT, "blender", f"{OUT}.blend"), PREVIEW)
+export_dish(root, parts + list(hands.values()) + props + [root], os.path.join(PROJECT, "public", "models", (f"crew{CREW[0].upper()}{CREW[1:]}" if CREW else "boss") + ".glb"), os.path.join(PROJECT, "blender", f"{OUT}.blend"), PREVIEW)
 print("BOSS_DONE", sum(len(o.data.polygons) for o in parts))

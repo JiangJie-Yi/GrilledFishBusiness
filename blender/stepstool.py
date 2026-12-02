@@ -1,4 +1,4 @@
-"""The step stool before the sink (踏み台, stepstool.glb; item 221, the owner's, 2026-11-16: 「在流理台前面加一張小矮凳，供給使用者洗碗盤用」):
+"""The step stool before the sink (踏み台, stepStool.glb; item 221, the owner's, 2026-11-16: 「在流理台前面加一張小矮凳，供給使用者洗碗盤用」):
 the sink's counter is 0.86 high and the shop's people are drawn small (about 1.2 of the sink's metres), so it came to their chest; a low
 wooden platform before the basin to stand on and wash at a comfortable height, as a small kitchen keeps one. Made as the waiting bench is
 (bench.py), of the same brown wood: one thick top board, its edges eased; two board legs at its ends, each cut away at its foot to leave
@@ -154,5 +154,5 @@ if PREVIEW:
     world = bpy.data.worlds.new("W")
     world.color = (0.35, 0.33, 0.3)
     bpy.context.scene.world = world
-export_dish(root, parts + [mark, root], os.path.join(PROJECT, "public", "models", "stepstool.glb"), os.path.join(PROJECT, "blender", "stepstool.blend"), PREVIEW)
+export_dish(root, parts + [mark, root], os.path.join(PROJECT, "public", "models", "stepStool.glb"), os.path.join(PROJECT, "blender", "stepstool.blend"), PREVIEW)
 print("STEPSTOOL_DONE")

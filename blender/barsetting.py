@@ -848,5 +848,5 @@ if PREVIEW:
     world = bpy.data.worlds.new("PreviewWorld")
     world.color = (0.4, 0.38, 0.36)
     bpy.context.scene.world = world
-export_dish(top, allparts + roots + [top], os.path.join(PROJECT, "public", "models", "barsetting.glb"), os.path.join(PROJECT, "blender", "barsetting.blend"), PREVIEW)
+export_dish(top, allparts + roots + [top], os.path.join(PROJECT, "public", "models", "barSetting.glb"), os.path.join(PROJECT, "blender", "barsetting.blend"), PREVIEW)
 print("BARSETTING_DONE", tris(allparts))

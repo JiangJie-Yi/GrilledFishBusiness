@@ -32,8 +32,8 @@ import { tick } from '@/scene/kit/speed'
  * itself while a guest washes their hands. Each in the frame it's set in by WcRoom.
  */
 const TOILET_URL = import.meta.env.BASE_URL + 'models/toilet.glb'
-const BITS_URL = import.meta.env.BASE_URL + 'models/wcbits.glb'
-const WASH_URL = import.meta.env.BASE_URL + 'models/washstand.glb'
+const BITS_URL = import.meta.env.BASE_URL + 'models/wcBits.glb'
+const WASH_URL = import.meta.env.BASE_URL + 'models/washStand.glb'
 useGLTF.preload(TOILET_URL)
 useGLTF.preload(BITS_URL)
 useGLTF.preload(WASH_URL)
@@ -370,7 +370,7 @@ const FLUSH_ART = (() => {
   return t
 })()
 
-/** a node of wcbits.glb, drawn in the room's toon light (each room its own copy) */
+/** a node of wcBits.glb, drawn in the room's toon light (each room its own copy) */
 function useBits() {
   const gltf = useGLTF(BITS_URL) as unknown as { scene: THREE.Group }
   return useMemo(() => {
@@ -746,7 +746,7 @@ const TAIL_MAT = (() => {
 })()
 /** a roll's end: its paper's layers in faint rings out to the edge (scaled with the roll), and the core's: a cardboard ring and its hole.
  * (Each disc filled in rungs, not a fan of triangles to its middle (the low-poly rule), turned to face +z as a CircleGeometry does, its
- * corners where a CircleGeometry's are; the roll's end 24 round as the roll is in wcbits.glb (item 731, both 32 before), the hole 24 as
+ * corners where a CircleGeometry's are; the roll's end 24 round as the roll is in wcBits.glb (item 731, both 32 before), the hole 24 as
  * the core's ring round it. Built once here, shared by every roll) */
 const ROLL_END = rungDisc(24).rotateX(Math.PI / 2)
 const ROLL_END_MAT = (() => {

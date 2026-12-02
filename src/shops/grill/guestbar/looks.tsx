@@ -30,7 +30,7 @@ if (typeof document !== 'undefined') {
 /** the rider's insulated box (blender/deliverybag.py, item 77, the owner's: like Japan's delivery platforms' bags): four made-up platforms'
  * looks in the four quarters of its picture (Torutto teal, モグゴー black, パクッと便 pink, とどけ丸 red); the model's on the first, each rider's
  * own copy of the picture shifted to theirs (picked by the rider), its material their own to fade with them */
-const BAG_URL = import.meta.env.BASE_URL + 'models/deliverybag.glb'
+const BAG_URL = import.meta.env.BASE_URL + 'models/deliveryBag.glb'
 useGLTF.preload(BAG_URL)
 const BAG_LOOKS: [number, number][] = [[0, 0], [0.5, 0], [0, -0.5], [0.5, -0.5]]
 /** each platform's picture, made once and kept, its riders sharing it (item 800: a copy made for each rider and let go as they left, and

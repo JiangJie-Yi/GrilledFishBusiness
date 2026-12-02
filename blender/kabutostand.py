@@ -1,4 +1,4 @@
-"""The little cabinet by the staff's door that the samurai helmet sits on (kabutostand.glb; the owner's, 2026-11-12: "a small wooden stand
+"""The little cabinet by the staff's door that the samurai helmet sits on (kabutoStand.glb; the owner's, 2026-11-12: "a small wooden stand
 beside the staff-only door, and the helmet on it"; item 292, 2026-11-17: 「台座的模型太複雜了」「武士頭盔底下的台座有拉門」): a low cabinet of
 dark keyaki, its top a paler board overhanging it a little, two sliding doors across its front in their own tracks (引き戸), each its frame
 round a low board (腰板) and over it a kumiko lattice standing off washi paper, a round bronze pull let into its outer stile; inside a
@@ -267,5 +267,5 @@ if PREVIEW:
     world = bpy.data.worlds.new("PreviewWorld")
     world.color = (0.45, 0.43, 0.4)
     bpy.context.scene.world = world
-export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "kabutostand.glb"), os.path.join(PROJECT, "blender", "kabutostand.blend"), PREVIEW)
+export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "kabutoStand.glb"), os.path.join(PROJECT, "blender", "kabutostand.blend"), PREVIEW)
 print("STAND_DONE")

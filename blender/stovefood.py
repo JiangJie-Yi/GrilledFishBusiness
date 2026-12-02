@@ -1,4 +1,4 @@
-"""What the stove and the fryer make (stovefood.glb; items 461, 469, 470: the owner's 「需要蛋有蛋料理，蛋花湯、玉子燒、蛋包飯等等..」「以及飯糰
+"""What the stove and the fryer make (stoveFood.glb; items 461, 469, 470: the owner's 「需要蛋有蛋料理，蛋花湯、玉子燒、蛋包飯等等..」「以及飯糰
 多手卷，也需要蛋」「料理台在增加油炸台，可以炸薯條、天婦羅」): the food alone, each to be set on the shop's own plates and bowls (no plate of
 its own), and what's seen in the pans while it's made. No eyes on anything (the owner's, 2026-11-12).
 
@@ -457,4 +457,4 @@ for k, o_ in enumerate(parts):
     o_.location = P(-0.6 + 0.2 * k, 0.0, 0.0)
     print(o_.name, sum(len(p_.vertices) - 2 for p_ in o_.data.polygons))
 
-export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "stovefood.glb"), os.path.join(PROJECT, "blender", "stovefood.blend"), PREVIEW)
+export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "stoveFood.glb"), os.path.join(PROJECT, "blender", "stovefood.blend"), PREVIEW)

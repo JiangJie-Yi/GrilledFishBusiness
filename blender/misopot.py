@@ -1,4 +1,4 @@
-"""The miso soup's pot beside the rice tub (misopot.glb, node "MisoPot"), in the game's units (the rice tub's), standing on its own little
+"""The miso soup's pot beside the rice tub (misoPot.glb, node "MisoPot"), in the game's units (the rice tub's), standing on its own little
 stand (the game sets it on a small copy of the rice tub's stand).
 
 A hammered aluminium pot with two handles (両手鍋), its rim rolled, the hammer's dimples all over its sides catching the light; full of miso soup
@@ -266,5 +266,5 @@ if PREVIEW:
     world = bpy.data.worlds.new("PreviewWorld")
     world.color = (0.45, 0.43, 0.4)
     bpy.context.scene.world = world
-export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "misopot.glb"), os.path.join(PROJECT, "blender", "misopot.blend"), PREVIEW)
+export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "misoPot.glb"), os.path.join(PROJECT, "blender", "misopot.blend"), PREVIEW)
 print("MISOPOT_DONE")

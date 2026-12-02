@@ -75,7 +75,7 @@ const STEP_GO = 0.21
  * (and the band over them) stones of their own on each face that shows, as the genkan's floor is made, in a recessed pebble-wash, moss in
  * their shaded corners (item 424, the owner's 「這石階跟裡面比，不夠精緻，其次是可以加點青苔感。」: they were slabs with a picture of stones on
  * them): blender/stonesteps.py; made at the doorway's measure as it stood, each scaled to it as it stands (within a percent) */
-const STEPS_URL = import.meta.env.BASE_URL + 'models/stonesteps.glb'
+const STEPS_URL = import.meta.env.BASE_URL + 'models/stoneSteps.glb'
 useGLTF.preload(STEPS_URL)
 /** each part's size as made (blender/stonesteps.py's SLABS): the footing's band over the upper step (item 404: a riser of its own, laid on the
  * footing's face), the upper step, the lower; the footing (the genkan's side's low curb over it, StoneSide, taken away: item 539) */
@@ -996,7 +996,7 @@ const RiceMat = memo(function RiceMat() {
  * the genkan as it is (x 0.42..1.6569, z 2.4..3.7155); fitted to it as it is now, if that's changed. Toon-shaded as the room is, its pictures'
  * relief in their normal maps; one draw for each of its three materials (stone, pebbles, wood)
  */
-const GENKAN_FLOOR_URL = import.meta.env.BASE_URL + 'models/genkanfloor.glb'
+const GENKAN_FLOOR_URL = import.meta.env.BASE_URL + 'models/genkanFloor.glb'
 useGLTF.preload(GENKAN_FLOOR_URL)
 /** how far under the genkan's stone its pebble-wash lies (the model's), for the walls' foot and the base to reach down to */
 export const GENKAN_SUNK = 0.012

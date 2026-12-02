@@ -1,4 +1,4 @@
-"""The genkan's floor and its step (genkanfloor.glb; item 185, the owner's, 2026-11-15: "the genkan's doorway, its stone step and floor, too
+"""The genkan's floor and its step (genkanFloor.glb; item 185, the owner's, 2026-11-15: "the genkan's doorway, its stone step and floor, too
 plain": one flat picture of stones on a plane, a regular grid of grey slabs in thick pale joints, and the step up a thin dark board).
 
 - node "GenkanStones": the floor, natural stones laid crazy-paving (乱張り): each its own outline (a Voronoi cell of the genkan's rect), its
@@ -804,5 +804,5 @@ if PREVIEW:
     sun.data.energy = 3.0
     sun.rotation_euler = (0.6, 0.2, 0.8)
     bpy.context.collection.objects.link(sun)
-export_dish(root, [root] + parts, os.path.join(PROJECT, "public", "models", "genkanfloor.glb"), os.path.join(PROJECT, "blender", "genkanfloor.blend"), PREVIEW)
+export_dish(root, [root] + parts, os.path.join(PROJECT, "public", "models", "genkanFloor.glb"), os.path.join(PROJECT, "blender", "genkanfloor.blend"), PREVIEW)
 print("GENKAN_DONE")

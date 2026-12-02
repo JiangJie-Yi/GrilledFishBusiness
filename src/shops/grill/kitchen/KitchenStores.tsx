@@ -19,7 +19,7 @@ import { DISHES } from '@/data/menu'
 import { storageOf } from '@/data/storage'
 import { getEdit } from '@/shops/grill/edit'
 
-const STOCK_URL = import.meta.env.BASE_URL + 'models/cubbystock.glb'
+const STOCK_URL = import.meta.env.BASE_URL + 'models/cubbyStock.glb'
 const PRODUCE_URL = import.meta.env.BASE_URL + 'models/produce.glb'
 /** what's metal: real metal, reflecting the studio */
 const METAL = /^Stock(Cap|Iron|Steel|FoilEnd|OilTin)$/

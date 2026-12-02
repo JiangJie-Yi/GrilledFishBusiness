@@ -5,7 +5,7 @@ Usage:
 
 Outputs:
   <project_dir>/blender/grilledfish.blend
-  <project_dir>/public/models/grilledfish.glb
+  <project_dir>/public/models/grilledFish.glb
 
 Flames, embers and the flicker light are animated in the web app (src/components/Fire.tsx).
 Items that the web menu toggles are named by their menu id (src/menu.ts):
@@ -3990,6 +3990,6 @@ bpy.context.collection.objects.link(cam_obj)
 bpy.context.scene.camera = cam_obj
 
 os.makedirs(os.path.join(PROJECT, "public", "models"), exist_ok=True)
-export_dish(root, parts, os.path.join(PROJECT, "public", "models", "grilledfish.glb"),
+export_dish(root, parts, os.path.join(PROJECT, "public", "models", "grilledFish.glb"),
             os.path.join(PROJECT, "blender", "grilledfish.blend"), PREVIEW)
 print("GRILLEDFISH_DONE", len(parts), "parts")

@@ -1,4 +1,4 @@
-"""The stock room's window (item 1065, the owner's 「窗太簡陋，日式風」: it was a dark frame of four boxes and two flat panes; storewindow.glb,
+"""The stock room's window (item 1065, the owner's 「窗太簡陋，日式風」: it was a dark frame of four boxes and two flat panes; storeWindow.glb,
 node "StoreWindowWood"), a sliding shoji window as an old shop's back room has, its woodwork made here, its paper drawn by the game:
 - StoreWinFrame: the frame on the plaster, dark-stained sugi: its head (鴨居) and sill (敷居) running out past the jambs at either end (角柄,
   the ears a Japanese frame has), the sill proud of the rest with a lip, the jambs between them; their faces against the wall left off;
@@ -219,5 +219,5 @@ if PREVIEW:
             c.location = P(xx, 0, zz)
     shoji_o.hide_render = True
     paper.hide_render = True
-export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "storewindow.glb"), os.path.join(PROJECT, "blender", "storewindow.blend"), PREVIEW)
+export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "storeWindow.glb"), os.path.join(PROJECT, "blender", "storewindow.blend"), PREVIEW)
 print("STOREWIN_DONE", len(parts))

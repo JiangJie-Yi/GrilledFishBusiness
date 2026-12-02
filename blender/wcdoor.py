@@ -1,4 +1,4 @@
-"""The toilets' sliding doors (引き戸), in cedar: wcdoor.glb, two nodes.
+"""The toilets' sliding doors (引き戸), in cedar: wcDoor.glb, two nodes.
 
 - "WcDoorPanel": one sliding panel, a waist-high board shoji (腰高障子): a frame of straight-grained cedar (two stiles, a top rail, a deep bottom
   rail, a rail across at the waist), below it a board of figured cedar (板目, its grain in arches across it) and above a lattice of fine
@@ -263,6 +263,6 @@ root = bpy.data.objects.new("WcDoor", None)
 bpy.context.collection.objects.link(root)
 panel_root.parent = root
 frame_root.parent = root
-export_dish(root, pp + fp + [panel_root, frame_root, root], os.path.join(PROJECT, "public", "models", "wcdoor.glb"),
+export_dish(root, pp + fp + [panel_root, frame_root, root], os.path.join(PROJECT, "public", "models", "wcDoor.glb"),
             os.path.join(PROJECT, "blender", "wcdoor.blend"), PREVIEW)
 print("WCDOOR_DONE", sum(len(p.vertices) - 2 for o in pp + fp for p in o.data.polygons))

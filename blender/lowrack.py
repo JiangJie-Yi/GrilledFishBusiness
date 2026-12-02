@@ -1,4 +1,4 @@
-"""The low dish rack by the cook table (lowrack.glb; the owner's, 2026-11-11: a low rack of plates beside the hearth table, the clean plates near
+"""The low dish rack by the cook table (lowRack.glb; the owner's, 2026-11-11: a low rack of plates beside the hearth table, the clean plates near
 the plating place): a knee-high stand of oiled cedar, four square posts, two shelves of slats with a gap between each, a rail along the front
 and the back under each shelf; the plates stand on it in piles (drawn by the game: as many as there are).
 
@@ -112,5 +112,5 @@ body.name = "LowRackBody"
 root = bpy.data.objects.new("LowRack", None)
 bpy.context.collection.objects.link(root)
 body.parent = root
-export_dish(root, [body, root], os.path.join(PROJECT, "public", "models", "lowrack.glb"), os.path.join(PROJECT, "blender", "lowrack.blend"), PREVIEW)
+export_dish(root, [body, root], os.path.join(PROJECT, "public", "models", "lowRack.glb"), os.path.join(PROJECT, "blender", "lowrack.blend"), PREVIEW)
 print("LOWRACK_DONE")

@@ -1,6 +1,6 @@
 """The customers' side of the bar, in finer shape (the stools are blender/stools.py's):
 
-- bamboopot.glb, node "PottedBamboo": bamboo in a glazed pot, about 1.3 m: an indigo pot with the glaze running thick toward its foot, a
+- bambooPot.glb, node "PottedBamboo": bamboo in a glazed pot, about 1.3 m: an indigo pot with the glaze running thick toward its foot, a
   pale rim where the glaze stops, soil topped with moss and pale pebbles; five culms of different heights with their nodes, a slight lean,
   side branches near the top and clusters of narrow leaves drooping off them.
 
@@ -282,7 +282,7 @@ def bamboo():
     bpy.context.collection.objects.link(root)
     for o in parts:
         o.parent = root
-    export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "bamboopot.glb"), os.path.join(PROJECT, "blender", "bamboopot.blend"), None)
+    export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "bambooPot.glb"), os.path.join(PROJECT, "blender", "bamboopot.blend"), None)
     print("BAMBOO_DONE", sum(len(o.data.polygons) for o in parts))
 
 

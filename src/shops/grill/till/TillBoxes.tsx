@@ -13,7 +13,7 @@ import { getEdit } from '@/shops/grill/edit'
  * its own board and tape, and on the biggest the register's
  * operating manual, which opens when it's clicked. In the till's own frame.
  */
-const URL = import.meta.env.BASE_URL + 'models/tillboxes.glb'
+const URL = import.meta.env.BASE_URL + 'models/tillBoxes.glb'
 /** the parts too small or too flat for an ink line: the printing, the tape, the cover's band and drawing */
 const UNINKED = /(Label|Sub|Up|Seam|Tape|Band|Title|Foot|Pic|Staple|Stamp)/
 

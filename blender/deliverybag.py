@@ -1,4 +1,4 @@
-"""The delivery rider's insulated box (デリバリーバッグ): deliverybag.glb, node "DeliveryBag", a square backpack box as Japan's delivery riders
+"""The delivery rider's insulated box (デリバリーバッグ): deliveryBag.glb, node "DeliveryBag", a square backpack box as Japan's delivery riders
 carry, its face the platform's colour and mark. In the figure's own units (blender/folk.py's: the box 0.46 wide, 0.44 tall, 0.30 deep), y up,
 its middle at the origin, its outer face (the one away from the rider's back, with the mark) toward -z.
 
@@ -258,5 +258,5 @@ if PREVIEW:
     w = bpy.data.worlds.new("W"); w.use_nodes = True
     w.node_tree.nodes["Background"].inputs[0].default_value = (0.5, 0.5, 0.52, 1)
     bpy.context.scene.world = w
-export_dish(root, [box, handle, root], os.path.join(PROJECT, "public", "models", "deliverybag.glb"), os.path.join(PROJECT, "blender", "deliverybag.blend"), PREVIEW)
+export_dish(root, [box, handle, root], os.path.join(PROJECT, "public", "models", "deliveryBag.glb"), os.path.join(PROJECT, "blender", "deliverybag.blend"), PREVIEW)
 print("DELIVERYBAG_DONE")

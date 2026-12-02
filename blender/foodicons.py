@@ -1,5 +1,5 @@
 """The pantry's pictures of the foods (public/food/<id>.webp; the owner's, 2026-11-11: the hand-drawn SVG ones not good enough): each food
-rendered from the game's own model of it (grilledfish.glb), raw as it comes out of the fridge, so its picture is what's put on the fire: a
+rendered from the game's own model of it (grilledFish.glb), raw as it comes out of the fridge, so its picture is what's put on the fire: a
 whole fish without the skewer through it, what's skewered on its skewer. Seen from in front and a little above, its long way across the
 picture, filling it; lit softly from the upper left as the shop's toon light is, an ink line round it (Freestyle), on
 nothing (transparent), 384 by 192 px.
@@ -51,7 +51,7 @@ ON_SKEWER = {"ShrimpSkewer", "Yakitori", "PorkBelly", "BloodCake"}
 WHOLE_FISH = {"ExtraFish", "Saury", "Mackerel", "Aji", "Iwashi", "Shishamo", "Hokke", "Buri", "Nodoguro"}
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
-bpy.ops.import_scene.gltf(filepath=os.path.join(PROJECT, "public", "models", "grilledfish.glb"))
+bpy.ops.import_scene.gltf(filepath=os.path.join(PROJECT, "public", "models", "grilledFish.glb"))
 scene = bpy.context.scene
 scene.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items] else "BLENDER_EEVEE"
 # (twice as wide as it's tall: most of them are long, and a card's band is wide)

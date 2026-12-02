@@ -1,4 +1,4 @@
-"""The washrooms' finer things (wcdecor.glb; the owner's, 2026-11-11: the plants finer, the lamp by the door less plain and brighter):
+"""The washrooms' finer things (wcDecor.glb; the owner's, 2026-11-11: the plants finer, the lamp by the door less plain and brighter):
 
 - node "WcLantern": a hanging wall lantern (掛け行灯): a dark cedar backboard against the wall, a bent arm out from its top, from it a round
   washi shade hung between a turned top and foot of dark wood, four thin ribs down it, a small bronze cap over its top; "WcLanternPaper",
@@ -422,5 +422,5 @@ if PREVIEW:
     world = bpy.data.worlds.new("PreviewWorld")
     world.color = (0.45, 0.43, 0.4)
     bpy.context.scene.world = world
-export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "wcdecor.glb"), os.path.join(PROJECT, "blender", "wcdecor.blend"), PREVIEW)
+export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "wcDecor.glb"), os.path.join(PROJECT, "blender", "wcdecor.blend"), PREVIEW)
 print("WCDECOR_DONE")

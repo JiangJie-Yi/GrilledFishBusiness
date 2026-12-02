@@ -9,7 +9,7 @@ import { lampLit } from '@/shops/grill/decor/lampShades'
  * it): the dark wooden body with loose green bamboo up the customers' face (a warm light behind it showing through) and a round window lit
  * from within like a paper lantern, a polished white marble top, and the walnut partition of fine slats (on round end posts) along the customers' side and down the end.
  */
-const URL = import.meta.env.BASE_URL + 'models/tillcounter.glb'
+const URL = import.meta.env.BASE_URL + 'models/tillCounter.glb'
 /** (item 1136) said once, a top the model wasn't built for */
 let warned = false
 // (item 1136, the owner's 「這還是橢圓沒改?」「應該要正圓」: built at the top it stands at (the bar's 0.47 + the till's rise 0.22, bar.ts); at
@@ -107,7 +107,7 @@ export function TillCounter({ top }: { top: number }) {
   const k = top / TILL_TOP
   if (import.meta.env.DEV && !warned && Math.abs(k - 1) > 0.01) {
     warned = true
-    console.warn(`tillcounter.glb is built for a top at ${TILL_TOP}, drawn at ${top.toFixed(3)}: rebuild blender/tillcounter.py with TOP = ${top.toFixed(3)}`)
+    console.warn(`tillCounter.glb is built for a top at ${TILL_TOP}, drawn at ${top.toFixed(3)}: rebuild blender/tillcounter.py with TOP = ${top.toFixed(3)}`)
   }
   return <group scale={[1, k, 1]}><primitive object={root} /></group>
 }

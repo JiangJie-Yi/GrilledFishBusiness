@@ -9,8 +9,8 @@ sakaki sprig, a chrysanthemum's leafy stem, a bare stem, and the blooms seen fac
 of crossed strips along its curve from the vase's mouth; each bloom three cards through its middle, one facing the way it faces and two
 turned either side of it. The vase is still a model.
 
-Three arrangements, by the variant given: 2 the plain one, sakaki with a few small chrysanthemums (public/models/shrinevase.glb, root
-"ShrineVase"); 0 white and gold chrysanthemums (shrinevase0.glb, "ShrineVase0"); 1 pink, crimson and violet blooms (shrinevase1.glb,
+Three arrangements, by the variant given: 2 the plain one, sakaki with a few small chrysanthemums (public/models/shrineVase.glb, root
+"ShrineVase"); 0 white and gold chrysanthemums (shrineVase0.glb, "ShrineVase0"); 1 pink, crimson and violet blooms (shrineVase1.glb,
 "ShrineVase1").
 
 Run:
@@ -434,7 +434,7 @@ for s in range(NST):
     card_strip(path, random.uniform(0.055, 0.068), strip_uv("sakaki"))
 
 if VARIANT == 2:
-    # 平安 (the plain one, shrinevase.glb): the sakaki itself, with a few small chrysanthemums among its leaves, white and yellow
+    # 平安 (the plain one, shrineVase.glb): the sakaki itself, with a few small chrysanthemums among its leaves, white and yellow
     for i in range(5):
         at, face = spot(i, 5, 0.025, 0.06, 0.15, 0.175)
         flower(at, face, 0.03, ("mumWhite", "mumYellow")[i % 2], "mumstem", 0.03)
@@ -506,5 +506,5 @@ if PREVIEW:
     w.node_tree.nodes["Background"].inputs[0].default_value = (0.45, 0.45, 0.45, 1)
     bpy.context.scene.world = w
 os.makedirs(os.path.join(PROJECT, "public", "models"), exist_ok=True)
-export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", f"{NAME}.glb"), os.path.join(PROJECT, "blender", f"{NAME}.blend"), PREVIEW)
+export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", NAME.replace("shrinevase", "shrineVase") + ".glb"), os.path.join(PROJECT, "blender", f"{NAME}.blend"), PREVIEW)
 print("SHRINEVASE_DONE", len(parts), "parts", sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in parts), "tris")

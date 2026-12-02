@@ -1,5 +1,5 @@
 """The genkan's shoe cupboard (下駄箱), as a ryotei's or an izakaya's is (the owner's: low, broad and solid, not a tall narrow cupboard of
-paper panes with brass knobs): shoecab.glb.
+paper panes with brass knobs): shoeCab.glb.
 
 A low, long cabinet of pale ash on a recessed plinth, its top board overhanging a little all round (a vase stands on it); inside, two
 rows of four empty cubbies (the owner's, 2026-11-09: lower and longer than the three by three it was, a third lower, one cubby to each of
@@ -276,5 +276,5 @@ root = bpy.data.objects.new("ShoeCabinet", None)
 bpy.context.collection.objects.link(root)
 for o in [cab] + doors + [veil]:
     o.parent = root
-export_dish(root, [cab] + doors + [veil, root], os.path.join(PROJECT, "public", "models", "shoecab.glb"), os.path.join(PROJECT, "blender", "shoecab.blend"), PREVIEW, ladder=False)
+export_dish(root, [cab] + doors + [veil, root], os.path.join(PROJECT, "public", "models", "shoeCab.glb"), os.path.join(PROJECT, "blender", "shoecab.blend"), PREVIEW, ladder=False)
 print("SHOECAB_TRIS", sum(len(p.vertices) - 2 for o in [cab] + doors + [veil] for p in o.data.polygons))

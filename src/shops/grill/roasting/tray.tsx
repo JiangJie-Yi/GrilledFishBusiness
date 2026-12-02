@@ -13,7 +13,7 @@ import { STACK_DIR } from './tuning'
  * The big chopping board (blender/cutboard.py): thick warm wood, four planks edge-glued along its length, its corners rounded and edges
  * eased, the knife's fine scratches over its middle; drawn in the room's toon light, with the ink line round it.
  */
-const CUTBOARD_URL = import.meta.env.BASE_URL + 'models/cutboard.glb'
+const CUTBOARD_URL = import.meta.env.BASE_URL + 'models/cutBoard.glb'
 useGLTF.preload(CUTBOARD_URL)
 /** A shallow wooden tray (盛り板) where ordered food waits raw, to be carried onto the fire. */
 export const Tray = memo(TrayImpl, sameProps)

@@ -17,9 +17,9 @@ import { BAKE_COATS, coatPicture, SUZU_MAT, suzuAt, thicken, type Coat } from '.
 /** (items 429, 432) each its own coat (catCoat's); the third's bell is part of its one mesh: where it is as made (its gold's middle and its
  * radius, measured on its picture's colour) */
 const MODELS: { url: string; fudge: number; yaw?: number; coat: Coat; bell?: { at: [number, number, number]; r: number } }[] = [
-  { url: import.meta.env.BASE_URL + 'models/luckycat1.glb', fudge: 0.5, coat: 'ginger' },
-  { url: import.meta.env.BASE_URL + 'models/luckycat2.glb', fudge: 0.5, coat: 'saddle' },
-  { url: import.meta.env.BASE_URL + 'models/luckycat3.glb', fudge: 0.5, yaw: -Math.PI / 2, coat: 'tux', bell: { at: [0.454, 0.554, -0.035], r: 0.09 } },
+  { url: import.meta.env.BASE_URL + 'models/luckyCat1.glb', fudge: 0.5, coat: 'ginger' },
+  { url: import.meta.env.BASE_URL + 'models/luckyCat2.glb', fudge: 0.5, coat: 'saddle' },
+  { url: import.meta.env.BASE_URL + 'models/luckyCat3.glb', fudge: 0.5, yaw: -Math.PI / 2, coat: 'tux', bell: { at: [0.454, 0.554, -0.035], r: 0.09 } },
 ]
 /** (item 429) how much thicker the coins they hold are made */
 const COIN_THICK = 1.6

@@ -22,17 +22,17 @@ import sharp from 'sharp'
 /** the models whose pictures go to KTX2 in the build, and why each is safe; `only` / `skip`: the pictures (by name) taken or left */
 export const KTX2_MODELS = [
   // (the way in's stone steps: GuestBar3D's pavingOf only takes its map and normal map into its own material)
-  { file: 'stonesteps.glb' },
+  { file: 'stoneSteps.glb' },
   // (the shrine: its two atlas pages (item 574, stage B) and Ebisu's baked pictures, none read back; the Origin window's word)
   { file: 'kamidana.glb' },
   // (the fish and the grill's large pictures only: the fire pit's ground is read back (Roasting's scorchEarth) and the seasoning ledge's
   // pots' small ones packed into an atlas (ledgeCopy: 512 and under))
-  { file: 'grilledfish.glb', only: /^T_(Fish_N|\w+_Salted|GrillNet|Robuchi|RobuchiBurnt|LedgeCedar)$/ },
+  { file: 'grilledFish.glb', only: /^T_(Fish_N|\w+_Salted|GrillNet|Robuchi|RobuchiBurnt|LedgeCedar)$/ },
   // (all but the sacks' cloth, which KitchenStores dyes and prints on (dyeBurlap, printSack))
   { file: 'produce.glb', skip: /^(ProduceSack|CharcoalSack)/ },
   // (the genkan's floor and rug (GuestBar3D), the sink (Sink.tsx), the room upstairs (DormRoom.tsx), the straw-wrapped sake barrels
-  // (DiningRoom's, beside the rice sacks: those are read, ricesacks.glb, not on this list): none read back)
-  { file: 'genkanfloor.glb' },
+  // (DiningRoom's, beside the rice sacks: those are read, riceSacks.glb, not on this list): none read back)
+  { file: 'genkanFloor.glb' },
   { file: 'sink.glb' },
   { file: 'dorm.glb' },
   { file: 'komodaru.glb' },
@@ -41,12 +41,12 @@ export const KTX2_MODELS = [
   // close shot before and after the same (tests/e2e/_ktx2pairs800.mjs, _knifepair800.mjs, outside git). The sake stand (Decor, SakeStation),
   // the stools (BarFurnish), the serving baskets (serving), the helmet's stand and the helmet (staffDoor, Kabuto), the milk crates (crates),
   // the knife rack (Decor))
-  { file: 'sakestand.glb' },
+  { file: 'sakeStand.glb' },
   { file: 'stool.glb' },
   { file: 'zaru.glb' },
-  { file: 'kabutostand.glb' },
+  { file: 'kabutoStand.glb' },
   { file: 'kabuto.glb' },
-  { file: 'milkcrate.glb' },
+  { file: 'milkCrate.glb' },
   { file: 'knives.glb' },
 ]
 

@@ -95,5 +95,5 @@ if PREVIEW:
     world = bpy.data.worlds.new("W")
     world.color = (0.35, 0.33, 0.3)
     bpy.context.scene.world = world
-export_dish(root, [plate, root], os.path.join(PROJECT, "public", "models", "longplate.glb"), os.path.join(PROJECT, "blender", "longplate.blend"), PREVIEW, ladder=False)
+export_dish(root, [plate, root], os.path.join(PROJECT, "public", "models", "longPlate.glb"), os.path.join(PROJECT, "blender", "longplate.blend"), PREVIEW, ladder=False)
 print("LONGPLATE_DONE")

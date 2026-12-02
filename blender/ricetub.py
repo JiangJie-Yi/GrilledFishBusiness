@@ -1,4 +1,4 @@
-"""The rice tub (お櫃) by the grill, in finer shape: ricetub.glb, three nodes the game handles apart (the lid lifts off, the rice shows when it's
+"""The rice tub (お櫃) by the grill, in finer shape: riceTub.glb, three nodes the game handles apart (the lid lifts off, the rice shows when it's
 open), sized as the game's own (its foot at y 0, 0.42 tall, 0.27 across the rim):
 
 - RiceTubBody: 28 staves of pale sawara cypress, each its own shade and grain, bevelled so a dark line shows between them; three hammered
@@ -306,5 +306,5 @@ root = bpy.data.objects.new("RiceTub", None)
 bpy.context.collection.objects.link(root)
 for e in nodes:
     e.parent = root
-export_dish(root, body + lidp + ricep + nodes + [root], os.path.join(PROJECT, "public", "models", "ricetub.glb"), os.path.join(PROJECT, "blender", "ricetub.blend"), None)
+export_dish(root, body + lidp + ricep + nodes + [root], os.path.join(PROJECT, "public", "models", "riceTub.glb"), os.path.join(PROJECT, "blender", "ricetub.blend"), None)
 print("RICETUB_DONE", sum(len(o.data.polygons) for o in body + lidp + ricep))

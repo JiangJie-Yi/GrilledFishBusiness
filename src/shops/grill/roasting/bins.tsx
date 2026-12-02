@@ -142,7 +142,7 @@ export function TableBasket() {
  * bar for the customers): olive-green plastic, its lid sat on a little askew; its label written here (生ごみ, and 廚餘 under it). Burnt scraps
  * and the like go in it as they did the basket (its `container`, 'trash')
  */
-const FOOD_WASTE_URL = import.meta.env.BASE_URL + 'models/foodwaste.glb'
+const FOOD_WASTE_URL = import.meta.env.BASE_URL + 'models/foodWaste.glb'
 const FOOD_WASTE_LABEL = signTexture(256, 160, (g) => {
   g.fillStyle = '#f7f6f0'; g.fillRect(0, 0, 256, 160)
   g.strokeStyle = '#3f6a2a'; g.lineWidth = 6; g.strokeRect(8, 8, 240, 144)

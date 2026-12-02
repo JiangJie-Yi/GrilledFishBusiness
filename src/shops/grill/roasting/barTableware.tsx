@@ -570,7 +570,7 @@ const SETTING = { chopL: 0.22, restX: 0.088, chopTilt: Math.atan2(0.0075, 0.198)
 const TISSUE_FLY = 1.8
 const TISSUE_LEN = 0.17
 const TISSUE_SLOT = 0.06
-const SETTING_URL = import.meta.env.BASE_URL + 'models/barsetting.glb'
+const SETTING_URL = import.meta.env.BASE_URL + 'models/barSetting.glb'
 const settingPieces = new Map<string, THREE.Object3D>()
 /**
  * One of a place's things (blender/barsetting.py): the soy dish (in the plates' design `design`), a chopstick, the rest, the tissues, the

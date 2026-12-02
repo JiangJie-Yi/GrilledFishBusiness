@@ -15,12 +15,12 @@ import { PLATE_R, PLATE_GEO, SMEAR_GEO, FLOOR_LONG, FLOOR_ROUND, KIND_SCALE, BON
 
 /** the long plate (長角皿, blender/longplate.py, item 228): made in the bar's units at the size it's drawn, its length along x; its lip a band
  * of thickness, a foot ring under it (item 251, the owner's: 「盤子造型再精美些有點太簡陋，厚度感要出來」「但模型要簡易」) */
-const LONG_PLATE_URL = import.meta.env.BASE_URL + 'models/longplate.glb'
+const LONG_PLATE_URL = import.meta.env.BASE_URL + 'models/longPlate.glb'
 useGLTF.preload(LONG_PLATE_URL)
 export let LONG_GEO: THREE.BufferGeometry | null = null
 /** the round plate (blender/roundplate.py, item 251): the shop's round plate as PLATE_GEO was, 2 x PLATE_R across its rim, now with a lip of
  * some thickness and a foot ring, 20 round (it was a lathe in code, 384 triangles); its picture's UVs straight down, as wareGeometry's */
-const ROUND_PLATE_URL = import.meta.env.BASE_URL + 'models/roundplate.glb'
+const ROUND_PLATE_URL = import.meta.env.BASE_URL + 'models/roundPlate.glb'
 useGLTF.preload(ROUND_PLATE_URL)
 export let ROUND_GEO: THREE.BufferGeometry | null = null
 /** the round plate's geometry as loaded, its picture's v the way wareGeometry has it (0.5 - z / 2R: through glTF it may come the other way) */

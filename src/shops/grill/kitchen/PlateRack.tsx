@@ -27,7 +27,7 @@ const CAB = 0.56
 /** how many plates each rack holds: the shop's (game/plates RACK_FULL) are shared between the two; those past what stands on its shelves
  * (PILE_N) are put away in the cupboard under it */
 export const PER_RACK = 100
-const CABINET_URL = import.meta.env.BASE_URL + 'models/platecabinet.glb'
+const CABINET_URL = import.meta.env.BASE_URL + 'models/plateCabinet.glb'
 /** the cupboard under the rack, in the room's toon light: its body (merged with the rack's wood), and its two sliding doors and two drawers
  * taken out of it to be slid (the owner's, 2026-11-11: the bowls kept behind the doors, the chopsticks and spoons in the drawers) */
 function useCabinet() {
@@ -400,7 +400,7 @@ export function PlateRack({ part = 0 }: { part?: number }) {
  * emptied first). The plater takes the plating place's plates from it, and fills it from the dish racks (`lowrack-front`, where they stand;
  * `lowrack-top`, where the plates are lifted off). Origin at the middle of its foot, its front toward +z
  */
-const LOWRACK_URL = import.meta.env.BASE_URL + 'models/lowrack.glb'
+const LOWRACK_URL = import.meta.env.BASE_URL + 'models/lowRack.glb'
 useGLTF.preload(LOWRACK_URL)
 /** its shelves' tops (blender/lowrack.py's SHELF), its depth, and how many plates a pile on each */
 const LOW_SHELVES = [0.1, 0.34], LOW_D = 0.38, LOW_PILE = LOW_FULL / 2

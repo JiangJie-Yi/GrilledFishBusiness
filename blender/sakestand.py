@@ -1,4 +1,4 @@
-"""A sake stand on the cook table (酒台): sakestand.glb, node "SakeStand", a low two-stepped stand of hinoki with the shop's sake on it,
+"""A sake stand on the cook table (酒台): sakeStand.glb, node "SakeStand", a low two-stepped stand of hinoki with the shop's sake on it,
 three 1.8-litre bottles (一升瓶) up on its back step and two 720 ml ones (四合瓶) on its front, as a grill shop shows what it pours. In
 metres, z up, the stand's foot's middle at the origin, its front toward -y.
 
@@ -1208,5 +1208,5 @@ if PREVIEW:
     w = bpy.data.worlds.new("W"); w.use_nodes = True
     w.node_tree.nodes["Background"].inputs[0].default_value = (0.5, 0.5, 0.52, 1)
     bpy.context.scene.world = w
-export_dish(root, joined + bottles + [root], os.path.join(PROJECT, "public", "models", "sakestand.glb"), os.path.join(PROJECT, "blender", "sakestand.blend"), PREVIEW)
+export_dish(root, joined + bottles + [root], os.path.join(PROJECT, "public", "models", "sakeStand.glb"), os.path.join(PROJECT, "blender", "sakestand.blend"), PREVIEW)
 print("SAKESTAND_DONE")

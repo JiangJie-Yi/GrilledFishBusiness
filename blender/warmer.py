@@ -5,7 +5,7 @@ counter stood, a counter for making the rice balls, the electric cooker on it):
 - warmer.glb, node "Warmer": the soup counter. A terrazzo top with an upstand along its back, a dark-stained sugi cabinet of panelled doors with
   brass pulls on a black kick; let into its top one round stainless warming well, a faint warm red inside (the miso pot stands in it); under
   the top's front edge, before the well, a black knob, a little round thermometer and an amber pilot lamp.
-- prepcounter.glb, node "PrepCounter": the rice-ball counter, the same make without the well; on it a hinoki board with three rice balls
+- prepCounter.glb, node "PrepCounter": the rice-ball counter, the same make without the well; on it a hinoki board with three rice balls
   shaped and their nori, a lacquered bowl of hand water, a box of nori sheets and a little salt pot (the cooker stands at its sink end: Decor).
 
 The game's frame, in the kitchen's own units (Decor's): y up from the floor, x along the counter, its front toward +z; its middle at the
@@ -995,6 +995,6 @@ for k, xx in enumerate((-0.25, -0.13)):
 root = root_of("PrepCounter", set_ + done_)
 if PREVIEW:
     preview_cam()
-export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "prepcounter.glb"), os.path.join(PROJECT, "blender", "prepcounter.blend"),
+export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "prepCounter.glb"), os.path.join(PROJECT, "blender", "prepcounter.blend"),
             PREVIEW.replace(".png", "-prep.png") if PREVIEW else None)
 print("WARMER_DONE")

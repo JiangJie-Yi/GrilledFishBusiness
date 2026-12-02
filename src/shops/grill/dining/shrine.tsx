@@ -14,7 +14,7 @@ import { setTip } from '@/scene/interact/hoverTip'
 import { canvasTex } from './base'
 
 /** the two vases' arrangements (blender/shrinevase.py): 0 white and gold chrysanthemums, 1 pink, crimson and violet blooms */
-const VASE_URLS = ['shrinevase', 'shrinevase0', 'shrinevase1'].map((v) => import.meta.env.BASE_URL + `models/${v}.glb`)
+const VASE_URLS = ['shrineVase', 'shrineVase0', 'shrineVase1'].map((v) => import.meta.env.BASE_URL + `models/${v}.glb`)
 /** a shrine vase (榊立て, blender/shrinevase.py): white porcelain with a cobalt band of waves, a spray of glossy sakaki and small chrysanthemums */
 function Bouquet({ variant = 0, spray = [1, 1, 1] }: { variant?: number; spray?: [number, number, number] }) {
   const gltf = useGLTF(VASE_URLS[variant]) as unknown as { scene: THREE.Group }

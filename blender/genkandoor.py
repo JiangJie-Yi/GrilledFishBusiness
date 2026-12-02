@@ -1,4 +1,4 @@
-"""The sliding door at the way in (玄関の格子戸, genkandoor.glb; item 410, the owner's, 2026-11-20: 「玄關試著做和式拉門」「客人進來的時候會先開拉
+"""The sliding door at the way in (玄関の格子戸, genkanDoor.glb; item 410, the owner's, 2026-11-20: 「玄關試著做和式拉門」「客人進來的時候會先開拉
 門再脫鞋」). In the doorway's own frame (GuestBar3D's `look-door` group, as blender/facade.py): x along the shop's front (+x toward the north
 wall), y up (the room's floor at 0, the genkan's stones at -0.09 to -0.11), z out to the street.
 
@@ -448,5 +448,5 @@ bpy.context.collection.objects.link(root)
 for o in parts:
     o.parent = root
 print("GENKANDOOR_TRIS", sum(len(o.data.polygons) for o in parts), {o.name: len(o.data.polygons) for o in parts})
-export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "genkandoor.glb"), os.path.join(PROJECT, "blender", "genkandoor.blend"), PREVIEW)
+export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "genkanDoor.glb"), os.path.join(PROJECT, "blender", "genkandoor.blend"), PREVIEW)
 print("GENKANDOOR_DONE")

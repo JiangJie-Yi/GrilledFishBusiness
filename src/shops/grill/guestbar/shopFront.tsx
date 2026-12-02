@@ -192,7 +192,7 @@ export function doorLight(dt = 0) {
  * after every walk's frame and before it's drawn), so none walks through a leaf's edge. The glass seen through a little, from either side;
  * a wooden rumble as it runs, a knock as it shuts.
  */
-const DOOR_URL = import.meta.env.BASE_URL + 'models/genkandoor.glb'
+const DOOR_URL = import.meta.env.BASE_URL + 'models/genkanDoor.glb'
 useGLTF.preload(DOOR_URL)
 /** frosted glass: a pale grey-blue, seen through a little (the noren and the night behind it), from either side; no transmission (rule 5) */
 const DOOR_GLASS = new THREE.MeshToonMaterial({ color: '#e4e9ec', transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false })

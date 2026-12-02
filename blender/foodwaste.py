@@ -1,4 +1,4 @@
-"""The kitchen's food-waste bin (foodwaste.glb, node "FoodWaste"; the owner's, 2026-11-10: the woven basket on the floor by the cook made a
+"""The kitchen's food-waste bin (foodWaste.glb, node "FoodWaste"; the owner's, 2026-11-10: the woven basket on the floor by the cook made a
 food-waste bin, the basket put out on the bar for the customers): a round bin of olive-green plastic, a little wider at its top, a rolled rim,
 two grips moulded into its sides, a few ribs round its lower part; its lid sat on it a little askew, domed, a bar of a handle across it; a white
 label on its front (the game writes on it: "WasteLabel"). About 400 triangles. Its foot at y 0, its middle over the origin, its front to +z.
@@ -157,5 +157,5 @@ if PREVIEW:
     world = bpy.data.worlds.new("PreviewWorld")
     world.color = (0.45, 0.43, 0.4)
     bpy.context.scene.world = world
-export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "foodwaste.glb"), os.path.join(PROJECT, "blender", "foodwaste.blend"), PREVIEW)
+export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "foodWaste.glb"), os.path.join(PROJECT, "blender", "foodwaste.blend"), PREVIEW)
 print("FOODWASTE_DONE")

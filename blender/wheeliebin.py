@@ -1,6 +1,6 @@
 """The recycling bins before the shop, made after the owner's own (items 1123 to 1125: 「這三張紙拿掉，然後我需要複刻一份 就是3個垃圾桶 用
 hover 也能辨別的出差異。」「也能互動打開」「複刻候取代掉它」; item 1114 had his trash_can.glb, Sketchfab's, each bin one mesh with its lid, so
-no lid could lift): one wheelie bin, its lid its own piece hinged along its back: wheeliebin.glb.
+no lid could lift): one wheelie bin, its lid its own piece hinged along its back: wheeledRecyclingBins.glb.
 
 Its nodes, in the game's frame (y up, its front toward +z, its foot's middle at the origin; metres, a real 240-litre bin's size: 0.56
 across at its rim, 0.61 deep with its handle, 1.06 tall with its lid shut):
@@ -727,7 +727,7 @@ if PREVIEW:
     bpy.context.scene.world = world
     # (the body tinted navy for the preview, as the game has it)
     M["body"].node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.18, 0.25, 0.45, 1)
-export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "wheeliebin.glb"),
+export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "wheeledRecyclingBins.glb"),
             os.path.join(PROJECT, "blender", "wheeliebin.blend"), PREVIEW)
 if PREVIEW:
     # (and one with its lid up as the game lifts it, after it's out: what's in it, and the lid clear of the handle; only the PET bottles'

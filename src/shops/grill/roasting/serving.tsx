@@ -23,7 +23,7 @@ const popIn = (x: number) => {
   const t = (x - 0.55) / 0.45, c = 1.70158
   return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2
 }
-const KAKU_URL = import.meta.env.BASE_URL + 'models/kakubat.glb'
+const KAKU_URL = import.meta.env.BASE_URL + 'models/kakuBat.glb'
 const TRAY_OFF_AT = TRAY_OFF.toArray() as [number, number, number]
 /** the tray and the tongs (blender/kakubat.py), made once: the steel the kitchen's (the studio in it), the rack's wires their picture with
  * the gaps cut out (seen from either side), an ink line round the tray; the tongs' two arms, each turned about its hinge to close them */

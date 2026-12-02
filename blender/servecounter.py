@@ -1,4 +1,4 @@
-"""The kitchen's serving counter (配膳台, servecounter.glb; item 167, the owner's, 2026-11-15: the takeaways' boxes stood in a plate at the cook
+"""The kitchen's serving counter (配膳台, serveCounter.glb; item 167, the owner's, 2026-11-15: the takeaways' boxes stood in a plate at the cook
 table's plating place, "if it's the orders that do it, a serving counter, there in the red box": the floor between the cook table and the
 freezer). Wood and bamboo (item 403, the owner's, 2026-11-20: 「這要用木竹」: since items 254 and 286 it was all bamboo, its top, its back, its
 ends and its doors woven 網代 over all of them, a flat picture of weaving): a board of pale hinoki for its top, its edges eased round; a frame
@@ -754,6 +754,6 @@ for o in (top, front):
     bpy.context.collection.objects.link(o)
     o.parent = root
 print("SERVE_TRIS", sum(len(p.vertices) - 2 for o in [counter] + doors for p in o.data.polygons))
-export_dish(root, [counter, top, front, root] + doors, os.path.join(PROJECT, "public", "models", "servecounter.glb"),
+export_dish(root, [counter, top, front, root] + doors, os.path.join(PROJECT, "public", "models", "serveCounter.glb"),
             os.path.join(PROJECT, "blender", "servecounter.blend"), PREVIEW)
 print("SERVE_DONE")

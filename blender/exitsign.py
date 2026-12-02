@@ -131,5 +131,5 @@ if PREVIEW:
     world = bpy.data.worlds.new("PreviewWorld")
     world.color = (0.3, 0.3, 0.32)
     bpy.context.scene.world = world
-export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "exitsign.glb"), os.path.join(PROJECT, "blender", "exitsign.blend"), PREVIEW)
+export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "exitSign.glb"), os.path.join(PROJECT, "blender", "exitsign.blend"), PREVIEW)
 print("EXIT_DONE")

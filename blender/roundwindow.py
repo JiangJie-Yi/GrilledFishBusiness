@@ -1,4 +1,4 @@
-"""The round window's woodwork (丸窓, roundwindow.glb, node "RoundWindowWood"), the paper behind it drawn by the game:
+"""The round window's woodwork (丸窓, roundWindow.glb, node "RoundWindowWood"), the paper behind it drawn by the game:
 - RoundFrame: the frame, a ring of keyaki turned to a moulded profile (a lip over the reveal, a chamfer, a broad face, an outer
   roundover down to the wall), made as such a frame is, of four bent segments, each its own tone, the grain running round with it and a
   fine joint where one meets the next;
@@ -193,5 +193,5 @@ if PREVIEW:
     w.use_nodes = True
     w.node_tree.nodes["Background"].inputs[0].default_value = (0.75, 0.72, 0.66, 1)
     bpy.context.scene.world = w
-export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "roundwindow.glb"), os.path.join(PROJECT, "blender", "roundwindow.blend"), PREVIEW)
+export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "roundWindow.glb"), os.path.join(PROJECT, "blender", "roundwindow.blend"), PREVIEW)
 print("ROUNDWINDOW_DONE", len(parts))

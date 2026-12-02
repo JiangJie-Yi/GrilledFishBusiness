@@ -1,5 +1,5 @@
 """The brewer's plastic beer crate (P箱) the empty and full bottles stand in by the drinks fridges (the owner's: its hand-holds cut through,
-not painted on black, and plastic to look at): bottlecrate.glb, node "BottleCrate".
+not painted on black, and plastic to look at): bottleCrate.glb, node "BottleCrate".
 
 A tray of moulded plastic 0.36 x 0.29 x 0.2 (the game's frame: y up, x along its long sides, z across; its floor's middle at the origin):
 walls 12 mm thick with a hand-hold opening near the top of each (each wall four plain boxes round it: no boolean cut); a lip round the rim; vertical ribs standing out along
@@ -179,5 +179,5 @@ if PREVIEW:
     world = bpy.data.worlds.new("PreviewWorld")
     world.color = (0.45, 0.43, 0.4)
     bpy.context.scene.world = world
-export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "bottlecrate.glb"), os.path.join(PROJECT, "blender", "bottlecrate.blend"), PREVIEW)
+export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "bottleCrate.glb"), os.path.join(PROJECT, "blender", "bottlecrate.blend"), PREVIEW)
 print("CRATE_DONE")

@@ -391,7 +391,7 @@ if PREVIEW:
     world = bpy.data.worlds.new("W")
     world.color = (0.35, 0.33, 0.3)
     bpy.context.scene.world = world
-export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "sidebowls.glb"), os.path.join(PROJECT, "blender", "sidebowls.blend"), PREVIEW)
+export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "sideBowls.glb"), os.path.join(PROJECT, "blender", "sidebowls.blend"), PREVIEW)
 if PREVIEW:
     for o in parts:
         o.location = (0, 0, 0)

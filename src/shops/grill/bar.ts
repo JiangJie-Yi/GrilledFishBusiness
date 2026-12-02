@@ -611,7 +611,7 @@ export const FRIDGE_GAP = -0.006
 /** how far behind a fridge's back face the stocker stands to fill it (item 746: 12 cm behind the wall's back as it stood 5.5 cm out, item
  * 535; 6 before that, his hands hung into its back) */
 const FRIDGE_FILL = 0.387
-/** the drinks fridge as made (blender's drinkfridge.glb: across, up, deep), in its own frame, and as it stands in the room: the same (item
+/** the drinks fridge as made (blender's drinkFridge.glb: across, up, deep), in its own frame, and as it stands in the room: the same (item
  * 1101, the owner's 「有些傢俱的比例你改的小過頭了，先從冷飲櫃著手…先調回本來比例，然後把紅框高度給去除」: item 1097 drew it ROOM_K the size,
  * its bottles 0.6 of the bar's; as made again, its shelves each just over the tallest drink on the one under it, 2.17 high then 1.62) */
 export const FRIDGE_MODEL = { W: 0.86, H: 1.62, D: 0.75 }

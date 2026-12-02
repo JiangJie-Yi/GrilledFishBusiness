@@ -177,7 +177,7 @@ const RACK_OUT = 0.16
 /** the step stool before the basin (blender/stepstool.py, item 221, the owner's, 2026-11-16: 「在流理台前面加一張小矮凳，供給使用者洗碗盤用」):
  * in the sink's own frame (its metres), stood before the basin; toon-shaded and inked as the room's things are, one batch by material. Its
  * StepStoolTop empty kept, for GuestBar3D to stand those washing on it */
-const STEP_STOOL_URL = import.meta.env.BASE_URL + 'models/stepstool.glb'
+const STEP_STOOL_URL = import.meta.env.BASE_URL + 'models/stepStool.glb'
 useGLTF.preload(STEP_STOOL_URL)
 /** where it stands in the sink's frame: its middle before the basin's (the basin's x from -0.71 to -0.09), its back clear of the noren
  * hung before the cupboard (its foot sways out to 0.415; at 0.435 a corner of the top went into it: clips.mjs) (blender/sink.py) */

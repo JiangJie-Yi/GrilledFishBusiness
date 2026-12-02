@@ -40,7 +40,7 @@ import { tick } from '@/scene/kit/speed'
 // (which model a job and a sex is dressed as, and each person's own skin, hair and glasses: data/crewLook, the list their picture in the
 // office draws from too (item 321))
 type Variant = CrewVariant
-const url = (v: Variant) => import.meta.env.BASE_URL + `models/crew_${v}.glb`
+const url = (v: Variant) => import.meta.env.BASE_URL + `models/crew${v[0].toUpperCase()}${v.slice(1)}.glb`
 const VARIANTS: Variant[] = ['chef', 'chefF', 'server', 'serverF', 'stock']
 /** which face each place wears (item 466): its kind and its design's number on scene/faceSheet's LOOKS */
 const CREW_LOOK: Record<Variant, [FaceKind, number]> = { chef: ['male', 0], server: ['male', 1], stock: ['male', 2], chefF: ['female', 0], serverF: ['female', 1] }

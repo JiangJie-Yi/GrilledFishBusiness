@@ -1,4 +1,4 @@
-"""The shop's light switch on the wall by the door: lightswitch.glb, a Japanese wide rocker switch (ワイドスイッチ) in ivory.
+"""The shop's light switch on the wall by the door: lightSwitch.glb, a Japanese wide rocker switch (ワイドスイッチ) in ivory.
 
 - "SwitchPlate": the cover plate, a soft-cornered rectangle with a fine bevel, standing a little proud of the wall, its frame a shade warmer
   than the face; the opening for the rocker.
@@ -8,7 +8,7 @@
   is found in the dark.
 
 The game's frame: y up, the wall at z = 0, the face toward +z; 9 cm wide and 14 cm tall. With SWITCH=slim, the slim one (スリムスイッチ)
-instead: lightswitch-slim.glb, 3.4 cm wide and 12 cm tall, its rocker narrow, for a door frame's post (the toilets' switches, between their
+instead: lightSwitchSlim.glb, 3.4 cm wide and 12 cm tall, its rocker narrow, for a door frame's post (the toilets' switches, between their
 doors where the sliding doors don't cover them: the owner's).
 
 Run:
@@ -127,5 +127,5 @@ plate.parent = root
 for r_ in rockers:
     r_.parent = root
 NAME = "lightswitch-slim" if SLIM else "lightswitch-double" if DOUBLE else "lightswitch"
-export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", NAME + ".glb"), os.path.join(PROJECT, "blender", NAME + ".blend"), None)
+export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", {"lightswitch": "lightSwitch", "lightswitch-slim": "lightSwitchSlim", "lightswitch-double": "lightSwitchDouble"}[NAME] + ".glb"), os.path.join(PROJECT, "blender", NAME + ".blend"), None)
 print("SWITCH_DONE", sum(len(p.vertices) - 2 for o in parts for p in o.data.polygons))

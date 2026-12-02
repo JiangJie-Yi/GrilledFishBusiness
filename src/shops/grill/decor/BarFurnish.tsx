@@ -12,12 +12,12 @@ import { inkModel } from '@/scene/render/inkHull'
  * the room's ink line round them; the pot's glaze keeps a little gloss.
  */
 const STOOL_URL = import.meta.env.BASE_URL + 'models/stool.glb'
-const TILLSTOOL_URL = import.meta.env.BASE_URL + 'models/tillstool.glb'
-const BAMBOO_URL = import.meta.env.BASE_URL + 'models/bamboopot.glb'
+const TILLSTOOL_URL = import.meta.env.BASE_URL + 'models/tillStool.glb'
+const BAMBOO_URL = import.meta.env.BASE_URL + 'models/bambooPot.glb'
 /** the tall clump of bamboo in its charred-cedar box out by the door (blender/bamboo.py, item 703) */
 const DOOR_BAMBOO_URL = import.meta.env.BASE_URL + 'models/bamboo.glb'
 const TOILET_URL = import.meta.env.BASE_URL + 'models/toilet.glb'
-const WASH_URL = import.meta.env.BASE_URL + 'models/washstand.glb'
+const WASH_URL = import.meta.env.BASE_URL + 'models/washStand.glb'
 const GLOSSY = new Set(['StoolBrass', 'PotGlaze', 'WcChina', 'WcIvory', 'WcChrome', 'WcWater', 'WashBrass', 'WashMirror', 'WashBowl', 'WashSoap', 'WashFrame', 'BitWalnut',
   'JetPearl', 'JetSteel', 'JetAcrylic', 'TowelSteel', 'TowelAbs'])
 /** a few made as asked (the owner's): the toilet's china a warm ivory, glazed (clear coat, a little rough); its chrome bright metal; the

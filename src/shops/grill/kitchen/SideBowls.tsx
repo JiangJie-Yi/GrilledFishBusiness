@@ -15,7 +15,7 @@ import { beatAt, fillAt, RICE_BEATS, SOUP_BEATS } from '@/game/kitchen/sides'
 import { BOWL_LIFT } from '@/scene/people/bowlLift'
 import { BOWLS } from '@/shops/grill/bar'
 
-export const SIDEBOWLS_URL = import.meta.env.BASE_URL + 'models/sidebowls.glb'
+export const SIDEBOWLS_URL = import.meta.env.BASE_URL + 'models/sideBowls.glb'
 useGLTF.preload(SIDEBOWLS_URL)
 
 const UP = new THREE.Vector3(0, 1, 0)

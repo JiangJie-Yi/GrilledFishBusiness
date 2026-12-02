@@ -1,4 +1,4 @@
-"""The shop's two upright drink fridges (drinkfridge.glb), made here in place of the downloaded one (the owner's: it was the heaviest thing in
+"""The shop's two upright drink fridges (drinkFridge.glb), made here in place of the downloaded one (the owner's: it was the heaviest thing in
 the room, its parts and its outlines some 8,500 triangles and nine draws a fridge, and someone else's model): a commercial one-door cooler in
 plain boxes and planes, about 400 triangles.
 
@@ -388,5 +388,5 @@ if PREVIEW:
     world = bpy.data.worlds.new("PreviewWorld")
     world.color = (0.45, 0.43, 0.4)
     bpy.context.scene.world = world
-export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "drinkfridge.glb"), os.path.join(PROJECT, "blender", "drinkfridge.blend"), PREVIEW)
+export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "drinkFridge.glb"), os.path.join(PROJECT, "blender", "drinkfridge.blend"), PREVIEW)
 print("FRIDGE_DONE")

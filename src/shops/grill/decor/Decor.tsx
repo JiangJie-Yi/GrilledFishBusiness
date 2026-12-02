@@ -492,7 +492,7 @@ const COUNTER_TOP = GRILL_OFFSET.y - KITCHEN_DROP + WORK_TOP
  */
 /** the rice tub's model (blender/ricetub.py) cut into its body, its lid (lifted off) and the rice with its paddle (shown with the lid off),
  * in the room's toon light, the copper keeping a little shine */
-const RICETUB_URL = import.meta.env.BASE_URL + 'models/ricetub.glb'
+const RICETUB_URL = import.meta.env.BASE_URL + 'models/riceTub.glb'
 let riceParts: { body: THREE.Object3D; lid: THREE.Object3D; rice: THREE.Object3D } | null = null
 export function useRiceTub() {
   const gltf = useGLTF(RICETUB_URL) as unknown as { scene: THREE.Group }
@@ -898,7 +898,7 @@ useGLTF.preload(KNIVES_URL)
 /** the miso soup's pot (blender/misopot.py), on a little stand of the rice tub's beside it (the owner's: where the tub stood), steaming; how
  * big the pot's drawn, and how high the stand's top is (a little lower than the tub's). (Taken away a while on a misreading, and put back:
  * the owner's.) */
-const MISOPOT_URL = import.meta.env.BASE_URL + 'models/misopot.glb'
+const MISOPOT_URL = import.meta.env.BASE_URL + 'models/misoPot.glb'
 useGLTF.preload(MISOPOT_URL)
 // (beside the rice tub, on its far side from the cook table, in a row with it (the owner's: it stood behind the tub, where the crew stand))
 // (on the warming counter's second well (WARMER): it stood on a little stand of its own)
@@ -1019,7 +1019,7 @@ function MisoPot() {
  * into the tub. Pointed at, it says how it's getting on. Its rice paddle stands in the holder clipped to its front right (item 618, the
  * owner's 「打飯的飯勺請跟電鍋做一起」): part of it, moved and picked with it in the editor; taken out and put back by the one scooping.
  */
-const DENKI_URL = import.meta.env.BASE_URL + 'models/denkinabe.glb'
+const DENKI_URL = import.meta.env.BASE_URL + 'models/denkiNabe.glb'
 useGLTF.preload(DENKI_URL)
 // (on the warming counter's last well (WARMER): it stood on a little stand of its own)
 // (on the rice-ball counter (PREP_AT), at its sink end (its rice is washed there), larger (the owner's, 2026-11-11: the rice is taken from it))
@@ -1570,12 +1570,12 @@ const CAB_WARM = new THREE.Color('#fff0d6')
 const GLOW_AT = [new THREE.Color('#2e2a28'), new THREE.Color('#6a2814'), new THREE.Color('#b8461e')]
 const LAMP_AT = [new THREE.Color('#3a1a14'), new THREE.Color('#ff7a3a'), new THREE.Color('#ffb060')]
 /**
- * The rice-ball counter (blender/warmer.py's prepcounter.glb; the owner's, 2026-11-11: where the warming counter stood, a counter for making
+ * The rice-ball counter (blender/warmer.py's prepCounter.glb; the owner's, 2026-11-11: where the warming counter stood, a counter for making
  * the rice balls): made like the sink, its height; on it a hinoki board with rice balls and their nori, a bowl of hand water, a box of nori
  * and a salt pot, and the electric cooker at its sink end (DENKI_AT): the cook takes the rice from the cooker and shapes them here. Never
  * moves: drawn by material.
  */
-const PREP_URL = import.meta.env.BASE_URL + 'models/prepcounter.glb'
+const PREP_URL = import.meta.env.BASE_URL + 'models/prepCounter.glb'
 useGLTF.preload(PREP_URL)
 // (up against the warmer's right end, in line with it (the owner's, 2026-11-11: 併桌): their tops' ends 2 mm apart (each 0.02 proud of its
 // cabinet); it stood back in the kitchen at along 5.19, lay 3.4)
@@ -1748,7 +1748,7 @@ export function dressSake(r: THREE.Object3D, made: Map<THREE.Material, THREE.Mat
   // (no ink round the drink inside: its outline would show through the glass)
   inkModel(r, (m) => /Liquid/.test((m.material as THREE.Material).name) || /Liquid|Cord/.test(m.name), { width: 0.0012, weld: true })
 }
-const SAKESTAND_URL = import.meta.env.BASE_URL + 'models/sakestand.glb'
+const SAKESTAND_URL = import.meta.env.BASE_URL + 'models/sakeStand.glb'
 useGLTF.preload(SAKESTAND_URL)
 /** where it stands on the cook table (the scene's frame: the strip between the lantern and the crate, half way, as far from the bar's lip
  * as from the hearth's frame (measured, item 73)), its turn (along that strip, its front to the bar) and its size (a 1.8 l bottle as tall as

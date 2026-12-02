@@ -10,7 +10,7 @@ import { BAKE_COATS, coatPicture, SUZU_MAT, suzuAt, thicken } from './catCoat'
  * facing +z, its foot's middle at its origin; toon-shaded and inked as the room's things are, all of it one batch by material. Its raised paw
  * stays still (item 223, the owner's, 2026-11-16: 「你手別動好了，會不會比較好看」: it beckoned by a morph target before, items 97 and 163).
  */
-const URL = import.meta.env.BASE_URL + 'models/ownluckycat.glb'
+const URL = import.meta.env.BASE_URL + 'models/ownLuckyCat.glb'
 useGLTF.preload(URL)
 export function OwnLuckyCat() {
   const gltf = useGLTF(URL) as unknown as { scene: THREE.Group }

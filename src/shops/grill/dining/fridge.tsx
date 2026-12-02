@@ -24,7 +24,7 @@ import { shelfSize, shelfLayout } from './shelves'
 import { DrinkBottle } from './bottles'
 import { SakeCup } from './cups'
 
-const FRIDGE_URL = import.meta.env.BASE_URL + 'models/drinkfridge.glb'
+const FRIDGE_URL = import.meta.env.BASE_URL + 'models/drinkFridge.glb'
 /**
  * The drink fridges' cabinet (blender/drinkfridge.py: made in place of the downloaded one, the owner's: its parts and outlines were some 8,500
  * triangles and nine draws a fridge): a commercial cooler in matte black lacquered metal, a pair of black-framed glass doors with a mullion

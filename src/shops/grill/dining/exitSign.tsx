@@ -5,7 +5,7 @@ import { reflectStudio } from '@/scene/render/studio'
 import { useGLTF } from '@react-three/drei'
 import { canvasTex } from './base'
 
-const EXIT_URL = import.meta.env.BASE_URL + 'models/exitsign.glb'
+const EXIT_URL = import.meta.env.BASE_URL + 'models/exitSign.glb'
 /** the language on screen (App sets the page's lang), followed as it's switched */
 function useDocLang() {
   const read = () => (typeof document === 'undefined' ? 'zh-Hant' : document.documentElement.lang || 'zh-Hant')

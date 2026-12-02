@@ -1,5 +1,5 @@
 """The recycling cart before the shop (子母回收車, item 853, the owner's 「這邊增加子母回收車」, his picture's red box on the front gravel's end at
-the building's corner under the sake): recyclecart.glb, node "RecycleCart".
+the building's corner under the sake): recycleCart.glb, node "RecycleCart".
 
 A mother cart (母車) of square steel tube painted a dark green-grey on four casters, its push handle at one end with a black rubber grip, a
 rail round the bins' middle to hold them; on it three child bins (子桶) that lift out, each its own colour by what goes in (the shop's
@@ -478,6 +478,6 @@ if PREVIEW:
     world = bpy.data.worlds.new("PreviewWorld")
     world.color = (0.45, 0.43, 0.4)
     bpy.context.scene.world = world
-export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "recyclecart.glb"),
+export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "recycleCart.glb"),
             os.path.join(PROJECT, "blender", "recyclecart.blend"), PREVIEW)
 print("RECYCLECART_DONE")

@@ -1,4 +1,4 @@
-"""Cardboard cases of drinks (段ボール), stacked by the crates at the back of the drinks: drinkcartons.glb, node "DrinkCartons".
+"""Cardboard cases of drinks (段ボール), stacked by the crates at the back of the drinks: drinkCartons.glb, node "DrinkCartons".
 
 Nine cases (the owner: bigger cases, more of them, stacked up high): two side by side to a layer, four layers each a little askew on the
 last, one on top turned across, about 1.1 tall. The game's frame: y up, the stack standing on y = 0, its middle at the origin; each case 0.40
@@ -181,5 +181,5 @@ if PREVIEW:
     lt = bpy.data.objects.new("Key", bpy.data.lights.new("Key", "SUN")); lt.data.energy = 4.5
     bpy.context.collection.objects.link(lt); lt.location = P(2, 3, 2); lt.rotation_euler = (P(0, 0, 0) - lt.location).to_track_quat("-Z", "Y").to_euler()
     w = bpy.data.worlds.new("W"); w.color = (0.35, 0.35, 0.37); bpy.context.scene.world = w
-export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "drinkcartons.glb"), os.path.join(PROJECT, "blender", "drinkcartons.blend"), PREVIEW)
+export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "drinkCartons.glb"), os.path.join(PROJECT, "blender", "drinkcartons.blend"), PREVIEW)
 print("CARTONS_DONE", sum(len(p.vertices) - 2 for o in parts for p in o.data.polygons))

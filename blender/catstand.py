@@ -1,4 +1,4 @@
-"""The beckoning cats' stand by the way in (招き猫の台): catstand.glb, node "CatStand", three steps of dark wood, each with a red felt
+"""The beckoning cats' stand by the way in (招き猫の台): catStand.glb, node "CatStand", three steps of dark wood, each with a red felt
 (緋毛氈) laid over its top and down its front, the next step standing on the felt. In metres, z up; the stand's back (against the wall) at
 x 0.10, its front toward -x, its middle along the wall at y 0 (the game's frame: x out from the wall, y up, z along it; z here is the game's
 y, -y the game's z).
@@ -133,6 +133,6 @@ for o in parts:
     tris += len(o.data.loop_triangles)
     print(f"PART {o.name}: {len(o.data.loop_triangles)} tris")
 print("TOTAL_TRIS", tris)
-out = os.path.join(PROJECT, "public", "models", "catstand.glb")
+out = os.path.join(PROJECT, "public", "models", "catStand.glb")
 export_dish(root, parts, out, os.path.join(PROJECT, "blender", "catstand.blend"), preview=PREVIEW)
 print("WROTE", out)

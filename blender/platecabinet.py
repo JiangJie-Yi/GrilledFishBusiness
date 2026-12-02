@@ -1,4 +1,4 @@
-"""The dish cabinet's base (食器棚の下台): platecabinet.glb, node "PlateCabinet", a low cupboard of warm cedar the dish rack (PlateRack.tsx)
+"""The dish cabinet's base (食器棚の下台): plateCabinet.glb, node "PlateCabinet", a low cupboard of warm cedar the dish rack (PlateRack.tsx)
 stands on. Its carcass and a thick top board overhanging a little, a plinth set back at the foot; across the top two drawers (for the
 chopsticks and the cloths), each with a small brass pull; below them a pair of sliding doors (引き違い戸) in two tracks, frame and panel, the
 panels flat-sawn with their figure, each with a sunk oval pull. The grain runs along every member (its own UVs), the panels' figure laid
@@ -498,5 +498,5 @@ if PREVIEW:
         lt.location = loc
         lt.rotation_euler = (P(0, 0.3, 0) - loc).to_track_quat("-Z", "Y").to_euler()
     w = bpy.data.worlds.new("W"); w.color = (0.35, 0.35, 0.37); bpy.context.scene.world = w
-export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "platecabinet.glb"), os.path.join(PROJECT, "blender", "platecabinet.blend"), PREVIEW)
+export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "plateCabinet.glb"), os.path.join(PROJECT, "blender", "platecabinet.blend"), PREVIEW)
 print("CABINET_DONE", sum(len(p.vertices) - 2 for o in parts if o.type == "MESH" for p in o.data.polygons))

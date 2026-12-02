@@ -11,9 +11,9 @@ import { setTip } from '@/scene/interact/hoverTip'
 import { getLights, pressLightSwitch, useLights } from '@/scene/render/lightsStore'
 import { lightOn, type Circuit } from '@/game/world/roomLights'
 
-const SWITCH_URL = import.meta.env.BASE_URL + 'models/lightswitch.glb'
+const SWITCH_URL = import.meta.env.BASE_URL + 'models/lightSwitch.glb'
 /** the slim one (スリムスイッチ, 3.4 cm by 12): the toilets', on the post between their two doors */
-const SWITCH_SLIM_URL = import.meta.env.BASE_URL + 'models/lightswitch-slim.glb'
+const SWITCH_SLIM_URL = import.meta.env.BASE_URL + 'models/lightSwitchSlim.glb'
 /**
  * The light switch on the wall by the door (blender/lightswitch.py): an ivory wide rocker at hand height. A click puts the shop's lights out
  * or on again (scene/lightsStore; the lamps and the room's light follow it): the rocker rocks over, and while the lights are out its
@@ -84,7 +84,7 @@ export function LightSwitch({ circuit = 'room', slim = false }: { circuit?: Circ
 }
 useGLTF.preload(SWITCH_URL)
 useGLTF.preload(SWITCH_SLIM_URL)
-const SWITCH_DOUBLE_URL = import.meta.env.BASE_URL + 'models/lightswitch-double.glb'
+const SWITCH_DOUBLE_URL = import.meta.env.BASE_URL + 'models/lightSwitchDouble.glb'
 /** one plate, two rockers (blender/lightswitch.py, SWITCH=double): each its own circuit, its own guide light; which one's pointed at or
  * pressed by which side of the plate the pointer's on (the first, -x, on the left) */
 export function DoubleSwitch({ circuits }: { circuits: [Circuit, Circuit] }) {

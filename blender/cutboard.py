@@ -1,6 +1,6 @@
 """The big chopping board (大砧板) in front of the fire, where an order's raw food is set out:
 
-- cutboard.glb, node "CutBoard": a thick board in the same warm, hand-painted wood as the cut-fish board at the table's corner (orange-brown,
+- cutBoard.glb, node "CutBoard": a thick board in the same warm, hand-painted wood as the cut-fish board at the table's corner (orange-brown,
   long painterly grain, darker toward its edges), 1.6 long by 0.9 deep (the game's tray units; the game scales it with the rest of the
   table), its top from y=0.045 down to -0.01. Not a plain slab: its outline a soft rounded oblong, a little fuller at one end than the
   other, as a board cut from one piece is, every edge eased round; an oval hole through it near the fuller end to hang it up by, a hand's
@@ -145,5 +145,5 @@ for p in o.data.polygons:
 root = bpy.data.objects.new("CutBoardRoot", None)
 bpy.context.collection.objects.link(root)
 o.parent = root
-export_dish(root, [o, root], os.path.join(PROJECT, "public", "models", "cutboard.glb"), os.path.join(PROJECT, "blender", "cutboard.blend"), None)
+export_dish(root, [o, root], os.path.join(PROJECT, "public", "models", "cutBoard.glb"), os.path.join(PROJECT, "blender", "cutboard.blend"), None)
 print("CUTBOARD_DONE", len(o.data.polygons))

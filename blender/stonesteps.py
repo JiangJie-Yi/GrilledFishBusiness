@@ -1,4 +1,4 @@
-"""The two stone steps down from the genkan to the street (stonesteps.glb; item 352, the owner's, 2026-11-18: 「石階梯太假了吧」 over item
+"""The two stone steps down from the genkan to the street (stoneSteps.glb; item 352, the owner's, 2026-11-18: 「石階梯太假了吧」 over item
 342's steps: two boxes in the base's masonry picture, read as bricks stacked). Each one long slab the doorway's width, its edges eased, the
 tread's front edge worn rounder, faced in the genkan floor's crazy paving (item 395, the owner's, 2026-11-20: three styles of stone one over
 another at the way in, 「應該是由裡面第一種為主」): the floor's granite in stones each of its own outline and tint, in the floor's pebble-wash
@@ -1271,6 +1271,6 @@ if PREVIEW:
     world = bpy.data.worlds.new("PreviewWorld")
     world.color = (0.4, 0.4, 0.4)
     bpy.context.scene.world = world
-export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "stonesteps.glb"),
+export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "stoneSteps.glb"),
             os.path.join(PROJECT, "blender", "stonesteps.blend"), PREVIEW)
 print("STEPS_DONE")

@@ -1,4 +1,4 @@
-"""The kitchen's electric rice cooker (電鍋, the owner's: the rice for the rice balls is cooked in it), denkinabe.glb, in the game's units (the
+"""The kitchen's electric rice cooker (電鍋, the owner's: the rice for the rice balls is cooked in it), denkiNabe.glb, in the game's units (the
 rice tub's): a classic Taiwanese cooker, its round body a soft pastel green rounded at the shoulder and foot, a stainless rim and domed
 stainless lid with a black knob (node "DenkiLid": the game lifts it a little as the rice boils), two black side handles, and at the front
 the switch: a black lever (node "DenkiLever": down while it cooks, popped up when it's done) and its little lamp (material "DenkiLamp": the
@@ -234,5 +234,5 @@ if PREVIEW:
     world = bpy.data.worlds.new("PreviewWorld")
     world.color = (0.45, 0.43, 0.4)
     bpy.context.scene.world = world
-export_dish(root, parts + marks_ + [root], os.path.join(PROJECT, "public", "models", "denkinabe.glb"), os.path.join(PROJECT, "blender", "denkinabe.blend"), PREVIEW)
+export_dish(root, parts + marks_ + [root], os.path.join(PROJECT, "public", "models", "denkiNabe.glb"), os.path.join(PROJECT, "blender", "denkinabe.blend"), PREVIEW)
 print("DENKI_DONE")

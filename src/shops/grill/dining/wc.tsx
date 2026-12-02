@@ -768,7 +768,7 @@ function WcSlats({ x, z, y }: { x: [number, number]; z: [number, number]; y: num
 /** the washrooms' finer things (blender/wcdecor.py; the owner's, 2026-11-11: the plants finer, the lamp less plain and brighter): the hanging
  * wall lantern, the washstand's wall andon (item 702), the moss ball on its dish, the camellia in its bamboo vase; in the room's toon light,
  * the leaves and petals seen from both sides, inked and folded together by material, made once each and copied (sharing their shapes) */
-const WCDECOR_URL = import.meta.env.BASE_URL + 'models/wcdecor.glb'
+const WCDECOR_URL = import.meta.env.BASE_URL + 'models/wcDecor.glb'
 useGLTF.preload(WCDECOR_URL)
 const WCDECOR_MADE = new Map<string, THREE.Object3D>()
 const THIN = /Leaf|Petal|Fern|LanternPaper/
@@ -1164,7 +1164,7 @@ function WcRoom({ w, h, who, wing }: { w: number; h: number; who: 'm' | 'f'
     </group>
   )
 }
-const WCDOOR_URL = import.meta.env.BASE_URL + 'models/wcdoor.glb'
+const WCDOOR_URL = import.meta.env.BASE_URL + 'models/wcDoor.glb'
 /** the toilets' doors (blender/wcdoor.py): the sliding panel, a waist-high board shoji in cedar, and the doorway's frame, in the room's toon
  * light; a fresh copy of either at each call (each door slides on its own) */
 export function useWcDoor() {
