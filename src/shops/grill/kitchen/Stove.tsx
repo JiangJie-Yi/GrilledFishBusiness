@@ -293,9 +293,10 @@ export const Fryer = memo(function Fryer() {
 
 /** each dish's look at the customer's place (items 461, 469): its food (a node of blender/stovefood.py), on a plate or in the soup bowl */
 // (`size`: the food drawn smaller than it was made, to lie inside the plate's rim: the rolled omelette and the tempura were as long as the
-// plate is across (0.184), the omurice nearly so)
-const DISH_LOOK: Record<string, { node: string; bowl: boolean; lift: number; size?: number }> = {
-  Tamagoyaki: { node: 'Tamagoyaki', bowl: false, lift: 0.012, size: 0.78 }, Omurice: { node: 'Omurice', bowl: false, lift: 0.012, size: 0.88 },
+// plate is across (0.184); `plate`: a plate of its own instead of the round one: the omurice's long oval (item 1154, the owner's 「這蛋包飯也太
+// 小盤了」), the omelette's foot a millimetre over its floor)
+const DISH_LOOK: Record<string, { node: string; bowl: boolean; lift: number; size?: number; plate?: 'OmuPlate' }> = {
+  Tamagoyaki: { node: 'Tamagoyaki', bowl: false, lift: 0.012, size: 0.78 }, Omurice: { node: 'Omurice', bowl: false, lift: 0.010, plate: 'OmuPlate' },
   HandRoll: { node: 'HandRoll', bowl: false, lift: 0.012 }, Fries: { node: 'Fries', bowl: false, lift: 0.012 },
   Tempura: { node: 'Tempura', bowl: false, lift: 0.012, size: 0.82 }, EggDropSoup: { node: 'EggDropTop', bowl: true, lift: 0.042 },
 }
@@ -317,7 +318,9 @@ export const KitchenDishes = memo(function KitchenDishes({ seat, moving }: { sea
     const g = new THREE.Group()
     g.visible = false
     g.scale.setScalar(DISH_SCALE)
+    // (the omurice's plate the round one in a model made before it had its own (a page still holding that model as this is hot-swapped in))
     const plate = foodOf(food.scene, 'DishPlate'), bowl = foodOf(food.scene, 'SoupBowl')
+    const omuPlate = foodOf(food.scene, food.scene.getObjectByName('OmuPlate') ? 'OmuPlate' : 'DishPlate')
     const foods: Record<string, THREE.Object3D> = {}
     for (const [id, look] of Object.entries(DISH_LOOK)) {
       const f = foodOf(food.scene, look.node)
@@ -327,9 +330,14 @@ export const KitchenDishes = memo(function KitchenDishes({ seat, moving }: { sea
       foods[id] = f
       g.add(f)
     }
-    g.add(plate, bowl)
+    g.add(plate, omuPlate, bowl)
     toToon(g, () => null)
-    return { g, plate, bowl, foods }
+    // (the ink round the plates, the bowl and the food, as round the rest of the places' things (item 1154, the owner's 「不夠精美，python畫
+    // 得出黑線嗎?」: they had none); not round the soup's face, a flat round in its bowl, nor the omurice's thin line of ketchup (inked, it
+    // stood out as a black-edged sign over the egg))
+    inkModel(g, (m) => m.name.startsWith('EggDropTop') || !!m.parent?.name.startsWith('EggDropTop') || (m.material as THREE.Material).name === 'FoodKetchup',
+      { width: 0.0012, weld: true })
+    return { g, plate, omuPlate, bowl, foods }
   }), [food])
   useFrame(() => {
     // (the places' first, then those on their way; no list made each frame)
@@ -340,8 +348,9 @@ export const KitchenDishes = memo(function KitchenDishes({ seat, moving }: { sea
       if (!d) continue
       s.g.position.copy(d.at)
       s.g.rotation.y = d.yaw
-      const bowl = !!DISH_LOOK[d.id]?.bowl
-      s.plate.visible = !bowl
+      const look = DISH_LOOK[d.id], bowl = !!look?.bowl
+      s.plate.visible = !bowl && !look?.plate
+      s.omuPlate.visible = look?.plate === 'OmuPlate'
       s.bowl.visible = bowl
       for (const id in s.foods) s.foods[id].visible = id === d.id
     }

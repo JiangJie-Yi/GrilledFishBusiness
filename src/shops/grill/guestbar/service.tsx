@@ -289,6 +289,13 @@ export const KIND_SCALE: Record<PlateKind, number> = { round: PLATE_DIMS.round.w
  * counter's line (the plate's back at 0.04, the chopsticks' front row at -0.135 and only 0.11 to either side; the drink, the soup and the soy
  * dish behind at 0.08 to 0.13) */
 export const DISH_ALONG = 0.24, DISH_STEP = 0.155, DISH_LAY = -0.06
+/** (item 1154, the owner's 「這蛋包飯也太小盤了」) each dish's plate's half length along the counter where it's set: the round plate's, and
+ * past it the omurice's own long oval (0.27 by 0.19 at the dishes' 0.75): each side's dishes laid out from the long plate's end in turn by
+ * their own lengths (the same places as before for the round ones); and how far a dish is turned on a tray off lying along it (the oval's
+ * length along the tray's way forward, its width toward the bowls either side of it, as the round plate's was) */
+export const DISH_HALF_ROUND = 0.069
+export const DISH_HALF: Record<string, number> = { Omurice: (0.27 * 0.75) / 2 }
+export const DISH_TRAY_TURN: Record<string, number> = { Omurice: Math.PI / 2 }
 /** how long (ms, real time) a dish from the stove, the fryer or the board is waited on before the third cook makes it ahead of pouring the
  * sake, fetching plates and filling bowls (item 461's evening: last of them, it was never come to) */
 export const KITCHEN_DUE_MS = 12000

@@ -5,7 +5,9 @@ its own), and what's seen in the pans while it's made. No eyes on anything (the 
 Nodes (each its own; its origin the middle of its foot, where it sits on the plate):
 - "Tamagoyaki": the rolled omelette cut in four, the slices leaning a little each way, their cut faces showing its layers (a picture), a
   mound of grated daikon with a drop of soy beside them.
-- "Omurice": the omelette over its rice, an oval dome, golden, a zigzag of ketchup over its top, a sprig of parsley.
+- "Omurice": the omelette over its rice (item 1154, the owner's 「這蛋包飯也太小盤了，然後不夠精美」): a long oval pointed a little at
+  its ends as it's wrapped, smooth, golden (a picture: its sheen along its top, browned toward its ends and foot, its folds gathered at
+  the ends), a zigzag of ketchup lying on its top, three heads of parsley on it at one end; on its own plate, "OmuPlate".
 - "HandRoll": a hand roll (手巻き): a cone of nori standing, rice at its mouth, a stick of tamago, of cucumber and a piece of salmon out of
   it.
 - "Fries": a paper cone of chips standing, a dozen chips out of its top.
@@ -13,6 +15,8 @@ Nodes (each its own; its origin the middle of its foot, where it sits on the pla
   folded paper (kaishi).
 - "EggDropTop": egg-drop soup's face (a disc): a clear golden broth with ribbons of egg and green onion (a picture), for the soup bowl.
 - "PanEgg": beaten egg spread thin in the frying pan (an irregular round), and "PanRoll": the half-rolled omelette in the square pan.
+- "DishPlate": the round white plate the dishes are set on (but the omurice and the soup); "OmuPlate": the omurice's long oval plate
+  (0.27 by 0.19), made as the round one; "SoupBowl": the soup's lacquered bowl.
 
 The frame: metres; y up; x across; z toward the guest. Low-poly (docs/MODELING.md): every round at most 16 sides, ends laddered, under
 1,100 triangles all told.
@@ -73,6 +77,24 @@ for _ in range(40):
     d = np.sqrt((u - cx) ** 2 + (v - cy) ** 2)
     broth = mix(broth, (0.32, 0.62, 0.22), smooth(0.012, 0.006, d))
 SOUP_TEX = image("eggdrop_soup", np.clip(broth, 0, 1).astype(np.float32))
+# (item 1154: the omurice's omelette, along it end to end (u) and round it from its foot on the guest's side over its top to the far
+# side's (v): a golden egg mottled a little, a lighter sheen along its top, browned toward its ends and its foot, the egg's fine folds
+# gathered at either end where it was wrapped over the rice, a few freckles of brown)
+OW, OH = 256, 128
+ou = ((np.arange(OW) + 0.5) / OW)[None, :].repeat(OH, 0)
+ov = ((np.arange(OH) + 0.5) / OH)[:, None].repeat(OW, 1)
+oend = np.minimum(ou, 1 - ou)
+omu = mix((0.97, 0.79, 0.27), (0.95, 0.71, 0.19), fbm(OW, 6, 6, 4)[:OH, :])
+omu = mix(omu, (0.99, 0.89, 0.47), smooth(0.28, 0.0, np.abs(ov - 0.5)) * 0.55 * smooth(0.0, 0.2, oend))
+omu = mix(omu, (0.84, 0.54, 0.15), smooth(0.18, 0.0, oend) * 0.45)
+omu = mix(omu, (0.88, 0.60, 0.18), smooth(0.16, 0.0, np.minimum(ov, 1 - ov)) * 0.35)
+ofold = 0.5 + 0.5 * np.sin(ov * 46 + fbm(OW, 4, 4, 3)[:OH, :] * 6)
+omu = mix(omu, (0.85, 0.57, 0.16), smooth(0.65, 0.95, ofold) * smooth(0.14, 0.02, oend) * 0.6)
+for _ in range(26):
+    cx, cy, r_ = rng.uniform(0.12, 0.88), rng.uniform(0.2, 0.8), rng.uniform(0.006, 0.014)
+    d_ = np.sqrt(((ou - cx) * 2) ** 2 + (ov - cy) ** 2)
+    omu = mix(omu, (0.80, 0.50, 0.15), smooth(r_, r_ * 0.4, d_) * 0.5)
+OMU_TEX = image("omurice_egg", np.clip(omu, 0, 1).astype(np.float32))
 
 M = {
     "egg": pbr("FoodEgg", lin("#f2c548"), rough=0.5),
@@ -80,7 +102,7 @@ M = {
     "eggcut": pbr("FoodEggCut", (1, 1, 1), tex=CUT_TEX, rough=0.6),
     "daikon": pbr("FoodDaikon", lin("#f5f2ea"), rough=0.8),
     "soy": pbr("FoodSoyDrop", lin("#5a2a14"), rough=0.2),
-    "omelette": pbr("FoodOmelette", lin("#f4b938"), rough=0.4),
+    "omelette": pbr("FoodOmelette", (1, 1, 1), tex=OMU_TEX, rough=0.35),
     "ketchup": pbr("FoodKetchup", lin("#c8261e"), rough=0.3),
     "parsley": pbr("FoodParsley", lin("#3f8a2e"), rough=0.7),
     "nori": pbr("FoodNori", lin("#1d3326"), rough=0.6),
@@ -100,7 +122,8 @@ M = {
 parts = []
 
 
-def obj_of(name, bm, mats):
+def obj_of(name, bm, mats, smooth_=False, sharp=40):
+    """a part from its mesh, flat-shaded (`smooth_`: smooth, its folds over `sharp` degrees kept sharp)"""
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
@@ -110,7 +133,9 @@ def obj_of(name, bm, mats):
     for m_ in mats:
         o.data.materials.append(m_)
     for p_ in o.data.polygons:
-        p_.use_smooth = False
+        p_.use_smooth = smooth_
+    if smooth_:
+        o.data.set_sharp_from_angle(angle=math.radians(sharp))
     parts.append(o)
     return o
 
@@ -180,20 +205,77 @@ d0 = dome(bm, 0.09, 0.012, 0.022, 0.018, 0.022, segs=10, rings=3, mi=3)
 d1 = dome(bm, 0.096, 0.004, 0.006, 0.005, 0.0235, segs=6, rings=2, mi=4)
 obj_of("Tamagoyaki", bm, [M["egg"], M["eggtop"], M["eggcut"], M["daikon"], M["soy"]])
 
-# ---- omurice: an oval dome of omelette, a zigzag of ketchup over its top, a sprig of parsley at its end
+# ---- omurice (item 1154, the owner's 「這蛋包飯也太小盤了，然後不夠精美」: it was a flat-shaded dome on a saucer): the omelette over its
+# rice, a long oval pointed a little at its ends as it's wrapped (its width and height dying away toward them), smooth, lying on its own
+# plate's floor (the plate's flat floor out to 0.0945 along it: the omelette's ends inside it); a zigzag of ketchup lying on its top (a flat
+# ribbon following it, a hair over it); three heads of parsley on it at one end
+OL, OWD, OHT = 0.094, 0.050, 0.052          # its half length, half width and height
+
+
+def omu_at(t, f):
+    """a point on the omelette (the game's frame): `t` along it (-1 to 1), `f` round it (0 its foot on the guest's side, over its top at
+    0.5, 1 its foot on the far side); its width and height dying away toward its ends, a little squarer than a half-ellipse round it"""
+    k = max(0.0, 1 - abs(t) ** 2.4) ** 0.5
+    c, s_ = math.cos(math.pi * f), math.sin(math.pi * f)
+    return Vector((OL * t, OHT * k * abs(s_) ** 0.85, OWD * k * math.copysign(abs(c) ** 0.8, c)))
+
+
+def omu_on(t, f):
+    """a point on the omelette and its outward normal there (from its two slopes)"""
+    e = 1e-3
+    n = (omu_at(t, f + e) - omu_at(t, f - e)).cross(omu_at(t + e, f) - omu_at(t - e, f)).normalized()
+    return omu_at(t, f), (n if n.y >= 0 else -n)
+
+
 bm = bmesh.new()
-dome(bm, 0.0, 0.0, 0.085, 0.05, 0.045, segs=16, rings=4, mi=0)
-zig = []
-for i in range(7):
-    x = -0.055 + i * 0.0183
-    z = 0.016 * (1 if i % 2 else -1)
-    y = 0.045 * math.sqrt(max(0.0, 1 - (x / 0.085) ** 2 - (z / 0.05) ** 2)) + 0.002
-    zig.append(Vector((x, y, z)))
-tube(bm, zig, [0.0045] * len(zig), sides=4, mi=1)
-for k in range(3):
-    a = k * 2.1
-    tube(bm, [Vector((0.07, 0.03, 0.0)), Vector((0.07 + 0.016 * math.cos(a), 0.038, 0.016 * math.sin(a)))], [0.004, 0.007], sides=5, mi=2)
-obj_of("Omurice", bm, [M["omelette"], M["ketchup"], M["parsley"]])
+uvl = bm.loops.layers.uv.new()
+ST, RO = 11, 8                              # its rings along it, its points round it (foot to foot)
+ts_ = [0.965 * math.sin(math.pi / 2 * (2 * i / (ST - 1) - 1)) for i in range(ST)]
+grid = [[bm.verts.new(P(*omu_at(t, j / RO))) for j in range(RO + 1)] for t in ts_]
+for i in range(ST - 1):
+    for j in range(RO):
+        f = bm.faces.new((grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]))
+        f.material_index = 0
+        for lp, (ii, jj) in zip(f.loops, ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))):
+            lp[uvl].uv = ((ts_[ii] + 1) / 2, jj / RO)
+# (its two ends closed across, and its foot on the plate (unseen: closed so its shape is whole), each a ladder)
+for ring, t in ((grid[0][::-1], ts_[0]), (grid[-1], ts_[-1])):
+    for f in ladder_fill(bm, ring):
+        f.material_index = 0
+        for lp in f.loops:
+            lp[uvl].uv = ((t + 1) / 2 * 0.98 + 0.01, 0.5)
+for f in ladder_fill(bm, [g[0] for g in grid] + [g[RO] for g in reversed(grid)]):
+    f.material_index = 0
+    for lp in f.loops:
+        lp[uvl].uv = (0.5, 0.02)
+# (the ketchup: a zigzag across its top end to end as a squeezed bottle leaves it, its turns round, a thin ribbon lying on it (four sides:
+# wide and low, its underside a hair over the egg; smooth all round, so round in the light))
+pts = [(-0.64 + 1.28 * i / 20, 0.5 + 0.15 * math.sin(math.pi * 3 * i / 20 * 2 - math.pi / 2)) for i in range(21)]
+on = [omu_on(t, f) for t, f in pts]
+rings = []
+for i, (p, n) in enumerate(on):
+    d = (on[min(i + 1, len(on) - 1)][0] - on[max(i - 1, 0)][0]).normalized()
+    side = n.cross(d).normalized()
+    base = p + n * 0.0012
+    rings.append([bm.verts.new(P(*q)) for q in (base + side * 0.0042, base + n * 0.0027, base - side * 0.0042, base - n * 0.0006)])
+for i in range(len(rings) - 1):
+    for k in range(4):
+        f = bm.faces.new((rings[i][k], rings[i][(k + 1) % 4], rings[i + 1][(k + 1) % 4], rings[i + 1][k]))
+        f.material_index = 1
+for f in ladder_fill(bm, rings[0][::-1]) + ladder_fill(bm, rings[-1]):
+    f.material_index = 1
+# (the parsley: three little curly heads, each an icosahedron a little squashed, its points pushed in and out (curly, not a pea), sat on
+# the egg along its normal, a little into it)
+for t, f, r in ((0.70, 0.50, 0.012), (0.80, 0.42, 0.009), (0.76, 0.61, 0.010)):
+    p, n = omu_on(t, f)
+    c = p + n * (r * 0.6)
+    made = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1.0)
+    for v in made["verts"]:
+        k_ = r * rng.uniform(0.78, 1.22)
+        v.co = P(c.x + v.co.x * k_, c.y + v.co.z * k_ * 0.75, c.z - v.co.y * k_)
+    for f_ in {f_ for v in made["verts"] for f_ in v.link_faces}:
+        f_.material_index = 2
+obj_of("Omurice", bm, [M["omelette"], M["ketchup"], M["parsley"]], smooth_=True, sharp=95)
 
 # ---- the hand roll: a cone of nori standing (its point down), rice at its mouth, tamago, cucumber and salmon out of it
 bm = bmesh.new()
@@ -337,7 +419,23 @@ for i in range(len(rings) - 1):
         f.material_index = 1 if i == 2 else 0
 for f in ladder_fill(bm, rings[0][::-1]) + ladder_fill(bm, rings[-1]):
     f.material_index = 0
-obj_of("DishPlate", bm, [pbr("FoodPlate", lin("#f7f4ee"), rough=0.3), pbr("FoodPlateRim", lin("#2c4a7a"), rough=0.3)])
+PLATE_MATS = [pbr("FoodPlate", lin("#f7f4ee"), rough=0.3), pbr("FoodPlateRim", lin("#2c4a7a"), rough=0.3)]
+obj_of("DishPlate", bm, PLATE_MATS)
+# (item 1154, 「這蛋包飯也太小盤了」: the omurice's own plate, a long oval 0.27 by 0.19, made as the round one (its foot, its floor, its rim
+# rising, the indigo line round it, the same two materials), its floor flat out to 0.70 of it (0.0945 along it: the omelette's ends inside
+# it), 24 round it (the oval's long sides), smooth (its rim's folds sharp))
+bm = bmesh.new()
+n = 24
+RX, RZ = 0.135, 0.095
+prof = [(0.0, 0.0), (0.55, 0.0), (0.66, 0.0065), (0.924, 0.012), (1.0, 0.016), (0.957, 0.017), (0.70, 0.009)]
+rings = [[bm.verts.new(P(RX * r_ * math.cos(2 * math.pi * j / n), y_, RZ * r_ * math.sin(2 * math.pi * j / n))) for j in range(n)] for r_, y_ in prof[1:]]
+for i in range(len(rings) - 1):
+    for j in range(n):
+        f = bm.faces.new((rings[i][j], rings[i][(j + 1) % n], rings[i + 1][(j + 1) % n], rings[i + 1][j]))
+        f.material_index = 1 if i == 2 else 0
+for f in ladder_fill(bm, rings[0][::-1]) + ladder_fill(bm, rings[-1]):
+    f.material_index = 0
+obj_of("OmuPlate", bm, PLATE_MATS, smooth_=True)
 bm = bmesh.new()
 prof = [(0.028, 0.0), (0.032, 0.008), (0.05, 0.03), (0.056, 0.05), (0.052, 0.05), (0.046, 0.032), (0.03, 0.014)]
 rings = [[bm.verts.new(P(r_ * math.cos(2 * math.pi * j / n), y_, r_ * math.sin(2 * math.pi * j / n))) for j in range(n)] for r_, y_ in prof]
