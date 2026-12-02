@@ -16,7 +16,7 @@ import { Notebook } from '@/ui/panels/Notebook'
 import { RecipeBook } from '@/ui/panels/RecipeBook'
 import { partCost, SHOP_COST } from '@/game/money/economy'
 import { personName } from '@/data/people'
-import { MENU_MAX } from '@/data/recipes'
+import { MENU_MAX, type Entry } from '@/data/recipes'
 import { stampSound } from '@/ui/kit/uiSound'
 import { entriesBySection } from '@/data/kitchenDishes'
 import { dutyDay } from '@/game/world/shopState'
@@ -69,6 +69,21 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
   const { theme } = skyPart
   const { addCharcoal, stageRef } = stagePart
   const { startOver } = ordersPart
+  // (the menu's own changes, from the kitchen's menu (its sets, a price, 下架) and the recipe book's cards (上架, a price, 下架: item 1166))
+  const menuOps = {
+    onPublish: (e: Entry) => {
+      // (put on the menu: stamped on, heard (item 320))
+      const cur = menuBy[e.shop] ?? []
+      if (cur.length < MENU_MAX && !cur.some((x) => x.key === e.key)) stampSound()
+      setMenuBy((m) => {
+        const cur = m[e.shop] ?? []
+        if (cur.length >= MENU_MAX || cur.some((x) => x.key === e.key)) return m
+        return { ...m, [e.shop]: entriesBySection([...cur, e]) }
+      })
+    },
+    onUnpublish: (key: string) => setMenuBy((m) => ({ ...m, [dish.id]: (m[dish.id] ?? []).filter((x) => x.key !== key) })),
+    onReprice: (key: string, price: number) => setMenuBy((m) => ({ ...m, [dish.id]: (m[dish.id] ?? []).map((x) => (x.key === key ? { ...x, price } : x)) })),
+  }
   return (
     <>
 <div className="stage" ref={stageRef}>
@@ -205,24 +220,12 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
                 })()}
               </>
             )}
-            recipes={<RecipeBook dish={dish} lang={lang} notes={notes} entries={entriesOf(dish.id)} partCost={(p) => partCost(dish, p)} />}
+            recipes={<RecipeBook dish={dish} lang={lang} notes={notes} entries={entriesOf(dish.id)} partCost={(p) => partCost(dish, p)} {...menuOps} />}
             book={(
               <Notebook dish={dish} lang={lang} notes={notes} entries={entriesOf(dish.id)}
                 partCost={(p) => partCost(dish, p)}
                 chef={(() => { const c = staffOf(dish.id, 'chef')[0]; return c ? personName(c, lang) : null })()}
-                talk={talkBy[dish.id] ?? []} onTalk={(text) => chefChat(dish, text)}
-                onPublish={(e) => {
-                  // (put on the menu: stamped on, heard (item 320))
-                  const cur = menuBy[e.shop] ?? []
-                  if (cur.length < MENU_MAX && !cur.some((x) => x.key === e.key)) stampSound()
-                  setMenuBy((m) => {
-                    const cur = m[e.shop] ?? []
-                    if (cur.length >= MENU_MAX || cur.some((x) => x.key === e.key)) return m
-                    return { ...m, [e.shop]: entriesBySection([...cur, e]) }
-                  })
-                }}
-                onUnpublish={(key) => setMenuBy((m) => ({ ...m, [dish.id]: (m[dish.id] ?? []).filter((x) => x.key !== key) }))}
-                onReprice={(key, price) => setMenuBy((m) => ({ ...m, [dish.id]: (m[dish.id] ?? []).map((x) => (x.key === key ? { ...x, price } : x)) }))} />
+                talk={talkBy[dish.id] ?? []} onTalk={(text) => chefChat(dish, text)} {...menuOps} />
             )}
             onReset={() => {
               if (!window.confirm(tl(lang, '確定要重新開始？資金、庫存、員工和試吃筆記都會清空。', '資金・在庫・スタッフ・ノートを全部リセットしますか？', 'Start over? Money, stock, staff and tasting notes will all be cleared.'))) return

@@ -2,14 +2,11 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CHEF_TALK } from '@/data/chefTalk'
 import type { Lang } from '@/data/i18n'
 import type { Dish } from '@/data/menu'
-import { findItem, MENU_MAX, MENU_MIN, partName, recipeKey, SEASON_NAME, signature, suggestPrice,
+import { findItem, MENU_MAX, MENU_MIN, partName, recipeKey, signature,
   type Entry, type Part, type Seasoning } from '@/data/recipes'
-import { starsOf } from '@/game/kitchen/taste'
 import { menuKindName, menuMix } from '@/game/kitchen/menuMix'
-import { Glyph, Stars } from '@/ui/art/GameIcons'
+import { Glyph } from '@/ui/art/GameIcons'
 import { panelSound } from '@/ui/kit/uiSound'
-import { idealSteps, recipeSteps, timingTips } from '@/game/kitchen/research'
-import { menuPrice } from '@/game/money/economy'
 import { sectionName, sectionOf, sectionRank, type Section } from '@/data/kitchenDishes'
 import type { Notes, Talk, Try } from '@/game/types'
 
@@ -30,7 +27,7 @@ export const bestOf = (n: Notes[string]) => n.tries.reduce((a, b) => (b.taste > 
 export type Recipe = { key: string; part: Part; best: Try; tries: number; cost: number }
 
 /** every way each food of a shop has been tried, by recipe, each with its best try: in the menu's sections (item 470), the tastiest first
- * in each (the kitchen's 試菜 list, and the office's recipe book, item 1156) */
+ * in each (the office's recipe book, item 1156; the kitchen's 試菜 list was the same till item 1166 put the two together) */
 export function recipesOf(dish: Dish, notes: Notes, partCost: (p: Part) => number): Recipe[] {
   const roast = dish.roast
   const kind = roast ? 'grill' : 'plain'
@@ -75,18 +72,35 @@ type Props = {
 
 const t = (lang: Lang, zh: string, ja: string, en?: string) => (lang === 'ja' ? ja : lang === 'en' ? en ?? zh : zh)
 
+/** how far the menu is from opening (item 617: twenty counted, white rice and miso soup not among them, each of the four kinds its share): a
+ * bar to the minimum, and what's left to do; over the kitchen's menu and the recipe book's cards both (item 1166: dishes are listed there) */
+export function MenuProgress({ dish, lang, entries }: { dish: Dish; lang: Lang; entries: Entry[] }) {
+  const min = MENU_MIN[dish.id] ?? 1
+  const mix = menuMix(entries, min)
+  const shortSay = mix.short.map((s) => `${menuKindName(s.kind, lang)} ${s.need - s.have}`).join(lang === 'en' ? ', ' : '、')
+  return (
+    <div className={`nb-progress${mix.ok ? ' is-ready' : ''}`}>
+      <span>{t(lang, `菜單 ${entries.length}/${MENU_MAX}`, `メニュー ${entries.length}/${MENU_MAX}`, `Menu ${entries.length}/${MENU_MAX}`)}</span>
+      <i><b style={{ width: `${Math.min(100, (mix.n / min) * 100)}%` }} /></i>
+      <small>{mix.ok ? t(lang, '可以營業了', '営業できます', 'Ready to open')
+        : mix.short.length ? t(lang, `還缺：${shortSay}`, `あと：${shortSay}`, `Short: ${shortSay}`)
+        : t(lang, `還要 ${min - mix.n} 樣（白飯味噌湯不算）`, `あと ${min - mix.n} 品`, `${min - mix.n} more to open`)}</small>
+    </div>
+  )
+}
+
 /**
- * 廚房 (a tab of the office window, beside 人事): what's been tried with the shop closed, as dishes — at the grill a food with its seasonings is a dish of
- * its own (鹽烤玉米, 醬刷玉米…) — each with its best try; any of them can be put on the menu at a price. The menu
- * tab lists what's on it (re-price, take off, make up sets), and a hired chef can be asked what's worth trying.
+ * 廚房 (a tab of the office window, beside 人事): the menu (what's on it: re-price, take off, make up sets) and the second cook to ask what's
+ * worth trying (料理研製). What's been tried, each dish with its best try and listed at a price, is the recipe book's (食譜, the next tab: item
+ * 1166, the owner's 「食譜跟廚房也不少重疊，看要不要整合一下」: the kitchen's 試菜 list was the same dishes again, and was taken out).
  */
 export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, onReprice, partCost, chef, talk, onTalk }: Props) {
   const [prices, setPrices] = useState<Record<string, string>>({})
   const [picked, setPicked] = useState<string[]>([])
   const [setName, setSetName] = useState('')
   const [draft, setDraft] = useState('')
-  // one thing at a time: what's been tried, the menu, or the second chef (to begin with, him, once there's one)
-  const [view, setView] = useState<'tried' | 'menu' | 'chef'>(() => (chef && !Object.keys(notes).length ? 'chef' : 'tried'))
+  // one thing at a time: the menu, or the second chef (to begin with, him, once there's one and nothing's been tried)
+  const [view, setView] = useState<'menu' | 'chef'>(() => (chef && !Object.keys(notes).length ? 'chef' : 'menu'))
   const T = CHEF_TALK[lang]
   const [hello] = useState(() => T.hello())
   const log = useRef<HTMLOListElement>(null)
@@ -100,18 +114,7 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
     setDraft('')
   }
   const roast = dish.roast
-  // (at the grill what goes on a food makes it a dish of its own)
-  const kind = roast ? 'grill' : 'plain'
-  const seasoned = kind !== 'plain'
-
-  // every way each food of this shop has been tried, by recipe (recipesOf: the office's recipe book (item 1156) lists the same)
-  const recipes = recipesOf(dish, notes, partCost)
-  const onMenu = new Set(entries.map((e) => e.key))
   const full = entries.length >= MENU_MAX
-  const min = MENU_MIN[dish.id] ?? 1
-  // (item 617: twenty counted, white rice and miso soup not among them, each of the four kinds its share)
-  const mix = menuMix(entries, min)
-  const shortSay = mix.short.map((s) => `${menuKindName(s.kind, lang)} ${s.need - s.have}`).join(lang === 'en' ? ', ' : '、')
   // (in English, made the menu's way from the food's English name: the dishes carry only their Chinese and Japanese)
   const enOf = (p: { id: string; dabs: Seasoning[]; name: string }) => {
     const item = findItem(dish, p.id)
@@ -122,12 +125,6 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
   const priceOf = (key: string, fallback: number) => {
     const v = Number(prices[key])
     return Number.isFinite(v) && v > 0 ? Math.round(v) : fallback
-  }
-  const describe = (r: Recipe) => {
-    const bits: string[] = []
-    if (r.best.doneness !== undefined) bits.push(donenessWord(r.best.doneness, lang))
-    if (seasoned) bits.push(r.part.dabs.length ? r.part.dabs.map((k) => SEASON_NAME[lang][k]).join('＋') : t(lang, '原味', '味付けなし', 'Plain'))
-    return bits.join('・')
   }
 
 
@@ -150,72 +147,20 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
   return (
     // (a tab of the office window: 廚房 beside 人事)
     <div className="nb-embedded" aria-label={t(lang, '廚房', '厨房', 'Kitchen')}>
-          {/* how far the menu is from opening: a bar to the minimum, and what's left to do */}
-          <div className={`nb-progress${mix.ok ? ' is-ready' : ''}`}>
-            <span>{t(lang, `菜單 ${entries.length}/${MENU_MAX}`, `メニュー ${entries.length}/${MENU_MAX}`, `Menu ${entries.length}/${MENU_MAX}`)}</span>
-            <i><b style={{ width: `${Math.min(100, (mix.n / min) * 100)}%` }} /></i>
-            <small>{mix.ok ? t(lang, '可以營業了', '営業できます', 'Ready to open')
-              : mix.short.length ? t(lang, `還缺：${shortSay}`, `あと：${shortSay}`, `Short: ${shortSay}`)
-              : t(lang, `還要 ${min - mix.n} 樣（白飯味噌湯不算）`, `あと ${min - mix.n} 品`, `${min - mix.n} more to open`)}</small>
-          </div>
+          {/* how far the menu is from opening */}
+          <MenuProgress dish={dish} lang={lang} entries={entries} />
           <nav className="nb-views" role="tablist">
-            {([['tried', t(lang, '試菜', '試作', 'Tried'), recipes.length], ['menu', t(lang, '菜單', 'メニュー', 'Menu'), entries.length],
-              ['chef', t(lang, '料理研製', '料理研究', 'Recipes'), null]] as const).map(([k, label, n]) => (
-              <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => setView(k)}>
+            {([['menu', t(lang, '菜單', 'メニュー', 'Menu'), entries.length], ['chef', t(lang, '料理研製', '料理研究', 'Test kitchen'), null]] as const).map(([k, label, n]) => (
+              <button key={k} type="button" role="tab" data-view={k} aria-selected={view === k} onClick={() => setView(k)}>
                 {label}{n !== null && <em>{n}</em>}
               </button>
             ))}
           </nav>
-          {view === 'tried' && (recipes.length === 0 ? (
-            <p className="notebook-empty">{t(lang, '還沒試做過。關店時在右邊的牌子點菜試做、調味、吃一口，做過的菜就會記在這裡，好吃的按「上架」放上菜單。也可以到「料理研製」請二廚幫忙試做。',
-              '閉店中に試作して食べると、ここに記録されます。おいしいものをメニューに。',
-              'Nothing tried yet. While closed, take a dish from the board on the right, season it, taste it: it’s noted here, and the good ones go on the menu with “List”. Or ask the sous chef in “Recipes”.')}</p>
-          ) : (
-            <ul>
-              {bySections(recipes, (r) => r.part.id, (r) => {
-                const listed = onMenu.has(r.key)
-                const fallback = roast ? menuPrice(dish, r.part) : suggestPrice(r.cost)
-                return (
-                  <li key={r.key}>
-                    <div className="nb-head">
-                      <b>{nameOf(r.part)}</b>
-                      <span className="nb-stars"><Stars value={starsOf(r.best.taste)} size="1em" /></span>
-                      <small>{t(lang, '美味', '美味', 'Taste')} {Math.round(r.best.taste)}</small>
-                    </div>
-                    <p>{t(lang, '最好：', 'ベスト：', 'Best: ')}{describe(r)}・{t(lang, `試了 ${r.tries} 次`, `${r.tries}回`, `${r.tries} tries`)}・{t(lang, '成本', '原価', 'Cost')} NT${r.cost}</p>
-                    {roast && (() => {
-                      // written out as a recipe: what goes on when, and how long over the fire
-                      const steps = r.best.steps ?? idealSteps(r.part.dabs)
-                      const secs = Math.round((roast.times[r.part.id] ?? 30) * (r.best.doneness ?? 1.1))
-                      const tips = timingTips(steps, lang)
-                      return (
-                        <>
-                          <ol className="nb-recipe">{recipeSteps(steps, secs, donenessWord(r.best.doneness ?? 1.1, lang), lang).map((x, i) => <li key={i}>{x}</li>)}</ol>
-                          {tips.length > 0 && <p className="nb-tip">{t(lang, '小提醒：', 'ひとこと：', 'Tip: ')}{tips.join('；')}</p>}
-                        </>
-                      )
-                    })()}
-                    <div className="nb-publish">
-                      {listed ? <span className="nb-listed">{t(lang, '已上架', '掲載中', 'Listed')}</span> : (
-                        <>
-                          <label>NT$<input type="number" min={1} inputMode="numeric" value={prices[r.key] ?? fallback}
-                            onChange={(e) => setPrices((p) => ({ ...p, [r.key]: e.target.value }))} /></label>
-                          <small>{t(lang, '毛利', '粗利', 'Margin')} {Math.round((1 - r.cost / priceOf(r.key, fallback)) * 100)}%</small>
-                          <button type="button" disabled={full} onClick={() => onPublish({ key: r.key, shop: dish.id, name: r.part.name,
-                            ja: r.part.ja, price: priceOf(r.key, fallback), parts: [r.part] })}>{t(lang, '上架', '掲載', 'List')}</button>
-                        </>
-                      )}
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-          ))}
 
           {view === 'menu' && (
             <>
               {entries.length === 0 ? (
-                <p className="notebook-empty">{t(lang, '菜單還是空的：到「試菜」把做過的菜上架。上架兩樣以上，就能在這裡組套餐。', 'メニューはまだ空です。', 'The menu’s empty: list dishes you’ve tried under “Tried”. With two or more, you can make sets here.')}</p>
+                <p className="notebook-empty">{t(lang, '菜單還是空的：到「食譜」把做過的菜上架。上架兩樣以上，就能在這裡組套餐。', 'メニューはまだ空です。「レシピ」で試作した料理を掲載できます。', 'The menu’s empty: list dishes you’ve tried under “Recipes”. With two or more, you can make sets here.')}</p>
               ) : (
                 <ul>
                   {bySections(entries, (e) => e.parts[0]?.id ?? '', (e) => {
@@ -309,7 +254,7 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
  * press arms it (its own icon, 「確定下架？」, filled red, a soft sound), a second within three seconds takes it off; left, it goes back as
  * it was. Its words on one line in each language
  */
-function UnlistButton({ lang, onConfirm }: { lang: Lang; onConfirm: () => void }) {
+export function UnlistButton({ lang, onConfirm }: { lang: Lang; onConfirm: () => void }) {
   const [armed, setArmed] = useState(false)
   useEffect(() => {
     if (!armed) return

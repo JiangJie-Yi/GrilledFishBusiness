@@ -49,4 +49,17 @@ feature('研發與試做', () => {
       expect(r[0]).toContain('撒鹽'); expect(r[1]).toContain('90'); expect(r[2]).toContain('醬油'); expect(r[3]).toContain('檸檬')
     })
   })
+  scenario('英文的食譜每一步是完整的英文句子，不夾中文、字不黏在一起（第 1166 項）', ({ given, when, then, and }) => {
+    given('同一道菜，醬油刷早了', (w) => {
+      w.steps = [{ k: 'lemon', at: 'after' }, { k: 'soy', at: 'early' }, { k: 'salt', at: 'before' }]
+    })
+    when('寫成英文食譜與提醒', (w) => { w.r = recipeSteps(w.steps, 90, 'just right', 'en'); w.tips = timingTips(w.steps, 'en') })
+    then('每一步大寫開頭、時機與做法之間有逗號，烤的那一步也是英文', (w) => {
+      expect(w.r).toEqual(['Before the fire, salt it', 'Halfway through, brush on soy', 'Over a medium fire for about 90 s, until just right', 'Once it’s off, squeeze on lemon'])
+    })
+    and('提醒也是英文，沒有中文字', (w) => {
+      expect(w.tips).toEqual(['better to brush on soy just before it comes off'])
+      for (const x of [...(w.r as string[]), ...(w.tips as string[])]) expect(x).not.toMatch(/[぀-ヿ一-鿿]/)
+    })
+  })
 })

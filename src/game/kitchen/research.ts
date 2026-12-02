@@ -54,8 +54,13 @@ const HOW: Record<Lang, Record<string, string>> = {
  * added after. secs: its cook-time at a medium fire; done: the word for how done (剛好…).
  */
 export function recipeSteps(steps: Step[], secs: number, done: string, lang: Lang): string[] {
-  const at = (st: Stage) => steps.filter((x) => x.at === st).map((x) => `${STAGE_WORD[lang][st]}${HOW[lang][x.k] ?? x.k}`)
-  const fire = lang === 'ja' ? `中火で約${secs}秒、${done}に焼く` : `中火烤約 ${secs} 秒，烤到${done}`
+  // (item 1166: in English a sentence of its own, 「Just before it comes off, brush on soy」: the words ran together (「…comes offbrush on
+  // soy」) and the fire's step was left in Chinese)
+  const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1)
+  const at = (st: Stage) => steps.filter((x) => x.at === st).map((x) =>
+    lang === 'en' ? `${cap(STAGE_WORD.en[st])}, ${HOW.en[x.k] ?? x.k}` : `${STAGE_WORD[lang][st]}${HOW[lang][x.k] ?? x.k}`)
+  const fire = lang === 'ja' ? `中火で約${secs}秒、${done}に焼く` : lang === 'en' ? `Over a medium fire for about ${secs} s, until ${done}`
+    : `中火烤約 ${secs} 秒，烤到${done}`
   return [...at('before'), ...at('early'), fire, ...at('late'), ...at('after')]
 }
 /** the steps for a dish made the way each of its seasonings is best put on */
@@ -65,5 +70,6 @@ export const idealSteps = (dabs: string[]): Step[] => dabs.map((k) => ({ k, at: 
 export function timingTips(steps: Step[], lang: Lang): string[] {
   return steps.filter((x, i) => steps.findIndex((y) => y.k === x.k) === i && timingLoss(x.k, x.at) > 0)
     .map((x) => lang === 'ja' ? `${HOW.ja[x.k] ?? x.k}のは${STAGE_WORD.ja[bestStage(x.k)]}がいい`
+      : lang === 'en' ? `better to ${HOW.en[x.k] ?? x.k} ${STAGE_WORD.en[bestStage(x.k)]}`
       : `${HOW.zh[x.k] ?? x.k}最好在${STAGE_WORD.zh[bestStage(x.k)]}`)
 }

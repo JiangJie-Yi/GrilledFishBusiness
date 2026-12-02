@@ -77,8 +77,8 @@ for (const [i, shop] of SHOPS.entries()) {
     if (await hire.count()) await hire.click()
     await page.locator('.ofc-tabs [data-tab=book]').click()
     await page.waitForTimeout(200)
-    // (廚房 shows one view at a time: 料理研製 to talk to the chef, then 試菜 to put the dishes on the menu)
-    await page.locator('.nb-views button').nth(2).click()
+    // (廚房 shows one view at a time: 料理研製 to talk to the chef; the dishes go on the menu from the recipe book's cards, 食譜 (item 1166))
+    await page.locator('.nb-views [data-view=chef]').click()
     // 一鍵生成菜單 (ten dishes worked out and put up at once), then a few more tries to be sure
     await page.locator('.nb-chef-acts button').nth(0).click()
     await page.waitForTimeout(900)
@@ -86,8 +86,8 @@ for (const [i, shop] of SHOPS.entries()) {
       await page.locator('.nb-chef-acts button').nth(2).click()
       await page.waitForTimeout(300)
     }
-    await page.locator('.nb-views button').nth(0).click()
-    const publish = page.locator('.nb-embedded .nb-publish button:not(.nb-off)')
+    await page.locator('.ofc-tabs [data-tab=recipes]').click()
+    const publish = page.locator('.rcp .rcp-put:not([disabled])')
     for (let guard = 0; guard < 60 && (await publish.count()); guard++) {
       await publish.first().click()
       await page.waitForTimeout(50)

@@ -387,7 +387,7 @@
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='9' fill='%23e8c45a' stroke='%236b4a1a' stroke-width='1.4'/%3E%3Ccircle cx='10' cy='10' r='6.2' fill='none' stroke='%23b8892e' stroke-width='1'/%3E%3Cpath d='M7 6.5l3 3.6 3-3.6M10 10.1v4.4M7.4 11.2h5.2M7.4 13h5.2' fill='none' stroke='%236b4a1a' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
-/* 料理研製: a bar to opening day, then one view at a time (試做紀錄 / 菜單 / 問二廚) under segmented tabs; the chat
+/* 料理研製: a bar to opening day, then one view at a time (菜單 / 問二廚; the 試做紀錄 went to the recipe book, item 1166) under segmented tabs; the chat
    fills its view, its log scrolling above the box you type in, so there's only ever one scrollbar */
 .nb-embedded {
   display: flex;
@@ -529,13 +529,11 @@
   :root:not([data-theme='light']) .office .nb-chat .from-me { background: #c4442f; color: #fff !important; border: 0; }
   :root:not([data-theme='light']) .office .ofc-seat.is-open small { color: #ff8f78; }
   :root:not([data-theme='light']) .office .ofc-roster-role { color: #d8c8b2; }
-  :root:not([data-theme='light']) .office .nb-stars { color: #f2b84b !important; }
 }
 :root[data-theme='dark'] .office .nb-chat .from-chef b { color: #ff9a80 !important; }
 :root[data-theme='dark'] .office .nb-chat .from-me { background: #c4442f; color: #fff !important; border: 0; }
 :root[data-theme='dark'] .office .ofc-seat.is-open small { color: #ff8f78; }
 :root[data-theme='dark'] .office .ofc-roster-role { color: #d8c8b2; }
-:root[data-theme='dark'] .office .nb-stars { color: #f2b84b !important; }
 /* nothing on a tag runs past its edges: the cost and stock as label-over-number, the 缺 tab inside the corner */
 .menu .strip-stock {
   max-width: calc(100% - 4px);
@@ -606,24 +604,6 @@
   text-decoration: underline;
   cursor: pointer;
 }
-/* a tried dish written out as a recipe: numbered steps in a soft card, and a tip when the timing was off */
-.nb-recipe {
-  margin: 6px 0 4px;
-  padding: 8px 10px 8px 30px;
-  border-radius: 10px;
-  background: rgb(232 176 74 / 0.1);
-  font-size: 12px;
-  line-height: 1.7;
-}
-.nb-recipe li::marker {
-  color: #c4442f;
-  font-weight: 700;
-}
-.nb-tip {
-  margin: 2px 0 6px;
-  color: #a8352a;
-  font-size: 12px;
-}
 /* the office and the boards: half see-through frosted glass over the scene */
 .office {
   background: rgb(251 246 234 / 0.85) !important;
@@ -672,14 +652,6 @@
   :root:not([data-theme='light']) .office-toggle { background: rgb(30 36 50 / 0.55); border-color: rgb(246 236 216 / 0.3); }
 }
 :root[data-theme='dark'] .office-toggle { background: rgb(30 36 50 / 0.55); border-color: rgb(246 236 216 / 0.3); }
-
-.nb-embedded .nb-recipe li {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  display: list-item;
-}
 /* the order slip in the tally's own flow, two lines' room, above the totals */
 .tally .order-slip {
   position: static;

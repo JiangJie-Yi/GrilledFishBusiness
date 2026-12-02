@@ -39,11 +39,11 @@ if (process.env.OPEN) {
   for (let r = 0; r < 6; r++) { const hire = p.locator('.ofc-role').nth(r).locator('.ofc-person:not(.is-hired) button').first(); if (await hire.count()) await hire.click().catch(() => {}); await p.waitForTimeout(100) }
   await p.locator('.ofc-tabs [data-tab=book]').click()
   await p.waitForTimeout(200)
-  await p.locator('.nb-views button').nth(2).click()
+  await p.locator('.nb-views [data-view=chef]').click()
   await p.locator('.nb-chef-acts button').nth(0).click()
   await p.waitForTimeout(900)
-  await p.locator('.nb-views button').nth(0).click()
-  const publish = p.locator('.nb-embedded .nb-publish button:not(.nb-off)')
+  await p.locator('.ofc-tabs [data-tab=recipes]').click()
+  const publish = p.locator('.rcp .rcp-put:not([disabled])')
   for (let guard = 0; guard < 60 && (await publish.count()); guard++) { await publish.first().click(); await p.waitForTimeout(50) }
   await p.locator('.office .panel-x').click()
   // (only in the shop's hours, 16:30 to 04:30: the clock moved on to them)

@@ -1,15 +1,20 @@
 /* The office's recipe book (item 1156, the owner's 「這邊增加一個食譜，然後食譜圖用該SVG的正面照」, ui/panels/RecipeBook): a card a dish, its
-   food's picture whole on its round tile at the left, its name, stars and whether it's on the menu over what goes in and the numbered steps;
-   the menu's sections over them in the notebook's indigo. Scrolls as the other tabs do. */
+   food's picture whole on its round tile at the left, its name, stars and whether it's on the menu over what goes in and the numbered steps,
+   and (item 1166) its price, margin and 上架 or 下架 under them (the kitchen's .nb-publish row); the menu's sections over them in the
+   notebook's indigo, the kitchen's bar to opening over all (.nb-progress, its own margins: the list's sides here, not the box's). Scrolls as
+   the other tabs do. */
 .rcp {
-  padding: 6px 14px 14px;
+  padding: 0 0 14px;
   overflow-y: auto;
   min-height: 0;
 }
 .rcp-list {
   margin: 0;
-  padding: 0;
+  padding: 0 14px;
   list-style: none;
+}
+.rcp-empty {
+  margin: 8px 14px 14px;
 }
 .rcp-section {
   padding: 12px 0 3px;
@@ -83,7 +88,7 @@
   color: #c4442f;
   white-space: nowrap;
 }
-/* the steps written out as the kitchen's 試菜 list writes them (its .nb-recipe): numbered, in a soft card */
+/* the steps written out: numbered, in a soft card */
 .rcp-steps {
   margin: 6px 0 4px;
   padding: 8px 10px 8px 30px;
