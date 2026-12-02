@@ -3423,7 +3423,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // out of their walk)
         const stepD = stepAt(path)
         if (!s.from && waitsForStep(STEP_TURN, s.id, raw, stepD, stepD + (SHOES_S + coatS) * v, QUEUE_GAP)) s.stepHold = (s.stepHold ?? 0) + tick(dt)
-        const d = Math.min(stand, withPause(raw, stepD, (SHOES_S + coatS) * v))
+        // (item 1143: one called off the bench has no shoes to change on their way: not held where they stood up for it)
+        const d = Math.min(stand, s.from ? raw : withPause(raw, stepD, (SHOES_S + coatS) * v))
         const { p, dir } = alongPath(path, d)
         if (d >= stand) {
           s.pullT = (s.pullT ?? 0) + dt
@@ -3506,8 +3507,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           ga.worn = !s.coatOff
         }
         // (at the step: their shoes off and into a cubby of the cupboard, turned to it, a little bow)
-        shoeStep(s, g, (into - coatS) / SHOES_S, true)
-        s.slippers = d > stepAt(path)
+        // (item 1143: not one called off the bench: their shoes were put away for them as they were called (item 203), and their way in
+        // starts where they sat, past the genkan, no step on it (stepAt 0): they were drawn off to the cupboard and back as they set off,
+        // 3 across in a few frames (dayaudit RUSH=1, 137 leaps, enter t under 0.5 and 2.2 to 2.7); theirs put in now if they weren't, and
+        // in their slippers from the bench)
+        if (!s.from) shoeStep(s, g, (into - coatS) / SHOES_S, true)
+        else if (!s.shoesIn) { s.shoesIn = true; SHOE_CELLS.shoes.set(s.seat % SHOE_CUBBIES, shoeKey(s.id)) }
+        s.slippers = !!s.from || d > stepAt(path)
         if (d >= stand && (s.pullT ?? 0) >= STOOL_PULL_S + STOOL_STEP_S) {
           s.phase = 'sit'
           s.slideT = 0
