@@ -7010,6 +7010,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const pe = pk > 0 ? pk * pk * (3 - 2 * pk) : 0
       if (pk >= 0) { hold.lerpVectors(PICK_AT.copy(w.pickFrom!).setY(w.pickFrom!.y - 0.006), tray, pe); hold.y += Math.sin(Math.PI * pe) * PICK_ARC }
       let pickHand = false
+      // (item 1133, its eleventh batch: how far over they lean setting it down, if that's what their hand's at)
+      let setLean = -1
       // (their bowls, brought with the food, set down as it is)
       if (w.phase === 'set') for (const b of passQ.current) if (b.server === wi && b.with) b.down = Math.min(1, w.t / 0.4)
       if (w.phase === 'go' || w.phase === 'set' || w.phase === 'toBowlWith' || w.phase === 'bowlWith' || pk >= 0) {
@@ -7027,6 +7029,19 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             if (PICK_TOWARD.lengthSq() < 1e-8) PICK_TOWARD.set(0, 0, 1); else PICK_TOWARD.normalize()
             f.localToWorld(PICK_HANDS[wi].copy(pr.position).addScaledVector(PICK_TOWARD, PLATE_R * 0.8 * (pr.scale.x || 1)).setY(pr.position.y + 0.012))
             pickHand = true
+          }
+        }
+        // (item 1133, its eleventh batch: and set down before its customer the same way: the right hand onto it on the tray as they come up to
+        // their place (the way's last BOWL_AHEAD), on its rim as it's set down, leaning in and up again (it slid off the tray onto the bar on its own))
+        const toSet = w.phase === 'go' ? w.len - rampedAlong(w.t, w.len) : Infinity
+        if (!pickHand && STAFF_PICK.on && (w.phase === 'set' || toSet < BOWL_AHEAD) && pr && run()?.phase === 'carry') {
+          const f = frame.current
+          if (f && wi < PICK_HANDS.length) {
+            PICK_TOWARD.copy(w.pos).sub(pr.position).setY(0)
+            if (PICK_TOWARD.lengthSq() < 1e-8) PICK_TOWARD.set(0, 0, 1); else PICK_TOWARD.normalize()
+            f.localToWorld(PICK_HANDS[wi].copy(pr.position).addScaledVector(PICK_TOWARD, PLATE_R * 0.8 * (pr.scale.x || 1)).setY(pr.position.y + 0.012))
+            pickHand = true
+            setLean = w.phase === 'set' ? SET_LEAN * Math.sin(Math.PI * k) : 0
           }
         }
         const spread = PLATE_SPREAD[run()?.kind ?? 'round'], across = plating.across.clone().applyAxisAngle(UP_Y, turn)
@@ -7118,24 +7133,26 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       let bowlLean = -1
       const fr = frame.current
       if (!pickHand && STAFF_PICK.on && fr && wi < PICK_HANDS.length) {
-        const lifting = w.phase === 'bowlUp' || w.phase === 'bowlWith'
-        const left = w.phase === 'toBowlPass' || w.phase === 'toBowlWith' ? w.len - rampedAlong(w.t, w.len) : Infinity
+        const lifting = w.phase === 'bowlUp' || w.phase === 'bowlWith', setting = w.phase === 'bowlSet'
+        // (item 1133, its eleventh batch: and as they come up to the customer's place with them, and set them down)
+        const left = w.phase === 'toBowlPass' || w.phase === 'toBowlWith' || w.phase === 'bowlGo' ? w.len - rampedAlong(w.t, w.len) : Infinity
         const at = bowlHand.current.get(wi)
-        if ((lifting || left < BOWL_AHEAD) && at && (bowlHandTick.current.get(wi) ?? -9) >= headTick.current - 1) {
-          let up = 1
-          for (const b of passQ.current) if (b.server === wi && b.row >= 0 && b.up < up) up = b.up
+        if ((lifting || setting || left < BOWL_AHEAD) && at && (bowlHandTick.current.get(wi) ?? -9) >= headTick.current - 1) {
+          let up = 1, down = 0
+          for (const b of passQ.current) if (b.server === wi) { if (b.row >= 0 && b.up < up) up = b.up; if (b.down > down) down = b.down }
           PICK_TOWARD.copy(w.pos).sub(at).setY(0)
           if (PICK_TOWARD.lengthSq() < 1e-8) PICK_TOWARD.set(0, 0, 1); else PICK_TOWARD.normalize()
           fr.localToWorld(PICK_HANDS[wi].copy(at).addScaledVector(PICK_TOWARD, BOWL_RIM).setY(at.y + BOWL_GRIP_UP))
           pickHand = true
-          bowlLean = BOWL_LEAN * (lifting ? 1 - up * up * (3 - 2 * up) : Math.min(1, Math.max(0, 1 - left / BOWL_AHEAD)))
+          bowlLean = setting ? BOWL_LEAN * Math.sin(Math.PI * down) : w.phase === 'bowlGo' ? 0
+            : BOWL_LEAN * (lifting ? 1 - up * up * (3 - 2 * up) : Math.min(1, Math.max(0, 1 - left / BOWL_AHEAD)))
         }
       }
       if (o) {
         o.userData.reachR = pickHand ? PICK_HANDS[wi] : undefined
         const pt = w.pick ?? 0, far = w.pickFrom ? Math.hypot(w.pickFrom.x - w.pos.x, w.pickFrom.z - w.pos.z) : 0
         const most = PICK_LEAN + PICK_LEAN_FAR * Math.min(1, Math.max(0, (far - PICK_NEAR) / PICK_FAR))
-        o.userData.lean = !pickHand ? undefined : bowlLean >= 0 ? bowlLean : most * (pt < PICK_REACH ? Math.sin((Math.PI / 2) * (pt / PICK_REACH)) : 1 - pe)
+        o.userData.lean = !pickHand ? undefined : bowlLean >= 0 ? bowlLean : setLean >= 0 ? setLean : most * (pt < PICK_REACH ? Math.sin((Math.PI / 2) * (pt / PICK_REACH)) : 1 - pe)
       }
       if (sakeJob.current?.server === wi) { SAKE_TRAY.copy(trayAt()); SAKE_TRAY_YAW.v = w.look ?? w.yaw }
       {
@@ -7504,7 +7521,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         }
         // (item 1133, its tenth batch: what a server's taking up off the counter (or coming up to) as it's drawn, the rice's bowl, else the soup's,
         // else the dish's, for their right hand next frame)
-        if (b.server !== undefined && b.row >= 0 && b.up < 1) {
+        if (b.server !== undefined && ((b.row >= 0 && b.up < 1) || (b.up >= 1 && b.down < 1))) {
           const last = b.rice ? mv.rice[mv.rice.length - 1]?.at : b.soup ? mv.soup[mv.soup.length - 1]?.at : b.dish ? movingDishes.current[movingDishes.current.length - 1]?.at : undefined
           if (last) {
             let h = bowlHand.current.get(b.server)
@@ -8537,6 +8554,8 @@ const PICK_NEAR = 0.4, PICK_FAR = 0.55, PICK_LEAN_FAR = 0.25
  * pace, about the 0.3 s StaffFigure's reach takes), to the nearer bowl's rim (BOWL_RIM their side of its middle, BOWL_GRIP_UP over its
  * foot), leaning in BOWL_LEAN at the most */
 const BOWL_AHEAD = 0.5, BOWL_RIM = 0.035, BOWL_GRIP_UP = 0.03, BOWL_LEAN = 0.08
+/** (item 1133, its eleventh batch) a plate set down before its customer: how far over they lean as it goes down (and up again) */
+const SET_LEAN = 0.08
 const PICK_AT = new THREE.Vector3(), PICK_TOWARD = new THREE.Vector3(), PICK_HANDS = [0, 1, 2, 3].map(() => new THREE.Vector3())
 const STAFF_PICK = { on: true }
 /** (item 1133, its ninth batch) a server going by a cook stood at their work with SQUEEZE_SHORT less room than stepping aside wants, within
