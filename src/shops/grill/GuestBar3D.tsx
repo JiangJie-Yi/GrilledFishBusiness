@@ -93,7 +93,8 @@ import { PEOPLE_SCALE, STAFF_SCALE, BALL_GEO, BALL_NORI_GEO, STATION_POSE, SAKE_
 import { OwnerWalker } from './guestbar/ownerWalker'
 import { STAFF_DOOR_AT, koiHang, FOLK_FIT } from './guestbar/decorTex'
 import { STOCKER_FIG, Stocker } from './guestbar/stocker'
-import { DOOR_BOUND, RAIN_NOW } from './guestbar/shopFront'
+import { DOOR_BOUND, DOOR_OPEN, DOOR_PULL, DOOR_PULLERS, RAIN_NOW } from './guestbar/shopFront'
+import { DOOR_PULL_S, doorPullBeat } from '@/game/world/slideDoor'
 import { CompanionAtBar } from './staff/CompanionAtBar'
 import { Entrance } from './guestbar/entrance'
 import { SHOE_CUBBIES, BenchShoes } from './guestbar/genkan'
@@ -3408,7 +3409,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // next one in was put down in the first, 31 times in three minutes))
         if (!s.from && doorLead.len && s.t < 0.5 && shown.some((o) => o !== s && o.phase === 'enter' && !o.from && (o.t > s.t || (o.t === s.t && o.id < s.id))
           // (item 700: one with an umbrella till it's in the stand just inside: their moment at the door, the walk in, their moment there)
-          && o.t - (o.stepHold ?? 0) < (o.gear === 'umbrella' ? UMB_IN_S + doorLead.len / (SPEED * walkSpeedOf(kindOf(o.id).kind)) : DOOR_STEP_IN_S + doorLead.waitD / (SPEED * walkSpeedOf(kindOf(o.id).kind))) + 0.4)) {
+          // (item 1146: and their sliding the door open themselves)
+          && o.t - (o.stepHold ?? 0) < (o.gear === 'umbrella' ? UMB_IN_S + (o.doorPull ? DOOR_PULL_S : 0) + doorLead.len / (SPEED * walkSpeedOf(kindOf(o.id).kind)) : (o.doorPull ? DOOR_PULL_S : DOOR_STEP_IN_S) + doorLead.waitD / (SPEED * walkSpeedOf(kindOf(o.id).kind))) + 0.4)) {
           s.t = 0; s.stepHold = 0
         }
         // (item 623: with an umbrella, the moment at the door is its closing and shaking out (UMB_DOOR_S); item 700, the stand in the genkan by
@@ -3416,7 +3418,29 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const umbIn = s.gear === 'umbrella' && !s.from && !!doorLead.len
         // (item 832: the stop at the door once they've walked up to it from the street: the door's opened as they came (it ran while they
         // walked the last of the way), a beat there and in; with an umbrella, its closing there)
-        const rawDoor = s.from || !doorLead.len ? raw0 : withPause(raw0, doorLead.waitD, (umbIn ? UMB_DOOR_S : DOOR_STEP_IN_S) * v)
+        // (item 1146, the owner's item 410 「客人進來的時候會先開拉門再脫鞋」: up at it, they slide it open themselves, if it's shut and no one
+        // else's hand is on it (decided as they come up to it); with an umbrella, once it's closed; it had opened on its own as they came near)
+        const pullIn = !s.from && !!doorLead.len
+        if (pullIn && s.doorPull === undefined && raw0 >= doorLead.waitD) s.doorPull = DOOR_OPEN.k < 0.15 && (!DOOR_PULL.by || DOOR_PULL.by === g)
+        const atDoorS = s.doorPull ? (umbIn ? UMB_DOOR_S : 0) + DOOR_PULL_S : umbIn ? UMB_DOOR_S : DOOR_STEP_IN_S
+        const rawDoor = s.from || !doorLead.len ? raw0 : withPause(raw0, doorLead.waitD, atDoorS * v)
+        // (their left hand out to the pull, the door drawn along with it, let go; on their way up to it they don't want it opened for them)
+        if (pullIn && g) {
+          const pt = (raw0 - doorLead.waitD) / v - (umbIn ? UMB_DOOR_S : 0), ga = gearAtOf(s)
+          if (s.doorPull && pt >= 0 && pt < DOOR_PULL_S) {
+            const b = doorPullBeat(pt)
+            // (the pull's street face where it's drawn to: the same `drawn` the door's slid to)
+            ga.door ??= { at: new THREE.Vector3(), k: 0, left: true }
+            ga.door.at.copy(DOOR_PULL.shut).addScaledVector(DOOR_PULL.run, b.drawn).add(DOOR_PULL.face)
+            ga.door.k = b.hand; ga.door.left = true
+            DOOR_PULL.by = g; DOOR_PULL.drawn = b.drawn
+            DOOR_PULLERS.add(g)
+          } else {
+            if (ga.door) ga.door.k = 0
+            if (DOOR_PULL.by === g) DOOR_PULL.by = null
+            if (s.doorPull === undefined || (s.doorPull && pt < 0)) DOOR_PULLERS.add(g); else DOOR_PULLERS.delete(g)
+          }
+        }
         const raw = umbIn ? withPause(rawDoor, doorLead.len, UMB_PUT_S * v) : rawDoor
         // (and with a raincoat, the stop at the step its taking off first (COAT_OFF_S), then the shoes)
         const coatS = s.gear === 'coat' ? COAT_OFF_S : 0
@@ -3819,8 +3843,29 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 700: with their umbrella in the stand by the shoe cupboard, that stop beside it, and longer: it's taken out first (UMB_TAKE_S);
         // whether, fixed as they set off, as the raincoat's; the door held open for them meanwhile, not let shut and slid open again)
         s.umbLeave ??= s.gear === 'umbrella' && !!s.umbIn
-        const inAt = lp.len - doorLead.len, inHold = doorLead.len ? (DOOR_SLIDE_S + (s.umbLeave ? UMB_TAKE_S : 0)) * v : 0
+        const inAt = lp.len - doorLead.len
+        // (item 1146: going, they slide it open themselves just in from it, as coming in (their right hand, the pull on their right; their
+        // umbrella once it's out of the stand), if it's shut and no one else's hand is on it: decided as they come up to it)
+        if (doorLead.len && s.doorPullOut === undefined && toDoor >= inAt) s.doorPullOut = DOOR_OPEN.k < 0.15 && (!DOOR_PULL.by || DOOR_PULL.by === g)
+        const inHold = doorLead.len ? ((s.doorPullOut ? DOOR_PULL_S : DOOR_SLIDE_S) + (s.umbLeave ? UMB_TAKE_S : 0)) * v : 0
         const d = Math.max(0, Math.min(lp.len, Math.max(back, withPause(toDoor, inAt, inHold))))
+        if (doorLead.len && g) {
+          const pt = (toDoor - inAt) / v - (s.umbLeave ? UMB_TAKE_S : 0), ga = gearAtOf(s)
+          if (s.doorPullOut && pt >= 0 && pt < DOOR_PULL_S) {
+            const b = doorPullBeat(pt)
+            // (the pull's genkan face where it's drawn to)
+            ga.door ??= { at: new THREE.Vector3(), k: 0, left: false }
+            ga.door.at.copy(DOOR_PULL.shut).addScaledVector(DOOR_PULL.run, b.drawn).sub(DOOR_PULL.face)
+            ga.door.k = b.hand; ga.door.left = false
+            DOOR_PULL.by = g; DOOR_PULL.drawn = b.drawn
+            DOOR_PULLERS.add(g)
+          } else {
+            if (ga.door) ga.door.k = 0
+            if (DOOR_PULL.by === g) DOOR_PULL.by = null
+            // (on their way to it, from their stool, they don't want it opened for them)
+            if (s.doorPullOut === undefined || (s.doorPullOut && pt < 0)) DOOR_PULLERS.add(g); else DOOR_PULLERS.delete(g)
+          }
+        }
         if (g) { if (s.umbLeave && toDoor >= inAt && toDoor < inAt + inHold) DOOR_BOUND.add(g); else DOOR_BOUND.delete(g) }
         const { p, dir } = alongPath(lp.path, lp.len - d)
         const home = Math.max(0, s.t - STOOL_HOME_AT)

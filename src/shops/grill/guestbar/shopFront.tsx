@@ -6,7 +6,7 @@ import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { StaticBatch } from '@/scene/render/StaticBatch'
-import { DOOR_OPEN_S, DOOR_SHUT_S, doorClicked, doorShown, doorShut, doorStep, doorWantOpen, type DoorState, type DoorWalker } from '@/game/world/slideDoor'
+import { DOOR_OPEN_S, DOOR_SHUT_S, doorClicked, doorKOpening, doorShown, doorShut, doorStep, doorWantOpen, type DoorState, type DoorWalker } from '@/game/world/slideDoor'
 import { inkModel } from '@/scene/render/inkHull'
 import { aimTip, setTip } from '@/scene/interact/hoverTip'
 import { getLights } from '@/scene/render/lightsStore'
@@ -148,6 +148,17 @@ export const DOOR_OPEN = { k: 0 }
 /** (item 700) those stood just in from the door about to go out through it (one taking their umbrella out of the stand by the shoe
  * cupboard): the door's held open for them as for one walking out toward it, not let shut on them and slid open again as they go */
 export const DOOR_BOUND = new WeakSet<THREE.Object3D>()
+/** (item 1146, the owner's item 410: 「客人進來的時候會先開拉門再脫鞋」) a customer's hand sliding it open: whose, how far open they've slid it
+ * (as shown, game/slideDoor's doorPullBeat: drawn by the hand, then rolling on after it's let go), and where its pull is in the world: this
+ * frame (its middle, and a hand's breadth out from each of its faces, the street's and the genkan's), and shut, the leaf's whole run and
+ * a hand's breadth out to the street, for the hand's place at however far it's drawn (the same `drawn` as the door's, not a frame behind) */
+export const DOOR_PULL = { by: null as THREE.Object3D | null, drawn: 0, at: new THREE.Vector3(), outside: new THREE.Vector3(), inside: new THREE.Vector3(),
+  shut: new THREE.Vector3(), run: new THREE.Vector3(), face: new THREE.Vector3() }
+/** (item 1146) customers on their way up to it who'll slide it open themselves: not counted as wanting it open till they've done it (it
+ * opened on its own as they came near, and a hand at its pull would have found it gone) */
+export const DOOR_PULLERS = new WeakSet<THREE.Object3D>()
+/** (item 1146) a hand's breadth off the pull's face (the world's), for the hand on it, not in it */
+const PULL_FACE = 0.05
 /** the spill's strength for the part of the day, the door shut letting through this much of it (its frosted glass) */
 let doorSpillBase = 0
 const DOOR_SHUT_LIGHT = 0.45
@@ -203,11 +214,12 @@ const DOOR_GOING = 0.15, DOOR_SHIFT_V = 0.9
 const DOOR_TIP = '玄關拉門'
 const doorHint = (open: boolean) => (open ? '點一下關上（客人進出時照樣自己開關）' : '點一下拉開，一直開著')
 export const DOOR_INV = new THREE.Matrix4(), DOOR_P = new THREE.Vector3(), DOOR_W = new THREE.Vector3(), DOOR_SHIFT = new THREE.Vector3(), DOOR_HELD = new THREE.Vector3()
+const PULL_Z = new THREE.Vector3(), PULL_A = new THREE.Vector3()
 function GenkanDoorImpl() {
   const gltf = useGLTF(DOOR_URL) as unknown as { scene: THREE.Group }
   const ref = useRef<THREE.Group>(null)
   const scene = useThree((s) => s.scene)
-  const { obj, moving, leaves, lintel } = useMemo(() => {
+  const { obj, moving, leaves, lintel, pull, pullMid } = useMemo(() => {
     const r = gltf.scene.clone(true)
     const wood = new Map<THREE.Material, THREE.Material>()
     r.traverse((o) => {
@@ -245,7 +257,12 @@ function GenkanDoorImpl() {
     // the noren folds out over one walking out is worked out from it (entrance, DOOR_GAP))
     r.updateMatrixWorld(true)
     const lintel = new THREE.Box3().setFromObject(leaves).max.y
-    return { obj: r, moving, leaves, lintel }
+    // (item 1146: the moving leaf's pull, its middle in its own frame, for a customer's hand)
+    let pull: THREE.Mesh | null = null
+    r.getObjectByName('GenkanDoorN')?.traverse((o) => { const m = o as THREE.Mesh; if (!pull && m.isMesh && /Pull/.test((m.material as THREE.Material).name)) pull = m })
+    const pullMid = new THREE.Vector3()
+    if (pull) { const p = pull as THREE.Mesh; p.geometry.computeBoundingBox(); p.geometry.boundingBox!.getCenter(pullMid) }
+    return { obj: r, moving, leaves, lintel, pull: pull as THREE.Mesh | null, pullMid }
   }, [gltf])
   useEffect(() => { DOOR_GAP.lintel = lintel }, [lintel])
   const st = useRef<DoorState>(doorShut())
@@ -277,7 +294,8 @@ function GenkanDoorImpl() {
       if (now > was1.t) { was1.z = DOOR_P.z; was1.x = DOOR_P.x; was1.t = now }
       const wk = walkers.pool[ws.length] ?? (walkers.pool[ws.length] = { x: 0, z: 0, dz: 0, age: 0 })
       wk.x = DOOR_P.x; wk.z = DOOR_P.z; wk.dz = DOOR_BOUND.has(o) ? Math.max(dz, 0.1) : dz; wk.age = age
-      ws.push(wk)
+      // (item 1146: one on their way up to slide it open themselves doesn't want it opened for them)
+      if (!DOOR_PULLERS.has(o)) ws.push(wk)
       // (going through: kept to its open way, eased in and out of it either side of the leaves' line; only where they're drawn)
       // (item 1134, the owner's 「外送員也是」: only those going through it (more along the way through than across it, or held at it as it
       // opens): every one stood within 0.78 of it was drawn to its middle, a takeaway and a rider waiting side by side into the one place,
@@ -318,17 +336,57 @@ function GenkanDoorImpl() {
       FIGURES.forEach(pass)
       seen.forEach(forget)
       wanted.current = doorWantOpen(ws, held.current)
+      // (item 1146: a hand on its pull, and no one else wanting it open: the leaf where that hand has it this frame. The customers come and
+      // go, each frame worked out after the door's own (their hand where they've drawn it this frame, the leaf where it was the last): the
+      // hand a frame ahead of the pull, 5 to 8 cm as it ran quickest)
+      if (DOOR_PULL.by?.parent && !wanted.current) {
+        const k = DOOR_PULL.drawn
+        st.current = { k: doorKOpening(k), opening: true, idle: 0 }
+        DOOR_OPEN.k = k
+        for (const m of moving) m.o.position.x = m.x0 + m.run * k
+        if (pull) {
+          pull.updateWorldMatrix(true, false)
+          pull.localToWorld(DOOR_PULL.at.copy(pullMid))
+          DOOR_PULL.outside.copy(DOOR_PULL.at).add(DOOR_PULL.face)
+          DOOR_PULL.inside.copy(DOOR_PULL.at).sub(DOOR_PULL.face)
+        }
+      }
     }
     return () => { scene.onBeforeRender = was }
-  }, [scene, seen, walkers])
+  }, [scene, seen, walkers, moving, pull, pullMid])
   const soundAt = useMemo(() => new THREE.Vector3(), [])
   useFrame((_, dt0) => {
     clock.current += Math.min(dt0, 0.1)
-    const was = st.current, now = doorStep(was, wanted.current, Math.min(dt0, 0.1))
+    const was = st.current
+    let now = doorStep(was, wanted.current, Math.min(dt0, 0.1))
+    // (item 1146: a customer's hand sliding it open, and it rolling on after it's let go: as far open as they've slid it, at the least, its
+    // run going on from there)
+    // (one gone from the shop mid-way (a new day begun) lets go of it)
+    if (DOOR_PULL.by && !DOOR_PULL.by.parent) DOOR_PULL.by = null
+    // (as far as the hand's slid it and no further, unless someone else wants it open (the player's holding it, another going through): left
+    // to its own run it went on opening by itself each frame, past the hand, half open with the hand on its pull at a fifth)
+    if (DOOR_PULL.by) { const kk = doorKOpening(DOOR_PULL.drawn); now = { k: wanted.current ? Math.max(kk, now.k) : kk, opening: true, idle: 0 } }
     st.current = now
     const k = doorShown(now.k, now.opening)
     DOOR_OPEN.k = k
     for (const m of moving) m.o.position.x = m.x0 + m.run * k
+    // (item 1146: where its pull is now, and its faces, for a hand on it)
+    const g = ref.current
+    if (pull && g) {
+      pull.updateWorldMatrix(true, false)
+      pull.localToWorld(DOOR_PULL.at.copy(pullMid))
+      PULL_Z.set(0, 0, 1).transformDirection(g.matrixWorld)
+      DOOR_PULL.face.copy(PULL_Z).multiplyScalar(PULL_FACE)
+      DOOR_PULL.outside.copy(DOOR_PULL.at).add(DOOR_PULL.face)
+      DOOR_PULL.inside.copy(DOOR_PULL.at).sub(DOOR_PULL.face)
+      // (its whole run in the world (the leaf's own x, its parent's frame), and where it is shut)
+      const m0 = moving[0]
+      if (m0?.o.parent) {
+        m0.o.parent.localToWorld(PULL_A.set(m0.x0, 0, 0))
+        m0.o.parent.localToWorld(DOOR_PULL.run.set(m0.x0 + m0.run, 0, 0)).sub(PULL_A)
+        DOOR_PULL.shut.copy(DOOR_PULL.at).addScaledVector(DOOR_PULL.run, -k)
+      }
+    }
     // (a rumble as it starts to run either way, its knock home at the end of it shutting)
     // (the shop's sliding doors' own sound (restroomSound's), as loud as it's near, as long as it runs)
     if (now.opening !== was.opening && ref.current) slideDoorSound(now.opening, heard(ref.current.localToWorld(soundAt.set(DOOR_LANE.x, 1.0, DOOR_LANE.line))).near, now.opening ? DOOR_OPEN_S : DOOR_SHUT_S)
