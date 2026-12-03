@@ -2,7 +2,7 @@
 // 車」; the owner's own wheelie bins in item 1114). Items 1123 to 1125, the owner's 「這三張紙拿掉，然後我需要複刻一份 就是3個垃圾桶 用 hover 也
 // 能辨別的出差異。」「也能互動打開」「複刻候取代掉它」: his trash_can.glb (Sketchfab's, each bin one mesh with its lid) made again our own way
 // (blender/wheeliebin.py: a lid of its own on a hinge along its back, what's in it under the rim, no paper on its front), and three of it here,
-// each its own: tinted by what goes in (PET bottles blue, cans yellow, glass green), named as the pointer's over it (it lights up, its tag
+// each its own: tinted by what goes in (PET bottles blue, cans yellow, glass grey (item 1169)), named as the pointer's over it (it lights up, its tag
 // says what goes in and what a click does), its lid lifted with a click and let down with another.
 import { useMemo, useRef } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
@@ -24,7 +24,8 @@ useGLTF.preload(URL)
 const KINDS = [
   { name: '寶特瓶回收桶', what: '空的寶特瓶丟這裡', tint: '#3e5fb4', inside: 0 },
   { name: '鐵鋁罐回收桶', what: '空的鐵罐、鋁罐丟這裡', tint: '#ebb435', inside: 1 },
-  { name: '玻璃瓶回收桶', what: '空的玻璃瓶丟這裡', tint: '#408f52', inside: 2 },
+  // (item 1169, the owner's 「玻璃回收桶改成灰色」: a mid grey, a little cool, clear of the lids' black; its moulded word a lighter grey)
+  { name: '玻璃瓶回收桶', what: '空的玻璃瓶丟這裡', tint: '#7f858b', inside: 2 },
 ] as const
 /** a bin (the model's, made in metres): across at its lid, how far it reaches back (its wheels) and forward (its lid's lip), and between two
  * of them */
