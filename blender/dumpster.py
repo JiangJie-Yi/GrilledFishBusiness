@@ -8,8 +8,12 @@ tall on casters 14 cm high, its lids over it to 1.33. Its stickers in the shop's
 yellow 注意 sticker (請勿丟棄危險物品) and a white label (一般事業廢棄物); no graffiti (the shop's own bin, kept clean).
 
 Nodes, in the game's frame (y up, its front toward +z, the middle of its foot on the ground at the origin; metres):
-- "DumpsterBody": its steel body, the lip round its top, the fork pockets, and its two lids with their ribs: one picture (the steel's
-  green with its wear and the stickers, the lids' black plastic).
+- "DumpsterBody": its steel body, the lip round its top, the fork pockets; open at its top (item 1168, the owner's 「這也要可以開」), its
+  inside's walls in from the outside's by the steel's thickness at the rim, down to a floor over its foot: one picture (the steel's green
+  with its wear and the stickers, the inside's grime, the lids' black plastic).
+- "DumpsterLidL", "DumpsterLidR": the two lids, each with its four ribs, the same picture; each object's origin on its hinge's line (the
+  lid's back edge, underneath), so the game lifts it by turning it about its own x.
+- "DumpsterBags": the rubbish inside, tied black bags and a white one, lumpy, on its floor and on one another (a picture of their own).
 - "DumpsterMetal": the bar along its front and its two brackets, the casters' forks (grey steel).
 - "DumpsterRubber": the casters' wheels.
 
@@ -55,6 +59,8 @@ LIP = 0.025                                # the lip round its top, out past the
 LIP_Y = (1.12, 1.19)
 LID_BACK_Y, LID_FRONT_Y, LID_T = 1.245, 1.195, 0.05   # the lids' undersides at the back and at the front, their thickness
 WHEEL_R, WHEEL_W = 0.06, 0.04
+WALL = 0.02                                # (item 1168) the inside's walls in from the outside's at the rim (the steel and its turned edge)
+IN_FLOOR = FOOT_Y + 0.05                   # the inside's floor, over the body's foot
 
 
 def front_z(y):
@@ -94,6 +100,13 @@ for _ in range(18):
     t = np.clip(((U - x0) * math.cos(ang) + (V - y0) * math.sin(ang)) / ln, 0, 1)
     d = np.hypot(U - (x0 + t * ln * math.cos(ang)), V - (y0 + t * ln * math.sin(ang)))
     pic = mix(pic, (0.55, 0.62, 0.53), smooth(0.0010, 0.0, d) * 0.35)
+# (item 1168: the inside's grime: dark green gone near black, streaked down from the rim, darker toward its floor; in the strip between the
+# front's place and the sides' (u 0.682 to 0.698, v 0.02 to 0.46), across a wall along u, up it along v)
+INSIDE_U, INSIDE_V = (0.682, 0.698), (0.02, 0.46)
+m = (U >= INSIDE_U[0]) & (U < INSIDE_U[1]) & (V >= INSIDE_V[0]) & (V < INSIDE_V[1])
+up_in = region_v(*INSIDE_V)
+inside = GREEN[None, None, :] * 0.36 * (0.78 + 0.44 * streak[..., None]) * (0.65 + 0.35 * up_in[..., None])
+pic[m] = inside[m]
 # (the lids' black plastic, scuffed, a little dust)
 lid = np.array(hx("#1f2427"), np.float32)[None, None, :] * (0.85 + 0.3 * grain[..., None])
 lid = mix(lid, (0.42, 0.44, 0.44), smooth(0.80, 0.95, fbm(S, 10, 10, 5)) * 0.5)
@@ -183,8 +196,23 @@ sticker(pic, int(fx(-0.62)), int(fy(0.78)), int(fx(-0.36)), int(fy(0.92)), hx("#
 write(pic, "一般事業廢棄物", (fx(-0.62) + fx(-0.36)) / 2, fy(0.85), 0.034 * ppm_y, hx("#1d3a25"), (fx(-0.36) - fx(-0.62)) * 0.86)
 PIC = image("dumpster", np.clip(pic, 0, 1).astype(np.float32))
 
+# (item 1168) the bags' plastic: a picture 256 by 128, the black bags' at its left half, the white one's at its right; each a sheen pulled
+# into creases (long soft streaks one way, a few lighter folds), the white a little see-through grey where it's thin
+BS = 256
+by, bx = np.mgrid[0:BS // 2, 0:BS].astype(np.float32) + 0.5
+bu, bv = bx / BS, by / (BS // 2)
+crease = fbm(BS, 10, 3, 4)[:BS // 2, :]
+folds = fbm(BS, 24, 6, 3)[:BS // 2, :]
+black = np.array(hx("#1b1c1f"), np.float32)[None, None, :] * (0.8 + 0.5 * crease[..., None])
+black = mix(black, (0.36, 0.37, 0.40), smooth(0.72, 0.9, folds) * 0.55)
+white = np.array(hx("#dfe1dc"), np.float32)[None, None, :] * (0.86 + 0.16 * crease[..., None])
+white = mix(white, (0.62, 0.64, 0.62), smooth(0.70, 0.9, folds) * 0.5)
+bagpic = np.where((bu < 0.5)[..., None], black, white)
+BAG_PIC = image("DumpsterBags", np.clip(bagpic, 0, 1).astype(np.float32))
+
 M = {
     "body": pbr("Dumpster", (1, 1, 1), tex=PIC, rough=0.55),
+    "bags": pbr("DumpsterBags", (1, 1, 1), tex=BAG_PIC, rough=0.35),
     "metal": pbr("DumpsterMetal", hx("#9aa1a6"), rough=0.35, metal=0.8),
     "rubber": pbr("DumpsterRubber", hx("#1c1c1e"), rough=0.85),
 }
@@ -249,7 +277,8 @@ def uv_lid(x, y, z):
     return (0.7 + ((x + HALF_TOP + LIP) / (2 * (HALF_TOP + LIP))) * 0.29, 0.5 + (z - BACK_TOP) / (FRONT_TOP + 0.05 - BACK_TOP) * 0.48)
 
 
-# ---------------------------------------------------------------- the body: its six faces (its top shut under the lids), the lip, the pockets
+# ---------------------------------------------------------------- the body: its five outer faces, open at its top (item 1168), the rim round
+# its mouth, its inside's walls and floor; the lip, the pockets
 bm = bmesh.new()
 uvl = bm.loops.layers.uv.new()
 c = {}
@@ -266,10 +295,50 @@ for key, corners, fn in (
     ('left', [(-1, 0, 0), (-1, 0, 1), (-1, 1, 1), (-1, 1, 0)], uv_side),
     ('right', [(1, 0, 0), (1, 1, 0), (1, 1, 1), (1, 0, 1)], uv_side),
     ('foot', [(-1, 0, 0), (1, 0, 0), (1, 0, 1), (-1, 0, 1)], uv_side),
-    ('top', [(-1, 1, 0), (-1, 1, 1), (1, 1, 1), (1, 1, 0)], uv_side),
 ):
     f = bm.faces.new([c[k] for k in corners])
     quad_uv(f, uvl, fn)
+
+
+# (item 1168: the inside: its walls in from the outside's by WALL at the rim, down to its floor IN_FLOOR over the foot; the outside's lean
+# kept (the front out toward the top, the back a little); its corners' places in the grime's strip, across along u, up along v)
+def half_at(y):
+    return HALF_FOOT + (HALF_TOP - HALF_FOOT) * (y - FOOT_Y) / (TOP_Y - FOOT_Y)
+
+
+def back_at(y):
+    return BACK_FOOT + (BACK_TOP - BACK_FOOT) * (y - FOOT_Y) / (TOP_Y - FOOT_Y)
+
+
+ic = {}
+for sx in (-1, 1):
+    for top in (0, 1):
+        for front in (0, 1):
+            y = TOP_Y if top else IN_FLOOR
+            ic[(sx, top, front)] = bm.verts.new(P(sx * (half_at(y) - WALL), y, (front_z(y) - WALL) if front else (back_at(y) + WALL)))
+
+
+def inside_quad(corners, across):
+    """a face of the inside, its corners (key, how far across it 0..1) laid in the grime's strip by how far across and how high"""
+    f = bm.faces.new([ic[k] for k in corners])
+    for lp, a in zip(f.loops, across):
+        y = lp.vert.co.z
+        lp[uvl].uv = (INSIDE_U[0] + (INSIDE_U[1] - INSIDE_U[0]) * a, INSIDE_V[0] + (INSIDE_V[1] - INSIDE_V[0]) * (y - IN_FLOOR) / (TOP_Y - IN_FLOOR))
+    return f
+
+
+inside_quad([(-1, 0, 1), (-1, 1, 1), (1, 1, 1), (1, 0, 1)], [0, 0, 1, 1])
+inside_quad([(-1, 0, 0), (1, 0, 0), (1, 1, 0), (-1, 1, 0)], [0, 1, 1, 0])
+inside_quad([(-1, 0, 0), (-1, 1, 0), (-1, 1, 1), (-1, 0, 1)], [0, 0, 1, 1])
+inside_quad([(1, 0, 0), (1, 0, 1), (1, 1, 1), (1, 1, 0)], [0, 1, 1, 0])
+floor_f = bm.faces.new([ic[k] for k in [(-1, 0, 0), (-1, 0, 1), (1, 0, 1), (1, 0, 0)]])
+for lp, (a, b) in zip(floor_f.loops, [(0, 0), (0, 1), (1, 1), (1, 0)]):
+    lp[uvl].uv = (INSIDE_U[0] + (INSIDE_U[1] - INSIDE_U[0]) * a, INSIDE_V[0] + (INSIDE_V[1] - INSIDE_V[0]) * 0.08 * b)
+# (the rim: the outside's top edge to the inside's, four strips, the steel's green)
+for corners in ([(-1, 1, 1), (1, 1, 1)], [(1, 1, 0), (-1, 1, 0)], [(-1, 1, 0), (-1, 1, 1)], [(1, 1, 1), (1, 1, 0)]):
+    a, b = corners
+    f = bm.faces.new([c[a], c[b], ic[b], ic[a]])
+    quad_uv(f, uvl, uv_side)
 # (the lip round its top: four strips standing out past the body, from 1.12 up to 1.19)
 ly0, ly1 = LIP_Y
 mid = (ly0 + ly1) / 2
@@ -280,22 +349,37 @@ for sx in (-1, 1):
 # (the fork pockets: a sleeve on each side at its middle's height)
 for sx in (-1, 1):
     box(bm, uvl, (sx * (0.896 + 0.035), 0.56, -0.05), (0.07, 0.12, 0.62), uv_side)
-# (the lids: two slabs over the lip, the back higher, a seam between them; four ribs on each from back to front)
+body = link("DumpsterBody", bm, M["body"])
+
+# (the lids: two slabs over the lip, the back higher, a seam between them; four ribs on each from back to front. Item 1168: each an object of
+# its own, its origin on its hinge's line (its back edge, underneath: the game lifts it by turning it about its own x), its points built
+# about that and its places in the picture from where they are on the dumpster)
+lid_objs = []
 for sx in (-1, 1):
     xa, xb = (sx * 0.004, sx * (HALF_TOP + LIP + 0.01))
     x0, x1 = min(xa, xb), max(xa, xb)
     zb, zf = BACK_TOP - LIP - 0.01, FRONT_TOP + LIP + 0.025
     yb, yf = LID_BACK_Y, LID_FRONT_Y
+    hx_, hy_, hz_ = (x0 + x1) / 2, yb, zb
+    lb = bmesh.new()
+    luv = lb.loops.layers.uv.new()
+
+    def at(x, y, z):
+        return P(x - hx_, y - hy_, z - hz_)
+
+    def lid_uv(x, y, z):
+        return uv_lid(x + hx_, y + hy_, z + hz_)
+
     vs = {}
     for xi, x in ((0, x0), (1, x1)):
         for zi, z in ((0, zb), (1, zf)):
             yl = yb + (yf - yb) * zi
-            vs[(xi, zi, 0)] = bm.verts.new(P(x, yl, z))
-            vs[(xi, zi, 1)] = bm.verts.new(P(x, yl + LID_T, z))
+            vs[(xi, zi, 0)] = lb.verts.new(at(x, yl, z))
+            vs[(xi, zi, 1)] = lb.verts.new(at(x, yl + LID_T, z))
     for corners in ([(0, 0, 1), (0, 1, 1), (1, 1, 1), (1, 0, 1)], [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)], [(0, 0, 0), (0, 1, 0), (0, 1, 1), (0, 0, 1)],
                     [(1, 0, 0), (1, 0, 1), (1, 1, 1), (1, 1, 0)], [(0, 0, 0), (0, 0, 1), (1, 0, 1), (1, 0, 0)], [(0, 1, 0), (1, 1, 0), (1, 1, 1), (0, 1, 1)]):
-        f = bm.faces.new([vs[k] for k in corners])
-        quad_uv(f, uvl, uv_lid)
+        f = lb.faces.new([vs[k] for k in corners])
+        quad_uv(f, luv, lid_uv)
     w = x1 - x0
     for k in range(4):
         rx = x0 + w * (2 * k + 1) / 8
@@ -303,13 +387,73 @@ for sx in (-1, 1):
         for zi, z in ((0, zb + 0.06), (1, zf - 0.08)):
             yl = yb + (yf - yb) * (z - zb) / (zf - zb) + LID_T
             for xi, xr in ((0, rx - 0.028), (1, rx + 0.028)):
-                rv[(xi, zi, 0)] = bm.verts.new(P(xr, yl - 0.002, z))
-                rv[(xi, zi, 1)] = bm.verts.new(P(xr, yl + 0.026, z))
+                rv[(xi, zi, 0)] = lb.verts.new(at(xr, yl - 0.002, z))
+                rv[(xi, zi, 1)] = lb.verts.new(at(xr, yl + 0.026, z))
         for corners in ([(0, 0, 1), (0, 1, 1), (1, 1, 1), (1, 0, 1)], [(0, 0, 0), (0, 1, 0), (0, 1, 1), (0, 0, 1)], [(1, 0, 0), (1, 0, 1), (1, 1, 1), (1, 1, 0)],
                         [(0, 0, 0), (0, 0, 1), (1, 0, 1), (1, 0, 0)], [(0, 1, 0), (1, 1, 0), (1, 1, 1), (0, 1, 1)], [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)]):
-            f = bm.faces.new([rv[k_] for k_ in corners])
-            quad_uv(f, uvl, uv_lid)
-body = link("DumpsterBody", bm, M["body"])
+            f = lb.faces.new([rv[k_] for k_ in corners])
+            quad_uv(f, luv, lid_uv)
+    o = link("DumpsterLid" + ("L" if sx < 0 else "R"), lb, M["body"])
+    o.location = P(hx_, hy_, hz_)
+    lid_objs.append(o)
+
+
+# (item 1168: the rubbish inside: tied bags, lumpy, on its floor and one on the others. Each a ball of 80 faces (an icosphere twice cut) drawn out to its size,
+# pushed in and out a little at random, its underside flattened where it sits; on top its neck gathered up into a knot (shut: a short tube
+# narrowing, a knot round it, ended in a ladder). Its places in the bags' picture laid on it from the front (no seam round it): across along
+# u (the black ones in its left half, the white one in its right), up along v)
+def bag(bm, uvl, c, size, white, k):
+    r = np.random.default_rng(1168 + k)
+    g = bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0)
+    verts = g["verts"]
+    sit = c[1] - size[1] * 0.72
+    for v in verts:
+        d = Vector((v.co.x, v.co.z, -v.co.y))            # (the ball's own point, the game's frame)
+        lump = 1 + r.uniform(-0.1, 0.1)
+        p = Vector((c[0] + d.x * size[0] * lump, c[1] + d.y * size[1] * lump, c[2] + d.z * size[2] * lump))
+        p.y = max(p.y, sit)                              # (flat where it sits)
+        v.co = P(*p)
+    u0 = 0.5 if white else 0.0
+
+    def uv_of(q):
+        gx, gy = q.x - c[0], q.z - c[1]
+        return (u0 + 0.02 + 0.46 * max(0.0, min(1.0, 0.5 + gx / (2.4 * size[0]))), max(0.0, min(1.0, 0.5 + gy / (2.4 * size[1]))))
+
+    for f in {f for v in verts for f in v.link_faces}:
+        for lp in f.loops:
+            lp[uvl].uv = uv_of(lp.vert.co)
+    # (its neck and knot: rings round its top, narrowing, a knot's swelling, shut at both ends in ladders (its foot inside the bag))
+    top = c[1] + size[1] * 0.92
+    rings = []
+    for rr, dy in ((0.05, -0.04), (0.017, 0.07), (0.03, 0.10), (0.011, 0.125)):
+        rings.append([bm.verts.new(P(c[0] + rr * math.cos(a), top + dy, c[2] + rr * math.sin(a))) for a in [2 * math.pi * i / 6 + 0.3 * k for i in range(6)]])
+    for i in range(len(rings) - 1):
+        for j in range(6):
+            f = bm.faces.new((rings[i][j], rings[i][(j + 1) % 6], rings[i + 1][(j + 1) % 6], rings[i + 1][j]))
+            for lp in f.loops:
+                lp[uvl].uv = uv_of(lp.vert.co)
+    for cap in (ladder_fill(bm, rings[-1]), ladder_fill(bm, list(reversed(rings[0])))):
+        for f in cap or []:
+            for lp in f.loops:
+                lp[uvl].uv = uv_of(lp.vert.co)
+
+
+bm = bmesh.new()
+buv = bm.loops.layers.uv.new()
+BAGS = [  # (its middle, its half-sizes across, up, deep; white or not): three along the back on the inside's floor, one before them, one
+          # on top of two; each inside the walls by more than its own size (its lumps too), the knots under the rim
+    ((-0.53, IN_FLOOR + 0.24, -0.19), (0.27, 0.25, 0.24), False),
+    ((0.0, IN_FLOOR + 0.22, -0.19), (0.26, 0.23, 0.24), False),
+    ((0.53, IN_FLOOR + 0.25, -0.18), (0.27, 0.26, 0.24), True),
+    ((-0.38, IN_FLOOR + 0.2, 0.17), (0.24, 0.21, 0.19), False),
+    ((0.26, IN_FLOOR + 0.6, -0.12), (0.26, 0.22, 0.23), False),
+]
+for k, (c_, size, white) in enumerate(BAGS):
+    bag(bm, buv, c_, size, white, k)
+bags = link("DumpsterBags", bm, M["bags"])
+for poly in bags.data.polygons:
+    poly.use_smooth = True
+
 
 
 # ---------------------------------------------------------------- the bar along its front and its brackets; the casters' forks
