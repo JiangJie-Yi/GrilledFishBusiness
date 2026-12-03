@@ -289,11 +289,13 @@ export const KSTAND_H = 0.7, KSTAND_OFF = 0.215, KSTAND_ALONG = 0.68
  * The photograph of the owner and the staff out together (item 296, the owner's, 2026-11-17: 「員工專用與美人圖這邊加一張老闆與員工出遊的
  * 合照」), in the middle of the plaster between the staff's door's frame and the beauty scroll: a thin board, its face the photograph in its
  * frame and mat (wallPhotos' paintOuting: the shop's people as they're drawn, by a lake under Fuji), its edges the frame's wood, hung a
- * little off the wall (clear of the light that spills from the stair by it, behind where the door's panel slides open past it)
+ * little off the wall (clear of the light that spills from the stair by it, behind where the door's panel slides open past it). As big as
+ * the koi print on the other wall (item 1170, the owner's 「員工旅遊照大小要跟版畫差不多大」: it was 0.46 by 0.36, the print 0.65 by 0.51
+ * with its frame), the photograph's own shape kept (its picture 640 by 500); slid open, the panel still hides it all (along and up)
  */
-export const OUTING_W = 0.46, OUTING_H = 0.36, OUTING_T = 0.02
-/** its middle along the wall from the staff door's (the door's frame ends 0.47 along, the scroll starts 1.33 along: the middle of between) */
-export const OUTING_ALONG = 0.9
+export const OUTING_W = 0.65, OUTING_H = 0.51, OUTING_T = 0.02
+/** its middle along the wall from the staff door's (the door's frame ends 0.47 along, the scroll starts 1.38 along: the middle of between) */
+export const OUTING_ALONG = 0.93
 let OUTING_ZH = true
 const OUTING_TEX = signTexture(640, 500, (g, w, h) => paintOuting(g, w, h, OUTING_ZH))
 const OUTING_FACE = new THREE.MeshToonMaterial({ color: '#ffffff', map: OUTING_TEX })
