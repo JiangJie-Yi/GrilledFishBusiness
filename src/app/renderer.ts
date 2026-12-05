@@ -25,6 +25,8 @@ export const makeRenderer = ({ canvas }: { canvas: any }) => {
       // (with a stencil: the toilets' warm light is laid only on what's inside their rooms by it, item 733)
       const r = new THREE.WebGLRenderer({ canvas, alpha: true, stencil: true, ...t })
       r.toneMapping = THREE.NoToneMapping
+      // (item 1200: the staff's door slides into the wall, cut where it goes in by a plane on its own materials; no other material has one)
+      r.localClippingEnabled = true
       // (item 800: in the build, a program's first use not held up asking the GPU how its compiling went (three's checkShaderErrors: its logs
       // and link status read back, the main thread waiting for each answer, 358 ms of the load); the dev server still asks, and shows what's
       // wrong. A program that won't compile draws nothing either way)

@@ -19,6 +19,27 @@ import { useWcDoor } from './wc'
 
 /** the staff's door, its width along the wall (the toilets' own: the owner found it too narrow at 0.66) */
 export const STAFF_W = 0.82
+/**
+ * (item 1200) The staff's door slides into the wall (引込み戸), no longer out onto a track along its face: the owner hung the shrine just beside
+ * the doorway (items 1188, 1200, 1205), where the panel used to slide open over the plaster, through the shrine's shelf. Where it goes into
+ * the wall: the post's inner face on the side it opens to (its doorway's frame: blender/wcdoor.py, OW / 2), in world space, kept up with the
+ * door each frame. Past it the panel and its sign aren't drawn (a clipping plane on each of their materials) and aren't pointed at.
+ */
+const STAFF_POCKET = new THREE.Plane()
+const POCKET_N = new THREE.Vector3(0, 0, -1)
+/** how far it slides open: 12 cm of it left in the doorway, its pull (8 cm in from that edge) to take hold of and slide it shut by */
+const STAFF_SLIDE = 0.69
+/** one of the panel's materials, cut where it goes into the wall (its shadow too) */
+const pocketed = (m: THREE.Material) => { m.clippingPlanes = [STAFF_POCKET]; m.clipShadows = true; return m }
+/** one of the panel's meshes pointed at only where it's in the doorway, not where it's in the wall */
+const pointedInDoorway = (m: THREE.Mesh) => {
+  const cast = m.raycast.bind(m)
+  m.raycast = (rc, hits) => {
+    const n = hits.length
+    cast(rc, hits)
+    for (let i = hits.length - 1; i >= n; i--) if (STAFF_POCKET.distanceToPoint(hits[i].point) < 0) hits.splice(i, 1)
+  }
+}
 /** the pointer over the stair up (item 428, the owner's 「cursor 需克制化，一個人走樓梯的樣子」): one going up a stair, drawn (ui/glyphs' climb) */
 const STAIR_CURSOR = glyphCursor('climb', [3, 2])
 /**
@@ -433,11 +454,16 @@ export function StaffDoor() {
       else if (name === 'WcDoorLacquer') m.material = new THREE.MeshToonMaterial({ name, color: '#3a2215' })
       // (its own washi: by night it glows faintly warm, the stair's lamp behind it (StaffDoor's frame eases it in))
       else if (name === 'WcDoorPaper') { const src = m.material as THREE.MeshStandardMaterial; m.material = STAFF_PAPER; STAFF_PAPER.map = src.map ?? null; STAFF_PAPER.emissiveMap = src.map ?? null }
+      // (item 1200: the rest its own copies too, to be cut at the wall: the toilets' doors share the originals, and aren't)
+      else m.material = (m.material as THREE.Material).clone()
+      pocketed(m.material as THREE.Material)
+      pointedInDoorway(m)
     })
     // (the sign rides on the panel)
     const sign = new THREE.Group()
     const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.48, 0.24),
-      new THREE.MeshToonMaterial({ color: '#ffffff', map: STAFF_SIGN, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }))
+      pocketed(new THREE.MeshToonMaterial({ color: '#ffffff', map: STAFF_SIGN, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })))
+    pointedInDoorway(plate)
     // (high on the board, just under the waist rail: the owner's; it sat in the board's middle. Item 1096: with the door ROOM_K as high,
     // as much lower and smaller)
     plate.position.set(-0.0372, 0.84 * ROOM_K, 0)
@@ -448,6 +474,7 @@ export function StaffDoor() {
   }, [door])
   useEffect(() => () => { for (const o of sign.children) (o as THREE.Mesh).geometry.dispose() }, [sign])
   const g = useRef<THREE.Group>(null)
+  const root = useRef<THREE.Group>(null)
   const stairs = useRef<THREE.Mesh>(null)
   const stairsHot = useRef(false)
   const st = useRef({ open: false, k: 0 })
@@ -472,16 +499,14 @@ export function StaffDoor() {
     const want = s.open || held ? 1 : 0
     s.k += Math.sign(want - s.k) * Math.min(Math.abs(want - s.k), Math.min(dt, 0.1) * 1.8)
     const ss = (a: number, b: number) => { const t = Math.min(1, Math.max(0, (s.k - a) / (b - a))); return t * t * (3 - 2 * t) }
-    if (g.current) {
-      // (out onto its track in front of the wall, then along it all the way open: clear of the doorway, the scroll beside it hung further
-      // along for it (nudgeArt))
-      g.current.position.x = -0.065 * ss(0, 0.25)
-      g.current.position.z = ss(0.2, 1) * (STAFF_W - 0.02)
-    }
+    // (item 1200: straight along into the wall, its edge with the pull left in the doorway; it used to step out onto a track in front of the
+    // wall first and slide along the plaster, all the way open (the scroll beside it still hung further along for that, nudgeArt))
+    if (root.current) STAFF_POCKET.set(POCKET_N, STAFF_W / 2).applyMatrix4(root.current.matrixWorld)
+    if (g.current) g.current.position.z = ss(0, 1) * STAFF_SLIDE
   })
   const says = () => (st.current.open ? '點一下關上（員工休息室）' : '點一下打開（員工休息室）')
   return (
-    <group name="staff-door">
+    <group ref={root} name="staff-door">
       {/* (item 1096: the toilets' door's frame, ROOM_K as high with the room (made so in blender/wcdoor.py since item 1131), as wide as the
           way through) */}
       <group scale={[1, 1, narrow]}><primitive object={frame} /></group>

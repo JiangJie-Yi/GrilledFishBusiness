@@ -69,7 +69,10 @@ const SIGN_SHIFT: V3 = [0.175 * WALL_X[0], 0, 0.175 * WALL_X[2]]
  * cm along and 16 cm up (tests/e2e/_door1188.mjs); from about -8.18 it's clear); Y and Z as they were. The beauty scroll it would have hung
  * over went to the wall over the waiting bench (BASES) */
 const SHRINE_698: V3 = [-0.6466 + SHRINE_SHIFT[0], 0.6, 0.4712 + SHRINE_SHIFT[2]]
-const SHRINE_X = -8.15, SHRINE_GO = SHRINE_X - (SHRINE_698[0] * WALL_X[0] + SHRINE_698[2] * WALL_X[2])
+// (item 1200, the owner's 「照參數移動候 Reset」 over his panel's 小神龕區 at X -1.150, Y -0.325, Z 0: the area (the shrine's group and the
+// photograph by it) moved that much in the room's axes, made its members' places: the group's panel X -8.15 - 1.15 and Y 0.6 - 0.325; the
+// photograph's in BASES); and 0.08 more that way (item 1205: his panel's 小神龕區 X -0.08 after that Reset, the photograph with it)
+const SHRINE_X = -9.38, SHRINE_Y = 0.275, SHRINE_GO = SHRINE_X - (SHRINE_698[0] * WALL_X[0] + SHRINE_698[2] * WALL_X[2])
 /** a metre further along the wall, the same way as the 3.4 before it (unit (-0.8085, 0, 0.5891)) */
 const CATS_SHIFT_3: V3 = [-0.8085, 0, 0.5891]
 /** groups the shop comes with (the owner's own are added to them): the door's cat stand with its four cats; their pivot is found the first time
@@ -90,7 +93,9 @@ const DEFAULT_GROUPS: Record<string, { zh: string; ja: string; members: string[]
   // (and the owner's, 2026-11-25 (item 698): 「小神龕區 X: 0.175 然後 Reset」: its view's area 0.175 along X in its own frame (the shrine's
   // wall: WALL_X), made its place: the group's panel X -0.625 now; the cork board under its shelf with it (item 699))
   // (and the owner's, 2026-12-05 (item 1188): 「小神龕位置改X-8.8, Reset。」: its panel X -8.15, as near as the staff's door lets it (SHRINE_X))
-  'grp-altar': { zh: '小神龕組', ja: '神棚', members: ['altar', 'altarfittings'], t: [SHRINE_698[0] + SHRINE_GO * WALL_X[0], 0.6, SHRINE_698[2] + SHRINE_GO * WALL_X[2]] },
+  // (and the owner's, 2026-12-06 (item 1200): his 小神龕區 moved X -1.15, Y -0.325: its panel X -9.3, Y 0.275 (SHRINE_X, SHRINE_Y); and on
+  // X -0.08 (item 1205): X -9.38)
+  'grp-altar': { zh: '小神龕組', ja: '神棚', members: ['altar', 'altarfittings'], t: [SHRINE_698[0] + SHRINE_GO * WALL_X[0], SHRINE_Y, SHRINE_698[2] + SHRINE_GO * WALL_X[2]] },
   // (the till and all of it: the counter, what stands on it and in it, its two seats, to be moved, turned and sized as one)
   'grp-till': { zh: '收銀櫃組', ja: 'レジ一式', members: ['till-counter', 'till-register', 'till-card', 'till-printer', 'till-tray', 'till-pens', 'till-bell',
     'till-mat', 'till-ingot', 'till-tree', 'till-cat', 'till-manual', 'till-ipad', 'till-stool-hi', 'till-stool-lo'] },
@@ -105,7 +110,10 @@ const DEFAULT_GROUPS: Record<string, { zh: string; ja: string; members: string[]
   // item 616, moved with the shrine's area (SHRINE_SHIFT); the signed pieces, the photographs and their ledge by the way in, 0.175 along their
   // wall too (its panel's X), made their place)
   'grp-corkboard': { zh: '留言板', ja: '伝言板', members: ['sign-cork', 'cork-thanks', 'cork-boss', 'cork-fish', 'cork-toast', 'cork-night', 'cork-crayon',
-    'cork-english', 'cork-bday', 'cork-saba', 'cork-stamps', 'cork-title'], t: [...SHRINE_SHIFT] as V3 },
+    'cork-english', 'cork-bday', 'cork-saba', 'cork-stamps', 'cork-title'],
+    // (item 1206, the owner's 「一樣位移候Reset」 over his panel's 留言板 (object axes, its frame the room's turn): X 1.455, Y 0.388, Z 0, made
+    // its place: along its wall (WALL_X) 1.455, 0.388 up; it was SHRINE_SHIFT, X 0.175)
+    t: [1.455 * WALL_X[0], 0.388, 1.455 * WALL_X[2]] },
   'grp-signboard': { zh: '簽名板', ja: 'サイン色紙', members: ['sign-photo0', 'sign-photo1', 'sign-card1', 'sign-card2', 'sign-card3', 'sign-card4', 'sign-card5',
     'sign-card6', 'sign-card7', 'sign-ledge'], t: [...SIGN_SHIFT] as V3 },
   // (the sink and all that's on it and by it)
@@ -283,6 +291,32 @@ const loadGroups = (): Record<string, Group> => {
       const a = done.delete('grp-altar'), b = done.delete('grp-view-altar')
       if (a || b) localStorage.setItem('jgs-edit-group-foot-2', JSON.stringify([...done]))
       localStorage.setItem('jgs-edit-groupshift-10', '1'); localStorage.setItem(KEY_G, JSON.stringify(g))
+    }
+  } catch { /* storage blocked */ }
+  // (and its area's move made its place (item 1200, the owner's 「照參數移動候 Reset」: 小神龕區 X -1.15, Y -0.325): what a browser kept of the
+  // group's place, turn and size given way to its default once more, its area's own move back to none (it's in the group's and the
+  // photograph's places now), and the two's pivots found again at their pieces' feet's middle, as for items 698 and 1188)
+  try {
+    if (!localStorage.getItem('jgs-edit-groupshift-11')) {
+      if (g['grp-altar']) g['grp-altar'] = { ...g['grp-altar'], t: [...DEFAULT_GROUPS['grp-altar'].t!] as V3, yaw: 0, s: 1, r: undefined }
+      if (g['grp-view-altar']) g['grp-view-altar'] = { ...g['grp-view-altar'], t: [0, 0, 0], yaw: 0, s: 1, r: undefined }
+      const done = new Set<string>(JSON.parse(localStorage.getItem('jgs-edit-group-foot-2') ?? '[]'))
+      const a = done.delete('grp-altar'), b = done.delete('grp-view-altar')
+      if (a || b) localStorage.setItem('jgs-edit-group-foot-2', JSON.stringify([...done]))
+      localStorage.setItem('jgs-edit-groupshift-11', '1'); localStorage.setItem(KEY_G, JSON.stringify(g))
+    }
+  } catch { /* storage blocked */ }
+  // (and once more (items 1205, 1206: the shrine's area X -0.08 on, the cork board to X 1.455, Y 0.388): the shrine's group, its area and the
+  // cork board's group as they're made, their pivots found again)
+  try {
+    if (!localStorage.getItem('jgs-edit-groupshift-12')) {
+      for (const id of ['grp-altar', 'grp-corkboard']) if (g[id]) g[id] = { ...g[id], t: [...DEFAULT_GROUPS[id].t!] as V3, yaw: 0, s: 1, r: undefined }
+      if (g['grp-view-altar']) g['grp-view-altar'] = { ...g['grp-view-altar'], t: [0, 0, 0], yaw: 0, s: 1, r: undefined }
+      const done = new Set<string>(JSON.parse(localStorage.getItem('jgs-edit-group-foot-2') ?? '[]'))
+      let any = false
+      for (const id of ['grp-altar', 'grp-view-altar', 'grp-corkboard']) any = done.delete(id) || any
+      if (any) localStorage.setItem('jgs-edit-group-foot-2', JSON.stringify([...done]))
+      localStorage.setItem('jgs-edit-groupshift-12', '1'); localStorage.setItem(KEY_G, JSON.stringify(g))
     }
   } catch { /* storage blocked */ }
   // (the rice corner's group a browser kept under its old name (item 156): named for what's in it)
@@ -480,6 +514,13 @@ const RELAIDS: [string, string[]][] = [
   ['jgs-edit-relaid-57', [...DEFAULT_GROUPS['grp-corkboard'].members, ...DEFAULT_GROUPS['grp-signboard'].members]],
   // (item 1188: the beauty scroll moved over the waiting bench, out from under the shrine's shelf: what was kept for it dropped once)
   ['jgs-edit-relaid-58', ['art-4.5_-2.43']],
+  // (items 1200, 1202: the shrine's area and the photograph in their new places: what a browser kept for the photograph and the shrine's
+  // pieces dropped once)
+  ['jgs-edit-relaid-59', ['outingphoto', 'altar', 'altarfittings']],
+  // (items 1205, 1206: the scroll, the photograph and the shrine's pieces on again, the cork board's: what was kept for each dropped once more)
+  ['jgs-edit-relaid-60', ['outingphoto', 'altar', 'altarfittings', 'art-4.5_-2.43', ...DEFAULT_GROUPS['grp-corkboard'].members]],
+  // (item 1207: the photograph moved on once more: what was kept for it dropped again)
+  ['jgs-edit-relaid-61', ['outingphoto']],
 ]
 const relaidDue = RELAIDS.filter(([k]) => { try { return !localStorage.getItem(k) } catch { return false } })
 const relaid = !relaidDue.length
@@ -609,7 +650,14 @@ export const BASES: Record<string, V3> = {
   // (item 1188: the beauty scroll moved out from under the shrine's shelf (its group's panel X -8.15 now: the shelf ran over the scroll's top
   // half, the round window close on its other side, the photograph and the staff's door's panel on this) to the bare plaster over the second
   // waiting bench, its middle over the bench's (2.41 along the wall toward the door, in the wall's own frame; as high as it was)
-  'art-4.5_-2.43': [0, 0, 2.41],
+  // (and 2.15 back along it (item 1205, the owner's panel X -2.150 for it, 「然後也Reset」): to the plaster the shrine left (item 1200), between
+  // the shrine and the helmet)
+  'art-4.5_-2.43': [0, 0, 0.26],
+  // (items 1200 and 1202, the owner's: the photograph moved with its area (小神龕區, X -1.15 and Y -0.325 in the room's axes) and on by itself
+  // (its panel X 4.60, 「然後也Reset」): in the wall's own frame (z along it, the room's X; its units half the room's), 4.6 - 0.575 along the
+  // wall and 0.1625 down; and with its area's X -0.08 more (item 1205), 0.04 back; then by itself X 0.5, Y 0.1 more (item 1207, his panel
+  // after that Reset): 0.5 on along the wall, 0.1 up)
+  outingphoto: [0, -0.0625, 4.485],
   gate1: [0, 0, 0.16],
   gate0: [0, 0, 0.17],
   // (the owner's settled spot: moved by [0.2, 0.19, 0.47] in the room's frame from [-1.508, 0, 1.974], taken into this parent's own units)
