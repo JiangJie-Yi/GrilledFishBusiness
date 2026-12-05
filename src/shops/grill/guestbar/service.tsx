@@ -285,7 +285,7 @@ export const SHOES_BACK = 0.13
  * which one stepping onto it comes up to its top (the bar's units) */
 export const STOOL_HALF = [0.33, 0.2] as const
 export const STOOL_STEP = 0.045
-/** how fast one goes up onto it or down off it (the bar's units a second: its 0.16 in about a quarter of a second) */
+/** how fast one goes up onto it or down off it (the bar's units a second: its 0.2 in about a third of a second; 0.16 it was, item 1180) */
 export const STOOL_CLIMB = 0.6
 // (the same shape as the big plate by the fire, smaller: a foot, a shallow well, a lifted rim)
 export const PLATE_R = 0.13

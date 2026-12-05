@@ -15,7 +15,7 @@ import { reflectStudio, useStudio } from '@/scene/render/studio'
 import { Steam } from '@/scene/effects/Steam'
 import { canOpen, DRY_S, drainSays, dryerPhase, shutStarts, type DryerPhase } from '@/game/service/plates'
 import { EMPTY_AT } from '@/game/service/bins'
-import { DRAIN, DRYER, HAND_WASH, IN_USE, POINTER_HINT, SINK, SINK_BIN, SUPPLIES, WARE, squeezeSoap, tipOver } from '@/shops/grill/bar'
+import { DRAIN, DRYER, HAND_WASH, IN_USE, POINTER_HINT, SINK, SINK_BIN, SUPPLIES, WARE, nameOver, squeezeSoap, tipOver } from '@/shops/grill/bar'
 import { sinkWareSays, wareCount } from '@/game/service/ware'
 import { DISH_SOAP } from '@/game/stock/household'
 import { waterTick } from '@/game/service/sinkWater'
@@ -201,8 +201,12 @@ export function StepStoolModel() {
     inkModel(r, () => false, { width: 0.008, weld: true })
     return mergeByMaterial(r, (o) => o.name === 'StepStoolTop')
   }, [gltf])
-  return <primitive object={model} />
+  // (item 1180, the owner's 「且可以hover」: pointed at, it says what it is, as the things there's nothing to do with do (no glow, the cursor as
+  // it is: a glow and a pointing hand say it can be clicked))
+  return <primitive object={model} {...nameOver(STEP_STOOL_TIP[0], STEP_STOOL_TIP[1])} />
 }
+/** what the step stool's tag says */
+const STEP_STOOL_TIP = ['踏台', '站上去洗碗的矮木台，流理台才不會太高'] as const
 
 export function SinkModel() {
   useStudio()

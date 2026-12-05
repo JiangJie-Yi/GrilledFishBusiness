@@ -20,6 +20,9 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   吃剩的魚骨: ['食べ終えた魚の骨', 'All that’s left of the fish'],
   點一下丟進廚餘桶: ['クリックで生ゴミ入れへ', 'Click to put them in the food waste bin'],
   候位長凳: ['待合ベンチ', 'Waiting bench'],
+  // (item 1180: the step stool before the sink, named when pointed at)
+  踏台: ['踏み台', 'Step stool'],
+  '站上去洗碗的矮木台，流理台才不會太高': ['洗い物のときに乗る低い木の台、流しが高すぎないように', 'A low wooden step to stand on at the sink, so the counter isn’t too high'],
   外帶便當: ['持ち帰り弁当', 'Takeaway bento'],
   外帶與外送的菜裝在這裡: ['持ち帰りと出前の料理をここに詰める', 'Takeaway and delivery orders are packed in here'],
   '裝好蓋上蓋子、綁上繩子，外場拿去收銀台交給客人': ['詰め終えたら蓋をして紐を掛け、ホールが会計へ運んでお客さんに渡す',

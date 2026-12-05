@@ -28,8 +28,9 @@ PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(_
 PREVIEW = argv[1] if len(argv) > 1 else None
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
-# (as wide as the basin, as deep as a step, as high as brings the counter to a small person's waist)
-WIDTH, DEPTH, TOP_H, TOP_T = 0.66, 0.40, 0.22, 0.032
+# (as wide as the basin, as deep as a step, as high as brings the counter to a small person's waist; item 1180, the owner's 「然後高一些」:
+# 0.28 high, it was 0.22)
+WIDTH, DEPTH, TOP_H, TOP_T = 0.66, 0.40, 0.28, 0.032
 
 
 def P(x, y, z):
@@ -47,10 +48,11 @@ v = np.linspace(0, 1, Hh)[:, None]
 u = np.linspace(0, 1, W)[None, :]
 grain = 0.5 + 0.5 * np.sin((v * 22 + np.sin(u * 7 + v * 2) * 0.9) * math.pi * 2)
 wood = np.clip(0.8 + 0.16 * grain - 0.2 * rng.random((Hh, 1)) + rng.normal(0, 0.025, (Hh, W)), 0, 1)
-# (the waiting bench's brown wood (item 214); its top a little worn lighter in the middle, where it's stood on)
+# (the waiting bench's brown wood (item 214); its top a little worn lighter in the middle, where it's stood on. Item 1180, the owner's 「這塊再
+# 亮一點」: in the kitchen's shade under the counter it read near black, its legs black: a lighter, warmer brown, the top a honey tone)
 worn = 1 + 0.08 * np.exp(-((u - 0.5) ** 2) / 0.03)
-top_rgb = np.clip(wood[..., None] * worn[..., None] * np.array(lin("#9c7552"))[None, None, :] * 1.1, 0, 1).astype(np.float32)
-leg_rgb = (wood[..., None] * np.array(lin("#79583d"))[None, None, :] * 1.1).astype(np.float32)
+top_rgb = np.clip(wood[..., None] * worn[..., None] * np.array(lin("#c79a6b"))[None, None, :] * 1.1, 0, 1).astype(np.float32)
+leg_rgb = (wood[..., None] * np.array(lin("#a77d53"))[None, None, :] * 1.1).astype(np.float32)
 M = {
     "top": pbr("StepStoolTopWood", (1, 1, 1), tex=image("stepstool_top", top_rgb), rough=0.6),
     "leg": pbr("StepStoolLegWood", (1, 1, 1), tex=image("stepstool_leg", leg_rgb), rough=0.7),
