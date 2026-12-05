@@ -6,6 +6,7 @@ import { SAVED } from '@/app/saved'
 import { type Lot, lotsFrom, stalest } from '@/game/stock/lots'
 import { keepsDry, canServe, costOf } from '@/game/money/economy'
 import { type OrderSaid, orderSaid, withOrder } from '@/game/kitchen/orderTally'
+import { emptyTable, openedFresh, type OrderTables } from '@/game/kitchen/dayOrders'
 import { tallyNames } from '@/data/lines'
 import { guestLabel } from '@/data/guests'
 import { servings, ALL_ITEMS, FIRE_CAPACITY } from '@/app/dishes'
@@ -17,6 +18,8 @@ import type { ShopCore } from './shop'
 import type { ChatCore } from './chat'
 import type { MoneyCore } from './money'
 
+/** the dishes' ids, for the order tables */
+const DISH_IDS = DISHES.map((d) => d.id)
 export function useKitchenCore(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: ShopCore) {
   const { lang, ordered, say, talk } = chatCore
   const { bills, book, entriesOf, owing } = moneyCore
@@ -24,11 +27,11 @@ export function useKitchenCore(chatCore: ChatCore, moneyCore: MoneyCore, shopCor
   const [active, setActive] = useState(0)
   // portions ordered per item (and per base: soup, bowl, set meal), per dish. Nothing to start with
   // two tables: what the player has out to try (shop closed) and what the shop has out for its customers (open);
-  // switching keeps each as it was
-  const [ordersBy, setOrdersBy] = useState<Record<'closed' | 'open', Record<string, Record<string, number>>>>(() => ({
-    closed: Object.fromEntries(DISHES.map((d) => [d.id, {}])),
-    open: Object.fromEntries(DISHES.map((d) => [d.id, {}])),
-  }))
+  // switching keeps each as it was, but for the customers': emptied as the shop opens (openFresh, item 1187: game/kitchen/dayOrders)
+  const [ordersBy, setOrdersBy] = useState<OrderTables>(() => ({ closed: emptyTable(DISH_IDS), open: emptyTable(DISH_IDS) }))
+  /** (item 1187) the customers' table emptied as the shop opens: the last day's counts were all still on it, and the grill made them all
+   * again at the opening (the owner's 「才一開店烤爐上就一堆東西」) */
+  const openFresh = () => setOrdersBy((b) => openedFresh(b, DISH_IDS))
   const space: 'closed' | 'open' = ai ? 'open' : 'closed'
   const orders = ordersBy[space]
   const setOrders = (fn: (all: Record<string, Record<string, number>>) => Record<string, Record<string, number>>) =>
@@ -176,6 +179,6 @@ export function useKitchenCore(chatCore: ChatCore, moneyCore: MoneyCore, shopCor
     return true
   }
   const sellSideRef = useRef(sellSide)
-  return { active, changeQty, dish, fresh, loose, lots, offFire, orders, ordersBy, sayOrder, sellSide, sellSideRef, sellable, setActive, setLots, setOrders, setOrdersBy, setStock, shiftStock, shiftStockRef, space, stock, stockRef }
+  return { active, changeQty, dish, fresh, loose, lots, offFire, openFresh, orders, ordersBy, sayOrder, sellSide, sellSideRef, sellable, setActive, setLots, setOrders, setOrdersBy, setStock, shiftStock, shiftStockRef, space, stock, stockRef }
 }
 export type KitchenCore = ReturnType<typeof useKitchenCore>

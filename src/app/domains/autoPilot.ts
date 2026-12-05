@@ -48,7 +48,7 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
   const { lang, say, talk } = chatCore
   const { bills, book, cash, dayStart, entriesOf, entryCountNow, ledgerNow, owing, savings } = moneyCore
   const { ai, auto, hired, setAi, setAuto, setHired, visitsNow } = shopCore
-  const { active, sellable, setStock, stock } = kitchenCore
+  const { active, openFresh, sellable, setStock, stock } = kitchenCore
   const { setDayLog, setDaySum } = dayLogPart
   const { closing, closingAt, commuters, leaving, sayStaff, setClosing, setLeaving } = shopDayPart
   const { hire, hiredNow, setPairs } = staffPart
@@ -370,6 +370,8 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
     }
     // (opened only in the shop's hours (16:30 to 04:30, the owner's): ready before, it waits for them)
     if (mix.ok && sellable(d) && inHours(getClock().minute)) {
+      // (item 1187: with the customers' order table empty, as by hand)
+      openFresh()
       setAi(true)
       say(T.autoOpen(autoK()))
     }

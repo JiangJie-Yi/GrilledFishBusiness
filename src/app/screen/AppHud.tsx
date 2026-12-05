@@ -31,7 +31,7 @@ export function AppHud({ chatCore, viewCore, moneyCore, shopCore, kitchenCore, p
   const { floorGo, goView, setOffice, setToolsOpen, toolsOpen, view } = viewCore
   const { dayStart, entriesOf, ledger } = moneyCore
   const { ai, setAi, setAuto, staffOf } = shopCore
-  const { dish, sellable } = kitchenCore
+  const { dish, openFresh, sellable } = kitchenCore
   const { editOn, fridgeOpen, setFridgeOpen, setSpeed, speed } = panelsPart
   const { guide } = guidePart
   const { daySum } = dayLogPart
@@ -70,7 +70,8 @@ export function AppHud({ chatCore, viewCore, moneyCore, shopCore, kitchenCore, p
         if (leaving) return
         // (only in the shop's hours, 16:30 to 04:30 (the owner's))
         if (!ai && !inHours(getClock().minute)) { say(tl(lang, `營業時間 ${hoursText()}，還沒到開店的時候`, `営業時間は ${hoursText()}、まだ開けられません`, `Open ${hoursText()}: not yet`)); return }
-        if (!ai) setAi(true)
+        // (item 1187: opened with the customers' order table empty, the last day's counts not made again on the grill)
+        if (!ai) { openFresh(); setAi(true) }
         else if (closing) setClosing(false)
         else {
           // (shutting up: no more customers come in, those here finish, and then the staff go out the back)
