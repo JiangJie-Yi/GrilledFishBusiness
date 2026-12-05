@@ -187,6 +187,34 @@ export function slideDoorSound(opening: boolean, near = 1, seconds = 0.55) {
   o.stop(at + 0.16)
 }
 
+/**
+ * A hanging shoji (掛障子) lifted off its two nails and hung on the two beside them, or back (item 1176, the stock room's window): the paper's
+ * light rustle as it's taken up and carried across, and as it's let down, its two iron eyes settling on the nails (a light double tick) and
+ * its frame's soft tap. `seconds` how long the move takes, `near` how loud (0..1) for how near the view is
+ */
+export function hangShojiSound(near = 1, seconds = 0.9) {
+  const a = ctx()
+  if (!a || near < 0.02 || !gate(`hang-shoji${near.toFixed(2)}`)) return
+  const t = a.currentTime
+  // (the paper: a soft high rustle while it's carried)
+  const rus = noise(a, seconds * 0.8, (x) => Math.sin(Math.PI * x) ** 1.5 * (0.7 + 0.3 * Math.sin(x * 40)), 0.5, { key: `hang-rustle-${seconds}`, ways: 3 })
+  const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2600; bp.Q.value = 0.8
+  rus.connect(bp).connect(out(a, 0.1 * near))
+  rus.start(t + seconds * 0.08)
+  // (the eyes onto the nails: two light iron ticks a little apart; then the frame's soft tap)
+  const blip = (at: number, f0: number, f1: number, gain: number, len: number) => {
+    const o = a.createOscillator(), g = a.createGain()
+    o.type = 'triangle'
+    o.frequency.setValueAtTime(f0, at); o.frequency.exponentialRampToValueAtTime(f1, at + len * 0.7)
+    g.gain.setValueAtTime(gain * near, at); g.gain.exponentialRampToValueAtTime(0.0005, at + len)
+    o.connect(g).connect(a.destination)
+    o.start(at); o.stop(at + len + 0.01)
+  }
+  blip(t + seconds * 0.9, 2400, 1700, 0.1, 0.05)
+  blip(t + seconds * 0.94, 2100, 1500, 0.08, 0.05)
+  blip(t + seconds * 0.97, 220, 140, 0.18, 0.1)
+}
+
 /** a bamboo blind let down or rolled up (item 338): its slats ticking past each other as it goes, the cord's low rustle under them, and its
  * foot coming to rest, a light hollow knock */
 export function blindSound(down: boolean, near = 1, seconds = 0.8) {

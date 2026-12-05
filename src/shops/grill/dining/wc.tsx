@@ -418,7 +418,7 @@ const WC_FLOOR = canvasTex(128, 64, (g) => {
   }
 }, true)
 /** the rooms' plaster's cream (its points' colour, item 743) */
-const WC_PLASTER = new THREE.Color('#ece0c6')
+export const WC_PLASTER = new THREE.Color('#ece0c6')
 /** charred cedar boards (焼杉), the dark upright planks of a traditional wall's foot */
 const WC_CEDAR = canvasTex(64, 128, (g) => {
   g.fillStyle = '#2a1d15'
