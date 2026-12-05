@@ -476,7 +476,8 @@ const VEG_SAYS: Record<VegNode, [string, string]> = {
 }
 export type VegNode = 'VegCrate' | 'VegCrate2' | 'VegBasket'
 /** the stock each kind of vegetable in them shows (item 262: as many as there are, the first so many, bottom up; none at none); null, a kind
- * that isn't on the menu (the basket's cabbage, napa, broccoli, radishes, zucchini): there while the larder has anything at all */
+ * that isn't on the menu (the basket's cabbage, napa, broccoli, radishes, zucchini): there while the larder has anything at all; and so the
+ * crates' sheets of newspaper under what's in them (item 1194, their kind Paper, not named here: raised with it in a crate drawn deeper) */
 const VEG_STOCK: Record<string, string | null> = { Tomato: 'Tomato', Paprika: 'Paprika', Eggplant: 'Eggplant', Piman: 'Piman', Corn: 'GrilledCorn', Carrot: 'Carrot',
   Gobo: 'Gobo', Daikon: 'Daikon', Negi: 'Negi', Cucumber: 'Cucumber', Zucchini: null, Napa: null, Cabbage: null, Broccoli: null, Radish: null }
 const LARDER = ['Potato', 'SweetPotato', 'Onion', ...Object.values(VEG_STOCK).filter((x): x is string => !!x)]

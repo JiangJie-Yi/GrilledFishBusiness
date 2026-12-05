@@ -646,7 +646,149 @@ def crate_wood(n=512, tones=("#b98f5c", "#e2c595"), salt=0):
     return col
 
 
-M["crate"] = pbr("ProduceCrate", (1, 1, 1), tex=image("produce_crate", crate_wood()), rough=0.8)
+# (item 1194) a crate's picture: eight boards' strips, each STRIP_PX across, ATLAS_W along
+STRIPS, STRIP_PX, ATLAS_W = 8, 64, 1024
+FONT_JP = "C:/Windows/Fonts/YuGothB.ttc"
+_GLYPHS = {}
+
+
+def glyphs(text, path=FONT_JP):
+    """(item 1194) a text's letters as triangles (y up, a letter's size 1), centred on their middle; none if the font isn't here"""
+    key = (text, path)
+    if key in _GLYPHS:
+        return _GLYPHS[key]
+    tris = []
+    if os.path.exists(path):
+        cu = bpy.data.curves.new("glyphs", "FONT")
+        cu.body = text
+        cu.font = bpy.data.fonts.load(path, check_existing=True)
+        cu.size = 1.0
+        cu.align_x, cu.align_y = "CENTER", "CENTER"
+        ob = bpy.data.objects.new("glyphs", cu)
+        bpy.context.collection.objects.link(ob)
+        ev = ob.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        me = ev.to_mesh()
+        me.calc_loop_triangles()
+        vs = [(v.co.x, v.co.y) for v in me.vertices]
+        tris = [[vs[i] for i in lt.vertices] for lt in me.loop_triangles]
+        ev.to_mesh_clear()
+        bpy.data.objects.remove(ob)
+        bpy.data.curves.remove(cu)
+        if tris:
+            xs, ys = [p[0] for t in tris for p in t], [p[1] for t in tris for p in t]
+            mx, my = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+            tris = [[(x - mx, y - my) for x, y in t] for t in tris]
+    _GLYPHS[key] = tris
+    return tris
+
+
+def raster(tris, h, w, ss=3):
+    """(item 1194) how much of each pixel of an h x w picture the triangles (x a column, y a row, rows up) cover"""
+    m = np.zeros((h * ss, w * ss), np.float32)
+    for tri in tris:
+        q = [(x * ss, y * ss) for x, y in tri]
+        x0, x1 = max(0, int(min(p[0] for p in q)) - 1), min(w * ss, int(max(p[0] for p in q)) + 2)
+        y0, y1 = max(0, int(min(p[1] for p in q)) - 1), min(h * ss, int(max(p[1] for p in q)) + 2)
+        if x1 <= x0 or y1 <= y0:
+            continue
+        yy, xx = np.mgrid[y0:y1, x0:x1].astype(np.float32) + 0.5
+        (ax, ay), (bx, by), (cx, cy) = q
+        d1 = (bx - ax) * (yy - ay) - (by - ay) * (xx - ax)
+        d2 = (cx - bx) * (yy - by) - (cy - by) * (xx - bx)
+        d3 = (ax - cx) * (yy - cy) - (ay - cy) * (xx - cx)
+        ins = ((d1 >= 0) & (d2 >= 0) & (d3 >= 0)) | ((d1 <= 0) & (d2 <= 0) & (d3 <= 0))
+        m[y0:y1, x0:x1] = np.maximum(m[y0:y1, x0:x1], ins)
+    return m.reshape(h, ss, w, ss).mean(axis=(1, 3))
+
+
+def text_tris(text, cx, cy, em, sy=1.0, mirror=False):
+    """a text's letters as triangles at (cx, cy) px, `em` px a letter, drawn `sy` as tall as wide (the crates drawn 1.42 times up in the game:
+    their boards' pictures 0.9 as tall, to read round there), turned left for right (`mirror`)"""
+    k = -1 if mirror else 1
+    return [[(cx + k * x * em, cy + y * em * sy) for x, y in t] for t in glyphs(text)]
+
+
+def ring_tris(cx, cy, r0, r1, sy=1.0, n=40):
+    """a ring's triangles (a farm's mark round its letter)"""
+    out = []
+    for i in range(n):
+        a, b = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n
+        pa0, pa1 = (cx + r0 * math.cos(a), cy + r0 * math.sin(a) * sy), (cx + r1 * math.cos(a), cy + r1 * math.sin(a) * sy)
+        pb0, pb1 = (cx + r0 * math.cos(b), cy + r0 * math.sin(b) * sy), (cx + r1 * math.cos(b), cy + r1 * math.sin(b) * sy)
+        out += [[pa0, pa1, pb1], [pa0, pb1, pb0]]
+    return out
+
+
+def rect_tris(x0, y0, x1, y1):
+    return [[(x0, y0), (x1, y0), (x1, y1)], [(x0, y0), (x1, y1), (x0, y1)]]
+
+
+def crate_atlas(tones, salt, mark, origin, produce, stamp, soil=False):
+    """(item 1194) a crate's picture: eight boards' strips (STRIP_PX across, ATLAS_W along: a board's length along it), each from its own
+    crate_wood (its knots and its grain its own): 0 and 1 the plain boards; 2 an older, greyer one (the skids, the posts); 3 and 4 the middle
+    side boards stencilled as a farm's crates are, its mark in a ring, where it's from, what's in it big, a red grade stamp (4 the same turned
+    round, read from behind it), the ink soaked into the grain and worn off in patches; 5 the ends' middle boards with the hand hold cut
+    through (dark in it, its edge worn pale); 6 the near end's top board with a grading label on it (a paper one, red ruled, 秀 and L, a
+    bar code); 7 the floor, paler (`soil`: the roots' earth dusted over it)"""
+    S, W_ = STRIP_PX, ATLAS_W
+    sy = 0.9
+    out = np.zeros((STRIPS * S, W_, 3), np.float32)
+    grey = tuple("#" + "".join(f"{int(min(255, max(0, int(h_[i:i + 2], 16) * 0.82 + 30))):02x}" for i in (1, 3, 5)) for h_ in tones)
+    pale = tuple("#" + "".join(f"{int(min(255, int(h_[i:i + 2], 16) * 1.06 + 8)):02x}" for i in (1, 3, 5)) for h_ in tones)
+    for k in range(STRIPS):
+        tn = grey if k == 2 else pale if k == 7 else tones
+        wood = crate_wood(W_, tn, salt + k * 0.37)
+        out[k * S:(k + 1) * S] = wood[:: W_ // S][:S]
+    rng_ = np.random.default_rng(1194 + int(salt * 10))
+
+    def ink(strip, tris, col, a=0.85, worn=0.3):
+        cov = raster(tris, S, W_)
+        blot = np.clip(vnoise(W_, 40, 128)[:S, :] * 1.6 - 0.35, 0, 1)
+        grainy = 0.75 + 0.25 * out[strip * S:(strip + 1) * S].mean(axis=2) / max(1e-6, out[strip * S:(strip + 1) * S].mean())
+        cov = cov * a * (1 - worn * blot) * np.clip(grainy, 0.6, 1.1)
+        seg = out[strip * S:(strip + 1) * S]
+        seg[:] = seg * (1 - cov[..., None]) + np.array(col, np.float32)[None, None, :] * cov[..., None]
+    INK, RED = lin("#2a211b"), lin("#a52a20")
+    for strip, mir in ((3, False), (4, True)):
+        X = (lambda x: W_ - x) if mir else (lambda x: x)
+        ink(strip, ring_tris(X(150), S / 2, S * 0.33, S * 0.42, sy) + text_tris(mark, X(150), S / 2, S * 0.48, sy, mir), INK)
+        ink(strip, text_tris(origin, X(395), S / 2, S * 0.42, sy, mir), INK)
+        ink(strip, text_tris(produce, X(640), S / 2, S * 0.74, sy, mir), INK, worn=0.35)
+        ink(strip, rect_tris(X(868) - 26, S / 2 - 22 * sy, X(868) + 26, S / 2 + 22 * sy) if not mir else rect_tris(X(868) - 26, S / 2 - 22 * sy, X(868) + 26, S / 2 + 22 * sy), RED, a=0.8, worn=0.4)
+        ink(strip, text_tris(stamp, X(868), S / 2, S * 0.5, sy, mir), lin("#f0e2c6"), a=0.9, worn=0.2)
+    # (5: the hand hold, through the board: dark in it, the light caught on its lower lip, its edge worn paler round it)
+    seg = out[5 * S:6 * S]
+    yy, xx = np.mgrid[0:S, 0:W_].astype(np.float32) + 0.5
+    hw, hh = 175.0, 11.0
+    dx = np.maximum(np.abs(xx - W_ / 2) - (hw - hh), 0)
+    dist = np.hypot(dx / 1.0, (yy - S / 2) / sy) - hh
+    seg *= (1 + 0.18 * smooth(6.0, 0.0, np.abs(dist)))[..., None]
+    hole = smooth(0.8, -0.8, dist)
+    seg[:] = seg * (1 - hole[..., None]) + np.array(lin("#1a120c"), np.float32)[None, None, :] * hole[..., None]
+    lip = smooth(0.8, -0.8, dist) * smooth(-hh * 0.35, -hh * 0.8, (yy - S / 2) / sy) * 0.4
+    seg[:] = seg * (1 - lip[..., None]) + np.array(lin("#6b4a2c"), np.float32)[None, None, :] * lip[..., None]
+    # (6: the grading label, glued on a little askew: off-white paper, a red rule round it, 秀 big, L beside it, a bar code under them)
+    seg = out[6 * S:7 * S]
+    lx0, lx1, ly0, ly1 = 560.0, 760.0, 6.0, S - 6.0
+    paper = (xx > lx0) & (xx < lx1) & (yy > ly0) & (yy < ly1)
+    tone = lin("#efe7d3") * (0.94 + 0.06 * vnoise(W_, 30, 96)[:S, :, None])
+    seg[:] = np.where(paper[..., None], tone, seg)
+    rule = paper & ((np.abs(xx - lx0) < 5) | (np.abs(xx - lx1) < 5) | (np.abs(yy - ly0) < 4) | (np.abs(yy - ly1) < 4) | ((np.abs(xx - lx0) < 13) & (np.abs(xx - lx0) > 9)))
+    seg[:] = np.where(rule[..., None], lin("#b8322a"), seg)
+    tri = text_tris("秀", 612, S * 0.6, S * 0.5, sy) + text_tris("L", 690, S * 0.6, S * 0.42, sy)
+    cov = raster(tri, S, W_) * paper
+    seg[:] = seg * (1 - cov[..., None]) + np.array(lin("#b8322a"), np.float32)[None, None, :] * cov[..., None]
+    bars = paper & (yy > 12) & (yy < 22) & (xx > 590) & (xx < 735) & (np.sin(xx * 1.7) * np.sin(xx * 0.43 + 1) > 0.1)
+    seg[:] = np.where(bars[..., None], lin("#2a2522"), seg)
+    if soil:
+        seg = out[7 * S:8 * S]
+        # (patches over the boards (the noise as fine across them as along: its cells a board's width apart, taken from its first rows))
+        dust = smooth(0.45, 0.9, vnoise(W_, 28, 112)[:S, :]) * 0.32
+        seg[:] = seg * (1 - dust[..., None]) + np.array(lin("#6e5538"), np.float32)[None, None, :] * dust[..., None]
+    return out
+
+
+M["crate"] = pbr("ProduceCrate", (1, 1, 1), tex=image("produce_crate", crate_atlas(("#b98f5c", "#e2c595"), 0, "山", "高知県産", "夏野菜", "秀")), rough=0.8)
 
 
 def lathe_veg(name, prof, seg, mat):
@@ -712,10 +854,17 @@ def gobo(name, x, y, z, length, rot):
     return o
 
 
-def board(name, cx, cy, cz, w, h, d):
+# (item 1194, the owner's 「然後木箱的豐富度不太夠」: every board of a crate was the same picture, its knot and its nails in the same place on
+# each; now its crate's picture is eight boards' strips (crate_atlas), each board laid on one of them, some turned end for end)
+
+
+def board(name, cx, cy, cz, w, h, d, strip=None, flip=False, face=None):
     """one plank of the crate, its middle at (cx, cy, cz) in the game's frame, w along x, h up, d along z: a plain box (item 555: its edges
     were eased by a bevel, 44 triangles a board, 1,000 a crate, the eased edge never seen in the toon light with the ink line round it; 12 a
-    board now); the wood's picture laid along its longest side once (its grain along it, a nail near each end)"""
+    board now); the wood's picture laid along its longest side once (its grain along it, a nail near each end); `strip`: which of its
+    crate's eight boards' strips it's laid on (item 1194; `flip` end for end), or the whole picture (None); `face`: (axis, sign) only its
+    face looking that way (Blender's axis; sign 0: either way along it) on that strip, its others on a plain one (a stencilled or labelled
+    board's print on its outside only, its inside and its edges plain; a hand hold through both its faces)"""
     bpy.ops.mesh.primitive_cube_add(size=1, location=P(cx, cy, cz))
     o = active()
     o.scale = (w, d, h)
@@ -731,7 +880,13 @@ def board(name, cx, cy, cz, w, h, d):
             co = me.vertices[me.loops[li].vertex_index].co
             c = (co.x, co.y, co.z)
             ext = (w, d, h)
-            uvl.data[li].uv = (c[la] / ext[la] + 0.5, c[sa] / ext[sa] + 0.5 if abs(poly.normal[sa]) < 0.5 else c[3 - la - sa] / ext[3 - la - sa] + 0.5)
+            uu, vv = c[la] / ext[la] + 0.5, c[sa] / ext[sa] + 0.5 if abs(poly.normal[sa]) < 0.5 else c[3 - la - sa] / ext[3 - la - sa] + 0.5
+            if strip is not None:
+                on = face is None or (abs(poly.normal[face[0]]) > 0.5 if face[1] == 0 else poly.normal[face[0]] * face[1] > 0.5)
+                st_ = strip if on else 1
+                uu = 1 - uu if flip else uu
+                uu, vv = (4 + uu * (ATLAS_W - 8)) / ATLAS_W, (st_ * STRIP_PX + 2 + vv * (STRIP_PX - 4)) / (STRIPS * STRIP_PX)
+            uvl.data[li].uv = (uu, vv)
     parts.append(o)
     return o
 
@@ -1443,7 +1598,8 @@ M["daikon_top"] = pbr("VegDaikonTop", tuple(lin("#a8c878")), rough=0.6)
 M["negi_white"] = pbr("VegNegiWhite", tuple(lin("#eef0dc")), rough=0.5)
 M["negi_green"] = pbr("VegNegiGreen", (1, 1, 1), tex=skin_picture("veg_negi", "#3f8a3a", "#2c6a2a", 9, 0.5), rough=0.55)
 # (the roots' crate a little older and greyer than the other, the same raw pine (item 315: both were a dark stained brown))
-M["crate2"] = pbr("ProduceCrateRoots", (1, 1, 1), tex=image("produce_crate2", crate_wood(512, ("#a8865c", "#d6bc92"), 5)), rough=0.8)
+M["crate2"] = pbr("ProduceCrateRoots", (1, 1, 1), tex=image("produce_crate2", crate_atlas(("#a8865c", "#d6bc92"), 5, "十", "北海道産", "根菜", "優", soil=True)),
+                  rough=0.8)
 
 
 def corn_husk_picture(n=256):
@@ -1481,6 +1637,84 @@ M["corn_husk"] = pbr("VegCornHusk", (1, 1, 1), tex=image("veg_corn_husk", corn_h
 M["corn_kernel"] = pbr("VegCornKernel", (1, 1, 1), tex=image("veg_corn_kernel", corn_kernel_picture()), rough=0.45, coat=0.2)
 M["corn_silk"] = pbr("VegCornSilk", tuple(lin("#8a6532")), rough=0.9)
 M["corn_stalk"] = pbr("VegCornStalk", tuple(lin("#d4cf96")), rough=0.85)
+
+
+def newspaper_picture(n=512, soil=False, salt=0):
+    """(item 1194) an old newspaper laid in a crate: yellowed paper, its page in bands (段) ruled across, each band's text in columns read
+    down (fine grey strokes, a line's length each), a headline down its right in black, a photo's grey halftone block, folded in four (its
+    creases), a damp ring or two; `soil`: a root crate's, the earth off the roots dusted over it"""
+    u, v = grid01(n)
+    r = np.random.default_rng(1194 + salt)
+    col = np.zeros((n, n, 3), np.float32) + lin("#e8e0cb")
+    col *= (0.93 + 0.07 * fbm(n, 6, 6))[..., None]
+    col = mix(col, lin("#cdbb8f"), smooth(0.38, 0.5, np.maximum(np.abs(u - 0.5), np.abs(v - 0.5))) * 0.5)
+    ink = np.zeros((n, n), np.float32)
+    bands = 6
+    for b in range(bands):
+        y0, y1 = 0.06 + b * 0.88 / bands, 0.06 + (b + 1) * 0.88 / bands
+        ink = np.maximum(ink, ((np.abs(v - y1) < 0.0025) & (u > 0.05) & (u < 0.95)) * 0.8)
+        for cx in np.arange(0.07, 0.93, 0.012):
+            if 0.62 < cx < 0.74 and b < 2:
+                continue
+            if 0.1 < cx < 0.36 and 2 <= b <= 3:
+                continue
+            ln = r.uniform(0.55, 1.0) * (y1 - y0 - 0.02)
+            ink = np.maximum(ink, ((np.abs(u - cx) < 0.0032) & (v < y1 - 0.01) & (v > y1 - 0.01 - ln) & ((v * 170 + cx * 50) % 1.0 < 0.72)) * 0.55)
+    # (the headline down the right of the top two bands; the photo's block in the middle bands)
+    for k_, cy in enumerate((0.82, 0.74, 0.66)):
+        ink = np.maximum(ink, ((np.abs(u - 0.68) < 0.04) & (np.abs(v - cy) < 0.032) & (fbm(n, 30, 30) > 0.35 + 0.05 * k_)) * 0.95)
+    photo = (u > 0.1) & (u < 0.36) & (v > 0.06 + 2 * 0.88 / bands + 0.01) & (v < 0.06 + 4 * 0.88 / bands - 0.01)
+    ink = np.where(photo, 0.25 + 0.5 * smooth(0.3, 0.7, fbm(n, 5, 4)) * (0.6 + 0.4 * ((u * 160).astype(int) + (v * 160).astype(int)) % 2), ink)
+    col = col * (1 - 0.85 * ink[..., None]) + lin("#262321") * (0.85 * ink[..., None])
+    # (its creases where it was folded in four, a damp ring or two)
+    crease = np.maximum(smooth(0.004, 0.0, np.abs(u - 0.5)), smooth(0.004, 0.0, np.abs(v - 0.5)))
+    col *= (1 - 0.12 * crease)[..., None]
+    for _ in range(2):
+        cx_, cy_, rr = r.uniform(0.2, 0.8), r.uniform(0.2, 0.8), r.uniform(0.06, 0.12)
+        d = np.hypot(u - cx_, v - cy_)
+        col = mix(col, lin("#bfa676"), smooth(0.012, 0.0, np.abs(d - rr)) * 0.35 + smooth(rr, rr * 0.4, d) * 0.08)
+    if soil:
+        col = mix(col, lin("#5a4229"), smooth(0.5, 0.82, fbm(n, 7, 7)) * 0.55)
+    return col
+
+
+M["paper"] = pbr("CrateNewspaper", (1, 1, 1), tex=image("crate_newspaper", newspaper_picture()), rough=0.9)
+M["paper_soil"] = pbr("CrateNewspaperSoil", (1, 1, 1), tex=image("crate_newspaper_soil", newspaper_picture(soil=True, salt=1)), rough=0.9)
+
+
+def liner(name, W, D, floor, mat, salt=0):
+    """(item 1194) a sheet of newspaper laid on a crate's floor (W across x, D along z inside, its foot's middle the origin): clear of the
+    corner posts, a little askew, crumpled a few millimetres, its edges curling up a centimetre or two (more at its corners); one face, its
+    picture laid on it flat from over it"""
+    rnd = __import__("random").Random(1194 + salt)
+    NX, NZ = 8, 5
+    ang = rnd.uniform(-0.04, 0.04)
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new()
+    grid = []
+    for j in range(NZ + 1):
+        row = []
+        for i in range(NX + 1):
+            a, b = i / NX, j / NZ
+            x, z = (a - 0.5) * W, (b - 0.5) * D
+            x, z = x * math.cos(ang) - z * math.sin(ang), x * math.sin(ang) + z * math.cos(ang)
+            edge = max(abs(a - 0.5), abs(b - 0.5)) * 2
+            corner = abs(a - 0.5) * abs(b - 0.5) * 4
+            y = floor + 0.0012 + rnd.uniform(0.0, 0.003) + (0.012 + 0.01 * corner + rnd.uniform(0, 0.006)) * (edge >= 0.999)
+            vtx = bm.verts.new(P(x, y, z))
+            row.append((vtx, a, b))
+        grid.append(row)
+    for j in range(NZ):
+        for i in range(NX):
+            q = [grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]]
+            f = bm.faces.new([t[0] for t in q])
+            for lp, (_, a, b) in zip(f.loops, q):
+                lp[uvl].uv = (0.04 + a * 0.92, 0.04 + b * 0.92)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    for f in bm.faces:
+        if f.normal.z < 0:
+            f.normal_flip()
+    return mesh_object(name, bm, mat)
 
 
 def napa_picture(n=256):
@@ -1723,17 +1957,25 @@ def crate_frame(cont, root, W, D, mat, gap=0.012):
     n0 = len(parts)
     SLh = 0.05
     top = SK + 3 * SLh + 2 * gap
+    # (item 1194: each board on a strip of its own sort (crate_atlas): the skids and the posts the old grey one, the middle side boards the
+    # stencilled ones (the back's its print turned round, to read from out behind it), the ends' middle ones the hand hold, the near end's top
+    # board the grading label, the floor the paler; the rest the two plain ones by turns, every other one end for end)
     for sd in (-1, 1):
-        board(f"{cont}Skid{sd}", 0.0, SK / 2, sd * (D / 2 - 0.075), W - 0.05, SK, 0.034)
+        board(f"{cont}Skid{sd}", 0.0, SK / 2, sd * (D / 2 - 0.075), W - 0.05, SK, 0.034, strip=2, flip=sd > 0)
         for k in range(3):
             y_ = SK + k * (SLh + gap) + SLh / 2
-            board(f"{cont}Side{sd}{k}", 0.0, y_, sd * (D / 2 - T / 2), W, SLh, T)
-            board(f"{cont}End{sd}{k}", sd * (W / 2 - T / 2), y_, 0.0, T, SLh, D - 2 * T - 0.004)
+            side = (3 if sd > 0 else 4) if k == 1 else (k + (sd > 0)) % 2
+            # (the stencilled one's print on its outside only (Blender's -y on the front, +y behind), its inside and edges plain)
+            board(f"{cont}Side{sd}{k}", 0.0, y_, sd * (D / 2 - T / 2), W, SLh, T, strip=side, flip=k == 2, face=(1, -sd) if k == 1 else None)
+            end = 5 if k == 1 else 6 if (k == 2 and sd > 0) else (k + 1 + (sd > 0)) % 2
+            board(f"{cont}End{sd}{k}", sd * (W / 2 - T / 2), y_, 0.0, T, SLh, D - 2 * T - 0.004, strip=end, flip=end < 2 and sd < 0,
+                  face=(0, sd) if end == 6 else (0, 0) if end == 5 else None)
         for sz in (-1, 1):
-            board(f"{cont}Post{sd}{sz}", sd * (W / 2 - T - 0.015), SK + (top - SK - 0.006) / 2 + 0.0, sz * (D / 2 - T - 0.015), 0.03, top - SK - 0.006, 0.03)
+            board(f"{cont}Post{sd}{sz}", sd * (W / 2 - T - 0.015), SK + (top - SK - 0.006) / 2 + 0.0, sz * (D / 2 - T - 0.015), 0.03, top - SK - 0.006, 0.03,
+                  strip=2, flip=sz > 0)
     FW = (D - 2 * T - 0.01) / 5
     for k in range(5):
-        board(f"{cont}Floor{k}", 0.0, SK + FL / 2, (k - 2) * (FW + 0.0025), W - 2 * T - 0.006, FL, FW - 0.002)
+        board(f"{cont}Floor{k}", 0.0, SK + FL / 2, (k - 2) * (FW + 0.0025), W - 2 * T - 0.006, FL, FW - 0.002, strip=7, flip=k % 2 == 1)
     for o in parts[n0:]:
         if o.name.startswith(cont):
             o.data.materials.clear()
@@ -1813,6 +2055,8 @@ for k, (x_, y_, z_, yaw) in enumerate(pile((-0.065, CX0 - 0.006, 0.0, IZ, F1), [
     mk("VegCrate", "Eggplant", eggplant, f"VegCrateEggplant{k}", x_, y_ + 0.0008, z_, 0.12, EGG_R, (math.cos(yaw), 0, math.sin(yaw)), roll=k * 1.3)
 for k, (x_, y_, z_, yaw) in enumerate(pile((-0.065, CX0 - 0.006, -IZ, 0.0, F1), [(0.016, 0.0168, 0.1, None)] * 9, rnd1)):
     mk("VegCrate", "Piman", piman, f"VegCratePiman{k}", x_, y_, z_, (math.cos(yaw), rnd1.uniform(-0.08, 0.08), math.sin(yaw)), roll=rnd1.uniform(0, 6))
+# (item 1194: the sheet of newspaper under them, clear of the posts)
+mk("VegCrate", "Paper", liner, "VegCratePaper0", CRATE_W - 0.1, CRATE_D - 0.1, F1, "paper", salt=0)
 crate_parts = parts[veg_from:]
 
 # ---- the crate of roots: carrots, burdock, daikon, leeks laid across the top (the stock's Carrot, Gobo, Daikon, Negi) ----
@@ -1833,6 +2077,8 @@ for k, (x_, y_, z_, yaw) in enumerate(pile((0.06, IX, -0.16, 0.16, F2), [(0.036,
 for k in range(3):
     mk("VegCrate2", "Negi", negi, f"VegCrate2Negi{k}", rnd2.uniform(-0.012, 0.012), TOP2 + 0.0122, -0.118 + 0.03 * k + rnd2.uniform(-0.006, 0.006),
        0.56, 0.0108, (1, 0, rnd2.uniform(-0.05, 0.05)))
+# (item 1194: the roots' newspaper, the earth off them dusted over it)
+mk("VegCrate2", "Paper", liner, "VegCrate2Paper0", CRATE_W - 0.1, CRATE_D - 0.1, F2, "paper_soil", salt=1)
 crate2_parts = parts[veg_from:]
 crate2_parts = [o for o in crate2_parts if o.parent is not None or True]
 
