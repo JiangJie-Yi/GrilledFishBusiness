@@ -10,6 +10,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { SIGN_FONT, signTexture } from '@/scene/props/signFont'
+import { replaces } from '@/scene/kit/hot'
 import { inkTogether } from '@/scene/render/inkHull'
 
 export const UCHIWA_URL = import.meta.env.BASE_URL + 'models/uchiwa.glb'
@@ -196,13 +197,36 @@ function bank(g: G, y: number, r: number, step: number, off: number, fill: strin
   })
 }
 
+/** (item 1183) the 祭's own face (index.html asks for it with just that character), the signs' standing in till it's in */
+const MATSURI_FONT = `"Yuji Boku", ${SIGN_FONT}`
+/** the sheet painted again once the 祭's face is in (the signs' own repaint waits on theirs alone): asked now, and again as the page's
+ * fonts come in (load() answers with no faces while the font's page hasn't been asked for yet) */
+function onceMatsuriFont(then: () => void) {
+  if (typeof document === 'undefined' || !document.fonts) return
+  let done = false
+  const ask = () => {
+    if (done) return
+    void document.fonts.load('168px "Yuji Boku"', '祭').then((faces) => {
+      if (!faces.length || done) return
+      done = true
+      document.fonts.removeEventListener('loadingdone', ask)
+      then()
+    }).catch(() => {})
+  }
+  ask()
+  void document.fonts.ready.then(ask)
+  document.fonts.addEventListener('loadingdone', ask)
+  replaces(import.meta.hot, () => document.fonts.removeEventListener('loadingdone', ask))
+}
+
 /** a festival's 祭 as a matsuri uchiwa has it printed (item 963, the owner's 「上面可以寫上一個"祭"字」「用紅色」): big, in a deep red (the
  * fish's vermilion beside it is a touch orange), in the shop's sign face at its own weight, and a ring of the bare paper round its strokes,
  * so the rays behind stop short of them (item 965, the owner's 「祭的字要清楚，不糊在一起。」: set bold and thickened with a line of its own
- * red, its strokes ran into each other and the spaces between them filled) */
+ * red, its strokes ran into each other and the spaces between them filled). Item 1183, the owner's 「字體換一下」: not the signs' retro
+ * Mincho now but a festival's brush (Yuji Boku: written with the brush, its strokes swelling and tapering, clear of each other) */
 function matsuri(g: G, x: number, y: number, size: number) {
   g.save()
-  g.font = `${size}px ${SIGN_FONT}`
+  g.font = `${size}px ${MATSURI_FONT}`
   g.textAlign = 'center'
   g.textBaseline = 'middle'
   g.lineJoin = 'round'
@@ -264,6 +288,15 @@ function uchiwaMaterial() {
   if (!material) {
     const t = signTexture(SW, SH, (g) => paintSheet(g, SW, SH))
     if (t) { t.flipY = false; t.anisotropy = 4 }
+    // (item 1183: again once the 祭's brush face is in)
+    if (t) onceMatsuriFont(() => {
+      const c = t.image as HTMLCanvasElement, g = c.getContext('2d')
+      if (!g) return
+      g.setTransform(1, 0, 0, 1, 0, 0)
+      g.clearRect(0, 0, c.width, c.height)
+      paintSheet(g, SW, SH)
+      t.needsUpdate = true
+    })
     material = new THREE.MeshToonMaterial({ color: '#ffffff', map: t })
   }
   return material
