@@ -1,5 +1,5 @@
-import { useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useLayoutEffect, useRef } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { NO_RAY } from '@/scene/interact/pickable'
 import { StaticBatch } from '@/scene/render/StaticBatch'
@@ -187,8 +187,10 @@ function lanternPaper(g: CanvasRenderingContext2D, lit: boolean, band: 'uroko' |
   patternBand(g, W, H * 0.73, H * 0.93, band)
 }
 const LANTERN_SKIN = signTexture(1024, 300, (g) => lanternPaper(g, true))
-const PENDANT_GLOW = nightGlow(new THREE.SpriteMaterial({ map: GLOW, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, color: '#ffcf90' }), 0.35, 0.75)
-const PENDANT_BLOOM = nightGlow(new THREE.SpriteMaterial({ map: GLOW, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, color: '#ffb870' }), 0, 0.28)
+// (the halo round a lamp and its wide bloom by night: quads turned square to the camera, every lamp's in one draw (item 1184, lampLight
+// below); they were sprites, a draw each)
+const PENDANT_GLOW = nightGlow(new THREE.MeshBasicMaterial({ map: GLOW, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, color: '#ffcf90' }), 0.35, 0.75)
+const PENDANT_BLOOM = nightGlow(new THREE.MeshBasicMaterial({ map: GLOW, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, color: '#ffb870' }), 0, 0.28)
 // (pulled toward the camera in depth so it never fights the bar's top under it, seen from far off)
 const PENDANT_POOL = nightGlow(new THREE.MeshBasicMaterial({ map: GLOW, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
   polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), 0.18, 0.42)
@@ -230,13 +232,133 @@ const PENDANT_CORD_MAT = new THREE.MeshToonMaterial({ color: INK })
 const PENDANT_RING_MAT = new THREE.MeshToonMaterial({ color: '#cdb083' })
 const PENDANT_LOOP_MAT = new THREE.MeshToonMaterial({ color: '#8a6a3a' })
 const PENDANT_INK_MAT = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide })
+
+/**
+ * (item 1184, the owner's 「持續做優化」) The lamps' light and ink lines drawn for them all at once: each lamp's halo and its bloom by night
+ * (two sprites), its pool of light on the bar top and its ink line were a draw each, 24 a frame for the six (tests/e2e/_draws1184.mjs, outside
+ * git: the lamps some 40 draws a frame with their shades and cords); now one draw for all the halos, one for the blooms, one for the pools and
+ * one for the ink lines, each an instanced quad or hull filled from the lamps' own places the moment before the scene's drawn (as the blob
+ * shadows are: the room's matrices all worked out by then, and the camera where it draws from), the halo and the bloom turned square to the
+ * camera as the sprites were (a sprite lies in the view's plane, as wide as its world size). Each lamp still draws its own shade (what the
+ * pointer finds in the edit mode, and what fades out of the camera's way) and its cord and rings. A lamp hidden, or under something hidden,
+ * draws none of it; one faded out of the camera's way draws no ink line (OccluderFade put its ink away while it was faded: its black hull
+ * showed through its see-through shade). The halos and blooms come after the room's other see-through things (renderOrder 1, as the pools):
+ * as sprites at a lamp's middle they came after its shade faded (the two as far off, the shade made first), the light laid over it.
+ */
+type Lamp = {
+  /** the lamp at the room's top (its pool's frame), and its lantern's middle (its halo's and its ink line's) */
+  top: THREE.Object3D; body: THREE.Object3D
+  /** its shade: on a see-through copy while it's faded out of the camera's way (OccluderFade's fadeOrig) */
+  shade: THREE.Mesh
+  /** where its pool lies in its frame (on the bar top under it, flat) */
+  pool: THREE.Matrix4
+}
+const LAMPS = new Set<Lamp>()
+/** as many lamps as their light's drawn for (the shop has six) */
+const LAMP_CAP = 16
+const LAMP_QUAD = new THREE.PlaneGeometry(1, 1)
+/** the halo's and the bloom's width, in the lantern's frame (as the sprites were scaled) */
+const HALO_W = 0.85, BLOOM_W = 2.2
+/** an ink line: the shade's own shape a little larger, drawn from inside out */
+const INK_OUT = new THREE.Matrix4().makeScale(1.035, 1.035, 1.035)
+const LP = new THREE.Vector3(), LQ = new THREE.Quaternion(), LS = new THREE.Vector3(), LM = new THREE.Matrix4()
+const CP = new THREE.Vector3(), CQ = new THREE.Quaternion(), CS = new THREE.Vector3()
+/** the meshes the lamps' light is drawn with, in the scene while there's a lamp in it */
+let LAMP_LIGHT: { meshes: THREE.InstancedMesh[]; off: () => void } | null = null
+/** shown: it and everything it's under, to the scene */
+function shownIn(o: THREE.Object3D, scene: THREE.Object3D) {
+  for (let q: THREE.Object3D | null = o; q; q = q.parent) {
+    if (q === scene) return true
+    if (!q.visible) return false
+  }
+  return false
+}
+/** an instanced mesh's copy `n` put at a matrix; whether that moved it (set against it as it's kept, in single precision) */
+function setCopy(m: THREE.InstancedMesh, n: number, at: THREE.Matrix4) {
+  const a = m.instanceMatrix.array, e = at.elements, o = n * 16
+  let moved = false
+  for (let i = 0; i < 16; i++) {
+    const v = Math.fround(e[i])
+    if (a[o + i] !== v) { a[o + i] = v; moved = true }
+  }
+  return moved
+}
+/** a lamp's light drawn with the others' from now (its meshes put into the scene with the first lamp); what takes it out again */
+function lampIn(lamp: Lamp, scene: THREE.Scene, eye: () => THREE.Camera) {
+  LAMPS.add(lamp)
+  if (!LAMP_LIGHT) LAMP_LIGHT = lampLight(scene, eye)
+  return () => {
+    LAMPS.delete(lamp)
+    if (!LAMPS.size && LAMP_LIGHT) { LAMP_LIGHT.off(); LAMP_LIGHT = null }
+  }
+}
+function lampLight(scene: THREE.Scene, eye: () => THREE.Camera) {
+  const made = (name: string, geo: THREE.BufferGeometry, mat: THREE.Material, order: number) => {
+    const m = new THREE.InstancedMesh(geo, mat, LAMP_CAP)
+    m.name = name
+    // (its copies' bounds move with the lamps and turn with the camera: not culled by three's sphere, worked out once; left out when none is
+    // in the view by materialNormalize's outOfView. Light, not the lamps: the pointer goes through it)
+    m.frustumCulled = false
+    m.matrixAutoUpdate = false
+    m.raycast = NO_RAY
+    m.renderOrder = order
+    m.count = 0
+    scene.add(m)
+    return m
+  }
+  const halo = made('lamp-halos', LAMP_QUAD, PENDANT_GLOW, 1), bloom = made('lamp-blooms', LAMP_QUAD, PENDANT_BLOOM, 1)
+  const pool = made('lamp-pools', PENDANT_POOL_GEO, PENDANT_POOL, 1), ink = made('lamp-inks', LANTERN_GEO, PENDANT_INK_MAT, 0)
+  const meshes = [halo, bloom, pool, ink]
+  // (sent again only when a copy's moved or their number's changed; their bounds, which the renderer sorts them by, worked out again then, in
+  // place)
+  const counted = (m: THREE.InstancedMesh, n: number, moved: boolean) => {
+    if (m.count !== n) { m.count = n; moved = true }
+    if (moved) { m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere() }
+  }
+  const place = (cam: THREE.Camera) => {
+    cam.matrixWorld.decompose(CP, CQ, CS)
+    let n = 0, k = 0, mh = false, mb = false, mp = false, mi = false
+    for (const l of LAMPS) {
+      if (n >= LAMP_CAP || !shownIn(l.top, scene)) continue
+      l.body.matrixWorld.decompose(LP, LQ, LS)
+      const sx = Math.abs(LS.x), sy = Math.abs(LS.y)
+      if (setCopy(halo, n, LM.compose(LP, CQ, LS.set(sx * HALO_W, sy * HALO_W, 1)))) mh = true
+      if (setCopy(bloom, n, LM.compose(LP, CQ, LS.set(sx * BLOOM_W, sy * BLOOM_W, 1)))) mb = true
+      if (setCopy(pool, n, LM.multiplyMatrices(l.top.matrixWorld, l.pool))) mp = true
+      n++
+      if (l.shade.userData.fadeOrig) continue
+      if (setCopy(ink, k, LM.multiplyMatrices(l.body.matrixWorld, INK_OUT))) mi = true
+      k++
+    }
+    counted(halo, n, mh); counted(bloom, n, mb); counted(pool, n, mp); counted(ink, k, mi)
+  }
+  const was = scene.onBeforeRender
+  scene.onBeforeRender = function (...args) {
+    was.apply(this, args)
+    // (as the eye's own camera draws: not a mirror's, nor a picture of the room drawn from elsewhere, whose draws can come in the middle of
+    // the eye's and would leave the halos turned to them)
+    if (args[2] === eye()) place(args[2])
+  }
+  // (in development: the lamps and the drawn copies, for the probes)
+  if (import.meta.env.DEV) Object.assign(window, { __lamps: { lamps: LAMPS, meshes } })
+  return { meshes, off: () => { scene.onBeforeRender = was; for (const m of meshes) { m.removeFromParent(); m.dispose() } } }
+}
 /** a pendant lamp, an oval washi lantern, its band 鱗 or 立涌 (`band` 0 or 1; the owner's: every one the plain lantern again, the round
  * one with 日式烤魚 and the fish taken down) */
 export function Pendant({ z, drop, pool, band = 0, hang = 0 }: { z: number; drop: number; pool: number; band?: number
   /** how far under the room's top its cord starts (the shelf over the bar's foot, item 450: the lamps hang from it) */
   hang?: number }) {
+  const top = useRef<THREE.Group>(null), body = useRef<THREE.Group>(null), shade = useRef<THREE.Mesh>(null)
+  const scene = useThree((s) => s.scene), get = useThree((s) => s.get)
+  // (its halo, its bloom, its pool of light on the bar top below (down from the lamp's height) and its ink line drawn with the other lamps',
+  // from its place (item 1184, lampLight above))
+  useLayoutEffect(() => {
+    const t = top.current, b = body.current, s = shade.current
+    if (!t || !b || !s) return
+    return lampIn({ top: t, body: b, shade: s, pool: new THREE.Matrix4().makeRotationX(-Math.PI / 2).setPosition(0, pool - WALL_H + 0.004, 0) }, scene, () => get().camera)
+  }, [pool, scene, get])
   return (
-    <group position={[0, WALL_H, z]}>
+    <group ref={top} position={[0, WALL_H, z]}>
       {/* (item 1096: the lamp, its cord and its glow ROOM_K the size, hung from the room's top as much lower: its pool of light on the bar top
           where it falls, outside it) */}
       <group scale={ROOM_K}>
@@ -250,21 +372,14 @@ export function Pendant({ z, drop, pool, band = 0, hang = 0 }: { z: number; drop
         </group>
       </StaticBatch>
       {/* (a lamp casts no shadow: the moon threw the lit lanterns' onto the floor, well away under them) */}
-      <group position-y={-drop - 0.13}>
-        <mesh geometry={LANTERN_GEO} material={band ? LANTERN_SHADE_TATEWAKU : LANTERN_SHADE} />
-        <mesh geometry={LANTERN_GEO} scale={1.035} raycast={NO_RAY} material={PENDANT_INK_MAT} />
-        {/* (light, not the lamp: the pointer goes through them (they took clicks meant for the drinks behind, 3.6 m of bloom there by day too)) */}
-        <sprite scale={0.85} material={PENDANT_GLOW} raycast={NO_RAY} />
-        {/* (and by night a wide soft bloom round it) */}
-        <sprite scale={2.2} material={PENDANT_BLOOM} raycast={NO_RAY} />
+      <group ref={body} position-y={-drop - 0.13}>
+        <mesh ref={shade} geometry={LANTERN_GEO} material={band ? LANTERN_SHADE_TATEWAKU : LANTERN_SHADE} />
+        {/* (its ink line, its halo and by night a wide soft bloom round it are drawn with the other lamps', from here (lampLight); light, not
+            the lamp: the pointer goes through them (they took clicks meant for the drinks behind, 3.6 m of bloom there by day too)) */}
         {/* (and its own light, a little under the lantern's middle (item 194)) */}
         {QUALITY.tier !== 'low' && <PendantLight y={-0.12} />}
       </group>
       </group>
-      {/* (the pool of light on the bar top below, down from the lamp's height) */}
-      <mesh position-y={pool - WALL_H + 0.004} rotation-x={-Math.PI / 2} renderOrder={1} raycast={NO_RAY} geometry={PENDANT_POOL_GEO}>
-        <primitive object={PENDANT_POOL} attach="material" />
-      </mesh>
     </group>
   )
 }

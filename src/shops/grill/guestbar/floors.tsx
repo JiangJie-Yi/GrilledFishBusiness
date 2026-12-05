@@ -17,6 +17,7 @@ import { EARTH_Y, GRAVEL_Y, GROUND_WET, ShopGround } from './ground'
 import { GUTTER, GUTTER_CLEAR, ShopGutter } from './drain'
 import { RECYCLE_CART, RecycleCart } from './recycleCart'
 import { DUMPSTER, Dumpster } from './dumpster'
+import { BinLamp } from './binLamp'
 import { plinthWall, type WallAtlas, type WallPiece } from './castleWall'
 
 /**
@@ -723,14 +724,16 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
   // apron: the building's front corner less the plinth's reach), its back (the wheels') 2 cm off the plinth's foot, its fronts out to the street)
   // (item 1162, the owner's: the dumpster in the bins' place at the corner (its end 6 cm in from the gravel's end, its back 2 cm off the
   // plinth's foot, as theirs were), the bins beside it toward the door, 8 cm on)
-  const { cartAt, dumpAt } = useMemo(() => {
+  const { cartAt, dumpAt, lampAt } = useMemo(() => {
     const atFront = footprint.filter((r) => Math.abs(r[3] - a1) < 0.05)
     const corner = Math.min(...(atFront.length ? atFront : footprint).map((r) => r[0])) - PLINTH_OUT
     const d = DUMPSTER, k = RECYCLE_CART
     const dumpAt: [number, number, number] = [corner + 0.06 - d.x[0] * d.scale, GRAVEL_Y, a1 + PLINTH_OUT + 0.02 - d.z[0] * d.scale]
     const next = corner + 0.06 + (d.x[1] - d.x[0]) * d.scale + 0.08
     const cartAt: [number, number, number] = [next - k.x[0] * k.scale, GRAVEL_Y, a1 + PLINTH_OUT + 0.02 - k.z[0] * k.scale]
-    return { cartAt, dumpAt }
+    // (item 1190: the lamp over them, its post in the middle of the gap between them, 3 cm off the bins' backs' line (5 off the plinth's foot))
+    const lampAt: [number, number, number] = [next - 0.04, GRAVEL_Y, a1 + PLINTH_OUT + 0.05]
+    return { cartAt, dumpAt, lampAt }
   }, [footprint, a1])
   // (the kitchen's cut out of the boards: it lies lower, KitchenPit)
   const piece = (al: [number, number], ly: [number, number], k: string) => minus(al, ly, kitchen).map(([a, l], i) => (
@@ -781,6 +784,10 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
       {/* (item 1162: the dumpster at the corner, in the bins' old place; a 子母車's container since item 1182) */}
       <Movable id="dumpster" label="子母垃圾桶" ground={GRAVEL_Y} baseScale={DUMPSTER.scale}>
         <group position={dumpAt}><Dumpster /></group>
+      </Movable>
+      {/* (item 1190: the yard lamp over the bins, lit from dusk to dawn, its light only outside: in metres, the bins' size) */}
+      <Movable id="binlamp" label="垃圾區外燈" ground={GRAVEL_Y}>
+        <group position={lampAt} scale={RECYCLE_CART.scale}><BinLamp /></group>
       </Movable>
       {/* the genkan: its stones laid crazy-paving in pebble-wash, the shoe-off stone at the step, the threshold, the polished keyaki step
           (item 185: one flat picture of stones and two thin boards before) */}
