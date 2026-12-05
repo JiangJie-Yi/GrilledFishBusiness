@@ -250,6 +250,20 @@ const loadGroups = (): Record<string, Group> => {
       localStorage.setItem('jgs-edit-groupshift-5', '1'); localStorage.setItem(KEY_G, JSON.stringify(g))
     }
   } catch { /* storage blocked */ }
+  // (item 1175, the owner's 「留言版與簽名版，放大 1.15 然後 Reset」: the cork board's and the signed board's groups as they're made, once: what a
+  // browser kept of their move, turn and size given way to their defaults (their 1.15 is in how they're drawn now: a size kept on top of it
+  // would be 1.32), their pivots found again at their pieces' feet's middle (settleGroupFeet))
+  try {
+    if (!localStorage.getItem('jgs-edit-groupshift-9')) {
+      const done = new Set<string>(JSON.parse(localStorage.getItem('jgs-edit-group-foot-2') ?? '[]'))
+      for (const id of ['grp-corkboard', 'grp-signboard']) {
+        if (g[id]) g[id] = { ...g[id], t: [...(DEFAULT_GROUPS[id].t ?? [0, 0, 0])] as V3, yaw: 0, s: 1, r: undefined }
+        done.delete(id)
+      }
+      localStorage.setItem('jgs-edit-group-foot-2', JSON.stringify([...done]))
+      localStorage.setItem('jgs-edit-groupshift-9', '1'); localStorage.setItem(KEY_G, JSON.stringify(g))
+    }
+  } catch { /* storage blocked */ }
   // (the rice corner's group a browser kept under its old name (item 156): named for what's in it)
   if (g['grp-ricecorner']?.name === '米袋與舊飯桶') g['grp-ricecorner'] = { ...g['grp-ricecorner'], name: '米袋' }
   // (the back room's area a browser kept under the view's old name (item 165): named for the view now, the sink (流理台))
@@ -440,6 +454,9 @@ const RELAIDS: [string, string[]][] = [
   // (item 1074, the owner's 「然後 Reset」: the door's bamboo where the owner set it (X 0.334, Z 0.334) made its default: what was kept for it
   // dropped once, as Reset would)
   ['jgs-edit-relaid-56', ['doorbamboo']],
+  // (item 1175, the owner's 「留言版與簽名版，放大 1.15 然後 Reset」: the cork board and the signed board drawn 1.15 times as big (wallPhotos'
+  // SIGNS_GROW): what was kept for each of their pieces dropped once, as Reset would)
+  ['jgs-edit-relaid-57', [...DEFAULT_GROUPS['grp-corkboard'].members, ...DEFAULT_GROUPS['grp-signboard'].members]],
 ]
 const relaidDue = RELAIDS.filter(([k]) => { try { return !localStorage.getItem(k) } catch { return false } })
 const relaid = !relaidDue.length

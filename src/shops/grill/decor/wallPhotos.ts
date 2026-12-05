@@ -331,7 +331,24 @@ export const WALL_PIECES: WallPiece[] = [
  * clear already): no picture's hung over that stretch (DiningRoom). Item 1096 drew the shrine's shelf ROOM_K the size and the stretch kept
  * clear round it narrower; a place by it came free, and the wave print hung over the photographs and the boards on the ledge
  */
-export const SIGNS_REACH = Math.max(WALL_LEDGE.back1, ...WALL_PIECES.filter((p) => !p.wall).map((p) => p.back + p.rect[2] / 2000))
+/**
+ * Item 1175 (the owner's 「留言版與簽名版，放大 1.15 然後 Reset」): the signed board (its ledge, the photographs, the cards: the editor's
+ * grp-signboard) and the cork board with its notes (grp-corkboard) each drawn SIGNS_GROW times as big, every piece, gap, pin and tape with
+ * them, as the editor's size on a group would (dining/wallSigns' WallSigns): the signed board about SIGNS_PIVOT, the middle of its height at
+ * its end by the way in (its gap to the door's frame kept, it grows along the ledge away from the door: its top 20 cm under the frieze's
+ * rail still, the exit sign's glow over its photographs' top edge a little more); the cork board about its own middle (under the shrine's
+ * shelf, clear of the shelf's brackets either side, 17 cm under their feet)
+ */
+export const SIGNS_GROW = 1.15
+const SIGNED = WALL_PIECES.filter((p) => !p.wall)
+const footOf = (p: WallPiece) => (p.lean ? WALL_LEDGE.up : p.up - p.rect[3] / 2000)
+const topOf = (p: WallPiece) => (p.lean ? WALL_LEDGE.up + p.rect[3] / 1000 : p.up + p.rect[3] / 2000)
+/** the point the signed board grows about: back from the wall's end as its nearest piece to the door, up the middle of its height */
+export const SIGNS_PIVOT = {
+  back: Math.min(WALL_LEDGE.back0, ...SIGNED.map((p) => p.back - p.rect[2] / 2000)),
+  up: (Math.min(...SIGNED.map(footOf)) + Math.max(...SIGNED.map(topOf))) / 2,
+}
+export const SIGNS_REACH = SIGNS_PIVOT.back + (Math.max(WALL_LEDGE.back1, ...SIGNED.map((p) => p.back + p.rect[2] / 2000)) - SIGNS_PIVOT.back) * SIGNS_GROW
 /** the notes pinned on the cork board (item 402: each a piece of its own): about the board's middle (along it, + toward the door; up) (its
  * size its picture's place's, WALL_SIGNS.notes), its slant (radians, as the picture turns: + clockwise to the eye), its pins about its middle (along, up, which colour), the
  * yellow one's corner curling up off the board; `layer` how many papers' thickness over the cork (one lying a little over another).

@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { inkTogether } from '@/scene/render/inkHull'
-import { CARD_CHARS, CORK_NOTES, paintWallSigns, SIGNS_PX, WALL_LEDGE, WALL_PIECES, WALL_SIGNS, type WallPiece } from '@/shops/grill/decor/wallPhotos'
+import { CARD_CHARS, CORK_NOTES, paintWallSigns, SIGNS_GROW, SIGNS_PIVOT, SIGNS_PX, WALL_LEDGE, WALL_PIECES, WALL_SIGNS, type WallPiece } from '@/shops/grill/decor/wallPhotos'
 import { signTexture } from '@/scene/props/signFont'
 import { nameOver, ROOM_K } from '@/shops/grill/bar'
 import { Movable } from '@/shops/grill/editor/Movable'
@@ -212,9 +212,11 @@ function LedgeView({ end }: { end: number }) {
     </Movable>
   )
 }
+/** the cork board (the piece whose place is the wall's own) */
+const CORK = WALL_PIECES.find((p) => p.id === 'sign-cork')!
 /** one note pinned on the cork board: the paper a hair off the cork, its pins through it */
 function CorkNoteView({ n, k, end }: { n: (typeof CORK_NOTES)[number]; k: number; end: number }) {
-  const cork = WALL_PIECES[0]
+  const cork = CORK
   const obj = useMemo(() => {
     const g = new THREE.Group()
     g.add(signMesh(paperGeometry(WALL_SIGNS.notes[k], !!n.curl)))
@@ -230,6 +232,15 @@ function CorkNoteView({ n, k, end }: { n: (typeof CORK_NOTES)[number]; k: number
     <Movable id={n.id} label={n.label}>
       <primitive object={obj} position={[-0.004 - cork.t - 0.0006 - (n.layer ?? 0) * 0.0012, cork.up + n.dy, end - alongOf(cork) + n.dz]} rotation-x={n.rot} {...nameOver(...SIGN_TIP)} />
     </Movable>
+  )
+}
+/** a part of the wall drawn SIGNS_GROW times as big about `at` (item 1175; a point on the wall's face, so nothing grows into it); the editor's
+ * moves of its pieces and their groups still go as far as they're told (Movable takes them through the frame it's in) */
+function Grown({ at, children }: { at: [number, number, number]; children: ReactNode }) {
+  return (
+    <group position={at} scale={SIGNS_GROW}>
+      <group position={[-at[0], -at[1], -at[2]]}>{children}</group>
+    </group>
   )
 }
 export function WallSigns({ end }: { end: number }) {
@@ -250,9 +261,16 @@ export function WallSigns({ end }: { end: number }) {
   })
   return (
     <group name="wall-signs" userData={{ end }}>
-      <LedgeView end={end} />
-      {WALL_PIECES.map((p) => <WallPieceView key={p.id} p={p} end={end} />)}
-      {CORK_NOTES.map((n, k) => <CorkNoteView key={n.id} n={n} k={k} end={end} />)}
+      {/* (item 1175, the owner's 「留言版與簽名版，放大 1.15 然後 Reset」: the signed board grown about its end by the way in, the middle of its
+          height; the cork board with its notes about its own middle) */}
+      <Grown at={[0, SIGNS_PIVOT.up, end - SIGNS_PIVOT.back]}>
+        <LedgeView end={end} />
+        {WALL_PIECES.filter((p) => !p.wall).map((p) => <WallPieceView key={p.id} p={p} end={end} />)}
+      </Grown>
+      <Grown at={[0, CORK.up, end - alongOf(CORK)]}>
+        {WALL_PIECES.filter((p) => p.wall).map((p) => <WallPieceView key={p.id} p={p} end={end} />)}
+        {CORK_NOTES.map((n, k) => <CorkNoteView key={n.id} n={n} k={k} end={end} />)}
+      </Grown>
     </group>
   )
 }
