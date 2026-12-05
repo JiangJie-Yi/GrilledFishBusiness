@@ -845,9 +845,9 @@ def carrot(name, x, y, z, length, rot):
     return o
 
 
-def gobo(name, x, y, z, length, rot):
-    """a burdock root: long and thin, a little thicker at its top, 6 round"""
-    r = 0.012
+def gobo(name, x, y, z, length, rot, thick=1.0):
+    """a burdock root: long and thin, a little thicker at its top, 6 round; `thick`, as much thicker or thinner than the usual"""
+    r = 0.012 * thick
     o = lathe_veg(name, [(r * 0.35, -length / 2), (r * 0.8, -length / 4), (r, 0.0), (r * 1.1, length / 4), (r * 1.15, length / 2)], 6, "gobo")
     o.location = P(x, y, z)
     o.rotation_euler = rot
@@ -2059,7 +2059,10 @@ for k, (x_, y_, z_, yaw) in enumerate(pile((-0.065, CX0 - 0.006, -IZ, 0.0, F1), 
 mk("VegCrate", "Paper", liner, "VegCratePaper0", CRATE_W - 0.1, CRATE_D - 0.1, F1, "paper", salt=0)
 crate_parts = parts[veg_from:]
 
-# ---- the crate of roots: carrots, burdock, daikon, leeks laid across the top (the stock's Carrot, Gobo, Daikon, Negi) ----
+# ---- the crate of roots: burdock in its earth (the stock's Gobo). Item 1196, the owner's 「根菜木箱的冷藏蔬菜也改成對上庫存」: the carrots,
+# daikon and leeks are kept chilled (data/storage), and so shown in the cook table's fridge (blender/cubbystock.py), not here at room
+# temperature; the crate's all burdock now, as a greengrocer keeps it, muddy, lying front to back on the newspaper, its sticks not all as
+# long or as thick ----
 veg_from = len(parts)
 crate2_root = empty("VegCrate2")
 CONT_ROOT["VegCrate2"] = crate2_root
@@ -2068,15 +2071,10 @@ CR = 0.0204
 rnd2 = _random.Random(3152)
 # (each lying roughly front to back in its own strip, a little askew, heaped from the floor (item 315); the leeks across the walls' tops)
 along_z = lambda spread: (lambda r: math.pi / 2 + r.uniform(-spread, spread))
-for k, (x_, y_, z_, yaw) in enumerate(pile((-IX, -0.07, -IZ - 0.02, IZ + 0.02, F2), [(CR, CR, 0.17, along_z(0.35))] * 9, rnd2)):
-    mk("VegCrate2", "Carrot", carrot2, f"VegCrate2Carrot{k}", x_, y_ + 0.0008, z_, 0.17, (math.cos(yaw), 0, math.sin(yaw)))
-for k, (x_, y_, z_, yaw) in enumerate(pile((-0.06, 0.05, -0.163, 0.163, F2), [(0.0138, 0.0138, 0.3, along_z(0.05))] * 5, rnd2)):
-    mk("VegCrate2", "Gobo", gobo, f"VegCrate2Gobo{k}", x_, y_ + 0.0008, z_, 0.3, (math.pi / 2, 0, yaw - math.pi / 2))
-for k, (x_, y_, z_, yaw) in enumerate(pile((0.06, IX, -0.16, 0.16, F2), [(0.036, 0.036, 0.26, along_z(0.18))] * 3, rnd2)):
-    mk("VegCrate2", "Daikon", daikon, f"VegCrate2Daikon{k}", x_, y_ + 0.0008, z_, 0.26, 0.036, (math.cos(yaw), 0, math.sin(yaw)))
-for k in range(3):
-    mk("VegCrate2", "Negi", negi, f"VegCrate2Negi{k}", rnd2.uniform(-0.012, 0.012), TOP2 + 0.0122, -0.118 + 0.03 * k + rnd2.uniform(-0.006, 0.006),
-       0.56, 0.0108, (1, 0, rnd2.uniform(-0.05, 0.05)))
+GOBO_N = 18
+gobo_sizes = [(rnd2.uniform(0.25, 0.3), rnd2.uniform(0.85, 1.15)) for _ in range(GOBO_N)]
+for k, ((x_, y_, z_, yaw), (gl, gt)) in enumerate(zip(pile((-IX, IX, -0.163, 0.163, F2), [(0.0138 * gt, 0.0138 * gt, gl, along_z(0.09)) for gl, gt in gobo_sizes], rnd2), gobo_sizes)):
+    mk("VegCrate2", "Gobo", gobo, f"VegCrate2Gobo{k}", x_, y_ + 0.0008, z_, gl, (math.pi / 2, 0, yaw - math.pi / 2), thick=gt)
 # (item 1194: the roots' newspaper, the earth off them dusted over it)
 mk("VegCrate2", "Paper", liner, "VegCrate2Paper0", CRATE_W - 0.1, CRATE_D - 0.1, F2, "paper_soil", salt=1)
 crate2_parts = parts[veg_from:]

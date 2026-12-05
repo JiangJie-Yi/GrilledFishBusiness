@@ -122,8 +122,9 @@ M = {
     "sausage": pbr("StockSausage", tuple(lin("#a8402a")), rough=0.45),
     "rice": pbr("StockOnigiri", tuple(lin("#f6f4ee")), rough=0.8),
     "nori": pbr("StockNori", tuple(lin("#1e2a1e")), rough=0.6),
-    "corn": pbr("StockCorn", tuple(lin("#f2c63a")), rough=0.6),
-    "husk": pbr("StockCornHusk", tuple(lin("#a8c06a")), rough=0.8),
+    # (item 1196: the carrots kept chilled with the daikon, on a tray where the corn's crate stood (the corn at room temperature since item 1193))
+    "carrot": pbr("StockCarrot", tuple(lin("#e8782a")), rough=0.55),
+    "carrotTop": pbr("StockCarrotTop", tuple(lin("#5a8f35")), rough=0.6),
     "crate": pbr("StockCrateWood", tuple(lin("#c49a62")), rough=0.8),
     "shiitake": pbr("StockShiitake", tuple(lin("#6a4428")), rough=0.7),
     "stem": pbr("StockMushroomStem", tuple(lin("#efe4cc")), rough=0.7),
@@ -257,16 +258,40 @@ for k, (x, z) in enumerate(((0.29, -0.14), (0.36, -0.14), (0.32, -0.08))):
 
 # ===================== the left-hand fridge: what's grilled that keeps cold =====================
 cur = "left"
-# (on its floor: a crate of corn, its husks pulled back)
-box("StockCornCrate", -0.5, -0.12, 0.0, 0.1, -0.4, -0.1, "crate", bev=0.004)
-for k in range(4):
-    x = -0.45 + k * 0.09
-    o = lathe(f"StockCorn{k}", [(0.0, 0.0), (0.03, 0.01), (0.034, 0.06), (0.03, 0.17), (0.0, 0.2)], lambda b: "corn", (0.0, 0.0, 0.0), seg=10)
-    o.location = P(x, 0.13, -0.32)
-    o.rotation_euler = (math.pi / 2, 0, 0.1 * k)
-    h = lathe(f"StockCornHusk{k}", [(0.0, 0.0), (0.036, 0.004), (0.03, 0.05), (0.0, 0.06)], lambda b: "husk", (0.0, 0.0, 0.0), seg=8)
-    h.location = P(x, 0.13, -0.13)
-    h.rotation_euler = (math.pi / 2, 0, 0.1 * k)
+# (on its floor where the corn's crate stood (the corn kept at room temperature since item 1193, in the larder's crate): item 1196, the owner's
+# 「根菜木箱的冷藏蔬菜也改成對上庫存」: the roots kept chilled (data/storage) here, not in the larder's crate of roots: a low wooden tray, two
+# daikon lying along its back (the second and third of them: the first's the one at the front of the floor) and six carrots along its front,
+# four on it and two on those; each counted out as there's stock for it (KitchenStores' CUBBY_PARTS))
+TRAY_Y = 0.022
+box("StockRootTray", -0.5, -0.12, 0.0, TRAY_Y, -0.4, -0.1, "crate", bev=0.003)
+DAIKON = [(0.004, 0.0), (0.012, 0.03), (0.03, 0.12), (0.036, 0.24), (0.034, 0.3), (0.016, 0.31)]
+DAIKON_TOP = [(0.018, 0.0), (0.02, 0.01), (0.012, 0.05), (0.006, 0.055)]
+
+
+def daikon(k, x0, y, z, turn):
+    """one daikon lying along x, its root's tip at x0, its leafy top cut short at the other end"""
+    o = lathe(f"StockDaikonRoot{k}", DAIKON, lambda b: "daikon", (0.0, 0.0, 0.0), seg=12)
+    o.location = P(x0, y, z)
+    o.rotation_euler = (0, math.pi / 2, turn)
+    t = lathe(f"StockDaikonTop{k}", DAIKON_TOP, lambda b: "daikonTop", (0.0, 0.0, 0.0), seg=8)
+    t.location = P(x0 + 0.31 * math.cos(turn), y, z - 0.31 * math.sin(turn))
+    t.rotation_euler = (0, math.pi / 2, turn)
+
+
+for k, (z, turn) in enumerate(((-0.36, 0.03), (-0.285, -0.04))):
+    daikon(k + 1, -0.485, TRAY_Y + 0.036, z, turn)
+# (a carrot: its tip to its shoulder 0.16, a stub of its leaves on top; lying along x, tip first)
+CARROT = [(0.0, 0.0), (0.004, 0.012), (0.01, 0.06), (0.0145, 0.12), (0.0165, 0.152), (0.012, 0.162), (0.0, 0.164)]
+# (the two on top in the hollows between the four under them: as high as two 1.65 cm round ones 5 cm apart hold a third)
+for k, (x0, y, z, turn) in enumerate(((-0.495, 0.0, -0.205, 0.04), (-0.31, 0.0, -0.2, -0.05), (-0.495, 0.0, -0.155, -0.03), (-0.31, 0.0, -0.15, 0.06),
+                                     (-0.44, 0.024, -0.18, 0.08), (-0.3, 0.024, -0.177, -0.07))):
+    yc = TRAY_Y + 0.0165 + y
+    o = lathe(f"StockCarrot{k}", CARROT, lambda b: "carrot", (0.0, 0.0, 0.0), seg=10)
+    o.location = P(x0, yc, z)
+    o.rotation_euler = (0, math.pi / 2, turn)
+    t = lathe(f"StockCarrotTop{k}", [(0.007, 0.0), (0.0075, 0.012), (0.004, 0.03), (0.0, 0.034)], lambda b: "carrotTop", (0.0, 0.0, 0.0), seg=6)
+    t.location = P(x0 + 0.162 * math.cos(turn), yc, z - 0.162 * math.sin(turn))
+    t.rotation_euler = (0, math.pi / 2, turn)
 # (a box of mushrooms: shiitake caps and king oyster stems)
 box("StockMushroomBox", 0.0, 0.3, 0.0, 0.08, -0.4, -0.16, "crate", bev=0.003)
 for k in range(5):
@@ -293,12 +318,13 @@ for k in range(3):
               lambda b: "leekWhite" if b < 2 else "leekGreen", (0.0, 0.0, 0.0), seg=8)
     o.location = P(-0.5 + 0.02 * k, 0.016 + 0.024 * (k == 2), -0.035 + 0.03 * (k % 2) - 0.015 * (k == 2))
     o.rotation_euler = (0, math.pi / 2, 0.04 * (k - 1))
-lathe("StockLeekTie", [(0.033, 0.0), (0.033, 0.014)], lambda b: "twine", (0.0, 0.0, 0.0), seg=8).location = P(-0.4, 0.0, -0.02)
-o = lathe("StockDaikonRoot", [(0.004, 0.0), (0.012, 0.03), (0.03, 0.12), (0.036, 0.24), (0.034, 0.3), (0.016, 0.31)],
-          lambda b: "daikon", (0.0, 0.0, 0.0), seg=12)
+# (its twine counted with the second leek (item 1196): round one leek alone, a ring three leeks wide hung loose in the air)
+lathe("StockLeekTie1", [(0.033, 0.0), (0.033, 0.014)], lambda b: "twine", (0.0, 0.0, 0.0), seg=8).location = P(-0.4, 0.0, -0.02)
+# (the first of the three daikon, item 1196: counted out with the two on the tray)
+o = lathe("StockDaikonRoot0", DAIKON, lambda b: "daikon", (0.0, 0.0, 0.0), seg=12)
 o.location = P(-0.13, 0.036, -0.03)
 o.rotation_euler = (0, math.pi / 2, 0.05)
-o = lathe("StockDaikonTop", [(0.018, 0.0), (0.02, 0.01), (0.012, 0.05), (0.006, 0.055)], lambda b: "daikonTop", (0.0, 0.0, 0.0), seg=8)
+o = lathe("StockDaikonTop0", DAIKON_TOP, lambda b: "daikonTop", (0.0, 0.0, 0.0), seg=8)
 o.location = P(0.18, 0.036, -0.03)
 o.rotation_euler = (0, math.pi / 2, 0.05)
 

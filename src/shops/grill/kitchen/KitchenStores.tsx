@@ -17,6 +17,7 @@ import { askPantry, SUPPLIES, tipOver } from '@/shops/grill/bar'
 import { putInSound } from '@/shops/grill/sounds/restroomSound'
 import { DISHES } from '@/data/menu'
 import { storageOf } from '@/data/storage'
+import { VEG_STOCK } from '@/data/larder'
 import { getEdit } from '@/shops/grill/edit'
 
 const STOCK_URL = import.meta.env.BASE_URL + 'models/cubbyStock.glb'
@@ -210,8 +211,11 @@ const CUBBY_PARTS: { re: RegExp; ids: string[]; counted?: true }[] = [
   { re: /^StockLemon(\d)$/, ids: ['season:lemon'], counted: true },
   { re: /^StockLemonDish$/, ids: ['season:lemon'] },
   // (item 1193, the owner's 「玉米不該在冷藏區，應該是長溫，可放在木箱」: the corn's kept at room temperature now, in its husk in the summer
-  // vegetables' crate by the sacks (VegCrate's Corn); its crate of four here never shown)
-  { re: /^StockCorn/, ids: [] },
+  // vegetables' crate by the sacks (VegCrate's Corn). Item 1196, the owner's 「根菜木箱的冷藏蔬菜也改成對上庫存」: where its crate stood, the
+  // roots kept chilled (data/storage), as there's stock for them: six carrots and two of the three daikon on a tray (the first daikon the one
+  // at the front of the floor); not in the larder's crate of roots any more, that's all burdock)
+  { re: /^StockCarrot(?:Top)?(\d)$/, ids: ['Carrot'], counted: true },
+  { re: /^StockRootTray$/, ids: ['Carrot', 'Daikon'] },
   { re: /^StockShiitake(?:Stem)?(\d)$/, ids: ['GrilledShiitake'], counted: true },
   { re: /^StockEringi(\d)$/, ids: ['KingOyster'], counted: true },
   { re: /^StockMushroomBox$/, ids: ['GrilledShiitake', 'KingOyster'] },
@@ -219,9 +223,9 @@ const CUBBY_PARTS: { re: RegExp; ids: string[]; counted?: true }[] = [
   { re: /^StockAsparaTie$/, ids: ['Asparagus'] },
   { re: /^StockShishito(\d)$/, ids: ['Shishito'], counted: true },
   { re: /^StockShishitoBasket$/, ids: ['Shishito'] },
-  { re: /^StockLeek(\d)$/, ids: ['Negi'], counted: true },
-  { re: /^StockLeekTie$/, ids: ['Negi'] },
-  { re: /^StockDaikon/, ids: ['Daikon'] },
+  // (their twine with the second of them (item 1196): round one leek alone it hung loose, a ring three leeks wide)
+  { re: /^StockLeek(?:Tie)?(\d)$/, ids: ['Negi'], counted: true },
+  { re: /^StockDaikon(?:Root|Top)(\d)$/, ids: ['Daikon'], counted: true },
   // (the skewer trays: each tray its own meat, each of its four skewers one of them (its name's second number))
   { re: /^Stock(?:TraySkewer|Meat|Fat|Sausage)0(\d)/, ids: ['Yakitori'], counted: true },
   { re: /^StockSkewerTray0$/, ids: ['Yakitori'] },
@@ -494,15 +498,15 @@ export function ProduceSacks() {
 /** what's in each of the baskets of vegetables in front of the sacks (item 133; item 262: two crates and the basket, each its own vegetables) */
 const VEG_SAYS: Record<VegNode, [string, string]> = {
   VegCrate: ['蔬菜木箱', '番茄、甜椒、茄子、青椒、玉米｜點一下看常溫區的庫存'],
-  VegCrate2: ['根菜木箱', '紅蘿蔔、牛蒡、白蘿蔔、大蔥｜點一下看常溫區的庫存'],
+  // (item 1196: the carrots, daikon and leeks kept chilled, in the cook table's fridge (CubbyStock); here only the burdock, in its earth)
+  VegCrate2: ['根菜木箱', '帶泥的牛蒡｜點一下看常溫區的庫存'],
   VegBasket: ['蔬菜提籃', '小黃瓜、櫛瓜、白菜、高麗菜、青花菜、櫻桃蘿蔔｜點一下看常溫區的庫存'],
 }
 export type VegNode = 'VegCrate' | 'VegCrate2' | 'VegBasket'
-/** the stock each kind of vegetable in them shows (item 262: as many as there are, the first so many, bottom up; none at none); null, a kind
- * that isn't on the menu (the basket's cabbage, napa, broccoli, radishes, zucchini): there while the larder has anything at all; and so the
- * crates' sheets of newspaper under what's in them (item 1194, their kind Paper, not named here: raised with it in a crate drawn deeper) */
-const VEG_STOCK: Record<string, string | null> = { Tomato: 'Tomato', Paprika: 'Paprika', Eggplant: 'Eggplant', Piman: 'Piman', Corn: 'GrilledCorn', Carrot: 'Carrot',
-  Gobo: 'Gobo', Daikon: 'Daikon', Negi: 'Negi', Cucumber: 'Cucumber', Zucchini: null, Napa: null, Cabbage: null, Broccoli: null, Radish: null }
+// (the stock each kind of vegetable in them shows: data/larder's VEG_STOCK (item 262: as many as there are, the first so many, bottom up; none
+// at none; item 1196: only what's kept at room temperature); a kind it doesn't name, as one that isn't on the menu, there while the larder
+// has anything at all: so the crates' sheets of newspaper under what's in them (item 1194, their kind Paper: raised with it in a crate drawn
+// deeper))
 const LARDER = ['Potato', 'SweetPotato', 'Onion', ...Object.values(VEG_STOCK).filter((x): x is string => !!x)]
 /**
  * One of the two baskets of vegetables on the floor in front of the sacks (blender/produce.py's VegCrate, a slatted wooden crate, or
