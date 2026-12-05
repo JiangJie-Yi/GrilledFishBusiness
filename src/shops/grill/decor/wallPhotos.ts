@@ -6,7 +6,11 @@ import type { Look, Role } from '@/data/staff'
 
 /** someone not of the shop (a guest in the photographs): their own clothes over the figure's, and sunglasses */
 type Dress = { coat: string; collar: string; neck: string; shades?: boolean }
-type Who = { id: string; role: Role | 'owner'; look: Look; peace?: boolean; sign?: string; dress?: Dress }
+type Who = { id: string; role: Role | 'owner'; look: Look; peace?: boolean; sign?: string; dress?: Dress
+  /** (item 1207, the owner's 「這幅畫有點生硬」: a snapshot's own, not stood stiff in a row) leant over about the feet (radians); the face
+   * (laughing, a wink, a grin with the eyes open); the arms (both up cheering, two peace signs by the face, hands on the hips); one arm
+   * over the shoulder of the one beside (-1 the left, +1 the right); crouched in the front row; jumped up (how high, in heads) */
+  tilt?: number; face?: 'laugh' | 'wink' | 'grin'; arms?: 'cheer' | 'peace2' | 'hips'; over?: -1 | 1; crouch?: boolean; lift?: number }
 const INK = '#2e2018'
 
 /** a soft colour a little lighter (k > 0) or darker (k < 0) */
@@ -27,20 +31,29 @@ export function drawFolk(g: CanvasRenderingContext2D, x: number, foot: number, s
   const wear: Wear | null = w.dress ? { coat: w.dress.coat, collar: w.dress.collar, neck: w.dress.neck, head: 'band' } : owner ? null
     : WEAR[variantOf(w.role as Role, w.look.female)]
   const coat = wear ? wear.coat : '#f7f3ea'
-  const bodyH = s * 1.35, bodyW = s * 1.45
+  const bodyW = s * 1.45
+  // (crouched: the body sat down onto the heels, the knees out in front)
+  const bodyH = w.crouch ? s * 0.95 : s * 1.35
   const headY = foot - bodyH - s * 0.82
   g.save()
   g.lineJoin = 'round'
   g.lineWidth = Math.max(1, s * 0.07)
   g.strokeStyle = INK
-  // (its shadow at its feet)
+  // (its shadow at its feet, smaller the higher it's jumped)
   g.fillStyle = 'rgba(30,24,16,0.22)'
-  g.beginPath(); g.ellipse(x, foot, bodyW * 0.62, s * 0.16, 0, 0, Math.PI * 2); g.fill()
-  // (its legs, in the trousers' cloth, and its feet)
+  const up = (w.lift ?? 0) * s
+  g.beginPath(); g.ellipse(x, foot, bodyW * 0.62 * (1 - Math.min(0.4, up / (s * 4))), s * 0.16, 0, 0, Math.PI * 2); g.fill()
+  if (up) g.translate(0, -up)
+  if (w.tilt) { g.translate(x, foot); g.rotate(w.tilt); g.translate(-x, -foot) }
+  // (its legs, in the trousers' cloth, and its feet; crouched, its knees)
   const legs = wear ? wear.neck : '#2b2b30'
   g.fillStyle = legs
   for (const d of [-1, 1]) {
-    g.beginPath(); g.roundRect(x + d * bodyW * 0.18 - s * 0.17, foot - s * 0.5, s * 0.34, s * 0.48, s * 0.08); g.fill(); g.stroke()
+    g.beginPath()
+    if (w.crouch) g.ellipse(x + d * bodyW * 0.3, foot - s * 0.28, s * 0.3, s * 0.24, d * 0.3, 0, Math.PI * 2)
+    else if (up) g.roundRect(x + d * bodyW * 0.2 - s * 0.17, foot - s * 0.5, s * 0.34, s * 0.42, s * 0.08)
+    else g.roundRect(x + d * bodyW * 0.18 - s * 0.17, foot - s * 0.5, s * 0.34, s * 0.48, s * 0.08)
+    g.fill(); g.stroke()
   }
   // (its body: the coat, a kimono's longer; the collar's bands crossed on its chest)
   const top = foot - bodyH - s * 0.2
@@ -104,21 +117,49 @@ export function drawFolk(g: CanvasRenderingContext2D, x: number, foot: number, s
     hand(x - sw / 2 + s * 0.1, sy + sh * 0.45)
     hand(x + sw / 2 - s * 0.1, sy + sh * 0.45)
   } else {
-    for (const d of [-1, 1]) {
-      const up = w.peace && d === 1
-      g.strokeStyle = coat; g.lineWidth = s * 0.26
+    const peaceAt = (hx: number, hy: number) => {
+      // (two fingers up)
+      g.strokeStyle = own.skin; g.lineWidth = s * 0.09
+      g.beginPath(); g.moveTo(hx, hy); g.lineTo(hx - s * 0.1, hy - s * 0.32); g.moveTo(hx, hy); g.lineTo(hx + s * 0.08, hy - s * 0.32); g.stroke()
+      g.lineWidth = Math.max(1, s * 0.07); g.strokeStyle = INK
+      hand(hx, hy)
+    }
+    const arm = (d: number, ex: number, ey: number, mx?: number, my?: number) => {
+      g.strokeStyle = coat; g.lineWidth = s * 0.26; g.lineCap = 'round'
       g.beginPath(); g.moveTo(x + d * bodyW * 0.42, top + s * 0.25)
-      if (up) g.lineTo(x + d * bodyW * 0.75, top - s * 0.25); else g.lineTo(x + d * bodyW * 0.5, top + s * 0.95)
+      if (mx !== undefined && my !== undefined) g.quadraticCurveTo(mx, my, ex, ey); else g.lineTo(ex, ey)
       g.stroke()
       g.lineWidth = Math.max(1, s * 0.07); g.strokeStyle = INK
-      if (up) {
-        // (two fingers up)
-        const hx = x + d * bodyW * 0.78, hy = top - s * 0.32
-        g.strokeStyle = own.skin; g.lineWidth = s * 0.09
-        g.beginPath(); g.moveTo(hx, hy); g.lineTo(hx - s * 0.1, hy - s * 0.32); g.moveTo(hx, hy); g.lineTo(hx + s * 0.08, hy - s * 0.32); g.stroke()
-        g.lineWidth = Math.max(1, s * 0.07); g.strokeStyle = INK
+    }
+    for (const d of [-1, 1]) {
+      if (w.over === d) {
+        // (over the shoulder of the one beside, the hand on it)
+        const hx = x + d * s * 1.75, hy = top + s * 0.15
+        arm(d, hx, hy, x + d * s * 1.1, top - s * 0.15)
         hand(hx, hy)
-      } else hand(x + d * bodyW * 0.52, top + s * 1.0)
+      } else if (w.arms === 'cheer') {
+        // (up beside the head, clear of it, as high as its crown)
+        const hx = x + d * s * 1.32, hy = headY - s * 0.62
+        arm(d, hx, hy, x + d * bodyW * 0.8, top - s * 0.1)
+        hand(hx, hy)
+      } else if (w.arms === 'peace2') {
+        const hx = x + d * s * 1.15, hy = headY + s * 0.55
+        arm(d, hx, hy, x + d * bodyW * 0.75, top + s * 0.55)
+        peaceAt(hx, hy)
+      } else if (w.arms === 'hips') {
+        const hx = x + d * bodyW * 0.42, hy = top + s * 0.85
+        arm(d, hx, hy, x + d * bodyW * 0.88, top + s * 0.55)
+        hand(hx, hy)
+      } else if (w.crouch) {
+        // (crouched: the hands on the knees, or one up in a peace sign)
+        if (w.peace && d === 1) { arm(d, x + d * bodyW * 0.72, top - s * 0.2); peaceAt(x + d * bodyW * 0.75, top - s * 0.27) }
+        else { arm(d, x + d * bodyW * 0.32, foot - s * 0.42); hand(x + d * bodyW * 0.32, foot - s * 0.42) }
+      } else {
+        const up = w.peace && d === 1
+        arm(d, up ? x + d * bodyW * 0.75 : x + d * bodyW * 0.5, up ? top - s * 0.25 : top + s * 0.95)
+        if (up) peaceAt(x + d * bodyW * 0.78, top - s * 0.32)
+        else hand(x + d * bodyW * 0.52, top + s * 1.0)
+      }
     }
   }
   // (its head: round, its skin; its hair under what's on its head)
@@ -145,14 +186,30 @@ export function drawFolk(g: CanvasRenderingContext2D, x: number, foot: number, s
     g.fillStyle = '#e8c45a'
     g.fillRect(x - s * 0.55, headY - s * 1.08, s * 1.1, s * 0.06)
   }
-  // (its face: smiling, the eyes shut in two arcs, a cheek's blush, an open smile; glasses if it wears them)
+  // (its face: smiling, the eyes shut in two arcs, a cheek's blush, an open smile; glasses if it wears them. Item 1207: laughing (its mouth
+  // wide open, its tongue), a wink (one eye open, a sparkle in it), a grin (both eyes open, teeth))
   g.strokeStyle = INK
   g.lineWidth = Math.max(1, s * 0.08)
-  for (const d of [-1, 1]) { g.beginPath(); g.arc(x + d * s * 0.36, headY + s * 0.08, s * 0.14, Math.PI * 1.1, Math.PI * 1.9); g.stroke() }
+  const openEye = (ex: number) => {
+    g.fillStyle = '#2a1a12'; g.beginPath(); g.ellipse(ex, headY + s * 0.06, s * 0.09, s * 0.12, 0, 0, Math.PI * 2); g.fill()
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(ex + s * 0.03, headY + s * 0.02, s * 0.035, 0, Math.PI * 2); g.fill()
+  }
+  for (const d of [-1, 1]) {
+    if (w.face === 'grin' || (w.face === 'wink' && d === 1)) openEye(x + d * s * 0.36)
+    else { g.beginPath(); g.arc(x + d * s * 0.36, headY + s * (w.face === 'laugh' ? 0.12 : 0.08), s * 0.14, Math.PI * 1.1, Math.PI * 1.9); g.stroke() }
+  }
   g.fillStyle = 'rgba(232,120,110,0.35)'
   for (const d of [-1, 1]) { g.beginPath(); g.ellipse(x + d * s * 0.56, headY + s * 0.32, s * 0.16, s * 0.09, 0, 0, Math.PI * 2); g.fill() }
   g.fillStyle = '#8a2d24'
-  g.beginPath(); g.moveTo(x - s * 0.2, headY + s * 0.4); g.quadraticCurveTo(x, headY + s * 0.72, x + s * 0.2, headY + s * 0.4); g.closePath(); g.fill(); g.stroke()
+  if (w.face === 'laugh') {
+    g.beginPath(); g.moveTo(x - s * 0.27, headY + s * 0.36); g.quadraticCurveTo(x, headY + s * 0.95, x + s * 0.27, headY + s * 0.36); g.closePath(); g.fill(); g.stroke()
+    g.fillStyle = '#e8737a'; g.beginPath(); g.ellipse(x, headY + s * 0.6, s * 0.12, s * 0.07, 0, 0, Math.PI * 2); g.fill()
+  } else if (w.face === 'grin') {
+    g.beginPath(); g.moveTo(x - s * 0.25, headY + s * 0.38); g.quadraticCurveTo(x, headY + s * 0.72, x + s * 0.25, headY + s * 0.38); g.closePath(); g.fill(); g.stroke()
+    g.fillStyle = '#ffffff'; g.fillRect(x - s * 0.17, headY + s * 0.39, s * 0.34, s * 0.08)
+  } else {
+    g.beginPath(); g.moveTo(x - s * 0.2, headY + s * 0.4); g.quadraticCurveTo(x, headY + s * 0.72, x + s * 0.2, headY + s * 0.4); g.closePath(); g.fill(); g.stroke()
+  }
   if (w.dress?.shades) {
     // (dark glasses over the smiling eyes)
     g.fillStyle = '#16161a'
@@ -195,60 +252,86 @@ export function filmLook(g: CanvasRenderingContext2D, r: { x: number; y: number;
 
 /**
  * The owner and the staff out together (item 296, the owner's, 2026-11-17: 「員工專用與美人圖這邊加一張老闆與員工出遊的合照」): a snapshot by
- * a lake under the mountain, a clear autumn day: the sky, Fuji with its snow, the lake and the far shore's woods in their reds and golds,
- * the shop's people lined up on the near bank smiling, the owner in the middle holding up the trip's sign, one of the young ones making a
- * peace sign; the camera's date in the corner. `zh`: the sign in Chinese (員工旅遊), or Japanese (社員旅行)
+ * a lake under the mountain, an autumn afternoon. Item 1207 (the owner's 「這幅畫有點生硬」: all seven stood in a row facing front, the same
+ * smile on every face, arms at their sides): taken as friends take one, late in the afternoon: the light warm and low from the left, the sun's
+ * flare in the corner, the mountain off to one side and the lake's swan boat out on it; the shop's people bunched up, not lined: the owner in
+ * the middle laughing with the trip's sign, the two cooks behind, one's arm over the other's shoulder, the young server jumped up cheering, the
+ * old stock keeper and the young waitress crouched in front (a peace sign), the cashier leant in with a wink, two peace signs; the camera's
+ * date in the corner. `zh`: the sign in Chinese (員工旅遊), or Japanese (社員旅行)
  */
 export function paintOuting(g: CanvasRenderingContext2D, W: number, H: number, zh: boolean) {
   const r = frameAndMat(g, W, H, 26, 16)
   g.save()
   g.beginPath(); g.rect(r.x, r.y, r.w, r.h); g.clip()
-  // (the sky)
-  const sky = g.createLinearGradient(0, r.y, 0, r.y + r.h * 0.55)
-  sky.addColorStop(0, '#6fa3d8'); sky.addColorStop(1, '#cfe2f2')
-  g.fillStyle = sky; g.fillRect(r.x, r.y, r.w, r.h * 0.6)
-  g.fillStyle = 'rgba(255,255,255,0.75)'
-  for (const [cx, cy, s] of [[0.2, 0.12, 1], [0.72, 0.09, 1.3], [0.9, 0.2, 0.8]]) {
-    for (let k = 0; k < 4; k++) { g.beginPath(); g.ellipse(r.x + r.w * cx + k * 16 * s, r.y + r.h * cy + (k % 2) * 4, 22 * s, 9 * s, 0, 0, Math.PI * 2); g.fill() }
+  // (the sky, warmer toward the sun low on the left)
+  const sky = g.createLinearGradient(r.x, r.y, r.x + r.w, r.y + r.h * 0.55)
+  sky.addColorStop(0, '#f6d7a0'); sky.addColorStop(0.35, '#a9c8e6'); sky.addColorStop(1, '#7ea9d8')
+  g.fillStyle = sky; g.fillRect(r.x, r.y, r.w, r.h * 0.62)
+  g.fillStyle = 'rgba(255,250,240,0.7)'
+  for (const [cx, cy, sc] of [[0.42, 0.1, 1], [0.82, 0.07, 1.2], [0.95, 0.22, 0.7]]) {
+    for (let k = 0; k < 4; k++) { g.beginPath(); g.ellipse(r.x + r.w * cx + k * 16 * sc, r.y + r.h * cy + (k % 2) * 4, 22 * sc, 8 * sc, 0, 0, Math.PI * 2); g.fill() }
   }
-  // (the mountain: its blue slopes, its snow cap ragged at its foot)
-  const mx = r.x + r.w * 0.5, base = r.y + r.h * 0.5, peak = r.y + r.h * 0.13
-  g.fillStyle = '#5d7da6'
-  g.beginPath(); g.moveTo(r.x + r.w * 0.06, base); g.lineTo(mx - r.w * 0.07, peak); g.lineTo(mx + r.w * 0.07, peak); g.lineTo(r.x + r.w * 0.94, base); g.closePath(); g.fill()
-  g.fillStyle = '#f4f6fa'
-  g.beginPath(); g.moveTo(mx - r.w * 0.07, peak); g.lineTo(mx + r.w * 0.07, peak)
-  for (let k = 0; k <= 8; k++) { const t = k / 8; g.lineTo(mx + r.w * (0.16 - 0.32 * t), peak + r.h * (0.09 + (k % 2) * 0.035)) }
+  // (the mountain off to the right: its blue slopes lit warm on their left, its snow cap ragged at its foot)
+  const mx = r.x + r.w * 0.64, base = r.y + r.h * 0.5, peak = r.y + r.h * 0.12
+  const mg = g.createLinearGradient(mx - r.w * 0.3, 0, mx + r.w * 0.3, 0)
+  mg.addColorStop(0, '#7c8fb0'); mg.addColorStop(1, '#4e6a94')
+  g.fillStyle = mg
+  g.beginPath(); g.moveTo(r.x + r.w * 0.22, base); g.lineTo(mx - r.w * 0.065, peak); g.lineTo(mx + r.w * 0.065, peak); g.lineTo(r.x + r.w * 1.06, base); g.closePath(); g.fill()
+  g.fillStyle = '#fbf3ea'
+  g.beginPath(); g.moveTo(mx - r.w * 0.065, peak); g.lineTo(mx + r.w * 0.065, peak)
+  for (let k = 0; k <= 8; k++) { const t = k / 8; g.lineTo(mx + r.w * (0.15 - 0.3 * t), peak + r.h * (0.085 + (k % 2) * 0.035)) }
   g.closePath(); g.fill()
-  // (the far shore's woods in autumn, and the lake under them, the mountain's image in it)
+  // (the far shore's woods in autumn, and the lake under them, the mountain's image in it, a swan boat out on it)
   for (let k = 0; k < 40; k++) {
     const tx = r.x + (k / 40) * r.w, ty = base + Math.sin(k * 1.7) * 3
     g.fillStyle = ['#c0442a', '#d9822b', '#e0b13a', '#8a6a2a', '#4f6b32'][k % 5]
     g.beginPath(); g.arc(tx, ty, 9 + (k % 3) * 3, Math.PI, 0); g.fill()
   }
   const lake = g.createLinearGradient(0, base, 0, r.y + r.h * 0.7)
-  lake.addColorStop(0, '#4f7fae'); lake.addColorStop(1, '#7fa9cf')
+  lake.addColorStop(0, '#5b86b2'); lake.addColorStop(1, '#8fb3d2')
   g.fillStyle = lake; g.fillRect(r.x, base, r.w, r.h * 0.2)
-  g.fillStyle = 'rgba(244,246,250,0.35)'
+  g.fillStyle = 'rgba(251,243,234,0.32)'
   g.beginPath(); g.moveTo(mx - r.w * 0.06, base + r.h * 0.17); g.lineTo(mx + r.w * 0.06, base + r.h * 0.17); g.lineTo(mx, base + r.h * 0.04); g.closePath(); g.fill()
-  // (the near bank: grass and a gravel path where they stand)
+  g.strokeStyle = 'rgba(255,240,210,0.55)'; g.lineWidth = 1.5
+  for (const [lx, ly, lw] of [[0.1, 0.56, 0.12], [0.3, 0.6, 0.08], [0.5, 0.58, 0.1]]) { g.beginPath(); g.moveTo(r.x + r.w * lx, r.y + r.h * ly); g.lineTo(r.x + r.w * (lx + lw), r.y + r.h * ly); g.stroke() }
+  {
+    // (the swan boat: white, its neck up, a pink beak, two in it)
+    const bx = r.x + r.w * 0.86, by = r.y + r.h * 0.6, bs = r.h * 0.03
+    g.fillStyle = '#ffffff'; g.strokeStyle = '#6a7a8a'; g.lineWidth = 1
+    g.beginPath(); g.ellipse(bx, by, bs * 1.6, bs * 0.7, 0, 0, Math.PI * 2); g.fill(); g.stroke()
+    g.beginPath(); g.moveTo(bx - bs * 1.2, by - bs * 0.2); g.quadraticCurveTo(bx - bs * 1.9, by - bs * 1.4, bx - bs * 1.4, by - bs * 2.1); g.lineWidth = bs * 0.35; g.strokeStyle = '#ffffff'; g.stroke()
+    g.fillStyle = '#f08a5a'; g.beginPath(); g.moveTo(bx - bs * 1.4, by - bs * 2.1); g.lineTo(bx - bs * 1.85, by - bs * 1.95); g.lineTo(bx - bs * 1.4, by - bs * 1.9); g.closePath(); g.fill()
+    g.fillStyle = '#2a2a3a'; for (const dx of [-0.2, 0.5]) { g.beginPath(); g.arc(bx + dx * bs, by - bs * 0.75, bs * 0.32, 0, Math.PI * 2); g.fill() }
+  }
+  // (the near bank: grass and the gravel path where they stand, their shadows thrown long to the right)
   const bank = r.y + r.h * 0.7
-  g.fillStyle = '#7d9a4a'; g.fillRect(r.x, bank, r.w, r.h * 0.3)
-  g.fillStyle = '#b9a98a'; g.fillRect(r.x, bank + r.h * 0.12, r.w, r.h * 0.2)
-  // (the people: the owner in the middle with the sign, the rest either side, the back row a little higher)
-  const foot = r.y + r.h * 0.96, s = r.h * 0.085
-  const cast: Who[] = [
-    { id: 'outing-stock', role: 'stock', look: { age: 'old', female: false } as Look },
-    { id: 'outing-chefF', role: 'chef', look: { age: 'young', female: true } as Look },
-    { id: 'outing-owner', role: 'owner', look: { age: 'middle', female: false } as Look, sign: zh ? '員工旅遊' : '社員旅行' },
-    { id: 'outing-serverF', role: 'server', look: { age: 'young', female: true } as Look },
-    { id: 'outing-server', role: 'server', look: { age: 'young', female: false } as Look, peace: true },
+  g.fillStyle = '#8aa24e'; g.fillRect(r.x, bank, r.w, r.h * 0.3)
+  g.fillStyle = '#c2b08c'; g.fillRect(r.x, bank + r.h * 0.12, r.w, r.h * 0.2)
+  // (the people, bunched up: those behind first, then the front; the one with an arm over another's shoulder after that one)
+  const foot = r.y + r.h * 0.965, s = r.h * 0.083
+  const at = (fx: number) => r.x + r.w * fx
+  const back: [number, number, Who][] = [
+    [0.36, 0.98, { id: 'outing-chef', role: 'sous', look: { age: 'middle', female: false } as Look, face: 'grin', tilt: 0.06 }],
+    [0.53, 1.0, { id: 'outing-chefF', role: 'chef', look: { age: 'young', female: true } as Look, face: 'laugh', tilt: -0.05, over: -1 }],
+    [0.73, 0.95, { id: 'outing-server', role: 'server', look: { age: 'young', female: false } as Look, face: 'laugh', arms: 'cheer', lift: 0.9 }],
   ]
-  const back: Who[] = [
-    { id: 'outing-chef', role: 'sous', look: { age: 'middle', female: false } as Look },
-    { id: 'outing-cashier', role: 'cashier', look: { age: 'middle', female: true } as Look },
+  for (const [fx, sc, w] of back) drawFolk(g, at(fx), foot - s * 1.05, s * sc, w)
+  const front: [number, number, Who][] = [
+    [0.15, 0.95, { id: 'outing-stock', role: 'stock', look: { age: 'old', female: false } as Look, crouch: true, peace: true, face: 'grin', tilt: 0.05 }],
+    [0.45, 1.02, { id: 'outing-owner', role: 'owner', look: { age: 'middle', female: false } as Look, sign: zh ? '員工旅遊' : '社員旅行', face: 'laugh', tilt: -0.04 }],
+    [0.63, 0.95, { id: 'outing-serverF', role: 'server', look: { age: 'young', female: true } as Look, crouch: true, arms: 'peace2', tilt: 0.08 }],
+    [0.86, 0.98, { id: 'outing-cashier', role: 'cashier', look: { age: 'middle', female: true } as Look, face: 'wink', arms: 'hips', tilt: -0.13 }],
   ]
-  back.forEach((w, k) => drawFolk(g, r.x + r.w * (0.36 + k * 0.28), foot - s * 1.0, s * 0.92, w))
-  cast.forEach((w, k) => drawFolk(g, r.x + r.w * (0.13 + k * 0.185), foot, s, w))
+  for (const [fx, sc, w] of front) drawFolk(g, at(fx), foot, s * sc, w)
+  // (the afternoon's light over all of it: warm from the left, the sun's flare in the corner, a ring or two of it across)
+  const warm = g.createLinearGradient(r.x, r.y, r.x + r.w, r.y + r.h)
+  warm.addColorStop(0, 'rgba(255,196,120,0.22)'); warm.addColorStop(1, 'rgba(255,196,120,0)')
+  g.fillStyle = warm; g.fillRect(r.x, r.y, r.w, r.h)
+  const fl = g.createRadialGradient(r.x + r.w * 0.04, r.y + r.h * 0.06, 2, r.x + r.w * 0.04, r.y + r.h * 0.06, r.h * 0.45)
+  fl.addColorStop(0, 'rgba(255,248,220,0.95)'); fl.addColorStop(0.25, 'rgba(255,226,160,0.45)'); fl.addColorStop(1, 'rgba(255,226,160,0)')
+  g.fillStyle = fl; g.fillRect(r.x, r.y, r.w, r.h)
+  g.strokeStyle = 'rgba(255,230,170,0.35)'; g.lineWidth = 2
+  for (const [k, rr] of [[0.22, 0.05], [0.34, 0.03]]) { g.beginPath(); g.arc(r.x + r.w * k, r.y + r.h * (0.06 + k * 0.9), r.h * rr, 0, Math.PI * 2); g.stroke() }
   filmLook(g, r, "'26 10 12")
   g.restore()
 }
