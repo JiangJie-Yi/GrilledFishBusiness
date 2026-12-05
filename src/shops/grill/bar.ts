@@ -1594,13 +1594,20 @@ export const GENKAN_RUG = { along: [0.175, 0.895] as [number, number], lay: [-1.
 // (and past them, item 832, the owner's 「客人進門會從外面顯示，再進來。」: the bed before the door (its gravel and stepping stone, to its curb),
 // then the earth out to where they're first shown (DOOR_LANE.street))
 const DOOR_STEPS: readonly (readonly [number, number])[] = [[0.21, -0.228], [0.42, -0.341], [0.9, -0.45], [3, -0.462]]
+/** (item 1189) the street's earth all round the shop's front (guestbar/ground's EARTH_Y: the last of the door's way out, past its steps and
+ * its bed), and how far out past the building's face its plinth reaches (the face at the doorway's z 0.45, its plinth to 0.48) */
+const STREET_Y = DOOR_STEPS[DOOR_STEPS.length - 1][1], PLINTH_OUT = 0.03
 /** how high someone stands at a point (the bar's frame): the room's floor, down in the genkan, or up on its rug there; out of the door, on
- * its steps (item 410: one going out stood on the air over them) */
+ * its steps (item 410: one going out stood on the air over them); anywhere else out past the building's face, on the street's earth */
 export function genkanY(cs: Counter[], p: THREE.Vector3) {
   if (!inGenkan(cs, p)) {
     const c0 = cs[0], d = p.clone().sub(c0.at)
     const out = d.dot(c0.along) - c0.length / 2 - GENKAN.along[1], l = d.dot(c0.lay)
     if (out > 0.01 && l > GENKAN.lay[0] - 0.01 && l < GENKAN.lay[1]) for (const [to, y] of DOOR_STEPS) if (out <= to) return y
+    // (item 1189, the owner's 「人會浮空」: out to either side of the door's way, or further out than its steps and bed reach, it gave the
+    // room's floor, 0.46 over the earth: the second takeaway waiting out to the side of the way in (guestbar/service's TAKEOUT_OUT_X), a
+    // rider among them, stood in the air before the bamboo and the lanterns; the stock keeper had his own way round it (stocker's ground))
+    if (out > PLINTH_OUT) return STREET_Y
     return 0
   }
   const c0 = cs[0], d = p.clone().sub(c0.at)
