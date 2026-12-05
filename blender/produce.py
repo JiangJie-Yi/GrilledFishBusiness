@@ -1446,6 +1446,43 @@ M["negi_green"] = pbr("VegNegiGreen", (1, 1, 1), tex=skin_picture("veg_negi", "#
 M["crate2"] = pbr("ProduceCrateRoots", (1, 1, 1), tex=image("produce_crate2", crate_wood(512, ("#a8865c", "#d6bc92"), 5)), rough=0.8)
 
 
+def corn_husk_picture(n=256):
+    """(item 1193) an ear of corn's husk, u round it and v along it from its stalk to its tip (its colours as they're meant to look): fresh green
+    leaves wrapped round, their veins running along, paler where one leaf's edge lies over the next, yellowing and drier toward the tip"""
+    u, v = grid01(n)
+    hx = lambda h: np.array([int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)], np.float32)
+    col = mix(hx("#7fae4c"), hx("#5d8c35"), smooth(0.3, 0.8, fbm(n, 3, 6)))
+    wob = (fbm(n, 2, 5) - 0.5) * 0.05
+    vein = smooth(0.8, 1.0, np.abs(np.sin((u + wob) * 26 * np.pi)))
+    col = mix(col, hx("#4c7429"), vein * 0.45)
+    # (the leaves' edges, each one a pale line where it lies over the next, five round it, running a little round it as they go)
+    edge = smooth(0.94, 0.99, np.abs(np.sin((u + v * 0.12 + wob) * 5 * np.pi)))
+    col = mix(col, hx("#c9dc93"), edge * 0.7)
+    col = mix(col, hx("#c9c27a"), smooth(0.72, 1.0, v) * 0.55)
+    return col
+
+
+def corn_kernel_picture(n=256):
+    """(item 1193) an ear's kernels, u round it (16 rows) and v along it: each a rounded yellow lozenge, a little gloss on it, the gaps darker;
+    the rows a half step apart"""
+    u, v = grid01(n)
+    hx = lambda h: np.array([int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)], np.float32)
+    ru, rv = 16, 26
+    row = np.floor(u * ru)
+    fu, fv = (u * ru) % 1.0, (v * rv + 0.5 * (row % 2)) % 1.0
+    d = np.hypot(fu - 0.5, (fv - 0.5) * 1.2)
+    col = mix(hx("#f4cb4e"), hx("#e8ad2f"), smooth(0.3, 0.8, fbm(n, 4, 4)))
+    col = col * (0.6 + 0.4 * smooth(0.56, 0.3, d))[..., None]
+    col = mix(col, hx("#fff3b8"), smooth(0.16, 0.04, np.hypot(fu - 0.42, fv - 0.36)) * 0.65)
+    return col
+
+
+M["corn_husk"] = pbr("VegCornHusk", (1, 1, 1), tex=image("veg_corn_husk", corn_husk_picture()), rough=0.75)
+M["corn_kernel"] = pbr("VegCornKernel", (1, 1, 1), tex=image("veg_corn_kernel", corn_kernel_picture()), rough=0.45, coat=0.2)
+M["corn_silk"] = pbr("VegCornSilk", tuple(lin("#8a6532")), rough=0.9)
+M["corn_stalk"] = pbr("VegCornStalk", tuple(lin("#d4cf96")), rough=0.85)
+
+
 def napa_picture(n=256):
     """a napa cabbage's skin: cream white low down, going to a frilled yellow green at its top, its ribs running up it (u round it, v up)"""
     u, v = grid01(n)
@@ -1598,6 +1635,35 @@ def negi(name, x, y, z, length, r, d):
     return o
 
 
+def corn(name, x, y, z, length, r, d, roll=0.0, open_=False):
+    """(item 1193) an ear of corn in its husk along `d`, its middle at (x, y, z): the cut stalk at its foot, the husk's leaves wrapped tight
+    over the ear and drawn to a point, a tuft of brown silk out of the tip; `open_`: the husk's top torn back, its leaves' lip turned out
+    round a hand's breadth of the yellow ear and its silk"""
+    L = length
+    if open_:
+        prof = [(r * 0.42, -L / 2), (r * 0.84, -L * 0.42), (r, -L * 0.2), (r * 0.98, L * 0.04), (r * 1.06, L * 0.1), (r * 1.13, L * 0.13)]
+    else:
+        prof = [(r * 0.42, -L / 2), (r * 0.84, -L * 0.42), (r, -L * 0.2), (r * 0.97, L * 0.1), (r * 0.8, L * 0.3), (r * 0.46, L * 0.43), (r * 0.12, L / 2)]
+    o = lathe_veg(name, prof, 8, "corn_husk")
+    o.location = P(x, y, z)
+    o.rotation_euler = aim(d, roll)
+    st = lathe_veg(name + "Stalk", [(r * 0.36, 0.0), (r * 0.35, -0.014), (r * 0.33, -0.026)], 6, "corn_stalk")
+    st.parent = o
+    st.location = (0, 0, -L / 2 + 0.002)
+    if open_:
+        ear = lathe_veg(name + "Ear", [(r * 0.9, 0.0), (r * 0.92, L * 0.17), (r * 0.78, L * 0.3), (r * 0.34, L * 0.37)], 8, "corn_kernel")
+        ear.parent = o
+        ear.location = (0, 0, L * 0.05)
+        silk = lathe_veg(name + "Silk", [(r * 0.3, 0.0), (r * 0.16, 0.012), (r * 0.05, 0.022)], 5, "corn_silk")
+        silk.parent = o
+        silk.location = (0, 0, L * 0.05 + L * 0.37 - 0.002)
+    else:
+        silk = lathe_veg(name + "Silk", [(r * 0.16, 0.0), (r * 0.1, 0.012), (r * 0.03, 0.024)], 5, "corn_silk")
+        silk.parent = o
+        silk.location = (0, 0, L / 2 - 0.003)
+    return o
+
+
 def radish(name, x, y, z, r, yaw):
     """a red radish (a fine round, a thin tail under it) with a tuft of leaves fanned from its top"""
     o = qball(name, x, y, z, r, "radish", squash=(1, 1, 0.95), cuts=1)
@@ -1729,16 +1795,23 @@ rnd1 = _random.Random(315)
 # (inside the crate: clear of its walls and its corner posts; each kind its own quarter, heaped from the floor (item 315))
 IX, IZ = CRATE_W / 2 - 0.05, CRATE_D / 2 - 0.035
 TR = 0.035
-for k, (x_, y_, z_, yaw) in enumerate(pile((-IX, -0.02, 0.0, IZ, F1), [(TR, TR * 0.88, 0, None)] * 9, rnd1)):
+# (item 1193, the owner's 「玉米不該在冷藏區，應該是長溫，可放在木箱」: the corn kept here now, at room temperature with the summer's other
+# vegetables, in its husk: its right third, the ears lying across the crate (front to back) side by side and one on two, every other one's
+# husk torn back off its yellow ear; the four kinds before (9, 8, 4 and 12 of them) the rest of it, their quarters narrower, fewer each)
+CX0 = 0.075
+CORN_L, CORN_R = 0.24, 0.026
+for k, (x_, y_, z_, yaw) in enumerate(pile((CX0, IX, -IZ, IZ, F1), [(CORN_R, CORN_R, CORN_L, lambda r: math.pi / 2 + r.uniform(-0.12, 0.12))] * 5, rnd1)):
+    mk("VegCrate", "Corn", corn, f"VegCrateCorn{k}", x_, y_ + 0.0008, z_, CORN_L, CORN_R, (math.cos(yaw), 0, math.sin(yaw)), roll=k * 0.9, open_=k % 2 == 1)
+for k, (x_, y_, z_, yaw) in enumerate(pile((-IX, -0.07, 0.0, IZ, F1), [(TR, TR * 0.88, 0, None)] * 7, rnd1)):
     mk("VegCrate", "Tomato", tomato, f"VegCrateTomato{k}", x_, y_, z_, TR, rot=yaw)
-for k, (x_, y_, z_, yaw) in enumerate(pile((-IX, -0.02, -IZ, 0.0, F1), [(0.036, 0.039, 0, None)] * 8, rnd1)):
+for k, (x_, y_, z_, yaw) in enumerate(pile((-IX, -0.07, -IZ, 0.0, F1), [(0.036, 0.039, 0, None)] * 6, rnd1)):
     mat = ("paprika_r", "paprika_y", "paprika_o")[(k + k // 3) % 3]
     mk("VegCrate", "Paprika", paprika, f"VegCratePaprika{k}", x_, y_, z_, 0.036, mat, rot=yaw)
 EGG_R = 0.029
-# (the aubergines lying roughly along the crate, each its own way round; the peppers any way)
-for k, (x_, y_, z_, yaw) in enumerate(pile((0.01, IX, 0.0, IZ, F1), [(EGG_R, EGG_R, 0.15, lambda r: r.uniform(-0.45, 0.45) + r.choice((0.0, math.pi)))] * 4, rnd1)):
-    mk("VegCrate", "Eggplant", eggplant, f"VegCrateEggplant{k}", x_, y_ + 0.0008, z_, 0.15, EGG_R, (math.cos(yaw), 0, math.sin(yaw)), roll=k * 1.3)
-for k, (x_, y_, z_, yaw) in enumerate(pile((0.01, IX, -IZ, 0.0, F1), [(0.016, 0.0168, 0.1, None)] * 12, rnd1)):
+# (the aubergines lying along the crate in their narrower quarter, each its own way round; the peppers any way)
+for k, (x_, y_, z_, yaw) in enumerate(pile((-0.065, CX0 - 0.006, 0.0, IZ, F1), [(EGG_R, EGG_R, 0.12, lambda r: r.uniform(-0.2, 0.2) + r.choice((0.0, math.pi)))] * 3, rnd1)):
+    mk("VegCrate", "Eggplant", eggplant, f"VegCrateEggplant{k}", x_, y_ + 0.0008, z_, 0.12, EGG_R, (math.cos(yaw), 0, math.sin(yaw)), roll=k * 1.3)
+for k, (x_, y_, z_, yaw) in enumerate(pile((-0.065, CX0 - 0.006, -IZ, 0.0, F1), [(0.016, 0.0168, 0.1, None)] * 9, rnd1)):
     mk("VegCrate", "Piman", piman, f"VegCratePiman{k}", x_, y_, z_, (math.cos(yaw), rnd1.uniform(-0.08, 0.08), math.sin(yaw)), roll=rnd1.uniform(0, 6))
 crate_parts = parts[veg_from:]
 

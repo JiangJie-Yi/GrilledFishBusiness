@@ -7,11 +7,12 @@ feature('主廚取料、備料、上火', () => {
     then('魚與海鮮到冷凍櫃', () => { for (const id of ['Mackerel', 'Nodoguro', 'Aji', 'Gindara', 'Iwashi', 'Buri', 'ShrimpSkewer', 'Scallop']) expect(storeOf(id)).toBe('freezer') })
     and('飯糰到飯桶', () => { expect(storeOf('Onigiri')).toBe('ricetub') })
     and('馬鈴薯、地瓜到地上的麻袋', () => { expect(storeOf('Potato')).toBe('sacks'); expect(storeOf('SweetPotato')).toBe('sacks') })
-    and('其他冷藏的到灶台下的冷藏櫃', () => { expect(storeOf('GrilledCorn')).toBe('cubby') })
+    and('其他冷藏的到灶台下的冷藏櫃', () => { expect(storeOf('GrilledShiitake')).toBe('cubby') })
+    and('玉米常溫，帶皮放在常溫區的木箱（第 1193 項）', () => { expect(storeOf('GrilledCorn')).toBe('sacks') })
   })
 
   scenario('先點的先拿；同一處的順路一起拿，最多三份', ({ given, when, then, and, but }) => {
-    given('冷凍的鯖魚最先點，接著冷藏的玉米、冷凍的竹筴魚、紅喉、銀鱈、沙丁魚', (w) => {
+    given('冷凍的鯖魚最先點，接著常溫的玉米、冷凍的竹筴魚、紅喉、銀鱈、沙丁魚', (w) => {
       w.q = [{ key: 'b', id: 'GrilledCorn', at: 2 }, { key: 'a', id: 'Mackerel', at: 1 }, { key: 'c', id: 'Aji', at: 3 },
         { key: 'd', id: 'Nodoguro', at: 4 }, { key: 'e', id: 'Gindara', at: 5 }, { key: 'f', id: 'Iwashi', at: 6 }]
     })

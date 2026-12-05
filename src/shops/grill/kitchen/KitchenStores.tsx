@@ -209,8 +209,9 @@ const CUBBY_PARTS: { re: RegExp; ids: string[]; counted?: true }[] = [
   { re: /^StockYuzu/, ids: ['season:yuzu'] },
   { re: /^StockLemon(\d)$/, ids: ['season:lemon'], counted: true },
   { re: /^StockLemonDish$/, ids: ['season:lemon'] },
-  { re: /^StockCorn(?:Husk)?(\d)$/, ids: ['GrilledCorn'], counted: true },
-  { re: /^StockCornCrate$/, ids: ['GrilledCorn'] },
+  // (item 1193, the owner's 「玉米不該在冷藏區，應該是長溫，可放在木箱」: the corn's kept at room temperature now, in its husk in the summer
+  // vegetables' crate by the sacks (VegCrate's Corn); its crate of four here never shown)
+  { re: /^StockCorn/, ids: [] },
   { re: /^StockShiitake(?:Stem)?(\d)$/, ids: ['GrilledShiitake'], counted: true },
   { re: /^StockEringi(\d)$/, ids: ['KingOyster'], counted: true },
   { re: /^StockMushroomBox$/, ids: ['GrilledShiitake', 'KingOyster'] },
@@ -456,7 +457,7 @@ export function ProduceSacks() {
   const says = () => {
     const n = (id: string) => SUPPLIES.has(id)
     return n('Potato') < 0 ? '點一下看常溫區的庫存'
-      : `馬鈴薯 ${n('Potato')}・地瓜 ${n('SweetPotato')}・洋蔥 ${n('Onion')}・牛蒡 ${n('Gobo')}・番茄 ${n('Tomato')}・小黃瓜 ${n('Cucumber')}・茄子 ${n('Eggplant')}・青椒 ${n('Piman')}・甜椒 ${n('Paprika')}｜點一下看常溫區的庫存`
+      : `馬鈴薯 ${n('Potato')}・地瓜 ${n('SweetPotato')}・洋蔥 ${n('Onion')}・牛蒡 ${n('Gobo')}・番茄 ${n('Tomato')}・小黃瓜 ${n('Cucumber')}・茄子 ${n('Eggplant')}・青椒 ${n('Piman')}・甜椒 ${n('Paprika')}・玉米 ${n('GrilledCorn')}｜點一下看常溫區的庫存`
   }
   return (
     // (handlers on a group round it: a primitive's own aren't attached)
@@ -469,14 +470,14 @@ export function ProduceSacks() {
 }
 /** what's in each of the baskets of vegetables in front of the sacks (item 133; item 262: two crates and the basket, each its own vegetables) */
 const VEG_SAYS: Record<VegNode, [string, string]> = {
-  VegCrate: ['蔬菜木箱', '番茄、甜椒、茄子、青椒｜點一下看常溫區的庫存'],
+  VegCrate: ['蔬菜木箱', '番茄、甜椒、茄子、青椒、玉米｜點一下看常溫區的庫存'],
   VegCrate2: ['根菜木箱', '紅蘿蔔、牛蒡、白蘿蔔、大蔥｜點一下看常溫區的庫存'],
   VegBasket: ['蔬菜提籃', '小黃瓜、櫛瓜、白菜、高麗菜、青花菜、櫻桃蘿蔔｜點一下看常溫區的庫存'],
 }
 export type VegNode = 'VegCrate' | 'VegCrate2' | 'VegBasket'
 /** the stock each kind of vegetable in them shows (item 262: as many as there are, the first so many, bottom up; none at none); null, a kind
  * that isn't on the menu (the basket's cabbage, napa, broccoli, radishes, zucchini): there while the larder has anything at all */
-const VEG_STOCK: Record<string, string | null> = { Tomato: 'Tomato', Paprika: 'Paprika', Eggplant: 'Eggplant', Piman: 'Piman', Carrot: 'Carrot',
+const VEG_STOCK: Record<string, string | null> = { Tomato: 'Tomato', Paprika: 'Paprika', Eggplant: 'Eggplant', Piman: 'Piman', Corn: 'GrilledCorn', Carrot: 'Carrot',
   Gobo: 'Gobo', Daikon: 'Daikon', Negi: 'Negi', Cucumber: 'Cucumber', Zucchini: null, Napa: null, Cabbage: null, Broccoli: null, Radish: null }
 const LARDER = ['Potato', 'SweetPotato', 'Onion', ...Object.values(VEG_STOCK).filter((x): x is string => !!x)]
 /**

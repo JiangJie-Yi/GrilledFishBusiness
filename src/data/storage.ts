@@ -10,7 +10,9 @@ const FROZEN = new Set(['ExtraFish', 'Saury', 'Mackerel', 'Aji', 'Iwashi', 'Shis
 // (the rice balls' rice too: white rice keeps at room temperature, in its sacks by the sake (the owner's))
 // (the onions and burdock in their sacks on the floor too; the leeks, the daikon and the carrots chilled (the carrots moved to the fridge, the
 // owner's, 2026-11-12); the summer vegetables in their wooden baskets at room temperature)
-const AMBIENT = new Set(['Sake', 'Potato', 'SweetPotato', 'Onigiri', 'Onion', 'Gobo', 'Tomato', 'Cucumber', 'Eggplant', 'Piman', 'Paprika',
+// (and the corn with them, in its husk in the summer vegetables' crate (item 1193, the owner's 「玉米不該在冷藏區，應該是長溫，可放在木箱」):
+// it was chilled, a crate of four in the cook table's fridge)
+const AMBIENT = new Set(['Sake', 'Potato', 'SweetPotato', 'Onigiri', 'Onion', 'Gobo', 'Tomato', 'Cucumber', 'Eggplant', 'Piman', 'Paprika', 'GrilledCorn',
   'season:salt', 'season:peanut', 'season:shichimi', 'charcoal', 'supply:fryoil'])
 
 /** where a food is kept (anything not named frozen or at room temperature is chilled) */
@@ -46,6 +48,8 @@ const STOCK_NAMES: Record<string, { zh: string; ja: string; en: string }> = {
   Eggplant: { zh: '茄子', ja: 'なす', en: 'Eggplant' },
   Piman: { zh: '青椒', ja: 'ピーマン', en: 'Green pepper' },
   Paprika: { zh: '甜椒', ja: 'パプリカ', en: 'Bell pepper' },
+  // (item 1193: kept as it comes, in its husk; the dish is the grilled one)
+  GrilledCorn: { zh: '玉米（帶皮）', ja: 'とうもろこし（皮付き）', en: 'Corn on the cob' },
 }
 export const stockNameOf = (id: string, lang: Lang): string | null => {
   const n = STOCK_NAMES[id]
