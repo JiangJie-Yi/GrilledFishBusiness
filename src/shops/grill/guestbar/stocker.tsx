@@ -931,7 +931,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         : c?.kind === 'bin' ? (s.leg === 3 ? tl3('換新垃圾袋', 'ゴミ袋の交換', 'Putting in a new bag')
           : s.leg === 4 ? tl3('拿新的垃圾袋', '新しいゴミ袋を出す', 'Getting a new bag')
           // (item 1178: out at the front: into the dumpster, or sorting the recycling into the bin it goes in)
-          : s.leg === 1 && s.phase === 'work' ? (c.which === 'rubbish' ? tl3('丟進大型垃圾箱', '大型ゴミ箱へ', 'Into the dumpster')
+          : s.leg === 1 && s.phase === 'work' ? (c.which === 'rubbish' ? tl3('丟進子母垃圾桶', 'ゴミ収集コンテナへ', 'Into the waste container')
             : tl3(`資源回收分類：${RECYCLE_NAME[s.sort[s.sortI] ?? 0][0]}`, `資源ごみの分別：${RECYCLE_NAME[s.sort[s.sortI] ?? 0][1]}`, `Sorting the recycling: ${RECYCLE_NAME[s.sort[s.sortI] ?? 0][2]}`))
           : c.which === 'rubbish' ? tl3('倒垃圾', 'ゴミ出し', 'Taking out the rubbish') : tl3('倒資源回收', '資源ごみ出し', 'Taking out the recycling'))
         : tl3('補充面紙', 'ティッシュ補充', 'Refilling tissues') + (s.phase === 'work' ? pct(s.t / 2.0) : '')

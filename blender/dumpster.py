@@ -7,14 +7,21 @@ As a real two-yard front-load container: 1.80 across, 1.10 deep at its top (its 
 tall on casters 14 cm high, its lids over it to 1.33. Its stickers in the shop's own words (a shop in Taiwan, item 1137's judgement): a
 yellow 注意 sticker (請勿丟棄危險物品) and a white label (一般事業廢棄物); no graffiti (the shop's own bin, kept clean).
 
+Item 1182, the owner's 「改成子母垃圾桶，且環境是日本。」: made over as the container of a 子母車 (the 子車: a steel container on casters that
+the collection truck, the 母車, takes by the pins on its sides and turns over into its hopper; Japan's コンテナ収集 the same): the US
+front-loader's fork pockets gone for a lifting pin on each side (a round steel pin, a flange at its end, on a plate welded on), its black
+plastic lids for pressed steel painted as the body (two beads across each, a grey steel grab handle near its front edge), two pressed bands
+round its body; its words in Japanese (the shop's in Japan, Yu Gothic Bold): 可燃ごみ stencilled big on its front and its size (容量 1.5m³)
+small, a label (事業系一般廃棄物, 火鉢居酒屋 専用) and a sticker (無断投棄禁止, 関係者以外使用禁止). Its size, its lids' hinges and swing as they were.
+
 Nodes, in the game's frame (y up, its front toward +z, the middle of its foot on the ground at the origin; metres):
-- "DumpsterBody": its steel body, the lip round its top, the fork pockets; open at its top (item 1168, the owner's 「這也要可以開」), its
+- "DumpsterBody": its steel body, the lip round its top, its bands and its pins' plates (item 1182); open at its top (item 1168, the owner's 「這也要可以開」), its
   inside's walls in from the outside's by the steel's thickness at the rim, down to a floor over its foot: one picture (the steel's green
-  with its wear and the stickers, the inside's grime, the lids' black plastic).
-- "DumpsterLidL", "DumpsterLidR": the two lids, each with its four ribs, the same picture; each object's origin on its hinge's line (the
+  with its wear and the stickers, the inside's grime, the lids' painted steel (item 1182; black plastic before)).
+- "DumpsterLidL", "DumpsterLidR": the two lids, each with its two beads and its grab handle (item 1182), the same picture; each object's origin on its hinge's line (the
   lid's back edge, underneath), so the game lifts it by turning it about its own x.
 - "DumpsterBags": the rubbish inside, tied black bags and a white one, lumpy, on its floor and on one another (a picture of their own).
-- "DumpsterMetal": the bar along its front and its two brackets, the casters' forks (grey steel).
+- "DumpsterMetal": the bar along its front and its two brackets, the casters' forks, the lifting pins (item 1182) (grey steel).
 - "DumpsterRubber": the casters' wheels.
 
 Run:
@@ -61,6 +68,13 @@ LID_BACK_Y, LID_FRONT_Y, LID_T = 1.245, 1.195, 0.05   # the lids' undersides at 
 WHEEL_R, WHEEL_W = 0.06, 0.04
 WALL = 0.02                                # (item 1168) the inside's walls in from the outside's at the rim (the steel and its turned edge)
 IN_FLOOR = FOOT_Y + 0.05                   # the inside's floor, over the body's foot
+# (item 1182: a 子車's lifting pins, one on each side, and the pressed bands round its body)
+PIN_Y, PIN_Z = 0.88, 0.03                  # the pins' height and their place front to back (the load's middle, a little forward)
+PIN_R, PIN_OUT = 0.03, 0.045               # a pin's radius and how far it stands out from its plate
+FLANGE_R, FLANGE_T = 0.045, 0.012          # the flange at its end (the truck's arm can't slip off it)
+PLATE, PLATE_T = 0.16, 0.012               # the plate it's welded on: square, how far it stands out of the side
+BAND_Y, BAND_H = (0.34, 0.72), 0.04        # the two bands round the body: their heights, how tall each
+BAND_OUT, BAND_IN = 0.015, 0.008           # how far a band stands out of the steel, and how far into it (no face in one plane with the steel's)
 
 
 def front_z(y):
@@ -80,9 +94,11 @@ grain = fbm(S, 8, 8, 5)
 mott = fbm(S, 3, 3, 4)
 streak = fbm(S, 40, 2, 3)                  # (long and thin up and down: the grime run down from the top)
 steel = GREEN[None, None, :] * (0.86 + 0.22 * mott[..., None]) * (0.94 + 0.08 * grain[..., None])
-# (grime run down from the top, darker toward the foot of each face's region, rust at its foot and a few spots)
+# (grime run down from the top, darker toward the foot of each face's region, rust at its foot and a few spots; item 1182: the grime's
+# darkening kept (GRIME) for the paint stencilled on it, weathered with the steel)
 def region_v(v0, v1):
     return np.clip((V - v0) / (v1 - v0), 0, 1)
+GRIME = np.ones((S, S), np.float32)
 for (u0, u1, v0, v1) in ((0.0, 0.68, 0.0, 0.48), (0.0, 0.68, 0.5, 0.98), (0.7, 0.99, 0.0, 0.48)):
     m = (U >= u0) & (U < u1) & (V >= v0) & (V < v1)
     up = region_v(v0, v1)
@@ -91,6 +107,7 @@ for (u0, u1, v0, v1) in ((0.0, 0.68, 0.0, 0.48), (0.0, 0.68, 0.5, 0.98), (0.7, 0
     col = steel * grime[..., None]
     col = mix(col, (0.42, 0.25, 0.13), rust * 0.75)
     pic[m] = col[m]
+    GRIME[m] = grime[m]
 # (its scratches: thin lighter lines here and there)
 for _ in range(18):
     x0, y0 = rng.uniform(0.01, 0.98), rng.uniform(0.01, 0.97)
@@ -107,14 +124,21 @@ m = (U >= INSIDE_U[0]) & (U < INSIDE_U[1]) & (V >= INSIDE_V[0]) & (V < INSIDE_V[
 up_in = region_v(*INSIDE_V)
 inside = GREEN[None, None, :] * 0.36 * (0.78 + 0.44 * streak[..., None]) * (0.65 + 0.35 * up_in[..., None])
 pic[m] = inside[m]
-# (the lids' black plastic, scuffed, a little dust)
-lid = np.array(hx("#1f2427"), np.float32)[None, None, :] * (0.85 + 0.3 * grain[..., None])
-lid = mix(lid, (0.42, 0.44, 0.44), smooth(0.80, 0.95, fbm(S, 10, 10, 5)) * 0.5)
+# (item 1182: the lids pressed steel painted as the body, not a front-loader's black plastic: a little paler for the sun on them, dust
+# settled toward their backs (their v runs from the back to the front); and a patch of grey steel (u 0.681 to 0.699, v 0.466 to 0.498, by
+# the inside's strip) for their grab handles)
+up_l = region_v(0.5, 0.98)
+lid = GREEN[None, None, :] * 1.08 * (0.88 + 0.2 * mott[..., None]) * (0.94 + 0.08 * grain[..., None])
+lid = mix(lid, (0.50, 0.52, 0.48), smooth(0.62, 0.9, fbm(S, 10, 10, 5)) * (0.18 + 0.25 * (1 - up_l)))
 m = (U >= 0.7) & (V >= 0.5)
 pic[m] = lid[m]
+HANDLE_UV = (0.69, 0.482)
+m = (U >= 0.681) & (U < 0.699) & (V >= 0.466) & (V < 0.498)
+pic[m] = (np.array(hx("#a3a9ad"), np.float32)[None, None, :] * (0.9 + 0.15 * grain[..., None]))[m]
 
-# (the stickers on the front: a yellow 注意 sticker at its upper right, a white label at its upper left; their letters from the font)
-FONT = "C:/Windows/Fonts/msjhbd.ttc"
+# (the stickers on the front: a yellow 注意 sticker at its upper right, a white label at its upper left; their letters from the font. Item
+# 1182: the shop's in Japan, its words Japanese: Yu Gothic Bold, Windows' own Japanese gothic)
+FONT = "C:/Windows/Fonts/YuGothB.ttc"
 _GLYPHS = {}
 
 
@@ -145,23 +169,24 @@ def glyphs(text):
     return tris
 
 
-def write(img, text, cx, cy, h, col, max_w=1e9):
-    """the text's letters painted over the picture: middle (cx, cy) in pixels (row up), `h` pixels tall, no wider than `max_w`"""
+def write(img, text, cx, cy, h, col, max_w=1e9, sx=1.0):
+    """the text's letters painted over the picture: middle (cx, cy) in pixels (row up), `h` pixels tall, no wider than `max_w`; `sx` the
+    pixels a metre across over those up where it's painted (item 1182: the front's are fewer across, and its letters were drawn 22% wide)"""
     tris = glyphs(text)
     if not tris:
         return
     ys = [p[1] for t in tris for p in t]
     k = h / (max(ys) - min(ys))
     xs = [p[0] for t in tris for p in t]
-    k = min(k, max_w / (max(xs) - min(xs)))
+    k = min(k, max_w / ((max(xs) - min(xs)) * sx))
     h = (max(ys) - min(ys)) * k
-    w = (max(xs) - min(xs)) * k
+    w = (max(xs) - min(xs)) * k * sx
     x0, x1 = int(cx - w / 2) - 2, int(cx + w / 2) + 3
     y0, y1 = int(cy - h / 2) - 2, int(cy + h / 2) + 3
     ss = 3
     cov = np.zeros(((y1 - y0) * ss, (x1 - x0) * ss), np.float32)
     for t in tris:
-        q = [((x * k + cx - x0) * ss, (y * k + cy - y0) * ss) for x, y in t]
+        q = [((x * k * sx + cx - x0) * ss, (y * k + cy - y0) * ss) for x, y in t]
         a0, a1 = max(0, int(min(p[0] for p in q)) - 1), min(cov.shape[1], int(max(p[0] for p in q)) + 2)
         b0, b1 = max(0, int(min(p[1] for p in q)) - 1), min(cov.shape[0], int(max(p[1] for p in q)) + 2)
         if a1 <= a0 or b1 <= b0:
@@ -189,11 +214,31 @@ def sticker(img, x0, y0, x1, y1, col, border):
 ppm_x, ppm_y = 0.68 * S / 1.8, 0.48 * S / (TOP_Y - FOOT_Y)
 fx = lambda x: (x + HALF_TOP) * ppm_x                    # noqa: E731
 fy = lambda y: (y - FOOT_Y) * ppm_y                      # noqa: E731
-sticker(pic, int(fx(0.32)), int(fy(0.62)), int(fx(0.70)), int(fy(0.90)), hx("#f2c425"), hx("#151515"))
-write(pic, "注意", (fx(0.32) + fx(0.70)) / 2, fy(0.83), 0.075 * ppm_y, hx("#151515"), (fx(0.70) - fx(0.32)) * 0.6)
-write(pic, "請勿丟棄危險物品", (fx(0.32) + fx(0.70)) / 2, fy(0.70), 0.034 * ppm_y, hx("#151515"), (fx(0.70) - fx(0.32)) * 0.86)
-sticker(pic, int(fx(-0.62)), int(fy(0.78)), int(fx(-0.36)), int(fy(0.92)), hx("#f4f3ee"), hx("#2c6e3a"))
-write(pic, "一般事業廢棄物", (fx(-0.62) + fx(-0.36)) / 2, fy(0.85), 0.034 * ppm_y, hx("#1d3a25"), (fx(-0.36) - fx(-0.62)) * 0.86)
+# (item 1182, the owner's 「改成子母垃圾桶，且環境是日本。」: its words as a Japanese shop's container has them, between the bands (BAND_Y) and
+# under the bar: 可燃ごみ stencilled big across the front's middle and its size small at its lower right, in paint weathered with the steel
+# (the grime's darkening over it, worn through here and there); a label at the upper left (white, a green border: 事業系一般廃棄物 over
+# 火鉢居酒屋 専用), a sticker at the upper right (white, a red border: 無断投棄禁止 in red over 関係者以外使用禁止))
+ASPECT = ppm_x / ppm_y
+
+
+def stencil(text, cx, cy, h, max_w, col, worn):
+    """painted letters: their cover (write's, in a layer of their own), worn through where `worn` (0..1 a pixel) is, darkened as the steel"""
+    lay = np.zeros((S, S, 3), np.float32)
+    write(lay, text, cx, cy, h, (1, 1, 1), max_w, ASPECT)
+    paint = np.array(col, np.float32)[None, None, :] * GRIME[..., None] * (0.93 + 0.07 * grain[..., None])
+    return mix(pic, paint, lay[..., 0] * (1 - worn))
+
+
+worn = smooth(0.58, 0.8, fbm(S, 40, 40, 3)) * 0.7
+PAINT = hx("#eeede6")
+pic = stencil("可燃ごみ", fx(0.0), fy(0.53), 0.16 * ppm_y, 0.95 * ppm_x, PAINT, worn)
+pic = stencil("容量 1.5m³", fx(0.58), fy(0.22), 0.036 * ppm_y, 0.3 * ppm_x, PAINT, worn)
+sticker(pic, int(fx(-0.68)), int(fy(0.79)), int(fx(-0.30)), int(fy(0.97)), hx("#f4f3ee"), hx("#2c6e3a"))
+write(pic, "事業系一般廃棄物", (fx(-0.68) + fx(-0.30)) / 2, fy(0.915), 0.038 * ppm_y, hx("#1d3a25"), (fx(-0.30) - fx(-0.68)) * 0.88, ASPECT)
+write(pic, "火鉢居酒屋 専用", (fx(-0.68) + fx(-0.30)) / 2, fy(0.845), 0.03 * ppm_y, hx("#1d3a25"), (fx(-0.30) - fx(-0.68)) * 0.7, ASPECT)
+sticker(pic, int(fx(0.30)), int(fy(0.79)), int(fx(0.70)), int(fy(0.97)), hx("#f6f5f0"), hx("#c62a22"))
+write(pic, "無断投棄禁止", (fx(0.30) + fx(0.70)) / 2, fy(0.905), 0.06 * ppm_y, hx("#c62a22"), (fx(0.70) - fx(0.30)) * 0.84, ASPECT)
+write(pic, "関係者以外使用禁止", (fx(0.30) + fx(0.70)) / 2, fy(0.83), 0.03 * ppm_y, hx("#1a1a1a"), (fx(0.70) - fx(0.30)) * 0.8, ASPECT)
 PIC = image("dumpster", np.clip(pic, 0, 1).astype(np.float32))
 
 # (item 1168) the bags' plastic: a picture 256 by 128, the black bags' at its left half, the white one's at its right; each a sheen pulled
@@ -346,9 +391,18 @@ box(bm, uvl, (0, mid, front_z(mid) + LIP / 2), (2 * (HALF_TOP + LIP), ly1 - ly0,
 box(bm, uvl, (0, mid, BACK_TOP - LIP / 2), (2 * (HALF_TOP + LIP), ly1 - ly0, LIP), uv_side)
 for sx in (-1, 1):
     box(bm, uvl, (sx * (HALF_TOP + LIP / 2), mid, (BACK_TOP + FRONT_TOP) / 2), (LIP, ly1 - ly0, FRONT_TOP - BACK_TOP), uv_side)
-# (the fork pockets: a sleeve on each side at its middle's height)
+# (item 1182: no fork pockets (a US front-loader's sleeves): a 子車's, its lifting pins' plates welded on its sides (the pins themselves
+# in the grey steel, below); two pressed bands round it, the front's and the back's across its whole width and round its corners, the
+# sides' between them (each band's ends inside the next's, none of their faces in one plane with the steel's or another's))
 for sx in (-1, 1):
-    box(bm, uvl, (sx * (0.896 + 0.035), 0.56, -0.05), (0.07, 0.12, 0.62), uv_side)
+    hp = half_at(PIN_Y)
+    box(bm, uvl, (sx * (hp + PLATE_T / 2 - 0.002), PIN_Y, PIN_Z), (PLATE_T + 0.004, PLATE, PLATE), uv_side)
+for yb in BAND_Y:
+    hb, fz, bz = half_at(yb), front_z(yb), back_at(yb)
+    box(bm, uvl, (0, yb, fz + (BAND_OUT - BAND_IN) / 2), (2 * (hb + BAND_OUT), BAND_H, BAND_OUT + BAND_IN), uv_front)
+    box(bm, uvl, (0, yb, bz - (BAND_OUT - BAND_IN) / 2), (2 * (hb + BAND_OUT), BAND_H, BAND_OUT + BAND_IN), uv_back)
+    for sx in (-1, 1):
+        box(bm, uvl, (sx * (hb + (BAND_OUT - BAND_IN) / 2), yb, (fz + bz) / 2), (BAND_OUT + BAND_IN, BAND_H, (fz - BAND_IN) - (bz + BAND_IN)), uv_side)
 body = link("DumpsterBody", bm, M["body"])
 
 # (the lids: two slabs over the lip, the back higher, a seam between them; four ribs on each from back to front. Item 1168: each an object of
@@ -380,19 +434,28 @@ for sx in (-1, 1):
                     [(1, 0, 0), (1, 0, 1), (1, 1, 1), (1, 1, 0)], [(0, 0, 0), (0, 0, 1), (1, 0, 1), (1, 0, 0)], [(0, 1, 0), (1, 1, 0), (1, 1, 1), (0, 1, 1)]):
         f = lb.faces.new([vs[k] for k in corners])
         quad_uv(f, luv, lid_uv)
-    w = x1 - x0
-    for k in range(4):
-        rx = x0 + w * (2 * k + 1) / 8
+    def on_top(xa, xb, za, zb_, lo, hi, uvf):
+        """a block on the lid's top (which slopes down to its front): across xa..xb, front to back za..zb_, from `lo` to `hi` over it"""
         rv = {}
-        for zi, z in ((0, zb + 0.06), (1, zf - 0.08)):
+        for zi, z in ((0, za), (1, zb_)):
             yl = yb + (yf - yb) * (z - zb) / (zf - zb) + LID_T
-            for xi, xr in ((0, rx - 0.028), (1, rx + 0.028)):
-                rv[(xi, zi, 0)] = lb.verts.new(at(xr, yl - 0.002, z))
-                rv[(xi, zi, 1)] = lb.verts.new(at(xr, yl + 0.026, z))
+            for xi, xr in ((0, xa), (1, xb)):
+                rv[(xi, zi, 0)] = lb.verts.new(at(xr, yl + lo, z))
+                rv[(xi, zi, 1)] = lb.verts.new(at(xr, yl + hi, z))
         for corners in ([(0, 0, 1), (0, 1, 1), (1, 1, 1), (1, 0, 1)], [(0, 0, 0), (0, 1, 0), (0, 1, 1), (0, 0, 1)], [(1, 0, 0), (1, 0, 1), (1, 1, 1), (1, 1, 0)],
                         [(0, 0, 0), (0, 0, 1), (1, 0, 1), (1, 0, 0)], [(0, 1, 0), (1, 1, 0), (1, 1, 1), (0, 1, 1)], [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)]):
             f = lb.faces.new([rv[k_] for k_ in corners])
-            quad_uv(f, luv, lid_uv)
+            quad_uv(f, luv, uvf)
+
+    # (item 1182: pressed steel, not a front-loader's ribbed plastic: two beads across it, a third and two thirds of the way back from its
+    # front; a grab handle near its front edge at its middle, two posts and a bar in the grey steel)
+    for t in (0.36, 0.7):
+        zc = zf - (zf - zb) * t
+        on_top(x0 + 0.05, x1 - 0.05, zc - 0.03, zc + 0.03, -0.002, 0.012, lid_uv)
+    hm, hz = (x0 + x1) / 2, zf - 0.08
+    for px in (-0.09, 0.09):
+        on_top(hm + px - 0.01, hm + px + 0.01, hz - 0.012, hz + 0.012, -0.002, 0.04, lambda *_: HANDLE_UV)
+    on_top(hm - 0.11, hm + 0.11, hz - 0.01, hz + 0.01, 0.028, 0.046, lambda *_: HANDLE_UV)
     o = link("DumpsterLid" + ("L" if sx < 0 else "R"), lb, M["body"])
     o.location = P(hx_, hy_, hz_)
     lid_objs.append(o)
@@ -485,6 +548,12 @@ for wx, wz in WHEELS:
     for side in (-1, 1):
         box(bm, None, (wx + side * (WHEEL_W / 2 + 0.008), WHEEL_R + 0.02, wz), (0.008, 0.08, 0.05), None)
     box(bm, None, (wx, FOOT_Y - 0.008, wz), (WHEEL_W + 0.04, 0.016, 0.08), None)
+# (item 1182: the lifting pins out of their plates (the body's), one each side: a round pin, a flange at its end; the truck's arms take
+# them and turn it over into its hopper)
+for sx in (-1, 1):
+    hp = half_at(PIN_Y) + PLATE_T
+    cylinder(bm, (sx * (hp - 0.003), PIN_Y, PIN_Z), (sx * (hp + PIN_OUT), PIN_Y, PIN_Z), PIN_R, 10)
+    cylinder(bm, (sx * (hp + PIN_OUT - 0.002), PIN_Y, PIN_Z), (sx * (hp + PIN_OUT + FLANGE_T), PIN_Y, PIN_Z), FLANGE_R, 12)
 link("DumpsterMetal", bm, M["metal"])
 bm = bmesh.new()
 for wx, wz in WHEELS:

@@ -79,7 +79,7 @@ if (typeof document !== 'undefined') {
   warmLater(w)
 }
 /** pointed at, named (nothing to do with it) */
-const BIN_TIP = nameOver('網狀垃圾桶', '房間的垃圾丟這裡；滿了拿下樓，倒進門口的大型垃圾箱')
+const BIN_TIP = nameOver('網狀垃圾桶', '房間的垃圾丟這裡；滿了拿下樓，倒進門口的子母垃圾桶')
 /** where it stands in the world: off to the side of the shop, on its floor's level (the dining room's floor, the staff door's foot: bar.ts's
  * GRILL_OFFSET; -1.16 it was written, the floor's level till item 1085 brought the floors up 0.22 with the lowered bar) */
 export const DORM_AT = new THREE.Vector3(60, GRILL_OFFSET.y, -1.69)
