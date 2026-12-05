@@ -407,6 +407,8 @@ export function pileBatch(root: THREE.Object3D, items: THREE.Mesh[][]) {
   }
   for (const meshes of items) for (const p of meshes) p.removeFromParent()
   const shown = items.map(() => true)
+  /** (item 1195) how far each piece is drawn up (down, minus) from where it was made */
+  const dys = items.map(() => 0)
   return {
     show(i: number, on: boolean) {
       if (shown[i] === on) return
@@ -416,7 +418,11 @@ export function pileBatch(root: THREE.Object3D, items: THREE.Mesh[][]) {
         const pos = m.mesh.geometry.attributes.position as THREE.BufferAttribute, arr = pos.array as Float32Array
         const nAttr = m.mesh.geometry.attributes.normal as THREE.BufferAttribute | undefined
         const o = from * 3, end = (from + n) * 3
-        if (on) { arr.set(m.pos.subarray(o, end), o); if (nAttr && m.nrm) (nAttr.array as Float32Array).set(m.nrm.subarray(o, end), o) }
+        if (on) {
+          arr.set(m.pos.subarray(o, end), o)
+          if (dys[i]) for (let j = o + 1; j < end; j += 3) arr[j] += dys[i]
+          if (nAttr && m.nrm) (nAttr.array as Float32Array).set(m.nrm.subarray(o, end), o)
+        }
         else {
           const x = m.pos[o], y = m.pos[o + 1], z = m.pos[o + 2]
           for (let j = o; j < end; j += 3) { arr[j] = x; arr[j + 1] = y; arr[j + 2] = z }
@@ -427,6 +433,22 @@ export function pileBatch(root: THREE.Object3D, items: THREE.Mesh[][]) {
         if (nAttr) { nAttr.addUpdateRange(o, n * 3); nAttr.needsUpdate = true }
         m.live += on ? 1 : -1
         m.mesh.visible = m.live > 0
+      }
+    },
+    /** (item 1195) the i-th piece drawn `dy` up from where it was made (down, minus: a sack settling as it empties, what's at its mouth down
+     * with it), now if it's shown, as it's shown if not */
+    move(i: number, dy: number) {
+      if (Math.abs(dys[i] - dy) < 1e-5) return
+      dys[i] = dy
+      if (!shown[i]) return
+      for (const m of made) for (const [k, from, n] of m.spans) {
+        if (k !== i) continue
+        const pos = m.mesh.geometry.attributes.position as THREE.BufferAttribute, arr = pos.array as Float32Array
+        const o = from * 3, end = (from + n) * 3
+        arr.set(m.pos.subarray(o, end), o)
+        for (let j = o + 1; j < end; j += 3) arr[j] += dy
+        pos.addUpdateRange(o, n * 3)
+        pos.needsUpdate = true
       }
     },
   }

@@ -7,7 +7,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { inkModel } from '@/scene/render/inkHull'
 import { countedBatch, homeCopy, mergeByMaterial, pileBatch, plainColours } from '@/scene/render/StaticBatch'
-import { parOf, unitsShown } from '@/game/stock/pantry'
+import { parOf, sackSlump, unitsShown } from '@/game/stock/pantry'
 import { reflectStudio, useStudio } from '@/scene/render/studio'
 import { SACK_STICKS, SEASON_GOODS } from '@/game/stock/supplies'
 import { PAR } from '@/game/money/economy'
@@ -307,9 +307,12 @@ const PILES = [
   { id: 'SweetPotato', re: /^ProduceSweet((Edge)?\d+|Heap)(_\d+)?$/ },
   { id: 'Onion', re: /^Produce(Onion(Edge|Top)?\d+|LooseOnion|OnionHeap)(_\d+)?$/ },
 ] as const
-/** the order the pieces in a sack go, deepest last: the loose one on the floor first, then the top, the rim, the body, and last of all the heap
- * that fills its mouth (blender/produce.py's ProducePotatoHeap and the rest, item 261: the mouth was a flat brown disc) */
-const pileRank = (name: string) => (/Heap(_\d+)?$/.test(name) ? 4 : /Loose/.test(name) ? 0 : /Top/.test(name) ? 1 : /Edge/.test(name) ? 2 : 3)
+/** (the heap that fills a sack's mouth: blender/produce.py's ProducePotatoHeap and the rest, item 261: the mouth was a flat brown disc; it
+ * went last, after the loose one on the floor, the top, the rim and the body, till item 1195) */
+/** (item 1195, the owner's 「庫存才+1就滿了，不合邏輯」: with the heap that fills the mouth going last, a sack of one portion showed it, its
+ * mouth heaped full) the order a sack's pieces come as it's filled (and go, the other way, as it's used): the tubers one by one first (the
+ * body's, the rim's, the top's), the heap filling its mouth only once it's all but full, the loose one rolled out onto the floor last */
+const fillRank = (name: string) => (/Heap(_\d+)?$/.test(name) ? 3 : /Loose/.test(name) ? 4 : /Top/.test(name) ? 2 : /Edge/.test(name) ? 1 : 0)
 /** how many of a sack's pieces are shown for so much in stock: all of them at the usual stock (PAR) and over, none at none, at least one
  * while there's any; all of them with no shop running */
 const pileShown = (have: number, all: number) => (have < 0 ? all : have <= 0 ? 0 : Math.max(1, Math.min(all, Math.round((all * have) / PAR))))
@@ -320,6 +323,8 @@ const pileShown = (have: number, all: number) => (have < 0 ? all : have <= 0 ? 0
  * third of its height, it read as a wooden bowl, its weave pressed into a grain, its lining a dark hollow); how tall it drops from, and how
  * quickly it settles (per s) */
 const SLUMP_H = 0.3, SLUMP_W = 1.08, SLUMP_RATE = 3
+/** (item 1195) a sack's mouth where it is just now, settled (a delivery's knock heard from it) */
+const MOUTH_NOW = new THREE.Vector3()
 /** (item 607) something put into a container as a delivery's put away (game/fillUp: one after another, not all in a frame): heard from its
  * mouth (`mouth`, in `o`'s frame), a knock as each goes in; now and then a wisp of dust out of its mouth, and a little puff as it's full (a
  * fist of the shop's cream puffs read as garlic sat on the potatoes: kept small, few) */
@@ -346,7 +351,7 @@ const mouthOf = (r: THREE.Object3D, only?: (o: THREE.Object3D) => boolean) => {
 const ROLL_FROM = 1.35, ROLL_RATE = 4
 export function ProduceSacks() {
   const gltf = useGLTF(PRODUCE_URL) as unknown as { scene: THREE.Group }
-  const { obj, piles, heaps, sacks } = useMemo(() => {
+  const { obj, piles, heaps, sacks, heights } = useMemo(() => {
     // (the owner's, 2026-11-12: the sacks over to the right (the stepped stand of baskets they were moved toward is gone, the owner's, 11-15): each part of the model
     // moved as it stands in a copy of it BEFORE partOf draws its ink line (one welded line round all of them: moved after, it stayed where the parts
     // were, black scraps all about the sacks), the sacks (and what's in them) along the row)
@@ -369,14 +374,19 @@ export function ProduceSacks() {
     // and a line, its onions' roots another, some 22 draws stocked), each heap shown to as many as there's stock for, the topmost going
     // first; an onion's root with it, taken off it as they were before)
     const items: THREE.Mesh[][] = []
+    // (item 1195: each piece's middle's height (the pile's frame), to settle it with its sack as that empties)
+    const heights: number[] = []
+    r.updateMatrixWorld(true)
+    const mid = new THREE.Vector3()
     const piles = PILES.map(({ id, re }) => {
       const pieces: THREE.Mesh[] = []
       r.traverse((o) => { if (re.test(o.name) && (o as THREE.Mesh).isMesh) pieces.push(o as THREE.Mesh) })
-      pieces.sort((a, b) => pileRank(b.name) - pileRank(a.name) || a.name.localeCompare(b.name))
+      pieces.sort((a, b) => fillRank(a.name) - fillRank(b.name) || a.name.localeCompare(b.name))
       const at = pieces.map((q) => {
         const root = q.children.find((c) => (c as THREE.Mesh).isMesh && /Root$/.test(c.name)) as THREE.Mesh | undefined
         if (root) r.attach(root)
         items.push(root ? [q, root] : [q])
+        heights.push(r.worldToLocal(new THREE.Box3().setFromObject(q).getCenter(mid)).y)
         return items.length - 1
       })
       return { id, all: pieces.length, at, shown: -1 }
@@ -406,32 +416,46 @@ export function ProduceSacks() {
       // (`shown`: whether the emptied one's what's drawn just now, kept here (null till the first frame), not read back off its mesh (item 804))
       return { g, k: 0, e, ek: 0, shown: null as boolean | null, mouth: r.worldToLocal(box.getCenter(new THREE.Vector3()).setY(box.max.y)) }
     })
-    return { obj: r, piles, heaps, sacks }
+    return { obj: r, piles, heaps, sacks, heights }
   }, [gltf])
   // (dev: the piles' counts and the sacks' slumps, for the probes (item 607))
   useEffect(() => { if (import.meta.env?.DEV) Object.assign(window, { __produce: { piles, sacks } }) }, [piles, sacks])
   useFrame((_, dt) => {
     piles.forEach((p, i) => {
-      const n = pileShown(SUPPLIES.has(p.id), p.all)
-      // (a delivery (item 607): not full in a frame, but put in one after another once the sack's stood up again (game/fillUp); used, at once)
+      const have = SUPPLIES.has(p.id)
+      const n = pileShown(have, p.all)
       const sk = sacks[i]
-      const next = sk && sk.k > 0.25 && n > p.shown && p.shown >= 0 ? p.shown : fillToward(p.shown, n, p.all, dt)
+      // (item 1195, the owner's 「庫存才+1就滿了，不合邏輯」: how far it's settled for what's in it (game/pantry's sackSlump): full at the usual
+      // stock, lower as it empties, its heap down with it; it stood full from the first portion to the last)
+      const want = sackSlump(have, PAR)
+      // (a delivery (item 607): not full in a frame, but put in one after another once the sack's stood up to where it's going (game/fillUp);
+      // used, at once)
+      const next = sk && sk.k > want + 0.25 && n > p.shown && p.shown >= 0 ? p.shown : fillToward(p.shown, n, p.all, dt)
       const went = landed(p.shown, next)
       if (p.shown < 0 || Math.floor(next) !== Math.floor(p.shown)) {
         const m = Math.floor(next)
         p.at.forEach((item, j) => heaps.show(item, j < m))
       }
       p.shown = next
-      if (went && sk) putIn(obj, sk.mouth, went, Math.floor(next) >= n)
+      if (went && sk) {
+        // (heard from its mouth where it is now, down with the sack)
+        MOUTH_NOW.copy(sk.mouth).setY(sk.g.position.y + (sk.mouth.y - sk.g.position.y) * sk.g.scale.y)
+        putIn(obj, MOUTH_NOW, went, Math.floor(next) >= n)
+      }
       // (empty: the sack slumps down on its foot, a little wider, and right down it's rolled down: the emptied one in its place, dropping the
-      // last bit and settling; filled again, that's put away and the full one stands up as it was)
+      // last bit and settling; filled again, that's put away and the full one stands up as it was; between, settled part way, its heap with it)
       if (!sk) return
-      const want = n === 0 ? 1 : 0
+      /** its height and width for how far it's settled, and what's at its mouth moved down with it (each piece by its own height) */
+      const settle = (e: number) => {
+        const sy = 1 - (1 - SLUMP_H) * e
+        sk.g.scale.set(1 + (SLUMP_W - 1) * e, sy, 1 + (SLUMP_W - 1) * e)
+        for (const item of p.at) heaps.move(item, (sy - 1) * (heights[item] - sk.g.position.y))
+      }
       // (item 804, the Origin window's: the first frame (the shop loading) put as it is, not played: an empty sack laid out rolled down, not
       // seen slumping and rolling as the shop comes up)
       if (sk.shown === null) {
         sk.k = want
-        sk.g.scale.set(1 + (SLUMP_W - 1) * want, 1 - (1 - SLUMP_H) * want, 1 + (SLUMP_W - 1) * want)
+        settle(want * want * (3 - 2 * want))
         sk.shown = want === 1 && !!sk.e
         if (sk.e) { sk.e.visible = sk.shown; sk.e.scale.y = 1 }
         sk.g.visible = !sk.shown
@@ -448,8 +472,7 @@ export function ProduceSacks() {
       }
       if (sk.k === want) return
       sk.k = want > sk.k ? Math.min(want, sk.k + dt * SLUMP_RATE) : Math.max(want, sk.k - dt * SLUMP_RATE)
-      const e = sk.k * sk.k * (3 - 2 * sk.k)
-      sk.g.scale.set(1 + (SLUMP_W - 1) * e, 1 - (1 - SLUMP_H) * e, 1 + (SLUMP_W - 1) * e)
+      settle(sk.k * sk.k * (3 - 2 * sk.k))
     })
   })
   // (the sacks of potatoes, sweet potatoes and onions, and the baskets of the summer vegetables and the burdock beside them: how many of each
