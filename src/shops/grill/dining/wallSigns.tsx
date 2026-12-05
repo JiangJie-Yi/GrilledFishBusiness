@@ -40,8 +40,8 @@ function facesGeometry(quads: { p: number[][]; uv: number[][] }[], tris: { p: nu
 }
 /** a board off the wall about its middle: its back at the wall's face, its front `t` out into the room (-x), its picture's size (a millimetre
  * a unit) along the wall (z: its left toward the wall's far end) and up; its face its picture, its edges their swatch */
-function plaqueGeometry(rect: number[], edge: number[], t: number) {
-  const w = rect[2] / 1000, h = rect[3] / 1000
+function plaqueGeometry(rect: number[], edge: number[], t: number, size?: [number, number]) {
+  const w = (size?.[0] ?? rect[2]) / 1000, h = (size?.[1] ?? rect[3]) / 1000
   const [u0, v0, u1, v1] = signUV(rect), [e0, f0, e1, f1] = signUV(edge)
   const xb = 0, xf = -t, za = -w / 2, zb = w / 2, ya = -h / 2, yb = h / 2
   const E = [[e0, f0], [e1, f0], [e1, f1], [e0, f1]]
@@ -169,7 +169,7 @@ function signMesh(geo: THREE.BufferGeometry, mat: THREE.Material = SIGNS_MAT, in
 function WallPieceView({ p, end }: { p: WallPiece; end: number }) {
   const obj = useMemo(() => {
     const g = new THREE.Group()
-    g.add(signMesh(p.round ? roundGeometry(p.rect, p.edge, p.t) : plaqueGeometry(p.rect, p.edge, p.t), SIGNS_MAT, true))
+    g.add(signMesh(p.round ? roundGeometry(p.rect, p.edge, p.t) : plaqueGeometry(p.rect, p.edge, p.t, p.size), SIGNS_MAT, true))
     // (its tape: over its two top corners, at a slant across each, or one strip across its top's middle)
     const w = p.rect[2] / 1000, h = p.rect[3] / 1000, x = -p.t - 0.0004
     if (p.hold === 'tape') {

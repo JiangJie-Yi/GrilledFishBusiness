@@ -368,6 +368,17 @@ PIECES_EN['清涼海報（なぎさ生ビール）'] = 'Summer poster (Nagisa dr
 PIECES_EN['清涼海報（かもめハイボール）'] = 'Summer poster (Kamome highball)'
 PIECES_EN['清涼海報（青空レモンサワー）'] = 'Summer poster (Aozora lemon sour)'
 PIECES_EN['告示（かき氷はじめました）'] = 'Notice (shaved ice now served)'
+// (item 1206: the cork board's five new notes)
+PIECES_JA['門口野貓的照片'] = '戸口の野良猫の写真'
+PIECES_JA['失物招領'] = '落とし物の貼り紙'
+PIECES_JA['老闆語錄'] = '大将の名言メモ'
+PIECES_JA['大吉籤'] = '大吉のおみくじ'
+PIECES_JA['徵人啟事（限貓）'] = '試食係募集（ネコ限定）'
+PIECES_EN['門口野貓的照片'] = 'Photo of the doorstep cat'
+PIECES_EN['失物招領'] = 'Lost and found'
+PIECES_EN['老闆語錄'] = "The boss's motto"
+PIECES_EN['大吉籤'] = 'Fortune slip (great luck)'
+PIECES_EN['徵人啟事（限貓）'] = 'Wanted: taster (cats only)'
 /** a piece's name in the panel's language */
 export function pieceName(zh: string, lang: Lang) {
   if (lang === 'en') {

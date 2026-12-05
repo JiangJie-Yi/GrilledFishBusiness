@@ -276,7 +276,9 @@ export const WALL_SIGNS = {
   /** the notes on the cork board (CORK_NOTES' order), each its own picture, upright in its place (as cut: torn and curled edges see-through):
    * the yellow note and the pink one where they were, the rest where the board was */
   notes: [[0, 310, 100, 86], [105, 310, 90, 80], [276, 0, 96, 116], [0, 0, 132, 104], [140, 0, 128, 96], [0, 120, 128, 96], [136, 120, 112, 72],
-    [252, 120, 92, 92], [346, 120, 72, 86], [0, 224, 100, 60], [108, 224, 230, 44]] as Rect[],
+    [252, 120, 92, 92], [346, 120, 72, 86], [0, 224, 100, 60], [108, 224, 230, 44],
+    // (item 1206: five more, under the photographs: the cat on the doorstep, lost and found, the boss's motto, a fortune slip, wanted: a taster)
+    [430, 160, 84, 100], [520, 160, 96, 70], [622, 160, 104, 64], [732, 160, 40, 110], [778, 160, 92, 72]] as Rect[],
   /** the seven signed pieces, SIGN_PIECES' order: the shikishi, the round one, the black card, the polaroid, the wooden board, the little
    * gold shikishi, the tanzaku */
   signs: [[0, 430, 220, 245], [225, 430, 180, 180], [410, 430, 170, 120], [585, 430, 92, 110], [682, 430, 190, 120], [877, 430, 136, 150],
@@ -299,7 +301,9 @@ export type Hold = 'tape' | 'tape1'
 // (`wall`, item 1112: its place along the wall is the wall's own, not drawn in toward the door with the rest (the cork board, under the
 // shrine's shelf): dining/wallSigns' alongOf)
 export type WallPiece = { id: string; label: string; back: number; up: number; t: number; tilt: number; layer: number
-  rect: Rect; edge: Rect; hold?: Hold; tape?: number; lean?: boolean; round?: boolean; wall?: boolean }
+  rect: Rect; edge: Rect; hold?: Hold; tape?: number; lean?: boolean; round?: boolean; wall?: boolean
+  /** (item 1206) its size on the wall (millimetres) where it's not its picture's: the picture drawn over it */
+  size?: [number, number] }
 /** the display ledge (item 409): a slim shelf of the frames' dark wood, `deep` out from the wall, `thick`, its lip along its front `lip`
  * thick and `lipUp` over its top; from `back0` to `back1` back, its top `up` */
 // (item 792, the owner's 「薄一點」: its front 3 cm tall (the shelf 18 mm, the lip 12 mm over it) read as a heavy dark beam under the boards;
@@ -314,7 +318,9 @@ export const WALL_PIECES: WallPiece[] = [
   // (item 616, the owner's 「留言板移駕到紅框區。」: under the shrine's shelf, its middle under the shrine's (back 1.98, its 1.48 to 2.49), its top
   // 10 cm under the shelf's foot (up 1.46): 0.30 clear of the light switches (1.41), well over the bench under it (0.38); it was under the
   // ledge, 0.88 back, 1.1 up)
-  { id: 'sign-cork', label: '軟木留言板', back: 1.984, up: 1.2, t: 0.02, tilt: 0, layer: 0, rect: WALL_SIGNS.board, edge: WALL_SIGNS.wood, wall: true },
+  // (item 1206, the owner's 「留言板要大張一些，內容要豐富、趣味點」: 69 by 38, as big as it goes where he hung it (between the outing photo and the
+  // signed board's ledge, over the light switches, under the exit sign: a couple of centimetres clear of each), its picture drawn over it)
+  { id: 'sign-cork', label: '軟木留言板', back: 1.984, up: 1.2, t: 0.02, tilt: 0, layer: 0, rect: WALL_SIGNS.board, edge: WALL_SIGNS.wood, wall: true, size: [690, 380] },
   { id: 'sign-photo0', label: '合照（名人來店）', back: 1.027, up: 1.66, t: 0.012, tilt: 0, layer: 0, rect: WALL_SIGNS.photos[0], edge: WALL_SIGNS.wood },
   { id: 'sign-photo1', label: '合照（開店紀念）', back: 0.792, up: 1.66, t: 0.012, tilt: 0, layer: 0, rect: WALL_SIGNS.photos[1], edge: WALL_SIGNS.wood },
   { id: 'sign-card1', label: '簽名色紙（黒川）', back: 1.027, up: 0, t: 0.004, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[0], edge: WALL_SIGNS.gold, lean: true },
@@ -357,18 +363,27 @@ export const SIGNS_REACH = SIGNS_PIVOT.back + (Math.max(WALL_LEDGE.back1, ...SIG
  * words: three photographs plain to read (the grilled fish on its plate, a table of colleagues raising their beers, the shop at night, its
  * lantern lit), the guests' notes (thanks with the fish drawn properly, the boss is handsome, a birthday with its cake, a child's crayon
  * drawing of the boss with a fish, a note in English, the saba circled on a till slip) and a stamp card */
+// (item 1206, the owner's 「內容要豐富、趣味點」: re-laid over the board grown to 69 by 38 (its cork ±0.321 by ±0.168 from its middle), five more
+// among them: the stray cat sat on the doorstep (a regular, the guests say), lost and found, the boss's motto in the staff's hand, a guest's
+// fortune slip (大吉) pinned up for luck, and a joke: wanted, a taster (cats only); a few lying a little over their neighbours, as on any
+// board; the heading 留言板 now, the shop's notices on it too)
 export const CORK_NOTES = [
-  { id: 'cork-thanks', label: '便利貼（黃）', dz: -0.085, dy: 0.032, rot: -0.05, pins: [[-0.039, 0.035, 0]], curl: true },
-  { id: 'cork-boss', label: '便利貼（粉紅）', dz: -0.095, dy: -0.075, rot: 0.05, pins: [[0.035, 0.031, 1]] },
-  { id: 'cork-fish', label: '烤魚的照片', dz: 0.05, dy: 0.028, rot: -0.035, pins: [[0, 0.05, 2]] },
-  { id: 'cork-toast', label: '合照（乾杯）', dz: -0.215, dy: 0.083, rot: -0.04, pins: [[0, 0.044, 3]] },
-  { id: 'cork-night', label: '店面夜景的照片', dz: 0.212, dy: 0.088, rot: 0.03, pins: [[-0.054, 0.04, 2], [0.054, 0.04, 0]] },
-  { id: 'cork-crayon', label: '小朋友的畫', dz: -0.214, dy: -0.088, rot: 0.03, pins: [[-0.055, 0.04, 1], [0.055, 0.04, 3]] },
-  { id: 'cork-english', label: '英文留言卡', dz: 0.152, dy: -0.045, rot: 0.03, pins: [[-0.047, 0.029, 1]], layer: 1 },
-  { id: 'cork-bday', label: '牛皮紙卡片', dz: 0, dy: -0.09, rot: -0.04, pins: [[0.038, 0.04, 0]] },
-  { id: 'cork-saba', label: '收銀小票', dz: 0.247, dy: -0.078, rot: 0.06, pins: [[-0.027, 0.036, 1]] },
-  { id: 'cork-stamps', label: '集點卡', dz: 0.12, dy: -0.118, rot: -0.03, pins: [[-0.043, 0.023, 2]] },
-  { id: 'cork-title', label: '留言板標題', dz: -0.02, dy: 0.125, rot: -0.015, pins: [] },
+  { id: 'cork-thanks', label: '便利貼（黃）', dz: -0.115, dy: 0.045, rot: -0.05, pins: [[-0.039, 0.035, 0]], curl: true },
+  { id: 'cork-boss', label: '便利貼（粉紅）', dz: -0.125, dy: -0.07, rot: 0.05, pins: [[0.035, 0.031, 1]] },
+  { id: 'cork-fish', label: '烤魚的照片', dz: 0.03, dy: 0.04, rot: -0.035, pins: [[0, 0.05, 2]] },
+  { id: 'cork-toast', label: '合照（乾杯）', dz: -0.245, dy: 0.085, rot: -0.04, pins: [[0, 0.044, 3]] },
+  { id: 'cork-night', label: '店面夜景的照片', dz: 0.255, dy: 0.1, rot: 0.03, pins: [[-0.054, 0.04, 2], [0.054, 0.04, 0]] },
+  { id: 'cork-crayon', label: '小朋友的畫', dz: -0.25, dy: -0.098, rot: 0.03, pins: [[-0.055, 0.04, 1], [0.055, 0.04, 3]] },
+  { id: 'cork-english', label: '英文留言卡', dz: 0.085, dy: -0.06, rot: 0.03, pins: [[-0.047, 0.029, 1]], layer: 1 },
+  { id: 'cork-bday', label: '牛皮紙卡片', dz: -0.02, dy: -0.12, rot: -0.04, pins: [[0.038, 0.04, 0]] },
+  { id: 'cork-saba', label: '收銀小票', dz: 0.282, dy: -0.115, rot: 0.06, pins: [[-0.027, 0.036, 1]], layer: 1 },
+  { id: 'cork-stamps', label: '集點卡', dz: 0.11, dy: -0.135, rot: -0.03, pins: [[-0.043, 0.023, 2]] },
+  { id: 'cork-title', label: '留言板標題', dz: -0.03, dy: 0.143, rot: -0.015, pins: [] },
+  { id: 'cork-cat', label: '門口野貓的照片', dz: 0.13, dy: 0.045, rot: 0.04, pins: [[0, 0.046, 3]] },
+  { id: 'cork-lost', label: '失物招領', dz: 0.215, dy: -0.045, rot: -0.03, pins: [[-0.04, 0.03, 0], [0.04, 0.03, 2]] },
+  { id: 'cork-motto', label: '老闆語錄', dz: -0.245, dy: -0.008, rot: 0.025, pins: [[0, 0.028, 1]] },
+  { id: 'cork-omikuji', label: '大吉籤', dz: -0.045, dy: -0.03, rot: 0.07, pins: [[0, 0.048, 0]], layer: 1 },
+  { id: 'cork-wanted', label: '徵人啟事（限貓）', dz: 0.205, dy: -0.13, rot: 0.035, pins: [[0.038, 0.03, 3]], layer: 2 },
 ] as { id: string; label: string; dz: number; dy: number; rot: number; pins: [number, number, number][]; curl?: boolean; layer?: number }[]
 const BRUSH = '"LXGW WenKai TC", "Noto Serif TC", serif'
 /** a little photograph's own frame and print, `draw` drawing what's in it into its print */
@@ -731,8 +746,100 @@ export function paintWallSigns(g: CanvasRenderingContext2D, zh: boolean) {
     g.fillStyle = '#fff2f6'; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(-9 + i * 6, 0, 1.4, 0, Math.PI * 2); g.fill() }
     g.restore()
     g.save(); g.translate(104, -14); g.rotate(0.5); g.fillStyle = 'rgba(184,226,208,0.92)'; g.fillRect(-12, -5, 24, 10); g.restore()
-    hand(zh ? '客人的話' : 'お客様の声', 0, 1, 26, 150, '#5a2a18')
+    hand(zh ? '留言板' : '伝言板', 0, 1, 26, 150, '#5a2a18')
     heart(-88, 2, 7, '#e0506e'); heart(88, 2, 7, '#e0506e')
+  })
+  // 12 (item 1206: a polaroid of the stray cat sat on the doorstep by night, the noren's foot and the door's warm light behind it; a regular,
+  // the guest who took it says)
+  note(11, () => {
+    const f = polaroid(84, 100, 20)
+    g.save(); g.beginPath(); g.rect(f.x, f.y, f.w, f.h); g.clip()
+    g.fillStyle = '#1c1612'; g.fillRect(f.x, f.y, f.w, f.h)
+    // (the door behind it lit warm, its lattice; the noren's indigo foot over it; the stone step)
+    const dg = g.createLinearGradient(0, f.y, 0, f.y + f.h * 0.7); dg.addColorStop(0, '#ffcf88'); dg.addColorStop(1, '#f0a45a')
+    g.fillStyle = dg; g.fillRect(f.x + 8, f.y, f.w - 16, f.h * 0.66)
+    g.strokeStyle = '#3a2416'; g.lineWidth = 1.2
+    for (let x = f.x + 14; x < f.x + f.w - 8; x += 7) { g.beginPath(); g.moveTo(x, f.y); g.lineTo(x, f.y + f.h * 0.66); g.stroke() }
+    g.fillStyle = '#26345a'; g.fillRect(f.x + 4, f.y, f.w - 8, 14)
+    g.fillStyle = '#8a8074'; g.fillRect(f.x, f.y + f.h * 0.66, f.w, f.h * 0.34)
+    g.fillStyle = 'rgba(255,200,130,0.35)'; g.fillRect(f.x + 8, f.y + f.h * 0.66, f.w - 16, 8)
+    // (the cat: a calico sat side on, its tail round its feet, looking at the lens)
+    const cx = 4, cy = 10
+    g.fillStyle = '#f6f1e6'; g.beginPath(); g.ellipse(cx, cy + 6, 15, 13, 0, 0, Math.PI * 2); g.fill()
+    g.fillStyle = '#d98a3a'; g.beginPath(); g.ellipse(cx + 7, cy + 3, 8, 7, 0.4, 0, Math.PI * 2); g.fill()
+    g.fillStyle = '#2a2420'; g.beginPath(); g.ellipse(cx - 8, cy + 9, 6, 5, -0.3, 0, Math.PI * 2); g.fill()
+    g.fillStyle = '#f6f1e6'; g.beginPath(); g.arc(cx, cy - 11, 10, 0, Math.PI * 2); g.fill()
+    g.fillStyle = '#d98a3a'; g.beginPath(); g.moveTo(cx - 9, cy - 15); g.lineTo(cx - 7, cy - 25); g.lineTo(cx - 1, cy - 19); g.closePath(); g.fill()
+    g.fillStyle = '#2a2420'; g.beginPath(); g.moveTo(cx + 9, cy - 15); g.lineTo(cx + 7, cy - 25); g.lineTo(cx + 1, cy - 19); g.closePath(); g.fill()
+    g.fillStyle = '#d98a3a'; g.beginPath(); g.ellipse(cx - 4, cy - 14, 5, 4, 0, 0, Math.PI * 2); g.fill()
+    g.fillStyle = '#4a8a3a'; for (const dx of [-3.8, 3.8]) { g.beginPath(); g.ellipse(cx + dx, cy - 11, 1.8, 2.4, 0, 0, Math.PI * 2); g.fill() }
+    g.fillStyle = '#111'; for (const dx of [-3.8, 3.8]) g.fillRect(cx + dx - 0.4, cy - 13, 0.8, 4)
+    g.fillStyle = '#e88a9a'; g.beginPath(); g.moveTo(cx - 1.2, cy - 7.5); g.lineTo(cx + 1.2, cy - 7.5); g.lineTo(cx, cy - 6); g.closePath(); g.fill()
+    g.strokeStyle = '#f6f1e6'; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(cx + 13, cy + 14); g.quadraticCurveTo(cx + 22, cy + 18, cx + 12, cy + 19); g.stroke()
+    // (the flash's glint in its eyes)
+    g.fillStyle = 'rgba(255,255,255,0.9)'; for (const dx of [-3.2, 4.4]) { g.beginPath(); g.arc(cx + dx, cy - 12, 0.7, 0, Math.PI * 2); g.fill() }
+    g.restore()
+    hand(zh ? '常客（貓）' : '常連さん（猫）', 0, 40, 13, 74)
+  })
+  // 13 (item 1206: lost and found: a white sheet, its heading in red, what's been left: a black folding umbrella (drawn), a left glove)
+  note(12, () => {
+    g.fillStyle = 'rgba(0,0,0,0.1)'; g.fillRect(-46.5, -33.5, 96, 70)
+    g.fillStyle = '#fbfbf7'; g.fillRect(-48, -35, 96, 70)
+    g.fillStyle = '#c8322a'; g.fillRect(-48, -35, 96, 16)
+    hand(zh ? '失物招領' : '落とし物', 0, -27, 12, 84, '#fff6ee')
+    // (the umbrella, folded, its handle a hook)
+    g.strokeStyle = '#222'; g.lineWidth = 1.4; g.lineCap = 'round'
+    g.fillStyle = '#2a2a2e'; g.beginPath(); g.moveTo(-38, -10); g.lineTo(-30, -12); g.lineTo(-30, 10); g.lineTo(-36, 12); g.closePath(); g.fill()
+    g.beginPath(); g.moveTo(-34, 12); g.lineTo(-34, 18); g.arc(-31, 18, 3, Math.PI, 0, true); g.stroke()
+    hand(zh ? '黑色折疊傘' : '黒い折りたたみ傘', 8, -6, 10, 60, '#2a2a2a')
+    hand(zh ? '左手手套一隻' : '左手の手袋 片方', 8, 8, 10, 60, '#2a2a2a')
+    hand(zh ? '請洽櫃檯' : 'レジまでどうぞ', 0, 25, 9, 80, '#8a2a20')
+  })
+  // 14 (item 1206: the boss's motto, written up by the staff on a lined memo, the shop's red seal under it)
+  note(13, () => {
+    g.fillStyle = 'rgba(0,0,0,0.1)'; g.fillRect(-50.5, -30.5, 104, 64)
+    g.fillStyle = '#eef6e4'; g.fillRect(-52, -32, 104, 64)
+    g.strokeStyle = 'rgba(90,140,90,0.35)'; g.lineWidth = 0.8
+    for (let k = 0; k < 6; k++) { g.beginPath(); g.moveTo(-50, -18 + k * 9); g.lineTo(50, -18 + k * 9); g.stroke() }
+    hand(zh ? '老闆語錄' : '大将の名言', -10, -23, 10, 60, '#2a5a3a')
+    hand(zh ? '「魚只翻一次！」' : '「魚は一度しか返すな！」', 0, -2, 13, 96, '#1e2a4a')
+    hand(zh ? '— 員工一同' : '— スタッフ一同', 12, 18, 9, 56, '#3a4a6a')
+    // (the shop's seal: 火 in a red square, pressed a little crooked)
+    g.save(); g.translate(-38, 18); g.rotate(-0.12)
+    g.strokeStyle = 'rgba(200,40,30,0.85)'; g.lineWidth = 1.4; g.strokeRect(-7, -7, 14, 14)
+    hand('火', 0, 0.5, 11, 12, 'rgba(200,40,30,0.9)')
+    g.restore()
+  })
+  // 15 (item 1206: a guest's fortune slip (御神籤), 大吉, pinned up for luck: long and thin, red-bordered, its folds still in it)
+  note(14, () => {
+    g.fillStyle = 'rgba(0,0,0,0.1)'; g.fillRect(-18.5, -53.5, 40, 110)
+    g.fillStyle = '#fbf8f0'; g.fillRect(-20, -55, 40, 110)
+    g.strokeStyle = '#c8322a'; g.lineWidth = 1.2; g.strokeRect(-17, -52, 34, 104)
+    g.strokeStyle = 'rgba(120,100,80,0.25)'; g.lineWidth = 1
+    for (const y of [-22, 12, 34]) { g.beginPath(); g.moveTo(-20, y); g.lineTo(20, y); g.stroke() }
+    hand(zh ? '御神籤' : 'おみくじ', 0, -43, 7.5, 30, '#c8322a')
+    g.save(); g.font = `700 22px ${BRUSH}`; g.fillStyle = '#c8322a'; g.textAlign = 'center'; g.textBaseline = 'middle'
+    g.fillText('大', 0, -24); g.fillText('吉', 0, -2); g.restore()
+    g.fillStyle = '#3a3030'; g.font = `400 5.5px ${BRUSH}`
+    const lines = zh ? ['願望 必成', '待人 會來', '商賣 大興'] : ['願望 叶う', '待人 来る', '商売 繁盛']
+    lines.forEach((t, k) => g.fillText(t, 0, 18 + k * 9))
+  })
+  // 16 (item 1206: a joke the staff put up: wanted, a taster, cats only; a cat's face drawn by it, eyeing a fish)
+  note(15, () => {
+    g.fillStyle = 'rgba(0,0,0,0.1)'; g.fillRect(-44.5, -34.5, 92, 72)
+    const yg = g.createLinearGradient(0, -36, 0, 36); yg.addColorStop(0, '#fff3a8'); yg.addColorStop(1, '#f7e27a')
+    g.fillStyle = yg; g.fillRect(-46, -36, 92, 72)
+    hand(zh ? '誠徵 試吃員' : '試食係 募集中', 0, -24, 14, 84, '#7a2a18')
+    hand(zh ? '※限貓' : '※ネコに限る', 18, -6, 11, 46, '#c8322a')
+    // (a cat's face, round, looking at a fish)
+    g.strokeStyle = '#3a2a20'; g.lineWidth = 1.3; g.lineCap = 'round'; g.lineJoin = 'round'
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(-24, 12, 11, 0, Math.PI * 2); g.fill(); g.stroke()
+    g.beginPath(); g.moveTo(-33, 6); g.lineTo(-31, -4); g.lineTo(-26, 2); g.moveTo(-15, 6); g.lineTo(-17, -4); g.lineTo(-22, 2); g.stroke()
+    g.beginPath(); g.arc(-28, 11, 1.4, 0, Math.PI * 2); g.arc(-20, 11, 1.4, 0, Math.PI * 2); g.fillStyle = '#3a2a20'; g.fill()
+    g.beginPath(); g.moveTo(-26, 16); g.quadraticCurveTo(-24, 18, -22, 16); g.stroke()
+    for (const s of [-1, 1]) { g.beginPath(); g.moveTo(-24 + s * 6, 15); g.lineTo(-24 + s * 15, 13); g.stroke() }
+    penFish(14, 18, 30, '#9ac8e8', false, '#3a2a20')
+    hand(zh ? '待遇：魚' : '報酬：魚', 16, 30, 8.5, 40, '#7a2a18')
   })
   // (the owner with a famous guest before the noren, signed across in silver pen)
   snapshot(g, WALL_SIGNS.photos[0], (fr) => {

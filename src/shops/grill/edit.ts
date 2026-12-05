@@ -112,7 +112,7 @@ const DEFAULT_GROUPS: Record<string, { zh: string; ja: string; members: string[]
   // (item 1199: the summer posters on the stock room's back wall and the 氷 flag's notice, one group)
   'grp-coolposters': { zh: '清涼海報', ja: '夏のポスター', members: ['poster-nagisa', 'poster-kamome', 'poster-aozora', 'poster-kakigori'] },
   'grp-corkboard': { zh: '留言板', ja: '伝言板', members: ['sign-cork', 'cork-thanks', 'cork-boss', 'cork-fish', 'cork-toast', 'cork-night', 'cork-crayon',
-    'cork-english', 'cork-bday', 'cork-saba', 'cork-stamps', 'cork-title'],
+    'cork-english', 'cork-bday', 'cork-saba', 'cork-stamps', 'cork-title', 'cork-cat', 'cork-lost', 'cork-motto', 'cork-omikuji', 'cork-wanted'],
     // (item 1206, the owner's 「一樣位移候Reset」 over his panel's 留言板 (object axes, its frame the room's turn): X 1.455, Y 0.388, Z 0, made
     // its place: along its wall (WALL_X) 1.455, 0.388 up; it was SHRINE_SHIFT, X 0.175)
     t: [1.455 * WALL_X[0], 0.388, 1.455 * WALL_X[2]] },
@@ -523,6 +523,8 @@ const RELAIDS: [string, string[]][] = [
   ['jgs-edit-relaid-60', ['outingphoto', 'altar', 'altarfittings', 'art-4.5_-2.43', ...DEFAULT_GROUPS['grp-corkboard'].members]],
   // (item 1207: the photograph moved on once more: what was kept for it dropped again)
   ['jgs-edit-relaid-61', ['outingphoto']],
+  // (item 1206: the cork board's notes re-laid over the board grown to 69 by 38, five more among them)
+  ['jgs-edit-relaid-62', [...DEFAULT_GROUPS['grp-corkboard'].members]],
 ]
 const relaidDue = RELAIDS.filter(([k]) => { try { return !localStorage.getItem(k) } catch { return false } })
 const relaid = !relaidDue.length
