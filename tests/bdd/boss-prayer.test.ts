@@ -1,0 +1,39 @@
+import { expect } from 'vitest'
+import { feature, scenario } from './bdd'
+import { CLAPS, PRAY_S, prayBeat, praysTonight } from '@/game/staff/bossPrayer'
+
+// (item 1201, the owner's, 2026-12-06: 「下班候老闆偶爾會去拜」)
+feature('下班後老闆偶爾去拜神龕（第 1201 項）', () => {
+  scenario('偶爾才去拜，不會天天', ({ given, then, and }) => {
+    given('連著 120 個營業日', (w) => { w.days = Array.from({ length: 120 }, (_, i) => praysTonight(i + 1)) })
+    then('拜的晚上大約四天一次（一成五到三成五）', (w) => {
+      const n = w.days.filter(Boolean).length
+      expect(n).toBeGreaterThanOrEqual(18)
+      expect(n).toBeLessThanOrEqual(42)
+    })
+    and('不會連著兩晚都拜', (w) => { for (let i = 1; i < w.days.length; i++) expect(w.days[i] && w.days[i - 1]).toBe(false) })
+    and('同一天問幾次都一樣', () => { for (let d = 1; d < 40; d++) expect(praysTonight(d)).toBe(praysTonight(d)) })
+  })
+  scenario('照神棚的拜法：二禮二拍手一禮', ({ given, then, and }) => {
+    given('每 0.02 秒看他一次', (w) => { w.beats = Array.from({ length: Math.round(PRAY_S / 0.02) + 1 }, (_, i) => ({ t: i * 0.02, ...prayBeat(i * 0.02) })) })
+    then('先深深鞠躬兩次，再拍手兩次，最後鞠躬一次', (w) => {
+      const bows: number[] = []
+      let down = false
+      for (const b of w.beats) { if (!down && b.bow > 0.9) { down = true; bows.push(b.t) } else if (down && b.bow < 0.1) down = false }
+      expect(bows.length).toBe(3)
+      expect(bows[0]).toBeLessThan(CLAPS[0])
+      expect(bows[1]).toBeLessThan(CLAPS[0])
+      expect(bows[2]).toBeGreaterThan(CLAPS[1])
+    })
+    and('拍手的時候雙手合在胸前、沒有鞠躬', () => {
+      for (const c of CLAPS) { const b = prayBeat(c); expect(b.join).toBeGreaterThan(0.95); expect(b.apart).toBeLessThan(0.05); expect(b.bow).toBeLessThan(0.05) }
+    })
+    and('拍手之前雙手拉開一點', () => { for (const c of CLAPS) expect(prayBeat(c - 0.12).apart).toBeGreaterThan(0.9) })
+    and('鞠躬時雙手在身側，最後站直', (w) => {
+      for (const b of w.beats) if (b.bow > 0.5) expect(b.join).toBeLessThan(0.05)
+      const end = prayBeat(PRAY_S)
+      expect(end.bow).toBeLessThan(0.01)
+      expect(end.join).toBeLessThan(0.01)
+    })
+  })
+})

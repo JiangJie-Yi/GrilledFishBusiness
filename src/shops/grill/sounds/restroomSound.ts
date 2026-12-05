@@ -724,6 +724,24 @@ export function latchSound(at: THREE.Vector3) {
   ping(a, t, 1900, 0.18, 0.07, o)
 }
 
+/** (item 1201) a clap of the hands before the shrine (柏手): a sharp slap of noise, its body low under it, the room's answer a moment on */
+export function clapSound(at: THREE.Vector3) {
+  const a = ctx()
+  const { near, pan } = heard(at)
+  if (!a || near < 0.02 || !gate('clap', 120)) return
+  const t = a.currentTime, o = out(a, 0.34 * near, pan)
+  for (const [dt, g] of [[0, 1], [0.07, 0.16]] as const) {
+    const k = noise(a, 0.03, (x) => (1 - x) ** 3, 0.15, { key: 'clap', ways: 3 })
+    const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1350; bp.Q.value = 1.1
+    const kg = a.createGain(); kg.gain.value = g
+    k.connect(bp).connect(kg).connect(o); k.start(t + dt)
+  }
+  const body = noise(a, 0.05, (x) => (1 - x) ** 4, 0.6, { key: 'clap-body', ways: 3 })
+  const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420
+  const bg = a.createGain(); bg.gain.value = 0.7
+  body.connect(lp).connect(bg).connect(o); body.start(t)
+}
+
 /** a glaze brushed or salt thrown on what's over the coals: a burst of sizzle (white noise, high, crackling), swelling and dying away */
 export function sizzleBurst(at: THREE.Vector3, level = 1) {
   const a = ctx()

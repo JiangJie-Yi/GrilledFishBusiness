@@ -27,6 +27,8 @@ import { PEOPLE_SCALE } from '@/shops/grill/guestbar/staffPoses'
 import { dormDoing } from '@/game/staff/dormLife'
 import { businessDay } from '@/game/world/weather'
 import { BOSS_BODY, bossWorn, layBeat, riseBeat, sleepsDown, wakesUp, shaken, shakenAwake, sleepsAgain, relieBeat, RISE_S } from '@/game/staff/bossStamina'
+import { CLAPS, PRAY_S, prayBeat, praysTonight } from '@/game/staff/bossPrayer'
+import { clapSound } from '@/shops/grill/sounds/restroomSound'
 import { footDust, newSteps } from '@/scene/effects/DustPuffs'
 const FEET = new THREE.Vector3()
 /** (item 1118) whether he's heard a customer's complaint of the wait just now (RUSH), near enough to it (game/staff/crewMood's heardAt): his
@@ -232,7 +234,8 @@ const WALK_SPEED = 0.9
  * foot is and where he lies down on it (his own frame); how far he's lain back (0 standing .. 1 on his back) */
 /** (item 637) 'up': to the staff's door and through it, up the stair to her; 'upstairs': up there (the room upstairs draws him); then 'back' */
 /** (item 750) 'awake': shaken awake and sat up, waiting for a word; 'relie': lying back down from there, nothing asked of him */
-type BedTrip = { phase: 'off' | 'go' | 'lay' | 'sleep' | 'rise' | 'awake' | 'relie' | 'back' | 'up' | 'upstairs'; pts: THREE.Vector3[]; len: number; d: number; t: number
+/** (item 1201) 'toPray': from his futon's foot to the shrine, some nights, before he lays it; 'pray': there, 二拝二拍手一拝; 'fromPray': back to it */
+type BedTrip = { phase: 'off' | 'go' | 'lay' | 'sleep' | 'rise' | 'awake' | 'relie' | 'back' | 'up' | 'upstairs' | 'toPray' | 'pray' | 'fromPray'; pts: THREE.Vector3[]; len: number; d: number; t: number
   foot: THREE.Vector3; feet: THREE.Vector3; off: THREE.Vector3; head: THREE.Vector3; bar: number; lie: number
   /** (item 624) shaken awake with nothing to get up for: till when he stirs, sits up a little and lies down again; till when he's shaken */
   stir?: number; shake?: number
@@ -243,7 +246,34 @@ type BedTrip = { phase: 'off' | 'go' | 'lay' | 'sleep' | 'rise' | 'awake' | 'rel
   home?: boolean
   /** (items 1110, 1111) how far his legs are out along the futon (0 under him .. 1 along it, his hips' part turned forward): sat on it, lying
    * on it, sitting up in it; how far he's leant forward (getting up off it); his glasses off by his pillow */
-  legs?: number; lean?: number; specs?: boolean }
+  legs?: number; lean?: number; specs?: boolean
+  /** (item 1201) his way to his futon kept while he's gone to the shrine (to go back by, wanted); which way he faces there; the business day
+   * he last went (once a night); how many claps so far */
+  goPts?: THREE.Vector3[]; prayYaw?: number; prayDay?: number; claps?: number }
+/** (item 1201) how far before the shrine's wall he stands to pray (the world's), and how far he bows (radians): measured (tests/e2e/
+ * _pray1201.mjs), bowed his head stays out past the shelf's front edge (1.45 out and 0.55 bowed, it went in under the shelf to 2 cm off the
+ * wall) */
+const PRAY_OFF = 2.2, PRAY_BOW = 0.5
+/** (dev: `__bossPray.on = true`, every night he goes to bed he goes to the shrine first) */
+const PRAY_FORCE = { on: false }
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __bossPray: PRAY_FORCE })
+/** (item 1201) where he stands to pray (the world's, on the floor PRAY_OFF out from the wall before the middle of the shrine's shelf) and the way
+ * he faces there (toward the wall): the shrine's shelf (its editor piece, 'altar') and the staff's door beside it (its wall's face its plane,
+ * the room toward its -x) */
+function shrineStand(scene: THREE.Object3D): { at: THREE.Vector3; face: THREE.Vector3 } | null {
+  let altar: THREE.Object3D | null = null, door: THREE.Object3D | null = null
+  scene.traverse((q) => { if (!altar && q.userData?.editId === 'altar') altar = q; else if (!door && q.name === 'staff-door') door = q })
+  if (!altar || !door) return null
+  const box = new THREE.Box3().setFromObject(altar)
+  if (box.isEmpty()) return null
+  const c = box.getCenter(new THREE.Vector3())
+  const d = door as THREE.Object3D
+  d.updateWorldMatrix(true, false)
+  const o = d.getWorldPosition(new THREE.Vector3())
+  const out = d.localToWorld(new THREE.Vector3(-1, 0, 0)).sub(o).setY(0).normalize()
+  const off = c.clone().sub(o).setY(0).dot(out)
+  return { at: c.addScaledVector(out, PRAY_OFF - off), face: out.negate() }
+}
 /** (item 624) how far he lifts, stirring (0 lying .. 0.08: a stir under the quilt, not a sit up through it, item 631): and down over STIR_MS */
 const stirUp = (bd: BedTrip) => { const left = (bd.stir ?? 0) - performance.now(); if (left <= 0) return 0; const k = 1 - left / STIR_MS; return 0.08 * Math.sin(Math.PI * k) }
 /** scratch for carrying him (item 635): the pointer on the screen, its ray, the floor's plane, where it meets */
@@ -853,6 +883,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   // (item 659 d: his making way for those walking near him on his way)
   const giving = useRef(newGiving())
   const bed = useRef<BedTrip>({ phase: 'off', pts: [], len: 0, d: 0, t: 0, foot: new THREE.Vector3(), feet: new THREE.Vector3(), off: new THREE.Vector3(), head: new THREE.Vector3(), bar: 1, lie: 0, legs: 0 })
+  // (dev: his way to bed and where he is on it, `__bossTrip`)
+  useEffect(() => { if (import.meta.env?.DEV) Object.assign(window, { __bossTrip: bed.current }) }, [])
   // (item 748, the owner's 「當老闆視角切成第一人稱時，可WASD移動，空白跳躍。」: through his own eyes (the 'boss' view), W and S walk him on and
   // back, A and D turn him, Space a jump (game/staff/bossDrive); the keys held, a jump asked for, whether he was being walked last frame)
   const keys = useRef<DriveKeys & { jump: boolean; was: boolean }>({ w: false, a: false, s: false, d: false, jump: false, was: false })
@@ -1284,10 +1316,40 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     const toward = (to: number, rate: number) => turnTo(s, to, dt, rate)
     // (item 659 d: off his way (at his place, taken up, laying his futon), none of his giving way kept)
     const gv = giving.current
-    if (!(bedOn && (bd.phase === 'go' || bd.phase === 'back' || bd.phase === 'up')) && (gv.k !== 1 || gv.x || gv.z || gv.for)) { Object.assign(gv, newGiving()); GOING.clear() }
+    const walking = bd.phase === 'go' || bd.phase === 'back' || bd.phase === 'up' || bd.phase === 'toPray' || bd.phase === 'fromPray'
+    if (!(bedOn && walking) && (gv.k !== 1 || gv.x || gv.z || gv.for)) { Object.assign(gv, newGiving()); GOING.clear() }
+    // (item 1201) some nights, at his futon's foot, to the shrine first: his way there round what's in the room (BOSS_BED.route), his way to
+    // his futon kept; once a night, whether he gets there or not
+    const startPray = () => {
+      const ck = getClock(), day = businessDay(ck.day, Math.floor(ck.minute))
+      if (bd.prayDay === day || !(PRAY_FORCE.on || praysTonight(day)) || !BOSS_BED.route || !m.parent) return false
+      bd.prayDay = day
+      const st = shrineStand(sceneNow)
+      if (!st) return false
+      const here = m.getWorldPosition(new THREE.Vector3())
+      st.at.y = here.y
+      const way = BOSS_BED.route(here, st.at)
+      if (!way || way.length < 2 || way[way.length - 1].clone().setY(here.y).distanceTo(st.at) > 0.3) return false
+      bd.goPts = bd.pts
+      bd.pts = way.map((p) => m.parent!.worldToLocal(p.clone().setY(here.y)))
+      bd.len = lengthOf(bd.pts); bd.d = 0; bd.t = 0; bd.claps = 0
+      const f = m.parent.worldToLocal(st.at.clone().add(st.face)).sub(m.parent.worldToLocal(st.at.clone()))
+      bd.prayYaw = Math.atan2(f.x, f.z)
+      bd.phase = 'toPray'
+      return true
+    }
+    // (wanted while he's at it: back to his fire, by his futon's foot and the way he came)
+    const prayCalledOff = () => {
+      if (!(BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since) || !bd.goPts) return false
+      bd.pts = [new THREE.Vector3(s.x, s.y, s.z), ...bd.goPts.slice().reverse()]
+      bd.len = lengthOf(bd.pts); bd.d = 0; bd.goPts = undefined
+      bd.phase = 'back'
+      return true
+    }
     if (bedOn) {
       const hd = Math.atan2(bd.head.x - bd.foot.x, bd.head.z - bd.foot.z)
-      if (bd.phase === 'go' || bd.phase === 'back' || bd.phase === 'up') {
+      if (walking) {
+        if ((bd.phase === 'toPray' || bd.phase === 'fromPray') && prayCalledOff()) { /* (turned back: on below along it) */ }
         // (along his way; wanted on the way there, he turns back)
         if ((bd.phase === 'go' || bd.phase === 'up') && (BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since)) { bd.phase = 'back'; bd.pts = bd.pts.slice().reverse(); bd.d = Math.max(0, bd.len - bd.d) }
         // (the staff's door slid open for him as he comes to it, going up or coming down (DiningRoom's StaffDoor))
@@ -1307,10 +1369,23 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         if (p.distanceTo(was) > 1e-5) toward(Math.atan2(p.x - was.x, p.z - was.z), 8)
         if (bd.d >= bd.len - 1e-6) {
           if (bd.phase === 'up') { bd.phase = 'upstairs'; bd.t = 0; NIGHT_WITH.up = true; NIGHT_WITH.at = performance.now(); BOSS_BODY.bed = 'asleep'; BOSS_BODY.since = performance.now() }
-          else if (bd.phase === 'go') { bd.phase = 'lay'; bd.t = 0; BOSS_BODY.bed = 'laying'; BOSS_BODY.since = performance.now(); ff.on = true }
+          else if (bd.phase === 'go' && startPray()) { /* (item 1201: to the shrine first) */ }
+          else if (bd.phase === 'go' || bd.phase === 'fromPray') { bd.phase = 'lay'; bd.t = 0; bd.goPts = undefined; BOSS_BODY.bed = 'laying'; BOSS_BODY.since = performance.now(); ff.on = true }
+          else if (bd.phase === 'toPray') { bd.phase = 'pray'; bd.t = 0; bd.claps = 0 }
           else { bd.phase = 'off'; bd.home = false; BOSS_BODY.bed = 'off'; s.x = 0; s.z = 0; s.y = 0; s.phase = 0; s.t = 0 }
           bedSpeed = 0
         }
+      } else if (bd.phase === 'pray') {
+        // (item 1201: before the shrine, turned to it: two deep bows, two claps, his hands together a moment, one more bow (prayBeat); a
+        // word of thanks under his breath after the claps; then back to his futon's foot the way he came)
+        bd.t += dt
+        toward(bd.prayYaw ?? s.yaw, 6)
+        while ((bd.claps ?? 0) < CLAPS.length && bd.t >= CLAPS[bd.claps ?? 0]) {
+          clapSound(m.getWorldPosition(new THREE.Vector3()))
+          bd.claps = (bd.claps ?? 0) + 1
+          if (bd.claps === CLAPS.length) setSay({ text: pick3('今天也平安收工，謝謝神明保佑。', '今日も一日、無事に終わりました。ありがとうございます。', 'Another day done safe and sound. Thank you.'), key: Date.now() })
+        }
+        if (!prayCalledOff() && bd.t >= PRAY_S) { bd.phase = 'fromPray'; bd.pts = bd.pts.slice().reverse(); bd.d = 0 }
       } else if (bd.phase === 'upstairs') {
         // (up there with her: rested as if asleep (App's bossRest); down the stair as she wakes, or wanted, and back the way he came)
         bd.t += dt
@@ -1712,6 +1787,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         b.position.y = Math.max(bd.lie, legs) * LIE_LIFT * bd.bar + legs * (hipJ.z - (hipJ.y * c + hipJ.z * sn))
         if (bd.phase === 'sleep') { const br = Math.sin(T * 1.3) * 0.02; b.scale.set(1 + br, 1, 1 + br * 1.4) }
       } else if (bend) b.rotation.x = bend
+      else if (bd.phase === 'pray') b.rotation.x = prayBeat(bd.t).bow * PRAY_BOW
     }
     // (item 1110, the owner's 「很像睜眼睡」: his glasses off as he lies back (put away: set by his pillow, from over him they were two stray
     // lines), on again as he gets up off it, popped in)
@@ -1729,7 +1805,12 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // worked out below (palmTo), NaN: the pose's own)
     let wantR = NaN, wantL = NaN
     const at = (over: number) => OWNER_GRILL.top + over
-    if (moving) {
+    if (bedOn && bd.phase === 'pray') {
+      // (item 1201: at his sides as he bows; up together before his chest, palms meeting, drawn apart a hand's width for each clap)
+      const pb = prayBeat(bd.t)
+      R.set((-0.1 + pb.apart * 0.05) * pb.join, 0.27 * pb.join, 0.22 * pb.join)
+      L.set((0.1 - pb.apart * 0.05) * pb.join, 0.27 * pb.join, 0.22 * pb.join)
+    } else if (moving) {
       // (swinging, opposite each other, forward and back with each step, a little up as they come forward)
       const sw = Math.sin(step * Math.PI) * (run ? 0.13 : 0.08)
       R.set(0, Math.max(0, sw) * 0.6 + (run ? 0.05 : 0), sw)
