@@ -1,0 +1,47 @@
+/**
+ * Pests (item 1181, the owner's 「增加一些要素，如果環境太髒亂可以會有蟑螂+老鼠，會影響評價。」): how messy the shop is makes its grime (grimeOf:
+ * dirty plates piled in the sink, places left uncleared, the bins by the sink heaped past full, dirty toilets, water on the floor). Past
+ * what a working evening always has (GRIME_OK) it draws cockroaches, then rats, the more and the longer it stays so (pestStep's pressure,
+ * pestsOf); cleaned up, the pressure falls and they go. A customer who sees one minds it (game/guests/reputation's 'pest').
+ */
+
+/** what's messy in the shop just now */
+export type Mess = {
+  /** dirty plates waiting in the sink */
+  sinkPlates: number
+  /** places left with their dirty plates on them */
+  uncleared: number
+  /** how full the two bins by the sink are (of 1; OVER heaped) */
+  rubbish: number; recycle: number
+  /** the toilets' dirt, both together (each 1 - its clean, 0..1) */
+  toiletDirt: number
+  /** water spilt on the floor, not yet mopped */
+  spills: number
+}
+/** how messy the shop is (0 spotless): a pile in the sink past what a wash takes, places left dirty past a couple, a bin heaped past full,
+ * the toilets' dirt, the floor's spills; a busy evening's ordinary mess stays under GRIME_OK */
+export function grimeOf(m: Mess) {
+  return 0.025 * Math.max(0, m.sinkPlates - 8)
+    + 0.06 * Math.max(0, m.uncleared - 2)
+    + 1.2 * Math.max(0, m.rubbish - 0.95)
+    + 0.6 * Math.max(0, m.recycle - 0.95)
+    + 0.35 * Math.max(0, m.toiletDirt)
+    + 0.04 * Math.max(0, m.spills)
+}
+/** the grime a shop at work always has: under it the pests go, over it they come */
+export const GRIME_OK = 0.3
+/** the pressure's rise a game minute for each unit of grime over GRIME_OK; its fall a game minute under it (and faster the cleaner) */
+export const PEST_RISE = 0.012, PEST_FALL = 0.02
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
+/** the pests' pressure (0..1) after `minutes` of the game at a grime */
+export function pestStep(p: number, grime: number, minutes: number) {
+  if (minutes <= 0) return p
+  const d = grime > GRIME_OK ? (grime - GRIME_OK) * PEST_RISE * minutes : -(PEST_FALL + (GRIME_OK - grime) * 0.02) * minutes
+  return clamp(p + d, 0, 1)
+}
+/** how many of each are about at a pressure: a cockroach from a quarter, more as it climbs; a rat once it's well up */
+export function pestsOf(p: number): { roaches: number; rats: number } {
+  return { roaches: p >= 0.75 ? 3 : p >= 0.5 ? 2 : p >= 0.25 ? 1 : 0, rats: p >= 0.9 ? 2 : p >= 0.65 ? 1 : 0 }
+}
+/** how near a running pest has to come to a customer to be seen by them (the bar's units) */
+export const SEEN_WITHIN = 2.2

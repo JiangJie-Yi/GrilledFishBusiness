@@ -4,6 +4,8 @@
 // three recycling bins beside it toward the door. Its parts in the room's toon materials with the ink round them. Item 1168, the owner's
 // 「這也要可以開」: its two lids open as the bins' do, each on its own: a click on its half lifts that one, up and back on its hinge onto its
 // stop just past upright (105°: the plinth and the eave behind it clear to 110°), another lets it down to fall shut; inside, the bags.
+// Item 1182, the owner's 「改成子母垃圾桶，且環境是日本。」: made over as a 子母車's container (lifting pins on its sides for the truck, pressed
+// steel lids with grab handles, its words in Japanese: blender/dumpster.py), and named as one: 子母垃圾桶.
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
@@ -31,8 +33,9 @@ const LID = { stop: 1.83, lifted: 1.3, pushed: 1.45, fall: 10 }
 /** the hand's moves: how long it takes to lift a lid from shut to where it lets it go and how fast it's turning then; the same for pushing
  * it from open to where it falls */
 const LIFT = { t: 0.6, v: 1.8 }, PUSH = { t: 0.4, v: 0.7 }
-/** what its tag says: what goes in, and what a click does now */
-const WHAT = '店裡的一般垃圾，綁好袋子丟這裡；資源回收在旁邊的三個桶'
+/** (item 1182) its name, and what its tag says: what goes in and how it's emptied (two lines), and what a click does now */
+const NAME = '子母垃圾桶'
+const WHAT = '店裡的可燃垃圾，綁好袋子丟這裡｜清運車來時整台吊起倒空，資源回收在旁邊的三個桶'
 
 type LidState = {
   open: boolean; a: number; v: number; moving: boolean; hit: boolean
@@ -94,7 +97,7 @@ export function Dumpster() {
       const i = sideOf(e)
       if (i === shown.current) return
       shown.current = i
-      setTip({ title: '大型垃圾箱', hint: hintOf(i) })
+      setTip({ title: NAME, hint: hintOf(i) })
     }
     return {
       onPointerOver: (e: ThreeEvent<PointerEvent>) => { handOver.onPointerOver(e); shown.current = -1; tell(e) },
@@ -107,7 +110,7 @@ export function Dumpster() {
         if (!lids[i]) return
         flip(i, !st.current[i].open)
         shown.current = i
-        setTip({ title: '大型垃圾箱', hint: hintOf(i) })
+        setTip({ title: NAME, hint: hintOf(i) })
       },
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps

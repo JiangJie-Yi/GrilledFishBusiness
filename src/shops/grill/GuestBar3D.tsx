@@ -93,6 +93,8 @@ import { PEOPLE_SCALE, STAFF_SCALE, BALL_GEO, BALL_NORI_GEO, STATION_POSE, SAKE_
 import { OwnerWalker } from './guestbar/ownerWalker'
 import { STAFF_DOOR_AT, koiHang, FOLK_FIT } from './guestbar/decorTex'
 import { STOCKER_FIG, Stocker } from './guestbar/stocker'
+import { PESTS, Pests } from './guestbar/pests'
+import { SEEN_WITHIN } from '@/game/world/pests'
 import { DOOR_BOUND, DOOR_OPEN, DOOR_PULL, DOOR_PULLERS, RAIN_NOW } from './guestbar/shopFront'
 import { DOOR_PULL_S, doorPullBeat } from '@/game/world/slideDoor'
 import { CompanionAtBar } from './staff/CompanionAtBar'
@@ -273,6 +275,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const asideTick = useRef(0)
   if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __guestGroups?: typeof groups }).__guestGroups = groups
   const clock = useRef(0)
+  /** (item 1181) since the customers last looked about for pests (s); those who've seen one (minded once); whether the chef's said so of each kind */
+  const pestLook = useRef(0)
+  const pestSeen = useRef(new Set<number>())
+  const pestSaid = useRef({ roach: false, rat: false })
   const counters = useMemo(() => given ?? singleCounter(at, length), [given, at, length])
   const seats = useMemo(() => seatsOf(counters), [counters])
   /** the first counter's stools as they stand sat at, for those passing behind them (item 193): the stretch of its aisle they're along (a
@@ -3384,6 +3390,28 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const mid = groups.current.values().next().value as THREE.Object3D | undefined
       const d = mid ? cam.position.distanceTo(mid.getWorldPosition(new THREE.Vector3())) : 8
       crowdAmbience(murmur(sat), THREE.MathUtils.clamp(1.4 - d / 12, 0.2, 1), tick(dt))
+    }
+    // (item 1181: a cockroach or a rat run near a customer sat at the bar: seen, minded ('pest': their visit's rating) and said, once each;
+    // and the chef says so as the first of each kind's seen about the shop, so the shop's cleaned up)
+    pestLook.current += tick(dt)
+    if (pestLook.current > 0.5) {
+      pestLook.current = 0
+      const out = PESTS.out
+      for (const kind of ['roach', 'rat'] as const) {
+        const any = out.some((q) => q.kind === kind)
+        if (any && !pestSaid.current[kind]) { pestSaid.current[kind] = true; onSay?.('chef', LINES[lang].pestWarn(kind === 'rat')) }
+        if (!any && (kind === 'roach' ? PESTS.counts.roaches : PESTS.counts.rats) === 0) pestSaid.current[kind] = false
+      }
+      if (out.length) for (const s of shown) {
+        if (s.phase !== 'sit' || pestSeen.current.has(s.id)) continue
+        const st = seats[s.seat]
+        if (!st) continue
+        const near = out.find((q) => Math.hypot(q.x - st.stool.x, q.z - st.stool.z) < SEEN_WITHIN)
+        if (!near) continue
+        pestSeen.current.add(s.id)
+        gripe(s.id, 'pest')
+        onSay?.('guest', LINES[lang].pestSeen(s.id, near.kind === 'rat'), s.id)
+      }
     }
     let done: number[] = []
     stepFrame(STEP_TURN)
@@ -8429,6 +8457,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       ))}
       <Later stage={3}>
       {given && fridges && stocker && <Stocker counters={counters} fridges={fridges} who={stocker} />}
+      {/* (item 1181: the cockroaches and rats a messy shop draws) */}
+      {given && <Pests counters={counters} />}
       {/* (item 696: his companion down with him while the shop's shut by day, sat at the bar by his fire with her tea) */}
       {given && <CompanionAtBar seats={seats} open={open} top={top} />}
       {/* (what the staff and the owner say as the day ends and begins, over their heads) */}

@@ -1,9 +1,9 @@
-import { useRef } from 'react'
+import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { inkModel } from '@/scene/render/inkHull'
-import { colourVertices, mergeByMaterial } from '@/scene/render/StaticBatch'
+import { colourVertices, homeCopy, mergeByMaterial } from '@/scene/render/StaticBatch'
 import { setTip } from '@/scene/interact/hoverTip'
 import { HOVER } from '@/scene/interact/hoverGlow'
 import { DEPTS, newRegister, pressKey, REG_MODES, REG_TAG_TEXT, regFigure, setMode, settle, turnDrawerKey, type Receipt, type RegKey } from '@/game/money/register'
@@ -73,8 +73,8 @@ function realFinish(src: THREE.MeshStandardMaterial): THREE.Material {
   if (n.startsWith('RegKey')) return new THREE.MeshPhysicalMaterial({ color: src.color.clone(), map: src.map, roughness: 0.32, clearcoat: 0.5, clearcoatRoughness: 0.25 })
   return new THREE.MeshPhysicalMaterial({ color: src.color.clone(), map: src.map, roughness: Math.max(0.45, src.roughness), metalness: 0, sheen: 0.2 })
 }
-let regModel: { body: THREE.Object3D; drawer: THREE.Object3D; keys: THREE.Object3D; keysAll: THREE.Object3D; modeKey: THREE.Object3D; drawerKey: THREE.Object3D
-  solid: THREE.Mesh[]; inner: THREE.Object3D[] } | null = null
+let regModel: { body: THREE.Object3D; drawer: THREE.Object3D; keys: THREE.Object3D; keyList: THREE.Object3D[]; keyHome: ReturnType<typeof homeCopy>
+  modeKey: THREE.Object3D; drawerKey: THREE.Object3D; solid: THREE.Mesh[]; inner: THREE.Object3D[] } | null = null
 /** what's inside the drawer, behind its front: the tray, the insert, the coin rolls, the notes' rollers and weights */
 const DRAWER_INNER = /^Reg(Tray|Roll|Coin|Bill|Insert)/
 export function useRegisterModel() {
@@ -145,12 +145,13 @@ export function useRegisterModel() {
     const m = o as THREE.Mesh
     if (m.isMesh && (m.material as THREE.Material).side !== THREE.BackSide) solid.push(m)
   })
-  // (the seventy keys drawn as a few meshes while none of them moves or is pointed at: a copy of them all at rest, folded together by material,
-  // shown in their place; the keys themselves (each its own, with its ink line, some 140 draws) shown only while one's going down or lit
-  // under the pointer, and pointed at all the while (the pointer finds the unseen too))
-  const keysAll = get('RegKeys').clone(true)
-  mergeByMaterial(keysAll)
-  keysAll.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).raycast = () => {} })
+  // (the seventy keys drawn as a few meshes: a copy of them all at rest, folded together by material, in their place; a key taken out of it
+  // and shown as itself only while it's going down or lit under the pointer, and pointed at all the while (the pointer finds the unseen
+  // too). Item 1184: it was all of them shown as themselves (each with its ink line, some 140 draws) while any one moved, and through a
+  // customer's paying the cashier's keys go down every few tenths of a second: the register 102 draws a frame in a rush, most of them keys)
+  const keys = get('RegKeys')
+  const keyList = [...keys.children]
+  const keyHome = homeCopy(keys, keyList)
   // (the drawer's inside, some forty parts with their ink: drawn only while it's out, shut in the till's dark it's nothing to see; put in a
   // group of their own and folded together by material, as the drawer's front and lock are, and each key's parts: each moves as one (the
   // shut drawer and the two keys were some twenty draws, the inside forty more))
@@ -169,7 +170,7 @@ export function useRegisterModel() {
   mergeByMaterial(get('RegDrawerKey'))
   mergeByMaterial(get('RegModeKey'))
   const inner: THREE.Object3D[] = [inside]
-  regModel = { body: get('RegBody'), drawer, keys: get('RegKeys'), keysAll, modeKey: get('RegModeKey'), drawerKey: get('RegDrawerKey'), solid, inner }
+  regModel = { body: get('RegBody'), drawer, keys, keyList, keyHome, modeKey: get('RegModeKey'), drawerKey: get('RegDrawerKey'), solid, inner }
   return regModel
 }
 /** the model once it's loaded (for handlers, outside of rendering), or null before */
@@ -436,9 +437,19 @@ type Ev = { stopPropagation: () => void; object: THREE.Object3D; nativeEvent: Ev
  * receipt is the one printed.
  */
 export function RegisterKeys({ lang }: { lang: Lang }) {
-  const { keys, keysAll, modeKey, drawerKey } = useRegisterModel()
+  const { keys, keyList, keyHome, modeKey, drawerKey } = useRegisterModel()
   const rest = useRef(new Map<THREE.Object3D, number>())
   const hovered = useRef<THREE.Object3D | null>(null)
+  /** (item 1184) this frame's time, for keyAtRest */
+  const nowRef = useRef(0)
+  /** (item 1184) whether a key's at rest, drawn by the folded copy: not under the pointer, not pressed in the last 0.3 s (its travel down,
+   * held, and back up). Made once: called for every key every frame */
+  const keyAtRest = useMemo(() => (k: number) => {
+    const key = keyList[k]
+    if (key === hovered.current) return false
+    const at = REGISTER.pressed.get(key.name.slice(4))
+    return at === undefined || nowRef.current - at >= 300
+  }, [keyList])
   const lastK = useRef(-1)
   const rung = useRef(0)
   const knob = useRef(THREE.MathUtils.degToRad(-MODE_ANGLE.REG))
@@ -478,14 +489,11 @@ export function RegisterKeys({ lang }: { lang: Lang }) {
       }
     }
     lastK.current = k
-    // (the keys themselves shown while one's moving or under the pointer; at rest, their folded copy)
-    let busy = !!hovered.current
-    if (!busy) for (const at of REGISTER.pressed.values()) if (now - at < 300) { busy = true; break }
-    keys.visible = busy
-    keys.userData.drawnElsewhere = !busy
-    keysAll.visible = !busy
+    // (each key shown as itself while it's moving or under the pointer; at rest, drawn by the folded copy (item 1184))
+    nowRef.current = now
+    keyHome.homeEach(keyAtRest)
     // the keys: down fast, held a moment, back up
-    keys.children.forEach((key) => {
+    keyList.forEach((key) => {
       if (!rest.current.has(key)) rest.current.set(key, key.position.y)
       const t = (now - (REGISTER.pressed.get(key.name.slice(4)) ?? -1e9)) / 1000
       const d = t < 0.05 ? t / 0.05 : t < 0.13 ? 1 : Math.max(0, 1 - (t - 0.13) / 0.08)
@@ -533,7 +541,6 @@ export function RegisterKeys({ lang }: { lang: Lang }) {
           press(key.name.slice(4) as RegKey)
         }}>
         <primitive object={keys} />
-        <primitive object={keysAll} />
       </group>
       <group
         onPointerEnter={(e: Ev) => { if (behindBody(e) || HOVER.carry) return; liftOn(modeKey, true); point(e, true); showHelp('MODE') }}

@@ -65,8 +65,8 @@ feature('垃圾桶與資源回收桶（第 208 項）', () => {
 // (item 1178, the owner's, 2026-12-05: 「也要有服務員打掃完，收完桌面候，有垃圾的部份丟到場內垃圾桶。然後到快要滿或者滿了再由倉儲丟到外面。
 // (記得分類)」; item 318's 「我發現營業時，有人跑去開員工專用門」 still holds: never by the staff door)
 feature('倉儲把垃圾拿到外面，分類丟（第 1178 項）', () => {
-  scenario('一般垃圾袋丟門口的大型垃圾箱，資源回收拿去回收桶', ({ then, and }) => {
-    then('一般垃圾 → 大型垃圾箱', () => { expect(bagGoes('rubbish')).toBe('dumpster') })
+  scenario('一般垃圾袋丟門口的子母垃圾桶，資源回收拿去回收桶', ({ then, and }) => {
+    then('一般垃圾 → 子母垃圾桶', () => { expect(bagGoes('rubbish')).toBe('dumpster') })
     and('資源回收 → 門口的三個回收桶', () => { expect(bagGoes('recycle')).toBe('recycling') })
     and('哪一袋都不會從員工專用門拿出去，也不再收在水槽下', () => {
       for (const k of ['rubbish', 'recycle'] as const) expect(['dumpster', 'recycling']).toContain(bagGoes(k))

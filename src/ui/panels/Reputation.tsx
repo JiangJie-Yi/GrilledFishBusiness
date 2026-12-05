@@ -98,6 +98,12 @@ const REMARK: Record<Remark, [string, string, string][]> = {
     ['冰箱好像沒在冷，啤酒是溫的', '冷蔵庫が冷えていない、ビールがぬるい', "The fridge can't be working: warm beer"],
     ['想喝冰的，結果拿到溫的', '冷たいのを期待したのにぬるい', 'Wanted something cold, got it lukewarm'],
   ],
+  // (item 1181: a cockroach or a rat seen running in the shop, it left too messy)
+  pest: [
+    ['看到蟑螂在地上跑，好噁心', 'ゴキブリが床を走ってた、気持ち悪い', 'A cockroach ran across the floor. Gross'],
+    ['竟然有老鼠…不敢再來了', 'ネズミがいた…もう来られない', 'There was a rat… never again'],
+    ['店裡衛生太差了', 'お店の衛生がひどい', 'The place is filthy'],
+  ],
 }
 /** which of a remark's ways a visit says it: by who they were and how long they waited and how it tasted, so the same kind of visit isn't
  * always the same words */

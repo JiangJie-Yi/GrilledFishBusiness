@@ -778,8 +778,8 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
       <Movable id="recyclecart" label="分類回收桶" ground={GRAVEL_Y} baseScale={RECYCLE_CART.scale}>
         <group position={cartAt}><RecycleCart /></group>
       </Movable>
-      {/* (item 1162: the dumpster at the corner, in the bins' old place) */}
-      <Movable id="dumpster" label="大型垃圾箱" ground={GRAVEL_Y} baseScale={DUMPSTER.scale}>
+      {/* (item 1162: the dumpster at the corner, in the bins' old place; a 子母車's container since item 1182) */}
+      <Movable id="dumpster" label="子母垃圾桶" ground={GRAVEL_Y} baseScale={DUMPSTER.scale}>
         <group position={dumpAt}><Dumpster /></group>
       </Movable>
       {/* the genkan: its stones laid crazy-paving in pebble-wash, the shoe-off stone at the step, the threshold, the polished keyaki step
