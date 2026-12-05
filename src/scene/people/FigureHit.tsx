@@ -1,4 +1,4 @@
-import { memo, useMemo, useRef } from 'react'
+import { memo, useEffect, useMemo, useRef } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import { FIGURE_CURSOR, whoOver } from '@/scene/interact/hoverTip'
@@ -18,6 +18,9 @@ const ALL = new THREE.Box3()
  */
 /** someone being carried just now (GuestBar3D's drag): their glow and the closed hand kept on while the pointer slips off them */
 export const GRABBING = { on: false }
+/** (item 1192) every person's box while they're in the scene (its `userData.on` whether they're shown): where the people are, for what has
+ * to keep out of their way (the stray cats on the street before the shop) */
+export const FIGURE_BOXES = new Set<THREE.Mesh>()
 /** whether it's a person's box (what the pointer meets first, a person: what's behind them is theirs not to answer, DormRoom, item 540) */
 export const isFigureHit = (o: THREE.Object3D | null | undefined) => !!o?.userData.figureHit
 const NO_CAST = () => {}
@@ -101,6 +104,12 @@ function FigureHitImpl({ title, hint, onPointerDown, grabbable, cursor }: { titl
     me.scale.x *= 0.8
     me.scale.z *= 0.8
   })
+  useEffect(() => {
+    const me = box.current
+    if (!me) return
+    FIGURE_BOXES.add(me)
+    return () => { FIGURE_BOXES.delete(me) }
+  }, [])
   const press = useMemo(() => onPointerDown && ((e: ThreeEvent<PointerEvent>) => { if (!reachesPast(e)) onPointerDown(e) }), [onPointerDown])
   return <mesh ref={box} geometry={BOX} visible={false} userData={{ figureHit: true }} {...over} onPointerDown={press} />
 }

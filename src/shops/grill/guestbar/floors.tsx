@@ -13,11 +13,13 @@ import { drainSpot, outlineOf, plinthPlan, runAt, type PlinthPlan, type Rect, ty
 import { normalFromHeight } from '@/scene/render/normalFromHeight'
 import type { WallFace } from '@/game/world/stoneWall'
 import { seigaiha } from '@/scene/props/edoPatterns'
-import { EARTH_Y, GRAVEL_Y, GROUND_WET, ShopGround } from './ground'
+import { EARTH_Y, GRAVEL_Y, GROUND_WET, STREET_PLAN, ShopGround } from './ground'
 import { GUTTER, GUTTER_CLEAR, ShopGutter } from './drain'
 import { RECYCLE_CART, RecycleCart } from './recycleCart'
 import { DUMPSTER, Dumpster } from './dumpster'
 import { BinLamp } from './binLamp'
+import { StrayCat, type CatStone } from './strayCat'
+import type { CatStreet } from '@/game/world/strayCats'
 import { plinthWall, type WallAtlas, type WallPiece } from './castleWall'
 
 /**
@@ -735,6 +737,22 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
     const lampAt: [number, number, number] = [next - 0.04, GRAVEL_Y, a1 + PLINTH_OUT + 0.05]
     return { cartAt, dumpAt, lampAt }
   }, [footprint, a1])
+  // (item 1192: the street as a stray cat walks it, from the ground's own lines (guestbar/ground's ShopGround): along the middle of the strip
+  // of earth past the bed's curb, round the earth's rounded corners onto its strips along the building's sides (clear of its plinth, its
+  // edge and the door's bamboo's pot), a metre back along them; the doorway it crosses; the dumpster's stretch, and where it stands to
+  // sniff at its front (its nose there, its feet past the curb); the last stepping stone, on the earth before the door)
+  const { catStreet, catStone } = useMemo(() => {
+    const P = STREET_PLAN, d = DUMPSTER
+    const bx = footprint.flatMap((r) => [r[0], r[2]])
+    const curbZ = a1 + P.apronOut + P.curbW, edgeZ = Math.max(Math.max(...footprint.map((r) => r[3])) + P.earthReach, curbZ + P.earthReach)
+    const potX1 = -l0 + P.pot.x[1]
+    const x0 = Math.min(...bx) - P.earthReach, x1 = Math.max(Math.max(...bx) + P.earthReach, potX1 + P.potClear)
+    const dumpX0 = dumpAt[0] + d.x[0] * d.scale, dumpX1 = dumpAt[0] + d.x[1] * d.scale, dumpFront = dumpAt[2] + d.z[1] * d.scale
+    const street: CatStreet = { laneZ: (curbZ + edgeZ) / 2, curbZ, sideX: [x0 + 0.13, Math.max(x1 - 0.13, potX1 + 0.07)], backZ: a1 - 1.0, round: 0.2,
+      door: [-gl, -l0], bins: [dumpX0, dumpX1], sniffZ: Math.max(curbZ + 0.1, dumpFront + 0.19) }
+    const stone: CatStone = { x: (-gl - l0) / 2 + 0.04, z: curbZ + 0.03 + P.step.rz, rx: P.step.rx, rz: P.step.rz, turn: -0.1, top: P.step.top }
+    return { catStreet: street, catStone: stone }
+  }, [footprint, a1, gl, l0, dumpAt])
   // (the kitchen's cut out of the boards: it lies lower, KitchenPit)
   const piece = (al: [number, number], ly: [number, number], k: string) => minus(al, ly, kitchen).map(([a, l], i) => (
     <FloorPiece key={`${k}${i}`} w={l[1] - l[0]} l={a[1] - a[0]} position={[-(l[0] + l[1]) / 2, 0.004, (a[0] + a[1]) / 2]} />
@@ -785,6 +803,8 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
       <Movable id="dumpster" label="子母垃圾桶" ground={GRAVEL_Y} baseScale={DUMPSTER.scale}>
         <group position={dumpAt}><Dumpster /></group>
       </Movable>
+      {/* (item 1192: now and then a stray cat by on the street before the shop) */}
+      <StrayCat street={catStreet} ground={EARTH_Y} stone={catStone} />
       {/* (item 1190: the yard lamp over the bins, lit from dusk to dawn, its light only outside: in metres, the bins' size) */}
       <Movable id="binlamp" label="垃圾區外燈" ground={GRAVEL_Y}>
         <group position={lampAt} scale={RECYCLE_CART.scale}><BinLamp /></group>

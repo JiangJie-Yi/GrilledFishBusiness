@@ -71,6 +71,10 @@ const EARTH_ROUND = 0.4
 const GRAVEL_TILE = 0.5
 /** the stepping stones: their half sizes across and along the way out, the gaps between them */
 const STEP_RX = 0.16, STEP_RZ = 0.12, STEP_PITCH = 0.29
+/** (item 1192) the bed's reach and its curb's width, the earth's reach past it and round its corners, the last stepping stone's half sizes and
+ * top, the door's bamboo's pot and the earth kept past it: the street's lines for the cats that come by on it (guestbar/strayCat) */
+export const STREET_PLAN = { apronOut: APRON_OUT, curbW: CURB_W, earthReach: EARTH_REACH, earthRound: EARTH_ROUND,
+  step: { rx: STEP_RX, rz: STEP_RZ, top: STEP_TOP }, pot: DOOR_POT, potClear: POT_CLEAR }
 
 /**
  * A puddle (item 752): one shape, a little uneven round its edge (16 points round, closed by a ladder of quads across it, rule 2: no fan),
