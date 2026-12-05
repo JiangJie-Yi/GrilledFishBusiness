@@ -285,8 +285,9 @@ export const SHOES_BACK = 0.13
  * which one stepping onto it comes up to its top (the bar's units) */
 export const STOOL_HALF = [0.33, 0.2] as const
 export const STOOL_STEP = 0.045
-/** how fast one goes up onto it or down off it (the bar's units a second: its 0.2 in about a third of a second; 0.16 it was, item 1180) */
-export const STOOL_CLIMB = 0.6
+/** how fast one goes up onto it or down off it (the bar's units a second: its 0.2 in a fifth of a second. Item 1180: it's 0.2 high now, 0.16
+ * it was, and at 0.6 a second one stepping on was over its top a moment with their feet 8.5 cm under it (tests/e2e/_stoolstand1180.mjs)) */
+export const STOOL_CLIMB = 1.0
 // (the same shape as the big plate by the fire, smaller: a foot, a shallow well, a lifted rim)
 export const PLATE_R = 0.13
 export const PLATE_GEO = wareGeometry(([[0, 0], [0.32, 0], [0.4, 0.012], [0.47, 0.03], [0.5, 0.038], [0.49, 0.042], [0.44, 0.026],
