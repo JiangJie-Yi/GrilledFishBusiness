@@ -1352,6 +1352,9 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
  * a clearing broken off leaves no place bare: the barTableware's ShikiPapers lays it new after a while)
  */
 export const SHIKI = keep(import.meta.hot, 'SHIKI', { used: new Set<number>(), swap: new Map<number, { off: number; lay: number; at: number }>() })
+/** (item 1186) each place's paper's middle in the world, by place (barTableware's ShikiPapers keeps it): where it's crumpled into a ball as
+ * it's taken up (GuestBar3D's paper balls; `off` above is the crumpling's own progress now) */
+export const SHIKI_MID = keep(import.meta.hot, 'SHIKI_MID', { at: [] as THREE.Vector3[] })
 /** the bins by the sink (item 208, game/bins): how many used sticks are in the rubbish one (cleared off the customers' plates with them;
  * the owner's: thrown away there), how full each is and the PET bottles, cans and glass bottles in the recycling one; each lid asked open
  * (a click) or lifted till then (something thrown in, the stock keeper at it); and the bin whose bag is out just now (being carried out to

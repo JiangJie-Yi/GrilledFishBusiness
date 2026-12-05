@@ -1,0 +1,59 @@
+import * as THREE from 'three'
+
+/**
+ * (item 1186, the owner's 「然後客人離開在收桌上的墊紙時，是縮小再不見，這樣不太對，應該是有揉捏的感覺，把它捏成紙團或直接收走，最後記得進垃圾桶。」)
+ * A place's used paper (敷紙, item 1157) as it's cleared: crumpled up in the server's hands as its plate's lifted (barTableware's ShikiPapers
+ * gathers the sheet in toward its middle as SHIKI.swap's `off` runs, and the ball grows there, squeezed three times as it forms), set on the
+ * plates on the tray, carried to the sink with them and tossed into the rubbish bin there, its lid up for it. GuestBar3D places the balls
+ * (one instanced draw, one a place); what the paper adds to the bin is binThrow's (service), as it was before. Times in the clearing's own
+ * seconds (clearTake's `t`: the plate reached for in CLEAR_REACH 0.35, lifted onto the tray in CLEAR_LIFT 0.4, set in CLEAR_SET 0.15,
+ * the wipe from 0.9); at the sink in the tip's (`drop`: its plates into the basin in 0.45).
+ */
+/** the ball's size (the bar's frame: a 0.6 by 0.34 sheet of washi, crumpled; at 0.042 it stood over the plates like a second dish) */
+export const BALL_R = 0.034
+/** when the sheet's crumpling starts (the plate a little up off it) and how long it takes (done as the plate's on the tray) */
+export const CRUMPLE_AT = 0.45, CRUMPLE_S = 0.35
+/** when the made ball's set on the plates on the tray, and how long that takes (off the bar before the wipe's first stroke comes by) */
+export const BALL_UP_AT = 0.8, BALL_UP_S = 0.16
+/** at the sink: how long its toss takes, off the plates into the rubbish bin's mouth and down into it (the plates go into the basin meanwhile) */
+export const TOSS_S = 0.42
+/** how far up the plates' top is over where the stack's bottom one sits (a round plate's depth), and the ball's rest on it */
+const PLATE_TOP = 0.0198
+
+/** a crumpled ball of paper: an icosphere of 80 faces, each corner pushed in or out a little by where it is (the same for a corner every face
+ * shares, so it holds together), a touch flattened; its faces lit each flat (crumpled creases); the sphere's own UVs, the sheet's print in
+ * patches over it */
+export const PAPER_BALL_GEO = (() => {
+  const g = new THREE.IcosahedronGeometry(1, 1)
+  const p = g.attributes.position as THREE.BufferAttribute
+  const hash = (x: number, y: number, z: number) => { const s = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453; return s - Math.floor(s) }
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
+    const k = 0.8 + 0.32 * hash(Math.round(x * 1000), Math.round(y * 1000), Math.round(z * 1000))
+    p.setXYZ(i, x * k * BALL_R, y * k * 0.86 * BALL_R, z * k * BALL_R)
+  }
+  g.computeVertexNormals()
+  g.computeBoundingSphere()
+  return g
+})()
+
+/** the ball's scale as it's crumpled (c: the crumpling's progress, 0..1): none till the sheet's been gathered a third of the way in, then
+ * grown, and squeezed in the hands three times as it forms (squashed and drawn up by turns, less each time as it firms) */
+export function ballSqueeze(c: number, out: THREE.Vector3) {
+  const f = Math.min(1, Math.max(0, (c - 0.3) / 0.7)), g = f * f * (3 - 2 * f)
+  const q = Math.sin(c * Math.PI * 6) * 0.24 * (1 - 0.65 * f)
+  return out.set(g * (1 + q), g * (1 - q), g * (1 + q * 0.6))
+}
+
+/** where a ball rests on the tray's plates (the bar's frame): over the stack's top plate, `j` of `n` balls side by side across the tray (its
+ * right, as the server faces `yaw`) */
+export function ballOnTray(tray: THREE.Vector3, plates: number, yaw: number, j: number, n: number, out: THREE.Vector3) {
+  const across = (j - (n - 1) / 2) * BALL_R * 1.7
+  return out.set(tray.x + Math.cos(yaw) * across, tray.y + 0.006 + Math.max(0, plates - 1) * 0.026 + PLATE_TOP + BALL_R * 0.78,
+    tray.z - Math.sin(yaw) * across)
+}
+
+/** where a ball not out is put (nothing drawn) */
+export const BALL_NONE = new THREE.Matrix4().makeScale(0, 0, 0)
+/** each place's ball's own turn (as it lies), made once */
+export const BALL_TURN = Array.from({ length: 16 }, (_, i) => new THREE.Quaternion().setFromEuler(new THREE.Euler(i * 1.3, i * 2.1 + 0.4, i * 0.7)))

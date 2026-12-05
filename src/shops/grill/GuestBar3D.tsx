@@ -40,6 +40,8 @@ import { ServeCounter } from '@/shops/grill/kitchen/ServeCounter'
 import { PathVias, PathZones } from '@/shops/grill/editor/PathZone'
 import { StaffFigure, TRAY_AT as HELD_AT, wipeStroke, SHAPE_HAND, SWEEP_TIP } from '@/scene/people/StaffFigure'
 import { BAR_DEPTH } from './roasting/common'
+import { SHIKI_MAT } from './roasting/barTableware'
+import { PAPER_BALL_GEO, BALL_NONE, BALL_R, BALL_TURN, BALL_UP_AT, BALL_UP_S, CRUMPLE_AT, CRUMPLE_S, TOSS_S, ballOnTray, ballSqueeze } from './guestbar/paperBall'
 import { CRATE, CRATE_FULL } from '@/shops/grill/decor/Decor'
 import { COAL_PER_ADD } from '@/game/kitchen/coalPile'
 import { moodOf, walkSpeedOf } from '@/scene/people/people'
@@ -81,7 +83,7 @@ import { LINES } from '@/data/lines'
 import { looksOf, openRoom, penaltyOf, visitRoom } from '@/game/guests/restroom'
 import { HELP_AFTER, HELP_FILL, bowlRunGoes, bowlsBeforeFood, bowlsByServers, helperJobs, platerFree, sakeOverdue } from '@/game/kitchen/kitchenCrew'
 import { WARE, SEAT_LEFT, CHOPS_USED, CHOPS_OFF, CHOPS_LOOSE, SEATS_UNCLEARED, FLOOR_CHECK, type PathCross, BOSS_BED } from './bar'
-import { bossAway, OWNER_GRILL, CARRIED_NODES, BOSS_BENCH, DRAIN_KINDS, PLATE_FACES, SEATS_SAT, DRAWER_KICK, seatTurn, GRATING, ONIGIRI_TRAY, HAND_WASH, FIGURES, CARRIED, SOY_DISH_AT, FETCHER, FIRE_TEND, SKEWERS, SEAT_MOVE, SEAT_PULL, STOOL_TUCK, SHOE_CELLS, aisleCornerOf, aisleOf, SHOP_PURSE, STOCKER_WC, SUPPLIES, CHOPS_UP, FED, ON_ITS_WAY, IN_HAND, BENCH, BENCH_SEATS, BENCH_EACH, BENCH_PLACE, BENCH2_ALONG, TAKEOUT_STAND, STAND_AT, cashierIn, gripe, setTissues, tissuesAt, meterWater, OWNER_OUT, OWNER_SPOT, OWNER_YAW, FIRE_SHIFT, KITCHEN_ROUTE, PATH_MAP, type PathRoute, SERVE_COUNTER, PLACE, SICK, SHRINE_FLOWERS, PLATING, READY_SLOTS, PLATE_STACK_ALONG, PLATE_STACK_ACROSS, readyAlong, PLATES_OUT, PLATER_OUT, DRYER, DRAIN, PLATE_COUNT, SINK_BIN, SEAT_STICKS, SEAT_BONES, RICE, SOUP, SOUP_SEATS, SAKE, SAKE_SEATS, SAKE_AT, SAKE_MIN, HELPER_OUT, LOW_RACK, takeDrink, KITCHEN_DROP, kitchenOf, FLOOR_FAR, FLOOR_NEAR, PLATES_SET, SINK, PILE, KITCHEN_FOLK, GENKAN, inGenkan, sauceSide, SEATS_TAKEN, SERVICE, BAR_GATES, TILL, TILL_CASH, anyInStock, batchOf, payIn, TILL_STATE, PLATE_RACK, GUEST_BILLS, DRINKS, yen, payOf, TAKEOUT, takeoutOf, tipOver, TOILETS, WC_GRUMBLE, DRINK_BACK, FRIDGE, FRIDGE_AT, FRIDGE_STATE, isCan, drinkFor, farOf, fridgesOf, storeOf, fridgeUnitOf, gateOf, toiletsOf, type DrinkId, platingOf, alongPath, doorOf, wayInOf, doorAt, doorOutOf, DOOR_LANE, pathLength, pathTo, seatsOf, singleCounter, type Counter, SPILLS, IRONS, type Spill, genkanY, soapPlate, scrubDose, SAY_SEATED, BOWLS, RICE_SEATS, sakeLeft, ownerAway, ownerFree, ownerBack, DRINK_COMING, KITCHEN, DRINK_FRIDGE_TEMP, BAG_HANDS, PAY_HANDS, SHIKI } from './bar'
+import { bossAway, OWNER_GRILL, CARRIED_NODES, BOSS_BENCH, DRAIN_KINDS, PLATE_FACES, SEATS_SAT, DRAWER_KICK, seatTurn, GRATING, ONIGIRI_TRAY, HAND_WASH, FIGURES, CARRIED, SOY_DISH_AT, FETCHER, FIRE_TEND, SKEWERS, SEAT_MOVE, SEAT_PULL, STOOL_TUCK, SHOE_CELLS, aisleCornerOf, aisleOf, SHOP_PURSE, STOCKER_WC, SUPPLIES, CHOPS_UP, FED, ON_ITS_WAY, IN_HAND, BENCH, BENCH_SEATS, BENCH_EACH, BENCH_PLACE, BENCH2_ALONG, TAKEOUT_STAND, STAND_AT, cashierIn, gripe, setTissues, tissuesAt, meterWater, OWNER_OUT, OWNER_SPOT, OWNER_YAW, FIRE_SHIFT, KITCHEN_ROUTE, PATH_MAP, type PathRoute, SERVE_COUNTER, PLACE, SICK, SHRINE_FLOWERS, PLATING, READY_SLOTS, PLATE_STACK_ALONG, PLATE_STACK_ACROSS, readyAlong, PLATES_OUT, PLATER_OUT, DRYER, DRAIN, PLATE_COUNT, SINK_BIN, SEAT_STICKS, SEAT_BONES, RICE, SOUP, SOUP_SEATS, SAKE, SAKE_SEATS, SAKE_AT, SAKE_MIN, HELPER_OUT, LOW_RACK, takeDrink, KITCHEN_DROP, kitchenOf, FLOOR_FAR, FLOOR_NEAR, PLATES_SET, SINK, PILE, KITCHEN_FOLK, GENKAN, inGenkan, sauceSide, SEATS_TAKEN, SERVICE, BAR_GATES, TILL, TILL_CASH, anyInStock, batchOf, payIn, TILL_STATE, PLATE_RACK, GUEST_BILLS, DRINKS, yen, payOf, TAKEOUT, takeoutOf, tipOver, TOILETS, WC_GRUMBLE, DRINK_BACK, FRIDGE, FRIDGE_AT, FRIDGE_STATE, isCan, drinkFor, farOf, fridgesOf, storeOf, fridgeUnitOf, gateOf, toiletsOf, type DrinkId, platingOf, alongPath, doorOf, wayInOf, doorAt, doorOutOf, DOOR_LANE, pathLength, pathTo, seatsOf, singleCounter, type Counter, SPILLS, IRONS, type Spill, genkanY, soapPlate, scrubDose, SAY_SEATED, BOWLS, RICE_SEATS, sakeLeft, ownerAway, ownerFree, ownerBack, DRINK_COMING, KITCHEN, DRINK_FRIDGE_TEMP, BAG_HANDS, PAY_HANDS, SHIKI, SHIKI_MID } from './bar'
 import { servedWarm } from '@/game/stock/fridgeTemp'
 import { arrivals, buyCase, caseCost } from '@/game/stock/drinkStock'
 import { GAME_SPEED, tick } from '@/scene/kit/speed'
@@ -1459,6 +1461,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const platerSkewers = useRef<THREE.Group>(null)
   /** the same in a server's hands (one at a time washes them) */
   const serverSkewers = useRef<THREE.Group>(null)
+  // (item 1186: the places' used papers crumpled into balls (guestbar/paperBall), one instanced draw, one a place; and the rubbish bin's top,
+  // where they're tossed in at the sink)
+  const balls = useRef<THREE.InstancedMesh | null>(null)
+  const binTop = useRef<THREE.Object3D | null>(null)
+  const ballAt = useMemo(() => ({ m: new THREE.Matrix4(), p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3(), mid: new THREE.Vector3(),
+    top: new THREE.Vector3(), mouth: new THREE.Vector3(), spin: new THREE.Quaternion(), shown: new Array<boolean>(BALL_TURN.length).fill(false),
+    was: new Array<boolean>(BALL_TURN.length).fill(false) }), [])
   /** the fire kept by the plater (bar.ts's FIRE_TEND): a handful of charcoal from the crate, a dipper of water from the bucket (and the
    * dipper stirring the miso soup) */
   const platerCoal = useRef<THREE.Group>(null)
@@ -5969,6 +5978,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       } else sw.seen = false
       headOthersN.current = h
     }
+    ballAt.shown.fill(false)
     waiters.current.forEach((w, wi) => {
       const home = homeOf(wi)
       // (coming in as the shop opens: in at the front door, along the aisle and through their gate to their place, each at their own
@@ -6858,6 +6868,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         } else {
           face(inBar('SinkBasinFloor', endOf(1)))
           w.phase = 'drop'
+          // (item 1186: the rubbish bin's lid up for the crumpled papers tossed into it as the plates are tipped in (binThrow keeps it up after))
+          if ((w.carry ?? []).some((k) => runs.current.find((x) => x.key === k)?.balled)) SINK_BIN.lids.rubbish.until = Math.max(SINK_BIN.lids.rubbish.until, performance.now() + 900)
         }
       })
       // (the clean pair laid as the wipe's last stroke ends (item 600): begun LAY_S before it, so clearing a place takes no longer than it did)
@@ -7088,6 +7100,62 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           } else o.position.copy(on)
           i++
         }
+        // (item 1186: each place's used paper crumpled into a ball as its plate was taken up (guestbar/paperBall): made at the paper's middle,
+        // squeezed in the hands, set on the plates on the tray, carried to the sink; there tossed into the rubbish bin, its lid up for it)
+        const B = ballAt, I = balls.current
+        // (how many on this tray, then each: counted, not gathered into a list every frame)
+        let nBalls = 0
+        if (I) for (const k of w.carry) { const r = runs.current.find((x) => x.key === k); if (r && r.phase === 'taken' && r.paper) nBalls++ }
+        let j = -1
+        if (I) for (const k of w.carry) {
+          const r = runs.current.find((x) => x.key === k)
+          if (!r || r.phase !== 'taken' || !r.paper) continue
+          j++
+          const seat = r.seat
+          if (seat < 0 || seat >= B.shown.length) continue
+          ballOnTray(tray, i, w.look ?? w.yaw, j, nBalls, B.top)
+          B.q.copy(BALL_TURN[seat])
+          B.s.set(1, 1, 1)
+          if (w.phase === 'clearTake' && w.seat === seat) {
+            const c = Math.min(1, Math.max(0, (w.t - CRUMPLE_AT) / CRUMPLE_S))
+            if (c > 0.3) r.balled = true
+            if (!r.balled) continue
+            const mid = SHIKI_MID.at[seat]
+            if (mid && frame.current) frame.current.worldToLocal(B.mid.copy(mid))
+            else B.mid.copy(r.from)
+            ballSqueeze(c, B.s)
+            const e = c * c * (3 - 2 * c)
+            B.p.copy(B.mid).setY(B.mid.y + 0.03 * e + BALL_R * 0.86 * B.s.y)
+            // (turned over in the hands as it's made)
+            B.q.multiply(B.spin.setFromAxisAngle(UP_Y, 2.4 * c))
+            const u = Math.min(1, Math.max(0, (w.t - BALL_UP_AT) / BALL_UP_S))
+            if (u > 0) { const sm = u * u * (3 - 2 * u); B.p.lerp(B.top, sm); B.p.y += Math.sin(Math.PI * sm) * 0.04 }
+          } else if (w.phase === 'drop') {
+            const u = w.t / TOSS_S
+            if (!r.balled || u >= 1) continue
+            if (!binTop.current?.parent) binTop.current = scene.getObjectByName('SinkBinTop') ?? null
+            if (!binTop.current || !frame.current) continue
+            frame.current.worldToLocal(binTop.current.getWorldPosition(B.mouth))
+            if (u < 0.78) {
+              // (off the plates in a little arc to over the bin's mouth)
+              const v = u / 0.78, sm = v * v * (3 - 2 * v)
+              B.p.lerpVectors(B.top, B.mouth, sm)
+              B.p.y += 0.03 * sm + Math.sin(Math.PI * v) * 0.1
+            } else {
+              // (and down in through it, gone)
+              const v = (u - 0.78) / 0.22
+              B.p.copy(B.mouth)
+              B.p.y += 0.03 - 0.12 * v
+              B.s.setScalar(1 - 0.45 * v)
+            }
+            B.q.multiply(B.spin.setFromAxisAngle(X_AXIS, 7 * u))
+          } else {
+            if (!r.balled) continue
+            B.p.copy(B.top)
+          }
+          I.setMatrixAt(seat, B.m.compose(B.p, B.q, B.s))
+          B.shown[seat] = true
+        }
       }
       const so = stackObjs.current[wi]
       if (so) {
@@ -7161,7 +7229,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (item 1157: a place's used paper taken up with its plate (as it's lifted off), a new one laid over the wipe's last stroke, down in
       // the 0.35 s before the clean chopsticks are (laid with them, it came down through them): barTableware's ShikiPapers draws it)
       if (w.phase === 'clearTake' && w.seat >= 0 && SHIKI.used.has(w.seat)) {
-        SHIKI.swap.set(w.seat, { off: Math.min(1, Math.max(0, w.t / CLEAR_WIPE_AT)),
+        // (item 1186: `off` the crumpling's own progress, as the plate's lifted off it (guestbar/paperBall's CRUMPLE_AT, CRUMPLE_S))
+        SHIKI.swap.set(w.seat, { off: Math.min(1, Math.max(0, (w.t - CRUMPLE_AT) / CRUMPLE_S)),
           lay: Math.min(1, Math.max(0, (w.t - (CLEAR_WIPE_AT + WIPE_S - LAY_S - 0.35)) / 0.35)), at: performance.now() })
       }
       const wiping = (w.phase === 'clearTake' || w.phase === 'prepWipe') && wipeT > 0 && wipeT < WIPE_S && w.seat >= 0
@@ -7386,6 +7455,17 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (a > kitchen.along[0] && a < kitchen.along[1] && l > kitchen.lay[0] && l < kitchen.lay[1]) o.position.y += -KITCHEN_DROP / scale
       }
     })
+    // (item 1186: the balls not placed this frame put away)
+    {
+      const B = ballAt, I = balls.current
+      if (I) {
+        let changed = false
+        for (let s = 0; s < B.shown.length; s++) {
+          if (B.shown[s]) { changed = true; B.was[s] = true } else if (B.was[s]) { I.setMatrixAt(s, BALL_NONE); B.was[s] = false; changed = true }
+        }
+        if (changed) I.instanceMatrix.needsUpdate = true
+      }
+    }
     SERVICE.walkers = waiters.current.map((w) => w.pos)
     // (which seats have their plate down, for what's being served to them; and which have it out, down or on its way)
     PLATES_SET.clear()
@@ -8436,6 +8516,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       )}
       {carryKit}
       {waiterKit}
+      {/* (item 1186: the crumpled papers (guestbar/paperBall): the sheets' own print, put away till one's made) */}
+      <instancedMesh args={[PAPER_BALL_GEO, SHIKI_MAT, BALL_TURN.length]} frustumCulled={false} name="paper-balls"
+        ref={(o) => {
+          balls.current = o
+          if (o && !o.userData.cleared) { for (let s = 0; s < BALL_TURN.length; s++) o.setMatrixAt(s, BALL_NONE); o.instanceMatrix.needsUpdate = true; o.userData.cleared = true }
+        }} />
       {runs.current.map((r) => (
         // (pointed at, it says whose it is and where it is in its round (item 279): read as the pointer comes onto it, the run as it is then)
         <group key={r.key} name={`plate-run-${r.key}`}

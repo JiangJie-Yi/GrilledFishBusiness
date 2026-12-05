@@ -65,6 +65,9 @@ export type PlateRun = { key: number; seat: number; guest: number; phase: 'ready
   /** (done with, item 1178) the empties of the drinks they'd had before that one, and whether the place's used paper was taken up with it:
    * into the bins with the rest */
   empties?: DrinkId[]; paper?: boolean
+  /** (item 1186) its place's used paper crumpled into a ball as it was taken up (guestbar/paperBall): the ball rides the tray on it to the
+   * sink and is tossed into the rubbish bin there; what it adds to the bin is binThrow's (`paper`), as before */
+  balled?: boolean
   /** (item 1178) what was left on it is in the bins already (binThrow): never twice (a plate whose server was lost is binned then and flies
    * on to the sink by itself, binned again there it was) */
   binned?: boolean

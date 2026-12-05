@@ -9,7 +9,7 @@ import { homeCopy, StaticBatch, type BatchParts } from '@/scene/render/StaticBat
 import { inkModel } from '@/scene/render/inkHull'
 import { signTexture } from '@/scene/props/signFont'
 import { paintShikigami, SHIKI_SIZE } from '@/shops/grill/decor/shikigami'
-import { DRAWER_HELD, setTissues, tissuesAt, SHIKI } from '@/shops/grill/bar'
+import { DRAWER_HELD, setTissues, tissuesAt, SHIKI, SHIKI_MID } from '@/shops/grill/bar'
 import { BOX_SHEETS } from '@/game/stock/tissues'
 import { getEdit, positionOf, useEditSel, type V3 } from '@/shops/grill/edit'
 import { setTip } from '@/scene/interact/hoverTip'
@@ -34,7 +34,8 @@ const SHIKI_W = 0.6, SHIKI_D = 0.34, SHIKI_Z = 0.063
 const SHIKI_GEO = new THREE.PlaneGeometry(SHIKI_W, SHIKI_D).rotateX(-Math.PI / 2).rotateY(Math.PI)
 const SHIKI_TEX = signTexture(SHIKI_SIZE[0], SHIKI_SIZE[1], (g) => paintShikigami(g))
 if (SHIKI_TEX) SHIKI_TEX.anisotropy = 8
-const SHIKI_MAT = new THREE.MeshToonMaterial({ color: '#ffffff', map: SHIKI_TEX })
+/** (shared with the crumpled balls of used ones (item 1186, GuestBar3D's): the same print, no picture of their own) */
+export const SHIKI_MAT = new THREE.MeshToonMaterial({ color: '#ffffff', map: SHIKI_TEX })
 // (on a phone at the start only once the 3D's drawn (scene/flatGate): it fetched the lettering for a page with no 3D)
 if (typeof document !== 'undefined') whenDrawn(() => void document.fonts?.load('700 40px "LXGW WenKai TC"', '火鉢炭火焼魚炭の香や串の雫に秋の声').then(() => {
   const c = SHIKI_TEX?.image as HTMLCanvasElement | undefined
@@ -96,18 +97,22 @@ const easeOut = (k: number) => 1 - (1 - k) * (1 - k)
 /**
  * (item 1157, the owner's 「白色的紙客人走後就換一張新的」) the places' papers, one instanced draw (out of the tableware's one copy: each place's
  * changed by itself), and over each its stains once its plate's been eaten clean (bar's SHIKI.used). As a place's plate is taken up
- * (SHIKI.swap's off) its paper goes up with it: lifted, drawn toward the one clearing on the customer's side, folded smaller, gone; the bar's
- * bare as it's wiped; as the wipe's last stroke ends (lay, with the clean chopsticks) a new one comes down onto the place from a little over
- * it, a touch bigger, settling. A change not heard of for two seconds (a clearing broken off) is laid new at once.
+ * the server crumples its paper up (SHIKI.swap's off, item 1186: it went up with the plate, folded smaller and was gone, the owner's 「應該是
+ * 有揉捏的感覺，把它捏成紙團」): gathered in toward its middle, unevenly, crinkling, lifted a little and turned in the hands, gone into the ball
+ * that grows there (GuestBar3D's, guestbar/paperBall); the bar's bare as it's wiped; as the wipe's last stroke ends (lay, with the clean
+ * chopsticks) a new one comes down onto the place from a little over it, a touch bigger, settling. A change not heard of for two seconds (a
+ * clearing broken off) is laid new at once. Each place's paper's middle in the world kept for the balls (SHIKI_MID).
  */
 function ShikiPapers() {
   const papers = useRef<THREE.InstancedMesh>(null)
   const stains = useRef<THREE.InstancedMesh>(null)
   const n = SHIKI_HOMES.length
-  const at = useMemo(() => ({ m: new THREE.Matrix4(), t: new THREE.Matrix4(), s: new THREE.Matrix4(), key: '' }), [])
+  const at = useMemo(() => ({ m: new THREE.Matrix4(), t: new THREE.Matrix4(), s: new THREE.Matrix4(), r: new THREE.Matrix4(), key: '', mids: 0 }), [])
   useFrame(() => {
     const P = papers.current, S = stains.current
     if (!P || !S) return
+    // (item 1186: each paper's middle in the world, for where its ball's made; now and then, as it's only ever moved in edit mode)
+    if (at.mids++ % 30 === 0) for (let i = 0; i < n; i++) (SHIKI_MID.at[i] ??= new THREE.Vector3()).setFromMatrixPosition(at.m.multiplyMatrices(P.matrixWorld, SHIKI_HOMES[i]))
     const now = performance.now()
     let key = ''
     for (let i = 0; i < n; i++) {
@@ -129,13 +134,17 @@ function ShikiPapers() {
         paper = at.m.copy(SHIKI_HOMES[i]).multiply(at.t).multiply(at.s).clone()
         stain = null
       } else if (w && w.off > 0) {
-        // (the old one going up with the plate: lifted, drawn toward the customer's side, folded smaller, gone at its end)
+        // (item 1186: the old one crumpled up: gathered in toward its middle, one way faster than the other and crinkling as it goes, lifted a
+        // little in the hands and turned; gone into its ball, grown at its middle (GuestBar3D), at the end)
         const k = w.off
         if (k >= 1) paper = NONE
         else {
-          at.t.makeTranslation(0, 0.05 * Math.sin(k * Math.PI * 0.5), -0.14 * k)
-          at.s.makeScale(1 - 0.45 * k, 1, 1 - 0.3 * k)
-          paper = at.m.copy(SHIKI_HOMES[i]).multiply(at.t).multiply(at.s).clone()
+          const e = k * k * (3 - 2 * k)
+          const sx = 1 - 0.92 * e + 0.05 * Math.sin(k * 31) * e, sz = 1 - 0.85 * e + 0.06 * Math.sin(k * 23 + 1) * e
+          at.t.makeTranslation(0, 0.03 * e, 0)
+          at.r.makeRotationY((i % 2 ? 1 : -1) * 0.6 * e)
+          at.s.makeScale(Math.max(0.03, sx), 1, Math.max(0.03, sz))
+          paper = at.m.copy(SHIKI_HOMES[i]).multiply(at.t).multiply(at.r).multiply(at.s).clone()
         }
         stain = used && k < 1 ? paper : null
       }
