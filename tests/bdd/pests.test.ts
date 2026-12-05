@@ -1,0 +1,48 @@
+import { expect } from 'vitest'
+import { feature, scenario } from './bdd'
+import { GRIME_OK, grimeOf, pestsOf, pestStep, type Mess } from '@/game/world/pests'
+import { GRIPE_COST, satisfaction, type Visit } from '@/game/guests/reputation'
+
+// (item 1181, the owner's, 2026-12-05: 「增加一些要素，如果環境太髒亂可以會有蟑螂+老鼠，會影響評價。」)
+const clean: Mess = { sinkPlates: 0, uncleared: 0, rubbish: 0, recycle: 0, toiletDirt: 0, spills: 0 }
+/** a game's minutes of a grime, a minute at a time */
+const run = (p: number, grime: number, minutes: number) => { for (let k = 0; k < minutes; k++) p = pestStep(p, grime, 1); return p }
+
+feature('店裡太髒亂會有蟑螂與老鼠，客人看到會扣評價（第 1181 項）', () => {
+  scenario('乾淨的店不會有', ({ given, when, then }) => {
+    given('店裡乾淨', (w) => { w.g = grimeOf(clean) })
+    when('過了一整晚', (w) => { w.p = run(0, w.g, 720) })
+    then('沒有蟑螂也沒有老鼠', (w) => { expect(pestsOf(w.p)).toEqual({ roaches: 0, rats: 0 }) })
+  })
+  scenario('平常忙碌的那一點亂不會招來', ({ given, then }) => {
+    given('水槽裡 8 個髒盤、兩桌還沒收、垃圾桶八成滿、廁所用過幾次', (w) => {
+      w.g = grimeOf({ sinkPlates: 8, uncleared: 2, rubbish: 0.8, recycle: 0.7, toiletDirt: 0.3, spills: 1 })
+    })
+    then('髒亂度在平常的範圍內，不會越積越多', (w) => {
+      expect(w.g).toBeLessThan(GRIME_OK)
+      expect(pestsOf(run(0, w.g, 720))).toEqual({ roaches: 0, rats: 0 })
+    })
+  })
+  scenario('一直髒亂下去：先有蟑螂，再久會有老鼠', ({ given, when, then, and }) => {
+    given('水槽堆了 30 個髒盤、5 桌沒收、垃圾桶滿出來、兩間廁所都很髒', (w) => {
+      w.g = grimeOf({ sinkPlates: 30, uncleared: 5, rubbish: 1.1, recycle: 1.0, toiletDirt: 1.4, spills: 2 })
+    })
+    when('過了一個小時（遊戲時間）', (w) => { w.p1 = run(0, w.g, 60) })
+    then('出現蟑螂', (w) => { expect(pestsOf(w.p1).roaches).toBeGreaterThan(0) })
+    and('再過兩個小時，老鼠也來了', (w) => { expect(pestsOf(run(w.p1, w.g, 120)).rats).toBeGreaterThan(0) })
+  })
+  scenario('打掃乾淨後，牠們會離開', ({ given, when, then }) => {
+    given('蟑螂老鼠都有了', (w) => { w.p = 0.95; expect(pestsOf(w.p).rats).toBeGreaterThan(0) })
+    when('碗洗了、垃圾倒了、廁所刷了，過了一個小時', (w) => { w.p = run(w.p, grimeOf(clean), 60) })
+    then('都不見了', (w) => { expect(pestsOf(w.p)).toEqual({ roaches: 0, rats: 0 }) })
+  })
+  scenario('客人看到會扣評價，比廁所髒還嚴重', ({ given, then, and }) => {
+    const visit = (gripes: Visit['gripes']): Visit => ({ id: 1, taste: 80, waited: 30, walkedOut: false, gripes })
+    given('一位吃得很滿意的客人', (w) => { w.base = satisfaction(visit([])) })
+    then('看到蟑螂或老鼠，滿意度少一大截', (w) => { expect(satisfaction(visit(['pest']))).toBe(w.base - GRIPE_COST.pest) })
+    and('比廁所髒、沒衛生紙還嚴重', () => {
+      expect(GRIPE_COST.pest).toBeGreaterThan(GRIPE_COST.toilet)
+      expect(GRIPE_COST.pest).toBeGreaterThan(GRIPE_COST.tissue)
+    })
+  })
+})

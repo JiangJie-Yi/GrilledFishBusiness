@@ -93,6 +93,9 @@ const ZH = {
   wcDirty: (_id: number) => `哇…這洗手間地板跟馬桶有點嚇人，該打掃啦！`,
   // (item 615: a drink out of a fridge left open too long)
   warmDrink: (_id: number) => `咦？這瓶一點都不冰，冰箱是不是一直開著…`,
+  // (item 1181: a customer who sees a cockroach or a rat run by; and the chef, as the first one's seen about the shop)
+  pestSeen: (_id: number, rat: boolean): string => (rat ? `呀！有老鼠跑過去…這家店也太髒了吧` : `咦！地上有蟑螂…這裡是不是該打掃了`),
+  pestWarn: (rat: boolean): string => (rat ? `店裡跑出老鼠了！快把碗洗一洗、垃圾倒一倒、廁所刷一刷！` : `廚房出現蟑螂了！太髒了，快把水槽的碗洗一洗、垃圾倒一倒！`),
   wcPaper: (_id: number) => `救命啊！廁所裡居然連一張衛生紙都沒有了？！`,
   noTissue: (_id: number) => `咦？桌邊抽屜裡的紙巾全空了，擦不了嘴呀…`,
   noReceipt: (_id: number) => `收據機沒紙了嗎？沒關係啦，心意收到就好！`,
@@ -220,6 +223,8 @@ const JA: typeof ZH = {
   dear: (_id) => `うーん、ちょっと高いな…今日はやめとくよ。`,
   wcDirty: (_id) => `おっと…トイレの床がちょっと汚れてるな。掃除した方がいいかも。`,
   warmDrink: (_id) => `あれ？これ全然冷えてない…冷蔵庫、開けっぱなしだったのかな。`,
+  pestSeen: (_id, rat) => (rat ? `きゃっ、ネズミが走った…この店、汚すぎない？` : `え、床にゴキブリが…ちゃんと掃除してるのかな`),
+  pestWarn: (rat) => (rat ? `店にネズミが出た！皿を洗って、ゴミを出して、トイレも磨いて！` : `厨房にゴキブリが出た！汚すぎる、流しの皿を洗ってゴミを出して！`),
   wcPaper: (_id) => `大変だ！トイレットペーパーが完全に切れてるぞ？！`,
   noTissue: (_id) => `あれ？引き出しのティッシュが空っぽだ、口が拭けないや…`,
   noReceipt: (_id) => `レシートの紙切れかい？気にしないで、大丈夫だよ！`,
@@ -343,6 +348,8 @@ const EN: typeof ZH = {
   dear: (_id) => `A bit pricey for me... maybe another time.`,
   wcDirty: (_id) => `Yikes... the restroom floor is rather grimy. Needs a scrub!`,
   warmDrink: (_id) => `Huh? This isn't cold at all... was the fridge left open?`,
+  pestSeen: (_id, rat) => (rat ? `Eek, a rat just ran past... this place is filthy` : `Ugh, a cockroach on the floor... doesn't anyone clean here?`),
+  pestWarn: (rat) => (rat ? `There's a rat in the shop! Wash the dishes, take the rubbish out, scrub the toilets!` : `Cockroaches in the kitchen! It's too dirty: wash what's in the sink and take the rubbish out!`),
   wcPaper: (_id) => `Emergency! There is not a single scrap of toilet paper in here?!`,
   noTissue: (_id) => `Wait, the napkin drawer on the table is bone dry... Can’t wipe up!`,
   noReceipt: (_id) => `Receipt printer out of paper? Don’t worry about it, all good!`,
