@@ -322,14 +322,29 @@ useGLTF.preload(UCHIWA_URL)
 
 
 /** a soft round glow, bright in the middle and fading to nothing, for the light round the lantern */
-const GLOW = canvas(128, 128, (g) => {
+const paintGlow = (g: CanvasRenderingContext2D) => {
   const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64)
   grad.addColorStop(0, 'rgba(255,200,120,0.9)')
   grad.addColorStop(0.25, 'rgba(255,170,80,0.45)')
   grad.addColorStop(0.6, 'rgba(255,140,50,0.12)')
   grad.addColorStop(1, 'rgba(255,120,40,0)')
+  g.clearRect(0, 0, 128, 128)
   g.fillStyle = grad
   g.fillRect(0, 0, 128, 128)
+}
+const GLOW = canvas(128, 128, paintGlow)
+/**
+ * (item 1185, the owner's 「燈光照下去木紋會不見」, from straight over the kitchen by night: the cook table's light keyaki a flat bright orange
+ * round the andon) the halo's glow made ready to be laid on as a screen is: each pixel's colour already as strong as its glow there, on black
+ * (GLOW's, its alpha taken into it). Added on as it was, it ran the wood's red past the top round the lantern (70% of the wood there clipped,
+ * 25% with the halo off: tests/e2e/_andon1185.mjs), the grain gone; a screen brightens what's dark behind it as much as before (the walls and
+ * the air by night: the same glow) and what's bright already only a little, never past white, so the grain under it stays
+ */
+const HALO = canvas(128, 128, (g) => {
+  paintGlow(g)
+  const im = g.getImageData(0, 0, 128, 128), d = im.data
+  for (let i = 0; i < d.length; i += 4) { const a = d[i + 3] / 255; d[i] *= a; d[i + 1] *= a; d[i + 2] *= a; d[i + 3] = 255 }
+  g.putImageData(im, 0, 0)
 })
 
 /**
@@ -374,7 +389,10 @@ function Lantern({ at }: { at: [number, number, number] }) {
     if (halo.current) halo.current.visible = k > 0.02
     if (flame.current) flame.current.visible = k > 0.02
     if (halo.current) {
-      halo.current.material.opacity = (0.55 + (f0 - 0.88) * 2.2) * k
+      // (item 1185: how strong it shows (as its opacity was, laid on added) in its colour now, a screen not weighing by opacity; as the
+      // picture's own values (sRGB), so it's laid on as much as before over what's dark)
+      const o = Math.min(1, Math.max(0, (0.55 + (f0 - 0.88) * 2.2) * k))
+      halo.current.material.color.setRGB(o, o, o, THREE.SRGBColorSpace)
       halo.current.scale.setScalar(0.95 + (f0 - 0.88) * 0.6)
     }
     if (flame.current) flame.current.scale.setScalar(0.22 * (0.9 + (f0 - 0.88) * 1.8) * Math.max(0.05, k))
@@ -429,7 +447,9 @@ function Lantern({ at }: { at: [number, number, number] }) {
       </sprite>
       {/* the glow round it, always facing the camera, laid on additively */}
       <sprite ref={halo} position={[0, MID * K, 0]} scale={0.95} raycast={NO_RAY}>
-        <spriteMaterial map={GLOW} transparent depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} opacity={0.55} />
+        {/* (item 1185: laid on as a screen (1 - what's behind, times it, added), not added outright: HALO) */}
+        <spriteMaterial map={HALO} transparent depthWrite={false} blending={THREE.CustomBlending} blendEquation={THREE.AddEquation}
+          blendSrc={THREE.OneMinusDstColorFactor} blendDst={THREE.OneFactor} toneMapped={false} />
       </sprite>
       {QUALITY.tier === 'high' && <AnchoredLight light={lamp} position={[0, MID * K, 0]} color="#ffb060" intensity={0.7} distance={1.8} decay={2} />}
     </group>
