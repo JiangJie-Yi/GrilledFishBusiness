@@ -3,7 +3,9 @@
 // 能辨別的出差異。」「也能互動打開」「複刻候取代掉它」: his trash_can.glb (Sketchfab's, each bin one mesh with its lid) made again our own way
 // (blender/wheeliebin.py: a lid of its own on a hinge along its back, what's in it under the rim, no paper on its front), and three of it here,
 // each its own: tinted by what goes in (PET bottles blue, cans yellow, glass grey (item 1169)), named as the pointer's over it (it lights up, its tag
-// says what goes in and what a click does), its lid lifted with a click and let down with another.
+// says what goes in and what a click does), its lid lifted with a click and let down with another. Item 1191, the owner's 「這邊也得有圖示，畢竟
+// 環境是在日本」: on each front a sticker saying in Japanese what goes in (ペットボトル, かん, びん), the thing's picture and the marks Japan
+// prints on it (the model's WheelieLabel0 to 2, each bin its own), where the chasing arrows and RECYCLE were moulded.
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
@@ -18,9 +20,9 @@ const URL = import.meta.env.BASE_URL + 'models/wheeledRecyclingBins.glb'
 useGLTF.preload(URL)
 
 /** the bins left to right as one faces them: the bin's name and what its tag says goes in, its tint (the model's body is a grey to be
- * coloured, its moulded arrows and word white: navy, mustard and a deep green as item 1114's were, a little lighter than they were in the
- * building's shade, each plain at a glance; the word a lighter shade of it), which of the model's insides is its (what's in it: PET bottles,
- * cans, glass bottles) */
+ * coloured, its moulded word white: navy, mustard and a deep green as item 1114's were, a little lighter than they were in the building's
+ * shade, each plain at a glance; the word a lighter shade of it), which of the model's insides is its (what's in it: PET bottles, cans,
+ * glass bottles; its sticker the same) */
 const KINDS = [
   { name: '寶特瓶回收桶', what: '空的寶特瓶丟這裡', tint: '#3e5fb4', inside: 0 },
   { name: '鐵鋁罐回收桶', what: '空的鐵罐、鋁罐丟這裡', tint: '#ebb435', inside: 1 },
@@ -111,6 +113,9 @@ export function RecycleCart() {
       // (what's in it, under its rim: seen only with its lid up, deep in the tub; casting nothing)
       const inside = node(`WheelieInside${k.inside}`)
       if (inside) { const m = add(inside, toon(inside.material)); m.castShadow = false; m.userData.inside = true }
+      // (item 1191: its sticker on its front (its picture the same as what's in it: one material); casting nothing, no ink round it)
+      const label = node(`WheelieLabel${k.inside}`)
+      if (label) { const m = add(label, toon(label.material)); m.castShadow = false; m.userData.label = true }
       for (const s of shared) add(s, toon(s.material))
       // (its lid on a pivot on the hinge's line (the lid's own origin, blender/wheeliebin.py): lifted by turning the pivot about x)
       const pivot = new THREE.Group()
@@ -123,8 +128,9 @@ export function RecycleCart() {
         pivot.add(lid)
       }
       group.add(pivot)
-      // (the ink round each, and round its bags as well (item 1153: what was in it a flat picture, its bags have a shape of their own))
-      inkModel(group, undefined, { width: 0.0018, weld: true })
+      // (the ink round each, and round its bags as well (item 1153: what was in it a flat picture, its bags have a shape of their own); not
+      // round its sticker, flat on it)
+      inkModel(group, (m) => !!m.userData.label, { width: 0.0018, weld: true })
       return { group, pivot }
     })
   }, [gltf])

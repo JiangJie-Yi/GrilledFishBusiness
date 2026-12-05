@@ -17,9 +17,15 @@ across at its rim, 0.61 deep with its handle, 1.06 tall with its lid shut):
   top, a lip down along its front to lift it by.
 - "WheelieWheels" (rubber, their hubs grey), "WheelieSteel" (the axle, the lift bar), "WheelieDark" (the handle bar behind the top and
   its two brackets, the axle's two brackets, the front feet).
+- "WheelieLabel0" to "WheelieLabel2" (item 1191, the owner's 「這邊也得有圖示，畢竟環境是在日本」): the sticker on its front's upper band
+  saying in Japanese what goes in, as a Japanese shop's sorted bins have: a band of its colour across its top with the word (ペットボトル,
+  かん, びん), under it the thing's picture and the marks Japan prints on them (the PET bottle's triangle of arrows round its 1; the
+  aluminium and steel cans' two-arrow rings round アルミ and スチール; glass bottles have none: a beer bottle, an isshōbin and a shōchū
+  bottle), and a line of what to do first (caps and labels off, rinsed); each its own cell of the insides' picture, the game puts each
+  bin's own on it.
 The body's picture is a light grey plastic (the game tints it by what goes in, as the old cart's bins were: PET bottles navy, cans mustard,
-glass green), the chasing arrows and RECYCLE moulded into the front's upper band (raised: the normal map), a little grime toward its foot;
-no paper on it.
+glass grey), 資源ごみ moulded into its shoulder under the sticker (raised: the normal map; the chasing arrows and RECYCLE that were there
+gone, item 1191), a little grime toward its foot.
 
 Run:
     blender -b --factory-startup --python blender/wheeliebin.py -- <project path> [preview.png]
@@ -198,8 +204,8 @@ def blur(a, n=1):
 
 # (the body's picture: its rows from the bottom as Blender keeps them. Its front on the left half (x -0.30 to 0.30 across, y 0 to 1 up, rows
 # 256 up), its sides and back on the right half (round them, the same height), the rim's top, its inner walls and the floor along the bottom
-# quarter; all of it a grey to be tinted, the moulded arrows and RECYCLE a white over it (item 1125: over a light grey they were but a shade
-# lighter, the word hardly to be read on the navy one; the grey a shade darker, the game's tints as much lighter, the plastic's the same))
+# quarter; all of it a grey to be tinted, the moulded word a white over it (item 1125: over a light grey the moulding was but a shade
+# lighter, hardly to be read on the navy one; the grey a shade darker, the game's tints as much lighter, the plastic's the same))
 BODY = np.zeros((AW, AW), np.float32)       # the grey (one channel: the game's tint gives the colour)
 HEIGHT = np.zeros((AW, AW), np.float32)     # the moulding's height, for the normal map
 FRONT_U, SIDE_U, TOP_V = (0, 512), (512, 1024), (0, 256)
@@ -210,7 +216,9 @@ def front_px(x, y):
     return ((x - FX0) / (FX1 - FX0) * (FRONT_U[1] - FRONT_U[0]) + FRONT_U[0], (y - FY0) / (FY1 - FY0) * (AW - TOP_V[1]) + TOP_V[1])
 
 
-# ---- the front: the plastic, its channel a shade darker in its depth, the arrows and RECYCLE moulded into the upper band
+# ---- the front: the plastic, its channel a shade darker in its depth; 資源ごみ moulded into its shoulder (item 1191, the owner's
+# 「這邊也得有圖示，畢竟環境是在日本」: the chasing arrows and RECYCLE that were moulded into its upper band gone, the shop's in Japan: what
+# goes in each is on its sticker over the band (WheelieLabel), the bin's own moulding says what it's for, under it)
 fw, fh = FRONT_U[1] - FRONT_U[0], AW - TOP_V[1]
 X = ((np.arange(fw) + 0.5) / fw * (FX1 - FX0) + FX0)[None, :].repeat(fh, 0)
 Y = ((np.arange(fh) + 0.5) / fh * (FY1 - FY0) + FY0)[:, None].repeat(fw, 1)
@@ -218,32 +226,17 @@ front = 0.68 + 0.05 * (Y / FY1) + 0.035 * (grain[TOP_V[1]:, :fw] - 0.5)
 chan = (np.abs(X) < CH_OUT) & (Y > CH_Y[0]) & (Y < CH_Y[3])
 front = np.where(chan, front * 0.93, front)
 mark_h = np.zeros_like(front)
-# (the chasing arrows: three, each a third of a ring bent round, its head on round; their middle 0.80 up)
-mcx, mcy, mr = 0.0, 0.815, 0.055
-arrows = []
-for j in range(3):
-    a0 = math.pi / 2 + j * 2 * math.pi / 3
-    steps = [a0 - t * (2 * math.pi / 3) * 0.72 / 6 for t in range(7)]
-    w_ = mr * 0.17
-    for a, b in zip(steps, steps[1:]):
-        pa, pb = (mcx + mr * math.cos(a), mcy + mr * math.sin(a)), (mcx + mr * math.cos(b), mcy + mr * math.sin(b))
-        na, nb = (math.cos(a) * w_, math.sin(a) * w_), (math.cos(b) * w_, math.sin(b) * w_)
-        arrows += [[(pa[0] + na[0], pa[1] + na[1]), (pb[0] + nb[0], pb[1] + nb[1]), (pb[0] - nb[0], pb[1] - nb[1])],
-                   [(pa[0] + na[0], pa[1] + na[1]), (pb[0] - nb[0], pb[1] - nb[1]), (pa[0] - na[0], pa[1] - na[1])]]
-    e = steps[-1]
-    tip = (mcx + mr * math.cos(e - 0.32), mcy + mr * math.sin(e - 0.32))
-    hw_ = w_ * 2.3
-    arrows.append([(mcx + (mr + hw_) * math.cos(e), mcy + (mr + hw_) * math.sin(e)), (mcx + (mr - hw_) * math.cos(e), mcy + (mr - hw_) * math.sin(e)), tip])
 sx_, sy_ = fw / (FX1 - FX0), fh / (FY1 - FY0)
 to_px = lambda t: [((x - FX0) * sx_, (y - FY0) * sy_) for x, y in t]
-mark_h = np.maximum(mark_h, raster([to_px(t) for t in arrows], fh, fw))
-g = glyphs("RECYCLE", FONT_GOTHIC)
+# (on the shoulder's flare (0.62 to 0.70), its letters 3.4 cm, clear of the channel's head under it and the sticker over it)
+MOULD_Y, MOULD_H = 0.664, 0.034
+g = glyphs("資源ごみ", FONT_GOTHIC)
 if g:
     ys = [p[1] for t in g for p in t]
     xs = [p[0] for t in g for p in t]
-    k = 0.042 / max(1e-6, max(ys) - min(ys))
-    k = min(k, 0.30 / max(1e-6, max(xs) - min(xs)))
-    mark_h = np.maximum(mark_h, raster([to_px([(x * k, 0.705 + y * k) for x, y in t]) for t in g], fh, fw))
+    k = MOULD_H / max(1e-6, max(ys) - min(ys))
+    k = min(k, 0.20 / max(1e-6, max(xs) - min(xs)))
+    mark_h = np.maximum(mark_h, raster([to_px([(x * k, MOULD_Y + y * k) for x, y in t]) for t in g], fh, fw))
 front = front * (1 - mark_h) + 1.0 * mark_h
 # (grime toward its foot, and a scuff or two)
 dirt = np.clip((0.16 - Y) / 0.16, 0, 1) * (0.35 + 0.4 * streak[TOP_V[1]:, :fw])
@@ -284,7 +277,8 @@ LID_PIC = image("wheelie_lid", np.clip(lid_rgb, 0, 1).astype(np.float32))
 
 # ---- what's in each (item 1177): one picture 1024 x 512. Its top half: the layer of things under the solid ones, a 256 square cell for each
 # bin (seen from above, the floor's inside to its walls), and the liner's film over each bin's colour (its last quarter, a strip each);
-# its lower half: the things' skins, a 32 px strip each, along it from its foot (row 0) to its mouth (row 255)
+# its lower half: the things' skins, a 32 px strip each, along it from its foot (row 0) to its mouth (row 255). (Item 1191: the picture made
+# twice as tall, all this its lower half (its UVs halved), the stickers over it: ATLAS_H)
 AT_W, AT_H = 1024, 512
 CELL = 256
 rng = np.random.default_rng(1177)
@@ -407,7 +401,243 @@ for col, label in GLASS_SKINS:
     strips.append(skin(lambda t, c_=c_, l_=l_: l_ if (l_ is not None and 0.18 < t < 0.46) else c_ * (1.15 if t > 0.95 else 1.0)))
 for k, s in enumerate(strips):
     pic[:AT_H // 2, k * 32:(k + 1) * 32] = s
-BAGS_PIC = image("wheelie_insides", np.clip(pic, 0, 1).astype(np.float32))
+# ---- the stickers (item 1191): one for each kind, 512 x 256 (a 40 x 20 cm sticker) in the picture's top half (rows 512 up: 0 and 1 side by
+# side, 2 over 0; the fourth cell blank paper). Each its paper a warm white, a band of its colour across its top with its word in white,
+# under it the thing's picture and the marks Japan prints on it in its colour, along its foot what to do first in a dark grey; worn a little
+# (its paper's grain, grime toward its edges, its colours a shade faded, a scratch or two)
+ATLAS_W, ATLAS_H = AT_W, 2 * AT_H
+SW, SH = 512, 256
+LBL_W, LBL_H, LBL_Y, LBL_R, LBL_OUT = 0.40, 0.20, 0.84, 0.016, 0.003   # on the front: across, up, its middle's height, its corners, off it
+STICKERS = [
+    # (its colour, its word, what to do first): PET bottles blue, cans an orange, glass a bottle green
+    ("#1f5fae", "ペットボトル", "キャップとラベルをはずしてください"),
+    ("#d4682a", "か　ん", "中を軽くすすいでください"),
+    ("#2e7a54", "び　ん", "キャップをはずし、中をすすいでください"),
+]
+PAPER, INK, WHITE = hx("#f4f2eb"), hx("#34343a"), (1.0, 1.0, 1.0)
+HEAD_Y = 174                 # its band's foot (px up the sticker)
+
+
+def t_text(text, cx, cy, em, max_w=None):
+    """a text's letters as triangles: `em` px a letter's size, its middle at (cx, cy), squeezed to `max_w` across"""
+    g = glyphs(text, FONT_GOTHIC)
+    if not g:
+        return []
+    xs = [q[0] for t in g for q in t]
+    k = em
+    if max_w:
+        k = min(k, max_w / max(1e-6, max(xs) - min(xs)))
+    return [[(cx + x * k, cy + y * k) for x, y in t] for t in g]
+
+
+def t_profile(cx, y0, prof):
+    """a thing seen from the side, the same each side of x = cx: [(up from y0, half across)], a quad between each two"""
+    out = []
+    for (ya, ra), (yb, rb) in zip(prof, prof[1:]):
+        a0, a1, b0, b1 = (cx - ra, y0 + ya), (cx + ra, y0 + ya), (cx - rb, y0 + yb), (cx + rb, y0 + yb)
+        out += [[a0, a1, b1], [a0, b1, b0]]
+    return out
+
+
+def t_rect(x0, y0, x1, y1):
+    return [[(x0, y0), (x1, y0), (x1, y1)], [(x0, y0), (x1, y1), (x0, y1)]]
+
+
+def t_line(pts, w, closed=False):
+    """a line `w` across along the points (each piece run on a little past its ends, so the joins close)"""
+    out = []
+    n = len(pts)
+    for i in range(n if closed else n - 1):
+        (ax, ay), (bx, by) = pts[i], pts[(i + 1) % n]
+        dx, dy = bx - ax, by - ay
+        ln = math.hypot(dx, dy) or 1e-6
+        ux, uy = dx / ln, dy / ln
+        nx, ny = -uy * w / 2, ux * w / 2
+        ax, ay, bx, by = ax - ux * w * 0.3, ay - uy * w * 0.3, bx + ux * w * 0.3, by + uy * w * 0.3
+        out += [[(ax + nx, ay + ny), (bx + nx, by + ny), (bx - nx, by - ny)], [(ax + nx, ay + ny), (bx - nx, by - ny), (ax - nx, ay - ny)]]
+    return out
+
+
+def t_head(tip, ux, uy, length, width):
+    """an arrow's head, its tip at `tip`, pointing (ux, uy)"""
+    ln = math.hypot(ux, uy) or 1e-6
+    ux, uy = ux / ln, uy / ln
+    bx, by = tip[0] - ux * length, tip[1] - uy * length
+    return [[tip, (bx - uy * width / 2, by + ux * width / 2), (bx + uy * width / 2, by - ux * width / 2)]]
+
+
+def round_rect(x0, y0, x1, y1, r, n=6):
+    """a rounded rectangle's outline (points round it)"""
+    pts = []
+    for cx, cy, a0 in ((x1 - r, y1 - r, 0.0), (x0 + r, y1 - r, math.pi / 2), (x0 + r, y0 + r, math.pi), (x1 - r, y0 + r, 1.5 * math.pi)):
+        for k in range(n + 1):
+            a = a0 + k * (math.pi / 2) / n
+            pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    return pts
+
+
+def along(pts, s0, s1, step=2.0):
+    """points along a closed path from s0 to s1 (lengths along it from its first point; s1 past s0, it may wrap round)"""
+    n = len(pts)
+    cum = [0.0]
+    for i in range(n):
+        (ax, ay), (bx, by) = pts[i], pts[(i + 1) % n]
+        cum.append(cum[-1] + math.hypot(bx - ax, by - ay))
+    total = cum[-1]
+
+    def at(s):
+        s %= total
+        for i in range(n):
+            if cum[i + 1] >= s:
+                t = (s - cum[i]) / max(1e-9, cum[i + 1] - cum[i])
+                (ax, ay), (bx, by) = pts[i], pts[(i + 1) % n]
+                return (ax + (bx - ax) * t, ay + (by - ay) * t)
+        return pts[0]
+    m = max(2, int((s1 - s0) / step))
+    return [at(s0 + (s1 - s0) * k / m) for k in range(m + 1)], total, cum
+
+
+def chasing(pts, breaks, gap, w, head_l, head_w):
+    """arrows chasing each other round a closed path: one from each break to the next (`gap` left between), its head on its end"""
+    _, total, cum = along(pts, 0, 1)
+    out = []
+    for i, b in enumerate(breaks):
+        nb = breaks[(i + 1) % len(breaks)]
+        s0, s1 = b + gap / 2, (nb if nb > b else nb + total) - gap / 2
+        line, _, _ = along(pts, s0, s1 - head_l * 0.85)
+        out += t_line(line, w)
+        tip, _, _ = along(pts, s1 - 1.0, s1, 0.5)
+        out += t_head(tip[-1], tip[-1][0] - tip[0][0], tip[-1][1] - tip[0][1], head_l, head_w)
+    return out
+
+
+def mid_breaks(pts, idx):
+    """lengths along a closed path to the middle of each segment from point idx[k] to the next"""
+    n = len(pts)
+    cum = [0.0]
+    for i in range(n):
+        (ax, ay), (bx, by) = pts[i], pts[(i + 1) % n]
+        cum.append(cum[-1] + math.hypot(bx - ax, by - ay))
+    return [(cum[i] + cum[i + 1]) / 2 for i in idx]
+
+
+def pet_mark(cx, cy, R):
+    """the PET bottle's mark: three arrows chasing round a rounded triangle (its corners R from its middle), a 1 in it, PET under it"""
+    rc, n_arc = R * 0.2, 8
+    V = [(cx + R * math.cos(math.radians(90 - 120 * i)), cy + R * math.sin(math.radians(90 - 120 * i))) for i in range(3)]
+    pts, ends = [], []
+    for vx, vy in V:
+        dx, dy = cx - vx, cy - vy
+        ln = math.hypot(dx, dy)
+        ax, ay = vx + dx / ln * 2 * rc, vy + dy / ln * 2 * rc
+        out_a = math.atan2(-dy, -dx)
+        for k in range(n_arc + 1):
+            a = out_a + math.radians(60) - math.radians(120) * k / n_arc
+            pts.append((ax + rc * math.cos(a), ay + rc * math.sin(a)))
+        ends.append(len(pts) - 1)
+    w = R * 0.24
+    tris = chasing(pts, mid_breaks(pts, ends), R * 0.2, w, w * 1.7, w * 2.4)
+    tris += t_text("1", cx, cy - R * 0.08, R * 0.82)
+    tris += t_text("PET", cx, cy - R * 0.5 - w - R * 0.42, R * 0.62)
+    return tris
+
+
+def ring_mark(cx, cy, rx, ry, word, em, w=7.0):
+    """the cans' marks: two arrows chasing round a ring (rx x ry, its line w across), the metal's name in it"""
+    pts = [(cx + rx * math.cos(a), cy + ry * math.sin(a)) for a in np.linspace(math.pi * 2, 0, 72, endpoint=False)]
+    # (its breaks at its upper left and its lower right)
+    _, total, cum = along(pts, 0, 1)
+    b0 = cum[int(72 * (1 - 135 / 360)) % 72]
+    tris = chasing(pts, [b0, (b0 + total / 2) % total], w * 1.7, w, w * 1.9, w * 2.6)
+    tris += t_text(word, cx, cy, em, 2 * rx - 3 * w - 10)
+    return tris
+
+
+# (the things' pictures (px, from their foot up, their half across): a PET bottle, its foot, body, shoulder, neck, ring and cap; a can, its
+# foot, body, neck and lid; a beer bottle, an isshōbin (一升瓶) and a shōchū bottle (四合瓶), each body, shoulder, long neck and lip)
+PIC_PET = [(0, 19), (5, 24), (12, 25), (78, 25), (84, 24), (92, 21), (100, 16), (106, 12), (110, 11), (113, 11), (113, 14), (117, 14),
+           (117, 12.5), (131, 12.5)]
+PIC_CAN = [(0, 29), (4, 33), (8, 34), (96, 34), (102, 31), (108, 28), (112, 28)]
+PIC_COFFEE = [(0, 22), (3, 25), (6, 26), (78, 26), (81, 24), (84, 24)]       # (a short steel coffee can)
+PIC_BEER = [(0, 20), (4, 23), (8, 24), (66, 24), (74, 22), (82, 17), (88, 12), (92, 9.5), (118, 8.5), (118, 10), (126, 10)]
+PIC_SHO = [(y * 0.89, r) for y, r in [(0, 22), (4, 25), (8, 26), (86, 26), (94, 24), (102, 18), (110, 12), (114, 10), (122, 9), (140, 8.5),
+                                       (140, 10), (148, 10)]]
+PIC_SHOCHU = [(0, 20), (4, 22), (8, 23), (62, 23), (68, 21), (76, 15), (82, 11), (86, 9), (104, 8.5), (104, 10), (110, 10)]
+
+
+def sticker(kind):
+    """one sticker's picture (SH x SW, rows from its foot up)"""
+    col, word, note = STICKERS[kind]
+    acc = np.array(hx(col), np.float32)
+    st = np.zeros((SH, SW, 3), np.float32) + np.array(PAPER, np.float32)
+
+    def lay(tris, c, a=1.0):
+        nonlocal st
+        if tris:
+            m = raster(tris, SH, SW) * a
+            st = st * (1 - m[..., None]) + np.array(c, np.float32) * m[..., None]
+    light = tuple(acc * 0.55 + 0.45)
+    # (its frame round it and its band across its top, its word white in the band)
+    lay(t_line(round_rect(6, 6, SW - 6, SH - 6, 16), 5, closed=True), acc)
+    lay(t_rect(0, HEAD_Y, SW, SH), acc)
+    lay(t_text(word, SW / 2, (HEAD_Y + SH - 4) / 2, 64, SW - 60), WHITE)
+    if kind == 0:
+        # (a PET bottle: its grooves, a gleam down its body, the cap set off; the mark beside it)
+        cx, y0 = 140, 36
+        lay(t_profile(cx, y0, PIC_PET), acc)
+        lay(t_rect(cx - 24, y0 + 30, cx + 24, y0 + 33) + t_rect(cx - 24, y0 + 58, cx + 24, y0 + 61) + t_rect(cx - 16, y0 + 116, cx + 16, y0 + 118),
+            WHITE)
+        lay(t_rect(cx - 16, y0 + 12, cx - 10, y0 + 78), WHITE, 0.45)
+        lay(pet_mark(360, 118, 50), acc)
+    elif kind == 1:
+        # (a drink can and a short coffee can: their rims, a gleam, their lids seen a little from over them, the drink can's tab; the
+        # aluminium and steel marks beside them, one over the other (side by side the two rings looked a pair of glasses from the street))
+        for cx, prof, rx_, gleam in ((108, PIC_CAN, 28, (14, 92)), (186, PIC_COFFEE, 22, (12, 70))):
+            y0, h_ = 40, prof[-1][0]
+            half = max(r for _, r in prof)
+            lay(t_profile(cx, y0, prof), acc)
+            top = [(cx + rx_ * math.cos(a), y0 + h_ + 6 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 24, endpoint=False)]
+            lay([[top[0], top[i], top[i + 1]] for i in range(1, 23)], light)
+            lay(t_rect(cx - half, y0 + 9, cx + half, y0 + 11) + t_rect(cx - half, y0 + h_ - 17, cx + half, y0 + h_ - 15), WHITE)
+            lay(t_rect(cx - half + 9, y0 + gleam[0], cx - half + 15, y0 + gleam[1]), WHITE, 0.45)
+        lay(t_rect(105, 40 + 110, 117, 40 + 114), WHITE)
+        lay(ring_mark(380, 132, 70, 27, "アルミ", 24), acc)
+        lay(ring_mark(380, 70, 70, 27, "スチール", 22), acc)
+    else:
+        # (glass bottles have no mark: a beer bottle, an isshōbin and a shōchū bottle, each its paper label, a gleam)
+        for cx, prof, lab in ((166, PIC_BEER, (16, 46)), (256, PIC_SHO, (22, 60)), (346, PIC_SHOCHU, (14, 46))):
+            y0 = 36
+            half = max(r for _, r in prof)
+            lay(t_profile(cx, y0, prof), acc)
+            lay(t_rect(cx - half + 3, y0 + lab[0], cx + half - 3, y0 + lab[1]), WHITE)
+            lay(t_rect(cx - half + 6, y0 + lab[1] + 6, cx - half + 11, y0 + lab[1] + 26), WHITE, 0.45)
+    lay(t_text(note, SW / 2, 22, 20, SW - 70), INK)
+    # (worn: its paper's grain, grime toward its edges, a scratch or two showing the paper through, faded a shade)
+    rs = np.random.default_rng(1191 + kind)
+    for _ in range(6):
+        x0_, y0_, a_, l_ = rs.uniform(24, SW - 24), rs.uniform(24, SH - 24), rs.uniform(-0.7, 0.7), rs.uniform(8, 22)
+        lay(t_line([(x0_, y0_), (x0_ + l_ * math.cos(a_), y0_ + l_ * math.sin(a_))], 1.2), PAPER, 0.3)
+    yy, xx = np.mgrid[0:SH, 0:SW].astype(np.float32) + 0.5
+    edge = np.minimum(np.minimum(xx, SW - xx), np.minimum(yy, SH - yy))
+    blot = fbm(SW, 7, 7, 4)[:SH, :SW]
+    fine = fbm(SW, 48, 48, 3)[:SH, :SW]
+    st = st * (1 - (np.clip(1 - edge / 24, 0, 1) ** 2 * (0.08 + 0.14 * blot))[..., None])
+    st = st * (1 + 0.04 * (fine - 0.5))[..., None]
+    return st * 0.95 + np.array(PAPER, np.float32) * 0.05
+
+
+labels_pic = np.zeros((ATLAS_H - AT_H, ATLAS_W, 3), np.float32) + np.array(PAPER, np.float32)
+for kind in range(3):
+    r0, c0 = (kind // 2) * SH, (kind % 2) * SW
+    labels_pic[r0:r0 + SH, c0:c0 + SW] = sticker(kind)
+BAGS_PIC = image("wheelie_insides", np.clip(np.concatenate([pic, labels_pic], 0), 0, 1).astype(np.float32))
+if PREVIEW:
+    # (the stickers as they're painted, to look at)
+    sv = bpy.data.images.new("wheelie_labels_preview", ATLAS_W, ATLAS_H - AT_H)
+    sv.pixels.foreach_set(np.concatenate([np.clip(labels_pic, 0, 1), np.ones(labels_pic.shape[:2] + (1,), np.float32)], -1).ravel())
+    sv.filepath_raw = PREVIEW.replace(".png", "-labels.png")
+    sv.file_format = "PNG"
+    sv.save()
 
 M = {
     "body": pbr("WheelieBody", (1, 1, 1), tex=BODY_PIC, nrm=BODY_NRM, nrm_strength=1.0, rough=0.6),
@@ -658,8 +888,37 @@ for kind in range(3):
     top_y = max(v.co.z for v in bm.verts if v not in set(rings_l[1]) | set(rings_l[2]))
     print("WHEELIEBIN_INSIDE", kind, "things", len(placed), "tris", sum(len(f.verts) - 2 for f in bm.faces), "top", round(top_y, 4), "lid at", round(RIM_Y + 0.004, 4))
     assert top_y <= TOP_MAX + 1e-6, "a thing over the liner's inside"
+    # (item 1191: the picture twice as tall, all this in its lower half)
+    for f in bm.faces:
+        for lp in f.loops:
+            lp[uvl].uv = (lp[uvl].uv.x, lp[uvl].uv.y * AT_H / ATLAS_H)
     o = link(f"WheelieInside{kind}", bm, M["bags"])
     o.data.set_sharp_from_angle(angle=math.radians(50))
+
+# ---------------------------------------------------------------- the stickers (item 1191): each kind's own, all three on the front's upper
+# band in the same place (the game puts each bin's own on it), LBL_OUT off it (its plane leans as the front does, 0.70 to 0.975 up), its
+# corners rounded (three points each), quads straight up across it (no fan); its cell of the insides' picture
+for kind in range(3):
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new()
+    x0, x1, yb, yt, r = -LBL_W / 2, LBL_W / 2, LBL_Y - LBL_H / 2, LBL_Y + LBL_H / 2, LBL_R
+    assert yb > LEVELS[2][0] and yt < LEVELS[3][0] - 0.02 and x1 < LEVELS[2][1] / 2 - CORNER_R, "the sticker off the front's flat"
+    pts = []
+    for cx, cy, a0 in ((x1 - r, yt - r, math.pi / 2), (x1 - r, yb + r, 0.0), (x0 + r, yb + r, -math.pi / 2), (x0 + r, yt - r, math.pi)):
+        for k in range(3):
+            a = a0 - k * math.pi / 4
+            pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    ring = [bm.verts.new(P(x, y, size_at(y)[1] / 2 + LBL_OUT)) for x, y in pts]
+    faces = mirror_fill(bm, ring, 3)
+    c0, r0 = (kind % 2) * SW, AT_H + (kind // 2) * SH
+    for f in faces:
+        f.normal_update()
+        if f.normal.dot(P(0, 0, 1)) < 0:
+            f.normal_flip()
+        for lp in f.loops:
+            uu, vv = (lp.vert.co.x - x0) / (x1 - x0), (lp.vert.co.z - yb) / (yt - yb)
+            lp[uvl].uv = ((c0 + 2 + uu * (SW - 4)) / ATLAS_W, (r0 + 2 + vv * (SH - 4)) / ATLAS_H)
+    link(f"WheelieLabel{kind}", bm, M["bags"], smooth=False)
 
 # ---------------------------------------------------------------- the lid
 LID_W = w_r + 2 * (LIP + LID_OVER)
@@ -797,4 +1056,14 @@ if PREVIEW:
     cam.rotation_euler = (P(0, 0.85, -0.05) - cam.location).to_track_quat("-Z", "Y").to_euler()
     bpy.context.scene.render.filepath = PREVIEW.replace(".png", "-open.png")
     bpy.ops.render.render(write_still=True)
+    # (item 1191: the front close, each sticker in its turn, the lid shut)
+    lid_o.rotation_euler.x = 0.0
+    cam.location = P(0.35, 0.9, 1.25)
+    cam.rotation_euler = (P(0, 0.78, 0.2) - cam.location).to_track_quat("-Z", "Y").to_euler()
+    for kind in range(3):
+        for o in parts:
+            if o.name.startswith("WheelieLabel"):
+                o.hide_render = o.name != f"WheelieLabel{kind}"
+        bpy.context.scene.render.filepath = PREVIEW.replace(".png", f"-front{kind}.png")
+        bpy.ops.render.render(write_still=True)
 print("WHEELIEBIN_DONE")
