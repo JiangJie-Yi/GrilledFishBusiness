@@ -22,10 +22,14 @@ from common import fbm, grid01, ladder_fill, mix, smooth, to_normal, vnoise
 # ---------------------------------------------------------------------------------------------------- skins
 
 
-def sweet_potato_skin(N=512):
-    """(colour, normal) for a sweet potato's skin: u along it, v round it"""
+def sweet_potato_skin(N=512, dug=False):
+    """(colour, normal) for a sweet potato's skin: u along it, v round it. `dug`: raw from the field, in the larder's sack (item 1197, the
+    owner's 「然後東西比例不太對」: heaped in the sack, the grilled ones' deep crimson read as red petals, each flat with its ink line round it):
+    duller and more purple, as a satsumaimo's skin is (赤紫), and more of the field's earth on it"""
     u, v = grid01(N)
     base = mix((0.47, 0.11, 0.2), (0.6, 0.18, 0.27), fbm(N, 4, 6, 5))
+    if dug:
+        base = mix((0.4, 0.14, 0.25), (0.53, 0.22, 0.33), fbm(N, 4, 6, 5))
     # (darker streaks along it, the grain of its skin)
     streak = np.abs(np.sin((v * 13 + (fbm(N, 2, 3, 4) - 0.5) * 1.6) * 2 * math.pi))
     # (broken up: the lines come and go along it, never one long stripe)
@@ -47,9 +51,11 @@ def sweet_potato_skin(N=512):
             rims = np.maximum(rims, smooth(0.016, 0.009, d) * smooth(0.006, 0.01, d))
     col = mix(col, (0.62, 0.3, 0.32), rims * 0.6)
     col = mix(col, (0.18, 0.05, 0.07), pits)
-    # (a trace of soil, mostly toward the ends)
+    # (a trace of soil, mostly toward the ends; dug, more of it, and the skin a little greyed under it)
     ends = smooth(0.25, 0.0, np.minimum(u, 1 - u))
-    col = mix(col, (0.4, 0.29, 0.21), smooth(0.6, 0.85, fbm(N, 8, 8, 4)) * (0.25 + 0.5 * ends))
+    col = mix(col, (0.4, 0.29, 0.21), smooth(0.6, 0.85, fbm(N, 8, 8, 4)) * ((0.45 + 0.45 * ends) if dug else (0.25 + 0.5 * ends)))
+    if dug:
+        col = col * 0.86 + np.array((0.36, 0.27, 0.27), np.float32) * 0.14
     col = col * (0.95 + 0.08 * fbm(N, 64, 64, 2))[..., None]
     h = smooth(0.18, 0.0, streak) * -0.25 + scuff * 0.2 - pits * 1.2 + rims * 0.5 + fbm(N, 32, 32, 3) * 0.3
     return np.clip(col, 0, 1).astype(np.float32), to_normal(h, 2.5).astype(np.float32)

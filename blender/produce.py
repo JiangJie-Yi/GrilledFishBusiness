@@ -130,7 +130,7 @@ def liner_shade(u, v):
 
 
 # (the potatoes' and sweet potatoes' own skins, as dug: blender/tubers.py)
-POTATO_SKIN, SWEET_SKIN = potato_skin(512), sweet_potato_skin(512)
+POTATO_SKIN, SWEET_SKIN = potato_skin(512), sweet_potato_skin(512, dug=True)
 M = {
     # (no bands woven round them (the owner's: stiff and too regular, like a barrel's hoops), no creases' grime round them; the weave pressed
     # in, the cloth rough (0.95))
@@ -809,14 +809,17 @@ def lathe_veg(name, prof, seg, mat):
     return mesh_object(name, bm, mat)
 
 
-def onion(name, x, y, z, size, rot=(0.0, 0.0, 0.0)):
-    """a yellow onion: a squat ball drawn up into a pointed neck, a flat root end with a short tuft; `size` its radius; 12 round"""
+def onion(name, x, y, z, size, rot=(0.0, 0.0, 0.0), coarse=False):
+    """a yellow onion: a squat ball drawn up into a pointed neck, a flat root end with a short tuft; `size` its radius; 12 round. `coarse`:
+    one deep in a sack's heap (item 1197: small there, and many of them), 8 round and its profile in fewer steps"""
     rnd = __import__("random").Random(name)
     sq = 0.82 + 0.1 * rnd.random()
     # (item 532: its base flatter and its shoulders drawn up into a longer neck, so it reads an onion and not a ball from any side)
     prof = [(0.3, -0.84), (0.7, -0.74), (0.96, -0.46), (1.0, -0.12), (0.9, 0.26), (0.62, 0.6), (0.3, 0.88), (0.12, 1.14), (0.05, 1.42)]
+    if coarse:
+        prof = [(0.3, -0.84), (0.9, -0.62), (1.0, -0.12), (0.84, 0.36), (0.42, 0.8), (0.1, 1.2), (0.05, 1.42)]
     # (10 round (item 555: 12; an onion's outline as round, its veins in its picture))
-    o = lathe_veg(name, [(r * size, h * size * sq) for r, h in prof], 10, "onion")
+    o = lathe_veg(name, [(r * size, h * size * sq) for r, h in prof], 8 if coarse else 10, "onion")
     o.location = P(x, y, z)
     o.rotation_euler = rot
     root = lathe_veg(name + "Root", [(0.22 * size, -0.95 * size * sq), (0.26 * size, -0.86 * size * sq)], 8, "onion_root")
@@ -896,6 +899,12 @@ def board(name, cx, cy, cz, w, h, d, strip=None, flip=False, face=None):
 # tubers themselves are), the loose tubers still standing out of it. One mesh a sack ("ProducePotatoHeap", "ProduceSweetHeap",
 # "ProduceOnionHeap"), for the game to hide with the rest of what's in the sack when there's none left ----
 HEAP_TOP, HEAP_EDGE, HEAP_N, HEAP_PX = 0.04, -0.012, 10, 512
+# (item 1197, the owner's 「然後東西比例不太對」: the sacks' potatoes, sweet potatoes and onions were made big (a potato 12 cm long, a sweet
+# potato 21 by 9, an onion 9 across) and the sacks are drawn 1.4 times (the owner's): 17, 30 and 12.6 cm in the room, beside the crates'
+# tomatoes at their 7 cm drawn 1.11 times (7.8 cm), a sweet potato wider than the sack's mouth. Each kind as much smaller, the sacks as they
+# were: in the room a potato 10 cm, a sweet potato 21 by 8.8, an onion 9 across, as the crates' vegetables are, a little over their size;
+# their heaps in the mouths more of them for it; the sweet potatoes a little smaller again, 19 by 7.8, and their skin as dug (tubers.py))
+TUBER_K = {"potato": 0.6, "sweet": 0.62, "onion": 0.71}
 HEAP_REACH = 0.98                # (how far out toward the cloth, of the mouth's radius)
 HEAP_NAMES = {"potato": "ProducePotatoHeap", "sweet": "ProduceSweetHeap", "onion": "ProduceOnionHeap"}
 
@@ -1001,29 +1010,30 @@ def heap_of(kind, tx, tz, h, top, A0, cloth=None):
     rnd = __import__("random").Random(len(parts) * 17 + 3)
     seg = len(top)
     R = sum(top) / seg
-    step = {"potato": 0.064, "sweet": 0.08, "onion": 0.064}[kind]
-    keep = {"potato": 0.07, "sweet": 0.06, "onion": 0.055}[kind]
+    step = {"potato": 0.064, "sweet": 0.08, "onion": 0.064}[kind] * TUBER_K[kind] * 1.1
+    keep = {"potato": 0.07, "sweet": 0.06, "onion": 0.055}[kind] * TUBER_K[kind]
+    K = TUBER_K[kind]
     n = int(R / step) + 1
     made = []
     k = 0
     for gi in range(-n, n + 1):
         for gj in range(-n, n + 1):
-            dx = gi * step + (0.5 * step if gj % 2 else 0.0) + rnd.uniform(-0.01, 0.01)
-            dz = gj * step * 0.88 + rnd.uniform(-0.01, 0.01)
+            dx = gi * step + (0.5 * step if gj % 2 else 0.0) + rnd.uniform(-0.01, 0.01) * K
+            dz = gj * step * 0.88 + rnd.uniform(-0.01, 0.01) * K
             r = math.hypot(dx, dz)
             if r > R - keep:
                 continue
             y = h + 0.002 + 0.02 * max(0.0, 1 - (r / R) ** 2)
             name = f"{HEAP_NAMES[kind]}Part{k}"
             if kind == "potato":
-                o = tuber(name, tx + dx, y, max(WALL_Z + 0.04, tz + dz), 0.054 * rnd.uniform(0.9, 1.05), "potato",
+                o = tuber(name, tx + dx, y, max(WALL_Z + 0.04 * K, tz + dz), 0.054 * K * rnd.uniform(0.9, 1.05), "potato",
                           rot=(rnd.uniform(0, 6.3), rnd.uniform(0, 6.3), rnd.uniform(0, 6.3)))
             elif kind == "sweet":
-                o = tuber(name, tx + dx, y, max(WALL_Z + 0.04, tz + dz), 0.047 * rnd.uniform(0.9, 1.05), "sweet",
+                o = tuber(name, tx + dx, y, max(WALL_Z + 0.04 * K, tz + dz), 0.047 * K * rnd.uniform(0.9, 1.05), "sweet",
                           rot=(rnd.uniform(-0.2, 0.2), rnd.uniform(-0.3, 0.3), rnd.uniform(0, 6.3)))
             else:
-                o = onion(name, tx + dx, y, max(WALL_Z + 0.04, tz + dz), 0.041 * rnd.uniform(0.9, 1.05),
-                          rot=(rnd.uniform(-0.6, 0.6), rnd.uniform(-0.6, 0.6), rnd.uniform(0, 6.3)))
+                o = onion(name, tx + dx, y, max(WALL_Z + 0.04 * K, tz + dz), 0.041 * K * rnd.uniform(0.9, 1.05),
+                          rot=(rnd.uniform(-0.6, 0.6), rnd.uniform(-0.6, 0.6), rnd.uniform(0, 6.3)), coarse=True)
             made.append(o)
             k += 1
     # (each its own copy (the templates' meshes are shared), lifted clear of the cloth as the loose ones are, the little roots of an onion with it)
@@ -1032,6 +1042,34 @@ def heap_of(kind, tx, tz, h, top, A0, cloth=None):
             o.data = o.data.copy()
         if cloth is not None:
             settle(o, cloth)
+    # (item 1197: the smaller tubers close-packed lie into one another; a face of one with every corner inside a neighbour can't be seen, and
+    # goes, as the deep ones do below: the heap's potatoes were 6,340 triangles, 39 of them)
+    bpy.context.view_layer.update()
+    trees = [(o, world_bvh([o]), o.matrix_world.translation.copy()) for o in made]
+    buried_n = 0
+    for o in made:
+        mw = o.matrix_world.copy()
+        c = mw.translation
+        near = [t for (q, t, qc) in trees if q is not o and (qc - c).length < 0.16 * K + 0.03]
+        if not near:
+            continue
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+
+        def buried(v):
+            p = mw @ v.co
+            for t in near:
+                loc, nrm, _, _ = t.find_nearest(p)
+                if loc is not None and (p - loc).dot(nrm) < -0.0005:
+                    return True
+            return False
+        vin = {v.index: buried(v) for v in bm.verts}
+        gone = [f for f in bm.faces if all(vin[v.index] for v in f.verts)]
+        buried_n += len(gone)
+        bmesh.ops.delete(bm, geom=gone, context="FACES")
+        bm.to_mesh(o.data)
+        bm.free()
+    print("HEAP_BURIED", HEAP_NAMES[kind], buried_n, "faces")
     every = []
     for o in made:
         every.append(o)
@@ -1193,35 +1231,37 @@ for i, (x, z, h, r, mat, lean, kind) in enumerate(SACKS):
     heap = []
     # (what's in it, heaped up out of the cuff: a ring round inside the mouth at heights each its own, more on top, as full as a sack can
     # be; a couple at the front leaning out on the cuff)
+    # (item 1197: each kind TUBER_K as big, and as much lower over the mouth; the ring and the edge where they were, the ones on top closer)
+    K = TUBER_K[kind]
     if kind == "potato":
         for k in range(7):
             a = 2 * math.pi * k / 7 + 0.3
-            heap.append(tuber(f"ProducePotato{i}{k}", tx + mouth * 0.55 * math.cos(a), h + 0.012 + 0.01 * ((k * 3) % 4) / 3, tz + mouth * 0.55 * math.sin(a),
-                              0.057, "potato", rot=(k * 0.7, k * 1.3 + a, k * 0.4)))
+            heap.append(tuber(f"ProducePotato{i}{k}", tx + mouth * 0.55 * math.cos(a), h + (0.012 + 0.01 * ((k * 3) % 4) / 3) * K, tz + mouth * 0.55 * math.sin(a),
+                              0.057 * K, "potato", rot=(k * 0.7, k * 1.3 + a, k * 0.4)))
         for k, da in enumerate((-0.7, 0.75)):
             a = front + da
-            heap.append(tuber(f"ProducePotatoEdge{i}{k}", tx + mouth * 0.84 * math.cos(a), h + 0.022, tz + mouth * 0.84 * math.sin(a), 0.056, "potato",
+            heap.append(tuber(f"ProducePotatoEdge{i}{k}", tx + mouth * 0.84 * math.cos(a), h + 0.022 * K, tz + mouth * 0.84 * math.sin(a), 0.056 * K, "potato",
                               rot=lean_out(a, 0.35)))
         for k, (dx_, dz_, dy) in enumerate([(-0.035, -0.02, 0.0), (0.04, -0.015, 0.012), (0.0, 0.04, 0.006)]):
-            heap.append(tuber(f"ProducePotatoTop{i}{k}", tx + dx_, h + 0.062 + dy, tz + dz_, 0.056, "potato", rot=(k * 1.1, k * 0.7, k * 0.9)))
+            heap.append(tuber(f"ProducePotatoTop{i}{k}", tx + dx_ * K, h + (0.062 + dy) * K, tz + dz_ * K, 0.056 * K, "potato", rot=(k * 1.1, k * 0.7, k * 0.9)))
     elif kind == "onion":
         for k in range(6):
             a = 2 * math.pi * k / 6 + i
-            heap.append(onion(f"ProduceOnion{i}{k}", tx + mouth * 0.55 * math.cos(a), h + 0.018 + 0.008 * (k % 3) / 2, tz + mouth * 0.55 * math.sin(a), 0.045,
+            heap.append(onion(f"ProduceOnion{i}{k}", tx + mouth * 0.55 * math.cos(a), h + (0.018 + 0.008 * (k % 3) / 2) * K, tz + mouth * 0.55 * math.sin(a), 0.045 * K,
                               rot=(0.3 * math.cos(a), 0.3 * math.sin(a), k)))
         for k, da in enumerate((-0.75, 0.7)):
             a = front + da
-            heap.append(onion(f"ProduceOnionEdge{i}{k}", tx + mouth * 0.86 * math.cos(a), h + 0.03, tz + mouth * 0.86 * math.sin(a), 0.043,
+            heap.append(onion(f"ProduceOnionEdge{i}{k}", tx + mouth * 0.86 * math.cos(a), h + 0.03 * K, tz + mouth * 0.86 * math.sin(a), 0.043 * K,
                               rot=(0.5 * math.sin(a), -0.5 * math.cos(a), k * 1.7)))
         for k, (dx_, dz_, dy) in enumerate([(-0.03, -0.02, 0.0), (0.035, 0.0, 0.008), (0.0, 0.04, 0.004)]):
-            heap.append(onion(f"ProduceOnionTop{i}{k}", tx + dx_, h + 0.068 + dy, tz + dz_, 0.044, rot=(0.2 * k, -0.15 * k, k)))
+            heap.append(onion(f"ProduceOnionTop{i}{k}", tx + dx_ * K, h + (0.068 + dy) * K, tz + dz_ * K, 0.044 * K, rot=(0.2 * k, -0.15 * k, k)))
     else:
         for k, (dx_, dz_, dy, a) in enumerate([(-0.06, -0.05, 0.0, 0.4), (0.07, 0.0, 0.012, -0.6), (-0.02, 0.07, 0.004, 1.2), (0.03, -0.02, 0.05, 0.1)]):
-            heap.append(tuber(f"ProduceSweet{i}{k}", tx + dx_, h + 0.014 + dy, tz + dz_, 0.05, "sweet", rot=(0.0, 0.15 * k, a)))
+            heap.append(tuber(f"ProduceSweet{i}{k}", tx + dx_, h + (0.014 + dy) * K, tz + dz_, 0.05 * K, "sweet", rot=(0.0, 0.15 * k, a)))
         # (two at the front's sides: one laid out over the cuff, one stood up out of the heap against it)
         for k, (da, rr_, dy, tilt) in enumerate(((-0.6, 0.74, 0.03, 0.32), (0.85, 0.66, 0.05, -0.55))):
             a = front + da
-            heap.append(tuber(f"ProduceSweetEdge{i}{k}", tx + mouth * rr_ * math.cos(a), h + dy, tz + mouth * rr_ * math.sin(a), 0.05, "sweet",
+            heap.append(tuber(f"ProduceSweetEdge{i}{k}", tx + mouth * rr_ * math.cos(a), h + dy * K, tz + mouth * rr_ * math.sin(a), 0.05 * K, "sweet",
                               rot=lean_out(a, tilt)))
     # (each lifted till it's clear of the cloth: on the cuff, not through it)
     lifts = {o.name: round(settle(o, cloth), 3) for o in heap}
@@ -1302,7 +1342,7 @@ sealed_sack("ProduceSackSealed", -0.81, -0.08, 0.75, 0.38, 0.3, -0.12, "sackP", 
 # front of the sacks (item 262) and were drawn deeper (item 524))
 # (item 641, the Tester's: it touched the full sweet potatoes' sack (0.1 cm): 1.2 cm along and 0.5 out, 1.3 cm clear of it, scanned. Not
 # further out: within 10 cm of the root crate's back (0.245 out, as the game sets it) it's hidden behind it from the front)
-loose = tuber("ProduceLoose0", -0.219, 0.034, 0.09, 0.055, "potato", rot=(0.25, 0.0, 1.45))
+loose = tuber("ProduceLoose0", -0.219, 0.034 * TUBER_K["potato"], 0.09, 0.055 * TUBER_K["potato"], "potato", rot=(0.25, 0.0, 1.45))
 # ---- (item 641, the Tester's: emptied and rolled down, the sacks either side of it laid their rolls 2.4 and 3.2 cm into it) each emptied
 # sack's roll pushed in round it toward its own middle, as cloth lies against something there: a column at a time (the roll's cross-section
 # at one bearing, moved as one, never squashed thin), as far as keeps it LOOSE_AIR clear of the potato, the columns either side taken part
@@ -1370,7 +1410,7 @@ def keep_off(name, cx, cz, other):
 for i, (x, z, h, r, mat, lean, kind) in enumerate(SACKS):
     print("KEPT_OFF", f"ProduceSackEmpty{i}", keep_off(f"ProduceSackEmpty{i}", x, z, loose), "columns")
 # (a potato and an onion: the owner's)
-onion("ProduceLooseOnion", 0.24, 0.044, 0.31, 0.044, rot=(1.4, 0.3, 0.6))
+onion("ProduceLooseOnion", 0.24, 0.044 * TUBER_K["onion"], 0.31, 0.044 * TUBER_K["onion"], rot=(1.4, 0.3, 0.6))
 # ---- the stepped stand of six wooden baskets that stood beside the onions' sack is gone (the owner's, 2026-11-15: crossed out, and "take
 # it" when asked); the summer vegetables are in the crate and the wicker basket in front of the sacks now (item 133) ----
 
