@@ -1,25 +1,22 @@
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
-import { StaticBatch } from '@/scene/render/StaticBatch'
-import { useGLTF } from '@react-three/drei'
-import { onSky, skyNow } from './ambient'
-import type { Sky } from '@/game/world/clock'
+import { StaticBatch, mergeByMaterial } from '@/scene/render/StaticBatch'
 import { SIGN_FONT } from '@/scene/props/signFont'
 import { STORE, STORE_STATE, WALL_OUT, FRIDGE_GAP, FRIDGE, handOver, nameOver, WC_ROOM, BACK_TOP, ROOM_K } from '@/shops/grill/bar'
 import { EditBlock, Movable } from '@/shops/grill/editor/Movable'
 import { PatternMat } from '@/scene/props/PatternMat'
 import { getEdit } from '@/shops/grill/edit'
 import { setTip } from '@/scene/interact/hoverTip'
-import { canvasTex, WALL_H, BASE_DEPTH, FRIEZE_H, plasterTint } from './base'
-import { WcWall, WC_T, WcMass, WC_CAP, HiddenFromBehind, SOFT_RAMP, WC_PLASTER } from './wc'
+import { canvasTex, WALL_H, BASE_DEPTH, FRIEZE_H } from './base'
+import { WcWall, WC_T, WcMass, WC_CAP, HiddenFromBehind } from './wc'
 import { NO_RAY } from '@/scene/interact/pickable'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { unlitShade, lightOn } from '@/game/world/roomLights'
 import { getLights, pressLightSwitch } from '@/scene/render/lightsStore'
 import { QUALITY } from '@/scene/render/quality'
 import { tick } from '@/scene/kit/speed'
-import { hangShojiSound, lightSwitchSound } from '@/shops/grill/sounds/restroomSound'
+import { lightSwitchSound, slideDoorSound } from '@/shops/grill/sounds/restroomSound'
 import { norenBreeze } from '@/shops/grill/guestbar/lanterns'
 import { getClock } from '@/ui/kit/clockStore'
 import { skyAt } from '@/game/world/clock'
@@ -877,195 +874,79 @@ const NOREN_PUSH_AT = 0.53, NOREN_HANG = 0.22, NOREN_BEND = 0.12, NOREN_ROWS = 1
  * back wall, by the far end (the end wall past the men's room is 19 cm wide, the rest of it the men's room behind); a click opens it or shuts
  * it, the sky outside seen through it (a plain colour of it as the day goes: WIN_SKY; the back wall's one face, nothing cut through it), the
  * air in through it: the noren in the doorway stirred toward the shop (WIN_AIR at the most, rad). Items 1065 to 1109 made it a shoji window
- * (a frame of dark sugi, two shoji on two tracks, upright bars outside), four times over (「窗太簡陋，日式風」「小窗戶看起來很像門」「沒看過
- * 日式裝潢是這樣的。」), and the owner asked for another style (item 1176, 「有沒有其它樣式可套」): a 下地窓 now, the window of a tea room's
- * earthen wall (blender/storewindow.py, 616 triangles): no frame, the plaster open where the wall's own lattice shows, its edge rounded into
- * the opening (StoreWinRim: coloured as the wall's plaster at its height, its outer edge's normals the wall's, so it melts into the wall: the
- * wall is one face, so the opening's depth is the lip's height); thin bamboo upright, reeds across behind them, bound with vine where they
- * cross; inside, a shoji hung on two bent nails (掛障子 on 折釘), opened as a tea room's is: lifted off its nails, drawn off them toward the
- * room, carried along and hung on the two nails beside it (shojiAt; WIN_MOVE_S the whole of it). Its paper lit from outside while it's over
- * the opening, the lattice's shadow soft on it by day (WIN_GLOW); hung aside, plain paper in the room's light.
+ * four times over, item 1176 a tea room's 下地窓 with a shoji hung on bent nails; item 1198, the owner's 「窗這樣設計真的很怪，類似廁所那樣就
+ * 行了」: as the toilets' windows are (wc.tsx, by the toilet): a dark frame flat on the wall, washi lit from outside behind a dark lattice of
+ * near-square panes, and nothing more; two panels of it here (引き違い), the left one slid behind the right to open it, the sky in the half
+ * it leaves. The washi as the light outside is: the toilets' warm white by day, rose at dawn, amber at dusk, a moonlit grey by night (its lattice still plain against it).
  */
-// (its place on the wall: the old frame's, 0.76 by 0.36, its middle where it was: its top 0.24 under the wall's top, its end 0.06 off the
-// end wall; the lip's 0.71 by 0.43 inside that but for its top, 3.4 cm higher, 21 cm still under the wall's top)
+// (its place on the wall: the old frame's, 0.76 by 0.36, its middle where it was; the frame now 0.62 by 0.4 (the toilets' 0.5 by 0.4, wide
+// enough for two panels), its top 0.22 under the wall's top)
 const WIN_W = 0.76, WIN_H = 0.36, WIN_AIR = 0.2
-/** (item 1176) as blender/storewindow.py makes it: the opening and its corners' round; the hanging shoji, its frame's members, how far off
- * the wall it hangs (its outer face), how far along it hangs aside; the lattice's canes (along or up, how thick) and its ties, for their
- * shadows on the paper */
-const WIN_OW = 0.58, WIN_OH = 0.3, WIN_R = 0.035
-const WIN_SW = WIN_OW + 0.06, WIN_SH = WIN_OH + 0.06, WIN_STILE = 0.013, WIN_RAIL = 0.015
-const WIN_HANG_X = -0.036, WIN_ASIDE = WIN_SW + 0.05
-const WIN_CANES_V: [number, number][] = [[-0.216, 0.01], [-0.2, 0.009], [-0.07, 0.01], [0.058, 0.01], [0.073, 0.009], [0.19, 0.01]]
-const WIN_CANES_H: [number, number][] = [[-0.085, 0.007], [0.012, 0.007], [0.098, 0.007]]
-const WIN_TIES: [number, number][] = [[-0.208, -0.085], [-0.208, 0.098], [-0.07, 0.012], [0.0655, -0.085], [0.0655, 0.098], [0.19, 0.012]]
-/** the move: lifted off its nails 8 mm (its eyes' bars off their shanks, its top rail still under them), drawn off toward the room 7 cm (its
- * eyes past the nails' turned-up ends), carried along, pushed back onto the other two, let down; how long all of it takes, and where in it
- * (0..1) each step ends: lifted, drawn off, carried, pushed back (then let down) */
-const WIN_LIFT = 0.008, WIN_OFF = 0.07, WIN_MOVE_S = 0.9
-const WIN_STEPS = [0.12, 0.3, 0.7, 0.88] as const
-const STORE_WIN_URL = import.meta.env.BASE_URL + 'models/storeWindow.glb'
-useGLTF.preload(STORE_WIN_URL)
+/** (item 1198) the frame (outer, its members' width), the washi inside it, each panel (two, overlapping a stile's width at the middle), its
+ * stiles and its bars (the toilets': 1.2 cm, panes about 11 cm square), how far the left one slides to open */
+const WIN_FW = 0.62, WIN_FH = 0.4, WIN_FB = 0.03
+const WIN_IW = WIN_FW - 2 * WIN_FB, WIN_IH = WIN_FH - 2 * WIN_FB
+const WIN_PW = WIN_IW / 2 + 0.01, WIN_ST = 0.014, WIN_BAR = 0.012
+const WIN_SLIDE = WIN_IW / 2 - 0.01
+const WIN_MOVE_S = 0.6
 const winEase = (t: number) => { const u = Math.min(1, Math.max(0, t)); return u * u * (3 - 2 * u) }
-/** where the hanging shoji is (its outer face's middle: out, up, along) for how far it's come (k: 0 hung over the opening, 1 hung aside) */
-function shojiAt(k: number, out: THREE.Vector3) {
-  const [a, b, c, d] = WIN_STEPS
-  const lift = k < a ? winEase(k / a) : k > d ? winEase((1 - k) / (1 - d)) : 1
-  const off = k < a ? 0 : k < b ? winEase((k - a) / (b - a)) : k <= c ? 1 : k < d ? winEase((d - k) / (d - c)) : 0
-  const along = k < b ? 0 : k > c ? 1 : winEase((k - b) / (c - b))
-  return out.set(WIN_HANG_X - off * WIN_OFF, lift * WIN_LIFT, -along * WIN_ASIDE)
-}
 const WIN_OUT = new THREE.MeshToonMaterial({ color: '#2b3646' })
 /** what's seen out of it in each part of the day: a pale overcast sky by day, a warm one at dawn and dusk, the night's dark blue */
 const WIN_SKY = { day: new THREE.Color('#aebfcc'), dawn: new THREE.Color('#c8ad94'), dusk: new THREE.Color('#9a7f86'), night: new THREE.Color('#2b3646') }
-/**
- * (item 1109, the owner's 「沒看過日式裝潢是這樣的。」: drawn as the round window's (its sky's blue through it: the owner's for that one), the
- * panes read as glass in a sash) the shoji's washi as the light outside falls on it: warm white by day, a pale rose at dawn, amber at dusk,
- * dim by night; the fibres of handmade paper on it. In the round window's 512 square's measure
- */
-function drawShojiPaper(g: CanvasRenderingContext2D, sky: Sky) {
-  const tone: Record<Sky, [string, string]> = { day: ['#fcf8ee', '#f1e8d3'], dawn: ['#f8eee8', '#ecdcd4'], dusk: ['#fce8c8', '#f0ca98'], night: ['#6e6b66', '#57544f'] }
-  const [top, foot] = tone[sky] ?? tone.day
-  const gr = g.createLinearGradient(0, 0, 0, 512)
-  gr.addColorStop(0, top); gr.addColorStop(1, foot)
-  g.fillStyle = gr; g.fillRect(0, 0, 512, 512)
-  const night = sky === 'night'
-  // (its short fibres a shade darker, its long ones and the odd thick one lighter)
-  g.lineWidth = 1
-  g.strokeStyle = night ? 'rgba(30,26,20,0.14)' : 'rgba(150,118,76,0.13)'
-  for (let k = 0; k < 170; k++) { const x = (k * 97) % 512, y = (k * 233) % 512; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 14, y + (k % 5) - 2); g.stroke() }
-  g.strokeStyle = night ? 'rgba(255,250,240,0.07)' : 'rgba(255,255,255,0.6)'
-  for (let k = 0; k < 60; k++) {
-    const x = (k * 151) % 512, y = (k * 89) % 512, a = (k * 0.71) % Math.PI
-    g.lineWidth = k % 9 ? 0.8 : 1.6
-    g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * 18 + 6, y + Math.sin(a) * 18 - 4, x + Math.cos(a) * 34, y + Math.sin(a) * 34); g.stroke()
-  }
-}
-/** the shoji's paper, its own colour (the room's light falls on it): the washi as drawShojiPaper draws it by day, on a small canvas */
-const WIN_PAPER = (() => {
-  if (typeof document === 'undefined') return null
-  const c = document.createElement('canvas')
-  c.width = c.height = 256
-  const g = c.getContext('2d')!
-  g.setTransform(0.5, 0, 0, 0.5, 0, 0)
-  drawShojiPaper(g, 'day')
-  const t = new THREE.CanvasTexture(c)
-  t.colorSpace = THREE.SRGBColorSpace
-  return t
-})()
-/**
- * (item 1176) and the day's light through it from outside, its glow (the paper's emissive picture): the washi's tone for the part of the day
- * (drawShojiPaper) where the opening's behind it, in the opening's shape, dark where the plaster is; by day the lattice's shadow soft on it
- * (the bamboo, the reeds, the vine's ties; fainter at dawn and dusk, none by night), the whole softened once (one blur over the finished
- * picture). Laid on the paper as it hangs over the opening (its frame's inside, as the model's paper is), drawn again as the day turns
- */
-/** how much of the day's light comes through it for the part of the day (WIN_GLOW keeps it): by night next to none, the dark outside */
-let winGlowK = 1
-const WIN_GLOW = (() => {
-  if (typeof document === 'undefined') return null
-  const CW = 512, CH = 256
-  const c = document.createElement('canvas'), src = document.createElement('canvas')
-  c.width = src.width = CW; c.height = src.height = CH
-  const g = c.getContext('2d')!, s = src.getContext('2d')!
-  const t = new THREE.CanvasTexture(c)
-  t.colorSpace = THREE.SRGBColorSpace
-  const z0 = -WIN_SW / 2 + WIN_STILE, z1 = WIN_SW / 2 - WIN_STILE, y0 = -WIN_SH / 2 + WIN_RAIL, y1 = WIN_SH / 2 - WIN_RAIL
-  const X = (z: number) => ((z - z0) / (z1 - z0)) * CW, Y = (y: number) => (1 - (y - y0) / (y1 - y0)) * CH
-  const draw = () => {
-    const sky = skyNow()
-    winGlowK = sky === 'day' ? 1 : sky === 'night' ? 0.06 : 0.7
-    s.setTransform(1, 0, 0, 1, 0, 0)
-    s.fillStyle = '#000'; s.fillRect(0, 0, CW, CH)
-    s.save()
-    const hole = new Path2D()
-    hole.roundRect(X(-WIN_OW / 2), Y(WIN_OH / 2), X(WIN_OW / 2) - X(-WIN_OW / 2), Y(-WIN_OH / 2) - Y(WIN_OH / 2), (WIN_R / (z1 - z0)) * CW)
-    s.clip(hole)
-    s.setTransform(CW / 512, 0, 0, CH / 512, 0, 0)
-    drawShojiPaper(s, sky)
-    s.setTransform(1, 0, 0, 1, 0, 0)
-    const shade = sky === 'day' ? 0.34 : sky === 'night' ? 0 : 0.2
-    if (shade) {
-      s.fillStyle = 'rgba(74,56,34,' + shade + ')'
-      for (const [zc, d] of WIN_CANES_V) { const w = (d / (z1 - z0)) * CW * 1.15; s.fillRect(X(zc) - w / 2, 0, w, CH) }
-      for (const [yc, d] of WIN_CANES_H) { const h = (d / (y1 - y0)) * CH * 1.15; s.fillRect(0, Y(yc) - h / 2, CW, h) }
-      // (the vine's X over its crossings, a shade darker)
-      s.strokeStyle = 'rgba(52,36,20,' + shade * 1.3 + ')'
-      s.lineWidth = 3
-      for (const [zc, yc] of WIN_TIES) {
-        const r = (0.013 / (z1 - z0)) * CW * 0.7
-        s.beginPath(); s.moveTo(X(zc) - r, Y(yc) - r); s.lineTo(X(zc) + r, Y(yc) + r); s.moveTo(X(zc) + r, Y(yc) - r); s.lineTo(X(zc) - r, Y(yc) + r); s.stroke()
-      }
-    }
-    s.restore()
-    // (softened once, the whole picture: the shadows' and the opening's edges)
-    g.filter = 'blur(2.5px)'
-    g.clearRect(0, 0, CW, CH)
-    g.drawImage(src, 0, 0)
-    g.filter = 'none'
-    t.needsUpdate = true
-  }
-  draw()
-  onSky(draw)
-  return t
-})()
+/** (item 1198) the washi lit from outside, in each part of the day (the toilets' window's warm white by day) */
+const WIN_WASHI = { day: new THREE.Color('#fff8ea'), dawn: new THREE.Color('#f8eadc'), dusk: new THREE.Color('#f5d9ae'), night: new THREE.Color('#8e939c') }
 const WIN_SAYS = { title: '窗', open: '點一下關窗', shut: '點一下開窗（開著時，風會吹動倉庫的門簾）' }
-/** how far a point (along, up) is out of the opening's rounded rectangle (- inside) */
-function outOfOpening(z: number, y: number) {
-  const dz = Math.abs(z) - (WIN_OW / 2 - WIN_R), dy = Math.abs(y) - (WIN_OH / 2 - WIN_R)
-  return Math.hypot(Math.max(dz, 0), Math.max(dy, 0)) + Math.min(Math.max(dz, dy), 0) - WIN_R
-}
 function StoreWindow({ x, y0, zc }: { x: number; y0: number; zc: number }) {
-  const gltf = useGLTF(STORE_WIN_URL) as unknown as { scene: THREE.Group }
-  const shoji = useRef<THREE.Group>(null)
+  const slide = useRef<THREE.Group>(null)
   // (item 1096: all of it ROOM_K the size about its middle on the wall's face)
   const yc = y0 + WIN_H * ROOM_K / 2
-  // (the lip in the wall's own plaster (WcWall's: its cream by height, the soft ramp the stock room's walls take), the bamboo, reeds, vine,
-  // nails and the shoji's frame one picture in the room's toon light, the paper its own colour lit by the room and its glow the day's light
-  // through it. The lip, the lattice and the nails in a batch (two draws), the shoji (it moves) its own two, the sky's plane one)
+  // (flat on the wall as the toilets' is, each a plane facing out of it: the sky just off the wall, the left panel, the right panel over it,
+  // the frame over all; each part's pieces folded together by material: the sky, the right panel's washi and bars and the frame still (four
+  // draws), the left panel's washi and bars sliding (two))
   const made = useMemo(() => {
-    const src = (gltf.scene.getObjectByName('StoreWinLattice') as THREE.Mesh).material as THREE.MeshStandardMaterial
-    const wood = new THREE.MeshToonMaterial({ map: src.map ?? null, gradientMap: SOFT_RAMP })
-    wood.name = 'StoreWinWood'
-    const paper = new THREE.MeshToonMaterial({ map: WIN_PAPER, emissive: '#ffffff', emissiveMap: WIN_GLOW, emissiveIntensity: 1, gradientMap: SOFT_RAMP })
-    paper.name = 'StoreWinPaper'
-    const plaster = new THREE.MeshToonMaterial({ color: '#ffffff', vertexColors: true, gradientMap: SOFT_RAMP })
-    plaster.name = 'StoreWinPlaster'
-    // (the lip: each point the wall's plaster at its height in the stock room; its outer edge, on the wall, facing as the wall does)
-    const rimGeo = (gltf.scene.getObjectByName('StoreWinRim') as THREE.Mesh).geometry.clone()
-    const pos = rimGeo.attributes.position, nrm = rimGeo.attributes.normal, col = new Float32Array(pos.count * 3), cc = new THREE.Color()
-    for (let i = 0; i < pos.count; i++) {
-      plasterTint(yc + pos.getY(i) * ROOM_K, cc).multiply(WC_PLASTER)
-      col[i * 3] = cc.r; col[i * 3 + 1] = cc.g; col[i * 3 + 2] = cc.b
-      if (outOfOpening(pos.getZ(i), pos.getY(i)) > 0.05) nrm.setXYZ(i, -1, 0, 0)
-    }
-    rimGeo.setAttribute('color', new THREE.BufferAttribute(col, 3))
-    const piece = (name: string, mat: THREE.Material) => {
-      const o = gltf.scene.getObjectByName(name) as THREE.Mesh
-      const m = new THREE.Mesh(o.geometry, mat)
-      m.name = name
+    const paper = new THREE.MeshBasicMaterial({ color: WIN_WASHI.day, toneMapped: false })
+    paper.name = 'StoreWinWashi'
+    const bar = new THREE.MeshToonMaterial({ color: '#3a2416' })
+    bar.name = 'StoreWinBar'
+    const rim = new THREE.MeshToonMaterial({ color: '#2e1d12' })
+    rim.name = 'StoreWinFrame'
+    const plane = (w: number, h: number, px: number, py: number, pz: number, mat: THREE.Material) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat)
+      m.position.set(px, py, pz)
       m.raycast = NO_RAY
       return m
     }
-    const rim = new THREE.Mesh(rimGeo, plaster)
-    rim.name = 'StoreWinRim'
-    rim.raycast = NO_RAY
-    const fixed = new THREE.Group()
-    fixed.add(rim, piece('StoreWinLattice', wood))
-    const hung = new THREE.Group()
-    hung.add(piece('StoreShoji', wood), piece('StoreShojiPaper', paper))
-    return { wood, paper, plaster, rimGeo, fixed, hung }
-  }, [gltf, yc])
-  useEffect(() => () => { made.wood.dispose(); made.paper.dispose(); made.plaster.dispose(); made.rimGeo.dispose() }, [made])
+    /** one panel, its middle at `cx`, its washi `z` off the wall and its stiles and bars a little further out */
+    const panel = (cx: number, z: number) => {
+      const g = new THREE.Group()
+      g.add(plane(WIN_PW, WIN_IH, cx, 0, z, paper))
+      for (const dx of [-WIN_PW / 2 + WIN_ST / 2, WIN_PW / 2 - WIN_ST / 2]) g.add(plane(WIN_ST, WIN_IH, cx + dx, 0, z + 0.0015, bar))
+      for (const dx of [-WIN_PW / 6, WIN_PW / 6]) g.add(plane(WIN_BAR, WIN_IH, cx + dx, 0, z + 0.0015, bar))
+      for (const dy of [-WIN_IH / 6, WIN_IH / 6]) g.add(plane(WIN_PW, WIN_BAR, cx, dy, z + 0.0015, bar))
+      return g
+    }
+    const still = new THREE.Group()
+    still.add(plane(WIN_IW, WIN_IH, 0, 0, 0.001, WIN_OUT))
+    still.add(panel(WIN_IW / 2 - WIN_PW / 2, 0.006))
+    for (const [w, h, px, py] of [[WIN_FW, WIN_FB, 0, WIN_FH / 2 - WIN_FB / 2], [WIN_FW, WIN_FB, 0, -WIN_FH / 2 + WIN_FB / 2],
+      [WIN_FB, WIN_FH, -WIN_FW / 2 + WIN_FB / 2, 0], [WIN_FB, WIN_FH, WIN_FW / 2 - WIN_FB / 2, 0]]) still.add(plane(w, h, px, py, 0.009, rim))
+    const moving = panel(-WIN_IW / 2 + WIN_PW / 2, 0.003)
+    mergeByMaterial(still)
+    mergeByMaterial(moving)
+    return { paper, bar, rim, still, moving }
+  }, [])
+  useEffect(() => () => {
+    made.paper.dispose(); made.bar.dispose(); made.rim.dispose()
+    for (const g of [made.still, made.moving]) g.traverse((o) => (o as THREE.Mesh).geometry?.dispose())
+  }, [made])
   useFrame((_, dt) => {
     const st = STORE_STATE, step = tick(dt) / WIN_MOVE_S
     st.winK += Math.max(-step, Math.min(step, (st.win ? 1 : 0) - st.winK))
-    const k = st.winK
-    if (shoji.current) shojiAt(k, shoji.current.position)
-    // (lit from outside while it hangs over the opening; drawn off it, plain paper in the room's light)
-    const over = 1 - winEase(k / WIN_STEPS[1])
-    made.paper.emissiveIntensity = over * winGlowK
-    made.paper.color.setScalar(0.78 + 0.22 * (1 - over))
-    // (the sky out there as the day goes, eased over a few seconds)
-    if (k > 0) WIN_OUT.color.lerp(WIN_SKY[skyAt(getClock().minute) as keyof typeof WIN_SKY] ?? WIN_SKY.night, Math.min(1, dt * 1.5))
+    if (slide.current) slide.current.position.x = winEase(st.winK) * WIN_SLIDE
+    // (the washi as the light outside is, and the sky out there as the day goes, each eased over a few seconds)
+    const sky = (skyAt(getClock().minute) as keyof typeof WIN_SKY) ?? 'night'
+    made.paper.color.lerp(WIN_WASHI[sky] ?? WIN_WASHI.night, Math.min(1, dt * 1.5))
+    if (st.winK > 0) WIN_OUT.color.lerp(WIN_SKY[sky] ?? WIN_SKY.night, Math.min(1, dt * 1.5))
   })
   const says = () => ({ title: WIN_SAYS.title, hint: STORE_STATE.win ? WIN_SAYS.open : WIN_SAYS.shut })
   const hits = {
@@ -1073,30 +954,20 @@ function StoreWindow({ x, y0, zc }: { x: number; y0: number; zc: number }) {
       e.stopPropagation()
       if (getEdit().on) return
       STORE_STATE.win = !STORE_STATE.win
-      hangShojiSound(0.5, WIN_MOVE_S)
+      slideDoorSound(STORE_STATE.win, 0.45, WIN_MOVE_S * 0.8)
       setTip(says())
     },
     onPointerOver: (e: ThreeEvent<PointerEvent>) => { e.stopPropagation(); if (getEdit().on) return; handOver.onPointerOver(e as never); setTip(says()) },
     onPointerOut: (e: ThreeEvent<PointerEvent>) => { handOver.onPointerOut(e as never); setTip(null) },
   }
-  // (its parts in the stock room's frame: along the wall z, up y, out of the wall's face toward the room -x; the model's origin the opening's
-  // middle on the wall's face)
+  // (in the stock room's frame: along the wall z, up y, out of the wall's face toward the room -x; its own planes face +z, turned to it)
   return (
-    <group position={[x, yc, zc]} scale={ROOM_K}>
-      {/* (the outside seen through the opening: just off the wall's face, behind the lattice, its corners under the lip) */}
-      <mesh position={[-0.0005, 0, 0]} rotation-y={-Math.PI / 2} material={WIN_OUT} raycast={NO_RAY}><planeGeometry args={[WIN_OW, WIN_OH]} /></mesh>
-      {/* (the plaster's lip, the lattice and the four nails: still) */}
-      <StaticBatch>
-        <primitive object={made.fixed} />
-      </StaticBatch>
-      {/* (the hanging shoji, on its nails over the opening or on the two beside it; pointed at or clicked there too) */}
-      <group ref={shoji} position={[WIN_HANG_X, 0, 0]}>
-        <primitive object={made.hung} />
-        <mesh position={[-0.006, 0, 0]} material={STORE_BLOCK_MAT} {...hits}><boxGeometry args={[0.016, WIN_SH, WIN_SW]} /></mesh>
-      </group>
+    <group position={[x, yc, zc]} rotation-y={-Math.PI / 2} scale={ROOM_K}>
+      <primitive object={made.still} />
+      <group ref={slide}><primitive object={made.moving} /></group>
       {/* (pointed at, named; clicked, opened or shut) */}
-      <mesh name="store-window-hit" position={[-0.024, 0, 0]} material={STORE_BLOCK_MAT} {...hits}>
-        <boxGeometry args={[0.048, WIN_SH + 0.04, WIN_SW + 0.04]} />
+      <mesh name="store-window-hit" position={[0, 0, 0.012]} material={STORE_BLOCK_MAT} {...hits}>
+        <boxGeometry args={[WIN_FW + 0.04, WIN_FH + 0.04, 0.024]} />
       </mesh>
     </group>
   )
