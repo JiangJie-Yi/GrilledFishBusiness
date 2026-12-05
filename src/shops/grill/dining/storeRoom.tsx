@@ -22,6 +22,7 @@ import { getClock } from '@/ui/kit/clockStore'
 import { skyAt } from '@/game/world/clock'
 import { EARTH_Y } from '@/shops/grill/guestbar/ground'
 import { pointsEach } from './shrine'
+import { CoolPosters } from './coolPosters'
 import { GLOW } from './shrine'
 
 /** the stock room's doorway's frame (items 430): its posts' width in the wall's line, its head's height over the opening */
@@ -794,6 +795,8 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
       <HiddenFromBehind back={deep - 0.004}>
         {/* (item 1096: ROOM_K the size, as far under the top and from the end wall as it was in its measure) */}
         <Suspense fallback={null}><StoreWindow x={deep} y0={top - (0.24 + WIN_H) * ROOM_K} zc={zE - (0.06 + WIN_W / 2) * ROOM_K} /></Suspense>
+        {/* (item 1199: the summer posters beside it, and the 氷 flag's notice under it) */}
+        <CoolPosters x={deep} zEnd={zE} />
       </HiddenFromBehind>
       {/* (its lamp's light kept in it (item 754): unseen slabs where its open back and near end are, casting) */}
       <mesh castShadow geometry={shadeGeo} material={STORE_SHADE_MAT} raycast={NO_RAY} userData={shadeData} />

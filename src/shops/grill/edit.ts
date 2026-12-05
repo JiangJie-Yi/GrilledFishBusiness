@@ -109,6 +109,8 @@ const DEFAULT_GROUPS: Record<string, { zh: string; ja: string; members: string[]
   // owner's, 2026-11-25: 「留言板跟簽名要拆開看，簽名板 X: 0.175 然後也 Reset」): the cork board and its notes, under the shrine's shelf since
   // item 616, moved with the shrine's area (SHRINE_SHIFT); the signed pieces, the photographs and their ledge by the way in, 0.175 along their
   // wall too (its panel's X), made their place)
+  // (item 1199: the summer posters on the stock room's back wall and the 氷 flag's notice, one group)
+  'grp-coolposters': { zh: '清涼海報', ja: '夏のポスター', members: ['poster-nagisa', 'poster-kamome', 'poster-aozora', 'poster-kakigori'] },
   'grp-corkboard': { zh: '留言板', ja: '伝言板', members: ['sign-cork', 'cork-thanks', 'cork-boss', 'cork-fish', 'cork-toast', 'cork-night', 'cork-crayon',
     'cork-english', 'cork-bday', 'cork-saba', 'cork-stamps', 'cork-title'],
     // (item 1206, the owner's 「一樣位移候Reset」 over his panel's 留言板 (object axes, its frame the room's turn): X 1.455, Y 0.388, Z 0, made
@@ -773,7 +775,7 @@ export const pivotOf = (id: string): V3 => state.pivots[id] ?? [0, 0, 0]
  * sat half way up each piece; a chair's, a counter's, a fridge's, a vase's, a sack's at the middle of its base, as Maya's are set): turned
  * about it, it turns where it stands; sized about it, it grows up from where it stands and doesn't sink into it. A new piece that hangs goes on here.
  */
-export const HANGS = /^(barlamp|sidelamp|chochin|fishlantern|noren$|storenoren$|facade$|menutags$|outingphoto$|wallsigns$|catclock$|speaker$|exitsign$|lightswitch|wcswitch$|art-|knives$|altar$|viewcam-|sign-)|^wc2-[mf]-(lamp|noren|doornoren|dryer|towelbox|remote|paper|oto|pads)/
+export const HANGS = /^(barlamp|sidelamp|chochin|fishlantern|noren$|storenoren$|facade$|menutags$|outingphoto$|wallsigns$|catclock$|speaker$|exitsign$|lightswitch|wcswitch$|art-|knives$|altar$|viewcam-|sign-|poster-)|^wc2-[mf]-(lamp|noren|doornoren|dryer|towelbox|remote|paper|oto|pads)/
 // (each piece and each group whose pivot has been brought down to its foot, once: what was saved for it made up for then, so nothing moved)
 const KEY_FOOT = 'jgs-edit-foot-1'
 const KEY_GFOOT = 'jgs-edit-group-foot-2'

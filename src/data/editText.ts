@@ -359,6 +359,15 @@ PIECES_JA['回收燒烤串木桶'] = '使用済み焼き串の木桶'
 PIECES_JA['燒烤串木桶'] = '焼き串の木桶'
 PIECES_EN['回收燒烤串木桶'] = 'Used skewer bucket'
 PIECES_EN['燒烤串木桶'] = 'Skewer bucket'
+// (item 1199: the summer posters on the stock room's back wall)
+PIECES_JA['清涼海報（なぎさ生ビール）'] = '夏のポスター（なぎさ生ビール）'
+PIECES_JA['清涼海報（かもめハイボール）'] = '夏のポスター（かもめハイボール）'
+PIECES_JA['清涼海報（青空レモンサワー）'] = '夏のポスター（青空レモンサワー）'
+PIECES_JA['告示（かき氷はじめました）'] = '貼り紙（かき氷はじめました）'
+PIECES_EN['清涼海報（なぎさ生ビール）'] = 'Summer poster (Nagisa draught beer)'
+PIECES_EN['清涼海報（かもめハイボール）'] = 'Summer poster (Kamome highball)'
+PIECES_EN['清涼海報（青空レモンサワー）'] = 'Summer poster (Aozora lemon sour)'
+PIECES_EN['告示（かき氷はじめました）'] = 'Notice (shaved ice now served)'
 /** a piece's name in the panel's language */
 export function pieceName(zh: string, lang: Lang) {
   if (lang === 'en') {
