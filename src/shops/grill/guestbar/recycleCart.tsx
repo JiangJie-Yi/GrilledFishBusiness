@@ -4,7 +4,7 @@
 // (blender/wheeliebin.py: a lid of its own on a hinge along its back, what's in it under the rim, no paper on its front), and three of it here,
 // each its own: tinted by what goes in (PET bottles blue, cans yellow, glass grey (item 1169)), named as the pointer's over it (it lights up, its tag
 // says what goes in and what a click does), its lid lifted with a click and let down with another.
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
@@ -81,6 +81,9 @@ function tinted(geo: THREE.BufferGeometry, tint: string) {
   return g
 }
 
+/** (item 1178) the bins' lids for the stock keeper's hands, worked as a click works them: one lifted or let down (its index in KINDS' order:
+ * PET bottles, cans, glass), and how far up one is (radians up from shut); nothing while the bins aren't there */
+export const RECYCLE_LIDS: { set: ((i: number, open: boolean) => void) | null; up: (i: number) => number } = { set: null, up: () => 0 }
 /** the bins, standing (the row's foot's middle at the origin, their fronts toward +z): pointed at, each says what it is; clicked, its lid goes
  * up or down */
 export function RecycleCart() {
@@ -130,31 +133,42 @@ export function RecycleCart() {
   const where = (i: number) => bins[i].pivot.getWorldPosition(at.current)
   /** what a bin's tag says: what goes in, and what a click does now */
   const hintOf = (i: number) => `${KINDS[i].what}｜${lids.current[i].open ? '點一下蓋上' : '點一下打開蓋子'}`
+  /** a lid lifted or let down, by a click or by the stock keeper (item 1178) */
+  const flip = (i: number, open: boolean) => {
+    const s = lids.current[i]
+    s.open = open
+    s.moving = true
+    s.hit = false
+    s.hand = null
+    if (s.open) {
+      // (lifted: the hand takes its lip (the lip let go of the rim with a pop, if it was shut) and lifts it, quicker as it goes, and lets it
+      // go short of upright, still turning: on over by itself onto its stop. Already past there: helped on its way)
+      if (s.a > -0.05) binLidSound('lift', where(i))
+      if (s.a > -LID.lifted) s.hand = { a0: s.a, a1: -LID.lifted, v0: s.v, v1: -LIFT.v, t: 0, T: Math.max(0.1, LIFT.t * (s.a + LID.lifted) / LID.lifted) }
+      else s.v = Math.min(s.v, -1)
+    } else if (s.a < -LID.pushed) {
+      // (let down: pushed back over upright, and let go to fall shut by its own weight)
+      s.hand = { a0: s.a, a1: -LID.pushed, v0: s.v, v1: PUSH.v, t: 0, T: Math.max(0.1, PUSH.t * (-LID.pushed - s.a) / (LID.stop - LID.pushed)) }
+    } else s.v = Math.max(s.v, 0)
+  }
   const handlers = useMemo(() => KINDS.map((k, i) => ({
     onPointerOver: (e: ThreeEvent<PointerEvent>) => { handOver.onPointerOver(e); if (!getEdit().on) setTip({ title: k.name, hint: hintOf(i) }) },
     onPointerOut: (e: ThreeEvent<PointerEvent>) => { handOver.onPointerOut(e); setTip(null) },
     onClick: (e: ThreeEvent<MouseEvent>) => {
       e.stopPropagation()
       if (getEdit().on) return
-      const s = lids.current[i]
-      s.open = !s.open
-      s.moving = true
-      s.hit = false
-      s.hand = null
-      if (s.open) {
-        // (lifted: the hand takes its lip (the lip let go of the rim with a pop, if it was shut) and lifts it, quicker as it goes, and lets it
-        // go short of upright, still turning: on over by itself onto its stop. Already past there: helped on its way)
-        if (s.a > -0.05) binLidSound('lift', where(i))
-        if (s.a > -LID.lifted) s.hand = { a0: s.a, a1: -LID.lifted, v0: s.v, v1: -LIFT.v, t: 0, T: Math.max(0.1, LIFT.t * (s.a + LID.lifted) / LID.lifted) }
-        else s.v = Math.min(s.v, -1)
-      } else if (s.a < -LID.pushed) {
-        // (let down: pushed back over upright, and let go to fall shut by its own weight)
-        s.hand = { a0: s.a, a1: -LID.pushed, v0: s.v, v1: PUSH.v, t: 0, T: Math.max(0.1, PUSH.t * (-LID.pushed - s.a) / (LID.stop - LID.pushed)) }
-      } else s.v = Math.max(s.v, 0)
+      flip(i, !lids.current[i].open)
       setTip({ title: k.name, hint: hintOf(i) })
     },
   // eslint-disable-next-line react-hooks/exhaustive-deps
   })), [bins])
+  // (item 1178: the stock keeper's hands on them, sorting the recycling in)
+  useEffect(() => {
+    RECYCLE_LIDS.set = (i, open) => { if (lids.current[i] && lids.current[i].open !== open) flip(i, open) }
+    RECYCLE_LIDS.up = (i) => -(lids.current[i]?.a ?? 0)
+    return () => { RECYCLE_LIDS.set = null; RECYCLE_LIDS.up = () => 0 }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bins])
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05)
     for (let i = 0; i < bins.length; i++) {

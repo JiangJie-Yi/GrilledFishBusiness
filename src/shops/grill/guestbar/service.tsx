@@ -9,7 +9,7 @@ import { wareGeometry } from '@/shops/grill/kitchen/ware'
 import { HAND_MS } from '@/shops/grill/rooms/Restroom'
 import { STACK_CAP } from '@/game/service/plates'
 import { type Wares } from '@/game/service/ware'
-import { TISSUE_REACH_MS, SINK_BIN, isCan, type DrinkId, platingOf } from '@/shops/grill/bar'
+import { TISSUE_REACH_MS, SINK_BIN, emptyOf, type DrinkId, platingOf } from '@/shops/grill/bar'
 import { SEAT } from '@/scene/people/FolkFigure'
 import { PEOPLE_SCALE } from './staffPoses'
 import { BONES_GEO } from '@/shops/grill/kitchen/fishBones'
@@ -62,6 +62,12 @@ export type PlateRun = { key: number; seat: number; guest: number; phase: 'ready
   bones?: number; glass?: [number, number, number]
   /** (done with) what they drank, its bottle or can left where it stood (and a sake's cup), and how much was left in it */
   drink?: DrinkId; level?: number
+  /** (done with, item 1178) the empties of the drinks they'd had before that one, and whether the place's used paper was taken up with it:
+   * into the bins with the rest */
+  empties?: DrinkId[]; paper?: boolean
+  /** (item 1178) what was left on it is in the bins already (binThrow): never twice (a plate whose server was lost is binned then and flies
+   * on to the sink by itself, binned again there it was) */
+  binned?: boolean
   /** (done with) how dirty it's been left (game/plates' plateDirt: by how much was eaten off it) */
   dirt?: number
   /** (done with) the bowls, the renge and the chopsticks left at its place (item 600), cleared with it to the sink; `bare`: no plate, only
@@ -76,15 +82,21 @@ export const NEST_GAP = 0.0055
 export const SURFACE_RAY = new THREE.Raycaster(), SURFACE_HITS: THREE.Intersection[] = [], TOP_FROM = new THREE.Vector3(), DOWN_Y = new THREE.Vector3(0, -1, 0)
 export const UP_Y = new THREE.Vector3(0, 1, 0)
 /** what was left on cleared plates thrown into the bins by the sink (item 208, game/bins): the sticks, the fish's bones and the crumpled
- * tissues into the rubbish bin, the bottles and cans into the recycling bin; each bin's lid lifted a moment for what goes in it */
+ * tissues into the rubbish bin, the bottles and cans into the recycling bin; each bin's lid lifted a moment for what goes in it. Item 1178
+ * (「記得分類」): every empty the customer had at their place, each by what it is (bar's emptyOf: a PET bottle, a can, a glass bottle; a paper
+ * pack into the rubbish), and the place's used paper into the rubbish */
 export function binThrow(plates: readonly PlateRun[]) {
   let b = SINK_BIN.b
   const was = { ...b }
   for (const x of plates) {
+    if (x.binned) continue
+    x.binned = true
     b = toss(b, 'stick', x.sticks ?? 0)
     b = toss(b, 'bone', x.bones ?? 0)
     if (x.tissue) b = toss(b, 'tissue')
-    if (x.drink) b = toss(b, (isCan(x.drink) ? 'can' : 'bottle') as Waste)
+    if (x.paper) b = toss(b, 'paper')
+    for (const id of x.empties ?? []) b = toss(b, emptyOf(id) as Waste)
+    if (x.drink) b = toss(b, emptyOf(x.drink) as Waste)
   }
   SINK_BIN.b = b
   const now = performance.now()

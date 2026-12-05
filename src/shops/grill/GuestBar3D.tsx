@@ -2360,8 +2360,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       r.drink = who.drink as DrinkId
       r.level = 1 - (who.drunk ?? 0)
     } else { r.glass = undefined; r.drink = undefined }
+    // (item 1178: the empties of the drinks they'd had before, cleared with it into the bins, each by what it is)
+    const ate = shownRef.current.find((x) => x.id === r.guest)
+    r.empties = ate?.empties?.length ? [...ate.empties] : undefined
     // (item 1157: eaten clean, the place's paper spotted with soy and grease; changed for a new one as the plate's cleared)
-    if (waiters.current.length) { r.phase = 'dirty'; r.t = 0; SHIKI.used.add(r.seat) } else { r.phase = 'clear'; r.t = -CLEAR_DELAY }
+    // (and the place's used paper taken up with it, into the rubbish (item 1178))
+    if (waiters.current.length) { r.phase = 'dirty'; r.t = 0; SHIKI.used.add(r.seat); r.paper = true } else { r.phase = 'clear'; r.t = -CLEAR_DELAY }
   }
   /** (item 600) a plate's customer still sat at it (finishing their rice or soup, a tissue to their mouth): it's left till they're up and gone,
    * cleared then with their bowls and chopsticks in one trip (taken while they sat, the chopsticks after them were a second trip, and the
@@ -3212,10 +3216,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // (the basket with the day's first washed plates in it, dry already: taken back to the racks as any dry ones are)
     Object.assign(DRAIN, { n: START_DRAIN, left: START_DRAIN ? 0 : null })
     SINK_BIN.sticks = 0
-    SINK_BIN.b = { rubbish: 0, recycle: 0, cans: 0, bottles: 0 }
+    // (what's in them at the night's end put out after closing (game/bins))
+    SINK_BIN.b = { rubbish: 0, recycle: 0, cans: 0, pet: 0, glass: 0 }
     SINK_BIN.out = null
-    // (the bags stowed under the sink through the evening put out after closing (item 318))
-    SINK_BIN.stowed = { rubbish: 0, recycle: 0 }
     // (item 1157: every place's paper new for the next day)
     SHIKI.used.clear()
     SHIKI.swap.clear()
@@ -3728,6 +3731,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           }
           // (the empty, brought back, put in the crate of empties by the fridges; the next taken (item 210))
           if (s.wc?.who === 'drink' && (!s.drink || (s.drunk ?? 0) >= 1)) {
+            // (item 1178: the empty kept count of, by what it was, for the bins when their place is cleared)
+            if (s.drink) (s.empties ??= []).push(s.drink as DrinkId)
             s.drink = s.wc.pick ?? drinkFor(kindOf(s.id).kind, s.id)
             s.drunk = 0
             s.sipAt = undefined
@@ -7372,6 +7377,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     if (finished || homed) {
       // (those come to the sink by themselves (no one on the floor), each as dirty as it was left)
       let platesIn = 0
+      // (and what was left on them into the bins by the sink, as a server clearing them throws it (item 1178: with nobody on the floor the
+      // bins never filled))
+      const cameIn = runs.current.filter((r) => r.t === Infinity && r.phase !== 'home')
+      if (cameIn.length) binThrow(cameIn)
       for (const r of runs.current) if (r.t === Infinity && r.phase !== 'home') {
         if (!r.bare) { SINK.dirt.push(r.dirt ?? DIRT_BASE); SINK.kinds.push(r.kind ?? 'round'); platesIn++ }
         // (and what was left with it (item 600): into the sink with it, its place laid again from the cabinets, there being nobody to clear it)

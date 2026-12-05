@@ -4,7 +4,7 @@
 // three recycling bins beside it toward the door. Its parts in the room's toon materials with the ink round them. Item 1168, the owner's
 // 「這也要可以開」: its two lids open as the bins' do, each on its own: a click on its half lifts that one, up and back on its hinge onto its
 // stop just past upright (105°: the plinth and the eave behind it clear to 110°), another lets it down to fall shut; inside, the bags.
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
@@ -39,6 +39,11 @@ type LidState = {
   hand: { a0: number; a1: number; v0: number; v1: number; t: number; T: number } | null
 }
 
+/** (item 1178) its lids for the stock keeper's hands, worked as a click works them: one lifted or let down (0 the left as one faces it, 1 the
+ * right), how far up one is (radians up from shut), and where one's hinge is in the world (the nearer one's gone to); nothing while it isn't
+ * there */
+export const DUMPSTER_LIDS: { set: ((i: number, open: boolean) => void) | null; up: (i: number) => number; at: ((i: number, out: THREE.Vector3) => THREE.Vector3) | null } = {
+  set: null, up: () => 0, at: null }
 /** the model's materials as the room's toon ones (their pictures kept), one for each for as long as the page is open */
 const TOONS = new Map<string, THREE.MeshToonMaterial>()
 function toon(made: THREE.Material) {
@@ -98,26 +103,39 @@ export function Dumpster() {
       onClick: (e: ThreeEvent<MouseEvent>) => {
         e.stopPropagation()
         if (getEdit().on) return
-        const i = sideOf(e), s = st.current[i]
+        const i = sideOf(e)
         if (!lids[i]) return
-        s.open = !s.open
-        s.moving = true
-        s.hit = false
-        s.hand = null
-        if (s.open) {
-          // (lifted: the hand takes its front lip (let go of the rim with a pop, if it was shut) and lifts it, quicker as it goes, and lets it go
-          // short of upright, still turning: on over by itself onto its stop. Already past there: helped on its way)
-          if (s.a > -0.05) binLidSound('lift', where(i))
-          if (s.a > -LID.lifted) s.hand = { a0: s.a, a1: -LID.lifted, v0: s.v, v1: -LIFT.v, t: 0, T: Math.max(0.12, LIFT.t * (s.a + LID.lifted) / LID.lifted) }
-          else s.v = Math.min(s.v, -0.8)
-        } else if (s.a < -LID.pushed) {
-          // (let down: pushed back over upright, and let go to fall shut by its own weight)
-          s.hand = { a0: s.a, a1: -LID.pushed, v0: s.v, v1: PUSH.v, t: 0, T: Math.max(0.12, PUSH.t * (-LID.pushed - s.a) / (LID.stop - LID.pushed)) }
-        } else s.v = Math.max(s.v, 0)
+        flip(i, !st.current[i].open)
         shown.current = i
         setTip({ title: '大型垃圾箱', hint: hintOf(i) })
       },
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [model, lids])
+  /** a lid lifted or let down, by a click or by the stock keeper (item 1178) */
+  function flip(i: number, open: boolean) {
+    const s = st.current[i]
+    s.open = open
+    s.moving = true
+    s.hit = false
+    s.hand = null
+    if (s.open) {
+      // (lifted: the hand takes its front lip (let go of the rim with a pop, if it was shut) and lifts it, quicker as it goes, and lets it go
+      // short of upright, still turning: on over by itself onto its stop. Already past there: helped on its way)
+      if (s.a > -0.05) binLidSound('lift', where(i))
+      if (s.a > -LID.lifted) s.hand = { a0: s.a, a1: -LID.lifted, v0: s.v, v1: -LIFT.v, t: 0, T: Math.max(0.12, LIFT.t * (s.a + LID.lifted) / LID.lifted) }
+      else s.v = Math.min(s.v, -0.8)
+    } else if (s.a < -LID.pushed) {
+      // (let down: pushed back over upright, and let go to fall shut by its own weight)
+      s.hand = { a0: s.a, a1: -LID.pushed, v0: s.v, v1: PUSH.v, t: 0, T: Math.max(0.12, PUSH.t * (-LID.pushed - s.a) / (LID.stop - LID.pushed)) }
+    } else s.v = Math.max(s.v, 0)
+  }
+  // (item 1178: the stock keeper's hands on its lids, the rubbish heaved in)
+  useEffect(() => {
+    DUMPSTER_LIDS.set = (i, open) => { if (lids[i] && st.current[i].open !== open) flip(i, open) }
+    DUMPSTER_LIDS.up = (i) => -(st.current[i]?.a ?? 0)
+    DUMPSTER_LIDS.at = (i, out) => (lids[i] ?? model).getWorldPosition(out)
+    return () => { DUMPSTER_LIDS.set = null; DUMPSTER_LIDS.up = () => 0; DUMPSTER_LIDS.at = null }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model, lids])
   useFrame((_, delta) => {

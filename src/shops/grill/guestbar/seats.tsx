@@ -59,6 +59,9 @@ export type Shown = { payK?: number; id: number; seat: number; phase: 'enter' | 
   soupSipAt?: number; soupNext?: number
   /** how many drinks they've had from the fridge (item 210: another when one's drunk, up to DRINKS_MAX) */
   drinks?: number
+  /** (item 1178) the empties of those before the one they have now (brought back to the crate by the fridges): cleared with their plate, and
+   * into the bins with it, each by what it is */
+  empties?: DrinkId[]
   /** at their stool: seconds into pulling it out and stepping up onto it (coming in), into sliding in with it (sat) */
   pullT?: number; slideT?: number; pulledSound?: boolean
   /** called to their stool off the genkan's bench: where they sat, and their way in from there */

@@ -667,6 +667,15 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
 export const FRIDGE_AT = [new THREE.Vector3(), new THREE.Vector3()]
 /** whether a drink's a can (its clink a can's) */
 export const isCan = (id: DrinkId) => DRINKS.find((d) => d.id === id)?.shape === 'can'
+/** (item 1178) the drinks in PET bottles (the rest of the bottles are glass) */
+const PET_DRINKS: ReadonlySet<string> = new Set(['oolong', 'sports'])
+/** (item 1178, sorted for the bins: 「記得分類」) what a drink's empty is: its can; a PET bottle (the oolong tea's, the sports drink's) or one
+ * of the little plastic ones (the cultured milk's, the yogurt's: with the PET); its paper pack (rubbish: there's no bin outside for those);
+ * else a glass bottle (beer, sake, ramune, milk, soju, umeshu) */
+export const emptyOf = (id: DrinkId): 'can' | 'pet' | 'glass' | 'pack' => {
+  const d = DRINKS.find((x) => x.id === id)
+  return !d ? 'glass' : d.shape === 'can' ? 'can' : d.shape === 'pack' ? 'pack' : d.shape === 'small' || PET_DRINKS.has(id) ? 'pet' : 'glass'
+}
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __fridgeDoors?: unknown }).__fridgeDoors = FRIDGE_STATE
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __fridge?: typeof FRIDGE_STATE }).__fridge = FRIDGE_STATE
 /** what's in it, and what each costs (NT$) */
@@ -1344,13 +1353,16 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
  */
 export const SHIKI = keep(import.meta.hot, 'SHIKI', { used: new Set<number>(), swap: new Map<number, { off: number; lay: number; at: number }>() })
 /** the bins by the sink (item 208, game/bins): how many used sticks are in the rubbish one (cleared off the customers' plates with them;
- * the owner's: thrown away there), how full each is and the bottles and cans in the recycling one; each lid asked open (a click) or
- * lifted till then (something thrown in, the stock keeper at it); and the bin whose bag is out just now (being carried off by the stock
- * keeper: none in it till he's back with a new one) */
-export const SINK_BIN: { sticks: number; b: Bins; lids: Record<BinKind, { open: boolean; until: number }>; out: BinKind | null
-  /** the full bags tied up and stowed under the sink while customers are about, to be put out after closing (item 318) */
-  stowed: Record<BinKind, number> } = keep(import.meta.hot, 'SINK_BIN', {
-  sticks: 0, b: emptyBins(), lids: { rubbish: { open: false, until: 0 }, recycle: { open: false, until: 0 } }, out: null, stowed: { rubbish: 0, recycle: 0 } })
+ * the owner's: thrown away there), how full each is and the PET bottles, cans and glass bottles in the recycling one; each lid asked open
+ * (a click) or lifted till then (something thrown in, the stock keeper at it); and the bin whose bag is out just now (being carried out to
+ * the front by the stock keeper (item 1178): none in it till he's back with a new one) */
+export const SINK_BIN: { sticks: number; b: Bins; lids: Record<BinKind, { open: boolean; until: number }>; out: BinKind | null } = keep(import.meta.hot, 'SINK_BIN', {
+  sticks: 0, b: emptyBins(), lids: { rubbish: { open: false, until: 0 }, recycle: { open: false, until: 0 } }, out: null })
+// (a page kept from before item 1178: its bins' counts as they're counted now (bottles were one count; stowed bags are no more))
+{
+  const kept = SINK_BIN.b as Partial<Bins> & { bottles?: number }
+  if (kept.pet === undefined || kept.glass === undefined) SINK_BIN.b = { ...emptyBins(), rubbish: kept.rubbish ?? 0, recycle: kept.recycle ?? 0, cans: kept.cans ?? 0, glass: kept.bottles ?? 0 }
+}
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __sinkBin: SINK_BIN, __staffDoorHold: STAFF_DOOR_HOLD })
 /** how many raw pieces wait on the cook table's board now (Roasting writes it every frame; App won't let more be taken out of the freezer
  * past its BOARD_SLOTS while researching: item 115) */

@@ -518,13 +518,12 @@ type BinKind = 'rubbish' | 'recycle'
 const BIN_NAME: Record<BinKind, string> = { rubbish: '一般垃圾桶', recycle: '資源回收桶' }
 function binSays(kind: BinKind) {
   const b = SINK_BIN.b, k = b[kind]
-  const what = kind === 'rubbish' ? '竹籤、魚骨、衛生紙' : `空罐 ${b.cans}、空瓶 ${b.bottles}`
+  // (the recycling by what it is, for the bins outside (item 1178: 「記得分類」))
+  const what = kind === 'rubbish' ? '竹籤、魚骨、衛生紙' : `寶特瓶 ${b.pet}、空罐 ${b.cans}、玻璃瓶 ${b.glass}`
   const level = k <= 0 ? '空的' : k >= EMPTY_AT ? `滿了 ${pctOf(k)}%，等倉儲來倒` : `${pctOf(k)}%（${what}）`
-  const out = SINK_BIN.out === kind ? '｜倉儲正在換袋子' : ''
-  // (the full bags stowed under the sink while customers are about, put out after closing (item 318))
-  const n = SINK_BIN.stowed[kind]
-  const stowed = n ? `｜綁好的 ${n} 袋收在水槽下，打烊後拿出去` : ''
-  return `${level}${out}${stowed}｜${SINK_BIN.lids[kind].open ? '點一下蓋上' : '點一下掀開蓋子'}`
+  // (its bag out: carried out of the front door to the bins there (item 1178), a new one to come)
+  const out = SINK_BIN.out === kind ? '｜倉儲拿到門外倒，等他換新袋子' : ''
+  return `${level}${out}｜${SINK_BIN.lids[kind].open ? '點一下蓋上' : '點一下掀開蓋子'}`
 }
 /** the sponge taken up: lifted off its dish this far */
 const SPONGE_UP = 0.05

@@ -381,7 +381,7 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '用完了：到庫存訂洗碗精': ['空：在庫から洗剤を注文', 'Empty: order dish soap from the stock'],
   '黃的那面軟，綠的那面刷': ['黄色は柔らかい面、緑はこする面', 'Yellow side soft, green side scrubs'],
   按住拖到盤子上來回刷: ['皿の上へドラッグしてこする', 'Drag it over a plate to scrub'],
-  倉儲正在換袋子: ['倉庫係が袋を替えている', 'The stock keeper is changing the bag'],
+  '倉儲拿到門外倒，等他換新袋子': ['倉庫係が表に出しに行っている、新しい袋を待つ', 'The stock keeper is taking it out front; a new bag to come'],
 }
 
 /** what's put together with a number in it: its shape, and the same said in Japanese and in English */
@@ -398,7 +398,7 @@ const SHAPES: [RegExp, (m: string[]) => string, (m: string[]) => string][] = [
   [/^點衛生紙抽一張$/, () => 'ティッシュをクリックで1枚', () => 'Click the tissues for one'],
   [/^一般垃圾 (\d+)%（竹籤、魚骨、衛生紙）$/, (m) => `燃えるゴミ ${m[1]}%（竹串・魚の骨・ティッシュ）`, (m) => `Rubbish ${m[1]}% (skewers, fish bones, tissues)`],
   [/^一般垃圾滿了 (\d+)%，等倉儲來倒$/, (m) => `燃えるゴミが一杯 ${m[1]}%、倉庫係を待つ`, (m) => `Rubbish full ${m[1]}%: waiting for the stock keeper`],
-  [/^資源回收 (\d+)%（空罐 (\d+)、空瓶 (\d+)）$/, (m) => `びん・かん ${m[1]}%（缶 ${m[2]}・びん ${m[3]}）`, (m) => `Recycling ${m[1]}% (${m[2]} cans, ${m[3]} bottles)`],
+  [/^資源回收 (\d+)%（寶特瓶 (\d+)、空罐 (\d+)、玻璃瓶 (\d+)）$/, (m) => `資源ごみ ${m[1]}%（ペット ${m[2]}・缶 ${m[3]}・びん ${m[4]}）`, (m) => `Recycling ${m[1]}% (${m[2]} PET, ${m[3]} cans, ${m[4]} glass)`],
   [/^資源回收滿了 (\d+)%，等倉儲來倒$/, (m) => `びん・かんが一杯 ${m[1]}%、倉庫係を待つ`, (m) => `Recycling full ${m[1]}%: waiting for the stock keeper`],
   [/^點抽屜推回去$/, () => '引き出しをクリックで戻す', () => 'Click the drawer to push it in'],
   [/^煮飯中⋯⋯還要 (\d+) 秒$/, (m) => `炊飯中……あと ${m[1]} 秒`, (m) => `Cooking… ${m[1]} s to go`],
@@ -463,8 +463,7 @@ const SHAPES: [RegExp, (m: string[]) => string, (m: string[]) => string][] = [
   [/^(一般垃圾桶|資源回收桶) (.+)$/, (m) => `${m[1] === '一般垃圾桶' ? '燃えるゴミ' : '資源ごみ'} ${lineIn(m[2], 0)}`, (m) => `${m[1] === '一般垃圾桶' ? 'Rubbish' : 'Recycling'} ${lineIn(m[2], 1)}`],
   [/^滿了 (\d+)%，等倉儲來倒$/, (m) => `満杯 ${m[1]}%、倉庫係を待つ`, (m) => `Full ${m[1]}%: waiting for the stock keeper`],
   [/^(\d+)%（竹籤、魚骨、衛生紙）$/, (m) => `${m[1]}%（串、魚の骨、ティッシュ）`, (m) => `${m[1]}% (skewers, bones, tissues)`],
-  [/^(\d+)%（空罐 (\d+)、空瓶 (\d+)）$/, (m) => `${m[1]}%（缶 ${m[2]}、瓶 ${m[3]}）`, (m) => `${m[1]}% (${m[2]} cans, ${m[3]} bottles)`],
-  [/^綁好的 (\d+) 袋收在水槽下，打烊後拿出去$/, (m) => `縛った袋 ${m[1]} つは流しの下、閉店後に出す`, (m) => `${m[1]} tied bags under the sink, out after closing`],
+  [/^(\d+)%（寶特瓶 (\d+)、空罐 (\d+)、玻璃瓶 (\d+)）$/, (m) => `${m[1]}%（ペット ${m[2]}、缶 ${m[3]}、びん ${m[4]}）`, (m) => `${m[1]}% (${m[2]} PET, ${m[3]} cans, ${m[4]} glass)`],
 ]
 
 /** the bowls and chopsticks waiting for the washer, as the sink says them (game/service/ware's sinkWareSays in Chinese: 「飯碗 3、筷子 2」), in

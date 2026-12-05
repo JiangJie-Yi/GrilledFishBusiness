@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { bagGoes, bagOut, binOf, binToEmpty, EMPTY_AT, emptyBins, OVER, TAKES, toss, wantsEmptying } from '@/game/service/bins'
+import { bagGoes, bagOut, binOf, binToEmpty, EMPTY_AT, emptyBins, OVER, sortOut, TAKES, toss, wantsEmptying } from '@/game/service/bins'
 import { stockerChore } from '@/game/stock/stocker'
 
 // (item 208, the owner's, 2026-11-16: 「垃圾桶及資源回收桶不好看，然後它們也得運作」: the bins by the sink took only the sticks, never
@@ -12,23 +12,24 @@ feature('垃圾桶與資源回收桶（第 208 項）', () => {
       expect(binOf('bone')).toBe('rubbish')
       expect(binOf('tissue')).toBe('rubbish')
     })
-    and('空瓶、空罐丟資源回收', () => {
+    and('空瓶、空罐丟資源回收（寶特瓶、鐵鋁罐、玻璃瓶）', () => {
       expect(binOf('can')).toBe('recycle')
-      expect(binOf('bottle')).toBe('recycle')
+      expect(binOf('pet')).toBe('recycle')
+      expect(binOf('glass')).toBe('recycle')
     })
   })
   scenario('丟進去就會滿', ({ given, when, then, and }) => {
     given('兩個桶都是空的', (w) => { w.b = emptyBins() })
-    when('丟進 3 根竹籤、一副魚骨、一個空罐、一個空瓶', (w) => {
-      w.b = toss(toss(toss(toss(w.b, 'stick', 3), 'bone'), 'can'), 'bottle')
+    when('丟進 3 根竹籤、一副魚骨、一個空罐、一個玻璃瓶', (w) => {
+      w.b = toss(toss(toss(toss(w.b, 'stick', 3), 'bone'), 'can'), 'glass')
     })
     then('一般垃圾多了竹籤與魚骨的量', (w) => { expect(w.b.rubbish).toBeCloseTo(TAKES.stick * 3 + TAKES.bone) })
     and('資源回收多了一罐一瓶，也記得是幾罐幾瓶', (w) => {
-      expect(w.b.recycle).toBeCloseTo(TAKES.can + TAKES.bottle)
+      expect(w.b.recycle).toBeCloseTo(TAKES.can + TAKES.glass)
       expect(w.b.cans).toBe(1)
-      expect(w.b.bottles).toBe(1)
+      expect(w.b.glass).toBe(1)
     })
-    and('一個空瓶佔的位置比空罐大', () => { expect(TAKES.bottle).toBeGreaterThan(TAKES.can) })
+    and('一個玻璃瓶佔的位置比寶特瓶大，寶特瓶又比空罐大', () => { expect(TAKES.glass).toBeGreaterThan(TAKES.pet); expect(TAKES.pet).toBeGreaterThan(TAKES.can) })
   })
   scenario('滿了還是丟得進去，但壓到最滿就不再多', ({ given, when, then }) => {
     given('一般垃圾已經到最滿', (w) => { w.b = { ...emptyBins(), rubbish: OVER } })
@@ -36,7 +37,7 @@ feature('垃圾桶與資源回收桶（第 208 項）', () => {
     then(`還是 ${OVER}`, (w) => { expect(w.b.rubbish).toBe(OVER) })
   })
   scenario('快滿了就要倒，倒完換新袋', ({ given, then, and }) => {
-    given(`一般垃圾 ${EMPTY_AT} 滿、資源回收快滿`, (w) => { w.b = { rubbish: EMPTY_AT, recycle: EMPTY_AT + 0.1, cans: 10, bottles: 6 } })
+    given(`一般垃圾 ${EMPTY_AT} 滿、資源回收快滿`, (w) => { w.b = { rubbish: EMPTY_AT, recycle: EMPTY_AT + 0.1, cans: 10, pet: 3, glass: 6 } })
     then('兩個都要倒，先倒比較滿的資源回收', (w) => {
       expect(wantsEmptying(w.b, 'rubbish')).toBe(true)
       expect(binToEmpty(w.b)).toBe('recycle')
@@ -44,7 +45,7 @@ feature('垃圾桶與資源回收桶（第 208 項）', () => {
     and('倒掉資源回收：空了、瓶罐數歸零，一般垃圾不動', (w) => {
       const b = bagOut(w.b, 'recycle')
       expect(b.recycle).toBe(0)
-      expect(b.cans + b.bottles).toBe(0)
+      expect(b.cans + b.pet + b.glass).toBe(0)
       expect(b.rubbish).toBe(EMPTY_AT)
     })
     and('都還沒到就不用倒', () => { expect(binToEmpty({ ...emptyBins(), rubbish: EMPTY_AT - 0.01 })).toBeNull() })
@@ -61,14 +62,32 @@ feature('垃圾桶與資源回收桶（第 208 項）', () => {
   })
 })
 
-// (item 318, the owner's, 2026-11-18: 「我發現營業時，有人跑去開員工專用門」)
-feature('營業中不從員工門倒垃圾（第 318 項）', () => {
-  scenario('還有客人時，滿的垃圾袋綁好收進水槽下', ({ given, then }) => {
-    given('店裡還有客人', (w) => { w.about = true })
-    then('袋子收進水槽下，不從員工門拿出去', (w) => { expect(bagGoes(w.about)).toBe('underSink') })
+// (item 1178, the owner's, 2026-12-05: 「也要有服務員打掃完，收完桌面候，有垃圾的部份丟到場內垃圾桶。然後到快要滿或者滿了再由倉儲丟到外面。
+// (記得分類)」; item 318's 「我發現營業時，有人跑去開員工專用門」 still holds: never by the staff door)
+feature('倉儲把垃圾拿到外面，分類丟（第 1178 項）', () => {
+  scenario('一般垃圾袋丟門口的大型垃圾箱，資源回收拿去回收桶', ({ then, and }) => {
+    then('一般垃圾 → 大型垃圾箱', () => { expect(bagGoes('rubbish')).toBe('dumpster') })
+    and('資源回收 → 門口的三個回收桶', () => { expect(bagGoes('recycle')).toBe('recycling') })
+    and('哪一袋都不會從員工專用門拿出去，也不再收在水槽下', () => {
+      for (const k of ['rubbish', 'recycle'] as const) expect(['dumpster', 'recycling']).toContain(bagGoes(k))
+    })
   })
-  scenario('客人都走了才從員工門拿出去', ({ given, then }) => {
-    given('客人都走了', (w) => { w.about = false })
-    then('從員工門拿出去', (w) => { expect(bagGoes(w.about)).toBe('out') })
+  scenario('資源回收袋到了外面照種類分：寶特瓶、鐵鋁罐、玻璃瓶各丟各的桶', ({ given, when, then, and }) => {
+    given('資源回收桶裡丟了 2 個寶特瓶、5 個罐子、3 個玻璃瓶', (w) => {
+      w.b = toss(toss(toss(emptyBins(), 'pet', 2), 'can', 5), 'glass', 3)
+    })
+    when('倉儲把袋子拿到外面分類', (w) => { w.sorted = sortOut(w.b) })
+    then('寶特瓶 2 個進寶特瓶桶、罐子 5 個進鐵鋁罐桶、玻璃瓶 3 個進玻璃瓶桶', (w) => {
+      expect(w.sorted).toEqual([{ into: 'pet', n: 2 }, { into: 'can', n: 5 }, { into: 'glass', n: 3 }])
+    })
+    and('沒有的那一種不用去開那個桶', () => {
+      expect(sortOut(toss(emptyBins(), 'can', 4))).toEqual([{ into: 'can', n: 4 }])
+    })
+  })
+  scenario('收桌收下來的紙（敷紙、紙盒飲料）丟一般垃圾', ({ then }) => {
+    then('敷紙與紙盒是一般垃圾', () => {
+      expect(binOf('paper')).toBe('rubbish')
+      expect(binOf('pack')).toBe('rubbish')
+    })
   })
 })
