@@ -229,6 +229,9 @@ const NARROW_WAY = 2 * (SERVER_HALF + PASS_ROOM)
 /** (item 1023) the phases a server has someone's food in hand in, on the way out to their place or putting it down there (made once, not
  * each time the bar's drawn) */
 const IN_HAND_PHASES: ReadonlySet<string> = new Set(['go', 'set', 'bowlGo', 'bowlSet', 'sakeGo', 'sakeSet'])
+/** (item 1211) how far short of where they're going a server with their empty tray hugged against them (StaffFigure's HUG_AT) holds it out
+ * flat again, ready for what's put on it there (the bar's units) */
+const HUG_AHEAD = 0.45
 function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, top = 0.465, people = true, mark = '食堂', counters: given, scale = 1, offset,
   servers = [], plater = null, stocker = null, helper = null, omiki, onDrink, onSay, open = true }:
   { guests: GuestView[]; at: THREE.Vector3; length?: number; drawCounter?: boolean; lang: Lang
@@ -7303,6 +7306,17 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // sink's cabinet below its top, 13 cm, for the frames their hands took to reach in (StaffFigure puts it by once they're half way); stood
       // back no further, the step stool under them)
       if (o) o.userData.trayDown = !!w.trayDown || w.phase === 'drop'
+      // (item 1211, the owner's 「三不五時拿個盤子+杯子也很怪」: nothing on their tray and nothing about to go on it (stood at their place or
+      // waiting by the takeaway stand, on their way back with it emptied, on their way to fetch or to clear with nothing on it yet): hugged
+      // upright against them (StaffFigure's HUG_AT), as servers carry an empty one; out flat again HUG_AHEAD before they're there to put
+      // something on it)
+      if (o) {
+        const going = (w.phase === 'fetch' || w.phase === 'toSakePass' || w.phase === 'toBowlPass' || w.phase === 'toRiceFill' || w.phase === 'unloadGo'
+          || (w.phase === 'clearGo' && !(w.carry ?? []).some((k) => runs.current.find((x) => x.key === k && x.phase !== 'dirty'))))
+          && w.len - rampedAlong(w.t, w.len) > HUG_AHEAD
+        o.userData.trayEmpty = going || w.phase === 'idle' || w.phase === 'toWait'
+          || (w.phase === 'back' && w.run === null && !w.keys.length && !(w.carry ?? []).length && !w.stack)
+      }
       // (item 675: with it put by, what they've in their hands held before them as it would be: a takeaway's bag (drawn where a plate on the
       // tray rides), the skewers' bundle (on the tray's place but at the sink); else their hands at their sides)
       // (item 689: and as they tip what they've cleared into the sink, and up out of it after, their hands kept up over its top (let down to

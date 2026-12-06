@@ -225,6 +225,19 @@ const TRAY_R = 0.1
 /** where a server's tray is held, and the stock keeper's clipboard: on the hands, out in front of the belly (the figure's frame), the tray's
  * back rim clear of it (item 628: at 0.36 the back of a server's tray was 2 cm into the samue) */
 export const TRAY_AT: [number, number, number] = [0, 0.4, CARRY_FRONT + TRAY_R + HOLD_AIR]
+/** (item 1211, the owner's 「三不五時拿個盤子+杯子也很怪」: a server stood about holding their tray out flat before them, nothing on it but a
+ * cup of tea that never went anywhere, read as a plate and a cup held for no reason) an empty tray turned up on its edge against the belly,
+ * its face out and both hands on its rim either side, as servers stand and walk with one; out flat again for what's put on it. Its middle
+ * (the figure's frame): its underside 7 mm behind that, as clear of the samue as the flat tray's back rim (the server's front is 0.26 at
+ * most from 0.3 up to 0.5) */
+const HUG_AT = new THREE.Vector3(0, 0.38, CARRY_FRONT + HOLD_AIR + 0.007)
+const HUG_TURN = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2)
+const FLAT_TURN = new THREE.Quaternion()
+/** the hands on its rim either side, a little out from its middle (across the figure) */
+const HUG_HAND_X = TRAY_R + 0.008
+/** how quickly it's turned up or down: of what's left, this much a second (eased, as the hold is) */
+const HUG_RATE = 9
+const HUG_C = new THREE.Vector3(), HUG_P = new THREE.Vector3(), HUG_HAND = new THREE.Vector3(), HUG_Q = new THREE.Quaternion()
 const REST = { L: new THREE.Vector3(-0.31, 0.26, 0.05), R: new THREE.Vector3(0.31, 0.26, 0.05) }
 /** (item 676) a hand drawn in to their side as they squeeze past something: across from their middle, and before them (their own frame);
  * (item 687) before their belly to that side, just clear of it (its front 0.21 out at 0.15 across): at 0.19, 0.12 it was in their belly */
@@ -381,8 +394,9 @@ function partOf(o: THREE.Object3D): Part | 'drop' {
   return 'body'
 }
 
-/** a server's round lacquered tray with a cup of tea on it, and the stock keeper's clipboard with its list, in the figure's frame at rest
- * where they're held (they were meshes of their own, two draws each), their colours in their vertices */
+/** a server's round lacquered tray, and the stock keeper's clipboard with its list, in the figure's frame at rest where they're held (they
+ * were meshes of their own, two draws each), their colours in their vertices. (item 1211: the tray held empty, no cup of tea on it: it
+ * went everywhere with them and never anywhere, the owner's 「三不五時拿個盤子+杯子也很怪」) */
 function heldPieces(): { geo: THREE.BufferGeometry; part: Part }[] {
   const piece = (g: THREE.BufferGeometry, colour: string, m: THREE.Matrix4) => {
     const out = bakeable(g, m)
@@ -394,9 +408,8 @@ function heldPieces(): { geo: THREE.BufferGeometry; part: Part }[] {
   const clip = new THREE.Matrix4().makeTranslation(TRAY_AT[0], TRAY_AT[1] + 0.04, TRAY_AT[2] - 0.02).multiply(new THREE.Matrix4().makeRotationX(-0.6))
   return [
     // (a tray with a rim standing round it (scene/trayGeometry, item 248): a flat disc it was, read as a plate; its underside where the
-    // disc's was, the cup on its floor)
+    // disc's was)
     { part: 'tray', geo: piece(rimmedTray(TRAY_R, 0.02, 0.006), '#3a1a14', at.clone().multiply(new THREE.Matrix4().makeTranslation(0, -0.007, 0))) },
-    { part: 'tray', geo: piece(new THREE.CylinderGeometry(0.024, 0.02, 0.05, 8), '#e8dcc0', at.clone().multiply(new THREE.Matrix4().makeTranslation(0.03, 0.024, 0))) },
     { part: 'clip', geo: piece(new THREE.BoxGeometry(0.12, 0.008, 0.16), '#c9a66b', clip) },
     { part: 'clip', geo: piece(new THREE.PlaneGeometry(0.1, 0.12), '#f7f3ea', clip.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0.005, 0.01)).multiply(new THREE.Matrix4().makeRotationX(-Math.PI / 2))) },
     // (its steel clip across the top, holding the list's top edge; the list's lines, written in pencil)
@@ -683,6 +696,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   const tuckLin = useRef([0, 0])
   /** (item 675) how far their hands are out to hold what they carry (a tray, the clipboard, the cashier's together): eased (-1: not yet set) */
   const holdK = useRef(-1)
+  /** (item 1211) how far their empty tray's turned up against them (0 flat, 1 hugged) */
+  const hugK = useRef(0)
   /** whether what they last held out was carried (a tray, the clipboard, what the chef brings back) or their hands just together (the cashier) */
   const heldAs = useRef(false)
   /** (item 689) where each hand was drawn last frame (their own frame), for how far it may go in this one */
@@ -808,6 +823,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       squeeze?: number
       /** (a server on an errand: their tray put down, item 249) */
       trayDown?: boolean
+      /** (item 1211) nothing on their tray, nothing about to go on it: hugged upright against them (HUG_AT), not held out flat */
+      trayEmpty?: boolean
       /** (item 675) their tray lifted (their own frame) over the sink's top as they come up to it and go from it, the hands under it */
       trayLift?: number
       /** (item 675) with their tray put by, something held before them all the same (a takeaway's bag, the skewers): their hands out for it */
@@ -972,6 +989,11 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     holdK.current = holdK.current < 0 ? holdWant : holdK.current + (holdWant - holdK.current) * Math.min(1, dt * 10)
     if (Math.abs(holdK.current - holdWant) < 0.003) holdK.current = holdWant
     const hold = holdK.current
+    // (item 1211: their tray empty, turned up against them, eased there and back; with the hold, so put by it's nothing)
+    const hugWant = trays && holder && !job?.trayDown && job?.trayEmpty ? 1 : 0
+    hugK.current += (hugWant - hugK.current) * Math.min(1, dt * HUG_RATE)
+    if (Math.abs(hugK.current - hugWant) < 0.002) hugK.current = hugWant
+    const hug = hugK.current * hold
     // (item 675: the tray lifted over the sink's top as they come up to it and go from it (GuestBar3D's trayLift, their own frame), the
     // hands under it with it)
     const lift = trays ? job?.trayLift ?? 0 : 0
@@ -1039,6 +1061,11 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       if (!holder) hand.position.z += swing
       else if (hold < 1) hand.position.z += swing * (1 - hold)
       hand.rotation.x = holder ? -1.1 * hold : 0
+      // (item 1211: the tray empty, hugged upright: the hands either side of it on its rim)
+      if (holder && hug > 0.001) {
+        hand.position.lerp(HUG_HAND.set(sd * HUG_HAND_X, HUG_AT.y, HUG_AT.z + 0.004), hug)
+        hand.rotation.x += (-0.25 - hand.rotation.x) * hug
+      }
       // (item 676: the hand on a side that's up against something as they go by it drawn in to their side, as one does squeezing past: a server
       // going by the cats' stand at the door to clear a place had a hand 23 cm in it)
       {
@@ -1163,7 +1190,18 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // up again at their place, item 249)
     // (picked up again once their hands are out for it (item 675: they come out to it eased now); lifted with them over the sink's top)
     fig.tray?.scale.setScalar(trays && !offDuty && !job?.broom && job?.floorWipe === undefined && !job?.trayDown && reachK.current < 0.5 && hold > 0.9 ? 1 : 0)
-    if (fig.tray) fig.tray.position.y = lift
+    if (fig.tray) {
+      if (hug > 0.001) {
+        // (item 1211: its middle eased from where it's held out flat to against them, turned up about it)
+        HUG_Q.slerpQuaternions(FLAT_TURN, HUG_TURN, hug)
+        HUG_C.set(TRAY_AT[0], TRAY_AT[1] + lift, TRAY_AT[2]).lerp(HUG_AT, hug)
+        fig.tray.quaternion.copy(HUG_Q)
+        fig.tray.position.copy(HUG_C).sub(HUG_P.set(TRAY_AT[0], TRAY_AT[1], TRAY_AT[2]).applyQuaternion(HUG_Q))
+      } else {
+        fig.tray.quaternion.identity()
+        fig.tray.position.set(0, lift, 0)
+      }
+    }
   })
   // (clicked: the owner's ways with them (App's popover, item 348); the same handler from one redraw to the next (item 374: a new one each
   // time, their hit box was drawn again with them, 6 times a second))
