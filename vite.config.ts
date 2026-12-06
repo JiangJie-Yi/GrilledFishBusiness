@@ -110,6 +110,9 @@ export default defineConfig(({ command, isPreview }) => ({
   // (two pages: the game, and the shop's editor (item 178, scene/interact/toolPage.ts))
   build: { rollupOptions: { input: { main: fileURLToPath(new URL('./index.html', import.meta.url)), editor: fileURLToPath(new URL('./editor.html', import.meta.url)), admin: fileURLToPath(new URL('./admin.html', import.meta.url)) } } },
   server: {
+    // (IPv4 loopback, item 1214: vite's own 'localhost' was ::1 alone here (node binds the first address it resolves), and the owner's
+    // Chrome goes to 127.0.0.1 for localhost:5173 and was refused; a browser that tries ::1 first is refused there and comes here)
+    host: '127.0.0.1',
     // the bridge rewrites this file constantly; don't reload the page for it
     watch: { ignored: ['**/blender/**'] },
   },
