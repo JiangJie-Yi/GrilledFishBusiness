@@ -20,6 +20,7 @@ import { useLights } from '@/scene/render/lightsStore'
 import { keyLightFrom, keyUnderRain, lampGlow, roomDim, shadowDepth, shadowSoft, studioLight } from '@/game/world/roomLights'
 import { RAIN_NOW } from '@/shops/grill/guestbar/shopFront'
 import { setStudioLight } from '@/scene/render/studio'
+import { setIndoorDaylight } from '@/scene/render/indoorSun'
 import { FIRE_SHIFT, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, type DrinkId } from '@/shops/grill/bar'
 import { deselectAll, offsetOf, rotationOf, setViewCams, useEditSel } from '@/shops/grill/edit'
 import { EditBlock, GroupGizmo, SelectionDim, ShadeView, WireView } from '@/shops/grill/editor/Movable'
@@ -177,6 +178,8 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
   const dim = roomDim(lights.on, theme === 'dark')
   // (the polished metal's reflections as bright as the room: no gold or brass shining in the dark)
   useEffect(() => setStudioLight(studioLight(lights.on, theme === 'dark')), [lights.on, theme])
+  // (item 1223: the daylight indoors as the time of day is: away from the windows little of it by day)
+  useLayoutEffect(() => setIndoorDaylight(look.indoorSun, look.indoorSky), [look])
   // (the key light: by day the sun high out past the round window, its shadows thrown a little across the floor (item 378); by night the moon,
   // in through the round window, its shadows falling away from it: game/roomLights' keyLightFrom)
   const keyLight = useRef<THREE.DirectionalLight>(null)

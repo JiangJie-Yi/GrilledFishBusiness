@@ -11,7 +11,7 @@ import { DORM_LAYER, FLOOR, lightsBoth } from '@/scene/props/floors'
 import { VIEW_SPOTS, viewKey, viewName, type ViewId } from '@/data/views'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { OVERVIEW_TARGET } from '@/app/camera'
-import { CASTER_R, SUN_MAP, setIndoorBox, sunLeavesOut } from '@/scene/render/indoorSun'
+import { CASTER_R, SUN_MAP, setIndoorBox, setIndoorWindow, sunLeavesOut } from '@/scene/render/indoorSun'
 import { asDrawn } from '@/scene/render/worldMerge'
 import { DORM_AT } from '@/shops/grill/rooms/DormRoom'
 import { VIEWCAM_TURN } from '@/app/camera'
@@ -37,6 +37,18 @@ const INDOOR_SOFT = 0.004
 /** the dorm upstairs, a room off on its own (DormRoom's DORM_AT): all of it, nothing else out there */
 const DORM_INDOORS = { min: [DORM_AT.x - 15, DORM_AT.y - 12, DORM_AT.z - 15] as THREE.Vector3Tuple, max: [DORM_AT.x + 15, DORM_AT.y + 12, DORM_AT.z + 15] as THREE.Vector3Tuple }
 const WORLD_FRAME = new THREE.Matrix4()
+/**
+ * (item 1223) the windows and the door the daylight comes into the shop by (scene/render/indoorSun's windows), in the room floor's frame as
+ * the indoor boxes (measured, tests/e2e/_daylight1223.mjs): each one's middle, the way out of it, how far into the room its light goes and
+ * how much it lets in. The round window, the room's biggest; the door, its lattice and the transom over it; the paper window by the till;
+ * the stock room's window low on its back wall
+ */
+const SHOP_WINDOWS: { at: THREE.Vector3Tuple; out: THREE.Vector3Tuple; reach: number; gain: number }[] = [
+  { at: [1.62, 0.85, -1.07], out: [1, 0, 0], reach: 3.6, gain: 1 },
+  { at: [1.05, 0.95, 3.64], out: [0, 0, 1], reach: 3.2, gain: 1 },
+  { at: [-0.32, 0.35, 3.54], out: [0, 0, 1], reach: 1.3, gain: 0.5 },
+  { at: [-2.24, 1.34, -5.6], out: [0, 0, -1], reach: 1.6, gain: 0.85 },
+]
 /** sets them, once the room's floor is there (its frame the shop's); taken away as it's gone */
 export const IndoorSun = memo(function IndoorSun() {
   const scene = useThree((s) => s.scene)
@@ -48,9 +60,16 @@ export const IndoorSun = memo(function IndoorSun() {
     f.updateWorldMatrix(true, false)
     SHOP_INDOORS.forEach((b, i) => setIndoorBox(i, { frame: f.matrixWorld, ...b, soft: INDOOR_SOFT }))
     setIndoorBox(SHOP_INDOORS.length, { frame: WORLD_FRAME, ...DORM_INDOORS, soft: 0.1 })
+    // (item 1223: and the windows the daylight comes in by, out into the world with it)
+    const s = f.getWorldScale(new THREE.Vector3()).x
+    SHOP_WINDOWS.forEach((w, i) => setIndoorWindow(i, { at: new THREE.Vector3(...w.at).applyMatrix4(f.matrixWorld),
+      out: new THREE.Vector3(...w.out).transformDirection(f.matrixWorld), reach: w.reach * s, gain: w.gain }))
     done.current = true
   })
-  useEffect(() => () => { for (let i = 0; i <= SHOP_INDOORS.length; i++) setIndoorBox(i, null) }, [])
+  useEffect(() => () => {
+    for (let i = 0; i <= SHOP_INDOORS.length; i++) setIndoorBox(i, null)
+    SHOP_WINDOWS.forEach((_, i) => setIndoorWindow(i, null))
+  }, [])
   return null
 })
 
