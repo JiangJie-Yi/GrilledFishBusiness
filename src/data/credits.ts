@@ -1,18 +1,18 @@
 type Words = { zh: string; ja: string; en: string }
-/** what was changed in the downloaded cats to use them here (CC BY asks that changes be said) */
-const SHRUNK: Words = { zh: '貼圖縮小', ja: 'テクスチャを縮小', en: 'textures made smaller' }
+/** what was changed in the downloaded cats to use them here (CC BY asks that changes be said): said short, each on one line of the rating
+ * panel's About tab (item 1242: the owner's 「這樣太佔區域空間」); README.md says it at length */
+const SHRUNK: Words = { zh: '貼圖縮小', ja: 'テクスチャを縮小', en: 'smaller textures' }
 /** (item 1222) the stray cat outside: the owner's Bicolor Cat itself (scripts/stray-cat.mjs), what was changed in it to be the game's cat
  * (item 1203's own low-poly cat, its shape sampled from three cats, gone with it, and its two other references with it) */
-const CAT_MADE: Words = { zh: '身體、眼睛、鬍鬚合成一個網格，翻正朝內的身體，骨架改綁到遊戲的部位，毛色改畫成四種，貼圖縮小，不用它自己的動畫',
-  ja: '体・目・ひげを一つのメッシュにまとめ、内向きの体を表に返し、骨をゲームの部位に付け替え、毛色を四通りに塗り分け、テクスチャを縮小、元のアニメーションは使わず',
-  en: "its body, eyes and whiskers made one mesh, its body turned right way out, its joints taken onto the game's parts, its coat recoloured four ways, textures made smaller, its own animation not used" }
+const CAT_MADE: Words = { zh: '合成一個網格、骨架改綁、毛色畫成四種、貼圖縮小', ja: 'メッシュ統合、リグ変更、毛色四種、テクスチャ縮小',
+  en: 'one mesh, re-rigged, four coats, smaller textures' }
 /**
  * Models and other work used under a licence that asks for the author to be named, and what was changed in each (CC BY asks for that too):
  * shown in the shop's rating panel's 關於 tab, on the welcome card, and in README.md.
  */
 export const CREDITS: { what: Words; title: string; author: string; licence: string; from: string; changed: Words }[] = [
   { what: { zh: '招財貓模型', ja: '招き猫のモデル', en: 'Lucky cat model' }, title: 'Lucky cat with animation cute maneki neko', author: 'Noth+ Studio', licence: 'CC BY 4.0', from: 'Sketchfab',
-    changed: { zh: '揮手動作烘成幾個固定姿勢、手臂上的肉球貼圖抹掉、貼圖縮小', ja: '手招きを数ポーズに焼き込み、腕の肉球を消し、テクスチャを縮小', en: 'its wave baked into a few poses, the paw pads on its arm painted out, textures made smaller' } },
+    changed: { zh: '揮手烘成幾個姿勢、抹掉肉球、貼圖縮小', ja: '動きを焼き込み、肉球を消去、テクスチャ縮小', en: 'wave baked, paw pads out, smaller textures' } },
   { what: { zh: '招財貓模型', ja: '招き猫のモデル', en: 'Lucky cat model' }, title: 'Lucky cat maneki neko', author: 'Rice & Soy Sauce (@rice_soysauce)', licence: 'CC BY 4.0', from: 'Sketchfab', changed: SHRUNK },
   { what: { zh: '招財貓模型', ja: '招き猫のモデル', en: 'Lucky cat model' }, title: 'Maneki neko', author: 'Ramujiro (@Ramzus)', licence: 'CC BY 4.0', from: 'Sketchfab', changed: SHRUNK },
   // (item 1222) the stray cat outside: the owner's model of it
