@@ -691,11 +691,16 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
   // (and under the wing of wall at the toilets' end, where they reach the room's side (item 747): from the shop's back wall's slab's outer
   // face (that wall's face along this frame, as the walls stand, less its WALL_OUT) back to the toilets' block's back line, out from the room's
   // side to the side wall's outer face (its face at FLOOR_FAR, its slab WALL_OUT behind it))
+  // (item 1227, the owner's 「有點怪，調整一下」 at that corner: a thin black wedge down the plinth's corner, from the wall's foot to the earth. Its
+  // back on the toilets' base's own back line (back.al's first), not the wall's (WC_BACK_LINE): that base runs on 4.3 cm past the wall behind
+  // (its strip and edging), the wing's stopped at the wall, and the plinth round them took a 4.3 cm step at the corner, shorter than its
+  // face's lean (PLINTH_LEAN 8 cm): that bit of face turned inside out and its ends didn't meet the runs either side (plinthGeometry's
+  // metOf), the plinth's hollow seen through the gap. One line now, the corner a whole one)
   const wing = useMemo(() => {
     if (!back || back.open[0] || counters.length < 2) return null
     const c1 = counters[1]
     const face = c1.at.clone().addScaledVector(c1.lay.clone().normalize(), farOf(c1)).sub(c.at).dot(c.along.clone().normalize())
-    return { al: [face - WC_BACK_LINE, face - WALL_OUT] as [number, number], ly: [FLOOR_FAR - WALL_OUT, l0] as [number, number] }
+    return { al: [Math.min(face - WC_BACK_LINE, back.al[0]), face - WALL_OUT] as [number, number], ly: [FLOOR_FAR - WALL_OUT, l0] as [number, number] }
   }, [back, counters, c, l0])
   const bases = useMemo(() => [[[a0, g0], [l0, l1]], [[g0, a1], [gl, l1]], ...(back ? [[back.al, back.ly]] : []), ...(bump ? [[bump.al, bump.ly]] : []),
     ...(wing ? [[wing.al, wing.ly]] : [])] as [[number, number], [number, number]][],
