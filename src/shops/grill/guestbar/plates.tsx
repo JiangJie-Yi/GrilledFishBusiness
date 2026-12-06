@@ -20,11 +20,12 @@ useGLTF.preload(LONG_PLATE_URL)
 export let LONG_GEO: THREE.BufferGeometry | null = null
 /** the round plate (blender/roundplate.py, item 251): the shop's round plate as PLATE_GEO was, 2 x PLATE_R across its rim, now with a lip of
  * some thickness and a foot ring, 20 round (it was a lathe in code, 384 triangles); its picture's UVs straight down, as wareGeometry's */
-const ROUND_PLATE_URL = import.meta.env.BASE_URL + 'models/roundPlate.glb'
+export const ROUND_PLATE_URL = import.meta.env.BASE_URL + 'models/roundPlate.glb'
 useGLTF.preload(ROUND_PLATE_URL)
 export let ROUND_GEO: THREE.BufferGeometry | null = null
-/** the round plate's geometry as loaded, its picture's v the way wareGeometry has it (0.5 - z / 2R: through glTF it may come the other way) */
-const roundGeoOf = (scene: THREE.Object3D) => {
+/** the round plate's geometry as loaded, its picture's v the way wareGeometry has it (0.5 - z / 2R: through glTF it may come the other way;
+ * once only: turned, it's left as it is); (item 1225) the cat's plate too (guestbar/catPlate) */
+export const roundGeoOf = (scene: THREE.Object3D) => {
   const g = (scene.getObjectByName('RoundPlate') as THREE.Mesh | undefined)?.geometry
   if (!g) return null
   const pos = g.attributes.position, uv = g.attributes.uv

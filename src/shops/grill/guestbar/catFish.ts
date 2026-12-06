@@ -25,7 +25,7 @@ export const FISH_K = FISH_WORLD / (2 * FISH_HALF)
 type FishParts = { body: THREE.BufferGeometry; eye: THREE.BufferGeometry | null; pupil: THREE.BufferGeometry | null
   mats: { body: THREE.MeshToonMaterial; eye: THREE.MeshToonMaterial | null; pupil: THREE.MeshToonMaterial | null; ink: THREE.ShaderMaterial | null }; bites: Bites }
 let made: { from: THREE.Object3D; parts: FishParts } | null = null
-const WS = new THREE.Vector3()
+const WS = new THREE.Vector3(), BITE = new THREE.Vector4()
 
 /** the sardine's parts from the dish's model (its scene as loaded), made once */
 function partsOf(scene: THREE.Object3D): FishParts | null {
@@ -96,15 +96,29 @@ export function makeCatFish(scene: THREE.Object3D) {
 export function biteFish(scene: THREE.Object3D, eaten: number) {
   const p = partsOf(scene)
   if (!p) return
-  const n = MAX_BITES, e = Math.min(1, Math.max(0, eaten)) * n
-  const step = (2 * FISH_HALF) / n, r = step * 0.95
   let count = 0
-  for (let k = 0; k < n; k++) {
-    const grow = Math.min(1, Math.max(0, e - k))
-    if (grow <= 0) break
-    // (each a bite's width further down it, its middle a little past its edge so the first takes the head's tip)
-    p.bites.uBites.value[k].set(FISH_HALF + step * 0.35 - step * k, 0.006, 0, r * Math.sqrt(grow))
+  for (let k = 0; k < MAX_BITES; k++) {
+    if (biteOf(k, eaten, p.bites.uBites.value[k]).w <= 0) break
     count = k + 1
   }
   p.bites.uBiteCount.value = count
 }
+/** the k-th bite with `eaten` gone, into `out` (its middle and its reach, the model's units; not taken yet: w 0): each a bite's width further
+ * down it, its middle a little past its edge so the first takes the head's tip, each growing as it's taken */
+function biteOf(k: number, eaten: number, out: THREE.Vector4) {
+  const n = MAX_BITES, step = (2 * FISH_HALF) / n
+  const grow = Math.min(1, Math.max(0, Math.min(1, Math.max(0, eaten)) * n - k))
+  return out.set(FISH_HALF + step * 0.35 - step * k, 0.006, 0, grow > 0 ? step * 0.95 * Math.sqrt(grow) : 0)
+}
+/** (item 1225) whether a point of it (the model's units) is still there with `eaten` gone (outside every bite by its least reach: the teeth's
+ * dips in its edge, pieceLook's 0.72 of it) */
+export function fishLeft(x: number, y: number, z: number, eaten: number) {
+  for (let k = 0; k < MAX_BITES; k++) {
+    const b = biteOf(k, eaten, BITE)
+    if (b.w <= 0) break
+    if (Math.hypot(x - b.x, y - b.y, z - b.z) < b.w * 0.72) return false
+  }
+  return true
+}
+/** (item 1225) its body's shape (the dish's: shared), once its model's in */
+export const fishBody = (scene: THREE.Object3D) => partsOf(scene)?.body ?? null

@@ -10,6 +10,9 @@
  * door's way on its own side, sits facing the shop and calls, every few seconds a meow (sounds/catSound), and gives up after a while if no
  * one comes. He comes out with a sardine (staff/Boss): it gets up to meet him, its tail up, turned to him; as he puts the fish down before
  * it, it steps up to it and eats it (bitten away from its head down: guestbar/catFish), licks itself clean and goes on its way.
+ * (Item 1225, the owner's 「超怪，盤子都沒有」) The fish lies on a plate (guestbar/catPlate), put down before it and taken up again by him once
+ * it's eaten it all; the plate and the fish on it drawn here from his letting go of it till he takes it up (left there, called in first, till
+ * he comes back out for it: no cat comes by meanwhile, and one fed walks off the other way from it).
  * (Item 1222, the owner's 「可以的話把貓拿掉，用我給的"…\public\models\cat"」) Its model the owner's Bicolor Cat (kenchoo's, CC BY 4.0: data/credits),
  * made the game's by scripts/stray-cat.mjs: one skinned mesh, its weights on the parts it's posed by here (its body, its neck and head, its
  * tail's four, each leg's three or four) and one ink line round its body (scene/people/rigidSkin's hull, as the people are, drawn a little
@@ -33,7 +36,8 @@ import { tick } from '@/scene/kit/speed'
 import { getClock } from '@/ui/kit/clockStore'
 import { CAT_FEED, nameOver } from '@/shops/grill/bar'
 import { chirpSound, meowSound } from '@/shops/grill/sounds/catSound'
-import { FISH_HALF, FISH_K, FISH_SIDE, FISH_URL, biteFish, makeCatFish } from './catFish'
+import { FISH_HALF, FISH_K, FISH_URL, biteFish, makeCatFish } from './catFish'
+import { PLATE_FOOT_W, PLATE_URL, fishOnPlate, makeCatPlate, placeIn, placePlate } from './catPlate'
 
 export const CAT_URL = import.meta.env.BASE_URL + 'models/strayCat.glb'
 useGLTF.preload(CAT_URL)
@@ -473,9 +477,10 @@ type Run = { v: CatVisit; pts: THREE.Vector2[]; cum: number[]; total: number; st
  * units, `k` the way: toward the door's way); its legs' round as it steps; how much of the fish is gone, how long it's licked itself; its
  * voice's pitch */
 type Beg = { stage: BegStage; t: number; waited: number; nextMeow: number; meowT: number; step: number; stepTo: number; k: 1 | -1; ph: number
-  eaten: number; licked: number; pitch: number
-  /** the fish as it lies on the street (the street's frame), and how big it's drawn in it */
-  fishP: THREE.Vector3; fishQ: THREE.Quaternion; fishS: number }
+  eaten: number; licked: number; pitch: number }
+/** (item 1225) whether its plate's been put down on the street (by its last visit to be fed: drawn from then till the plate's taken up, after
+ * its visit too; CAT_FEED.plateAt, plateQ where), and the way to the cat from it (along the street's x) */
+type Lay = { set: boolean; k: 1 | -1 }
 
 /** the last stepping stone before the door, on the earth past the curb (guestbar/ground's): its middle, half sizes, turn and top */
 export type CatStone = { x: number; z: number; rx: number; rz: number; turn: number; top: number }
@@ -542,6 +547,12 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone }: { stre
   // (item 1204: the sardine it's given, on the street before it (the dish's model, shared with his copy in his hand: guestbar/catFish))
   const fishGltf = useGLTF(FISH_URL) as unknown as { scene: THREE.Group }
   const fish = useMemo(() => makeCatFish(fishGltf.scene), [fishGltf])
+  // (item 1225: the plate it's on (one of the shop's round ones, shared with his copy in his hands: guestbar/catPlate))
+  const plateGltf = useGLTF(PLATE_URL) as unknown as { scene: THREE.Group }
+  const plate = useMemo(() => makeCatPlate(plateGltf.scene), [plateGltf])
+  const lay = useRef<Lay>({ set: false, k: 1 })
+  // (how the fish lies on the plate as it's eaten, worked out now as the shop loads: catPlate's fishOnPlate)
+  useMemo(() => fishOnPlate(fishGltf.scene, 0, new THREE.Vector3(), new THREE.Quaternion()), [fishGltf])
   // (made as the shop loads: its program then, not when the first one comes by)
   useEffect(() => { warmLater(fig.root) }, [fig])
   useEffect(() => () => { fig.mat.dispose(); fig.mat.map?.dispose(); fig.hit.geometry.dispose(); CATS_OUT.visit = false }, [fig])
@@ -558,7 +569,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone }: { stre
   }), [])
   const tmp = useMemo(() => ({ v: new THREE.Vector3(), inv: new THREE.Matrix4(), a: new THREE.Vector2(), d: new THREE.Vector2(), w: new THREE.Vector3(),
     m: new THREE.Matrix4(), q: new THREE.Quaternion(), s: new THREE.Vector3(), x: new THREE.Vector3(), y: new THREE.Vector3(), z: new THREE.Vector3(),
-    boss: new THREE.Vector3() }), [])
+    boss: new THREE.Vector3(), q2: new THREE.Quaternion(), up: new THREE.Vector3(0, 1, 0), fp: new THREE.Vector3(), fq: new THREE.Quaternion() }), [])
   // (item 1204: the earth's height under a point of the world's, for his way out over it (the stepping stone's where it's on it))
   useEffect(() => {
     const at = new THREE.Vector3()
@@ -608,12 +619,13 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone }: { stre
     if (!import.meta.env.DEV) return
     const w = window as unknown as { __cats?: unknown }
     w.__cats = { come: (over?: Partial<CatVisit>) => begin(over), get run() { return run.current }, get nextAt() { return nextAt.current }, root: fig.root,
-      street, stone, fish, bones: fig.bones }
+      street, stone, fish, plate, bones: fig.bones }
     return () => { delete w.__cats }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fig])
   /** (item 1204) sat down at the door to be fed: where it sits, where he's to crouch and the fish to go (the world's, CAT_FEED), the fish as it's
-   * to lie there (its head toward the cat, on its side), how it's to call */
+   * to lie there (its head toward the cat, on its side), how it's to call; (item 1225) the plate under it, level on the ground (on the highest
+   * of it under its foot ring), turned with the fish (its +z toward the cat), the fish on its floor */
   const begStart = (r: Run, x: number) => {
     const par = fig.root.parent
     if (!par) return
@@ -623,26 +635,32 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone }: { stre
     const W = (px: number, pz: number, out: THREE.Vector3) => par.localToWorld(out.set(px, groundAt(px, pz), pz))
     W(x, street.laneZ, CAT_FEED.at); W(stand.x, stand.z, CAT_FEED.stand); W(f.x, f.z, CAT_FEED.fish)
     CAT_FEED.toCat.copy(CAT_FEED.at).sub(CAT_FEED.stand).setY(0).normalize()
-    // (the fish in the street's frame: its head (+x) toward the cat, its side (+z) up, its back along the strip's line out or in; its middle
-    // its side's height over the ground, at the street's scale)
+    // (the plate level on the ground (on the highest of it under its foot ring), its +z toward the cat; the fish on it as it lies whole (its
+    // head toward the cat, on its side: catPlate's fishOnPlate), at the street's scale)
     const fs = FISH_K / (par.getWorldScale(tmp.s).x || 1)
-    tmp.x.set(-k, 0, 0); tmp.z.set(0, 1, 0); tmp.y.crossVectors(tmp.z, tmp.x)
-    tmp.m.makeBasis(tmp.x, tmp.y, tmp.z)
-    tmp.q.setFromRotationMatrix(tmp.m)
-    tmp.m.compose(tmp.v.set(f.x, groundAt(f.x, f.z) + FISH_SIDE * fs, f.z), tmp.q, tmp.s.setScalar(fs))
-    CAT_FEED.fishAt.multiplyMatrices(par.matrixWorld, tmp.m)
+    const ps = par.getWorldScale(tmp.s).x || 1, foot = PLATE_FOOT_W / ps
+    let gy = groundAt(f.x, f.z)
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) gy = Math.max(gy, groundAt(f.x + dx * foot, f.z + dz * foot))
+    par.localToWorld(CAT_FEED.plateAt.set(f.x, gy, f.z))
+    par.getWorldQuaternion(CAT_FEED.plateQ).multiply(tmp.q2.setFromAxisAngle(tmp.up, Math.atan2(-k, 0)))
+    const ly = lay.current
+    ly.set = true; ly.k = k
+    if (fishOnPlate(fishGltf.scene, 0, tmp.fp, tmp.fq)) {
+      tmp.fp.applyQuaternion(CAT_FEED.plateQ).add(CAT_FEED.plateAt)
+      CAT_FEED.fishAt.compose(tmp.fp, tmp.fq.premultiply(CAT_FEED.plateQ), tmp.s.setScalar(FISH_K))
+    }
     CAT_FEED.call = true; CAT_FEED.since = performance.now(); CAT_FEED.gone = false; CAT_FEED.eaten = 0
     biteFish(fishGltf.scene, 0)
     // (stepped up to the fish once it's down: its mouth (EAT_REACH before its feet) to the fish's head end)
     const stepTo = Math.max(0, Math.abs(f.x - x) - FISH_HALF * fs - EAT_REACH)
     r.beg = { stage: 'call', t: 0, waited: 0, nextMeow: 0.6 + Math.random() * 0.8, meowT: 9, step: 0, stepTo, k, ph: 0, eaten: 0, licked: 0,
-      pitch: 0.9 + Math.random() * 0.22, fishP: new THREE.Vector3(f.x, groundAt(f.x, f.z) + FISH_SIDE * fs, f.z), fishQ: tmp.q.clone(), fishS: fs }
+      pitch: 0.9 + Math.random() * 0.22 }
   }
-  /** (item 1204) its being fed over (fed, given up, gone off): the fish gone with it, he's free of it */
+  /** (item 1204) its being fed over (fed, given up, gone off): he's free of it; (item 1225) the plate where it is (taken up by him, or left
+   * there with what's left of the fish on it till he comes out for it) */
   const begOver = (r: Run) => {
     CAT_FEED.call = false
     CAT_FEED.gone = true
-    if (fish) fish.visible = false
     r.beg = null
   }
   /** a point along the way and its heading there */
@@ -659,10 +677,26 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone }: { stre
   useFrame((_, dt0) => {
     const dt = tick(Math.min(dt0, 0.1))
     const ck = getClock(), now = ck.day * 1440 + ck.minute
+    // (item 1225: the plate on the street from his letting go of it till he takes it up again, the fish on it till it's eaten (drawn in to the
+    // cat's mouth as it goes: bitten away from its head end, catFish); its visit over and the plate left there, both still there)
+    const ly = lay.current, down = CAT_FEED.down && ly.set
+    if (plate) {
+      if (down && !plate.visible && plate.parent) placePlate(plate, plate.parent, CAT_FEED.plateAt, CAT_FEED.plateQ)
+      plate.visible = down
+    }
+    if (fish) {
+      const show = down && CAT_FEED.eaten < 0.999 && !!fish.parent && fishOnPlate(fishGltf.scene, CAT_FEED.eaten, tmp.fp, tmp.fq)
+      if (show) {
+        tmp.fp.applyQuaternion(CAT_FEED.plateQ).add(CAT_FEED.plateAt)
+        placeIn(fish, fish.parent!, tmp.fp, tmp.fq.premultiply(CAT_FEED.plateQ), FISH_K, FISH_K, FISH_K)
+      }
+      fish.visible = show
+    }
     if (nextAt.current === null) nextAt.current = now + FIRST_CAT[0] + Math.random() * (FIRST_CAT[1] - FIRST_CAT[0])
     if (!run.current) {
-      // (item 1208: none while two are fighting out there, nor for a while after)
-      if (now < nextAt.current || CATS_OUT.fight || now < CATS_OUT.quiet) return
+      // (item 1208: none while two are fighting out there, nor for a while after; item 1225: none while the plate's left out there for him
+      // to fetch)
+      if (now < nextAt.current || CATS_OUT.fight || now < CATS_OUT.quiet || CAT_FEED.down) return
       begin()
     }
     const r = run.current!
@@ -748,7 +782,9 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone }: { stre
         begOver(r)
         r.doing = 'walk'; r.stop = null; r.next++
         pointAt(r, Math.min(r.total, r.s + 0.01), tmp.a, tmp.d)
-        if (tmp.d.x * Math.sign(r.off) > 0.95) { r.s = Math.min(r.total, r.s + Math.abs(r.off)); r.off = 0 }
+        // (item 1225: the plate still there before it (he was called in before he could take it up): back the way it came, not over it)
+        if (CAT_FEED.down) r.dir = -1
+        else if (tmp.d.x * Math.sign(r.off) > 0.95) { r.s = Math.min(r.total, r.s + Math.abs(r.off)); r.off = 0 }
       }
     } else if (r.doing === 'stop') {
       if (r.t >= (r.stop?.secs ?? 0)) { r.doing = 'walk'; r.stop = null; r.next++ }
@@ -787,17 +823,6 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone }: { stre
     const offX = bg ? bg.k * bg.step : r.off
     root.position.set(tmp.a.x + offX, groundAt(tmp.a.x + offX, tmp.a.y), tmp.a.y)
     root.rotation.y = r.yaw
-    // (item 1204: the fish before it once he's put it down, drawn in to its mouth as it's eaten (bitten away from its head end: catFish))
-    if (fish) {
-      const show = !!bg && CAT_FEED.down && bg.eaten < 0.999 && (bg.stage === 'call' || bg.stage === 'greet' || bg.stage === 'step' || bg.stage === 'eat')
-      if (show && bg) {
-        fish.position.copy(bg.fishP)
-        fish.position.x -= bg.k * bg.eaten * 2 * FISH_HALF * bg.fishS
-        fish.quaternion.copy(bg.fishQ)
-        fish.scale.setScalar(bg.fishS)
-      }
-      fish.visible = show
-    }
     // (faded in from where it comes in, out to where it goes)
     const f = Math.min(1, Math.max(0, Math.min(r.s, r.total - r.s) / FADE_LEN))
     fig.mat.opacity = f
@@ -846,6 +871,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone }: { stre
         <primitive object={fig.blob}><BlobShadow r={0.17} /></primitive>
       </primitive>
       {fish && <primitive object={fish} />}
+      {plate && <primitive object={plate} />}
     </>
   )
 })
