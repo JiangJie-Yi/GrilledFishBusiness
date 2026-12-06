@@ -37,3 +37,21 @@ export function tissuePull() {
     s.start(t + len * 0.8)
   } catch { /* (no sound to be had) */ }
 }
+/** (item 1213) a note flicked past the thumb as the owner counts them at the till: a short dry snap of paper, quiet */
+export function noteFlick() {
+  try {
+    audio ??= sharedAudio()
+    const t = audio.currentTime, len = 0.05
+    const buf = audio.createBuffer(1, Math.round(audio.sampleRate * len), audio.sampleRate)
+    const d = buf.getChannelData(0)
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3)
+    const n = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain()
+    n.buffer = buf
+    f.type = 'bandpass'
+    f.Q.value = 1.2
+    f.frequency.value = 3800
+    g.gain.value = 0.05
+    n.connect(f).connect(g).connect(audio.destination)
+    n.start(t)
+  } catch { /* (no sound to be had) */ }
+}

@@ -17,7 +17,7 @@ import { getClock } from '@/ui/kit/clockStore'
 import { DrinkBottle } from '@/shops/grill/dining/bottles'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
 import { BAR_GATES, BOSS_BED, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, OWNER_GRILL, OWNER_OUT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
-  kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, TAKEOUT_STAND, TILL, TILL_STATE, type DrinkId } from '@/shops/grill/bar'
+  kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, TAKEOUT_STAND, TILL, TILL_STATE, TILL_CASH, TILL_COUNT, cashierIn, type DrinkId } from '@/shops/grill/bar'
 import { BENCH_MARKS } from '@/shops/grill/guestbar/seats'
 import { PIECE_GROUPS } from '@/shops/grill/editor/Movable'
 import { dropGlow, HOVER } from '@/scene/interact/hoverGlow'
@@ -30,6 +30,11 @@ import { BOSS_BODY, bossWorn, layBeat, riseBeat, sleepsDown, wakesUp, shaken, sh
 import { CLAPS, PRAY_S, prayBeat, praysTonight } from '@/game/staff/bossPrayer'
 import { clapSound } from '@/shops/grill/sounds/restroomSound'
 import { footDust, newSteps } from '@/scene/effects/DustPuffs'
+import { TILL_FLOAT, tillSettled } from '@/game/money/till'
+import { TILL_BEAT, countFlicks, inHand, moneyAt, stepAt, stepLen, tillSteps, type TillStep } from '@/game/staff/tillCount'
+import { CoinStack, NoteStack, type CoinKind, type Note } from '@/shops/grill/till/Cash'
+import { noteFlick } from '@/shops/grill/sounds/paperSound'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 const FEET = new THREE.Vector3()
 /** (item 1118) whether he's heard a customer's complaint of the wait just now (RUSH), near enough to it (game/staff/crewMood's heardAt): his
  * alarmed face a moment after, not at every complaint wherever he is */
@@ -235,7 +240,8 @@ const WALK_SPEED = 0.9
 /** (item 637) 'up': to the staff's door and through it, up the stair to her; 'upstairs': up there (the room upstairs draws him); then 'back' */
 /** (item 750) 'awake': shaken awake and sat up, waiting for a word; 'relie': lying back down from there, nothing asked of him */
 /** (item 1201) 'toPray': from his futon's foot to the shrine, some nights, before he lays it; 'pray': there, 二拝二拍手一拝; 'fromPray': back to it */
-type BedTrip = { phase: 'off' | 'go' | 'lay' | 'sleep' | 'rise' | 'awake' | 'relie' | 'back' | 'up' | 'upstairs' | 'toPray' | 'pray' | 'fromPray'; pts: THREE.Vector3[]; len: number; d: number; t: number
+/** (item 1213) 'toTill': over to the till's chair after closing; 'till': up on it taking the drawer up to its float, and down off it; then 'back' */
+type BedTrip = { phase: 'off' | 'go' | 'lay' | 'sleep' | 'rise' | 'awake' | 'relie' | 'back' | 'up' | 'upstairs' | 'toPray' | 'pray' | 'fromPray' | 'toTill' | 'till'; pts: THREE.Vector3[]; len: number; d: number; t: number
   foot: THREE.Vector3; feet: THREE.Vector3; off: THREE.Vector3; head: THREE.Vector3; bar: number; lie: number
   /** (item 624) shaken awake with nothing to get up for: till when he stirs, sits up a little and lies down again; till when he's shaken */
   stir?: number; shake?: number
@@ -301,6 +307,71 @@ const SIT_OPEN: [number, number] = [8, 5], SIT_SHUT: [number, number] = [40, 25]
 const SIT_W = new THREE.Vector3(), SIT_A = new THREE.Vector3(), SIT_B = new THREE.Vector3(), SIT_INV = new THREE.Matrix4()
 /** (item 1103) scratch for the till as somewhere to put him: where he's held and its two seats, in its own frame; the way a seat faces */
 const TILL_L = new THREE.Vector3(), TILL_S = new THREE.Vector3(), TILL_H = new THREE.Vector3(), TILL_DIR = new THREE.Vector3()
+/**
+ * (item 1213, the owner's 「每日下班老闆會去把錢收起來，裡面就固定有得找的零錢數。比方10塊、5塊 均10個，諸如此類..」) the night's taking up of
+ * the till's drawer to its float (game/money/till's TILL_FLOAT): `on` from the shop's shutting till it's done (the module's: he's drawn afresh
+ * as the shop shuts, SHOP_WAS), `tried` when he last set off for it (performance.now(): not again for TILL_RETRY_MS); (dev: `__bossTill.due`,
+ * `hold` his time at the till stood still, his hands settling where that beat has them, for a close look at it)
+ */
+const TILL_DUE = { on: false, tried: -1e9, hold: false }
+const TILL_RETRY_MS = 60000
+/** (item 1213) up onto the cashier's chair and down off it (s), and the hop over the climb (his frame's units: its seat's as high as his
+ * chest; the cashier's way onto it, roasting/crewWalk's sitBetween, a little slower); how far forward of its middle he sits, toward the
+ * counter (the world's: at 0.12 his middle met the drawer's front and its tray by 1.1 to 1.8 cm as it was out, at 0.09 by 1.9 as he leant
+ * in a little for the front cups); how far he leans in over the counter (radians) as his hand goes out to the drawer's far side, by how far
+ * out his hand is from his middle (the world's: none at TILL_REACH_FROM, all of it at TILL_REACH_FULL; none for the notes counted before
+ * him, 0.6 out: leant in for them, his belly came into his own hands; the far compartments are 0.9 out) */
+const TILL_SIT_S = 0.9, TILL_HOP = 0.1, TILL_FWD = 0.065, TILL_LEAN = 0.26, TILL_REACH_FROM = 0.62, TILL_REACH_FULL = 0.95
+/** (item 1213) his bank bag: a flat zipped pouch of navy canvas, a brass zip along its top toward its far edge, a white label toward him;
+ * in the till's own units (its money's: the world's twice), longer than a ten-thousand note. Out of his breast at the till, the night's
+ * money into it, back into his breast. Made with the rest of him (warmLater): nothing for the renderer to make as it comes out */
+const BAG_W = 0.2, BAG_H = 0.024, BAG_D = 0.12
+const BAG_GEO = new RoundedBoxGeometry(BAG_W, BAG_H, BAG_D, 1, 0.008)
+const BAG_MAT = new THREE.MeshToonMaterial({ color: '#2b3f66' })
+const BAG_ZIP_GEO = new THREE.PlaneGeometry(BAG_W * 0.86, 0.006).rotateX(-Math.PI / 2)
+const BAG_ZIP_MAT = new THREE.MeshToonMaterial({ color: '#c9a24a' })
+const BAG_TAG_GEO = new THREE.PlaneGeometry(0.05, 0.03).rotateX(-Math.PI / 2)
+const BAG_TAG_MAT = new THREE.MeshToonMaterial({ color: '#efe9dc' })
+if (typeof document !== 'undefined') { const g = new THREE.Group(); g.add(new THREE.Mesh(BAG_GEO, BAG_MAT), new THREE.Mesh(BAG_ZIP_GEO, BAG_ZIP_MAT), new THREE.Mesh(BAG_TAG_GEO, BAG_TAG_MAT)); warmLater(g) }
+/** (item 1213) its zip across its top toward its far edge (the till's: its +z), its label toward him, and how far over the zip the money's
+ * let go into it (the till's units) */
+const BAG_ZIP_Z = 0.032, BAG_TAG_Z = -0.03, BAG_MOUTH_UP = 0.03
+/** (item 1213) the money in his hand, drawn as the drawer's is (till/Cash's NoteStack, CoinStack: their materials the drawer's, made with
+ * it), one denomination at a time; a note's and a coin's thickness in a stack (the till's units) */
+const NOTE_KS: Note[] = [10000, 5000, 1000], COIN_KS: CoinKind[] = [500, 100, 50, 10, 5, 1]
+const NOTE_T = 0.0012, COIN_T = 0.0016
+/** (item 1213) how far over what his hand's on its drawn middle is (the world's: his mitten's half its height, 0.12 to 0.126 below its
+ * middle as posed at the till: tests/e2e/_till1213sink.mjs; at 0.03 it sank through the bag and 4 cm into the counter's marble); how far apart his hands hold a bundle of notes counting it (the world's, from its
+ * middle: a note's 0.24 long, and each mitten's inner side 0.1 to 0.13 in from its middle: at 0.09 they went into each other) */
+const PALM_UP = 0.13, HOLD_HALF = 0.17
+/** (item 1213) the bag lies on the counter turned a quarter round, its length toward the register and its zip on its side by the drawer:
+ * the counter's free strip there is between the drawer's front (by its right side) and the desk mat behind (by its far end). His left hand
+ * holds its near end (of its length toward him from its middle; of its width out to his left), his right goes to the zip's far part (of its
+ * length): the two mittens a length apart, clear of each other (they're 0.18 deep, 0.21 to 0.23 across; the bag 0.4 by 0.24) */
+const BAG_HOLD_F = 0.3, BAG_HOLD_X = 0.1, BAG_MOUTH_F = 0.22
+/** (item 1213) the drawer about the point the register gives for its front (TILL_COUNT.front, the world's): its tray's top 0.026 over it and
+ * its front panel's inner face 0.056 toward him (its outer face 0.11, its top 0.074 over it). His belly's right against that panel, so his
+ * right hand's never in front of it: it waits over the tray's front corner, and shuts the drawer from inside its front, its mitten's back
+ * (0.098 behind its middle) just in from the panel (measured: tests/e2e/_till1213sink.mjs, scratch front.mjs) */
+const TRAY_UP = 0.03, PANEL_IN = 0.047
+/** (item 1213) scratch for his hands at the till (the world's) */
+const TF = new THREE.Vector3(), TS = new THREE.Vector3(), TB = new THREE.Vector3(), TM = new THREE.Vector3(), TG = new THREE.Vector3()
+const TC_R = new THREE.Vector3(), TC_L = new THREE.Vector3(), TP = new THREE.Vector3(), TQ = new THREE.Vector3(), TO = new THREE.Vector3()
+const TD_R = new THREE.Vector3(), TD_L = new THREE.Vector3(), TK = new THREE.Vector3(), TW_R = new THREE.Vector3(), TW_L = new THREE.Vector3()
+/** (item 1213) his taking the till up (Boss's `tillTrip`): since when (for being called back); the chair's seat (a little forward on it,
+ * TILL_FWD) and his place on the floor behind it (his parent's frame); the way he faces sat on it, and faced as he came to it (yaw); the
+ * same facing in the world; what he's at ('sit' up onto the chair, 'pre' the bag out as the drawer comes out for him, 'step' a compartment
+ * (`at` which, `t` its clock), 'post' the drawer pushed home and the bag put away, 'rise' down off the chair) and the compartments; whether
+ * the one he's at has had its money moved; all he's taken (out less what's put in); when he said so; the drawer out for him; the flicks
+ * counted; where his palms were as he started on what he's at (the world's: each move begins from there) and on which */
+type TillTrip = { since: number; seat: THREE.Vector3; stand: THREE.Vector3; yaw: number; yaw0: number; faceW: THREE.Vector3
+  stage: 'sit' | 'pre' | 'step' | 'post' | 'rise'; t: number; steps: TillStep[]; at: number; moved: boolean; took: number; saidAt: number
+  said: boolean; drawer: boolean; flicks: number; fromKey: string; fromR: THREE.Vector3; fromL: THREE.Vector3 }
+/** (item 1213) eased from `a` to `b` as `k` goes 0..1, lifted `lift` over the way between (the world's), into `out` */
+const arcTo = (out: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3, k: number, lift: number) => {
+  const x = Math.min(1, Math.max(0, k))
+  return out.copy(a).lerp(b, x * x * (3 - 2 * x)).addScaledVector(UP, lift * Math.sin(Math.PI * x))
+}
 /** (items 1103, 1104) where he's held while he's carried (the world's), looked at each frame for where he'd be put down; how long where he's
  * let down onto stays lit as he lands (ms: the press's own flash is a fifth of a second, hoverGlow's) */
 const DROP_W = new THREE.Vector3(), DROP_LINGER = 450
@@ -542,6 +613,22 @@ function palmTo(bone: THREE.Object3D, palm: THREE.Vector3, at: THREE.Vector3, wy
   bone.position.copy(was)
   bone.updateWorldMatrix(false, false)
   return Math.abs(k) > 1e-6 ? (wy - y0) / k : at.y
+}
+/** (item 1213) where to put a hand's bone (its parent's frame, as it's turned and sized) for its palm (drawnCentre: the bone's own frame)
+ * to come to `w` (the world's), into `out` */
+function palmAt(bone: THREE.Object3D, palm: THREE.Vector3, w: THREE.Vector3, out: THREE.Vector3) {
+  const p = bone.parent
+  if (!p) return out.copy(bone.position)
+  p.updateWorldMatrix(true, false)
+  p.worldToLocal(out.copy(w))
+  return out.sub(PALM_A.copy(palm).multiply(bone.scale).applyQuaternion(bone.quaternion))
+}
+/** (item 1213) where a hand's palm is drawn with its bone at rest (at its parent's origin), the world's, into `out` */
+function palmAtRest(bone: THREE.Object3D, palm: THREE.Vector3, out: THREE.Vector3) {
+  const p = bone.parent
+  if (!p) return out.set(0, 0, 0)
+  p.updateWorldMatrix(true, false)
+  return p.localToWorld(out.copy(palm).multiply(bone.scale).applyQuaternion(bone.quaternion))
 }
 export const BOSS_DRINK = { at: null as THREE.Vector3 | null, id: null as DrinkId | null, item: null as unknown, arrived: false, since: 0 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __bossDrink?: typeof BOSS_DRINK }).__bossDrink = BOSS_DRINK
@@ -883,8 +970,20 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   // (item 659 d: his making way for those walking near him on his way)
   const giving = useRef(newGiving())
   const bed = useRef<BedTrip>({ phase: 'off', pts: [], len: 0, d: 0, t: 0, foot: new THREE.Vector3(), feet: new THREE.Vector3(), off: new THREE.Vector3(), head: new THREE.Vector3(), bar: 1, lie: 0, legs: 0 })
+  /** (item 1213) his taking the till up after closing (TillTrip), while he's on his way there, at it and on his way home from it */
+  const tillTrip = useRef<TillTrip | null>(null)
+  /** (item 1213) how far he leans in over the counter at the till (his hands' reach, worked out with them: the body's lean the next frame) */
+  const tillLean = useRef(0)
+  // (gone (drawn afresh as the shop opens or shuts, the page left) with the drawer out for him: it's pushed home)
+  useEffect(() => () => { TILL_COUNT.on = false }, [])
+  /** (item 1213) his bank bag, and the money in his hand (a group of each denomination's, shown one at a time) */
+  const bagRef = useRef<THREE.Group>(null)
+  const wadsRef = useRef<THREE.Group>(null)
   // (dev: his way to bed and where he is on it, `__bossTrip`)
   useEffect(() => { if (import.meta.env?.DEV) Object.assign(window, { __bossTrip: bed.current }) }, [])
+  // (item 1213, dev: his taking the till up to be asked for and looked at, `__bossTill`: whether it's due, his trip, where his palms are
+  // aimed and where they're drawn from, the drawer's money and the register's word on it)
+  useEffect(() => { if (import.meta.env?.DEV) Object.assign(window, { __bossTill: { due: TILL_DUE, trip: tillTrip, aim: { r: TW_R, l: TW_L }, palm, palmL, cash: TILL_CASH, count: TILL_COUNT } }) }, [])
   // (item 748, the owner's 「當老闆視角切成第一人稱時，可WASD移動，空白跳躍。」: through his own eyes (the 'boss' view), W and S walk him on and
   // back, A and D turn him, Space a jump (game/staff/bossDrive); the keys held, a jump asked for, whether he was being walked last frame)
   const keys = useRef<DriveKeys & { jump: boolean; was: boolean }>({ w: false, a: false, s: false, d: false, jump: false, was: false })
@@ -1191,6 +1290,162 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   // (his footfalls' puffs of dust, and how tall he stands in the world, measured once)
   const steps = useRef(newSteps())
   const tall = useRef(0)
+  /**
+   * (item 1213) where his palms go at the till, the world's (into `r`, `l`), and how far he leans in for them: the beats (game/staff/
+   * tillCount) between where the register says the drawer's money, his bag and his counting are (TILL_COUNT), each move from where his
+   * palms were as he began it. The bag lies on the counter by the drawer on his left, his left hand on it; out of his breast and back.
+   */
+  const tillPalms = (tr: TillTrip, r: THREE.Vector3, l: THREE.Vector3) => {
+    const m = mover.current, hr = parts.handR, hl = parts.handL
+    if (!m || !hr || !hl || !palm.current || !palmL.current) return 0
+    const S = TILL_COUNT.scale
+    const f = TF.copy(tr.faceW), side = TS.set(-f.z, 0, f.x)
+    // (where his palms were as he began what he's at, as they're drawn)
+    const key = `${tr.stage}${tr.at}`
+    if (tr.fromKey !== key) {
+      tr.fromKey = key
+      hr.updateWorldMatrix(true, false); hl.updateWorldMatrix(true, false)
+      hr.localToWorld(tr.fromR.copy(palm.current)); hl.localToWorld(tr.fromL.copy(palmL.current))
+    }
+    // (his breast, inside him, where his samue's fronts cross (sat, his middle's on the chair: half his height up from it was his chin, the
+    // bag over his mouth as it came out))
+    const feet = m.getWorldPosition(TB)
+    const breast = TP.copy(feet).addScaledVector(UP, (tall.current || 1.2) * 0.38).addScaledVector(f, 0.04)
+    // (his left mitten on the bag's near end, holding it down; his right over the zip's far part, by the drawer (BAG_HOLD_F…))
+    const onBag = TQ.copy(TILL_COUNT.bag).addScaledVector(UP, BAG_H * S + PALM_UP).addScaledVector(f, -BAG_W * S * BAG_HOLD_F).addScaledVector(side, -BAG_D * S * BAG_HOLD_X)
+    const mouth = TM.copy(TILL_COUNT.bag).addScaledVector(side, BAG_ZIP_Z * S).addScaledVector(f, BAG_W * S * BAG_MOUTH_F).addScaledVector(UP, (BAG_H + BAG_MOUTH_UP) * S + PALM_UP)
+    // (his right, waiting: over the drawer's tray by its front right corner, riding out with it as it comes out for him (TRAY_UP…))
+    const rest = TO.copy(TILL_COUNT.front).addScaledVector(side, 0.2).addScaledVector(f, 0.08).addScaledVector(UP, TRAY_UP + PALM_UP + 0.03)
+    // (over the counter, his hand on it at the lowest: the counter's top is where the bag lies)
+    const top = TILL_COUNT.bag.y + PALM_UP
+    rest.y = Math.max(rest.y, top)
+    if (tr.stage === 'pre') {
+      // (his left hand to his breast and the bag out of it, laid on the counter; his right to the drawer's front as it comes out)
+      const k = tr.t / TILL_BEAT.bagOut
+      if (k < 0.25) arcTo(l, tr.fromL, breast, k / 0.25, 0)
+      else arcTo(l, breast, onBag, (k - 0.25) / 0.75, 0.04)
+      arcTo(r, tr.fromR, rest, k / 0.6, 0.02)
+    } else if (tr.stage === 'post') {
+      // (the drawer pushed home: his right palm to its front and on in with it; then the bag taken up and back into his breast, his right
+      // hand back to his side)
+      const push = TK.copy(TILL_COUNT.front).addScaledVector(f, PANEL_IN).addScaledVector(side, 0.14).addScaledVector(UP, TRAY_UP + PALM_UP)
+      push.y = Math.max(push.y, top)
+      const sh = TILL_BEAT.shut
+      if (tr.t < sh) {
+        const k = tr.t / sh
+        // (up over the drawer's front from the cup he was last at, and down to it)
+        if (k < 0.45) arcTo(r, tr.fromR, push, k / 0.45, 0.07)
+        else r.copy(push).addScaledVector(f, 0.07 * easeIO((k - 0.45) / 0.55))
+        l.copy(onBag)
+      } else {
+        const k = (tr.t - sh) / TILL_BEAT.bagIn
+        arcTo(l, onBag, breast, k, 0.05)
+        palmAtRest(hr, palm.current, TG)
+        arcTo(r, push.addScaledVector(f, 0.07), TG, k, 0)
+      }
+    } else {
+      const st = tr.steps[tr.at]
+      const { beat, k } = stepAt(st, tr.t)
+      const note = st.k >= 1000
+      // (over the money in the compartment or cup, his palm on it)
+      // (a bundle of notes taken by its near end: the far end's under the register's front, his mitten 0.18 deep)
+      const grip = TG.copy(TILL_COUNT.at).addScaledVector(UP, (note ? 0.012 : 0.006) + PALM_UP).addScaledVector(f, note ? -0.035 : 0)
+      // (counting: the bundle held across before him, a palm at either end)
+      const cr = TC_R.copy(TILL_COUNT.count).addScaledVector(side, HOLD_HALF), cl = TC_L.copy(TILL_COUNT.count).addScaledVector(side, -HOLD_HALF)
+      l.copy(onBag)
+      if (st.n < 0) {
+        // (put in: to the bag, his hand in it and out with the money, over the compartment, put down in it)
+        if (beat === 'bag') arcTo(r, tr.fromR, mouth, k, 0.04)
+        else if (beat === 'pick') r.copy(mouth).addScaledVector(UP, -BAG_MOUTH_UP * S * Math.sin(Math.PI * k))
+        else if (beat === 'carry') arcTo(r, mouth, grip, k, 0.06)
+        else r.copy(grip).addScaledVector(UP, -0.01 * Math.sin(Math.PI * k))
+      } else if (beat === 'reach') arcTo(r, tr.fromR, grip, k, 0.06)
+      else if (beat === 'grip') r.copy(grip).addScaledVector(UP, -0.01 * Math.sin(Math.PI * k))
+      else if (beat === 'scoop') r.copy(grip).addScaledVector(f, -0.03 * easeIO(k)).addScaledVector(UP, 0.008 * Math.sin(Math.PI * k))
+      else if (beat === 'lift') { arcTo(r, grip, cr, k, 0.03); arcTo(l, onBag, cl, k, 0.03) }
+      else if (beat === 'count') {
+        // (a flick of his right thumb a note: the hand up off the bundle's end and back, a little toward him)
+        const q = (k * countFlicks(st.n)) % 1, fl = Math.sin(Math.PI * q)
+        r.copy(cr).addScaledVector(UP, 0.012 * fl).addScaledVector(f, -0.006 * fl)
+        l.copy(cl)
+      } else if (beat === 'bag') {
+        // (from where he counted them, or from the cup with the coins scooped up, over the bag's zip; his left hand back on the bag)
+        const from = note ? cr : grip.addScaledVector(f, -0.03)
+        arcTo(r, from, mouth, k, 0.04)
+        if (note) arcTo(l, cl, onBag, k, 0.02)
+      } else r.copy(mouth).addScaledVector(UP, -0.025 * Math.sin(Math.PI * k / 2))
+    }
+    // (leant in as far as his right hand's out from him: his left holds the bag down out to his left, no reaching in)
+    const out = Math.hypot(r.x - feet.x, r.z - feet.z)
+    return TILL_LEAN * THREE.MathUtils.clamp((out - TILL_REACH_FROM) / (TILL_REACH_FULL - TILL_REACH_FROM), 0, 1)
+  }
+  /**
+   * (item 1213) his bank bag and the money in his hand at the till, where his palms are drawn: the bag in his left hand as it comes out of
+   * his breast and goes back into it, lying on the counter by the drawer between; the money under his right palm, held across between his
+   * palms as it's counted, let down into the bag through its zip (or out of it through the zip, and put down in the compartment). Under him,
+   * not his body (its breathing and squash aren't theirs), as large as the till's own money
+   */
+  const tillHeld = (tr: TillTrip | null, on: boolean, yaw: number) => {
+    const m = mover.current, bagO = bagRef.current, wads = wadsRef.current, hr = parts.handR, hl = parts.handL
+    if (!bagO || !wads) return
+    let bagShow = false, wadK = 0
+    if (on && tr && m && hr && hl && palm.current && palmL.current) {
+      m.updateWorldMatrix(true, false); hr.updateWorldMatrix(true, false); hl.updateWorldMatrix(true, false)
+      const S = TILL_COUNT.scale, ms = m.getWorldScale(TK).x || 1
+      const f = TF.copy(tr.faceW), side = TS.set(-f.z, 0, f.x)
+      const pr = hr.localToWorld(TD_R.copy(palm.current)), pl = hl.localToWorld(TD_L.copy(palmL.current))
+      const turn = tr.yaw - yaw
+      // (the bag: held by its near right part as his left palm's on it (tillPalms' onBag); stood on its edge in his hand as it comes out of
+      // his breast and goes back into it (`up`), its top edge in his mitten, its face to his chest)
+      const held = TB.copy(pl).addScaledVector(UP, -(BAG_H * S + PALM_UP)).addScaledVector(f, BAG_W * S * BAG_HOLD_F).addScaledVector(side, BAG_D * S * BAG_HOLD_X)
+      let at: THREE.Vector3 | null = null, up = 0
+      const ease01 = (x: number) => easeIO(THREE.MathUtils.clamp(x, 0, 1))
+      if (tr.stage === 'pre') {
+        const k = tr.t / TILL_BEAT.bagOut
+        if (k >= 0.25) { at = k > 0.85 ? held.lerp(TILL_COUNT.bag, (k - 0.85) / 0.15) : held; up = 1 - ease01((k - 0.25) / 0.4) }
+      } else if (tr.stage === 'step') at = TILL_COUNT.bag
+      else if (tr.t < TILL_BEAT.shut) at = TILL_COUNT.bag
+      else {
+        const k = (tr.t - TILL_BEAT.shut) / TILL_BEAT.bagIn
+        if (k < 0.97) { at = k < 0.15 ? TQ.copy(TILL_COUNT.bag).lerp(held, k / 0.15) : held; up = ease01((k - 0.45) / 0.4) }
+      }
+      if (at) {
+        if (up > 0) at.lerp(TC_L.copy(pl).addScaledVector(UP, -BAG_D * S * 0.62).addScaledVector(f, BAG_H * S * 0.5), up)
+        bagO.position.copy(m.worldToLocal(TO.copy(at)))
+        bagO.scale.setScalar(S / ms)
+        // (lying, a quarter round: its zip toward his right, by the drawer; stood up, square to him, its zip away from him)
+        bagO.rotation.set(-Math.PI / 2 * up, turn - Math.PI / 2 * (1 - up), 0, 'YXZ')
+        bagShow = true
+      }
+      // (the money: under his right palm; across between his palms as it's counted; down into the bag as it's let go)
+      const st = tr.stage === 'step' ? tr.steps[tr.at] : undefined
+      if (st && inHand(st, tr.t)) {
+        const note = st.k >= 1000, cnt = Math.min(Math.abs(st.n), note ? 12 : 10)
+        const h = (note ? NOTE_T * cnt + 0.001 : COIN_T * cnt) * S
+        const { beat, k } = stepAt(st, tr.t)
+        const under = TM.copy(pr).addScaledVector(UP, -PALM_UP - h)
+        const mid = TG.copy(pr).add(pl).multiplyScalar(0.5).addScaledVector(UP, -h / 2)
+        let w = under, across = 0
+        if (note && beat === 'lift') { w = under.lerp(mid, easeIO(k)); across = easeIO(k) }
+        else if (note && beat === 'count') { w = mid; across = 1 }
+        // (turned back along him on its way to the bag, to go in by its zip (along him too, the bag lying a quarter round))
+        else if (note && beat === 'bag') { w = mid.lerp(under, easeIO(Math.min(1, k / 0.3))); across = 1 - easeIO(k) }
+        else if (beat === 'drop') w = under.addScaledVector(UP, -(BAG_MOUTH_UP * S + 0.01) * easeIO(k))
+        const g = wads.children.find((c) => c.userData.k === st.k)
+        if (g) {
+          g.position.copy(m.worldToLocal(TO.copy(w)))
+          const sc = S / ms
+          // (its thickness from the one note or two coins it's drawn as)
+          g.scale.set(sc, sc * (note ? (NOTE_T * cnt + 0.001) / (NOTE_T + 0.001) : cnt / 2), sc)
+          // (the notes along the compartment as they're taken up (toward him), turned across before him to be counted)
+          g.rotation.set(0, turn + (note ? (Math.PI / 2) * (1 - across) : 0), 0)
+          wadK = st.k
+        }
+      }
+    }
+    bagO.visible = bagShow
+    for (const c of wads.children) { const v = c.userData.k === wadK; if (c.visible !== v) c.visible = v }
+  }
   useFrame(({ clock }) => {
     const s = st.current
     const T = clock.elapsedTime
@@ -1222,8 +1477,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // it, asleep; up again rested, or wanted (the shop opening, the player at his fire), the futon folded and taken off, back to his fire
     const bd = bed.current, ff = BOSS_BED.futon
     // (item 659: on his way home from where he was put down: the others give him room)
-    BOSS_BED.passing = !edit && bd.phase === 'back' && !!bd.home
+    // (item 1213: and on his way to the till after closing)
+    BOSS_BED.passing = !edit && ((bd.phase === 'back' && !!bd.home) || bd.phase === 'toTill')
     if (edit && bd.phase !== 'off') { bd.phase = 'off'; ff.on = false; BOSS_BODY.bed = 'off'; setAsleep(false); s.x = 0; s.z = 0; s.y = 0; NIGHT_WITH.up = false }
+    // (item 1213: off his way to the till or home from it (the editor; taken up on his way home): none of it kept)
+    if (bd.phase === 'off' && tillTrip.current) tillTrip.current = null
     // (no futon down unless he's at it: laying it, in it, or up and folding it (item 561, the owner's 「老闆起身厚，棉被殘留」: he was
     // back at his fire, his own night's state begun again (drawn anew: a change of the code while he slept), and the futon, the shop's,
     // was left lying out by the staff's door)
@@ -1236,6 +1494,38 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     const hourDue = !!UP_WITH.id && !UP_WITH.done && UP_WITH.day === businessDay(ckNow.day, Math.floor(ckNow.minute))
     const hourEnded = hourWasDue.current && !hourDue
     hourWasDue.current = hourDue
+    // ---- (item 1213, the owner's 「每日下班老闆會去把錢收起來，裡面就固定有得找的零錢數。比方10塊、5塊 均10個，諸如此類..」) the night's money:
+    // the shop shut and its drawer not at its float, no one at the till (the cashier gone from the chair, no one paying, its panel shut), he
+    // goes over from his place to the cashier's chair the way they come and go by it (BOSS_BED.till), sits and takes it up a compartment at a
+    // time (below); before he's off to his futon or up the stair, after tonight's hour at the bar if there's one
+    if (shutting) TILL_DUE.on = true
+    if (open) TILL_DUE.on = false
+    if (TILL_DUE.on && bd.phase === 'off' && !edit && !open && !away.current && !carry.current && !hourDue && m.parent && BOSS_BED.frame && BOSS_BED.till
+      && Math.hypot(s.x, s.z) < 0.05 && performance.now() - TILL_DUE.tried > TILL_RETRY_MS && !cashierIn() && TILL_STATE.k < 0 && !TILL_STATE.queue && !TILL_STATE.manual) {
+      if (tillSettled(TILL_CASH.drawer)) TILL_DUE.on = false
+      else {
+        TILL_DUE.tried = performance.now()
+        const frame = BOSS_BED.frame, par = m.parent
+        const w = BOSS_BED.till(frame.worldToLocal(m.getWorldPosition(new THREE.Vector3())))
+        if (w && w.path.length >= 2) {
+          bd.pts = w.path.map((p) => par.worldToLocal(frame.localToWorld(p.clone())))
+          bd.len = lengthOf(bd.pts)
+          bd.d = 0; bd.t = 0; bd.home = false; bd.lie = 0; bd.legs = 0; bd.lean = 0
+          // (the chair's facing in the world, and his seat on it a little forward of its middle, toward the counter)
+          const seatW = frame.localToWorld(w.seat.clone())
+          const faceW = frame.localToWorld(w.seat.clone().add(w.face)).sub(seatW).setY(0).normalize()
+          seatW.addScaledVector(faceW, TILL_FWD)
+          const seat = par.worldToLocal(seatW.clone())
+          const fp = par.worldToLocal(seatW.clone().add(faceW)).sub(seat)
+          tillTrip.current = { since: performance.now(), seat, stand: bd.pts[bd.pts.length - 1].clone(), yaw: Math.atan2(fp.x, fp.z), yaw0: 0, faceW,
+            stage: 'sit', t: 0, steps: [], at: 0, moved: false, took: 0, saidAt: -1e9, said: false, drawer: false, flicks: 0, fromKey: '',
+            fromR: new THREE.Vector3(), fromL: new THREE.Vector3() }
+          bd.phase = 'toTill'
+          // (the way in the world, for those on it to stand aside off it (item 659), as on his way home)
+          BOSS_BED.wayW = w.path.map((p) => frame.localToWorld(p.clone()))
+        }
+      }
+    }
     // ---- (item 637, the owner's 「只要住宿是女生，好感度達到一定程度，在睡覺時間上樓有機率會恩愛」) a night together upstairs (App's
     // NIGHT_WITH, settled as the shop shut): not to his futon but out by the staff's door and up the stair to her, once that night, worn out
     // or not; the room upstairs draws him by her while he's up there; down again and back to his fire as she wakes (eleven: game/dormLife),
@@ -1312,11 +1602,12 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       }
     }
     const bedOn = bd.phase !== 'off' && !edit
+    const tr = tillTrip.current
     let bedSpeed = 0
     const toward = (to: number, rate: number) => turnTo(s, to, dt, rate)
     // (item 659 d: off his way (at his place, taken up, laying his futon), none of his giving way kept)
     const gv = giving.current
-    const walking = bd.phase === 'go' || bd.phase === 'back' || bd.phase === 'up' || bd.phase === 'toPray' || bd.phase === 'fromPray'
+    const walking = bd.phase === 'go' || bd.phase === 'back' || bd.phase === 'up' || bd.phase === 'toPray' || bd.phase === 'fromPray' || bd.phase === 'toTill'
     if (!(bedOn && walking) && (gv.k !== 1 || gv.x || gv.z || gv.for)) { Object.assign(gv, newGiving()); GOING.clear() }
     // (item 1201) some nights, at his futon's foot, to the shrine first: his way there round what's in the room (BOSS_BED.route), his way to
     // his futon kept; once a night, whether he gets there or not
@@ -1352,8 +1643,12 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         if ((bd.phase === 'toPray' || bd.phase === 'fromPray') && prayCalledOff()) { /* (turned back: on below along it) */ }
         // (along his way; wanted on the way there, he turns back)
         if ((bd.phase === 'go' || bd.phase === 'up') && (BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since)) { bd.phase = 'back'; bd.pts = bd.pts.slice().reverse(); bd.d = Math.max(0, bd.len - bd.d) }
+        // (item 1213: wanted on his way to the till (the shop opening, the player at his fire): back the way he came, the drawer left as it is)
+        if (bd.phase === 'toTill' && tr && (BOSS_BED.wanted || BOSS_BED.callAt > tr.since)) {
+          bd.phase = 'back'; bd.home = true; bd.pts = bd.pts.slice().reverse(); bd.d = Math.max(0, bd.len - bd.d); BOSS_BED.wayW = BOSS_BED.wayW.slice().reverse()
+        }
         // (the staff's door slid open for him as he comes to it, going up or coming down (DiningRoom's StaffDoor))
-        if ((bd.phase === 'up' && bd.len - bd.d < 0.9) || (bd.phase === 'back' && NIGHT_WITH.day === nightGone.current && bd.d < 0.6)) STAFF_DOOR_HOLD.until = performance.now() + 900
+        if ((bd.phase === 'up' && bd.len - bd.d < 0.9) || (bd.phase === 'back' && NIGHT_WITH.day === nightGone.current && bd.d < 0.6 && !tr)) STAFF_DOOR_HOLD.until = performance.now() + 900
         // (his own pace there; back at a run if the shop's opening without him)
         bedSpeed = bd.phase === 'back' && open ? RUN_SPEED * 0.8 : WALK_SPEED
         const was = alongPts(bd.pts, bd.d, new THREE.Vector3())
@@ -1372,8 +1667,88 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           else if (bd.phase === 'go' && startPray()) { /* (item 1201: to the shrine first) */ }
           else if (bd.phase === 'go' || bd.phase === 'fromPray') { bd.phase = 'lay'; bd.t = 0; bd.goPts = undefined; BOSS_BODY.bed = 'laying'; BOSS_BODY.since = performance.now(); ff.on = true }
           else if (bd.phase === 'toPray') { bd.phase = 'pray'; bd.t = 0; bd.claps = 0 }
-          else { bd.phase = 'off'; bd.home = false; BOSS_BODY.bed = 'off'; s.x = 0; s.z = 0; s.y = 0; s.phase = 0; s.t = 0 }
+          // (item 1213: at the cashier's place behind the chair: up onto it)
+          else if (bd.phase === 'toTill' && tr) { bd.phase = 'till'; bd.t = 0; tr.stage = 'sit'; tr.t = 0; tr.yaw0 = s.yaw }
+          else {
+            bd.phase = 'off'; bd.home = false; BOSS_BODY.bed = 'off'; s.x = 0; s.z = 0; s.y = 0; s.phase = 0; s.t = 0
+            // (item 1213: home from the till: off to his futon now if he's worn out, as he'd have been as the shop shut)
+            if (tr) { tillTrip.current = null; if (sleepsDown(BOSS_BODY.fatigue)) TO_BED.now = true }
+          }
           bedSpeed = 0
+        }
+      } else if (bd.phase === 'till' && tr) {
+        // (item 1213: up onto the cashier's chair from their place behind it, turned to the counter; the bag out of his breast and laid by the
+        // drawer as it comes out for him; a compartment at a time (game/staff/tillCount: notes taken hold of, lifted, counted, into the bag;
+        // coins scooped into it; what's short of the float out of the bag into it), its money moving as his hand takes it; the drawer pushed
+        // home and the bag back in his breast, the night's money said; down off the chair and home the way he came. Called away meanwhile (the
+        // shop opening, the player at his fire): on with what's in his hand, then the same)
+        tr.t += TILL_DUE.hold ? 0 : dt
+        const called = BOSS_BED.wanted || BOSS_BED.callAt > tr.since
+        if (tr.stage === 'sit' || tr.stage === 'rise') {
+          const k = Math.min(1, tr.t / TILL_SIT_S), e = easeIO(tr.stage === 'sit' ? k : 1 - k)
+          s.x = tr.stand.x + (tr.seat.x - tr.stand.x) * e; s.z = tr.stand.z + (tr.seat.z - tr.stand.z) * e
+          s.y = tr.stand.y + (tr.seat.y - tr.stand.y) * e + Math.sin(e * Math.PI) * TILL_HOP
+          s.yaw = tr.stage === 'sit' ? tr.yaw0 + Math.atan2(Math.sin(tr.yaw - tr.yaw0), Math.cos(tr.yaw - tr.yaw0)) * e : tr.yaw
+          if (k >= 1 && tr.stage === 'sit') { tr.stage = called ? 'rise' : 'pre'; tr.t = 0; tr.steps = tillSteps(TILL_CASH.drawer); tr.at = 0; tr.moved = false }
+          else if (k >= 1) {
+            // (down: home the way the cashier comes (BOSS_BED.till, the other way round), those on it standing aside)
+            const frame = BOSS_BED.frame, par = m.parent
+            const w = frame && par && BOSS_BED.till ? BOSS_BED.till(frame.worldToLocal(par.localToWorld(new THREE.Vector3()))) : null
+            if (w && frame && par) {
+              const way = w.path.slice().reverse()
+              bd.pts = [new THREE.Vector3(s.x, s.y, s.z), ...way.slice(1).map((p) => par.worldToLocal(frame.localToWorld(p.clone())))]
+              BOSS_BED.wayW = way.map((p) => frame.localToWorld(p.clone()))
+            } else bd.pts = [new THREE.Vector3(s.x, s.y, s.z), new THREE.Vector3()]
+            bd.len = lengthOf(bd.pts); bd.d = 0; bd.t = 0
+            bd.phase = 'back'; bd.home = true
+          }
+        } else {
+          s.x = tr.seat.x; s.z = tr.seat.z; s.y = tr.seat.y; s.yaw = tr.yaw
+          if (tr.stage === 'pre') {
+            // (the drawer out for him (guestbar/register: TILL_COUNT.on), to the first compartment)
+            tr.drawer = true
+            TILL_COUNT.k = tr.steps[0]?.k ?? 0
+            if (tr.t >= TILL_BEAT.bagOut) {
+              // (no till drawn (the register gone from the room: it's said nothing of where its money is): nothing to take up)
+              tr.stage = tr.steps.length && !called && performance.now() - TILL_COUNT.seen < 1000 ? 'step' : 'post'
+              tr.t = 0; tr.at = 0; tr.moved = false; tr.flicks = 0
+            }
+          } else if (tr.stage === 'step') {
+            const st = tr.steps[tr.at]
+            TILL_COUNT.k = st.k
+            // (the money moves as his hand takes hold of it (game/staff/tillCount's moneyAt): the compartment to its float, what came out of it
+            // into the shop's cash (what went in, out of it: App's TILL_CASH.onSettle), the till's figure on the screen with it)
+            if (!tr.moved && tr.t >= moneyAt(st)) {
+              tr.moved = true
+              const d = TILL_CASH.drawer, n = d[st.k] - TILL_FLOAT[st.k]
+              if (n) { TILL_CASH.drawer = { ...d, [st.k]: TILL_FLOAT[st.k] }; tr.took += st.k * n; TILL_CASH.onSettle?.(st.k * n) }
+            }
+            // (counting the notes: a soft snap of paper at each flick of his thumb)
+            const sb = stepAt(st, tr.t)
+            if (sb.beat === 'count') {
+              const fl = Math.min(countFlicks(st.n), Math.floor(sb.k * countFlicks(st.n)) + 1)
+              if (fl > tr.flicks) { tr.flicks = fl; noteFlick() }
+            }
+            if (tr.t >= stepLen(st)) {
+              tr.at++; tr.t = 0; tr.moved = false; tr.flicks = 0
+              if (tr.at >= tr.steps.length || called || performance.now() - TILL_COUNT.seen > 1000) tr.stage = 'post'
+            }
+          } else {
+            // (done: what he's taken said over his head and in the shop's log (App's TILL_CASH.onSettle) as he pushes the drawer home)
+            if (!tr.said) {
+              tr.said = true; tr.saidAt = performance.now()
+              if (tr.at > 0) {
+                TILL_CASH.onSettle?.(0, tr.took)
+                const n = Math.abs(tr.took).toLocaleString()
+                setSay({ text: tr.took > 0 ? pick3(`今天收了 NT$${n}，找零留好了。`, `今日は NT$${n}、釣り銭は残したぞ。`, `NT$${n} tonight, and the change left in.`)
+                  : pick3('找零補好了，明天也能開。', '釣り銭を補充した、明日も開けられる。', "Change topped up. Ready for tomorrow."), key: Date.now() })
+                if (tr.took > 0) setJoy((v) => v + 1)
+              }
+              if (tillSettled(TILL_CASH.drawer)) TILL_DUE.on = false
+            }
+            if (tr.t >= TILL_BEAT.shut * 0.5) tr.drawer = false
+            if (tr.t >= TILL_BEAT.shut + TILL_BEAT.bagIn) { tr.stage = 'rise'; tr.t = 0 }
+          }
         }
       } else if (bd.phase === 'pray') {
         // (item 1201: before the shrine, turned to it: two deep bows, two claps, his hands together a moment, one more bow (prayBeat); a
@@ -1485,6 +1860,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         }
       }
     }
+    // (item 1213: the drawer out for him from his sitting down at it till he pushes it home (guestbar/register))
+    TILL_COUNT.on = !edit && bd.phase === 'till' && !!tillTrip.current?.drawer
     const ROUNDS = open ? ROUND_OPEN : ROUND
     if (edit) { s.phase = 0; s.t = 0; s.x = 0; s.z = 0; s.yaw = 0 }
     const ph = ROUNDS[s.phase % ROUNDS.length]
@@ -1763,7 +2140,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // (and Overcooked's squash and stretch, as he starts to say something or his face changes (BOSS_FACE.at))
     const [jw, jh] = jelly((performance.now() - BOSS_FACE.at) / 1000)
     b.scale.set((2 - squash) * jw, squash * jh, (2 - squash) * jw)
-    const lean = sat && !carry.current?.on ? SIT_LEAN : moving ? (run ? 0.26 : 0.09) : act === 'hold' ? OWNER_GRILL.lean : act === 'fan' ? 0.11 : act === 'dab' ? 0.12 : act === 'pierce' ? 0.14 : act === 'phone' ? 0.1 : 0
+    const lean = bedOn && bd.phase === 'till' ? tillLean.current : sat && !carry.current?.on ? SIT_LEAN : moving ? (run ? 0.26 : 0.09) : act === 'hold' ? OWNER_GRILL.lean : act === 'fan' ? 0.11 : act === 'dab' ? 0.12 : act === 'pierce' ? 0.14 : act === 'phone' ? 0.1 : 0
     b.rotation.x += (lean - b.rotation.x) * Math.min(1, dt * 8)
     b.rotation.z = moving ? Math.sin(step * Math.PI) * (run ? 0.13 : 0.09) : Math.sin(T * 0.7) * 0.025
     // (a little hop of joy as he waves)
@@ -1805,7 +2182,18 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // worked out below (palmTo), NaN: the pose's own)
     let wantR = NaN, wantL = NaN
     const at = (over: number) => OWNER_GRILL.top + over
-    if (bedOn && bd.phase === 'pray') {
+    // (item 1213: at the till, from the bag coming out of his breast to its going back in)
+    const tillHands = bedOn && bd.phase === 'till' && !!tr && (tr.stage === 'pre' || tr.stage === 'step' || tr.stage === 'post') && !!parts.handR && !!parts.handL
+    if (!tillHands) tillLean.current = 0
+    if (tillHands && tr) {
+      // (his palms where the drawer's money, the bag and his counting have them, in the world (tillPalms); the bones put for them to come there
+      // (palmAt), eased quicker than his other poses (handRate))
+      palm.current ??= drawnCentre(root, parts.handR!)
+      palmL.current ??= drawnCentre(root, parts.handL!)
+      tillLean.current = tillPalms(tr, TW_R, TW_L)
+      palmAt(parts.handR!, palm.current, TW_R, R)
+      palmAt(parts.handL!, palmL.current, TW_L, L)
+    } else if (bedOn && bd.phase === 'pray') {
       // (item 1201: at his sides as he bows; up together before his chest, palms meeting, drawn apart a hand's width for each clap)
       const pb = prayBeat(bd.t)
       R.set((-0.1 + pb.apart * 0.05) * pb.join, 0.27 * pb.join, 0.22 * pb.join)
@@ -1882,8 +2270,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     sm.l = Number.isFinite(wantL) ? (Number.isFinite(sm.l) ? sm.l + (wantL - sm.l) * Math.min(1, dt * 14) : OWNER_GRILL.hand.y) : NaN
     const holdR = Number.isFinite(sm.r) && parts.handR && palm.current ? palmTo(parts.handR, palm.current, R, sm.r) : NaN
     const holdL = Number.isFinite(sm.l) && parts.handL && palmL.current ? palmTo(parts.handL, palmL.current, L, sm.l) : NaN
-    if (parts.handR) { parts.handR.position.lerp(R, Math.min(1, dt * 12)); if (Number.isFinite(holdR)) parts.handR.position.y = holdR }
-    if (parts.handL) { parts.handL.position.lerp(L, Math.min(1, dt * 12)); if (Number.isFinite(holdL)) parts.handL.position.y = holdL }
+    const handRate = tillHands ? 22 : 12
+    if (parts.handR) { parts.handR.position.lerp(R, Math.min(1, dt * handRate)); if (Number.isFinite(holdR)) parts.handR.position.y = holdR }
+    if (parts.handL) { parts.handL.position.lerp(L, Math.min(1, dt * handRate)); if (Number.isFinite(holdL)) parts.handL.position.y = holdL }
+    // (item 1213: his bag and the money in his hand at the till, where his palms now are)
+    tillHeld(tr, tillHands, s.yaw)
     // (where his hands are, for what he carries: between his two palms as they're drawn (the hands' bones aren't on them: drawnCentre))
     if (grill && parts.handR && parts.handL) {
       parts.handR.updateWorldMatrix(true, false); parts.handL.updateWorldMatrix(true, false)
@@ -2010,7 +2401,10 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     if (bedPhase === 'sleep' && now < (bed.current.struggle ?? 0)) face = 'drink'
     else if (bedPhase === 'sleep' || (bedPhase === 'lay' && bed.current.lie > 0.6) || (bedPhase === 'relie' && bed.current.lie > 0.8)) face = 'blink'
     else if (bedPhase === 'awake' && now - (bed.current.awakeAt ?? 0) < 900) face = 'talkWide'
-    else if (bedPhase !== 'off' || (bossWorn(BOSS_BODY.fatigue) && face === 'idle')) face = 'tired'
+    else if ((bedPhase !== 'off' && !tillTrip.current) || (bossWorn(BOSS_BODY.fatigue) && face === 'idle')) face = 'tired'
+    // (item 1213: at the till, intent on the money as he takes it up; pleased with the night's as he's said what it came to)
+    const trF = tillTrip.current
+    if (trF && bedPhase === 'till') face = now - trF.saidAt < 2200 ? 'proud' : trF.stage === 'pre' || trF.stage === 'step' ? 'focused' : face
     const base = face
     // (the face's life over it (item 368, game/faceLife): a blink at no fixed beat that closes and opens, now and then twice; a new face
     // through a blink; the mouth in syllables while a line of his is up (his muttering or a word to the shop), at that line's pace (item 1099);
@@ -2212,6 +2606,17 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   return (
     <group ref={mover} name="BossFollow">
       {children}
+      {/* (item 1213: his bank bag and the money in his hand at the till after closing: hidden till then, made with him (their programs with
+          the rest's: the bag's warmLater, the money's the drawer's own)) */}
+      <group ref={bagRef} name="boss-till-bag" visible={false}>
+        <mesh geometry={BAG_GEO} material={BAG_MAT} position-y={BAG_H / 2} castShadow />
+        <mesh geometry={BAG_ZIP_GEO} material={BAG_ZIP_MAT} position={[0, BAG_H + 0.0006, BAG_ZIP_Z]} />
+        <mesh geometry={BAG_TAG_GEO} material={BAG_TAG_MAT} position={[BAG_W * 0.24, BAG_H + 0.0006, BAG_TAG_Z]} />
+      </group>
+      <group ref={wadsRef} name="boss-till-money">
+        {NOTE_KS.map((k) => <group key={k} userData={{ k }} visible={false}><NoteStack kind={k} n={1} /></group>)}
+        {COIN_KS.map((k) => <group key={k} userData={{ k }} visible={false}><CoinStack kind={k} n={2} /></group>)}
+      </group>
       {/* (named as the pointer's over him; never to be dragged) */}
       {/* (clicked: his clothes to choose (item 376, App's panel)) */}
       {/* (item 624: asleep, a press shakes him awake, his own hand over him; item 635: up and about, taken hold of and carried; item 636: his

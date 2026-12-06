@@ -336,6 +336,11 @@ export const BOSS_BED = keep(import.meta.hot, 'BOSS_BED', {
   /** (item 696) a way across the room's floor round all that stands there (the world's points: from `a` to `b`), on the shop's map once
    * it's made (Roasting's BossBedWays' roomWay); null with no map yet or no way */
   route: null as ((a: THREE.Vector3, b: THREE.Vector3) => THREE.Vector3[] | null) | null,
+  /** (item 1213) his way to the till's chair after closing, as the cashier comes and goes by it (roasting/crew's crewWayOut, the other way):
+   * from where he is (the grill's frame) across the kitchen round what's in it to the cashier's turn-off, then to the cashier's place behind
+   * the chair, on the floor; the chair's seat (its top's middle) and which way it faces, the grill's frame too; null with no chair in the
+   * room or no way across the kitchen yet (Roasting's BossBedWays) */
+  till: null as ((fromGrill: THREE.Vector3) => { path: THREE.Vector3[]; seat: THREE.Vector3; face: THREE.Vector3 } | null) | null,
   /** when the player last came to his fire (the hearth's view, the shop shut: they'll be cooking by hand with him), performance.now() */
   callAt: -1,
   futon: { on: false, foot: new THREE.Vector3(), yaw: 0, unroll: 0, pillow: 0, cover: 0, fold: 0 },
@@ -1010,9 +1015,24 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
  * compartment's worth out by clicking it, and `onTake` (set by App) puts it to the shop's cash. `onPaid` (App's too): a bill paid at the
  * till, by card or into the drawer; `paid`, the last few who've paid, so each pays once
  */
+// (item 1213: `onSettle` (App's too): the owner taking the night's money up at the till after closing (staff/Boss.tsx), a compartment at a
+// time: what's come out of the drawer into the shop's cash with each (below nought: change put in from it), and once he's done, all he took)
 export const TILL_CASH: { drawer: DrawerCash; onTake: ((amount: number) => void) | null
-  onPaid: ((guest: number, amount: number, card: boolean) => void) | null; paid: Set<number> } =
-  keep(import.meta.hot, 'TILL_CASH', { drawer: openingFloat(), onTake: null, onPaid: null, paid: new Set() })
+  onPaid: ((guest: number, amount: number, card: boolean) => void) | null; paid: Set<number>
+  onSettle: ((step: number, done?: number) => void) | null } =
+  keep(import.meta.hot, 'TILL_CASH', { drawer: openingFloat(), onTake: null, onPaid: null, paid: new Set(), onSettle: null })
+/**
+ * (item 1213, the owner's 「每日下班老闆會去把錢收起來，裡面就固定有得找的零錢數。比方10塊、5塊 均10個，諸如此類..」) the owner at the till
+ * after closing, taking the drawer up to its float (staff/Boss.tsx): `on` while he's sat at it (the register keeps the drawer out for him:
+ * guestbar/register), `k` the compartment or cup his hand goes to (its denomination, 0 none). The register puts in, as it's drawn (the
+ * world's): `at` that compartment's money with the drawer as far out as it is, `bag` where his bank bag lies on the counter (its middle, on
+ * the counter's top) beside the drawer on his left, `count` before him over the drawer where the notes are counted in his hands, `front`
+ * the middle of the drawer's front (pushed home there), and `scale` the till's size in the world (its money's, for the money in his hand);
+ * `open` how far out the drawer is, `seen` when it last did
+ */
+export const TILL_COUNT = keep(import.meta.hot, 'TILL_COUNT', { on: false, k: 0, at: new THREE.Vector3(), bag: new THREE.Vector3(), count: new THREE.Vector3(),
+  front: new THREE.Vector3(), scale: 1, open: 0, seen: -1 })
+if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __tillCount?: typeof TILL_COUNT }).__tillCount = TILL_COUNT
 /** the owner seeing to customers kept waiting (item 348, game/calm): asked from their label (GuestBar3D's CalmButton), done on the kitchen's
  * next beat (Roasting: their wait's start moved on, the owner's word and theirs); what each's been given; `onDone` (App's) books a dish's
  * cost */

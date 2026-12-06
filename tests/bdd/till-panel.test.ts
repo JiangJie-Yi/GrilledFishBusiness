@@ -31,9 +31,9 @@ feature('收銀機的錢（第 366 項：收銀櫃的錢另外一個介面，跟
       expect(r.amount).toBe(drawerTotal(w.d))
       expect(drawerTotal(r.drawer)).toBe(0)
     })
-    and('只拿千圓那一格：拿 8 張，共 8000，其他不動', (w) => {
+    and('只拿千圓那一格：拿 10 張，共 10000，其他不動', (w) => {
       const r = takeOut(w.d, 1000)
-      expect(r.amount).toBe(8000)
+      expect(r.amount).toBe(10000)
       expect(r.drawer[1000]).toBe(0)
       expect(r.drawer[500]).toBe(w.d[500])
     })

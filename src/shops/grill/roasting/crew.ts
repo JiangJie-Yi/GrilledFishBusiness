@@ -19,11 +19,14 @@ import { COOK_TABLE, type CrewMember, KITCHEN_YAW, fromBar, toBar, floorAt, SOUS
  * rice tub) to the gate by the till, through it and out of the front door; the cook first out of his notch, along the table's front;
  * the cashier along behind the till to the gate.
  */
+/** (item 1213) the cashier's turn-off on the kitchen's floor on their way from the till's chair (and the owner's to it, after closing:
+ * bossBed's BOSS_BED.till): along and across the kitchen's axes */
+export const CASHIER_TURN: [number, number] = [5.35, -0.3]
 function crewWayOut(role: Role, at: THREE.Vector3) {
   const end = (lay: number) => new THREE.Vector3().addScaledVector(ALONG, 2.95).addScaledVector(LAY, lay)
   // (the third cook straight out of his bay first, then round)
   const via = role === 'chef' ? [new THREE.Vector3().addScaledVector(ALONG, at.dot(ALONG)).addScaledVector(LAY, WALK_LAY), end(WALK_LAY), end(-0.8)] : role === 'sous' ? [end(at.dot(LAY)), end(-0.8)]
-    : role === 'cashier' ? [new THREE.Vector3().addScaledVector(ALONG, 5.35).addScaledVector(LAY, -0.3)] : []
+    : role === 'cashier' ? [new THREE.Vector3().addScaledVector(ALONG, CASHIER_TURN[0]).addScaledVector(LAY, CASHIER_TURN[1])] : []
   return [at.clone(), ...via, ...staffWayOut(GRILL_COUNTERS).map(fromBar)].map((v) => v.setY(floorAt(v)))
 }
 /**

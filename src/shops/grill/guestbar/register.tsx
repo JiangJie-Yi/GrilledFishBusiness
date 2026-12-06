@@ -18,7 +18,7 @@ import { Movable } from '@/shops/grill/editor/Movable'
 import { getEdit } from '@/shops/grill/edit'
 import { changeOf, CoinPile, CoinStack, isNote, NoteStack, type CoinKind, type Note } from '@/shops/grill/till/Cash'
 import { payHands, takeOut, type Denom } from '@/game/money/till'
-import { TILL_CASH, TILL_STATE, POINTER_HINT, tipOver, PAY_REACH, PAY_HANDS } from '@/shops/grill/bar'
+import { TILL_CASH, TILL_STATE, POINTER_HINT, tipOver, PAY_REACH, PAY_HANDS, TILL_COUNT } from '@/shops/grill/bar'
 import { tl } from '@/data/i18n'
 import { PEOPLE_SCALE } from './staffPoses'
 
@@ -224,6 +224,14 @@ const smooth = (e0: number, e1: number, x: number) => THREE.MathUtils.smoothstep
  * right and toward them (the register's frame, off the money's place) */
 const NOTE_HELD = new THREE.Vector3(0, 0.1, -0.16), CARD_UP = 0.05, DRAWER_LEFT = new THREE.Vector3(-0.11, 0.01, 0.06)
 const PAY_V = new THREE.Vector3(), PAY_H = new THREE.Vector3()
+/** (item 1213) the owner taking the drawer up after closing, sat in the cashier's chair (TILL_COUNT): where his bank bag lies on the
+ * counter (its middle), beside the drawer on his left (the till's -x), turned a quarter round, its length toward the register: clear of the
+ * open drawer's front (1.6 cm) and of the desk mat behind (5 cm), on the counter's marble to its near edge (at (-0.16, 0.4), lain across,
+ * the open drawer's tray went over 13 cm of it); where the notes are counted in his hands, before his chest over the
+ * drawer's front (out past his belly: at 0.53 they were 0.14 inside it, tests/e2e/_till1213sink.mjs); and the drawer's front's middle off the 100s' cup (as the cashier's left hand on it: DRAWER_LEFT) (the till's frame, the
+ * heights over its top) */
+const BAG_AT = new THREE.Vector3(-0.21, 0, 0.34), COUNT_AT = new THREE.Vector3(0.06, 0.13, 0.39), FRONT_OFF = new THREE.Vector3(0, 0.01, 0.06)
+const COUNT_S = new THREE.Vector3()
 /** (item 1133) whether the paying customer's figure has said where their hand is just now (PAY_REACH.hand: their money's held there) */
 const handNow = () => PAY_REACH.id >= 0 && PAY_REACH.id === TILL_STATE.payer && performance.now() - PAY_REACH.handAt < 250
 /**
@@ -300,7 +308,8 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
     // (a spring: opening, the latch lets go and it shoots out, runs a little past where it stops and settles back; shutting, it's pushed home and
     // meets its stop with a small bounce)
     // (pointed at while shut, it comes out a hair, as if a finger's on it)
-    const want = Math.max(TILL_STATE.drawer, TILL_STATE.manual ? 1 : 0, drawerHover.current ? 0.025 : 0)
+    // (item 1213: and while the owner's sat at it taking the night's money up (staff/Boss.tsx's TILL_COUNT): locked or not, it's his key)
+    const want = Math.max(TILL_STATE.drawer, TILL_STATE.manual ? 1 : 0, TILL_COUNT.on ? 1 : 0, drawerHover.current ? 0.025 : 0)
     if (want > 0.5 !== sentOut.current) {
       sentOut.current = want > 0.5
       if (sentOut.current) chime()
@@ -400,6 +409,21 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
       root!.localToWorld(PAY_HANDS.left.copy(PAY_V).add(DRAWER_LEFT))
     }
     if (reach > 0) { PAY_REACH.id = payer; PAY_REACH.k = reach } else if (PAY_REACH.id >= 0) { PAY_REACH.id = -1; PAY_REACH.k = 0 }
+    // (item 1213: the owner at the drawer after closing: where his hand goes for the compartment or cup he's at, with the drawer as far out
+    // as it is (its money a little over the insert's floor, as the cashier's), where his bag's held and where the notes are counted, the world's)
+    if (TILL_COUNT.on && root) {
+      const ck = TILL_COUNT.k
+      const cup = ck > 0 && ck < 1000 ? COIN_CUPS.find(([c]) => c === ck) : undefined
+      const v = ck >= 1000 ? insertToTill(NOTE_X[ck as Note] ?? 0, NOTE_Y + 0.011, NOTE_Z, top, open.current)
+        : cup ? insertToTill(cup[1], COIN_Y + 0.007, COIN_Z, top, open.current) : null
+      if (v) root.localToWorld(TILL_COUNT.at.copy(v))
+      root.localToWorld(TILL_COUNT.bag.set(BAG_AT.x, top + BAG_AT.y, BAG_AT.z))
+      root.localToWorld(TILL_COUNT.count.set(COUNT_AT.x, top + COUNT_AT.y, COUNT_AT.z))
+      root.localToWorld(TILL_COUNT.front.copy(insertToTill(0, COIN_Y + 0.007, COIN_Z, top, open.current)).add(FRONT_OFF))
+      TILL_COUNT.scale = root.getWorldScale(COUNT_S).x
+      TILL_COUNT.open = open.current
+      TILL_COUNT.seen = performance.now()
+    }
     const text = registerText()
     const tag = registerTag()
     if (shown.current === `${tag}|${text}`) return

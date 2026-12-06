@@ -297,9 +297,10 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
     const d = DISHES[active]
     const T = UI[lang]
     const mine = hired[d.id] ?? {}
-    // (item 822: the takings in the register's drawer into the cash in hand, the float left for change (game/money/till's autoSweep): after
-    // the night's close, and while it's open once the cash runs short; not while the cashier has the drawer. Left there, on its seventh day
-    // the auto-run had no cash to buy in with, sold out and stopped, NT$68,000 in the drawer)
+    // (item 822: the takings in the register's drawer into the cash in hand, the float left for change (game/money/till's autoSweep): while
+    // it's open once the cash runs short; not while the cashier has the drawer. Left there, on its seventh day the auto-run had no cash to buy
+    // in with, sold out and stopped, NT$68,000 in the drawer. Item 1213: no longer after the night's close: the owner takes it up himself
+    // then, at the till (staff/Boss.tsx), swept first it was gone before he got there)
     if (!REGISTER.state.drawerLocked) {
       const r = takeTakings(TILL_CASH.drawer)
       if (autoSweep(ai, cash, r.amount)) { fromTill(r); return }

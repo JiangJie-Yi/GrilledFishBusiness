@@ -5,9 +5,10 @@ import { AUTO_SWEEP_LOW, AUTO_SWEEP_MIN, autoSweep, drawerTotal, openingFloat, t
 // (item 822, the owner's 「幫我測一下自動模式可以撐幾天」: the auto-run never took the takings out of the register's drawer; on its seventh day
 // it had no cash to buy in with (NT$68,000 in the drawer), sold out, and stopped)
 feature('自動營運把收銀機的營收收回現金', () => {
-  scenario('打烊以後：抽屜裡有營收就收', ({ then, and }) => {
-    then('有 1 元營收也收', () => { expect(autoSweep(false, 50000, 1)).toBe(true) })
-    and('沒有營收（只剩零用金）不收', () => { expect(autoSweep(false, 50000, 0)).toBe(false) })
+  // (item 1213: after closing the owner takes the drawer up himself, at the till (`settleTill`, BDD till-settle); the auto-run leaves it to him)
+  scenario('打烊以後：自動經營不收，留給老闆收店時收（第 1213 項）', ({ then, and }) => {
+    then('抽屜裡有營收也不收', () => { expect(autoSweep(false, 50000, 20000)).toBe(false) })
+    and('現金用光了也不收', () => { expect(autoSweep(false, 0, 20000)).toBe(false) })
   })
   scenario('營業中：現金不夠時才收', ({ then, and }) => {
     then(`現金 ${AUTO_SWEEP_LOW} 以上不收`, () => { expect(autoSweep(true, AUTO_SWEEP_LOW, 20000)).toBe(false) })

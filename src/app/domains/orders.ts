@@ -9,7 +9,7 @@ import { tl, nameIn } from '@/data/i18n'
 import { CALM } from '@/game/guests/calm'
 import { cardFee, platformCut } from '@/game/money/costs'
 import { type Dish as DishInfo, DISHES } from '@/data/menu'
-import { refundFor } from '@/game/money/till'
+import { drawerTotal, refundFor, TILL_FLOAT } from '@/game/money/till'
 import { ALL_ITEMS } from '@/app/dishes'
 import { type Entry, partEn, findItem } from '@/data/recipes'
 import { needOf, canServe, entryCost, partsOf } from '@/game/money/economy'
@@ -67,13 +67,24 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
     SIDE_SALE.sell = (id, guest) => sellSideRef.current(id, guest)
     // (a customer kept waiting given a dish on the house (item 348, game/calm): its cost the shop's)
     CALM_ASK.onDone = (_id, kind) => { if (CALM[kind].cost) book('food', CALM[kind].cost) }
+    // (item 1213: the owner taking the night's money up at the till after closing (staff/Boss.tsx), a compartment at a time: each into the
+    // shop's cash as it comes out of the drawer (change put back in from it, out of it); once he's done, the log says what he took and the
+    // float he left)
+    TILL_CASH.onSettle = (step, done) => {
+      if (step) book('till', step)
+      if (done === undefined) return
+      const left = drawerTotal(TILL_FLOAT).toLocaleString(), n = Math.abs(done).toLocaleString()
+      sayRef.current(done > 0
+        ? tl(langRef.current, `老闆收店：從收銀機收起 NT$${n}，留下找零 ${left}`, `店主が閉店後にレジを締めました：NT$${n} を回収、釣り銭 ${left} を残す`, `Closing up, the owner took NT$${n} from the till, leaving ${left} in change`)
+        : tl(langRef.current, `老闆收店：收銀機的找零補到 ${left}（從現金放進 NT$${n}）`, `店主が閉店後にレジの釣り銭を ${left} に補充（現金から NT$${n}）`, `Closing up, the owner topped the till's change up to ${left} (NT$${n} from the cash)`))
+    }
     TILL_CASH.onPaid = (guest, amount, card) => {
       for (const tabs of Object.values(bills.current)) { const t = tabs[guest]; if (t) { t.settled = true; owing.current.delete(t) } }
       // (a card's money in the bank at once, less what the card company keeps of it (game/costs, item 210))
       if (card) { setPaidTick((n) => n + 1); book('cardFee', cardFee(amount)) }
       else book('tillIn', amount)
     }
-    return () => { TILL_CASH.onTake = null; TILL_CASH.onPaid = null; CALM_ASK.onDone = null; SIDE_SALE.sell = () => false }
+    return () => { TILL_CASH.onTake = null; TILL_CASH.onPaid = null; TILL_CASH.onSettle = null; CALM_ASK.onDone = null; SIDE_SALE.sell = () => false }
   }, [langRef, sellSideRef, bills, owing, setPaidTick, book])
   /** a customer walked out: take back the price of what they didn't eat */
   const refund = (ids: string[], d: DishInfo, guest?: number, why?: string) => {

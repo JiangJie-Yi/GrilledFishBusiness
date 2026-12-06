@@ -38,8 +38,14 @@ export type Denom = (typeof DENOMS)[number]
 /** how many of each note and coin are in the drawer */
 export type DrawerCash = Record<Denom, number>
 
-/** the change the day starts with: a few small notes and every coin cup with some in it, no big notes */
-export const openingFloat = (): DrawerCash => ({ 10000: 0, 5000: 1, 1000: 8, 500: 6, 100: 20, 50: 10, 10: 20, 5: 10, 1: 15 })
+/**
+ * (item 1213, the owner's 「每日下班老闆會去把錢收起來，裡面就固定有得找的零錢數。比方10塊、5塊 均10個，諸如此類..」) the change left in the
+ * drawer for the next day as the owner takes the day's money up after closing, the same every night: ten of every coin and ten thousand-yen
+ * notes (change for a five or ten thousand note: a real shop's float is so many of each); no five or ten thousand notes, they're takings
+ */
+export const TILL_FLOAT: Readonly<DrawerCash> = { 10000: 0, 5000: 0, 1000: 10, 500: 10, 100: 10, 50: 10, 10: 10, 5: 10, 1: 10 }
+/** the change the day starts with: the owner's float (TILL_FLOAT; item 1213: a few small notes and some of every coin before, 18,765) */
+export const openingFloat = (): DrawerCash => ({ ...TILL_FLOAT })
 
 /** what's in the drawer, all told */
 export const drawerTotal = (d: DrawerCash) => DENOMS.reduce((a, k) => a + k * d[k], 0)
@@ -101,7 +107,22 @@ export function takeTakings(d: DrawerCash, keep: DrawerCash = openingFloat()): {
  */
 export const AUTO_SWEEP_LOW = 10000
 export const AUTO_SWEEP_MIN = 1000
-export const autoSweep = (open: boolean, cash: number, takings: number) => takings > 0 && (!open || (cash < AUTO_SWEEP_LOW && takings >= AUTO_SWEEP_MIN))
+// (item 1213: not once the shop's shut any more: the owner takes the drawer up himself then (settleTill), at the till; swept by the auto-run
+// first, the money was gone from the drawer before he got to it)
+export const autoSweep = (open: boolean, cash: number, takings: number) => open && takings >= AUTO_SWEEP_MIN && cash < AUTO_SWEEP_LOW
+/**
+ * (item 1213) the owner's taking the day's money up after closing: every compartment and cup brought to the float (TILL_FLOAT), what's over
+ * it taken out and what's short put in (change he's brought for it); `amount` what he takes away all told (what was in the drawer less the
+ * float: below nought, he's put more in than he took), `out` and `in` what came out of each and went into each
+ */
+export function settleTill(d: DrawerCash, float: Readonly<DrawerCash> = TILL_FLOAT): { drawer: DrawerCash; amount: number; out: DrawerCash; in: DrawerCash } {
+  const drawer = { ...float } as DrawerCash
+  const out = Object.fromEntries(DENOMS.map((k) => [k, Math.max(0, d[k] - float[k])])) as DrawerCash
+  const put = Object.fromEntries(DENOMS.map((k) => [k, Math.max(0, float[k] - d[k])])) as DrawerCash
+  return { drawer, amount: drawerTotal(d) - drawerTotal(float as DrawerCash), out, in: put }
+}
+/** (item 1213) whether the drawer holds just the float, nothing over and nothing short: taken up for the night */
+export const tillSettled = (d: DrawerCash, float: Readonly<DrawerCash> = TILL_FLOAT) => DENOMS.every((k) => d[k] === float[k])
 /** everything out of the drawer, the change too */
 export const takeAll = (d: DrawerCash): { drawer: DrawerCash; amount: number } =>
   ({ drawer: Object.fromEntries(DENOMS.map((k) => [k, 0])) as DrawerCash, amount: drawerTotal(d) })

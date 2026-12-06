@@ -15,6 +15,7 @@ import { kitchenOf, aisleCornerOf, aisleOf, FIGURES, KITCHEN_ROUTE, ALONG, staff
 import { whenWarm } from '@/scene/render/Prewarm'
 import { fromBar, toBar, floorAt, CHEF_AT, CHEF_YAW, BOSS_SCALE, BOSS_AISLE, BOSS_WALK, HEARTH_ZONES } from './kitchen'
 import { WALK_IJ } from './hearthGuard'
+import { CASHIER_TURN } from './crew'
 
 /**
  * Where the owner lays his futon down, the nights he's too tired for the stair (item 444, the owner's, 2026-11-21: 「老闆也有體力值，累了也會
@@ -269,6 +270,9 @@ function bedFinds(scene: THREE.Object3D): BedFinds {
   })
   return f
 }
+/** (item 1213) how far behind the till chair's seat the cashier's place is (crew's crewPlaces: half the till's depth and 0.5 back from its
+ * middle, the chair 0.7 back; the till's frame, measured 0.42 m behind it in the world, tests/e2e/_till1213cashier.mjs) */
+const TILL_BEHIND = 0.21
 export const BossBedWays = memo(function BossBedWays({ open, research }: { open: boolean; research: boolean }) {
   const ref = useRef<THREE.Group>(null)
   const scene = useThree((st) => st.scene)
@@ -811,6 +815,26 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
     }
     // (item 696: the way-finder for his companion's walk to her stool and back)
     BOSS_BED.route = (a, b) => roomWay(a, b)
+    // (item 1213: to the till's chair after closing the way the cashier goes to it and from it (crew's crewWayOut): the till's back is the
+    // kitchen's side, a step down off its floor, shut in by the till, its two seats, the takeaway stand and the wall, none of it free squares on
+    // the room's map; from the room's side (home's way, roomWay) it went out round by the bar's gate and in again straight through the till)
+    BOSS_BED.till = (fromGrill) => {
+      const g = ref.current, route = KITCHEN_ROUTE.route
+      const cm = scene.getObjectByName('cashier-seat')
+      if (!g || !route || !cm) return null
+      g.updateWorldMatrix(true, false)
+      cm.updateWorldMatrix(true, false)
+      // (the cashier's turn-off on the kitchen's floor, and their place behind the chair (crew's crewPlaces: the drawer run all the way out stops
+      // short of them), on the floor there)
+      const turn = new THREE.Vector3().addScaledVector(ALONG, CASHIER_TURN[0]).addScaledVector(LAY, CASHIER_TURN[1])
+      turn.y = floorAt(turn)
+      const place = g.worldToLocal(cm.localToWorld(new THREE.Vector3(0, 0, TILL_BEHIND)))
+      place.y = floorAt(place)
+      const mid = route(toBar(fromGrill), toBar(turn)).slice(1, -1).map(fromBar).map((v) => v.setY(floorAt(v)))
+      const seat = g.worldToLocal(cm.getWorldPosition(new THREE.Vector3()))
+      const face = g.worldToLocal(cm.localToWorld(new THREE.Vector3(0, 0, -1))).sub(seat).setY(0).normalize()
+      return { path: [fromGrill.clone(), ...mid, turn, place], seat, face }
+    }
     if (import.meta.env.DEV) Object.assign(window, { __bossWay: { roomWay, map: () => shopMap, walk: () => walk, seated: SEATED_WAY, folkNow, seatedNow: () => seatedNow((v) => (ref.current ? ref.current.localToWorld(fromBar(v).setY(0)) : null)) } })
     BOSS_BED.home = (fromGrill, toGrill) => {
       const route = KITCHEN_ROUTE.route
@@ -925,7 +949,7 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
       }
       return path ? [fromGrill.clone(), ...path.slice(1).map(onFloor)] : null
     }
-    return () => { BOSS_BED.way = null; BOSS_BED.frame = null; BOSS_BED.drop = null; BOSS_BED.home = null; BOSS_BED.clear = null; BOSS_BED.taken = null; BOSS_BED.route = null; unsub(); unwarm(); mapJob++; cancelAnimationFrame(mapRaf); window.clearTimeout(mapLater); FLOOR_CHECK.inSomething = null; FLOOR_CHECK.pieceAt = null; if (import.meta.env.DEV) Object.assign(FLOOR_CHECK, { meshAt: null }) }
+    return () => { BOSS_BED.way = null; BOSS_BED.frame = null; BOSS_BED.drop = null; BOSS_BED.home = null; BOSS_BED.clear = null; BOSS_BED.taken = null; BOSS_BED.route = null; BOSS_BED.till = null; unsub(); unwarm(); mapJob++; cancelAnimationFrame(mapRaf); window.clearTimeout(mapLater); FLOOR_CHECK.inSomething = null; FLOOR_CHECK.pieceAt = null; if (import.meta.env.DEV) Object.assign(FLOOR_CHECK, { meshAt: null }) }
   }, [scene])
   return <group ref={ref} />
 })

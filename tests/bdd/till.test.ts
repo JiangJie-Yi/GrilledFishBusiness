@@ -48,13 +48,13 @@ feature('老闆從收銀機抽屜拿錢', () => {
   })
 
   scenario('老闆點一格，整格的錢拿走，加到總金額', ({ given, when, then, and }) => {
-    given('抽屜裡有 8 張千元鈔', (w) => { w.d = openingFloat() })
+    given('抽屜裡有 10 張千元鈔', (w) => { w.d = openingFloat() })
     when('老闆點千元鈔那格', (w) => { const r = takeOut(w.d, 1000); w.d2 = r.drawer; w.amount = r.amount })
-    then('拿到 8,000 元', (w) => { expect(w.amount).toBe(8000) })
+    then('拿到 10,000 元', (w) => { expect(w.amount).toBe(10000) })
     and('那格空了，其他格不變', (w) => {
       expect(w.d2[1000]).toBe(0)
       expect(w.d2[500]).toBe(w.d[500])
-      expect(drawerTotal(w.d) - drawerTotal(w.d2)).toBe(8000)
+      expect(drawerTotal(w.d) - drawerTotal(w.d2)).toBe(10000)
     })
   })
 
@@ -118,7 +118,7 @@ feature('現金只算抽屜外的錢，抽屜裡的錢拿出來才加進現金�
       const a = takeOut(w.drawer, 1000)
       w.drawer = a.drawer; w.books.till += a.amount
     })
-    then('現金多了 8,000 元', (w) => { expect(cashInHand(w.books)).toBe(208000) })
+    then('現金多了 10,000 元', (w) => { expect(cashInHand(w.books)).toBe(210000) })
     and('營收還是 0', (w) => { expect(w.books.revenue).toBe(0) })
   })
 
