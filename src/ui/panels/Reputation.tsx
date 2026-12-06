@@ -15,6 +15,9 @@ import { STORY } from '@/data/story'
 import { CAPITAL, SHOP_COST } from '@/game/money/economy'
 import { agoOf, pageButtons, pageOf, pagesOf, remarkOf, REVIEW_PACKS, sortReviews, starCounts, visitSides, visitStars, type Rating, type Remark, type ReviewOrder, type Visit } from '@/game/guests/reputation'
 import { FitLine } from '@/ui/kit/FitLine'
+
+/** (item 1242) the models' licence and where they're from, when it's the same for every one of them: said once, under them all */
+const SAME_TERMS = CREDITS.every((c) => c.licence === CREDITS[0].licence && c.from === CREDITS[0].from)
 import { ReviewerAvatar } from '@/ui/art/ReviewerAvatar'
 import { Glyph, StarIcon } from '@/ui/art/GameIcons'
 
@@ -235,18 +238,31 @@ export const Reputation = memo(function Reputation({ open, lang, rating, visits,
                 <dt>{pick('開發工具', '開発ツール', 'Tools')}</dt><dd><FitLine>React・three.js・Vite・Blender</FitLine></dd>
               </dl>
             </div>
-            {/* (the work used under a licence that asks for its author to be named: each its own card, what was changed in it said) */}
-            <h4>{pick('使用的模型', '使用したモデル', 'Models used')}<small>{CREDITS.length}</small></h4>
-            <ul className="rep-credits">
-              {CREDITS.map((c) => (
-                <li key={c.title}>
-                  <span className="rep-credit-what">{pick(c.what.zh, c.what.ja, c.what.en)}</span>
-                  <b>「{c.title}」</b>
-                  <span>by {c.author}</span>
-                  <small><a href={CC_BY_URL} target="_blank" rel="noopener noreferrer">{c.licence}</a>・{c.from}・{pick(c.changed.zh, c.changed.ja, c.changed.en)}</small>
-                </li>
-              ))}
-            </ul>
+            {/* (the 3D models used under a licence that asks for its author to be named (item 1242, the owner's 「這樣太佔區域空間，而且要說使用
+                3D模型」: a card each, 96 to 146 px tall, its changes broken onto two to four lines): one card, two lines a model, neither ever
+                broken (FitLine): what it is in the shop and its title; its author and what was changed in it (CC BY asks that changes be
+                said); the licence and where they're from, the same for all of them, said once under them) */}
+            <h4>{pick('使用 3D 模型', '使用した 3D モデル', '3D models used')}<small>{CREDITS.length}</small></h4>
+            <div className="rep-credits">
+              <ul>
+                {CREDITS.map((c) => (
+                  <li key={c.title}>
+                    <FitLine><span className="rep-credit-what">{pick(c.what.zh, c.what.ja, c.what.en)}</span><b>「{c.title}」</b></FitLine>
+                    <FitLine className="rep-credit-by">
+                      by {c.author}{SAME_TERMS ? '' : <>・<a href={CC_BY_URL} target="_blank" rel="noopener noreferrer">{c.licence}</a>・{c.from}</>}・{pick(c.changed.zh, c.changed.ja, c.changed.en)}
+                    </FitLine>
+                  </li>
+                ))}
+              </ul>
+              {SAME_TERMS && (
+                <p className="rep-credit-terms">
+                  <FitLine>
+                    {pick('以上皆為 ', 'いずれも ', 'All ')}<a href={CC_BY_URL} target="_blank" rel="noopener noreferrer">{CREDITS[0].licence}</a>
+                    {pick(` 授權，取自 ${CREDITS[0].from}`, `、${CREDITS[0].from} より`, `, from ${CREDITS[0].from}`)}
+                  </FitLine>
+                </p>
+              )}
+            </div>
             <p className="rep-note">{pick('其餘的模型、貼圖與介面都是為這個遊戲做的（模型用 Blender 的程式產生）。',
               'それ以外のモデル・テクスチャ・画面はこのゲームのために作ったもの（モデルは Blender のスクリプトで生成）。',
               'Every other model, picture and screen was made for this game (the models by scripts in Blender).')}</p>
