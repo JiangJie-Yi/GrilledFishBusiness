@@ -1,6 +1,11 @@
 type Words = { zh: string; ja: string; en: string }
 /** what was changed in the downloaded cats to use them here (CC BY asks that changes be said) */
 const SHRUNK: Words = { zh: '貼圖縮小', ja: 'テクスチャを縮小', en: 'textures made smaller' }
+/** (item 1203) the stray cat outside: its shape taken from these cats' surfaces (sampled into a low-poly cage of our own), nothing of theirs
+ * shipped (their meshes and textures not in the game) */
+const CAT_REF: Words = { zh: '野貓模型（參考）', ja: '野良猫のモデル（参考）', en: 'Stray cat model (reference)' }
+const RETOPO: Words = { zh: '只取表面的形狀，重新拓撲成低面數的野貓，毛色重畫', ja: '表面の形だけを写し、ローポリの野良猫に組み直して毛色を描き直し',
+  en: 'only its surface sampled, rebuilt as a low-poly stray cat, its coat repainted' }
 /**
  * Models and other work used under a licence that asks for the author to be named, and what was changed in each (CC BY asks for that too):
  * shown in the shop's rating panel's 關於 tab, on the welcome card, and in README.md.
@@ -10,6 +15,10 @@ export const CREDITS: { what: Words; title: string; author: string; licence: str
     changed: { zh: '揮手動作烘成幾個固定姿勢、手臂上的肉球貼圖抹掉、貼圖縮小', ja: '手招きを数ポーズに焼き込み、腕の肉球を消し、テクスチャを縮小', en: 'its wave baked into a few poses, the paw pads on its arm painted out, textures made smaller' } },
   { what: { zh: '招財貓模型', ja: '招き猫のモデル', en: 'Lucky cat model' }, title: 'Lucky cat maneki neko', author: 'Rice & Soy Sauce (@rice_soysauce)', licence: 'CC BY 4.0', from: 'Sketchfab', changed: SHRUNK },
   { what: { zh: '招財貓模型', ja: '招き猫のモデル', en: 'Lucky cat model' }, title: 'Maneki neko', author: 'Ramujiro (@Ramzus)', licence: 'CC BY 4.0', from: 'Sketchfab', changed: SHRUNK },
+  // (item 1203) the stray cat's shape: its surface sampled from these, not the models themselves
+  { what: CAT_REF, title: 'Bicolor Cat', author: 'kenchoo', licence: 'CC BY 4.0', from: 'Sketchfab', changed: RETOPO },
+  { what: CAT_REF, title: 'Cat by Sumpitueslag', author: 'photon (that one larry)', licence: 'CC BY 4.0', from: 'Sketchfab', changed: RETOPO },
+  { what: CAT_REF, title: '3D Modelling my cat Fripouille', author: 'guillaume bolis', licence: 'CC BY 4.0', from: 'Sketchfab', changed: RETOPO },
 ]
 /** the licence's own page */
 export const CC_BY_URL = 'https://creativecommons.org/licenses/by/4.0/'

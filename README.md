@@ -58,7 +58,7 @@
 
 - React 19 + TypeScript + Vite
 - three.js（@react-three/fiber、@react-three/drei），卡通著色與描邊
-- 3D 模型都由 `blender/*.py` 腳本產生（Blender 5.2），只有招財貓與飲料冷藏櫃是外部模型（見 Credits）
+- 3D 模型都由 `blender/*.py` 腳本產生（Blender 5.2），只有招財貓與飲料冷藏櫃是外部模型、野貓的形狀取樣自三個參考模型（見 Credits）
 - 遊戲規則是純邏輯（`src/game/`），以 BDD 情境測試（`tests/bdd/`）
 - 程式碼照領域分資料夾：遊戲規則 `src/game/`（錢、廚房、庫存、盤子水槽、客人、員工、時間天氣、裝置、新手引導）、共用 3D `src/scene/`、介面 `src/ui/`、店面 `src/shops/grill/`、組裝 `src/app/`、樣式 `src/styles/`；依賴只能單向（`tests/architecture.test.ts` 檢查）
 - 音效（炭火、門、水、收銀機……）都由 Web Audio 即時合成
@@ -81,3 +81,4 @@ npm run build    # 產生 dist/
 - Lucky cat (招き猫) model: "Lucky cat with animation cute maneki neko" by Noth+ Studio, licensed under Creative Commons Attribution 4.0 (CC BY 4.0), via Sketchfab. Converted for use here (poses baked into plain meshes, re-textured materials).
 - Lucky cat (招き猫) model: "Lucky cat maneki neko" by Rice & Soy Sauce (@rice_soysauce), CC BY 4.0, via Sketchfab.
 - Lucky cat (招き猫) model: "Maneki neko" by Ramujiro (@Ramzus), CC BY 4.0, via Sketchfab.
+- Stray cat (野良猫) model, its shape sampled from (rebuilt as our own low-poly cat, coat repainted; their meshes and textures not shipped): "Bicolor Cat" by kenchoo, "Cat by Sumpitueslag" by photon (that one larry), "3D Modelling my cat Fripouille" by guillaume bolis, each CC BY 4.0, via Sketchfab.
