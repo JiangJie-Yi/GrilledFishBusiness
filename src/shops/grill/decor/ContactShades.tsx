@@ -37,8 +37,10 @@ const MAT = new THREE.MeshBasicMaterial({ color: '#000000', map: SHADE, transpar
   polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
 /** the nine-slice's picture coordinates: its band from the edge in to where the middle starts */
 const UV = [0, 0.4, 0.6, 1]
-/** the doors (item 448): they run in their tracks, not standing on the floor, and slid open the shade would be left on the threshold */
-const NO_SHADE = /^(genkandoor|staffdoor)$/
+/** the doors (item 448): they run in their tracks, not standing on the floor, and slid open the shade would be left on the threshold; the
+ * light over the bins (item 1256): its lamp gone, nothing of it stands there, only its unseen box in the air where it's thrown from, whose
+ * shade hung there under it */
+const NO_SHADE = /^(genkandoor|staffdoor|binlamp)$/
 
 /** one piece's shade: its foot's four corners (the box's bottom: c00, c01 along its depth, c10 along its width), how tall it is */
 function shadeQuad(c00: THREE.Vector3, c01: THREE.Vector3, c10: THREE.Vector3, tall: number, pos: number[], uv: number[], idx: number[]) {

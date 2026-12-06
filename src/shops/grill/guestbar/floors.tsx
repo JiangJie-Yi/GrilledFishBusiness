@@ -813,8 +813,9 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
       <StrayCat street={catStreet} ground={EARTH_Y} stone={catStone} />
       {/* (item 1208: now and then by night two of them fighting out there) */}
       <CatFight street={catStreet} ground={EARTH_Y} stone={catStone} />
-      {/* (item 1190: the yard lamp over the bins, lit from dusk to dawn, its light only outside: in metres, the bins' size) */}
-      <Movable id="binlamp" label="垃圾區外燈" ground={GRAVEL_Y}>
+      {/* (item 1190: the light over the bins, lit from dusk to dawn, its light only outside: in metres, the bins' size; its lamp gone, item
+          1256) */}
+      <Movable id="binlamp" label="垃圾區照明" ground={GRAVEL_Y}>
         <group position={lampAt} scale={RECYCLE_CART.scale}><BinLamp /></group>
       </Movable>
       {/* the genkan: its stones laid crazy-paving in pebble-wash, the shoe-off stone at the step, the threshold, the polished keyaki step

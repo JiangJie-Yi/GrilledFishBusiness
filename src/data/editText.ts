@@ -352,8 +352,8 @@ PIECES_EN['分類回收桶'] = 'Recycling bins'
 PIECES_JA['子母垃圾桶'] = 'ゴミ収集コンテナ'
 PIECES_EN['子母垃圾桶'] = 'Waste container'
 // (item 1190: the yard lamp over the bins)
-PIECES_JA['垃圾區外燈'] = 'ゴミ置き場の外灯'
-PIECES_EN['垃圾區外燈'] = 'Bin-area lamp'
+PIECES_JA['垃圾區照明'] = 'ゴミ置き場の照明'
+PIECES_EN['垃圾區照明'] = 'Bin-area light'
 export const NAMED_PIECES: Record<string, string> = { 'skewer-tray': '回收燒烤串木桶', 'skewer-holder': '燒烤串木桶' }
 PIECES_JA['回收燒烤串木桶'] = '使用済み焼き串の木桶'
 PIECES_JA['燒烤串木桶'] = '焼き串の木桶'
