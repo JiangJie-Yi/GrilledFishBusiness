@@ -11,12 +11,12 @@ import { airbrush, gradientMap } from '@/scene/people/Person3D'
 import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, type SkinPiece } from '@/scene/people/rigidSkin'
 import { getEdit } from '@/shops/grill/edit'
 import type { Lang } from '@/data/i18n'
-import { bedLineText, bossLineText, cashLineText, drinkLineText, lineIn, munchLineText, phoneLine, nextBossLine, tasteLineText, tasteVerdict, verdictLineText, type BossSituation } from '@/data/bossLines'
+import { bedLineText, bossLineText, cashLineText, catFeedLineText, catGoLineText, drinkLineText, lineIn, munchLineText, phoneLine, nextBossLine, tasteLineText, tasteVerdict, verdictLineText, type BossSituation } from '@/data/bossLines'
 import { bossSituation } from '@/game/staff/talkTime'
 import { getClock } from '@/ui/kit/clockStore'
 import { DrinkBottle } from '@/shops/grill/dining/bottles'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
-import { BAR_GATES, BOSS_BED, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, OWNER_GRILL, OWNER_OUT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
+import { BAR_GATES, BOSS_BED, CAT_FEED, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, OWNER_GRILL, OWNER_OUT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
   kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, TAKEOUT_STAND, TILL, TILL_STATE, TILL_CASH, TILL_COUNT, cashierIn, type DrinkId } from '@/shops/grill/bar'
 import { BENCH_MARKS } from '@/shops/grill/guestbar/seats'
 import { PIECE_GROUPS } from '@/shops/grill/editor/Movable'
@@ -35,6 +35,8 @@ import { TILL_BEAT, countFlicks, inHand, moneyAt, stepAt, stepLen, tillSteps, ty
 import { CoinStack, NoteStack, type CoinKind, type Note } from '@/shops/grill/till/Cash'
 import { noteFlick } from '@/shops/grill/sounds/paperSound'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { FEED_BEAT, LET_GO, STROKES, beatAt, crouchOf, feedBeat, feedLen, fishDown } from '@/game/world/catFeed'
+import { FISH_HALF, FISH_K, FISH_SIDE, FISH_URL, makeCatFish } from '@/shops/grill/guestbar/catFish'
 const FEET = new THREE.Vector3()
 /** (item 1118) whether he's heard a customer's complaint of the wait just now (RUSH), near enough to it (game/staff/crewMood's heardAt): his
  * alarmed face a moment after, not at every complaint wherever he is */
@@ -241,7 +243,9 @@ const WALK_SPEED = 0.9
 /** (item 750) 'awake': shaken awake and sat up, waiting for a word; 'relie': lying back down from there, nothing asked of him */
 /** (item 1201) 'toPray': from his futon's foot to the shrine, some nights, before he lays it; 'pray': there, 二拝二拍手一拝; 'fromPray': back to it */
 /** (item 1213) 'toTill': over to the till's chair after closing; 'till': up on it taking the drawer up to its float, and down off it; then 'back' */
-type BedTrip = { phase: 'off' | 'go' | 'lay' | 'sleep' | 'rise' | 'awake' | 'relie' | 'back' | 'up' | 'upstairs' | 'toPray' | 'pray' | 'fromPray' | 'toTill' | 'till'; pts: THREE.Vector3[]; len: number; d: number; t: number
+/** (item 1204) 'toCat': out to a cat calling at the door with a sardine off his table; 'cat': crouched by it, the fish put down, its head
+ * stroked; then 'back' */
+type BedTrip = { phase: 'off' | 'go' | 'lay' | 'sleep' | 'rise' | 'awake' | 'relie' | 'back' | 'up' | 'upstairs' | 'toPray' | 'pray' | 'fromPray' | 'toTill' | 'till' | 'toCat' | 'cat'; pts: THREE.Vector3[]; len: number; d: number; t: number
   foot: THREE.Vector3; feet: THREE.Vector3; off: THREE.Vector3; head: THREE.Vector3; bar: number; lie: number
   /** (item 624) shaken awake with nothing to get up for: till when he stirs, sits up a little and lies down again; till when he's shaken */
   stir?: number; shake?: number
@@ -371,6 +375,59 @@ type TillTrip = { since: number; seat: THREE.Vector3; stand: THREE.Vector3; yaw:
 const arcTo = (out: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3, k: number, lift: number) => {
   const x = Math.min(1, Math.max(0, k))
   return out.copy(a).lerp(b, x * x * (3 - 2 * x)).addScaledVector(UP, lift * Math.sin(Math.PI * x))
+}
+/**
+ * (item 1204, the owner's 「然後新增觸發事件，會有貓咪在門口喵喵叫，老闆都會拿魚去餵食。」) his going out to a cat calling at the door (bar's
+ * CAT_FEED; guestbar/strayCat the cat; game/world/catFeed his beats there): since when (for being called back); where he crouches (his parent's
+ * frame) and the way he faces there (yaw, to the cat); how far into his beats by it he is (s); how far through taking the fish off his table
+ * he is (s, before he sets off); whether he's said his word to it; the fish's tail as it hung from his hand as he began to put it down, and
+ * how it hung (the world's: it goes down from there to where it's to lie), and whether that's noted
+ */
+type CatTrip = { since: number; stand: THREE.Vector3; yaw: number; t: number; grab: number; said: boolean
+  hangAt: THREE.Vector3; hangQ: THREE.Quaternion; hung: boolean }
+/** (item 1204) not off to a cat again (called back, or it went) for this long (ms); how long after its first call he goes (ms: he's heard a
+ * call or two first); how long he takes over the fish off his table (s): his hand out to it by GRAB_AT of it, swung down to hang by its tail
+ * from GRAB_SWING; where it lies there (the world's: before him, out to his right) */
+const CAT_RETRY_MS = 4000, CAT_HEAR_MS = 2200, CAT_GRAB_S = 0.8, GRAB_AT = 0.45, GRAB_SWING = 0.7, GRAB_F = 0.55, GRAB_R = 0.1
+/** (item 1204) crouched by it: how far he bends forward at his waist (radians: his hips' part kept upright, the bend at the joint), and how
+ * much of its height his hips' part gives up (his legs folded under him: it's shorter and a little wider) */
+const CAT_LEAN = 0.42, CAT_SQUAT = 0.3
+/** (item 1204) the fish in his hand (the world's but FISH_PINCH): where on it his hand has it (the fish's own units in from its tail's end:
+ * its tail's root), how far under his palm's middle that is (his mitten's lower edge round it); how far its middle is over what it lies on
+ * on its side; walking, how far forward and back his hand swings with it, and how high over his feet its palm's kept at least (it hangs
+ * clear of the ground: it's 0.36 long) */
+const FISH_PINCH = 0.05, PINCH_DOWN = 0.1, FISH_SIDE_W = FISH_SIDE * FISH_K, FISH_SWING = 0.06, FISH_CLEAR = 0.56
+/** (item 1204) crouching: his palm held out before him (forward, out to his right, over the ground: the fish hanging clear of it); putting it
+ * down, how much of the put its head's swung round to lie by (before it's all the way down: its head never down into the ground) and how far
+ * his palm lifts off it after */
+const PRESENT_F = 0.62, PRESENT_R = 0.2, PRESENT_UP = 0.56, PUT_TURN = 0.7, PUT_LIFT = 0.06
+/** (item 1204) his hands on his knees crouched (forward of his middle, out either side, over the ground); stroking the cat, how far over the
+ * tops of its head and its back his palm's middle goes (his mitten's lower edge 0.136 under it: on its fur, pressed in a little; over its
+ * head a little higher, its ears' tips 0.03 over its crown under his mitten; measured, tests/e2e/_catfeed1204.mjs), how much of each stroke's
+ * along it (the rest lifted back over it to its head) and how high it's lifted back */
+const KNEE_F = 0.55, KNEE_X = 0.26, KNEE_UP = 0.6, PET_UP_HEAD = 0.15, PET_UP_BACK = 0.13, PET_ALONG = 0.6, PET_LIFT = 0.07
+/** (item 1204) scratch (the world's); his palms' aims out with the cat (dev's __bossCat) */
+const CAT_F = new THREE.Vector3(), CAT_SIDE = new THREE.Vector3(), CAT_FEET = new THREE.Vector3(), CAT_REST_R = new THREE.Vector3(), CAT_REST_L = new THREE.Vector3()
+const CAT_CARRY = new THREE.Vector3(), CAT_TABLE = new THREE.Vector3(), CAT_KNEE_R = new THREE.Vector3(), CAT_KNEE_L = new THREE.Vector3(), CAT_PINCH = new THREE.Vector3()
+const CAT_A = new THREE.Vector3(), CAT_B = new THREE.Vector3(), CAT_C = new THREE.Vector3(), CAT_BX = new THREE.Vector3(), CAT_BY = new THREE.Vector3(), CAT_BZ = new THREE.Vector3()
+const CAT_Q = new THREE.Quaternion(), CAT_Q2 = new THREE.Quaternion(), CAT_QG = new THREE.Quaternion(), CAT_M = new THREE.Matrix4(), CAT_S = new THREE.Vector3()
+const CW_R = new THREE.Vector3(), CW_L = new THREE.Vector3()
+/** (item 1204) the fish hanging by its tail from his hand (the world's turn of it: catFish's frame, its head along its +x, its back +y, its
+ * sides ±z): its head down, its side to the front (`f` his facing, flat), into `out` */
+const fishHang = (f: THREE.Vector3, out: THREE.Quaternion) => {
+  CAT_BX.set(0, -1, 0); CAT_BY.set(f.z, 0, -f.x); CAT_BZ.copy(f)
+  return out.setFromRotationMatrix(CAT_M.makeBasis(CAT_BX, CAT_BY, CAT_BZ))
+}
+/** (item 1204) the fish lying on its side on his table before him, its head away from him, into `out` */
+const fishFlat = (f: THREE.Vector3, out: THREE.Quaternion) => {
+  CAT_BX.copy(f); CAT_BY.set(f.z, 0, -f.x); CAT_BZ.set(0, 1, 0)
+  return out.setFromRotationMatrix(CAT_M.makeBasis(CAT_BX, CAT_BY, CAT_BZ))
+}
+/** (item 1204) the way across him from his left hand to his right, flat (his hands' bones at rest, BossHandL to BossHandR: BossHandR's drawn
+ * on the left of his facing turned (-f.z, 0, f.x), so that's not it), into `out`; that turn if his hands are at one place */
+const catSide = (restR: THREE.Vector3, restL: THREE.Vector3, f: THREE.Vector3, out: THREE.Vector3) => {
+  out.copy(restR).sub(restL).setY(0)
+  return out.lengthSq() > 1e-8 ? out.normalize() : out.set(-f.z, 0, f.x)
 }
 /** (items 1103, 1104) where he's held while he's carried (the world's), looked at each frame for where he'd be put down; how long where he's
  * let down onto stays lit as he lands (ms: the press's own flash is a fifth of a second, hoverGlow's) */
@@ -861,6 +918,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       if (BOSS_BODY.bed !== 'off') { h = window.setTimeout(next, 1500); return }
       // (nor over his phone (item 475): what he reads off it is what he says then)
       if (feed.current.on) { h = window.setTimeout(next, 1500); return }
+      // (nor out to the cat at the door and back (item 1204): what he says to it is what he says then)
+      if (catTrip.current) { h = window.setTimeout(next, 1500); return }
       const s = bossSituation(getClock().minute, open)
       const i = nextBossLine(s, last?.s === s ? last.i : null, Math.random())
       last = { s, i }
@@ -979,11 +1038,22 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   /** (item 1213) his bank bag, and the money in his hand (a group of each denomination's, shown one at a time) */
   const bagRef = useRef<THREE.Group>(null)
   const wadsRef = useRef<THREE.Group>(null)
+  /** (item 1204) his going out to feed a cat at the door (CatTrip), from his taking the fish off his table till he's home; when he last set
+   * off for one or was called back from one (performance.now()) */
+  const catTrip = useRef<CatTrip | null>(null)
+  const catTried = useRef(-1e9)
+  // (item 1204: the fish he takes it, the dish's sardine (guestbar/catFish: its copy on the street the cat's), hidden till he takes it up)
+  const fishGltf = useGLTF(FISH_URL) as unknown as { scene: THREE.Group }
+  const catFish = useMemo(() => makeCatFish(fishGltf.scene), [fishGltf])
+  // (gone (drawn afresh as the shop opens or shuts, the page left) on his way to it or by it: not coming, not free)
+  useEffect(() => () => { CAT_FEED.coming = false; CAT_FEED.free = false }, [])
   // (dev: his way to bed and where he is on it, `__bossTrip`)
   useEffect(() => { if (import.meta.env?.DEV) Object.assign(window, { __bossTrip: bed.current }) }, [])
   // (item 1213, dev: his taking the till up to be asked for and looked at, `__bossTill`: whether it's due, his trip, where his palms are
   // aimed and where they're drawn from, the drawer's money and the register's word on it)
   useEffect(() => { if (import.meta.env?.DEV) Object.assign(window, { __bossTill: { due: TILL_DUE, trip: tillTrip, aim: { r: TW_R, l: TW_L }, palm, palmL, cash: TILL_CASH, count: TILL_COUNT } }) }, [])
+  // (item 1204, dev: his going out to the cat to be looked at, `__bossCat`: his trip, the fish in his hand, where his palms are aimed)
+  useEffect(() => { if (import.meta.env?.DEV) Object.assign(window, { __bossCat: { trip: catTrip, fish: catFish, aim: { r: CW_R, l: CW_L }, palm, palmL, feed: CAT_FEED } }) }, [catFish])
   // (item 748, the owner's 「當老闆視角切成第一人稱時，可WASD移動，空白跳躍。」: through his own eyes (the 'boss' view), W and S walk him on and
   // back, A and D turn him, Space a jump (game/staff/bossDrive); the keys held, a jump asked for, whether he was being walked last frame)
   const keys = useRef<DriveKeys & { jump: boolean; was: boolean }>({ w: false, a: false, s: false, d: false, jump: false, was: false })
@@ -1446,6 +1516,104 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     bagO.visible = bagShow
     for (const c of wads.children) { const v = c.userData.k === wadK; if (c.visible !== v) c.visible = v }
   }
+  /**
+   * (item 1204) where his palms are to be out with the cat (the world's), into `r` and `l` (`l` only crouched by it, walking his left's his
+   * walk's own: whether it's set): his right out to the fish on his table and back to his side with it; walking with it hanging from that
+   * hand, its swing a little forward and back with his step (`swing`), held up for it to hang clear of the ground; crouched (catFeed's beats):
+   * held out before him as he goes down, down with it to where it's to lie and off it, on his knees as the cat comes up to it, stroking the
+   * cat from its head along its back as it eats, on his knees watching it, back to his sides as he gets up
+   */
+  const catPalms = (ct: CatTrip, phase: BedTrip['phase'], swing: number, r: THREE.Vector3, l: THREE.Vector3) => {
+    const m = mover.current, hr = parts.handR, hl = parts.handL
+    if (!m || !hr || !hl || !palm.current || !palmL.current) return false
+    const restR = palmAtRest(hr, palm.current, CAT_REST_R), restL = palmAtRest(hl, palmL.current, CAT_REST_L)
+    const feet = m.getWorldPosition(CAT_FEET)
+    const f = CAT_F.set(0, 0, 1).transformDirection(m.matrixWorld).setY(0).normalize(), side = catSide(restR, restL, f, CAT_SIDE)
+    const carry = CAT_CARRY.copy(restR).addScaledVector(f, swing * FISH_SWING)
+    carry.y = Math.max(carry.y, feet.y + FISH_CLEAR)
+    if (phase !== 'cat') {
+      if (phase === 'toCat' && ct.grab < CAT_GRAB_S) {
+        // (out to it lying on his table before him, its tail toward him under his palm; back to his side with it)
+        const k = ct.grab / CAT_GRAB_S
+        const table = CAT_TABLE.copy(feet).addScaledVector(f, GRAB_F).addScaledVector(side, GRAB_R)
+        table.y = OWNER_GRILL.top + FISH_SIDE_W + PINCH_DOWN
+        if (k < GRAB_AT) r.copy(restR).lerp(table, easeIO(k / GRAB_AT))
+        else r.copy(table).lerp(carry, easeIO((k - GRAB_AT) / (1 - GRAB_AT)))
+      } else r.copy(carry)
+      return false
+    }
+    const kneeR = CAT_KNEE_R.copy(feet).addScaledVector(f, KNEE_F).addScaledVector(side, KNEE_X).addScaledVector(UP, KNEE_UP)
+    const kneeL = CAT_KNEE_L.copy(feet).addScaledVector(f, KNEE_F).addScaledVector(side, -KNEE_X).addScaledVector(UP, KNEE_UP)
+    // (held out before him, out to his right, high enough for it to hang clear of the ground as he goes down; and where its tail's to be as it
+    // lies before the cat (the street's copy of it: CAT_FEED.fishAt), his palm over it)
+    const present = CAT_A.copy(feet).addScaledVector(f, PRESENT_F).addScaledVector(side, PRESENT_R).addScaledVector(UP, PRESENT_UP)
+    const down = CAT_PINCH.set(FISH_PINCH - FISH_HALF, 0, 0).applyMatrix4(CAT_FEED.fishAt)
+    const { beat, k } = feedBeat(ct.t)
+    const e = easeIO(Math.min(1, k))
+    if (beat === 'kneel') { r.copy(carry).lerp(present, e); l.copy(restL).lerp(kneeL, e) }
+    else if (beat === 'put') {
+      // (the fish's tail as it hung in his hand as he began, and how it hung, noted: it goes down from there (catFishHeld))
+      if (!ct.hung) {
+        ct.hung = true
+        hr.updateWorldMatrix(true, false)
+        hr.localToWorld(ct.hangAt.copy(palm.current)).addScaledVector(UP, -PINCH_DOWN)
+        fishHang(f, ct.hangQ)
+      }
+      const u = Math.min(1, k / LET_GO)
+      r.copy(ct.hangAt).lerp(down, easeIO(u)).addScaledVector(UP, PINCH_DOWN + (k > LET_GO ? PUT_LIFT * easeIO((k - LET_GO) / (1 - LET_GO)) : 0))
+      l.copy(kneeL)
+    } else if (beat === 'wait') { r.copy(down).addScaledVector(UP, PINCH_DOWN + PUT_LIFT).lerp(kneeR, e); l.copy(kneeL) }
+    else if (beat === 'pet') {
+      // (STROKES strokes: from over its head along its back to between its shoulders, lifted back over it to its head; in from his knee to the
+      // first and back to it after the last)
+      const n = k * STROKES, q = n - Math.floor(n)
+      const head = CAT_B.copy(CAT_FEED.head).addScaledVector(UP, PET_UP_HEAD), back = CAT_C.copy(CAT_FEED.back).addScaledVector(UP, PET_UP_BACK)
+      if (q < PET_ALONG) r.copy(head).lerp(back, easeIO(q / PET_ALONG))
+      else { const w = (q - PET_ALONG) / (1 - PET_ALONG); r.copy(back).lerp(head, easeIO(w)).addScaledVector(UP, PET_LIFT * Math.sin(Math.PI * w)) }
+      r.lerp(kneeR, 1 - easeIO(Math.min(1, n / 0.35, (STROKES - n) / 0.35)))
+      l.copy(kneeL)
+    } else if (beat === 'watch') { r.copy(kneeR); l.copy(kneeL) }
+    else { r.copy(kneeR).lerp(restR, e); l.copy(kneeL).lerp(restL, e) }
+    return true
+  }
+  /**
+   * (item 1204) the fish in his hand, the dish's sardine (guestbar/catFish): lying on his table under his palm as he takes it, swung down to hang
+   * by its tail as he takes it up; hanging from his right hand as he goes; put down, from how it hung to how it's to lie before the cat
+   * (CAT_FEED.fishAt: from then the street's copy of it, guestbar/strayCat, a moment of both together at the one place); brought back in if
+   * he's called back before it's down. Under him (not his body: its breathing and squash aren't the fish's), its own size
+   */
+  const catFishHeld = (ct: CatTrip | null, phase: BedTrip['phase']) => {
+    const fish = catFish, m = mover.current, hr = parts.handR
+    if (!fish) return
+    let show = false
+    const downAt = beatAt('put') + LET_GO * FEED_BEAT.put
+    if (ct && m && hr && palm.current && (phase === 'toCat' || phase === 'cat' || phase === 'back')
+      && (!CAT_FEED.down || (phase === 'cat' && ct.t < downAt + 0.05))) {
+      m.updateWorldMatrix(true, false); hr.updateWorldMatrix(true, false)
+      const f = CAT_F.set(0, 0, 1).transformDirection(m.matrixWorld).setY(0).normalize()
+      const pinch = hr.localToWorld(CAT_PINCH.copy(palm.current)).addScaledVector(UP, -PINCH_DOWN)
+      let q: THREE.Quaternion | null = fishHang(f, CAT_Q)
+      if (phase === 'toCat' && ct.grab < CAT_GRAB_S) {
+        const k = ct.grab / CAT_GRAB_S
+        q = k < GRAB_AT ? null : fishFlat(f, CAT_Q2).slerp(q, easeIO(THREE.MathUtils.clamp((k - GRAB_SWING) / (1 - GRAB_SWING), 0, 1)))
+      } else if (phase === 'cat' && ct.hung && feedBeat(ct.t).beat !== 'kneel' && ct.t < downAt + 0.05 && CAT_FEED.call) {
+        // (put down: its tail from where it hung to where it's to lie, its head swung round to lie (quicker than it goes down))
+        const u = Math.min(1, (ct.t - beatAt('put')) / (LET_GO * FEED_BEAT.put))
+        CAT_FEED.fishAt.decompose(CAT_S, CAT_QG, CAT_A)
+        pinch.copy(ct.hangAt).lerp(CAT_B.set(FISH_PINCH - FISH_HALF, 0, 0).applyMatrix4(CAT_FEED.fishAt), easeIO(u))
+        q = CAT_Q2.copy(ct.hangQ).slerp(CAT_QG, easeIO(Math.min(1, u / PUT_TURN)))
+      }
+      if (q) {
+        // (its middle from where his hand has it: in from its tail by its length less the hold)
+        const mid = CAT_C.set((FISH_HALF - FISH_PINCH) * FISH_K, 0, 0).applyQuaternion(q).add(pinch)
+        fish.position.copy(m.worldToLocal(mid))
+        fish.quaternion.copy(m.getWorldQuaternion(CAT_Q2.identity()).invert().multiply(q))
+        fish.scale.setScalar(FISH_K / (m.getWorldScale(CAT_S).x || 1))
+        show = true
+      }
+    }
+    fish.visible = show
+  }
   useFrame(({ clock }) => {
     const s = st.current
     const T = clock.elapsedTime
@@ -1478,10 +1646,13 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     const bd = bed.current, ff = BOSS_BED.futon
     // (item 659: on his way home from where he was put down: the others give him room)
     // (item 1213: and on his way to the till after closing)
-    BOSS_BED.passing = !edit && ((bd.phase === 'back' && !!bd.home) || bd.phase === 'toTill')
+    // (item 1204: and on his way out to a cat at the door, and crouched by it there)
+    BOSS_BED.passing = !edit && ((bd.phase === 'back' && !!bd.home) || bd.phase === 'toTill' || bd.phase === 'toCat' || bd.phase === 'cat')
     if (edit && bd.phase !== 'off') { bd.phase = 'off'; ff.on = false; BOSS_BODY.bed = 'off'; setAsleep(false); s.x = 0; s.z = 0; s.y = 0; NIGHT_WITH.up = false }
     // (item 1213: off his way to the till or home from it (the editor; taken up on his way home): none of it kept)
     if (bd.phase === 'off' && tillTrip.current) tillTrip.current = null
+    // (item 1204: off his way out to a cat or back in from it (the editor): none of it kept, and the cat's not waiting on him)
+    if (bd.phase === 'off' && catTrip.current) { catTrip.current = null; CAT_FEED.coming = false }
     // (no futon down unless he's at it: laying it, in it, or up and folding it (item 561, the owner's 「老闆起身厚，棉被殘留」: he was
     // back at his fire, his own night's state begun again (drawn anew: a change of the code while he slept), and the futon, the shop's,
     // was left lying out by the staff's door)
@@ -1524,6 +1695,35 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           // (the way in the world, for those on it to stand aside off it (item 659), as on his way home)
           BOSS_BED.wayW = w.path.map((p) => frame.localToWorld(p.clone()))
         }
+      }
+    }
+    // ---- (item 1204, the owner's 「然後新增觸發事件，會有貓咪在門口喵喵叫，老闆都會拿魚去餵食。」) a cat calling at the door (guestbar/strayCat:
+    // one comes to be fed only while he's free to come out to it, CAT_FEED.free): the shop shut and him at his place with nothing asked of him
+    // (no till to take up, not off to bed or up the stair, no hour at the bar to come, nobody at his fire with him, no taste or drink for him,
+    // not carried, not put down somewhere, not walked by the keys, not out serving), he hears it a moment, takes a sardine off his table and
+    // goes out to it the way the crew go out (BOSS_BED.cat): through the first counter's gate, along the aisle, out of the door and down its
+    // steps, along the street's edge to it; crouches by it, puts the fish down before it, strokes its head as it eats, and comes back in
+    const upDue = !!NIGHT_WITH.id && NIGHT_WITH.day !== nightGone.current && dormDoing(ckNow.minute) === 'sleep'
+    const catFree = !edit && !open && !shutting && !hourEnded && bd.phase === 'off' && !away.current && !carry.current && !sit.current && !hourDue && !upDue
+      && !TILL_DUE.on && !TO_BED.now && Math.hypot(s.x, s.z) < 0.05 && !OWNER_OUT.on && OWNER_OUT.by === null && !BOSS_TASTE.at && !BOSS_DRINK.at
+      && VIEW_NOW.id !== 'grill' && noKeys(keys.current) && !!m.parent && !!BOSS_BED.frame && !!BOSS_BED.cat
+    CAT_FEED.free = catFree
+    if (catFree && CAT_FEED.call && !CAT_FEED.coming && performance.now() - CAT_FEED.since > CAT_HEAR_MS && performance.now() - catTried.current > CAT_RETRY_MS) {
+      catTried.current = performance.now()
+      const frame = BOSS_BED.frame!, par = m.parent!
+      const way = BOSS_BED.cat!(frame.worldToLocal(m.getWorldPosition(new THREE.Vector3())), CAT_FEED.stand, CAT_FEED.groundW)
+      if (way && way.length >= 2) {
+        bd.pts = way.map((p) => par.worldToLocal(frame.localToWorld(p.clone())))
+        bd.len = lengthOf(bd.pts)
+        bd.d = 0; bd.t = 0; bd.home = false; bd.lie = 0; bd.legs = 0; bd.lean = 0
+        const end = bd.pts[bd.pts.length - 1], cat = par.worldToLocal(CAT_FEED.at.clone())
+        catTrip.current = { since: performance.now(), stand: end.clone(), yaw: Math.atan2(cat.x - end.x, cat.z - end.z), t: 0, grab: 0, said: false,
+          hangAt: new THREE.Vector3(), hangQ: new THREE.Quaternion(), hung: false }
+        bd.phase = 'toCat'
+        // (the way in the world, for those on it to stand aside off it (item 659), as on his way home)
+        BOSS_BED.wayW = way.map((p) => frame.localToWorld(p.clone()))
+        CAT_FEED.coming = true; CAT_FEED.down = false
+        setSay({ text: catGoLineText(Math.random(), lang), key: Date.now() })
       }
     }
     // ---- (item 637, the owner's 「只要住宿是女生，好感度達到一定程度，在睡覺時間上樓有機率會恩愛」) a night together upstairs (App's
@@ -1603,11 +1803,12 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     }
     const bedOn = bd.phase !== 'off' && !edit
     const tr = tillTrip.current
+    const ct = catTrip.current
     let bedSpeed = 0
     const toward = (to: number, rate: number) => turnTo(s, to, dt, rate)
     // (item 659 d: off his way (at his place, taken up, laying his futon), none of his giving way kept)
     const gv = giving.current
-    const walking = bd.phase === 'go' || bd.phase === 'back' || bd.phase === 'up' || bd.phase === 'toPray' || bd.phase === 'fromPray' || bd.phase === 'toTill'
+    const walking = bd.phase === 'go' || bd.phase === 'back' || bd.phase === 'up' || bd.phase === 'toPray' || bd.phase === 'fromPray' || bd.phase === 'toTill' || bd.phase === 'toCat'
     if (!(bedOn && walking) && (gv.k !== 1 || gv.x || gv.z || gv.for)) { Object.assign(gv, newGiving()); GOING.clear() }
     // (item 1201) some nights, at his futon's foot, to the shrine first: his way there round what's in the room (BOSS_BED.route), his way to
     // his futon kept; once a night, whether he gets there or not
@@ -1647,10 +1848,19 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         if (bd.phase === 'toTill' && tr && (BOSS_BED.wanted || BOSS_BED.callAt > tr.since)) {
           bd.phase = 'back'; bd.home = true; bd.pts = bd.pts.slice().reverse(); bd.d = Math.max(0, bd.len - bd.d); BOSS_BED.wayW = BOSS_BED.wayW.slice().reverse()
         }
+        // (item 1204: called back on his way out to the cat (the shop opening, the player at his fire), or it's gone off meanwhile: back in the
+        // way he came, the fish with him)
+        if (bd.phase === 'toCat' && ct && (BOSS_BED.wanted || BOSS_BED.callAt > ct.since || !CAT_FEED.call)) {
+          if (!CAT_FEED.call && ct.grab >= CAT_GRAB_S) setSay({ text: pick3('哎，走掉了啊。', 'あれ、行っちゃったか。', 'Oh. It went.'), key: Date.now() })
+          bd.phase = 'back'; bd.home = true; bd.pts = bd.pts.slice().reverse(); bd.d = Math.max(0, bd.len - bd.d); BOSS_BED.wayW = BOSS_BED.wayW.slice().reverse()
+          CAT_FEED.coming = false; catTried.current = performance.now()
+        }
         // (the staff's door slid open for him as he comes to it, going up or coming down (DiningRoom's StaffDoor))
-        if ((bd.phase === 'up' && bd.len - bd.d < 0.9) || (bd.phase === 'back' && NIGHT_WITH.day === nightGone.current && bd.d < 0.6 && !tr)) STAFF_DOOR_HOLD.until = performance.now() + 900
+        if ((bd.phase === 'up' && bd.len - bd.d < 0.9) || (bd.phase === 'back' && NIGHT_WITH.day === nightGone.current && bd.d < 0.6 && !tr && !ct)) STAFF_DOOR_HOLD.until = performance.now() + 900
         // (his own pace there; back at a run if the shop's opening without him)
         bedSpeed = bd.phase === 'back' && open ? RUN_SPEED * 0.8 : WALK_SPEED
+        // (item 1204: the fish taken off his table first, turned to it where he stands)
+        if (bd.phase === 'toCat' && ct && ct.grab < CAT_GRAB_S) { ct.grab += dt; bedSpeed = 0; toward(0, 8) }
         const was = alongPts(bd.pts, bd.d, new THREE.Vector3())
         // (item 659 d: slowed or waiting for those walking near him, as they come by)
         if (m.parent) bedSpeed *= giveWayNow(m, m.parent, bd, bedSpeed, T, dt, giving.current)
@@ -1669,10 +1879,14 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           else if (bd.phase === 'toPray') { bd.phase = 'pray'; bd.t = 0; bd.claps = 0 }
           // (item 1213: at the cashier's place behind the chair: up onto it)
           else if (bd.phase === 'toTill' && tr) { bd.phase = 'till'; bd.t = 0; tr.stage = 'sit'; tr.t = 0; tr.yaw0 = s.yaw }
+          // (item 1204: by the cat: down by it)
+          else if (bd.phase === 'toCat' && ct) { bd.phase = 'cat'; bd.t = 0; ct.t = 0 }
           else {
             bd.phase = 'off'; bd.home = false; BOSS_BODY.bed = 'off'; s.x = 0; s.z = 0; s.y = 0; s.phase = 0; s.t = 0
             // (item 1213: home from the till: off to his futon now if he's worn out, as he'd have been as the shop shut)
             if (tr) { tillTrip.current = null; if (sleepsDown(BOSS_BODY.fatigue)) TO_BED.now = true }
+            // (item 1204: in from the cat)
+            if (ct) { catTrip.current = null; CAT_FEED.coming = false }
           }
           bedSpeed = 0
         }
@@ -1749,6 +1963,21 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
             if (tr.t >= TILL_BEAT.shut * 0.5) tr.drawer = false
             if (tr.t >= TILL_BEAT.shut + TILL_BEAT.bagIn) { tr.stage = 'rise'; tr.t = 0 }
           }
+        }
+      } else if (bd.phase === 'cat' && ct) {
+        // (item 1204: crouched by the cat where his way ended, turned to it (game/world/catFeed's beats): the fish put down before it, its head
+        // stroked as it eats, a word to it, watched a moment; up and back in the way he came. Called away meanwhile (the shop opening, the
+        // player at his fire): the fish down first, then up and in; the cat gone before it's down, up and in with it)
+        ct.t += dt
+        s.x = ct.stand.x; s.z = ct.stand.z; s.y = ct.stand.y
+        toward(ct.yaw, 6)
+        const called = BOSS_BED.wanted || BOSS_BED.callAt > ct.since
+        if (((called && fishDown(ct.t)) || (!CAT_FEED.call && !CAT_FEED.down)) && ct.t < beatAt('rise')) ct.t = beatAt('rise')
+        if (fishDown(ct.t) && CAT_FEED.call) CAT_FEED.down = true
+        if (!ct.said && ct.t >= beatAt('pet') + 0.4 && ct.t < beatAt('rise')) { ct.said = true; setSay({ text: catFeedLineText(Math.random(), lang), key: Date.now() }) }
+        if (ct.t >= feedLen()) {
+          bd.phase = 'back'; bd.home = true; bd.pts = bd.pts.slice().reverse(); bd.d = 0; BOSS_BED.wayW = BOSS_BED.wayW.slice().reverse()
+          CAT_FEED.coming = false
         }
       } else if (bd.phase === 'pray') {
         // (item 1201: before the shrine, turned to it: two deep bows, two claps, his hands together a moment, one more bow (prayBeat); a
@@ -1909,7 +2138,12 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     if (kk.was && !driving && onRound(s.x, s.z)) away.current = { since: performance.now(), stay: DRIVE_GRACE, keys: true, round: true }
     kk.was = driving
     // (no longer walked by the keys: the gates no longer swing for him (item 802))
-    if (!driving) BOSS_BED.drivenAt = null
+    // (item 1204: but out to a cat at the door and back in, the first counter's gate swings for him as he comes to it; and where he is, for the
+    // cat (guestbar/strayCat: it sees him coming, and he's not one of those passing it))
+    if (catTrip.current && !edit && m.parent) {
+      m.parent.localToWorld(CAT_FEED.boss.set(s.x, s.y, s.z))
+      BOSS_BED.drivenAt = bd.phase === 'toCat' || bd.phase === 'back' ? DRIVEN_AT.copy(CAT_FEED.boss) : null
+    } else if (!driving) BOSS_BED.drivenAt = null
     // (item 635: carried by the pointer, or let go and settling where he's put: nothing else moves him meanwhile)
     const cr = carry.current
     if (cr && m.parent && !bedOn) {
@@ -2136,7 +2370,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     const squash = moving ? 1 - Math.abs(Math.cos(step * Math.PI)) * 0.04 : 1 + Math.sin(T * 1.6) * 0.012
     b.position.y = bob
     b.position.z = 0
-    if (parts.hips) parts.hips.rotation.x = 0
+    if (parts.hips) { parts.hips.rotation.x = 0; parts.hips.scale.set(1, 1, 1) }
     // (and Overcooked's squash and stretch, as he starts to say something or his face changes (BOSS_FACE.at))
     const [jw, jh] = jelly((performance.now() - BOSS_FACE.at) / 1000)
     b.scale.set((2 - squash) * jw, squash * jh, (2 - squash) * jw)
@@ -2165,6 +2399,15 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         if (bd.phase === 'sleep') { const br = Math.sin(T * 1.3) * 0.02; b.scale.set(1 + br, 1, 1 + br * 1.4) }
       } else if (bend) b.rotation.x = bend
       else if (bd.phase === 'pray') b.rotation.x = prayBeat(bd.t).bow * PRAY_BOW
+      // (item 1204: crouched by the cat: bent forward at his waist, his hips' part kept upright and folded down under him (shorter and wider: his
+      // legs bent), the joint between held where it comes down to: nothing of him goes forward into the street, his feet stay on it)
+      else if (bd.phase === 'cat' && ct) {
+        const c = easeIO(crouchOf(ct.t)), th = Math.max(CAT_LEAN * c, b.rotation.x), sq = 1 - CAT_SQUAT * c, cs = Math.cos(th), sn = Math.sin(th)
+        b.rotation.x = th
+        if (parts.hips) { parts.hips.rotation.x = -th; parts.hips.scale.set(1 + CAT_SQUAT * 0.5 * c, sq, 1 + CAT_SQUAT * 0.5 * c) }
+        b.position.y += hipJ.y * (1 - cs) + hipJ.z * sn - hipJ.y * (1 - sq)
+        b.position.z = hipJ.z * (1 - cs) - hipJ.y * sn
+      }
     }
     // (item 1110, the owner's 「很像睜眼睡」: his glasses off as he lies back (put away: set by his pillow, from over him they were two stray
     // lines), on again as he gets up off it, popped in)
@@ -2263,6 +2506,15 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       R.set(0, 0.012 * Math.sin(T * 1.6), 0)
       L.set(0, 0.012 * Math.sin(T * 1.6 + 1), 0)
     }
+    // (item 1204: out with the cat: taking the fish off his table and walking with it hanging from his right hand, that hand where it's to be
+    // (his left his walk's); crouched by the cat, both where his beats have them (catPalms); aimed in the world, the bones put for them (palmAt))
+    const catHands = bedOn && !!ct && !!parts.handR && !!parts.handL && (bd.phase === 'cat' || ((bd.phase === 'toCat' || bd.phase === 'back') && !CAT_FEED.down))
+    if (catHands && ct) {
+      palm.current ??= drawnCentre(root, parts.handR!)
+      palmL.current ??= drawnCentre(root, parts.handL!)
+      if (catPalms(ct, bd.phase, moving ? Math.sin(step * Math.PI) : 0, CW_R, CW_L)) palmAt(parts.handL!, palmL.current, CW_L, L)
+      palmAt(parts.handR!, palm.current, CW_R, R)
+    }
     // (the palms to their heights at the fire: eased there in the world, and held there whatever his lean (leaning in, his body tips his
     // hands down with it, and eased in his own frame they lagged, dipping into the table's edge as he reached))
     const sm = palmY.current
@@ -2270,11 +2522,13 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     sm.l = Number.isFinite(wantL) ? (Number.isFinite(sm.l) ? sm.l + (wantL - sm.l) * Math.min(1, dt * 14) : OWNER_GRILL.hand.y) : NaN
     const holdR = Number.isFinite(sm.r) && parts.handR && palm.current ? palmTo(parts.handR, palm.current, R, sm.r) : NaN
     const holdL = Number.isFinite(sm.l) && parts.handL && palmL.current ? palmTo(parts.handL, palmL.current, L, sm.l) : NaN
-    const handRate = tillHands ? 22 : 12
+    const handRate = tillHands || catHands ? 22 : 12
     if (parts.handR) { parts.handR.position.lerp(R, Math.min(1, dt * handRate)); if (Number.isFinite(holdR)) parts.handR.position.y = holdR }
     if (parts.handL) { parts.handL.position.lerp(L, Math.min(1, dt * handRate)); if (Number.isFinite(holdL)) parts.handL.position.y = holdL }
     // (item 1213: his bag and the money in his hand at the till, where his palms now are)
     tillHeld(tr, tillHands, s.yaw)
+    // (item 1204: the fish in his hand, where his right palm now is)
+    catFishHeld(catTrip.current, bd.phase)
     // (where his hands are, for what he carries: between his two palms as they're drawn (the hands' bones aren't on them: drawnCentre))
     if (grill && parts.handR && parts.handL) {
       parts.handR.updateWorldMatrix(true, false); parts.handL.updateWorldMatrix(true, false)
@@ -2401,10 +2655,12 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     if (bedPhase === 'sleep' && now < (bed.current.struggle ?? 0)) face = 'drink'
     else if (bedPhase === 'sleep' || (bedPhase === 'lay' && bed.current.lie > 0.6) || (bedPhase === 'relie' && bed.current.lie > 0.8)) face = 'blink'
     else if (bedPhase === 'awake' && now - (bed.current.awakeAt ?? 0) < 900) face = 'talkWide'
-    else if ((bedPhase !== 'off' && !tillTrip.current) || (bossWorn(BOSS_BODY.fatigue) && face === 'idle')) face = 'tired'
+    else if ((bedPhase !== 'off' && !tillTrip.current && !catTrip.current) || (bossWorn(BOSS_BODY.fatigue) && face === 'idle')) face = 'tired'
     // (item 1213: at the till, intent on the money as he takes it up; pleased with the night's as he's said what it came to)
     const trF = tillTrip.current
     if (trF && bedPhase === 'till') face = now - trF.saidAt < 2200 ? 'proud' : trF.stage === 'pre' || trF.stage === 'step' ? 'focused' : face
+    // (item 1204: pleased, out to the cat with its fish and crouched by it)
+    if (catTrip.current && (bedPhase === 'toCat' || bedPhase === 'cat') && !(BOSS_FACE.face && now < BOSS_FACE.until)) face = 'happy'
     const base = face
     // (the face's life over it (item 368, game/faceLife): a blink at no fixed beat that closes and opens, now and then twice; a new face
     // through a blink; the mouth in syllables while a line of his is up (his muttering or a word to the shop), at that line's pace (item 1099);
@@ -2453,7 +2709,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
    * away from his fire) */
   // (item 652: and on his way back from where he was put, he can be taken up again)
   const canCarry = useMemo(() => () => !getEdit().on && (bed.current.phase === 'off' || (bed.current.phase === 'back' && !!bed.current.home)) && !OWNER_GRILL.on
-    && !OWNER_OUT.on && !BOSS_TASTE.at && !BOSS_DRINK.at, [])
+    && !OWNER_OUT.on && !BOSS_TASTE.at && !BOSS_DRINK.at && !catTrip.current, [])
   const bossHint = useMemo(() => () => (bed.current.phase === 'sleep' ? pick3('睡著了｜多搖幾下把他搖醒（沒事的話會再睡）', '眠っている｜何度か揺すると起きる（用がなければまた寝る）', 'Asleep | shake him a few times to wake him (nothing to do, he sleeps on)')
     : bed.current.phase === 'awake' ? pick3('醒了｜按一下叫他起來（三秒內不叫就再睡）', '起きた｜クリックで起こす（3秒以内に呼ばないとまた寝る）', 'Awake | click to get him up (3 s, or he lies back down)')
     : canCarry() ? pick3('按住拖著走，放在哪裡就站在哪裡', 'ドラッグで運べる（下ろした所に立つ）', "Drag to carry him (he stands where he's put)") : ''), [canCarry])
@@ -2617,6 +2873,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         {NOTE_KS.map((k) => <group key={k} userData={{ k }} visible={false}><NoteStack kind={k} n={1} /></group>)}
         {COIN_KS.map((k) => <group key={k} userData={{ k }} visible={false}><CoinStack kind={k} n={2} /></group>)}
       </group>
+      {/* (item 1204: the sardine he takes out to a cat at the door, hanging from his hand: hidden till he takes it off his table) */}
+      {catFish && <primitive object={catFish} />}
       {/* (named as the pointer's over him; never to be dragged) */}
       {/* (clicked: his clothes to choose (item 376, App's panel)) */}
       {/* (item 624: asleep, a press shakes him awake, his own hand over him; item 635: up and about, taken hold of and carried; item 636: his

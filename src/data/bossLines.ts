@@ -230,3 +230,17 @@ export const cashLineText = (r: number, lang: Lang) => {
   const l = CASH_LINES[Math.floor(r * CASH_LINES.length) % CASH_LINES.length]
   return lang === 'ja' ? l.ja : lang === 'en' ? l.en : l.zh
 }
+/** (item 1204) what the owner says as he hears the cat calling at the door and sets off to it with a sardine, and as he crouches by it while
+ * it eats (the owner's 「會有貓咪在門口喵喵叫，老闆都會拿魚去餵食」) */
+export const CAT_GO_LINES: Line[] = [
+  { zh: '來了來了，別叫了。', ja: 'はいはい、今行くよ。', en: 'Coming, coming. Hush now.' },
+  { zh: '又是你啊？等一下喔。', ja: 'またお前か？ちょっと待ってな。', en: 'You again? Hang on a moment.' },
+  { zh: '肚子餓啦？給你留了一條。', ja: '腹減ったか？一匹取っといたぞ。', en: 'Hungry? I kept one back for you.' },
+]
+export const CAT_FEED_LINES: Line[] = [
+  { zh: '慢慢吃，沒人跟你搶。', ja: 'ゆっくり食え、誰も取らんよ。', en: "Take your time. No one's taking it." },
+  { zh: '今天的沙丁魚很新鮮喔。', ja: '今日のイワシは新鮮だぞ。', en: "Today's sardines are fresh, you know." },
+  { zh: '乖，吃飽了就回家吧。', ja: 'よしよし、食ったら帰りな。', en: "Good cat. Off home once you're full." },
+]
+export const catGoLineText = (r: number, lang: Lang) => lineIn(CAT_GO_LINES[Math.floor(r * CAT_GO_LINES.length) % CAT_GO_LINES.length], lang)
+export const catFeedLineText = (r: number, lang: Lang) => lineIn(CAT_FEED_LINES[Math.floor(r * CAT_FEED_LINES.length) % CAT_FEED_LINES.length], lang)

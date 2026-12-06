@@ -341,11 +341,37 @@ export const BOSS_BED = keep(import.meta.hot, 'BOSS_BED', {
    * the chair, on the floor; the chair's seat (its top's middle) and which way it faces, the grill's frame too; null with no chair in the
    * room or no way across the kitchen yet (Roasting's BossBedWays) */
   till: null as ((fromGrill: THREE.Vector3) => { path: THREE.Vector3[]; seat: THREE.Vector3; face: THREE.Vector3 } | null) | null,
+  /** (item 1204) his way out to a cat calling at the shop's door (CAT_FEED): from where he is (the grill's frame) across the kitchen round what's
+   * in it to the first counter's gate, through it, along the aisle to the door, out through its open way and down its steps, out onto the
+   * street's line and along it to where he crouches (`standW`, the world's); its points on the floors, the steps and the street's earth as
+   * they are (`groundW`: the earth's height under a point of the world's, the stepping stone's where it's on it), the grill's frame; null with
+   * no way across the kitchen yet (Roasting's BossBedWays) */
+  cat: null as ((fromGrill: THREE.Vector3, standW: THREE.Vector3, groundW: ((w: THREE.Vector3) => number) | null) => THREE.Vector3[] | null) | null,
   /** when the player last came to his fire (the hearth's view, the shop shut: they'll be cooking by hand with him), performance.now() */
   callAt: -1,
   futon: { on: false, foot: new THREE.Vector3(), yaw: 0, unroll: 0, pillow: 0, cover: 0, fold: 0 },
 })
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __bossBed?: typeof BOSS_BED }).__bossBed = BOSS_BED
+/**
+ * (item 1204, the owner's 「然後新增觸發事件，會有貓咪在門口喵喵叫，老闆都會拿魚去餵食。」) one of the neighbourhood's cats come to the door to be
+ * fed (guestbar/strayCat's, game/world/catFeed) and the owner going out to it with a sardine (staff/Boss's), between them; the world's points.
+ * The cat's: whether it's sat calling (`call`, from its sitting down by the door till it's fed or gives up) and since when; where it sits
+ * (`at`), where he crouches to it and where the fish goes down before it (`stand`, `fish`: on the street's earth), which way from him it is
+ * (`toCat`, level, of length one); the tops of its head and its back as they are each frame (on its fur: his hand strokes it); how much of the fish it's eaten (0..1); its visit
+ * over (`gone`: fed and on its way, or given up waiting); the earth's height under a point (`groundW`: the stepping stone's where it's on it).
+ * His: whether he's free to come out to one (`free`: the shop shut, at his fire with nothing asked of him: a cat comes to be fed only then),
+ * on his way out to it or out there (`coming`), where he is meanwhile (`boss`), the fish put down before it (`down`)
+ */
+export const CAT_FEED = keep(import.meta.hot, 'CAT_FEED', {
+  call: false, since: 0,
+  at: new THREE.Vector3(), stand: new THREE.Vector3(), fish: new THREE.Vector3(), toCat: new THREE.Vector3(0, 0, 1), head: new THREE.Vector3(),
+  /** (its back between its shoulders, each frame, his hand on it as it eats; the fish as it's to lie on the street, its whole matrix: his
+   * copy in his hand put down to just that, the cat's shown there as he lets go) */
+  back: new THREE.Vector3(), fishAt: new THREE.Matrix4(),
+  eaten: 0, gone: false, groundW: null as ((w: THREE.Vector3) => number) | null,
+  free: false, coming: false, boss: new THREE.Vector3(), down: false,
+})
+if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __catFeed?: typeof CAT_FEED }).__catFeed = CAT_FEED
 /** the owner off on a job, or back from it (only that job's own coming back frees him) */
 export function ownerAway(by: OwnerJob, on: boolean) {
   if (on) { OWNER_OUT.by = by; OWNER_OUT.on = true } else if (OWNER_OUT.by === by) { OWNER_OUT.by = null; OWNER_OUT.on = false }

@@ -11,7 +11,8 @@ import type { Lang } from '@/data/i18n'
 import { Boss } from '@/shops/grill/staff/Boss'
 import { getEdit, subscribeEdit } from '@/shops/grill/edit'
 import { Movable } from '@/shops/grill/editor/Movable'
-import { kitchenOf, aisleCornerOf, aisleOf, FIGURES, KITCHEN_ROUTE, ALONG, staffWayOut, inKitchen, BAR_GATES, gateOf, inGenkan, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, KITCHEN_DROP, LAY, roomOf, type Counter } from '@/shops/grill/bar'
+import { kitchenOf, aisleCornerOf, aisleOf, FIGURES, KITCHEN_ROUTE, ALONG, staffWayOut, inKitchen, BAR_GATES, gateOf, inGenkan, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, KITCHEN_DROP, LAY, roomOf, type Counter,
+  doorAt, doorOf, doorOutOf, DOOR_LANE, genkanY } from '@/shops/grill/bar'
 import { whenWarm } from '@/scene/render/Prewarm'
 import { fromBar, toBar, floorAt, CHEF_AT, CHEF_YAW, BOSS_SCALE, BOSS_AISLE, BOSS_WALK, HEARTH_ZONES } from './kitchen'
 import { WALK_IJ } from './hearthGuard'
@@ -273,6 +274,9 @@ function bedFinds(scene: THREE.Object3D): BedFinds {
 /** (item 1213) how far behind the till chair's seat the cashier's place is (crew's crewPlaces: half the till's depth and 0.5 back from its
  * middle, the chair 0.7 back; the till's frame, measured 0.42 m behind it in the world, tests/e2e/_till1213cashier.mjs) */
 const TILL_BEHIND = 0.21
+/** (item 1204) how far apart the points of his way out to the cat are, from the aisle on (the bar's units): the genkan's step and the door's
+ * steps each a few points wide, so he steps down them, not slides */
+const CAT_STEP = 0.05
 export const BossBedWays = memo(function BossBedWays({ open, research }: { open: boolean; research: boolean }) {
   const ref = useRef<THREE.Group>(null)
   const scene = useThree((st) => st.scene)
@@ -835,6 +839,44 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
       const face = g.worldToLocal(cm.localToWorld(new THREE.Vector3(0, 0, -1))).sub(seat).setY(0).normalize()
       return { path: [fromGrill.clone(), ...mid, turn, place], seat, face }
     }
+    // (item 1204: out to a cat calling at the door (CAT_FEED): across the kitchen to the first counter's gate as the crew go home (staffWayOut),
+    // through it (drawn to the middle of its narrow way past the till counter's end, as the stock keeper's is) and out onto the aisle's line,
+    // along it to the door, out through the door's open way and down its steps, straight out onto the street's line and along it to where he
+    // crouches, facing the cat. From the aisle on, a point every CAT_STEP, so his feet follow the genkan's step down, the door's steps and the
+    // stepping stone as he walks over them (his height along his way is his way's points')
+    BOSS_BED.cat = (fromGrill, standW, groundW) => {
+      const g = ref.current, route = KITCHEN_ROUTE.route
+      if (!g || !route) return null
+      g.updateWorldMatrix(true, false)
+      const cs = GRILL_COUNTERS, c0 = cs[0], mid = gateOf(c0, BAR_GATES[0]).mid.setY(0)
+      const inn = mid.clone().addScaledVector(c0.lay, 0.45), out = mid.clone().addScaledVector(c0.lay, -0.5)
+      const line = c0.at.clone().addScaledVector(c0.along, out.clone().sub(c0.at).dot(c0.along)).addScaledVector(c0.lay, -aisleOf(c0)).setY(0)
+      const narrow = KITCHEN_ROUTE.narrow ?? ((p: THREE.Vector3[]) => p)
+      const from = toBar(fromGrill).setY(0)
+      const kitchen = narrow([from, ...route(from, inn).slice(1), mid, out, line.clone()])
+      // (the doorway's own frame (doorAt: x along the front, z out to the street) in the bar's, and where he crouches in it)
+      const d0 = doorAt(cs, 0, 0).setY(0), dOut = doorAt(cs, 0, 1).setY(0).sub(d0).normalize(), dAlong = doorAt(cs, 1, 0).setY(0).sub(d0).normalize()
+      const st = toBar(g.worldToLocal(standW.clone())).setY(0).sub(d0)
+      const sx = st.dot(dAlong), sz = st.dot(dOut)
+      const legs = [line, doorOf(cs).setY(0), ...doorOutOf(cs).map((v) => v.setY(0)), doorAt(cs, DOOR_LANE.x, sz).setY(0), doorAt(cs, sx, sz).setY(0)]
+      const fine: THREE.Vector3[] = []
+      for (let i = 1; i < legs.length; i++) {
+        const a = legs[i - 1], b = legs[i], n = Math.max(1, Math.ceil(a.distanceTo(b) / CAT_STEP))
+        for (let k = 1; k <= n; k++) fine.push(a.clone().lerp(b, k / n))
+      }
+      // (heights: the kitchen's and the room's floors; from the aisle on, down into the genkan, down the door's steps, out on the street's
+      // earth (as high as the cat has it there: over the stepping stone where he's on it))
+      const earth = genkanY(cs, doorAt(cs, 0, 2.5))
+      const W = new THREE.Vector3()
+      const inside = kitchen.map((v, i) => { if (!i) return fromGrill.clone(); const q = fromBar(v.clone()); return q.setY(floorAt(q)) })
+      const outside = fine.map((v) => {
+        const q = fromBar(v.clone()), y = genkanY(cs, v)
+        q.y = floorAt(q) + y * GRILL_SCALE
+        if (groundW && y <= earth + 1e-4) { g.localToWorld(W.copy(q)); W.y = groundW(W); q.y = g.worldToLocal(W).y }
+        return q
+      })
+      return [...inside, ...outside]
+    }
     if (import.meta.env.DEV) Object.assign(window, { __bossWay: { roomWay, map: () => shopMap, walk: () => walk, seated: SEATED_WAY, folkNow, seatedNow: () => seatedNow((v) => (ref.current ? ref.current.localToWorld(fromBar(v).setY(0)) : null)) } })
     BOSS_BED.home = (fromGrill, toGrill) => {
       const route = KITCHEN_ROUTE.route
@@ -949,7 +991,7 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
       }
       return path ? [fromGrill.clone(), ...path.slice(1).map(onFloor)] : null
     }
-    return () => { BOSS_BED.way = null; BOSS_BED.frame = null; BOSS_BED.drop = null; BOSS_BED.home = null; BOSS_BED.clear = null; BOSS_BED.taken = null; BOSS_BED.route = null; BOSS_BED.till = null; unsub(); unwarm(); mapJob++; cancelAnimationFrame(mapRaf); window.clearTimeout(mapLater); FLOOR_CHECK.inSomething = null; FLOOR_CHECK.pieceAt = null; if (import.meta.env.DEV) Object.assign(FLOOR_CHECK, { meshAt: null }) }
+    return () => { BOSS_BED.way = null; BOSS_BED.frame = null; BOSS_BED.drop = null; BOSS_BED.home = null; BOSS_BED.clear = null; BOSS_BED.taken = null; BOSS_BED.route = null; BOSS_BED.till = null; BOSS_BED.cat = null; unsub(); unwarm(); mapJob++; cancelAnimationFrame(mapRaf); window.clearTimeout(mapLater); FLOOR_CHECK.inSomething = null; FLOOR_CHECK.pieceAt = null; if (import.meta.env.DEV) Object.assign(FLOOR_CHECK, { meshAt: null }) }
   }, [scene])
   return <group ref={ref} />
 })

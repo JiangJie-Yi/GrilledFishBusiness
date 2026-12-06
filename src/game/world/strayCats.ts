@@ -7,11 +7,13 @@
  * one comes (catGap), its visit (planCatVisit), the way it walks (catWay) and whether it goes on, waits or runs (catYield).
  */
 import { skyAt } from './clock'
+import { BEG_WAIT, begSpot } from './catFeed'
 
 export type CatCoat = 'chatora' | 'kijitora' | 'mike' | 'hachiware'
 /** the neighbourhood's cats by their coats: a ginger tabby, a brown tabby, a calico and a black-and-white */
 export const CAT_COATS: readonly CatCoat[] = ['chatora', 'kijitora', 'mike', 'hachiware']
-export type CatStopKind = 'sniff' | 'sit' | 'groom' | 'look'
+/** (item 1204: 'beg', sat by the door calling to be fed: game/world/catFeed) */
+export type CatStopKind = 'sniff' | 'sit' | 'groom' | 'look' | 'beg'
 
 /**
  * The street before the shop as a cat walks it (the floor's frame: x along the front, toward the door; z out to the street): the line along
@@ -25,8 +27,8 @@ export type CatStreet = { laneZ: number; curbZ: number; sideX: [number, number];
 /** a stop on its way: what it does, where along the front (x), for how long (s of the game's pace) */
 export type CatStop = { kind: CatStopKind; x: number; secs: number }
 /** a visit: which cat; which side it comes in from and goes out by (0 the bins' end, 1 the door's); its stops in the order it comes to them;
- * turning back, where along the front it turns */
-export type CatVisit = { coat: CatCoat; from: 0 | 1; to: 0 | 1; stops: CatStop[]; turn: number | null }
+ * turning back, where along the front it turns; (item 1204) whether it's come to be fed at the door */
+export type CatVisit = { coat: CatCoat; from: 0 | 1; to: 0 | 1; stops: CatStop[]; turn: number | null; beg?: boolean }
 
 /** game minutes from the game's start to the first one (seen soon, the owner's way of looking at a thing), and between one and the next by
  * the light when the last went: oftener by night (the cats about, the fish on the grill), seldom by day */
@@ -39,16 +41,22 @@ export function catGap(minute: number, rnd: () => number) {
 }
 
 /** how long each stop lasts (s, at least and at most), and how far from the door's way a cat sits or grooms (clear of who comes and goes) */
-const STOP_SECS: Record<CatStopKind, [number, number]> = { sniff: [3, 6], sit: [6, 10], groom: [6, 10], look: [1.5, 3] }
+const STOP_SECS: Record<CatStopKind, [number, number]> = { sniff: [3, 6], sit: [6, 10], groom: [6, 10], look: [1.5, 3], beg: [BEG_WAIT, BEG_WAIT] }
 export const DOOR_CLEAR = 0.38
 const pick = <T,>(rnd: () => number, xs: readonly T[]) => xs[Math.min(xs.length - 1, Math.floor(rnd() * xs.length))]
 const span = (rnd: () => number, [a, b]: [number, number]) => a + rnd() * (b - a)
 
-/** a cat's visit: which of them, where it comes in and goes out (most pass on by; some turn back), and up to two stops along the front */
-export function planCatVisit(rnd: () => number, st: CatStreet): CatVisit {
+/** a cat's visit: which of them, where it comes in and goes out (most pass on by; some turn back), and up to two stops along the front; (item
+ * 1204) come to be fed (`beg`), its one stop by the door on its own side, sat calling there (game/world/catFeed's begSpot), and back the way
+ * it came or on past the door's way once it's eaten */
+export function planCatVisit(rnd: () => number, st: CatStreet, beg = false): CatVisit {
   const coat = pick(rnd, CAT_COATS)
   const from: 0 | 1 = rnd() < 0.62 ? 0 : 1
   const to: 0 | 1 = rnd() < 0.7 ? (from === 0 ? 1 : 0) : from
+  if (beg) {
+    const x = begSpot(st.door, st.laneZ, from, rnd(), [st.sideX[0] + st.round + 0.1, st.sideX[1] - st.round - 0.1]).cat.x
+    return { coat, from, to, stops: [{ kind: 'beg', x, secs: BEG_WAIT }], turn: to === from ? x : null, beg: true }
+  }
   const [d0, d1] = st.door
   // (how far along the front it gets: the whole front passing on; turning back from the bins' end, short of the door's way (it never
   // crosses it to come back); from the door's end, as far as the door)

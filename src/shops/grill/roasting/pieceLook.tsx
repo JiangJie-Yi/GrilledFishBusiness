@@ -162,6 +162,17 @@ export function biteOutline(outline: THREE.Mesh, bites: Bites) {
   mat.uniforms.uBiteCount = bites.uBiteCount
 }
 
+/** (item 1204) bites taken out of something that isn't one of the pieces (the cat's sardine at the door, guestbar/catFish), its material made
+ * so: its own program (it's made with the page: warmLater), the bites shared with its ink (biteOutline) */
+export function addBites(mat: THREE.Material, bites: Bites) {
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, bites)
+    shader.vertexShader = BITE_VERTEX(shader.vertexShader)
+    shader.fragmentShader = BITE_FRAGMENT(shader.fragmentShader)
+  }
+  mat.customProgramCacheKey = () => 'bites'
+}
+
 /**
  * The charring programs made with the page (scene/Prewarm), not when the first piece of a kind is ordered: every food mesh once on its own
  * charring copy of its material (its browning, seasonings and bites) and its ink on its bitten copy, compiled while the page loads, kept,
