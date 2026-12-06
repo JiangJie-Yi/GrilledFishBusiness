@@ -1039,6 +1039,8 @@ reflectStudio(SOAP_GLASS)
  */
 /** the cabinet's doors: how long they take to swing open or shut (s), and how far (a little past square) */
 const CAB_S = 0.35, CAB_SWING = 1.75
+/** how far on out from the nozzle's mouth the soap's foam lands (the stand's metres, item 1248): pushed out of it, clear of the glass */
+const FOAM_OUT = 0.012
 /** the eye, in the stand's own frame (each frame: whether it's behind the back wall) */
 const EYE = new THREE.Vector3()
 export function WashstandLive({ who }: { who: Who }) {
@@ -1068,6 +1070,9 @@ export function WashstandLive({ who }: { who: Who }) {
     root.updateMatrixWorld(true)
     const at = (n: string) => root.worldToLocal(root.getObjectByName(n)!.getWorldPosition(new THREE.Vector3()))
     const tip = at('WashSpoutTip'), floor = at('WashBowlFloor')
+    // (the counter's top, where the soap's foam drops onto (item 1248))
+    const topBox = new THREE.Box3().setFromObject(root.getObjectByName('WashTop') ?? root)
+    const topY = root.worldToLocal(topBox.max.clone()).y
     // (the mirror's glass: where its face is (the stand's back is to +x, the glass faces -x), for the mirror that shows the room)
     const pane = root.getObjectByName('WashMirror') as THREE.Mesh
     const box = new THREE.Box3().setFromObject(pane), mid = box.getCenter(new THREE.Vector3())
@@ -1102,6 +1107,21 @@ export function WashstandLive({ who }: { who: Who }) {
     soap.add(pump)
     for (const o of soapBits) if (/^WashPump(Head|Nozzle)/.test(o.name)) pump.attach(o)
     if (who === 'f') soap.scale.z = -1
+    // (item 1248: the nozzle's mouth, in the stand's own frame: the middle of the pump's points furthest to the stand's front (its -x, the way
+    // the nozzle points), a little out from them, where the foam comes out)
+    root.updateMatrixWorld(true)
+    const nozzle = (() => {
+      const inv = root.matrixWorld.clone().invert(), M = new THREE.Matrix4(), pts: THREE.Vector3[] = []
+      pump.traverse((o) => {
+        const m = o as THREE.Mesh
+        if (!m.isMesh) return
+        M.multiplyMatrices(inv, m.matrixWorld)
+        const a = m.geometry.attributes.position
+        for (let i = 0; i < a.count; i++) pts.push(new THREE.Vector3().fromBufferAttribute(a, i).applyMatrix4(M))
+      })
+      const front = Math.min(...pts.map((p) => p.x)), end = pts.filter((p) => p.x < front + 0.004)
+      return end.reduce((s, p) => s.add(p), new THREE.Vector3()).divideScalar(Math.max(1, end.length)).setX(front - 0.003)
+    })()
     // (the mirror, its frame and its brass ring a piece of their own (item 308): they hang on the back wall, the one cut away for the view
     // from outside; from there, behind it, the wall isn't drawn and the frame's black-lacquered back hung in the air over the stand, two
     // black discs (the owner's: 「奇怪的黑影」); so they go with the wall, seen from behind it)
@@ -1133,7 +1153,7 @@ export function WashstandLive({ who }: { who: Who }) {
     const mirror = roundMirror((box.max.y - box.min.y) / 2)
     mirror.glass.position.copy(face).add(new THREE.Vector3(-0.0006, 0, 0))
     mirror.glass.rotation.y = -Math.PI / 2
-    return { root, handle, tip, floor, mirror, plain, mirrorSet, doors, pump, soapAt, soapSize, liquid }
+    return { root, handle, tip, floor, topY, nozzle, mirror, plain, mirrorSet, doors, pump, soapAt, soapSize, liquid }
   }, [gltf, who])
   const cab = useRef({ open: false, k: 0 })
   useEffect(() => () => { parts.mirror.glass.getRenderTarget().dispose(); (parts.mirror.glass.material as THREE.Material).dispose() }, [parts])
@@ -1281,26 +1301,18 @@ export function WashstandLive({ who }: { who: Who }) {
   const cabSays = () => (cab.current.open ? '點擊關上' : '點擊打開・備用的衛生紙、擦手紙與洗手乳補充包')
   const says = () => (TOILETS[who].tap ? '點一下關水' : '點一下開水（開著會一直計水費）')
   const plugSays = () => (TOILETS[who].basin.plugged ? '點一下拔起塞子（放水）' : '點一下壓下塞子（蓄水）')
-  /** a dollop of foam out of the pump's nozzle as its head goes down (item 289), into the bowl under it, a little in toward the plug, onto the
-   * water if there's any; heard as it lands */
+  /**
+   * a dollop of foam out of the pump's nozzle as its head goes down (item 289), heard as it lands. Item 1248, the owner's 「肥皂泡泡它這樣跑真的很怪，
+   * 應該直接滴到桌上」: it came out of the pump's head's side toward the bowl and was flung 12 cm across the air over the rim into the bowl, a
+   * dollop running. Now it swells out of the nozzle's mouth and drops straight onto the counter under it, FOAM_OUT on out as the pump pushed
+   * it (the bottle's glass bellies out nearly as far as the nozzle reaches: straight down, it went through it)
+   */
   const foam = (camera: THREE.Camera) => {
     const r = parts.root
     r.updateWorldMatrix(true, true)
-    // (the nozzle's end: the pump's head's furthest point toward the bowl's middle, a little under its top)
-    const box = new THREE.Box3().setFromObject(parts.pump)
-    const bowl = r.localToWorld(parts.floor.clone())
-    const c = box.getCenter(new THREE.Vector3())
-    const way = new THREE.Vector3(bowl.x - c.x, 0, bowl.z - c.z).normalize()
-    const half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5)
-    const tip = c.clone().add(new THREE.Vector3(way.x * half.x, 0, way.z * half.z)).setY(box.max.y - half.y * 0.6)
-    // (where it lands: inside the bowl, 9 cm out from the plug on the soap's side, on its slope there or on the water if that's higher (the
-    // nozzle doesn't reach over the rim: let fall straight down it went into the china); flung over the rim to it)
-    const B = TOILETS[who].basin, wet = B.level > 0.004
-    const tipIn = r.worldToLocal(tip.clone()), mid = parts.floor
-    const toward = new THREE.Vector3(tipIn.x - mid.x, 0, tipIn.z - mid.z).normalize()
-    const rad = 0.09
-    const landIn = new THREE.Vector3(mid.x + toward.x * rad, mid.y + Math.max(floorAt(rad), wet ? waterY(B.level) : 0) + 0.003, mid.z + toward.z * rad)
-    drip({ from: tip, to: r.localToWorld(landIn), kind: 'foam', delay: 0.14, arc: 0.25, onLand: () => plipSound(nearOf(r, camera), wet) })
+    const from = r.localToWorld(parts.nozzle.clone())
+    const to = r.localToWorld(new THREE.Vector3(parts.nozzle.x - FOAM_OUT, parts.topY + 0.0015, parts.nozzle.z))
+    drip({ from, to, kind: 'foam', delay: 0.14, onLand: () => plipSound(nearOf(r, camera)) })
   }
   /** the soap pressed at a click: a press, if there's any; empty, a refill put in from the spares in stock, if there's one; else only its
    * pump's dry click */

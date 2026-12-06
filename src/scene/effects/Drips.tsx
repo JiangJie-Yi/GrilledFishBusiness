@@ -30,8 +30,8 @@ export function drip(d: Drip) {
 }
 /** each kind's look: its colour, its size (radius, the world's units), how long it lies where it lands */
 const LOOK: Record<DripKind, { color: string; r: number; lie: number }> = {
-  // (hand soap's foam: a white dollop of bubbles, four centimetres across, that sits a moment in the bowl)
-  foam: { color: '#f6f3ea', r: 0.02, lie: 0.9 },
+  // (hand soap's foam: a white dollop of bubbles, four centimetres across, that sits a while on the counter it drops onto (item 1248))
+  foam: { color: '#f6f3ea', r: 0.02, lie: 1.5 },
   // (washing-up liquid: the bottle's lemon yellow, a thick string of it that pools on the sponge and soaks in)
   dishSoap: { color: '#efc94a', r: 0.011, lie: 0.8 },
 }
@@ -161,7 +161,9 @@ function foamTick(x: Live, set: THREE.Mesh[]) {
     AT.copy(from).y -= r * 0.9 * k
   } else {
     const s = Math.min(1, (x.t - FOAM_SWELL) / x.T)
-    if (s < 1) fallAt(AT, from, to, s).y -= r * 0.9
+    // (falling from where it hung under the nozzle to where it sits on what it lands on, its middle over it (item 1248: it fell to its middle
+    // at the surface, sunk into it, and sprang up out of it on landing))
+    if (s < 1) { fallAt(AT, from, to, s); AT.y += (r * 0.55 + r * 0.9) * s * s - r * 0.9 }
     else {
       if (!x.landed) { x.landed = x.t; x.d.onLand?.() }
       // (landed: squashed and springing back a little, sitting, then going)
