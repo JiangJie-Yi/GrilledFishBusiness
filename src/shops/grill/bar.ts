@@ -372,6 +372,10 @@ export const CAT_FEED = keep(import.meta.hot, 'CAT_FEED', {
   free: false, coming: false, boss: new THREE.Vector3(), down: false,
 })
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __catFeed?: typeof CAT_FEED }).__catFeed = CAT_FEED
+/** (item 1208, the owner's 「貓咪偶爾會在外面打架」) two cats fighting on the street (guestbar/catFight) heard in the shop: when they last
+ * squared up and started yowling (performance.now()'s ms; staff/Boss says something about it, once a fight), and whether they're at it now
+ * (from then till they're both gone: his everyday muttering waits, and what he'd read off his phone) */
+export const CAT_FIGHT = keep(import.meta.hot, 'CAT_FIGHT', { loudAt: 0, on: false })
 /** the owner off on a job, or back from it (only that job's own coming back frees him) */
 export function ownerAway(by: OwnerJob, on: boolean) {
   if (on) { OWNER_OUT.by = by; OWNER_OUT.on = true } else if (OWNER_OUT.by === by) { OWNER_OUT.by = null; OWNER_OUT.on = false }

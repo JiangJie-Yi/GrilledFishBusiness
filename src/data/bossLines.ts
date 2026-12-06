@@ -244,3 +244,15 @@ export const CAT_FEED_LINES: Line[] = [
 ]
 export const catGoLineText = (r: number, lang: Lang) => lineIn(CAT_GO_LINES[Math.floor(r * CAT_GO_LINES.length) % CAT_GO_LINES.length], lang)
 export const catFeedLineText = (r: number, lang: Lang) => lineIn(CAT_FEED_LINES[Math.floor(r * CAT_FEED_LINES.length) % CAT_FEED_LINES.length], lang)
+/** (item 1208, the owner's 「貓咪偶爾會在外面打架」) two cats squaring up on the street outside, yowling: what he says hearing it (the last,
+ * of the customers, only while the shop's open) */
+export const CAT_FIGHT_LINES: Line[] = [
+  { zh: '外面的貓又吵起來了……', ja: '外の猫がまた喧嘩してるな……', en: 'The cats outside are at it again...' },
+  { zh: '又是那兩隻在搶地盤。', ja: 'またあの二匹が縄張り争いか。', en: 'Those two fighting over their patch again.' },
+  { zh: '哎呀，打起來了。', ja: 'あーあ、始まったな。', en: 'Uh-oh. There they go.' },
+  { zh: '喂喂，別吵了，客人會怕。', ja: 'おいおい、静かにしろ。お客さんが驚くだろ。', en: "Hey, hey, pipe down. You'll scare the customers." },
+]
+export const catFightLineText = (r: number, lang: Lang, open: boolean) => {
+  const n = open ? CAT_FIGHT_LINES.length : CAT_FIGHT_LINES.length - 1
+  return lineIn(CAT_FIGHT_LINES[Math.floor(r * n) % n], lang)
+}

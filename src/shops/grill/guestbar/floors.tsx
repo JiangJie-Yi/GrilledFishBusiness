@@ -19,6 +19,7 @@ import { RECYCLE_CART, RecycleCart } from './recycleCart'
 import { DUMPSTER, Dumpster } from './dumpster'
 import { BinLamp } from './binLamp'
 import { StrayCat, type CatStone } from './strayCat'
+import { CatFight } from './catFight'
 import type { CatStreet } from '@/game/world/strayCats'
 import { plinthWall, type WallAtlas, type WallPiece } from './castleWall'
 
@@ -805,6 +806,8 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
       </Movable>
       {/* (item 1192: now and then a stray cat by on the street before the shop) */}
       <StrayCat street={catStreet} ground={EARTH_Y} stone={catStone} />
+      {/* (item 1208: now and then by night two of them fighting out there) */}
+      <CatFight street={catStreet} ground={EARTH_Y} stone={catStone} />
       {/* (item 1190: the yard lamp over the bins, lit from dusk to dawn, its light only outside: in metres, the bins' size) */}
       <Movable id="binlamp" label="垃圾區外燈" ground={GRAVEL_Y}>
         <group position={lampAt} scale={RECYCLE_CART.scale}><BinLamp /></group>

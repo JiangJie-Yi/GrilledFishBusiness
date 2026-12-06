@@ -1,6 +1,7 @@
 // The stray cats' voices (item 1204, the owner's 「會有貓咪在門口喵喵叫」), made on the spot with WebAudio (no recordings): a meow, and the
-// little rolled chirp a cat gives as the one it's been calling for comes up to it. Heard from where the cat is (sfx's heard: as loud as it's
-// near the view, to the side it's on).
+// little rolled chirp a cat gives as the one it's been calling for comes up to it; (item 1208, 「貓咪偶爾會在外面打架」) two squaring up
+// to each other: the yowl, the growl, the hiss and the spit, and the screaming of the scuffle. Heard from where the cat is (sfx's heard: as
+// loud as it's near the view, to the side it's on).
 
 import * as THREE from 'three'
 import { gate, heard, sharedAudio } from '@/scene/interact/sfx'
@@ -108,4 +109,140 @@ export function chirpSound(at: THREE.Vector3, pitch = 1) {
   v.connect(env).connect(bp).connect(o)
   v.start(t); roll.start(t)
   v.stop(t + len + 0.05); roll.stop(t + len + 0.05)
+}
+
+/**
+ * (item 1208, two toms fighting on the street) the long wavering yowl they give each other in turn as they square up (a caterwaul): a rough
+ * voice (a sawtooth and a lower one under it) wandering up and down over a second or two, opening and closing "ow-aa-ow", warbling; `pitch`
+ * about 1 (each cat its own), `len` s
+ */
+export function yowlSound(at: THREE.Vector3, pitch = 1, len = 1.6, who = 0) {
+  const a = ctx()
+  const { near, pan } = heard(at)
+  if (!a || near < 0.02 || !gate(`cat-yowl-${who}`, Math.round(len * 900))) return
+  const t = a.currentTime, f0 = 330 * pitch
+  const o = out(a, 0.2 * near, pan)
+  const v = a.createOscillator(), sub = a.createOscillator()
+  v.type = sub.type = 'sawtooth'
+  // (its pitch: up from low, a dip, up higher, and away down at the end)
+  const fq = (k: number) => [[0, 0.74], [0.22, 1.12], [0.45, 0.94], [0.72, 1.28], [1, 0.72]].map(([x, y]) => [t + x * len, f0 * y * (k === 1 ? 1 : 0.5)])
+  for (const [k, osc] of [[1, v], [0.5, sub]] as const) {
+    const pts = fq(k)
+    osc.frequency.setValueAtTime(pts[0][1], pts[0][0])
+    for (let i = 1; i < pts.length - 1; i++) osc.frequency.linearRampToValueAtTime(pts[i][1], pts[i][0])
+    osc.frequency.exponentialRampToValueAtTime(pts[pts.length - 1][1], pts[pts.length - 1][0])
+  }
+  // (a waver in its pitch, a warble in its loudness)
+  const lfo = a.createOscillator(), dep = a.createGain(), trem = a.createOscillator(), tdep = a.createGain()
+  lfo.frequency.value = 5 + Math.random() * 1.5
+  dep.gain.value = f0 * 0.035
+  lfo.connect(dep).connect(v.frequency)
+  trem.frequency.value = 7 + Math.random() * 2
+  tdep.gain.value = 0.22
+  const env = a.createGain()
+  env.gain.setValueAtTime(0.0001, t)
+  env.gain.exponentialRampToValueAtTime(0.85, t + 0.14)
+  env.gain.setValueAtTime(0.85, t + len * 0.82)
+  env.gain.exponentialRampToValueAtTime(0.0001, t + len)
+  trem.connect(tdep).connect(env.gain)
+  const sg = a.createGain()
+  sg.gain.value = 0.28
+  v.connect(env); sub.connect(sg).connect(env)
+  // (the mouth: "ow" opening to "aa" and closing again, twice over)
+  const f1 = a.createBiquadFilter(), f2 = a.createBiquadFilter(), g2 = a.createGain(), lp = a.createBiquadFilter()
+  f1.type = f2.type = 'bandpass'
+  f1.Q.value = 4; f2.Q.value = 5
+  f1.frequency.setValueAtTime(620, t); f1.frequency.linearRampToValueAtTime(1050, t + len * 0.3); f1.frequency.linearRampToValueAtTime(700, t + len * 0.5)
+  f1.frequency.linearRampToValueAtTime(1150, t + len * 0.75); f1.frequency.linearRampToValueAtTime(560, t + len)
+  f2.frequency.setValueAtTime(1500, t); f2.frequency.linearRampToValueAtTime(2300, t + len * 0.3); f2.frequency.linearRampToValueAtTime(1600, t + len * 0.5)
+  f2.frequency.linearRampToValueAtTime(2500, t + len * 0.75); f2.frequency.linearRampToValueAtTime(1100, t + len)
+  g2.gain.value = 0.5
+  lp.type = 'lowpass'; lp.frequency.value = 3000
+  env.connect(f1).connect(lp)
+  env.connect(f2).connect(g2).connect(lp)
+  lp.connect(o)
+  const end = t + len + 0.05
+  for (const s of [v, sub, lfo, trem]) { s.start(t); s.stop(end) }
+}
+
+/** (item 1208) a low growl under the stare-down: a low rattling voice (its loudness fluttered quickly), muffled, a breath through it */
+export function growlSound(at: THREE.Vector3, pitch = 1, len = 1.2, who = 0) {
+  const a = ctx()
+  const { near, pan } = heard(at)
+  if (!a || near < 0.02 || !gate(`cat-growl-${who}`, Math.round(len * 900))) return
+  const t = a.currentTime
+  const o = out(a, 0.22 * near, pan)
+  const v = a.createOscillator()
+  v.type = 'sawtooth'
+  v.frequency.setValueAtTime(88 * pitch, t)
+  v.frequency.linearRampToValueAtTime(104 * pitch, t + len * 0.4)
+  v.frequency.linearRampToValueAtTime(84 * pitch, t + len)
+  const env = a.createGain(), rattle = a.createOscillator(), rd = a.createGain()
+  env.gain.setValueAtTime(0.0001, t)
+  env.gain.exponentialRampToValueAtTime(0.7, t + 0.16)
+  env.gain.setValueAtTime(0.7, t + len * 0.8)
+  env.gain.exponentialRampToValueAtTime(0.0001, t + len)
+  rattle.type = 'square'
+  rattle.frequency.value = 24 + Math.random() * 6
+  rd.gain.value = 0.45
+  rattle.connect(rd).connect(env.gain)
+  const lp = a.createBiquadFilter()
+  lp.type = 'lowpass'; lp.frequency.value = 620; lp.Q.value = 1.2
+  v.connect(env).connect(lp).connect(o)
+  const br = breath(a, len, (x) => Math.min(1, x * 6) * (1 - x) * 0.25)
+  const bf = a.createBiquadFilter()
+  bf.type = 'bandpass'; bf.frequency.value = 500; bf.Q.value = 0.9
+  br.connect(bf).connect(o)
+  v.start(t); rattle.start(t); br.start(t)
+  v.stop(t + len + 0.05); rattle.stop(t + len + 0.05)
+}
+
+/** (item 1208) a hiss (a long breath through its teeth, high and harsh), or a spit (`spit`: sharp and short, a swat's) */
+export function hissSound(at: THREE.Vector3, spit = false, who = 0) {
+  const a = ctx()
+  const { near, pan } = heard(at)
+  if (!a || near < 0.02 || !gate(`cat-hiss-${who}`, spit ? 180 : 500)) return
+  const t = a.currentTime, len = spit ? 0.16 : 0.55 + Math.random() * 0.35
+  const o = out(a, (spit ? 0.3 : 0.2) * near, pan)
+  const n = breath(a, len, spit ? (x) => (x < 0.08 ? x / 0.08 : Math.exp(-(x - 0.08) * 9)) : (x) => Math.min(1, x * 14) * Math.min(1, (1 - x) * 4))
+  const hp = a.createBiquadFilter(), bp = a.createBiquadFilter()
+  hp.type = 'highpass'; hp.frequency.value = spit ? 1800 : 2600
+  bp.type = 'bandpass'; bp.frequency.value = spit ? 3400 : 5200; bp.Q.value = 0.7
+  n.connect(hp).connect(bp).connect(o)
+  n.start(t)
+}
+
+/** (item 1208) the scuffle: both screaming at once, two harsh voices jumping about in pitch, a hiss of breath through them */
+export function screechSound(at: THREE.Vector3, len = 2) {
+  const a = ctx()
+  const { near, pan } = heard(at)
+  if (!a || near < 0.02 || !gate('cat-screech', Math.round(len * 900))) return
+  const t = a.currentTime
+  const o = out(a, 0.2 * near, pan)
+  const lp = a.createBiquadFilter(), bp = a.createBiquadFilter()
+  lp.type = 'lowpass'; lp.frequency.value = 3400
+  bp.type = 'peaking'; bp.frequency.value = 1500; bp.gain.value = 6; bp.Q.value = 1.2
+  bp.connect(lp).connect(o)
+  const end = t + len + 0.05
+  for (const f0 of [620, 880]) {
+    const v = a.createOscillator(), env = a.createGain()
+    v.type = 'sawtooth'
+    // (its pitch jumping about: a new one every 40-110 ms, slid to)
+    let x = t
+    v.frequency.setValueAtTime(f0, t)
+    while (x < t + len) { x += 0.04 + Math.random() * 0.07; v.frequency.linearRampToValueAtTime(f0 * (0.7 + Math.random() * 0.75), x) }
+    env.gain.setValueAtTime(0.0001, t)
+    env.gain.exponentialRampToValueAtTime(0.5, t + 0.05)
+    // (its loudness in fits)
+    let y = t + 0.05
+    while (y < t + len - 0.1) { y += 0.08 + Math.random() * 0.12; env.gain.linearRampToValueAtTime(0.25 + Math.random() * 0.3, y) }
+    env.gain.exponentialRampToValueAtTime(0.0001, t + len)
+    v.connect(env).connect(bp)
+    v.start(t); v.stop(end)
+  }
+  const n = breath(a, len, (x) => Math.min(1, x * 10) * (1 - x) * (0.5 + 0.5 * Math.random()))
+  const hp = a.createBiquadFilter()
+  hp.type = 'highpass'; hp.frequency.value = 2200
+  n.connect(hp).connect(o)
+  n.start(t)
 }

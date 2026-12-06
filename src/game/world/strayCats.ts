@@ -12,8 +12,9 @@ import { BEG_WAIT, begSpot } from './catFeed'
 export type CatCoat = 'chatora' | 'kijitora' | 'mike' | 'hachiware'
 /** the neighbourhood's cats by their coats: a ginger tabby, a brown tabby, a calico and a black-and-white */
 export const CAT_COATS: readonly CatCoat[] = ['chatora', 'kijitora', 'mike', 'hachiware']
-/** (item 1204: 'beg', sat by the door calling to be fed: game/world/catFeed) */
-export type CatStopKind = 'sniff' | 'sit' | 'groom' | 'look' | 'beg'
+/** (item 1204: 'beg', sat by the door calling to be fed: game/world/catFeed; item 1208: 'fight', its place facing off with another, and 'glare',
+ * where it stands glaring after the one it's chased off: game/world/catFight) */
+export type CatStopKind = 'sniff' | 'sit' | 'groom' | 'look' | 'beg' | 'fight' | 'glare'
 
 /**
  * The street before the shop as a cat walks it (the floor's frame: x along the front, toward the door; z out to the street): the line along
@@ -41,7 +42,8 @@ export function catGap(minute: number, rnd: () => number) {
 }
 
 /** how long each stop lasts (s, at least and at most), and how far from the door's way a cat sits or grooms (clear of who comes and goes) */
-const STOP_SECS: Record<CatStopKind, [number, number]> = { sniff: [3, 6], sit: [6, 10], groom: [6, 10], look: [1.5, 3], beg: [BEG_WAIT, BEG_WAIT] }
+const STOP_SECS: Record<CatStopKind, [number, number]> = { sniff: [3, 6], sit: [6, 10], groom: [6, 10], look: [1.5, 3], beg: [BEG_WAIT, BEG_WAIT],
+  fight: [0, 0], glare: [0, 0] }
 export const DOOR_CLEAR = 0.38
 const pick = <T,>(rnd: () => number, xs: readonly T[]) => xs[Math.min(xs.length - 1, Math.floor(rnd() * xs.length))]
 const span = (rnd: () => number, [a, b]: [number, number]) => a + rnd() * (b - a)
@@ -91,21 +93,23 @@ export function planCatVisit(rnd: () => number, st: CatStreet, beg = false): Cat
 }
 
 export type CatPoint = { x: number; z: number }
+/** the way along a side strip (0 the bins' end, 1 the door's), the floor's frame: in from backZ along it to the corner and a quarter round onto
+ * the front's line; `outward`, the other way (from the front's line round the corner and out along it) */
+export function sideWay(st: CatStreet, s: 0 | 1, outward: boolean): CatPoint[] {
+  const x = st.sideX[s], k = s === 0 ? 1 : -1
+  const pts: CatPoint[] = [{ x, z: st.backZ }, { x, z: st.laneZ - st.round }]
+  for (let i = 1; i <= 3; i++) {
+    const a = (i / 4) * (Math.PI / 2)
+    pts.push({ x: x + k * st.round * (1 - Math.cos(a)), z: st.laneZ - st.round + st.round * Math.sin(a) })
+  }
+  pts.push({ x: x + k * st.round, z: st.laneZ })
+  return outward ? pts.reverse() : pts
+}
 /** the way a visit walks (the floor's frame): in along its side strip from backZ, round the corner onto the front's line, along it (a step in
  * toward the bins where it sniffs at them, the curb's edge before it), and round the far corner and out along that side, or back round the
  * one it came by; with each stop's distance along it */
 export function catWay(v: CatVisit, st: CatStreet): { pts: CatPoint[]; stopAt: number[] } {
-  const side = (s: 0 | 1, outward: boolean): CatPoint[] => {
-    const x = st.sideX[s], k = s === 0 ? 1 : -1
-    // (along the side to the corner, then a quarter round onto the front's line)
-    const pts: CatPoint[] = [{ x, z: st.backZ }, { x, z: st.laneZ - st.round }]
-    for (let i = 1; i <= 3; i++) {
-      const a = (i / 4) * (Math.PI / 2)
-      pts.push({ x: x + k * st.round * (1 - Math.cos(a)), z: st.laneZ - st.round + st.round * Math.sin(a) })
-    }
-    pts.push({ x: x + k * st.round, z: st.laneZ })
-    return outward ? pts.reverse() : pts
-  }
+  const side = (s: 0 | 1, outward: boolean) => sideWay(st, s, outward)
   const pts: CatPoint[] = [...side(v.from, false)]
   const stopAt: number[] = []
   const len = () => { let d = 0; for (let i = 1; i < pts.length; i++) d += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z); return d }

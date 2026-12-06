@@ -11,12 +11,12 @@ import { airbrush, gradientMap } from '@/scene/people/Person3D'
 import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, type SkinPiece } from '@/scene/people/rigidSkin'
 import { getEdit } from '@/shops/grill/edit'
 import type { Lang } from '@/data/i18n'
-import { bedLineText, bossLineText, cashLineText, catFeedLineText, catGoLineText, drinkLineText, lineIn, munchLineText, phoneLine, nextBossLine, tasteLineText, tasteVerdict, verdictLineText, type BossSituation } from '@/data/bossLines'
+import { bedLineText, bossLineText, cashLineText, catFeedLineText, catFightLineText, catGoLineText, drinkLineText, lineIn, munchLineText, phoneLine, nextBossLine, tasteLineText, tasteVerdict, verdictLineText, type BossSituation } from '@/data/bossLines'
 import { bossSituation } from '@/game/staff/talkTime'
 import { getClock } from '@/ui/kit/clockStore'
 import { DrinkBottle } from '@/shops/grill/dining/bottles'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
-import { BAR_GATES, BOSS_BED, CAT_FEED, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, OWNER_GRILL, OWNER_OUT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
+import { BAR_GATES, BOSS_BED, CAT_FEED, CAT_FIGHT, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, OWNER_GRILL, OWNER_OUT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
   kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, TAKEOUT_STAND, TILL, TILL_STATE, TILL_CASH, TILL_COUNT, cashierIn, type DrinkId } from '@/shops/grill/bar'
 import { BENCH_MARKS } from '@/shops/grill/guestbar/seats'
 import { PIECE_GROUPS } from '@/shops/grill/editor/Movable'
@@ -920,6 +920,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       if (feed.current.on) { h = window.setTimeout(next, 1500); return }
       // (nor out to the cat at the door and back (item 1204): what he says to it is what he says then)
       if (catTrip.current) { h = window.setTimeout(next, 1500); return }
+      // (nor with two cats yowling at each other out front (item 1208): not "how quiet it is out there" over it)
+      if (CAT_FIGHT.on) { h = window.setTimeout(next, 1500); return }
       const s = bossSituation(getClock().minute, open)
       const i = nextBossLine(s, last?.s === s ? last.i : null, Math.random())
       last = { s, i }
@@ -1042,6 +1044,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
    * off for one or was called back from one (performance.now()) */
   const catTrip = useRef<CatTrip | null>(null)
   const catTried = useRef(-1e9)
+  /** (item 1208) the cats' fight outside he's last heard (CAT_FIGHT's loudAt) */
+  const fightHeard = useRef(CAT_FIGHT.loudAt)
   // (item 1204: the fish he takes it, the dish's sardine (guestbar/catFish: its copy on the street the cat's), hidden till he takes it up)
   const fishGltf = useGLTF(FISH_URL) as unknown as { scene: THREE.Group }
   const catFish = useMemo(() => makeCatFish(fishGltf.scene), [fishGltf])
@@ -1708,6 +1712,15 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       && !TILL_DUE.on && !TO_BED.now && Math.hypot(s.x, s.z) < 0.05 && !OWNER_OUT.on && OWNER_OUT.by === null && !BOSS_TASTE.at && !BOSS_DRINK.at
       && VIEW_NOW.id !== 'grill' && noKeys(keys.current) && !!m.parent && !!BOSS_BED.frame && !!BOSS_BED.cat
     CAT_FEED.free = catFree
+    // ---- (item 1208, the owner's 「貓咪偶爾會在外面打架」) two cats squaring up on the street outside, yowling (guestbar/catFight): he hears it
+    // and says so, once a fight (on his phone too: it has him look up from it), unless he's saying something else (to the shop, to a cat), out
+    // to a cat, in bed, tasting or drinking (and not long after: not saved up for when he's next free)
+    if (CAT_FIGHT.loudAt > fightHeard.current) {
+      fightHeard.current = CAT_FIGHT.loudAt
+      const busy = edit || !!catTrip.current || BOSS_BODY.bed !== 'off' || !!BOSS_TASTE.at || !!BOSS_DRINK.at
+        || performance.now() - CAT_FIGHT.loudAt > 4000 || STAFF_TALK.some((w) => (w.id === 'owner' || SPEAKERS.get(w.id) === SPEAKERS.get('owner')) && w.until > performance.now())
+      if (!busy) setSay({ text: catFightLineText(Math.random(), lang, open), key: Date.now() })
+    }
     if (catFree && CAT_FEED.call && !CAT_FEED.coming && performance.now() - CAT_FEED.since > CAT_HEAR_MS && performance.now() - catTried.current > CAT_RETRY_MS) {
       catTried.current = performance.now()
       const frame = BOSS_BED.frame!, par = m.parent!
@@ -2299,7 +2312,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       const kept = !!away.current?.keys
       const onPhone = act === 'phone' && !kept
       if (!kept) turnTo(s, onPhone ? Math.PI : 0, dt, onPhone ? 3.5 : 5)
-      if (onPhone && s.t > 3.2 && s.t - dt <= 3.2) {
+      // (not while two cats fight outside (item 1208): his ear on them, not what's on it)
+      if (onPhone && s.t > 3.2 && s.t - dt <= 3.2 && !CAT_FIGHT.on) {
         const l = phoneLine(Math.random())
         setSay({ text: lineIn(l, lang), key: Date.now() })
         feed.current.face = l.face; feed.current.faceTill = T + 2.2
