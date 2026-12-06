@@ -436,20 +436,32 @@ export const raisedFist = (x: number, foot: number, s: number, w: Who, d: -1 | 1
 /** a seeded run of numbers 0..1 */
 const seeded = (seed: number) => { let r = seed; return () => ((r = (r * 16807) % 2147483647) / 2147483647) }
 
-/** a pinch of film's grain over a rect of the canvas (the canvas's transform a scale and a move), `k` how much (out of 255) */
+/** film's grain: one tile of noise about mid grey, made once */
+let GRAIN: HTMLCanvasElement | null = null
+const GRAIN_N = 128
+/** a pinch of film's grain over a rect of the canvas, `k` how much (out of 255, in its middle tones): the tile laid over it with 'overlay', a
+ * pixel of it to the canvas's pixel whatever the canvas's scale, moved by `seed` so no two prints are alike (item 1252: it read the canvas back
+ * and wrote it again pixel by pixel; the readbacks were 578 ms of the wall's painting) */
 function grain(g: Ctx, r: Box, seed: number, k: number) {
-  const t = g.getTransform()
-  const x0 = Math.max(0, Math.floor(t.a * r.x + t.e)), y0 = Math.max(0, Math.floor(t.d * r.y + t.f))
-  const w = Math.min(g.canvas.width - x0, Math.ceil(t.a * r.w)), h = Math.min(g.canvas.height - y0, Math.ceil(t.d * r.h))
-  if (w <= 0 || h <= 0) return
-  const img = g.getImageData(x0, y0, w, h), d = img.data
-  let s = (seed * 2654435761) >>> 0 || 1
-  for (let i = 0; i < d.length; i += 4) {
-    s = (Math.imul(s, 1664525) + 1013904223) >>> 0
-    const n = ((s >>> 8) / 16777216 - 0.5) * 2 * k
-    d[i] += n; d[i + 1] += n; d[i + 2] += n * 0.9
+  if (!GRAIN) {
+    const c = document.createElement('canvas'); c.width = c.height = GRAIN_N
+    const t = c.getContext('2d')!, img = t.createImageData(GRAIN_N, GRAIN_N), d = img.data
+    let s = 0x2545f491
+    for (let i = 0; i < d.length; i += 4) {
+      s = (Math.imul(s, 1664525) + 1013904223) >>> 0
+      d[i] = d[i + 1] = d[i + 2] = 128 + Math.round(((s >>> 8) / 16777216 - 0.5) * 120); d[i + 3] = 255
+    }
+    t.putImageData(img, 0, 0)
+    GRAIN = c
   }
-  g.putImageData(img, x0, y0)
+  const pat = g.createPattern(GRAIN, 'repeat')
+  if (!pat) return
+  const m = g.getTransform()
+  pat.setTransform(new DOMMatrix([1 / m.a, 0, 0, 1 / m.d, ((seed * 37) % GRAIN_N) / m.a, ((seed * 61) % GRAIN_N) / m.d]))
+  g.save()
+  g.globalCompositeOperation = 'overlay'; g.globalAlpha = Math.min(1, k / 32)
+  g.fillStyle = pat; g.fillRect(r.x, r.y, r.w, r.h)
+  g.restore()
 }
 
 /** a frame of wood round (x, y, w, h), `f` wide: its four rails mitred at the corners, their grain along them, lit from the upper left (its
@@ -1042,53 +1054,194 @@ export function paintWallSigns(g: CanvasRenderingContext2D, zh: boolean) {
       for (const k of [0, 1, 2]) { const x = cx - L * 0.05 + k * L * 0.12; g.beginPath(); g.moveTo(x - L * 0.04, cy - hh * 0.75); g.lineTo(x + L * 0.04, cy + hh * 0.75); g.stroke() }
     }
   }
-  const polaroid = (w: number, h: number, foot: number) => {
-    g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(-w / 2 + 1.5, -h / 2 + 1.5, w, h)
-    g.fillStyle = '#fbfaf6'; g.fillRect(-w / 2, -h / 2, w, h)
-    return { x: -w / 2 + 5, y: -h / 2 + 5, w: w - 10, h: h - 10 - foot }
+  // (item 1252: paper as paper is: its colour lit a touch from the upper left and a touch darker toward its lower right, its fibres (fine
+  // hairs of it, lighter and darker), its edge a little darker where it's been handled. `o.edge`: its outline when it isn't the rect (it's
+  // cut out of its picture there); `o.under`: what's printed on it, the fibres over that too; `o.flecks`: a kraft paper's darker flecks)
+  const paper = (x: number, y: number, w: number, h: number, base: string, seed: number, o: { edge?: () => void; under?: () => void; flecks?: number } = {}) => {
+    const outline = () => { g.beginPath(); if (o.edge) o.edge(); else g.rect(x, y, w, h) }
+    g.save()
+    outline(); g.fillStyle = base; g.fill(); g.clip()
+    o.under?.()
+    const lg = g.createLinearGradient(x, y, x + w * 0.5, y + h)
+    lg.addColorStop(0, 'rgba(255,255,255,0.3)'); lg.addColorStop(0.5, 'rgba(255,255,255,0)'); lg.addColorStop(1, 'rgba(70,46,20,0.1)')
+    g.fillStyle = lg; g.fillRect(x, y, w, h)
+    const rnd = seeded(seed), n = Math.round((w * h) / 90)
+    g.lineWidth = 0.3; g.lineCap = 'round'
+    for (const col of ['rgba(255,255,255,0.45)', 'rgba(96,70,38,0.14)']) {
+      g.strokeStyle = col; g.beginPath()
+      for (let i = 0; i < n; i++) {
+        const fx = x + rnd() * w, fy = y + rnd() * h, a = rnd() * Math.PI, l = 0.8 + rnd() * 2.6
+        g.moveTo(fx, fy); g.lineTo(fx + Math.cos(a) * l, fy + Math.sin(a) * l)
+      }
+      g.stroke()
+    }
+    if (o.flecks) {
+      g.fillStyle = 'rgba(92,60,28,0.35)'
+      for (let i = 0; i < o.flecks; i++) g.fillRect(x + rnd() * w, y + rnd() * h, 0.4 + rnd() * 0.8, 0.3 + rnd() * 0.5)
+    }
+    outline(); g.strokeStyle = 'rgba(96,64,30,0.18)'; g.lineWidth = 1.8; g.stroke()
+    g.restore()
+  }
+  /** a polaroid's paper, its foot wider; returns its print's rect (its edge sunk a hair into the paper: a fine shade along its top and left) */
+  const polaroid = (w: number, h: number, foot: number, seed = 5) => {
+    paper(-w / 2, -h / 2, w, h, '#fbfaf6', seed)
+    const f = { x: -w / 2 + 5, y: -h / 2 + 5, w: w - 10, h: h - 10 - foot }
+    g.fillStyle = 'rgba(60,50,40,0.3)'; g.fillRect(f.x - 0.5, f.y - 0.5, f.w + 0.5, 0.5); g.fillRect(f.x - 0.5, f.y, 0.5, f.h)
+    return f
   }
   // 1 (a yellow sticky note, its lower right corner curling up off the cork (the piece's corner itself turns up)): thanks, the fish drawn
   // properly in pen, five stars
   note(0, () => {
-    const yg = g.createLinearGradient(0, -41, 0, 41); yg.addColorStop(0, '#fff6a6'); yg.addColorStop(1, '#f6e47c')
-    g.fillStyle = yg; g.beginPath(); g.moveTo(-48, -41); g.lineTo(48, -41); g.lineTo(48, 25); g.lineTo(32, 41); g.lineTo(-48, 41); g.closePath(); g.fill()
-    g.fillStyle = '#e8d266'; g.beginPath(); g.moveTo(48, 25); g.lineTo(32, 41); g.lineTo(36, 27); g.closePath(); g.fill()
+    // (item 1252: its paper, the glue's band along its top a touch deeper; the corner curled up: its back paler and duller, lit along the fold)
+    paper(-48, -41, 96, 82, '#fbee94', 31, {
+      edge: () => { g.moveTo(-48, -41); g.lineTo(48, -41); g.lineTo(48, 25); g.lineTo(32, 41); g.lineTo(-48, 41); g.closePath() },
+      under: () => { g.fillStyle = 'rgba(214,180,40,0.12)'; g.fillRect(-48, -41, 96, 13) },
+    })
+    const cf = g.createLinearGradient(40, 33, 35, 28); cf.addColorStop(0, '#f6e9a0'); cf.addColorStop(1, '#d9c463')
+    g.fillStyle = cf; g.beginPath(); g.moveTo(48, 25); g.lineTo(32, 41); g.lineTo(36, 27); g.closePath(); g.fill()
+    g.strokeStyle = 'rgba(120,96,20,0.35)'; g.lineWidth = 0.6; g.beginPath(); g.moveTo(48, 25); g.lineTo(36, 27); g.lineTo(32, 41); g.stroke()
     hand(zh ? '謝謝招待！' : 'ごちそうさま！', 0, -25, 19, 86)
     penFish(-4, 5, 46, '#f4b46c', true, '#23284a')
     for (let k = 0; k < 5; k++) star(-26 + k * 11, 29, 4.3, '#e0951a')
   })
   // 2 (a pink sticky note): the boss is handsome, from the next table, two hearts
   note(1, () => {
-    const pg = g.createLinearGradient(0, -38, 0, 38); pg.addColorStop(0, '#ffd9e4'); pg.addColorStop(1, '#f9c2d2')
-    g.fillStyle = pg; g.fillRect(-43, -38, 86, 76)
+    paper(-43, -38, 86, 76, '#fcceda', 32, { under: () => { g.fillStyle = 'rgba(230,120,150,0.12)'; g.fillRect(-43, -38, 86, 12) } })
     hand(zh ? '老闆好帥！' : '大将かっこいい！', 0, -14, 20, 80)
     hand(zh ? '— 隔壁桌' : '— となりの席', 12, 12, 12, 58, '#7a3a50')
     heart(-26, 22, 6.5, '#e0506e'); heart(-14, 27, 4, '#ea7a92')
   })
-  // 3 (a polaroid of the grilled fish: on a long plate on the dark wood, a lemon's wedge and grated daikon by it, steam over it)
+  // 3 (a polaroid of the grilled fish: on a long plate on the dark wood, a lemon's wedge and grated daikon by it, steam over it. Item 1252:
+  // the counter's boards in their grain, lit from the upper left; chopsticks on their rest; the plate glazed, a blue line round its rim, its
+  // edge and its shadow on the wood; a leaf of haran under the fish; the fish (a mackerel grilled with salt) in its light and shade: its back
+  // browned and darker, charred where the grill's bars were, its belly pale, the fat's shine along it, salt caked on its tail and fins, its eye
+  // gone white; a pickled ginger shoot before its head, the daikon heaped with its drop of soy, a half slice of lemon; the steam soft)
   note(2, () => {
-    const f = polaroid(96, 116, 22)
+    const f = polaroid(96, 116, 22, 33)
+    const px = g.getTransform().a
     g.save(); g.beginPath(); g.rect(f.x, f.y, f.w, f.h); g.clip()
-    const tg = g.createLinearGradient(0, f.y, 0, f.y + f.h); tg.addColorStop(0, '#5a3a24'); tg.addColorStop(1, '#2e1c12')
+    const rnd = seeded(331)
+    const tg = g.createLinearGradient(0, f.y, 0, f.y + f.h); tg.addColorStop(0, '#62402a'); tg.addColorStop(1, '#2c1a0e')
     g.fillStyle = tg; g.fillRect(f.x, f.y, f.w, f.h)
-    g.strokeStyle = 'rgba(20,10,4,0.35)'; g.lineWidth = 1
-    for (let k = 0; k < 7; k++) { const y = f.y + 6 + k * 12; g.beginPath(); g.moveTo(f.x, y); g.bezierCurveTo(f.x + 30, y - 2, f.x + 55, y + 2, f.x + f.w, y); g.stroke() }
-    // (the long plate, its shadow)
-    g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.roundRect(-35, -24, 72, 38, 7); g.fill()
-    const pg = g.createLinearGradient(0, -28, 0, 10); pg.addColorStop(0, '#fbf8f0'); pg.addColorStop(1, '#ddd5c4')
-    g.fillStyle = pg; g.beginPath(); g.roundRect(-37, -28, 72, 38, 7); g.fill()
-    // (the fish: browned, its grill marks, salt on its tail)
-    penFish(-3, -10, 50, '#c98a42', true)
-    g.fillStyle = 'rgba(255,255,255,0.85)'; for (const [x, y] of [[20, -16], [23, -6], [18, -11], [21, -2]]) { g.beginPath(); g.arc(x, y, 0.9, 0, Math.PI * 2); g.fill() }
-    // (a lemon's wedge, the grated daikon with its drop of soy)
-    g.fillStyle = '#f5d43a'; g.beginPath(); g.moveTo(16, 6); g.lineTo(31, 2); g.quadraticCurveTo(30, 9, 22, 9); g.closePath(); g.fill()
-    g.strokeStyle = '#fbf3c0'; g.lineWidth = 1; g.beginPath(); g.moveTo(18, 6); g.quadraticCurveTo(26, 5.5, 30, 3); g.stroke()
-    g.fillStyle = '#f4f1e8'; g.beginPath(); g.ellipse(-24, 4, 8, 4.5, 0, 0, Math.PI * 2); g.fill()
-    g.fillStyle = '#6a3a1a'; g.beginPath(); g.ellipse(-23, 3, 2.5, 1.4, 0, 0, Math.PI * 2); g.fill()
-    // (its steam)
-    g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 1.6
-    for (const x of [-12, 0, 12]) { g.beginPath(); g.moveTo(x, -30); g.bezierCurveTo(x - 4, -36, x + 4, -40, x, -46); g.stroke() }
+    for (let k = 0; k < 4; k++) {
+      const y = f.y + 6 + k * 22
+      g.fillStyle = 'rgba(12,6,2,0.55)'; g.fillRect(f.x, y, f.w, 0.8)
+      g.fillStyle = 'rgba(255,214,170,0.1)'; g.fillRect(f.x, y + 0.8, f.w, 0.6)
+    }
+    g.lineWidth = 0.5
+    for (let k = 0; k < 28; k++) {
+      const y = f.y + rnd() * f.h
+      g.strokeStyle = rnd() < 0.6 ? 'rgba(20,10,4,0.3)' : 'rgba(255,214,170,0.1)'
+      g.beginPath(); g.moveTo(f.x, y); g.bezierCurveTo(f.x + f.w * 0.3, y + (rnd() - 0.5) * 3, f.x + f.w * 0.7, y + (rnd() - 0.5) * 3, f.x + f.w, y + (rnd() - 0.5) * 2); g.stroke()
+    }
+    const lt = g.createRadialGradient(f.x + f.w * 0.2, f.y + f.h * 0.1, 2, f.x + f.w * 0.2, f.y + f.h * 0.1, f.w)
+    lt.addColorStop(0, 'rgba(255,200,130,0.3)'); lt.addColorStop(1, 'rgba(255,200,130,0)')
+    g.fillStyle = lt; g.fillRect(f.x, f.y, f.w, f.h)
+    // (the chopsticks on their rest, along the counter in front of the plate)
+    g.save(); g.translate(0, 21); g.rotate(-0.05)
+    toon(g, () => g.roundRect(-30, -3.2, 10, 3.6, 1.6), '#f4efe4', '#cfc6b4', -0.5, -0.6, 0.45)
+    for (const dy of [-3.6, -1.6]) toon(g, () => { g.moveTo(-38, dy - 0.7); g.lineTo(38, dy - 0.35); g.lineTo(38, dy + 0.35); g.lineTo(-38, dy + 0.7); g.closePath() }, '#7a5236', '#4a2e1c', 0, -0.4, 0.35)
     g.restore()
+    // (the long plate: its shadow on the wood, its edge, its glazed face, its well, a blue line round its rim, the glaze's shine)
+    const P = { x: -37, y: -31, w: 74, h: 40 }
+    g.save(); g.shadowColor = 'rgba(0,0,0,0.6)'; g.shadowBlur = 5 * px; g.shadowOffsetX = 1.5 * px; g.shadowOffsetY = 2.5 * px
+    g.fillStyle = '#c9bfa9'; g.beginPath(); g.roundRect(P.x, P.y + 2.4, P.w, P.h, 6); g.fill(); g.restore()
+    const pf = g.createLinearGradient(P.x, P.y, P.x + P.w * 0.4, P.y + P.h); pf.addColorStop(0, '#fdfaf3'); pf.addColorStop(1, '#e2d9c6')
+    g.fillStyle = pf; g.beginPath(); g.roundRect(P.x, P.y, P.w, P.h, 6); g.fill()
+    g.strokeStyle = 'rgba(110,94,70,0.28)'; g.lineWidth = 1.4; g.beginPath(); g.roundRect(P.x + 4.5, P.y + 4.5, P.w - 9, P.h - 9, 4); g.stroke()
+    g.strokeStyle = 'rgba(44,68,128,0.65)'; g.lineWidth = 0.7; g.beginPath(); g.roundRect(P.x + 1.8, P.y + 1.8, P.w - 3.6, P.h - 3.6, 4.8); g.stroke()
+    g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = 0.8; g.lineCap = 'round'; g.beginPath(); g.moveTo(P.x + 7, P.y + 0.9); g.lineTo(P.x + P.w * 0.5, P.y + 0.9); g.stroke()
+    // (the leaf under the fish, its tip out past the fish's back, its rib and veins)
+    g.save(); g.translate(2, -14.5); g.rotate(-0.1)
+    toon(g, () => spline(g, [[-33, 1.5, 1], [-18, -5.2], [4, -7.2], [24, -4.6], [33, -1.2, 1], [22, 2.8], [0, 5.2], [-20, 4.4]]), '#5e9e3e', '#2e6a26', -0.6, -1, 0.45, () => {
+      g.strokeStyle = 'rgba(220,240,180,0.55)'; g.lineWidth = 0.5; g.beginPath(); g.moveTo(-32, 1.2); g.quadraticCurveTo(0, -1.5, 32, -1.2); g.stroke()
+      g.strokeStyle = 'rgba(20,60,20,0.3)'; g.lineWidth = 0.35; g.beginPath()
+      for (let k = -4; k <= 4; k++) { const x = k * 6.5; g.moveTo(x, -0.8); g.lineTo(x + 4, -6); g.moveTo(x, -0.6); g.lineTo(x + 4, 4.6) }
+      g.stroke()
+    })
+    g.restore()
+    // (the fish, its head to the left: its dorsal fin and the finlets along its back behind it; its body in its light and shade)
+    g.save(); g.translate(-2, -12)
+    g.fillStyle = '#5a3a22'
+    g.beginPath(); g.moveTo(-6, -7.9); g.lineTo(-3, -11); g.lineTo(2, -8); g.closePath(); g.fill()
+    for (const x of [10, 13, 16, 19]) { const y = -6.6 + (x - 10) * 0.45; g.beginPath(); g.moveTo(x - 1, y); g.lineTo(x + 0.4, y - 1.8); g.lineTo(x + 1, y + 0.6); g.closePath(); g.fill() }
+    const body = () => spline(g, [[-27, 0.5, 1], [-24.5, -3.8], [-19, -6.6], [-10, -8], [0, -7.8], [9, -6.4], [16, -4], [21.5, -2.2, 1], [28, -7.6, 1], [25.6, 0.2, 1],
+      [28, 7.8, 1], [21.5, 2.4, 1], [16, 4.2], [8, 6.6], [-2, 7.6], [-12, 7.3], [-20, 5.2], [-25, 2.8]])
+    toon(g, body, '#c99654', '#8a582a', -1.2, -1.6, 0.7, () => {
+      // (its back darker, the mackerel's wavy bars faint under the browning; its belly pale)
+      const bk = g.createLinearGradient(0, -8, 0, 0); bk.addColorStop(0, 'rgba(66,40,20,0.8)'); bk.addColorStop(1, 'rgba(66,40,20,0)')
+      g.fillStyle = bk; g.fillRect(-28, -9, 58, 9)
+      g.strokeStyle = 'rgba(36,22,10,0.45)'; g.lineWidth = 0.6; g.beginPath()
+      for (let k = 0; k < 7; k++) { const x = -12 + k * 4.6; g.moveTo(x, -7.8); g.bezierCurveTo(x + 2, -6, x - 1.5, -4.5, x + 1, -2.8) }
+      g.stroke()
+      const bl = g.createLinearGradient(0, 1.5, 0, 7.6); bl.addColorStop(0, 'rgba(250,236,206,0)'); bl.addColorStop(1, 'rgba(250,236,206,0.9)')
+      g.fillStyle = bl; g.fillRect(-28, 1.5, 50, 7)
+      // (the grill's bars burnt across it, each with a lighter edge)
+      for (const x of [-9, -1, 7, 14.5]) {
+        g.strokeStyle = 'rgba(40,16,4,0.72)'; g.lineWidth = 2.1; g.beginPath(); g.moveTo(x - 2.6, -9); g.lineTo(x + 2.6, 9); g.stroke()
+        g.strokeStyle = 'rgba(255,206,150,0.28)'; g.lineWidth = 0.5; g.beginPath(); g.moveTo(x - 4, -9); g.lineTo(x + 1.2, 9); g.stroke()
+      }
+      // (blisters of the skin, crisp spots)
+      for (let k = 0; k < 22; k++) {
+        g.fillStyle = rnd() < 0.55 ? 'rgba(255,232,190,0.55)' : 'rgba(50,24,8,0.5)'
+        g.beginPath(); g.arc(-18 + rnd() * 36, -6 + rnd() * 11, 0.3 + rnd() * 0.5, 0, Math.PI * 2); g.fill()
+      }
+      // (the fat's shine along its back)
+      g.strokeStyle = 'rgba(255,246,222,0.6)'; g.lineWidth = 0.8; g.lineCap = 'round'
+      g.beginPath(); g.moveTo(-17, -5.4); g.bezierCurveTo(-10, -6.8, -2, -6.9, 6, -5.6); g.stroke()
+      // (salt caked on its tail)
+      g.fillStyle = 'rgba(246,244,236,0.82)'; g.fillRect(22, -9, 8, 18)
+      g.fillStyle = 'rgba(160,150,140,0.5)'; for (let k = 0; k < 14; k++) g.fillRect(22 + rnd() * 6, -7 + rnd() * 14, 0.5, 0.5)
+      // (its head: the cheek a touch darker, the gill's edge)
+      g.fillStyle = 'rgba(90,50,22,0.28)'; g.beginPath(); g.ellipse(-20.5, 1.5, 4.5, 3.5, 0, 0, Math.PI * 2); g.fill()
+      g.strokeStyle = 'rgba(46,32,24,0.8)'; g.lineWidth = 0.55; g.beginPath(); g.moveTo(-16.6, -6.4); g.bezierCurveTo(-14.4, -2.6, -14.6, 2.8, -16.8, 6); g.stroke()
+    })
+    // (its pectoral fin, salted; its eye gone white, cooked; its mouth; salt scattered over it)
+    toon(g, () => spline(g, [[-14.6, 1, 1], [-9.2, 3.2], [-7.6, 5.6, 1], [-11.2, 5.2], [-14.4, 3]]), '#e8c890', '#b88a50', -0.4, -0.5, 0.45, () => {
+      g.strokeStyle = 'rgba(120,80,40,0.5)'; g.lineWidth = 0.3; g.beginPath()
+      for (let k = 0; k < 4; k++) { g.moveTo(-14.2, 1.8 + k * 0.4); g.lineTo(-8.6 - k * 0.6, 3.6 + k * 0.6) }
+      g.stroke()
+      g.fillStyle = 'rgba(250,248,240,0.7)'; g.fillRect(-11, 3, 4, 3)
+    })
+    g.fillStyle = '#ece6da'; g.beginPath(); g.arc(-21.4, -1.6, 2.1, 0, Math.PI * 2); g.fill()
+    g.strokeStyle = INK; g.lineWidth = 0.5; g.stroke()
+    g.fillStyle = '#7a7068'; g.beginPath(); g.arc(-21.2, -1.4, 0.95, 0, Math.PI * 2); g.fill()
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(-22, -2.3, 0.45, 0, Math.PI * 2); g.fill()
+    g.strokeStyle = INK; g.lineWidth = 0.5; g.beginPath(); g.moveTo(-26.6, 1.2); g.quadraticCurveTo(-25, 1.9, -23.6, 1.6); g.stroke()
+    g.fillStyle = 'rgba(255,255,255,0.9)'
+    for (let k = 0; k < 18; k++) { g.beginPath(); g.arc(-20 + rnd() * 44, -7 + rnd() * 12, 0.25 + rnd() * 0.3, 0, Math.PI * 2); g.fill() }
+    g.restore()
+    // (a pickled ginger shoot before its head: pale, pink at its foot)
+    g.save(); g.translate(-25, 3.5); g.rotate(-0.28)
+    toon(g, () => g.roundRect(-9, -0.8, 16, 1.6, 0.8), '#f4ead6', '#d8c8a8', 0, -0.4, 0.35)
+    const gt = g.createLinearGradient(-9, 0, -3, 0); gt.addColorStop(0, '#e2587c'); gt.addColorStop(1, 'rgba(240,150,170,0)')
+    g.fillStyle = gt; g.beginPath(); g.roundRect(-9, -0.8, 6, 1.6, 0.8); g.fill()
+    g.restore()
+    // (the grated daikon heaped, its drop of soy)
+    toon(g, () => spline(g, [[8, 7], [7.6, 4], [10, 1.6], [13.6, 0.8], [17.2, 1.8], [19.4, 4.4], [19, 7], [13.5, 7.8]]), '#fbfaf3', '#d6d1c2', -0.6, -0.8, 0.45, () => {
+      g.strokeStyle = 'rgba(150,150,140,0.45)'; g.lineWidth = 0.3; g.beginPath()
+      for (let k = 0; k < 12; k++) { const x = 9 + rnd() * 9, y = 2 + rnd() * 5; g.moveTo(x, y); g.quadraticCurveTo(x + 0.6, y - 0.6, x + 1.2, y) }
+      g.stroke()
+    })
+    g.fillStyle = '#5a2a0e'; g.beginPath(); g.ellipse(13.4, 2.6, 2.3, 1.1, -0.1, 0, Math.PI * 2); g.fill()
+    g.fillStyle = 'rgba(255,230,200,0.8)'; g.beginPath(); g.arc(12.7, 2.2, 0.4, 0, Math.PI * 2); g.fill()
+    // (a half slice of lemon: its flesh in segments, its pith, its rind)
+    const lx = 27, ly = 6
+    const half = () => { g.beginPath(); g.ellipse(lx, ly, 6.6, 4.2, 0, Math.PI, Math.PI * 2); g.closePath() }
+    half(); g.fillStyle = '#f7e27a'; g.fill(); g.lineWidth = 1.2; g.strokeStyle = '#e8b818'; g.stroke()
+    g.strokeStyle = 'rgba(255,252,236,0.9)'; g.lineWidth = 0.5; g.beginPath(); g.ellipse(lx, ly, 5.6, 3.4, 0, Math.PI, Math.PI * 2); g.stroke()
+    g.strokeStyle = 'rgba(214,178,60,0.7)'; g.lineWidth = 0.35; g.beginPath()
+    for (let k = 1; k < 6; k++) { const a = Math.PI + (k * Math.PI) / 6; g.moveTo(lx, ly); g.lineTo(lx + Math.cos(a) * 5.4, ly + Math.sin(a) * 3.3) }
+    g.stroke()
+    half(); g.strokeStyle = INK; g.lineWidth = 0.4; g.stroke()
+    // (the steam: soft, in three wisps, fading as they rise)
+    g.lineCap = 'round'
+    for (const [x0, s] of [[-13, 1], [-1, -1], [11, 1]] as const) {
+      const wisp = () => { g.beginPath(); g.moveTo(x0, -21); g.bezierCurveTo(x0 - 5 * s, -28, x0 + 5 * s, -34, x0 - s, -41); g.bezierCurveTo(x0 - 4 * s, -45, x0 + 2 * s, -48, x0, -52) }
+      for (const [lw, a] of [[3.4, 0.07], [2, 0.12], [0.8, 0.22]] as const) { wisp(); g.lineWidth = lw; g.strokeStyle = `rgba(255,255,255,${a})`; g.stroke() }
+    }
+    g.restore()
+    filmLook(g, f, '', 37)
     hand(zh ? '烤魚超讚！' : '焼き魚最高！', 0, 45, 15, 82)
   })
   // 4 (a polaroid of a table of colleagues, a warm night in the shop: three of them, two raising their beers, one making a peace sign. Item
@@ -1132,49 +1285,102 @@ export function paintWallSigns(g: CanvasRenderingContext2D, zh: boolean) {
   })
   // 5 (a print of the shop at night (item 413: it was a dark blur): the night sky and the moon, the front's dark wood under its eave, the
   // sliding door's two leaves lit warm from inside, the indigo noren over it, the red lantern by it lit, 燒 on it, its glow, the light
-  // spilt on the street; written under it, the night it was taken)
+  // spilt on the street; written under it, the night it was taken. Item 1252: stars, the moon in its haze; the eave's tiles catching the
+  // moon; the boards' grain; the lattice window lit low; a guest's shadow on the door's paper; the noren's three panels in their folds, the
+  // shop's crest; the day's fish chalked on a stand-up board; the paving wet, the door's light and the lantern's long in it)
   note(4, () => {
-    g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(-62.5, -46.5, 128, 96)
-    g.fillStyle = '#fbfaf6'; g.fillRect(-64, -48, 128, 96)
+    paper(-64, -48, 128, 96, '#fbfaf6', 34)
     const f = { x: -59, y: -43, w: 118, h: 70 }
     g.save(); g.beginPath(); g.rect(f.x, f.y, f.w, f.h); g.clip()
-    const sky = g.createLinearGradient(0, f.y, 0, f.y + 30); sky.addColorStop(0, '#0c1430'); sky.addColorStop(1, '#22284a')
-    g.fillStyle = sky; g.fillRect(f.x, f.y, f.w, f.h)
-    g.fillStyle = 'rgba(255,255,255,0.8)'; for (const [x, y] of [[-48, -38], [-30, -33], [-12, -39], [26, -37], [50, -31], [8, -35]]) g.fillRect(x, y, 1, 1)
-    g.fillStyle = '#f4edd2'; g.beginPath(); g.arc(44, -34, 5, 0, Math.PI * 2); g.fill()
-    // (the front and its eave)
-    g.fillStyle = '#2c1c12'; g.fillRect(f.x, -22, f.w, 50)
-    g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 1; for (let x = f.x + 6; x < f.x + f.w; x += 8) { g.beginPath(); g.moveTo(x, -22); g.lineTo(x, 28); g.stroke() }
-    g.fillStyle = '#120a06'; g.beginPath(); g.moveTo(f.x, -22); g.lineTo(f.x + f.w, -22); g.lineTo(f.x + f.w, -27); g.lineTo(f.x, -30); g.closePath(); g.fill()
-    // (the door's two leaves lit from inside, their lattice)
-    const dg = g.createLinearGradient(0, -14, 0, 26); dg.addColorStop(0, '#ffd590'); dg.addColorStop(1, '#ffb862')
-    g.fillStyle = dg; g.fillRect(-14, -14, 36, 40)
-    g.strokeStyle = '#3a2416'; g.lineWidth = 1.2
-    for (let x = -11; x < 22; x += 4) { g.beginPath(); g.moveTo(x, -14); g.lineTo(x, 13); g.stroke() }
-    g.lineWidth = 2; g.strokeRect(-14, -14, 36, 40); g.beginPath(); g.moveTo(4, -14); g.lineTo(4, 26); g.stroke()
-    g.fillStyle = '#4a2c1a'; g.fillRect(-14, 13, 36, 13)
-    // (the noren over it: indigo, split in three, a white ring on the middle one)
-    g.fillStyle = '#26345a'; g.fillRect(-17, -21, 42, 13)
-    g.fillStyle = '#16203a'; g.fillRect(-3.5, -15, 1, 7); g.fillRect(10.5, -15, 1, 7)
-    g.strokeStyle = '#f2ead8'; g.lineWidth = 1; g.beginPath(); g.arc(4, -15, 3, 0, Math.PI * 2); g.stroke()
-    // (the red lantern by the door, its glow, 燒 on it)
-    const gl = g.createRadialGradient(-33, -2, 2, -33, -2, 24); gl.addColorStop(0, 'rgba(255,120,60,0.85)'); gl.addColorStop(1, 'rgba(255,120,60,0)')
-    g.fillStyle = gl; g.fillRect(f.x, f.y, f.w, f.h)
-    const lp = g.createRadialGradient(-35, -6, 1, -33, -2, 12); lp.addColorStop(0, '#ff8a5a'); lp.addColorStop(1, '#c8281a')
-    g.fillStyle = lp; g.beginPath(); g.ellipse(-33, -2, 9, 13, 0, 0, Math.PI * 2); g.fill()
-    g.fillStyle = '#140c08'; g.fillRect(-38, -16, 10, 3); g.fillRect(-38, 10, 10, 3)
-    hand(zh ? '燒' : '焼', -33, -1, 13, 14, '#fff4e4')
-    // (the light spilt on the street before the door)
-    const sp = g.createLinearGradient(0, 26, 0, f.y + f.h); sp.addColorStop(0, 'rgba(255,190,110,0.55)'); sp.addColorStop(1, 'rgba(255,190,110,0)')
-    g.fillStyle = '#1a1612'; g.fillRect(f.x, 26, f.w, f.y + f.h - 26)
-    g.fillStyle = sp; g.beginPath(); g.moveTo(-14, 26); g.lineTo(22, 26); g.lineTo(34, f.y + f.h); g.lineTo(-26, f.y + f.h); g.closePath(); g.fill()
+    const rnd = seeded(441)
+    // (the sky: deep blue, lighter down to the roofs; the stars; the moon in its haze, its seas)
+    const sky = g.createLinearGradient(0, f.y, 0, -28); sky.addColorStop(0, '#070d24'); sky.addColorStop(1, '#2a3558')
+    g.fillStyle = sky; g.fillRect(f.x, f.y, f.w, 16)
+    for (let k = 0; k < 24; k++) { g.fillStyle = `rgba(255,250,232,${0.3 + rnd() * 0.6})`; const s = rnd() < 0.85 ? 0.5 : 0.9; g.fillRect(f.x + rnd() * f.w, f.y + rnd() * 11, s, s) }
+    const mh = g.createRadialGradient(44, -37, 2, 44, -37, 14); mh.addColorStop(0, 'rgba(255,244,210,0.55)'); mh.addColorStop(1, 'rgba(255,244,210,0)')
+    g.fillStyle = mh; g.fillRect(f.x, f.y, f.w, 16)
+    toon(g, () => g.arc(44, -37, 4, 0, Math.PI * 2), '#fbf3d8', '#d6caa6', -0.8, -0.8, 0)
+    g.fillStyle = 'rgba(176,164,128,0.4)'
+    for (const [mx, my, mr] of [[45.2, -38, 0.9], [42.8, -35.8, 0.65], [45, -35.4, 0.45]] as const) { g.beginPath(); g.arc(mx, my, mr, 0, Math.PI * 2); g.fill() }
+    // (the roof's edge: its tiles in rows, their round ends along the eave catching the moon; dark under the eave)
+    g.fillStyle = '#1c1e26'; g.beginPath(); g.moveTo(f.x, -24); g.lineTo(f.x, -31); g.lineTo(f.x + f.w, -32.5); g.lineTo(f.x + f.w, -24); g.closePath(); g.fill()
+    g.strokeStyle = 'rgba(150,160,190,0.25)'; g.lineWidth = 0.4; g.beginPath()
+    for (let x = f.x + 2; x < f.x + f.w; x += 3.2) { g.moveTo(x, -31 - ((x - f.x) / f.w) * 1.5); g.lineTo(x, -26) }
+    g.stroke()
+    for (let x = f.x + 1.6; x < f.x + f.w; x += 3.2) {
+      g.fillStyle = '#2a2d38'; g.beginPath(); g.arc(x, -25.6, 1.5, 0, Math.PI * 2); g.fill()
+      g.fillStyle = 'rgba(190,200,230,0.35)'; g.beginPath(); g.arc(x - 0.4, -26, 0.6, 0, Math.PI * 2); g.fill()
+    }
+    g.fillStyle = '#0a0806'; g.fillRect(f.x, -24.4, f.w, 2.4)
+    // (the front: dark boards up and down, their grain)
+    g.fillStyle = '#2c1c12'; g.fillRect(f.x, -22, f.w, 40)
+    for (let x = f.x; x < f.x + f.w; x += 5) {
+      g.fillStyle = rnd() < 0.5 ? 'rgba(255,214,170,0.04)' : 'rgba(0,0,0,0.12)'; g.fillRect(x, -22, 5, 40)
+      g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(x, -22, 0.5, 40)
+    }
+    // (the lattice window along from the door, lit low)
+    const wg = g.createLinearGradient(0, -12, 0, 6); wg.addColorStop(0, '#c88444'); wg.addColorStop(1, '#a8642c')
+    g.fillStyle = wg; g.fillRect(-56, -12, 12, 18)
+    g.fillStyle = '#1a0e08'; for (let x = -55.4; x < -44; x += 1.6) g.fillRect(x, -12, 0.6, 18)
+    g.strokeStyle = '#120a06'; g.lineWidth = 1; g.strokeRect(-56, -12, 12, 18)
+    // (the doorway: its frame, the two leaves lit from inside, a guest's shadow on their paper, the lattice, the wood along their foot)
+    g.fillStyle = '#120a06'; g.fillRect(-17, -18, 40, 36)
+    const dg = g.createLinearGradient(0, -16, 0, 10); dg.addColorStop(0, '#ffdc9c'); dg.addColorStop(1, '#ffb466')
+    g.fillStyle = dg; g.fillRect(-15, -16, 36, 26)
+    g.fillStyle = 'rgba(90,48,20,0.38)'
+    g.beginPath(); g.arc(9, 1.6, 2.6, 0, Math.PI * 2); g.fill()
+    g.beginPath(); g.ellipse(9, 8.6, 5.6, 4.4, 0, Math.PI, Math.PI * 2); g.fill()
+    g.strokeStyle = '#3a2416'; g.lineWidth = 0.6; g.beginPath()
+    for (let x = -12.5; x < 21; x += 2.6) { g.moveTo(x, -16); g.lineTo(x, 10) }
+    g.stroke()
+    g.lineWidth = 1; g.beginPath(); g.moveTo(-15, -4); g.lineTo(21, -4); g.stroke()
+    g.fillStyle = '#4a2c1a'; g.fillRect(-15, 10, 36, 8)
+    g.fillStyle = 'rgba(255,210,150,0.18)'; g.fillRect(-15, 10, 36, 0.7)
+    g.fillStyle = '#1e120a'; g.fillRect(2.4, -16, 1.4, 34); g.fillRect(-15, -16, 1.2, 34); g.fillRect(19.8, -16, 1.2, 34)
+    // (the noren: three panels of indigo hung from their pole, each in its folds, the shop's crest (火 in a ring) on the middle one)
+    const nx = -16, nw = 38, pw = nw / 3
+    for (let k = 0; k < 3; k++) {
+      const x = nx + k * pw + (k ? 0.5 : 0), w = pw - (k < 2 ? 0.5 : 0) - (k ? 0.5 : 0), foot = -2 + (k === 1 ? 0.8 : 0)
+      const fold = g.createLinearGradient(x, 0, x + w, 0)
+      fold.addColorStop(0, '#34497c'); fold.addColorStop(0.3, '#2a3c68'); fold.addColorStop(0.5, '#1e2c52'); fold.addColorStop(0.72, '#2c3f6c'); fold.addColorStop(1, '#1c2a4c')
+      g.fillStyle = fold; g.beginPath(); g.moveTo(x, -17); g.lineTo(x + w, -17); g.lineTo(x + w, foot); g.quadraticCurveTo(x + w / 2, foot + 1, x, foot - 0.3); g.closePath(); g.fill()
+      g.strokeStyle = 'rgba(8,12,28,0.6)'; g.lineWidth = 0.4; g.stroke()
+    }
+    g.fillStyle = '#5a3a1e'; g.fillRect(nx - 3, -18.2, nw + 6, 1.6); g.fillStyle = 'rgba(255,220,170,0.35)'; g.fillRect(nx - 3, -18.2, nw + 6, 0.5)
+    g.strokeStyle = '#f2ead8'; g.lineWidth = 0.8; g.beginPath(); g.arc(3, -9.5, 3.4, 0, Math.PI * 2); g.stroke()
+    g.fillStyle = '#f2ead8'; g.font = `700 4.6px ${BRUSH}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('火', 3, -9.3)
+    // (a stand-up board by the door, the day's fish chalked on it)
+    g.fillStyle = '#5a3a22'; g.fillRect(33, 13, 1, 5); g.fillRect(40, 13, 1, 5)
+    g.fillStyle = '#6a4428'; g.fillRect(31.5, -3, 11, 17)
+    g.fillStyle = '#1e2a24'; g.fillRect(32.5, -2, 9, 15)
+    g.fillStyle = 'rgba(240,238,226,0.9)'; g.font = `700 2.6px ${BRUSH}`; g.textAlign = 'center'; g.textBaseline = 'middle'
+    g.fillText('本日', 37, 0.4)
+    g.font = `700 3.4px ${BRUSH}`
+    ;[...'秋刀魚'].forEach((ch, i) => g.fillText(ch, 37, 4.4 + i * 3.6))
+    // (the red lantern by the door, hung from the eave, lit)
+    g.strokeStyle = '#0a0604'; g.lineWidth = 0.6; g.beginPath(); g.moveTo(-34, -22); g.lineTo(-34, -14); g.stroke()
+    redLantern(g, -34, -5, 6.6, zh ? '燒' : '焼')
+    // (the street: paving wet from the evening, the light spilt on it from the door, the door's leaves and the lantern long and soft in it)
+    const st = g.createLinearGradient(0, 18, 0, f.y + f.h); st.addColorStop(0, '#2c2824'); st.addColorStop(1, '#151210')
+    g.fillStyle = st; g.fillRect(f.x, 18, f.w, f.y + f.h - 18)
+    g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = 0.4; g.beginPath()
+    for (const [y, o] of [[20.4, 0], [23.4, 4]] as const) { g.moveTo(f.x, y); g.lineTo(f.x + f.w, y); for (let x = f.x + o; x < f.x + f.w; x += 9) { g.moveTo(x, y); g.lineTo(x - 1, y + 3) } }
+    g.stroke()
+    const sp = g.createLinearGradient(0, 18, 0, f.y + f.h); sp.addColorStop(0, 'rgba(255,196,120,0.5)'); sp.addColorStop(1, 'rgba(255,196,120,0)')
+    g.fillStyle = sp; g.beginPath(); g.moveTo(-15, 18); g.lineTo(21, 18); g.lineTo(30, f.y + f.h); g.lineTo(-24, f.y + f.h); g.closePath(); g.fill()
+    for (const [x, w, col, a] of [[-6, 4, '255,214,150', 0.45], [12, 4, '255,214,150', 0.45], [-34, 3, '255,110,70', 0.3]] as const) {
+      g.save(); g.translate(x, 18); g.scale(w, f.y + f.h - 18)
+      const rg = g.createRadialGradient(0, 0, 0, 0, 0, 1); rg.addColorStop(0, `rgba(${col},${a})`); rg.addColorStop(1, `rgba(${col},0)`)
+      g.fillStyle = rg; g.fillRect(-1, 0, 2, 1)
+      g.restore()
+    }
     g.restore()
+    filmLook(g, f, "'26 09 28", 45)
     hand(zh ? '秋夜' : '秋の夜', 0, 38, 13, 60)
   })
   // 6 (a child's crayon drawing: the sun, the boss in his headband holding up a big fish, the grass; written in crayon, wobbly)
   note(5, () => {
-    g.fillStyle = 'rgba(0,0,0,0.1)'; g.fillRect(-62.5, -46.5, 128, 96)
-    g.fillStyle = '#fffdf4'; g.fillRect(-64, -48, 128, 96)
+    paper(-64, -48, 128, 96, '#fffdf4', 35)
     let r = 23
     const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647)
     // (a crayon's stroke: the same line laid down three times a little apart, half there each time)
@@ -1210,8 +1416,7 @@ export function paintWallSigns(g: CanvasRenderingContext2D, zh: boolean) {
   })
   // 7 (a pale blue card in English)
   note(6, () => {
-    g.fillStyle = 'rgba(0,0,0,0.1)'; g.fillRect(-54.5, -34.5, 112, 72)
-    g.fillStyle = '#dde9f6'; g.fillRect(-56, -36, 112, 72)
+    paper(-56, -36, 112, 72, '#dde9f6', 36)
     g.strokeStyle = '#8aa6cc'; g.lineWidth = 1; g.strokeRect(-52, -32, 104, 64)
     hand('Best grilled fish', 0, -15, 15, 98, '#1e3a6a')
     hand('in town!', 0, 3, 15, 98, '#1e3a6a')
@@ -1223,40 +1428,87 @@ export function paintWallSigns(g: CanvasRenderingContext2D, zh: boolean) {
     g.beginPath(); g.moveTo(-24, 22); g.lineTo(-19, 18); g.lineTo(-19, 26); g.closePath(); g.stroke()
     g.beginPath(); g.arc(-48, 22, 2.6, 0, Math.PI * 2); g.stroke()
   })
-  // 8 (a kraft card for a birthday: the cake in two tiers, cream dripping, strawberries, three candles lit; who and when)
+  // 8 (a kraft card for a birthday: the cake in two tiers, cream dripping, strawberries, three candles lit; who and when. Item 1252: the
+  // kraft's flecks; the cake round, in its light and shade: each tier's top an ellipse, its side shaded round, its cream run down the side in
+  // drips, a ribbon round the lower one tied in a bow, cream piped round its rim, the strawberries glossy with their seeds, the candles
+  // striped, their flames lit and glowing; confetti either side)
   note(7, () => {
-    g.fillStyle = '#d6b88a'; g.fillRect(-46, -46, 92, 92)
-    g.strokeStyle = 'rgba(120,80,40,0.22)'; g.lineWidth = 1
-    for (let k = 0; k < 7; k++) { g.beginPath(); g.moveTo(-46, -38 + k * 13); g.lineTo(46, -36 + k * 13); g.stroke() }
-    hand(zh ? '生日快樂' : 'お誕生日おめでとう', 0, -33, 17, 84, '#5a2a18')
-    // (the plate, the tiers)
-    g.fillStyle = '#efe6d6'; g.beginPath(); g.ellipse(0, 22, 30, 3.5, 0, 0, Math.PI * 2); g.fill()
-    g.fillStyle = '#f8eedd'; g.fillRect(-24, 4, 48, 18)
-    g.fillStyle = '#f2a2b2'; g.fillRect(-24, 13, 48, 3)
-    g.fillStyle = '#f8eedd'; g.fillRect(-15, -8, 30, 13)
-    // (the cream run down over their edges)
-    g.fillStyle = '#ffffff'
-    for (const [x0, w, y] of [[-24, 48, 4], [-15, 30, -8]] as const) {
-      g.beginPath(); g.moveTo(x0, y)
-      for (let k = 0; k <= 6; k++) { const x = x0 + (w * k) / 6; g.quadraticCurveTo(x - w / 12, y + (k % 2 ? 5 : 2.5), x, y) }
-      g.closePath(); g.fill()
+    paper(-46, -46, 92, 92, '#d6b88a', 37, { flecks: 170 })
+    const rnd = seeded(771)
+    const conf = ['#e0506e', '#f2b51a', '#4a9ad8', '#5ab06a', '#b070d0']
+    for (let k = 0; k < 60; k++) {
+      const a = rnd() * Math.PI * 2, d = 32 + rnd() * 10, x = Math.cos(a) * d * 1.08, y = Math.sin(a) * d * 0.62 - 2, turn = rnd() * Math.PI
+      if (Math.abs(x) < 33 || Math.abs(x) > 43 || y < -25 || y > 26) continue
+      g.save(); g.translate(x, y); g.rotate(turn); g.fillStyle = conf[k % conf.length]
+      if (k % 3) g.fillRect(-1.4, -0.6, 2.8, 1.2); else { g.beginPath(); g.arc(0, 0, 0.9, 0, Math.PI * 2); g.fill() }
+      g.restore()
     }
-    // (strawberries on top, three candles lit)
-    for (const x of [-10, 0, 10]) { g.fillStyle = '#d8283a'; g.beginPath(); g.arc(x, -9, 2.6, 0, Math.PI * 2); g.fill(); g.fillStyle = '#3a8a2a'; g.fillRect(x - 1.5, -12.5, 3, 1.5) }
-    for (const x of [-7, 0, 7]) {
-      g.fillStyle = '#8ab0e8'; g.fillRect(x - 1, -20, 2, 9)
-      g.fillStyle = '#ffb030'; g.beginPath(); g.ellipse(x, -23, 1.8, 3, 0, 0, Math.PI * 2); g.fill()
+    hand(zh ? '生日快樂' : 'お誕生日おめでとう', 0, -33, 17, 84, '#5a2a18')
+    // (a tier: its side from its top's ellipse (at cy, rx by ry) down h, shaded round; its cream over its top, run down the front in drips)
+    const tier = (cy: number, rx: number, ry: number, h: number, drips: number) => {
+      const side = () => { g.moveTo(-rx, cy); g.lineTo(-rx, cy + h); g.ellipse(0, cy + h, rx, ry, 0, Math.PI, 0, true); g.lineTo(rx, cy); g.ellipse(0, cy, rx, ry, 0, 0, Math.PI, false); g.closePath() }
+      toon(g, side, '#fbf1e2', '#dcc8ac', -rx * 0.22, 0, 0.6, () => {
+        const sh = g.createLinearGradient(-rx, 0, rx, 0); sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(0.22, 'rgba(255,255,255,0.55)'); sh.addColorStop(0.4, 'rgba(255,255,255,0)')
+        g.fillStyle = sh; g.fillRect(-rx, cy, rx * 2, h + ry)
+      })
+      const pts: SP[] = []
+      for (let i = 0; i <= drips * 2; i++) {
+        const a = (i / (drips * 2)) * Math.PI
+        pts.push([rx * 1.02 * Math.cos(a), cy + ry * 1.02 * Math.sin(a) + (i % 2 ? 1.6 + rnd() * h * 0.28 : 0.6)])
+      }
+      toon(g, () => { spline(g, pts, false); g.ellipse(0, cy, rx * 1.02, ry * 1.02, 0, Math.PI, Math.PI * 2, false); g.closePath() }, '#fffbf4', '#e8dcca', -0.8, -1, 0.55)
+    }
+    // (the plate under it, its gold line, its shadow on the card)
+    g.fillStyle = 'rgba(80,46,18,0.3)'; g.beginPath(); g.ellipse(1.4, 21, 32, 4.2, 0, 0, Math.PI * 2); g.fill()
+    toon(g, () => g.ellipse(0, 19.6, 32, 4.6, 0, 0, Math.PI * 2), '#fbf8f0', '#d4ccbc', -1.4, -1, 0.6)
+    g.strokeStyle = 'rgba(200,170,90,0.8)'; g.lineWidth = 0.5; g.beginPath(); g.ellipse(0, 19.6, 29.5, 3.9, 0, 0, Math.PI * 2); g.stroke()
+    // (the lower tier, its ribbon and bow; the upper tier; cream piped round the lower one's rim)
+    tier(3.6, 24, 4.4, 15, 7)
+    toon(g, () => { g.moveTo(-24, 13.6); g.ellipse(0, 13.6, 24, 4.4, 0, Math.PI, 0, true); g.lineTo(24, 16.6); g.ellipse(0, 16.6, 24, 4.4, 0, 0, Math.PI, false); g.closePath() },
+      '#f08aa4', '#c05a74', -5, 0, 0.45)
+    for (const s of [-1, 1]) toon(g, () => g.ellipse(s * 2.6, 19.4, 2.6, 1.6, s * 0.35, 0, Math.PI * 2), '#f08aa4', '#c05a74', -0.4, -0.5, 0.45)
+    toon(g, () => g.ellipse(0, 19.7, 1.1, 1.3, 0, 0, Math.PI * 2), '#f6a0b8', '#c05a74', -0.3, -0.3, 0.45)
+    tier(-9.4, 15, 2.8, 13, 5)
+    for (let i = 0; i < 7; i++) {
+      const a = Math.PI * (0.08 + (0.84 * i) / 6), x = 24 * 0.9 * Math.cos(a), y = 3.6 + 4.4 * 0.9 * Math.sin(a) - 0.7
+      toon(g, () => g.arc(x, y, 1.7, 0, Math.PI * 2), '#fffdf8', '#e6d8c4', -0.5, -0.6, 0.4)
+      g.strokeStyle = 'rgba(190,170,140,0.7)'; g.lineWidth = 0.3; g.beginPath(); g.arc(x, y, 0.95, 0.4, 4.6); g.stroke()
+    }
+    // (three candles at the back of the top, striped, their wicks, their flames and their glow)
+    const candles = [[-5.5, '#6a9ae0'], [0.5, '#e87a9a'], [6.5, '#e8b830']] as const, base = -10.8, top = base - 7.5
+    for (const [x] of candles) {
+      const gl = g.createRadialGradient(x, top - 3, 0.5, x, top - 3, 7); gl.addColorStop(0, 'rgba(255,214,120,0.6)'); gl.addColorStop(1, 'rgba(255,214,120,0)')
+      g.fillStyle = gl; g.beginPath(); g.arc(x, top - 3, 7, 0, Math.PI * 2); g.fill()
+    }
+    for (const [x, col] of candles) {
+      toon(g, () => g.rect(x - 0.9, top, 1.8, 7.5), '#f6f8fc', '#c8d0e0', -0.5, 0, 0.4, () => {
+        g.strokeStyle = col; g.lineWidth = 0.7; g.beginPath()
+        for (let k = -1; k < 5; k++) { g.moveTo(x - 1, top + k * 1.8); g.lineTo(x + 1, top + k * 1.8 - 1.2) }
+        g.stroke()
+      })
+      g.strokeStyle = '#2a1a10'; g.lineWidth = 0.35; g.beginPath(); g.moveTo(x, top); g.lineTo(x, top - 1); g.stroke()
+      g.fillStyle = '#ffa828'; g.beginPath(); spline(g, [[x, top - 5.2], [x + 1.2, top - 2.2], [x, top - 0.6], [x - 1.2, top - 2.2]]); g.fill()
+      g.fillStyle = '#fff4b0'; g.beginPath(); spline(g, [[x, top - 3.6], [x + 0.6, top - 1.8], [x, top - 1], [x - 0.6, top - 1.8]]); g.fill()
+    }
+    // (strawberries at the front of the top: glossy, their seeds)
+    for (const [x, y] of [[-9, -8], [0.2, -7.4], [9.4, -8]] as const) {
+      const p = () => spline(g, [[x, y - 5.1], [x + 2.3, y - 3.2], [x + 2.75, y - 0.95], [x + 1.9, y + 0.66], [x, y + 1.05], [x - 1.9, y + 0.66], [x - 2.75, y - 0.95], [x - 2.3, y - 3.2]])
+      toon(g, p, '#e8343e', '#a01822', -0.7, -0.8, 0.5, () => {
+        g.fillStyle = '#f8d860'
+        for (const [dx, dy] of [[-1.1, -2.5], [0.6, -3.2], [1.3, -1.3], [-0.4, -0.8], [-1.7, -0.6], [0.4, 0.2], [1.5, 0.2], [-0.6, -1.9]] as const) { g.beginPath(); g.ellipse(x + dx, y + dy, 0.21, 0.3, 0, 0, Math.PI * 2); g.fill() }
+        g.fillStyle = 'rgba(255,255,255,0.75)'; g.beginPath(); g.ellipse(x - 1, y - 2.7, 0.48, 0.95, -0.4, 0, Math.PI * 2); g.fill()
+      })
     }
     hand(zh ? '小翔 6歲' : 'しょう 6さい', 0, 31, 11, 60, '#5a2a18')
     hand('2026.10', 0, 41, 8.5, 40, '#7a4a28')
   })
   // 9 (a till slip, its foot torn zigzag: the saba circled, a must)
   note(8, () => {
-    g.fillStyle = 'rgba(0,0,0,0.1)'; g.fillRect(-32.5, -39.5, 68, 76)
-    g.fillStyle = '#fbf9f2'
-    g.beginPath(); g.moveTo(-34, -41); g.lineTo(34, -41); g.lineTo(34, 35)
-    for (let i = 0; i <= 8; i++) g.lineTo(34 - i * 8.5, 35 + (i % 2 ? 5 : 0))
-    g.closePath(); g.fill()
+    paper(-34, -41, 68, 81, '#fbf9f2', 38, { edge: () => {
+      g.moveTo(-34, -41); g.lineTo(34, -41); g.lineTo(34, 35)
+      for (let i = 0; i <= 8; i++) g.lineTo(34 - i * 8.5, 35 + (i % 2 ? 5 : 0))
+      g.closePath()
+    } })
     hand(zh ? '收據' : 'レシート', 0, -32, 9, 40, '#555555')
     g.strokeStyle = 'rgba(60,60,60,0.35)'; g.setLineDash([3, 3]); g.lineWidth = 1
     g.beginPath(); g.moveTo(-28, -24); g.lineTo(28, -24); g.stroke(); g.setLineDash([])
@@ -1267,8 +1519,7 @@ export function paintWallSigns(g: CanvasRenderingContext2D, zh: boolean) {
   })
   // 10 (a stamp card: ten places, seven stamped with a red fish; ten get a grilled rice ball)
   note(9, () => {
-    g.fillStyle = 'rgba(0,0,0,0.1)'; g.fillRect(-48.5, -28.5, 100, 60)
-    g.fillStyle = '#fffaf0'; g.fillRect(-50, -30, 100, 60)
+    paper(-50, -30, 100, 60, '#fffaf0', 39)
     g.strokeStyle = '#c0382a'; g.lineWidth = 1.4; g.strokeRect(-47, -27, 94, 54)
     hand(zh ? '集點卡' : 'スタンプカード', 0, -19, 11, 70, '#c0382a')
     for (let k = 0; k < 10; k++) {
@@ -1284,8 +1535,7 @@ export function paintWallSigns(g: CanvasRenderingContext2D, zh: boolean) {
   })
   // 11 (the board's heading: a strip of cream paper taped up across its top, written large; two hearts)
   note(10, () => {
-    g.fillStyle = 'rgba(0,0,0,0.1)'; g.fillRect(-111.5, -18.5, 226, 40)
-    g.fillStyle = '#fbf3df'; g.fillRect(-113, -20, 226, 40)
+    paper(-113, -20, 226, 40, '#fbf3df', 40)
     // (washi tape over its two ends)
     g.save(); g.translate(-104, -14); g.rotate(-0.5); g.fillStyle = 'rgba(244,191,205,0.92)'; g.fillRect(-12, -5, 24, 10)
     g.fillStyle = '#fff2f6'; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(-9 + i * 6, 0, 1.4, 0, Math.PI * 2); g.fill() }
@@ -1295,55 +1545,181 @@ export function paintWallSigns(g: CanvasRenderingContext2D, zh: boolean) {
     heart(-88, 2, 7, '#e0506e'); heart(88, 2, 7, '#e0506e')
   })
   // 12 (item 1206: a polaroid of the stray cat sat on the doorstep by night, the noren's foot and the door's warm light behind it; a regular,
-  // the guest who took it says)
+  // the guest who took it says. Item 1252: the cat drawn as the posters' people are, in its light and shade: a calico (white, its patches
+  // orange and black), sat with its front legs straight and its tail round its feet, the door's light round its ears and back from behind,
+  // its eyes shining back in the flash, its whiskers; the door's lattice, the noren's folds, the doorstep's stone; the little plate it was
+  // fed on beside it, the fish's bones left on it)
   note(11, () => {
-    const f = polaroid(84, 100, 20)
+    const f = polaroid(84, 100, 20, 41)
     g.save(); g.beginPath(); g.rect(f.x, f.y, f.w, f.h); g.clip()
-    g.fillStyle = '#1c1612'; g.fillRect(f.x, f.y, f.w, f.h)
-    // (the door behind it lit warm, its lattice; the noren's indigo foot over it; the stone step)
-    const dg = g.createLinearGradient(0, f.y, 0, f.y + f.h * 0.7); dg.addColorStop(0, '#ffcf88'); dg.addColorStop(1, '#f0a45a')
-    g.fillStyle = dg; g.fillRect(f.x + 8, f.y, f.w - 16, f.h * 0.66)
-    g.strokeStyle = '#3a2416'; g.lineWidth = 1.2
-    for (let x = f.x + 14; x < f.x + f.w - 8; x += 7) { g.beginPath(); g.moveTo(x, f.y); g.lineTo(x, f.y + f.h * 0.66); g.stroke() }
-    g.fillStyle = '#26345a'; g.fillRect(f.x + 4, f.y, f.w - 8, 14)
-    g.fillStyle = '#8a8074'; g.fillRect(f.x, f.y + f.h * 0.66, f.w, f.h * 0.34)
-    g.fillStyle = 'rgba(255,200,130,0.35)'; g.fillRect(f.x + 8, f.y + f.h * 0.66, f.w - 16, 8)
-    // (the cat: a calico sat side on, its tail round its feet, looking at the lens)
-    const cx = 4, cy = 10
-    g.fillStyle = '#f6f1e6'; g.beginPath(); g.ellipse(cx, cy + 6, 15, 13, 0, 0, Math.PI * 2); g.fill()
-    g.fillStyle = '#d98a3a'; g.beginPath(); g.ellipse(cx + 7, cy + 3, 8, 7, 0.4, 0, Math.PI * 2); g.fill()
-    g.fillStyle = '#2a2420'; g.beginPath(); g.ellipse(cx - 8, cy + 9, 6, 5, -0.3, 0, Math.PI * 2); g.fill()
-    g.fillStyle = '#f6f1e6'; g.beginPath(); g.arc(cx, cy - 11, 10, 0, Math.PI * 2); g.fill()
-    g.fillStyle = '#d98a3a'; g.beginPath(); g.moveTo(cx - 9, cy - 15); g.lineTo(cx - 7, cy - 25); g.lineTo(cx - 1, cy - 19); g.closePath(); g.fill()
-    g.fillStyle = '#2a2420'; g.beginPath(); g.moveTo(cx + 9, cy - 15); g.lineTo(cx + 7, cy - 25); g.lineTo(cx + 1, cy - 19); g.closePath(); g.fill()
-    g.fillStyle = '#d98a3a'; g.beginPath(); g.ellipse(cx - 4, cy - 14, 5, 4, 0, 0, Math.PI * 2); g.fill()
-    g.fillStyle = '#4a8a3a'; for (const dx of [-3.8, 3.8]) { g.beginPath(); g.ellipse(cx + dx, cy - 11, 1.8, 2.4, 0, 0, Math.PI * 2); g.fill() }
-    g.fillStyle = '#111'; for (const dx of [-3.8, 3.8]) g.fillRect(cx + dx - 0.4, cy - 13, 0.8, 4)
-    g.fillStyle = '#e88a9a'; g.beginPath(); g.moveTo(cx - 1.2, cy - 7.5); g.lineTo(cx + 1.2, cy - 7.5); g.lineTo(cx, cy - 6); g.closePath(); g.fill()
-    g.strokeStyle = '#f6f1e6'; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(cx + 13, cy + 14); g.quadraticCurveTo(cx + 22, cy + 18, cx + 12, cy + 19); g.stroke()
-    // (the flash's glint in its eyes)
-    g.fillStyle = 'rgba(255,255,255,0.9)'; for (const dx of [-3.2, 4.4]) { g.beginPath(); g.arc(cx + dx, cy - 12, 0.7, 0, Math.PI * 2); g.fill() }
+    const rnd = seeded(1121)
+    // (behind: the dark of the front; the door lit warm, its lattice and its rail; the noren's indigo foot over it, the crest's foot)
+    g.fillStyle = '#1c1410'; g.fillRect(f.x, f.y, f.w, f.h)
+    const sy = f.y + f.h * 0.66
+    const dg = g.createLinearGradient(0, f.y, 0, sy); dg.addColorStop(0, '#ffd290'); dg.addColorStop(1, '#f0a258')
+    g.fillStyle = dg; g.fillRect(f.x + 8, f.y, f.w - 16, sy - f.y)
+    g.strokeStyle = '#3a2416'; g.lineWidth = 0.8; g.beginPath()
+    for (let x = f.x + 11; x < f.x + f.w - 8; x += 3.4) { g.moveTo(x, f.y); g.lineTo(x, sy) }
+    g.stroke()
+    g.lineWidth = 1.2; g.beginPath(); g.moveTo(f.x + 8, f.y + f.h * 0.4); g.lineTo(f.x + f.w - 8, f.y + f.h * 0.4); g.stroke()
+    g.fillStyle = '#1e120a'; g.fillRect(f.x + 6.5, f.y, 1.6, sy - f.y); g.fillRect(f.x + f.w - 8.1, f.y, 1.6, sy - f.y); g.fillRect(-0.7, f.y, 1.4, sy - f.y)
+    const pw = (f.w - 8) / 3
+    for (let k = 0; k < 3; k++) {
+      const x = f.x + 4 + k * pw + (k ? 0.4 : 0), w = pw - 0.8, foot = f.y + 15 + (k === 1 ? 1 : 0)
+      const fold = g.createLinearGradient(x, 0, x + w, 0)
+      fold.addColorStop(0, '#34497c'); fold.addColorStop(0.35, '#26385f'); fold.addColorStop(0.55, '#1c2a4e'); fold.addColorStop(1, '#2c3f6c')
+      g.fillStyle = fold; g.beginPath(); g.moveTo(x, f.y); g.lineTo(x + w, f.y); g.lineTo(x + w, foot); g.quadraticCurveTo(x + w / 2, foot + 1.2, x, foot - 0.4); g.closePath(); g.fill()
+    }
+    g.strokeStyle = '#f2ead8'; g.lineWidth = 0.8; g.beginPath(); g.arc(0, f.y + 8, 3.6, 0, Math.PI * 2); g.stroke()
+    g.fillStyle = '#f2ead8'; g.font = `700 4.6px ${BRUSH}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('火', 0, f.y + 8.2)
+    // (the doorstep: granite, its grains, the door's light along its top)
+    const sg = g.createLinearGradient(0, sy, 0, f.y + f.h); sg.addColorStop(0, '#9a9084'); sg.addColorStop(1, '#5e564c')
+    g.fillStyle = sg; g.fillRect(f.x, sy, f.w, f.y + f.h - sy)
+    for (let k = 0; k < 90; k++) { g.fillStyle = rnd() < 0.5 ? 'rgba(30,26,22,0.35)' : 'rgba(240,236,226,0.35)'; g.fillRect(f.x + rnd() * f.w, sy + rnd() * (f.y + f.h - sy), 0.5, 0.5) }
+    const spill = g.createLinearGradient(0, sy, 0, sy + 8); spill.addColorStop(0, 'rgba(255,200,130,0.5)'); spill.addColorStop(1, 'rgba(255,200,130,0)')
+    g.fillStyle = spill; g.fillRect(f.x + 8, sy, f.w - 16, 8)
+    g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(f.x, sy, f.w, 0.6)
+    // (the little plate it was fed on, the fish's bones left on it)
+    g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(-23.4, 20.4, 9, 2.8, 0, 0, Math.PI * 2); g.fill()
+    toon(g, () => g.ellipse(-24, 19.4, 9, 2.8, 0, 0, Math.PI * 2), '#f6f2ea', '#cfc8ba', -0.5, -0.6, 0.45)
+    g.strokeStyle = 'rgba(44,68,128,0.6)'; g.lineWidth = 0.4; g.beginPath(); g.ellipse(-24, 19.4, 7.6, 2.2, 0, 0, Math.PI * 2); g.stroke()
+    g.strokeStyle = '#a8987e'; g.lineWidth = 0.55; g.beginPath(); g.moveTo(-29, 19.2); g.lineTo(-19.5, 19.2); g.stroke()
+    g.lineWidth = 0.35; g.beginPath()
+    for (let k = 0; k < 6; k++) { const x = -27.5 + k * 1.4; g.moveTo(x, 17.8); g.lineTo(x + 0.5, 19.2); g.lineTo(x, 20.6) }
+    g.stroke()
+    g.fillStyle = '#a8987e'; g.beginPath(); g.moveTo(-19.6, 19.2); g.lineTo(-18, 18); g.lineTo(-18, 20.4); g.closePath(); g.fill()
+    g.beginPath(); g.ellipse(-29.8, 19.2, 1.4, 1.05, 0, 0, Math.PI * 2); g.fill()
+    g.fillStyle = '#2a2420'; g.beginPath(); g.arc(-30.2, 18.9, 0.3, 0, Math.PI * 2); g.fill()
+    // (the cat: a calico sat facing the lens; its shadow on the step)
+    const cx = 4, by = 19, hx = 3.4, hy = -9.4
+    const WHITE = '#f8f4ec', WHITE_D = '#cfc4b4', GINGER = '#e0954a', GINGER_D = '#a85e24', BLACK = '#2c2622', BLACK_D = '#141010'
+    // (the door's light from behind round a part's top edge: its outline stroked warm inside it, fading down)
+    const rim = (path: () => void, top: number, depth: number) => {
+      const rg = g.createLinearGradient(0, top, 0, top + depth); rg.addColorStop(0, 'rgba(255,200,120,0.95)'); rg.addColorStop(1, 'rgba(255,200,120,0)')
+      g.beginPath(); path(); g.lineWidth = 2.2; g.strokeStyle = rg; g.stroke()
+    }
+    g.fillStyle = 'rgba(0,0,0,0.45)'; g.beginPath(); g.ellipse(cx + 2, by + 1.2, 16, 2.8, 0, 0, Math.PI * 2); g.fill()
+    // (its body: white, an orange patch over its left flank, a black one over its right shoulder and hip, a few strokes of its fur)
+    const bodyP: SP[] = [[cx - 4.5, by - 24], [cx - 9.5, by - 18], [cx - 12.6, by - 9], [cx - 13, by - 3], [cx - 10, by + 0.6], [cx, by + 1.2], [cx + 10, by + 0.6],
+      [cx + 13, by - 3], [cx + 12.6, by - 9], [cx + 9.5, by - 18], [cx + 4.5, by - 24]]
+    const bodyPath = () => spline(g, bodyP)
+    toon(g, bodyPath, WHITE, WHITE_D, -1.4, -1.2, 0.6, () => {
+      toon(g, () => spline(g, [[cx - 14, by - 15], [cx - 7, by - 17], [cx - 5, by - 9], [cx - 9, by - 2], [cx - 14, by - 3]]), GINGER, GINGER_D, -1.2, -1, 0)
+      toon(g, () => spline(g, [[cx + 6, by - 22], [cx + 14, by - 16], [cx + 14, by - 4], [cx + 8, by - 6], [cx + 7, by - 13]]), BLACK, BLACK_D, -1.2, -1, 0)
+      g.strokeStyle = 'rgba(120,100,80,0.35)'; g.lineWidth = 0.35; g.beginPath()
+      for (let k = 0; k < 10; k++) { const x = cx - 8 + rnd() * 16, y = by - 18 + rnd() * 14; g.moveTo(x, y); g.lineTo(x + (x - cx) * 0.08, y + 1.6) }
+      g.stroke()
+      rim(bodyPath, by - 24, 10)
+    })
+    // (its front legs straight down, white, its paws with their toes)
+    for (const s of [-1, 1]) {
+      toon(g, () => spline(g, [[cx + s * 2, by - 13], [cx + s * 6.4, by - 12], [cx + s * 6.6, by - 3], [cx + s * 6.8, by + 0.2], [cx + s * 4.2, by + 1], [cx + s * 1.6, by + 0.2], [cx + s * 1.4, by - 4]]),
+        WHITE, WHITE_D, -0.9, -0.8, 0.55)
+      g.strokeStyle = 'rgba(46,32,24,0.6)'; g.lineWidth = 0.35; g.beginPath()
+      for (const t of [-0.8, 0.8]) { g.moveTo(cx + s * 4.2 + t, by + 0.9); g.lineTo(cx + s * 4.2 + t, by - 0.6) }
+      g.stroke()
+    }
+    // (its ears, the left orange and the right black, pink inside, lit along their tops from behind)
+    for (const s of [-1, 1]) {
+      const ear = () => spline(g, [[hx + s * 7.8, hy - 4.6, 1], [hx + s * 8.6, hy - 12.8], [hx + s * 7.6, hy - 14.4], [hx + s * 6.4, hy - 13.2], [hx + s * 1.8, hy - 8.2, 1]])
+      toon(g, ear, s < 0 ? GINGER : BLACK, s < 0 ? GINGER_D : BLACK_D, -0.8, -0.8, 0.55, () => {
+        g.fillStyle = '#e89aa0'; g.beginPath(); spline(g, [[hx + s * 6.6, hy - 6, 1], [hx + s * 7.3, hy - 11.6], [hx + s * 3.6, hy - 8.4, 1]]); g.fill()
+        rim(ear, hy - 14.4, 6)
+      })
+    }
+    // (its head: wide at the cheeks, a tuft at each; white, orange over its left ear and eye, black over its right)
+    const headP = ([[-9.8, 1.4], [-10.6, 3, 1], [-9.2, 4.4], [-8.4, 5.6, 1], [-7.4, 6], [-5, 7.4], [0, 8.2], [5, 7.4], [7.4, 6], [8.4, 5.6, 1], [9.2, 4.4], [10.6, 3, 1],
+      [9.8, 1.4], [9.2, -2.8], [7, -6.4], [3.5, -7.8], [0, -8], [-3.5, -7.8], [-7, -6.4], [-9.2, -2.8]] as number[][]).map(([x, y, c]) => (c ? [hx + x, hy + y, c] : [hx + x, hy + y]) as SP)
+    const headPath = () => spline(g, headP)
+    toon(g, headPath, WHITE, WHITE_D, -1.2, -1.2, 0.6, () => {
+      toon(g, () => spline(g, [[hx - 11, hy - 9], [hx - 1.5, hy - 9], [hx - 0.6, hy - 4.6], [hx - 2.6, hy - 1.2], [hx - 4.6, hy + 1.6], [hx - 11, hy + 1]]), GINGER, GINGER_D, -1, -1, 0)
+      toon(g, () => spline(g, [[hx + 1.2, hy - 9], [hx + 11, hy - 9], [hx + 11, hy - 1.5], [hx + 6.6, hy - 2.6], [hx + 3.6, hy - 4.2], [hx + 1.6, hy - 5.6]]), BLACK, BLACK_D, -1, -1, 0)
+      rim(headPath, hy - 8, 6)
+    })
+    // (its eyes: amber, their pupils wide in the dark and shining back green in the flash, the flash's glint)
+    for (const s of [-1, 1]) {
+      const ex = hx + s * 3.7, ey = hy - 0.4
+      const eye = () => { g.beginPath(); g.ellipse(ex, ey, 2.3, 2.1, 0, 0, Math.PI * 2) }
+      const ir = g.createRadialGradient(ex - 0.5, ey - 0.6, 0.2, ex, ey, 2.3); ir.addColorStop(0, '#f2dc6a'); ir.addColorStop(1, '#a8862a')
+      eye(); g.fillStyle = ir; g.fill()
+      const pg = g.createRadialGradient(ex, ey, 0, ex, ey, 1.55); pg.addColorStop(0, 'rgba(214,255,150,1)'); pg.addColorStop(0.55, 'rgba(110,200,90,0.95)'); pg.addColorStop(1, 'rgba(20,60,30,1)')
+      g.fillStyle = pg; g.beginPath(); g.ellipse(ex, ey, 1.25, 1.55, 0, 0, Math.PI * 2); g.fill()
+      eye(); g.strokeStyle = INK; g.lineWidth = 0.5; g.stroke()
+      g.fillStyle = '#ffffff'; g.beginPath(); g.arc(ex - 0.8, ey - 0.8, 0.45, 0, Math.PI * 2); g.fill()
+    }
+    // (its nose, its mouth, its whiskers)
+    g.fillStyle = '#e88a96'; g.beginPath(); g.moveTo(hx - 1.2, hy + 2.6); g.lineTo(hx + 1.2, hy + 2.6); g.lineTo(hx, hy + 3.8); g.closePath(); g.fill()
+    g.strokeStyle = INK; g.lineWidth = 0.4; g.beginPath()
+    g.moveTo(hx, hy + 3.8); g.lineTo(hx, hy + 4.6); g.moveTo(hx - 1.8, hy + 4.8); g.quadraticCurveTo(hx - 0.9, hy + 5.6, hx, hy + 4.6); g.quadraticCurveTo(hx + 0.9, hy + 5.6, hx + 1.8, hy + 4.8)
+    g.stroke()
+    g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = 0.3; g.beginPath()
+    for (const s of [-1, 1]) for (const k of [-1, 0, 1]) { g.moveTo(hx + s * 2.6, hy + 3.8 + k * 0.6); g.quadraticCurveTo(hx + s * 8, hy + 3 + k * 1.2, hx + s * 13, hy + 3.4 + k * 2) }
+    g.stroke()
+    // (its tail from behind its right hip round the front of its feet, black, its tip orange, curled up)
+    toon(g, () => spline(g, limbPath([[cx + 11, by - 4, 4.2], [cx + 13.5, by - 0.6, 4], [cx + 6, by + 1.4, 3.6], [cx - 6, by + 1.2, 3.2], [cx - 11.5, by - 1.4, 2.8], [cx - 12, by - 5, 2.4]])),
+      BLACK, BLACK_D, -0.6, -0.8, 0.55, () => { g.fillStyle = GINGER; g.fillRect(cx - 15, by - 8, 6.4, 12) })
     g.restore()
+    filmLook(g, f, '', 59)
     hand(zh ? '常客（貓）' : '常連さん（猫）', 0, 40, 13, 74)
   })
-  // 13 (item 1206: lost and found: a white sheet, its heading in red, what's been left: a black folding umbrella (drawn), a left glove)
+  // 13 (item 1206: lost and found: a white sheet, its heading in red, what's been left: a black folding umbrella (drawn), a left glove. Item
+  // 1252: each thing drawn by its line, in its light and shade: the umbrella furled, its folds, its strap and snap, the ferrule, its hooked
+  // handle of wood; the glove knitted red, its cuff ribbed cream; a dotted rule over the counter's note)
   note(12, () => {
-    g.fillStyle = 'rgba(0,0,0,0.1)'; g.fillRect(-46.5, -33.5, 96, 70)
-    g.fillStyle = '#fbfbf7'; g.fillRect(-48, -35, 96, 70)
-    g.fillStyle = '#c8322a'; g.fillRect(-48, -35, 96, 16)
+    paper(-48, -35, 96, 70, '#fbfbf7', 42, { under: () => {
+      const rb = g.createLinearGradient(0, -35, 0, -19); rb.addColorStop(0, '#d63c32'); rb.addColorStop(1, '#b42820')
+      g.fillStyle = rb; g.fillRect(-48, -35, 96, 16)
+      g.strokeStyle = 'rgba(150,140,130,0.45)'; g.lineWidth = 0.4; g.setLineDash([1.6, 1.4])
+      g.beginPath(); g.moveTo(-44, 19.5); g.lineTo(44, 19.5); g.stroke(); g.setLineDash([])
+    } })
     hand(zh ? '失物招領' : '落とし物', 0, -27, 12, 84, '#fff6ee')
-    // (the umbrella, folded, its handle a hook)
-    g.strokeStyle = '#222'; g.lineWidth = 1.4; g.lineCap = 'round'
-    g.fillStyle = '#2a2a2e'; g.beginPath(); g.moveTo(-38, -10); g.lineTo(-30, -12); g.lineTo(-30, 10); g.lineTo(-36, 12); g.closePath(); g.fill()
-    g.beginPath(); g.moveTo(-34, 12); g.lineTo(-34, 18); g.arc(-31, 18, 3, Math.PI, 0, true); g.stroke()
-    hand(zh ? '黑色折疊傘' : '黒い折りたたみ傘', 8, -6, 10, 60, '#2a2a2a')
-    hand(zh ? '左手手套一隻' : '左手の手袋 片方', 8, 8, 10, 60, '#2a2a2a')
-    hand(zh ? '請洽櫃檯' : 'レジまでどうぞ', 0, 25, 9, 80, '#8a2a20')
+    // (the umbrella, furled, lying across)
+    g.save(); g.translate(-27, -7)
+    g.lineCap = 'round'
+    g.strokeStyle = '#6a4024'; g.lineWidth = 2.2
+    g.beginPath(); g.moveTo(-11, 0); g.lineTo(-15.5, 0); g.arc(-15.5, 3, 3, -Math.PI / 2, Math.PI / 2, true); g.lineTo(-14, 6); g.stroke()
+    g.strokeStyle = 'rgba(214,166,116,0.6)'; g.lineWidth = 0.6
+    g.beginPath(); g.moveTo(-11, -0.6); g.lineTo(-15.5, -0.6); g.arc(-15.5, 3, 3.6, -Math.PI / 2, -Math.PI * 0.9, true); g.stroke()
+    g.fillStyle = '#9aa0a8'; g.fillRect(-11.4, -1.3, 1.4, 2.6)
+    toon(g, () => spline(g, [[-10, -1.6, 1], [-4, -3.4], [4, -3.6], [11, -2], [15, -0.4, 1], [11, 1.6], [4, 3], [-4, 3], [-10, 1.6, 1]]), '#40404a', '#1c1c22', -0.6, -0.8, 0.5, () => {
+      g.lineWidth = 0.5
+      g.strokeStyle = 'rgba(255,255,255,0.14)'; g.beginPath()
+      for (const [y0, y1] of [[-2.4, -0.8], [-0.6, 0.2], [1.4, 0.8]] as const) { g.moveTo(-10, y0); g.quadraticCurveTo(2, y0 - 0.4, 14, y1) }
+      g.stroke()
+      g.strokeStyle = 'rgba(0,0,0,0.45)'; g.beginPath()
+      for (const [y0, y1] of [[-1.4, -0.4], [0.6, 0.4]] as const) { g.moveTo(-10, y0); g.quadraticCurveTo(2, y0 + 0.3, 14, y1) }
+      g.stroke()
+    })
+    toon(g, () => g.roundRect(-1.4, -4, 2.8, 8, 0.8), '#2a2a32', '#16161a', -0.4, 0, 0.4)
+    g.fillStyle = '#c8ccd4'; g.beginPath(); g.arc(0, 0.4, 0.8, 0, Math.PI * 2); g.fill()
+    g.strokeStyle = '#8a9098'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(15, -0.4); g.lineTo(18.5, -0.4); g.stroke()
+    g.restore()
+    // (its two lines alike in size: as big as the longer one fits)
+    const items = zh ? ['黑色折疊傘', '左手手套一隻'] : ['黒い折りたたみ傘', '左手の手袋 片方']
+    g.font = `700 10px ${BRUSH}`
+    const itemSize = Math.min(10, (10 * 50) / Math.max(...items.map((t) => g.measureText(t).width)))
+    hand(items[0], 22, -7, itemSize, 60, '#2a2a2a')
+    // (the glove: a left one, knitted red, its thumb out to the right, its cuff ribbed cream)
+    g.save(); g.translate(-27, 10.5); g.rotate(-0.12)
+    toon(g, () => spline(g, [[-4.6, 4.2, 1], [-5, -1], [-4.8, -5.6], [-4, -6.8], [-3.1, -6], [-2.9, -2.6, 1], [-2.6, -7.8], [-1.7, -8.8], [-0.8, -7.9],
+      [-0.6, -2.8, 1], [-0.2, -8.4], [0.8, -9.2], [1.7, -8.2], [1.6, -2.6, 1], [2.1, -7.2], [3, -7.8], [3.8, -6.8], [3.9, -1.8], [4.6, -0.8, 1],
+      [6.8, -3.4], [8, -3.2], [7.6, -1.6], [5.4, 1.4], [4.6, 4.2, 1]]), '#d0343c', '#8c1c24', -0.6, -0.7, 0.5, () => {
+      g.strokeStyle = 'rgba(80,10,16,0.35)'; g.lineWidth = 0.3; g.beginPath()
+      for (let y = -8.4; y < 4; y += 1.2) for (let x = -4.6; x < 8; x += 1.2) { g.moveTo(x, y); g.lineTo(x + 0.4, y + 0.6); g.lineTo(x + 0.8, y) }
+      g.stroke()
+    })
+    toon(g, () => g.roundRect(-5, 3.6, 10, 4, 0.6), '#f2ece0', '#cfc6b4', -0.4, -0.4, 0.5, () => {
+      g.strokeStyle = 'rgba(150,130,110,0.6)'; g.lineWidth = 0.3; g.beginPath()
+      for (let x = -4.2; x < 5; x += 1) { g.moveTo(x, 3.6); g.lineTo(x, 7.6) }
+      g.stroke()
+    })
+    g.restore()
+    hand(items[1], 22, 10, itemSize, 60, '#2a2a2a')
+    hand(zh ? '請洽櫃檯' : 'レジまでどうぞ', 0, 27, 9, 80, '#8a2a20')
   })
   // 14 (item 1206: the boss's motto, written up by the staff on a lined memo, the shop's red seal under it)
   note(13, () => {
-    g.fillStyle = 'rgba(0,0,0,0.1)'; g.fillRect(-50.5, -30.5, 104, 64)
-    g.fillStyle = '#eef6e4'; g.fillRect(-52, -32, 104, 64)
+    paper(-52, -32, 104, 64, '#eef6e4', 43)
     g.strokeStyle = 'rgba(90,140,90,0.35)'; g.lineWidth = 0.8
     for (let k = 0; k < 6; k++) { g.beginPath(); g.moveTo(-50, -18 + k * 9); g.lineTo(50, -18 + k * 9); g.stroke() }
     hand(zh ? '老闆語錄' : '大将の名言', -10, -23, 10, 60, '#2a5a3a')
@@ -1357,8 +1733,7 @@ export function paintWallSigns(g: CanvasRenderingContext2D, zh: boolean) {
   })
   // 15 (item 1206: a guest's fortune slip (御神籤), 大吉, pinned up for luck: long and thin, red-bordered, its folds still in it)
   note(14, () => {
-    g.fillStyle = 'rgba(0,0,0,0.1)'; g.fillRect(-18.5, -53.5, 40, 110)
-    g.fillStyle = '#fbf8f0'; g.fillRect(-20, -55, 40, 110)
+    paper(-20, -55, 40, 110, '#fbf8f0', 44)
     g.strokeStyle = '#c8322a'; g.lineWidth = 1.2; g.strokeRect(-17, -52, 34, 104)
     g.strokeStyle = 'rgba(120,100,80,0.25)'; g.lineWidth = 1
     for (const y of [-22, 12, 34]) { g.beginPath(); g.moveTo(-20, y); g.lineTo(20, y); g.stroke() }
@@ -1371,9 +1746,7 @@ export function paintWallSigns(g: CanvasRenderingContext2D, zh: boolean) {
   })
   // 16 (item 1206: a joke the staff put up: wanted, a taster, cats only; a cat's face drawn by it, eyeing a fish)
   note(15, () => {
-    g.fillStyle = 'rgba(0,0,0,0.1)'; g.fillRect(-44.5, -34.5, 92, 72)
-    const yg = g.createLinearGradient(0, -36, 0, 36); yg.addColorStop(0, '#fff3a8'); yg.addColorStop(1, '#f7e27a')
-    g.fillStyle = yg; g.fillRect(-46, -36, 92, 72)
+    paper(-46, -36, 92, 72, '#fbec92', 45, { under: () => { g.fillStyle = 'rgba(214,180,40,0.12)'; g.fillRect(-46, -36, 92, 12) } })
     hand(zh ? '誠徵 試吃員' : '試食係 募集中', 0, -24, 14, 84, '#7a2a18')
     hand(zh ? '※限貓' : '※ネコに限る', 18, -6, 11, 46, '#c8322a')
     // (a cat's face, round, looking at a fish)
@@ -1768,13 +2141,63 @@ function seal(g: CanvasRenderingContext2D, chars: string, x: number, y: number, 
   ;[...chars].forEach((ch, i) => g.fillText(ch, x, y + (i - (n - 1) / 2) * s * 0.44 + s * 0.02))
   for (let k = 0; k < 10; k++) g.fillRect(x - s / 2 + rnd() * s, y - s / 2 + (rnd() < 0.5 ? 0 : s - 1), 1.2, 1)
 }
-/** gold leaf's edge round a shikishi, flecked; its face cream, a faint mottle in its paper; returns the face's rect */
-function shikishiGround(g: CanvasRenderingContext2D, [x, y, w, h]: number[], seed: number, rim: number) {
+/** (item 1252) washi's own look over a rect: its tone a little uneven in soft clouds (it was rings of a darker cream, read as bubbles), its
+ * fibres (fine hairs, lighter and darker), a few long ones of kozo curling through it */
+function washi(g: Ctx, x: number, y: number, w: number, h: number, seed: number) {
   const rnd = seeded(seed)
-  g.fillStyle = '#c9a24a'; g.fillRect(x, y, w, h)
-  for (let k = 0; k < 160; k++) { g.fillStyle = `rgba(255,236,170,${0.4 + rnd() * 0.5})`; g.fillRect(x + rnd() * w, y + rnd() * h, 2, 2) }
+  g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip()
+  for (let k = 0; k < 7; k++) {
+    const cx = x + rnd() * w, cy = y + rnd() * h, r = (0.15 + rnd() * 0.25) * Math.max(w, h)
+    const cl = g.createRadialGradient(cx, cy, 0, cx, cy, r); cl.addColorStop(0, `rgba(200,180,140,${0.05 + rnd() * 0.05})`); cl.addColorStop(1, 'rgba(200,180,140,0)')
+    g.fillStyle = cl; g.fillRect(x, y, w, h)
+  }
+  const n = Math.round((w * h) / 70)
+  g.lineWidth = 0.3; g.lineCap = 'round'
+  for (const col of ['rgba(255,255,255,0.5)', 'rgba(120,96,60,0.12)']) {
+    g.strokeStyle = col; g.beginPath()
+    for (let i = 0; i < n; i++) { const fx = x + rnd() * w, fy = y + rnd() * h, a = rnd() * Math.PI, l = 0.8 + rnd() * 3; g.moveTo(fx, fy); g.lineTo(fx + Math.cos(a) * l, fy + Math.sin(a) * l) }
+    g.stroke()
+  }
+  g.strokeStyle = 'rgba(206,186,148,0.5)'; g.lineWidth = 0.35; g.beginPath()
+  for (let i = 0, m = Math.round((w * h) / 1200); i < m; i++) {
+    let fx = x + rnd() * w, fy = y + rnd() * h, a = rnd() * Math.PI * 2
+    g.moveTo(fx, fy)
+    for (let j = 0; j < 4; j++) {
+      a += (rnd() - 0.5) * 1.6
+      const l = 2 + rnd() * 4, nx = fx + Math.cos(a) * l, ny = fy + Math.sin(a) * l
+      g.quadraticCurveTo(fx + Math.cos(a + 0.6) * l * 0.6, fy + Math.sin(a + 0.6) * l * 0.6, nx, ny)
+      fx = nx; fy = ny
+    }
+  }
+  g.stroke()
+  g.restore()
+}
+/** (item 1252) gold leaf over `shape` (its bounds x, y, w, h): its metal lit across in bands, the squares it was laid in (each a touch apart in
+ * tone, their seams), flecks of its edges caught bright (it was one flat yellow, flecked) */
+function goldLeaf(g: Ctx, shape: () => void, x: number, y: number, w: number, h: number, seed: number) {
+  const rnd = seeded(seed)
+  g.save(); g.beginPath(); shape(); g.clip()
+  const gl = g.createLinearGradient(x, y, x + w, y + h)
+  gl.addColorStop(0, '#a87a2a'); gl.addColorStop(0.22, '#e9c873'); gl.addColorStop(0.4, '#c09440'); gl.addColorStop(0.62, '#f2d68a'); gl.addColorStop(0.8, '#b88a34'); gl.addColorStop(1, '#d8b460')
+  g.fillStyle = gl; g.fillRect(x, y, w, h)
+  const s = 14
+  for (let i = 0; i * s < w; i++) for (let j = 0; j * s < h; j++) {
+    g.fillStyle = rnd() < 0.5 ? `rgba(255,240,190,${rnd() * 0.14})` : `rgba(90,60,10,${rnd() * 0.14})`
+    g.fillRect(x + i * s, y + j * s, s, s)
+  }
+  g.strokeStyle = 'rgba(110,76,20,0.13)'; g.lineWidth = 0.3; g.beginPath()
+  for (let i = 1; i * s < w; i++) { g.moveTo(x + i * s, y); g.lineTo(x + i * s, y + h) }
+  for (let j = 1; j * s < h; j++) { g.moveTo(x, y + j * s); g.lineTo(x + w, y + j * s) }
+  g.stroke()
+  for (let k = 0, n = (w * h) / 300; k < n; k++) { g.fillStyle = `rgba(255,246,200,${0.5 + rnd() * 0.4})`; g.fillRect(x + rnd() * w, y + rnd() * h, 0.6 + rnd(), 0.6 + rnd()) }
+  g.restore()
+}
+/** gold leaf's edge round a shikishi; its face cream, washi's fibres in it (item 1252); returns the face's rect */
+function shikishiGround(g: CanvasRenderingContext2D, [x, y, w, h]: number[], seed: number, rim: number) {
+  goldLeaf(g, () => g.rect(x, y, w, h), x, y, w, h, seed)
   g.fillStyle = '#f6f0e0'; g.fillRect(x + rim, y + rim, w - 2 * rim, h - 2 * rim)
-  for (let k = 0; k < 90; k++) { g.fillStyle = `rgba(214,196,160,${0.08 + rnd() * 0.1})`; g.beginPath(); g.arc(x + rim + 3 + rnd() * (w - 2 * rim - 6), y + rim + 3 + rnd() * (h - 2 * rim - 6), 2 + rnd() * 6, 0, Math.PI * 2); g.fill() }
+  washi(g, x + rim, y + rim, w - 2 * rim, h - 2 * rim, seed + 1)
+  g.strokeStyle = 'rgba(120,90,40,0.35)'; g.lineWidth = 0.6; g.strokeRect(x + rim + 0.3, y + rim + 0.3, w - 2 * rim - 0.6, h - 2 * rim - 0.6)
   return [x + rim, y + rim, w - 2 * rim, h - 2 * rim]
 }
 /** a critic's shikishi, written as a shikishi is: down it from the right, who it's to small at its top right; the line big down its middle
@@ -1793,16 +2216,18 @@ function signShikishi(g: CanvasRenderingContext2D, r: number[], c: SignPiece) {
 }
 /** a round shikishi (丸色紙): its rim gold, its face cream; an ink painting on it, a mackerel off the grill along a line rising to the right
  * (its back dark in the wash, paling to its belly, its stripes, the grill's marks, one dry stroke round it), a slice of sudachi under its head
- * in a green wash; the painter's line down its right, the autograph small at its foot, the seal */
+ * in a green wash; the painter's line down its right, the autograph small at its foot, the seal. Item 1252: painted as ink is (it was hard
+ * edged, a drawing coloured in): the wash bled soft at its edge, the back in a dry brush's broken hairs, the bars quick strokes fat where the
+ * brush came down, the line round it broken where the brush lifted, the tail and fins flicked; the sudachi's green bled too, its segments */
 function signRound(g: CanvasRenderingContext2D, [x, y, w, h]: number[], c: SignPiece) {
   const rnd = seeded(c.seed)
-  const cx = x + w / 2, cy = y + h / 2, R = Math.min(w, h) / 2
+  const cx = x + w / 2, cy = y + h / 2, R = Math.min(w, h) / 2, px = g.getTransform().a
   g.save()
-  g.fillStyle = '#c9a24a'; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill()
-  for (let k = 0; k < 140; k++) { const a = rnd() * Math.PI * 2, d = R - 1 - rnd() * 5; g.fillStyle = `rgba(255,236,170,${0.4 + rnd() * 0.5})`; g.fillRect(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 1.8, 1.8) }
+  goldLeaf(g, () => g.arc(cx, cy, R, 0, Math.PI * 2), cx - R, cy - R, 2 * R, 2 * R, c.seed)
   g.beginPath(); g.arc(cx, cy, R - 6, 0, Math.PI * 2); g.fillStyle = '#f4eedc'; g.fill()
   g.clip()
-  for (let k = 0; k < 70; k++) { g.fillStyle = `rgba(214,196,160,${0.06 + rnd() * 0.08})`; g.beginPath(); g.arc(cx - R + rnd() * 2 * R, cy - R + rnd() * 2 * R, 2 + rnd() * 6, 0, Math.PI * 2); g.fill() }
+  washi(g, cx - R, cy - R, 2 * R, 2 * R, c.seed + 1)
+  g.strokeStyle = 'rgba(120,90,40,0.35)'; g.lineWidth = 0.8; g.beginPath(); g.arc(cx, cy, R - 6.3, 0, Math.PI * 2); g.stroke()
   g.save()
   g.translate(cx - R * 0.06, cy - R * 0.02); g.rotate(-0.3)
   const L = R * 1.18, T = R * 0.2
@@ -1811,30 +2236,59 @@ function signRound(g: CanvasRenderingContext2D, [x, y, w, h]: number[], c: SignP
     g.bezierCurveTo(-L * 0.36, -T * 1.25, L * 0.2, -T * 1.1, L * 0.38, -T * 0.25); g.lineTo(L * 0.38, T * 0.25)
     g.bezierCurveTo(L * 0.2, T * 1.0, -L * 0.36, T * 1.1, -L / 2, 0); g.closePath()
   }
+  // (the wash, bled soft at its edge: dark along the back, paling to the belly)
   const wash = g.createLinearGradient(0, -T, 0, T)
-  wash.addColorStop(0, 'rgba(28,30,36,0.92)'); wash.addColorStop(0.45, 'rgba(48,52,60,0.55)'); wash.addColorStop(1, 'rgba(80,84,92,0.1)')
-  body(); g.fillStyle = wash; g.fill()
+  wash.addColorStop(0, 'rgba(28,30,36,0.88)'); wash.addColorStop(0.45, 'rgba(48,52,60,0.5)'); wash.addColorStop(1, 'rgba(80,84,92,0.08)')
+  g.save(); g.shadowColor = 'rgba(44,48,56,0.5)'; g.shadowBlur = 3.5 * px; body(); g.fillStyle = wash; g.fill(); g.restore()
   g.save(); body(); g.clip()
-  g.strokeStyle = 'rgba(10,10,14,0.75)'; g.lineWidth = 1.4
-  for (let k = 0; k < 9; k++) { const sx = -L * 0.3 + k * L * 0.075; g.beginPath(); g.moveTo(sx, -T * 1.2); g.bezierCurveTo(sx + 4, -T * 0.8, sx - 4, -T * 0.5, sx + 2, -T * 0.12); g.stroke() }
-  g.strokeStyle = 'rgba(80,44,18,0.5)'; g.lineWidth = 2.4
+  // (the dry brush along its back: hairs of ink, broken where the brush ran dry)
+  for (let k = 0; k < 28; k++) {
+    const yy = -T * (1.1 - rnd() * 0.8), x0 = -L * (0.4 - rnd() * 0.12), x1 = L * (0.28 + rnd() * 0.12)
+    g.strokeStyle = `rgba(12,12,16,${0.2 + rnd() * 0.35})`; g.lineWidth = 0.3 + rnd() * 0.6
+    g.setLineDash([3 + rnd() * 10, 0.8 + rnd() * 2.4])
+    g.beginPath(); g.moveTo(x0, yy); g.quadraticCurveTo(0, yy - T * 0.15, x1, yy + T * 0.35); g.stroke()
+  }
+  g.setLineDash([])
+  // (the mackerel's bars: quick strokes, fat where the brush came down, thin where it left)
+  for (let k = 0; k < 9; k++) {
+    const sx = -L * 0.3 + k * L * 0.075, end = -T * (0.12 + rnd() * 0.1)
+    for (const [lw, a, dx] of [[2, 0.45, 0], [0.8, 0.8, 0.5]] as const) {
+      g.strokeStyle = `rgba(10,10,14,${a})`; g.lineWidth = lw
+      g.beginPath(); g.moveTo(sx + dx, -T * 1.2); g.bezierCurveTo(sx + 4 + dx, -T * 0.8, sx - 4, -T * 0.5, sx + 2, end); g.stroke()
+    }
+  }
+  // (the grill's marks: a brown wash laid across, soft)
+  g.shadowColor = 'rgba(90,50,20,0.5)'; g.shadowBlur = 1.5 * px
+  g.strokeStyle = 'rgba(86,46,18,0.45)'; g.lineWidth = 2.6
   for (const k of [-0.12, 0.03, 0.18]) { g.beginPath(); g.moveTo(L * k - 5, -T * 1.1); g.lineTo(L * k + 5, T * 1.1); g.stroke() }
+  g.shadowBlur = 0
   g.restore()
-  body(); g.strokeStyle = 'rgba(20,20,24,0.85)'; g.lineWidth = 1.2; g.stroke()
+  // (one dry stroke round it, broken where the brush lifted)
+  g.setLineDash([L * 0.34, 1.4, L * 0.22, 0.9, L * 0.5, 2]); body(); g.strokeStyle = 'rgba(20,20,24,0.85)'; g.lineWidth = 1.2; g.stroke(); g.setLineDash([])
+  // (its tail and fins: flicks of the brush, tapered)
   g.fillStyle = 'rgba(24,26,30,0.85)'
-  g.beginPath(); g.moveTo(L * 0.36, 0); g.lineTo(L * 0.55, -T * 0.95); g.quadraticCurveTo(L * 0.48, 0, L * 0.55, T * 0.95); g.closePath(); g.fill()
-  g.beginPath(); g.moveTo(-L * 0.05, -T * 0.95); g.lineTo(L * 0.06, -T * 1.35); g.lineTo(L * 0.1, -T * 0.9); g.closePath(); g.fill()
-  g.beginPath(); g.moveTo(L * 0.12, T * 0.75); g.lineTo(L * 0.2, T * 1.15); g.lineTo(L * 0.24, T * 0.6); g.closePath(); g.fill()
+  g.beginPath(); g.moveTo(L * 0.36, -T * 0.1); g.quadraticCurveTo(L * 0.46, -T * 0.5, L * 0.56, -T * 1.0); g.quadraticCurveTo(L * 0.5, -T * 0.2, L * 0.44, T * 0.05); g.closePath(); g.fill()
+  g.beginPath(); g.moveTo(L * 0.36, T * 0.1); g.quadraticCurveTo(L * 0.46, T * 0.5, L * 0.56, T * 1.0); g.quadraticCurveTo(L * 0.5, T * 0.2, L * 0.44, -T * 0.05); g.closePath(); g.fill()
+  g.beginPath(); g.moveTo(-L * 0.05, -T * 0.95); g.quadraticCurveTo(L * 0.02, -T * 1.25, L * 0.07, -T * 1.4); g.quadraticCurveTo(L * 0.08, -T * 1.1, L * 0.11, -T * 0.88); g.closePath(); g.fill()
+  g.beginPath(); g.moveTo(L * 0.12, T * 0.75); g.quadraticCurveTo(L * 0.17, T * 1.0, L * 0.21, T * 1.2); g.quadraticCurveTo(L * 0.21, T * 0.9, L * 0.25, T * 0.6); g.closePath(); g.fill()
+  // (the gill's curve; the eye, a dot of ink with the paper left in it)
   g.strokeStyle = 'rgba(20,20,24,0.8)'; g.lineWidth = 1.1
   g.beginPath(); g.arc(-L * 0.36, -T * 0.05, T * 0.55, -1.1, 1.1); g.stroke()
   g.fillStyle = '#16181c'; g.beginPath(); g.arc(-L * 0.42, -T * 0.2, T * 0.17, 0, Math.PI * 2); g.fill()
   g.fillStyle = '#f4eedc'; g.beginPath(); g.arc(-L * 0.425, -T * 0.25, T * 0.06, 0, Math.PI * 2); g.fill()
   g.restore()
+  // (the sudachi: a green wash bled at its edge, its flesh paler in its segments, its pith)
   const sx = cx - R * 0.4, sy = cy + R * 0.42, sr = R * 0.15
-  g.fillStyle = 'rgba(96,150,60,0.6)'; g.beginPath(); g.arc(sx, sy, sr, 0, Math.PI * 2); g.fill()
-  g.fillStyle = 'rgba(218,230,150,0.9)'; g.beginPath(); g.arc(sx, sy, sr * 0.78, 0, Math.PI * 2); g.fill()
-  g.strokeStyle = 'rgba(120,160,70,0.8)'; g.lineWidth = 1
-  for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + Math.cos(a) * sr * 0.74, sy + Math.sin(a) * sr * 0.74); g.stroke() }
+  g.save(); g.shadowColor = 'rgba(96,150,60,0.55)'; g.shadowBlur = 2.5 * px
+  g.fillStyle = 'rgba(96,150,60,0.6)'; g.beginPath(); g.arc(sx, sy, sr, 0, Math.PI * 2); g.fill(); g.restore()
+  g.fillStyle = 'rgba(226,236,160,0.9)'; g.beginPath(); g.arc(sx, sy, sr * 0.8, 0, Math.PI * 2); g.fill()
+  for (let k = 0; k < 8; k++) {
+    const a0 = (k / 8) * Math.PI * 2 + 0.06, a1 = ((k + 1) / 8) * Math.PI * 2 - 0.06, am = (a0 + a1) / 2
+    g.fillStyle = k % 2 ? 'rgba(190,214,110,0.75)' : 'rgba(176,204,96,0.75)'
+    g.beginPath(); g.moveTo(sx + Math.cos(am) * sr * 0.12, sy + Math.sin(am) * sr * 0.12); g.arc(sx, sy, sr * 0.72, a0, a1); g.closePath(); g.fill()
+  }
+  g.fillStyle = 'rgba(246,248,220,0.9)'; g.beginPath(); g.arc(sx, sy, sr * 0.1, 0, Math.PI * 2); g.fill()
+  // (a few spatters of ink flicked off the brush)
   g.fillStyle = 'rgba(20,20,24,0.55)'
   for (let k = 0; k < 6; k++) { g.beginPath(); g.arc(cx + R * (0.1 + rnd() * 0.4), cy - R * (0.35 + rnd() * 0.2), 0.8 + rnd() * 1.4, 0, Math.PI * 2); g.fill() }
   const ink = PENS[c.pen]
@@ -1895,9 +2349,10 @@ function signWood(g: CanvasRenderingContext2D, [x, y, w, h]: number[], c: SignPi
 function signGold(g: CanvasRenderingContext2D, [x0, y0, w0, h0]: number[], c: SignPiece) {
   const rnd = seeded(c.seed)
   g.save()
-  g.fillStyle = '#c9a24a'; g.fillRect(x0, y0, w0, h0)
+  goldLeaf(g, () => g.rect(x0, y0, w0, h0), x0, y0, w0, h0, c.seed)
   const x = x0 + 5, y = y0 + 5, w = w0 - 10, h = h0 - 10
   g.fillStyle = '#f8f1de'; g.fillRect(x, y, w, h)
+  washi(g, x, y, w, h, c.seed + 1)
   for (let k = 0; k < 1100; k++) {
     const top = rnd() < 0.5
     const u = top ? 1 - Math.pow(rnd(), 2.2) * 0.8 : Math.pow(rnd(), 2.2) * 0.8
@@ -1926,9 +2381,10 @@ function signGold(g: CanvasRenderingContext2D, [x0, y0, w0, h0]: number[], c: Si
 function signTanzaku(g: CanvasRenderingContext2D, [x0, y0, w0, h0]: number[], c: SignPiece) {
   const rnd = seeded(c.seed)
   g.save()
-  g.fillStyle = '#c9a24a'; g.fillRect(x0, y0, w0, h0)
+  goldLeaf(g, () => g.rect(x0, y0, w0, h0), x0, y0, w0, h0, c.seed)
   const x = x0 + 2, y = y0 + 2, w = w0 - 4, h = h0 - 4
   g.fillStyle = '#f4efe3'; g.fillRect(x, y, w, h)
+  washi(g, x, y, w, h, c.seed + 1)
   const tg = g.createLinearGradient(0, y, 0, y + h * 0.2); tg.addColorStop(0, 'rgba(40,62,130,0.9)'); tg.addColorStop(1, 'rgba(40,62,130,0)')
   g.fillStyle = tg; g.fillRect(x, y, w, h * 0.2)
   for (let k = 0; k < 14; k++) { g.fillStyle = 'rgba(40,62,130,0.12)'; g.beginPath(); g.ellipse(x + rnd() * w, y + h * (0.06 + rnd() * 0.13), w * (0.2 + rnd() * 0.3), h * 0.012, 0, 0, Math.PI * 2); g.fill() }
