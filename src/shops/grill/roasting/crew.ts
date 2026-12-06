@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { PREP_S, TAKE_S, type ChefPhase, type Store } from '@/game/kitchen/chefFlow'
 import { RING_AZ } from '@/game/kitchen/fireSlots'
 import { SHAPE_S } from '@/game/kitchen/rice'
+import { freezerGrabS, freezerTakeS } from '@/game/kitchen/freezerTake'
 import type { Role } from '@/data/staff'
 import { KITCHEN_ROUTE, ALONG, staffWayOut, TILL, GRILL_COUNTERS, GRILL_OFFSET, FIRE_SHIFT, LAY, toGrillScene, CUBBY2 } from '@/shops/grill/bar'
 import { UP } from './tuning'
@@ -38,6 +39,10 @@ export const CHEF_TRIP = {
   /** when he last pushed a skewer through what's on the board (his hand drawn pushing it in, for the 0.6 s the rod takes to go in) */
   pierceAt: -1e9,
   phase: 'idle' as ChefPhase, store: 'freezer' as Store, keys: [] as string[], t: 0, seenAt: -1e9, fanUntil: 0,
+  /** (item 1212) at the freezer: its lid up already as he got to it (opened by hand): his to reach in under, not to lift or let down */
+  lidUp: false,
+  /** (item 1212) at the freezer: whether the lid's held by his +x hand (the one on its side as he got there), the other reaching in */
+  lidOnRight: false,
   /** the foods he's fetching (their ids, the keys' order): at the sacks, the potatoes' kind go from a sack, the rest from the basket */
   ids: [] as string[],
   /** of an order of rice balls, how many he's to shape himself, the rest taken off the third cook's tray (item 129; -1: not looked yet) */
@@ -52,7 +57,10 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
 // (the rice balls are shaped at the rice-ball counter, by the cooker, as the rice is taken (TAKE_S + SHAPE_S there): a moment at the board)
 export const prepOf = (store: Store) => (store === 'ricetub' ? 0.3 : PREP_S)
 // (none to shape, all off the third cook's tray (item 129): only the taking)
-export const takeOf = (store: Store, shape = 1) => (store === 'ricetub' && shape > 0 ? TAKE_S + SHAPE_S : TAKE_S)
+// (item 1212: out of the freezer, the lid lifted, held, let down shut before he turns away: game/freezerTake)
+export const takeOf = (store: Store, shape = 1, lidUp = false) => (store === 'freezer' ? freezerTakeS(lidUp) : store === 'ricetub' && shape > 0 ? TAKE_S + SHAPE_S : TAKE_S)
+/** from when, of the taking, what he's taken is in his hands (item 1212: at the freezer as his hand comes up out of it with it) */
+export const inHandFrom = (store: Store, lidUp = false) => (store === 'freezer' ? freezerGrabS(lidUp) : TAKE_S * 0.5)
 /**
  * What the head chef has in his hands (the owner's: nothing flies across the kitchen by itself): a piece taken off the board to the fire,
  * or off the fire to the plating place. Its steps: reaching for it where it is, carrying it in his hands as he turns and steps to where
@@ -181,6 +189,61 @@ function clearOfTable(spot: THREE.Vector3, frame: THREE.Object3D, scene: THREE.O
   return frame.worldToLocal(t.localToWorld(q))
 }
 /**
+ * (item 1212) Where the second cook's hands go taking something out of the ingredient freezer, in its model's own frame (blender/freezer.py:
+ * x along it, its front toward +z, y up; the lid's own origin on its hinge along the back edge): the lid hand on the lid's front edge by
+ * its corner at the housing (x; up and out from the hinge in the lid's own frame, y and z: just under the edge, a hand's thickness out
+ * before its front); the other hand's way in, before the front at the rim's height, just over the rim inside, down among what's kept at
+ * that end (the white fish box); and what he faces there, between the two. He stands where he did, before the housing a little out from
+ * the front's end (storeSpot): the lid's corner before him, the way in past it. His mitts reach 0.084 of the freezer's out round where
+ * they're put (corner to corner 0.13 across, tests/e2e/_fzmitt1212.mjs): the lid hand 0.08 before the lid's front, touching it (0.03 out
+ * of it went 6.6 cm into its slab, sinkin); the hand in down on the fish box's lid, the top of what's in it there (0.692) (at 0.58 it was
+ * 12 cm in the box); what it takes seen in it only half way back up out (game/freezerTake's FZ_SHOW: a skewer's stick, laid along the
+ * board's way, toward the housing here, was in its wall a moment taken up from down there).
+ */
+const FZ_GRIP = { x: 0.35, y: 0.02, z: 0.82 }
+const FZ_WAY = [new THREE.Vector3(0.3, 0.86, 0.5), new THREE.Vector3(0.28, 0.98, 0.3), new THREE.Vector3(0.24, 0.77, 0.1)]
+/** (the lid up already as he came: both hands in) the other hand's way in, beside it a little further along */
+const FZ_WAY2 = FZ_WAY.map((v) => v.clone().add(new THREE.Vector3(-0.17, 0, 0)))
+const FZ_FACE = new THREE.Vector3(0.3, 0.6, 0.22)
+/** the freezer's lid as it's drawn (Decor's IngredientFridge: the model's FreezerLid, swung on its hinge), found once */
+export function freezerLid(scene: THREE.Object3D) {
+  return kept(scene, 'fz-lid', () => byEdit(scene, 'freezer')?.getObjectByName('FreezerLid'))
+}
+/** (in the world) the lid hand's place on the lid's edge with the lid `up` radians up off shut */
+export function freezerGrip(lid: THREE.Object3D, up: number, out: THREE.Vector3) {
+  const c = Math.cos(up), sn = Math.sin(up)
+  out.set(FZ_GRIP.x, lid.position.y + FZ_GRIP.y * c + FZ_GRIP.z * sn, lid.position.z - FZ_GRIP.y * sn + FZ_GRIP.z * c)
+  return lid.parent ? lid.parent.localToWorld(out) : out
+}
+/** (in the world) the reaching hand `along` its way in (0 before the front, 1 over the rim, 2 down in it: game/freezerTake's
+ * freezerReachAt); `second`, the other hand's way beside it */
+export function freezerWay(lid: THREE.Object3D, along: number, second: boolean, out: THREE.Vector3) {
+  const w = second ? FZ_WAY2 : FZ_WAY
+  if (along <= 1) out.lerpVectors(w[0], w[1], Math.max(0, along)); else out.lerpVectors(w[1], w[2], Math.min(1, along - 1))
+  return lid.parent ? lid.parent.localToWorld(out) : out
+}
+/** (item 1212) his hands in before him with what he's taken out of the freezer (Roasting's frame, as sackLift: how far before him, how far
+ * up off his feet, how far apart), as he turns from it and till he's walked this far off: turned with his hands out where they'd been,
+ * at the lid's edge and before its front, they swung round with him through its housing (sinkin, 19 cm) */
+const FZ_HOLD_OUT = 0.45, FZ_HOLD_UP = 0.75, FZ_HOLD_GAP = 0.15
+export const FZ_CLEAR_WALK = 0.4
+const FZ_FWD = new THREE.Vector3(), FZ_SIDE = new THREE.Vector3()
+/** (in the world) where his hand on `side` (1 his +x one, -1 the other: StaffFigure's handR, handL) holds it before him */
+export function freezerHold(o: THREE.Object3D, side: number, out: THREE.Vector3) {
+  if (!o.parent) return out.copy(o.position)
+  FZ_FWD.set(Math.sin(o.rotation.y), 0, Math.cos(o.rotation.y))
+  FZ_SIDE.set(FZ_FWD.z, 0, -FZ_FWD.x)
+  out.copy(o.position).addScaledVector(FZ_FWD, FZ_HOLD_OUT).addScaledVector(FZ_SIDE, side * FZ_HOLD_GAP).setY(o.position.y + FZ_HOLD_UP)
+  return o.parent.localToWorld(out)
+}
+/** what he faces taking something out of the freezer (in `frame`): between where his hands go */
+function freezerFace(scene: THREE.Object3D, frame: THREE.Object3D) {
+  const lid = freezerLid(scene)
+  if (!lid?.parent) return null
+  frame.updateWorldMatrix(true, false)
+  return frame.worldToLocal(lid.parent.localToWorld(FZ_FACE.clone()))
+}
+/**
  * Where the chef stands to take something out of a store (Roasting's frame): before the fridge under the cook table on the left, its
  * doors' swing clear; else just off the side of the store (as it stands, wherever it's been moved) nearest his place, facing it; never in
  * the cook table (clearOfTable).
@@ -220,7 +283,8 @@ export function storeSpot(store: Store, scene: THREE.Object3D, frame: THREE.Obje
   d.normalize()
   const out = Math.min(Math.abs(d.x) > 1e-4 ? half.x / Math.abs(d.x) : 1e9, Math.abs(d.z) > 1e-4 ? half.z / Math.abs(d.z) : 1e9)
   const spot = clearOfTable(face.clone().addScaledVector(d, out + 0.45), frame, scene)
-  return { spot: spot.setY(floorAt(spot)), face }
+  // (item 1212: at the freezer, facing the lid's corner and the way in past it, not its middle)
+  return { spot: spot.setY(floorAt(spot)), face: (store === 'freezer' ? freezerFace(scene, frame) : null) ?? face }
 }
 /** how far (Roasting's frame, the world's metres) the second cook's middle stands off the widest round of what he takes out of (a sack, the
  * vegetables' basket), and off anything else on the floor round it (item 1036, the Tester window's 889 and 894): his round body 0.43 out

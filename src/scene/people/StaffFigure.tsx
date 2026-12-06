@@ -816,6 +816,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       floorWipe?: number; wipeAt?: [number, number, number]
       /** both hands where a job wants them, in the world (item 177: on the open sake bottle as it's poured, a tokkuri, a cup) */
       handsAt?: { left: THREE.Vector3; right: THREE.Vector3 }
+      /** (item 1212) `left` to the -x hand and `right` to the +x one whatever their places, not each to the hand on its side: the second
+       * cook at the freezer, one hand holding its lid up by the edge and the other reaching in under it, their places near one line from him */
+      handsKeep?: boolean
       /** (item 1133) the right hand alone out to this (the world), the tray held on the left under its middle: a plate taken up off the
        * plating place onto it */
       reachR?: THREE.Vector3
@@ -1014,7 +1017,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     if (reach) {
       fig.root.updateWorldMatrix(true, false)
       const a = fig.root.worldToLocal(REACH_A.copy(reach.left)), b = fig.root.worldToLocal(REACH_B.copy(reach.right))
-      if (a.x > b.x) { reachAt.current.R.copy(a); reachAt.current.L.copy(b) } else { reachAt.current.R.copy(b); reachAt.current.L.copy(a) }
+      if (a.x > b.x && !job?.handsKeep) { reachAt.current.R.copy(a); reachAt.current.L.copy(b) } else { reachAt.current.R.copy(b); reachAt.current.L.copy(a) }
     }
     handheld.visible = slack
     if (slack) handheld.position.y = HANDHELD_AT.y + Math.sin(t * 2.2 + seed) * 0.004

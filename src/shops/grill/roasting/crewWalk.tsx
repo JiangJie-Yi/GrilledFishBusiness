@@ -7,18 +7,33 @@ import { TRAY_AT } from '@/scene/people/StaffFigure'
 import { commuteOf, delayOf, paceOf, unit } from '@/game/staff/commute'
 import { COMMUTERS, makeTrip, tripStep, turnToward, type Trip } from '@/shops/grill/staff/commuteWalk'
 import { afterPhase, CHEF_PACE, TAKE_S } from '@/game/kitchen/chefFlow'
+import { freezerHoldAt, freezerLeanAt, freezerLidAt, freezerLidHandAt, freezerReachAt, FZ_TAKE } from '@/game/kitchen/freezerTake'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { fromTray, takeRice } from '@/game/kitchen/rice'
 import type { Role } from '@/data/staff'
-import { FRIDGE_KICK } from '@/shops/grill/decor/Decor'
+import { FREEZER, FREEZER_HELD } from '@/shops/grill/decor/Decor'
 import { TAKEOUT_STAND, BAG_HANDS, PAY_HANDS } from '@/shops/grill/bar'
 /** (item 1134) how far the cashier leans out over the till as she holds a takeaway's bag out to its customer (radians) */
 const GIVE_LEAN = 0.2
 import { SHOP, clockIn, comeInNow, idleTick, paceOfStaff } from '@/game/world/shopState'
 import { aisleCornerOf, aisleOf, FIGURES, STAFF_DOOR_HOLD, CUBBY_KICK, KITCHEN_ROUTE, PLATER_OUT, HELPER_OUT, FETCHER, RICE, genkanY, ONIGIRI_TRAY, staffWayOut, doorOutOf, alongPath, pathLength, KITCHEN_FOLK, BAR_GATES, gateOf, GRILL_COUNTERS, GRILL_SCALE } from '@/shops/grill/bar'
 import { CHEF_SCALE, fromBar, toBar, floorAt } from './kitchen'
-import { CHEF_TRIP, prepOf, takeOf, storeSpot, SACK_MOUTH, SACK_ACROSS, SACK_HAND_GAP, SACK_BEND, SACK_HANDS, SACK_LIFT_AT, SACK_CLEAR_WALK, ARRIVE_TURN, sackLift, chefWay, SIT_S, SIT_HOP } from './crew'
+import { CHEF_TRIP, prepOf, takeOf, inHandFrom, freezerLid, freezerGrip, freezerWay, freezerHold, FZ_CLEAR_WALK, storeSpot, SACK_MOUTH, SACK_ACROSS, SACK_HAND_GAP, SACK_BEND, SACK_HANDS, SACK_LIFT_AT, SACK_CLEAR_WALK, ARRIVE_TURN, sackLift, chefWay, SIT_S, SIT_HOP } from './crew'
 
+/** (item 1212) the second cook's hands taking something out of the freezer (the world): the one on the lid's edge, the one reaching in; and
+ * the two as his figure's job has them (StaffFigure's handsAt), each to the hand on its side as he got there (handsKeep) */
+const FZ_LID_HAND = new THREE.Vector3(), FZ_REACH_HAND = new THREE.Vector3(), FZ_HANDS = { left: FZ_LID_HAND, right: FZ_REACH_HAND }
+const FZ_A = new THREE.Vector3(), FZ_B = new THREE.Vector3()
+/** how far the lid hand's come in beside the other (game/freezerTake's freezerLidHandAt): what he's taken out goes from the hand that took
+ * it to between the two as it does */
+const FZ_IN = { v: 0 }
+/** the two to his figure, each to the hand on its side as he got there (the lid's on its own side of the way in) */
+function fzHands(o: THREE.Object3D, lidOnRight: boolean) {
+  FZ_HANDS.left = lidOnRight ? FZ_REACH_HAND : FZ_LID_HAND
+  FZ_HANDS.right = lidOnRight ? FZ_LID_HAND : FZ_REACH_HAND
+  o.userData.handsAt = FZ_HANDS
+  o.userData.handsKeep = true
+}
 /** (item 1117) a cook in before the shop opens, at work getting ready just now: READY_ON seconds of it and READY_OFF off, each their own beat */
 const READY_ON = 5, READY_OFF = 2
 const readying = (id: string) => (performance.now() / 1000 + (READY_ON + READY_OFF) * unit(id, 'ready')) % (READY_ON + READY_OFF) < READY_ON
@@ -61,7 +76,8 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, childre
     o.userData.fetcher = true
     o.userData.lean = 0
     o.userData.handsAt = undefined
-    o.userData.carry = T.phase === 'toBoard' || (T.phase === 'taking' && T.t > TAKE_S * 0.5)
+    o.userData.handsKeep = undefined
+    o.userData.carry = T.phase === 'toBoard' || (T.phase === 'taking' && T.t > inHandFrom(T.store, T.lidUp))
     // (and shaping the rice balls at the counter as he takes the rice)
     // (at the board only once he's turned round to it (item 516): home from a store he turned on the spot with his hands out over the board,
     // and they swept through the onions' sack and the vegetables' basket behind him; turning, they're at his sides)
@@ -76,6 +92,8 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, childre
     const hand = () => {
       o.updateMatrixWorld()
       if (o.userData.handsAt === SACK_HANDS) T.hand.copy(SACK_HANDS.left).add(SACK_HANDS.right).multiplyScalar(0.5)
+      // (item 1212: out of the freezer, in the hand that took it, then between the two as the other comes in beside it)
+      else if (o.userData.handsAt === FZ_HANDS) T.hand.copy(FZ_LID_HAND).sub(FZ_REACH_HAND).multiplyScalar(0.5 * FZ_IN.v).add(FZ_REACH_HAND)
       else T.hand.set(...TRAY_AT).applyMatrix4(o.matrixWorld)
     }
     if (T.phase === 'toStore' || T.phase === 'toBoard') {
@@ -103,12 +121,28 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, childre
       o.rotation.y = turnToward(o.rotation.y, want, dt)
       // (back from the sacks with it lifted out before him till he's turned away and a step off them)
       if (T.phase === 'toBoard' && T.store === 'sacks' && w.gone < SACK_CLEAR_WALK) sackLift(o)
+      // (item 1212: and from the freezer with it held in before him, turned with him, till he's a step off it)
+      if (T.phase === 'toBoard' && T.store === 'freezer' && w.gone < FZ_CLEAR_WALK && o.parent) {
+        freezerHold(o, T.lidOnRight ? -1 : 1, FZ_REACH_HAND)
+        freezerHold(o, T.lidOnRight ? 1 : -1, FZ_LID_HAND)
+        FZ_IN.v = 1
+        fzHands(o, T.lidOnRight)
+      }
       if (w.gone >= w.len) {
         trip.current = null
         T.t = 0
         if (T.phase === 'toStore') {
-          // (the lid lifted, the doors opened part way, as he reaches in)
-          if (T.store === 'freezer') FRIDGE_KICK.at = performance.now()
+          // (the doors opened part way, as he reaches in; the freezer's lid his own hand lifts and lets down (item 1212): whether it's up already
+          // (clicked open, or not yet down), and which of his hands is on its side of the way in, to hold it)
+          if (T.store === 'freezer') {
+            const lid = freezerLid(scene)
+            T.lidUp = FREEZER.open || !lid || lid.rotation.x < -0.05
+            if (lid && o.parent) {
+              const yawF = Math.atan2(T.face.x - T.spot.x, T.face.z - T.spot.z), ax = Math.cos(yawF), az = -Math.sin(yawF)
+              const g = o.parent.worldToLocal(freezerGrip(lid, 0, FZ_A)), r = o.parent.worldToLocal(freezerWay(lid, 2, false, FZ_B))
+              T.lidOnRight = (g.x - T.spot.x) * ax + (g.z - T.spot.z) * az > (r.x - T.spot.x) * ax + (r.z - T.spot.z) * az
+            }
+          }
           else if (T.store === 'cubby') CUBBY_KICK.left = performance.now()
         } else o.position.copy(at)
         T.phase = afterPhase(T.phase)
@@ -132,10 +166,33 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, childre
           o.userData.handsAt = SACK_HANDS
         } else sackLift(o)
       }
+      // (item 1212, the owner's 「二廚開完冰箱後，冰箱沒能馬上關」「就是要順的意思」: out of the freezer in one go, game/freezerTake: one hand
+      // lifts the lid by its front edge and holds it part way up, the other goes in under it over the rim and out with what's wanted, the lid
+      // let down shut by the hand that held it, and only then off back to the board; with it up already, both hands in and out, the lid left
+      // as it was)
+      if (T.store === 'freezer' && o.parent) {
+        const lid = freezerLid(scene)
+        if (lid) {
+          const k = T.t, up = freezerLidAt(k, T.lidUp)
+          // (his, from his hand's on its edge: the lid where his hand has it)
+          if (up !== null && k >= FZ_TAKE.grip) { FREEZER_HELD.up = up; FREEZER_HELD.at = performance.now() }
+          if (up !== null) freezerGrip(lid, up, FZ_LID_HAND)
+          else freezerWay(lid, freezerReachAt(k, true), true, FZ_LID_HAND)
+          freezerWay(lid, freezerReachAt(k, T.lidUp), false, FZ_REACH_HAND)
+          // (out over the rim with it, in before him to carry it; the lid hand off the lid once it's down, in beside it: so he turns from it
+          // with them before him)
+          const inR = freezerHoldAt(k, T.lidUp), inL = freezerLidHandAt(k, T.lidUp)
+          if (inR > 0) FZ_REACH_HAND.lerp(freezerHold(o, T.lidOnRight ? -1 : 1, FZ_A), inR)
+          if (inL > 0) FZ_LID_HAND.lerp(freezerHold(o, T.lidOnRight ? 1 : -1, FZ_B), inL)
+          FZ_IN.v = inL
+          fzHands(o, T.lidOnRight)
+          o.userData.lean = freezerLeanAt(k, T.lidUp)
+        }
+      }
       // (rice balls: what the third cook's tray has taken off it as he comes to it, only the rest shaped there (item 129))
       if (T.store === 'ricetub' && T.shape < 0) { const f = fromTray(ONIGIRI_TRAY.n, T.keys.length); ONIGIRI_TRAY.n = f.left; T.shape = f.shape }
       T.t += dt * paceOfStaff(id)
-      if (T.t >= takeOf(T.store, T.shape)) {
+      if (T.t >= takeOf(T.store, T.shape, T.lidUp)) {
         // (a rice ball's rice out of the cooker, for each one he's making (game/rice))
         if (T.store === 'ricetub') for (let i = 0; i < Math.max(0, T.shape); i++) { const r = takeRice(RICE.rice, RICE.kama); RICE.rice = r.rice; RICE.kama = r.kama }
         T.shape = -1

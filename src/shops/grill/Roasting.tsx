@@ -33,7 +33,7 @@ import { LINES } from '@/data/lines'
 import { steady } from '@/scene/kit/steadyProps'
 import { StaffFigure, StaffWarm } from '@/scene/people/StaffFigure'
 import { fireCall, fireLow, HOT_AT, roastRate } from '@/game/kitchen/fireTend'
-import { nextTrip, TAKE_S, TEND_AT, tendOf } from '@/game/kitchen/chefFlow'
+import { nextTrip, TEND_AT, tendOf } from '@/game/kitchen/chefFlow'
 import { boardRoom, freeRingSlot } from '@/game/kitchen/fireSlots'
 import { pickOrders, takesAt } from '@/game/kitchen/orderPick'
 import { addWares, leftBehind, noWares, wareCount } from '@/game/service/ware'
@@ -58,7 +58,7 @@ import { partName, type Seasoning as Dab } from '@/data/recipes'
 import { tipIn } from '@/data/tipText'
 import { bestStage, PAIRING, PAIRING_DEFAULT, stageOf as seasonStage, timingLoss } from '@/game/kitchen/taste'
 import type { Step } from '@/game/types'
-import { CRATE, DECOR, Decor, FRIDGE_KICK, backToCrate, liftFromCrate, takeFromCrate, type Held } from '@/shops/grill/decor/Decor'
+import { CRATE, DECOR, Decor, backToCrate, liftFromCrate, takeFromCrate, type Held } from '@/shops/grill/decor/Decor'
 import { BOARD, COAL_BRIDGE, IRONS, SAKE, SAKE_AT, SAKE_MIN, SAKE_SEATS, SAKE_TASTED, SOUP, SOUP_SEATS, SHRINE_FLOWERS, WC_GRUMBLE, TAKEOUT, RIDERS, TAKEOUT_SPOT, SERVE_COUNTER, barToFire, BENCH, BENCH_SEATS, BENCH_WAIT, PULLED } from './bar'
 import { fireAmbience } from '@/shops/grill/sounds/fireAmbience'
 import { fireSound } from '@/game/kitchen/fireSound'
@@ -86,7 +86,7 @@ import { TRAY_ROWS, TRAY_CAP, LOOSE_CAP, TRAY_COL, RAW_DISH_CAP, TRAY_W, TRAY_D,
 import { PIT_SCALE, PIT_TALL, SALT_BOOST, SALT_UP, ringFootR, TUBER_R, TUBER_SINK, FOOT_SINK, PIT_GROUND, scorchEarth, EmberBed, UP_AXIS, COAL_LAST_S, COAL_HOLD_S, COAL_KINDLE_S, PIT_SALT_RISE, PIT_LIFT, BED_TURN, PIT_PARTS, SIDE_SAY_MS, RING_CLEAR, HEARTH_LONG, clearOfHearth, overSousBay } from './roasting/hearth'
 import { Bar } from './roasting/bar'
 import { COOK_TABLE, HOUSE_CHEF, CHEF_AT, SOUS_AT, NOTCH_STEP, SOUS_STEP_AT, SOUS_STEP_YAW } from './roasting/kitchen'
-import { CHEF_TRIP, prepOf, CHEF_CARRY, CARRY_S, CARRY_STEP, CARRY_LEAN, TONGS_GEO, TONGS_MAT, ARM_REACH, TONGS_Z, GRIP, toRingPlace, footOf, crewPlaces } from './roasting/crew'
+import { CHEF_TRIP, prepOf, inHandFrom, CHEF_CARRY, CARRY_S, CARRY_STEP, CARRY_LEAN, TONGS_GEO, TONGS_MAT, ARM_REACH, TONGS_Z, GRIP, toRingPlace, footOf, crewPlaces } from './roasting/crew'
 import { CrewWalk } from './roasting/crewWalk'
 import { CARRY_LIFT, TOP_AT } from './roasting/hearthGuard'
 import { ASH_TIDY, TIDY_GAIN, CookTable } from './roasting/cookTable'
@@ -4064,7 +4064,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       }
       T.keys = []
     }
-    if (!fetchLive) for (let pi = 0, all = pieces.current; pi < all.length; pi++) { const p = all[pi]; if (p.fetching) { p.fetching = false; p.fresh = true; p.node.userData.shrink = undefined; FRIDGE_KICK.at = performance.now() } }
+    // (item 1212: no one to fetch it, out on the board at once; the freezer's lid no longer springs up by itself for it, no one at it)
+    if (!fetchLive) for (let pi = 0, all = pieces.current; pi < all.length; pi++) { const p = all[pi]; if (p.fetching) { p.fetching = false; p.fresh = true; p.node.userData.shrink = undefined } }
     const onTray = pieces.current.filter((p) => p.staged && !p.fetching && present(p) && !p.carried && p.trash < 0)
       .sort((a, b) => a.stagedAt - b.stagedAt)
     // (those on the raw dish don't take a place on the tray; nor the potatoes in their foil, which wait in the basket (item 583))
@@ -4185,7 +4186,6 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           p.prepUntil = undefined
           // (in the open shop the chef goes and gets it: it stays where it's kept till he brings it; else it's out on the board at once)
           p.fetching = fetchLive
-          if (!fetchLive) FRIDGE_KICK.at = performance.now()
           p.node.userData.onPlate = true
         }
       }
@@ -4291,7 +4291,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       } else if (p.staged && p.fetching) {
         // (still where it's kept, unseen; then in the chef's hands as he takes it out and carries it back, side by side)
         const i = T.keys.indexOf(p.key)
-        const held = i >= 0 && (T.phase === 'toBoard' || (T.phase === 'taking' && T.t > TAKE_S * 0.5))
+        // (item 1212: out of the freezer, from his hand's coming up out of it with it)
+        const held = i >= 0 && (T.phase === 'toBoard' || (T.phase === 'taking' && T.t > inHandFrom(T.store, T.lidUp)))
         if (held && p.node.parent) {
           const at = p.node.parent.worldToLocal(T.hand.clone()).addScaledVector(STACK_DIR, (i - (T.keys.length - 1) / 2) * 0.07)
           if (p.node.userData.shrink !== undefined) p.node.position.copy(at)

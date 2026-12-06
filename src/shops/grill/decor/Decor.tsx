@@ -548,9 +548,13 @@ useGLTF.preload(RICETUB_URL)
 // (the rice tub's own piece is gone: it's on the takeaway table by the till as its warming tub (the owner's, 2026-11-11): GuestBar3D's
 // WarmTub, through useRiceTub above)
 
-/** when something was last taken out of the ingredient fridge (Roasting sets it as an order is brought out raw to the tray) */
-export const FRIDGE_KICK = { at: -1e9 }
-if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __fridgeKick?: typeof FRIDGE_KICK }).__fridgeKick = FRIDGE_KICK
+/**
+ * (item 1212, the owner's 「二廚開完冰箱後，冰箱沒能馬上關」) the freezer's lid as a hand holds it: how far up (radians), set each frame it's
+ * held (`at`, the page's clock): the second cook's, lifting it by its front edge, holding it part way up as he reaches in under it and
+ * letting it down shut before he turns away (Roasting's CrewWalk, game/freezerTake). It sprang up by itself (FRIDGE_KICK) as he got
+ * there, or as an order came out with no one to fetch it, and stood up 1.8 s by the clock on the wall: he'd gone back to his board.
+ */
+export const FREEZER_HELD = { up: 0, at: -1e9 }
 /** the freezer's lid, opened by hand (a click): it stays up till it's clicked shut */
 export const FREEZER = { open: false }
 const LID_AT = new THREE.Vector3()
@@ -604,7 +608,8 @@ useGLTF.preload(FREEZER_URL)
  * The ingredient freezer (blender/freezer.py): a wide chest freezer along the kitchen's back wall by the staff door, pale blue-white on a
  * dark plinth, its compressor housing at the right end (louvres, the temperature display and the red lamp), the lid hinged on its back
  * edge, no ink lines round it. Inside, as a fish shop's freezer: whole fish glazed in ice, vacuum-packed fillets, a styrofoam fish box,
- * the saury in a wire basket, blocks of ice, the stock packed below. Its lid swings up for a moment each time something's taken out for an order, a cool light spilling out over what's in it,
+ * the saury in a wire basket, blocks of ice, the stock packed below. Its lid's lifted by the second cook's hand as he takes something out
+ * for an order (item 1212: held part way up, let down shut before he turns away), a cool light spilling out over what's in it as it's up,
  * and it can be opened by hand, a click (and shut again with another). Its display shows the temperature inside, and the knob under it sets the thermostat (game/freezer).
  */
 function IngredientFridge() {
@@ -662,7 +667,10 @@ function IngredientFridge() {
   // (the lid heard: its seal let go as it's lifted, a muffled knock as it comes down shut (the owner's), as loud as it's near)
   const lidHeard = useRef({ open: 0, down: true })
   useFrame(({ camera }, dt) => {
-    const open = FREEZER.open || performance.now() - FRIDGE_KICK.at < 1800 ? 1 : 0
+    // (item 1212: held by a hand this frame, where the hand has it; else up as it's been clicked open, or down shut)
+    const held = performance.now() - FREEZER_HELD.at < 250
+    const up = held ? FREEZER_HELD.up : lid.current ? -lid.current.rotation.x : 0
+    const open = FREEZER.open || up > 0.05 ? 1 : 0
     const heard = lidHeard.current
     const near = () => (lid.current ? Math.max(0, 1 - lid.current.getWorldPosition(LID_AT).distanceTo(camera.position) / 12) : 1)
     if (open && !heard.open) coolerDoorSound(true, near(), true)
@@ -679,10 +687,14 @@ function IngredientFridge() {
     // (the knob turns to its setting, a quick ease)
     if (knobCap.current) knobCap.current.rotation.z += (knobTurn(FREEZER_TEMP.set) - knobCap.current.rotation.z) * Math.min(1, dt * 12)
     // (the lid hinged on its back edge, swinging up and over)
-    if (lid.current) lid.current.rotation.x += ((-open * 1.85) - lid.current.rotation.x) * 0.1
+    if (lid.current) {
+      if (held) lid.current.rotation.x = -FREEZER_HELD.up
+      else lid.current.rotation.x += ((FREEZER.open ? -1.85 : 0) - lid.current.rotation.x) * 0.1
+    }
     // (shut, nothing inside can be seen: not drawn; open, empty with none of its foods in stock (item 182: full under a panel saying 0))
     if (goods) goods.visible = (!lid.current || lid.current.rotation.x < -0.02) && anyInStock(FROZEN_FOODS)
-    if (light.current) light.current.intensity += (open * 0.45 - light.current.intensity) * 0.12
+    // (as much light out as the lid's up: a hand's lift (29 degrees) a little over half of it)
+    if (light.current) light.current.intensity += (Math.min(1, (lid.current ? -lid.current.rotation.x : open) / 0.9) * 0.45 - light.current.intensity) * 0.12
   })
   const W = 1.5, H = 0.86, HOUSE = 0.34
   return (
