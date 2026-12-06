@@ -11,7 +11,9 @@ import { DORM_LAYER, FLOOR, lightsBoth } from '@/scene/props/floors'
 import { VIEW_SPOTS, viewKey, viewName, type ViewId } from '@/data/views'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { OVERVIEW_TARGET } from '@/app/camera'
-import { CASTER_R, SUN_MAP, setIndoorBox, setIndoorWindow, sunLeavesOut } from '@/scene/render/indoorSun'
+import { CASTER_R, SUN_MAP, setIndoorBox, setIndoorOccluder, setIndoorWindow, setIndoorWindowOpen, sunLeavesOut } from '@/scene/render/indoorSun'
+import { BLIND, ROUND_AIR } from '@/shops/grill/dining/roundWindow'
+import { DOOR_OPEN } from '@/shops/grill/guestbar/shopFront'
 import { asDrawn } from '@/scene/render/worldMerge'
 import { DORM_AT } from '@/shops/grill/rooms/DormRoom'
 import { VIEWCAM_TURN } from '@/app/camera'
@@ -43,32 +45,95 @@ const WORLD_FRAME = new THREE.Matrix4()
  * how much it lets in. The round window, the room's biggest; the door, its lattice and the transom over it; the paper window by the till;
  * the stock room's window low on its back wall
  */
-const SHOP_WINDOWS: { at: THREE.Vector3Tuple; out: THREE.Vector3Tuple; reach: number; gain: number }[] = [
-  { at: [1.62, 0.85, -1.07], out: [1, 0, 0], reach: 3.6, gain: 1 },
-  { at: [1.05, 0.95, 3.64], out: [0, 0, 1], reach: 3.2, gain: 1 },
+// (item 1250, 1255: the first two, the round window and the door, each with its spill (scene/render/indoorSun): its middle a little over
+// the floor in front of it (the round window's over the sun's patch, measured, its middle at 0.99, 0, -1.07; the door's over the stones
+// just in from its leaves), how big; how much each lets in and how strong its spill is set each frame by how open it is)
+const SHOP_WINDOWS: { at: THREE.Vector3Tuple; out: THREE.Vector3Tuple; reach: number; gain: number; spill?: { at: THREE.Vector3Tuple; r: number } }[] = [
+  { at: [1.62, 0.85, -1.07], out: [1, 0, 0], reach: 3.6, gain: 1, spill: { at: [1.05, 0.3, -1.07], r: 1.1 } },
+  { at: [1.05, 0.95, 3.64], out: [0, 0, 1], reach: 3.2, gain: 1, spill: { at: [1.05, 0.25, 3.05], r: 0.8 } },
   { at: [-0.32, 0.35, 3.54], out: [0, 0, 1], reach: 1.3, gain: 0.5 },
   { at: [-2.24, 1.34, -5.6], out: [0, 0, -1], reach: 1.6, gain: 0.85 },
 ]
+/**
+ * (item 1250, the owner's 「開窗的時候，這一圈應該會明顯亮一點，你可以參考一些漫反射AO原理」; item 1255, 「門打開時，應會有很明顯的光源近來」)
+ * What keeps the round window's light and the door's off what's behind them (scene/render/indoorSun's occluders, in the room floor's frame
+ * as the rest, measured): the bar's body (its guests' face at -0.02, the kitchen's at -0.28, up to its top's underside, all its length) from
+ * the round window, the kitchen's floor behind it in its shade; the till's counter (its default place; as it stands, once it's found) from
+ * the door. Each a hair inside what it stands for, the faces it's of lit as they were; through 0.12 of it the light's shut out wholly
+ */
+const BAR_BODY = { min: [-0.3, -0.05, -2.41] as THREE.Vector3Tuple, max: [-0.02, 0.465, 1.98] as THREE.Vector3Tuple, soft: 0.12 }
+const TILL_BODY = { min: [-0.725, -0.12, 2.365] as THREE.Vector3Tuple, max: [0.185, 0.685, 3.655] as THREE.Vector3Tuple, soft: 0.12 }
+/**
+ * (item 1250) how much the round window lets in as its shoji's slid open (ROUND_AIR, 0..1) and its blind let down (BLIND's cover, 0..1, half
+ * as it hangs at the start): shut, its paper lets the sky's light through, a little less than open; its spill (the sun's patch on the floor
+ * and the sky through the opening, lit round about) a glow off the paper shut, all of it open; the blind takes some of the light and most of
+ * the spill (its slats in the sun's way)
+ */
+const ROUND_SHUT = 0.92, ROUND_OPENED = 1.25, ROUND_FILL = 2.2, ROUND_FILL_SHUT = 0.18, BLIND_HALF = 0.4375
+/** (item 1255) the door's: shut, its frosted glass and lattice let some of the street's light in, and little spill; open, all of it */
+const DOOR_SHUT = 0.7, DOOR_OPENED = 1.05, DOOR_FILL = 1.6, DOOR_FILL_SHUT = 0.1
+const INV = new THREE.Matrix4(), TO_ROOM = new THREE.Matrix4(), TILL_BOX = new THREE.Box3(), PART_BOX = new THREE.Box3()
 /** sets them, once the room's floor is there (its frame the shop's); taken away as it's gone */
+// (item 1250, 1255: and each frame how open the round window and the door are, for how much of their light comes in)
 export const IndoorSun = memo(function IndoorSun() {
   const scene = useThree((s) => s.scene)
   const done = useRef(false)
-  useFrame(() => {
-    if (done.current) return
-    const f = scene.getObjectByName('room-floor')
-    if (!f) return
-    f.updateWorldMatrix(true, false)
-    SHOP_INDOORS.forEach((b, i) => setIndoorBox(i, { frame: f.matrixWorld, ...b, soft: INDOOR_SOFT }))
-    setIndoorBox(SHOP_INDOORS.length, { frame: WORLD_FRAME, ...DORM_INDOORS, soft: 0.1 })
-    // (item 1223: and the windows the daylight comes in by, out into the world with it)
-    const s = f.getWorldScale(new THREE.Vector3()).x
-    SHOP_WINDOWS.forEach((w, i) => setIndoorWindow(i, { at: new THREE.Vector3(...w.at).applyMatrix4(f.matrixWorld),
-      out: new THREE.Vector3(...w.out).transformDirection(f.matrixWorld), reach: w.reach * s, gain: w.gain }))
-    done.current = true
+  const floor = useRef<THREE.Object3D | null>(null)
+  const till = useRef<{ o: THREE.Object3D | null; next: number; tries: number }>({ o: null, next: 0, tries: 0 })
+  useFrame(({ clock }) => {
+    if (!done.current) {
+      const f = scene.getObjectByName('room-floor')
+      if (!f) return
+      f.updateWorldMatrix(true, false)
+      SHOP_INDOORS.forEach((b, i) => setIndoorBox(i, { frame: f.matrixWorld, ...b, soft: INDOOR_SOFT }))
+      setIndoorBox(SHOP_INDOORS.length, { frame: WORLD_FRAME, ...DORM_INDOORS, soft: 0.1 })
+      // (item 1223: and the windows the daylight comes in by, out into the world with it)
+      const s = f.getWorldScale(new THREE.Vector3()).x
+      SHOP_WINDOWS.forEach((w, i) => setIndoorWindow(i, { at: new THREE.Vector3(...w.at).applyMatrix4(f.matrixWorld),
+        out: new THREE.Vector3(...w.out).transformDirection(f.matrixWorld), reach: w.reach * s, gain: w.gain,
+        spill: w.spill && { at: new THREE.Vector3(...w.spill.at).applyMatrix4(f.matrixWorld), r: w.spill.r * s } }))
+      // (item 1250, 1255: and what keeps the light off what's behind it)
+      setIndoorOccluder(0, { frame: f.matrixWorld, ...BAR_BODY })
+      setIndoorOccluder(1, { frame: f.matrixWorld, ...TILL_BODY })
+      floor.current = f
+      done.current = true
+    }
+    // (item 1250: the round window's light as open as it is, as much as the blind lets through; item 1255: the door's)
+    const k = ROUND_AIR.k, blind = 1 - 0.3 * (BLIND.cover - BLIND_HALF)
+    setIndoorWindowOpen(0, blind * (ROUND_SHUT + (ROUND_OPENED - ROUND_SHUT) * k),
+      ROUND_FILL * (1 - 0.75 * BLIND.cover) * (ROUND_FILL_SHUT + (1 - ROUND_FILL_SHUT) * k))
+    const d = DOOR_OPEN.k
+    setIndoorWindowOpen(1, DOOR_SHUT + (DOOR_OPENED - DOOR_SHUT) * d, DOOR_FILL * (DOOR_FILL_SHUT + (1 - DOOR_FILL_SHUT) * d))
+    // (item 1255: the till's counter as it stands (it can be moved), its box in the room's frame: looked for once a second till it's found,
+    // then measured again every few seconds; its default box till then)
+    const t = till.current, now = clock.elapsedTime
+    if (now < t.next || !floor.current) return
+    if (!t.o) {
+      if (t.tries++ > 120) { t.next = Infinity; return }
+      scene.traverse((o) => { if (!t.o && o.userData.editId === 'till-counter') t.o = o })
+      t.next = now + 1
+      if (!t.o) return
+    }
+    t.next = now + 3
+    if (!t.o.parent) { t.o = null; t.tries = 0; return }
+    INV.copy(floor.current.matrixWorld).invert()
+    TILL_BOX.makeEmpty()
+    t.o.updateWorldMatrix(true, true)
+    t.o.traverseVisible((o) => {
+      const g = (o as THREE.Mesh).isMesh ? (o as THREE.Mesh).geometry : null
+      if (!g) return
+      if (!g.boundingBox) g.computeBoundingBox()
+      TILL_BOX.union(PART_BOX.copy(g.boundingBox!).applyMatrix4(TO_ROOM.multiplyMatrices(INV, o.matrixWorld)))
+    })
+    if (TILL_BOX.isEmpty()) return
+    setIndoorOccluder(1, { frame: floor.current.matrixWorld, soft: TILL_BODY.soft, min: [TILL_BOX.min.x + 0.005, TILL_BOX.min.y - 0.12, TILL_BOX.min.z + 0.005],
+      max: [TILL_BOX.max.x - 0.005, TILL_BOX.max.y - 0.005, TILL_BOX.max.z - 0.005] })
   })
   useEffect(() => () => {
     for (let i = 0; i <= SHOP_INDOORS.length; i++) setIndoorBox(i, null)
     SHOP_WINDOWS.forEach((_, i) => setIndoorWindow(i, null))
+    setIndoorOccluder(0, null)
+    setIndoorOccluder(1, null)
   }, [])
   return null
 })

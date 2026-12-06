@@ -15,6 +15,7 @@
     "preview": "vite preview",
     "bump": "node scripts/bump-version.js",
     "bench": "node tests/e2e/bench.mjs",
+    "slim": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/slim.ps1",
     "assets:report": "node scripts/asset-report.mjs",
     "assets:optimize": "node scripts/optimize-glb.mjs"
   },

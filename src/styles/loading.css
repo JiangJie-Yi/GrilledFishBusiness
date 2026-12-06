@@ -62,12 +62,12 @@
 .loading-board p b { font-weight: 400; color: #f0cf8a; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
 /* (the bar: a strip of coal in a fine gold line, catching from its left as the files come in, dark red to the hot yellow at its head, its glow
    growing as it goes. Its own box for laying out (contain): the fill's width eases on every frame, and the whole veil was laid out again
-   with it) */
-.loading-bar { width: min(340px, 70vw); height: 5px; border-radius: 3px; background: #0b0705; contain: size layout;
+   with it; item 1246, the owner's 「跑條粗一些」: 10 px thick, 5 it was) */
+.loading-bar { width: min(340px, 70vw); height: 10px; border-radius: 5px; background: #0b0705; contain: size layout;
   box-shadow: 0 0 0 1px rgb(201 162 74 / 0.3), inset 0 1px 2px rgb(0 0 0 / 0.7); }
 .loading-bar i {
   --done: 0;
-  display: block; height: 100%; border-radius: 3px; transition: width 0.3s ease;
+  display: block; height: 100%; border-radius: 5px; transition: width 0.3s ease;
   background: linear-gradient(90deg, #4a1205, #a8300b 35%, #ee7424 74%, #ffd98e);
   box-shadow: 0 0 calc(5px + var(--done) * 9px) rgb(255 120 40 / calc(0.35 + var(--done) * 0.35));
   position: relative; overflow: hidden;
@@ -98,7 +98,7 @@
    frame, item 798); the word and the button only once its own script finds nothing's come for a while) */
 #boot .loading-bar { position: relative; overflow: hidden; }
 #boot .loading-bar i { display: none; }
-#boot .loading-bar::before { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 30%; border-radius: 3px;
+#boot .loading-bar::before { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 30%; border-radius: 5px;
   background: linear-gradient(90deg, transparent, #b8360c 30%, #ffb45a 62%, transparent); animation: loading-to-fro 1.5s ease-in-out infinite alternate; }
 @keyframes loading-to-fro { from { transform: translateX(-70%); } to { transform: translateX(310%); } }
 #boot .loading-stuck { display: none; }

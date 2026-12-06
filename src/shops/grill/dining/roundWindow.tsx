@@ -271,9 +271,11 @@ const SLAT_T = 0.004, ROLL_MIN = 0.012
 const rollR = (foot: number) => Math.sqrt(ROLL_MIN * ROLL_MIN + (SLAT_T * (foot - BLIND_FOOT.down)) / Math.PI)
 /** the blind as it hangs now (its foot), and how much of the window's round (-0.4..0.4) it's over, and of the window's lower half */
 const blindCover = (foot: number) => ({ all: THREE.MathUtils.clamp((0.4 - foot) / 0.8, 0, 1), low: THREE.MathUtils.clamp(-foot / 0.4, 0, 1) })
-const BLIND = { foot: BLIND_FOOT.half, cover: blindCover(BLIND_FOOT.half).all, coverLow: blindCover(BLIND_FOOT.half).low, drawn: -1 }
-/** how far the round window's shoji is slid open (0..1, RoundShoji each frame): the air through it moves the blind (item 365) */
-const ROUND_AIR = { k: 0 }
+// (item 1250: and how much of it it covers, for the room's light by the window (app/sceneParts' IndoorSun))
+export const BLIND = { foot: BLIND_FOOT.half, cover: blindCover(BLIND_FOOT.half).all, coverLow: blindCover(BLIND_FOOT.half).low, drawn: -1 }
+/** how far the round window's shoji is slid open (0..1, RoundShoji each frame): the air through it moves the blind (item 365); and (item
+ * 1250) the room's light by the window is as much as it's open (app/sceneParts' IndoorSun), its glows and the patch on the floor */
+export const ROUND_AIR = { k: 0 }
 if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __roundAir: ROUND_AIR })
 /** what of the window's light gets through it over what it covers */
 const BLIND_PASS = 0.25
@@ -388,7 +390,7 @@ export function Sudare() {
       BLIND.coverLow = c.low
       // (the window's light as much of it's let through: at once on its glows, and the floor's patch painted again now and then as it moves)
       applySkyGlows()
-      if (Math.abs(c.all - BLIND.drawn) > 0.01 || s.t >= 1) { BLIND.drawn = c.all; paintFall(c.all) }
+      if (Math.abs(c.all - BLIND.drawn) > 0.01 || s.t >= 1) { BLIND.drawn = c.all; paintFall(c.all, ROUND_AIR.k) }
     }
   })
   const says = () => BLIND_SAYS[st.current.way]
@@ -995,6 +997,12 @@ export function RoundShoji() {
     const e = s.k * s.k * (3 - 2 * s.k)
     halves.current.forEach((h, i) => { if (h) h.position.z = (i ? 1 : -1) * e * (R + 0.02) })
     ROUND_AIR.k = e
+    // (item 1250: the window's light as open as it is: its glows at once, the floor's patch painted again as it slides (every 5%) and at its end)
+    if (e !== FALL_OPEN.k && (Math.abs(e - FALL_OPEN.k) > 0.05 || e === 0 || e === 1)) {
+      FALL_OPEN.k = e
+      applySkyGlows()
+      paintFall(BLIND.cover, e)
+    }
   })
   const says = () => (st.current.open ? '點一下關上' : '點一下打開（左右拉開）')
   return (
@@ -1071,7 +1079,10 @@ const DAYLIGHT = (() => {
  * as the blind covers of the window (item 338: `cover`, from the patch's far end, where the window's top throws its light, the way the
  * shaft slants in) the blind's slats' shadows across it, fine stripes letting a quarter of it through, soft at the blind's foot
  */
-function paintFall(cover: number) {
+// (item 1250: and as open as the shoji is (`open`, 0..1): shut, the lattice's bars dark across it and its lower half's paper letting no sun
+// straight through, that half of the patch (its end by the wall, where the window's foot throws its light) only a soft glow off the paper;
+// slid open, the halves in the wall: all of it, no bars)
+function paintFall(cover: number, open = 0) {
   const c = DAYLIGHT.fallCanvas
   if (!c || !DAYLIGHT.fall) return
   const f = c.getContext('2d')!
@@ -1085,9 +1096,14 @@ function paintFall(cover: number) {
   f.filter = 'blur(5px)'
   f.fillStyle = 'rgba(255,255,255,0.95)'
   f.beginPath(); f.arc(64, 64, 52, 0, Math.PI * 2); f.fill()
-  f.filter = 'blur(2px)'
   f.globalCompositeOperation = 'destination-out'
-  f.fillStyle = 'rgba(0,0,0,0.75)'
+  if (open < 0.999) {
+    f.filter = 'blur(9px)'
+    f.fillStyle = `rgba(0,0,0,${(0.72 * (1 - open)).toFixed(3)})`
+    f.fillRect(66, -20, 90, 168)
+  }
+  f.filter = 'blur(2px)'
+  f.fillStyle = `rgba(0,0,0,${(0.75 * (1 - open)).toFixed(3)})`
   for (const x of [46, 82]) f.fillRect(x - 3, 0, 6, 128)
   for (const y of [38, 64, 90]) f.fillRect(0, y - 2.5, 128, 5)
   f.restore()
@@ -1107,12 +1123,15 @@ function paintFall(cover: number) {
 }
 // (painted once at the start, as the blind hangs then)
 if (typeof document !== 'undefined') paintFall(BLIND.cover)
+/** (item 1250) how open the shoji was as the patch was last painted */
+const FALL_OPEN = { k: 0 }
 /** the light from outside about the round window, by the part of the day: its colour, and how strong (none by day, the sky's light all
  * over then) */
-const SKY_GLOWS: { m: THREE.MeshBasicMaterial; looks: Record<Sky, [string, number]>; blinded: boolean }[] = []
-/** a glow of the window's light, by the part of the day, and (`blinded`) dimmed as the blind covers the window (item 338) */
-function skyGlow(m: THREE.MeshBasicMaterial, looks: Record<Sky, [string, number]>, blinded = true) {
-  SKY_GLOWS.push({ m, looks, blinded })
+const SKY_GLOWS: { m: THREE.MeshBasicMaterial; looks: Record<Sky, [string, number]>; blinded: boolean; opened: number }[] = []
+/** a glow of the window's light, by the part of the day, and (`blinded`) dimmed as the blind covers the window (item 338); and (item 1250)
+ * `opened` more of it (a share of it) with the shoji slid open */
+function skyGlow(m: THREE.MeshBasicMaterial, looks: Record<Sky, [string, number]>, blinded = true, opened = 0) {
+  SKY_GLOWS.push({ m, looks, blinded, opened })
   const [c, o] = looks[skyNow()]
   m.color.set(c)
   m.opacity = o
@@ -1121,20 +1140,21 @@ function skyGlow(m: THREE.MeshBasicMaterial, looks: Record<Sky, [string, number]
 /** every glow as the part of the day and the blind have it now */
 function applySkyGlows() {
   const s = skyNow(), k = 1 - (1 - BLIND_PASS) * BLIND.cover
-  for (const { m, looks, blinded } of SKY_GLOWS) { m.color.set(looks[s][0]); m.opacity = looks[s][1] * (blinded ? k : 1) }
+  for (const { m, looks, blinded, opened } of SKY_GLOWS) { m.color.set(looks[s][0]); m.opacity = looks[s][1] * (blinded ? k : 1) * (1 + opened * ROUND_AIR.k) }
 }
 if (typeof document !== 'undefined') onSky(applySkyGlows)
 // (by night the moon's faint blue glow round the window and its shaft slanting in, dust drifting in it (WindowDust); at dusk the evening
 // sun's, orange and stronger; at dawn only a faint rose glow round it (the morning sun's on the room's other side); by day none)
 // (and by day (item 306, the owner's: 「光照跟陰影感還不行，尤其是白天，不太真實」): the plaster round it a little lit, a faint warm shaft of the
 // sun slanting in, and its patch on the floor where it falls, the lattice's bars across it)
+// (item 1250: each a little stronger with the shoji slid open, the patch and the shaft the most: the sun straight in, no lattice, no paper)
 const WINDOW_HALO = skyGlow(new THREE.MeshBasicMaterial({ map: DAYLIGHT.halo, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-  toneMapped: false }), { day: ['#fff4dc', 0.14], dawn: ['#ffc6d4', 0.12], dusk: ['#ffc07c', 0.3], night: ['#8fc4ff', 0.22] })
+  toneMapped: false }), { day: ['#fff4dc', 0.14], dawn: ['#ffc6d4', 0.12], dusk: ['#ffc07c', 0.3], night: ['#8fc4ff', 0.22] }, true, 0.5)
 const SUNBEAM = skyGlow(new THREE.MeshBasicMaterial({ map: DAYLIGHT.beam, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-  toneMapped: false, side: THREE.DoubleSide }), { day: ['#fff1d6', 0.1], dawn: ['#ffd6de', 0], dusk: ['#ffb872', 0.22], night: ['#78b2ff', 0.15] })
+  toneMapped: false, side: THREE.DoubleSide }), { day: ['#fff1d6', 0.1], dawn: ['#ffd6de', 0], dusk: ['#ffb872', 0.22], night: ['#78b2ff', 0.15] }, true, 1)
 // (the patch on the floor not dimmed as a whole: the blind's shadows are painted on it, over as much of it as it covers (paintFall))
 const SUNFALL = skyGlow(new THREE.MeshBasicMaterial({ map: DAYLIGHT.fall, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-  toneMapped: false }), { day: ['#ffeccc', 0.3], dawn: ['#ffd6c8', 0.1], dusk: ['#ffb46e', 0.34], night: ['#9cc0ff', 0.1] }, false)
+  toneMapped: false }), { day: ['#ffeccc', 0.3], dawn: ['#ffd6c8', 0.1], dusk: ['#ffb46e', 0.34], night: ['#9cc0ff', 0.1] }, false, 0.6)
 /** the dust in the moon's shaft by night, in the evening sun's at dusk: specks drifting slowly down it and about, catching its light (in the
  * window's frame, as the shaft) */
 // (24 of them, the owner's: fewer specks; they were 46)

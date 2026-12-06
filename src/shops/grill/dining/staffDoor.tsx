@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { mergeByMaterial } from '@/scene/render/StaticBatch'
 import { glowLeave, glowOnly } from '@/scene/interact/hoverGlow'
 import { inkModel, inkTogether } from '@/scene/render/inkHull'
-import { paintOuting } from '@/shops/grill/decor/wallPhotos'
+import { OUTING_PX, paintOuting } from '@/shops/grill/decor/wallPhotos'
 import { useGLTF } from '@react-three/drei'
 import { brushText, signTexture } from '@/scene/props/signFont'
 import { STAFF_DOOR_HOLD, tipOver, WC_W, nameOver } from '@/shops/grill/bar'
@@ -318,7 +318,8 @@ export const OUTING_W = 0.65, OUTING_H = 0.51, OUTING_T = 0.02
 /** its middle along the wall from the staff door's (the door's frame ends 0.47 along, the scroll starts 1.38 along: the middle of between) */
 export const OUTING_ALONG = 0.93
 let OUTING_ZH = true
-const OUTING_TEX = signTexture(640, 500, (g, w, h) => paintOuting(g, w, h, OUTING_ZH))
+// (item 1252: its picture painted at 1.5 times the 640 by 500 it was, to be read close)
+const OUTING_TEX = signTexture(OUTING_PX[0], OUTING_PX[1], (g, w, h) => paintOuting(g, w, h, OUTING_ZH))
 const OUTING_FACE = new THREE.MeshToonMaterial({ color: '#ffffff', map: OUTING_TEX })
 const OUTING_EDGE = new THREE.MeshToonMaterial({ color: '#3a2416' })
 export function OutingPhoto() {

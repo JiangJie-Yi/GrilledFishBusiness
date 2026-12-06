@@ -1,4 +1,4 @@
-// The stray cat (items 1192, 1203, 1222): public/models/strayCat.glb made from the owner's Bicolor Cat (public/models/cat/bicolor_cat.glb,
+// The stray cat (items 1192, 1203, 1222): public/models/strayCat.glb made from the owner's Bicolor Cat (blender/sources/cat/bicolor_cat.glb,
 // kenchoo's, CC BY 4.0, via Sketchfab: credited in src/data/credits.ts, the About tab and README.md). The owner's 「可以的話把貓拿掉，用我給的
 // "…\public\models\cat"」: its body, its eyes and its whiskers as they are (their shapes, their UVs), put together as one mesh in their rest pose
 // (the cat standing, its feet on y 0, its nose along +z, its left +x, the model's own metres); its skin's joints taken onto the parts the game
@@ -13,7 +13,8 @@ import { Document, NodeIO, VertexLayout } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import sharp from 'sharp'
 
-const SRC = process.argv[2] ?? 'public/models/cat/bicolor_cat.glb'
+// (item 1261: the owner's original kept out of public/ (not copied into the build), and out of git, like the other downloads' originals)
+const SRC = process.argv[2] ?? 'blender/sources/cat/bicolor_cat.glb'
 const OUT = process.argv[3] ?? 'public/models/strayCat.glb'
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).setVertexLayout(VertexLayout.SEPARATE)
 

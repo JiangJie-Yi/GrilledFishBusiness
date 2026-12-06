@@ -27,6 +27,19 @@ const SHOP_BOXES = 4
  */
 const WINDOWS = 6
 const WINS: Float32Array[] = []
+/**
+ * (item 1250, the owner's 「開窗的時候，這一圈應該會明顯亮一點，你可以參考一些漫反射AO原理」; item 1255, 「門打開時，應會有很明顯的光源近來」)
+ * The first windows (the round window, the door) each have a box that keeps their light off what it stands between them and (the bar's
+ * body from the round window: the kitchen's floor behind it; the till from the door: the floor behind the till), as the indoor boxes are
+ * kept (its frame and half sizes, in its last row how long a stretch through it shuts the light out wholly: a graze through its edge lets
+ * some by, the edge of its shadow soft); and a spill: the light an open window or door throws in past what the daylight out of doors gives
+ * a point (the sun's patch on the floor and the sky through the opening lighting what's about them, given back off it all round, as the
+ * light off a bright floor is), in the window's third column (its middle, how big) and its fourth's first (how strong: how open it is)
+ */
+const OCCS = 2
+const OCCM: Float32Array[] = []
+/** (item 1250) how far (world units) off its face a point's way to the light is begun, clear of the box it's on the face of */
+const OCC_OFF = 0.02
 /** (item 1223) the share indoors away from the windows: its first two the sun's and the sky's (1, 1: as out of doors, till it's set) */
 const DAYLIGHT = new Float32Array(16)
 DAYLIGHT[0] = 1
@@ -71,6 +84,30 @@ float jgsWinAt( mat4 w, vec3 wp, vec3 n ) {
 	float facing = 0.55 + 0.45 * max( dot( n, to ), 0.0 );
 	return gain * near * ahead * facing;
 }
+// (item 1250, 1255) how much of the way from a to b is clear of box m (as the indoor boxes: world to its frame, its half sizes; its last row's
+// last how long a stretch through it shuts the light out wholly: a graze through its edge lets some by)
+${Array.from({ length: OCCS }, (_, i) => `uniform mat4 jgsOcc${i};`).join('\n')}
+float jgsClear( mat4 m, vec3 a, vec3 b ) {
+	vec4 h = vec4( m[ 0 ][ 3 ], m[ 1 ][ 3 ], m[ 2 ][ 3 ], m[ 3 ][ 3 ] );
+	if ( h.w <= 0.0 ) return 1.0;
+	vec3 pa = ( m * vec4( a, 1.0 ) ).xyz;
+	vec3 d = ( m * vec4( b, 1.0 ) ).xyz - pa;
+	d += step( abs( d ), vec3( 1e-6 ) ) * 1e-6;
+	vec3 t0 = ( - h.xyz - pa ) / d, t1 = ( h.xyz - pa ) / d;
+	vec3 lo = min( t0, t1 ), hi = max( t0, t1 );
+	float tIn = max( max( lo.x, lo.y ), max( lo.z, 0.0 ) ), tOut = min( min( hi.x, hi.y ), min( hi.z, 1.0 ) );
+	return 1.0 - smoothstep( 0.0, h.w, max( tOut - tIn, 0.0 ) * length( d ) );
+}
+// (item 1250, 1255) window w's spill at a point: all of it at its middle, falling away as an area light's does, gone by the window's reach;
+// on a face turned toward it more
+float jgsSpillAt( mat4 w, vec3 wp, vec3 n ) {
+	float s = w[ 3 ][ 0 ];
+	if ( s <= 0.0 ) return 0.0;
+	vec3 d = w[ 2 ].xyz - wp;
+	float d2 = dot( d, d ), r2 = w[ 2 ][ 3 ] * w[ 2 ][ 3 ];
+	float facing = 0.45 + 0.55 * max( dot( n, d * inversesqrt( max( d2, 1e-8 ) ) ), 0.0 );
+	return s * r2 / ( r2 + d2 ) * facing * ( 1.0 - smoothstep( 0.5 * w[ 0 ][ 3 ], w[ 0 ][ 3 ], sqrt( d2 ) ) );
+}
 `
 const DIR_START = '#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )'
 const DIR_INFO = '\t\tgetDirectionalLightInfo( directionalLight, directLight );\n'
@@ -93,20 +130,28 @@ function patch() {
   C.lights_fragment_begin = begin
     // (the sun's share inside, gathered as it's taken off its direct light: before its shadow, which then falls only out of doors)
     // (item 1223: and, indoors in the shop, how much of the daylight's there: the sky's fill and the sun's share, little away from the windows)
-    .replace(DIR_START, `vec3 jgsSunFill = vec3( 0.0 );\nfloat jgsIn = ${MARK}( geometryPosition );\nfloat jgsSky = 1.0, jgsSunIn = 1.0;\n{
+    // (item 1250, 1255: the first windows' light (the round window's, the door's) kept off what their boxes stand between them and a point, a
+    // way begun a hair off its face; and their spill, past the daylight's own, gathered (the sun's share by it, given back with it below))
+    .replace(DIR_START, `vec3 jgsSunFill = vec3( 0.0 );\nfloat jgsIn = ${MARK}( geometryPosition );\nfloat jgsSky = 1.0, jgsSunIn = 1.0, jgsSpill = 0.0;\n{
 	vec3 jgsWp = ( ( vec4( geometryPosition, 1.0 ) - viewMatrix[ 3 ] ) * viewMatrix ).xyz;
 	float jgsShop = jgsInShop( jgsWp );
 	if ( jgsShop > 0.0 ) {
 		vec3 jgsN = ( vec4( geometryNormal, 0.0 ) * viewMatrix ).xyz;
-		float jgsLit = clamp( ${Array.from({ length: WINDOWS }, (_, i) => `jgsWinAt( jgsWin${i}, jgsWp, jgsN )`).join(' + ')}, 0.0, 1.0 );
+		vec3 jgsOff = jgsWp + jgsN * ${OCC_OFF.toFixed(3)};
+${Array.from({ length: OCCS }, (_, i) => `\t\tfloat jgsW${i} = jgsWinAt( jgsWin${i}, jgsWp, jgsN ), jgsS${i} = jgsSpillAt( jgsWin${i}, jgsWp, jgsN );
+		if ( jgsW${i} > 0.0 ) jgsW${i} *= jgsClear( jgsOcc${i}, jgsOff, jgsWin${i}[ 0 ].xyz );
+		if ( jgsS${i} > 0.0 ) jgsS${i} *= jgsClear( jgsOcc${i}, jgsOff, jgsWin${i}[ 2 ].xyz );`).join('\n')}
+		float jgsLit = clamp( ${Array.from({ length: WINDOWS }, (_, i) => (i < OCCS ? `jgsW${i}` : `jgsWinAt( jgsWin${i}, jgsWp, jgsN )`)).join(' + ')}, 0.0, 1.0 );
 		jgsSunIn = mix( 1.0, mix( jgsIndoorDay[ 0 ][ 0 ], 1.0, jgsLit ), jgsShop );
 		jgsSky = mix( 1.0, mix( jgsIndoorDay[ 0 ][ 1 ], 1.0, jgsLit ), jgsShop );
+		jgsSpill = ( ${Array.from({ length: OCCS }, (_, i) => `jgsS${i}`).join(' + ')} ) * jgsShop;
 	}
 }\n\n${DIR_START}\n`)
     .replace(DIR_INFO, `${DIR_INFO}\n\t\tjgsSunFill += directLight.color * jgsIn;\n\t\tdirectLight.color *= 1.0 - jgsIn;\n`)
     // (and given back with the room's soft light, from all round, a little more from above; item 1223: indoors in the shop the sky's fill and
     // it as much as comes in by the windows)
-    .replace(GRID, `\tirradiance *= jgsSky;\n\tirradiance += jgsSunFill * jgsSunIn * ( ${FILL_BASE.toFixed(3)} + ${FILL_UP.toFixed(3)} * ( vec4( geometryNormal, 0.0 ) * viewMatrix ).y );\n\n${GRID}`)
+    // (item 1250, 1255: and the open window's and door's spill with it)
+    .replace(GRID, `\tirradiance *= jgsSky;\n\tirradiance += jgsSunFill * ( jgsSunIn * ( ${FILL_BASE.toFixed(3)} + ${FILL_UP.toFixed(3)} * ( vec4( geometryNormal, 0.0 ) * viewMatrix ).y ) + jgsSpill );\n\n${GRID}`)
   // (item 1223: the environment's soft light as much as the sky's)
   C.lights_fragment_maps = C.lights_fragment_maps.replace(IBL, `iblIrradiance += getIBLIrradiance( geometryNormal ) * jgsSky;`)
   // (each lit material's own uniforms, cloned from these as its program's made, the matrices shared)
@@ -122,12 +167,18 @@ function patch() {
     for (const k of ['standard', 'physical', 'toon', 'lambert', 'phong']) lib[k].uniforms[`jgsWin${i}`] = { value: WINS[i] }
   }
   for (const k of ['standard', 'physical', 'toon', 'lambert', 'phong']) lib[k].uniforms.jgsIndoorDay = { value: DAYLIGHT }
+  // (item 1250, 1255: the boxes that keep the first windows' light off, shared the same way)
+  for (let i = 0; i < OCCS; i++) {
+    OCCM[i] = (lib.standard.uniforms[`jgsOcc${i}`]?.value as Float32Array | undefined) ?? new Float32Array(16)
+    for (const k of ['standard', 'physical', 'toon', 'lambert', 'phong']) lib[k].uniforms[`jgsOcc${i}`] = { value: OCCM[i] }
+  }
 }
 patch()
 if (!MATS.length) {
   const lib = THREE.ShaderLib as Record<string, { uniforms: Record<string, THREE.IUniform> }>
   for (let i = 0; i < BOXES; i++) MATS[i] = (lib.standard.uniforms[`jgsIndoor${i}`]?.value as Float32Array | undefined) ?? new Float32Array(16)
   for (let i = 0; i < WINDOWS; i++) WINS[i] = (lib.standard.uniforms[`jgsWin${i}`]?.value as Float32Array | undefined) ?? new Float32Array(16)
+  for (let i = 0; i < OCCS; i++) OCCM[i] = (lib.standard.uniforms[`jgsOcc${i}`]?.value as Float32Array | undefined) ?? new Float32Array(16)
 }
 /** (item 1223) the shop's daylight inside, as the time of day is: how much of the sun's share and of the sky's fill a point indoors away from
  * any window has, of what it would have out of doors (by a window, all of it) */
@@ -139,12 +190,42 @@ export function setIndoorDaylight(sun: number, sky: number) {
 }
 /** (item 1223) window `i` the daylight comes in by: its middle in the world, the way out of it (a unit vector in the world), how far into the
  * room its light goes (world units) and how much it lets in (0..1); `null` takes it away */
-export function setIndoorWindow(i: number, w: { at: THREE.Vector3; out: THREE.Vector3; reach: number; gain: number } | null) {
+// (item 1250, 1255: and, for the first ones, where its spill's middle is and how big (world units); how strong it is set as it's opened)
+export function setIndoorWindow(i: number, w: { at: THREE.Vector3; out: THREE.Vector3; reach: number; gain: number; spill?: { at: THREE.Vector3; r: number } } | null) {
   const e = WINS[i]
   if (!e) return
   if (!w) { e.fill(0); return }
   e[0] = w.at.x; e[1] = w.at.y; e[2] = w.at.z; e[3] = w.reach
   e[4] = w.out.x; e[5] = w.out.y; e[6] = w.out.z; e[7] = w.gain
+  if (w.spill) { e[8] = w.spill.at.x; e[9] = w.spill.at.y; e[10] = w.spill.at.z; e[11] = w.spill.r }
+}
+/** (item 1250, 1255) how much window `i` lets in now (its gain, 0..1: how open it is, its blind) and how strong its spill is (0 none): each
+ * frame, two numbers in the shared uniforms */
+export function setIndoorWindowOpen(i: number, gain: number, spill: number) {
+  const e = WINS[i]
+  if (!e || (e[0] === 0 && e[1] === 0 && e[2] === 0)) return
+  e[7] = gain
+  e[12] = i < OCCS ? spill : 0
+}
+/**
+ * (item 1250, 1255) the box that keeps window `i`'s light off what's behind it: `frame` its frame in the world (a group's matrixWorld, its
+ * scale the box's units), `min`/`max` its corners in that frame's units, `soft` how long a stretch through it (the frame's units) shuts the
+ * light out wholly; `null` takes it away
+ */
+export function setIndoorOccluder(i: number, box: { frame: THREE.Matrix4; min: THREE.Vector3Tuple; max: THREE.Vector3Tuple; soft: number } | null) {
+  const e = OCCM[i]
+  if (!e) return
+  if (!box) { e.fill(0); return }
+  const pos = new THREE.Vector3(), scale = new THREE.Vector3()
+  box.frame.decompose(pos, Q, scale)
+  const s = scale.x
+  C.set((box.min[0] + box.max[0]) / 2, (box.min[1] + box.max[1]) / 2, (box.min[2] + box.max[2]) / 2).applyMatrix4(box.frame)
+  M.compose(C, Q, ONE).invert()
+  e.set(M.elements)
+  e[3] = ((box.max[0] - box.min[0]) / 2) * s
+  e[7] = ((box.max[1] - box.min[1]) / 2) * s
+  e[11] = ((box.max[2] - box.min[2]) / 2) * s
+  e[15] = box.soft * s
 }
 
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), C = new THREE.Vector3()
