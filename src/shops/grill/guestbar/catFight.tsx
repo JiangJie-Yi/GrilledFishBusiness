@@ -17,7 +17,7 @@ import { memo, useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
-import { CAT_COATS, catWay, catYield, sideWay, type CatCoat, type CatPoint, type CatStreet, type CatVisit } from '@/game/world/strayCats'
+import { catWay, catYield, sideWay, type CatCoat, type CatPoint, type CatStreet, type CatVisit } from '@/game/world/strayCats'
 import { CREEP, FIRST_FIGHT, SEE, fightBeat, fightBroken, fightGap, fightsNow, planCatFight, striker, type FightBeat, type FightPlan } from '@/game/world/catFight'
 import { FIGURE_BOXES } from '@/scene/people/FigureHit'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
@@ -26,8 +26,8 @@ import { tick } from '@/scene/kit/speed'
 import { getClock } from '@/ui/kit/clockStore'
 import { CAT_FIGHT, nameOver } from '@/shops/grill/bar'
 import { growlSound, hissSound, screechSound, yowlSound } from '@/shops/grill/sounds/catSound'
-import { CATS_OUT, CAT_TIP_TITLE, CAT_URL, COAT_NAME, DASH, DASH_S, FADE_LEN, KEYS, SLOW, STRIDE, TROT, TROT_STRIDE, WALK, gait, groundUnder, makeFigure,
-  posed, stand, zero, type CatStone, type Figure, type Pose } from './strayCat'
+import { CATS_OUT, CAT_TIP_TITLE, CAT_URL, COAT_NAME, DASH, DASH_S, FADE_LEN, KEYS, SLOW, STRIDE, TROT, TROT_STRIDE, WALK, coatOn, gait, groundUnder,
+  crouch, makeFigure, posed, stand, zero, type CatStone, type Figure, type Pose } from './strayCat'
 
 /** its pace stalking the other (the street's units a second), and how far a stalk's whole round of steps carries it */
 const STALK = WALK * 0.55, STALK_STRIDE = STRIDE * 0.8
@@ -52,7 +52,7 @@ const fightHint = (coat: CatCoat) => `附近的${COAT_NAME[coat]}貓，正在跟
 
 /** squaring up: up on its straight legs, its fur on end (bigger all over, its tail a bottle-brush), its head low and turned to the other
  * (`look`), its tail up and stiff, its tip lashing */
-function threat(p: Pose, look: number, t: number) {
+export function threat(p: Pose, look: number, t: number) {
   Object.assign(p, zero())
   p.bl1 = p.br1 = 0.05; p.bl2 = p.br2 = -0.05
   p.hx = 0.3; p.hy = look
@@ -61,13 +61,13 @@ function threat(p: Pose, look: number, t: number) {
   p.puff = 1
 }
 /** yowling: its head up and its mouth's way open (`k` 0..1 through the yowl) */
-function yowling(p: Pose, k: number) {
+export function yowling(p: Pose, k: number) {
   const u = Math.sin(Math.PI * Math.min(1, Math.max(0, k)))
   p.hx -= 0.4 * u
 }
 /** a swat (`k` 0..1 through it): a forepaw (`left`, its left) raised high (to 0.3 through it), held there a moment, and lashed down at
  * the other (0.4 to 0.5), its front lunging in, its head pulled back */
-function swat(p: Pose, look: number, t: number, k: number, left: boolean) {
+export function swat(p: Pose, look: number, t: number, k: number, left: boolean) {
   threat(p, look, t)
   const up = k < 0.3 ? easeIO(k / 0.3) : k < 0.4 ? 1 : k < 0.5 ? 1 - easeIO((k - 0.4) / 0.1) : 0
   const a = -1.8 * up, b = 0.6 * up
@@ -77,7 +77,7 @@ function swat(p: Pose, look: number, t: number, k: number, left: boolean) {
   p.hx -= 0.18 * up
 }
 /** flinching from a swat (`k` 0..1 through the other's swat): its head and front pulled back and up, its weight back on its hind legs */
-function flinch(p: Pose, look: number, t: number, k: number) {
+export function flinch(p: Pose, look: number, t: number, k: number) {
   threat(p, look, t)
   const u = Math.sin(Math.PI * Math.min(1, Math.max(0, (k - 0.36) / 0.5)))
   p.bx -= 0.24 * u
@@ -86,7 +86,7 @@ function flinch(p: Pose, look: number, t: number, k: number) {
 }
 /** up on its hind legs at the other: its body reared up, its hind legs straight under it, its forepaws batting at the other turn about, its
  * head forward at it, its tail out behind and lashing, a shake through it; `i` which of the two (they're out of step) */
-function box(p: Pose, t: number, i: number) {
+export function box(p: Pose, t: number, i: number) {
   Object.assign(p, zero())
   p.bx = -1.0
   p.bl1 = p.br1 = 1.0; p.bl2 = p.br2 = 0.05
@@ -94,52 +94,26 @@ function box(p: Pose, t: number, i: number) {
   p.fl1 = -1.15 + 0.55 * Math.sin(w); p.fr1 = -1.15 + 0.55 * Math.sin(w + Math.PI)
   p.fl2 = 0.75 + 0.2 * Math.sin(w + 0.6); p.fr2 = 0.75 + 0.2 * Math.sin(w + Math.PI + 0.6)
   p.hx = 0.85 + 0.08 * Math.sin(t * 9 + i)
-  p.t1x = 1.15; p.t2x = -0.2; p.t3x = -0.25; p.t1y = 0.25 * Math.sin(t * 5 + i); p.t3y = 0.45 * Math.sin(t * 7 + i)
+  // (item 1222: its tail out level behind it, off the ground, as it rears)
+  p.t1x = 1.4; p.t2x = 0; p.t3x = -0.1; p.t1y = 0.25 * Math.sin(t * 5 + i); p.t3y = 0.45 * Math.sin(t * 7 + i)
   p.bz = 0.1 * Math.sin(t * 11 + i * 2)
   p.puff = 1
 }
 /** stalking the other: the slow stiff-legged walk of one cat up to another, its head low and forward, its tail low and stiff, its fur half up */
-function stalk(p: Pose, ph: number, t: number) {
+export function stalk(p: Pose, ph: number, t: number) {
   gait(p, ph, false, t)
   p.hx = 0.25
   p.t1x = 0.15; p.t2x = 0.05; p.t3x = 0.3
   p.puff = 0.4
 }
-/** waiting for the other at its place: low (its legs bent under it) and still, its head on the other, its tail low, its tip twitching */
-function crouchWait(p: Pose, look: number, t: number) {
+/** waiting for the other at its place: low (its legs bent under it: crouch) and still, its head on the other, its tail low, its tip
+ * twitching */
+export function crouchWait(p: Pose, look: number, t: number) {
   stand(p, look, t)
-  p.fl1 = p.fr1 = -0.8; p.fl2 = p.fr2 = 0.8
-  p.bl1 = p.br1 = -0.8; p.bl2 = p.br2 = 0.8
-  p.hx = 0.15
+  crouch(p)
+  p.hx = 0
   p.t1x = 0.1; p.t2x = 0.05; p.t3x = 0.25
   p.puff = 0.5
-}
-
-const LEGS = [['FL1', 'FL2'], ['FR1', 'FR2'], ['BL1', 'BL2'], ['BR1', 'BR2']] as const
-/** each lower leg's lowest point standing (its sole: from the model's parts, from that leg's lower pivot; the cat's own metres) */
-function solesOf(gltf: { scene: THREE.Group }, fig: Figure) {
-  gltf.scene.updateMatrixWorld(true)
-  return LEGS.map(([, lo]) => {
-    const m = gltf.scene.getObjectByName(`Cat${lo}`) as THREE.Mesh | undefined
-    const v = new THREE.Vector3(), best = new THREE.Vector3(0, 1e9, 0)
-    const pos = m?.geometry.attributes.position
-    if (m && pos) for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); if (v.y < best.y) best.copy(v) }
-    return best.y < 1e8 ? best.sub(fig.rest[lo]) : new THREE.Vector3()
-  })
-}
-/** its feet on the ground: its body raised or lowered as much as its lowest sole is off it, the pose as it is (its legs bent under it, its
- * front up off its forepaws, a paw up: whatever's lowest is on the ground; no foot in the earth, none of them all in the air) */
-function grounded(fig: Figure, soles: THREE.Vector3[], at: THREE.Vector3) {
-  const B = fig.bones
-  B.Body.updateMatrix()
-  let low = Infinity
-  for (let k = 0; k < 4; k++) {
-    const up = B[LEGS[k][0]], lo = B[LEGS[k][1]]
-    up.updateMatrix(); lo.updateMatrix()
-    at.copy(soles[k]).applyMatrix4(lo.matrix).applyMatrix4(up.matrix).applyMatrix4(B.Body.matrix)
-    if (at.y < low) low = at.y
-  }
-  if (Number.isFinite(low)) B.Body.position.y -= low
 }
 
 /** one of the two: its figure and its pose; its way (each point, the length to it, its stops' lengths) and how far along it is, which way; what
@@ -158,7 +132,6 @@ type Fight = { plan: FightPlan; cats: [Cat, Cat]; t: number; yowl: { who: 0 | 1;
 export const CatFight = memo(function CatFight({ street, ground, stone }: { street: CatStreet; ground: number; stone: CatStone }) {
   const gltf = useGLTF(CAT_URL) as unknown as { scene: THREE.Group }
   const figs = useMemo(() => [makeFigure(gltf), makeFigure(gltf)] as const, [gltf])
-  const soles = useMemo(() => solesOf(gltf, figs[0]), [gltf, figs])
   useEffect(() => { for (const f of figs) warmLater(f.root) }, [figs])
   useEffect(() => () => { for (const f of figs) { f.mat.dispose(); f.mat.map?.dispose(); f.hit.geometry.dispose() } CATS_OUT.fight = false; CAT_FIGHT.on = false }, [figs])
   const fight = useRef<Fight | null>(null)
@@ -173,8 +146,7 @@ export const CatFight = memo(function CatFight({ street, ground, stone }: { stre
   // (kept from frame to frame: nothing new made each frame)
   const tmp = useMemo(() => ({ a: new THREE.Vector2(), d: new THREE.Vector2(), b: new THREE.Vector2(), o: new THREE.Vector2(), v: new THREE.Vector3(),
     inv: new THREE.Matrix4(), h: new THREE.Vector3(), mid: new THREE.Vector3(), at: [{ x: 0, z: 0 }, { x: 0, z: 0 }] as CatPoint[], live: [] as CatPoint[],
-    beat: { stage: 'stare', k: 0, swat: -1 } as FightBeat, p: { x: 0, z: 0 } as CatPoint, q: { x: 0, z: 0 } as CatPoint, pool: [] as CatPoint[],
-    sole: new THREE.Vector3() }), [])
+    beat: { stage: 'stare', k: 0, swat: -1 } as FightBeat, p: { x: 0, z: 0 } as CatPoint, q: { x: 0, z: 0 } as CatPoint, pool: [] as CatPoint[] }), [])
   const groundAt = (x: number, z: number) => groundUnder(stone, ground, x, z)
 
   /** its way set: its points, the lengths to them, its stops' lengths */
@@ -206,8 +178,7 @@ export const CatFight = memo(function CatFight({ street, ground, stone }: { stre
     const cats = [0, 1].map((i) => {
       const fig = figs[i], v: CatVisit = plan.visits[i]
       const way = catWay(v, street)
-      const k = CAT_COATS.indexOf(v.coat)
-      fig.mat.map?.offset.set((k % 2) * 0.5, -Math.floor(k / 2) * 0.5)
+      coatOn(fig, v.coat)
       tips.current[i] = nameOver(CAT_TIP_TITLE, fightHint(v.coat))
       const c: Cat = { fig, pose: zero(), want: zero(), pts: [], cum: [], total: 0, stopAt: [], s: 0, dir: 1, doing: 'walk', t: 0, trotT: 0, yaw: 0, ph: Math.random(),
         off: 0, fadeIn: true, pitch: 0.85 + Math.random() * 0.25, waited: 0, gone: false, seen: false, late: 0, tip: tips.current[i] }
@@ -464,9 +435,9 @@ export const CatFight = memo(function CatFight({ street, ground, stone }: { stre
         else threat(p, look, f.t)
         if (f.yowl.who === i && f.yowl.on >= 0) yowling(p, f.yowl.on / f.yowl.len)
       } else if (c.doing === 'back') {
-        // (backing down: low, all four legs bent alike (their soles as high: none off the ground), its head low, its fur going down)
+        // (backing down: low (crouch: all four paws on the ground), its head low, its fur going down)
         threat(p, look, c.t); p.puff = 0.7; p.hx = 0.45
-        p.fl1 = p.fr1 = p.bl1 = p.br1 = -0.6; p.fl2 = p.fr2 = p.bl2 = p.br2 = 0.6
+        crouch(p)
       } else if (c.doing === 'glare' || c.doing === 'chase') { threat(p, 0, c.t); p.hx = 0.05; p.puff = 0.6 + 0.4 * Math.max(0, 1 - c.t / 3) }
       else gait(p, c.ph, c.doing === 'flee' || f.broken, c.t)
       // (its fur settling as it goes)
@@ -476,8 +447,8 @@ export const CatFight = memo(function CatFight({ street, ground, stone }: { stre
       // low over the curb, still reared up)
       const slow = c.doing === 'fight' ? 9 : c.doing === 'flee' && c.t < 0.6 ? 16 : 5
       for (const k of KEYS) cur[k] += (p[k] - cur[k]) * (1 - Math.exp(-dt * (SLOW.has(k) ? slow : 14)))
+      // (its lowest paw on the ground, whatever it's doing: posed)
       posed(c.fig, cur)
-      grounded(c.fig, soles, tmp.sole)
     }
     if (c0.gone && c1.gone) end(now)
   })
