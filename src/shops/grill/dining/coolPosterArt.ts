@@ -122,6 +122,8 @@ export type Girl = {
   shades?: boolean
 }
 const LINE = '#4a2418'
+/** (item 1229) her right leg hole's line, from her hip's side down round to between her legs (her body's own lower edge too: drawGirl) */
+const LEG_HOLE: SP[] = [[-0.6, 3.72], [-0.36, 3.84], [-0.2, 3.95], [-0.1, 4.02]]
 
 /**
  * One of the posters' girls (see Girl). `hold` draws the drink in her hand at the given poster point (pixels), after all of her but the
@@ -188,10 +190,12 @@ export function drawGirl(g: Ctx, G: Girl, hold?: (x: number, y: number) => void)
     g.beginPath(); curve(g, out); ink()
   }
 
-  // ---- her body, neck to thighs (its line stops where her legs go on, under her bikini)
+  // ---- her body, neck to thighs (its line stops where her legs go on, under her bikini); (item 1229) its lower edge where her bikini's
+  // leg holes are, from her hips' sides down to between her legs, so all of it below her waist is under her bikini (its edge and its shade
+  // along it, cut across her thighs, had shown as skin coloured corners at her hips either side of it)
   const SIDE: SP[] = [
     [-0.135, 0.8], [-0.15, 1.08], [-0.24, 1.24], [-0.52, 1.35], [-0.76, 1.46], [-0.85, 1.62], [-0.8, 1.8], [-0.7, 1.93, 1],
-    [-0.72, 2.08], [-0.64, 2.38], [-0.47, 2.86], [-0.64, 3.25], [-0.86, 3.6], [-0.84, 3.9],
+    [-0.72, 2.08], [-0.64, 2.38], [-0.47, 2.86], [-0.64, 3.25], [-0.86, 3.62, 1], ...LEG_HOLE,
   ]
   const torso = Dl([...SIDE, [0, 4.06], ...mirror(SIDE).reverse()])
   shaded(() => curve(g, torso), G.skin, G.skinShade, [-0.11, -0.02])
@@ -236,13 +240,15 @@ export function drawGirl(g: Ctx, G: Girl, hold?: (x: number, y: number) => void)
     g.restore()
     g.beginPath(); path(); ink(1.6)
   }
-  const bottom = Dl([[-0.66, 3.36, 1], [-0.3, 3.44], [0, 3.47], [0.3, 3.44], [0.66, 3.36, 1], [0.36, 3.7], [0.14, 3.96], [0, 4.06, 1], [-0.14, 3.96], [-0.36, 3.7]])
+  // (item 1229: the bottom's cloth all the way round to her hips' sides, a band of it over each hip from her waist down to her leg holes,
+  // as a bikini's is: no skin between it and her outline there)
+  const bottom = Dl([[-0.74, 3.35, 1], [-0.36, 3.43], [0, 3.47], [0.36, 3.43], [0.74, 3.35, 1], [0.8, 3.47], [0.86, 3.62, 1], ...mirror(LEG_HOLE),
+    [0, 4.06, 1], ...[...LEG_HOLE].reverse(), [-0.86, 3.62, 1], [-0.8, 3.47]])
   suitPart(bottom, 3.3, 4.1)
-  // (its strings round her hips, a bow at her left)
+  // (a bow tied at her left hip, on its band)
   g.lineWidth = 2.6 * px; g.strokeStyle = G.trim
-  for (const s of [-1, 1]) { g.beginPath(); curve(g, Dl([[s * 0.66, 3.36], [s * 0.7, 3.345], [s * 0.74, 3.34]]), false); g.stroke() }
   {
-    const [bx, by] = D([0.7, 3.37])
+    const [bx, by] = D([0.8, 3.44])
     g.fillStyle = G.trim
     for (const a of [-0.5, 0.6]) { g.save(); g.translate(bx, by); g.rotate(a); g.beginPath(); g.ellipse(0.06, 0, 0.065, 0.032, 0, 0, Math.PI * 2); g.fill(); g.restore() }
     g.lineWidth = 2.2 * px
