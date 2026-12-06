@@ -62,7 +62,10 @@ export type Group = { name: string; members: string[]; pivot: V3; t: V3; yaw: nu
  * 2026-11-25) */
 const WALL_X: V3 = [Math.cos(0.6295299619991263), 0, -Math.sin(0.6295299619991263)]
 const SHRINE_SHIFT: V3 = [0.175 * WALL_X[0], 0, 0.175 * WALL_X[2]]
-const SIGN_SHIFT: V3 = [0.175 * WALL_X[0], 0, 0.175 * WALL_X[2]]
+// (item 1249, the owner's 「調換一下位置」: the signed board and the cork board swapped along their wall, the signed board where the cork
+// board began and the cork board after it, the two's outer ends and the 2 cm between them where they were: the signed board -1.038 along it,
+// 0.175 it was)
+const SIGN_SHIFT: V3 = [-1.038 * WALL_X[0], 0, -1.038 * WALL_X[2]]
 /** (item 1188, the owner's 「小神龕位置改X-8.8, Reset。」) the shrine's group's place as item 698 left it (its panel X -0.625), and its panel X
  * now, along its wall (WALL_X: its panel's X axis) deeper into the room, between the staff's door and the round window: as near -8.8 as it
  * goes with the staff's door's panel slid open beside it (at -8.8 the open panel ran through its left bracket and the foot of its shelf, 31
@@ -114,8 +117,9 @@ const DEFAULT_GROUPS: Record<string, { zh: string; ja: string; members: string[]
   'grp-corkboard': { zh: '留言板', ja: '伝言板', members: ['sign-cork', 'cork-thanks', 'cork-boss', 'cork-fish', 'cork-toast', 'cork-night', 'cork-crayon',
     'cork-english', 'cork-bday', 'cork-saba', 'cork-stamps', 'cork-title', 'cork-cat', 'cork-lost', 'cork-motto', 'cork-omikuji', 'cork-wanted'],
     // (item 1206, the owner's 「一樣位移候Reset」 over his panel's 留言板 (object axes, its frame the room's turn): X 1.455, Y 0.388, Z 0, made
-    // its place: along its wall (WALL_X) 1.455, 0.388 up; it was SHRINE_SHIFT, X 0.175)
-    t: [1.455 * WALL_X[0], 0.388, 1.455 * WALL_X[2]] },
+    // its place: along its wall (WALL_X) 1.455, 0.388 up; it was SHRINE_SHIFT, X 0.175. Item 1249, the owner's 「調換一下位置」: swapped with
+    // the signed board, after it now, its right end where the signed board's was: 3.09 along, 0.388 up as it was)
+    t: [3.09 * WALL_X[0], 0.388, 3.09 * WALL_X[2]] },
   'grp-signboard': { zh: '簽名板', ja: 'サイン色紙', members: ['sign-photo0', 'sign-photo1', 'sign-card1', 'sign-card2', 'sign-card3', 'sign-card4', 'sign-card5',
     'sign-card6', 'sign-card7', 'sign-ledge'], t: [...SIGN_SHIFT] as V3 },
   // (the sink and all that's on it and by it)
@@ -331,6 +335,19 @@ const loadGroups = (): Record<string, Group> => {
       for (const id of ['grp-altar', 'grp-view-altar', 'grp-corkboard']) any = done.delete(id) || any
       if (any) localStorage.setItem('jgs-edit-group-foot-2', JSON.stringify([...done]))
       localStorage.setItem('jgs-edit-groupshift-12', '1'); localStorage.setItem(KEY_G, JSON.stringify(g))
+    }
+  } catch { /* storage blocked */ }
+  // (item 1249, the owner's 「調換一下位置」: the cork board and the signed board swapped along their wall: what a browser kept of either
+  // group's place, turn and size given way to their defaults once, their pivots found again at their pieces' feet's middle (settleGroupFeet);
+  // each piece's own place in its group kept, the boards' layouts not changed)
+  try {
+    if (!localStorage.getItem('jgs-edit-groupshift-13')) {
+      for (const id of ['grp-corkboard', 'grp-signboard']) if (g[id]) g[id] = { ...g[id], t: [...DEFAULT_GROUPS[id].t!] as V3, yaw: 0, s: 1, r: undefined }
+      const done = new Set<string>(JSON.parse(localStorage.getItem('jgs-edit-group-foot-2') ?? '[]'))
+      let any = false
+      for (const id of ['grp-corkboard', 'grp-signboard']) any = done.delete(id) || any
+      if (any) localStorage.setItem('jgs-edit-group-foot-2', JSON.stringify([...done]))
+      localStorage.setItem('jgs-edit-groupshift-13', '1'); localStorage.setItem(KEY_G, JSON.stringify(g))
     }
   } catch { /* storage blocked */ }
   // (the rice corner's group a browser kept under its old name (item 156): named for what's in it)
