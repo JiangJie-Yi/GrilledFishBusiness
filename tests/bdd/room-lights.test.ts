@@ -74,6 +74,23 @@ feature('牆上的電燈開關', () => {
     and('拉線關掉以後存起來再讀回來還是關的', (w) => { expect(lightOn(readLights(writeLights(switchLights(w.s, 'store'))), 'store')).toBe(false) })
   })
 
+  scenario('行燈有自己的開關，跟店內電燈各管各的（第 1231 項）', ({ given, when, then, and }) => {
+    given('所有的燈都開著', (w) => { w.s = readLights(null) })
+    then('行燈一開始是亮的', (w) => { expect(lightOn(w.s, 'andon')).toBe(true) })
+    when('按玄關的店內電燈開關', (w) => { w.s = switchLights(w.s, 'room') })
+    then('店內的燈關了，行燈還亮著', (w) => { expect(lightOn(w.s, 'room')).toBe(false); expect(lightOn(w.s, 'andon')).toBe(true) })
+    when('點一下行燈', (w) => { w.s = switchLights(w.s, 'andon') })
+    then('行燈熄了', (w) => { expect(lightOn(w.s, 'andon')).toBe(false) })
+    and('再開店內電燈，行燈還是熄的', (w) => { const s = switchLights(w.s, 'room'); expect(lightOn(s, 'room')).toBe(true); expect(lightOn(s, 'andon')).toBe(false) })
+    and('存起來再讀回來一樣', (w) => { expect(readLights(writeLights(w.s))).toEqual(w.s) })
+  })
+
+  scenario('以前的存檔沒有行燈：當作亮著，其他照存的', ({ given, then, and }) => {
+    given('第 1231 項以前的存檔（店內關著、儲藏室關著）', (w) => { w.s = readLights('{"on":false,"door":true,"wc":{"m":true,"f":true},"store":false}') })
+    then('行燈亮著', (w) => { expect(lightOn(w.s, 'andon')).toBe(true) })
+    and('店內與儲藏室照存的關著', (w) => { expect(lightOn(w.s, 'room')).toBe(false); expect(lightOn(w.s, 'store')).toBe(false) })
+  })
+
   scenario('關燈時吊燈不發光，開燈就亮', ({ given, then, and }) => {
     given('開燈與關燈', () => {})
     then('關燈時不發光', () => { expect(lampGlow(false)).toBe(0) })
