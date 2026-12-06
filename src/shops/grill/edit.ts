@@ -539,6 +539,9 @@ const RELAIDS: [string, string[]][] = [
   ['jgs-edit-relaid-62', [...DEFAULT_GROUPS['grp-corkboard'].members]],
   // (item 1215: the notes laid again with none over another: what was kept for each dropped once more (the board itself kept where it was)
   ['jgs-edit-relaid-63', DEFAULT_GROUPS['grp-corkboard'].members.filter((m) => m !== 'sign-cork')],
+  // (item 1235, the owner's 「調整位置後 Reset」: the stock room's noren where the owner set it (Y -0.04) made its default: what was kept for it
+  // dropped once, as Reset would)
+  ['jgs-edit-relaid-64', ['storenoren']],
 ]
 const relaidDue = RELAIDS.filter(([k]) => { try { return !localStorage.getItem(k) } catch { return false } })
 const relaid = !relaidDue.length
@@ -764,6 +767,8 @@ export const BASES: Record<string, V3> = {
   // (the shoe cupboard moved 0.5 along the wall toward the door (the owner's, 2026-11-11), taken into its parent's units; and X -0.1 in the
   // panel (its own axes, and the room's, turned -90 from its parent's: -0.1 on its parent's z) (item 291, the owner's, 2026-11-17))
   shoecab: [0, 0, 0.15],
+  // (item 1235, the owner's 「調整位置後 Reset」, the panel on 倉庫門簾 at Y -0.04: the stock room's noren, its rod with it, 4 cm lower)
+  storenoren: [0, -0.04, 0],
 }
 export const isGroup = (id: string | null) => !!id && id in state.groups
 /** the group a piece (or a group) is in, if any: the one holding it directly (that one may be in a view's area in its turn) */
