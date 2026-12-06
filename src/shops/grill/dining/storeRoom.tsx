@@ -55,6 +55,17 @@ const ROD_R = 0.011, ROD_Y = STORE_OPEN_TOP - 0.003 - ROD_R, NOREN_TOP = ROD_Y
  * small wall's foot) */
 const LINTEL_H = 0.062 * ROOM_K
 /**
+ * (item 1220, the owner's 「應要對齊才是」, a shot from over the shop's back into the stock room: a red box round the doorway's dark lintel
+ * there, an arrow down to the foot of the plaster band beside it) from the stock room the small wall over the fridges' openings comes down
+ * to the doorway's old height (STORE.doorH; their backs under it), and the doorway's lintel stood 11 cm over that line, a dark strip
+ * across the band. The doorway's stock room side now has its top at that line (INNER_TOP): its lintel under it, the plaster down to it
+ * over the doorway as over the fridges, one level foot all along; behind them, in the wall's thickness from INNER_IN on, a block of
+ * the frame's dark wood up to the opening's top (from the shop, over the rod, the opening's head dark as it was). From the shop the
+ * opening's still open up to the frieze's foot (item 1053), the rod and the noren in it INNER_IN clear of the block (the noren pushed
+ * in as the stocker goes through, its spring's overshoot and all, comes 10.7 cm in at the most over the lintel's height: 1.8 cm short)
+ */
+const INNER_TOP = STORE.doorH - 0.001, INNER_IN = 0.125
+/**
  * The stock room's noren (item 430, the owner's 「這邊挖空並加上掛簾，後面是小儲藏室，倉儲員工專用」): indigo cotton, the shop's back rooms'
  * plain kind: its top band darker where it's sewn over the rod; across its middle, where its two panels part, a white ring round 倉 (the
  * store), and under it in small spaced capitals STAFF ONLY; a white line along its hem; the cotton's weave. One picture over both panels.
@@ -737,8 +748,22 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
             its foot 2 mm under the opening's top, over the small wall's foot; from 1 mm into the post at the wall's start across the opening) */}
         {/* (item 1053: at the opening's new top, the small wall's foot there; its shop's face 2 mm behind the wall's line, under the frieze
             (1 mm off its plane it'd fight it), its stock room's face as before) */}
-        <mesh position={[(0.002 + WALL_OUT + 0.002) / 2, STORE_OPEN_TOP - 0.002 + LINTEL_H / 2, (door[0] - 0.001 + door[1] + 0.001) / 2]}>
-          <boxGeometry args={[WALL_OUT, LINTEL_H, door[1] - door[0] + 0.002]} /><meshToonMaterial color="#35200f" />
+        {/* (item 1220: the shop's side of it only now, to a millimetre into the block behind the stock room's side (INNER_IN on)) */}
+        <mesh position={[(0.002 + INNER_IN + 0.001) / 2, STORE_OPEN_TOP - 0.002 + LINTEL_H / 2, (door[0] - 0.001 + door[1] + 0.001) / 2]}>
+          <boxGeometry args={[INNER_IN - 0.001, LINTEL_H, door[1] - door[0] + 0.002]} /><meshToonMaterial color="#35200f" />
+        </mesh>
+        {/* (item 1220) the doorway's stock room side: the block of dark wood from INNER_IN back to 8 mm short of the wall's inner face, from
+            the line up to a millimetre into the small wall (its far end 2 mm into the small wall over the fridges, its near end in the
+            post); the plaster over it in the small wall's plane, its foot on the line; the lintel under that line, its stock room's face
+            as the old lintel's was, 2 mm proud of the wall's */}
+        <mesh position={[(INNER_IN + WALL_OUT - 0.008) / 2, (INNER_TOP + STORE_OPEN_TOP) / 2, (door[0] - 0.001 + door[1] + 0.003) / 2]}>
+          <boxGeometry args={[WALL_OUT - 0.008 - INNER_IN, STORE_OPEN_TOP - INNER_TOP, door[1] - door[0] + 0.004]} /><meshToonMaterial color="#35200f" />
+        </mesh>
+        <mesh position={[WALL_OUT - 0.006, (INNER_TOP + STORE_OPEN_TOP) / 2, (door[0] - 0.001 + door[1] + 0.001) / 2]}>
+          <boxGeometry args={[0.004, STORE_OPEN_TOP - INNER_TOP, door[1] - door[0] + 0.002]} /><meshToonMaterial color="#ece0c6" />
+        </mesh>
+        <mesh position={[(INNER_IN + WALL_OUT + 0.002) / 2, INNER_TOP + 0.001 - LINTEL_H / 2, (door[0] - 0.001 + door[1] + 0.001) / 2]}>
+          <boxGeometry args={[WALL_OUT + 0.002 - INNER_IN, LINTEL_H, door[1] - door[0] + 0.002]} /><meshToonMaterial color="#35200f" />
         </mesh>
       </StaticBatch>
       {/* (item 1042, the owner's 「這一區塊在這視角時，拿掉。」: its far end past the men's room's back line, its face and outside it the short
