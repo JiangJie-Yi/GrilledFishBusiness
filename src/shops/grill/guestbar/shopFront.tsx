@@ -203,13 +203,25 @@ export const DOOR_RUN: Record<string, number> = { GenkanDoorN: -0.56 }
  * 0.429), a customer about 0.6 across at the leaves' line (0.3 either side, tests/e2e/_doorwidth415.mjs): kept to its middle, as they were
  * kept 2 cm off the wall before; and how far in and out of the leaves' line they're kept to it, full within its middle (two come together,
  * stood side by side out on the step (the crowd's stepping aside), go through it one after the other) */
-const DOOR_WAY = { x: [0.144, 0.154] as const, z: [0.08, 0.78] as const, ease: 0.2 }
+// (item 1219, the owner's 「這類爆模不能讓角色穿出木門模型」: from further out (1.0, the step's 0.78 before) and quicker (DOOR_SHIFT_V): the second of
+// two come up side by side, 0.24 off its middle on the step, was still a good 0.1 off it in the way, their side in the leaves stacked at
+// its side)
+const DOOR_WAY = { x: [0.144, 0.154] as const, z: [0.08, 1.0] as const, ease: 0.2 }
+/**
+ * (item 1219) a body against the door's solid parts, seen from above: each one about it a round of this radius (in the door's frame), kept
+ * out of the leaves (where they are, slid or shut) and the post at the wall's end, pushed out of them the shortest way, where they're drawn
+ * (each frame from where their own way has them, so nothing's kept from one frame to the next: no jump). 0.2 to 0.33 of them reach toward it
+ * standing, hands, phone, bag and box and all (tests/e2e/_turn1219.mjs); going through, their hands drawn in (GuestBar3D's tuckOf), the
+ * body 0.23 or so, the way 0.56 across. Stood by it, the crowd stepping round a takeaway put them up against it, their back through it, and
+ * the stacked leaves' edge took the side of those going through off its middle
+ */
+const DOOR_R = { stand: 0.29, through: 0.24 }, DOOR_NEAR = { x: [-1.1, 0.9], z: [-0.5, 1.4] }
 /** (item 1134) who's going through it: moving to or from it at least this fast (the doorway's frame a second of the game's), or held at it
  * as it's slid open for them; and how quickly one's drawn to its middle and let go (a share a second) */
 // (item 1134, again: a weight eased at a share a second (DOOR_PULL_RATE 6) let go of in a slow frame all at once, the takeaway coming up to the
 // corner by the till drawn back 0.9 in a frame and the next frame on again (dayaudit: 1.88 and 1.47 in the world's); the shift now goes
 // no faster than DOOR_SHIFT_V (the doorway's frame a second), and only for one going more along the way through than across it)
-const DOOR_GOING = 0.15, DOOR_SHIFT_V = 0.9
+const DOOR_GOING = 0.15, DOOR_SHIFT_V = 1.8
 /** what the door's called by the pointer, and what a click does now */
 const DOOR_TIP = '玄關拉門'
 const doorHint = (open: boolean) => (open ? '點一下關上（客人進出時照樣自己開關）' : '點一下拉開，一直開著')
@@ -219,7 +231,7 @@ function GenkanDoorImpl() {
   const gltf = useGLTF(DOOR_URL) as unknown as { scene: THREE.Group }
   const ref = useRef<THREE.Group>(null)
   const scene = useThree((s) => s.scene)
-  const { obj, moving, leaves, lintel, pull, pullMid } = useMemo(() => {
+  const { obj, moving, leaves, lintel, pull, pullMid, solid } = useMemo(() => {
     const r = gltf.scene.clone(true)
     const wood = new Map<THREE.Material, THREE.Material>()
     r.traverse((o) => {
@@ -262,7 +274,12 @@ function GenkanDoorImpl() {
     r.getObjectByName('GenkanDoorN')?.traverse((o) => { const m = o as THREE.Mesh; if (!pull && m.isMesh && /Pull/.test((m.material as THREE.Material).name)) pull = m })
     const pullMid = new THREE.Vector3()
     if (pull) { const p = pull as THREE.Mesh; p.geometry.computeBoundingBox(); p.geometry.boundingBox!.getCenter(pullMid) }
-    return { obj: r, moving, leaves, lintel, pull: pull as THREE.Mesh | null, pullMid }
+    // (item 1219: the solid parts from above, in the door's frame (the model's own, drawn as it is): each leaf's box (the moving one as it's
+    // shut: where it is now is its own x on from there) and the frame's post past the moving leaf's end, to the frame's end)
+    const flat = (o: THREE.Object3D | undefined) => { const b = new THREE.Box3().setFromObject(o ?? new THREE.Object3D()); return { x0: b.min.x, x1: b.max.x, z0: b.min.z, z1: b.max.z } }
+    const sBox = flat(r.getObjectByName('GenkanDoorS')), nBox = flat(r.getObjectByName('GenkanDoorN')), fBox = flat(r.getObjectByName('GenkanDoorFrame'))
+    const solid = { s: sBox, n: nBox, post: { x0: nBox.x1, x1: fBox.x1, z0: fBox.z0, z1: fBox.z1 } }
+    return { obj: r, moving, leaves, lintel, pull: pull as THREE.Mesh | null, pullMid, solid }
   }, [gltf])
   useEffect(() => { DOOR_GAP.lintel = lintel }, [lintel])
   const st = useRef<DoorState>(doorShut())
@@ -307,8 +324,26 @@ function GenkanDoorImpl() {
       const to = Math.min(DOOR_WAY.x[1], Math.max(DOOR_WAY.x[0], DOOR_P.x))
       const want = through ? (to - DOOR_P.x) * w : 0, had = was1.shift ?? 0, most = DOOR_SHIFT_V * step
       was1.shift = had + Math.max(-most, Math.min(most, want - had))
-      if (Math.abs(was1.shift) < 1e-4) { was1.shift = 0; return }
-      DOOR_P.x += was1.shift
+      if (Math.abs(was1.shift) < 1e-4) was1.shift = 0
+      // (item 1219: then out of the door's solid parts (DOOR_R): from where they're drawn with that shift, this frame's own)
+      let px = DOOR_P.x + was1.shift, pz = DOOR_P.z
+      if (px > DOOR_NEAR.x[0] && px < DOOR_NEAR.x[1] && pz > DOOR_NEAR.z[0] && pz < DOOR_NEAR.z[1]) {
+        const R = through ? DOOR_R.through : DOOR_R.stand, run = moving[0] ? moving[0].o.position.x - moving[0].x0 : 0
+        for (let k = 0; k < 3; k++) {
+          const b = k === 0 ? solid.s : k === 1 ? solid.n : solid.post, off = k === 1 ? run : 0
+          const qx = Math.min(b.x1 + off, Math.max(b.x0 + off, px)), qz = Math.min(b.z1, Math.max(b.z0, pz))
+          let ex = px - qx, ez = pz - qz
+          const d = Math.hypot(ex, ez)
+          if (d >= R) continue
+          // (stood in it: out the side they're on, the room's or the street's)
+          if (d < 1e-6) { ex = 0; ez = pz < (b.z0 + b.z1) / 2 ? -1 : 1 } else { ex /= d; ez /= d }
+          px = qx + ex * R; pz = qz + ez * R
+        }
+      }
+      const pushX = px - DOOR_P.x - was1.shift, pushZ = pz - DOOR_P.z
+      if (!was1.shift && Math.abs(pushX) < 1e-5 && Math.abs(pushZ) < 1e-5) return
+      DOOR_P.x = px
+      DOOR_P.z = pz
       DOOR_P.applyMatrix4(g.matrixWorld)
       DOOR_SHIFT.subVectors(DOOR_P, DOOR_W)
       o.parent.worldToLocal(DOOR_P)

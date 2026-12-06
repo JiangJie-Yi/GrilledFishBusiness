@@ -99,7 +99,7 @@ import { STAFF_DOOR_AT, koiHang, FOLK_FIT } from './guestbar/decorTex'
 import { STOCKER_FIG, Stocker } from './guestbar/stocker'
 import { PESTS, Pests } from './guestbar/pests'
 import { SEEN_WITHIN } from '@/game/world/pests'
-import { DOOR_BOUND, DOOR_OPEN, DOOR_PULL, DOOR_PULLERS, RAIN_NOW } from './guestbar/shopFront'
+import { DOOR_BOUND, DOOR_INV, DOOR_OPEN, DOOR_PULL, DOOR_PULLERS, RAIN_NOW } from './guestbar/shopFront'
 import { DOOR_PULL_S, doorPullBeat } from '@/game/world/slideDoor'
 import { CompanionAtBar } from './staff/CompanionAtBar'
 import { Entrance } from './guestbar/entrance'
@@ -107,7 +107,7 @@ import { SHOE_CUBBIES, BenchShoes } from './guestbar/genkan'
 import { shoeKey } from '@/game/guests/shoes'
 import { GENKAN_SUNK, DiningFloor, RoomFloor } from './guestbar/floors'
 import { STOOL_STAND, STOOL_OUT, STOOL_LEAVE, STOOL_TOP, STOOL_TRAY_NEAR, STOOL_TRAY_EASE, SEAT_MARKS, BENCH_MARKS, SEAT_SHIFT, BENCH_AT, BENCH_A, BENCH_B, STOOL_PULL_S, STOOL_STEP_S, STOOL_SLIDE_S, STOOL_HOME_AT, backOf, type Shown, SHOES_S, DOOR_STEP_IN_S, DOOR_SLIDE_S, STEP_Y_RATE, NO_SHOES, PayFloat, PAY_S, PAY_HURRY, QUEUE_GAP, STEP_TURN, billFor, TRAY_ERRANDS, placedOnce, withPause, UMB_STAND, standGrip, gearFor, gearAtOf, COAT_POSE, GEAR_P, GEAR_Q, shoeStep, SeatBits, Fridges, Stools } from './guestbar/seats'
-import { HER, WC_TO_SEAT, WC_SIT_LIFT, wcStayOf, HAND_S, HAND_DRY_S, REFILL_RATE, DRINKS_MAX, drinkRate, wcRate, DRINK_STAY, type PlateRun, STACK_GAP, NEST_GAP, SURFACE_RAY, SURFACE_HITS, TOP_FROM, DOWN_Y, UP_Y, binThrow, SERVE_S, CLEAR_S, CLEAR_DELAY, LAY_S, FLY_PER, HOME_S, READY_S, ON_TABLE, X_AXIS, COAL_STICK_GEO, COAL_STICK_MAT, DIPPER_CUP_GEO, DIPPER_HANDLE_GEO, DIPPER_MAT, DIPPER_WATER_GEO, DIPPER_WATER_MAT, SOUP_EVERY, STIR_S, GRATE_EVERY, GRATE_S, DIP_NEAR, DIP_REACH, RICE_BOWL_GEO, BOWL_HOLD, RICE_WASH_PHASES, WASH_BOWL_HANDS, WASH_BOWL_ON, riceBowlHands, RICE_IN_GEO, WIPE_S, PAPER_HANDS, STACK_ON, UP_BY, WIPE_IN, PAPER_LEAN, LEAN_FROM, LEAN_FULL, STACK_EACH, PAPER_LIFT, PAPER_HAND_UP, CLOTH_UNDER, RAG_COLOUR, RAG_UP, ROUND_SHOW, CLEAR_REACH, CLEAR_LIFT, CHOP_ON, WARE_LEFT, WARE_RINSE, SINK_BOWLS_SHOWN, POT_PAIRS_SHOWN, POT_RENGE_SHOWN, BOWL_NEST, CLEAR_WIPE_AT, CLEAR_HANDS, SINK_HANDS, CLEAR_SIDE, WIPE_HAND_Z, CLEAR_TOWARD, WIPE_STAND, RAG_GEO, PASS_STACK_SHOWN, IN_SINK, SINK_SHOWN, IN_DRAIN, WASH_EACH, frontOf, KITCHEN_BLOCKS, PASS_ROOM, HEAD_HIGH, NAMED_BLOCKS, HEAD_ROOM, BELLY_ROOM, HOME_ROOM, NARROW_SOLIDS, TRAY_REACH, SINK_BACK, TILL_WAIT_MAX, TILL_BY_PLATER, TAKEOUT_WAIT, TAKEOUT_OUT_Z, TAKEOUT_OUT_X, TAKE_REACH_S, THANK_S, WAIT_TURN_S, WAIT_LEANS, SHOE_OFF_S, SHOES_BACK, STOOL_HALF, STOOL_STEP, STOOL_CLIMB, PLATE_R, PLATE_GEO, DISH_ALONG, DISH_STEP, DISH_LAY, DISH_HALF_ROUND, DISH_HALF, DISH_TRAY_TURN, turnBy, PASS_YAW, FOAM_AT, FOAM_GEO, FOAM_MAT, DRIP_GEO, DRIP_MAT, WASH_SHIFT, WORK_IN, WORK_UP, WORK_BELOW, WASH_FWD, SPOUT_AT, STREAM_W, HAND_TO, HAND_TO_BASKET_S, STATION_POUR_AT, HAND_STREAM, HAND_NDC, HAND_PLANE, HAND_HIT, HAND_TOP, HAND_W, HAND_BOX, UNDER_MAX, PILE_STEP, PILE_AT, SPONGE_BACK_S, RUB_BOX, RUB_C, CARRY_UP, CARRY_CLEAR, CARRY_RAY, CARRY_FROM, CARRY_DOWN, DRIP_LOW, smearOpacity, GLASS_ON, TISSUE_ON, WIPE_MOUTH_MS, SIP_S, SOUP_SIP_S, SIP_GAP, SIPS } from './guestbar/service'
+import { HER, DOOR_PULL_BACK, WC_TO_SEAT, WC_SIT_LIFT, wcStayOf, HAND_S, HAND_DRY_S, REFILL_RATE, DRINKS_MAX, drinkRate, wcRate, DRINK_STAY, type PlateRun, STACK_GAP, NEST_GAP, SURFACE_RAY, SURFACE_HITS, TOP_FROM, DOWN_Y, UP_Y, binThrow, SERVE_S, CLEAR_S, CLEAR_DELAY, LAY_S, FLY_PER, HOME_S, READY_S, ON_TABLE, X_AXIS, COAL_STICK_GEO, COAL_STICK_MAT, DIPPER_CUP_GEO, DIPPER_HANDLE_GEO, DIPPER_MAT, DIPPER_WATER_GEO, DIPPER_WATER_MAT, SOUP_EVERY, STIR_S, GRATE_EVERY, GRATE_S, DIP_NEAR, DIP_REACH, RICE_BOWL_GEO, BOWL_HOLD, RICE_WASH_PHASES, WASH_BOWL_HANDS, WASH_BOWL_ON, riceBowlHands, RICE_IN_GEO, WIPE_S, PAPER_HANDS, STACK_ON, UP_BY, WIPE_IN, PAPER_LEAN, LEAN_FROM, LEAN_FULL, STACK_EACH, PAPER_LIFT, PAPER_HAND_UP, CLOTH_UNDER, RAG_COLOUR, RAG_UP, ROUND_SHOW, CLEAR_REACH, CLEAR_LIFT, CHOP_ON, WARE_LEFT, WARE_RINSE, SINK_BOWLS_SHOWN, POT_PAIRS_SHOWN, POT_RENGE_SHOWN, BOWL_NEST, CLEAR_WIPE_AT, CLEAR_HANDS, SINK_HANDS, CLEAR_SIDE, WIPE_HAND_Z, CLEAR_TOWARD, WIPE_STAND, RAG_GEO, PASS_STACK_SHOWN, IN_SINK, SINK_SHOWN, IN_DRAIN, WASH_EACH, frontOf, KITCHEN_BLOCKS, PASS_ROOM, HEAD_HIGH, NAMED_BLOCKS, HEAD_ROOM, BELLY_ROOM, HOME_ROOM, NARROW_SOLIDS, TRAY_REACH, SINK_BACK, TILL_WAIT_MAX, TILL_BY_PLATER, TAKEOUT_WAIT, TAKEOUT_OUT_Z, TAKEOUT_OUT_X, TAKE_REACH_S, THANK_S, WAIT_TURN_S, WAIT_LEANS, SHOE_OFF_S, SHOES_BACK, STOOL_HALF, STOOL_STEP, STOOL_CLIMB, PLATE_R, PLATE_GEO, DISH_ALONG, DISH_STEP, DISH_LAY, DISH_HALF_ROUND, DISH_HALF, DISH_TRAY_TURN, turnBy, PASS_YAW, FOAM_AT, FOAM_GEO, FOAM_MAT, DRIP_GEO, DRIP_MAT, WASH_SHIFT, WORK_IN, WORK_UP, WORK_BELOW, WASH_FWD, SPOUT_AT, STREAM_W, HAND_TO, HAND_TO_BASKET_S, STATION_POUR_AT, HAND_STREAM, HAND_NDC, HAND_PLANE, HAND_HIT, HAND_TOP, HAND_W, HAND_BOX, UNDER_MAX, PILE_STEP, PILE_AT, SPONGE_BACK_S, RUB_BOX, RUB_C, CARRY_UP, CARRY_CLEAR, CARRY_RAY, CARRY_FROM, CARRY_DOWN, DRIP_LOW, smearOpacity, GLASS_ON, TISSUE_ON, WIPE_MOUTH_MS, SIP_S, SOUP_SIP_S, SIP_GAP, SIPS } from './guestbar/service'
 import { LONG_GEO, ROUND_GEO, Plate, PlateKinds, showKind, smearsOf, pickupReady } from './guestbar/plates'
 import { WaitingBench, KraftBag, TakeoutStandModel, STAND_TOP, STAND_SLOTS, WARM_TUB_Z, WarmTub, STAND_TURN, STAND_LIFT, STAND_GIVE, HeldKraftBag, RiderHelmet, RiderPack, heldBagTurn, BAG_GRIP } from './guestbar/takeoutStand'
 import { GuestLabel, CUP_AHEAD, CUP_SIDE, SeatDrink, PersonClock } from './guestbar/labels'
@@ -117,6 +117,8 @@ import { GuestLabel, CUP_AHEAD, CUP_SIDE, SeatDrink, PersonClock } from './guest
  * once; dev `__tuck.on = false` as before */
 const TUCK = { on: true }
 const TUCK_HALF = 0.03, TUCK_P = new THREE.Vector3(), TUCK_OUT: [number, number] = [0, 0], TUCK_NONE: [number, number] = [0, 0]
+/** (item 1219) both hands drawn in (going through the doorway) */
+const TUCK_BOTH: [number, number] = [1, 1]
 const TUCK_FRAMES = new WeakMap<THREE.Object3D, THREE.Object3D | null>()
 /** (item 687) how long a hand drawn in is kept in after it was last up against something (ms), and when each was last, left and right */
 const TUCK_HOLD = 300
@@ -130,9 +132,20 @@ const TUCK_AT: [number, number] = [0.15, 0.29]
 /** (item 693) how far before where a hand hangs it's looked at too (the body's frame; 0.15 is about 25 cm, a tenth of a second at a server's
  * pace): drawn in before it gets to what's there, not once it's in it */
 const TUCK_AHEAD = 0.15
+/** (item 1219) the doorway's way through, in the door's own frame (shopFront's DOOR_INV): x across it, z either side of its leaves' line;
+ * how far past the fixed leaf's edge a hand sliding it open from inside stays (of the leaf's run, 0.56) */
+// (and how far in from its pull's face that hand is, of a hand's breadth (DOOR_PULL.face): at one, it was in the leaf 1 cm, the hand being a
+// good 5 cm round, at 2.5 it rests on it; the edge 6.7 cm out past the fixed leaf's, the hand's own half clear of it)
+const DOOR_TUCK = { x: [-0.32, 0.62], z: [0.18, 0.66] }, PULL_EDGE = 0.12, PULL_IN = 2.5, DOOR_TUCK_P = new THREE.Vector3()
 const tuckOf = (o: THREE.Object3D): [number, number] => {
   const taken = BOSS_BED.taken
   if (!TUCK.on || !taken || !o.visible) return TUCK_NONE
+  // (item 1219, the owner's 「這類爆模不能讓角色穿出木門模型」: going through the doorway, both hands drawn in: its way's 0.56 across, a body with
+  // its hands hanging 0.5 to 0.6, their hands went into the leaves stacked at its side and its post, the body itself clear of them)
+  // (DOOR_INV is the door's once it's been drawn (the world's scale in it, its determinant an eighth); the identity before that, the world's
+  // own frame: nothing then)
+  o.getWorldPosition(DOOR_TUCK_P).applyMatrix4(DOOR_INV)
+  if (Math.abs(DOOR_INV.elements[15] - 1) < 1e-9 && Math.abs(DOOR_INV.determinant() - 1) > 1e-6 && DOOR_TUCK_P.x > DOOR_TUCK.x[0] && DOOR_TUCK_P.x < DOOR_TUCK.x[1] && DOOR_TUCK_P.z > DOOR_TUCK.z[0] && DOOR_TUCK_P.z < DOOR_TUCK.z[1]) return TUCK_BOTH
   let hp = TUCK_FRAMES.get(o)
   if (hp === undefined || (hp && !hp.parent)) { hp = o.getObjectByName('handL')?.parent ?? null; TUCK_FRAMES.set(o, hp) }
   if (!hp) return TUCK_NONE
@@ -3503,7 +3516,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             const b = doorPullBeat(pt)
             // (the pull's street face where it's drawn to: the same `drawn` the door's slid to)
             ga.door ??= { at: new THREE.Vector3(), k: 0, left: true }
-            ga.door.at.copy(DOOR_PULL.shut).addScaledVector(DOOR_PULL.run, b.drawn).add(DOOR_PULL.face)
+            // (item 1219: as far out from its face as the hand going out is in from it (PULL_IN): at a hand's breadth it was in the leaf)
+            ga.door.at.copy(DOOR_PULL.shut).addScaledVector(DOOR_PULL.run, b.drawn).addScaledVector(DOOR_PULL.face, PULL_IN)
             ga.door.k = b.hand; ga.door.left = true
             DOOR_PULL.by = g; DOOR_PULL.drawn = b.drawn
             DOOR_PULLERS.add(g)
@@ -3917,7 +3931,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 700: with their umbrella in the stand by the shoe cupboard, that stop beside it, and longer: it's taken out first (UMB_TAKE_S);
         // whether, fixed as they set off, as the raincoat's; the door held open for them meanwhile, not let shut and slid open again)
         s.umbLeave ??= s.gear === 'umbrella' && !!s.umbIn
-        const inAt = lp.len - doorLead.len
+        // (item 1219: their stop at it DOOR_PULL_BACK further in than just in from it (DOOR_LANE.in): stood there, they were half out through
+        // its shut leaves)
+        const inAt = Math.max(0, lp.len - doorLead.len - DOOR_PULL_BACK)
         // (item 1146: going, they slide it open themselves just in from it, as coming in (their right hand, the pull on their right; their
         // umbrella once it's out of the stand), if it's shut and no one else's hand is on it: decided as they come up to it)
         if (doorLead.len && s.doorPullOut === undefined && toDoor >= inAt) s.doorPullOut = DOOR_OPEN.k < 0.15 && (!DOOR_PULL.by || DOOR_PULL.by === g)
@@ -3929,7 +3945,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             const b = doorPullBeat(pt)
             // (the pull's genkan face where it's drawn to)
             ga.door ??= { at: new THREE.Vector3(), k: 0, left: false }
-            ga.door.at.copy(DOOR_PULL.shut).addScaledVector(DOOR_PULL.run, b.drawn).sub(DOOR_PULL.face)
+            // (item 1219: from inside, the hand stays at the pull where it was shut (a little out past the fixed leaf's edge), the leaf pushed
+            // away from it: the moving leaf runs on outside the fixed one, and a hand after its pull went through that leaf the whole way)
+            ga.door.at.copy(DOOR_PULL.shut).addScaledVector(DOOR_PULL.run, -PULL_EDGE).addScaledVector(DOOR_PULL.face, -PULL_IN)
             ga.door.k = b.hand; ga.door.left = false
             DOOR_PULL.by = g; DOOR_PULL.drawn = b.drawn
             DOOR_PULLERS.add(g)
@@ -5655,7 +5673,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (v.t >= v.thankS) {
             const path = doorLead.len ? [v.wait, way.door, ...[...doorLead.pts].reverse()] : [v.wait, way.door]
             const len = pathLength(path), raw = (v.t - v.thankS) * sp, fadeOver = doorLead.len ? 0.3 : 0.9
-            const d = Math.min(len, doorLead.len ? withPause(raw, len - doorLead.len, DOOR_SLIDE_S * sp) : raw)
+            // (item 1219: their moment at it DOOR_PULL_BACK further in than just in from it, as the customers' (stood there they were half out
+            // through its shut leaves), and held at it as it's slid open for them (DOOR_BOUND, the door's: stood still, it didn't know they
+            // were going, and opened only as they set off again, their front in its leaves before it was open), till they're out past it)
+            const stopAt = Math.max(0, len - doorLead.len - DOOR_PULL_BACK)
+            const d = Math.min(len, doorLead.len ? withPause(raw, stopAt, DOOR_SLIDE_S * sp) : raw)
+            const vg = visitorObjs.current.get(v.id)
+            if (vg) { if (doorLead.len && d >= stopAt - 0.05 && d < len - doorLead.len + 0.45) DOOR_BOUND.add(vg); else DOOR_BOUND.delete(vg) }
             const { p, dir } = alongPath(path, d)
             v.pos.copy(p).setY(0)
             v.yaw = Math.atan2(dir.x, dir.z)

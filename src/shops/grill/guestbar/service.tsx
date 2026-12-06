@@ -305,7 +305,15 @@ export const TILL_BY_PLATER = 99
  * stood beside the first, 0.4 apart, they went by 0.11 from them, and one called up to the till stood in the first)
  */
 // (item 203: off the line those paying walk out along; item 410: in a little from the sliding door, its leaves on the sill)
-export const TAKEOUT_WAIT: readonly [number, number] = [1.24, -0.58]
+// (item 1219, the owner's 「這類爆模不能讓角色穿出木門模型」: 0.22 further in, at 1.02 (1.24 before): stood there, a takeaway or a rider (a good
+// 0.3 round, their phone, bag or box with them: 0.21 to 0.32 toward the door whichever way they face, tests/e2e/_turn1219.mjs) went out
+// through the sliding door's leaves (their inner face 0.15 off), half their head out in the street; 0.02 clear of them now. Those paying
+// stand further in along the till for it (bar's payOf, PAY_BACK), 0.46 from here)
+export const TAKEOUT_WAIT: readonly [number, number] = [1.02, -0.58]
+/** (item 1219) how far back along their way out from just in at the door (DOOR_LANE.in) a customer going stops to slide it open (or stands
+ * while it's slid open for them): stood at DOOR_LANE.in, 0.09 off its leaves' inner face, they were half through the shut leaves (0.2 to 0.36
+ * of them toward it, tests/e2e/_turn1219.mjs); the hand still goes to the pull (scene/people's FolkFigure) */
+export const DOOR_PULL_BACK = 0.32
 /** (item 1134) where the second waits outside: this far out from the door (the doorway's frame, as DOOR_LANE's z: past its steps and the
  * bed, on the earth; out of the door's reach too, which slides open for one stood within 1.05 of it), and this far to the side of the way
  * in and out (its x): stood on it, those going out walked through them */

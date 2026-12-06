@@ -1161,6 +1161,8 @@ export const DRAWER_HELD = keep(import.meta.hot, 'DRAWER_HELD', new Set<number>(
 export const billOf = (items: number, drink?: DrinkId) => Math.max(1, items) * 380 + (drink ? 320 : 0)
 /** the figures on the register's displays: a number with its thousands comma */
 export const yen = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+/** (item 1219) how much further in along the till than its middle those paying stand (see payOf) */
+const PAY_BACK = 0.17
 /**
  * Where a customer pays on the way out: they stand before the till (on the floor of the room, just short of the
  * genkan's step), reached from the aisle by a lane past the bar's end, and go on from there to the door.
@@ -1169,7 +1171,9 @@ export function payOf(cs: Counter[]) {
   const c0 = cs[0]
   const at = (along: number, lay: number) => c0.at.clone().addScaledVector(c0.along, c0.length / 2 + along).addScaledVector(c0.lay, lay)
   // (stood a step back from the counter's marble edge, which comes to their chest: close, it went into them)
-  return { spot: at(TILL.along, TILL.lay - TILL.D / 2 - 0.46), lane: at(0.4, TILL.lay - TILL.D / 2 - 0.46), aisle: at(0.4, -aisleOf(c0)) }
+  // (item 1219: and PAY_BACK further in along the till than its middle: the takeaway waiting in the genkan's corner was taken in off the
+  // sliding door (guestbar/service's TAKEOUT_WAIT), and stood 0.3 from those paying, in them, both a good 0.3 round)
+  return { spot: at(TILL.along - PAY_BACK, TILL.lay - TILL.D / 2 - 0.46), lane: at(0.4, TILL.lay - TILL.D / 2 - 0.46), aisle: at(0.4, -aisleOf(c0)) }
 }
 
 /** how tall the raised lip along the counters' cook's side stands over their tops (item 416, the owner's 「客人區與老闆的圍牆架高一些，最少兩倍」:
@@ -1706,7 +1710,10 @@ export const wayInOf = (cs: Counter[]) => doorOf(cs).addScaledVector(cs[0].lay, 
 // (item 415: through the two leaves' open way, x -0.131 to 0.429, its middle; the leaves' line between their tracks)
 // (item 832, the owner's 「客人進門會從外面顯示，再進來。」: one coming in first shown out on the earth past the bed before the door (`street`,
 // past the outer stepping stone), walking in over it and up the steps to the door, which slides open as they come (game/slideDoor))
-export const DOOR_LANE = { x: 0.149, in: 0.3, line: 0.407, wait: 0.72, far: 0.95, street: 2.15 }
+// (item 1219, the owner's 「這類爆模不能讓角色穿出木門模型」: `wait` 0.81 (0.72 before): stood there to slide it open, a rider's helmet and the
+// hands of those a good 0.3 round went into its leaves' outer face (0.428), and the second of two come up together, stood beside the first,
+// into the fixed leaf; still on the upper step)
+export const DOOR_LANE = { x: 0.149, in: 0.3, line: 0.407, wait: 0.81, far: 0.95, street: 2.15 }
 /** a point in the doorway's own frame (x along the front, z out to the street, as DOOR_LANE's) in the bar's frame: at doorOf, turned as the
  * look-door group is (its z the first counter's along, ALONG) */
 export function doorAt(cs: Counter[], x: number, z: number, y = 0) {
