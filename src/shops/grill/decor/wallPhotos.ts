@@ -2299,42 +2299,126 @@ function signRound(g: CanvasRenderingContext2D, [x, y, w, h]: number[], c: SignP
   g.restore()
 }
 /** a black card, glossy, a fine gold rule inset round it; written in a gold paint marker (its ink lighter along its top): who it's to small
- * at its top left, the autograph across it, the line under it and a heart, the names and the day small along its foot */
+ * at its top left, the autograph across it, the line under it and a heart, the names and the day small along its foot. Item 1252: glossy as
+ * lacquer is (it was black with one faint band across): the room's light soft and wide over its top left, a streak of it across, its edges
+ * bevelled (lit along its top and left, dark along its foot and right); its rule gold leaf's metal, a fine one inside it; the gold paint
+ * metal lit across and standing up off the black (its shadow on the black to its lower right, its edge to the upper left lit) */
 function signBlack(g: CanvasRenderingContext2D, [x, y, w, h]: number[], c: SignPiece) {
+  const px = g.getTransform().a
   g.save()
+  g.beginPath(); g.rect(x, y, w, h); g.clip()
   const bg = g.createLinearGradient(x, y, x + w, y + h)
-  bg.addColorStop(0, '#1e1e23'); bg.addColorStop(0.5, '#121216'); bg.addColorStop(1, '#1b1b20')
+  bg.addColorStop(0, '#26262c'); bg.addColorStop(0.45, '#111115'); bg.addColorStop(1, '#1a1a1f')
   g.fillStyle = bg; g.fillRect(x, y, w, h)
-  const sh = g.createLinearGradient(x, y, x + w, y + h)
-  sh.addColorStop(0.3, 'rgba(255,255,255,0)'); sh.addColorStop(0.42, 'rgba(255,255,255,0.08)'); sh.addColorStop(0.5, 'rgba(255,255,255,0)')
-  g.fillStyle = sh; g.fillRect(x, y, w, h)
-  g.strokeStyle = 'rgba(214,178,96,0.85)'; g.lineWidth = 0.8; g.strokeRect(x + 5.5, y + 5.5, w - 11, h - 11)
-  const gold = g.createLinearGradient(0, y, 0, y + h); gold.addColorStop(0, '#f4d98e'); gold.addColorStop(1, '#c49b48')
-  g.fillStyle = gold; g.strokeStyle = gold; g.lineCap = 'round'; g.lineJoin = 'round'
-  words(g, c.to, x + w * 0.09, y + h * 0.2, h * 0.085, 'left')
-  signInto(g, autograph(c.sign, c.seed, c.cap, c.end), [x + w * 0.12, y + h * 0.24, w * 0.76, h * 0.42], 0.06, h * 0.024)
-  const lw = words(g, c.lines[0], x + w / 2, y + h * 0.8, h * 0.072, 'center')
-  if (c.doodle) doodle(g, c.doodle, x + w / 2 + lw / 2 + h * 0.07, y + h * 0.775, h * 0.08)
-  words(g, `${c.name}  ${c.date}`, x + w / 2, y + h * 0.91, h * 0.05, 'center', true)
+  // (the room's light in its lacquer: soft and wide from its top left, and a streak across it, a fainter one beside)
+  const soft = g.createRadialGradient(x + w * 0.15, y + h * 0.05, 0, x + w * 0.15, y + h * 0.05, w * 0.75)
+  soft.addColorStop(0, 'rgba(255,248,236,0.16)'); soft.addColorStop(0.5, 'rgba(255,248,236,0.05)'); soft.addColorStop(1, 'rgba(255,248,236,0)')
+  g.fillStyle = soft; g.fillRect(x, y, w, h)
+  const st = g.createLinearGradient(x, y, x + w, y + h)
+  st.addColorStop(0.36, 'rgba(255,255,255,0)'); st.addColorStop(0.41, 'rgba(255,255,255,0.1)'); st.addColorStop(0.43, 'rgba(255,255,255,0.03)')
+  st.addColorStop(0.47, 'rgba(255,255,255,0.07)'); st.addColorStop(0.55, 'rgba(255,255,255,0)')
+  g.fillStyle = st; g.fillRect(x, y, w, h)
+  // (its edges bevelled)
+  g.lineWidth = 1.2
+  g.strokeStyle = 'rgba(255,255,255,0.18)'; g.beginPath(); g.moveTo(x + 0.6, y + h); g.lineTo(x + 0.6, y + 0.6); g.lineTo(x + w, y + 0.6); g.stroke()
+  g.strokeStyle = 'rgba(0,0,0,0.6)'; g.beginPath(); g.moveTo(x + w - 0.6, y); g.lineTo(x + w - 0.6, y + h - 0.6); g.lineTo(x, y + h - 0.6); g.stroke()
+  // (its rule: gold leaf's metal, lit across in bands; a fine one inside it)
+  const metal = (x0: number, y0: number, x1: number, y1: number) => {
+    const m = g.createLinearGradient(x0, y0, x1, y1)
+    m.addColorStop(0, '#a37a2a'); m.addColorStop(0.2, '#f2d68a'); m.addColorStop(0.4, '#b98d3c'); m.addColorStop(0.6, '#f7e3a4'); m.addColorStop(0.8, '#a67c2e'); m.addColorStop(1, '#dcbc68')
+    return m
+  }
+  g.strokeStyle = metal(x, y, x + w, y + h); g.lineWidth = 1.1; g.strokeRect(x + 5.5, y + 5.5, w - 11, h - 11)
+  g.lineWidth = 0.4; g.strokeRect(x + 8, y + 8, w - 16, h - 16)
+  // (the gold paint: its body in the metal's shade, its shadow on the black to its lower right; then lit, the same a touch up and left)
+  g.lineCap = 'round'; g.lineJoin = 'round'
+  const write = () => {
+    words(g, c.to, x + w * 0.09, y + h * 0.2, h * 0.085, 'left')
+    signInto(g, autograph(c.sign, c.seed, c.cap, c.end), [x + w * 0.12, y + h * 0.24, w * 0.76, h * 0.42], 0.06, h * 0.024)
+    const lw = words(g, c.lines[0], x + w / 2, y + h * 0.8, h * 0.072, 'center')
+    if (c.doodle) doodle(g, c.doodle, x + w / 2 + lw / 2 + h * 0.07, y + h * 0.775, h * 0.08)
+    words(g, `${c.name}  ${c.date}`, x + w / 2, y + h * 0.91, h * 0.05, 'center', true)
+  }
+  g.save()
+  g.fillStyle = '#7c5a1e'; g.strokeStyle = '#7c5a1e'
+  g.shadowColor = 'rgba(0,0,0,0.85)'; g.shadowOffsetX = 0.5 * px; g.shadowOffsetY = 0.7 * px; g.shadowBlur = 0.6 * px
+  write()
+  g.restore()
+  const lit = metal(x + w * 0.1, y, x + w * 0.9, y + h)
+  g.save(); g.translate(-0.35, -0.35); g.fillStyle = lit; g.strokeStyle = lit; write(); g.restore()
   g.restore()
 }
 /** a board of hinoki, its grain along it and a knot, its ends darker where it's handled; in a thick black marker: who it's to small at its
- * top left, the line big across its top, the autograph under it, a fish drawn in its corner, the name and the day along its foot */
+ * top left, the line big across its top, the autograph under it, a fish drawn in its corner, the name and the day along its foot. Item 1252:
+ * a board that reads as wood (it was cream ruled with even lines, read as lined paper): lit from its top left and shaded to its lower right,
+ * its edges planed round (lit along its top and left, dark along its foot and right); its grain flat-sawn, arches nested along its middle
+ * and their arms out to its edges at uneven spacing and weight, each a dark ring with the pale wood of its year beside it, bending round the
+ * knot (its rings round its dark heart); its pores; the marker's ink a touch soaked into it */
 function signWood(g: CanvasRenderingContext2D, [x, y, w, h]: number[], c: SignPiece) {
-  const rnd = seeded(c.seed)
+  const rnd = seeded(c.seed), px = g.getTransform().a
   g.save()
-  g.fillStyle = '#e3c897'; g.fillRect(x, y, w, h)
-  g.strokeStyle = 'rgba(160,112,58,0.35)'; g.lineWidth = 0.9
-  for (let k = 0; k < 22; k++) {
-    const yy = y + 3 + (k * (h - 6)) / 22 + (rnd() - 0.5) * 3
-    g.beginPath(); g.moveTo(x, yy); g.bezierCurveTo(x + w * 0.3, yy - 2 + rnd() * 4, x + w * 0.7, yy - 2 + rnd() * 4, x + w, yy + (rnd() - 0.5) * 3); g.stroke()
+  g.beginPath(); g.rect(x, y, w, h); g.clip()
+  // (hinoki's pale gold, lit from its top left)
+  const face = g.createLinearGradient(x, y, x + w * 0.7, y + h * 1.3)
+  face.addColorStop(0, '#f1dcae'); face.addColorStop(0.5, '#e4c792'); face.addColorStop(1, '#cfaa72')
+  g.fillStyle = face; g.fillRect(x, y, w, h)
+  // (the knot, and the grain bending round it: pushed away from its heart, most a little off it)
+  const kx = x + w * 0.88, ky = y + h * 0.19, kr = h * 0.05
+  const bend = (bx: number, by: number) => {
+    const dx = (bx - kx) / (kr * 4), dy = (by - ky) / (kr * 2.6)
+    return Math.exp(-(dx * dx + dy * dy)) * Math.tanh((by - ky) / (kr * 0.8)) * kr * 1.5
   }
-  g.strokeStyle = 'rgba(140,92,44,0.45)'; g.beginPath(); g.ellipse(x + w * 0.8, y + h * 0.28, 7, 3, 0.1, 0, Math.PI * 2); g.stroke()
+  // (one ring: the pale wood of its year beside it, then its dark line)
+  const ring = (pts: SP[], wd: number, a: number) => {
+    g.beginPath(); spline(g, pts.map(([u, v]) => [u, v + wd * 1.4] as SP), false)
+    g.strokeStyle = `rgba(255,242,208,${a * 0.55})`; g.lineWidth = wd * 2.6; g.stroke()
+    g.beginPath(); spline(g, pts, false)
+    g.strokeStyle = `rgba(146,96,46,${a})`; g.lineWidth = wd; g.stroke()
+  }
+  // (flat-sawn: arches nested along its middle, opening to its right end; the outer ones' tips off its left end, their arms its long lines)
+  const cy = y + h * 0.58, right = x + w + 6
+  let d = h * 0.035
+  for (let i = 0; i < 26 && d < h; i++) {
+    const ax = x + w * (0.56 - i * 0.1) + (rnd() - 0.5) * 6
+    const wd = 0.35 + rnd() * 0.65, a = 0.2 + rnd() * 0.22, ph = rnd() * 6
+    const runs: SP[][] = []
+    let run: SP[] = []
+    for (let s = -1; s <= 1.0001; s += 0.01) {
+      const X = ax + (right - ax) * s * s
+      let Y = cy + d * s + Math.sin(X * 0.04 + ph) * 0.5
+      Y += bend(X, Y)
+      if (X < x - 4 || Y < y - 4 || Y > y + h + 4) { if (run.length > 1) runs.push(run); run = []; continue }
+      run.push([X, Y])
+    }
+    if (run.length > 1) runs.push(run)
+    for (const r of runs) ring(r, wd, a)
+    d += h * (0.03 + rnd() * 0.025)
+  }
+  // (its pores, along the grain)
+  g.strokeStyle = 'rgba(120,78,36,0.13)'; g.lineWidth = 0.3; g.beginPath()
+  for (let k = 0, n = Math.round((w * h) / 28); k < n; k++) { const X = x + rnd() * w, Y = y + rnd() * h, l = 0.8 + rnd() * 2.4; g.moveTo(X, Y); g.lineTo(X + l, Y + (rnd() - 0.5) * 0.3) }
+  g.stroke()
+  // (the knot: its dark heart, its rings round it)
+  g.save(); g.translate(kx, ky); g.scale(1.6, 1)
+  const kn = g.createRadialGradient(0, 0, 0, 0, 0, kr)
+  kn.addColorStop(0, '#5a3416'); kn.addColorStop(0.5, '#8a5a2c'); kn.addColorStop(1, 'rgba(160,110,60,0)')
+  g.fillStyle = kn; g.beginPath(); g.arc(0, 0, kr, 0, Math.PI * 2); g.fill()
+  g.lineWidth = 0.3
+  for (const k of [0.5, 0.78, 1.05]) { g.strokeStyle = `rgba(110,66,30,${0.6 - k * 0.32})`; g.beginPath(); g.arc(0, 0, kr * k * 1.2, 0, Math.PI * 2); g.stroke() }
+  g.restore()
+  // (its ends darker where it's handled)
   const vg = g.createLinearGradient(x, 0, x + w, 0)
-  vg.addColorStop(0, 'rgba(120,80,40,0.2)'); vg.addColorStop(0.1, 'rgba(120,80,40,0)'); vg.addColorStop(0.9, 'rgba(120,80,40,0)'); vg.addColorStop(1, 'rgba(120,80,40,0.2)')
+  vg.addColorStop(0, 'rgba(110,70,32,0.28)'); vg.addColorStop(0.07, 'rgba(110,70,32,0)'); vg.addColorStop(0.93, 'rgba(110,70,32,0)'); vg.addColorStop(1, 'rgba(110,70,32,0.3)')
   g.fillStyle = vg; g.fillRect(x, y, w, h)
+  // (its edges planed round: lit along its top and left, dark along its foot and right, its arris a fine dark line)
+  g.lineWidth = 1.4
+  g.strokeStyle = 'rgba(255,246,222,0.75)'; g.beginPath(); g.moveTo(x + 0.7, y + h); g.lineTo(x + 0.7, y + 0.7); g.lineTo(x + w, y + 0.7); g.stroke()
+  g.strokeStyle = 'rgba(112,70,30,0.55)'; g.beginPath(); g.moveTo(x + w - 0.7, y); g.lineTo(x + w - 0.7, y + h - 0.7); g.lineTo(x, y + h - 0.7); g.stroke()
+  g.strokeStyle = 'rgba(70,44,20,0.6)'; g.lineWidth = 0.5; g.strokeRect(x + 0.25, y + 0.25, w - 0.5, h - 0.5)
+  // (the marker: its ink a touch soaked into the wood at its edges)
   const ink = PENS[c.pen]
-  g.fillStyle = ink; g.strokeStyle = ink; g.lineCap = 'round'; g.lineJoin = 'round'; g.shadowColor = ink; g.shadowBlur = 0.8
+  g.fillStyle = ink; g.strokeStyle = ink; g.lineCap = 'round'; g.lineJoin = 'round'
+  g.globalAlpha = 0.94; g.shadowColor = 'rgba(28,24,20,0.55)'; g.shadowBlur = 0.7 * px
   words(g, c.to, x + w * 0.06, y + h * 0.17, h * 0.085, 'left')
   words(g, c.lines[0], x + w * 0.5, y + h * 0.38, h * 0.17, 'center')
   signInto(g, autograph(c.sign, c.seed, c.cap, c.end), [x + w * 0.14, y + h * 0.43, w * 0.58, h * 0.36], 0.12, h * 0.028)
