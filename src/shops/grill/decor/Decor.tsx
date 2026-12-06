@@ -3,7 +3,7 @@
 // glowing behind the stones, which can be moved about like the dishes. Roasting does the carrying (see held); what's dragged across the table is pushed clear of
 // them like anything else (DECOR is their footprint, for its settle()).
 import { NO_RAY } from '@/scene/interact/pickable'
-import { useLights } from '@/scene/render/lightsStore'
+import { pressLightSwitch, useLights } from '@/scene/render/lightsStore'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject, Suspense } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
@@ -363,11 +363,11 @@ function Lantern({ at }: { at: [number, number, number] }) {
   const halo = useRef<THREE.Sprite>(null)
   const flame = useRef<THREE.Sprite>(null)
   const lamp = useRef<THREE.PointLight>(null)
-  const [lit, setLit] = useState(true)
-  // (item 1127, the owner's 「燈都關了，這邊不該亮」「除非有炭火」, a shot of the cook table lit warm with the lamps out and no fire: on the room's
-  // lamps' circuit, as an izakaya's andon is, out with them whatever its own switch (a click); the cook table lit then by the fire alone)
+  // (item 1231, the owner's 「行燈的光，是分開控制」: on its own switch, a click on it, kept with the others (game/world/roomLights' `andon`),
+  // whatever the room's lights are; item 1127 had put it on the room's circuit, out with the lamps whatever its own click (the owner's 「燈都
+  // 關了，這邊不該亮」: put out by its own click now))
   const lights = useLights()
-  const on = lit && lights.on
+  const on = lights.andon
   const glow = useRef(1)
   useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime
@@ -436,8 +436,8 @@ function Lantern({ at }: { at: [number, number, number] }) {
   const MID = 0.34, K = 1
   return (
     <group position={at} rotation-y={0.4} scale={LANTERN_SCALE} userData={{ container: 'lantern' }}
-      onClick={(e) => { e.stopPropagation(); if (getEdit().on) return; if (!lights.on) { setTip({ title: '行燈', hint: '店內電燈關著' }); return } setTip({ title: '行燈', hint: lit ? '點一下點燈' : '點一下熄燈' }); setLit(!lit) }}
-      onPointerOver={(e) => { e.stopPropagation(); if (getEdit().on) return; document.body.style.cursor = 'pointer'; glowOnly(e.eventObject); setTip({ title: '行燈', hint: !lights.on ? '店內電燈關著' : lit ? '點一下熄燈' : '點一下點燈' }) }}
+      onClick={(e) => { e.stopPropagation(); if (getEdit().on) return; setTip({ title: '行燈', hint: on ? '點一下點燈' : '點一下熄燈' }); pressLightSwitch('andon') }}
+      onPointerOver={(e) => { e.stopPropagation(); if (getEdit().on) return; document.body.style.cursor = 'pointer'; glowOnly(e.eventObject); setTip({ title: '行燈', hint: on ? '點一下熄燈' : '點一下點燈' }) }}
       onPointerOut={(e) => { document.body.style.cursor = ''; glowLeave(e.eventObject); setTip(null) }}>
       <primitive object={model.r} scale={K} />
       {/* the flame inside, seen through the paper */}

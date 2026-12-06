@@ -40,7 +40,7 @@ import { ServeCounter } from '@/shops/grill/kitchen/ServeCounter'
 import { PathVias, PathZones } from '@/shops/grill/editor/PathZone'
 import { StaffFigure, TRAY_AT as HELD_AT, wipeStroke, SHAPE_HAND, SWEEP_TIP } from '@/scene/people/StaffFigure'
 import { BAR_DEPTH } from './roasting/common'
-import { SHIKI_MAT, SHIKI_QUARTERS, SHIKI_STACK_GEO, SHIKI_W, SHIKI_D } from './roasting/barTableware'
+import { SHIKI_MAT, SHIKI_QUARTERS, SHIKI_STACK_GEO, SHIKI_W, SHIKI_D, heldShikiSide } from './roasting/barTableware'
 import { OUT_HANDS, paperAt, paperIn, paperLen, paperStackDelta, paperStart, paperWhere, paperWipe } from '@/game/service/barPaper'
 import { foldEase, foldQuarter, gripOf, paperFrame, quarterMid } from './guestbar/paperFold'
 import { PAPER_BALL_GEO, BALL_NONE, BALL_R, BALL_TURN, BALL_UP_AT, BALL_UP_S, CRUMPLE_AT, CRUMPLE_S, TOSS_S, ballOnTray, ballSqueeze } from './guestbar/paperBall'
@@ -7610,6 +7610,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           H.right.copy(PR.ready)
           const O0 = seq ? SHIKI_MID.at[w.seat] : undefined, X = seq ? SHIKI_MID.ax[w.seat] : undefined, Z = seq ? SHIKI_MID.az[w.seat] : undefined
           if (seq && O0 && X && Z) {
+            // (item 1239: the paper in hand the print of the place it's off or for, as the places alternate)
+            heldShikiSide(wi, w.seat)
             const st = seats[w.seat], c = counters[st.counter], up = PAPER_HAND_UP * fs
             o.getWorldPosition(PR.me)
             // (its far half along the bar from them over onto the near, then its far half across the bar over onto the near: a quarter,

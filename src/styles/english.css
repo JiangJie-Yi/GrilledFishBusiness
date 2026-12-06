@@ -3,7 +3,7 @@
    the brush face's for the rest, made a mix); the shop's own name and 深夜 keep their sign face. The docked panels' upright names once only
    (the small capitals under them said the same again) ---- */
 html[lang='en'] { --brush: 'LXGW WenKai TC', 'Noto Serif TC', serif; --sans: 'LXGW WenKai TC'; --title-track: 0.08em; }
-html[lang='en'] :is(.brand-sub, .welcome-card h2, .welcome-card .welcome-go, .unopened-hint b, .loading-board small) { font-family: var(--brush); }
+html[lang='en'] :is(.brand-sub, .welcome-card h2, .welcome-card .welcome-go, .unopened-hint b) { font-family: var(--brush); }
 /* (the grill's sign: its English under the name small and only a little spaced, the brush face's Latin being wider than the old serif's;
    smaller still, as the owner asked: at 0.33em it ran down onto the fish's lower edge and out toward its tail) */
 html[lang='en'] .brand-grilledfish .brand-sub { font-size: 0.27em; letter-spacing: 0.06em; margin-right: -0.06em; }

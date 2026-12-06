@@ -34,6 +34,8 @@ const SWITCH_SAYS: Record<Circuit, { title: string; on: string; off: string }> =
   wcM: { title: '男廁電燈', on: '點一下關燈', off: '點一下開燈' },
   wcF: { title: '女廁電燈', on: '點一下關燈', off: '點一下開燈' },
   store: { title: '儲藏室電燈', on: '點一下拉線關燈', off: '點一下拉線開燈' },
+  // (item 1231: the andon's switch is the andon itself, a click on it; here only as every circuit has its words)
+  andon: { title: '行燈', on: '點一下熄燈', off: '點一下點燈' },
 }
 export function LightSwitch({ circuit = 'room', slim = false }: { circuit?: Circuit; slim?: boolean }) {
   const on = lightOn(useLights(), circuit)

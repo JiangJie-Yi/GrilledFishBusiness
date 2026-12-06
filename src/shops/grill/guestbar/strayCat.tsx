@@ -10,10 +10,12 @@
  * door's way on its own side, sits facing the shop and calls, every few seconds a meow (sounds/catSound), and gives up after a while if no
  * one comes. He comes out with a sardine (staff/Boss): it gets up to meet him, its tail up, turned to him; as he puts the fish down before
  * it, it steps up to it and eats it (bitten away from its head down: guestbar/catFish), licks itself clean and goes on its way.
- * Its model blender/straycat.py, its parts the bones of one skinned mesh and one ink line (scene/people/rigidSkin, as the people are: two
- * draws while it's out, none while it isn't), its coat one of its picture's four, picked by the picture's offset; its eyes drawn flat (they
- * show in the dark); made as the shop loads (its program compiled then, not as the first comes), hidden while none's about. Pointed at, it's
- * named (nothing to do with it: no glow, the cursor as it is).
+ * (Item 1222, the owner's 「可以的話把貓拿掉，用我給的"…\public\models\cat"」) Its model the owner's Bicolor Cat (kenchoo's, CC BY 4.0: data/credits),
+ * made the game's by scripts/stray-cat.mjs: one skinned mesh, its weights on the parts it's posed by here (its body, its neck and head, its
+ * tail's four, each leg's three or four) and one ink line round its body (scene/people/rigidSkin's hull, as the people are, drawn a little
+ * further back: catHull; two draws while it's out, none while it isn't); its coat one of its picture's four (coatOn); its eyes drawn flat (they show in the dark); its lowest paw
+ * always on the ground (posed); made as the shop loads (its program compiled then, not as the first comes), hidden while none's about.
+ * Pointed at, it's named (nothing to do with it: no glow, the cursor as it is).
  */
 import { memo, useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
@@ -21,7 +23,8 @@ import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { CAT_COATS, FIRST_CAT, catGap, catWay, catYield, planCatVisit, type CatCoat, type CatStop, type CatStreet, type CatVisit } from '@/game/world/strayCats'
 import { EAT_S, begNext, begs, besideCat, meowGap, type BegStage } from '@/game/world/catFeed'
-import { paintable, rigidFigure, thinWithFade, type SkinPiece } from '@/scene/people/rigidSkin'
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { paintable, thinWithFade } from '@/scene/people/rigidSkin'
 import { gradientMap } from '@/scene/people/Person3D'
 import { FIGURE_BOXES } from '@/scene/people/FigureHit'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
@@ -35,8 +38,10 @@ import { FISH_HALF, FISH_K, FISH_SIDE, FISH_URL, biteFish, makeCatFish } from '.
 export const CAT_URL = import.meta.env.BASE_URL + 'models/strayCat.glb'
 useGLTF.preload(CAT_URL)
 
-/** a metre of the cat in the floor's units (the shop's people are drawn large: at the props' 0.56 a cat was a mouse at their feet) */
-export const CAT_SCALE = 0.68
+/** a metre of the cat in the floor's units (the shop's people are drawn large: at the props' 0.56 a cat was a mouse at their feet); (item
+ * 1222) the owner's model a tenth taller and longer than the one before (to its ears 0.371, its nose to its rump 0.504; that one's 0.339 and
+ * 0.458 at 0.68): as big beside the people as that one was */
+export const CAT_SCALE = 0.62
 /** its pace (the floor's units a second): walking, trotting off, and the dash it's off at first, startled (DASH_S of it: a customer comes in
  * from the street straight at the strip, half a metre off it as they're first shown, and at a trot one came to 0.18 of it); how far a walk's
  * whole round of steps carries it, a trot's */
@@ -56,26 +61,34 @@ const catTipHint = (coat: CatCoat, beg = false) => (beg ? `附近的${COAT_NAME[
 const MEET_W = 2.6, STEP_V = 0.16, EAT_REACH = 0.16
 /** how long its head's up for a meow (s) */
 const MEOW_UP = 0.75
-/** (item 1204) the top of its head along its middle, between its ears, in its head's bone's frame, and its back's top between its shoulders in
- * its body's (its model's metres, on its fur: measured, tests/e2e/_catcrown.mjs; its ears' tips 0.02 over its crown, out either side) */
-const CROWN_AT = new THREE.Vector3(0, 0.067, 0.03), BACK_AT = new THREE.Vector3(0, 0.074, 0.06)
-
-const BONES = ['Body', 'Head', 'Tail1', 'Tail2', 'Tail3', 'FL1', 'FL2', 'FR1', 'FR2', 'BL1', 'BL2', 'BR1', 'BR2'] as const
+/** (item 1222) its parts, in the order its model's skin weighs them (scripts/stray-cat.mjs's PARTS): its body, its head, its tail's first
+ * three, its legs' upper and lower parts; its neck (half its head's turn), its tail's tip, its forepaws, its hind legs' hocks and paws */
+const BONES = ['Body', 'Head', 'Tail1', 'Tail2', 'Tail3', 'FL1', 'FL2', 'FR1', 'FR2', 'BL1', 'BL2', 'BR1', 'BR2', 'Neck', 'Tail4', 'FL3', 'FR3', 'BL3', 'BR3', 'BL4',
+  'BR4'] as const
 export type BoneName = (typeof BONES)[number]
-const PARENT: Record<BoneName, BoneName | null> = { Body: null, Head: 'Body', Tail1: 'Body', Tail2: 'Tail1', Tail3: 'Tail2', FL1: 'Body', FL2: 'FL1',
-  FR1: 'Body', FR2: 'FR1', BL1: 'Body', BL2: 'BL1', BR1: 'Body', BR2: 'BR1' }
-const BONE_OF: Record<string, BoneName> = { CatBody: 'Body', CatHead: 'Head', CatEyes: 'Head', CatTail1: 'Tail1', CatTail2: 'Tail2', CatTail3: 'Tail3',
-  CatFL1: 'FL1', CatFL2: 'FL2', CatFR1: 'FR1', CatFR2: 'FR2', CatBL1: 'BL1', CatBL2: 'BL2', CatBR1: 'BR1', CatBR2: 'BR2' }
+const PARENT: Record<BoneName, BoneName | null> = { Body: null, Neck: 'Body', Head: 'Neck', Tail1: 'Body', Tail2: 'Tail1', Tail3: 'Tail2', Tail4: 'Tail3',
+  FL1: 'Body', FL2: 'FL1', FL3: 'FL2', FR1: 'Body', FR2: 'FR1', FR3: 'FR2', BL1: 'Body', BL2: 'BL1', BL3: 'BL2', BL4: 'BL3', BR1: 'Body', BR2: 'BR1', BR3: 'BR2',
+  BR4: 'BR3' }
+/** its paws: each leg's last part, what it stands on */
+const PAWS = ['FL3', 'FR3', 'BL4', 'BR4'] as const satisfies readonly BoneName[]
+/** (item 1222) what else of it can come down to the ground, and at what pitches of that part (its own frame's turn about its side-to-side,
+ * + its front down): its rump as it sits (its body pitched up) and its chest as it crouches (down), its hocks as it sits on them (its foot
+ * from its hock laid along the ground) */
+const LOWS: [BoneName, number[]][] = [['Body', [-0.75, -0.5, -0.25, 0.25, 0.5]], ['BL3', [-1.6, -1.2]], ['BR3', [-1.6, -1.2]]]
 
-/** its pose: its hips' rise over standing (m, its body's pivot), its body's pitch (+ its front down) and roll, its head's pitch (+ down) and
- * turn (+ to its left), its tail's three (pitch + up, turn), its legs' upper and lower (+ back); (item 1208) its fur on end (0..1: its body
- * and its tail puffed up, squaring up to another) */
+/** its pose: (no longer used: its lowest paw's always on the ground, posed) its hips' rise; its body's pitch (+ its front down) and roll,
+ * its head's pitch (+ down) and turn (+ to its left), its tail's three (pitch + up, turn), its legs' upper and lower (+ back), (item 1222) its
+ * hind legs' hocks (+ back: its metatarsus from its hock down to its paw); (item 1208) its fur on end (0..1: its body and its tail puffed up,
+ * squaring up to another); (item 1222) its neck stretched down (+: its neck's own pitch, its head turned back up as much, so its face is
+ * where `hx` says: its mouth down at what's on the ground; its model's neck is short, its head turned about the top of it) */
 export type Pose = { lift: number; bx: number; bz: number; hx: number; hy: number; t1x: number; t1y: number; t2x: number; t2y: number; t3x: number; t3y: number
-  fl1: number; fl2: number; fr1: number; fr2: number; bl1: number; bl2: number; br1: number; br2: number; puff: number }
-export const KEYS = ['lift', 'bx', 'bz', 'hx', 'hy', 't1x', 't1y', 't2x', 't2y', 't3x', 't3y', 'fl1', 'fl2', 'fr1', 'fr2', 'bl1', 'bl2', 'br1', 'br2', 'puff'] as const
+  fl1: number; fl2: number; fr1: number; fr2: number; bl1: number; bl2: number; br1: number; br2: number; bl3: number; br3: number; puff: number; nx: number }
+export const KEYS = ['lift', 'bx', 'bz', 'hx', 'hy', 't1x', 't1y', 't2x', 't2y', 't3x', 't3y', 'fl1', 'fl2', 'fr1', 'fr2', 'bl1', 'bl2', 'br1', 'br2', 'bl3', 'br3',
+  'puff', 'nx'] as const
 /** the slow ones (sitting down and getting up: its hips, its body, its hind legs folding, its tail laid round): how fast each eases (/s) */
-export const SLOW = new Set<keyof Pose>(['lift', 'bx', 'bl1', 'bl2', 'br1', 'br2', 't1y', 't2y', 't3y', 'puff'])
-export const zero = (): Pose => ({ lift: 0, bx: 0, bz: 0, hx: 0, hy: 0, t1x: 0, t1y: 0, t2x: 0, t2y: 0, t3x: 0, t3y: 0, fl1: 0, fl2: 0, fr1: 0, fr2: 0, bl1: 0, bl2: 0, br1: 0, br2: 0, puff: 0 })
+export const SLOW = new Set<keyof Pose>(['lift', 'bx', 'bl1', 'bl2', 'br1', 'br2', 'bl3', 'br3', 't1y', 't2y', 't3y', 'puff'])
+export const zero = (): Pose => ({ lift: 0, bx: 0, bz: 0, hx: 0, hy: 0, t1x: 0, t1y: 0, t2x: 0, t2y: 0, t3x: 0, t3y: 0, fl1: 0, fl2: 0, fr1: 0, fr2: 0, bl1: 0, bl2: 0,
+  br1: 0, br2: 0, bl3: 0, br3: 0, puff: 0, nx: 0 })
 /** (item 1208) how much bigger its fur on end makes its body (all of it), and how much thicker its tail (a bottle-brush: no longer) */
 const PUFF_BODY = 0.1, PUFF_TAIL = 0.8
 
@@ -100,6 +113,9 @@ export function gait(p: Pose, ph: number, trot: boolean, t: number) {
   p.fr1 = legSwing((ph + o[1]) % 1, st, Af); p.fr2 = legLift((ph + o[1]) % 1, st, Bf)
   p.bl1 = legSwing((ph + o[2]) % 1, st, Ab); p.bl2 = legLift((ph + o[2]) % 1, st, Bb)
   p.br1 = legSwing((ph + o[3]) % 1, st, Ab); p.br2 = legLift((ph + o[3]) % 1, st, Bb)
+  // (item 1222: its hind feet folded forward at its hocks as much as its shins are bent back as each leg's lifted: carried forward under it,
+  // not kicked up behind)
+  p.bl3 = -(p.bl2 - 0.08); p.br3 = -(p.br2 - 0.08)
   p.lift = 0.003 * Math.cos(4 * Math.PI * ph) - (trot ? 0.01 : 0)
   p.bx = trot ? 0.04 : 0
   p.bz = 0.03 * Math.sin(2 * Math.PI * ph)
@@ -118,28 +134,31 @@ export function stand(p: Pose, look: number, t: number) {
   p.t2y = 0.12 * Math.sin(t * 1.7 - 0.5)
 }
 /** sniffing: its front a little down, its nose down at what it's after, a quick sniff now and then, its tail low */
-function sniff(p: Pose, t: number) {
+export function sniff(p: Pose, t: number) {
   Object.assign(p, zero())
-  p.lift = -0.008
   p.bx = 0.1
   p.fl1 = p.fr1 = -0.12; p.fl2 = p.fr2 = 0.22
   const burst = Math.max(0, Math.sin(t * 1.3))
+  // (item 1222: its neck stretched down a little too, its nose down near what it's after)
+  p.nx = 0.35
   p.hx = 0.62 + 0.05 * Math.sin(t * 11) * burst
   p.hy = 0.12 * Math.sin(t * 0.7)
   p.t1x = 0.22; p.t3y = 0.2 * Math.sin(t * 2.3)
 }
 /** sitting: its hips down on the ground, its front up on its straight forelegs, its hind legs folded under it, its head level (looking where
- * `look` says), its tail laid round its side */
+ * `look` says), its tail laid round its side; (item 1222) its model's legs: its body pitched up as far as its forelegs, straight down, reach
+ * the ground with its rump down on it; each hind leg folded at its three joints (its thigh forward, nearly level, its shin back down to its
+ * hock on the ground, its foot along the ground: posed lays its paw flat on), its tail's turns worked out (tests/e2e/_catlab.html) from where
+ * each of its parts should lie: down from its rump to the ground behind it, back along the ground and round to its left, its tip toward
+ * its front */
 export function sit(p: Pose, look: number, t: number) {
   Object.assign(p, zero())
-  p.lift = -0.11
-  p.bx = -0.6
-  p.fl1 = p.fr1 = 0.6
-  p.bl1 = p.br1 = -0.55; p.bl2 = p.br2 = 1.55
+  p.bx = -0.5
+  p.fl1 = p.fr1 = 0.5
+  p.bl1 = p.br1 = -0.29; p.bl2 = p.br2 = 1.49; p.bl3 = p.br3 = -2.25
   p.hx = 0.5 + 0.03 * Math.sin(t * 0.9)
   p.hy = look
-  // (its tail's root down to the ground behind it, the rest along the ground (bent back up level) and round its side)
-  p.t1x = -0.2; p.t1y = 0.9; p.t2x = 0.75; p.t2y = 0.8; p.t3x = 0.05; p.t3y = 0.7 + 0.12 * Math.sin(t * 1.1)
+  p.t1x = -0.146; p.t1y = -0.046; p.t2x = 0.804; p.t2y = -0.792; p.t3x = 1.328; p.t3y = -0.916 + 0.1 * Math.sin(t * 1.1)
 }
 /** grooming: sat, its right forepaw up at its mouth, licked, its head bent to it */
 export function groom(p: Pose, t: number) {
@@ -152,29 +171,36 @@ export function groom(p: Pose, t: number) {
   p.hy = -0.5
 }
 
+/** (item 1222) crouched: its front a little down, its hind legs folded under it at their three joints and its elbows bent up (its forelegs
+ * are long: straighter, its hind feet came off the ground), all four paws on the ground (tests/e2e/_catlab.html); eating, and in a fight
+ * (guestbar/catFight) waiting low for the other or backing down */
+export function crouch(p: Pose) {
+  p.bx = 0.15
+  p.fl1 = p.fr1 = 0.75; p.fl2 = p.fr2 = -2.0
+  p.bl1 = p.br1 = -0.791; p.bl2 = p.br2 = 1.101; p.bl3 = p.br3 = -0.837
+}
 /** (item 1204) eating what's before its feet: crouched, its front down, its head down at it, chewing (its head bobbing and turned a little to
- * the side as it works at it), its tail low and still but for its tip */
-function eat(p: Pose, t: number) {
+ * the side as it works at it), its tail low and still but for its tip; (item 1222) crouched (crouch), its neck stretched down (nx) and its
+ * face down to the ground before its forepaws, its mouth a few centimetres over it (tests/e2e/_catlab.html) */
+export function eat(p: Pose, t: number) {
   Object.assign(p, zero())
-  p.lift = -0.03
-  p.bx = 0.2
-  p.fl1 = p.fr1 = -0.32; p.fl2 = p.fr2 = 0.6
-  p.bl1 = p.br1 = -0.42; p.bl2 = p.br2 = 1.0
+  crouch(p)
   const chew = Math.max(0, Math.sin(t * 9))
-  p.hx = 0.95 + 0.08 * chew + 0.04 * Math.sin(t * 1.3)
+  p.nx = 0.75
+  p.hx = 1.0 + 0.08 * chew + 0.04 * Math.sin(t * 1.3)
   p.hy = 0.18 * Math.sin(t * 0.9)
   p.t1x = 0.12; p.t2x = 0.05; p.t3x = -0.1
   p.t3y = 0.25 * Math.sin(t * 2.1); p.t1y = 0.15
 }
 /** (item 1204) up to meet him: stood, its tail straight up and hooked over at its tip, its head up to him */
-function greet(p: Pose, look: number, t: number) {
+export function greet(p: Pose, look: number, t: number) {
   stand(p, look, t)
   p.hx = -0.2
   p.t1x = 1.3; p.t2x = 0.1; p.t3x = -0.7
   p.t1y = 0.05 * Math.sin(t * 2.3); p.t2y = 0.06 * Math.sin(t * 2.3 - 0.4); p.t3y = 0.3 * Math.sin(t * 3.1)
 }
 /** (item 1204) a meow over its pose: its head up and its mouth's way open (`k` 0..1 through the call), its front a little up */
-function meowUp(p: Pose, k: number) {
+export function meowUp(p: Pose, k: number) {
   const u = Math.sin(Math.PI * Math.min(1, Math.max(0, k)))
   p.hx -= 0.55 * u
   p.bx -= 0.05 * u
@@ -182,19 +208,121 @@ function meowUp(p: Pose, k: number) {
 }
 
 /** the cat's figure: its parts' bones under a root (its feet's middle at the origin, its nose along +z), one skinned mesh and its ink, its
- * own material (its coat's offset, its fade) */
+ * own material (its coat's offset, its fade); (item 1222) what of it can touch the ground (its paws' soles, its rump, chest and hocks: each in
+ * its part's frame; the lowest is grounded), the top of its head (in its head's frame) and of its back (its body's), where he strokes it */
 export type Figure = { root: THREE.Group; bones: Record<BoneName, THREE.Object3D>; rest: Record<BoneName, THREE.Vector3>; mat: THREE.MeshToonMaterial
-  ink: THREE.Mesh | null; hit: THREE.Mesh; blob: THREE.Group }
-export function makeFigure(gltf: { scene: THREE.Group }): Figure {
-  const src = gltf.scene
+  ink: THREE.Mesh | null; hit: THREE.Mesh; blob: THREE.Group; soles: { bone: BoneName; at: THREE.Vector3 }[]; crown: THREE.Vector3; back: THREE.Vector3 }
+
+/** its ink's width (its model's metres) */
+const INK_W = 0.003
+/** (item 1222) its ink: the people's hull (scene/people/rigidSkin's skinHull, its colour), drawn INK_PUSH (its model's metres) further from
+ * the eye than it is, along the line of sight (where it was on the screen): where its skin folds as it sits or swings a leg (a fold's far
+ * side close behind its near side), the hull of the far side would show through the near as black wedges; pushed back, it's hidden behind
+ * it, and shows round its outline only, against what's behind the cat. One for every cat (thinWithFade thins it for each as it's drawn) */
+const INK_PUSH = 0.01
+let catInk: THREE.ShaderMaterial | null = null
+function catHull() {
+  catInk ??= new THREE.ShaderMaterial({
+    name: 'StrayCatInk',
+    uniforms: { uWidth: { value: INK_W }, uPush: { value: INK_PUSH }, uColor: { value: new THREE.Color('#3b2a20') } },
+    vertexShader: /* glsl */ `
+      #include <common>
+      #include <skinning_pars_vertex>
+      uniform float uWidth;
+      uniform float uPush;
+      void main() {
+        #include <skinbase_vertex>
+        #include <beginnormal_vertex>
+        #include <skinnormal_vertex>
+        #include <begin_vertex>
+        #include <skinning_vertex>
+        float nl = length(objectNormal);
+        vec4 mv = modelViewMatrix * vec4(transformed + (nl > 1e-6 ? objectNormal / nl : vec3(0.0)) * uWidth, 1.0);
+        float push = uPush * length(modelMatrix[0].xyz);
+        if (isOrthographic) mv.z -= push; else mv.xyz *= 1.0 + push / max(length(mv.xyz), 1e-4);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor;
+      void main() { gl_FragColor = vec4(uColor, 1.0); }`,
+    side: THREE.BackSide,
+  })
+  return catInk
+}
+/** (item 1222) its model made ready, once for every cat made from it (the drawn shape and its ink shared): its body, eyes and whiskers as one
+ * (each vertex painted: its eyes flat), its body's ink (welded where its picture's seams part it, its normals for the line); its parts'
+ * pivots; its paws' soles (the back and front of what's lowest of each paw, within a centimetre) and its LOWS (for each pitch, the vertex
+ * of that part that's then lowest); its crown and back; its body's box (its tail left out) */
+type Shape = { geo: THREE.BufferGeometry; ink: THREE.BufferGeometry; coat: THREE.Texture | null; rest: Record<BoneName, THREE.Vector3>
+  soles: { bone: BoneName; at: THREE.Vector3 }[]; crown: THREE.Vector3; back: THREE.Vector3; box: THREE.Box3 }
+const SHAPES = new WeakMap<THREE.Object3D, Shape>()
+function shapeOf(src: THREE.Group): Shape {
+  const had = SHAPES.get(src)
+  if (had) return had
   src.updateMatrixWorld(true)
+  const at = (n: string) => src.getObjectByName(n)?.getWorldPosition(new THREE.Vector3()) ?? new THREE.Vector3()
+  const cat = src.getObjectByName('Cat') as THREE.SkinnedMesh
+  const g = cat.geometry
+  if (import.meta.env.DEV && String(cat.userData.parts) !== BONES.join(',')) console.warn('strayCat: its model\'s parts are not these', cat.userData.parts)
+  const geo = new THREE.BufferGeometry()
+  for (const k of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight']) geo.setAttribute(k, g.getAttribute(k))
+  geo.setAttribute('paint', g.getAttribute('_paint'))
+  geo.setIndex(g.getIndex())
+  // (its body's ink: its own vertices only (its eyes and whiskers after them), welded)
+  const n = cat.userData.inkVerts as number, tris = cat.userData.inkTris as number
+  const cut = (k: string) => { const a = g.getAttribute(k) as THREE.BufferAttribute; return new THREE.BufferAttribute(a.array.slice(0, n * a.itemSize), a.itemSize, a.normalized) }
+  const body = new THREE.BufferGeometry()
+  for (const k of ['position', 'skinIndex', 'skinWeight']) body.setAttribute(k, cut(k))
+  body.setIndex(new THREE.BufferAttribute(g.getIndex()!.array.slice(0, tris * 3), 1))
+  const ink = mergeVertices(body, 1e-5)
+  ink.computeVertexNormals()
+  body.dispose()
+  const rest = {} as Record<BoneName, THREE.Vector3>
+  for (const b of BONES) rest[b] = at(`Pivot${b}`)
+  const pos = g.getAttribute('position'), si = g.getAttribute('skinIndex'), sw = g.getAttribute('skinWeight')
+  const soles: Shape['soles'] = []
+  const weightOf = (i: number, bi: number) => { let w = 0; for (let k = 0; k < 4; k++) if (si.getComponent(i, k) === bi) w += sw.getComponent(i, k); return w }
+  for (const paw of PAWS) {
+    const bi = BONES.indexOf(paw), mine: number[] = []
+    let lo = Infinity
+    for (let i = 0; i < n; i++) if (weightOf(i, bi) > 0.5) { mine.push(i); lo = Math.min(lo, pos.getY(i)) }
+    let heel = -1, toe = -1
+    for (const i of mine) {
+      if (pos.getY(i) > lo + 0.01) continue
+      if (heel < 0 || pos.getZ(i) < pos.getZ(heel)) heel = i
+      if (toe < 0 || pos.getZ(i) > pos.getZ(toe)) toe = i
+    }
+    for (const i of [heel, toe]) if (i >= 0) soles.push({ bone: paw, at: new THREE.Vector3().fromBufferAttribute(pos, i).sub(rest[paw]) })
+  }
+  for (const [part, pitches] of LOWS) {
+    const bi = BONES.indexOf(part), o = rest[part]
+    for (const th of pitches) {
+      // (lowest once its part's turned by th: furthest along (0, -cos th, sin th) in its frame)
+      let best = -1, far = -Infinity
+      for (let i = 0; i < n; i++) {
+        if (weightOf(i, bi) < 0.6) continue
+        const d = -(pos.getY(i) - o.y) * Math.cos(th) + (pos.getZ(i) - o.z) * Math.sin(th)
+        if (d > far) { far = d; best = i }
+      }
+      if (best >= 0) soles.push({ bone: part, at: new THREE.Vector3().fromBufferAttribute(pos, best).sub(o) })
+    }
+  }
+  const box = new THREE.Box3(), v = new THREE.Vector3()
+  for (let i = 0; i < n; i++) { v.fromBufferAttribute(pos, i); if (v.z > -0.21) box.expandByPoint(v) }
+  const coat = (cat.material as THREE.MeshStandardMaterial).map
+  const shape = { geo, ink, coat, rest, soles, crown: at('CatCrown').sub(rest.Head), back: at('CatBack').sub(rest.Body), box }
+  SHAPES.set(src, shape)
+  return shape
+}
+
+export function makeFigure(gltf: { scene: THREE.Group }): Figure {
+  const shape = shapeOf(gltf.scene)
   const root = new THREE.Group()
   root.name = 'stray-cat'
-  const at = (n: string) => src.getObjectByName(n)?.getWorldPosition(new THREE.Vector3()) ?? new THREE.Vector3()
   const rest = {} as Record<BoneName, THREE.Vector3>
   const bones = {} as Record<BoneName, THREE.Object3D>
   for (const b of BONES) {
-    rest[b] = at(`Pivot${b}`)
+    rest[b] = shape.rest[b].clone()
     const o = new THREE.Object3D()
     o.name = `cat-${b}`
     bones[b] = o
@@ -204,38 +332,53 @@ export function makeFigure(gltf: { scene: THREE.Group }): Figure {
     ;(par ? bones[par] : root).add(bones[b])
     bones[b].position.copy(rest[b]).sub(par ? rest[par] : new THREE.Vector3())
   }
-  root.updateMatrixWorld(true)
-  let made: THREE.MeshStandardMaterial | null = null
-  const pieces: SkinPiece[] = []
-  src.traverse((o) => {
-    const m = o as THREE.Mesh
-    if (!m.isMesh || !BONE_OF[m.name]) return
-    made ??= m.material as THREE.MeshStandardMaterial
-    const geo = m.geometry.clone().applyMatrix4(m.matrixWorld).toNonIndexed()
-    pieces.push({ geo, bone: BONES.indexOf(BONE_OF[m.name]), inked: m.name !== 'CatEyes', flat: m.name === 'CatEyes' })
-  })
-  const coat = (made as THREE.MeshStandardMaterial | null)?.map?.clone() ?? null
+  // (its own coat's offset on the picture they share)
+  const coat = shape.coat?.clone() ?? null
   if (coat) coat.needsUpdate = true
   // (dithered from the start (alphaHash), as the people are: a fade then only moves its opacity, no program made again)
   const mat = paintable(new THREE.MeshToonMaterial({ color: '#ffffff', map: coat, gradientMap, alphaHash: true }))
   mat.name = 'StrayCat'
-  const { mesh, ink } = rigidFigure(root, pieces, mat, BONES.map((b) => bones[b]), 0.003)
+  const mesh = new THREE.SkinnedMesh(shape.geo, mat)
   mesh.raycast = () => {}
   mesh.castShadow = false
-  if (ink) thinWithFade(ink)
-  for (const p of pieces) p.geo.dispose()
-  // (the pointer's way onto it: an unseen box round it, never its skinned mesh (dear to test))
-  const hit = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.3, 0.5), new THREE.MeshBasicMaterial())
+  root.add(mesh)
+  const ink = new THREE.SkinnedMesh(shape.ink, catHull())
+  ink.raycast = () => {}
+  ink.userData.inked = true
+  root.add(ink)
+  // (bound at rest: each part's inverse taken now, so a vertex goes where its parts go)
+  root.updateMatrixWorld(true)
+  const list = BONES.map((b) => bones[b])
+  const skeleton = new THREE.Skeleton(list as THREE.Bone[], list.map((o) => o.matrixWorld.clone().invert()))
+  for (const m of [mesh, ink]) {
+    m.bind(skeleton, m.matrixWorld)
+    m.computeBoundingSphere()
+    m.boundingSphere!.radius *= 1.6
+  }
+  thinWithFade(ink)
+  // (the pointer's way onto it: an unseen box round its body (its tail left out), never its skinned mesh (dear to test))
+  const size = shape.box.getSize(new THREE.Vector3()), mid = shape.box.getCenter(new THREE.Vector3())
+  const hit = new THREE.Mesh(new THREE.BoxGeometry(size.x, size.y, size.z), new THREE.MeshBasicMaterial())
   hit.visible = false
   // (no pointer on it till it's out: hidden at its parent's middle, it'd catch the pointer there; shown, it's given back its raycast)
   hit.raycast = () => {}
-  hit.position.set(0, 0.17, 0.02)
+  hit.position.copy(mid)
   root.add(hit)
   const blob = new THREE.Group()
   root.add(blob)
   root.scale.setScalar(CAT_SCALE)
   root.visible = false
-  return { root, bones, rest, mat, ink, hit, blob }
+  return { root, bones, rest, mat, ink, hit, blob, soles: shape.soles, crown: shape.crown, back: shape.back }
+}
+/** (item 1222) its coat: its own part of the picture they share (scripts/stray-cat.mjs: four side by side, each COAT_PX of its COAT_CELL,
+ * its edges carried out round it), in game/world/strayCats' order */
+const COAT_CELL = 512, COAT_PX = 480, COAT_ALL = 1024
+export function coatOn(fig: Figure, coat: CatCoat) {
+  const map = fig.mat.map
+  if (!map) return
+  const k = Math.max(0, CAT_COATS.indexOf(coat)), edge = (COAT_CELL - COAT_PX) / 2
+  map.repeat.setScalar(COAT_PX / COAT_ALL)
+  map.offset.set(((k % 2) * COAT_CELL + edge) / COAT_ALL, (Math.floor(k / 2) * COAT_CELL + edge) / COAT_ALL)
 }
 
 /** a visit under way: its plan and its way (each point, the length to it), how far along it is and which way it's going, what it's doing,
@@ -265,24 +408,45 @@ export function groundUnder(stone: CatStone, ground: number, x: number, z: numbe
   const k = r >= 1.02 ? 0 : r <= 0.9 ? 1 : (1.02 - r) / 0.12
   return ground + (stone.top - ground) * k
 }
-/** its pose put on its bones; (item 1208) its fur on end: its body a size up (about its hips, raised by as much as its legs grow: its feet
- * where they were) and its tail thicker */
+/** (item 1222) how much of its head's turn its neck takes; its tail raised over its model's (its tail hangs; the poses were made for one held
+ * out); how far a paw turns at its wrist (a hind one at its foot: further back, its foot laid flat along the ground as it sits) to lie flat,
+ * either way, and how much a forepaw curls back as its leg's lifted (hanging from its wrist as it's swung forward) */
+const NECK_SHARE = 0.45, TAIL_LIFT = 0.35, PAW_FLAT = [-0.9, 1.1] as const, FOOT_FLAT = [-0.9, 1.7] as const, PAW_CURL = 0.7
+const flat = (a: number, [lo, hi]: readonly [number, number] = PAW_FLAT) => Math.min(hi, Math.max(lo, a))
+const sole = new THREE.Vector3()
+/** its pose put on its bones; (item 1208) its fur on end: its body a size up and its tail thicker; (item 1222) its paws flat on the ground
+ * whatever its legs do, and its lowest paw on the ground: its body raised or lowered as much as that one is off it (its legs bent under it,
+ * its front up off its forepaws, a paw up: whatever's lowest is on the ground; no paw in the earth, none of them all in the air) */
 export function posed(fig: Figure, cur: Pose) {
   const B = fig.bones, sb = 1 + PUFF_BODY * cur.puff
-  B.Body.position.y = fig.rest.Body.y * sb + cur.lift
+  B.Body.position.y = fig.rest.Body.y * sb
   B.Body.scale.setScalar(sb)
-  // (thicker, not longer: its length its own; the two further on take it from it, a little more bent with it)
+  // (thicker, not longer: its length its own; the parts further on take it from it, a little more bent with it)
   const pt = 1 + PUFF_TAIL * cur.puff
   B.Tail1.scale.set(pt, pt, 1)
   B.Body.rotation.set(cur.bx, 0, cur.bz)
-  B.Head.rotation.set(cur.hx, cur.hy, 0)
-  B.Tail1.rotation.set(cur.t1x, cur.t1y, 0)
+  B.Neck.rotation.set(cur.hx * NECK_SHARE + cur.nx, cur.hy * NECK_SHARE, 0)
+  B.Head.rotation.set(cur.hx * (1 - NECK_SHARE) - cur.nx, cur.hy * (1 - NECK_SHARE), 0)
+  B.Tail1.rotation.set(cur.t1x + TAIL_LIFT, cur.t1y, 0)
   B.Tail2.rotation.set(cur.t2x, cur.t2y, 0)
   B.Tail3.rotation.set(cur.t3x, cur.t3y, 0)
+  B.Tail4.rotation.set(cur.t3x * 0.6, cur.t3y * 0.6, 0)
   B.FL1.rotation.x = cur.fl1; B.FL2.rotation.x = cur.fl2
   B.FR1.rotation.x = cur.fr1; B.FR2.rotation.x = cur.fr2
-  B.BL1.rotation.x = cur.bl1; B.BL2.rotation.x = cur.bl2
-  B.BR1.rotation.x = cur.br1; B.BR2.rotation.x = cur.br2
+  B.BL1.rotation.x = cur.bl1; B.BL2.rotation.x = cur.bl2; B.BL3.rotation.x = cur.bl3
+  B.BR1.rotation.x = cur.br1; B.BR2.rotation.x = cur.br2; B.BR3.rotation.x = cur.br3
+  B.FL3.rotation.x = flat(-(cur.bx + cur.fl1 + cur.fl2) + PAW_CURL * Math.max(0, cur.fl2 - 0.08))
+  B.FR3.rotation.x = flat(-(cur.bx + cur.fr1 + cur.fr2) + PAW_CURL * Math.max(0, cur.fr2 - 0.08))
+  B.BL4.rotation.x = flat(-(cur.bx + cur.bl1 + cur.bl2 + cur.bl3), FOOT_FLAT)
+  B.BR4.rotation.x = flat(-(cur.bx + cur.br1 + cur.br2 + cur.br3), FOOT_FLAT)
+  let low = Infinity
+  for (const b of BONES) B[b].updateMatrix()
+  for (const s of fig.soles) {
+    sole.copy(s.at)
+    for (let b: BoneName | null = s.bone; b; b = PARENT[b]) sole.applyMatrix4(B[b].matrix)
+    if (sole.y < low) low = sole.y
+  }
+  if (Number.isFinite(low)) { B.Body.position.y -= low; B.Body.updateMatrix() }
 }
 /** (item 1208) one thing at a time on the street: a cat passing or come to be fed (`visit`), or two fighting (`fight`: guestbar/catFight); none
  * come by till `quiet` (the game's minutes: a while after a fight) */
@@ -340,8 +504,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone }: { stre
     const pts = way.pts.map((p) => new THREE.Vector2(p.x, p.z))
     const cum = [0]
     for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + pts[i].distanceTo(pts[i - 1]))
-    const k = CAT_COATS.indexOf(v.coat)
-    fig.mat.map?.offset.set((k % 2) * 0.5, -Math.floor(k / 2) * 0.5)
+    coatOn(fig, v.coat)
     tip.current = nameOver(CAT_TIP_TITLE, catTipHint(v.coat, !!v.beg))
     CATS_OUT.visit = true
     run.current = { v, pts, cum, total: cum[cum.length - 1], stopAt: way.stopAt, next: 0, s: 0, dir: 1, doing: 'walk', stop: null, t: 0, waited: 0, trotT: 0,
@@ -588,8 +751,8 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone }: { stre
     // the fish, its back between its shoulders)
     if (r.beg) {
       root.updateMatrixWorld(true)
-      B.Head.localToWorld(CAT_FEED.head.copy(CROWN_AT))
-      B.Body.localToWorld(CAT_FEED.back.copy(BACK_AT))
+      B.Head.localToWorld(CAT_FEED.head.copy(fig.crown))
+      B.Body.localToWorld(CAT_FEED.back.copy(fig.back))
     }
   })
   return (

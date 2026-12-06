@@ -8,7 +8,7 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { homeCopy, StaticBatch, type BatchParts } from '@/scene/render/StaticBatch'
 import { inkModel } from '@/scene/render/inkHull'
 import { signTexture } from '@/scene/props/signFont'
-import { paintShikigami, SHIKI_SIZE } from '@/shops/grill/decor/shikigami'
+import { paintShikigami, SHIKI_ATLAS, SHIKI_LETTERS, SHIKI_SIZE, shikiSideOf } from '@/shops/grill/decor/shikigami'
 import { DRAWER_HELD, setTissues, tissuesAt, SHIKI, SHIKI_MID } from '@/shops/grill/bar'
 import { BOX_SHEETS } from '@/game/stock/tissues'
 import { getEdit, positionOf, useEditSel, type V3 } from '@/shops/grill/edit'
@@ -33,10 +33,29 @@ import { TRAY_WOOD, BAR_DEPTH, barBrassOf } from './common'
 export const SHIKI_W = 0.6, SHIKI_D = 0.34
 const SHIKI_Z = 0.063
 const SHIKI_GEO = new THREE.PlaneGeometry(SHIKI_W, SHIKI_D).rotateX(-Math.PI / 2).rotateY(Math.PI)
-const SHIKI_TEX = signTexture(SHIKI_SIZE[0], SHIKI_SIZE[1], (g) => paintShikigami(g))
+// (item 1239: the two prints one over the other in one picture, A its bottom half, B its top)
+const SHIKI_TEX = signTexture(SHIKI_ATLAS[0], SHIKI_ATLAS[1], (g) => paintShikigami(g))
 if (SHIKI_TEX) SHIKI_TEX.anisotropy = 8
-/** (shared with the crumpled balls of used ones (item 1186, GuestBar3D's): the same print, no picture of their own) */
+/**
+ * (shared with the crumpled balls of used ones (item 1186, GuestBar3D's), and the papers in the floor servers' hands (item 1216): the same
+ * prints, no picture of their own). Item 1239, the owner's 「會交替使用」: each piece drawn with it takes its print, A or B, by its own
+ * `shikiSide` (0 or 1, an attribute of every copy of it: the bar's papers every other place, a paper in hand the place's it's at), its
+ * picture's v brought into that half: the papers one draw as they were, both prints in one picture, one program more (made with the rest)
+ */
 export const SHIKI_MAT = new THREE.MeshToonMaterial({ color: '#ffffff', map: SHIKI_TEX })
+SHIKI_MAT.onBeforeCompile = (sh) => {
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nattribute float shikiSide;')
+    .replace('#include <uv_vertex>', '#include <uv_vertex>\n#ifdef USE_MAP\n\tvMapUv.y = ( vMapUv.y + shikiSide ) * 0.5;\n#endif')
+}
+SHIKI_MAT.customProgramCacheKey = () => 'shiki-two-prints'
+/** (item 1239) a geometry drawn with SHIKI_MAT given its copies' `shikiSide`, `count` of them, each by `side` (or A) */
+export function withShikiSide(g: THREE.BufferGeometry, count: number, side: (i: number) => number = () => 0) {
+  g.setAttribute('shikiSide', new THREE.InstancedBufferAttribute(Float32Array.from({ length: count }, (_, i) => side(i)), 1))
+  return g
+}
+/** (item 1239) as many papers as can be in hand at once (each floor server's, item 1216: the copies of SHIKI_QUARTERS, SHIKI_STACK_GEO) */
+const HELD_CAP = 32
 /**
  * (item 1216, the owner's 「這過程還是不太OK，擦桌子記得要有抹布」) a paper in a floor server's hand, folded as it's taken up (or opened out as
  * a new one's laid): its four quarters each a piece of their own meeting at its middle, in its own frame as it lies on its place (SHIKI_GEO's:
@@ -67,16 +86,30 @@ export const SHIKI_QUARTERS = [0, 1, 2, 3].map((q) => {
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3))
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
   g.setIndex(idx)
-  return g
+  return withShikiSide(g, HELD_CAP)
 })
+/** (item 1239) the paper in server `wi`'s hand the print of the place it's off or for (its quarters' copies `wi`): set as they're at it */
+export function heldShikiSide(wi: number, place: number) {
+  const side = shikiSideOf(place)
+  for (const g of SHIKI_QUARTERS) {
+    const a = g.attributes.shikiSide as THREE.InstancedBufferAttribute
+    if (wi >= a.count || a.getX(wi) === side) continue
+    a.setX(wi, side)
+    a.needsUpdate = true
+  }
+}
 export const SHIKI_STACK_GEO = (() => {
   const g = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)
   const uv = g.attributes.uv as THREE.BufferAttribute
   for (let i = 0; i < uv.count; i++) uv.setXY(i, ...SHIKI_BACK_UV)
-  return g
+  // (plain washi, the same in both prints: A's)
+  return withShikiSide(g, HELD_CAP)
 })()
 // (on a phone at the start only once the 3D's drawn (scene/flatGate): it fetched the lettering for a page with no 3D)
-if (typeof document !== 'undefined') whenDrawn(() => void document.fonts?.load('700 40px "LXGW WenKai TC"', '火鉢炭火焼魚炭の香や串の雫に秋の声').then(() => {
+// (item 1239: the Kai's letters, the name's brush (Yuji Boku) and the crest's (Zen Antique), all in before it's painted again)
+if (typeof document !== 'undefined') whenDrawn(() => void Promise.all([document.fonts?.load('700 40px "LXGW WenKai TC"', SHIKI_LETTERS.kai),
+  document.fonts?.load('400 23px "LXGW WenKai TC"', SHIKI_LETTERS.kai), document.fonts?.load('120px "Yuji Boku"', SHIKI_LETTERS.name),
+  document.fonts?.load('92px "Zen Antique"', SHIKI_LETTERS.crest)]).then(() => {
   const c = SHIKI_TEX?.image as HTMLCanvasElement | undefined
   if (!c) return
   paintShikigami(c.getContext('2d')!)
@@ -95,6 +128,8 @@ const SHIKI_HOMES = (() => {
   }
   return out
 })()
+// (item 1239: every other place the other print)
+withShikiSide(SHIKI_GEO, SHIKI_HOMES.length, shikiSideOf)
 /** (item 1157) a paper eaten over: drops of soy about where the soy dish and the plate were, a grease spot the fish left, a few charred crumbs
  * (painted once, transparent but for them, over the paper's print: the same size and way round as it) */
 function paintStains(g: CanvasRenderingContext2D) {

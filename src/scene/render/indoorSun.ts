@@ -15,6 +15,22 @@ import * as THREE from 'three'
  */
 // (the shop's four and the dorm's (item 758: a fourth of the shop's, the boards along its front))
 const BOXES = 5
+/** (item 1223) the shop's own boxes, the first ones (the dorm's is the last): where the daylight comes in by the windows only */
+const SHOP_BOXES = 4
+/**
+ * (item 1223, the owner's 「雖然是白天，但光源還是不對，你想看看有光源進來的地方就那幾扇窗，怎裡面亮的跟外面一樣」) The daylight in the shop
+ * comes in by its windows and its door: away from them a point indoors has only so much (DAYLIGHT, by the hour) of the sun's share (given
+ * back from all round, item 721: it was all of it, and the room was as bright as the street) and of the sky's fill (the hemisphere's, the
+ * ambient's, the environment's); by a window all of it, falling away into the room, more in front of it than along its wall, more on a face
+ * turned toward it. Each window a mat4 shared by every material's uniforms: its first column its middle in the world and how far in its
+ * light goes (world units), its second the way out of it (a unit vector) and how much it lets in (0: none). The dorm upstairs as it was.
+ */
+const WINDOWS = 6
+const WINS: Float32Array[] = []
+/** (item 1223) the share indoors away from the windows: its first two the sun's and the sky's (1, 1: as out of doors, till it's set) */
+const DAYLIGHT = new Float32Array(16)
+DAYLIGHT[0] = 1
+DAYLIGHT[1] = 1
 /** each box's matrix, shared by every material's uniforms (a typed array: three's clone of a material's uniforms keeps it, not a copy) */
 const MATS: Float32Array[] = []
 /** the boxes' edges' softness as set (the last of each matrix), kept while they're paused */
@@ -36,10 +52,30 @@ float ${MARK}( vec3 viewPos ) {
 	vec3 wp = ( ( vec4( viewPos, 1.0 ) - viewMatrix[ 3 ] ) * viewMatrix ).xyz;
 	return max( ${Array.from({ length: BOXES }, (_, i) => `jgsInBox( jgsIndoor${i}, wp )`).reduce((a, b) => `max( ${a}, ${b} )`)}, 0.0 );
 }
+// (item 1223) the shop's daylight inside: its share away from the windows, and each window's
+uniform mat4 jgsIndoorDay;
+${Array.from({ length: WINDOWS }, (_, i) => `uniform mat4 jgsWin${i};`).join('\n')}
+float jgsInShop( vec3 wp ) {
+	return max( ${Array.from({ length: SHOP_BOXES }, (_, i) => `jgsInBox( jgsIndoor${i}, wp )`).reduce((a, b) => `max( ${a}, ${b} )`)}, 0.0 );
+}
+// (how much of the daylight out of doors reaches a point indoors (wp, its face's normal n, in the world) by window w: all of it at the window,
+// none past its reach; in front of it into the room more than along its wall beside it; on a face turned toward it more)
+float jgsWinAt( mat4 w, vec3 wp, vec3 n ) {
+	float gain = w[ 1 ][ 3 ];
+	if ( gain <= 0.0 ) return 0.0;
+	vec3 d = w[ 0 ].xyz - wp;
+	float dist = max( length( d ), 1e-4 );
+	vec3 to = d / dist;
+	float near = 1.0 - smoothstep( 0.0, w[ 0 ][ 3 ], dist );
+	float ahead = 0.35 + 0.65 * smoothstep( - 0.2, 0.6, dot( to, w[ 1 ].xyz ) );
+	float facing = 0.55 + 0.45 * max( dot( n, to ), 0.0 );
+	return gain * near * ahead * facing;
+}
 `
 const DIR_START = '#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )'
 const DIR_INFO = '\t\tgetDirectionalLightInfo( directionalLight, directLight );\n'
 const GRID = '\t#ifdef USE_LIGHT_PROBES_GRID'
+const IBL = 'iblIrradiance += getIBLIrradiance( geometryNormal );'
 
 /** three's chunks with the indoor boxes in: once (a module made again by the dev server finds them in already) */
 function patch() {
@@ -48,6 +84,7 @@ function patch() {
   const begin = C.lights_fragment_begin
   // (three's own text as this was written against (r186): any other and it's said, not patched wrong)
   const at = [DIR_START, DIR_INFO, GRID].map((s) => begin.split(s).length - 1)
+  at.push(C.lights_fragment_maps.split(IBL).length - 1)
   if (at.some((n) => n !== 1)) {
     console.error('indoorSun: three\'s lights_fragment_begin is not as expected; the sun shines indoors too', at)
     return
@@ -55,10 +92,23 @@ function patch() {
   C.lights_pars_begin += PARS
   C.lights_fragment_begin = begin
     // (the sun's share inside, gathered as it's taken off its direct light: before its shadow, which then falls only out of doors)
-    .replace(DIR_START, `vec3 jgsSunFill = vec3( 0.0 );\n\n${DIR_START}\n\n\tfloat jgsIn = ${MARK}( geometryPosition );`)
+    // (item 1223: and, indoors in the shop, how much of the daylight's there: the sky's fill and the sun's share, little away from the windows)
+    .replace(DIR_START, `vec3 jgsSunFill = vec3( 0.0 );\nfloat jgsIn = ${MARK}( geometryPosition );\nfloat jgsSky = 1.0, jgsSunIn = 1.0;\n{
+	vec3 jgsWp = ( ( vec4( geometryPosition, 1.0 ) - viewMatrix[ 3 ] ) * viewMatrix ).xyz;
+	float jgsShop = jgsInShop( jgsWp );
+	if ( jgsShop > 0.0 ) {
+		vec3 jgsN = ( vec4( geometryNormal, 0.0 ) * viewMatrix ).xyz;
+		float jgsLit = clamp( ${Array.from({ length: WINDOWS }, (_, i) => `jgsWinAt( jgsWin${i}, jgsWp, jgsN )`).join(' + ')}, 0.0, 1.0 );
+		jgsSunIn = mix( 1.0, mix( jgsIndoorDay[ 0 ][ 0 ], 1.0, jgsLit ), jgsShop );
+		jgsSky = mix( 1.0, mix( jgsIndoorDay[ 0 ][ 1 ], 1.0, jgsLit ), jgsShop );
+	}
+}\n\n${DIR_START}\n`)
     .replace(DIR_INFO, `${DIR_INFO}\n\t\tjgsSunFill += directLight.color * jgsIn;\n\t\tdirectLight.color *= 1.0 - jgsIn;\n`)
-    // (and given back with the room's soft light, from all round, a little more from above)
-    .replace(GRID, `\tirradiance += jgsSunFill * ( ${FILL_BASE.toFixed(3)} + ${FILL_UP.toFixed(3)} * ( vec4( geometryNormal, 0.0 ) * viewMatrix ).y );\n\n${GRID}`)
+    // (and given back with the room's soft light, from all round, a little more from above; item 1223: indoors in the shop the sky's fill and
+    // it as much as comes in by the windows)
+    .replace(GRID, `\tirradiance *= jgsSky;\n\tirradiance += jgsSunFill * jgsSunIn * ( ${FILL_BASE.toFixed(3)} + ${FILL_UP.toFixed(3)} * ( vec4( geometryNormal, 0.0 ) * viewMatrix ).y );\n\n${GRID}`)
+  // (item 1223: the environment's soft light as much as the sky's)
+  C.lights_fragment_maps = C.lights_fragment_maps.replace(IBL, `iblIrradiance += getIBLIrradiance( geometryNormal ) * jgsSky;`)
   // (each lit material's own uniforms, cloned from these as its program's made, the matrices shared)
   const lib = THREE.ShaderLib as Record<string, { uniforms: Record<string, THREE.IUniform> }>
   for (let i = 0; i < BOXES; i++) {
@@ -66,11 +116,35 @@ function patch() {
     MATS[i] = was ?? new Float32Array(16)
     for (const k of ['standard', 'physical', 'toon', 'lambert', 'phong']) lib[k].uniforms[`jgsIndoor${i}`] = { value: MATS[i] }
   }
+  // (item 1223: the windows' and the daylight's, shared the same way)
+  for (let i = 0; i < WINDOWS; i++) {
+    WINS[i] = (lib.standard.uniforms[`jgsWin${i}`]?.value as Float32Array | undefined) ?? new Float32Array(16)
+    for (const k of ['standard', 'physical', 'toon', 'lambert', 'phong']) lib[k].uniforms[`jgsWin${i}`] = { value: WINS[i] }
+  }
+  for (const k of ['standard', 'physical', 'toon', 'lambert', 'phong']) lib[k].uniforms.jgsIndoorDay = { value: DAYLIGHT }
 }
 patch()
 if (!MATS.length) {
   const lib = THREE.ShaderLib as Record<string, { uniforms: Record<string, THREE.IUniform> }>
   for (let i = 0; i < BOXES; i++) MATS[i] = (lib.standard.uniforms[`jgsIndoor${i}`]?.value as Float32Array | undefined) ?? new Float32Array(16)
+  for (let i = 0; i < WINDOWS; i++) WINS[i] = (lib.standard.uniforms[`jgsWin${i}`]?.value as Float32Array | undefined) ?? new Float32Array(16)
+}
+/** (item 1223) the shop's daylight inside, as the time of day is: how much of the sun's share and of the sky's fill a point indoors away from
+ * any window has, of what it would have out of doors (by a window, all of it) */
+export function setIndoorDaylight(sun: number, sky: number) {
+  const lib = THREE.ShaderLib as Record<string, { uniforms: Record<string, THREE.IUniform> }>
+  const e = (lib.standard.uniforms.jgsIndoorDay?.value as Float32Array | undefined) ?? DAYLIGHT
+  e[0] = sun
+  e[1] = sky
+}
+/** (item 1223) window `i` the daylight comes in by: its middle in the world, the way out of it (a unit vector in the world), how far into the
+ * room its light goes (world units) and how much it lets in (0..1); `null` takes it away */
+export function setIndoorWindow(i: number, w: { at: THREE.Vector3; out: THREE.Vector3; reach: number; gain: number } | null) {
+  const e = WINS[i]
+  if (!e) return
+  if (!w) { e.fill(0); return }
+  e[0] = w.at.x; e[1] = w.at.y; e[2] = w.at.z; e[3] = w.reach
+  e[4] = w.out.x; e[5] = w.out.y; e[6] = w.out.z; e[7] = w.gain
 }
 
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), C = new THREE.Vector3()
