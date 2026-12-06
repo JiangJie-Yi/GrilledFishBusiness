@@ -27,11 +27,14 @@ export function unit2(a: number, b: number) {
 /** (item 1117, the owner's 「有一些Bug，再還未營業前員工就應該得陸續先進店裡來忙一些前置作業。」: all of them walked in in the first few
  * seconds after the shop opened, none before) when each of the day's staff comes in, the shop not open yet (the game's minutes): one after
  * another through ARRIVE_FROM..ARRIVE_TO, in an order of the day's own, each in a slot of the window of their own and a little either way
- * in it (a quarter of a slot), so no two come in together; time for their getting ready before the doors open at 16:30 */
+ * in it (a quarter of a slot), so no two come in together; time for their getting ready before the doors open at 16:30. (Item 1237) those
+ * in `first` before the rest, each lot in the day's own order: the floor's servers, the bar to wipe all along and a paper to lay at every
+ * place before the doors open (half an hour's work for two); come in last, as they could, the doors opened on a bar half laid */
 export const ARRIVE_FROM = 15 * 60 + 40
 export const ARRIVE_TO = 16 * 60 + 25
-export function arrivalsOf(ids: readonly string[], day: number): Map<string, number> {
-  const order = [...ids].sort((a, b) => unit(a, `arrive${day}`) - unit(b, `arrive${day}`) || (a < b ? -1 : 1))
+export function arrivalsOf(ids: readonly string[], day: number, first?: ReadonlySet<string>): Map<string, number> {
+  const lead = (id: string) => (first?.has(id) ? 0 : 1)
+  const order = [...ids].sort((a, b) => lead(a) - lead(b) || unit(a, `arrive${day}`) - unit(b, `arrive${day}`) || (a < b ? -1 : 1))
   const slot = (ARRIVE_TO - ARRIVE_FROM) / Math.max(1, order.length)
   return new Map(order.map((id, k) => [id, ARRIVE_FROM + slot * (k + 0.5) + (unit(id, `arriveJ${day}`) - 0.5) * slot * 0.5]))
 }

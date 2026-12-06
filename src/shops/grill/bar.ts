@@ -1412,9 +1412,14 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 /** (item 1210, the owner's 「下班時候的紙要收掉，且墊紙放桌上還用手擦很怪」) `away`, the places whose paper's been taken up (by the floor's servers
  * as the shop shuts, before they go home: the bar bare overnight). (Item 1216, the owner's 「這過程還是不太OK，擦桌子記得要有抹布」) `bare`, a
  * place whose paper's in a server's hand just now (taken up, folded and put on those in their other hand; or a new one off them carried
- * over it and laid) or not down while its bar's wiped: GuestBar3D draws the one in hand, ShikiPapers none at its place */
+ * over it and laid) or not down while its bar's wiped: GuestBar3D draws the one in hand, ShikiPapers none at its place. (Item 1237, the
+ * owner's 「外場在整理的時候是店一結束外場會把桌檯上的餐桌紙都收光，等到要開業時才會擦過一遍再全部鋪上。」) `wiped`, the places wiped in the
+ * getting ready (all of them first, each laid only once it's wiped: game/service/barPrep); `fresh`, the page just opened (a new page's
+ * papers are all down: GuestBar3D takes them all up at once if the shop's shut) */
 export const SHIKI = keep(import.meta.hot, 'SHIKI', { used: new Set<number>(), away: new Set<number>(),
-  swap: new Map<number, { off: number; lay: number; at: number; bare?: boolean }>() })
+  swap: new Map<number, { off: number; lay: number; at: number; bare?: boolean }>(), wiped: new Set<number>(), fresh: true })
+SHIKI.wiped ??= new Set()
+SHIKI.fresh ??= false
 /** (item 1186) each place's paper's middle in the world, by place (barTableware's ShikiPapers keeps it): where it's crumpled into a ball as
  * it's taken up (GuestBar3D's paper balls; `off` above is the crumpling's own progress now). (Item 1216) and which way it lies there, its own
  * x along the bar and z across it (the world's, each of length 1), and how many of the world's units one of its own is: for a server's hand

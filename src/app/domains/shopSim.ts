@@ -53,7 +53,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
   const { opened } = ownerTillPart
   const { tossRef } = chefPart
   const { fire } = stagePart
-  const { aiRef, lastRound, prepIdsRef, prepRef, prepSaid, restockRef, roundLeft, setPrep } = prepPart
+  const { aiRef, lastRound, prepIdsRef, prepFirstRef, prepRef, prepSaid, restockRef, roundLeft, setPrep } = prepPart
   useEffect(() => {
     const id = window.setInterval(() => {
       if (paused()) return
@@ -179,7 +179,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
       {
         const c = getClock()
         const coming = !aiRef.current.ai && c.day > lastOpenDay.current
-        const times = () => new Map([...arrivalsOf(prepIdsRef.current, dutyDay(false))].map(([id, m]) => [id, c.day * 1440 + m]))
+        const times = () => new Map([...arrivalsOf(prepIdsRef.current, dutyDay(false), prepFirstRef.current)].map(([id, m]) => [id, c.day * 1440 + m]))
         if (coming && c.minute >= 12 * 60 && PREP_CREW.day !== dutyDay(false)) {
           PREP_CREW.day = dutyDay(false)
           PREP_CREW.at = times()
@@ -255,7 +255,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
       if (meterTick.current % 15 === 0) { try { localStorage.setItem(METER_KEY, JSON.stringify(m.meter)) } catch { /* (not kept) */ } }
     }, 1000)
     return () => window.clearInterval(id)
-  }, [guestsRef, aiRef, setBossFatigue, setHired, langRef, pairsNow, newDay, lastOpenDay, prepIdsRef, prepRef, prepSaid, sayStaff, setPrep, lastCallSay, crowdWas, crowdSay, hoursOver, meterRef, fire, meterTick, setMeterShown, book])
+  }, [guestsRef, aiRef, setBossFatigue, setHired, langRef, pairsNow, newDay, lastOpenDay, prepIdsRef, prepFirstRef, prepRef, prepSaid, sayStaff, setPrep, lastCallSay, crowdWas, crowdSay, hoursOver, meterRef, fire, meterTick, setMeterShown, book])
   // (a new opening day each time the shop opens: the month's next day (the water meter's basic charge on its first), the floors mopped)
   useEffect(() => {
     if (!ai) return

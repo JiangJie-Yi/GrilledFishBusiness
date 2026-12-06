@@ -42,6 +42,7 @@ import { StaffFigure, TRAY_AT as HELD_AT, wipeStroke, SHAPE_HAND, SWEEP_TIP } fr
 import { BAR_DEPTH } from './roasting/common'
 import { SHIKI_MAT, SHIKI_QUARTERS, SHIKI_STACK_GEO, SHIKI_W, SHIKI_D, heldShikiSide } from './roasting/barTableware'
 import { OUT_HANDS, paperAt, paperIn, paperLen, paperStackDelta, paperStart, paperWhere, paperWipe } from '@/game/service/barPaper'
+import { closeJob, papersToLay, prepJob, type BarRound, type PrepJob } from '@/game/service/barPrep'
 import { foldEase, foldQuarter, gripOf, paperFrame, quarterMid } from './guestbar/paperFold'
 import { PAPER_BALL_GEO, BALL_NONE, BALL_R, BALL_TURN, BALL_UP_AT, BALL_UP_S, CRUMPLE_AT, CRUMPLE_S, TOSS_S, ballOnTray, ballSqueeze } from './guestbar/paperBall'
 import { CRATE, CRATE_FULL } from '@/shops/grill/decor/Decor'
@@ -649,16 +650,57 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   }
   /** from a server's place to a seat the shortest way (out through their gate): walked backwards, it's their way back */
   const backPath = (wi: number, n: number) => backPathOf(homeOf(wi), n)
-  /** (item 1117) the kth of a floor server's seats to wipe the bar down at in the day's getting ready (-1: none left): their stretch of the
-   * bar's seats, the seats shared out in runs between the floor's servers */
-  const prepSeat = (wi: number, k: number) => {
-    const m = Math.ceil(seats.length / Math.max(1, Math.min(servers.length, homes.length))), n = wi * m + k
-    return k < m && n < seats.length ? n : -1
+  /**
+   * (item 1237, the owner's 「這邊需要注意一下，外場在整理的時候是店一結束外場會把桌檯上的餐桌紙都收光，等到要開業時才會擦過一遍再全部鋪上。」)
+   * Where a floor server goes next along the bar as the shop shuts (every place's paper taken up) and in the getting ready (the bar wiped all
+   * along first, then the new papers laid): all the floor's servers off one list (game/service/barPrep), the nearest place still to do that
+   * no one else is on, their own counter's first (the other's is round the aisle's corner). Item 1117 gave each their own half, wiped and
+   * laid a place at a time: the one in first stood idle with theirs done while the other, in late, was laying after the doors had opened.
+   * One for the shop's life, `at.me` the one choosing (nothing made each frame they stand free)
+   */
+  const barRound = useMemo(() => {
+    const at = { me: 0, close: false }
+    const r: BarRound = {
+      seats: 0, away: SHIKI.away, wiped: SHIKI.wiped,
+      claimed: (s) => {
+        const ws = waiters.current
+        for (let i = 0; i < ws.length; i++) {
+          const x = ws[i]
+          if (i === at.me || x.seat !== s) continue
+          if (at.close ? x.phase === 'closeGo' || x.phase === 'closeTake' : x.phase === 'prepGo' || x.phase === 'prepWipe' || x.phase === 'prepLay') return true
+        }
+        return false
+      },
+      far: (s) => {
+        const w = waiters.current[at.me], st = seats[s]
+        if (!w || !st) return Infinity
+        // (their own counter's the one by their gate, wherever they are: one who's gone round to help wipe the other's comes back to lay
+        // their own, the other's left to its own server; it took both round the corner and back again, the length of the bar each way)
+        return Math.hypot(st.aisle.x - w.pos.x, st.aisle.z - w.pos.z) + (st.counter === (homes[at.me]?.counter ?? 0) ? 0 : 1000)
+      },
+    }
+    const job: PrepJob = { seat: -1, lay: false }
+    return { at, r, job }
+  }, [seats, homes])
+  /** (item 1237) as the shop shuts, the nearest place whose paper's still down that no other floor server is on; -1 none left */
+  const closeNext = (wi: number) => {
+    const b = barRound
+    b.at.me = wi; b.at.close = true; b.r.seats = seats.length; b.r.away = SHIKI.away; b.r.wiped = SHIKI.wiped
+    return closeJob(b.r)
   }
-  /** (item 1210) the next of a floor server's seats from their kth on (their share, as prepSeat's) whose paper's still down, and which of
-   * theirs it is; -1 none left */
-  const closeSeat = (wi: number, k: number): [number, number] => {
-    for (let j = k; ; j++) { const n = prepSeat(wi, j); if (n < 0) return [-1, j]; if (!SHIKI.away.has(n)) return [n, j] }
+  /** (item 1237) in the getting ready, the next place for a floor server to wipe, or (every place wiped or someone on it) to lay a new paper
+   * at: barRound.job; false none left */
+  const prepNext = (wi: number) => {
+    const b = barRound
+    b.at.me = wi; b.at.close = false; b.r.seats = seats.length; b.r.away = SHIKI.away; b.r.wiped = SHIKI.wiped
+    return prepJob(b.r, b.job)
+  }
+  /** (item 1237) from beside one place to beside another along the aisle, round the corner where the counters' aisles meet for the other
+   * counter's (as backPathOf goes out to it from a gate) */
+  const seatToSeat = (from: THREE.Vector3, a: number, n: number) => {
+    const ca = seats[a].counter, cn = seats[n].counter
+    const turn = ca === cn ? [] : [aisleCorner(counters[ca === 0 ? cn : ca])]
+    return [from.clone(), aisleBeside(a), ...turn, aisleBeside(n), besideSeat(n)]
   }
   const backPathOf = (h: (typeof homes)[number], n: number) => {
     const st = seats[n]
@@ -704,10 +746,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     | 'toBox' | 'boxTake' | 'toTill' | 'hand' | 'toStand' | 'standPut'
     // (item 722: the floor's server off to wait by the takeaway stand, nothing to do)
     | 'toWait'
-    // (item 1117: the day's getting ready, the shop not open yet: to a seat, and its stretch of the bar wiped down)
-    | 'prepGo' | 'prepWipe'
-    // (item 1210: the shop shut and empty, before they go home: to a seat, its paper taken up and the bar wiped bare under it)
-    | 'closeGo' | 'closeWipe'
+    // (item 1117: the day's getting ready, the shop not open yet: to a seat, and its stretch of the bar wiped down; item 1237: the bar wiped
+    // all along first, then a new paper laid at each place, `prepLay`)
+    | 'prepGo' | 'prepWipe' | 'prepLay'
+    // (item 1210: the shop shut and empty, before they go home: to a seat, its paper taken up (item 1237: only that: the bar's wiped in the
+    // getting ready))
+    | 'closeGo' | 'closeTake'
     | 'skTrayGo' | 'skTake' | 'skSinkGo' | 'skWash' | 'skHolderGo' | 'skPut'
     | 'tillGo' | 'tillAt'
     | 'sweepGo' | 'sweep' | 'wipeFloor'
@@ -733,10 +777,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     spill?: number; broom?: boolean
     /** their tray put down for an errand (TRAY_ERRANDS), till they're back at their place (item 249) */
     trayDown?: boolean
-    /** (item 1117) how far through their seats they are, wiping the bar down in the day's getting ready (their share: every nth seat) */
-    prepNext?: number
-    /** (item 1210) the same, taking the papers up as the shop shuts; and whether the seat being readied had its paper down (taken up first) */
-    closeNext?: number; prepTake?: boolean
+    /** (item 1210) whether the place being wiped in the getting ready had its paper down (taken up first); (item 1237) whether they're on
+     * their way to a place to lay its new paper (else to wipe it) */
+    prepTake?: boolean; prepLay?: boolean
     /** (item 1216) on a round along the bar taking the papers up as the shop shuts ('close') or laying new ones in the getting ready ('prep'),
      * from setting off from their place to being back at it: how many papers are on their left hand (taken up, or new ones still to lay), and
      * how long they've been on it (the cloth and the papers shown once their hands are out for them) */
@@ -3177,6 +3220,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const paperQuarters = useRef<(THREE.InstancedMesh | null)[]>([])
   const paperStacks = useRef<THREE.InstancedMesh | null>(null)
   const heldLinger = useRef<number[]>([])
+  /** (item 1237) whether the shop was open, or its night's leaving on, last frame (as both are over, the bar's left bare) */
+  const shikiOn = useRef(false)
   const paperShown = useRef({ held: [] as boolean[], stack: [] as boolean[], heldWas: false, stackWas: false })
   const shownRef = useRef<Shown[]>([])
   /** whether a guest's plate is the small one (item 169): what they ordered all small things, as Roasting says; unknown, the big one */
@@ -3186,8 +3231,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   // (the shop open: its furnishings can't be moved about by hand; shut, they can: edit mode, key G)
   useEffect(() => { setLocked(open) }, [open])
   // (item 1210: opened before the getting ready reached every place (no floor server in yet, or opened early): a paper down on each place
-  // still bare, as the doors open, no one sat at a bare one)
-  useEffect(() => { if (open && !SHOP.leaving) SHIKI.away.clear() }, [open])
+  // still bare, as the doors open, no one sat at a bare one. Item 1237: but for one a server's at or on their way to: they finish it, a
+  // place they've just wiped laid by them there and then)
+  useEffect(() => {
+    if (!open || SHOP.leaving) return
+    for (const s of [...SHIKI.away]) {
+      if (!waiters.current.some((x) => x.seat === s && (x.phase === 'prepGo' || x.phase === 'prepWipe' || x.phase === 'prepLay'))) SHIKI.away.delete(s)
+    }
+  }, [open])
   // (the day's rice and soup made fresh: the cooker and the soup's pot empty as the shop opens, the third cook to cook them (the owner's,
   // 2026-11-11))
   /** (item 837) whether the day's first pot of rice and of soup have been put on yet: the third cook's first jobs of the day */
@@ -6030,6 +6081,22 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       } else sw.seen = false
       headOthersN.current = h
     }
+    // (item 1237: the bar bare whenever the shop's shut for the night: as the page opens with it shut (a new page's papers were all down, and
+    // the getting ready took each up and laid another, as if swapping them), and as the night begins, the shop no longer open and its
+    // leaving over (every one taken up by then: whoever was cut short, the shop shut at the latest 40 s after they set off). `open` is the
+    // shop's being run (App's ai), true all through the leaving: false only a frame or two after SHOP.leaving, once it's redrawn. Wiped again
+    // only in the getting ready)
+    const on = open || SHOP.leaving
+    if (seats.length && (SHIKI.fresh || (shikiOn.current && !on))) {
+      if (!on) {
+        for (let s = 0; s < seats.length; s++) SHIKI.away.add(s)
+        SHIKI.wiped.clear()
+        SHIKI.swap.clear()
+        SHIKI.used.clear()
+      }
+      SHIKI.fresh = false
+    }
+    shikiOn.current = on
     ballAt.shown.fill(false)
     waiters.current.forEach((w, wi) => {
       const home = homeOf(wi)
@@ -6428,12 +6495,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             }
           }
           // (item 1210, the owner's 「下班時候的紙要收掉，且墊紙放桌上還用手擦很怪」: the shop shut and empty, before they go home: along the bar
-          // seat by seat (their share, as in the getting ready), each place's paper taken up and the bar wiped bare under it, a cloth in hand;
-          // the papers off overnight, slid in new in the getting ready)
+          // seat by seat, each place's paper taken up, a cloth in hand; the papers off overnight, laid new in the getting ready. Item 1237, the
+          // owner's 「店一結束外場會把桌檯上的餐桌紙都收光」: every one taken up, the floor's servers off one list (closeNext); not wiped now)
           if (SHOP.leaving && given && !ownerServes && wi !== H && !w.out) {
-            const [n, j] = closeSeat(wi, w.closeNext ?? 0)
+            const n = closeNext(wi)
             if (n >= 0) {
-              w.closeNext = j + 1
               w.seat = n
               // (item 1216: the cloth in the right hand, the papers taken up to go on the left)
               w.round = 'close'; w.papers = 0; w.roundT = 0
@@ -6441,21 +6507,17 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
               return
             }
           }
-          // (item 1117, the owner's 「再還未營業前員工就應該得陸續先進店裡來忙一些前置作業。」: the shop not open yet, in for its getting ready:
-          // the bar wiped down seat by seat (each their share of the seats, along the bar in turn), as it's wiped once a place is cleared; done,
-          // at their place till the doors open)
-          if (!open && !SHOP.leaving && given && !ownerServes && wi !== H) {
-            const n = prepSeat(wi, w.prepNext ?? 0)
-            if (n >= 0) {
-              // (item 1216: the cloth in the right hand, on the left the new papers for each of their places still to lay)
-              let left = 0
-              while (prepSeat(wi, (w.prepNext ?? 0) + left) >= 0) left++
-              w.round = 'prep'; w.papers = left; w.roundT = 0
-              w.prepNext = (w.prepNext ?? 0) + 1
-              w.seat = n
-              go(backPath(wi, n), 'prepGo')
-              return
-            }
+          // (item 1117, the owner's 「再還未營業前員工就應該得陸續先進店裡來忙一些前置作業。」: the shop not open yet, in for its getting ready.
+          // Item 1237, the owner's 「等到要開業時才會擦過一遍再全部鋪上」: the bar wiped all along first, then a new paper laid at each place, the
+          // floor's servers off one list (prepNext); done, at their place till the doors open)
+          if (!open && !SHOP.leaving && given && !ownerServes && wi !== H && prepNext(wi)) {
+            // (item 1216: the cloth in the right hand; on the left the new papers, as many as are still to be laid (what's over goes back with
+            // them))
+            w.round = 'prep'; w.papers = papersToLay(barRound.r); w.roundT = 0
+            w.seat = barRound.job.seat
+            w.prepLay = barRound.job.lay
+            go(backPath(wi, w.seat), 'prepGo')
+            return
           }
           const slot = readySlot()
           // (glass broken on the floor (game/spills; the owner's): a floor server with no plate ready to carry out goes with a broom and sweeps
@@ -6962,38 +7024,54 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           back[0] = w.pos.clone()
           go([...back, ...kitchenRoute(home.at, sinkFront()).slice(1)], 'clearBack')
         }
-      } else if (w.phase === 'prepGo') walk(() => { faceBar(w, w.seat); w.phase = 'prepWipe'; w.t = 0; w.prepTake = !SHIKI.away.has(w.seat) })
-      else if (w.phase === 'closeGo') walk(() => { faceBar(w, w.seat); w.phase = 'closeWipe'; w.t = 0 })
-      else if (w.phase === 'closeWipe' && w.t >= paperLen(true, false)) {
-        // (item 1210: its paper off for the night; on along the aisle to the next of their seats with one down, or back to their place, and
-        // from there home)
+      } else if (w.phase === 'prepGo') walk(() => {
+        faceBar(w, w.seat)
+        w.t = 0
+        // (item 1237: there to lay its new paper, or to wipe it (its paper taken up first if one's still down))
+        if (w.prepLay) w.phase = 'prepLay'
+        else { w.phase = 'prepWipe'; w.prepTake = !SHIKI.away.has(w.seat) }
+      })
+      else if (w.phase === 'closeGo') walk(() => { faceBar(w, w.seat); w.phase = 'closeTake'; w.t = 0 })
+      else if (w.phase === 'closeTake' && w.t >= paperLen(true, false, false)) {
+        // (item 1210: its paper off for the night; on along the aisle to the next place with one down that no one else is on (item 1237: round
+        // the corner to the other counter's once their own's are done), or back to their place, and from there home)
         // (item 1216: folded onto those on their left hand)
         w.papers = (w.papers ?? 0) + 1
         SHIKI.away.add(w.seat)
         SHIKI.swap.delete(w.seat)
         SHIKI.used.delete(w.seat)
-        const [n, j] = closeSeat(wi, w.closeNext ?? 0)
+        const n = closeNext(wi)
         if (n >= 0) {
           const from = w.seat
-          w.closeNext = j + 1
           w.seat = n
-          go([w.pos.clone(), aisleBeside(from), aisleBeside(n), besideSeat(n)], 'closeGo')
+          go(seatToSeat(w.pos, from, n), 'closeGo')
         } else go(backPath(wi, w.seat), 'back')
-      } else if (w.phase === 'prepWipe' && w.t >= paperLen(!!w.prepTake, true)) {
-        // (item 1210: its new paper down; item 1216: laid by hand off those on their left, the one taken up (if it was still down) onto them)
-        w.papers = (w.papers ?? 0) + (w.prepTake ? 1 : 0) - 1
-        SHIKI.away.delete(w.seat)
-        SHIKI.swap.delete(w.seat)
-        // (the one in hand drawn on a frame or two more where it's laid, till the bar's papers have it again: none missing between)
-        heldLinger.current[wi] = 2
-        // (item 1117: on along the aisle to the next of their seats, the shop not open yet; or back to their place)
-        const n = !open && !SHOP.leaving ? prepSeat(wi, w.prepNext ?? 0) : -1
-        if (n >= 0) {
-          const from = w.seat
-          w.prepNext = (w.prepNext ?? 0) + 1
-          w.seat = n
-          go([w.pos.clone(), aisleBeside(from), aisleBeside(n), besideSeat(n)], 'prepGo')
-        } else go(backPath(wi, w.seat), 'back')
+      } else if ((w.phase === 'prepWipe' && w.t >= paperLen(!!w.prepTake, false, true)) || (w.phase === 'prepLay' && w.t >= paperLen(false, true, false))) {
+        const from = w.seat
+        if (w.phase === 'prepWipe') {
+          // (item 1237: wiped bare; yesterday's paper, if one was still down, onto those on their left hand first)
+          if (w.prepTake) { w.papers = (w.papers ?? 0) + 1; SHIKI.away.add(from); SHIKI.used.delete(from) }
+          SHIKI.wiped.add(from)
+        } else {
+          // (item 1210: its new paper down; item 1216: laid by hand off those on their left)
+          w.papers = Math.max(0, (w.papers ?? 0) - 1)
+          SHIKI.away.delete(from)
+          // (the one in hand drawn on a frame or two more where it's laid, till the bar's papers have it again: none missing between)
+          heldLinger.current[wi] = 2
+        }
+        SHIKI.swap.delete(from)
+        // (item 1237: on to the next place no one else is on, the nearest still to wipe, then those still to lay; the doors opened meanwhile,
+        // a place just wiped laid there and then (none left bare as the customers come), else back to their place)
+        let on = false
+        if (open) { if (w.phase === 'prepWipe' && SHIKI.away.has(from)) { barRound.job.seat = from; barRound.job.lay = true; on = true } }
+        else if (!SHOP.leaving) on = prepNext(wi)
+        if (!on) go(backPath(wi, from), 'back')
+        else if (barRound.job.seat === from) { w.prepLay = true; w.phase = 'prepLay'; w.t = 0 }
+        else {
+          w.seat = barRound.job.seat
+          w.prepLay = barRound.job.lay
+          go(seatToSeat(w.pos, from, w.seat), 'prepGo')
+        }
       } else if (w.phase === 'drop' && w.t > 0.5) {
         // (into the sink with the dirty ones; the sticks left on them into the bin beside it (the owner's); the bones and the tissues with
         // them, and the bottles and cans into the recycling bin (item 208))
@@ -7325,15 +7403,17 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // place (game/service/barPaper's beats): up to the bar's edge; its paper (if one's down) taken up by the right hand, folded, onto those
       // on the left; the bar wiped bare under the cloth; in the getting ready a new one off them, carried over its place opening out and laid.
       // Its place bare from its being lifted till the round's done there (drawn in the hand below)
-      const seq = (w.phase === 'closeWipe' || w.phase === 'prepWipe') && w.seat >= 0
-      const takeUp = w.phase === 'closeWipe' || !!w.prepTake, layNew = w.phase === 'prepWipe'
-      const inRound = !!w.round && (w.phase === 'closeGo' || w.phase === 'closeWipe' || w.phase === 'prepGo' || w.phase === 'prepWipe' || w.phase === 'back')
+      // (item 1237: as the shop shuts only taken up; in the getting ready wiped (taken up first if it's still down), or only laid)
+      const seq = (w.phase === 'closeTake' || w.phase === 'prepWipe' || w.phase === 'prepLay') && w.seat >= 0
+      const takeUp = w.phase === 'closeTake' || (w.phase === 'prepWipe' && !!w.prepTake), layNew = w.phase === 'prepLay', wipes = w.phase === 'prepWipe'
+      const inRound = !!w.round && (w.phase === 'closeGo' || w.phase === 'closeTake' || w.phase === 'prepGo' || w.phase === 'prepWipe' || w.phase === 'prepLay'
+        || w.phase === 'back')
       if (inRound) w.roundT = (w.roundT ?? 0) + adv
       else if (w.round) { w.round = undefined; w.papers = undefined; w.roundT = undefined }
-      const seqWipe = seq ? paperWipe(w.t, takeUp, layNew) : null
+      const seqWipe = seq ? paperWipe(w.t, takeUp, layNew, wipes) : null
       const wipeT = seq ? (seqWipe === null ? -1 : seqWipe * WIPE_S) : w.t - CLEAR_WIPE_AT
       if (seq) {
-        if (takeUp && w.t < paperStart('lift', takeUp, layNew)) SHIKI.swap.delete(w.seat)
+        if (takeUp && w.t < paperStart('lift', takeUp, layNew, wipes)) SHIKI.swap.delete(w.seat)
         else SHIKI.swap.set(w.seat, { off: 0, lay: 0, at: performance.now(), bare: true })
       }
       // (item 1157: a place's used paper taken up with its plate (as it's lifted off), a new one laid over the wipe's last stroke, down in
@@ -7521,7 +7601,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const yaw = toPlace ? Math.atan2(toPlace.x, toPlace.z) : Math.atan2(c.lay.x, c.lay.z)
         const k = Math.min(1, p / 0.15, (1 - p) / 0.15)
         // (item 1216: on a round along the bar, in to the bar's edge before anything's done at the place, out once it's all done: barPaper's)
-        wipeAt = { p: stand, yaw, k: seq ? paperIn(w.t, takeUp, layNew) : k * k * (3 - 2 * k) }
+        wipeAt = { p: stand, yaw, k: seq ? paperIn(w.t, takeUp, layNew, wipes) : k * k * (3 - 2 * k) }
         if (rag && !seq) {
           // (the cloth over where the plate stood (item 231: it wiped the bar in front of where they stood, beside the place), worked along it
           // and in toward them (StaffFigure's wipeStroke), the right hand on it, the left on the tray)
@@ -7541,7 +7621,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       }
       // (going home only once what's in hand is put down: a plate carried to the sink, a stack to the racks; the owner saw the plates of a
       // server who'd set off for the door float on without them along the way they'd have walked, in mid-air)
-      if (o && SHOP.leaving && !ownerServes && wi !== H && (w.out || (w.phase === 'idle' && !(given && closeSeat(wi, w.closeNext ?? 0)[0] >= 0)))) {
+      if (o && SHOP.leaving && !ownerServes && wi !== H && (w.out || (w.phase === 'idle' && !(given && closeNext(wi) >= 0)))) {
         // (the shop's shut and empty: finishing up a moment where they are, then out through their gate, along the aisle (round the corner
         // from the side counter's) to the front door, a nod back in, and through it fading, as the customers go (commuteWalk))
         const id = servers[wi]?.id ?? `server${wi}`
@@ -7596,7 +7676,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           o.updateWorldMatrix(true, false)
           PR.inv.copy(f.matrixWorld).invert()
           const s = SHIKI_MID.s || 1, fs = f.matrixWorld.getMaxScaleOnAxis(), H = CLEAR_HANDS[wi], each = STACK_EACH * s
-          const inK = seq ? paperIn(w.t, takeUp, layNew) : 0
+          const inK = seq ? paperIn(w.t, takeUp, layNew, wipes) : 0
           // (the two hands' places in their own frame: down before them as they walk, up to the bar's height stepped in to it; up in the first
           // UP_BY of the step in, and down in the last of the step out: up with it, the stack's front went 2 cm into the bar's edge half way)
           const upK = foldEase(inK / UP_BY)
@@ -7606,7 +7686,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           PR.ax.setFromMatrixColumn(o.matrixWorld, 0).normalize()
           PR.az.crossVectors(PR.ax, UP_Y).normalize()
           /** how many are on the left hand `tq` into the place */
-          const nAt = (tq: number) => Math.max(0, (w.papers ?? 0) + (seq ? paperStackDelta(tq, takeUp, layNew) : 0))
+          const nAt = (tq: number) => Math.max(0, (w.papers ?? 0) + (seq ? paperStackDelta(tq, takeUp, layNew, wipes) : 0))
           H.right.copy(PR.ready)
           const O0 = seq ? SHIKI_MID.at[w.seat] : undefined, X = seq ? SHIKI_MID.ax[w.seat] : undefined, Z = seq ? SHIKI_MID.az[w.seat] : undefined
           if (seq && O0 && X && Z) {
@@ -7625,7 +7705,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             /** the middle of the paper in hand `tq` into it: lifted off its place; carried in an arc onto the stack; off it, carried over the
              * place; down onto it */
             const paperO = (tq: number, out: THREE.Vector3) => {
-              const { step, k } = paperAt(tq, takeUp, layNew), e = foldEase(k)
+              const { step, k } = paperAt(tq, takeUp, layNew, wipes), e = foldEase(k)
               if (step === 'lift') return out.copy(O0).addScaledVector(UP_Y, PAPER_LIFT * s * e)
               if (step === 'stow') return out.lerpVectors(PR.lifted, onStack(tq, PR.b), e).addScaledVector(UP_Y, 0.03 * s * Math.sin(Math.PI * k))
               if (step === 'take') return onStack(tq, out)
@@ -7642,8 +7722,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
               return f.localToWorld(out.copy(PR.rag))
             }
             const handAt = (tq: number, out: THREE.Vector3): THREE.Vector3 => {
-              const { step, k } = paperAt(tq, takeUp, layNew), e = foldEase(k)
-              const was = (s0: Parameters<typeof paperStart>[0]) => handAt(paperStart(s0, takeUp, layNew) - 1e-4, PR.a)
+              const { step, k } = paperAt(tq, takeUp, layNew, wipes), e = foldEase(k)
+              const was = (s0: Parameters<typeof paperStart>[0]) => handAt(paperStart(s0, takeUp, layNew, wipes) - 1e-4, PR.a)
               if (step === 'in') return out.copy(PR.ready)
               if (step === 'reach') {
                 gripOf(PR.g, O0, X, Z, s, s1, s2).addScaledVector(UP_Y, up)
@@ -7672,8 +7752,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             o.userData.lean = PAPER_LEAN * foldEase((far - LEAN_FROM) / (LEAN_FULL - LEAN_FROM))
             // (the paper in hand: from its being lifted to its being put on the stack; from its being taken off it to its being laid, and
             // where it's been laid till they're done at the place)
-            const where = paperWhere(w.t, takeUp, layNew)
-            if (where.at === 'hand' || (layNew && w.t >= paperStart('lay', takeUp, layNew))) {
+            const where = paperWhere(w.t, takeUp, layNew, wipes)
+            if (where.at === 'hand' || (layNew && w.t >= paperStart('lay', takeUp, layNew, wipes))) {
               paperFrame(PR.m, paperO(w.t, PR.o), X, Z, s).premultiply(PR.inv)
               for (let q = 0; q < 4; q++) Q[q]!.setMatrixAt(wi, PR.out.multiplyMatrices(PR.m, foldQuarter(PR.fq, q, where.fold, s1, s2)))
               held = true

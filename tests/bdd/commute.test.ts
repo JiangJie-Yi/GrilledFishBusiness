@@ -71,6 +71,27 @@ feature('開店前員工陸續進店（第 1117 項：「再還未營業前員�
     then('同一天算兩次一樣', () => { expect(order(5)).toBe(order(5)) })
     and('一週裡至少有好幾種先後', () => { expect(new Set([1, 2, 3, 4, 5, 6, 7].map(order)).size).toBeGreaterThan(3) })
   })
+  // (item 1237, the owner's 「等到要開業時才會擦過一遍再全部鋪上」: the bar wiped all along and a paper laid at every place, half an hour's work
+  // for two, before the doors open)
+  scenario('外場最先到：開店前要把整條吧台擦過一遍、鋪好餐桌紙', ({ then, and }) => {
+    const floor = new Set(['server-d', 'server-e'])
+    const order = (day: number) => [...arrivalsOf(crew, day, floor)].sort((a, b) => a[1] - b[1]).map(([id]) => id)
+    then('一個月裡每天最先到的兩位都是外場', () => {
+      for (let day = 1; day < 31; day++) expect(new Set(order(day).slice(0, 2)), `第 ${day} 天`).toEqual(floor)
+    })
+    and('外場 16:00 以前就都到了（離開店還有半小時以上）', () => {
+      for (let day = 1; day < 31; day++) for (const id of floor) expect(arrivalsOf(crew, day, floor).get(id)!).toBeLessThan(16 * 60)
+    })
+    and('其他人的先後每天還是不同', () => {
+      expect(new Set([1, 2, 3, 4, 5, 6, 7].map((d) => order(d).slice(2).join())).size).toBeGreaterThan(3)
+    })
+    and('還是一個接一個到，兩人之間隔兩分多鐘', () => {
+      for (let day = 1; day < 31; day++) {
+        const t = [...arrivalsOf(crew, day, floor).values()].sort((a, b) => a - b)
+        for (let k = 1; k < t.length; k++) expect(t[k] - t[k - 1]).toBeGreaterThan(2)
+      }
+    })
+  })
 })
 
 feature('開店前到店的員工怎麼進門（第 1117 項）', () => {
