@@ -13,6 +13,9 @@ import { RAIN_GLSL, rainUniforms } from '@/scene/effects/rainGlsl'
  * By the part of the day (the page's data-sky): day, dawn rose, dusk amber with the first windows lit, night dark blue with them all lit.
  * Each layer's picture spans `H` either way of the window's middle in the window's own units (metres), wrapping along it so it fills the
  * view turned; flat fills and gradients only (drawn on the CPU, once each time the part of the day turns).
+ * And (item 1254, the owner's 「這邊也要能看到窗外的景色」) the lane behind the shop out of the stock room's window downstairs
+ * (makeLaneView), the same way: near, the neighbour's fence across the lane; far, their house over it; the same sky. The two views are
+ * one program: each layer's depth, size and haze are its material's uniforms.
  */
 export type AlleySky = 'dawn' | 'day' | 'dusk' | 'night'
 
@@ -24,11 +27,13 @@ const LOOK: Record<AlleySky, { top: string; low: string; glow: string; roof: str
 }
 /** each layer's depth behind the window and its picture's half-size (the window's units) */
 export const ALLEY_LAYERS = { near: { d: 1.2, H: 1.3 }, far: { d: 5, H: 3.6 }, sky: { d: 20, H: 12 } }
+/** (item 1254) the lane's out of the stock room's window (makeLaneView): its near (the neighbour's fence across the lane) and far (their
+ * house over it); the sky the upstairs window's */
+export const LANE_LAYERS = { near: { d: 1.1, H: 1.0 }, far: { d: 2.6, H: 1.8 }, sky: ALLEY_LAYERS.sky }
 type Layer = keyof typeof ALLEY_LAYERS
-const px = (k: Layer, n: number) => {
-  const H = ALLEY_LAYERS[k].H
-  return { X: (x: number) => (x / H * 0.5 + 0.5) * n, Y: (y: number) => (0.5 - y / H * 0.5) * n, S: (l: number) => (l / H * 0.5) * n }
-}
+/** a picture's pixels from the window's units, for a picture `H` either way */
+const pxH = (H: number, n: number) => ({ X: (x: number) => (x / H * 0.5 + 0.5) * n, Y: (y: number) => (0.5 - y / H * 0.5) * n, S: (l: number) => (l / H * 0.5) * n })
+const px = (k: Layer, n: number) => pxH(ALLEY_LAYERS[k].H, n)
 /** a little seeded noise, so the town's the same each time it's drawn */
 const rnd = (k: number) => { const s = Math.sin(k * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s) }
 
@@ -143,11 +148,106 @@ function drawNear(g: CanvasRenderingContext2D, n: number, sky: AlleySky) {
   }
 }
 
-/** the window's view: its material (a plane at the window's glass, its x along the window, y up, z toward the room; `uCam` the camera
- * in that plane's frame, set each frame) and its painting by the part of the day */
-export function makeAlleyView() {
-  if (typeof document === 'undefined') return null
-  const make = (size: number, draw: (g: CanvasRenderingContext2D, n: number, sky: AlleySky) => void, wrapS: THREE.Wrapping) => {
+/**
+ * (item 1254) what's out of the stock room's window, up in the shop's back wall downstairs: the lane behind the shop. Near, across the
+ * lane: the neighbour's fence of charred cedar boards (yakisugi), its capped top a little under the window's middle (so the window, high
+ * as it is, shows their house over it), a rail across it low down, a pot of pine on the lane's earth at its foot. Far, over the fence:
+ * their house's plastered wall with its timber frame showing (a beam, the posts), a lattice window in it lit as the day goes with a potted
+ * plant on its sill, a drainpipe, the eaves and the edge of the tiled roof; a utility pole along the lane and its wires against the sky.
+ */
+function drawLaneNear(g: CanvasRenderingContext2D, n: number, sky: AlleySky) {
+  const s = LOOK[sky], H = LANE_LAYERS.near.H, P = pxH(H, n)
+  g.clearRect(0, 0, n, n)
+  const top = -0.08, foot = -0.85
+  // (the lane's earth before the fence, darker into the fence's shadow)
+  const eg = g.createLinearGradient(0, P.Y(foot), 0, P.Y(-H))
+  eg.addColorStop(0, s.dark); eg.addColorStop(1, sky === 'night' ? '#1a1a20' : '#6f6658')
+  g.fillStyle = eg; g.fillRect(0, P.Y(foot), n, P.Y(-H) - P.Y(foot) + 1)
+  // (the boards: upright, each a little its own shade, a dark seam between, the grain of charred cedar a few darker streaks)
+  const bw = 0.125, base = sky === 'night' ? [24, 22, 26] : sky === 'dusk' ? [52, 40, 38] : [58, 52, 50]
+  for (let k = 0; k < 16; k++) {
+    const x = -H + k * bw, v = 0.86 + rnd(k + 300) * 0.28
+    g.fillStyle = `rgb(${Math.round(base[0] * v)},${Math.round(base[1] * v)},${Math.round(base[2] * v)})`
+    g.fillRect(P.X(x), P.Y(top), P.S(bw) + 1, P.Y(foot) - P.Y(top))
+    g.fillStyle = 'rgba(0,0,0,0.35)'
+    g.fillRect(P.X(x), P.Y(top), Math.max(2, P.S(0.008)), P.Y(foot) - P.Y(top))
+    g.fillStyle = 'rgba(0,0,0,0.18)'
+    for (let j = 0; j < 3; j++) g.fillRect(P.X(x + bw * (0.25 + rnd(k * 3 + j) * 0.5)), P.Y(top), 1, P.Y(foot) - P.Y(top))
+  }
+  // (its cap along the top, lit on its top, and a rail across low)
+  g.fillStyle = s.ridge; g.fillRect(0, P.Y(top + 0.05), n, P.S(0.07))
+  g.fillStyle = s.roofLit; g.fillRect(0, P.Y(top + 0.05), n, Math.max(2, P.S(0.012)))
+  g.fillStyle = s.ridge; g.fillRect(0, P.Y(-0.6), n, P.S(0.035))
+  // (a pot of pine on the earth at its foot: a glazed pot, the pine's crown in a few soft clumps on a short trunk)
+  const x0 = 0.35
+  g.fillStyle = sky === 'night' ? '#1c1612' : '#4a3424'
+  g.fillRect(P.X(x0) - 2, P.Y(-0.62), 4, P.Y(-0.76) - P.Y(-0.62))
+  g.fillStyle = sky === 'night' ? '#141a16' : '#2f4a2c'
+  for (const [dx, dy, r] of [[-0.1, -0.6, 0.08], [0.02, -0.55, 0.1], [0.12, -0.62, 0.07], [-0.02, -0.64, 0.08]] as const) {
+    g.beginPath(); g.ellipse(P.X(x0 + dx), P.Y(dy), P.S(r), P.S(r * 0.62), 0, 0, Math.PI * 2); g.fill()
+  }
+  g.fillStyle = sky === 'night' ? '#2a2f3a' : '#3f5f7a'
+  g.beginPath(); g.moveTo(P.X(x0 - 0.11), P.Y(-0.76)); g.lineTo(P.X(x0 + 0.11), P.Y(-0.76)); g.lineTo(P.X(x0 + 0.08), P.Y(-0.95)); g.lineTo(P.X(x0 - 0.08), P.Y(-0.95)); g.fill()
+}
+
+function drawLaneFar(g: CanvasRenderingContext2D, n: number, sky: AlleySky) {
+  const s = LOOK[sky], H = LANE_LAYERS.far.H, P = pxH(H, n)
+  g.clearRect(0, 0, n, n)
+  const eave = 0.95
+  // (the neighbour's plastered wall, up to their eaves, a little shadow under them)
+  g.fillStyle = s.wall; g.fillRect(0, P.Y(eave), n, P.Y(-H) - P.Y(eave) + 1)
+  g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(0, P.Y(eave), n, P.S(0.16))
+  // (its timber frame showing in the plaster, as an old house's does (shinkabe): a beam across over the window, posts down either side of
+  // it and on along the wall, weathered wood)
+  g.fillStyle = sky === 'night' ? '#1c1614' : sky === 'dusk' ? '#4a3222' : sky === 'dawn' ? '#54392c' : '#6b4a32'
+  g.fillRect(0, P.Y(0.8), n, P.S(0.05))
+  for (const x of [-1.75, -0.9, 0.1, 1.05]) g.fillRect(P.X(x), P.Y(eave), P.S(0.06), P.Y(-H) - P.Y(eave) + 1)
+  // (a lattice window in it, its panes lit as the day goes, a sill under it and a potted plant on the sill)
+  const wx = -0.75, ww = 0.7, wy = 0.15, wh = 0.42
+  g.fillStyle = s.lit > 0 ? (sky === 'night' ? '#ffcf7a' : '#f6d6a0') : 'rgba(40,46,60,0.55)'
+  g.fillRect(P.X(wx), P.Y(wy + wh), P.S(ww), P.S(wh))
+  g.fillStyle = s.dark
+  for (let k = 0; k <= 8; k++) g.fillRect(P.X(wx + (ww * k) / 8) - 1, P.Y(wy + wh), 3, P.S(wh))
+  g.fillRect(P.X(wx) - 3, P.Y(wy + wh) - 3, P.S(ww) + 6, 5)
+  g.fillRect(P.X(wx) - 3, P.Y(wy), P.S(ww) + 6, 5)
+  g.fillStyle = s.ridge; g.fillRect(P.X(wx - 0.05), P.Y(wy - 0.01), P.S(ww + 0.1), P.S(0.035))
+  const px0 = wx + 0.22
+  g.fillStyle = sky === 'night' ? '#18241a' : '#3f6a3a'
+  for (const [dx, dy, r] of [[-0.05, 0.26, 0.06], [0.04, 0.29, 0.07], [0.0, 0.33, 0.05]] as const) {
+    g.beginPath(); g.ellipse(P.X(px0 + dx), P.Y(dy), P.S(r), P.S(r * 0.8), 0, 0, Math.PI * 2); g.fill()
+  }
+  g.fillStyle = sky === 'night' ? '#3a241c' : '#a4553a'
+  g.beginPath(); g.moveTo(P.X(px0 - 0.07), P.Y(wy + 0.12)); g.lineTo(P.X(px0 + 0.07), P.Y(wy + 0.12)); g.lineTo(P.X(px0 + 0.05), P.Y(wy - 0.01)); g.lineTo(P.X(px0 - 0.05), P.Y(wy - 0.01)); g.fill()
+  // (a drainpipe down from the eaves)
+  g.fillStyle = sky === 'night' ? '#2d2f36' : '#8a8b86'
+  g.fillRect(P.X(0.75), P.Y(eave), Math.max(4, P.S(0.05)), P.Y(-H) - P.Y(eave) + 1)
+  // (the eaves: the rafters' shadow, the fascia, the row of round eave tiles, the roof's slope up and back over them)
+  g.fillStyle = s.dark; g.fillRect(0, P.Y(eave + 0.06), n, P.S(0.06))
+  g.fillStyle = s.ridge; g.fillRect(0, P.Y(eave + 0.12), n, P.S(0.06))
+  g.fillStyle = s.roof; g.fillRect(0, P.Y(eave + 0.5), n, P.Y(eave + 0.12) - P.Y(eave + 0.5))
+  const step = P.S(0.12)
+  g.fillStyle = s.roofLit
+  for (let x = 0; x < n + step; x += step) { g.beginPath(); g.arc(x + step / 2, P.Y(eave + 0.15), step * 0.36, 0, Math.PI * 2); g.fill() }
+  for (let r = 1; r < 4; r++) { g.fillStyle = s.ridge; g.fillRect(0, P.Y(eave + 0.15 + r * 0.09), n, 2) }
+  // (a utility pole along the lane, its crossarm, and its wires sagging across to either side (the picture wraps))
+  g.fillStyle = s.dark
+  g.fillRect(P.X(1.4) - 4, 0, 8, n)
+  g.fillRect(P.X(1.2), P.Y(1.66), P.S(0.4), 5)
+  g.strokeStyle = sky === 'night' ? 'rgba(10,10,14,0.85)' : 'rgba(30,28,30,0.8)'
+  g.lineWidth = 2
+  for (const [y0, sag] of [[1.66, 0.1], [1.56, 0.08]] as const) {
+    g.beginPath(); g.moveTo(0, P.Y(y0)); g.quadraticCurveTo(n / 2, P.Y(y0 - sag * 2), n, P.Y(y0)); g.stroke()
+  }
+}
+
+type Draw = (g: CanvasRenderingContext2D, n: number, sky: AlleySky) => void
+/**
+ * A window's view: its three pictures (each its own canvas, painted on the CPU as the part of the day turns) and its material looking
+ * through them (a plane at the window's glass, its x along the window, y up, z toward the room; `uCam` the camera in that plane's frame,
+ * set each frame); each layer's depth, size and haze (far, near) its uniforms, so every view is the one program
+ */
+function viewOf(draws: Record<Layer, { size: number; draw: Draw; wrap: THREE.Wrapping }>, L: Record<Layer, { d: number; H: number }>, haze: [number, number]) {
+  const make = (size: number, draw: Draw, wrapS: THREE.Wrapping) => {
     const c = document.createElement('canvas')
     c.width = c.height = size
     const g = c.getContext('2d')!
@@ -157,17 +257,22 @@ export function makeAlleyView() {
     t.anisotropy = 4
     return { t, paint: (sky: AlleySky) => { draw(g, size, sky); t.needsUpdate = true } }
   }
-  const layers = { sky: make(512, drawSky, THREE.MirroredRepeatWrapping), far: make(1024, drawFar, THREE.MirroredRepeatWrapping), near: make(1024, drawNear, THREE.RepeatWrapping) }
+  const layers = { sky: make(draws.sky.size, draws.sky.draw, draws.sky.wrap), far: make(draws.far.size, draws.far.draw, draws.far.wrap),
+    near: make(draws.near.size, draws.near.draw, draws.near.wrap) }
   let painted: AlleySky | null = null
   const paint = (sky: AlleySky) => { if (sky === painted) return; painted = sky; for (const l of Object.values(layers)) l.paint(sky) }
   paint('day')
-  const L = ALLEY_LAYERS
   const mat = new THREE.ShaderMaterial({
-    uniforms: { uSky: { value: layers.sky.t }, uFar: { value: layers.far.t }, uNear: { value: layers.near.t }, uCam: { value: new THREE.Vector3(0, 0, 3) }, ...rainUniforms() },
+    uniforms: { uSky: { value: layers.sky.t }, uFar: { value: layers.far.t }, uNear: { value: layers.near.t }, uCam: { value: new THREE.Vector3(0, 0, 3) },
+      uD: { value: new THREE.Vector3(L.sky.d, L.far.d, L.near.d) }, uH: { value: new THREE.Vector3(L.sky.H, L.far.H, L.near.H) },
+      uHaze: { value: new THREE.Vector2(haze[0], haze[1]) }, ...rainUniforms() },
     vertexShader: `varying vec3 vLocal;
 void main() { vLocal = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `uniform sampler2D uSky, uFar, uNear;
 uniform vec3 uCam;
+// (each layer's depth behind the window and its picture's half-size: sky, far, near; the haze over the far and the near)
+uniform vec3 uD, uH;
+uniform vec2 uHaze;
 varying vec3 vLocal;
 ${RAIN_GLSL}
 vec4 layerOn(sampler2D t, vec2 xy, float H) { vec2 uv = xy / (2.0 * H) + 0.5; return texture2D(t, vec2(uv.x, clamp(uv.y, 0.002, 0.998))); }
@@ -176,12 +281,12 @@ void main() {
   // sky by the air between)
   vec3 dir = normalize(vLocal - uCam);
   vec2 slope = dir.xy / max(-dir.z, 0.15);
-  vec3 c = layerOn(uSky, vLocal.xy + slope * ${L.sky.d.toFixed(1)}, ${L.sky.H.toFixed(2)}).rgb;
+  vec3 c = layerOn(uSky, vLocal.xy + slope * uD.x, uH.x).rgb;
   vec3 air = c;
-  vec4 f = layerOn(uFar, vLocal.xy + slope * ${L.far.d.toFixed(1)}, ${L.far.H.toFixed(2)}); c = mix(c, mix(f.rgb, air, 0.32), f.a);
+  vec4 f = layerOn(uFar, vLocal.xy + slope * uD.y, uH.y); c = mix(c, mix(f.rgb, air, uHaze.x), f.a);
   // (item 623: the rain's veil over the town, the far roofs dulled under it)
   if (uRain > 0.002) c = rainDull(c, uRain) + RAIN_INK * uRain * 0.16 * rainLayer(vLocal.xy + slope * 4.0, uRainT, vec2(0.06, 0.26), 1.9, 0.5, 0.014, 9.3);
-  vec4 m = layerOn(uNear, vLocal.xy + slope * ${L.near.d.toFixed(1)}, ${L.near.H.toFixed(2)}); c = mix(c, mix(m.rgb, air, 0.05), m.a);
+  vec4 m = layerOn(uNear, vLocal.xy + slope * uD.z, uH.z); c = mix(c, mix(m.rgb, air, uHaze.y), m.a);
   // (and its streaks close by, between the window and the neighbour's roof, the roof wet too)
   if (uRain > 0.002) c = mix(c, rainDull(c, uRain), 0.5) + RAIN_INK * uRain * 0.34 * rainLayer(vLocal.xy + slope * 0.6, uRainT, vec2(0.04, 0.18), 2.6, 0.55, 0.007, 1.7);
   gl_FragColor = vec4(c, 1.0);
@@ -189,4 +294,23 @@ void main() {
 }`,
   })
   return { mat, paint }
+}
+
+/** the upstairs window's view over the town */
+export function makeAlleyView() {
+  if (typeof document === 'undefined') return null
+  return viewOf({ sky: { size: 512, draw: drawSky, wrap: THREE.MirroredRepeatWrapping }, far: { size: 1024, draw: drawFar, wrap: THREE.MirroredRepeatWrapping },
+    near: { size: 1024, draw: drawNear, wrap: THREE.RepeatWrapping } }, ALLEY_LAYERS, [0.32, 0.05])
+}
+/** (item 1254) the stock room's window's view of the lane: a small window, its pictures smaller; its far house close by, little haze */
+export function makeLaneView() {
+  if (typeof document === 'undefined') return null
+  return viewOf({ sky: { size: 256, draw: drawSky, wrap: THREE.MirroredRepeatWrapping }, far: { size: 512, draw: drawLaneFar, wrap: THREE.RepeatWrapping },
+    near: { size: 512, draw: drawLaneNear, wrap: THREE.RepeatWrapping } }, LANE_LAYERS, [0.12, 0.03])
+}
+const SKIES: readonly string[] = ['dawn', 'day', 'dusk', 'night']
+/** (item 1254) the part of the day the page shows (its data-sky), as a view's painted to (asked each frame: nothing made) */
+export function pageSky(): AlleySky {
+  const s = typeof document === 'undefined' ? 'day' : document.documentElement.dataset.sky ?? 'day'
+  return (SKIES.includes(s) ? s : 'day') as AlleySky
 }

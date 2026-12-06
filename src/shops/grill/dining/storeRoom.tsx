@@ -20,6 +20,9 @@ import { lightSwitchSound, slideDoorSound } from '@/shops/grill/sounds/restroomS
 import { norenBreeze } from '@/shops/grill/guestbar/lanterns'
 import { getClock } from '@/ui/kit/clockStore'
 import { skyAt } from '@/game/world/clock'
+import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
+import { makeLaneView, pageSky } from '@/scene/props/alleyView'
+import { warmLater } from '@/scene/render/Prewarm'
 import { EARTH_Y } from '@/shops/grill/guestbar/ground'
 import { pointsEach } from './shrine'
 import { CoolPosters } from './coolPosters'
@@ -900,7 +903,10 @@ const NOREN_PUSH_AT = 0.53, NOREN_HANG = 0.22, NOREN_BEND = 0.12, NOREN_ROWS = 1
 /**
  * (item 1052, the owner's 「且有開窗時，倉庫門簾會被吹動。」, a red ring on the plain plaster up at the stock room's end) a window up in its
  * back wall, by the far end (the end wall past the men's room is 19 cm wide, the rest of it the men's room behind); a click opens it or shuts
- * it, the sky outside seen through it (a plain colour of it as the day goes: WIN_SKY; the back wall's one face, nothing cut through it), the
+ * it, what's outside seen through it (item 1254, the owner's 「這邊也要能看到窗外的景色」: it was a plain colour of the sky as the day
+ * went, grey in a shot; now the lane behind the shop in depth, as the upstairs window's town is (scene/props/alleyView's makeLaneView:
+ * the neighbour's fence across the lane, their house over it, the sky, the rain), on a pane in the window, looked through in perspective;
+ * the back wall's one face, nothing cut through it), the
  * air in through it: the noren in the doorway stirred toward the shop (WIN_AIR at the most, rad). Items 1065 to 1109 made it a shoji window
  * four times over, item 1176 a tea room's 下地窓 with a shoji hung on bent nails; item 1198, the owner's 「窗這樣設計真的很怪，類似廁所那樣就
  * 行了」: as the toilets' windows are (wc.tsx, by the toilet): a dark frame flat on the wall, washi lit from outside behind a dark lattice of
@@ -918,19 +924,23 @@ const WIN_PW = WIN_IW / 2 + 0.01, WIN_ST = 0.014, WIN_BAR = 0.012
 const WIN_SLIDE = WIN_IW / 2 - 0.01
 const WIN_MOVE_S = 0.6
 const winEase = (t: number) => { const u = Math.min(1, Math.max(0, t)); return u * u * (3 - 2 * u) }
-const WIN_OUT = new THREE.MeshToonMaterial({ color: '#2b3646' })
-/** what's seen out of it in each part of the day: a pale overcast sky by day, a warm one at dawn and dusk, the night's dark blue */
-const WIN_SKY = { day: new THREE.Color('#aebfcc'), dawn: new THREE.Color('#c8ad94'), dusk: new THREE.Color('#9a7f86'), night: new THREE.Color('#2b3646') }
+/** (item 1254) what's seen out of it: the lane (its pictures painted as the part of the day turns); its program the upstairs window's
+ * view's, made as the shop loads all the same (fixed rule 7: it's opened mid-business); the camera in its pane's frame */
+const OUTSIDE = makeLaneView()
+const OUT_MAT = OUTSIDE?.mat ?? null
+if (OUT_MAT) warmLater(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), OUT_MAT))
+const OUT_EYE = new THREE.Vector3()
 /** (item 1198) the washi lit from outside, in each part of the day (the toilets' window's warm white by day) */
 const WIN_WASHI = { day: new THREE.Color('#fff8ea'), dawn: new THREE.Color('#f8eadc'), dusk: new THREE.Color('#f5d9ae'), night: new THREE.Color('#8e939c') }
 const WIN_SAYS = { title: '窗', open: '點一下關窗', shut: '點一下開窗（開著時，風會吹動倉庫的門簾）' }
 function StoreWindow({ x, y0, zc }: { x: number; y0: number; zc: number }) {
   const slide = useRef<THREE.Group>(null)
+  const view = useRef<THREE.Mesh>(null)
   // (item 1096: all of it ROOM_K the size about its middle on the wall's face)
   const yc = y0 + WIN_H * ROOM_K / 2
-  // (flat on the wall as the toilets' is, each a plane facing out of it: the sky just off the wall, the left panel, the right panel over it,
-  // the frame over all; each part's pieces folded together by material: the sky, the right panel's washi and bars and the frame still (four
-  // draws), the left panel's washi and bars sliding (two))
+  // (flat on the wall as the toilets' is, each a plane facing out of it: the view out just off the wall, the left panel, the right panel
+  // over it, the frame over all; each part's pieces folded together by material: the right panel's washi and bars and the frame still
+  // (three draws), the left panel's washi and bars sliding (two), the view out its own (one, drawn only while it's open))
   const made = useMemo(() => {
     const paper = new THREE.MeshBasicMaterial({ color: WIN_WASHI.day, toneMapped: false })
     paper.name = 'StoreWinWashi'
@@ -954,7 +964,6 @@ function StoreWindow({ x, y0, zc }: { x: number; y0: number; zc: number }) {
       return g
     }
     const still = new THREE.Group()
-    still.add(plane(WIN_IW, WIN_IH, 0, 0, 0.001, WIN_OUT))
     still.add(panel(WIN_IW / 2 - WIN_PW / 2, 0.006))
     for (const [w, h, px, py] of [[WIN_FW, WIN_FB, 0, WIN_FH / 2 - WIN_FB / 2], [WIN_FW, WIN_FB, 0, -WIN_FH / 2 + WIN_FB / 2],
       [WIN_FB, WIN_FH, -WIN_FW / 2 + WIN_FB / 2, 0], [WIN_FB, WIN_FH, WIN_FW / 2 - WIN_FB / 2, 0]]) still.add(plane(w, h, px, py, 0.009, rim))
@@ -967,14 +976,25 @@ function StoreWindow({ x, y0, zc }: { x: number; y0: number; zc: number }) {
     made.paper.dispose(); made.bar.dispose(); made.rim.dispose()
     for (const g of [made.still, made.moving]) g.traverse((o) => (o as THREE.Mesh).geometry?.dispose())
   }, [made])
-  useFrame((_, dt) => {
+  useFrame(({ camera }, dt) => {
     const st = STORE_STATE, step = tick(dt) / WIN_MOVE_S
     st.winK += Math.max(-step, Math.min(step, (st.win ? 1 : 0) - st.winK))
     if (slide.current) slide.current.position.x = winEase(st.winK) * WIN_SLIDE
-    // (the washi as the light outside is, and the sky out there as the day goes, each eased over a few seconds)
-    const sky = (skyAt(getClock().minute) as keyof typeof WIN_SKY) ?? 'night'
+    // (the washi as the light outside is, eased over a few seconds)
+    const sky = (skyAt(getClock().minute) as keyof typeof WIN_WASHI) ?? 'night'
     made.paper.color.lerp(WIN_WASHI[sky] ?? WIN_WASHI.night, Math.min(1, dt * 1.5))
-    if (st.winK > 0) WIN_OUT.color.lerp(WIN_SKY[sky] ?? WIN_SKY.night, Math.min(1, dt * 1.5))
+    // (item 1254: the view out, while it's open: the camera in its pane's frame, for the depth through it; its pictures to the part of the
+    // day (painted again only as that turns); the rain out there by the day's weather, eased on and off, its streaks on their own time (the
+    // upstairs window's way))
+    const v = view.current
+    if (!v || !OUT_MAT) return
+    v.visible = st.winK > 0
+    if (!v.visible) return
+    OUT_MAT.uniforms.uCam.value.copy(v.worldToLocal(OUT_EYE.copy(camera.position)))
+    OUTSIDE?.paint(pageSky())
+    const c = getClock(), u = OUT_MAT.uniforms
+    u.uRain.value += (rainAt(weatherOf(businessDay(c.day, c.minute)), c.minute) - u.uRain.value) * Math.min(1, dt * 1.5)
+    u.uRainT.value += Math.min(dt, 0.1)
   })
   const says = () => ({ title: WIN_SAYS.title, hint: STORE_STATE.win ? WIN_SAYS.open : WIN_SAYS.shut })
   const hits = {
@@ -991,6 +1011,9 @@ function StoreWindow({ x, y0, zc }: { x: number; y0: number; zc: number }) {
   // (in the stock room's frame: along the wall z, up y, out of the wall's face toward the room -x; its own planes face +z, turned to it)
   return (
     <group position={[x, yc, zc]} rotation-y={-Math.PI / 2} scale={ROOM_K}>
+      {OUT_MAT && <mesh ref={view} name="store-window-view" position={[0, 0, 0.001]} material={OUT_MAT} raycast={NO_RAY} visible={false}>
+        <planeGeometry args={[WIN_IW, WIN_IH]} />
+      </mesh>}
       <primitive object={made.still} />
       <group ref={slide}><primitive object={made.moving} /></group>
       {/* (pointed at, named; clicked, opened or shut) */}
