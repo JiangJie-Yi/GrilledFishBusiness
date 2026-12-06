@@ -11,13 +11,16 @@ import { airbrush, gradientMap } from '@/scene/people/Person3D'
 import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, type SkinPiece } from '@/scene/people/rigidSkin'
 import { getEdit } from '@/shops/grill/edit'
 import type { Lang } from '@/data/i18n'
-import { bedLineText, bossLineText, cashLineText, catFeedLineText, catFightLineText, catGoLineText, drinkLineText, lineIn, munchLineText, phoneLine, nextBossLine, tasteLineText, tasteVerdict, verdictLineText, type BossSituation } from '@/data/bossLines'
+import { bedLineText, bossLineText, cashLineText, catFeedLineText, catFightLineText, catGoLineText, drinkLineText, lineIn, MORNING_PRAYER, munchLineText, phoneLine, nextBossLine, tasteLineText, tasteVerdict, verdictLineText, type BossNow, type BossSituation } from '@/data/bossLines'
 import { bossSituation } from '@/game/staff/talkTime'
 import { getClock } from '@/ui/kit/clockStore'
+import { skyAt } from '@/game/world/clock'
+import { getLights } from '@/scene/render/lightsStore'
+import { fireAct } from '@/game/staff/bossChores'
 import { DrinkBottle } from '@/shops/grill/dining/bottles'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
 import { BAR_GATES, BOSS_BED, CAT_FEED, CAT_FIGHT, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, OWNER_GRILL, OWNER_OUT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
-  kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, TAKEOUT_STAND, TILL, TILL_STATE, TILL_CASH, TILL_COUNT, cashierIn, type DrinkId } from '@/shops/grill/bar'
+  kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, SEATS_TAKEN, TAKEOUT_STAND, TILL, TILL_STATE, TILL_CASH, TILL_COUNT, cashierIn, type DrinkId } from '@/shops/grill/bar'
 import { BENCH_MARKS } from '@/shops/grill/guestbar/seats'
 import { PIECE_GROUPS } from '@/shops/grill/editor/Movable'
 import { dropGlow, HOVER } from '@/scene/interact/hoverGlow'
@@ -27,7 +30,7 @@ import { PEOPLE_SCALE } from '@/shops/grill/guestbar/staffPoses'
 import { dormDoing } from '@/game/staff/dormLife'
 import { businessDay } from '@/game/world/weather'
 import { BOSS_BODY, bossWorn, layBeat, riseBeat, sleepsDown, wakesUp, shaken, shakenAwake, sleepsAgain, relieBeat, RISE_S } from '@/game/staff/bossStamina'
-import { CLAPS, PRAY_S, prayBeat, praysTonight } from '@/game/staff/bossPrayer'
+import { CLAPS, PRAY_S, morningPrayDue, prayBeat, praysTonight } from '@/game/staff/bossPrayer'
 import { clapSound } from '@/shops/grill/sounds/restroomSound'
 import { footDust, newSteps } from '@/scene/effects/DustPuffs'
 import { TILL_FLOAT, tillSettled } from '@/game/money/till'
@@ -260,13 +263,21 @@ type BedTrip = { phase: 'off' | 'go' | 'lay' | 'sleep' | 'rise' | 'awake' | 'rel
   legs?: number; lean?: number; specs?: boolean
   /** (item 1201) his way to his futon kept while he's gone to the shrine (to go back by, wanted); which way he faces there; the business day
    * he last went (once a night); how many claps so far */
-  goPts?: THREE.Vector3[]; prayYaw?: number; prayDay?: number; claps?: number }
+  goPts?: THREE.Vector3[]; prayYaw?: number; prayDay?: number; claps?: number
+  /** (item 1243) the morning's prayer, not the night's: home from the shrine (by the bar's gate to his place), not to his futon; since when */
+  morning?: boolean; amAt?: number }
 /** (item 1201) how far before the shrine's wall he stands to pray (the world's), and how far he bows (radians): measured (tests/e2e/
  * _pray1201.mjs), bowed his head stays out past the shelf's front edge (1.45 out and 0.55 bowed, it went in under the shelf to 2 cm off the
  * wall) */
 const PRAY_OFF = 2.2, PRAY_BOW = 0.5
-/** (dev: `__bossPray.on = true`, every night he goes to bed he goes to the shrine first) */
-const PRAY_FORCE = { on: false }
+/** (dev: `__bossPray.on = true`, every night he goes to bed he goes to the shrine first; `__bossPray.am = true`, the morning's prayer at
+ * his next free moment, the shop shut, whatever the hour) */
+const PRAY_FORCE = { on: false, am: false }
+/** (item 1243) the calendar day he last went to the shrine of a morning, when he last tried (no way there yet: tried again a little later),
+ * and when it first came due on this page: not till AM_SETTLE after (the page opened of a morning, he set off on its first frame, before
+ * anything was drawn, the shop's places all still at the world's middle: his way worked out then took him to the wall across the room, and
+ * he prayed to it) */
+const AM_PRAY = { day: -1, tried: -1e9, first: 0 }, AM_SETTLE = 4000
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __bossPray: PRAY_FORCE })
 /** (item 1201) where he stands to pray (the world's, on the floor PRAY_OFF out from the wall before the middle of the shrine's shelf) and the way
  * he faces there (toward the wall): the shrine's shelf (its editor piece, 'altar') and the staff's door beside it (its wall's face its plane,
@@ -275,6 +286,9 @@ function shrineStand(scene: THREE.Object3D): { at: THREE.Vector3; face: THREE.Ve
   let altar: THREE.Object3D | null = null, door: THREE.Object3D | null = null
   scene.traverse((q) => { if (!altar && q.userData?.editId === 'altar') altar = q; else if (!door && q.name === 'staff-door') door = q })
   if (!altar || !door) return null
+  // (item 1243: its world as it stands now, its parents' with it: on a frame before the page's first draw they're all still the world's
+  // middle)
+  ;(altar as THREE.Object3D).updateWorldMatrix(true, true)
   const box = new THREE.Box3().setFromObject(altar)
   if (box.isEmpty()) return null
   const c = box.getCenter(new THREE.Vector3())
@@ -738,6 +752,72 @@ const CHOP_GEO = new THREE.CylinderGeometry(0.0022, 0.0042, CHOP_LEN, 4, 1).rota
 const CHOP_MAT = new THREE.MeshToonMaterial({ color: '#7a4a26' })
 const TIP_LOCAL = new THREE.Vector3(0, 0, CHOP_LEN)
 const SHRUNK = 0.0001
+/**
+ * (item 1233, the owner's 「沒東西烤?」: shut, he stood fanning a cold hearth, white ash and a few black lumps, nothing on its net) His chore at
+ * his place with the shop shut and his fire cold (game/staff/bossChores' fireAct): the big chopping board at his side (Roasting's tray, its
+ * editor piece 'cutboard', on his tongs hand's side) wiped down with a folded cloth, the servers' rag's blue, in slow rounds over its near
+ * end, turned a little to it and bent to it. Where on it, in the board's own frame (its editor proxy's: its middle, its length along its x, the
+ * world's units; so it goes where the board's been moved to): the rounds' middle 0.59 along it toward his end and 0.09 across, each way
+ * 0.075 along and 0.08 across (the cloth on them clear of the near end's rounded curve by 1.7 to 4 cm and of its hanging hole by 7:
+ * tests/e2e/_wipehole1233.mjs, _wipeprox1233.mjs); its top 0.045 over its foot. The cloth a towel folded small, 22 by 14 cm and 1.5 thick;
+ * his mitten (20 cm across, its middle 0.12 over its underside) on it: at 0.12 its underside went 3 to 6 mm into the cloth as it went round
+ * (tests/e2e/_wipecheck1233.mjs), so 0.127
+ */
+const WIPE_C = [0.59, 0.09] as const, WIPE_R = [0.075, 0.08] as const, WIPE_LOOP = 1.7, WIPE_UP = 0.045, WIPE_PALM = 0.127
+const WIPE_CLOTH = [0.22, 0.015, 0.14] as const
+/** (how far the rounds' middle may be from his place (his place's frame, its own units) and to which side: further, or across him, the board's
+ * been moved off from him and he doesn't wipe it; how far round to it he turns, of the way it is from him, and at most) */
+const WIPE_REACH = 0.66, WIPE_SIDE = 0.2, WIPE_TURN = 0.4, WIPE_TURN_MAX = 0.7
+const WIPE_CLOTH_GEO = new RoundedBoxGeometry(WIPE_CLOTH[0], WIPE_CLOTH[1], WIPE_CLOTH[2], 1, 0.004)
+const WIPE_CLOTH_MAT = new THREE.MeshToonMaterial({ color: '#3f78b5' })
+if (typeof document !== 'undefined') { const g = new THREE.Group(); g.add(new THREE.Mesh(WIPE_CLOTH_GEO, WIPE_CLOTH_MAT)); warmLater(g) }
+const WIPE_HAND = new THREE.Vector3(), WIPE_AT_P = new THREE.Vector3(), WIPE_CLOTH_W = new THREE.Vector3(), WIPE_S = new THREE.Vector3()
+const WIPE_Q = new THREE.Quaternion(), WIPE_Q2 = new THREE.Quaternion()
+/** (the board's editor proxy, found in the scene once (and again, a while after, if it's gone); and how far round to it he turns) */
+const BOARD = { px: null as THREE.Object3D | null, tried: -1e9, yaw: 0 }
+function boardProxy(scene: THREE.Object3D) {
+  if (BOARD.px?.parent) return BOARD.px
+  BOARD.px = null
+  const now = performance.now()
+  if (now - BOARD.tried < 4000) return null
+  BOARD.tried = now
+  scene.traverse((o) => {
+    if (BOARD.px || !o.userData?.proxy) return
+    for (let q = o.parent; q; q = q.parent) if (q.userData?.editId === 'cutboard') { BOARD.px = o; return }
+  })
+  return BOARD.px
+}
+/** where on the board his rounds go (the proxy's frame) and the board's top there: its foot's half the proxy's height under its middle */
+const boardTopL = (px: THREE.Object3D) => WIPE_UP - (((px as THREE.Mesh).geometry as THREE.BoxGeometry).parameters?.height ?? 0) / 2
+/** the board, if it's there to wipe: on the table at his place (its top where the table's is), its rounds' middle within his reach on his
+ * tongs hand's side; how far round to it he turns (BOARD.yaw) */
+function boardNear(scene: THREE.Object3D, par: THREE.Object3D) {
+  const px = boardProxy(scene)
+  if (!px) return null
+  px.updateWorldMatrix(true, false)
+  px.localToWorld(WIPE_AT_P.set(WIPE_C[0], boardTopL(px), WIPE_C[1]))
+  if (Math.abs(WIPE_AT_P.y - OWNER_GRILL.top - WIPE_UP) > 0.08) return null
+  par.worldToLocal(WIPE_AT_P)
+  if (WIPE_AT_P.x < WIPE_SIDE || Math.hypot(WIPE_AT_P.x, WIPE_AT_P.z) > WIPE_REACH) return null
+  BOARD.yaw = Math.max(-WIPE_TURN_MAX, Math.min(WIPE_TURN_MAX, Math.atan2(WIPE_AT_P.x, WIPE_AT_P.z) * WIPE_TURN))
+  return px
+}
+/** where on his rounds he is at `a` (radians), on the board's top (the proxy's frame), into `out` */
+const wipeOn = (px: THREE.Object3D, a: number, up: number, out: THREE.Vector3) =>
+  out.set(WIPE_C[0] + Math.cos(a) * WIPE_R[0], boardTopL(px) + up, WIPE_C[1] + Math.sin(a) * WIPE_R[1])
+/** (item 1234) what's so just now, for what he mutters (data/bossLines' cues): his fire and what's on it, his fan, the customers, the
+ * door's lanterns, a cat calling, the night's money still to take up, the shop open tonight (within these six hours) or just opened
+ * (these 45 minutes), anyone in since it opened, the sky */
+type TalkWas = { open: boolean; openedAt: number; lastOpen: number; firstIn: boolean }
+const DAY_M = 24 * 60, WORKED_M = 6 * 60, JUST_OPENED_M = 45
+function bossNow(open: boolean, tw: TalkWas): BossNow {
+  const ck = getClock(), sky = skyAt(ck.minute), abs = ck.day * DAY_M + ck.minute, guests = SEATS_TAKEN.size > 0, door = getLights().door
+  return {
+    lit: OWNER_GRILL.lit, food: OWNER_GRILL.over > 0, fanning: OWNER_GRILL.fanning, guests, empty: open && !guests, noneYet: open && !tw.firstIn,
+    lanterns: door, unlit: !door, cat: CAT_FEED.call, till: TILL_DUE.on, worked: abs - tw.lastOpen < WORKED_M,
+    justOpened: open && abs - tw.openedAt < JUST_OPENED_M, dark: sky === 'night' || sky === 'dawn', dusk: sky === 'dusk' || sky === 'night',
+  }
+}
 /** the drink in his hand: its foot a little under his fist, a touch forward of it (the body's frame); and a scratch vector for the hand */
 const DRINK_IN_PALM = new THREE.Vector3(0, -0.05, 0.015)
 /**
@@ -1034,6 +1114,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   const feed = useRef<{ at: number; flick: number; face: CrewFace; faceTill: number; on: boolean }>({ at: 0, flick: 0, face: 'happy', faceTill: 0, on: false })
   const bowlRef = useRef<THREE.Group>(null)
   const chopsRef = useRef<THREE.Group>(null)
+  // (item 1233: the cloth he wipes the board down with, and whether it's left lying on it, where on his rounds)
+  const clothRef = useRef<THREE.Mesh>(null)
+  const wipeCloth = useRef({ left: false, a: 0 })
+  // (item 1234: when the shop last opened and was last open, and whether anyone's come in since, for what he mutters (bossNow))
+  const talkWas = useRef<TalkWas>({ open, openedAt: -1e9, lastOpen: -1e9, firstIn: false })
   useEffect(() => {
     let last: { s: BossSituation; i: number } | null = null
     let n = 0
@@ -1050,8 +1135,13 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       if (catTrip.current) { h = window.setTimeout(next, 1500); return }
       // (nor with two cats yowling at each other out front (item 1208): not "how quiet it is out there" over it)
       if (CAT_FIGHT.on) { h = window.setTimeout(next, 1500); return }
+      // (nor at the shrine of a morning (item 1243): what he says there is his prayer)
+      if (bed.current.phase === 'toPray' || bed.current.phase === 'pray') { h = window.setTimeout(next, 1500); return }
       const s = bossSituation(getClock().minute, open)
-      const i = nextBossLine(s, last?.s === s ? last.i : null, Math.random())
+      // (item 1234, the owner's 「然後老闆有時會講一些話跟自己做的事情不符的狀況。」: of this time's lines, one that fits what's so just now
+      // (bossNow); none (all said, or none fits): quiet a little longer)
+      const i = nextBossLine(s, last?.s === s ? last.i : null, Math.random(), bossNow(open, talkWas.current))
+      if (i < 0) { h = window.setTimeout(next, 2500); return }
       last = { s, i }
       const text = bossLineText(s, i, lang)
       setSay({ text, key: ++n })
@@ -1831,8 +1921,10 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // (item 659: on his way home from where he was put down: the others give him room)
     // (item 1213: and on his way to the till after closing)
     // (item 1204: and on his way out to a cat at the door, and crouched by it there)
-    BOSS_BED.passing = !edit && ((bd.phase === 'back' && !!bd.home) || bd.phase === 'toTill' || bd.phase === 'toCat' || bd.phase === 'cat')
+    // (item 1243: and on his way to the shrine of a morning)
+    BOSS_BED.passing = !edit && ((bd.phase === 'back' && !!bd.home) || bd.phase === 'toTill' || bd.phase === 'toCat' || bd.phase === 'cat' || (bd.phase === 'toPray' && !!bd.morning))
     if (edit && bd.phase !== 'off') { bd.phase = 'off'; ff.on = false; BOSS_BODY.bed = 'off'; setAsleep(false); s.x = 0; s.z = 0; s.y = 0; NIGHT_WITH.up = false }
+    if (bd.phase === 'off') bd.morning = false
     // (item 1213: off his way to the till or home from it (the editor; taken up on his way home): none of it kept)
     if (bd.phase === 'off' && tillTrip.current) tillTrip.current = null
     // (item 1204: off his way out to a cat or back in from it (the editor): none of it kept, and the cat's not waiting on him)
@@ -1846,6 +1938,13 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // ---- (item 770) an hour together at the bar after hours still to come tonight (App's UP_WITH; CompanionAtBar sits them by his fire):
     // he stays up for it, at his fire, neither off to his futon nor up the stair, till it's over
     const ckNow = getClock()
+    // (item 1234: when the shop last opened and was last open, and whether anyone's come in since: for what he mutters)
+    {
+      const tw = talkWas.current, abs = ckNow.day * DAY_M + ckNow.minute
+      if (open && !tw.open) { tw.openedAt = abs; tw.firstIn = false }
+      if (open) { tw.lastOpen = abs; if (SEATS_TAKEN.size > 0) tw.firstIn = true }
+      tw.open = open
+    }
     const hourDue = !!UP_WITH.id && !UP_WITH.done && UP_WITH.day === businessDay(ckNow.day, Math.floor(ckNow.minute))
     const hourEnded = hourWasDue.current && !hourDue
     hourWasDue.current = hourDue
@@ -1939,6 +2038,42 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           : catGoLineText(Math.random(), lang), key: Date.now() })
       }
     }
+    // ---- (item 1243, the owner's 「他說這句時，可以安排在早上拜拜時後」: 「神明保佑，今天生意興隆。」 was a line of his morning's muttering) the
+    // morning's prayer: once a day between eight and noon (game/staff/bossPrayer's morningPrayDue), the shop shut, to the shrine: the same
+    // 二拝二拍手一拝 as some nights, a good day's trade asked for (data/bossLines' MORNING_PRAYER) at the claps; then home through the bar's
+    // gate. Up off his futon of a morning, from there across the room (at the futon's end, below); else from his place, free there as he
+    // must be to go out to a cat (and no cat calling), the way he'd come home from the shrine (BOSS_BED.home) the other way
+    const amPray = (fromPlace: boolean) => {
+      const frame = BOSS_BED.frame, par = m.parent
+      if (!frame || !par || performance.now() - AM_PRAY.tried < 5000) return false
+      AM_PRAY.first ||= performance.now()
+      if (performance.now() - AM_PRAY.first < AM_SETTLE) return false
+      AM_PRAY.tried = performance.now()
+      const st = shrineStand(sceneNow)
+      if (!st) return false
+      const here = m.getWorldPosition(new THREE.Vector3())
+      let wayW: THREE.Vector3[] | null = null
+      if (fromPlace) {
+        const back = BOSS_BED.home?.(frame.worldToLocal(st.at.clone()), frame.worldToLocal(par.localToWorld(new THREE.Vector3()))) ?? null
+        wayW = back && back.length >= 2 ? back.map((p) => frame.localToWorld(p.clone())).reverse() : null
+      } else {
+        st.at.y = here.y
+        wayW = BOSS_BED.route?.(here, st.at)?.map((p) => p.clone().setY(here.y)) ?? null
+      }
+      const end = wayW?.[wayW.length - 1]
+      if (!wayW || wayW.length < 2 || !end || Math.hypot(end.x - st.at.x, end.z - st.at.z) > 0.3) return false
+      AM_PRAY.day = ckNow.day; PRAY_FORCE.am = false
+      bd.pts = wayW.map((p) => par.worldToLocal(p.clone()))
+      bd.len = lengthOf(bd.pts); bd.d = 0; bd.t = 0; bd.claps = 0; bd.home = false; bd.lie = 0; bd.legs = 0; bd.lean = 0
+      bd.morning = true; bd.amAt = performance.now(); bd.goPts = undefined
+      const f = par.worldToLocal(st.at.clone().add(st.face)).sub(par.worldToLocal(st.at.clone()))
+      bd.prayYaw = Math.atan2(f.x, f.z)
+      bd.phase = 'toPray'
+      // (the way in the world, for those on it to stand aside off it (item 659), as on his way home)
+      BOSS_BED.wayW = wayW
+      return true
+    }
+    if (catFree && !CAT_FEED.call && !catTrip.current && (PRAY_FORCE.am || morningPrayDue(ckNow.day, ckNow.minute, AM_PRAY.day))) amPray(true)
     // ---- (item 637, the owner's 「只要住宿是女生，好感度達到一定程度，在睡覺時間上樓有機率會恩愛」) a night together upstairs (App's
     // NIGHT_WITH, settled as the shop shut): not to his futon but out by the staff's door and up the stair to her, once that night, worn out
     // or not; the room upstairs draws him by her while he's up there; down again and back to his fire as she wakes (eleven: game/dormLife),
@@ -2043,8 +2178,23 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       bd.phase = 'toPray'
       return true
     }
-    // (wanted while he's at it: back to his fire, by his futon's foot and the way he came)
+    // (item 1243: home from the shrine after the morning's prayer, or called home on his way there: his way home from where he is, by the
+    // bar's gate (BOSS_BED.home), those on it standing aside)
+    const amHome = () => {
+      const frame = BOSS_BED.frame, par = m.parent
+      if (!frame || !par) return false
+      const here = frame.worldToLocal(m.getWorldPosition(new THREE.Vector3()))
+      const place = frame.worldToLocal(par.localToWorld(new THREE.Vector3()))
+      const way = BOSS_BED.home?.(here, place) ?? [here, place]
+      bd.pts = way.map((p) => par.worldToLocal(frame.localToWorld(p.clone())))
+      bd.len = lengthOf(bd.pts); bd.d = 0; bd.t = 0
+      bd.phase = 'back'; bd.home = true
+      BOSS_BED.wayW = way.map((p) => frame.localToWorld(p.clone()))
+      return true
+    }
+    // (wanted while he's at it: back to his fire, by his futon's foot and the way he came; of a morning, home from where he is)
     const prayCalledOff = () => {
+      if (bd.morning) return (BOSS_BED.wanted || BOSS_BED.callAt > (bd.amAt ?? 0)) && amHome()
       if (!(BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since) || !bd.goPts) return false
       bd.pts = [new THREE.Vector3(s.x, s.y, s.z), ...bd.goPts.slice().reverse()]
       bd.len = lengthOf(bd.pts); bd.d = 0; bd.goPts = undefined
@@ -2073,7 +2223,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           CAT_FEED.coming = false; catTried.current = performance.now()
         }
         // (the staff's door slid open for him as he comes to it, going up or coming down (DiningRoom's StaffDoor))
-        if ((bd.phase === 'up' && bd.len - bd.d < 0.9) || (bd.phase === 'back' && NIGHT_WITH.day === nightGone.current && bd.d < 0.6 && !tr && !ct)) STAFF_DOOR_HOLD.until = performance.now() + 900
+        if ((bd.phase === 'up' && bd.len - bd.d < 0.9) || (bd.phase === 'back' && NIGHT_WITH.day === nightGone.current && bd.d < 0.6 && !tr && !ct && !bd.morning)) STAFF_DOOR_HOLD.until = performance.now() + 900
         // (his own pace there; back at a run if the shop's opening without him)
         bedSpeed = bd.phase === 'back' && open ? RUN_SPEED * 0.8 : WALK_SPEED
         // (item 1204: the fish taken off his table first, turned to it; item 1225: on its plate, at his cook table by the fire (his way's first
@@ -2132,7 +2282,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           // (item 1225: home with the plate, putting it down on his table: his table's at his way's end only if his place is at it)
           else if (bd.phase === 'back' && ct && (ct.has || (ct.stow > 0 && ct.stow < STOW_S))) { /* (the stow, above) */ }
           else {
-            bd.phase = 'off'; bd.home = false; BOSS_BODY.bed = 'off'; s.x = 0; s.z = 0; s.y = 0; s.phase = 0; s.t = 0
+            bd.phase = 'off'; bd.home = false; bd.morning = false; BOSS_BODY.bed = 'off'; s.x = 0; s.z = 0; s.y = 0; s.phase = 0; s.t = 0
             // (item 1213: home from the till: off to his futon now if he's worn out, as he'd have been as the shop shut)
             if (tr) { tillTrip.current = null; if (sleepsDown(BOSS_BODY.fatigue)) TO_BED.now = true }
             // (item 1204: in from the cat)
@@ -2247,9 +2397,13 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         while ((bd.claps ?? 0) < CLAPS.length && bd.t >= CLAPS[bd.claps ?? 0]) {
           clapSound(m.getWorldPosition(new THREE.Vector3()))
           bd.claps = (bd.claps ?? 0) + 1
-          if (bd.claps === CLAPS.length) setSay({ text: pick3('今天也平安收工，謝謝神明保佑。', '今日も一日、無事に終わりました。ありがとうございます。', 'Another day done safe and sound. Thank you.'), key: Date.now() })
+          // (item 1243: of a morning, a good day's trade asked for)
+          if (bd.claps === CLAPS.length) setSay({ text: bd.morning ? lineIn(MORNING_PRAYER, lang) : pick3('今天也平安收工，謝謝神明保佑。', '今日も一日、無事に終わりました。ありがとうございます。', 'Another day done safe and sound. Thank you.'), key: Date.now() })
         }
-        if (!prayCalledOff() && bd.t >= PRAY_S) { bd.phase = 'fromPray'; bd.pts = bd.pts.slice().reverse(); bd.d = 0 }
+        if (!prayCalledOff() && bd.t >= PRAY_S) {
+          if (bd.morning) amHome()
+          else { bd.phase = 'fromPray'; bd.pts = bd.pts.slice().reverse(); bd.d = 0 }
+        }
       } else if (bd.phase === 'upstairs') {
         // (up there with her: rested as if asleep (App's bossRest); down the stair as she wakes, or wanted, and back the way he came)
         bd.t += dt
@@ -2345,7 +2499,10 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         } else {
           // (folded and taken off; back to his fire the way he came)
           ff.on = false; ff.fold = 0; ff.cover = 0; ff.unroll = 0; ff.pillow = 0
-          bd.phase = 'back'; bd.pts = bd.pts.slice().reverse(); bd.d = 0; BOSS_BODY.bed = 'off'
+          BOSS_BODY.bed = 'off'
+          // (item 1243: of a morning, not yet to the shrine today and not wanted: there first, across the room, and home from there)
+          const am = !open && !BOSS_BED.wanted && !(BOSS_BED.callAt > BOSS_BODY.since) && (PRAY_FORCE.am || morningPrayDue(ckNow.day, ckNow.minute, AM_PRAY.day)) && amPray(false)
+          if (!am) { bd.phase = 'back'; bd.pts = bd.pts.slice().reverse(); bd.d = 0 }
         }
       }
     }
@@ -2362,10 +2519,21 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       BOSS_TASTE.verdict = null
       chewSaid.current = false
     }
-    let act: Phase['act'] | 'taste' | 'drink' | 'hold' | 'dab' | 'pierce' = ph.act
+    let act: Phase['act'] | 'taste' | 'drink' | 'hold' | 'dab' | 'pierce' | 'wipe' = ph.act
     // (item 652: stood where he was put, not at his fire: no tongs, no fan, no walk of his round from there; he looks about, waves, or has his
     // phone out as his round comes to it)
     if (away.current && (act === 'tongs' || act === 'fan' || act === 'walk' || act === 'run')) act = 'idle'
+    // (item 1233, the owner's 「沒東西烤?」: his tongs and his fan by what's so at his fire (game/staff/bossChores); shut with it cold, the big
+    // chopping board at his side wiped down, when it's there by him with nothing on it and he's at his place)
+    let wipeBoard: THREE.Object3D | null = null
+    if (!edit && (act === 'tongs' || act === 'fan')) {
+      wipeBoard = !open && m.parent && Math.hypot(s.x, s.z) < 0.05 ? boardNear(sceneNow, m.parent) : null
+      act = fireAct(act, open, OWNER_GRILL.lit, OWNER_GRILL.over, !!wipeBoard && OWNER_GRILL.onBoard === 0)
+      if (act !== 'wipe') wipeBoard = null
+    }
+    // (round and round from where his cloth was left last time: it doesn't jump to start)
+    if (act === 'wipe') wipeCloth.current.a = (wipeCloth.current.a + (dt / WIPE_LOOP) * Math.PI * 2) % (Math.PI * 2)
+    const wipeA = wipeCloth.current.a
     let speed = 0
     // (asked to taste: down his aisle to where it passes nearest the bowl, turned to it, and there he eats it; then back to his round)
     // (or handed a drink: the same, and he drinks it)
@@ -2403,6 +2571,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     if (catTrip.current && !edit && m.parent) {
       m.parent.localToWorld(CAT_FEED.boss.set(s.x, s.y, s.z))
       BOSS_BED.drivenAt = bd.phase === 'toCat' || bd.phase === 'back' ? DRIVEN_AT.copy(CAT_FEED.boss) : null
+    } else if (bd.morning && !edit && m.parent && (bd.phase === 'toPray' || bd.phase === 'back')) {
+      // (item 1243: and to the shrine of a morning and home from it, through the bar's gate)
+      BOSS_BED.drivenAt = m.parent.localToWorld(DRIVEN_AT.set(s.x, s.y, s.z))
     } else if (!driving) BOSS_BED.drivenAt = null
     // (item 635: carried by the pointer, or let go and settling where he's put: nothing else moves him meanwhile)
     const cr = carry.current
@@ -2558,7 +2729,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       // (left by the keys: facing as he was turned, no phone out (item 802: he turned back to the fire the moment they were let go))
       const kept = !!away.current?.keys
       const onPhone = act === 'phone' && !kept
-      if (!kept) turnTo(s, onPhone ? Math.PI : 0, dt, onPhone ? 3.5 : 5)
+      // (item 1233: wiping the board at his side down, turned a little to it)
+      if (!kept) turnTo(s, onPhone ? Math.PI : act === 'wipe' ? BOARD.yaw : 0, dt, onPhone ? 3.5 : 5)
       // (not while two cats fight outside (item 1208): his ear on them, not what's on it)
       if (onPhone && s.t > 3.2 && s.t - dt <= 3.2 && !CAT_FIGHT.on) {
         const l = phoneLine(Math.random())
@@ -2637,7 +2809,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     b.scale.set((2 - squash) * jw, squash * jh, (2 - squash) * jw)
     // (item 1225: bent a little to his cook table reaching out over it for the plate or putting it back; walked with upright)
     const reach = bedOn ? tableLeanOf(ct, bd.phase) : 0, plateIn = bedOn && !!ct?.has && (bd.phase === 'toCat' || bd.phase === 'back')
-    const lean = bedOn && bd.phase === 'till' ? tillLean.current : sat && !carry.current?.on ? SIT_LEAN : reach > 0 ? reach : moving ? (plateIn ? PLATE_WALK_LEAN : run ? 0.26 : 0.09) : act === 'hold' ? OWNER_GRILL.lean : act === 'fan' ? 0.11 : act === 'dab' ? 0.12 : act === 'pierce' ? 0.14 : act === 'phone' ? 0.1 : 0
+    const lean = bedOn && bd.phase === 'till' ? tillLean.current : sat && !carry.current?.on ? SIT_LEAN : reach > 0 ? reach : moving ? (plateIn ? PLATE_WALK_LEAN : run ? 0.26 : 0.09) : act === 'hold' ? OWNER_GRILL.lean : act === 'fan' ? 0.11 : act === 'dab' ? 0.12 : act === 'pierce' ? 0.14 : act === 'wipe' ? 0.12 : act === 'phone' ? 0.1 : 0
     b.rotation.x += (lean - b.rotation.x) * Math.min(1, dt * 8)
     // (item 1225: at his cook table for the plate, from there turning square to it till his hands are back at his sides from it, still where
     // he stands: his idle sway tipped his head 2 cm into his right hand's way up past it)
@@ -2766,6 +2938,13 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       const fl = Math.max(0, 1 - (T - feed.current.flick) / 0.25)
       R.set(-0.06, 0.29 + fl * 0.012, 0.26)
       L.set(0.05, 0.18, 0.22)
+    } else if (act === 'wipe' && wipeBoard && parts.handR) {
+      // (item 1233: his tongs hand round and round on the cloth on the board, its palm a mitten's half its height over the cloth (in the world,
+      // the bone put for it: palmAt); the other at his side)
+      palm.current ??= drawnCentre(root, parts.handR)
+      wipeBoard.localToWorld(wipeOn(wipeBoard, wipeA, WIPE_CLOTH[1] + WIPE_PALM, WIPE_HAND))
+      palmAt(parts.handR, palm.current, WIPE_HAND, R)
+      L.set(0, 0.012 * Math.sin(T * 1.6 + 1), 0)
     } else if (act === 'wave') {
       const w = Math.sin(s.t * 9)
       R.set(0.02 + w * 0.04, 0.32, 0.06)
@@ -2803,6 +2982,24 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     const handRate = atTable && trip ? 22 + 38 * Math.min(1, (bd.phase === 'toCat' ? trip.grab : trip.stow) / 0.15) : tillHands || catHands ? 22 : 12
     if (parts.handR) { parts.handR.position.lerp(R, Math.min(1, dt * handRate)); if (Number.isFinite(holdR)) parts.handR.position.y = holdR }
     if (parts.handL) { parts.handL.position.lerp(L, Math.min(1, dt * handRate)); if (Number.isFinite(holdL)) parts.handL.position.y = holdL }
+    // (item 1233: the cloth on the board under his hand as he wipes it down (where his rounds have his hand going), its long side along the
+    // board's, turned a little to and fro as it goes round; left lying there folded after, till the shop opens or something's put on it)
+    const wc = wipeCloth.current, cl = clothRef.current
+    if (act === 'wipe' && wipeBoard) wc.left = true
+    if (open || edit || OWNER_GRILL.onBoard > 0) wc.left = false
+    const clothOn = wc.left ? boardProxy(sceneNow) : null
+    if (cl) {
+      cl.visible = !!clothOn
+      if (clothOn) {
+        clothOn.updateWorldMatrix(true, false)
+        m.updateWorldMatrix(true, false)
+        clothOn.localToWorld(wipeOn(clothOn, wc.a, WIPE_CLOTH[1] / 2, WIPE_CLOTH_W))
+        cl.position.copy(m.worldToLocal(WIPE_CLOTH_W))
+        clothOn.getWorldQuaternion(WIPE_Q).multiply(WIPE_Q2.setFromAxisAngle(UP, Math.sin(wc.a * 2) * 0.12))
+        cl.quaternion.copy(m.getWorldQuaternion(WIPE_Q2).invert().multiply(WIPE_Q))
+        cl.scale.setScalar(1 / (m.getWorldScale(WIPE_S).x || 1))
+      }
+    }
     // (item 1213: his bag and the money in his hand at the till, where his palms now are)
     tillHeld(tr, tillHands, s.yaw)
     // (item 1225: the plate in his hands, the fish on it; or put back on his table)
@@ -2922,7 +3119,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     if (sayNow && sayNow.key !== typed.current.key) typed.current = { key: sayNow.key, till: now + typedMs(sayNow.text, paceOf.current.pace) }
     const talking = !!sayNow && now < typed.current.till
     const gape = talking && Math.sin(T * 17) + Math.sin(T * 7.3) * 0.6 > 0.2
-    let face: CrewFace = act === 'fan' || act === 'tongs' || act === 'hold' || act === 'dab' ? 'focused' : act === 'taste' ? (Math.sin((T - BOSS_TASTE.since) * 7) > 0.3 ? 'drink' : 'happy')
+    let face: CrewFace = act === 'fan' || act === 'tongs' || act === 'hold' || act === 'dab' || act === 'wipe' ? 'focused' : act === 'taste' ? (Math.sin((T - BOSS_TASTE.since) * 7) > 0.3 ? 'drink' : 'happy')
       : act === 'drink' ? ((T - BOSS_DRINK.since) % 1.4 < 1 ? 'drink' : 'talk') : heardRush(now, m) ? 'panic' : now - BOSS_FX.joyAt < 2000 ? 'proud'
       : act === 'wave' ? 'happy' : act === 'phone' ? (T < feed.current.faceTill ? feed.current.face : 'focused') : 'idle'
     if (BOSS_FACE.face && now < BOSS_FACE.until) face = BOSS_FACE.face
@@ -2933,7 +3130,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     if (bedPhase === 'sleep' && now < (bed.current.struggle ?? 0)) face = 'drink'
     else if (bedPhase === 'sleep' || (bedPhase === 'lay' && bed.current.lie > 0.6) || (bedPhase === 'relie' && bed.current.lie > 0.8)) face = 'blink'
     else if (bedPhase === 'awake' && now - (bed.current.awakeAt ?? 0) < 900) face = 'talkWide'
-    else if ((bedPhase !== 'off' && !tillTrip.current && !catTrip.current) || (bossWorn(BOSS_BODY.fatigue) && face === 'idle')) face = 'tired'
+    else if ((bedPhase !== 'off' && !tillTrip.current && !catTrip.current && !bed.current.morning) || (bossWorn(BOSS_BODY.fatigue) && face === 'idle')) face = 'tired'
+    // (item 1243: at the shrine of a morning, his eyes shut as his hands are together)
+    if (bed.current.morning && bedPhase === 'pray' && prayBeat(bed.current.t).praying) face = 'blink'
     // (item 1213: at the till, intent on the money as he takes it up; pleased with the night's as he's said what it came to)
     const trF = tillTrip.current
     if (trF && bedPhase === 'till') face = now - trF.saidAt < 2200 ? 'proud' : trF.stage === 'pre' || trF.stage === 'step' ? 'focused' : face
@@ -3151,6 +3350,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         {NOTE_KS.map((k) => <group key={k} userData={{ k }} visible={false}><NoteStack kind={k} n={1} /></group>)}
         {COIN_KS.map((k) => <group key={k} userData={{ k }} visible={false}><CoinStack kind={k} n={2} /></group>)}
       </group>
+      {/* (item 1233: the folded cloth he wipes the big chopping board down with, the shop shut and his fire cold: hidden till then (its
+          program the chopsticks' own, made with him; warmLater too)) */}
+      <mesh ref={clothRef} name="boss-wipe-cloth" geometry={WIPE_CLOTH_GEO} material={WIPE_CLOTH_MAT} visible={false} raycast={NO_RAY} />
       {/* (item 1204: the sardine he takes out to a cat at the door, hanging from his hand: hidden till he takes it off his table) */}
       {catFish && <primitive object={catFish} />}
       {/* (item 1225: the plate it's on, in both his hands: hidden till he takes it up) */}

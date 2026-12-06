@@ -1576,7 +1576,13 @@ export const OWNER_GRILL = keep(import.meta.hot, 'OWNER_GRILL', { on: false, sta
   /** the player's just pushed a skewer through something on the board by hand (Roasting, item 105, the owner's, 2026-11-14: "he should
    * move as I skewer"): he does it with them, turned to it, the left hand holding it down and the right pushing the rod in, till then
    * (performance.now()); `pierceAt`, where it is (the world) */
-  pierceUntil: 0, pierceAt: new THREE.Vector3() })
+  pierceUntil: 0, pierceAt: new THREE.Vector3(),
+  /** (item 1233, the owner's 「沒東西烤?」: he stood fanning a cold hearth, white ash and a few black lumps, nothing on its net) whether the
+   * coals are lit just now, and how many pieces are on the fire itself (not raw on the tray, nor still being fetched or got ready on the
+   * board): Roasting's, each frame. Shut, his tongs only to something over a lit fire and his fan only to a lit one (Boss); what he mutters
+   * of the fire or what's on it only so (data/bossLines' cues, item 1234). And how many are on the big chopping board (raw, waiting their
+   * turn, or being got ready there): he wipes it down only bare */
+  lit: false, over: 0, onBoard: 0 })
 /** the second cook (二廚), fetching the orders out of the stores and skewering them at the board (Roasting's CrewWalk): who he is, and
  * whether he's on a round now (with no third cook he plates and keeps the fire too: GuestBar3D sends him only between rounds) */
 export const FETCHER: { id: string | null; busy: boolean } = keep(import.meta.hot, 'FETCHER', { id: null, busy: false })

@@ -2,7 +2,11 @@
  * (item 1201, the owner's 「下班候老闆偶爾會去拜」) after work, some nights, the owner stops at the shrine on his way to bed: stands before it
  * and prays as one does at a kamidana, 二拝二拍手一拝 (two deep bows, two claps, a moment's prayer with his hands together, one more bow).
  * Which nights: about one in four, never two nights running (a hash of the business day, the same however often it's asked).
+ * (item 1243, the owner's 「他說這句時，可以安排在早上拜拜時後」) and every morning before the day's work, the shop shut: to the shrine from
+ * his place (or as he comes back to it from his futon), the same 二拝二拍手一拝, asking for a good day's trade (data/bossLines' MORNING_PRAYER).
  */
+import { MORNING_FROM, PREP_FROM } from './talkTime'
+
 const roll = (day: number) => {
   let h = Math.imul(day ^ 0x5bd1e995, 0x27d4eb2d)
   h ^= h >>> 15
@@ -13,6 +17,9 @@ const roll = (day: number) => {
 export function praysTonight(day: number): boolean {
   return roll(day) < 38 && roll(day - 1) >= 38
 }
+/** (item 1243) whether the morning's prayer is due: in the morning (game/talkTime's: from 08:00, his night's sleep on his futon over by
+ * then or soon after, till the afternoon's getting ready at noon), once a calendar day (`done`: the day it was last set off for) */
+export const morningPrayDue = (day: number, minute: number, done: number) => minute >= MORNING_FROM && minute < PREP_FROM && done !== day
 /** how long it all takes, standing there (seconds) */
 export const PRAY_S = 7.4
 /** when his hands meet, each clap (seconds in) */

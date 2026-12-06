@@ -3825,11 +3825,24 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       }
     }
     const target = heatOf()
+    // (what's over the fire, counted by index, not a list made of them every frame (item 804); and of it, what's on the fire itself (item
+    // 1233): not still being fetched, nor got ready on the board, for the owner (OWNER_GRILL.over); and what's on the big chopping board, raw
+    // waiting its turn or being got ready there (OWNER_GRILL.onBoard: he wipes it down only bare))
+    let over = 0, onTheFire = 0, boardN = 0
+    const frameMs = performance.now()
+    for (let i = 0; i < pieces.current.length; i++) {
+      const p = pieces.current[i]
+      if (!present(p) || p.collected || p.carried) continue
+      if (p.staged) { boardN++; continue }
+      over++
+      if (p.fetching) continue
+      if ((p.prepUntil ?? 0) > frameMs) boardN++
+      else onTheFire++
+    }
+    OWNER_GRILL.over = onTheFire
+    OWNER_GRILL.onBoard = boardN
     // (the fire's sound: its crackle by how hot, its sizzle by what's over it; loud with the camera near the fire, faint across the room)
     if (active) {
-      // (item 804: counted by index, not a list made of them every frame; the place into one kept for it)
-      let over = 0
-      for (let i = 0; i < pieces.current.length; i++) { const p = pieces.current[i]; if (present(p) && !p.collected && !p.staged && !p.carried) over++ }
       const snd = fireSound(Math.min(1, target), over)
       const camD = frameCam.position.distanceTo(root.getWorldPosition(FIRE_ROOT_AT))
       fireAmbience(snd.crackle, snd.sizzle, THREE.MathUtils.clamp(1.4 - camD / 12, 0.15, 1), tick(delta))
@@ -3842,6 +3855,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (no fire: only a few lumps of grey ash and slag; charcoal is what swells the heap, kindles and glows)
     // (the ash bed stays as it is under the charcoal, lit or not: the first sticks go on over it, and it isn't swapped away)
     const burning = f > 0.02
+    // (item 1233: whether it's lit, for the owner: as it's drawn, its coals glowing or grey)
+    OWNER_GRILL.lit = burning
     // (the model's own heap of orange lumps is never shown: the bed is the sticks thrown on it, all one kind, and a fire lit with none gets a few laid on it)
     for (let i = 0; i < HEAP_NAMES.length; i++) {
       const o = root.getObjectByName(HEAP_NAMES[i])

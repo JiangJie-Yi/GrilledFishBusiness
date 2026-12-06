@@ -1,6 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { BOSS_LINES, nextBossLine, type BossSituation } from '@/data/bossLines'
+import { BOSS_LINES, MORNING_PRAYER, nextBossLine, type BossNow, type BossSituation } from '@/data/bossLines'
+import { morningPrayDue } from '@/game/staff/bossPrayer'
 import { OPEN_DORM, OPEN_HOME } from '@/data/commuteLines'
 import { CREW_BUSY, CREW_SELF, CREW_SELF_TIME } from '@/data/crewLines'
 import { bossSituation, talkPart } from '@/game/staff/talkTime'
@@ -67,6 +68,70 @@ feature('老闆一直碎碎念，說的話跟著時間', () => {
     then('從來不是第 3 句，而且其他每一句都有機會', (w) => {
       expect(w.next).not.toContain(3)
       expect(new Set(w.next).size).toBe(BOSS_LINES[w.s as BossSituation].length - 1)
+    })
+  })
+})
+
+feature('老闆說的話跟他當下的情況對得上（店主說的：「然後老闆有時會講一些話跟自己做的事情不符的狀況。」）', () => {
+  // (each line he could say in a situation as things are, picked many times over)
+  const said = (s: BossSituation, now: BossNow) => new Set(Array.from({ length: 400 }, (_, i) => nextBossLine(s, null, i / 400, now))
+    .filter((i) => i >= 0).map((i) => BOSS_LINES[s][i].zh))
+
+  scenario('冷灶、網上空的時候，不說燒炭、試烤、熬醬', ({ given, then, and }) => {
+    given('下午備料時段，炭沒生、網上什麼都沒有', (w) => { w.said = said('closedPrep', { lit: false, food: false }) })
+    then('不說「炭要先燒透」「先試烤一串看看」「醬汁再熬一下」', (w) => {
+      for (const z of ['炭要先燒透，急不得……', '嗯～先試烤一串看看。', '醬汁再熬一下。']) expect((w.said as Set<string>).has(z)).toBe(false)
+    })
+    and('炭生了、網上有東西，「先試烤一串看看」才說得出口', () => {
+      expect(said('closedPrep', { lit: true, food: true }).has('嗯～先試烤一串看看。')).toBe(true)
+      expect(said('closedPrep', { lit: true, food: false }).has('嗯～先試烤一串看看。')).toBe(false)
+    })
+  })
+
+  scenario('開了店卻沒客人：不催出菜、不說熱鬧；說店裡空空的', ({ given, then, and }) => {
+    given('晚餐尖峰時段，吧台一個客人都沒有', (w) => { w.said = said('openPeak', { lit: true, empty: true }) })
+    then('不說「要快、要快」「客人等太久」「熱鬧起來囉」「盤子夠不夠」', (w) => {
+      for (const z of ['晚餐時間，要快、要快！', '客人等太久會生氣喔。', '熱鬧起來囉～', '盤子夠不夠啊？']) expect((w.said as Set<string>).has(z)).toBe(false)
+    })
+    and('會說「尖峰時間，店裡卻空空的……」；客人坐滿時就不說這句', (w) => {
+      expect((w.said as Set<string>).has('尖峰時間，店裡卻空空的……')).toBe(true)
+      expect(said('openPeak', { lit: true, guests: true }).has('尖峰時間，店裡卻空空的……')).toBe(false)
+    })
+  })
+
+  scenario('燈籠點著時不說「燈籠還沒點」；熄著時不說「燈籠記得關」', ({ then }) => {
+    then('看門口燈籠的開關', () => {
+      expect(said('closedEvening', { lanterns: true }).has('燈籠還沒點……')).toBe(false)
+      expect(said('closedEvening', { unlit: true }).has('燈籠還沒點……')).toBe(true)
+      expect(said('closedLate', { unlit: true }).has('燈籠記得關。')).toBe(false)
+    })
+  })
+
+  scenario('每個時段都留著不看情況也能說的話，他不會因為情況不合就整天不說話', ({ then }) => {
+    then('十個時段，各至少 3 句不需要任何條件', () => {
+      for (const ls of Object.values(BOSS_LINES)) expect(ls.filter((l) => !l.when).length).toBeGreaterThanOrEqual(3)
+    })
+  })
+})
+
+feature('「神明保佑，今天生意興隆。」在早上拜拜時說（店主說的：「他說這句時，可以安排在早上拜拜時後」）', () => {
+  scenario('這句不再是上午隨口念的話，是早上到神棚前拜拜、拍完手時說的', ({ then }) => {
+    then('碎碎念裡沒有這句；早上拜拜的那句就是它，中日英都有', () => {
+      for (const ls of Object.values(BOSS_LINES)) for (const l of ls) expect(l.zh).not.toContain('神明保佑，今天生意興隆')
+      expect(MORNING_PRAYER.zh).toBe('神明保佑，今天生意興隆。')
+      expect(MORNING_PRAYER.ja).toBeTruthy(); expect(MORNING_PRAYER.en).toBeTruthy()
+    })
+  })
+
+  scenario('早上 08:00 到中午 12:00 之間去拜，一天一次', ({ then, and }) => {
+    then('08:00 起、12:00 前，今天還沒拜：該去了', () => {
+      expect(morningPrayDue(3, at(8), 2)).toBe(true)
+      expect(morningPrayDue(3, at(11, 59), 2)).toBe(true)
+    })
+    and('天還沒亮（07:59）或已經過午（12:00）不去；今天拜過了不再去', () => {
+      expect(morningPrayDue(3, at(7, 59), 2)).toBe(false)
+      expect(morningPrayDue(3, at(12), 2)).toBe(false)
+      expect(morningPrayDue(3, at(9), 3)).toBe(false)
     })
   })
 })
