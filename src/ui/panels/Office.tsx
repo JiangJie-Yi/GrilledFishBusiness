@@ -78,9 +78,9 @@ type Props = {
 const money = (n: number) => `NT$${Math.round(n).toLocaleString()}`
 /** what moves the bond, in a line each way (items 359, 370, 361) */
 const BOND_HOW = {
-  zh: '↑ 稱讚（上班滿 4 小時，一天一次）+3｜員工餐 +4｜休息夠 +1｜加薪 +5 起｜薪水高於行情 每天 +1｜住二樓（想住的人）每天 +1　↓ 超過 10 小時 -2｜累壞 -3｜發不出薪水 -8｜減薪 -8｜薪水低於行情 每天 -1｜拒絕住宿 -4',
-  ja: '↑ 褒める（4時間以上、1日1回）+3｜まかない +4｜よく休む +1｜昇給 +5〜｜相場より高い 毎日 +1｜二階住み（希望者）毎日 +1　↓ 10時間超え -2｜疲労 -3｜給料未払い -8｜減給 -8｜相場より低い 毎日 -1｜住み込み拒否 -4',
-  en: 'Up: praise (after 4 h, once a day) +3 | staff meal +4 | rested +1 | a raise +5 and down | pay over the going rate +1 a day | living upstairs (if wanted) +1 a day   Down: past 10 h -2 | worn out -3 | unpaid -8 | a cut -8 | pay under the going rate -1 a day | lodging refused -4',
+  zh: '↑ 稱讚（上班滿 4 小時，一天一次）+3｜員工聚餐 +4｜休息夠 +1｜加薪 +5 起｜薪水高於行情 每天 +1｜住二樓（想住的人）每天 +1　↓ 超過 10 小時 -2｜累壞 -3｜發不出薪水 -8｜減薪 -8｜薪水低於行情 每天 -1｜拒絕住宿 -4',
+  ja: '↑ 褒める（4時間以上、1日1回）+3｜食事会 +4｜よく休む +1｜昇給 +5〜｜相場より高い 毎日 +1｜二階住み（希望者）毎日 +1　↓ 10時間超え -2｜疲労 -3｜給料未払い -8｜減給 -8｜相場より低い 毎日 -1｜住み込み拒否 -4',
+  en: 'Up: praise (after 4 h, once a day) +3 | staff dinner +4 | rested +1 | a raise +5 and down | pay over the going rate +1 a day | living upstairs (if wanted) +1 a day   Down: past 10 h -2 | worn out -3 | unpaid -8 | a cut -8 | pay under the going rate -1 a day | lodging refused -4',
 }
 /** a 1..100 rating as a short bar, with its number */
 const Stat = ({ label, v }: { label: string; v: number }) => (
@@ -252,11 +252,12 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
           </div>
           <p className="ofc-today">{t3(`第 ${today} 營業日上班：${shiftLabel(crewOf(today))}（與全勤的人）`, `${today} 日目の出勤：${shiftLabel(crewOf(today))}（通しの人も）`, `Day ${today} on duty: ${shiftLabel(crewOf(today))} (and those on both)`)}</p>
           {/* (the staff meal (まかない) for those on today, once a day, paid from the cash; and the shop's air as it is (item 323)): a row of
-              their own under the day's note (in the wages' row they ran over its words) */}
+              their own under the day's note (in the wages' row they ran over its words). Item 1247, the owner's 「這邊改成員工聚餐」: named a
+              dinner together (員工聚餐, 食事会), what it does the same */}
           <div className="ofc-care">
             <button type="button" className="ofc-meal" disabled={mealDone || mealCost <= 0} onClick={onMeal}
-              title={mealDone ? t3('今天已經吃過員工餐了', '今日のまかないは済み', 'Already had today') : t3(`請今天上班的人吃員工餐（${money(mealCost)}），好感度 +4`,
-                `今日のスタッフにまかない（${money(mealCost)}）、好感度 +4`, `A staff meal for today's crew (${money(mealCost)}): bond +4`)}>{t3('員工餐', 'まかない', 'Staff meal')}</button>
+              title={mealDone ? t3('今天已經聚餐過了', '今日の食事会は済み', 'Already had one today') : t3(`請今天上班的人一起聚餐（${money(mealCost)}），好感度 +4`,
+                `今日のスタッフと食事会（${money(mealCost)}）、好感度 +4`, `A dinner together for today's crew (${money(mealCost)}): bond +4`)}>{t3('員工聚餐', '食事会', 'Staff dinner')}</button>
             <span className="ofc-mood" title={t3('工作氣氛：大家對老闆與彼此的好感度，影響做事的速度', '職場の空気：店主と互いへの好感度。作業の速さに影響',
               'The atmosphere: how they all feel for you and each other; it speeds or slows the work')}>
               {t3('氣氛', '空気', 'Mood')} {[t3('冷淡', 'ぎすぎす', 'cold'), t3('生硬', 'ぎこちない', 'stiff'), t3('普通', 'ふつう', 'usual'), t3('融洽', 'なごやか', 'good'), t3('熱絡', 'にぎやか', 'warm')][moodWord(atmos)]}</span>

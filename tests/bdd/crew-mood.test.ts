@@ -71,13 +71,13 @@ feature('員工有自己的情緒，頭上看得出來（第 381 項：「員工
     })
   })
 
-  scenario('被稱讚會害羞，加薪或吃員工餐會開心，被減薪會生氣，一陣子後恢復', ({ then, and }) => {
+  scenario('被稱讚會害羞，加薪或員工聚餐會開心，被減薪會生氣，一陣子後恢復', ({ then, and }) => {
     then('被稱讚：害羞（臉紅的線），腳步輕快一點', () => {
       const o = crewMood(newCrewMood(0, 3), calm(1000, { feel: { face: 'shy', until: 4000 } }), 3)
       expect(o.emote).toBe('shy')
       expect(o.bounce).toBeGreaterThan(0)
     })
-    and('加薪、員工餐：閃亮，走路有彈跳', () => {
+    and('加薪、員工聚餐：閃亮，走路有彈跳', () => {
       const o = crewMood(newCrewMood(0, 3), calm(1000, { feel: { face: 'happy', until: 4000 } }), 3)
       expect(o.emote).toBe('sparkle')
       expect(o.bounce).toBe(1)

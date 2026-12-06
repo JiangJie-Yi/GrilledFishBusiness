@@ -312,9 +312,10 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
       return [id, { ...r, bond, bondLog: bondLogged(r.bondLog, { d: today, k: 'meal', v: bond - bondOf(r.bond) }) }]
     })) }))
     for (const w of on) moodFor(w.id, 'happy', 4000)
-    talk('owner', tl(lang, `今天的員工餐：白飯、味噌湯、烤魚一片，大家先吃一點再忙（${on.length} 人，NT$${cost.toLocaleString('en-US')}）`,
-      `今日のまかない：ご飯、味噌汁、焼き魚。みんな食べてから頑張ろう（${on.length}人、NT$${cost.toLocaleString('en-US')}）`,
-      `Today's staff meal: rice, miso soup and a piece of fish for everyone (${on.length}, NT$${cost.toLocaleString('en-US')})`))
+    // (item 1247: a dinner together, 員工聚餐, the owner's treat)
+    talk('owner', tl(lang, `員工聚餐，老闆請客：白飯、味噌湯、烤魚，今天上班的大家圍在一起吃（${on.length} 人，NT$${cost.toLocaleString('en-US')}）`,
+      `スタッフの食事会、店長のおごり：ご飯、味噌汁、焼き魚を今日のみんなで囲む（${on.length}人、NT$${cost.toLocaleString('en-US')}）`,
+      `A staff dinner, on the boss: rice, miso soup and grilled fish, today's crew round one table (${on.length}, NT$${cost.toLocaleString('en-US')})`))
   }
   /** a new hand's shift: the one of the two short of this job (A first) */
   const shiftFor = (dishId: string, role: Role, h: typeof hired): Shift => {

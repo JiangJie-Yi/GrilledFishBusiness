@@ -29,7 +29,7 @@ const width = (b: number) => 1 + (bondOf(b) / 100) * 4
 const together = (a: string | undefined, b: string | undefined) => (a ?? 'A') === 'both' || (b ?? 'A') === 'both' || (a ?? 'A') === (b ?? 'A')
 /** what moved a bond, in a few words each (a gift's name its own) */
 const NOTE_WORDS: Record<string, [string, string, string]> = {
-  praise: ['稱讚', '褒めた', 'Praised'], meal: ['員工餐', 'まかない', 'Staff meal'], raise: ['加薪', '昇給', 'A raise'], cut: ['減薪', '減給', 'A pay cut'],
+  praise: ['稱讚', '褒めた', 'Praised'], meal: ['員工聚餐', '食事会', 'Staff dinner'], raise: ['加薪', '昇給', 'A raise'], cut: ['減薪', '減給', 'A pay cut'],
   lodgeNo: ['住宿沒答應', '住み込みを断られた', 'Lodging turned down'], stayYes: ['答應她住下來', '住むのを承諾', 'Said yes to staying'],
   stayNo: ['沒答應她住下來', '申し出を断った', 'Said no to staying'], stayEnd: ['說好只當同事', '同僚に戻った', 'Back to colleagues'],
   night: ['跟老闆共度', '店主と過ごした', 'A night together'], day: ['一天下來', '一日を終えて', 'The day itself'],
