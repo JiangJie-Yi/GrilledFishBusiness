@@ -17,6 +17,7 @@ import { footDust, newSteps } from '@/scene/effects/DustPuffs'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { KINDS as GUEST_KINDS, kindOf, type GuestKind } from '@/data/guests'
 import { airbrush, gradientMap, hash, lookOf } from './Person3D'
+import { PHONE, PHONE_APPS, PHONE_CASES, appOffset, phoneApp, phonePieces, phoneScreens } from './phoneLook'
 import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, thinWithFade, type SkinPiece } from './rigidSkin'
 import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
 import { cloth } from './patterns'
@@ -360,7 +361,10 @@ const templates = new Map<string, Template>()
  * so its soft edges stay soft), the knit's (tiled as it says). Made fresh for each, its uniforms its own.
  */
 function folkMaterial(outfit: THREE.Texture | null, face: THREE.Texture | null, knit: THREE.Texture | null) {
-  const u = { faceMap: { value: face }, faceOffset: { value: new THREE.Vector2() }, knitMap: { value: knit }, knitRepeat: { value: knit?.repeat ?? new THREE.Vector2(1, 1) } }
+  const u = { faceMap: { value: face }, faceOffset: { value: new THREE.Vector2() }, knitMap: { value: knit }, knitRepeat: { value: knit?.repeat ?? new THREE.Vector2(1, 1) },
+    // (item 1251, the owner's 「手機要像一點」: their phone's screen (scene/people/phoneLook's apps, slid to the one they're in) and its case's
+    // colour, theirs)
+    screenMap: { value: phoneScreens() }, screenOffset: { value: new THREE.Vector2() }, caseTint: { value: new THREE.Color('#ffffff') } }
   // (hashed from the start, so a fade (theirs as they come in and go) only moves its opacity: switched on and off for each, the last fade
   // over let the hashed program go and the next one linked it again, a hitch at every customer's coming and going; at full opacity nothing's
   // cut)
@@ -372,11 +376,14 @@ function folkMaterial(outfit: THREE.Texture | null, face: THREE.Texture | null, 
   m.onBeforeCompile = (sh, r) => {
     before.call(m, sh, r)
     Object.assign(sh.uniforms, u)
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D faceMap;\nuniform vec2 faceOffset;\nuniform sampler2D knitMap;\nuniform vec2 knitRepeat;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D faceMap;\nuniform vec2 faceOffset;\nuniform sampler2D knitMap;\nuniform vec2 knitRepeat;\nuniform sampler2D screenMap;\nuniform vec2 screenOffset;\nuniform vec3 caseTint;')
+      // (item 1251: the phone's screen (its paint 4) from the apps' picture; its case (5) their colour)
       .replace('#include <map_fragment>', `#ifdef USE_MAP
   if (vPaint.z > 0.5 && vPaint.z < 1.5) diffuseColor *= texture2D(map, vMapUv);
-  else if (vPaint.z > 2.5) diffuseColor *= texture2D(knitMap, vMapUv * knitRepeat);
-#endif`)
+  else if (vPaint.z > 3.5 && vPaint.z < 4.5) diffuseColor *= texture2D(screenMap, vMapUv + screenOffset);
+  else if (vPaint.z > 2.5 && vPaint.z < 3.5) diffuseColor *= texture2D(knitMap, vMapUv * knitRepeat);
+#endif
+if (vPaint.z > 4.5) diffuseColor.rgb *= caseTint;`)
       // (the face over the skin once the skin's colour and the airbrush are in (the face's own colours not shaded by them, as its own sheet
       // had them), its faintest edges cut as they were (that sheet's alpha test))
       // (the folds' normal map on the clothes alone (their paint's 1): the face and the head, on the same UVs' other pictures, left smooth)
@@ -394,7 +401,7 @@ function folkMaterial(outfit: THREE.Texture | null, face: THREE.Texture | null, 
   }
   const key = m.customProgramCacheKey.bind(m)
   m.customProgramCacheKey = () => `${key()}|folk`
-  return { material: m, face: u.faceOffset }
+  return { material: m, face: u.faceOffset, screen: u.screenOffset, caseTint: u.caseTint }
 }
 
 // ---- (item 625, the owner's 「客人玩手機的樣子不太像，動畫品質要提升」) a customer on their phone (game/phoneBeats' beats), in the body's
@@ -407,7 +414,9 @@ function folkMaterial(outfit: THREE.Texture | null, face: THREE.Texture | null, 
 // comes up out of the fist, put away it goes down into it); the hand's place a little out and up for it, so the phone and its screen stand
 // where they did)
 /** the phone's middle from the left hand's (its own frame: across, up it, out of its back; its screen's on the -z face) */
-const PH_GRIP = new THREE.Vector3(-0.024, 0.035, -0.032)
+// (item 1251: a phone's own shape now (scene/people/phoneLook's PHONE: 0.068 x 0.125 x 0.009 it was, longer and a touch wider now), its
+// foot, its outer edge and its back where they were against the hand: held as it was, the rest of it further up out of the hand)
+const PH_GRIP = new THREE.Vector3(0.01 - PHONE.w / 2, -0.0275 + PHONE.h / 2, -0.0275 - PHONE.d / 2)
 const PH_HOLD = new THREE.Vector3(0.099, 0.444, 0.29)
 // ---- (item 623, part three) the rain's things in the hands, in the body's frame: the umbrella in the right hand (handL) up at the side of
 // the head while it's open over them (its shaft leant in over the head); furled and turned over, tip down, at the shoulder; out to the
@@ -429,7 +438,7 @@ const PH_TILT = 1.15
 const PH_TILT_POCKET = 0.15
 /** its screen's middle (PH_HOLD, the phone PH_GRIP from the hand turned PH_TILT in all, its screen 5 mm out of that on its face), its way
  * along toward its top and out of it */
-const PH_SCREEN = PH_GRIP.clone().add(new THREE.Vector3(0, 0, -0.005)).applyAxisAngle(new THREE.Vector3(1, 0, 0), PH_TILT).add(PH_HOLD)
+const PH_SCREEN = PH_GRIP.clone().add(new THREE.Vector3(0, 0, -(PHONE.d / 2 + 0.0005))).applyAxisAngle(new THREE.Vector3(1, 0, 0), PH_TILT).add(PH_HOLD)
 const PH_UP = new THREE.Vector3(0, Math.cos(PH_TILT), Math.sin(PH_TILT))
 const PH_OUT = new THREE.Vector3(0, Math.sin(PH_TILT), -Math.cos(PH_TILT))
 /** the right hand's middle off the screen with its finger on it (the mitten's round) */
@@ -441,8 +450,9 @@ const phBack = (x: number) => { const c = 1.6, k = Math.max(0, Math.min(1, x)) -
 /** the right hand with its finger at `s` along the screen (-1 near its foot, 1 near its top) and `x` across it (-1 its edge on the right
  * hand's side), lifted `lift` off it: the hand kept to the lower half and that edge, the screen seen past it (a mitten's as big as the
  * screen) */
+// (item 1251: over as much more of the screen as it's bigger, 0.06 x 0.11 it was)
 const finger = (out: THREE.Vector3, s: number, x: number, lift: number) =>
-  out.copy(PH_SCREEN).addScaledVector(PH_UP, -0.02 + s * 0.022).add(PH_V.set(-0.012 + x * 0.014, 0, 0)).addScaledVector(PH_OUT, PH_FINGER + lift)
+  out.copy(PH_SCREEN).addScaledVector(PH_UP, -0.028 + s * 0.031).add(PH_V.set(-0.015 + x * 0.017, 0, 0)).addScaledVector(PH_OUT, PH_FINGER + lift)
 /** a beat's pose: the hands' places written into `lp` (the right hand) and `rp` (the left, the phone in it); their turns, the phone's turn in
  * the hand, how far it's out (1 shown, 0 in the pocket), the body's lean in over it and its bob (a laugh) */
 const PH_POSE = { lr: 0, rr: 0, tilt: PH_TILT - PH_TURN, shown: 1, lean: 0, bob: 0 }
@@ -543,15 +553,15 @@ function phonePose(pb: { beat: PhoneBeat; k: number; len: number }, t: number, i
 }
 
 /** what's held in the hands, at rest in its part's own frame: the chopsticks, their bite, the phone (its screen lit), the briefcase */
-function heldShapes(briefcase: boolean): { part: (typeof FOLK_BONES)[number]; geo: THREE.BufferGeometry; colour?: string; flat?: boolean; inked?: boolean }[] {
+function heldShapes(briefcase: boolean): { part: (typeof FOLK_BONES)[number]; geo: THREE.BufferGeometry; colour?: string; flat?: boolean; inked?: boolean; pic?: number }[] {
   const at = (g: THREE.BufferGeometry, m: THREE.Matrix4) => { g.applyMatrix4(m); return g }
-  const out: { part: (typeof FOLK_BONES)[number]; geo: THREE.BufferGeometry; colour?: string; flat?: boolean; inked?: boolean }[] = [
+  const out: { part: (typeof FOLK_BONES)[number]; geo: THREE.BufferGeometry; colour?: string; flat?: boolean; inked?: boolean; pic?: number }[] = [
     { part: 'chop', geo: CHOP_GEO!.clone() },
     { part: 'bite', geo: BITE_GEO.clone(), colour: '#c8743a' },
     // (item 625: a size bigger than it was, as their hands are: the right hand at its screen covered it all)
     // (item 649: made about the hand's middle, PH_GRIP from it, so it turns and grows in the hand)
-    { part: 'phone', geo: at(new THREE.BoxGeometry(0.068, 0.125, 0.009), new THREE.Matrix4().makeTranslation(PH_GRIP.x, PH_GRIP.y, PH_GRIP.z)), colour: '#22252a' },
-    { part: 'phone', geo: at(new THREE.PlaneGeometry(0.06, 0.11), new THREE.Matrix4().makeTranslation(PH_GRIP.x, PH_GRIP.y, PH_GRIP.z - 0.005).multiply(new THREE.Matrix4().makeRotationY(Math.PI))), colour: '#b8e2ff', flat: true },
+    // (item 1251: a phone's own shape, its screen and its case (scene/people/phoneLook): it was a dark box with a pale card on it)
+    ...phonePieces().map((p) => ({ part: 'phone' as const, ...p, geo: at(p.geo, new THREE.Matrix4().makeTranslation(PH_GRIP.x, PH_GRIP.y, PH_GRIP.z)) })),
   ]
   if (briefcase) {
     // (as Person3D's Briefcase: its handle, its body (inked), two latches; in hand as it hangs, by the stool stood on its end)
@@ -632,7 +642,7 @@ function template(scene: THREE.Group, hair: string, acc: string[], briefcase: bo
     const geo = bakeable(h.geo, b.matrixWorld)
     h.geo.dispose()
     if (h.colour) colourVertices(geo, new THREE.Color(h.colour))
-    pieces.push({ geo, bone: FOLK_BONES.indexOf(h.part), inked: !!h.inked, flat: h.flat })
+    pieces.push({ geo, bone: FOLK_BONES.indexOf(h.part), inked: !!h.inked, flat: h.flat, pic: h.pic })
   }
   // (where the skin and hair fall in the one mesh, by the order its pieces go in)
   const tints: Tint[] = []
@@ -753,7 +763,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
     const get = (n: string) => root.getObjectByName(n) ?? null
     return { root, tints: t.tints, body: get('body')!, head: get('head'), handL: get('handL'), handR: get('handR'), chop: get('chop'), bite: get('bite'),
       phone: get('phone'), carried: get('carried'), parked: get('parked'), mesh: root.getObjectByName('FolkMesh') as THREE.SkinnedMesh,
-      face: null as { value: THREE.Vector2 } | null }
+      face: null as { value: THREE.Vector2 } | null, screen: null as { value: THREE.Vector2 } | null, app: -1 }
   }, [gltf, spec])
   // (their skeleton's picture let go as they go)
   useEffect(() => () => releaseFigure(fig.root), [fig])
@@ -763,11 +773,15 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
   useLayoutEffect(() => {
     const m = fig.mesh
     const was = m.material
-    const { material, face } = folkMaterial(pictures.get(spec.outfit) ?? null, pictures.get(faceKey(spec)) ?? null,
+    const { material, face, screen, caseTint } = folkMaterial(pictures.get(spec.outfit) ?? null, pictures.get(faceKey(spec)) ?? null,
       spec.acc.includes('shawl') ? cloth('knit', '#8a6a9a', [6, 2]) : null)
     m.material = material
     clothes.current = { mat: material, outfit: pictures.get(spec.outfit) ?? null }
     fig.face = face
+    // (item 1251: their phone's case, theirs; the app on its screen set as they're at it)
+    caseTint.value.set(PHONE_CASES[Math.floor(hash(id, 53) * PHONE_CASES.length)])
+    fig.screen = screen
+    fig.app = -1
     const src = m.geometry
     const g = new THREE.BufferGeometry()
     for (const [k, a] of Object.entries(src.attributes)) if (k !== 'color') g.setAttribute(k, a)
@@ -789,9 +803,10 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
       g.dispose()
       material.dispose()
       fig.face = null
+      fig.screen = null
       clothes.current = null
     }
-  }, [fig, spec, pictures])
+  }, [fig, spec, pictures, id])
 
   const heldRef = useRef<THREE.Group>(null)
   /** (item 1134) the figure's frame (the hat and the pack drawn in it), and the hat and the pack, put on the head's and the body's parts */
@@ -1170,6 +1185,9 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
         lr = pp.lr
         rr = pp.rr
         if (fig.phone) fig.phone.rotation.x = pp.tilt
+        // (item 1251: the app on its screen: writing, the chat with its keyboard up; else the one they're in through this spell)
+        const app = pb.beat === 'type' ? PHONE_APPS.chat : phoneApp(id, spellNow)
+        if (fig.screen && app !== fig.app) { fig.app = app; appOffset(app, fig.screen.value) }
       } else if (!walking && idle === 'chin' && !talk && !pose) {
         rp.set(0.08, 0.5, 0.27)
         rr = -1.4
