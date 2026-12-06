@@ -105,7 +105,8 @@ const GUEST_NOSE_FOOT = -12.4
 
 /** one face painted into `f`, as `look` has it designed; `crew`: a sheet of the owner's or the staff's (their noses big balls of their own) */
 function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: Face, look: Look, crew: boolean) {
-  const big = BIG[kind] * look.size
+  // (item 1209: the staff's eyes a little bigger, still the beans the owner chose (2026-11-09), not the big glossy ones)
+  const big = BIG[kind] * look.size * (crew && kind !== 'boss' ? 1.08 : 1)
   // (bean eyes: a little taller than wide, small in the face)
   const rx = 5.4 * big, ry = 6.8 * big
   const lip = kind === 'female' ? '#b8483e' : '#6a2a20'
@@ -113,6 +114,11 @@ function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: 
   const browW = { boss: 3.4, male: 2.8, female: 1.9, elder: 2.4, kid: 2.4 }[kind]
   const marks = new Set(look.marks)
   const mouthEl = MOUTH_EL[kind]
+  // (item 1209, the owner's 「員工樣子不討喜」 over a server's face at work: the staff (not the owner's face, nor the customers'): at work not a
+  // frown (the eyes' tops cut flat by a lid, the brows pressed in, the mouth a straight line, all evening long) but a light smile; their lids
+  // at rest half as low (a lidded design read sleepy, sullen); their mouths at rest a little more upturned; their cheeks a little rosier)
+  const staff = crew && kind !== 'boss'
+  const restLid = staff ? look.lid * 0.5 : look.lid
   // (drawn about a point (az, el) in degrees, x across and y down, a degree to the unit)
   const at = (az: number, el: number, draw: () => void) => {
     const [x, y] = f.place(az, el)
@@ -130,7 +136,7 @@ function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: 
   }
   // (faint, a soft apricot: solid all the same, the figures being hashed on their alpha (a see-through blush came out a scatter of dots), so
   // a pale tint near the skin's own rather than a see-through one; rosier on a rosy-cheeked design)
-  const bw = (kind === 'boss' || kind === 'male' ? 4.6 : 5.4) * (marks.has('rosy') ? 1.22 : 1)
+  const bw = (kind === 'boss' || kind === 'male' ? 4.6 : 5.4) * (marks.has('rosy') ? 1.22 : 1) * (staff ? 1.12 : 1)
   if (face === 'shy') {
     blush('#ef9584', bw * 1.3)
     // (and its hatching: three short strokes over each cheek)
@@ -138,7 +144,7 @@ function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: 
       g.strokeStyle = '#d0614e'; g.lineWidth = 0.9
       for (let i = -1; i <= 1; i++) { g.beginPath(); g.moveTo(i * 2.4 - 1, 1.4); g.lineTo(i * 2.4 + 1, -1.4); g.stroke() }
     })
-  } else blush(face === 'proud' || face === 'happy' || face === 'laugh' ? '#f4ae9a' : marks.has('rosy') ? '#f3b3a1' : '#f6c3b2', bw)
+  } else blush(face === 'proud' || face === 'happy' || face === 'laugh' ? '#f4ae9a' : marks.has('rosy') ? '#f3b3a1' : staff ? '#f4b6a6' : '#f6c3b2', bw)
   // ---- the marks under the features: freckles over the cheeks, the forehead's lines, the folds from the nose to the mouth, stubble
   if (marks.has('freckles')) for (const sd of [-1, 1]) at(sd * 27, -10.5, () => {
     g.fillStyle = '#c98a6a'
@@ -195,12 +201,12 @@ function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: 
         const W = almond ? rx * 1.22 : rx * 1.08
         wide = W
         // (the face's lid, its tilt (its inner end down when cross, its outer when sad), the iris's look, how open)
-        const lidAt = face === 'half' ? Math.max(look.lid, 0.5) : face === 'tired' ? Math.max(look.lid, 0.6) : face === 'focused' ? Math.max(look.lid, 0.3)
+        const lidAt = face === 'half' ? Math.max(look.lid, 0.5) : face === 'tired' ? Math.max(look.lid, 0.6) : face === 'focused' ? (staff ? restLid : Math.max(look.lid, 0.3))
           : face === 'mad' ? Math.max(look.lid, 0.32) : face === 'sad' ? Math.max(look.lid, 0.2) : face === 'shy' ? look.lid + 0.1
-          : face === 'panic' || face === 'surprised' ? 0 : look.lid
+          : face === 'panic' || face === 'surprised' ? 0 : restLid
         const open = face === 'panic' || face === 'surprised' ? 1.14 : 1
         const H = (almond ? ry * 0.9 : ry * 0.92) * open
-        const inner = face === 'mad' ? 0.14 : face === 'focused' ? 0.04 : 0, outer = face === 'sad' ? 0.5 : 0
+        const inner = face === 'mad' ? 0.14 : face === 'focused' && !staff ? 0.04 : 0, outer = face === 'sad' ? 0.5 : 0
         const lx = face === 'lookL' ? -0.5 : face === 'lookR' ? 0.5 : face === 'shy' ? -0.3 : 0, ly = face === 'shy' ? 0.45 : face === 'sad' ? 0.2 : 0
         const irisK = face === 'panic' || face === 'surprised' ? 0.55 : 1
         // (x's toward the outside of the face: `sd` across)
@@ -217,7 +223,7 @@ function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: 
         // (the white's top at its middle and corners, the lid's line from the inner corner over to the outer, down by `lidAt`)
         const topMid = almond ? -0.86 * H : -H, cornerIn = almond ? 0.04 * H : -0.2 * H, cornerOut = almond ? 0.08 * H : -0.2 * H
         const yIn = cornerIn + (lidAt + inner) * 0.9 * H, yOut = cornerOut + (lidAt + outer) * 0.9 * H, yMid = topMid + lidAt * 2.1 * H + (inner + outer) * 0.5 * H
-        const flat = face === 'focused' || face === 'mad'
+        const flat = (face === 'focused' && !staff) || face === 'mad'
         const lidPath = () => { g.moveTo(X(-W * 1.02), yIn); g.quadraticCurveTo(0, flat ? (yIn + yOut) / 2 - 0.05 * H : 2 * yMid - (yIn + yOut) / 2, X(W * 1.02), yOut) }
         if (shut) arcs(face === 'laugh' ? 3 : 2.6, W / (rx * 1.2))
         else if (face === 'blink') blinkLine(W / (rx * 1.1), kind === 'boss' ? 1.05 : 0.35)
@@ -280,6 +286,8 @@ function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: 
       // (a fright: rounder and a touch bigger, the dot as ever)
       else if (face === 'panic' || face === 'surprised') { bean(1.15, 1.0); dot(1.1) }
       // (at work, cross: the top of the bean cut flat by a lid, a little smaller)
+      // (item 1209: the staff at work their beans whole, a touch smaller, intent but not cross)
+      else if (face === 'focused' && staff) { bean(0.96, 0.96); dot(0.95) }
       else if (face === 'focused' || face === 'mad') {
         g.save(); g.beginPath(); g.rect(-2 * rx, -0.25 * ry, 4 * rx, 2 * ry); g.clip(); bean(0.95, 0.95); g.restore()
         stroke(1.8, () => { g.moveTo(-1.15 * rx, -0.25 * ry); g.lineTo(1.15 * rx, -0.25 * ry) })
@@ -303,7 +311,7 @@ function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: 
     // ---- the brows: their build, tilted and lifted by the mood (inner end down when focused or cross, up when worried)
     // (the inner end down when at work or cross, up and the whole brow sagging when sad, lifted high in a fright; a stern brow's inner end
     // down a little at rest too)
-    const tilt = (face === 'focused' || face === 'mad' || face === 'drink' ? 3.6 : face === 'sad' ? -4.2 : face === 'panic' ? -2.4 : face === 'tired' ? -3.2
+    const tilt = (face === 'focused' && staff ? 1.2 : face === 'focused' || face === 'mad' || face === 'drink' ? 3.6 : face === 'sad' ? -4.2 : face === 'panic' ? -2.4 : face === 'tired' ? -3.2
       : face === 'shy' ? -2.2 : 0) + (look.brow === 'stern' ? 2 : 0)
     const lift = face === 'panic' || face === 'surprised' ? 6 : face === 'happy' || face === 'proud' ? 2 : face === 'laugh' ? 3 : face === 'mad' ? -1.5 : face === 'sad' ? -1
       : face === 'tired' ? -2 : face === 'shy' ? 1 : 0
@@ -352,7 +360,8 @@ function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: 
         g.beginPath(); g.moveTo(-3.3 * m, 0.2); g.quadraticCurveTo(-1.2 * m, -1.3, 0, -0.5); g.quadraticCurveTo(1.2 * m, -1.3, 3.3 * m, 0.2)
         g.quadraticCurveTo(0, 2.8, -3.3 * m, 0.2); g.closePath(); g.fill()
         g.strokeStyle = '#7a2820'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(-3 * m, 0.3); g.quadraticCurveTo(0, 1, 3 * m, 0.3); g.stroke()
-      } else line(1.7, () => { g.moveTo(-3.4 * m, -0.2); g.quadraticCurveTo(0, 2, 3.4 * m, -0.2) })
+      } else if (staff) line(1.7, () => { g.moveTo(-3.5 * m, -0.7); g.quadraticCurveTo(0, 2.5, 3.5 * m, -0.7) })
+      else line(1.7, () => { g.moveTo(-3.4 * m, -0.2); g.quadraticCurveTo(0, 2, 3.4 * m, -0.2) })
     }
     if (face === 'idle' || face === 'blink' || face === 'half' || face === 'lookL' || face === 'lookR') rest()
     // (a word's open syllable: a D taller than the happy one, the tongue low in it)
@@ -382,7 +391,10 @@ function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: 
       const [w, h] = face === 'talk' ? [2.8 * m, 2.2] : [2.4, 3.2]
       g.beginPath(); g.ellipse(0, 0.8, w, h, 0, 0, Math.PI * 2)
       g.fillStyle = dark; g.fill()
-    } else if (face === 'focused') line(1.7, () => { g.moveTo(-3 * m, 0.4); g.lineTo(3 * m, 0.2) })
+    } else if (face === 'focused') line(1.7, () => {
+      // (item 1209: the staff's a small content smile at their work; the owner's still his straight line at his fire)
+      if (staff) { g.moveTo(-3 * m, -0.4); g.quadraticCurveTo(0, 2, 3 * m, -0.4) } else { g.moveTo(-3 * m, 0.4); g.lineTo(3 * m, 0.2) }
+    })
     else if (face === 'drink') { g.fillStyle = dark; g.beginPath(); g.ellipse(0, 0.4, 1.6, 1.4, 0, 0, Math.PI * 2); g.fill() }
     else if (face === 'mad') line(1.7, () => { g.moveTo(-3.6 * m, 1.4); g.quadraticCurveTo(0, -1.6, 3.6 * m, 1.4) })
     else if (face === 'sad') line(1.5, () => { g.moveTo(-3.2 * m, 1.2); g.quadraticCurveTo(0, -0.8, 3.2 * m, 1.2) })
