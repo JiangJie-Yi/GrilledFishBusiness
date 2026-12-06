@@ -212,6 +212,18 @@ const loadGroups = (): Record<string, Group> => {
       g['grp-doorcats'] = { ...g['grp-doorcats'], members: [...k.members, 'owncat'] }
     }
   }
+  // (item 1215, the owner's 「不疊再一起」 over the outing photo with notes peeking out round its frame: the corkboard's notes put up after a
+  // browser kept its group (item 1206: the cat, the lost-and-found, the motto, the omikuji, the wanted poster) into the board's group it kept;
+  // left out of it, they stayed where the board was made as it moved along the wall with the rest, four of them behind the photo. On every
+  // load, as the cat's above; an area or a group of the owner's holding one gives it up to the board)
+  {
+    const k = g['grp-corkboard']
+    const missing = k ? DEFAULT_GROUPS['grp-corkboard'].members.filter((m) => !k.members.includes(m)) : []
+    if (k && missing.length) {
+      for (const [n, x] of Object.entries(g)) if (n !== 'grp-corkboard' && x.members.some((m) => missing.includes(m))) g[n] = { ...x, members: x.members.filter((m) => !missing.includes(m)) }
+      g['grp-corkboard'] = { ...g['grp-corkboard'], members: [...k.members, ...missing] }
+    }
+  }
   // (groups a browser kept from before their default place was moved: moved on by as much, once (its key marks it done))
   for (const [key, id] of GENKAN_SHIFT) {
     try { if (localStorage.getItem(key)) continue } catch { continue }
@@ -525,6 +537,8 @@ const RELAIDS: [string, string[]][] = [
   ['jgs-edit-relaid-61', ['outingphoto']],
   // (item 1206: the cork board's notes re-laid over the board grown to 69 by 38, five more among them)
   ['jgs-edit-relaid-62', [...DEFAULT_GROUPS['grp-corkboard'].members]],
+  // (item 1215: the notes laid again with none over another: what was kept for each dropped once more (the board itself kept where it was)
+  ['jgs-edit-relaid-63', DEFAULT_GROUPS['grp-corkboard'].members.filter((m) => m !== 'sign-cork')],
 ]
 const relaidDue = RELAIDS.filter(([k]) => { try { return !localStorage.getItem(k) } catch { return false } })
 const relaid = !relaidDue.length

@@ -450,23 +450,25 @@ export const SIGNS_REACH = SIGNS_PIVOT.back + (Math.max(WALL_LEDGE.back1, ...SIG
 // among them: the stray cat sat on the doorstep (a regular, the guests say), lost and found, the boss's motto in the staff's hand, a guest's
 // fortune slip (大吉) pinned up for luck, and a joke: wanted, a taster (cats only); a few lying a little over their neighbours, as on any
 // board; the heading 留言板 now, the shop's notices on it too)
+// (item 1215, the owner's 「不疊再一起」: laid again with none over another, each clear of its neighbours by half a centimetre or more and of
+// the cork's edge, so the board's notes are each read whole)
 export const CORK_NOTES = [
-  { id: 'cork-thanks', label: '便利貼（黃）', dz: -0.115, dy: 0.045, rot: -0.05, pins: [[-0.039, 0.035, 0]], curl: true },
-  { id: 'cork-boss', label: '便利貼（粉紅）', dz: -0.125, dy: -0.07, rot: 0.05, pins: [[0.035, 0.031, 1]] },
-  { id: 'cork-fish', label: '烤魚的照片', dz: 0.03, dy: 0.04, rot: -0.035, pins: [[0, 0.05, 2]] },
-  { id: 'cork-toast', label: '合照（乾杯）', dz: -0.245, dy: 0.085, rot: -0.04, pins: [[0, 0.044, 3]] },
-  { id: 'cork-night', label: '店面夜景的照片', dz: 0.255, dy: 0.1, rot: 0.03, pins: [[-0.054, 0.04, 2], [0.054, 0.04, 0]] },
-  { id: 'cork-crayon', label: '小朋友的畫', dz: -0.25, dy: -0.098, rot: 0.03, pins: [[-0.055, 0.04, 1], [0.055, 0.04, 3]] },
-  { id: 'cork-english', label: '英文留言卡', dz: 0.085, dy: -0.06, rot: 0.03, pins: [[-0.047, 0.029, 1]], layer: 1 },
-  { id: 'cork-bday', label: '牛皮紙卡片', dz: -0.02, dy: -0.12, rot: -0.04, pins: [[0.038, 0.04, 0]] },
-  { id: 'cork-saba', label: '收銀小票', dz: 0.282, dy: -0.115, rot: 0.06, pins: [[-0.027, 0.036, 1]], layer: 1 },
-  { id: 'cork-stamps', label: '集點卡', dz: 0.11, dy: -0.135, rot: -0.03, pins: [[-0.043, 0.023, 2]] },
-  { id: 'cork-title', label: '留言板標題', dz: -0.03, dy: 0.143, rot: -0.015, pins: [] },
-  { id: 'cork-cat', label: '門口野貓的照片', dz: 0.13, dy: 0.045, rot: 0.04, pins: [[0, 0.046, 3]] },
-  { id: 'cork-lost', label: '失物招領', dz: 0.215, dy: -0.045, rot: -0.03, pins: [[-0.04, 0.03, 0], [0.04, 0.03, 2]] },
-  { id: 'cork-motto', label: '老闆語錄', dz: -0.245, dy: -0.008, rot: 0.025, pins: [[0, 0.028, 1]] },
-  { id: 'cork-omikuji', label: '大吉籤', dz: -0.045, dy: -0.03, rot: 0.07, pins: [[0, 0.048, 0]], layer: 1 },
-  { id: 'cork-wanted', label: '徵人啟事（限貓）', dz: 0.205, dy: -0.13, rot: 0.035, pins: [[0.038, 0.03, 3]], layer: 2 },
+  { id: 'cork-thanks', label: '便利貼（黃）', dz: -0.132, dy: 0.068, rot: -0.05, pins: [[-0.039, 0.035, 0]], curl: true },
+  { id: 'cork-boss', label: '便利貼（粉紅）', dz: -0.135, dy: -0.027, rot: 0.05, pins: [[0.035, 0.031, 1]] },
+  { id: 'cork-fish', label: '烤魚的照片', dz: 0.027, dy: 0.048, rot: -0.035, pins: [[0, 0.05, 2]] },
+  { id: 'cork-toast', label: '合照（乾杯）', dz: -0.258, dy: 0.116, rot: -0.04, pins: [[0, 0.044, 3]] },
+  { id: 'cork-night', label: '店面夜景的照片', dz: 0.262, dy: 0.119, rot: 0.03, pins: [[-0.054, 0.04, 2], [0.054, 0.04, 0]] },
+  { id: 'cork-crayon', label: '小朋友的畫', dz: -0.262, dy: -0.11, rot: 0.03, pins: [[-0.055, 0.04, 1], [0.055, 0.04, 3]] },
+  { id: 'cork-english', label: '英文留言卡', dz: -0.02, dy: -0.06, rot: 0.03, pins: [[-0.047, 0.029, 1]], layer: 1 },
+  { id: 'cork-bday', label: '牛皮紙卡片', dz: -0.13, dy: -0.125, rot: -0.04, pins: [[0.038, 0.04, 0]] },
+  { id: 'cork-saba', label: '收銀小票', dz: 0.27, dy: -0.115, rot: 0.06, pins: [[-0.027, 0.036, 1]], layer: 1 },
+  { id: 'cork-stamps', label: '集點卡', dz: -0.025, dy: -0.14, rot: -0.03, pins: [[-0.043, 0.023, 2]] },
+  { id: 'cork-title', label: '留言板標題', dz: -0.04, dy: 0.143, rot: -0.015, pins: [] },
+  { id: 'cork-cat', label: '門口野貓的照片', dz: 0.13, dy: 0.1, rot: 0.04, pins: [[0, 0.046, 3]] },
+  { id: 'cork-lost', label: '失物招領', dz: 0.13, dy: 0.003, rot: -0.03, pins: [[-0.04, 0.03, 0], [0.04, 0.03, 2]] },
+  { id: 'cork-motto', label: '老闆語錄', dz: -0.264, dy: 0.02, rot: 0.025, pins: [[0, 0.028, 1]] },
+  { id: 'cork-omikuji', label: '大吉籤', dz: -0.053, dy: 0.04, rot: 0.07, pins: [[0, 0.048, 0]], layer: 1 },
+  { id: 'cork-wanted', label: '徵人啟事（限貓）', dz: 0.255, dy: 0.015, rot: 0.035, pins: [[0.038, 0.03, 3]], layer: 2 },
 ] as { id: string; label: string; dz: number; dy: number; rot: number; pins: [number, number, number][]; curl?: boolean; layer?: number }[]
 const BRUSH = '"LXGW WenKai TC", "Noto Serif TC", serif'
 /** a little photograph's own frame and print, `draw` drawing what's in it into its print */
