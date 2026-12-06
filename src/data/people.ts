@@ -158,7 +158,8 @@ export const JP_ROMAJI: Record<string, string> = romaji(`
   智之Tomoyuki 亮Ryo 健二Kenji 翔太Shota 蓮Ren 大翔Hiroto 悠真Yuma 陽斗Haruto 湊Minato 颯太Sota 拓海Takumi 健Ken 翼Tsubasa
   陸Riku 樹Itsuki 悠斗Yuto 海斗Kaito 和子Kazuko 洋子Yoko 幸子Sachiko 節子Setsuko 久美子Kumiko 恵子Keiko 明美Akemi 順子Junko
   美代子Miyoko 良子Yoshiko 由美Yumi 直美Naomi 裕子Yuko 智子Tomoko 真由美Mayumi 香織Kaori 美穂Miho 恵Megumi 理恵Rie 亜希子Akiko
-  美咲Misaki さくらSakura 陽菜Hina 結衣Yui 葵Aoi 凛Rin 花Hana 芽衣Mei 彩Aya 莉子Riko 美月Mizuki 杏An`)
+  美咲Misaki さくらSakura 陽菜Hina 結衣Yui 葵Aoi 凛Rin 花Hana 芽衣Mei 彩Aya 莉子Riko 美月Mizuki 杏An
+  大野Ono 小島Kojima 誠一Seiichi 和彦Kazuhiko`)
 export const TW_ROMAN: Record<string, string> = romaji(`
   陳Chen 林Lin 黃Huang 張Chang 李Lee 王Wang 吳Wu 劉Liu 蔡Tsai 楊Yang 許Hsu 鄭Cheng 謝Hsieh 郭Kuo 洪Hung 曾Tseng 邱Chiu 廖Liao
   賴Lai 周Chou 徐Hsu 蘇Su 葉Yeh 莊Chuang 呂Lu 江Chiang 何Ho 蕭Hsiao 羅Lo 高Kao 潘Pan 簡Chien 朱Chu 鍾Chung 彭Peng 游Yu 詹Chan
@@ -182,3 +183,11 @@ export function personName(w: { zh: string; ja: string }, lang: 'zh' | 'ja' | 'e
   const g = given.map((c) => (TW_ROMAN[c] ?? c).toLowerCase()).join('-')
   return `${g ? g[0].toUpperCase() + g.slice(1) + ' ' : ''}${TW_ROMAN[sur] ?? sur}`
 }
+
+/** the shop's own second cook and server, there when none's been hired of them (shops/grill/roasting/kitchen's HOUSE_CHEF, app/Scene's
+ * HOUSE_SERVER), named as the hired are (item 1245, the owner's 「而且名字呢?」 over the cook upstairs, 二廚 alone): by id, their job and
+ * their names, of a surname and a given name none of the hired are drawn from (JP_SURNAMES, JP_GIVEN), so none of them shares one */
+export const HOUSE_STAFF: ReadonlyMap<string, { role: Role; zh: string; ja: string }> = new Map([
+  ['house-chef', { role: 'chef' as Role, zh: '大野 誠一', ja: '大野 誠一' }],
+  ['house-server', { role: 'server' as Role, zh: '小島 和彦', ja: '小島 和彦' }],
+])

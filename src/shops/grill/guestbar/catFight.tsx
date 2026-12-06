@@ -26,7 +26,7 @@ import { tick } from '@/scene/kit/speed'
 import { getClock } from '@/ui/kit/clockStore'
 import { CAT_FIGHT, nameOver } from '@/shops/grill/bar'
 import { growlSound, hissSound, screechSound, yowlSound } from '@/shops/grill/sounds/catSound'
-import { CATS_OUT, CAT_TIP_TITLE, CAT_URL, COAT_NAME, DASH, DASH_S, FADE_LEN, KEYS, SLOW, STRIDE, TROT, TROT_STRIDE, WALK, coatOn, gait, groundUnder,
+import { CATS_OUT, CAT_TIP_TITLE, CAT_URL, COAT_NAME, DASH, DASH_S, FADE_LEN, STRIDE, TROT, TROT_STRIDE, WALK, coatOn, easePose, gait, groundUnder,
   crouch, makeFigure, posed, stand, zero, type CatStone, type Figure, type Pose } from './strayCat'
 
 /** its pace stalking the other (the street's units a second), and how far a stalk's whole round of steps carries it */
@@ -101,10 +101,12 @@ export function box(p: Pose, t: number, i: number) {
 }
 /** stalking the other: the slow stiff-legged walk of one cat up to another, its head low and forward, its tail low and stiff, its fur half up */
 export function stalk(p: Pose, ph: number, t: number) {
-  gait(p, ph, false, t)
+  // (item 1240: its fur half up first, its steps worked out in its body's size; its round of steps the stalk's own, shorter: its paws down
+  // kept where they're put)
+  p.puff = 0.4
+  gait(p, ph, false, t, STALK_STRIDE)
   p.hx = 0.25
   p.t1x = 0.15; p.t2x = 0.05; p.t3x = 0.3
-  p.puff = 0.4
 }
 /** waiting for the other at its place: low (its legs bent under it: crouch) and still, its head on the other, its tail low, its tip
  * twitching */
@@ -423,6 +425,8 @@ export const CatFight = memo(function CatFight({ street, ground, stone }: { stre
       while (look > Math.PI) look -= 2 * Math.PI
       while (look < -Math.PI) look += 2 * Math.PI
       look = Math.max(-1.0, Math.min(1.0, look))
+      // (its fur settling as it goes: before its steps are worked out (item 1240: in its body's size, gait))
+      if (c.doing === 'flee' || c.doing === 'leave' || (c.doing === 'chase' && c.t >= CHASE_AFTER)) p.puff = Math.max(0, 0.8 - c.t / 4)
       if (c.doing === 'walk' || c.doing === 'chase' && c.t >= CHASE_AFTER) gait(p, c.ph, c.doing === 'chase', c.t)
       else if (c.doing === 'stalk') stalk(p, c.ph, c.t)
       else if (c.doing === 'wait') stand(p, 0, c.t)
@@ -440,13 +444,11 @@ export const CatFight = memo(function CatFight({ street, ground, stone }: { stre
         crouch(p)
       } else if (c.doing === 'glare' || c.doing === 'chase') { threat(p, 0, c.t); p.hx = 0.05; p.puff = 0.6 + 0.4 * Math.max(0, 1 - c.t / 3) }
       else gait(p, c.ph, c.doing === 'flee' || f.broken, c.t)
-      // (its fur settling as it goes)
-      if (c.doing === 'flee' || c.doing === 'leave' || (c.doing === 'chase' && c.t >= CHASE_AFTER)) p.puff = Math.max(0, 0.8 - c.t / 4)
       const cur = c.pose
       // (the slow ones quicker in the fight, and as it bolts: down off its hind legs at once as it turns to run, not swinging its rump round
       // low over the curb, still reared up)
       const slow = c.doing === 'fight' ? 9 : c.doing === 'flee' && c.t < 0.6 ? 16 : 5
-      for (const k of KEYS) cur[k] += (p[k] - cur[k]) * (1 - Math.exp(-dt * (SLOW.has(k) ? slow : 14)))
+      easePose(cur, p, dt, slow)
       // (its lowest paw on the ground, whatever it's doing: posed)
       posed(c.fig, cur)
     }

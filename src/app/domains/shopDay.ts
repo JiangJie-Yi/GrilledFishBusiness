@@ -16,7 +16,7 @@ import { tl, type Lang } from '@/data/i18n'
 import { DISHES } from '@/data/menu'
 import { commuteOf, lineOf, talkersOf, delayOf } from '@/game/staff/commute'
 import { crewWord } from '@/game/world/speechPace'
-import { personName } from '@/data/people'
+import { HOUSE_STAFF, personName } from '@/data/people'
 import { rentDue } from '@/game/money/costs'
 import { flowOf } from '@/game/guests/reputation'
 import { goalStreak, goalBonus, dayGoal } from '@/game/money/dayGoal'
@@ -103,7 +103,7 @@ export function useShopDay(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
   const commuters = () => {
     const d = DISHES[active].id
     const crew = staffOf(d).filter((w) => commuteOf(w.role, w.id) === 'home')
-    return staffOf(d, 'server').length ? crew : [...crew, { id: 'house-server', zh: '', ja: '', role: 'server' as Role }]
+    return staffOf(d, 'server').length ? crew : [...crew, { id: 'house-server', zh: '', ja: '', role: 'server' as Role, ...HOUSE_STAFF.get('house-server') }]
   }
   /** a word from one of the staff (or the owner): over their head, and in the log with their name */
   const sayStaff = useRef<(id: string, pool: Record<Lang, readonly string[]>, day: number, k?: number) => void>(() => {})
@@ -111,7 +111,8 @@ export function useShopDay(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
   sayStaff.current = (id, pool, day, k = 0) => {
     const text = lineOf(pool[lang], k, day)
     STAFF_TALK.push(crewWord(++chatId.current, id, text, 4800))
-    const w = id === 'owner' ? null : staffOf(DISHES[active].id).find((x) => x.id === id)
+    // (item 1245: the shop's own second cook and server by their names too)
+    const w = id === 'owner' ? null : staffOf(DISHES[active].id).find((x) => x.id === id) ?? HOUSE_STAFF.get(id)
     const name = w ? personName(w, lang) : ''
     talk(id === 'owner' ? 'owner' : 'staff', name ? `${name}${lang === 'ja' ? '「' : lang === 'en' ? ': ' : '：'}${text}${lang === 'ja' ? '」' : ''}` : text)
   }

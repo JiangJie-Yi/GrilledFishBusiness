@@ -8,7 +8,7 @@ import { getClock, setClock } from '@/ui/kit/clockStore'
 import { CAPITAL } from '@/game/money/economy'
 import { nameIn, tl, type Lang } from '@/data/i18n'
 import { CANDIDATES } from '@/game/staff/hiring'
-import { personName } from '@/data/people'
+import { HOUSE_STAFF, personName } from '@/data/people'
 import { traysAt } from '@/game/service/tableware'
 import { SERVICE, KAKUBAT, LATE_GRIPE, TILL_CASH } from '@/shops/grill/bar'
 import type { Role } from '@/data/staff'
@@ -83,11 +83,13 @@ export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
     const boss = owner && owner !== '老闆' ? `${bossRole} ${owner}` : bossRole
     SPEAKERS.set('owner', boss)
     for (const w of all) SPEAKERS.set(w.id, tag(w.role, personName(w, lang)))
-    SPEAKERS.set('house-server', tag('server', ''))
+    // (the shop's own second cook and server, there when none's hired of them, by their names as well (item 1245: the cook upstairs was 二廚
+    // alone, his words over his head and in the log with no name))
+    for (const [id, w] of HOUSE_STAFF) SPEAKERS.set(id, tag(w.role, personName(w, lang)))
     // (and each one's job, for who says what (crewTalk, item 372))
     CREW_ROLES.clear()
     for (const w of all) CREW_ROLES.set(w.id, w.role)
-    CREW_ROLES.set('house-server', 'server')
+    for (const [id, w] of HOUSE_STAFF) CREW_ROLES.set(id, w.role)
     const cashier = crew.find((w) => w.role === 'cashier')
     SPEAKERS.set('role:cashier', cashier ? tag('cashier', personName(cashier, lang)) : boss)
     // (and each one's way of speaking, by their years and what they're like (item 1099), the till's whoever's at it: today's shift first, so

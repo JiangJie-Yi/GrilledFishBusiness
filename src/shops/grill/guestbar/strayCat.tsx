@@ -80,46 +80,124 @@ const LOWS: [BoneName, number[]][] = [['Body', [-0.75, -0.5, -0.25, 0.25, 0.5]],
  * its head's pitch (+ down) and turn (+ to its left), its tail's three (pitch + up, turn), its legs' upper and lower (+ back), (item 1222) its
  * hind legs' hocks (+ back: its metatarsus from its hock down to its paw); (item 1208) its fur on end (0..1: its body and its tail puffed up,
  * squaring up to another); (item 1222) its neck stretched down (+: its neck's own pitch, its head turned back up as much, so its face is
- * where `hx` says: its mouth down at what's on the ground; its model's neck is short, its head turned about the top of it) */
+ * where `hx` says: its mouth down at what's on the ground; its model's neck is short, its head turned about the top of it); (item 1240) its
+ * paws' own turn as it steps, on top of being laid flat (+: a forepaw curled back, a hind paw's toes hanging down), and how far its legs keep
+ * to its round of steps (`gk`, 0..1: walking 1, else 0; eased, so its legs come onto their steps from whatever they were doing) */
 export type Pose = { lift: number; bx: number; bz: number; hx: number; hy: number; t1x: number; t1y: number; t2x: number; t2y: number; t3x: number; t3y: number
-  fl1: number; fl2: number; fr1: number; fr2: number; bl1: number; bl2: number; br1: number; br2: number; bl3: number; br3: number; puff: number; nx: number }
+  fl1: number; fl2: number; fr1: number; fr2: number; bl1: number; bl2: number; br1: number; br2: number; bl3: number; br3: number; puff: number; nx: number
+  fl3: number; fr3: number; bl4: number; br4: number; gk: number }
 export const KEYS = ['lift', 'bx', 'bz', 'hx', 'hy', 't1x', 't1y', 't2x', 't2y', 't3x', 't3y', 'fl1', 'fl2', 'fr1', 'fr2', 'bl1', 'bl2', 'br1', 'br2', 'bl3', 'br3',
-  'puff', 'nx'] as const
+  'puff', 'nx', 'fl3', 'fr3', 'bl4', 'br4', 'gk'] as const
 /** the slow ones (sitting down and getting up: its hips, its body, its hind legs folding, its tail laid round): how fast each eases (/s) */
-export const SLOW = new Set<keyof Pose>(['lift', 'bx', 'bl1', 'bl2', 'br1', 'br2', 'bl3', 'br3', 't1y', 't2y', 't3y', 'puff'])
+export const SLOW = new Set<keyof Pose>(['lift', 'bx', 'bl1', 'bl2', 'br1', 'br2', 'bl3', 'br3', 't1y', 't2y', 't3y', 'puff', 'gk'])
+/** (item 1240) its legs' parts and its paws: walking, held to their round of steps (easePose) */
+const LEG_KEYS = new Set<keyof Pose>(['fl1', 'fl2', 'fr1', 'fr2', 'bl1', 'bl2', 'br1', 'br2', 'bl3', 'br3', 'fl3', 'fr3', 'bl4', 'br4'])
 export const zero = (): Pose => ({ lift: 0, bx: 0, bz: 0, hx: 0, hy: 0, t1x: 0, t1y: 0, t2x: 0, t2y: 0, t3x: 0, t3y: 0, fl1: 0, fl2: 0, fr1: 0, fr2: 0, bl1: 0, bl2: 0,
-  br1: 0, br2: 0, bl3: 0, br3: 0, puff: 0, nx: 0 })
+  br1: 0, br2: 0, bl3: 0, br3: 0, puff: 0, nx: 0, fl3: 0, fr3: 0, bl4: 0, br4: 0, gk: 0 })
+/** (item 1240) how fast its legs keep to their round of steps once it's under way (/s): near at once (eased as the slow ones are, at 5, its
+ * hind legs trailed a third of a round behind and swung less than half as far, its paws sliding along the ground, 150 mm a step; at 60, a
+ * frame behind, trotting, each paw skidded 10 mm as it was put down; at 120, under 6) */
+const STEP_RATE = 120
+/** its pose eased toward what it's doing (/s: the slow ones at `slow`, the rest at 14); (item 1240) walking, its legs held to their steps
+ * (as fast as STEP_RATE, as far as `gk` says: the one it's doing and the one it's come to) */
+export function easePose(cur: Pose, p: Pose, dt: number, slow = 5) {
+  const hold = p.gk * cur.gk
+  for (const k of KEYS) {
+    const base = SLOW.has(k) ? slow : 14
+    cur[k] += (p[k] - cur[k]) * (1 - Math.exp(-dt * (LEG_KEYS.has(k) ? base + (STEP_RATE - base) * hold : base)))
+  }
+}
 /** (item 1208) how much bigger its fur on end makes its body (all of it), and how much thicker its tail (a bottle-brush: no longer) */
 const PUFF_BODY = 0.1, PUFF_TAIL = 0.8
 
-/** a leg's upper turn through a round of steps (q 0..1 its own part of the round): planted from forward (-A) back (+A), then swung forward */
-function legSwing(q: number, stance: number, A: number) {
-  if (q < stance) return -A + (2 * A * q) / stance
-  const u = (q - stance) / (1 - stance)
-  return A - 2 * A * (0.5 - 0.5 * Math.cos(Math.PI * u))
+/** (item 1240) its legs as its model has them, in its body's frame (y up, z ahead; the model's units; its legs turn about their side-to-side
+ * alone, so these two are all of it; both sides alike): its hip, its thigh's, shin's and foot's (hock to paw) lengths and their rest turns
+ * (radians from straight down, + ahead), its hind paw's base's height at rest; its shoulder, its upper and lower foreleg's lengths and rest
+ * turns, its wrist's height at rest; its body's pivot. Its model's as it's loaded (shapeOf: measureLegs); till then, the model's of 12-06 */
+const LEG = { hy: 0.2167, hz: -0.1362, ha: 0.0512, hb: 0.1093, hc: 0.0517, hra: 0.3718, hrb: -0.5464, hrc: -0.0697, hpy: 0.024,
+  fy: 0.2142, fz: 0.1557, fa: 0.0635, fb: 0.107, fra: -0.4101, frb: -0.0037, fpy: 0.049, by: 0.2167, bz: -0.1362 }
+function measureLegs(rest: Record<BoneName, THREE.Vector3>) {
+  const len = (a: BoneName, b: BoneName) => Math.hypot(rest[b].y - rest[a].y, rest[b].z - rest[a].z)
+  const turn = (a: BoneName, b: BoneName) => Math.atan2(rest[b].z - rest[a].z, rest[a].y - rest[b].y)
+  Object.assign(LEG, { hy: rest.BL1.y, hz: rest.BL1.z, ha: len('BL1', 'BL2'), hb: len('BL2', 'BL3'), hc: len('BL3', 'BL4'), hra: turn('BL1', 'BL2'),
+    hrb: turn('BL2', 'BL3'), hrc: turn('BL3', 'BL4'), hpy: rest.BL4.y, fy: rest.FL1.y, fz: rest.FL1.z, fa: len('FL1', 'FL2'), fb: len('FL2', 'FL3'),
+    fra: turn('FL1', 'FL2'), frb: turn('FL2', 'FL3'), fpy: rest.FL3.y, by: rest.Body.y, bz: rest.Body.z })
 }
-/** its lower part's bend: a little while planted, lifted through the swing */
-function legLift(q: number, stance: number, B: number) {
-  if (q < stance) return 0.08
-  return 0.08 + B * Math.sin((Math.PI * (q - stance)) / (1 - stance))
+/** (item 1240, the owner's 「野貓移動時，後腿感覺怪怪」) a round of steps, walking and trotting: how long each paw's down (of its round); how far
+ * its legs are bent under it (it's that much lower, the model's units: its hind legs never straight as they reach back) and its body's
+ * pitch (+ its front down: its forelegs, near straight at rest, bent a little more to reach fore and aft); how high a paw's lifted; its foot's lean (hock to paw, + ahead) as it's put down
+ * and as it leaves the ground (its heel up behind it); how far its hind paws' toes hang and its forepaws curl back as they're carried
+ * forward (radians); each paw's round's start (FL, FR, BL, BR): a cat's walk (left hind, left fore, right hind, right fore, a quarter of a
+ * round apart: it had its right fore after its left hind), a trot's diagonal pairs together. Worked out (its knees 111-135° down and
+ * 76-101° lifted walking, as a cat's are, its legs never straight; its paws down never sliding: tests/e2e/_catlab.html) */
+const STEP = {
+  walk: { st: 0.6, low: 0.005, bx: 0.04, lift: 0.03, on: 0.1, off: -0.45, droop: 0.35, curl: 0.9, o: [0.75, 0.25, 0, 0.5] },
+  trot: { st: 0.45, low: 0.01, bx: 0.06, lift: 0.04, on: 0.1, off: -0.5, droop: 0.45, curl: 1.2, o: [0.5, 0, 0, 0.5] },
+} as const
+/** (item 1240) where a hind paw's base (a forepaw's wrist) is halfway through its time down: how far behind its hip (its shoulder) */
+const HIND_MID = -0.02, FORE_MID = -0.005
+/** (item 1240) a two-part leg reaching from its root (ry, rz) to (ty, tz), its parts `a` and `b` long, its joint ahead of the line between
+ * (`bend` 1: a knee) or behind it (-1: an elbow), never quite straight nor folded flat: its parts' turns (radians from straight down, +
+ * ahead), the upper and the lower, left in REACH */
+const REACH = [0, 0]
+function reach(ry: number, rz: number, ty: number, tz: number, a: number, b: number, bend: 1 | -1) {
+  let dy = ty - ry, dz = tz - rz
+  const d0 = Math.max(1e-6, Math.hypot(dy, dz)), d = Math.min((a + b) * 0.995, Math.max(Math.abs(a - b) * 1.05, d0))
+  dy *= d / d0; dz *= d / d0
+  const up = Math.atan2(dz, -dy) + bend * Math.acos(Math.min(1, Math.max(-1, (a * a + d * d - b * b) / (2 * a * d))))
+  REACH[0] = up
+  REACH[1] = Math.atan2(dz - a * Math.sin(up), -(dy + a * Math.cos(up)))
 }
-/** walking (a cat's walk: hind, fore, hind, fore down one side then the other) or trotting off (a trot: the diagonal pairs together): its legs
- * through the round of steps, its body's bob and roll, its head level, its tail up (walking: hooked at its tip) and swaying */
-export function gait(p: Pose, ph: number, trot: boolean, t: number) {
-  const st = trot ? 0.45 : 0.6
-  const Af = trot ? 0.55 : 0.38, Ab = trot ? 0.6 : 0.42, Bf = trot ? 1.0 : 0.8, Bb = trot ? 0.9 : 0.7
-  const o = trot ? [0.5, 0, 0, 0.5] : [0.25, 0.75, 0, 0.5]   // (FL, FR, BL, BR)
-  p.fl1 = legSwing((ph + o[0]) % 1, st, Af); p.fl2 = legLift((ph + o[0]) % 1, st, Bf)
-  p.fr1 = legSwing((ph + o[1]) % 1, st, Af); p.fr2 = legLift((ph + o[1]) % 1, st, Bf)
-  p.bl1 = legSwing((ph + o[2]) % 1, st, Ab); p.bl2 = legLift((ph + o[2]) % 1, st, Bb)
-  p.br1 = legSwing((ph + o[3]) % 1, st, Ab); p.br2 = legLift((ph + o[3]) % 1, st, Bb)
-  // (item 1222: its hind feet folded forward at its hocks as much as its shins are bent back as each leg's lifted: carried forward under it,
-  // not kicked up behind)
-  p.bl3 = -(p.bl2 - 0.08); p.br3 = -(p.br2 - 0.08)
-  p.lift = 0.003 * Math.cos(4 * Math.PI * ph) - (trot ? 0.01 : 0)
-  p.bx = trot ? 0.04 : 0
+/** walking (a cat's walk) or trotting off (a trot): (item 1240) each paw where it's to be through its round of steps (down, it stays where it
+ * was put as its body goes on over it, a round carrying it `stride` (the world's: STRIDE walking, TROT_STRIDE trotting); lifted, carried
+ * forward low, a hind paw's heel up and its toes hanging, a forepaw curled back), its legs' turns found to put it there (reach); its body's
+ * roll, its head level, its tail up (walking: hooked at its tip) and swaying. Its fur on end (`puff`) set before, if it's to be */
+export function gait(p: Pose, ph: number, trot: boolean, t: number, stride = trot ? TROT_STRIDE : STRIDE) {
+  const g = trot ? STEP.trot : STEP.walk
+  // (how far a paw down goes back under it, the model's units, in its body's own size (its fur on end, set before: its legs a size up with
+  // its body); a little bob, two to a round)
+  const E = (g.st * stride) / CAT_SCALE / (1 + PUFF_BODY * p.puff), bob = 0.0015 * Math.cos(4 * Math.PI * ph)
+  // (its shoulders where its body's pitch takes them, about its body's pivot)
+  const c = Math.cos(g.bx), s = Math.sin(g.bx), sy = LEG.fy - LEG.by, sz = LEG.fz - LEG.bz
+  const fy = LEG.by + sy * c - sz * s, fz = LEG.bz + sy * s + sz * c
+  for (let k = 0; k < 4; k++) {
+    const q = (ph + g.o[k]) % 1, hind = k >= 2
+    const mid = hind ? LEG.hz + HIND_MID : fz + FORE_MID
+    let y = (hind ? LEG.hpy : LEG.fpy) + g.low + bob, z: number, lean: number, hang = 0
+    if (q < g.st) {
+      const u = q / g.st
+      z = mid + E * (0.5 - u)
+      lean = g.on + (g.off - g.on) * u * u
+    } else {
+      // (carried forward, its way's middle the quickest; off the ground and onto it going back under it as fast as it went down (as still as
+      // the ground: not slid at either end, its legs' easing smoothing a stop into a skid))
+      const u = (q - g.st) / (1 - g.st), w = Math.min(1, u / 0.85), m = (-E * (1 - g.st)) / g.st
+      z = mid - E / 2 + E * u * u * (3 - 2 * u) + m * u * (2 * u - 1) * (u - 1)
+      y += g.lift * Math.sin(Math.PI * Math.pow(u, 0.8))
+      lean = g.off + (g.on - g.off) * w * w * (3 - 2 * w)
+      // (curled or hung once it's off the ground: at once, its toes dipped and scraped back along it)
+      hang = Math.sin(Math.PI * Math.min(1, Math.max(0, (u - 0.1) / 0.6)))
+    }
+    if (hind) {
+      // (its hock up from its paw by its foot's lean; its thigh and shin to it, its knee forward)
+      reach(LEG.hy, LEG.hz, y + LEG.hc * Math.cos(lean), z - LEG.hc * Math.sin(lean), LEG.ha, LEG.hb, 1)
+      const a = REACH[0], b = REACH[1]
+      const t1 = LEG.hra - g.bx - a, t2 = LEG.hrb - LEG.hra - (b - a), t3 = LEG.hrc - LEG.hrb - (lean - b)
+      if (k === 2) { p.bl1 = t1; p.bl2 = t2; p.bl3 = t3; p.bl4 = g.droop * hang } else { p.br1 = t1; p.br2 = t2; p.br3 = t3; p.br4 = g.droop * hang }
+    } else {
+      // (its elbow back)
+      reach(fy, fz, y, z, LEG.fa, LEG.fb, -1)
+      const a = REACH[0], b = REACH[1]
+      const t1 = LEG.fra - g.bx - a, t2 = LEG.frb - LEG.fra - (b - a)
+      if (k === 0) { p.fl1 = t1; p.fl2 = t2; p.fl3 = g.curl * hang } else { p.fr1 = t1; p.fr2 = t2; p.fr3 = g.curl * hang }
+    }
+  }
+  p.gk = 1
+  p.lift = 0
+  p.bx = g.bx
   p.bz = 0.03 * Math.sin(2 * Math.PI * ph)
-  p.hx = (trot ? 0.06 : -0.05) + 0.02 * Math.sin(4 * Math.PI * ph + 1)
+  // (its head as level as it was: its body's pitch taken off it)
+  p.hx = (trot ? 0.04 : -0.09) + 0.02 * Math.sin(4 * Math.PI * ph + 1)
   p.hy = 0
   p.t1x = trot ? 0.3 : 0.95; p.t2x = trot ? 0 : -0.2; p.t3x = trot ? 0.1 : -0.5
   p.t1y = 0.12 * Math.sin(2 * Math.PI * ph); p.t2y = 0.18 * Math.sin(2 * Math.PI * ph - 0.6); p.t3y = 0.25 * Math.sin(2 * Math.PI * ph - 1.2) + 0.05 * Math.sin(t * 3)
@@ -279,6 +357,7 @@ function shapeOf(src: THREE.Group): Shape {
   body.dispose()
   const rest = {} as Record<BoneName, THREE.Vector3>
   for (const b of BONES) rest[b] = at(`Pivot${b}`)
+  measureLegs(rest)
   const pos = g.getAttribute('position'), si = g.getAttribute('skinIndex'), sw = g.getAttribute('skinWeight')
   const soles: Shape['soles'] = []
   const weightOf = (i: number, bi: number) => { let w = 0; for (let k = 0; k < 4; k++) if (si.getComponent(i, k) === bi) w += sw.getComponent(i, k); return w }
@@ -425,6 +504,9 @@ export function posed(fig: Figure, cur: Pose) {
   const pt = 1 + PUFF_TAIL * cur.puff
   B.Tail1.scale.set(pt, pt, 1)
   B.Body.rotation.set(cur.bx, 0, cur.bz)
+  // (item 1240: walking, its roll about the ground under it, not its hips: its body moved across as far as the roll takes its paws the other
+  // way (its legs swing fore and aft only: its paws down slid across 8 mm a step as it swayed))
+  B.Body.position.x = fig.rest.Body.x - cur.gk * B.Body.position.y * Math.sin(cur.bz)
   B.Neck.rotation.set(cur.hx * NECK_SHARE + cur.nx, cur.hy * NECK_SHARE, 0)
   B.Head.rotation.set(cur.hx * (1 - NECK_SHARE) - cur.nx, cur.hy * (1 - NECK_SHARE), 0)
   B.Tail1.rotation.set(cur.t1x + TAIL_LIFT, cur.t1y, 0)
@@ -435,10 +517,12 @@ export function posed(fig: Figure, cur: Pose) {
   B.FR1.rotation.x = cur.fr1; B.FR2.rotation.x = cur.fr2
   B.BL1.rotation.x = cur.bl1; B.BL2.rotation.x = cur.bl2; B.BL3.rotation.x = cur.bl3
   B.BR1.rotation.x = cur.br1; B.BR2.rotation.x = cur.br2; B.BR3.rotation.x = cur.br3
-  B.FL3.rotation.x = flat(-(cur.bx + cur.fl1 + cur.fl2) + PAW_CURL * Math.max(0, cur.fl2 - 0.08))
-  B.FR3.rotation.x = flat(-(cur.bx + cur.fr1 + cur.fr2) + PAW_CURL * Math.max(0, cur.fr2 - 0.08))
-  B.BL4.rotation.x = flat(-(cur.bx + cur.bl1 + cur.bl2 + cur.bl3), FOOT_FLAT)
-  B.BR4.rotation.x = flat(-(cur.bx + cur.br1 + cur.br2 + cur.br3), FOOT_FLAT)
+  // (item 1240: walking, a forepaw's curl its round of steps' own (fl3), not its elbow's bend's; each paw's own turn on top of its lying flat)
+  const curl = PAW_CURL * (1 - cur.gk)
+  B.FL3.rotation.x = flat(-(cur.bx + cur.fl1 + cur.fl2) + curl * Math.max(0, cur.fl2 - 0.08)) + cur.fl3
+  B.FR3.rotation.x = flat(-(cur.bx + cur.fr1 + cur.fr2) + curl * Math.max(0, cur.fr2 - 0.08)) + cur.fr3
+  B.BL4.rotation.x = flat(-(cur.bx + cur.bl1 + cur.bl2 + cur.bl3), FOOT_FLAT) + cur.bl4
+  B.BR4.rotation.x = flat(-(cur.bx + cur.br1 + cur.br2 + cur.br3), FOOT_FLAT) + cur.br4
   let low = Infinity
   for (const b of BONES) B[b].updateMatrix()
   for (const s of fig.soles) {
@@ -744,7 +828,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone }: { stre
     else if (r.stop?.kind === 'sit') sit(p, 0.25 * Math.sin(r.t * 0.5), r.t)
     else stand(p, lookYaw(null), r.t)
     const cur = pose.current
-    for (const k of KEYS) cur[k] += (p[k] - cur[k]) * (1 - Math.exp(-dt * (SLOW.has(k) ? 5 : 14)))
+    easePose(cur, p, dt)
     posed(fig, cur)
     const B = fig.bones
     // (item 1204: the top of its head and of its back, the world's, for his hand stroking it (staff/Boss): its crown as it moves its head over

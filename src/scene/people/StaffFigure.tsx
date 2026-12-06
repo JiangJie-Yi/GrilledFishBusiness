@@ -23,6 +23,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { FigureHit } from './FigureHit'
 import { FAN_FLICK, FAN_TILT, UCHIWA_URL, fanStroke, uchiwaInHand } from './uchiwa'
 import { tick } from '@/scene/kit/speed'
+import type { DormDoing } from '@/game/staff/dormTv'
 
 /*
  * The staff, made as the boss is (blender/boss.py with CREW=<variant>): an Overcooked cook's big round head on a short plump body rounding
@@ -552,7 +553,19 @@ function talkOf(id: string) {
   for (let i = 0; i < STAFF_TALK.length; i++) if (STAFF_TALK[i].id === id) return STAFF_TALK[i]
   return undefined
 }
-function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, face: faceAsked, playing = false, offDuty = false, tray = false, asleep = false }: { id: string; role: Role; look: StaffLook; moving?: boolean
+/** (item 1245) the hint over one of the shop's own off duty (not of the hired: nothing for a click to open), by what they're doing up there
+ * (DormRoom's residents), [zh, ja, en]; 'off' anywhere else */
+const OFF_HINT: Record<DormDoing | 'off', readonly [string, string, string]> = {
+  watch: ['下班了・在看電視', '退勤後・テレビを見ている', 'Off duty · Watching TV'],
+  handheld: ['下班了・在打電動', '退勤後・ゲームをしている', 'Off duty · Playing a game'],
+  table: ['下班了・在喝茶', '退勤後・お茶を飲んでいる', 'Off duty · Having tea'],
+  up: ['下班了・上樓休息', '退勤後・二階で休む', 'Off duty · Going up to rest'],
+  down: ['下樓準備上班', '出勤の支度', 'Going down to work'],
+  bed: ['下班了・準備睡覺', '退勤後・もう寝る', 'Off duty · Off to bed'],
+  woke: ['剛起床', '起きたところ', 'Just up'],
+  off: ['下班了', '退勤後', 'Off duty'],
+}
+function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, face: faceAsked, playing = false, offDuty = false, tray = false, asleep = false, upstairs = null }: { id: string; role: Role; look: StaffLook; moving?: boolean
   /** a face to make, whatever they're doing (the character viewer's buttons) */
   face?: CrewFace
   /** sat (the cashier on the till's chair): leaning in a little, the hands up on the counter in front, now and then tapping at the keys;
@@ -568,7 +581,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   tray?: boolean
   /** (item 1043, the owner's 「睡覺時不該這樣顯示」 over one asleep in the dorm named 「下班了・點一下：慰勞或陪伴」) asleep (DormRoom, under their
    * quilt): named asleep as the pointer's over them, nothing to be done with them (a click opens no popover: they're not woken for it) */
-  asleep?: boolean }) {
+  asleep?: boolean
+  /** (item 1245) what they're doing upstairs (DormRoom), said by the hint over one of the shop's own */
+  upstairs?: DormDoing | null }) {
   const own = featuresOf(id, who)
   /** (a server's, or one carrying for the floor) the round tray before them */
   const trays = role === 'server' || tray
@@ -643,11 +658,13 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (item 1164: one not of the hired (the shop's own second cook upstairs when nobody lives in, its own server when none's hired): nothing
     // for a click to open (App's popover is the hired's), so nothing promised; off, said so)
     const hired = CREW_BONDS.has(id)
-    if (off && !hired) return l.startsWith('ja') ? '退勤後' : l.startsWith('en') ? 'Off duty' : '下班了'
+    // (item 1245, the owner's 「這樣顯示很怪」 over the second cook upstairs, 二廚／下班了: what they're doing said, the television, their game,
+    // their tea, on the stair)
+    if (off && !hired) { const w = OFF_HINT[upstairs ?? 'off']; return l.startsWith('ja') ? w[1] : l.startsWith('en') ? w[2] : w[0] }
     if (!hired) return ''
     if (off) return l.startsWith('ja') ? '退勤後・クリック：ねぎらう・付き合う' : l.startsWith('en') ? 'Off duty · Click: thank them or keep them company' : '下班了・點一下：慰勞或陪伴'
     return l.startsWith('ja') ? 'クリック：褒める・急かす' : l.startsWith('en') ? 'Click: praise or hurry them' : '點一下：稱讚或催促'
-  }, [id, offDuty, asleep])
+  }, [id, offDuty, asleep, upstairs])
   // (their face (setExpression): what they're doing says it; a squash and stretch as it changes, or as they start to say something)
   const faceWas = useRef<{ face: CrewFace; at: number; said: number; saidAt: number; carry: boolean; wipe: boolean }>({ face: 'idle', at: -1e9, said: 0, saidAt: -1e9, carry: false, wipe: false })
   // (a cook fans the fire only now and then: a spell of it, the fan in hand, then put down; each to their own times. Kept by the frame,

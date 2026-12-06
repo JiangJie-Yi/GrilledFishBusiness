@@ -7,7 +7,7 @@ import type { Look, Role } from '@/data/staff'
 import { commuteOf } from '@/game/staff/commute'
 import { CLIMB_S, downBeat, downLength, dormDoing, upBeat, upstairs } from '@/game/staff/dormLife'
 import { bedFit } from '@/game/staff/nightTogether'
-import { TV_FREE, nextChannel, pastimeOf, tvNow, tvSwitched, upstairsDoing, type TvHold } from '@/game/staff/dormTv'
+import { TV_FREE, nextChannel, pastimeOf, tvNow, tvSwitched, upstairsDoing, type DormDoing, type TvHold } from '@/game/staff/dormTv'
 import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
 import { COMPANION, SHOP, PREP_CREW } from '@/game/world/shopState'
 import { toDorm } from '@/scene/props/floors'
@@ -326,10 +326,14 @@ const SKY_GLOW: Record<string, number> = { dawn: 1, day: 0.6, dusk: 1, night: 1.
 const TV_GLOW = new THREE.Color(), TV_WHITE = new THREE.Color('#ffffff')
 if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __dormSeen: DORM_SEEN })
 
-/** a resident's pose as drawn: walking, sat, lying asleep, at their handheld game, laughing at the television */
-type Pose = { moving: boolean; seated: boolean; asleep: boolean; playing: boolean; laugh: boolean }
-const POSE_REST: Pose = { moving: false, seated: false, asleep: false, playing: false, laugh: false }
+/** a resident's pose as drawn: walking, sat, lying asleep, at their handheld game, laughing at the television; and what they're doing, for
+ * the hint over them (item 1245) */
+type Pose = { moving: boolean; seated: boolean; asleep: boolean; playing: boolean; laugh: boolean; doing: DormDoing | null }
+const POSE_REST: Pose = { moving: false, seated: false, asleep: false, playing: false, laugh: false, doing: null }
 const samePose = (a: Pose, b: Pose) => a.moving === b.moving && a.seated === b.seated && a.asleep === b.asleep && a.playing === b.playing && a.laugh === b.laugh
+  && a.doing === b.doing
+/** getting up out of bed, the time of day turned while they were asleep (off the cushion to go to bed: 'bed') */
+const WOKE: Pose = { ...POSE_REST, doing: 'woke' }
 const Resident = memo(function Resident({ m, k, marks, open, quilt, off }: { m: Living; k: number; marks: Marks; open: boolean; quilt: THREE.Material | null; off: boolean }) {
   const g = useRef<THREE.Group>(null), cover = useRef<THREE.Group>(null)
   const [pose, setPose] = useState(POSE_REST)
@@ -371,7 +375,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off }: { m: 
         o.rotation.set(-Math.PI / 2 * e, e > 0.5 ? 0 : Math.PI, 0)
         if (cover.current) { cover.current.visible = true; quiltAt(cover.current, mv.from, THREE.MathUtils.smoothstep(settled, 0.45, 1)) }
         BEDS_LAID[k] = true
-        if (!samePose(POSE_REST, pose)) setPose(POSE_REST)
+        if (!samePose(WOKE, pose)) setPose(WOKE)
         return
       }
       if (mvFor < 0.5) {
@@ -379,7 +383,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off }: { m: 
         o.position.copy(mv.from)
         o.position.y -= 0.03 * settled
         o.rotation.set(0, Math.atan2(marks.table.x - mv.from.x, marks.table.z - mv.from.z), 0)
-        const want = { ...POSE_REST, seated: settled > 0.5 }
+        const want: Pose = { ...POSE_REST, seated: settled > 0.5, doing: 'bed' }
         if (!samePose(want, pose)) setPose(want)
         return
       }
@@ -450,7 +454,9 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off }: { m: 
     }
     // (watching, a laugh at what's on now and then (each at their own moments); at their game, its handheld out)
     const want = { moving, seated: sat, asleep: !moving && asleepNow && settled > 0.5, playing: sat && doing === 'handheld',
-      laugh: sat && doing === 'watch' && (performance.now() / 1000 + k * 3.7) % 9 < 1.3 }
+      laugh: sat && doing === 'watch' && (performance.now() / 1000 + k * 3.7) % 9 < 1.3,
+      // (item 1245) said by the hint over the shop's own second cook: across the room between the futon and the cushion, on the stair, settled
+      doing: (move.current ? (move.current.was ? 'woke' : 'bed') : moving ? (downFor !== null ? 'down' : 'up') : sat ? doing : null) as DormDoing | null }
     if (!samePose(want, pose)) setPose(want)
   })
   return (
@@ -459,7 +465,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off }: { m: 
         <group scale={FIG_SCALE}>
           {/* (off duty up here: nothing of the shop's in their hands, item 797) */}
           <StaffFigure id={m.id} role={m.role} look={m.look} moving={pose.moving} seated={pose.seated} face={pose.asleep ? 'blink' : pose.laugh ? 'happy' : undefined}
-            playing={pose.playing} offDuty asleep={pose.asleep} />
+            playing={pose.playing} offDuty asleep={pose.asleep} upstairs={pose.doing} />
         </group>
       </group>
       {quilt && <group ref={cover} visible={false}><mesh geometry={QUILT_GEO} material={quilt} raycast={() => {}} /></group>}

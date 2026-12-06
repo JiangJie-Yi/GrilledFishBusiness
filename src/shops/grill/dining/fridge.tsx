@@ -18,7 +18,8 @@ import { DRINK_FRIDGE_TEMP, pressDrinkTemp, DRINKS, FRIDGE_MODEL, FRIDGE_AT, FRI
 import { getEdit } from '@/shops/grill/edit'
 import { setTip } from '@/scene/interact/hoverTip'
 import { ON_LANG } from './ambient'
-import { canvasTex, grain } from './base'
+import { canvasTex } from './base'
+import { FCH, FCW, FLYER_ART, FLYER_ATLAS, FW, paintFlyerAtlas, type FlyerArt } from './fridgeFlyerArt'
 import { drinkName } from './drinkKinds'
 import { shelfSize, shelfLayout } from './shelves'
 import { DrinkBottle } from './bottles'
@@ -474,165 +475,50 @@ export const FridgeGlow = memo(function FridgeGlow({ at }: { at: THREE.Vector3 }
 })
 /**
  * The flyers taped up on the fridges' outer sides (the owner's, 2026-11-10: the black sides were bare): the shop's own promotions and what's
- * new in, as a small izakaya pins them up, a little askew, tape across their corners. All six drawn in one picture (a cell each), each fridge
- * side's three made into one shape (one draw a side). `side`: the fridge's x side it's on (+1 its right as you face it, -1 its left); `z` along
- * its depth from its middle, `y` up its side, `w` across, `tilt` turned in its own plane
+ * new in, as a small izakaya pins them up, a little askew, tape across their corners. Item 1241, the owner's 「這邊的海報或宣傳單品質要提升，
+ * 像倉庫內的就很OK」: drawn again as the stock room's posters are (fridgeFlyerArt: the drinks with an ink line, lit, cold drops on the glass;
+ * a printer's type; printed paper, the tape out past its edge). All six in one picture, a cell each (its margin for the tape cut out by the
+ * alpha test: the stock room's posters' material's kind, no program of its own); each fridge side's three made into one shape (one draw a
+ * side). `side`: the fridge's x side it's on (+1 its right as you face it, -1 its left); `z` along its depth from its middle, `y` up its side,
+ * `w` its paper across, `tilt` turned in its own plane
  */
-const FLYER_CELL = { w: 340, h: 480, cols: 3 }
-const FLYERS: { n: 0 | 1; side: 1 | -1; z: number; y: number; w: number; tilt: number; draw: (g: CanvasRenderingContext2D, W: number, H: number) => void }[] = [
+const FLYERS: { n: 0 | 1; side: 1 | -1; z: number; y: number; w: number; tilt: number; art: FlyerArt }[] = [
   // (the liquor fridge's left side: half-price first draught, Korean soju new in, all-you-can-drink)
-  { n: 1, side: -1, z: 0.13, y: 1.42, w: 0.24, tilt: 0.04, draw: (g, W, H) => {
-    g.fillStyle = '#f7d23c'; g.fillRect(0, 0, W, H)
-    g.fillStyle = '#c4161c'; g.fillRect(0, 0, W, H * 0.24)
-    flyerText(g, 'HAPPY HOUR', W / 2, H * 0.08, 34, '#fff3c8', SANS_BOLD)
-    flyerText(g, '16:30–18:00', W / 2, H * 0.18, 28, '#fff3c8', SANS_BOLD)
-    beerMug(g, W / 2, H * 0.47, 70)
-    flyerText(g, '生ビール', W / 2, H * 0.7, 54, '#1a1a1a', SANS_BOLD)
-    flyerText(g, '一杯目 半額', W / 2, H * 0.84, 50, '#c4161c', SANS_BOLD)
-  } },
-  { n: 1, side: -1, z: -0.17, y: 1.18, w: 0.21, tilt: -0.06, draw: (g, W, H) => {
-    g.fillStyle = '#eef6ea'; g.fillRect(0, 0, W, H)
-    g.fillStyle = '#1f7a3a'; g.fillRect(0, H * 0.82, W, H * 0.18)
-    flyerText(g, '新入荷！', W / 2, H * 0.1, 46, '#c62a2a', SANS_BOLD)
-    sojuBottle(g, W * 0.3, H * 0.5, 1)
-    sojuBottle(g, W * 0.52, H * 0.52, 0.92, true)
-    flyerText(g, '소주', W * 0.78, H * 0.36, 52, '#1f7a3a', HANGUL_BOLD)
-    flyerText(g, '韓国', W * 0.78, H * 0.5, 34, '#1a1a1a', SANS_BOLD)
-    flyerText(g, '焼酎', W * 0.78, H * 0.6, 34, '#1a1a1a', SANS_BOLD)
-    flyerText(g, '青ぶどうも', W / 2, H * 0.74, 30, '#3a7a2a', SANS_BOLD)
-    flyerText(g, '一本 ¥120〜', W / 2, H * 0.91, 36, '#ffffff', SANS_BOLD)
-  } },
-  { n: 1, side: -1, z: 0.12, y: 0.95, w: 0.2, tilt: -0.02, draw: (g, W, H) => {
-    g.fillStyle = '#fbf6ea'; g.fillRect(0, 0, W, H)
-    g.strokeStyle = '#1c2a4a'; g.lineWidth = 8; g.strokeRect(14, 14, W - 28, H - 28)
-    flyerText(g, '飲み放題', W / 2, H * 0.24, 62, '#1c2a4a', SANS_BOLD)
-    flyerText(g, '90分', W / 2, H * 0.46, 56, '#c4161c', SANS_BOLD)
-    flyerText(g, '¥1,500', W / 2, H * 0.64, 66, '#1a1a1a', SANS_BOLD)
-    flyerText(g, 'ビール・ハイボール', W / 2, H * 0.8, 24, '#4a4a4a', SANS_BOLD)
-    flyerText(g, 'サワー・ソフトドリンク', W / 2, H * 0.87, 22, '#4a4a4a', SANS_BOLD)
-  } },
+  { n: 1, side: -1, z: 0.13, y: 1.42, w: 0.24, tilt: 0.04, art: 'happy' },
+  { n: 1, side: -1, z: -0.17, y: 1.18, w: 0.21, tilt: -0.06, art: 'soju' },
+  { n: 1, side: -1, z: 0.12, y: 0.95, w: 0.2, tilt: -0.02, art: 'nomihoudai' },
   // (the drinks fridge's right side: ramune for summer, two cultured milks for less, a second highball off)
-  { n: 0, side: 1, z: -0.12, y: 1.4, w: 0.22, tilt: -0.05, draw: (g, W, H) => {
-    const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#9fdcf6'); sky.addColorStop(1, '#e8f8ff')
-    g.fillStyle = sky; g.fillRect(0, 0, W, H)
-    ramuneBottle(g, W / 2, H * 0.48, 1)
-    flyerText(g, '夏季限定', W / 2, H * 0.1, 44, '#c62a2a', SANS_BOLD)
-    flyerText(g, 'ラムネ', W / 2, H * 0.8, 64, '#1f5ab0', SANS_BOLD)
-    flyerText(g, 'よく冷えてます', W / 2, H * 0.92, 28, '#1f5ab0', SANS_BOLD)
-  } },
-  { n: 0, side: 1, z: 0.17, y: 1.2, w: 0.2, tilt: 0.05, draw: (g, W, H) => {
-    g.fillStyle = '#fff6f8'; g.fillRect(0, 0, W, H)
-    g.fillStyle = '#e8708f'; for (let k = 0; k < 9; k++) { g.beginPath(); g.arc(30 + k * 36, 30, 10, 0, Math.PI * 2); g.fill() }
-    flyerText(g, '乳酸菌', W / 2, H * 0.24, 50, '#b8305a', SANS_BOLD)
-    flyerText(g, 'ドリンク', W / 2, H * 0.36, 44, '#b8305a', SANS_BOLD)
-    smallBottle(g, W * 0.38, H * 0.55); smallBottle(g, W * 0.62, H * 0.55)
-    flyerText(g, '2本で', W / 2, H * 0.74, 40, '#1a1a1a', SANS_BOLD)
-    flyerText(g, '¥30 引き', W / 2, H * 0.87, 52, '#c4161c', SANS_BOLD)
-  } },
-  { n: 0, side: 1, z: -0.14, y: 0.98, w: 0.21, tilt: 0.03, draw: (g, W, H) => {
-    g.fillStyle = '#1c2a4a'; g.fillRect(0, 0, W, H)
-    g.fillStyle = '#e8c45a'; g.fillRect(20, H * 0.62, W - 40, 4)
-    flyerText(g, 'ハイボール', W / 2, H * 0.16, 50, '#e8c45a', SANS_BOLD)
-    highballGlass(g, W / 2, H * 0.4)
-    flyerText(g, '2杯目から', W / 2, H * 0.72, 40, '#f4efe2', SANS_BOLD)
-    flyerText(g, '¥100 OFF', W / 2, H * 0.86, 56, '#e8c45a', SANS_BOLD)
-  } },
+  { n: 0, side: 1, z: -0.12, y: 1.4, w: 0.22, tilt: -0.05, art: 'ramune' },
+  { n: 0, side: 1, z: 0.17, y: 1.2, w: 0.2, tilt: 0.05, art: 'nyusan' },
+  { n: 0, side: 1, z: -0.14, y: 0.98, w: 0.21, tilt: 0.03, art: 'highball' },
 ]
-const SANS_BOLD = '900 {s}px "Yu Gothic", "Hiragino Kaku Gothic ProN", "Meiryo", "Noto Sans JP", sans-serif'
-const HANGUL_BOLD = '800 {s}px "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif'
-function flyerText(g: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, fill: string, font: string) {
-  g.font = font.replace('{s}', String(size))
-  g.textAlign = 'center'; g.textBaseline = 'middle'
-  // (squeezed in if it's wider than the flyer)
-  const w = g.measureText(text).width, room = FLYER_CELL.w - 36
-  g.save(); g.translate(x, y); if (w > room) g.scale(room / w, 1)
-  g.fillStyle = fill; g.fillText(text, 0, 0)
-  g.restore()
-}
-function beerMug(g: CanvasRenderingContext2D, x: number, y: number, s: number) {
-  g.fillStyle = '#e8a82a'; g.fillRect(x - s * 0.5, y - s * 0.4, s, s * 0.9)
-  g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(x, y - s * 0.42, s * 0.56, s * 0.2, 0, 0, Math.PI * 2); g.fill()
-  for (const k of [-0.3, 0, 0.3]) { g.beginPath(); g.arc(x + k * s, y - s * 0.52, s * 0.16, 0, Math.PI * 2); g.fill() }
-  g.strokeStyle = '#8a5a14'; g.lineWidth = 6; g.strokeRect(x - s * 0.5, y - s * 0.4, s, s * 0.9)
-  g.beginPath(); g.arc(x + s * 0.55, y + s * 0.05, s * 0.22, -Math.PI / 2, Math.PI / 2); g.stroke()
-  g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillRect(x - s * 0.36, y - s * 0.3, s * 0.08, s * 0.7)
-}
-function sojuBottle(g: CanvasRenderingContext2D, x: number, y: number, k: number, grape = false) {
-  g.save(); g.translate(x, y); g.scale(k, k)
-  g.fillStyle = grape ? '#6aa84a' : '#3f8a4a'
-  g.beginPath(); g.moveTo(-12, -110); g.lineTo(12, -110); g.lineTo(12, -70); g.quadraticCurveTo(34, -55, 34, -20); g.lineTo(34, 90); g.lineTo(-34, 90); g.lineTo(-34, -20); g.quadraticCurveTo(-34, -55, -12, -70); g.closePath(); g.fill()
-  g.fillStyle = '#2e7d3a'; g.fillRect(-13, -122, 26, 14)
-  g.fillStyle = '#f7f8f3'; g.fillRect(-30, -5, 60, 60)
-  g.fillStyle = grape ? '#3a7a2a' : '#1f7a3a'; g.font = '800 20px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'
-  g.fillText(grape ? '청포도' : '소주', 0, 25)
-  g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(-26, -40, 8, 120)
-  g.restore()
-}
-function ramuneBottle(g: CanvasRenderingContext2D, x: number, y: number, k: number) {
-  g.save(); g.translate(x, y); g.scale(k, k)
-  g.fillStyle = 'rgba(120,200,230,0.85)'
-  g.beginPath(); g.moveTo(-14, -120); g.lineTo(14, -120); g.lineTo(14, -90); g.quadraticCurveTo(10, -60, 30, -40); g.lineTo(30, 80); g.lineTo(-30, 80); g.lineTo(-30, -40); g.quadraticCurveTo(-10, -60, -14, -90); g.closePath(); g.fill()
-  g.fillStyle = '#ffffff'; g.beginPath(); g.arc(0, -70, 11, 0, Math.PI * 2); g.fill()
-  g.fillStyle = '#1f5ab0'; g.fillRect(-15, -134, 30, 16)
-  g.fillStyle = '#1f5ab0'; g.fillRect(-30, -10, 60, 34)
-  g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillRect(-22, -36, 7, 110)
-  g.restore()
-}
-function smallBottle(g: CanvasRenderingContext2D, x: number, y: number) {
-  g.fillStyle = '#fbf3ea'; g.beginPath(); g.moveTo(x - 20, y + 40); g.lineTo(x - 20, y); g.quadraticCurveTo(x - 10, y - 12, x - 18, y - 30); g.lineTo(x + 18, y - 30); g.quadraticCurveTo(x + 10, y - 12, x + 20, y); g.lineTo(x + 20, y + 40); g.closePath(); g.fill()
-  g.strokeStyle = '#c45a7a'; g.lineWidth = 3; g.stroke()
-  g.fillStyle = '#d42a24'; g.fillRect(x - 18, y - 38, 36, 9)
-  g.fillStyle = '#d42a24'; g.fillRect(x - 20, y + 4, 40, 18)
-}
-function highballGlass(g: CanvasRenderingContext2D, x: number, y: number) {
-  g.fillStyle = 'rgba(232,180,80,0.9)'; g.fillRect(x - 34, y - 50, 68, 110)
-  g.fillStyle = 'rgba(255,255,255,0.75)'; for (const [dx, dy] of [[-14, -30], [10, -6], [-6, 22], [16, 38]]) { g.beginPath(); g.arc(x + dx, y + dy, 6, 0, Math.PI * 2); g.fill() }
-  g.fillStyle = 'rgba(220,240,250,0.9)'; g.fillRect(x - 24, y - 46, 26, 22); g.fillRect(x + 2, y - 36, 22, 20)
-  g.strokeStyle = '#f4efe2'; g.lineWidth = 5; g.strokeRect(x - 34, y - 70, 68, 132)
-}
-/** the six flyers' picture: each its cell, paper's grain over it, a strip of tape across its two top corners */
-const FLYER_TEX = canvasTex(FLYER_CELL.w * FLYER_CELL.cols, FLYER_CELL.h * 2, (g) => {
-  const { w: W, h: H, cols } = FLYER_CELL
-  FLYERS.forEach((f, i) => {
-    const x0 = (i % cols) * W, y0 = Math.floor(i / cols) * H
-    g.save(); g.beginPath(); g.rect(x0, y0, W, H); g.clip(); g.translate(x0, y0)
-    f.draw(g, W, H)
-    // (the paper's grain, faintly; its edge a touch darker)
-    g.globalCompositeOperation = 'multiply'
-    g.fillStyle = g.createPattern(grain(), 'repeat')!; g.fillRect(0, 0, W, H)
-    g.globalCompositeOperation = 'source-over'
-    g.strokeStyle = 'rgba(0,0,0,0.12)'; g.lineWidth = 4; g.strokeRect(2, 2, W - 4, H - 4)
-    // (tape across each top corner, see-through)
-    for (const sd of [-1, 1]) {
-      g.save(); g.translate(sd < 0 ? 26 : W - 26, 22); g.rotate(sd * 0.75)
-      g.fillStyle = 'rgba(246,240,214,0.72)'; g.fillRect(-34, -11, 68, 22)
-      g.restore()
-    }
-    g.restore()
-  })
-})
-/** each fridge's flyers as one shape: their planes, turned to face out from its side, at their places, each its cell of the picture */
+/** the six flyers' picture (fridgeFlyerArt), painted again once the sign's brush face is in */
+const FLYER_TEX = canvasTex(FLYER_ATLAS[0], FLYER_ATLAS[1], paintFlyerAtlas)
+/** each fridge's flyers as one shape: their quads (the paper and its tape's margin round it), turned to face out from its side, at their
+ * places, each its cell of the picture */
 function flyerGeo(n: 0 | 1) {
   // (in the fridge's own frame, as it was made: item 1097's ROOM_K is the whole fridge's, seats' Fridges)
   const { W } = FRIDGE_MODEL
-  const { w: CW, h: CH, cols } = FLYER_CELL
+  const [AW, AH] = FLYER_ATLAS
   const parts: THREE.BufferGeometry[] = []
-  FLYERS.forEach((f, i) => {
-    if (f.n !== n) return
-    const h = f.w * (CH / CW)
-    const q = new THREE.PlaneGeometry(f.w, h)
-    const u0 = (i % cols) / cols, v1 = 1 - Math.floor(i / cols) / 2, uv = q.attributes.uv as THREE.BufferAttribute
-    for (let k = 0; k < uv.count; k++) uv.setXY(k, u0 + uv.getX(k) / cols, v1 - 0.5 + uv.getY(k) / 2)
+  for (const f of FLYERS) {
+    if (f.n !== n) continue
+    const q = new THREE.PlaneGeometry(f.w * (FCW / FW), f.w * (FCH / FW))
+    const [cx, cy] = FLYER_ART[f.art].cell
+    const u0 = (cx * FCW) / AW, u1 = ((cx + 1) * FCW) / AW, v1 = 1 - (cy * FCH) / AH, v0 = 1 - ((cy + 1) * FCH) / AH
+    const uv = q.attributes.uv as THREE.BufferAttribute
+    for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) ? u1 : u0, uv.getY(k) ? v1 : v0)
     q.rotateZ(f.tilt)
     q.rotateY(f.side * Math.PI / 2)
     q.translate(f.side * (W / 2 + 0.004), f.y, f.z)
     parts.push(q)
-  })
+  }
   const g = mergeGeometries(parts)!
   for (const q of parts) q.dispose()
   return g
 }
-const FLYER_MAT = new THREE.MeshToonMaterial({ color: '#ffffff', map: FLYER_TEX })
+const FLYER_MAT = new THREE.MeshToonMaterial({ color: '#ffffff', map: FLYER_TEX, alphaTest: 0.5 })
+FLYER_MAT.name = 'FridgeFlyers'
 function DrinkFridgeImpl({ n = 0 }: { n?: number }) {
   const { body } = useFreezer(n)
   const flyers = useMemo(() => flyerGeo(n as 0 | 1), [n])
