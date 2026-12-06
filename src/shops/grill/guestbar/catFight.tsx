@@ -206,6 +206,12 @@ export const CatFight = memo(function CatFight({ street, ground, stone }: { stre
     CATS_OUT.quiet = now + QUIET
     nextAt.current = now + fightGap(Math.random)
   }
+  // (item 1257: in development a hot update makes the two again (their useMemo run again) while a fight goes on (a ref, kept): the old ones
+  // no longer drawn, the new ones never shown till it's over; its cats given the new ones, their coats put on)
+  useEffect(() => {
+    const f = fight.current
+    if (f) f.cats.forEach((c, i) => { c.fig = figs[i]; coatOn(c.fig, f.plan.visits[i].coat) })
+  }, [figs])
   // (in development: one begun now (by day too), and how it's going, for the probes)
   useEffect(() => {
     if (!import.meta.env.DEV) return

@@ -595,6 +595,9 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone }: { stre
       yaw: Math.atan2(pts[1].x - pts[0].x, pts[1].y - pts[0].y), ph: 0, lookAt: null, beg: null, off: 0 }
     Object.assign(pose.current, zero())
   }
+  // (item 1257: in development a hot update makes it again (its useMemo run again) while its visit goes on (a ref, kept, and what it's
+  // called by): its new picture the whole of it, all four coats' pieces at once, till its coat's put on again, here)
+  useEffect(() => { if (run.current) coatOn(fig, run.current.v.coat) }, [fig])
   const end = (now: number, minute: number) => {
     if (run.current?.beg) begOver(run.current)
     run.current = null
