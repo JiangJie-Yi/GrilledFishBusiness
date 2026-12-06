@@ -3410,26 +3410,27 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   )
 }
 
-/** the middle of the vertices a bone carries as they're drawn, in the bone's own frame (a rigidly skinned figure: each vertex one bone's) */
+/** scratch for drawnCentre: the binding's way into a bone's frame, a vertex there */
+const TO_BONE = new THREE.Matrix4(), BOUND = new THREE.Vector3()
+/** the middle of the vertices a bone carries as they're drawn, in the bone's own frame (a rigidly skinned figure: each vertex one bone's):
+ * from his binding alone (the bone's inverse as bound, the binding's matrix), the same in any pose and on any frame. (Item 1233: worked
+ * out through the world as he's drawn, on a frame before the page's first draw (his binding not yet squared with where he stands) it came
+ * out 1.8 off, and kept (Boss's palm) it flung his hand 2.6 m off the board he was wiping; as drawn, the two agree to 0.0003) */
 export function drawnCentre(root: THREE.Object3D, bone: THREE.Object3D) {
   let sm: THREE.SkinnedMesh | null = null
   root.traverse((o) => { const m = o as THREE.SkinnedMesh; if (!sm && m.isSkinnedMesh && m.skeleton.bones.includes(bone as THREE.Bone)) sm = m })
   const out = new THREE.Vector3()
   if (!sm) return out
   const m = sm as THREE.SkinnedMesh
-  m.updateWorldMatrix(true, false)
-  m.skeleton.update()
   const bi = m.skeleton.bones.indexOf(bone as THREE.Bone), si = m.geometry.attributes.skinIndex, pos = m.geometry.attributes.position
-  const v = new THREE.Vector3()
+  TO_BONE.multiplyMatrices(m.skeleton.boneInverses[bi], m.bindMatrix)
   let n = 0
   for (let i = 0; i < pos.count; i++) {
     if (si.getX(i) !== bi) continue
-    v.fromBufferAttribute(pos, i)
-    m.applyBoneTransform(i, v)
-    out.add(v.applyMatrix4(m.matrixWorld))
+    out.add(BOUND.fromBufferAttribute(pos, i).applyMatrix4(TO_BONE))
     n++
   }
-  return n ? bone.worldToLocal(out.divideScalar(n)) : out
+  return n ? out.divideScalar(n) : out
 }
 /** whether a mesh is something to stand on: shown (it and all above it), not see-through or a shadow, not part of him, not the editor's handles */
 /** whether a mesh's material is something to stand on: not a shadow (the floor's shadow-catching sheet, blob shadows and other see-through
