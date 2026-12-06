@@ -160,11 +160,14 @@ export const DOOR_PULLERS = new WeakSet<THREE.Object3D>()
 /** (item 1146) a hand's breadth off the pull's face (the world's), for the hand on it, not in it */
 const PULL_FACE = 0.05
 /** the spill's strength for the part of the day, the door shut letting through this much of it (its frosted glass) */
+// (item 1255, the owner's 「門打開時，應會有很明顯的光源近來」: shut, less of it through the frosted glass (it was 0.45); open, more of it on the
+// stones (by day it was 0.34): the street's light falling in through the doorway as it's slid open, plain to see; the room round it lit with it
+// (app/sceneParts' IndoorSun, the door's spill))
 let doorSpillBase = 0
-const DOOR_SHUT_LIGHT = 0.45
+const DOOR_SHUT_LIGHT = 0.3
 /** the street's light and the spill on the stones, by the part of the day (the page's data-sky): colour, and the spill's strength */
 const DOOR_LOOKS: Record<string, [string, string, number]> = {
-  day: ['#ffffff', '#fff0d6', 0.34], dawn: ['#ffffff', '#ffd6c8', 0.16], dusk: ['#ffffff', '#ffb46e', 0.3], night: ['#ffffff', '#8fa6d8', 0.07],
+  day: ['#ffffff', '#fff0d6', 0.42], dawn: ['#ffffff', '#ffd6c8', 0.2], dusk: ['#ffffff', '#ffb46e', 0.36], night: ['#ffffff', '#8fa6d8', 0.08],
 }
 let doorSky = ''
 const DOOR_SKY_TINT = new THREE.Color(), DOOR_RAIN_TINT = new THREE.Color('#9fb0c4')
