@@ -163,9 +163,39 @@ export function riceBowlHands(b: THREE.Object3D, yaw: number) {
 export const RICE_IN_GEO = new THREE.CylinderGeometry(0.092, 0.08, 0.025, 16)
 /** how long a server wipes the bar down where a plate was cleared: two strokes along and back */
 export const WIPE_S = 1.6
-/** (item 1210) how long a place's paper takes to be taken up before the bar's wiped under it (as the shop shuts, and in the getting ready
- * where one's still down); and a new one slid in onto it from the bar's edge as the getting ready's wipe ends */
-export const TAKE_S = 0.6, SLIDE_S = 0.5
+/**
+ * (item 1216, the owner's 「這過程還是不太OK，擦桌子記得要有抹布」) a floor server along the bar taking the papers up as the shop shuts, or laying
+ * new ones in the getting ready (game/service/barPaper's beats): what's in their hands and where, in their own frame (StaffFigure's): the
+ * papers (taken up, or new) in a stack on the left hand, before their belly at the tray's height as they walk, up over the bar's top
+ * (0.58 of them up where they stand) as they step in to it; the cloth in the right hand out to that side a little
+ */
+// (the stack's back edge (a quarter's 0.103 of them deep about its middle) clear of their front at the tray's height (TRAY_AT's 0.285):
+// at 0.38 and 0.34 it was 1 to 5 hundredths of them in it; the cloth's (0.046 deep about its middle) the same)
+export const PAPER_HANDS = {
+  stack: { walk: new THREE.Vector3(-0.17, 0.42, 0.4), bar: new THREE.Vector3(-0.17, 0.64, 0.4) },
+  cloth: { walk: new THREE.Vector3(0.23, 0.41, 0.34), bar: new THREE.Vector3(0.23, 0.66, 0.34) },
+}
+/** the stack's bottom middle from the left hand under it (their own frame: on the palm, the hand under its left part) */
+export const STACK_ON = new THREE.Vector3(0.09, 0.03, 0.01)
+/** how far into the step in to the bar's edge their hands are up over its top (and from how far out of the step back out they come down) */
+export const UP_BY = 0.6
+/** how much of the wipe goes on the cloth's coming out from where the hand was to the stroke's start */
+export const WIPE_IN = 0.2
+/** bent toward the place at the waist (radians, StaffFigure's lean) as the right hand's out over it: from its being LEAN_FROM of the world
+ * from them across the floor (before them, the cloth held up, it's 0.68) to all of it at LEAN_FULL (the far end of the wipe's stroke 1.65)
+ * (as a plate's reached for off the far side of the plating place, GuestBar3D's PICK_LEAN_FAR) */
+export const PAPER_LEAN = 0.3, LEAN_FROM = 0.75, LEAN_FULL = 1.5
+/** a folded paper's thickness in the stack, and how high one's lifted off its place taken up (or carried over it to be laid); in from its
+ * near edge where it's held (the paper's own units, barTableware's SHIKI_W and SHIKI_D) */
+export const STACK_EACH = 0.0025, PAPER_LIFT = 0.05, PAPER_GRIP_IN = 0.03
+/** the hand's middle over what it holds flat on the bar (the paper, or the cloth as it wipes), and the cloth's middle under it (the bar's
+ * units) */
+export const PAPER_HAND_UP = 0.03, CLOTH_UNDER = 0.018
+/** the cloth's middle over the bar's top as it's wiped (its underside a hair over it), the bar's units */
+export const RAG_UP = 0.007
+/** how long into a round along the bar the cloth and the papers are shown in their hands: once the hands are out before them for them
+ * (StaffFigure's reach, 0.3 s), not where the hands are going while they're still at their sides */
+export const ROUND_SHOW = 0.3
 /**
  * Clearing a place by hand (item 231, the owner's 「收東西跟擦桌子的動畫都還很不OK」: the plate slid off the bar onto the tray by itself, no hand
  * near it, and the bar was wiped on one line twice in a second): from their arriving at the seat, the right hand goes out to the plate's
@@ -196,8 +226,11 @@ export const CLEAR_TOWARD = new THREE.Vector3()
 /** where they stand to wipe it: along the bar from the seat's middle (between its stool and the next), and back from the bar's middle line
  * (a step back from its edge, reaching to it: right up against it, their face was just over the top, at their shoulders) */
 export const WIPE_STAND = [0.34, 0.53] as const
-/** the cloth they wipe it with: a folded white towel */
-export const RAG_GEO = new RoundedBoxGeometry(0.085, 0.007, 0.05, 1, 0.003)
+/** the cloth they wipe it with: a folded towel. (Item 1216, the owner's 「擦桌子記得要有抹布」: 8.5 by 5 of the bar's units and white, on the
+ * pale wood beside the white paper, it wasn't seen: a folded blue kitchen cloth, half as big again and thicker, in the hand as they go along
+ * the bar taking the papers up or laying them, under it as they wipe) */
+export const RAG_GEO = new RoundedBoxGeometry(0.11, 0.012, 0.075, 1, 0.004)
+export const RAG_COLOUR = '#3f78b5'
 // (as many as the stack holds: drawn from loading, shown as many as there are (item 630: the stack 4 to 8, drawn 7 to 8, not 11: the
 // Optimization window's))
 export const PASS_STACK_SHOWN = STACK_CAP

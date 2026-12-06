@@ -30,12 +30,51 @@ import { TRAY_WOOD, BAR_DEPTH, barBrassOf } from './common'
  * print the right way up for the one sitting there (its top toward the cook). One geometry and one material for every place, painted again
  * once the brush hand's letters are in
  */
-const SHIKI_W = 0.6, SHIKI_D = 0.34, SHIKI_Z = 0.063
+export const SHIKI_W = 0.6, SHIKI_D = 0.34
+const SHIKI_Z = 0.063
 const SHIKI_GEO = new THREE.PlaneGeometry(SHIKI_W, SHIKI_D).rotateX(-Math.PI / 2).rotateY(Math.PI)
 const SHIKI_TEX = signTexture(SHIKI_SIZE[0], SHIKI_SIZE[1], (g) => paintShikigami(g))
 if (SHIKI_TEX) SHIKI_TEX.anisotropy = 8
 /** (shared with the crumpled balls of used ones (item 1186, GuestBar3D's): the same print, no picture of their own) */
 export const SHIKI_MAT = new THREE.MeshToonMaterial({ color: '#ffffff', map: SHIKI_TEX })
+/**
+ * (item 1216, the owner's 「這過程還是不太OK，擦桌子記得要有抹布」) a paper in a floor server's hand, folded as it's taken up (or opened out as
+ * a new one's laid): its four quarters each a piece of their own meeting at its middle, in its own frame as it lies on its place (SHIKI_GEO's:
+ * x along the bar, z across it), so each can be turned over about the folds through it; on each face its quarter of the print, on its back
+ * plain washi (the print's margin, outside its double rule): folded over, it's the back that's seen, as on a real one. Indexed by its half
+ * along x (+x: 1) and across (+z: 2). And a stack of them folded, in the hand (a box, its size given where it's drawn: plain washi all round)
+ */
+const SHIKI_BACK_UV: [number, number] = [10 / SHIKI_SIZE[0], 1 - 10 / SHIKI_SIZE[1]]
+export const SHIKI_QUARTERS = [0, 1, 2, 3].map((q) => {
+  const sx = q & 1 ? 1 : -1, sz = q & 2 ? 1 : -1, x1 = (sx * SHIKI_W) / 2, z1 = (sz * SHIKI_D) / 2
+  const corners: [number, number][] = [[0, 0], [x1, 0], [x1, z1], [0, z1]]
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = []
+  // (wound to face up for the print, down for the back (its own 0.4 mm under it): which way round depends on the quarter)
+  const up = sx * sz < 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]
+  for (const back of [false, true]) {
+    const b = pos.length / 3
+    for (const [x, z] of corners) {
+      pos.push(x, back ? -0.0004 : 0, z)
+      nor.push(0, back ? -1 : 1, 0)
+      if (back) uv.push(...SHIKI_BACK_UV)
+      else uv.push(0.5 - x / SHIKI_W, 0.5 + z / SHIKI_D)
+    }
+    const w = back ? [up[0], up[2], up[1], up[3], up[5], up[4]] : up
+    for (const i of w) idx.push(b + i)
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3))
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  g.setIndex(idx)
+  return g
+})
+export const SHIKI_STACK_GEO = (() => {
+  const g = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)
+  const uv = g.attributes.uv as THREE.BufferAttribute
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, ...SHIKI_BACK_UV)
+  return g
+})()
 // (on a phone at the start only once the 3D's drawn (scene/flatGate): it fetched the lettering for a page with no 3D)
 if (typeof document !== 'undefined') whenDrawn(() => void document.fonts?.load('700 40px "LXGW WenKai TC"', '火鉢炭火焼魚炭の香や串の雫に秋の声').then(() => {
   const c = SHIKI_TEX?.image as HTMLCanvasElement | undefined
@@ -101,9 +140,10 @@ const easeOut = (k: number) => 1 - (1 - k) * (1 - k)
  * 有揉捏的感覺，把它捏成紙團」): gathered in toward its middle, unevenly, crinkling, lifted a little and turned in the hands, gone into the ball
  * that grows there (GuestBar3D's, guestbar/paperBall); the bar's bare as it's wiped; as the wipe's last stroke ends (lay, with the clean
  * chopsticks) a new one comes down onto the place from a little over it, a touch bigger, settling. A change not heard of for two seconds (a
- * clearing broken off) is laid new at once. Each place's paper's middle in the world kept for the balls (SHIKI_MID). Item 1210: taken up
- * (SHIKI.swap's take) as the shop shuts, the bar bare overnight (SHIKI.away), and in the getting ready slid in new from the bar's edge (slide)
- * as the bar's wipe there ends.
+ * clearing broken off) is laid new at once. Each place's paper's middle in the world kept for the balls (SHIKI_MID). Item 1210: taken up as
+ * the shop shuts, the bar bare overnight (SHIKI.away), laid new in the getting ready. Item 1216: while one's in a floor server's hand (taken
+ * up and folded, or a new one carried over its place and laid: GuestBar3D draws it there, from SHIKI_QUARTERS) its place is bare (SHIKI.swap's
+ * bare): it went up by itself before, smaller, nobody's hand on it (the owner's 「這過程還是不太OK」).
  */
 function ShikiPapers() {
   const papers = useRef<THREE.InstancedMesh>(null)
@@ -114,42 +154,34 @@ function ShikiPapers() {
     const P = papers.current, S = stains.current
     if (!P || !S) return
     // (item 1186: each paper's middle in the world, for where its ball's made; now and then, as it's only ever moved in edit mode)
-    if (at.mids++ % 30 === 0) for (let i = 0; i < n; i++) (SHIKI_MID.at[i] ??= new THREE.Vector3()).setFromMatrixPosition(at.m.multiplyMatrices(P.matrixWorld, SHIKI_HOMES[i]))
+    // (item 1216: and which way each lies (its own x along the bar, z across it) and how big it's drawn, for a server's hand to take it up by)
+    if (at.mids++ % 30 === 0) {
+      SHIKI_MID.s = P.matrixWorld.getMaxScaleOnAxis()
+      for (let i = 0; i < n; i++) {
+        at.m.multiplyMatrices(P.matrixWorld, SHIKI_HOMES[i])
+        ;(SHIKI_MID.at[i] ??= new THREE.Vector3()).setFromMatrixPosition(at.m)
+        ;(SHIKI_MID.ax[i] ??= new THREE.Vector3()).set(1, 0, 0).transformDirection(at.m)
+        ;(SHIKI_MID.az[i] ??= new THREE.Vector3()).set(0, 0, 1).transformDirection(at.m)
+      }
+    }
     const now = performance.now()
     let key = ''
     for (let i = 0; i < n; i++) {
       const sw = SHIKI.swap.get(i)
       if (sw && now - sw.at > 2000) { SHIKI.swap.delete(i); SHIKI.used.delete(i) }
       const w = SHIKI.swap.get(i)
-      key += `${SHIKI.used.has(i) ? 1 : 0}${SHIKI.away.has(i) ? 'a' : ''}${w ? `${w.off.toFixed(2)},${w.lay.toFixed(2)},${(w.take ?? 0).toFixed(2)},${(w.slide ?? 0).toFixed(2)}` : ''};`
+      key += `${SHIKI.used.has(i) ? 1 : 0}${SHIKI.away.has(i) ? 'a' : ''}${w ? `${w.off.toFixed(2)},${w.lay.toFixed(2)}${w.bare ? 'b' : ''}` : ''};`
     }
     if (key === at.key) return
     at.key = key
     for (let i = 0; i < n; i++) {
       const w = SHIKI.swap.get(i), used = SHIKI.used.has(i)
       let paper: THREE.Matrix4 = SHIKI_HOMES[i], stain: THREE.Matrix4 | null = used ? SHIKI_HOMES[i] : null
-      const slide = w?.slide ?? 0, take = w?.take ?? 0
-      if (slide > 0 && slide < 1) {
-        // (item 1210: the getting ready's new one slid in from the bar's edge toward the server (the tableware's on the bar then: nothing comes
-        // down through it), opening out a little as it comes)
-        const k = easeOut(slide)
-        at.t.makeTranslation(0, 0.001, -0.12 * (1 - k))
-        at.s.makeScale(0.92 + 0.08 * k, 1, 0.92 + 0.08 * k)
-        paper = at.m.copy(SHIKI_HOMES[i]).multiply(at.t).multiply(at.s).clone()
-        stain = null
-      } else if (slide >= 1) {
-        stain = null
-      } else if ((SHIKI.away.has(i) && !(w && w.lay > 0)) || take >= 1) {
-        // (item 1210: taken up, off for the night (as the shop shut), or while the bar's wiped bare under it)
+      // (item 1216: in a server's hand (GuestBar3D draws it there: taken up, being laid), or off its place (taken up for the night, or while
+      // the bar's wiped bare under it): none here)
+      if (w?.bare || (SHIKI.away.has(i) && !(w && w.lay > 0))) {
         paper = NONE
         stain = null
-      } else if (take > 0) {
-        // (item 1210: being taken up: lifted off its place toward the one taking it, folded smaller, gone into their hand)
-        const e = take * take * (3 - 2 * take)
-        at.t.makeTranslation(0, 0.035 * e, -0.07 * e)
-        at.s.makeScale(Math.max(0.05, 1 - 0.75 * e), 1, Math.max(0.05, 1 - 0.55 * e))
-        paper = at.m.copy(SHIKI_HOMES[i]).multiply(at.t).multiply(at.s).clone()
-        stain = used ? paper : null
       } else if (w && w.lay > 0) {
         // (the new one coming down: from 4 cm over the place and 5 cm toward the customer, 4% bigger, settling)
         const k = easeOut(w.lay)

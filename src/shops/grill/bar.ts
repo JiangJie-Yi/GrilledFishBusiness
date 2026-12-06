@@ -1352,14 +1352,20 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
  * a clearing broken off leaves no place bare: the barTableware's ShikiPapers lays it new after a while)
  */
 /** (item 1210, the owner's 「下班時候的紙要收掉，且墊紙放桌上還用手擦很怪」) `away`, the places whose paper's been taken up (by the floor's servers
- * as the shop shuts, before they go home: the bar bare overnight); a paper being taken up off its place (`take`, 0..1: lifted, folded, gone)
- * or slid in onto it from the bar's edge as the getting ready's wipe ends (`slide`, 0..1: the tableware's on the bar then, nothing comes down
- * through it) */
+ * as the shop shuts, before they go home: the bar bare overnight). (Item 1216, the owner's 「這過程還是不太OK，擦桌子記得要有抹布」) `bare`, a
+ * place whose paper's in a server's hand just now (taken up, folded and put on those in their other hand; or a new one off them carried
+ * over it and laid) or not down while its bar's wiped: GuestBar3D draws the one in hand, ShikiPapers none at its place */
 export const SHIKI = keep(import.meta.hot, 'SHIKI', { used: new Set<number>(), away: new Set<number>(),
-  swap: new Map<number, { off: number; lay: number; at: number; take?: number; slide?: number }>() })
+  swap: new Map<number, { off: number; lay: number; at: number; bare?: boolean }>() })
 /** (item 1186) each place's paper's middle in the world, by place (barTableware's ShikiPapers keeps it): where it's crumpled into a ball as
- * it's taken up (GuestBar3D's paper balls; `off` above is the crumpling's own progress now) */
-export const SHIKI_MID = keep(import.meta.hot, 'SHIKI_MID', { at: [] as THREE.Vector3[] })
+ * it's taken up (GuestBar3D's paper balls; `off` above is the crumpling's own progress now). (Item 1216) and which way it lies there, its own
+ * x along the bar and z across it (the world's, each of length 1), and how many of the world's units one of its own is: for a server's hand
+ * to take it up by its near edge and fold it */
+export const SHIKI_MID = keep(import.meta.hot, 'SHIKI_MID', { at: [] as THREE.Vector3[], ax: [] as THREE.Vector3[], az: [] as THREE.Vector3[], s: 1 })
+// (a page kept from before item 1216: its middles without which way each lies)
+SHIKI_MID.ax ??= []
+SHIKI_MID.az ??= []
+SHIKI_MID.s ??= 1
 /** the bins by the sink (item 208, game/bins): how many used sticks are in the rubbish one (cleared off the customers' plates with them;
  * the owner's: thrown away there), how full each is and the PET bottles, cans and glass bottles in the recycling one; each lid asked open
  * (a click) or lifted till then (something thrown in, the stock keeper at it); and the bin whose bag is out just now (being carried out to
@@ -1371,7 +1377,7 @@ export const SINK_BIN: { sticks: number; b: Bins; lids: Record<BinKind, { open: 
   const kept = SINK_BIN.b as Partial<Bins> & { bottles?: number }
   if (kept.pet === undefined || kept.glass === undefined) SINK_BIN.b = { ...emptyBins(), rubbish: kept.rubbish ?? 0, recycle: kept.recycle ?? 0, cans: kept.cans ?? 0, glass: kept.bottles ?? 0 }
 }
-if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __sinkBin: SINK_BIN, __staffDoorHold: STAFF_DOOR_HOLD, __shiki: SHIKI })
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __sinkBin: SINK_BIN, __staffDoorHold: STAFF_DOOR_HOLD, __shiki: SHIKI, __shikiMid: SHIKI_MID })
 /** how many raw pieces wait on the cook table's board now (Roasting writes it every frame; App won't let more be taken out of the freezer
  * past its BOARD_SLOTS while researching: item 115) */
 export const BOARD = keep(import.meta.hot, 'BOARD', { n: 0 })

@@ -40,7 +40,9 @@ import { ServeCounter } from '@/shops/grill/kitchen/ServeCounter'
 import { PathVias, PathZones } from '@/shops/grill/editor/PathZone'
 import { StaffFigure, TRAY_AT as HELD_AT, wipeStroke, SHAPE_HAND, SWEEP_TIP } from '@/scene/people/StaffFigure'
 import { BAR_DEPTH } from './roasting/common'
-import { SHIKI_MAT } from './roasting/barTableware'
+import { SHIKI_MAT, SHIKI_QUARTERS, SHIKI_STACK_GEO, SHIKI_W, SHIKI_D } from './roasting/barTableware'
+import { OUT_HANDS, paperAt, paperIn, paperLen, paperStackDelta, paperStart, paperWhere, paperWipe } from '@/game/service/barPaper'
+import { foldEase, foldQuarter, gripOf, paperFrame, quarterMid } from './guestbar/paperFold'
 import { PAPER_BALL_GEO, BALL_NONE, BALL_R, BALL_TURN, BALL_UP_AT, BALL_UP_S, CRUMPLE_AT, CRUMPLE_S, TOSS_S, ballOnTray, ballSqueeze } from './guestbar/paperBall'
 import { CRATE, CRATE_FULL } from '@/shops/grill/decor/Decor'
 import { COAL_PER_ADD } from '@/game/kitchen/coalPile'
@@ -105,7 +107,7 @@ import { SHOE_CUBBIES, BenchShoes } from './guestbar/genkan'
 import { shoeKey } from '@/game/guests/shoes'
 import { GENKAN_SUNK, DiningFloor, RoomFloor } from './guestbar/floors'
 import { STOOL_STAND, STOOL_OUT, STOOL_LEAVE, STOOL_TOP, STOOL_TRAY_NEAR, STOOL_TRAY_EASE, SEAT_MARKS, BENCH_MARKS, SEAT_SHIFT, BENCH_AT, BENCH_A, BENCH_B, STOOL_PULL_S, STOOL_STEP_S, STOOL_SLIDE_S, STOOL_HOME_AT, backOf, type Shown, SHOES_S, DOOR_STEP_IN_S, DOOR_SLIDE_S, STEP_Y_RATE, NO_SHOES, PayFloat, PAY_S, PAY_HURRY, QUEUE_GAP, STEP_TURN, billFor, TRAY_ERRANDS, placedOnce, withPause, UMB_STAND, standGrip, gearFor, gearAtOf, COAT_POSE, GEAR_P, GEAR_Q, shoeStep, SeatBits, Fridges, Stools } from './guestbar/seats'
-import { HER, WC_TO_SEAT, WC_SIT_LIFT, wcStayOf, HAND_S, HAND_DRY_S, REFILL_RATE, DRINKS_MAX, drinkRate, wcRate, DRINK_STAY, type PlateRun, STACK_GAP, NEST_GAP, SURFACE_RAY, SURFACE_HITS, TOP_FROM, DOWN_Y, UP_Y, binThrow, SERVE_S, CLEAR_S, CLEAR_DELAY, LAY_S, FLY_PER, HOME_S, READY_S, ON_TABLE, X_AXIS, COAL_STICK_GEO, COAL_STICK_MAT, DIPPER_CUP_GEO, DIPPER_HANDLE_GEO, DIPPER_MAT, DIPPER_WATER_GEO, DIPPER_WATER_MAT, SOUP_EVERY, STIR_S, GRATE_EVERY, GRATE_S, DIP_NEAR, DIP_REACH, RICE_BOWL_GEO, BOWL_HOLD, RICE_WASH_PHASES, WASH_BOWL_HANDS, WASH_BOWL_ON, riceBowlHands, RICE_IN_GEO, WIPE_S, TAKE_S, SLIDE_S, CLEAR_REACH, CLEAR_LIFT, CHOP_ON, WARE_LEFT, WARE_RINSE, SINK_BOWLS_SHOWN, POT_PAIRS_SHOWN, POT_RENGE_SHOWN, BOWL_NEST, CLEAR_WIPE_AT, CLEAR_HANDS, SINK_HANDS, CLEAR_SIDE, WIPE_HAND_Z, CLEAR_TOWARD, WIPE_STAND, RAG_GEO, PASS_STACK_SHOWN, IN_SINK, SINK_SHOWN, IN_DRAIN, WASH_EACH, frontOf, KITCHEN_BLOCKS, PASS_ROOM, HEAD_HIGH, NAMED_BLOCKS, HEAD_ROOM, BELLY_ROOM, HOME_ROOM, NARROW_SOLIDS, TRAY_REACH, SINK_BACK, TILL_WAIT_MAX, TILL_BY_PLATER, TAKEOUT_WAIT, TAKEOUT_OUT_Z, TAKEOUT_OUT_X, TAKE_REACH_S, THANK_S, WAIT_TURN_S, WAIT_LEANS, SHOE_OFF_S, SHOES_BACK, STOOL_HALF, STOOL_STEP, STOOL_CLIMB, PLATE_R, PLATE_GEO, DISH_ALONG, DISH_STEP, DISH_LAY, DISH_HALF_ROUND, DISH_HALF, DISH_TRAY_TURN, turnBy, PASS_YAW, FOAM_AT, FOAM_GEO, FOAM_MAT, DRIP_GEO, DRIP_MAT, WASH_SHIFT, WORK_IN, WORK_UP, WORK_BELOW, WASH_FWD, SPOUT_AT, STREAM_W, HAND_TO, HAND_TO_BASKET_S, STATION_POUR_AT, HAND_STREAM, HAND_NDC, HAND_PLANE, HAND_HIT, HAND_TOP, HAND_W, HAND_BOX, UNDER_MAX, PILE_STEP, PILE_AT, SPONGE_BACK_S, RUB_BOX, RUB_C, CARRY_UP, CARRY_CLEAR, CARRY_RAY, CARRY_FROM, CARRY_DOWN, DRIP_LOW, smearOpacity, GLASS_ON, TISSUE_ON, WIPE_MOUTH_MS, SIP_S, SOUP_SIP_S, SIP_GAP, SIPS } from './guestbar/service'
+import { HER, WC_TO_SEAT, WC_SIT_LIFT, wcStayOf, HAND_S, HAND_DRY_S, REFILL_RATE, DRINKS_MAX, drinkRate, wcRate, DRINK_STAY, type PlateRun, STACK_GAP, NEST_GAP, SURFACE_RAY, SURFACE_HITS, TOP_FROM, DOWN_Y, UP_Y, binThrow, SERVE_S, CLEAR_S, CLEAR_DELAY, LAY_S, FLY_PER, HOME_S, READY_S, ON_TABLE, X_AXIS, COAL_STICK_GEO, COAL_STICK_MAT, DIPPER_CUP_GEO, DIPPER_HANDLE_GEO, DIPPER_MAT, DIPPER_WATER_GEO, DIPPER_WATER_MAT, SOUP_EVERY, STIR_S, GRATE_EVERY, GRATE_S, DIP_NEAR, DIP_REACH, RICE_BOWL_GEO, BOWL_HOLD, RICE_WASH_PHASES, WASH_BOWL_HANDS, WASH_BOWL_ON, riceBowlHands, RICE_IN_GEO, WIPE_S, PAPER_HANDS, STACK_ON, UP_BY, WIPE_IN, PAPER_LEAN, LEAN_FROM, LEAN_FULL, STACK_EACH, PAPER_LIFT, PAPER_HAND_UP, CLOTH_UNDER, RAG_COLOUR, RAG_UP, ROUND_SHOW, CLEAR_REACH, CLEAR_LIFT, CHOP_ON, WARE_LEFT, WARE_RINSE, SINK_BOWLS_SHOWN, POT_PAIRS_SHOWN, POT_RENGE_SHOWN, BOWL_NEST, CLEAR_WIPE_AT, CLEAR_HANDS, SINK_HANDS, CLEAR_SIDE, WIPE_HAND_Z, CLEAR_TOWARD, WIPE_STAND, RAG_GEO, PASS_STACK_SHOWN, IN_SINK, SINK_SHOWN, IN_DRAIN, WASH_EACH, frontOf, KITCHEN_BLOCKS, PASS_ROOM, HEAD_HIGH, NAMED_BLOCKS, HEAD_ROOM, BELLY_ROOM, HOME_ROOM, NARROW_SOLIDS, TRAY_REACH, SINK_BACK, TILL_WAIT_MAX, TILL_BY_PLATER, TAKEOUT_WAIT, TAKEOUT_OUT_Z, TAKEOUT_OUT_X, TAKE_REACH_S, THANK_S, WAIT_TURN_S, WAIT_LEANS, SHOE_OFF_S, SHOES_BACK, STOOL_HALF, STOOL_STEP, STOOL_CLIMB, PLATE_R, PLATE_GEO, DISH_ALONG, DISH_STEP, DISH_LAY, DISH_HALF_ROUND, DISH_HALF, DISH_TRAY_TURN, turnBy, PASS_YAW, FOAM_AT, FOAM_GEO, FOAM_MAT, DRIP_GEO, DRIP_MAT, WASH_SHIFT, WORK_IN, WORK_UP, WORK_BELOW, WASH_FWD, SPOUT_AT, STREAM_W, HAND_TO, HAND_TO_BASKET_S, STATION_POUR_AT, HAND_STREAM, HAND_NDC, HAND_PLANE, HAND_HIT, HAND_TOP, HAND_W, HAND_BOX, UNDER_MAX, PILE_STEP, PILE_AT, SPONGE_BACK_S, RUB_BOX, RUB_C, CARRY_UP, CARRY_CLEAR, CARRY_RAY, CARRY_FROM, CARRY_DOWN, DRIP_LOW, smearOpacity, GLASS_ON, TISSUE_ON, WIPE_MOUTH_MS, SIP_S, SOUP_SIP_S, SIP_GAP, SIPS } from './guestbar/service'
 import { LONG_GEO, ROUND_GEO, Plate, PlateKinds, showKind, smearsOf, pickupReady } from './guestbar/plates'
 import { WaitingBench, KraftBag, TakeoutStandModel, STAND_TOP, STAND_SLOTS, WARM_TUB_Z, WarmTub, STAND_TURN, STAND_LIFT, STAND_GIVE, HeldKraftBag, RiderHelmet, RiderPack, heldBagTurn, BAG_GRIP } from './guestbar/takeoutStand'
 import { GuestLabel, CUP_AHEAD, CUP_SIDE, SeatDrink, PersonClock } from './guestbar/labels'
@@ -722,6 +724,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     prepNext?: number
     /** (item 1210) the same, taking the papers up as the shop shuts; and whether the seat being readied had its paper down (taken up first) */
     closeNext?: number; prepTake?: boolean
+    /** (item 1216) on a round along the bar taking the papers up as the shop shuts ('close') or laying new ones in the getting ready ('prep'),
+     * from setting off from their place to being back at it: how many papers are on their left hand (taken up, or new ones still to lay), and
+     * how long they've been on it (the cloth and the papers shown once their hands are out for them) */
+    round?: 'close' | 'prep'; papers?: number; roundT?: number
     /** (item 675) how far their tray's lifted (the bar's units) over the sink's top as they come up to it with what they've cleared, and as
      * they go from it after; whether the way back they're on is from tipping that into the sink */
     lift?: number; fromSink?: boolean
@@ -3152,6 +3158,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   /** each server's stack of dried plates, drawn on their tray while they carry it to the racks */
   const stackObjs = useRef<(THREE.Group | null)[]>([])
   const ragObjs = useRef<(THREE.Mesh | null)[]>([])
+  /** (item 1216) a paper in a floor server's hand (its four quarters to fold it by: one of each for each server) and the stack of them on their
+   * left hand; for each server, how many frames more the one in hand is drawn where it's been laid (till the bar's papers have it), and
+   * whether one's in hand, or a stack on it, this frame */
+  const paperQuarters = useRef<(THREE.InstancedMesh | null)[]>([])
+  const paperStacks = useRef<THREE.InstancedMesh | null>(null)
+  const heldLinger = useRef<number[]>([])
+  const paperShown = useRef({ held: [] as boolean[], stack: [] as boolean[], heldWas: false, stackWas: false })
   const shownRef = useRef<Shown[]>([])
   /** whether a guest's plate is the small one (item 169): what they ordered all small things, as Roasting says; unknown, the big one */
   const guestsNow = useRef(guests)
@@ -6398,6 +6411,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             if (n >= 0) {
               w.closeNext = j + 1
               w.seat = n
+              // (item 1216: the cloth in the right hand, the papers taken up to go on the left)
+              w.round = 'close'; w.papers = 0; w.roundT = 0
               go(backPath(wi, n), 'closeGo')
               return
             }
@@ -6408,6 +6423,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (!open && !SHOP.leaving && given && !ownerServes && wi !== H) {
             const n = prepSeat(wi, w.prepNext ?? 0)
             if (n >= 0) {
+              // (item 1216: the cloth in the right hand, on the left the new papers for each of their places still to lay)
+              let left = 0
+              while (prepSeat(wi, (w.prepNext ?? 0) + left) >= 0) left++
+              w.round = 'prep'; w.papers = left; w.roundT = 0
               w.prepNext = (w.prepNext ?? 0) + 1
               w.seat = n
               go(backPath(wi, n), 'prepGo')
@@ -6884,6 +6903,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           w.t = 0
           w.seat = -1
           w.broom = false
+          // (item 1216: back at their place from a round along the bar: the cloth and the papers put by)
+          w.round = undefined; w.papers = undefined; w.roundT = undefined
         }
       } else if (w.phase === 'clearGo' || w.phase === 'clearBack') walk(() => {
         if (w.phase === 'clearGo') {
@@ -6919,9 +6940,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         }
       } else if (w.phase === 'prepGo') walk(() => { faceBar(w, w.seat); w.phase = 'prepWipe'; w.t = 0; w.prepTake = !SHIKI.away.has(w.seat) })
       else if (w.phase === 'closeGo') walk(() => { faceBar(w, w.seat); w.phase = 'closeWipe'; w.t = 0 })
-      else if (w.phase === 'closeWipe' && w.t > TAKE_S + WIPE_S) {
+      else if (w.phase === 'closeWipe' && w.t >= paperLen(true, false)) {
         // (item 1210: its paper off for the night; on along the aisle to the next of their seats with one down, or back to their place, and
         // from there home)
+        // (item 1216: folded onto those on their left hand)
+        w.papers = (w.papers ?? 0) + 1
         SHIKI.away.add(w.seat)
         SHIKI.swap.delete(w.seat)
         SHIKI.used.delete(w.seat)
@@ -6932,10 +6955,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           w.seat = n
           go([w.pos.clone(), aisleBeside(from), aisleBeside(n), besideSeat(n)], 'closeGo')
         } else go(backPath(wi, w.seat), 'back')
-      } else if (w.phase === 'prepWipe' && w.t > (w.prepTake ? TAKE_S : 0) + WIPE_S) {
-        // (item 1210: its new paper down, slid in as the wipe ended)
+      } else if (w.phase === 'prepWipe' && w.t >= paperLen(!!w.prepTake, true)) {
+        // (item 1210: its new paper down; item 1216: laid by hand off those on their left, the one taken up (if it was still down) onto them)
+        w.papers = (w.papers ?? 0) + (w.prepTake ? 1 : 0) - 1
         SHIKI.away.delete(w.seat)
         SHIKI.swap.delete(w.seat)
+        // (the one in hand drawn on a frame or two more where it's laid, till the bar's papers have it again: none missing between)
+        heldLinger.current[wi] = 2
         // (item 1117: on along the aisle to the next of their seats, the shop not open yet; or back to their place)
         const n = !open && !SHOP.leaving ? prepSeat(wi, w.prepNext ?? 0) : -1
         if (n >= 0) {
@@ -7271,16 +7297,20 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (ownerServes) ownerAway('serve', w.phase !== 'idle')
       // (the plate up on the tray, the bar where it was wiped down with a cloth, twice along and back (the owner's))
       // (item 1117: and the getting ready's wipe of the bar, its own from its start)
-      // (item 1210: as the shop shuts, and in the getting ready where the paper's still down, the paper taken up first (TAKE_S), the bar wiped
-      // bare after)
-      const takeFirst = w.phase === 'closeWipe' || (w.phase === 'prepWipe' && !!w.prepTake)
-      const wipeT = w.phase === 'prepWipe' || w.phase === 'closeWipe' ? w.t - (takeFirst ? TAKE_S : 0) : w.t - CLEAR_WIPE_AT
-      if ((w.phase === 'prepWipe' || w.phase === 'closeWipe') && w.seat >= 0) {
-        // (taken up: lifted off its place toward them and folded away; in the getting ready, a new one slid in from the bar's edge over the
-        // wipe's last half second (barTableware's ShikiPapers))
-        const take = takeFirst ? Math.min(1, w.t / TAKE_S) : 1
-        const slide = w.phase === 'prepWipe' ? Math.min(1, Math.max(0, (wipeT - (WIPE_S - SLIDE_S)) / SLIDE_S)) : 0
-        SHIKI.swap.set(w.seat, { off: 0, lay: 0, at: performance.now(), take: slide > 0 ? 1 : take, slide })
+      // (item 1216, the owner's 「這過程還是不太OK，擦桌子記得要有抹布」 over item 1210's: as the shop shuts, and in the getting ready, at each
+      // place (game/service/barPaper's beats): up to the bar's edge; its paper (if one's down) taken up by the right hand, folded, onto those
+      // on the left; the bar wiped bare under the cloth; in the getting ready a new one off them, carried over its place opening out and laid.
+      // Its place bare from its being lifted till the round's done there (drawn in the hand below)
+      const seq = (w.phase === 'closeWipe' || w.phase === 'prepWipe') && w.seat >= 0
+      const takeUp = w.phase === 'closeWipe' || !!w.prepTake, layNew = w.phase === 'prepWipe'
+      const inRound = !!w.round && (w.phase === 'closeGo' || w.phase === 'closeWipe' || w.phase === 'prepGo' || w.phase === 'prepWipe' || w.phase === 'back')
+      if (inRound) w.roundT = (w.roundT ?? 0) + adv
+      else if (w.round) { w.round = undefined; w.papers = undefined; w.roundT = undefined }
+      const seqWipe = seq ? paperWipe(w.t, takeUp, layNew) : null
+      const wipeT = seq ? (seqWipe === null ? -1 : seqWipe * WIPE_S) : w.t - CLEAR_WIPE_AT
+      if (seq) {
+        if (takeUp && w.t < paperStart('lift', takeUp, layNew)) SHIKI.swap.delete(w.seat)
+        else SHIKI.swap.set(w.seat, { off: 0, lay: 0, at: performance.now(), bare: true })
       }
       // (item 1157: a place's used paper taken up with its plate (as it's lifted off), a new one laid over the wipe's last stroke, down in
       // the 0.35 s before the clean chopsticks are (laid with them, it came down through them): barTableware's ShikiPapers draws it)
@@ -7289,7 +7319,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         SHIKI.swap.set(w.seat, { off: Math.min(1, Math.max(0, (w.t - CRUMPLE_AT) / CRUMPLE_S)),
           lay: Math.min(1, Math.max(0, (w.t - (CLEAR_WIPE_AT + WIPE_S - LAY_S - 0.35)) / 0.35)), at: performance.now() })
       }
-      const wiping = (w.phase === 'clearTake' || w.phase === 'prepWipe' || w.phase === 'closeWipe') && wipeT > 0 && wipeT < WIPE_S && w.seat >= 0
+      const wiping = (w.phase === 'clearTake' || seq) && wipeT > 0 && wipeT < WIPE_S && w.seat >= 0
       if (o) o.userData.wipe = wiping ? wipeT / WIPE_S : undefined
       // (sweeping up broken glass: how long into it; the broom in hand there and back (StaffFigure, the owner's SweepBroom))
       // (wiping the floor after: stooped as they sweep, the broom put by, the cloth in their hand on the floor (item 116))
@@ -7366,7 +7396,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         : w.phase === 'clearTake' && w.t < CLEAR_WIPE_AT && clearHands() ? CLEAR_HANDS[wi]
         : w.phase === 'drop' && sinkHands() ? SINK_HANDS[wi]
           // (item 1133: ringing a customer up in the cashier's place: at the drawer as the money goes in and out of it)
-          : w.phase === 'tillAt' && PAY_HANDS.on ? PAY_HANDS : undefined
+          : w.phase === 'tillAt' && PAY_HANDS.on ? PAY_HANDS
+          // (item 1216: on their round along the bar, the cloth in the right hand and the papers on the left, where the round has them (below))
+          : inRound ? CLEAR_HANDS[wi] : undefined
+      if (o) o.userData.handsKeep = inRound || undefined
       // (item 1133: taking their plate up off the plating place, the right hand alone on it, leaning in to it as it's reached and up again
       // as it's lifted: the further along the plating place it lies, the further over (the far slots' plates lie beyond the near ones', and
       // there's no standing nearer them: the hand out 0.87 and the body upright, it was a hand off on its own))
@@ -7435,7 +7468,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // wipe: the right hand out on the top, along and back), on the near edge of the top where the plate was)
       let wipeAt: { p: THREE.Vector3; yaw: number; k: number } | null = null
       const rag = ragObjs.current[wi]
-      if (rag) rag.visible = wiping || w.phase === 'wipeFloor'
+      // (item 1216: and in the right hand all through a round along the bar, once it's out before them)
+      if (rag) rag.visible = wiping || w.phase === 'wipeFloor' || (inRound && (w.roundT ?? 0) >= ROUND_SHOW)
       // (the cloth on the floor over the drink, wiped round and round in front of them (item 116))
       if (rag && w.phase === 'wipeFloor' && frame.current) {
         const sp = SPILLS.list.find((x) => x.key === w.spill)
@@ -7451,26 +7485,30 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           }
         }
       }
-      if (wiping) {
+      if (wiping || seq) {
         const st = seats[w.seat], c = counters[st.counter], p = wipeT / WIPE_S
         // (along the bar where they stand beside it (besideAlong, item 591), in toward it only: wiped from WIPE_STAND's 0.34 along when they
         // stood at 0.45 or the end seat's other side, a step in that's a fifth of a second covered as much as 0.79 of the bar along it, a
         // jump of 0.67 to 0.89 m a frame (the Tester's dayaudit, clearTake))
         const stand = st.mid.clone().addScaledVector(c.lay, -WIPE_STAND[1]).addScaledVector(c.along, besideAlong[w.seat] ?? WIPE_STAND[0]).setY(w.pos.y)
-        const yaw = Math.atan2(c.lay.x, c.lay.z)
+        // (item 1216: on a round along the bar, turned to the place itself, its paper and where it's wiped, beside it as they stand (square to
+        // the bar, the place 38 degrees off to their side, the hand went out to it on its own past their shoulder))
+        const toPlace = seq ? plateAt(w.seat).sub(stand) : null
+        const yaw = toPlace ? Math.atan2(toPlace.x, toPlace.z) : Math.atan2(c.lay.x, c.lay.z)
         const k = Math.min(1, p / 0.15, (1 - p) / 0.15)
-        wipeAt = { p: stand, yaw, k: k * k * (3 - 2 * k) }
-        if (rag) {
+        // (item 1216: on a round along the bar, in to the bar's edge before anything's done at the place, out once it's all done: barPaper's)
+        wipeAt = { p: stand, yaw, k: seq ? paperIn(w.t, takeUp, layNew) : k * k * (3 - 2 * k) }
+        if (rag && !seq) {
           // (the cloth over where the plate stood (item 231: it wiped the bar in front of where they stood, beside the place), worked along it
           // and in toward them (StaffFigure's wipeStroke), the right hand on it, the left on the tray)
           const [wx, wz] = wipeStroke(p)
           const place = plateAt(w.seat)
-          rag.position.copy(place).addScaledVector(c.along, (wx - 0.06) * STAFF_SCALE * 1.15).addScaledVector(c.lay, (wz - WIPE_HAND_Z) * STAFF_SCALE * 1.15).setY(top + 0.006)
+          rag.position.copy(place).addScaledVector(c.along, (wx - 0.06) * STAFF_SCALE * 1.15).addScaledVector(c.lay, (wz - WIPE_HAND_Z) * STAFF_SCALE * 1.15).setY(top + RAG_UP)
           rag.rotation.y = yaw + Math.PI / 2 + Math.cos(p * Math.PI * 3 - Math.PI / 2) * 0.3
           const f = frame.current
           if (f && wi < CLEAR_HANDS.length) {
             const H = CLEAR_HANDS[wi], tr = trayAt()
-            f.localToWorld(H.right.copy(rag.position).setY(top + 0.03))
+            f.localToWorld(H.right.copy(rag.position).setY(top + RAG_UP + CLOTH_UNDER))
             CLEAR_SIDE.set(Math.cos(yaw), 0, -Math.sin(yaw))
             f.localToWorld(H.left.copy(tr).addScaledVector(CLEAR_SIDE, -0.11 * STAFF_SCALE).setY(tr.y + 0.01))
             if (o) o.userData.handsAt = H
@@ -7521,7 +7559,133 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const d = w.pos.clone().sub(counters[0].at), a = d.dot(counters[0].along), l = d.dot(counters[0].lay)
         if (a > kitchen.along[0] && a < kitchen.along[1] && l > kitchen.lay[0] && l < kitchen.lay[1]) o.position.y += -KITCHEN_DROP / scale
       }
+      // (item 1216, the owner's 「這過程還是不太OK，擦桌子記得要有抹布」: on a round along the bar (as the shop shuts, or in the getting ready),
+      // the cloth in the right hand and the papers stacked on the left, before them as they walk, up over the bar's top as they step in to
+      // it; at a place, the right hand on its paper as it's lifted and folded onto the stack, on the cloth as the bar's wiped, on a new one off
+      // the stack as it's carried over the place and laid (game/service/barPaper's beats): the paper in hand drawn here, its four quarters
+      // turned about its folds (guestbar/paperFold), and the stack; the hands put where they are (StaffFigure's handsAt). After the figure's
+      // put where it's drawn this frame, for them to go with it)
+      {
+        const f = frame.current, Q = paperQuarters.current, St = paperStacks.current, sh = paperShown.current
+        let held = false, stacked = false
+        if (inRound && o && f && St && Q.length === 4 && Q.every(Boolean) && wi < St.count) {
+          o.updateWorldMatrix(true, false)
+          PR.inv.copy(f.matrixWorld).invert()
+          const s = SHIKI_MID.s || 1, fs = f.matrixWorld.getMaxScaleOnAxis(), H = CLEAR_HANDS[wi], each = STACK_EACH * s
+          const inK = seq ? paperIn(w.t, takeUp, layNew) : 0
+          // (the two hands' places in their own frame: down before them as they walk, up to the bar's height stepped in to it; up in the first
+          // UP_BY of the step in, and down in the last of the step out: up with it, the stack's front went 2 cm into the bar's edge half way)
+          const upK = foldEase(inK / UP_BY)
+          o.localToWorld(H.left.lerpVectors(PAPER_HANDS.stack.walk, PAPER_HANDS.stack.bar, upK))
+          o.localToWorld(PR.ready.lerpVectors(PAPER_HANDS.cloth.walk, PAPER_HANDS.cloth.bar, upK))
+          o.localToWorld(PR.stackAt.lerpVectors(PAPER_HANDS.stack.walk, PAPER_HANDS.stack.bar, upK).add(STACK_ON))
+          PR.ax.setFromMatrixColumn(o.matrixWorld, 0).normalize()
+          PR.az.crossVectors(PR.ax, UP_Y).normalize()
+          /** how many are on the left hand `tq` into the place */
+          const nAt = (tq: number) => Math.max(0, (w.papers ?? 0) + (seq ? paperStackDelta(tq, takeUp, layNew) : 0))
+          H.right.copy(PR.ready)
+          const O0 = seq ? SHIKI_MID.at[w.seat] : undefined, X = seq ? SHIKI_MID.ax[w.seat] : undefined, Z = seq ? SHIKI_MID.az[w.seat] : undefined
+          if (seq && O0 && X && Z) {
+            const st = seats[w.seat], c = counters[st.counter], up = PAPER_HAND_UP * fs
+            o.getWorldPosition(PR.me)
+            // (its far half along the bar from them over onto the near, then its far half across the bar over onto the near: a quarter,
+            // nearest them, its plain back up)
+            const s1 = (PR.me.x - O0.x) * X.x + (PR.me.z - O0.z) * X.z >= 0 ? -1 : 1
+            const s2 = (O0.x - PR.me.x) * Z.x + (O0.z - PR.me.z) * Z.z >= 0 ? 1 : -1
+            PR.lifted.copy(O0).addScaledVector(UP_Y, PAPER_LIFT * s)
+            quarterMid(PR.qm, X, Z, s, s1, s2)
+            /** where a paper folded to a quarter lies on top of the stack `tq` into it (its middle, where its folds cross) */
+            const onStack = (tq: number, out: THREE.Vector3) => out.copy(PR.stackAt).addScaledVector(UP_Y, nAt(tq) * each).sub(PR.qm)
+            /** the middle of the paper in hand `tq` into it: lifted off its place; carried in an arc onto the stack; off it, carried over the
+             * place; down onto it */
+            const paperO = (tq: number, out: THREE.Vector3) => {
+              const { step, k } = paperAt(tq, takeUp, layNew), e = foldEase(k)
+              if (step === 'lift') return out.copy(O0).addScaledVector(UP_Y, PAPER_LIFT * s * e)
+              if (step === 'stow') return out.lerpVectors(PR.lifted, onStack(tq, PR.b), e).addScaledVector(UP_Y, 0.03 * s * Math.sin(Math.PI * k))
+              if (step === 'take') return onStack(tq, out)
+              if (step === 'carry') return out.lerpVectors(onStack(tq, PR.b), PR.lifted, e).addScaledVector(UP_Y, 0.03 * s * Math.sin(Math.PI * k))
+              if (step === 'lay') return out.copy(PR.lifted).addScaledVector(UP_Y, -PAPER_LIFT * s * e)
+              return out.copy(O0)
+            }
+            /** the hand on the paper in hand, by its near edge */
+            const grip = (tq: number, out: THREE.Vector3) => gripOf(out, paperO(tq, PR.o), X, Z, s, s1, s2).addScaledVector(UP_Y, up)
+            /** the hand on the cloth as the bar's wiped (the stroke's `p`, StaffFigure's wipeStroke, over where the plate stands) */
+            const ragHand = (p: number, out: THREE.Vector3) => {
+              const [wx, wz] = wipeStroke(p)
+              PR.rag.copy(st.plate).addScaledVector(c.along, (wx - 0.06) * STAFF_SCALE * 1.15).addScaledVector(c.lay, (wz - WIPE_HAND_Z) * STAFF_SCALE * 1.15).setY(top + RAG_UP + CLOTH_UNDER)
+              return f.localToWorld(out.copy(PR.rag))
+            }
+            const handAt = (tq: number, out: THREE.Vector3): THREE.Vector3 => {
+              const { step, k } = paperAt(tq, takeUp, layNew), e = foldEase(k)
+              const was = (s0: Parameters<typeof paperStart>[0]) => handAt(paperStart(s0, takeUp, layNew) - 1e-4, PR.a)
+              if (step === 'in') return out.copy(PR.ready)
+              if (step === 'reach') {
+                gripOf(PR.g, O0, X, Z, s, s1, s2).addScaledVector(UP_Y, up)
+                return out.lerpVectors(PR.ready, PR.g, e).addScaledVector(UP_Y, 0.06 * s * Math.sin(Math.PI * k))
+              }
+              if (step === 'wipe') {
+                ragHand(k, out)
+                // (from where the hand was (the cloth before them, or the stack on the left) out to the stroke's start over the first fifth of
+                // it, a third of a second: over an eighth, from before them it was 1.5 m in a fifth of a second, more than a hand may go
+                // (StaffFigure's HAND_SPEED), the cloth 17 cm ahead of it)
+                return k < WIPE_IN ? out.lerpVectors(was('wipe'), out, foldEase(k / WIPE_IN)) : out
+              }
+              if (step === 'take') {
+                was('take')
+                gripOf(PR.g, onStack(tq, PR.c), X, Z, s, s1, s2).addScaledVector(UP_Y, up)
+                return out.lerpVectors(PR.a, PR.g, e)
+              }
+              // (back off the place to before them first, still stood at the bar's edge; then back out with them: barPaper's OUT_HANDS)
+              if (step === 'out') return k < OUT_HANDS ? out.lerpVectors(was('out'), PR.ready, foldEase(k / OUT_HANDS)) : out.copy(PR.ready)
+              return grip(tq, out)
+            }
+            handAt(w.t, H.right)
+            // (bent at the waist toward it as the right hand goes out over the bar, the further the more (StaffFigure's lean): upright, the hand
+            // out 1.1 to 1.65 of the world from them went to the paper and wiped on its own)
+            const far = Math.hypot(H.right.x - PR.me.x, H.right.z - PR.me.z) * inK
+            o.userData.lean = PAPER_LEAN * foldEase((far - LEAN_FROM) / (LEAN_FULL - LEAN_FROM))
+            // (the paper in hand: from its being lifted to its being put on the stack; from its being taken off it to its being laid, and
+            // where it's been laid till they're done at the place)
+            const where = paperWhere(w.t, takeUp, layNew)
+            if (where.at === 'hand' || (layNew && w.t >= paperStart('lay', takeUp, layNew))) {
+              paperFrame(PR.m, paperO(w.t, PR.o), X, Z, s).premultiply(PR.inv)
+              for (let q = 0; q < 4; q++) Q[q]!.setMatrixAt(wi, PR.out.multiplyMatrices(PR.m, foldQuarter(PR.fq, q, where.fold, s1, s2)))
+              held = true
+            }
+          }
+          // (the cloth in the right hand, under it; on the bar under it as it's wiped, turned a little with the strokes)
+          const rag = ragObjs.current[wi]
+          if (rag) {
+            f.worldToLocal(rag.position.copy(H.right))
+            rag.position.y -= CLOTH_UNDER
+            rag.rotation.set(0, o.rotation.y + (seqWipe !== null && seqWipe > 0 ? Math.cos(seqWipe * Math.PI * 3 - Math.PI / 2) * 0.3 : 0), 0)
+          }
+          // (the stack on the left hand, the hand under its left part; once the hands are out for it)
+          const n = nAt(w.t)
+          if (n > 0 && (w.roundT ?? 0) >= ROUND_SHOW) {
+            PR.m.makeBasis(PR.ax, UP_Y, PR.az).scale(PR.sc.set((SHIKI_W / 2) * s, n * each, (SHIKI_D / 2) * s)).setPosition(PR.stackAt)
+            St.setMatrixAt(wi, PR.out.multiplyMatrices(PR.inv, PR.m))
+            stacked = true
+          }
+        }
+        if (!held) {
+          const l = heldLinger.current[wi] ?? 0
+          if (l > 0) { heldLinger.current[wi] = l - 1; held = true }
+          else if (sh.held[wi]) for (const q of Q) q?.setMatrixAt(wi, HIDE_M)
+        }
+        if (!stacked && sh.stack[wi]) St?.setMatrixAt(wi, HIDE_M)
+        sh.held[wi] = held
+        sh.stack[wi] = stacked
+      }
     })
+    // (item 1216: the papers in hand and the stacks shown only while someone has one; their copies sent again as they move)
+    {
+      const sh = paperShown.current, anyHeld = sh.held.some(Boolean), anyStack = sh.stack.some(Boolean)
+      if (anyHeld || sh.heldWas) for (const q of paperQuarters.current) if (q) { q.visible = anyHeld; q.instanceMatrix.needsUpdate = true }
+      if (paperStacks.current && (anyStack || sh.stackWas)) { paperStacks.current.visible = anyStack; paperStacks.current.instanceMatrix.needsUpdate = true }
+      sh.heldWas = anyHeld
+      sh.stackWas = anyStack
+    }
     // (item 1186: the balls not placed this frame put away)
     {
       const B = ballAt, I = balls.current
@@ -8450,7 +8614,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   // (item 767) the servers' stacks of dried plates and their cloths, the same for so many servers whatever else is drawn again: made once
   // for so many (made afresh with every redraw before, some 2.6 a second open with a crowd, their pointer's handlers new each time and set
   // again: the stacks 0.32% of a busy frame's work in development, the most of GuestBar3DImpl's lists after the customers')
-  const waiterCount = waiters.current.length
+  // (item 1216: as many as there may be servers (CLEAR_HANDS'), not as many as there are as this is drawn: the list's a ref, cut to one as the
+  // shop shut and they went home, and grown again the next day with nothing drawn again, the second server's cloth, papers and stack of
+  // plates weren't there to show (none in their hand all the getting ready, the papers laid by nobody's hand). Those not out are hidden)
+  const waiterCount = Math.max(waiters.current.length, CLEAR_HANDS.length)
   const waiterKit = useMemo(() => (
     <>
       {/* (a server's stack of dried plates, on their tray on the way from the dryer back to the racks) */}
@@ -8459,12 +8626,20 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           {Array.from({ length: 5 }, (_, i) => <group key={i} position={[0, i * NEST_GAP * IN_SINK, 0]} rotation-y={i * 1.1} scale={IN_SINK} name={`stack-plate-${i}`}><Plate design={i + 3} /></group>)}
         </group>
       ))}
-      {/* (each server's cloth, out on the bar as they wipe it down) */}
+      {/* (each server's cloth, out on the bar as they wipe it down; item 1216: in their right hand all through a round along the bar) */}
       {Array.from({ length: waiterCount }, (_, wi) => (
         <mesh key={`rag${wi}`} name={`bar-rag-${wi}`} ref={(o) => { ragObjs.current[wi] = o }} geometry={RAG_GEO} visible={false} raycast={() => {}}>
-          <meshToonMaterial color="#f2efe6" />
+          <meshToonMaterial color={RAG_COLOUR} />
         </mesh>
       ))}
+      {/* (item 1216: a paper in a floor server's hand as they take the bar's papers up or lay new ones, its four quarters to fold it by, one of
+          each for each server; the stack of them on their left hand. Shown only then; the bar's papers' own program) */}
+      {SHIKI_QUARTERS.map((g, q) => (
+        <instancedMesh key={`held-paper-${q}`} name={`held-paper-${q}`} args={[g, SHIKI_MAT, waiterCount]} receiveShadow frustumCulled={false} visible={false}
+          raycast={() => {}} ref={(m) => { paperQuarters.current[q] = m; if (m) hideAll(m) }} />
+      ))}
+      <instancedMesh name="held-paper-stacks" args={[SHIKI_STACK_GEO, SHIKI_MAT, waiterCount]} receiveShadow frustumCulled={false} visible={false}
+        raycast={() => {}} ref={(m) => { paperStacks.current = m; if (m) hideAll(m) }} />
     </>
   ), [waiterCount])
   return (
@@ -8914,6 +9089,14 @@ const CARRY_SYNC = { on: true }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __carrySync: CARRY_SYNC })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __staffPick: STAFF_PICK, __pickHands: PICK_HANDS })
 const BACK_DIR = new THREE.Vector3()
+/** (item 1216) scratch for a round along the bar's hands, cloth and papers (none made anew each frame) */
+const PR = { ready: new THREE.Vector3(), stackAt: new THREE.Vector3(), ax: new THREE.Vector3(), az: new THREE.Vector3(), me: new THREE.Vector3(),
+  o: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), g: new THREE.Vector3(), lifted: new THREE.Vector3(),
+  qm: new THREE.Vector3(), rag: new THREE.Vector3(), sc: new THREE.Vector3(), m: new THREE.Matrix4(), fq: new THREE.Matrix4(), inv: new THREE.Matrix4(),
+  out: new THREE.Matrix4() }
+const HIDE_M = new THREE.Matrix4().makeScale(0, 0, 0)
+/** every copy of an instanced mesh put away (drawn as nothing) */
+const hideAll = (m: THREE.InstancedMesh) => { for (let i = 0; i < m.count; i++) m.setMatrixAt(i, HIDE_M); m.instanceMatrix.needsUpdate = true }
 const STAFF_PASS = { on: true }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __staffPass: STAFF_PASS })
 /** (item 1133) how long a customer looks round at the server bringing their food (ms) */
