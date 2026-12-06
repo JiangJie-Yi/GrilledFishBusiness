@@ -34,6 +34,9 @@ export const PAPER_BALL_GEO = (() => {
   }
   g.computeVertexNormals()
   g.computeBoundingSphere()
+  // (item 1239: drawn with the papers' material (barTableware's SHIKI_MAT), which reads each copy's print, 0 or 1: a crumpled one's A, the
+  // print in patches over it either way)
+  g.setAttribute('shikiSide', new THREE.InstancedBufferAttribute(new Float32Array(64), 1))
   return g
 })()
 
