@@ -16,11 +16,13 @@ const log = (line) => {
 const sh = (cmd) => execSync(cmd, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim()
 
 // (the owner's, item 851: the probes' screenshots in shots/ kept three days, what's older sent to the Recycle Bin first thing each night,
-// whatever the push does after; scripts/prune-shots.ps1)
+// whatever the push does after; item 1259, the owner's 'remember to slim the project, regularly': the whole slimming now, scripts/slim.ps1
+// (a finished item's screenshots once idle too, the dev server's idle log, the last build, the root's old logs, git's packs), still all to
+// the Recycle Bin and before the push; its line has the project's size before and after)
 try {
-  log(`shots: ${sh('powershell -NoProfile -ExecutionPolicy Bypass -File scripts/prune-shots.ps1 -KeepDays 3')}`)
+  log(`slim: ${sh('powershell -NoProfile -ExecutionPolicy Bypass -File scripts/slim.ps1')}`)
 } catch (e) {
-  log(`shots: not pruned (${String(e.stderr ?? e.message).split('\n')[0]})`)
+  log(`slim: not done (${String(e.stderr ?? e.message).split('\n')[0]})`)
 }
 
 try {

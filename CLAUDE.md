@@ -106,6 +106,7 @@ data  ←  game  ←  scene  ←  ui  ←  shops/*  ←  app/  ←  App.tsx
 | `__triTop(n, 'piece'\|'mesh')`（dev console） | 三角面排行：照擺設（最近的 Movable id，沒有就最近的具名群組）列出畫出來的三角面最多的前 n 名（模型與描線分開、網格數、實例數）與全場總數、繪製數（不含陰影；`scene/render/triProfiler.ts`） |
 | `npm run bench` | 性能測試（`tests/e2e/bench.mjs`，需先開 dev server；真顯示卡、1920×1080）：總覽穩定後的繪製次數、三角面、幾何、貼圖、著色程式、回收後的 JS heap；接著依序切 1～9、0 號視角（每個停 `HOLD`，預設 1 秒）、關燈再開燈、進出開發者模式，記錄平均 FPS、1% Low、最差一格（另算不含開發者模式的）、巡航前後 heap 差，與最慢的幾格發生在哪一步；寫成 Markdown 表格（`OUT`，預設 `bench.md`）與同名 .json，`BEFORE=<舊的 .json>` 並排比較 |
 | `npm run build` | 型別檢查＋建置 |
+| `npm run slim` | 專案減肥（第 851、1259 項，店主：「記得固定將專案減肥」，常駐）：只清不進 git、會自己重新產生、沒有視窗在用的（12 小時沒寫入），一律送進資源回收筒（找得回來）：`shots/` 超過 3 天的截圖與做完的項目的截圖資料夾（還沒做完的項目的不動）、沒在寫的 `logs/dev-server.log`、上一次建置的 `dist/`、根目錄超過 3 天的 log；git 只 `git gc`（不改寫歷史）；印一行前後的大小與檔案數。每晚 00:05 的排程推之前先跑一次；`npm run slim -- -DryRun` 只列不動；細節在 `docs/DETAILS.md`「專案減肥」 |
 | `npm run lint` | oxlint |
 
 ## 行為驅動開發（BDD）
@@ -121,7 +122,7 @@ data  ←  game  ←  scene  ←  ui  ←  shops/*  ←  app/  ←  App.tsx
 
 ## 同步流程（本機優先）
 
-- **每天半夜自動推送**（店主要的，2026-11-06）：Windows 排程工作「JapaneseGrillSimulator nightly push」每天 00:05 跑 `scripts/nightly-push.mjs`（錯過時間的話電腦開著時補跑）：本機 `main` 有 GitHub 還沒有的提交，先跑 `npm test`，通過才 `git push origin main`（網站部署、版本 +0.01）；沒有新提交、GitHub 上有本機沒有的提交、或測試失敗就不推；不會自己提交沒提交的修改；每次記一行在 `logs/nightly-push.log`；`DRY=1 node scripts/nightly-push.mjs` 只試不推。
+- **每天半夜自動推送**（店主要的，2026-11-06）：Windows 排程工作「JapaneseGrillSimulator nightly push」每天 00:05 跑 `scripts/nightly-push.mjs`（錯過時間的話電腦開著時補跑）：先做專案減肥（`scripts/slim.ps1`，見「指令」的 `npm run slim`），接著本機 `main` 有 GitHub 還沒有的提交，先跑 `npm test`，通過才 `git push origin main`（網站部署、版本 +0.01）；沒有新提交、GitHub 上有本機沒有的提交、或測試失敗就不推；不會自己提交沒提交的修改；每次記一行在 `logs/nightly-push.log`；`DRY=1 node scripts/nightly-push.mjs` 只試不推。
 
 本機（`C:\Users\augus\Projects\JapaneseGrillSimulator`）是主；`main` 只從本機推，推上去就部署。雲端 chat（claude.ai 網頁上的 session）的修改**只推到 `cloud-work` 分支**，不碰 `main`。
 
