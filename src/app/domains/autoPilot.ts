@@ -252,9 +252,9 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
           for (const { w } of quits) talk('staff', tl(lang, `${personName(w, lang)}遞了辭呈：「老闆，我做到今天就好……」（好感度連續 ${QUIT_AFTER} 天低於 ${LOW_BOND}）`,
             `${personName(w, lang)}が辞表を出した：「店長、今日で辞めさせてください……」（好感度が${QUIT_AFTER}日続けて${LOW_BOND}未満）`,
             `${personName(w, lang)} handed in their notice: "Boss, today's my last day..." (their bond under ${LOW_BOND} ${QUIT_AFTER} days running)`))
-          for (const w of warns) talk('staff', tl(lang, `${personName(w, lang)}看起來很不開心，再這樣下去可能會辭職（稱讚、員工餐、讓人休息會好一點）`,
-            `${personName(w, lang)}はかなり不満そうだ。このままだと辞めるかも（褒める、まかない、休ませる）`,
-            `${personName(w, lang)} looks very unhappy and may quit (praise, a staff meal or rest would help)`))
+          for (const w of warns) talk('staff', tl(lang, `${personName(w, lang)}看起來很不開心，再這樣下去可能會辭職（稱讚、員工聚餐、讓人休息會好一點）`,
+            `${personName(w, lang)}はかなり不満そうだ。このままだと辞めるかも（褒める、食事会、休ませる）`,
+            `${personName(w, lang)} looks very unhappy and may quit (praise, a staff dinner or rest would help)`))
         }
         // (a bill still not paid with the last customer gone (their figure gone some way without getting to the till): paid on their way out
         // as anyone's is (item 210: counted as paid, its money in hand with no card's fee and never in the drawer), a card's or cash into the

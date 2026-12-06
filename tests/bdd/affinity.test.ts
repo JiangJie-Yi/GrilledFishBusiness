@@ -7,10 +7,10 @@ feature('員工對老闆的好感度', () => {
   scenario('新來的、或舊存檔沒有好感度的人從中間開始', ({ then }) => {
     then('是 50', () => { expect(bondOf(undefined)).toBe(BOND_START); expect(BOND_START).toBe(50) })
   })
-  scenario('稱讚、員工餐讓好感度上升', ({ given, then, and }) => {
+  scenario('稱讚、員工聚餐讓好感度上升', ({ given, then, and }) => {
     given('好感度 50', (w) => { w.b = 50 })
     then('稱讚一次 +3', (w) => { expect(bondAfter(w.b, 'praise')).toBe(53) })
-    and('一頓員工餐 +4', (w) => { expect(bondAfter(w.b, 'meal')).toBe(54) })
+    and('一次員工聚餐 +4', (w) => { expect(bondAfter(w.b, 'meal')).toBe(54) })
   })
   scenario('工作超過十小時、累壞了回家、店裡付不出錢都會讓好感度下降', ({ given, when, then }) => {
     given('好感度 50', (w) => { w.b = 50 })
