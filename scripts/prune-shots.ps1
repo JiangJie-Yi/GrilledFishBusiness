@@ -48,7 +48,22 @@ foreach ($e in Get-ChildItem -LiteralPath $Root -Force) {
     if ($old.Count -eq 0) { continue }
     $sum = ($old | Measure-Object Length -Sum).Sum
     if ($old.Count -eq $all.Count) {
-      if (-not $DryRun) { try { $FS::DeleteDirectory($e.FullName, $UI, $BIN) } catch { $failed += $old.Count; continue } }
+      # (a folder at once can be refused by the shell, "This function is not supported on this system" (item 1259, 12-07: till1213's 159
+      # files, 136 MB, while each of its four subfolders went): then its subfolders one at a time and its own files; what's left counted)
+      if (-not $DryRun) {
+        try { $FS::DeleteDirectory($e.FullName, $UI, $BIN) } catch {
+          $left = 0
+          foreach ($c in Get-ChildItem -LiteralPath $e.FullName -Force) {
+            try { if ($c.PSIsContainer) { $FS::DeleteDirectory($c.FullName, $UI, $BIN) } else { $FS::DeleteFile($c.FullName, $UI, $BIN) } }
+            catch { $left += @(if ($c.PSIsContainer) { Get-ChildItem -LiteralPath $c.FullName -Recurse -File -Force } else { $c }).Count }
+          }
+          if ($left) {
+            $gone = @($old | Where-Object { -not (Test-Path -LiteralPath $_.FullName) })
+            $failed += $left; $files += $gone.Count; $bytes += ($gone | Measure-Object Length -Sum).Sum
+            continue
+          }
+        }
+      }
       $files += $old.Count; $bytes += $sum
     } else {
       foreach ($f in $old) {
