@@ -126,7 +126,8 @@ if (typeof document !== 'undefined') { const g = new THREE.Group(); g.add(new TH
 /** an emote's way of popping up: from nothing, past its size, back (s since it began) */
 const pop = (s: number) => (s >= 0.32 ? 1 : s <= 0 ? 0 : 1 + 2.4 * Math.pow(s / 0.32 - 1, 3) + 1.4 * Math.pow(s / 0.32 - 1, 2))
 
-export type Emote = { g: THREE.Group; update: (t: number, e: CrewEmote, level: number) => void }
+/** (item 1221: `main`, the sticker showing, among the marks the page's bubbles keep clear of: scene/people/overheadMarks) */
+export type Emote = { g: THREE.Group; main: THREE.Sprite; update: (t: number, e: CrewEmote, level: number) => void }
 
 /** (item 388) an emote's sticker as a picture for a page (the game's guide shows each by what it means, as it is over their heads): its
  * data URL; none drawn (no page), '' */
@@ -230,5 +231,5 @@ export function makeEmote(top: number, side: number): Emote {
       }
     }
   }
-  return { g, update }
+  return { g, main, update }
 }

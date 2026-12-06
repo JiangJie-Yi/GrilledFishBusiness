@@ -193,8 +193,9 @@
   transform-origin: 50% 100%;
   animation: g3-say-in 0.38s ease-out, g3-say-out 0.3s ease-in var(--out, 600s) forwards;
 }
-/* (more lines up than are let be at once: the oldest put away, StaffWords' spreadBubbles) */
-.g3-say.is-crowded {
+/* (more lines up than are let be at once: the oldest put away; and (item 1221) a bubble, the dots too, with no place near its speaker
+   clear of the rest over heads, put away a moment: StaffWords' spreadBubbles) */
+.g3-bubble.is-crowded {
   visibility: hidden;
 }
 

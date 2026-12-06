@@ -2,6 +2,9 @@
    chip, as the speech bubbles are */
 .staff-status {
   display: inline-block;
+  /* (item 1221: moved clear of the emotes and faces over heads as need be, lifted or a little aside, StaffWords' spreadBubbles; eased
+     there) */
+  transition: translate 0.2s ease-out;
   padding: 1px 8px;
   border: 1px solid rgb(230 200 160 / 0.25);
   border-radius: 8px;
@@ -17,6 +20,15 @@
 .staff-badges {
   display: inline-flex;
   gap: 3px;
+  /* (item 1221: moved clear of the emotes and faces over heads as need be, lifted or a little aside, StaffWords' spreadBubbles; eased
+     there) */
+  transition: translate 0.2s ease-out;
+}
+/* (item 1221) the badges and the stock keeper's chip given way to a line of theirs with no room over their head otherwise (StaffWords'
+   spreadBubbles; the owner's answer at the time: 同一人說話時狀態牌讓位); back as the line goes */
+.staff-badges.is-yielding,
+.staff-status.is-yielding {
+  visibility: hidden;
 }
 .staff-badge {
   display: inline-flex;

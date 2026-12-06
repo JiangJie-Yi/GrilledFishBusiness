@@ -23,6 +23,7 @@ import { cloth } from './patterns'
 import type { Mood } from './people'
 import { warmLater } from '@/scene/render/Prewarm'
 import { crownOf, puffBurst } from './angerPuffs'
+import { OVERHEAD_MARKS } from './overheadMarks'
 import { VINYL } from '@/game/guests/rainGear'
 import { ROD_TIP, canopyScale, coatPictures, rainMats, useKasa, type GearAt } from './rainGear3D'
 
@@ -838,6 +839,13 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
     g.visible = false
     return { g, vein, steam }
   }, [fig])
+  // (item 1221: the mark among those the page's bubbles keep clear of, while the figure's about; theirs (their label's `g<id>`), a bubble
+  // of theirs ends its tail on it)
+  useEffect(() => {
+    fx.vein.userData.who = `g${id}`
+    OVERHEAD_MARKS.add(fx.vein)
+    return () => { OVERHEAD_MARKS.delete(fx.vein) }
+  }, [fx, id])
   // (a drink in their hand rides with it: handL is at the figure's -x, which facing +z is its right hand (the chopsticks and a drink in the
   // right, the phone and the briefcase in the left: parts of the one mesh))
   useEffect(() => {

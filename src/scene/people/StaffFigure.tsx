@@ -18,6 +18,7 @@ import { ATMOS, CREW_BONDS, CREW_LOAD, CREW_MOOD, ON_DUTY, RUSH, SPEAKERS, STAFF
 import { crewMood, heardAt, loadFor, newCrewMood, type CrewEmote, type CrewMoodState } from '@/game/staff/crewMood'
 import { CREW_BUSY, CREW_TIRED } from '@/data/crewMoodLines'
 import { makeEmote, type Emote } from './crewEmote'
+import { OVERHEAD_MARKS } from './overheadMarks'
 import { activityOf } from '@/data/staff'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { FigureHit } from './FigureHit'
@@ -740,7 +741,11 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   const stepPh = useRef(0)
   const emoteWas = useRef<CrewEmote>('none')
   const pressedWas = useRef(false)
-  useEffect(() => () => { emoteRef.current?.g.removeFromParent(); emoteRef.current = null }, [fig])
+  useEffect(() => () => {
+    const e = emoteRef.current
+    if (e) { e.g.removeFromParent(); OVERHEAD_MARKS.delete(e.main) }
+    emoteRef.current = null
+  }, [fig])
   const broom = useMemo(() => makeHandBroom(), [])
   const pan = useMemo(() => makeDustpan(), [])
   useEffect(() => { fig.root.add(broom, pan); return () => { fig.root.remove(broom, pan) } }, [fig, broom, pan])
@@ -797,6 +802,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       const top = tall.current / sy
       emoteRef.current = makeEmote(top, top * 0.36)
       fig.root.add(emoteRef.current.g)
+      // (item 1221: among the marks the page's bubbles and badges keep clear of; theirs, a bubble of theirs ends its tail on it)
+      emoteRef.current.main.userData.who = id
+      OVERHEAD_MARKS.add(emoteRef.current.main)
     }
     const shows: CrewEmote = feeling && ((o.parent?.userData as { fade?: number } | undefined)?.fade ?? 1) > 0.5 && o.visible ? feeling.emote : 'none'
     if (!viewer && o.visible) {

@@ -966,7 +966,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       <BlobShadow r={0.17} />
       <StaffFigure id={who.id} role="stock" look={who.look} />
       <Html position={[0, 1.95, 0]} center zIndexRange={zr(19, 9)} style={NO_POINTER}>
-        <span ref={statusEl} className="staff-status" />
+        <span ref={statusEl} className="staff-status" data-who={who.id} />
       </Html>
       <mesh ref={(o) => { held.current.crate = o }} position={[0, HELD_AT[1] + 0.06, HELD_AT[2]]} visible={false}>
         <boxGeometry args={[0.22, 0.13, 0.16]} />

@@ -49,7 +49,8 @@ export const GuestLabel = memo(function GuestLabel({ id, y, dots, rating, angry,
   useEffect(() => { if (loved) joySound() }, [loved])
   return (
     <Html position={at} center zIndexRange={LABEL_Z} style={LABEL_STYLE}>
-      <div className="g3-label" ref={(el) => onEl(id, el)}>
+      {/* (item 1221: whose it is, for the bubbles' layout (StaffWords' spreadBubbles): their bubble's tail ends on their own face) */}
+      <div className="g3-label" data-who={`g${id}`} ref={(el) => onEl(id, el)}>
         {/* (a bubble only while there's something to say (the owner's): a line, or the dots of waiting to order; their kind over it in
             yellow, no number; nothing at all over someone just sitting there, not even their name) */}
         {say ? <Say key={say.key} text={say.text} who={name} heart={partner} ms={say.ms} pace={guestPace(id)} breath={guestBreath(id)} />
