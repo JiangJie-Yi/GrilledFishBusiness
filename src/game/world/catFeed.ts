@@ -6,6 +6,9 @@
  * his fire through business, he's the one turning what's on it; a cat that knows the shop comes when he's free): it calls a while and gives
  * up if he doesn't come. Pure: whether a visit is one (begs), where it sits, where he stands and where the fish goes (begSpot), how often it
  * calls (meowGap), his beats out there (feedBeat), how much of the fish is left as it eats (fishLeft).
+ * (Item 1225, the owner's 「超怪，盤子都沒有」: the fish on the bare earth) The fish goes out on a plate (guestbar/catPlate): carried out in
+ * both his hands, put down before it, the fish lying on it; he waits by it till it's eaten it all, takes the plate up and carries it back in
+ * (feedOn, the take). Called in before he's taken it up, it's left there, and he goes out for it once he's free again (FETCH_ORDER).
  */
 
 /** of the visits that come while he's free, how many come to be fed (the rest pass by as before: two or three a day while the shop's shut) */
@@ -34,9 +37,11 @@ export const meowGap = (seen: boolean, r: number) => {
 export const BEG_OFF: [number, number] = [0.66, 0.76]
 /** how far from it he stands, and the fish's middle from it (the street's units: his round body 0.225 from his middle to his belly, the fish
  * 0.18 long; the fish's tail 0.07 before his belly, its head a cat's step before its nose as it sits, his hand from his crouch on its back
- * as it eats) */
-export const STAND_OFF = 0.66, FISH_OFF = 0.32
-/** where he crouches and where the fish goes, for one sat at `x` on the strip's line on its side of the door's way (0 the bins') */
+ * as it eats); (item 1225) the fish on its plate, the plate's middle 0.02 further from him than the fish's was (0.32): his palms on its near
+ * rim crouched to it, putting it down and taking it up, the backs of his mittens were 2.4 cm into his belly */
+export const STAND_OFF = 0.66, FISH_OFF = 0.3
+/** where he crouches and where the fish goes, for one sat at `x` on the strip's line on its side of the door's way (0 the bins'); (item
+ * 1225) the plate's middle where the fish's is, the fish lying along it */
 export function besideCat(x: number, laneZ: number, side: 0 | 1) {
   const k = side === 0 ? 1 : -1
   return { stand: { x: x + k * STAND_OFF, z: laneZ }, fish: { x: x + k * FISH_OFF, z: laneZ } }
@@ -49,37 +54,50 @@ export function begSpot(door: [number, number], laneZ: number, side: 0 | 1, r: n
   return { cat: { x, z: laneZ }, ...besideCat(x, laneZ, side) }
 }
 
-/** his beats out there (s): crouched down beside it, turned to it; the fish put down before it (let go LET_GO into it); a moment's wait as
- * it gets up and steps to it; its head stroked as it eats (STROKES times); watching it eat, his hands on his knees; up again */
-export const FEED_BEAT = { kneel: 0.6, put: 0.9, wait: 0.7, pet: 3.0, watch: 1.4, rise: 0.6 }
+/** his beats out there (s): crouched down beside it, turned to it; the plate with the fish on it put down before it (let go LET_GO into
+ * it); a moment's wait as it gets up and steps to it; its head stroked as it eats (STROKES times); watching it eat, his hands on his knees
+ * (item 1225: held till it's eaten it all, feedOn); the plate taken up off the street (in his hands TAKE_AT into it); up again with it */
+export const FEED_BEAT = { kneel: 0.6, put: 0.9, wait: 0.7, pet: 3.0, watch: 1.4, take: 0.9, rise: 0.6 }
 export type FeedBeat = keyof typeof FEED_BEAT
-export const FEED_ORDER: readonly FeedBeat[] = ['kneel', 'put', 'wait', 'pet', 'watch', 'rise']
-export const LET_GO = 0.6
+export const FEED_ORDER: readonly FeedBeat[] = ['kneel', 'put', 'wait', 'pet', 'watch', 'take', 'rise']
+/** (item 1225) out only for the plate, left there as he was called in before he'd taken it up: down by it, taken up, up again */
+export const FETCH_ORDER: readonly FeedBeat[] = ['kneel', 'take', 'rise']
+export const LET_GO = 0.6, TAKE_AT = 0.45
 export const STROKES = 3
-/** the whole of his time out there (s) */
-export const feedLen = () => FEED_ORDER.reduce((a, b) => a + FEED_BEAT[b], 0)
+/** (item 1225) the longest he waits by it past his watch's own (s): it eats it in EAT_S; never this long, but for one that never does */
+export const WATCH_MOST = 14
+/** the whole of his time out there (s), held for none of it */
+export const feedLen = (order = FEED_ORDER) => order.reduce((a, b) => a + FEED_BEAT[b], 0)
 /** which beat he's at `t` into it, and how far through it (0..1); past the end, the last at its end */
-export function feedBeat(t: number): { beat: FeedBeat; k: number } {
+export function feedBeat(t: number, order = FEED_ORDER): { beat: FeedBeat; k: number } {
   let at = 0
-  for (const b of FEED_ORDER) {
+  for (const b of order) {
     if (t < at + FEED_BEAT[b]) return { beat: b, k: Math.max(0, (t - at) / FEED_BEAT[b]) }
     at += FEED_BEAT[b]
   }
-  return { beat: 'rise', k: 1 }
+  return { beat: order[order.length - 1], k: 1 }
 }
 /** when a beat begins (s) */
-export const beatAt = (beat: FeedBeat) => {
+export const beatAt = (beat: FeedBeat, order = FEED_ORDER) => {
   let at = 0
-  for (const b of FEED_ORDER) { if (b === beat) return at; at += FEED_BEAT[b] }
+  for (const b of order) { if (b === beat) return at; at += FEED_BEAT[b] }
   return at
 }
 /** how far down he's crouched (0 stood .. 1): down through the kneel, up through the rise */
-export function crouchOf(t: number) {
-  const { beat, k } = feedBeat(t)
+export function crouchOf(t: number, order = FEED_ORDER) {
+  const { beat, k } = feedBeat(t, order)
   return beat === 'kneel' ? k : beat === 'rise' ? 1 - k : 1
 }
-/** whether the fish is out of his hand (put down) `t` into it */
+/** whether the plate (the fish on it) is out of his hands (put down) `t` into it */
 export const fishDown = (t: number) => t >= beatAt('put') + LET_GO * FEED_BEAT.put
+/** (item 1225) whether the plate's back in his hands (taken up off the street) `t` into his beats */
+export const plateUp = (t: number, order = FEED_ORDER) => t >= beatAt('take', order) + TAKE_AT * FEED_BEAT.take
+/** (item 1225) his beats on `dt` from `t`: held at his watch's end till it's eaten it all (`done`: or it's gone, or he's waited WATCH_MOST) */
+export function feedOn(t: number, dt: number, done: boolean, order = FEED_ORDER) {
+  const end = beatAt('take', order)
+  if (done || t > end || !order.includes('watch')) return t + dt
+  return Math.min(end, t + dt)
+}
 
 /** how long it takes over the fish (s), and licking itself clean after */
 export const EAT_S = 9, LICK_S = 4

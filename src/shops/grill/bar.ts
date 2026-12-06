@@ -360,7 +360,10 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
  * (`toCat`, level, of length one); the tops of its head and its back as they are each frame (on its fur: his hand strokes it); how much of the fish it's eaten (0..1); its visit
  * over (`gone`: fed and on its way, or given up waiting); the earth's height under a point (`groundW`: the stepping stone's where it's on it).
  * His: whether he's free to come out to one (`free`: the shop shut, at his fire with nothing asked of him: a cat comes to be fed only then),
- * on his way out to it or out there (`coming`), where he is meanwhile (`boss`), the fish put down before it (`down`)
+ * on his way out to it or out there (`coming`), where he is meanwhile (`boss`), the fish put down before it (`down`).
+ * (Item 1225, the owner's 「超怪，盤子都沒有」) The fish goes out on a plate (guestbar/catPlate): where it's to lie on the street (`plateAt`
+ * its foot's middle, `plateQ` its turn: its +z toward the cat), the fish on it (`fishAt`); `down` the plate (the fish on it) lying there,
+ * from his letting go of it till he takes it up again (left there if he's called in first: he goes out for it once he's free)
  */
 export const CAT_FEED = keep(import.meta.hot, 'CAT_FEED', {
   call: false, since: 0,
@@ -368,6 +371,7 @@ export const CAT_FEED = keep(import.meta.hot, 'CAT_FEED', {
   /** (its back between its shoulders, each frame, his hand on it as it eats; the fish as it's to lie on the street, its whole matrix: his
    * copy in his hand put down to just that, the cat's shown there as he lets go) */
   back: new THREE.Vector3(), fishAt: new THREE.Matrix4(),
+  plateAt: new THREE.Vector3(), plateQ: new THREE.Quaternion(),
   eaten: 0, gone: false, groundW: null as ((w: THREE.Vector3) => number) | null,
   free: false, coming: false, boss: new THREE.Vector3(), down: false,
 })

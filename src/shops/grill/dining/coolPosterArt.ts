@@ -85,6 +85,12 @@ type Arm = {
   w: P
   /** holding the drink (its fingers round it), on her hip, behind her head (out of sight), or open, down by her */
   hand: 'hold' | 'hip' | 'head' | 'open'
+  /** (item 1253) a hand that holds or is on her hip: where its knuckles are (the middle of their row), which way its fingers go from there
+   * (an angle, 0 the picture's right, y down) and how far they show; holding, its thumb over what it holds or out of sight behind it */
+  k?: P
+  fa?: number
+  fl?: number
+  thumb?: 'over' | 'behind'
 }
 export type Girl = {
   /** where her crown is on the poster, and her head's height there */
@@ -126,8 +132,8 @@ const LINE = '#4a2418'
 const LEG_HOLE: SP[] = [[-0.6, 3.72], [-0.36, 3.84], [-0.2, 3.95], [-0.1, 4.02]]
 
 /**
- * One of the posters' girls (see Girl). `hold` draws the drink in her hand at the given poster point (pixels), after all of her but the
- * fingers round it.
+ * One of the posters' girls (see Girl). `hold` draws the drink in her hand, its place from the given poster point (pixels: her knuckles'
+ * where they are round it), after all of her but the hand round it.
  */
 export function drawGirl(g: Ctx, G: Girl, hold?: (x: number, y: number) => void) {
   const px = 1 / G.H
@@ -169,15 +175,19 @@ export function drawGirl(g: Ctx, G: Girl, hold?: (x: number, y: number) => void)
   // ---- her hair behind her
   g.save(); headTo(); hairBack(g, G, px); g.restore()
 
-  // ---- her arms' bones
+  // ---- her arms' bones (item 1253: one outline round the whole arm folded over itself where it bent, its line kinked across it): the upper
+  // arm round at its shoulder, fuller at the biceps, slim to the elbow and its point a little past it; the forearm fuller under the elbow,
+  // slim to the wrist; each its own shape, the forearm over the upper arm where they cross
   const shoulder = (s: number): P => { const [x, y] = D([s * 0.74, 1.6]); return [x, y] }
-  const armChain = (s: number, A: Arm): [number, number, number][] => {
-    const S = shoulder(s), E = A.e, W = A.w
-    const lerp = (a: P, b: P, t: number): P => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
-    return [
-      [...S, 0.31], [...lerp(S, E, 0.3), 0.3], [...lerp(S, E, 0.65), 0.255], [...E, 0.2],
-      [...lerp(E, W, 0.28), 0.215], [...lerp(E, W, 0.72), 0.165], [...W, 0.135],
-    ] as [number, number, number][]
+  const lerp = (a: P, b: P, t: number): P => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+  const upperArm = (s: number, A: Arm): [number, number, number][] => {
+    const S = shoulder(s), E = A.e, d = Math.hypot(E[0] - S[0], E[1] - S[1]) || 1
+    const tip: P = [E[0] + ((E[0] - S[0]) / d) * 0.035, E[1] + ((E[1] - S[1]) / d) * 0.035]
+    return [[...S, 0.3], [...lerp(S, E, 0.3), 0.262], [...lerp(S, E, 0.62), 0.222], [...lerp(S, E, 0.88), 0.178], [...tip, 0.13]]
+  }
+  const foreArm = (A: Arm): [number, number, number][] => {
+    const E = A.e, W = A.w
+    return [[...E, 0.168], [...lerp(E, W, 0.2), 0.192], [...lerp(E, W, 0.5), 0.162], [...lerp(E, W, 0.8), 0.128], [...W, 0.112]]
   }
   // ---- her legs
   const legs: [number, number, number][][] = [
@@ -272,16 +282,18 @@ export function drawGirl(g: Ctx, G: Girl, hold?: (x: number, y: number) => void)
     g.beginPath(); g.arc(rx, ry, 0.045, 0, Math.PI * 2); g.lineWidth = 2.4 * px; g.strokeStyle = G.trim; g.stroke()
   }
 
-  // ---- her arms, over her body: its line all round each but across its top, inside her body's outline near her shoulder (where it comes
-  // out of her)
+  // ---- her arms, over her body: the upper arm's line all round it but across its top, inside her body's outline near her shoulder (where
+  // it comes out of her); the forearm over it, its line all round
   const arm = (s: number, A: Arm) => {
-    const out = limbOutline(armChain(s, A))
-    const path = () => curve(g, out)
-    shaded(path, G.skin, G.skinShade, [-0.06, -0.03])
+    const up = limbOutline(upperArm(s, A)), upPath = () => curve(g, up)
+    shaded(upPath, G.skin, G.skinShade, [-0.06, -0.03])
     const S = shoulder(s)
-    g.save(); g.beginPath(); g.rect(-6, -3, 12, 14); curve(g, torso); g.clip('evenodd'); g.beginPath(); path(); ink(); g.restore()
+    g.save(); g.beginPath(); g.rect(-6, -3, 12, 14); curve(g, torso); g.clip('evenodd'); g.beginPath(); upPath(); ink(); g.restore()
     g.save(); g.beginPath(); curve(g, torso); g.clip(); g.beginPath(); g.rect(-6, -3, 12, 14); g.arc(S[0], S[1], 0.42, 0, Math.PI * 2); g.clip('evenodd')
-    g.beginPath(); path(); ink(); g.restore()
+    g.beginPath(); upPath(); ink(); g.restore()
+    const fo = limbOutline(foreArm(A)), foPath = () => curve(g, fo)
+    shaded(foPath, G.skin, G.skinShade, [-0.05, -0.03])
+    g.beginPath(); foPath(); ink()
   }
   arm(-1, G.l)
   arm(1, G.r)
@@ -294,10 +306,11 @@ export function drawGirl(g: Ctx, G: Girl, hold?: (x: number, y: number) => void)
   g.save(); headTo(); head(g, G, px); g.restore()
 
   g.restore()
-  // (the drink, in the poster's pixels, then her fingers over it in her own measure again)
+  // (the drink, in the poster's pixels, its place from her knuckles', then her hand over it in her own measure again)
   for (const [s, A] of [[-1, G.l], [1, G.r]] as const) {
     if (A.hand !== 'hold') continue
-    hold?.(G.x + A.w[0] * G.H, G.y + A.w[1] * G.H)
+    const K = A.k ?? A.w
+    hold?.(G.x + K[0] * G.H, G.y + K[1] * G.H)
     g.save()
     g.translate(G.x, G.y); g.scale(G.H, G.H); g.lineJoin = 'round'; g.lineCap = 'round'
     hand(g, A, G, px, s)
@@ -305,30 +318,78 @@ export function drawGirl(g: Ctx, G: Girl, hold?: (x: number, y: number) => void)
   }
 }
 
-/** a hand: round the drink (fingers across it), on her hip (fingers forward round its bone), or open */
+/** (item 1253, the owner's 「手這邊可以調一下」: they were a mitten flat on her bikini and a lump under the drink, a third of a real one's
+ * size) a hand, as big as a real one (wrist to fingertips about two thirds of her head's height), in her measure, lit from the upper left.
+ * Holding: the back of it from the wrist to its knuckles at the side of what it holds, its four fingers round the front of it (their backs
+ * to you, each its own, a crease at its middle joint, the little finger shortest, a touch lower at their middle as a cylinder's front is
+ * seen from a little above), the thumb over the top of it (a mug's handle) or out of sight behind it. On her hip: the wrist bent, the back
+ * of it to you at her waist's side, its four fingers together down over her hip and curling in round it, their nails painted, the thumb
+ * behind her. Open: down by her, its fingers together */
 function hand(g: Ctx, A: Arm, G: Girl, px: number, s: number) {
-  const [wx, wy] = A.w
-  const dx = A.w[0] - A.e[0], dy = A.w[1] - A.e[1], d = Math.hypot(dx, dy) || 1
-  const ux = dx / d, uy = dy / d
+  const W = A.w
+  const add = (a: P, b: P, k = 1): P => [a[0] + b[0] * k, a[1] + b[1] * k]
+  const lerp = (a: P, b: P, t: number): P => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+  /** a part of it: in shade, then lit a touch up and left, its ink line */
+  const part = (pts: SP[], lw = 1.4) => {
+    const path = () => curve(g, pts)
+    g.save(); g.beginPath(); path(); g.clip()
+    g.fillStyle = G.skinShade; g.fill()
+    g.translate(-0.026, -0.018); g.beginPath(); path(); g.fillStyle = G.skin; g.fill()
+    g.restore()
+    g.beginPath(); path(); g.lineWidth = lw * px; g.strokeStyle = LINE; g.stroke()
+  }
+  /** a nail on a finger's tip: (x, y), along `d`, `t` the finger's width */
+  const nail = (at: P, d: P, t: number) => {
+    g.save(); g.translate(at[0], at[1]); g.rotate(Math.atan2(d[1], d[0]))
+    g.beginPath(); g.ellipse(0, 0, t * 0.42, t * 0.3, 0, 0, Math.PI * 2)
+    g.fillStyle = G.lips; g.fill(); g.lineWidth = 0.8 * px; g.strokeStyle = LINE; g.stroke()
+    g.fillStyle = 'rgba(255,255,255,0.55)'; g.beginPath(); g.ellipse(-t * 0.08, -t * 0.1, t * 0.16, t * 0.07, 0, 0, Math.PI * 2); g.fill()
+    g.restore()
+  }
   g.save()
-  g.translate(wx, wy)
-  g.rotate(Math.atan2(uy, ux))
-  // (in the hand's own frame: x along the forearm past the wrist)
-  if (A.hand === 'hold') {
-    // (a loose fist: the back of the hand, four fingers curled over, the thumb)
-    g.beginPath(); curve(g, [[-0.02, -0.08], [0.16, -0.1], [0.27, -0.03], [0.26, 0.09], [0.12, 0.12], [0, 0.08]])
-    g.fillStyle = G.skin; g.fill(); g.lineWidth = 1.6 * px; g.strokeStyle = LINE; g.stroke()
-    g.lineWidth = 1.1 * px; g.strokeStyle = G.skinShade
-    for (const t of [0.07, 0.13, 0.19]) { g.beginPath(); g.moveTo(t + 0.06, -0.06); g.quadraticCurveTo(t + 0.09, 0.0, t + 0.06, 0.07); g.stroke() }
-  } else if (A.hand === 'hip') {
-    // (the palm on her hip, the fingers down and forward round it)
-    g.beginPath(); curve(g, [[-0.03, -0.07], [0.14, -0.09], [0.3, -0.05], [0.36, 0.03], [0.28, 0.09], [0.1, 0.09], [-0.02, 0.06]])
-    g.fillStyle = G.skin; g.fill(); g.lineWidth = 1.6 * px; g.strokeStyle = LINE; g.stroke()
-    g.lineWidth = 1.1 * px; g.strokeStyle = G.skinShade
-    for (const t of [0.2, 0.26]) { g.beginPath(); g.moveTo(t, -0.06 * s); g.lineTo(t + 0.08, -0.01 * s); g.stroke() }
+  if (A.hand === 'hold' || A.hand === 'hip') {
+    const K = A.k ?? W, fa = A.fa ?? 0, fl = A.fl ?? 0.28, hold = A.hand === 'hold'
+    const fd: P = [Math.cos(fa), Math.sin(fa)]
+    // (its knuckles' row, from the index to the little finger: holding, the index on top; on her hip, the index toward her middle)
+    let r: P = [-fd[1], fd[0]]
+    if (hold ? r[1] < 0 : Math.sign(r[0]) !== s) r = [-r[0], -r[1]]
+    const dw = Math.hypot(K[0] - W[0], K[1] - W[1]) || 1, ha: P = [(K[0] - W[0]) / dw, (K[1] - W[1]) / dw]
+    let n: P = [-ha[1], ha[0]]
+    if (n[0] * r[0] + n[1] * r[1] < 0) n = [-n[0], -n[1]]
+    const M = lerp(W, K, 0.55)
+    const gap = hold ? 0.068 : 0.05, T = hold ? [0.07, 0.072, 0.068, 0.058] : [0.056, 0.058, 0.055, 0.048], L = [0.96, 1, 0.95, 0.8]
+    const half = 1.5 * gap + 0.042, mw = hold ? 0.1 : 0.085
+    // (the back of the hand: narrow at the wrist, as wide as the four knuckles at its end)
+    part([add(W, n, -0.058), add(M, n, -mw), add(add(K, r, -half), fd, -0.025), add(K, fd, -0.04), add(add(K, r, half - 0.008), fd, -0.025), add(M, n, mw - 0.002), add(W, n, 0.06)])
+    // (the four fingers, the little finger first, the index last over it)
+    // (holding: their middle a touch lower; on her hip: curling in toward her middle as they go)
+    const bow = hold ? 0.02 : -0.012
+    for (let j = 3; j >= 0; j--) {
+      const B = add(K, r, -1.5 * gap + j * gap), l = fl * L[j], t = T[j]
+      const mid = add(add(B, fd, l * 0.5), r, bow), tip = add(add(B, fd, l), r, hold ? 0.004 : bow * 2.2)
+      part(limbOutline([[...add(B, fd, -0.045), t], [...mid, t * 0.97], [...tip, t * 0.86]]), 1.3)
+      // (the crease at its middle joint)
+      const c = lerp(add(B, fd, -0.045), mid, 0.95)
+      g.beginPath(); g.moveTo(...add(c, r, -t * 0.3)); g.quadraticCurveTo(...add(add(c, fd, 0.012), r, 0), ...add(c, r, t * 0.3))
+      g.lineWidth = 0.9 * px; g.strokeStyle = G.skinShade; g.stroke()
+      if (!hold) { const dl = Math.hypot(tip[0] - mid[0], tip[1] - mid[1]) || 1; nail(lerp(mid, tip, 0.8), [(tip[0] - mid[0]) / dl, (tip[1] - mid[1]) / dl], t) }
+    }
+    // (the knuckles: a light on each, on the back of the hand)
+    g.fillStyle = 'rgba(255,255,255,0.28)'
+    for (let j = 0; j < 4; j++) { const B = add(add(K, r, -1.5 * gap + j * gap), fd, -0.05); g.beginPath(); g.ellipse(B[0], B[1], 0.022, 0.014, Math.atan2(r[1], r[0]), 0, Math.PI * 2); g.fill() }
+    // (the thumb over the top of what it holds, its nail)
+    if (hold && A.thumb === 'over') {
+      const b0 = add(lerp(W, K, 0.4), n, -0.06), b1 = add(add(K, r, -0.2), fd, 0.04), tip = add(add(K, r, -0.18), fd, 0.21)
+      part(limbOutline([[...b0, 0.1], [...b1, 0.086], [...tip, 0.074]]), 1.3)
+      const tl = Math.hypot(tip[0] - b1[0], tip[1] - b1[1]) || 1
+      nail(lerp(b1, tip, 0.82), [(tip[0] - b1[0]) / tl, (tip[1] - b1[1]) / tl], 0.074)
+    }
   } else if (A.hand === 'open') {
-    g.beginPath(); curve(g, [[-0.02, -0.07], [0.18, -0.08], [0.36, -0.04], [0.38, 0.02], [0.2, 0.07], [0, 0.06]])
-    g.fillStyle = G.skin; g.fill(); g.lineWidth = 1.6 * px; g.strokeStyle = LINE; g.stroke()
+    const dx = A.w[0] - A.e[0], dy = A.w[1] - A.e[1]
+    g.translate(W[0], W[1]); g.rotate(Math.atan2(dy, dx))
+    part([[-0.02, -0.06], [0.2, -0.08], [0.5, -0.05], [0.56, 0.0], [0.5, 0.05], [0.2, 0.07], [-0.02, 0.06]])
+    g.lineWidth = 0.9 * px; g.strokeStyle = G.skinShade
+    for (const t of [-0.025, 0.0, 0.025]) { g.beginPath(); g.moveTo(0.3, t * s); g.lineTo(0.5, t * s * 0.8); g.stroke() }
   }
   g.restore()
 }
@@ -617,9 +678,9 @@ function paintNagisa(g: Ctx) {
     skin: '#f0bd94', skinShade: '#d6956c', hair: '#2a1812', hairShade: '#140a07', hairShine: 'rgba(170,120,100,0.4)', style: 'wavy', wind: -0.35,
     suit: '#e0262f', suitShade: '#a8141e', trim: '#fff6ea', lips: '#d8303c', iris: '#6a3a22', face: 'wink',
     hips: 0.07, tilt: 0.1, shades: true,
-    l: { e: [-1.32, 2.48], w: [-0.74, 3.22], hand: 'hip' },
-    r: { e: [1.42, 2.25], w: [1.12, 1.2], hand: 'hold' },
-  }, (x, y) => drinkAt(g, x - 34, y - 8, 74, 'mug'))
+    l: { e: [-1.32, 2.44], w: [-0.62, 2.88], hand: 'hip', k: [-0.56, 3.14], fa: 1.38, fl: 0.24 },
+    r: { e: [1.42, 2.25], w: [1.35, 1.43], hand: 'hold', k: [1.227, 1.153], fa: Math.PI, fl: 0.28, thumb: 'over' },
+  }, (x, y) => drinkAt(g, x - 43, y - 4, 74, 'mug'))
   // (the words: down the left in red, edged white, read from the right column as Japanese is: 夏だ！ then 生だ！ under and left of it)
   vertical(g, '夏だ！', 100, 56, 50, { fill: '#d8262f', edge: '#ffffff', shadow: 'rgba(0,0,0,0.25)' })
   vertical(g, '生だ！', 44, 106, 50, { fill: '#d8262f', edge: '#ffffff', shadow: 'rgba(0,0,0,0.25)' })
@@ -653,8 +714,8 @@ function paintKamome(g: Ctx) {
     suit: '#ffd23a', suitShade: '#d9a514', trim: '#ffffff', dots: '#ffffff', lips: '#e0505c', iris: '#7a4a22', face: 'smile',
     hips: -0.08, tilt: -0.12, hoops: '#f2c84a',
     l: { e: [-0.94, 0.24], w: [-0.12, 0.08], hand: 'head' },
-    r: { e: [1.08, 2.62], w: [0.62, 2.05], hand: 'hold' },
-  }, (x, y) => drinkAt(g, x + 4, y - 34, 64, 'highball'))
+    r: { e: [1.3, 2.52], w: [1.06, 2.02], hand: 'hold', k: [0.85, 1.8], fa: Math.PI, fl: 0.3, thumb: 'behind' },
+  }, (x, y) => drinkAt(g, x - 14, y - 15, 64, 'highball'))
   brushText(g, '爽快！', 200, 58, 70, { fill: '#ffffff', edge: '#1d4f8c', shadow: 'rgba(0,0,0,0.3)' })
   vertical(g, 'ハイボール', 36, 248, 36, { fill: '#1d4f8c', edge: '#fff6dc' })
   // (the brand on a navy label)
@@ -683,9 +744,9 @@ function paintAozora(g: Ctx) {
     skin: '#fbd6bc', skinShade: '#eaa98a', hair: '#2a1a12', hairShade: '#120a06', hairShine: 'rgba(150,120,110,0.32)', style: 'straight', wind: 0.15,
     suit: '#ffffff', suitShade: '#c9d6e8', trim: '#2f6fc8', stripes: '#2f6fc8', lips: '#e2485a', iris: '#4a2a1a', face: 'grin',
     hips: 0.06, tilt: 0.12,
-    l: { e: [-1.3, 2.55], w: [-0.76, 3.28], hand: 'hip' },
-    r: { e: [0.94, 2.02], w: [0.56, 1.02], hand: 'hold' },
-  }, (x, y) => drinkAt(g, x - 2, y - 26, 62, 'can'))
+    l: { e: [-1.3, 2.5], w: [-0.62, 2.9], hand: 'hip', k: [-0.56, 3.16], fa: 1.38, fl: 0.24 },
+    r: { e: [1.2, 2.1], w: [0.92, 1.1], hand: 'hold', k: [0.735, 0.88], fa: Math.PI, fl: 0.3, thumb: 'behind' },
+  }, (x, y) => drinkAt(g, x - 16, y - 19, 62, 'can'))
   brushText(g, '夏は', 336, 150, 42, { fill: '#2f6fc8', edge: '#ffffff' })
   vertical(g, 'レモンサワー', 344, 196, 36, { fill: '#f0b400', edge: '#2f6fc8', shadow: 'rgba(0,0,0,0.2)' })
   // (the brand: a cloud of blue, 青空 in white)
