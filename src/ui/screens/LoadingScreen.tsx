@@ -122,8 +122,8 @@ export const LoadingScreen = memo(function LoadingScreen({ scene = true }: { sce
       <Embers />
       <div className="loading-stage">
         <GrillingFish done={(pct ?? 0) / 100} />
+        {/* (item 1228, the owner's 「標題可以拿掉」: no 日式烤魚 under the emblem, as the page's first placeholder has it (ui/art/loadingLook)) */}
         <div className="loading-board">
-          <small>日式烤魚</small>
           <div className="loading-bar"><i style={{ width: `${pct ?? 0}%`, '--done': (pct ?? 0) / 100 } as React.CSSProperties} /></div>
           {/* (what the shop's doing to get ready, by how far it's come (data/loadingLines, item 175): a wait with something happening in it) */}
           <p><span>{pct === null ? `${LOADING_LINES[line][1]}…` : LOADING_LINES[line][1]}</span>{pct !== null && <b>{pct.toFixed(0)}%</b>}</p>

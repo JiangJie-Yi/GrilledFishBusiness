@@ -1,4 +1,5 @@
-"""Writes the loading screens' emblem (a salt-grilled ayu on a bamboo skewer over flames, in a gold-ringed medallion): src/ui/art/fishEmblem.ts
+"""Writes the loading screens' emblem (a salt-grilled black sea bream on a bamboo skewer over flames, in a gold-ringed medallion; item 1228,
+the owner's 「魚的樣子可參考」 a black seabream model: it was an ayu): src/ui/art/fishEmblem.ts
 and its rules, src/styles/fish-emblem.css. Both loading screens show it from there: the app's veil (ui/screens/LoadingScreen, cooked by
 --done) and index.html's first placeholder (raw), which vite.config.ts's bootLook writes into the page (item 798; this wrote it into
 index.html itself before). Run: python scripts/fish-emblem.py"""
@@ -13,9 +14,10 @@ def mixc(raw, done):
     return f"color-mix(in oklab, {raw}, {done} calc(var(--done, 0) * 100%))"
 
 
-BACK = mixc('#3f5f7c', '#6e3410')
-SIDE = mixc('#9fb3c4', '#c98a3a')
-BELLY = mixc('#e8eef2', '#f6dca6')
+# (item 1228: raw, a kurodai's: its back near black, its sides silver-grey, its belly pale; cooked as the ayu was)
+BACK = mixc('#2e3a44', '#6e3410')
+SIDE = mixc('#8e9aa3', '#c98a3a')
+BELLY = mixc('#e2e7ea', '#f6dca6')
 
 waves = []
 for row in range(5):
@@ -26,25 +28,42 @@ for row in range(5):
             waves.append(f'<path d="M{x - r} {y} A{r} {r} 0 0 1 {x + r} {y}"/>')
 seigaiha = ''.join(waves)
 
-scales = ''.join(f'<path d="M{x} {y} q3 -4 6 0"/>' for y in range(82, 100, 5) for x in range(96 + (y % 10), 196, 7))
+scales = ''.join(f'<path d="M{x} {y} q3 -4 6 0"/>' for y in range(64, 136, 5) for x in range(100 + (y % 10), 212, 7))
+# (item 1228: a kurodai's faint dark lines along its scale rows, following its back)
+stripes = ''.join(f'<path d="M100 {y + 10} C138 {y - 2} 180 {y} 216 {y + 14}"/>' for y in range(70, 126, 11))
 sparks = ''.join(f'<circle cx="{120 + i * 9}" cy="150" r="{1.1 + (i % 3) * 0.5}" style="animation-delay:{i * 0.31:.2f}s;--dx:{(i % 5 - 2) * 6}px"/>' for i in range(8))
 import random
 random.seed(7)
 # (where salt-grilled skin chars: irregular blistered patches, most along the back and at the head and tail, soft-edged)
 blots = []
-for _ in range(26):
-    x = random.uniform(84, 214)
-    y = random.uniform(70, 90) if random.random() < 0.7 else random.uniform(90, 112)
+for _ in range(30):
+    x = random.uniform(84, 212)
+    y = random.uniform(60, 92) if random.random() < 0.7 else random.uniform(92, 132)
     rx, ry = random.uniform(3, 9), random.uniform(2, 5)
     blots.append(f'<ellipse cx="{x:.1f}" cy="{y:.1f}" rx="{rx:.1f}" ry="{ry:.1f}" transform="rotate({random.uniform(-25, 25):.0f} {x:.1f} {y:.1f})"/>')
 bars = ''.join(blots)
 # (small dark blisters, where the skin bubbled)
-blisters = ''.join(f'<circle cx="{random.uniform(86, 212):.1f}" cy="{random.uniform(72, 108):.1f}" r="{random.uniform(0.8, 1.8):.1f}"/>' for _ in range(40))
-# (the fins' rays)
-rays_d = ''.join(f'<path d="M{130 + i * 5} 72 L{136 + i * 4.5} {60 + abs(i - 3) * 1.5}"/>' for i in range(7))
-rays_t = ''.join(f'<path d="M224 96 L{254 - abs(i - 3) * 1.2} {76 + i * 7.3}"/>' for i in range(7))
-
-BODY = 'M64 98 C78 76 118 68 160 72 C192 75 212 86 226 96 C212 106 192 115 160 118 C118 122 80 118 64 98 Z'
+blisters = ''.join(f'<circle cx="{random.uniform(86, 210):.1f}" cy="{random.uniform(64, 130):.1f}" r="{random.uniform(0.8, 1.8):.1f}"/>' for _ in range(48))
+# (item 1228: a kurodai's, after the owner's model: a deep body pressed flat from the sides, its back arched high, its brow steep down to a
+# pointed snout and thick lips; its dorsal fin long, a row of stiff spines in front and its soft rays behind; a narrow root to a deeply forked
+# tail; its pectoral fin long and pointed; its pelvic and anal fins dark, three spines to the anal)
+BODY = 'M68 101 C70 92 82 76 100 66 C116 58 140 54 160 58 C184 63 202 76 216 92 L216 109 C204 120 186 128 164 134 C140 140 112 138 94 128 C80 120 70 112 68 101 Z'
+SPINES = [(112, 54), (118, 47), (124, 42), (130, 39), (136, 38), (142, 39), (148, 41), (154, 44), (160, 47), (166, 51), (172, 54)]
+DORSAL = ('M106 64 ' + ' '.join(f'L{x} {y} L{x + 3} {y + 3}' for x, y in SPINES[:-1]) + f' L{SPINES[-1][0]} {SPINES[-1][1]}'
+          + ' C182 53 193 59 202 78 C188 71 170 64 150 61 C132 59 116 61 106 64 Z')
+TAIL = 'M212 93 C221 86 232 78 245 70 C241 82 238 93 236 101 C238 109 241 120 245 132 C232 124 221 116 212 108 Z'
+PELVIC = 'M110 128 C114 138 120 146 128 151 C126 141 122 134 118 128 Z'
+ANAL = 'M162 132 L166 148 L171 140 L176 150 L180 142 C188 140 196 132 202 122 C190 126 176 130 162 132 Z'
+# (the fins' rays: the dorsal's spines from its root to each tip, the soft rays behind them; the tail's fanned out to its two lobes' edges)
+rays_d = (''.join(f'<path d="M{x} 62 L{x} {y}"/>' for x, y in SPINES)
+          + ''.join(f'<path d="M{x0} {y0} L{x1} {y1}"/>' for x0, y0, x1, y1 in ((178, 62, 181, 56), (185, 63, 188, 58), (192, 66, 194, 62))))
+def on_tail_edge(t):
+    pts = [(245, 70), (236, 101), (245, 132)]
+    s = t * 2
+    i = min(1, int(s))
+    k = s - i
+    return pts[i][0] + (pts[i + 1][0] - pts[i][0]) * k, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * k
+rays_t = ''.join(f'<path d="M214 100 L{on_tail_edge(i / 8)[0]:.1f} {on_tail_edge(i / 8)[1]:.1f}"/>' for i in range(9) if i != 4)
 svg = f'''<svg class="fish-emblem" viewBox="0 0 300 220" aria-hidden="true">
 <defs>
 <radialGradient id="fe-disc" cx="0.5" cy="0.42" r="0.6"><stop offset="0" stop-color="#3a2416"/><stop offset="1" stop-color="#160d07"/></radialGradient>
@@ -78,34 +97,41 @@ svg = f'''<svg class="fish-emblem" viewBox="0 0 300 220" aria-hidden="true">
 <line x1="28" y1="100" x2="270" y2="100" stroke="url(#fe-stick)" stroke-width="4" stroke-linecap="round"/>
 <path d="M44 98 v4 M250 98 v4" stroke="#8a6234" stroke-width="1.5"/>
 <g class="fe-fish">
-<path d="M222 96 C232 86 244 78 256 72 C250 88 250 104 256 120 C244 114 232 106 222 96 Z" style="fill:{BACK}"/>
+<g transform="translate(150 100) scale(0.94) translate(-150 -100)">
+<path d="{TAIL}" style="fill:{BACK}"/>
 <g fill="none" stroke="#1a120c" stroke-width="0.7" opacity="0.45">{rays_t}</g>
-<path d="M240 82 C246 78 251 75 256 72 C252 82 251 90 251 96" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" class="fe-salt"/>
-<path d="M240 110 C246 114 251 117 256 120 C252 110 251 102 251 96" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" class="fe-salt"/>
-<path d="M126 74 C134 58 150 54 166 66 C158 70 146 72 126 74 Z" style="fill:{BACK}"/>
+<path d="M224 85 C232 80 239 75 244 71" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" class="fe-salt"/>
+<path d="M224 116 C232 121 239 126 244 131" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" class="fe-salt"/>
+<path d="{DORSAL}" style="fill:{BACK}"/>
 <g fill="none" stroke="#1a120c" stroke-width="0.7" opacity="0.5">{rays_d}</g>
-<path d="M134 68 C142 60 152 58 162 64" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" class="fe-salt"/>
-<path d="M150 116 C156 128 168 132 178 126 C168 122 160 120 150 116 Z" style="fill:{SIDE}"/>
+<path d="M114 52 C128 39 148 35 170 52" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" class="fe-salt"/>
+<path d="{PELVIC}" style="fill:{BACK}"/>
+<path d="{ANAL}" style="fill:{BACK}"/>
+<path d="M166 147 L165 134 M176 149 L172 133" fill="none" stroke="#1a120c" stroke-width="0.7" opacity="0.5"/>
 <path d="{BODY}" fill="url(#fe-body)"/>
 <g clip-path="url(#fe-fish)">
 <g fill="none" stroke="#fff" stroke-width="0.9" opacity="0.18">{scales}</g>
-<path d="M84 98 C120 92 170 92 220 96" fill="none" stroke="#1a120c" stroke-width="0.9" opacity="0.35"/>
-<rect class="fe-browned" x="60" y="60" width="170" height="64" fill="url(#fe-edge)"/>
+<g fill="none" stroke="#1a120c" stroke-width="0.8" opacity="0.16">{stripes}</g>
+<path d="M104 78 C140 66 178 70 214 96" fill="none" stroke="#1a120c" stroke-width="0.9" opacity="0.35"/>
+<rect class="fe-browned" x="60" y="52" width="164" height="90" fill="url(#fe-edge)"/>
 <g class="fe-bars" fill="url(#fe-char)" filter="url(#fe-soft)">{bars}</g>
 <g class="fe-bars" fill="#2a1206" opacity="0.7">{blisters}</g>
-<ellipse class="fe-browned" cx="150" cy="118" rx="80" ry="14" fill="url(#fe-glow)"/>
-<path d="M70 98 C100 88 160 86 220 94" fill="none" stroke="url(#fe-sheen)" stroke-width="10" opacity="0.6"/>
-<path class="fe-browned" d="M96 80 C130 70 170 70 206 82" fill="none" stroke="#ffe7b0" stroke-width="2.2" stroke-linecap="round" opacity="0.55" filter="url(#fe-soft)"/>
-<g class="fe-crust" fill="#fff">{''.join(f'<circle cx="{86 + (i * 37) % 134}" cy="{80 + (i * 17) % 34}" r="{1.0 if i % 3 else 1.6}"/>' for i in range(30))}</g>
+<ellipse class="fe-browned" cx="150" cy="132" rx="76" ry="16" fill="url(#fe-glow)"/>
+<path d="M76 98 C110 84 170 82 214 96" fill="none" stroke="url(#fe-sheen)" stroke-width="12" opacity="0.6"/>
+<path class="fe-browned" d="M98 70 C128 58 172 60 204 80" fill="none" stroke="#ffe7b0" stroke-width="2.2" stroke-linecap="round" opacity="0.55" filter="url(#fe-soft)"/>
+<g class="fe-crust" fill="#fff">{''.join(f'<circle cx="{86 + (i * 37) % 124}" cy="{66 + (i * 17) % 62}" r="{1.0 if i % 3 else 1.6}"/>' for i in range(36))}</g>
 </g>
 <path d="{BODY}" fill="none" stroke="#1a120c" stroke-width="2.2"/>
-<path d="M92 82 C99 92 99 104 91 114" fill="none" stroke="#1a120c" stroke-width="1.8" stroke-linecap="round"/>
-<path d="M86 86 C91 93 91 103 86 110" fill="none" stroke="#1a120c" stroke-width="0.8" opacity="0.5"/>
-<path d="M100 102 C108 106 116 112 118 120 C110 118 103 112 100 102 Z" style="fill:{SIDE}" stroke="#1a120c" stroke-width="1"/>
-<path d="M64 98 C67 99 70 100 72 101" fill="none" stroke="#1a120c" stroke-width="1.4" stroke-linecap="round"/>
-<circle cx="80" cy="94" r="5.2" fill="#f6efe2" stroke="#1a120c" stroke-width="1.6"/>
-<circle cx="80.6" cy="94.3" r="2.6" fill="#1a120c"/>
-<circle cx="81.6" cy="93.2" r="0.9" fill="#fff"/>
+<path d="M108 70 C117 88 117 108 108 124" fill="none" stroke="#1a120c" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M100 76 C106 88 106 104 100 116" fill="none" stroke="#1a120c" stroke-width="0.8" opacity="0.5"/>
+<path d="M114 100 C126 101 137 106 146 114 C134 113 122 110 114 106 Z" style="fill:{SIDE}" stroke="#1a120c" stroke-width="1" opacity="0.92"/>
+<path d="M117 102 L143 113 M117 104.5 L138 112" fill="none" stroke="#1a120c" stroke-width="0.6" opacity="0.4"/>
+<path d="M68 101 L78 103" fill="none" stroke="#1a120c" stroke-width="1.4" stroke-linecap="round"/>
+<path d="M66.5 98.5 C70 96.5 74 97 77 99.5" fill="none" stroke="#1a120c" stroke-width="1.1" stroke-linecap="round" opacity="0.7"/>
+<circle cx="89" cy="86" r="7" fill="#e3e8e6" stroke="#1a120c" stroke-width="1.6"/>
+<circle cx="89.6" cy="86.4" r="3.8" fill="#1a120c"/>
+<circle cx="91" cy="85" r="1.2" fill="#fff"/>
+</g>
 </g>
 </g>
 <g class="fe-steam" filter="url(#fe-mist)">

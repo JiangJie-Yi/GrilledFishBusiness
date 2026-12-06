@@ -55,13 +55,9 @@
 .fish-emblem-wrap { position: relative; width: min(300px, 64vw); aspect-ratio: 300 / 210; contain: size layout; }
 .fish-emblem-wrap::before { content: ''; position: absolute; z-index: -1; left: 50%; top: 50%; width: 150%; aspect-ratio: 1; translate: -50% -50%;
   background: radial-gradient(circle, rgb(255 150 60 / 0.17), rgb(255 120 40 / 0.05) 40%, transparent 66%); }
-.loading-board { display: grid; justify-items: center; margin-top: 18px; }
-/* (what it is, between two fine gold lines) */
-.loading-board small { display: flex; align-items: center; gap: 14px; margin: 10px 0 24px; font: 400 13px 'Zen Antique', var(--brush, serif);
-  letter-spacing: 0.55em; color: #d9c29a; white-space: nowrap; }
-.loading-board small::before, .loading-board small::after { content: ''; width: 46px; height: 1px;
-  background: linear-gradient(90deg, transparent, rgb(214 170 90 / 0.85)); }
-.loading-board small::after { margin-left: -0.55em; transform: scaleX(-1); }
+/* (item 1228: no title over the bar any more (日式烤魚 between two fine gold lines, the owner's 「標題可以拿掉」): the bar that much further down
+   from the emblem in its place) */
+.loading-board { display: grid; justify-items: center; margin-top: 38px; }
 .loading-board p { display: flex; align-items: baseline; gap: 10px; margin: 14px 0 0; color: #d6c09a; letter-spacing: 0.1em; white-space: nowrap; }
 .loading-board p b { font-weight: 400; color: #f0cf8a; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
 /* (the bar: a strip of coal in a fine gold line, catching from its left as the files come in, dark red to the hot yellow at its head, its glow
