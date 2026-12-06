@@ -105,7 +105,7 @@ import { SHOE_CUBBIES, BenchShoes } from './guestbar/genkan'
 import { shoeKey } from '@/game/guests/shoes'
 import { GENKAN_SUNK, DiningFloor, RoomFloor } from './guestbar/floors'
 import { STOOL_STAND, STOOL_OUT, STOOL_LEAVE, STOOL_TOP, STOOL_TRAY_NEAR, STOOL_TRAY_EASE, SEAT_MARKS, BENCH_MARKS, SEAT_SHIFT, BENCH_AT, BENCH_A, BENCH_B, STOOL_PULL_S, STOOL_STEP_S, STOOL_SLIDE_S, STOOL_HOME_AT, backOf, type Shown, SHOES_S, DOOR_STEP_IN_S, DOOR_SLIDE_S, STEP_Y_RATE, NO_SHOES, PayFloat, PAY_S, PAY_HURRY, QUEUE_GAP, STEP_TURN, billFor, TRAY_ERRANDS, placedOnce, withPause, UMB_STAND, standGrip, gearFor, gearAtOf, COAT_POSE, GEAR_P, GEAR_Q, shoeStep, SeatBits, Fridges, Stools } from './guestbar/seats'
-import { HER, WC_TO_SEAT, WC_SIT_LIFT, wcStayOf, HAND_S, HAND_DRY_S, REFILL_RATE, DRINKS_MAX, drinkRate, wcRate, DRINK_STAY, type PlateRun, STACK_GAP, NEST_GAP, SURFACE_RAY, SURFACE_HITS, TOP_FROM, DOWN_Y, UP_Y, binThrow, SERVE_S, CLEAR_S, CLEAR_DELAY, LAY_S, FLY_PER, HOME_S, READY_S, ON_TABLE, X_AXIS, COAL_STICK_GEO, COAL_STICK_MAT, DIPPER_CUP_GEO, DIPPER_HANDLE_GEO, DIPPER_MAT, DIPPER_WATER_GEO, DIPPER_WATER_MAT, SOUP_EVERY, STIR_S, GRATE_EVERY, GRATE_S, DIP_NEAR, DIP_REACH, RICE_BOWL_GEO, BOWL_HOLD, RICE_WASH_PHASES, WASH_BOWL_HANDS, WASH_BOWL_ON, riceBowlHands, RICE_IN_GEO, WIPE_S, CLEAR_REACH, CLEAR_LIFT, CHOP_ON, WARE_LEFT, WARE_RINSE, SINK_BOWLS_SHOWN, POT_PAIRS_SHOWN, POT_RENGE_SHOWN, BOWL_NEST, CLEAR_WIPE_AT, CLEAR_HANDS, SINK_HANDS, CLEAR_SIDE, WIPE_HAND_Z, CLEAR_TOWARD, WIPE_STAND, RAG_GEO, PASS_STACK_SHOWN, IN_SINK, SINK_SHOWN, IN_DRAIN, WASH_EACH, frontOf, KITCHEN_BLOCKS, PASS_ROOM, HEAD_HIGH, NAMED_BLOCKS, HEAD_ROOM, BELLY_ROOM, HOME_ROOM, NARROW_SOLIDS, TRAY_REACH, SINK_BACK, TILL_WAIT_MAX, TILL_BY_PLATER, TAKEOUT_WAIT, TAKEOUT_OUT_Z, TAKEOUT_OUT_X, TAKE_REACH_S, THANK_S, WAIT_TURN_S, WAIT_LEANS, SHOE_OFF_S, SHOES_BACK, STOOL_HALF, STOOL_STEP, STOOL_CLIMB, PLATE_R, PLATE_GEO, DISH_ALONG, DISH_STEP, DISH_LAY, DISH_HALF_ROUND, DISH_HALF, DISH_TRAY_TURN, turnBy, PASS_YAW, FOAM_AT, FOAM_GEO, FOAM_MAT, DRIP_GEO, DRIP_MAT, WASH_SHIFT, WORK_IN, WORK_UP, WORK_BELOW, WASH_FWD, SPOUT_AT, STREAM_W, HAND_TO, HAND_TO_BASKET_S, STATION_POUR_AT, HAND_STREAM, HAND_NDC, HAND_PLANE, HAND_HIT, HAND_TOP, HAND_W, HAND_BOX, UNDER_MAX, PILE_STEP, PILE_AT, SPONGE_BACK_S, RUB_BOX, RUB_C, CARRY_UP, CARRY_CLEAR, CARRY_RAY, CARRY_FROM, CARRY_DOWN, DRIP_LOW, smearOpacity, GLASS_ON, TISSUE_ON, WIPE_MOUTH_MS, SIP_S, SOUP_SIP_S, SIP_GAP, SIPS } from './guestbar/service'
+import { HER, WC_TO_SEAT, WC_SIT_LIFT, wcStayOf, HAND_S, HAND_DRY_S, REFILL_RATE, DRINKS_MAX, drinkRate, wcRate, DRINK_STAY, type PlateRun, STACK_GAP, NEST_GAP, SURFACE_RAY, SURFACE_HITS, TOP_FROM, DOWN_Y, UP_Y, binThrow, SERVE_S, CLEAR_S, CLEAR_DELAY, LAY_S, FLY_PER, HOME_S, READY_S, ON_TABLE, X_AXIS, COAL_STICK_GEO, COAL_STICK_MAT, DIPPER_CUP_GEO, DIPPER_HANDLE_GEO, DIPPER_MAT, DIPPER_WATER_GEO, DIPPER_WATER_MAT, SOUP_EVERY, STIR_S, GRATE_EVERY, GRATE_S, DIP_NEAR, DIP_REACH, RICE_BOWL_GEO, BOWL_HOLD, RICE_WASH_PHASES, WASH_BOWL_HANDS, WASH_BOWL_ON, riceBowlHands, RICE_IN_GEO, WIPE_S, TAKE_S, SLIDE_S, CLEAR_REACH, CLEAR_LIFT, CHOP_ON, WARE_LEFT, WARE_RINSE, SINK_BOWLS_SHOWN, POT_PAIRS_SHOWN, POT_RENGE_SHOWN, BOWL_NEST, CLEAR_WIPE_AT, CLEAR_HANDS, SINK_HANDS, CLEAR_SIDE, WIPE_HAND_Z, CLEAR_TOWARD, WIPE_STAND, RAG_GEO, PASS_STACK_SHOWN, IN_SINK, SINK_SHOWN, IN_DRAIN, WASH_EACH, frontOf, KITCHEN_BLOCKS, PASS_ROOM, HEAD_HIGH, NAMED_BLOCKS, HEAD_ROOM, BELLY_ROOM, HOME_ROOM, NARROW_SOLIDS, TRAY_REACH, SINK_BACK, TILL_WAIT_MAX, TILL_BY_PLATER, TAKEOUT_WAIT, TAKEOUT_OUT_Z, TAKEOUT_OUT_X, TAKE_REACH_S, THANK_S, WAIT_TURN_S, WAIT_LEANS, SHOE_OFF_S, SHOES_BACK, STOOL_HALF, STOOL_STEP, STOOL_CLIMB, PLATE_R, PLATE_GEO, DISH_ALONG, DISH_STEP, DISH_LAY, DISH_HALF_ROUND, DISH_HALF, DISH_TRAY_TURN, turnBy, PASS_YAW, FOAM_AT, FOAM_GEO, FOAM_MAT, DRIP_GEO, DRIP_MAT, WASH_SHIFT, WORK_IN, WORK_UP, WORK_BELOW, WASH_FWD, SPOUT_AT, STREAM_W, HAND_TO, HAND_TO_BASKET_S, STATION_POUR_AT, HAND_STREAM, HAND_NDC, HAND_PLANE, HAND_HIT, HAND_TOP, HAND_W, HAND_BOX, UNDER_MAX, PILE_STEP, PILE_AT, SPONGE_BACK_S, RUB_BOX, RUB_C, CARRY_UP, CARRY_CLEAR, CARRY_RAY, CARRY_FROM, CARRY_DOWN, DRIP_LOW, smearOpacity, GLASS_ON, TISSUE_ON, WIPE_MOUTH_MS, SIP_S, SOUP_SIP_S, SIP_GAP, SIPS } from './guestbar/service'
 import { LONG_GEO, ROUND_GEO, Plate, PlateKinds, showKind, smearsOf, pickupReady } from './guestbar/plates'
 import { WaitingBench, KraftBag, TakeoutStandModel, STAND_TOP, STAND_SLOTS, WARM_TUB_Z, WarmTub, STAND_TURN, STAND_LIFT, STAND_GIVE, HeldKraftBag, RiderHelmet, RiderPack, heldBagTurn, BAG_GRIP } from './guestbar/takeoutStand'
 import { GuestLabel, CUP_AHEAD, CUP_SIDE, SeatDrink, PersonClock } from './guestbar/labels'
@@ -637,6 +637,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const m = Math.ceil(seats.length / Math.max(1, Math.min(servers.length, homes.length))), n = wi * m + k
     return k < m && n < seats.length ? n : -1
   }
+  /** (item 1210) the next of a floor server's seats from their kth on (their share, as prepSeat's) whose paper's still down, and which of
+   * theirs it is; -1 none left */
+  const closeSeat = (wi: number, k: number): [number, number] => {
+    for (let j = k; ; j++) { const n = prepSeat(wi, j); if (n < 0) return [-1, j]; if (!SHIKI.away.has(n)) return [n, j] }
+  }
   const backPathOf = (h: (typeof homes)[number], n: number) => {
     const st = seats[n]
     if (h.way.length < 2) return [h.at.clone(), aisleBeside(n), besideSeat(n)]
@@ -683,6 +688,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     | 'toWait'
     // (item 1117: the day's getting ready, the shop not open yet: to a seat, and its stretch of the bar wiped down)
     | 'prepGo' | 'prepWipe'
+    // (item 1210: the shop shut and empty, before they go home: to a seat, its paper taken up and the bar wiped bare under it)
+    | 'closeGo' | 'closeWipe'
     | 'skTrayGo' | 'skTake' | 'skSinkGo' | 'skWash' | 'skHolderGo' | 'skPut'
     | 'tillGo' | 'tillAt'
     | 'sweepGo' | 'sweep' | 'wipeFloor'
@@ -710,6 +717,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     trayDown?: boolean
     /** (item 1117) how far through their seats they are, wiping the bar down in the day's getting ready (their share: every nth seat) */
     prepNext?: number
+    /** (item 1210) the same, taking the papers up as the shop shuts; and whether the seat being readied had its paper down (taken up first) */
+    closeNext?: number; prepTake?: boolean
     /** (item 675) how far their tray's lifted (the bar's units) over the sink's top as they come up to it with what they've cleared, and as
      * they go from it after; whether the way back they're on is from tipping that into the sink */
     lift?: number; fromSink?: boolean
@@ -3147,6 +3156,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const kindFor = (id: number | undefined): PlateKind => guestsNow.current.find((x) => x.id === id)?.plate ?? 'round'
   // (the shop open: its furnishings can't be moved about by hand; shut, they can: edit mode, key G)
   useEffect(() => { setLocked(open) }, [open])
+  // (item 1210: opened before the getting ready reached every place (no floor server in yet, or opened early): a paper down on each place
+  // still bare, as the doors open, no one sat at a bare one)
+  useEffect(() => { if (open && !SHOP.leaving) SHIKI.away.clear() }, [open])
   // (the day's rice and soup made fresh: the cooker and the soup's pot empty as the shop opens, the third cook to cook them (the owner's,
   // 2026-11-11))
   /** (item 837) whether the day's first pot of rice and of soup have been put on yet: the third cook's first jobs of the day */
@@ -6375,6 +6387,18 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
               return
             }
           }
+          // (item 1210, the owner's 「下班時候的紙要收掉，且墊紙放桌上還用手擦很怪」: the shop shut and empty, before they go home: along the bar
+          // seat by seat (their share, as in the getting ready), each place's paper taken up and the bar wiped bare under it, a cloth in hand;
+          // the papers off overnight, slid in new in the getting ready)
+          if (SHOP.leaving && given && !ownerServes && wi !== H && !w.out) {
+            const [n, j] = closeSeat(wi, w.closeNext ?? 0)
+            if (n >= 0) {
+              w.closeNext = j + 1
+              w.seat = n
+              go(backPath(wi, n), 'closeGo')
+              return
+            }
+          }
           // (item 1117, the owner's 「再還未營業前員工就應該得陸續先進店裡來忙一些前置作業。」: the shop not open yet, in for its getting ready:
           // the bar wiped down seat by seat (each their share of the seats, along the bar in turn), as it's wiped once a place is cleared; done,
           // at their place till the doors open)
@@ -6877,6 +6901,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1157: its new paper down)
         SHIKI.used.delete(w.seat)
         SHIKI.swap.delete(w.seat)
+        // (item 1210: down on a place that had none (taken up the night before, not readied yet), as on any)
+        SHIKI.away.delete(w.seat)
         // (another dirty plate at this counter still to take: on along the aisle to it; or back in through their gate, across to the sink)
         const next = runs.current.find((x) => (w.carry ?? []).includes(x.key) && x.phase === 'dirty')
         if (next) {
@@ -6888,8 +6914,25 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           back[0] = w.pos.clone()
           go([...back, ...kitchenRoute(home.at, sinkFront()).slice(1)], 'clearBack')
         }
-      } else if (w.phase === 'prepGo') walk(() => { faceBar(w, w.seat); w.phase = 'prepWipe'; w.t = 0 })
-      else if (w.phase === 'prepWipe' && w.t > WIPE_S) {
+      } else if (w.phase === 'prepGo') walk(() => { faceBar(w, w.seat); w.phase = 'prepWipe'; w.t = 0; w.prepTake = !SHIKI.away.has(w.seat) })
+      else if (w.phase === 'closeGo') walk(() => { faceBar(w, w.seat); w.phase = 'closeWipe'; w.t = 0 })
+      else if (w.phase === 'closeWipe' && w.t > TAKE_S + WIPE_S) {
+        // (item 1210: its paper off for the night; on along the aisle to the next of their seats with one down, or back to their place, and
+        // from there home)
+        SHIKI.away.add(w.seat)
+        SHIKI.swap.delete(w.seat)
+        SHIKI.used.delete(w.seat)
+        const [n, j] = closeSeat(wi, w.closeNext ?? 0)
+        if (n >= 0) {
+          const from = w.seat
+          w.closeNext = j + 1
+          w.seat = n
+          go([w.pos.clone(), aisleBeside(from), aisleBeside(n), besideSeat(n)], 'closeGo')
+        } else go(backPath(wi, w.seat), 'back')
+      } else if (w.phase === 'prepWipe' && w.t > (w.prepTake ? TAKE_S : 0) + WIPE_S) {
+        // (item 1210: its new paper down, slid in as the wipe ended)
+        SHIKI.away.delete(w.seat)
+        SHIKI.swap.delete(w.seat)
         // (item 1117: on along the aisle to the next of their seats, the shop not open yet; or back to their place)
         const n = !open && !SHOP.leaving ? prepSeat(wi, w.prepNext ?? 0) : -1
         if (n >= 0) {
@@ -7225,7 +7268,17 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (ownerServes) ownerAway('serve', w.phase !== 'idle')
       // (the plate up on the tray, the bar where it was wiped down with a cloth, twice along and back (the owner's))
       // (item 1117: and the getting ready's wipe of the bar, its own from its start)
-      const wipeT = w.phase === 'prepWipe' ? w.t : w.t - CLEAR_WIPE_AT
+      // (item 1210: as the shop shuts, and in the getting ready where the paper's still down, the paper taken up first (TAKE_S), the bar wiped
+      // bare after)
+      const takeFirst = w.phase === 'closeWipe' || (w.phase === 'prepWipe' && !!w.prepTake)
+      const wipeT = w.phase === 'prepWipe' || w.phase === 'closeWipe' ? w.t - (takeFirst ? TAKE_S : 0) : w.t - CLEAR_WIPE_AT
+      if ((w.phase === 'prepWipe' || w.phase === 'closeWipe') && w.seat >= 0) {
+        // (taken up: lifted off its place toward them and folded away; in the getting ready, a new one slid in from the bar's edge over the
+        // wipe's last half second (barTableware's ShikiPapers))
+        const take = takeFirst ? Math.min(1, w.t / TAKE_S) : 1
+        const slide = w.phase === 'prepWipe' ? Math.min(1, Math.max(0, (wipeT - (WIPE_S - SLIDE_S)) / SLIDE_S)) : 0
+        SHIKI.swap.set(w.seat, { off: 0, lay: 0, at: performance.now(), take: slide > 0 ? 1 : take, slide })
+      }
       // (item 1157: a place's used paper taken up with its plate (as it's lifted off), a new one laid over the wipe's last stroke, down in
       // the 0.35 s before the clean chopsticks are (laid with them, it came down through them): barTableware's ShikiPapers draws it)
       if (w.phase === 'clearTake' && w.seat >= 0 && SHIKI.used.has(w.seat)) {
@@ -7233,7 +7286,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         SHIKI.swap.set(w.seat, { off: Math.min(1, Math.max(0, (w.t - CRUMPLE_AT) / CRUMPLE_S)),
           lay: Math.min(1, Math.max(0, (w.t - (CLEAR_WIPE_AT + WIPE_S - LAY_S - 0.35)) / 0.35)), at: performance.now() })
       }
-      const wiping = (w.phase === 'clearTake' || w.phase === 'prepWipe') && wipeT > 0 && wipeT < WIPE_S && w.seat >= 0
+      const wiping = (w.phase === 'clearTake' || w.phase === 'prepWipe' || w.phase === 'closeWipe') && wipeT > 0 && wipeT < WIPE_S && w.seat >= 0
       if (o) o.userData.wipe = wiping ? wipeT / WIPE_S : undefined
       // (sweeping up broken glass: how long into it; the broom in hand there and back (StaffFigure, the owner's SweepBroom))
       // (wiping the floor after: stooped as they sweep, the broom put by, the cloth in their hand on the floor (item 116))
@@ -7412,7 +7465,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       }
       // (going home only once what's in hand is put down: a plate carried to the sink, a stack to the racks; the owner saw the plates of a
       // server who'd set off for the door float on without them along the way they'd have walked, in mid-air)
-      if (o && SHOP.leaving && !ownerServes && wi !== H && (w.out || w.phase === 'idle')) {
+      if (o && SHOP.leaving && !ownerServes && wi !== H && (w.out || (w.phase === 'idle' && !(given && closeSeat(wi, w.closeNext ?? 0)[0] >= 0)))) {
         // (the shop's shut and empty: finishing up a moment where they are, then out through their gate, along the aisle (round the corner
         // from the side counter's) to the front door, a nod back in, and through it fading, as the customers go (commuteWalk))
         const id = servers[wi]?.id ?? `server${wi}`

@@ -101,7 +101,9 @@ const easeOut = (k: number) => 1 - (1 - k) * (1 - k)
  * 有揉捏的感覺，把它捏成紙團」): gathered in toward its middle, unevenly, crinkling, lifted a little and turned in the hands, gone into the ball
  * that grows there (GuestBar3D's, guestbar/paperBall); the bar's bare as it's wiped; as the wipe's last stroke ends (lay, with the clean
  * chopsticks) a new one comes down onto the place from a little over it, a touch bigger, settling. A change not heard of for two seconds (a
- * clearing broken off) is laid new at once. Each place's paper's middle in the world kept for the balls (SHIKI_MID).
+ * clearing broken off) is laid new at once. Each place's paper's middle in the world kept for the balls (SHIKI_MID). Item 1210: taken up
+ * (SHIKI.swap's take) as the shop shuts, the bar bare overnight (SHIKI.away), and in the getting ready slid in new from the bar's edge (slide)
+ * as the bar's wipe there ends.
  */
 function ShikiPapers() {
   const papers = useRef<THREE.InstancedMesh>(null)
@@ -119,14 +121,36 @@ function ShikiPapers() {
       const sw = SHIKI.swap.get(i)
       if (sw && now - sw.at > 2000) { SHIKI.swap.delete(i); SHIKI.used.delete(i) }
       const w = SHIKI.swap.get(i)
-      key += `${SHIKI.used.has(i) ? 1 : 0}${w ? `${w.off.toFixed(2)},${w.lay.toFixed(2)}` : ''};`
+      key += `${SHIKI.used.has(i) ? 1 : 0}${SHIKI.away.has(i) ? 'a' : ''}${w ? `${w.off.toFixed(2)},${w.lay.toFixed(2)},${(w.take ?? 0).toFixed(2)},${(w.slide ?? 0).toFixed(2)}` : ''};`
     }
     if (key === at.key) return
     at.key = key
     for (let i = 0; i < n; i++) {
       const w = SHIKI.swap.get(i), used = SHIKI.used.has(i)
       let paper: THREE.Matrix4 = SHIKI_HOMES[i], stain: THREE.Matrix4 | null = used ? SHIKI_HOMES[i] : null
-      if (w && w.lay > 0) {
+      const slide = w?.slide ?? 0, take = w?.take ?? 0
+      if (slide > 0 && slide < 1) {
+        // (item 1210: the getting ready's new one slid in from the bar's edge toward the server (the tableware's on the bar then: nothing comes
+        // down through it), opening out a little as it comes)
+        const k = easeOut(slide)
+        at.t.makeTranslation(0, 0.001, -0.12 * (1 - k))
+        at.s.makeScale(0.92 + 0.08 * k, 1, 0.92 + 0.08 * k)
+        paper = at.m.copy(SHIKI_HOMES[i]).multiply(at.t).multiply(at.s).clone()
+        stain = null
+      } else if (slide >= 1) {
+        stain = null
+      } else if ((SHIKI.away.has(i) && !(w && w.lay > 0)) || take >= 1) {
+        // (item 1210: taken up, off for the night (as the shop shut), or while the bar's wiped bare under it)
+        paper = NONE
+        stain = null
+      } else if (take > 0) {
+        // (item 1210: being taken up: lifted off its place toward the one taking it, folded smaller, gone into their hand)
+        const e = take * take * (3 - 2 * take)
+        at.t.makeTranslation(0, 0.035 * e, -0.07 * e)
+        at.s.makeScale(Math.max(0.05, 1 - 0.75 * e), 1, Math.max(0.05, 1 - 0.55 * e))
+        paper = at.m.copy(SHIKI_HOMES[i]).multiply(at.t).multiply(at.s).clone()
+        stain = used ? paper : null
+      } else if (w && w.lay > 0) {
         // (the new one coming down: from 4 cm over the place and 5 cm toward the customer, 4% bigger, settling)
         const k = easeOut(w.lay)
         at.t.makeTranslation(0, 0.04 * (1 - k), -0.05 * (1 - k))

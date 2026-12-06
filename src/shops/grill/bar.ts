@@ -1351,7 +1351,12 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
  * taken up with the plate (`off`, 0..1) and the new one laid as the wipe ends (`lay`, 0..1), and when that was last said (performance.now():
  * a clearing broken off leaves no place bare: the barTableware's ShikiPapers lays it new after a while)
  */
-export const SHIKI = keep(import.meta.hot, 'SHIKI', { used: new Set<number>(), swap: new Map<number, { off: number; lay: number; at: number }>() })
+/** (item 1210, the owner's 「下班時候的紙要收掉，且墊紙放桌上還用手擦很怪」) `away`, the places whose paper's been taken up (by the floor's servers
+ * as the shop shuts, before they go home: the bar bare overnight); a paper being taken up off its place (`take`, 0..1: lifted, folded, gone)
+ * or slid in onto it from the bar's edge as the getting ready's wipe ends (`slide`, 0..1: the tableware's on the bar then, nothing comes down
+ * through it) */
+export const SHIKI = keep(import.meta.hot, 'SHIKI', { used: new Set<number>(), away: new Set<number>(),
+  swap: new Map<number, { off: number; lay: number; at: number; take?: number; slide?: number }>() })
 /** (item 1186) each place's paper's middle in the world, by place (barTableware's ShikiPapers keeps it): where it's crumpled into a ball as
  * it's taken up (GuestBar3D's paper balls; `off` above is the crumpling's own progress now) */
 export const SHIKI_MID = keep(import.meta.hot, 'SHIKI_MID', { at: [] as THREE.Vector3[] })
@@ -1366,7 +1371,7 @@ export const SINK_BIN: { sticks: number; b: Bins; lids: Record<BinKind, { open: 
   const kept = SINK_BIN.b as Partial<Bins> & { bottles?: number }
   if (kept.pet === undefined || kept.glass === undefined) SINK_BIN.b = { ...emptyBins(), rubbish: kept.rubbish ?? 0, recycle: kept.recycle ?? 0, cans: kept.cans ?? 0, glass: kept.bottles ?? 0 }
 }
-if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __sinkBin: SINK_BIN, __staffDoorHold: STAFF_DOOR_HOLD })
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __sinkBin: SINK_BIN, __staffDoorHold: STAFF_DOOR_HOLD, __shiki: SHIKI })
 /** how many raw pieces wait on the cook table's board now (Roasting writes it every frame; App won't let more be taken out of the freezer
  * past its BOARD_SLOTS while researching: item 115) */
 export const BOARD = keep(import.meta.hot, 'BOARD', { n: 0 })

@@ -163,6 +163,9 @@ export function riceBowlHands(b: THREE.Object3D, yaw: number) {
 export const RICE_IN_GEO = new THREE.CylinderGeometry(0.092, 0.08, 0.025, 16)
 /** how long a server wipes the bar down where a plate was cleared: two strokes along and back */
 export const WIPE_S = 1.6
+/** (item 1210) how long a place's paper takes to be taken up before the bar's wiped under it (as the shop shuts, and in the getting ready
+ * where one's still down); and a new one slid in onto it from the bar's edge as the getting ready's wipe ends */
+export const TAKE_S = 0.6, SLIDE_S = 0.5
 /**
  * Clearing a place by hand (item 231, the owner's 「收東西跟擦桌子的動畫都還很不OK」: the plate slid off the bar onto the tray by itself, no hand
  * near it, and the bar was wiped on one line twice in a second): from their arriving at the seat, the right hand goes out to the plate's
