@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { CLAPS, PRAY_S, prayBeat, praysTonight } from '@/game/staff/bossPrayer'
+import { BOW, BOWS, BOW_S, CLAPS, PRAY_S, prayBeat, praysTonight } from '@/game/staff/bossPrayer'
 
 // (item 1201, the owner's, 2026-12-06: 「下班候老闆偶爾會去拜」)
 feature('下班後老闆偶爾去拜神龕（第 1201 項）', () => {
@@ -34,6 +34,31 @@ feature('下班後老闆偶爾去拜神龕（第 1201 項）', () => {
       const end = prayBeat(PRAY_S)
       expect(end.bow).toBeLessThan(0.01)
       expect(end.join).toBeLessThan(0.01)
+    })
+  })
+  // (item 1274, the owner's, 2026-12-07: 「鞠躬的樣子過於生硬」)
+  scenario('鞠躬不再像一根棍子：有預備、先快後慢、底下停一下、起身先慢、頭慢半拍（第 1274 項）', ({ given, then, and }) => {
+    given('三次鞠躬各自開始往下的時刻', (w) => { w.bows = BOWS })
+    then('往下之前先微微挺胸（往後一點點）', (w) => { for (const t0 of w.bows) expect(prayBeat(t0 - 0.05).bow).toBeLessThan(0) })
+    and('往下先快後慢：往下的時間過一半，已經彎了大半', (w) => { for (const t0 of w.bows) expect(prayBeat(t0 + BOW.down / 2).bow).toBeGreaterThan(0.75) })
+    and('彎到底停一下（至少 0.4 秒）', (w) => {
+      for (const t0 of w.bows) for (let k = 0; k <= 8; k++) expect(prayBeat(t0 + BOW.down + k * 0.05).bow).toBeGreaterThan(0.98)
+    })
+    and('起身先慢：開始起身 0.15 秒還幾乎在最低處', (w) => {
+      for (const t0 of w.bows) expect(prayBeat(t0 + BOW.down + BOW.hold + 0.15).bow).toBeGreaterThan(0.85)
+    })
+    and('起身稍微過頭一點，再站定', (w) => {
+      for (const t0 of w.bows) {
+        const after = Array.from({ length: 20 }, (_, i) => prayBeat(t0 + BOW.down + BOW.hold + BOW.up - 0.1 + i * 0.02).bow)
+        expect(Math.min(...after)).toBeLessThan(0)
+        expect(Math.abs(prayBeat(t0 + BOW_S - BOW.lift).bow)).toBeLessThan(0.001)
+      }
+    })
+    and('頭比身體慢半拍：往下時頭還沒跟上，起身時頭還低著', (w) => {
+      for (const t0 of w.bows) {
+        expect(prayBeat(t0 + 0.15).nod).toBeLessThan(-0.1)
+        expect(prayBeat(t0 + BOW.down + BOW.hold + BOW.up / 2).nod).toBeGreaterThan(0.1)
+      }
     })
   })
 })

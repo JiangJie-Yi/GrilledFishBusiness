@@ -297,8 +297,30 @@ type BedTrip = { phase: 'off' | 'go' | 'lay' | 'sleep' | 'rise' | 'awake' | 'rel
   morning?: boolean; amAt?: number }
 /** (item 1201) how far before the shrine's wall he stands to pray (the world's), and how far he bows (radians): measured (tests/e2e/
  * _pray1201.mjs), bowed his head stays out past the shelf's front edge (1.45 out and 0.55 bowed, it went in under the shelf to 2 cm off the
- * wall) */
-const PRAY_OFF = 2.2, PRAY_BOW = 0.5
+ * wall). (item 1274, the owner's 「鞠躬的樣子過於生硬」: bent at his waist now, not tipped over stiff about his feet: 0.8 at his waist, his front no nearer the wall than 0.5 about his feet took it, measured (tests/e2e/_bow1274.mjs)) */
+const PRAY_OFF = 2.2, PRAY_BOW = 0.8
+/** (item 1274) how much his head's nod is of his bow's (prayBeat's nod: his head behind his body each way); how far his hands hang
+ * forward as he bends (his arm's length, his figure's metres: they hang down, not held out stiff along his sides) */
+const NOD_SHARE = 0.5, PRAY_HANG = 0.16
+/** (item 1274) where his head turns on his neck: its top, up from the bottom of his head's box and back from its middle (of its height,
+ * its depth) */
+const NECK_UP = 0.12, NECK_BACK = 0.05
+/**
+ * (item 1274) his head (and his moustache, on a bone of its own beside it) turned `a` about his neck's top (styledBoss's `nod`): forward as
+ * it's more than 0; set every frame (0: as it rests). Nothing made
+ */
+function nodHead(head: THREE.Object3D | undefined, tache: THREE.Object3D | undefined, a: number) {
+  const n = head?.userData.nod as { rest: number[]; neck: number[] } | undefined
+  if (!head || !n) return
+  const c = Math.cos(a), s = Math.sin(a), ny = n.neck[1], nz = n.neck[2], y = n.rest[1] - ny, z = n.rest[2] - nz
+  head.position.set(n.rest[0], ny + y * c - z * s, nz + y * s + z * c)
+  head.rotation.x = a
+  if (tache && tache.parent === head.parent) {
+    const ty = tache.position.y - ny, tz = tache.position.z - nz
+    tache.position.set(tache.position.x, ny + ty * c - tz * s, nz + ty * s + tz * c)
+    tache.rotation.x = a
+  }
+}
 /** (dev: `__bossPray.on = true`, every night he goes to bed he goes to the shrine first; `__bossPray.am = true`, the morning's prayer at
  * his next free moment, the shop shut, whatever the hour) */
 const PRAY_FORCE = { on: false, am: false }
@@ -1031,6 +1053,17 @@ function styledBoss(scene: THREE.Group, fan: THREE.Object3D) {
     holder('BossMoustache', /^BossMoustache/)
     // (and his head on a bone of its own (item 771): folded away for his first person's own draw, the camera at his eyes)
     holder('BossHeadBone', HEAD_FOLD)
+    {
+      // (item 1274: where his head nods from, in its bone's parent's frame (its neck's top: NECK_UP, NECK_BACK), and where it rests; plain
+      // numbers, as a copy of him takes its userData)
+      const hb = r.getObjectByName('BossHeadBone'), box = new THREE.Box3()
+      hb?.traverse((o) => { if ((o as THREE.Mesh).isMesh) box.expandByObject(o) })
+      if (hb?.parent && !box.isEmpty()) {
+        const c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3())
+        const neck = hb.parent.worldToLocal(new THREE.Vector3(c.x, box.min.y + NECK_UP * sz.y, c.z - NECK_BACK * sz.z))
+        hb.userData.nod = { rest: hb.position.toArray(), neck: neck.toArray() }
+      }
+    }
     // (items 1110, 1111: his glasses on a part of their own, put away as he sleeps; and his
     // hips: his body below its waist bent by them, to sit up in his futon with his legs along it under the quilt)
     holder('BossGlasses', /^BossGlass/)
@@ -1273,6 +1306,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     moustache: root.getObjectByName('BossMoustache'),
     hips: root.getObjectByName('BossHips'),
     glasses: root.getObjectByName('BossGlasses'),
+    // (item 1274: his head, nodded as he bows)
+    head: root.getObjectByName('BossHeadBone'),
   }), [root])
   // (items 1110, 1111: where his hips' part turns, in his body's frame; whether his glasses are off by his pillow, and since when)
   const hipJ = useMemo(() => { root.updateMatrix(); return parts.hips ? parts.hips.position.clone().applyMatrix4(root.matrix) : new THREE.Vector3() }, [root, parts])
@@ -3041,6 +3076,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     if (act === 'wave') b.position.y += Math.max(0, Math.sin(s.t * 5)) * 0.015
     // (item 444: on his futon: lain back about his feet onto his back, lifted onto it by his back's depth; breathing slow asleep; bent over it
     // as he spreads it out and folds it up)
+    // (item 1274: his head's nod, as he bows at the shrine)
+    let nod = 0
     if (bedOn) {
       const bend = bd.phase === 'lay' && bd.lie === 0 && !(ff.unroll >= 1 && ff.pillow >= 1) ? 0.5 : bd.phase === 'rise' && ff.fold > 0 && ff.fold < 1 ? 0.45 : 0
       const legs = bd.legs ?? 0
@@ -3058,7 +3095,17 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         b.position.y = Math.max(bd.lie, legs) * LIE_LIFT * bd.bar + legs * (hipJ.z - (hipJ.y * c + hipJ.z * sn))
         if (bd.phase === 'sleep') { const br = Math.sin(T * 1.3) * 0.02; b.scale.set(1 + br, 1, 1 + br * 1.4) }
       } else if (bend) b.rotation.x = bend
-      else if (bd.phase === 'pray') b.rotation.x = prayBeat(bd.t).bow * PRAY_BOW
+      else if (bd.phase === 'pray') {
+        // (item 1274, the owner's 「鞠躬的樣子過於生硬」: bent at his waist (as he crouches by the cat, without the squat), not tipped over
+        // stiff about his feet: his hips' part kept upright, the joint between held where it is; his chest up a moment before each bow, down
+        // quick and slowing, held, up slow to begin with and a touch past upright (prayBeat); his head a moment behind his body each way)
+        const pb = prayBeat(bd.t), th = pb.bow * PRAY_BOW, cs = Math.cos(th), sn = Math.sin(th)
+        b.rotation.x = th
+        if (parts.hips) parts.hips.rotation.x = -th
+        b.position.y += hipJ.y * (1 - cs) + hipJ.z * sn
+        b.position.z = hipJ.z * (1 - cs) - hipJ.y * sn
+        nod = pb.nod * PRAY_BOW * NOD_SHARE
+      }
       // (item 1204: crouched by the cat: bent forward at his waist, his hips' part kept upright and folded down under him (shorter and wider: his
       // legs bent), the joint between held where it comes down to: nothing of him goes forward into the street, his feet stay on it)
       else if (bd.phase === 'cat' && ct) {
@@ -3099,8 +3146,10 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     } else if (bedOn && bd.phase === 'pray') {
       // (item 1201: at his sides as he bows; up together before his chest, palms meeting, drawn apart a hand's width for each clap)
       const pb = prayBeat(bd.t)
-      R.set((-0.1 + pb.apart * 0.05) * pb.join, 0.27 * pb.join, 0.22 * pb.join)
-      L.set((0.1 - pb.apart * 0.05) * pb.join, 0.27 * pb.join, 0.22 * pb.join)
+      // (item 1274: and as he bends, hanging down from his shoulders, so forward and a little up his body: not held stiff along his sides)
+      const th = Math.max(0, pb.bow) * PRAY_BOW, hang = PRAY_HANG * (1 - pb.join), fwd = hang * Math.sin(th), lift = hang * (1 - Math.cos(th))
+      R.set((-0.1 + pb.apart * 0.05) * pb.join, 0.27 * pb.join + lift, 0.22 * pb.join + fwd)
+      L.set((0.1 - pb.apart * 0.05) * pb.join, 0.27 * pb.join + lift, 0.22 * pb.join + fwd)
     } else if (moving) {
       // (swinging, opposite each other, forward and back with each step, a little up as they come forward)
       const sw = Math.sin(step * Math.PI) * (run ? 0.13 : 0.08)
@@ -3407,6 +3456,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     setFace(root, face)
     // (his moustache bobbing: with each breath, and up and down as he talks)
     if (parts.moustache) parts.moustache.position.set(tache.x, tache.y + Math.sin(T * 1.6) * 0.003 + (face === 'talk' ? 0.006 : 0), tache.z)
+    // (item 1274: his head nodded on his neck as he bows, his moustache with it; upright again otherwise)
+    nodHead(parts.head, parts.moustache, nod)
   })
   /** (item 624) shaken where he sleeps: up if there's something to get up for (the shop opening, someone at his fire: BOSS_BED.wanted),
    * else he stirs, mutters and sleeps on */
