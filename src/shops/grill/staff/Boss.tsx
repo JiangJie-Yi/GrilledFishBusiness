@@ -586,6 +586,44 @@ const CAT_LEAN = 0.42, CAT_SQUAT = 0.3
  * up */
 const GRIP_OUT = 0.005, GRIP_UP = 0.14, GRIP_TURN = 0.87, CARRY_F = 0.69, PLATE_UP = 0.31, PLATE_BOB = 0.008, PRESENT_H = 0.18, PUT_LIFT = 0.06, GRIP_AWAY = 0.03, TAKE_LIFT = 0.12
 const GRIP_COS = Math.cos(GRIP_TURN), GRIP_SIN = Math.sin(GRIP_TURN)
+/**
+ * (item 1321, the owner's 「老闆端盤子…感覺都不是很自然」: carried, his two fists were together over its near half before his chest, off it
+ * (his mittens' feet 1.8 cm over its rim), and it was in close under them: his belly's round out under it nearly as far as its near rim (its
+ * widest 0.47 out from his feet, a third of the way up him; the rim 0.50 out), so from over the street it looked sunk in his belly and apron:
+ * tests/e2e/_carry1321.mjs) away from his cook table it's carried CARRY_OUT further out (its near rim 0.61 out: 14 cm past his belly's
+ * widest), and held a hand either side of it: its palm turned in to the rim, its thumb up over it, the mitten down beside and under it (the
+ * rim a little into its palm); GRIP_SIDE_TURN round from either side toward him, its palm's middle GRIP_SIDE_R out from the plate's middle,
+ * GRIP_SIDE_H over its foot, its palm tipped up GRIP_SIDE_TIP. Near the street (putting it down, taking it up) the mitten's drawn up the rim
+ * to GRIP_UP over its foot (its own foot clear of the street) as the plate's foot comes down from GRIP_HANG_HI to GRIP_HANG_LO over it. By his
+ * cook table it's held as before, from over its near half: there's no room either side of it there (the fire's bowl, the big bowl), and what's
+ * on the hearth's ledge comes up to 1.9 cm under its foot as it's lifted (TABLE_HIGH); his hands go round to its sides as he goes from it
+ * (HIGH_NEAR to HIGH_FAR)
+ */
+const CARRY_OUT = 0.11, GRIP_SIDE_TURN = 0.2, GRIP_SIDE_R = 0.214, GRIP_SIDE_H = 0, GRIP_SIDE_TIP = 0.12, GRIP_HANG_LO = 0.03, GRIP_HANG_HI = 0.17
+/**
+ * (item 1321) his way out to the cat (BOSS_BED.cat's, Roasting's frame) moved CAT_GATE_ASIDE over toward the far side of the first counter's
+ * gate from its hinge (the till's side) where it goes through the doorway: from CAT_GATE_IN in from its middle (the kitchen's side) to
+ * CAT_GATE_OUT out, as wide as the doorway; its heights as they were. At his hands' height the doorway's free from 0.12 in from the hinge
+ * (the swing door's leaf open as far as it swings, its free end; the bar's top's end over it to 0.075) to the till's face at 0.52 (the bar's
+ * units, tests/e2e/_doorway1321.mjs); down its middle as it was (0.21 to 0.24 in) his hinge-side mitten, out beside the plate, was 0.05 to
+ * 0.09 in: into the leaf's top edge 6.5 cm going out, 12.7 coming back, the plate 1.6, and the top's end's outline 3.3
+ * (tests/e2e/_cross1321.mjs). The way back's the same reversed
+ */
+const CAT_GATE_ASIDE = 0.095, CAT_GATE_IN = 0.5, CAT_GATE_OUT = 0.55
+function catGateAside(way: THREE.Vector3[]) {
+  const c = GRILL_COUNTERS[0], g = BAR_GATES[0]
+  if (!c || !g) return way
+  const mid = gateOf(c, g).mid.setY(0)
+  return way.map((p) => {
+    const b = toBar(p).setY(0).sub(mid)
+    const along = b.dot(c.along), across = b.dot(c.lay)
+    if (Math.abs(along) > g.leaf / 2 + 0.05 || across > CAT_GATE_IN || across < -CAT_GATE_OUT) return p
+    return fromBar(b.add(mid).addScaledVector(c.along, g.end * CAT_GATE_ASIDE)).setY(p.y)
+  })
+}
+/** (item 1321) how his hands are on the plate as catPalms has them this frame: `w` of the way from over its near half (as they hang) to
+ * either side of it, turned in to its rim; `sR`, `sL` out from its middle to each, flat (the world's) */
+const GRIP_POSE = { w: 0, sR: new THREE.Vector3(1, 0, 0), sL: new THREE.Vector3(-1, 0, 0) }
 /** (item 1204) his hands on his knees crouched (forward of his middle, out either side, over the ground); stroking the cat, how far over the
  * tops of its head and its back his palm's middle goes (his mitten's lower edge 0.136 under it: on its fur, pressed in a little; over its
  * head a little higher, its ears' tips 0.03 over its crown under his mitten; measured, tests/e2e/_catfeed1204.mjs), how much of each stroke's
@@ -1005,12 +1043,41 @@ function palmAt(bone: THREE.Object3D, palm: THREE.Vector3, w: THREE.Vector3, out
   p.worldToLocal(out.copy(w))
   return out.sub(PALM_A.copy(palm).multiply(bone.scale).applyQuaternion(bone.quaternion))
 }
-/** (item 1213) where a hand's palm is drawn with its bone at rest (at its parent's origin), the world's, into `out` */
+/** (item 1213) where a hand's palm is drawn with its bone at rest (at its parent's origin, unturned: item 1321 turns them holding the cat's
+ * plate), the world's, into `out` */
 function palmAtRest(bone: THREE.Object3D, palm: THREE.Vector3, out: THREE.Vector3) {
   const p = bone.parent
   if (!p) return out.set(0, 0, 0)
   p.updateWorldMatrix(true, false)
-  return p.localToWorld(out.copy(palm).multiply(bone.scale).applyQuaternion(bone.quaternion))
+  return p.localToWorld(out.copy(palm).multiply(bone.scale))
+}
+/** (item 1321) scratch for gripTurn */
+const TURN_Q = new THREE.Quaternion(), TURN_P = new THREE.Quaternion(), TURN_M = new THREE.Matrix4(), TURN_N = new THREE.Vector3(), TURN_T = new THREE.Vector3()
+const TURN_X = new THREE.Vector3(), TURN_Y = new THREE.Vector3(), TURN_A = new THREE.Vector3()
+/**
+ * (item 1321) a hand's bone turned toward `w` of the way to holding the cat's plate's rim beside it (`s`: out from the plate's middle to it,
+ * flat, the world's; `thumb`, which way along its own x its thumb is as it hangs): its palm in to the rim tipped up GRIP_SIDE_TIP, its thumb
+ * up (a little out), its fingers down beside and under the rim; eased there (`rate` a second), about its palm's middle (the bone's at his
+ * middle, the mitten well out from it: the bone moved by what the turn would move the palm by). Not holding it, back to as it hangs
+ */
+function gripTurn(bone: THREE.Object3D, palm: THREE.Vector3, w: number, s: THREE.Vector3, thumb: number, rate: number) {
+  const p = bone.parent
+  if (!p) return
+  if (w > 1e-4) {
+    const ct = Math.cos(GRIP_SIDE_TIP), st = Math.sin(GRIP_SIDE_TIP)
+    // (its palm (its own z) in and a little up; its thumb's side of its own x up and a little out; its own y (to its wrist) z × x)
+    const n = TURN_N.copy(s).multiplyScalar(-ct).addScaledVector(UP, st)
+    const x = TURN_T.copy(UP).multiplyScalar(ct).addScaledVector(s, st).multiplyScalar(thumb)
+    TURN_Q.setFromRotationMatrix(TURN_M.makeBasis(x, TURN_Y.crossVectors(n, x), n))
+    p.updateWorldMatrix(true, false)
+    TURN_Q.premultiply(p.getWorldQuaternion(TURN_P).invert())
+    TURN_Q.copy(TURN_P.identity().slerp(TURN_Q, w))
+  } else if (bone.quaternion.w > 1 - 1e-7) return
+  else TURN_Q.identity()
+  const a = TURN_A.copy(palm).multiply(bone.scale).applyQuaternion(bone.quaternion)
+  bone.quaternion.slerp(TURN_Q, Math.min(1, rate))
+  if (w <= 1e-4 && bone.quaternion.angleTo(TURN_Q) < 1e-3) bone.quaternion.identity()
+  bone.position.add(a).sub(TURN_X.copy(palm).multiply(bone.scale).applyQuaternion(bone.quaternion))
 }
 export const BOSS_DRINK = { at: null as THREE.Vector3 | null, id: null as DrinkId | null, item: null as unknown, arrived: false, since: 0 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __bossDrink?: typeof BOSS_DRINK }).__bossDrink = BOSS_DRINK
@@ -1907,6 +1974,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
    */
   const catPalms = (ct: CatTrip, phase: BedTrip['phase'], swing: number, r: THREE.Vector3, l: THREE.Vector3) => {
     PLATE_HELD.on = false
+    GRIP_POSE.w = 0
     const m = mover.current, hr = parts.handR, hl = parts.handL
     if (!m || !hr || !hl || !palm.current || !palmL.current) return false
     const restR = palmAtRest(hr, palm.current, CAT_REST_R), restL = palmAtRest(hl, palmL.current, CAT_REST_L)
@@ -1914,25 +1982,34 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     const f = CAT_F.set(0, 0, 1).transformDirection(m.matrixWorld).setY(0).normalize(), side = catSide(restR, restL, f, CAT_SIDE)
     // (the plate level, turned as he is: its +z his facing, the fish's head away from him)
     const yaw = CAT_YAW.setFromAxisAngle(UP, Math.atan2(f.x, f.z))
-    const carry = CAT_CARRY.copy(feet).addScaledVector(f, CARRY_F)
-    carry.y = (restR.y + restL.y) / 2 + PLATE_UP + PLATE_BOB * Math.abs(swing)
-    // (item 1225: by his cook table, up over all that's there)
+    // (item 1225: by his cook table, up over all that's there; item 1321: away from it, further out before him, a hand either side of it)
     const hi = 1 - THREE.MathUtils.smoothstep(Math.hypot(feet.x - ct.tableStand.x, feet.z - ct.tableStand.z), HIGH_NEAR, HIGH_FAR)
+    const carry = CAT_CARRY.copy(feet).addScaledVector(f, CARRY_F + CARRY_OUT * (1 - hi))
+    carry.y = (restR.y + restL.y) / 2 + PLATE_UP + PLATE_BOB * Math.abs(swing)
     if (hi > 0) carry.y += (Math.max(carry.y, OWNER_GRILL.top + TABLE_HIGH) - carry.y) * hi
     const ease = (k: number) => easeIO(THREE.MathUtils.clamp(k, 0, 1))
-    // (his palms on the plate's near half either side, its foot's middle at `c`: CAT_GR, CAT_GL; out from its middle to them, CAT_DR, CAT_DL)
-    const dR = CAT_DR.copy(side).multiplyScalar(GRIP_COS).addScaledVector(f, -GRIP_SIN), dL = CAT_DL.copy(side).multiplyScalar(-GRIP_COS).addScaledVector(f, -GRIP_SIN)
+    // (his palms on the plate either side, its foot's middle at `c`: CAT_GR, CAT_GL; out from its middle to them, CAT_DR, CAT_DL. Item 1321:
+    // `gw` of the way from over its near half to either side of it, turned in to its rim (GRIP_POSE); hung down beside it as far as `street`
+    // lets them (the street's height, out with the cat; null: nothing under it near)
+    let gw = 0
+    const street = phase === 'cat' ? CAT_FEED.plateAt.y : null
+    const dR = CAT_DR, dL = CAT_DL
     const grip = (c: THREE.Vector3) => {
-      CAT_GR.copy(c).addScaledVector(dR, PLATE_R_W + GRIP_OUT).addScaledVector(UP, GRIP_UP)
-      CAT_GL.copy(c).addScaledVector(dL, PLATE_R_W + GRIP_OUT).addScaledVector(UP, GRIP_UP)
+      const a = GRIP_TURN + (GRIP_SIDE_TURN - GRIP_TURN) * gw, ca = Math.cos(a), sa = Math.sin(a)
+      dR.copy(side).multiplyScalar(ca).addScaledVector(f, -sa); dL.copy(side).multiplyScalar(-ca).addScaledVector(f, -sa)
+      const hang = gw * (street === null ? 1 : THREE.MathUtils.smoothstep(c.y - street, GRIP_HANG_LO, GRIP_HANG_HI))
+      const out = PLATE_R_W + GRIP_OUT + (GRIP_SIDE_R - PLATE_R_W - GRIP_OUT) * gw, up = GRIP_UP + (GRIP_SIDE_H - GRIP_UP) * hang
+      CAT_GR.copy(c).addScaledVector(dR, out).addScaledVector(UP, up)
+      CAT_GL.copy(c).addScaledVector(dL, out).addScaledVector(UP, up)
+      GRIP_POSE.w = gw; GRIP_POSE.sR.copy(dR); GRIP_POSE.sL.copy(dL)
     }
     // (the plate in his hands there, turned so, his palms on it)
     const hold = (c: THREE.Vector3, q: THREE.Quaternion) => {
       PLATE_HELD.on = true; PLATE_HELD.at.copy(c); PLATE_HELD.q.copy(q)
       grip(c); r.copy(CAT_GR); l.copy(CAT_GL)
     }
-    // (his palms from `a`, `b` to the plate's sides there, `k` of the way)
-    const toGrip = (c: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3, k: number) => { grip(c); r.copy(a).lerp(CAT_GR, k); l.copy(b).lerp(CAT_GL, k) }
+    // (his palms from `a`, `b` to the plate's sides there, `k` of the way, turning in to it as they come)
+    const toGrip = (c: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3, k: number) => { grip(c); r.copy(a).lerp(CAT_GR, k); l.copy(b).lerp(CAT_GL, k); GRIP_POSE.w = gw * k }
     // (out to it on his table and back so: each hand its own way (REACH_WAY_R, _L), in the table's frame (from where he stands to it to the
     // plate, flat), out to its own side (BossHandR's the way `side` goes), to the rim's two sides as they are in that frame)
     const toGripOver = (c: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3, k: number) => {
@@ -1946,11 +2023,12 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       reachWay(REACH_WAY_R, a, CAT_GR, feet, ft, CAT_OUT_R, k, r)
       reachWay(REACH_WAY_L, b, CAT_GL, feet, ft, CAT_OUT_L, k, l)
     }
-    // (let go of it there: his palms up off its edge and drawn off it, `w` of the way)
+    // (let go of it there: his palms up off its edge and drawn off it, `w` of the way, turning back as they hang as they go)
     const off = (c: THREE.Vector3, w: number) => {
       grip(c)
       r.copy(CAT_GR).addScaledVector(UP, PUT_LIFT * w).addScaledVector(dR, GRIP_AWAY * w)
       l.copy(CAT_GL).addScaledVector(UP, PUT_LIFT * w).addScaledVector(dL, GRIP_AWAY * w)
+      GRIP_POSE.w = gw * (1 - w)
     }
     const table = ct.table
     // (the plate `u` of its way up off his table to before him (0 on the table, 1 at `carry`): out from under the hearth's ledge, up, and
@@ -1975,9 +2053,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         else toGripOver(table, restR, restL, 1 - ease((k - at) / GRAB_AT))
         return true
       }
-      if (ct.has) { hold(carry, yaw); return true }
+      if (ct.has) { gw = 1 - hi; hold(carry, yaw); return true }
       return false
     }
+    // (out with the cat: either side of it whenever it's in his hands)
+    gw = 1
     const kneeR = CAT_KNEE_R.copy(feet).addScaledVector(f, KNEE_F).addScaledVector(side, KNEE_X).addScaledVector(UP, KNEE_UP)
     const kneeL = CAT_KNEE_L.copy(feet).addScaledVector(f, KNEE_F).addScaledVector(side, -KNEE_X).addScaledVector(UP, KNEE_UP)
     // (where it's to lie before the cat, as the street has it: CAT_FEED.plateAt, plateQ)
@@ -2168,7 +2248,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       const here = m.getWorldPosition(CAT_HERE)
       const f0 = CAT_F0.set(0, 0, 1).transformDirection(par.matrixWorld).setY(0).normalize(), r0 = CAT_R0.set(-f0.z, 0, f0.x)
       const standW = CAT_STAND.copy(here).addScaledVector(f0, TABLE_STAND[0]).addScaledVector(r0, TABLE_STAND[1])
-      const way = BOSS_BED.cat!(frame.worldToLocal(standW.clone()), CAT_FEED.stand, CAT_FEED.groundW)
+      const cat = BOSS_BED.cat!(frame.worldToLocal(standW.clone()), CAT_FEED.stand, CAT_FEED.groundW)
+      // (item 1321: through the first counter's gate over toward its till side, his hands either side of the plate clear of its swing door)
+      const way = cat && catGateAside(cat)
       if (way && way.length >= 2) {
         bd.pts = [par.worldToLocal(here.clone()), ...way.map((p) => par.worldToLocal(frame.localToWorld(p.clone())))]
         bd.len = lengthOf(bd.pts)
@@ -3333,11 +3415,16 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     if (bedOn && trip && parts.handR && parts.handL && (bd.phase === 'toCat' || bd.phase === 'cat' || bd.phase === 'back')) {
       palm.current ??= drawnCentre(root, parts.handR)
       palmL.current ??= drawnCentre(root, parts.handL)
-      if (catPalms(trip, bd.phase, moving ? Math.sin(step * Math.PI) : 0, CW_R, CW_L)) {
-        catHands = true
-        palmAt(parts.handR, palm.current, CW_R, R)
-        palmAt(parts.handL, palmL.current, CW_L, L)
-      }
+      catHands = catPalms(trip, bd.phase, moving ? Math.sin(step * Math.PI) : 0, CW_R, CW_L)
+    }
+    // (item 1321: his mittens turned in to the plate's rim either side of it as catPalms has them, before they're put there (palmAt turns
+    // their palms' places with them); otherwise back to as they hang. BossHandR's thumb is on its own -x, BossHandL's on its +x)
+    if (parts.handR && parts.handL && palm.current && palmL.current) {
+      // (holding the plate, turned as it's held this frame (their turns there eased by catPalms' own beats); let go of, eased back)
+      const gw = catHands ? GRIP_POSE.w : 0, rate = catHands ? 1 : dt * 14
+      gripTurn(parts.handR, palm.current, gw, GRIP_POSE.sR, -1, rate)
+      gripTurn(parts.handL, palmL.current, gw, GRIP_POSE.sL, 1, rate)
+      if (catHands) { palmAt(parts.handR, palm.current, CW_R, R); palmAt(parts.handL, palmL.current, CW_L, L) }
     }
     // (the palms to their heights at the fire: eased there in the world, and held there whatever his lean (leaning in, his body tips his
     // hands down with it, and eased in his own frame they lagged, dipping into the table's edge as he reached))
@@ -3350,7 +3437,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // (eased at 22 they lagged up to 10 cm behind on their way up his sides and over the table, cutting its corners), eased in from where
     // they were over the first moment)
     const atTable = catHands && !!trip && ((bd.phase === 'toCat' && trip.grab > 0 && trip.grab < CAT_GRAB_S) || (bd.phase === 'back' && trip.stow > 0 && trip.stow < STOW_S))
-    const handRate = atTable && trip ? 22 + 38 * Math.min(1, (bd.phase === 'toCat' ? trip.grab : trip.stow) / 0.15) : tillHands || catHands ? 22 : 12
+    // (item 1321: the plate in them, right where they're aimed: it's drawn where it's to be, and his palms eased after it lagged up to 1.8 cm
+    // behind it either way as he waddled along with it (one off its rim, the other into it))
+    const handRate = atTable && trip ? 22 + 38 * Math.min(1, (bd.phase === 'toCat' ? trip.grab : trip.stow) / 0.15) : catHands && PLATE_HELD.on ? 1e3 : tillHands || catHands ? 22 : 12
     if (parts.handR) { parts.handR.position.lerp(R, Math.min(1, dt * handRate)); if (Number.isFinite(holdR)) parts.handR.position.y = holdR }
     if (parts.handL) { parts.handL.position.lerp(L, Math.min(1, dt * handRate)); if (Number.isFinite(holdL)) parts.handL.position.y = holdL }
     // (item 1233: the cloth on the board under his hand as he wipes it down (where his rounds have his hand going), its long side along the
