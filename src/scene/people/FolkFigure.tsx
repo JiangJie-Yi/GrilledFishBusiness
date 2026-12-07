@@ -195,7 +195,58 @@ const SIP_AT = new THREE.Vector3()
 /** (item 1332) where the right hand would be but for the sip (at the phone's screen, at what they read, or at their side): the sip from there
  * and back to it (from their side it went, wherever the hand was: from the screen straight back through the chest, and past a camera there) */
 const SIP_FROM = new THREE.Vector3()
-const SIP_GRIP = new THREE.Vector3(0, 0.06, 0)
+/** (item 1336) the foot of what's held under the hand's middle, in its frame, till it's been found in the hand (heldFootOf): a drink taken
+ * 0.06 over its foot, as all were (and up in the hand a grown-up's bottle a centimetre under where it had stood, a child's 4 to 6 cm down
+ * into the bar, a sake cup 6 cm over it, tests/e2e/_sip1336) */
+const SIP_FOOT = new THREE.Vector3(0, -0.06, 0)
+/** (item 1336) the hand's middle at least this far over the drink's foot as it takes it up and puts it down: the mitten's half-height (0.081,
+ * HAND_BIG's) and a centimetre (at 0.06 the mitten's foot was 1 to 2 cm in the bar's top); the drink let down in the hand by as much while
+ * it's by the bar */
+const SIP_HAND_UP = 0.09
+/** (item 1336) the hand's middle this far over the bar's top as it goes over the bar's front edge (the mitten's half-height and 2 cm); and
+ * this much higher still on its way out over the bar, let down onto the drink at the last */
+const SIP_CLEAR = 0.1
+const SIP_ARC = 0.03
+/** (item 1336) how much of the sip the hand's at the drink, still, before taking it up and after putting it down */
+const SIP_HOLD = 0.035
+/** where the group of what's held sits in the hand (its JSX); item 1336: let down in it by the sip's `slip` while it's by the bar */
+const HELD_Y = 0.02
+const HF_BOX = new THREE.Box3()
+const HF_M = new THREE.Matrix4()
+const HF_V = new THREE.Vector3()
+/** (item 1336) the foot of what's held (its lowest, under its middle) in the hand's own frame, as it hangs in it unturned and not let down:
+ * where the hand is to be for the drink in it to stand just where it stood on the bar. False till there's something there to measure */
+function heldFootOf(held: THREE.Object3D, hand: THREE.Object3D, out: THREE.Vector3) {
+  hand.updateWorldMatrix(true, true)
+  HF_M.copy(hand.matrixWorld).invert()
+  HF_BOX.makeEmpty()
+  held.traverse((o) => {
+    const g = (o as THREE.Mesh).isMesh ? (o as THREE.Mesh).geometry : null
+    if (!g) return
+    if (!g.boundingBox) g.computeBoundingBox()
+    const b = g.boundingBox!
+    for (let i = 0; i < 8; i++) {
+      HF_V.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(o.matrixWorld).applyMatrix4(HF_M)
+      HF_BOX.expandByPoint(HF_V)
+    }
+  })
+  if (HF_BOX.isEmpty()) return false
+  out.set((HF_BOX.min.x + HF_BOX.max.x) / 2, HF_BOX.min.y + HELD_Y - held.position.y, (HF_BOX.min.z + HF_BOX.max.z) / 2)
+  return true
+}
+/** (item 1336) the right hand's way from `from` out to the drink at `to` on the bar, `e` 0..1 along it (the body's frame; `clear`: the hand's
+ * middle's height over the bar's top, far under everything when they're not at the bar): straight where that's over the bar all the way (from
+ * the phone, from what they read); else up first by the body, out over the bar's edge only once it's over its top, and down onto the drink
+ * at the last. Straight from their side it went in under the bar's front edge and up through its top: 10 cm in a grown-up's own units, 12 in
+ * a child's (tests/e2e/_sip1336, every frame) */
+function overBar(out: THREE.Vector3, from: THREE.Vector3, to: THREE.Vector3, e: number, clear: number) {
+  if (from.y >= clear) return out.copy(from).lerp(to, e)
+  const ss = THREE.MathUtils.smoothstep, hi = Math.max(clear, to.y) + SIP_ARC, go = ss(e, 0.25, 1)
+  out.x = from.x + (to.x - from.x) * go
+  out.z = from.z + (to.z - from.z) * go
+  out.y = from.y + (hi - from.y) * ss(e, 0, 0.5) - (hi - to.y) * ss(e, 0.7, 1)
+  return out
+}
 const SIP_REST = new THREE.Vector3(-0.12, 0.36, 0.42)
 const SIP_MOUTH = new THREE.Vector3(-0.03, 0.74, 0.36)
 const SIP_MOUTH_CUP = new THREE.Vector3(-0.02, 0.68, 0.33)
@@ -1178,6 +1229,10 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
   }, [fig, spec, pictures, id])
 
   const heldRef = useRef<THREE.Group>(null)
+  // (item 1336: the foot of the drink in the hand, in the hand's frame, measured once it's there; again when what's held changes)
+  const heldFoot = useRef<{ ok: boolean; v: THREE.Vector3 } | null>(null)
+  heldFoot.current ??= { ok: false, v: new THREE.Vector3() }
+  useEffect(() => { if (heldFoot.current) heldFoot.current.ok = false }, [held])
   /** (item 1134) the figure's frame (the hat and the pack drawn in it), and the hat and the pack, put on the head's and the body's parts */
   const inner = useRef<THREE.Group>(null)
   const hatRef = useRef<THREE.Group>(null)
@@ -1458,6 +1513,8 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
     // (dev: the beat on the phone's part, for the probes to find one at it; and what they read and their beat at it)
     if (import.meta.env?.DEV && fig.phone) fig.phone.userData.beat = pb ? pb.beat : null
     if (import.meta.env?.DEV) { fig.root.userData.readThing = rb ? reading : null; fig.root.userData.readBeat = rb ? rb.beat : null; fig.root.userData.readK = rb ? rb.k : 0 }
+    // (item 1336, dev: how far through a sip they are (-1 none), for the probes to find one under way)
+    if (import.meta.env?.DEV) fig.root.userData.sipK = sipping && !souping ? sipK : -1
     phoneLean.current += ((pb ? (pb.beat === 'laugh' || pb.beat === 'up' || pb.beat === 'type' ? 0.04 : 0.06) : rb && reading ? (rb.beat === 'up' ? 0.01 : reading !== 'cards' && (rb.beat === 'turn' || rb.beat === 'out' || rb.beat === 'away') ? -0.01 : RD_LEAN[reading]) : 0) - phoneLean.current) * follow(dt, 5)
     const b = fig.body
     b.position.y = walk * Math.abs(Math.sin(ph)) * 0.035 + lift + hop + (pb?.beat === 'laugh' && pb.k < 0.75 ? 0.01 * Math.abs(Math.sin(t * 19 + id)) * (1 - pb.k / 0.75) : 0)
@@ -1666,18 +1723,46 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
         lr = rr = -1.4
       }
       // (a sip: the right hand out to the drink on the bar, up to the mouth with it, tipped up and drunk, and down to the bar again)
+      // (item 1336: the drink let down in the hand by `slip` while it's by the bar; the hand held to its place by `grip` while it's at the drink)
+      let slip = 0, grip = 0
       if (sipping && !souping) {
         const k = sipK
         const at = drinkAt?.()
-        const on = at ? fig.body.worldToLocal(SIP_AT.copy(at)).add(SIP_GRIP) : SIP_REST
+        // (item 1336: the hand where the drink in it stands just where it stood on the bar (its foot under the hand found once it's held,
+        // heldFootOf), its middle at least SIP_HAND_UP over the drink's foot, the drink let down in it by as much)
+        let on = SIP_REST, low = 0
+        if (at) {
+          const hf = heldFoot.current!
+          if (!hf.ok && heldRef.current && fig.handL) hf.ok = heldFootOf(heldRef.current, fig.handL, hf.v)
+          const foot = hf.ok ? hf.v : SIP_FOOT
+          low = Math.max(0, SIP_HAND_UP + foot.y)
+          // (the body's frame as it is this frame (bobbed and squashed above, their hop as the food comes), not as it was drawn last)
+          fig.body.updateWorldMatrix(true, false)
+          on = fig.body.worldToLocal(SIP_AT.copy(at)).sub(foot)
+          on.y += low
+          if (import.meta.env?.DEV) (fig.root.userData.sipFoot ??= new THREE.Vector3()).copy(at)
+        }
         const mouth = sipCup ? SIP_MOUTH_CUP : SIP_MOUTH, tip = sipCup ? 0.9 : 1.3, more = sipCup ? 0.5 : 0.75
-        const from = SIP_FROM.copy(lp)
-        if (k < 0.2) { lp.copy(from).lerp(on, THREE.MathUtils.smoothstep(k, 0, 0.2)); lr = 0 }
-        else if (k < 0.42) { lp.copy(on).lerp(mouth, THREE.MathUtils.smoothstep(k, 0.2, 0.42)); lr = -THREE.MathUtils.smoothstep(k, 0.2, 0.42) * tip }
+        // (item 1336: done eating part way through a sip, the drink put down and the hand back by their side, not on from it down into their
+        // drawer for a tissue (through the bar's top): the reach to the drawer from there, under the bar's edge as it always goes)
+        const from = SIP_FROM.copy(pose === 'Wipe' ? REST.L : lp)
+        // (item 1336: out over the bar's front edge, not in under it: the bar's top in their frame, as what they read is held over it)
+        const clear = walking || ground || seat !== SEAT ? -9 : (BAR_TOP - (lifted.current ?? seat)) / (fit * spec.size) + SIP_CLEAR
+        const ss = THREE.MathUtils.smoothstep
+        // (item 1336: at the drink a moment before it's taken up and after it's put down (SIP_HOLD), the hand caught up with its place (it
+        // follows it, a little behind): handed over there, the drink in it was 2 to 4 cm from where it stood)
+        if (k < 0.2) { overBar(lp, from, on, ss(k, 0, 0.2 - SIP_HOLD), clear); lr = 0 }
+        else if (k < 0.42) { const u = ss(k, 0.2, 0.42); lp.copy(on).lerp(mouth, u); lr = -u * tip; slip = low * (1 - u) }
         else if (k < 0.66) { lp.copy(mouth); lr = -tip - Math.sin(((k - 0.42) / 0.24) * Math.PI) * more }
-        else if (k < 0.86) { lp.copy(mouth).lerp(on, THREE.MathUtils.smoothstep(k, 0.66, 0.86)); lr = -(1 - THREE.MathUtils.smoothstep(k, 0.66, 0.86)) * tip }
-        else { lp.copy(on).lerp(from, THREE.MathUtils.smoothstep(k, 0.86, 1)); lr = 0 }
+        else if (k < 0.86) { const u = ss(k, 0.66, 0.86 - SIP_HOLD); lp.copy(mouth).lerp(on, u); lr = -(1 - u) * tip; slip = low * u }
+        else { overBar(lp, from, on, 1 - ss(k, 0.86, 1), clear); lr = 0 }
+        // (item 1336: the hand held to the drink while it's at it, not following a little behind as it does: the body moving under it as it was
+        // there (their hop of delight as the food came, lifted and squashed; turned to the one they came with as they talked), the hand was left
+        // behind, the drink in it handed over 2 to 3 cm from where it stood, or 1.3 cm into the bar's top)
+        grip = k < 0.2 ? ss(k, 0.2 - SIP_HOLD, 0.2 - SIP_HOLD / 2) : k < 0.42 ? 1 - ss(k, 0.2, 0.26) : k < 0.66 ? 0
+          : k < 0.86 ? ss(k, 0.8, 0.86 - SIP_HOLD / 2) : 1 - ss(k, 0.86, 0.9)
       }
+      if (heldRef.current) heldRef.current.position.y = HELD_Y - slip
       if (souping) {
         // (a mouthful of miso soup: both hands out to the bowl, the right at its side, the left under it; up to the mouth with it, tipped
         // toward them as it's drunk, and down to its place again; then the hands back)
@@ -1752,7 +1837,10 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
       // (item 1332: and closely with what they read, the right hand closer still on a page it's turning)
       // (item 1332: the right hand close on its place turning a page, and opening it or shutting it (its corner swung over in an arc: behind it, the
       // hand cut in under the arc, over a camera on the chest))
-      const kL = follow(dt, eating || sipping ? 24 : rb && (rb.beat === 'turn' || rb.beat === 'out' || rb.beat === 'away') ? 40 : pb || rb || onPull ? 28 : gearOn ? 16 : 10)
+      // (item 1336: and on its place outright while it's at the drink in a sip (grip), as long as it's by it: its place gone from under it (the
+      // drink on the bar changed for one set elsewhere), it goes after it as ever, not across in a frame)
+      const kL = Math.max(grip * (1 - THREE.MathUtils.smoothstep(L.position.distanceTo(lp), 0.03, 0.06)),
+        follow(dt, eating || sipping ? 24 : rb && (rb.beat === 'turn' || rb.beat === 'out' || rb.beat === 'away') ? 40 : pb || rb || onPull ? 28 : gearOn ? 16 : 10))
       const kR = follow(dt, souping ? 24 : rb && (rb.beat === 'out' || rb.beat === 'away') ? 40 : pb || rb || onPull ? 28 : gearOn ? 16 : 10)
       // (item 676, the owner's 「客人會穿越」: the hand on a side that's up against something as they walk by it drawn in to their side, as one does
       // squeezing past (whoever moves them says which, on their group: tuckL / tuckR); coming in by the cats' stand at the door, the passage
@@ -1958,7 +2046,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
         {/* (the chopsticks and their bite, the phone, the briefcase in hand and by the stool: parts of the one mesh) */}
         <primitive object={fig.root} />
         {/* a drink held in the right hand */}
-        <group ref={heldRef} name="held" visible={!!held} position={[0, 0.02, 0.03]} scale={1.1}>{held}</group>
+        <group ref={heldRef} name="held" visible={!!held} position={[0, HELD_Y, 0.03]} scale={1.1}>{held}</group>
         {/* (item 1134) worn: a hat on the head, a pack on the back (put on their parts at their first frame at rest) */}
         {hat && <group ref={hatRef}>{hat}</group>}
         {pack && <group ref={packRef}>{pack}</group>}
