@@ -710,8 +710,9 @@ function ReceiptZone(p: Props) {
           <span className={`chiller-level${slips <= 0 ? ' is-zero' : slips < ROLL_SLIPS / 5 ? ' is-low' : ''}`} aria-hidden="true"><i style={{ width: `${Math.min(100, (slips / ROLL_SLIPS) * 100)}%` }} /></span>
           <span className="chiller-bin-info" aria-hidden="true">
             <b className={spares <= 0 ? 'is-zero' : ''}>{tl(lang, '備品', '予備', 'Spare')} <em>{spares}</em></b>
-            <small>{tl(lang, `印表機剩 ${slips} 張`, `プリンター残り ${slips} 枚`, `${slips} slips in the printer`)}</small>
           </span>
+          {/* (on a line of its own, smaller where it doesn't fit: beside the spares it was squeezed onto two lines (item 1307)) */}
+          <FitLine className="drink-bin-sub" min={8}>{tl(lang, `印表機剩 ${slips} 張`, `プリンター残り ${slips} 枚`, `${slips} slips in the printer`)}</FitLine>
           <span className="chiller-buy season-buy">
             <span role="button" tabIndex={0} className={`chiller-btn${cash >= RECEIPT_PACK.cost ? '' : ' is-off'}`} onClick={() => cash >= RECEIPT_PACK.cost && p.onBuyReceipts(1)}
               title={tl(lang, `訂一組（${RECEIPT_PACK.rolls} 捲，NT$${RECEIPT_PACK.cost}）`, '1組注文', 'Order a pack')}>{tl(lang, '訂一組', '1組', '+1 pack')}</span>
@@ -791,8 +792,8 @@ function TissueZone(p: Props) {
           <span className={`chiller-level${empty ? ' is-zero' : low ? ' is-low' : ''}`} aria-hidden="true"><i style={{ width: `${Math.min(100, (sheets / (boxes.length * BOX_SHEETS || 1)) * 100)}%` }} /></span>
           <span className="chiller-bin-info" aria-hidden="true">
             <b className={spares <= 0 ? 'is-zero' : ''}>{tl(lang, '備品', '予備', 'Spare')} <em>{spares}</em></b>
-            <small>{tl(lang, `座位 ${boxes.length} 盒：空 ${empty}・快沒 ${low}`, `席 ${boxes.length}箱：空 ${empty}・残少 ${low}`, `${boxes.length} at places: ${empty} empty, ${low} low`)}</small>
           </span>
+          <FitLine className="drink-bin-sub" min={8}>{tl(lang, `座位 ${boxes.length} 盒：空 ${empty}・快沒 ${low}`, `席 ${boxes.length}箱：空 ${empty}・残少 ${low}`, `${boxes.length} at places: ${empty} empty, ${low} low`)}</FitLine>
           <span className="chiller-buy season-buy">
             <span role="button" tabIndex={0} className={`chiller-btn${cash >= TISSUE_PACK.cost ? '' : ' is-off'}`} onClick={() => cash >= TISSUE_PACK.cost && p.onBuyTissues(1)}
               title={tl(lang, `訂一組（${TISSUE_PACK.boxes} 盒，NT$${TISSUE_PACK.cost}）`, '1組注文', 'Order a pack')}>{tl(lang, '訂一組', '1組', '+1 pack')}</span>
@@ -834,8 +835,8 @@ function WashroomCard(p: Props & { card: (typeof WASHROOM_CARDS)[number] }) {
       <span className={`chiller-level${card.level() <= 0 ? ' is-zero' : low ? ' is-low' : ''}`} aria-hidden="true"><i style={{ width: `${Math.min(100, card.level() * 100)}%` }} /></span>
       <span className="chiller-bin-info" aria-hidden="true">
         <b className={spares <= 0 ? 'is-zero' : ''}>{tl(lang, '備品', '予備', 'Spare')} <em>{spares}</em></b>
-        <small>{card.inUse(lang)}</small>
       </span>
+      <FitLine className="drink-bin-sub" min={8}>{card.inUse(lang)}</FitLine>
       <span className="chiller-buy season-buy">
         <span role="button" tabIndex={0} className={`chiller-btn${cash >= pack.cost ? '' : ' is-off'}`} onClick={() => cash >= pack.cost && p.onBuyWashroom(card.id, 1)}
           title={tl(lang, `訂一組（NT$${pack.cost}）`, '1組注文', 'Order a pack')}>{tl(lang, '訂一組', '1組', '+1 pack')}</span>
