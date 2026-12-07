@@ -24,8 +24,12 @@ across at its rim, 0.61 deep with its handle, 1.06 tall with its lid shut):
   bottle), and a line of what to do first (caps and labels off, rinsed); each its own cell of the insides' picture, the game puts each
   bin's own on it.
 The body's picture is a light grey plastic (the game tints it by what goes in, as the old cart's bins were: PET bottles navy, cans mustard,
-glass grey), 資源ごみ moulded into its shoulder under the sticker (raised: the normal map; the chasing arrows and RECYCLE that were there
-gone, item 1191), a little grime toward its foot.
+glass grey), 資源ごみ moulded into its shoulder under the sticker (the chasing arrows and RECYCLE that were there gone, item 1191). Item
+1279, the owner's 「注意一下，這邊也得是卡通材質」 over the bins and the dumpster beside them: all of it painted as the shop's cartoon
+pictures are (flat tones, hard edges, ink lines): the plastic one flat grey (no grain, no grime at its foot), the moulded word white with its
+edge's shade drawn down and right of it (no normal map: it was raised by one, shaded soft), the inside's walls darker in steps; what's in
+each lying flat in two tones, a highlight stripe along it, an ink line round it and a hard shadow down and right (they were lit soft, round,
+in soft shadows), the liner's film flat with crisp creases; the stickers clean (no wear, no grime toward their edges).
 
 Run:
     blender -b --factory-startup --python blender/wheeliebin.py -- <project path> [preview.png]
@@ -139,8 +143,6 @@ def mirror_fill(bm, ring, start):
 
 # ---------------------------------------------------------------- the pictures
 AW = 1024
-grain = fbm(AW, 26, 26, 4)
-streak = fbm(AW, 3, 30, 3)
 _GLYPHS = {}
 FONT_GOTHIC = "C:/Windows/Fonts/YuGothB.ttc"
 
@@ -194,20 +196,11 @@ def raster(tris, h, w, ss=3):
     return m.reshape(h, ss, w, ss).mean(axis=(1, 3))
 
 
-def blur(a, n=1):
-    """a little softening (a 3 x 3 box, n times)"""
-    for _ in range(n):
-        p = np.pad(a, 1, mode="edge")
-        a = sum(p[i:i + a.shape[0], j:j + a.shape[1]] for i in range(3) for j in range(3)) / 9
-    return a
-
-
 # (the body's picture: its rows from the bottom as Blender keeps them. Its front on the left half (x -0.30 to 0.30 across, y 0 to 1 up, rows
 # 256 up), its sides and back on the right half (round them, the same height), the rim's top, its inner walls and the floor along the bottom
 # quarter; all of it a grey to be tinted, the moulded word a white over it (item 1125: over a light grey the moulding was but a shade
 # lighter, hardly to be read on the navy one; the grey a shade darker, the game's tints as much lighter, the plastic's the same))
 BODY = np.zeros((AW, AW), np.float32)       # the grey (one channel: the game's tint gives the colour)
-HEIGHT = np.zeros((AW, AW), np.float32)     # the moulding's height, for the normal map
 FRONT_U, SIDE_U, TOP_V = (0, 512), (512, 1024), (0, 256)
 FX0, FX1, FY0, FY1 = -0.30, 0.30, 0.0, 1.0  # the front's half: metres it covers
 
@@ -222,7 +215,7 @@ def front_px(x, y):
 fw, fh = FRONT_U[1] - FRONT_U[0], AW - TOP_V[1]
 X = ((np.arange(fw) + 0.5) / fw * (FX1 - FX0) + FX0)[None, :].repeat(fh, 0)
 Y = ((np.arange(fh) + 0.5) / fh * (FY1 - FY0) + FY0)[:, None].repeat(fw, 1)
-front = 0.68 + 0.05 * (Y / FY1) + 0.035 * (grain[TOP_V[1]:, :fw] - 0.5)
+front = np.full_like(Y, 0.70)
 chan = (np.abs(X) < CH_OUT) & (Y > CH_Y[0]) & (Y < CH_Y[3])
 front = np.where(chan, front * 0.93, front)
 mark_h = np.zeros_like(front)
@@ -237,37 +230,34 @@ if g:
     k = MOULD_H / max(1e-6, max(ys) - min(ys))
     k = min(k, 0.20 / max(1e-6, max(xs) - min(xs)))
     mark_h = np.maximum(mark_h, raster([to_px([(x * k, MOULD_Y + y * k) for x, y in t]) for t in g], fh, fw))
+# (item 1279: the moulding's edge, a step darker down and right of the letters (rows up: 3 px down, 3 right), the letters white over it)
+edge_h = np.zeros_like(mark_h)
+edge_h[:-3, 3:] = mark_h[3:, :-3]
+front = front * (1 - 0.2 * np.clip(edge_h - mark_h, 0, 1))
 front = front * (1 - mark_h) + 1.0 * mark_h
-# (grime toward its foot, and a scuff or two)
-dirt = np.clip((0.16 - Y) / 0.16, 0, 1) * (0.35 + 0.4 * streak[TOP_V[1]:, :fw])
-front = front * (1 - 0.35 * dirt)
 BODY[TOP_V[1]:, FRONT_U[0]:FRONT_U[1]] = front
-HEIGHT[TOP_V[1]:, FRONT_U[0]:FRONT_U[1]] = blur(mark_h, 1)
-# ---- the sides and back: the plastic, upright moulding lines every so often, the grime at the foot
+# ---- the sides and back: the plastic, upright moulding lines every so often (a line darker)
 sw = SIDE_U[1] - SIDE_U[0]
 U = ((np.arange(sw) + 0.5) / sw)[None, :].repeat(fh, 0)
-side = 0.68 + 0.05 * (Y[:, :1] / FY1) + 0.035 * (grain[TOP_V[1]:, SIDE_U[0]:SIDE_U[1]] - 0.5)
+side = np.full((fh, sw), 0.70, np.float32)
 rib = (np.abs(((U * 10) % 1.0) - 0.5) < 0.035) & (Y > 0.70)
-side = np.where(rib, side * 0.9, side)
-dirt = np.clip((0.16 - Y[:, :1]) / 0.16, 0, 1) * (0.35 + 0.4 * streak[TOP_V[1]:, SIDE_U[0]:SIDE_U[1]])
-side = side * (1 - 0.35 * dirt)
+side = np.where(rib, side * 0.86, side)
 BODY[TOP_V[1]:, SIDE_U[0]:SIDE_U[1]] = side
-HEIGHT[TOP_V[1]:, SIDE_U[0]:SIDE_U[1]] = blur(rib.astype(np.float32), 1) * -0.6
 # ---- the rim's top, its inner walls and floor (the bottom quarter): the rim as the body, the walls darker down into it
 tv = TOP_V[1] - TOP_V[0]
 V = ((np.arange(tv) + 0.5) / tv)[:, None].repeat(AW, 1)
-BODY[:TOP_V[1], :] = 0.66 + 0.03 * (grain[:TOP_V[1], :] - 0.5)
-BODY[:128, :] *= np.clip(0.30 + 0.62 * (V[:128] / 0.5) ** 1.5, 0.30, 0.92)   # (the inner walls: rows 0 to 128, darker down into it)
+BODY[:TOP_V[1], :] = 0.70
+# (the inner walls: rows 0 to 128, darker down into it: three steps, item 1279; it was a smooth fall)
+BODY[:128, :] *= np.select([V[:128] / 0.5 > 0.66, V[:128] / 0.5 > 0.33], [0.9, 0.64], 0.4)
 
-# (all of it as a colour picture, the grey in each channel; its normals from the moulding's height)
+# (all of it as a colour picture, the grey in each channel)
 body_rgb = np.repeat(np.clip(BODY, 0, 1)[:, :, None], 3, axis=2)
 BODY_PIC = image("wheelie_body", body_rgb.astype(np.float32))
-BODY_NRM = image("wheelie_body_n", to_normal(HEIGHT, 2.5), data=True)
 
 # ---- the lid's picture (512 square, its top seen from above over x -0.32 to 0.32 and z -0.34 to 0.36): a dark charcoal plastic, the
-# raised panel's edge a line darker, a fine grain
+# raised panel's edge a line darker (flat, item 1279: no grain)
 LW = 512
-lid = 0.16 + 0.02 * (grain[:LW, :LW] - 0.5)
+lid = np.full((LW, LW), 0.16, np.float32)
 LX = ((np.arange(LW) + 0.5) / LW * 0.64 - 0.32)[None, :].repeat(LW, 0)
 LZ = ((np.arange(LW) + 0.5) / LW * 0.70 - 0.34)[:, None].repeat(LW, 1)
 edge = (np.abs(np.maximum(np.abs(LX) - 0.20, np.abs(LZ - 0.0) - 0.19)) < 0.006)
@@ -291,26 +281,39 @@ def crinkle(cx, cy, oct_=4, size=CELL):
     return 1 - np.abs(2 * n - 1)
 
 
+THING_INK = np.array(hx("#25272b"), np.float32)
+
+
 def lying(cell, cx, cy, ang, length, width, profile, col, extra=None):
     """a thing lying on the heap, seen from above (`length` x `width` px, turned `ang`), its outline by `profile`: its half width along it
-    ((t, k): t 0 at its foot to 1 at its mouth, k of its half width); painted over the cell lit from one side, a highlight along it, a soft
-    shadow round it; `extra(paint, t, s)` may paint over it (t along it, s across it -1..1)"""
+    ((t, k): t 0 at its foot to 1 at its mouth, k of its half width); painted over the cell as the shop's cartoon pictures are (item 1279:
+    it was lit soft and round, in a soft shadow): its shadow a hard step darker down and right of it, an ink line round it, flat in two
+    tones (its shaded side a step darker, a hard edge along it), a highlight stripe along its lit side; `extra(paint, t, s, tone)` may paint
+    over it (t along it, s across it -1..1, tone the step it's in there)"""
     h, w = cell.shape[:2]
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32) + 0.5
     c, s_ = math.cos(ang), math.sin(ang)
-    lx = (xx - cx) * c + (yy - cy) * s_
-    ly = -(xx - cx) * s_ + (yy - cy) * c
-    t = (lx + length / 2) / length
-    hw = np.interp(np.clip(t, 0, 1), [p[0] for p in profile], [p[1] for p in profile]) * width / 2
-    d = np.maximum(np.abs(ly) - hw, np.maximum(-t, t - 1) * length)
-    shadow = np.clip(1 - (d - 1) / 5, 0, 1) * 0.4
-    cell *= (1 - shadow[:, :, None] * (d > 0)[:, :, None])
+
+    def shape(ox, oy):
+        lx = (xx - cx - ox) * c + (yy - cy - oy) * s_
+        ly = -(xx - cx - ox) * s_ + (yy - cy - oy) * c
+        t = (lx + length / 2) / length
+        hw = np.interp(np.clip(t, 0, 1), [p[0] for p in profile], [p[1] for p in profile]) * width / 2
+        return np.maximum(np.abs(ly) - hw, np.maximum(-t, t - 1) * length), t, ly, hw
+    # (rows up: down and right is fewer rows, more columns)
+    d_sh = shape(3.0, -3.0)[0]
+    cell *= (1 - 0.32 * np.clip(0.5 - d_sh, 0, 1))[:, :, None]
+    d, t, ly, hw = shape(0.0, 0.0)
+    ink = np.clip(0.5 - (d - 1.6), 0, 1)
+    cell[:] = cell * (1 - ink[:, :, None]) + THING_INK * ink[:, :, None]
     cov = np.clip(0.5 - d, 0, 1)
     across = np.clip(ly / np.maximum(hw, 1e-3), -1, 1)
-    lit = 0.75 + 0.18 * -across + 0.25 * np.exp(-((across + 0.45) ** 2) / 0.02)
-    paint = np.array(col, np.float32)[None, None, :] * lit[:, :, None]
+    tone = np.where(across < 0.3, 1.0, 0.74).astype(np.float32)
+    paint = np.array(col, np.float32)[None, None, :] * tone[:, :, None]
     if extra:
-        paint = extra(paint, np.clip(t, 0, 1), across)
+        paint = extra(paint, np.clip(t, 0, 1), across, tone)
+    gleam = (np.abs(across + 0.5) < 0.16).astype(np.float32) * 0.55
+    paint = paint + (1 - paint) * gleam[:, :, None]
     cell[:] = cell * (1 - cov[:, :, None]) + paint * cov[:, :, None]
 
 
@@ -338,15 +341,15 @@ for kind in range(3):
             band, cap = PET_SKINS[rng.integers(len(PET_SKINS))]
             band, cap = hx(band), hx(cap)
 
-            def pet(pp, t, a, band=band, cap=cap):
-                pp = np.where(((t > 0.30) & (t < 0.56))[:, :, None], np.array(band, np.float32) * (0.8 + 0.3 * (1 - np.abs(a)))[:, :, None], pp)
-                return np.where((t > 0.885)[:, :, None], np.array(cap, np.float32) * (0.85 + 0.2 * (1 - np.abs(a)))[:, :, None], pp)
+            def pet(pp, t, a, tone, band=band, cap=cap):
+                pp = np.where(((t > 0.30) & (t < 0.56))[:, :, None], np.array(band, np.float32) * tone[:, :, None], pp)
+                return np.where((t > 0.885)[:, :, None], np.array(cap, np.float32) * tone[:, :, None], pp)
             lying(cell, cx, cy, ang, PX_M * 0.205 * rng.uniform(0.95, 1.05), PX_M * 0.064, PET, hx("#cfe2ec"), pet)
         elif kind == 1:
             band = hx(CAN_SKINS[rng.integers(len(CAN_SKINS))])
 
-            def can(pp, t, a, band=band):
-                pp = np.where(((t > 0.1) & (t < 0.9))[:, :, None], np.array(band, np.float32) * (0.75 + 0.35 * (1 - np.abs(a)))[:, :, None], pp)
+            def can(pp, t, a, tone, band=band):
+                pp = np.where(((t > 0.1) & (t < 0.9))[:, :, None], np.array(band, np.float32) * tone[:, :, None], pp)
                 return np.where(((t < 0.04) | (t > 0.96))[:, :, None], pp * 1.15, pp)
             lying(cell, cx, cy, ang, PX_M * 0.122 * rng.uniform(0.97, 1.03), PX_M * 0.066, CAN, hx("#c4c8cc"), can)
         else:
@@ -354,15 +357,15 @@ for kind in range(3):
             col = hx(col)
             label = hx(label) if label else None
 
-            def glass(pp, t, a, label=label):
+            def glass(pp, t, a, tone, label=label):
                 if label is None:
                     return pp
-                return np.where(((t > 0.18) & (t < 0.46))[:, :, None], np.array(label, np.float32) * (0.8 + 0.25 * (1 - np.abs(a)))[:, :, None], pp)
+                return np.where(((t > 0.18) & (t < 0.46))[:, :, None], np.array(label, np.float32) * tone[:, :, None], pp)
             lying(cell, cx, cy, ang, PX_M * 0.235 * rng.uniform(0.95, 1.05), PX_M * 0.062, GLASS, col, glass)
-    # (under the solid ones, in their shade: a little darker, and the film of the liner faintly over it)
-    film = 0.12 + 0.1 * fbm(CELL, 5, 5, 3)
+    # (under the solid ones, in their shade: a little darker, and the film of the liner faintly over it (flat, item 1279: it was mottled))
+    film = 0.16
     cell = cell * 0.78
-    cell = cell * (1 - film[..., None]) + np.array(hx("#dfe6ea"), np.float32) * film[..., None]
+    cell = cell * (1 - film) + np.array(hx("#dfe6ea"), np.float32) * film
     pic[AT_H // 2:, kind * CELL:(kind + 1) * CELL] = cell
 # (the liner's film over each bin's colour, as the bin's own plastic shows through it (recycleCart.tsx's tints: PET navy, cans mustard,
 # glass grey): a strip each in the top half's last quarter, its crinkles' sheen and creases, darker toward its hanging edge (v up the strip
@@ -370,8 +373,9 @@ for kind in range(3):
 TINTS = ["#3e5fb4", "#ebb435", "#7f858b"]
 FW = 256 // 3
 cr = crinkle(6, 9)
-sheen = smooth(0.88, 0.98, cr)
-crease = smooth(0.92, 0.99, crinkle(10, 13))
+# (item 1279: the crinkles' sheen and the creases hard lines, the fall toward its edge one step; they were soft)
+sheen = (cr > 0.95).astype(np.float32)
+crease = (crinkle(10, 13) > 0.965).astype(np.float32)
 fv = (np.arange(CELL, dtype=np.float32) + 0.5)[:, None] / CELL
 for kind, tint in enumerate(TINTS):
     base = np.array(hx(tint), np.float32) * 0.8
@@ -379,7 +383,7 @@ for kind, tint in enumerate(TINTS):
     strip = np.broadcast_to(film, (CELL, FW, 3)).copy()
     strip *= (1 - 0.18 * crease[:, :FW])[..., None]
     strip = strip + 0.5 * sheen[:, :FW][..., None] * (1 - strip)
-    strip *= (1 - 0.12 * smooth(0.6, 1.0, fv))[..., None]
+    strip *= (1 - 0.12 * (fv > 0.8))[..., None]
     pic[AT_H // 2:, 768 + kind * FW:768 + (kind + 1) * FW] = strip
 
 
@@ -403,8 +407,9 @@ for k, s in enumerate(strips):
     pic[:AT_H // 2, k * 32:(k + 1) * 32] = s
 # ---- the stickers (item 1191): one for each kind, 512 x 256 (a 40 x 20 cm sticker) in the picture's top half (rows 512 up: 0 and 1 side by
 # side, 2 over 0; the fourth cell blank paper). Each its paper a warm white, a band of its colour across its top with its word in white,
-# under it the thing's picture and the marks Japan prints on it in its colour, along its foot what to do first in a dark grey; worn a little
-# (its paper's grain, grime toward its edges, its colours a shade faded, a scratch or two)
+# under it the thing's picture and the marks Japan prints on it in its colour, along its foot what to do first in a dark grey; its colours a
+# shade faded (item 1279: clean, as the shop's cartoon pictures are; it was worn a little: its paper's grain, grime toward its edges, a
+# scratch or two)
 ATLAS_W, ATLAS_H = AT_W, 2 * AT_H
 SW, SH = 512, 256
 LBL_W, LBL_H, LBL_Y, LBL_R, LBL_OUT = 0.40, 0.20, 0.84, 0.016, 0.003   # on the front: across, up, its middle's height, its corners, off it
@@ -612,17 +617,6 @@ def sticker(kind):
             lay(t_rect(cx - half + 3, y0 + lab[0], cx + half - 3, y0 + lab[1]), WHITE)
             lay(t_rect(cx - half + 6, y0 + lab[1] + 6, cx - half + 11, y0 + lab[1] + 26), WHITE, 0.45)
     lay(t_text(note, SW / 2, 22, 20, SW - 70), INK)
-    # (worn: its paper's grain, grime toward its edges, a scratch or two showing the paper through, faded a shade)
-    rs = np.random.default_rng(1191 + kind)
-    for _ in range(6):
-        x0_, y0_, a_, l_ = rs.uniform(24, SW - 24), rs.uniform(24, SH - 24), rs.uniform(-0.7, 0.7), rs.uniform(8, 22)
-        lay(t_line([(x0_, y0_), (x0_ + l_ * math.cos(a_), y0_ + l_ * math.sin(a_))], 1.2), PAPER, 0.3)
-    yy, xx = np.mgrid[0:SH, 0:SW].astype(np.float32) + 0.5
-    edge = np.minimum(np.minimum(xx, SW - xx), np.minimum(yy, SH - yy))
-    blot = fbm(SW, 7, 7, 4)[:SH, :SW]
-    fine = fbm(SW, 48, 48, 3)[:SH, :SW]
-    st = st * (1 - (np.clip(1 - edge / 24, 0, 1) ** 2 * (0.08 + 0.14 * blot))[..., None])
-    st = st * (1 + 0.04 * (fine - 0.5))[..., None]
     return st * 0.95 + np.array(PAPER, np.float32) * 0.05
 
 
@@ -640,7 +634,7 @@ if PREVIEW:
     sv.save()
 
 M = {
-    "body": pbr("WheelieBody", (1, 1, 1), tex=BODY_PIC, nrm=BODY_NRM, nrm_strength=1.0, rough=0.6),
+    "body": pbr("WheelieBody", (1, 1, 1), tex=BODY_PIC, rough=0.6),
     "lid": pbr("WheelieLid", (1, 1, 1), tex=LID_PIC, rough=0.5),
     "bags": pbr("WheelieInsides", (1, 1, 1), tex=BAGS_PIC, rough=0.4),
     "rubber": pbr("WheelieRubber", hx("#202022"), rough=0.85),

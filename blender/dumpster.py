@@ -14,6 +14,11 @@ plastic lids for pressed steel painted as the body (two beads across each, a gre
 round its body; its words in Japanese (the shop's in Japan, Yu Gothic Bold): 可燃ごみ stencilled big on its front and its size (容量 1.5m³)
 small, a label (事業系一般廃棄物, 火鉢居酒屋 専用) and a sticker (無断投棄禁止, 関係者以外使用禁止). Its size, its lids' hinges and swing as they were.
 
+Item 1279, the owner's 「注意一下，這邊也得是卡通材質」 over it and the bins beside it: its pictures painted as the shop's cartoon pictures
+are (flat tones, hard edges): the steel one flat green (it was mottled, grime run down from its top, rust at its foot, scratches), its
+stencilled words clean (they were worn through here and there), the inside a dark green in two steps, the lids flat, the stickers flat; the
+bags flat black and white, their creases' sheen hard-edged.
+
 Nodes, in the game's frame (y up, its front toward +z, the middle of its foot on the ground at the origin; metres):
 - "DumpsterBody": its steel body, the lip round its top, its bands and its pins' plates (item 1182); open at its top (item 1168, the owner's 「這也要可以開」), its
   inside's walls in from the outside's by the steel's thickness at the rim, down to a floor over its foot: one picture (the steel's green
@@ -44,7 +49,6 @@ PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(_
 PREVIEW = argv[1] if len(argv) > 1 else None
 bpy.ops.wm.read_factory_settings(use_empty=True)
 seed(1162)
-rng = np.random.default_rng(1162)
 
 
 def P(x, y, z):
@@ -90,51 +94,33 @@ pic = np.zeros((S, S, 3), np.float32)
 yy, xx = np.mgrid[0:S, 0:S].astype(np.float32) + 0.5
 U, V = xx / S, yy / S                      # (rows from the bottom as Blender keeps them: v up)
 GREEN = np.array(hx("#3f7f3b"), np.float32)
-grain = fbm(S, 8, 8, 5)
-mott = fbm(S, 3, 3, 4)
-streak = fbm(S, 40, 2, 3)                  # (long and thin up and down: the grime run down from the top)
-steel = GREEN[None, None, :] * (0.86 + 0.22 * mott[..., None]) * (0.94 + 0.08 * grain[..., None])
-# (grime run down from the top, darker toward the foot of each face's region, rust at its foot and a few spots; item 1182: the grime's
-# darkening kept (GRIME) for the paint stencilled on it, weathered with the steel)
+# (item 1279: the steel one flat green, its mottle's middle; no grime run down from its top, no rust at its foot, no scratches)
+steel = np.broadcast_to(GREEN * 0.95, (S, S, 3))
+
+
 def region_v(v0, v1):
     return np.clip((V - v0) / (v1 - v0), 0, 1)
-GRIME = np.ones((S, S), np.float32)
+
+
 for (u0, u1, v0, v1) in ((0.0, 0.68, 0.0, 0.48), (0.0, 0.68, 0.5, 0.98), (0.7, 0.99, 0.0, 0.48)):
     m = (U >= u0) & (U < u1) & (V >= v0) & (V < v1)
-    up = region_v(v0, v1)
-    grime = (1 - 0.30 * smooth(0.55, 0.95, streak) * (0.4 + 0.6 * (1 - up))) * (1 - 0.18 * smooth(0.25, 0.0, up))
-    rust = smooth(0.18, 0.0, up) * smooth(0.45, 0.8, fbm(S, 12, 12, 4))
-    col = steel * grime[..., None]
-    col = mix(col, (0.42, 0.25, 0.13), rust * 0.75)
-    pic[m] = col[m]
-    GRIME[m] = grime[m]
-# (its scratches: thin lighter lines here and there)
-for _ in range(18):
-    x0, y0 = rng.uniform(0.01, 0.98), rng.uniform(0.01, 0.97)
-    if x0 > 0.69 and y0 > 0.49:
-        continue
-    ang, ln = rng.uniform(0, math.pi), rng.uniform(0.01, 0.05)
-    t = np.clip(((U - x0) * math.cos(ang) + (V - y0) * math.sin(ang)) / ln, 0, 1)
-    d = np.hypot(U - (x0 + t * ln * math.cos(ang)), V - (y0 + t * ln * math.sin(ang)))
-    pic = mix(pic, (0.55, 0.62, 0.53), smooth(0.0010, 0.0, d) * 0.35)
-# (item 1168: the inside's grime: dark green gone near black, streaked down from the rim, darker toward its floor; in the strip between the
-# front's place and the sides' (u 0.682 to 0.698, v 0.02 to 0.46), across a wall along u, up it along v)
+    pic[m] = steel[m]
+# (item 1168: the inside's grime: dark green gone near black, darker toward its floor (item 1279: one step, flat; it was streaked down from
+# the rim and fell smooth); in the strip between the front's place and the sides' (u 0.682 to 0.698, v 0.02 to 0.46), across a wall along
+# u, up it along v)
 INSIDE_U, INSIDE_V = (0.682, 0.698), (0.02, 0.46)
 m = (U >= INSIDE_U[0]) & (U < INSIDE_U[1]) & (V >= INSIDE_V[0]) & (V < INSIDE_V[1])
 up_in = region_v(*INSIDE_V)
-inside = GREEN[None, None, :] * 0.36 * (0.78 + 0.44 * streak[..., None]) * (0.65 + 0.35 * up_in[..., None])
+inside = GREEN[None, None, :] * 0.36 * np.where(up_in > 0.4, 1.0, 0.72)[..., None]
 pic[m] = inside[m]
-# (item 1182: the lids pressed steel painted as the body, not a front-loader's black plastic: a little paler for the sun on them, dust
-# settled toward their backs (their v runs from the back to the front); and a patch of grey steel (u 0.681 to 0.699, v 0.466 to 0.498, by
-# the inside's strip) for their grab handles)
-up_l = region_v(0.5, 0.98)
-lid = GREEN[None, None, :] * 1.08 * (0.88 + 0.2 * mott[..., None]) * (0.94 + 0.08 * grain[..., None])
-lid = mix(lid, (0.50, 0.52, 0.48), smooth(0.62, 0.9, fbm(S, 10, 10, 5)) * (0.18 + 0.25 * (1 - up_l)))
+# (item 1182: the lids pressed steel painted as the body, not a front-loader's black plastic: a little paler for the sun on them (item 1279:
+# flat; the dust settled toward their backs gone); and a patch of grey steel (u 0.681 to 0.699, v 0.466 to 0.498, by the inside's strip) for
+# their grab handles)
 m = (U >= 0.7) & (V >= 0.5)
-pic[m] = lid[m]
+pic[m] = GREEN * 1.04
 HANDLE_UV = (0.69, 0.482)
 m = (U >= 0.681) & (U < 0.699) & (V >= 0.466) & (V < 0.498)
-pic[m] = (np.array(hx("#a3a9ad"), np.float32)[None, None, :] * (0.9 + 0.15 * grain[..., None]))[m]
+pic[m] = np.array(hx("#a3a9ad"), np.float32) * 0.97
 
 # (the stickers on the front: a yellow 注意 sticker at its upper right, a white label at its upper left; their letters from the font. Item
 # 1182: the shop's in Japan, its words Japanese: Yu Gothic Bold, Windows' own Japanese gothic)
@@ -203,8 +189,8 @@ def write(img, text, cx, cy, h, col, max_w=1e9, sx=1.0):
 
 
 def sticker(img, x0, y0, x1, y1, col, border):
-    """a sticker: its paper, a border, a little worn at its corners (pixels, row up)"""
-    img[y0:y1, x0:x1] = np.array(col, np.float32) * (0.92 + 0.08 * grain[y0:y1, x0:x1, None])
+    """a sticker: its paper, a border (pixels, row up; flat, item 1279)"""
+    img[y0:y1, x0:x1] = np.array(col, np.float32) * 0.96
     b = 4
     for sl in ((slice(y0, y0 + b), slice(x0, x1)), (slice(y1 - b, y1), slice(x0, x1)), (slice(y0, y1), slice(x0, x0 + b)), (slice(y0, y1), slice(x1 - b, x1))):
         img[sl] = np.array(border, np.float32)
@@ -215,24 +201,22 @@ ppm_x, ppm_y = 0.68 * S / 1.8, 0.48 * S / (TOP_Y - FOOT_Y)
 fx = lambda x: (x + HALF_TOP) * ppm_x                    # noqa: E731
 fy = lambda y: (y - FOOT_Y) * ppm_y                      # noqa: E731
 # (item 1182, the owner's 「改成子母垃圾桶，且環境是日本。」: its words as a Japanese shop's container has them, between the bands (BAND_Y) and
-# under the bar: 可燃ごみ stencilled big across the front's middle and its size small at its lower right, in paint weathered with the steel
-# (the grime's darkening over it, worn through here and there); a label at the upper left (white, a green border: 事業系一般廃棄物 over
+# under the bar: 可燃ごみ stencilled big across the front's middle and its size small at its lower right (item 1279: in clean paint; it was
+# weathered with the steel, worn through here and there); a label at the upper left (white, a green border: 事業系一般廃棄物 over
 # 火鉢居酒屋 専用), a sticker at the upper right (white, a red border: 無断投棄禁止 in red over 関係者以外使用禁止))
 ASPECT = ppm_x / ppm_y
 
 
-def stencil(text, cx, cy, h, max_w, col, worn):
-    """painted letters: their cover (write's, in a layer of their own), worn through where `worn` (0..1 a pixel) is, darkened as the steel"""
+def stencil(text, cx, cy, h, max_w, col):
+    """painted letters: their cover (write's, in a layer of their own), the paint flat over the steel"""
     lay = np.zeros((S, S, 3), np.float32)
     write(lay, text, cx, cy, h, (1, 1, 1), max_w, ASPECT)
-    paint = np.array(col, np.float32)[None, None, :] * GRIME[..., None] * (0.93 + 0.07 * grain[..., None])
-    return mix(pic, paint, lay[..., 0] * (1 - worn))
+    return mix(pic, col, lay[..., 0])
 
 
-worn = smooth(0.58, 0.8, fbm(S, 40, 40, 3)) * 0.7
 PAINT = hx("#eeede6")
-pic = stencil("可燃ごみ", fx(0.0), fy(0.53), 0.16 * ppm_y, 0.95 * ppm_x, PAINT, worn)
-pic = stencil("容量 1.5m³", fx(0.58), fy(0.22), 0.036 * ppm_y, 0.3 * ppm_x, PAINT, worn)
+pic = stencil("可燃ごみ", fx(0.0), fy(0.53), 0.16 * ppm_y, 0.95 * ppm_x, PAINT)
+pic = stencil("容量 1.5m³", fx(0.58), fy(0.22), 0.036 * ppm_y, 0.3 * ppm_x, PAINT)
 sticker(pic, int(fx(-0.68)), int(fy(0.79)), int(fx(-0.30)), int(fy(0.97)), hx("#f4f3ee"), hx("#2c6e3a"))
 write(pic, "事業系一般廃棄物", (fx(-0.68) + fx(-0.30)) / 2, fy(0.915), 0.038 * ppm_y, hx("#1d3a25"), (fx(-0.30) - fx(-0.68)) * 0.88, ASPECT)
 write(pic, "火鉢居酒屋 専用", (fx(-0.68) + fx(-0.30)) / 2, fy(0.845), 0.03 * ppm_y, hx("#1d3a25"), (fx(-0.30) - fx(-0.68)) * 0.7, ASPECT)
@@ -242,16 +226,25 @@ write(pic, "関係者以外使用禁止", (fx(0.30) + fx(0.70)) / 2, fy(0.83), 0
 PIC = image("dumpster", np.clip(pic, 0, 1).astype(np.float32))
 
 # (item 1168) the bags' plastic: a picture 256 by 128, the black bags' at its left half, the white one's at its right; each a sheen pulled
-# into creases (long soft streaks one way, a few lighter folds), the white a little see-through grey where it's thin
+# into creases (long streaks one way, a few lighter folds), the white a little see-through grey where it's thin. Item 1279: flat, the
+# black's gleam one hard-edged stroke on its upper left shoulder (two steps: the sheen and its bright middle; each bag has the picture laid
+# on it from the front, its across and up as the picture's (bag()'s uv_of), so each has it in the same place, the light from its upper
+# left), the white's creases a hard-edged grey; they were soft streaks and folds (the folds' finer noise made hard came out as bands round
+# each bag)
 BS = 256
 by, bx = np.mgrid[0:BS // 2, 0:BS].astype(np.float32) + 0.5
 bu, bv = bx / BS, by / (BS // 2)
 crease = fbm(BS, 10, 3, 4)[:BS // 2, :]
-folds = fbm(BS, 24, 6, 3)[:BS // 2, :]
-black = np.array(hx("#1b1c1f"), np.float32)[None, None, :] * (0.8 + 0.5 * crease[..., None])
-black = mix(black, (0.36, 0.37, 0.40), smooth(0.72, 0.9, folds) * 0.55)
-white = np.array(hx("#dfe1dc"), np.float32)[None, None, :] * (0.86 + 0.16 * crease[..., None])
-white = mix(white, (0.62, 0.64, 0.62), smooth(0.70, 0.9, folds) * 0.5)
+black = np.broadcast_to(np.array(hx("#202126"), np.float32), (BS // 2, BS, 3))
+GLEAM_AT, GLEAM_R, GLEAM_TURN = (0.33, 0.70), (0.13, 0.045), math.radians(40)   # (across the bag 0..1, up it 0..1; its half length, width)
+gu, gv = (bu - 0.02) / 0.46 - GLEAM_AT[0], bv - GLEAM_AT[1]
+ga = gu * math.cos(GLEAM_TURN) + gv * math.sin(GLEAM_TURN)
+gb = -gu * math.sin(GLEAM_TURN) + gv * math.cos(GLEAM_TURN)
+gleam = (ga / GLEAM_R[0]) ** 2 + (gb / GLEAM_R[1]) ** 2
+black = np.where((gleam < 1)[..., None], np.array(hx("#41444c"), np.float32), black)
+black = np.where((gleam < 0.3)[..., None], np.array(hx("#6c707a"), np.float32), black)
+white = np.broadcast_to(np.array(hx("#dcdfda"), np.float32), (BS // 2, BS, 3))
+white = np.where((crease < 0.22)[..., None], np.array(hx("#b2b6b1"), np.float32), white)
 bagpic = np.where((bu < 0.5)[..., None], black, white)
 BAG_PIC = image("DumpsterBags", np.clip(bagpic, 0, 1).astype(np.float32))
 

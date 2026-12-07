@@ -169,29 +169,39 @@ function seeded(seed: number) {
 
 /**
  * The gravel's picture, a repeat of GRAVEL_TILE: river pebbles a centimetre or two across packed close, each its own pale grey or warm
- * stone, its little shadow down and right on what's under it, the light on its upper left; the dark between them. Seamless (each pebble
- * drawn again across the edges it overlaps)
+ * stone, the light on its upper left; the dark between them. Item 1279, the owner's 「注意一下，這邊也得是卡通材質」 over the gravel by the
+ * bins: each pebble was lit soft (a gradient from its upper left), a soft shadow round it, as in a photograph; now painted as the shop's
+ * cartoon pictures are (items 1249 and 1252's: the shape in its shade first, the same shape moved up and left a little over it in its own
+ * tone, the shade left along its lower right edge, an ink line round it): each pebble flat in two tones, a small hard highlight on its upper
+ * left, its ink the dark between them, a little heavier on its lower right. Seamless (each pebble drawn again across the edges it overlaps)
  */
 const GRAVEL_TEX = signTexture(512, 512, (g) => {
   const N = 512
-  g.fillStyle = '#4e4840'
+  g.fillStyle = '#4a443c'
   g.fillRect(0, 0, N, N)
   const rnd = seeded(725)
   const tones = ['#a39b8f', '#958d81', '#b0a89b', '#867e73', '#bcb4a6', '#8f877b', '#9e9588', '#7a7268', '#aa9f8e', '#b4aa98']
-  // (each pebble rounded: lit on its upper left, its own tone through the middle, darker to its lower right; packed close, little dark between)
   const shade = (hex: string, k: number) => { const n = parseInt(hex.slice(1), 16); return `rgb(${Math.min(255, Math.round((n >> 16) * k))},${Math.min(255, Math.round(((n >> 8) & 255) * k))},${Math.min(255, Math.round((n & 255) * k))})` }
+  const oval = (cx: number, cy: number, rx: number, ry: number, a: number) => { g.beginPath(); g.ellipse(cx, cy, rx, ry, a, 0, Math.PI * 2) }
   for (let i = 0; i < 1500; i++) {
     const x = rnd() * N, y = rnd() * N, r = 8 + rnd() * rnd() * 13, a = rnd() * Math.PI, e = 0.64 + rnd() * 0.3
     const tone = tones[Math.floor(rnd() * tones.length)]
     for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) {
       const cx = x + dx, cy = y + dy
       if (cx < -r * 2 || cx > N + r * 2 || cy < -r * 2 || cy > N + r * 2) continue
-      g.fillStyle = 'rgba(32,27,22,0.34)'
-      g.beginPath(); g.ellipse(cx + r * 0.16, cy + r * 0.22, r * 1.02, r * e * 1.02, a, 0, Math.PI * 2); g.fill()
-      const gr = g.createRadialGradient(cx - r * 0.3, cy - r * 0.3, r * 0.1, cx, cy, r * 1.05)
-      gr.addColorStop(0, shade(tone, 1.16)); gr.addColorStop(0.55, tone); gr.addColorStop(1, shade(tone, 0.72))
-      g.fillStyle = gr
-      g.beginPath(); g.ellipse(cx, cy, r, r * e, a, 0, Math.PI * 2); g.fill()
+      // (its ink round it over what's under it, a little heavier down and right)
+      g.fillStyle = '#39342e'
+      oval(cx + r * 0.06, cy + r * 0.08, r + 1.6, r * e + 1.6, a); g.fill()
+      // (its shade, then its own tone moved up and left over it, inside it; its highlight)
+      g.fillStyle = shade(tone, 0.76)
+      oval(cx, cy, r, r * e, a); g.fill()
+      g.save()
+      g.clip()
+      g.fillStyle = tone
+      oval(cx - r * 0.14, cy - r * 0.18, r, r * e, a); g.fill()
+      g.fillStyle = shade(tone, 1.17)
+      oval(cx - r * 0.42, cy - r * 0.4 * e, r * 0.3, r * 0.17, a); g.fill()
+      g.restore()
     }
   }
 }, true)

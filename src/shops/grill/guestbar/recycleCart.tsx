@@ -54,14 +54,15 @@ type LidState = {
 type Bin = { group: THREE.Group; pivot: THREE.Group }
 
 /** the model's materials as the room's toon ones, their pictures kept (`colours`: coloured by its points' colours as well), one for each for
- * as long as the page is open (the model's cached as long) */
+ * as long as the page is open (the model's cached as long). (Item 1279, the owner's 「注意一下，這邊也得是卡通材質」: not their normal maps:
+ * the body's moulded word was raised by one, shaded soft across the plastic's grain; it's painted now, its edge's shade drawn in) */
 const TOONS = new Map<string, THREE.MeshToonMaterial>()
 function toon(made: THREE.Material | THREE.Material[], colours = false) {
   const m = (Array.isArray(made) ? made[0] : made) as THREE.MeshStandardMaterial
   const key = `${m.uuid}|${colours}`
   let t = TOONS.get(key)
   if (!t) {
-    t = new THREE.MeshToonMaterial({ map: m.map ?? null, normalMap: m.normalMap ?? null, color: colours ? '#ffffff' : m.color, vertexColors: colours })
+    t = new THREE.MeshToonMaterial({ map: m.map ?? null, color: colours ? '#ffffff' : m.color, vertexColors: colours })
     t.name = m.name
     TOONS.set(key, t)
   }
