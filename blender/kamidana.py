@@ -18,7 +18,9 @@ import math
 import os
 import sys
 
+import blf
 import bpy
+import imbuf
 import numpy as np
 from mathutils import Vector
 
@@ -1751,6 +1753,89 @@ for o in ox:
         o.parent = oranges
 
 # =====================================================================
+# The writing (item 1320): the book's title and the flask's name in 標楷體 (kaiu, DFKai-SB), each character as the font draws it, painted
+# into a picture. kaiu is one of the fonts FreeType calls tricky: its strokes are put in their places by the font's own program as it's
+# drawn, and Blender's text object reads its outlines without that program: 詞's 司 lost its hook (a sliver of it left under it), 御's 卩
+# came out bent and short, 神's 申 its middle stroke short, 酒's 酉 splinters at its foot, 大's and 祓's strokes a little short (the title
+# was the text object's letters of mesh, the flask's name baked from them). blf draws with
+# FreeType, the program run (as blender/komodaru.py's barrels' labels, item 1315): each character drawn GLYPH_EM pixels an em, then each
+# pixel of the picture the mean of what it covers over that pixel, the middle of its em where the text object (centred both ways) had it:
+# blf's pen and GLYPH_MID of an em (measured on kana, which the font's program leaves as they are)
+# =====================================================================
+FONT = next((fp for fp in ("C:/Windows/Fonts/kaiu.ttf", "C:/Windows/Fonts/msmincho.ttc", "C:/Windows/Fonts/YuGothM.ttc") if os.path.exists(fp)), None)
+INK = "#141010"
+GLYPH_EM = 640
+GLYPH_MID = (0.5, 0.301)
+_glyph_cov = {}
+
+
+def srgb(hexs):
+    """a colour as a picture's (sRGB) values"""
+    return tuple(int(hexs[i:i + 2], 16) / 255 for i in (1, 3, 5))
+
+
+def glyph_cover(ch):
+    """a character as FONT draws it: how much of each pixel it covers (rows up), GLYPH_EM pixels to its em, in a picture two ems square,
+    its pen (on its baseline, at its left) at (GLYPH_EM / 2, GLYPH_EM / 2); None without the font"""
+    if ch in _glyph_cov:
+        return _glyph_cov[ch]
+    if FONT is None:
+        _glyph_cov[ch] = None
+        return None
+    if "fid" not in _glyph_cov:
+        _glyph_cov["fid"] = blf.load(FONT)
+    fid, E = _glyph_cov["fid"], GLYPH_EM
+    ib = imbuf.new((2 * E, 2 * E))
+    blf.size(fid, E)
+    with blf.bind_imbuf(fid, ib):
+        blf.color(fid, 1, 1, 1, 1)
+        blf.position(fid, E / 2, E / 2, 0)
+        blf.draw_buffer(fid, ch)
+    tmp = os.path.join(bpy.app.tempdir, "kamidana_glyph.png")         # (this run's own, cleared as Blender quits)
+    imbuf.write(ib, filepath=tmp)
+    ib.free()
+    img = bpy.data.images.load(tmp)
+    cov = np.array(img.pixels[:], np.float32).reshape(2 * E, 2 * E, 4)[..., 0]
+    bpy.data.images.remove(img)
+    _glyph_cov[ch] = cov
+    return cov
+
+
+def box_mean(cov, xa, xb, ya, yb):
+    """the mean of a picture (rows up) over each box [xa, xb] x [ya, yb] (its pixels' units: pixel (i, j) the square from (j, i) to
+    (j + 1, i + 1); nothing outside it), exactly: its sums from the corner bilinear between pixels' corners, as they are for pixels each
+    of one value"""
+    Sm = np.zeros((cov.shape[0] + 1, cov.shape[1] + 1), np.float64)
+    Sm[1:, 1:] = cov.astype(np.float64).cumsum(0).cumsum(1)
+    H, W = cov.shape
+
+    def F(x, y):
+        x, y = np.clip(x, 0, W), np.clip(y, 0, H)
+        i, j = np.minimum(np.floor(y), H - 1).astype(np.int64), np.minimum(np.floor(x), W - 1).astype(np.int64)
+        fy, fx = y - i, x - j
+        return (Sm[i, j] * (1 - fx) * (1 - fy) + Sm[i, j + 1] * fx * (1 - fy) + Sm[i + 1, j] * (1 - fx) * fy + Sm[i + 1, j + 1] * fx * fy)
+    return (F(xb, yb) - F(xa, yb) - F(xb, ya) + F(xa, ya)) / np.maximum(1e-12, (xb - xa) * (yb - ya))
+
+
+def print_glyphs(h, w, chars, at, em):
+    """how much of each pixel of an h by w picture (rows up) the characters cover: `chars[i]` upright in it, the middle of its em at
+    `at[i]` (pixels across and up from the picture's corner), `em` its em's (pixels across, up)"""
+    cov = np.zeros((h, w), np.float32)
+    E = GLYPH_EM
+    gx, gy = E / 2 + GLYPH_MID[0] * E, E / 2 + GLYPH_MID[1] * E
+    xs, ys = np.arange(w, dtype=np.float64), np.arange(h, dtype=np.float64)
+    kx, ky = E / em[0], E / em[1]
+    for ch, (cx, cy) in zip(chars, at):
+        g = glyph_cover(ch)
+        if g is None:
+            continue
+        xa, xb = gx + (xs - cx) * kx, gx + (xs + 1 - cx) * kx
+        ya, yb = gy + (ys - cy) * ky, gy + (ys + 1 - cy) * ky
+        cov = np.maximum(cov, box_mean(g, xa[None, :], xb[None, :], ya[:, None], yb[:, None]).astype(np.float32))
+    return cov
+
+
+# =====================================================================
 # The book of prayers (大祓詞), a folded book (折本): its accordion-folded pages, gilt along their edges, between two boards covered in a deep
 # purple brocade woven with gold (七宝, interlocking rings), a cream title slip edged in gold with its name written down it in black, tied
 # round with a purple silk cord, a bow on top, its two ends running off the book to a tassel (房) lying on the table
@@ -1774,8 +1859,6 @@ weave = (np.sin(uu * math.pi * 2 * 220) * np.sin(vv * math.pi * 2 * 220) > 0).as
 bro = mix(mix((0.2, 0.07, 0.24), (0.26, 0.1, 0.3), fbm(N, 8, 8, 3)), (0.14, 0.05, 0.17), weave * 0.25)
 brocade_tex = image("brocade", mix(bro, (0.78, 0.62, 0.28), shippo * 0.7))
 M["brocade"] = pbr("KamiBrocade", (1, 1, 1), tex=brocade_tex, rough=0.45)
-M["slip"] = pbr("KamiSlip", lin("#f4ecd4"), rough=0.7)
-M["ink"] = pbr("KamiInk", lin("#141010"), rough=0.6)
 M["cord"] = pbr("KamiCord", lin("#5a2068"), rough=0.5)
 for y, nm in ((0.0015, "Back"), (H2 - 0.0015, "Front")):
     cov = box(f"KamiSutra{nm}", S(W2, 0.003, D2), P(0, y, 0), M["brocade"], bev=0.0008, uv=0)
@@ -1787,39 +1870,31 @@ for y, nm in ((0.0015, "Back"), (H2 - 0.0015, "Front")):
             co = me_.vertices[me_.loops[li].vertex_index].co
             uvl[li].uv = (co.x / W2 + 0.5, co.y / D2 + 0.5)
     sx_.append(cov)
-# (the title slip: cream, gold edged, its name written down it)
-SLZ, SLL = -0.035, 0.15
+# (the title slip: cream, gold edged, its name written down it in black: painted into its own picture (item 1320; the docs' rule, letters
+# into pictures, not of mesh: till then its three letters were the text object's, 530 points of mesh 0.4 mm over the slip, and short of
+# strokes, print_glyphs), which the shrine's atlas takes in as any other)
+SLZ, SLL, SLW = -0.035, 0.15, 0.026
+TITLE, TITLE_EM = "大祓詞", 0.019      # (its characters' em, metres)
+SLIP_PX = (80, 464)                    # (its picture: across the slip, along it; some 3,080 pixels a metre, 58 an em)
 sx_.append(box("KamiSutraSlipGold", S(0.03, 0.0005, SLL + 0.006), P(0.022, H2 + 0.0002, SLZ), M["gold"], uv=0))
-sx_.append(box("KamiSutraSlip", S(0.026, 0.0005, SLL), P(0.022, H2 + 0.0005, SLZ), M["slip"], uv=0))
-font = None
-for fp in ("C:/Windows/Fonts/kaiu.ttf", "C:/Windows/Fonts/msmincho.ttc", "C:/Windows/Fonts/YuGothM.ttc"):
-    if os.path.exists(fp):
-        try:
-            font = bpy.data.fonts.load(fp)
-            break
-        except RuntimeError:
-            continue
-TITLE = "大祓詞"
-for k, ch in enumerate(TITLE):
-    cu = bpy.data.curves.new(f"KamiSutraChar{k}", "FONT")
-    cu.body = ch
-    if font:
-        cu.font = font
-    cu.size = 0.019
-    cu.align_x = "CENTER"
-    cu.align_y = "CENTER"
-    cu.extrude = 0.0
-    cu.resolution_u = 3
-    t = bpy.data.objects.new(f"KamiSutraChar{k}", cu)
-    bpy.context.collection.objects.link(t)
-    # (written down the slip, top to bottom from its far end; each upright with its top toward the slip's far end)
-    t.location = P(0.022, H2 + 0.0009, SLZ - SLL / 2 + 0.03 + k * 0.03)
-    t.rotation_euler = (0, 0, 0)
-    bpy.ops.object.select_all(action="DESELECT"); t.select_set(True); bpy.context.view_layer.objects.active = t
-    bpy.ops.object.convert(target="MESH")
-    t = active()
-    print("TITLE_CHAR", ch, len(t.data.vertices))
-    sx_.append(finish(t, f"KamiSutraChar{k}", M["ink"], smooth_shade=False))
+# (written down the slip, top to bottom from its far end, each upright with its top toward the slip's far end: across its picture (u) the
+# game's +x, up it (v) toward the far end (the game's -z); each character's em's middle where its letter had it, down the slip's middle from
+# 3 cm in from its far end, 3 cm apart)
+_sw, _sh = SLIP_PX
+_title = print_glyphs(_sh, _sw, TITLE, [(_sw / 2, (SLL - 0.03 - k * 0.03) / SLL * _sh) for k in range(len(TITLE))],
+                      (TITLE_EM / SLW * _sw, TITLE_EM / SLL * _sh))
+M["slip"] = pbr("KamiSlip", (1, 1, 1), tex=image("KamiSlipTitle", mix(srgb("#f4ecd4"), srgb(INK), _title)), rough=0.7)
+slip = box("KamiSutraSlip", S(SLW, 0.0005, SLL), P(0.022, H2 + 0.0005, SLZ), M["slip"], uv=0)
+# (its top the picture, from its corner; its sides and underside a point of the plain paper by its near end; written over the cube's own
+# unwrap, its one layer: a layer added beside it isn't the one the atlas moves or the export gives the game, which drew a quarter of the
+# picture over the slip)
+me_ = slip.data
+uvl = me_.uv_layers.active.data
+for poly in me_.polygons:
+    for li in poly.loop_indices:
+        co = me_.vertices[me_.loops[li].vertex_index].co
+        uvl[li].uv = (co.x / SLW + 0.5, co.y / SLL + 0.5) if poly.normal.z > 0.5 else (0.5, 0.06)
+sx_.append(slip)
 # (the cord round its middle, a bow on top)
 CZ = 0.07
 # (item 574, batch 5: the cord, its bow, its ends and the tassel as lean as they're seen, the book some 60 pixels across in the shrine's
@@ -2098,23 +2173,10 @@ for nm, size, at in (("T", S(0.0006, 0.0015, 0.027), (0.067,)), ("B", S(0.0006, 
     fx_.append(box(f"KamiFlaskLabelRed{nm}", size, P(LX - 0.0006, at[0], 0), M["redCord"], uv=0))
 for sd in (-1, 1):
     fx_.append(box(f"KamiFlaskLabelRedS{sd}", S(0.0006, 0.055, 0.0015), P(LX - 0.0006, 0.04, sd * 0.0128), M["redCord"], uv=0))
-for k, ch in enumerate("御神酒"):
-    cu = bpy.data.curves.new(f"KamiFlaskChar{k}", "FONT")
-    cu.body = ch
-    if font:
-        cu.font = font
-    cu.size = 0.0145
-    cu.align_x = "CENTER"
-    cu.align_y = "CENTER"
-    cu.extrude = 0.0
-    cu.resolution_u = 3
-    t = bpy.data.objects.new(f"KamiFlaskChar{k}", cu)
-    bpy.context.collection.objects.link(t)
-    t.location = P(LX - 0.0008, 0.056 - k * 0.016, 0)
-    t.rotation_euler = (math.pi / 2, 0, -math.pi / 2)
-    bpy.ops.object.select_all(action="DESELECT"); t.select_set(True); bpy.context.view_layer.objects.active = t
-    bpy.ops.object.convert(target="MESH")
-    fx_.append(finish(active(), f"KamiFlaskChar{k}", M["ink"], smooth_shade=False))
+# (its name, 御神酒, written down it: drawn onto the label's picture once it's baked (item 1320: till then letters of the text object's mesh
+# baked in with the rest), each character's em's middle down the label's middle from 5.6 cm up, 1.6 cm apart, 1.45 cm an em)
+FLASK_NAME, FLASK_EM = "御神酒", 0.0145
+FLASK_AT = [(0.0, 0.056 - k * 0.016) for k in range(len(FLASK_NAME))]      # (the game's z and y, the label as it lies flat)
 # (the label and all on it wrapped onto the belly: every point taken round the flask at its height, as far out from the glaze as it was from
 # the label's flat back, so it lies on the curve, not off it)
 OUT = [(r, y) for r, y in FPROF[1:10]]
@@ -2149,17 +2211,18 @@ def wrap(o, cuts=0):
 
 
 for o in fx_:
-    if o.name.startswith(("KamiFlaskLabel", "KamiFlaskChar")):
-        wrap(o, cuts=10 if o.name.startswith("KamiFlaskLabel") else 0)
+    if o.name.startswith("KamiFlaskLabel"):
+        wrap(o, cuts=10)
 # (item 574, the shrine area's third batch, redone after the Tester's check: the flask's body a clean low lathe, 24 round (16 showed
 # straight runs along the shoulder in the shrine's view), its profile in 11 points, its foot closed by a ladder (the lathe was 48 round,
 # 1,632 triangles fanned into its foot's middle, and the decimator made 600 slivers of it), wearing the glaze's own picture as the lathe did
 # (round it, and up it by height). The label a thin sheet of paper on the belly, in the room's toon light as it was: baked into the glaze,
-# it came out greyer than the body, its name thin and grey and its border dull, in the glaze's glossier light. Its name and red border are
-# baked from the pieces they were (the name's three characters 739 triangles of text) onto a picture of its own, sharp (8 pixels a
-# millimetre); the paper streamer wears that picture's plain paper, so the two are one draw. The red cord, its knot and tails kept as they
-# were (the cord 14 round, 4 about). It's picked up and poured from: stage A only)
-_fl_hi = [o for o in fx_ if o.name == "KamiFlaskBody" or o.name.startswith(("KamiFlaskLabel", "KamiFlaskChar"))]
+# it came out greyer than the body, its name thin and grey and its border dull, in the glaze's glossier light. Its paper and red border are
+# baked from the pieces they were onto a picture of its own, sharp (8 pixels a millimetre), its name drawn onto that (item 1320: till then
+# baked from the text object's letters, 739 triangles of text, strokes short); the paper streamer wears that picture's plain paper, so the
+# two are one draw. The red cord, its knot and tails kept as they were (the cord 14 round, 4 about). It's picked up and poured from: stage A
+# only)
+_fl_hi = [o for o in fx_ if o.name == "KamiFlaskBody" or o.name.startswith("KamiFlaskLabel")]
 FLOW = [(0.022, 0.0), (0.033, 0.005), (0.04, 0.026), (0.0385, 0.05), (0.028, 0.072), (0.016, 0.092), (0.011, 0.114), (0.0112, 0.13), (0.015, 0.145),
         (0.012, 0.15), (0.0085, 0.136)]
 FSEG = 24
@@ -2227,16 +2290,22 @@ _sc.render.bake.use_pass_indirect = False
 _sc.render.bake.use_pass_color = True
 bpy.ops.object.select_all(action="DESELECT")
 for _o in _fl_hi:
-    if _o.name.startswith(("KamiFlaskLabel", "KamiFlaskChar")):
+    if _o.name.startswith("KamiFlaskLabel"):
         _o.select_set(True)
 _lsh.select_set(True)
 bpy.context.view_layer.objects.active = _lsh
 # (from 5 mm out in as far again: only the label's pieces are there to be met)
 bpy.ops.object.bake(type="DIFFUSE", pass_filter={"COLOR"}, use_selected_to_active=True, cage_extrusion=0.005, max_ray_distance=0.01, margin=4)
+_lp = np.array(img_lc.pixels[:], np.float32).reshape(FLB[1], FLB[0], 4)
+# (its name in its ink on the baked paper, where its letters were baked (their ink boxes' middles within 4 pixels of the old's, the old's
+# short of strokes): the picture over the sheet as it lay flat, across it (u) the game's z from -0.0148, up it (v) y from 0.0102, which the
+# wrap round the belly keeps)
+_lp[..., :3] = mix(_lp[..., :3], srgb(INK), print_glyphs(FLB[1], FLB[0], FLASK_NAME,
+                                                         [((z + 0.0148) / 0.0296 * FLB[0], (y - 0.0102) / 0.0596 * FLB[1]) for z, y in FLASK_AT],
+                                                         (FLASK_EM / 0.0296 * FLB[0], FLASK_EM / 0.0596 * FLB[1])))
 # (its name's strokes made pure black and two pixels bolder all round, its red border a pixel wider: drawn as a picture, a few pixels across
 # in the shrine's view, they're shrunk with the paper round them and came out thin and grey, the border dull, where the pieces had been drawn
 # sharp at the screen's own pixels; so bold, the shrine's view's label reads as dark and as red as it did)
-_lp = np.array(img_lc.pixels[:], np.float32).reshape(FLB[1], FLB[0], 4)
 _lum = _lp[..., 0] * 0.3 + _lp[..., 1] * 0.59 + _lp[..., 2] * 0.11
 _ink = (_lum < 0.35) & ((_lp[..., 0] - _lp[..., 1]) < 0.12)
 _red = (_lp[..., 0] - (_lp[..., 1] + _lp[..., 2]) / 2) > 0.25

@@ -6,6 +6,8 @@ rail round the bins' middle to hold them; on it three child bins (子桶) that l
 empties: PET bottles blue, cans yellow, glass bottles green), a lid on each with the hole for it and a grip at its front, and on each bin's
 front a white label: what goes in, large, in Chinese, small in Japanese under it, the chasing-arrows mark in a band of its colour. Chunky as
 the shop's things are (docs/MODELING.md section 5): thick tubes, round-cornered bins, a big handle, clear colours, the wear in the picture.
+The Chinese is drawn by blf (FreeType) and sampled into the picture (item 1320: its font's strokes as the text object reads them, a few lost or
+out of place; Face.drawn).
 
 The game's frame (y up), its foot's middle at the origin (the wheels' bottoms at y 0), its front (the labels) toward +z; real size (metres):
 0.93 long, 0.42 deep, 0.95 tall at the handle.
@@ -20,8 +22,10 @@ import math
 import os
 import sys
 
+import blf
 import bmesh
 import bpy
+import imbuf
 import numpy as np
 from mathutils import Vector
 
@@ -76,6 +80,78 @@ KINDS = [
 FONT_ZH = "C:/Windows/Fonts/kaiu.ttf"
 FONT_GOTHIC = "C:/Windows/Fonts/YuGothB.ttc"
 _GLYPHS = {}
+# (a character of FONT_ZH drawn this many pixels to its em, to be sampled from (as blender/komodaru.py's glyph(), item 1315))
+GLYPH_EM = 640
+_COVER = {}
+_FONT_IDS = {}
+
+
+def glyph_cover(ch, path):
+    """a character as the font draws it: how much of each pixel it covers (rows up), GLYPH_EM pixels to its em, in a picture two ems
+    square, its pen (on its baseline, at its left) at the picture's (GLYPH_EM / 2, GLYPH_EM / 2). kaiu (DFKai-SB, 標楷體) is one of the
+    fonts FreeType calls tricky: its strokes are put in their places by the font's own program as it's drawn, and Blender's text object
+    reads its outlines without that program (item 1320: 鐵's and 鋁's 金, 罐's 缶, 玻's and 璃's 王 and 寶's middle lost strokes or had
+    them out of place, 瓶's 并 a stroke short). blf draws with FreeType, the program run (None if the font isn't here)"""
+    key = (ch, path)
+    if key in _COVER:
+        return _COVER[key]
+    if not os.path.exists(path):
+        _COVER[key] = None
+        return None
+    if path not in _FONT_IDS:
+        _FONT_IDS[path] = blf.load(path)
+    fid, E = _FONT_IDS[path], GLYPH_EM
+    ib = imbuf.new((2 * E, 2 * E))
+    blf.size(fid, E)
+    with blf.bind_imbuf(fid, ib):
+        blf.color(fid, 1, 1, 1, 1)
+        blf.position(fid, E / 2, E / 2, 0)
+        blf.draw_buffer(fid, ch)
+    tmp = os.path.join(bpy.app.tempdir, "recyclecart_glyph.png")         # (this run's own, cleared as Blender quits)
+    imbuf.write(ib, filepath=tmp)
+    ib.free()
+    img = bpy.data.images.load(tmp)
+    cov = np.array(img.pixels[:], np.float32).reshape(2 * E, 2 * E, 4)[..., 0]
+    bpy.data.images.remove(img)
+    _COVER[key] = cov
+    return cov
+
+
+def word_cover(text, path):
+    """a word as the font draws it, each character an em on from the one before (as the text object set them: the font's every one of
+    these an em wide): how much of each pixel it covers (rows up, GLYPH_EM pixels an em), cut to its ink (its outline: where it covers
+    half a pixel or more) and a few pixels round it; its ink's width and height in ems, and its ink's middle in that picture (pixels; None
+    if the font isn't here)"""
+    E = GLYPH_EM
+    cov = np.zeros((2 * E, (len(text) + 1) * E), np.float32)
+    for i, ch in enumerate(text):
+        g = glyph_cover(ch, path)
+        if g is None:
+            return None
+        cov[:, i * E:i * E + 2 * E] = np.maximum(cov[:, i * E:i * E + 2 * E], g)
+    ys, xs = np.nonzero(cov >= 0.5)
+    if not len(xs):
+        return None
+    x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+    ca, cb = max(0, x0 - 3), min(cov.shape[1], x1 + 3)
+    ra, rb = max(0, y0 - 3), min(cov.shape[0], y1 + 3)
+    return cov[ra:rb, ca:cb], (x1 - x0) / E, (y1 - y0) / E, ((x0 + x1) / 2 - ca, (y0 + y1) / 2 - ra)
+
+
+def box_mean(cov, xa, xb, ya, yb):
+    """the mean of a picture (rows up) over each box [xa, xb] x [ya, yb] (its pixels' units: pixel (i, j) the square from (j, i) to
+    (j + 1, i + 1); nothing outside it), exactly: its sums from the corner bilinear between pixels' corners, as they are for pixels each
+    of one value"""
+    S = np.zeros((cov.shape[0] + 1, cov.shape[1] + 1), np.float64)
+    S[1:, 1:] = cov.astype(np.float64).cumsum(0).cumsum(1)
+    H, W = cov.shape
+
+    def F(x, y):
+        x, y = np.clip(x, 0, W), np.clip(y, 0, H)
+        i, j = np.minimum(np.floor(y), H - 1).astype(np.int64), np.minimum(np.floor(x), W - 1).astype(np.int64)
+        fy, fx = y - i, x - j
+        return (S[i, j] * (1 - fx) * (1 - fy) + S[i, j + 1] * fx * (1 - fy) + S[i + 1, j] * (1 - fx) * fy + S[i + 1, j + 1] * fx * fy)
+    return (F(xb, yb) - F(xa, yb) - F(xb, ya) + F(xa, ya)) / np.maximum(1e-12, (xb - xa) * (yb - ya))
 
 
 def glyphs(text, path):
@@ -150,6 +226,25 @@ class Face:
         k = height / max(1e-6, max(ys) - min(ys))
         kx = k if max_w is None else min(k, max_w / max(1e-6, max(xs) - min(xs)))
         return self.tris([[(cx + x * kx, cy + y * k) for x, y in t] for t in g])
+
+    def drawn(self, text, path, cx, cy, height, max_w=None):
+        """a text's coverage as text() sets it (its ink's middle at (cx, cy) m, its ink `height` m tall, narrowed to `max_w` m if wider),
+        its characters as the font draws them (word_cover: for a font like kaiu, whose outlines the text object reads wrong): each of this
+        face's pixels the mean of what the drawing covers over it"""
+        wc = word_cover(text, path)
+        if wc is None:
+            return np.zeros((self.h, self.w), np.float32)
+        cov, iw, ih, (mx, my) = wc
+        # (metres an em, up and across, as text() has them)
+        k = height / ih
+        kx = k if max_w is None else min(k, max_w / iw)
+        # (a metre of the face in the drawing's pixels; each of the face's pixels' sides there)
+        px, py = GLYPH_EM / kx, GLYPH_EM / k
+        x0 = np.arange(self.w) / self.sx
+        y0 = np.arange(self.h) / self.sy
+        xa, xb = mx + (x0 - cx) * px, mx + (x0 + 1 / self.sx - cx) * px
+        ya, yb = my + (y0 - cy) * py, my + (y0 + 1 / self.sy - cy) * py
+        return box_mean(cov, xa[None, :], xb[None, :], ya[:, None], yb[:, None]).astype(np.float32)
 
     def rrect(self, x0, y0, x1, y1, r):
         """a rounded rectangle's coverage (metres), soft over a pixel"""
@@ -238,7 +333,7 @@ for k, (col, lid, word, jword, hole) in enumerate(KINDS):
                        (mcx + (mr - hw_) * math.cos(e), mcy + (mr - hw_) * math.sin(e)), tip])
     paint = mix(paint, np.array([1, 1, 1], np.float32), f.tris(arrows))
     ink = np.array(hx("#1d2a33"), np.float32)
-    paint = mix(paint, ink, f.text(word, FONT_ZH, cx_, cb + (band_b - cb) * 0.6, (band_b - cb) * 0.38, max_w=(cr_ - cl) * 0.86))
+    paint = mix(paint, ink, f.drawn(word, FONT_ZH, cx_, cb + (band_b - cb) * 0.6, (band_b - cb) * 0.38, max_w=(cr_ - cl) * 0.86))
     paint = mix(paint, kind_col * 0.85, f.text(jword, FONT_GOTHIC, cx_, cb + (band_b - cb) * 0.2, (band_b - cb) * 0.13, max_w=(cr_ - cl) * 0.7))
     # (the card a little worn: a shade darker at its rim, a smudge)
     rim = np.clip(1 - np.abs(card - 0.5) * 2, 0, 1)
