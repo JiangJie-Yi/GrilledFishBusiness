@@ -217,17 +217,12 @@ function PendantLight({ y }: { y: number }) {
   return <AnchoredLight light={lamp} position={[0, y, 0]} color="#ffb46a" intensity={getLights().on ? PENDANT_LIGHT : 0} distance={3.4} decay={2} />
 }
 /** (item 492) the pendant lamps' own parts made once for them all (each lamp made its own of every one: six of each the same), and their
- * cord, rings and loop drawn as one (StaticBatch plain): nine draws a lamp were six */
+ * rings and loop drawn as one (StaticBatch plain): nine draws a lamp were six. (Item 1270) Their cords drawn all at once with their light
+ * (lampLight below): one a metre long, each lamp's stretched to its own */
 const PENDANT_RING_GEO = new THREE.CylinderGeometry(0.056, 0.056, 0.024, 12)
 const PENDANT_LOOP_GEO = new THREE.TorusGeometry(0.012, 0.0025, 4, 8)
 const PENDANT_POOL_GEO = new THREE.PlaneGeometry(1.3, 1.3)
-const PENDANT_CORDS = new Map<number, THREE.CylinderGeometry>()
-const pendantCord = (len: number) => {
-  const k = Math.round(len * 1e4)
-  let g = PENDANT_CORDS.get(k)
-  if (!g) { g = new THREE.CylinderGeometry(0.004, 0.004, len, 4); PENDANT_CORDS.set(k, g) }
-  return g
-}
+const PENDANT_CORD_GEO = new THREE.CylinderGeometry(0.004, 0.004, 1, 4)
 const PENDANT_CORD_MAT = new THREE.MeshToonMaterial({ color: INK })
 const PENDANT_RING_MAT = new THREE.MeshToonMaterial({ color: '#cdb083' })
 const PENDANT_LOOP_MAT = new THREE.MeshToonMaterial({ color: '#8a6a3a' })
@@ -240,18 +235,23 @@ const PENDANT_INK_MAT = new THREE.MeshBasicMaterial({ color: INK, side: THREE.Ba
  * one for the ink lines, each an instanced quad or hull filled from the lamps' own places the moment before the scene's drawn (as the blob
  * shadows are: the room's matrices all worked out by then, and the camera where it draws from), the halo and the bloom turned square to the
  * camera as the sprites were (a sprite lies in the view's plane, as wide as its world size). Each lamp still draws its own shade (what the
- * pointer finds in the edit mode, and what fades out of the camera's way) and its cord and rings. A lamp hidden, or under something hidden,
+ * pointer finds in the edit mode, and what fades out of the camera's way) and its rings (its cord with the others', since item 1270, below). A lamp hidden, or under something hidden,
  * draws none of it; one faded out of the camera's way draws no ink line (OccluderFade put its ink away while it was faded: its black hull
  * showed through its see-through shade). The halos and blooms come after the room's other see-through things (renderOrder 1, as the pools):
  * as sprites at a lamp's middle they came after its shade faded (the two as far off, the shade made first), the light laid over it.
+ * (Item 1270, the owner's 「有不知名的線」) Their cords too, one draw for them all, and a lamp faded out of the camera's way draws none, as
+ * it draws no ink line: drawn with its lamp, it faded with it to half, and the lamp there right in front of the camera, its washi at half
+ * gone into the pale bar top behind, a thin line was left standing in the air over the bar with nothing to show what it was.
  */
 type Lamp = {
-  /** the lamp at the room's top (its pool's frame), and its lantern's middle (its halo's and its ink line's) */
+  /** the lamp at the room's top (its pool's frame and its cord's), and its lantern's middle (its halo's and its ink line's) */
   top: THREE.Object3D; body: THREE.Object3D
   /** its shade: on a see-through copy while it's faded out of the camera's way (OccluderFade's fadeOrig) */
   shade: THREE.Mesh
   /** where its pool lies in its frame (on the bar top under it, flat) */
   pool: THREE.Matrix4
+  /** its cord in its frame: down from where it hangs to its lantern's loop (PENDANT_CORD_GEO stretched to its length) */
+  cord: THREE.Matrix4
 }
 const LAMPS = new Set<Lamp>()
 /** as many lamps as their light's drawn for (the shop has six) */
@@ -308,7 +308,8 @@ function lampLight(scene: THREE.Scene, eye: () => THREE.Camera) {
   }
   const halo = made('lamp-halos', LAMP_QUAD, PENDANT_GLOW, 1), bloom = made('lamp-blooms', LAMP_QUAD, PENDANT_BLOOM, 1)
   const pool = made('lamp-pools', PENDANT_POOL_GEO, PENDANT_POOL, 1), ink = made('lamp-inks', LANTERN_GEO, PENDANT_INK_MAT, 0)
-  const meshes = [halo, bloom, pool, ink]
+  const cord = made('lamp-cords', PENDANT_CORD_GEO, PENDANT_CORD_MAT, 0)
+  const meshes = [halo, bloom, pool, ink, cord]
   // (sent again only when a copy's moved or their number's changed; their bounds, which the renderer sorts them by, worked out again then, in
   // place)
   const counted = (m: THREE.InstancedMesh, n: number, moved: boolean) => {
@@ -317,7 +318,7 @@ function lampLight(scene: THREE.Scene, eye: () => THREE.Camera) {
   }
   const place = (cam: THREE.Camera) => {
     cam.matrixWorld.decompose(CP, CQ, CS)
-    let n = 0, k = 0, mh = false, mb = false, mp = false, mi = false
+    let n = 0, k = 0, mh = false, mb = false, mp = false, mi = false, mc = false
     for (const l of LAMPS) {
       if (n >= LAMP_CAP || !shownIn(l.top, scene)) continue
       l.body.matrixWorld.decompose(LP, LQ, LS)
@@ -326,11 +327,13 @@ function lampLight(scene: THREE.Scene, eye: () => THREE.Camera) {
       if (setCopy(bloom, n, LM.compose(LP, CQ, LS.set(sx * BLOOM_W, sy * BLOOM_W, 1)))) mb = true
       if (setCopy(pool, n, LM.multiplyMatrices(l.top.matrixWorld, l.pool))) mp = true
       n++
+      // (faded out of the camera's way: no ink line, no cord)
       if (l.shade.userData.fadeOrig) continue
       if (setCopy(ink, k, LM.multiplyMatrices(l.body.matrixWorld, INK_OUT))) mi = true
+      if (setCopy(cord, k, LM.multiplyMatrices(l.top.matrixWorld, l.cord))) mc = true
       k++
     }
-    counted(halo, n, mh); counted(bloom, n, mb); counted(pool, n, mp); counted(ink, k, mi)
+    counted(halo, n, mh); counted(bloom, n, mb); counted(pool, n, mp); counted(ink, k, mi); counted(cord, k, mc)
   }
   const was = scene.onBeforeRender
   scene.onBeforeRender = function (...args) {
@@ -351,21 +354,23 @@ export function Pendant({ z, drop, pool, band = 0, hang = 0 }: { z: number; drop
   const top = useRef<THREE.Group>(null), body = useRef<THREE.Group>(null), shade = useRef<THREE.Mesh>(null)
   const scene = useThree((s) => s.scene), get = useThree((s) => s.get)
   // (its halo, its bloom, its pool of light on the bar top below (down from the lamp's height) and its ink line drawn with the other lamps',
-  // from its place (item 1184, lampLight above))
+  // from its place (item 1184, lampLight above); and its cord (item 1270), in the room's scale (ROOM_K) as the lamp is, down from where it
+  // hangs to the loop on its lantern)
   useLayoutEffect(() => {
     const t = top.current, b = body.current, s = shade.current
     if (!t || !b || !s) return
-    return lampIn({ top: t, body: b, shade: s, pool: new THREE.Matrix4().makeRotationX(-Math.PI / 2).setPosition(0, pool - WALL_H + 0.004, 0) }, scene, () => get().camera)
-  }, [pool, scene, get])
+    const cord = new THREE.Matrix4().makeScale(ROOM_K, ROOM_K, ROOM_K)
+      .multiply(new THREE.Matrix4().makeTranslation(0, -(hang + drop) / 2, 0)).multiply(new THREE.Matrix4().makeScale(1, drop - hang, 1))
+    return lampIn({ top: t, body: b, shade: s, pool: new THREE.Matrix4().makeRotationX(-Math.PI / 2).setPosition(0, pool - WALL_H + 0.004, 0), cord }, scene, () => get().camera)
+  }, [pool, drop, hang, scene, get])
   return (
     <group ref={top} position={[0, WALL_H, z]}>
       {/* (item 1096: the lamp, its cord and its glow ROOM_K the size, hung from the room's top as much lower: its pool of light on the bar top
           where it falls, outside it) */}
       <group scale={ROOM_K}>
-      {/* (a paper lantern: the oval of ribbed washi, a pale wooden ring at each end, a little ring at the top for the cord; the cord, the
-          rings and the loop never move: drawn as one) */}
+      {/* (a paper lantern: the oval of ribbed washi, a pale wooden ring at each end, a little ring at the top for the cord; the rings and
+          the loop never move: drawn as one. Its cord's drawn with the other lamps' (lampLight, item 1270)) */}
       <StaticBatch plain>
-        <mesh position-y={-(hang + drop) / 2} geometry={pendantCord(drop - hang)} material={PENDANT_CORD_MAT} />
         <group position-y={-drop - 0.13}>
           {[LANTERN_END + 0.004, -LANTERN_END - 0.004].map((y) => <mesh key={y} position-y={y} geometry={PENDANT_RING_GEO} material={PENDANT_RING_MAT} />)}
           <mesh position-y={LANTERN_END + 0.028} rotation-x={Math.PI / 2} geometry={PENDANT_LOOP_GEO} material={PENDANT_LOOP_MAT} />
