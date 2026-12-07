@@ -233,13 +233,14 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
           window.setTimeout(() => {
             for (const w of asks) {
               const why = lodgeWhy(w.id)[lang === 'ja' ? 'ja' : lang === 'en' ? 'en' : 'zh']
+              // (item 1224: with a button to their card in the office)
               talk('staff', tl(lang, `${personName(w, lang)}：「老闆，我可以住二樓嗎？${why}……」（到辦公室的員工卡片准或不准）`,
                 `${personName(w, lang)}「店長、二階に住ませてもらえませんか？${why}……」（事務所のスタッフカードで決める）`,
-                `${personName(w, lang)}: "Boss, could I live upstairs? ${why}..." (Yes or no on their card in the office)`))
+                `${personName(w, lang)}: "Boss, could I live upstairs? ${why}..." (Yes or no on their card in the office)`), undefined, undefined, { staff: w.id, ask: 'lodge' })
             }
             for (const w of stays) talk('staff', tl(lang, `${personName(w, lang)}紅著臉，小聲地說：「老闆……我可以住下來嗎？想離你近一點。」（到辦公室的「關係」回答）`,
               `${personName(w, lang)}が顔を赤らめて小声で言った。「店長……ここに住んでもいいですか？もっと近くにいたいんです。」（事務所の「関係」で答える）`,
-              `${personName(w, lang)}, blushing, says quietly: "Boss... could I stay here? I'd like to be closer to you." (Answer in the office's Relations)`))
+              `${personName(w, lang)}, blushing, says quietly: "Boss... could I stay here? I'd like to be closer to you." (Answer in the office's Relations)`), undefined, undefined, { staff: w.id, ask: 'stay' })
             for (const w of ends) talk('staff', tl(lang, `${personName(w, lang)}：「我們……還是當同事就好。」（好感降了，不再陪伴老闆）`,
               `${personName(w, lang)}「私たち……やっぱり同僚のままでいましょう。」（好感度が下がり、付き添いをやめた）`,
               `${personName(w, lang)}: "Maybe we should... just be colleagues." (Her bond fell; she no longer keeps you company)`))

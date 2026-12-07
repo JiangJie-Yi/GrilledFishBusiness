@@ -2,7 +2,8 @@ import { BOSS_BODY } from '@/game/staff/bossStamina'
 import { personName } from '@/data/people'
 import { canDismiss } from '@/game/staff/hiring'
 import { createPortal } from 'react-dom'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { OFFICE_FOCUS, officeFocusAt, onOfficeFocus } from '@/ui/kit/officeFocus'
 import { useDrag } from '@/ui/kit/useDrag'
 import type { Lang } from '@/data/i18n'
 import { peopleIn } from '@/data/peopleText'
@@ -20,6 +21,9 @@ import { bondOf, CUT_MAX, moodWord, PRAISE_AFTER_H, RAISE_MAX, RAISE_STEP, stage
 import { DORM_CAP, lodgeWhy, wantsLodging } from '@/game/staff/lodging'
 import type { GiftId } from '@/game/staff/gifts'
 
+/** (item 1224) a request's card asked for from the log: lit this long (its glow's two pulses, styles' ofc-asked); asked for longer ago than
+ * ASK_FRESH_MS (the panel's first loading, its tab turned), not lit again */
+const ASK_LIT_MS = 2600, ASK_FRESH_MS = 8000
 /** the office's tabs: the kitchen's notebook, the staff, the books; the staff's relations chart (item 323); the recipe book (item 1156) */
 export type OfficeTab = 'book' | 'staff' | 'ledger' | 'bonds' | 'recipes'
 
@@ -135,6 +139,21 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
   usePanelSound(!!swap)
   useEffect(() => { if (!done) return; const k = window.setTimeout(() => setDone(null), 2600); return () => window.clearTimeout(k) }, [done])
   const roleName = (role: string) => { const r = roles.find((x) => x.role === role); return r ? roleOf(r) : role }
+  // (item 1224: a request's card asked for from the day's log's button (ui/kit/officeFocus): once 人事 is up, brought into view as the roster's
+  // faces bring it, and lit a moment; only as it's asked for (this panel loaded on its first opening, a moment after), not each time the tab's
+  // turned back to)
+  const focusAt = useSyncExternalStore(onOfficeFocus, officeFocusAt)
+  useEffect(() => {
+    if (!focusAt || tab !== 'staff' || OFFICE_FOCUS.ask !== 'lodge' || !OFFICE_FOCUS.staff || performance.now() - focusAt > ASK_FRESH_MS) return
+    const el = document.getElementById(`ofc-${OFFICE_FOCUS.staff}`)
+    if (!el) return
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    el.classList.remove('is-asked')
+    void el.offsetWidth
+    el.classList.add('is-asked')
+    const k = window.setTimeout(() => el.classList.remove('is-asked'), ASK_LIT_MS)
+    return () => { window.clearTimeout(k); el.classList.remove('is-asked') }
+  }, [focusAt, tab])
   // (put on the page itself, over the menu and everything else)
   return createPortal(
     <>

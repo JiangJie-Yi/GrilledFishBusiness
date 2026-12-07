@@ -163,6 +163,24 @@
   font-weight: 700;
 }
 
+/* (item 1224) a staff member's request: a button after it to where it's answered in the office (the log lets the pointer through to the room;
+   its button takes it); answered, greyed */
+.ai-link {
+  margin-left: 8px;
+  padding: 2px 9px;
+  border: 1px solid #e8a35a;
+  border-radius: 999px;
+  background: #e8823a;
+  color: #fff;
+  font: 700 12px/1.3 var(--sans, system-ui), sans-serif;
+  white-space: nowrap;
+  vertical-align: 1px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.ai-link:hover:not(:disabled) { filter: brightness(1.1); }
+.ai-link:disabled { border-color: rgb(255 255 255 / 0.25); background: rgb(255 255 255 / 0.12); color: rgb(243 240 230 / 0.6); cursor: default; }
+
 .ai-chef .ai-who {
   background: var(--hanko);
 }
