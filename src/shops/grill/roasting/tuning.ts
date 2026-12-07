@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { tipOver } from '@/shops/grill/bar'
-import { readyFoodAt } from './barPlaces'
+import { PLATE_MIDDLE, readyFoodAt } from './barPlaces'
 
 /** (where a customer's looking, worked out) */
 export const GAZE_AT = new THREE.Vector3()
@@ -96,7 +96,7 @@ export const TRAY_REST = 0.03 + 0.023
 export const TRAY_YAW = Math.atan2(0.59, 0.81)
 /** which way along the table the plating place is from the bowl (+1 or -1 along STACK_DIR); the tray stands 10 cm that way from the bowl's
  * middle (longer than the bowl's round, it ran over the little dish beyond its other end), its tongs beyond its end there */
-export const TRAY_SIDE = Math.sign(readyFoodAt(0, 0, true, 'round').sub(new THREE.Vector3(...BOWL_TOP)).dot(STACK_DIR)) || 1
+export const TRAY_SIDE = Math.sign(readyFoodAt(0, PLATE_MIDDLE, true).sub(new THREE.Vector3(...BOWL_TOP)).dot(STACK_DIR)) || 1
 export const TRAY_OFF = STACK_DIR.clone().multiplyScalar(TRAY_SIDE * 0.1)
 export const TONG_LEN = 0.41, TONG_REST_OUT = 0.53
 /** how high their hinge lies over the table, on their side (their lower arm's widest, and its thickness) */

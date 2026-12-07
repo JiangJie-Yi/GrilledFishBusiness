@@ -69,7 +69,7 @@ import { coalLayer, coalLook, type CoalLook } from '@/shops/grill/kitchen/coalLa
 import { offsetOf, positionOf, settleOffset, useEditSel } from './edit'
 import { figureCursorOn, setTip } from '@/scene/interact/hoverTip'
 import { EditBlock } from '@/shops/grill/editor/Movable'
-import { plateFor, type PlateKind } from '@/game/service/plateSize'
+import { crowdFor, plateFor, plateSpotFor, servedBoost, servedVary, type PlateSpot } from '@/game/service/plateSize'
 import { CREW_LOAD, GAZE, SHOP, STAFF_SAY, LATE, LAST_CALL, RATING_FLOW, STAFF_TALK, MUSIC, CROWD } from '@/game/world/shopState'
 import { crewWord } from '@/game/world/speechPace'
 import { loadOf } from '@/game/staff/crewMood'
@@ -78,7 +78,7 @@ import { freshFactor, sickChance } from '@/game/stock/freshness'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { GAZE_AT, baseName, SIDE_LEAD, TURN_AT, TURN_S, STICK_AXIS, FIRE_SIDE, FIRE_INV, STICK_TURN, DONE_TINT, BURNT_TINT, CHAR_START, CHAR_FULL, FACE_CAMERA, SIPS, SOUP_TASTE, DISH_TASTE, FAN_GAIN, FAN_MAX, FAN_FADE, FAN_RISE, FAN_BURN, FIRE_FANNED_MAX, FAN_OVER_BURN, SIDE_EAT_S, FLIGHT_SECONDS, PIERCE_MS, LAY_DIR, STACK_DIR, ON_BOARD, ONE, PLATE_R, SLOT_GAP, PER_LAYER, PER_PLATE, ASH_GAIN, ASH_TINT, PLATE_STEP, DISH_TOP, BASKET_TOP, CONTAINER_TIP, BOWL_TOP, BOWL_R, FATTY, TRAY_REST, TRAY_SIDE, TRAY_OFF, TONG_LEN, TONG_REST_OUT, TONG_LIE, TONG_LIFT_S, TONG_BACK_S, TONG_WAIT_MS, type TongPhase, TONG_X, TONG_Y, TONG_Z, TONG_M, TONG_QR, TONG_QU, TONG_AT, TONG_REST_TIP, BONE_SCALE, BONES_TIP, BOWL_PUSH, BOWL_RIM, EDIT_PIECES, DRAG_PIECES, PLATE_TOP, EAT_SECONDS, GUEST_EAT_SECONDS, BITES_PER_PIECE, UP, ZERO, SIZZLE_AT, HAND_OFFSET, BUCKET_SCALE, BIN_R, ROD_WS, TRASH_R, TRASH_H, FLOOR_BUCKET, FLOOR_TRASH } from './roasting/tuning'
 import { type Guest, MAX_SEATED, COUPLE_HIM, COUPLE_HER, PATIENCE } from './roasting/guests'
-import { BAR_SEATS, BAR_AT_SCENE, BAR_FOOD_SCALE, TAKEOUT_FOOD, PLATING_FRAME, SKEWER_SCALE, SKEWER_DROP, skewerHolderAt, skewerUsedAt, PLATING_DIR, readyFoodAt, TURN_Q, LOW_AT, REST_RAY, REST_STALE, TRAY_SPOT, TRAY_REST_MS, REST_SIDE, REST_ACROSS, REST_LONG, REST_ROLL, REST_BOX, drawnUp, seatFoodAt, HOVER_GLOW } from './roasting/barPlaces'
+import { BAR_SEATS, BAR_AT_SCENE, BAR_FOOD_SCALE, TAKEOUT_FOOD, PLATING_FRAME, SKEWER_SCALE, SKEWER_DROP, skewerHolderAt, skewerUsedAt, PLATING_DIR, readyFoodAt, TURN_Q, LOW_AT, REST_RAY, REST_STALE, TRAY_SPOT, TRAY_REST_MS, REST_SIDE, REST_ACROSS, REST_LONG, REST_ROLL, REST_BOX, drawnUp, seatFoodAt, HOVER_GLOW, PLATE_MIDDLE } from './roasting/barPlaces'
 import { coalClink } from './roasting/sounds'
 import { WhenHeld, type Piece, type TagState, stageOf, Plate, STEAMS, type RoastingProps } from './roasting/piece'
 import { FoodWasteBin } from './roasting/bins'
@@ -100,6 +100,7 @@ import { BOX_TIER, tierOf, bentoSpot, TakeoutBox, TasteBowl } from './roasting/t
 import { TRAY_SWAP, KAKU, ServeTongs, Basket } from './roasting/serving'
 import { type Looks, EYE_LOOKS, addCharring, MAX_BITES, newBites, biteOutline, warmCharring, ledgeCopy, inkOneLine, PULL_MS, PULL_OUT, rodReach, ROD_LEN, standardStick, seeded, crumpleFoil } from './roasting/pieceLook'
 import { SEAT_MARKS } from './guestbar/seats'
+import { ON_TABLE } from './guestbar/service'
 
 
 
@@ -130,6 +131,85 @@ export const Roasting = steady(RoastingImpl)
 const FIRE_ROOT_AT = new THREE.Vector3()
 /** (item 1118) a customer's seat as they complain of the wait, where the staff near it hear it */
 const GRIPE_AT = new THREE.Vector3()
+/** (item 1333, the owner's 「食物比例真的太小了」, item 272 again) how much bigger than the plates' old size (BAR_FOOD_SCALE) each piece is
+ * served: game/plateSize's servedBoost for its size there (its length, width and thickness), its own length (servedVary: each portion a
+ * little different), measured once for each piece from what's drawn of it (its food, not its stick) in its own frame (not as it's turned or
+ * sized as it lies), times its model's own size on each axis (`home`: a menu item's, Dish's, its jitter in it: measured once for each kind,
+ * a kind's first portion 0.78 of its model's size had all after it served 1.28 too long) */
+const SERVED_FIT = new WeakMap<THREE.Object3D, number>()
+/** (dev: each kind's last, for the console and the probes) */
+const SERVED_FIT_BY_ID = new Map<string, number>()
+/** (dev, item 1333: how each piece was placed on its plate as it was served (serveTo): the order planned from, how big it's served on it
+ * (crowdFor), its food's middle off its origin and half its size (servedLie's LIE), and its origin's place (p.spot), for the probes) */
+const SERVED_LIE_BY_KEY = new Map<string, { orders: string[]; k: number; crowd: number; lie: number[] | null; spot: PlateSpot; q: number[]; box: number[] | null; scale: number[] | null }>()
+const FIT_INV = new THREE.Matrix4(), FIT_M = new THREE.Matrix4(), FIT_BOX = new THREE.Box3(), FIT_ONE = new THREE.Box3(), FIT_V = new THREE.Vector3()
+const FIT_SIZE: [number, number, number] = [0, 0, 0]
+/** (item 1333) what's drawn of its food in its own frame (a box, servedFit's) and how big that's served on each axis (the bar's metres to
+ * its own units: its model's own size (`home`) times BAR_FOOD_SCALE and its boost), for how it lies on its plate (servedLie) */
+const SERVED_BOX = new WeakMap<THREE.Object3D, { box: THREE.Box3; k: THREE.Vector3 }>()
+/** (item 1333) servedLie's: its food's middle off its own origin across its plate and along it, and half its size each way (the bar's
+ * metres, at its plate's full size) */
+const LIE = [0, 0, 0, 0]
+const LIE_V = new THREE.Vector3()
+function servedFit(p: Piece, home: THREE.Vector3 | undefined) {
+  const known = SERVED_FIT.get(p.node)
+  if (known !== undefined) return known
+  p.node.updateWorldMatrix(true, true)
+  FIT_INV.copy(p.node.matrixWorld).invert()
+  FIT_BOX.makeEmpty()
+  for (const m of p.food) {
+    if (!m.visible || !m.geometry) continue
+    if (!m.geometry.boundingBox) m.geometry.computeBoundingBox()
+    FIT_BOX.union(FIT_ONE.copy(m.geometry.boundingBox!).applyMatrix4(FIT_M.multiplyMatrices(FIT_INV, m.matrixWorld)))
+  }
+  // (nothing of it drawn yet: measured the next frame)
+  if (FIT_BOX.isEmpty()) return 1
+  FIT_BOX.getSize(FIT_V)
+  if (home) FIT_V.multiply(home)
+  FIT_V.multiplyScalar(BAR_FOOD_SCALE / GRILL_SCALE)
+  FIT_SIZE[0] = FIT_V.x; FIT_SIZE[1] = FIT_V.y; FIT_SIZE[2] = FIT_V.z
+  FIT_SIZE.sort((a, b) => b - a)
+  const fit = servedBoost(p.id, FIT_SIZE, servedVary(p.key))
+  SERVED_FIT.set(p.node, fit)
+  SERVED_BOX.set(p.node, { box: FIT_BOX.clone(), k: (home ? home.clone() : new THREE.Vector3(1, 1, 1)).multiplyScalar((BAR_FOOD_SCALE / GRILL_SCALE) * fit) })
+  if (import.meta.env.DEV) SERVED_FIT_BY_ID.set(p.id, fit)
+  return fit
+}
+/** (item 1333) how a piece's food lies on its plate, turned `q` (flatQ's, as it's plated), in LIE: its middle off its own origin across the
+ * plate and along it, and half its size each way (the bar's metres, at its plate's full size). A skewer's origin is at its stick's end, 6 cm
+ * off the middle of its food, and a fillet lies a little askew: placed by its origin, an eggplant lay 6.5 cm toward its plate's end and a
+ * squid 1.4 cm over it (tests/e2e/_plate1333.mjs). From its food's every vertex drawn, turned so (once, as it's served): its box's corners
+ * turned stood out past it where it lies askew in its own frame (a pork belly skewer's meat at a slant to its stick's axes: 8.8 cm across
+ * the plate for its 4.0, and kept that far in off the plate's edge it lay half over the eggplant beside it; tests/e2e/_lie1333b.mjs). False
+ * till it's measured (servedFit) */
+function servedLie(p: Piece, q: THREE.Quaternion): boolean {
+  const it = SERVED_BOX.get(p.node)
+  if (!it) return false
+  let a0 = Infinity, a1 = -Infinity, l0 = Infinity, l1 = -Infinity
+  p.node.updateWorldMatrix(true, true)
+  FIT_INV.copy(p.node.matrixWorld).invert()
+  for (const m of p.food) {
+    const pos = m.visible ? (m.geometry?.attributes?.position as THREE.BufferAttribute | undefined) : undefined
+    if (!pos) continue
+    FIT_M.multiplyMatrices(FIT_INV, m.matrixWorld)
+    for (let i = 0; i < pos.count; i++) {
+      LIE_V.fromBufferAttribute(pos, i).applyMatrix4(FIT_M).multiply(it.k).applyQuaternion(q)
+      const a = LIE_V.dot(PLATING_FRAME.across), l = LIE_V.dot(PLATING_FRAME.dir)
+      if (a < a0) a0 = a
+      if (a > a1) a1 = a
+      if (l < l0) l0 = l
+      if (l > l1) l1 = l
+    }
+  }
+  // (nothing of it drawn: its box)
+  if (a0 === Infinity) for (let i = 0; i < 8; i++) {
+    LIE_V.set(i & 1 ? it.box.max.x : it.box.min.x, i & 2 ? it.box.max.y : it.box.min.y, i & 4 ? it.box.max.z : it.box.min.z).multiply(it.k).applyQuaternion(q)
+    const a = LIE_V.dot(PLATING_FRAME.across), l = LIE_V.dot(PLATING_FRAME.dir)
+    a0 = Math.min(a0, a); a1 = Math.max(a1, a); l0 = Math.min(l0, l); l1 = Math.max(l1, l)
+  }
+  LIE[0] = (a0 + a1) / 2; LIE[1] = (l0 + l1) / 2; LIE[2] = (a1 - a0) / 2; LIE[3] = (l1 - l0) / 2
+  return true
+}
 /** the model's own heaps of charcoal, never shown (the bed is the sticks thrown on it) */
 const HEAP_NAMES = ['Charcoal', 'BinchotanHeap']
 /** a seasoned piece's bounce run on (bounces' forEach: deleted at its end, as the for-of did) by the frame's step, BOUNCE_DT */
@@ -1013,7 +1093,6 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
    * plate stacked there yet: the kitchen's gone for some), false: it stays held where it is, and is asked for again
    */
   /** the kind of plate a seat's order is served on (game/plateSize): its customer's order, sat there just now */
-  const plateOfSeat = (seat: number): PlateKind => plateFor(guests.current.find((g) => g.seat === seat && (g.state === 'waiting' || g.state === 'eating'))?.orders ?? [])
   const plateReady = (p: Piece) => {
     let k = PLATING.slots.findIndex((sl) => sl?.seat === p.seat)
     const plated = PLATES_OUT.has(p.seat)
@@ -1042,8 +1121,6 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (!plated) PLATING.stock -= 1
     }
     if (eat) { eat.eaten = true; eat.keepWarm = false; eat.slot = null }
-    const row = pieces.current.filter((q) => q !== p && q.via === 'plated' && q.readyAt === k && !q.eaten && q.trash < 0 &&
-      !SERVICE.claimed.has(q.key) && !SERVICE.carried.has(q.key)).length
     p.readyAt = k
     if (viaTray) {
       // (where it lies on the tray; kept where it was if it's on it already (its customer gone and another's ordered it): no hop in place)
@@ -1054,7 +1131,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     }
     // (a plate under it always: the seat's own, or for a later dish (the seat's plate gone out) a carrier dish (GuestBar3D's), never the bare
     // table (the owner saw a skewer lying on the wood))
-    else p.toP.copy(readyFoodAt(k, row, true, plateOfSeat(p.seat)))
+    // (item 1333: at its place on the plate, as it'll lie before its customer, the plate's drawn smaller here)
+    else p.toP.copy(readyFoodAt(k, p.spot ?? PLATE_MIDDLE, true, ON_TABLE))
     p.local.copy(p.toP).sub(containerAt('bar'))
     return true
   }
@@ -1112,11 +1190,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (pick) {
         const { q: p, k } = pick
         // (onto its plate beside what's on it already, as the tongs set it: its place there now its own, the tray's left)
-        const row = pieces.current.filter((q) => q !== p && q.readyAt === k && q.tonged && !q.eaten && q.trash < 0 &&
-          !SERVICE.claimed.has(q.key) && !SERVICE.carried.has(q.key)).length
+        // (item 1333: its place on the plate, planned from its customer's whole order)
         p.fromP.copy(p.node.position)
         p.fromQ.copy(p.node.quaternion)
-        p.toP.copy(readyFoodAt(k, row, true, plateOfSeat(p.seat)))
+        p.toP.copy(readyFoodAt(k, p.spot ?? PLATE_MIDDLE, true, ON_TABLE))
         p.local.copy(p.toP).sub(containerAt('bar'))
         p.trayAt = undefined
         p.tonged = true
@@ -1158,12 +1235,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       T.open = THREE.MathUtils.lerp(T.open, 0.14, Math.min(1, dt * 14))
       T.use = T.first ? e : 1
       if (k >= 1) {
-        // (closed on it: off the tray, onto its plate beside what's on it already)
-        const row = pieces.current.filter((q) => q !== p && q.readyAt === T.slot && q.tonged && !q.eaten && q.trash < 0 &&
-          !SERVICE.claimed.has(q.key) && !SERVICE.carried.has(q.key)).length
+        // (closed on it: off the tray, onto its plate beside what's on it already, at its place on it (item 1333))
         p.fromP.copy(p.node.position)
         p.fromQ.copy(p.node.quaternion)
-        p.toP.copy(readyFoodAt(T.slot, row, true, plateOfSeat(p.seat)))
+        p.toP.copy(readyFoodAt(T.slot, p.spot ?? PLATE_MIDDLE, true, ON_TABLE))
         p.local.copy(p.toP).sub(containerAt('bar'))
         p.trayAt = undefined
         p.tonged = true
@@ -1251,20 +1326,39 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     const seat = owner.seat
     p.guest = owner.id
     p.seat = seat
-    const row = pieces.current.filter((q) => q !== p && q.collected && q.container === 'bar' && q.seat === seat && present(q) && !q.eaten && q.loose === p.loose).length
-    seatFoodAt(seat, row, plateOfSeat(seat), p.toP, p.loose)
-    p.container = 'bar'
-    p.body = null
+    // (item 1333, the owner's 「食物比例真的太小了」: its place on their plate planned from all they've ordered (game/plateSize's plateSpotFor),
+    // for the first of its kind in their order not taken by another of theirs still on it, kept on the plate for its own size as it's served;
+    // brought to their served sizes, the places side by side 3.4 cm apart (item 557's) had them 2.9 cm off its edge and lying on one another)
+    let k = 0
+    for (let taken = true; taken; ) {
+      taken = false
+      for (const q of pieces.current) if (q !== p && q.guest === owner.id && q.id === p.id && q.spotK === k && !q.eaten && q.trash < 0) { taken = true; k++; break }
+    }
+    servedFit(p, menuIds.has(p.id) ? (p.node.userData.home as { s?: THREE.Vector3 } | undefined)?.s : undefined)
     // (on the plate at the plating place lying back across the table, side by side, in its middle: never over the table's end; on a
     // customer's plate as it lies before them, along their counter, a fish's head on their left (item 228: seatTurn), as it's turned to
     // once a server sets it down)
     flatQ(p, p.toQ, PLATING_DIR)
+    // (the middle of its food where its place is, not its origin (a skewer's at its stick's end), and all of it on the plate as it lies; a
+    // little smaller on a plate too full for all of it at their sizes (game/plateSize's crowdFor: at most a fifth))
+    p.crowd = crowdFor(owner.orders)
+    const lies = servedLie(p, p.toQ)
+    if (lies) for (let i = 0; i < 4; i++) LIE[i] *= p.crowd
+    p.spotK = k
+    p.spot = plateSpotFor(owner.orders, p.id, k, lies ? LIE[2] : 0, lies ? LIE[3] : 0)
+    if (lies) { p.spot.across -= LIE[0]; p.spot.along -= LIE[1] }
+    if (import.meta.env.DEV) { const sb = SERVED_BOX.get(p.node); SERVED_LIE_BY_KEY.set(p.key, { orders: [...owner.orders], k, crowd: p.crowd, lie: lies ? [...LIE] : null, spot: { ...p.spot }, q: p.toQ.toArray(), box: sb ? [...sb.box.min.toArray(), ...sb.box.max.toArray()] : null, scale: sb ? sb.k.toArray() : null }) }
+    seatFoodAt(seat, p.spot, p.toP)
+    p.container = 'bar'
+    p.body = null
     p.passQ = p.toQ.clone()
     if (!(SERVICE.servers && bar)) p.toQ.premultiply(TURN_Q.setFromAxisAngle(UP_AXIS, seatTurn(seat)))
     p.local.copy(p.toP).sub(containerAt('bar'))
     if (SERVICE.servers && bar) {
       p.via = 'plated'
       p.readyAt = undefined
+      // (and on the server's tray (GuestBar3D's), item 1333)
+      SERVICE.spot.set(p.key, p.spot)
       plateReady(p)
     }
   }
@@ -4279,6 +4373,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         SERVICE.carried.delete(p.key)
         SERVICE.claimed.delete(p.key)
         SERVICE.delivered.delete(p.key)
+        SERVICE.size.delete(p.key)
+        SERVICE.spot.delete(p.key)
       }
       if (p.eaten && p.trash < 0) {
         if (menuIds.has(p.id)) p.node.userData.shrink = 0.0001
@@ -4422,14 +4518,15 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
             // (its stick left on the plate once it's eaten: cleared with it, into the bin by the sink)
             if (!p.loose && p.skewerAt !== undefined && p.pullAt === undefined) SEAT_STICKS.set(p.seat, (SEAT_STICKS.get(p.seat) ?? 0) + 1)
             if (WHOLE_FISH.has(p.id)) SEAT_BONES.set(p.seat, (SEAT_BONES.get(p.seat) ?? 0) + 1)
-            const row = pieces.current.filter((q) => q !== p && q.collected && q.container === 'bar' && q.seat === p.seat && !q.via && present(q) && !q.eaten && q.loose === p.loose).length
             p.fromP.copy(p.node.position)
             p.fromQ.copy(p.node.quaternion)
-            // (on the seat's plate as it lies before its customer, turned along their counter (item 228))
-            seatFoodAt(p.seat, row, plateOfSeat(p.seat), p.toP, p.loose)
+            // (on the seat's plate as it lies before its customer, turned along their counter (item 228); at its place on it (item 1333))
+            seatFoodAt(p.seat, p.spot ?? PLATE_MIDDLE, p.toP)
             if (!p.passQ) p.passQ = p.toQ.clone()
             p.toQ.copy(p.passQ).premultiply(TURN_Q.setFromAxisAngle(UP_AXIS, seatTurn(p.seat)))
             SERVICE.turn.delete(p.key)
+            SERVICE.size.delete(p.key)
+            SERVICE.spot.delete(p.key)
             // (its spot is kept as where it is from the bar (the frame below puts it there each frame): moved to the plate, or it went back to
             // the plating place every frame, and lay there, on the plating place, while its customer's plate went out empty (the owner saw two skewers
             // left on the board))
@@ -4718,8 +4815,20 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // cook on; the bar is in the people's own scale), shrinking as it's carried over
       // (in a takeaway's box a little under a plate's size: a whole saury lies in its main cell's length (item 331))
       // (and on the open shop's tray, kept warm there (item 317), as what waits there for its plate)
-      if ((p.container === 'bar' || p.container === 'takeout' || (space === 'open' && p.container?.startsWith('bowl'))) && p.collected) shrink *= (p.small ? BAR_FOOD_SCALE : THREE.MathUtils.lerp(1, BAR_FOOD_SCALE, THREE.MathUtils.smoothstep(p.flight, 0, 1)))
-        * (p.container === 'takeout' ? TAKEOUT_FOOD : 1)
+      // (item 1333, the owner's 「食物比例真的太小了」: on a plate, and on the tray waiting for one, each kind of piece as long as game/plateSize's
+      // SERVED_LEN has it (servedFit): a skewer three fifths of its long plate, a fillet four fifths of its round one; it lay at the plates'
+      // old size, two scallop skewers two fifths of the long plate each. The takeaway's box as it was, its cells made for what's in it)
+      // (and at the plating place as its plate's drawn there, a little smaller (guestbar/service's ON_TABLE): as much of its plate as at its
+      // customer's place, not a fifth more; taken up, growing with its plate onto the tray (SERVICE.size, GuestBar3D's); eased from one to the
+      // other (the tongs taking it off the tray by the fire onto its plate))
+      if ((p.container === 'bar' || p.container === 'takeout' || (space === 'open' && p.container?.startsWith('bowl'))) && p.collected) {
+        const carried = SERVICE.carried.has(p.key)
+        const under = carried ? SERVICE.size.get(p.key) ?? 1 : p.via === 'plated' && p.readyAt !== undefined && p.trayAt === undefined ? ON_TABLE : 1
+        p.under = carried || p.under === undefined ? under : p.under + (under - p.under) * Math.min(1, dt * 8)
+        const plated = p.container === 'takeout' ? BAR_FOOD_SCALE
+          : BAR_FOOD_SCALE * p.under * (p.crowd ?? 1) * servedFit(p, menuIds.has(p.id) ? (p.node.userData.home as { s?: THREE.Vector3 } | undefined)?.s : undefined)
+        shrink *= (p.small ? plated : THREE.MathUtils.lerp(1, plated, THREE.MathUtils.smoothstep(p.flight, 0, 1))) * (p.container === 'takeout' ? TAKEOUT_FOOD : 1)
+      }
       if (p.eaten || waiting(p) || inFridge.has(p)) shrink = 0.0001
       const bounce = bounces.current.get(p)
       if (bounce !== undefined) shrink *= 1 + BOUNCE * Math.sin(Math.PI * bounce)
@@ -4958,7 +5067,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   })
 
   const byKey = (key: string) => pieces.current.find((p) => p.key === key)
-  if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __pieces: pieces, __collect: collect, __moved: moved,
+  if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __pieces: pieces, __collect: collect, __moved: moved, __servedFit: SERVED_FIT_BY_ID, __servedLie: SERVED_LIE_BY_KEY, __platingFrame: PLATING_FRAME,
     __table: () => containerKeys().map((k) => ({ k, at: containerAt(k).toArray().map((v) => +v.toFixed(3)), r: footprint(k) })) })
 
   // (the crew at their places, and their figures: made once for the crew there is (item 374: made in the drawing, their places' ways new
