@@ -8555,11 +8555,18 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           }
         }
         const spread = PLATE_SPREAD[run()?.kind ?? 'round'], across = plating.across.clone().applyAxisAngle(UP_Y, turn)
+        // (item 1333: each at its place on the plate (Roasting's, SERVICE.spot: as it lay at the plating place and will before its customer),
+        // as big as the plate's drawn just now; they were side by side 3.4 cm apart, whatever their size, 2.7 cm off its edge)
+        const drawn = pr?.scale.x || 1
+        CARRY_ALONG.copy(plating.dir).applyAxisAngle(UP_Y, turn)
         w.keys.forEach((key, i) => {
-          const sd = plateSide(i)
+          const sd = plateSide(i), sp = SERVICE.spot.get(key)
           // (item 1133: the piece itself there now, with its plate (carryTo))
-          carryTo(key, toShop(hold.clone().addScaledVector(across, sd.across * spread).add(new THREE.Vector3(0, 0.035 + sd.layer * 0.03, 0))))
+          carryTo(key, toShop(hold.clone().addScaledVector(across, sp ? sp.across * drawn : sd.across * spread).addScaledVector(CARRY_ALONG, sp ? sp.along * drawn : 0)
+            .add(new THREE.Vector3(0, 0.035 + (sp ? sp.layer : sd.layer) * 0.03, 0))))
           SERVICE.turn.set(key, turn)
+          // (item 1333: and as big as its plate is drawn just now, growing with it as it's taken up off the plating place)
+          SERVICE.size.set(key, pr?.scale.x || 1)
         })
       }
       const o = waiterObjs.current[wi]
@@ -10462,6 +10469,8 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 /** (item 1133, its twelfth batch) the tokkuri held by its belly: JUG_RIM their side of its middle, JUG_GRIP_UP over its foot */
 const JUG_RIM = 0.03, JUG_GRIP_UP = 0.04
 const PICK_AT = new THREE.Vector3(), PICK_TOWARD = new THREE.Vector3(), PICK_HANDS = [0, 1, 2, 3].map(() => new THREE.Vector3())
+/** (item 1333) the way along a plate on a server's tray, as it's turned (scratch) */
+const CARRY_ALONG = new THREE.Vector3()
 const STAFF_PICK = { on: true }
 /** (item 1133, its ninth batch) a server going by a cook stood at their work with SQUEEZE_SHORT less room than stepping aside wants, within
  * SQUEEZE_AHEAD ahead: squeezing past behind them; the cook leaned in out of the way SQUEEZE_LEAN more (eased at SQUEEZE_RATE a second)

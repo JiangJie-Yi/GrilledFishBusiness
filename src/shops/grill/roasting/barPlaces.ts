@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { PLATE_SPREAD, plateSide, plateSpot, type PlateKind } from '@/game/service/plateSize'
+import type { PlateSpot } from '@/game/service/plateSize'
 import { readyAlong, ALONG, platingOf, GRILL_BAR_TOP, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, LAY, toGrillScene, CUBBY, CUBBY2, COOK_NOTCH, seatTurn } from '@/shops/grill/bar'
 import { UP_AXIS } from './hearth'
 
@@ -40,12 +40,16 @@ const PLATING_TOP = PLATING_FRAME.top * GRILL_SCALE + GRILL_OFFSET.y
 /** the way back across the table at the plating place (bar.ts's platingOf `dir`): a plated piece lies so, its length toward the table's back
  * (the plating place is near the table's end: lying along the table, a fish ran off it) */
 export const PLATING_DIR = PLATING_FRAME.dir.clone()
-/** where a piece goes at the plating place: side by side in its slot (on the plate laid there, or loose on the table, for a plate already out),
- * three to a row, a full row with another on top, as far apart as the plate's kind has them (game/plateSize, item 228); in this one's frame,
- * the fire FIRE_SHIFT along from the bar's (fromBar, below) */
-export const readyFoodAt = (slot: number, row: number, plate: boolean, kind: PlateKind) => toGrillScene(PLATING_FRAME.at.clone().addScaledVector(PLATING_FRAME.dir, readyAlong(slot))).sub(FIRE_SHIFT)
-  .addScaledVector(PLATING_FRAME.across, plateSide(row).across * PLATE_SPREAD[kind] * GRILL_SCALE)
-  .setY(PLATING_TOP + 0.04 + (plate ? 0.01 * GRILL_SCALE : 0) + plateSide(row).layer * 0.06)
+/** where a piece goes at the plating place: in its slot (on the plate laid there, or loose on the table, for a plate already out), at its
+ * place on the plate (`spot`, game/plateSize's plateSpotFor, item 1333: they were side by side, three to a row, 3.4 cm apart whatever their
+ * size), as big as the plate's drawn there (`drawn`: guestbar/service's ON_TABLE); in this one's frame, the fire FIRE_SHIFT along from the
+ * bar's (fromBar, below) */
+export const readyFoodAt = (slot: number, spot: PlateSpot, plate: boolean, drawn = 1) => toGrillScene(PLATING_FRAME.at.clone().addScaledVector(PLATING_FRAME.dir, readyAlong(slot))).sub(FIRE_SHIFT)
+  .addScaledVector(PLATING_FRAME.across, spot.across * drawn * GRILL_SCALE)
+  .addScaledVector(PLATING_FRAME.dir, spot.along * drawn * GRILL_SCALE)
+  .setY(PLATING_TOP + 0.04 + (plate ? 0.01 * GRILL_SCALE : 0) + spot.layer * 0.06)
+/** a plate's middle (a place on it, PlateSpot's) */
+export const PLATE_MIDDLE: PlateSpot = { across: 0, along: 0, layer: 0 }
 /** a turn about up (scratch, for what's on a plate turned with it) */
 export const TURN_Q = new THREE.Quaternion()
 /** (scratch) a point of a piece being sat down on its plate (item 258) */
@@ -71,12 +75,12 @@ export const REST_ROLL = new THREE.Quaternion()
 export const REST_BOX = new THREE.Box3()
 /** whether something's drawn: it and everything it's in */
 export const drawnUp = (o: THREE.Object3D | null) => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true }
-/** where the n-th piece on a seat's plate lies once it's set down before its customer (item 228): the plate's middle, and across it as the
- * plate's turned to lie along their counter (seatTurn), as far apart as its kind has them */
-// (item 557: where on the plate by game/plateSize's plateSpot: on the long plate the loose ones along its front edge, clear of the fish;
-// `nth` how many of its kind (long or loose) are on it already)
-export const seatFoodAt = (seat: number, nth: number, kind: PlateKind, out: THREE.Vector3, loose = false) => {
-  const s = plateSpot(kind, nth, loose), turn = seatTurn(seat)
+/** where a piece on a seat's plate lies once it's set down before its customer (item 228): the plate's middle, and its place on it (`s`), the
+ * plate turned to lie along their counter (seatTurn) */
+// (item 557: where on the plate by game/plateSize's plateSpot, on the long plate the loose ones along its front edge, clear of the fish;
+// item 1333: by plateSpotFor, planned from their whole order and kept on the plate for its own size)
+export const seatFoodAt = (seat: number, s: PlateSpot, out: THREE.Vector3) => {
+  const turn = seatTurn(seat)
   return out.copy(barSeat(seat))
     .addScaledVector(PLATING_FRAME.across.clone().applyAxisAngle(UP_AXIS, turn), s.across * GRILL_SCALE)
     .addScaledVector(PLATING_FRAME.dir.clone().applyAxisAngle(UP_AXIS, turn), s.along * GRILL_SCALE)

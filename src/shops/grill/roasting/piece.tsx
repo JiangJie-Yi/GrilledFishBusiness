@@ -16,6 +16,7 @@ import { PLATE_R } from './tuning'
 import { type CrewMember } from './kitchen'
 import { wareOnce } from './tools'
 import { type Looks, type Bites } from './pieceLook'
+import type { PlateSpot } from '@/game/service/plateSize'
 
 /** something on the table drawn only while `holds` says it holds something (a plate, a side dish: brought from the dish cabinet when it's
  * wanted), looked at every frame, drawn again only when that changes */
@@ -86,6 +87,14 @@ export type Piece = {
   readyAt?: number
   /** drawn at the bar's size: it's been out at the plating place, so it doesn't grow back on the last hop */
   small?: boolean
+  /** (item 1333) how big it's drawn against its size at its customer's place, as the plate under it is: smaller at the plating place
+   * (guestbar/service's ON_TABLE), growing with its plate as it's taken up; eased there (from the tray by the fire, by the tongs) */
+  under?: number
+  /** (item 1333) where it lies on its customer's plate (game/plateSize's plateSpotFor), and which of its kind in their order it's there for */
+  spot?: PlateSpot
+  spotK?: number
+  /** (item 1333) how big it's served against its served size, on a plate too full for all its customer ordered (game/plateSize's crowdFor) */
+  crowd?: number
   fromP: THREE.Vector3
   fromQ: THREE.Quaternion
   toP: THREE.Vector3

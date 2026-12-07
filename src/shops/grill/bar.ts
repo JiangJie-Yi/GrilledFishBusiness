@@ -1,5 +1,5 @@
 import type { Station } from '@/data/kitchenDishes'
-import type { PlateKind } from '@/game/service/plateSize'
+import type { PlateKind, PlateSpot } from '@/game/service/plateSize'
 import * as THREE from 'three'
 import type { TakeoutOrder } from '@/game/guests/takeout'
 import { startSkewers, type Skewers } from '@/game/kitchen/skewers'
@@ -474,6 +474,12 @@ export const SERVICE = keep(import.meta.hot, 'SERVICE', {
   /** how far the plate under each piece being carried has been turned from the way it stood at the plating place (radians about up), as the
    * server sets it down before its customer (item 228: seatTurn); what's on it turns with it (Roasting) */
   turn: new Map<string, number>(),
+  /** (item 1333) how big the plate under each piece being carried is drawn just now against its size at its customer's place: taken up off the
+   * plating place, from that place's size (guestbar/service's ON_TABLE) to its own; what's on it grows with it (Roasting) */
+  size: new Map<string, number>(),
+  /** (item 1333) where each piece served through the plating place lies on its plate (game/plateSize's plateSpotFor, Roasting's): the server's
+   * tray lays it there on the plate it carries, as the plating place did and its customer's place will */
+  spot: new Map<string, PlateSpot>(),
 })
 // (in development, to be watched from the console)
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __service?: typeof SERVICE }).__service = SERVICE
