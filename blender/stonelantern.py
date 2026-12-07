@@ -13,6 +13,10 @@ first as a solid frame round windows set into it, where the original has none, h
 of 16 (the eave's lift along each side kept), the finial a lathe of 8 closed by a ladder, never a fan. 558 triangles, quads cut so that no
 point is in more than 9.
 
+Its foot drawn in (item 1317, the owner's, 2026-12-07: 「石燈籠下盤瘦一些」): the foot, the step on it and the cushion up to the post a quarter
+narrower than the original's (SLIM), after the bake, so the picture's the original's, each point's colour going with it; the post and all
+above it as they were.
+
 The 春日社 cut down the post's four faces: painted out of the stone's picture before the bake (the cut found in the stone's normal map,
 inside the post's text column; filled with the stone round it, its broad colour from a blur that leaves the cut out and its grain from a
 stretch of the same face below the writing and of the next face), so none of it is baked.
@@ -591,6 +595,23 @@ for m, tex, ntex in mats:
         m.node_tree.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
     else:
         m.node_tree.nodes.remove(ntex)
+
+# (item 1317: the foot (0.64 square, twice the roof's width), the step on it and the cushion drawn in, each ring to its half-width here, the
+# post's foot and all above it as they were. After the bake: it went by the original's shape, which these rings were measured off (drawn in
+# first, its rays from them would have met the original's sides 2 to 8 cm out); the picture's points stay with each corner, the granite's
+# colours and grain on them as they were, only closer across)
+SLIM = {0.000: 0.235, 0.117: 0.235, 0.130: 0.185, 0.224: 0.185, 0.252: 0.157}
+HALF = {z: h for h, z in STONE}
+slimmed = 0
+for v in me.vertices:
+    for z, h in SLIM.items():
+        if abs(v.co.z - z) < 1e-5:
+            k = h / HALF[z]
+            v.co.x *= k
+            v.co.y *= k
+            slimmed += 1
+me.update()
+print("STONELANTERN_SLIM", slimmed, "points")
 
 
 if LOOK:

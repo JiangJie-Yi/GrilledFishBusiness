@@ -36,9 +36,11 @@ const DOOR_BAMBOO_AT: [number, number, number] = [0.746, -0.466, 0.634]
 const DOOR_BAMBOO_SAYS = nameOver('【門口植栽】青竹', '燒杉木箱裡的一叢青竹，迎客，也替門口擋一點街上的目光')
 /** where the stone lantern stands (item 1260, the owner's 「幫我放置在紅圈這」: the gravel bed left of the way in's stone steps, between them and
  * the bed's curb out to the street): its foot 4 mm into the earth under the gravel, as the bamboo's box is, the gravel round its base; its
- * size, 1.02 tall here (the people 1.5 to 1.7), its base 0.45 square, clear of the steps, the curb and the building's base; a window to
- * the street */
-const STONE_LANTERN_AT: [number, number, number] = [-1.1, -0.466, 0.925]
+ * size, 1.02 tall here (the people 1.5 to 1.7), its base 0.33 square (0.45 till item 1317's 「石燈籠下盤瘦一些」), clear of the steps, the curb
+ * and the building's base; a window to the street */
+// (item 1316, the owner's 「然後Reset」 over the editor's panel, 石燈籠 at X -0.106, Z -0.107 in the room's axes: 0.107 nearer the steps and 0.106
+// in toward the building in this frame (the door's bamboo's turn, item 1074), made its place)
+const STONE_LANTERN_AT: [number, number, number] = [-0.993, -0.466, 0.819]
 const STONE_LANTERN_K = 0.7
 /** (item 1007: pointed at, the fish lantern said nothing of its own, and the pointer went through it to the shrine's lamp inside the shop) */
 const FISH_LANTERN_SAYS = nameOver('【門口】魚燈', '圓燈籠下吊著一條紙魚，跟門口兩盞長提灯一起亮，告訴街上的人這裡是烤魚店')
@@ -281,7 +283,8 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
           shadow on the gravel round its foot, as the bamboo's) */}
       <Movable id="stonelantern" label="石燈籠" ground={STONE_LANTERN_AT[1]}>
         <group position={STONE_LANTERN_AT} scale={STONE_LANTERN_K}><StoneLantern /></group>
-        <group position={[STONE_LANTERN_AT[0], GRAVEL_Y, STONE_LANTERN_AT[2]]}><BlobShadow r={0.3} /></group>
+        {/* (item 1317: as wide round as its base's corners are, its base drawn in) */}
+        <group position={[STONE_LANTERN_AT[0], GRAVEL_Y, STONE_LANTERN_AT[2]]}><BlobShadow r={0.23} /></group>
       </Movable>
       <group position-x={DX}>
       {/* (the street's light out through the doorway, facing in only; and the day spilling in on the genkan's stones (item 306)) */}

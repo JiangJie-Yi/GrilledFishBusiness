@@ -17,6 +17,9 @@ import { paperColour } from './lanterns'
 const URL = import.meta.env.BASE_URL + 'models/stoneLantern.glb'
 useGLTF.preload(URL)
 const SAYS = nameOver('【門口】石燈籠', '花崗岩的石燈籠，木框格子紙窗｜門口的燈籠點亮時，它也跟著亮')
+/** (item 1316, the owner's 「並把它顏色調亮」) its stone and frame lighter than the baked picture: the picture's colour times this (its paper as
+ * it was: its own glow) */
+const BODY_LIFT = 2.8
 
 export function StoneLantern() {
   const gltf = useGLTF(URL) as unknown as { scene: THREE.Group }
@@ -38,6 +41,7 @@ export function StoneLantern() {
         // the loader's own scale kept with them, which turns their green the way three wants it)
         if (!body) {
           body = new THREE.MeshToonMaterial({ map: src.map, normalMap: src.normalMap ?? null })
+          body.color.setScalar(BODY_LIFT)
           if (src.normalMap) body.normalScale.copy(src.normalScale)
         }
         m.material = body
