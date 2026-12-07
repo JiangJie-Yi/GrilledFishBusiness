@@ -7,6 +7,7 @@
 // column of its own, with the change. BASE=<url> (default the dev server; `npx vite preview` at http://localhost:4173/GrilledFishBusiness/
 // measures the build, without the dev-only hooks: the lights and the counts the page gives (__gl) are then skipped where they're missing).
 import { chromium } from 'playwright-core'
+import { cutHot } from './shop.mjs'
 import fs from 'node:fs'
 
 const BASE = process.env.BASE ?? 'http://localhost:5173/GrilledFishBusiness/'
@@ -14,6 +15,8 @@ const HOLD = Number(process.env.HOLD ?? 1000)
 const OUT = process.env.OUT ?? 'bench.md'
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-precise-memory-info'] })
 const page = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage()
+// (the dev server's hot updates kept from the page: shop.mjs's cutHot, item 1312)
+await cutHot(page)
 const cdp = await page.context().newCDPSession(page)
 await page.goto(BASE + (BASE.includes('?') ? '&' : '?') + 'pace=0', { timeout: 120000 })
 await page.waitForFunction(() => window.__scene && !document.querySelector('.loading-screen'), null, { timeout: 180000 }).catch(() => {})

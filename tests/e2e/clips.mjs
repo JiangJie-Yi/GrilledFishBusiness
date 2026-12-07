@@ -8,6 +8,7 @@
 //   node tests/e2e/clips.mjs [url]        (TOL=<m> how deep counts, default 0.015; TOP=<n> how many to list; OUT=<file> a JSON of all;
 //                                          BY=name each thing by its own name; NEAR=x,y,z,r only what's within r of a point)
 import { chromium } from 'playwright-core'
+import { cutHot } from './shop.mjs'
 import { writeFileSync } from 'node:fs'
 
 const URL = process.argv[2] ?? 'http://localhost:5173/GrilledFishBusiness/'
@@ -15,6 +16,8 @@ const TOL = Number(process.env.TOL ?? 0.015)
 const TOP = Number(process.env.TOP ?? 40)
 const browser = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }), headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage()
+// (the dev server's hot updates kept from the page: shop.mjs's cutHot, item 1312)
+await cutHot(page)
 // (the room's merge off (item 542): merged, its meshes stood as one piece spanning the room, every piece in it overlapping it, some 18 false
 // pairs, a takeaway bucket against itself; each piece is measured by its own meshes, as the merge leaves them where they are. A `world=` in
 // the url given is kept)

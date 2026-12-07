@@ -4,11 +4,14 @@
 //   node tests/e2e/soak.mjs        (MINUTES=<n> default 20, SAMPLE=<ms> default 60000, BASE=<origin> default the dev server)
 //   BASE=http://localhost:4173 node tests/e2e/soak.mjs    (the production build, `npm run build && npx vite preview`, as players get it)
 import { chromium } from 'playwright-core'
+import { cutHot } from './shop.mjs'
 import { toOpeningHours } from './hours.mjs'
 
 const MINUTES = +(process.env.MINUTES ?? 20), SAMPLE = +(process.env.SAMPLE ?? 60000)
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-precise-memory-info'] })
 const ctx = await b.newContext({ viewport: { width: 1280, height: 800 } })
+// (the dev server's hot updates kept from the page: shop.mjs's cutHot, item 1312)
+await cutHot(ctx)
 const p = await ctx.newPage()
 p.setDefaultTimeout(8000)
 p.on('pageerror', (e) => console.log('ERR', e.message))
