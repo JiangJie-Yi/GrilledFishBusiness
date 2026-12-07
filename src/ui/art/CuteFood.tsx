@@ -71,19 +71,26 @@ type Fish2 = { back: string; belly: string; fin: string; len: number; deep: numb
   zengo?: string; dots?: string; roe?: string; bands?: string
   /** (item 454) how strong the fine scales show (0.45 if not given: the hokke's, the owner's 「這三個品質還OK」); the ayu's and the saury's
    * fainter, a texture under the colour, not a row of squiggles over it */
-  scaleO?: number }
+  scaleO?: number
+  /** (item 1266) drawn after the owner's fish prints (public/textures/ReferenceTexture/fish): the scales crescents in rows from the gill
+   * back, each band its own colour (on the back, the middle, the belly; none: none there) and `r` big; fine dashes down a silver belly; the
+   * fins (their colour `fins`) and the tail striped bold (`sw` wide: light stripes on dark fins thinner); the gill cover drawn double; the
+   * lateral line dotted */
+  print?: { scale: [string, string?, string?]; r: number; dashes?: string; stripe: string; sw?: number; fins?: string; dots?: string } }
 const FISH2: Record<string, Fish2> = {
   // (ayu: slender, olive down through a golden middle to the cream belly, its tall dorsal dark along its front and the little adipose fin,
   // the yellow spot behind the gill glowing (no bright dot in it: it read as an eye), yellowed fins, fine scales over its back, its lateral
   // line, its tail's fork edged dark, the little mouth (items 316, 354; its build kept, the owner's 「香魚的基底造型還可以」))
   ExtraFish: { back: '#557f52', mid: '#bdb768', belly: '#f8f3de', fin: '#efc860', len: 1.06, deep: 0.7, nose: 0.5, hump: 0.38, fork: 0.58, tailW: 0.98,
     dorsal: [{ at: 0.4, w: 0.25, h: 0.98 }], anal: { at: 0.72, w: 0.14, h: 0.44 }, adipose: 0.83, spot: '#f9c62f', flank: '#efd27a',
-    scales: '#3f6a43', lateral: '#8ea46c', edge: '#6a5528', mouth: true, scaleO: 0.24 },
+    scales: '#3f6a43', lateral: '#8ea46c', edge: '#6a5528', mouth: true, scaleO: 0.24,
+    print: { scale: ['#9dbb83', '#8e8742', '#e0d3a0'], r: 2.6, stripe: '#a37c22', dots: '#6c8748' } },
   // (saury: long and thin as a blade, its snout pointed and its lower jaw out yellow, blue over silver cut sharp, a silver line along it,
   // its little fins far back, finlets above and below before its small deep-forked tail)
   Saury: { back: '#2b5d9e', belly: '#eef3fa', fin: '#9fb6d4', len: 1.05, deep: 0.5, nose: 0.9, hump: 0.5, fork: 0.85, tailW: 1.5,
     dorsal: [{ at: 0.76, w: 0.11, h: 0.62 }], anal: { at: 0.74, w: 0.11, h: 0.56 }, finlets: 3, beak: '#f2b43a', sheen: '#eaf2fb', sharp: true,
-    scales: '#1f4a82', lateral: '#5c84bc', scaleO: 0.22 },
+    scales: '#1f4a82', lateral: '#5c84bc', scaleO: 0.22,
+    print: { scale: ['#8db2e2'], r: 1.7, dashes: '#a7bcd6', stripe: '#a9c4e6', sw: 0.95, fins: '#264a82' } },
   // (mackerel: a slim spindle (item 454: it was as deep as a bream), teal over silver, the dark wavy stripes slanting down its back (drawn as
   // the hokke's bands are: soft, inside its outline; they were a row of S squiggles), a small first dorsal and a second well back, finlets,
   // a deep fork)
@@ -130,7 +137,10 @@ function Fish2Art({ c, f }: { c: Ctx; f: Fish2 }) {
     + `C${tx + T * 0.92} ${cy - W * 0.45} ${notch + 2} ${cy - 2} ${notch} ${cy} C${notch + 2} ${cy + 2} ${tx + T * 0.92} ${cy + W * 0.45} ${tx + T} ${cy + W} `
     + `C${tx + T * 0.6} ${cy + W * 0.8} ${tx + T * 0.3} ${cy + D * 0.3} ${tx - 2} ${cy + D * 0.2} Z`
   const along = (k: number) => sx + (tx - sx) * k
-  const finDark = tone(f.fin, -0.32)
+  // (item 1266: a fish drawn after the owner's prints has its fins in their own colour, striped bold in another)
+  const pr = f.print, finC = pr?.fins ?? f.fin
+  const finDark = pr ? pr.stripe : tone(f.fin, -0.32)
+  const rayW = pr ? pr.sw ?? 1.5 : 1.1
   // (the lateral line: from behind the gill, arching a little over the flank, to the tail's root; its height where it passes x)
   const latA = cx - L * 0.46, latB = tx - 3
   const latY = (x: number) => { const t = Math.min(1, Math.max(0, (x - latA) / (latB - latA))); return cy - D * (0.06 * (1 - t) * (1 - t) + 2 * 0.16 * t * (1 - t) + 0.02 * t * t) }
@@ -177,12 +187,13 @@ function Fish2Art({ c, f }: { c: Ctx; f: Fish2 }) {
     const x0 = along(g.at - g.w / 2), x1 = along(g.at + g.w / 2), s = up ? -1 : 1
     if (g.w > 0.3) return Array.from({ length: 9 }, (_, i) => {
       const x = x0 + ((x1 - x0) * (i + 0.8)) / 10, rise = (1 - (0.4 * (i + 0.8)) / 10) * g.h * D * 0.55
-      return line(`M${x} ${edgeY(x, up)} L${x + 1.6} ${edgeY(x, up) + s * rise * 0.85}`, finDark, 1, `${up}${i}`)
+      return line(`M${x} ${edgeY(x, up)} L${x + 1.6} ${edgeY(x, up) + s * rise * 0.85}`, finDark, pr ? 1.3 : 1, `${up}${i}`)
     })
     const top = cy + s * (D * (up ? 1 : 0.95) + g.h * D * 0.6)
-    // (the swept small fin's rays fanning back toward its tip)
-    if (g.w < 0.16) return [0.2, 0.5, 0.8].map((k) => line(`M${x0 + (x1 - x0) * k * 0.9} ${cy + s * D * 0.92} L${x0 + (x1 - x0) * (0.5 + 0.42 * k)} ${cy + s * (D * (up ? 1 : 0.95) + g.h * D * 0.75 * (0.82 - 0.4 * k))}`, finDark, 1.1, `${up}${k}`))
-    return [0.3, 0.55, 0.8].map((k) => line(`M${x0 + (x1 - x0) * k * 0.8} ${cy + s * D * 0.9} L${x0 + (x1 - x0) * (k * 0.8 + 0.12)} ${top}`, finDark, 1.1, `${up}${k}`))
+    // (the swept small fin's rays fanning back toward its tip; a print's four, bold)
+    const ks = pr ? (pr.sw ? [0.3, 0.72] : [0.12, 0.38, 0.64, 0.9]) : [0.2, 0.5, 0.8]
+    if (g.w < 0.16) return ks.map((k) => line(`M${x0 + (x1 - x0) * k * 0.9} ${cy + s * D * 0.92} L${x0 + (x1 - x0) * (0.5 + 0.42 * k)} ${cy + s * (D * (up ? 1 : 0.95) + g.h * D * 0.75 * (0.82 - 0.4 * k))}`, finDark, rayW, `${up}${k}`))
+    return (pr ? (pr.sw ? [0.3, 0.7] : [0.18, 0.4, 0.62, 0.84]) : [0.3, 0.55, 0.8]).map((k) => line(`M${x0 + (x1 - x0) * k * 0.8} ${cy + s * D * 0.9} L${x0 + (x1 - x0) * (k * 0.8 + 0.12)} ${top}`, finDark, rayW, `${up}${k}`))
   }
   return (
     <g>
@@ -198,18 +209,25 @@ function Fish2Art({ c, f }: { c: Ctx; f: Fish2 }) {
         {f.roe && <radialGradient id={`${id}r`} cx="50%" cy="40%" r="60%"><stop offset="0" stopColor={tone(f.roe, 0.3)} /><stop offset="0.7" stopColor={f.roe} /><stop offset="1" stopColor={f.roe} stopOpacity="0" /></radialGradient>}
       </defs>
       {/* (behind the body: the tail and its rays, the fins on the back and under it, the adipose fin, the finlets) */}
-      <Blob c={c} k={f.fin} d={tail} at={[20, 30]} />
-      {[-0.55, 0, 0.55].map((k) => line(`M${tx + 2} ${cy + k * D * 0.25} L${tx + T * 0.82} ${cy + k * W * 0.95}`, finDark, 1.1, `t${k}`))}
+      <Blob c={c} k={finC} d={tail} at={[20, 30]} />
+      {pr
+        // (a print's tail striped bold: each lobe's rays fanning from its root out toward its trailing edge, tip to notch)
+        ? [-1, 1].map((s) => (pr.sw ? [0.14, 0.42, 0.7] : [0.1, 0.32, 0.54, 0.76]).map((t) => {
+            const ex = tx + T + (notch - tx - T) * t, ey = cy + s * W * (1 - t), k0 = pr.sw ? 0.22 : 0
+            const x0 = tx + 1.5 + (ex - tx - 1.5) * k0, y0 = cy + s * D * 0.13 * (1 - t * 0.7) + (ey - cy) * k0 * 0.8
+            return line(`M${x0} ${y0} Q${tx + T * 0.45} ${cy + s * (D * 0.2 + (W - D * 0.2) * (1 - t) * 0.45)} ${tx + 1.5 + (ex - tx - 1.5) * 0.9} ${cy + (ey - cy) * 0.9}`, finDark, rayW, `t${s}${t}`)
+          }))
+        : [-0.55, 0, 0.55].map((k) => line(`M${tx + 2} ${cy + k * D * 0.25} L${tx + T * 0.82} ${cy + k * W * 0.95}`, finDark, 1.1, `t${k}`))}
       {f.edge && <path d={`M${tx + T} ${cy - W} C${tx + T * 0.92} ${cy - W * 0.45} ${notch + 2} ${cy - 2} ${notch} ${cy} C${notch + 2} ${cy + 2} ${tx + T * 0.92} ${cy + W * 0.45} ${tx + T} ${cy + W}`}
         fill="none" stroke={f.edge} strokeWidth="2.2" strokeOpacity="0.75" strokeLinecap="round" />}
-      {f.dorsal.map((g, i) => <g key={`d${i}`}><Blob c={c} k={f.fin} d={finD(g, true)} sw={2.4} />{!g.spiny && rays(g, true)}
+      {f.dorsal.map((g, i) => <g key={`d${i}`}><Blob c={c} k={finC} d={finD(g, true)} sw={2.4} />{!g.spiny && rays(g, true)}
         {f.edge && (() => { const x0 = along(g.at - g.w / 2), w = along(g.at + g.w / 2) - x0, top = cy - (D + g.h * D * 0.75)
           return <path d={`M${x0 + 1.5} ${cy - D * 0.62} Q${x0 + w * 0.08} ${top + 1} ${x0 + w * 0.42} ${top + 1.2}`} fill="none" stroke={f.edge} strokeWidth="2" strokeOpacity="0.8" strokeLinecap="round" /> })()}</g>)}
-      {f.anal && <g><Blob c={c} k={f.fin} d={finD(f.anal, false)} sw={2.4} />{rays(f.anal, false)}</g>}
-      {f.adipose !== undefined && <Blob c={c} k={f.fin} d={`M${along(f.adipose) - 4} ${cy - D * 0.4} Q${along(f.adipose)} ${cy - D * 0.4 - 9} ${along(f.adipose) + 5} ${cy - D * 0.4} Z`} sw={2} />}
+      {f.anal && <g><Blob c={c} k={finC} d={finD(f.anal, false)} sw={2.4} />{rays(f.anal, false)}</g>}
+      {f.adipose !== undefined && <Blob c={c} k={finC} d={`M${along(f.adipose) - 4} ${cy - D * 0.4} Q${along(f.adipose)} ${cy - D * 0.4 - 9} ${along(f.adipose) + 5} ${cy - D * 0.4} Z`} sw={2} />}
       {f.finlets && [-1, 1].map((s) => Array.from({ length: f.finlets! }, (_, k) => {
         const x = tx - L * 0.32 + (L * 0.3 * k) / f.finlets!, yb = cy + s * D * (0.42 - 0.2 * (k / f.finlets!))
-        return <path key={`${s}${k}`} d={`M${x} ${yb} L${x + 2.6} ${yb + s * 4.2} L${x + 4.4} ${yb} Z`} fill={f.fin} stroke={INK} strokeWidth="1.4" strokeLinejoin="round" />
+        return <path key={`${s}${k}`} d={`M${x} ${yb} L${x + 2.6} ${yb + s * 4.2} L${x + 4.4} ${yb} Z`} fill={finC} stroke={INK} strokeWidth="1.4" strokeLinejoin="round" />
       }))}
       {/* (the body, its colour lit from above; what's on it drawn inside its outline, and the outline drawn again over all of it) */}
       <path d={body} fill={`url(#${id})`} />
@@ -229,12 +247,33 @@ function Fish2Art({ c, f }: { c: Ctx; f: Fish2 }) {
           })}
         </g>}
         {/* (the fine scales over the back (item 354)) */}
-        {f.scales && <g opacity={f.scaleO ?? 0.45}>
+        {f.scales && !pr && <g opacity={f.scaleO ?? 0.45}>
           {Array.from({ length: 4 }, (_, r) => Array.from({ length: 13 }, (_, k) => {
             const x = cx - L * 0.36 + k * L * 0.1 + (r % 2) * L * 0.05, y = cy - D * (0.82 - r * 0.2)
             return <path key={`s${r}${k}`} d={`M${x} ${y} q${L * 0.05} ${D * 0.14} ${L * 0.1} 0`} fill="none" stroke={f.scales} strokeWidth="0.9" />
           }))}
         </g>}
+        {/* (item 1266: a print's scales, after the owner's fish prints: crescents in staggered rows from the gill back, each band of the body
+            its own colour (the back's, the middle's, the belly's; none there if it has none)) */}
+        {pr && (() => {
+          const r = pr.r, dx = r * 1.62, dy = r * 1.72, x0 = cx - L * 0.47 + r, top = cy - D, h = D * 1.95
+          const out: ReactNode[] = []
+          for (let j = 0; top + r * 0.3 + j * dy <= cy + D; j++) {
+            const y = top + r * 0.3 + j * dy, q = (y - top) / h
+            const col = q < (f.mid ? 0.4 : 0.47) ? pr.scale[0] : q < (f.mid ? 0.6 : 0.47) ? pr.scale[1] ?? pr.scale[0] : pr.scale[2]
+            if (!col) continue
+            for (let i = 0; x0 + i * dx + ((j % 2) * dx) / 2 < tx - r * 0.4; i++) {
+              const x = x0 + i * dx + ((j % 2) * dx) / 2
+              out.push(<path key={`pc${j}-${i}`} d={`M${x - r * 0.25} ${y - r} A${r} ${r} 0 0 1 ${x - r * 0.25} ${y + r} A${r * 0.45} ${r} 0 0 0 ${x - r * 0.25} ${y - r} Z`} fill={col} />)
+            }
+          }
+          return <g opacity="0.75">{out}</g>
+        })()}
+        {/* (a silver belly's fine dashes, two staggered rows) */}
+        {pr?.dashes && Array.from({ length: 2 }, (_, j) => Array.from({ length: 22 }, (_, i) => {
+          const x = cx - L * 0.46 + i * 3.6 + (j % 2) * 1.8, y = cy + D * (0.36 + j * 0.26)
+          return x < tx - 2 ? line(`M${x} ${y - 0.9} L${x + 0.5} ${y + 0.9}`, pr.dashes, 0.9, `pd${j}-${i}`) : null
+        }))}
         {/* (the mackerel's dark stripes down its back: from over the top slanting back down to its lateral line, each one gentle wave, long and
             shorter by turns; soft as the hokke's bands are (item 454: they were S squiggles standing in a row)) */}
         {f.worms && <g opacity="0.78">{Array.from({ length: 9 }, (_, k) => {
@@ -246,7 +285,10 @@ function Fish2Art({ c, f }: { c: Ctx; f: Fish2 }) {
       {/* (its markings) */}
       {f.flank && <g opacity={f.mid ? 0.55 : 1}>{line(`M${cx - L * 0.5} ${cy + D * 0.45} Q${cx} ${cy + D * 0.52} ${tx - 4} ${cy + D * 0.14}`, f.flank, f.mid ? 1.8 : 3, 'fl')}</g>}
       {f.sheen && line(`M${cx - L * 0.52} ${cy + D * 0.02} Q${cx} ${cy - D * 0.04} ${tx - 2} ${cy}`, f.sheen, 1.8, 'sh')}
-      {f.lateral && line(`M${latA} ${cy - D * 0.06} Q${cx} ${cy - D * 0.16} ${latB} ${cy - D * 0.02}`, f.lateral, 1.2, 'lat')}
+      {pr?.dots
+        // (a print's lateral line dotted)
+        ? Array.from({ length: Math.floor((latB - latA) / 3.2) }, (_, k) => { const x = latA + 1.6 + k * 3.2; return <circle key={`ld${k}`} cx={x} cy={latY(x)} r={0.95} fill={pr.dots} /> })
+        : f.lateral && line(`M${latA} ${cy - D * 0.06} Q${cx} ${cy - D * 0.16} ${latB} ${cy - D * 0.02}`, f.lateral, 1.2, 'lat')}
       {/* (the horse mackerel's scutes: a row of little hard scales pointing to the tail along the lateral line's back half) */}
       {f.zengo && Array.from({ length: 9 }, (_, k) => {
         const x = cx - L * 0.02 + k * ((latB - 4 - (cx - L * 0.02)) / 8), y = latY(x)
@@ -258,16 +300,19 @@ function Fish2Art({ c, f }: { c: Ctx; f: Fish2 }) {
         return <circle key={`dt${k}`} cx={x} cy={latY(x) + D * 0.2} r={2.2} fill={f.dots} />
       })}
       {/* (the ayu's yellow spot behind its gill: a clean mark, a soft rim round it (item 454: a glow before, smudged, like a light)) */}
-      {f.spot && <><ellipse cx={cx - L * 0.44} cy={cy - D * 0.14} rx={8.6} ry={5.6} fill={f.spot} opacity={0.32} transform={`rotate(-8 ${cx - L * 0.44} ${cy - D * 0.14})`} />
-        <ellipse cx={cx - L * 0.44} cy={cy - D * 0.14} rx={5.6} ry={3.7} fill={f.spot} transform={`rotate(-8 ${cx - L * 0.44} ${cy - D * 0.14})`} /></>}
+      {f.spot && (() => { const sx2 = cx - L * (pr ? 0.37 : 0.44), sy2 = cy - D * 0.14
+        return <><ellipse cx={sx2} cy={sy2} rx={8.6} ry={5.6} fill={f.spot} opacity={0.32} transform={`rotate(-8 ${sx2} ${sy2})`} />
+          <ellipse cx={sx2} cy={sy2} rx={5.6} ry={3.7} fill={f.spot} transform={`rotate(-8 ${sx2} ${sy2})`} /></> })()}
       {f.mouth && line(`M${sx + 1.2} ${sy + 1.4} q${L * 0.05} ${D * 0.1} ${L * 0.12} ${D * 0.02}`, tone(f.back, -0.45), 1.4, 'mo')}
       {f.beak && <path d={`M${sx + 4} ${sy - 0.4} L${sx - beak} ${sy + 2.4} L${sx + 5} ${sy + 4.8} Z`} fill={f.beak} stroke={INK} strokeWidth="1.6" strokeLinejoin="round" />}
       {/* (the gill cover's curve, and the pectoral fin behind it, a little lighter, its ray) */}
       {line(`M${cx - L * 0.62} ${cy - D * 0.66} Q${cx - L * 0.48} ${cy} ${cx - L * 0.62} ${cy + D * 0.66}`, tone(f.back, -0.35), 2)}
+      {/* (a print's gill cover drawn double) */}
+      {pr && line(`M${cx - L * 0.6 + 2.4} ${cy - D * 0.56} Q${cx - L * 0.48 + 2.4} ${cy} ${cx - L * 0.6 + 2.4} ${cy + D * 0.56}`, tone(f.back, 0.3), 1.3, 'g2')}
       <path d={`M${cx - L * 0.55} ${cy + D * 0.12} Q${cx - L * 0.38} ${cy + D * 0.05} ${cx - L * 0.3} ${cy + D * 0.42} Q${cx - L * 0.44} ${cy + D * 0.46} ${cx - L * 0.55} ${cy + D * 0.12} Z`}
-        fill={tone(f.fin, 0.2)} stroke={INK} strokeWidth="1.6" strokeLinejoin="round" />
+        fill={tone(finC, 0.2)} stroke={INK} strokeWidth="1.6" strokeLinejoin="round" />
       {line(`M${cx - L * 0.52} ${cy + D * 0.17} L${cx - L * 0.36} ${cy + D * 0.36}`, finDark, 1, 'pr')}
-      <Gleam x={cx - L * 0.12} y={cy - D * 0.62} rx={L * (f.mid ? 0.2 : 0.26)} ry={f.mid ? 1.9 : 2.6} rot={-4} o={f.mid ? 0.5 : 0.7} />
+      {!pr && <Gleam x={cx - L * 0.12} y={cy - D * 0.62} rx={L * (f.mid ? 0.2 : 0.26)} ry={f.mid ? 1.9 : 2.6} rot={-4} o={f.mid ? 0.5 : 0.7} />}
     </g>
   )
 }
