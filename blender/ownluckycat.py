@@ -5,8 +5,11 @@ low-poly mesh of quads over its shape, its colour baked into a picture (as the b
 How: the door cat's mesh, turned to face -y and brought to 0.30 tall, is fused whole (a fine voxel remesh) and retopologised by QuadriFlow into
 quads that run with its shape (item 246, the owner's, 2026-11-17: 「這貓怎了?」 over a wireframe of it: a coarse voxel grid before, its quads
 lined up with the voxels' axes and not the cat's, read as a tangle of skewed triangles, 2,184 of them); unwrapped, and its colours baked from
-the original into a 1024 picture (Cycles, selected to active), where the bake finds nothing filled from round about. The raised paw stays still (item 223, the owner's, 2026-11-16: 「你手別動好了，會不會比較好看」; it beckoned by a shape
-key before, items 97 and 163). The koban is made: a pillow-edged oval plate as thick as a coin should look, where the door cat's own was.
+the original into a 1024 picture (Cycles, selected to active), where the bake finds nothing filled from round about. Both its front paws
+hold the koban (item 1276, the owner's, 2026-12-07: 「然後中間大隻的那隻，要做雙手抱錢幣的動作。」): the door cat's raised paw taken off and
+its right half mirrored onto its left, the right paw over the coin's top corner and its mirror over the other (before, the raised paw stayed
+still: item 223, the owner's, 2026-11-16: 「你手別動好了，會不會比較好看」; it beckoned by a shape key before that, items 97 and 163). The koban
+is made: a pillow-edged oval plate as thick as a coin should look, where the door cat's own was.
 
 Run:
     blender -b --factory-startup --python blender/ownluckycat.py -- <project path> [preview.png]
@@ -18,6 +21,7 @@ import sys
 import bmesh
 import bpy
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
@@ -30,7 +34,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 
 TALL = 0.30
 # (the fusing's voxel: fine, so the shape QuadriFlow lays its quads over is the door cat's own; and how many quads it lays: the silhouette
-# and the face's planes kept (ears, raised paw, the paw on the coin), the rest in the picture)
+# and the face's planes kept (ears, the paws on the coin), the rest in the picture)
 FUSE_VOXEL = 0.003
 QUADS = 650
 
@@ -167,14 +171,139 @@ print("COIN_FRAME", tuple(round(c, 4) for c in KC), "front", tuple(round(c, 3) f
 # across it, came out a twisted flap the mesh followed, a white patch on the collar by the bell and white shards with ragged ink round the
 # paw on the coin (the owner's 「這貓怎了?」). The made koban, as wide as the old one, stands over where the coin hung)
 bmesh.ops.delete(bm, geom=coin_f, context="FACES")
-# (two copies of what's left: one baked from, as it is; one fused and shrunk onto, its open edges (the model has many: inside its ears, the
-# coin's own) all closed, or the fusing can't tell inside from out and keeps a scrap of the cat; baked from that one, the closing faces,
-# with no place in the picture, came out streaks on the ear)
+
+# ---- both front paws round the koban (item 1276, the owner's, 2026-12-07: 「然後中間大隻的那隻，要做雙手抱錢幣的動作。」), not the left one
+# raised to beckon. The raised paw (an island of its own: the one wholly on the cat's left that reaches above its collar) taken off, and the
+# cat's right half (all but the coin) mirrored across its middle: the right paw lies over the coin's top corner, as the door cat holds it, and
+# its mirror over the other. The head's left side and the shoulder the raised paw hid were never made (open behind it), so the mirror of the
+# right's closes them too. The shape is the union of the two (fused below). The colours are the door cat's own, but where the raised paw was
+# the mirror's (what the paw lay over, within HID of it, was never painted: the collar stopped short of it, a white notch in the red), and on
+# the new paw the mirror's where the door cat has no face of its own within NEAR_OWN. Where the raised paw was, the mirror's dark faces are
+# given the fur's white (the right's black patch round its eye came across as a black crescent behind the left one; the left side is white,
+# as the door cat's is): their corners all on one point of the picture that's white fur, so the bake stops on them and finds white (left
+# out of it instead, its rays went on into the head and found the face's lines from within, a grey speckle)
+XS = -0.018   # (the cat's middle: its body's and its head's reach either side, and its ears' tips, each -0.017 to -0.020)
+NEAR_OWN = 0.004
+HID = 0.008
+
+
+def islands(faces):
+    """faces in groups joined through their edges"""
+    left = set(faces)
+    out = []
+    while left:
+        f0 = left.pop()
+        st, g = [f0], [f0]
+        while st:
+            f = st.pop()
+            for e in f.edges:
+                for h in e.link_faces:
+                    if h in left:
+                        left.discard(h)
+                        st.append(h)
+                        g.append(h)
+        out.append(g)
+    return out
+
+
+def reach(g):
+    """a group of faces' box: its least x, y, z and its most"""
+    p = np.array([tuple(v.co) for v in {v for f in g for v in f.verts}])
+    return p.min(axis=0), p.max(axis=0)
+
+
+isl = [(g, *reach(g)) for g in islands(bm.faces[:])]
+raised = [g for g, lo_, hi_ in isl if lo_[0] > XS + 0.05 and hi_[2] > 0.2]
+assert len(raised) == 1, len(raised)
+n_raised = len(raised[0])
+# (what's left of the door cat's coin's own island once its faces are off: kept out of the mirror)
+cbox = (coin_xyz.min(axis=0) - 0.004, coin_xyz.max(axis=0) + 0.004)
+coin_rest = {f for g, lo_, hi_ in isl if (lo_ >= cbox[0]).all() and (hi_ <= cbox[1]).all() for f in g}
+# (the right paw: of the right side's own island (the largest wholly right of x = 0, 3 mm across the middle at most: its arm, its shoulder,
+# its haunch), what's above the haunch and in front of the chest, joined)
+right_side = max((g for g, lo_, hi_ in isl if hi_[0] < 0), key=len)
+paw = set(max(islands([f for f in right_side if f.calc_center_median().z > 0.062 and f.calc_center_median().y < -0.03]), key=len))
+rverts = sorted({v for f in raised[0] for v in f.verts}, key=lambda v: v.index)
+rat = {v: i for i, v in enumerate(rverts)}
+under_raised = BVHTree.FromPolygons([tuple(v.co) for v in rverts], [[rat[v] for v in f.verts] for f in raised[0]])
+bmesh.ops.delete(bm, geom=raised[0], context="FACES")
+hidden = {f for f in bm.faces if f not in coin_rest and under_raised.find_nearest(f.calc_center_median())[3] < HID}
+own_faces = list(bm.faces)
+overts = sorted({v for f in own_faces for v in f.verts}, key=lambda v: v.index)
+oat = {v: i for i, v in enumerate(overts)}
+own = BVHTree.FromPolygons([tuple(v.co) for v in overts], [[oat[v] for v in f.verts] for f in own_faces])
+# (the door cat's picture, for how light a face of the mirror is)
+pic = next(n.image for m_ in src.data.materials if m_ and m_.use_nodes for n in m_.node_tree.nodes if n.type == "TEX_IMAGE" and n.image)
+PW, PH = pic.size
+pic = np.array(pic.pixels[:], dtype=np.float32).reshape(PH, PW, 4)
+
+
+def lightness(f):
+    """the darkest point of a face in the door cat's picture, looked at all over its inside (its brightest channel: the fur's white, the
+    collar's red and the bib's green all light, its black patches and the lines drawn on it not; its corners and middle only, the tip of a
+    whisker crossing a face came across, a black fleck on the left cheek; its edges not, the picture's dark past the edge of its piece)"""
+    uvs = [Vector(l[uvl0].uv) for l in f.loops]
+    pts = []
+    for t in range(1, len(uvs) - 1):
+        a_, b_, c_ = uvs[0], uvs[t], uvs[t + 1]
+        pts += [a_ + (b_ - a_) * (i / 8) + (c_ - a_) * (j / 8) for i in range(1, 8) for j in range(1, 8 - i)]
+    return min(float(pic[int((p.y % 1) * PH), int((p.x % 1) * PW), :3].max()) for p in pts)
+
+
+half = [f for f in bm.faces if f.calc_center_median().x < XS and f not in coin_rest]
+dup = bmesh.ops.duplicate(bm, geom=half)
+mirror_of = {f: dup["face_map"][f] for f in half}
+assert not set(mirror_of.values()) & set(half)
+for v in {v for f in mirror_of.values() for v in f.verts}:
+    v.co.x = 2 * XS - v.co.x
+bmesh.ops.reverse_faces(bm, faces=list(mirror_of.values()))
+
+
+def coloured(f, m):
+    """a mirrored face the bake takes its colour from: every one where the raised paw was (the door cat's own there, where it isn't under
+    where the paw lay, the same white and red as the mirror's; left out near those, the mirror's faces round the edge of what the paw lay
+    over left a gap the bake's rays went through into the head, nothing found and filled dark: flecks on the cheek), and the paw's where
+    the door cat has no face of its own within NEAR_OWN"""
+    c = m.calc_center_median()
+    if c.x > XS + 0.04 and -0.07 < c.y < 0.07 and 0.085 < c.z < 0.245:
+        return True
+    return f in paw and own.find_nearest(c)[3] >= NEAR_OWN
+
+
+shape_only = [m for f, m in mirror_of.items() if not coloured(f, m)]
+shape_set = set(shape_only)
+lit = [m for f, m in mirror_of.items() if f not in paw and m not in shape_set]
+dark = {m for m in lit if lightness(m) <= 0.6}
+# (the fur's white: of the light faces there, the middles that are bright in every channel (the fur, a warm white; not the collar), the one
+# nearest their median)
+whites = []
+for m in lit:
+    if m in dark:
+        continue
+    uv_ = sum((Vector(l[uvl0].uv) for l in m.loops), Vector((0, 0))) / len(m.loops)
+    c_ = pic[int((uv_.y % 1) * PH), int((uv_.x % 1) * PW), :3]
+    if c_.min() > 0.6:
+        whites.append((uv_, c_))
+med_ = np.median(np.array([c_ for _, c_ in whites]), axis=0)
+white_uv = min(whites, key=lambda t: float(((t[1] - med_) ** 2).sum()))[0]
+for m in dark:
+    for l in m.loops:
+        l[uvl0].uv = white_uv
+print("POSE raised paw off", n_raised, "faces; mirrored", len(half), "(the paw", len(paw), "); the bake's from", len(half) - len(shape_only),
+      "of them,", len(dark), "made white", tuple(round(float(c), 3) for c in med_), "; under the raised paw", len(hidden))
+# (two copies of what's left: one baked from, as it is (the mirror only where it's coloured); one fused and shrunk onto, its open edges (the
+# model has many: inside its ears, the coin's own, the mirror's middle) all closed, or the fusing can't tell inside from out and keeps a
+# scrap of the cat; baked from that one, the closing faces, with no place in the picture, came out streaks on the ear)
+bm.faces.index_update()
+bm_bake = bm.copy()
+bm_bake.faces.ensure_lookup_table()
+bmesh.ops.delete(bm_bake, geom=[bm_bake.faces[m.index] for m in shape_only + list(hidden)], context="FACES")
 fuse_src = src.copy()
 fuse_src.data = src.data.copy()
 fuse_src.name = "OwnCatSource"
 bpy.context.collection.objects.link(fuse_src)
-bm.to_mesh(fuse_src.data)
+bm_bake.to_mesh(fuse_src.data)
+bm_bake.free()
 bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0)
 shape_src = src.copy()
 shape_src.data = src.data.copy()

@@ -7,8 +7,9 @@ import { BAKE_COATS, coatPicture, SUZU_MAT, suzuAt, thicken } from './catCoat'
 
 /**
  * The shop's own beckoning cat (blender/ownluckycat.py, item 97, the owner's, 2026-11-14: "a lucky cat of your own"): 0.30 tall as made,
- * facing +z, its foot's middle at its origin; toon-shaded and inked as the room's things are, all of it one batch by material. Its raised paw
- * stays still (item 223, the owner's, 2026-11-16: 「你手別動好了，會不會比較好看」: it beckoned by a morph target before, items 97 and 163).
+ * facing +z, its foot's middle at its origin; toon-shaded and inked as the room's things are, all of it one batch by material. It holds its
+ * koban in both paws (item 1276, the owner's, 2026-12-07: 「然後中間大隻的那隻，要做雙手抱錢幣的動作。」); its left paw was raised before, still
+ * (item 223, the owner's, 2026-11-16: 「你手別動好了，會不會比較好看」), and beckoned by a morph target before that (items 97 and 163).
  */
 const URL = import.meta.env.BASE_URL + 'models/ownLuckyCat.glb'
 useGLTF.preload(URL)

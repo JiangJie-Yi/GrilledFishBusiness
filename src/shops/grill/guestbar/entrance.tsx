@@ -233,10 +233,10 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
         {/* (a koban, the old oval gold coin, on its little stand, up on the top step (the owner's, 2026-11-12: a step more, the coin on top);
             bigger, the step lower (item 96)) */}
         <Movable id="koban" label="小判金幣"><group position={[0, CAT_TOP + FELT_TOP + 0.0005, 0]} rotation-y={-Math.PI / 2} scale={1.35}><Koban /></group></Movable>
-        {/* (the shop's own beckoning cat, its paw going, in the middle of the first step between the two small ones, facing the way in
-            (item 97, the owner's, 2026-11-14)) */}
-        <Movable id="owncat" label="招財貓（招手）"><group position={[-0.22, 0.32 + FELT_TOP, 0]} rotation-y={-Math.PI / 2} scale={1.15}
-          {...nameOver('招財貓', '本店的招財貓，舉著左手招客人進門')}><OwnLuckyCat /></group></Movable>
+        {/* (the shop's own lucky cat, its koban held in both paws (item 1276), in the middle of the first step between the two small ones,
+            facing the way in (item 97, the owner's, 2026-11-14)) */}
+        <Movable id="owncat" label="招財貓（抱金幣）"><group position={[-0.22, 0.32 + FELT_TOP, 0]} rotation-y={-Math.PI / 2} scale={1.15}
+          {...nameOver('招財貓', '本店的招財貓，雙手抱著千萬兩金幣')}><OwnLuckyCat /></group></Movable>
       </group>
       {/* (the samurai helmet (兜) that sat on the lower tier between the two small cats is on its own little stand by the staff's door now
           (the owner's, 2026-11-12): DiningRoom's) */}
