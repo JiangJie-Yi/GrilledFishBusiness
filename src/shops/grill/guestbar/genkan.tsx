@@ -10,6 +10,7 @@ import { signTexture } from '@/scene/props/signFont'
 import { inkModel, inkTogether } from '@/scene/render/inkHull'
 import { aimTip, setTip } from '@/scene/interact/hoverTip'
 import { shrineDoor } from '@/shops/grill/sounds/shrineSound'
+import { slideDoorSound } from '@/shops/grill/sounds/restroomSound'
 import { getEdit } from '@/shops/grill/edit'
 import { SHOE_CELLS, BENCH_SEATS, nameOver, POINTER_HINT } from '@/shops/grill/bar'
 import { tick } from '@/scene/kit/speed'
@@ -575,26 +576,123 @@ export const FELT_TOP = FELT_T + 0.0018
  */
 const CAT_STAND_URL = import.meta.env.BASE_URL + 'models/catStand.glb'
 useGLTF.preload(CAT_STAND_URL)
+/**
+ * (item 1330, the owner's 「紅布要有布料的皺褶質感、木箱也得有淡淡的木紋，且最下面有櫃門可開」) the stand's three materials, toon-lit: the
+ * wood (a faint grain in its picture, each step's shade on its points: one draw for all of it), the felt (its picture: the nap, the folds'
+ * light and shade down its drape, a few creases on its top) and the cupboard's doors (their picture and its relief). Plain colours they were,
+ * the felt a flat red
+ */
 const CAT_STAND_MATS = new Map<string, THREE.MeshToonMaterial>()
+const catStandMat = (src: THREE.MeshStandardMaterial) => {
+  const key = `${src.name}|${src.vertexColors ? 'points' : ''}`
+  let mat = CAT_STAND_MATS.get(key)
+  if (!mat) {
+    mat = new THREE.MeshToonMaterial({ color: src.color.clone(), map: src.map ?? null, vertexColors: src.vertexColors })
+    if (src.normalMap) { mat.normalMap = src.normalMap; mat.normalScale.copy(src.normalScale) }
+    mat.name = src.name
+    CAT_STAND_MATS.set(key, mat)
+  }
+  return mat
+}
+/** (item 1330) the cupboard's two sliding doors in the bottom step: drawn and slid on their own (CatStandDoors), not with the rest */
+const CAT_DOOR = /^CatStandDoor[AB]$/
+/** the stand's model as it's drawn: all but its doors, or (`doors`) its doors alone; toon-lit, an ink line round it */
+function catStandOf(scene: THREE.Group, doors: boolean) {
+  const r = (scene.getObjectByName('CatStand') ?? scene).clone(true)
+  r.position.set(0, 0, 0)
+  for (const c of [...r.children]) if (CAT_DOOR.test(c.name) !== doors) c.removeFromParent()
+  r.traverse((o) => {
+    const m = o as THREE.Mesh
+    if (!m.isMesh) return
+    m.material = catStandMat(m.material as THREE.MeshStandardMaterial)
+    m.castShadow = true
+    m.receiveShadow = true
+  })
+  inkModel(r, () => false, { width: 0.0012 })
+  return r
+}
 export function CatStand() {
   const gltf = useGLTF(CAT_STAND_URL) as unknown as { scene: THREE.Group }
-  const obj = useMemo(() => {
-    const r = (gltf.scene.getObjectByName('CatStand') ?? gltf.scene).clone(true)
-    r.position.set(0, 0, 0)
-    r.traverse((o) => {
-      const m = o as THREE.Mesh
-      if (!m.isMesh) return
-      const src = m.material as THREE.MeshStandardMaterial
-      let mat = CAT_STAND_MATS.get(src.name)
-      if (!mat) CAT_STAND_MATS.set(src.name, (mat = new THREE.MeshToonMaterial({ color: src.color.clone() })))
-      m.material = mat
-      m.castShadow = true
-      m.receiveShadow = true
-    })
-    inkModel(r, () => false, { width: 0.0012 })
-    return r
-  }, [gltf])
+  const obj = useMemo(() => catStandOf(gltf.scene, false), [gltf])
   return <primitive object={obj} />
+}
+/** (item 1330) how far a door of the stand's cupboard slides to open (all but a little of it out of its half of the opening), and how long it
+ * takes (as the slide's sound runs) */
+const CAT_DOOR_SLIDE = 0.37, CAT_DOOR_S = 0.32
+const CAT_DOOR_TITLE = '招財貓台的拉門'
+/** what's said of each (A the right one, B the left), shut and open */
+const catDoorHint = (i: number, open: boolean) => (open ? '再點一下關上' : i === 0 ? '點一下拉開・裡面是備用的紅毛氈' : '點一下拉開・裡面是收招財貓的桐木盒')
+/**
+ * (item 1330) The two sliding doors (引き違い戸) of the cupboard in the cats' stand's bottom step, on their own out of the stand's batch so
+ * they slide and take the pointer: a click on one slides it open along its track (the right one, in the front track, across in front of
+ * the left; the left, in the back one, behind the right), again shuts it; they only pass each other, so opening one slides the other shut.
+ * Eased off and onto its stop (its run heard, the knock as it meets the post: the staff door's and the helmet cabinet's sound), lit under the
+ * pointer with the hand, what's in it named. Along the stand's front, never out into the way in
+ */
+export function CatStandDoors() {
+  const gltf = useGLTF(CAT_STAND_URL) as unknown as { scene: THREE.Group }
+  const model = useMemo(() => {
+    const r = catStandOf(gltf.scene, true)
+    // (flush in the step's front, their shadow would fall in the step: not cast, two fewer draws in each map that sees them)
+    r.traverse((o) => { o.castShadow = false })
+    const doors = (['A', 'B'] as const).map((k) => r.getObjectByName(`CatStandDoor${k}`) ?? null)
+    return { r, doors, home: doors.map((d) => d?.position.z ?? 0) }
+  }, [gltf])
+  /** each door: whether it's to be open, how far it is; the one under the pointer (-1 none) */
+  const st = useRef({ open: [false, false], k: [0, 0], hov: -1 })
+  useFrame((_, dt) => {
+    const s = st.current
+    for (let i = 0; i < 2; i++) {
+      const d = model.doors[i], want = s.open[i] ? 1 : 0
+      if (!d || s.k[i] === want) continue
+      s.k[i] += Math.sign(want - s.k[i]) * Math.min(Math.abs(want - s.k[i]), Math.min(dt, 0.1) / CAT_DOOR_S)
+      const e = s.k[i] * s.k[i] * (3 - 2 * s.k[i])
+      // (the game's z is the model's -y: the right one (A) opens toward -z, the left (B) toward +z)
+      d.position.z = model.home[i] + (i === 0 ? -1 : 1) * CAT_DOOR_SLIDE * e
+    }
+  })
+  const which = (o: THREE.Object3D | null) => { for (let q = o; q; q = q.parent) { if (q === model.doors[0]) return 0; if (q === model.doors[1]) return 1 } return -1 }
+  const hand = (on: boolean, e: ThreeEvent<PointerEvent>) => {
+    POINTER_HINT.hand = Math.max(0, POINTER_HINT.hand + (on ? 1 : -1))
+    const el = e.nativeEvent.target as HTMLElement | null
+    if (el?.style) el.style.cursor = on || POINTER_HINT.hand ? 'pointer' : ''
+  }
+  const point = (e: ThreeEvent<PointerEvent>) => {
+    const i = which(e.object)
+    if (i < 0 || getEdit().on) return
+    e.stopPropagation()
+    const s = st.current, was = s.hov
+    if (i !== was) {
+      if (was >= 0) glowLeave(model.doors[was])
+      else hand(true, e)
+      s.hov = i
+      glowOnly(model.doors[i])
+    }
+    aimTip(e)
+    setTip({ title: CAT_DOOR_TITLE, hint: catDoorHint(i, s.open[i]) })
+  }
+  const leave = (e: ThreeEvent<PointerEvent>) => {
+    const s = st.current
+    if (s.hov < 0) return
+    glowLeave(model.doors[s.hov])
+    s.hov = -1
+    hand(false, e)
+    setTip(null)
+  }
+  return (
+    <primitive object={model.r}
+      onClick={(e: ThreeEvent<MouseEvent>) => {
+        const i = which(e.object)
+        if (i < 0 || getEdit().on) return
+        e.stopPropagation()
+        const s = st.current
+        s.open[i] = !s.open[i]
+        if (s.open[i]) s.open[1 - i] = false
+        slideDoorSound(s.open[i], 0.35, CAT_DOOR_S)
+        setTip({ title: CAT_DOOR_TITLE, hint: catDoorHint(i, s.open[i]) })
+      }}
+      onPointerOver={point} onPointerMove={point} onPointerOut={leave} />
+  )
 }
 export const DOOR_CATS = [
   // (on the stand: x out from the wall, y the tier's top, z along it; the big white pair on the upper tier)

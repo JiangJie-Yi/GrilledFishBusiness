@@ -14,7 +14,7 @@ import { ALONG } from './walking'
 import { crestNorenTexture } from './decorTex'
 import { ShopFront, DOOR_SPILL, SPILL_IN, SPILL_OUT, DOOR_OPEN, RAIN_NOW, doorLight, DOOR_RUN, DOOR_INV, GenkanDoor, FACADE_DROP } from './shopFront'
 import { BIG_HANG, NorenModel, NOREN_REACH, NOREN_PUSH, NOREN_FOLD, NOREN_UNDER, NOREN_GOING, DOOR_GAP, norenBreeze, type ClothUniforms, NOREN_BIG, NOREN_WIDE, NOREN_CORD, CHOCHIN_PAIR, CHOCHIN_OFF, Chochin, FISH_LANTERN_OUT, FishLantern } from './lanterns'
-import { ShoeVases, CAT_STAND_Z, SHOE_CAB_Z, SHOE_CAB_X, ShoeCupboard, CAT_TOP, FELT_TOP, DOOR_CATS, CatStand } from './genkan'
+import { ShoeVases, CAT_STAND_Z, SHOE_CAB_Z, SHOE_CAB_X, ShoeCupboard, CAT_TOP, FELT_TOP, DOOR_CATS, CatStand, CatStandDoors } from './genkan'
 import { KASA_AT, KasaStand, RainGearWarm } from './seats'
 import { DoorBambooHit, DoorBambooSway } from '@/shops/grill/decor/BarFurnish'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
@@ -234,7 +234,10 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
             「招財貓台的模型有點怪」: genkan.tsx's CatStand, blender/catstand.py) */}
         <CatStand />
       </group>
-      </StaticBatch></Movable>
+      </StaticBatch>
+      {/* (the cupboard's two sliding doors in its bottom step, on their own: they slide open at a click (item 1330)) */}
+      <group position={[0.4, 0, CAT_STAND_Z]}><CatStandDoors /></group>
+      </Movable>
       {/* (each cat its own piece in edit mode, on the stand's frame) */}
       <group position={[0.4, 0, CAT_STAND_Z]}>
         {DOOR_CATS.map((k, i) => (
