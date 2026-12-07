@@ -83,6 +83,10 @@ const NECK = new THREE.Vector3(0, 0.56, 0)
 const REST = { L: new THREE.Vector3(-0.31, 0.26, 0.05), R: new THREE.Vector3(0.31, 0.26, 0.05) }
 /** (item 676) where each hand hangs at their side (the body's frame): for whoever moves them to look whether it's up against something */
 export const FOLK_HAND_REST = REST
+/** (item 1335) where the hands go this frame (the body's frame), worked out in these, not in two new vectors a customer a frame: each
+ * customer's frame runs to its end before the next one's, and what's in them is copied out (onto the hands, into SIP_FROM), never kept.
+ * Not REST's own: roundFront writes into these while it reads REST */
+const HAND_AIM = { L: new THREE.Vector3(), R: new THREE.Vector3() }
 /** (item 676) a hand drawn in to their side as they squeeze past something: across from their middle, and before them (the body's frame).
  * (Item 687, the Tester window's: at 0.19 across and 0.12 before them it was inside their belly (its side 0.23 out there, the hand 0.06
  * round), not to be seen; now before their belly to that side, just clear of it (its front 0.22 out at 0.15 across): a hand in front of
@@ -1633,7 +1637,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
     let tipsUp = false
     if (L && Rh) {
       const swing = walk * Math.sin(ph) * 0.08
-      const lp = REST.L.clone(), rp = REST.R.clone()
+      const lp = HAND_AIM.L.copy(REST.L), rp = HAND_AIM.R.copy(REST.R)
       let lr = 0, rr = 0
       if (walking) { lp.z += swing; rp.z -= swing }
       if (eating && !sipping) {
