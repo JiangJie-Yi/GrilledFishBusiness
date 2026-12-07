@@ -22,17 +22,51 @@ const OWNER_AT = new THREE.Vector3()
  * job), swinging forward and back opposite each other (SWING, his hands' own units, as Boss's), a little up as they come forward
  */
 const STEP_OF = 0.2, BOB_OF = 0.025, ROCK = 0.09, LEAN = 0.09, SQUASH = 0.04, SWING = 0.08
-/** (item 1129, the owner's 「再打掃的時候應該要彎喲?」, a shot of the owner sweeping, the whole of him tipped forward about his feet like a
- * tumbler going over) how far he bends at his waist to sweep or wipe the floor: his body over it, his hips' part (Boss's BossHips) kept
- * upright under him and his hips where they were, as he bends at the waist in his futon (items 1110, 1111). No further than his head went
- * tipped (OWNER_BEND about his feet), so his sweeping's places by the bar (GuestBar3D's STOOP_CLEAR) hold: as far forward at most */
-const OWNER_STOOP = 0.36
-/** (item 1298, the owner's 「老闆彎下腰打掃的樣子很怪」, a shot of him sweeping glass up by the fridge: bent 0.65 at his waist, his round body
- * and his big head went over toward the floor, as if he were falling) squatted down to it instead, as he crouches by the cat (Boss's
- * CAT_LEAN, CAT_SQUAT): a little forward at his waist (OWNER_STOOP), his hips' part folded down under him (OWNER_SQUAT of its height
- * given up, a little wider: his legs bent), the joint between come down with it, his feet where they were. His huff as he says who broke
- * it (game/spills' CROSS_S): how long it lasts, how far he's shaken side to side by it, how much he swells up with it */
-const OWNER_SQUAT = 0.3, HUFF_S = 0.5, HUFF = 0.05, HUFF_UP = 0.06
+/**
+ * How he gets down to the floor's work (sweeping glass up, wiping the floor, a drink taken up off it). (item 1129, the owner's
+ * 「再打掃的時候應該要彎喲?」, a shot of him sweeping, the whole of him tipped forward about his feet like a tumbler going over) bent at his
+ * waist instead (`bend`): his body over it, his hips' part (Boss's BossHips) kept upright under him, as he bends at the waist in his futon
+ * (items 1110, 1111). (item 1298, the owner's 「老闆彎下腰打掃的樣子很怪」, a shot of him sweeping glass up by the fridge: bent 0.65 at his
+ * waist, his round body and his big head went over toward the floor, as if he were falling) squatted down to it as well, as he crouches by
+ * the cat (Boss's CAT_LEAN, CAT_SQUAT): his hips' part folded down under him (`squat` of its height given up, a little wider: his legs
+ * bent), the joint between come down with it. (item 1328, the owner's 「打掃應該要彎腰」, a shot from above of him sweeping glass up by a bar
+ * stool, standing straight up: 0.36 at his waist and squatted 0.3, his head's top came down 6% of his height and his head stayed over his
+ * middle, so from above and behind he looked upright) further forward at his waist, his body back over his heels as he gets down (`back`,
+ * of his model's frame: a squat's seat goes back as its back leans forward, so he's down over his feet, not going over them), and his head
+ * bowed to what he's at (`nod`, about his neck's top, as Boss's nodHead). His head's front no further out than it went tipped (OWNER_BEND
+ * about his feet), so his sweeping's places by the bar (GuestBar3D's STOOP_CLEAR) hold. In development `__ownerStoop`
+ */
+const STOOP = { bend: 0.7, squat: 0.42, back: 0.12, nod: 0.3 }
+/** (item 1328) how far his right hand's held up off the cloth he wipes the floor with (his frame), past a server's: set a hand's thickness
+ * over it as the server's is (StaffFigure's floorWipePose, 0.03 then), his bigger mitt went 3 cm into the boards under it (its lowest point
+ * -0.036); 0.07 over it in all */
+const WIPE_LIFT = 0.034
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __ownerStoop: STOOP })
+/** (item 1298) his huff as he says who broke it (game/spills' CROSS_S): how long it lasts, how far he's shaken side to side by it, how much
+ * he swells up with it */
+const HUFF_S = 0.5, HUFF = 0.05, HUFF_UP = 0.06
+/**
+ * (item 1328) his head bowed `a` about his neck's top (Boss's nodHead, by the numbers styledBoss put on his head's bone, `nod`), his
+ * moustache (a bone of its own beside it) with it: its height kept as where BossModel bobs it from (its userData.rest), so the two agree
+ * whichever of them goes first in a frame. 0: as he stands. Nothing made
+ */
+function bowHead(model: THREE.Object3D, a: number) {
+  const head = model.getObjectByName('BossHeadBone'), n = head?.userData.nod as { rest: number[]; neck: number[] } | undefined
+  if (!head || !n) return
+  const c = Math.cos(a), s = Math.sin(a), ny = n.neck[1], nz = n.neck[2], y = n.rest[1] - ny, z = n.rest[2] - nz
+  head.position.set(n.rest[0], ny + y * c - z * s, nz + y * s + z * c)
+  head.rotation.x = a
+  const tache = model.getObjectByName('BossMoustache')
+  if (!tache || tache.parent !== head.parent) return
+  const u = tache.userData as { rest?: number; upright?: [number, number] }
+  // (where it sits upright: its height before its bob, its depth as it was first found)
+  const from = (u.upright ??= [u.rest ?? tache.position.y, tache.position.z])
+  const bob = tache.position.y - (u.rest ?? from[0]), ty = from[0] - ny, tz = from[1] - nz
+  u.rest = ny + ty * c - tz * s
+  tache.position.y = u.rest + bob
+  tache.position.z = nz + ty * s + tz * c
+  tache.rotation.x = a
+}
 /** (items 1299, 1303) how long his right hand takes out to what it holds, and back (a server's reach's REACH_S) */
 const OWNER_HOLD_S = 0.3
 const WAS_AT = new THREE.Vector3(), TALL_BOX = new THREE.Box3(), TALL_SIZE = new THREE.Vector3()
@@ -168,8 +202,8 @@ function OwnerWalkerImpl() {
     // (leant in a little as he walks, item 1055)
     const stooped = sweep !== undefined || floorWipe !== undefined || !!o.parent?.userData.stoop
     o.rotation.x += ((stooped ? 0 : scrub !== undefined || washHands ? OWNER_BEND * 0.35 : LEAN * k) - o.rotation.x) * 0.2
-    stoop.current += ((stooped ? OWNER_STOOP : 0) - stoop.current) * 0.2
-    squat.current += ((stooped ? OWNER_SQUAT : 0) - squat.current) * 0.2
+    stoop.current += ((stooped ? STOOP.bend : 0) - stoop.current) * 0.2
+    squat.current += ((stooped ? STOOP.squat : 0) - squat.current) * 0.2
     {
       const model = body.current?.children[0], hips = model?.getObjectByName('BossHips')
       if (model && hips) {
@@ -178,10 +212,14 @@ function OwnerWalkerImpl() {
         modelAt.current ??= model.position.clone()
         // (item 1298: and his hips' part folded down (squatted), shorter by `sq` of it about the joint, the whole of him lowered as much)
         const th = stoop.current, sq = squat.current, J = hips.position, c = Math.cos(th), s = Math.sin(th)
+        // (item 1328: back over his heels and his head bowed as far as he's got down, eased in and out with it)
+        const down = STOOP.bend > 0 ? Math.min(1, th / STOOP.bend) : 0
         model.rotation.x = th
         hips.rotation.x = -th
         hips.scale.set(1 + sq * 0.5, 1 - sq, 1 + sq * 0.5)
-        model.position.set(modelAt.current.x, modelAt.current.y + J.y - (J.y * c - J.z * s) - J.y * sq, modelAt.current.z + J.z - (J.y * s + J.z * c))
+        model.position.set(modelAt.current.x, modelAt.current.y + J.y - (J.y * c - J.z * s) - J.y * sq,
+          modelAt.current.z + J.z - (J.y * s + J.z * c) - STOOP.back * down)
+        bowHead(model, STOOP.nod * down)
       }
     }
     const posing = sweep !== undefined || scrub !== undefined || floorWipe !== undefined || !!washHands || holdK > 0
@@ -227,7 +265,9 @@ function OwnerWalkerImpl() {
       if (floorWipe !== undefined) {
         // (his own frame is the server's he stands in for, scaled up to his height: the cloth's place brought into it)
         const w = floorWipePose(OWNER_HAND.set(...(wipeAt ?? [0.05, 0.004, 0.62])).divideScalar(OWNER_IN_STAFF))
-        h.node.position.copy(parent.worldToLocal(o.localToWorld(OWNER_HAND.copy(h.upper ? w.right : w.left)))).sub(palm)
+        OWNER_HAND.copy(h.upper ? w.right : w.left)
+        if (h.upper) OWNER_HAND.y += WIPE_LIFT
+        h.node.position.copy(parent.worldToLocal(o.localToWorld(OWNER_HAND))).sub(palm)
         continue
       }
       const p = ownerSweepPose(sweep!)
