@@ -131,6 +131,18 @@ feature('倉儲兩手抱箱時，用背頂著飲料櫃的背門滑開、關上',
       expect(bs[first].inward).toBeCloseTo(1, 5)
     })
   })
+  // (item 1218: what's in his arms sweeps round as he turns, the lane behind the fridges no deeper than he and it need to turn in place)
+  scenario('抱著東西轉身時，手上的東西還掃得到門面時人還沒往門退，轉到朝著後面的貨時已經退過一半（第 1218 項）', ({ then, and }) => {
+    const turning = beats().filter((b) => b.drawn === 0 && b.side < 1)
+    then('轉不到四分之一（45 度）時，往門退不到 2%', () => {
+      for (const b of turning) if (b.side <= 0.25) expect(b.inward).toBeLessThan(0.02)
+    })
+    and('轉過六分之五（150 度）以後，已經往門退了一半以上', () => {
+      const late = turning.filter((b) => b.side >= 5 / 6)
+      expect(late.length).toBeGreaterThan(0)
+      for (const b of late) expect(b.inward).toBeGreaterThan(0.5)
+    })
+  })
   scenario('他推的那一段，人跟門一起走，同樣的距離', ({ then }) => {
     then(`推的時候，他走的（門全程的 ${DOOR_SHOVED * 100}% 之內）等於門滑的`, () => {
       for (const b of beats()) if (b.side >= 0.999 && b.inward >= 0.999 && b.drawn > 0 && b.drawn < DOOR_SHOVED) expect(b.along * DOOR_SHOVED).toBeCloseTo(b.drawn, 6)

@@ -84,14 +84,19 @@ export function doorPullBeat(t: number): { hand: number; drawn: number } {
  * backed up to its face (0 to 1), `along` how far he's shuffled along with it (0 to 1 of DOOR_SHOVED of its way: back to 0 once he's let
  * go), `on` how far along its way he is shutting it (0 to 1: with it to DOOR_SHOVED, then on to where he stands), `drawn` how far it's slid */
 export const DOOR_SHOVE_S = 1.85, DOOR_SHOVED = 0.4
-/** the beat's times (s): turned round; backed up to it; let go; off it and round again */
-const SH_TURN_S = 0.4, SH_IN_S = 0.55, SH_LET_S = 1.05, SH_OUT_S = 1.5
+/** the beat's times (s): turned round; backing up to it from, and up to it; let go; off it and round again. (Item 1218: turned round as he
+ * backs up, not before. What's in his arms sweeps round toward the stock behind him, the lane behind the fridges 0.74 of their units deep
+ * from the back's door to the cartons: turned round by 0.4 s, backing up only from 0.2, he'd backed up an eighth of the way as it came
+ * round to face them, and what he held went into them (two rows of the big oolong 4 to 7 cm, the case's corner just to them). Turning
+ * till he's backed up to it, backing from 0.15, he's over half way there as it comes round to them, and not yet moved while it swings
+ * past the door's face) */
+const SH_TURN_S = 0.55, SH_BACK_S = 0.15, SH_IN_S = 0.55, SH_LET_S = 1.05, SH_OUT_S = 1.5
 /** its speed as he lets go of it (its way a second), and how long it rolls on after */
 const SH_V = (2 * DOOR_SHOVED) / (SH_LET_S - SH_IN_S), SH_ROLL_S = (2 * (1 - DOOR_SHOVED)) / SH_V
 export function doorShoveBeat(t: number): { side: number; inward: number; along: number; on: number; drawn: number } {
   const off = (u: number) => ease01((u - SH_LET_S) / (SH_OUT_S - SH_LET_S))
   const side = t <= 0 ? 0 : t < SH_TURN_S ? ease01(t / SH_TURN_S) : t < SH_LET_S ? 1 : 1 - off(t)
-  const inward = t <= SH_TURN_S / 2 ? 0 : t < SH_IN_S ? ease01((t - SH_TURN_S / 2) / (SH_IN_S - SH_TURN_S / 2)) : t < SH_LET_S ? 1 : 1 - off(t)
+  const inward = t <= SH_BACK_S ? 0 : t < SH_IN_S ? ease01((t - SH_BACK_S) / (SH_IN_S - SH_BACK_S)) : t < SH_LET_S ? 1 : 1 - off(t)
   if (t <= SH_IN_S) return { side, inward, along: 0, on: 0, drawn: 0 }
   if (t < SH_LET_S) { const x = (t - SH_IN_S) / (SH_LET_S - SH_IN_S); return { side, inward, along: x * x, on: DOOR_SHOVED * x * x, drawn: DOOR_SHOVED * x * x } }
   const r = Math.min(SH_ROLL_S, t - SH_LET_S)

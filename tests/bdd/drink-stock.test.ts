@@ -63,6 +63,33 @@ feature('飲料櫃的後場庫存與補貨', () => {
     and('還有瓶子的那格這趟先不動', (w) => { expect(w.run.counts[0][0]).toBe(1) })
   })
 
+  // (item 1218, the owner's 「應該是要拿對應的飲品」: the stock keeper's hands held a brown box; now the very drinks of the trip, put in one by one)
+  scenario('倉儲一趟拿的就是要放進櫃子的那幾瓶，照放進去的順序（第 1218 項）', ({ given, when, then, and }) => {
+    given(`可樂 2 格：第一格還有 1 瓶，第二格賣光；烏龍茶 1 格賣光；後場很多`, (w) => {
+      w.home = [['cola', 'cola'], ['oolong']]
+      w.p = placesFrom([[['cola', 1], null], [null]])
+      w.back = { cola: 99, oolong: 99 } as Back
+    })
+    when('店員一趟拿 8 瓶', (w) => { w.run = restockRun(w.p, w.home, w.back, 8) })
+    then('手上的 8 瓶就是從後場拿走的那 8 瓶', (w) => {
+      expect(w.run.puts.length).toBe(w.run.moved)
+      const took = (id: string) => w.back[id] - w.run.back[id]
+      expect(w.run.puts.filter((x: { id: string }) => x.id === 'cola').length).toBe(took('cola'))
+      expect(w.run.puts.filter((x: { id: string }) => x.id === 'oolong').length).toBe(took('oolong'))
+    })
+    and('先放賣光的那幾格（可樂的第二格、烏龍茶），每一瓶放進它自己的那一格', (w) => {
+      const firstCola = w.run.puts.findIndex((x: { id: string }) => x.id === 'cola')
+      expect(w.run.puts[firstCola]).toEqual({ r: 0, k: 1, id: 'cola' })
+      for (const x of w.run.puts as { r: number; k: number; id: string }[]) expect(w.home[x.r][x.k]).toBe(x.id)
+    })
+    and('一瓶一瓶照順序放進去，櫃子最後的樣子跟一次補完的一樣', (w) => {
+      const p = placesFrom([[['cola', 1], null], [null]])
+      for (const x of w.run.puts as { r: number; k: number; id: string }[]) expect(putInPlace(p, x.r, x.k, x.id)).toBe(true)
+      expect(p.rows).toEqual(w.run.rows)
+      expect(p.counts).toEqual(w.run.counts)
+    })
+  })
+
   scenario('倉儲看得出櫃子有幾格賣光（後場有貨補得上的）（第 541 項）', ({ given, then, and }) => {
     given('可樂 2 格賣光、後場只剩 1 罐；烏龍茶那格還有 1 瓶', (w) => {
       w.home = [['cola', 'cola', 'oolong']]

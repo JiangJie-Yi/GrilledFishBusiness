@@ -107,16 +107,19 @@ export function restockRun<T extends string>(places: Places<T>, home: T[][], bac
   const p = copyOf(places)
   const left = { ...back }
   let moved = 0
+  // (item 1218) each one put in, in the order it goes: its place and what it is (the stock keeper carries these very ones, and puts them in
+  // one at a time)
+  const puts: { r: number; k: number; id: T }[] = []
   for (const gaps of [true, false]) {
     for (let r = 0; r < p.rows.length && moved < carry; r++) {
       for (let k = 0; k < p.rows[r].length && moved < carry; k++) {
         const want = home[r][k]
         if (!want || (only && want !== only) || (gaps && p.counts[r][k] > 0)) continue
-        while (moved < carry && (left[want] ?? 0) > 0 && putInPlace(p, r, k, want)) { left[want]--; moved++ }
+        while (moved < carry && (left[want] ?? 0) > 0 && putInPlace(p, r, k, want)) { left[want]--; moved++; puts.push({ r, k, id: want }) }
       }
     }
   }
-  return { rows: p.rows, counts: p.counts, back: left, moved }
+  return { rows: p.rows, counts: p.counts, back: left, moved, puts }
 }
 
 /** how many of a fridge's places stand empty that the back has their drink for (as far as the back goes): drinks gone from its shelves that
