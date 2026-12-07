@@ -60,7 +60,7 @@ def P(x, y, z):
 
 
 # --- the front's measures (the game's frame) -------------------------------------------------------------------
-XL, XR = -1.32, 0.71            # the band's two ends: past the grill's lantern, and the north wall's outer face
+XR = 0.71                       # the north wall's outer face
 Z0, Z1 = 0.20, 0.34             # the beam's and the band's back and front
 BEAM = (2.305, 2.42)            # the head beam, just over the wall's top (2.30) and the noren's rod (2.29)
 FOOT = (2.61, 2.66)             # the band's foot rail, just over the roof's back (雨押さえ)
@@ -77,7 +77,14 @@ SIGN_L = [-0.43 - 0.135 * k for k in range(7)]
 SIGN_R = [0.19 + 0.135 * k for k in range(4)]
 LATTICE_X = (-0.3625, 0.1225)
 # (the eave: from the wall over the beam out to the street, sloping down; its underside's height along z)
-EAVE_X = (-1.40, 1.16)
+# (item 1297, the owner's 「這兩邊等比例縮減拿掉」, red boxes round the dark board's two ends past the noren as it's seen from in the shop
+# (the front's back, over the walls' tops): the whole front cut back by the same at each end, 0.45 (it ran -1.40 to 1.16, out past the
+# grill's lantern and 45 cm past the north wall). Its eave now from just past the post (the beam's end on it, 4.75 cm past its outer face,
+# as it was 8 cm short of the eave's end) to the north wall's outer face (the beam's end 2 mm past it: the corner covered, as item 790
+# wanted, nothing on past it); all along it with it: the band and its lanterns, the lattice strip, the tiles (as wide as they were, fewer),
+# the rafters (as far apart), the end boards; its height, depth and the swept-up middle as they were)
+EAVE_X = (-0.95, 0.716)
+XL = EAVE_X[0] + 0.08           # the beam's south end, on the post (its outer face -0.8225)
 EAVE_Z = (0.237, 1.06)
 
 
@@ -116,7 +123,9 @@ def lift(x, z):
 RAFTER_W, RAFTER_H = 0.035, 0.045
 ROOF_T = 0.05
 BAR = dict(x=(-1.19, -0.66), y=(2.31, 2.335), z=(0.457, 0.483))
-BAR_ARM_X = [-1.14, -0.71]
+# (item 1297: its outer arm was out at -1.14, past where the beam ends now; on the beam's end, just past the post, the bar out from it to
+# the grill's lantern as a lantern pole is)
+BAR_ARM_X = [-0.85, -0.71]
 
 
 def mesh_obj(name, bm, smooth_shade=False):
@@ -539,7 +548,10 @@ keep(mesh_obj("FacadeLattice", bm), M["lattice"])
 
 # the rafters: from the band's back, over its top rail and the beam out front, down to the eave's edge (their tops on the roof's underside)
 rafters = []
-n_r = 10
+# (item 1297: seven over the narrower eave, about as far apart as the ten were over the wide one (0.26; they were 0.27); an odd number, the
+# eave's middle the swept-up eave's crown (-0.117, KARA_X -0.12): the middle one over the big lantern, its cord's top on its underside (it
+# hung 4 cm under the boards, nothing there, the nearest rafters 0.14 either side))
+n_r = 7
 for k in range(n_r):
     x = EAVE_X[0] + 0.05 + k * (EAVE_X[1] - EAVE_X[0] - 0.1) / (n_r - 1)
     za, zb = BACK_Z[1] + 0.01, EAVE_Z[1] - 0.03
@@ -559,13 +571,15 @@ keep(box_obj("FacadeRafters", rafters, "z"), M["rafter"])
 # tiles in their own shapes, six courses of pan tiles down the slope; along the edge the end tiles; over the big lantern the swept-up eave's
 # front; a board down each end
 z0, z1 = EAVE_Z
-TW = (EAVE_X[1] - EAVE_X[0]) / 20                   # twenty tiles across
+# (item 1297: the tiles as wide as they were (0.128), fewer across the narrower eave: twenty were over 2.56)
+NT = round((EAVE_X[1] - EAVE_X[0]) / 0.128)
+TW = (EAVE_X[1] - EAVE_X[0]) / NT                   # NT tiles across
 NC = 6                                              # six courses down the slope
 PROF_U = [0.0, 0.34, 0.68, 0.84]                    # across a tile: its trough's two sides and its hollow, the roll's crest
 PROF_H = [0.024, 0.010, 0.024, 0.042]               # how high each stands over the boards
 LAP = 0.012                                         # each course's lower edge lapped up over the next
-xs = [EAVE_X[0] + (i + PROF_U[j]) * TW for i in range(20) for j in range(4)] + [EAVE_X[1]]
-hs = [PROF_H[j] for i in range(20) for j in range(4)] + [PROF_H[0]]
+xs = [EAVE_X[0] + (i + PROF_U[j]) * TW for i in range(NT) for j in range(4)] + [EAVE_X[1]]
+hs = [PROF_H[j] for i in range(NT) for j in range(4)] + [PROF_H[0]]
 zs = [z0 + (z1 - z0) * c / NC for c in range(NC + 1)]
 
 
@@ -576,11 +590,11 @@ def board_top(x, z):
 # (the boards: a grid along the tiles' columns and the courses' edges, its top and underside lifted alike; its front, back and ends closed)
 bm = bmesh.new()
 uvl = bm.loops.layers.uv.new()
-cols = [EAVE_X[0] + k * TW for k in range(21)]
+cols = [EAVE_X[0] + k * TW for k in range(NT + 1)]
 top = [[bm.verts.new(P(x, board_top(x, z), z)) for x in cols] for z in zs]
 bot = [[bm.verts.new(P(x, board_top(x, z) - ROOF_T, z)) for x in cols] for z in zs]
 for r in range(NC):
-    for k in range(20):
+    for k in range(NT):
         f = bm.faces.new((top[r][k], top[r + 1][k], top[r + 1][k + 1], top[r][k + 1]))
         f.material_index = 1
         f = bm.faces.new((bot[r][k], bot[r][k + 1], bot[r + 1][k + 1], bot[r + 1][k]))
@@ -588,12 +602,12 @@ for r in range(NC):
         for lp in f.loops:
             co = lp.vert.co
             lp[uvl].uv = (-co.y / TILE, co.x / TILE)
-for k in range(20):
+for k in range(NT):
     for row in (NC, 0):
         f = bm.faces.new((bot[row][k], bot[row][k + 1], top[row][k + 1], top[row][k]))
         f.material_index = 1
 for r in range(NC):
-    for k in (0, 20):
+    for k in (0, NT):
         f = bm.faces.new((bot[r][k], bot[r + 1][k], top[r + 1][k], top[r][k]))
         f.material_index = 1
 bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
@@ -635,14 +649,14 @@ keep(mesh_obj("FacadeTileRoof", bm), M["tileshape"])
 # (the end tiles along the edge: the flat ends' band under the rolls, following the sweep; a round end at every roll, facing the street)
 bm = bmesh.new()
 uvl = bm.loops.layers.uv.new()
-ex = [EAVE_X[0] + k * TW / 2 for k in range(41)]
+ex = [EAVE_X[0] + k * TW / 2 for k in range(2 * NT + 1)]
 zf0, zf1 = z1 - 0.004, z1 + 0.022
 band = []
 for x in ex:
     yb_ = board_top(x, z1) - 0.012
     yt_ = board_top(x, z1) + 0.03
     band.append([bm.verts.new(P(x, yb_, zf1)), bm.verts.new(P(x, yt_, zf1)), bm.verts.new(P(x, yt_, zf0)), bm.verts.new(P(x, yb_, zf0))])
-for k in range(40):
+for k in range(2 * NT):
     a, b_ = band[k], band[k + 1]
     for j in range(4):
         f = bm.faces.new((a[j], b_[j], b_[(j + 1) % 4], a[(j + 1) % 4]))
@@ -656,7 +670,7 @@ keep(mesh_obj("FacadeEaveTiles", bm), M["eavetiles"])
 bm = bmesh.new()
 uvl = bm.loops.layers.uv.new()
 RR, SEG = 0.024, 12
-for i in range(20):
+for i in range(NT):
     x = EAVE_X[0] + (i + 0.84) * TW
     cy = board_top(x, z1) + 0.026
     rings = [[bm.verts.new(P(x + RR * math.cos(2 * math.pi * k / SEG), cy + RR * math.sin(2 * math.pi * k / SEG), zz)) for k in range(SEG)]

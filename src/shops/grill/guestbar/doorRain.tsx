@@ -17,7 +17,8 @@ import { RAIN_NOW, FACADE_DROP } from './shopFront'
 // (measured, tests/e2e/_eave834.mjs: the eave's front edge at z 1.06 to 1.11, its underside 2.37 there, along x -1.40 to 1.16; the
 // gravel's top -0.453, the earth's -0.462; the door's bamboo x 0.42 to 0.97, out to z 1.36)
 // (item 1096: the front let down, FACADE_DROP)
-const EAVE = { x: [-1.36, 1.12] as const, y: 2.35 - FACADE_DROP, z: 1.11 }
+// (item 1297, the owner's 「這兩邊等比例縮減拿掉」: the front cut back 0.45 at each end, its eave now x -0.95 to 0.716)
+const EAVE = { x: [-0.91, 0.676] as const, y: 2.35 - FACADE_DROP, z: 1.11 }
 const GROUND_Y = -0.452
 // (item 1159, the owner's 「雨下在紅框內，不超出」, his red box round the ground before the shop: it fell out to z 2.8 and x 2.5, a metre past
 // the ground's edge into nothing, and not at all along the front past x -2.3 to the recycling bins. Measured, tests/e2e/_rain1159.mjs: the
@@ -28,8 +29,10 @@ const BAMBOO_X = [0.38, 1.02] as const
 const STREAKS = 320, DRIPS = 16, SPLASHES = 24
 /** how high a streak starts over a place along the front: over the way in, from over the eave as before; along the low front to its left
  * (the store's and the kitchen's, a stone base and no more: seen from over the street, a streak from 3 m up stood over the room inside and
- * out past the ground's end into nothing), from 1.2 m up; and from the gravel's left end in, not over the bare earth past it */
-const topAt = (x: number) => (x < EAVE.x[0] - 0.3 ? GROUND_Y + 1.2 : AREA.top)
+ * out past the ground's end into nothing), from 1.2 m up; and from the gravel's left end in, not over the bare earth past it. (Item 1297:
+ * the low front from the eave's end on, the front no longer over it there: it began 0.3 past the eave's end while the front ran on 0.58
+ * past its post, over the low front) */
+const topAt = (x: number) => (x < EAVE.x[0] - 0.04 ? GROUND_Y + 1.2 : AREA.top)
 /** a streak's place in the area (x, z), not under the eave nor in the door's bamboo (as far out as it reaches, 1.36: say 1.4) */
 function spot(): [number, number] {
   for (let k = 0; k < 24; k++) {
