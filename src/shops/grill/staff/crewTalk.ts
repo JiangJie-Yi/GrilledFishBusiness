@@ -45,8 +45,9 @@ replaces(import.meta.hot, () => { for (const t of timers) window.clearTimeout(t)
 const speaking = new Map<string, number>()
 /** when each one last began a word (performance.now()) */
 const spoke = new Map<string, number>()
-/** said over `id`'s head `after` ms on (or once their word before is done), for `hold` ms */
-function sayOver(id: string, text: string, after = 0, hold = 2400) {
+/** said over `id`'s head `after` ms on (or once their word before is done), for `hold` ms; (item 1264) when it goes up and for how long, as
+ * it turned out (ms from now) */
+export function sayOver(id: string, text: string, after = 0, hold = 2400): { after: number; hold: number } {
   const now0 = performance.now()
   // (up till it's said, a character at a time at their pace and breath (items 1088, 1099), and read: a word of theirs after it waits that long)
   hold = holdFor(text, hold, crewPace(id), crewBreath(id))
@@ -54,9 +55,10 @@ function sayOver(id: string, text: string, after = 0, hold = 2400) {
   speaking.set(id, now0 + after + hold)
   spoke.set(id, now0 + after)
   const push = () => { const now = performance.now(); STAFF_TALK.push(crewWord(now + Math.random(), id, text, hold, now)) }
-  if (after <= 0) { push(); return }
+  if (after <= 0) { push(); return { after: 0, hold } }
   const t = window.setTimeout(() => { timers.delete(t); push() }, after)
   timers.add(t)
+  return { after, hold }
 }
 const lastAt = new Map<string, number>()
 /** not more often than every `ms` for this kind */

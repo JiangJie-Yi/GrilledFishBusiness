@@ -51,7 +51,8 @@ const heardRush = (now: number, m: THREE.Object3D | null) => {
   const p = m.getWorldPosition(HEARD_AT), t = now - heardAt(RUSH, p.x, p.z)
   return t >= 0 && t < 2500
 }
-import { CREW_ROLES, ON_DUTY, RUSH, SHOP, SPEAKERS, STAFF_TALK } from '@/game/world/shopState'
+import { CREW_ROLES, ON_DUTY, OWNER_AT, OWNER_CHAT, RUSH, SHOP, SPEAKERS, STAFF_TALK } from '@/game/world/shopState'
+import { ownerLook } from './closedTalk'
 import { heardAt } from '@/game/staff/crewMood'
 import { crewPace, holdFor, typedMs } from '@/game/world/speechPace'
 import { Typed } from '@/ui/kit/Typed'
@@ -1263,6 +1264,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       // (one bubble over him at a time (the owner's): while he's saying something to the shop (a greeting, a welcome: STAFF_TALK), his
       // muttering waits)
       if (STAFF_TALK.some((w) => (w.id === 'owner' || SPEAKERS.get(w.id) === SPEAKERS.get('owner')) && w.until > performance.now())) { h = window.setTimeout(next, 800); return }
+      // (item 1264: nor while one of his staff is having a word with him (staff/closedTalk's): 「外面越來越熱鬧了。」 came over one of them
+      // telling him the skewers were set out, his thanks after it)
+      if (performance.now() < OWNER_CHAT.until) { h = window.setTimeout(next, 800); return }
       // (nothing muttered from under his quilt, or as he lays it down or folds it up (item 444))
       if (BOSS_BODY.bed !== 'off') { h = window.setTimeout(next, 1500); return }
       // (nor over his phone (item 475): what he reads off it is what he says then)
@@ -1283,8 +1287,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       last = { s, i }
       const text = bossLineText(s, i, lang)
       setSay({ text, key: ++n })
-      // (taken down once it's said and read (below, item 1088), then a while quiet before the next)
-      h = window.setTimeout(next, holdFor(text, 4200, crewPace('owner')) + (open ? 10000 + Math.random() * 10000 : 3000 + Math.random() * 4000))
+      OWNER_CHAT.selfAt = performance.now()
+      // (taken down once it's said and read (below, item 1088), then a while quiet before the next; item 1264: shut with his staff in, a
+      // little longer (his words are with them now, staff/closedTalk), to himself as often as before with the place to himself)
+      h = window.setTimeout(next, holdFor(text, 4200, crewPace('owner')) + (open ? 10000 + Math.random() * 10000
+        : crewSeen.current.in ? 6000 + Math.random() * 6000 : 3000 + Math.random() * 4000))
     }
     h = window.setTimeout(next, 1500)
     // (a line said in the language just left goes with it)
@@ -2838,6 +2845,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       if (T - crewSeen.current.at > 0.5) { crewSeen.current.at = T; crewSeen.current.in = crewInShop() }
       act = shutAct(act, { alone: !crewSeen.current.in, closing, lit: OWNER_GRILL.lit, onFire: OWNER_GRILL.over, canWipe: !!wipeBoard && OWNER_GRILL.onBoard === 0,
         round: s.rounds })
+      // (item 1264: one of his staff having a word with him just now (staff/closedTalk's): the board left a moment (his cloth on it), stood
+      // turned to them, back to it after; at his fire cooking, his eyes stay on it)
+      if (act === 'wipe' && OWNER_CHAT.who && performance.now() >= OWNER_CHAT.from && performance.now() <= OWNER_CHAT.until) act = 'idle'
       if (act !== 'wipe') wipeBoard = null
     } else if (!edit && (act === 'tongs' || act === 'fan')) act = fireAct(act, open, OWNER_GRILL.lit, OWNER_GRILL.over, false)
     // (round and round from where his cloth was left last time: it doesn't jump to start)
@@ -3042,18 +3052,27 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       // (left by the keys: facing as he was turned, no phone out (item 802: he turned back to the fire the moment they were let go))
       const kept = !!away.current?.keys
       const onPhone = act === 'phone' && !kept
+      // (item 1264, the owner's 「在沒營業的狀態下，我發現老闆與員工之間沒甚麼交流」: at his book or looking about, turned to the one of his staff
+      // he's having a word with (staff/closedTalk's), as they come in at the door and as they talk; not at the fire, nor wiping the board
+      // down (his eyes on it, the word said over his shoulder). Free for a word at those, and wiping)
+      const look = kept || edit ? null : ownerLook(sceneNow, m, s.x, s.z)
+      const chatTo = act === 'book' || act === 'idle' || act === 'wave' ? look : null
+      if (!kept && !edit && !OWNER_OUT.on && (act === 'book' || act === 'idle' || act === 'wave' || act === 'wipe')) OWNER_AT.freeAt = performance.now()
       // (item 1233: wiping the board at his side down, turned a little to it)
-      if (!kept) turnTo(s, onPhone ? Math.PI : act === 'wipe' ? BOARD.yaw : 0, dt, onPhone ? 3.5 : 5)
-      // (not while two cats fight outside (item 1208): his ear on them, not what's on it)
-      if (onPhone && s.t > 3.2 && s.t - dt <= 3.2 && !CAT_FIGHT.on) {
+      if (!kept) turnTo(s, chatTo ?? (onPhone ? Math.PI : act === 'wipe' ? BOARD.yaw : 0), dt, chatTo !== null ? 4 : onPhone ? 3.5 : 5)
+      // (not while two cats fight outside (item 1208): his ear on them, not what's on it; item 1264: nor while he's having a word with one of
+      // his staff)
+      if (onPhone && s.t > 3.2 && s.t - dt <= 3.2 && !CAT_FIGHT.on && performance.now() > OWNER_CHAT.until) {
         const l = phoneLine(Math.random())
+        OWNER_CHAT.selfAt = performance.now()
         setSay({ text: lineIn(l, lang), key: Date.now() })
         feed.current.face = l.face; feed.current.faceTill = T + 2.2
       }
       // (item 1238: a moment into his order book, something in it said, with a face to it: no oftener than every BOOK_SAY seconds, beat after
       // beat of it as there are with his staff in)
-      if (act === 'book' && !kept && s.t > 2.6 && s.t - dt <= 2.6 && !CAT_FIGHT.on && T - bookNow.current.saidAt > BOOK_SAY) {
+      if (act === 'book' && !kept && s.t > 2.6 && s.t - dt <= 2.6 && !CAT_FIGHT.on && T - bookNow.current.saidAt > BOOK_SAY && performance.now() > OWNER_CHAT.until) {
         bookNow.current.saidAt = T
+        OWNER_CHAT.selfAt = performance.now()
         const l = bookLine(Math.random())
         setSay({ text: lineIn(l, lang), key: Date.now() })
         feed.current.face = l.face; feed.current.faceTill = T + 2.2
@@ -3112,6 +3131,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     if (carry.current?.on) { s.y = s.ground + CARRY_UP; s.vy = 0 }
     m.position.set(s.x, s.y, s.z)
     m.rotation.y = s.yaw
+    // (item 1264: where he is (last frame's, as drawn), and whether he's in the shop and his own just now, for a word with his staff with the
+    // shop shut (staff/closedTalk's): not at his futon, the bath, the shrine or the till's seat on his way, not out to a cat, not carried, not
+    // out on a job (another figure of him walks it), not in the editor)
+    OWNER_AT.x = m.matrixWorld.elements[12]; OWNER_AT.z = m.matrixWorld.elements[14]; OWNER_AT.act = act
+    if (!bedOn && !edit && !OWNER_OUT.on && !catTrip.current && !carry.current) OWNER_AT.hereAt = performance.now()
 
     // ---- the body: a waddle (up at each step, rocking, leaning in) when moving, breathing when not
     const step = s.stride * (speed > 1 ? 2.6 : 3.4)

@@ -18,6 +18,7 @@ import { BOSS_FATIGUE_KEY, METER_KEY } from '@/app/keys'
 import { onShift } from '@/game/staff/shifts'
 import { TILL_STATE, UTILITY, SINK, DRAIN_FLOW, TOILETS, CUBBY_OPEN, GRILL_SEATS, tissuesAt, setTissues } from '@/shops/grill/bar'
 import { crewChatTick } from '@/shops/grill/staff/crewTalk'
+import { closedArrive, closedTick } from '@/shops/grill/staff/closedTalk'
 import { arrivalsOf, ARRIVE_FROM } from '@/game/staff/commute'
 import { OPEN_HOME } from '@/data/commuteLines'
 import { crowdPart } from '@/data/guests'
@@ -162,8 +163,10 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         }
         return changed ? next : h
       })
-      // (open and not busy (few waiting for their food): now and then two of the crew have a word, as they get on (crewTalk, item 324))
-      if (aiRef.current.ai) crewChatTick(langRef.current, 1, (guestsRef.current[aiRef.current.shop] ?? []).filter((g) => g.state === 'waiting').length > 5, pairsNow.current,
+      // (open and not busy (few waiting for their food): now and then two of the crew have a word, as they get on (crewTalk, item 324));
+      // item 1264: not once they're off home (SHOP.leaving): 「三號的魚快好了。」「收到，我去端。」 came after their goodbyes, the shop shut
+      // behind the last guest (their words then are their goodbyes, staff/closedTalk's closedLeave)
+      if (aiRef.current.ai && !SHOP.leaving) crewChatTick(langRef.current, 1, (guestsRef.current[aiRef.current.shop] ?? []).filter((g) => g.state === 'waiting').length > 5, pairsNow.current,
         getClock().minute)
       // (the game's clock: a minute of the game's for each second (the owner's), sped up with the game; only its face redraws, and the page
       // at dusk, at dawn and at midnight)
@@ -193,11 +196,18 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
           ON_DUTY.coming.clear()
           prepSaid.current.clear()
         }
+        // (item 1264, the owner's 「在沒營業的狀態下，我發現老闆與員工之間沒甚麼交流」: and each one come in says what they'll see to first, if
+        // they've not said good evening to all, the owner answering them by name; and, a second of the getting ready at a time, what he asks
+        // of them, the bar reported ready, a word while they wait (shops/grill/staff/closedTalk))
+        const talkIn = { lang: langRef.current, shop: aiRef.current.shop }
         if (prepNow) for (const id of PREP_CREW.came) {
           if (prepSaid.current.has(id)) continue
           prepSaid.current.add(id)
-          if (prepSaid.current.size <= 2 && !id.startsWith('house-')) sayStaff.current(id, OPEN_HOME, PREP_CREW.day, prepSaid.current.size - 1)
+          const said = prepSaid.current.size <= 2 && !id.startsWith('house-')
+          if (said) sayStaff.current(id, OPEN_HOME, PREP_CREW.day, prepSaid.current.size - 1)
+          closedArrive(id, said, talkIn)
         }
+        if (!aiRef.current.ai && !paused()) closedTick(talkIn, prepNow, PREP_CREW.day, prepIdsRef.current.length, PREP_CREW.came.size)
         if (prepNow !== prepRef.current) { prepRef.current = prepNow; setPrep(prepNow) }
       }
       // (the deep night, past midnight till the sky lightens (game/hours): the staff tire faster, a different crowd comes in, the night

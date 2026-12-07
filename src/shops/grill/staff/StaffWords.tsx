@@ -12,6 +12,7 @@ import { activityOf } from '@/data/staff'
 import { Glyph } from '@/ui/art/GameIcons'
 import { setTip } from '@/scene/interact/hoverTip'
 import { OVERHEAD_MARKS } from '@/scene/people/overheadMarks'
+import { anyGone, chainShown, figuresOf, shownOf } from './staffFigures'
 
 const STYLE = { pointerEvents: 'none' } as const
 const Z = [21, 11]
@@ -297,31 +298,6 @@ function spreadBubbles() {
     // (put where it's to be at once as it's back)
     if (off && el.dataset.put) el.dataset.put = ''
   }
-}
-
-/** (item 845) every figure the scene has for one of the staff: the second cook has two while he's out for the floor (his own at the board,
- * Roasting's, and the one GuestBar3D walks), the third cook as the plater too; into `into` */
-function figuresOf(scene: THREE.Object3D, id: string, into: THREE.Object3D[]) {
-  into.length = 0
-  scene.traverse((q) => { if (q.userData.staffId === id) into.push(q) })
-  return into
-}
-/** shown, it and all it's in, and not faded out of a doorway */
-const chainShown = (o: THREE.Object3D) => {
-  for (let q: THREE.Object3D | null = o; q; q = q.parent) if (!q.visible || (q.userData.fade ?? 1) < 0.5) return false
-  return true
-}
-/** of them the one shown just now (the stand-in out walking, item 845: the first found was the one at the board, hidden, and what he said out
- * on the floor never showed), else the first still in the scene */
-function shownOf(list: THREE.Object3D[]) {
-  for (const q of list) if (q.parent && chainShown(q)) return q
-  for (const q of list) if (q.parent) return q
-  return null
-}
-/** one of them gone from the scene (let go of at once, looked for again) */
-const anyGone = (list: THREE.Object3D[]) => {
-  for (const q of list) if (!q.parent) return true
-  return false
 }
 
 export const StaffWords = memo(function StaffWords() {
