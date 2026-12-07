@@ -56,6 +56,27 @@ export function prepJob(r: BarRound, out: PrepJob): boolean {
   return true
 }
 
+/**
+ * (items 1273, 1291, the owner's 「抹布都從紅框這個區域拿」 and 「在擦桌子時，不必拿餐墊紙」) In the getting ready the bar's wiped with the cloth
+ * alone in hand: a floor server fetches their cloth off the rail on the sink cabinet's end, wipes, hangs it back up, and only then takes the
+ * new papers out at their place to lay them (item 1216 had the papers on their left hand all through the wiping). With the cloth in hand: the
+ * nearest place not wiped yet, no one else on it; -1 none (the cloth goes back on its rail)
+ */
+export function wipeJob(r: BarRound): number {
+  return nearest(r, UNWIPED)
+}
+/** (item 1291) with the papers in hand: the nearest place wiped and still bare, no one else on it; -1 none (one not wiped yet isn't laid) */
+export function layJob(r: BarRound): number {
+  return nearest(r, TO_LAY)
+}
+/** (items 1273, 1291) what a floor server at their place sets off to do in the getting ready: 'cloth', off to the sink's rail for their cloth
+ * (a place still to wipe that no one else is on); 'papers', the new papers taken out to lay (nothing left to wipe that no one's on, a wiped
+ * place still bare that no one's on); null, nothing for them yet */
+export function prepStart(r: BarRound): 'cloth' | 'papers' | null {
+  if (nearest(r, UNWIPED) >= 0) return 'cloth'
+  return nearest(r, TO_LAY) >= 0 ? 'papers' : null
+}
+
 /** (item 1238) how long a place's stretch of the aisle takes to sweep (s of the game's) */
 export const TIDY_S = 2.6
 /**
