@@ -10,9 +10,9 @@ const BARRELS_URL = import.meta.env.BASE_URL + 'models/komodaru.glb'
 useGLTF.preload(BARRELS_URL)
 /** a stack of straw-wrapped sake barrels (菰樽, blender/komodaru.py: two on the floor, one on them), toon-shaded and inked, stood on the
  * floor, 1.13 across as it always was (item 72: the barrels squatter now, as real ones, so it's the width kept, not the height); `part`
- * turns each stack its own way so two never look alike. Low-poly, its straw, cords and print all in its pictures: the normal map kept
- * (the weave's rows and the cords stand proud in the light), the frayed straw over the rims and the cords' ends on cards cut out by their
- * alpha (double-sided, no ink: a line round each card would draw its edges) */
+ * turns each stack its own way so two never look alike. Low-poly, its straw, cords and print all in its pictures (item 1280: the owner's
+ * scan's, baked onto it, its brewers' names made up): the normal map kept (the weave's rows and the cords stand proud in the light), the
+ * cord's loose ends on cards cut out by their alpha (double-sided, no ink: a line round each card would draw its edges) */
 export function SakeStack({ part }: { part: number }) {
   const gltf = useGLTF(BARRELS_URL) as unknown as { scene: THREE.Group }
   const stack = useMemo(() => {
@@ -31,7 +31,8 @@ export function SakeStack({ part }: { part: number }) {
       m.castShadow = !card
       m.receiveShadow = true
     })
-    // (no ink round the cards (the straw frayed over the lids, the cords' ends): a line round each drew a black zigzag along each rim)
+    // (no ink round the cards (the cord's loose ends; till item 1280 the straw frayed over the lids too): a line round each drew a black
+    // zigzag along each rim)
     inkModel(root, (m) => /Cards/.test(m.name), { width: 0.0018, weld: true })
     const box = new THREE.Box3().setFromObject(root)
     const size = box.getSize(new THREE.Vector3())

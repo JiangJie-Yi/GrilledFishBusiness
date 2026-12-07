@@ -17,6 +17,10 @@ export const CREDITS: { what: Words; title: string; author: string; licence: str
   { what: { zh: '招財貓模型', ja: '招き猫のモデル', en: 'Lucky cat model' }, title: 'Maneki neko', author: 'Ramujiro (@Ramzus)', licence: 'CC BY 4.0', from: 'Sketchfab', changed: SHRUNK },
   // (item 1222) the stray cat outside: the owner's model of it
   { what: { zh: '野貓模型', ja: '野良猫のモデル', en: 'Stray cat model' }, title: 'Bicolor Cat', author: 'kenchoo', licence: 'CC BY 4.0', from: 'Sketchfab', changed: CAT_MADE },
+  // (item 1280) the sake barrels' pictures: the owner's scan of a stack of three, its colours baked onto the game's own barrels
+  { what: { zh: '菰樽貼圖', ja: '菰樽のテクスチャ', en: 'Sake barrel textures' }, title: 'Kazaridaru Sake Barrels (Lowpoly Remesh)', author: 'Dawnstar-Chronicles',
+    licence: 'CC BY 4.0', from: 'Sketchfab',
+    changed: { zh: '烘到自己的模型、酒廠名換成編的', ja: '自作モデルに焼き込み、銘柄は架空に', en: 'baked onto ours, brands made up' } },
 ]
 /** the licence's own page */
 export const CC_BY_URL = 'https://creativecommons.org/licenses/by/4.0/'

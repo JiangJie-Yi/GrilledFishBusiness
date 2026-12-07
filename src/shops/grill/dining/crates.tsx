@@ -223,8 +223,9 @@ export function SakeHit({ lit }: { lit: () => THREE.Object3D | null }) {
     </mesh>
   )
 }
-/** the stack's size (in the frame it's turned in): the box pointed at over it */
-const SAKE_HIT: [number, number, number] = [0.9, 0.98, 0.76]
+/** the stack's size (in the frame it's turned in), a little inside the round barrels' corners: the box pointed at over it (item 1280:
+ * measured again, the barrels a touch taller, as the owner's scan's) */
+const SAKE_HIT: [number, number, number] = [0.93, 0.99, 0.8]
 /**
  * The stock room's goods to point at (item 735, the owner's 「應該是點擊貨物而非門簾」: the noren in its doorway lit up and opened the drinks'
  * stock; the crates and cartons in there do now): tried against the goods as drawn (`goods`: the beer crates, their bottles, the cartons
