@@ -40,7 +40,9 @@ const DOOR_BAMBOO_SAYS = nameOver('【門口植栽】青竹', '燒杉木箱裡�
  * and the building's base; a window to the street */
 // (item 1316, the owner's 「然後Reset」 over the editor's panel, 石燈籠 at X -0.106, Z -0.107 in the room's axes: 0.107 nearer the steps and 0.106
 // in toward the building in this frame (the door's bamboo's turn, item 1074), made its place)
-const STONE_LANTERN_AT: [number, number, number] = [-0.993, -0.466, 0.819]
+// (item 1323, the owner's 「然後Reset」 again, his panel at X -0.060, Z -0.060: 0.060 nearer the steps and 0.060 in toward the building, the
+// same turn)
+const STONE_LANTERN_AT: [number, number, number] = [-0.933, -0.466, 0.759]
 const STONE_LANTERN_K = 0.7
 /** (item 1007: pointed at, the fish lantern said nothing of its own, and the pointer went through it to the shrine's lamp inside the shop) */
 const FISH_LANTERN_SAYS = nameOver('【門口】魚燈', '圓燈籠下吊著一條紙魚，跟門口兩盞長提灯一起亮，告訴街上的人這裡是烤魚店')
