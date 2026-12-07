@@ -366,7 +366,13 @@ const Word = memo(function Word({ word }: { word: StaffWord }) {
     if (anyGone(all.current)) all.current.length = 0
     if (!all.current.length && performance.now() - sought.current > 500) {
       sought.current = performance.now()
-      if (word.id === 'owner') { const b = scene.getObjectByName('BossFollow'); if (b) all.current.push(b) }
+      if (word.id === 'owner') {
+        const b = scene.getObjectByName('BossFollow')
+        if (b) all.current.push(b)
+        // (item 1298: and his figures out on the floor (GuestBar3D's, in a server's stead, at the sink), named so: what he said out there, who
+        // broke the glass, never showed, his own at his place hidden meanwhile)
+        scene.traverse((q) => { if (q.name === 'owner-floor') all.current.push(q) })
+      }
       // (whoever's at the till: the cashier, the owner where there's none)
       else if (word.id === 'role:cashier') {
         let at: THREE.Object3D | null = null, who = 'owner'

@@ -121,7 +121,9 @@ export function ownerSweepPose(t: number) {
   f.dir.copy(OWNER_TOP).sub(f.foot).normalize()
   f.upper.copy(f.foot).addScaledVector(f.dir, HAND_BROOM_LEN * 0.9)
   f.pan.set(-0.12, 0.006, 0.68)
-  f.lower.set(-0.15, 0.06, 0.6)
+  // (the left hand on the top of the pan's grip (item 1298: on its middle, 6 above the floor, the owner's left hand, 7 round, was 1.5 into
+  // the boards as he squatted to it))
+  f.lower.set(-0.14, 0.08, 0.585)
   return f
 }
 /** the hand broom and the dustpan, made once in plain colours (a few dozen faces each; Low-Poly rule): the broom's straw tip at its origin, up +y */

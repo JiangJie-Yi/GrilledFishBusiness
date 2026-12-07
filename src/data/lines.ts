@@ -122,6 +122,8 @@ const ZH = {
   washSay: (k: number) => ['盤子我來洗。', '洗好烘乾，馬上放回去。', '這疊交給我～'][Math.abs(k) % 3],
   /** a floor server come with a broom to glass broken on the floor (game/spills) */
   sweepSay: (k: number) => ['小心腳下，我來掃。', '破了，先別靠近喔！', '碎片我來清。'][Math.abs(k) % 3],
+  // (item 1298, the owner's 「他應該氣撲撲的說，是誰打破的!」: the owner come up to glass broken on his floor, cross; in turn, never the same twice running)
+  whoBroke: (k: number) => ['是誰打破的！', '又打破一瓶……是誰啦！', '誰打破的？自己站出來！'][Math.abs(k) % 3],
   riceDone: '[內場] 呼～新潟越光米剛炊熟！粒粒分明、米香撲鼻！',
   soupDone: '[內場] 味噌湯煮好了，豆腐、海帶芽都下鍋，保溫中！',
   fullHouse: '大入！今晚滿座，謝謝大家捧場！',
@@ -248,6 +250,7 @@ const JA: typeof ZH = {
   serveSay: (k: number) => ['お待たせしました、ごゆっくりどうぞ。', '熱いのでお気をつけて。', '焼き魚です、熱いうちにどうぞ。'][Math.abs(k) % 3],
   washSay: (k: number) => ['お皿、洗います。', '洗って乾かして戻します。', 'この山、片付けます～'][Math.abs(k) % 3],
   sweepSay: (k: number) => ['足元お気をつけて、片付けます。', '割れちゃった、近づかないでくださいね！', '破片、片付けます。'][Math.abs(k) % 3],
+  whoBroke: (k: number) => ['誰だ、割ったのは！', 'また割ったな……誰だ！', '割ったのは誰だ？正直に言え！'][Math.abs(k) % 3],
   riceDone: '[厨房] 新潟産コシヒカリがふっくら艶やかに炊き上がりました！',
   soupDone: '[厨房] 味噌汁ができました！豆腐とわかめ入り、保温中です！',
   fullHouse: '大入り！満席です、ありがとうございます！',
@@ -373,6 +376,7 @@ const EN: typeof ZH = {
   serveSay: (k: number) => ['Thanks for waiting, enjoy!', 'Careful, it is hot. Enjoy!', 'Grilled fish, best while hot!'][Math.abs(k) % 3],
   washSay: (k: number) => ['Dishes, on it.', 'Washed, dried, back on the rack.', 'Leave this pile to me.'][Math.abs(k) % 3],
   sweepSay: (k: number) => ['Mind your step, sweeping up.', 'Broken! Keep clear, please.', 'Got the shards.'][Math.abs(k) % 3],
+  whoBroke: (k: number) => ['Who broke this?!', 'Another one smashed... who was it?!', 'Who broke it? Own up!'][Math.abs(k) % 3],
   riceDone: '[Kitchen] Freshly steamed Koshihikari rice is ready! Fluffy and fragrant!',
   soupDone: '[Kitchen] The miso soup is hot, tofu and wakame in, kept warm!',
   fullHouse: 'Full house! Every seat taken, thank you all!',

@@ -1169,7 +1169,9 @@ function styledBoss(scene: THREE.Group, fan: THREE.Object3D) {
   return made
 }
 /** the owner standing still, a copy of him (developer mode's character viewer) */
-export function BossModel({ face = 'idle' }: { face?: CrewFace }) {
+export function BossModel({ face = 'idle', faceOf }: { face?: CrewFace
+  /** (item 1298) a face asked for frame by frame over `face` (the floor's copy of him: cross at glass broken) */
+  faceOf?: () => CrewFace | undefined }) {
   const gltf = useGLTF(URL) as unknown as { scene: THREE.Group }
   const fan = useGLTF(UCHIWA_URL) as unknown as { scene: THREE.Group }
   const regions = useLoader(THREE.TextureLoader, REGIONS_URL)
@@ -1191,8 +1193,9 @@ export function BossModel({ face = 'idle' }: { face?: CrewFace }) {
   const t0 = useRef({ face, at: -1e9 })
   useFrame(({ clock }) => {
     const T = clock.elapsedTime
-    if (t0.current.face !== face) t0.current = { face, at: T }
-    setFace(obj, face === 'idle' && T % 3.4 < 0.15 ? 'blink' : face)
+    const want = faceOf?.() ?? face
+    if (t0.current.face !== want) t0.current = { face: want, at: T }
+    setFace(obj, want === 'idle' && T % 3.4 < 0.15 ? 'blink' : want)
     const moustache = obj.getObjectByName('BossMoustache')
     // (from where it sits, not from the figure's feet: set outright, it fell to the stand (the owner saw it there))
     if (moustache) { moustache.userData.rest ??= moustache.position.y; moustache.position.y = moustache.userData.rest + Math.sin(T * 1.6) * 0.003 }
