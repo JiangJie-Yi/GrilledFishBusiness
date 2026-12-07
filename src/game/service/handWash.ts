@@ -62,9 +62,11 @@ export const DRY_RUB = 0.45
  * thing that would make it go faster, the liquid's bonus said as a number. (item 606, the owner's 「這邊都用拖曳的」: the sponge is dragged
  * over the plate, and the clean plate dragged into the basket: it's said so) */
 export function handSays(at: HandAt, dirt: number, o: { sponge: boolean; soap: boolean; basketFull: boolean; held?: boolean }): string {
-  if (o.held) return dirt <= CLEAN_AT ? (o.basketFull ? '瀝水籃滿了：先把乾的收回碗盤架' : '拖到瀝水籃放開') : '拖到水龍頭下或水裡放開｜機門開著也能放進洗碗機'
-  if (dirt <= CLEAN_AT) return o.basketFull ? '乾淨了｜瀝水籃滿了：先把乾的收回碗盤架' : '乾淨了：拖到瀝水籃'
   const left = `還有 ${Math.max(1, Math.round(Math.min(1, dirt) * 100))}% 髒`
+  // (item 1331, the owner's 「可用拖曳的方式，盡可能靈活些」: held under the running tap, it's rinsed as it's held there)
+  if (o.held) return dirt <= CLEAN_AT ? (o.basketFull ? '瀝水籃滿了：先把乾的收回碗盤架' : '拖到瀝水籃放開')
+    : at === 'tap' ? `沖水中，${left}｜放進水裡用菜瓜布刷更快` : '拿到水龍頭下沖，或放進水裡｜機門開著也能放進洗碗機'
+  if (dirt <= CLEAN_AT) return o.basketFull ? '乾淨了｜瀝水籃滿了：先把乾的收回碗盤架' : '乾淨了：拖到瀝水籃'
   // (rubbed dry it still comes off (item 638), slower: the tap's the player's to turn on)
   if (!at) return `${left}｜${o.sponge ? '乾刷比較慢' : '按住菜瓜布拖到盤子上，來回刷'}｜開水龍頭沖著刷更快`
   const head = at === 'tap' ? `沖水中，${left}` : `泡在水裡，${left}`
