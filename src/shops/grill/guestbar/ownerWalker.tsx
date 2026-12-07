@@ -1,9 +1,12 @@
-import { memo, useRef } from 'react'
+import { memo, useCallback, useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { TRAY_AT as HELD_AT, SweepBroom, ownerSweepPose, floorWipePose, OWNER_BEND } from '@/scene/people/StaffFigure'
 import { BossModel, drawnCentre } from '@/shops/grill/staff/Boss'
 import { tick } from '@/scene/kit/speed'
+import type { CrewFace } from '@/scene/people/faceSheet'
+import { makeEmote, type Emote } from '@/scene/people/crewEmote'
+import { OVERHEAD_MARKS } from '@/scene/people/overheadMarks'
 import { OWNER_IN_STAFF, OWNER_HAND, OWNER_BONE, OWNER_TRAY_GEO } from './staffPoses'
 
 /** the owner out serving (no server hired): his figure with a rock and a bob as he walks, and a lacquered tray held in front */
@@ -23,8 +26,26 @@ const STEP_OF = 0.2, BOB_OF = 0.025, ROCK = 0.09, LEAN = 0.09, SQUASH = 0.04, SW
  * tumbler going over) how far he bends at his waist to sweep or wipe the floor: his body over it, his hips' part (Boss's BossHips) kept
  * upright under him and his hips where they were, as he bends at the waist in his futon (items 1110, 1111). No further than his head went
  * tipped (OWNER_BEND about his feet), so his sweeping's places by the bar (GuestBar3D's STOOP_CLEAR) hold: as far forward at most */
-const OWNER_STOOP = 0.65
+const OWNER_STOOP = 0.36
+/** (item 1298, the owner's 「老闆彎下腰打掃的樣子很怪」, a shot of him sweeping glass up by the fridge: bent 0.65 at his waist, his round body
+ * and his big head went over toward the floor, as if he were falling) squatted down to it instead, as he crouches by the cat (Boss's
+ * CAT_LEAN, CAT_SQUAT): a little forward at his waist (OWNER_STOOP), his hips' part folded down under him (OWNER_SQUAT of its height
+ * given up, a little wider: his legs bent), the joint between come down with it, his feet where they were. His huff as he says who broke
+ * it (game/spills' CROSS_S): how long it lasts, how far he's shaken side to side by it, how much he swells up with it */
+const OWNER_SQUAT = 0.3, HUFF_S = 0.5, HUFF = 0.05, HUFF_UP = 0.06
 const WAS_AT = new THREE.Vector3(), TALL_BOX = new THREE.Box3(), TALL_SIZE = new THREE.Vector3()
+/** (item 1298) his head's top in his own frame, for the mark over it: his drawn body's own box as he stands, its skin's bones put on it (the
+ * box round all of his figure, what he carries hidden too, came out two thirds again as tall: the mark and its steam hung half his height
+ * over his head) */
+const TOP_BOX = new THREE.Box3(), TOP_INV = new THREE.Matrix4()
+function headTop(o: THREE.Object3D, body: THREE.Object3D) {
+  let skin: THREE.SkinnedMesh | undefined
+  body.traverse((q) => { if (!skin && (q as THREE.SkinnedMesh).isSkinnedMesh) skin = q as THREE.SkinnedMesh })
+  if (!skin) return 0
+  o.updateWorldMatrix(true, true)
+  skin.computeBoundingBox()
+  return TOP_BOX.copy(skin.boundingBox!).applyMatrix4(skin.matrixWorld).applyMatrix4(TOP_INV.copy(o.matrixWorld).invert()).max.y
+}
 export const OwnerWalker = memo(OwnerWalkerImpl)
 function OwnerWalkerImpl() {
   const g = useRef<THREE.Group>(null)
@@ -39,7 +60,19 @@ function OwnerWalkerImpl() {
   const hands = useRef<{ node: THREE.Object3D; at: THREE.Vector3; q: THREE.Quaternion; upper: boolean }[] | null>(null)
   /** (item 1129) how far he's bent at the waist just now, and where his model stands in his figure upright */
   const stoop = useRef(0)
+  const squat = useRef(0)
   const modelAt = useRef<THREE.Vector3 | null>(null)
+  // (item 1298: his face as the floor's work has it (GuestBar3D's userData.face: cross at glass broken), his own otherwise)
+  const faceOf = useCallback(() => g.current?.parent?.userData.face as CrewFace | undefined, [])
+  /** (item 1298) his temper over his head as he says who broke it: the staff's anger mark and its steam bursting off his top (scene/crewEmote),
+   * made once his height's known; its own clock, the game's */
+  const emote = useRef<Emote | null>(null)
+  const clock = useRef(0)
+  useEffect(() => () => {
+    const e = emote.current
+    if (e) { e.g.removeFromParent(); OVERHEAD_MARKS.delete(e.main) }
+    emote.current = null
+  }, [])
   useFrame((_, delta) => {
     const o = g.current
     if (!o) return
@@ -64,10 +97,27 @@ function OwnerWalkerImpl() {
     // (item 1055: a step at a time, as at his fire)
     const ph = steps.current * Math.PI
     o.rotation.z = Math.sin(ph) * ROCK * k
+    // (item 1298: a huff as he says who broke it, shaken side to side and swelling up, settling)
+    const huff = o.parent?.userData.huff as number | undefined
+    const puff = huff !== undefined && huff < HUFF_S ? Math.sin(Math.PI * huff / HUFF_S) : 0
+    if (puff) o.rotation.z += Math.sin(huff! * 40) * HUFF * puff
+    // (and the anger mark by his head, throbbing, the steam bursting off his top, as long as he stands there cross; shrunk away as he gets
+    // down to it. Among the marks the page's bubbles keep clear of (item 1221): his bubble's tail ends on it)
+    clock.current += dt
+    if (!emote.current && body.current && o.parent?.visible && stoop.current < 0.01) {
+      const top = headTop(o, body.current)
+      if (top > 0) {
+        emote.current = makeEmote(top, top * 0.36)
+        o.add(emote.current.g)
+        emote.current.main.userData.who = 'owner'
+        OVERHEAD_MARKS.add(emote.current.main)
+      }
+    }
+    emote.current?.update(clock.current, huff !== undefined ? 'anger' : 'none', 0.9)
     o.position.y = Math.abs(Math.sin(ph)) * BOB_OF * (tall.current?.own ?? 0) * k
     if (body.current) {
       const q = 1 - Math.abs(Math.cos(ph)) * SQUASH * k
-      body.current.scale.set(OWNER_IN_STAFF * (2 - q), OWNER_IN_STAFF * q, OWNER_IN_STAFF * (2 - q))
+      body.current.scale.set(OWNER_IN_STAFF * (2 - q) * (1 - HUFF_UP * 0.5 * puff), OWNER_IN_STAFF * q * (1 + HUFF_UP * puff), OWNER_IN_STAFF * (2 - q) * (1 - HUFF_UP * 0.5 * puff))
     }
     // (sweeping up broken glass, or the broom carried: the tray put by)
     // (nor while he's down sweeping or wiping the floor (item 116: the tray showed in his hands as he wiped, a black disc on the floor))
@@ -99,16 +149,19 @@ function OwnerWalkerImpl() {
     const stooped = sweep !== undefined || floorWipe !== undefined
     o.rotation.x += ((stooped ? 0 : scrub !== undefined || washHands ? OWNER_BEND * 0.35 : LEAN * k) - o.rotation.x) * 0.2
     stoop.current += ((stooped ? OWNER_STOOP : 0) - stoop.current) * 0.2
+    squat.current += ((stooped ? OWNER_SQUAT : 0) - squat.current) * 0.2
     {
       const model = body.current?.children[0], hips = model?.getObjectByName('BossHips')
       if (model && hips) {
         // (his body turned forward about his hips' joint (J, in his model's frame), his hips' part turned back as much: his legs as they
         // stood, his hips where they were)
         modelAt.current ??= model.position.clone()
-        const th = stoop.current, J = hips.position, c = Math.cos(th), s = Math.sin(th)
+        // (item 1298: and his hips' part folded down (squatted), shorter by `sq` of it about the joint, the whole of him lowered as much)
+        const th = stoop.current, sq = squat.current, J = hips.position, c = Math.cos(th), s = Math.sin(th)
         model.rotation.x = th
         hips.rotation.x = -th
-        model.position.set(modelAt.current.x, modelAt.current.y + J.y - (J.y * c - J.z * s), modelAt.current.z + J.z - (J.y * s + J.z * c))
+        hips.scale.set(1 + sq * 0.5, 1 - sq, 1 + sq * 0.5)
+        model.position.set(modelAt.current.x, modelAt.current.y + J.y - (J.y * c - J.z * s) - J.y * sq, modelAt.current.z + J.z - (J.y * s + J.z * c))
       }
     }
     const posing = sweep !== undefined || scrub !== undefined || floorWipe !== undefined || !!washHands
@@ -151,7 +204,7 @@ function OwnerWalkerImpl() {
   })
   return (
     <group ref={g}>
-      <group ref={body} scale={OWNER_IN_STAFF}><BossModel /></group>
+      <group ref={body} scale={OWNER_IN_STAFF}><BossModel faceOf={faceOf} /></group>
       {/* (the broom, when he sweeps up broken glass in a server's stead) */}
       <SweepBroom owner />
       <mesh ref={tray} position={[HELD_AT[0], HELD_AT[1] - 0.003, HELD_AT[2]]} geometry={OWNER_TRAY_GEO}>

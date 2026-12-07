@@ -7,7 +7,7 @@ import { stepFrame, waitsForStep } from '@/game/guests/genkanStep'
 import { rattleSound } from '@/shops/grill/sounds/skewerSound'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { crewBehind, crewCall, crewHandOff, crewThanks, crewWelcome } from '@/shops/grill/staff/crewTalk'
-import { nextClean, sweeps, SWEEP_S, WIPE_S as FLOOR_WIPE_S } from '@/game/service/spills'
+import { CROSS_S, LOOK_S, nextClean, sweeps, SWEEP_S, WIPE_S as FLOOR_WIPE_S } from '@/game/service/spills'
 import { FigureHit, GRABBING } from '@/scene/people/FigureHit'
 import { glowOff, restingMaterial } from '@/scene/interact/hoverGlow'
 import { BOX_SHEETS, sheetsFor, takeSheets } from '@/game/stock/tissues'
@@ -180,6 +180,8 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
  * at 0.4 the owner's face touched the top's edge, at 0.48 his glasses' rim did), and a few centimetres more; the straw's tip (SWEEP_TIP out)
  * still reaches 2 cm in under the lip */
 const STOOP_CLEAR = 0.52
+/** (item 1298) which of his cross words the owner's at (data/lines' whoBroke, each in turn: never the same twice running) */
+const WHO_BROKE = { n: Math.floor(Math.random() * 3) }
 /** (item 659 d's next, the bar's frame) a server walking holds back for the owner on his way home ahead of them on their line: from
  * SERVER_HOLD_AHEAD ahead (1.1 m in the world) to a stand at SERVER_HOLD_STOP (a body's width and a little), he within SERVER_HOLD_SIDE of
  * their line; SERVER_HOLD_MOST at most at a time; dev `__serverHold.on = false` as before */
@@ -762,7 +764,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     | 'closeGo' | 'closeTake'
     | 'skTrayGo' | 'skTake' | 'skSinkGo' | 'skWash' | 'skHolderGo' | 'skPut'
     | 'tillGo' | 'tillAt'
-    | 'sweepGo' | 'sweep' | 'wipeFloor'
+    // (item 1298: come up to it, a look at it before the broom's down: the owner cross a while, the staff a moment)
+    | 'sweepGo' | 'sweepLook' | 'sweep' | 'wipeFloor'
     // (item 1238: the bar ready before the doors open: the floor swept along behind the stools, a place's stretch at a time)
     | 'tidyGo' | 'tidy'
     | 'toSakePass' | 'sakePour' | 'sakeUp' | 'sakeGo' | 'sakeSet'
@@ -6024,7 +6027,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // (glass broken on the floor whose sweeper's no longer on it (gone home, let go): free for the next)
     for (const sp of SPILLS.list) {
       const by = sp.by === null ? null : waiters.current[sp.by]
-      if (sp.by !== null && (!by || by.spill !== sp.key || (by.phase !== 'sweepGo' && by.phase !== 'sweep' && by.phase !== 'wipeFloor'))) sp.by = null
+      if (sp.by !== null && (!by || by.spill !== sp.key || (by.phase !== 'sweepGo' && by.phase !== 'sweepLook' && by.phase !== 'sweep' && by.phase !== 'wipeFloor'))) sp.by = null
     }
     // (item 1133, its third batch: where each of the staff walking is now and how they went since the frame before (the plater's moved
     // already this frame, the servers next), for keeping back behind one another (followHold); no one's keeping back yet this frame)
@@ -6686,13 +6689,16 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // other way round, they were at their place the moment they set off, walked back out to the holder and were at their place again)
       else if (w.phase === 'skPut' && w.t > 0.5) { SKEWERS.s = putBackClean(SKEWERS.s); rattleSound(); go(kitchenRoute(home.at, w.pos), 'back') }
       else if (w.phase === 'sweepGo') walk(() => {
-        // (at the broken glass: facing it, broom down, a word to the room)
-        w.phase = 'sweep'
+        // (at the broken glass: facing it, a look at it before the broom's down, a word (item 1298, the owner's 「他應該氣撲撲的說，是誰打破的!」:
+        // the owner cross, who broke it, his face set and a huff (ownerWalker); the staff their word to the room, as before))
+        w.phase = 'sweepLook'
         const sp = SPILLS.list.find((x) => x.key === w.spill)
         if (sp && frame.current) face(frame.current.worldToLocal(new THREE.Vector3(sp.at[0], sp.at[1], sp.at[2])))
         const id = ownerServes ? 'owner' : crewAt(wi)?.id
-        if (id) STAFF_TALK.push(crewWord(performance.now() + wi, id, LINES[lang].sweepSay(wi + (w.spill ?? 0)), 2800))
+        const word = ownerServes ? LINES[lang].whoBroke(WHO_BROKE.n++) : LINES[lang].sweepSay(wi + (w.spill ?? 0))
+        if (id) STAFF_TALK.push(crewWord(performance.now() + wi, id, word, 2800))
       })
+      else if (w.phase === 'sweepLook') { if (w.t > (ownerServes ? CROSS_S : LOOK_S)) { w.phase = 'sweep'; w.t = 0 } }
       else if (w.phase === 'sweep') {
         // (the glass swept up as they go (the shards drawn in: Spills), the drink left on the floor; swept, the broom put by and the cloth out
         // to wipe it dry (item 116: the glass first, then the wet))
@@ -7480,6 +7486,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (wiping the floor its own: stooped as for the sweep, but the broom and the dustpan put by and the cloth in hand (item 164: the three
       // were out together, the sweep's flag kept on for the stoop))
       if (o) { o.userData.sweep = w.phase === 'sweep' || w.phase === 'tidy' ? w.t : undefined; o.userData.floorWipe = w.phase === 'wipeFloor' ? w.t : undefined; o.userData.broom = !!w.broom }
+      // (item 1298: the owner come up to glass broken on his floor: cross as he looks at it and on into the sweep a little (ownerWalker's
+      // BossModel face), a huff as he says who broke it (how long since)
+      if (o && ownerServes) {
+        o.userData.face = w.phase === 'sweepLook' || (w.phase === 'sweep' && w.t < 1.2) ? 'mad' : undefined
+        o.userData.huff = w.phase === 'sweepLook' ? w.t : undefined
+      }
       // (their tray down for an errand, and on the way back from one; up again for what's carried on it and at their place)
       if (TRAY_ERRANDS.has(w.phase)) w.trayDown = true
       else if (w.phase !== 'back') w.trayDown = false
@@ -8960,7 +8972,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (was && was !== o) { KITCHEN_FOLK.delete(was); FIGURES.delete(was) }
           bossObj.current = o
           if (o) { KITCHEN_FOLK.add(o); FIGURES.set(o, 'owner') }
-        }} scale={STAFF_SCALE} visible={false} userData={{ broom: false }}>
+        }} name="owner-floor" scale={STAFF_SCALE} visible={false} userData={{ broom: false }}>
           <BlobShadow r={0.2} />
           <OwnerWalker />
         </group>
@@ -8971,7 +8983,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (was && was !== o) { KITCHEN_FOLK.delete(was); FIGURES.delete(was) }
           waiterObjs.current[0] = o
           if (o) { KITCHEN_FOLK.add(o); FIGURES.set(o, 'owner') }
-        }} position={ownerAt()} rotation-y={OWNER_YAW} scale={STAFF_SCALE} visible={false}>
+        }} name="owner-floor" position={ownerAt()} rotation-y={OWNER_YAW} scale={STAFF_SCALE} visible={false}>
           <BlobShadow r={0.2} />
           <OwnerWalker />
         </group>

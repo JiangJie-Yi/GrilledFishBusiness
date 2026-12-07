@@ -88,8 +88,9 @@ const SET_ART: Record<string, string> = { ayu: 'ExtraFish', saury: 'Saury', mack
 // (drawn again only when its food changes, not with every redraw of the menu: while the shop's open the page above redraws every second or so)
 const StripArt = memo(StripArtImpl)
 function StripArtImpl({ id, icon }: { id: string; icon: string }) {
-  // (a dish worked out in the notebook goes by the food it's made from: its icon's name is that food's)
-  const art = [SET_ART[id], id, SET_ART[icon], icon].find((k) => k && hasFoodArt(k))
+  // (a dish worked out in the notebook goes by the food it's made from: its id is that food's and its seasonings' (data/recipes'
+  // `recipeKey`, `Daikon|miso+yuzu`; a dish of several, its first; item 1308: its icon is the shop's, so it had the line icon)
+  const art = [SET_ART[id], id, id.split(/[&|]/)[0], SET_ART[icon], icon].find((k) => k && hasFoodArt(k))
   if (!art) return <Icon name={icon} />
   return <span className="icon strip-art" aria-hidden="true"><FoodArt id={art} store={storageOf(art)} band /></span>
 }

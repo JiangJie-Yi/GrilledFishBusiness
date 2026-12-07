@@ -1,58 +1,20 @@
 /*
- * The pantry's pictures of the foods (the owner's, 2026-11-12: cute and neat, cartoon; none with a face or an eye: food doesn't grow eyes
- * because it's cute). Drawn again (item 453, the owner's, 2026-11-21: 「庫存的SVG圖品質還是不行，也沒色彩，看起來也不乾淨」「香魚的基底造型
- * 還可以，但要在更往上」, after item 435 drew them in one ink, their colours told by hatching and dots, grey and smudged at the pantry's size):
- * their colours back, clean: each form one confident ink line round it, filled with its colour lit softly from the top left, the lines in
- * it drawn fine in a deeper shade of the colour they lie on, never hatched or dotted; a white gleam. Drawn on a 128 square, the food in the
- * middle of it, about 100 across. Everything in the freezer drawn again one by one (the ayu, the saury and the mackerel since items 1284 and
- * 1286, the rest since item 1290: the other fish, the fillets, the shrimp, the squid, the scallops, the fries and tempura's makings), as the
- * owner's two pictures have them (a fish guide's lines, a print's colours), on their card's waters or a cutting board (`HABITAT`): see
- * `PFin` and on.
+ * The pantry's pictures of the foods (the owner's, 2026-11-12: cute and neat, cartoon; none with a face: food doesn't grow eyes because
+ * it's cute). Drawn in colour, each form inked and lit softly (item 453), until the owner's two pictures of fish (a fish guide's lines, a
+ * print's colours) set the way they're all drawn now: the ayu, the saury and the mackerel first (items 1284, 1286), the rest of the freezer
+ * (item 1290), then the fridge and the larder (item 1305, the owner's 「冷凍櫃做完後，其它也跟上」): each on its own, by hand, in the same
+ * slate ink, a few flat colours, a rim of paper round it; on its card's ground (`HABITAT`): the waters it's from, the field, the soil or
+ * the forest floor it grows in, a paddy, or a cutting board. Drawn on a 128 square, the food across the middle of it (x 6 to 118, y 34 to
+ * 88), as long as a card's band: see `PFin` and on.
  */
 import type { ReactNode } from 'react'
 
-const INK = '#3b2a1e'
-const LINE = 3.2
-const FINE = 2
-/** a colour lighter (k > 0) or darker (k < 0) */
-const tone = (hex: string, k: number) => {
-  const n = parseInt(hex.slice(1), 16)
-  const ch = (v: number) => Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k))
-  return `#${[ch(n >> 16), ch((n >> 8) & 255), ch(n & 255)].map((v) => v.toString(16).padStart(2, '0')).join('')}`
-}
 /** an ellipse as a path */
 const ell = (cx: number, cy: number, rx: number, ry: number) => `M${cx - rx} ${cy} a${rx} ${ry} 0 1 0 ${2 * rx} 0 a${rx} ${ry} 0 1 0 ${-2 * rx} 0 Z`
-/** a rounded rectangle as a path */
-const rrect = (x: number, y: number, w: number, h: number, r: number) =>
-  `M${x + r} ${y} H${x + w - r} Q${x + w} ${y} ${x + w} ${y + r} V${y + h - r} Q${x + w} ${y + h} ${x + w - r} ${y + h} H${x + r} Q${x} ${y + h} ${x} ${y + h - r} V${y + r} Q${x} ${y} ${x + r} ${y} Z`
 
 type Ctx = { u: string; n: number }
-/** a form: its outline filled with its colour lit from the top left, inked */
-function Blob({ c, d, k, at, sw = LINE, tf }: { c: Ctx; d: string; k: string; at?: [number, number]; sw?: number; tf?: string }) {
-  const id = `${c.u}g${c.n++}`
-  const [cx, cy] = at ?? [35, 30]
-  return (
-    <>
-      <defs>
-        <radialGradient id={id} cx={`${cx}%`} cy={`${cy}%`} r="85%">
-          <stop offset="0" stopColor={tone(k, 0.34)} /><stop offset="0.52" stopColor={k} /><stop offset="1" stopColor={tone(k, -0.2)} />
-        </radialGradient>
-      </defs>
-      <path d={d} fill={`url(#${id})`} stroke={INK} strokeWidth={sw} strokeLinejoin="round" strokeLinecap="round" transform={tf} />
-    </>
-  )
-}
-/** a white gleam */
-const Gleam = ({ x, y, rx = 6, ry = 3.4, rot = -30, o = 0.85 }: { x: number; y: number; rx?: number; ry?: number; rot?: number; o?: number }) =>
-  <ellipse cx={x} cy={y} rx={rx} ry={ry} fill="#ffffff" opacity={o} transform={`rotate(${rot} ${x} ${y})`} />
-/** a bamboo skewer from one end to the other, inked */
-const Stick = ({ x1, y1, x2, y2 }: { x1: number; y1: number; x2: number; y2: number }) => (
-  <g strokeLinecap="round">
-    <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={INK} strokeWidth="7" />
-    <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#e2c48e" strokeWidth="3.6" />
-  </g>
-)
-const line = (d: string, color = INK, w = FINE, key?: string | number) => <path key={key} d={d} fill="none" stroke={color} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />
+/** a line drawn, in a colour and a width */
+const line = (d: string, color: string, w: number, key?: string | number) => <path key={key} d={d} fill="none" stroke={color} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />
 
 /*
  * The fish as the owner's two pictures have them (item 1286, the owner's, 2026-12-07: 「香魚好很多了，但樣式可以參考第一張，著色可以參考第二張」;
@@ -773,228 +735,948 @@ function TempuraArt({ c }: { c: Ctx }) {
     </g>
   )
 }
-/** (items 1284, 1286, 1290) the freezer's foods, each printed on its own */
+/*
+ * (item 1305, the owner's 「冷凍櫃做完後，其它也跟上」) the fridge's and the larder's foods printed the freezer's way: the same slate ink, a
+ * few flat colours, each form's shade laid flat along its underside or away from the light (from the top left), its marks in a deeper or
+ * paler shade of its colour, a rim of paper round it all; on the ground it grows in (`HABITAT`: a field, the soil, the forest floor, a
+ * paddy, a farm's net) or a cutting board. Their shapes from a few helpers: `along` (a long form along a bowed line: a pepper, a carrot, a
+ * sausage), `lump` (a round one: a potato, a piece of chicken), `PForm` (one printed)
+ */
+type Along = { at: (t: number) => number[]; nrm: (t: number) => number[]; ts: number[]; side: (k: number) => number[][]; hw: (t: number) => number }
+/** a long form along a line from (x0, y0) to (x1, y1) bowed `bow` off it at its middle (to the right of the way: down, going right), `hw(t)`
+ * its half-width a way along it (0 to 1); its points closer toward the ends, where it rounds */
+function along(x0: number, y0: number, x1: number, y1: number, bow: number, hw: (t: number) => number, n = 24): Along {
+  const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy)
+  const cx = (x0 + x1) / 2 - (dy / l) * bow * 2, cy = (y0 + y1) / 2 + (dx / l) * bow * 2
+  const at = (t: number) => [(1 - t) ** 2 * x0 + 2 * (1 - t) * t * cx + t * t * x1, (1 - t) ** 2 * y0 + 2 * (1 - t) * t * cy + t * t * y1]
+  const nrm = (t: number) => {
+    const tx = 2 * (1 - t) * (cx - x0) + 2 * t * (x1 - cx), ty = 2 * (1 - t) * (cy - y0) + 2 * t * (y1 - cy), m = Math.hypot(tx, ty)
+    return [-ty / m, tx / m]
+  }
+  const ts = Array.from({ length: n + 1 }, (_, i) => 0.5 - 0.5 * Math.cos((Math.PI * i) / n))
+  const side = (k: number) => ts.map((t) => { const [px, py] = at(t), [qx, qy] = nrm(t), w = hw(t) * k; return [px + qx * w, py + qy * w] })
+  return { at, nrm, ts, side, hw }
+}
+const pp = (p: number[][]) => p.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(' L')
+/** a long form's outline */
+const longD = (a: Along) => `M${pp(a.side(1))} L${pp(a.side(-1).reverse())} Z`
+/** its part from `k` of the way across (-1 one edge, 1 the edge the bow sags to) to that edge: its shade */
+const underD = (a: Along, k: number) => `M${pp(a.side(1))} L${pp(a.side(k).reverse())} Z`
+/** a line along it `k` of the way across, from t0 to t1 of the way */
+const alongD = (a: Along, k: number, t0 = 0.1, t1 = 0.9) => `M${pp(a.side(k).filter((_, i) => a.ts[i] >= t0 && a.ts[i] <= t1))}`
+/** a point on it, `t` of the way along and `k` of the way across */
+const onA = (a: Along, t: number, k: number) => { const [px, py] = a.at(t), [qx, qy] = a.nrm(t), w = a.hw(t) * k; return [px + qx * w, py + qy * w] }
+/** a line across it at `t` of the way, from k0 to k1 of the way across */
+const acrossD = (a: Along, t: number, k0 = -1, k1 = 1) => { const [x0, y0] = onA(a, t, k0), [x1, y1] = onA(a, t, k1); return `M${x0.toFixed(2)} ${y0.toFixed(2)} L${x1.toFixed(2)} ${y1.toFixed(2)}` }
+/** half-widths: a capsule `r` round at both ends of a form `len` long; round at both ends and full in the middle (`p` < 1 fuller) */
+const capsule = (r: number, len: number) => (t: number) => { const e = Math.min(t, 1 - t) * len; return e >= r ? r : Math.sqrt(Math.max(0, r * r - (r - e) ** 2)) }
+const spindle = (w: number, p = 0.5) => (t: number) => w * Math.pow(Math.max(0, Math.sin(Math.PI * t)), p)
+/** a closed smooth outline through the points (Catmull-Rom as cubic curves) */
+const smooth = (p: number[][]) => {
+  const n = p.length, f = (v: number) => v.toFixed(1)
+  let d = `M${f(p[0][0])} ${f(p[0][1])}`
+  for (let i = 0; i < n; i++) {
+    const p0 = p[(i - 1 + n) % n], p1 = p[i], p2 = p[(i + 1) % n], p3 = p[(i + 2) % n]
+    d += ` C${f(p1[0] + (p2[0] - p0[0]) / 6)} ${f(p1[1] + (p2[1] - p0[1]) / 6)} ${f(p2[0] - (p3[0] - p1[0]) / 6)} ${f(p2[1] - (p3[1] - p1[1]) / 6)} ${f(p2[0])} ${f(p2[1])}`
+  }
+  return `${d} Z`
+}
+/** a lump: points round (cx, cy) at radii rx, ry, each pushed out or in by its own amount (`w`), turned `rot` */
+const lump = (cx: number, cy: number, rx: number, ry: number, w: number[], rot = 0) => smooth(w.map((k, i) => {
+  const a = (i / w.length) * Math.PI * 2, x = Math.cos(a) * rx * k, y = Math.sin(a) * ry * k
+  return [cx + x * Math.cos(rot) - y * Math.sin(rot), cy + x * Math.sin(rot) + y * Math.cos(rot)]
+}))
+/** a form printed: its colour flat, `on` (its shade, its marks) cut to it, its outline inked */
+function PForm({ c, d, fill, on, sw = OW }: { c: Ctx; d: string; fill: string; on?: ReactNode; sw?: number }) {
+  const id = `${c.u}pq${c.n++}`
+  return (
+    <g>
+      <defs><clipPath id={id}><path d={d} /></clipPath></defs>
+      <path d={d} fill={fill} />
+      {on && <g clipPath={`url(#${id})`}>{on}</g>}
+      <path d={d} fill="none" stroke={PI} strokeWidth={sw} strokeLinejoin="round" strokeLinecap="round" />
+    </g>
+  )
+}
+/** dots strewn over a box, `r` round, in a colour */
+const dots = (x0: number, y0: number, x1: number, y1: number, step: number, seed: number, r: number, fill: string, o = 1) =>
+  strew(x0, y0, x1, y1, step, seed).map(([x, y], i) => <circle key={`d${seed}-${i}`} cx={x} cy={y} r={r} fill={fill} opacity={o} />)
+/** whether a point is inside a polygon */
+const inside = (p: number[][], x: number, y: number) => {
+  let k = false
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+    const [xi, yi] = p[i], [xj, yj] = p[j]
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) k = !k
+  }
+  return k
+}
+/** the points strewn over a long form, only those on it (not the whole box round it) */
+const strewOn = (a: Along, step: number, seed: number) => {
+  const p = [...a.side(1), ...a.side(-1).reverse()], xs = p.map((q) => q[0]), ys = p.map((q) => q[1])
+  return strew(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), step, seed).filter(([x, y]) => inside(p, x, y))
+}
+/** a printed screen of dots over a box (staggered, `step` apart, `r` round): one pattern, not a dot each */
+function Screen({ c, x, y, w, h, step, r, fill, o = 1 }: { c: Ctx; x: number; y: number; w: number; h: number; step: number; r: number; fill: string; o?: number }) {
+  const id = `${c.u}ps${c.n++}`
+  return (
+    <>
+      <defs>
+        <pattern id={id} width={step} height={step * 1.732} patternUnits="userSpaceOnUse" x={x} y={y}>
+          <circle cx={step / 4} cy={step * 0.433} r={r} fill={fill} /><circle cx={step * 0.75} cy={step * 1.299} r={r} fill={fill} />
+        </pattern>
+      </defs>
+      <rect x={x} y={y} width={w} height={h} fill={`url(#${id})`} opacity={o} />
+    </>
+  )
+}
+
+// ---- the fridge's
+
+/** shiitake (item 1305): one standing, its brown cap seen a little from above (darker at its crown, paler to its edge, flecked), the pale lip
+ * of its gills under it, its stem short; one lying on its back toward us, its gills a fan round its stem */
+function ShiitakeArt({ c }: { c: Ctx }) {
+  const CAP = '#7c4b2d', DARK = '#5e3620', EDGE = '#9d6c44', FLECK = '#ead6b0', GILL = '#f0e2c5', GL = '#cdb38a', STEM = '#f0e5cd', STEMD = '#dccba6'
+  const cap = 'M13 58.6 C13 45 25.6 37.2 41 37.2 C56.4 37.2 69 45 69 58.6 C62.6 63.2 19.4 63.2 13 58.6 Z'
+  const lip = 'M13 58.6 C19.4 63.2 62.6 63.2 69 58.6 C68 62.4 58.4 66.4 41 66.4 C23.6 66.4 14 62.4 13 58.6 Z'
+  const stem = 'M35.6 64.4 C35.2 70 34.8 75.6 35.8 80.2 C38.4 82.2 43.6 82.2 46.2 80.2 C47.2 75.6 46.8 70 46.4 64.4 Z'
+  const back = ell(88, 60.6, 27, 15.4)
+  const gills = ell(88.8, 62.6, 23.6, 12.4)
+  const s2 = along(87, 62.6, 104.6, 77.6, 0, (t) => 4.4 * Math.sqrt(Math.min(1, (1 - t) * 7)))
+  const fan = Array.from({ length: 32 }, (_, i) => { const a = (i / 32) * Math.PI * 2; return `M88.8 62.6 L${(88.8 + Math.cos(a) * 26).toFixed(2)} ${(62.6 + Math.sin(a) * 14).toFixed(2)}` }).join(' ')
+  return (
+    <g>
+      <Rim ds={[cap, lip, stem, back, longD(s2)]} />
+      <PForm c={c} d={stem} fill={STEM} sw={FW} on={<path d="M42.4 63 H48 V83 H42.4 Z" fill={STEMD} />} />
+      <PForm c={c} d={lip} fill={GILL} sw={FW} on={line('M18 61.4 C27 64.6 55 64.6 64 61.4', GL, RW)} />
+      <PForm c={c} d={cap} fill={EDGE} on={<>
+        <path d={ell(41, 47, 25, 11.4)} fill={CAP} />
+        <path d={ell(39.4, 43.4, 14.6, 6)} fill={DARK} />
+        {line('M27 46.4 q4 -2.4 8.4 -0.6 M47.6 43.4 q3.6 -1.6 7 0.4 M36 52.4 q3 -1.4 6.4 0 M53 50.6 q2.6 -1.6 5.6 -0.4 M29.4 54 q2 -1 4 0', FLECK, 0.85)}
+      </>} />
+      <PForm c={c} d={back} fill={EDGE} on={<path d={ell(88, 57.2, 26, 12.2)} fill={CAP} />} />
+      <PForm c={c} d={gills} fill={GILL} sw={FW} on={<path d={fan} stroke={GL} strokeWidth={RW} />} />
+      <PForm c={c} d={longD(s2)} fill={STEM} sw={FW} on={<path d={underD(s2, 0.15)} fill={STEMD} />} />
+    </g>
+  )
+}
+/** Taiwanese sausages (item 1305): two, plump and rose-red, a few flecks of their fat, glossy (a pale light along the top), the shade under;
+ * each end its casing twisted shut, a tail of string from it */
+function SausageArt({ c }: { c: Ctx }) {
+  const SKIN = '#c9503e', SHADE = '#a63c2f', LIT = '#e48a72', GLOSS = '#fbd9cc', FAT = '#eda08e', TWIST = '#b4463a', STRING = '#efe4c6'
+  const one = (x0: number, y0: number, x1: number, y1: number, bow: number, k: number) => {
+    const len = Math.hypot(x1 - x0, y1 - y0), a = along(x0, y0, x1, y1, bow, capsule(7.6, len))
+    // (at each end the casing pinched to a little knot touching the end, and the string's two short tails from it)
+    const ends = [[0, -1], [1, 1]].map(([t, s]) => {
+      const [px, py] = a.at(t), [qx, qy] = a.nrm(t), ux = qy * s, uy = -qx * s, kx = px + ux * 1.4, ky = py + uy * 1.4
+      const knot = `M${(kx + qx * 2.2).toFixed(2)} ${(ky + qy * 2.2).toFixed(2)} Q${(kx + ux * 4.6).toFixed(2)} ${(ky + uy * 4.6).toFixed(2)} ${(kx - qx * 2.2).toFixed(2)} ${(ky - qy * 2.2).toFixed(2)} Z`
+      const tx = kx + ux * 3, ty = ky + uy * 3
+      const tails = `M${tx.toFixed(2)} ${ty.toFixed(2)} q${(ux * 2.4 + qx * 1.6).toFixed(2)} ${(uy * 2.4 + qy * 1.6).toFixed(2)} ${(ux * 4.6 + qx * 1.2).toFixed(2)} ${(uy * 4.6 + qy * 1.2).toFixed(2)} M${tx.toFixed(2)} ${ty.toFixed(2)} q${(ux * 2.2 - qx * 1.4).toFixed(2)} ${(uy * 2.2 - qy * 1.4).toFixed(2)} ${(ux * 4 - qx * 1.8).toFixed(2)} ${(uy * 4 - qy * 1.8).toFixed(2)}`
+      return { d: knot, tails, el: <g key={t}>
+        <path d={tails} fill="none" stroke={PI} strokeWidth={1.5} strokeLinecap="round" />
+        <path d={tails} fill="none" stroke={STRING} strokeWidth={0.6} strokeLinecap="round" />
+        <path d={knot} fill={TWIST} stroke={PI} strokeWidth={FW} strokeLinejoin="round" />
+      </g> }
+    })
+    return { ds: [longD(a), ...ends.map((e) => e.d)], tails: ends.map((e) => e.tails), el: <g key={k}>
+      {ends.map((e) => e.el)}
+      <PForm c={c} d={longD(a)} fill={SKIN} on={<>
+        <path d={underD(a, 0.3)} fill={SHADE} />
+        {[0.16, 0.27, 0.39, 0.5, 0.62, 0.73, 0.85].map((t, i) => { const [x, y] = onA(a, t, [0.1, -0.35, 0.45, -0.1, 0.3, -0.4, 0.15][i]); return <ellipse key={i} cx={x} cy={y} rx={1.1} ry={0.75} fill={FAT} /> })}
+        <path d={alongD(a, -0.55, 0.1, 0.9)} fill="none" stroke={LIT} strokeWidth={1.6} strokeLinecap="round" />
+        <path d={alongD(a, -0.62, 0.16, 0.44)} fill="none" stroke={GLOSS} strokeWidth={1.2} strokeLinecap="round" />
+        <path d={alongD(a, -0.62, 0.52, 0.6)} fill="none" stroke={GLOSS} strokeWidth={1.2} strokeLinecap="round" />
+      </>} />
+    </g> }
+  }
+  const s = [one(16, 58, 100, 48, 1.4, 0), one(26, 75, 110, 66, 1.4, 1)]
+  return (
+    <g>
+      <path d={s.flatMap((x) => x.tails).join(' ')} fill="none" stroke={PAPER} strokeWidth={1.5 + 2.8} strokeLinecap="round" />
+      <Rim ds={s.flatMap((x) => x.ds)} />
+      {s.map((x) => x.el)}
+    </g>
+  )
+}
+/** negima (item 1305): a skewer of raw chicken thigh (pink, its fat paler) and the white of a leek between, cut across (its rings on top) */
+function NegimaArt({ c }: { c: Ctx }) {
+  const MEAT = '#f0b39b', MEATD = '#d98f77', FAT = '#f9dfcf', NEGI = '#f3f2df', NEGID = '#dfe1c0', CUT = '#e9eec8', RING = '#c4cf94'
+  const y = (x: number) => 64.4 - (x - 6) * 0.052
+  const meat = (x: number, k: number) => {
+    const w = [1, 1.07, 0.95, 1.05, 0.97, 1.09, 0.93, 1.03]
+    return { d: lump(x, y(x), 10.8, 9.8, w, 0.2 * k), el: <PForm key={`m${k}`} c={c} d={lump(x, y(x), 10.8, 9.8, w, 0.2 * k)} fill={MEATD} on={<>
+      <path d={lump(x - 2, y(x) - 2.2, 10.8, 9.8, w, 0.2 * k)} fill={MEAT} />
+      {line(`M${x - 7} ${y(x) - 1.2} q4.6 -3.8 10.4 -3 M${x - 3.4} ${y(x) + 4.6} q3.4 -1.8 8 -0.7`, FAT, 1.2)}
+    </>} /> }
+  }
+  const negi = (x: number, k: number) => {
+    const yy = y(x), body = `M${x - 6.2} ${yy - 8.6} L${x - 6.2} ${yy + 8} A6.2 2.3 0 0 0 ${x + 6.2} ${yy + 8} L${x + 6.2} ${yy - 8.6} Z`, top = ell(x, yy - 8.6, 6.2, 2.3)
+    return { ds: [body, top], el: <g key={`n${k}`}>
+      <PForm c={c} d={body} fill={NEGI} sw={FW} on={<><path d={`M${x + 2} ${yy - 11} H${x + 7} V${yy + 11} H${x + 2} Z`} fill={NEGID} />{line(`M${x - 3} ${yy - 5.6} V${yy + 8}`, NEGID, RW)}</>} />
+      <path d={top} fill={CUT} stroke={PI} strokeWidth={FW} />
+      <path d={`${ell(x, yy - 8.6, 3.9, 1.4)} ${ell(x, yy - 8.6, 1.7, 0.6)}`} fill="none" stroke={RING} strokeWidth={0.5} />
+    </g> }
+  }
+  const ms = [meat(22, 0), meat(60, 1), meat(98, 2)], ns = [negi(41, 0), negi(79, 1)]
+  return (
+    <g>
+      <Rim ds={[...ms.map((m) => m.d), ...ns.flatMap((n) => n.ds)]} />
+      <PStick x0={6} y0={64.4} x1={122} y1={58.4} />
+      {ns.map((n) => n.el)}
+      {ms.map((m) => m.el)}
+    </g>
+  )
+}
+/** pork belly skewered (item 1305): four thick slices, the pink of the meat in layers between white fat, the rind on top */
+function PorkBellyArt({ c }: { c: Ctx }) {
+  const MEAT = '#e59a88', MEATD = '#c97a6a', FAT = '#fbebe1', RIND = '#f5d8c6'
+  const y = (x: number) => 64.4 - (x - 6) * 0.052
+  const one = (x: number, k: number) => {
+    const yy = y(x), d = `M${x - 10.4} ${yy - 8} C${x - 5} ${yy - 10.4} ${x + 5} ${yy - 10.2} ${x + 10.4} ${yy - 8.2} C${x + 11.2} ${yy - 3} ${x + 11.2} ${yy + 3} ${x + 10.6} ${yy + 8} C${x + 5} ${yy + 10.2} ${x - 5} ${yy + 10.4} ${x - 10.6} ${yy + 8.2} C${x - 11.4} ${yy + 3} ${x - 11.4} ${yy - 3} ${x - 10.4} ${yy - 8} Z`
+    return { d, el: <PForm key={k} c={c} d={d} fill={MEAT} on={<>
+      <path d={`M${x - 12} ${yy - 12} H${x + 12} V${yy - 6.6} C${x + 4} ${yy - 7.8} ${x - 4} ${yy - 5.4} ${x - 12} ${yy - 6.8} Z`} fill={RIND} />
+      <path d={`M${x - 12} ${yy - 3.6} C${x - 4} ${yy - 2.2} ${x + 4} ${yy - 4.6} ${x + 12} ${yy - 3} V${yy - 0.8} C${x + 4} ${yy - 2.4} ${x - 4} ${yy} ${x - 12} ${yy - 1.2} Z`} fill={FAT} />
+      <path d={`M${x - 12} ${yy + 3.4} C${x - 4} ${yy + 4.8} ${x + 4} ${yy + 2.4} ${x + 12} ${yy + 4} V${yy + 6} C${x + 4} ${yy + 4.4} ${x - 4} ${yy + 6.8} ${x - 12} ${yy + 5.6} Z`} fill={FAT} />
+      <path d={`M${x + 6.4} ${yy - 12} H${x + 13} V${yy + 12} H${x + 7.4} Z`} fill={MEATD} opacity={0.55} />
+    </>} /> }
+  }
+  const s = [one(25, 0), one(50, 1), one(75, 2), one(100, 3)]
+  return <g><Rim ds={s.map((x) => x.d)} /><PStick x0={6} y0={64.4} x1={122} y1={58.4} />{s.map((x) => x.el)}</g>
+}
+/** rice blood cake (item 1305): three dark cubes on a skewer, their top lit, their side in shade, the rice in them as paler grains */
+function BloodCakeArt() {
+  const FRONT = '#4c2b32', TOP = '#6f474e', SIDE = '#361e22', GRAIN = '#7f5a60', PALE = '#a8868a'
+  const y = (x: number) => 66 - (x - 6) * 0.052
+  const one = (x: number, k: number) => {
+    const yy = y(x), front = `M${x - 10.4} ${yy - 8} H${x + 9.6} V${yy + 10} H${x - 10.4} Z`
+    const top = `M${x - 10.4} ${yy - 8} L${x - 6.6} ${yy - 12.4} H${x + 13.4} L${x + 9.6} ${yy - 8} Z`
+    const side = `M${x + 9.6} ${yy - 8} L${x + 13.4} ${yy - 12.4} V${yy + 5.6} L${x + 9.6} ${yy + 10} Z`
+    return { ds: [front, top, side], el: <g key={k}>
+      <path d={side} fill={SIDE} stroke={PI} strokeWidth={FW} strokeLinejoin="round" />
+      <path d={top} fill={TOP} stroke={PI} strokeWidth={FW} strokeLinejoin="round" />
+      <path d={front} fill={FRONT} stroke={PI} strokeWidth={OW} strokeLinejoin="round" />
+      {strew(x - 9, yy - 6.6, x + 8.6, yy + 8.6, 3, 3 + k).map(([gx, gy], i) => <ellipse key={i} cx={gx} cy={gy} rx={0.7} ry={0.45} fill={i % 3 ? GRAIN : PALE} />)}
+      {strew(x - 7, yy - 11.4, x + 11, yy - 9, 2.6, 7 + k).map(([gx, gy], i) => <ellipse key={`t${i}`} cx={gx} cy={gy} rx={0.6} ry={0.36} fill={PALE} />)}
+    </g> }
+  }
+  const s = [one(30, 0), one(60, 1), one(90, 2)]
+  return <g><Rim ds={s.flatMap((x) => x.ds)} /><PStick x0={6} y0={66} x1={122} y1={60} />{s.map((x) => x.el)}</g>
+}
+/** a pod printed (a pepper, an okra): along its bowed line, its shade along the underside, its light along the top, its cap and stem at the
+ * end; marks over it (its wrinkles, its ridges) */
+function pod(c: Ctx, a: Along, k: number, { fill, shade, lit, cap, marks }: { fill: string; shade: string; lit: string; cap: string; marks?: ReactNode }) {
+  const [ex, ey] = a.at(1), [qx, qy] = a.nrm(1), dx = qy, dy = -qx
+  const capD = `M${(ex + qx * a.hw(0.93) * 1.1).toFixed(2)} ${(ey + qy * a.hw(0.93) * 1.1).toFixed(2)} Q${(ex + dx * 4.6).toFixed(2)} ${(ey + dy * 4.6).toFixed(2)} ${(ex - qx * a.hw(0.93) * 1.1).toFixed(2)} ${(ey - qy * a.hw(0.93) * 1.1).toFixed(2)} Q${(ex - dx * 1.6).toFixed(2)} ${(ey - dy * 1.6).toFixed(2)} ${(ex + qx * a.hw(0.93) * 1.1).toFixed(2)} ${(ey + qy * a.hw(0.93) * 1.1).toFixed(2)} Z`
+  const stem = `M${(ex + dx * 3.6).toFixed(2)} ${(ey + dy * 3.6).toFixed(2)} q${(dx * 4 - qx * 2).toFixed(2)} ${(dy * 4 - qy * 2).toFixed(2)} ${(dx * 6 - qx * 5).toFixed(2)} ${(dy * 6 - qy * 5).toFixed(2)}`
+  return { ds: [longD(a), capD], el: <g key={k}>
+    <path d={stem} fill="none" stroke={PAPER} strokeWidth={2.2 + 2.8} strokeLinecap="round" />
+    <path d={stem} fill="none" stroke={PI} strokeWidth={2.4} strokeLinecap="round" />
+    <path d={stem} fill="none" stroke={cap} strokeWidth={1.1} strokeLinecap="round" />
+    <PForm c={c} d={longD(a)} fill={fill} on={<>
+      <path d={underD(a, 0.28)} fill={shade} />
+      <path d={alongD(a, -0.55, 0.12, 0.84)} fill="none" stroke={lit} strokeWidth={1.3} strokeLinecap="round" />
+      {marks}
+    </>} />
+    <path d={capD} fill={cap} stroke={PI} strokeWidth={FW} strokeLinejoin="round" />
+  </g> }
+}
+/** shishito (item 1305): a little heap of them, short and plump, blunt at the tip, a crease or two along each and wrinkled across, their caps
+ * and stems */
+function ShishitoArt({ c }: { c: Ctx }) {
+  // (blunt at the tip, fullest past the middle, narrowing into its cap)
+  const prof = (w: number) => (t: number) => w * (0.72 + 0.28 * Math.sin(Math.PI * Math.min(1, t * 0.8))) * Math.sqrt(Math.min(1, t * 5)) * Math.sqrt(Math.min(1, (1 - t) * 12))
+  const ps = [along(14, 52, 58, 46.6, -1.4, prof(6.2)), along(62, 50.6, 104, 44.4, 1.2, prof(6)),
+    along(8, 70.4, 52, 65, 1.2, prof(6.4)), along(50, 75, 96, 68.4, -1.3, prof(6.6))]
+  const ws = ps.map((a, k) => pod(c, a, k, { fill: '#68a947', shade: '#4f8a35', lit: '#a2d47c', cap: '#86a84e', marks: <>
+    {[-0.15, 0.42].map((s, i) => <path key={`c${i}`} d={alongD(a, s, 0.08, 0.86)} fill="none" stroke="#4a8431" strokeWidth={0.6} strokeLinecap="round" />)}
+    {[0.22, 0.4, 0.58, 0.74].map((t, i) => <path key={i} d={acrossD(a, t, i % 2 ? -0.75 : -0.1, i % 2 ? -0.2 : 0.5)} fill="none" stroke="#4a8431" strokeWidth={0.55} strokeLinecap="round" />)}
+  </> }))
+  return <g><Rim ds={ws.flatMap((w) => w.ds)} />{ws.map((w) => w.el)}</g>
+}
+/** king oyster mushrooms (item 1305): two lying, each a thick white stem (its fibres along it, its gills running down from the cap) and a
+ * small flat brown cap at its end */
+function KingOysterArt({ c }: { c: Ctx }) {
+  const STEM = '#f2eada', SHADE = '#ddd0b5', FIBRE = '#e2d6be', CAP = '#b8916a', CAPD = '#94704d'
+  const one = (x0: number, y0: number, x1: number, y1: number, w: number, k: number) => {
+    const a = along(x0, y0, x1, y1, -0.8, (t) => w * (1.08 - 0.22 * t) * Math.sqrt(Math.min(1, t * 9)))
+    const [ex, ey] = a.at(1), [qx, qy] = a.nrm(1), dx = qy, dy = -qx, R = w * 1.75
+    const cap = `M${(ex + qx * R - dx * 1).toFixed(2)} ${(ey + qy * R - dy * 1).toFixed(2)} C${(ex + qx * R * 0.9 + dx * 6.4).toFixed(2)} ${(ey + qy * R * 0.9 + dy * 6.4).toFixed(2)} ${(ex - qx * R * 0.9 + dx * 6.4).toFixed(2)} ${(ey - qy * R * 0.9 + dy * 6.4).toFixed(2)} ${(ex - qx * R - dx * 1).toFixed(2)} ${(ey - qy * R - dy * 1).toFixed(2)} C${(ex - qx * R * 0.5 + dx * 1.4).toFixed(2)} ${(ey - qy * R * 0.5 + dy * 1.4).toFixed(2)} ${(ex + qx * R * 0.5 + dx * 1.4).toFixed(2)} ${(ey + qy * R * 0.5 + dy * 1.4).toFixed(2)} ${(ex + qx * R - dx * 1).toFixed(2)} ${(ey + qy * R - dy * 1).toFixed(2)} Z`
+    return { ds: [longD(a), cap], el: <g key={k}>
+      <PForm c={c} d={longD(a)} fill={STEM} on={<>
+        <path d={underD(a, 0.3)} fill={SHADE} />
+        {[-0.5, -0.1, 0.55].map((s, i) => <path key={i} d={alongD(a, s, 0.08, 0.8)} fill="none" stroke={FIBRE} strokeWidth={0.7} />)}
+        {[-0.7, -0.35, 0, 0.35, 0.7].map((s, i) => <path key={`g${i}`} d={`M${onA(a, 0.8, s).map((v) => v.toFixed(2)).join(' ')} L${onA(a, 1, s * 1.2).map((v) => v.toFixed(2)).join(' ')}`} fill="none" stroke="#cbbb98" strokeWidth={0.6} />)}
+      </>} />
+      <PForm c={c} d={cap} fill={CAP} sw={FW} on={<path d={`M${(ex + dx * 3.4 - qx * R).toFixed(2)} ${(ey + dy * 3.4 - qy * R).toFixed(2)} L${(ex + dx * 9 - qx * R).toFixed(2)} ${(ey + dy * 9 - qy * R).toFixed(2)} L${(ex + dx * 9 + qx * R).toFixed(2)} ${(ey + dy * 9 + qy * R).toFixed(2)} L${(ex + dx * 3.4 + qx * R).toFixed(2)} ${(ey + dy * 3.4 + qy * R).toFixed(2)} Z`} fill={CAPD} />} />
+    </g> }
+  }
+  const s = [one(12, 54, 84, 50, 7.4, 0), one(26, 74, 100, 69, 7.8, 1)]
+  return <g><Rim ds={s.flatMap((x) => x.ds)} />{s.map((x) => x.el)}</g>
+}
+/** asparagus (item 1305): a bundle of five green spears, their tips budded (a touch of purple) and scaled along them, their cut ends pale,
+ * a red tape round them */
+function AsparagusArt({ c }: { c: Ctx }) {
+  const GREEN = '#78ab4c', SHADE = '#5e9139', SCALE = '#4b7a2e', TIP = '#6b8f3e', PURPLE = '#7c5a78', CUT = '#e2ebc7'
+  const prof = (t: number) => (t < 0.8 ? 3.1 : t < 0.9 ? 3.1 + (t - 0.8) * 4 : 3.5 * Math.sqrt(Math.max(0, (1 - t) / 0.1)))
+  const sp = [[10, 50, 112, 44], [8, 57, 116, 53], [11, 64, 113, 62], [8, 71, 115, 71], [12, 78, 110, 80]].map(([x0, y0, x1, y1]) => along(x0, y0, x1, y1, -0.6, prof))
+  return (
+    <g>
+      <Rim ds={[...sp.map(longD), 'M26 45 L34 45 L35 84 L27 84 Z']} />
+      {sp.map((a, k) => (
+        <g key={k}>
+          <PForm c={c} d={longD(a)} fill={GREEN} sw={FW} on={<>
+            <path d={underD(a, 0.2)} fill={SHADE} />
+            <path d={`M${pp([...a.side(-1.2).filter((_, i) => a.ts[i] > 0.84), ...a.side(1.2).filter((_, i) => a.ts[i] > 0.84).reverse()])} Z`} fill={TIP} />
+            {[0.88, 0.92, 0.96].map((t, i) => <path key={i} d={acrossD(a, t, -1, 1)} fill="none" stroke={PURPLE} strokeWidth={0.7} />)}
+            {[0.3, 0.46, 0.6, 0.72].map((t, i) => { const [x, y] = onA(a, t, i % 2 ? 0.5 : -0.5); return <path key={`s${i}`} d={`M${(x - 1.6).toFixed(2)} ${(y + (i % 2 ? -1 : 1)).toFixed(2)} L${x.toFixed(2)} ${y.toFixed(2)} L${(x + 1.8).toFixed(2)} ${(y + (i % 2 ? -1 : 1) * 0.4).toFixed(2)}`} fill="none" stroke={SCALE} strokeWidth={0.6} /> })}
+          </>} />
+          <path d={ell(a.at(0)[0], a.at(0)[1], 1.1, 3)} fill={CUT} stroke={PI} strokeWidth={0.6} />
+        </g>
+      ))}
+      <path d="M26 45 L34 45 L35 84 L27 84 Z" fill="#cf4a3a" stroke={PI} strokeWidth={FW} strokeLinejoin="round" />
+      {line('M28.6 46 L29.6 83', '#e88a7c', 0.8)}
+    </g>
+  )
+}
+/** okra (item 1305): three pods, ridged and tapering to a curled tip, fuzzed, their pale caps */
+function OkraArt({ c }: { c: Ctx }) {
+  const prof = (w: number) => (t: number) => w * Math.pow(Math.min(1, t / 0.86), 0.8) * Math.sqrt(Math.min(1, (1 - t) * 14))
+  const ps = [along(12, 56, 86, 49, -2, prof(7)), along(22, 70, 100, 64, 1.6, prof(7.4)), along(36, 83, 112, 77, -1.4, prof(6.6))]
+  const ws = ps.map((a, k) => pod(c, a, k, { fill: '#6aa84a', shade: '#538f37', lit: '#94c870', cap: '#a8cc72', marks: <>
+    {[-0.45, 0.2, 0.7].map((s, i) => <path key={i} d={alongD(a, s, 0.06, 0.9)} fill="none" stroke="#467c2e" strokeWidth={0.7} />)}
+    {strewOn(a, 3, 21 + k).map(([x, y], i) => <circle key={`f${i}`} cx={x} cy={y} r={0.34} fill="#c8e4a8" opacity={0.9} />)}
+  </> }))
+  return <g><Rim ds={ws.flatMap((w) => w.ds)} />{ws.map((w) => w.el)}</g>
+}
+/** Japanese leeks (item 1305): two, each its long white shaft from its roots, greening toward its leaves, the leaves parting at the right; the
+ * one behind a little higher */
+function NegiArt({ c }: { c: Ctx }) {
+  const WHITE = '#f4f2e4', SHADE = '#e0dfc6', PALE = '#e3eebf', GREENING = '#cde29c', LEAF = '#5f9e42', LEAFD = '#4a8433', LEAFL = '#8fc66c'
+  const one = (dx: number, dy: number, s: number, k: number) => {
+    const shaft = along(12 + dx, 72 + dy, 80 + dx, 62 + dy, -0.6, (t) => 7.8 * s * Math.sqrt(Math.min(1, t * 10)))
+    const leaf = (x0: number, y0: number, ex: number, ey: number, bow: number, w: number) =>
+      along(x0 + dx, y0 + dy, x0 + dx + ex * s, y0 + dy + ey * s, bow, (t) => w * s * (1 - 0.55 * t) * Math.sqrt(Math.min(1, (1 - t) * 8)))
+    const leaves = [leaf(78, 61.2, 40, -14.2, -1.6, 4.8), leaf(78, 64.8, 41, 3.2, 1.4, 4.6), leaf(76, 62, 26, -17, -2, 3.8)]
+    const [rx, ry] = shaft.at(0)
+    const roots = Array.from({ length: 9 }, (_, i) => { const a = Math.PI * (0.62 + (i / 8) * 0.8); return `M${rx.toFixed(2)} ${(ry - 4.4 + i * 1.1).toFixed(2)} q${(Math.cos(a) * 3).toFixed(2)} ${(Math.sin(a) * 2).toFixed(2)} ${(Math.cos(a) * 7.4).toFixed(2)} ${(Math.sin(a) * 5).toFixed(2)}` }).join(' ')
+    return { ds: [longD(shaft), ...leaves.map(longD)], roots, el: <g key={k}>
+      <path d={roots} fill="none" stroke="#bfae86" strokeWidth={0.7} strokeLinecap="round" />
+      {leaves.map((a, j) => <PForm key={j} c={c} d={longD(a)} fill={LEAF} sw={FW} on={<><path d={underD(a, 0.15)} fill={LEAFD} /><path d={alongD(a, -0.5, 0.06, 0.8)} fill="none" stroke={LEAFL} strokeWidth={1} strokeLinecap="round" /></>} />)}
+      <PForm c={c} d={longD(shaft)} fill={WHITE} on={<>
+        <path d={`M${pp([...shaft.side(-1.2).filter((_, i) => shaft.ts[i] > 0.62), ...shaft.side(1.2).filter((_, i) => shaft.ts[i] > 0.62).reverse()])} Z`} fill={PALE} />
+        <path d={`M${pp([...shaft.side(-1.2).filter((_, i) => shaft.ts[i] > 0.84), ...shaft.side(1.2).filter((_, i) => shaft.ts[i] > 0.84).reverse()])} Z`} fill={GREENING} />
+        <path d={underD(shaft, 0.3)} fill={SHADE} opacity={0.7} />
+        {[-0.45, 0.1].map((s2, i) => <path key={i} d={alongD(shaft, s2, 0.08, 0.95)} fill="none" stroke="#dcdac2" strokeWidth={0.7} />)}
+      </>} />
+      <path d={ell(rx + 0.6, ry, 1.8, 6.2 * s)} fill="#e6dcbc" stroke={PI} strokeWidth={0.7} />
+    </g> }
+  }
+  const ls = [one(6, -11, 0.86, 0), one(0, 3, 1, 1)]
+  return (
+    <g>
+      <path d={ls.map((l) => l.roots).join(' ')} fill="none" stroke={PAPER} strokeWidth={0.7 + 2.8} strokeLinecap="round" />
+      <Rim ds={ls.flatMap((l) => l.ds)} />
+      {ls.map((l) => l.el)}
+    </g>
+  )
+}
+/** carrots (item 1305): two, their shoulders broad and their tops cut to a few feathery fronds, tapering to a point, ringed with fine lines,
+ * a root hair or two */
+function CarrotArt({ c }: { c: Ctx }) {
+  const ORANGE = '#ee8b34', SHADE = '#d26d24', RING = '#bf6118', TOP = '#6aa84a'
+  const prof = (w: number) => (t: number) => (w * Math.pow(1 - t, 0.8) + 0.5) * Math.sqrt(Math.min(1, t * 9))
+  const cs = [along(22, 52, 110, 45, -1.4, prof(8)), along(16, 70, 106, 76, 1.2, prof(8.6))]
+  const fronds = [[22, 51, 8, 37], [21, 53, 4, 48], [16, 68, 4, 60], [17, 71, 3, 76]]
+  return (
+    <g>
+      <g fill="none" stroke={PAPER} strokeWidth={1.4 + 2.8} strokeLinecap="round">{fronds.map(([x0, y0, x1, y1], i) => <path key={i} d={`M${x0} ${y0} L${x1} ${y1}`} />)}</g>
+      <Rim ds={cs.map(longD)} />
+      {fronds.map(([x0, y0, x1, y1], i) => (
+        <g key={`f${i}`}>
+          <path d={`M${x0} ${y0} L${x1} ${y1}`} stroke={PI} strokeWidth={1.6} strokeLinecap="round" />
+          <path d={`M${x0} ${y0} L${x1} ${y1}`} stroke={TOP} strokeWidth={0.7} strokeLinecap="round" />
+          {[0.35, 0.6, 0.85].map((t, j) => { const x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t; return <path key={j} d={`${ell(x - 1.4, y - 1.4, 1.5, 1)} ${ell(x + 1.4, y + 1.2, 1.5, 1)}`} fill={TOP} stroke={PI} strokeWidth={0.45} /> })}
+        </g>
+      ))}
+      {cs.map((a, k) => (
+        <PForm key={k} c={c} d={longD(a)} fill={ORANGE} on={<>
+          <path d={underD(a, 0.25)} fill={SHADE} />
+          {[0.18, 0.3, 0.42, 0.54, 0.66, 0.78, 0.88].map((t, i) => <path key={i} d={acrossD(a, t, i % 2 ? -0.95 : 0.2, i % 2 ? -0.3 : 0.95)} fill="none" stroke={RING} strokeWidth={0.7} strokeLinecap="round" />)}
+          <path d={alongD(a, -0.55, 0.06, 0.6)} fill="none" stroke="#f6aa64" strokeWidth={1.2} strokeLinecap="round" />
+        </>} />
+      ))}
+      {cs.map((a, k) => [0.36, 0.62].map((t, i) => { const [x, y] = onA(a, t, k ? 1 : -1); return <path key={`h${k}${i}`} d={`M${x.toFixed(2)} ${y.toFixed(2)} l${k ? 1.6 : 1.4} ${k ? 2.4 : -2.6}`} stroke={PI} strokeWidth={0.5} strokeLinecap="round" /> }))}
+    </g>
+  )
+}
+/** a daikon (item 1305): one lying long, white, green at its shoulder, its leaves cut short and fanned, tapering to its root; faint rings, the
+ * pits of its root hairs */
+function DaikonArt({ c }: { c: Ctx }) {
+  const WHITE = '#f6f3e6', SHADE = '#e2ddc8', GREEN = '#d3e6ae', LEAF = '#6aa84a', LEAFD = '#548f38'
+  const a = along(24, 60, 116, 66, 0.6, (t) => 11.4 * (t < 0.5 ? 1 : 1 - Math.pow((t - 0.5) / 0.5, 1.5) * 0.94) * Math.sqrt(Math.min(1, t * 7)))
+  const leaves = [lump(16, 44, 9.6, 4.2, [1, 0.9, 1.08, 0.86, 1, 0.9, 1.08, 0.86], -0.75), lump(11, 55, 9.6, 4.2, [1, 0.9, 1.08, 0.86, 1, 0.9, 1.08, 0.86], -0.15), lump(14, 68, 9, 4, [1, 0.9, 1.08, 0.86, 1, 0.9, 1.08, 0.86], 0.45)]
+  return (
+    <g>
+      <Rim ds={[longD(a), ...leaves]} />
+      {leaves.map((d, k) => <PForm key={k} c={c} d={d} fill={LEAF} sw={FW} on={<path d={`M0 ${50 + k * 12} L40 ${54 + k * 12} V100 H0 Z`} fill={LEAFD} opacity={0.6} />} />)}
+      {line('M24 56 L12 45 M24 59 L8 55 M24 62 L10 68', '#3f7135', 0.7)}
+      <PForm c={c} d={longD(a)} fill={WHITE} on={<>
+        <path d={`M${pp([...a.side(-1.2).filter((_, i) => a.ts[i] < 0.2), ...a.side(1.2).filter((_, i) => a.ts[i] < 0.2).reverse()])} Z`} fill={GREEN} />
+        <path d={underD(a, 0.35)} fill={SHADE} />
+        {[0.3, 0.42, 0.55, 0.68].map((t, i) => <path key={i} d={acrossD(a, t, -0.8, -0.2)} fill="none" stroke="#e4dfca" strokeWidth={0.7} />)}
+        {[0.34, 0.5, 0.64, 0.76, 0.86].map((t, i) => { const [x, y] = onA(a, t, i % 2 ? 0.6 : 0.1); return <path key={`p${i}`} d={`M${(x - 1.2).toFixed(2)} ${y.toFixed(2)} h2.4`} stroke="#cfc8ae" strokeWidth={0.6} strokeLinecap="round" /> })}
+      </>} />
+      {line(`M${a.at(1)[0].toFixed(2)} ${a.at(1)[1].toFixed(2)} q3 0.6 5 2.4`, PI, 0.6)}
+    </g>
+  )
+}
+/** a polygon with its corners rounded `r` (each corner a curve from `r` before it to `r` after it) */
+const roundPoly = (p: number[][], r: number) => {
+  const n = p.length, f = (v: number) => v.toFixed(1)
+  const cut = (a: number[], b: number[]) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.min(r, l / 2) / l; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k] }
+  let d = ''
+  p.forEach((q, i) => {
+    const a = cut(q, p[(i - 1 + n) % n]), b = cut(q, p[(i + 1) % n])
+    d += `${i ? ' L' : 'M'}${f(a[0])} ${f(a[1])} Q${f(q[0])} ${f(q[1])} ${f(b[0])} ${f(b[1])}`
+  })
+  return `${d} Z`
+}
+/** kirimochi (item 1305): a little stack of rice cakes, soft-edged blocks (two lying, one leant on them), their tops a soft white dusted with
+ * starch, their sides a little warmer, the dust fallen round them */
+function MochiArt({ c }: { c: Ctx }) {
+  const TOP = '#fdf9ef', FRONT = '#f1e9d6', SIDE = '#e3d8bd', EDGE = '#d3c6a6', DUST = '#e7dec8'
+  // (a block from its front's bottom left corner (x, y), `w` wide, `h` high, `dx`, `dy` deep, turned `rot` about that corner)
+  const one = (x: number, y: number, w: number, h: number, dx: number, dy: number, rot: number, k: number) => {
+    const r = (rot * Math.PI) / 180, P = (px: number, py: number) => [x + px * Math.cos(r) - py * Math.sin(r), y + px * Math.sin(r) + py * Math.cos(r)]
+    const out = roundPoly([P(0, 0), P(w, 0), P(w + dx, -dy), P(w + dx, -dy - h), P(dx, -dy - h), P(0, -h)], 3)
+    const top = roundPoly([P(0, -h), P(w, -h), P(w + dx, -dy - h), P(dx, -dy - h)], 2.6)
+    const side = `M${P(w, -h).map((v) => v.toFixed(2)).join(' ')} L${P(w + dx, -dy - h).map((v) => v.toFixed(2)).join(' ')} L${P(w + dx + 4, -dy - h).map((v) => v.toFixed(2)).join(' ')} L${P(w + dx + 4, 4).map((v) => v.toFixed(2)).join(' ')} L${P(w, 4).map((v) => v.toFixed(2)).join(' ')} Z`
+    const [ax, ay] = P(0, -h), [bx, by] = P(w, -h), [cx, cy] = P(w + dx, -dy - h), [ex, ey] = P(w, 0)
+    const [tx0, ty0] = P(dx * 0.2 + 2, -h - dy * 0.8), [tx1, ty1] = P(w + dx * 0.5 - 2, -h - dy * 0.15)
+    return { d: out, el: <PForm key={k} c={c} d={out} fill={FRONT} on={<>
+      <path d={side} fill={SIDE} />
+      <path d={top} fill={TOP} />
+      {strew(Math.min(tx0, tx1), Math.min(ty0, ty1), Math.max(tx0, tx1), Math.max(ty0, ty1), 3.4, 5 + k).map(([px, py], i) => <circle key={i} cx={px} cy={py} r={0.55} fill={DUST} />)}
+      {/* (its edges soft: drawn faint, not inked) */}
+      <path d={`M${(ax + 1.4).toFixed(2)} ${ay.toFixed(2)} L${(bx - 0.6).toFixed(2)} ${by.toFixed(2)} L${cx.toFixed(2)} ${cy.toFixed(2)} M${bx.toFixed(2)} ${(by + 0.6).toFixed(2)} L${ex.toFixed(2)} ${(ey - 1.6).toFixed(2)}`} fill="none" stroke={EDGE} strokeWidth={0.8} strokeLinecap="round" strokeLinejoin="round" />
+    </>} /> }
+  }
+  const s = [one(12, 80, 30, 9, 7, 9.6, 0, 0), one(48, 82, 30, 9, 7, 9.6, 0, 1), one(30, 66.4, 30, 9, 7, 9.6, -7, 2), one(84, 78, 26, 8.4, 6.4, 9, 4, 3)]
+  const dust = strew(8, 82, 118, 86, 3.2, 41).filter(([x], i) => i % 3 !== 1 && (x < 14 || x > 40))
+  return (
+    <g>
+      <Rim ds={s.map((x) => x.d)} />
+      {s.map((x) => x.el)}
+      {dust.map(([x, y], i) => <circle key={`f${i}`} cx={x} cy={y} r={i % 2 ? 0.45 : 0.6} fill="#fffaf0" opacity={0.9} />)}
+    </g>
+  )
+}
+/** a bowl of miso soup (item 1305): a black lacquered bowl, red inside its rim, the miso's cloudy brown with tofu, wakame and rings of leek,
+ * steam over it */
+function MisoArt({ c }: { c: Ctx }) {
+  const bowl = 'M33 52 C33 67 46 79 64 79 C82 79 95 67 95 52 Z', foot = 'M53 77.6 L51.6 84.4 H76.4 L75 77.6 Z', rim = ell(64, 52, 31, 8.8)
+  const steam = 'M50 44 c-3 -3 2 -5 -1 -8.6 M64 42.6 c-3 -3 2 -5 -1 -8.6 M78 44 c-3 -3 2 -5 -1 -8.6'
+  return (
+    <g>
+      <path d={steam} fill="none" stroke={PAPER} strokeWidth={1 + 2.8} strokeLinecap="round" />
+      <Rim ds={[bowl, foot, rim]} />
+      <path d={steam} fill="none" stroke="#b9b0a2" strokeWidth={1} strokeLinecap="round" />
+      <PForm c={c} d={foot} fill="#2e211d" sw={FW} />
+      <PForm c={c} d={bowl} fill="#3a2a25" on={<><path d="M80 50 C84 62 80 72 70 79 H98 V50 Z" fill="#2a1d19" />{line('M40 58 C44 66 50 71 56 73.6', '#5a4740', 1.2)}</>} />
+      <path d={rim} fill="#9c3024" stroke={PI} strokeWidth={FW} />
+      <PForm c={c} d={ell(64, 52.8, 27.4, 6.8)} fill="#c98a42" sw={0.8} on={<>
+        <path d={ell(67, 55.6, 27.4, 6.8)} fill="#b47a36" />
+        {[[50, 51.6], [70, 54.4], [79, 51.2]].map(([x, y], i) => <path key={i} d={`M${x - 3.6} ${y - 1.6} L${x + 3.2} ${y - 2.2} L${x + 4} ${y + 1.6} L${x - 2.8} ${y + 2.2} Z`} fill="#fbf6ea" stroke={PI} strokeWidth={0.6} />)}
+        {[[58, 54.6, 4.4, 1.8], [86, 54, 3.6, 1.5], [44, 54.4, 3.4, 1.4]].map(([x, y, rx, ry], i) => <path key={`w${i}`} d={ell(x, y, rx, ry)} fill="#3f5a2e" stroke={PI} strokeWidth={0.5} />)}
+        {[[62, 50.2], [74, 51], [54, 52.4], [91, 52]].map(([x, y], i) => <path key={`n${i}`} d={ell(x, y, 1.6, 0.9)} fill="#86b85a" stroke="#4f7e34" strokeWidth={0.5} />)}
+      </>} />
+    </g>
+  )
+}
+/** a bonito flake (katsuobushi): a thin shaving, ruffled at its edge, at (x, y), `s` big, turned `rot` (radians); `dx`, `dy` it moved */
+const flake = (x: number, y: number, s: number, rot: number, k: number, dx = 0, dy = 0) =>
+  lump(x + dx, y + dy, 5.6 * s, 3.2 * s, [1, 0.9, 1.04, 0.86, 1, 0.9, 1.05, 0.85, 0.98, 0.9, 1.03, 0.87].map((v, i) => v + (((i + k) * 7) % 5) * 0.02), rot)
+/** tamagoyaki's dashi (item 1305): a glass jug of amber dashi (bonito flakes floating), a little dish heaped with bonito flakes beside it */
+function DashiArt({ c }: { c: Ctx }) {
+  const GLASS = '#e6efe9', DASHI = '#dca04a', DASHID = '#c4883a', FLAKES = [['#f7e2d2', '#e6bda3'], ['#efcfb8', '#dbab8e'], ['#f3d9c6', '#e2b498']]
+  const jug = 'M58 40 H90 L91.4 44 C91.6 58 91 72 90 82.4 C89.8 85 88 86.4 85.4 86.4 H62.6 C60 86.4 58.2 85 58 82.4 C57 72 56.4 58 56.6 44 L54.4 40.6 Z'
+  const handle = 'M90.6 50 C99 50 101.6 54 101.6 61 C101.6 68 98.6 72.6 90.4 72.8 L90.6 68.2 C95.4 68 97 65.4 97 61 C97 56.6 95.6 54.6 90.6 54.6 Z'
+  // (a small white dish, its rim seen a little from above, the flakes heaped high in it, fluffy, each lit at its top left)
+  const dish = 'M8 78.4 C8 75.6 18 74 30 74 C42 74 52 75.6 52 78.4 C51 83.4 42 86.6 30 86.6 C18 86.6 9 83.4 8 78.4 Z'
+  const fl = [[15, 75.4, 0.9, -0.2], [24, 76.2, 0.95, 0.3], [34, 75.8, 0.9, -0.4], [43, 75.6, 0.85, 0.5], [19, 70.8, 0.9, 0.6], [29, 70.4, 0.95, -0.3],
+    [39, 70.6, 0.9, 0.2], [24, 65.8, 0.9, -0.6], [34, 65.4, 0.92, 0.4], [44, 70, 0.8, -0.9], [29, 61, 0.88, 0.1], [14, 70.6, 0.75, 1.1], [37, 61.6, 0.78, -0.5]]
+  return (
+    <g>
+      <Rim ds={[jug, handle, dish, ...fl.map(([x, y, s2, r], k) => flake(x, y, s2, r, k))]} />
+      <PForm c={c} d={handle} fill={GLASS} sw={FW} />
+      <PForm c={c} d={jug} fill={GLASS} on={<>
+        <path d="M50 52.6 C62 51.4 80 53.6 96 52.4 V90 H50 Z" fill={DASHI} />
+        <path d="M78 50 V90 H96 V50 Z" fill={DASHID} opacity={0.6} />
+        {[[66, 56], [74, 58.4], [82, 55.6], [70, 64]].map(([x, y], i) => <path key={i} d={`M${x - 2} ${y} q2 -1.8 4 0`} fill="none" stroke="#f2cdb2" strokeWidth={0.9} />)}
+        {line('M61 47 V80', '#ffffff', 1.4)}
+        {line('M84 60 h4 M84 68 h4 M84 76 h4', '#8b6a3a', 0.6)}
+      </>} />
+      <PForm c={c} d={dish} fill="#f7f3ea" on={<path d={ell(30, 82.6, 22, 5)} fill="#e4ddcf" />} />
+      {fl.map(([x, y, s2, r], k) => <PForm key={k} c={c} d={flake(x, y, s2, r, k)} fill={FLAKES[k % 3][1]} sw={0.6} on={<path d={flake(x, y, s2, r, k, -1, -1.1)} fill={FLAKES[k % 3][0]} />} />)}
+    </g>
+  )
+}
+/** chicken rice's makings (item 1305): a dish of diced chicken and onion, a bottle of ketchup standing beside it */
+function ChickenRiceArt({ c }: { c: Ctx }) {
+  const dish = 'M10 70 C10 64 28 61.4 46 61.4 C64 61.4 82 64 82 70 C82 76.6 66 81.4 46 81.4 C26 81.4 10 76.6 10 70 Z'
+  const bottle = 'M94 36.4 H100 L101 41 C106 43 108.6 47 108.6 52 V83 C108.6 85.6 106.6 87 104 87 H90 C87.4 87 85.4 85.6 85.4 83 V52 C85.4 47 88 43 93 41 Z'
+  const bits = [[26, 66, 'c'], [34, 63.6, 'o'], [42, 66.6, 'c'], [52, 64, 'o'], [60, 67, 'c'], [30, 70.4, 'o'], [48, 70, 'c'], [66, 64.6, 'o'], [38, 72.2, 'c'], [58, 72, 'o'], [72, 68.4, 'c'], [20, 69, 'c']] as const
+  return (
+    <g>
+      <Rim ds={[dish, bottle]} />
+      <PForm c={c} d={dish} fill="#f6f1e6" on={<path d={ell(46, 74.4, 36, 8)} fill="#e6dcc8" />} />
+      <path d={ell(46, 69, 30, 6.4)} fill="#ece3d0" stroke="#d6c9ae" strokeWidth={0.6} />
+      {bits.map(([x, y, k], i) => k === 'c'
+        ? <path key={i} d={`M${x - 3} ${y - 2.4} L${x + 3.2} ${y - 2.8} L${x + 3.6} ${y + 2.2} L${x - 2.6} ${y + 2.6} Z`} fill="#f0b6a0" stroke={PI} strokeWidth={0.6} strokeLinejoin="round" />
+        : <path key={i} d={`M${x - 2} ${y - 1.6} L${x + 2.2} ${y - 1.8} L${x + 2.4} ${y + 1.6} L${x - 1.8} ${y + 1.8} Z`} fill="#fbf7e8" stroke="#b5a98a" strokeWidth={0.55} strokeLinejoin="round" />)}
+      <PForm c={c} d={bottle} fill="#d83a2a" on={<>
+        <path d="M100 40 C105 44 108.6 47 108.6 52 V90 H100 Z" fill="#b82c20" />
+        <path d="M84 58 H110 V74 H84 Z" fill={PAPER} />
+        <path d="M84 72 H110 V74 H84 Z" fill="#e5c34a" />
+      </>} />
+      <path d="M93 36.4 H101 L100.4 31.6 C99.4 30 94.6 30 93.6 31.6 Z" fill="#f4efe2" stroke={PI} strokeWidth={FW} strokeLinejoin="round" />
+      <path d={ell(97, 64.4, 5.2, 4)} fill="#d83a2a" stroke={PI} strokeWidth={0.6} />
+      <path d="M95.4 64.6 q1.6 -2.6 3.2 0 q-1.6 1.6 -3.2 0 Z" fill="#6aa84a" />
+    </g>
+  )
+}
+/** a hand roll's makings (item 1305): a sheet of nori, vinegared rice spread on its half, a strip of salmon and sticks of cucumber laid
+ * across it */
+function HandRollArt({ c }: { c: Ctx }) {
+  const nori = 'M10 50 L104 41.6 L110 80 L16 88 Z'
+  const rice = smooth([[14, 56], [24, 51], [40, 49.6], [54, 50], [58, 58], [58, 72], [56, 82], [40, 84.4], [24, 85], [17, 80], [15, 68]])
+  const salmon = along(24, 72, 100, 56, -1, (t) => 4.4 * Math.sqrt(Math.min(1, t * 12, (1 - t) * 12)))
+  const cukes = [along(26, 63.6, 98, 48, -0.8, (t) => 2.2 * Math.sqrt(Math.min(1, t * 12, (1 - t) * 12))), along(30, 80, 104, 64.4, -0.8, (t) => 2.2 * Math.sqrt(Math.min(1, t * 12, (1 - t) * 12)))]
+  return (
+    <g>
+      <Rim ds={[nori]} />
+      <PForm c={c} d={nori} fill="#26352c" on={<>
+        {[0, 1, 2, 3, 4, 5].map((k) => line(`M${10 + k * 17} ${50 - k * 1.5} L${16 + k * 17} ${88 - k * 1.5}`, '#34463a', 0.7, k))}
+        <Screen c={c} x={8} y={40} w={104} h={50} step={3.4} r={0.42} fill="#3d5244" />
+      </>} />
+      <PForm c={c} d={rice} fill="#fbf8ee" sw={FW} on={<>
+        <path d={smooth([[30, 70], [44, 64], [60, 66], [60, 90], [26, 90]])} fill="#ece5d2" />
+        {strew(16, 51, 58, 84, 3.4, 13).map(([x, y], i) => <path key={i} d={ell(x, y, 0.9, 0.5)} fill="none" stroke="#ddd3bc" strokeWidth={0.45} />)}
+      </>} />
+      {cukes.map((a, k) => <PForm key={k} c={c} d={longD(a)} fill="#3f8a34" sw={FW} on={<><path d={alongD(a, 0.1, 0.04, 0.96)} fill="none" stroke="#d8e8b4" strokeWidth={1.6} /><path d={alongD(a, 0.1, 0.04, 0.96)} fill="none" stroke="#b9d68a" strokeWidth={0.5} /></>} />)}
+      <PForm c={c} d={longD(salmon)} fill="#f08a5c" on={<>
+        <path d={underD(salmon, 0.4)} fill="#de7448" />
+        {[0.16, 0.3, 0.44, 0.58, 0.72, 0.86].map((t, i) => <path key={i} d={acrossD(salmon, t, -1, 1)} fill="none" stroke="#fbe3d2" strokeWidth={0.9} transform={`rotate(-26 ${salmon.at(t)[0].toFixed(2)} ${salmon.at(t)[1].toFixed(2)})`} />)}
+      </>} />
+    </g>
+  )
+}
+/** egg-drop soup's stock (item 1305): a hammered yukihira pan of golden dashi, rings of green onion floating, its wooden handle */
+function StockPotArt({ c }: { c: Ctx }) {
+  const pan = 'M22 54 C22 69 34 79.6 52 79.6 C70 79.6 82 69 82 54 Z', rim = ell(52, 54, 30, 9.2)
+  const handle = along(80, 60, 120, 48, 0, (t) => 3 * Math.sqrt(Math.min(1, (1 - t) * 10)))
+  return (
+    <g>
+      <Rim ds={[pan, rim, longD(handle)]} />
+      <PForm c={c} d={longD(handle)} fill="#c99f68" sw={FW} on={<><path d={underD(handle, 0.2)} fill="#a8804e" />{line(acrossD(handle, 0.12, -1, 1), PI, 0.6)}</>} />
+      <PForm c={c} d={pan} fill="#cfd2cd" on={<>
+        <path d="M66 50 C70 64 64 74 54 80 H86 V50 Z" fill="#b2b6b0" />
+        <Screen c={c} x={20} y={54} w={64} h={28} step={3.6} r={0.75} fill="#bec2bc" />
+      </>} />
+      <path d={rim} fill="#dfe1dc" stroke={PI} strokeWidth={FW} />
+      <PForm c={c} d={ell(52, 54.6, 26.4, 7.2)} fill="#eac56c" sw={0.8} on={<>
+        <path d={ell(55, 57.6, 26.4, 7.2)} fill="#d9b058" />
+        {[[40, 53], [48, 56], [58, 52.6], [64, 56.4], [70, 53.4], [36, 56.4], [52, 51.6]].map(([x, y], i) => <path key={i} d={ell(x, y, 1.8, 1)} fill="#86b85a" stroke="#4f7e34" strokeWidth={0.55} />)}
+        {[[40, 53], [58, 52.6], [70, 53.4]].map(([x, y], i) => <path key={`h${i}`} d={ell(x, y, 0.7, 0.4)} fill="#e7f0c4" />)}
+      </>} />
+    </g>
+  )
+}
+/** eggs (item 1305): four standing in a pulp egg tray, their narrow ends up, two brown and two white, each lit from the top left (a gleam)
+ * and shaded on its right; the tray's cups round their feet, its grey card flecked */
+function EggArt({ c }: { c: Ctx }) {
+  // (an egg's outline: narrower at the end it points to, turned `rot`; -90 standing)
+  const egg = (cx: number, cy: number, rx: number, ry: number, rot: number) => smooth(Array.from({ length: 16 }, (_, i) => {
+    const a = (i / 16) * Math.PI * 2, x = Math.cos(a) * rx, y = Math.sin(a) * ry * (1 - 0.13 * Math.cos(a)), r = (rot * Math.PI) / 180
+    return [cx + x * Math.cos(r) - y * Math.sin(r), cy + x * Math.sin(r) + y * Math.cos(r)]
+  }))
+  const CARD = '#d9d1c0', CARDD = '#c3b9a3', FLECK = '#b3a88f'
+  const es: [number, string, string][] = [[25, '#ebc59b', '#d2a274'], [50, '#f9f5ec', '#e2d9c6'], [75, '#e6bd90', '#cc9a6a'], [100, '#f9f5ec', '#e2d9c6']]
+  const Y = 62.4
+  // (the tray's front: its rim dipping round each egg and rising to a peak between, its foot along the bottom)
+  const tray = `M6 86.4 L6 71 ${es.map(([x], i) => `Q${x - 8} ${i ? 64.4 : 70.6} ${x - 6.4} ${72.2} Q${x} ${75.4} ${x + 6.4} ${72.2} Q${x + 8} ${68} ${x + 12.5} ${i < 3 ? 64.6 : 70.4}`).join(' ')} L122 71 L122 86.4 Z`
+  return (
+    <g>
+      <Rim ds={[...es.map(([x]) => egg(x, Y, 15.4, 11.4, -90)), tray]} />
+      {es.map(([x, f, s], k) => (
+        <PForm key={k} c={c} d={egg(x, Y, 15.4, 11.4, -90)} fill={f} on={<>
+          <path d={egg(x + 4.6, Y + 2, 15.4, 11.4, -90)} fill={s} opacity={0.8} />
+          <path d={egg(x - 1.2, Y - 0.6, 15.4, 11.4, -90)} fill={f} />
+          <path d={ell(x - 5, Y - 6.4, 1.6, 3.4)} fill="#ffffff" opacity={0.75} transform={`rotate(18 ${x - 5} ${Y - 6.4})`} />
+        </>} />
+      ))}
+      <PForm c={c} d={tray} fill={CARD} on={<>
+        {es.map(([x], i) => <path key={i} d={`M${x - 6} 74 Q${x} 78 ${x + 6} 74 L${x + 6} 88 H${x - 6} Z`} fill={CARDD} opacity={0.7} />)}
+        <Screen c={c} x={4} y={62} w={120} h={28} step={3.2} r={0.42} fill={FLECK} o={0.8} />
+        {line('M6 80.6 H122', CARDD, 0.8)}
+      </>} />
+    </g>
+  )
+}
+
+// ---- the larder's
+
+/** corn in its husk (item 1305): an ear lying long, its husk peeled back from the kernels into three leaves at its root, the kernels in rows,
+ * the shaded ones deeper */
+function CornArt({ c }: { c: Ctx }) {
+  const cob = along(40, 64, 116, 53, -1, (t) => 10.6 * Math.sqrt(Math.min(1, (1 - t) * 5.6)) * (1 - 0.18 * t))
+  const husks = [along(56, 57, 8, 42, 2, (t) => 6.4 * Math.pow(1 - t, 0.8) + 0.4), along(58, 71, 8, 84, -2, (t) => 6.6 * Math.pow(1 - t, 0.8) + 0.4), along(60, 64, 6, 62, 0.4, (t) => 6 * Math.pow(1 - t, 0.85) + 0.4)]
+  const kernels: ReactNode[] = []
+  for (let i = 0; i < 13; i++) {
+    const t = 0.24 + i * 0.058
+    for (const k of [-0.72, -0.24, 0.24, 0.72]) {
+      const [x, y] = onA(cob, t, k), w = cob.hw(t), [qx, qy] = cob.nrm(t), ang = (Math.atan2(-qx, qy) * 180) / Math.PI
+      kernels.push(<rect key={`${i}${k}`} x={x - 2.3} y={y - w * 0.21} width={4.6} height={w * 0.42} rx={1.2} fill={k > 0.3 ? '#e6b03a' : '#f6cf55'} stroke="#b88a24" strokeWidth={0.45} transform={`rotate(${ang.toFixed(1)} ${x.toFixed(2)} ${y.toFixed(2)})`} />)
+    }
+  }
+  return (
+    <g>
+      <Rim ds={[longD(cob), ...husks.map(longD)]} />
+      <PForm c={c} d={longD(husks[2])} fill="#8fbb5e" sw={FW} on={<path d={alongD(husks[2], 0, 0.05, 0.9)} fill="none" stroke="#6f9a46" strokeWidth={0.6} />} />
+      <PForm c={c} d={longD(cob)} fill="#f2c84c" on={<>{kernels}</>} />
+      {husks.slice(0, 2).map((a, k) => <PForm key={k} c={c} d={longD(a)} fill="#9cc46a" sw={FW} on={<>
+        <path d={underD(a, 0.2)} fill="#7eaa50" />
+        {[-0.4, 0.3].map((s, i) => <path key={i} d={alongD(a, s, 0.05, 0.85)} fill="none" stroke="#6f9a46" strokeWidth={0.6} />)}
+      </>} />)}
+    </g>
+  )
+}
+/** a bag of Koshihikari (item 1305): a paper sack standing, its top folded over, a red seal with 米 on it, a few grains spilled at its foot */
+function RiceBagArt({ c }: { c: Ctx }) {
+  const bag = 'M42 41 C52 39.4 76 39.4 86 41 L90 84.6 C78 87 50 87 38 84.6 Z', fold = 'M42 41 C52 39.4 76 39.4 86 41 L86.6 47.6 C76 46 52 46 41.4 47.6 Z'
+  const grains = [[26, 84], [31, 86.4], [22, 87], [98, 85.6], [104, 86.8], [33, 82.6], [101, 83.4]]
+  return (
+    <g>
+      <Rim ds={[bag, fold]} />
+      <PForm c={c} d={bag} fill="#f5eedb" on={<>
+        <path d="M74 38 L80 38 L94 90 L80 90 Z" fill="#e4dbc4" />
+        <path d="M30 70 H98 V73.4 H30 Z" fill="#3e6f8e" />
+      </>} />
+      <PForm c={c} d={fold} fill="#e9dfc6" sw={FW} />
+      <circle cx="62" cy="59.4" r="8.4" fill="#c8412c" stroke={PI} strokeWidth={FW} />
+      <text x="62" y="63.8" textAnchor="middle" fontSize="12" fontWeight="700" fill={PAPER} fontFamily="serif">米</text>
+      {grains.map(([x, y], i) => <path key={i} d={ell(x, y, 1.5, 0.95)} fill="#fbf7ee" stroke={PI} strokeWidth={0.45} transform={`rotate(${(i * 37) % 90 - 40} ${x} ${y})`} />)}
+    </g>
+  )
+}
+/** rice balls (item 1305, for the menu's): two, white, a band of nori round the foot of each, the grains in them */
+function OnigiriArt({ c }: { c: Ctx }) {
+  const ball = (x: number, y: number) => smooth([[x, y - 18], [x + 7, y - 12], [x + 14, y - 1], [x + 17, y + 9], [x + 11, y + 14.6], [x, y + 15.4], [x - 11, y + 14.6], [x - 17, y + 9], [x - 14, y - 1], [x - 7, y - 12]])
+  const bs: [number, number][] = [[44, 66], [82, 64]]
+  return (
+    <g>
+      <Rim ds={bs.map(([x, y]) => ball(x, y))} />
+      {bs.map(([x, y], k) => (
+        <PForm key={k} c={c} d={ball(x, y)} fill="#e9e2cf" on={<>
+          <path d={ball(x - 2, y - 2.4)} fill="#fbf8ef" />
+          {strew(x - 15, y - 16, x + 15, y + 8, 3.4, 40 + k).map(([gx, gy], i) => <path key={i} d={ell(gx, gy, 0.9, 0.5)} fill="none" stroke="#e1d8c2" strokeWidth={0.45} />)}
+          <path d={`M${x - 20} ${y + 4} H${x + 20} V${y + 20} H${x - 20} Z`} fill="#26352c" />
+          {line(`M${x - 6} ${y + 4} V${y + 20} M${x + 6} ${y + 4} V${y + 20}`, '#3a4c40', 0.6)}
+        </>} />
+      ))}
+    </g>
+  )
+}
+/** potatoes (item 1305): three, tan, their shade under, their eyes */
+function PotatoArt({ c }: { c: Ctx }) {
+  const ps: [number, number, number, number, number[], number][] = [[30, 63, 17, 12.6, [1, 1.04, 0.96, 1.03, 0.98, 1.05, 0.95, 1.02], -0.2], [92, 60, 16, 12.4, [1, 0.97, 1.05, 0.96, 1.03, 0.98, 1.04, 0.97], 0.15], [61, 71, 16.6, 12, [0.98, 1.04, 0.97, 1.02, 1.04, 0.96, 1.02, 1], 0.05]]
+  return (
+    <g>
+      <Rim ds={ps.map(([x, y, rx, ry, w, r]) => lump(x, y, rx, ry, w, r))} />
+      {ps.map(([x, y, rx, ry, w, r], k) => (
+        <PForm key={k} c={c} d={lump(x, y, rx, ry, w, r)} fill="#c49a5c" on={<>
+          <path d={lump(x - 2.4, y - 2.8, rx, ry, w, r)} fill="#dcb67c" />
+          {[[-7, -4], [5, -6], [8, 4], [-4, 6]].map(([dx, dy], i) => <path key={i} d={`M${x + dx - 1.6} ${y + dy} q1.6 -1.4 3.2 0`} fill="none" stroke="#8f6a3c" strokeWidth={0.7} strokeLinecap="round" />)}
+          {dots(x - rx, y - ry, x + rx, y + ry, 4.2, 50 + k, 0.42, '#b08a56')}
+        </>} />
+      ))}
+    </g>
+  )
+}
+/** sweet potatoes (item 1305): one whole, purple-red and pointed at both ends, lined along; one cut, its yellow flesh in its purple ring */
+function SweetPotatoArt({ c }: { c: Ctx }) {
+  const SKIN = '#a8385a', SHADE = '#852a48', LINE = '#6f1f3a'
+  const whole = along(10, 56, 102, 48, -1.6, spindle(11, 0.7))
+  const cut = along(36, 72, 116, 72, 1.2, (t) => 10.6 * Math.pow(Math.cos(Math.max(0, t - 0.35) / 0.65 * Math.PI / 2), 0.8))
+  const [cx, cy] = cut.at(0)
+  return (
+    <g>
+      <Rim ds={[longD(whole), longD(cut), ell(cx, cy, 4, 10.8)]} />
+      {[whole, cut].map((a, k) => (
+        <PForm key={k} c={c} d={longD(a)} fill={SKIN} on={<>
+          <path d={underD(a, 0.25)} fill={SHADE} />
+          {[-0.5, 0.15, 0.6].map((s, i) => <path key={i} d={alongD(a, s, k ? 0.1 : 0.16, 0.84)} fill="none" stroke={LINE} strokeWidth={0.6} strokeDasharray="5 3" />)}
+        </>} />
+      ))}
+      {line(`M${whole.at(0)[0].toFixed(2)} ${whole.at(0)[1].toFixed(2)} l-4 1.6 M${whole.at(1)[0].toFixed(2)} ${whole.at(1)[1].toFixed(2)} l5 -2.4 M${cut.at(1)[0].toFixed(2)} ${cut.at(1)[1].toFixed(2)} l5 1.2`, PI, 0.7)}
+      <path d={ell(cx, cy, 4, 10.8)} fill="#f3cd5e" stroke={PI} strokeWidth={FW} />
+      <path d={ell(cx, cy, 2.9, 9.4)} fill="none" stroke="#e6b444" strokeWidth={0.6} />
+      {dots(cx - 3, cy - 9, cx + 3, cy + 9, 2.2, 61, 0.35, '#d9a238')}
+    </g>
+  )
+}
+/** onions (item 1305): two in their golden skins, one standing (its neck a papery tuft, its roots under it), one lying; their skins lined */
+function OnionArt({ c }: { c: Ctx }) {
+  const bulb = (x: number, y: number, s: number, rot: number) => {
+    const p = [[0, -19], [5, -12], [14, -5], [17, 4], [13, 12], [5, 15.4], [-5, 15.4], [-13, 12], [-17, 4], [-14, -5], [-5, -12]].map(([px, py]) => {
+      const r = (rot * Math.PI) / 180, X = px * s, Y = py * s
+      return [x + X * Math.cos(r) - Y * Math.sin(r), y + X * Math.sin(r) + Y * Math.cos(r)]
+    })
+    return smooth(p)
+  }
+  const os: [number, number, number, number][] = [[40, 64, 1.12, 0], [86, 67, 1.02, 80]]
+  return (
+    <g>
+      <Rim ds={os.map(([x, y, s, r]) => bulb(x, y, s, r))} />
+      {os.map(([x, y, s, r], k) => {
+        const rr = (r * Math.PI) / 180, at = (px: number, py: number) => [x + px * s * Math.cos(rr) - py * s * Math.sin(rr), y + px * s * Math.sin(rr) + py * s * Math.cos(rr)]
+        const neck = at(0, -19), root = at(0, 15.4)
+        return (
+          <g key={k}>
+            <PForm c={c} d={bulb(x, y, s, r)} fill="#bf7b34" on={<>
+              <path d={bulb(x - 2.2, y - 2.6, s, r)} fill="#da9a4c" />
+              {[-11, -5, 1, 7, 12].map((px, i) => { const [ax, ay] = at(px * 0.2, -16), [bx, by] = at(px, 0), [ex, ey] = at(px * 0.45, 15); return <path key={i} d={`M${ax.toFixed(2)} ${ay.toFixed(2)} Q${bx.toFixed(2)} ${by.toFixed(2)} ${ex.toFixed(2)} ${ey.toFixed(2)}`} fill="none" stroke="#a5682a" strokeWidth={0.7} /> })}
+            </>} />
+            <path d={`M${neck[0].toFixed(2)} ${neck[1].toFixed(2)} l${(Math.sin(rr) * 4 - Math.cos(rr) * 2).toFixed(2)} ${(-Math.cos(rr) * 4 - Math.sin(rr) * 2).toFixed(2)} M${neck[0].toFixed(2)} ${neck[1].toFixed(2)} l${(Math.sin(rr) * 4.6 + Math.cos(rr) * 1.6).toFixed(2)} ${(-Math.cos(rr) * 4.6 + Math.sin(rr) * 1.6).toFixed(2)}`} stroke={PI} strokeWidth={1.1} strokeLinecap="round" />
+            {[-3, -1, 1, 3].map((dx, i) => <path key={`r${i}`} d={`M${root[0].toFixed(2)} ${root[1].toFixed(2)} l${(-Math.sin(rr) * 3.4 + Math.cos(rr) * dx).toFixed(2)} ${(Math.cos(rr) * 3.4 + Math.sin(rr) * dx).toFixed(2)}`} stroke="#8f7a5c" strokeWidth={0.55} strokeLinecap="round" />)}
+          </g>
+        )
+      })}
+    </g>
+  )
+}
+/** burdock root (item 1305): three long roots, earthy brown, flecked with soil, wrinkled across, their cut ends pale, tied with straw */
+function GoboArt({ c }: { c: Ctx }) {
+  const rs = [along(10, 56, 120, 46, -1, (t) => 3.6 * (1 - 0.6 * t)), along(8, 63, 118, 58, 0.4, (t) => 3.8 * (1 - 0.6 * t)), along(12, 70, 116, 70, 1.2, (t) => 3.5 * (1 - 0.6 * t))]
+  return (
+    <g>
+      <Rim ds={rs.map(longD)} />
+      {rs.map((a, k) => (
+        <g key={k}>
+          <PForm c={c} d={longD(a)} fill="#7c5c40" sw={FW} on={<>
+            <path d={underD(a, 0.1)} fill="#5f4530" />
+            {[0.2, 0.3, 0.44, 0.56, 0.7, 0.82].map((t, i) => <path key={i} d={acrossD(a, t, -0.9, 0.3)} fill="none" stroke="#5a4028" strokeWidth={0.55} />)}
+            {strewOn(a, 3, 70 + k).map(([x, y], i) => <circle key={`f${i}`} cx={x} cy={y} r={0.4} fill="#a98a66" />)}
+          </>} />
+          <path d={ell(a.at(0)[0], a.at(0)[1], 1.3, a.hw(0))} fill="#ece2c8" stroke={PI} strokeWidth={0.6} />
+        </g>
+      ))}
+      <path d="M40 50 C44 58 44 66 42 76 M43.6 49.6 C47.6 58 47.4 66 45.4 76" fill="none" stroke={PAPER} strokeWidth={1 + 2.8} strokeLinecap="round" />
+      <path d="M40 50 C44 58 44 66 42 76 M43.6 49.6 C47.6 58 47.4 66 45.4 76" fill="none" stroke="#d9c07a" strokeWidth={1.1} strokeLinecap="round" />
+    </g>
+  )
+}
+/** cherry tomatoes (item 1305): five on their vine, red with the shade round their undersides, each its green star of a calyx */
+function TomatoArt({ c }: { c: Ctx }) {
+  const ts: [number, number, number][] = [[22, 66, 9.6], [42, 73, 10], [50, 56.6, 9.4], [72, 67, 10.2], [94, 59, 9.8]]
+  const star = (x: number, y: number) => smooth(Array.from({ length: 10 }, (_, i) => { const a = (i / 10) * Math.PI * 2 - Math.PI / 2, r = i % 2 ? 1.6 : 5; return [x + Math.cos(a) * r, y + Math.sin(a) * r * 0.62] }))
+  const vine = 'M22 56 C30 46 42 44 50 46.6 C62 42 74 50 72 56 C80 46 90 44 94 49 C100 44 108 42 116 44'
+  return (
+    <g>
+      <path d={vine} fill="none" stroke={PAPER} strokeWidth={1.6 + 2.8} strokeLinecap="round" />
+      <Rim ds={ts.map(([x, y, r]) => ell(x, y, r, r * 0.94))} />
+      <path d={vine} fill="none" stroke={PI} strokeWidth={2} strokeLinecap="round" />
+      <path d={vine} fill="none" stroke="#6f9a46" strokeWidth={0.9} strokeLinecap="round" />
+      {ts.map(([x, y, r], k) => (
+        <g key={k}>
+          <PForm c={c} d={ell(x, y, r, r * 0.94)} fill="#c02e22" on={<path d={ell(x - 1.8, y - 2, r, r * 0.94)} fill="#e2402e" />} />
+          <path d={star(x, y - r * 0.72)} fill="#5e9a3a" stroke={PI} strokeWidth={0.6} />
+        </g>
+      ))}
+    </g>
+  )
+}
+/** cucumbers (item 1305): two, deep green, pale stripes along them, pricked with their spines, a dried flower at one end and the stem at the
+ * other */
+function CucumberArt({ c }: { c: Ctx }) {
+  const cs = [along(10, 56, 106, 48, -1.4, (t) => 7 * Math.sqrt(Math.min(1, t * 9, (1 - t) * 9)) * (0.9 + 0.1 * t)), along(22, 72, 118, 70, 1.2, (t) => 7.2 * Math.sqrt(Math.min(1, t * 9, (1 - t) * 9)) * (0.9 + 0.1 * t))]
+  return (
+    <g>
+      <Rim ds={cs.map(longD)} />
+      {cs.map((a, k) => (
+        <g key={k}>
+          <PForm c={c} d={longD(a)} fill="#3f8a34" on={<>
+            <path d={underD(a, 0.3)} fill="#2f6e28" />
+            {[-0.55, -0.1].map((s, i) => <path key={i} d={alongD(a, s, 0.08, 0.92)} fill="none" stroke="#6aa84a" strokeWidth={1.2} strokeLinecap="round" />)}
+            {strewOn(a, 4.2, 80 + k).map(([x, y], i) => <circle key={i} cx={x} cy={y} r={0.55} fill="#cfe6a8" stroke="#2f6e28" strokeWidth={0.3} />)}
+          </>} />
+          <circle cx={a.at(1)[0]} cy={a.at(1)[1]} r={1.7} fill="#d8c46a" stroke={PI} strokeWidth={0.6} />
+          {line(`M${a.at(0)[0].toFixed(2)} ${a.at(0)[1].toFixed(2)} l-3.4 ${k ? 1.4 : -1.4}`, PI, 1.6)}
+        </g>
+      ))}
+    </g>
+  )
+}
+/** Japanese eggplants (item 1305): two, deep purple with a paler sheen along them, their spiky green calyxes and stems */
+function EggplantArt({ c }: { c: Ctx }) {
+  const es = [along(14, 52, 94, 57, 1.2, (t) => 10.4 * Math.pow(Math.max(0, Math.sin(Math.PI * (0.16 + 0.84 * t))), 0.62) * (0.62 + 0.38 * t)),
+    along(36, 71, 116, 73, -1, (t) => 10 * Math.pow(Math.max(0, Math.sin(Math.PI * (0.16 + 0.84 * t))), 0.62) * (0.62 + 0.38 * t))]
+  return (
+    <g>
+      <Rim ds={es.map(longD)} />
+      {es.map((a, k) => {
+        const [x, y] = a.at(0.02), [qx, qy] = a.nrm(0.02), dx = qy, dy = -qx, w = a.hw(0.1) + 1.4
+        const calyx = `M${(x - dx * 6).toFixed(2)} ${(y - dy * 6).toFixed(2)} L${(x + qx * w).toFixed(2)} ${(y + qy * w).toFixed(2)} L${(x + dx * 9 + qx * w * 0.5).toFixed(2)} ${(y + dy * 9 + qy * w * 0.5).toFixed(2)} L${(x + dx * 4).toFixed(2)} ${(y + dy * 4).toFixed(2)} L${(x + dx * 11 - qx * w * 0.4).toFixed(2)} ${(y + dy * 11 - qy * w * 0.4).toFixed(2)} L${(x - qx * w).toFixed(2)} ${(y - qy * w).toFixed(2)} Z`
+        return (
+          <g key={k}>
+            <PForm c={c} d={longD(a)} fill="#4e2a62" on={<>
+              <path d={underD(a, 0.3)} fill="#381c48" />
+              <path d={alongD(a, -0.45, 0.2, 0.86)} fill="none" stroke="#7a4a90" strokeWidth={2} strokeLinecap="round" />
+            </>} />
+            {line(`M${(x - dx * 5).toFixed(2)} ${(y - dy * 5).toFixed(2)} l${(-dx * 6).toFixed(2)} ${(-dy * 6 - 1).toFixed(2)}`, PI, 2.6)}
+            {line(`M${(x - dx * 5).toFixed(2)} ${(y - dy * 5).toFixed(2)} l${(-dx * 6).toFixed(2)} ${(-dy * 6 - 1).toFixed(2)}`, '#6f8a4a', 1.2)}
+            <path d={calyx} fill="#3e6e34" stroke={PI} strokeWidth={FW} strokeLinejoin="round" />
+          </g>
+        )
+      })}
+    </g>
+  )
+}
+/** a bell pepper's outline: its lobes, its shoulders round the stem's hollow */
+const pepper = (x: number, y: number, s: number, rot: number) => smooth([[-11, -14], [-4, -12.4], [0, -14.6], [4, -12.4], [11, -14], [15.6, -6], [16, 6], [12, 15], [5.6, 13.4], [0, 16.4], [-5.6, 13.4], [-12, 15], [-16, 6], [-15.6, -6]].map(([px, py]) => {
+  const r = (rot * Math.PI) / 180, X = px * s, Y = py * s
+  return [x + X * Math.cos(r) - Y * Math.sin(r), y + X * Math.sin(r) + Y * Math.cos(r)]
+}))
+/** bell peppers printed: each its lobes, the light on its left lobe, its ridges down from the stem, the stem */
+function peppers(c: Ctx, ps: [number, number, number, number, string, string, string][]) {
+  return (
+    <g>
+      <Rim ds={ps.map(([x, y, s, r]) => pepper(x, y, s, r))} />
+      {ps.map(([x, y, s, r, fill, shade, lit], k) => {
+        const rr = (r * Math.PI) / 180, at = (px: number, py: number) => [x + px * s * Math.cos(rr) - py * s * Math.sin(rr), y + px * s * Math.sin(rr) + py * s * Math.cos(rr)]
+        const top = at(0, -13), st = at(1.6, -21)
+        return (
+          <g key={k}>
+            <PForm c={c} d={pepper(x, y, s, r)} fill={shade} on={<>
+              <path d={pepper(x - 2, y - 2, s * 0.96, r)} fill={fill} />
+              <path d={smooth([at(-12, -8), at(-7, -10), at(-6, 4), at(-9, 11), at(-13, 4)])} fill={lit} />
+              {[-6, 6].map((px, i) => { const [ax, ay] = at(px * 0.5, -11), [bx, by] = at(px, 2), [ex, ey] = at(px * 0.9, 13); return <path key={i} d={`M${ax.toFixed(2)} ${ay.toFixed(2)} Q${bx.toFixed(2)} ${by.toFixed(2)} ${ex.toFixed(2)} ${ey.toFixed(2)}`} fill="none" stroke={shade} strokeWidth={1.1} strokeLinecap="round" /> })}
+            </>} />
+            <path d={`M${top[0].toFixed(2)} ${top[1].toFixed(2)} Q${(top[0] - 0.6).toFixed(2)} ${(st[1] + 2).toFixed(2)} ${st[0].toFixed(2)} ${st[1].toFixed(2)}`} fill="none" stroke={PI} strokeWidth={3.2} strokeLinecap="round" />
+            <path d={`M${top[0].toFixed(2)} ${top[1].toFixed(2)} Q${(top[0] - 0.6).toFixed(2)} ${(st[1] + 2).toFixed(2)} ${st[0].toFixed(2)} ${st[1].toFixed(2)}`} fill="none" stroke="#6f9a46" strokeWidth={1.6} strokeLinecap="round" />
+            <path d={ell(top[0], top[1] + 0.6, 4.6 * s, 1.8 * s)} fill="#5e8a3a" stroke={PI} strokeWidth={0.7} />
+          </g>
+        )
+      })}
+    </g>
+  )
+}
+/** green peppers (item 1305): two, deep green */
+function PimanArt({ c }: { c: Ctx }) {
+  return peppers(c, [[40, 66, 1.12, -8, '#2f8a26', '#226e1c', '#4ea83c'], [84, 64, 1.18, 10, '#2f8a26', '#226e1c', '#4ea83c']])
+}
+/** bell peppers (item 1305): a yellow and a red */
+function PaprikaArt({ c }: { c: Ctx }) {
+  return peppers(c, [[40, 66, 1.26, -8, '#f2b414', '#d6920a', '#f8d156'], [86, 64, 1.3, 10, '#e03a24', '#b82a1a', '#ee6a50']])
+}
+/** sake (item 1305): an isshobin of green glass, its washi label with 酒 on it, its red cap; a hinoki masu cup beside it */
+function SakeArt({ c }: { c: Ctx }) {
+  const bottle = 'M42 33.6 H52 V43 C52 48 62 51 62 59.4 V85 C62 87.4 60.4 88.6 58 88.6 H36 C33.6 88.6 32 87.4 32 85 V59.4 C32 51 42 48 42 43 Z'
+  const masu = 'M70 64 L100 64 L108 58 L78 58 Z', front = 'M70 64 H100 V86 H70 Z', side = 'M100 64 L108 58 V80 L100 86 Z'
+  return (
+    <g>
+      <Rim ds={[bottle, masu, front, side]} />
+      <PForm c={c} d={bottle} fill="#4c7a5a" on={<>
+        <path d="M52 40 C52 48 62 51 62 59.4 V92 H50 V40 Z" fill="#3b6249" />
+        {line('M37.6 58 V84', '#7aa686', 1.4)}
+      </>} />
+      <path d="M41 30.6 H53 L52.4 36.6 H41.6 Z" fill="#c8412c" stroke={PI} strokeWidth={FW} strokeLinejoin="round" />
+      <path d="M35.4 61 H58.6 V80 H35.4 Z" fill={PAPER} stroke={PI} strokeWidth={0.8} />
+      <text x="47" y="75.6" textAnchor="middle" fontSize="13" fontWeight="700" fill={PI} fontFamily="serif">酒</text>
+      <path d="M53.4 63 h3 v4 h-3 Z" fill="#c8412c" />
+      <path d={side} fill="#d9b77d" stroke={PI} strokeWidth={FW} strokeLinejoin="round" />
+      <path d={front} fill="#ebd3a2" stroke={PI} strokeWidth={FW} strokeLinejoin="round" />
+      <path d={masu} fill="#f2e0b8" stroke={PI} strokeWidth={FW} strokeLinejoin="round" />
+      <path d="M73 63 L98.6 63 L104.6 58.6 L79 58.6 Z" fill="#eef3ee" stroke="#c9b88c" strokeWidth={0.5} />
+      {line('M73 70 H97 M73 76 H97', '#d7ba82', 0.6)}
+    </g>
+  )
+}
+/** nori (item 1305): three sheets fanned, black-green, their fibres faint across them */
+function NoriArt({ c }: { c: Ctx }) {
+  const sheet = (x: number, y: number, rot: number) => {
+    const r = (rot * Math.PI) / 180, p = [[0, 0], [62, 0], [62, 36], [0, 36]].map(([px, py]) => [x + px * Math.cos(r) - py * Math.sin(r), y + px * Math.sin(r) + py * Math.cos(r)])
+    return `M${pp(p)} Z`
+  }
+  const ss: [number, number, number][] = [[14, 46, -8], [30, 47, -2], [46, 47.4, 5]]
+  return (
+    <g>
+      <Rim ds={ss.map(([x, y, r]) => sheet(x, y, r))} />
+      {ss.map(([x, y, r], k) => (
+        <PForm key={k} c={c} d={sheet(x, y, r)} fill={k === 2 ? '#2a3a30' : '#22302a'} on={<>
+          {Array.from({ length: 7 }, (_, i) => line(`M${x - 4} ${y + 4 + i * 5.4} l80 ${Math.tan((r * Math.PI) / 180) * 80}`, '#34463a', 0.6, i))}
+          <Screen c={c} x={x - 8} y={y - 10} w={80} h={56} step={3.6} r={0.42} fill="#3f5446" />
+        </>} />
+      ))}
+    </g>
+  )
+}
+/** frying oil (item 1305): a bottle of golden oil, its red cap and its label with 油 on it; the steel pot the fryer's oil is kept in beside it */
+function FryOilArt({ c }: { c: Ctx }) {
+  const bottle = 'M38 37 H48 V43 C48 46 56 49 56 55 V85 C56 87.4 54.4 88.6 52 88.6 H34 C31.6 88.6 30 87.4 30 85 V55 C30 49 38 46 38 43 Z'
+  const pot = 'M66 58 H104 V82 C104 85.6 101.6 87.6 98 87.6 H72 C68.4 87.6 66 85.6 66 82 Z', lid = 'M64 58 C64 53 74 50.4 85 50.4 C96 50.4 106 53 106 58 Z'
+  return (
+    <g>
+      <Rim ds={[bottle, pot, lid]} />
+      <PForm c={c} d={bottle} fill="#f0c050" on={<>
+        <path d="M46 40 C48 46 56 49 56 55 V92 H46 Z" fill="#dca43a" />
+        {line('M34.6 54 V84', '#f8dc8c', 1.4)}
+      </>} />
+      <path d="M37 32.4 H49 L48.4 38 H37.6 Z" fill="#c8412c" stroke={PI} strokeWidth={FW} strokeLinejoin="round" />
+      <path d="M31.6 60 H54.4 V77 H31.6 Z" fill={PAPER} stroke={PI} strokeWidth={0.8} />
+      <text x="43" y="73.4" textAnchor="middle" fontSize="12" fontWeight="700" fill={PI} fontFamily="serif">油</text>
+      <PForm c={c} d={pot} fill="#cfd2cd" on={<><path d="M92 56 H106 V90 H92 Z" fill="#b2b6b0" />{line('M70 64 V82', '#e6e8e4', 1.4)}</>} />
+      <path d="M104 64 C110 64 112 68 112 72 C112 76 110 78 104 78" fill="none" stroke={PI} strokeWidth={2.6} strokeLinecap="round" />
+      <path d="M104 64 C110 64 112 68 112 72 C112 76 110 78 104 78" fill="none" stroke="#c0c4be" strokeWidth={1.2} strokeLinecap="round" />
+      <PForm c={c} d={lid} fill="#dfe1dc" sw={FW} on={<path d="M92 48 H108 V60 H92 Z" fill="#c4c8c2" />} />
+      <path d={ell(85, 49.6, 4, 1.8)} fill="#2e2a28" stroke={PI} strokeWidth={0.7} />
+    </g>
+  )
+}
+/** (items 1284, 1286, 1290, 1305) every food, printed on its own */
 const PRINTS: Record<string, (p: { c: Ctx }) => ReactNode> = {
   ExtraFish: AyuArt, Saury: SauryArt, Mackerel: MackerelArt, Aji: AjiArt, Iwashi: IwashiArt, Shishamo: ShishamoArt, Hokke: HokkeArt,
   Nodoguro: NodoguroArt, Salmon: SalmonArt, Buri: BuriArt, Gindara: GindaraArt, ShrimpSkewer: ShrimpArt, Squid: SquidArt, Scallop: ScallopArt,
   Fries: FriesArt, Tempura: TempuraArt,
+  GrilledShiitake: ShiitakeArt, Sausage: SausageArt, Yakitori: NegimaArt, PorkBelly: PorkBellyArt, BloodCake: BloodCakeArt, Shishito: ShishitoArt,
+  KingOyster: KingOysterArt, Asparagus: AsparagusArt, Okra: OkraArt, Negi: NegiArt, Carrot: CarrotArt, Daikon: DaikonArt, NetMochi: MochiArt,
+  MisoSoup: MisoArt, Tamagoyaki: DashiArt, Omurice: ChickenRiceArt, HandRoll: HandRollArt, EggDropSoup: StockPotArt, Egg: EggArt,
+  GrilledCorn: CornArt, RiceBag: RiceBagArt, Onigiri: OnigiriArt, Potato: PotatoArt, SweetPotato: SweetPotatoArt, Onion: OnionArt, Gobo: GoboArt,
+  Tomato: TomatoArt, Cucumber: CucumberArt, Eggplant: EggplantArt, Piman: PimanArt, Paprika: PaprikaArt, Sake: SakeArt, Nori: NoriArt,
+  FryOil: FryOilArt,
 }
 /** what each food looks like (null: not drawn) */
 function draw(id: string, c: Ctx): ReactNode {
   const Print = PRINTS[id]
-  if (Print) return <Print c={c} />
-  switch (id) {
-    case 'Yakitori': case 'PorkBelly': case 'BloodCake': {
-      const piece = id === 'Yakitori' ? '#e8a05a' : id === 'PorkBelly' ? '#f2b8a2' : '#4a2a2e'
-      return <g>
-        <Stick x1={10} y1={98} x2={118} y2={34} />
-        {[[30, 86], [56, 71], [82, 56]].map(([x, y], k) => (
-          <g key={k}>
-            {id === 'Yakitori' && k === 1
-              ? <Blob c={c} k="#f2f2d8" d={rrect(x - 8, y - 13, 16, 26, 7)} tf={`rotate(-30 ${x} ${y})`} />
-              : <Blob c={c} k={piece} d={rrect(x - 12, y - 13, 24, 26, 9)} tf={`rotate(-30 ${x} ${y})`} />}
-            {id === 'PorkBelly' && line(`M${x - 10} ${y + 2} q10 -6 20 -12`, '#ffffff', 2.6)}
-            {id === 'BloodCake' && [0, 1, 2].map((j) => <circle key={j} cx={x - 5 + j * 5} cy={y - 4 + (j % 2) * 6} r="1.4" fill="#f6f0e8" opacity="0.7" />)}
-          </g>
-        ))}
-        {id === 'Yakitori' && <path d="M53 58 q4 -6 8 -4" fill="none" stroke="#7fb24a" strokeWidth="3" strokeLinecap="round" />}
-        <Gleam x={76} y={48} rx={4} ry={2} />
-      </g>
-    }
-    case 'Sausage': return <g>
-      {/* (its casing twisted off at both ends) */}
-      <Blob c={c} k="#b8442e" d={ell(18, 68, 5, 4)} sw={2.4} />
-      <Blob c={c} k="#b8442e" d={ell(112, 70, 5, 4)} sw={2.4} />
-      <Blob c={c} k="#c9573e" d="M22 70 C20 56 36 48 64 50 C92 52 110 56 108 70 C106 82 90 88 64 86 C36 84 24 82 22 70 Z" />
-      {[44, 64, 84].map((x) => line(`M${x - 4} 54 l8 6`, '#8a2f20', 2.2, x))}
-      <Gleam x={42} y={56} rx={10} ry={3} rot={-6} />
-    </g>
-    case 'GrilledCorn': return <g>
-      <Blob c={c} k="#8cbf4e" d="M18 76 C30 58 54 50 70 54 L50 92 C36 92 22 88 18 76 Z" sw={2.8} />
-      <Blob c={c} k="#f4c844" d="M30 64 C40 40 76 30 100 40 C116 48 114 70 98 82 C78 96 44 96 34 86 C26 80 26 72 30 64 Z" />
-      {[0, 1, 2, 3, 4].map((r) => [0, 1, 2, 3, 4, 5].map((k) => <ellipse key={`${r}${k}`} cx={44 + k * 11 - r * 1.5} cy={48 + r * 9} rx="3.6" ry="3" fill="#fbe08a" stroke="#d9a53a" strokeWidth="1" />))}
-      <Blob c={c} k="#9ccc5a" d="M24 82 C38 86 58 88 76 94 C58 100 34 98 24 82 Z" sw={2.8} />
-      <Gleam x={60} y={44} rx={10} ry={3} rot={-14} />
-    </g>
-    case 'GrilledShiitake': return <g>
-      <Blob c={c} k="#efe1c6" d={rrect(54, 64, 20, 34, 8)} />
-      <Blob c={c} k="#9a6a44" d="M18 66 C18 38 42 24 64 24 C86 24 110 38 110 66 C98 74 30 74 18 66 Z" />
-      {line('M46 40 L82 56 M82 40 L46 56', '#f4e6cc', 3.4)}
-      <Gleam x={42} y={38} rx={9} ry={3.4} rot={-24} />
-    </g>
-    case 'KingOyster': return <g>
-      <Blob c={c} k="#f3ead8" d="M44 46 C44 70 40 96 48 106 C58 112 74 112 82 104 C90 94 84 70 84 46 Z" />
-      <Blob c={c} k="#b48a5e" d="M30 50 C30 30 46 20 64 20 C82 20 98 30 98 50 C86 56 42 56 30 50 Z" />
-      <Gleam x={46} y={32} rx={8} ry={3} rot={-20} />
-    </g>
-    case 'Shishito': return <g>
-      <Blob c={c} k="#5aa040" d="M20 62 C30 48 64 46 92 50 C104 52 110 58 108 64 C104 72 76 80 50 80 C32 80 16 74 20 62 Z" />
-      <path d="M106 58 C112 52 116 46 118 40" fill="none" stroke={INK} strokeWidth="6" strokeLinecap="round" />
-      <path d="M106 58 C112 52 116 46 118 40" fill="none" stroke="#6aa848" strokeWidth="3" strokeLinecap="round" />
-      <Gleam x={46} y={56} rx={10} ry={3} rot={-6} />
-    </g>
-    case 'Okra': return <g>
-      <Blob c={c} k="#6cae4a" d="M22 64 C34 50 70 44 98 52 L108 60 L98 70 C72 80 34 78 22 64 Z" />
-      {line('M36 58 L98 56 M36 70 L96 64', '#4a8a30', 2)}
-      <Blob c={c} k="#8cc05e" d={rrect(100, 52, 14, 18, 5)} sw={2.8} />
-      <Gleam x={46} y={56} rx={9} ry={2.4} rot={-6} />
-    </g>
-    case 'Asparagus': return <g>
-      {[0, 1, 2].map((k) => (
-        <g key={k} transform={`rotate(${-18 + k * 4} 64 64)`}>
-          <Blob c={c} k="#7cb84e" d={rrect(14, 52 + k * 12, 92, 10, 5)} sw={2.8} />
-          <Blob c={c} k="#5e9a3a" d={`M100 ${52 + k * 12} C110 ${50 + k * 12} 116 ${55 + k * 12} 116 ${57 + k * 12} C116 ${59 + k * 12} 110 ${64 + k * 12} 100 ${62 + k * 12} Z`} sw={2.8} />
-          {[34, 56, 78].map((x) => line(`M${x} ${55 + k * 12} l4 2`, '#4a7e2c', 1.6, x))}
-        </g>
-      ))}
-    </g>
-    case 'Potato': return <g>
-      <Blob c={c} k="#d9b47a" d="M22 66 C20 44 42 34 66 36 C92 38 110 50 108 70 C106 88 84 96 62 94 C38 92 24 84 22 66 Z" />
-      {[[40, 50], [86, 52], [92, 78], [36, 80]].map(([x, y]) => <ellipse key={`${x}${y}`} cx={x} cy={y} rx="2.6" ry="1.6" fill="#9a7444" />)}
-      <Gleam x={44} y={46} rx={9} ry={3.4} rot={-18} />
-    </g>
-    case 'SweetPotato': return <g>
-      <Blob c={c} k="#b03e5e" d="M14 70 C24 52 50 44 72 44 C96 44 114 56 116 66 C110 78 92 88 66 88 C42 88 24 82 14 70 Z" />
-      {line('M30 62 q8 4 14 2 M78 54 q8 4 14 2 M84 80 q6 -3 12 -2', '#7e2440', 1.8)}
-      <Gleam x={48} y={56} rx={10} ry={3} rot={-10} />
-    </g>
-    case 'Onion': return <g>
-      <Blob c={c} k="#e0a050" d="M64 24 C70 34 98 44 100 70 C102 92 84 102 64 102 C44 102 26 92 28 70 C30 44 58 34 64 24 Z" />
-      {line('M64 30 C56 50 52 76 56 100 M64 30 C72 50 76 76 72 100', '#b8762e', 1.8)}
-      <path d="M64 24 L62 14 M64 24 L68 15" stroke={INK} strokeWidth="2.6" strokeLinecap="round" />
-      <Gleam x={46} y={58} rx={4} ry={9} rot={18} />
-    </g>
-    case 'Negi': return <g transform="rotate(-20 64 64)">
-      <Blob c={c} k="#f6f6e6" d={rrect(14, 54, 66, 20, 9)} />
-      <Blob c={c} k="#8ccf5c" d="M76 54 C92 46 108 46 118 50 L118 58 C108 56 96 58 84 64 L84 74 C96 70 108 72 118 76 L116 82 C102 80 90 80 76 74 Z" sw={2.8} />
-      {line('M20 58 v12', '#cfd4b4', 1.6)}
-      <Gleam x={30} y={58} rx={8} ry={2.4} rot={0} />
-    </g>
-    case 'Carrot': return <g>
-      <Blob c={c} k="#5ea83c" d="M88 34 C92 22 100 16 106 14 C104 22 100 30 94 38 Z" sw={2.6} />
-      <Blob c={c} k="#5ea83c" d="M92 38 C102 30 114 28 120 30 C114 36 104 40 96 42 Z" sw={2.6} />
-      <Blob c={c} k="#f08a2c" d="M16 104 C30 86 66 54 86 36 C94 32 100 38 98 46 C80 66 46 96 22 108 C18 110 14 108 16 104 Z" />
-      {line('M46 76 l6 5 M62 62 l6 5 M74 50 l5 4', '#c4641a', 2)}
-      <Gleam x={78} y={44} rx={6} ry={2} rot={-40} />
-    </g>
-    case 'Gobo': return <g transform="rotate(-24 64 64)">
-      {[0, 1].map((k) => <Blob key={k} c={c} k="#8a6a48" d={rrect(10, 52 + k * 16, 108, 13, 6)} sw={2.8} />)}
-      {[30, 54, 78, 98].map((x) => line(`M${x} 55 v8 M${x + 6} 71 v8`, '#5e4428', 1.6, x))}
-    </g>
-    case 'Daikon': return <g>
-      <Blob c={c} k="#7ab84c" d="M52 30 C46 18 50 10 58 8 C60 18 62 24 64 30 Z" sw={2.6} />
-      <Blob c={c} k="#7ab84c" d="M64 30 C66 18 74 10 82 12 C80 20 74 26 70 32 Z" sw={2.6} />
-      <Blob c={c} k="#f6f4ea" d="M44 34 C56 28 76 28 86 34 C90 56 86 84 70 104 C66 110 60 110 56 104 C42 84 40 56 44 34 Z" />
-      <Gleam x={52} y={50} rx={3.6} ry={10} rot={6} />
-    </g>
-    // ---- the summer vegetables (the owner's, 2026-11-12)
-    case 'Tomato': return <g>
-      <Blob c={c} k="#ec3a2c" d="M24 64 C24 42 42 32 64 32 C86 32 104 42 104 64 C104 88 86 100 64 100 C42 100 24 88 24 64 Z" />
-      <Blob c={c} k="#5ea83c" d="M64 30 L56 40 L64 38 L70 44 L72 36 L82 36 L72 30 L74 22 L66 28 L58 22 Z" sw={2.4} />
-      <Gleam x={44} y={48} rx={9} ry={4} rot={-30} />
-    </g>
-    case 'Cucumber': return <g transform="rotate(-18 64 64)">
-      <Blob c={c} k="#3f8a34" d="M14 66 C14 54 30 50 64 50 C98 50 114 54 114 66 C114 78 98 82 64 82 C30 82 14 78 14 66 Z" />
-      {[[30, 58], [52, 56], [76, 57], [98, 60], [40, 74], [66, 76], [90, 72]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r="1.6" fill="#cfe6a8" />)}
-      <path d="M112 64 l6 -3" stroke={INK} strokeWidth="3" strokeLinecap="round" />
-      <Gleam x={40} y={56} rx={12} ry={2.6} rot={0} />
-    </g>
-    case 'Eggplant': return <g>
-      <Blob c={c} k="#5a2a6e" d="M34 42 C44 30 62 34 74 48 C88 60 106 70 106 88 C106 102 92 108 78 104 C62 100 48 84 40 68 C34 58 30 48 34 42 Z" />
-      <Blob c={c} k="#3e7a34" d="M28 36 C34 28 46 28 52 34 C48 40 44 46 38 50 C34 46 30 42 28 36 Z" sw={2.6} />
-      <path d="M32 34 L22 24" stroke={INK} strokeWidth="5" strokeLinecap="round" />
-      <path d="M32 34 L22 24" stroke="#3e7a34" strokeWidth="2.4" strokeLinecap="round" />
-      <Gleam x={60} y={52} rx={10} ry={3.6} rot={36} />
-    </g>
-    case 'Piman': return <g>
-      <Blob c={c} k="#2f8a26" d="M30 44 C38 32 54 34 64 38 C74 34 90 32 98 44 C106 58 100 84 88 96 C80 102 72 98 64 94 C56 98 48 102 40 96 C28 84 22 58 30 44 Z" />
-      {line('M64 40 C60 60 60 80 64 94', '#1f6a18', 2)}
-      <Blob c={c} k="#5ea83c" d={rrect(58, 26, 12, 14, 4)} sw={2.6} />
-      <Gleam x={44} y={52} rx={4} ry={10} rot={14} />
-    </g>
-    case 'Paprika': return <g>
-      {([['#f2b414', 40, 66], ['#e23a22', 84, 62]] as [string, number, number][]).map(([k, x, y], j) => (
-        <g key={j}>
-          <Blob c={c} k={k} d={`M${x - 24} ${y - 16} C${x - 16} ${y - 28} ${x} ${y - 26} ${x} ${y - 24} C${x} ${y - 26} ${x + 16} ${y - 28} ${x + 24} ${y - 16} C${x + 30} ${y} ${x + 24} ${y + 28} ${x} ${y + 30} C${x - 24} ${y + 28} ${x - 30} ${y} ${x - 24} ${y - 16} Z`} />
-          <Blob c={c} k="#5ea83c" d={rrect(x - 5, y - 34, 10, 12, 3)} sw={2.4} />
-          <Gleam x={x - 12} y={y - 10} rx={3.4} ry={8} rot={14} />
-        </g>
-      ))}
-    </g>
-    case 'Onigiri': return <g>
-      <Blob c={c} k="#fffdf6" d="M64 20 C76 20 106 70 104 88 C102 102 26 102 24 88 C22 70 52 20 64 20 Z" />
-      <path d="M38 74 H90 L94 100 Q64 104 34 100 Z" fill="#26342c" stroke={INK} strokeWidth={LINE} strokeLinejoin="round" />
-      {line('M50 76 v24 M64 76 v26 M78 76 v24', '#3c5044', 1.6)}
-      <Gleam x={48} y={42} rx={8} ry={3} rot={-50} />
-    </g>
-    case 'NetMochi': return <g>
-      {[[44, 70], [84, 66]].map(([x, y], k) => (
-        <g key={k}>
-          <Blob c={c} k="#fbf6ea" d={`M${x - 20} ${y + 10} C${x - 22} ${y - 8} ${x - 8} ${y - 22} ${x + 4} ${y - 18} C${x + 16} ${y - 14} ${x + 22} ${y} ${x + 20} ${y + 12} C${x + 10} ${y + 18} ${x - 10} ${y + 18} ${x - 20} ${y + 10} Z`} />
-          <ellipse cx={x + 4} cy={y + 10} rx="10" ry="3" fill="#e7b76a" opacity="0.6" />
-        </g>
-      ))}
-      <Gleam x={36} y={56} rx={6} ry={2.6} />
-    </g>
-    case 'MisoSoup': return <g>
-      <Blob c={c} k="#b02a20" d="M18 56 H110 C110 80 92 100 64 100 C36 100 18 80 18 56 Z" />
-      <Blob c={c} k="#d8a35a" d={ell(64, 56, 46, 12)} />
-      {[[48, 54], [70, 58], [80, 52]].map(([x, y]) => <rect key={`${x}${y}`} x={x - 4} y={y - 3} width="8" height="6" rx="1.6" fill="#fffaf0" stroke={INK} strokeWidth="1.4" />)}
-      {[[56, 58], [92, 56]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r="2.6" fill="#5ea83c" stroke={INK} strokeWidth="1.2" />)}
-      {line('M44 40 q-6 -10 0 -18 M64 38 q-6 -10 0 -18 M84 40 q-6 -10 0 -18', '#c8c0b4', 2.4)}
-      <Gleam x={34} y={70} rx={4} ry={8} rot={20} />
-    </g>
-    case 'Sake': return <g>
-      <Blob c={c} k="#dfece6" d="M54 14 H74 V30 C74 40 92 46 92 62 V104 C92 110 88 112 84 112 H44 C40 112 36 110 36 104 V62 C36 46 54 40 54 30 Z" />
-      <Blob c={c} k="#c8342a" d={rrect(52, 10, 24, 10, 3)} sw={2.6} />
-      <Blob c={c} k="#fbf5e6" d={rrect(42, 62, 44, 34, 4)} sw={2.6} />
-      <text x="64" y="86" textAnchor="middle" fontSize="20" fontWeight="700" fill="#2a2a2a" fontFamily="serif">酒</text>
-      <Gleam x={46} y={54} rx={2.6} ry={10} rot={0} o={0.75} />
-    </g>
-    case 'Nori': return <g>
-      <Blob c={c} k="#2c3a30" d={rrect(22, 30, 84, 68, 6)} />
-      {[0, 1, 2, 3, 4].map((k) => line(`M${30 + k * 16} 34 v60`, '#3e5244', 1.4, k))}
-      <Gleam x={36} y={40} rx={10} ry={2.6} rot={0} o={0.35} />
-    </g>
-    case 'Egg': return <g>
-      {/* (two eggs: a brown one lying behind, a white one standing before it) */}
-      <Blob c={c} k="#e8c39a" d="M58 86 C58 66 74 54 92 56 C110 58 116 74 112 88 C108 102 92 106 78 104 C64 102 58 96 58 86 Z" />
-      <Blob c={c} k="#f8f1e4" d="M50 28 C66 28 78 52 78 74 C78 94 66 106 50 106 C34 106 22 94 22 74 C22 52 34 28 50 28 Z" />
-      <Gleam x={40} y={52} rx={5} ry={11} rot={-14} o={0.8} />
-      <Gleam x={96} y={68} rx={7} ry={3} rot={-20} o={0.55} />
-    </g>
-    case 'FryOil': return <g>
-      {/* (a bottle of frying oil: golden, its red cap, a label with 油 on it) */}
-      <Blob c={c} k="#eab33e" d="M54 26 H74 V36 C74 42 88 48 88 60 V104 C88 110 84 112 80 112 H48 C44 112 40 110 40 104 V60 C40 48 54 42 54 36 Z" />
-      <Blob c={c} k="#c8342a" d={rrect(52, 14, 24, 14, 3)} sw={2.6} />
-      <Blob c={c} k="#fbf5e6" d={rrect(46, 66, 36, 30, 4)} sw={2.6} />
-      <text x="64" y="88" textAnchor="middle" fontSize="20" fontWeight="700" fill="#2a2a2a" fontFamily="serif">油</text>
-      <Gleam x={48} y={56} rx={2.6} ry={10} rot={0} o={0.75} />
-    </g>
-    case 'RiceBag': return <g>
-      <Blob c={c} k="#f2ead6" d="M28 30 C40 24 88 24 100 30 L104 102 C90 108 38 108 24 102 Z" />
-      <path d="M28 30 C40 36 88 36 100 30" fill="none" stroke={INK} strokeWidth="2.4" />
-      <text x="64" y="76" textAnchor="middle" fontSize="28" fontWeight="700" fill="#2a2a2a" fontFamily="serif">米</text>
-      <circle cx="88" cy="90" r="6" fill="#d04558" />
-      <Gleam x={38} y={48} rx={3} ry={10} rot={4} o={0.7} />
-    </g>
-    default: return null
-  }
+  return Print ? <Print c={c} /> : null
 }
-/** the foods there's a cute picture of */
-export const CUTE_IDS = new Set(['ExtraFish', 'Saury', 'Mackerel', 'Aji', 'Iwashi', 'Shishamo', 'Hokke', 'Nodoguro', 'Salmon', 'Buri', 'Gindara',
-  'ShrimpSkewer', 'Squid', 'Scallop', 'Fries', 'Tempura', 'Yakitori', 'PorkBelly', 'BloodCake', 'Sausage', 'GrilledCorn', 'GrilledShiitake', 'KingOyster', 'Shishito',
-  'Okra', 'Asparagus', 'Potato', 'SweetPotato', 'Onion', 'Negi', 'Carrot', 'Gobo', 'Daikon', 'Tomato', 'Cucumber', 'Eggplant', 'Piman', 'Paprika',
-  'Onigiri', 'NetMochi', 'MisoSoup', 'Sake', 'Nori', 'RiceBag', 'Egg', 'FryOil'])
+/** the foods there's a picture of */
+export const CUTE_IDS = new Set(Object.keys(PRINTS))
 /** (item 1286) the waters each fish is from, its card's band showing them (the owner's: 「背景不為白，可以給不同的背景樣式，為三種: 深海、淡水、
  * 養殖魚類」): the sea's fish the deep sea's (「深海魚」 as they're sold here; the nodoguro and the black cod from deep down indeed), the ayu a
  * river's, the salmon and the yellowtail farmed (most of both on the market are); since item 1290 the seafood too (the squid the sea's, the
- * shrimp and the scallops farmed, as most are) and the made things on a cutting board (the frozen fries, tempura's makings); drawn in
- * src/styles/hud.css */
-export const HABITAT: Record<string, 'deep' | 'fresh' | 'farmed' | 'board'> = { ExtraFish: 'fresh', Saury: 'deep', Mackerel: 'deep', Aji: 'deep',
-  Iwashi: 'deep', Shishamo: 'deep', Hokke: 'deep', Nodoguro: 'deep', Gindara: 'deep', Salmon: 'farmed', Buri: 'farmed', Squid: 'deep',
-  ShrimpSkewer: 'farmed', Scallop: 'farmed', Fries: 'board', Tempura: 'board' }
-/** (items 1286, 1290) the foods printed, and the view of them on a card's band (long and the band wide: each filling it) */
+ * shrimp and the scallops farmed, as most are) and the made things on a cutting board (the frozen fries, tempura's makings); since item
+ * 1305 the rest, on where they grow: what grows above the ground in a field, the roots and tubers in the soil, the mushrooms on the forest
+ * floor, the rice in a paddy, the nori on a farm's net (it's grown on nets in the sea), the meat, the made things and the bottles on the
+ * board; drawn in src/styles/hud.css */
+export const HABITAT: Record<string, 'deep' | 'fresh' | 'farmed' | 'board' | 'field' | 'soil' | 'forest' | 'paddy'> = { ExtraFish: 'fresh',
+  Saury: 'deep', Mackerel: 'deep', Aji: 'deep', Iwashi: 'deep', Shishamo: 'deep', Hokke: 'deep', Nodoguro: 'deep', Gindara: 'deep',
+  Salmon: 'farmed', Buri: 'farmed', Squid: 'deep', ShrimpSkewer: 'farmed', Scallop: 'farmed', Fries: 'board', Tempura: 'board',
+  Shishito: 'field', Asparagus: 'field', Okra: 'field', Negi: 'field', GrilledCorn: 'field', Tomato: 'field', Cucumber: 'field', Eggplant: 'field',
+  Piman: 'field', Paprika: 'field', Carrot: 'soil', Daikon: 'soil', Potato: 'soil', SweetPotato: 'soil', Onion: 'soil', Gobo: 'soil',
+  GrilledShiitake: 'forest', KingOyster: 'forest', RiceBag: 'paddy', Onigiri: 'paddy', Nori: 'farmed', Sausage: 'board', Yakitori: 'board',
+  PorkBelly: 'board', BloodCake: 'board', NetMochi: 'board', MisoSoup: 'board', Tamagoyaki: 'board', Omurice: 'board', HandRoll: 'board',
+  EggDropSoup: 'board', Egg: 'board', Sake: 'board', FryOil: 'board' }
+/** (items 1286, 1290, 1305) the foods printed (all of them now), and the view of them on a card's band (long and the band wide: each filling it) */
 export const PRINTED = new Set(Object.keys(PRINTS))
 export const PRINT_VIEW = '3 31 122 60'
 /** a food's cute picture, on the 128 square (`u`: the ids of its gradients, unique to this picture) */

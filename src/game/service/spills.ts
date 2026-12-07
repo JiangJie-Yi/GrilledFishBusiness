@@ -19,6 +19,9 @@ export function landingOf(vessel: Vessel, height: number): Landing {
 }
 /** how many shards a broken bottle leaves: 6 to 10, the same for the same seed */
 export const shardsOf = (seed: number) => 6 + (Math.abs(Math.floor(seed)) % 5)
+/** (item 1298, the owner's 「他應該氣撲撲的說，是誰打破的!」) come up to it, how long they stand and look at it before the broom's down: the
+ * owner cross a while (his word who broke it, his face, a huff), the staff a moment (their word to the room) */
+export const CROSS_S = 1.7, LOOK_S = 0.5
 /** how long sweeping a mess up takes (seconds, at an ordinary pace) */
 export const SWEEP_S = 4
 /** and wiping its drink up off the floor with a cloth after, the glass swept (item 116, the owner's, 2026-11-14: "clean it properly: sweep
