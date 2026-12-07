@@ -158,11 +158,20 @@ function measureLegs(rest: Record<BoneName, THREE.Vector3>) {
  * and as it leaves the ground (its heel up behind it); how far its hind paws' toes hang and its forepaws curl back as they're carried
  * forward (radians); each paw's round's start (FL, FR, BL, BR): a cat's walk (left hind, left fore, right hind, right fore, a quarter of a
  * round apart: it had its right fore after its left hind), a trot's diagonal pairs together. Worked out (its knees 111-135° down and
- * 76-101° lifted walking, as a cat's are, its legs never straight; its paws down never sliding: tests/e2e/_catlab.html) */
+ * 76-101° lifted walking, as a cat's are, its legs never straight; its paws down never sliding: tests/e2e/_catlab.html). (item 1322, the
+ * owner's 「連走路也是」: its legs looked straight, it walked tall: walking it's lower on its legs, 12 mm of the model's, 5 it was, its legs
+ * the more bent under it; and its body rocks (`rock`, radians), its front dipping as each forepaw takes its weight, its hips as each hind
+ * one does, two to a round) */
 const STEP = {
-  walk: { st: 0.6, low: 0.005, bx: 0.04, lift: 0.03, on: 0.1, off: -0.45, droop: 0.35, curl: 0.9, o: [0.75, 0.25, 0, 0.5] },
-  trot: { st: 0.45, low: 0.01, bx: 0.06, lift: 0.04, on: 0.1, off: -0.5, droop: 0.45, curl: 1.2, o: [0.5, 0, 0, 0.5] },
+  walk: { st: 0.6, low: 0.012, bx: 0.04, rock: 0.014, lift: 0.03, on: 0.1, off: -0.45, droop: 0.35, curl: 0.9, o: [0.75, 0.25, 0, 0.5] },
+  trot: { st: 0.45, low: 0.01, bx: 0.06, rock: 0, lift: 0.04, on: 0.1, off: -0.5, droop: 0.45, curl: 1.2, o: [0.5, 0, 0, 0.5] },
 } as const
+/** (item 1322) walking, its head carried low and forward (its head had been held up over its back, its neck upright): its neck stretched on
+ * down from its shoulders (`nx`, its face kept as it was by its head), its face a little down (`hx`), nodding (`nod`) as each forepaw's put
+ * down, a little after it takes its weight (at a quarter and three quarters of its round); its tail low, out behind it and dropping a
+ * little, its tip turned up (it had been up and back, hooked over forward at its tip, a cat's greeting more than its walk), its tip
+ * lifting and dropping a little through its round as it sways */
+const WALK_LOOK = { nx: 0.26, hx: 0.12, nod: 0.06, at: 0.3, t1x: -0.12, t2x: -0.22, t3x: 0.45, t3w: 0.08 }
 /** (item 1240) where a hind paw's base (a forepaw's wrist) is halfway through its time down: how far behind its hip (its shoulder) */
 const HIND_MID = -0.02, FORE_MID = -0.005
 /** (item 1240) a two-part leg reaching from its root (ry, rz) to (ty, tz), its parts `a` and `b` long, its joint ahead of the line between
@@ -180,14 +189,17 @@ function reach(ry: number, rz: number, ty: number, tz: number, a: number, b: num
 /** walking (a cat's walk) or trotting off (a trot): (item 1240) each paw where it's to be through its round of steps (down, it stays where it
  * was put as its body goes on over it, a round carrying it `stride` (the world's: STRIDE walking, TROT_STRIDE trotting); lifted, carried
  * forward low, a hind paw's heel up and its toes hanging, a forepaw curled back), its legs' turns found to put it there (reach); its body's
- * roll, its head level, its tail up (walking: hooked at its tip) and swaying. Its fur on end (`puff`) set before, if it's to be */
+ * roll (and walking, its rock), its head (walking: low and nodding, item 1322's WALK_LOOK; trotting: level) and its tail (walking: low, its
+ * tip up; trotting: out) swaying. Its fur on end (`puff`) set before, if it's to be */
 export function gait(p: Pose, ph: number, trot: boolean, t: number, stride = trot ? TROT_STRIDE : STRIDE) {
   const g = trot ? STEP.trot : STEP.walk
   // (how far a paw down goes back under it, the model's units, in its body's own size (its fur on end, set before: its legs a size up with
   // its body); a little bob, two to a round)
   const E = (g.st * stride) / CAT_SCALE / (1 + PUFF_BODY * p.puff), bob = 0.0015 * Math.cos(4 * Math.PI * ph)
+  // (its body's pitch, rocking (item 1322): its front down most a little after each forepaw's put down, at a quarter and three quarters)
+  const bx = g.bx + g.rock * Math.cos(4 * Math.PI * (ph - WALK_LOOK.at))
   // (its shoulders where its body's pitch takes them, about its body's pivot)
-  const c = Math.cos(g.bx), s = Math.sin(g.bx), sy = LEG.fy - LEG.by, sz = LEG.fz - LEG.bz
+  const c = Math.cos(bx), s = Math.sin(bx), sy = LEG.fy - LEG.by, sz = LEG.fz - LEG.bz
   const fy = LEG.by + sy * c - sz * s, fz = LEG.bz + sy * s + sz * c
   for (let k = 0; k < 4; k++) {
     const q = (ph + g.o[k]) % 1, hind = k >= 2
@@ -211,24 +223,26 @@ export function gait(p: Pose, ph: number, trot: boolean, t: number, stride = tro
       // (its hock up from its paw by its foot's lean; its thigh and shin to it, its knee forward)
       reach(LEG.hy, LEG.hz, y + LEG.hc * Math.cos(lean), z - LEG.hc * Math.sin(lean), LEG.ha, LEG.hb, 1)
       const a = REACH[0], b = REACH[1]
-      const t1 = LEG.hra - g.bx - a, t2 = LEG.hrb - LEG.hra - (b - a), t3 = LEG.hrc - LEG.hrb - (lean - b)
+      const t1 = LEG.hra - bx - a, t2 = LEG.hrb - LEG.hra - (b - a), t3 = LEG.hrc - LEG.hrb - (lean - b)
       if (k === 2) { p.bl1 = t1; p.bl2 = t2; p.bl3 = t3; p.bl4 = g.droop * hang } else { p.br1 = t1; p.br2 = t2; p.br3 = t3; p.br4 = g.droop * hang }
     } else {
       // (its elbow back)
       reach(fy, fz, y, z, LEG.fa, LEG.fb, -1)
       const a = REACH[0], b = REACH[1]
-      const t1 = LEG.fra - g.bx - a, t2 = LEG.frb - LEG.fra - (b - a)
+      const t1 = LEG.fra - bx - a, t2 = LEG.frb - LEG.fra - (b - a)
       if (k === 0) { p.fl1 = t1; p.fl2 = t2; p.fl3 = g.curl * hang } else { p.fr1 = t1; p.fr2 = t2; p.fr3 = g.curl * hang }
     }
   }
   p.gk = 1
   p.lift = 0
-  p.bx = g.bx
+  p.bx = bx
   p.bz = 0.03 * Math.sin(2 * Math.PI * ph)
-  // (its head as level as it was: its body's pitch taken off it)
-  p.hx = (trot ? 0.04 : -0.09) + 0.02 * Math.sin(4 * Math.PI * ph + 1)
+  // (trotting off, its head as level as it was, its tail out; walking (item 1322), as WALK_LOOK has them)
+  const W = WALK_LOOK
+  p.nx = trot ? 0 : W.nx
+  p.hx = trot ? 0.04 + 0.02 * Math.sin(4 * Math.PI * ph + 1) : W.hx + W.nod * Math.cos(4 * Math.PI * (ph - W.at))
   p.hy = 0
-  p.t1x = trot ? 0.3 : 0.95; p.t2x = trot ? 0 : -0.2; p.t3x = trot ? 0.1 : -0.5
+  p.t1x = trot ? 0.3 : W.t1x; p.t2x = trot ? 0 : W.t2x; p.t3x = trot ? 0.1 : W.t3x + W.t3w * Math.sin(2 * Math.PI * ph - 2)
   p.t1y = 0.12 * Math.sin(2 * Math.PI * ph); p.t2y = 0.18 * Math.sin(2 * Math.PI * ph - 0.6); p.t3y = 0.25 * Math.sin(2 * Math.PI * ph - 1.2) + 0.05 * Math.sin(t * 3)
 }
 /** standing (a look round, waiting): its legs straight, its head turned to `look` (radians from ahead), its tail half up, its tip twitching */
