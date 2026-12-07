@@ -8,6 +8,7 @@
 //
 // Uses the installed Chrome (playwright-core), headless, with software WebGL.
 import { chromium } from 'playwright-core'
+import { cutHot } from './shop.mjs'
 import { toOpeningHours } from './hours.mjs'
 
 const URL = process.argv[2] ?? 'http://localhost:5173/GrilledFishBusiness/'
@@ -31,6 +32,8 @@ for (const [i, shop] of SHOPS.entries()) {
   if (ONLY.length && !ONLY.includes(shop)) continue
   // (a new context: an empty localStorage, so a new game)
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 860 } })
+  // (the dev server's hot updates kept from the page: shop.mjs's cutHot, item 1312)
+  await cutHot(ctx)
   const page = await ctx.newPage()
   page.setDefaultTimeout(8000)
   page.on('pageerror', (e) => errors.push(`${shop}: ${e.message}`))

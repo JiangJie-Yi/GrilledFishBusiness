@@ -9,6 +9,7 @@
 //   npm run dev          (in another terminal)
 //   node tests/e2e/paths.mjs [url]        (WATCH=<ms> how long to watch, default 120000; SHOT=<dir> pictures of each clash)
 import { chromium } from 'playwright-core'
+import { cutHot } from './shop.mjs'
 import fs from 'node:fs'
 import { toOpeningHours } from './hours.mjs'
 
@@ -16,6 +17,8 @@ const URL = process.argv[2] ?? 'http://localhost:5173/GrilledFishBusiness/'
 const WATCH = Number(process.env.WATCH ?? 120000)
 const browser = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }), headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 860 } })
+// (the dev server's hot updates kept from the page: shop.mjs's cutHot, item 1312)
+await cutHot(ctx)
 const page = await ctx.newPage()
 page.setDefaultTimeout(8000)
 const errors = []

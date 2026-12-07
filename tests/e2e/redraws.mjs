@@ -5,11 +5,14 @@
 //   node tests/e2e/redraws.mjs     (WARM=<ms> default 45000, SPAN=<ms> default 30000, TOP=<n> default 30; needs the dev server, for names;
 //   SRC=1: one with no name of its own told apart by the start of its source, "anon in Roasting [({ holds, children }) => …]")
 import { chromium } from 'playwright-core'
+import { cutHot } from './shop.mjs'
 import { toOpeningHours } from './hours.mjs'
 
 const WARM = +(process.env.WARM ?? 45000), SPAN = +(process.env.SPAN ?? 30000)
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] })
 const ctx = await b.newContext({ viewport: { width: 1280, height: 800 } })
+// (the dev server's hot updates kept from the page: shop.mjs's cutHot, item 1312)
+await cutHot(ctx)
 // every useState/useReducer's setter remembered with the stack that made it (the line declaring the state)
 await ctx.route(/\/node_modules\/\.vite\/deps\/react\.js/, async (route) => {
   const res = await route.fetch()

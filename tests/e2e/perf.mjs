@@ -11,10 +11,13 @@
 //     DSF=<n>     the screen's pixel ratio (default 1); Q=<tier> a quality tier; EXTRA=<&a=b...> more on the address (&world=1: the room's merge)
 // The page is opened with ?pace=0, so the frame pacer doesn't step the drawing down while it's measured.
 import { chromium } from 'playwright-core'
+import { cutHot } from './shop.mjs'
 import { toOpeningHours } from './hours.mjs'
 const URL = 'http://localhost:5173/GrilledFishBusiness/?pace=0' + (process.env.Q ? `&q=${process.env.Q}` : '') + (process.env.EXTRA ?? '')
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] })
 const ctx0 = await b.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: +(process.env.DSF ?? 1) })
+// (the dev server's hot updates kept from the page: shop.mjs's cutHot, item 1312)
+await cutHot(ctx0)
 const p = await ctx0.newPage()
 const logs = []
 p.on('console', (m) => { const t = m.text(); if (/pacer/.test(t)) logs.push(t) })

@@ -7,6 +7,7 @@
 //   DEEP=<function name> node tests/e2e/alloc.mjs        (and for that function, its five biggest whole ways in, twelve callers deep: who it is
 //                                                           that has three raycast so much, say)
 import { chromium } from 'playwright-core'
+import { cutHot } from './shop.mjs'
 import { toOpeningHours } from './hours.mjs'
 
 const WARM = +(process.env.WARM ?? 60000), SPAN = +(process.env.SPAN ?? 30000)
@@ -14,6 +15,8 @@ const WARM = +(process.env.WARM ?? 60000), SPAN = +(process.env.SPAN ?? 30000)
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-precise-memory-info',
   ...(process.env.JS_FLAGS ? [`--js-flags=${process.env.JS_FLAGS}`, '--no-sandbox'] : [])] })
 const ctx = await b.newContext({ viewport: { width: 1280, height: 800 } })
+// (the dev server's hot updates kept from the page: shop.mjs's cutHot, item 1312)
+await cutHot(ctx)
 const p = await ctx.newPage()
 p.setDefaultTimeout(8000)
 p.on('pageerror', (e) => console.log('ERR', e.message))

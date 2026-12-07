@@ -577,6 +577,9 @@ const RELAIDS: [string, string[]][] = [
   // (item 1277, the owner's 「然後 Reset」: the two boards moved where his panel had them: what was kept for each of their pieces dropped once,
   // as Reset would)
   ['jgs-edit-relaid-65', [...DEFAULT_GROUPS['grp-corkboard'].members, ...DEFAULT_GROUPS['grp-signboard'].members]],
+  // (item 1314, the owner's 「這些都移動後，然後 Reset」: five of the signed board's pieces where his panel had them (wallPhotos' WALL_PIECES):
+  // what was kept for each dropped once, as Reset would)
+  ['jgs-edit-relaid-66', ['sign-photo0', 'sign-photo1', 'sign-card3', 'sign-card4', 'sign-card5']],
 ]
 const relaidDue = RELAIDS.filter(([k]) => { try { return !localStorage.getItem(k) } catch { return false } })
 const relaid = !relaidDue.length

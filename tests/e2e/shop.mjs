@@ -2,17 +2,32 @@
 // (ANGLE on D3D11: software GL is a frame a second at the full quality), past the welcome; and the shop opened the usual way: the stock
 // topped up, every job hired, the menu published, the clock put at `at` (minutes after midnight), auto on, and at x2 if asked. And a busy
 // evening: the day's flow made a crowd (the shop's rating's pull up, every flow's gap short), kept so every 2 s.
+// The page is kept from the dev server's hot updates (cutHot, item 1312): `boot({ hot: true })`, or HOT_UPDATES=1, for a probe of them.
 //
 //   import { boot, openShop, rush } from './shop.mjs'
 //   const { browser, page } = await boot({ width: 1600, height: 900 })
 //   await openShop(page, { x2: true, at: 16 * 60 + 35 })
 import { chromium } from 'playwright-core'
 
-/** `before(page)`: done before the page is loaded (a model's request served by an older copy of it, for a shot of how it was) */
-export async function boot({ width = 1440, height = 860, url = process.env.URL ?? 'http://localhost:5173/GrilledFishBusiness/?pace=0', before } = {}) {
+/** (item 1312) The dev server's hot updates kept from a page (a context's: every page it opens; or a page's, before it's loaded): every
+ * WebSocket it opens (vite's HMR socket; the game opens none of its own) answered here and never put through, so the page sees it open
+ * and hears nothing. Other windows save in src/ all day, and each save hot-updated a check's page in the middle of its measuring: the
+ * components changed made anew (what was hidden, all new), and 4 s on the dev-only sweep after a hot update (scene/render/gpuSweep.ts's
+ * gpuSweep()) let go of every old copy (item 1310's first open run: 16,538 shapes let go of in 90 s, nearly all of them that); a module
+ * with no hot boundary reloaded the page. `hot` true (or HOT_UPDATES=1) leaves them on: the probes of hot updates themselves
+ * (_hmrblack, _hmrloops576, _hot337, _ctx249, _futonleft561 pass `hot: true`) */
+export async function cutHot(at, hot = process.env.HOT_UPDATES === '1') {
+  if (!hot) await at.routeWebSocket(() => true, () => {})
+}
+
+/** `before(page)`: done before the page is loaded (a model's request served by an older copy of it, for a shot of how it was); `hot`: the
+ * dev server's hot updates left on (cutHot) */
+export async function boot({ width = 1440, height = 860, url = process.env.URL ?? 'http://localhost:5173/GrilledFishBusiness/?pace=0', before, hot } = {}) {
   const browser = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }), headless: true,
     args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] })
-  const page = await (await browser.newContext({ viewport: { width, height } })).newPage()
+  const context = await browser.newContext({ viewport: { width, height } })
+  await cutHot(context, hot)
+  const page = await context.newPage()
   // (the first day's guide (item 175) taken as done: its card at the foot of the screen would stand over what's clicked)
   await page.addInitScript(() => { try { localStorage.setItem('jgs-guide-1', 'done') } catch { /* (blocked) */ } })
   // (every file the page loads kept in its resource timings: rush() finds the game's modules there by name, and past the browser's own 250
