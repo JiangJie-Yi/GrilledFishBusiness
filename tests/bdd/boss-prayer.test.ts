@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { BOW, BOWS, BOW_S, CLAPS, PRAY_S, prayBeat, praysTonight } from '@/game/staff/bossPrayer'
+import { BOW, BOWS, BOW_S, CLAPS, PRAY_HOLD, PRAY_S, prayBeat, praysTonight } from '@/game/staff/bossPrayer'
 
 // (item 1201, the owner's, 2026-12-06: 「下班候老闆偶爾會去拜」)
 feature('下班後老闆偶爾去拜神龕（第 1201 項）', () => {
@@ -59,6 +59,24 @@ feature('下班後老闆偶爾去拜神龕（第 1201 項）', () => {
         expect(prayBeat(t0 + 0.15).nod).toBeLessThan(-0.1)
         expect(prayBeat(t0 + BOW.down + BOW.hold + BOW.up / 2).nod).toBeGreaterThan(0.1)
       }
+    })
+  })
+  // (item 1295, the owner's, 2026-12-07: 「要有拜拜合掌的樣子」)
+  scenario('拍完手合掌祈禱：雙手合在胸前，整句祈禱說完才放下（第 1295 項）', ({ given, then, and }) => {
+    given('每 0.02 秒看他一次', (w) => { w.beats = Array.from({ length: Math.round(PRAY_S / 0.02) + 1 }, (_, i) => ({ t: i * 0.02, ...prayBeat(i * 0.02) })) })
+    then('第二次拍手後雙手合在胸前至少三秒，沒有拉開', (w) => {
+      const held = w.beats.filter((b) => b.t >= CLAPS[1] && b.join > 0.99 && b.apart < 0.01)
+      expect(held.length * 0.02).toBeGreaterThanOrEqual(3)
+    })
+    and('祈禱的時候雙手一直合著', (w) => { for (const b of w.beats) if (b.praying) expect(b.join).toBeGreaterThan(0.95) })
+    and('祈禱的時候頭微低、身體微微前傾，不是鞠躬', (w) => {
+      const p = w.beats.filter((b) => b.praying && b.t > CLAPS[1] + 0.7 && b.t < CLAPS[1] + PRAY_HOLD - 0.7)
+      expect(p.length).toBeGreaterThan(0)
+      for (const b of p) { expect(b.nod).toBeGreaterThan(0.3); expect(b.bow).toBeGreaterThan(0.05); expect(b.bow).toBeLessThan(0.2) }
+    })
+    and('拍手時右手低一點，合掌祈禱時兩手對齊', () => {
+      for (const c of CLAPS) expect(prayBeat(c).clap).toBeGreaterThan(0.95)
+      expect(prayBeat(CLAPS[1] + 1).clap).toBeLessThan(0.01)
     })
   })
 })

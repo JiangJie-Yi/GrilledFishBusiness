@@ -1,6 +1,6 @@
 /**
  * (item 1201, the owner's 「下班候老闆偶爾會去拜」) after work, some nights, the owner stops at the shrine on his way to bed: stands before it
- * and prays as one does at a kamidana, 二拝二拍手一拝 (two deep bows, two claps, a moment's prayer with his hands together, one more bow).
+ * and prays as one does at a kamidana, 二拝二拍手一拝 (two deep bows, two claps, his prayer with his palms together, one more bow).
  * Which nights: about one in four, never two nights running (a hash of the business day, the same however often it's asked).
  * (item 1243, the owner's 「他說這句時，可以安排在早上拜拜時後」) and every morning before the day's work, the shop shut: to the shrine from
  * his place (or as he comes back to it from his futon), the same 二拝二拍手一拝, asking for a good day's trade (data/bossLines' MORNING_PRAYER).
@@ -20,12 +20,14 @@ export function praysTonight(day: number): boolean {
 /** (item 1243) whether the morning's prayer is due: in the morning (game/talkTime's: from 08:00, his night's sleep on his futon over by
  * then or soon after, till the afternoon's getting ready at noon), once a calendar day (`done`: the day it was last set off for) */
 export const morningPrayDue = (day: number, minute: number, done: number) => minute >= MORNING_FROM && minute < PREP_FROM && done !== day
-/** how long it all takes, standing there (seconds) */
-export const PRAY_S = 10
 /** when his hands meet, each clap (seconds in) */
 export const CLAPS = [5.55, 5.9] as const
+/** (item 1295, the owner's 「要有拜拜合掌的樣子」) how long he prays after the second clap, his palms together before his chest (合掌), his
+ * head a little bowed and his eyes shut (seconds): his prayer said in it, all of it (his hands were together 1.7 s of it, and down again as
+ * his words still showed) */
+export const PRAY_HOLD = 3.4
 /** when each bow begins going down (seconds in): two before the claps, one after his prayer */
-export const BOWS = [0.5, 2.75, 7.8] as const
+export const BOWS = [0.5, 2.75, CLAPS[1] + PRAY_HOLD + 0.65] as const
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t))
 const ease = (t: number) => { const u = clamp01(t); return u * u * (3 - 2 * u) }
 /** quick to begin with, slowing to its end */
@@ -52,26 +54,40 @@ export function bowAt(t: number, t0: number): number {
 }
 /** how long a bow takes from its lift to its settling */
 export const BOW_S = BOW.lift + BOW.down + BOW.hold + BOW.up + BOW.settle
+/** how long it all takes, standing there (seconds): his last bow settled, and a moment */
+export const PRAY_S = BOWS[2] - BOW.lift + BOW_S + 0.25
+/** (item 1295) as he prays, palms together: how far he leans in (of a deep bow's: a few degrees at his waist), and his head bowed besides
+ * (of a deep bow's, as his nod is) */
+export const PRAY_DIP = 0.12, HEAD_DIP = 0.7
+/** (item 1295) when his prayer's over (seconds in): his palms together till then */
+const HOLD_END = CLAPS[1] + PRAY_HOLD
 /** how far behind his body his head comes down and up again (seconds): his head bowed by as much as his body was so long before */
 export const NOD_LAG = 0.14
 const bowNow = (t: number) => { let b = 0; for (let i = 0; i < BOWS.length; i++) { const v = bowAt(t, BOWS[i]); if (Math.abs(v) > Math.abs(b)) b = v } return b }
-export type PrayNow = { bow: number; nod: number; join: number; apart: number; praying: boolean }
+export type PrayNow = { bow: number; nod: number; join: number; apart: number; clap: number; praying: boolean }
 /** prayBeat's, written over each time it's asked (it's asked a few times a frame while he prays: nothing made) */
-const PRAY_NOW: PrayNow = { bow: 0, nod: 0, join: 0, apart: 0, praying: false }
+const PRAY_NOW: PrayNow = { bow: 0, nod: 0, join: 0, apart: 0, clap: 0, praying: false }
 /**
  * Where he is in it `t` seconds in: how far bowed (0..1, a little under 0 as he lifts before a bow and comes up past upright); his head's
  * nod on that (`nod`, as much again as the bow, of how far it's bowed: behind as he goes down, still down as he comes up, NOD_LAG); how
- * far his hands have come together before his chest (0 at his sides .. 1 palms together), how far apart they are drawn for a clap (0..1);
- * and whether he's said his prayer (from the second clap till he bows again). Written into `out` (by default one kept here, the same each
+ * far his hands have come together before his chest (0 at his sides .. 1 palms together), how far apart they are drawn for a clap (0..1),
+ * how far his right hand is down for the claps (0..1); and whether he's praying (from the second clap till his hands come down: item 1295,
+ * leant in a little then, his head bowed (PRAY_DIP, HEAD_DIP)). Written into `out` (by default one kept here, the same each
  * time: read it before asking again)
  */
 export function prayBeat(t: number, out: PrayNow = PRAY_NOW): PrayNow {
   const bow = bowNow(t), nod = bowNow(t - NOD_LAG) - bow
-  // (his hands up together once he's straight from the second bow, and down again before the third begins: not while he's bowed)
-  const join = ease((t - (BOWS[1] + BOW_S - BOW.lift)) / 0.4) * (1 - ease((t - (BOWS[2] - BOW.lift - 0.45)) / 0.35))
-  // (drawn apart a hand's width before each clap, and in again for it)
+  // (his hands up together once he's straight from the second bow; together till his prayer's over (item 1295), down again before the
+  // third bow begins: not while he's bowed)
+  const join = ease((t - (BOWS[1] + BOW_S - BOW.lift)) / 0.4) * (1 - ease((t - HOLD_END) / 0.35))
+  // (drawn apart a hand's width before each clap, and in again for it, meeting as it sounds)
   let apart = 0
   for (let i = 0; i < CLAPS.length; i++) apart = Math.max(apart, 1 - Math.abs(t - (CLAPS[i] - 0.12)) / 0.12)
-  out.bow = bow; out.nod = nod; out.join = join; out.apart = apart * join; out.praying = t >= CLAPS[1] && t < BOWS[2] - BOW.lift
+  // (item 1295: his right hand a little lower than his left as he claps (柏手), even with it again as he prays)
+  const clap = ease((t - (CLAPS[0] - 0.45)) / 0.15) * (1 - ease((t - (CLAPS[1] + 0.05)) / 0.25))
+  // (item 1295: leant in a little and his head bowed as he prays, eased in after the second clap and out before his hands come down)
+  const dip = ease((t - CLAPS[1] - 0.1) / 0.5) * (1 - ease((t - (HOLD_END - 0.35)) / 0.35))
+  out.bow = bow + PRAY_DIP * dip; out.nod = nod + HEAD_DIP * dip; out.join = join; out.apart = apart * join; out.clap = clap
+  out.praying = t >= CLAPS[1] && t < HOLD_END
   return out
 }

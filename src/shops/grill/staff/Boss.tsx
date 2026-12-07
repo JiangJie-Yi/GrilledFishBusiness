@@ -314,6 +314,12 @@ const PRAY_OFF = 2.2, PRAY_BOW = 0.8
 /** (item 1274) how much his head's nod is of his bow's (prayBeat's nod: his head behind his body each way); how far his hands hang
  * forward as he bends (his arm's length, his figure's metres: they hang down, not held out stiff along his sides) */
 const NOD_SHARE = 0.5, PRAY_HANG = 0.16
+/** (item 1295, the owner's 「要有拜拜合掌的樣子」) his hands palm to palm before his chest as he prays (合掌), from where they rest (REST, his
+ * figure's metres): across so their inner faces meet at his middle (tests/e2e/_handshape1295.mjs: the right hand's from 0.258 out to 0.376,
+ * the left's from -0.247 to -0.367; each pressed 3 mm past it), up so they're under his chin, forward clear of his chest (its front 0.235 out
+ * there, the hands 0.093 deep) and out past his side seen from behind him at a slant, as he's mostly seen there (0.37 and more out: his
+ * body's round hid them at 0.345); how far apart each is drawn to clap, and how much lower the right one is as they clap (柏手) */
+const GASSHO = { r: -0.261, l: 0.25, up: 0.25, fwd: 0.28, spread: 0.06, low: 0.02 }
 /** (item 1274) where his head turns on his neck: its top, up from the bottom of his head's box and back from its middle (of its height,
  * its depth) */
 const NECK_UP = 0.12, NECK_BACK = 0.05
@@ -2623,7 +2629,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           CAT_FEED.coming = false
         }
       } else if (bd.phase === 'pray') {
-        // (item 1201: before the shrine, turned to it: two deep bows, two claps, his hands together a moment, one more bow (prayBeat); a
+        // (item 1201: before the shrine, turned to it: two deep bows, two claps, his palms together as he prays (item 1295), one more bow (prayBeat); a
         // word of thanks under his breath after the claps; then back to his futon's foot the way he came)
         bd.t += dt
         toward(bd.prayYaw ?? s.yaw, 6)
@@ -3188,12 +3194,14 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       palmAt(parts.handR!, palm.current, TW_R, R)
       palmAt(parts.handL!, palmL.current, TW_L, L)
     } else if (bedOn && bd.phase === 'pray') {
-      // (item 1201: at his sides as he bows; up together before his chest, palms meeting, drawn apart a hand's width for each clap)
+      // (item 1201: at his sides as he bows; up together before his chest, palms meeting, drawn apart a hand's width for each clap. Item 1295,
+      // the owner's 「要有拜拜合掌的樣子」: palm to palm (合掌), their inner faces met at his middle (GASSHO): they stopped 0.3 apart (0.5 in the
+      // world), a hand's width and more each side of it, and never met, not even as they clapped)
       const pb = prayBeat(bd.t)
       // (item 1274: and as he bends, hanging down from his shoulders, so forward and a little up his body: not held stiff along his sides)
       const th = Math.max(0, pb.bow) * PRAY_BOW, hang = PRAY_HANG * (1 - pb.join), fwd = hang * Math.sin(th), lift = hang * (1 - Math.cos(th))
-      R.set((-0.1 + pb.apart * 0.05) * pb.join, 0.27 * pb.join + lift, 0.22 * pb.join + fwd)
-      L.set((0.1 - pb.apart * 0.05) * pb.join, 0.27 * pb.join + lift, 0.22 * pb.join + fwd)
+      R.set((GASSHO.r + pb.apart * GASSHO.spread) * pb.join, (GASSHO.up - GASSHO.low * pb.clap) * pb.join + lift, GASSHO.fwd * pb.join + fwd)
+      L.set((GASSHO.l - pb.apart * GASSHO.spread) * pb.join, GASSHO.up * pb.join + lift, GASSHO.fwd * pb.join + fwd)
     } else if (moving) {
       // (swinging, opposite each other, forward and back with each step, a little up as they come forward)
       const sw = Math.sin(step * Math.PI) * (run ? 0.13 : 0.08)
@@ -3470,8 +3478,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     else if (bedPhase === 'sleep' || (bedPhase === 'lay' && bed.current.lie > 0.6) || (bedPhase === 'relie' && bed.current.lie > 0.8)) face = 'blink'
     else if (bedPhase === 'awake' && now - (bed.current.awakeAt ?? 0) < 900) face = 'talkWide'
     else if ((bedPhase !== 'off' && !tillTrip.current && !catTrip.current && !bed.current.morning) || (bossWorn(BOSS_BODY.fatigue) && face === 'idle')) face = 'tired'
-    // (item 1243: at the shrine of a morning, his eyes shut as his hands are together)
-    if (bed.current.morning && bedPhase === 'pray' && prayBeat(bed.current.t).praying) face = 'blink'
+    // (item 1243: at the shrine of a morning, his eyes shut as his hands are together; item 1295: of a night too)
+    if (bedPhase === 'pray' && prayBeat(bed.current.t).praying) face = 'blink'
     // (item 1213: at the till, intent on the money as he takes it up; pleased with the night's as he's said what it came to)
     const trF = tillTrip.current
     if (trF && bedPhase === 'till') face = now - trF.saidAt < 2200 ? 'proud' : trF.stage === 'pre' || trF.stage === 'step' ? 'focused' : face
