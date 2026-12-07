@@ -71,6 +71,11 @@ const ACC: Partial<Record<GuestKind, string[]>> = {
 const FEMALE = new Set<GuestKind>(['officeLady', 'schoolgirl', 'yukataLady', 'maidCoser', 'gyaru', 'housewife', 'nurse'])
 /** what's worn on the head (turns with it) */
 const ON_HEAD = new Set(['glasses', 'moustache', 'phones', 'sunhat', 'schoolhat', 'maidcap', 'hachimaki', 'hoops', 'kanzashi', 'hardhat', 'drivercap', 'cap', 'chefband'])
+/** (item 1278, the owner's 「外送員又背一支吉他，感覺很怪」: a rider in the band musician's kind kept his guitar on his back, through the
+ * delivery box worn there (item 1134), and the student his backpack, his headphones' cups out through the helmet's sides) what a rider's box
+ * takes the place of on their back, and what their helmet takes the place of on their head (their glasses, moustache and earrings kept) */
+const ON_BACK = new Set(['randoseru', 'backpack', 'guitar'])
+const UNDER_HELMET = new Set([...ON_HEAD].filter((a) => a !== 'glasses' && a !== 'moustache' && a !== 'hoops'))
 /** where the head turns from (the neck), in the model's frame */
 const NECK = new THREE.Vector3(0, 0.56, 0)
 const REST = { L: new THREE.Vector3(-0.31, 0.26, 0.05), R: new THREE.Vector3(0.31, 0.26, 0.05) }
@@ -754,7 +759,13 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
   pack?: ReactNode }) {
   const gltf = useGLTF(URL) as unknown as { scene: THREE.Group }
   const pictures = usePictures()
-  const spec = useMemo(() => folkSpec(id), [id])
+  // (item 1278: a rider's box and helmet in place of what their kind has on their back and on their head)
+  const boxed = pack != null, helmeted = hat != null
+  const spec = useMemo(() => {
+    const s = folkSpec(id)
+    if (!boxed && !helmeted) return s
+    return { ...s, acc: s.acc.filter((a) => !(boxed && ON_BACK.has(a)) && !(helmeted && UNDER_HELMET.has(a))) }
+  }, [id, boxed, helmeted])
   // (their figure: the template's, put together for them (its shapes and ink shared); made while drawing, so nothing in it that must be let
   // go: a copy made and thrown away (React's strict checks make two) leaves nothing behind)
   const fig = useMemo(() => {
