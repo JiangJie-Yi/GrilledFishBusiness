@@ -823,13 +823,17 @@ export const WALL_PIECES: WallPiece[] = [
   // (item 1206, the owner's 「留言板要大張一些，內容要豐富、趣味點」: 69 by 38, as big as it goes where he hung it (between the outing photo and the
   // signed board's ledge, over the light switches, under the exit sign: a couple of centimetres clear of each), its picture drawn over it)
   { id: 'sign-cork', label: '軟木留言板', back: 1.984, up: 1.2, t: 0.02, tilt: 0, layer: 0, rect: WALL_SIGNS.board, edge: WALL_SIGNS.wood, wall: true, size: [690, 380] },
-  { id: 'sign-photo0', label: '合照（名人來店）', back: 1.027, up: 1.66, t: 0.012, tilt: 0, layer: 0, rect: WALL_SIGNS.photos[0], edge: WALL_SIGNS.wood },
-  { id: 'sign-photo1', label: '合照（開店紀念）', back: 0.792, up: 1.66, t: 0.012, tilt: 0, layer: 0, rect: WALL_SIGNS.photos[1], edge: WALL_SIGNS.wood },
+  // (item 1314, the owner's 「這些都移動後，然後 Reset」 with his panel's numbers (object space: X along the wall, + toward the door; Y up):
+  // the two photographs off the ledge to beyond its far end, one over the other (the opening's 1.9 cm under the celebrity's), the polaroid
+  // beside them, the black card and the wooden board in the column by the door changed round (the board over, 2 cm between); they were the
+  // photographs over the shikishi and the round one at 1.66, the column the black card 1.645, the polaroid 1.435, the board 1.24)
+  { id: 'sign-photo0', label: '合照（名人來店）', back: 1.584, up: 1.233, t: 0.012, tilt: 0, layer: 0, rect: WALL_SIGNS.photos[0], edge: WALL_SIGNS.wood },
+  { id: 'sign-photo1', label: '合照（開店紀念）', back: 1.584, up: 1.402, t: 0.012, tilt: 0, layer: 0, rect: WALL_SIGNS.photos[1], edge: WALL_SIGNS.wood },
   { id: 'sign-card1', label: '簽名色紙（黒川）', back: 1.027, up: 0, t: 0.004, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[0], edge: WALL_SIGNS.gold, lean: true },
   { id: 'sign-card2', label: '圓色紙（さくら）', back: 0.792, up: 0, t: 0.005, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[1], edge: WALL_SIGNS.gold, lean: true, round: true },
-  { id: 'sign-card3', label: '黑卡金字（健與結衣）', back: 0.4, up: 1.645, t: 0.002, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[2], edge: WALL_SIGNS.black },
-  { id: 'sign-card4', label: '拍立得（林小雨）', back: 0.4, up: 1.435, t: 0.002, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[3], edge: WALL_SIGNS.card },
-  { id: 'sign-card5', label: '木牌（阿翔）', back: 0.4, up: 1.24, t: 0.008, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[4], edge: WALL_SIGNS.hinoki },
+  { id: 'sign-card3', label: '黑卡金字（健與結衣）', back: 0.4, up: 1.37, t: 0.002, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[2], edge: WALL_SIGNS.black },
+  { id: 'sign-card4', label: '拍立得（林小雨）', back: 1.412, up: 1.387, t: 0.002, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[3], edge: WALL_SIGNS.card },
+  { id: 'sign-card5', label: '木牌（阿翔）', back: 0.393, up: 1.51, t: 0.008, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[4], edge: WALL_SIGNS.hinoki },
   { id: 'sign-card6', label: '金箔小色紙（美咲）', back: 0.599, up: 0, t: 0.003, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[5], edge: WALL_SIGNS.gold, lean: true },
   { id: 'sign-card7', label: '短冊（青嵐）', back: 1.2, up: 0, t: 0.002, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[6], edge: WALL_SIGNS.gold, lean: true },
 ]
@@ -849,13 +853,11 @@ export const WALL_PIECES: WallPiece[] = [
  */
 export const SIGNS_GROW = 1.15
 const SIGNED = WALL_PIECES.filter((p) => !p.wall)
-const footOf = (p: WallPiece) => (p.lean ? WALL_LEDGE.up : p.up - p.rect[3] / 2000)
-const topOf = (p: WallPiece) => (p.lean ? WALL_LEDGE.up + p.rect[3] / 1000 : p.up + p.rect[3] / 2000)
-/** the point the signed board grows about: back from the wall's end as its nearest piece to the door, up the middle of its height */
-export const SIGNS_PIVOT = {
-  back: Math.min(WALL_LEDGE.back0, ...SIGNED.map((p) => p.back - p.rect[2] / 2000)),
-  up: (Math.min(...SIGNED.map(footOf)) + Math.max(...SIGNED.map(topOf))) / 2,
-}
+/** the point the signed board grows about: back from the wall's end as its nearest piece to the door (the wooden board's edge), up the
+ * middle of its height (the board's foot to the photographs' tops) as the pieces stood for item 1175; item 1314 kept it there: worked out
+ * from the pieces as the owner moved five of them by hand, it went with them (to 0.298 back, 1.389 up), and the whole board, grown about
+ * it, stood 1 cm higher than he set it */
+export const SIGNS_PIVOT = { back: 0.305, up: 1.4575 }
 export const SIGNS_REACH = SIGNS_PIVOT.back + (Math.max(WALL_LEDGE.back1, ...SIGNED.map((p) => p.back + p.rect[2] / 2000)) - SIGNS_PIVOT.back) * SIGNS_GROW
 /** the notes pinned on the cork board (item 402: each a piece of its own): about the board's middle (along it, + toward the door; up) (its
  * size its picture's place's, WALL_SIGNS.notes), its slant (radians, as the picture turns: + clockwise to the eye), its pins about its middle (along, up, which colour), the
