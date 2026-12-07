@@ -75,6 +75,9 @@ rays_t = ''.join(f'<path d="M214 100 L{on_tail_edge(i / 8)[0]:.1f} {on_tail_edge
 # disc was. Item 1246, the owner's 「瓷器碗通常為亮白色」: white porcelain (hakuji) now, not the amber glaze: a cool grey down its slope into the
 # well where it's in its own shade, bright white across the rim, the lip's edge a touch grey where it turns down; the line where the slope
 # meets the well grey, not amber; the gold line round the rim kept (kinsai), the well, its flames and its waves as they were)
+# (item 1271, the owner's 「白色好像太搶戲了」: that white rim the brightest and the biggest thing in the emblem, ahead of the fish and
+# the fire: the porcelain's cool white kept but dimmer (its crown #d6dbdd, was #fbfcfc), and lit as a plate in the night over a fire is,
+# fe-rimlight over it: in shade over its top, warm from the flames under its bottom; the glaze's shine and the well's line toned with it)
 def rim_arc(r, a0, a1):
     x0, y0 = 150 + r * math.cos(math.radians(a0)), 110 + r * math.sin(math.radians(a0))
     x1, y1 = 150 + r * math.cos(math.radians(a1)), 110 + r * math.sin(math.radians(a1))
@@ -99,16 +102,18 @@ svg = f'''<svg class="fish-emblem" viewBox="0 0 300 220" aria-hidden="true">
 <radialGradient id="fe-finlight" cx="0.25" cy="0.75" r="0.95"><stop offset="0.35" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity="0.24"/></radialGradient>
 <radialGradient id="fe-iris" cx="0.38" cy="0.34" r="0.72"><stop offset="0" stop-color="#f8faf8"/><stop offset="0.6" stop-color="#c8d1d2"/><stop offset="1" stop-color="#8b989b"/></radialGradient>
 <linearGradient id="fe-length" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity="0.14"/><stop offset="0.3" stop-color="#000" stop-opacity="0"/><stop offset="0.78" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.24"/></linearGradient>
-<radialGradient id="fe-plate" cx="150" cy="110" r="106" gradientUnits="userSpaceOnUse"><stop offset="0.83" stop-color="#7f898f"/><stop offset="0.87" stop-color="#c3cacd"/><stop offset="0.91" stop-color="#e8ecee"/><stop offset="0.95" stop-color="#fbfcfc"/><stop offset="0.985" stop-color="#f2f4f4"/><stop offset="1" stop-color="#aeb5b8"/></radialGradient>
+<radialGradient id="fe-plate" cx="150" cy="110" r="106" gradientUnits="userSpaceOnUse"><stop offset="0.83" stop-color="#6a7378"/><stop offset="0.87" stop-color="#a3abaf"/><stop offset="0.91" stop-color="#c4cacd"/><stop offset="0.95" stop-color="#d6dbdd"/><stop offset="0.985" stop-color="#ced3d5"/><stop offset="1" stop-color="#939a9d"/></radialGradient>
+<linearGradient id="fe-rimlight" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#140c07" stop-opacity="0.6"/><stop offset="0.5" stop-color="#140c07" stop-opacity="0.2"/><stop offset="0.72" stop-color="#ff9440" stop-opacity="0"/><stop offset="1" stop-color="#ff8a32" stop-opacity="0.24"/></linearGradient>
 <radialGradient id="fe-cheek"><stop offset="0" stop-color="#fff" stop-opacity="0.3"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
 <clipPath id="fe-in"><circle cx="150" cy="110" r="88"/></clipPath>
 <clipPath id="fe-fish"><path d="{BODY}"/></clipPath>
 </defs>
 <circle cx="150" cy="110" r="106" fill="url(#fe-plate)" stroke="#2a180c" stroke-width="1" stroke-opacity="0.7"/>
+<circle cx="150" cy="110" r="106" fill="url(#fe-rimlight)"/>
 <circle cx="150" cy="110" r="97.5" fill="none" stroke="url(#fe-gold)" stroke-width="1.1" opacity="0.75"/>
-<path d="{SHINE}" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity="0.3"/>
-<path d="{SHINE2}" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity="0.12"/>
-<circle cx="150" cy="110" r="89.4" fill="none" stroke="#5f6a70" stroke-width="0.8" opacity="0.45"/>
+<path d="{SHINE}" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity="0.16"/>
+<path d="{SHINE2}" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity="0.06"/>
+<circle cx="150" cy="110" r="89.4" fill="none" stroke="#4f565a" stroke-width="0.8" opacity="0.45"/>
 <circle cx="150" cy="110" r="88" fill="url(#fe-disc)"/>
 <circle cx="150" cy="110" r="86.6" fill="none" stroke="#000" stroke-width="3" opacity="0.3"/>
 <g clip-path="url(#fe-in)">
