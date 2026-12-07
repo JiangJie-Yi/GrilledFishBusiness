@@ -499,6 +499,7 @@ export function StaffDoor() {
     if (held !== heldWas.current) { heldWas.current = held; if (!s.open) slideDoorSound(held, Math.max(0, 1 - (g.current ? g.current.getWorldPosition(STAFF_EYE2).distanceTo(camera.position) : 8) / 8)) }
     const want = s.open || held ? 1 : 0
     s.k += Math.sign(want - s.k) * Math.min(Math.abs(want - s.k), Math.min(dt, 0.1) * 1.8)
+    STAFF_DOOR_HOLD.k = s.k
     const ss = (a: number, b: number) => { const t = Math.min(1, Math.max(0, (s.k - a) / (b - a))); return t * t * (3 - 2 * t) }
     // (item 1200: straight along into the wall, its edge with the pull left in the doorway; it used to step out onto a track in front of the
     // wall first and slide along the plaster, all the way open (the scroll beside it still hung further along for that, nudgeArt))

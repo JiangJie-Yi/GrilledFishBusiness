@@ -186,8 +186,9 @@ export const meterWater = (u: Use, n = 1) => { UTILITY.uses[u] = (UTILITY.uses[u
 export const CUBBY_OPEN = keep(import.meta.hot, 'CUBBY_OPEN', { left: false, right: false })
 /** when the chef last reached into each fridge under the cook table (performance.now()): its doors open part way for him a moment */
 export const CUBBY_KICK = keep(import.meta.hot, 'CUBBY_KICK', { left: -1e9, right: -1e9 })
-/** the staff door held open till then (performance.now()): one of the staff going up or coming down the stair behind it */
-export const STAFF_DOOR_HOLD = keep(import.meta.hot, 'STAFF_DOOR_HOLD', { until: -1e9 })
+/** the staff door held open till then (performance.now()): one of the staff going up or coming down the stair behind it; and (item 1287) how
+ * far it's slid open now, 0 shut to 1 open (StaffDoor's own, each frame): the boss waits before it till it's open */
+export const STAFF_DOOR_HOLD = keep(import.meta.hot, 'STAFF_DOOR_HOLD', { until: -1e9, k: 0 })
 /**
  * (item 637, the owner's 「交往中拿掉，是說只要住宿是女生，好感度達到一定程度，在睡覺時間上樓有機率會恩愛」) tonight's night together upstairs, as
  * App settled it as the shop shut (game/nightTogether): with whom (none: null) and the business day it was; whether the owner's up there now
@@ -321,10 +322,15 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
  * the other way from the corner (the open floor right of the door as one looks from the bar; it was 0.46 in and 0.1 toward the corner, by
  * the potted bamboo), searched round from there for the nearest place it lies clear (Roasting's floorMap) */
 export const FUTON = { W: 0.62, L: 1.25, top: 0.07, out: 0.42, along: -1.435 }
+/** (item 1287) the owner's ways from his fire (Roasting's BossBedWays, in the grill's frame): `path` to where he stands at his futon's foot to
+ * lay it out, `up` to the staff's door and through it (his bath, item 1244; the room upstairs, item 637), `down` from behind that door to where
+ * he stands at his futon (down from his bath); where its foot and its head lie, the door (behind it, at the stair's foot) and the floor before
+ * it */
+export type BossBedWay = { path: THREE.Vector3[]; up: THREE.Vector3[]; down: THREE.Vector3[]; foot: THREE.Vector3; head: THREE.Vector3; door: THREE.Vector3; doorFront: THREE.Vector3 }
 export const BOSS_BED = keep(import.meta.hot, 'BOSS_BED', {
   frame: null as THREE.Object3D | null,
   /** (and the staff's door, on the floor in the bar's frame, and the floor before it: his way up the stair, item 637) */
-  way: null as ((fromGrill: THREE.Vector3) => { path: THREE.Vector3[]; foot: THREE.Vector3; head: THREE.Vector3; door: THREE.Vector3; doorFront: THREE.Vector3 } | null) | null,
+  way: null as ((fromGrill: THREE.Vector3) => BossBedWay | null) | null,
   /** (item 652, the owner's 「老闆被拖曳是可以放下位置的」) where he comes down, let go off his round's line at a place (the grill's frame): there
    * if he'd stand clear on the floor (in the shop, not in the genkan, nothing where his feet go, all on one level), else the nearest place
    * round it that is, within a metre; null if there's none (Roasting's BossBedWays). Worked out over a few frames (its map's a few

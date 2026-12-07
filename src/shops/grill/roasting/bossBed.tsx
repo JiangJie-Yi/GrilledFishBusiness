@@ -203,6 +203,10 @@ function floorMap(meshes: THREE.Mesh[], g: THREE.Object3D, c0: THREE.Vector3, fl
   return r.value
 }
 type FloorMap = ReturnType<typeof floorMap>
+/** (item 1287) how far round the step he stands on at the futon's foot is kept clear (the maps', the world's): his reach standing and turning
+ * there and walking up to it (his big head, his elbows and sleeves: 0.6 round his feet, the walk's map keeps only 0.26 of it clear) and a
+ * little; 0.5 left the kabuto's stand 0.59 off, in his side from his knee to his shoulder as he came to it */
+const STAND_CLEAR = 0.66
 /** where the futon lies clear on a map, its middle at (u, v) and its length's way (du, dv) one of the room's four: the futon and a hand's
  * margin clear and in the shop on the one floor, and the spot before its foot he steps up from; and nothing of it in `keepOut` (the map's
  * rectangles: before a door) */
@@ -213,12 +217,19 @@ function futonFits(f: FloorMap, u: number, v: number, du: number, dv: number, ke
   if (keepOut.some(([u0, u1, v0, v1]) => u + eu > u0 && u - eu < u1 && v + ev > v0 && v - ev < v1)) return null
   const bu = u + du * (half + 0.8), bv = v + dv * (half + 0.8)
   if (f.taken(bu - 0.15, bu + 0.15, bv - 0.15, bv + 0.15)) return null
+  // (item 1287: and the step off its foot's end he stands on to lay it out and to fold it (Boss's `off`, 0.14 on), as far round it as he
+  // reaches: laid by the corner, the red kabuto's stand there was 0.49 from where he stood, in his arm and his side as he came to it and as he
+  // got up)
+  const ou = u + du * (half + 0.14 * GRILL_SCALE), ov = v + dv * (half + 0.14 * GRILL_SCALE)
+  if (f.taken(ou - STAND_CLEAR, ou + STAND_CLEAR, ov - STAND_CLEAR, ov + STAND_CLEAR)) return null
   const m = f.at(u, v), before = f.at(bu, bv)
   // (and that spot clear up to his height (the shop's map, his: item 652, the Tester window's: laid by the side counter, he stood up to fold it
-  // under its top, 1.2 m up, and through a stool's seat going back)
+  // under its top, 1.2 m up, and through a stool's seat going back); item 1287: and where he stands, as far round)
   if (tall) {
     const q = before.clone().sub(tall.at(0, 0)), tu = q.dot(tall.U), tv = q.dot(tall.V)
     if (tall.taken(tu - 0.15, tu + 0.15, tv - 0.15, tv + 0.15)) return null
+    const o = f.at(ou, ov).sub(tall.at(0, 0)), su = o.dot(tall.U), sv = o.dot(tall.V)
+    if (tall.taken(su - STAND_CLEAR, su + STAND_CLEAR, sv - STAND_CLEAR, sv + STAND_CLEAR)) return null
   }
   const corners = [-1, 1].flatMap((su) => [-1, 1].map((sv) => f.at(u + su * eu, v + sv * ev)))
   if (![m, ...corners, before].every(f.inRoom)) return null
@@ -310,7 +321,6 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
       // (item 537: there if it's clear, or the nearest place round it that is (a potted bamboo had come to stand by the door, and laid
       // there it was across the door's way): its length along the wall the first way tried, the strip before the door kept clear for it to
       // be slid open, all of it on the map of what stands there (floorMap))
-      let beforeW: THREE.Vector3 | null = null
       {
         const w = (v: THREE.Vector3) => g.localToWorld(onFloor(v))
         const midW = w(mid), f = floorMap(finds.meshes, g, midW, midW.y)
@@ -333,7 +343,7 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
         }
         if (best) {
           const b = (x: THREE.Vector3) => bar(x).setY(0)
-          foot = b(best.foot); head = b(best.head); beforeW = best.before
+          foot = b(best.foot); head = b(best.head)
         }
       }
       const out = staffWayOut(GRILL_COUNTERS)
@@ -341,20 +351,23 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
       const head0 = across ? [fromGrill.clone(), ...across.slice(1).map((v) => onFloor(v))] : [fromGrill.clone()]
       const c0 = GRILL_COUNTERS[0], gate = gateOf(c0, BAR_GATES[0]).mid
       const aisle = [gate.clone().addScaledVector(c0.lay, -aisleOf(c0)), aisleCornerOf(GRILL_COUNTERS, GRILL_COUNTERS[1])]
-      const before = beforeW ? bar(beforeW).setY(0) : foot.clone().addScaledVector(along, -0.4)
-      // (from the aisle to the spot before the futon round all that's there on the shop's map, made (roomWay, A*), else straight: item 652,
-      // the Tester window's: the futon laid by the side counter, straight from the aisle's corner went through its stools and under its top)
-      const roundTo = (from: THREE.Vector3) => {
-        const a = g.localToWorld(onFloor(from)), b = g.localToWorld(onFloor(before))
+      // (item 1287, the owner's 「老闆下班後去 洗澡->睡覺 檢查一下這流程，目前看起來有點怪。然後記得走路動線也得留意，別亂走。」: his way's end
+      // where he stands to lay it out and to fold it (Boss's `off`: a step off its foot's end), not its foot: he went on past it to the spot
+      // before it (0.8 m on), turned back to its foot, and was put back the step to where he stands as he began; and to it straight from where
+      // he comes, round all that's there on the shop's map (roomWay, A*), else straight (item 652, the Tester window's: the futon laid by the
+      // side counter, straight from the aisle's corner went through its stools and under its top))
+      const stand = foot.clone().lerp(head, -0.14 / FUTON.L)
+      const roundTo = (from: THREE.Vector3, to: THREE.Vector3) => {
+        const a = g.localToWorld(onFloor(from)), b = g.localToWorld(onFloor(to))
         const w = roomWay(a, b)
         return w ? w.slice(1, -1).map((p) => onFloor(bar(p).setY(0))) : []
       }
-      const viaFirst = [...head0, onFloor(out[1]), ...aisle.map(onFloor), ...roundTo(aisle[aisle.length - 1]), onFloor(before), onFloor(foot)]
-      // (out by whichever of the bar's two gates is the shorter way to it (item 632, the owner's 「我發現老闆會先到員工專用門在回來，動線條一
-      // 下」: it was always the first counter's gate, round the far side of the kitchen to it and back the length of the aisle, 24.6 to a futon
-      // 9 away; the side counter's gate's by it)
+      // (out of the kitchen to the aisle by each of the bar's two gates, and to a place in the room by whichever is the shorter way there (item
+      // 632, the owner's 「我發現老闆會先到員工專用門在回來，動線條一下」: it was always the first counter's gate, round the far side of the kitchen
+      // to it and back the length of the aisle, 24.6 to a futon 9 away; the side counter's gate's by it): the first's, unless the other's
+      // clearly shorter
       const lengthOf = (pts: THREE.Vector3[]) => pts.slice(1).reduce((n, q, i) => n + q.distanceTo(pts[i]), 0)
-      let path = viaFirst
+      const outs: { pts: THREE.Vector3[]; at: THREE.Vector3 }[] = [{ pts: [...head0, onFloor(out[1]), ...aisle.map(onFloor)], at: aisle[aisle.length - 1] }]
       const c1 = GRILL_COUNTERS[1]
       if (c1 && BAR_GATES[1] && KITCHEN_ROUTE.route) {
         const g1 = gateOf(c1, BAR_GATES[1]).mid
@@ -362,11 +375,25 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
         // the stools along the side counter)
         const in1 = g1.clone().addScaledVector(c1.lay, 0.45), out1 = g1.clone().addScaledVector(c1.lay, -0.5), aisle1 = g1.clone().addScaledVector(c1.lay, -aisleOf(c1))
         const across1 = KITCHEN_ROUTE.route(toBar(fromGrill), in1)
-        const viaSide = [fromGrill.clone(), ...across1.slice(1).map((v) => onFloor(v)), onFloor(out1), onFloor(aisle1), ...roundTo(aisle1), onFloor(before), onFloor(foot)]
-        if (lengthOf(viaSide) < lengthOf(viaFirst) - 0.3) path = viaSide
+        outs.push({ pts: [fromGrill.clone(), ...across1.slice(1).map((v) => onFloor(v)), onFloor(out1), onFloor(aisle1)], at: aisle1 })
       }
-      // (the staff's door, and the floor just inside the room before it: his way up the stair to the room upstairs (item 637))
-      return { path, foot: onFloor(foot), head: onFloor(head), door: onFloor(d.clone().addScaledVector(room, -0.25)), doorFront: onFloor(d.clone().addScaledVector(room, 0.45)) }
+      const wayTo = (end: THREE.Vector3[]) => {
+        let best: THREE.Vector3[] = [], bestLen = Infinity
+        for (let k = 0; k < outs.length; k++) {
+          const p = [...outs[k].pts, ...roundTo(outs[k].at, end[0]), ...end.map(onFloor)], len = lengthOf(p) + (k ? 0.3 : 0)
+          if (len < bestLen) { best = p; bestLen = len }
+        }
+        return best
+      }
+      // (the staff's door (behind it, on the stair's foot), and the floor just inside the room before it: his way up the stair to the room
+      // upstairs (item 637) and to his bath (item 1244); item 1287: to them by a way of their own (it was his way to his futon as far as its
+      // last turn, then back to the door: that turn by the futon's foot, 1.8 m along the wall from the door, 12.3 of the bar's units walked to
+      // the door 5.1 away); and down from his bath, from the door's mouth to where he stands at his futon round all that's there (it was
+      // straight on to the spot before it, past it, and back to its foot))
+      const doorIn = d.clone().addScaledVector(room, -0.25), doorFront = d.clone().addScaledVector(room, 0.45)
+      const path = wayTo([stand]), up = wayTo([doorFront, doorIn])
+      const down = [onFloor(doorIn), onFloor(doorFront), ...roundTo(doorFront, stand), onFloor(stand)]
+      return { path, up, down, foot: onFloor(foot), head: onFloor(head), door: onFloor(doorIn), doorFront: onFloor(doorFront) }
     }
     // (item 652, the owner's 「老闆被拖曳是可以放下位置的」: let go off his round's line, he comes down where he's let go, or as near it as he'd
     // stand clear (a stool, a table, a wall there: beside it; the genkan's stone: up on the room's floor by it), on the map of what stands
