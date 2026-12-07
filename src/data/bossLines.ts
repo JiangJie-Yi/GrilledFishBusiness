@@ -240,6 +240,18 @@ export const PHONE_LINES: (Line & { face: 'surprised' | 'happy' | 'proud' | 'hal
   { zh: '什麼？炭又要漲價了？', ja: 'なに、炭がまた値上がり？', en: "What? Charcoal's going up again?", face: 'mad' },
 ]
 export const phoneLine = (r: number) => PHONE_LINES[Math.floor(r * PHONE_LINES.length) % PHONE_LINES.length]
+/** (item 1238, the owner's 「閉店時，有人物在店內時，應該要找事做。」) what he says over his order book, the shop shut (the day's buying and the
+ * night's takings gone over, a pen in his hand), a moment into it, and the face he makes at it */
+export const BOOK_LINES: (Line & { face: 'focused' | 'happy' | 'half' })[] = [
+  { zh: '竹莢魚還有三尾……今天應該夠。', ja: '鯵はあと三尾……今日は足りるな。', en: 'Three horse mackerel left... enough for today.', face: 'focused' },
+  { zh: '醬汁快見底了，明天再熬一鍋。', ja: 'タレが少ないな、明日また仕込もう。', en: 'The sauce is low. Another pot tomorrow.', face: 'half' },
+  { zh: '備長炭還剩兩箱，記一下。', ja: '備長炭はあと二箱、メモしとこう。', en: 'Two boxes of binchotan left. Noting that.', face: 'focused' },
+  { zh: '米快沒了，明天叫一袋。', ja: '米が少ない、明日一袋頼もう。', en: 'Running low on rice. One sack tomorrow.', face: 'focused' },
+  { zh: '昨天的營業額……嗯，還不錯。', ja: '昨日の売上は……うん、悪くない。', en: "Yesterday's takings... not bad at all.", face: 'happy' },
+  { zh: '秋刀魚的季節到了，進一些吧。', ja: '秋刀魚の季節だ、仕入れるか。', en: "Saury season's here. Let's get some in.", face: 'happy' },
+  { zh: '今天的推薦，就寫鹽烤鯖魚吧。', ja: '今日のおすすめは鯖の塩焼きにしよう。', en: "Today's special: salt-grilled mackerel.", face: 'happy' },
+]
+export const bookLine = (r: number) => BOOK_LINES[Math.floor(r * BOOK_LINES.length) % BOOK_LINES.length]
 export const lineIn = (l: Line, lang: Lang) => (lang === 'ja' ? l.ja : lang === 'en' ? l.en : l.zh)
 /** what the owner says, worn out, as he sets off to lay his futon down by the stair instead of going up it (item 444) */
 export const BED_LINES: Line[] = [

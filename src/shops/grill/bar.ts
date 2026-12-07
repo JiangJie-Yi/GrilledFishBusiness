@@ -1067,6 +1067,12 @@ export const TILL_CASH: { drawer: DrawerCash; onTake: ((amount: number) => void)
 export const TILL_COUNT = keep(import.meta.hot, 'TILL_COUNT', { on: false, k: 0, at: new THREE.Vector3(), bag: new THREE.Vector3(), count: new THREE.Vector3(),
   front: new THREE.Vector3(), scale: 1, open: 0, seen: -1 })
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __tillCount?: typeof TILL_COUNT }).__tillCount = TILL_COUNT
+/** (item 1238) the cashier getting the till ready before the shop opens (game/staff/tillPrep): `on` while she's at it, `t` how long (the
+ * game's s) and for which day, `at` when last said (roasting/crewWalk's: a cashier gone from her chair, or let go, says nothing more, and
+ * the drawer and the cloth aren't left out for her); guestbar/register opens the drawer and presses the key as it says, draws her cloth and
+ * says where her hands go (the world's: `left`, `right`, as StaffFigure's handsAt) and how far she leans to it, `seen` when */
+export const TILL_PREP = keep(import.meta.hot, 'TILL_PREP', { on: false, t: 0, day: -1, at: -1, left: new THREE.Vector3(), right: new THREE.Vector3(), lean: 0, seen: -1 })
+if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __tillPrep?: typeof TILL_PREP }).__tillPrep = TILL_PREP
 /** the owner seeing to customers kept waiting (item 348, game/calm): asked from their label (GuestBar3D's CalmButton), done on the kitchen's
  * next beat (Roasting: their wait's start moved on, the owner's word and theirs); what each's been given; `onDone` (App's) books a dish's
  * cost */
@@ -1417,8 +1423,10 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
  * getting ready (all of them first, each laid only once it's wiped: game/service/barPrep); `fresh`, the page just opened (a new page's
  * papers are all down: GuestBar3D takes them all up at once if the shop's shut) */
 export const SHIKI = keep(import.meta.hot, 'SHIKI', { used: new Set<number>(), away: new Set<number>(),
-  swap: new Map<number, { off: number; lay: number; at: number; bare?: boolean }>(), wiped: new Set<number>(), fresh: true })
+  swap: new Map<number, { off: number; lay: number; at: number; bare?: boolean }>(), wiped: new Set<number>(), fresh: true, swept: new Set<number>() })
 SHIKI.wiped ??= new Set()
+// (item 1238: the places whose stretch of the aisle's been swept in this getting ready: GuestBar3D's servers, once the bar's ready)
+SHIKI.swept ??= new Set()
 SHIKI.fresh ??= false
 /** (item 1186) each place's paper's middle in the world, by place (barTableware's ShikiPapers keeps it): where it's crumpled into a ball as
  * it's taken up (GuestBar3D's paper balls; `off` above is the crumpling's own progress now). (Item 1216) and which way it lies there, its own

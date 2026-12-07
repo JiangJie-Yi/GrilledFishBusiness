@@ -42,7 +42,7 @@ import { StaffFigure, TRAY_AT as HELD_AT, wipeStroke, SHAPE_HAND, SWEEP_TIP } fr
 import { BAR_DEPTH } from './roasting/common'
 import { SHIKI_MAT, SHIKI_QUARTERS, SHIKI_STACK_GEO, SHIKI_W, SHIKI_D, heldShikiSide } from './roasting/barTableware'
 import { OUT_HANDS, paperAt, paperIn, paperLen, paperStackDelta, paperStart, paperWhere, paperWipe } from '@/game/service/barPaper'
-import { closeJob, papersToLay, prepJob, type BarRound, type PrepJob } from '@/game/service/barPrep'
+import { closeJob, papersToLay, prepJob, sweepJob, TIDY_S, type BarRound, type PrepJob } from '@/game/service/barPrep'
 import { foldEase, foldQuarter, gripOf, paperFrame, quarterMid } from './guestbar/paperFold'
 import { PAPER_BALL_GEO, BALL_NONE, BALL_R, BALL_TURN, BALL_UP_AT, BALL_UP_S, CRUMPLE_AT, CRUMPLE_S, TOSS_S, ballOnTray, ballSqueeze } from './guestbar/paperBall'
 import { CRATE, CRATE_FULL } from '@/shops/grill/decor/Decor'
@@ -659,7 +659,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
    * One for the shop's life, `at.me` the one choosing (nothing made each frame they stand free)
    */
   const barRound = useMemo(() => {
-    const at = { me: 0, close: false }
+    const at = { me: 0, close: false, sweep: false }
     const r: BarRound = {
       seats: 0, away: SHIKI.away, wiped: SHIKI.wiped,
       claimed: (s) => {
@@ -667,7 +667,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         for (let i = 0; i < ws.length; i++) {
           const x = ws[i]
           if (i === at.me || x.seat !== s) continue
-          if (at.close ? x.phase === 'closeGo' || x.phase === 'closeTake' : x.phase === 'prepGo' || x.phase === 'prepWipe' || x.phase === 'prepLay') return true
+          if (at.close ? x.phase === 'closeGo' || x.phase === 'closeTake' : at.sweep ? x.phase === 'tidyGo' || x.phase === 'tidy'
+            : x.phase === 'prepGo' || x.phase === 'prepWipe' || x.phase === 'prepLay') return true
         }
         return false
       },
@@ -685,14 +686,21 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   /** (item 1237) as the shop shuts, the nearest place whose paper's still down that no other floor server is on; -1 none left */
   const closeNext = (wi: number) => {
     const b = barRound
-    b.at.me = wi; b.at.close = true; b.r.seats = seats.length; b.r.away = SHIKI.away; b.r.wiped = SHIKI.wiped
+    b.at.me = wi; b.at.close = true; b.at.sweep = false; b.r.seats = seats.length; b.r.away = SHIKI.away; b.r.wiped = SHIKI.wiped
     return closeJob(b.r)
+  }
+  /** (item 1238) once the bar's ready before the doors open, the nearest place whose stretch of the aisle no floor server has swept yet or
+   * is on; -1 none left */
+  const tidyNext = (wi: number) => {
+    const b = barRound
+    b.at.me = wi; b.at.close = false; b.at.sweep = true; b.r.seats = seats.length
+    return sweepJob(b.r, SHIKI.swept)
   }
   /** (item 1237) in the getting ready, the next place for a floor server to wipe, or (every place wiped or someone on it) to lay a new paper
    * at: barRound.job; false none left */
   const prepNext = (wi: number) => {
     const b = barRound
-    b.at.me = wi; b.at.close = false; b.r.seats = seats.length; b.r.away = SHIKI.away; b.r.wiped = SHIKI.wiped
+    b.at.me = wi; b.at.close = false; b.at.sweep = false; b.r.seats = seats.length; b.r.away = SHIKI.away; b.r.wiped = SHIKI.wiped
     return prepJob(b.r, b.job)
   }
   /** (item 1237) from beside one place to beside another along the aisle, round the corner where the counters' aisles meet for the other
@@ -755,6 +763,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     | 'skTrayGo' | 'skTake' | 'skSinkGo' | 'skWash' | 'skHolderGo' | 'skPut'
     | 'tillGo' | 'tillAt'
     | 'sweepGo' | 'sweep' | 'wipeFloor'
+    // (item 1238: the bar ready before the doors open: the floor swept along behind the stools, a place's stretch at a time)
+    | 'tidyGo' | 'tidy'
     | 'toSakePass' | 'sakePour' | 'sakeUp' | 'sakeGo' | 'sakeSet'
     | 'toBowlPass' | 'bowlUp' | 'toRiceFill' | 'bowlRice' | 'toSoupFill' | 'bowlSoup' | 'bowlGo' | 'bowlSet'
     | 'toBowlWith' | 'bowlWith'
@@ -6091,6 +6101,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (!on) {
         for (let s = 0; s < seats.length; s++) SHIKI.away.add(s)
         SHIKI.wiped.clear()
+        SHIKI.swept.clear()
         SHIKI.swap.clear()
         SHIKI.used.clear()
       }
@@ -6519,6 +6530,19 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             go(backPath(wi, w.seat), 'prepGo')
             return
           }
+          // (item 1238, the owner's 「閉店時，有人物在店內時，應該要找事做。」: the bar ready and the doors not open yet (they stood at their
+          // places till then, seven seconds and more): the floor swept along behind the stools, a place's stretch of the aisle at a time, the
+          // floor's servers off one list (game/service/barPrep's sweepJob), the hand broom and the pan out as for broken glass; out from their
+          // place, the cloth and the papers put by first; done, back at their place till the doors open)
+          if (!open && !SHOP.leaving && given && !ownerServes && wi !== H && SPILLS.list.length === 0) {
+            const n = tidyNext(wi)
+            if (n >= 0) {
+              w.seat = n
+              w.broom = true
+              go(backPath(wi, n).slice(0, -1), 'tidyGo')
+              return
+            }
+          }
           const slot = readySlot()
           // (glass broken on the floor (game/spills; the owner's): a floor server with no plate ready to carry out goes with a broom and sweeps
           // it up, no one else on it)
@@ -6698,6 +6722,32 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             go([w.pos.clone(), seats[here].aisle.clone(), ...turn, ...to.slice(-2)], 'sweepGo')
           } else go([...backPath(wi, here).slice(0, -1), w.pos.clone()], 'back')
         }
+      }
+      // (item 1238: at a place's stretch of the aisle, swept: turned along the aisle the way the sweep's going (to the next not swept yet, or
+      // on as they came), stooped with the hand broom and the pan (StaffFigure's sweep, as for broken glass) a while; then on along the aisle
+      // to the next no one else is on, round the corner to the other counter's once their own's done, or back to their place; the doors
+      // opened meanwhile, back at once)
+      else if (w.phase === 'tidyGo') walk(() => {
+        w.phase = 'tidy'
+        w.t = 0
+        // (its stretch taken as swept from now: the next one looked for is another)
+        SHIKI.swept.add(w.seat)
+        const n = tidyNext(wi), st = seats[w.seat]
+        if (st) {
+          const to = n >= 0 && seats[n].counter === st.counter ? seats[n].aisle.clone().sub(st.aisle).setY(0) : null
+          const dir = to && to.lengthSq() > 1e-6 ? to : st.along.clone().multiplyScalar(Math.cos(w.yaw - Math.atan2(st.along.x, st.along.z)) >= 0 ? 1 : -1)
+          w.yaw = Math.atan2(dir.x, dir.z)
+        }
+      })
+      else if (w.phase === 'tidy' && (w.t >= TIDY_S || open)) {
+        const from = w.seat
+        const n = open || SHOP.leaving ? -1 : tidyNext(wi)
+        if (n >= 0) {
+          // (along the aisle from where they are to beside the next place, round the corner where the counters' aisles meet for the other's)
+          const ca = seats[from].counter, cn = seats[n].counter
+          w.seat = n
+          go([w.pos.clone(), ...(ca === cn ? [] : [aisleCorner(counters[ca === 0 ? cn : ca])]), aisleBeside(n)], 'tidyGo')
+        } else go([...backPath(wi, from).slice(0, -2), w.pos.clone()], 'back')
       }
       else if (w.phase === 'toBox') walk(() => { w.phase = 'boxTake'; face(takeoutOf().at) })
       else if (w.phase === 'boxTake' && w.t > 0.45) {
@@ -7429,7 +7479,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (wiping the floor after: stooped as they sweep, the broom put by, the cloth in their hand on the floor (item 116))
       // (wiping the floor its own: stooped as for the sweep, but the broom and the dustpan put by and the cloth in hand (item 164: the three
       // were out together, the sweep's flag kept on for the stoop))
-      if (o) { o.userData.sweep = w.phase === 'sweep' ? w.t : undefined; o.userData.floorWipe = w.phase === 'wipeFloor' ? w.t : undefined; o.userData.broom = !!w.broom }
+      if (o) { o.userData.sweep = w.phase === 'sweep' || w.phase === 'tidy' ? w.t : undefined; o.userData.floorWipe = w.phase === 'wipeFloor' ? w.t : undefined; o.userData.broom = !!w.broom }
       // (their tray down for an errand, and on the way back from one; up again for what's carried on it and at their place)
       if (TRAY_ERRANDS.has(w.phase)) w.trayDown = true
       else if (w.phase !== 'back') w.trayDown = false

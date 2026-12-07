@@ -12,7 +12,7 @@ import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { fromTray, takeRice } from '@/game/kitchen/rice'
 import type { Role } from '@/data/staff'
 import { FREEZER, FREEZER_HELD } from '@/shops/grill/decor/Decor'
-import { TAKEOUT_STAND, BAG_HANDS, PAY_HANDS } from '@/shops/grill/bar'
+import { TAKEOUT_STAND, BAG_HANDS, PAY_HANDS, TILL_PREP } from '@/shops/grill/bar'
 /** (item 1134) how far the cashier leans out over the till as she holds a takeaway's bag out to its customer (radians) */
 const GIVE_LEAN = 0.2
 import { SHOP, clockIn, comeInNow, idleTick, paceOfStaff } from '@/game/world/shopState'
@@ -34,8 +34,10 @@ function fzHands(o: THREE.Object3D, lidOnRight: boolean) {
   o.userData.handsAt = FZ_HANDS
   o.userData.handsKeep = true
 }
-/** (item 1117) a cook in before the shop opens, at work getting ready just now: READY_ON seconds of it and READY_OFF off, each their own beat */
-const READY_ON = 5, READY_OFF = 2
+/** (item 1117) a cook in before the shop opens, at work getting ready just now: READY_ON seconds of it and READY_OFF off, each their own beat
+ * (item 1238, the owner's 「閉店時，有人物在店內時，應該要找事做。」: two seconds off in every seven, they stood still a fifth of the getting
+ * ready; a breath between, now) */
+const READY_ON = 5, READY_OFF = 0.8
 const readying = (id: string) => (performance.now() / 1000 + (READY_ON + READY_OFF) * unit(id, 'ready')) % (READY_ON + READY_OFF) < READY_ON
 
 /** (item 1024) how long the cashier stays on at the till for those still to pay after the others set off home (the game's minutes) */
@@ -327,12 +329,26 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, childre
             TAKEOUT_STAND.cashierAt = performance.now()
             o.rotation.y += TAKEOUT_STAND.turn * Math.PI * 0.8
             o.userData.carry = TAKEOUT_STAND.carry
-            // (item 1134: leaning out over the till with the bag as it's held out to its customer, and back, eased)
+            // (item 1238, the owner's 「閉店時，有人物在店內時，應該要找事做。」: sat at the till before the doors open, nobody paying and no
+            // bag out, getting it ready (game/staff/tillPrep): the day's change counted once, then the counter wiped till the doors open;
+            // its time kept for the day, so sat down again the same day, she's on with the wiping. Her hands where guestbar/register says,
+            // once it's said)
+            const prepping = !SHOP.open && !SHOP.leaving && !SHOP.closing && sat.current >= 1 && !PAY_HANDS.on && TAKEOUT_STAND.give === 0 && TAKEOUT_STAND.turn < 0.01
+            if (prepping) {
+              if (TILL_PREP.day !== SHOP.day) { TILL_PREP.day = SHOP.day; TILL_PREP.t = 0 }
+              TILL_PREP.t += tick(dt)
+              TILL_PREP.at = performance.now()
+            }
+            TILL_PREP.on = prepping
+            const prepHands = prepping && performance.now() - TILL_PREP.seen < 250
+            // (item 1134: leaning out over the till with the bag as it's held out to its customer, and back, eased; item 1238: in a little to
+            // what she's at as she gets the till ready)
             const lean = (o.userData.lean as number | undefined) ?? 0
-            o.userData.lean = lean + (Math.sin((Math.PI / 2) * TAKEOUT_STAND.give) * GIVE_LEAN - lean) * Math.min(1, tick(dt) * 8)
+            const leanTo = Math.max(Math.sin((Math.PI / 2) * TAKEOUT_STAND.give) * GIVE_LEAN, prepHands ? TILL_PREP.lean : 0)
+            o.userData.lean = lean + (leanTo - lean) * Math.min(1, tick(dt) * 8)
             // (item 1131: their hands at the bag's handles while it's held out, lifting it over the till's partition (GuestBar3D's BAG_HANDS))
             // (item 1133: and at the register's drawer as a customer's note goes into it and their change comes out (guestbar/register's))
-            o.userData.handsAt = TAKEOUT_STAND.give > 0 ? BAG_HANDS : PAY_HANDS.on ? PAY_HANDS : undefined
+            o.userData.handsAt = TAKEOUT_STAND.give > 0 ? BAG_HANDS : PAY_HANDS.on ? PAY_HANDS : prepHands ? TILL_PREP : undefined
           }
           return
         }

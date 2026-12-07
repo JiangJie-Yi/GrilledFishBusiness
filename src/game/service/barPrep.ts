@@ -56,6 +56,24 @@ export function prepJob(r: BarRound, out: PrepJob): boolean {
   return true
 }
 
+/** (item 1238) how long a place's stretch of the aisle takes to sweep (s of the game's) */
+export const TIDY_S = 2.6
+/**
+ * (item 1238, the owner's 「閉店時，有人物在店內時，應該要找事做。」: the bar ready, the floor's servers stood at their places till the doors
+ * opened, seven seconds and more) the getting ready's last: the floor swept along behind the stools, a place's stretch of the aisle at a
+ * time, off one list as the bar is: the nearest place whose stretch isn't swept yet, no one else on it; -1 none left
+ */
+export function sweepJob(r: BarRound, swept: ReadonlySet<number>): number {
+  // (no function made for it: asked each frame a server stands free)
+  let best = -1, bd = Infinity
+  for (let s = 0; s < r.seats; s++) {
+    if (swept.has(s) || r.claimed(s)) continue
+    const d = r.far(s)
+    if (d < bd) { bd = d; best = s }
+  }
+  return best
+}
+
 /** how many new papers are still to be laid this getting ready: a place is ready once it's been wiped and has its new one */
 export function papersToLay(r: Pick<BarRound, 'seats' | 'away' | 'wiped'>) {
   let n = 0

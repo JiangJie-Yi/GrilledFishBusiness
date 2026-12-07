@@ -1,7 +1,10 @@
 import { memo, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { StaticBatch } from '@/scene/render/StaticBatch'
+import { warmLater } from '@/scene/render/Prewarm'
+import { newPrepNow, prepAt, PRESS_AT } from '@/game/staff/tillPrep'
 import { RegionAtlas } from '@/scene/render/RegionAtlas'
 import { Omamori } from '@/shops/grill/decor/Omamori'
 import type { Lang } from '@/data/i18n'
@@ -18,7 +21,7 @@ import { Movable } from '@/shops/grill/editor/Movable'
 import { getEdit } from '@/shops/grill/edit'
 import { changeOf, CoinPile, CoinStack, isNote, NoteStack, type CoinKind, type Note } from '@/shops/grill/till/Cash'
 import { payHands, takeOut, type Denom } from '@/game/money/till'
-import { TILL_CASH, TILL_STATE, POINTER_HINT, tipOver, PAY_REACH, PAY_HANDS, TILL_COUNT } from '@/shops/grill/bar'
+import { TILL_CASH, TILL_STATE, POINTER_HINT, tipOver, PAY_REACH, PAY_HANDS, TILL_COUNT, TILL_PREP } from '@/shops/grill/bar'
 import { tl } from '@/data/i18n'
 import { PEOPLE_SCALE } from './staffPoses'
 
@@ -213,9 +216,9 @@ const NOTE_X: Record<Note, number> = { 10000: 0.1253, 5000: 0.0418, 1000: -0.125
 const NOTE_Z = 0.067, NOTE_Y = 0.021
 const COIN_CUPS: [CoinKind, number, number][] = [[500, 0.1392, 14], [100, 0.0835, 24], [50, 0.0278, 15], [10, -0.0278, 26], [5, -0.0835, 11], [1, -0.1392, 18]]
 const COIN_Z = -0.079, COIN_Y = 0.02, COIN_TILT = -0.12
-/** a point in the insert (the drawer's frame), in the till's frame, with the drawer out as far as `open` */
-const insertToTill = (ix: number, iy: number, iz: number, top: number, open: number) =>
-  new THREE.Vector3(0.05 - ix * REG_SC, top + iy * REG_SC, 0.06 - (iz - 0.24 * open) * REG_SC)
+/** a point in the insert (the drawer's frame), in the till's frame, with the drawer out as far as `open` (into `out`, or a new one) */
+const insertToTill = (ix: number, iy: number, iz: number, top: number, open: number, out = new THREE.Vector3()) =>
+  out.set(0.05 - ix * REG_SC, top + iy * REG_SC, 0.06 - (iz - 0.24 * open) * REG_SC)
 /** where the coin tray's middle is, and how far down the till's top its dish is, in the till's frame */
 const TRAY_AT = { x: 0.0, z: -0.4, y: 0.0215 }
 const smooth = (e0: number, e1: number, x: number) => THREE.MathUtils.smoothstep(x, e0, e1)
@@ -232,6 +235,32 @@ const PAY_V = new THREE.Vector3(), PAY_H = new THREE.Vector3()
  * heights over its top) */
 const BAG_AT = new THREE.Vector3(-0.21, 0, 0.34), COUNT_AT = new THREE.Vector3(0.06, 0.13, 0.39), FRONT_OFF = new THREE.Vector3(0, 0.01, 0.06)
 const COUNT_S = new THREE.Vector3()
+/**
+ * (item 1238) the cashier getting the till ready before the doors open (TILL_PREP, game/staff/tillPrep), in the till's frame. Her hand's
+ * middle (the bone StaffFigure's handsAt puts where it's sent) is 0.052-0.054 over its underside (tests/e2e/_tillprep1238.mjs): sent
+ * PREP_UNDER over what it's to be on (at 0.03 it went 1.6-2.4 cm into the cloth and the counter's top, and into the key panel). A hand as
+ * wide as two of the drawer's cups doesn't go down into one: it comes down onto its walls' tops (over `top`: the coins' 0.039, the notes'
+ * 0.05, measured with the drawer out), the fingers in it, and lifts off them PREP_LIFT going between compartments (and a little of it off
+ * each note or pair), a pair of coins slid in toward her PREP_SLIDE. Her other hand along the drawer's front from the counting one, to her
+ * left of it (as the cashier's left is on it as she's paying, DRAWER_LEFT: the two never pass each other), on its top edge (0.074 over
+ * `top`, its middle in the insert's frame at PREP_FRONT_IZ), kept on it (from PREP_OTHER_MIN: the front's end is at -0.142) and the
+ * counting hand kept PREP_APART along from it; pushing the drawer home, both palms on the front's face (out at PREP_PUSH_IZ), at the height
+ * of its upper half. The cloth (a hand towel folded in two, the servers' rag's blue: as small as the boss's, 0.11 by 0.07 here (the till's
+ * frame is at twice the world's), it was all under her hand, 0.14 across, and from above only a corner of it showed), her hand on its near
+ * half (PREP_GRIP: the rest of it out before her hand); the patches of the counter it wipes, along before the register between its
+ * drawer's front (0.258) and the counter's near edge (0.455) (tests/e2e/_tillmap1238.mjs), her hand's middle from side to side PREP_ALONG
+ * and in toward her PREP_IN; her other hand meanwhile on the counter, off the patch to her left (clear of the stand with the printer,
+ * from x -0.24 and z 0.225 in)
+ */
+const PREP_UNDER = 0.055, PREP_LIFT = 0.035, PREP_SLIDE = 0.03, PREP_OTHER_X = -0.09, PREP_OTHER_MIN = -0.13, PREP_APART = 0.075
+const PREP_RIM = { coin: 0.039, note: 0.05 }, PREP_FRONT_Y = 0.074, PREP_FRONT_IZ = -0.172, PREP_PUSH_IZ = -0.2525
+const PREP_CLOTH = [0.16, 0.0075, 0.1] as const, PREP_GRIP = 0.022
+const PREP_PATCH_X = [-0.03, 0.09, 0.21], PREP_PATCH_Z = 0.377, PREP_ALONG = 0.035, PREP_IN = 0.033, PREP_REST = new THREE.Vector3(-0.17, 0, 0.055)
+const PREP_CLOTH_GEO = new RoundedBoxGeometry(PREP_CLOTH[0], PREP_CLOTH[1], PREP_CLOTH[2], 1, 0.002)
+const PREP_CLOTH_MAT = new THREE.MeshToonMaterial({ color: '#3f78b5' })
+if (typeof document !== 'undefined') { const g = new THREE.Group(); g.add(new THREE.Mesh(PREP_CLOTH_GEO, PREP_CLOTH_MAT)); warmLater(g) }
+const PREP_V = new THREE.Vector3(), PREP_W = new THREE.Vector3(), PREP_KEY = new THREE.Vector3(), PREP_NOW = newPrepNow()
+const NO_RAY = () => {}
 /** (item 1133) whether the paying customer's figure has said where their hand is just now (PAY_REACH.hand: their money's held there) */
 const handNow = () => PAY_REACH.id >= 0 && PAY_REACH.id === TILL_STATE.payer && performance.now() - PAY_REACH.handAt < 250
 /**
@@ -303,13 +332,20 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
   const slipGeo = useMemo(() => new THREE.PlaneGeometry(0.054, 0.062).translate(0, 0.031, 0), [])
   /** (item 1133) the card reader on the till's desk (TillDesk's TillCardReader), found as it's first wanted */
   const reader = useRef<THREE.Object3D | null>(null)
+  /** (item 1238) the register's NOSALE key the cashier opens it with before the doors open, found as it's first wanted; whether it's gone
+   * down this time; the cloth she wipes the counter with */
+  const prepKey = useRef<THREE.Object3D | null>(null)
+  const prepKeyed = useRef(false)
+  const prepCloth = useRef<THREE.Mesh>(null)
   useFrame((fr, delta) => {
     // (the drawer: out while a customer's paying, or when it's been clicked open, easing out and in)
     // (a spring: opening, the latch lets go and it shoots out, runs a little past where it stops and settles back; shutting, it's pushed home and
     // meets its stop with a small bounce)
     // (pointed at while shut, it comes out a hair, as if a finger's on it)
     // (item 1213: and while the owner's sat at it taking the night's money up (staff/Boss.tsx's TILL_COUNT): locked or not, it's his key)
-    const want = Math.max(TILL_STATE.drawer, TILL_STATE.manual ? 1 : 0, TILL_COUNT.on ? 1 : 0, drawerHover.current ? 0.025 : 0)
+    // (item 1238: and while the cashier's counting the day's change before the doors open (TILL_PREP))
+    const prep = TILL_PREP.on && performance.now() - TILL_PREP.at < 250 ? prepAt(TILL_PREP.t, PREP_NOW) : null
+    const want = Math.max(TILL_STATE.drawer, TILL_STATE.manual ? 1 : 0, TILL_COUNT.on ? 1 : 0, prep?.drawer ? 1 : 0, drawerHover.current ? 0.025 : 0)
     if (want > 0.5 !== sentOut.current) {
       sentOut.current = want > 0.5
       if (sentOut.current) chime()
@@ -424,6 +460,52 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
       TILL_COUNT.open = open.current
       TILL_COUNT.seen = performance.now()
     }
+    // (item 1238: the cashier getting the till ready before the doors open (TILL_PREP, game/staff/tillPrep): her hands where it has her, the
+    // drawer as far out as it is (her other hand on its front, along from the counting one); the key going down as she presses it; the
+    // cloth under her hand as she wipes the counter, and put away (hidden) with the rest of it)
+    const cl = prepCloth.current
+    if (prep && root) {
+      if (!prepKey.current?.parent) prepKey.current = root.getObjectByName('Key_NOSALE') ?? null
+      if (prepKey.current) root.worldToLocal(prepKey.current.getWorldPosition(PREP_KEY))
+      else PREP_KEY.set(0.15, top + 0.18, 0.07)
+      if (prep.act === 'key') {
+        if (prep.p < PRESS_AT) prepKeyed.current = false
+        else if (!prepKeyed.current) { prepKeyed.current = true; REGISTER.pressed.set('NOSALE', performance.now()); beep('ok') }
+        PREP_V.copy(PREP_KEY)
+        PREP_V.y += PREP_UNDER + (1 - prep.down) * PREP_LIFT
+        PREP_W.set(PREP_KEY.x + PREP_OTHER_X * 1.6, top + PREP_UNDER, PREP_PATCH_Z + 0.05)
+      } else if (prep.act === 'move' || prep.act === 'count') {
+        const k = prep.k, cup = k > 0 && k < 1000 ? COIN_CUPS.find(([c]) => c === k) : undefined
+        if (k >= 1000) insertToTill(NOTE_X[k as Note] ?? 0, 0, NOTE_Z, top, open.current, PREP_V)
+        else insertToTill(cup?.[1] ?? 0, 0, COIN_Z, top, open.current, PREP_V)
+        PREP_V.y = top + (k >= 1000 ? PREP_RIM.note : PREP_RIM.coin) + PREP_UNDER + (prep.act === 'move' ? PREP_LIFT : (1 - prep.down) * PREP_LIFT * 0.6)
+        if (prep.act === 'count' && k < 1000) PREP_V.z += (prep.slide - 0.5) * PREP_SLIDE
+        insertToTill(0, PREP_FRONT_Y, PREP_FRONT_IZ, top, open.current, PREP_W)
+        PREP_W.y += PREP_UNDER
+        PREP_W.x = Math.max(PREP_OTHER_MIN, PREP_V.x + PREP_OTHER_X)
+        PREP_V.x = Math.max(PREP_V.x, PREP_W.x + PREP_APART)
+      } else if (prep.act === 'shut') {
+        insertToTill(0, 0, PREP_PUSH_IZ, top, open.current, PREP_V)
+        PREP_V.y = top + PREP_UNDER + 0.005
+        PREP_W.copy(PREP_V)
+        PREP_V.x += 0.06
+        PREP_W.x -= 0.06
+      } else {
+        const e = prep.act === 'shift' ? prep.p * prep.p * (3 - 2 * prep.p) : 0
+        const px = PREP_PATCH_X[prep.patch] + (PREP_PATCH_X[prep.next] - PREP_PATCH_X[prep.patch]) * e
+        PREP_V.set(px + prep.along * PREP_ALONG, top + PREP_CLOTH[1] + PREP_UNDER, PREP_PATCH_Z + prep.across * PREP_IN)
+        PREP_W.set(px + PREP_REST.x, top + PREP_UNDER, PREP_PATCH_Z + PREP_REST.z)
+        if (cl) {
+          cl.position.set(PREP_V.x, top + PREP_CLOTH[1] / 2 + 0.001, PREP_V.z - PREP_GRIP)
+          cl.rotation.y = prep.along * 0.12
+        }
+      }
+      if (cl) cl.visible = prep.act === 'wipe' || prep.act === 'shift'
+      root.localToWorld(TILL_PREP.right.copy(PREP_V))
+      root.localToWorld(TILL_PREP.left.copy(PREP_W))
+      TILL_PREP.lean = prep.act === 'key' ? 0.16 : prep.act === 'wipe' || prep.act === 'shift' ? 0.12 : 0.1
+      TILL_PREP.seen = performance.now()
+    } else if (cl?.visible) cl.visible = false
     const text = registerText()
     const tag = registerTag()
     if (shown.current === `${tag}|${text}`) return
@@ -454,6 +536,8 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
       <group ref={tender} visible={false}>
         {pay.tender.map((v, i) => <NoteStack key={i} kind={v} n={1} position={[i * 0.006, i * 0.0016, i * 0.008]} rotation-y={0.07 * i} />)}
       </group>
+      {/* (item 1238: the cashier's cloth, out as she wipes the counter before the doors open) */}
+      <mesh ref={prepCloth} name="till-prep-cloth" geometry={PREP_CLOTH_GEO} material={PREP_CLOTH_MAT} visible={false} raycast={NO_RAY} />
       {/* (the change on the tray: the notes first, then the coins in rows) */}
       <group ref={change} visible={false}>
         {noteList.map((v, i) => <NoteStack key={`n${i}`} kind={v} n={1} position={[0.04, i * 0.0016, 0.0]} rotation-y={Math.PI + 0.1} />)}

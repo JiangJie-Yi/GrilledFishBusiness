@@ -168,7 +168,7 @@ export function billFor(x: { id: number; items?: number; drink?: DrinkId }) {
 /** a server's errands, for which their tray's put down (item 249): sweeping up and wiping the floor, the till, the takeaway's bag, the skewers,
  * washing up and their hands at the sink. The rest (fetching what's plated, carrying it, setting it down, clearing, the dried plates, the sake)
  * is carried on it, and at their place they hold it */
-export const TRAY_ERRANDS = new Set(['washGo', 'wash', 'handGo', 'handwash', 'toBox', 'boxTake', 'toTill', 'hand', 'toStand', 'standPut', 'skTrayGo', 'skTake',
+export const TRAY_ERRANDS = new Set(['tidyGo', 'tidy', 'washGo', 'wash', 'handGo', 'handwash', 'toBox', 'boxTake', 'toTill', 'hand', 'toStand', 'standPut', 'skTrayGo', 'skTake',
   'skSinkGo', 'skWash', 'skHolderGo', 'skPut', 'tillGo', 'tillAt', 'sweepGo', 'sweep', 'wipeFloor', 'prepGo', 'prepWipe', 'prepLay', 'closeGo', 'closeTake'])
 /** figures placed where they are at least once since they were put in the scene (till then hidden, item 242) */
 export const placedOnce = new WeakSet<THREE.Object3D>()

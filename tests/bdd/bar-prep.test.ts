@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { barReady, closeJob, papersToLay, prepJob, type BarRound, type PrepJob } from '@/game/service/barPrep'
+import { barReady, closeJob, papersToLay, prepJob, sweepJob, TIDY_S, type BarRound, type PrepJob } from '@/game/service/barPrep'
 
 // (item 1237, the owner's 「這邊需要注意一下，外場在整理的時候是店一結束外場會把桌檯上的餐桌紙都收光，等到要開業時才會擦過一遍再全部鋪上。」)
 // A bar of places in a row, one unit apart; the floor's servers off one list (game/service/barPrep), a step of 0.05 s at a time: walking
@@ -128,6 +128,42 @@ feature('外場收、擦、鋪餐桌紙：打烊收光，開店前先全部擦�
     })
     and('全部擦過、鋪好：準備好了', () => {
       expect(barReady({ seats: 8, away: new Set(), wiped: new Set([0, 1, 2, 3, 4, 5, 6, 7]) })).toBe(true)
+    })
+  })
+
+  // (item 1238, the owner's 「閉店時，有人物在店內時，應該要找事做。」: the bar ready, the servers stood at their places till the doors opened)
+  scenario('吧台鋪好後還沒開門：兩位外場沿著走道一段一段掃地，不掃同一段，每段都掃到', ({ when, then, and }) => {
+    when('兩位外場從吧台兩端開始掃', (w) => {
+      const swept = new Set<number>(), on = [-1, -1], at = [0, 7], order: number[][] = [[], []]
+      let me = 0
+      const r: BarRound = { seats: 8, away: new Set(), wiped: new Set(), claimed: (s) => on.some((x, i) => i !== me && x === s), far: (s) => Math.abs(at[me] - s) }
+      // (each a stretch at a time: there, swept TIDY_S, on to the next; the two in turn, as the frames have them)
+      for (let t = 0; t < 120; t += TIDY_S) {
+        for (me = 0; me < 2; me++) {
+          if (on[me] >= 0) { swept.add(on[me]); at[me] = on[me]; on[me] = -1 }
+          const n = sweepJob(r, swept)
+          if (n >= 0) { on[me] = n; order[me].push(n) }
+        }
+      }
+      w.order = order; w.swept = swept
+    })
+    then('八段都掃過', (w) => { expect([...(w.swept as Set<number>)].sort()).toEqual([0, 1, 2, 3, 4, 5, 6, 7]) })
+    and('兩人掃的段沒有重複', (w) => {
+      const [a, b] = w.order as number[][]
+      expect(a.filter((s) => b.includes(s))).toEqual([])
+    })
+    and('各自從自己那一端往中間掃', (w) => {
+      const [a, b] = w.order as number[][]
+      expect(a[0]).toBe(0)
+      expect(b[0]).toBe(7)
+      expect(a).toEqual([...a].sort((x, y) => x - y))
+      expect(b).toEqual([...b].sort((x, y) => y - x))
+    })
+  })
+  scenario('都掃過了：沒有可掃的，回自己的位置', ({ then }) => {
+    then('沒有下一段', () => {
+      const r: BarRound = { seats: 3, away: new Set(), wiped: new Set(), claimed: () => false, far: (s) => s }
+      expect(sweepJob(r, new Set([0, 1, 2]))).toBe(-1)
     })
   })
 })

@@ -11,12 +11,12 @@ import { airbrush, gradientMap } from '@/scene/people/Person3D'
 import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, type SkinPiece } from '@/scene/people/rigidSkin'
 import { getEdit } from '@/shops/grill/edit'
 import type { Lang } from '@/data/i18n'
-import { bedLineText, bossLineText, cashLineText, catFeedLineText, catFightLineText, catGoLineText, drinkLineText, lineIn, MORNING_PRAYER, munchLineText, phoneLine, nextBossLine, tasteLineText, tasteVerdict, verdictLineText, type BossNow, type BossSituation } from '@/data/bossLines'
+import { bedLineText, bossLineText, cashLineText, catFeedLineText, catFightLineText, catGoLineText, drinkLineText, lineIn, MORNING_PRAYER, munchLineText, phoneLine, bookLine, nextBossLine, tasteLineText, tasteVerdict, verdictLineText, type BossNow, type BossSituation } from '@/data/bossLines'
 import { bossSituation } from '@/game/staff/talkTime'
 import { getClock } from '@/ui/kit/clockStore'
 import { skyAt } from '@/game/world/clock'
 import { getLights } from '@/scene/render/lightsStore'
-import { fireAct } from '@/game/staff/bossChores'
+import { fireAct, shutAct } from '@/game/staff/bossChores'
 import { DrinkBottle } from '@/shops/grill/dining/bottles'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
 import { BAR_GATES, BOSS_BED, CAT_FEED, CAT_FIGHT, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, OWNER_GRILL, OWNER_OUT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
@@ -50,7 +50,7 @@ const heardRush = (now: number, m: THREE.Object3D | null) => {
   const p = m.getWorldPosition(HEARD_AT), t = now - heardAt(RUSH, p.x, p.z)
   return t >= 0 && t < 2500
 }
-import { CREW_ROLES, RUSH, SPEAKERS, STAFF_TALK } from '@/game/world/shopState'
+import { CREW_ROLES, ON_DUTY, RUSH, SHOP, SPEAKERS, STAFF_TALK } from '@/game/world/shopState'
 import { heardAt } from '@/game/staff/crewMood'
 import { crewPace, holdFor, typedMs } from '@/game/world/speechPace'
 import { Typed } from '@/ui/kit/Typed'
@@ -240,6 +240,9 @@ const ROUND: Phase[] = [
  * his tongs, a breath between; what he takes on and off it, and fans, is Roasting's (OWNER_GRILL) */
 // (and a run back to it, after a taste or a drink taken down the aisle: at once past it when he's there)
 const ROUND_OPEN: Phase[] = [{ act: 'tongs', len: 6 }, { act: 'idle', len: 2.5 }, { act: 'run', len: 0 }]
+/** (item 1238) the least while between two things said off his order book (seconds): with his staff in, three beats of it come one after
+ * another (the wave, the while stood easy and the phone's, all the book's then) */
+const BOOK_SAY = 14
 const WALK_SPEED = 0.9
 /** (item 444) his way to his futon the nights he's worn out, and back: where he is along it; laying it down, asleep, getting up; where its
  * foot is and where he lies down on it (his own frame); how far he's lain back (0 standing .. 1 on his back) */
@@ -859,6 +862,51 @@ if (typeof document !== 'undefined') { const g = new THREE.Group(); g.add(new TH
  * tipped back to face him (turned half round first: he faces the body's +z, the screen its own +z) */
 const PHONE_IN_PALM = new THREE.Vector3(0, 0.06, -0.04)
 const PHONE_TIP = -0.55
+/**
+ * (item 1238, the owner's 「閉店時，有人物在店內時，應該要找事做。」) his order book: the shop shut, the day's buying and the night's takings gone
+ * over in it (game/staff/bossChores' shutAct), held open in his left hand before his chest, its page tipped up to his eyes, a pen in his right
+ * writing down it. A ledger's indigo cloth cover a little larger than its page, the page ruled, a red margin, a column of figures down it;
+ * the pen black. In the scene from the first, hidden: its programs made with the rest at loading (warmLater), as his phone's
+ */
+const BOOK_W = 0.15, BOOK_H = 0.2, BOOK_D = 0.012
+const BOOK_COVER_GEO = new THREE.BoxGeometry(BOOK_W, BOOK_H, BOOK_D)
+const BOOK_PAGE_GEO = new THREE.PlaneGeometry(BOOK_W * 0.9, BOOK_H * 0.92)
+const BOOK_COVER_MAT = new THREE.MeshToonMaterial({ color: '#2f3a5a' })
+const BOOK_PAGE = (() => {
+  if (typeof document === 'undefined') return null
+  const W = 48, H = 64, c = document.createElement('canvas')
+  c.width = W; c.height = H
+  const g = c.getContext('2d')!
+  g.fillStyle = '#f3ecd9'; g.fillRect(0, 0, W, H)
+  g.fillStyle = '#cfc5ad'
+  for (let y = 8; y < H - 2; y += 6) g.fillRect(3, y, W - 6, 1)
+  g.fillStyle = '#b4503c'; g.fillRect(11, 3, 1, H - 6)
+  // (a word and its figures to each line, in his hand: the lengths varied)
+  g.fillStyle = '#3a3a46'
+  for (let y = 5, k = 0; y < H - 6; y += 6, k++) { g.fillRect(14, y, 9 + ((k * 7) % 10), 2); g.fillRect(W - 15, y, 7 + ((k * 5) % 6), 2) }
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  return t
+})()
+const BOOK_PAGE_MAT = new THREE.MeshToonMaterial({ color: '#ffffff', map: BOOK_PAGE })
+const PEN_LEN = 0.1
+const PEN_GEO = new THREE.BoxGeometry(0.008, PEN_LEN, 0.008)
+const PEN_MAT = new THREE.MeshToonMaterial({ color: '#1f2128' })
+if (typeof document !== 'undefined') { const g = new THREE.Group(); g.add(new THREE.Mesh(BOOK_COVER_GEO, BOOK_COVER_MAT), new THREE.Mesh(BOOK_PAGE_GEO, BOOK_PAGE_MAT), new THREE.Mesh(PEN_GEO, PEN_MAT)); warmLater(g) }
+/** where the book sits on his left palm (its foot in it, lifted along the page toward its middle) and how far it's tipped back to his eyes;
+ * the pen in his right palm, its tip down at the page, leaning back over his knuckles */
+const BOOK_IN_PALM = new THREE.Vector3(0.02, 0.085, -0.02)
+const BOOK_TIP = -0.7
+/** the page's way up (its own y, tipped back BOOK_TIP and turned to him), in his frame: up and away from him */
+const BOOK_UP_Y = Math.cos(BOOK_TIP), BOOK_UP_Z = -Math.sin(BOOK_TIP)
+const PEN_IN_PALM = new THREE.Vector3(0, 0.035, 0)
+/** (item 1238) whether any of his staff are in the shop just now: come in (or on their way in) and not yet gone home (game/world/shopState's
+ * ON_DUTY: begun afresh as the day's getting ready begins, each out as they go) */
+function crewInShop() {
+  if (ON_DUTY.coming.size) return true
+  for (const id of ON_DUTY.in.keys()) if (!ON_DUTY.out.has(id)) return true
+  return false
+}
 /** the tasting bowl in his left palm: its foot a little under it */
 const BOWL_IN_PALM = new THREE.Vector3(0, -0.03, 0.02)
 /** the chopsticks held in his right fist: from its middle, up through it */
@@ -1112,6 +1160,12 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   // (his phone (item 475): where its feed's got to, and when he last flicked it)
   const phoneRef = useRef<THREE.Group>(null)
   const feed = useRef<{ at: number; flick: number; face: CrewFace; faceTill: number; on: boolean }>({ at: 0, flick: 0, face: 'happy', faceTill: 0, on: false })
+  // (his order book (item 1238): it and his pen; whether it's out, when he last said something off it; whether his staff are in, looked at
+  // twice a second)
+  const bookRef = useRef<THREE.Group>(null)
+  const penRef = useRef<THREE.Mesh>(null)
+  const bookNow = useRef({ on: false, saidAt: -1e9 })
+  const crewSeen = useRef({ at: -1e9, in: false })
   const bowlRef = useRef<THREE.Group>(null)
   const chopsRef = useRef<THREE.Group>(null)
   // (item 1233: the cloth he wipes the board down with, and whether it's left lying on it, where on his rounds)
@@ -1131,6 +1185,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       if (BOSS_BODY.bed !== 'off') { h = window.setTimeout(next, 1500); return }
       // (nor over his phone (item 475): what he reads off it is what he says then)
       if (feed.current.on) { h = window.setTimeout(next, 1500); return }
+      // (nor over his order book (item 1238): what he reads off it is what he says then)
+      if (bookNow.current.on) { h = window.setTimeout(next, 1500); return }
       // (nor out to the cat at the door and back (item 1204): what he says to it is what he says then)
       if (catTrip.current) { h = window.setTimeout(next, 1500); return }
       // (nor with two cats yowling at each other out front (item 1208): not "how quiet it is out there" over it)
@@ -1247,7 +1303,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   const palmY = useRef({ r: NaN, l: NaN })
   /** (item 1225) how much of his idle sway he has (eased out at his cook table for the plate, and back in after) */
   const swayK = useRef(1)
-  const st = useRef({ last: 0, phase: 0, t: 0, x: 0, z: 0, yaw: 0, stride: 0, blinkAt: 2, blinks: 0, y: 0, vy: 0, ground: 0, probeAt: -1, probeX: 0, probeZ: 0, probeEdit: false })
+  const st = useRef({ last: 0, phase: 0, rounds: 0, t: 0, x: 0, z: 0, yaw: 0, stride: 0, blinkAt: 2, blinks: 0, y: 0, vy: 0, ground: 0, probeAt: -1, probeX: 0, probeZ: 0, probeEdit: false })
   // (item 659 d: his making way for those walking near him on his way)
   const giving = useRef(newGiving())
   const bed = useRef<BedTrip>({ phase: 'off', pts: [], len: 0, d: 0, t: 0, foot: new THREE.Vector3(), feet: new THREE.Vector3(), off: new THREE.Vector3(), head: new THREE.Vector3(), bar: 1, lie: 0, legs: 0 })
@@ -2508,7 +2564,10 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     }
     // (item 1213: the drawer out for him from his sitting down at it till he pushes it home (guestbar/register))
     TILL_COUNT.on = !edit && bd.phase === 'till' && !!tillTrip.current?.drawer
-    const ROUNDS = open ? ROUND_OPEN : ROUND
+    // (item 1238: the night's leaving, the shop being shut up: his shut round, not his open one (at his tongs over an empty net, he stood still
+    // half a minute at a time through it); `open` is App's ai, true all through it)
+    const closing = open && SHOP.leaving
+    const ROUNDS = open && !closing ? ROUND_OPEN : ROUND
     if (edit) { s.phase = 0; s.t = 0; s.x = 0; s.z = 0; s.yaw = 0 }
     const ph = ROUNDS[s.phase % ROUNDS.length]
     s.t += edit ? 0 : dt
@@ -2519,18 +2578,23 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       BOSS_TASTE.verdict = null
       chewSaid.current = false
     }
-    let act: Phase['act'] | 'taste' | 'drink' | 'hold' | 'dab' | 'pierce' | 'wipe' = ph.act
+    let act: Phase['act'] | 'taste' | 'drink' | 'hold' | 'dab' | 'pierce' | 'wipe' | 'book' = ph.act
     // (item 652: stood where he was put, not at his fire: no tongs, no fan, no walk of his round from there; he looks about, waves, or has his
     // phone out as his round comes to it)
     if (away.current && (act === 'tongs' || act === 'fan' || act === 'walk' || act === 'run')) act = 'idle'
     // (item 1233, the owner's 「沒東西烤?」: his tongs and his fan by what's so at his fire (game/staff/bossChores); shut with it cold, the big
     // chopping board at his side wiped down, when it's there by him with nothing on it and he's at his place)
     let wipeBoard: THREE.Object3D | null = null
-    if (!edit && (act === 'tongs' || act === 'fan')) {
-      wipeBoard = !open && m.parent && Math.hypot(s.x, s.z) < 0.05 ? boardNear(sceneNow, m.parent) : null
-      act = fireAct(act, open, OWNER_GRILL.lit, OWNER_GRILL.over, !!wipeBoard && OWNER_GRILL.onBoard === 0)
+    // (item 1238, the owner's 「閉店時，有人物在店內時，應該要找事做。」: shut, or being shut up, every beat of his round something to do
+    // (bossChores' shutAct): his fire as it is (let die down as the shop's shut up), the board wiped, his order book out; never stood easy or
+    // waving at no one; his phone only with the shop to himself, every other round)
+    if (!edit && (!open || closing) && (act === 'tongs' || act === 'fan' || act === 'wave' || act === 'idle' || act === 'phone')) {
+      wipeBoard = (act === 'tongs' || act === 'fan') && m.parent && Math.hypot(s.x, s.z) < 0.05 ? boardNear(sceneNow, m.parent) : null
+      if (T - crewSeen.current.at > 0.5) { crewSeen.current.at = T; crewSeen.current.in = crewInShop() }
+      act = shutAct(act, { alone: !crewSeen.current.in, closing, lit: OWNER_GRILL.lit, onFire: OWNER_GRILL.over, canWipe: !!wipeBoard && OWNER_GRILL.onBoard === 0,
+        round: s.rounds })
       if (act !== 'wipe') wipeBoard = null
-    }
+    } else if (!edit && (act === 'tongs' || act === 'fan')) act = fireAct(act, open, OWNER_GRILL.lit, OWNER_GRILL.over, false)
     // (round and round from where his cloth was left last time: it doesn't jump to start)
     if (act === 'wipe') wipeCloth.current.a = (wipeCloth.current.a + (dt / WIPE_LOOP) * Math.PI * 2) % (Math.PI * 2)
     const wipeA = wipeCloth.current.a
@@ -2715,6 +2779,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       if (Math.hypot(gx - s.x, gz - s.z) < 0.02) {
         s.x = gx; s.z = gz
         s.phase = (s.phase + 1) % ROUNDS.length; s.t = 0
+        if (s.phase === 0) s.rounds++
         speed = 0
       } else {
         const step = Math.min(d, speed * dt)
@@ -2737,7 +2802,15 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         setSay({ text: lineIn(l, lang), key: Date.now() })
         feed.current.face = l.face; feed.current.faceTill = T + 2.2
       }
-      if (s.t > ph.len) { s.phase = (s.phase + 1) % ROUNDS.length; s.t = 0 }
+      // (item 1238: a moment into his order book, something in it said, with a face to it: no oftener than every BOOK_SAY seconds, beat after
+      // beat of it as there are with his staff in)
+      if (act === 'book' && !kept && s.t > 2.6 && s.t - dt <= 2.6 && !CAT_FIGHT.on && T - bookNow.current.saidAt > BOOK_SAY) {
+        bookNow.current.saidAt = T
+        const l = bookLine(Math.random())
+        setSay({ text: lineIn(l, lang), key: Date.now() })
+        feed.current.face = l.face; feed.current.faceTill = T + 2.2
+      }
+      if (s.t > ph.len) { s.phase = (s.phase + 1) % ROUNDS.length; s.t = 0; if (s.phase === 0) s.rounds++ }
     }
     if (edit) act = 'idle'
     // ---- gravity: he stands on whatever's under him, and if he's left in the air (put up high in the editor) he drops onto it, with a
@@ -2809,7 +2882,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     b.scale.set((2 - squash) * jw, squash * jh, (2 - squash) * jw)
     // (item 1225: bent a little to his cook table reaching out over it for the plate or putting it back; walked with upright)
     const reach = bedOn ? tableLeanOf(ct, bd.phase) : 0, plateIn = bedOn && !!ct?.has && (bd.phase === 'toCat' || bd.phase === 'back')
-    const lean = bedOn && bd.phase === 'till' ? tillLean.current : sat && !carry.current?.on ? SIT_LEAN : reach > 0 ? reach : moving ? (plateIn ? PLATE_WALK_LEAN : run ? 0.26 : 0.09) : act === 'hold' ? OWNER_GRILL.lean : act === 'fan' ? 0.11 : act === 'dab' ? 0.12 : act === 'pierce' ? 0.14 : act === 'wipe' ? 0.12 : act === 'phone' ? 0.1 : 0
+    const lean = bedOn && bd.phase === 'till' ? tillLean.current : sat && !carry.current?.on ? SIT_LEAN : reach > 0 ? reach : moving ? (plateIn ? PLATE_WALK_LEAN : run ? 0.26 : 0.09) : act === 'hold' ? OWNER_GRILL.lean : act === 'fan' ? 0.11 : act === 'dab' ? 0.12 : act === 'pierce' ? 0.14 : act === 'wipe' ? 0.12 : act === 'phone' || act === 'book' ? 0.1 : 0
     b.rotation.x += (lean - b.rotation.x) * Math.min(1, dt * 8)
     // (item 1225: at his cook table for the plate, from there turning square to it till his hands are back at his sides from it, still where
     // he stands: his idle sway tipped his head 2 cm into his right hand's way up past it)
@@ -2932,6 +3005,16 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       const up = Math.min(1, u / 0.4) * (1 - Math.max(0, Math.min(1, (u - 3.4) / 0.6)))
       R.set(-0.05, 0.12 + up * 0.2, 0.2 - up * 0.04)
       L.set(0.04, 0.02, 0.1)
+    } else if (act === 'book') {
+      // (item 1238: his order book held up before his chest in his left hand; the right with the pen over its page writing: along a word,
+      // lifted a little off the page between words, a line further down the page every few seconds, and up to the top again. Worked out
+      // from where his palms are drawn against his bones' places (book1238's measure): the book's middle a little left of his own, the pen's
+      // tip on the page's right half. The page's way up and its face, his frame's (BOOK_TIP))
+      // (back up to the top of the page off it, not drawn up across it)
+      const line = (T * 0.25) % 1, down = line * 0.1
+      const along = Math.sin(T * 6.5) * 0.012, lift = Math.max(0, Math.sin(T * 1.9)) * 0.008 + Math.max(0, 1 - line / 0.07) * 0.02
+      R.set(-0.255 + along, 0.359 - down * BOOK_UP_Y + lift * BOOK_UP_Z, 0.27 - down * BOOK_UP_Z - lift * BOOK_UP_Y)
+      L.set(0.272, 0.227, 0.241)
     } else if (act === 'phone') {
       // (item 475: the phone up before his chest in his right hand, his thumb flicking it up now and then (the hand nudged up as it goes),
       // the left hand low under it)
@@ -2984,9 +3067,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     if (parts.handL) { parts.handL.position.lerp(L, Math.min(1, dt * handRate)); if (Number.isFinite(holdL)) parts.handL.position.y = holdL }
     // (item 1233: the cloth on the board under his hand as he wipes it down (where his rounds have his hand going), its long side along the
     // board's, turned a little to and fro as it goes round; left lying there folded after, till the shop opens or something's put on it)
+    // (item 1238: wiped as the shop's shut up too, the night's leaving (`open` true all through it): it was taken away with the shop open, his
+    // hand going round and round on the bare board)
     const wc = wipeCloth.current, cl = clothRef.current
     if (act === 'wipe' && wipeBoard) wc.left = true
-    if (open || edit || OWNER_GRILL.onBoard > 0) wc.left = false
+    if ((open && !closing) || edit || OWNER_GRILL.onBoard > 0) wc.left = false
     const clothOn = wc.left ? boardProxy(sceneNow) : null
     if (cl) {
       cl.visible = !!clothOn
@@ -3063,6 +3148,20 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         ph.rotation.set(PHONE_TIP, Math.PI, 0, 'YXZ')
       }
     }
+    // (item 1238: his order book on his left palm, its page tipped up to his eyes; the pen in his right, its tip down at the page)
+    if (bookRef.current && penRef.current) {
+      const bk = bookRef.current, pen = penRef.current, on = act === 'book' && !!parts.handL && !!parts.handR
+      bk.visible = pen.visible = bookNow.current.on = on
+      if (on && bk.parent && pen.parent) {
+        parts.handL!.updateWorldMatrix(true, false); parts.handR!.updateWorldMatrix(true, false)
+        palmL.current ??= drawnCentre(root, parts.handL!)
+        palm.current ??= drawnCentre(root, parts.handR!)
+        bk.position.copy(bk.parent.worldToLocal(parts.handL!.localToWorld(HAND_AT.copy(palmL.current)))).add(BOOK_IN_PALM)
+        bk.rotation.set(BOOK_TIP, Math.PI, 0, 'YXZ')
+        pen.position.copy(pen.parent.worldToLocal(parts.handR!.localToWorld(HAND_AT.copy(palm.current)))).add(PEN_IN_PALM)
+        pen.rotation.set(0.55, 0, -0.45)
+      }
+    }
     // (tasting: the bowl in his left palm, the chopsticks in his right, their tips up toward his mouth; where the tips are, for what's held)
     {
       const tasting = act === 'taste' && !!parts.handR && !!parts.handL
@@ -3121,7 +3220,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     const gape = talking && Math.sin(T * 17) + Math.sin(T * 7.3) * 0.6 > 0.2
     let face: CrewFace = act === 'fan' || act === 'tongs' || act === 'hold' || act === 'dab' || act === 'wipe' ? 'focused' : act === 'taste' ? (Math.sin((T - BOSS_TASTE.since) * 7) > 0.3 ? 'drink' : 'happy')
       : act === 'drink' ? ((T - BOSS_DRINK.since) % 1.4 < 1 ? 'drink' : 'talk') : heardRush(now, m) ? 'panic' : now - BOSS_FX.joyAt < 2000 ? 'proud'
-      : act === 'wave' ? 'happy' : act === 'phone' ? (T < feed.current.faceTill ? feed.current.face : 'focused') : 'idle'
+      : act === 'wave' ? 'happy' : act === 'phone' || act === 'book' ? (T < feed.current.faceTill ? feed.current.face : 'focused') : 'idle'
     if (BOSS_FACE.face && now < BOSS_FACE.until) face = BOSS_FACE.face
     // (item 444: asleep, his eyes shut; worn out, or getting up off his futon, tired)
     const bedPhase = bed.current.phase
@@ -3399,6 +3498,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           <mesh geometry={PHONE_SCREEN_GEO} material={PHONE_SCREEN_MAT} position-z={PHONE_D / 2 + 0.0008} />
           <mesh geometry={PHONE_LENS_GEO} material={PHONE_LENS_MAT} position={[PHONE_W / 2 - 0.02, PHONE_H / 2 - 0.02, -PHONE_D / 2 - 0.0015]} />
         </group>
+        <group ref={bookRef} name="boss-book" visible={false}>
+          <mesh geometry={BOOK_COVER_GEO} material={BOOK_COVER_MAT} raycast={NO_RAY} />
+          <mesh geometry={BOOK_PAGE_GEO} material={BOOK_PAGE_MAT} position-z={BOOK_D / 2 + 0.0008} raycast={NO_RAY} />
+        </group>
+        <mesh ref={penRef} name="boss-pen" geometry={PEN_GEO} material={PEN_MAT} visible={false} raycast={NO_RAY} />
         <group ref={bowlRef} name="boss-taste-bowl" scale={SHRUNK}>
           <mesh geometry={TASTE_BOWL_GEO} material={TASTE_BOWL_MAT} /><mesh geometry={TASTE_BAND_GEO} material={TASTE_BAND_MAT} />
         </group>
