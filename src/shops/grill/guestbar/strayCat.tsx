@@ -20,7 +20,7 @@
  * always on the ground (posed); made as the shop loads (its program compiled then, not as the first comes), hidden while none's about.
  * Pointed at, it's named (nothing to do with it: no glow, the cursor as it is).
  */
-import { memo, useEffect, useMemo, useRef } from 'react'
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
@@ -34,6 +34,9 @@ import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { warmLater } from '@/scene/render/Prewarm'
 import { tick } from '@/scene/kit/speed'
 import { getClock } from '@/ui/kit/clockStore'
+import { Html } from '@/scene/interact/Html'
+import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
+import { Glyph } from '@/ui/art/GameIcons'
 import { CAT_FEED, nameOver } from '@/shops/grill/bar'
 import { chirpSound, meowSound } from '@/shops/grill/sounds/catSound'
 import { FISH_HALF, FISH_K, FISH_URL, biteFish, makeCatFish } from './catFish'
@@ -65,6 +68,9 @@ const catTipHint = (coat: CatCoat, beg = false) => (beg ? `附近的${COAT_NAME[
 const MEET_W = 2.6, STEP_V = 0.16, EAT_REACH = 0.16
 /** how long its head's up for a meow (s) */
 const MEOW_UP = 0.75
+/** (items 1226, 1306) how long it pushes its head up into his stroking hand, rubbing it (s); how far over its crown its hearts start (the
+ * world's); the hearts (their order, for their stagger) */
+const BUNT_S = 1.5, LOVE_UP = 0.1, LOVE_BITS = [0, 1, 2, 3] as const
 /** (item 1222) its parts, in the order its model's skin weighs them (scripts/stray-cat.mjs's PARTS): its body, its head, its tail's first
  * three, its legs' upper and lower parts; its neck (half its head's turn), its tail's tip, its forepaws, its hind legs' hocks and paws */
 const BONES = ['Body', 'Head', 'Tail1', 'Tail2', 'Tail3', 'FL1', 'FL2', 'FR1', 'FR2', 'BL1', 'BL2', 'BR1', 'BR2', 'Neck', 'Tail4', 'FL3', 'FR3', 'BL3', 'BR3', 'BL4',
@@ -281,6 +287,15 @@ export function greet(p: Pose, look: number, t: number) {
   p.t1x = 1.3; p.t2x = 0.1; p.t3x = -0.7
   p.t1y = 0.05 * Math.sin(t * 2.3); p.t2y = 0.06 * Math.sin(t * 2.3 - 0.4); p.t3y = 0.3 * Math.sin(t * 3.1)
 }
+/** (items 1226, 1306) its head pushed up into his stroking hand and rubbed against it, over its pose (`k` 0..1 through it): up off the fish, its
+ * neck up, turned side to side against his palm, its tail up */
+export function buntUp(p: Pose, k: number, t: number) {
+  const u = Math.sin(Math.PI * Math.min(1, Math.max(0, k)))
+  p.hx -= 0.6 * u
+  p.nx -= 0.25 * u
+  p.hy += 0.35 * u * Math.sin(t * 7)
+  p.t1x += 0.5 * u
+}
 /** (item 1204) a meow over its pose: its head up and its mouth's way open (`k` 0..1 through the call), its front a little up */
 export function meowUp(p: Pose, k: number) {
   const u = Math.sin(Math.PI * Math.min(1, Math.max(0, k)))
@@ -477,7 +492,10 @@ type Run = { v: CatVisit; pts: THREE.Vector2[]; cum: number[]; total: number; st
  * units, `k` the way: toward the door's way); its legs' round as it steps; how much of the fish is gone, how long it's licked itself; its
  * voice's pitch */
 type Beg = { stage: BegStage; t: number; waited: number; nextMeow: number; meowT: number; step: number; stepTo: number; k: 1 | -1; ph: number
-  eaten: number; licked: number; pitch: number }
+  eaten: number; licked: number; pitch: number
+  /** (items 1226, 1306) his last fond word it's answered (CAT_FEED.petAt); how long since it pushed its head into his hand, and since it
+   * meowed its thanks, fed (s) */
+  petSeen: number; bunt: number; thank: number }
 /** (item 1225) whether its plate's been put down on the street (by its last visit to be fed: drawn from then till the plate's taken up, after
  * its visit too; CAT_FEED.plateAt, plateQ where), and the way to the cat from it (along the street's x) */
 type Lay = { set: boolean; k: 1 | -1 }
@@ -559,6 +577,9 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone }: { stre
   const run = useRef<Run | null>(null)
   const nextAt = useRef<number | null>(null)
   const pose = useRef<Pose>(zero())
+  // (items 1226, 1306: its hearts, up as it's stroked and as it thanks him; where they're drawn)
+  const [love, setLove] = useState(0)
+  const loveAt = useRef<THREE.Group>(null)
   const want = useRef<Pose>(zero())
   const people = useRef<{ x: number; z: number }[]>([])
   const looked = useRef(0)
@@ -569,7 +590,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone }: { stre
   }), [])
   const tmp = useMemo(() => ({ v: new THREE.Vector3(), inv: new THREE.Matrix4(), a: new THREE.Vector2(), d: new THREE.Vector2(), w: new THREE.Vector3(),
     m: new THREE.Matrix4(), q: new THREE.Quaternion(), s: new THREE.Vector3(), x: new THREE.Vector3(), y: new THREE.Vector3(), z: new THREE.Vector3(),
-    boss: new THREE.Vector3(), q2: new THREE.Quaternion(), up: new THREE.Vector3(0, 1, 0), fp: new THREE.Vector3(), fq: new THREE.Quaternion() }), [])
+    boss: new THREE.Vector3(), q2: new THREE.Quaternion(), up: new THREE.Vector3(0, 1, 0), fp: new THREE.Vector3(), fq: new THREE.Quaternion(), lw: new THREE.Vector3() }), [])
   // (item 1204: the earth's height under a point of the world's, for his way out over it (the stepping stone's where it's on it))
   useEffect(() => {
     const at = new THREE.Vector3()
@@ -657,7 +678,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone }: { stre
     // (stepped up to the fish once it's down: its mouth (EAT_REACH before its feet) to the fish's head end)
     const stepTo = Math.max(0, Math.abs(f.x - x) - FISH_HALF * fs - EAT_REACH)
     r.beg = { stage: 'call', t: 0, waited: 0, nextMeow: 0.6 + Math.random() * 0.8, meowT: 9, step: 0, stepTo, k, ph: 0, eaten: 0, licked: 0,
-      pitch: 0.9 + Math.random() * 0.22 }
+      pitch: 0.9 + Math.random() * 0.22, petSeen: CAT_FEED.petAt, bunt: 9, thank: 9 }
   }
   /** (item 1204) its being fed over (fed, given up, gone off): he's free of it; (item 1225) the plate where it is (taken up by him, or left
    * there with what's left of the fish on it till he comes out for it) */
@@ -760,11 +781,19 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone }: { stre
       if (b.stage === 'step') { const was = b.step; b.step = Math.min(b.stepTo, b.step + STEP_V * dt); b.ph = (b.ph + (b.step - was) / STRIDE) % 1 }
       if (b.stage === 'eat') b.eaten = Math.min(1, b.eaten + dt / EAT_S)
       if (b.stage === 'lick') b.licked += dt
+      // (items 1226, 1306, the owner's 「貓也回應」「冒愛心」: stroked as he says his fond word, it pushes its head up into his hand and rubs it,
+      // a little chirp, its hearts up; fed, it looks up at him and meows its thanks, its hearts up again)
+      b.bunt += dt; b.thank += dt
+      if (CAT_FEED.petAt !== b.petSeen) {
+        b.petSeen = CAT_FEED.petAt
+        if (b.stage === 'step' || b.stage === 'eat') { b.bunt = 0; chirpSound(CAT_FEED.head, b.pitch); setLove((v) => v + 1) }
+      }
       const next = begNext(b.stage, { waited: b.waited, near, coming: CAT_FEED.coming, down: CAT_FEED.down, stepped: b.step >= b.stepTo - 1e-4 && b.t > 0.35,
         eaten: b.eaten, licked: b.licked })
       if (next !== b.stage) {
         if (next === 'greet') { chirpSound(CAT_FEED.at, b.pitch); b.nextMeow = 1.2 + Math.random() * 0.6 }
         if (next === 'eat') { b.eaten = 0 }
+        if (next === 'lick' && CAT_FEED.coming) { b.thank = 0; meowSound(CAT_FEED.head, b.pitch, 0.35, false); setLove((v) => v + 1) }
         b.stage = next; b.t = 0
       }
       CAT_FEED.eaten = b.eaten
@@ -849,6 +878,8 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone }: { stre
       else if (bg.stage === 'eat') eat(p, r.t)
       else groom(p, r.t)
       if (bg.stage === 'call' || bg.stage === 'greet') meowUp(p, bg.meowT / MEOW_UP)
+      if (bg.bunt < BUNT_S) buntUp(p, bg.bunt / BUNT_S, r.t)
+      if (bg.thank < MEOW_UP) meowUp(p, bg.thank / MEOW_UP)
     } else if (r.doing === 'walk' || r.doing === 'trot') gait(p, r.ph, r.doing === 'trot', r.t)
     else if (r.doing === 'wait') stand(p, lookYaw(r.lookAt), r.t)
     else if (r.stop?.kind === 'sniff') sniff(p, r.t)
@@ -865,6 +896,9 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone }: { stre
       root.updateMatrixWorld(true)
       B.Head.localToWorld(CAT_FEED.head.copy(fig.crown))
       B.Body.localToWorld(CAT_FEED.back.copy(fig.back))
+      // (its hearts over its crown, where it is)
+      const la = loveAt.current
+      if (la?.parent) la.position.copy(la.parent.worldToLocal(tmp.lw.copy(CAT_FEED.head).setY(CAT_FEED.head.y + LOVE_UP)))
     }
   })
   return (
@@ -875,6 +909,16 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone }: { stre
       </primitive>
       {fish && <primitive object={fish} />}
       {plate && <primitive object={plate} />}
+      {/* (items 1226, 1306: its hearts up as he strokes it and as it thanks him) */}
+      <group ref={loveAt}>
+        {love > 0 && (
+          <Html center zIndexRange={zr(20, 10)} style={NO_POINTER}>
+            <span key={love} className="boss-joy guest-joy" aria-hidden="true">
+              {LOVE_BITS.map((i) => <i key={i} className="is-heart" style={{ '--i': i } as CSSProperties}><Glyph id="heart" size={14} /></i>)}
+            </span>
+          </Html>
+        )}
+      </group>
     </>
   )
 })

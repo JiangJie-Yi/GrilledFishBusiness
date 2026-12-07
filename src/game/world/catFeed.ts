@@ -99,6 +99,30 @@ export function feedOn(t: number, dt: number, done: boolean, order = FEED_ORDER)
   return Math.min(end, t + dt)
 }
 
+/**
+ * (items 1226, 1306, the owner's 「老闆也沒講甚麼話，不夠生動」「老闆會說貓咪好可愛之類的話，然後冒愛心」) what he says to it, in turn: as he
+ * puts the plate down (let go of it); as he strokes it, a fond word (his hearts up; its head pushed up into his hand, its hearts up); as he
+ * watches it eat (half the fish gone, or a while into his watch); as he gets up to go. Only out to feed it (not out for the plate alone);
+ * one at a time, each once: jumped on past one (the cat gone, he's called), only the latest of those due is said
+ */
+export type FeedTalk = 'put' | 'pet' | 'watch' | 'bye'
+export const FEED_TALK: readonly FeedTalk[] = ['put', 'pet', 'watch', 'bye']
+/** (items 1226, 1306) how far into his first stroke he says his fond word (s), and into his watch at the latest his next (s) */
+export const PET_SAY = 0.3, WATCH_SAY = 1.5
+const talkDue = (k: FeedTalk, t: number, eaten: number) =>
+  k === 'put' ? t >= beatAt('put') + LET_GO * FEED_BEAT.put
+    : k === 'pet' ? t >= beatAt('pet') + PET_SAY
+      : k === 'watch' ? t >= beatAt('watch') && (eaten >= 0.5 || t >= beatAt('watch') + WATCH_SAY)
+        : t >= beatAt('rise')
+/** (items 1226, 1306) his next word to it `t` into his beats, `said` of FEED_TALK said so far, `eaten` of the fish gone: which, and how
+ * many are said with it; none due, null */
+export function feedTalkDue(t: number, said: number, eaten: number, order = FEED_ORDER): { kind: FeedTalk; said: number } | null {
+  if (order !== FEED_ORDER) return null
+  let due = -1
+  for (let i = said; i < FEED_TALK.length; i++) if (talkDue(FEED_TALK[i], t, eaten)) due = i
+  return due < 0 ? null : { kind: FEED_TALK[due], said: due + 1 }
+}
+
 /** how long it takes over the fish (s), and licking itself clean after */
 export const EAT_S = 9, LICK_S = 4
 /** how much of the fish is left (1 whole .. 0 gone) as it's eaten (0 .. 1) */

@@ -11,7 +11,7 @@ import { airbrush, gradientMap } from '@/scene/people/Person3D'
 import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, type SkinPiece } from '@/scene/people/rigidSkin'
 import { getEdit } from '@/shops/grill/edit'
 import type { Lang } from '@/data/i18n'
-import { bedLineText, bossLineText, cashLineText, catFeedLineText, catFightLineText, catGoLineText, drinkLineText, lineIn, MORNING_PRAYER, munchLineText, phoneLine, bookLine, nextBossLine, tasteLineText, tasteVerdict, verdictLineText, type BossNow, type BossSituation } from '@/data/bossLines'
+import { bedLineText, bossLineText, cashLineText, catFightLineText, catGoLineText, catTalkText, drinkLineText, lineIn, MORNING_PRAYER, munchLineText, phoneLine, bookLine, nextBossLine, tasteLineText, tasteVerdict, verdictLineText, type BossNow, type BossSituation } from '@/data/bossLines'
 import { bossSituation } from '@/game/staff/talkTime'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { OWNER_BATH, bathOf, bathedTonight, bookBath, rebookBath } from '@/game/staff/dormBath'
@@ -39,7 +39,7 @@ import { TILL_BEAT, countFlicks, inHand, moneyAt, stepAt, stepLen, tillSteps, ty
 import { CoinStack, NoteStack, type CoinKind, type Note } from '@/shops/grill/till/Cash'
 import { noteFlick } from '@/shops/grill/sounds/paperSound'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import { FEED_ORDER, FETCH_ORDER, LET_GO, STROKES, TAKE_AT, WATCH_MOST, beatAt, crouchOf, feedBeat, feedLen, feedOn, fishDown, plateUp, type FeedBeat } from '@/game/world/catFeed'
+import { FEED_ORDER, FEED_TALK, FETCH_ORDER, LET_GO, STROKES, TAKE_AT, WATCH_MOST, beatAt, crouchOf, feedBeat, feedLen, feedOn, feedTalkDue, fishDown, plateUp, type FeedBeat } from '@/game/world/catFeed'
 import { FISH_K, FISH_URL, makeCatFish } from '@/shops/grill/guestbar/catFish'
 import { PLATE_R_W, PLATE_URL, fishOnPlate, makeCatPlate, placeIn, placePlate } from '@/shops/grill/guestbar/catPlate'
 const FEET = new THREE.Vector3()
@@ -317,9 +317,11 @@ const NOD_SHARE = 0.5, PRAY_HANG = 0.16
 /** (item 1295, the owner's 「要有拜拜合掌的樣子」) his hands palm to palm before his chest as he prays (合掌), from where they rest (REST, his
  * figure's metres): across so their inner faces meet at his middle (tests/e2e/_handshape1295.mjs: the right hand's from 0.258 out to 0.376,
  * the left's from -0.247 to -0.367; each pressed 3 mm past it), up so they're under his chin, forward clear of his chest (its front 0.235 out
- * there, the hands 0.093 deep) and out past his side seen from behind him at a slant, as he's mostly seen there (0.37 and more out: his
- * body's round hid them at 0.345); how far apart each is drawn to clap, and how much lower the right one is as they clap (柏手) */
+ * there, the hands 0.093 deep; from behind him, as he's mostly seen there, his body and his big head hide them still: no arms to show);
+ * how far apart each is drawn to clap, and how much lower the right one is as they clap (柏手) */
 const GASSHO = { r: -0.261, l: 0.25, up: 0.25, fwd: 0.28, spread: 0.06, low: 0.02 }
+/** (items 1306, 1232) the hearts that go up off him as he strokes the cat (their order, for their stagger) */
+const LOVE_BITS = [0, 1, 2, 3, 4] as const
 /** (item 1274) where his head turns on his neck: its top, up from the bottom of his head's box and back from its middle (of its height,
  * its depth) */
 const NECK_UP = 0.12, NECK_BACK = 0.05
@@ -470,7 +472,7 @@ const arcTo = (out: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3, k: number
  * units: his first leg, from his place to it), where the plate lies on it (the world's: its foot's middle) and the way he faces it there
  * (yaw, his parent's frame), and where he stands to it (the world's)
  */
-type CatTrip = { since: number; stand: THREE.Vector3; yaw: number; t: number; grab: number; said: boolean
+type CatTrip = { since: number; stand: THREE.Vector3; yaw: number; t: number; grab: number; talk: number
   order: readonly FeedBeat[]; has: boolean; stow: number; held: number; at: number; table: THREE.Vector3; tableYaw: number; tableStand: THREE.Vector3 }
 /** (item 1204) not off to a cat again (called back, or it went) for this long (ms); how long after its first call he goes (ms: he's heard a
  * call or two first); how long he takes over the plate off his table (s), his hands on it GRAB_AT into it; (item 1225) how long he takes
@@ -1676,6 +1678,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   // (what floats up over his head: his gulps while he drinks, his coins and hearts at the till's money)
   const [gulu, setGulu] = useState(0)
   const [joy, setJoy] = useState(0)
+  // (items 1306, 1232: his hearts up as he strokes the cat and says how cute it is)
+  const [love, setLove] = useState(0)
   const gulps = useRef({ next: 0, n: 0 })
   const joySeen = useRef(BOSS_FX.joyAt)
   /** what floats over him (his words, gulps, coins): drei's Html draws them whether he's shown or not, so with him out on the floor his
@@ -2163,7 +2167,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         const table = here.clone().addScaledVector(f0, TABLE_AT[0]).addScaledVector(r0, TABLE_AT[1]).setY(OWNER_GRILL.top)
         const tl = par.worldToLocal(table.clone()), sl = bd.pts[1]
         catTrip.current = { since: performance.now(), stand: end.clone(), yaw: Math.atan2(cat.x - end.x, cat.z - end.z), t: 0, grab: fetch ? CAT_GRAB_S : 0,
-          said: false, order: fetch ? FETCH_ORDER : FEED_ORDER, has: false, stow: 0, held: 0, at: bd.pts[0].distanceTo(sl), table,
+          talk: 0, order: fetch ? FETCH_ORDER : FEED_ORDER, has: false, stow: 0, held: 0, at: bd.pts[0].distanceTo(sl), table,
           tableYaw: Math.atan2(tl.x - sl.x, tl.z - sl.z), tableStand: standW.clone() }
         // (item 1225: the plate ready on his table with the fish on it, as he'd have put it there, turned as he'll take it up (its +z his
         // facing there); out only for the plate left out there, nothing on it)
@@ -2623,7 +2627,16 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           if (ct.has && fishDown(ct.t) && ct.t < take) { ct.has = false; CAT_FEED.down = true }
         } else if (called && !plateUp(ct.t, order) && ct.t < rise) ct.t = rise
         if (!ct.has && CAT_FEED.down && feedBeat(ct.t, order).beat === 'take' && plateUp(ct.t, order)) { ct.has = true; CAT_FEED.down = false }
-        if (feeding && !ct.said && ct.t >= beatAt('pet') + 0.4 && ct.t < take) { ct.said = true; setSay({ text: catFeedLineText(Math.random(), lang), key: Date.now() }) }
+        // (items 1226, 1306, the owner's 「老闆也沒講甚麼話，不夠生動」「老闆會說貓咪好可愛之類的話，然後冒愛心」: a word to it at each of his
+        // beats (catFeed's feedTalkDue): the plate put down; a fond one as he strokes it, his hearts up (and its: CAT_FEED.petAt); as he watches
+        // it eat; as he gets up to go. It was one word, as he stroked it. Called in, no more)
+        if (called) ct.talk = FEED_TALK.length
+        const due = feedTalkDue(ct.t, ct.talk, CAT_FEED.eaten, order)
+        if (due) {
+          ct.talk = due.said
+          setSay({ text: catTalkText(due.kind, Math.random(), lang), key: Date.now() })
+          if (due.kind === 'pet') { setLove((v) => v + 1); CAT_FEED.petAt = performance.now() }
+        }
         if (ct.t >= feedLen(order)) {
           bd.phase = 'back'; bd.home = true; bd.pts = bd.pts.slice().reverse(); bd.d = 0; BOSS_BED.wayW = BOSS_BED.wayW.slice().reverse()
           CAT_FEED.coming = false
@@ -3732,6 +3745,13 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         <Html position={[0, 1.3, 0]} center zIndexRange={zr(20, 10)} style={NO_POINTER}>
           <span key={joy} ref={floatEl} className="boss-joy" aria-hidden="true">
             {(['coin', 'heart', 'coin', 'heart', 'coin', 'heart'] as const).map((c, i) => <i key={i} className={`is-${c}`} style={{ '--i': i } as React.CSSProperties}><Glyph id={c} size={18} /></i>)}
+          </span>
+        </Html>
+      )}
+      {love > 0 && !getEdit().on && (
+        <Html position={[0, 1.3, 0]} center zIndexRange={zr(20, 10)} style={NO_POINTER}>
+          <span key={love} ref={floatEl} className="boss-joy" aria-hidden="true">
+            {LOVE_BITS.map((i) => <i key={i} className="is-heart" style={{ '--i': i } as React.CSSProperties}><Glyph id="heart" size={18} /></i>)}
           </span>
         </Html>
       )}

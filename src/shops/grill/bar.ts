@@ -384,7 +384,9 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
  * on his way out to it or out there (`coming`), where he is meanwhile (`boss`), the fish put down before it (`down`).
  * (Item 1225, the owner's 「超怪，盤子都沒有」) The fish goes out on a plate (guestbar/catPlate): where it's to lie on the street (`plateAt`
  * its foot's middle, `plateQ` its turn: its +z toward the cat), the fish on it (`fishAt`); `down` the plate (the fish on it) lying there,
- * from his letting go of it till he takes it up again (left there if he's called in first: he goes out for it once he's free)
+ * from his letting go of it till he takes it up again (left there if he's called in first: he goes out for it once he's free).
+ * (Items 1226, 1306) when he last said his fond word to it, stroking it (`petAt`, performance.now()'s ms): it pushes its head up into his
+ * hand, chirps, and its hearts go up
  */
 export const CAT_FEED = keep(import.meta.hot, 'CAT_FEED', {
   call: false, since: 0,
@@ -394,7 +396,7 @@ export const CAT_FEED = keep(import.meta.hot, 'CAT_FEED', {
   back: new THREE.Vector3(), fishAt: new THREE.Matrix4(),
   plateAt: new THREE.Vector3(), plateQ: new THREE.Quaternion(),
   eaten: 0, gone: false, groundW: null as ((w: THREE.Vector3) => number) | null,
-  free: false, coming: false, boss: new THREE.Vector3(), down: false,
+  free: false, coming: false, boss: new THREE.Vector3(), down: false, petAt: 0,
 })
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __catFeed?: typeof CAT_FEED }).__catFeed = CAT_FEED
 /** (item 1208, the owner's 「貓咪偶爾會在外面打架」) two cats fighting on the street (guestbar/catFight) heard in the shop: when they last

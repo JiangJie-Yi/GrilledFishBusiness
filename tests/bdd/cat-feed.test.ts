@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { BEG_OFF, BEG_SHARE, BEG_WAIT, EAT_S, FEED_BEAT, FEED_ORDER, FETCH_ORDER, LET_GO, LICK_S, MEOW_GAP, MEOW_GAP_SEEN, STROKES, TAKE_AT, WATCH_MOST,
-  begNext, begSpot, begs, beatAt, crouchOf, feedBeat, feedLen, feedOn, fishDown, fishLeft, meowGap, plateUp, type BegStage } from '@/game/world/catFeed'
+  begNext, begSpot, begs, beatAt, crouchOf, feedBeat, feedLen, feedOn, feedTalkDue, fishDown, fishLeft, meowGap, plateUp, type BegStage } from '@/game/world/catFeed'
 import { catWay, planCatVisit, type CatStreet } from '@/game/world/strayCats'
 
 // (item 1204, the owner's, 2026-12-06: 「然後新增觸發事件，會有貓咪在門口喵喵叫，老闆都會拿魚去餵食。」)
@@ -202,5 +202,29 @@ feature('貓咪在門口喵喵叫，老闆拿魚去餵（第 1204 項）', () =>
       const r = runCat((t) => ({ near: t >= 84, coming: t >= 70, down: t >= 86 }))
       expect(r.seen).toEqual(['call', 'greet', 'step', 'eat', 'lick', 'done'])
     })
+  })
+  // (items 1226, 1306, the owner's, 2026-12-06/07: 「老闆也沒講甚麼話，不夠生動」「老闆會說貓咪好可愛之類的話，然後冒愛心」)
+  scenario('老闆在外面整段都有話：放盤子、摸牠（說好可愛）、看牠吃、起身走，各一句（第 1226、1306 項）', ({ given, then, and }) => {
+    given('照他的節奏一路走，牠照常吃', (w) => {
+      w.said = []
+      let n = 0
+      for (let t = 0; t <= feedLen() + 0.05; t += 0.05) {
+        const eaten = Math.max(0, Math.min(1, (t - (beatAt('wait') + 0.4)) / EAT_S))
+        const d = feedTalkDue(t, n, eaten)
+        if (d) { n = d.said; w.said.push({ kind: d.kind, t }) }
+      }
+    })
+    then('依序說了放盤子、摸牠、看牠吃、起身走四句，每句一次', (w) => { expect(w.said.map((s: { kind: string }) => s.kind)).toEqual(['put', 'pet', 'watch', 'bye']) })
+    and('摸牠的那一句在第一下摸的時候', (w) => {
+      const p = w.said.find((s: { kind: string }) => s.kind === 'pet')
+      expect(p.t).toBeGreaterThanOrEqual(beatAt('pet'))
+      expect(p.t).toBeLessThan(beatAt('pet') + FEED_BEAT.pet / STROKES)
+    })
+    and('兩句之間至少隔一秒，不會一句蓋過一句', (w) => { for (let i = 1; i < w.said.length; i++) expect(w.said[i].t - w.said[i - 1].t).toBeGreaterThanOrEqual(1) })
+  })
+  scenario('跳過的幾句不補說；只出去收盤子時不說這些（第 1226、1306 項）', ({ then, and }) => {
+    then('一下跳到要站起來，只說起身走那一句', () => { expect(feedTalkDue(beatAt('rise') + 0.1, 0, 0)).toEqual({ kind: 'bye', said: 4 }) })
+    and('盤子還沒放下之前什麼都不說', () => { expect(feedTalkDue(beatAt('put'), 0, 0)).toBeNull() })
+    and('只出去收盤子時不說', () => { expect(feedTalkDue(feedLen(FETCH_ORDER), 0, 0, FETCH_ORDER)).toBeNull() })
   })
 })

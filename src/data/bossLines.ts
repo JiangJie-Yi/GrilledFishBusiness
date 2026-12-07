@@ -284,9 +284,34 @@ export const CAT_FEED_LINES: Line[] = [
   { zh: '慢慢吃，沒人跟你搶。', ja: 'ゆっくり食え、誰も取らんよ。', en: "Take your time. No one's taking it." },
   { zh: '今天的沙丁魚很新鮮喔。', ja: '今日のイワシは新鮮だぞ。', en: "Today's sardines are fresh, you know." },
   { zh: '乖，吃飽了就回家吧。', ja: 'よしよし、食ったら帰りな。', en: "Good cat. Off home once you're full." },
+  { zh: '吃得真香，好可愛。', ja: 'うまそうに食うなあ、かわいい。', en: 'Look at you tuck in. So cute.' },
 ]
+/** (items 1226, 1306, the owner's 「老闆也沒講甚麼話，不夠生動」「老闆會說貓咪好可愛之類的話，然後冒愛心」) what he says to it out there at
+ * each of his beats (game/world/catFeed's feedTalkDue): putting the plate down; stroking it (a fond word: his hearts up, and the cat's); watching
+ * it eat (CAT_FEED_LINES); getting up to go */
+export const CAT_PUT_LINES: Line[] = [
+  { zh: '來，今天的份。', ja: 'ほら、今日の分だ。', en: "Here. Today's share." },
+  { zh: '給你，吃吧。', ja: 'ほれ、食いな。', en: 'There you go. Eat up.' },
+  { zh: '新鮮的沙丁魚，特地留給你的。', ja: '新鮮なイワシだ、取っといたぞ。', en: 'A fresh sardine. Kept it just for you.' },
+]
+export const CAT_PET_LINES: Line[] = [
+  { zh: '好可愛喔～', ja: 'かわいいなあ〜', en: "Aren't you cute~" },
+  { zh: '乖孩子，毛好軟。', ja: 'いい子だ、ふわふわだな。', en: 'Good kitty. So soft.' },
+  { zh: '你怎麼這麼可愛啊。', ja: 'お前はなんでこんなにかわいいんだ。', en: 'How are you this cute?' },
+  { zh: '小可愛，好乖喔。', ja: 'かわいいやつめ、おりこうだな。', en: 'Little cutie. Such a good one.' },
+]
+export const CAT_BYE_LINES: Line[] = [
+  { zh: '好啦，我回去了，下次再來喔。', ja: 'じゃあ戻るよ、また来いよ。', en: 'Right, back in I go. Come again.' },
+  { zh: '要乖乖的喔，明天見。', ja: 'いい子にしてろよ、また明日な。', en: 'Be good. See you tomorrow.' },
+  { zh: '吃飽了吧？路上小心。', ja: '腹いっぱいか？気をつけて帰れよ。', en: 'Full now? Mind how you go.' },
+]
+const CAT_TALK = { put: CAT_PUT_LINES, pet: CAT_PET_LINES, watch: CAT_FEED_LINES, bye: CAT_BYE_LINES }
+/** (items 1226, 1306) one of his words to it for that beat */
+export const catTalkText = (kind: keyof typeof CAT_TALK, r: number, lang: Lang) => {
+  const ls = CAT_TALK[kind]
+  return lineIn(ls[Math.floor(r * ls.length) % ls.length], lang)
+}
 export const catGoLineText = (r: number, lang: Lang) => lineIn(CAT_GO_LINES[Math.floor(r * CAT_GO_LINES.length) % CAT_GO_LINES.length], lang)
-export const catFeedLineText = (r: number, lang: Lang) => lineIn(CAT_FEED_LINES[Math.floor(r * CAT_FEED_LINES.length) % CAT_FEED_LINES.length], lang)
 /** (item 1208, the owner's 「貓咪偶爾會在外面打架」) two cats squaring up on the street outside, yowling: what he says hearing it (the last,
  * of the customers, only while the shop's open) */
 export const CAT_FIGHT_LINES: Line[] = [
