@@ -15,7 +15,7 @@ import { Sudare, RoundShoji, ROUND_AT, WindowDust, RoundWindow } from './dining/
 import { MenuTags } from './dining/menuTags'
 import { WallSigns } from './dining/wallSigns'
 import { ToiletPanel, ToiletHit, ToiletDoor, WC_T, WC_PLAQUE_W } from './dining/wc'
-import { STORE_POST, STORE_OPEN_TOP, StoreRoom } from './dining/storeRoom'
+import { STORE_POST, STORE_OPEN_TOP, STORE_ROD_TOP, StoreRoom } from './dining/storeRoom'
 import { CornerSupplies } from './dining/supplies'
 import { STAFF_W, KSTAND_H, KSTAND_OFF, KSTAND_ALONG, OUTING_T, OUTING_ALONG, OutingPhoto, KabutoStandModel, StaffDoor } from './dining/staffDoor'
 import { KamiCopy } from './dining/shrine'
@@ -44,6 +44,14 @@ const ROUND_Y = RAIL_FOOT - 0.5775, CLOCK_Y = RAIL_FOOT - 0.3575, CLOCK_GROW = 1
  * rail, 1.332 in 1120; as big, with more room under them now.) (Item 1130: the rail back where it was before 1120, their foot 6 cm over the
  * wainscot's rail again at their full size, as they were then: hung from the rail by their own height) */
 const SCROLL_K = 1, SCROLL_Y = RAIL_FOOT - 0.5575 * SCROLL_K
+/** the openings behind the fridges in the stock room's wall, each [from, to, its top] along the wall (two fridges side by side one opening,
+ * item 554, the owner's 「中間這塊拿掉」: the 2 cm of wall left between them went with the post) */
+const fridgeOpenings = (fridges: [number, number][]) => [...fridges].sort((p, q) => p[0] - q[0]).reduce<number[][]>((acc, [a, b]) => {
+  const last = acc[acc.length - 1]
+  if (last && a - last[1] < STORE_POST) last[1] = Math.max(last[1], b)
+  else acc.push([a, b, FRIDGE.H + 0.012])
+  return acc
+}, [])
 /**
  * One counter's stretch of the room: the wall behind its aisle (from/to along it, in the counter's own frame), and
  * pendant lamps over it.
@@ -90,13 +98,7 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
     if (!store) return out
     // (the stock room's doorway, its frame's posts in it, and an opening behind each fridge, the fridge standing in front of it (items 430,
     // 431: it's filled through it from the stock room; it stood in it a while, item 515): through it, the wall over each from its top up)
-    // (two fridges side by side one opening (item 554, the owner's 「中間這塊拿掉」: the 2 cm of wall left between them went with the post))
-    const fr = [...store.fridges].sort((p, q) => p[0] - q[0]).reduce<number[][]>((acc, [a, b]) => {
-      const last = acc[acc.length - 1]
-      if (last && a - last[1] < STORE_POST) last[1] = Math.max(last[1], b)
-      else acc.push([a, b, FRIDGE.H + 0.012])
-      return acc
-    }, [])
+    const fr = fridgeOpenings(store.fridges)
     // (item 1053: the doorway open up to the frieze's foot, the wall over it from there)
     const holes = [[store.door[0] - STORE_POST, store.door[1] + STORE_POST, STORE_OPEN_TOP], ...fr]
     for (const [a, b, top] of holes) {
@@ -111,9 +113,14 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
   // runs on over them again, as it did before 1120. Item 1130: up again where it was before 1120 (1.483 to 1.502 over the floor), over the
   // doors' heads, but across the lower part of the toilets' plaques over them (1.455 to 1.635, their faces 2.5 mm behind its front: it went
   // through them before 1120): stopped 1.5 mm short of each one's sides, so it's seen to run on behind it)
+  // (item 1301, the owner's 「這邊的梁要對齊，也要有深色那一塊木條」, a red box along the stock room's wall under its frieze from over the staff's
+  // door past the fridges: from the shop the doorway's dark head showed over the noren's rod (4 cm lower since item 1235) as a dark strip
+  // 4.3 cm high under the frieze, and the rail beside it only 1.9: on that wall the rail's foot the rod's top (STORE_ROD_TOP), the strip
+  // its height the whole way, and on over the doorway again, its face's, the rod just under it (the noren hung in the doorway as item 1053
+  // has it); broken behind the fridges instead, where it ran through them (and the black strip between two), out of sight)
   const railRuns = useMemo(() => {
     const cuts: number[][] = []
-    if (store) cuts.push([store.door[0] - STORE_POST, store.door[1] + STORE_POST])
+    if (store) for (const [a, b] of fridgeOpenings(store.fridges)) cuts.push([a, b])
     if (door !== undefined) for (const k of [-1, 1]) {
       const at = door + k * (WC_W / 2 + 0.06)
       cuts.push([at - WC_PLAQUE_W / 2 - 0.0015, at + WC_PLAQUE_W / 2 + 0.0015])
@@ -122,7 +129,10 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
     for (const [c0, c1] of cuts) runs = runs.flatMap(([p, q]) => (q <= c0 || p >= c1 ? [[p, q]] : [[p, Math.min(q, c0)], [Math.max(p, c1), q]]))
     return runs.filter(([p, q]) => q - p > 0.001)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mid, l, store?.door[0], store?.door[1], door, staffDoor])
+  }, [mid, l, store?.fridges.map((f) => f.join()).join(), door, staffDoor])
+  /** the rail's foot and top: 2.5 cm high (ROOM_K's), its top 2 mm over the frieze's foot; on the stock room's wall its foot down to the rod's
+   * top over the doorway (item 1301) */
+  const railY = [store ? STORE_ROD_TOP : WALL_H - (0.11 + 0.0125 + FRIEZE_H) * ROOM_K, WALL_H - (0.11 - 0.0125 + FRIEZE_H) * ROOM_K]
   // (pictures along the wall, a print then a scroll in turn, about a metre apart, leaving the shelf's stretch clear)
   // (the shelf in the far third of the wall, or the near one if the door's in the far one)
   const shelfZ0 = door !== undefined && Math.abs(door - (mid + l * 0.3)) < 1.3 ? mid - l * 0.3 : mid + l * 0.3
@@ -278,8 +288,9 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
           <planeGeometry args={[l, FRIEZE_H * ROOM_K]} />
           <meshToonMaterial color="#ffffff" map={frieze} />
         </mesh>
-        {/* (item 1053, the owner's 「紅框區那一塊挖掉」: not over the stock room's doorway, open up to the frieze there) */}
-        {railRuns.map(([a, b]) => <Box key={a} size={[0.03, 0.025 * ROOM_K, b - a]} color="#3a2416" position={[-0.01, WALL_H - (0.11 + FRIEZE_H) * ROOM_K, (a + b) / 2]} />)}
+        {/* (item 1053, the owner's 「紅框區那一塊挖掉」: not over the stock room's doorway, open up to the frieze there; item 1301: on over it
+            again, down to the noren's rod there and along that wall) */}
+        {railRuns.map(([a, b]) => <Box key={a} size={[0.03, railY[1] - railY[0], b - a]} color="#3a2416" position={[-0.01, (railY[0] + railY[1]) / 2, (a + b) / 2]} />)}
         </StaticBatch>
         <RegionAtlas name="wall" />
         </group>

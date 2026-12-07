@@ -6,7 +6,7 @@ import { SIGN_FONT } from '@/scene/props/signFont'
 import { STORE, STORE_STATE, WALL_OUT, FRIDGE_GAP, FRIDGE, handOver, nameOver, WC_ROOM, BACK_TOP, ROOM_K } from '@/shops/grill/bar'
 import { EditBlock, Movable } from '@/shops/grill/editor/Movable'
 import { PatternMat } from '@/scene/props/PatternMat'
-import { getEdit } from '@/shops/grill/edit'
+import { BASES, getEdit } from '@/shops/grill/edit'
 import { setTip } from '@/scene/interact/hoverTip'
 import { canvasTex, WALL_H, BASE_DEPTH, FRIEZE_H } from './base'
 import { WcWall, WC_T, WcMass, WC_CAP, HiddenFromBehind } from './wc'
@@ -55,6 +55,10 @@ const ROD_IN = 0.03
  * under it (its top 2 mm under the rail's foot, in front of the wall as the rail is), and the noren's top round the rod */
 // (item 1053: just under the opening's new top, in it)
 const ROD_R = 0.011, ROD_Y = STORE_OPEN_TOP - 0.003 - ROD_R, NOREN_TOP = ROD_Y
+/** (item 1301, the owner's 「這邊的梁要對齊，也要有深色那一塊木條」) the rod's top as it hangs, its piece (the noren's) where its base has it: 4 cm
+ * lower since item 1235, and the doorway's dark head seen over it from the shop, a dark strip as tall under the frieze. The shop wall's rail
+ * (its 長押) comes down to this along that wall, over the doorway too: the strip the one beam the whole way, the rod just under it */
+export const STORE_ROD_TOP = ROD_Y + ROD_R + (BASES.storenoren?.[1] ?? 0)
 /** (item 1022, 「褐色梁要上」) the lintel over the opening, in the wall's thickness: how high (its foot 2 mm under the opening's top, over the
  * small wall's foot) */
 const LINTEL_H = 0.062 * ROOM_K
@@ -67,6 +71,7 @@ const LINTEL_H = 0.062 * ROOM_K
  * the frame's dark wood up to the opening's top (from the shop, over the rod, the opening's head dark as it was). From the shop the
  * opening's still open up to the frieze's foot (item 1053), the rod and the noren in it INNER_IN clear of the block (the noren pushed
  * in as the stocker goes through, its spring's overshoot and all, comes 10.7 cm in at the most over the lintel's height: 1.8 cm short)
+ * (item 1302: that lintel taken away, the owner's 「這邊這一塊拿掉」: the line's the opening's top on the stock room's side)
  */
 const INNER_TOP = STORE.doorH - 0.001, INNER_IN = 0.125
 /**
@@ -784,8 +789,14 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
         <mesh position={[WALL_OUT - 0.006, (INNER_TOP + STORE_OPEN_TOP) / 2, (door[0] - 0.001 + door[1] + 0.001) / 2]}>
           <boxGeometry args={[0.004, STORE_OPEN_TOP - INNER_TOP, door[1] - door[0] + 0.002]} /><meshToonMaterial color="#ece0c6" />
         </mesh>
-        <mesh position={[(INNER_IN + WALL_OUT + 0.002) / 2, INNER_TOP + 0.001 - LINTEL_H / 2, (door[0] - 0.001 + door[1] + 0.001) / 2]}>
-          <boxGeometry args={[WALL_OUT + 0.002 - INNER_IN, LINTEL_H, door[1] - door[0] + 0.002]} /><meshToonMaterial color="#35200f" />
+        {/* (the lintel under that line taken away (item 1302, the owner's 「這邊這一塊拿掉」, a red box round it from the stock room: a black
+            strip 4.65 cm high between the plaster's foot and the noren's top): the plaster's foot the opening's top on this side, the noren
+            straight under it, as the fridges' backs are under the plaster beside it. And the block's underside there, the opening's head
+            seen from under it, the small wall's plaster as it is beside the doorway (over the strip on to the fridge): from the stock
+            room's floor a dark strip still, the block's dark wood; 2 mm of plaster under it (1.5 mm under the line, half a millimetre into
+            the block), from a millimetre behind the block's face to half a millimetre in from the plaster's, a millimetre into the post) */}
+        <mesh position={[(INNER_IN + 0.001 + WALL_OUT - 0.0045) / 2, INNER_TOP - 0.0005, (door[0] - 0.001 + door[1] + 0.001) / 2]}>
+          <boxGeometry args={[WALL_OUT - 0.0045 - INNER_IN - 0.001, 0.002, door[1] - door[0] + 0.002]} /><meshToonMaterial color="#ece0c6" />
         </mesh>
       </StaticBatch>
       {/* (item 1042, the owner's 「這一區塊在這視角時，拿掉。」: its far end past the men's room's back line, its face and outside it the short
