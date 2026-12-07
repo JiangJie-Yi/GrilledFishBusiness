@@ -773,7 +773,7 @@
   flex-basis: 100%;
   margin: 0 0 4px;
   font-size: 13px;
-  color: var(--text-soft);
+  color: color-mix(in srgb, var(--text-soft) 65%, var(--text));
   letter-spacing: 0.04em;
 }
 
