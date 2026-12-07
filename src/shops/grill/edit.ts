@@ -64,8 +64,9 @@ const WALL_X: V3 = [Math.cos(0.6295299619991263), 0, -Math.sin(0.629529961999126
 const SHRINE_SHIFT: V3 = [0.175 * WALL_X[0], 0, 0.175 * WALL_X[2]]
 // (item 1249, the owner's 「調換一下位置」: the signed board and the cork board swapped along their wall, the signed board where the cork
 // board began and the cork board after it, the two's outer ends and the 2 cm between them where they were: the signed board -1.038 along it,
-// 0.175 it was)
-const SIGN_SHIFT: V3 = [-1.038 * WALL_X[0], 0, -1.038 * WALL_X[2]]
+// 0.175 it was). Item 1277, the owner's 「然後 Reset」 over his panel's 簽名板 (object axes: X along its wall, Y up): X -0.274, Y 0.220, Z 0,
+// made its place (-1.038 along it, 0 up, it was)
+const SIGN_SHIFT: V3 = [-0.274 * WALL_X[0], 0.22, -0.274 * WALL_X[2]]
 /** (item 1188, the owner's 「小神龕位置改X-8.8, Reset。」) the shrine's group's place as item 698 left it (its panel X -0.625), and its panel X
  * now, along its wall (WALL_X: its panel's X axis) deeper into the room, between the staff's door and the round window: as near -8.8 as it
  * goes with the staff's door's panel slid open beside it (at -8.8 the open panel ran through its left bracket and the foot of its shelf, 31
@@ -118,8 +119,9 @@ const DEFAULT_GROUPS: Record<string, { zh: string; ja: string; members: string[]
     'cork-english', 'cork-bday', 'cork-saba', 'cork-stamps', 'cork-title', 'cork-cat', 'cork-lost', 'cork-motto', 'cork-omikuji', 'cork-wanted'],
     // (item 1206, the owner's 「一樣位移候Reset」 over his panel's 留言板 (object axes, its frame the room's turn): X 1.455, Y 0.388, Z 0, made
     // its place: along its wall (WALL_X) 1.455, 0.388 up; it was SHRINE_SHIFT, X 0.175. Item 1249, the owner's 「調換一下位置」: swapped with
-    // the signed board, after it now, its right end where the signed board's was: 3.09 along, 0.388 up as it was)
-    t: [3.09 * WALL_X[0], 0.388, 3.09 * WALL_X[2]] },
+    // the signed board, after it now, its right end where the signed board's was: 3.09 along, 0.388 up as it was. Item 1277, the owner's
+    // 「然後 Reset」 over his panel's 留言板: X 2.250, Y -0.054, Z 0, made its place)
+    t: [2.25 * WALL_X[0], -0.054, 2.25 * WALL_X[2]] },
   'grp-signboard': { zh: '簽名板', ja: 'サイン色紙', members: ['sign-photo0', 'sign-photo1', 'sign-card1', 'sign-card2', 'sign-card3', 'sign-card4', 'sign-card5',
     'sign-card6', 'sign-card7', 'sign-ledge'], t: [...SIGN_SHIFT] as V3 },
   // (the sink and all that's on it and by it)
@@ -350,6 +352,18 @@ const loadGroups = (): Record<string, Group> => {
       localStorage.setItem('jgs-edit-groupshift-13', '1'); localStorage.setItem(KEY_G, JSON.stringify(g))
     }
   } catch { /* storage blocked */ }
+  // (item 1277, the owner's 「然後 Reset」: the two boards where his panel had them (the cork board X 2.25, Y -0.054; the signed board X -0.274,
+  // Y 0.22) made their defaults: what a browser kept of either group's place, turn and size given way to them once, as 1249's did)
+  try {
+    if (!localStorage.getItem('jgs-edit-groupshift-14')) {
+      for (const id of ['grp-corkboard', 'grp-signboard']) if (g[id]) g[id] = { ...g[id], t: [...DEFAULT_GROUPS[id].t!] as V3, yaw: 0, s: 1, r: undefined }
+      const done = new Set<string>(JSON.parse(localStorage.getItem('jgs-edit-group-foot-2') ?? '[]'))
+      let any = false
+      for (const id of ['grp-corkboard', 'grp-signboard']) any = done.delete(id) || any
+      if (any) localStorage.setItem('jgs-edit-group-foot-2', JSON.stringify([...done]))
+      localStorage.setItem('jgs-edit-groupshift-14', '1'); localStorage.setItem(KEY_G, JSON.stringify(g))
+    }
+  } catch { /* storage blocked */ }
   // (the rice corner's group a browser kept under its old name (item 156): named for what's in it)
   if (g['grp-ricecorner']?.name === '米袋與舊飯桶') g['grp-ricecorner'] = { ...g['grp-ricecorner'], name: '米袋' }
   // (the back room's area a browser kept under the view's old name (item 165): named for the view now, the sink (流理台))
@@ -559,6 +573,9 @@ const RELAIDS: [string, string[]][] = [
   // (item 1235, the owner's 「調整位置後 Reset」: the stock room's noren where the owner set it (Y -0.04) made its default: what was kept for it
   // dropped once, as Reset would)
   ['jgs-edit-relaid-64', ['storenoren']],
+  // (item 1277, the owner's 「然後 Reset」: the two boards moved where his panel had them: what was kept for each of their pieces dropped once,
+  // as Reset would)
+  ['jgs-edit-relaid-65', [...DEFAULT_GROUPS['grp-corkboard'].members, ...DEFAULT_GROUPS['grp-signboard'].members]],
 ]
 const relaidDue = RELAIDS.filter(([k]) => { try { return !localStorage.getItem(k) } catch { return false } })
 const relaid = !relaidDue.length
