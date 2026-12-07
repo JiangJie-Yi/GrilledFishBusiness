@@ -37,7 +37,7 @@ export function seeded(seed: number) {
   let n = seed
   return () => { n = (n * 16807) % 2147483647; return (n - 1) / 2147483646 }
 }
-/** a band round a lantern's top or its foot, after the owner's two pattern sheets (their references 5a72cc81, 鱗, and 16be7e14, 立涌; before
+/** a band round a lantern's top or its foot, after the owner's two pattern sheets (their references pattern-uroko.jpg, 鱗, and pattern-tatewaku.jpg, 立涌; before
  * them seigaiha and shippo from another sheet, thin seigaiha lines and 麻の葉, none of which would do), in one family of colour, indigo
  * (the owner's), multiplied into the paper at half strength (色彩增值、半透明 50%, the owner's: it was colour dodge for a while, the shapes
  * glowing out of a deep blue band), so the washi's fibres, ribs and glow come through every shape: on a pale blue ground, the shapes from deep

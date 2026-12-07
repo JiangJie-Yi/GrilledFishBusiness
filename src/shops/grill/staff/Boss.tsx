@@ -2111,6 +2111,10 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       let wayW: THREE.Vector3[] | null = null
       if (fromPlace) {
         const back = BOSS_BED.home?.(frame.worldToLocal(st.at.clone()), frame.worldToLocal(par.localToWorld(new THREE.Vector3()))) ?? null
+        // (item 1267, the owner's 「是我看錯嗎?」 over a picture of him in the air before the staff's door: where he stands to pray on the floor,
+        // as the rest of his way is: shrineStand's is the shelf's middle, its height and all, and the way home from it keeps its first point as
+        // it's given, so the last of his way there went up into the air and he prayed up there, 2.2 over the floor)
+        if (back && back.length >= 2) back[0].y = back[1].y
         wayW = back && back.length >= 2 ? back.map((p) => frame.localToWorld(p.clone())).reverse() : null
       } else {
         st.at.y = here.y
