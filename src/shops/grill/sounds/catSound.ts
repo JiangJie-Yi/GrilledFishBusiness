@@ -18,6 +18,17 @@ function out(a: AudioContext, gain: number, pan = 0) {
   if (pan) { const p = a.createStereoPanner(); p.pan.value = pan; g.connect(p).connect(a.destination) } else g.connect(a.destination)
   return g
 }
+/**
+ * (item 1263, the owner's 「貓咪打架也太大聲了」) how a fight's voices are heard: as the shop's other sounds are (sfx's heard), squared, so
+ * they fall away faster the further off it is (from the room's views a fight in the street was 0.45 to 0.8 near: 0.2 to 0.65 now). Each
+ * voice's gain (below) brought down to the shop's own level with it: at the view its loudest 50 ms about a meow's (-30 dBFS) and its peak
+ * under -17; till then the scream peaked at -6.7, the growl and the hiss at -11, and a fight heard from the views at -12 to -16 (the room
+ * with a crowd in it -17.5, the music -10.5)
+ */
+function fightHeard(at: THREE.Vector3) {
+  const h = heard(at)
+  return { near: h.near * h.near, pan: h.pan }
+}
 /** a breath of noise `len` long, shaped by `shape` (0..1 along it) */
 function breath(a: AudioContext, len: number, shape: (x: number) => number) {
   const b = a.createBuffer(1, Math.max(1, Math.round(a.sampleRate * len)), a.sampleRate)
@@ -118,10 +129,10 @@ export function chirpSound(at: THREE.Vector3, pitch = 1) {
  */
 export function yowlSound(at: THREE.Vector3, pitch = 1, len = 1.6, who = 0) {
   const a = ctx()
-  const { near, pan } = heard(at)
+  const { near, pan } = fightHeard(at)
   if (!a || near < 0.02 || !gate(`cat-yowl-${who}`, Math.round(len * 900))) return
   const t = a.currentTime, f0 = 330 * pitch
-  const o = out(a, 0.2 * near, pan)
+  const o = out(a, 0.15 * near, pan)
   const v = a.createOscillator(), sub = a.createOscillator()
   v.type = sub.type = 'sawtooth'
   // (its pitch: up from low, a dip, up higher, and away down at the end)
@@ -168,10 +179,10 @@ export function yowlSound(at: THREE.Vector3, pitch = 1, len = 1.6, who = 0) {
 /** (item 1208) a low growl under the stare-down: a low rattling voice (its loudness fluttered quickly), muffled, a breath through it */
 export function growlSound(at: THREE.Vector3, pitch = 1, len = 1.2, who = 0) {
   const a = ctx()
-  const { near, pan } = heard(at)
+  const { near, pan } = fightHeard(at)
   if (!a || near < 0.02 || !gate(`cat-growl-${who}`, Math.round(len * 900))) return
   const t = a.currentTime
-  const o = out(a, 0.22 * near, pan)
+  const o = out(a, 0.07 * near, pan)
   const v = a.createOscillator()
   v.type = 'sawtooth'
   v.frequency.setValueAtTime(88 * pitch, t)
@@ -200,10 +211,10 @@ export function growlSound(at: THREE.Vector3, pitch = 1, len = 1.2, who = 0) {
 /** (item 1208) a hiss (a long breath through its teeth, high and harsh), or a spit (`spit`: sharp and short, a swat's) */
 export function hissSound(at: THREE.Vector3, spit = false, who = 0) {
   const a = ctx()
-  const { near, pan } = heard(at)
+  const { near, pan } = fightHeard(at)
   if (!a || near < 0.02 || !gate(`cat-hiss-${who}`, spit ? 180 : 500)) return
   const t = a.currentTime, len = spit ? 0.16 : 0.55 + Math.random() * 0.35
-  const o = out(a, (spit ? 0.3 : 0.2) * near, pan)
+  const o = out(a, (spit ? 0.15 : 0.085) * near, pan)
   const n = breath(a, len, spit ? (x) => (x < 0.08 ? x / 0.08 : Math.exp(-(x - 0.08) * 9)) : (x) => Math.min(1, x * 14) * Math.min(1, (1 - x) * 4))
   const hp = a.createBiquadFilter(), bp = a.createBiquadFilter()
   hp.type = 'highpass'; hp.frequency.value = spit ? 1800 : 2600
@@ -215,10 +226,10 @@ export function hissSound(at: THREE.Vector3, spit = false, who = 0) {
 /** (item 1208) the scuffle: both screaming at once, two harsh voices jumping about in pitch, a hiss of breath through them */
 export function screechSound(at: THREE.Vector3, len = 2) {
   const a = ctx()
-  const { near, pan } = heard(at)
+  const { near, pan } = fightHeard(at)
   if (!a || near < 0.02 || !gate('cat-screech', Math.round(len * 900))) return
   const t = a.currentTime
-  const o = out(a, 0.2 * near, pan)
+  const o = out(a, 0.06 * near, pan)
   const lp = a.createBiquadFilter(), bp = a.createBiquadFilter()
   lp.type = 'lowpass'; lp.frequency.value = 3400
   bp.type = 'peaking'; bp.frequency.value = 1500; bp.gain.value = 6; bp.Q.value = 1.2
