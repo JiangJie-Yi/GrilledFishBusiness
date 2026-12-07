@@ -1,5 +1,5 @@
 """Writes the loading screens' emblem (a salt-grilled black sea bream on a bamboo skewer over flames, in a gold-ringed medallion; cooked, its
-eye an X and its mouth open, item 1230; item 1228,
+eye an X and its mouth open, item 1230, changed at once, item 1289; item 1228,
 the owner's 「魚的樣子可參考」 a black seabream model: it was an ayu): src/ui/art/fishEmblem.ts
 and its rules, src/styles/fish-emblem.css. Both loading screens show it from there: the app's veil (ui/screens/LoadingScreen, cooked by
 --done) and index.html's first placeholder (raw), which vite.config.ts's bootLook writes into the page (item 798; this wrote it into
@@ -20,10 +20,12 @@ BACK = mixc('#2e3a44', '#6e3410')
 SIDE = mixc('#8e9aa3', '#c98a3a')
 BELLY = mixc('#e2e7ea', '#f6dca6')
 
+# (item 1289, the owner's 「後面的海浪看起來會動」: the well's sea drifting along by one scale's width and round again, and swelling a little
+# (.fe-sea, .fe-swell); a row more at its foot and two more along, so the drifting pattern never shows a gap)
 waves = []
-for row in range(5):
+for row in range(6):
     y = 150 + row * 11
-    for i in range(-1, 12):
+    for i in range(-1, 14):
         x = i * 22 + (11 if row % 2 else 0)
         for k, r in enumerate((10, 7, 4)):
             waves.append(f'<path d="M{x - r} {y} A{r} {r} 0 0 1 {x + r} {y}"/>')
@@ -117,7 +119,7 @@ svg = f'''<svg class="fish-emblem" viewBox="0 0 300 220" aria-hidden="true">
 <circle cx="150" cy="110" r="88" fill="url(#fe-disc)"/>
 <circle cx="150" cy="110" r="86.6" fill="none" stroke="#000" stroke-width="3" opacity="0.3"/>
 <g clip-path="url(#fe-in)">
-<g fill="none" stroke="#c9a24a" stroke-width="1" opacity="0.16">{seigaiha}</g>
+<g class="fe-swell"><g class="fe-sea" fill="none" stroke="#c9a24a" stroke-width="1" opacity="0.16">{seigaiha}</g></g>
 <g class="fe-flames">
 <path class="fe-f1" d="M96 206 C88 176 104 160 112 146 C114 166 126 170 126 186 C126 196 118 206 96 206 Z" fill="url(#fe-flame)"/>
 <path class="fe-f2" d="M130 206 C118 168 142 150 150 128 C156 152 176 164 172 190 C170 200 160 206 130 206 Z" fill="url(#fe-flame)"/>
@@ -184,7 +186,6 @@ svg = f'''<svg class="fish-emblem" viewBox="0 0 300 220" aria-hidden="true">
 <circle cx="88.1" cy="88.3" r="0.6" fill="#fff" opacity="0.7"/>
 </g>
 <g class="fe-eye-done">
-<circle cx="89" cy="86" r="6.2" style="fill:{BELLY}" opacity="0.55"/>
 <path d="M83.6 80.6 L94.4 91.4 M94.4 80.6 L83.6 91.4" fill="none" stroke="#1a120c" stroke-width="2.9" stroke-linecap="round"/>
 </g>
 </g>
@@ -196,13 +197,19 @@ svg = f'''<svg class="fish-emblem" viewBox="0 0 300 220" aria-hidden="true">
 </svg>'''
 svg = re.sub(r'\n', '', svg)
 
+# (item 1289, the owner's 「淡入淡出效果拿掉，就直接變化，然後白圈也拿掉」: the raw eye and the shut mouth give way to the cooked X and the open
+# mouth at once at 85% (they were faded one into the other from 72% to 92%, the two eyes seen through each other on the way, a pale ring round
+# a dark pupil); the cooked one its X alone (a pale disc was under it); the raw eye still white round its dark pupil, as a fresh fish's is
+# (made dark for a while, and the owner asked 「魚眼怎是黑的」: the ring to go was the one seen on the way and the disc, not the eye's white))
 CSS = """.fish-emblem { width: min(300px, 64vw); height: auto; margin-bottom: -10px; overflow: visible; filter: drop-shadow(0 12px 22px rgb(0 0 0 / 0.5));
-  --fe-cooked: clamp(0, calc((var(--done, 0) - 0.72) * 5), 1); }
+  --fe-cooked: clamp(0, calc((var(--done, 0) - 0.85) * 10000), 1); }
 .fish-emblem .fe-eye-raw, .fish-emblem .fe-mouth-shut { opacity: calc(1 - var(--fe-cooked)); }
 .fish-emblem .fe-eye-done, .fish-emblem .fe-mouth-open { opacity: var(--fe-cooked); }
 .fish-emblem .fe-flames path { transform-box: fill-box; transform-origin: 50% 100%; animation: fe-flick 1.1s ease-in-out infinite alternate; }
 .fish-emblem .fe-f2 { animation-duration: 0.8s !important; animation-delay: -0.3s !important; }
 .fish-emblem .fe-f3 { animation-duration: 1.3s !important; animation-delay: -0.6s !important; }
+.fish-emblem .fe-sea { animation: fe-sea 5s linear infinite; }
+.fish-emblem .fe-swell { animation: fe-swell 2.4s ease-in-out infinite alternate; }
 .fish-emblem .fe-sparks circle { opacity: 0; animation: fe-spark 2.4s ease-out infinite; }
 .fish-emblem .fe-fish { animation: fe-bob 3s ease-in-out infinite; transform-origin: 150px 100px; }
 .fish-emblem .fe-steam ellipse { opacity: 0; transform-box: fill-box; transform-origin: 50% 100%; animation: fe-steam 3.6s ease-out infinite; }
@@ -212,6 +219,8 @@ CSS = """.fish-emblem { width: min(300px, 64vw); height: auto; margin-bottom: -1
 .fish-emblem .fe-salt { opacity: calc(0.35 + var(--done, 0) * 0.6); }
 @keyframes fe-flick { 0% { transform: scale(1, 1); } 50% { transform: scale(0.94, 1.08) skewX(2deg); } 100% { transform: scale(1.04, 0.95) skewX(-2deg); } }
 @keyframes fe-spark { 0% { opacity: 0; transform: translate(0, 0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx, 0), -70px); } }
+@keyframes fe-sea { to { transform: translateX(-22px); } }
+@keyframes fe-swell { to { transform: translateY(-2.5px); } }
 @keyframes fe-bob { 50% { transform: translateY(-2px) rotate(-0.8deg); } }
 @keyframes fe-steam { 0% { opacity: 0; transform: translateY(14px) scale(0.6); } 30% { opacity: 0.9; } 100% { opacity: 0; transform: translateY(-26px) scale(1.5, 1.3); } }
 @media (prefers-reduced-motion: reduce) { .fish-emblem * { animation: none !important; } }"""
