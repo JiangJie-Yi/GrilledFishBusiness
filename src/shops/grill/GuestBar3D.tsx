@@ -9,6 +9,8 @@ import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { crewBehind, crewCall, crewHandOff, crewThanks, crewWelcome } from '@/shops/grill/staff/crewTalk'
 import { CROSS_S, LOOK_S, nextClean, sweeps, SWEEP_S, WIPE_S as FLOOR_WIPE_S } from '@/game/service/spills'
 import { strayHomeOf, strayMutters, strayReady } from '@/game/service/strayDrinks'
+import { SIP_FIZZ, SIP_HOLD, SIP_MOST, ownerLate, sipAfterWork, sipBeat, sipChoice, sipDue, sipHad, sipPlanAt, sipTip, type SipBeat, type SipLook, type SipPlan, type SipWho } from '@/game/service/selfDrink'
+import { binOf, toss, type BinKind } from '@/game/service/bins'
 import { FigureHit, GRABBING } from '@/scene/people/FigureHit'
 import { glowOff, restingMaterial } from '@/scene/interact/hoverGlow'
 import { BOX_SHEETS, sheetsFor, takeSheets } from '@/game/stock/tissues'
@@ -80,6 +82,7 @@ import { SeatBowls, fillRice, fillSoup, ladleRest, leftOf, riceFillPose, soupFil
 import { addWares, cabinetAtStart, canFill, layPlace, leftAdded, noWares, takeForFill, wareCount, wareIntoWasher, wareOut, wareTrip, wareUrgent, wareWashNow, type Wares } from '@/game/service/ware'
 import { canTip, coatSound, umbrellaSound } from '@/shops/grill/sounds/restroomSound'
 import { bottleClink, lightSwitchSound, plateClink, plateDownSound, scrubSound, stoolSound, washSplash } from '@/shops/grill/sounds/restroomSound'
+import { binDropSound, binLidSound, drinkOpenSound, sipGulp } from '@/shops/grill/sounds/restroomSound'
 import { LAST_CALL, LODGERS, ON_DUTY, SHOP, clockIn, comeInNow } from '@/game/world/shopState'
 import { flowerBuffs } from '@/game/world/shrineFlowers'
 import { murmur } from '@/game/kitchen/fireSound'
@@ -90,6 +93,7 @@ import { HELP_AFTER, HELP_FILL, bowlRunGoes, bowlsBeforeFood, bowlsByServers, he
 import { WARE, SEAT_LEFT, CHOPS_USED, CHOPS_OFF, CHOPS_LOOSE, SEATS_UNCLEARED, FLOOR_CHECK, type PathCross, BOSS_BED } from './bar'
 import { SWEEP_KIT, STORE_PASS, STORE_STATE } from './bar'
 import { bossAway, OWNER_GRILL, CARRIED_NODES, BOSS_BENCH, DRAIN_KINDS, PLATE_FACES, SEATS_SAT, DRAWER_KICK, seatTurn, GRATING, ONIGIRI_TRAY, HAND_WASH, FIGURES, CARRIED, SOY_DISH_AT, FETCHER, FIRE_TEND, SKEWERS, SEAT_MOVE, SEAT_PULL, STOOL_TUCK, SHOE_CELLS, aisleCornerOf, aisleOf, SHOP_PURSE, STOCKER_WC, SUPPLIES, CHOPS_UP, FED, ON_ITS_WAY, IN_HAND, BENCH, BENCH_SEATS, BENCH_EACH, BENCH_PLACE, BENCH2_ALONG, TAKEOUT_STAND, STAND_AT, cashierIn, gripe, setTissues, tissuesAt, meterWater, OWNER_OUT, OWNER_SPOT, OWNER_YAW, FIRE_SHIFT, KITCHEN_ROUTE, PATH_MAP, type PathRoute, SERVE_COUNTER, PLACE, SICK, SHRINE_FLOWERS, PLATING, READY_SLOTS, PLATE_STACK_ALONG, PLATE_STACK_ACROSS, readyAlong, PLATES_OUT, PLATER_OUT, DRYER, DRAIN, PLATE_COUNT, SINK_BIN, SEAT_STICKS, SEAT_BONES, RICE, SOUP, SOUP_SEATS, SAKE, SAKE_SEATS, SAKE_AT, SAKE_MIN, HELPER_OUT, LOW_RACK, takeDrink, KITCHEN_DROP, kitchenOf, FLOOR_FAR, FLOOR_NEAR, PLATES_SET, SINK, PILE, KITCHEN_FOLK, GENKAN, inGenkan, sauceSide, SEATS_TAKEN, SERVICE, BAR_GATES, TILL, TILL_CASH, anyInStock, batchOf, payIn, TILL_STATE, PLATE_RACK, GUEST_BILLS, DRINKS, yen, payOf, TAKEOUT, takeoutOf, tipOver, TOILETS, WC_GRUMBLE, DRINK_BACK, FRIDGE, FRIDGE_AT, FRIDGE_STATE, isCan, drinkFor, farOf, fridgesOf, storeOf, fridgeUnitOf, gateOf, toiletsOf, type DrinkId, platingOf, alongPath, doorOf, wayInOf, doorAt, doorOutOf, DOOR_LANE, pathLength, pathTo, seatsOf, singleCounter, type Counter, SPILLS, IRONS, type Spill, genkanY, soapPlate, scrubDose, SAY_SEATED, BOWLS, RICE_SEATS, sakeLeft, ownerAway, ownerFree, ownerBack, DRINK_COMING, KITCHEN, DRINK_FRIDGE_TEMP, BAG_HANDS, PAY_HANDS, SHIKI, SHIKI_MID, bathAfterWork, FRIDGE_STOCK, FRIDGE_UNITS, STRAY, placesOf, putBack as putDrinkBack, stowBack } from './bar'
+import { CAT_FEED, SELF_DRINK, drinkGone, emptyOf, pullOut } from './bar'
 import { servedWarm } from '@/game/stock/fridgeTemp'
 import { arrivals, buyCase, caseCost } from '@/game/stock/drinkStock'
 import { GAME_SPEED, tick } from '@/scene/kit/speed'
@@ -808,13 +812,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   }
   /** (items 1299, 1303) where they stand to put a drink back in its place (`to`: fridge, shelf, place; the bar's frame): before its fridge
    * STRAY_PUT_Z out from its glass, across from the place by as far as their right hand's out to their side (their right, facing it, its -x),
-   * between its two doors swung open */
-  const strayPutSpot = (to: [number, number, number]) => {
+   * between its two doors swung open; (item 1300) or `z` out, where they stand to drink a drink of their own taken out of it */
+  const strayPutSpot = (to: [number, number, number], z = STRAY_PUT_Z) => {
     const host = STRAY.hosts[to[0]], f = frame.current
     if (!host || !f || !seats.length) return null
     host.updateWorldMatrix(true, false)
     const x = THREE.MathUtils.clamp(shelfLayout(to[0], to[1]).xs[to[2]] + STRAY_CARRY.x * STAFF_SCALE * 0.5, -STRAY_PUT_X, STRAY_PUT_X)
-    const at = f.worldToLocal(host.localToWorld(new THREE.Vector3(x, 0, STRAY_PUT_Z)))
+    const at = f.worldToLocal(host.localToWorld(new THREE.Vector3(x, 0, z)))
     at.y = seats[nearestSeat(at)].aisle.y
     return at
   }
@@ -906,6 +910,167 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     o.localToWorld(H.right.copy(S.at))
     const kl = w.phase === 'strayUp' ? clamp01((w.t - STRAY_GRAB - 0.1) / 0.35) : 1
     o.localToWorld(H.left.lerpVectors(STRAY_KNEE, STRAY_REST_L, kl * kl * (3 - 2 * kl)))
+  }
+  /**
+   * (item 1300) what one of the shop's own takes out of the fridges for themselves (game/service/selfDrink's sipChoice: what they like, of what
+   * there is within their reach) and the place they take it from (fridge, shelf, place): of the places of its kind that have any, the one
+   * nearest its fridge's middle (they stand before it between its doors swung open, as to put a drink back); null: nothing there for them.
+   * Within reach: its front one's middle, where the hand takes hold of it, no higher over the floor they stand on than a hand goes (OWN_REACH:
+   * the top two shelves are over it, the cans of beer and the highballs on the alcohol's top one)
+   */
+  const sipPlace = (who: SipWho, look: SipLook | null, late: boolean): { id: DrinkId; to: [number, number, number] } | null => {
+    const f = frame.current
+    const reach = (n: number, r: number, k: number, id: DrinkId) => {
+      const host = STRAY.hosts[n]
+      if (!host || !f) return false
+      host.updateWorldMatrix(true, false)
+      f.updateWorldMatrix(true, false)
+      // (the world's heights: its front one's middle over the floor before its fridge (the fridge's own floor, its frame's 0))
+      const x = shelfLayout(n, r).xs[k] ?? 0, y = FRIDGE_UNITS[n].shelves[r]?.y ?? 0
+      const held = host.localToWorld(OWN_V.set(x, y + riseAt(0.16) + shelfTall(id) * STRAY_HOLD_AT, 0.16)).y
+      return held - host.localToWorld(OWN_V2.set(x, 0, STRAY_PUT_Z)).y <= OWN_REACH
+    }
+    const placeOf = (id: string): [number, number, number] | null => {
+      let best: [number, number, number] | null = null, bx = Infinity
+      for (let n = 0; n < FRIDGE_STOCK.units.length; n++) {
+        if (!STRAY.hosts[n]) continue
+        const rows = FRIDGE_STOCK.units[n]
+        for (let r = 0; r < rows.length; r++) {
+          const xs = shelfLayout(n, r).xs
+          for (let k = 0; k < rows[r].length; k++) {
+            if (rows[r][k] !== id || (FRIDGE_STOCK.counts[n]?.[r]?.[k] ?? 0) <= 0 || !reach(n, r, k, id as DrinkId)) continue
+            const x = Math.abs(xs[k] ?? 9)
+            if (x < bx) { bx = x; best = [n, r, k] }
+          }
+        }
+      }
+      return best
+    }
+    const id = sipChoice(who, look, late, (d) => placeOf(d) !== null)
+    const to = id ? placeOf(id) : null
+    return id && to ? { id: id as DrinkId, to } : null
+  }
+  /** (item 1300) whether a point (the bar's frame) is over the kitchen's floor, as onDais has it for where one stands */
+  const inKitchenAt = (p: THREE.Vector3) => {
+    const c0 = counters[0], dx = p.x - c0.at.x, dz = p.z - c0.at.z
+    const a = dx * c0.along.x + dz * c0.along.z, l = dx * c0.lay.x + dz * c0.lay.z
+    return a > kitchen.along[0] && a < kitchen.along[1] && l > kitchen.lay[0] && l < kitchen.lay[1]
+  }
+  /**
+   * (item 1300) the bins by the sink for a drink's empty (the bar's frame): where they stand to them, as the stock keeper does (a step along
+   * from between the two away from the sink's cabinet: stocker's BIN_SHIFT, between them his body went into it) and a step out before that,
+   * come in to it straight (BIN_APPROACH); its bin's mouth, the empty held over it (its middle `hold` over its foot, the bar's units, clear of
+   * the rim) and how deep in it the empty comes to lie (from its floor to under its mouth, by how full it is); null: the bins not found
+   */
+  const binSpot = (kind: BinKind, hold: number) => {
+    const f = frame.current, front = markOf('SinkBinFront'), mR = markOf('SinkBinTop'), mC = markOf('SinkBinRecTop'), fl = markOf('SinkBinFloor')
+    if (!f || !front || !mR || !mC) return null
+    f.updateWorldMatrix(true, false)
+    const at = (q: THREE.Object3D) => f.worldToLocal(q.getWorldPosition(new THREE.Vector3()))
+    const fr = at(front), r = at(mR), c = at(mC)
+    const m0 = mR.getWorldScale(OWN_V).x / Math.max(1e-6, f.getWorldScale(OWN_V2).x)
+    const towardCab = r.clone().sub(c).setY(0).normalize()
+    const stand = fr.clone().setY(0).addScaledVector(towardCab, -OWN_BIN_SHIFT * m0)
+    const out = fr.clone().sub(OWN_V.copy(r).add(c).multiplyScalar(0.5)).setY(0).normalize()
+    const before = stand.clone().addScaledVector(out, OWN_BIN_APPROACH)
+    const mouth = kind === 'recycle' ? c : r
+    const floor = fl ? at(fl).y : mouth.y - 0.4
+    const land = floor + (mouth.y - floor) * (0.15 + 0.6 * clamp01(SINK_BIN.b[kind]))
+    return { stand, before, mouth, over: mouth.clone().setY(mouth.y + OWN_CLEAR + hold), land }
+  }
+  /**
+   * (item 1300) a drink of their own this frame, and their hands: the right out to its place in its fridge (up before it, in to the front
+   * one), taken hold of and drawn out over its shelf's front edge, to before their chest turned upright to them; held there as they step back
+   * off the doors' swing; the left to its top to open it; up to the lips, tipped up there (each mouthful further, past level the last:
+   * sipBeat, sipTip) and down again; at their side to the bins; out over its bin's mouth and let go of, falling in. In their own frame (`o`'s,
+   * as it's drawn this frame) as strayPose's; the drink put where the hand's asked to be this frame
+   */
+  const sipPose = (wi: number, w: { phase: string; t: number; sip?: StrayDrink; sipTo?: [number, number, number]; sipN?: number; sipOwner?: boolean
+    sipOver?: THREE.Vector3; sipDrop?: { from: THREE.Vector3; to: THREE.Vector3; q: THREE.Quaternion; axis: THREE.Vector3; t: number } }, o: THREE.Object3D) => {
+    const to = w.sipTo, sd = w.sip, f = frame.current
+    const host = sd ? STRAY.hosts[sd.unit] : to ? STRAY.hosts[to[0]] : undefined
+    if (!host || !f || !to) return
+    const S = OWN_HELD[wi], Hd = OWN_HANDS[wi], boss = !!w.sipOwner
+    o.updateWorldMatrix(true, false)
+    host.updateWorldMatrix(true, false)
+    const oQ = o.getWorldQuaternion(OWN_Q)
+    const id = sd ? sd.id : FRIDGE_STOCK.units[to[0]]?.[to[1]]?.[to[2]] ?? null
+    const tall = id ? shelfTall(id) : 0.12, holdY = tall * STRAY_HOLD_AT
+    // (its top over the hand on its middle, their own frame's units)
+    const reach = (tall - holdY) * host.getWorldScale(OWN_V).x / Math.max(1e-6, o.getWorldScale(OWN_V2).x)
+    const chest = boss ? OWN_CHEST_BOSS : OWN_CHEST, side = boss ? STRAY_CARRY_OWNER : STRAY_CARRY
+    let left = false
+    S.q.copy(STRAY_TURN)
+    if (w.phase === 'sipTake') {
+      const [n, r, k] = to, x = shelfLayout(n, r).xs[k] ?? 0, y = FRIDGE_UNITS[n].shelves[r]?.y ?? 0
+      // (as its shelf stands its drinks, in their own frame)
+      OWN_SQ.copy(oQ).invert().multiply(host.getWorldQuaternion(OWN_HQ)).multiply(STRAY_TILT_Q)
+      if (!sd) {
+        // (up before its place as its door swings open, then in to the front one)
+        if (w.t < OWN_FRONT) S.at.lerpVectors(OWN_REST_R, shelfPoint(o, host, x, y, STRAY_FRONT_Z, STRAY_OVER, holdY, OWN_A), kitEase((w.t - 0.15) / (OWN_FRONT - 0.15)))
+        else {
+          shelfPoint(o, host, x, y, STRAY_FRONT_Z, STRAY_OVER, holdY, OWN_A)
+          S.at.lerpVectors(OWN_A, shelfPoint(o, host, x, y, 0.16, 0, holdY, OWN_B), kitEase((w.t - OWN_FRONT) / (OWN_GRAB - OWN_FRONT)))
+        }
+        S.q.copy(OWN_SQ)
+      } else if (w.t < OWN_OUT) {
+        // (taken hold of: drawn out over its shelf's front edge)
+        shelfPoint(o, host, x, y, 0.16, 0, holdY, OWN_A)
+        S.at.lerpVectors(OWN_A, shelfPoint(o, host, x, y, STRAY_FRONT_Z, STRAY_OVER, holdY, OWN_B), kitEase((w.t - OWN_GRAB) / (OWN_OUT - OWN_GRAB)))
+        S.q.copy(OWN_SQ)
+      } else {
+        // (to before their chest, turned upright to them on the way)
+        const e = kitEase((w.t - OWN_OUT) / (OWN_TAKEN - OWN_OUT))
+        S.at.lerpVectors(shelfPoint(o, host, x, y, STRAY_FRONT_Z, STRAY_OVER, holdY, OWN_A), chest, e)
+        S.q.slerpQuaternions(OWN_SQ, STRAY_TURN, e)
+      }
+    } else if (w.phase === 'sipStep' || w.phase === 'sipOpen') {
+      S.at.copy(chest)
+      if (w.phase === 'sipOpen') {
+        // (the left hand to its top, the cap turned or the tab pulled there, and back to their side)
+        const e = Math.min(kitEase(w.t / OWN_LEFT_IN), 1 - kitEase((w.t - OWN_CRACK - 0.05) / (OWN_LEFT_OUT - OWN_CRACK - 0.05)))
+        OWN_A.copy(chest).setY(chest.y + reach + OWN_ON_TOP)
+        if (w.t > OWN_LEFT_IN && w.t < OWN_CRACK + 0.05) OWN_A.x += Math.sin((w.t - OWN_LEFT_IN) * 28) * 0.008
+        S.left.lerpVectors(OWN_REST_L, OWN_A, e)
+        left = e > 0.001
+      }
+    } else if (w.phase === 'sipDrink') {
+      const b = sipBeat(w.t, w.sipN ?? 2, OWN_BEAT)
+      if (!b || b.beat === 'rest') S.at.copy(chest)
+      else {
+        // (up to the lips tipped a little, tipped on up there as it's drunk, down again upright: its top on the lips (`near` 1))
+        const th = sipTip(b.i, w.sipN ?? 2)
+        let tilt = 0, near = 0
+        if (b.beat === 'up') { const e = kitEase(b.k); tilt = OWN_TIP0 * e; near = e }
+        else if (b.beat === 'hold') { tilt = OWN_TIP0 + (th - OWN_TIP0) * kitEase(b.k / 0.35); near = 1 }
+        else { const e = kitEase(b.k); tilt = th * (1 - e); near = 1 - e }
+        OWN_A.copy(boss ? OWN_MOUTH_BOSS : OWN_MOUTH).addScaledVector(OWN_AXIS.set(0, Math.cos(tilt), -Math.sin(tilt)), -reach)
+        S.at.lerpVectors(chest, OWN_A, near)
+        S.q.setFromAxisAngle(OWN_X, -tilt).multiply(STRAY_TURN)
+      }
+    } else if (w.phase === 'sipBinGo') S.at.lerpVectors(chest, side, kitEase(w.t / 0.45))
+    else if (w.phase === 'sipBin' && w.sipOver) {
+      // (out over its bin's mouth; let go of, the hand a moment there and back to their side)
+      o.worldToLocal(f.localToWorld(OWN_A.copy(w.sipOver)))
+      if (!w.sipDrop) S.at.lerpVectors(side, OWN_A, kitEase((w.t - 0.05) / (OWN_OVER - 0.05)))
+      else S.at.lerpVectors(OWN_A, OWN_REST_R, kitEase((w.t - OWN_DROP - 0.15) / (OWN_BIN_S - OWN_DROP - 0.3)))
+    }
+    const g = sd ? STRAY.drawn.get(sd) : undefined
+    if (sd && g && sd.held) {
+      if (w.sipDrop) {
+        // (falling into the bin from where it was let go, turning over as it goes)
+        const D = w.sipDrop, u = clamp01((w.t - D.t) / OWN_FALL), fall = u * u
+        f.localToWorld(OWN_P.lerpVectors(D.from, D.to, fall))
+        OWN_WQ.setFromAxisAngle(D.axis, OWN_TUMBLE * fall).multiply(D.q)
+        g.quaternion.copy(host.getWorldQuaternion(OWN_HQ).invert().multiply(OWN_WQ))
+        g.position.copy(host.worldToLocal(OWN_P)).sub(OWN_P2.set(0, holdY, 0).applyQuaternion(g.quaternion))
+      } else if (w.phase !== 'sipTake' || w.t >= OWN_GRAB) {
+        g.quaternion.copy(host.getWorldQuaternion(OWN_HQ).invert().multiply(OWN_WQ.copy(oQ).multiply(S.q)))
+        g.position.copy(host.worldToLocal(o.localToWorld(OWN_P.copy(S.at)))).sub(OWN_P2.set(0, holdY, 0).applyQuaternion(g.quaternion))
+      }
+    }
+    o.localToWorld(Hd.right.copy(S.at))
+    o.localToWorld(Hd.left.copy(left ? S.left : OWN_REST_L))
   }
   /**
    * (item 1304, the owner's 「角落會放一些掃地用具，給需要的人使用」) the floor's staff's way between the side counter's aisle and the sweeping
@@ -1016,6 +1181,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // (items 1299, 1303: a drink lying on the floor before the fridges: to it, stooped to take it up, carried to its fridge, put back in its
     // place)
     | 'strayGo' | 'strayUp' | 'strayCarry' | 'strayPut' | 'strayStowGo' | 'strayStowWait' | 'strayStowIn' | 'strayStow'
+    // (item 1300: a drink of their own, the shop shut: to a fridge, taken out (its door open while they're at it), a step back from it,
+    // opened, drunk standing there in a few mouthfuls, the empty to the bins by the sink and thrown in)
+    | 'sipGo' | 'sipTake' | 'sipStep' | 'sipOpen' | 'sipDrink' | 'sipBinGo' | 'sipBin'
     | 'toSakePass' | 'sakePour' | 'sakeUp' | 'sakeGo' | 'sakeSet'
     | 'toBowlPass' | 'bowlUp' | 'toRiceFill' | 'bowlRice' | 'toSoupFill' | 'bowlSoup' | 'bowlGo' | 'bowlSet'
     | 'toBowlWith' | 'bowlWith'
@@ -1044,6 +1212,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
      * fridge, shelf and place); how many they've taken up on this round (a mutter over the first, and every third after); once it's in,
      * when (the page's clock: as it's pushed in, the place's drinks slide back a place, SLIDE_S) and whether it pushed the others back */
     stray?: StrayDrink; strayTo?: [number, number, number]; strayN?: number; strayPutAt?: number; strayPush?: boolean
+    /** (item 1300) a drink of their own: the place it's taken from (fridge, shelf, place), in hand once taken (FRIDGE_STOCK.out's, `sip`); how
+     * many mouthfuls they'll have; whether it's the owner's (called off if that changes: the staff come in); its line said; the bin its empty
+     * goes in, where it's held over its mouth (the bar's frame), let go of and falling (from, to, as it was turned, the axis it tips over
+     * about, when), landed */
+    sip?: StrayDrink; sipTo?: [number, number, number]; sipN?: number; sipOwner?: boolean; sipSaid?: boolean; sipBin?: BinKind; sipOver?: THREE.Vector3
+    sipDrop?: { from: THREE.Vector3; to: THREE.Vector3; q: THREE.Quaternion; axis: THREE.Vector3; t: number }; sipLanded?: boolean
     /** their tray put down for an errand (TRAY_ERRANDS), till they're back at their place (item 249) */
     trayDown?: boolean
     /** (item 1210) whether the place being wiped in the getting ready had its paper down (taken up first); (item 1237) whether they're on
@@ -4679,9 +4853,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       FRIDGE_CUSTOMERS[fr.n] = shown.filter((x) => x.wc?.who === 'drink' && (x.wc.unit ?? 0) === fr.n && (x.phase === 'wcIn'
         || ((x.phase === 'wcGo' || x.phase === 'wcBack') && (groups.current.get(x.id)?.position.distanceTo(fr.front) ?? 9) < 0.7))).length
       // (items 1299, 1303: and for one of the floor's staff come up to it with a drink off the floor, till it's in and their hand's out)
-      FRIDGE_STATE[fr.n].passing = FRIDGE_CUSTOMERS[fr.n] + waiters.current.filter((x) => x.strayTo?.[0] === fr.n && ((x.phase === 'strayCarry'
+      FRIDGE_STATE[fr.n].passing = FRIDGE_CUSTOMERS[fr.n] + waiters.current.filter((x) => (x.strayTo?.[0] === fr.n && ((x.phase === 'strayCarry'
         && x.len - rampedAlong(x.t, x.len) < 0.5) || (x.phase === 'strayPut' && (x.strayPutAt === undefined
-        || performance.now() - x.strayPutAt < ((x.strayPush ? SLIDE_S : 0) + 0.3) * 1000)))).length
+        || performance.now() - x.strayPutAt < ((x.strayPush ? SLIDE_S : 0) + 0.3) * 1000))))
+        // (item 1300: and for one come up to it for a drink of their own, till they've stepped back off its doors' swing with it)
+        || (x.sipTo?.[0] === fr.n && ((x.phase === 'sipGo' && x.len - rampedAlong(x.t, x.len) < 0.5) || x.phase === 'sipTake' || x.phase === 'sipStep'))).length
       // (the stocker fills it from behind now, its back's hatch open for him (items 431, 535): its front stays shut)
       // (a door left open by hand shuts as soon as anyone else has to go by it: the door swings out over the way, so nobody
       // walks through it)
@@ -6294,10 +6470,32 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // (items 1299, 1303: a drink off the floor whose picker's no longer on it (gone home, called off): theirs no more, put down where it is if
     // it was in their hand, for the next)
     for (const sd of FRIDGE_STOCK.out) {
-      if (sd.by === undefined) continue
+      if (sd.by === undefined || sd.sip) continue
       const by = waiters.current[sd.by]
       if (!by || by.stray !== sd || !STRAY_PHASES.has(by.phase)) strayDown(sd)
     }
+    // (item 1300: a drink of their own's empty in a bin by the sink: gone once its lid's down over it (its shutting heard); one whose drinker's
+    // no longer on it (gone home, called off) gone with them; the fridge free for the next once no one's on one)
+    if (OWN_BINNED.size) {
+      const now = performance.now()
+      for (const [sd, b] of OWN_BINNED) {
+        if (now < b.at) continue
+        if (now < SINK_BIN.lids[b.kind].until) { b.at = SINK_BIN.lids[b.kind].until + OWN_SHUT_MS; continue }
+        OWN_BINNED.delete(sd)
+        binLidSound('shut', b.mouth, 0.5)
+        const i = FRIDGE_STOCK.out.indexOf(sd)
+        if (i >= 0) drinkGone(i)
+      }
+    }
+    for (let i = FRIDGE_STOCK.out.length - 1; i >= 0; i--) {
+      const sd = FRIDGE_STOCK.out[i]
+      if (!sd.sip || OWN_BINNED.has(sd)) continue
+      const by = sd.by === undefined ? undefined : waiters.current[sd.by]
+      if (!by || by.sip !== sd || !OWN_PHASES.has(by.phase)) drinkGone(i)
+    }
+    if (OWN_SIP.by !== null) { const by = waiters.current[OWN_SIP.by]; if (!by || !OWN_PHASES.has(by.phase)) OWN_SIP.by = null }
+    // (one of the staff at it as the shop's being left: the night's shutting waits for them (App's leaving poll))
+    if (OWN_SIP.by !== null && SHOP.leaving && waiters.current[OWN_SIP.by]?.sipOwner === false) SHOP.sipAt = performance.now()
     // (item 1304: a set of the sweeping things whose holder's let it go (gone, back at their place): back on its stand. Who holds the stock
     // room's lane, out of it once they're past the aisle before its doorway on their way out; the stock keeper kept stood aside while one does
     // (STORE_PASS), and the noren pushed aside the way they're going as they go through its doorway)
@@ -6563,6 +6761,66 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         w.strayTo = undefined; w.strayPutAt = undefined; w.strayPush = undefined
         go([w.pos.clone(), aisleBeside(here), ...turnTo1(seats[here].counter), sl.aisle.clone()], 'strayStowGo')
         return true
+      }
+      /**
+       * (item 1300, the owner's 「在閉店時，會隨機觸發去拿飲料喝」) off to a fridge for a drink of their own if it's time (game/service/selfDrink):
+       * the owner now and then, the shop shut and the floor his (sipDue); `after`, one of the floor's servers, their night's work done, some
+       * nights before they go home (sipAfterWork); no one else at it. What they like of what's there (sipPlace), out through their gate and
+       * along the aisle to stand before its fridge as to put a drink back in it. False: not now (nothing there for them: the owner looks again
+       * in a while, a server not tonight)
+       */
+      const sipStart = (after: boolean) => {
+        if (OWN_SIP.by !== null || wi >= OWN_HANDS.length || wi === H) return false
+        const crew = ownerServes ? null : crewAt(wi)
+        if (!ownerServes && !crew) return false
+        const key = crew ? crew.id : 'owner', mins = minutesNow(), plan = sipPlanAt(OWN_SIP.plans.get(key), mins, Math.random())
+        OWN_SIP.plans.set(key, plan)
+        if (after ? !sipAfterWork(plan, OWN_SIP.staffNight) : !sipDue(plan, 'owner', mins, OWN_SIP.last)) return false
+        const pick = sipPlace(crew ? 'staff' : 'owner', crew ? crew.look : null, ownerLate(getClock().minute))
+        const stand = pick ? strayPutSpot(pick.to) : null
+        if (!pick || !stand) {
+          OWN_SIP.plans.set(key, after ? { ...plan, had: SIP_MOST.staff } : { ...plan, next: mins + 30 })
+          return false
+        }
+        OWN_SIP.by = wi
+        OWN_SIP.last = mins
+        if (after) OWN_SIP.staffNight = plan.night
+        OWN_SIP.plans.set(key, sipHad(plan, mins, Math.random()))
+        w.sip = undefined; w.sipTo = pick.to; w.sipN = Math.random() < 0.5 ? 2 : 3; w.sipOwner = ownerServes; w.sipSaid = false
+        w.sipBin = undefined; w.sipOver = undefined; w.sipDrop = undefined; w.sipLanded = undefined
+        go([...backPath(wi, nearestSeat(stand)).slice(0, -1), stand], 'sipGo')
+        return true
+      }
+      /** (item 1300) done with a drink of their own (`done`: at the bins, back across the kitchen to their place), or called off it (one in
+       * hand gone with them; from the floor back through their gate, as from a drink put back) */
+      const sipEnd = (how: 'done' | 'off') => {
+        const sd = w.sip
+        if (sd && !OWN_BINNED.has(sd)) { const i = FRIDGE_STOCK.out.indexOf(sd); if (i >= 0) drinkGone(i) }
+        if (OWN_SIP.by === wi) OWN_SIP.by = null
+        const kind = w.sipBin
+        w.sip = undefined; w.sipTo = undefined; w.sipN = undefined; w.sipOwner = undefined; w.sipSaid = undefined; w.sipBin = undefined
+        w.sipOver = undefined; w.sipDrop = undefined; w.sipLanded = undefined
+        const b = how === 'done' && kind ? binSpot(kind, 0) : null
+        if (b) {
+          const inner = kitchenRoute(homeOf(wi).at, b.before)
+          if (!inner.length || inner[inner.length - 1].distanceTo(b.before) > 0.02) inner.push(b.before.clone())
+          go([...inner, w.pos.clone()], 'back')
+        } else if (onDais()) go(kitchenRoute(homeOf(wi).at, w.pos), 'back')
+        else go([...backPath(wi, nearestSeat(w.pos)).slice(0, -1), w.pos.clone()], 'back')
+      }
+      /** (item 1300) drunk: back in through their gate and across the kitchen to the bins by the sink with the empty (a can or a bottle to the
+       * recycling, a paper pack to the rubbish), to stand before them as the stock keeper does */
+      const sipToBin = () => {
+        const sd = w.sip, kind = sd ? binOf(emptyOf(sd.id)) : null
+        const b = kind ? binSpot(kind, 0) : null
+        if (!sd || !kind || !b) { sipEnd('off'); return }
+        w.sipBin = kind
+        const out = backPath(wi, nearestSeat(w.pos)).slice(0, -1).reverse()
+        let cut = out.findIndex(inKitchenAt)
+        if (cut < 0) cut = out.length - 1
+        const lead = out.slice(0, cut + 1), inner = kitchenRoute(lead[lead.length - 1], b.before)
+        if (!inner.length || inner[inner.length - 1].distanceTo(b.before) > 0.02) inner.push(b.before.clone())
+        go([w.pos.clone(), ...lead.slice(0, -1), ...inner, b.stand.clone()], 'sipBinGo')
       }
       /** (item 1304) off for a set of the sweeping things (`k`, on the stand), for the glass they're on or the aisle's sweep: the lane theirs
        * from now (one at a time) */
@@ -6855,6 +7113,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // getting ready
           if (!SHOP.leaving && wi !== H && wi < STRAY_HELD.length && FRIDGE_STOCK.out.length
             && (duty === 'dish' || !SPILLS.list.some((x) => x.by === null)) && strayStart(undefined, 0)) return
+          // (item 1300, the owner's 「在閉店時，會隨機觸發去拿飲料喝」: the shop shut and the floor his, free at his fire (CAT_FEED.free: nothing
+          // asked of him, the player not at his fire), no cat calling: now and then a drink of his own from the fridges (sipStart))
+          if (ownerServes && !open && !SHOP.leaving && CAT_FEED.free && !CAT_FEED.call && sipStart(false)) return
           // (a customer's rice and soup waiting at the serving counter (items 205, 206): over for them and out to them on the tray; with no one
           // in the kitchen to fill them (the owner serving it all), filled by the server, at the cooker and the pot, and taken straight out)
           if (STATION_OBJ.group && !SHOP.leaving && (duty !== 'dish' || nServers < 2)) {
@@ -7306,6 +7567,132 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           w.stray = undefined; w.strayTo = undefined; w.strayPutAt = undefined; w.strayPush = undefined
           w.laneOut = pathLength(lane)
           if (SHOP.leaving || wi === H || !strayStart(lane, nth)) { w.strayN = undefined; go([...homeToLane(wi), ...lane.slice(0, -1).reverse()], 'back') }
+        }
+      }
+      // ---- (item 1300, the owner's 「在閉店時，會隨機觸發去拿飲料喝」: a drink of their own, the shop shut. Before its fridge as for putting a
+      // drink back (a step short of it while a customer's at it); its door let swing open, the right hand in to the front one of its place, drawn
+      // out and up before the chest, its clink, the shop's stock less one (App books it as its own use); a step back off the doors' swing, the
+      // left hand to its top: opened (a can's tab, a bottle's cap, a carton's straw: each its sound); drunk standing there in two or three
+      // mouthfuls (sipBeat: gulps heard, the eyes screwed up), a word to themselves after the first; back in through their gate and across the
+      // kitchen to the bins by the sink, its lid up, the empty let fall into its bin and heard landing; back to their place. Called off (the
+      // floor no longer the owner's), back from where they are)
+      else if (w.phase === 'sipGo') {
+        const n = w.sipTo?.[0] ?? 0
+        if (w.sipOwner !== ownerServes) sipEnd('off')
+        else {
+          if (FRIDGE_CUSTOMERS[n] > 0 && w.len - rampedAlong(w.t, w.len) < 0.45) w.t = Math.max(0, w.t - adv)
+          walk(() => {
+            if (fridges?.[n]) w.yaw = fridges[n].yaw + Math.PI
+            w.phase = 'sipTake'
+            w.t = 0
+          })
+        }
+      }
+      else if (w.phase === 'sipTake') {
+        const to = w.sipTo
+        if (!to || !STRAY.hosts[to[0]] || w.sipOwner !== ownerServes) sipEnd('off')
+        else if (!w.sip && w.t >= OWN_GRAB) {
+          // (the front one of its place taken hold of; not while the player has a drink in hand (it moves in the list); its place emptied
+          // meanwhile, back)
+          const [n, r, k] = to
+          if (document.body.classList.contains('is-carrying')) w.t = OWN_GRAB
+          else if (!FRIDGE_STOCK.units[n]?.[r]?.[k] || (FRIDGE_STOCK.counts[n]?.[r]?.[k] ?? 0) <= 0) sipEnd('off')
+          else {
+            const had = FRIDGE_STOCK.out.length
+            pullOut(n, [r, k], shelfLayout(n, r).xs[k] ?? 0, 0.16)
+            const sd = FRIDGE_STOCK.out.length > had ? FRIDGE_STOCK.out[FRIDGE_STOCK.out.length - 1] : undefined
+            if (!sd) sipEnd('off')
+            else {
+              sd.by = wi; sd.held = true; sd.sip = true
+              w.sip = sd
+              bottleClink(isCan(sd.id), FRIDGE_AT[n])
+              SELF_DRINK.onTake?.(sd.id, w.sipOwner ? null : crewAt(wi)?.id ?? null)
+            }
+          }
+        } else if (w.sip && w.t >= OWN_TAKEN) {
+          // (in hand before the chest: a step back off its doors' swing, still facing it)
+          const back = strayPutSpot(to, OWN_DRINK_Z)
+          w.path = [w.pos.clone(), back ?? w.pos.clone()]
+          w.len = pathLength(w.path)
+          w.phase = 'sipStep'
+          w.t = 0
+        }
+      }
+      else if (w.phase === 'sipStep') {
+        const a = w.path[0], b = w.path[w.path.length - 1]
+        if (!w.sip || !a || !b || w.sipOwner !== ownerServes) sipEnd('off')
+        else {
+          w.pos.lerpVectors(a, b, kitEase(w.t / OWN_STEP_S))
+          if (w.t >= OWN_STEP_S) { w.phase = 'sipOpen'; w.t = 0; OWN_TICK[wi].crack = false }
+        }
+      }
+      else if (w.phase === 'sipOpen') {
+        const sd = w.sip
+        if (!sd || w.sipOwner !== ownerServes) sipEnd('off')
+        else {
+          const T = OWN_TICK[wi]
+          if (w.t >= OWN_CRACK && !T.crack) { T.crack = true; drinkOpenSound(emptyOf(sd.id), OWN_HANDS[wi].right, SIP_FIZZ.has(sd.id)) }
+          if (w.t >= OWN_OPEN_S) { w.phase = 'sipDrink'; w.t = 0; T.gulp = -1 }
+        }
+      }
+      else if (w.phase === 'sipDrink') {
+        const sd = w.sip, n = w.sipN ?? 2
+        if (!sd || w.sipOwner !== ownerServes) sipEnd('off')
+        else {
+          const b = sipBeat(w.t, n, OWN_BEAT_T), T = OWN_TICK[wi]
+          if (b && b.beat === 'hold' && b.k * SIP_HOLD >= 0.3) {
+            const gi = b.i * 16 + Math.floor((b.k * SIP_HOLD - 0.3) / OWN_GULP)
+            if (gi !== T.gulp) { T.gulp = gi; sipGulp(OWN_HANDS[wi].right) }
+          }
+          if (b && b.i === 0 && b.beat === 'rest' && !w.sipSaid) {
+            w.sipSaid = true
+            const id = w.sipOwner ? 'owner' : crewAt(wi)?.id, L = LINES[lang]
+            const line = w.sipOwner ? (ownerLate(getClock().minute) ? L.sipOwnerLate(OWN_SAID.n++) : L.sipOwner(OWN_SAID.n++)) : L.sipStaff(OWN_SAID.n++)
+            if (id) STAFF_TALK.push({ ...crewWord(performance.now() + 0.2 + wi, id, line, 2600), soft: true })
+          }
+          if (!b) sipToBin()
+        }
+      }
+      else if (w.phase === 'sipBinGo') {
+        if (!w.sip || w.sipOwner !== ownerServes) sipEnd('off')
+        else walk(() => {
+          const sd = w.sip, kind = w.sipBin, f = frame.current, host = sd ? STRAY.hosts[sd.unit] : undefined
+          const b = kind && f && host && sd ? binSpot(kind, shelfTall(sd.id) * STRAY_HOLD_AT * host.getWorldScale(OWN_V).x / Math.max(1e-6, f.getWorldScale(OWN_V2).x)) : null
+          if (!b || !kind || !f) { sipEnd('off'); return }
+          face(b.mouth)
+          w.sipOver = b.over
+          w.phase = 'sipBin'
+          w.t = 0
+          SINK_BIN.lids[kind].until = Math.max(SINK_BIN.lids[kind].until, performance.now() + OWN_LID_MS)
+          binLidSound('lift', f.localToWorld(b.mouth.clone()))
+        })
+      }
+      else if (w.phase === 'sipBin') {
+        const sd = w.sip, kind = w.sipBin, f = frame.current
+        if (!sd || !kind || !w.sipOver || !f) sipEnd('off')
+        else {
+          // (its lid kept up till the empty's in (the game's pace: up through a pause, not shut over the hand by the wall's clock))
+          if (!w.sipLanded) SINK_BIN.lids[kind].until = Math.max(SINK_BIN.lids[kind].until, performance.now() + 250)
+          if (!w.sipDrop && w.t >= OWN_DROP) {
+            // (let go of over its mouth: down into it from there, turning over as it falls)
+            const g = STRAY.drawn.get(sd), host = STRAY.hosts[sd.unit], o = waiterObjs.current[wi]
+            const holdY = shelfTall(sd.id) * STRAY_HOLD_AT, b = binSpot(kind, 0)
+            if (g && host && o && b) {
+              g.updateWorldMatrix(true, false)
+              const kb = host.getWorldScale(OWN_V).x / Math.max(1e-6, f.getWorldScale(OWN_V2).x)
+              w.sipDrop = { from: f.worldToLocal(g.localToWorld(new THREE.Vector3(0, holdY, 0))), to: b.mouth.clone().setY(b.land + holdY * kb * 0.6),
+                q: g.getWorldQuaternion(new THREE.Quaternion()), axis: new THREE.Vector3(1, 0, 0).applyQuaternion(o.getWorldQuaternion(new THREE.Quaternion())), t: w.t }
+            } else w.sipDrop = { from: w.sipOver.clone(), to: w.sipOver.clone(), q: new THREE.Quaternion(), axis: new THREE.Vector3(1, 0, 0), t: w.t }
+          }
+          if (w.sipDrop && !w.sipLanded && w.t >= w.sipDrop.t + OWN_FALL) {
+            // (in: heard landing, the bin the fuller by it; gone once its lid's down over it)
+            w.sipLanded = true
+            const waste = emptyOf(sd.id), mouth = f.localToWorld(w.sipOver.clone().setY(w.sipDrop.to.y))
+            SINK_BIN.b = toss(SINK_BIN.b, waste)
+            binDropSound(waste, mouth)
+            OWN_BINNED.set(sd, { at: Math.max(SINK_BIN.lids[kind].until, performance.now()) + OWN_SHUT_MS, kind, mouth })
+          }
+          if (w.sipLanded && w.t >= OWN_BIN_S) sipEnd('done')
         }
       }
       else if (w.phase === 'toBox') walk(() => { w.phase = 'boxTake'; face(takeoutOf().at) })
@@ -8049,9 +8436,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       }
       // (item 1298: the owner come up to glass broken on his floor: cross as he looks at it and on into the sweep a little (ownerWalker's
       // BossModel face), a huff as he says who broke it (how long since)
-      if (o && ownerServes) {
-        o.userData.face = w.phase === 'sweepLook' || (w.phase === 'sweep' && w.t < 1.2) ? 'mad' : undefined
-        o.userData.huff = w.phase === 'sweepLook' ? w.t : undefined
+      // (item 1300: a drink of their own: the eyes screwed up as a mouthful's tipped up at the lips, pleased a moment after)
+      if (o) {
+        const beat = w.phase === 'sipDrink' ? sipBeat(w.t, w.sipN ?? 2, OWN_BEAT_F) : null
+        o.userData.face = ownerServes && (w.phase === 'sweepLook' || (w.phase === 'sweep' && w.t < 1.2)) ? 'mad'
+          : beat?.beat === 'hold' ? 'drink' : beat?.beat === 'rest' && beat.k * (beat.last ? SIP_LAST_REST_S : 2.2) < 0.9 ? 'happy' : undefined
+        o.userData.huff = ownerServes && w.phase === 'sweepLook' ? w.t : undefined
       }
       // (their tray down for an errand, and on the way back from one; up again for what's carried on it and at their place)
       if (TRAY_ERRANDS.has(w.phase)) w.trayDown = true
@@ -8136,10 +8526,17 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const strayReach = !!w.stray && wi < STRAY_HANDS.length && (w.phase === 'strayUp' || w.phase === 'strayCarry' || STRAY_STOWING.has(w.phase)
         || (w.phase === 'strayStow' && w.t < STRAY_STOW_AT + 0.05) || (w.phase === 'strayPut'
         && (w.strayPutAt === undefined || performance.now() - w.strayPutAt < ((w.strayPush ? SLIDE_S : 0) + 0.05) * 1000)))
+      // (item 1300: a drink of their own: the right hand to it in its fridge, in hand, opened with the left, drunk, thrown away (sipPose, below
+      // once the figure's where it's drawn this frame); stooped to one on the bottom shelf)
+      const sipReach = !!w.sipTo && wi < OWN_HANDS.length && (w.phase === 'sipTake' || w.phase === 'sipStep' || w.phase === 'sipOpen'
+        || w.phase === 'sipDrink' || w.phase === 'sipBinGo' || w.phase === 'sipBin')
       if (o) {
         o.userData.stoop = (w.phase === 'strayUp' && w.t < STRAY_GRAB + STRAY_RISE)
+          || (w.phase === 'sipTake' && w.sipTo?.[1] === 0 && w.t > 0.2 && w.t < OWN_OUT + 0.15)
           || (w.phase === 'strayStow' && !ownerServes && w.t > STRAY_STOW_OVER - 0.05 && w.t < STRAY_STOW_AT + 0.15) ? true : undefined
-        o.userData.holdR = strayReach && ownerServes ? STRAY_HANDS[wi].right : undefined
+        o.userData.holdR = strayReach && ownerServes ? STRAY_HANDS[wi].right : sipReach && ownerServes ? OWN_HANDS[wi].right : undefined
+        // (item 1300: his left to the top of a drink of his own as he opens it)
+        o.userData.holdL = sipReach && ownerServes && w.phase === 'sipOpen' && w.t < OWN_LEFT_OUT + 0.05 ? OWN_HANDS[wi].left : undefined
       }
       const atKit = w.phase === 'kitTake' || w.phase === 'kitPut' || w.phase === 'kitDump'
       if (o) o.userData.handsAt = w.phase === 'sakePour' && SAKE_HANDS_ON.v ? SAKE_HANDS
@@ -8153,8 +8550,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (item 1216: on their round along the bar, the cloth in the right hand and the papers on the left, where the round has them (below))
           : inRound ? CLEAR_HANDS[wi]
           // (items 1299, 1303: a drink off the floor taken up, carried and put back)
-          : strayReach && !ownerServes ? STRAY_HANDS[wi] : undefined
-      if (o) o.userData.handsKeep = inRound || atKit || (strayReach && !ownerServes) || undefined
+          : strayReach && !ownerServes ? STRAY_HANDS[wi]
+          // (item 1300: a drink of their own)
+          : sipReach && !ownerServes ? OWN_HANDS[wi] : undefined
+      if (o) o.userData.handsKeep = inRound || atKit || (strayReach && !ownerServes) || (sipReach && !ownerServes) || undefined
       // (item 1133: taking their plate up off the plating place, the right hand alone on it, leaning in to it as it's reached and up again
       // as it's lifted: the further along the plating place it lies, the further over (the far slots' plates lie beyond the near ones', and
       // there's no standing nearer them: the hand out 0.87 and the body upright, it was a hand off on its own))
@@ -8272,6 +8671,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       }
       // (going home only once what's in hand is put down: a plate carried to the sink, a stack to the racks; the owner saw the plates of a
       // server who'd set off for the door float on without them along the way they'd have walked, in mid-air)
+      // (item 1300: their night's work done, some nights a drink of their own from the fridge before they go: one of them a night, sipStart)
+      if (o && SHOP.leaving && !ownerServes && wi !== H && !w.out && w.phase === 'idle' && !(given && closeNext(wi) >= 0)) sipStart(true)
       if (o && SHOP.leaving && !ownerServes && wi !== H && (w.out || (w.phase === 'idle' && !(given && closeNext(wi) >= 0)))) {
         // (the shop's shut and empty: finishing up a moment where they are, then out through their gate, along the aisle (round the corner
         // from the side counter's) to the front door, a nod back in, and through it fading, as the customers go (commuteWalk))
@@ -8318,6 +8719,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (items 1299, 1303: a drink off the floor in hand, or the hand out to it: strayPose)
       if (o && strayReach && w.stray) strayPose(wi, w, o)
       else if (wi < STRAY_HELD.length) STRAY_HELD[wi].set = false
+      // (item 1300: a drink of their own in hand, or the hand out to it: sipPose)
+      if (o && sipReach) sipPose(wi, w, o)
       // (item 1216, the owner's 「這過程還是不太OK，擦桌子記得要有抹布」: on a round along the bar (as the shop shuts, or in the getting ready),
       // the cloth in the right hand and the papers stacked on the left, before them as they walk, up over the bar's top as they step in to
       // it; at a place, the right hand on its paper as it's lifted and folded onto the stack, on the cloth as the bar's wiped, on a new one off
@@ -9930,6 +10333,65 @@ const STRAY_HOMES = FRIDGE_UNITS.map((u) => u.shelves.map((sh) => sh.ids))
 const FRIDGE_CUSTOMERS = [0, 0]
 /** (items 1299, 1303) how many mutters have been said, for the next line (in turn, never the same twice running) */
 const STRAY_SAID = { n: 0 }
+/**
+ * (item 1300) a drink of their own (game/service/selfDrink): each one's night (the owner's under 'owner', a server's under their id), the
+ * game's minute the last was taken by anyone, who's at it now (a waiter's index: one at a time), and the night one of the staff last had one
+ */
+const OWN_SIP = { plans: new Map<string, SipPlan>(), last: -1e9, by: null as number | null, staffNight: -1e9 }
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __ownSip: OWN_SIP })
+/** (item 1300) taking it out, their pace's seconds: its door let swing open as they come up to it (FRIDGE's, open in 0.45 s), the right hand
+ * up before its place by OWN_FRONT, on the front one at OWN_GRAB, drawn out over its shelf's edge by OWN_OUT, before their chest by OWN_TAKEN;
+ * then OWN_STEP_S stepping back to OWN_DRINK_Z out from its glass (the fridge's frame: its doors swung open reach 0.78 out, hinged at its sides
+ * 0.43 across; stood at STRAY_PUT_Z between them, a door swung shut would go through them; the stools at 1.45) */
+const OWN_FRONT = 0.75, OWN_GRAB = 1.05, OWN_OUT = 1.45, OWN_TAKEN = 1.85, OWN_STEP_S = 0.7, OWN_DRINK_Z = 1.05
+/** (item 1300) the highest over the floor they stand on a hand takes a drink from (the world's units: the stock keeper's reach, guestbar/
+ * stockerLoad's 1.81; the fridges' top two shelves are over it, their drinks' middles 1.96 to 2.53 up, the second shelf's 1.53) */
+const OWN_REACH = 1.81
+/** (item 1300) opening it: the left hand at its top by OWN_LEFT_IN (OWN_ON_TOP over it, their own frame), the cap turned or the tab pulled
+ * (heard) at OWN_CRACK, the hand back at their side by OWN_LEFT_OUT, opened by OWN_OPEN_S; a gulp heard every OWN_GULP of a mouthful held
+ * tipped up (after its first 0.3) */
+const OWN_LEFT_IN = 0.3, OWN_CRACK = 0.7, OWN_LEFT_OUT = 0.95, OWN_OPEN_S = 1.25, OWN_GULP = 0.43, OWN_ON_TOP = 0.02
+/** (item 1300) their lips and before their chest (their own frame: the staff's figure, the owner's), where a drink's top is put to the lips
+ * and where it's held between mouthfuls; how far it's tipped as it comes up to the lips. Their mouths are painted on the face's patch
+ * (blender/boss.py: the head a ball 0.27 round about 0.80 up, the patch 8 mm off it from 0.17 under its middle to 0.13 over; scene/
+ * faceSheet's MOUTH_EL, degrees under the eyes' line, 45 to the patch's half): the staff's 20.6 under, 0.709 up where the patch is 0.259
+ * out, 1.5 cm under the nose's ball (0.726 to 0.792, out to 0.306): the top 9 mm off it, its rim tipped OWN_TIP0 as it comes up just meeting
+ * the face (at 0.72, 0.305 it was held under the nose's tip, 4 cm before the lips); the owner's 29 under, 0.680 up, at the foot of his
+ * moustache (a tube 0.019 round along 0.700 up, 0.268 out): the top under its front edge, the moustache over the top's rim as it hangs over
+ * a bottle (at 0.695, 0.298 it was held a centimetre before the moustache's middle) */
+const OWN_MOUTH = new THREE.Vector3(0, 0.71, 0.268), OWN_MOUTH_BOSS = new THREE.Vector3(0, 0.683, 0.272)
+const OWN_CHEST = new THREE.Vector3(0.06, 0.46, 0.33), OWN_CHEST_BOSS = new THREE.Vector3(0.08, 0.46, 0.38)
+const OWN_TIP0 = 0.4
+/** (item 1300) the hands at rest at their sides (their own frame: STRAY_REST_L's, StaffFigure's REST) */
+const OWN_REST_R = new THREE.Vector3(0.31, 0.26, 0.05), OWN_REST_L = STRAY_REST_L
+/** (item 1300) at the bins, their pace's seconds: the hand out over its bin's mouth by OWN_OVER, let go at OWN_DROP, falling OWN_FALL, done at
+ * OWN_BIN_S; its lid up OWN_LID_MS from their coming up to it (real ms), the empty gone OWN_SHUT_MS after it's let down; held over the mouth
+ * this far clear of its rim (the bar's units), turned over this far as it falls */
+const OWN_OVER = 0.5, OWN_DROP = 0.62, OWN_FALL = 0.3, OWN_BIN_S = 1.3, OWN_LID_MS = 1500, OWN_SHUT_MS = 500, OWN_CLEAR = 0.04, OWN_TUMBLE = 1.1
+/** (item 1300) where they stand to the bins (stocker's BIN_SHIFT, the sink's metres; BIN_APPROACH, the bar's units) */
+const OWN_BIN_SHIFT = 0.08, OWN_BIN_APPROACH = 0.3
+/** (item 1300) the last mouthful's rest (selfDrink's SIP_LAST_REST) */
+const SIP_LAST_REST_S = 0.9
+/** (item 1300) each one's two hands (the world's: StaffFigure's handsAt, the owner's holdR and holdL) and the drink in the right (their own
+ * frame: where it's held, how it's turned) and where the left's asked to be; sounds made (the opening's, the last gulp's) */
+const OWN_HANDS = [0, 1, 2, 3].map(() => ({ left: new THREE.Vector3(), right: new THREE.Vector3() }))
+const OWN_HELD = [0, 1, 2, 3].map(() => ({ at: new THREE.Vector3(), q: new THREE.Quaternion(), left: new THREE.Vector3() }))
+const OWN_TICK = [0, 1, 2, 3].map(() => ({ crack: false, gulp: -1 }))
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __ownHands: OWN_HANDS, __ownHeld: OWN_HELD })
+const OWN_BEAT: SipBeat = { i: 0, beat: 'up', k: 0, last: false }, OWN_BEAT_T: SipBeat = { i: 0, beat: 'up', k: 0, last: false }
+const OWN_BEAT_F: SipBeat = { i: 0, beat: 'up', k: 0, last: false }
+/** (item 1300) empties in a bin by the sink, each gone once its lid's down over it (when, which bin, its mouth: the world's) */
+const OWN_BINNED = new Map<StrayDrink, { at: number; kind: BinKind; mouth: THREE.Vector3 }>()
+/** (item 1300) the phases of a drink of their own */
+const OWN_PHASES = new Set<string>(['sipGo', 'sipTake', 'sipStep', 'sipOpen', 'sipDrink', 'sipBinGo', 'sipBin'])
+const OWN_SAID = { n: 0 }
+const OWN_V = new THREE.Vector3(), OWN_V2 = new THREE.Vector3(), OWN_A = new THREE.Vector3(), OWN_B = new THREE.Vector3(), OWN_P = new THREE.Vector3()
+const OWN_P2 = new THREE.Vector3(), OWN_AXIS = new THREE.Vector3(), OWN_X = new THREE.Vector3(1, 0, 0)
+const OWN_Q = new THREE.Quaternion(), OWN_HQ = new THREE.Quaternion(), OWN_WQ = new THREE.Quaternion(), OWN_SQ = new THREE.Quaternion()
+/** (item 1300) a place's drink's held point (`holdY` up it, as its shelf stands them) where it'd stand `z` out on its shelf and `lift` over
+ * it (`host` its fridge's frame), in `o`'s frame, into `out` */
+const shelfPoint = (o: THREE.Object3D, host: THREE.Object3D, x: number, y: number, z: number, lift: number, holdY: number, out: THREE.Vector3) =>
+  o.worldToLocal(host.localToWorld(out.set(0, holdY, 0).applyQuaternion(STRAY_TILT_Q).add(OWN_P2.set(x, y + riseAt(z) + lift, z))))
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x))
 /** (item 1216) scratch for a round along the bar's hands, cloth and papers (none made anew each frame) */
 const PR = { ready: new THREE.Vector3(), stackAt: new THREE.Vector3(), ax: new THREE.Vector3(), az: new THREE.Vector3(), me: new THREE.Vector3(),

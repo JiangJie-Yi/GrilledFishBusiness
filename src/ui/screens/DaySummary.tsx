@@ -61,6 +61,8 @@ export function DaySummary({ s, day, hours, goal, goalMade, streak = 0, broke = 
     ...(s.refunds > 0.5 ? [[t('已扣退款（沒吃完就走）', 'うち返金（食べきれず退店）', 'less refunds (left before it came)'), -s.refunds, false, true] as Row] : []),
     [t('食材', '食材', 'Food'), -s.food, false],
     ...(s.tossed > 0.5 ? [[t('其中丟掉的食材', 'うち廃棄した食材', 'of which thrown away'), -s.tossed, false, true] as Row] : []),
+    // (item 1300: and the drinks the shop's own had from the fridges, at what they cost)
+    ...((s.selfUse ?? 0) > 0.5 ? [[t('其中店內自用的飲料', 'うち店で飲んだ飲み物', "of which drinks the shop's own had"), -(s.selfUse ?? 0), false, true] as Row] : []),
     [t('燃料（備長炭）', '燃料（備長炭）', 'Charcoal'), -s.fuel, false],
     [t('人事', '人件費', 'Wages'), -s.wage, false],
     // (of the wages, what was paid over the hour's pay, as Japan's labour law has it (game/hours, item 210): past eight hours, and the night's)

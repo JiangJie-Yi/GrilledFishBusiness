@@ -64,6 +64,9 @@ function OwnerWalkerImpl() {
    * kept as it was let go, to ease back from) */
   const holdLin = useRef(0)
   const holdTo = useRef(new THREE.Vector3())
+  // (item 1300: his left hand's, as his right's)
+  const holdLinL = useRef(0)
+  const holdToL = useRef(new THREE.Vector3())
   /** (item 1129) how far he's bent at the waist just now, and where his model stands in his figure upright */
   const stoop = useRef(0)
   const squat = useRef(0)
@@ -156,6 +159,11 @@ function OwnerWalkerImpl() {
     const holdR = o.parent?.userData.holdR as THREE.Vector3 | undefined
     holdLin.current = Math.min(1, Math.max(0, holdLin.current + (holdR ? 1 : -1) * dt / OWNER_HOLD_S))
     const holdK = holdLin.current * holdLin.current * (3 - 2 * holdLin.current)
+    // (item 1300: and his left at the top of a drink of his own in his right as he opens it (GuestBar3D's holdL), eased to it and back as the
+    // right is)
+    const holdL = o.parent?.userData.holdL as THREE.Vector3 | undefined
+    holdLinL.current = Math.min(1, Math.max(0, holdLinL.current + (holdL ? 1 : -1) * dt / OWNER_HOLD_S))
+    const holdKL = holdLinL.current * holdLinL.current * (3 - 2 * holdLinL.current)
     // (stooped over the small broom while he sweeps, upright after: bent at the waist, item 1129, his figure upright under it)
     // (leant in a little as he walks, item 1055)
     const stooped = sweep !== undefined || floorWipe !== undefined || !!o.parent?.userData.stoop
@@ -198,7 +206,11 @@ function OwnerWalkerImpl() {
         if (h.upper) {
           if (holdR) holdTo.current.copy(parent.worldToLocal(OWNER_HAND.copy(holdR))).sub(palm)
           h.node.position.lerpVectors(h.at, holdTo.current, holdK)
-        } else h.node.position.copy(h.at)
+        } else {
+          if (holdL) holdToL.current.copy(parent.worldToLocal(OWNER_HAND.copy(holdL))).sub(palm)
+          if (holdKL > 0) h.node.position.lerpVectors(h.at, holdToL.current, holdKL)
+          else h.node.position.copy(h.at)
+        }
         h.node.quaternion.copy(h.q)
         continue
       }

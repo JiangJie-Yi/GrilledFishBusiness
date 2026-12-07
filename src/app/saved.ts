@@ -15,7 +15,10 @@ export const SAVE_KEY = 'canteen-save'
 /** the game as it was the moment its 3D view was lost, kept for the page brought back (this tab only, read once) */
 export const RESUME_KEY = 'jgs-resume-1'
 export type Saved = { v: number; ledger: { revenue: number; food: number; fuel: number; wage: number; bought: number; setup?: number; offering?: number; till?: number; tillIn?: number; utility?: number; promo?: number
-    overtime?: number; night?: number; rent?: number; platform?: number; cardFee?: number; tossed?: number; refunds?: number; gift?: number }
+    overtime?: number; night?: number; rent?: number; platform?: number; cardFee?: number; tossed?: number; refunds?: number; gift?: number
+    /** (item 1300) the drinks the shop's own had from the fridges, at what they cost (in `food` already); and of them, those since the last
+     * day's sheet (game/money/daySummary: those had while the shop was shut go on the next day's) */
+    selfUse?: number; selfNight?: number }
   /** the last of the game's days the rent's been paid for (game/costs' rentDue) */
   rentPaid?: number
   /** each pair of the staff's feeling for each other (game/affinity's pairKey); the business day the staff last had their meal (item 323) */

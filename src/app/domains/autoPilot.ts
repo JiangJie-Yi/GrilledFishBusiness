@@ -124,8 +124,11 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
     })
     timers.push(window.setTimeout(() => sayStaff.current('owner', CLOSE_DORM, day), (Number.isFinite(first) ? first : 600) + 1800))
     // (shut once everyone's out of the door or up the stair (each walks off at their own moment: game/commute), at the latest after 40 s)
-    const t0 = performance.now(), setOff = gameMinutes()
+    let t0 = performance.now(), setOff = gameMinutes()
     const poll = window.setInterval(() => {
+      // (item 1300: one of them at a drink of their own before they go (GuestBar3D's sipStart, half a minute and more): the cut-offs below
+      // counted from when they're done, the walk home after it not cut short (they vanished on the way, the shop shut behind them))
+      if (performance.now() - (SHOP.sipAt ?? -1e9) < 1000) { t0 = performance.now(); setOff = gameMinutes() }
       const gone = performance.now() - t0
       // (the latest by the wall's clock, 40 s from when they set off, or 45 of the game's minutes after it (item 339: it was the hour
       // customers are seen out at, so when the last were seen out at it the shop shut a moment later, whoever was still on their way out:
@@ -271,6 +274,8 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
         if (st) {
           dayStart.current = null
           const sum = daySummary(st.ledger, ledgerNow.current, visitsNow.current.filter((v) => !st.seen.has(v.id)), soldBetween(st.sold, entryCountNow.current))
+          // (item 1300: the drinks the shop's own had, counted afresh from this sheet: those had while it's shut go on the next day's)
+          if (ledgerNow.current.selfNight) book('selfNight', -ledgerNow.current.selfNight)
           const made = !!st.made || sum.revenue >= st.goal
           setDaySum({ s: sum, day: st.day, from: st.from, to: hhmm(getClock().minute), goal: st.goal, made, streak: made ? st.streak + 1 : 0, broke: !made && st.streak > 0 })
           setDayLog((log) => {

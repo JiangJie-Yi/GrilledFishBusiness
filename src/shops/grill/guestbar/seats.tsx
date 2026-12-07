@@ -174,7 +174,9 @@ export const TRAY_ERRANDS = new Set(['tidyGo', 'tidy', 'washGo', 'wash', 'handGo
   'kitGo', 'kitWait', 'kitIn', 'kitTake', 'kitHold', 'kitDump', 'kitPut',
   // (items 1299, 1303: to a drink lying on the floor, taken up, carried to its fridge in the right hand and put back; or, no room in either
   // fridge, into the stock room with it, item 1299)
-  'strayGo', 'strayUp', 'strayCarry', 'strayPut', 'strayStowGo', 'strayStowWait', 'strayStowIn', 'strayStow'])
+  'strayGo', 'strayUp', 'strayCarry', 'strayPut', 'strayStowGo', 'strayStowWait', 'strayStowIn', 'strayStow',
+  // (item 1300: to the fridge for a drink of their own, drunk, the empty to the bins by the sink)
+  'sipGo', 'sipTake', 'sipStep', 'sipOpen', 'sipDrink', 'sipBinGo', 'sipBin'])
 /** figures placed where they are at least once since they were put in the scene (till then hidden, item 242) */
 export const placedOnce = new WeakSet<THREE.Object3D>()
 /** a walk that stops a while at a point along it: how far along, at a time when it would have been `d` */

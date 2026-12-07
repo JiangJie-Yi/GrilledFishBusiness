@@ -18,7 +18,10 @@ export type Books = { revenue: number; food: number; fuel: number; wage: number;
   rent?: number; platform?: number; cardFee?: number
   /** of the food, what was thrown away gone off (in `food` already); of what was ordered, what was given back to those who left before
    * it all came (out of `revenue` already) (item 329) */
-  tossed?: number; refunds?: number }
+  tossed?: number; refunds?: number
+  /** (item 1300) of the food, the drinks the shop's own had from the fridges (in `food` already); and of them, those had since the last
+   * day's sheet (shopDay's books at opening have those had while the shop was shut before it: on this day's sheet, not lost between two) */
+  selfUse?: number; selfNight?: number }
 export type DaySummary = {
   revenue: number; food: number; fuel: number; wage: number; utility: number
   /** of the wages, the overtime's extra (the owner's, 2026-11-15), and the night's (item 210) */
@@ -27,6 +30,8 @@ export type DaySummary = {
   rent: number; platform: number; cardFee: number
   /** of the food, what was thrown away; given back to those who left before it all came (item 329) */
   tossed: number; refunds: number
+  /** (item 1300) of the food, the drinks the shop's own had (those had while it was shut before it opened too) */
+  selfUse: number
   /** the wages over the takings (人件費率; null with none): with the food's, what a shop's run on (FL) */
   labour: number | null
   /** the reviews bought and the shrine's offerings (item 203) */
@@ -46,15 +51,19 @@ export type DaySummary = {
 /** the day between the books at opening (`from`) and at shutting (`to`): the visits made in it, and each dish's orders in it */
 export function daySummary(from: Books, to: Books, visits: Visit[], sold: Record<string, number>): DaySummary {
   const d = (k: keyof Books) => Math.max(0, (to[k] ?? 0) - (from[k] ?? 0))
-  const revenue = d('revenue'), food = d('food'), fuel = d('fuel'), wage = d('wage'), utility = d('utility'), overtime = d('overtime')
+  // (item 1300: the drinks the shop's own had while it was shut before it opened, since the last sheet (on the books at opening, `from`): the
+  // day's too, as are those had since it opened)
+  const before = Math.max(0, from.selfNight ?? 0)
+  const revenue = d('revenue'), food = d('food') + before, fuel = d('fuel'), wage = d('wage'), utility = d('utility'), overtime = d('overtime')
   const night = d('night'), rent = d('rent'), platform = d('platform'), cardFee = d('cardFee'), tossed = d('tossed'), refunds = d('refunds')
+  const selfUse = d('selfUse') + before
   const other = d('promo') + d('offering') + d('gift')
   const profit = revenue - food - fuel - wage - utility - rent - platform - cardFee - other
   const ate = visits.filter((v) => !v.walkedOut)
   const stars = ate.length ? ate.reduce((a, v) => a + starsOf(satisfaction(v)), 0) / ate.length : null
   let best: DaySummary['best'] = null
   for (const [key, n] of Object.entries(sold)) if (n > 0 && (!best || n > best.n)) best = { key, n }
-  return { revenue, food, fuel, wage, utility, overtime, night, rent, platform, cardFee, tossed, refunds, labour: revenue > 0 ? wage / revenue : null, other, profit,
+  return { revenue, food, fuel, wage, utility, overtime, night, rent, platform, cardFee, tossed, refunds, selfUse, labour: revenue > 0 ? wage / revenue : null, other, profit,
     margin: revenue > 0 ? profit / revenue : null, guests: visits.length, walkedOut: visits.length - ate.length, stars, best }
 }
 

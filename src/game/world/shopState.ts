@@ -17,12 +17,14 @@ import { musicBuffs } from '@/game/world/music'
 /** (`hurry`: half an hour past closing time and customers still in (App's closing deadlines): those with nothing before them pay for what
  * they've had and go, those eating eat up quickly) */
 /** (`open`: the shop's open (App's `ai`), for what isn't told it otherwise: the sake stand's pouring (item 363)) */
+/** (`sipAt`, item 1300: when one of the staff was last seen at a drink of their own before going home (performance.now(); GuestBar3D marks
+ * it every frame they are): the night's shutting waits for them, its cut-offs counted from when they're done (App's autoPilot)) */
 /** those of the staff living upstairs (game/lodging, item 361: each one's own matter, not their job's): App keeps it to the rotas' `lives` */
 export const LODGERS = keep(import.meta.hot, 'LODGERS', new Set<string>())
 /** (item 696, game/companion) the owner's companion, if he has one (App keeps it from the rotas): downstairs with him while the shop's shut by
  * day, up the stair with him at night */
 export const COMPANION = keep(import.meta.hot, 'COMPANION', { id: null as string | null, down: false })
-export const SHOP = keep(import.meta.hot, 'SHOP', { closing: false, leaving: false, openedAt: -1e9, day: 0, walking: new Set<string>(), inRoom: 0, counted: false, hurry: false, open: false })
+export const SHOP = keep(import.meta.hot, 'SHOP', { closing: false, leaving: false, openedAt: -1e9, day: 0, walking: new Set<string>(), inRoom: 0, counted: false, hurry: false, open: false, sipAt: -1e9 })
 /** the business day whose shift is on (game/shifts): the one open (once counted), or the one coming; the same number either side of the
  * opening, so nobody's swapped for a frame as the shop opens */
 export const dutyDay = (open: boolean) => (open && SHOP.counted ? SHOP.day : SHOP.day + 1)

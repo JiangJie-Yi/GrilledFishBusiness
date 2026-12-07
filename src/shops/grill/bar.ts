@@ -871,10 +871,11 @@ export const FRIDGE_STOCK = keep(import.meta.hot, 'FRIDGE_STOCK', {
   // (items 1299, 1303: `uid` its own for as long as it's out (what draws it is kept by it, not by its place in the list: a drink before it put
   // back or broken, the rest moved up the list, and each was drawn a frame as another); `from` the place it was taken out of; `by` which of the
   // floor's staff (a server's index, the owner's when he serves) has gone for it to put it back, `held` it's in their hand (GuestBar3D draws
-  // it there); `drag` the player has it)
+  // it there); `drag` the player has it. Item 1300: `sip` taken out by one of the shop's own (`by`) to drink themselves, held from the start,
+  // never put back nor taken up off the floor: drunk, and its empty thrown away (drinkGone))
   out: [] as { id: DrinkId; unit: number; x: number; z: number; w?: [number, number, number]; fy?: number; vy?: number; fell?: number; tip?: number; roll?: number; tipped?: boolean; lift?: number; hit?: boolean
     base?: number; vx?: number; vz?: number; spin?: number; ang?: number; ax?: number; az?: number
-    uid?: number; from?: [number, number]; by?: number; held?: boolean; drag?: boolean }[],
+    uid?: number; from?: [number, number]; by?: number; held?: boolean; drag?: boolean; sip?: boolean }[],
   ver: 0,
 })
 /** (items 1299, 1303) the next drink out's own number (FRIDGE_STOCK.out's `uid`) */
@@ -1029,6 +1030,19 @@ export function stowBack(index: number) {
   FRIDGE_STOCK.ver++
   return true
 }
+/** (item 1300) a drink one of the shop's own took out of a fridge for themselves, drunk and its empty thrown away: gone (the shop's stock
+ * went down by it as it was taken out of its place) */
+export function drinkGone(index: number) {
+  const o = FRIDGE_STOCK.out[index]
+  if (!o) return false
+  STRAY.drawn.delete(o)
+  FRIDGE_STOCK.out.splice(index, 1)
+  FRIDGE_STOCK.ver++
+  return true
+}
+/** (item 1300) one of the shop's own taking a drink out of a fridge for themselves (GuestBar3D): App books what the bottle cost as the shop's
+ * own use and says so in the day's log (`who`: the server's id; null the owner) */
+export const SELF_DRINK = keep(import.meta.hot, 'SELF_DRINK', { onTake: null as null | ((id: DrinkId, who: string | null) => void) })
 
 /** what each kind of customer takes from the fridge: the children a ramune, the old folk tea, the rest any */
 export const drinkFor = (kind: string, id: number): DrinkId => {

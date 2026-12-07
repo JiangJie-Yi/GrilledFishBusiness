@@ -1,6 +1,8 @@
 // (item 1140: out of App.tsx) orders: starting over, refunds, the menu's entries ordered, drinks and sides sold
 import { SAVE_KEY, RESUME_KEY } from '@/app/saved'
-import { DRINKS_KEY, TISSUES_KEY, TASTED_KEY, TILL_CASH, SIDE_SALE, CALM_ASK, RIDERS, type DrinkId, DRINKS } from '@/shops/grill/bar'
+import { DRINKS_KEY, TISSUES_KEY, TASTED_KEY, TILL_CASH, SIDE_SALE, CALM_ASK, RIDERS, SELF_DRINK, type DrinkId, DRINKS } from '@/shops/grill/bar'
+import { CANDIDATES } from '@/game/staff/hiring'
+import { personName } from '@/data/people'
 import { METER_KEY, VISITS_KEY, DAYS_KEY, BOSS_FATIGUE_KEY } from '@/app/keys'
 import { startingSupplies } from '@/game/stock/supplies'
 import { useRef, useEffect, useCallback } from 'react'
@@ -84,7 +86,25 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
       if (card) { setPaidTick((n) => n + 1); book('cardFee', cardFee(amount)) }
       else book('tillIn', amount)
     }
-    return () => { TILL_CASH.onTake = null; TILL_CASH.onPaid = null; TILL_CASH.onSettle = null; CALM_ASK.onDone = null; SIDE_SALE.sell = () => false }
+    // (item 1300, the owner's 「在閉店時，會隨機觸發去拿飲料喝」: one of the shop's own taking a drink out of the fridge for themselves
+    // (GuestBar3D): what the bottle cost into the food as the shop's own use (the day's sheet says so; one had while it's shut goes on the
+    // next day's), and the log says who had what)
+    SELF_DRINK.onTake = (id, who) => {
+      const cost = unitCost(id), d = DRINKS.find((x) => x.id === id), lang = langRef.current
+      book('food', cost, 'selfDrink')
+      book('selfUse', cost)
+      book('selfNight', cost)
+      if (!d) return
+      const w = who ? Object.values(CANDIDATES).flat().find((x) => x.id === who) : undefined
+      const name = !who ? tl(lang, '老闆', '店主', 'The owner') : w ? personName(w, lang) : tl(lang, '外場', 'ホール係', 'The server')
+      const zhUnit = d.shape === 'can' ? '罐' : d.shape === 'pack' ? '盒' : '瓶', jaUnit = d.shape === 'pack' ? 'パック' : '本'
+      // (「一罐啤酒」, not 「一罐罐裝啤酒」)
+      const zhName = zhUnit === '罐' ? d.zh.replace(/^罐裝/, '') : d.zh
+      sayRef.current(tl(lang, `${name}從冰箱拿了一${zhUnit}${zhName}來喝（成本 NT$${cost}，記為店內自用）`,
+        `${name}が冷蔵庫から${d.ja}を1${jaUnit}取って飲んだ（原価 NT$${cost}、店の自家消費）`,
+        `${name} took one ${d.en.toLowerCase()} from the fridge to drink (cost NT$${cost}, the shop's own use)`))
+    }
+    return () => { TILL_CASH.onTake = null; TILL_CASH.onPaid = null; TILL_CASH.onSettle = null; CALM_ASK.onDone = null; SIDE_SALE.sell = () => false; SELF_DRINK.onTake = null }
   }, [langRef, sellSideRef, bills, owing, setPaidTick, book])
   /** a customer walked out: take back the price of what they didn't eat */
   const refund = (ids: string[], d: DishInfo, guest?: number, why?: string) => {

@@ -1276,3 +1276,75 @@ export function binLidSound(how: 'lift' | 'stop' | 'shut', at: THREE.Vector3, k 
     ping(a, t + dt, (how === 'shut' ? 150 : 260) + Math.random() * 15, 0.55 * g, how === 'shut' ? 0.16 : 0.07, o)
   }
 }
+
+/**
+ * (item 1300) A drink opened in hand, heard at `at` (`fizz`: it hisses): a can's tab cracked (a sharp tick and its hiss), a PET bottle's cap
+ * turned (its seal's little ratchet of clicks, a hiss under them if it fizzes), a glass bottle's cap or the ramune's marble pushed in (a dull
+ * pop, the glass's small ring, its fizz), a paper pack's straw pushed through its foil (a soft poke)
+ */
+export function drinkOpenSound(kind: 'can' | 'pet' | 'glass' | 'pack', at: THREE.Vector3, fizz: boolean) {
+  const a = ctx()
+  const { near, pan } = heard(at)
+  if (!a || near < 0.02 || !gate('drinkOpen', 200)) return
+  const t = a.currentTime, o = out(a, 0.22 * near, pan)
+  const hiss = (start: number, len: number, gain: number) => {
+    const h = noise(a, len, (x) => Math.min(1, x * 40) * (1 - x) ** 1.6, 0.1)
+    const hp = a.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3800
+    const hg = a.createGain(); hg.gain.value = gain
+    h.connect(hp).connect(hg).connect(o); h.start(t + start)
+  }
+  if (kind === 'can') {
+    const k = noise(a, 0.012, (x) => 1 - x, 0)
+    const hp = a.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2200
+    k.connect(hp).connect(o); k.start(t)
+    ping(a, t, 1900 + Math.random() * 100, 0.18, 0.03, o, 'triangle')
+    hiss(0.01, fizz ? 0.45 : 0.12, fizz ? 0.9 : 0.35)
+  } else if (kind === 'pet') {
+    for (let i = 0; i < 4; i++) {
+      const c = noise(a, 0.006, (x) => 1 - x, 0)
+      const hp = a.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3000
+      const cg = a.createGain(); cg.gain.value = 0.7 - i * 0.12
+      c.connect(hp).connect(cg).connect(o); c.start(t + i * 0.055 + Math.random() * 0.01)
+    }
+    if (fizz) hiss(0.2, 0.35, 0.7)
+  } else if (kind === 'glass') {
+    const p = a.createOscillator(); p.type = 'sine'
+    p.frequency.setValueAtTime(420, t); p.frequency.exponentialRampToValueAtTime(140, t + 0.05)
+    const pg = a.createGain(); pg.gain.setValueAtTime(0.5, t); pg.gain.exponentialRampToValueAtTime(0.0001, t + 0.07)
+    p.connect(pg).connect(o); p.start(t); p.stop(t + 0.08)
+    ping(a, t + 0.01, 2900 + Math.random() * 200, 0.16, 0.12, o)
+    if (fizz) hiss(0.03, 0.5, 0.8)
+  } else {
+    const n = noise(a, 0.03, (x) => (1 - x) ** 2, 0.5)
+    const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1100
+    n.connect(lp).connect(o); n.start(t)
+  }
+}
+
+/** (item 1300) a mouthful going down, heard at `at` (where the drinker is): a low glug falling in pitch (the boss's gulpSound, heard from
+ * where they are) */
+export function sipGulp(at: THREE.Vector3) {
+  const a = ctx()
+  const { near, pan } = heard(at)
+  if (!a || near < 0.05 || !gate('sipGulp', 180)) return
+  const t = a.currentTime, o = out(a, 0.16 * near, pan)
+  const s = a.createOscillator(); s.type = 'sine'
+  s.frequency.setValueAtTime(230 + Math.random() * 40, t); s.frequency.exponentialRampToValueAtTime(95, t + 0.13)
+  const g = a.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.8, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16)
+  s.connect(g).connect(o); s.start(t); s.stop(t + 0.18)
+}
+
+/** (item 1300) an empty dropped into a bin by the sink, heard at `at`: landing on what's in its bag, a can's tinny clank, a PET bottle's hollow
+ * plastic knock, a glass bottle's clink on the others, a paper pack's soft pat */
+export function binDropSound(kind: 'can' | 'pet' | 'glass' | 'pack', at: THREE.Vector3) {
+  const a = ctx()
+  const { near, pan } = heard(at)
+  if (!a || near < 0.02 || !gate('binDrop', 120)) return
+  const t = a.currentTime, o = out(a, 0.2 * near, pan)
+  if (kind === 'can') { ping(a, t, 760 + Math.random() * 50, 0.4, 0.1, o, 'triangle'); ping(a, t + 0.003, 1750 + Math.random() * 80, 0.22, 0.07, o, 'triangle') }
+  else if (kind === 'glass') { ping(a, t, 2500 + Math.random() * 200, 0.35, 0.12, o); ping(a, t + 0.06, 3100, 0.15, 0.08, o) }
+  const n = noise(a, kind === 'pack' ? 0.05 : 0.04, (x) => (1 - x) ** 2.5, 0.5)
+  const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = kind === 'pet' ? 900 : kind === 'pack' ? 500 : 1500; bp.Q.value = 0.9
+  const ng = a.createGain(); ng.gain.value = kind === 'pet' || kind === 'pack' ? 1 : 0.5
+  n.connect(bp).connect(ng).connect(o); n.start(t)
+}

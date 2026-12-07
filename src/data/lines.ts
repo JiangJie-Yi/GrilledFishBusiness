@@ -128,6 +128,11 @@ const ZH = {
   // muttering to themselves; the owner grumbling; in turn, never the same twice running)
   strayMutter: (k: number) => ['誰又把飲料丟在地上了……', '放回去、放回去……', '這瓶怎麼跑到地上來了……', '唉，又要撿……', '冰箱的東西不是放地上的啦……'][Math.abs(k) % 5],
   strayOwner: (k: number) => ['誰把飲料丟在地上的……', '好好的一瓶，放回去。', '真是的，地上又不是架子……', '冰的要放冰箱啊……'][Math.abs(k) % 4],
+  // (item 1300, the owner's 「在閉店時，會隨機觸發去拿飲料喝」: a drink of their own drunk, the shop shut: the owner after closing (a can of
+  // beer), the owner in the day (tea), one of the staff their night's work done; in turn)
+  sipOwnerLate: (k: number) => ['呼，收工後喝這個最痛快。', '辛苦了，敬自己一下。', '總算可以喘口氣了。', '就是在等這一口。'][Math.abs(k) % 4],
+  sipOwner: (k: number) => ['喝口茶，等一下再忙。', '嗯，冰得剛剛好。', '開店前先潤個喉。', '呼，舒服多了。'][Math.abs(k) % 4],
+  sipStaff: (k: number) => ['今天也辛苦了。', '呼，活過來了。', '冰冰涼涼的，真舒服。', '喝完這瓶就回家。'][Math.abs(k) % 4],
   riceDone: '[內場] 呼～新潟越光米剛炊熟！粒粒分明、米香撲鼻！',
   soupDone: '[內場] 味噌湯煮好了，豆腐、海帶芽都下鍋，保溫中！',
   fullHouse: '大入！今晚滿座，謝謝大家捧場！',
@@ -257,6 +262,9 @@ const JA: typeof ZH = {
   whoBroke: (k: number) => ['誰だ、割ったのは！', 'また割ったな……誰だ！', '割ったのは誰だ？正直に言え！'][Math.abs(k) % 3],
   strayMutter: (k: number) => ['誰だよ、床に置いたの……', 'はいはい、戻しとこ……', 'なんでこんなとこに……', 'もう、また拾うのか……', '冷蔵庫のものは床に置かないでよ……'][Math.abs(k) % 5],
   strayOwner: (k: number) => ['誰だ、床に飲み物置いたのは……', 'ちゃんと戻しとけよ……', 'まったく、床は棚じゃないぞ……', '冷たいのは冷蔵庫だろ……'][Math.abs(k) % 4],
+  sipOwnerLate: (k: number) => ['くぅ、仕事終わりの一本は格別だ。', 'お疲れさん、俺。', 'やっと一息つける。', 'これのために働いてるんだよな。'][Math.abs(k) % 4],
+  sipOwner: (k: number) => ['お茶でも飲んで、ひと休み。', 'うん、よく冷えてる。', '開店前に喉を潤しとこう。', 'ふう、生き返る。'][Math.abs(k) % 4],
+  sipStaff: (k: number) => ['今日もお疲れさまでした。', 'ふう、生き返った。', '冷たくて気持ちいい。', 'これ飲んだら帰ろう。'][Math.abs(k) % 4],
   riceDone: '[厨房] 新潟産コシヒカリがふっくら艶やかに炊き上がりました！',
   soupDone: '[厨房] 味噌汁ができました！豆腐とわかめ入り、保温中です！',
   fullHouse: '大入り！満席です、ありがとうございます！',
@@ -385,6 +393,9 @@ const EN: typeof ZH = {
   whoBroke: (k: number) => ['Who broke this?!', 'Another one smashed... who was it?!', 'Who broke it? Own up!'][Math.abs(k) % 3],
   strayMutter: (k: number) => ['Who left this on the floor...', 'Back you go, back you go...', 'How did this end up down here...', 'Picking up again, huh...', 'Fridge things do not live on the floor...'][Math.abs(k) % 5],
   strayOwner: (k: number) => ['Who left a drink on my floor...', 'A good bottle, back where it belongs.', 'Honestly, the floor is not a shelf...', 'Cold ones go in the fridge...'][Math.abs(k) % 4],
+  sipOwnerLate: (k: number) => ['Ah, nothing beats the one after closing.', 'Good work today, me.', 'Finally, a breather.', 'This is what I work for.'][Math.abs(k) % 4],
+  sipOwner: (k: number) => ['A sip of tea, then back to it.', 'Mm, nice and cold.', 'Wet my throat before we open.', 'Phew, that hits the spot.'][Math.abs(k) % 4],
+  sipStaff: (k: number) => ['Good work today, everyone.', 'Phew, that brings me back.', 'Nice and cold.', 'One drink, then home.'][Math.abs(k) % 4],
   riceDone: '[Kitchen] Freshly steamed Koshihikari rice is ready! Fluffy and fragrant!',
   soupDone: '[Kitchen] The miso soup is hot, tofu and wakame in, kept warm!',
   fullHouse: 'Full house! Every seat taken, thank you all!',

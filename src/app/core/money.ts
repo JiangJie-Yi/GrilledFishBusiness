@@ -13,7 +13,7 @@ export function useMoneyCore() {
   const seen = useRef(new Set<string>())
   // (a new game starts with the grill already set up: its opening cost is already paid)
   const [ledger, setLedger] = useState(() => ({ revenue: 0, food: 0, fuel: 0, wage: 0, bought: 0, offering: 0, promo: 0, till: 0, tillIn: 0, utility: 0, overtime: 0,
-    night: 0, rent: 0, platform: 0, cardFee: 0, tossed: 0, refunds: 0, gift: 0, setup: SAVED ? 0 : SHOP_COST,
+    night: 0, rent: 0, platform: 0, cardFee: 0, tossed: 0, refunds: 0, gift: 0, selfUse: 0, selfNight: 0, setup: SAVED ? 0 : SHOP_COST,
     ...SAVED?.ledger }))
   // the money in hand: the opening capital, plus what's been taken, less what's been spent (stock, fuel, wages); not what those sat in still
   // owe till they pay, nor what's in the till's drawer till it's taken out (game/economy's cashInHand; item 195: a cash customer's bill was
