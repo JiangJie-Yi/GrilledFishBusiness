@@ -95,6 +95,8 @@ import { WARE, SEAT_LEFT, CHOPS_USED, CHOPS_OFF, CHOPS_LOOSE, SEATS_UNCLEARED, F
 import { SWEEP_KIT, STORE_PASS, STORE_STATE } from './bar'
 import { bossAway, OWNER_GRILL, CARRIED_NODES, BOSS_BENCH, DRAIN_KINDS, PLATE_FACES, SEATS_SAT, DRAWER_KICK, seatTurn, GRATING, ONIGIRI_TRAY, HAND_WASH, FIGURES, CARRIED, SOY_DISH_AT, FETCHER, FIRE_TEND, SKEWERS, SEAT_MOVE, SEAT_PULL, STOOL_TUCK, SHOE_CELLS, aisleCornerOf, aisleOf, SHOP_PURSE, STOCKER_WC, SUPPLIES, CHOPS_UP, FED, ON_ITS_WAY, IN_HAND, BENCH, BENCH_SEATS, BENCH_EACH, BENCH_PLACE, BENCH2_ALONG, TAKEOUT_STAND, STAND_AT, cashierIn, gripe, setTissues, tissuesAt, meterWater, OWNER_OUT, OWNER_SPOT, OWNER_YAW, FIRE_SHIFT, KITCHEN_ROUTE, PATH_MAP, type PathRoute, SERVE_COUNTER, PLACE, SICK, SHRINE_FLOWERS, PLATING, READY_SLOTS, PLATE_STACK_ALONG, PLATE_STACK_ACROSS, readyAlong, PLATES_OUT, PLATER_OUT, DRYER, DRAIN, PLATE_COUNT, SINK_BIN, SEAT_STICKS, SEAT_BONES, RICE, SOUP, SOUP_SEATS, SAKE, SAKE_SEATS, SAKE_AT, SAKE_MIN, HELPER_OUT, LOW_RACK, takeDrink, KITCHEN_DROP, kitchenOf, FLOOR_FAR, FLOOR_NEAR, PLATES_SET, SINK, PILE, KITCHEN_FOLK, GENKAN, inGenkan, sauceSide, SEATS_TAKEN, SERVICE, BAR_GATES, TILL, TILL_CASH, anyInStock, batchOf, payIn, TILL_STATE, PLATE_RACK, GUEST_BILLS, DRINKS, yen, payOf, TAKEOUT, takeoutOf, tipOver, TOILETS, WC_GRUMBLE, DRINK_BACK, FRIDGE, FRIDGE_AT, FRIDGE_STATE, isCan, drinkFor, farOf, fridgesOf, storeOf, fridgeUnitOf, gateOf, toiletsOf, type DrinkId, platingOf, alongPath, doorOf, wayInOf, doorAt, doorOutOf, DOOR_LANE, pathLength, pathTo, seatsOf, singleCounter, type Counter, SPILLS, IRONS, type Spill, genkanY, soapPlate, scrubDose, SAY_SEATED, BOWLS, RICE_SEATS, sakeLeft, ownerAway, ownerFree, ownerBack, DRINK_COMING, KITCHEN, DRINK_FRIDGE_TEMP, BAG_HANDS, PAY_HANDS, SHIKI, SHIKI_MID, bathAfterWork, FRIDGE_STOCK, FRIDGE_UNITS, STRAY, placesOf, putBack as putDrinkBack, stowBack } from './bar'
 import { CAT_FEED, SELF_DRINK, drinkGone, emptyOf, pullOut } from './bar'
+import { CALM_ASK, kidTreat } from './bar'
+import { TREAT_GULP } from '@/game/guests/calm'
 import { servedWarm } from '@/game/stock/fridgeTemp'
 import { arrivals, buyCase, caseCost } from '@/game/stock/drinkStock'
 import { GAME_SPEED, tick } from '@/scene/kit/speed'
@@ -4209,11 +4211,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // SIP_GAP seconds or so, SIP_S long, SIPS to a drink; none while they wipe their mouth to go)
         if (s.drink && !s.wipeAt && (s.drunk ?? 0) < 1) {
           const now = clock.current
+          // (item 1293: a child promised a drink from the fridge drinks up the one they've got quicker, to go and get it: the next sip soon)
+          const gulp = CALM_ASK.treats.has(s.id) ? TREAT_GULP : 1
           if (s.sipNext === undefined) s.sipNext = now + 2.5 + (s.id % 4)
+          if (gulp < 1 && s.sipAt === undefined && s.sipNext > now + SIP_GAP * gulp) s.sipNext = now + SIP_GAP * gulp * 0.5
           if (s.sipAt !== undefined && now - s.sipAt >= SIP_S) {
             s.sipAt = undefined
             s.drunk = Math.min(1, (s.drunk ?? 0) + 1 / SIPS)
-            s.sipNext = now + SIP_GAP * (0.75 + ((s.id * 7 + Math.round(now)) % 6) / 10)
+            s.sipNext = now + SIP_GAP * gulp * (0.75 + ((s.id * 7 + Math.round(now)) % 6) / 10)
             redraw()
           } else if (s.sipAt === undefined && now >= s.sipNext) s.sipAt = now
         } else if (s.sipAt !== undefined && clock.current - s.sipAt >= SIP_S) s.sipAt = undefined
@@ -4233,7 +4238,23 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // time); what they've got they drink up)
         // (their first soon after they've sat down, waiting or eating; another once that's drunk, up to three, not after last orders (item 210))
         const thirsty = !s.drink ? drinkRate() : (s.drunk ?? 0) >= 1 && (s.drinks ?? 1) < DRINKS_MAX && !s.wipeAt && !LAST_CALL.on ? REFILL_RATE : 0
-        if (fridges && !SHOP.closing && (guest?.state === 'waiting' || guest?.state === 'eating') && thirsty > 0
+        // (item 1293: a child told by the owner to take a drink from the fridge on the house (game/calm): off for it as soon as there's none
+        // in front of them or theirs is drunk up (not mid-sip), whatever they've had and the hour (it's been promised); the one they'd
+        // choose, else another of the children's there is (kidTreat); none left by now, the promise let go)
+        const treat = CALM_ASK.treats.has(s.id) && !s.wipeAt && s.sipAt === undefined && (!s.drink || (s.drunk ?? 0) >= 1)
+          && (guest?.state === 'waiting' || guest?.state === 'eating')
+        if (treat && fridges) {
+          CALM_ASK.treats.delete(s.id)
+          const pick = kidTreat(s.id)
+          if (pick) {
+            const fr = fridges[fridgeUnitOf(pick)]
+            const turn = st.counter === 1 ? [] : [aisleCorner(counters[1])]
+            const path = [st.stool.clone(), st.aisle.clone(), ...turn, fr.aisle.clone(), fr.front.clone()]
+            s.wc = { who: 'drink', path, len: pathLength(path), unit: fr.n, pick, treat: true }
+            s.phase = 'wcGo'
+            s.t = 0
+          }
+        } else if (fridges && !SHOP.closing && (guest?.state === 'waiting' || guest?.state === 'eating') && thirsty > 0
           && Math.random() < thirsty * flowerBuffs(SHRINE_FLOWERS).drinks * tick(dt)) {
           // (they choose what they want, and go to the fridge it's in)
           const pick = drinkFor(kindOf(s.id).kind, s.id)
@@ -4378,7 +4399,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             if (u >= 0) bottleClink(isCan(s.drink), FRIDGE_AT[u])
             // (out of a fridge left open too long, not cold: they mind (item 615, game/fridgeTemp; game/reputation's 'warm'), and say so)
             if (u >= 0 && servedWarm(DRINK_FRIDGE_TEMP.units[u]?.now ?? 0)) { gripe(s.id, 'warm'); onSay?.('guest', LINES[lang].warmDrink(s.id), s.id) }
-            onDrink?.(s.id, s.drink)
+            // (item 1293: a child's on the house: not on their bill, its cost the shop's (App's onTreat))
+            if (s.wc.treat) CALM_ASK.onTreat?.(s.id, s.drink)
+            else onDrink?.(s.id, s.drink)
             redraw()
           }
           if (s.wc && s.wc.who !== 'drink' && wcs) {

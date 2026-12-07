@@ -2407,6 +2407,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (and the staff feel it (item 381, game/crewMood): the shop's load from those waiting for their food, as last reckoned)
     CREW_LOAD.value = loadOf([...FUMING.values()])
     for (const id of [...CALM_ASK.used.keys()]) if (!seated.some((g) => g.id === id)) CALM_ASK.used.delete(id)
+    for (const id of [...CALM_ASK.treats]) if (!seated.some((g) => g.id === id)) CALM_ASK.treats.delete(id)
     // (the owner seeing to those kept waiting (item 348, game/calm): each way once, their wait's start moved on; the owner's word, then theirs)
     {
       const limit = PATIENCE * flowerBuffs(SHRINE_FLOWERS).patience * musicBuffs(MUSIC.on).patience * patienceIn(mood) * RATING_FLOW.patience
@@ -2417,6 +2418,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         g.since = calmedSince(g.since, now, limit, a.kind)
         CALM_ASK.used.set(a.id, [...used, a.kind])
         CALM_ASK.onDone?.(a.id, a.kind)
+        // (item 1293: a child told to take a drink from the fridge: GuestBar3D sends them for it)
+        if (a.kind === 'drink') CALM_ASK.treats.add(a.id)
         STAFF_SAY.say('owner', CALM_OWNER[a.kind])
         const back = CALM_GUEST[a.kind][lang]
         window.setTimeout(() => onSay?.('guest', back[Math.floor(Math.random() * back.length)], a.id), 1500)

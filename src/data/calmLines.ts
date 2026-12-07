@@ -4,8 +4,8 @@ import type { Lang } from './i18n'
 
 type Pool = Record<Lang, readonly string[]>
 
-/** the owner to the one kept waiting: a word, an apology, a small dish on the house (game/calm's kinds) */
-export const CALM_OWNER: Record<'greet' | 'sorry' | 'side', Pool> = {
+/** the owner to the one kept waiting: a word, an apology, a small dish on the house, a child a drink from the fridge (game/calm's kinds) */
+export const CALM_OWNER: Record<'greet' | 'sorry' | 'side' | 'drink', Pool> = {
   greet: {
     zh: ['您的魚馬上就好，請再稍等一下！', '快好了，再一下下喔！'],
     ja: ['お魚、もうすぐ焼き上がります！', 'もう少々お待ちください！'],
@@ -21,12 +21,19 @@ export const CALM_OWNER: Record<'greet' | 'sorry' | 'side', Pool> = {
     ja: ['枝豆、サービスです。先にどうぞ！', 'お通し、店からのサービスです！'],
     en: ['Some edamame on the house while you wait!', "A little something on us, while you wait!"],
   },
+  // (item 1293: a child told to pick a drink from the fridge, on the house)
+  drink: {
+    zh: ['小朋友，等很久了吧？冰箱的飲料自己挑一瓶，叔叔請你！', '小朋友乖，去冰箱拿一瓶你喜歡的，不用錢喔！'],
+    ja: ['ぼく、待たせてごめんね。冷蔵庫から好きなジュース一本どうぞ！', '冷蔵庫の飲み物、好きなの一本取っておいで。おじさんのおごりだよ！'],
+    en: ["Waited a long time, kiddo? Pick a drink from the fridge, it's on me!", 'Go and get one you like from the fridge, no charge!'],
+  },
 }
-/** the customer's answer, a little mollified (or delighted at the dish) */
-export const CALM_GUEST: Record<'greet' | 'sorry' | 'side', Pool> = {
+/** the customer's answer, a little mollified (or delighted at the dish, a child at the drink) */
+export const CALM_GUEST: Record<'greet' | 'sorry' | 'side' | 'drink', Pool> = {
   greet: { zh: ['好，我再等一下。', '嗯，那我等等。'], ja: ['はい、もう少し待ちます。', 'うん、待ってる。'], en: ["Okay, I'll wait a bit.", 'Alright then.'] },
   sorry: { zh: ['沒關係啦，忙嘛。', '好吧，不急。'], ja: ['いえいえ、忙しそうですね。', 'まあ、いいですよ。'], en: ["It's fine, you're busy.", 'No rush, then.'] },
   side: { zh: ['哇，謝謝老闆！', '太好了，正好餓了。'], ja: ['わあ、ありがとうございます！', 'ちょうどお腹すいてた！'], en: ['Oh, thank you!', 'Perfect, I was starving.'] },
+  drink: { zh: ['真的嗎？謝謝叔叔！', '好耶！我要去拿！'], ja: ['ほんと？ありがとう！', 'やったー！取ってくる！'], en: ['Really? Thank you!', "Yay! I'm getting one!"] },
 }
 /** the owner urging one of the staff on, and their answer */
 export const URGE_OWNER: Pool = {

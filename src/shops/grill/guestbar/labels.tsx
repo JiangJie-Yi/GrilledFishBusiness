@@ -15,7 +15,9 @@ import type { Lang } from '@/data/i18n'
 import { DrinkBottle } from '@/shops/grill/dining/bottles'
 import { DrinkCup } from '@/shops/grill/dining/cups'
 import { cupped } from '@/shops/grill/dining/drinkKinds'
-import { CALM_ASK, FUMING, EAT_PHASE, PAY_REACH, WASH_SPOT, type DrinkId } from '@/shops/grill/bar'
+import { CALM_ASK, DRINKS, FUMING, EAT_PHASE, PAY_REACH, WASH_SPOT, kidTreat, type DrinkId } from '@/shops/grill/bar'
+import { kindOf } from '@/data/guests'
+import { unitCost } from '@/game/stock/drinkStock'
 import { tl } from '@/data/i18n'
 import { PEOPLE_SCALE, STAFF_SCALE } from './staffPoses'
 import { FOLK_FIT } from './decorTex'
@@ -70,12 +72,14 @@ export const GuestLabel = memo(function GuestLabel({ id, y, dots, rating, angry,
 /**
  * (item 348) a customer kept waiting, getting cross (game/calm's canCalm: a third and more of their patience gone): a button by their label
  * to see to them, opening its ways (a word, an apology, a dish on the house), each once; asked of the kitchen (bar's CALM_ASK), done there.
- * Its own little clock (FUMING, what they've been given), so only it is drawn again as those change
+ * Its own little clock (FUMING, what they've been given), so only it is drawn again as those change. A child (item 1293): a drink from the
+ * fridge in the dish's place, its price what the one they'd take cost the shop; none of the children's in the fridges, not to be had
  */
 // (item 374: drawn again only as its own props or state change: it was with every redraw of the label it's in)
 const CalmButton = memo(function CalmButton({ id, lang }: { id: number; lang: Lang }) {
   const [st, setSt] = useState<{ f: number; used: CalmKind[] }>({ f: 0, used: [] })
   const [open, setOpen] = useState(false)
+  const kid = kindOf(id).kind === 'kid'
   useEffect(() => {
     const t = window.setInterval(() => {
       const f = FUMING.get(id) ?? 0, used = CALM_ASK.used.get(id) ?? []
@@ -83,25 +87,33 @@ const CalmButton = memo(function CalmButton({ id, lang }: { id: number; lang: La
     }, 300)
     return () => window.clearInterval(t)
   }, [id])
-  const shown = canCalm(st.f, st.used)
+  const shown = canCalm(st.f, st.used, kid)
   usePanelSound(open && shown)
   if (!shown) return null
   const t3 = (zh: string, ja: string, en: string) => tl(lang, zh, ja, en)
   const pct = (k: CalmKind) => Math.round(CALM[k].back * 100)
+  // (item 1293: the drink a child'd take, as the fridges stand as the ways are opened)
+  const treat = kid && open ? kidTreat(id) : null
+  const td = treat ? DRINKS.find((d) => d.id === treat) : undefined, tc = treat ? unitCost(treat) : 0
   const label: Record<CalmKind, string> = { greet: t3('招呼', '声かけ', 'A word'), sorry: t3('道歉', 'お詫び', 'Apologise'),
-    side: t3(`送小菜 NT$${CALM.side.cost}`, `お通し NT$${CALM.side.cost}`, `A dish NT$${CALM.side.cost}`) }
+    side: t3(`送小菜 NT$${CALM.side.cost}`, `お通し NT$${CALM.side.cost}`, `A dish NT$${CALM.side.cost}`),
+    drink: treat ? t3(`給飲料 NT$${tc}`, `ジュース NT$${tc}`, `A drink NT$${tc}`) : t3('給飲料', 'ジュース', 'A drink') }
   const tip: Record<CalmKind, string> = {
     greet: t3(`跟他說馬上就好：可以多等 ${pct('greet')}%`, `すぐですと声をかける：${pct('greet')}% 長く待てる`, `Tell them it's nearly done: ${pct('greet')}% more patience`),
     sorry: t3(`跟他道歉：可以多等 ${pct('sorry')}%`, `お詫びする：${pct('sorry')}% 長く待てる`, `Apologise: ${pct('sorry')}% more patience`),
     side: t3(`招待一盤毛豆（NT$${CALM.side.cost}）：可以多等 ${pct('side')}%`, `枝豆をサービス（NT$${CALM.side.cost}）：${pct('side')}% 長く待てる`,
       `Edamame on the house (NT$${CALM.side.cost}): ${pct('side')}% more patience`),
+    drink: td ? t3(`請他去冰箱拿一瓶${td.zh}，店裡招待（NT$${tc}）：可以多等 ${pct('drink')}%`, `冷蔵庫の${td.ja}を一本サービス（NT$${tc}）：${pct('drink')}% 長く待てる`,
+      `A ${td.en.toLowerCase()} from the fridge on the house (NT$${tc}): ${pct('drink')}% more patience`)
+      : t3('冰箱裡沒有小孩喝的飲料了', '冷蔵庫に子ども向けの飲み物がありません', "There's nothing in the fridges for a child to drink"),
   }
   return (
     <span className="calm">
       <button type="button" className="calm-btn" aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen((o) => !o) }}
         title={t3('客人等太久了：安撫他', 'お待たせしすぎ：なだめる', 'Kept waiting too long: calm them')}>{t3('安撫', 'なだめる', 'Calm')}</button>
-      {open && calmLeft(st.used).map((k) => (
-        <button key={k} type="button" className="calm-opt" title={tip[k]} onClick={(e) => { e.stopPropagation(); CALM_ASK.q.push({ id, kind: k }); setOpen(false) }}>
+      {open && calmLeft(st.used, kid).map((k) => (
+        <button key={k} type="button" className="calm-opt" title={tip[k]} disabled={k === 'drink' && !treat}
+          onClick={(e) => { e.stopPropagation(); CALM_ASK.q.push({ id, kind: k }); setOpen(false) }}>
           {label[k]}</button>
       ))}
     </span>
