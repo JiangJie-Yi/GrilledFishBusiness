@@ -97,6 +97,7 @@ import { bossAway, OWNER_GRILL, CARRIED_NODES, BOSS_BENCH, DRAIN_KINDS, PLATE_FA
 import { CAT_FEED, SELF_DRINK, drinkGone, emptyOf, pullOut } from './bar'
 import { CALM_ASK, kidTreat } from './bar'
 import { TREAT_GULP } from '@/game/guests/calm'
+import { HANDS_BUSY } from '@/game/guests/pastime'
 import { servedWarm } from '@/game/stock/fridgeTemp'
 import { arrivals, buyCase, caseCost } from '@/game/stock/drinkStock'
 import { GAME_SPEED, tick } from '@/scene/kit/speed'
@@ -4264,12 +4265,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const gulp = CALM_ASK.treats.has(s.id) ? TREAT_GULP : 1
           if (s.sipNext === undefined) s.sipNext = now + 2.5 + (s.id % 4)
           if (gulp < 1 && s.sipAt === undefined && s.sipNext > now + SIP_GAP * gulp) s.sipNext = now + SIP_GAP * gulp * 0.5
+          // (item 1332: a sip not begun while both their hands are busy (a page being turned, their phone or what they read being taken out or
+          // put away): a moment later)
           if (s.sipAt !== undefined && now - s.sipAt >= SIP_S) {
             s.sipAt = undefined
             s.drunk = Math.min(1, (s.drunk ?? 0) + 1 / SIPS)
             s.sipNext = now + SIP_GAP * gulp * (0.75 + ((s.id * 7 + Math.round(now)) % 6) / 10)
             redraw()
-          } else if (s.sipAt === undefined && now >= s.sipNext) s.sipAt = now
+          } else if (s.sipAt === undefined && now >= s.sipNext && (HANDS_BUSY.get(s.id) ?? 0) < 2) s.sipAt = now
         } else if (s.sipAt !== undefined && clock.current - s.sipAt >= SIP_S) s.sipAt = undefined
         // (their miso soup, a mouthful now and then as they eat (item 345, the owner's: 「然後喝湯是怎喝?」): both hands to the bowl, up to the
         // mouth, drunk, down (FolkFigure's soup); never while a sip of their drink's under way, nor once they're wiping their mouth to go)
@@ -4278,7 +4281,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const now = clock.current
           if (s.soupNext === undefined) s.soupNext = now + 3 + (s.id % 5)
           if (s.soupSipAt !== undefined && now - s.soupSipAt >= SOUP_SIP_S) { s.soupSipAt = undefined; s.soupNext = now + 8 + ((s.id * 5 + Math.round(now)) % 7) }
-          else if (s.soupSipAt === undefined && s.sipAt === undefined && now >= s.soupNext) s.soupSipAt = now
+          // (item 1332: and not while they've their phone or something they're reading in hand (the soup's in both): once it's put away)
+          else if (s.soupSipAt === undefined && s.sipAt === undefined && now >= s.soupNext && !HANDS_BUSY.get(s.id)) s.soupSipAt = now
         } else if (s.soupSipAt !== undefined && clock.current - s.soupSipAt >= SOUP_SIP_S) s.soupSipAt = undefined
         // (now and then, while they wait, off to the toilet: their kind's own)
         const guest = guestsRef.current.find((x) => x.id === s.id)
