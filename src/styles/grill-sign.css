@@ -207,9 +207,12 @@
 }
 
 /* (item 1088, the owner's 「一個字一個字出來，取決於說話速度」) a line's characters each hidden till it's said (ui/kit/Typed's spans, their
-   --d from game/world/speechPace), the line laid out whole from the start so nothing moves as they come; all at once for reduced motion */
+   --d from game/world/speechPace), the line laid out whole from the start so nothing moves as they come; all at once for reduced motion.
+   (item 1319) Hidden by the animation's delay, its first keyframe held through it (backwards), not by a running animation --d long: the
+   same to see, but a running one is worked out again on the page's main thread every frame (visibility can't be left to the compositor;
+   about 25 characters a frame in a rush), a waiting one only once, as its delay runs out */
 .say-typed > span {
-  animation: say-type var(--d, 0s) linear;
+  animation: say-type 0s linear var(--d, 0s) backwards;
 }
 
 @keyframes say-type {
