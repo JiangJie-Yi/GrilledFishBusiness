@@ -9,6 +9,7 @@ import { inkModel } from '@/scene/render/inkHull'
 import { WC_W, WC_ROOM, kitchenOf, kitchenGatesOf, FLOOR_FAR, FLOOR_NEAR, GENKAN, storeOf, STORE, toiletsOf, roomOf, RICE_MAT, WALL_OUT, farOf, type Counter } from '@/shops/grill/bar'
 import { WC_BACK_LINE } from '@/shops/grill/dining/wc'
 import { Movable } from '@/shops/grill/editor/Movable'
+import { setShell } from '@/shops/grill/edit'
 import { drainSpot, outlineOf, plinthPlan, runAt, type PlinthPlan, type Rect, type Run } from '@/game/world/groundLayout'
 import { normalFromHeight } from '@/scene/render/normalFromHeight'
 import type { WallFace } from '@/game/world/stoneWall'
@@ -707,6 +708,15 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
     [a0, g0, l0, l1, a1, gl, back, bump, wing])
   // (the building's footprint on the ground, in this frame (x = -lay, z = along): the base's pieces and the genkan's corner in stone)
   const footprint = useMemo(() => [...bases.map(([al, ly]) => [-ly[1], al[0], -ly[0], al[1]] as Rect), [-gl, g0, -l0, a1] as Rect], [bases, gl, g0, l0, a1])
+  // (and what the developer mode holds a piece in the building inside (item 1313, the owner's 「注意不讓家具超過外面，開發模式移動時須設置屏障」):
+  // this footprint, in this group's frame as it stands in the world)
+  const floorGroup = useRef<THREE.Group>(null)
+  useEffect(() => setShell(footprint, () => {
+    const g = floorGroup.current
+    if (!g) return null
+    g.updateWorldMatrix(true, false)
+    return g.matrixWorld.elements.slice()
+  }), [footprint])
   // (the fill under the boards: the base's rects (round the kitchen's well when it's sunk), one shell (item 753))
   const fillGeo = useMemo(() => {
     const fill = bases.flatMap(([al, ly]) => (drop > 0 ? minus(al, ly, kitchen) : [[al, ly] as [[number, number], [number, number]]]))
@@ -764,7 +774,7 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
     <FloorPiece key={`${k}${i}`} w={l[1] - l[0]} l={a[1] - a[0]} position={[-(l[0] + l[1]) / 2, 0.004, (a[0] + a[1]) / 2]} />
   ))
   return (
-    <group name="room-floor" position={c.at} rotation-y={Math.atan2(c.along.x, c.along.z)}>
+    <group ref={floorGroup} name="room-floor" position={c.at} rotation-y={Math.atan2(c.along.x, c.along.z)}>
       {/* (none of it ever moves: folded together by material, it was some thirty-five draws; made again only if the room's shape changes) */}
       <StaticBatch key={`${a0}|${a1}|${l0}|${l1}|${drop}`}>
       {piece([a0, g0], [l0, l1], 'a')}

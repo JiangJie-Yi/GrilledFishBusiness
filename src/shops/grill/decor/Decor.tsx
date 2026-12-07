@@ -763,6 +763,10 @@ function IngredientFridge() {
 }
 /** where it stands on the kitchen floor (along the first counter, across it): lying along the back wall, just to the cooks' side of the staff door, its back to the wall */
 // (moved 0.75 further from the sink, which is a quarter as big again and wider)
+// (left where the owner set it (item 1313): its back stands 1 cm out past the base's edge, where the kitchen has no wall (cut away for the
+// grill's view), over the plinth, not out over the earth; drawn 2.4 cm in, the way before it, the plating counter's back to its front at
+// the end of what's room for a body (item 1031), shut on the kitchen's map: the second server's way to the sink went round the counter's
+// other side, 5.42 m to 7.31 (tests/e2e/_paths1313.mjs))
 const FRIDGE_AT = { along: 3.0, lay: 5.05 }
 function FridgeAt() {
   const floor = GRILL_OFFSET.y - KITCHEN_DROP
@@ -775,7 +779,8 @@ function FridgeAt() {
 // middles as much further apart, the gap between them as it was; the pair moved along away from the ingredients' fridge by the second's
 // growth toward it, clear of it as they were)
 const RACK_SCALE = 1.22
-const RACK_AT = { along: 1.12 - 0.11, lay: 5.05, apart: 0.62 * RACK_SCALE / 1.12 }
+// (both 8.6 cm in off the kitchen's back edge (item 1313): their backs stood 7.6 cm out past it, over the plinth; now 1 cm in from it)
+const RACK_AT = { along: 1.12 - 0.11, lay: 5.05 - 0.086, apart: 0.62 * RACK_SCALE / 1.12 }
 // (its size is taken about its middle: grown, its foot went 8 cm down into the floor; set back up on it, its foot where it was, measured)
 const RACK_RISE = 0.078
 /** the low rack by the cook table: its back 3 cm off the table's end (at along 2.52 here), beside the third cook's bay (its edge at lay 0) */
@@ -802,7 +807,10 @@ function RackAt() {
 // (1.25 times as big as it was (the owner's), and deeper: drawn forward by as much as it's grown deeper, its back still at the wall; and right up
 // against the freezer's end (the owner's: snug against it; a hand's width and more stood between them), the bin for the used sticks beside
 // its other end)
-const SINK_AT = { along: 3.75, lay: 5.68, scale: 1.15 * 1.25 }
+// (and 14.2 cm in off the kitchen's back edge (item 1313, the owner's 「注意不讓家具超過外面」, a shot from above: the sink and the wooden bin by
+// it out past the floor's edge over the plinth and the earth): its top's back stood 13.2 cm out past the base's edge, the bin's 10.6, what's
+// on it up to 7; all of it with it (what stands on it, the bin, the step stool), the top's back now 1 cm in from the edge)
+const SINK_AT = { along: 3.75, lay: 5.68 - 0.142, scale: 1.15 * 1.25 }
 function SinkAt() {
   const floor = GRILL_OFFSET.y - KITCHEN_DROP
   const p = new THREE.Vector3().addScaledVector(ALONG, SINK_AT.along).addScaledVector(LAY, SINK_AT.lay)

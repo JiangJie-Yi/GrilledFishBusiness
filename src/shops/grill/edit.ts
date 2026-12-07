@@ -10,6 +10,7 @@ import { EDIT_TEXT, NAMED_PIECES, pieceName } from '@/data/editText'
 import type { Lang } from '@/data/i18n'
 import { VIEW_SPOTS } from '@/data/views'
 import { applyGroup, AREA_REACH, areasOf, chainOf, isStill, leavesOf, parentOf, ROOM_TURN, undoGroup, viewOf, within, type ViewCam } from '@/game/system/editGroups'
+import { dragStep, grown, indoors, outside, pushIn, type Hold, type Rect as FenceRect } from '@/game/system/editFence'
 import { glowOnly, HOVER } from '@/scene/interact/hoverGlow'
 import { setTip } from '@/scene/interact/hoverTip'
 import { GRILL_SEATS } from './bar'
@@ -1063,6 +1064,7 @@ let future: Snap[] = []
 const take = (): Snap => JSON.parse(JSON.stringify({ o: state.offsets, r: state.rotations, s: state.scales, g: state.groups, v: state.vias, z: state.zones }))
 const snap = () => JSON.stringify(take())
 const put = (v: Snap) => {
+  moveFrom = null; turnFrom = null
   state.offsets = v.o; state.rotations = v.r; state.scales = v.s; state.groups = v.g ?? {}
   if (v.v) { state.vias = v.v; saveVias() }
   if (v.z) { state.zones = v.z; try { localStorage.setItem(KEY_ZONES, JSON.stringify(state.zones)) } catch { /* (not kept) */ } }
@@ -1072,6 +1074,7 @@ const put = (v: Snap) => {
 }
 /** called as a change begins: the way things are now is kept, to go back to */
 export function beginChange() {
+  moveFrom = null; turnFrom = null
   const last = past.length ? JSON.stringify(past[past.length - 1]) : null
   if (last === snap()) return
   past.push(take())
@@ -1110,6 +1113,8 @@ function dirIn(e: number[], w: V3): V3 {
 const alongWith = (id: string) => (id === state.selected ? state.picked.filter((x) => x !== id && !state.groups[x] && registry.has(x)) : [])
 /** a piece moved (live, while it's dragged); the others picked with it moved the same way in the world, each in its own parent's frame */
 export function moveTo(id: string, v: V3) {
+  // (not out past the building's outline (item 1313))
+  v = fenceMove(id, v)
   if (state.groups[id]) state.groups = { ...state.groups, [id]: { ...state.groups[id], t: v } }
   else {
     const others = alongWith(id), m = others.length ? registry.get(id)?.frame?.() : null
@@ -1132,6 +1137,9 @@ export function moveTo(id: string, v: V3) {
  * go with it, and what's selected stays as it was */
 export function settleOffset(id: string, v: V3) { state.offsets = { ...state.offsets, [id]: v }; emit() }
 export function turnTo(id: string, v: V3) {
+  // (turned out through the outline: pushed back in once it's drawn (item 1313))
+  moveFrom = null
+  fenceTurn(id)
   if (state.groups[id]) state.groups = { ...state.groups, [id]: { ...state.groups[id], yaw: v[1], r: v } }
   else {
     // (the others picked with it turned as much, each about itself (item 280))
@@ -1143,6 +1151,9 @@ export function turnTo(id: string, v: V3) {
 }
 export function scaleTo(id: string, v: V3) {
   if (FIXED_SIZE.has(id)) return
+  // (grown out through the outline: pushed back in once it's drawn (item 1313))
+  moveFrom = null
+  fenceTurn(id)
   const g = state.groups[id]
   if (g) {
     // (one size for the whole group: whichever field was changed gives it)
@@ -1257,6 +1268,142 @@ export function registerMovable(id: string, label: string, focus: () => void, ce
   registry.set(id, { label, focus, center, parent, foot, corners, frame })
   panel()
   return () => { registry.delete(id); panel() }
+}
+
+// ---- the barrier (item 1313, the owner's 「注意不讓家具超過外面，開發模式移動時須設置屏障」, a shot of the kitchen's back from above: the sink
+// and the wooden bin by it out past the floor's edge, over the plinth and the earth): a piece in the building, moved, turned or sized here,
+// can't be taken out past its outline (game/system/editFence): dragged against it, it stops there and slides along it; through the walls
+// inside it, room to room, it goes. One out there (the dumpster, the lanterns at the door, a view's camera) goes where it's put
+type Shell = { rects: FenceRect[]; frame: () => number[] | null }
+/** the building's footprint (the floor's RoomFloor gives it: its base's rects in the floor's own frame) and that frame's world matrix; kept on
+ * the window as the registry is, so a live code update doesn't lose it */
+const fence: { shell: Shell | null } = typeof window !== 'undefined'
+  ? ((window as unknown as { __editShell?: { shell: Shell | null } }).__editShell ??= { shell: null })
+  : { shell: null }
+/** the outline taken this much wider all round (in the floor's frame, half the world's size: 5 mm in the world): the base's rects, which meet
+ * to the millimetre, without a hairline seam between them */
+const SEAM = 0.0025
+/** how far a piece hung on a wall (HANGS: a picture's back, a switch's plate) may sink into it: the wall's thickness (the room's WALL_T, in
+ * the floor's frame as the room's own), not out past it */
+const HUNG_IN = 0.2
+export function setShell(rects: readonly (readonly [number, number, number, number])[], frame: () => number[] | null) {
+  const mine: Shell = { rects: rects.map((r) => grown([r[0], r[1], r[2], r[3]], SEAM)), frame }
+  fence.shell = mine
+  moveFrom = null
+  return () => { if (fence.shell === mine) fence.shell = null }
+}
+/** a point of the world in a frame (its world matrix's elements): back from its place, through its turn and size */
+const pointIn = (e: number[], p: V3): V3 => dirIn(e, [p[0] - e[12], p[1] - e[13], p[2] - e[14]])
+/** a piece's box over the ground in the floor's frame, as it's drawn now (Movable's corners, squared to the room); null if nothing's drawn */
+function groundBox(ids: string[], e: number[]): FenceRect | null {
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity
+  for (const id of ids) {
+    for (const c of registry.get(id)?.corners?.() ?? []) {
+      const p = pointIn(e, c)
+      if (!p.every(Number.isFinite)) return null
+      x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[2]); z1 = Math.max(z1, p[2])
+    }
+  }
+  return Number.isFinite(x0) ? [x0, z0, x1, z1] : null
+}
+/** what holds a piece (or a group, all its pieces' boxes as one) in as it stands now: its box, the outline it's kept in (wider for one hung on
+ * a wall) and how much of it was out already; none for one with nothing drawn, one out in the street (its middle outside), a view's camera */
+function heldOf(id: string, e: number[], rects: FenceRect[]): Hold | null {
+  const ids = (state.groups[id] ? leavesOf(state.groups, id) : [id]).filter((m) => registry.has(m) && !m.startsWith('viewcam-'))
+  const b = ids.length ? groundBox(ids, e) : null
+  if (!b || !indoors(rects, b)) return null
+  const own = ids.every((m) => HANGS.test(m)) ? rects.map((r) => grown(r, HUNG_IN)) : rects
+  return { b, rects: own, limit: outside(own, b) }
+}
+/** what a move's barrier goes by, taken as the move begins (a drag's first step, a field's edit): the place it began from, the floor's frame,
+ * the hold of each piece it carries (the others picked with it too) then, and how far on the ground (in the floor's frame) it's been let go
+ * since. Its steps are measured from that, not from what's been drawn since: a drag's steps outrun the drawing */
+let moveFrom: { id: string; key: string; at: V3; e: number[]; held: Hold[]; gone: [number, number] } | null = null
+/**
+ * A move of `id` to `v` (a piece's place in its own frame; a group's, the world's), held back at the outline: on from where its last step
+ * was held, as far toward `v` as every piece it carries can go (editFence's dragStep: it slides along a wall it's dragged slantwise into,
+ * turns a corner into a narrower room in the same drag)
+ */
+function fenceMove(id: string, v: V3): V3 {
+  const sh = fence.shell, e = sh?.frame()
+  if (!sh || !e) return v
+  const key = state.picked.join('|')
+  if (!moveFrom || moveFrom.id !== id || moveFrom.key !== key) {
+    const ids = state.groups[id] ? [id] : [id, ...alongWith(id)]
+    moveFrom = { id, key, at: [...offsetOf(id)] as V3, e, held: ids.map((m) => heldOf(m, e, sh.rects)).filter((h): h is Hold => !!h), gone: [0, 0] }
+  }
+  const f = moveFrom
+  if (!f.held.length) return v
+  const d: V3 = [v[0] - f.at[0], v[1] - f.at[1], v[2] - f.at[2]]
+  const m = state.groups[id] ? null : registry.get(id)?.frame?.()
+  if (!state.groups[id] && !m) return v
+  // (the move on the ground, in the floor's frame: a group's is the world's; a piece's out of the frame its place is kept in)
+  const g = dirIn(f.e, m ? dirOut(m, d) : d)
+  f.gone = dragStep(f.held, f.gone, [g[0], g[2]])
+  if (Math.abs(f.gone[0] - g[0]) < 1e-7 && Math.abs(f.gone[1] - g[2]) < 1e-7) return v
+  // (held: how far it's been let go back into the world, and into the piece's frame)
+  const w = dirOut(f.e, [f.gone[0], g[1], f.gone[1]]), l = m ? dirIn(m, w) : w
+  return [f.at[0] + l[0], f.at[1] + l[1], f.at[2] + l[2]]
+}
+/** a turn's or a resize's barrier: how much of each piece it carries (a group as one) was out as it began, to push it back in to once it's drawn */
+let turnFrom: { id: string; key: string; limits: Map<string, number> } | null = null
+let settleSoon = 0
+/** a turn or a resize of `id` about to be made: what was out of each piece it carries kept (once, as it begins), and a look two frames on */
+function fenceTurn(id: string) {
+  const sh = fence.shell, e = sh?.frame()
+  if (!sh || !e || typeof requestAnimationFrame === 'undefined') return
+  const key = state.picked.join('|')
+  if (!turnFrom || turnFrom.id !== id || turnFrom.key !== key) {
+    const limits = new Map<string, number>()
+    for (const m of state.groups[id] ? [id] : [id, ...alongWith(id)]) { const h = heldOf(m, e, sh.rects); if (h) limits.set(m, h.limit) }
+    turnFrom = { id, key, limits }
+  }
+  if (!settleSoon) settleSoon = requestAnimationFrame(() => { settleSoon = requestAnimationFrame(() => { settleSoon = 0; settleTurned() }) })
+}
+/**
+ * A piece turned or sized out through the outline (drawn so now), pushed back in, by the least it takes (game/system/editFence's pushIn),
+ * no further out than it was as the change began; one too big to fit anywhere near is left as it is
+ */
+function settleTurned() {
+  const sh = fence.shell, e = sh?.frame(), t = turnFrom
+  if (!sh || !e || !t) return
+  let moved = false
+  for (const [m, limit] of t.limits) {
+    const h = heldOf(m, e, sh.rects)
+    if (!h || h.limit <= limit + 1e-6) continue
+    const p = pushIn(h.rects, h.b, limit)
+    if (!p) continue
+    const w = dirOut(e, [p[0], 0, p[1]])
+    if (state.groups[m]) {
+      const g = state.groups[m]
+      state.groups = { ...state.groups, [m]: { ...g, t: [g.t[0] + w[0], g.t[1] + w[1], g.t[2] + w[2]] } }
+    } else {
+      const fr = registry.get(m)?.frame?.()
+      if (!fr) continue
+      const l = dirIn(fr, w), o = offsetOf(m)
+      state.offsets = { ...state.offsets, [m]: [o[0] + l[0], o[1] + l[1], o[2] + l[2]] }
+    }
+    moved = true
+  }
+  if (moved) { moveFrom = null; save(); emit() }
+}
+/** (dev) the pieces in the building that reach out past its outline now, and how far (the area out, and each side's overshoot past the rect
+ * its middle is in: in the world's measure, the floor's frame's sides) */
+export function outsideNow() {
+  const sh = fence.shell, e = sh?.frame()
+  if (!sh || !e) return null
+  const k = Math.hypot(e[0], e[1], e[2])
+  const out: { id: string; label: string; area: number; over: [number, number, number, number] }[] = []
+  for (const [id, en] of registry) {
+    const h = heldOf(id, e, sh.rects)
+    if (!h || h.limit <= 1e-6) continue
+    // (how far past the outline's own extent each side goes, where it pokes out: the nearest rect's edges)
+    const b = h.b, c: [number, number] = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]
+    const r = h.rects.find((q) => c[0] >= q[0] && c[0] <= q[2] && c[1] >= q[1] && c[1] <= q[3]) ?? h.rects[0]
+    const over = [r[0] - b[0], r[1] - b[1], b[2] - r[2], b[3] - r[3]].map((x) => Math.round(Math.max(0, x) * k * 1000) / 1000) as [number, number, number, number]
+    out.push({ id, label: en.label, area: Math.round(h.limit * k * k * 1e4) / 1e4, over })
+  }
+  return out.sort((p, q) => q.area - p.area)
 }
 
 // ---- groups
