@@ -16,8 +16,9 @@ brewer's nor the shop's own name: item 399).
 
 It's all then painted again from that as a cartoon (item 1296, the owner's, 2026-12-07, with a picture of the stack: 「材質質感能調成卡通嗎?
 然後這底下黑黑的是?」: the black under each was the scan's own, the floor's shadow and the hollow each stood in, baked in with its straw),
-flat, in the scan's colours made lighter and a little more vivid (its straw's and its rope's: the middle of each, its shadows and glints
-left out): the straw a mat of rows, a darker line binding each and the straws standing in them as short strokes,
+flat, all of it white (item 1324, the owner's, 2026-12-08: 「清酒這模型要全白，不要褐色」: till then the scan's colours made lighter and a
+little more vivid, the straw's and the rope's tan, the middle of each, its shadows and glints left out; its brown print black): the straw a
+mat of rows, a darker line binding each and the straws standing in them as short strokes,
 gathered under each foot to a clean edge and rolled over at its shoulder; each label's paper flat and white (item 1315, the owner's
 「這要全白」: till then the scan's cream, the straw's rows faint through it), the scan's own pine and chrysanthemums
 kept on it (their light made even, their grain smoothed), its small print (登録商標, 地酒, the frame of the name's four squares, 芳醇清酒 on
@@ -708,6 +709,10 @@ VF, VS = 0.045, 0.95               # (its straw gathered under its foot below VF
 PAPER_LO = 0.075                   # (the label's paper from here up to the roll)
 PAPER = (1.0, 1.0, 1.0)            # (its colour: white, as white as the picture goes (item 1315, the owner's 「這要全白」: the scan's cream,
 #                                    made lighter, had been taken); in the shop's warm light it comes out as a white card hung there does)
+WHITE = (1.0, 1.0, 1.0)            # (item 1324, the owner's 「清酒這模型要全白，不要褐色」, his 「這要全白」 again: the straw, the ropes, the lid and
+#                                    the cards white too, as the labels' paper (item 1315 had made the labels alone white, the straw and
+#                                    ropes left the scan's tan); their rows, straws, twists and pleats in the lines painted over it and the
+#                                    normal map, its print black (no brown ink: col's "black" and "grey" each a grey as dark as it was)
 NORMAL = 2.5                       # (the normal maps' strength over the painting's heights)
 # (the scan's own pictures on the labels, kept: (box as the picture's file runs, rows where only its greens are taken: a chrysanthemum's
 # top, where the scan's cord lay over its bud and stem (ours a little higher, over the bud: its stem goes up behind ours)))
@@ -741,8 +746,9 @@ def lift(c, light, vivid):
 
 
 def toon_colours(S):
-    """the cartoon's flat colours from the scan's: its straw (each barrel's), its rope's; each the middle of the scan's own (its shadows
-    and glints left out), its hue kept, lighter and a little more vivid; and the labels' paper, white (PAPER)"""
+    """the cartoon's flat colours: its straw (each barrel's), the labels' paper (PAPER), its rope's; all white since item 1324 (WHITE).
+    Till then the straw and the rope the scan's, each the middle of the scan's own (its shadows and glints left out), its hue kept, lighter
+    and a little more vivid: still worked out, and printed, to compare"""
     straw = []
     X = np.arange(SW)[None, :]
     vp = (RH - np.arange(RH) - 0.5)[:, None]
@@ -772,7 +778,9 @@ def toon_colours(S):
     rp = np.concatenate(rp)
     lum = rp.mean(-1)
     rope = np.median(rp[lum >= np.percentile(lum, 70)], 0)
-    return straw, np.asarray(PAPER, np.float32), lift(rope, 0.8, 1.3)
+    print("SCAN_TONES", [[round(float(c), 3) for c in s] for s in straw], [round(float(c), 3) for c in lift(rope, 0.8, 1.3)])
+    # (item 1324: all white, the straw and the ropes as the paper; the scan's tones above, as they were taken till then, printed to compare)
+    return np.array([WHITE] * 3, np.float32), np.asarray(PAPER, np.float32), np.asarray(WHITE, np.float32)
 
 
 def median3(a):
@@ -1002,6 +1010,12 @@ def mend(side):
         px = np.concatenate(inks[nm]) if inks.get(nm) else np.zeros((0, 3), np.float32)
         col[nm] = tuple(float(c) for c in np.median(px, 0)) if len(px) > 50 else dflt
         print("INK", nm, len(px), [round(c, 3) for c in col[nm]])
+    # (item 1324, the owner's 「不要褐色」: the scan's black (a warm one) and its brown print (地酒, 伝統手造り純米酒, barrel 1's 登録商標) each a
+    # neutral grey as dark as it was; the red seals kept red)
+    for nm in ("black", "grey"):
+        g = sum(col[nm]) / 3
+        col[nm] = (g, g, g)
+    print("INK_NEUTRAL", {nm: [round(c, 3) for c in col[nm]] for nm in col})
     straw, paper, rope_hi = toon_colours(S)
     print("TOON_COLOURS", [[round(float(c), 3) for c in s] for s in straw], [round(float(c), 3) for c in paper],
           [round(float(c), 3) for c in rope_hi])
