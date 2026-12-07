@@ -100,7 +100,7 @@
 }
 .stock-panel .chiller-bin:not(.is-still):hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--zone, #a08a5c) 60%, transparent); box-shadow: 0 6px 14px rgb(59 42 32 / 0.14); }
 .stock-panel .chiller-bin.is-taken { border-color: #c4442f; background: color-mix(in srgb, #c4442f 10%, var(--card)); }
-.stock-panel :is(.chiller-bin-en, .drink-bin-sub, .chiller-bin-info small, .stock-note) { color: var(--ink-soft); }
+.stock-panel :is(.chiller-bin-en, .chiller-bin-has, .drink-bin-sub, .chiller-bin-info small, .stock-note) { color: var(--ink-soft); }
 .stock-panel .chiller-bin-info b { color: #2f8a4c; }
 :root[data-theme='dark'] .stock-panel .chiller-bin-info b { color: #7fd69a; }
 .stock-panel .chiller-bin-info b.is-zero { color: #c4442f; }

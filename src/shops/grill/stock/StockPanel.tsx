@@ -12,7 +12,7 @@ import { nameIn, tl, type Lang } from '@/data/i18n'
 import type { Dish } from '@/data/menu'
 import { SeasoningArt } from '@/ui/art/SeasoningArt'
 import { SEASONINGS, SEASON_COST, type Seasoning } from '@/data/recipes'
-import { STORAGES, stockNameOf, storageName, storageOf, type Storage } from '@/data/storage'
+import { STORAGES, stockLabelOf, stockNameOf, storageName, storageOf, type Storage } from '@/data/storage'
 import { PAR, STOCK_CAP, inPacks, keepsDry, packOf, roomFor } from '@/game/money/economy'
 import { freshGrade } from '@/game/stock/freshness'
 import { lotGrades, type Lot } from '@/game/stock/lots'
@@ -204,6 +204,8 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
   const bin = (x: Dish['items'][number]) => {
     const n = p.quantities[x.id] ?? 0
     const name = stockNameOf(x.id, lang) ?? nameIn(lang, x)
+    // (what's in it on a line of its own under its name (item 1309): in brackets after the name it was cut off, the name's line too narrow)
+    const kept = stockLabelOf(x.id, lang)
     const cost = p.unitCost(x.id)
     const have = stock[x.id] ?? 0
     const out = have <= 0
@@ -228,12 +230,13 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
         onKeyDown={(e) => { if (research && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); p.onAdd(x.id) } }}>
         <span className="chiller-bin-head">
           <FoodArt id={pack > 1 ? 'RiceBag' : x.id} store={storageOf(x.id)} band />
-          <FitLine className="chiller-bin-name">{name}</FitLine>
+          <FitLine className="chiller-bin-name">{kept?.name ?? name}</FitLine>
           {n > 0 && <span key={n} className="chiller-taken" aria-hidden="true">{tl(lang, '試', '試', 'Try')}×{n}</span>}
+          {kept?.has && <FitLine className="chiller-bin-has" min={8}>{kept.has}</FitLine>}
         </span>
         {/* (its English under it, for the Chinese and Japanese: in English it'd only say the name again, so its line's left blank, the card
             as tall as the others) */}
-        {x.en && <span className="chiller-bin-en" lang="en" aria-hidden={lang === 'en' || undefined}>{lang === 'en' ? ' ' : stockNameOf(x.id, 'en') ?? x.en}</span>}
+        {x.en && <span className="chiller-bin-en" lang="en" aria-hidden={lang === 'en' || undefined}>{lang === 'en' ? ' ' : stockLabelOf(x.id, 'en')?.name ?? x.en}</span>}
         {/* (the bar is how full its room is, said over it (the owner's: a green bar with nothing to say what it was, taken for the freshness
             under it): its stock against STOCK_CAP, 滿載 once it's full; orange while it's under the usual stock (PAR)) */}
         <span className={`chiller-cap${full ? ' is-full' : ''}`} aria-hidden="true">

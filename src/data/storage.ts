@@ -26,16 +26,21 @@ export const STORAGES: { id: Storage; zh: string; ja: string; en: string; temp: 
 ]
 export const storageName = (s: (typeof STORAGES)[number], lang: Lang) => (lang === 'ja' ? s.ja : lang === 'en' ? s.en : s.zh)
 
+type Names = { zh: string; ja: string; en: string }
 /** what a food is called where it's kept, where that's other than the dish (the rice balls are kept as the white rice they're made of, the
- * owner's: grilled with soy sauce) */
-const STOCK_NAMES: Record<string, { zh: string; ja: string; en: string }> = {
+ * owner's: grilled with soy sauce); `has`, what's in it, where its name says (item 1309: kept apart from the name, a stock card's line
+ * under it) */
+const STOCK_NAMES: Record<string, Names & { has?: Partial<Names> }> = {
   // (the kitchen's dishes' own food (items 461, 469): their eggs, oil and nori kept apart, as supplies)
-  Tamagoyaki: { zh: '玉子燒高湯（柴魚高湯、砂糖、醬油）', ja: '玉子焼きの出汁', en: 'Tamagoyaki dashi' },
-  Omurice: { zh: '雞肉炒飯料（雞肉、洋蔥、番茄醬）', ja: 'チキンライスの具', en: 'Chicken rice fixings' },
-  HandRoll: { zh: '手卷料（醋飯、小黃瓜、鮭魚）', ja: '手巻きの具（酢飯、きゅうり、鮭）', en: 'Hand roll fixings' },
-  EggDropSoup: { zh: '蛋花湯湯底（高湯、蔥）', ja: 'かき玉汁の出汁', en: 'Egg-drop soup stock' },
+  Tamagoyaki: { zh: '玉子燒高湯', ja: '玉子焼きの出汁', en: 'Tamagoyaki dashi', has: { zh: '柴魚高湯、砂糖、醬油' } },
+  Omurice: { zh: '雞肉炒飯料', ja: 'チキンライスの具', en: 'Chicken rice fixings', has: { zh: '雞肉、洋蔥、番茄醬' } },
+  HandRoll: { zh: '手卷料', ja: '手巻きの具', en: 'Hand roll fixings', has: { zh: '醋飯、小黃瓜、鮭魚', ja: '酢飯、きゅうり、鮭' } },
+  EggDropSoup: { zh: '蛋花湯湯底', ja: 'かき玉汁の出汁', en: 'Egg-drop soup stock', has: { zh: '高湯、蔥' } },
   Fries: { zh: '冷凍薯條', ja: '冷凍フライドポテト', en: 'Frozen fries' },
-  Tempura: { zh: '天婦羅料（蝦、地瓜、紫蘇、天婦羅粉）', ja: '天ぷらの種（海老、さつまいも、大葉、天ぷら粉）', en: 'Tempura (prawns, sweet potato, shiso, batter)' },
+  Tempura: {
+    zh: '天婦羅料', ja: '天ぷらの種', en: 'Tempura',
+    has: { zh: '蝦、地瓜、紫蘇、天婦羅粉', ja: '海老、さつまいも、大葉、天ぷら粉', en: 'prawns, sweet potato, shiso, batter' },
+  },
   Onigiri: { zh: '越光米（袋裝）', ja: 'コシヒカリ（袋）', en: 'Koshihikari rice (bag)' },
   // (the vegetables as they're kept, raw: the dish is the grilled one)
   Onion: { zh: '洋蔥', ja: '玉ねぎ', en: 'Onion' },
@@ -51,7 +56,15 @@ const STOCK_NAMES: Record<string, { zh: string; ja: string; en: string }> = {
   // (item 1193: kept as it comes, in its husk; the dish is the grilled one)
   GrilledCorn: { zh: '玉米（帶皮）', ja: 'とうもろこし（皮付き）', en: 'Corn on the cob' },
 }
-export const stockNameOf = (id: string, lang: Lang): string | null => {
+/** its name where it's kept and what's in it, apart: a stock card's name line and the line under it (item 1309: what's in it in brackets
+ * after the name, 天婦羅料（蝦、地瓜、紫蘇、天婦羅粉）, didn't fit on the card's name line even set at the smallest) */
+export const stockLabelOf = (id: string, lang: Lang): { name: string; has: string | null } | null => {
   const n = STOCK_NAMES[id]
-  return n ? (lang === 'ja' ? n.ja : lang === 'en' ? n.en : n.zh) : null
+  return n ? { name: lang === 'ja' ? n.ja : lang === 'en' ? n.en : n.zh, has: n.has?.[lang] ?? null } : null
+}
+/** its name where it's kept written out whole, what's in it in brackets after it (the recipe book's list of what goes into a dish, a stock
+ * card's label) */
+export const stockNameOf = (id: string, lang: Lang): string | null => {
+  const n = stockLabelOf(id, lang)
+  return n && (!n.has ? n.name : lang === 'en' ? `${n.name} (${n.has})` : `${n.name}（${n.has}）`)
 }

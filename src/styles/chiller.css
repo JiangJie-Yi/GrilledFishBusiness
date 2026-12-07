@@ -149,6 +149,16 @@
   text-overflow: ellipsis;
 }
 
+/* (what's in it, on a line of its own under its name (item 1309): 天婦羅料, and under it 蝦、地瓜、紫蘇、天婦羅粉; in brackets after the name
+   it was cut off, the name's line too narrow for it even set at the smallest) */
+.chiller-bin-has {
+  flex-basis: 100%;
+  margin-top: -2px;
+  font-size: 10.5px;
+  line-height: 1.2;
+  color: #5a7388;
+}
+
 .chiller-bin-info {
   display: flex;
   justify-content: space-between;
