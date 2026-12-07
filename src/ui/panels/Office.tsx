@@ -144,7 +144,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
   // turned back to)
   const focusAt = useSyncExternalStore(onOfficeFocus, officeFocusAt)
   useEffect(() => {
-    if (!focusAt || tab !== 'staff' || OFFICE_FOCUS.ask !== 'lodge' || !OFFICE_FOCUS.staff || performance.now() - focusAt > ASK_FRESH_MS) return
+    if (!focusAt || tab !== 'staff' || OFFICE_FOCUS.ask === 'stay' || !OFFICE_FOCUS.staff || performance.now() - focusAt > ASK_FRESH_MS) return
     const el = document.getElementById(`ofc-${OFFICE_FOCUS.staff}`)
     if (!el) return
     el.scrollIntoView({ behavior: 'smooth', block: 'center' })

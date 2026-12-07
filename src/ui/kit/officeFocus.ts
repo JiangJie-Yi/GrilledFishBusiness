@@ -4,7 +4,9 @@
  * 關係. The log's line has a button (app/chatLog): pressed, the office opens on that tab, their card's brought into view and lit a moment
  * (Office), 關係 shows her (Relations). Which one was last asked for, and when (performance.now(), so each press lights it again).
  */
-export type StaffAsk = 'lodge' | 'stay'
+// (`mood`: one so unhappy they may quit (autoPilot's warning): nothing to answer, their card on 人事 to see to them on (praise, a rest, the
+// staff dinner over the cards))
+export type StaffAsk = 'lodge' | 'stay' | 'mood'
 export type AskLink = { staff: string; ask: StaffAsk }
 
 export const OFFICE_FOCUS: { staff: string | null; ask: StaffAsk | null; at: number } = { staff: null, ask: null, at: 0 }
@@ -24,6 +26,7 @@ export const onOfficeFocus = (f: () => void) => {
 export const officeFocusAt = () => OFFICE_FOCUS.at
 /** the office's tab a request's answered on */
 export const askTab = (ask: StaffAsk): 'staff' | 'bonds' => (ask === 'stay' ? 'bonds' : 'staff')
-/** whether a request's still waiting for its answer (their rota's: `lodgeAsk` set, `compAsk` 0 or more) */
+/** whether a request's still waiting for its answer (their rota's: `lodgeAsk` set, `compAsk` 0 or more); one unhappy, while they're still
+ * with the shop */
 export const askOpen = (l: AskLink, rota: { lodgeAsk?: number; compAsk?: number } | undefined) =>
-  !!rota && (l.ask === 'lodge' ? rota.lodgeAsk !== undefined : (rota.compAsk ?? -1) >= 0)
+  !!rota && (l.ask === 'lodge' ? rota.lodgeAsk !== undefined : l.ask === 'stay' ? (rota.compAsk ?? -1) >= 0 : true)

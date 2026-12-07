@@ -258,7 +258,7 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
             `${personName(w, lang)} handed in their notice: "Boss, today's my last day..." (their bond under ${LOW_BOND} ${QUIT_AFTER} days running)`))
           for (const w of warns) talk('staff', tl(lang, `${personName(w, lang)}看起來很不開心，再這樣下去可能會辭職（稱讚、員工聚餐、讓人休息會好一點）`,
             `${personName(w, lang)}はかなり不満そうだ。このままだと辞めるかも（褒める、食事会、休ませる）`,
-            `${personName(w, lang)} looks very unhappy and may quit (praise, a staff dinner or rest would help)`))
+            `${personName(w, lang)} looks very unhappy and may quit (praise, a staff dinner or rest would help)`), undefined, undefined, { staff: w.id, ask: 'mood' })
         }
         // (a bill still not paid with the last customer gone (their figure gone some way without getting to the till): paid on their way out
         // as anyone's is (item 210: counted as paid, its money in hand with no card's fee and never in the drawer), a card's or cash into the
