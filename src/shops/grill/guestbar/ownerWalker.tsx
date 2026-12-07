@@ -33,6 +33,8 @@ const OWNER_STOOP = 0.36
  * given up, a little wider: his legs bent), the joint between come down with it, his feet where they were. His huff as he says who broke
  * it (game/spills' CROSS_S): how long it lasts, how far he's shaken side to side by it, how much he swells up with it */
 const OWNER_SQUAT = 0.3, HUFF_S = 0.5, HUFF = 0.05, HUFF_UP = 0.06
+/** (items 1299, 1303) how long his right hand takes out to what it holds, and back (a server's reach's REACH_S) */
+const OWNER_HOLD_S = 0.3
 const WAS_AT = new THREE.Vector3(), TALL_BOX = new THREE.Box3(), TALL_SIZE = new THREE.Vector3()
 /** (item 1298) his head's top in his own frame, for the mark over it: his drawn body's own box as he stands, its skin's bones put on it (the
  * box round all of his figure, what he carries hidden too, came out two thirds again as tall: the mark and its steam hung half his height
@@ -58,6 +60,10 @@ function OwnerWalkerImpl() {
   const tall = useRef<{ world: number; own: number } | null>(null)
   /** his hands (the model's own nodes) and where they rest, found once he's drawn */
   const hands = useRef<{ node: THREE.Object3D; at: THREE.Vector3; q: THREE.Quaternion; upper: boolean }[] | null>(null)
+  /** (items 1299, 1303) how far his right hand's out at what it holds (eased, 0 to 1), and where that is (his hand's bone's parent's frame:
+   * kept as it was let go, to ease back from) */
+  const holdLin = useRef(0)
+  const holdTo = useRef(new THREE.Vector3())
   /** (item 1129) how far he's bent at the waist just now, and where his model stands in his figure upright */
   const stoop = useRef(0)
   const squat = useRef(0)
@@ -144,9 +150,15 @@ function OwnerWalkerImpl() {
     // (washing a plate up by hand (item 174): each hand where the washing has it, in the world: the left on the plate, the right with the sponge)
     // (or both at a job's places in the world: the open sake bottle as he pours a customer's tokkuri at the sake station (item 177))
     const washHands = (o.parent?.userData.washHands ?? o.parent?.userData.handsAt) as { left: THREE.Vector3; right: THREE.Vector3 } | undefined
+    // (items 1299, 1303: a drink in his right hand, the world's point its palm's at (GuestBar3D's holdR: taken up off the floor, carried to
+    // its fridge and put back in it), eased out to it and back as a reach is, his other hand let hang; and squatted down to it on the floor
+    // (`stoop`), as for the sweep)
+    const holdR = o.parent?.userData.holdR as THREE.Vector3 | undefined
+    holdLin.current = Math.min(1, Math.max(0, holdLin.current + (holdR ? 1 : -1) * dt / OWNER_HOLD_S))
+    const holdK = holdLin.current * holdLin.current * (3 - 2 * holdLin.current)
     // (stooped over the small broom while he sweeps, upright after: bent at the waist, item 1129, his figure upright under it)
     // (leant in a little as he walks, item 1055)
-    const stooped = sweep !== undefined || floorWipe !== undefined
+    const stooped = sweep !== undefined || floorWipe !== undefined || !!o.parent?.userData.stoop
     o.rotation.x += ((stooped ? 0 : scrub !== undefined || washHands ? OWNER_BEND * 0.35 : LEAN * k) - o.rotation.x) * 0.2
     stoop.current += ((stooped ? OWNER_STOOP : 0) - stoop.current) * 0.2
     squat.current += ((stooped ? OWNER_SQUAT : 0) - squat.current) * 0.2
@@ -164,7 +176,7 @@ function OwnerWalkerImpl() {
         model.position.set(modelAt.current.x, modelAt.current.y + J.y - (J.y * c - J.z * s) - J.y * sq, modelAt.current.z + J.z - (J.y * s + J.z * c))
       }
     }
-    const posing = sweep !== undefined || scrub !== undefined || floorWipe !== undefined || !!washHands
+    const posing = sweep !== undefined || scrub !== undefined || floorWipe !== undefined || !!washHands || holdK > 0
     // (each hand's palm, where it's drawn, from its bone's origin, in the bone's parent's frame: worked out afresh each frame he's at a job,
     // his whole figure's matrices and its skin's brought up to date first (item 174: worked out once, as he came to a job and leant in, it
     // came out a hand's width off, and stayed so: his hands a hand's width off the plate and the sponge, the broom's handle, the cloth))
@@ -182,6 +194,14 @@ function OwnerWalkerImpl() {
       }
       const parent = h.node.parent
       const palm = parent.worldToLocal(h.node.localToWorld(drawnCentre(o, h.node))).sub(parent.worldToLocal(h.node.getWorldPosition(OWNER_BONE)))
+      if (holdK > 0 && !washHands && scrub === undefined && floorWipe === undefined && sweep === undefined) {
+        if (h.upper) {
+          if (holdR) holdTo.current.copy(parent.worldToLocal(OWNER_HAND.copy(holdR))).sub(palm)
+          h.node.position.lerpVectors(h.at, holdTo.current, holdK)
+        } else h.node.position.copy(h.at)
+        h.node.quaternion.copy(h.q)
+        continue
+      }
       if (washHands) {
         h.node.position.copy(parent.worldToLocal(OWNER_HAND.copy(h.upper ? washHands.right : washHands.left))).sub(palm)
         continue

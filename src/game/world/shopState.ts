@@ -99,7 +99,8 @@ export const STAFF_GAZE = keep(import.meta.hot, 'STAFF_GAZE', new Map<string, { 
 /** a word said by one of the staff (or the owner, 'owner'), shown over their head till `until` (performance.now()); said a character at a
  * time (item 1088, game/world/speechPace's crewWord): from `at`, at `pace`, each stop after a mark `breath` as long (item 1099: their own
  * way of speaking), all out at `out` (their mouth moving till then) */
-export type StaffWord = { key: number; id: string; text: string; until: number; at: number; pace: number; breath: number; out: number }
+/** (items 1299, 1303: `soft` said to themselves, low (a mutter): its bubble quieter, StaffWords' is-mutter) */
+export type StaffWord = { key: number; id: string; text: string; until: number; at: number; pace: number; breath: number; out: number; soft?: boolean }
 export const STAFF_TALK: StaffWord[] = keep(import.meta.hot, 'STAFF_TALK', [])
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __staffTalk: STAFF_TALK })
 /** a word from one of the staff or the owner from inside the scene, over their head and in the day's log (App sets it to its own sayStaff) */

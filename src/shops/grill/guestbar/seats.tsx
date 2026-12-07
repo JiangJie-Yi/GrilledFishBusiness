@@ -171,7 +171,10 @@ export function billFor(x: { id: number; items?: number; drink?: DrinkId }) {
 export const TRAY_ERRANDS = new Set(['tidyGo', 'tidy', 'washGo', 'wash', 'handGo', 'handwash', 'toBox', 'boxTake', 'toTill', 'hand', 'toStand', 'standPut', 'skTrayGo', 'skTake',
   'skSinkGo', 'skWash', 'skHolderGo', 'skPut', 'tillGo', 'tillAt', 'sweepGo', 'sweepLook', 'sweep', 'wipeFloor', 'prepGo', 'prepWipe', 'prepLay', 'closeGo', 'closeTake',
   // (item 1304: to the sweeping things in the stock room and back with them)
-  'kitGo', 'kitWait', 'kitIn', 'kitTake', 'kitHold', 'kitDump', 'kitPut'])
+  'kitGo', 'kitWait', 'kitIn', 'kitTake', 'kitHold', 'kitDump', 'kitPut',
+  // (items 1299, 1303: to a drink lying on the floor, taken up, carried to its fridge in the right hand and put back; or, no room in either
+  // fridge, into the stock room with it, item 1299)
+  'strayGo', 'strayUp', 'strayCarry', 'strayPut', 'strayStowGo', 'strayStowWait', 'strayStowIn', 'strayStow'])
 /** figures placed where they are at least once since they were put in the scene (till then hidden, item 242) */
 export const placedOnce = new WeakSet<THREE.Object3D>()
 /** a walk that stops a while at a point along it: how far along, at a time when it would have been `d` */

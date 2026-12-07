@@ -7,7 +7,7 @@ import { StaticBatch, type BatchParts } from '@/scene/render/StaticBatch'
 import { glowLeave, glowOff, glowOn, glowOnly } from '@/scene/interact/hoverGlow'
 import { BOSS_DRINK, BOSS_FX } from '@/shops/grill/staff/Boss'
 import { depthOf } from '@/game/stock/drinkStock'
-import { FRIDGE_AT, FRIDGE_STATE, FRIDGE_STOCK, FRIDGE_UNITS, isCan, moveDrink, moveOut, pullOut, putBack, tableHit, type DrinkId } from '@/shops/grill/bar'
+import { FRIDGE_AT, FRIDGE_STATE, FRIDGE_STOCK, FRIDGE_UNITS, STRAY, isCan, moveDrink, moveOut, pullOut, putBack, tableHit, type DrinkId } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
 import { aimTip, setTip } from '@/scene/interact/hoverTip'
 import { TIP_AXIS, SPIN_AXIS, TIP_Q, SPIN_Q, ROLL_R, LEAN_AXIS, TUMBLE_Q, TUMBLE_UP, SLIDE_FRICTION, BOUNCE_KEEP, THROW_X, THROW_Z, LIFT_BOX, LIFT_AT, SHELF_TILT, riseAt, SLIDE_S, bakedShelves, drinkName, floorAt, breakBottle, KIND_OF } from './drinkKinds'
@@ -28,7 +28,6 @@ function FridgeStockImpl({ n = 0 }: { n?: number }) {
   const [, setVer] = useState(0)
   const seen = useRef(-1)
   const objs = useRef(new Map<string, THREE.Group>())
-  const dragKey = useRef<string | null>(null)
   // (the bottles on the shelves are drawn in one batch with the ranks behind them; each place is pointed at by an unseen stand-in, lit
   // round when the pointer's on it, and the bottle that's picked up drawn on its own while it's carried)
   const [lifted, setLifted] = useState<string | null>(null)
@@ -56,6 +55,12 @@ function FridgeStockImpl({ n = 0 }: { n?: number }) {
   const [baked, setBaked] = useState(() => bakedShelves(n))
   const batch = useRef<BatchParts | null>(null)
   const shown = useRef<{ now: string; api: BatchParts | null }>({ now: '', api: null })
+  // (items 1299, 1303: this fridge's frame, for the floor's staff putting a drink back into it from the floor (GuestBar3D))
+  useEffect(() => {
+    const host = root.current
+    STRAY.hosts[n] = host
+    return () => { if (STRAY.hosts[n] === host) STRAY.hosts[n] = null }
+  }, [n])
   useFrame((_, dt) => {
     if (seen.current !== FRIDGE_STOCK.ver) {
       seen.current = FRIDGE_STOCK.ver
@@ -73,7 +78,14 @@ function FridgeStockImpl({ n = 0 }: { n?: number }) {
         const key = `${r}-${k}`, c = id ? FRIDGE_STOCK.counts[n][r][k] : 0, before = had.current.get(key)
         had.current.set(key, c)
         if (before !== undefined && c > 0 && c < before && id === baked[r]?.[k]) { slides.current.set(key, { from: before - c, count: c }); setSliding((v) => v + 1) }
+        // (items 1299, 1303: one put in at its front by hand (bar's putBack): those already there pushed back a step as it goes in, it from a
+        // step out in front of the front one's place to it (the stocker's go in at the back from behind, nothing moved))
+        else if (before !== undefined && before > 0 && c === before + 1 && id === baked[r]?.[k]) {
+          const pi = STRAY.push.findIndex((p) => p.unit === n && p.r === r && p.k === k)
+          if (pi >= 0) { STRAY.push.splice(pi, 1); slides.current.set(key, { from: -1, count: c }); setSliding((v) => v + 1) }
+        }
       }))
+      for (let i = STRAY.push.length - 1; i >= 0; i--) if (STRAY.push[i].unit === n) STRAY.push.splice(i, 1)
     }
     const api = batch.current
     const now = `${FRIDGE_STOCK.ver}|${lifted}|${raised}|${slides.current.size ? [...slides.current.keys()].join(',') : ''}`
@@ -91,8 +103,9 @@ function FridgeStockImpl({ n = 0 }: { n?: number }) {
     if (host) {
       host.updateWorldMatrix(true, false)
       FRIDGE_STOCK.out.forEach((o, i) => {
-        const g = objs.current.get(`o${i}`)
-        if (!g || o.unit !== n || dragKey.current === `o${i}`) return
+        // (items 1299, 1303: each drawn as itself, not by its place in the list; one in a hand of the floor's staff where GuestBar3D has it)
+        const g = STRAY.drawn.get(o)
+        if (!g || o.unit !== n || o.drag || o.held) return
         if (o.w) {
           g.position.copy(host.worldToLocal(new THREE.Vector3(o.w[0], o.w[1], o.w[2])))
           g.quaternion.copy(host.getWorldQuaternion(new THREE.Quaternion()).invert())
@@ -238,8 +251,11 @@ function FridgeStockImpl({ n = 0 }: { n?: number }) {
     if (getEdit().on) return
     // (a drink in the fridge only with its door open: the glass is in the way otherwise)
     if (from.kind === 'slot' && !doorOpen()) return
+    // (items 1299, 1303: one the floor's staff have gone for to put back is theirs)
+    const entry = from.kind === 'out' ? FRIDGE_STOCK.out[from.i] : undefined
+    if (from.kind === 'out' && (!entry || entry.by !== undefined)) return
     ev.stopPropagation()
-    if (from.kind === 'out') { const o = FRIDGE_STOCK.out[from.i]; if (o) { o.tipped = false; o.tip = 0; o.roll = 0; o.lift = undefined; o.vx = o.vz = o.spin = o.ang = undefined } }
+    if (entry) { entry.tipped = false; entry.tip = 0; entry.roll = 0; entry.lift = undefined; entry.vx = entry.vz = entry.spin = entry.ang = undefined }
     // (lifted from its place among the others: its clink against them)
     const lifting = from.kind === 'slot' ? FRIDGE_STOCK.units[n][from.r]?.[from.k] : null
     if (lifting) bottleClink(isCan(lifting), FRIDGE_AT[n])
@@ -248,9 +264,12 @@ function FridgeStockImpl({ n = 0 }: { n?: number }) {
     const held = lifting ?? (from.kind === 'out' ? FRIDGE_STOCK.out[from.i]?.id : null)
     const mid = held ? shelfTall(held) / 2 : 0.11
     const key = from.kind === 'slot' ? `${from.r}-${from.k}` : `o${from.i}`
-    const grp = objs.current.get(key)
+    const grp = entry ? STRAY.drawn.get(entry) : objs.current.get(key)
     const host = root.current
     if (!grp || !host) return
+    // (where it is in the list as it's let go: a drink before it put back or broken meanwhile moves it up)
+    const oi = () => (entry ? FRIDGE_STOCK.out.indexOf(entry) : -1)
+    if (entry) entry.drag = true
     if (controls) controls.enabled = false
     document.body.classList.add('is-carrying')
     const plane = new THREE.Plane()
@@ -265,7 +284,6 @@ function FridgeStockImpl({ n = 0 }: { n?: number }) {
       return new THREE.Vector3((b.x - a.x) / s, (b.y - a.y) / s, (b.z - a.z) / s)
     }
     let leanX = 0, leanZ = 0
-    dragKey.current = key
     if (from.kind === 'slot') setLifted(key)
     // (carried on a level through where it was picked up (the owner's: on the fridge's upright front alone it lagged and swung off from the
     // pointer, seen from above, and stopped dead at the fridge's sides): wherever the pointer's ray meets that level, it's right there, a
@@ -345,7 +363,7 @@ function FridgeStockImpl({ n = 0 }: { n?: number }) {
       window.removeEventListener('pointerup', up)
       document.body.classList.remove('is-carrying')
       if (controls) controls.enabled = true
-      dragKey.current = null
+      if (entry) entry.drag = undefined
       setLifted(null)
       BOSS_FX.hover = false
       glowOff(grp)
@@ -354,10 +372,10 @@ function FridgeStockImpl({ n = 0 }: { n?: number }) {
         const w: [number, number, number] = [onTable.x, onTable.y, onTable.z]
         grp.position.set(0, 0, 0)
         if (from.kind === 'slot') pullOut(n, [from.r, from.k], 0, 0.5, w)
-        else moveOut(from.i, w)
+        else if (oi() >= 0) moveOut(oi(), w)
         // (set down near the boss: it's for him, and he comes over and drinks it)
         const boss = scene.getObjectByName('BossFollow')
-        const item = from.kind === 'slot' ? FRIDGE_STOCK.out[FRIDGE_STOCK.out.length - 1] : FRIDGE_STOCK.out[from.i]
+        const item = from.kind === 'slot' ? FRIDGE_STOCK.out[FRIDGE_STOCK.out.length - 1] : entry
         if (boss && item && !BOSS_DRINK.at && boss.getWorldPosition(new THREE.Vector3()).setY(onTable.y).distanceTo(onTable) < 3) {
           BOSS_DRINK.at = onTable.clone(); BOSS_DRINK.id = item.id; BOSS_DRINK.item = item; BOSS_DRINK.arrived = false
           // (handed him: a flash of the glow)
@@ -382,21 +400,22 @@ function FridgeStockImpl({ n = 0 }: { n?: number }) {
           }
         }
       }
-      const home = from.kind === 'slot' ? slotAt(from.r, from.k) : new THREE.Vector3(FRIDGE_STOCK.out[from.i].x, 0, FRIDGE_STOCK.out[from.i].z)
+      if (from.kind === 'out' && (!entry || oi() < 0)) return
+      const home = from.kind === 'slot' ? slotAt(from.r, from.k) : new THREE.Vector3(entry!.x, 0, entry!.z)
       grp.position.copy(home)
       if (inside && best) {
         if (from.kind === 'slot' && (best[0] !== from.r || best[1] !== from.k)) moveDrink(n, [from.r, from.k], best)
-        else if (from.kind === 'out') putBack(from.i, n, best)
+        else if (from.kind === 'out') putBack(oi(), n, best)
       } else if (!inside) {
         const x = THREE.MathUtils.clamp(px, -1.2, 1.2)
         // (where it was let go, out before the fridge; let go against its front, a little out from it, the others' places taken in turn)
         const z = pz > 0.35 ? Math.min(pz, 1.6) : 0.5 + 0.13 * (FRIDGE_STOCK.out.filter((o) => o.unit === n).length % 3)
-        let idx = from.kind === 'out' ? from.i : -1
+        let idx = from.kind === 'out' ? oi() : -1
         if (from.kind === 'slot') {
           pullOut(n, [from.r, from.k], x, z)
           idx = FRIDGE_STOCK.out.length - 1
         } else {
-          FRIDGE_STOCK.out[from.i].x = x
+          entry!.x = x
           FRIDGE_STOCK.ver++
         }
         // (let go above the floor, it drops from there; where it's to come down, found again (`base`: the frame below))
@@ -480,7 +499,8 @@ function FridgeStockImpl({ n = 0 }: { n?: number }) {
       })}
       {/* (what's been taken out, stood on the floor before the fridge) */}
       {FRIDGE_STOCK.out.map((o, i) => o.unit === n && (
-        <group key={`o${i}-${o.id}`} ref={reg(`o${i}`)} name={`drink-out-${n}-${i}`} position={[o.x, 0, o.z]} onPointerDown={(ev) => begin({ kind: 'out', i }, ev)}
+        <group key={o.uid ?? `o${i}-${o.id}`} ref={(g) => { if (g) STRAY.drawn.set(o, g); else if (!FRIDGE_STOCK.out.includes(o)) STRAY.drawn.delete(o) }}
+          name={`drink-out-${n}-${i}`} position={[o.x, 0, o.z]} onPointerDown={(ev) => begin({ kind: 'out', i: FRIDGE_STOCK.out.indexOf(o) }, ev)}
           onPointerOver={(ev) => { document.body.style.cursor = 'grab'; glowOnly(ev.eventObject); aimTip(ev); setTip({ title: drinkName(o.id), hint: '拖曳移動，放回櫃子或遞給客人' }) }} onPointerOut={(ev) => { document.body.style.cursor = ''; glowLeave(ev.eventObject); setTip(null) }}>
           <DrinkBottle id={o.id} wet />
         </group>

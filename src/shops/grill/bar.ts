@@ -868,10 +868,23 @@ export const FRIDGE_STOCK = keep(import.meta.hot, 'FRIDGE_STOCK', {
   // fridge's frame (its own floor is a centimetre under it))
   // (`vx`, `vz`: thrown (item 248), how fast it's going along the floor, in the air and sliding after; `spin`, `ang`: how fast it tumbles
   // end over end in the air and how far it's gone round, about (`ax`, 0, `az`); none of it kept in the save, which keeps only the places)
+  // (items 1299, 1303: `uid` its own for as long as it's out (what draws it is kept by it, not by its place in the list: a drink before it put
+  // back or broken, the rest moved up the list, and each was drawn a frame as another); `from` the place it was taken out of; `by` which of the
+  // floor's staff (a server's index, the owner's when he serves) has gone for it to put it back, `held` it's in their hand (GuestBar3D draws
+  // it there); `drag` the player has it)
   out: [] as { id: DrinkId; unit: number; x: number; z: number; w?: [number, number, number]; fy?: number; vy?: number; fell?: number; tip?: number; roll?: number; tipped?: boolean; lift?: number; hit?: boolean
-    base?: number; vx?: number; vz?: number; spin?: number; ang?: number; ax?: number; az?: number }[],
+    base?: number; vx?: number; vz?: number; spin?: number; ang?: number; ax?: number; az?: number
+    uid?: number; from?: [number, number]; by?: number; held?: boolean; drag?: boolean }[],
   ver: 0,
 })
+/** (items 1299, 1303) the next drink out's own number (FRIDGE_STOCK.out's `uid`) */
+const OUT_UID = keep(import.meta.hot, 'OUT_UID', { n: 1 })
+/** (items 1299, 1303) what draws each drink that's out (dining/fridgeStock's, by the drink: GuestBar3D moves one in a hand with it), and each
+ * fridge's frame its drinks are drawn in (that fridgeStock's own); a place a drink's just been put into from the front by hand, its others
+ * there pushed back a step as it goes in (fridgeStock slides them, as it does those behind one taken from the front the other way) */
+export const STRAY = keep(import.meta.hot, 'STRAY', { drawn: new Map<object, THREE.Object3D>(), hosts: [null, null] as (THREE.Object3D | null)[],
+  push: [] as { unit: number; r: number; k: number }[] })
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __stray: STRAY, __pullOut: pullOut })
 /** a fridge's places as game/drinkStock takes them (its own rows and counts, changed in place) */
 export const placesOf = (unit: number): Places<DrinkId> => ({ rows: FRIDGE_STOCK.units[unit], counts: FRIDGE_STOCK.counts[unit] })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __stock: FRIDGE_STOCK, __fridgeUnits: FRIDGE_UNITS })
@@ -946,7 +959,7 @@ export function moveDrink(unit: number, from: [number, number], to: [number, num
 export function pullOut(unit: number, from: [number, number], x: number, z: number, w?: [number, number, number]) {
   const id = takeFromPlace(placesOf(unit), from[0], from[1])
   if (!id) return
-  FRIDGE_STOCK.out.push({ id, unit, x, z, w })
+  FRIDGE_STOCK.out.push({ id, unit, x, z, w, uid: OUT_UID.n++, from: [from[0], from[1]] })
   FRIDGE_STOCK.ver++
 }
 /** a drink that's out is set down somewhere else on a table */
@@ -990,10 +1003,28 @@ export function tableHit(ray: THREE.Ray): THREE.Vector3 | null {
   best.sort((a, b) => a.t - b.t)
   return best[0]?.p ?? null
 }
-/** and puts one back, into an empty place or among its own kind with room */
+/** and puts one back, into an empty place or among its own kind with room: in at the front by hand, those there pushed back a step as it goes
+ * in (items 1299, 1303: it went in at the back of them, the one in hand gone from the front and one more shown at the back) */
 export function putBack(index: number, unit: number, to: [number, number]) {
   const o = FRIDGE_STOCK.out[index]
+  const had = FRIDGE_STOCK.counts[unit]?.[to[0]]?.[to[1]] ?? 0
   if (!o || !putInPlace(placesOf(unit), to[0], to[1], o.id)) return false
+  if (had > 0) STRAY.push.push({ unit, r: to[0], k: to[1] })
+  STRAY.drawn.delete(o)
+  FRIDGE_STOCK.out.splice(index, 1)
+  FRIDGE_STOCK.ver++
+  return true
+}
+
+/** (item 1299) a drink off the floor with no room for it in a fridge (its kind's places full in both), put away with the back stock in the
+ * stock room by whoever took it up: the shop's stock as it was, one more in the back instead of in a fridge (the stock keeper fills the
+ * fridges from there) */
+export function stowBack(index: number) {
+  const o = FRIDGE_STOCK.out[index]
+  if (!o) return false
+  DRINK_BACK.back = { ...DRINK_BACK.back, [o.id]: (DRINK_BACK.back[o.id] ?? 0) + 1 }
+  DRINK_BACK.ver++
+  STRAY.drawn.delete(o)
   FRIDGE_STOCK.out.splice(index, 1)
   FRIDGE_STOCK.ver++
   return true
