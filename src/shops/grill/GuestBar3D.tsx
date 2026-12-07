@@ -3372,6 +3372,25 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   HAND_WASH.grabSponge = (x, y) => grabSponge(x, y)
   const liftRef = useRef(liftOut)
   liftRef.current = liftOut
+  /** (item 1331, the owner's 「可用拖曳的方式，盡可能靈活些」) a press on one of the basin's pile under the top one takes up that one, not the
+   * top one: the two change places in the pile (as the sponge's rubbing has them, item 681), and it's carried as the top one is */
+  const liftUnder = (k: number, x: number, y: number) => {
+    const h = hand.current, s = under.current[k], o = soakObjs.current[k]
+    if (getEdit().on || HAND_WASH.held || !h || h.phase !== 'soak' || !s || !o?.visible) return false
+    under.current[k] = h
+    setPattern(soakIns.current[k], h.design)
+    showKind(soakIns.current[k], h.kind)
+    if (handObj.current) { RUB_SWAP.copy(handObj.current.position); handObj.current.position.copy(o.position); o.position.copy(RUB_SWAP) }
+    h.rub = false
+    s.phase = 'soak'; s.rub = false
+    hand.current = s
+    setPattern(handIn.current, s.design)
+    showKind(handIn.current, s.kind)
+    HAND_WASH.soaking = true
+    return liftOut(x, y)
+  }
+  const liftUnderRef = useRef(liftUnder)
+  liftUnderRef.current = liftUnder
   /** the press on the dirty stack (or one of its plates): the plate taken up */
   const takeUp = (e: ThreeEvent<PointerEvent>) => {
     if (e.nativeEvent.button !== 0) return
@@ -9445,12 +9464,24 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (at) HAND_TO.copy(f.worldToLocal(HAND_W.copy(at)))
         else HAND_TO.copy(o.position)
         o.position.lerp(HAND_TO, Math.min(1, step * 18))
-        o.rotation.set(0.15, 0, 0.06 * Math.sin(now / 260))
+        // (item 1331, the owner's 「我開水龍頭時，盤子不須直接過去」「可用拖曳的方式，盡可能靈活些」: held under the running tap, anywhere its
+        // stream falls on it, it's rinsed as it's held there (as fast as lying under it), tipped a little more to the stream, the stream
+        // stopped on its face, a splash as it comes under it; moved out from under it, it isn't. Let go, it lies where it was let go)
+        const spout = inBar('SinkSpoutTip', endOf(1))
+        const rinsing = (SINK.tap || SINK.washing) && plateOver.current === 'basin' && Math.hypot(o.position.x - spout.x, o.position.z - spout.z) < SINK_PLATE_R.v
+        h.at = rinsing ? 'tap' : null
+        if (rinsing) {
+          h.dirt = handClean(h.dirt, step, 'tap', { sponge: false, soap: false, scrub: 0 })
+          for (const sm of smearsOf(handIn.current)) { (sm.material as THREE.MeshBasicMaterial).opacity = smearOpacity(h.dirt); sm.visible = h.dirt > CLEAN_AT }
+          if (h.dirt <= CLEAN_AT && !h.shone) { h.shone = true; plateClink(o.getWorldPosition(SOUND_AT)); h.said = 0 }
+        }
+        if (rinsing !== h.wet) { h.wet = rinsing; if (rinsing) washSplash(o.getWorldPosition(SOUND_AT)) }
+        o.rotation.set(rinsing ? 0.32 : 0.15, 0, 0.06 * Math.sin(now / 260))
         o.visible = true
-        if (!bossWash.current) HAND_WASH.stream = null
+        if (!bossWash.current) HAND_WASH.stream = rinsing ? f.localToWorld(HAND_STREAM.copy(o.position)) : null
         if (now - h.said > 200) {
           h.said = now
-          setTip({ title: '盤子', hint: handSays(null, h.dirt, { sponge: SINK.sponge, soap: false, basketFull: DRAIN.n >= DRAIN_CAP, held: true }) })
+          setTip({ title: '盤子', hint: handSays(h.at, h.dirt, { sponge: SINK.sponge, soap: false, basketFull: DRAIN.n >= DRAIN_CAP, held: true }) })
         }
       } else if (h && o && f) {
         const floor = inBar('SinkBasinFloor', endOf(1)), wtop = inBar('SinkWaterTop', endOf(1)), spout = inBar('SinkSpoutTip', endOf(1))
@@ -9465,21 +9496,21 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 681: the sponge on it anywhere over its face, the sponge's own half reaching past the rim (at the rim's edge, a hair off, it
         // wasn't rubbing: rubbed to and fro over it, a third of the moves went by it))
         h.rub = SINK.sponge && h.dirt > CLEAN_AT && spongeOnPlate(o, 1.5)
-        // (where it lies: under the tap halfway down to the basin's floor, tipped to the stream; in the water over the drain at its top; with
-        // no water, just over the basin's floor)
-        if (h.at === 'tap') HAND_TO.set(spout.x, floor.y + (spout.y - floor.y) * 0.45, spout.z)
-        else if (h.at === 'water') HAND_TO.set(lx, floor.y + (wtop.y - floor.y) * Math.min(1, Math.max(0, SINK.water)) - 0.004, lz)
+        // (where it lies, where it was let go: in the water at its top; with no water, just over the basin's floor. Item 1331, the owner's
+        // 「我開水龍頭時，盤子不須直接過去」: one lying within its rim of the spout went up to it the moment the water was turned on, halfway
+        // from the basin's floor, tipped to the stream; it stays where it lies now, the stream on it there if it falls on it, and it's held
+        // under the tap by the player, carried (the drag, above))
+        if (water) HAND_TO.set(lx, floor.y + (wtop.y - floor.y) * Math.min(1, Math.max(0, SINK.water)) - 0.004, lz)
         else HAND_TO.set(lx, floor.y + 0.05, lz)
-        // (on those under it where it lies, if any (item 638); on the servers' stack, if it's over it (item 685), the tap's stream or not)
+        // (on those under it where it lies, if any (item 638); on the servers' stack, if it's over it (item 685))
         let below = 0
         for (const u of under.current) if (Math.hypot((u.lay ? u.lay.x : floor.x) - lx, (u.lay ? u.lay.z : floor.z) - lz) < SINK_PLATE_R.v) below++
-        const ax = h.at === 'tap' ? spout.x : lx, az = h.at === 'tap' ? spout.z : lz
-        const base = basinBase(floor, ax, az, h.kind), onStack = base > floor.y + 0.012
-        if ((h.at !== 'tap' && below) || onStack) HAND_TO.y = Math.max(HAND_TO.y, base + below * PILE_STEP + 0.006)
+        const base = basinBase(floor, lx, lz, h.kind), onStack = base > floor.y + 0.012
+        if (below || onStack) HAND_TO.y = Math.max(HAND_TO.y, base + below * PILE_STEP + 0.006)
         // (clean: lifted a little in the water, bobbing, to be taken out (item 606))
         if (h.dirt <= CLEAN_AT) HAND_TO.y += 0.02 + 0.004 * Math.sin(now / 320)
         o.position.lerp(HAND_TO, Math.min(1, step * 12))
-        o.rotation.set(h.at === 'tap' ? 0.5 : 0, 0, h.rub ? 0.1 * Math.sin(now / 110) * h.scrub : 0)
+        o.rotation.set(0, 0, h.rub ? 0.1 * Math.sin(now / 110) * h.scrub : 0)
         o.visible = true
         // (coming clean: the water's own, and the rubbing while the press is held on it; the washing-up liquid on the sponge, or in the water it's
         // in, used once as a plate comes clean with it)
@@ -9801,11 +9832,15 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             </group>
           </group>
         </group>
-        {/* (the basin's pile under it (item 638): in the scene from the start, hidden till a plate's put under; a press on one takes up the top
-            one, as a press on the basin does) */}
+        {/* (the basin's pile under it (item 638): in the scene from the start, hidden till a plate's put under; a press on one takes that one
+            up (item 1331: it took up the top one, as a press on the basin does)) */}
         {Array.from({ length: UNDER_MAX }, (_, k) => (
           <group key={k} ref={(g) => { soakObjs.current[k] = g }} name={`soak-plate-${k}`} visible={false} userData={{ reachPast: true }}
-            onPointerDown={(e) => { if (e.nativeEvent.button !== 0 || getEdit().on) return; if (HAND_WASH.take?.(e.nativeEvent.clientX, e.nativeEvent.clientY)) e.stopPropagation() }}>
+            onPointerDown={(e) => {
+              if (e.nativeEvent.button !== 0 || getEdit().on) return
+              const x = e.nativeEvent.clientX, y = e.nativeEvent.clientY
+              if (liftUnderRef.current(k, x, y) || HAND_WASH.take?.(x, y)) e.stopPropagation()
+            }}>
             <group ref={(g) => { soakIns.current[k] = g }} scale={IN_SINK}><PlateKinds dirty design={0} /></group>
           </group>
         ))}

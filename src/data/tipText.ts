@@ -391,7 +391,9 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   流理台沒有髒盤子: ['流しに汚れた皿はない', 'No dirty plates in the sink'],
   '瀝水籃滿了：先把乾的收回碗盤架': ['水切りかごが一杯：乾いた皿を棚へ', 'Drainer full: put the dry ones away'],
   拖到瀝水籃放開: ['水切りかごへドラッグ', 'Drop it in the drainer'],
-  拖到水龍頭下或水裡放開: ['蛇口の下か水の中へドラッグ', 'Drop it under the tap or in the water'],
+  // (item 1331: held under the running tap it's rinsed there, carried; before, it went there let go)
+  '拿到水龍頭下沖，或放進水裡': ['蛇口の下ですすぐか、水の中へ', 'Rinse it under the tap, or in the water'],
+  放進水裡用菜瓜布刷更快: ['水に浸けてスポンジで洗うと速い', 'Faster in the water, with the sponge'],
   機門開著也能放進洗碗機: ['扉が開いていれば食洗機にも', 'Or into the dishwasher, its door open'],
   乾淨了: ['きれいになった', 'Clean'],
   '乾淨了：拖到瀝水籃': ['きれいになった：水切りかごへ', 'Clean: into the drainer'],

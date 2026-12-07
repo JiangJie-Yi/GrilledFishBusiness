@@ -174,6 +174,15 @@ feature('拖過去泡著，用菜瓜布刷，洗碗精加成（第 458 項）', 
       expect(s).toContain('水')
       expect(s).toContain('洗碗機')
     })
+    and('拿在流著的水龍頭下（第 1331 項）：說沖水中、還有幾 % 髒', () => {
+      const s = handSays('tap', 0.6, { sponge: false, soap: false, basketFull: false, held: true })
+      expect(s).toContain('沖水中')
+      expect(s).toContain('60%')
+    })
+    and('拿著還髒、不在水下：說拿到水龍頭下沖或放進水裡', () => {
+      const s = handSays(null, 0.6, { sponge: false, soap: false, basketFull: false, held: true })
+      expect(s).toContain('水龍頭下沖')
+    })
     and('泡著、沒拿菜瓜布：說拿菜瓜布來刷', () => { expect(handSays('water', 0.6, { sponge: false, soap: false, basketFull: false })).toContain('菜瓜布') })
     and('拿著菜瓜布、沒擠洗碗精：說擠洗碗精的加成', () => {
       const s = handSays('water', 0.6, { sponge: true, soap: false, basketFull: false })
