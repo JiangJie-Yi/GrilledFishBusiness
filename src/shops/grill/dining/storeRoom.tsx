@@ -27,6 +27,7 @@ import { EARTH_Y } from '@/shops/grill/guestbar/ground'
 import { pointsEach } from './shrine'
 import { CoolPosters } from './coolPosters'
 import { GLOW } from './shrine'
+import { SweepKit } from './sweepKit'
 
 /** the stock room's doorway's frame (items 430): its posts' width in the wall's line, its head's height over the opening */
 export const STORE_POST = STORE.post, STORE_HEAD = 0.07
@@ -597,7 +598,8 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
     const dt = Math.min(dt0, 0.05)
     const st = STORE_STATE as typeof STORE_STATE & { v?: number; a?: number; draft?: number; dv?: number; air?: number[]; av?: number[] }
     // (item 1028: the way they're going through: into the room, or out to the shop (its push the other way round, the cloth bent toward the shop))
-    const want = st.passing > 0 ? st.dir : 0
+    // (item 1304: or one of the floor's staff going through for the sweeping things)
+    const want = st.passing > 0 ? st.dir : st.walk > 0 ? st.walkDir : 0
     st.v = ((st.v ?? 0) + ((want - st.push) * 60 - (st.v ?? 0) * 9) * dt)
     st.push += st.v * dt
     // (item 1052: the window open, the air through the room and out at the doorway: the noren stirred toward the shop by the street's gusts
@@ -874,6 +876,9 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
           <PatternMat art="navyWaves" w={door[1] - door[0] - 0.02} d={STORE_MAT_D} t={0.004} edge={0.03} rim="#1b1e26" lift={STORE_MAT_LIFT} />
         </group>
       </Movable>
+      {/* (item 1304, the owner's 「角落會放一些掃地用具，給需要的人使用」: the sweeping things in its far corner against its end wall, under its
+          lamp: a stand with two sets of a dustpan and a hand broom, and a tin can for what's swept up) */}
+      <Movable id="sweepkit" label="掃地用具" ground={0.0065}><SweepKit zw={zE - 0.006} /></Movable>
       {/* its mortar floor (item 739), over the shop's boards (their top 4 mm up here: at a millimetre it was under them, never seen), 2.5 mm
           over them and drawn in front of them; the crates' feet a few millimetres into it, as they were into the boards */}
       {/* (from the wall's line on the shop's side: the wall's thickness behind the fridges and the doorway's sill were a strip of the shop's

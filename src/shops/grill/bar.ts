@@ -723,8 +723,43 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 /** the stock room's noren: how many are passing through it just now (the stocker), its cloth swung aside by them; which way they're going
  * through (item 1028: 1 into the stock room, -1 out into the shop), the cloth pushed the way they go */
 // (item 1052: its window open or shut (the player's click) and how far it's slid open (0 shut .. 1), eased (storeRoom's StoreWindow))
-export const STORE_STATE = { passing: 0, push: 0, dir: 1, win: false, winK: 0 }
+// (item 1304: `walk` and `walkDir` the same for one of the floor's staff going through for the sweeping things (GuestBar3D's, set each
+// frame as the stocker sets his))
+export const STORE_STATE = { passing: 0, push: 0, dir: 1, win: false, winK: 0, walk: 0, walkDir: 1 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __storeState?: typeof STORE_STATE }).__storeState = STORE_STATE
+/**
+ * (item 1304, the owner's 「角落會放一些掃地用具，給需要的人使用」, a red ring in the stock room's empty far corner by its lamp) the sweeping
+ * things there (dining/sweepKit), in the stock room's own frame (x in from the shop wall's face, z along it; `back` back from its far end
+ * wall's face): a low stand against that wall, on it a dustpan at each of `sets` places with its hand broom laid over it, their grips toward
+ * the room; a square tin can for what's swept up, in the corner beside it; and where whoever comes to them stands (the lane's middle: the
+ * room's 0.63 between the shop's wall and the crates, a figure's hands at their sides 0.5 across)
+ */
+export const KIT = {
+  stand: { x0: 0.415, x1: 0.785, front: 0.17, top: 0.17 },
+  sets: [0.505, 0.695], setBack: 0.09,
+  can: { x: 0.31, back: 0.1, side: 0.15, h: 0.215 },
+  spot: { x: 0.52, back: 0.46 },
+}
+/** (item 1304) who has each set out (a floor server's index, the owner's too when he's serving; null on the stand), and whether it's off the
+ * stand yet; where its dustpan's grip's end and its broom's handle are on the stand, the can's mouth, where to stand to them and a point
+ * straight before them there (the world's: the kit keeps them, it may be moved in edit mode) */
+export const SWEEP_KIT = keep(import.meta.hot, 'SWEEP_KIT', {
+  by: [null, null] as (number | null)[],
+  out: [false, false],
+  grip: [new THREE.Vector3(), new THREE.Vector3()],
+  cane: [new THREE.Vector3(), new THREE.Vector3()],
+  mouth: new THREE.Vector3(),
+  stand: new THREE.Vector3(),
+  ahead: new THREE.Vector3(),
+  ready: false,
+})
+if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __sweepKit?: typeof SWEEP_KIT }).__sweepKit = SWEEP_KIT
+/** (item 1304) the stock room's lane wanted by one of the floor's staff on a trip to the sweeping things and back (`until`, performance.now's
+ * milliseconds: kept while one holds it, one at a time (GuestBar3D's): the stock keeper takes no new chore on meanwhile); the stock keeper
+ * (guestbar/stocker, each frame he's about: `at`) stood out of their way (`clear`: back at his place and stepped aside to the doorway's near
+ * side; they wait before the doorway till he is); not about this last while (no stock keeper on), as if so */
+export const STORE_PASS = keep(import.meta.hot, 'STORE_PASS', { until: 0, clear: true, at: 0 })
+if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __storePass?: typeof STORE_PASS }).__storePass = STORE_PASS
 /** where each fridge's doors are in the world (DiningRoom keeps it): its sounds heard from there */
 export const FRIDGE_AT = [new THREE.Vector3(), new THREE.Vector3()]
 /** whether a drink's a can (its clink a can's) */

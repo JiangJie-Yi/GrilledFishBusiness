@@ -169,7 +169,9 @@ export function billFor(x: { id: number; items?: number; drink?: DrinkId }) {
  * washing up and their hands at the sink. The rest (fetching what's plated, carrying it, setting it down, clearing, the dried plates, the sake)
  * is carried on it, and at their place they hold it */
 export const TRAY_ERRANDS = new Set(['tidyGo', 'tidy', 'washGo', 'wash', 'handGo', 'handwash', 'toBox', 'boxTake', 'toTill', 'hand', 'toStand', 'standPut', 'skTrayGo', 'skTake',
-  'skSinkGo', 'skWash', 'skHolderGo', 'skPut', 'tillGo', 'tillAt', 'sweepGo', 'sweepLook', 'sweep', 'wipeFloor', 'prepGo', 'prepWipe', 'prepLay', 'closeGo', 'closeTake'])
+  'skSinkGo', 'skWash', 'skHolderGo', 'skPut', 'tillGo', 'tillAt', 'sweepGo', 'sweepLook', 'sweep', 'wipeFloor', 'prepGo', 'prepWipe', 'prepLay', 'closeGo', 'closeTake',
+  // (item 1304: to the sweeping things in the stock room and back with them)
+  'kitGo', 'kitWait', 'kitIn', 'kitTake', 'kitHold', 'kitDump', 'kitPut'])
 /** figures placed where they are at least once since they were put in the scene (till then hidden, item 242) */
 export const placedOnce = new WeakSet<THREE.Object3D>()
 /** a walk that stops a while at a point along it: how far along, at a time when it would have been `d` */

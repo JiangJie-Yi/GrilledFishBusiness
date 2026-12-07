@@ -672,6 +672,31 @@ export function canClatter(at: THREE.Vector3) {
 }
 
 /**
+ * (item 1304) What's swept up tipped out of the dustpan into the stock room's tin can (dining/sweepKit), heard at `at` (world): the pan knocked
+ * on its rim (a tin's dull tonk, two partials out of tune with each other, and a tick), a short gritty slide off it; with glass in it, the
+ * shards clinking down onto the ones in the can as well (a handful of pings close together, lower and duller than a bottle breaking)
+ */
+export function canTip(at: THREE.Vector3, glass: boolean) {
+  const a = ctx()
+  const { near, pan } = heard(at)
+  if (!a || near < 0.02 || !gate('canTip', 300)) return
+  const t = a.currentTime, o = out(a, 0.26 * near, pan)
+  ping(a, t, 410 + Math.random() * 30, 0.5, 0.14, o, 'triangle')
+  ping(a, t + 0.003, 1130 + Math.random() * 50, 0.26, 0.09, o, 'triangle')
+  const k = noise(a, 0.015, (x) => 1 - x, 0)
+  const hp = a.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2200
+  k.connect(hp).connect(o); k.start(t)
+  const grit = noise(a, 0.32, (x) => Math.min(1, x * 12) * (1 - x) ** 1.8, 0.15)
+  const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = glass ? 3200 : 2400; bp.Q.value = 0.9
+  const gg = a.createGain(); gg.gain.value = glass ? 0.32 : 0.22
+  grit.connect(bp).connect(gg).connect(o); grit.start(t + 0.05)
+  if (glass) for (let i = 0; i < 7; i++) {
+    const dt = 0.07 + Math.random() * 0.28, f = 1900 + Math.random() * 2300
+    ping(a, t + dt, f, 0.24 * (1 - dt), 0.04 + Math.random() * 0.05, o)
+  }
+}
+
+/**
  * A drink thrown hard (item 248), heard at `at` as it leaves the hand: the air past it, a breathy rush falling in pitch as it goes (noise
  * through a band sweeping down), as loud as it's thrown (`k` 0..1)
  */
