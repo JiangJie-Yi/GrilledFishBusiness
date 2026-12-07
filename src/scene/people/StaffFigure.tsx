@@ -169,6 +169,105 @@ function makeDustpan() {
   return g
 }
 const UP_Y = new THREE.Vector3(0, 1, 0)
+/** (item 1304) the dustpan's grip's end in the pan's own frame (its floor's middle at the origin, its mouth +z): where it's held */
+export const PAN_GRIP_END = new THREE.Vector3(0, 0.05 + 0.035 * Math.cos(0.6), -0.08 - 0.035 * Math.sin(0.6))
+/** (item 1304) the hand broom laid over the dustpan, as they're put away on the stock room's stand (dining/sweepKit) and taken up off it, in
+ * the pan's frame: its straw's tip a centimetre out past the pan's mouth, the straw on the top of the pan's right side and the handle over
+ * the top of its back, rising toward it at 6.7 degrees; 2.5 cm right of the pan's grip (the handle crossed it, 6 mm apart, its radius 9) */
+export const BROOM_ON_PAN = { at: new THREE.Vector3(0.025, 0.0408, 0.06), q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.1175 - Math.PI / 2) }
+/** (item 1304) how far up the hand broom from its straw's tip its handle's held (as it's carried hanging, HAND_BROOM_LEN * 0.9) */
+export const BROOM_HELD = HAND_BROOM_LEN * 0.9
+/** (item 1304) how far the pan's tipped forward about its grip's end to empty it into the can (its mouth down), at the most */
+const PAN_TIP = 1.15
+/**
+ * (item 1304) a sweeping set as it stands on the stock room's stand (dining/sweepKit): the dustpan, the hand broom laid over it, their parts'
+ * colours in their points (made as StaffFigure's own are, the same sizes), one geometry in the pan's frame; for one draw a set
+ */
+export function sweepSetGeometry() {
+  const pan = makeDustpan(), broom = makeHandBroom()
+  broom.position.copy(BROOM_ON_PAN.at)
+  broom.quaternion.copy(BROOM_ON_PAN.q)
+  const parts: THREE.BufferGeometry[] = []
+  for (const g of [pan, broom]) {
+    g.updateMatrixWorld(true)
+    g.traverse((o) => {
+      const m = o as THREE.Mesh
+      if (!m.isMesh) return
+      const p = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()
+      p.deleteAttribute('uv')
+      p.applyMatrix4(m.matrixWorld)
+      colourVertices(p, (m.material as THREE.MeshToonMaterial).color)
+      parts.push(p)
+    })
+    g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose() })
+  }
+  const out = mergeGeometries(parts)!
+  for (const p of parts) p.dispose()
+  return out
+}
+type SweepJob = { sweep?: number; broom?: boolean; broomLay?: number; panTip?: number; broomDown?: boolean }
+const SET_Q = new THREE.Quaternion(), SET_B = new THREE.Vector3(), SET_G = new THREE.Vector3(), SET_HANG = new THREE.Vector3()
+const X_AXIS = new THREE.Vector3(1, 0, 0)
+const SET_LEVEL = new THREE.Quaternion(), SET_HOLDER = new THREE.Quaternion(), SET_YAW = new THREE.Quaternion(), SET_FWD = new THREE.Vector3()
+/**
+ * (item 1304) the turn that keeps what's held level in the world in its holder's frame: the holder's lean and rock undone, its heading kept
+ * (the owner leans in 10 degrees as his hands go to a job's places (ownerWalker's OWNER_BEND * 0.35): the pan taken up off the stand tipped
+ * as much with him, its grip where his hand is, the rest of it swung 3.7 cm off where it lay; and carried tipped about as he walks)
+ */
+function levelIn(holder: THREE.Object3D | null, out: THREE.Quaternion) {
+  if (!holder) return out.identity()
+  holder.getWorldQuaternion(SET_HOLDER)
+  SET_FWD.set(0, 0, 1).applyQuaternion(SET_HOLDER)
+  SET_YAW.setFromAxisAngle(UP_Y, Math.atan2(SET_FWD.x, SET_FWD.z))
+  return out.copy(SET_HOLDER).invert().multiply(SET_YAW)
+}
+/** (item 1304) where the pan and the broom are put down while whoever swept wipes the floor after (their upright frame): on the floor at
+ * their left, a little before them, clear of their knee and their left hand on it */
+const SET_DOWN = new THREE.Vector3(-0.3, 0.003, 0.3)
+/**
+ * (item 1304) the dustpan and the hand broom as their holder's userData has them (hand positions in the frame they're drawn in): swept with
+ * (`sweep`: the broom in the pose, the pan on the floor before them); put down beside them while they wipe the floor after (`broomDown`);
+ * carried (`broom`): the pan level in the left hand by its grip's end (as one's carried with what's swept up in it: the owner's, item 1304,
+ * fetched from the stock room's corner and put back there), tipped forward about it over the can (`panTip`, 0..1), the broom hanging from
+ * the right hand by its handle, or laid over the pan (`broomLay` 1: as they're taken up off the stand and put back on it), eased between;
+ * both level in the world however their holder leans (levelIn), as they lie on the stand
+ */
+function poseSweepSet(broom: THREE.Object3D, pan: THREE.Object3D, job: SweepJob | undefined, handL: THREE.Vector3, handR: THREE.Vector3) {
+  if (job?.sweep !== undefined) {
+    const p = ownerSweepPose(job.sweep)
+    broom.visible = true
+    pan.visible = true
+    broom.position.copy(p.foot)
+    broom.quaternion.setFromUnitVectors(UP_Y, p.dir)
+    pan.position.copy(p.pan)
+    pan.quaternion.identity()
+    return
+  }
+  const down = !!job?.broomDown, carried = !!job?.broom
+  broom.visible = down || carried
+  pan.visible = down || carried
+  if (!pan.visible) return
+  if (down) {
+    pan.position.copy(SET_DOWN)
+    pan.quaternion.identity()
+  } else {
+    levelIn(pan.parent, SET_LEVEL)
+    pan.quaternion.setFromAxisAngle(X_AXIS, Math.min(1, Math.max(0, job?.panTip ?? 0)) * PAN_TIP).premultiply(SET_LEVEL)
+    pan.position.copy(handL).sub(SET_G.copy(PAN_GRIP_END).applyQuaternion(pan.quaternion))
+  }
+  const lay = down ? 1 : Math.min(1, Math.max(0, job?.broomLay ?? 0))
+  SET_Q.copy(pan.quaternion).multiply(BROOM_ON_PAN.q)
+  SET_B.copy(BROOM_ON_PAN.at).applyQuaternion(pan.quaternion).add(pan.position)
+  if (lay >= 1) {
+    broom.position.copy(SET_B)
+    broom.quaternion.copy(SET_Q)
+    return
+  }
+  SET_HANG.set(0, -BROOM_HELD, 0.01).applyQuaternion(SET_LEVEL).add(handR)
+  const e = lay * lay * (3 - 2 * lay)
+  broom.position.lerpVectors(SET_HANG, SET_B, e)
+  broom.quaternion.copy(SET_LEVEL).slerp(SET_Q, e)
+}
 /** the broom, made over for the room (its toon light; its straw, bamboo and cord as they're made), a copy for each who might hold it, hidden */
 function makeBroom(src: THREE.Object3D) {
   const r = src.clone(true)
@@ -199,13 +298,15 @@ export function SweepBroom({ lean = SWEEP_LEAN.server, owner = false }: { lean?:
   const pan = useMemo(() => (owner ? makeDustpan() : null), [owner])
   const g = useRef<THREE.Group>(null)
   useFrame(() => {
-    let job: { sweep?: number; broom?: boolean } | undefined
+    let job: (SweepJob & { handsAt?: { left: THREE.Vector3; right: THREE.Vector3 } }) | undefined
     for (let q = g.current?.parent ?? null, k = 0; q && k < 4; q = q.parent, k++) if ('broom' in q.userData) { job = q.userData; break }
-    poseBroom(broom, job?.sweep, !!job?.broom, null, lean, owner)
-    if (pan) {
-      pan.visible = job?.sweep !== undefined
-      if (pan.visible) { pan.position.copy(ownerSweepPose(job!.sweep!).pan); pan.rotation.set(0, 0, 0) }
-    }
+    if (!pan) { poseBroom(broom, job?.sweep, !!job?.broom, null, lean, owner); return }
+    // (item 1304: the owner's hands where his job puts them (ownerWalker: at once, his palms on its places), or where they rest; the pan in his
+    // left, the broom in his right, as the staff's are)
+    const at = job?.handsAt, me = g.current
+    if (at && me) { me.updateWorldMatrix(true, false); me.worldToLocal(OWNER_HAND_L.copy(at.left)); me.worldToLocal(OWNER_HAND_R.copy(at.right)) }
+    else { OWNER_HAND_L.copy(REST.L); OWNER_HAND_R.copy(REST.R) }
+    poseSweepSet(broom, pan, job, OWNER_HAND_L, OWNER_HAND_R)
   })
   return <group ref={g}><primitive object={broom} />{pan && <primitive object={pan} />}</group>
 }
@@ -248,6 +349,8 @@ const HUG_HAND_X = TRAY_R + 0.008
 const HUG_RATE = 9
 const HUG_C = new THREE.Vector3(), HUG_P = new THREE.Vector3(), HUG_HAND = new THREE.Vector3(), HUG_Q = new THREE.Quaternion()
 const REST = { L: new THREE.Vector3(-0.31, 0.26, 0.05), R: new THREE.Vector3(0.31, 0.26, 0.05) }
+/** (item 1304) the owner's hands for his broom and pan (SweepBroom), in its frame */
+const OWNER_HAND_L = new THREE.Vector3(), OWNER_HAND_R = new THREE.Vector3()
 /** (item 676) a hand drawn in to their side as they squeeze past something: across from their middle, and before them (their own frame);
  * (item 687) before their belly to that side, just clear of it (its front 0.21 out at 0.15 across): at 0.19, 0.12 it was in their belly */
 const TUCK_X = 0.15, TUCK_Z = 0.28
@@ -852,6 +955,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       /** where they bend, of their height, if not at the waist (LEAN_WAIST): at a counter as high as their chin, its top (item 509) */
       leanAt?: number
       sweep?: number; broom?: boolean; scrub?: number; shape?: number
+      /** (item 1304) the broom laid over the pan as it's taken up off the stand or put back (0 hanging from the hand .. 1); the pan tipped
+       * over the can (0 level .. 1); the two put down beside them while they wipe the floor after sweeping */
+      broomLay?: number; panTip?: number; broomDown?: boolean
       /** wiping the floor (item 164): how long at it, and where the cloth is in their own upright frame */
       floorWipe?: number; wipeAt?: [number, number, number]
       /** both hands where a job wants them, in the world (item 177: on the open sake bottle as it's poured, a tokkuri, a cup) */
@@ -1224,9 +1330,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // tumbler going over), their feet where they stand; the broom and the pan on the floor in their upright frame)
     bend.current += ((stooped ? STAFF_STOOP : 0) - bend.current) * Math.min(1, dt * 8)
     if (fig.waist) fig.waist.rotation.x = bend.current
-    poseBroom(broom, job?.sweep, !!job?.broom, fig.handR, undefined, true)
-    pan.visible = job?.sweep !== undefined
-    if (pan.visible) { pan.position.copy(ownerSweepPose(job!.sweep!).pan); pan.rotation.set(0, 0, 0) }
+    // (item 1304: the pan carried in the left hand as the broom is in the right, both taken up off the stock room's stand and put back there)
+    poseSweepSet(broom, pan, job, fig.handL?.position ?? REST.L, fig.handR?.position ?? REST.R)
     // (nor while they're down wiping the floor)
     // (nor while both hands are at a job (pouring the sake, item 177))
     // (nor while they're on an errand (GuestBar3D's trayDown: the till, the skewers, the sink, sweeping up): the tray's put down for it, picked

@@ -76,7 +76,7 @@ import { RICE_FULL, SCOOP_S, SHAPE_EACH, TRAY_MAX, WASH_S, emptyKama, kamaTick, 
 import { MAKE_S, SOUP_BOWLS, emptyPot, heatNow, heatRate, potTick, setSoup, soupGoes, soupReady, takeBowl, topUpGoes } from '@/game/kitchen/soup'
 import { SeatBowls, fillRice, fillSoup, ladleRest, leftOf, riceFillPose, soupFillPose, useSideProps, type FillAt, type FillPose, type WareAt } from '@/shops/grill/kitchen/SideBowls'
 import { addWares, cabinetAtStart, canFill, layPlace, leftAdded, noWares, takeForFill, wareCount, wareIntoWasher, wareOut, wareTrip, wareUrgent, wareWashNow, type Wares } from '@/game/service/ware'
-import { coatSound, umbrellaSound } from '@/shops/grill/sounds/restroomSound'
+import { canTip, coatSound, umbrellaSound } from '@/shops/grill/sounds/restroomSound'
 import { bottleClink, lightSwitchSound, plateClink, plateDownSound, scrubSound, stoolSound, washSplash } from '@/shops/grill/sounds/restroomSound'
 import { LAST_CALL, LODGERS, ON_DUTY, SHOP, clockIn, comeInNow } from '@/game/world/shopState'
 import { flowerBuffs } from '@/game/world/shrineFlowers'
@@ -86,6 +86,7 @@ import { LINES } from '@/data/lines'
 import { looksOf, openRoom, penaltyOf, visitRoom } from '@/game/guests/restroom'
 import { HELP_AFTER, HELP_FILL, bowlRunGoes, bowlsBeforeFood, bowlsByServers, helperJobs, platerFree, sakeOverdue } from '@/game/kitchen/kitchenCrew'
 import { WARE, SEAT_LEFT, CHOPS_USED, CHOPS_OFF, CHOPS_LOOSE, SEATS_UNCLEARED, FLOOR_CHECK, type PathCross, BOSS_BED } from './bar'
+import { SWEEP_KIT, STORE_PASS, STORE_STATE } from './bar'
 import { bossAway, OWNER_GRILL, CARRIED_NODES, BOSS_BENCH, DRAIN_KINDS, PLATE_FACES, SEATS_SAT, DRAWER_KICK, seatTurn, GRATING, ONIGIRI_TRAY, HAND_WASH, FIGURES, CARRIED, SOY_DISH_AT, FETCHER, FIRE_TEND, SKEWERS, SEAT_MOVE, SEAT_PULL, STOOL_TUCK, SHOE_CELLS, aisleCornerOf, aisleOf, SHOP_PURSE, STOCKER_WC, SUPPLIES, CHOPS_UP, FED, ON_ITS_WAY, IN_HAND, BENCH, BENCH_SEATS, BENCH_EACH, BENCH_PLACE, BENCH2_ALONG, TAKEOUT_STAND, STAND_AT, cashierIn, gripe, setTissues, tissuesAt, meterWater, OWNER_OUT, OWNER_SPOT, OWNER_YAW, FIRE_SHIFT, KITCHEN_ROUTE, PATH_MAP, type PathRoute, SERVE_COUNTER, PLACE, SICK, SHRINE_FLOWERS, PLATING, READY_SLOTS, PLATE_STACK_ALONG, PLATE_STACK_ACROSS, readyAlong, PLATES_OUT, PLATER_OUT, DRYER, DRAIN, PLATE_COUNT, SINK_BIN, SEAT_STICKS, SEAT_BONES, RICE, SOUP, SOUP_SEATS, SAKE, SAKE_SEATS, SAKE_AT, SAKE_MIN, HELPER_OUT, LOW_RACK, takeDrink, KITCHEN_DROP, kitchenOf, FLOOR_FAR, FLOOR_NEAR, PLATES_SET, SINK, PILE, KITCHEN_FOLK, GENKAN, inGenkan, sauceSide, SEATS_TAKEN, SERVICE, BAR_GATES, TILL, TILL_CASH, anyInStock, batchOf, payIn, TILL_STATE, PLATE_RACK, GUEST_BILLS, DRINKS, yen, payOf, TAKEOUT, takeoutOf, tipOver, TOILETS, WC_GRUMBLE, DRINK_BACK, FRIDGE, FRIDGE_AT, FRIDGE_STATE, isCan, drinkFor, farOf, fridgesOf, storeOf, fridgeUnitOf, gateOf, toiletsOf, type DrinkId, platingOf, alongPath, doorOf, wayInOf, doorAt, doorOutOf, DOOR_LANE, pathLength, pathTo, seatsOf, singleCounter, type Counter, SPILLS, IRONS, type Spill, genkanY, soapPlate, scrubDose, SAY_SEATED, BOWLS, RICE_SEATS, sakeLeft, ownerAway, ownerFree, ownerBack, DRINK_COMING, KITCHEN, DRINK_FRIDGE_TEMP, BAG_HANDS, PAY_HANDS, SHIKI, SHIKI_MID, bathAfterWork } from './bar'
 import { servedWarm } from '@/game/stock/fridgeTemp'
 import { arrivals, buyCase, caseCost } from '@/game/stock/drinkStock'
@@ -669,7 +670,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         for (let i = 0; i < ws.length; i++) {
           const x = ws[i]
           if (i === at.me || x.seat !== s) continue
-          if (at.close ? x.phase === 'closeGo' || x.phase === 'closeTake' : at.sweep ? x.phase === 'tidyGo' || x.phase === 'tidy'
+          // (item 1304: and on their way for the broom and the pan in the stock room to sweep it)
+          if (at.close ? x.phase === 'closeGo' || x.phase === 'closeTake' : at.sweep ? x.phase === 'tidyGo' || x.phase === 'tidy' || (x.kitNext === 'tidy' && KIT_LANE.has(x.phase))
             : x.phase === 'prepGo' || x.phase === 'prepWipe' || x.phase === 'prepLay') return true
         }
         return false
@@ -749,6 +751,53 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     stand.y = a.y
     return [...backPath(wi, best).slice(0, -1), stand]
   }
+  /**
+   * (item 1304, the owner's 「角落會放一些掃地用具，給需要的人使用」) the floor's staff's way between the side counter's aisle and the sweeping
+   * things in the stock room's far corner (dining/sweepKit), as far as it doesn't hang on where the kit stands: on the aisle a little along
+   * from before the doorway toward the aisles' corner (`aisle`: come to along the aisle, slantwise in from there and out to it, clear of the
+   * stock keeper's own way out to his spot on the aisle the doorway's other side), before the doorway (`out`) and in it (`mid`) as his way
+   * through is, and in through it toward the far end on the lane's middle (`inside`: its 0.48 between the wall and the crates at their
+   * nearest); which way's in (for the noren)
+   */
+  const storeLane = useMemo(() => {
+    const s1 = seats.find((st) => st.counter === 1)
+    if (!store || !s1 || counters.length < 2) return null
+    const c1 = counters[1], y = s1.aisle.y
+    const lay = s1.aisle.clone().sub(c1.at).dot(c1.lay) / c1.lay.lengthSq()
+    const aisle = c1.at.clone().addScaledVector(c1.along, store.mid + LANE_ASIDE).addScaledVector(c1.lay, lay).setY(y)
+    const out = store.at(store.mid, -0.42).setY(y), mid = store.at(store.mid, 0.1).setY(y), inside = store.at(store.mid + 0.32, LANE_MID).setY(y)
+    return { aisle, out, mid, inside, in: inside.clone().sub(out).setY(0).normalize() }
+  }, [store, seats, counters])
+  /** (item 1304) the lane's way from the aisle to where they stand to the kit (where it stands now, SWEEP_KIT's: it may be moved in edit
+   * mode), on along the lane's middle to a step short of it; that spot, and a point straight before them there. None without the stock room,
+   * the kit not drawn yet, or moved out of the lane */
+  const kitWay = () => {
+    const f = frame.current, sl = storeLane
+    if (!f || !sl || !store || !SWEEP_KIT.ready) return null
+    const c1 = counters[1]
+    const spot = f.worldToLocal(new THREE.Vector3().copy(SWEEP_KIT.stand)).setY(sl.out.y)
+    const d = spot.clone().sub(c1.at), along = d.dot(c1.along) / c1.along.lengthSq(), behind = farOf(c1) - d.dot(c1.lay) / c1.lay.lengthSq()
+    if (along < store.door[1] + 0.3 || along > store.room[1] || behind < 0.25 || behind > 0.8) return null
+    const j = store.at(Math.max(store.mid + 0.32, along - 0.3), LANE_MID).setY(sl.out.y)
+    const ahead = f.worldToLocal(new THREE.Vector3().copy(SWEEP_KIT.ahead)).setY(sl.out.y)
+    return { lane: [sl.aisle.clone(), sl.out.clone(), sl.mid.clone(), sl.inside.clone(), j, spot], spot, ahead }
+  }
+  /** (item 1304) round the corner where the counters' aisles meet, between a counter's aisle and the side counter's (the stock room's) */
+  const turnTo1 = (c: number) => (c === 1 ? [] : [aisleCorner(counters[c === 0 ? 1 : c])])
+  /** (item 1304) from a server's place out through their gate and along the aisle to the lane's start, round the corner for it */
+  const homeToLane = (wi: number) => {
+    const h = homeOf(wi)
+    return [...(h.way.length < 2 ? [h.at.clone()] : h.way.map((v) => v.clone())), ...turnTo1(h.counter), storeLane!.aisle.clone()]
+  }
+  /** (item 1304) whether a trip to the sweeping things may set off: no other of the floor's staff on the lane (one at a time: it's one body
+   * wide). The stock keeper needn't be at his place: once it's theirs he takes no new chore on, done with the one he's at he's back at his
+   * place and steps aside, and they stand before the doorway till he has (kitWait). (Set off only once he was at his place with nothing on,
+   * in a busy shop he hardly ever was: broken glass lay 99 s and more with no one going for the broom) */
+  const kitLaneFree = (wi: number) => !waiters.current.some((x, i) => i !== wi && x.inLane)
+  /** (item 1304) a set on the stand free to set off for (its index); -1 none, or not now */
+  const kitFree = (wi: number) => (kitLaneFree(wi) ? SWEEP_KIT.by.findIndex((b, k) => b === null && !SWEEP_KIT.out[k]) : -1)
+  /** (item 1304) the stock keeper stood out of the lane's way (or not about) */
+  const kitClear = () => performance.now() - STORE_PASS.at > 400 || STORE_PASS.clear
   /** what a server's doing: across the kitchen to the chef for what he's plated, out to its seat with it, back; out to clear plates done with, to the sink with
    * them; at the sink washing them into the dryer; taking the dried ones out of it back to the racks */
   type WaiterPhase = 'idle' | 'fetch' | 'pickup' | 'go' | 'set' | 'back' | 'clearGo' | 'clearTake' | 'clearBack' | 'drop'
@@ -768,6 +817,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     | 'sweepGo' | 'sweepLook' | 'sweep' | 'wipeFloor'
     // (item 1238: the bar ready before the doors open: the floor swept along behind the stools, a place's stretch at a time)
     | 'tidyGo' | 'tidy'
+    // (item 1304: the broom and the pan fetched from the stock room's far corner and taken back there: to the aisle before its doorway, waiting
+    // there for the stock keeper to stand aside, in along its lane, a set taken up off the stand; swept, stood with it till the lane's free,
+    // the pan emptied over the can, the set put back)
+    | 'kitGo' | 'kitWait' | 'kitIn' | 'kitTake' | 'kitHold' | 'kitDump' | 'kitPut'
     | 'toSakePass' | 'sakePour' | 'sakeUp' | 'sakeGo' | 'sakeSet'
     | 'toBowlPass' | 'bowlUp' | 'toRiceFill' | 'bowlRice' | 'toSoupFill' | 'bowlSoup' | 'bowlGo' | 'bowlSet'
     | 'toBowlWith' | 'bowlWith'
@@ -788,6 +841,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     box?: number
     /** (glass broken on the floor, bar.ts's SPILLS) the one they've gone to sweep up; and the broom in their hand, there and back */
     spill?: number; broom?: boolean
+    /** (item 1304) the set of the sweeping things they've taken out of the stock room or are on their way for (SWEEP_KIT's), what for, and
+     * whether glass is swept up in its pan (emptied into the can before it's put back); whether they hold the stock room's lane (from setting
+     * off for it till they're back out past the aisle before its doorway: one at a time), and how far along the way they're on that is */
+    kit?: number; kitNext?: 'sweep' | 'tidy'; kitGlass?: boolean; inLane?: boolean; laneOut?: number
     /** their tray put down for an errand (TRAY_ERRANDS), till they're back at their place (item 249) */
     trayDown?: boolean
     /** (item 1210) whether the place being wiped in the getting ready had its paper down (taken up first); (item 1237) whether they're on
@@ -6027,7 +6084,40 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // (glass broken on the floor whose sweeper's no longer on it (gone home, let go): free for the next)
     for (const sp of SPILLS.list) {
       const by = sp.by === null ? null : waiters.current[sp.by]
-      if (sp.by !== null && (!by || by.spill !== sp.key || (by.phase !== 'sweepGo' && by.phase !== 'sweepLook' && by.phase !== 'sweep' && by.phase !== 'wipeFloor'))) sp.by = null
+      // (item 1304: or on their way for the broom and the pan in the stock room first)
+      if (sp.by !== null && (!by || by.spill !== sp.key || (by.phase !== 'sweepGo' && by.phase !== 'sweepLook' && by.phase !== 'sweep' && by.phase !== 'wipeFloor'
+        && !(by.kitNext === 'sweep' && KIT_LANE.has(by.phase))))) sp.by = null
+    }
+    // (item 1304: a set of the sweeping things whose holder's let it go (gone, back at their place): back on its stand. Who holds the stock
+    // room's lane, out of it once they're past the aisle before its doorway on their way out; the stock keeper kept stood aside while one does
+    // (STORE_PASS), and the noren pushed aside the way they're going as they go through its doorway)
+    for (let k = 0; k < SWEEP_KIT.by.length; k++) {
+      const by = SWEEP_KIT.by[k], hw = by === null ? undefined : waiters.current[by]
+      if (by !== null && (!hw || hw.kit !== k || hw.phase === 'idle')) {
+        if (hw && hw.kit === k) { hw.kit = undefined; hw.kitNext = undefined; hw.kitGlass = false }
+        SWEEP_KIT.by[k] = null
+        SWEEP_KIT.out[k] = false
+      }
+    }
+    {
+      let lane = false, push = 0, dir = 1
+      const sl = storeLane
+      for (const w of waiters.current) {
+        if (w.inLane && !KIT_LANE.has(w.phase) && ((w.phase !== 'sweepGo' && w.phase !== 'tidyGo' && w.phase !== 'back') || rampedAlong(w.t, w.len) >= (w.laneOut ?? 0) + 0.2)) {
+          w.inLane = false
+          w.laneOut = undefined
+        }
+        if (!w.inLane) continue
+        lane = true
+        if (sl && Math.hypot(w.pos.x - sl.mid.x, w.pos.z - sl.mid.z) < 0.3) {
+          const yaw = w.look ?? w.yaw
+          push = 1
+          dir = Math.sin(yaw) * sl.in.x + Math.cos(yaw) * sl.in.z >= 0 ? 1 : -1
+        }
+      }
+      if (lane) STORE_PASS.until = performance.now() + 600
+      STORE_STATE.walk = push
+      STORE_STATE.walkDir = dir
     }
     // (item 1133, its third batch: where each of the staff walking is now and how they went since the frame before (the plater's moved
     // already this frame, the servers next), for keeping back behind one another (followHold); no one's keeping back yet this frame)
@@ -6238,6 +6328,44 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (d >= w.len) { w.t = 0; then() }
       }
       const face = (at: THREE.Vector3) => { w.yaw = Math.atan2(at.x - w.pos.x, at.z - w.pos.z) }
+      /** (item 1304) off for a set of the sweeping things (`k`, on the stand), for the glass they're on or the aisle's sweep: the lane theirs
+       * from now (one at a time) */
+      const kitStart = (k: number, next: 'sweep' | 'tidy') => {
+        SWEEP_KIT.by[k] = wi
+        w.kit = k; w.kitNext = next; w.kitGlass = false; w.inLane = true; w.laneOut = undefined
+        STORE_PASS.until = performance.now() + 600
+        go(homeToLane(wi), 'kitGo')
+      }
+      /** (item 1304) the kit moved out of the lane meanwhile (edit mode): its set back on its stand, the glass let go for the next (swept as
+       * before it was there), and back to their place */
+      const kitDrop = () => {
+        const k = w.kit
+        if (k !== undefined && SWEEP_KIT.by[k] === wi) { SWEEP_KIT.by[k] = null; SWEEP_KIT.out[k] = false }
+        const sp = w.spill === undefined ? undefined : SPILLS.list.find((x) => x.key === w.spill)
+        if (sp && sp.by === wi) sp.by = null
+        w.kit = undefined; w.kitNext = undefined; w.kitGlass = false; w.spill = undefined; w.broom = false
+        go([...homeToLane(wi), w.pos.clone()], 'back')
+      }
+      /** (item 1304) in from before the doorway along the lane to the stand */
+      const kitIn = () => { const kw = kitWay(); if (kw) go(kw.lane, 'kitIn'); else kitDrop() }
+      /** (item 1304) out from the stand with a set along the lane to what it's for: the glass they were sent for (or any other no one's on), or
+       * the stretch of the aisle to sweep; nothing (swept meanwhile, the doors open): put straight back */
+      const kitOut = () => {
+        const kw = kitWay()
+        if (!kw) { kitDrop(); return }
+        const out = [...kw.lane].reverse(), what = w.kitNext
+        w.kitNext = undefined
+        w.laneOut = pathLength(kw.lane)
+        if (what === 'sweep') {
+          let sp = SPILLS.list.find((x) => x.key === w.spill)
+          if (!sp && !SHOP.leaving) { sp = SPILLS.list.find((x) => x.by === null); if (sp) { sp.by = wi; w.spill = sp.key } }
+          const to = sp ? spillPath(wi, sp) : null
+          if (sp && to && to.length >= 2) { go([...out, ...turnTo1(seats[nearestSeat(to[to.length - 2])].counter), ...to.slice(-2)], 'sweepGo'); return }
+          w.spill = undefined
+        } else if (what === 'tidy' && !open && !SHOP.leaving && seats[w.seat]) { go([...out, ...turnTo1(seats[w.seat].counter), aisleBeside(w.seat)], 'tidyGo'); return }
+        w.phase = 'kitPut'
+        w.t = 0
+      }
       const adv = step * paceOfStaff(crewAt(wi)?.id)
       w.t += adv
       // (the customer gone meanwhile: what was being carried to them put down, and the server goes back)
@@ -6538,9 +6666,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // floor's servers off one list (game/service/barPrep's sweepJob), the hand broom and the pan out as for broken glass; out from their
           // place, the cloth and the papers put by first; done, back at their place till the doors open)
           if (!open && !SHOP.leaving && given && !ownerServes && wi !== H && SPILLS.list.length === 0) {
-            const n = tidyNext(wi)
+            // (item 1304: the broom and the pan fetched from the stock room's corner first, as for broken glass: neither set free, the lane
+            // someone else's or the stock keeper about a chore, not yet; no stock room, as before)
+            const kitK = kitWay() ? kitFree(wi) : -2
+            const n = kitK === -1 ? -1 : tidyNext(wi)
             if (n >= 0) {
               w.seat = n
+              if (kitK >= 0) { kitStart(kitK, 'tidy'); return }
               w.broom = true
               go(backPath(wi, n).slice(0, -1), 'tidyGo')
               return
@@ -6551,9 +6683,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // it up, no one else on it)
           const spill = !SHOP.leaving && sweeps(duty, slot >= 0) ? SPILLS.list.find((x) => x.by === null) : undefined
           const toSpill = spill ? spillPath(wi, spill) : null
-          if (spill && toSpill) {
+          // (item 1304, the owner's 「老闆掃碎片時先去那裡拿、掃完倒進垃圾桶再放回去（外場要掃時也一樣）」: the broom and the pan fetched from the
+          // stock room's far corner first: neither set free, the lane someone else's or the stock keeper about a chore, not yet; no stock room,
+          // as before)
+          const kitK = spill && toSpill && kitWay() ? kitFree(wi) : -2
+          if (spill && toSpill && kitK !== -1) {
             spill.by = wi
             w.spill = spill.key
+            if (kitK >= 0) { kitStart(kitK, 'sweep'); return }
             w.broom = true
             go(toSpill, 'sweepGo')
             return
@@ -6704,6 +6841,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // to wipe it dry (item 116: the glass first, then the wet))
         const sp = SPILLS.list.find((x) => x.key === w.spill)
         if (sp) sp.left = Math.max(0, 1 - w.t / SWEEP_S)
+        // (item 1304: in the pan, to be emptied into the can in the stock room before it's put back)
+        if (sp && w.kit !== undefined) w.kitGlass = true
         if (sp && nextClean(sp.left, sp.wet) === 'wipe') { w.phase = 'wipeFloor'; w.t = 0; w.broom = false }
         else if (!sp) w.phase = 'wipeFloor'
       }
@@ -6726,7 +6865,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             const there = nearestSeat(to[to.length - 2])
             const turn = seats[here].counter === seats[there].counter ? [] : [aisleCorner(counters[seats[here].counter === 0 ? seats[there].counter : seats[here].counter])]
             go([w.pos.clone(), seats[here].aisle.clone(), ...turn, ...to.slice(-2)], 'sweepGo')
-          } else go([...backPath(wi, here).slice(0, -1), w.pos.clone()], 'back')
+          }
+          // (item 1304: the broom and the pan taken back to the stock room first)
+          else if (w.kit !== undefined) { w.phase = 'kitHold'; w.t = 0; w.broom = true }
+          else go([...backPath(wi, here).slice(0, -1), w.pos.clone()], 'back')
         }
       }
       // (item 1238: at a place's stretch of the aisle, swept: turned along the aisle the way the sweep's going (to the next not swept yet, or
@@ -6753,7 +6895,73 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const ca = seats[from].counter, cn = seats[n].counter
           w.seat = n
           go([w.pos.clone(), ...(ca === cn ? [] : [aisleCorner(counters[ca === 0 ? cn : ca])]), aisleBeside(n)], 'tidyGo')
-        } else go([...backPath(wi, from).slice(0, -2), w.pos.clone()], 'back')
+        }
+        // (item 1304: the broom and the pan taken back to the stock room first)
+        else if (w.kit !== undefined) { w.phase = 'kitHold'; w.t = 0 }
+        else go([...backPath(wi, from).slice(0, -2), w.pos.clone()], 'back')
+      }
+      // (item 1304, the owner's 「角落會放一些掃地用具，給需要的人使用」, 「老闆掃碎片時先去那裡拿、掃完倒進垃圾桶再放回去（外場要掃時也一樣）」:
+      // the broom and the pan fetched from the stock room's far corner and taken back there, one at a time along its lane (inLane): along the
+      // aisle to before its doorway, stood there till the stock keeper's stepped aside (STORE_PASS), in along the lane to the stand, facing it)
+      else if (w.phase === 'kitGo') walk(() => {
+        if (kitClear()) kitIn()
+        else { w.phase = 'kitWait'; w.t = 0; if (storeLane) face(storeLane.out) }
+      })
+      else if (w.phase === 'kitWait') { if (kitClear() || w.t > KIT_WAIT_MOST) kitIn() }
+      else if (w.phase === 'kitIn') walk(() => {
+        const kw = kitWay()
+        if (kw) face(kw.ahead)
+        w.phase = !w.broom ? 'kitTake' : w.kitGlass ? 'kitDump' : 'kitPut'
+        w.t = 0
+      })
+      // (a set taken up off the stand: both hands to it, the pan's grip and the broom's handle (KIT_HANDS), up off it once they're on it, the
+      // broom let down to hang from the right hand as they straighten, the pan level in the left (StaffFigure's broomLay); then out along the
+      // lane to what it's for)
+      // (shown in the hand first, gone off the stand a frame after, and the other way round as it's put back (kitPut): whichever of the
+      // stand, the hand and this is brought up to date first in a frame, there's never a frame with neither (the owner's pan was put back
+      // so, a frame with no set), only one with both, the one on the other)
+      else if (w.phase === 'kitTake') {
+        if (w.t >= KIT_GRAB && w.kit !== undefined && !SWEEP_KIT.out[w.kit]) {
+          if (w.broom) SWEEP_KIT.out[w.kit] = true
+          else w.broom = true
+        }
+        if (w.t >= KIT_TAKE_S) kitOut()
+      }
+      // (swept, with the set in hand: back to the stock room with it once the lane's free and the stock keeper's at his place, stood where
+      // they swept till then; the kit moved out of the lane meanwhile, back to their place as before it was there)
+      else if (w.phase === 'kitHold') {
+        if (!kitWay()) kitDrop()
+        else if (kitLaneFree(wi)) {
+          const here = nearestSeat(w.pos)
+          w.inLane = true
+          w.laneOut = undefined
+          STORE_PASS.until = performance.now() + 600
+          go([w.pos.clone(), aisleBeside(here), ...turnTo1(seats[here].counter), storeLane!.aisle.clone()], 'kitGo')
+        }
+      }
+      // (glass swept up in the pan: out over the can in the corner in the left hand and tipped, the shards heard going in)
+      else if (w.phase === 'kitDump') {
+        if (w.t >= KIT_TIP_AT && w.t - adv < KIT_TIP_AT) canTip(SWEEP_KIT.mouth, true)
+        if (w.t >= KIT_DUMP_S) { w.kitGlass = false; w.phase = 'kitPut'; w.t = 0 }
+      }
+      // (the set put back on the stand as it was taken up: the broom laid back over the pan, both hands to it, let go of; then back to their
+      // place, out along the lane)
+      else if (w.phase === 'kitPut') {
+        const k = w.kit ?? 0
+        if (w.t >= KIT_SET) {
+          if (SWEEP_KIT.out[k]) SWEEP_KIT.out[k] = false
+          else w.broom = false
+        }
+        if (w.t >= KIT_PUT_S) {
+          SWEEP_KIT.by[k] = null
+          SWEEP_KIT.out[k] = false
+          w.broom = false
+          w.kit = undefined
+          w.kitGlass = false
+          const kw = kitWay()
+          if (kw) { w.laneOut = pathLength(kw.lane); go([...homeToLane(wi), ...kw.lane.slice(1)], 'back') }
+          else go([...homeToLane(wi), w.pos.clone()], 'back')
+        }
       }
       else if (w.phase === 'toBox') walk(() => { w.phase = 'boxTake'; face(takeoutOf().at) })
       else if (w.phase === 'boxTake' && w.t > 0.45) {
@@ -7486,6 +7694,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (wiping the floor its own: stooped as for the sweep, but the broom and the dustpan put by and the cloth in hand (item 164: the three
       // were out together, the sweep's flag kept on for the stoop))
       if (o) { o.userData.sweep = w.phase === 'sweep' || w.phase === 'tidy' ? w.t : undefined; o.userData.floorWipe = w.phase === 'wipeFloor' ? w.t : undefined; o.userData.broom = !!w.broom }
+      // (item 1304: the set as it's taken up off the stand or put back on it (the broom laid over the pan eased to hanging from the right hand,
+      // and back), the pan tipped over the can, both put down on the floor beside them while they wipe it after sweeping (StaffFigure's
+      // poseSweepSet, the owner's SweepBroom))
+      if (o) {
+        o.userData.broomLay = w.phase === 'kitTake' ? 1 - kitEase((w.t - KIT_GRAB - 0.05) / 0.45) : w.phase === 'kitPut' ? kitEase((w.t - 0.1) / 0.42) : undefined
+        o.userData.panTip = w.phase === 'kitDump' ? (w.t < KIT_TIP_HOLD ? kitEase((w.t - 0.3) / 0.25) : 1 - kitEase((w.t - KIT_TIP_HOLD) / 0.3)) : undefined
+        o.userData.broomDown = w.phase === 'wipeFloor' && w.kit !== undefined ? true : undefined
+      }
       // (item 1298: the owner come up to glass broken on his floor: cross as he looks at it and on into the sweep a little (ownerWalker's
       // BossModel face), a huff as he says who broke it (how long since)
       if (o && ownerServes) {
@@ -7557,15 +7773,30 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         f.localToWorld(H.left.copy(fl).addScaledVector(CLEAR_SIDE, -0.06 * STAFF_SCALE).setY(fl.y + 0.06))
         return true
       }
+      /** (item 1304) both hands at the sweeping things (the world's): on the set's pan's grip and broom's handle where it stands (taken up, put
+       * back), or the left out over the can's mouth and the right at their side where it hangs, the broom from it (emptying the pan) */
+      const kitHands = () => {
+        const f = frame.current, k = w.kit
+        if (!f || k === undefined || wi >= KIT_HANDS.length || !SWEEP_KIT.ready) return false
+        const KH = KIT_HANDS[wi]
+        if (w.phase !== 'kitDump') { KH.left.copy(SWEEP_KIT.grip[k]); KH.right.copy(SWEEP_KIT.cane[k]); return true }
+        KH.left.copy(SWEEP_KIT.mouth)
+        const yaw = w.look ?? w.yaw, c = Math.cos(yaw), s = Math.sin(yaw)
+        f.localToWorld(KH.right.set(w.pos.x + (0.31 * c + 0.05 * s) * STAFF_SCALE, w.pos.y + 0.26 * STAFF_SCALE, w.pos.z + (0.05 * c - 0.31 * s) * STAFF_SCALE))
+        return true
+      }
+      const atKit = w.phase === 'kitTake' || w.phase === 'kitPut' || w.phase === 'kitDump'
       if (o) o.userData.handsAt = w.phase === 'sakePour' && SAKE_HANDS_ON.v ? SAKE_HANDS
         : (w.phase === 'bowlRice' || w.phase === 'bowlSoup') && BOWL_HANDS_ON.v ? BOWL_HANDS
         : w.phase === 'clearTake' && w.t < CLEAR_WIPE_AT && clearHands() ? CLEAR_HANDS[wi]
         : w.phase === 'drop' && sinkHands() ? SINK_HANDS[wi]
           // (item 1133: ringing a customer up in the cashier's place: at the drawer as the money goes in and out of it)
           : w.phase === 'tillAt' && PAY_HANDS.on ? PAY_HANDS
+          // (item 1304: at the sweeping things, a set taken up or put back, the pan emptied over the can)
+          : atKit && kitHands() ? KIT_HANDS[wi]
           // (item 1216: on their round along the bar, the cloth in the right hand and the papers on the left, where the round has them (below))
           : inRound ? CLEAR_HANDS[wi] : undefined
-      if (o) o.userData.handsKeep = inRound || undefined
+      if (o) o.userData.handsKeep = inRound || atKit || undefined
       // (item 1133: taking their plate up off the plating place, the right hand alone on it, leaning in to it as it's reached and up again
       // as it's lifted: the further along the plating place it lies, the further over (the far slots' plates lie beyond the near ones', and
       // there's no standing nearer them: the hand out 0.87 and the body upright, it was a hand off on its own))
@@ -9258,6 +9489,23 @@ const CARRY_SYNC = { on: true }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __carrySync: CARRY_SYNC })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __staffPick: STAFF_PICK, __pickHands: PICK_HANDS })
 const BACK_DIR = new THREE.Vector3()
+/** (item 1304) each floor server's hands at the sweeping things (the world's): on a set's grip and handle on the stand, the pan out over the
+ * can's mouth */
+const KIT_HANDS = [0, 1, 2, 3].map(() => ({ left: new THREE.Vector3(), right: new THREE.Vector3() }))
+/** (item 1304) the stock room's lane: how far along the aisle's point is from before the doorway, toward the aisles' corner (the stock keeper's
+ * own is 0.25 the other way); how far in from the shop's wall the lane's middle is (the room's 0.48 there between the wall and the crates at
+ * their nearest) */
+const LANE_ASIDE = 0.5, LANE_MID = 0.46
+/**
+ * (item 1304) the sweeping things' beats (their pace's seconds): the set taken up off the stand once both hands are on it (their reach there,
+ * StaffFigure's REACH_S, done), and off with it; the pan tipped over the can (the shards heard going in), held there, level again, done; the
+ * set let go of on the stand, and off from it; how long at the most they stand before the doorway for the stock keeper to step aside (the
+ * chore he's at finished first, a case carried out to a fridge and the walk back: no more than a safety)
+ */
+const KIT_GRAB = 0.45, KIT_TAKE_S = 1.05, KIT_TIP_AT = 0.5, KIT_TIP_HOLD = 0.95, KIT_DUMP_S = 1.4, KIT_SET = 0.62, KIT_PUT_S = 0.9, KIT_WAIT_MOST = 90
+/** (item 1304) the phases of a trip to the sweeping things and back that hold the stock room's lane */
+const KIT_LANE = new Set<string>(['kitGo', 'kitWait', 'kitIn', 'kitTake', 'kitDump', 'kitPut'])
+const kitEase = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k) }
 /** (item 1216) scratch for a round along the bar's hands, cloth and papers (none made anew each frame) */
 const PR = { ready: new THREE.Vector3(), stackAt: new THREE.Vector3(), ax: new THREE.Vector3(), az: new THREE.Vector3(), me: new THREE.Vector3(),
   o: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), g: new THREE.Vector3(), lifted: new THREE.Vector3(),
