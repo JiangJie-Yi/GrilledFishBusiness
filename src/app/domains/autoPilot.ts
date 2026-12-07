@@ -30,6 +30,7 @@ import { keeperIn } from '@/game/stock/stocker'
 import { menuMix } from '@/game/kitchen/menuMix'
 import { MENU_MIN } from '@/data/recipes'
 import { CHEF_TALK } from '@/data/chefTalk'
+import { closedLeave } from '@/shops/grill/staff/closedTalk'
 import { paused } from '@/scene/kit/speed'
 import type { MoneyCore } from '@/app/core/money'
 import type { ChatCore } from '@/app/core/chat'
@@ -117,12 +118,18 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
     const day = SHOP.day, goers = commuters()
     let first = Infinity
     const timers: number[] = []
-    talkersOf(goers.map((w) => w.id), day).forEach((id, k) => {
+    const talkers = talkersOf(goers.map((w) => w.id), day), talkAt: number[] = []
+    talkers.forEach((id, k) => {
       const at = (delayOf(id, day) + 0.6 + k * 1.8) * 1000
       first = Math.min(first, at)
+      talkAt.push(at)
       timers.push(window.setTimeout(() => sayStaff.current(id, CLOSE_HOME, day, k), at))
     })
-    timers.push(window.setTimeout(() => sayStaff.current('owner', CLOSE_DORM, day), (Number.isFinite(first) ? first : 600) + 1800))
+    const dormAt = (Number.isFinite(first) ? first : 600) + 1800
+    timers.push(window.setTimeout(() => sayStaff.current('owner', CLOSE_DORM, day), dormAt))
+    // (item 1264, the owner's 「在沒營業的狀態下，我發現老闆與員工之間沒甚麼交流」: and the rest of them, those going home and those going up the
+    // stair to their rooms, each saying so as they set off, the owner answering each (shops/grill/staff/closedTalk))
+    closedLeave({ lang, shop: DISHES[active].id }, goers.map((w) => w.id), talkers, talkAt, dormAt)
     // (shut once everyone's out of the door or up the stair (each walks off at their own moment: game/commute), at the latest after 40 s)
     let t0 = performance.now(), setOff = gameMinutes()
     const poll = window.setInterval(() => {

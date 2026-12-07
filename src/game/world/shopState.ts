@@ -97,6 +97,17 @@ export const GAZE = keep(import.meta.hot, 'GAZE', new Map<number, { x: number; z
  * (performance.now()'s): those calling the welcome look round at the one come in at the door as they say it (GuestBar3D sets it, each
  * from their own moment; StaffFigure turns to it while they're free and stood). They called it to the wall, their eyes on nothing */
 export const STAFF_GAZE = keep(import.meta.hot, 'STAFF_GAZE', new Map<string, { x: number; z: number; from: number; until: number }>())
+/** (item 1264, the owner's 「在沒營業的狀態下，我發現老闆與員工之間沒甚麼交流」) where the owner is (the world's x, z; Boss's, each frame), and
+ * when he was last in the shop and his own (`hereAt`: about his place, awake, not carried off, not out on a job) and at a stop at nothing
+ * that wants his eyes (`freeAt`: his order book, the board wiped, looking about) (performance.now()'s): shops/grill/staff/closedTalk has a
+ * word with him then */
+export const OWNER_AT = keep(import.meta.hot, 'OWNER_AT', { x: 0, z: 0, hereAt: -1e9, freeAt: -1e9,
+  /** what he's at this frame (Boss's act: 'book', 'wipe', 'tongs'…), for the checks */
+  act: '' as string })
+/** (item 1264) the one of his staff the owner's having a word with (their id), from when till when (performance.now()'s): he turns to them
+ * as he's free to (Boss), his own mutterings (his phone, his book) not begun over it; `selfAt`, when he last said one of those (a word with
+ * them not begun over it either) */
+export const OWNER_CHAT = keep(import.meta.hot, 'OWNER_CHAT', { who: '', from: 0, until: 0, selfAt: -1e9 })
 
 /** a word said by one of the staff (or the owner, 'owner'), shown over their head till `until` (performance.now()); said a character at a
  * time (item 1088, game/world/speechPace's crewWord): from `at`, at `pace`, each stop after a mark `breath` as long (item 1099: their own
