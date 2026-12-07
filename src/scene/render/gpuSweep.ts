@@ -72,10 +72,18 @@ export function gpuSweep(scene: THREE.Object3D): { textures: number; geometries:
  * on the GPU). Every `every` ms the scene is walked: a geometry no shown mesh draws, found so twice running (hidden `every` to twice that),
  * is disposed: its buffers on the GPU let go, its points kept, so three puts it on the GPU again by itself the next time it's drawn (an
  * upload, no shader made). Not one whose points were let go after their upload (the room's merge's cells: WorldBatch), which couldn't be put
- * back. Returns its stop.
+ * back. Nor (item 1310) one that was back on the GPU by the very next look after it was let go of: kept there from then on. Returns its stop.
  */
 const released = new WeakSet<THREE.BufferGeometry>()
-export const IDLE_RELEASED = { count: 0, last: 0, ms: 0 }
+/** (item 1310) the look each was let go of at */
+const releasedAt = new WeakMap<THREE.BufferGeometry, number>()
+/** (item 1310) back on the GPU by the very next look after it was let go of: shown and hidden by turns every few seconds, hidden at the two
+ * looks it was let go of by and drawn again in between (the lucky cat's wave: its ten poses in turn, five a second, four shapes each; with
+ * the shop shut, all 46 let go of in a minute were its poses, every one put up again within seconds). Letting it go saved nothing and sent
+ * its points to the GPU again as it came round: kept there from then on. One back only later (a look a customer wears again a while after)
+ * is let go of again as before */
+const kept = new WeakSet<THREE.BufferGeometry>()
+export const IDLE_RELEASED = { count: 0, last: 0, ms: 0, kept: 0 }
 const whole = (g: THREE.BufferGeometry) =>
   (!g.index || !!g.index.array?.length) && Object.values(g.attributes).every((a) => !!(a as THREE.BufferAttribute).array?.length)
 /** each attribute (and the index) a geometry draws with, its morph targets' too; stops at the first `fn` that says so */
@@ -87,12 +95,19 @@ function anyPart(g: THREE.BufferGeometry, fn: (p: object) => boolean): boolean {
 }
 export function idleRelease(scene: THREE.Object3D, every = 10000): () => void {
   let idle = new Set<THREE.BufferGeometry>()
+  let look = 0
+  /** one let go of, found back on the GPU (shown now, or put up again since): no longer taken as let go of; back by the next look, kept */
+  const back = (g: THREE.BufferGeometry) => {
+    released.delete(g)
+    if (look - (releasedAt.get(g) ?? -Infinity) <= 1 && !kept.has(g)) { kept.add(g); IDLE_RELEASED.kept++ }
+  }
   const tick = () => {
     const t0 = performance.now()
+    look++
     const shown = new Set<THREE.BufferGeometry>()
     // (what's drawn by itself: the room's merged-away meshes as hidden as the renderer has them (worldMerge's asDrawn, item 804))
     asDrawn(() => scene.traverseVisible((o) => { const g = (o as THREE.Mesh).geometry; if (g) shown.add(g) }))
-    for (const g of shown) released.delete(g)
+    for (const g of shown) if (released.has(g)) back(g)
     const all = new Set<THREE.BufferGeometry>()
     scene.traverse((o) => { const g = (o as THREE.Mesh).geometry; if (g) all.add(g) })
     // (and none sharing an attribute or its index with another geometry (the boss's and the staff's skinned figures and their other poses, the
@@ -107,10 +122,10 @@ export function idleRelease(scene: THREE.Object3D, every = 10000): () => void {
       // (let go of before, but on the GPU again: drawn a moment between two looks (the room's merge made again gives its pieces back for a
       // few seconds) and three put it back up, its dispose listener with it; taken as let go of, it was never let go of again (the Tester
       // window's three days: 310 more on the GPU at the first remaking of the room's merge, and there they stayed))
-      if (released.has(g) && (g as unknown as { _listeners?: { dispose?: unknown[] } })._listeners?.dispose?.length) released.delete(g)
-      if (shown.has(g) || released.has(g)) continue
+      if (released.has(g) && (g as unknown as { _listeners?: { dispose?: unknown[] } })._listeners?.dispose?.length) back(g)
+      if (shown.has(g) || released.has(g) || kept.has(g)) continue
       if (shared.size && anyPart(g, (p) => shared.has(p))) continue
-      if (idle.has(g) && whole(g)) { g.dispose(); released.add(g); n++ } else next.add(g)
+      if (idle.has(g) && whole(g)) { g.dispose(); released.add(g); releasedAt.set(g, look); n++ } else next.add(g)
     }
     idle = next
     IDLE_RELEASED.count += n
