@@ -540,30 +540,155 @@ function Tableware({ lang }: { lang: Lang }) {
 }
 /** the tableware tab's rows told over live besides the plates (item 600), and what game/ware calls each */
 const WARE_OF: Record<string, WareKind> = { riceBowls: 'rice', soupBowls: 'soup', spoons: 'renge', chopsticks: 'chops' }
-/** each piece's little picture */
+/* (item 1305) the tableware's and the supplies' little pictures drawn as the drinks' are: each thing in its own colours, inked round in the
+   drinks' warm ink, a gleam, its shadow under it */
+const INK = '#3b2a20'
+const SHADOW = <ellipse cx="16" cy="29.2" rx="10" ry="1.5" fill="#1d2a36" opacity="0.2" />
+const PORCELAIN = '#fbf8f0', WELL = '#ece5d6', BLUE = '#2f5a9a'
+
+/** each piece of the tableware's little picture: the plates and bowls white porcelain with their blue, the soup bowls black lacquer red
+ * inside, the chopsticks red lacquer, the rests celadon, the iron things steel; inked as the drinks are */
 function WareIcon({ id }: { id: string }) {
-  const s = { fill: '#f4f1ea', stroke: '#3b4a5c', strokeWidth: 1 }
-  const blue = '#2f4f86'
-  const cup = id === 'riceBowls' || id === 'soupBowls' || id === 'teacups' || id === 'sakeCups'
-  const cupPath = id === 'teacups' ? 'M9 9 h14 l-1.5 16 q-0.2 2 -2 2 h-7 q-1.8 0 -2 -2 Z' : id === 'sakeCups' ? 'M10 14 h12 l-2 10 q-0.3 1.5 -2 1.5 h-4 q-1.7 0 -2 -1.5 Z' : 'M5 12 h22 q-1 13 -11 13 q-10 0 -11 -13 Z'
+  const o = { stroke: INK, strokeWidth: 1, strokeLinejoin: 'round' as const }
   return (
     <svg className="season-icon" viewBox="0 0 32 32" aria-hidden="true">
-      {id === 'plates' && <><ellipse cx="16" cy="18" rx="13" ry="6" {...s} /><ellipse cx="16" cy="17" rx="8" ry="3.4" fill="none" stroke={blue} strokeWidth="1" /></>}
-      {cup && <path d={cupPath} fill={id === 'soupBowls' ? '#2a1a16' : '#f4f1ea'} stroke={id === 'soupBowls' ? '#000' : '#3b4a5c'} strokeWidth="1" />}
-      {id === 'soupBowls' && <path d="M6 12 h20" stroke="#b5372a" strokeWidth="2" />}
-      {id === 'riceBowls' && <path d="M7 15 h18" stroke={blue} strokeWidth="1.4" />}
-      {id === 'spoons' && <path d="M6 22 q0 -6 7 -6 q6 0 6 4 q0 3 -6 3 q-4 0 -7 -1 Z M18 19 L28 10" {...s} />}
-      {id === 'chopsticks' && <><path d="M7 27 L22 4" stroke="#6b2a1e" strokeWidth="2" /><path d="M11 27 L25 5" stroke="#6b2a1e" strokeWidth="2" /></>}
-      {id === 'rests' && <path d="M6 20 q5 -6 10 0 q5 -6 10 0 v3 h-20 Z" fill="#c9a26b" stroke="#5a3e22" strokeWidth="1" />}
-      {id === 'soyDishes' && <><ellipse cx="16" cy="18" rx="10" ry="5" {...s} /><ellipse cx="16" cy="18" rx="6" ry="2.6" fill="#4a2410" /></>}
-      {id === 'skewers' && [8, 13, 18, 23].map((x) => <g key={x}><path d={`M${x} 28 L${x + 2} 7`} stroke="#8a8f96" strokeWidth="1.4" /><circle cx={x + 2.2} cy="5.5" r="1.6" fill="none" stroke="#8a8f96" strokeWidth="1" /></g>)}
-      {id === 'tokkuri' && <path d="M13 4 h6 v3 q-1 2 1 5 q5 6 3 12 q-1 4 -7 4 q-6 0 -7 -4 q-2 -6 3 -12 q2 -3 1 -5 Z" {...s} />}
-      {id === 'trays' && <><rect x="4" y="14" width="24" height="8" rx="2" fill="#5a2a1a" stroke="#2a120a" strokeWidth="1" /><rect x="6" y="15.5" width="20" height="4" rx="1" fill="#7a3a24" /></>}
-      {/* (the square iron tray, its rack's wires; the tongs, two arms from a ring (item 317)) */}
-      {id === 'kakubat' && <><rect x="3" y="9" width="26" height="15" rx="2.5" fill="#8a9198" stroke="#3b4a5c" strokeWidth="1" />
-        <path d="M6 13 H26 M6 16.5 H26 M6 20 H26 M10 11 V22 M16 11 V22 M22 11 V22" stroke="#eef1f4" strokeWidth="0.9" /></>}
-      {id === 'tongs' && <><path d="M5 23 Q14 17 27 13 M5 23 Q14 21 27 19" fill="none" stroke="#8a9198" strokeWidth="2.2" strokeLinecap="round" />
-        <circle cx="5" cy="23" r="2.4" fill="none" stroke="#5a6470" strokeWidth="1.4" /></>}
+      {SHADOW}
+      {id === 'plates' && <>
+        <ellipse cx="16" cy="20.6" rx="13.4" ry="6.2" fill={PORCELAIN} {...o} />
+        <ellipse cx="16" cy="20.2" rx="10.6" ry="4.5" fill="none" stroke={BLUE} strokeWidth="1.3" strokeDasharray="2.2 1.2" />
+        <ellipse cx="16" cy="20.6" rx="7.4" ry="2.9" fill={WELL} />
+        <path d="M6.6 18.4 Q9 16.4 13 15.8" fill="none" stroke="#ffffff" strokeWidth="1.1" strokeLinecap="round" />
+      </>}
+      {id === 'riceBowls' && <>
+        <path d="M4.6 13.4 H27.4 Q26.8 25 16 25.4 Q5.2 25 4.6 13.4 Z" fill={PORCELAIN} {...o} />
+        <path d="M12.4 25.2 L12.8 27.4 H19.2 L19.6 25.2" fill={WELL} {...o} />
+        <ellipse cx="16" cy="13.4" rx="11.4" ry="2.8" fill={WELL} {...o} />
+        <path d="M5.4 16.6 Q16 19.6 26.6 16.6" fill="none" stroke={BLUE} strokeWidth="1.4" />
+        {[9.6, 14, 18.4, 22.6].map((x) => <circle key={x} cx={x} cy={21.4 - Math.abs(x - 16) * 0.12} r="0.9" fill={BLUE} />)}
+        <path d="M7.6 18.8 Q8.6 21.6 10.6 23" fill="none" stroke="#ffffff" strokeWidth="1" strokeLinecap="round" />
+      </>}
+      {id === 'soupBowls' && <>
+        <path d="M5 12.4 H27 Q26.6 25.4 16 25.6 Q5.4 25.4 5 12.4 Z" fill="#2a1a16" {...o} />
+        <path d="M12 25.4 L12.4 27.6 H19.6 L20 25.4" fill="#2a1a16" {...o} />
+        <ellipse cx="16" cy="12.4" rx="11" ry="2.8" fill="#b5372a" {...o} />
+        <path d="M8 16 Q8.8 20.6 11.4 23" fill="none" stroke="#ffffff" strokeWidth="1" strokeLinecap="round" opacity="0.45" />
+      </>}
+      {id === 'spoons' && <>
+        <path d="M4.4 21.4 Q4.6 16.4 11 16 Q16.4 15.8 17.8 18.6 L26.4 9.6 Q28 8.4 28.6 10 L21.4 20.4 Q19.6 24.4 12.4 24.6 Q5 24.6 4.4 21.4 Z" fill={PORCELAIN} {...o} />
+        <path d="M6.6 21 Q7.4 18.4 11.4 18.2 Q15.4 18.2 16.4 20.4 Q15 22.6 11.4 22.6 Q7.6 22.6 6.6 21 Z" fill={WELL} />
+        <path d="M20 19 L27.4 10" fill="none" stroke={BLUE} strokeWidth="1" strokeLinecap="round" />
+      </>}
+      {id === 'chopsticks' && <>
+        <path d="M20.6 3.4 L23 4.6 L8.6 27.8 L7.6 27.4 Z" fill="#8a2c1e" {...o} strokeWidth="0.9" />
+        <path d="M24.4 4.4 L26.6 5.8 L12.4 28.2 L11.4 27.8 Z" fill="#8a2c1e" {...o} strokeWidth="0.9" />
+        <path d="M20.6 3.4 L23 4.6 L21.4 7.2 L19 6 Z M24.4 4.4 L26.6 5.8 L25 8.4 L22.8 7 Z" fill="#e0b04a" {...o} strokeWidth="0.6" />
+      </>}
+      {id === 'rests' && <>
+        <path d="M5 22.6 Q4.6 16.4 9.4 16.6 Q12.4 16.8 13.2 19.4 Q16 20.4 18.8 19.4 Q19.6 16.8 22.6 16.6 Q27.4 16.4 27 22.6 Q26.6 25.6 22.4 25.4 Q19.4 25.2 18.6 23.6 Q16 23 13.4 23.6 Q12.6 25.2 9.6 25.4 Q5.4 25.6 5 22.6 Z" fill="#a9cbb7" {...o} />
+        <path d="M7 19.8 Q8 18.2 10 18.4 M21.6 18.4 Q23.6 18.2 24.8 19.6" fill="none" stroke="#ffffff" strokeWidth="1" strokeLinecap="round" />
+        <path d="M6 23.4 Q9 25.2 12.6 23.6 M19.4 23.6 Q23 25.2 26 23.4" fill="none" stroke="#7fa893" strokeWidth="1" strokeLinecap="round" />
+      </>}
+      {id === 'soyDishes' && <>
+        <ellipse cx="16" cy="20.6" rx="11.4" ry="5.6" fill={PORCELAIN} {...o} />
+        <ellipse cx="16" cy="20.4" rx="9.2" ry="4.2" fill="none" stroke={BLUE} strokeWidth="1.1" />
+        <ellipse cx="16" cy="20.6" rx="6.6" ry="2.8" fill="#4a2410" />
+        <ellipse cx="13.8" cy="19.8" rx="2" ry="0.7" fill="#ffffff" opacity="0.55" />
+      </>}
+      {id === 'skewers' && [7, 12, 17, 22].map((x) => <g key={x}>
+        <path d={`M${x} 28 L${x + 2.4} 8.4`} stroke={INK} strokeWidth="2.4" strokeLinecap="round" />
+        <path d={`M${x} 28 L${x + 2.4} 8.4`} stroke="#b9c0c7" strokeWidth="1.1" strokeLinecap="round" />
+        <circle cx={x + 2.7} cy="6" r="2" fill="none" stroke={INK} strokeWidth="2.2" />
+        <circle cx={x + 2.7} cy="6" r="2" fill="none" stroke="#b9c0c7" strokeWidth="0.9" />
+      </g>)}
+      {id === 'teacups' && <>
+        <path d="M8.4 8.6 H23.6 L22.2 25.2 Q22 27.4 19.6 27.4 H12.4 Q10 27.4 9.8 25.2 Z" fill="#8fa96a" {...o} />
+        <path d="M8.6 10.6 Q10 13.6 11.4 11 Q13 14.8 14.6 11.4 Q16.4 14.4 18 11.2 Q19.6 14.6 21.2 11 Q22.4 13.4 23.4 10.6 L23.6 8.6 H8.4 Z" fill="#5f7c45" />
+        <ellipse cx="16" cy="8.6" rx="7.6" ry="1.8" fill="#d9cfb2" {...o} />
+        <path d="M11.6 15 Q11.8 20 12.6 24" fill="none" stroke="#ffffff" strokeWidth="1" strokeLinecap="round" opacity="0.6" />
+      </>}
+      {id === 'sakeCups' && <>
+        <path d="M8.8 14.4 H23.2 L21.4 24.4 Q21 26.2 19 26.2 H13 Q11 26.2 10.6 24.4 Z" fill={PORCELAIN} {...o} />
+        <path d="M13 26.2 L13.4 27.8 H18.6 L19 26.2" fill={WELL} {...o} />
+        <ellipse cx="16" cy="14.4" rx="7.2" ry="1.8" fill={WELL} {...o} />
+        <path d="M9.4 17.6 Q16 19.4 22.6 17.6" fill="none" stroke={BLUE} strokeWidth="1.3" />
+        <path d="M11.4 19.6 Q11.8 22.4 12.8 24.4" fill="none" stroke="#ffffff" strokeWidth="1" strokeLinecap="round" />
+      </>}
+      {id === 'tokkuri' && <>
+        <path d="M13 3.6 H19 V6.6 Q18.4 8.4 19.6 10.4 Q24.6 15.8 23.4 22.6 Q22.4 27.6 16 27.6 Q9.6 27.6 8.6 22.6 Q7.4 15.8 12.4 10.4 Q13.6 8.4 13 6.6 Z" fill={PORCELAIN} {...o} />
+        <path d="M10.6 16 Q16 18.2 21.4 16 M9.2 22.4 Q16 24.6 22.8 22.4" fill="none" stroke={BLUE} strokeWidth="1.3" />
+        <path d="M12.6 4.6 H19.4" stroke={BLUE} strokeWidth="1.6" />
+        <path d="M11.6 14.4 Q10.6 18.4 11.4 21.6" fill="none" stroke="#ffffff" strokeWidth="1" strokeLinecap="round" />
+      </>}
+      {id === 'trays' && <>
+        <path d="M3.4 17 L7.4 13 H24.6 L28.6 17 V22.4 Q28.6 23.6 27.4 23.6 H4.6 Q3.4 23.6 3.4 22.4 Z" fill="#5a2a1a" {...o} />
+        <path d="M6.4 16.8 L8.8 14.6 H23.2 L25.6 16.8 Z" fill="#7a3a24" />
+        <path d="M3.4 17 H28.6" fill="none" stroke={INK} strokeWidth="0.8" />
+        <path d="M6 20 H14" stroke="#ffffff" strokeWidth="1" strokeLinecap="round" opacity="0.35" />
+      </>}
+      {id === 'kakubat' && <>
+        <rect x="3" y="10" width="26" height="15" rx="2.6" fill="#a7afb6" {...o} />
+        <rect x="5.4" y="12.2" width="21.2" height="10.6" rx="1.4" fill="#8a9198" />
+        <path d="M6 14.6 H26 M6 17.6 H26 M6 20.6 H26 M10.4 12.6 V22.6 M16 12.6 V22.6 M21.6 12.6 V22.6" stroke="#eef1f4" strokeWidth="0.9" />
+      </>}
+      {id === 'tongs' && <>
+        <path d="M5.4 23 Q14 17 27 12.6 M5.4 23 Q14 21.4 27 19.4" fill="none" stroke={INK} strokeWidth="3.2" strokeLinecap="round" />
+        <path d="M5.4 23 Q14 17 27 12.6 M5.4 23 Q14 21.4 27 19.4" fill="none" stroke="#b9c0c7" strokeWidth="1.6" strokeLinecap="round" />
+        <circle cx="5.4" cy="23" r="2.6" fill="#8a9198" {...o} />
+      </>}
+    </svg>
+  )
+}
+
+/** the supplies' paper goods and the washrooms' soap, each its little picture: the box of tissues (a sheet up from its slot), the toilet
+ * roll (its end hanging), the paper towels (a folded stack in its band), the hand soap's refill pouch, the till's roll of receipt paper */
+function PaperIcon({ kind }: { kind: 'box' | 'roll' | 'towel' | 'soap' | 'receipt' }) {
+  const o = { stroke: INK, strokeWidth: 1, strokeLinejoin: 'round' as const }
+  return (
+    <svg className="season-icon" viewBox="0 0 32 32" aria-hidden="true">
+      {SHADOW}
+      {kind === 'box' && <>
+        <path d="M5 15 H24 V27.4 H5 Z" fill="#cfe2ef" {...o} />
+        <path d="M24 15 L28 12 V24.4 L24 27.4 Z" fill="#a9c8dd" {...o} />
+        <path d="M5 15 L9 12 H28 L24 15 Z" fill="#eef5fa" {...o} />
+        <path d="M5 21.4 H24" stroke="#6f9cc0" strokeWidth="1.8" />
+        <path d="M24 21.4 L28 18.4" stroke="#5a86ab" strokeWidth="1.8" />
+        <path d="M12 13.6 H21.4" stroke={INK} strokeWidth="1.1" strokeLinecap="round" />
+        <path d="M12.8 13.4 Q11.4 8.4 14.4 5.6 Q15.6 7.6 17.4 6.2 Q19 8.6 20.8 7.4 Q20.6 11 20.6 13.4 Z" fill="#ffffff" {...o} />
+      </>}
+      {kind === 'roll' && <>
+        <path d="M7.6 9.6 V24.4 Q7.6 27.4 15.6 27.4 Q23.6 27.4 23.6 24.4 V9.6 Z" fill="#f7f7f2" {...o} />
+        <path d="M19.4 12.2 V25.6 Q21.8 25.2 23.6 24.4 V9.6 Q22.6 11.4 19.4 12.2 Z" fill="#e2e4e3" />
+        <ellipse cx="15.6" cy="9.6" rx="8" ry="2.8" fill="#ffffff" {...o} />
+        <ellipse cx="15.6" cy="9.6" rx="2.6" ry="0.95" fill="#c9b28a" {...o} strokeWidth="0.7" />
+        <path d="M23.6 13 H27.6 V25.6 H23.6" fill="#ffffff" {...o} />
+        <path d="M23.8 17.4 H27.4 M23.8 21.6 H27.4" stroke="#b9bcbe" strokeWidth="0.7" strokeDasharray="0.8 0.8" />
+        <path d="M9.6 13 V23.4" stroke="#ffffff" strokeWidth="1" strokeLinecap="round" />
+      </>}
+      {kind === 'towel' && <>
+        <path d="M5 13.4 H23 V27.4 H5 Z" fill="#ffffff" {...o} />
+        <path d="M23 13.4 L27.6 10 V24 L23 27.4 Z" fill="#e6e8e6" {...o} />
+        <path d="M5 13.4 L9.6 10 H27.6 L23 13.4 Z" fill="#f7f7f2" {...o} />
+        <path d="M5.6 16.6 H22.4 M5.6 19.4 H22.4 M5.6 22.2 H22.4 M5.6 25 H22.4 M23.4 16 L27.2 13.2 M23.4 18.8 L27.2 16 M23.4 21.6 L27.2 18.8 M23.4 24.4 L27.2 21.6" stroke="#c4c8c6" strokeWidth="0.7" />
+        <path d="M11.4 13.4 H16.6 V27.4 H11.4 Z" fill="#6aa84a" {...o} />
+        <path d="M11.4 13.4 L16 10 H21.2 L16.6 13.4 Z" fill="#86c062" {...o} />
+        <path d="M6.6 15 V25.6" stroke="#ffffff" strokeWidth="0.9" strokeLinecap="round" opacity="0.9" />
+      </>}
+      {kind === 'soap' && <>
+        <path d="M10.4 8.6 Q10 6.2 12 5.4 L15.6 4.8 Q17.4 4.8 17.6 6.4 L18 8.4 Q24.6 10.2 24.6 18 V25.6 Q24.6 27.4 22.6 27.4 H9.4 Q7.4 27.4 7.4 25.6 V16.4 Q7.4 11 10.4 8.6 Z" fill="#f2a7b8" {...o} />
+        <path d="M12.4 3.2 H16.6 V6 H12.4 Z" fill="#fbf8f0" {...o} strokeWidth="0.8" transform="rotate(-10 14.5 4.6)" />
+        <path d="M10.4 15.4 H21.6 V23.4 H10.4 Z" fill="#fbf8f0" {...o} strokeWidth="0.8" />
+        <path d="M16 16.8 Q14 19.4 14 20.6 Q14 22.2 16 22.2 Q18 22.2 18 20.6 Q18 19.4 16 16.8 Z" fill="#7fb6e0" stroke={INK} strokeWidth="0.6" />
+        <path d="M9.4 12.4 Q8.8 16 9.2 24" fill="none" stroke="#ffffff" strokeWidth="1" strokeLinecap="round" opacity="0.7" />
+      </>}
+      {kind === 'receipt' && <>
+        <path d="M14.4 16.6 H23.4 V28 L21.6 27 L19.8 28 L18 27 L16.2 28 L14.4 27 Z" fill="#ffffff" {...o} strokeWidth="0.8" />
+        <path d="M16 19.4 H21.8 M16 21.6 H20.4 M16 23.8 H21.8" stroke="#9aa0a8" strokeWidth="0.8" strokeLinecap="round" />
+        <circle cx="13" cy="12.4" r="8.4" fill="#f7f7f2" {...o} />
+        <circle cx="13" cy="12.4" r="5.4" fill="none" stroke="#e2e2dc" strokeWidth="0.8" />
+        <circle cx="13" cy="12.4" r="2.6" fill="#d8cdb8" {...o} strokeWidth="0.8" />
+        <path d="M13 20.8 H23.4 V16.6" fill="none" stroke={INK} strokeWidth="1" />
+        <path d="M7.4 9.4 Q8.6 6.4 11.4 5.2" fill="none" stroke="#ffffff" strokeWidth="1" strokeLinecap="round" />
+      </>}
     </svg>
   )
 }
@@ -580,7 +705,7 @@ function ReceiptZone(p: Props) {
       <h3 className="chiller-zone-head"><span>{tl(lang, '收銀', 'レジ', 'Till')}</span><i aria-hidden="true">{tl(lang, '耗材', '消耗品', 'consumable')}</i></h3>
       <div className="chiller-bins">
         <div className={`chiller-bin season-bin supply-bin is-still${out ? ' is-out' : ''}`}>
-          <span className="chiller-bin-head"><Glyph id="receipt" size={18} className="tissue-icon" /><FitLine className="chiller-bin-name">{supplyName(RECEIPT, lang)}</FitLine></span>
+          <span className="chiller-bin-head"><PaperIcon kind="receipt" /><FitLine className="chiller-bin-name">{supplyName(RECEIPT, lang)}</FitLine></span>
           <FitLine className="drink-bin-sub" min={9}>{tl(lang, `57mm 感熱紙 × ${RECEIPT_PACK.rolls}捲・NT$${RECEIPT_PACK.cost}`, `57mm 感熱紙 × ${RECEIPT_PACK.rolls}巻・NT$${RECEIPT_PACK.cost}`, `57 mm thermal × ${RECEIPT_PACK.rolls}, NT$${RECEIPT_PACK.cost}`)}</FitLine>
           <span className={`chiller-level${slips <= 0 ? ' is-zero' : slips < ROLL_SLIPS / 5 ? ' is-low' : ''}`} aria-hidden="true"><i style={{ width: `${Math.min(100, (slips / ROLL_SLIPS) * 100)}%` }} /></span>
           <span className="chiller-bin-info" aria-hidden="true">
@@ -661,7 +786,7 @@ function TissueZone(p: Props) {
       <h3 className="chiller-zone-head"><span>{tl(lang, '民生', '日用品', 'Household')}</span><i aria-hidden="true">{tl(lang, '耗材', '消耗品', 'consumable')}</i></h3>
       <div className="chiller-bins">
         <div className={`chiller-bin season-bin supply-bin is-still${empty ? ' is-out' : ''}`}>
-          <span className="chiller-bin-head"><Glyph id="tissue" size={18} className="tissue-icon" /><FitLine className="chiller-bin-name">{supplyName(TISSUE, lang)}</FitLine></span>
+          <span className="chiller-bin-head"><PaperIcon kind="box" /><FitLine className="chiller-bin-name">{supplyName(TISSUE, lang)}</FitLine></span>
           <FitLine className="drink-bin-sub" min={9}>{tl(lang, `${BOX_SHEETS}抽 × ${TISSUE_PACK.boxes}盒・NT$${TISSUE_PACK.cost}`, `${BOX_SHEETS}枚 × ${TISSUE_PACK.boxes}箱・NT$${TISSUE_PACK.cost}`, `${BOX_SHEETS} × ${TISSUE_PACK.boxes} boxes, NT$${TISSUE_PACK.cost}`)}</FitLine>
           <span className={`chiller-level${empty ? ' is-zero' : low ? ' is-low' : ''}`} aria-hidden="true"><i style={{ width: `${Math.min(100, (sheets / (boxes.length * BOX_SHEETS || 1)) * 100)}%` }} /></span>
           <span className="chiller-bin-info" aria-hidden="true">
@@ -684,17 +809,17 @@ function TissueZone(p: Props) {
   )
 }
 
-/** the washrooms' spares in the household zone (game/washroom; the owner's, 2026-11-10: with their counts, to be ordered): each its glyph,
+/** the washrooms' spares in the household zone (game/washroom; the owner's, 2026-11-10: with their counts, to be ordered): each its picture (`PaperIcon`),
  * how it's sold, how much is in use in the two washrooms (the men's and the women's) and how much that is of full, and whether it's running
  * out there */
 const WASHROOM_CARDS = [
-  { id: ROLL, glyph: 'tissue' as const, level: () => (TOILETS.m.room.paper + TOILETS.f.room.paper) / 2, low: () => TOILETS.m.room.paper < ROLL_LOW || TOILETS.f.room.paper < ROLL_LOW,
+  { id: ROLL, icon: 'roll' as const, level: () => (TOILETS.m.room.paper + TOILETS.f.room.paper) / 2, low: () => TOILETS.m.room.paper < ROLL_LOW || TOILETS.f.room.paper < ROLL_LOW,
     sub: (lang: Lang) => tl(lang, `${WASHROOM_PACKS[ROLL].n} 捲一串・NT$${WASHROOM_PACKS[ROLL].cost}`, `${WASHROOM_PACKS[ROLL].n}ロール・NT$${WASHROOM_PACKS[ROLL].cost}`, `${WASHROOM_PACKS[ROLL].n} rolls, NT$${WASHROOM_PACKS[ROLL].cost}`),
     inUse: (lang: Lang) => tl(lang, `男廁 ${pctOf(TOILETS.m.room.paper)}・女廁 ${pctOf(TOILETS.f.room.paper)}`, `男 ${pctOf(TOILETS.m.room.paper)}・女 ${pctOf(TOILETS.f.room.paper)}`, `Men’s ${pctOf(TOILETS.m.room.paper)}, women’s ${pctOf(TOILETS.f.room.paper)}`) },
-  { id: TOWEL, glyph: 'towel' as const, level: () => (TOILETS.m.towels + TOILETS.f.towels) / (2 * TOWEL_FULL), low: () => Math.min(TOILETS.m.towels, TOILETS.f.towels) < TOWEL_REFILL_AT,
+  { id: TOWEL, icon: 'towel' as const, level: () => (TOILETS.m.towels + TOILETS.f.towels) / (2 * TOWEL_FULL), low: () => Math.min(TOILETS.m.towels, TOILETS.f.towels) < TOWEL_REFILL_AT,
     sub: (lang: Lang) => tl(lang, `${TOWEL_FULL}張 × ${WASHROOM_PACKS[TOWEL].n}包・NT$${WASHROOM_PACKS[TOWEL].cost}`, `${TOWEL_FULL}枚 × ${WASHROOM_PACKS[TOWEL].n}パック・NT$${WASHROOM_PACKS[TOWEL].cost}`, `${TOWEL_FULL} × ${WASHROOM_PACKS[TOWEL].n} packs, NT$${WASHROOM_PACKS[TOWEL].cost}`),
     inUse: (lang: Lang) => tl(lang, `盒內 男 ${TOILETS.m.towels}・女 ${TOILETS.f.towels}`, `箱内 男 ${TOILETS.m.towels}・女 ${TOILETS.f.towels}`, `In the boxes: ${TOILETS.m.towels} / ${TOILETS.f.towels}`) },
-  { id: SOAP, glyph: 'soap' as const, level: () => (TOILETS.m.soap + TOILETS.f.soap) / (2 * SOAP_FULL), low: () => Math.min(TOILETS.m.soap, TOILETS.f.soap) < SOAP_REFILL_AT,
+  { id: SOAP, icon: 'soap' as const, level: () => (TOILETS.m.soap + TOILETS.f.soap) / (2 * SOAP_FULL), low: () => Math.min(TOILETS.m.soap, TOILETS.f.soap) < SOAP_REFILL_AT,
     sub: (lang: Lang) => tl(lang, `${WASHROOM_PACKS[SOAP].n} 包・NT$${WASHROOM_PACKS[SOAP].cost}`, `${WASHROOM_PACKS[SOAP].n}袋・NT$${WASHROOM_PACKS[SOAP].cost}`, `${WASHROOM_PACKS[SOAP].n} refills, NT$${WASHROOM_PACKS[SOAP].cost}`),
     inUse: (lang: Lang) => tl(lang, `瓶內 男 ${pctOf(TOILETS.m.soap / SOAP_FULL)}・女 ${pctOf(TOILETS.f.soap / SOAP_FULL)}`, `ボトル 男 ${pctOf(TOILETS.m.soap / SOAP_FULL)}・女 ${pctOf(TOILETS.f.soap / SOAP_FULL)}`, `Bottles: ${pctOf(TOILETS.m.soap / SOAP_FULL)} / ${pctOf(TOILETS.f.soap / SOAP_FULL)}`) },
 ]
@@ -704,7 +829,7 @@ function WashroomCard(p: Props & { card: (typeof WASHROOM_CARDS)[number] }) {
   const spares = stock[card.id] ?? 0, pack = WASHROOM_PACKS[card.id], low = card.low()
   return (
     <div className={`chiller-bin season-bin supply-bin is-still${spares <= 0 && low ? ' is-out' : ''}`}>
-      <span className="chiller-bin-head"><Glyph id={card.glyph} size={18} className="tissue-icon" /><FitLine className="chiller-bin-name">{supplyName(card.id, lang)}</FitLine></span>
+      <span className="chiller-bin-head"><PaperIcon kind={card.icon} /><FitLine className="chiller-bin-name">{supplyName(card.id, lang)}</FitLine></span>
       <FitLine className="drink-bin-sub" min={9}>{card.sub(lang)}</FitLine>
       <span className={`chiller-level${card.level() <= 0 ? ' is-zero' : low ? ' is-low' : ''}`} aria-hidden="true"><i style={{ width: `${Math.min(100, card.level() * 100)}%` }} /></span>
       <span className="chiller-bin-info" aria-hidden="true">

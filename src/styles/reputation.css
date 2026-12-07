@@ -240,5 +240,4 @@
 .rep-like { justify-self: start; display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border: 1px solid rgb(59 42 32 / 0.2); border-radius: 999px; background: transparent; color: #7a6250; font: inherit; font-size: 11.5px; white-space: nowrap; cursor: pointer; }
 .rep-like[aria-pressed='true'] { color: #2f6f9f; border-color: rgb(47 111 159 / 0.5); background: rgb(47 111 159 / 0.08); }
 :root[data-theme='dark'] :is(.rep-meta, .rep-when small, .rep-sides, .rep-like, .rep-bars li) { color: #c9bfae; }
-.tissue-icon { flex: none; width: 18px; height: 18px; color: #8a6a4a; }
 
