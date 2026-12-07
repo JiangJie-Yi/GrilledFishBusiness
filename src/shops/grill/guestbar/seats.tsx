@@ -81,7 +81,8 @@ export type Shown = { payK?: number; id: number; seat: number; phase: 'enter' | 
   lastD?: number; still?: boolean
   /** (off to the toilet, or to the fridge for a drink) where, and the way there from their stool; told to go home
    * meanwhile, they do once they're back */
-  wc?: { who: 'm' | 'f' | 'drink'; path: THREE.Vector3[]; len: number; unit?: number; pick?: DrinkId }
+  // (item 1293: `treat`, a child's for a drink on the house, to calm them)
+  wc?: { who: 'm' | 'f' | 'drink'; path: THREE.Vector3[]; len: number; unit?: number; pick?: DrinkId; treat?: boolean }
   /** what they've fetched from the fridge, stood by their plate */
   drink?: DrinkId
   leaving?: boolean

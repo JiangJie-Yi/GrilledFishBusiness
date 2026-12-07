@@ -8,11 +8,13 @@ import { guestLabel } from '@/data/guests'
 import { LOG_MAX } from '@/app/chatLog'
 import { saidAgain } from '@/game/kitchen/orderTally'
 import { SAVED } from '@/app/saved'
+import type { AskLink } from '@/ui/kit/officeFocus'
 
 export function useChatCore() {
   const langRef = useRef<Lang>('zh')
   const phoneRef = useRef(false)
-  const [chat, setChat] = useState<{ id: number; who: 'chef' | 'guest' | 'stock' | 'order' | 'staff' | 'owner'; text: string }[]>([])
+  // (item 1224: `link`, a staff member's request's, to where it's answered in the office: the line's button)
+  const [chat, setChat] = useState<{ id: number; who: 'chef' | 'guest' | 'stock' | 'order' | 'staff' | 'owner'; text: string; link?: AskLink }[]>([])
   const chatPinned = useRef(true)
   // (what each customer's saying just now, over their head: ui/speechStore's, not the page's state)
   const chatId = useRef(0)
@@ -20,7 +22,7 @@ export function useChatCore() {
   const ordered = (name: string) => (lang === 'ja' ? `${name}を注文` : lang === 'en' ? `ordered ${name}` : `點了 ${name}`)
   /** (the last line written in the log, and when: the same words again at once aren't written twice (item 56)) */
   const lastSaid = useRef<{ text: string; at: number; line: number } | null>(null)
-  const talk = useCallback((who: 'chef' | 'guest' | 'stock' | 'order' | 'staff' | 'owner', raw: string, guest?: number, replace?: number): number | undefined => {
+  const talk = useCallback((who: 'chef' | 'guest' | 'stock' | 'order' | 'staff' | 'owner', raw: string, guest?: number, replace?: number, link?: AskLink): number | undefined => {
     // what a customer says is shown in a bubble over their head, where there's a 3D bar to show it on: whose it is passed with it (their
     // words carry no number now: the bubble's yellow tag says who)
     if (who === 'guest' && guest !== undefined && !phoneRef.current) {
@@ -49,7 +51,7 @@ export function useChatCore() {
     const at = performance.now()
     if (who !== 'order' && saidAgain(lastSaid.current, text, at)) return lastSaid.current!.line
     const id = ++chatId.current
-    setChat((all) => [...all.slice(-(LOG_MAX - 1)), { id, who, text }])
+    setChat((all) => [...all.slice(-(LOG_MAX - 1)), link ? { id, who, text, link } : { id, who, text }])
     lastSaid.current = { text, at, line: id }
     return id
   }, [])

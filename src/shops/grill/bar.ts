@@ -18,7 +18,7 @@ import type { HearthRole } from '@/game/kitchen/hearthGuard'
 import { glowLeave, glowOnly, HOVER } from '@/scene/interact/hoverGlow'
 import { aimTip, figureCursorOn, setTip } from '@/scene/interact/hoverTip'
 import { openingFloat, payCash, type DrawerCash, type Tab } from '@/game/money/till'
-import type { CalmKind } from '@/game/guests/calm'
+import { treatOf, type CalmKind } from '@/game/guests/calm'
 import { LOW_FULL, RACK_FULL, type Dryer, type Drain } from '@/game/service/plates'
 import { cabinetAtStart, noWares, type Wares } from '@/game/service/ware'
 import { PILE_START } from '@/game/service/sinkPile'
@@ -1044,10 +1044,12 @@ export function drinkGone(index: number) {
  * own use and says so in the day's log (`who`: the server's id; null the owner) */
 export const SELF_DRINK = keep(import.meta.hot, 'SELF_DRINK', { onTake: null as null | ((id: DrinkId, who: string | null) => void) })
 
+/** (item 1293) the children's drinks (one's own pick of them, drinkFor; given one to calm them, kidTreat) */
+export const KID_DRINKS: readonly DrinkId[] = ['ramune', 'yakult', 'cola', 'yuzuSoda', 'yogurt', 'lacticSoda', 'appleJuice']
 /** what each kind of customer takes from the fridge: the children a ramune, the old folk tea, the rest any */
 export const drinkFor = (kind: string, id: number): DrinkId => {
-  const of = (l: DrinkId[]) => l[id % l.length]
-  if (kind === 'kid') return of(['ramune', 'yakult', 'cola', 'yuzuSoda', 'yogurt', 'lacticSoda', 'appleJuice'])
+  const of = (l: readonly DrinkId[]) => l[id % l.length]
+  if (kind === 'kid') return of(KID_DRINKS)
   if (kind === 'grandma' || kind === 'grandpa') return of(['oolong', 'greenTea', 'yakult', 'sake', 'umeshu', 'yogurt', 'barleyTea'])
   if (kind === 'schoolgirl' || kind === 'schoolboy') return of(['cola', 'ramune', 'greenTea', 'coffee', 'yakult', 'cafeAuLait', 'yuzuSoda', 'lacticSoda', 'yogurt', 'appleJuice', 'vegJuice'])
   if (kind === 'salaryman' || kind === 'civilServant') return of(['beerCan', 'coffee', 'highball', 'beer', 'blackCoffee', 'darkBeer', 'shochu'])
@@ -1061,6 +1063,17 @@ export const drinkFor = (kind: string, id: number): DrinkId => {
   if (kind === 'bandman' || kind === 'nurse') return of(['highball', 'beer', 'chuhai', 'lacticSoda', 'grapeSoju', 'beerCan'])
   return of(['beer', 'highball', 'sake', 'beerCan', 'oolong', 'coffee', 'cola', 'umeshu', 'yuzuSoda', 'cafeAuLait', 'grapeSoju', 'lacticSoda', 'vegJuice', 'barleyTea'])
 }
+
+/** (item 1293) how many of a drink stand in the fridge it lives in (where a customer goes for it: takeDrink looks there), in any of its places */
+export const inItsFridge = (id: DrinkId) => {
+  const u = fridgeUnitOf(id), rows = FRIDGE_STOCK.units[u], counts = FRIDGE_STOCK.counts[u]
+  let n = 0
+  rows?.forEach((row, r) => row.forEach((x, k) => { if (x === id) n += counts?.[r]?.[k] ?? 0 }))
+  return n
+}
+/** (item 1293) the drink child `id` would be given to calm them, as the fridges stand now (game/calm's treatOf): theirs, else another of the
+ * children's; null, none */
+export const kidTreat = (id: number) => treatOf(drinkFor('kid', id), KID_DRINKS, inItsFridge)
 
 /** each toilet: how many are going through its door just now and whether someone's inside, locked (GuestBar3D); whether the player's
  * opened it; its upkeep (game/restroom: how clean, how much paper); whether its washstand's tap's been turned on by hand (metered by the
@@ -1179,8 +1192,10 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
 /** the owner seeing to customers kept waiting (item 348, game/calm): asked from their label (GuestBar3D's CalmButton), done on the kitchen's
  * next beat (Roasting: their wait's start moved on, the owner's word and theirs); what each's been given; `onDone` (App's) books a dish's
  * cost */
+// (item 1293: `treats`, the children told to take a drink from the fridge on the house, not yet gone for it (Roasting puts them in, GuestBar3D
+// sends them off for it); `onTreat`, App's, as one's taken: its cost the shop's, the log told)
 export const CALM_ASK = keep(import.meta.hot, 'CALM_ASK', { q: [] as { id: number; kind: CalmKind }[], used: new Map<number, CalmKind[]>(),
-  onDone: null as ((id: number, kind: CalmKind) => void) | null })
+  onDone: null as ((id: number, kind: CalmKind) => void) | null, treats: new Set<number>(), onTreat: null as ((guest: number, id: DrinkId) => void) | null })
 /** a customer's bill paid at the till, once: cash into the drawer, and the shop's books told (GuestBar3D: as the cash key's pressed, or
  * as they're by the till if a frame went past that moment; item 195: the register put it in the drawer only on the frame the key went
  * down) */

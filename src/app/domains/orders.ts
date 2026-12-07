@@ -69,6 +69,17 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
     SIDE_SALE.sell = (id, guest) => sellSideRef.current(id, guest)
     // (a customer kept waiting given a dish on the house (item 348, game/calm): its cost the shop's)
     CALM_ASK.onDone = (_id, kind) => { if (CALM[kind].cost) book('food', CALM[kind].cost) }
+    // (item 1293: a child calmed with a drink taken from the fridge on the house: what the bottle cost the shop into its food, as the dish's;
+    // not on their bill; the log says what they had)
+    CALM_ASK.onTreat = (_guest, id) => {
+      const cost = unitCost(id), d = DRINKS.find((x) => x.id === id), lang = langRef.current
+      book('food', cost, 'kidTreat')
+      if (!d) return
+      const zhUnit = d.shape === 'can' ? '罐' : d.shape === 'pack' ? '盒' : '瓶', jaUnit = d.shape === 'pack' ? 'パック' : '本'
+      const zhName = zhUnit === '罐' ? d.zh.replace(/^罐裝/, '') : d.zh
+      sayRef.current(tl(lang, `招待小朋友一${zhUnit}${zhName}（成本 NT$${cost}）`, `お子さんに${d.ja}を1${jaUnit}サービス（原価 NT$${cost}）`,
+        `A ${d.en.toLowerCase()} on the house for a child (cost NT$${cost})`))
+    }
     // (item 1213: the owner taking the night's money up at the till after closing (staff/Boss.tsx), a compartment at a time: each into the
     // shop's cash as it comes out of the drawer (change put back in from it, out of it); once he's done, the log says what he took and the
     // float he left)
@@ -104,7 +115,7 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
         `${name}が冷蔵庫から${d.ja}を1${jaUnit}取って飲んだ（原価 NT$${cost}、店の自家消費）`,
         `${name} took one ${d.en.toLowerCase()} from the fridge to drink (cost NT$${cost}, the shop's own use)`))
     }
-    return () => { TILL_CASH.onTake = null; TILL_CASH.onPaid = null; TILL_CASH.onSettle = null; CALM_ASK.onDone = null; SIDE_SALE.sell = () => false; SELF_DRINK.onTake = null }
+    return () => { TILL_CASH.onTake = null; TILL_CASH.onPaid = null; TILL_CASH.onSettle = null; CALM_ASK.onDone = null; CALM_ASK.onTreat = null; SIDE_SALE.sell = () => false; SELF_DRINK.onTake = null }
   }, [langRef, sellSideRef, bills, owing, setPaidTick, book])
   /** a customer walked out: take back the price of what they didn't eat */
   const refund = (ids: string[], d: DishInfo, guest?: number, why?: string) => {

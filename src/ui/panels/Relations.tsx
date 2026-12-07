@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
+import { OFFICE_FOCUS, officeFocusAt, onOfficeFocus } from '@/ui/kit/officeFocus'
 import { personName } from '@/data/people'
 import type { Lang } from '@/data/i18n'
 import { tl } from '@/data/i18n'
@@ -66,10 +67,15 @@ export function Relations({ people, hired, pairs, atmos, today, lang, cash = 0, 
 }) {
   const t3 = (zh: string, ja: string, en: string) => tl(lang, zh, ja, en)
   const staff = people.filter((w) => hired[w.id])
-  // (the one shown in full: one asking him something first, else the first of them; kept while the tab's up)
-  const [pick, setPick] = useState<string | null>(null)
+  // (the one shown in full: one asking him something first, else the first of them; kept while the tab's up. Item 1224: her asking to stay
+  // asked for from the day's log's button shown while it's still to be answered, unless a face's been clicked since (whichever's later);
+  // answered, she's kept shown)
+  const [pick, setPick] = useState<{ id: string; at: number } | null>(null)
+  const focusAt = useSyncExternalStore(onOfficeFocus, officeFocusAt)
+  const fid = OFFICE_FOCUS.staff
+  const linked = OFFICE_FOCUS.ask === 'stay' && fid && (hired[fid]?.compAsk ?? -1) >= 0 && focusAt > (pick?.at ?? -1) ? fid : null
   const asking = staff.find((w) => (hired[w.id].compAsk ?? -1) >= 0)
-  const sel = staff.find((w) => w.id === pick) ?? asking ?? staff[0]
+  const sel = staff.find((w) => w.id === (linked ?? pick?.id)) ?? asking ?? staff[0]
   const at = (k: number) => {
     const a = -Math.PI / 2 + (2 * Math.PI * k) / Math.max(1, staff.length)
     return { x: MID + Math.cos(a) * RING, y: MID + Math.sin(a) * RING }
@@ -108,7 +114,7 @@ export function Relations({ people, hired, pairs, atmos, today, lang, cash = 0, 
           </span>
           {spots.map((s) => (
             <button type="button" key={s.w.id} data-id={s.w.id} className={`rel-face${s.on ? '' : ' is-off'}${sel?.id === s.w.id ? ' is-sel' : ''}`}
-              style={{ left: s.x - FACE / 2, top: s.y - FACE / 2 }} onClick={() => setPick(s.w.id)}
+              style={{ left: s.x - FACE / 2, top: s.y - FACE / 2 }} onClick={() => setPick({ id: s.w.id, at: performance.now() })}
               title={`${personName(s.w, lang)}${colon}${t3('好感', '好感度', 'bond')} ${Math.round(s.bond)}`}>
               <Avatar id={s.w.id} look={s.w.look} role={s.w.role} size={FACE} />
               <small style={{ color: warmth(s.bond) }}>{Math.round(s.bond)}</small>
@@ -150,10 +156,10 @@ export function Relations({ people, hired, pairs, atmos, today, lang, cash = 0, 
               <div className="rel-ask">
                 <p>{name}{colon}{t3('「老闆……我可以住下來嗎？想離你近一點。」', '「店長……ここに住んでもいいですか？もっと近くにいたいんです。」', '"Boss... could I stay here? I\'d like to be closer to you."')}</p>
                 <span>
-                  <button type="button" disabled={!r.lives && !hasRoom(lodgers)} onClick={() => onStay?.(sel, 'yes')}
+                  <button type="button" disabled={!r.lives && !hasRoom(lodgers)} onClick={() => { setPick({ id: sel.id, at: performance.now() }); onStay?.(sel, 'yes') }}
                     title={!r.lives && !hasRoom(lodgers) ? t3('二樓已經住滿了', '二階は満室', 'No room upstairs') : t3('答應：她住進二樓，閉店時在一樓陪你，睡覺時一起上樓', '承諾：二階に住み、閉店中は一階で付き添い、寝る時は一緒に二階へ', 'Yes: she lives upstairs, keeps you company downstairs while shut, and goes up with you at night')}>
                     {t3('答應', '承諾する', 'Yes')}</button>
-                  <button type="button" onClick={() => onStay?.(sel, 'no')} title={t3('她會有點受傷，一星期內不會再提', '少し傷つき、1週間は言わない', 'A little hurt; she won\'t ask again for a week')}>
+                  <button type="button" onClick={() => { setPick({ id: sel.id, at: performance.now() }); onStay?.(sel, 'no') }} title={t3('她會有點受傷，一星期內不會再提', '少し傷つき、1週間は言わない', 'A little hurt; she won\'t ask again for a week')}>
                     {t3('再想想', '考えさせて', 'Not now')}</button>
                 </span>
               </div>

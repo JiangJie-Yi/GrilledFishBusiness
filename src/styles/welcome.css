@@ -355,8 +355,9 @@
 .g3-label .calm-btn { background: #e8823a; color: #fff; animation: calm-pop 0.36s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
 .g3-label .calm-btn[aria-expanded='true'] { background: #c4612a; }
 .g3-label .calm-opt { background: #fffaf0; color: #3b2a20; animation: calm-pop 0.28s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
-.g3-label .calm button:hover { transform: translateY(-1px); filter: brightness(1.08); }
-.g3-label .calm button:active { transform: none; filter: brightness(0.9); transition-duration: 0s; }
+.g3-label .calm button:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.08); }
+.g3-label .calm button:active:not(:disabled) { transform: none; filter: brightness(0.9); transition-duration: 0s; }
+.g3-label .calm-opt:disabled { opacity: 0.55; cursor: default; }
 @keyframes calm-pop { from { scale: 0.6; opacity: 0; } }
 
 /* (item 348) one of the staff clicked in the room: the owner's ways with them, by the pointer */

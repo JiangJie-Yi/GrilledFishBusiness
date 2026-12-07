@@ -1,7 +1,8 @@
 // (item 1140: out of App.tsx) the stage: the brand, the reputation and its pop-up, the fire, the fullness, the dishes, the cash, the
 // notebook, the office, the talk log, the guide
 import { Brand } from '@/ui/art/Brand'
-import { Suspense } from 'react'
+import { Suspense, useCallback } from 'react'
+import { askOpen, askTab, focusOffice, type AskLink } from '@/ui/kit/officeFocus'
 import { Reputation, Office } from '@/app/lazyPanels'
 import { ReviewPop } from '@/ui/panels/ReviewPop'
 import { FireControl } from '@/shops/grill/kitchen/FireControl'
@@ -17,7 +18,7 @@ import { RecipeBook } from '@/ui/panels/RecipeBook'
 import { partCost, SHOP_COST } from '@/game/money/economy'
 import { personName } from '@/data/people'
 import { MENU_MAX, type Entry } from '@/data/recipes'
-import { stampSound } from '@/ui/kit/uiSound'
+import { stampSound, tabSound } from '@/ui/kit/uiSound'
 import { entriesBySection } from '@/data/kitchenDishes'
 import { dutyDay } from '@/game/world/shopState'
 import { MEAL_COST, canPraise } from '@/game/staff/affinity'
@@ -68,6 +69,11 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
   const { chatEl, onChatScroll, ooiri, setOoiri } = chatLogPart
   const { theme } = skyPart
   const { addCharcoal, stageRef } = stagePart
+  // (item 1224: a staff member's request in the day's log: its button opens the office on the tab it's answered on (its opening heard, or the
+  // tab's turning if it's open), their card brought into view and lit (ui/kit/officeFocus); answered, the button says so)
+  const mine = hired[dish.id]
+  const askLinked = useCallback((l: AskLink) => { if (office) tabSound(); setOffice(askTab(l.ask)); focusOffice(l) }, [office, setOffice])
+  const askWaiting = useCallback((l: AskLink) => askOpen(l, mine?.[l.staff]), [mine])
   const { startOver } = ordersPart
   // (the menu's own changes, from the kitchen's menu (its sets, a price, 下架) and the recipe book's cards (上架, a price, 下架: item 1166))
   const menuOps = {
@@ -255,7 +261,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
           // back; held at the newest unless it's been scrolled up to read)
           // (not dragged about, and not in the way (the owner's, 2026-11-10: it took the pointer over the room's corner, so a drag there moved
           // it instead of turning the view or carrying a customer): the pointer goes through it to the room; the wheel over it reads back)
-          <ChatLog chat={chat} lang={lang} listRef={chatEl} onScroll={onChatScroll} />
+          <ChatLog chat={chat} lang={lang} listRef={chatEl} onScroll={onChatScroll} onLink={askLinked} open={askWaiting} />
         )}
         <DishSwitcher dishes={DISHES} index={active} onChange={setActive} lang={lang} />
         <button type="button" className={`view-reset${viewMenu ? ' is-open' : ''}`} onClick={() => setViewMenu((o) => !o)}
