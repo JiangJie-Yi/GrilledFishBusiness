@@ -12,7 +12,8 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   // (item 1260: the stone lantern before the way in, its paper lit with the door's lanterns)
   '【門口】石燈籠': ['【入口】石灯籠', '[Entrance] Stone lantern'],
   '花崗岩的石燈籠，木框格子紙窗': ['御影石の灯籠、木枠に格子の障子窓', 'A granite lantern, its window a papered wooden lattice'],
-  '門口的燈籠點亮時，它也跟著亮': ['入口の提灯が灯ると、これも一緒に灯る', 'It lights up with the lanterns at the door'],
+  // (item 1318: lit after dark too, whatever the door's switch)
+  '天黑就亮，門口的燈籠點亮時也亮': ['暗くなると灯り、入口の提灯が灯るときも灯る', 'Lit after dark, and with the door lanterns'],
   '【掛軸】三味線美人圖': ['【掛軸】三味線美人図', '[Scroll] Beauty with shamisen'],
   '【觀賞盆栽】青竹': ['【観葉鉢】青竹', '[Potted plant] Green bamboo'],
   '【觀賞盆栽】垂柳': ['【観葉鉢】枝垂れ柳', '[Potted plant] Weeping willow'],

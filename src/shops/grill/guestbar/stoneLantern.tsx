@@ -2,7 +2,9 @@
 // japanese_stone_lantern.glb，幫我放置在紅圈這，然後把文字「春日社」拿掉，記得重新拓鋪後改檔名。」): blender/stonelantern.py's, the owner's model
 // (Sahir Virmani's "Japanese Stone Lantern", CC BY 4.0) made again low, 558 triangles, its colours baked from it and the writing cut down
 // its post painted out. Its window's paper lit from within with the door's lanterns (the `door` circuit: lit as the shop opens, out at its
-// last order), as theirs is: its own picture its glow, so the lattice over it stays dark; no light of its own.
+// last order), as theirs is: its own picture its glow, so the lattice over it stays dark; no light of its own. And after dark whatever the
+// door's switch (item 1318, the owner's 「石燈晚上也要發亮」: shut at night, before the doors opened or after the last order, it stood dark),
+// as a garden's stone lantern is lit at dusk and put out at daybreak: from dusk (17:00) till the dawn's end (06:30).
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
@@ -11,12 +13,16 @@ import { inkModel } from '@/scene/render/inkHull'
 import { mergeByMaterial } from '@/scene/render/StaticBatch'
 import { getLights } from '@/scene/render/lightsStore'
 import { tick } from '@/scene/kit/speed'
+import { getClock } from '@/ui/kit/clockStore'
+import { skyAt } from '@/game/world/clock'
 import { nameOver } from '@/shops/grill/bar'
 import { paperColour } from './lanterns'
 
 const URL = import.meta.env.BASE_URL + 'models/stoneLantern.glb'
 useGLTF.preload(URL)
-const SAYS = nameOver('【門口】石燈籠', '花崗岩的石燈籠，木框格子紙窗｜門口的燈籠點亮時，它也跟著亮')
+const SAYS = nameOver('【門口】石燈籠', '花崗岩的石燈籠，木框格子紙窗｜天黑就亮，門口的燈籠點亮時也亮')
+/** whether it's lit: the door's lanterns lit, or dark out (dusk, night, dawn; item 1318) */
+const litNow = () => getLights().door || skyAt(getClock().minute) !== 'day'
 /** (item 1316, the owner's 「並把它顏色調亮」) its stone and frame lighter than the baked picture: the picture's colour times this (its paper as
  * it was: its own glow) */
 const BODY_LIFT = 2.8
@@ -63,10 +69,10 @@ export function StoneLantern() {
     body?.dispose()
     paper?.dispose()
   }, [gltf, model, body, paper])
-  /** how lit it is (0 out .. 1 lit), going to the door's switch over some 0.4 s, as a flame's lit or put out */
-  const lit = useRef(getLights().door ? 1 : 0)
+  /** how lit it is (0 out .. 1 lit), going to the door's switch (or the dark, litNow) over some 0.4 s, as a flame's lit or put out */
+  const lit = useRef(litNow() ? 1 : 0)
   useFrame(({ clock }, dt) => {
-    lit.current += ((getLights().door ? 1 : 0) - lit.current) * Math.min(1, tick(dt) * 7)
+    lit.current += ((litNow() ? 1 : 0) - lit.current) * Math.min(1, tick(dt) * 7)
     // (its flame breathing on its own beat, not the hanging lanterns')
     const t = clock.elapsedTime, flame = 0.9 + 0.06 * Math.sin(t * 1.7 + 0.4) + 0.04 * Math.sin(t * 6.4 + 2.0)
     if (paper) paperColour(paper, lit.current, flame, '#fff1cc')
