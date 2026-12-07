@@ -1,5 +1,5 @@
 import { memo, useId } from 'react'
-import { CUTE_IDS, CuteFood } from './CuteFood'
+import { CUTE_IDS, CuteFood, HABITAT, PRINTED, PRINT_VIEW } from './CuteFood'
 
 /*
  * A food's picture for the pantry: a hand-inked illustration in SVG, drawn the way the workers' faces are (ui/Avatar). Flat colours,
@@ -586,10 +586,12 @@ function FoodArtImpl({ id, store, size = 34, band = false }: { id: string; store
   // (the cute pictures (ui/CuteFood; the owner's, 2026-11-12) for every food there's one of; the old drawings and renders only for any other)
   const cute = CUTE_IDS.has(id)
   const shot = !cute && RENDERED.has(id)
-  // (a picture from the model is twice as wide as it's tall: across the middle of the round, or the whole of a card's band)
-  const view = !band ? '0 0 128 128' : cute ? '6 16 116 96' : shot ? '0 32 128 64' : f ? (f.fillet ? '14 26 100 70' : fishView(f)) : '6 4 116 116'
+  // (a picture from the model is twice as wide as it's tall: across the middle of the round, or the whole of a card's band; a printed fish
+  // (item 1286) filling the band, long as it is)
+  const view = !band ? '0 0 128 128' : cute ? (PRINTED.has(id) ? PRINT_VIEW : '6 16 116 96') : shot ? '0 32 128 64' : f ? (f.fillet ? '14 26 100 70' : fishView(f)) : '6 4 116 116'
+  // (item 1286: a fish's waters on its picture, for a card's band to show them: the deep sea, a river, a farm's pen)
   return (
-    <svg className="food-art" width={band ? undefined : size} height={band ? undefined : size} viewBox={view} aria-hidden="true">
+    <svg className="food-art" width={band ? undefined : size} height={band ? undefined : size} viewBox={view} data-habitat={HABITAT[id]} aria-hidden="true">
       {!band && <>
         <defs>
           <radialGradient id={`${u}g`} cx="50%" cy="28%" r="75%"><stop offset="0" stopColor={g0} /><stop offset="1" stopColor={g1} /></radialGradient>
