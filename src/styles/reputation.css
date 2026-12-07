@@ -66,35 +66,39 @@
 :root[data-theme='dark'] .rep-about dt { color: #c9bfae; }
 .rep-about dd { margin: 0; overflow-wrap: anywhere; }
 /* (the story: a sheet of washi, faintly laid, the shop's seal stamped askew by its title; the money he came with a page of his ledger, ruled,
-   its red line down the side; its last line in the shop's red under a dashed rule) */
+   its red line down the side; its last line in the shop's red under a dashed rule. Item 1294, the owner's 「文字不明顯」: the brush face is
+   thin, so its inks deeper by day and lighter by night, the night's sheet opaque and without the day's glow (it washed the title and the
+   subtitle grey), the subtitle bold and a size up, the ledger half a size) */
 .rep-story {
   --st-paper: linear-gradient(180deg, #fbf3e1, #f1e4c8);
-  --st-ink: #3b2a20;
-  --st-soft: #7a6250;
-  --st-red: #b23a28;
+  --st-glow: rgb(255 255 255 / 0.5);
+  --st-ink: #2b1d14;
+  --st-soft: #5c4434;
+  --st-red: #a62d1c;
   --st-rule: rgb(59 42 32 / 0.09);
   --st-sheet: rgb(255 255 255 / 0.5);
   margin: 0 0 12px;
   padding: 14px 16px 12px;
   border: 1px solid rgb(122 74 40 / 0.22);
   border-radius: 12px;
-  background: radial-gradient(circle at 16% 10%, rgb(255 255 255 / 0.5), transparent 45%),
+  background: radial-gradient(circle at 16% 10%, var(--st-glow), transparent 45%),
     repeating-linear-gradient(97deg, rgb(140 110 70 / 0.04) 0 1px, transparent 1px 7px), var(--st-paper);
   box-shadow: inset 0 0 0 4px rgb(255 255 255 / 0.3), 0 4px 12px -6px rgb(59 42 32 / 0.35);
   color: var(--st-ink);
 }
 :root[data-theme='dark'] .rep-story {
-  --st-paper: linear-gradient(180deg, rgb(70 55 42 / 0.9), rgb(48 38 29 / 0.9));
-  --st-ink: #efe3cc;
-  --st-soft: #c9b79e;
-  --st-red: #ff9a80;
+  --st-paper: linear-gradient(180deg, #3e3026, #2c231b);
+  --st-glow: rgb(255 236 204 / 0.05);
+  --st-ink: #f8efdd;
+  --st-soft: #e0d0b6;
+  --st-red: #ffa58c;
   --st-rule: rgb(246 236 216 / 0.1);
   --st-sheet: rgb(0 0 0 / 0.18);
   border-color: rgb(246 236 216 / 0.14);
 }
 .rep-story > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 9px; }
 .rep-story h3 { margin: 0; font: 700 21px/1.2 var(--brush); letter-spacing: 0.12em; white-space: nowrap; }
-.rep-story > header small { display: block; margin-top: 4px; font-size: 12px; letter-spacing: 0.22em; color: var(--st-soft); white-space: nowrap; }
+.rep-story > header small { display: block; margin-top: 4px; font-size: 13px; font-weight: 700; letter-spacing: 0.2em; color: var(--st-soft); white-space: nowrap; }
 .rep-seal {
   flex: none;
   display: grid;
@@ -123,7 +127,7 @@
   border-left: 3px solid #c4442f;
   border-radius: 4px;
   background: repeating-linear-gradient(180deg, transparent 0 25px, var(--st-rule) 25px 26px), var(--st-sheet);
-  font-size: 13px;
+  font-size: 13.5px;
   line-height: 26px;
 }
 .rep-ledger dt { color: var(--st-soft); white-space: nowrap; }
