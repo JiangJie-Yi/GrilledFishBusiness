@@ -379,6 +379,9 @@ PIECES_EN['失物招領'] = 'Lost and found'
 PIECES_EN['老闆語錄'] = "The boss's motto"
 PIECES_EN['大吉籤'] = 'Fortune slip (great luck)'
 PIECES_EN['徵人啟事（限貓）'] = 'Wanted: taster (cats only)'
+// (item 1260: the stone lantern on the gravel left of the way in's steps)
+PIECES_JA['石燈籠'] = '石灯籠'
+PIECES_EN['石燈籠'] = 'Stone lantern'
 /** a piece's name in the panel's language */
 export function pieceName(zh: string, lang: Lang) {
   if (lang === 'en') {

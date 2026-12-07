@@ -24,6 +24,11 @@ export const CREDITS: { kind: CreditKind; what: Words; title: string; author: st
   { kind: 'texture', what: { zh: '菰樽貼圖', ja: '菰樽のテクスチャ', en: 'Sake barrel textures' }, title: 'Kazaridaru Sake Barrels (Lowpoly Remesh)', author: 'Dawnstar-Chronicles',
     licence: 'CC BY 4.0', from: 'Sketchfab',
     changed: { zh: '烘到自己的模型、酒廠名換成編的', ja: '自作モデルに焼き込み、銘柄は架空に', en: 'baked onto ours, brands made up' } },
+  // (item 1260) the stone lantern before the way in: the owner's model, made again low (blender/stonelantern.py), the writing down its post
+  // painted out
+  { kind: 'model', what: { zh: '石燈籠模型', ja: '石灯籠のモデル', en: 'Stone lantern model' }, title: 'Japanese Stone Lantern', author: 'Sahir Virmani',
+    licence: 'CC BY 4.0', from: 'Sketchfab',
+    changed: { zh: '重新拓撲減面、貼圖重烘、抹掉刻字', ja: 'リトポで軽量化、テクスチャ再焼き込み、刻字を消去', en: 'retopologised, textures rebaked, carving removed' } },
 ]
 /** the licence's own page */
 export const CC_BY_URL = 'https://creativecommons.org/licenses/by/4.0/'

@@ -19,6 +19,8 @@ import { KASA_AT, KasaStand, RainGearWarm } from './seats'
 import { DoorBambooHit, DoorBambooSway } from '@/shops/grill/decor/BarFurnish'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { DoorRain } from './doorRain'
+import { GRAVEL_Y } from './ground'
+import { StoneLantern } from './stoneLantern'
 /** where the door's bamboo stands (the doorway's frame: x along the front, + toward the north wall; z out to the street): its box's foot
  * on the street's ground right of the way in, under the eave, up against the building's side (item 707, the owner's 「幫我貼齊，然後有點陰影」:
  * its rim 2 mm off the facade's dark side panel); out to the street 0.30 so its culms stand in front of the door's frame, not hidden behind
@@ -32,6 +34,12 @@ import { DoorRain } from './doorRain'
 // street and its leaves kept out of the door, the way in front of it and the lantern (item 1075, blender/bamboo.py's AT and KEEP_OUT))
 const DOOR_BAMBOO_AT: [number, number, number] = [0.746, -0.466, 0.634]
 const DOOR_BAMBOO_SAYS = nameOver('【門口植栽】青竹', '燒杉木箱裡的一叢青竹，迎客，也替門口擋一點街上的目光')
+/** where the stone lantern stands (item 1260, the owner's 「幫我放置在紅圈這」: the gravel bed left of the way in's stone steps, between them and
+ * the bed's curb out to the street): its foot 4 mm into the earth under the gravel, as the bamboo's box is, the gravel round its base; its
+ * size, 1.02 tall here (the people 1.5 to 1.7), its base 0.45 square, clear of the steps, the curb and the building's base; a window to
+ * the street */
+const STONE_LANTERN_AT: [number, number, number] = [-1.1, -0.466, 0.925]
+const STONE_LANTERN_K = 0.7
 /** (item 1007: pointed at, the fish lantern said nothing of its own, and the pointer went through it to the shrine's lamp inside the shop) */
 const FISH_LANTERN_SAYS = nameOver('【門口】魚燈', '圓燈籠下吊著一條紙魚，跟門口兩盞長提灯一起亮，告訴街上的人這裡是烤魚店')
 
@@ -268,6 +276,12 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
         {/* (and its soft shadow on the ground round its foot (item 707): the box and the clump over it standing on the street, not floating) */}
         <group position={DOOR_BAMBOO_AT} scale={ROOM_K}><BlobShadow r={0.27} /></group>
         <group position={DOOR_BAMBOO_AT} scale={ROOM_K}><DoorBambooHit {...DOOR_BAMBOO_SAYS} /></group>
+      </Movable>
+      {/* (item 1260: the stone lantern on the gravel left of the steps (stoneLantern.tsx), its paper lit with the door's lanterns; a soft
+          shadow on the gravel round its foot, as the bamboo's) */}
+      <Movable id="stonelantern" label="石燈籠" ground={STONE_LANTERN_AT[1]}>
+        <group position={STONE_LANTERN_AT} scale={STONE_LANTERN_K}><StoneLantern /></group>
+        <group position={[STONE_LANTERN_AT[0], GRAVEL_Y, STONE_LANTERN_AT[2]]}><BlobShadow r={0.3} /></group>
       </Movable>
       <group position-x={DX}>
       {/* (the street's light out through the doorway, facing in only; and the day spilling in on the genkan's stones (item 306)) */}
