@@ -76,6 +76,43 @@ export function usePanelSound(open: boolean) {
   }, [open])
 }
 
+/** (item 1282) a tab chosen inside a panel (the About tab's models and textures): a light flick of paper and a small wooden tick, shorter
+ * and softer than a panel's own swish */
+export function tabSound() {
+  const a = ctx()
+  if (!a) return
+  const t = a.currentTime
+  // (the flick: a short burst of noise, falling away at once, through a band high up)
+  const dur = 0.07
+  const n = Math.max(1, Math.floor(a.sampleRate * dur))
+  const buf = a.createBuffer(1, n, a.sampleRate)
+  const d = buf.getChannelData(0)
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2
+  const s = a.createBufferSource()
+  s.buffer = buf
+  const f = a.createBiquadFilter()
+  f.type = 'bandpass'
+  f.Q.value = 1.4
+  f.frequency.value = 2400
+  const g = a.createGain()
+  g.gain.value = 0.09
+  s.connect(f).connect(g).connect(a.destination)
+  s.start(t)
+  // (the tick, just after: as a panel's settling one, higher and quieter)
+  const at = t + 0.02
+  const o = a.createOscillator()
+  const og = a.createGain()
+  o.type = 'triangle'
+  o.frequency.setValueAtTime(1250, at)
+  o.frequency.exponentialRampToValueAtTime(800, at + 0.04)
+  og.gain.setValueAtTime(0.0001, at)
+  og.gain.linearRampToValueAtTime(0.05, at + 0.004)
+  og.gain.exponentialRampToValueAtTime(0.0001, at + 0.06)
+  o.connect(og).connect(a.destination)
+  o.start(at)
+  o.stop(at + 0.07)
+}
+
 /** the freezer's tab chosen (the owner's): a short soft hiss of its seal, and a light tick of ice over it */
 export function frostSound() {
   const a = ctx()

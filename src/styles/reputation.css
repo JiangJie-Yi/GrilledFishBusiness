@@ -131,8 +131,9 @@
 .rep-ledger :is(dt, dd):nth-last-child(-n + 2) { font-weight: 700; color: var(--st-red); }
 .rep-drawer a { color: #2f6f9f; text-decoration: underline; text-underline-offset: 2px; }
 :root[data-theme='dark'] .rep-drawer a { color: #9cc8ef; }
-/* (the 3D models (item 1242): one card, a row each under a dashed rule, two lines to a row, neither broken (FitLine); what it is a little
-   smaller before its title, its author and changes under it; the licence once at the foot) */
+/* (the work used (item 1242; item 1282: the 3D models' or the textures', the tab chosen over it): one card, a row each under a dashed
+   rule, two lines to a row, neither broken (FitLine); what it is a little smaller before its title, its author and changes under it; the
+   licence once at the foot) */
 .rep-credits { padding: 0 12px; }
 .rep-credits ul { list-style: none; margin: 0; padding: 0; }
 .rep-credits li { padding: 6px 0 5px; font-size: 13px; line-height: 19px; }
@@ -152,8 +153,9 @@
    The/place, in a column 3.6em wide)) */
 .rep-parts li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; white-space: nowrap; }
 .rep-parts li b { justify-self: end; font-variant-numeric: tabular-nums; }
-/* (the latest customers: under a rule as the office's jobs are, their count beside it) */
-.rep-drawer h4 {
+/* (the latest customers: under a rule as the office's jobs are, their count beside it; on the About tab the work used, its two tabs where
+   its heading was (item 1282), on the same rule, each with its count) */
+.rep-drawer :is(h4, .rep-credit-tabs) {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -163,9 +165,33 @@
   font-size: 14px;
   letter-spacing: 0.04em;
 }
-.rep-drawer h4 small { margin-left: auto; padding: 1px 8px; border-radius: 999px; background: rgb(59 42 32 / 0.08); font-variant-numeric: tabular-nums; }
-:root[data-theme='dark'] .rep-drawer h4 { color: #f6ecd8; border-color: rgb(246 236 216 / 0.25); }
-:root[data-theme='dark'] .rep-drawer h4 small { background: rgb(246 236 216 / 0.1); }
+.rep-drawer :is(h4, .rep-credit-tabs) small { margin-left: auto; padding: 1px 8px; border-radius: 999px; background: rgb(59 42 32 / 0.08); font-variant-numeric: tabular-nums; }
+:root[data-theme='dark'] .rep-drawer :is(h4, .rep-credit-tabs) { color: #f6ecd8; border-color: rgb(246 236 216 / 0.25); }
+:root[data-theme='dark'] .rep-drawer :is(h4, .rep-credit-tabs) small { background: rgb(246 236 216 / 0.1); }
+/* (item 1282) a tab of the work used: the one shown in the heading's ink, underlined in its gold, its count on gold; the other in the
+   panel's softer brown, inked as the pointer comes over it; never broken onto two lines */
+.rep-credit-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 10px 0 0;
+  padding: 0 0 2px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: #7a6250;
+  font-weight: 700;
+  letter-spacing: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.rep-credit-tabs button:is(:hover, [aria-selected='true']) { color: #3b2a20; }
+.rep-credit-tabs button[aria-selected='true'] { border-bottom-color: #e8b04a; }
+.rep-credit-tabs button[aria-selected='true'] small { background: rgb(232 176 74 / 0.32); }
+:root[data-theme='dark'] .rep-credit-tabs button { color: #c9bfae; }
+:root[data-theme='dark'] .rep-credit-tabs button:is(:hover, [aria-selected='true']) { color: #f6ecd8; }
+:root[data-theme='dark'] .rep-credit-tabs button[aria-selected='true'] small { background: rgb(232 176 74 / 0.3); }
 .rep-recent { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 /* (a review as a map app's: the picture and the name with the reviewer's line under it, then across the card the stars and how long ago, what
    they said, the food, service and atmosphere out of five, and the useful button) */

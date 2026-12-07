@@ -78,8 +78,13 @@ npm run build    # 產生 dist/
 
 ## Credits
 
+### 3D models
+
 - Lucky cat (招き猫) model: "Lucky cat with animation cute maneki neko" by Noth+ Studio, licensed under Creative Commons Attribution 4.0 (CC BY 4.0), via Sketchfab. Converted for use here (poses baked into plain meshes, re-textured materials).
 - Lucky cat (招き猫) model: "Lucky cat maneki neko" by Rice & Soy Sauce (@rice_soysauce), CC BY 4.0, via Sketchfab.
 - Lucky cat (招き猫) model: "Maneki neko" by Ramujiro (@Ramzus), CC BY 4.0, via Sketchfab.
 - Stray cat (野良猫) model: "Bicolor Cat" by kenchoo, licensed under Creative Commons Attribution 4.0 (CC BY 4.0), via Sketchfab. Changed for use here (scripts/stray-cat.mjs): its body, eyes and whiskers made one mesh at rest, its body turned right way out, its joints taken onto the game's own parts, its coat recoloured four ways (its own orange and white, a brown tabby, a calico, a black and white), its textures made smaller; its own animation not used.
+
+### Textures
+
 - Sake barrel (菰樽) textures: "Kazaridaru Sake Barrels (Lowpoly Remesh)" by Dawnstar-Chronicles, licensed under Creative Commons Attribution 4.0 (CC BY 4.0), via Sketchfab. Changed for use here (blender/komodaru.py): its colours baked onto the game's own low-poly barrels (its own mesh not used), where its barrels touched each other or the floor filled in from their own straw, and its brewers' names, seals, marks and addresses replaced with made-up ones.

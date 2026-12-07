@@ -7,7 +7,7 @@
 // nothing in the room or at Esc (the owner's), in the office's finish: its wood title bar, its glass, a section under a rule, a card each.
 // Its second tab, 關於 (the owner's): the game, who makes it, its source on GitHub, and the work used in it under licence with its authors.
 import { memo, useEffect, useRef, useState } from 'react'
-import { CC_BY_URL, CREDITS, DEV_MODEL, DEVELOPER, DEVELOPER_URL, REPO_URL, VERSION, versionText } from '@/data/credits'
+import { CC_BY_URL, CREDITS, DEV_MODEL, DEVELOPER, DEVELOPER_URL, REPO_URL, VERSION, versionText, type CreditKind } from '@/data/credits'
 import { guestLabel } from '@/data/guests'
 import { reviewerNames, reviewerProfile } from '@/data/reviewers'
 import { tl, type Lang } from '@/data/i18n'
@@ -15,9 +15,14 @@ import { STORY } from '@/data/story'
 import { CAPITAL, SHOP_COST } from '@/game/money/economy'
 import { agoOf, pageButtons, pageOf, pagesOf, remarkOf, REVIEW_PACKS, sortReviews, starCounts, visitSides, visitStars, type Rating, type Remark, type ReviewOrder, type Visit } from '@/game/guests/reputation'
 import { FitLine } from '@/ui/kit/FitLine'
+import { tabSound } from '@/ui/kit/uiSound'
 
-/** (item 1242) the models' licence and where they're from, when it's the same for every one of them: said once, under them all */
-const SAME_TERMS = CREDITS.every((c) => c.licence === CREDITS[0].licence && c.from === CREDITS[0].from)
+/** (item 1282, the owner's 「這邊做成頁籤，如果有使用到貼圖也算」) the work used, a tab for each kind there's any of: the 3D models and the
+ * textures; and (item 1242) a tab's licence and where its work is from, when it's the same for every one in it: said once, under them all */
+const CREDIT_TABS = (['model', 'texture'] as const).map((kind) => {
+  const list = CREDITS.filter((c) => c.kind === kind)
+  return { kind, list, same: list.every((c) => c.licence === list[0].licence && c.from === list[0].from) }
+}).filter((t) => t.list.length > 0)
 import { ReviewerAvatar } from '@/ui/art/ReviewerAvatar'
 import { Glyph, StarIcon } from '@/ui/art/GameIcons'
 
@@ -172,6 +177,10 @@ export const Reputation = memo(function Reputation({ open, lang, rating, visits,
   }, [open, onClose])
   const title = tl(lang, '店家評價', 'お店の評価', 'The shop’s rating')
   const [tab, setTab] = useState<'rating' | 'about'>('rating')
+  // (item 1282) which of the work used the About tab shows, the 3D models or the textures; another chosen heard as a light tick
+  const [credit, setCredit] = useState<CreditKind>('model')
+  const work = CREDIT_TABS.find((t) => t.kind === credit) ?? CREDIT_TABS[0]
+  const pickCredit = (k: CreditKind) => { if (k !== credit) { setCredit(k); tabSound() } }
   const [order, setOrder] = useState<ReviewOrder>('relevant')
   const [buying, setBuying] = useState(false)
   // (the reviews this player found useful, a thumb up each: theirs alone, not kept)
@@ -238,27 +247,37 @@ export const Reputation = memo(function Reputation({ open, lang, rating, visits,
                 <dt>{pick('開發工具', '開発ツール', 'Tools')}</dt><dd><FitLine>React・three.js・Vite・Blender</FitLine></dd>
               </dl>
             </div>
-            {/* (the 3D models used under a licence that asks for its author to be named (item 1242, the owner's 「這樣太佔區域空間，而且要說使用
-                3D模型」: a card each, 96 to 146 px tall, its changes broken onto two to four lines): one card, two lines a model, neither ever
+            {/* (the work used under a licence that asks for its author to be named (item 1242, the owner's 「這樣太佔區域空間，而且要說使用
+                3D模型」: a card each, 96 to 146 px tall, its changes broken onto two to four lines): one card, two lines a piece, neither ever
                 broken (FitLine): what it is in the shop and its title; its author and what was changed in it (CC BY asks that changes be
-                said); the licence and where they're from, the same for all of them, said once under them) */}
-            <h4>{pick('使用 3D 模型', '使用した 3D モデル', '3D models used')}<small>{CREDITS.length}</small></h4>
-            <div className="rep-credits">
+                said); the licence and where they're from, the same for all of them, said once under them. Two tabs where its heading was
+                (item 1282, the owner's 「這邊做成頁籤，如果有使用到貼圖也算」): the 3D models used and the textures used (the sake barrels'
+                pictures, baked from a scan), each with its count) */}
+            <nav className="rep-credit-tabs" role="tablist">
+              {CREDIT_TABS.map((t) => (
+                <button key={t.kind} type="button" role="tab" aria-selected={t.kind === work.kind} onClick={() => pickCredit(t.kind)}>
+                  {t.kind === 'model' ? pick('使用 3D 模型', '使用 3D モデル', '3D models used') : pick('使用貼圖', '使用テクスチャ', 'Textures used')}
+                  <small>{t.list.length}</small>
+                </button>
+              ))}
+            </nav>
+            <div className="rep-credits" role="tabpanel">
               <ul>
-                {CREDITS.map((c) => (
+                {work.list.map((c) => (
                   <li key={c.title}>
                     <FitLine><span className="rep-credit-what">{pick(c.what.zh, c.what.ja, c.what.en)}</span><b>「{c.title}」</b></FitLine>
                     <FitLine className="rep-credit-by">
-                      by {c.author}{SAME_TERMS ? '' : <>・<a href={CC_BY_URL} target="_blank" rel="noopener noreferrer">{c.licence}</a>・{c.from}</>}・{pick(c.changed.zh, c.changed.ja, c.changed.en)}
+                      by {c.author}{work.same ? '' : <>・<a href={CC_BY_URL} target="_blank" rel="noopener noreferrer">{c.licence}</a>・{c.from}</>}・{pick(c.changed.zh, c.changed.ja, c.changed.en)}
                     </FitLine>
                   </li>
                 ))}
               </ul>
-              {SAME_TERMS && (
+              {work.same && (
                 <p className="rep-credit-terms">
                   <FitLine>
-                    {pick('以上皆為 ', 'いずれも ', 'All ')}<a href={CC_BY_URL} target="_blank" rel="noopener noreferrer">{CREDITS[0].licence}</a>
-                    {pick(` 授權，取自 ${CREDITS[0].from}`, `、${CREDITS[0].from} より`, `, from ${CREDITS[0].from}`)}
+                    {work.list.length > 1 ? pick('以上皆為 ', 'いずれも ', 'All ') : pick('以上為 ', '', '')}
+                    <a href={CC_BY_URL} target="_blank" rel="noopener noreferrer">{work.list[0].licence}</a>
+                    {pick(` 授權，取自 ${work.list[0].from}`, `、${work.list[0].from} より`, `, from ${work.list[0].from}`)}
                   </FitLine>
                 </p>
               )}

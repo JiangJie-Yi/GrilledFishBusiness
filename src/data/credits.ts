@@ -6,19 +6,22 @@ const SHRUNK: Words = { zh: '貼圖縮小', ja: 'テクスチャを縮小', en: 
  * (item 1203's own low-poly cat, its shape sampled from three cats, gone with it, and its two other references with it) */
 const CAT_MADE: Words = { zh: '合成一個網格、骨架改綁、毛色畫成四種、貼圖縮小', ja: 'メッシュ統合、リグ変更、毛色四種、テクスチャ縮小',
   en: 'one mesh, re-rigged, four coats, smaller textures' }
+/** (item 1282) a 3D model used, or a texture (its pictures alone, on a model of the game's own): a tab each on the About tab */
+export type CreditKind = 'model' | 'texture'
 /**
  * Models and other work used under a licence that asks for the author to be named, and what was changed in each (CC BY asks for that too):
- * shown in the shop's rating panel's 關於 tab, on the welcome card, and in README.md.
+ * shown in the shop's rating panel's 關於 tab (the models and the textures each on a tab of their own), on the welcome card, and in
+ * README.md.
  */
-export const CREDITS: { what: Words; title: string; author: string; licence: string; from: string; changed: Words }[] = [
-  { what: { zh: '招財貓模型', ja: '招き猫のモデル', en: 'Lucky cat model' }, title: 'Lucky cat with animation cute maneki neko', author: 'Noth+ Studio', licence: 'CC BY 4.0', from: 'Sketchfab',
+export const CREDITS: { kind: CreditKind; what: Words; title: string; author: string; licence: string; from: string; changed: Words }[] = [
+  { kind: 'model', what: { zh: '招財貓模型', ja: '招き猫のモデル', en: 'Lucky cat model' }, title: 'Lucky cat with animation cute maneki neko', author: 'Noth+ Studio', licence: 'CC BY 4.0', from: 'Sketchfab',
     changed: { zh: '揮手烘成幾個姿勢、抹掉肉球、貼圖縮小', ja: '動きを焼き込み、肉球を消去、テクスチャ縮小', en: 'wave baked, paw pads out, smaller textures' } },
-  { what: { zh: '招財貓模型', ja: '招き猫のモデル', en: 'Lucky cat model' }, title: 'Lucky cat maneki neko', author: 'Rice & Soy Sauce (@rice_soysauce)', licence: 'CC BY 4.0', from: 'Sketchfab', changed: SHRUNK },
-  { what: { zh: '招財貓模型', ja: '招き猫のモデル', en: 'Lucky cat model' }, title: 'Maneki neko', author: 'Ramujiro (@Ramzus)', licence: 'CC BY 4.0', from: 'Sketchfab', changed: SHRUNK },
+  { kind: 'model', what: { zh: '招財貓模型', ja: '招き猫のモデル', en: 'Lucky cat model' }, title: 'Lucky cat maneki neko', author: 'Rice & Soy Sauce (@rice_soysauce)', licence: 'CC BY 4.0', from: 'Sketchfab', changed: SHRUNK },
+  { kind: 'model', what: { zh: '招財貓模型', ja: '招き猫のモデル', en: 'Lucky cat model' }, title: 'Maneki neko', author: 'Ramujiro (@Ramzus)', licence: 'CC BY 4.0', from: 'Sketchfab', changed: SHRUNK },
   // (item 1222) the stray cat outside: the owner's model of it
-  { what: { zh: '野貓模型', ja: '野良猫のモデル', en: 'Stray cat model' }, title: 'Bicolor Cat', author: 'kenchoo', licence: 'CC BY 4.0', from: 'Sketchfab', changed: CAT_MADE },
+  { kind: 'model', what: { zh: '野貓模型', ja: '野良猫のモデル', en: 'Stray cat model' }, title: 'Bicolor Cat', author: 'kenchoo', licence: 'CC BY 4.0', from: 'Sketchfab', changed: CAT_MADE },
   // (item 1280) the sake barrels' pictures: the owner's scan of a stack of three, its colours baked onto the game's own barrels
-  { what: { zh: '菰樽貼圖', ja: '菰樽のテクスチャ', en: 'Sake barrel textures' }, title: 'Kazaridaru Sake Barrels (Lowpoly Remesh)', author: 'Dawnstar-Chronicles',
+  { kind: 'texture', what: { zh: '菰樽貼圖', ja: '菰樽のテクスチャ', en: 'Sake barrel textures' }, title: 'Kazaridaru Sake Barrels (Lowpoly Remesh)', author: 'Dawnstar-Chronicles',
     licence: 'CC BY 4.0', from: 'Sketchfab',
     changed: { zh: '烘到自己的模型、酒廠名換成編的', ja: '自作モデルに焼き込み、銘柄は架空に', en: 'baked onto ours, brands made up' } },
 ]
