@@ -88,4 +88,4 @@ npm run build    # 產生 dist/
 
 ### Textures
 
-- Sake barrel (菰樽) textures: "Kazaridaru Sake Barrels (Lowpoly Remesh)" by Dawnstar-Chronicles, licensed under Creative Commons Attribution 4.0 (CC BY 4.0), via Sketchfab. Changed for use here (blender/komodaru.py): its colours baked onto the game's own low-poly barrels (its own mesh not used), where its barrels touched each other or the floor filled in from their own straw, and its brewers' names, seals, marks and addresses replaced with made-up ones.
+- Sake barrel (菰樽) textures: "Kazaridaru Sake Barrels (Lowpoly Remesh)" by Dawnstar-Chronicles, licensed under Creative Commons Attribution 4.0 (CC BY 4.0), via Sketchfab. Changed for use here (blender/komodaru.py): its colours baked onto the game's own low-poly barrels (its own mesh not used), where its barrels touched each other or the floor filled in from their own straw, its brewers' names, seals, marks and addresses replaced with made-up ones, and all then painted again from it as flat cartoon pictures (its colours, its pine and chrysanthemums and its small print kept).
