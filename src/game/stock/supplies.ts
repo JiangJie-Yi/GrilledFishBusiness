@@ -108,7 +108,9 @@ export function supplyName(id: string, lang: Lang): string | null {
   if (id === EGG) return lang === 'ja' ? '卵' : lang === 'en' ? 'eggs' : '雞蛋'
   if (id === FRYOIL) return lang === 'ja' ? '揚げ油' : lang === 'en' ? 'frying oil' : '炸油'
   if (id === TISSUE) return lang === 'ja' ? 'ティッシュ（箱）' : lang === 'en' ? 'tissues (boxes)' : '衛生紙（盒）'
-  if (id === RECEIPT) return lang === 'ja' ? 'レシート用紙（巻）' : lang === 'en' ? 'receipt paper (rolls)' : '收據紙（捲）'
+  // (receipt rolls: 「receipt paper (rolls)」 ran 5 px out of its card even set at the smallest, once the supplies' pictures were drawn as
+  // big as the bottles' (item 1305))
+  if (id === RECEIPT) return lang === 'ja' ? 'レシート用紙（巻）' : lang === 'en' ? 'receipt rolls' : '收據紙（捲）'
   if (id === ROLL) return lang === 'ja' ? 'トイレットペーパー' : lang === 'en' ? 'toilet rolls' : '捲筒衛生紙'
   if (id === TOWEL) return lang === 'ja' ? 'ペーパータオル' : lang === 'en' ? 'paper towels' : '擦手紙'
   // (詰替: as the packets say it; 「ハンドソープ（詰め替え）」 ran out of its card even set at the smallest (item 961))
