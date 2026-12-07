@@ -595,18 +595,35 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
     // (swung aside as the stocker goes through, back into the room the way he's going, and settling back after him: a spring, a little
     // overshoot, each panel a little behind the other)
     const dt = Math.min(dt0, 0.05)
-    const st = STORE_STATE as typeof STORE_STATE & { v?: number; a?: number }
+    const st = STORE_STATE as typeof STORE_STATE & { v?: number; a?: number; draft?: number; dv?: number; air?: number[]; av?: number[] }
     // (item 1028: the way they're going through: into the room, or out to the shop (its push the other way round, the cloth bent toward the shop))
     const want = st.passing > 0 ? st.dir : 0
     st.v = ((st.v ?? 0) + ((want - st.push) * 60 - (st.v ?? 0) * 9) * dt)
     st.push += st.v * dt
+    // (item 1052: the window open, the air through the room and out at the doorway: the noren stirred toward the shop by the street's gusts
+    // (the door's noren's). Item 1283, the owner's 「窗一打開，門簾就有反應，不太真實」: it followed how far the window was slid open, so it
+    // stirred the moment the window moved, leant over all the while it was open (half the way on the average, never upright) and hung straight again
+    // the moment it was shut. Now the draught through the room builds up after the window's opened and dies away after it's shut (`draft`,
+    // eased after it: next to nothing the first half second, most of the way in three); in it the noren hangs mostly still and the gusts
+    // stir it (the swells' pushes only, squared: lulls, now and then a breath), each panel on a spring of its own (it swings out, a little
+    // past, and back, as cloth does), the second a moment behind the first)
+    st.dv = (st.dv ?? 0) + ((st.winK - (st.draft ?? 0)) * DRAFT_W * DRAFT_W - (st.dv ?? 0) * 2 * DRAFT_W) * dt
+    st.draft = (st.draft ?? 0) + st.dv * dt
+    const air = (st.air ??= [0, 0]), av = (st.av ??= [0, 0])
+    const now = performance.now() / 1000
+    for (let k = 0; k < 2; k++) {
+      const gust = Math.min(1, Math.max(0, norenBreeze(now - k * AIR_LAG, 3)))
+      const to = st.draft > 1e-3 ? -st.draft * WIN_AIR * (AIR_STEADY + (1 - AIR_STEADY) * gust * gust) : 0
+      av[k] += ((to - air[k]) * AIR_K - av[k] * AIR_C) * dt
+      air[k] += av[k] * dt
+    }
     const g = noren.current
     if (!g) return
     // (item 781: bent, not swung stiff as a board: over his shoulder tilted aside, under it hanging down over him)
-    // (item 1052: the window open, the air through the room and out at the doorway: the noren stirred toward the shop by the street's gusts
-    // (the door's noren's), each panel a little behind the other, as much as the window's open)
-    const air = st.winK > 0 ? -st.winK * WIN_AIR * (0.55 + 0.45 * norenBreeze(performance.now() / 1000, 3)) : 0
-    g.children.forEach((p, i) => { const m = p.children[0] as THREE.Mesh | undefined; if (m) bendNoren(m.geometry, st.push * (0.62 - i * 0.08) + air * (1 - i * 0.12)) })
+    for (let i = 0; i < g.children.length; i++) {
+      const m = g.children[i].children[0] as THREE.Mesh | undefined
+      if (m) bendNoren(m.geometry, st.push * (0.62 - i * 0.08) + air[Math.min(i, 1)] * (1 - i * 0.12))
+    }
   })
   // (the small wall over the doorway and the fridges (item 762): across them both from the doorway's height (their lintel gone, and the
   // doorway's too: item 821, the owner's 「這個也拿除」, red boxes round the dark bar over the noren, from the shop and from above), up to the
@@ -916,6 +933,11 @@ const NOREN_PUSH_AT = 0.53, NOREN_HANG = 0.22, NOREN_BEND = 0.12, NOREN_ROWS = 1
 // (its place on the wall: the old frame's, 0.76 by 0.36, its middle where it was; the frame now 0.62 by 0.4 (the toilets' 0.5 by 0.4, wide
 // enough for two panels), its top 0.22 under the wall's top)
 const WIN_W = 0.76, WIN_H = 0.36, WIN_AIR = 0.2
+/** (item 1283) the draught through the room after the window: how quickly it follows the window (rad/s, eased both ways: a tenth of the way
+ * in half a second, two thirds in two, nearly all in four); of the most it pushes the noren, how much it leans it all the while (the rest
+ * the gusts'); each panel's spring in it (its stiffness and damping: a swing of about 1.7 s that goes a third past); the second panel's
+ * gusts that much (s) after the first's */
+const DRAFT_W = 1.1, AIR_STEADY = 0.1, AIR_K = 14, AIR_C = 2.4, AIR_LAG = 0.3
 /** (item 1198) the frame (outer, its members' width), the washi inside it, each panel (two, overlapping a stile's width at the middle), its
  * stiles and its bars (the toilets': 1.2 cm, panes about 11 cm square), how far the left one slides to open */
 const WIN_FW = 0.62, WIN_FH = 0.4, WIN_FB = 0.03
