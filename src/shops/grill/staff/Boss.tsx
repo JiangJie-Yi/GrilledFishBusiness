@@ -13,14 +13,15 @@ import { getEdit } from '@/shops/grill/edit'
 import type { Lang } from '@/data/i18n'
 import { bedLineText, bossLineText, cashLineText, catFeedLineText, catFightLineText, catGoLineText, drinkLineText, lineIn, MORNING_PRAYER, munchLineText, phoneLine, bookLine, nextBossLine, tasteLineText, tasteVerdict, verdictLineText, type BossNow, type BossSituation } from '@/data/bossLines'
 import { bossSituation } from '@/game/staff/talkTime'
-import { getClock } from '@/ui/kit/clockStore'
+import { getClock, minutesNow } from '@/ui/kit/clockStore'
+import { OWNER_BATH, bathOf, bathedTonight, bookBath, rebookBath } from '@/game/staff/dormBath'
 import { skyAt } from '@/game/world/clock'
 import { getLights } from '@/scene/render/lightsStore'
 import { fireAct, shutAct } from '@/game/staff/bossChores'
 import { DrinkBottle } from '@/shops/grill/dining/bottles'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
 import { BAR_GATES, BOSS_BED, CAT_FEED, CAT_FIGHT, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, OWNER_GRILL, OWNER_OUT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
-  kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, SEATS_TAKEN, TAKEOUT_STAND, TILL, TILL_STATE, TILL_CASH, TILL_COUNT, cashierIn, type DrinkId } from '@/shops/grill/bar'
+  kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, SEATS_TAKEN, TAKEOUT_STAND, TILL, TILL_STATE, TILL_CASH, TILL_COUNT, cashierIn, BATH_NIGHT, BOSS_BATH, type DrinkId } from '@/shops/grill/bar'
 import { BENCH_MARKS } from '@/shops/grill/guestbar/seats'
 import { PIECE_GROUPS } from '@/shops/grill/editor/Movable'
 import { dropGlow, HOVER } from '@/scene/interact/hoverGlow'
@@ -146,8 +147,10 @@ const PART_BASE: Record<'coat' | 'apron' | 'trousers' | 'headband', [number, num
 type Pic = CanvasImageSource & { width: number; height: number }
 /** what of him is dressed, found as he's made: his atlas's material, the pictures it was made with (his body's, his headband's), his
  * towel's vertices in his one shape (their colour as made) */
-const DRESS: { mat: THREE.Material | null; body: Pic | null; bands: Pic[]; towel: { geo: THREE.BufferGeometry; from: number; count: number; was: Float32Array }[]; worn: string } =
-  { mat: null, body: null, bands: [], towel: [], worn: '' }
+const DRESS: { mat: THREE.Material | null; body: Pic | null; bands: Pic[]; towel: { geo: THREE.BufferGeometry; from: number; count: number; was: Float32Array }[]; worn: string
+  /** (item 1244) the regions' picture he was last dressed by, and whether he's in his yukata now (out of his bath, till he's up again) */
+  regions: Pic | null; yukata: boolean } =
+  { mat: null, body: null, bands: [], towel: [], worn: '', regions: null, yukata: false }
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __dress?: typeof DRESS }).__dress = DRESS
 /** a picture's pixels as made, and a canvas of its size to draw its recolouring in (kept: a click draws in it again) */
 const PIXELS = new Map<unknown, { src: Uint8ClampedArray; c: HTMLCanvasElement; g: CanvasRenderingContext2D; d: ImageData }>()
@@ -181,6 +184,17 @@ function regionsAt(regions: Pic, w: number, h: number) {
   return at
 }
 const dye = (part: keyof typeof PART_BASE, to: [number, number, number] | null) => (to ? { base: PART_BASE[part], target: to } : null)
+/** (item 1244, the owner's 「老闆跟員工下班時候也會利用時間去洗澡」) out of his bath, his own yukata: a plain deep brown (焦茶, not the staff's
+ * indigo ones), his coat, apron and trousers all of it, the apron's letters and edge gone in it (a plain dye); the tenugui round his head a
+ * plain white towel now, his hair under it drying */
+const YUKATA_CLOTH: [number, number, number] = [0.3, 0.24, 0.19], YUKATA_TOWEL: [number, number, number] = [0.93, 0.92, 0.88]
+const robe = (part: keyof typeof PART_BASE, to: [number, number, number]): Dye => ({ base: PART_BASE[part], target: to, flat: true })
+/** him into his yukata after his bath, or back into his clothes as he gets up (the same pictures dressed again: nothing made) */
+export function setBossYukata(on: boolean) {
+  if (DRESS.yukata === on) return
+  DRESS.yukata = on
+  dressBoss(getOutfit(), DRESS.regions)
+}
 /** a picture of him drawn again in its dyes (`partOf` null: all of it by the first) */
 function repaint(img: Pic, partOf: Uint8Array | null, dyes: (Dye | null)[]) {
   const p = pixelsOf(img)
@@ -197,18 +211,22 @@ const wearing = (regions: Pic | null) => {
 /** him (as made once) in `outfit`: what's changed since he was last dressed drawn again */
 export function dressBoss(outfit: Outfit, regions: Pic | null) {
   if (!DRESS.mat || typeof document === 'undefined') return
-  const key = outfitKey(outfit) + (regions ? '' : '|plain')
+  if (regions) DRESS.regions = regions
+  const key = outfitKey(outfit) + (regions ? '' : '|plain') + (DRESS.yukata ? '|yukata' : '')
   if (key === DRESS.worn) return
   const was = DRESS.worn ? DRESS.worn.split('|') : OUTFIT_PARTS.map((p) => OUTFIT_DEFAULT[p])
   // (the body's picture left as made while there was no regions' picture to dress it by)
-  const wasPlain = DRESS.worn.endsWith('|plain')
-  const changed = (...ps: OutfitPart[]) => ps.some((p) => outfit[p] !== was[OUTFIT_PARTS.indexOf(p)]) || (!!regions && wasPlain)
+  const wasPlain = DRESS.worn.includes('|plain')
+  // (item 1244: into his yukata or out of it, all of it drawn again)
+  const swap = DRESS.yukata !== DRESS.worn.includes('|yukata')
+  const changed = (...ps: OutfitPart[]) => swap || ps.some((p) => outfit[p] !== was[OUTFIT_PARTS.indexOf(p)]) || (!!regions && wasPlain)
   DRESS.worn = key
   if (DRESS.body && regions && changed('coat', 'apron', 'trousers')) {
-    repaint(DRESS.body, regionsAt(regions, DRESS.body.width, DRESS.body.height),
-      [dye('coat', colourOf(outfit, 'coat')), dye('apron', colourOf(outfit, 'apron')), dye('trousers', colourOf(outfit, 'trousers'))])
+    repaint(DRESS.body, regionsAt(regions, DRESS.body.width, DRESS.body.height), DRESS.yukata
+      ? [robe('coat', YUKATA_CLOTH), robe('apron', YUKATA_CLOTH), robe('trousers', YUKATA_CLOTH)]
+      : [dye('coat', colourOf(outfit, 'coat')), dye('apron', colourOf(outfit, 'apron')), dye('trousers', colourOf(outfit, 'trousers'))])
   }
-  if (changed('headband')) for (const b of DRESS.bands) repaint(b, null, [dye('headband', colourOf(outfit, 'headband'))])
+  if (changed('headband')) for (const b of DRESS.bands) repaint(b, null, [DRESS.yukata ? robe('headband', YUKATA_TOWEL) : dye('headband', colourOf(outfit, 'headband'))])
   if (changed('towel')) {
     const to = colourOf(outfit, 'towel')
     const c = to && new THREE.Color().setRGB(to[0], to[1], to[2], THREE.SRGBColorSpace)
@@ -244,6 +262,10 @@ const ROUND_OPEN: Phase[] = [{ act: 'tongs', len: 6 }, { act: 'idle', len: 2.5 }
  * another (the wave, the while stood easy and the phone's, all the book's then) */
 const BOOK_SAY = 14
 const WALK_SPEED = 0.9
+/** (item 1244) how long a walk of his this long takes on the clock (its minutes): he walks on the scene's time, which runs at the game's
+ * speed as the clock does (scene/render/FramePacer), a second of it a minute of the clock's at any speed (so not times the speed: at ×4 he'd
+ * have been at the bath 50 of its minutes before his turn, and soaked an hour) */
+const walkMinutes = (len: number) => len / WALK_SPEED
 /** (item 444) his way to his futon the nights he's worn out, and back: where he is along it; laying it down, asleep, getting up; where its
  * foot is and where he lies down on it (his own frame); how far he's lain back (0 standing .. 1 on his back) */
 /** (item 637) 'up': to the staff's door and through it, up the stair to her; 'upstairs': up there (the room upstairs draws him); then 'back' */
@@ -252,7 +274,11 @@ const WALK_SPEED = 0.9
 /** (item 1213) 'toTill': over to the till's chair after closing; 'till': up on it taking the drawer up to its float, and down off it; then 'back' */
 /** (item 1204) 'toCat': out to a cat calling at the door with a sardine off his table; 'cat': crouched by it, the fish put down, its head
  * stroked; then 'back' */
-type BedTrip = { phase: 'off' | 'go' | 'lay' | 'sleep' | 'rise' | 'awake' | 'relie' | 'back' | 'up' | 'upstairs' | 'toPray' | 'pray' | 'fromPray' | 'toTill' | 'till' | 'toCat' | 'cat'; pts: THREE.Vector3[]; len: number; d: number; t: number
+/** (item 1244) 'bathUp': to the staff's door and through it, up the stair to the bath; 'bathing': up there (the room upstairs draws him:
+ * game/staff/dormBath's turn); then 'go' from the door to his futon, or 'upstairs' to her (item 637) */
+type BedTrip = { phase: 'off' | 'go' | 'lay' | 'sleep' | 'rise' | 'awake' | 'relie' | 'back' | 'up' | 'upstairs' | 'toPray' | 'pray' | 'fromPray' | 'toTill' | 'till' | 'toCat' | 'cat' | 'bathUp' | 'bathing'; pts: THREE.Vector3[]; len: number; d: number; t: number
+  /** (item 1244) his way to his futon as he set off up to his bath (the grill's frame): from its door to it after */
+  bathW?: { path: THREE.Vector3[]; foot: THREE.Vector3; head: THREE.Vector3; door: THREE.Vector3; doorFront: THREE.Vector3 }
   foot: THREE.Vector3; feet: THREE.Vector3; off: THREE.Vector3; head: THREE.Vector3; bar: number; lie: number
   /** (item 624) shaken awake with nothing to get up for: till when he stirs, sits up a little and lies down again; till when he's shaken */
   stir?: number; shake?: number
@@ -1450,6 +1476,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   }
   /** (item 637) the business day whose night he last went up for (once a night) */
   const nightGone = useRef(-1)
+  /** (item 1244) his turn in the bath booked, waited for at his round: where he goes after it, and how long his way up to it takes (the
+   * clock's minutes at the game's speed now: he sets off that long before it) */
+  const bathWait = useRef<{ then: 'bed' | 'her'; travel: number; since: number } | null>(null)
   /** (item 770) whether tonight's hour together at the bar was still to come last frame: just over, he's off to his futon if worn out */
   const hourWasDue = useRef(false)
   /** (item 635, the owner's 「老闆可以用滑鼠左鍵拖曳」) him carried by the pointer: where it is, where he was taken from (his parent's frame);
@@ -1604,8 +1633,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     const m = mover.current
     if (!m) return
     // (out on the floor serving, drawn there by GuestBar3D: not here at his place meanwhile)
-    // (nor while he's upstairs with her (item 637))
-    m.visible = !OWNER_OUT.on && bed.current.phase !== 'upstairs'
+    // (nor while he's upstairs with her (item 637), or in the bath up there (item 1244))
+    m.visible = !OWNER_OUT.on && bed.current.phase !== 'upstairs' && bed.current.phase !== 'bathing'
     // (nor through his own eyes (item 769, the owner's 「第一人稱應該看不到老闆自己對話」): his words, gulps and coins floated in front of
     // the camera that is his eyes)
     const own = VIEW_NOW.id === 'boss'
@@ -1980,6 +2009,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // (item 1243: and on his way to the shrine of a morning)
     BOSS_BED.passing = !edit && ((bd.phase === 'back' && !!bd.home) || bd.phase === 'toTill' || bd.phase === 'toCat' || bd.phase === 'cat' || (bd.phase === 'toPray' && !!bd.morning))
     if (edit && bd.phase !== 'off') { bd.phase = 'off'; ff.on = false; BOSS_BODY.bed = 'off'; setAsleep(false); s.x = 0; s.z = 0; s.y = 0; NIGHT_WITH.up = false }
+    // (item 1244: the editor: none of his bath kept, back in his clothes; and in them whenever the shop's open)
+    if (edit && (BOSS_BATH.up || bathWait.current)) { BOSS_BATH.up = false; bathWait.current = null }
+    if ((edit || open) && bd.phase === 'off') setBossYukata(false)
     if (bd.phase === 'off') bd.morning = false
     // (item 1213: off his way to the till or home from it (the editor; taken up on his way home): none of it kept)
     if (bd.phase === 'off' && tillTrip.current) tillTrip.current = null
@@ -2138,8 +2170,18 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // NIGHT_WITH, settled as the shop shut): not to his futon but out by the staff's door and up the stair to her, once that night, worn out
     // or not; the room upstairs draws him by her while he's up there; down again and back to his fire as she wakes (eleven: game/dormLife),
     // or wanted (the shop opening, the player come to his fire)
+    // (item 1244: her turn in the bath first, if she worked tonight: his booked only once she's up the stair from work (hers booked then:
+    // bar's bathAfterWork, as she's clocked out), so his comes after hers and she's on her futon by the time he's out of his; off today, she's
+    // had hers of an evening. Meanwhile he's at his round, not off to his own futon; not for ever: past six, his anyway. One booked before
+    // she was his for the night (worn out as the shop shut, a frame before it was settled) is hers now, given up till she's up)
+    const nightHer = !!NIGHT_WITH.id && NIGHT_WITH.day !== nightGone.current && dormDoing(getClock().minute) === 'sleep'
+    const herAtWork = nightHer && ON_DUTY.in.has(NIGHT_WITH.id!) && !ON_DUTY.out.has(NIGHT_WITH.id!) && getClock().minute % 1440 < 6 * 60
+    if (nightHer && bathWait.current) {
+      bathWait.current.then = 'her'
+      if (herAtWork) { BATH_NIGHT.slots.delete(OWNER_BATH); bathWait.current = null }
+    }
     if (bd.phase === 'off' && !edit && !open && !away.current && m.parent && NIGHT_WITH.id && NIGHT_WITH.day !== nightGone.current && BOSS_BED.way && BOSS_BED.frame
-      && dormDoing(getClock().minute) === 'sleep' && !hourDue) {
+      && dormDoing(getClock().minute) === 'sleep' && !hourDue && !herAtWork) {
       const frame = BOSS_BED.frame
       const w = BOSS_BED.way(frame.worldToLocal(m.getWorldPosition(new THREE.Vector3())))
       if (w) {
@@ -2147,11 +2189,22 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         TO_BED.now = false
         const mine = (p: THREE.Vector3) => m.parent!.worldToLocal(frame.localToWorld(p.clone()))
         // (his way to his futon as far as its last turn by the door, then to the door's mouth and through it)
-        bd.pts = [...w.path.slice(0, -2), w.doorFront, w.door].map(mine)
-        bd.len = lengthOf(bd.pts)
-        bd.d = 0; bd.t = 0; bd.lie = 0
-        bd.phase = 'up'
-        BOSS_BODY.bed = 'going'; BOSS_BODY.since = performance.now()
+        const pts = [...w.path.slice(0, -2), w.doorFront, w.door].map(mine)
+        // (item 1244: his bath up there first, then to her; his turn waited for at his round if it's taken)
+        const nowB = minutesNow()
+        if (bathWait.current) bathWait.current.then = 'her'
+        else if (!bathedTonight(BATH_NIGHT, OWNER_BATH, nowB)) {
+          const travel = walkMinutes(lengthOf(pts))
+          const slot = bookBath(BATH_NIGHT, OWNER_BATH, nowB + travel, nowB)
+          bathWait.current = { then: 'her', travel, since: performance.now() }
+          if (slot.from - travel > nowB + 1) setSay({ text: pick3('浴室有人在用，先做別的。', '風呂は使用中か。先に他のことを。', "Someone's in the bath. Something else first."), key: Date.now() })
+        } else {
+          bd.pts = pts
+          bd.len = lengthOf(bd.pts)
+          bd.d = 0; bd.t = 0; bd.lie = 0
+          bd.phase = 'up'
+          BOSS_BODY.bed = 'going'; BOSS_BODY.since = performance.now()
+        }
       }
     }
     // (item 652: put down away from his place, he goes home when it's time for something (the shop open, a taste or a drink for him, bed), or
@@ -2187,11 +2240,23 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         away.current = null
       }
     }
-    if (bd.phase === 'off' && !edit && !open && !away.current && m.parent && BOSS_BED.way && BOSS_BED.frame && !hourDue && (((shutting || hourEnded) && sleepsDown(BOSS_BODY.fatigue)) || TO_BED.now)) {
+    if (bd.phase === 'off' && !edit && !open && !away.current && m.parent && BOSS_BED.way && BOSS_BED.frame && !hourDue && !bathWait.current && !nightHer
+      && (((shutting || hourEnded) && sleepsDown(BOSS_BODY.fatigue)) || TO_BED.now)) {
       TO_BED.now = false
       const frame = BOSS_BED.frame
       const w = BOSS_BED.way(frame.worldToLocal(m.getWorldPosition(new THREE.Vector3())))
-      if (w) {
+      // ---- (item 1244, the owner's 「老闆跟員工下班時候也會利用時間去洗澡」) worn out at the night's end: his bath upstairs before his futon
+      // (game/staff/dormBath): his turn booked after those living in who've come up before him (theirs on as they're up from work), and
+      // waited for at his round, at what there's to do (the till, a cat at the door); then up the staff's stair to it, and down again in
+      // his yukata to his futon (below). Once a night: up again later and worn out again, straight to it
+      const nowB = minutesNow()
+      if (w && !bathedTonight(BATH_NIGHT, OWNER_BATH, nowB)) {
+        const mine = (p: THREE.Vector3) => m.parent!.worldToLocal(frame.localToWorld(p.clone()))
+        const travel = walkMinutes(lengthOf([...w.path.slice(0, -2), w.doorFront, w.door].map(mine)))
+        const slot = bookBath(BATH_NIGHT, OWNER_BATH, nowB + travel, nowB)
+        bathWait.current = { then: 'bed', travel, since: performance.now() }
+        if (slot.from - travel > nowB + 1) setSay({ text: pick3('浴室有人在用，先做別的。', '風呂は使用中か。先に他のことを。', "Someone's in the bath. Something else first."), key: Date.now() })
+      } else if (w) {
         const mine = (p: THREE.Vector3) => m.parent!.worldToLocal(frame.localToWorld(p.clone()))
         bd.pts = w.path.map(mine)
         bd.len = lengthOf(bd.pts)
@@ -2209,6 +2274,36 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         ff.on = false; ff.unroll = 0; ff.pillow = 0; ff.cover = 0; ff.fold = 0
       }
     }
+    // ---- (item 1244) his turn in the bath waited for: at his place again on his round (not off at the till or a cat, not taken up) once
+    // it's due less his way up, off he goes; kept at something past its start, booked again after the others'. The shop opening, or the
+    // player come to his fire to cook with him (as on his way to his futon: he stays), none of it
+    const bw = bathWait.current
+    if (bw) {
+      const nowB = minutesNow(), slot = bathOf(BATH_NIGHT, OWNER_BATH, nowB)
+      if (open || edit || !slot || BOSS_BED.callAt > bw.since) {
+        bathWait.current = null
+        if (slot && slot.to > nowB) BATH_NIGHT.slots.delete(OWNER_BATH)
+      } else if (bd.phase === 'off' && !away.current && !carry.current && !sit.current && m.parent && BOSS_BED.way && BOSS_BED.frame && !hourDue
+        && !tillTrip.current && !catTrip.current && Math.hypot(s.x, s.z) < 0.05 && nowB >= slot.from - bw.travel) {
+        const frame = BOSS_BED.frame
+        const w = BOSS_BED.way(frame.worldToLocal(m.getWorldPosition(new THREE.Vector3())))
+        if (w) {
+          const mine = (p: THREE.Vector3) => m.parent!.worldToLocal(frame.localToWorld(p.clone()))
+          const pts = [...w.path.slice(0, -2), w.doorFront, w.door].map(mine), len = lengthOf(pts)
+          const travel = walkMinutes(len)
+          const sl = nowB + travel > slot.from + 2 ? rebookBath(BATH_NIGHT, OWNER_BATH, nowB + travel, nowB) : slot
+          if (sl.from - travel <= nowB + 0.5) {
+            bd.pts = pts; bd.len = len; bd.d = 0; bd.t = 0; bd.lie = 0
+            bd.phase = 'bathUp'; bd.bathW = w
+            BOSS_BATH.then = bw.then
+            bathWait.current = null
+            TO_BED.now = false
+            BOSS_BODY.bed = 'going'; BOSS_BODY.since = performance.now()
+            setSay({ text: pick3('先去洗個澡。', '先に風呂に入ってくる。', "Bath first."), key: Date.now() })
+          } else bw.travel = travel
+        }
+      }
+    }
     const bedOn = bd.phase !== 'off' && !edit
     const tr = tillTrip.current
     const ct = catTrip.current
@@ -2217,6 +2312,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // (item 659 d: off his way (at his place, taken up, laying his futon), none of his giving way kept)
     const gv = giving.current
     const walking = bd.phase === 'go' || bd.phase === 'back' || bd.phase === 'up' || bd.phase === 'toPray' || bd.phase === 'fromPray' || bd.phase === 'toTill' || bd.phase === 'toCat'
+      || bd.phase === 'bathUp'
     if (!(bedOn && walking) && (gv.k !== 1 || gv.x || gv.z || gv.for)) { Object.assign(gv, newGiving()); GOING.clear() }
     // (item 1201) some nights, at his futon's foot, to the shrine first: his way there round what's in the room (BOSS_BED.route), his way to
     // his futon kept; once a night, whether he gets there or not
@@ -2266,7 +2362,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       if (walking) {
         if ((bd.phase === 'toPray' || bd.phase === 'fromPray') && prayCalledOff()) { /* (turned back: on below along it) */ }
         // (along his way; wanted on the way there, he turns back)
-        if ((bd.phase === 'go' || bd.phase === 'up') && (BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since)) { bd.phase = 'back'; bd.pts = bd.pts.slice().reverse(); bd.d = Math.max(0, bd.len - bd.d) }
+        if ((bd.phase === 'go' || bd.phase === 'up' || bd.phase === 'bathUp') && (BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since)) {
+          // (item 1244: on his way up to his bath, his turn given up: booked again when he's next off to bed)
+          if (bd.phase === 'bathUp') BATH_NIGHT.slots.delete(OWNER_BATH)
+          bd.phase = 'back'; bd.pts = bd.pts.slice().reverse(); bd.d = Math.max(0, bd.len - bd.d)
+        }
         // (item 1213: wanted on his way to the till (the shop opening, the player at his fire): back the way he came, the drawer left as it is)
         if (bd.phase === 'toTill' && tr && (BOSS_BED.wanted || BOSS_BED.callAt > tr.since)) {
           bd.phase = 'back'; bd.home = true; bd.pts = bd.pts.slice().reverse(); bd.d = Math.max(0, bd.len - bd.d); BOSS_BED.wayW = BOSS_BED.wayW.slice().reverse()
@@ -2283,7 +2383,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           CAT_FEED.coming = false; catTried.current = performance.now()
         }
         // (the staff's door slid open for him as he comes to it, going up or coming down (DiningRoom's StaffDoor))
-        if ((bd.phase === 'up' && bd.len - bd.d < 0.9) || (bd.phase === 'back' && NIGHT_WITH.day === nightGone.current && bd.d < 0.6 && !tr && !ct && !bd.morning)) STAFF_DOOR_HOLD.until = performance.now() + 900
+        if (((bd.phase === 'up' || bd.phase === 'bathUp') && bd.len - bd.d < 0.9) || (bd.phase === 'back' && NIGHT_WITH.day === nightGone.current && bd.d < 0.6 && !tr && !ct && !bd.morning)) STAFF_DOOR_HOLD.until = performance.now() + 900
         // (his own pace there; back at a run if the shop's opening without him)
         bedSpeed = bd.phase === 'back' && open ? RUN_SPEED * 0.8 : WALK_SPEED
         // (item 1204: the fish taken off his table first, turned to it; item 1225: on its plate, at his cook table by the fire (his way's first
@@ -2332,6 +2432,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         else if (p.distanceTo(was) > 1e-5) toward(Math.atan2(p.x - was.x, p.z - was.z), 8)
         if (bd.d >= bd.len - 1e-6) {
           if (bd.phase === 'up') { bd.phase = 'upstairs'; bd.t = 0; NIGHT_WITH.up = true; NIGHT_WITH.at = performance.now(); BOSS_BODY.bed = 'asleep'; BOSS_BODY.since = performance.now() }
+          // (item 1244: through the staff's door, up the stair to his bath: the room upstairs has him from here)
+          else if (bd.phase === 'bathUp') { bd.phase = 'bathing'; bd.t = 0; BOSS_BATH.up = true; BOSS_BATH.upMin = minutesNow() }
           else if (bd.phase === 'go' && startPray()) { /* (item 1201: to the shrine first) */ }
           else if (bd.phase === 'go' || bd.phase === 'fromPray') { bd.phase = 'lay'; bd.t = 0; bd.goPts = undefined; BOSS_BODY.bed = 'laying'; BOSS_BODY.since = performance.now(); ff.on = true }
           else if (bd.phase === 'toPray') { bd.phase = 'pray'; bd.t = 0; bd.claps = 0 }
@@ -2464,11 +2566,50 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           if (bd.morning) amHome()
           else { bd.phase = 'fromPray'; bd.pts = bd.pts.slice().reverse(); bd.d = 0 }
         }
+      } else if (bd.phase === 'bathing') {
+        // (item 1244: up in the bath (the room upstairs draws him: in, undressed, his soak, his yukata on, out); his turn over, down the stair
+        // in his yukata and through the staff's door to his futon (laid by it as every night, the shrine first some nights), or across the
+        // room up there to hers (item 637); wanted, down as he is, back to his fire, his turn given up)
+        bd.t += dt
+        const nowB = minutesNow(), slot = bathOf(BATH_NIGHT, OWNER_BATH, nowB)
+        const w = bd.bathW, frame = BOSS_BED.frame
+        if (BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since) {
+          BOSS_BATH.up = false; setBossYukata(false)
+          if (slot && slot.to > nowB) BATH_NIGHT.slots.delete(OWNER_BATH)
+          bd.phase = 'back'; bd.pts = bd.pts.slice().reverse(); bd.d = 0; BOSS_BODY.bed = 'off'
+          STAFF_DOOR_HOLD.until = performance.now() + 900
+        } else if (!slot || nowB >= slot.to) {
+          if (BOSS_BATH.then === 'her') {
+            // (with her for the night: the room upstairs walks him across to her futon from the bath's door)
+            bd.phase = 'upstairs'; bd.t = 0; NIGHT_WITH.up = true; NIGHT_WITH.at = performance.now(); BOSS_BODY.bed = 'asleep'; BOSS_BODY.since = performance.now()
+          } else if (w && frame && m.parent) {
+            BOSS_BATH.up = false
+            setBossYukata(true)
+            const mine = (p: THREE.Vector3) => m.parent!.worldToLocal(frame.localToWorld(p.clone()))
+            bd.pts = [w.door, w.doorFront, ...w.path.slice(-2)].map(mine)
+            bd.len = lengthOf(bd.pts)
+            bd.d = 0; bd.t = 0; bd.lie = 0
+            bd.foot = mine(w.foot); bd.head = mine(w.head)
+            bd.bar = bd.foot.distanceTo(bd.head) / FUTON.L
+            bd.feet = bd.foot.clone().lerp(bd.head, FEET_IN / FUTON.L)
+            bd.off = bd.foot.clone().lerp(bd.head, -0.14 / FUTON.L)
+            bd.phase = 'go'
+            TO_BED.now = false
+            BOSS_BODY.bed = 'going'; BOSS_BODY.since = performance.now()
+            STAFF_DOOR_HOLD.until = performance.now() + 1500
+            setSay({ text: pick3('啊～洗完澡真舒服。', 'ああ～、いい湯だった。', 'Ahh, that was a good soak.'), key: Date.now() })
+            const dir = w.head.clone().sub(w.foot)
+            ff.foot.copy(w.foot); ff.yaw = Math.atan2(dir.x, dir.z)
+            ff.on = false; ff.unroll = 0; ff.pillow = 0; ff.cover = 0; ff.fold = 0
+          } else { BOSS_BATH.up = false; bd.phase = 'back'; bd.pts = bd.pts.slice().reverse(); bd.d = 0; BOSS_BODY.bed = 'off'; STAFF_DOOR_HOLD.until = performance.now() + 900 }
+        }
       } else if (bd.phase === 'upstairs') {
         // (up there with her: rested as if asleep (App's bossRest); down the stair as she wakes, or wanted, and back the way he came)
         bd.t += dt
         if (BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since || dormDoing(getClock().minute) !== 'sleep') {
           NIGHT_WITH.up = false
+          // (item 1244: out of his yukata up there before he's down)
+          BOSS_BATH.up = false; setBossYukata(false)
           bd.phase = 'back'; bd.pts = bd.pts.slice().reverse(); bd.d = 0; BOSS_BODY.bed = 'off'
           STAFF_DOOR_HOLD.until = performance.now() + 900
         }
@@ -2530,6 +2671,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       } else if (bd.phase === 'rise') {
         bd.t += dt
         const beat = riseBeat(bd.t)
+        // (item 1244: back in his clothes as he sits up under the quilt, of a morning)
+        setBossYukata(false)
         // (item 750: shaken up with nothing to get up for, he sits up and no further: there he waits)
         if (bd.sitOnly && beat.phase !== 'sit') { bd.phase = 'awake'; bd.awakeAt = performance.now(); bd.sitOnly = false; bd.lie = SIT_LIE; bd.legs = 1; ff.cover = COVER_SIT }
         else if (beat.phase === 'sit') {

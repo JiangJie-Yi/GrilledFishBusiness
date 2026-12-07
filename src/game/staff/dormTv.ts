@@ -15,7 +15,7 @@ export type Pastime = 'tv' | 'handheld' | 'table'
 export type Upstairs = 'watch' | 'handheld' | 'table'
 /** (item 1245) what one of them up there is doing, for the hint over them: settled on their cushion (Upstairs), up the stair after work ('up'),
  * down it to work ('down'), off to their futon ('bed') or just up out of it ('woke') */
-export type DormDoing = Upstairs | 'up' | 'down' | 'bed' | 'woke'
+export type DormDoing = Upstairs | 'up' | 'down' | 'bed' | 'woke' | 'bath' | 'soak'
 /** a spell's length, in the clock's minutes */
 export const PASTIME_MIN = 40
 /** the channels the set gets */

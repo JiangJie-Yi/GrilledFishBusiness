@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { OUTFIT_COLOURS } from '@/data/bossOutfit'
-import { OUTFIT_DEFAULT, colourOf, readOutfit, recolour, recolourPixels } from '@/game/staff/bossOutfit'
+import { FLAT_MOST, OUTFIT_DEFAULT, colourOf, readOutfit, recolour, recolourPixels } from '@/game/staff/bossOutfit'
 
 feature('老闆可以換衣服（第 376 項：「老闆可客製化服裝」）', () => {
   scenario('沒選過、或存的東西不對：照原本的樣子', ({ then, and }) => {
@@ -49,5 +49,23 @@ feature('老闆可以換衣服（第 376 項：「老闆可客製化服裝」）
     and('上衣（沒換）和膚色的點原封不動，透明度也不變', (w) => {
       for (let i = 8; i < 16; i++) expect(w.out[i]).toBe(w.src[i])
     })
+  })
+
+  // (item 1244, the owner's 「老闆跟員工下班時候也會利用時間去洗澡」: out of the bath in a yukata, the apron's print not on it)
+  scenario('洗完澡換上浴衣：整件染成素色，前掛上的白字不見了，皺褶還在', ({ given, when, then, and }) => {
+    given('前掛的底色、皺褶和一點白字，染成浴衣的深藍、素色', (w) => {
+      w.src = new Uint8ClampedArray([31, 41, 71, 255, 23, 31, 54, 255, 240, 235, 220, 255])
+      w.partOf = new Uint8Array([1, 1, 1])
+      w.to = [0.17, 0.21, 0.31]
+      w.dyes = [{ base: [0.12, 0.16, 0.28], target: w.to, flat: true }]
+    })
+    when('換色', (w) => { w.out = new Uint8ClampedArray(12); recolourPixels(w.src, w.out, w.partOf, w.dyes) })
+    then('底色的地方是浴衣的顏色', (w) => {
+      for (let i = 0; i < 3; i++) expect(Math.abs(w.out[i] / 255 - w.to[i])).toBeLessThan(0.03)
+    })
+    and('白字變成跟布一樣的顏色（最多亮一點點），不再是白的', (w) => {
+      for (let i = 0; i < 3; i++) expect(w.out[8 + i] / 255).toBeLessThanOrEqual(Math.min(1, w.to[i] * FLAT_MOST) + 0.01)
+    })
+    and('皺褶還是比底色暗', (w) => { expect(w.out[4]).toBeLessThan(w.out[0]) })
   })
 })

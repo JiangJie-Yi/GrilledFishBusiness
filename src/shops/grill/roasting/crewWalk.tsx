@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { DORM_LIFE } from '@/shops/grill/bar'
+import { DORM_LIFE, bathAfterWork } from '@/shops/grill/bar'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { tick } from '@/scene/kit/speed'
@@ -399,7 +399,8 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, childre
     }
     if (stepCommute(o, dt)) {
       // (through the staff door, living upstairs: on the stair up there now (item 339))
-      if (SHOP.walking.has(id) && commuteOf(role, id) === 'dorm') { DORM_LIFE.upAt.set(id, performance.now()); DORM_LIFE.downAt.delete(id) }
+      // (item 1244: and their turn in the bath tonight booked)
+      if (SHOP.walking.has(id) && commuteOf(role, id) === 'dorm') { DORM_LIFE.upAt.set(id, performance.now()); DORM_LIFE.downAt.delete(id); bathAfterWork(id) }
       SHOP.walking.delete(id)
     }
   })

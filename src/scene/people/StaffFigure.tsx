@@ -41,11 +41,16 @@ import type { DormDoing } from '@/game/staff/dormTv'
  */
 // (which model a job and a sex is dressed as, and each person's own skin, hair and glasses: data/crewLook, the list their picture in the
 // office draws from too (item 321))
-type Variant = CrewVariant
+// (item 1244, the owner's 「老闆跟員工下班時候也會利用時間去洗澡」: and out of the bath upstairs, a yukata (blender/boss.py's CREW=yukata, a
+// man's indigo with pale pinstripes and a narrow obi; yukataF, a woman's with white 麻の葉 and a wide coral obi): loaded with the room
+// upstairs, not with the shop)
+type Variant = CrewVariant | 'yukata' | 'yukataF'
 const url = (v: Variant) => import.meta.env.BASE_URL + `models/crew${v[0].toUpperCase()}${v.slice(1)}.glb`
-const VARIANTS: Variant[] = ['chef', 'chefF', 'server', 'serverF', 'stock']
-/** which face each place wears (item 466): its kind and its design's number on scene/faceSheet's LOOKS */
-const CREW_LOOK: Record<Variant, [FaceKind, number]> = { chef: ['male', 0], server: ['male', 1], stock: ['male', 2], chefF: ['female', 0], serverF: ['female', 1] }
+const VARIANTS: CrewVariant[] = ['chef', 'chefF', 'server', 'serverF', 'stock']
+/** the yukatas' models (a man's, a woman's), for the room upstairs to load with itself */
+export const YUKATA_URLS = [url('yukata'), url('yukataF')] as const
+/** which face each place wears (item 466): its kind and its design's number on scene/faceSheet's LOOKS (in a yukata, their own job's) */
+const CREW_LOOK: Record<CrewVariant, [FaceKind, number]> = { chef: ['male', 0], server: ['male', 1], stock: ['male', 2], chefF: ['female', 0], serverF: ['female', 1] }
 
 /** the small parts: no ink line round them */
 /** the head and what's on it, which take no shadow (as the customers' don't): the face's and the glasses' patches are see-through
@@ -372,7 +377,7 @@ type Part = (typeof BONES)[number]
 /** where in a part's mesh the skin or the hair is (its vertices from `start`, `count` of them), coloured for each person; `head`: the head's
  * (its skin, face and nose shaded as they're worn out, item 1087) */
 type Tint = { start: number; count: number; tint: 'skin' | 'hair' | 'nose'; head?: boolean }
-const made = new Map<Variant, Built>()
+const made = new Map<string, Built>()
 /** a material's twin of their own, for fading someone out of (or into) a doorway: hashed from the start (as the customers' and the
  * owner's are: alphaHash at full opacity drops nothing), so only its opacity moves and no other program is ever wanted for it */
 function fadeOf(m: THREE.Material) {
@@ -423,8 +428,9 @@ function heldPieces(): { geo: THREE.BufferGeometry; part: Part }[] {
 
 /** the variant's figure, built once: one material, one mesh moved in parts by its groups, one ink line round its inked pieces; only what
  * the variant ever holds in it (a cook's fan, a server's tray, the stock keeper's clipboard: hidden, they'd still be drawn, as nothing) */
-function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D): Built {
-  const holds: Part[] = v === 'chef' || v === 'chefF' ? ['fan'] : v === 'stock' ? ['clip'] : ['tray']
+// (a yukata built once for each face it's worn with (their job's: `look`), nothing in its hands)
+function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVariant = v as CrewVariant): Built {
+  const holds: Part[] = v === 'yukata' || v === 'yukataF' ? [] : v === 'chef' || v === 'chefF' ? ['fan'] : v === 'stock' ? ['clip'] : ['tray']
   const s = scene.clone(true)
   // (a cook's uchiwa the shop's own (item 511): the fan from its holder by the seasonings (scene/uchiwa), its size there, for the little
   // round of plain paper on a stick boss.py made: that one out of their one mesh, the shop's put on the fan's node once it's made (below);
@@ -442,7 +448,7 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D): Built {
     // (the face's sheet of expressions and the glasses' frames painted, for the atlas to take in)
     // (the face is the head's own front: its sheet over each person's skin (their tint), where nothing's drawn the skin)
     // (each place's face its own design (item 466, the owner's 「你的臉都豆子臉??」): scene/faceSheet's LOOKS)
-    if (n === 'CrewFace') (m.material as THREE.MeshStandardMaterial).map = crewFaceSheet(...CREW_LOOK[v])
+    if (n === 'CrewFace') (m.material as THREE.MeshStandardMaterial).map = crewFaceSheet(...CREW_LOOK[look])
   })
   // (their clothes' folds and weave in the light (item 375), as the owner's: blender/boss.py's _body_normals, packed beside their picture)
   const mat = atlasModel(s, (m) => partOf(m) !== 'drop', (atlas, normals) => paintable(airbrush(new THREE.MeshToonMaterial({ color: '#ffffff', map: atlas, vertexColors: true, gradientMap,
@@ -564,9 +570,14 @@ const OFF_HINT: Record<DormDoing | 'off', readonly [string, string, string]> = {
   down: ['下樓準備上班', '出勤の支度', 'Going down to work'],
   bed: ['下班了・準備睡覺', '退勤後・もう寝る', 'Off duty · Off to bed'],
   woke: ['剛起床', '起きたところ', 'Just up'],
+  // (item 1244: their turn in the bath upstairs)
+  bath: ['下班了・去洗澡', '退勤後・お風呂へ', 'Off duty · Off to the bath'],
+  soak: ['下班了・泡澡中', '退勤後・湯船につかっている', 'Off duty · Soaking in the bath'],
   off: ['下班了', '退勤後', 'Off duty'],
 }
-function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, face: faceAsked, playing = false, offDuty = false, tray = false, asleep = false, upstairs = null }: { id: string; role: Role; look: StaffLook; moving?: boolean
+function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, face: faceAsked, playing = false, offDuty = false, tray = false, asleep = false, upstairs = null, yukata = false }: { id: string; role: Role; look: StaffLook; moving?: boolean
+  /** (item 1244) out of the bath upstairs, in a yukata (their own face; the room upstairs loads the models: YUKATA_URLS) */
+  yukata?: boolean
   /** a face to make, whatever they're doing (the character viewer's buttons) */
   face?: CrewFace
   /** sat (the cashier on the till's chair): leaning in a little, the hands up on the counter in front, now and then tapping at the keys;
@@ -593,12 +604,14 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   // (sat at all: the till's chair (true) or a counter that far up (a number))
   const sat = seated === true || typeof seated === 'number'
   const cook = role === 'chef' || role === 'sous'
-  const v = variantOf(role, who.female)
+  const work = variantOf(role, who.female)
+  const v: Variant = yukata ? (who.female ? 'yukataF' : 'yukata') : work
+  const builtAs = yukata ? `${v}:${work}` : v
   const gltf = useGLTF(url(v)) as unknown as { scene: THREE.Group }
   const fan = useGLTF(UCHIWA_URL) as unknown as { scene: THREE.Group }
   const fig = useMemo(() => {
-    if (!made.has(v)) made.set(v, build(gltf.scene, v, fan.scene))
-    const base = made.get(v)!
+    if (!made.has(builtAs)) made.set(builtAs, build(gltf.scene, v, fan.scene, work))
+    const base = made.get(builtAs)!
     // (a copy whose one mesh is bound to the copy's own parts)
     const root = cloneFigure(base.root) as THREE.Group
     const glasses = own.glasses
@@ -608,7 +621,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     get('tray')?.scale.setScalar(trays ? 1 : 0)
     get('clip')?.scale.setScalar(0)
     return { root, body: root, handL: get('handL'), handR: get('handR'), fan: get('fan'), eyes: get('eyes'), clip: get('clip'), tray: get('tray'), waist: get('waist') }
-  }, [gltf, fan, v, own.glasses, trays])
+  }, [gltf, fan, v, builtAs, work, own.glasses, trays])
   // (their skeleton's picture let go as they go)
   useEffect(() => () => releaseFigure(fig.root), [fig])
   // (their own skin and hair: colours over the variant's shape, in a colour attribute of their own, the shape's other attributes shared.
