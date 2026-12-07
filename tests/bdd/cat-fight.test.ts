@@ -47,6 +47,16 @@ feature('貓咪偶爾會在外面打架（第 1208 項）', () => {
       expect(w.at[0]).toBeLessThan(1440 + 5 * 60)
     })
   })
+  // (item 1281, the owner's, 2026-12-07: 「下雨時，貓咪會快速跑到屋內或是掩體處」)
+  scenario('下雨的晚上不打架（貓都躲雨去了）', ({ then, but }) => {
+    then('晚上下雨時不開打', () => {
+      for (let m = 0; m < 1440; m += 15) if (skyAt(m) === 'night') expect(fightsNow(m, true)).toBe(false)
+    })
+    but('雨停了的晚上照樣會打', () => {
+      expect(fightsNow(23 * 60, false)).toBe(true)
+      expect(fightsNow(23 * 60)).toBe(true)
+    })
+  })
   scenario('兩隻不同的貓，各從一頭來，打完各自從來的那頭走', ({ given, then }) => {
     given('400 場架', (w) => { w.ps = plans(400, 3) })
     then('花色不同；一隻從垃圾桶那頭、一隻從門那頭', (w) => {

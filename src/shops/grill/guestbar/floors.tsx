@@ -19,7 +19,7 @@ import { GUTTER, GUTTER_CLEAR, ShopGutter } from './drain'
 import { RECYCLE_CART, RecycleCart } from './recycleCart'
 import { DUMPSTER, Dumpster } from './dumpster'
 import { BinLamp } from './binLamp'
-import { StrayCat, type CatStone } from './strayCat'
+import { StrayCat, type CatBed, type CatStone } from './strayCat'
 import { CatFight } from './catFight'
 import type { CatStreet } from '@/game/world/strayCats'
 import { plinthWall, type WallAtlas, type WallPiece } from './castleWall'
@@ -757,7 +757,15 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
   // of earth past the bed's curb, round the earth's rounded corners onto its strips along the building's sides (clear of its plinth, its
   // edge and the door's bamboo's pot), a metre back along them; the doorway it crosses; the dumpster's stretch, and where it stands to
   // sniff at its front (its nose there, its feet past the curb); the last stepping stone, on the earth before the door)
-  const { catStreet, catStone } = useMemo(() => {
+  // (item 1281, the owner's 「下雨時，貓咪會快速跑到屋內或是掩體處」: where it sits out the rain under the eave over the door, and the gravel
+  // bed it crosses to it. Measured, tests/e2e/_rain1281.mjs (outside git), in this frame: the eave over the doorway from x 0.24 to 1.83, its
+  // drip line z 4.37 (the front a1 3.716, the doorway's steps out to a1 + 2 STEP_GO, 4.136, the full width of the way in, 0.42 to 1.66); on
+  // the gravel under it the stone lantern (x -0.005 to 0.324, z 3.91 to 4.24) left of the steps and the bamboo (from x 1.74) right of
+  // them; the steps' foot to the drip line the only dry gravel clear of them, its stepping stone in the middle of the way in (x 0.88 to
+  // 1.20). So: on the gravel before the steps' left end, sat along them (tests/e2e/_rain1281fit.mjs: 0.2 either way along them, its tail
+  // and all, 0.07 either way across), 12 out from them (5 cm off their face, 4 inside the drip line), 15 in from the way's edge (6 cm off
+  // the lantern, 11 short of the stepping stone; who comes and goes down the middle of the way 0.47 off it, past RUN_NEAR))
+  const { catStreet, catStone, catBed } = useMemo(() => {
     const P = STREET_PLAN, d = DUMPSTER
     const bx = footprint.flatMap((r) => [r[0], r[2]])
     const curbZ = a1 + P.apronOut + P.curbW, edgeZ = Math.max(Math.max(...footprint.map((r) => r[3])) + P.earthReach, curbZ + P.earthReach)
@@ -765,9 +773,12 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
     const x0 = Math.min(...bx) - P.earthReach, x1 = Math.max(Math.max(...bx) + P.earthReach, potX1 + P.potClear)
     const dumpX0 = dumpAt[0] + d.x[0] * d.scale, dumpX1 = dumpAt[0] + d.x[1] * d.scale, dumpFront = dumpAt[2] + d.z[1] * d.scale
     const street: CatStreet = { laneZ: (curbZ + edgeZ) / 2, curbZ, sideX: [x0 + 0.13, Math.max(x1 - 0.13, potX1 + 0.07)], backZ: a1 - 1.0, round: 0.2,
-      door: [-gl, -l0], bins: [dumpX0, dumpX1], sniffZ: Math.max(curbZ + 0.1, dumpFront + 0.19) }
+      door: [-gl, -l0], bins: [dumpX0, dumpX1], sniffZ: Math.max(curbZ + 0.1, dumpFront + 0.19),
+      shelter: { x: -gl + 0.15, z: a1 + 2 * STEP_GO + 0.12 } }
     const stone: CatStone = { x: (-gl - l0) / 2 + 0.04, z: curbZ + 0.03 + P.step.rz, rx: P.step.rx, rz: P.step.rz, turn: -0.1, top: P.step.top }
-    return { catStreet: street, catStone: stone }
+    // (the bed: from the building's corner (the dumpster's end, 6 cm in from it) along the front to just past the way in)
+    const bed: CatBed = { x: [dumpX0 - 0.06, -l0 + P.apronSide], z0: curbZ - P.curbW, z1: curbZ, curb: P.curbTop, gravel: GRAVEL_Y }
+    return { catStreet: street, catStone: stone, catBed: bed }
   }, [footprint, a1, gl, l0, dumpAt])
   // (the kitchen's cut out of the boards: it lies lower, KitchenPit)
   const piece = (al: [number, number], ly: [number, number], k: string) => minus(al, ly, kitchen).map(([a, l], i) => (
@@ -820,7 +831,7 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
         <group position={dumpAt}><Dumpster /></group>
       </Movable>
       {/* (item 1192: now and then a stray cat by on the street before the shop) */}
-      <StrayCat street={catStreet} ground={EARTH_Y} stone={catStone} />
+      <StrayCat street={catStreet} ground={EARTH_Y} stone={catStone} bed={catBed} />
       {/* (item 1208: now and then by night two of them fighting out there) */}
       <CatFight street={catStreet} ground={EARTH_Y} stone={catStone} />
       {/* (item 1190: the light over the bins, lit from dusk to dawn, its light only outside: in metres, the bins' size; its lamp gone, item

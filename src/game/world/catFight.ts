@@ -16,8 +16,9 @@ import { CAT_COATS, DOOR_CLEAR, RUN_NEAR, type CatCoat, type CatPoint, type CatS
 export const FIRST_FIGHT: [number, number] = [9 * 60, 15 * 60]
 export const FIGHT_GAP: [number, number] = [18 * 60, 40 * 60]
 export const fightGap = (rnd: () => number, [a, b]: [number, number] = FIGHT_GAP) => a + rnd() * (b - a)
-/** whether one can start now: by night only (the cats out about their ground after dark) */
-export const fightsNow = (minute: number) => skyAt(minute) === 'night'
+/** whether one can start now: by night only (the cats out about their ground after dark); (item 1281) never in the rain (`wet`, strayCats'
+ * catWet: they're all under cover, and one going on as it comes on is broken off, each off out of it) */
+export const fightsNow = (minute: number, wet = false) => skyAt(minute) === 'night' && !wet
 
 /** how near they get before they see each other and slow to a stalk (the street's units, their middles) */
 export const SEE = 2.2

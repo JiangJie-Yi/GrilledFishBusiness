@@ -7,7 +7,8 @@
  * inching in; a swat or two (a forepaw up and lashed at the other with a spit, the other flinching back with a hiss); up on their hind legs at
  * each other, forepaws batting, a scream; then the loser off at a dash back the way it came, the winner after it a way, stood glaring after it,
  * and back the way it came (some never come to blows: after the stare one backs off and slinks away). Anyone coming near either of them and
- * it's off: each bolts away from them, out round the nearer corner that way. Never into the shop, never onto its gravel, never into each other.
+ * it's off: each bolts away from them, out round the nearer corner that way; (item 1281) none in the rain, and the rain coming on breaks one
+ * off as someone near would (each away at its trot, out of it). Never into the shop, never onto its gravel, never into each other.
  * One thing at a time on the street (strayCat's CATS_OUT): never while a cat's passing or come to be fed, and none of those till a while after.
  * Their voices sounds/catSound's (a growl as they see each other, the yowls, the spits and hisses, the scream), heard from where they are; the
  * owner hears them if he's at his fire (CAT_FIGHT: staff/Boss says something). Made as the shop loads (their program the stray's), hidden
@@ -17,7 +18,7 @@ import { memo, useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
-import { catWay, catYield, sideWay, type CatCoat, type CatPoint, type CatStreet, type CatVisit } from '@/game/world/strayCats'
+import { catWay, catWet, catYield, sideWay, type CatCoat, type CatPoint, type CatStreet, type CatVisit } from '@/game/world/strayCats'
 import { CREEP, FIRST_FIGHT, SEE, fightBeat, fightBroken, fightGap, fightsNow, planCatFight, striker, type FightBeat, type FightPlan } from '@/game/world/catFight'
 import { FIGURE_BOXES } from '@/scene/people/FigureHit'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
@@ -28,6 +29,7 @@ import { CAT_FIGHT, nameOver } from '@/shops/grill/bar'
 import { growlSound, hissSound, screechSound, yowlSound } from '@/shops/grill/sounds/catSound'
 import { CATS_OUT, CAT_TIP_TITLE, CAT_URL, COAT_NAME, DASH, DASH_S, FADE_LEN, STRIDE, TROT, TROT_STRIDE, WALK, coatOn, easePose, gait, groundUnder,
   crouch, makeFigure, posed, stand, zero, type CatStone, type Figure, type Pose } from './strayCat'
+import { RAIN_NOW } from './shopFront'
 
 /** its pace stalking the other (the street's units a second), and how far a stalk's whole round of steps carries it */
 const STALK = WALK * 0.55, STALK_STRIDE = STRIDE * 0.8
@@ -138,6 +140,7 @@ export const CatFight = memo(function CatFight({ street, ground, stone }: { stre
   useEffect(() => () => { for (const f of figs) { f.mat.dispose(); f.mat.map?.dispose(); f.hit.geometry.dispose() } CATS_OUT.fight = false; CAT_FIGHT.on = false }, [figs])
   const fight = useRef<Fight | null>(null)
   const nextAt = useRef<number | null>(null)
+  const wet = useRef(false)
   const people = useRef<CatPoint[]>([])
   const looked = useRef(0)
   const tips = useRef([nameOver(CAT_TIP_TITLE, fightHint('chatora')), nameOver(CAT_TIP_TITLE, fightHint('kijitora'))])
@@ -254,9 +257,11 @@ export const CatFight = memo(function CatFight({ street, ground, stone }: { stre
     const dt = tick(Math.min(dt0, 0.1))
     const ck = getClock(), now = ck.day * 1440 + ck.minute
     if (nextAt.current === null) nextAt.current = now + FIRST_FIGHT[0] + Math.random() * (FIRST_FIGHT[1] - FIRST_FIGHT[0])
+    // (item 1281: raining, for the cats (strayCats' catWet): none fight in it)
+    wet.current = catWet(RAIN_NOW.k, wet.current)
     let f = fight.current
     if (!f) {
-      if (now < nextAt.current || !fightsNow(ck.minute) || CATS_OUT.visit) return
+      if (now < nextAt.current || !fightsNow(ck.minute, wet.current) || CATS_OUT.visit) return
       f = start()
     }
     const par = figs[0].root.parent
@@ -280,7 +285,8 @@ export const CatFight = memo(function CatFight({ street, ground, stone }: { stre
     if (!f.broken) {
       tmp.live.length = 0
       for (let i = 0; i < 2; i++) if (!f.cats[i].gone && f.cats[i].s > 0) { where(f.cats[i], i, tmp.a); tmp.at[i].x = tmp.a.x; tmp.at[i].z = tmp.a.y; tmp.live.push(tmp.at[i]) }
-      if (fightBroken(tmp.live, people.current)) breakUp(f)
+      // (item 1281: or the rain comes on: each off out of it as from someone near)
+      if (fightBroken(tmp.live, people.current) || wet.current) breakUp(f)
     }
     // ---- their stand-off and fight, once both are at their places
     if (!f.broken && f.t < 0 && c0.doing === 'hold' && c1.doing === 'hold') {

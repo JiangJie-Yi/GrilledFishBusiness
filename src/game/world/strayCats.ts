@@ -5,6 +5,11 @@
  * and look in (the grilled fish), to groom, or just to look round. Never into the shop nor onto its gravel; someone in its way (a customer
  * crossing to the door, the stock keeper out to the bins) it waits for, and one coming close sends it trotting off. Pure: when the next
  * one comes (catGap), its visit (planCatVisit), the way it walks (catWay) and whether it goes on, waits or runs (catYield).
+ * (Item 1281, the owner's 「下雨時，貓咪會快速跑到屋內或是掩體處」) In the rain no cat strolls: caught out in it, one's off at a trot to the
+ * nearest cover (rainCover): under the eave over the door, where it sits along the steps, shakes the wet off and sits watching it come down,
+ * or round a corner of the building and away (home, under some house's floor); one that comes by while it's raining trots in straight to
+ * the eave (planRainVisit). Once it's over (a while dry: catWet, DRY_S) it gets up, looks round and comes out slowly, on its way; with no
+ * end to it, it's had enough after a while and hurries on through it (shelterNext).
  */
 import { skyAt } from './clock'
 import { BEG_WAIT, begSpot } from './catFeed'
@@ -21,10 +26,12 @@ export type CatStopKind = 'sniff' | 'sit' | 'groom' | 'look' | 'beg' | 'fight' |
  * the front's strip of earth (`laneZ`), the curb's outer edge before it (`curbZ`: nothing past it toward the shop), the lines along the two
  * side strips (`sideX`, past the building's ends) and how far back along them one comes in from (`backZ`), how round it takes the corners
  * (`round`); the door's way across the strip (`door`, where people cross); the dumpster's stretch along the front (`bins`) and where a cat
- * stands to sniff at it (`sniffZ`: its nose at the dumpster's front, its feet on the earth past the curb)
+ * stands to sniff at it (`sniffZ`: its nose at the dumpster's front, its feet on the earth past the curb); (item 1281) where under the eave
+ * over the door it sits out the rain (`shelter`: on the gravel before the door's steps, clear of them, of the stone lantern beside them and
+ * of the way in; none, it has nowhere to keep dry before the shop)
  */
 export type CatStreet = { laneZ: number; curbZ: number; sideX: [number, number]; backZ: number; round: number; door: [number, number]
-  bins: [number, number]; sniffZ: number }
+  bins: [number, number]; sniffZ: number; shelter?: CatPoint | null }
 /** a stop on its way: what it does, where along the front (x), for how long (s of the game's pace) */
 export type CatStop = { kind: CatStopKind; x: number; secs: number }
 /** a visit: which cat; which side it comes in from and goes out by (0 the bins' end, 1 the door's); its stops in the order it comes to them;
@@ -141,15 +148,159 @@ export function catWay(v: CatVisit, st: CatStreet): { pts: CatPoint[]; stopAt: n
 /** within this of a cat (the floor's units, about 75 cm: at 0.32 a customer striding at it came to 0.28 of it, its nose at their feet before
  * it was off) someone sends it off at a trot; ahead of it, this far along its way and this far to either side, it waits for them */
 export const RUN_NEAR = 0.42, WAIT_AHEAD = 0.9, WAIT_SIDE = 0.4
-/** what a cat does about the people near it (each where they stand, the floor's frame): runs from one too close, waits for one in its way
- * ahead (`dir` its heading, of length one), else goes on */
-export function catYield(cat: CatPoint, dir: CatPoint, people: readonly CatPoint[]): 'go' | 'wait' | 'run' {
+/** what a cat does about the people near it (each where they stand, the floor's frame): runs from one too close (within `near`), waits for
+ * one in its way ahead (`dir` its heading, of length one), else goes on */
+export function catYield(cat: CatPoint, dir: CatPoint, people: readonly CatPoint[], near = RUN_NEAR): 'go' | 'wait' | 'run' {
   let wait = false
   for (const p of people) {
     const dx = p.x - cat.x, dz = p.z - cat.z
-    if (Math.hypot(dx, dz) < RUN_NEAR) return 'run'
+    if (Math.hypot(dx, dz) < near) return 'run'
     const along = dx * dir.x + dz * dir.z, across = Math.abs(dx * dir.z - dz * dir.x)
     if (along > 0 && along < WAIT_AHEAD && across < WAIT_SIDE) wait = true
   }
   return wait ? 'wait' : 'go'
+}
+
+// ---- (item 1281) keeping out of the rain
+
+/** how hard it has to rain (weather's rainAt as the shop front has it, eased: guestbar/shopFront's RAIN_NOW) for a cat out there to make for
+ * cover: as hard as has the customers coming in under umbrellas (weather's rainGear); how little before it's over for a cat (not on and off
+ * as it hovers about the one line); how long it's been that before one sat out under the eave comes out (s: a lull isn't the end of it) */
+export const RAIN_WET = 0.15, RAIN_DRY = 0.08, DRY_S = 4
+/** whether it's raining, for a cat, as it was (`was`) */
+export const catWet = (rain: number, was: boolean) => (was ? rain >= RAIN_DRY : rain >= RAIN_WET)
+/** sat out under the eave: how long at most while it keeps on (s, of the game's pace; then it hurries on through it, as one passing in the
+ * rain ducks in a while and goes on: a rain day's lasts the night); how long it takes to turn to sit once it's there, to shake the wet off,
+ * and, the rain over, to look round before it comes out (s); its pace coming out (of its walk's); how far round toward the street from
+ * along the steps it sits (radians: it sits along them, facing on the way it came in, turned out a little, its head turned out to the
+ * rain: the eave's too narrow to sit facing out, the steps' face to its drip line 0.23 and a cat sat 0.34 from its nose to its tail laid
+ * behind it; along them 0.14 across, tests/e2e/_rain1281fit.mjs) */
+export const SHELTER_S: [number, number] = [50, 90]
+export const TURN_S = 0.7, SHAKE_S = 0.9, PEEK_S = 2.4, OUT_PACE = 0.7, SIT_OUT = 0.37
+/** its heading sat under the eave (its yaw: 0 facing out to the street, + toward the door's end), facing on along the front (`face`, 1 toward
+ * the door's end) */
+export const shelterYaw = (face: 1 | -1) => face * (Math.PI / 2 - SIT_OUT)
+/** how long one sits it out at most while it keeps raining (s) */
+export const shelterMost = (rnd: () => number) => span(rnd, SHELTER_S)
+/** out of the rain round a corner: this far along its side strip past the corner (the rain falls on the front's strip, not along the
+ * building's sides: guestbar/doorRain) */
+export const OUT_OF_RAIN = 0.5
+/** sat out of the rain under the eave, how near someone comes before it runs out into it (the floor's units, as RUN_NEAR: nearer than
+ * that, as it'd rather stay dry): the customers in and out down the way in pass it 0.42 off at their nearest, its near side (open in the
+ * rain, tests/e2e/_rain1281crowd.mjs: at RUN_NEAR one in a hundred seconds sent it out); only one come right up to it does */
+export const SHELTER_NEAR = 0.3
+/** the way in to the spot under the eave: from the front's line this far along from it (on the side it comes from), slanting in across the
+ * curb to a point this far along and out from it (clear of the door's steps and the stone lantern either side of it: the nearest of it
+ * 1 cm off the steps' face as it comes up to them, tests/e2e/_rain1281fit2.mjs), and in to it along the front, as it'll sit (it never
+ * turns round there: its rump would swing into the steps); out from it the same way on, mirrored */
+export const APPROACH = 0.38, TURN_IN: [number, number] = [0.17, 0.1]
+
+/** no point twice running */
+function dedupe(pts: CatPoint[]) {
+  const out: CatPoint[] = []
+  for (const p of pts) if (!out.length || Math.hypot(p.x - out[out.length - 1].x, p.z - out[out.length - 1].z) > 1e-4) out.push(p)
+  return out
+}
+/** how long a way is */
+export function wayLen(pts: readonly CatPoint[]) {
+  let d = 0
+  for (let i = 1; i < pts.length; i++) d += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z)
+  return d
+}
+/** how far along a way till it's back along a side strip to `z` (out of the rain round its corner); all of it if it never is */
+function lenToBack(pts: readonly CatPoint[], z: number) {
+  if (pts[0].z <= z) return 0
+  let d = 0
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], l = Math.hypot(b.x - a.x, b.z - a.z)
+    if (b.z <= z) return d + (l * (a.z - z)) / Math.max(1e-9, a.z - b.z)
+    d += l
+  }
+  return d
+}
+/** which side strip a point's on (along it, short of its corner), if any */
+function sideOf(st: CatStreet, p: CatPoint): 0 | 1 | null {
+  for (const s of [0, 1] as const) if (Math.abs(p.x - st.sideX[s]) < 0.06 && p.z < st.laneZ - st.round + 1e-3) return s
+  return null
+}
+/** a way joined from a point: the nearest point on it (on one of its legs), and the rest of it on from there */
+function joinAt(p: CatPoint, way: readonly CatPoint[]): CatPoint[] {
+  let best = 1, far = Infinity, at: CatPoint = way[0]
+  for (let i = 1; i < way.length; i++) {
+    const a = way[i - 1], b = way[i], dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz
+    const k = l2 > 0 ? Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.z - a.z) * dz) / l2)) : 0
+    const q = { x: a.x + dx * k, z: a.z + dz * k }, d = Math.hypot(q.x - p.x, q.z - p.z)
+    if (d < far) { far = d; best = i; at = q }
+  }
+  return [at, ...way.slice(best)]
+}
+/** from where it is onto the front's line: up its side strip to its corner and round onto it; from anywhere on the front (past the curb, in
+ * at the dumpster, under the eave) straight out to it */
+function toFront(st: CatStreet, p: CatPoint): CatPoint[] {
+  const s = sideOf(st, p)
+  return dedupe(s !== null ? [p, ...joinAt(p, sideWay(st, s, false))] : [p, { x: p.x, z: st.laneZ }])
+}
+/** (item 1281) the way out by a side (0 the bins' end, 1 the door's) from where it is: along that side's strip already, on out along it; else
+ * onto the front's line, along it, round that corner and out along its strip (to where a visit comes in from) */
+export function wayOut(st: CatStreet, p: CatPoint, side: 0 | 1): CatPoint[] {
+  if (sideOf(st, p) === side) return dedupe([p, { x: st.sideX[side], z: st.backZ }])
+  const front = toFront(st, p)
+  return dedupe([...front, ...joinAt(front[front.length - 1], sideWay(st, side, true))])
+}
+/** (item 1281) the way to the dry spot under the eave from where it is: onto the front's line, along it to APPROACH from the spot on the side
+ * it's coming from (from nearer than that, slanting in from where it is; from right by it, along to there first), in across the curb to
+ * TURN_IN from it and in to it along the front; and which way along the front it's facing at the end of it, as it'll sit (`face`, 1 toward
+ * the door's end); none, with no eave to keep under */
+export function wayToShelter(st: CatStreet, p: CatPoint): { pts: CatPoint[]; face: 1 | -1 } | null {
+  const sh = st.shelter
+  if (!sh) return null
+  const front = toFront(st, p), q = front[front.length - 1], k = q.x >= sh.x ? 1 : -1, far = Math.abs(q.x - sh.x)
+  const lane = far > APPROACH || far < TURN_IN[0] + 0.12 ? [{ x: sh.x + k * APPROACH, z: st.laneZ }] : []
+  return { pts: dedupe([...front, ...lane, { x: sh.x + k * TURN_IN[0], z: sh.z + TURN_IN[1] }, { x: sh.x, z: sh.z }]), face: k === 1 ? -1 : 1 }
+}
+/** (item 1281) the way out from the spot under the eave, on the way it's facing (`face`): out across the curb as it came in (mirrored) onto
+ * the front's line, along it, round that end's corner and out along its strip (never turned round there first: its rump would swing into
+ * the steps) */
+export function wayFromShelter(st: CatStreet, face: 1 | -1): CatPoint[] {
+  const sh = st.shelter
+  if (!sh) return []
+  const lane = { x: sh.x + face * APPROACH, z: st.laneZ }
+  return dedupe([{ x: sh.x, z: sh.z }, { x: sh.x + face * TURN_IN[0], z: sh.z + TURN_IN[1] }, lane, ...joinAt(lane, sideWay(st, face === 1 ? 1 : 0, true))])
+}
+/** (item 1281) caught out in the rain where it is: off to the nearest cover, by how far it has to go to be out of it: under the eave (its spot
+ * there), or round one corner or the other and away (OUT_OF_RAIN along its strip: out of the rain, on its way home): its way there, whether
+ * it's under the eave at the end of it, and which way along the front it's facing there */
+export function rainCover(st: CatStreet, p: CatPoint): { pts: CatPoint[]; under: boolean; face: 1 | -1 } {
+  const eave = wayToShelter(st, p)
+  let best: { pts: CatPoint[]; under: boolean; face: 1 | -1 } | null = eave ? { pts: eave.pts, under: true, face: eave.face } : null
+  let far = eave ? wayLen(eave.pts) : Infinity
+  for (const side of [0, 1] as const) {
+    const pts = wayOut(st, p, side), len = lenToBack(pts, st.laneZ - st.round - OUT_OF_RAIN)
+    if (len < far) { best = { pts, under: false, face: side === 1 ? 1 : -1 }; far = len }
+  }
+  return best!
+}
+/** (item 1281) one that comes by while it's raining: which cat, where it comes in and goes out (as any visit), no stops on the way: in along
+ * its side strip and on along the front, straight to the eave (with none, on past and out, or back); its way, whether it's to the eave, and
+ * which way it's facing there */
+export function planRainVisit(rnd: () => number, st: CatStreet): { v: CatVisit; pts: CatPoint[]; under: boolean; face: 1 | -1 } {
+  const { coat, from, to } = planCatVisit(rnd, st)
+  const k = from === 0 ? 1 : -1
+  const v: CatVisit = { coat, from, to, stops: [], turn: to === from ? st.sideX[from] + k * (st.round + 0.6) : null }
+  const inWay = sideWay(st, from, false), eave = wayToShelter(st, inWay[inWay.length - 1])
+  if (eave) return { v, pts: dedupe([...inWay, ...eave.pts]), under: true, face: eave.face }
+  return { v, pts: catWay(v, st).pts, under: false, face: to === 1 ? 1 : -1 }
+}
+/** (item 1281) what one keeping out of the rain under the eave is at: trotting there, turning to sit along the steps, shaking the wet off, sat
+ * watching it come down; the rain over, up and looking round */
+export type ShelterStage = 'go' | 'turn' | 'shake' | 'sit' | 'peek'
+/** its next, from how long it's been at this one (`t`, s), whether it's there yet, whether it's raining (catWet) and how long it hasn't been,
+ * and how long it'll sit it out at most: on to the next, or 'out' (the rain over: out slowly, on its way) or 'leave' (had enough, and it's
+ * still coming down: on through it at a trot) */
+export function shelterNext(stage: ShelterStage, s: { t: number; there: boolean; wet: boolean; dryFor: number; most: number }): ShelterStage | 'out' | 'leave' {
+  if (stage === 'go') return s.there ? 'turn' : 'go'
+  if (stage === 'turn') return s.t >= TURN_S ? 'shake' : 'turn'
+  if (stage === 'shake') return s.t >= SHAKE_S ? 'sit' : 'shake'
+  if (stage === 'sit') return !s.wet && s.dryFor >= DRY_S ? 'peek' : s.wet && s.t >= s.most ? 'leave' : 'sit'
+  return s.wet ? 'sit' : s.t >= PEEK_S ? 'out' : 'peek'
 }
