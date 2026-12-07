@@ -687,10 +687,16 @@ for i in range(NT):
 bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 keep(mesh_obj("FacadeRoundEnds", bm), M["roundend"])
 
-# (the swept-up eave's front: its curved bargeboard standing just proud of the end tiles, from where the sweep begins to where it ends, a
-# pale trim along its top; a little ridge plate on its crown; the ornament hung under it)
-gx = [KARA_X - KARA_HW - 0.06 + k * (2 * KARA_HW + 0.12) / 36 for k in range(37)]
+# (the swept-up eave's front: its curved bargeboard standing just proud of the end tiles, from one end of the eave to the other, the round
+# end tiles' faces whole over it; a little ridge plate on its crown, on a base; the ornament on its face under the crown)
+# (item 1334, the owner's 「門口這邊形好像沒接好? 檢查一下」: it stopped 6 cm past where the sweep dies out, 14 cm short of the eave's north end
+# and 13 short of its south end, its cut end standing in the air before the straight eave: on out along it, straight, to the end boards'
+# outer faces (FacadeVerge's), a fascia the whole length of the front)
+gx = ([EAVE_X[0] - 0.014] + [KARA_X - KARA_HW - 0.06 + k * (2 * KARA_HW + 0.12) / 36 for k in range(37)] + [EAVE_X[1] + 0.014])
 gz0, gz1 = z1 + 0.024, z1 + 0.046
+# (item 1327, the owner's 「白色那條拿掉，紅色圈瓦片上的都要顯示出來，白色那條下面褐色木材往下移一些」: the pale trim on its top taken off,
+# and the band down 3.6 cm, its top 2 mm under the round end tiles' (they were two thirds behind it, the board's top 3.4 cm over the boards')
+GABLE_DROP = 0.036
 
 
 def gable_edge(x):
@@ -718,13 +724,25 @@ def swept_band(name, y_lo, y_hi, za_, zb_, mat):
     return keep(mesh_obj(name, bm_), M[mat])
 
 
-swept_band("FacadeGable", -0.075, 0.0, gz0, gz1, "rafter")
-swept_band("FacadeGableTrim", -0.002, 0.012, gz0 - 0.002, gz1 + 0.004, "trim")
+swept_band("FacadeGable", -0.075 - GABLE_DROP, -GABLE_DROP, gz0, gz1, "rafter")
 crown = gable_edge(KARA_X)
 # (the ridge plate on the crown: tile-grey, as the end tiles are)
 bm = bmesh.new()
 uvl = bm.loops.layers.uv.new()
 onita = add_box(bm, uvl, (KARA_X - 0.05, crown + 0.012, gz0 - 0.03), (KARA_X + 0.05, crown + 0.085, gz1 + 0.006), "x")
+# (item 1327: it had stood on the pale trim; with that gone and the band down, nothing under it, its front 4.8 to 5.4 cm over the band and
+# its back 1.6 to 2.2 over the flat end tiles. A base under it, tile-grey as it is, in the end tiles' row: from just in front of the tiles'
+# boards back (z1) to 2 mm proud of the round ends' faces, its foot set into the flat end tiles and on the band's top behind its face, its
+# top 2 mm into the plate; either side 2 mm short of the round end tiles beside it (their faces left whole), and of the plate's own sides)
+re_x = [EAVE_X[0] + (i + 0.84) * TW for i in range(NT)]
+bx0 = max([KARA_X - 0.048] + [x + RR + 0.002 for x in re_x if x < KARA_X])
+bx1 = min([KARA_X + 0.048] + [x - RR - 0.002 for x in re_x if x > KARA_X])
+band_lo = min(gable_edge(bx0 + (bx1 - bx0) * k / 8) for k in range(9)) - GABLE_DROP - 0.004
+assert bx1 - bx0 > 0.05, (bx0, bx1)
+base = add_box(bm, uvl, (bx0, band_lo, z1 + 0.002), (bx1, crown + 0.014, z1 + 0.032), "x")
+for f in base:
+    for lp in f.loops:
+        lp[uvl].uv = (0.97, 0.5)
 bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 # (its face to the street the crest, its sides the rim's grey)
 for f in onita:
@@ -737,7 +755,9 @@ keep(mesh_obj("FacadeOnita", bm), M["roundend"])
 bm = bmesh.new()
 # (the ornament under the crown: a six-sided board, wider than tall, its point down)
 hx = [(-0.06, 0.0), (-0.04, 0.035), (0.04, 0.035), (0.06, 0.0), (0.03, -0.055), (-0.03, -0.055)]
-gy = crown - 0.075 - 0.04
+# (item 1327: its top 1.2 cm up, 7 mm onto the band's face (its back 2 mm into it), nailed on there as a 懸魚 is: it had hung 5 mm under the
+# band's foot, on nothing)
+gy = crown - 0.075 - 0.028 - GABLE_DROP
 front = [bm.verts.new(P(KARA_X + a, gy + b, gz1 + 0.012)) for a, b in hx]
 back_ = [bm.verts.new(P(KARA_X + a, gy + b, gz1 - 0.002)) for a, b in hx]
 bm.faces.new(front)
