@@ -620,7 +620,9 @@ block("DormBathInPane", (DS0 + 0.06, BF + 0.09, PZ1 + 0.004), (DS0 + 0.54, BDH2 
 block("DormBathInRail", (DS0 - 0.02, BDH2 - 0.01, PZ1 + 0.004), (DX1 + 0.03, BDH2 + 0.02, PZ1 + 0.03), "chrome", 0.2, group=BATH_CUT)
 
 # (the tub: a deep square box of hinoki at the bath's left, its four boards' edges eased, a rim round its top a little proud of them; the
-# water a hand under the rim; its lid of three boards across it, two over its front and the third laid on them, its back left open)
+# water a hand under the rim; its lid of three boards across it, two over its front and the third laid on them, its back left open; item
+# 1244: the back board and the one laid on it a piece of their own (DormTubLid), lifted forward onto the front one as the game has someone
+# get into the tub, the tub open but for its front, and back again as they're out)
 TX0, TX1, TZ0, TZ1 = BX0 + 0.03, BX0 + 0.73, BZ0 + 0.03, PZ0 - 0.03
 TT, TW, RO, RT = BW + 0.58, 0.045, 0.008, 0.022
 for nm, lo, hi in (("Front", (TX0, BW, TZ1 - TW), (TX1, TT, TZ1)), ("Back", (TX0, BW, TZ0), (TX1, TT, TZ0 + TW)),
@@ -634,7 +636,7 @@ for nm, lo, hi in (("Front", (TX0 - RO, TT, TZ1 - TW - 0.004), (TX1 + RO, TT + R
     block(f"DormTubRim{nm}", lo, hi, "hinoki", 0.6)
 block("DormBathWater", (TX0 + TW + 0.002, TT - 0.13, TZ0 + TW + 0.002), (TX1 - TW - 0.002, TT - 0.128, TZ1 - TW - 0.002), "water", 1.0)
 for k, (z1, y0) in enumerate(((TZ1 + RO, TT + RT), (TZ1 + RO - 0.3, TT + RT), (TZ1 + RO - 0.29, TT + RT + 0.022))):
-    block(f"DormTubLid{k}", (TX0 - RO, y0, z1 - 0.3), (TX1 + RO, y0 + 0.022, z1), "hinoki", 0.6)
+    block(f"DormTubLid{k}", (TX0 - RO, y0, z1 - 0.3), (TX1 + RO, y0 + 0.022, z1), "hinoki", 0.6, group="DormTubLid" if k else None)
 
 # (the washing place at the bath's right: slatted hinoki boards on two runners; the tap low on the back wall to sit at, its two knobs (the
 # left's red dot hot), its spout; the shower's rail at its left, the shower on it, its hose; the mirror over the tap; a rack at its right
@@ -703,16 +705,20 @@ for sd in (-1, 1):
          r=0.012, segs=1)
 
 # (the basin at the changing room's right against the right wall: its cabinet on the floor (it stays as the wall's taken away), its two
-# doors, a white bowl on its top and the tap behind it; the mirror cabinet over it, on the wall (away with it))
-WZ0_, WZ1_ = BZ1 - 0.39, BZ1 - 0.05
-soft("DormWashCabinet", (BX1 - 0.32, BF, WZ0_), (BX1 - 0.002, BF + 0.78, WZ1_), "frp", r=0.012, tile=0.6, segs=1)
-block("DormWashSeam", (BX1 - 0.323, BF + 0.06, (WZ0_ + WZ1_) / 2 - 0.002), (BX1 - 0.32, BF + 0.7, (WZ0_ + WZ1_) / 2 + 0.002), "dark", 0.2)
+# doors, a white bowl on its top and the tap behind it; the mirror cabinet over it, on the wall (away with it). Item 1244: a slim one, 19 cm
+# deep (it was 32, a full one's), its bowl an oval drawn in to it: the way in from the room's doorway to the bath's passes between it and
+# the toilet's front, those who live in going through side on (their heads 50 cm across, the owner's 57 front to back, their hands 62 at
+# their sides), and at 32 they'd have had 42 cm there)
+WZ0_, WZ1_, WD_ = BZ1 - 0.39, BZ1 - 0.05, 0.19
+soft("DormWashCabinet", (BX1 - WD_, BF, WZ0_), (BX1 - 0.002, BF + 0.78, WZ1_), "frp", r=0.012, tile=0.6, segs=1)
+block("DormWashSeam", (BX1 - WD_ - 0.003, BF + 0.06, (WZ0_ + WZ1_) / 2 - 0.002), (BX1 - WD_, BF + 0.7, (WZ0_ + WZ1_) / 2 + 0.002), "dark", 0.2)
 for k, dz in enumerate((-0.03, 0.022)):
-    block(f"DormWashPull{k}", (BX1 - 0.33, BF + 0.6, (WZ0_ + WZ1_) / 2 + dz), (BX1 - 0.32, BF + 0.68, (WZ0_ + WZ1_) / 2 + dz + 0.008), "chrome", 0.2)
-LX, LZ = BX1 - 0.17, (WZ0_ + WZ1_) / 2
-lathe("DormWashBowl", LX, BF + 0.78, LZ, [(0.05, 0.0), (0.1, 0.022), (0.125, 0.075), (0.116, 0.08), (0.085, 0.04), (0.035, 0.031)], "frp", 12)
-lathe("DormWashTap", BX1 - 0.025, BF + 0.78, LZ, [(0.016, 0.0), (0.013, 0.14), (0.016, 0.15)], "chrome", 8)
-block("DormWashSpout", (LX + 0.01, BF + 0.905, LZ - 0.01), (BX1 - 0.025, BF + 0.925, LZ + 0.01), "chrome", 0.2)
+    block(f"DormWashPull{k}", (BX1 - WD_ - 0.01, BF + 0.6, (WZ0_ + WZ1_) / 2 + dz), (BX1 - WD_, BF + 0.68, (WZ0_ + WZ1_) / 2 + dz + 0.008), "chrome", 0.2)
+LX, LZ = BX1 - 0.112, (WZ0_ + WZ1_) / 2
+lathe("DormWashBowl", LX, BF + 0.78, LZ, [(0.05, 0.0), (0.1, 0.022), (0.125, 0.075), (0.116, 0.08), (0.085, 0.04), (0.035, 0.031)], "frp", 12,
+      sx=0.6)
+lathe("DormWashTap", BX1 - 0.02, BF + 0.78, LZ, [(0.016, 0.0), (0.013, 0.14), (0.016, 0.15)], "chrome", 8)
+block("DormWashSpout", (LX + 0.01, BF + 0.905, LZ - 0.01), (BX1 - 0.02, BF + 0.925, LZ + 0.01), "chrome", 0.2)
 block("DormWashLever", (BX1 - 0.04, BF + 0.93, LZ - 0.01), (BX1 - 0.01, BF + 0.945, LZ + 0.01), "chrome", 0.2)
 block("DormWashMirrorCab", (BX1 - 0.12, BF + 1.05, WZ0_), (BX1, BF + 1.72, WZ1_), "frp", 0.6, group=BATH_CUT)
 block("DormWashMirror", (BX1 - 0.124, BF + 1.1, WZ0_ + 0.03), (BX1 - 0.12, BF + 1.67, WZ1_ - 0.03), "mirror", 0.6, group=BATH_CUT)

@@ -21,6 +21,9 @@ names, so the game moves them as it moves him), no moustache, pencil or gold pin
 - server: an indigo samue, a white hachimaki round the head (its knot and ends at the back), the hair over the crown, a short dark apron
 - serverF: a kimono of deep plum with a gold obi, the hair put up in a bun with a red comb, no apron
 - stock: work clothes of khaki green, a white hachimaki, no apron
+- yukata: a man after his bath (item 1244): an indigo yukata with fine pale pinstripes, a narrow mustard kaku-obi, no apron, no band (the hair
+  over the crown), a white towel round his neck, its ends down his front
+- yukataF: a woman after her bath: an indigo yukata with white 麻の葉, a wide coral obi with a bow at the back, her hair in a bun, the same towel
 Hair and skin are painted light (CrewHair, CrewSkin) for the game to tint per person; the glasses are kept for it to show or hide.
 """
 import math
@@ -39,8 +42,10 @@ argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PREVIEW = argv[1] if len(argv) > 1 else None
 CREW = os.environ.get("CREW")
-WEAR = {None: "boss", "chef": "cap", "chefF": "cap", "server": "band", "serverF": "bun", "stock": "band"}[CREW]
-FEMALE = CREW in ("chefF", "serverF")
+WEAR = {None: "boss", "chef": "cap", "chefF": "cap", "server": "band", "serverF": "bun", "stock": "band", "yukata": "hair", "yukataF": "bun"}[CREW]
+FEMALE = CREW in ("chefF", "serverF", "yukataF")
+NOAPRON = CREW in ("serverF", "stock", "yukata", "yukataF")
+YUKATA = CREW in ("yukata", "yukataF")
 
 
 def P(x, y, z):
@@ -167,7 +172,7 @@ _tgCap = _tg.copy()
 # (plain indigo for the roll and the knot; the cap's own cloth, with the fish pressed on it, is made once its front is found)
 M["tenugui"] = pbr("BossTenugui", (1, 1, 1), tex=image("boss_tenugui", _tg.astype(np.float32)), rough=0.8)
 # (the kappōgi's cotton: white with its weave, a faint shade down the folds)
-COAT = {"server": (0.2, 0.25, 0.4), "serverF": (0.42, 0.14, 0.24), "stock": (0.42, 0.44, 0.3)}.get(CREW, (0.96, 0.94, 0.9))
+COAT = {"server": (0.2, 0.25, 0.4), "serverF": (0.42, 0.14, 0.24), "stock": (0.42, 0.44, 0.3), "yukata": (0.17, 0.23, 0.35), "yukataF": (0.17, 0.23, 0.35)}.get(CREW, (0.96, 0.94, 0.9))
 _ct = _weave(COAT, 0.06)
 # (item 793, the owner's 「這些花紋可以加入到員工或是客人的衣服上」 with his sheet of the Edo patterns: the kimono 七宝 (cream rings a quarter
 # over each other, a four-petalled flower in each, on the plum: it had little pink sakura), the samue the striped blocks (pale lines in their
@@ -176,6 +181,15 @@ if CREW == "serverF":
     _ct = (edo_pattern("shippou", 256, 256, 256 / 5, COAT, (0.93, 0.86, 0.78), lw=1.1) * _weave_k(0.06)).clip(0, 1).astype(np.float32)
 if CREW == "server":
     _ct = (edo_pattern("blocks", 256, 256, 256 / 4, COAT, (0.74, 0.78, 0.88), lw=0.9, stripes=3) * _weave_k(0.06)).clip(0, 1).astype(np.float32)
+if CREW == "yukata":
+    # (item 1244: a man's yukata, fine pale pinstripes down the indigo, a thin one between each pair of thick ones)
+    _ph = np.mod(_u * 24, 1.0)
+    _st = np.clip((0.07 - np.abs(_ph - 0.5)) * 14, 0, 1) * 0.6
+    _ct = (np.array(COAT, np.float32)[None, None, :] * (1 - _st[..., None]) + np.array((0.8, 0.84, 0.92), np.float32)[None, None, :] * _st[..., None]) * _weave_k(0.06)
+if CREW == "yukataF":
+    # (item 1244: a woman's yukata, white 麻の葉 over the indigo)
+    _ct = (edo_pattern("asanoha", 256, 256, 256 / 8, COAT, (0.9, 0.92, 0.95), lw=1.0) * _weave_k(0.06)).clip(0, 1).astype(np.float32)
+_ct = _ct.clip(0, 1).astype(np.float32)
 # (a faint shade down the folds)
 _ct = _ct * (1 - 0.05 * (0.5 + 0.5 * np.sin(_u * 2 * np.pi * 9)))[..., None]
 
@@ -232,12 +246,14 @@ if CREW:
     _tg = _weave((0.95, 0.94, 0.9), 0.06)
     _tgCap = _tg.copy()
     M["tenugui"] = pbr("BossTenugui", (1, 1, 1), tex=image(f"{CREW}_tenugui", _tg.astype(np.float32)), rough=0.8)
-    M["collar"] = pbr("BossCollar", lin({"serverF": "#f4efe2", "server": "#2a3350", "stock": "#5a5c40"}.get(CREW, "#d8cfbd")), rough=0.7)
+    M["collar"] = pbr("BossCollar", lin({"serverF": "#f4efe2", "server": "#2a3350", "stock": "#5a5c40", "yukata": "#e6e1d2", "yukataF": "#e6e1d2"}.get(CREW, "#d8cfbd")), rough=0.7)
     M["skin"] = pbr("CrewSkin", lin("#f0d8c4"), rough=0.6)
 # (indigo cloth for the trousers and a deeper navy for the apron, both dyed a touch unevenly)
-PANTS = {"server": (0.17, 0.21, 0.35), "serverF": (0.36, 0.11, 0.2), "stock": (0.2, 0.2, 0.18)}.get(CREW, (0.2, 0.25, 0.4))
+PANTS = {"server": (0.17, 0.21, 0.35), "serverF": (0.36, 0.11, 0.2), "stock": (0.2, 0.2, 0.18), "yukata": (0.17, 0.23, 0.35), "yukataF": (0.17, 0.23, 0.35)}.get(CREW, (0.2, 0.25, 0.4))
 APRON = {"server": (0.16, 0.1, 0.07)}.get(CREW, (0.12, 0.16, 0.28))
 _pt = _weave(PANTS, 0.1)
+if CREW in ("yukata", "yukataF"):
+    _pt = _ct.copy()
 if CREW == "serverF":
     # (the kimono under the obi the same 七宝 as over it, a shade deeper (item 793))
     _pt = (edo_pattern("shippou", 256, 256, 256 / 5, PANTS, (0.86, 0.78, 0.7), lw=1.1) * _weave_k(0.1)).clip(0, 1).astype(np.float32)
@@ -416,7 +432,7 @@ for co, no in ((Vector(P(0, 0, 0.055)), Vector(P(0, 0, 1))),                    
     bmesh.ops.bisect_plane(bm, geom=geom, plane_co=co, plane_no=no, clear_outer=True)  # (the shell's own frame: its middle at the head's)
 bm.to_mesh(hair.data); bm.free()
 fin(hair, "BossHair", M["hair"])
-if WEAR in ("band", "bun"):
+if WEAR in ("band", "bun", "hair"):
     # (the crown's hair standing a little fuller than the shell round the sides: its edge just over the brows in front, down to the nape behind)
     ring_ball(radius=R + HT * 1.3, segs=16, rings=8, location=P(*C))
     top = active()
@@ -451,11 +467,11 @@ if FEMALE:
         tuft(f"BossHairSide{sd}", root_, Vector((sd * 0.08, -1, 0.12)), 0.03, 0.13, 0.5)
 if FEMALE:
     # (her hair put up: a round bun, high at the back of the crown for the kimono, low under the cap for a cook; a lacquered comb in it)
-    bq = head_at(math.pi, 0.62, 0.05) if CREW == "serverF" else head_at(math.pi, -0.05, 0.03)
+    bq = head_at(math.pi, 0.62, 0.05) if CREW in ("serverF", "yukataF") else head_at(math.pi, -0.05, 0.03)
     ring_ball(radius=0.085, segs=8, rings=4, location=P(*bq))
     o = active(); o.scale = (1.1, 0.9, 0.85)
     fin(o, "BossHairBun", M["hair"])
-    if CREW == "serverF":
+    if CREW in ("serverF", "yukataF"):
         cq = head_at(math.pi, 0.86, 0.06)
         bpy.ops.mesh.primitive_cube_add(size=1, location=P(*cq))
         o = active(); o.scale = (0.12, 0.022, 0.03); o.rotation_euler = (0.5, 0, 0)
@@ -598,7 +614,7 @@ for i in range(NROLL):
     # 2.3 cm off the head it lay inside the hair over the crown (1.56 cm thick, BossHairTop), and from the front only the hair showed, the
     # band and its knot seen from behind alone; 3.2 cm, it rides on the hair all round)
     roll.append(head_at(a, e, 0.022 if CAPPED else 0.032))
-if WEAR != "bun":
+if WEAR not in ("bun", "hair"):
     tube("BossTenuguiRoll", roll, 0.013 if CAPPED else 0.017, M["tenugui"], cyclic=True, most=16 if WEAR == "band" else 8)
 # (the knot at the back, and its two corners: flat flaps of the cloth, hanging and flaring out)
 # (the cooks' white caps (item 518, the owner's 「二廚有BUG」): tied 3.5 cm out from the hair, under the cap's edge, its corners hanging back
@@ -622,7 +638,7 @@ for k, sd in enumerate(() if SNUG and FEMALE else (-1, 1)):
             q = kp + Vector((sd * (0.02 + 0.07 * t), -0.02 - 0.09 * t * t, -0.025 - 0.02 * t))
             pts.append(q); outs.append(Vector((sd * 0.3, 0.1, -1)))
     o = ribbon(f"BossKnotEnd{k}", pts, outs, 0.04 if SNUG else 0.045 if CAPPED else 0.032, 0.006, M["tenugui"])
-if WEAR == "bun":
+if WEAR in ("bun", "hair"):
     for o in [x for x in parts if x.name.startswith("BossKnot")]:
         parts.remove(o); bpy.data.objects.remove(o)
 
@@ -648,7 +664,7 @@ for sd in (-1, 1):
     tube(f"BossCordBow{sd}", [bc + side_ * sd * 0.03 * math.sin(math.pi * u) + Vector((0, 0.022 * math.sin(2 * math.pi * u), 0)) * sd
                               for u in [k / 2 for k in range(3)]], 0.007, M["cord"])
     tube(f"BossCordTail{sd}", [bc + side_ * sd * 0.012 * u + Vector((0, -0.05 * u, 0.01 * u)) for u in (0, 1)], 0.006, M["cord"])
-if CREW == "serverF":
+if CREW in ("serverF", "yukataF"):
     # (the kimono's obi: a wide gold band round the waist, a little proud)
     M["obi"] = pbr("CrewObi", lin("#d8a840"), rough=0.5)
     lathe("BossObi", [(BELT - 0.06, rb(BELT - 0.06) + 0.004), (BELT - 0.055, rb(BELT - 0.055) + 0.014), (BELT + 0.055, rb(BELT + 0.055) + 0.014),
@@ -657,8 +673,13 @@ if CREW == "serverF":
     tube("BossObiCord", [Vector((math.sin(2 * math.pi * i / 9) * (rb(BELT) + 0.019), BELT, math.cos(2 * math.pi * i / 9) * (rb(BELT) + 0.019))) for i in range(6)],
          0.006, M["obijime"], cyclic=True, most=6)
     # (the taiko knot: a block on her back, its edges rounded off (a box, its corners bevelled once))
-    bpy.ops.mesh.primitive_cube_add(size=1, location=P(0, BELT + 0.03, -(rb(BELT) + 0.035)))
-    o = active(); o.scale = (0.24, 0.07, 0.17)
+    if CREW == "serverF":
+        bpy.ops.mesh.primitive_cube_add(size=1, location=P(0, BELT + 0.03, -(rb(BELT) + 0.035)))
+        o = active(); o.scale = (0.24, 0.07, 0.17)
+    else:
+        # (the yukata's bow: a flat butterfly of the obi on her back, not a taiko's block)
+        bpy.ops.mesh.primitive_cube_add(size=1, location=P(0, BELT + 0.01, -(rb(BELT) + 0.042)))
+        o = active(); o.scale = (0.26, 0.11, 0.06)
     bpy.ops.object.transform_apply(scale=True)
     bv = o.modifiers.new("b", "BEVEL"); bv.width = 0.022; bv.segments = 1
     bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier="b")
@@ -686,7 +707,7 @@ if CREW in (None, "chef", "chefF"):
     # (at 9 across, its lines a 0.9 px half width and 1.6 times the navy, they were all but lost on the apron at the game's distance: 7 across,
     # 1.3 px, 2.2 times)
     _ap = (_ap * edo_pattern("seigaiha", _aw, _ah, _aw / 7, (1.0, 1.0, 1.0), (2.2, 2.1, 1.9), lw=1.3)).clip(0, 1).astype(np.float32)
-if CREW not in ("serverF", "stock"):
+if not NOAPRON:
     bpy.ops.object.text_add(location=(0, 0, 0))
     tx = active()
     # (日式烤魚 on every apron (the owner's), in a Chinese bold (the Japanese face has no 烤))
@@ -729,10 +750,10 @@ ap.data.materials.clear()
 bpy.data.materials.remove(M["apron"])
 M["apron"] = pbr("BossApron", (1, 1, 1), tex=image(f"{CREW or 'boss'}_apron", _ap.astype(np.float32)), rough=0.85)
 ap.data.materials.append(M["apron"])
-if CREW in ("serverF", "stock"):
+if NOAPRON:
     for o in [x for x in parts if x.name == "BossApron"]:
         parts.remove(o); bpy.data.objects.remove(o)
-if CREW == "serverF":
+if CREW in ("serverF", "yukata", "yukataF"):
     for o in [x for x in parts if x.name.startswith("BossCord")]:
         parts.remove(o); bpy.data.objects.remove(o)
 
@@ -780,8 +801,8 @@ if CREW:
     for o in [x for x in parts[_before_bits:] if x.name.startswith(("BossPin", "BossPencil")) or (CREW not in ("chef", "chefF", "stock") and x.name.startswith("BossTowel"))]:
         parts.remove(o); bpy.data.objects.remove(o)
 
-if CREW == "stock":
-    # (a towel round his neck, its two ends down his front)
+if CREW in ("stock", "yukata", "yukataF"):
+    # (a towel round the neck, its two ends down his front)
     M["towel"] = pbr("BossTowel", lin("#f4f1e8"), rough=0.8)
     NY = 0.575
     tube("BossNeckTowel", [Vector((math.sin(2 * math.pi * i / 12) * 0.172, NY + 0.015 * math.cos(2 * math.pi * i / 12), math.cos(2 * math.pi * i / 12) * 0.172)) for i in range(12)],
@@ -915,13 +936,13 @@ def _sample_lin(img, u, v):
 # (the coat's cotton, and its creases on it at the body's picture's own size)
 _coat = _creases(_sample_lin(_ct, _bu, _by_ / 1.64), CREASES, _bu, _by_ / 1.64)
 # (the kimono's 七宝 under the obi as over it, between the tile's pixels as the coat's is (item 793); the rest's trousers as they were)
-_pant = _sample_lin(_pt, _bu, _by_ / 1.64) if CREW == "serverF" else _sample(_weave_at(PANTS, 256, 256, 0.1), _bu, _by_ / 1.64)
+_pant = _sample_lin(_pt, _bu, _by_ / 1.64) if CREW in ("serverF", "yukata", "yukataF") else _sample(_weave_at(PANTS, 256, 256, 0.1), _bu, _by_ / 1.64)
 _body = np.where((_by_ < HEM)[..., None], _pant, _coat)
 # (which part each pixel's of: 1 the coat, 2 the apron, 3 the trousers, 0 the rest (item 376: written out for the game to recolour))
 _kind = np.where(_by_ < HEM, 3, 1).astype(np.uint8)
 # (the coat's hem: a soft shade just over it, where it stood off the trousers)
-_body = _body * np.where(((_by_ >= HEM) & (_by_ < HEM + 0.01))[..., None], 0.84, 1.0)
-if CREW not in ("serverF", "stock"):
+_body = _body * np.where(((_by_ >= HEM) & (_by_ < HEM + 0.01))[..., None], 1.0 if YUKATA else 0.84, 1.0)
+if not NOAPRON:
     _ain = (np.abs(_aw) < AP_A) & (_by_ >= AP[0][0]) & (_by_ <= AP[-1][0])
     _apc = _sample(_ap, (_aw + AP_A) / (2 * AP_A), (_by_ - AP[0][0]) / AP_H)
     # (its sides a touch darker, as a cloth's edge turning away)
@@ -955,7 +976,7 @@ _body = _band(_body, np.minimum(_seg(_bx, _by_, (-0.08, 0.44 + DY), (0.0, 0.385 
 _over_y = 0.43 + DY - 0.19 * (_bx + 0.1) / 0.24
 _body = _band(_body, np.where(_by_ > _over_y, _seg(_bx, _by_, (0.1, 0.43 + DY), (0.0, 0.32 + DY)), 9.0), 0.05, _cc)
 _body = _band(_body, _seg(_bx, _by_, (-0.1, 0.43 + DY), (0.14, 0.24 + DY)), 0.055, _cc)
-if CREW != "serverF":
+if CREW not in ("serverF", "yukata", "yukataF"):
     # (the apron's cord round the waist, and its bow at his left side with two short tails)
     CORD = (0.91, 0.86, 0.75)
     _cord = np.abs(_by_ - BELT) < 0.009
@@ -986,6 +1007,13 @@ if CREW == "serverF":
     _body = np.where(_ob[..., None], _gold, _body)
     _body = np.where((np.abs(np.abs(_by_ - BELT) - 0.058) < 0.004)[..., None], _body * 0.7, _body)
     _body = np.where((np.abs(_by_ - BELT) < 0.006)[..., None], np.array((0.78, 0.19, 0.16), np.float32), _body)
+if YUKATA:
+    # (item 1244: the yukata's obi painted on: a men's kaku-obi narrow in a muted mustard, a woman's wide in coral, with a darker edge each side)
+    _hw, _oc = (0.03, (0.6, 0.45, 0.2)) if CREW == "yukata" else (0.06, (0.9, 0.38, 0.33))
+    _ob = np.abs(_by_ - BELT) < _hw
+    _og = np.array(_oc, np.float32) * (0.93 + 0.07 * np.sin(_bu * 2 * math.pi * 90))[..., None]
+    _body = np.where(_ob[..., None], _og, _body)
+    _body = np.where((np.abs(np.abs(_by_ - BELT) - (_hw - 0.002)) < 0.004)[..., None], _body * 0.72, _body)
 
 
 def _body_height():
@@ -1018,7 +1046,7 @@ def _body_height():
         w = w * 1.3
         h -= (np.exp(-(across / w) ** 2) - 0.35 * np.exp(-((across - w * 1.2) / w) ** 2)) * taper * d * 3.5
     # (the apron's long gathers from its cord down, on its front, softer toward its sides)
-    if CREW not in ("serverF", "stock"):
+    if not NOAPRON:
         _ain = (np.abs(_aw) < AP_A) & (_by_ >= AP[0][0]) & (_by_ <= AP[-1][0])
         g = 0.5 * np.sin(_aw * 11 + 0.9) + 0.25 * np.sin(_aw * 23 + 2.3)
         fall = np.clip((AP[-1][0] - _by_) / max(1e-6, AP_H), 0, 1) ** 0.8

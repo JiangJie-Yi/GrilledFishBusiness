@@ -32,6 +32,9 @@ import { replaces } from '@/scene/kit/hot'
 import { ROLL_SLIPS } from '@/game/money/receipts'
 import { CLEANER_SCRUBS, DISH_SOAP, DISH_SOAP_SQUEEZES, TOILET_CLEANER, takeDose } from '@/game/stock/household'
 import { SOAP_PUMP } from '@/game/service/handWash'
+import { bookBath, newBathQueue, settleFor } from '@/game/staff/dormBath'
+import { minutesNow } from '@/ui/kit/clockStore'
+import { GAME_SPEED } from '@/scene/kit/speed'
 /** (item 1096, the owner's 「看到畫面中的紅線，我需要等比例均減，已符合角色人物的比例尺」, a red line up the wall from its top to the floor)
  * the room's heights in the people's measure: its walls and all on them, its doorways, the lamps hung in it and the drinks fridges (item
  * 1097, 「最後飲料櫃也得調整」) this much of what they were, what's hung on them this much the size: the walls stood 4.6 in the world over the
@@ -217,6 +220,18 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
  * each set off down it as the shop opens (performance.now()); the room upstairs (DormRoom) plays them from these */
 export const DORM_LIFE = keep(import.meta.hot, 'DORM_LIFE', { upAt: new Map<string, number>(), downAt: new Map<string, number>() })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __dormLife: DORM_LIFE })
+/**
+ * (item 1244, the owner's 「老闆跟員工下班時候也會利用時間去洗澡」) the night's turns in the bath upstairs (game/staff/dormBath), one at a time:
+ * each of those living in books theirs as they're through the door on their way up from work (bathAfterWork), the owner his as he'd go to
+ * bed (Boss); the room upstairs (DormRoom) draws whoever's in theirs, whether or not it's looked at
+ */
+export const BATH_NIGHT = keep(import.meta.hot, 'BATH_NIGHT', newBathQueue())
+/** one living in up from work: their turn tonight, from as soon as they're up and settled (none booked twice a night) */
+export const bathAfterWork = (id: string) => bookBath(BATH_NIGHT, id, minutesNow() + settleFor(GAME_SPEED.value), minutesNow())
+/** the owner's own turn: whether he's up there for it now (Boss walked him up to the staff's door; the room draws him on from `upMin`, the
+ * clock's minute he set foot on the stair), and where he goes once it's over ('bed': down to his futon; 'her': to hers, item 637) */
+export const BOSS_BATH = keep(import.meta.hot, 'BOSS_BATH', { up: false, upMin: 0, then: 'bed' as 'bed' | 'her' })
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __bathNight: BATH_NIGHT, __bossBath: BOSS_BATH })
 /** how cross each customer sat waiting for their first dish is getting (item 347, the owner's: 「應該要有生氣的表情與符號，頭上冒煙之類的，比方說員工
  * 動作太慢」): how far through their patience they are (0..1, Roasting each tick), by their id; none, or 0, once their food's come */
 export const FUMING = keep(import.meta.hot, 'FUMING', new Map<number, number>())

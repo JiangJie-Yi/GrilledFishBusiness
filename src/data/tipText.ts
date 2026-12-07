@@ -333,6 +333,8 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   住在樓上的員工用的浴室與廁所: ['二階に住む従業員の風呂とトイレ', 'For the staff who live upstairs'],
   點一下拉開拉門: ['クリックで引き戸を開ける', 'Click to slide the door open'],
   點一下關上拉門: ['クリックで引き戸を閉める', 'Click to slide the door shut'],
+  // (item 1244: someone in the bath upstairs, its door shut on them: knocked on, not slid open)
+  點一下敲敲門: ['クリックでノック', 'Click to knock'],
   電視: ['テレビ', 'TV'],
   關著: ['消えている', 'Off'],
   '左鍵打開、右鍵換台': ['左クリックでつける、右クリックで次のチャンネル', 'Left-click on, right-click next channel'],
@@ -405,6 +407,9 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
 
 /** what's put together with a number in it: its shape, and the same said in Japanese and in English */
 const SHAPES: [RegExp, (m: string[]) => string, (m: string[]) => string][] = [
+  // (item 1244: who's in the bath upstairs (their tag already in the page's language: SPEAKERS), and their answer to a knock)
+  [/^使用中：(.+)在洗澡$/, (m) => `使用中：${m[1]}が入浴中`, (m) => `Occupied: ${m[1]} is in the bath`],
+  [/^(.+)在裡面：「有人喔，馬上好。」$/, (m) => `${m[1]}（中から）：「入ってます、すぐ出ます。」`, (m) => `${m[1]}, from inside: "Someone's in. Won't be long."`],
   [/^剩 (\d+)\/(\d+)$/, (m) => `残り ${m[1]}/${m[2]}`, (m) => `${m[1]}/${m[2]} left`],
   // (the television's channel (item 660): its number, and what's on, looked up as a name is)
   [/^第 (\d+) 台：(.+)$/, (m) => `${m[1]}チャンネル：${TIP_TEXT[m[2]]?.[0] ?? m[2]}`, (m) => `Channel ${m[1]}: ${TIP_TEXT[m[2]]?.[1] ?? m[2]}`],

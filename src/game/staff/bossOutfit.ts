@@ -40,22 +40,28 @@ export function recolour(px: readonly number[], base: readonly number[], target:
 /** a dye this light or lighter takes its print dark (the cloth's own colour), not white */
 export const LIGHT_DYE = 0.6
 
-/** a part's recolouring: its own colour as painted, the colour it's to be (0..1 sRGB) */
-export type Dye = { base: readonly number[]; target: readonly number[] }
+/** a part's recolouring: its own colour as painted, the colour it's to be (0..1 sRGB); `flat`, a plain cloth: its print and its lighter
+ * threads in the dye's colour too, only its creases' shade kept (item 1244: the owner's apron under his yukata after his bath, its letters
+ * gone) */
+export type Dye = { base: readonly number[]; target: readonly number[]; flat?: boolean }
+/** how much lighter than its cloth a plain dye's pixel may come out (a fold's light side), its print no lighter */
+export const FLAT_MOST = 1.05
 /**
  * A picture's pixels (RGBA bytes, `src`) recoloured into `out` as `recolour` does each one, without a new array a pixel (half a million of
  * them at a click): pixel p by its part, `partOf[p]` (0: as it is; k: `dyes[k - 1]`, null: as it is), or all by `dyes[0]` with no `partOf`
  */
 export function recolourPixels(src: ArrayLike<number>, out: { [i: number]: number; length: number }, partOf: ArrayLike<number> | null, dyes: ReadonlyArray<Dye | null>) {
-  const ks = dyes.map((d) => d && { b: Math.max(1e-3, lum(d.base)), t0: d.target[0], t1: d.target[1], t2: d.target[2], light: lum(d.target) > LIGHT_DYE, b0: d.base[0], b1: d.base[1], b2: d.base[2] })
+  const ks = dyes.map((d) => d && { b: Math.max(1e-3, lum(d.base)), t0: d.target[0], t1: d.target[1], t2: d.target[2], light: lum(d.target) > LIGHT_DYE, b0: d.base[0], b1: d.base[1], b2: d.base[2],
+    flat: !!d.flat })
   for (let i = 0, p = 0; i < src.length; i += 4, p++) {
     const part = partOf ? partOf[p] : 1
     const q = part ? ks[part - 1] : null
     const r = src[i] / 255, g = src[i + 1] / 255, b = src[i + 2] / 255
     out[i + 3] = src[i + 3]
     if (!q) { out[i] = src[i]; out[i + 1] = src[i + 1]; out[i + 2] = src[i + 2]; continue }
-    const k = (0.2126 * r + 0.7152 * g + 0.0722 * b) / q.b
-    const w = Math.min(1, Math.max(0, (k - 1.6) / 2.4))
+    const k0 = (0.2126 * r + 0.7152 * g + 0.0722 * b) / q.b
+    const k = q.flat ? Math.min(k0, FLAT_MOST) : k0
+    const w = q.flat ? 0 : Math.min(1, Math.max(0, (k - 1.6) / 2.4))
     out[i] = Math.round((Math.min(1, q.t0 * k) * (1 - w) + w * (q.light ? q.b0 : Math.min(1, r + 0.04))) * 255)
     out[i + 1] = Math.round((Math.min(1, q.t1 * k) * (1 - w) + w * (q.light ? q.b1 : Math.min(1, g + 0.04))) * 255)
     out[i + 2] = Math.round((Math.min(1, q.t2 * k) * (1 - w) + w * (q.light ? q.b2 : Math.min(1, b + 0.04))) * 255)
