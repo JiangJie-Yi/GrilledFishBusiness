@@ -508,6 +508,17 @@
   .g3-bubble::after, .g3-bubble::before { animation: none; }
 }
 
+/* (items 1299, 1303, the owner's 「服務員看到也會把飲料放回去，並低咕唸」) a word said to themselves, low (a mutter as they put a drink
+   back): the same bubble, quieter: its glass thinner, its words smaller and greyer, no shadow under it */
+.g3-bubble.is-mutter {
+  --glass: rgb(24 20 18 / 0.5);
+  padding: 4px 10px;
+  box-shadow: none;
+  color: rgb(251 247 239 / 0.78);
+  font-size: 11px;
+  font-weight: 400;
+}
+
 .g3-bubble .say-who {
   font-size: 10px;
   font-weight: 600;

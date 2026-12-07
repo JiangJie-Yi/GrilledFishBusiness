@@ -968,6 +968,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       /** (item 1133) the right hand alone out to this (the world), the tray held on the left under its middle: a plate taken up off the
        * plating place onto it */
       reachR?: THREE.Vector3
+      /** (items 1299, 1303) bent at the waist as for the sweep, nothing in their hands but what a job puts there (a drink taken up off the
+       * floor, put back on a fridge's bottom shelf) */
+      stoop?: boolean
       /** (item 1145) squeezing through a stretch narrower than them (0 to 1): no sway side to side as they walk */
       squeeze?: number
       /** (a server on an errand: their tray put down, item 249) */
@@ -1120,7 +1123,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     lookK.current += (lookWant - lookK.current) * Math.min(1, dt * LOOK_RATE)
     fig.body.rotation.y = (free ? (1 - walk) * (Math.sin(t * 0.31 + seed * 1.7) * 0.13 + Math.sin(t * 0.73 + seed) * 0.04) : 0) + lookK.current
     // (no squash and stretch while they sweep, stooped: it pushed the broom's straw and the dustpan into the floor and lifted them off it)
-    const stooped = job?.sweep !== undefined || job?.floorWipe !== undefined
+    const stooped = job?.sweep !== undefined || job?.floorWipe !== undefined || !!job?.stoop
     const [jw, jh] = stooped ? [1, 1] : jelly(t - fw.at)
     fig.body.scale.set(jw, (1 + (1 - walk) * Math.sin(t * 2 + seed) * 0.008) * jh, jw)
     // (item 675: a server's tray put by for an errand, their hands down at their sides, swinging as they walk (held out before them still,
