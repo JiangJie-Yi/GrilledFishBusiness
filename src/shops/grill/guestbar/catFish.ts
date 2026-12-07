@@ -103,12 +103,19 @@ export function biteFish(scene: THREE.Object3D, eaten: number) {
   }
   p.bites.uBiteCount.value = count
 }
+/** (item 1292) a bite's reach (the model's units): through the fish's back and belly as well as its middle (its back 0.055 over the bites'
+ * middle line, its belly 0.058 under it; the teeth's dips take a bite in to 0.72 of it). As wide as a bite's step (0.0617, 0.044 at the
+ * teeth's dips), they'd left its back and belly standing, a prong either side as long as what was gone: it was as long as ever as it was
+ * drawn in to the cat's mouth (the owner's 「魚好像被吸過去一樣」) */
+const BITE_R = 0.13
 /** the k-th bite with `eaten` gone, into `out` (its middle and its reach, the model's units; not taken yet: w 0): each a bite's width further
- * down it, its middle a little past its edge so the first takes the head's tip, each growing as it's taken */
+ * down it, from its head; (item 1292) at the teeth's middle reach, back along its middle line to its step's end (its back's and belly's
+ * edges, its rounded edge's, a little short of it), each growing as it's taken (its reach as the root of it: none of it's into the fish
+ * till a fifth of the way) */
 function biteOf(k: number, eaten: number, out: THREE.Vector4) {
   const n = MAX_BITES, step = (2 * FISH_HALF) / n
   const grow = Math.min(1, Math.max(0, Math.min(1, Math.max(0, eaten)) * n - k))
-  return out.set(FISH_HALF + step * 0.35 - step * k, 0.006, 0, grow > 0 ? step * 0.95 * Math.sqrt(grow) : 0)
+  return out.set(FISH_HALF - step * (k + 1) + 0.86 * BITE_R, 0.006, 0, grow > 0 ? BITE_R * Math.sqrt(grow) : 0)
 }
 /** (item 1225) whether a point of it (the model's units) is still there with `eaten` gone (outside every bite by its least reach: the teeth's
  * dips in its edge, pieceLook's 0.72 of it) */

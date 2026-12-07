@@ -9,6 +9,11 @@
  * (Item 1225, the owner's 「超怪，盤子都沒有」: the fish on the bare earth) The fish goes out on a plate (guestbar/catPlate): carried out in
  * both his hands, put down before it, the fish lying on it; he waits by it till it's eaten it all, takes the plate up and carries it back in
  * (feedOn, the take). Called in before he's taken it up, it's left there, and he goes out for it once he's free again (FETCH_ORDER).
+ * (Item 1292, the owner's 「魚好像被吸過去一樣，然後花草穿過盤子?」) It eats the fish a bite at a time (biteU, biteShown, biteDrawn): its head
+ * down to the fish's end, its teeth in, a tug back with its chin tucked that draws the fish after its mouth a bite's length (what of the bite
+ * is in its mouth gone as it comes), its head up tearing the rest off; then chewing it, its head up, the fish still. It had slid in to its
+ * mouth the whole time it ate, its head still. And the plate goes down on clear ground (begSpot's `clear`): it went down on a tuft by the
+ * curb, their blades up through it.
  */
 
 /** of the visits that come while he's free, how many come to be fed (the rest pass by as before: two or three a day while the shop's shut) */
@@ -41,18 +46,49 @@ export const BEG_OFF: [number, number] = [0.66, 0.76]
  * rim crouched to it, putting it down and taking it up, the backs of his mittens were 2.4 cm into his belly */
 export const STAND_OFF = 0.66, FISH_OFF = 0.3
 /** where he crouches and where the fish goes, for one sat at `x` on the strip's line on its side of the door's way (0 the bins'); (item
- * 1225) the plate's middle where the fish's is, the fish lying along it */
-export function besideCat(x: number, laneZ: number, side: 0 | 1) {
+ * 1225) the plate's middle where the fish's is, the fish lying along it; (item 1292) the plate `gap` from it (FISH_OFF but where that's in
+ * the tufts), him as far past the plate as ever */
+export function besideCat(x: number, laneZ: number, side: 0 | 1, gap = FISH_OFF) {
   const k = side === 0 ? 1 : -1
-  return { stand: { x: x + k * STAND_OFF, z: laneZ }, fish: { x: x + k * FISH_OFF, z: laneZ } }
+  return { stand: { x: x + k * (gap + STAND_OFF - FISH_OFF), z: laneZ }, fish: { x: x + k * gap, z: laneZ } }
 }
+/** (item 1292) put down where its ground's clear: the plate's middle as near the cat as PLATE_GAP[0] or as far as PLATE_GAP[1] (FISH_OFF its
+ * own; nearer, it can't step back from it: its mouth's reach over its forepaws, the fish's head end the plate's lip, guestbar/strayCat's
+ * EAT_REACH; at 0.24 its forepaws stood 6 mm onto the plate's rim as it ate, tests/e2e/_eat1292b.mjs), the cat as much as BEG_ROOM further
+ * from the door than its spot for it, him no further into the door's way than DOOR_IN (on its far side, where the building's corner's in the
+ * way, he was 0.15 into it: tests/e2e/_plate1292.mjs); short of the front's straight's ends by BEG_END where it can be (the cat sits there to
+ * call, its tail behind it) */
+export const PLATE_GAP: [number, number] = [0.25, 0.36], BEG_ROOM = 0.3, DOOR_IN = 0.16, BEG_END = 0.1
 // (and never out past the straight of the front (`ends`: its corners rounded onto the side strips): on the door's far side the building's
 // corner is 0.61 past the door's way's edge, the cat there short of its spot by as much, him nearer the door's way)
-export function begSpot(door: [number, number], laneZ: number, side: 0 | 1, r: number, ends: [number, number] = [-Infinity, Infinity]) {
-  const off = BEG_OFF[0] + Math.min(1, Math.max(0, r)) * (BEG_OFF[1] - BEG_OFF[0])
-  const x = Math.min(ends[1], Math.max(ends[0], side === 0 ? door[0] - off : door[1] + off))
-  return { cat: { x, z: laneZ }, ...besideCat(x, laneZ, side) }
+// (item 1292: `clear`, whether the plate's ground is clear with its middle at x on the strip's line: where its spot's isn't, the nearest
+// that is, the cat's place and the plate's gap from it as little changed as can be (a hundredth at a time); none, its spot as it was)
+export function begSpot(door: [number, number], laneZ: number, side: 0 | 1, r: number, ends: [number, number] = [-Infinity, Infinity],
+  clear?: (x: number) => boolean) {
+  const k = side === 0 ? 1 : -1, edge = side === 0 ? door[0] : door[1]
+  const want = BEG_OFF[0] + Math.min(1, Math.max(0, r)) * (BEG_OFF[1] - BEG_OFF[0])
+  const at = (off: number, end: number) => Math.min(ends[1] - end, Math.max(ends[0] + end, edge - k * off))
+  let x = at(want, BEG_END), gap = FISH_OFF
+  if (clear && !clear(x + k * gap)) {
+    let best = Infinity
+    const x0 = x
+    for (let i = 0; BEG_OFF[0] + i / 100 <= want + BEG_ROOM + 1e-9; i++) {
+      const cx = at(BEG_OFF[0] + i / 100, 0)
+      for (let j = 0; PLATE_GAP[0] + j / 100 <= PLATE_GAP[1] + 1e-9; j++) {
+        const g = PLATE_GAP[0] + j / 100, fx = cx + k * g
+        if (k * (fx + k * (STAND_OFF - FISH_OFF) - edge) > DOOR_IN + 1e-9 || !clear(fx)) continue
+        const cost = Math.abs(cx - x0) + Math.abs(g - FISH_OFF)
+        if (cost < best - 1e-9) { best = cost; x = cx; gap = g }
+      }
+    }
+  }
+  return { cat: { x, z: laneZ }, ...besideCat(x, laneZ, side, gap), gap }
 }
+/** (item 1292) the plate's ground clear of the tufts there (`tufts`: each its root and how far round it its blades come up, guestbar/ground's
+ * TUFT_ROOTS): none of them within its rim (`R` round, the street's units) and PLATE_CLEAR more */
+export const PLATE_CLEAR = 0.01
+export const tuftsClear = (tufts: readonly { x: number; z: number; r: number }[], x: number, z: number, R: number) =>
+  tufts.every((t) => Math.hypot(t.x - x, t.z - z) >= R + PLATE_CLEAR + t.r)
 
 /** his beats out there (s): crouched down beside it, turned to it; the plate with the fish on it put down before it (let go LET_GO into
  * it); a moment's wait as it gets up and steps to it; its head stroked as it eats (STROKES times); watching it eat, his hands on his knees
@@ -125,6 +161,40 @@ export function feedTalkDue(t: number, said: number, eaten: number, order = FEED
 
 /** how long it takes over the fish (s), and licking itself clean after */
 export const EAT_S = 9, LICK_S = 4
+/** (item 1292) each bite's time (EAT_S shared out between its bites): its head down to the fish's end and its teeth in it (BITE_REACH of it),
+ * a tug back with it (BITE_TUG of it: the fish drawn after its mouth a bite's length through BITE_PULL of the tug, its chin tucked back with
+ * it; its head up from BITE_TEAR of the tug to its end, the bite torn off), chewing it the rest, the fish still */
+export const BITE_REACH = 0.25, BITE_TUG = 0.3, BITE_PULL = 0.7, BITE_TEAR = 0.55
+/** (item 1292) of a bite, how much is gone into its mouth by the time the fish is drawn after it: its chin comes back 1.6-1.8 cm of the 3 cm
+ * the fish does (strayCat's EAT_TUCK, tests/e2e/_neck1292.mjs), so the fish's end stays at its chin, not in past it through its throat
+ * (measured as it eats, from either side: the fish's end drawn back 1.3-2.8 cm, 0.4-0.8 cm short of its chin all the way,
+ * tests/e2e/_eat1292c.mjs) */
+export const BITE_MOUTH = 0.55
+const ease = (v: number) => { const c = Math.min(1, Math.max(0, v)); return c * c * (3 - 2 * c) }
+/** (item 1292) how far through its bite it is (0 .. 1), `eaten` of its time over the fish gone, in `bites` bites */
+export function biteU(eaten: number, bites: number) {
+  const e = Math.min(1, Math.max(0, eaten)) * bites
+  return e - Math.min(bites - 1, Math.floor(e))
+}
+/** which bite it's at (0 .. bites - 1) */
+const biteK = (eaten: number, bites: number) => Math.min(bites - 1, Math.floor(Math.min(1, Math.max(0, eaten)) * bites))
+/** (item 1292) how far through its tug it is, `u` through its bite (0 before it .. 1 after it) */
+export const tugOf = (u: number) => Math.min(1, Math.max(0, (u - BITE_REACH) / BITE_TUG))
+/** (item 1292) through its tug (`s`): the fish drawn after its mouth, its head back up with it (0 .. 1) */
+export const bitePull = (s: number) => ease(s / BITE_PULL)
+/** (item 1292) through its tug: the bite torn off (0 .. 1) */
+export const biteTear = (s: number) => ease((s - BITE_TEAR) / (1 - BITE_TEAR))
+/** (item 1292) through its tug: how much of the bite is gone (0 .. 1): into its mouth as the fish is drawn after it (BITE_MOUTH of it), the
+ * rest as it tears off */
+export const biteGone = (s: number) => Math.max(biteTear(s), BITE_MOUTH * bitePull(s))
+/** (item 1292) how much of the fish is gone as it's shown, `eaten` of its time over it gone, in `bites` bites: a bite more through each tug
+ * (biteGone); still while it reaches and chews */
+export const biteShown = (eaten: number, bites: number) => (biteK(eaten, bites) + biteGone(tugOf(biteU(eaten, bites)))) / bites
+/** (item 1292) how far the fish is drawn in after its mouth (as much as is gone, catPlate's fishOnPlate): a bite more through each tug, ahead
+ * of its going (what's still to go held out past the plate's lip in its teeth); still while it reaches and chews */
+export const biteDrawn = (eaten: number, bites: number) => (biteK(eaten, bites) + bitePull(tugOf(biteU(eaten, bites)))) / bites
+/** (item 1292) the way its head's turned for a bite as it chews (+1 or -1: the other way each bite) */
+export const biteSide = (eaten: number, bites: number) => (biteK(eaten, bites) % 2 ? 1 : -1)
 /** how much of the fish is left (1 whole .. 0 gone) as it's eaten (0 .. 1) */
 export const fishLeft = (eaten: number) => Math.min(1, Math.max(0, 1 - eaten))
 

@@ -1,7 +1,8 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { BEG_OFF, BEG_SHARE, BEG_WAIT, EAT_S, FEED_BEAT, FEED_ORDER, FETCH_ORDER, LET_GO, LICK_S, MEOW_GAP, MEOW_GAP_SEEN, STROKES, TAKE_AT, WATCH_MOST,
-  begNext, begSpot, begs, beatAt, crouchOf, feedBeat, feedLen, feedOn, feedTalkDue, fishDown, fishLeft, meowGap, plateUp, type BegStage } from '@/game/world/catFeed'
+import { BEG_END, BEG_OFF, BEG_ROOM, BEG_SHARE, BEG_WAIT, BITE_MOUTH, BITE_PULL, BITE_REACH, BITE_TEAR, BITE_TUG, DOOR_IN, EAT_S, FEED_BEAT, FEED_ORDER, FETCH_ORDER,
+  LET_GO, LICK_S, MEOW_GAP, MEOW_GAP_SEEN, PLATE_GAP, STROKES, TAKE_AT, WATCH_MOST, begNext, begSpot, begs, beatAt, biteDrawn, biteShown, biteSide,
+  biteU, crouchOf, feedBeat, feedLen, feedOn, feedTalkDue, fishDown, fishLeft, meowGap, plateUp, tugOf, tuftsClear, type BegStage } from '@/game/world/catFeed'
 import { catWay, planCatVisit, type CatStreet } from '@/game/world/strayCats'
 
 // (item 1204, the owner's, 2026-12-06: 「然後新增觸發事件，會有貓咪在門口喵喵叫，老闆都會拿魚去餵食。」)
@@ -15,7 +16,8 @@ const seeded = (seed: number) => () => {
 /** the street as the shop has it (the floor's frame, tests/e2e/_catfeed1204geo.mjs): the door's way 0.42 to 1.66, the front's straight to the
  * building's corners rounded onto the side strips */
 const ST: CatStreet = { laneZ: 4.81, curbZ: 4.6, sideX: [-4.76, 2.47], backZ: 2.72, round: 0.2, door: [0.42, 1.66], bins: [-4.51, -3.47], sniffZ: 4.7 }
-const ENDS: [number, number] = [ST.sideX[0] + ST.round + 0.1, ST.sideX[1] - ST.round - 0.1]
+/** the front's straight, its corners rounded onto the side strips (strayCats' planCatVisit gives begSpot these) */
+const ENDS: [number, number] = [ST.sideX[0] + ST.round, ST.sideX[1] - ST.round]
 /** a run of the cat's stages, a step of `dt` s at a time, as the world around it goes (`world(t)`), till it's done or `most` s */
 function runCat(world: (t: number, st: BegStage) => { near: boolean; coming: boolean; down: boolean }, most = 200, dt = 0.1) {
   let st: BegStage = 'call', waited = 0, eaten = 0, licked = 0, t = 0, stepT = 0
@@ -59,7 +61,7 @@ feature('貓咪在門口喵喵叫，老闆拿魚去餵（第 1204 項）', () =>
       }
       // (on the bins' side, all of its spot's way off the door's way; on the door's far side, short of the building's corner)
       for (const s of w.spots.filter((q: { side: number }) => q.side === 0)) expect(ST.door[0] - s.cat.x).toBeGreaterThanOrEqual(BEG_OFF[0] - 1e-9)
-      for (const s of w.spots.filter((q: { side: number }) => q.side === 1)) expect(s.cat.x).toBeLessThanOrEqual(ENDS[1] + 1e-9)
+      for (const s of w.spots.filter((q: { side: number }) => q.side === 1)) expect(s.cat.x).toBeLessThanOrEqual(ENDS[1] - BEG_END + 1e-9)
     })
     and('老闆站的地方在貓與門口之間，魚在老闆與貓之間', (w) => {
       for (const s of w.spots) {
@@ -226,5 +228,106 @@ feature('貓咪在門口喵喵叫，老闆拿魚去餵（第 1204 項）', () =>
     then('一下跳到要站起來，只說起身走那一句', () => { expect(feedTalkDue(beatAt('rise') + 0.1, 0, 0)).toEqual({ kind: 'bye', said: 4 }) })
     and('盤子還沒放下之前什麼都不說', () => { expect(feedTalkDue(beatAt('put'), 0, 0)).toBeNull() })
     and('只出去收盤子時不說', () => { expect(feedTalkDue(feedLen(FETCH_ORDER), 0, 0, FETCH_ORDER)).toBeNull() })
+  })
+})
+
+// (item 1292, the owner's 2026-12-07 「魚好像被吸過去一樣，然後花草穿過盤子?」)
+feature('餵貓的盤子放在空地上，貓一口一口吃（第 1292 項）', () => {
+  /** the plate's rim (the floor's units: catPlate's PLATE_R_W 0.19 over the floor's scale 2) */
+  const R = 0.095
+  type Spot = ReturnType<typeof begSpot> & { side: 0 | 1; usual: ReturnType<typeof begSpot> }
+  scenario('門邊的花草擋到原本放盤子的地方，就挪到旁邊沒有草的地上；貓還在自己那一側，老闆不擋門口', ({ given, when, then, and }) => {
+    given('路緣石邊一叢叢的花草（各自的根與葉子冒出地面的範圍），有幾叢正好在兩邊原本放盤子的地方', (w) => {
+      w.tufts = [{ x: 0.02, z: 4.72, r: 0.025 }, { x: 0.1, z: 4.74, r: 0.02 }, { x: -0.45, z: 4.7, r: 0.025 }, { x: 1.88, z: 4.72, r: 0.025 }]
+      w.clear = (x: number) => tuftsClear(w.tufts, x, ST.laneZ, R)
+    })
+    when('兩邊的貓各試幾個位置', (w) => {
+      w.spots = ([0, 1] as const).flatMap((side) => [0, 0.5, 1].map((r): Spot => ({ side, usual: begSpot(ST.door, ST.laneZ, side, r, ENDS),
+        ...begSpot(ST.door, ST.laneZ, side, r, ENDS, w.clear) })))
+    })
+    then('原本的位置都被草擋到', (w) => { for (const s of w.spots as Spot[]) expect(tuftsClear(w.tufts, s.usual.fish.x, s.usual.fish.z, R)).toBe(false) })
+    and('挪過以後，盤緣離每一叢草都有距離', (w) => { for (const s of w.spots as Spot[]) expect(tuftsClear(w.tufts, s.fish.x, s.fish.z, R)).toBe(true) })
+    and('貓還是坐在自己那一側、門口的路外面、正面那段路上，離原本的位置不超過 BEG_ROOM', (w) => {
+      for (const s of w.spots as Spot[]) {
+        if (s.side === 0) expect(ST.door[0] - s.cat.x).toBeGreaterThanOrEqual(BEG_OFF[0] - 1e-9)
+        else expect(s.cat.x).toBeGreaterThan(ST.door[1])
+        expect(s.cat.x).toBeGreaterThanOrEqual(ENDS[0] - 1e-9)
+        expect(s.cat.x).toBeLessThanOrEqual(ENDS[1] + 1e-9)
+        expect(Math.abs(s.cat.x - s.usual.cat.x)).toBeLessThanOrEqual(BEG_ROOM + 1e-9)
+        expect(s.cat.z).toBe(ST.laneZ)
+      }
+    })
+    and('盤子離貓在 PLATE_GAP 之內；順序還是貓、盤子、老闆，老闆最多站進門口的路 DOOR_IN', (w) => {
+      for (const s of w.spots as Spot[]) {
+        const toDoor = s.side === 0 ? 1 : -1, edge = s.side === 0 ? ST.door[0] : ST.door[1]
+        expect(Math.abs(s.fish.x - s.cat.x)).toBeGreaterThanOrEqual(PLATE_GAP[0] - 1e-9)
+        expect(Math.abs(s.fish.x - s.cat.x)).toBeLessThanOrEqual(PLATE_GAP[1] + 1e-9)
+        expect((s.fish.x - s.cat.x) * toDoor).toBeGreaterThan(0)
+        expect((s.stand.x - s.fish.x) * toDoor).toBeGreaterThan(0)
+        expect((s.stand.x - edge) * toDoor).toBeLessThanOrEqual(DOOR_IN + 1e-9)
+      }
+    })
+  })
+
+  scenario('沒有草擋到就放在原本的地方；附近都找不到空地也照原本的放', ({ then, and }) => {
+    then('哪裡都空著：跟原本一樣', () => {
+      for (const side of [0, 1] as const) for (const r of [0, 0.5, 1]) {
+        const usual = begSpot(ST.door, ST.laneZ, side, r, ENDS), got = begSpot(ST.door, ST.laneZ, side, r, ENDS, () => true)
+        expect(got).toEqual(usual)
+      }
+    })
+    and('哪裡都有草：也跟原本一樣（不會跑到別處去）', () => {
+      for (const side of [0, 1] as const) {
+        const usual = begSpot(ST.door, ST.laneZ, side, 0.5, ENDS), got = begSpot(ST.door, ST.laneZ, side, 0.5, ENDS, () => false)
+        expect(got).toEqual(usual)
+      }
+    })
+  })
+
+  scenario('一口一口吃：低頭咬住、收下巴往後一扯把魚拖過來（咬進嘴裡的那截跟著不見），抬頭撕下來魚才短滿一截；咬住與嚼的時候魚不動', ({ given, then, and }) => {
+    given('一條魚分 6 口吃，從開始到吃完每千分之一看一次', (w) => {
+      w.n = 6
+      w.at = Array.from({ length: 1001 }, (_, i) => i / 1000)
+    })
+    then('一開始整條、吃完全沒了，中間只會越來越少', (w) => {
+      expect(biteShown(0, w.n)).toBe(0)
+      expect(biteShown(1, w.n)).toBe(1)
+      for (let i = 1; i < w.at.length; i++) expect(biteShown(w.at[i], w.n)).toBeGreaterThanOrEqual(biteShown(w.at[i - 1], w.n) - 1e-12)
+    })
+    and('每一口在低頭、咬住的時候還是原本的長度；往後扯時只少咬進嘴裡的那截，抬頭撕下來才少滿六分之一，嚼的時候不變', (w) => {
+      for (let k = 0; k < w.n; k++) {
+        const at = (u: number) => (k + u) / w.n
+        for (const u of [0, BITE_REACH / 2, BITE_REACH]) expect(biteShown(at(u), w.n)).toBeCloseTo(k / w.n, 9)
+        expect(biteShown(at(BITE_REACH + BITE_TUG * BITE_PULL), w.n)).toBeCloseTo((k + BITE_MOUTH) / w.n, 9)
+        expect(biteShown(at(BITE_REACH + BITE_TUG * BITE_TEAR), w.n)).toBeLessThan((k + BITE_MOUTH) / w.n)
+        for (const u of [BITE_REACH + BITE_TUG, 0.8, 0.999]) expect(biteShown(at(u), w.n)).toBeCloseTo((k + 1) / w.n, 9)
+      }
+    })
+    and('魚只在扯的時候被拖過來，先拖過來、才撕下來；咬住與嚼的時候不動', (w) => {
+      for (const e of w.at) expect(biteDrawn(e, w.n)).toBeGreaterThanOrEqual(biteShown(e, w.n) - 1e-12)
+      for (let k = 0; k < w.n; k++) {
+        const at = (u: number) => (k + u) / w.n, pulled = at(BITE_REACH + BITE_TUG * BITE_PULL)
+        for (const u of [0, BITE_REACH / 2, BITE_REACH]) expect(biteDrawn(at(u), w.n)).toBeCloseTo(k / w.n, 9)
+        expect(biteDrawn(pulled, w.n)).toBeCloseTo((k + 1) / w.n, 9)
+        expect(biteShown(pulled, w.n)).toBeLessThan((k + 1) / w.n - 0.05)
+        for (const u of [BITE_REACH + BITE_TUG, 0.8, 0.999]) expect(biteDrawn(at(u), w.n)).toBeCloseTo((k + 1) / w.n, 9)
+      }
+    })
+    and('拖過來還在嘴外的那截，不比下巴往後收的多（一口的 1 - BITE_MOUTH）：魚頭停在下巴，不會從喉嚨穿出去', (w) => {
+      for (const e of w.at) expect((biteDrawn(e, w.n) - biteShown(e, w.n)) * w.n).toBeLessThanOrEqual(1 - BITE_MOUTH + 1e-9)
+      const most = Math.max(...w.at.map((e: number) => biteDrawn(e, w.n) - biteShown(e, w.n))) * w.n
+      expect(most).toBeGreaterThan(1 - BITE_MOUTH - 0.01)
+      expect(tugOf(BITE_REACH)).toBe(0)
+    })
+    and('每一口頭偏向另一邊嚼', (w) => {
+      for (let k = 0; k + 1 < w.n; k++) expect(biteSide((k + 0.5) / w.n, w.n)).toBe(-biteSide((k + 1.5) / w.n, w.n))
+    })
+    and('最後一口撕下來魚就沒了，但要嚼完（吃的時間 EAT_S 到）才算吃完、開始舔', (w) => {
+      const torn = (w.n - 1 + BITE_REACH + BITE_TUG) / w.n, rest = { waited: 0, near: true, coming: true, down: true, stepped: true, licked: 0 }
+      expect(biteShown(torn, w.n)).toBeCloseTo(1, 9)
+      expect(begNext('eat', { ...rest, eaten: torn })).toBe('eat')
+      expect(begNext('eat', { ...rest, eaten: 1 })).toBe('lick')
+      expect(biteU(1, w.n)).toBe(1)
+    })
   })
 })

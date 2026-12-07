@@ -33,7 +33,7 @@ export type CatStopKind = 'sniff' | 'sit' | 'groom' | 'look' | 'beg' | 'fight' |
 export type CatStreet = { laneZ: number; curbZ: number; sideX: [number, number]; backZ: number; round: number; door: [number, number]
   bins: [number, number]; sniffZ: number; shelter?: CatPoint | null }
 /** a stop on its way: what it does, where along the front (x), for how long (s of the game's pace) */
-export type CatStop = { kind: CatStopKind; x: number; secs: number }
+export type CatStop = { kind: CatStopKind; x: number; secs: number; gap?: number }
 /** a visit: which cat; which side it comes in from and goes out by (0 the bins' end, 1 the door's); its stops in the order it comes to them;
  * turning back, where along the front it turns; (item 1204) whether it's come to be fed at the door */
 export type CatVisit = { coat: CatCoat; from: 0 | 1; to: 0 | 1; stops: CatStop[]; turn: number | null; beg?: boolean }
@@ -57,14 +57,15 @@ const span = (rnd: () => number, [a, b]: [number, number]) => a + rnd() * (b - a
 
 /** a cat's visit: which of them, where it comes in and goes out (most pass on by; some turn back), and up to two stops along the front; (item
  * 1204) come to be fed (`beg`), its one stop by the door on its own side, sat calling there (game/world/catFeed's begSpot), and back the way
- * it came or on past the door's way once it's eaten */
-export function planCatVisit(rnd: () => number, st: CatStreet, beg = false): CatVisit {
+ * it came or on past the door's way once it's eaten; (item 1292) its stop where the plate's ground is clear (`clear`, at x on the strip's
+ * line), the plate's middle `gap` from it */
+export function planCatVisit(rnd: () => number, st: CatStreet, beg = false, clear?: (x: number) => boolean): CatVisit {
   const coat = pick(rnd, CAT_COATS)
   const from: 0 | 1 = rnd() < 0.62 ? 0 : 1
   const to: 0 | 1 = rnd() < 0.7 ? (from === 0 ? 1 : 0) : from
   if (beg) {
-    const x = begSpot(st.door, st.laneZ, from, rnd(), [st.sideX[0] + st.round + 0.1, st.sideX[1] - st.round - 0.1]).cat.x
-    return { coat, from, to, stops: [{ kind: 'beg', x, secs: BEG_WAIT }], turn: to === from ? x : null, beg: true }
+    const { cat: { x }, gap } = begSpot(st.door, st.laneZ, from, rnd(), [st.sideX[0] + st.round, st.sideX[1] - st.round], clear)
+    return { coat, from, to, stops: [{ kind: 'beg', x, secs: BEG_WAIT, gap }], turn: to === from ? x : null, beg: true }
   }
   const [d0, d1] = st.door
   // (how far along the front it gets: the whole front passing on; turning back from the bins' end, short of the door's way (it never

@@ -295,6 +295,12 @@ TUFT_MAT.name = 'ShopTuft'
 /** each kind's shape: three cards crossed, so wide across and so high (each its quarter of the picture), their foot at 0 (their normals up:
  * lit as the ground round them is): mondo grass as it was; the fine grass a little taller, the clover low, the foxtail tallest */
 const TUFT_SIZE: readonly [number, number][] = [[0.15, 0.12], [0.15, 0.14], [0.13, 0.075], [0.15, 0.2]]
+/** (item 1292, the owner's 「花草穿過盤子?」: the plate put down for the cat stood in a tuft, its blades up through the plate) where the tufts
+ * stand (the floor's frame, as the cat's street has it): each its root and how far round it its blades come up out of the ground (their feet
+ * within the middle third of its cards: TUFT_FOOT of a card's width either way), for what's put down out there to keep clear of them
+ * (guestbar/strayCat's plate); laid out again with the ground */
+export const TUFT_ROOTS: { x: number; z: number; r: number }[] = []
+const TUFT_FOOT = 0.17
 const TUFT_GEOS = TUFT_SIZE.map(([w, h], kind) => {
   const pos: number[] = [], uv: number[] = [], nor: number[] = [], idx: number[] = []
   const u0 = kind / TUFT_KINDS + 0.002, u1 = (kind + 1) / TUFT_KINDS - 0.002
@@ -804,6 +810,11 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
   useEffect(() => () => { if (!made) return; made.gravel.dispose(); made.stones.dispose(); made.tex.dispose(); made.earthMat.dispose(); made.earth.dispose(); made.side.dispose() }, [made])
+  // (item 1292) where its tufts stand, for the plate put down out there to keep clear of them
+  useEffect(() => {
+    TUFT_ROOTS.length = 0
+    for (const [x, z, , k, kind] of made?.tufts ?? []) TUFT_ROOTS.push({ x, z, r: TUFT_FOOT * TUFT_SIZE[kind][0] * k })
+  }, [made])
   // (the tufts: every kind's in one mesh (one picture, one material), each tuft its place, turn, size and a little of its own green in its
   // points' colour; nothing of them moves. Item 1083 had a mesh of copies for each kind, four draws: one now, each tuft as it was (its
   // place, its height's share and its tint by its turn among its kind's))
