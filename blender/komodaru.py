@@ -16,9 +16,10 @@ brewer's nor the shop's own name: item 399).
 
 It's all then painted again from that as a cartoon (item 1296, the owner's, 2026-12-07, with a picture of the stack: 「材質質感能調成卡通嗎?
 然後這底下黑黑的是?」: the black under each was the scan's own, the floor's shadow and the hollow each stood in, baked in with its straw),
-flat, in the scan's colours made lighter and a little more vivid (its straw's, its labels' paper's, its rope's: the middle of each, its
-shadows and glints left out): the straw a mat of rows, a darker line binding each and the straws standing in them as short strokes,
-gathered under each foot to a clean edge and rolled over at its shoulder; each label's paper flat, the scan's own pine and chrysanthemums
+flat, in the scan's colours made lighter and a little more vivid (its straw's and its rope's: the middle of each, its shadows and glints
+left out): the straw a mat of rows, a darker line binding each and the straws standing in them as short strokes,
+gathered under each foot to a clean edge and rolled over at its shoulder; each label's paper flat and white (item 1315, the owner's
+「這要全白」: till then the scan's cream, the straw's rows faint through it), the scan's own pine and chrysanthemums
 kept on it (their light made even, their grain smoothed), its small print (登録商標, 地酒, the frame of the name's four squares, 芳醇清酒 on
 the back) drawn again crisp where it was, ours over it; the ropes and the thin cord twists of two tones with a dark line along them, the
 knot a bound bundle; the lid's picture painted too (a mat in rows, the straw pleated round it, the thin cord laced in and out, the top
@@ -43,8 +44,10 @@ import os
 import random
 import sys
 
+import blf
 import bmesh
 import bpy
+import imbuf
 import numpy as np
 from mathutils import Matrix, Vector
 
@@ -435,53 +438,77 @@ def erase(rgb, x0, y0, x1, y1, what="ink", grow=3, keep_rows=(), inks=None, tag=
 
 SS = 2
 FONT = "C:/Windows/Fonts/kaiu.ttf"            # (標楷體: a brush's regular hand, every character wanted, kana too)
+GLYPH_EM = 640                                # (a character drawn this many pixels to its em, to be sampled from)
+# (the middle of a character's em as the text object had it (align CENTER both ways), where the print's places were measured to: from
+# blf's pen, in ems; measured on kana, which the font's program leaves as they are: ノ キ リ マ ツ all 0.5 and 0.301)
+GLYPH_MID = (0.5, 0.301)
 _glyphs = {}
+_fonts = {}
 
 
 def glyph(ch, font=FONT):
-    """a character's triangles in its own plane, its em a unit, centred"""
+    """a character as the font draws it: how much of each pixel it covers (rows up), GLYPH_EM pixels to its em, cut to its ink, and where
+    its em's middle is in that picture (x right, y up). kaiu (DFKai-SB) is one of the fonts FreeType calls tricky: its strokes are put in
+    their places by the font's own program as it's drawn. Till item 1315 its characters were the text object's outlines (Blender's
+    filled mesh of them), read without that program: strokes left out or out of place (瑞's 王 without its upright and its 山 without its
+    middle, the owner's 「有一個字糊掉」; 地's upright lost, drawn in by hand; 一's stroke 0.04 of its em short, 口's sides apart). blf
+    draws with FreeType, the program run"""
     key = (ch, font)
     if key in _glyphs:
         return _glyphs[key]
-    bpy.ops.object.text_add(location=(0, 0, 0))
-    tx = active()
-    tx.data.body = ch
-    tx.data.font = bpy.data.fonts.load(font, check_existing=True)
-    tx.data.size = 1.0
-    tx.data.align_x = "CENTER"
-    tx.data.align_y = "CENTER"
-    tx.data.resolution_u = 5
-    bpy.ops.object.convert(target="MESH")
-    o = active()
-    bm_ = bmesh.new()
-    bm_.from_mesh(o.data)
-    bmesh.ops.triangulate(bm_, faces=bm_.faces[:])
-    tris = [[(lp.vert.co.x, lp.vert.co.y) for lp in f.loops] for f in bm_.faces]
-    bm_.free()
-    me = o.data
-    bpy.data.objects.remove(o)
-    bpy.data.meshes.remove(me)
-    _glyphs[key] = tris
-    return tris
+    if font not in _fonts:
+        _fonts[font] = blf.load(font)
+    fid, E = _fonts[font], GLYPH_EM
+    n = 2 * E
+    ib = imbuf.new((n, n))
+    blf.size(fid, E)
+    with blf.bind_imbuf(fid, ib):
+        blf.color(fid, 1, 1, 1, 1)
+        blf.position(fid, E / 2, E / 2, 0)
+        blf.draw_buffer(fid, ch)
+    path = os.path.join(bpy.app.tempdir, "komodaru_glyph.png")         # (this run's own, cleared as Blender quits)
+    imbuf.write(ib, filepath=path)
+    ib.free()
+    img = bpy.data.images.load(path)
+    cov = np.array(img.pixels[:], np.float32).reshape(n, n, 4)[..., 0]
+    bpy.data.images.remove(img)
+    ys, xs = np.nonzero(cov > 0.01)
+    if not len(xs):
+        _glyphs[key] = None
+        return None
+    y0, y1, x0, x1 = max(0, ys.min() - 2), min(n, ys.max() + 3), max(0, xs.min() - 2), min(n, xs.max() + 3)
+    g = (cov[y0:y1, x0:x1].copy(), E / 2 + GLYPH_MID[0] * E - x0, E / 2 + GLYPH_MID[1] * E - y0)
+    _glyphs[key] = g
+    return g
 
 
-def fill_tris(mask, tris, cx, cy, sx, sy):
-    """the triangles filled into `mask`, centred at pixel (cx, cy), scaled `sx`, `sy` pixels a unit"""
+def fill_glyph(mask, g, cx, cy, sx, sy):
+    """a character (glyph()) filled into `mask` where it covers at least half of the pixel's middle (its picture's pixels between
+    weighed), its em's middle at pixel (cx, cy), scaled `sx`, `sy` pixels an em (`sy` less than nothing: the mask's rows run down)"""
+    if g is None:
+        return
+    cov, ex, ey = g
+    h, w = cov.shape
+    E = GLYPH_EM
     H_, W_ = mask.shape
-    for t in tris:
-        P_ = [(cx + x * sx, cy + y * sy) for x, y in t]
-        x0, x1 = int(max(0, min(p[0] for p in P_))), int(min(W_ - 1, max(p[0] for p in P_) + 1))
-        y0, y1 = int(max(0, min(p[1] for p in P_))), int(min(H_ - 1, max(p[1] for p in P_) + 1))
-        if x1 <= x0 or y1 <= y0:
-            continue
-        gy, gx = np.mgrid[y0:y1 + 1, x0:x1 + 1].astype(np.float32) + 0.5
-        (ax, ay), (bx, by), (qx, qy) = P_
-        d1 = (gx - bx) * (ay - by) - (ax - bx) * (gy - by)
-        d2 = (gx - qx) * (by - qy) - (bx - qx) * (gy - qy)
-        d3 = (gx - ax) * (qy - ay) - (qx - ax) * (gy - ay)
-        neg = (d1 < 0) | (d2 < 0) | (d3 < 0)
-        pos = (d1 > 0) | (d2 > 0) | (d3 > 0)
-        mask[y0:y1 + 1, x0:x1 + 1] |= ~(neg & pos)
+    xa, xb = sorted((cx + (0 - ex) / E * sx, cx + (w - ex) / E * sx))
+    ya, yb = sorted((cy + (0 - ey) / E * sy, cy + (h - ey) / E * sy))
+    c0, c1 = max(0, int(math.floor(xa))), min(W_ - 1, int(math.ceil(xb)))
+    r0, r1 = max(0, int(math.floor(ya))), min(H_ - 1, int(math.ceil(yb)))
+    if c1 < c0 or r1 < r0:
+        return
+    gy, gx = np.mgrid[r0:r1 + 1, c0:c1 + 1].astype(np.float64) + 0.5
+    bx = ex + (gx - cx) / sx * E - 0.5
+    by = ey + (gy - cy) / sy * E - 0.5
+    ix, iy = np.floor(bx).astype(np.int64), np.floor(by).astype(np.int64)
+    fx, fy = bx - ix, by - iy
+
+    def at(yy, xx):
+        ok = (yy >= 0) & (yy < h) & (xx >= 0) & (xx < w)
+        return np.where(ok, cov[np.clip(yy, 0, h - 1), np.clip(xx, 0, w - 1)], 0.0)
+    v = (at(iy, ix) * (1 - fx) * (1 - fy) + at(iy, ix + 1) * fx * (1 - fy)
+         + at(iy + 1, ix) * (1 - fx) * fy + at(iy + 1, ix + 1) * fx * fy)
+    mask[r0:r1 + 1, c0:c1 + 1] |= v >= 0.5
 
 
 def fatten(m, rx, ry):
@@ -517,7 +544,7 @@ class Ink:
                                  max(c[0] for c in cs) + pad, max(c[1] for c in cs) + pad)
         for (cx, cy), ch in zip(cs, chars):
             if ch != " ":
-                fill_tris(m, glyph(ch, font), (cx - ox) * SS, (cy - oy) * SS, sx * SS, -sy * SS)
+                fill_glyph(m, glyph(ch, font), (cx - ox) * SS, (cy - oy) * SS, sx * SS, -sy * SS)
         if bold:
             m = fatten(m, int(round(sx * SS * bold)), int(round(sy * SS * bold * 0.7)))
         self.layers.append((ox, oy, m, colour))
@@ -655,8 +682,6 @@ def print_kept(ink, col):
     for ch, x in zip("登録商標", (1228, 1291, 1798, 1854)):
         ink.text(ch, x, 601, 46, brown, tall=0.9, bold=0.02)
     ink.text("地酒", 1822, 710, 80, brown, gap=1.3, tall=1.1, bold=0.04)
-    # (kaiu's 土 beside another part comes in from the font without its upright stroke (地 read as 池): drawn in by hand)
-    ink.shape(1793, 682, 1809, 730, lambda px, py: np.hypot(px - 1801, py - np.clip(py, 687, 724)) < 4.6, brown)
     ink.frame(1372, 657, 1725, 957, 5, black)
     ink.shape(1544, 657, 1554, 957, lambda px, py: np.abs(px - 1549) < 2.5, black)
     ink.shape(1372, 803, 1725, 813, lambda px, py: np.abs(py - 808) < 2.5 * ASPECT, black)
@@ -681,6 +706,8 @@ def print_kept(ink, col):
 NROW = 22                          # (the mat's rows up a barrel, each bound by a line across)
 VF, VS = 0.045, 0.95               # (its straw gathered under its foot below VF, rolled over its shoulder above VS: shares of its height)
 PAPER_LO = 0.075                   # (the label's paper from here up to the roll)
+PAPER = (1.0, 1.0, 1.0)            # (its colour: white, as white as the picture goes (item 1315, the owner's 「這要全白」: the scan's cream,
+#                                    made lighter, had been taken); in the shop's warm light it comes out as a white card hung there does)
 NORMAL = 2.5                       # (the normal maps' strength over the painting's heights)
 # (the scan's own pictures on the labels, kept: (box as the picture's file runs, rows where only its greens are taken: a chrysanthemum's
 # top, where the scan's cord lay over its bud and stem (ours a little higher, over the bud: its stem goes up behind ours)))
@@ -714,10 +741,9 @@ def lift(c, light, vivid):
 
 
 def toon_colours(S):
-    """the cartoon's flat colours from the scan's: its straw (each barrel's), its label's paper, its rope's; each the middle of the
-    scan's own (its shadows and glints left out), its hue kept, lighter and a little more vivid"""
+    """the cartoon's flat colours from the scan's: its straw (each barrel's), its rope's; each the middle of the scan's own (its shadows
+    and glints left out), its hue kept, lighter and a little more vivid; and the labels' paper, white (PAPER)"""
     straw = []
-    paper = []
     X = np.arange(SW)[None, :]
     vp = (RH - np.arange(RH) - 0.5)[:, None]
     for k in range(3):
@@ -733,10 +759,6 @@ def toon_colours(S):
         L = st.mean(-1)
         lo, hi = np.percentile(L, (35, 75))
         straw.append(np.median(st[(L >= lo) & (L <= hi)], 0))
-        pp = sub[~near & (vp > 0.2 * RH) & (vp < 0.85 * RH) & (X > xa + 40) & (X < xb - 40)]
-        L = pp.mean(-1)
-        lo, hi = np.percentile(L, (60, 92))
-        paper.append(np.median(pp[(L >= lo) & (L <= hi)], 0))
     straw = np.array(straw, np.float32)
     sm = straw.mean(0)
     # (the three the scan's one straw (its barrels' differ by how they were lit), each a shade apart)
@@ -750,7 +772,7 @@ def toon_colours(S):
     rp = np.concatenate(rp)
     lum = rp.mean(-1)
     rope = np.median(rp[lum >= np.percentile(lum, 70)], 0)
-    return straw, lift(np.median(np.array(paper), 0), 0.9, 1.5), lift(rope, 0.8, 1.3)
+    return straw, np.asarray(PAPER, np.float32), lift(rope, 0.8, 1.3)
 
 
 def median3(a):
@@ -845,24 +867,24 @@ def rope_on(col, h, along, across, half, pitch, slant, hi, mid, edge):
 
 def paint_sides(S, ink, straw, paper, rope_hi):
     """the sides' picture painted again (as its file runs: rows down; barrel 2's row at the top): each barrel's straw, its label's paper
-    between its third and fourth ropes (from a little over its foot up to the roll), the scan's pine and chrysanthemums on it, the print
-    over that (`ink`: ours and the scan's kept), then its thin cord round it, its four thick ropes up it and the cord's knot; and its
-    heights for the normal map (the label flat)"""
+    between its third and fourth ropes (from a little over its foot up to the roll; one white all over, the straw's rows not through it:
+    item 1315), the scan's pine and chrysanthemums on it, the print over that (`ink`: ours and the scan's kept), then its thin cord round
+    it, its four thick ropes up it and the cord's knot; and its heights for the normal map (the label flat)"""
     out = np.zeros((3 * RH, SW, 3), np.float32)
     hgt = np.zeros((3 * RH, SW), np.float32)
     X = np.broadcast_to((np.arange(SW, dtype=np.float32) + 0.5)[None, :], (RH, SW))
     vp = np.broadcast_to((RH - np.arange(RH, dtype=np.float32) - 0.5)[:, None], (RH, SW))
     for k in range(3):
         b = 2 - k
-        col, h, d = straw_band(vp, X, straw[k], 10 * k)
+        col, h, _ = straw_band(vp, X, straw[k], 10 * k)
         xa, xb = ROPES[k][2] * SW, ROPES[k][3] * SW
         lo, top = PAPER_LO * RH, VS * RH
         across = smooth(xa - 0.6, xa + 0.6, X) * smooth(xb + 0.6, xb - 0.6, X)
         pan = across * smooth(lo - 0.6, lo + 0.6, vp) * smooth(top + 0.6, top - 0.6, vp)
-        col = mix(col, paper[None, None, :] * (1 - 0.05 * line_cov(d, 1.6))[..., None], pan)
+        col = mix(col, paper, pan)
         col = col * (1 - 0.2 * line_cov(vp - lo, 1.8) * across)[..., None]
         out[b * RH:(b + 1) * RH] = col
-        hgt[b * RH:(b + 1) * RH] = h * (1 - 0.85 * pan)
+        hgt[b * RH:(b + 1) * RH] = h * (1 - pan)
     for box, greens in ART:
         kept_art(S, out, box, greens)
     ink.onto(out)
