@@ -22,6 +22,11 @@ And then each part one plain slab (item 1041, the owner's, 2026-11-29: 「玄關
 in its pictures): its faces that show (the treads, the risers, the steps' ends, the band's face, the footing's side), the stones as made
 (their granite, their pebble-wash, each one's tint and moss and the light from all round it can't have) baked onto them, colour and normals,
 one page each (bake_slabs below); the stones themselves made only to bake from.
+And the steps made over as the genkan's floor beyond the door is (item 1272, the owner's, 2026-12-07, over a picture of the way in marked 1
+the stone plinth, 2 the steps, 3 the floor inside: 「光線有點怪，打光時候的感覺，然後石階有分三個樣式，我希望兩種就好，把2替換成3。」, item
+395's 「應該是由裡面第一種為主」 again): their stones untinted, as the floor's are (item 563), and no occlusion baked into them (each stone was
+darker round its edges and in its joints, each tread darker under the step over it and lighter out to its nosing: lit stone by stone, as on
+a stage, beside the floor's even stones, which never had any); their moss kept; the footing's side by them (with the plinth, 1) as it was.
 
 Run:
     blender -b --factory-startup --python blender/stonesteps.py -- <project path> [preview.png]
@@ -774,12 +779,15 @@ def cushion(bm, L, p0, p1, nf, nw, r, tone):
 
 
 def tint_of():
-    """a stone's tint: one of the floor's paler four only, a shade each way (the genkan's floor inside is seen untinted: its points' colours
-    never reached the game (item 443's find); the steps kept close to it, their stones a little varied, the dark slates left out)"""
-    return STEP_TINTS[int(RS.integers(0, len(STEP_TINTS)))]
+    """a stone's tint: none, as the genkan's floor inside the door (item 1272, the owner's 「把2替換成3」: the steps had the floor's paler four, a
+    shade each way, each stone a little off the next, a pattern of their own beside the floor's stones, untinted in the game (item 443's find,
+    item 563)). The die thrown still, as it was for the four, so every stone after it comes out as it did"""
+    RS.integers(0, len(STEP_TINTS))
+    return (1.0, 1.0, 1.0)
 
 
-# (the pale four, as the points' colours take them (written as they're seen, the exporter making them linear): a hair warmer or cooler)
+# (the pale four, as the points' colours take them (written as they're seen, the exporter making them linear): a hair warmer or cooler;
+# none of them taken since item 1272, only how many they are, for the die)
 STEP_TINTS = [(1.0, 1.0, 1.0), (1.0, 0.97, 0.92), (0.93, 0.95, 0.98), (0.96, 0.95, 0.94)]
 # (the wall's stones, the footing's side (item 527): a wall's stones come from more than one block, so a little wider
 # than the steps' (each one apart from the one laid before it): greys a shade and two deeper, a hair warmer and cooler (their hue as faint
@@ -1024,7 +1032,8 @@ sf = build_foot()
 # lamps' own light (they go on and off, the day turns): an occlusion only, at most four tenths off (the pipeline's floor, AO_FLOOR, as the
 # colour's seen). Each corner's share of the sky round it (cosine weighted, AO_RAYS rays) not met within AO_REACH by the steps as they stand
 # in the game (each part at its place there in StoneStep1's frame, tests/e2e/_stepsplace774.mjs) or the street's paving under them, what's
-# met near counting for more than what's met far
+# met near counting for more than what's met far. Since item 1272 into the footing's side only (onto): the steps' none, as the genkan's floor
+# has none; they're still there to darken the footing's side as before
 AO_REACH, AO_RAYS, AO_FLOOR = 0.06, 96, 0.6
 # (each part's middle from the upper step's as the game lays them (floors.tsx's steps): the band 1.5 to 13.5 mm out from the footing's face,
 # the upper step 2 mm to GO + 2 mm, the lower one GO + 2 mm further, the footing behind the face)
@@ -1033,7 +1042,8 @@ AO_PLACE = {"StoneStep0": (0, 0.1688, 0.0075 - (0.002 + GO / 2)), "StoneStep1": 
 AO_GROUND = -0.1204          # the street's paving under the lower step, in StoneStep1's frame (its foot 8 mm over it, as measured)
 
 
-def bake_occlusion(objs):
+def bake_occlusion(objs, onto):
+    """the light from all round that can't reach onto's corners, objs (and the street) laid as in the game over them"""
     verts, polys = [], []
     for o in objs:
         off = P(*AO_PLACE[o.name.removesuffix("_hi")])
@@ -1047,7 +1057,7 @@ def bake_occlusion(objs):
     ga = math.pi * (3 - math.sqrt(5))
     dirs = [(math.sqrt((i + 0.5) / AO_RAYS) * math.cos(i * ga), math.sqrt((i + 0.5) / AO_RAYS) * math.sin(i * ga), math.sqrt(1 - (i + 0.5) / AO_RAYS))
             for i in range(AO_RAYS)]
-    for o in objs:
+    for o in onto:
         me = o.data
         off = P(*AO_PLACE[o.name.removesuffix("_hi")])
         cn = me.corner_normals
@@ -1083,7 +1093,8 @@ def bake_occlusion(objs):
 # dome and tilt, the granite's grain, the pebbles; the pictures' normals as strong as the game drew them, 0.8 and 1), into one page each,
 # BAKE_W square, every face its own place at as many texels a unit. The occlusion first, into the stones' own points (bake_occlusion: the
 # parts laid as in the game, the street under them), the colours taking it in as they're baked. Cycles on the processor, selected to active
-bake_occlusion([HIGH[o.name] for o in (s1, s2, s0, sf)])
+# (item 1272: the occlusion into the footing's side's stones only; the steps' untinted, unshaded, as the genkan's floor)
+bake_occlusion([HIGH[o.name] for o in (s1, s2, s0, sf)], [HIGH[sf.name]])
 BAKE_W = 2048
 # (which faces of each slab show: the band's face, its top (its 1.2 cm seen from over it: left out, the shop's base showed through there,
 # a brown line under the door) and its ends; each step's tread, its riser and its two ends; the footing's side by the steps (its front's
