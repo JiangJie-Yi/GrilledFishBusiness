@@ -7,7 +7,7 @@ import { stepFrame, waitsForStep } from '@/game/guests/genkanStep'
 import { rattleSound } from '@/shops/grill/sounds/skewerSound'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { crewBehind, crewCall, crewHandOff, crewThanks, crewWelcome } from '@/shops/grill/staff/crewTalk'
-import { CROSS_S, LOOK_S, nextClean, sweeps, SWEEP_S, WIPE_S as FLOOR_WIPE_S } from '@/game/service/spills'
+import { CROSS_S, LOOK_S, nextClean, sweeps, sweepStand, SWEEP_S, WIPE_S as FLOOR_WIPE_S, type FloorPt, type StoolAt, type SweepPart } from '@/game/service/spills'
 import { strayHomeOf, strayMutters, strayReady } from '@/game/service/strayDrinks'
 import { SIP_FIZZ, SIP_HOLD, SIP_MOST, ownerLate, sipAfterWork, sipBeat, sipChoice, sipDue, sipHad, sipPlanAt, sipTip, type SipBeat, type SipLook, type SipPlan, type SipWho } from '@/game/service/selfDrink'
 import { binOf, toss, type BinKind } from '@/game/service/bins'
@@ -41,7 +41,7 @@ import { PathMap } from '@/shops/grill/editor/PathMap'
 import { Drips } from '@/scene/effects/Drips'
 import { ServeCounter } from '@/shops/grill/kitchen/ServeCounter'
 import { PathVias, PathZones } from '@/shops/grill/editor/PathZone'
-import { StaffFigure, TRAY_AT as HELD_AT, wipeStroke, SHAPE_HAND, SWEEP_TIP } from '@/scene/people/StaffFigure'
+import { StaffFigure, TRAY_AT as HELD_AT, wipeStroke, SHAPE_HAND, SWEEP_TIP, ownerSweepPose } from '@/scene/people/StaffFigure'
 import { BAR_DEPTH } from './roasting/common'
 import { SHIKI_MAT, SHIKI_QUARTERS, SHIKI_STACK_GEO, SHIKI_W, SHIKI_D, heldShikiSide } from './roasting/barTableware'
 import { OUT_HANDS, paperAt, paperIn, paperLen, paperStackDelta, paperStart, paperWhere, paperWipe } from '@/game/service/barPaper'
@@ -192,6 +192,26 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 const STOOP_CLEAR = 0.52
 /** (item 1298) which of his cross words the owner's at (data/lines' whoBroke, each in turn: never the same twice running) */
 const WHO_BROKE = { n: Math.floor(Math.random() * 3) }
+/** (item 1329, scratch) a broken glass's place in the bar's frame; a place to stand to sweep it up */
+const SPILL_AT = new THREE.Vector3(), SWEEP_AT = new THREE.Vector3()
+/** (item 1329) what of a sweeper's kept clear of the bar's stools where they stand to sweep glass up (their upright frame before their scale,
+ * StaffFigure's ownerSweepPose): the hand on the broom at either end of its stroke, the hand on the pan's grip, the pan (two balls along it),
+ * their feet. Not the broom's straw: that goes where the glass is. A hand's ball SWEEP_HAND_R round its grip: its mesh is 0.13 across each
+ * way about it (tests/e2e/_stoolclear1329.mjs, outside git: the left x -0.20..-0.07, y 0.02..0.15, z 0.53..0.65; at 0.04 the planner saw
+ * 2 cm of air where the left hand was 2.3 cm into a stool's leg) */
+const SWEEP_HAND_R = 0.07
+const SWEEP_PARTS: SweepPart[] = (() => {
+  const out: SweepPart[] = []
+  for (const t of [0.25 / 1.1, 0.75 / 1.1]) { const f = ownerSweepPose(t); out.push({ x: f.upper.x, y: f.upper.y, z: f.upper.z, r: SWEEP_HAND_R }) }
+  const f = ownerSweepPose(0)
+  out.push({ x: f.lower.x, y: f.lower.y, z: f.lower.z, r: SWEEP_HAND_R }, { x: f.pan.x - 0.035, y: 0.02, z: f.pan.z, r: 0.05 },
+    { x: f.pan.x + 0.035, y: 0.02, z: f.pan.z, r: 0.05 }, { x: 0, y: 0.05, z: 0.02, r: 0.1 })
+  return out
+})()
+/** (item 1329, dev) the last place worked out to sweep from: where, its turn and how clear, the glass, the aisle, the stools gone by
+ * (`__sweepPlan`) */
+const SWEEP_PLAN: { last: unknown } = { last: null }
+if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __sweepPlan?: typeof SWEEP_PLAN }).__sweepPlan = SWEEP_PLAN
 /** (item 659 d's next, the bar's frame) a server walking holds back for the owner on his way home ahead of them on their line: from
  * SERVER_HOLD_AHEAD ahead (1.1 m in the world) to a stand at SERVER_HOLD_STOP (a body's width and a little), he within SERVER_HOLD_SIDE of
  * their line; SERVER_HOLD_MOST at most at a time; dev `__serverHold.on = false` as before */
@@ -752,19 +772,26 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     let best = 0, bd = Infinity
     seats.forEach((st, n) => { const d = Math.hypot(st.aisle.x - p.x, st.aisle.z - p.z); if (d < bd) { bd = d; best = n } })
     const a = seats[best].aisle
-    const to = new THREE.Vector3(p.x - a.x, 0, p.z - a.z)
     // (as far back as the broom's straw reaches: the hand broom's tip, SWEEP_TIP out in their upright frame (item 951, the owner's 「老闆再清掃得
     // 時候頭會穿模型」: stood the old long broom's 0.36 short of it, they stood so close that, stooped, their head went into the bar's top over
     // glass under its lip); and never nearer the top's edge on the guests' side (their -lay) than their stooped head reaches (STOOP_CLEAR),
     // the straw then a little short of glass right under the counter)
-    const len = to.length(), reach = SWEEP_TIP * STAFF_SCALE
-    const stand = len > reach ? a.clone().addScaledVector(to, (len - reach) / len) : a.clone()
-    const c = counters[seats[best].counter]
-    const out = -stand.clone().sub(c.at).dot(c.lay) - BAR_DEPTH / 2
-    if (out < STOOP_CLEAR) stand.addScaledVector(c.lay, out - STOOP_CLEAR)
-    stand.y = a.y
-    return [...backPath(wi, best).slice(0, -1), stand]
+    const reach = SWEEP_TIP * STAFF_SCALE, c = counters[seats[best].counter]
+    const settle = (q: FloorPt) => {
+      const out = -SWEEP_AT.set(q.x, a.y, q.z).sub(c.at).dot(c.lay) - BAR_DEPTH / 2
+      if (out < STOOP_CLEAR) { q.x += c.lay.x * (out - STOOP_CLEAR); q.z += c.lay.z * (out - STOOP_CLEAR) }
+    }
+    // (straight on from the aisle, unless their hands, the pan or their feet would come within 2 cm of a stool there (item 1329: the hand on
+    // the pan's grip went 1.5 to 2.3 cm into a stool's leg): turned round the glass 15 degrees at a time, out to 45, the broom's reach the same)
+    const stools = stoolsNow(), at = sweepStand(p.x, p.z, a.x, a.z, reach, STAFF_SCALE, SWEEP_PARTS, stools, settle)
+    if (import.meta.env.DEV) SWEEP_PLAN.last = { at, glass: [p.x, p.z], aisle: [a.x, a.z], stools }
+    return [...backPath(wi, best).slice(0, -1), new THREE.Vector3(at.x, a.y, at.z)]
   }
+  /** (item 1329) each bar stool where it's drawn just now (the bar's frame): tucked under the bar, or pulled out (SEAT_PULL) with someone on it */
+  const stoolsNow = (): StoolAt[] => seats.map((st, n) => {
+    const k = SEAT_PULL.get(n) ?? -STOOL_TUCK, bx = st.aisle.x - st.stool.x, bz = st.aisle.z - st.stool.z, bl = Math.hypot(bx, bz) || 1
+    return { x: st.stool.x + (bx / bl) * k, z: st.stool.z + (bz / bl) * k, yaw: st.yaw, k: PEOPLE_SCALE }
+  })
   /** (items 1299, 1303) a drink off the floor's middle (the bar's frame) as it's drawn just now; none not drawn (yet, or any more) */
   const strayMid = (sd: StrayDrink, v: THREE.Vector3) => {
     const g = STRAY.drawn.get(sd), f = frame.current
@@ -1414,6 +1441,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const benchFrom = useRef(new Map<number, THREE.Vector3>())
   /** the orders whose boxes a server's on the way with */
   const boxClaimed = useRef(new Set<number>())
+  /** (item 1329) the broken glass called out already, by its key: the moment it's down, the floor's nearest to it calls out (or the owner, the
+   * floor his) */
+  const spillCalled = useRef(new Set<number>())
   /** the kitchen's plater on their way to the racks for plates, and back with them to the plating place ('idle': at their place in the kitchen,
    * drawn there by Roasting) */
   // (and the kitchen's rice (game/rice): to the open sack of rice to scoop a pot's worth ('toSack', 'scoopRaw'), to the sink to wash it, to the
@@ -6571,6 +6601,35 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (sp.by !== null && (!by || by.spill !== sp.key || (by.phase !== 'sweepGo' && by.phase !== 'sweepLook' && by.phase !== 'sweep' && by.phase !== 'wipeFloor'
         && !(by.kitNext === 'sweep' && KIT_LANE.has(by.phase))))) sp.by = null
     }
+    // (item 1329, the owner's 「外場看到第一時間應該要處理」: glass just broken on the floor: the floor's nearest to it, whatever they're about,
+    // calls out at once (the staff their word to the room, keep clear; the owner serving the floor himself cross, who broke it (item 1298));
+    // the first of them free goes for it straight away (the idle round's first thing, game/spills' sweeps). They'd said it only once they'd
+    // walked up to it, after everything else they'd had to do)
+    if (SPILLS.list.length || spillCalled.current.size) {
+      for (const k of spillCalled.current) {
+        let there = false
+        for (const x of SPILLS.list) if (x.key === k) there = true
+        if (!there) spillCalled.current.delete(k)
+      }
+      const f = frame.current
+      for (const sp of SPILLS.list) {
+        if (spillCalled.current.has(sp.key) || !f) continue
+        const at = f.worldToLocal(SPILL_AT.set(sp.at[0], sp.at[1], sp.at[2]))
+        let near = -1, nd = Infinity
+        for (let j = 0; j < waiters.current.length; j++) {
+          // (the floor's: not the second cook come out to help (H), they're back in the kitchen)
+          if (j === H || !waiterObjs.current[j]?.visible) continue
+          const x = waiters.current[j], d = Math.hypot(x.pos.x - at.x, x.pos.z - at.z)
+          if (d < nd) { nd = d; near = j }
+        }
+        if (near < 0) continue
+        spillCalled.current.add(sp.key)
+        // (the staff: keep clear of it (sweepSay's second); once they're at it with the broom, the other two (sweepLook))
+        const id = ownerServes ? 'owner' : crewAt(near)?.id
+        const word = ownerServes ? LINES[lang].whoBroke(WHO_BROKE.n++) : LINES[lang].sweepSay(1)
+        if (id) STAFF_TALK.push(crewWord(performance.now() + near, id, word, 2800))
+      }
+    }
     // (items 1299, 1303: a drink off the floor whose picker's no longer on it (gone home, called off): theirs no more, put down where it is if
     // it was in their hand, for the next)
     for (const sd of FRIDGE_STOCK.out) {
@@ -7171,6 +7230,27 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (or by the takeaway stand, waiting there (item 722))
           const place = w.waitAt ?? home.at
           if (open && !SHOP.leaving && Math.hypot(w.pos.x - place.x, w.pos.z - place.z) > 0.05) { go(kitchenRoute(home.at, w.pos), 'back'); return }
+          // (glass broken on the floor (game/spills; the owner's): with a broom and the pan, swept up, no one else on it. Item 1329, the owner's
+          // 「外場看到第一時間應該要處理」: the first thing a free one of the floor does, ahead of a takeaway's box, food ready to carry out, the
+          // rice and the soup, the sake; the one at the dishes too while no other's stood free to (sweeps). It was after all those, and only
+          // with no plate ready: in a rush it lay there till the plating place was empty)
+          if (!SHOP.leaving && SPILLS.list.some((x) => x.by === null)
+            && sweeps(duty, waiters.current.some((x, j) => j !== wi && j !== H && x.phase === 'idle' && x.run === null && !!waiterObjs.current[j]?.visible))) {
+            const spill = SPILLS.list.find((x) => x.by === null)!
+            const toSpill = spillPath(wi, spill)
+            // (item 1304, the owner's 「老闆掃碎片時先去那裡拿、掃完倒進垃圾桶再放回去（外場要掃時也一樣）」: the broom and the pan fetched from
+            // the stock room's far corner first: neither set free, the lane someone else's or the stock keeper about a chore, not yet; no stock
+            // room, as before)
+            const kitK = toSpill && kitWay() ? kitFree(wi) : -2
+            if (toSpill && kitK !== -1) {
+              spill.by = wi
+              w.spill = spill.key
+              if (kitK >= 0) { kitStart(kitK, 'sweep'); return }
+              w.broom = true
+              go(toSpill, 'sweepGo')
+              return
+            }
+          }
           // (a takeaway's box packed and its customer waiting for it in the genkan: out to them with it before anything else, no one
           // else's on the way with it)
           const box = takeoutWay && !SHOP.leaving ? TAKEOUT.orders.find((o) => o.ready && !o.taken && !boxClaimed.current.has(o.id) &&
@@ -7312,22 +7392,6 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             }
           }
           const slot = readySlot()
-          // (glass broken on the floor (game/spills; the owner's): a floor server with no plate ready to carry out goes with a broom and sweeps
-          // it up, no one else on it)
-          const spill = !SHOP.leaving && sweeps(duty, slot >= 0) ? SPILLS.list.find((x) => x.by === null) : undefined
-          const toSpill = spill ? spillPath(wi, spill) : null
-          // (item 1304, the owner's 「老闆掃碎片時先去那裡拿、掃完倒進垃圾桶再放回去（外場要掃時也一樣）」: the broom and the pan fetched from the
-          // stock room's far corner first: neither set free, the lane someone else's or the stock keeper about a chore, not yet; no stock room,
-          // as before)
-          const kitK = spill && toSpill && kitWay() ? kitFree(wi) : -2
-          if (spill && toSpill && kitK !== -1) {
-            spill.by = wi
-            w.spill = spill.key
-            if (kitK >= 0) { kitStart(kitK, 'sweep'); return }
-            w.broom = true
-            go(toSpill, 'sweepGo')
-            return
-          }
           const spoken = new Set(waiters.current.flatMap((x) => x.carry ?? []))
           // (not while its customer's still sat there with their rice or soup (item 600): their bowls and chopsticks cleared with it once
           // they've gone, one trip, not two)
@@ -7459,14 +7523,19 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // other way round, they were at their place the moment they set off, walked back out to the holder and were at their place again)
       else if (w.phase === 'skPut' && w.t > 0.5) { SKEWERS.s = putBackClean(SKEWERS.s); rattleSound(); go(kitchenRoute(home.at, w.pos), 'back') }
       else if (w.phase === 'sweepGo') walk(() => {
-        // (at the broken glass: facing it, a look at it before the broom's down, a word (item 1298, the owner's 「他應該氣撲撲的說，是誰打破的!」:
-        // the owner cross, who broke it, his face set and a huff (ownerWalker); the staff their word to the room, as before))
+        // (at the broken glass: facing it, a look at it before the broom's down (item 1298, the owner's 「他應該氣撲撲的說，是誰打破的!」: the
+        // owner cross, his face set and a huff (ownerWalker)); a word: the staff's to the room as they set to it (mind your step, I'll sweep
+        // it; the shards, I've got them), the keep-clear said the moment it broke (item 1329: spillCalled); the owner's cross one only if no
+        // one of the floor was about to say it then, his said as it broke)
         w.phase = 'sweepLook'
         const sp = SPILLS.list.find((x) => x.key === w.spill)
-        if (sp && frame.current) face(frame.current.worldToLocal(new THREE.Vector3(sp.at[0], sp.at[1], sp.at[2])))
-        const id = ownerServes ? 'owner' : crewAt(wi)?.id
-        const word = ownerServes ? LINES[lang].whoBroke(WHO_BROKE.n++) : LINES[lang].sweepSay(wi + (w.spill ?? 0))
-        if (id) STAFF_TALK.push(crewWord(performance.now() + wi, id, word, 2800))
+        if (sp && frame.current) face(frame.current.worldToLocal(SPILL_AT.set(sp.at[0], sp.at[1], sp.at[2])))
+        if (sp && (!ownerServes || !spillCalled.current.has(sp.key))) {
+          spillCalled.current.add(sp.key)
+          const id = ownerServes ? 'owner' : crewAt(wi)?.id
+          const word = ownerServes ? LINES[lang].whoBroke(WHO_BROKE.n++) : LINES[lang].sweepSay(sp.key % 2 === 0 ? 0 : 2)
+          if (id) STAFF_TALK.push(crewWord(performance.now() + wi, id, word, 2800))
+        }
       })
       else if (w.phase === 'sweepLook') { if (w.t > (ownerServes ? CROSS_S : LOOK_S)) { w.phase = 'sweep'; w.t = 0 } }
       else if (w.phase === 'sweep') {

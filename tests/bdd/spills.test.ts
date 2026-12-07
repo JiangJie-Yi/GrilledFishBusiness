@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { GO_SPAN, landingOf, pieceLeft, SHATTER_H, shardsOf, sweepOrder, sweeps } from '@/game/service/spills'
+import { GO_SPAN, landingOf, pieceLeft, SHATTER_H, shardsOf, stoolClear, sweepOrder, sweeps, sweepStand, SWEEP_STOOL_GAP, SWEEP_TURN_STEP, type StoolAt, type SweepPart } from '@/game/service/spills'
 
 feature('飲料摔到地上', () => {
   scenario('玻璃瓶從 0.4 公尺以上摔下會破', ({ given, then, and }) => {
@@ -28,11 +28,36 @@ feature('飲料摔到地上', () => {
     })
   })
 
-  scenario('外場有空就去掃；洗碗的、手上有菜要端的不去', ({ then, and }) => {
-    then('管外場的有空會去', () => { expect(sweeps('floor', false)).toBe(true) })
+  scenario('外場一有空，第一件事就是去掃碎玻璃（第 1329 項：有菜要端也先掃）', ({ then, and }) => {
+    then('管外場的有空就去，另一位閒著也一樣', () => { expect(sweeps('floor', false)).toBe(true); expect(sweeps('floor', true)).toBe(true) })
     and('只有一位外場（或老闆自己端）也會去', () => { expect(sweeps('all', false)).toBe(true) })
-    and('有兩位時管洗碗的不去', () => { expect(sweeps('dish', false)).toBe(false) })
-    and('有裝好的菜要端時先端菜', () => { expect(sweeps('floor', true)).toBe(false) })
+    and('有兩位、管外場的正閒著：由他去，管洗碗的不去', () => { expect(sweeps('dish', true)).toBe(false) })
+    and('管外場的正忙（端菜、收盤）：管洗碗的有空就去，不等他', () => { expect(sweeps('dish', false)).toBe(true) })
+  })
+})
+
+feature('掃碎玻璃時不碰到吧台椅（第 1329 項）', () => {
+  // (a sweeper as the game's: the hand on the pan's grip (its mesh 0.13 across about it), the pan, their feet; their scale 0.82, the broom's
+  // straw 0.66 of theirs out)
+  const parts: SweepPart[] = [{ x: -0.14, y: 0.08, z: 0.585, r: 0.07 }, { x: -0.155, y: 0.02, z: 0.68, r: 0.05 }, { x: -0.085, y: 0.02, z: 0.68, r: 0.05 }, { x: 0, y: 0.05, z: 0.02, r: 0.1 }]
+  const K = 0.8227, REACH = 0.66 * K
+  // (a row of stools along x, tucked under the bar to their -z, the aisle on their +z side)
+  const stools: StoolAt[] = [-0.6, 0, 0.6].map((x) => ({ x, z: 0, yaw: 0, k: 1.3 }))
+  const none = () => {}
+  scenario('碎玻璃在兩張椅子之間的走道邊：直直站過去，拿畚箕的手會碰到椅腳，換個角度站', ({ given, when, then, and }) => {
+    given('碎玻璃在第二、三張椅子之間，靠走道', (w) => { w.g = { x: 0.3, z: 0.15 }; w.a = { x: 0.3, z: 1.1 } })
+    and('從走道直直站過去，手或畚箕離椅子不到 2 公分', (w) => {
+      const st = { x: w.g.x, z: w.g.z + REACH }
+      expect(stoolClear(st.x, st.z, 0, -1, K, parts, stools)).toBeLessThan(SWEEP_STOOL_GAP)
+    })
+    when('找站的位置', (w) => { w.at = sweepStand(w.g.x, w.g.z, w.a.x, w.a.z, REACH, K, parts, stools, none) })
+    then('換了角度，最多轉 45 度', (w) => { expect(w.at.turn).not.toBe(0); expect(Math.abs(w.at.turn) * SWEEP_TURN_STEP).toBeLessThanOrEqual(Math.PI / 4 + 1e-9) })
+    and('手、畚箕與腳離每張椅子都有 2 公分以上', (w) => { expect(w.at.clear).toBeGreaterThanOrEqual(SWEEP_STOOL_GAP) })
+    and('掃帚照樣搆得到：站的地方離碎玻璃正好是掃帚的長度', (w) => { expect(Math.hypot(w.at.x - w.g.x, w.at.z - w.g.z)).toBeCloseTo(REACH, 6) })
+  })
+  scenario('旁邊沒有椅子：照舊直直站過去', ({ when, then }) => {
+    when('碎玻璃在走道中間，離椅子很遠', (w) => { w.at = sweepStand(0.3, 1.2, 0.3, 2, REACH, K, parts, stools, none) })
+    then('不轉，站在碎玻璃正前方掃帚的長度', (w) => { expect(w.at.turn).toBe(0); expect(w.at.x).toBeCloseTo(0.3, 6); expect(w.at.z).toBeCloseTo(1.2 + REACH, 6) })
   })
 })
 
