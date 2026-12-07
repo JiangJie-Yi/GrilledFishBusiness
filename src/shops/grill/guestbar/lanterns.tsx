@@ -333,11 +333,28 @@ export function Chochin({ mark, style = 'red', big = false }: { mark: string; st
   )
 }
 
-/** how far beyond the grill's lantern the fish lantern hangs, along the doorway's face; the cord from the beam to its ring */
+/** how far beyond the grill's lantern the fish lantern hangs, along the doorway's face; the lantern's top under its frame's origin (its cord
+ * ran this far, from the old arm's ring; item 1311 has it from the new arm's, higher) */
 export const FISH_LANTERN_OUT = 0.44
 const FISH_LANTERN_CORD = 0.1
-/** the arm it hangs from, out of the wall's end (its own frame's units, before its scale) */
-const FISH_ARM = 0.42
+/** (item 1311) the arm it hangs from, from over its ring back to the shop front's corner: the beam's north end (look-door x 0.712, 0.2 to 0.34
+ * out, 1.704 to 1.819 up; this frame, measured tests/e2e/_fishframe1311.mjs: its middle at 0.896, 1.515, 0.550 there, 0.733 to the metre,
+ * its x the street's way, its z back toward the door). It came straight back toward the shop after the owner's quarter turn, its end 17 cm
+ * off the north wall's end and 15 cm under the beam, touching nothing (the eave over it till item 1297): now level, its foot just over the
+ * wall's top (1.725), across to the middle of the beam's end and on into it, its end's corners 1 cm in from its face and 2 cm from its back
+ * (its own frame's units, before its scale) */
+const FISH_ARM_TO = { x: -0.3814, y: 0.3139, z: 0.2507 }
+const FISH_ARM_RUN = Math.hypot(FISH_ARM_TO.x, FISH_ARM_TO.z)
+/** how far on past the beam's end face it goes (along it), and out past its ring */
+const FISH_ARM_IN = 0.0655
+const FISH_ARM_TIP = 0.03
+const FISH_ARM = FISH_ARM_TIP + FISH_ARM_RUN + FISH_ARM_IN
+const FISH_ARM_YAW = Math.atan2(FISH_ARM_TO.z, -FISH_ARM_TO.x)
+const FISH_ARM_MID = (FISH_ARM_RUN + FISH_ARM_IN - FISH_ARM_TIP) / 2
+const FISH_ARM_AT: [number, number, number] = [FISH_ARM_TO.x / FISH_ARM_RUN * FISH_ARM_MID, FISH_ARM_TO.y, FISH_ARM_TO.z / FISH_ARM_RUN * FISH_ARM_MID]
+/** the ring screwed up into the arm's foot over the lantern, and the cord's top through it */
+const FISH_RING_Y = FISH_ARM_TO.y - 0.024
+const FISH_CORD_TOP = FISH_ARM_TO.y - 0.03
 const FISH_LANTERN_URL = import.meta.env.BASE_URL + 'models/fishLantern.glb'
 useGLTF.preload(FISH_LANTERN_URL)
 /** the fish's radius down its length (t 0 its head's top, 1 the root of its tail), as blender/fishlantern.py turns it: to paint its flowers
@@ -513,6 +530,11 @@ export function FishLantern() {
   const fishUnder = useRef<THREE.Sprite>(null)
   /** how lit it is (0 out .. 1 lit), going to its switch's way over some 0.4 s */
   const lit = useRef(getLights().door ? 1 : 0)
+  /** (item 1311) when it starts to sway (its clock's time): not till it's shown. Its piece is turned and sized about the middle of its box
+   * (Movable, a hanging one's), measured as it's put up and kept out of sight till then: taken with it hanging straight, the same every time;
+   * taken wherever its sway was, the lantern and its arm came up as much as a centimetre off from one load to the next */
+  const swayFrom = useRef(-1)
+  const root = useRef<THREE.Group>(null)
   const { model, fish, papers } = useMemo(() => {
     const r = gltf.scene.clone(true)
     const papers: THREE.MeshToonMaterial[] = []
@@ -564,19 +586,25 @@ export function FishLantern() {
     for (const m of papers) paperColour(m, k, flame, '#fff4dc')
     if (fishGlow.current) fishGlow.current.material.opacity = 0.55 * k
     if (fishUnder.current) fishUnder.current.material.opacity = 0.35 * k
-    if (hang.current) { hang.current.rotation.z = Math.sin(t * 0.8) * 0.025; hang.current.rotation.x = Math.sin(t * 0.55 + 1) * 0.015 }
-    fish.rotation.z = Math.sin(t * 0.8 - 0.7) * 0.045
+    if (swayFrom.current < 0 && root.current) {
+      let shown = true
+      for (let o: THREE.Object3D | null = root.current; o; o = o.parent) if (!o.visible) { shown = false; break }
+      if (shown) swayFrom.current = t + 0.5
+    }
+    const u = swayFrom.current < 0 ? 0 : Math.min(1, Math.max(0, (t - swayFrom.current) / 2)), sway = u * u * (3 - 2 * u)
+    if (hang.current) { hang.current.rotation.z = Math.sin(t * 0.8) * 0.025 * sway; hang.current.rotation.x = Math.sin(t * 0.55 + 1) * 0.015 * sway }
+    fish.rotation.z = Math.sin(t * 0.8 - 0.7) * 0.045 * sway
   })
   return (
-    <group>
-      {/* (hung from the end of a wooden arm out of the wall's end beside the doorway, square to the street: there's no eave out there) */}
-      <mesh position={[-FISH_ARM / 2 + 0.03, 0.03, 0]}>
+    <group ref={root}>
+      {/* (hung from the end of a wooden arm out of the shop front's corner, past the wall's end beside the doorway: there's no eave out there) */}
+      <mesh position={FISH_ARM_AT} rotation-y={FISH_ARM_YAW}>
         <boxGeometry args={[FISH_ARM, 0.045, 0.05]} />
         <meshToonMaterial color="#3a2416" />
       </mesh>
-      <mesh position={[0, 0.006, 0]} rotation-y={Math.PI / 2}><torusGeometry args={[0.012, 0.0028, 5, 10]} /><meshToonMaterial color="#2a2622" /></mesh>
-      <mesh position-y={-FISH_LANTERN_CORD / 2}>
-        <cylinderGeometry args={[0.003, 0.003, FISH_LANTERN_CORD, 4]} />
+      <mesh position-y={FISH_RING_Y} rotation-y={Math.PI / 2 + FISH_ARM_YAW}><torusGeometry args={[0.012, 0.0028, 5, 10]} /><meshToonMaterial color="#2a2622" /></mesh>
+      <mesh position-y={(FISH_CORD_TOP - FISH_LANTERN_CORD) / 2}>
+        <cylinderGeometry args={[0.003, 0.003, FISH_CORD_TOP + FISH_LANTERN_CORD, 4]} />
         <meshBasicMaterial color="#1a0d08" />
       </mesh>
       <group ref={hang} position-y={-FISH_LANTERN_CORD}>

@@ -297,7 +297,11 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
           doorway, and the leaves had to stop short of it, the way left open narrower than a customer) */}
       {/* (and beyond it the fish lantern, a round one with a fish hung under it (the owner's, after their photograph of one)) */}
       {/* (turned a quarter round, its fish's side to the street, and a little bigger: 1.15 times (the owner's: 1.3, then a little smaller)) */}
-      <Movable id="fishlantern" label="魚燈" baseTurn={[0, -90, 0]} baseScale={1.15}><group position={[(W / 2 * NOREN_WIDE + 0.12) + FISH_LANTERN_OUT, H - 0.08, 0.47]} scale={0.85 * ROOM_K} {...FISH_LANTERN_SAYS}><FishLantern /></group></Movable>
+      {/* (item 1311: a hanging piece is turned and sized about the middle of its box (Movable, HANGS), and its arm reaches back to the shop
+          front's corner now, higher and longer: that middle moved, and the lantern with it, 4.5 cm along the doorway, 7.8 cm out and 1.4 cm
+          down; put back where it hung, held still (a shift here is the same shift there, its middle going with it: tests/e2e/_back1311.mjs,
+          outside git)) */}
+      <Movable id="fishlantern" label="魚燈" baseTurn={[0, -90, 0]} baseScale={1.15}><group position={[(W / 2 * NOREN_WIDE + 0.12) + FISH_LANTERN_OUT - 0.0454, H - 0.08 + 0.0136, 0.47 - 0.0781]} scale={0.85 * ROOM_K} {...FISH_LANTERN_SAYS}><FishLantern /></group></Movable>
       {/* the noren: three panels side by side, hung from a bamboo rod under the lintel, the rod by a cord at each end from the beam above */}
       <Movable id="noren" label="門簾" blocks>
         {/* (fades when it stands between the camera and what's looked at, as the other hangings do: see OccluderFade) */}
