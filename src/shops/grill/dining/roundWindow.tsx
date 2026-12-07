@@ -1082,6 +1082,14 @@ const DAYLIGHT = (() => {
 // (item 1250: and as open as the shoji is (`open`, 0..1): shut, the lattice's bars dark across it and its lower half's paper letting no sun
 // straight through, that half of the patch (its end by the wall, where the window's foot throws its light) only a soft glow off the paper;
 // slid open, the halves in the wall: all of it, no bars)
+// (item 1268, the owner's 「有光進來的感覺很好，但這一圈光太生硬」: its edge soft and wide, the light let out into the floor round it as the
+// sun's patch through a window is with the glow off it: full over its middle, fading over its outer half to nothing at the picture's edge
+// (FALL_EDGE: a smoothstep's ramp from FALL_FULL of the way out); it was a disc blurred 5 pixels, its light gone within 2% of its radius on
+// the floor, a hard ring round it, the more so slid open (no bars across it) and brighter (item 1250))
+const FALL_FULL = 0.45, FALL_EDGE = [0, FALL_FULL, 0.55, 0.65, 0.72, 0.8, 0.88, 0.94, 1].map((k) => {
+  const t = Math.max(0, Math.min(1, (k - FALL_FULL) / (1 - FALL_FULL)))
+  return [k, +(0.95 * (1 - t * t * (3 - 2 * t))).toFixed(3)] as const
+})
 function paintFall(cover: number, open = 0) {
   const c = DAYLIGHT.fallCanvas
   if (!c || !DAYLIGHT.fall) return
@@ -1093,9 +1101,10 @@ function paintFall(cover: number, open = 0) {
   f.clearRect(0, 0, W, H)
   f.save()
   f.scale(W / 128, 1)
-  f.filter = 'blur(5px)'
-  f.fillStyle = 'rgba(255,255,255,0.95)'
-  f.beginPath(); f.arc(64, 64, 52, 0, Math.PI * 2); f.fill()
+  const fall = f.createRadialGradient(64, 64, 0, 64, 64, 63)
+  for (const [k, a] of FALL_EDGE) fall.addColorStop(k, `rgba(255,255,255,${a})`)
+  f.fillStyle = fall
+  f.fillRect(0, 0, 128, 128)
   f.globalCompositeOperation = 'destination-out'
   if (open < 0.999) {
     f.filter = 'blur(9px)'
