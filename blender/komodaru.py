@@ -14,7 +14,7 @@ addresses (real ones; docs/MODELING.md: no real brands) taken off the print (eac
 it), their inks' colours kept, and made-up ones printed in their places in those inks (八雲泉, 瑞雲錦, 霧ノ松, as before; none a real
 brewer's nor the shop's own name: item 399).
 
-It's all then painted again from that as a cartoon (item 1296, the owner's, 2026-12-07, of the stack by the door: 「材質質感能調成卡通嗎?
+It's all then painted again from that as a cartoon (item 1296, the owner's, 2026-12-07, with a picture of the stack: 「材質質感能調成卡通嗎?
 然後這底下黑黑的是?」: the black under each was the scan's own, the floor's shadow and the hollow each stood in, baked in with its straw),
 flat, in the scan's colours made lighter and a little more vivid (its straw's, its labels' paper's, its rope's: the middle of each, its
 shadows and glints left out): the straw a mat of rows, a darker line binding each and the straws standing in them as short strokes,
