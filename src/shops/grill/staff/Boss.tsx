@@ -4,7 +4,7 @@ import { useGLTF } from '@react-three/drei'
 import { Html } from '@/scene/interact/Html'
 import * as THREE from 'three'
 import { bakeable } from '@/scene/render/StaticBatch'
-import { OUTFIT_DEFAULT, colourOf, getOutfit, outfitKey, recolourPixels, subscribeOutfit, type Dye, type Outfit } from '@/game/staff/bossOutfit'
+import { OUTFIT_DEFAULT, colourOf, getOutfit, nightwearPixels, outfitKey, recolourPixels, subscribeOutfit, type Dye, type Outfit } from '@/game/staff/bossOutfit'
 import { OUTFIT_PARTS, type OutfitPart } from '@/data/bossOutfit'
 import { atlasModel, repaintPatch } from '@/scene/render/atlasMerge'
 import { airbrush, gradientMap } from '@/scene/people/Person3D'
@@ -185,12 +185,29 @@ function regionsAt(regions: Pic, w: number, h: number) {
   return at
 }
 const dye = (part: keyof typeof PART_BASE, to: [number, number, number] | null) => (to ? { base: PART_BASE[part], target: to } : null)
-/** (item 1244, the owner's 「老闆跟員工下班時候也會利用時間去洗澡」) out of his bath, his own yukata: a plain deep brown (焦茶, not the staff's
- * indigo ones), his coat, apron and trousers all of it, the apron's letters and edge gone in it (a plain dye); the tenugui round his head a
- * plain white towel now, his hair under it drying */
-const YUKATA_CLOTH: [number, number, number] = [0.3, 0.24, 0.19], YUKATA_TOWEL: [number, number, number] = [0.93, 0.92, 0.88]
-const robe = (part: keyof typeof PART_BASE, to: [number, number, number]): Dye => ({ base: PART_BASE[part], target: to, flat: true })
-/** him into his yukata after his bath, or back into his clothes as he gets up (the same pictures dressed again: nothing made) */
+/** (item 1244, the owner's 「老闆跟員工下班時候也會利用時間去洗澡」) out of his bath, his own nightwear till he's up in the morning. Item 1285,
+ * the owner's 「睡衣好看點」: it was his clothes dyed a plain brown (焦茶), his kappōgi's cream collar crossed the wrong way for a robe, the
+ * apron's cord and bow and his gold pin left on it, and his tenugui a plain white towel (from over his futon, half his head a blank white,
+ * 「貼圖怪怪的」); now a 寝間着 of its own (game/staff/bossOutfit's nightwearPixels: brown cotton in a cream 翁格子, its collar and a soft sash
+ * navy, crossed left over right), painted once (NIGHT) and drawn over his body's picture, and his own tenugui as he wears it by day */
+const NIGHT: { px: Uint8ClampedArray | null; of: unknown } = { px: null, of: null }
+/** his nightwear's picture, painted the first time it's wanted (or while the page is idle before that: nightwearSoon) */
+function nightwearOf(img: Pic, partOf: Uint8Array) {
+  if (NIGHT.px && NIGHT.of === img) return NIGHT.px
+  const p = pixelsOf(img), px = new Uint8ClampedArray(p.src.length)
+  nightwearPixels(p.src, px, partOf, img.width, img.height)
+  NIGHT.px = px; NIGHT.of = img
+  return px
+}
+/** (painting it is some tens of milliseconds: done while the page is idle once he's dressed, not as he comes out of his bath) */
+function nightwearSoon(img: Pic, regions: Pic) {
+  if (NIGHT.of === img || typeof window === 'undefined') return
+  const go = () => { if (NIGHT.of !== img) nightwearOf(img, regionsAt(regions, img.width, img.height)) }
+  const idle = (window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number }).requestIdleCallback
+  if (idle) idle(go, { timeout: 8000 })
+  else setTimeout(go, 3000)
+}
+/** him into his nightwear after his bath, or back into his clothes as he gets up (the same pictures dressed again: nothing made) */
 export function setBossYukata(on: boolean) {
   if (DRESS.yukata === on) return
   DRESS.yukata = on
@@ -223,11 +240,21 @@ export function dressBoss(outfit: Outfit, regions: Pic | null) {
   const changed = (...ps: OutfitPart[]) => swap || ps.some((p) => outfit[p] !== was[OUTFIT_PARTS.indexOf(p)]) || (!!regions && wasPlain)
   DRESS.worn = key
   if (DRESS.body && regions && changed('coat', 'apron', 'trousers')) {
-    repaint(DRESS.body, regionsAt(regions, DRESS.body.width, DRESS.body.height), DRESS.yukata
-      ? [robe('coat', YUKATA_CLOTH), robe('apron', YUKATA_CLOTH), robe('trousers', YUKATA_CLOTH)]
-      : [dye('coat', colourOf(outfit, 'coat')), dye('apron', colourOf(outfit, 'apron')), dye('trousers', colourOf(outfit, 'trousers'))])
+    const partOf = regionsAt(regions, DRESS.body.width, DRESS.body.height)
+    if (DRESS.yukata) {
+      // (item 1285: his nightwear's own picture over his body's)
+      const p = pixelsOf(DRESS.body)
+      p.d.data.set(nightwearOf(DRESS.body, partOf))
+      p.g.putImageData(p.d, 0, 0)
+      repaintPatch(DRESS.mat!, DRESS.body, p.c)
+    } else {
+      repaint(DRESS.body, partOf, [dye('coat', colourOf(outfit, 'coat')), dye('apron', colourOf(outfit, 'apron')), dye('trousers', colourOf(outfit, 'trousers'))])
+      nightwearSoon(DRESS.body, regions)
+    }
   }
-  if (changed('headband')) for (const b of DRESS.bands) repaint(b, null, [DRESS.yukata ? robe('headband', YUKATA_TOWEL) : dye('headband', colourOf(outfit, 'headband'))])
+  // (his tenugui as chosen, in his nightwear too (item 1285: it was a plain white towel then): drawn again as its colour's changed, not as
+  // he changes)
+  if (outfit.headband !== was[OUTFIT_PARTS.indexOf('headband')]) for (const b of DRESS.bands) repaint(b, null, [dye('headband', colourOf(outfit, 'headband'))])
   if (changed('towel')) {
     const to = colourOf(outfit, 'towel')
     const c = to && new THREE.Color().setRGB(to[0], to[1], to[2], THREE.SRGBColorSpace)
@@ -303,6 +330,9 @@ type BedTrip = { phase: 'off' | 'go' | 'lay' | 'sleep' | 'rise' | 'awake' | 'rel
   /** (items 1110, 1111) how far his legs are out along the futon (0 under him .. 1 along it, his hips' part turned forward): sat on it, lying
    * on it, sitting up in it; how far he's leant forward (getting up off it); his glasses off by his pillow */
   legs?: number; lean?: number; specs?: boolean
+  /** (item 1285) which way his face turns on his pillow as he sleeps: 1 to his left, -1 to his right (the room's side of him: his futon lies
+   * along the wall by the staff's door) */
+  roomSide?: number
   /** (item 1201) his way to his futon kept while he's gone to the shrine (to go back by, wanted); which way he faces there; the business day
    * he last went (once a night); how many claps so far */
   goPts?: THREE.Vector3[]; prayYaw?: number; prayDay?: number; claps?: number
@@ -328,19 +358,33 @@ const LOVE_BITS = [0, 1, 2, 3, 4] as const
 const NECK_UP = 0.12, NECK_BACK = 0.05
 /**
  * (item 1274) his head (and his moustache, on a bone of its own beside it) turned `a` about his neck's top (styledBoss's `nod`): forward as
- * it's more than 0; set every frame (0: as it rests). Nothing made
+ * it's more than 0; and (item 1285) `turn` about his neck, his face to his left as it's more than 0 (asleep, to the room); set every frame
+ * (0: as it rests). Nothing made
  */
-function nodHead(head: THREE.Object3D | undefined, tache: THREE.Object3D | undefined, a: number) {
+const NOD_Q = new THREE.Quaternion(), NOD_E = new THREE.Euler(0, 0, 0, 'YXZ'), NOD_V = new THREE.Vector3()
+function nodHead(head: THREE.Object3D | undefined, tache: THREE.Object3D | undefined, a: number, turn = 0) {
   const n = head?.userData.nod as { rest: number[]; neck: number[] } | undefined
   if (!head || !n) return
-  const c = Math.cos(a), s = Math.sin(a), ny = n.neck[1], nz = n.neck[2], y = n.rest[1] - ny, z = n.rest[2] - nz
-  head.position.set(n.rest[0], ny + y * c - z * s, nz + y * s + z * c)
-  head.rotation.x = a
+  NOD_Q.setFromEuler(NOD_E.set(a, turn, 0, 'YXZ'))
+  const [nx, ny, nz] = n.neck
+  NOD_V.set(n.rest[0] - nx, n.rest[1] - ny, n.rest[2] - nz).applyQuaternion(NOD_Q)
+  head.position.set(nx + NOD_V.x, ny + NOD_V.y, nz + NOD_V.z)
+  head.quaternion.copy(NOD_Q)
   if (tache && tache.parent === head.parent) {
-    const ty = tache.position.y - ny, tz = tache.position.z - nz
-    tache.position.set(tache.position.x, ny + ty * c - tz * s, nz + ty * s + tz * c)
-    tache.rotation.x = a
+    NOD_V.set(tache.position.x - nx, tache.position.y - ny, tache.position.z - nz).applyQuaternion(NOD_Q)
+    tache.position.set(nx + NOD_V.x, ny + NOD_V.y, nz + NOD_V.z)
+    tache.quaternion.copy(NOD_Q)
   }
+}
+/** (item 1285, the owner's 「老闆貼圖怪怪的」: asleep, his face up at the ceiling was seen from the room edge on, squeezed into a corner of his
+ * head, half of it his white towel) how far his head's turned on his pillow as he sleeps, to the room */
+const SLEEP_TURN = 0.55
+/** (item 1285) the room's side of him as he lies on his futon (his feet at `foot`'s end, his head at `head`'s; on his back he faces from his
+ * head to his feet before he lies back, his left a quarter to the left of that): 1 his left, -1 his right; the room's way from the staff's
+ * door (`door`, behind it, to `front`, the floor before it: his futon's along that wall) */
+function roomSideOf(door: THREE.Vector3, front: THREE.Vector3, foot: THREE.Vector3, head: THREE.Vector3) {
+  const hx = head.x - foot.x, hz = head.z - foot.z
+  return (front.x - door.x) * -hz + (front.z - door.z) * hx >= 0 ? 1 : -1
 }
 /** (dev: `__bossPray.on = true`, every night he goes to bed he goes to the shrine first; `__bossPray.am = true`, the morning's prayer at
  * his next free moment, the shop shut, whatever the hour) */
@@ -2415,6 +2459,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         bd.bar = bd.foot.distanceTo(bd.head) / FUTON.L
         bd.feet = bd.foot.clone().lerp(bd.head, FEET_IN / FUTON.L)
         bd.off = bd.foot.clone().lerp(bd.head, -0.14 / FUTON.L)
+        bd.roomSide = roomSideOf(mine(w.door), mine(w.doorFront), bd.foot, bd.head)
         bd.phase = 'go'
         BOSS_BODY.bed = 'going'; BOSS_BODY.since = performance.now()
         // (a word as he sets off, worn out; gone again as his muttering's are, once it's said and read)
@@ -2777,6 +2822,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
             bd.bar = bd.foot.distanceTo(bd.head) / FUTON.L
             bd.feet = bd.foot.clone().lerp(bd.head, FEET_IN / FUTON.L)
             bd.off = bd.foot.clone().lerp(bd.head, -0.14 / FUTON.L)
+            bd.roomSide = roomSideOf(mine(w.door), mine(w.doorFront), bd.foot, bd.head)
             bd.phase = 'go'
             TO_BED.now = false
             BOSS_BODY.bed = 'going'; BOSS_BODY.since = performance.now()
@@ -3248,8 +3294,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     if (act === 'wave') b.position.y += Math.max(0, Math.sin(s.t * 5)) * 0.015
     // (item 444: on his futon: lain back about his feet onto his back, lifted onto it by his back's depth; breathing slow asleep; bent over it
     // as he spreads it out and folds it up)
-    // (item 1274: his head's nod, as he bows at the shrine)
-    let nod = 0
+    // (item 1274: his head's nod, as he bows at the shrine; item 1285: and turned on his pillow as he sleeps)
+    let nod = 0, turn = 0
     if (bedOn) {
       const bend = bd.phase === 'lay' && bd.lie === 0 && !(ff.unroll >= 1 && ff.pillow >= 1) ? 0.5 : bd.phase === 'rise' && ff.fold > 0 && ff.fold < 1 ? 0.45 : 0
       const legs = bd.legs ?? 0
@@ -3260,6 +3306,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         // sat up about his middle, not stood up stiff about his feet at the futon's foot)
         const th = bd.lie * (1 - stirUp(bd)) * Math.PI / 2 - (bd.lean ?? 0)
         b.rotation.x = -th
+        // (item 1285: his face to the room as he's all but flat on his back, straight again as he sits up)
+        turn = SLEEP_TURN * (bd.roomSide ?? 1) * THREE.MathUtils.smoothstep(bd.lie * (1 - stirUp(bd)), 0.75, 1)
         if (parts.hips) parts.hips.rotation.x = -(Math.PI / 2 - th) * legs
         const c = Math.cos(th), sn = Math.sin(th)
         b.position.z = legs * (-hipJ.y - (-hipJ.y * sn + hipJ.z * c))
@@ -3638,7 +3686,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // (his moustache bobbing: with each breath, and up and down as he talks)
     if (parts.moustache) parts.moustache.position.set(tache.x, tache.y + Math.sin(T * 1.6) * 0.003 + (face === 'talk' ? 0.006 : 0), tache.z)
     // (item 1274: his head nodded on his neck as he bows, his moustache with it; upright again otherwise)
-    nodHead(parts.head, parts.moustache, nod)
+    nodHead(parts.head, parts.moustache, nod, turn)
   })
   /** (item 624) shaken where he sleeps: up if there's something to get up for (the shop opening, someone at his fire: BOSS_BED.wanted),
    * else he stirs, mutters and sleeps on */

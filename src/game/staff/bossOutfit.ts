@@ -68,6 +68,141 @@ export function recolourPixels(src: ArrayLike<number>, out: { [i: number]: numbe
   }
 }
 
+// ---- (item 1285, the owner's 「睡衣好看點」) his own nightwear after his bath, painted over his clothes on his body's picture
+/**
+ * His body's picture as blender/boss.py lays it out: u round him from his front (toward his left, +x, as it grows), v up him from his feet
+ * (the picture's top row the top of him) to `top`; his shape's radius up him (`profile`: height, radius; his own units, boss.py's PROFILE
+ * stood up by its BH), where his coat's hem and his apron's cord come, how far round either way his apron goes, and `dy` (boss.py's DY, the
+ * collar's heights are from it)
+ */
+export const BODY_MAP = {
+  top: 0.6,
+  profile: [[0.00992, 0.08], [0.0372, 0.155], [0.0868, 0.21], [0.2108, 0.2546], [0.2976, 0.262], [0.4836, 0.225], [0.5456, 0.19], [0.5828, 0.14]] as const,
+  hem: 0.2108, belt: 0.2914, apronA: (68 * Math.PI) / 180, dy: 0.12,
+}
+/** his radius at height `y` (boss.py's rb) */
+export function bodyRadius(y: number) {
+  const p = BODY_MAP.profile
+  if (y < p[0][0]) return p[0][1]
+  for (let i = 0; i + 1 < p.length; i++) if (y <= p[i + 1][0]) return p[i][1] + ((p[i + 1][1] - p[i][1]) * (y - p[i][0])) / (p[i + 1][0] - p[i][0])
+  return 0
+}
+/**
+ * (item 1285) the owner's nightwear (寝間着): brown cotton in a cream 翁格子 (a broad check, two fine lines through each, as an old man's
+ * is), its collar and its soft sash (兵児帯) navy, the sash tied in a bow at his left front, the white of his undershirt in the V at his
+ * neck. Crossed left over right (右前: the left side's collar from his left shoulder down across him to his right, the right side's under
+ * it, showing above it only): his kappōgi's picture has them the other way (boss.py), which a robe mustn't (左前 is how the dead are dressed).
+ * `round`: the checks round him; `broad`, `fine`: the lines' widths (of a check); `broadK`, `fineK`: how much each shows; `sash`: half the
+ * sash's width; `bowAt`: its bow's place round him from his front toward his left (radians)
+ */
+export const NIGHTWEAR = {
+  cloth: [0.37, 0.27, 0.2], check: [0.9, 0.85, 0.74], navy: [0.16, 0.2, 0.32], under: [0.92, 0.9, 0.84],
+  round: 16, broad: 0.1, fine: 0.04, broadK: 0.5, fineK: 0.28, sash: 0.032, bowAt: 0.95,
+} as const
+/** the collar's bands on his front (x across him, his left +; y up him; his units): the V of his undershirt at the neck; the right side's
+ * band (under, from his right shoulder in to his middle); the left side's (over it, from his left shoulder down across to his right); and
+ * each one's width */
+const DY = BODY_MAP.dy
+const NECK_V = [[-0.08, 0.44 + DY], [0, 0.385 + DY], [0.08, 0.44 + DY]] as const, NECK_W = 0.03
+const UNDER = [[-0.1, 0.43 + DY], [0, 0.32 + DY]] as const, UNDER_W = 0.05
+const OVER = [[0.1, 0.43 + DY], [-0.14, 0.24 + DY]] as const, OVER_W = 0.055
+/** a band's edge: this wide (his units), its shade */
+const EDGE = 0.004, EDGE_K = 0.72
+/** the sash's bow (his units, round him from the bow's middle, and up from the sash's): its two loops' middles and their half sizes, its knot's
+ * half size, its two tails (from, to, width) */
+const BOW = { loopX: 0.042, loopY: 0.008, loopW: 0.042, loopH: 0.026, knotW: 0.014, knotH: 0.02, tail: [[0.006, -0.012], [0.03, -0.085]] as const, tailW: 0.022 }
+const SIDES = [-1, 1] as const
+/** each part's own colour as painted (boss.py's COAT, APRON, PANTS), a pixel's shade measured against it */
+const PART_LUM = [0.2126 * 0.96 + 0.7152 * 0.94 + 0.0722 * 0.9, 0.2126 * 0.12 + 0.7152 * 0.16 + 0.0722 * 0.28, 0.2126 * 0.2 + 0.7152 * 0.25 + 0.0722 * 0.4]
+const segDist = (x: number, y: number, x0: number, y0: number, x1: number, y1: number) => {
+  const dx = x1 - x0, dy = y1 - y0
+  const t = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy)))
+  return Math.hypot(x - x0 - t * dx, y - y0 - t * dy)
+}
+/** how much of a pixel a line `half` wide (in pixels) covers, `d` pixels from its middle */
+const cover = (d: number, half: number) => Math.max(0, Math.min(1, half - d + 0.5))
+/**
+ * (item 1285) his body's picture (`src`, RGBA bytes, `w` by `h`; `partOf` each pixel's part: 1 the coat, 2 the apron, 3 the trousers, 0 the
+ * rest) painted as his nightwear into `out`: the cloth's checks over all of him, the shade of each of his clothes' pixels against its own
+ * colour kept (its folds and creases; no lighter than FLAT_MOST, so the apron's letters and waves are gone; its darker edges taken off), the
+ * rest (his collar's bands, the apron's cord and bow, his pin) the plain cloth; the sash round his waist and its bow, the collar over it all
+ */
+export function nightwearPixels(src: ArrayLike<number>, out: { [i: number]: number; length: number }, partOf: ArrayLike<number> | null, w: number, h: number, nw = NIGHTWEAR) {
+  const { top, belt, hem, apronA } = BODY_MAP
+  const checkH = (2 * Math.PI * 0.262) / nw.round, pxU = w / nw.round, pxV = (h / top) * checkH, pxY = h / top
+  // (across: each column's angle round him from his front, and where it is in a check)
+  const aws = new Float32Array(w), sinA = new Float32Array(w), cosA = new Float32Array(w), vert = new Float32Array(w)
+  for (let i = 0; i < w; i++) {
+    const u = (i + 0.5) / w
+    const a = ((((u * 2 * Math.PI + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI
+    aws[i] = a; sinA[i] = Math.sin(a); cosA[i] = Math.cos(a)
+    const c = (u * nw.round) % 1, d = Math.min(c, 1 - c), f = Math.min(Math.abs(c - 1 / 3), Math.abs(c - 2 / 3))
+    vert[i] = Math.max(nw.broadK * cover(d * pxU, (nw.broad / 2) * pxU), nw.fineK * cover(f * pxU, (nw.fine / 2) * pxU))
+  }
+  const rBelt = bodyRadius(belt), [n0, n1, n2] = nw.navy
+  for (let j = 0, p = 0; j < h; j++) {
+    const y = (1 - (j + 0.5) / h) * top, r = bodyRadius(y)
+    const c = (y / checkH) % 1, d = Math.min(c, 1 - c), f = Math.min(Math.abs(c - 1 / 3), Math.abs(c - 2 / 3))
+    const horiz = Math.max(nw.broadK * cover(d * pxV, (nw.broad / 2) * pxV), nw.fineK * cover(f * pxV, (nw.fine / 2) * pxV))
+    const sashD = Math.abs(y - belt), inSash = sashD < nw.sash + 0.002, hemBand = y >= hem && y < hem + 0.01
+    for (let i = 0; i < w; i++, p++) {
+      const q = p * 4, part = partOf ? partOf[p] : 1
+      // ---- the shade of his clothes' picture here, against its own colour
+      let k = 1
+      if (part >= 1 && part <= 3) {
+        k = (0.2126 * src[q] + 0.7152 * src[q + 1] + 0.0722 * src[q + 2]) / 255 / PART_LUM[part - 1]
+        if (part === 2) k /= Math.max(0.75, Math.min(1, (apronA - Math.abs(aws[i])) / 0.08))
+        if (part === 1 && hemBand) k /= 0.84
+        k = Math.max(0.55, Math.min(FLAT_MOST, k))
+      }
+      // ---- the cloth: its checks, the lines crossing a little lighter still
+      const s = 1 - (1 - vert[i]) * (1 - horiz)
+      let cr = nw.cloth[0] + (nw.check[0] - nw.cloth[0]) * s, cg = nw.cloth[1] + (nw.check[1] - nw.cloth[1]) * s, cb = nw.cloth[2] + (nw.check[2] - nw.cloth[2]) * s
+      // ---- the sash round his waist: navy, a soft sheen along it, its edges darker; its bow at his left front
+      if (inSash) {
+        const sheen = 0.93 + 0.07 * Math.sin(aws[i] * 90) + 0.04 * Math.cos(((y - belt) / nw.sash) * Math.PI * 1.5)
+        const e = Math.abs(sashD - nw.sash) * pxY < EDGE * pxY ? EDGE_K : 1
+        const m = cover(sashD * pxY, nw.sash * pxY)
+        cr += (n0 * sheen * e - cr) * m; cg += (n1 * sheen * e - cg) * m; cb += (n2 * sheen * e - cb) * m
+      }
+      const bs = (aws[i] - nw.bowAt) * rBelt, by = y - belt
+      if (Math.abs(bs) < 0.1 && by > -0.1 && by < 0.05) {
+        let m = 0, e = 1, lift = 1
+        for (const sd of SIDES) {
+          const td = segDist(bs, by, sd * BOW.tail[0][0], BOW.tail[0][1], sd * BOW.tail[1][0], BOW.tail[1][1])
+          if (td < BOW.tailW / 2) { m = 1; e = td > BOW.tailW / 2 - EDGE ? EDGE_K : 1; lift = 0.95 }
+        }
+        for (const sd of SIDES) {
+          const lp = Math.hypot((bs - sd * BOW.loopX) / BOW.loopW, (by - BOW.loopY) / BOW.loopH)
+          if (lp < 1) { m = 1; e = lp > 0.86 ? EDGE_K : 1; lift = 1.04 + 0.06 * Math.max(0, (by - BOW.loopY) / BOW.loopH) }
+        }
+        if (Math.abs(bs) < BOW.knotW && Math.abs(by - 0.002) < BOW.knotH) {
+          m = 1; lift = 0.98; e = Math.abs(bs) > BOW.knotW - EDGE || Math.abs(by - 0.002) > BOW.knotH - EDGE ? EDGE_K : 1
+        }
+        if (m) { cr = n0 * lift * e; cg = n1 * lift * e; cb = n2 * lift * e }
+      }
+      // ---- the collar on his front: the undershirt's V at his neck, the right side's band under, the left side's over it
+      if (cosA[i] > 0 && y > 0.3) {
+        const x = r * sinA[i]
+        let col: readonly number[] | null = null, kk = 1, e2 = 1
+        const dn = Math.min(segDist(x, y, NECK_V[0][0], NECK_V[0][1], NECK_V[1][0], NECK_V[1][1]), segDist(x, y, NECK_V[1][0], NECK_V[1][1], NECK_V[2][0], NECK_V[2][1]))
+        if (dn < NECK_W / 2) { col = nw.under; e2 = NECK_W / 2 - dn < EDGE ? EDGE_K : 1 }
+        // (the right side's band shows above the left side's middle only: the left's over it below that)
+        const overY = OVER[0][1] + ((OVER[1][1] - OVER[0][1]) * (x - OVER[0][0])) / (OVER[1][0] - OVER[0][0])
+        const du = y > overY ? segDist(x, y, UNDER[0][0], UNDER[0][1], UNDER[1][0], UNDER[1][1]) : 9
+        if (du < UNDER_W / 2) { col = nw.navy; kk = 0.9; e2 = UNDER_W / 2 - du < EDGE ? EDGE_K : 1 }
+        const dov = segDist(x, y, OVER[0][0], OVER[0][1], OVER[1][0], OVER[1][1])
+        if (dov < OVER_W / 2) { col = nw.navy; kk = 1; e2 = OVER_W / 2 - dov < EDGE ? EDGE_K : 1 }
+        if (col) { cr = col[0] * kk * e2; cg = col[1] * kk * e2; cb = col[2] * kk * e2 }
+      }
+      out[q] = Math.round(Math.min(1, cr * k) * 255)
+      out[q + 1] = Math.round(Math.min(1, cg * k) * 255)
+      out[q + 2] = Math.round(Math.min(1, cb * k) * 255)
+      out[q + 3] = src[q + 3]
+    }
+  }
+}
+
 // ---- the store: the outfit now, and who wants telling when it changes
 let now: Outfit = OUTFIT_DEFAULT
 const subs = new Set<() => void>()

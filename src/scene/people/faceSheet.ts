@@ -303,8 +303,9 @@ function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: 
       }
       if (marks.has('bags') && face !== 'tired' && !shut) stroke(0.85, () => { g.moveTo(-0.8 * rx, 1.25 * ry); g.quadraticCurveTo(0, 1.5 * ry, 0.8 * rx, 1.25 * ry) }, '#b88a7a')
     })
-    // ---- crow's feet: three short lines fanning from the eye's outer corner (deeper when it smiles)
-    if (marks.has('crowsfeet')) at(cx + sd * (wide + 1.6), EYE_EL - 0.6, () => {
+    // ---- crow's feet: three short lines fanning from the eye's outer corner (deeper when it smiles); none with the eyes shut in a blink or
+    // asleep (item 1285, the owner's 「老闆貼圖怪怪的」: by the arcs of his shut eyes on his pillow, seen from the room, two brown specks)
+    if (marks.has('crowsfeet') && face !== 'blink') at(cx + sd * (wide + 1.6), EYE_EL - 0.6, () => {
       const k = face === 'happy' || face === 'laugh' || face === 'proud' ? 1.25 : 1
       for (const [a, b] of [[-1.2, -2.4], [0, 0], [1.2, 2.4]]) strokeIt(0.8, () => { g.moveTo(0, a * 0.6); g.lineTo(sd * 2.7 * k, b * 0.75 * k) }, LINE_C)
     })
