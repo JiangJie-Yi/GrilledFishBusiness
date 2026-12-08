@@ -85,6 +85,40 @@ export function relieBeat(t: number): { phase: ReliePhase; k: number } {
 export const LAY_TOTAL = LAY_S.unroll + LAY_S.pillow + LAY_S.lie + LAY_S.cover
 export const RISE_TOTAL = RISE_S.sit + RISE_S.stand + RISE_S.fold
 
+/**
+ * (item 1343, the owner's 「起床衣服都沒換直接變工作服?」) his morning off his futon, in the nightwear he went to bed in after his bath
+ * (game/staff/dormBath): sat up, on his feet and folding it in it still; then to the staff's door ('toDoor') and through it to the stair's
+ * foot behind it, out of sight, where he changes ('change'); out again in his day's clothes ('out'), the knot of his tenugui pulled tight
+ * behind his head before the room ('tie'); then on (the shrine of a morning, or his fire). In his clothes already (no bath that night), he
+ * goes straight on from the fold, as before
+ */
+export type MorningBeat = 'sit' | 'stand' | 'fold' | 'toDoor' | 'change' | 'out' | 'tie'
+/** whether he's in his nightwear at a beat of his morning (`nightwear`: he went to bed in it): till he's behind the staff's door */
+export const nightwearAt = (beat: MorningBeat, nightwear: boolean) => nightwear && (beat === 'sit' || beat === 'stand' || beat === 'fold' || beat === 'toDoor')
+/** how long he's behind the door changing, and tying his tenugui out before it (s); wanted (the shop opening, the player at his fire), each
+ * quicker, nothing left out */
+export const DRESS_S = { change: 4.5, tie: 1.7 }, DRESS_RUSH_S = { change: 2, tie: 0.9 }
+export const changeS = (rush: boolean) => (rush ? DRESS_RUSH_S : DRESS_S).change
+export const tieS = (rush: boolean) => (rush ? DRESS_RUSH_S : DRESS_S).tie
+/** the tie's beats, of the whole of it: his hands up his head's sides and round to its knot behind ('up'); the knot pulled tight twice, the
+ * hands drawn apart and in again ('tug'); down his front smoothing his apron ('smooth'); back to his sides ('down') */
+export const TIE_BEATS = { up: 0.3, tug: 0.36, smooth: 0.2, down: 0.14 }
+export type TiePhase = keyof typeof TIE_BEATS
+/** where in the tie he is, `k` through it (0..1): the beat, how far through that (0..1), and how far apart his hands are drawn at the knot
+ * (0 together on it .. 1 drawn out: twice in the tug, a quick pull and back) */
+export function tieBeat(k: number): { phase: TiePhase; u: number; apart: number } {
+  if (k >= 1) return { phase: 'down', u: 1, apart: 0 }
+  let left = Math.max(0, k)
+  for (const phase of ['up', 'tug', 'smooth'] as const) {
+    if (left < TIE_BEATS[phase]) {
+      const u = left / TIE_BEATS[phase]
+      return { phase, u, apart: phase === 'tug' ? Math.sin(u * 2 * Math.PI) ** 2 : 0 }
+    }
+    left -= TIE_BEATS[phase]
+  }
+  return { phase: 'down', u: Math.min(1, left / TIE_BEATS.down), apart: 0 }
+}
+
 /** the owner's body, shared by the page and the 3D: his fatigue (App ticks it), and where he is with his futon (Boss: 'off' up and about,
  * 'going' to its place, 'laying' it down and getting in, 'asleep', 'rising' and putting it away), since when (performance.now), and how far
  * through the walk there he is (0..1) */
