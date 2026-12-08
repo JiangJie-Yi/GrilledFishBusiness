@@ -1,6 +1,6 @@
 import { slideDoorSound } from '@/shops/grill/sounds/restroomSound'
-import { useEffect, useMemo, useRef } from 'react'
-import { useFrame, type ThreeEvent } from '@react-three/fiber'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { createPortal, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mergeByMaterial } from '@/scene/render/StaticBatch'
 import { glowLeave, glowOnly } from '@/scene/interact/hoverGlow'
@@ -9,6 +9,8 @@ import { OUTING_PX, paintOuting } from '@/shops/grill/decor/wallPhotos'
 import { useGLTF } from '@react-three/drei'
 import { brushText, signTexture } from '@/scene/props/signFont'
 import { STAFF_DOOR_HOLD, tipOver, WC_W, nameOver } from '@/shops/grill/bar'
+import { STAIR_DRAWN, STAIR_SEEN } from '@/shops/grill/staff/stairTrip'
+import { STAIR, stairDepth, stairTop } from '@/game/staff/stairWay'
 import { getEdit } from '@/shops/grill/edit'
 import { askView } from '@/shops/grill/rooms/DormRoom'
 import { setTip } from '@/scene/interact/hoverTip'
@@ -51,28 +53,68 @@ const STAIR_CURSOR = glyphCursor('climb', [3, 2])
  * own light coming in a little way at the door, the corners and the stair's creases darker, and the edges where the frame meets it darkest.
  * Units are the pane's (its middle at 0, the opening STAFF_W across and WC_H + 0.03 high; depth back into the wall).
  */
+/**
+ * (item 1366) And the depth of what it shows, for whoever goes through the door (the owner up to change of a morning, to his bath, to her):
+ * seen on in the stairwell, up its steps, its walls, its ceiling and the steps before them coming between as they would (they were behind
+ * the pane the moment they were through the door, hidden by it, and the owner was drawn no more from a step past it). Its measure is
+ * game/staff/stairWay's, the way up it walked by the same. What's really behind the wall is the lot outside the shop, so it's drawn in turn
+ * (stairTrip's STAIR_DRAWN): after all else that's opaque, its picture as ever, the doorway marked in the stencil where it's seen (STAIR_MARK);
+ * there only, the depth of what it shows (STAFF_STAIRS_DEPTH); whoever's on it, as near as they are, the owner wholly through the door
+ * drawn only there (out on the lot where he really is, nothing); then the pane's own depth back, the mark gone (STAFF_STAIRS_SEAL). With no
+ * one at the door, only the picture
+ */
 const STAFF_EYE = new THREE.Vector3(), STAFF_EYE2 = new THREE.Vector3()
-const STAFF_STAIRS = (() => {
+/** the stencil's bit marking the doorway where the stair's picture is seen (the toilets' warm light has the low ones, item 733) */
+const STAIR_MARK = 0x80
+/** the eye in the pane's frame, the landing's lamp a little up as it's pointed at: the picture's and its depth's alike */
+const STAIR_UNIFORMS = { uCam: { value: new THREE.Vector3(0, 0, 3) }, uHover: { value: 0 } }
+/** the stair's picture (`depth`: the depth of what it shows instead, nothing of its colour) */
+function stairPane(depth: boolean) {
   const H = WC_H + 0.03, hw = STAFF_W / 2, yf = -H / 2
-  const N = 11, rise = 0.19, run = 0.25, s0 = 0.55, D = s0 + N * run + 0.95
-  const top = yf + N * rise, yc = yf + 2.15, sc = s0 + 0.55, k = rise / run, ycap = top + 2.1
+  const N = STAIR.steps, rise = STAIR.rise, run = STAIR.run, s0 = STAIR.entry, D = stairDepth()
+  const top = yf + stairTop(), yc = yf + STAIR.ceiling, sc = s0 + STAIR.ceilingFlat, k = rise / run, ycap = top + STAIR.capOver
   const f = (v: number) => v.toFixed(4)
   return new THREE.ShaderMaterial({
-    uniforms: { uCam: { value: new THREE.Vector3(0, 0, 3) }, uHover: { value: 0 } },
+    uniforms: STAIR_UNIFORMS,
+    defines: depth ? { STAIR_DEPTH: '' } : {},
+    ...(depth
+      // (only where the picture's seen; its depth over what's there, nearer or not)
+      ? { colorWrite: false, depthFunc: THREE.AlwaysDepth, stencilWrite: true, stencilFunc: THREE.EqualStencilFunc, stencilRef: STAIR_MARK, stencilFuncMask: STAIR_MARK, stencilWriteMask: 0 }
+      // (where it's seen, the doorway marked; the mark asked for only with someone at the door, StaffDoor's frame)
+      : { stencilWrite: false, stencilFunc: THREE.AlwaysStencilFunc, stencilRef: STAIR_MARK, stencilFuncMask: STAIR_MARK, stencilWriteMask: STAIR_MARK, stencilZPass: THREE.ReplaceStencilOp }),
     vertexShader: `varying vec3 vLocal;
-void main() { vLocal = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+#ifdef STAIR_DEPTH
+// (item 1366: the model-view's row giving a point's depth before the eye from the pane's own frame, and the projection's giving its depth in
+// the buffer from that: the same all over it)
+varying vec4 vMVz;
+varying vec4 vPz;
+#endif
+void main() {
+  vLocal = position;
+#ifdef STAIR_DEPTH
+  vMVz = vec4(modelViewMatrix[0][2], modelViewMatrix[1][2], modelViewMatrix[2][2], modelViewMatrix[3][2]);
+  vPz = vec4(projectionMatrix[2][2], projectionMatrix[3][2], projectionMatrix[2][3], projectionMatrix[3][3]);
+#endif
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`,
     fragmentShader: `uniform vec3 uCam;
 uniform float uHover;
+#ifdef STAIR_DEPTH
+varying vec4 vMVz;
+varying vec4 vPz;
+#endif
 varying vec3 vLocal;
 const float HW = ${f(hw)}, YF = ${f(yf)}, RISE = ${f(rise)}, RUN = ${f(run)}, S0 = ${f(s0)}, D = ${f(D)}, TOP = ${f(top)};
 const float YC = ${f(yc)}, SC = ${f(sc)}, K = ${f(k)}, YCAP = ${f(ycap)};
+// (the opening on round the corner at the top: from OPF before the far wall to OPT before it, OPH high)
+const float OPF = ${f(STAIR.openFrom)}, OPT = ${f(STAIR.openTo)}, OPH = ${f(STAIR.openH)}, SHOJI = ${f(STAIR.shoji)};
 const int N = ${N};
 // (item 714, the owner's 「2樓入口處有簡單的腳踏墊，用幾何形狀構成。」: a doormat on the entry's floor before the first step, a low box of
 // its own (its top and its edges where the eye's line meets them, so it has its thickness from any side): MX across from the middle,
 // from MZ0 to MZ1 in from the sill, MT thick)
 const float MX = ${f(hw - 0.14)}, MZ0 = 0.07, MZ1 = 0.45, MT = 0.014;
 // (each tread's board: how thick, and how far its front (the nosing) stands out over the riser below it)
-const float NT = 0.028, OV = 0.026;
+const float NT = 0.028, OV = ${f(STAIR.nosing)};
 float stairY(float s) { return s < S0 ? YF : YF + min(float(N), floor((s - S0) / RUN) + 1.0) * RISE; }
 // (the stair's line along the walls, straight up its slope, not stepped (the owner's: the wainscot's top went up in a saw, plaster in its
 // notches): from the floor a step before the first riser, up through the steps' nosings, level again over the landing)
@@ -128,6 +170,13 @@ void main() {
   t = (MZ0 - o.z) / d.z; p = o + d * t; if (t > 0.0 && t < best && abs(p.x) <= MX && p.y >= YF && p.y <= YF + MT) { best = t; kind = 11; }
   if (abs(d.x) > 1e-5) { t = ((d.x < 0.0 ? MX : -MX) - o.x) / d.x; p = o + d * t; if (t > 0.0 && t < best && p.z >= MZ0 && p.z <= MZ1 && p.y >= YF && p.y <= YF + MT) { best = t; kind = 11; } }
   p = o + d * best;
+#ifdef STAIR_DEPTH
+  // (item 1366: the depth of the point shown (in the pane's frame its depth back into the wall is the pane's -z), never nearer than the pane
+  // itself (behind the frame's posts, either side, the line back meets the side wall's plane before the pane: it'd have been in front))
+  float zv = dot(vMVz, vec4(p.x, p.y, -p.z, 1.0));
+  gl_FragDepth = max(gl_FragCoord.z, clamp(0.5 + 0.5 * (vPz.x * zv + vPz.y) / (vPz.z * zv + vPz.w), 0.0, 1.0));
+  return;
+#endif
   vec3 n = kind == 1 ? vec3(1, 0, 0) : kind == 2 ? vec3(-1, 0, 0) : (kind == 3 || kind == 7 || kind == 10) ? vec3(0, 1, 0) : (kind == 5 || kind == 9) ? vec3(0, -1, 0) : vec3(0, 0, -1);
   // its own colour (linear)
   vec3 c;
@@ -144,12 +193,12 @@ void main() {
     // (no handrail: the left wall plain (the owner's))
     // (round the corner at the top, the way on (the owner's: the stair turns at the landing into the floor above, not a dead end): an
     // opening on the left, a corridor going off into the dim, warm light from deep in it, and a shoji slid half open across its near half)
-    if (kind == 1 && p.z > D - 0.85 && p.z < D - 0.1 && p.y > TOP && p.y < TOP + 1.85) {
-      float u = (p.z - (D - 0.85)) / 0.75, v = (p.y - TOP) / 1.85;
+    if (kind == 1 && p.z > D - OPF && p.z < D - OPT && p.y > TOP && p.y < TOP + OPH) {
+      float u = (p.z - (D - OPF)) / (OPF - OPT), v = (p.y - TOP) / OPH;
       vec3 deep = mix(vec3(0.05, 0.03, 0.02), vec3(0.95, 0.62, 0.3), smoothstep(0.15, 0.95, u) * smoothstep(1.0, 0.25, v) * 0.85);
       c = deep; glow = 0.85;
-      if (u < 0.42) {
-        vec2 q = vec2(u / 0.42, v);
+      if (u < SHOJI) {
+        vec2 q = vec2(u / SHOJI, v);
         float bar = max(step(0.9, fract(q.x * 2.0)), step(0.93, fract(q.y * 6.0)));
         c = mix(vec3(0.85, 0.62, 0.36), vec3(0.12, 0.07, 0.035), bar);
         glow = 0.75 - bar * 0.6;
@@ -237,7 +286,21 @@ void main() {
   #include <colorspace_fragment>
 }`,
   })
-})()
+}
+const STAFF_STAIRS = stairPane(false)
+/** (item 1366) the depth of what the picture shows, where it's seen */
+const STAFF_STAIRS_DEPTH = stairPane(true)
+/** (item 1366) and the pane's own depth back over it, after whoever's on the stair, the doorway's mark taken off (what's before the pane
+ * kept: only what's further) */
+const STAFF_STAIRS_SEAL = new THREE.MeshBasicMaterial({ colorWrite: false, stencilWrite: true, stencilFunc: THREE.EqualStencilFunc, stencilRef: STAIR_MARK,
+  stencilFuncMask: STAIR_MARK, stencilWriteMask: STAIR_MARK, stencilZPass: THREE.ZeroStencilOp, stencilZFail: THREE.ZeroStencilOp })
+/** the pane the three are drawn on: the opening and on behind the posts, the head and the sill */
+const STAIR_PANE = new THREE.PlaneGeometry(STAFF_W + 0.06, WC_H + 0.03)
+/** (item 1366) the owner wholly through the door: what's drawn next (him) only where the doorway's seen, the stencil's test as the depth's
+ * pass left it held so (three's own lock: what's drawn sets it no more) till the seal lets go. Nothing of the doorway seen (its wall hidden,
+ * the camera round behind it out on the lot), nothing of him */
+const holdToDoorway = (r: THREE.WebGLRenderer) => { if (STAIR_SEEN.deep) r.state.buffers.stencil.setLocked(true) }
+const letDoorwayGo = (r: THREE.WebGLRenderer) => r.state.buffers.stencil.setLocked(false)
 const STAFF_BOARD = plankBoard(13, ['#a2704a', '#8f6040', '#a87a52', '#966846'])
 /** 員工專用 on the staff's door, across its board below the waist (the owner's: on the door itself, on black; it was a plaque over it, half
  * behind the banner hung there), STAFF ONLY small under it: cream on a black plate with a fine cream rule round it, worn a little */
@@ -477,11 +540,23 @@ export function StaffDoor() {
   const g = useRef<THREE.Group>(null)
   const root = useRef<THREE.Group>(null)
   const stairs = useRef<THREE.Mesh>(null)
+  const stairsDepth = useRef<THREE.Mesh>(null)
+  const stairsSeal = useRef<THREE.Mesh>(null)
+  const scene = useThree((st) => st.scene)
+  // (item 1366: the depth's pass and the seal drawn wherever the picture is, as it's drawn (three works out where each is to the eye after
+  // this), out of the wall's group: drawn even with the wall hidden, so the hold on the stencil's test is always let go again)
+  useLayoutEffect(() => {
+    const a = stairs.current, b = stairsDepth.current, c = stairsSeal.current
+    if (!a || !b || !c) return
+    b.onBeforeRender = () => { b.matrixWorld.copy(a.matrixWorld) }
+    b.onAfterRender = holdToDoorway
+    c.onBeforeRender = (r) => { c.matrixWorld.copy(a.matrixWorld); letDoorwayGo(r) }
+  }, [])
   const stairsHot = useRef(false)
   const st = useRef({ open: false, k: 0 })
   const heldWas = useRef(false)
   const narrow = STAFF_W / WC_W
-  useFrame(({ camera }, dt) => {
+  useFrame(({ camera, gl }, dt) => {
     // (by night (dusk a little), the washi glows faintly with the stair's lamp, and its light spills round the door)
     // (only while it's shut over the stair: slid open it's off the lamp, just paper in the room's light (the owner's))
     const sky = skyNow(), nightK = sky === 'night' ? 1 : sky === 'dusk' ? 0.4 : 0
@@ -493,6 +568,14 @@ export function StaffDoor() {
     hv.value += ((stairsHot.current ? 1 : 0) - hv.value) * Math.min(1, dt * 8)
     // (the eye, in the stair's pane's own frame: where its lines through the pane run on into the stairwell)
     if (stairs.current) STAFF_STAIRS.uniforms.uCam.value.copy(stairs.current.worldToLocal(STAFF_EYE.copy(camera.position)))
+    // (item 1366: the owner at the door, going through or on the stair behind (Boss's): the doorway marked where the picture's seen, the
+    // depth of what it shows drawn there, the pane's own back after him; no one there, the picture alone, as ever. The lock's let go of
+    // here too, before the frame's drawn: held over (the seal not drawn after the depth), the stencil was never cleared again)
+    const on = STAIR_SEEN.through
+    STAFF_STAIRS.stencilWrite = on
+    if (stairsDepth.current) stairsDepth.current.visible = on
+    if (stairsSeal.current) stairsSeal.current.visible = on
+    letDoorwayGo(gl)
     const s = st.current
     // (open as one of the staff goes up or comes down the stair, shut again after, its runners heard either way)
     const held = performance.now() < STAFF_DOOR_HOLD.until
@@ -518,12 +601,24 @@ export function StaffDoor() {
       <mesh position={[-0.012, WC_H * 0.62, 0]} rotation-y={-Math.PI / 2} material={STAFF_SPILL_MAT} renderOrder={3} raycast={() => {}}>
         <planeGeometry args={[STAFF_W * 2.4, WC_H * 1.4]} />
       </mesh>
-      <mesh ref={stairs} position={[-0.004, (WC_H + 0.03) / 2, 0]} rotation-y={-Math.PI / 2} material={STAFF_STAIRS}
-        onPointerOver={(ev) => { ev.stopPropagation(); if (getEdit().on) return; stairsHot.current = true; document.body.style.cursor = STAIR_CURSOR; setTip({ title: '2F 員工休息室／倉庫', hint: '閒人勿進・禁止進入', warn: true }) }}
-        onPointerOut={() => { stairsHot.current = false; document.body.style.cursor = ''; setTip(null) }}
-        onClick={(ev) => { ev.stopPropagation(); if (getEdit().on) return; setTip(null); askView('upstairs') }}>
-        <planeGeometry args={[STAFF_W + 0.06, WC_H + 0.03]} />
-      </mesh>
+      {/* (item 1366: drawn after all else that's opaque, in turn with whoever's at the door or on the stair (stairTrip's STAIR_DRAWN): the picture,
+          the depth of what it shows, them (+2), the pane's own depth) */}
+      <group renderOrder={STAIR_DRAWN}>
+        <mesh ref={stairs} position={[-0.004, (WC_H + 0.03) / 2, 0]} rotation-y={-Math.PI / 2} material={STAFF_STAIRS} geometry={STAIR_PANE}
+          onPointerOver={(ev) => { ev.stopPropagation(); if (getEdit().on) return; stairsHot.current = true; document.body.style.cursor = STAIR_CURSOR; setTip({ title: '2F 員工休息室／倉庫', hint: '閒人勿進・禁止進入', warn: true }) }}
+          onPointerOut={() => { stairsHot.current = false; document.body.style.cursor = ''; setTip(null) }}
+          onClick={(ev) => { ev.stopPropagation(); if (getEdit().on) return; setTip(null); askView('upstairs') }} />
+      </group>
+      {/* (the two after it never left out of a frame: at the scene's top, not under the wall's group (hidden as the camera's round behind
+          it), the depth's pass holds the stencil's test for the owner wholly through, the seal lets go of it) */}
+      {createPortal(<>
+        <group renderOrder={STAIR_DRAWN + 1}>
+          <mesh ref={stairsDepth} material={STAFF_STAIRS_DEPTH} geometry={STAIR_PANE} visible={false} frustumCulled={false} raycast={() => {}} userData={{ noWorld: true }} />
+        </group>
+        <group renderOrder={STAIR_DRAWN + 3}>
+          <mesh ref={stairsSeal} material={STAFF_STAIRS_SEAL} geometry={STAIR_PANE} visible={false} frustumCulled={false} raycast={() => {}} userData={{ noWorld: true }} />
+        </group>
+      </>, scene)}
       <group ref={g} onClick={(ev) => {
         ev.stopPropagation()
         if (getEdit().on || !inFront(ev)) return
