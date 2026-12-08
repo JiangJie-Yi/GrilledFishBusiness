@@ -219,15 +219,22 @@ function handleAt(D: number, lift: number) {
   }
   return lo
 }
+/** (item 1345) clearLift's scratch points: it's asked several times a frame while a bowl of soup's filled, walking out from the cup 2 mm a
+ * step (two new points a step before) */
+const CL_AT = new THREE.Vector3(), CL_OFF = new THREE.Vector3()
+/** whether `p` is out past the pot's rim (its inside edge, its oval's wherever it's crossed; `back` the way out from its middle) */
+function pastRim(W: FillAt, p: THREE.Vector3, back: THREE.Vector3) {
+  const d = CL_OFF.copy(p).sub(W.top).setY(0), l = d.length()
+  return l > rimOf(W, l > 1e-6 ? d.divideScalar(l) : back) + 0.004
+}
 /** how steeply the ladle's handle must rise (ladleAt's `lift`) with its cup at `cup` and its handle running out along `back` for it to clear
  * the pot's rim, lying on it; never less than `min` (item 253: dipped in the soup its handle at 0.35 ran through the pot's side) */
 function clearLift(W: FillAt, cup: THREE.Vector3, back: THREE.Vector3, min: number) {
   // (how far out along `back` from the cup the rim is, past its inside edge, its oval's wherever it's crossed; the cup out of the pot
   // (pouring): nothing to clear)
-  const out = (p: THREE.Vector3) => { const d = p.clone().sub(W.top).setY(0); const l = d.length(); return l > rimOf(W, l > 1e-6 ? d.divideScalar(l) : back) + 0.004 }
-  if (out(cup) || W.open === undefined) return min
+  if (pastRim(W, cup, back) || W.open === undefined) return min
   let D = 0
-  while (D < 0.5 && !out(cup.clone().addScaledVector(back, D))) D += 0.002
+  while (D < 0.5 && !pastRim(W, CL_AT.copy(cup).addScaledVector(back, D), back)) D += 0.002
   // (over its rolled rim, where there is one, not its inside's top)
   const over = (W.rimTop ?? W.top.y + 0.004) + 0.003 + HANDLE_T - cup.y
   for (let lift = min; lift < 1.55; lift += 0.02) {

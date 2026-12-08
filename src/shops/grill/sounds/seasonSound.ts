@@ -4,6 +4,7 @@
 
 import { replaces } from '@/scene/kit/hot'
 import { sharedAudio } from '@/scene/interact/sfx'
+import { noiseBuffer } from './noiseBank'
 
 let ac: AudioContext | null = null
 function ctx() {
@@ -20,14 +21,11 @@ if (typeof window !== 'undefined') {
   replaces(import.meta.hot, () => { window.removeEventListener('pointerdown', go) })
 }
 
-function noise(a: AudioContext, seconds: number, shape: (t: number) => number, smooth = 0.3) {
-  const n = Math.max(1, Math.floor(a.sampleRate * seconds))
-  const b = a.createBuffer(1, n, a.sampleRate)
-  const d = b.getChannelData(0)
-  let last = 0
-  for (let i = 0; i < n; i++) { last = last * smooth + (Math.random() * 2 - 1) * (1 - smooth); d[i] = last * shape(i / n) }
+/** a burst of noise shaped by `shape` (0 to 1 through it); `pool`: each seasoning's hiss, squeeze, dab and patter, heard over and over as the
+ * chef seasons, made a few ways and then one of those picked each time (noiseBank.ts, item 1345), its pitch each time's own */
+function noise(a: AudioContext, seconds: number, shape: (t: number) => number, smooth = 0.3, pool?: { key: string; ways: number }) {
   const s = a.createBufferSource()
-  s.buffer = b
+  s.buffer = noiseBuffer(a, seconds, shape, smooth, pool)
   return s
 }
 function out(a: AudioContext, gain: number) {
@@ -45,7 +43,7 @@ export function seasonSound(kind: string) {
   const t = a.currentTime
   if (POWDERS.has(kind)) {
     // (a soft, bright hiss: grains falling on a hot surface)
-    const n = noise(a, 0.26, (x) => Math.min(1, x * 16) * Math.pow(1 - x, 2.2), 0.05)
+    const n = noise(a, 0.26, (x) => Math.min(1, x * 16) * Math.pow(1 - x, 2.2), 0.05, { key: 'season-hiss', ways: 4 })
     const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 4800 + Math.random() * 1800; f.Q.value = 0.8
     n.connect(f).connect(out(a, 0.09))
     n.start(t)
@@ -53,7 +51,7 @@ export function seasonSound(kind: string) {
   }
   if (kind === 'lemon') {
     // (a squeeze: a wet crackle, its pitch dropping as the juice runs)
-    const n = noise(a, 0.3, (x) => Math.min(1, x * 10) * Math.pow(1 - x, 1.4), 0.55)
+    const n = noise(a, 0.3, (x) => Math.min(1, x * 10) * Math.pow(1 - x, 1.4), 0.55, { key: 'season-squeeze', ways: 3 })
     const f = a.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 2.2
     f.frequency.setValueAtTime(2600, t); f.frequency.exponentialRampToValueAtTime(900, t + 0.3)
     n.connect(f).connect(out(a, 0.1))
@@ -72,7 +70,7 @@ export function seasonSound(kind: string) {
   o.connect(g)
   o.start(t)
   o.stop(t + 0.15)
-  const n = noise(a, 0.09, (x) => Math.pow(1 - x, 3), 0.65)
+  const n = noise(a, 0.09, (x) => Math.pow(1 - x, 3), 0.65, { key: 'season-dab', ways: 4 })
   const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2200
   n.connect(f).connect(out(a, 0.06))
   n.start(t)
@@ -83,7 +81,7 @@ export function sprinkleTick(kind: string) {
   if (!POWDERS.has(kind)) return
   const a = ctx()
   if (!a) return
-  const n = noise(a, 0.07, (x) => Math.pow(1 - x, 2.5), 0.02)
+  const n = noise(a, 0.07, (x) => Math.pow(1 - x, 2.5), 0.02, { key: 'season-patter', ways: 4 })
   const f = a.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 5500 + Math.random() * 2000
   n.connect(f).connect(out(a, 0.025))
   n.start(a.currentTime)

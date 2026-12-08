@@ -3,6 +3,7 @@
 
 import { replaces } from '@/scene/kit/hot'
 import { sharedAudio } from '@/scene/interact/sfx'
+import { noiseBuffer } from './noiseBank'
 
 let ac: AudioContext | null = null
 function ctx() {
@@ -19,14 +20,11 @@ if (typeof window !== 'undefined') {
   replaces(import.meta.hot, () => { window.removeEventListener('pointerdown', go) })
 }
 
-function noise(a: AudioContext, seconds: number, shape: (t: number) => number, smooth: number) {
-  const n = Math.max(1, Math.floor(a.sampleRate * seconds))
-  const b = a.createBuffer(1, n, a.sampleRate)
-  const d = b.getChannelData(0)
-  let last = 0
-  for (let i = 0; i < n; i++) { last = last * smooth + (Math.random() * 2 - 1) * (1 - smooth); d[i] = last * shape(i / n) }
+/** a burst of noise shaped by `shape` (0 to 1 through it); `pool`: a bite's crackle, a munch, a gulp's fizz, heard over and over as the owner
+ * tastes, made a few ways and then one of those picked each time (noiseBank.ts, item 1345), its pitch and loudness each time's own */
+function noise(a: AudioContext, seconds: number, shape: (t: number) => number, smooth: number, pool?: { key: string; ways: number }) {
   const s = a.createBufferSource()
-  s.buffer = b
+  s.buffer = noiseBuffer(a, seconds, shape, smooth, pool)
   return s
 }
 
@@ -36,7 +34,7 @@ export function biteSound() {
   if (!a) return
   const t = a.currentTime
   // (the crackle: a burst of grains, uneven, bright)
-  const n = noise(a, 0.12, (x) => (Math.random() < 0.35 ? 1 : 0.25) * Math.pow(1 - x, 1.6), 0.1)
+  const n = noise(a, 0.12, (x) => (Math.random() < 0.35 ? 1 : 0.25) * Math.pow(1 - x, 1.6), 0.1, { key: 'bite', ways: 6 })
   const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2200 + Math.random() * 900; f.Q.value = 0.9
   const g = a.createGain(); g.gain.value = 0.12
   n.connect(f).connect(g).connect(a.destination)
@@ -57,7 +55,7 @@ export function chewSound() {
   const a = ctx()
   if (!a) return
   const t = a.currentTime
-  const n = noise(a, 0.09, (x) => Math.sin(Math.PI * x) ** 1.5, 0.75)
+  const n = noise(a, 0.09, (x) => Math.sin(Math.PI * x) ** 1.5, 0.75, { key: 'chew', ways: 6 })
   const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900 + Math.random() * 400
   const g = a.createGain(); g.gain.value = 0.07
   n.connect(f).connect(g).connect(a.destination)
@@ -77,7 +75,7 @@ export function gulpSound() {
   k.gain.setValueAtTime(0, t); k.gain.linearRampToValueAtTime(0.13, t + 0.012); k.gain.exponentialRampToValueAtTime(0.0001, t + 0.16)
   o.connect(k).connect(a.destination)
   o.start(t); o.stop(t + 0.18)
-  const n = noise(a, 0.06, (x) => Math.sin(Math.PI * x), 0.55)
+  const n = noise(a, 0.06, (x) => Math.sin(Math.PI * x), 0.55, { key: 'gulp-fizz', ways: 4 })
   const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 650 + Math.random() * 200; f.Q.value = 2.2
   const g = a.createGain(); g.gain.value = 0.06
   n.connect(f).connect(g).connect(a.destination)
