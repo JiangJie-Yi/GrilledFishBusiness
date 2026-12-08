@@ -523,6 +523,11 @@ const CARRY_LEAN = 0.04, CARRY_RUN_LEAN = 0.1, CARRY_ROCK = 0.5
  * stack is all but as wide as what's clear)
  */
 const CARRY_REACH = 1.5, CARRY_TURN = 0.75, CARRY_DOOR_OPEN = 0.99
+/** (item 1364) where he stands waiting for the door with his futon, should it not be right open as he comes up: his feet CARRY_REACH and
+ * this much more off the door's plane (the world's: 1.67 m), his mittens' tips 17 cm short of it (12 as he stops at a run, still leant
+ * in), its panel's face 9 cm before it, in the room; the stack's far end 31 to 35 cm. At 0.1, and on a frame's step past there at a run,
+ * they were 1 cm short of the plane: into the panel, still across that side of the doorway at 69% open */
+const CARRY_DOOR_WAIT = 0.17
 /** (item 1343) his morning's beat (game/staff/bossStamina's MorningBeat) at a phase of his: getting up off his futon, to the staff's door, behind
  * it, out of it, tying his tenugui; none: not his morning's */
 function morningBeatOf(bd: BedTrip): MorningBeat | null {
@@ -2939,16 +2944,20 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         // open before he's there (it was 0.9 off: 95% open as he came to it), and till he's a leg past it)
         const dr = bd.door && bd.door.pts === bd.pts ? bd.door : null
         const doorAhead = dr ? dr.at - bd.d : NaN
-        if ((dr && doorAhead > -dr.leg && doorAhead < 2 * dr.leg) || (bd.phase === 'back' && NIGHT_WITH.day === nightGone.current && bd.d < 0.6 && !tr && !ct && !bd.morning)) STAFF_DOOR_HOLD.until = performance.now() + 900
+        // (item 1364: his futon in his arms, from as much further off as it's out before him: at a run the door was 69% open as he came up)
+        const futonOn = bd.phase === 'toDress' && ff.on && ff.held >= 1, wsc = m.parent ? m.parent.getWorldScale(CAT_WS).x || 1 : 1
+        const doorFrom = 2 * (dr?.leg ?? 0) + (futonOn ? CARRY_REACH / wsc : 0)
+        if ((dr && doorAhead > -dr.leg && doorAhead < doorFrom) || (bd.phase === 'back' && NIGHT_WITH.day === nightGone.current && bd.d < 0.6 && !tr && !ct && !bd.morning)) STAFF_DOOR_HOLD.until = performance.now() + 900
         // (his own pace there; back at a run if the shop's opening without him)
         // (item 1343: and to the staff's door to change and out again, wanted)
         if (bd.phase === 'toDress' && (BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since)) bd.rush = true
         bedSpeed = (bd.phase === 'back' && open) || ((bd.phase === 'toDress' || bd.phase === 'fromDress') && bd.rush) ? RUN_SPEED * 0.8 : WALK_SPEED
         // (item 1287: before it while it's still sliding open, he waits for it (a moment and a half at most: its door not there): down from his
         // bath he set off from behind it as it began to slide, and went through it a half to four fifths open, its edge across his way)
-        // (item 1364: his futon in his arms, from as far off as it's out before him, till it's right open)
-        const futonOn = bd.phase === 'toDress' && ff.on && ff.held >= 1, wsc = m.parent ? m.parent.getWorldScale(CAT_WS).x || 1 : 1
-        if (dr && doorAhead > 0 && (futonOn ? doorAhead < (CARRY_REACH + 0.1) / wsc && STAFF_DOOR_HOLD.k < CARRY_DOOR_OPEN : doorAhead < dr.leg * DOOR_WAIT && STAFF_DOOR_HOLD.k < DOOR_OPEN)) {
+        // (item 1364: his futon in his arms, where he waits for it (`carryWait`, on his way: CARRY_DOOR_WAIT), till it's right open; not on
+        // past there, below)
+        const carryWait = futonOn && dr ? dr.at - (CARRY_REACH + CARRY_DOOR_WAIT) / wsc : null
+        if (dr && doorAhead > 0 && (carryWait !== null ? bd.d >= carryWait - 1e-4 && STAFF_DOOR_HOLD.k < CARRY_DOOR_OPEN : doorAhead < dr.leg * DOOR_WAIT && STAFF_DOOR_HOLD.k < DOOR_OPEN)) {
           if (dr.since < 0) dr.since = performance.now()
           if (performance.now() - dr.since < 1500) bedSpeed = 0
         }
@@ -2979,11 +2988,16 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         const was = alongPts(bd.pts, bd.d, new THREE.Vector3())
         // (item 659 d: slowed or waiting for those walking near him, as they come by)
         if (m.parent) bedSpeed *= giveWayNow(m, m.parent, bd, bedSpeed, T, dt, giving.current)
+        const d0 = bd.d
         bd.d = Math.min(bd.len, bd.d + bedSpeed * dt)
         // (item 1225: not past his cook table before he's done there)
         if (grabbing && ct) bd.d = Math.min(bd.d, ct.at)
         if (stowing && ct) bd.d = Math.min(bd.d, stowAt)
         if (futonOn && bd.turnAt !== undefined) bd.d = Math.min(bd.d, bd.turnAt)
+        // (item 1364: nor past where he waits for the door with his futon while it's not right open (a moment and a half at most, as above): at
+        // a run a frame's step had taken him 8 cm on past it, his mittens' tips 1 cm short of the door's plane, into its panel still across
+        // that side of the doorway. Only from before there: not held where he is, past it)
+        if (carryWait !== null && dr && d0 <= carryWait + 1e-4 && STAFF_DOOR_HOLD.k < CARRY_DOOR_OPEN && (dr.since < 0 || performance.now() - dr.since < 1500)) bd.d = Math.max(d0, Math.min(bd.d, carryWait))
         const p = alongPts(bd.pts, bd.d, new THREE.Vector3())
         s.stride += p.distanceTo(was)
         s.x = p.x; s.z = p.z; s.y = p.y
