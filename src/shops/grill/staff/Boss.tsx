@@ -1710,6 +1710,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   /** (item 1244) his turn in the bath booked, waited for at his round: where he goes after it, and how long his way up to it takes (the
    * clock's minutes at the game's speed now: he sets off that long before it) */
   const bathWait = useRef<{ then: 'bed' | 'her'; travel: number; since: number } | null>(null)
+  // (item 1358) his night as the editor opened on him in his futon (when he fell asleep, whether in his nightwear): back in it as it shuts
+  const editSlept = useRef<{ since: number; nightwear: boolean } | null>(null)
   /** (item 770) whether tonight's hour together at the bar was still to come last frame: just over, he's off to his futon if worn out */
   const hourWasDue = useRef(false)
   /** (item 635, the owner's 「老闆可以用滑鼠左鍵拖曳」) him carried by the pointer: where it is, where he was taken from (his parent's frame);
@@ -2257,7 +2259,27 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // (item 1343: and to the staff's door to change of a morning, and out again; item 1352: and of a night)
     BOSS_BED.passing = !edit && ((bd.phase === 'back' && !!bd.home) || bd.phase === 'toTill' || bd.phase === 'toCat' || bd.phase === 'cat' || (bd.phase === 'toPray' && !!bd.morning)
       || bd.phase === 'toDress' || bd.phase === 'fromDress' || bd.phase === 'toUndress')
-    if (edit && bd.phase !== 'off') { bd.phase = 'off'; ff.on = false; BOSS_BODY.bed = 'off'; setAsleep(false); s.x = 0; s.z = 0; s.y = 0; NIGHT_WITH.up = false }
+    // (item 1358, the owner's 「我發現老闆在睡覺時，我按G編輯模式回來後，他人就瞬間在固定的點上了，而非睡眠狀態。」: into the editor as he
+    // lies in his futon (laying it and getting in, asleep, shaken up sitting, back down), he's shown at his place for it as ever (his
+    // Movable's), his night kept (editSlept); out of it, back in his futon asleep where he lay, the quilt up over him, in his nightwear if he
+    // was, and on from there (rested, wanted or called, up he gets as he would have; else asleep on). Up off it already, or on his way
+    // anywhere, he's at his place after it, as before)
+    if (edit && bd.phase !== 'off') {
+      const lying = bd.phase === 'lay' || bd.phase === 'sleep' || bd.phase === 'awake' || bd.phase === 'relie' || (bd.phase === 'rise' && !!bd.sitOnly)
+      editSlept.current = lying && ff.on ? { since: BOSS_BODY.since, nightwear: DRESS.yukata } : null
+      bd.phase = 'off'; ff.on = false; BOSS_BODY.bed = 'off'; setAsleep(false); s.x = 0; s.z = 0; s.y = 0; NIGHT_WITH.up = false
+    } else if (!edit && editSlept.current) {
+      const was = editSlept.current
+      editSlept.current = null
+      if (bd.phase === 'off' && m.parent) {
+        const hd = Math.atan2(bd.head.x - bd.foot.x, bd.head.z - bd.foot.z)
+        bd.phase = 'sleep'; bd.t = 0; bd.lie = 1; bd.legs = 1; bd.lean = 0; bd.specs = true; bd.sitOnly = false; bd.wake = false; bd.stir = 0
+        ff.on = true; ff.unroll = 1; ff.pillow = 1; ff.cover = 1; ff.fold = 0
+        s.x = bd.feet.x; s.z = bd.feet.z; s.y = bd.off.y + FUTON.top * bd.bar; s.yaw = hd + Math.PI; s.vy = 0
+        bd.nightwear = was.nightwear; setBossYukata(was.nightwear)
+        BOSS_BODY.bed = 'asleep'; BOSS_BODY.since = was.since; setAsleep(true)
+      }
+    }
     // (item 1244: the editor: none of his bath kept, back in his clothes; and in them whenever the shop's open)
     if (edit && (BOSS_BATH.up || bathWait.current)) { BOSS_BATH.up = false; bathWait.current = null }
     if ((edit || open) && bd.phase === 'off') setBossYukata(false)
