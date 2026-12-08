@@ -136,14 +136,15 @@
 .rep-drawer a { color: #2f6f9f; text-decoration: underline; text-underline-offset: 2px; }
 :root[data-theme='dark'] .rep-drawer a { color: #9cc8ef; }
 /* (the work used (item 1242; item 1282: the 3D models' or the textures', the tab chosen over it): one card, a row each under a dashed
-   rule, two lines to a row, neither broken (FitLine); what it is a little smaller before its title, its author and changes under it; the
-   licence once at the foot) */
+   rule, two lines to a row; what it is a little smaller before its title, its author and changes under it; the licence once at the foot.
+   Item 1355 (the owner's 「字型大小請一致，如果有超過就斷行」): each kind of line the one size in every row, onto a next line where it's too
+   long (FitLine had kept each to one line, the long ones set smaller), in this list only) */
 .rep-credits { padding: 0 12px; }
 .rep-credits ul { list-style: none; margin: 0; padding: 0; }
-.rep-credits li { padding: 6px 0 5px; font-size: 13px; line-height: 19px; }
+.rep-credits li { padding: 6px 0 5px; font-size: 13px; line-height: 19px; overflow-wrap: anywhere; text-wrap: pretty; }
 .rep-credits li + li, .rep-credit-terms { border-top: 1px dashed rgb(59 42 32 / 0.18); }
 :root[data-theme='dark'] :is(.rep-credits li + li, .rep-credit-terms) { border-color: rgb(246 236 216 / 0.14); }
-.rep-credit-what { margin-right: 2px; font-size: 0.88em; color: #7a6250; }
+.rep-credit-what { margin-right: 2px; font-size: 11.5px; color: #7a6250; }
 :root[data-theme='dark'] :is(.rep-credit-what, .rep-credit-by, .rep-credit-terms) { color: #c9bfae; }
 .rep-credit-by { font-size: 11.5px; line-height: 16px; color: #7a6250; }
 .rep-credit-terms { margin: 0; padding: 5px 0 6px; font-size: 11.5px; line-height: 16px; color: #7a6250; }
