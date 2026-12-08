@@ -7,14 +7,15 @@ import { ROLL, SOAP, SOAP_FULL, SOAP_REFILL_AT, topUp, TOWEL, TOWEL_FULL, TOWEL_
 import { useFrame, useThree } from '@react-three/fiber'
 import { Html } from '@/scene/interact/Html'
 import * as THREE from 'three'
-import { delayOf, paceOf } from '@/game/staff/commute'
+import { delayOf, NOD_S, paceOf } from '@/game/staff/commute'
 import { DOOR_SHOVE_S, DOOR_SHOVED, doorShoveBeat } from '@/game/world/slideDoor'
 import { makeTrip, tripStep, turnToward, type Trip } from '@/shops/grill/staff/commuteWalk'
 import { STAFF_IDLE, idleTick, paceOfStaff } from '@/game/world/shopState'
 import { StaffFigure, TRAY_AT as HELD_AT } from '@/scene/people/StaffFigure'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { mergedAway } from '@/scene/render/worldMerge'
-import { STORE_PASS } from '@/shops/grill/bar'
+import { STORE_PASS, BASKETS } from '@/shops/grill/bar'
+import { binAtClose } from '@/game/service/closeUp'
 import { worldMark } from '@/scene/render/hiddenMatrices'
 import { activityOf, type Look as StaffLook } from '@/data/staff'
 import { useBinBags } from '@/shops/grill/kitchen/Sink'
@@ -131,6 +132,9 @@ type BinWays = { toBin: THREE.Vector3[]; mouths: Record<BinKind, THREE.Vector3>;
    * aisle, through the door and down its steps (`inside`'s way), out onto the earth to his lane along the front (LANE_OUT), along it, to
    * before it (`outTo(stand)`); and back from wherever he's done out there (`backFrom`), to the bins by the sink */
   inside: THREE.Vector3[]; outTo: (stand: THREE.Vector3) => THREE.Vector3[]; backFrom: (at: THREE.Vector3) => THREE.Vector3[]
+  /** (item 1349) his way home from where he's done out at the front, the shop being left: out to his lane, along it away from the door (the
+   * last stretch the one he's let fade on, as through the door) */
+  homeFrom: (at: THREE.Vector3) => THREE.Vector3[]
   /** (item 1178) the dumpster: where he stands before its lid nearer the door, the point he faces, which lid it is; each recycling bin (PET,
    * cans, glass) where he stands before it and the point he faces; how far along the front a point is from the door's (its side away from
    * the north wall -) */
@@ -142,6 +146,8 @@ type BinWays = { toBin: THREE.Vector3[]; mouths: Record<BinKind, THREE.Vector3>;
  * of the street: in the doorway's own measures, DOOR_LANE's `far` 0.95, `street` 2.15); how far before a bin's front he stands at it; from how
  * far out of the door's line the ground's the earth's (the building's face and its plinth at 0.45 to 0.48) */
 const LANE_OUT = 1.75, STAND_OFF = 0.33, OUT_ON_EARTH = 0.5
+/** (item 1349) how far along his lane he walks home from the dumpster, away from the door, fading as he goes (commuteWalk's doorway's fade) */
+const HOME_ALONG = 1.4
 /** (item 1178) at each recycling bin he sorts into: the whole of it (stepped over from the last, its lid lifted, the bag tipped, let down),
  * the step over, when the lid's lifted, the tip's start and length, when it's let down (s) */
 const SORT_S = 2.2, SORT_STEP = 0.4, SORT_LIFT = 0.35, SORT_TIP = 0.95, SORT_TIP_S = 0.6, SORT_DOWN = 1.7
@@ -162,6 +168,9 @@ const RECYCLE_NAME = [['寶特瓶', 'ペットボトル', 'PET bottles'], ['鐵�
 const STOW_AT = [0, 0.7] as const, NOREN_AT = [0.4, 0.134] as const
 /** (item 855) the step to there and back (s), the bend to the noren (s) and how far he bends */
 const STOW_STEP = 0.45, STOW_BEND = 1.1, STOW_LEAN = 0.38
+/** (item 1349) as the shop's left, how long he waits at most for the floor's staff to be done with the bar's close-up before taking the bins
+ * out (ms from the leaving's start), and how long the night's shutting waits for him at them at most */
+const CLOSE_BIN_WAIT = 120000, CLOSE_BIN_HOLD = 200000
 /** (item 855) how far before the bins (the bar's units, square out from their fronts) he comes in to them from, and goes out from */
 const BIN_APPROACH = 0.3
 /** (item 859) how far from the bins he goes turned away from the sink's cabinet as he sets off, before turning on out */
@@ -280,7 +289,10 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
      * not yet worked out for this case) */
     backOff: NaN,
     /** (item 855) how far he bends to take this case (takeLeanAt) */
-    takeLean: TAKE_LEAN })
+    takeLean: TAKE_LEAN,
+    /** (item 1349) this bin's bag taken out as the shop's left: done once it's in the dumpster, home from there (not back in for a new bag: the
+     * bins are seen to overnight); and that he's out there now, for his way home and the ground under him on it */
+    closing: false, outside: false })
   /** (item 854) how far behind the wall's face the stock along the back wall stands, the nearest of it within reach either side of `spot`
    * (its crates' and cartons' own boxes as they stand: they're moved in the editor); null when it isn't there to be found */
   const stockFrontAt = (spot: THREE.Vector3): number | null => {
@@ -472,6 +484,11 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     const inside = narrow([...[...inner].reverse(), gateIn.clone(), gate.clone(), gateOut.clone(), gateLine.clone(), doorOf(counters), ...doorOutOf(counters)])
     const outTo = (stand: THREE.Vector3) => [...inside.map((q) => q.clone()), lane(inside[inside.length - 1]), lane(stand), stand.clone()]
     const backFrom = (p0: THREE.Vector3) => [p0.clone().setY(0), lane(p0), lane(inside[inside.length - 1]), ...[...inside].reverse().map((q) => q.clone())]
+    const homeFrom = (p0: THREE.Vector3) => {
+      const a = lane(p0), away = a.clone().sub(lane(inside[inside.length - 1])).setY(0)
+      if (away.lengthSq() < 0.04) away.copy(dAlong).negate()
+      return [p0.clone().setY(0), a, a.clone().addScaledVector(away.normalize(), HOME_ALONG)]
+    }
     const ground = (pp: THREE.Vector3) => { const y = genkanY(counters, pp); return y !== 0 ? y : pp.clone().setY(0).sub(d0).dot(dOut) > OUT_ON_EARTH ? EARTH_Y : 0 }
     // (the bags in his hands at the sink's own size: his figure's drawn smaller than the room)
     const sk = (mouth as THREE.Object3D).getWorldScale(new THREE.Vector3()).x, gs = o.getWorldScale(new THREE.Vector3()).x
@@ -483,7 +500,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     const out = fromWall.clone()
     const fromBin = (p: readonly [number, number]) => bin.clone().addScaledVector(toward, p[0] * m).addScaledVector(out, p[1] * m)
     return { toBin, mouths, scale: gs > 0 ? sk / gs : 1, bin: bin.clone(), stow: fromBin(STOW_AT), noren: fromBin(NOREN_AT), toward: toward.clone(),
-      inside, outTo, backFrom, dump, recycle, along, ground }
+      inside, outTo, backFrom, homeFrom, dump, recycle, along, ground }
   }
   if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __stocker?: typeof st }).__stocker = st
   // (his walk in as the shop opens and home as it shuts (commuteWalk): out along the side counter's aisle, round the corner, to the front door)
@@ -491,6 +508,9 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
   /** (item 1304) how far he's stepped aside from his place for a trip to the sweeping things (0 at his place .. 1 aside), and whether he's on
    * his way there or back this frame */
   const away = useRef({ k: 0, go: false })
+  /** (item 1349) the bins taken out as the shop shuts: when the leaving began (performance.now(); -1 not leaving), the day it's of and how
+   * many he's taken out so far that night */
+  const closeBin = useRef({ from: -1, day: -1, n: 0 })
   useEffect(() => () => { SHOP.walking.delete(who.id) }, [who.id])
   useFrame((_, dt0) => {
     // (worn out, at half pace (the owner's))
@@ -502,6 +522,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     // as he got out of it, the last of them)
     const dtWalk = Math.min(dt0, 0.1)
     const s = st.current
+    /** (item 1349) the bin by the sink he's to take out now as the shop's left (set below), or none */
+    let closeBinK: BinKind | null = null
     // (item 1304: about this frame, for the floor's staff's trips to the sweeping things in here (GuestBar3D's); where he is, set below)
     STORE_PASS.at = performance.now(); STORE_PASS.clear = false
     const o = g.current
@@ -520,8 +542,9 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         s.pos.copy(pose.p)
         if (pose.yaw !== null) s.yaw = turnToward(s.yaw, pose.yaw, dtWalk)
         o.position.copy(s.pos)
-        // (down on the genkan's stone as he crosses it, as the customers are (item 203: a step's height over it))
-        o.position.y += genkanY(counters, s.pos)
+        // (down on the genkan's stone as he crosses it, as the customers are (item 203: a step's height over it); item 1349: out on the earth,
+        // gone home from the dumpster)
+        o.position.y += s.outside && s.ways ? s.ways.ground(s.pos) : genkanY(counters, s.pos)
         o.rotation.y = s.yaw
         o.visible = pose.shown
         o.userData.fade = tr.done ? 1 : pose.vis
@@ -547,14 +570,33 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
           s.pos.copy(home)
         }
       }
+      // (item 1349, the owner's 「垃圾桶也得清」: the rubbish bin's bag taken out as he goes, if there's more than a little in it (closeUp's
+      // binAtClose): out of the front door into the dumpster, home from there; once the floor's staff have the bar's tissues in it (the
+      // baskets emptied onto their trays and tipped in: BASKETS.busy), at the latest CLOSE_BIN_WAIT after the leaving began. The night's
+      // shutting waits for him meanwhile, at most CLOSE_BIN_HOLD)
+      const cb = closeBin.current, now = performance.now()
+      if (!SHOP.leaving) cb.from = -1
+      else {
+        if (cb.from < 0) cb.from = now
+        if (cb.day !== SHOP.day) { cb.day = SHOP.day; cb.n = 0 }
+        if (s.phase !== 'idle' && s.chore?.kind === 'bin' && now - cb.from < CLOSE_BIN_HOLD) SHOP.sipAt = now
+      }
+      const binLeft = SHOP.leaving && !c.trip && cb.n < 1
+      const binWait = binLeft && BASKETS.busy && now - cb.from < CLOSE_BIN_WAIT
+      closeBinK = binLeft && !binWait && !SINK_BIN.out ? binAtClose(SINK_BIN.b) : null
       // (shut: once back from what he was about, finishing up, then home)
       if (SHOP.leaving) {
         SHOP.walking.add(who.id)
-        if (s.phase === 'idle' || c.trip) {
-          if (!c.trip) c.trip = makeTrip(who.id, 'out', wayFrom(s.pos), delayOf(who.id, SHOP.day), paceOf(who.id))
+        if ((s.phase === 'idle' && !binWait && !closeBinK) || c.trip) {
+          if (!c.trip) {
+            // (item 1349: out at the dumpster with the night's rubbish, on home along the front from there: no nod back in at a doorway)
+            const out = s.outside && s.ways ? s.ways.homeFrom(s.pos) : null
+            c.trip = makeTrip(who.id, 'out', out ?? wayFrom(s.pos), out ? 0.3 : delayOf(who.id, SHOP.day), paceOf(who.id))
+            if (out) c.trip.nod = NOD_S
+          }
           apply(c.trip)
           // (item 1244: living in, their turn in the bath upstairs tonight booked as they're out)
-          if (c.trip.done) { SHOP.walking.delete(who.id); if (LODGERS.has(who.id)) bathAfterWork(who.id); STORE_PASS.clear = true }
+          if (c.trip.done) { SHOP.walking.delete(who.id); if (LODGERS.has(who.id)) bathAfterWork(who.id); STORE_PASS.clear = true; s.outside = false; s.ways = null }
           return
         }
       }
@@ -623,7 +665,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         const busy = (w: 'm' | 'f') => TOILETS[w].passing > 0 || TOILETS[w].inside > 0
         // (none taken on once the shop's closing (item 838, the Tester window's 873: at 05:12 he went to fill a fridge, at 05:13 to empty the
         // bin, 36 of the game's minutes there at his half pace, and the staff waited on him to shut): what's left is done as the shop opens)
-        const next = SHOP.closing || SHOP.leaving ? null : stockerChore({
+        // (item 1349: as the shop's left, only the bins by the sink, taken out before he goes (above))
+        const next: StockChore = SHOP.leaving ? (closeBinK ? { kind: 'bin', which: closeBinK } : null) : SHOP.closing ? null : stockerChore({
           rolls: { m: TOILETS.m.room.paper, f: TOILETS.f.room.paper }, wcBusy: { m: busy('m'), f: busy('f') },
           fridgeShort: fridges.map((f) => emptyFillable(placesOf(f.n), FRIDGE_UNITS[f.n].shelves.map((sh) => sh.ids), DRINK_BACK.back)),
           // (and the drinks gone from each one's shelves: that fridge first (item 541))
@@ -657,6 +700,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
             } else set([home.clone(), f.front.clone()])
           }
           else if (next.kind === 'bin') {
+            s.closing = !!SHOP.leaving
+            if (SHOP.leaving) closeBin.current.n++
             s.ways = ways
             s.leg = 0
             set(ways!.toBin)
@@ -869,6 +914,12 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
           const ease = (x: number) => { const y = Math.min(1, Math.max(0, x)); return y * y * (3 - 2 * y) }
           const turnTo = (q: THREE.Vector3) => { const f = Math.atan2(q.x - s.pos.x, q.z - s.pos.z); s.yaw += Math.atan2(Math.sin(f - s.yaw), Math.cos(f - s.yaw)) * Math.min(1, dt * 8) }
           const goBack = () => { s.tip = 0; s.leg = 4; set(w.backFrom(s.pos)); s.phase = 'go'; if (g.current) g.current.userData.lean = 0 }
+          // (item 1349: the night's rubbish in, the shop being left: done here, home from here (his ways kept for it))
+          const doneOut = () => {
+            s.tip = 0; s.leg = 0; s.closing = false; s.outside = true; s.phase = 'idle'; s.t = 0; s.chore = null
+            if (g.current) g.current.userData.lean = 0
+            unload(g.current)
+          }
           if (c.which === 'rubbish') {
             // (before the dumpster's nearer lid: lifted, the bag heaved in over its rim, the lid let down to fall shut)
             const d = w.dump
@@ -878,7 +929,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
             if (g.current) g.current.userData.lean = heave > 0 && heave < 1 ? 0.34 * Math.sin(heave * Math.PI) : 0
             if (heave > 0.55 && s.bag) s.bag = null
             if (s.t > DUMP_DOWN && s.lid) { s.lid = false; DUMPSTER_LIDS.set?.(d.lid, false) }
-            if (s.t > DUMP_DONE) goBack()
+            if (s.t > DUMP_DONE) { if (s.closing) doneOut(); else goBack() }
           } else {
             // (at each bin its things go in, the nearest the door first: stepped over to it from the last, its lid lifted, the bag tipped over
             // its mouth (that kind sorted out of it into it), the lid let down; on to the next)

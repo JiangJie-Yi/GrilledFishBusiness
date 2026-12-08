@@ -1,0 +1,68 @@
+/**
+ * The bar seen to as the shop shuts (item 1349, the owner's, 2026-12-09: 「下班時，筷子得洗、得收，垃圾桶也得清」, circled over a pair of
+ * chopsticks left on their rest and over the little waste basket on the bar with a crumpled tissue in it). Once the papers are taken up
+ * (item 1237's round), a floor server goes along the bar again with their tray: each place's pair off its rest onto it, each two places'
+ * basket emptied onto it; at the sink the tray's tipped, the tissues tossed into the rubbish bin beside it and the pairs into the soaking
+ * pot, washed there by hand and carried off to the cabinet's drawers; laid again with the new papers in the getting ready. The bar bare
+ * overnight: no pair on a place whose paper's off. And the rubbish bin's bag (the night's food waste, the customers' tissues) taken out by the
+ * stock keeper as he goes home, once the floor's tissues are in it: out of the front door, into the dumpster, home from there (the bins are
+ * seen to overnight, as they were: emptied and bagged anew, game/service/bins).
+ *
+ * The baskets fill through the day: of the few tissues a customer takes from their drawer once they're done (game/stock/tissues), one's left
+ * crumpled by their plate (the owner's), the rest crumpled together and dropped in the basket they share with the next place as they get up.
+ */
+import { cabinetAtStart, type Wares } from './ware'
+import type { BinKind, Bins } from './bins'
+
+/** the basket a place shares with the next (barTableware's, one at each two places along a counter, the last alone where a counter's are odd):
+ * known by the first of its two places; `seatsPer`, each counter's places in turn (the places numbered on from one counter to the next); -1
+ * none */
+export function basketOf(seatsPer: readonly number[], seat: number) {
+  let base = 0
+  for (const n of seatsPer) {
+    if (seat >= base && seat < base + n) return base + 2 * Math.floor((seat - base) / 2)
+    base += n
+  }
+  return -1
+}
+/** as many tissues as a basket holds (pressed in, no more) */
+export const BASKET_HOLD = 6
+/** as many as are drawn in it (the rest under them) */
+export const BASKET_SHOWN = 3
+/** the balls a customer done drops in their basket: of the `sheets` they took, one's left by their plate; the rest (two or more) crumpled
+ * together into one */
+export const ballsFor = (sheets: number) => (sheets >= 3 ? 1 : 0)
+/** a basket with `n` in it, `add` more dropped in */
+export const basketAdd = (n: number, add = 1) => Math.min(BASKET_HOLD, Math.max(0, n) + Math.max(0, add))
+/** the tissues in each ball (what it puts in the rubbish bin, emptied into it: bins' toss 'tissue') */
+export const BALL_SHEETS = 2
+
+/** a place's pair is taken up on the round if it's on its rest: not off it already (left bare, or taken up by another), not in a hand */
+export const pairToTake = (seat: number, off: ReadonlySet<number>, up: ReadonlySet<number>) => !off.has(seat) && !up.has(seat)
+
+/** at a place on the round (seconds from their coming up to it): the right hand out to its pair on its rest (taken up at PAIR_GRAB) and the
+ * pair lifted onto the tray, PAIR_S; then the basket's: the hand out to its mouth and in, the tissues up out of it (BALLS_UP into it) and set
+ * on the tray, BASKET_S */
+export const PAIR_S = 0.9, PAIR_GRAB = 0.35, BASKET_S = 1.0, BALLS_UP = 0.5
+/** when each begins at a place and when they're done there: the pair first (if it's on its rest), then the basket (if there's anything in
+ * it); nothing to do there, done at once */
+export function chopsPlace(pair: boolean, basket: boolean) {
+  const pairEnd = pair ? PAIR_S : 0
+  return { pair: 0, pairEnd, basket: pairEnd, end: pairEnd + (basket ? BASKET_S : 0) }
+}
+
+/** how long the pairs taken up are washed by hand at the sink (seconds at the server's pace): a little longer for each */
+export const CHOPS_WASH_S = 2.4
+export const CHOPS_WASH_EACH = 0.15
+export const chopsWashS = (pairs: number) => (pairs > 0 ? CHOPS_WASH_S + CHOPS_WASH_EACH * pairs : 0)
+
+/** the cabinets overnight: everything washed and put away, but for a pair still laid at each place that isn't bare */
+export const cabinetOvernight = (seats: number, bare: number): Wares => cabinetAtStart(Math.max(0, seats - bare))
+
+/** the rubbish bin with at least this much in it has its bag taken out as the shop shuts (less, it's left to the night's emptying) */
+export const CLOSE_MIN = 0.1
+/** (the stock keeper, as the shop shuts) the bag he takes out with him as he goes home: the rubbish bin's, with the night's food waste and the
+ * customers' tissues in it, if there's more than a little; the recycling's bottles and cans keep (its bag goes out once it's full, as by day,
+ * and what's left in it is put out overnight): one trip out, not two (both, there and back again for each, held the night's shutting 2.5
+ * minutes, tests/e2e/_close1349.mjs); none */
+export const binAtClose = (b: Readonly<Bins>): BinKind | null => (b.rubbish >= CLOSE_MIN ? 'rubbish' : null)

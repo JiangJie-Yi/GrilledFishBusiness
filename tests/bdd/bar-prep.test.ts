@@ -4,7 +4,8 @@ import { barReady, closeJob, papersToLay, prepJob, sweepJob, TIDY_S, type BarRou
 
 // (item 1237, the owner's 「這邊需要注意一下，外場在整理的時候是店一結束外場會把桌檯上的餐桌紙都收光，等到要開業時才會擦過一遍再全部鋪上。」)
 // A bar of places in a row, one unit apart; the floor's servers off one list (game/service/barPrep), a step of 0.05 s at a time: walking
-// a unit a second to the place they've taken, then the beats there (game/service/barPaper's: taking up 1.85 s, wiping 2.45 s, laying 1.75 s)
+// a unit a second to the place they've taken, then the beats there (game/service/barPaper's: taking up 1.85 s, wiping 2.45 s, laying 2.55 s
+// with its pair, item 1349)
 type Kind = 'take' | 'wipe' | 'lay'
 type Done = { t: number; who: number; kind: Kind; seat: number }
 type Who = { at: number; from: number; seat: number; kind: Kind; left: number }
@@ -31,7 +32,7 @@ function run(seats: number, who: { at: number; from?: number }[], shut: boolean,
           w.seat = job.seat; w.kind = job.lay ? 'lay' : 'wipe'
         }
         chosen.push({ t, who: i, kind: w.kind, seat: w.seat })
-        const beats = w.kind === 'take' ? 1.85 : w.kind === 'lay' ? 1.75 : 2.45 + (away.has(w.seat) ? 0 : 1)
+        const beats = w.kind === 'take' ? 1.85 : w.kind === 'lay' ? 2.55 : 2.45 + (away.has(w.seat) ? 0 : 1)
         w.left = Math.abs(w.at - w.seat) + beats
         w.at = w.seat
       }

@@ -18,9 +18,9 @@ import { tissuePull } from '@/shops/grill/sounds/paperSound'
 import { reflectStudio, useStudio } from '@/scene/render/studio'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { wareDesign } from '@/shops/grill/kitchen/wareDesigns'
-import { SEATS_SAT, DRAWER_KICK, TISSUE_REACH_MS, seatLabel, CHOPS_UP, CHOPS_OFF, CHOPS_LOOSE, PLACE, sharedAlong, seatAlong, tipOver, sauceSide, BAR_GATES, GRILL_COUNTERS, nameOver, SOY_DISH_AT, type Counter } from '@/shops/grill/bar'
+import { SEATS_SAT, DRAWER_KICK, TISSUE_REACH_MS, seatLabel, CHOPS_UP, CHOPS_OFF, CHOPS_LOOSE, PLACE, sharedAlong, seatAlong, tipOver, sauceSide, BAR_GATES, GRILL_COUNTERS, nameOver, SOY_DISH_AT, BASKETS, type Counter } from '@/shops/grill/bar'
 import { BAR_TOP } from './barPlaces'
-import { TableBasket } from './bins'
+import { BasketBalls, TableBasket } from './bins'
 import { TRAY_WOOD, BAR_DEPTH, barBrassOf } from './common'
 
 /**
@@ -265,6 +265,8 @@ function ShikiPapers() {
  * set's piece stands; the soy GuestBar3D pours is poured where the dish is (SOY_DISH_AT). Out of edit mode it's all drawn as one copy
  * (homeCopy: a draw or two for each of its materials, as when it was in the bar's batch), made again as edit mode's left.
  */
+/** (item 1349) how many baskets there are on the bar, one at each two places of each counter */
+const BASKETS_ALL = GRILL_COUNTERS.reduce((n, c) => n + Math.ceil(c.seats / 2), 0)
 export const BarTableware = memo(function BarTableware() {
   const root = useRef<THREE.Group>(null)
   const pieces = useRef<THREE.Group[]>([])
@@ -280,6 +282,13 @@ export const BarTableware = memo(function BarTableware() {
     if (frames.current % 30 === 1 || editing) for (const p of pieces.current) {
       const seat = p.userData.soySeat as number | undefined
       if (seat !== undefined) SOY_DISH_AT.set(seat, p.getWorldPosition(SOY_DISH_AT.get(seat) ?? new THREE.Vector3()))
+      // (item 1349: and each basket's, for the tissues in it (bins' BasketBalls) and the hand that empties it as the shop shuts)
+      const b = p.userData.basketSeat as number | undefined
+      if (b !== undefined) {
+        p.updateWorldMatrix(true, false)
+        const m = BASKETS.at.get(b)
+        if (!m || !m.equals(p.matrixWorld)) { BASKETS.at.set(b, (m ?? new THREE.Matrix4()).copy(p.matrixWorld)); BASKETS.ver++ }
+      }
     }
     if (editing) {
       // (each piece drawn itself while it may be moved; the copy put away, made again after)
@@ -304,6 +313,8 @@ export const BarTableware = memo(function BarTableware() {
   return (
     <group ref={root}>
       <ShikiPapers />
+      {/* (item 1349: the crumpled tissues in the baskets, dropped in by the customers, emptied as the shop shuts) */}
+      <BasketBalls baskets={BASKETS_ALL} />
       {GRILL_COUNTERS.map((c, ci) => {
         const yaw = Math.atan2(-c.along.z, c.along.x), gate = BAR_GATES[ci]
         const base = first
@@ -364,7 +375,7 @@ export const BarTableware = memo(function BarTableware() {
                 {/* (the little waste basket the two places share, in front of their soy pot and wasabi: a piece of its own to be moved (the
                     owner's, 2026-11-12: it was in the bar's batch, not to be moved)) */}
                 <Movable id={`tablebasket${base}-${j}`} label={`桌上垃圾桶（座位 ${b === null ? a : `${Math.min(a, b)}・${Math.max(a, b)}`}）`}>
-                  <group ref={keep(k++)} position={[x, BAR_TOP + 0.001, PLACE.basket]} rotation-y={(j % 2 ? 1 : -1) * 0.25}
+                  <group ref={keep(k++)} position={[x, BAR_TOP + 0.001, PLACE.basket]} rotation-y={(j % 2 ? 1 : -1) * 0.25} userData={{ basketSeat: base + 2 * j }}
                     {...nameOver('桌上垃圾桶', '兩個座位共用的竹編小垃圾桶，放用過的紙巾')}>
                     <StaticBatch plain><TableBasket /></StaticBatch>
                   </group>

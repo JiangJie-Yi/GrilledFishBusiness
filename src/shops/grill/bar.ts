@@ -519,9 +519,13 @@ export const SOY_DISH_AT = keep(import.meta.hot, 'SOY_DISH_AT', new Map<number, 
  * emptied on the round as the shop shuts); where each stands (`at`, its world matrix: BarTableware keeps it, as the soy dishes'); tissues
  * dropped in by customers as they get up (`toss`: which basket, from when (performance.now()), from where in the world: in once landed,
  * roasting/bins' BasketBalls); and those out of the baskets (`out`, world matrices, the first `outN` of them: on a server's hand as the shop
- * shuts, tossed into the rubbish bin by the sink: GuestBar3D's, each frame); `ver` up as a basket's count or place changes */
+ * shuts, tossed into the rubbish bin by the sink: GuestBar3D's, each frame); `ver` up as a basket's count or place changes; `busy` while the
+ * floor's staff are about the close-up as the shop's left with tissues still to go into the rubbish bin (in a basket, on a hand or a tray:
+ * GuestBar3D's): the stock keeper takes its bag out once they're in */
 export const BASKETS = keep(import.meta.hot, 'BASKETS', { n: new Map<number, number>(), at: new Map<number, THREE.Matrix4>(),
-  toss: [] as { basket: number; t0: number; from: THREE.Vector3 }[], out: Array.from({ length: 24 }, () => new THREE.Matrix4()), outN: 0, ver: 0 })
+  toss: [] as { basket: number; t0: number; from: THREE.Vector3 }[], out: Array.from({ length: 24 }, () => new THREE.Matrix4()), outN: 0, ver: 0,
+  busy: false })
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __baskets: BASKETS })
 export function gateOf(c: Counter, g: Gate) {
   const hinge = g.end * ((c.length + 0.2) / 2 - gateCut(g))
   return { hinge, mid: c.at.clone().addScaledVector(c.along, hinge + g.end * g.leaf / 2).addScaledVector(c.lay, (BAR_BASE_Z[0] + BAR_BASE_Z[1]) / 2) }
