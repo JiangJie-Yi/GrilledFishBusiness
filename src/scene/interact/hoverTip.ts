@@ -54,9 +54,10 @@ export const FIGURE_CURSOR = { cursor: '' }
 export const figureCursorOn = (el: HTMLElement | null) => !!el?.style && !!FIGURE_CURSOR.cursor && el.style.cursor === FIGURE_CURSOR.cursor
 /**
  * A person under the pointer (scene/FigureHit): their name tag; the pointer left the plain arrow (the owner's, 2026-11-12: whatever can only
- * be pointed at, not done anything with, keeps the default cursor: the staff and the owner can't be clicked; a customer who can be moved
- * gets the open hand from FigureHit). The event's let through: what's behind them (the food on the fire behind the owner) still answers,
- * and its own tag, set after, wins; leaving, it takes down only a person's tag.
+ * be pointed at, not done anything with, keeps the default cursor: the staff and the customers can't be clicked (a customer was dragged to
+ * another stool till item 1350); the owner, when he can be taken up (item 635), gets the open hand from FigureHit). The event's let
+ * through: what's behind them (the food on the fire behind the owner) still answers, and its own tag, set after, wins; leaving, it takes
+ * down only a person's tag.
  */
 export const whoOver = (title: () => string, hint: () => string = () => '') => ({
   onPointerOver: (e: { eventObject?: THREE.Object3D; camera?: THREE.Camera; nativeEvent?: Event }) => {
