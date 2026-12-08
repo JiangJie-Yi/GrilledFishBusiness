@@ -510,6 +510,14 @@ export const gateCut = (g: { w: number; shift?: number }) => g.w - (g.shift ?? 0
 export const BAR_BASE_Z = [0.02, 0.28] as const
 /** where each place's soy dish stands (the world's; Roasting's BarTableware, as it may be moved in edit mode): the soy's poured there */
 export const SOY_DISH_AT = keep(import.meta.hot, 'SOY_DISH_AT', new Map<number, THREE.Vector3>())
+/** (item 1349, the owner's 「下班時，筷子得洗、得收，垃圾桶也得清」) the little waste basket each two places share (barTableware's, one at
+ * each sharedAlong), known by the first of its two places (game/service/closeUp's basketOf): how many crumpled tissues are in each (`n`,
+ * emptied on the round as the shop shuts); where each stands (`at`, its world matrix: BarTableware keeps it, as the soy dishes'); tissues
+ * dropped in by customers as they get up (`toss`: which basket, from when (performance.now()), from where in the world: in once landed,
+ * roasting/bins' BasketBalls); and those out of the baskets (`out`, world matrices, the first `outN` of them: on a server's hand as the shop
+ * shuts, tossed into the rubbish bin by the sink: GuestBar3D's, each frame); `ver` up as a basket's count or place changes */
+export const BASKETS = keep(import.meta.hot, 'BASKETS', { n: new Map<number, number>(), at: new Map<number, THREE.Matrix4>(),
+  toss: [] as { basket: number; t0: number; from: THREE.Vector3 }[], out: Array.from({ length: 24 }, () => new THREE.Matrix4()), outN: 0, ver: 0 })
 export function gateOf(c: Counter, g: Gate) {
   const hinge = g.end * ((c.length + 0.2) / 2 - gateCut(g))
   return { hinge, mid: c.at.clone().addScaledVector(c.along, hinge + g.end * g.leaf / 2).addScaledVector(c.lay, (BAR_BASE_Z[0] + BAR_BASE_Z[1]) / 2) }
