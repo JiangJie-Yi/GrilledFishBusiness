@@ -12,6 +12,9 @@ export type MenuItem = {
   max?: number
   /** calories in one portion (roughly, real-world), counted toward 飽足 when it's eaten */
   kcal?: number
+  /** (item 1362) what it's made of from the shop's own stock, a portion, when it isn't bought in as itself (the fries cut from a potato, the
+   * tempura's prawn and sweet potato): each by its own stock's id, or a cut thing's (game/money/economy's CUTS) */
+  madeOf?: Record<string, number>
 }
 
 /** A set meal: the fish and what comes with it. Dark strip on the menu. */
@@ -209,7 +212,7 @@ export const DISHES: Dish[] = [
       // a tokkuri of warm sake with its cup, on a little tray in the row beside the soup
       { id: 'Sake', name: '清酒', ja: '日本酒', en: 'Sake', price: 280, kcal: 110, max: 1 },
       // (the dishes made off the fire, at the stove, the fryer and the board (items 461, 469: data/kitchenDishes))
-      ...KITCHEN_DISHES.map(({ id, name, ja, en, price, kcal }) => ({ id, name, ja, en, price, kcal })),
+      ...KITCHEN_DISHES.map(({ id, name, ja, en, price, kcal, madeOf }) => ({ id, name, ja, en, price, kcal, ...(madeOf ? { madeOf } : {}) })),
     ],
     heat: 'fire',
     roast: {

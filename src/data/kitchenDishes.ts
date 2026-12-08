@@ -20,6 +20,12 @@ export type KitchenDish = MenuItem & {
   eggs: number
   oil: number
   nori: number
+  /** (item 1362) and the tempura's: shiso leaves, and its batter's portion of tempura flour */
+  shiso?: number
+  batter?: number
+  /** (item 1362) the seconds it's got ready at the board first, before its station, a portion's (the game's, as `cookS`): the potato peeled
+   * and cut into sticks; the sweet potato sliced, the prawn and the slices and the leaves dipped in the batter */
+  prepS?: number
 }
 
 export const KITCHEN_DISHES: KitchenDish[] = [
@@ -30,9 +36,14 @@ export const KITCHEN_DISHES: KitchenDish[] = [
   { id: 'HandRoll', name: '手卷', ja: '手巻き寿司', en: 'Hand Roll', price: 90, kcal: 200, station: 'board', ware: 'board', cookS: 12, eggs: 1, oil: 0, nori: 1 },
   // (汁物: egg-drop soup, dashi brought up in the little pot and an egg drizzled in)
   { id: 'EggDropSoup', name: '蛋花湯', ja: 'かき玉汁', en: 'Egg-drop Soup', price: 60, kcal: 60, station: 'stove', ware: 'pot', cookS: 15, eggs: 1, oil: 0, nori: 0 },
-  // (揚げ物: chips and tempura (prawns, sweet potato, shiso) in the fryer)
-  { id: 'Fries', name: '薯條', ja: 'フライドポテト', en: 'Fries', price: 80, kcal: 380, station: 'fryer', ware: 'basket', cookS: 24, eggs: 0, oil: 1, nori: 0 },
-  { id: 'Tempura', name: '天婦羅', ja: '天ぷら', en: 'Tempura', price: 220, kcal: 420, station: 'fryer', ware: 'basket', cookS: 30, eggs: 0, oil: 1, nori: 0 },
+  // (揚げ物: chips and tempura in the fryer. Item 1362, the owner's 「薯條應該是經由馬鈴薯再切?!」「天婦羅是複合式，應該不是這樣整個塞成一項，
+  // 這樣很像食譜餐點」: made from what the shop keeps, not bought in ready (frozen fries, a pack of tempura's makings): the fries a potato
+  // peeled and cut into sticks at the board; the tempura a small 盛り合わせ, a prawn, two slices of sweet potato (a quarter of one) and two
+  // shiso leaves, each dipped in batter)
+  { id: 'Fries', name: '薯條', ja: 'フライドポテト', en: 'Fries', price: 80, kcal: 380, station: 'fryer', ware: 'basket', cookS: 24, eggs: 0, oil: 1, nori: 0,
+    madeOf: { Potato: 1 }, prepS: 8 },
+  { id: 'Tempura', name: '天婦羅', ja: '天ぷら', en: 'Tempura', price: 220, kcal: 420, station: 'fryer', ware: 'basket', cookS: 30, eggs: 0, oil: 1, nori: 0,
+    shiso: 2, batter: 1, madeOf: { ShrimpSkewer: 1, 'cut:SweetPotato': 1 }, prepS: 10 },
 ]
 export const KITCHEN_IDS: ReadonlySet<string> = new Set(KITCHEN_DISHES.map((d) => d.id))
 export const kitchenDish = (id: string) => KITCHEN_DISHES.find((d) => d.id === id)

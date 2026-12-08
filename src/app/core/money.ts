@@ -1,7 +1,7 @@
 // (item 1140: out of App.tsx) the ledger, the cash in hand and the day by its takings
 import { useCallback, useState, useRef } from 'react'
 import { SAVED } from '@/app/saved'
-import { SHOP_COST, cashInHand, savingsOf } from '@/game/money/economy'
+import { SHOP_COST, cashInHand, savingsOf, retire } from '@/game/money/economy'
 import { type Tab, owedAtTill } from '@/game/money/till'
 import { type Entry, oneOfEach } from '@/data/recipes'
 import { entriesBySection } from '@/data/kitchenDishes'
@@ -12,9 +12,13 @@ export function useMoneyCore() {
   const [days, setDays] = useState({ today: 0, total: 0 })
   const seen = useRef(new Set<string>())
   // (a new game starts with the grill already set up: its opening cost is already paid)
-  const [ledger, setLedger] = useState(() => ({ revenue: 0, food: 0, fuel: 0, wage: 0, bought: 0, offering: 0, promo: 0, till: 0, tillIn: 0, utility: 0, overtime: 0,
-    night: 0, rent: 0, platform: 0, cardFee: 0, tossed: 0, refunds: 0, gift: 0, selfUse: 0, selfNight: 0, setup: SAVED ? 0 : SHOP_COST,
-    ...SAVED?.ledger }))
+  const [ledger, setLedger] = useState(() => {
+    const l = { revenue: 0, food: 0, fuel: 0, wage: 0, bought: 0, offering: 0, promo: 0, till: 0, tillIn: 0, utility: 0, overtime: 0,
+      night: 0, rent: 0, platform: 0, cardFee: 0, tossed: 0, refunds: 0, gift: 0, selfUse: 0, selfNight: 0, setup: SAVED ? 0 : SHOP_COST, ...SAVED?.ledger }
+    // (item 1362: an older game's frozen fries and pack of tempura's makings sent back to the supplier as it's loaded (app/core/kitchen), what
+    // they cost returned)
+    return { ...l, bought: l.bought - retire(SAVED?.stock ?? {}).back }
+  })
   // the money in hand: the opening capital, plus what's been taken, less what's been spent (stock, fuel, wages); not what those sat in still
   // owe till they pay, nor what's in the till's drawer till it's taken out (game/economy's cashInHand; item 195: a cash customer's bill was
   // counted as they ordered, and again as it was taken out of the drawer)

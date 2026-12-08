@@ -4,7 +4,7 @@ import { DISHES, type Dish as DishInfo } from '@/data/menu'
 import { startingSupplies, isSupply } from '@/game/stock/supplies'
 import { SAVED } from '@/app/saved'
 import { type Lot, lotsFrom, stalest } from '@/game/stock/lots'
-import { keepsDry, canServe, costOf } from '@/game/money/economy'
+import { keepsDry, canServe, costOf, retire, RETIRED, takeNeed, CUTS } from '@/game/money/economy'
 import { type OrderSaid, orderSaid, withOrder } from '@/game/kitchen/orderTally'
 import { emptyTable, openedFresh, type OrderTables } from '@/game/kitchen/dayOrders'
 import { tallyNames } from '@/data/lines'
@@ -37,12 +37,13 @@ export function useKitchenCore(chatCore: ChatCore, moneyCore: MoneyCore, shopCor
   const setOrders = (fn: (all: Record<string, Record<string, number>>) => Record<string, Record<string, number>>) =>
     setOrdersBy((b) => ({ ...b, [space]: fn(b[space]) }))
   // ingredients in stock, by portion; nothing until it's bought (but the seasonings and the charcoal: a new shop has some of those, game/supplies)
-  const [stock, setStock] = useState<Record<string, number>>(() => ({ ...startingSupplies(), ...SAVED?.stock }))
+  // (item 1362: an older game's frozen fries and pack of tempura's makings sent back: app/core/money returns what they cost)
+  const [stock, setStock] = useState<Record<string, number>>(() => ({ ...startingSupplies(), ...retire(SAVED?.stock ?? {}).stock }))
   // each food in stock as the lots it was bought in (game/lots; the owner's: buying fresh stock used to lift the nearly spoiled with it): a
   // purchase is a lot of its own at 100, each goes off on its own, what's used comes out of the stalest first. An old save's one mixed
   // freshness becomes a single lot.
-  const [lots, setLots] = useState<Record<string, Lot[]>>(() => SAVED?.lots
-    ?? Object.fromEntries(Object.entries(SAVED?.stock ?? {}).filter(([k]) => !isSupply(k) && !keepsDry(k)).map(([k, n]) => [k, lotsFrom(n, SAVED?.fresh?.[k] ?? 100)])))
+  const [lots, setLots] = useState<Record<string, Lot[]>>(() => (SAVED?.lots && Object.fromEntries(Object.entries(SAVED.lots).filter(([k]) => !(k in RETIRED))))
+    ?? Object.fromEntries(Object.entries(retire(SAVED?.stock ?? {}).stock).filter(([k]) => !isSupply(k) && !keepsDry(k)).map(([k, n]) => [k, lotsFrom(n, SAVED?.fresh?.[k] ?? 100)])))
   // (what's shown for each food: its stalest lot, the one to use up first)
   const fresh = useMemo(() => Object.fromEntries(Object.entries(lots).map(([k, l]) => [k, stalest(l)])), [lots])
   const recentOrders = useRef<OrderSaid[]>([])
@@ -103,22 +104,25 @@ export function useKitchenCore(chatCore: ChatCore, moneyCore: MoneyCore, shopCor
       if (ai) book('revenue', priced.price * n, 'item')
       book('food', costOf(priced) * n, ai ? 'item' : 'tasting')
     }
-    // what it uses up from stock: a set takes its parts, anything else one portion of itself
+    // what it uses up from stock: a set takes its parts, anything else one portion of itself (item 1362: or what it's made of, the fries
+    // their potato, the tempura its prawn and sweet potato)
     const uses = (x: string): [string, number][] => {
-      const b = dish.bases.find((bb) => bb.id === x)
-      return b?.includes ? Object.entries(b.includes) : [[x, 1]]
+      const b = dish.bases.find((bb) => bb.id === x), m = dish.items.find((it) => it.id === x)?.madeOf
+      return b?.includes ? Object.entries(b.includes) : m ? Object.entries(m) : [[x, 1]]
     }
     const take = (x: string, n: number) => {
-      const need = uses(x)
-      if (n > 0) {
-        const short = need.find(([k, q]) => (stock[k] ?? 0) < q * n)
-        if (short) {
-          const it = ALL_ITEMS.get(short[0]) ?? dish.bases.find((bb) => bb.id === short[0])
-          if (!ai) say(UI[lang].outOfStock(it ? nameIn(lang, it) : short[0]))
-          return false
-        }
+      const need = uses(x), want = Object.fromEntries(need.map(([k, q]) => [k, q * n]))
+      if (n > 0 && !takeNeed(stock, want)) {
+        // (what's short named as it's kept: a cut thing as the whole one it's cut from)
+        const short = need.find(([k, q]) => !takeNeed(stock, { [k]: q * n })) ?? need[0]
+        const id = CUTS[short[0]]?.from ?? short[0]
+        const it = ALL_ITEMS.get(id) ?? dish.bases.find((bb) => bb.id === id)
+        if (!ai) say(UI[lang].outOfStock(it ? nameIn(lang, it) : id))
+        return false
       }
       setStock((st) => {
+        // (a cut thing cut from a whole one as it's wanted; one put back (n < 0) goes back as it was taken)
+        if (n > 0) { const next = takeNeed(st, want); if (next) return next }
         const next = { ...st }
         for (const [k, q] of need) next[k] = (next[k] ?? 0) - q * n
         return next

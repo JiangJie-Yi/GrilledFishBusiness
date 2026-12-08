@@ -1775,6 +1775,69 @@ function FryOilArt({ c }: { c: Ctx }) {
     </g>
   )
 }
+/** shiso leaves (item 1362, the tempura's 大葉): two broad leaves come to a point, their edges finely toothed, each with its paler midrib and
+ * veins out from it, the one behind a deeper green */
+function ShisoArt({ c }: { c: Ctx }) {
+  // (a leaf from its stalk at (x, y) along `rot` (radians), `len` long and `wide` each side at its broadest, a third of the way along; its
+  // edge toothed every other point from its base's round to near its tip; `at` a point on it, t along, s across (-1..1))
+  const leaf = (x: number, y: number, rot: number, len: number, wide: number) => {
+    const cs = Math.cos(rot), sn = Math.sin(rot), hw = (t: number) => wide * Math.sin(Math.PI * Math.pow(t, 0.72)) * (1 - 0.1 * t)
+    const to = (u: number, v: number) => [x + u * cs - v * sn, y + u * sn + v * cs]
+    const N = 22, side = (s: number) => Array.from({ length: N + 1 }, (_, i) => {
+      const t = i / N, tooth = i % 2 && t > 0.14 && t < 0.9 ? 1.5 : 0
+      return to(t * len, s * (hw(t) + tooth))
+    })
+    return { d: `M${pp([...side(1), ...side(-1).reverse().slice(1)])} Z`, at: (t: number, s: number) => to(t * len, s * hw(t)) }
+  }
+  const vein = (l: ReturnType<typeof leaf>, t0: number, t1: number, s: number) => {
+    const [ax, ay] = l.at(t0, 0), [bx, by] = l.at(t1, s * 0.62)
+    return `M${ax.toFixed(2)} ${ay.toFixed(2)} L${bx.toFixed(2)} ${by.toFixed(2)}`
+  }
+  const back = leaf(14, 70, -0.3, 70, 16), front = leaf(30, 84, -0.1, 78, 18)
+  const ls = [{ l: back, fill: '#3f8a35', shade: '#33722b', rib: '#79b660' }, { l: front, fill: '#4f9d3f', shade: '#3f8432', rib: '#96cc78' }]
+  return (
+    <g>
+      <Rim ds={ls.map((x) => x.l.d)} />
+      {ls.map(({ l, fill, shade, rib }, k) => {
+        const [sx, sy] = l.at(0, 0), [tx, ty] = l.at(0.96, 0)
+        return (
+          <g key={k}>
+            {line(`M${(sx - 7).toFixed(2)} ${(sy + 1.6).toFixed(2)} L${sx.toFixed(2)} ${sy.toFixed(2)}`, '#5e8f3a', 1.8)}
+            <PForm c={c} d={l.d} fill={fill} on={<>
+              <path d={`M${pp([l.at(0, 0), ...[0.2, 0.4, 0.6, 0.8, 1].map((t) => l.at(t, 0)), ...[1, 0.8, 0.6, 0.4, 0.2].map((t) => l.at(t, -1.2))])} Z`} fill={shade} opacity={0.55} />
+              {line(`M${sx.toFixed(2)} ${sy.toFixed(2)} L${tx.toFixed(2)} ${ty.toFixed(2)}`, rib, 1)}
+              {[0.18, 0.36, 0.54, 0.72].flatMap((t, i) => [-1, 1].map((s) => line(vein(l, t, t + 0.14, s), rib, 0.6, `${i}${s}`)))}
+            </>} />
+          </g>
+        )
+      })}
+    </g>
+  )
+}
+/** tempura flour (item 1362): its paper bag, its top folded over, its label with 粉 on it; a bowl of the batter mixed from it beside it, a pair
+ * of cooking chopsticks laid across it */
+function BatterArt({ c }: { c: Ctx }) {
+  const bag = 'M30 42 H62 L64 85.4 C64 87.6 62.6 88.8 60.4 88.8 H31.6 C29.4 88.8 28 87.6 28 85.4 Z', fold = 'M30 42 L33.4 35 H58.6 L62 42 Z'
+  const bowl = 'M70 66 H110 C110 79 101.2 87.6 90 87.6 C78.8 87.6 70 79 70 66 Z', top = ell(90, 66, 20, 5.2)
+  return (
+    <g>
+      <Rim ds={[bag, fold, bowl, top]} />
+      <PForm c={c} d={bag} fill="#e8d6aa" on={<><path d="M52 40 H66 V92 H52 Z" fill="#d7bf8c" />{line('M33.6 46 V84', '#f4e8ca', 1.3)}</>} />
+      <path d={fold} fill="#dbc596" stroke={PI} strokeWidth={FW} strokeLinejoin="round" />
+      {line('M36 38.6 H56', '#c4ab78', 0.7)}
+      <path d="M33.4 53 H58.6 V76 H33.4 Z" fill={PAPER} stroke={PI} strokeWidth={0.8} />
+      <text x="46" y="70" textAnchor="middle" fontSize="13" fontWeight="700" fill={PI} fontFamily="serif">粉</text>
+      <path d="M33.4 53 H58.6 V56.4 H33.4 Z" fill="#c8412c" />
+      <PForm c={c} d={bowl} fill="#cdd9e2" on={<><path d="M97 60 H112 V92 H97 Z" fill="#b2c3cf" />{line('M76 72 C78 80 83 84 88 85.4', '#e6eef3', 1.2)}</>} />
+      <path d={top} fill="#f6edd4" stroke={PI} strokeWidth={FW} />
+      <path d={ell(86, 65.4, 9, 2)} fill="#fbf6e6" />
+      {line('M74 58.4 L108 70.6', PI, 2.6)}
+      {line('M74 58.4 L108 70.6', '#b98a52', 1.4)}
+      {line('M76.4 56.2 L110 67.2', PI, 2.6)}
+      {line('M76.4 56.2 L110 67.2', '#b98a52', 1.4)}
+    </g>
+  )
+}
 /** (items 1284, 1286, 1290, 1305) every food, printed on its own */
 const PRINTS: Record<string, (p: { c: Ctx }) => ReactNode> = {
   ExtraFish: AyuArt, Saury: SauryArt, Mackerel: MackerelArt, Aji: AjiArt, Iwashi: IwashiArt, Shishamo: ShishamoArt, Hokke: HokkeArt,
@@ -1785,7 +1848,7 @@ const PRINTS: Record<string, (p: { c: Ctx }) => ReactNode> = {
   MisoSoup: MisoArt, Tamagoyaki: DashiArt, Omurice: ChickenRiceArt, HandRoll: HandRollArt, EggDropSoup: StockPotArt, Egg: EggArt,
   GrilledCorn: CornArt, RiceBag: RiceBagArt, Onigiri: OnigiriArt, Potato: PotatoArt, SweetPotato: SweetPotatoArt, Onion: OnionArt, Gobo: GoboArt,
   Tomato: TomatoArt, Cucumber: CucumberArt, Eggplant: EggplantArt, Piman: PimanArt, Paprika: PaprikaArt, Sake: SakeArt, Nori: NoriArt,
-  FryOil: FryOilArt,
+  FryOil: FryOilArt, Shiso: ShisoArt, Batter: BatterArt,
 }
 /** what each food looks like (null: not drawn) */
 function draw(id: string, c: Ctx): ReactNode {
@@ -1808,7 +1871,7 @@ export const HABITAT: Record<string, 'deep' | 'fresh' | 'farmed' | 'board' | 'fi
   Piman: 'field', Paprika: 'field', Carrot: 'soil', Daikon: 'soil', Potato: 'soil', SweetPotato: 'soil', Onion: 'soil', Gobo: 'soil',
   GrilledShiitake: 'forest', KingOyster: 'forest', RiceBag: 'paddy', Onigiri: 'paddy', Nori: 'farmed', Sausage: 'board', Yakitori: 'board',
   PorkBelly: 'board', BloodCake: 'board', NetMochi: 'board', MisoSoup: 'board', Tamagoyaki: 'board', Omurice: 'board', HandRoll: 'board',
-  EggDropSoup: 'board', Egg: 'board', Sake: 'board', FryOil: 'board' }
+  EggDropSoup: 'board', Egg: 'board', Sake: 'board', FryOil: 'board', Shiso: 'field', Batter: 'board' }
 /** (items 1286, 1290, 1305) the foods printed (all of them now), and the view of them on a card's band (long and the band wide: each filling it) */
 export const PRINTED = new Set(Object.keys(PRINTS))
 export const PRINT_VIEW = '3 31 122 60'
