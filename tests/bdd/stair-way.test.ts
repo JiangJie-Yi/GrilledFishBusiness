@@ -9,8 +9,9 @@ const FROM = { x: 0, z: 0.25 }
  * with a margin */
 const HEAD = 0.95
 /** (item 1364) his folded futon in his arms (the door's units, his frame): its near face out before his feet, its underside up off them (Boss's
- * HELD: 0.48, 0.4 the world's), how long it is out from him and how thick (0.877, 0.654 the world's: tests/e2e/_held1366.mjs outside git) */
-const FUTON = { near: 0.248, low: 0.218, len: 0.4385, t: 0.327 }
+ * HELD: 0.48, 0.4 the world's), how long it is out from him and how thick (0.833, 0.673 with the pillow on it, the world's:
+ * tests/e2e/_held1366.mjs outside git) */
+const FUTON = { near: 0.248, low: 0.218, len: 0.4165, t: 0.3365 }
 /** the futon's outline (its underside, its top, its near face, its far end) in his frame at a tilt `r` of STAIR_LOAD: tipped up about its near
  * top edge, him and it leant back about his feet */
 function futonOutline(r: number) {

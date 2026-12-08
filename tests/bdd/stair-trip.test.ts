@@ -65,9 +65,9 @@ feature('老闆上下員工門後的樓梯：樓梯的尺寸放到門所在的�
   })
 
   scenario('抱著被子上樓：沿著樓梯往後仰、被子翹起，門前與平台上放平（被子的大小照世界的，換成門的單位）', ({ given, then, and }) => {
-    given('店裡的員工門（門的群組在世界是兩倍大），被子從他腳前 0.496 起、長 0.877（世界的）', (w) => {
+    given('店裡的員工門（門的群組在世界是兩倍大），被子從他腳前 0.48 起、長 0.84（世界的，老闆的 HELD.near、HELD_LONG）', (w) => {
       Object.assign(w, shop())
-      w.tilt = (z: number) => carryTiltAt(w.door, z, 0.496, 0.877)
+      w.tilt = (z: number) => carryTiltAt(w.door, z, 0.48, 0.84)
     })
     then('樓梯中段整個仰、整個翹', (w) => { near(w.tilt(1.5), 1) })
     and('離門還有一步多時是平的；走上平台後是平的', (w) => {

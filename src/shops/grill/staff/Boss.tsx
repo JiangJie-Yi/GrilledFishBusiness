@@ -20,7 +20,8 @@ import { getLights } from '@/scene/render/lightsStore'
 import { fireAct, shutAct } from '@/game/staff/bossChores'
 import { DrinkBottle } from '@/shops/grill/dining/bottles'
 import { STAFF_W } from '@/shops/grill/dining/staffDoor'
-import { drawnInTurn, onStair, shadowsCast, staffDoorOf, stairWayDown, stairWayUp } from '@/shops/grill/staff/stairTrip'
+import { carryTiltAt, drawnInTurn, onStair, shadowsCast, staffDoorOf, stairWayDown, stairWayUp } from '@/shops/grill/staff/stairTrip'
+import { STAIR_LOAD } from '@/game/staff/stairWay'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
 import { BAR_GATES, BOSS_BED, CAT_FEED, CAT_FIGHT, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, OWNER_GRILL, OWNER_OUT, STAFF_DOOR_HOLD, STAIR_DRAWN, UP_WITH, aisleOf, gateOf,
   kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, SEATS_TAKEN, TAKEOUT_STAND, TILL, TILL_STATE, TILL_CASH, TILL_COUNT, cashierIn, BATH_NIGHT, BOSS_BATH, type BossBedWay, type DrinkId } from '@/shops/grill/bar'
@@ -336,8 +337,9 @@ const doorAt = (pts: THREE.Vector3[], ix: number, up: boolean) => {
   return { pts, at: up ? to - leg * DOOR_BACK : to + leg * DOOR_BACK, leg, since: -1, stair: up ? 'up' as const : 'down' as const, ix }
 }
 /** (item 1366) from how far before the staff door's pane he's drawn in turn with the stair behind it (its units: his front, his futon out
- * before him), and from how far behind it he's wholly through (his back's half, a margin): drawn then only where its doorway's seen */
-const STAIR_NEAR = 1, STAIR_DEEP = 0.4
+ * before him), and from how far behind it he's wholly through (his back's half, a margin; leant back with his futon up the stair, his head's
+ * back so much more): drawn then only where its doorway's seen */
+const STAIR_NEAR = 1, STAIR_DEEP = 0.4, STAIR_DEEP_LEANT = 0.3
 /** onStair's answer */
 const ON_STAIR = { y: 0, back: 0 }
 /** (item 444) his way to his futon the nights he's worn out, and back: where he is along it; laying it down, asleep, getting up; where its
@@ -350,8 +352,9 @@ const ON_STAIR = { y: 0, back: 0 }
  * stroked; then 'back' */
 /** (item 1244) 'bathUp': to the staff's door and through it, up the stair to the bath; 'bathing': up there (the room upstairs draws him:
  * game/staff/dormBath's turn); then 'go' from the door to his futon, or 'upstairs' to her (item 637) */
-/** (item 1343) up in his nightwear: 'toDress' to the staff's door and through it; 'dressing' behind it at the stair's foot, out of sight,
- * changing into his day's clothes; 'fromDress' out again before it; 'tie' there, his tenugui's knot pulled tight; then the shrine or home */
+/** (item 1343) up in his nightwear: 'toDress' to the staff's door and through it, up the stair behind it (item 1366); 'dressing' up there,
+ * past the opening at its top, out of sight, changing into his day's clothes; 'fromDress' down it and out again before the door; 'tie'
+ * there, his tenugui's knot pulled tight; then the shrine or home */
 /** (item 1352) to bed in his day's clothes with his bath had tonight: 'toUndress' to the staff's door and through it; 'undressing' behind it,
  * out of sight, into his nightwear; then 'go' from the door to his futon as from his bath */
 type BedTrip = { phase: 'off' | 'go' | 'lay' | 'sleep' | 'rise' | 'awake' | 'relie' | 'back' | 'up' | 'upstairs' | 'toPray' | 'pray' | 'fromPray' | 'toTill' | 'till' | 'toCat' | 'cat' | 'bathUp' | 'bathing'
@@ -539,6 +542,10 @@ const CARRY_LEAN = 0.04, CARRY_RUN_LEAN = 0.1, CARRY_ROCK = 0.5
  * stack is all but as wide as what's clear)
  */
 const CARRY_REACH = 1.5, CARRY_TURN = 0.75, CARRY_DOOR_OPEN = 0.99
+/** (item 1366) his folded futon's stack (the world's): how thick, and how long out from him (0.673 with the pillow on it, 0.833 measured:
+ * tests/e2e/_held1366.mjs outside git): tipped up about its near top edge going up the stair, and how far the stair rises under it
+ * (stairTrip's carryTiltAt) */
+const HELD_THICK = 0.67, HELD_LONG = 0.84
 /** (item 1364) where he stands waiting for the door with his futon, should it not be right open as he comes up: his feet CARRY_REACH and
  * this much more off the door's plane (the world's: 1.67 m), his mittens' tips 17 cm short of it (12 as he stops at a run, still leant
  * in), its panel's face 9 cm before it, in the room; the stack's far end 31 to 35 cm. At 0.1, and on a frame's step past there at a run,
@@ -1680,6 +1687,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   const tillTrip = useRef<TillTrip | null>(null)
   /** (item 1213) how far he leans in over the counter at the till (his hands' reach, worked out with them: the body's lean the next frame) */
   const tillLean = useRef(0)
+  /** (item 1366) how far he's leant back with his futon up the stair this frame (STAIR_LOAD's): off his lean before it's eased the next */
+  const stairLeant = useRef(0)
   // (gone (drawn afresh as the shop opens or shuts, the page left) with the drawer out for him: it's pushed home)
   useEffect(() => () => { TILL_COUNT.on = false }, [])
   /** (item 1213) his bank bag, and the money in his hand (a group of each denomination's, shown one at a time) */
@@ -1701,8 +1710,12 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   const catPlate = useMemo(() => makeCatPlate(plateGltf.scene), [plateGltf])
   // (gone (drawn afresh as the shop opens or shuts, the page left) on his way to it or by it: not coming, not free)
   useEffect(() => () => { CAT_FEED.coming = false; CAT_FEED.free = false }, [])
-  // (item 1366: gone (drawn afresh) on the stair: not there for the stair's pane any more)
-  useEffect(() => () => { STAFF_DOOR_HOLD.through = false; STAFF_DOOR_HOLD.deep = false }, [])
+  // (item 1366: gone (drawn afresh) on the stair: not there for the stair's pane any more, nor his futon in his arms drawn in turn with it)
+  useEffect(() => () => {
+    STAFF_DOOR_HOLD.through = false; STAFF_DOOR_HOLD.deep = false
+    const fo = BOSS_BED.futon.obj
+    if (fo) { drawnInTurn(fo, 0); shadowsCast(fo, true) }
+  }, [])
   // (dev: his way to bed and where he is on it, `__bossTrip`)
   useEffect(() => { if (import.meta.env?.DEV) Object.assign(window, { __bossTrip: bed.current }) }, [])
   // (item 1213, dev: his taking the till up to be asked for and looked at, `__bossTill`: whether it's due, his trip, where his palms are
@@ -2349,7 +2362,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
    * waddle nor squashed with it (its own size). His palms on its far end low down either side (HELD_PALM), held out from it as far as his
    * mittens are tipped with his bow over it (they're his body's)
    */
-  const futonHeld = (b: THREE.Object3D, m: THREE.Object3D, rising: boolean) => {
+  const futonHeld = (b: THREE.Object3D, m: THREE.Object3D, rising: boolean, tilt = 0) => {
     const ff = BOSS_BED.futon, fo = ff.obj, par = fo?.parent, hr = parts.handR, hl = parts.handL
     if (!fo || !par || !ff.on || !(ff.held > 0) || !hr || !hl) return false
     const pose = rising ? liftPose(ff.held) : null
@@ -2359,6 +2372,12 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // (in his arms: off his feet, his body's lean and bob, out before him and up)
     FH_HM.copy(m.matrixWorld).multiply(FH_M.makeTranslation(b.position.x, b.position.y, b.position.z)).multiply(FH_M.makeRotationX(b.rotation.x))
       .multiply(FH_M.makeTranslation(0, HELD.low / ws, HELD.near / ws))
+    // (item 1366: up the stair, tipped up about its near top edge, its far end up, its underside along the treads before him (STAIR_LOAD),
+    // `tilt` of the way (stairTrip's carryTiltAt))
+    if (tilt > 0) {
+      FH_HM.multiply(FH_M.makeTranslation(0, HELD_THICK / ws, 0)).multiply(FH_M.makeRotationX(-STAIR_LOAD.tip * tilt))
+        .multiply(FH_M.makeTranslation(0, -HELD_THICK / ws, 0))
+    }
     FH_HM.decompose(FH_HP, FH_HQ, FH_S)
     if (pose) {
       // (where it was folded: its foot's middle on the floor, along its length; up level off it, and in toward that)
@@ -2425,6 +2444,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     const bd = bed.current, ff = BOSS_BED.futon
     // (item 1366: how far back behind the staff door's pane he is on his way up the stair behind it or down it (its units); not on it: none)
     let stairBack = -Infinity
+    // (item 1366: and his futon in his arms up it: how far into the stair's lean and tip he is (stairWay's carryTilt), none off it)
+    let stairCarry = 0
     // (item 659: on his way home from where he was put down: the others give him room)
     // (item 1213: and on his way to the till after closing)
     // (item 1204: and on his way out to a cat at the door, and crouched by it there)
@@ -2626,7 +2647,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     }
     // ---- (item 1343, the owner's 「起床衣服都沒換直接變工作服?」: up off his futon in his nightwear, he sat up in his day's clothes on the instant)
     // up in his nightwear (off his futon of a morning; or down from his bath and wanted before he's in it): to the staff's door from where
-    // he is, round all that's in the room (BOSS_BED.route), and through it to the stair's foot behind it, where he changes out of sight; a
+    // he is, round all that's in the room (BOSS_BED.route), through it and up the stair behind it, where he changes out of sight; a
     // word as he sets off. `rush`: wanted (the shop opening, the player at his fire), each beat of it quicker
     // (item 1364, the owner's 「折好的被子改成抱著走」: and his futon in his arms, put away behind the door as he changes; `stow`: in his clothes
     // already (to bed in them), only to put it away there. With it, he's turned square to the doorway first, out in the room on its line, and
@@ -3044,7 +3065,12 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         // steps as far as he goes along, not up)
         if (dr?.stair && m.parent) {
           const door = staffDoorOf(m)
-          if (door) { onStair(door, m.parent, p, ON_STAIR); stairBack = ON_STAIR.back; if (stairBack > 0) { p.y = ON_STAIR.y; was.y = p.y } }
+          if (door) {
+            onStair(door, m.parent, p, ON_STAIR); stairBack = ON_STAIR.back
+            if (stairBack > 0) { p.y = ON_STAIR.y; was.y = p.y }
+            // (his futon in his arms up it: leant back, it tipped up, as the stair rises under it)
+            if (futonOn && dr.stair === 'up') stairCarry = carryTiltAt(door, stairBack, HELD.near, HELD_LONG)
+          }
         }
         s.stride += p.distanceTo(was)
         s.x = p.x; s.z = p.z; s.y = p.y
@@ -3079,8 +3105,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           if (bd.phase === 'up') { bd.phase = 'upstairs'; bd.t = 0; NIGHT_WITH.up = true; NIGHT_WITH.at = performance.now(); BOSS_BODY.bed = 'asleep'; BOSS_BODY.since = performance.now() }
           // (item 1244: through the staff's door, up the stair to his bath: the room upstairs has him from here)
           else if (bd.phase === 'bathUp') { bd.phase = 'bathing'; bd.t = 0; BOSS_BATH.up = true; BOSS_BATH.upMin = minutesNow() }
-          // (item 1343: through the staff's door to the stair's foot behind it: changing there, out of sight (not drawn from this frame: the
-          // door's still open behind him); out again in his clothes, before it: his tenugui tied fast)
+          // (item 1343: through the staff's door, item 1366: up the stair behind it, through the opening at its top and past its wall:
+          // changing there, out of sight (not drawn from this frame); down again and out in his clothes, before the door: his tenugui tied fast)
           // (item 1364: his futon in his arms put away there, as he goes out of sight with it)
           else if (bd.phase === 'toDress') { bd.phase = 'dressing'; bd.t = 0; m.visible = false; ff.on = false; ff.fold = 0; ff.cover = 0; ff.unroll = 0; ff.pillow = 0; ff.held = 0; ff.hug = 0 }
           // (item 1352: through the staff's door for the night: behind it, out of sight, into his nightwear)
@@ -3238,9 +3264,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           else { bd.phase = 'fromPray'; bd.pts = bd.pts.slice().reverse(); bd.d = 0 }
         }
       } else if (bd.phase === 'dressing') {
-        // (item 1343: behind the staff's door (the stair's pane in its doorway hides him from the room: dining/staffDoor), out of his
-        // nightwear and into his clothes (morningBeatOf's 'change'), the door slid shut behind him; wanted meanwhile, quicker. Then out the way
-        // he went in, from behind it, the door slid open for him (he waits behind it for that, as down from his bath))
+        // (item 1343: behind the staff's door, item 1366: up the stair behind it, past the opening at its top, out of sight; out of his
+        // nightwear and into his clothes (morningBeatOf's 'change'), the door slid shut behind him; wanted meanwhile, quicker. Then down the
+        // stair the way he went up and out through the door, slid open for him)
         bd.t += dt
         if (BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since || open) bd.rush = true
         const at = bd.dressAt
@@ -3752,10 +3778,15 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     m.rotation.y = s.yaw
     // (item 1366: coming to the staff's door to go up the stair behind it, on it, down it and out: drawn in turn with its pane (bar's
     // STAIR_DRAWN); wholly through, only where its doorway's seen, his shadow off (out on the lot behind that wall, where he really is))
-    const stairOn = stairBack > -STAIR_NEAR, stairDeep = stairBack > STAIR_DEEP
+    const stairOn = stairBack > -STAIR_NEAR, stairDeep = stairBack > STAIR_DEEP + STAIR_DEEP_LEANT * stairCarry
     STAFF_DOOR_HOLD.through = stairOn; STAFF_DOOR_HOLD.deep = stairDeep
     drawnInTurn(m, stairOn ? STAIR_DRAWN + 2 : 0)
     shadowsCast(m, !stairDeep)
+    // (item 1366: and his futon in his arms (item 1364's), the same)
+    if (ff.obj) {
+      const held = ff.on && ff.held > 0
+      drawnInTurn(ff.obj, stairOn && held ? STAIR_DRAWN + 2 : 0); shadowsCast(ff.obj, !(stairDeep && held))
+    }
     // (item 1264: where he is (last frame's, as drawn), and whether he's in the shop and his own just now, for a word with his staff with the
     // shop shut (staff/closedTalk's): not at his futon, the bath, the shrine or the till's seat on his way, not out to a cat, not carried, not
     // out on a job (another figure of him walks it), not in the editor)
@@ -3782,8 +3813,15 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     b.scale.set((2 - squash) * jw, squash * jh, (2 - squash) * jw)
     // (item 1225: bent a little to his cook table reaching out over it for the plate or putting it back; walked with upright)
     const reach = bedOn ? tableLeanOf(ct, bd.phase) : 0, plateIn = bedOn && !!ct?.has && (bd.phase === 'toCat' || bd.phase === 'back')
-    const lean = bedOn && bd.phase === 'till' ? tillLean.current : sat && !carry.current?.on ? SIT_LEAN : reach > 0 ? reach : moving ? (plateIn ? PLATE_WALK_LEAN : futonIn ? (run ? CARRY_RUN_LEAN : CARRY_LEAN) : run ? 0.26 : 0.09) : act === 'hold' ? OWNER_GRILL.lean : act === 'fan' ? 0.11 : act === 'dab' ? 0.12 : act === 'pierce' ? 0.14 : act === 'wipe' ? 0.12 : act === 'phone' || act === 'book' ? 0.1 : 0
+    const lean0 = bedOn && bd.phase === 'till' ? tillLean.current : sat && !carry.current?.on ? SIT_LEAN : reach > 0 ? reach : moving ? (plateIn ? PLATE_WALK_LEAN : futonIn ? (run ? CARRY_RUN_LEAN : CARRY_LEAN) : run ? 0.26 : 0.09) : act === 'hold' ? OWNER_GRILL.lean : act === 'fan' ? 0.11 : act === 'dab' ? 0.12 : act === 'pierce' ? 0.14 : act === 'wipe' ? 0.12 : act === 'phone' || act === 'book' ? 0.1 : 0
+    // (item 1366: his futon in his arms up the stair: leant back with it as the stair rises under it (STAIR_LOAD), it over the treads before
+    // him; that much where he is on it, not eased after: eased, he was leant back too little coming onto the stair, its far end lower, and
+    // the more so hurrying)
+    const leanUp = futonIn ? -STAIR_LOAD.lean * stairCarry : 0
+    const lean = leanUp ? lean0 * (1 - stairCarry) : lean0
+    b.rotation.x -= stairLeant.current
     b.rotation.x += (lean - b.rotation.x) * Math.min(1, dt * 8)
+    b.rotation.x += leanUp; stairLeant.current = leanUp
     // (item 1225: at his cook table for the plate, from there turning square to it till his hands are back at his sides from it, still where
     // he stands: his idle sway tipped his head 2 cm into his right hand's way up past it)
     const atPlate = bedOn && !!ct && ((bd.phase === 'toCat' && ct.grab < CAT_GRAB_S && bd.d >= ct.at - 1e-6) ||
@@ -3838,7 +3876,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       }
     }
     // (item 1364: his folded futon in his arms, taken up or carried: where it is as he's drawn this frame, his palms on it (futonHeld))
-    const futonHands = futonIn && futonHeld(b, m, bd.phase === 'rise')
+    const futonHands = futonIn && futonHeld(b, m, bd.phase === 'rise', stairCarry)
     // (item 1110, the owner's 「很像睜眼睡」: his glasses off as he lies back (put away: set by his pillow, from over him they were two stray
     // lines), on again as he gets up off it, popped in)
     const sg = parts.glasses
