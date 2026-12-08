@@ -288,6 +288,9 @@ const TILL_BEHIND = 0.21
 /** (item 1204) how far apart the points of his way out to the cat are, from the aisle on (the bar's units): the genkan's step and the door's
  * steps each a few points wide, so he steps down them, not slides */
 const CAT_STEP = 0.05
+/** (item 1364) the middle of the staff's doorway's clear width with its door slid open (its own units, along its +z: the panel slides that
+ * way, dining/staffDoor's STAFF_SLIDE 0.69 of its STAFF_W 0.82, its last 0.13 left in the doorway; the frame's post at -STAFF_W / 2) */
+const DOOR_CLEAR = -(0.82 - 0.69) / 2
 export const BossBedWays = memo(function BossBedWays({ open, research }: { open: boolean; research: boolean }) {
   const ref = useRef<THREE.Group>(null)
   const scene = useThree((st) => st.scene)
@@ -390,7 +393,11 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
       // last turn, then back to the door: that turn by the futon's foot, 1.8 m along the wall from the door, 12.3 of the bar's units walked to
       // the door 5.1 away); and down from his bath, from the door's mouth to where he stands at his futon round all that's there (it was
       // straight on to the spot before it, past it, and back to its foot))
-      const doorIn = d.clone().addScaledVector(room, -0.25), doorFront = d.clone().addScaledVector(room, 0.45)
+      // (item 1364: through its doorway's clear middle, open: its panel's edge stays 12 cm into the doorway on the side it slides to (the door's
+      // own +z), the frame's post at the other (DOOR_CLEAR); his futon in his arms is all but as wide as what's clear, and along the door's
+      // middle the stack's side caught on that edge)
+      const clear = bar(sd.localToWorld(new THREE.Vector3(0, 0, DOOR_CLEAR))).setY(0).sub(d)
+      const doorIn = d.clone().add(clear).addScaledVector(room, -0.25), doorFront = d.clone().add(clear).addScaledVector(room, 0.45)
       const path = wayTo([stand]), up = wayTo([doorFront, doorIn])
       const down = [onFloor(doorIn), onFloor(doorFront), ...roundTo(doorFront, stand), onFloor(stand)]
       return { path, up, down, foot: onFloor(foot), head: onFloor(head), door: onFloor(doorIn), doorFront: onFloor(doorFront) }
@@ -1025,9 +1032,13 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
 /**
  * The futon itself (blender/futon.py), where its foot lies (BOSS_BED.futon, the grill's frame, at the bar's size): folded in three at its
  * foot as he brings it, the mattress unrolled along to its head, the pillow put down at its head, the quilt unfolded up over him from his
- * feet to his shoulders; in the morning the quilt thrown back, all of it folded up and the stack gone as he takes it off. Toon-lit as the
- * room; unseen while it's put away.
+ * feet to his shoulders; in the morning the quilt thrown back, all of it folded up, and (item 1364, the owner's 「折好的被子改成抱著走」: the
+ * stack shrank away and rose out of sight where it lay) taken up in his arms and carried off to the staff's door: put where his arms have it
+ * then (Boss's, `held`), its quilt pressed in at its sides as he hugs it. Toon-lit as the room; unseen while it's put away.
  */
+/** (item 1364) the pillow onto the folded stack: how far in from the quilt's fold's end it sits, how far it presses into it (the model's own
+ * units); the quilt's height as folded (of as it lies over him); up by this far through the fold, over onto it from this far on */
+const PILLOW_FOLD = { inset: 0.01, sink: 0.003, squash: 0.35, upBy: 0.5, overFrom: 0.4 }
 const FUTON_URL = import.meta.env.BASE_URL + 'models/futon.glb'
 useGLTF.preload(FUTON_URL)
 export const BossFuton = memo(function BossFuton() {
@@ -1046,21 +1057,52 @@ export const BossFuton = memo(function BossFuton() {
       m.receiveShadow = true
     })
     inkModel(r, () => false, { width: 0.0009, weld: true })
-    const kake = r.getObjectByName('FutonKake')!
-    return { r, shiki: r.getObjectByName('FutonShiki')!, kake, pillow: r.getObjectByName('FutonMakura')!,
-      pillowAt: r.getObjectByName('FutonMakura')!.position.clone(), kakeMap: ((kake as THREE.Mesh).material as THREE.MeshToonMaterial)?.map ?? null }
+    const kake = r.getObjectByName('FutonKake')!, shiki = r.getObjectByName('FutonShiki')!
+    // (item 1364: hugged, the quilt's fold pressed in at its sides to the mattress's width (it hangs out past them): carried through the staff's
+    // doorway the stack was wider than what's clear of it open)
+    r.updateMatrixWorld(true)
+    const halfX = (o: THREE.Object3D) => { const bb = new THREE.Box3().setFromObject(o); return bb.isEmpty() ? 1 : Math.max(-bb.min.x, bb.max.x) }
+    const hugX = Math.min(1, halfX(shiki) / halfX(kake))
+    // (item 1364: the pillow on the folded stack: on the quilt's fold, not past its end (put at its head's place shortened with the mattress,
+    // it was past the quilt's fold over the bare mattress, 11 cm of air under it (22 in the room) as he carried it, the quilt 0.74 long now):
+    // its middle `stackZ` along, its bottom on the fold's top under it, `stackY` its own place up (the quilt as folded, a third its length and
+    // PILLOW_FOLD.squash its height, risen as the mattress thickens under it))
+    const pillow = r.getObjectByName('FutonMakura')!, pBox = new THREE.Box3().setFromObject(pillow)
+    const kBox = new THREE.Box3().setFromObject(kake)
+    const pHalfZ = (pBox.max.z - pBox.min.z) / 2, pHalfX = (pBox.max.x - pBox.min.x) / 2, pDown = pillow.position.y - pBox.min.y
+    const stackZ = Math.max(pHalfZ, kBox.max.z / 3 - pHalfZ - PILLOW_FOLD.inset)
+    const kp = ((kake as THREE.Mesh).geometry?.attributes.position as THREE.BufferAttribute | undefined)
+    let under = kBox.max.y
+    if (kp) {
+      under = -Infinity
+      const v = new THREE.Vector3()
+      for (let i = 0; i < kp.count; i++) {
+        v.fromBufferAttribute(kp, i).applyMatrix4(kake.matrix)
+        if (Math.abs(v.x - pillow.position.x) <= pHalfX && Math.abs(v.z / 3 - stackZ) <= pHalfZ && v.y > under) under = v.y
+      }
+      if (!Number.isFinite(under)) under = kBox.max.y
+    }
+    const stackY = under * PILLOW_FOLD.squash + (2 / 3) * FUTON.top * 1.6 + pDown - PILLOW_FOLD.sink
+    return { r, shiki, kake, pillow, hugX, stackZ, stackY,
+      pillowAt: pillow.position.clone(), kakeMap: ((kake as THREE.Mesh).material as THREE.MeshToonMaterial)?.map ?? null }
   }, [gltf])
   const g = useRef<THREE.Group>(null)
+  // (item 1364: for Boss to put it in his arms)
+  useEffect(() => {
+    const o = g.current
+    BOSS_BED.futon.obj = o
+    return () => { if (BOSS_BED.futon.obj === o) BOSS_BED.futon.obj = null }
+  }, [])
   useFrame(() => {
     const o = g.current, f = BOSS_BED.futon
     if (!o) return
     o.visible = f.on
     if (!f.on) return
-    o.position.copy(f.foot)
-    o.rotation.y = f.yaw
-    // (folded in three at its foot as it comes; unrolled to its head; folded up again in the morning, the stack lifting away as he takes it)
+    // (where it lies; item 1364: up in his arms, where Boss has put it as he's drawn this frame)
+    if (!(f.held > 0)) { o.position.copy(f.foot); o.rotation.set(0, f.yaw, 0); o.scale.setScalar(GRILL_SCALE) }
+    // (folded in three at its foot as it comes; unrolled to its head; folded up again in the morning)
     const ease = (k: number) => k * k * (3 - 2 * k)
-    const fold = ease(Math.min(1, f.fold * 1.6)), gone = ease(Math.max(0, (f.fold - 0.62) / 0.38))
+    const fold = ease(Math.min(1, f.fold))
     const len = (1 / 3 + (2 / 3) * ease(f.unroll)) * (1 - fold * (2 / 3))
     parts.shiki.scale.set(1, 1 + (1 - len) * 1.6, len)
     // (the quilt: folded at its foot on the mattress till it's pulled up over him (cover), its swell rising as it goes; back to its fold in
@@ -1069,18 +1111,18 @@ export const BossFuton = memo(function BossFuton() {
     const kl = 1 / 3 + (2 / 3) * cv
     // (its swell up to his full height as soon as it's being pulled over him (item 631, the owner's 「睡覺動畫有破綻」: risen with its
     // length, half pulled up it was half his height, and his shirt and his hands came out through its top)
-    parts.kake.scale.set(1, 0.35 + 0.65 * ease(Math.min(1, cv / 0.2)), kl)
+    parts.kake.scale.set(1 - (1 - parts.hugX) * (f.hug || 0), PILLOW_FOLD.squash + (1 - PILLOW_FOLD.squash) * ease(Math.min(1, cv / 0.2)), kl)
     // (its picture as long as what's shown of it, its head's band at its head (item 474, the owner's 「棉被被拉開的時候破圖了」: shortened, the
     // whole picture was squeezed into it, the crosses a third their size and running, as it was pulled up over him))
     if (parts.kakeMap) { parts.kakeMap.repeat.set(1, kl); parts.kakeMap.offset.set(0, 1 - kl) }
     parts.kake.position.set(0, (1 - len) * FUTON.top * 1.6, 0)
-    // (the pillow: dropped at its head, a little bounce; on the folded stack in the morning)
+    // (the pillow: dropped at its head, a little bounce; on the folded stack in the morning: item 1364, up first, then over onto the quilt's
+    // fold (along it at once it went in through the fold's end))
     const pk = ease(f.pillow)
     parts.pillow.visible = pk > 0
-    const pz = parts.pillowAt.z * len
-    parts.pillow.position.set(parts.pillowAt.x, parts.pillowAt.y + (1 - pk) * 0.25 + Math.sin(pk * Math.PI) * 0.03 + fold * 0.18, pz)
-    o.scale.setScalar(GRILL_SCALE * (1 - gone * 0.9))
-    o.position.y += gone * 0.4 * GRILL_SCALE
+    const up = ease(Math.min(1, fold / PILLOW_FOLD.upBy)), over = ease(Math.max(0, (fold - PILLOW_FOLD.overFrom) / (1 - PILLOW_FOLD.overFrom)))
+    const pz = parts.pillowAt.z * len * (1 - over) + parts.stackZ * over
+    parts.pillow.position.set(parts.pillowAt.x, parts.pillowAt.y + (1 - pk) * 0.25 + Math.sin(pk * Math.PI) * 0.03 + (parts.stackY - parts.pillowAt.y) * up, pz)
   })
   return <group ref={g} visible={false} name="boss-futon"><primitive object={parts.r} /></group>
 })

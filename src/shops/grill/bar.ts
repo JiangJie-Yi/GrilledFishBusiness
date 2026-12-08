@@ -365,7 +365,11 @@ export const BOSS_BED = keep(import.meta.hot, 'BOSS_BED', {
   cat: null as ((fromGrill: THREE.Vector3, standW: THREE.Vector3, groundW: ((w: THREE.Vector3) => number) | null) => THREE.Vector3[] | null) | null,
   /** when the player last came to his fire (the hearth's view, the shop shut: they'll be cooking by hand with him), performance.now() */
   callAt: -1,
-  futon: { on: false, foot: new THREE.Vector3(), yaw: 0, unroll: 0, pillow: 0, cover: 0, fold: 0 },
+  /** (item 1364, the owner's 「折好的被子改成抱著走」) and of a morning, folded, how far he's taken it up in his arms (`held`, game/bossStamina's
+   * liftPose: 0 lying where it was folded, 1 held before his belly as he carries it to the staff's door) and how hard he hugs it (`hug`: its
+   * quilt's sides pressed in to the mattress's); while it's held (`held` over 0) Boss puts it where his arms have it each frame as he's drawn
+   * (`obj`: BossFuton's group, the futon's own frame), not BossFuton where it lay */
+  futon: { on: false, foot: new THREE.Vector3(), yaw: 0, unroll: 0, pillow: 0, cover: 0, fold: 0, held: 0, hug: 0, obj: null as THREE.Object3D | null },
 })
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __bossBed?: typeof BOSS_BED }).__bossBed = BOSS_BED
 /**
