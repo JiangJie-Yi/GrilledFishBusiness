@@ -11,7 +11,7 @@ import { airbrush, gradientMap } from '@/scene/people/Person3D'
 import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, type SkinPiece } from '@/scene/people/rigidSkin'
 import { getEdit } from '@/shops/grill/edit'
 import type { Lang } from '@/data/i18n'
-import { bedLineText, bossLineText, cashLineText, catFightLineText, catGoLineText, catTalkText, drinkLineText, lineIn, MORNING_PRAYER, munchLineText, phoneLine, bookLine, nextBossLine, tasteLineText, tasteVerdict, verdictLineText, type BossNow, type BossSituation } from '@/data/bossLines'
+import { bedLineText, bossLineText, cashLineText, catFightLineText, catGoLineText, catTalkText, drinkLineText, lineIn, PRAYERS, munchLineText, phoneLine, bookLine, nextBossLine, tasteLineText, tasteVerdict, verdictLineText, type BossNow, type BossSituation } from '@/data/bossLines'
 import { bossSituation } from '@/game/staff/talkTime'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { OWNER_BATH, bathOf, bathedTonight, bookBath, rebookBath } from '@/game/staff/dormBath'
@@ -32,7 +32,7 @@ import { dormDoing } from '@/game/staff/dormLife'
 import { businessDay } from '@/game/world/weather'
 import { BOSS_BODY, bossWorn, layBeat, riseBeat, sleepsDown, wakesUp, shaken, shakenAwake, sleepsAgain, relieBeat, RISE_S, changeS, nightwearAt, tieBeat, tieS,
   type MorningBeat } from '@/game/staff/bossStamina'
-import { CLAPS, PRAY_S, morningPrayDue, prayBeat, praysTonight } from '@/game/staff/bossPrayer'
+import { CLAPS, PRAY_HOLD, morningPrayDue, prayBeat, prayHoldFor, prayerKind, prayerPick, praySFor, praysTonight } from '@/game/staff/bossPrayer'
 import { clapSound } from '@/shops/grill/sounds/restroomSound'
 import { footDust, newSteps } from '@/scene/effects/DustPuffs'
 import { TILL_FLOAT, tillSettled } from '@/game/money/till'
@@ -72,6 +72,8 @@ const bossName = () => SPEAKERS.get('owner') ?? '老闆'
  * taken hold of and carried (item 635). His clothes are chosen upstairs at the closet or the chest (item 636, the owner's 「老闆的衣服要上
  * 樓點衣櫃才能」: a click on him opened them) */
 const pick3 = (zh: string, ja: string, en: string) => { const l = document.documentElement.lang; return l.startsWith('ja') ? ja : l.startsWith('en') ? en : zh }
+/** (item 1359) the prayer he said last, of each kind (its index in data/bossLines' PRAYERS): not the same one next time */
+const PRAYED: Record<'morning' | 'night' | 'quiet', number> = { morning: -1, night: -1, quiet: -1 }
 /** the hands over him (item 624, the owner's 「hover 會變成手的符號，需另外設計 cursor」): shaking him awake, taking hold, holding him up */
 const CURSOR_SHAKE = glyphCursor('handShake', [8, 8]), CURSOR_GRAB = glyphCursor('handOpen', [8, 8]), CURSOR_HOLD = glyphCursor('handFist', [8, 8])
 /** (item 624) how long he stirs, woken with nothing to get up for, before he's off again (ms); (item 635) how high he's held off the floor
@@ -344,7 +346,7 @@ type BedTrip = { phase: 'off' | 'go' | 'lay' | 'sleep' | 'rise' | 'awake' | 'rel
   roomSide?: number
   /** (item 1201) his way to his futon kept while he's gone to the shrine (to go back by, wanted); which way he faces there; the business day
    * he last went (once a night); how many claps so far */
-  goPts?: THREE.Vector3[]; prayYaw?: number; prayDay?: number; claps?: number
+  goPts?: THREE.Vector3[]; prayYaw?: number; prayDay?: number; claps?: number; prayHold?: number
   /** (item 1243) the morning's prayer, not the night's: home from the shrine (by the bar's gate to his place), not to his futon; since when */
   morning?: boolean; amAt?: number }
 /** (item 1201) how far before the shrine's wall he stands to pray (the world's), and how far he bows (radians): measured (tests/e2e/
@@ -2401,7 +2403,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     }
     // ---- (item 1243, the owner's 「他說這句時，可以安排在早上拜拜時後」: 「神明保佑，今天生意興隆。」 was a line of his morning's muttering) the
     // morning's prayer: once a day between eight and noon (game/staff/bossPrayer's morningPrayDue), the shop shut, to the shrine: the same
-    // 二拝二拍手一拝 as some nights, a good day's trade asked for (data/bossLines' MORNING_PRAYER) at the claps; then home through the bar's
+    // 二拝二拍手一拝 as some nights, a good day's trade asked for (data/bossLines' PRAYERS, item 1359: of Ebisu) at the claps; then home through the bar's
     // gate. Up off his futon of a morning, from there across the room (at the futon's end, below); else from his place, free there as he
     // must be to go out to a cat (and no cat calling), the way he'd come home from the shrine (BOSS_BED.home) the other way
     const amPray = (fromPlace: boolean) => {
@@ -2429,7 +2431,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       if (!wayW || wayW.length < 2 || !end || Math.hypot(end.x - st.at.x, end.z - st.at.z) > 0.3) return false
       AM_PRAY.day = ckNow.day; PRAY_FORCE.am = false
       bd.pts = wayW.map((p) => par.worldToLocal(p.clone()))
-      bd.len = lengthOf(bd.pts); bd.d = 0; bd.t = 0; bd.claps = 0; bd.home = false; bd.lie = 0; bd.legs = 0; bd.lean = 0
+      bd.len = lengthOf(bd.pts); bd.d = 0; bd.t = 0; bd.claps = 0; bd.prayHold = undefined; bd.home = false; bd.lie = 0; bd.legs = 0; bd.lean = 0
       bd.morning = true; bd.amAt = performance.now(); bd.goPts = undefined
       const f = par.worldToLocal(st.at.clone().add(st.face)).sub(par.worldToLocal(st.at.clone()))
       bd.prayYaw = Math.atan2(f.x, f.z)
@@ -2693,7 +2695,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       if (!way || way.length < 2 || way[way.length - 1].clone().setY(here.y).distanceTo(st.at) > 0.3) return false
       bd.goPts = bd.pts
       bd.pts = way.map((p) => m.parent!.worldToLocal(p.clone().setY(here.y)))
-      bd.len = lengthOf(bd.pts); bd.d = 0; bd.t = 0; bd.claps = 0
+      bd.len = lengthOf(bd.pts); bd.d = 0; bd.t = 0; bd.claps = 0; bd.prayHold = undefined
       const f = m.parent.worldToLocal(st.at.clone().add(st.face)).sub(m.parent.worldToLocal(st.at.clone()))
       bd.prayYaw = Math.atan2(f.x, f.z)
       bd.phase = 'toPray'
@@ -2845,7 +2847,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           else if (bd.phase === 'fromDress') { bd.phase = 'tie'; bd.t = 0 }
           else if (bd.phase === 'go' && startPray()) { /* (item 1201: to the shrine first) */ }
           else if (bd.phase === 'go' || bd.phase === 'fromPray') { bd.phase = 'lay'; bd.t = 0; bd.goPts = undefined; BOSS_BODY.bed = 'laying'; BOSS_BODY.since = performance.now(); ff.on = true }
-          else if (bd.phase === 'toPray') { bd.phase = 'pray'; bd.t = 0; bd.claps = 0 }
+          else if (bd.phase === 'toPray') { bd.phase = 'pray'; bd.t = 0; bd.claps = 0; bd.prayHold = undefined }
           // (item 1213: at the cashier's place behind the chair: up onto it)
           else if (bd.phase === 'toTill' && tr) { bd.phase = 'till'; bd.t = 0; tr.stage = 'sit'; tr.t = 0; tr.yaw0 = s.yaw }
           // (item 1204: by the cat: down by it)
@@ -2977,10 +2979,18 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         while ((bd.claps ?? 0) < CLAPS.length && bd.t >= CLAPS[bd.claps ?? 0]) {
           clapSound(m.getWorldPosition(new THREE.Vector3()))
           bd.claps = (bd.claps ?? 0) + 1
-          // (item 1243: of a morning, a good day's trade asked for)
-          if (bd.claps === CLAPS.length) setSay({ text: bd.morning ? lineIn(MORNING_PRAYER, lang) : pick3('今天也平安收工，謝謝神明保佑。', '今日も一日、無事に終わりました。ありがとうございます。', 'Another day done safe and sound. Thank you.'), key: Date.now() })
+          // (item 1243: of a morning, a good day's trade asked for; item 1359, the owner's 「…神明是帶來豐收的惠比壽七福神。」: to Ebisu by name,
+          // one of several, not the one said last time; of a night thanks for the day, or after a day with no one in (or no shop open: open
+          // within the last 12 hours) the next one asked for. His palms together till it's all said, at his pace (prayHoldFor))
+          if (bd.claps === CLAPS.length) {
+            const tw = talkWas.current, kind = prayerKind(!!bd.morning, ckNow.day * DAY_M + ckNow.minute - tw.lastOpen < 12 * 60, tw.firstIn)
+            const i = prayerPick(PRAYERS[kind].length, Math.random(), PRAYED[kind]), text = lineIn(PRAYERS[kind][i], lang)
+            PRAYED[kind] = i
+            bd.prayHold = prayHoldFor(typedMs(text, crewPace('owner')))
+            setSay({ text, key: Date.now() })
+          }
         }
-        if (!prayCalledOff() && bd.t >= PRAY_S) {
+        if (!prayCalledOff() && bd.t >= praySFor(bd.prayHold ?? PRAY_HOLD)) {
           if (bd.morning) amHome()
           else { bd.phase = 'fromPray'; bd.pts = bd.pts.slice().reverse(); bd.d = 0 }
         }
@@ -3533,7 +3543,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         // (item 1274, the owner's 「鞠躬的樣子過於生硬」: bent at his waist (as he crouches by the cat, without the squat), not tipped over
         // stiff about his feet: his hips' part kept upright, the joint between held where it is; his chest up a moment before each bow, down
         // quick and slowing, held, up slow to begin with and a touch past upright (prayBeat); his head a moment behind his body each way)
-        const pb = prayBeat(bd.t), th = pb.bow * PRAY_BOW, cs = Math.cos(th), sn = Math.sin(th)
+        const pb = prayBeat(bd.t, undefined, bd.prayHold), th = pb.bow * PRAY_BOW, cs = Math.cos(th), sn = Math.sin(th)
         b.rotation.x = th
         if (parts.hips) parts.hips.rotation.x = -th
         b.position.y += hipJ.y * (1 - cs) + hipJ.z * sn
@@ -3581,7 +3591,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       // (item 1201: at his sides as he bows; up together before his chest, palms meeting, drawn apart a hand's width for each clap. Item 1295,
       // the owner's 「要有拜拜合掌的樣子」: palm to palm (合掌), their inner faces met at his middle (GASSHO): they stopped 0.3 apart (0.5 in the
       // world), a hand's width and more each side of it, and never met, not even as they clapped)
-      const pb = prayBeat(bd.t)
+      const pb = prayBeat(bd.t, undefined, bd.prayHold)
       // (item 1274: and as he bends, hanging down from his shoulders, so forward and a little up his body: not held stiff along his sides)
       const th = Math.max(0, pb.bow) * PRAY_BOW, hang = PRAY_HANG * (1 - pb.join), fwd = hang * Math.sin(th), lift = hang * (1 - Math.cos(th))
       R.set((GASSHO.r + pb.apart * GASSHO.spread) * pb.join, (GASSHO.up - GASSHO.low * pb.clap) * pb.join + lift, GASSHO.fwd * pb.join + fwd)
@@ -3878,7 +3888,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     else if (bedPhase === 'awake' && now - (bed.current.awakeAt ?? 0) < 900) face = 'talkWide'
     else if ((bedPhase !== 'off' && !tillTrip.current && !catTrip.current && !bed.current.morning) || (bossWorn(BOSS_BODY.fatigue) && face === 'idle')) face = 'tired'
     // (item 1243: at the shrine of a morning, his eyes shut as his hands are together; item 1295: of a night too)
-    if (bedPhase === 'pray' && prayBeat(bed.current.t).praying) face = 'blink'
+    if (bedPhase === 'pray' && prayBeat(bed.current.t, undefined, bed.current.prayHold).praying) face = 'blink'
     // (item 1213: at the till, intent on the money as he takes it up; pleased with the night's as he's said what it came to)
     const trF = tillTrip.current
     if (trF && bedPhase === 'till') face = now - trF.saidAt < 2200 ? 'proud' : trF.stage === 'pre' || trF.stage === 'step' ? 'focused' : face

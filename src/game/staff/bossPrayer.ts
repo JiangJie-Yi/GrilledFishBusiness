@@ -3,7 +3,9 @@
  * and prays as one does at a kamidana, 二拝二拍手一拝 (two deep bows, two claps, his prayer with his palms together, one more bow).
  * Which nights: about one in four, never two nights running (a hash of the business day, the same however often it's asked).
  * (item 1243, the owner's 「他說這句時，可以安排在早上拜拜時後」) and every morning before the day's work, the shop shut: to the shrine from
- * his place (or as he comes back to it from his futon), the same 二拝二拍手一拝, asking for a good day's trade (data/bossLines' MORNING_PRAYER).
+ * his place (or as he comes back to it from his futon), the same 二拝二拍手一拝, asking for a good day's trade (data/bossLines' PRAYERS).
+ * (item 1359, the owner's 「…神明是帶來豐收的惠比壽七福神。」) his words to Ebisu by name, one of several (prayerKind, prayerPick), his palms
+ * together till they're all said (prayHoldFor: the third bow and the end after it, as long again; prayBeat's `hold`)
  */
 import { MORNING_FROM, PREP_FROM } from './talkTime'
 
@@ -56,14 +58,30 @@ export function bowAt(t: number, t0: number): number {
 export const BOW_S = BOW.lift + BOW.down + BOW.hold + BOW.up + BOW.settle
 /** how long it all takes, standing there (seconds): his last bow settled, and a moment */
 export const PRAY_S = BOWS[2] - BOW.lift + BOW_S + 0.25
+/** (item 1359) the third bow's start for a prayer held `hold` seconds after the second clap (BOWS[2] for PRAY_HOLD) */
+export const lastBowFor = (hold: number) => CLAPS[1] + hold + 0.65
+/** (item 1359) how long it all takes for a prayer held `hold` seconds (PRAY_S for PRAY_HOLD) */
+export const praySFor = (hold: number) => lastBowFor(hold) - BOW.lift + BOW_S + 0.25
+/** (item 1359) how long his palms stay together after the second clap for words taking `ms` to say (speechPace's typedMs, at his pace):
+ * till they're all out, and a beat after; never shorter than PRAY_HOLD (item 1295's) */
+export const prayHoldFor = (ms: number) => Math.max(PRAY_HOLD, ms / 1000 + 0.3)
+/** (item 1359) which of his prayers (data/bossLines' PRAYERS): of a morning (`morning`), the day asked for; of a night, thanks for it if the
+ * shop was open today (`worked`) and someone came in (`guests`), else the next day asked for */
+export const prayerKind = (morning: boolean, worked: boolean, guests: boolean): 'morning' | 'night' | 'quiet' => (morning ? 'morning' : worked && guests ? 'night' : 'quiet')
+/** (item 1359) one of `n` lines (its index) for `r` in 0..1, never `last` (the one said last time; -1 none): each of the others as likely */
+export function prayerPick(n: number, r: number, last: number): number {
+  if (n <= 1) return 0
+  if (last < 0 || last >= n) return Math.min(n - 1, Math.floor(r * n))
+  const i = Math.min(n - 2, Math.floor(r * (n - 1)))
+  return i >= last ? i + 1 : i
+}
 /** (item 1295) as he prays, palms together: how far he leans in (of a deep bow's: a few degrees at his waist), and his head bowed besides
  * (of a deep bow's, as his nod is) */
 export const PRAY_DIP = 0.12, HEAD_DIP = 0.7
-/** (item 1295) when his prayer's over (seconds in): his palms together till then */
-const HOLD_END = CLAPS[1] + PRAY_HOLD
 /** how far behind his body his head comes down and up again (seconds): his head bowed by as much as his body was so long before */
 export const NOD_LAG = 0.14
-const bowNow = (t: number) => { let b = 0; for (let i = 0; i < BOWS.length; i++) { const v = bowAt(t, BOWS[i]); if (Math.abs(v) > Math.abs(b)) b = v } return b }
+// (the third bow after his prayer, as long as it's held (item 1359))
+const bowNow = (t: number, hold: number) => { let b = 0; for (let i = 0; i < BOWS.length; i++) { const v = bowAt(t, i === 2 ? lastBowFor(hold) : BOWS[i]); if (Math.abs(v) > Math.abs(b)) b = v } return b }
 export type PrayNow = { bow: number; nod: number; join: number; apart: number; clap: number; praying: boolean }
 /** prayBeat's, written over each time it's asked (it's asked a few times a frame while he prays: nothing made) */
 const PRAY_NOW: PrayNow = { bow: 0, nod: 0, join: 0, apart: 0, clap: 0, praying: false }
@@ -73,10 +91,12 @@ const PRAY_NOW: PrayNow = { bow: 0, nod: 0, join: 0, apart: 0, clap: 0, praying:
  * far his hands have come together before his chest (0 at his sides .. 1 palms together), how far apart they are drawn for a clap (0..1),
  * how far his right hand is down for the claps (0..1); and whether he's praying (from the second clap till his hands come down: item 1295,
  * leant in a little then, his head bowed (PRAY_DIP, HEAD_DIP)). Written into `out` (by default one kept here, the same each
- * time: read it before asking again)
+ * time: read it before asking again). `hold`: how long he prays after the second clap (item 1359: as long as his words take, prayHoldFor)
  */
-export function prayBeat(t: number, out: PrayNow = PRAY_NOW): PrayNow {
-  const bow = bowNow(t), nod = bowNow(t - NOD_LAG) - bow
+export function prayBeat(t: number, out: PrayNow = PRAY_NOW, hold = PRAY_HOLD): PrayNow {
+  // (item 1295: when his prayer's over (seconds in): his palms together till then)
+  const HOLD_END = CLAPS[1] + hold
+  const bow = bowNow(t, hold), nod = bowNow(t - NOD_LAG, hold) - bow
   // (his hands up together once he's straight from the second bow; together till his prayer's over (item 1295), down again before the
   // third bow begins: not while he's bowed)
   const join = ease((t - (BOWS[1] + BOW_S - BOW.lift)) / 0.4) * (1 - ease((t - HOLD_END) / 0.35))
