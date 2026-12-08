@@ -20,10 +20,10 @@ import { getLights } from '@/scene/render/lightsStore'
 import { fireAct, shutAct } from '@/game/staff/bossChores'
 import { DrinkBottle } from '@/shops/grill/dining/bottles'
 import { STAFF_W } from '@/shops/grill/dining/staffDoor'
-import { carryTiltAt, drawnInTurn, onStair, shadowsCast, staffDoorOf, stairWayDown, stairWayUp } from '@/shops/grill/staff/stairTrip'
+import { STAIR_DRAWN, STAIR_SEEN, carryTiltAt, drawnInTurn, onStair, shadowsCast, staffDoorOf, stairWayDown, stairWayUp } from '@/shops/grill/staff/stairTrip'
 import { STAIR_LOAD } from '@/game/staff/stairWay'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
-import { BAR_GATES, BOSS_BED, CAT_FEED, CAT_FIGHT, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, OWNER_GRILL, OWNER_OUT, STAFF_DOOR_HOLD, STAIR_DRAWN, UP_WITH, aisleOf, gateOf,
+import { BAR_GATES, BOSS_BED, CAT_FEED, CAT_FIGHT, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, OWNER_GRILL, OWNER_OUT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
   kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, SEATS_TAKEN, TAKEOUT_STAND, TILL, TILL_STATE, TILL_CASH, TILL_COUNT, cashierIn, BATH_NIGHT, BOSS_BATH, type BossBedWay, type DrinkId } from '@/shops/grill/bar'
 import { BENCH_MARKS } from '@/shops/grill/guestbar/seats'
 import { PIECE_GROUPS } from '@/shops/grill/editor/Movable'
@@ -1712,7 +1712,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   useEffect(() => () => { CAT_FEED.coming = false; CAT_FEED.free = false }, [])
   // (item 1366: gone (drawn afresh) on the stair: not there for the stair's pane any more, nor his futon in his arms drawn in turn with it)
   useEffect(() => () => {
-    STAFF_DOOR_HOLD.through = false; STAFF_DOOR_HOLD.deep = false
+    STAIR_SEEN.through = false; STAIR_SEEN.deep = false
     const fo = BOSS_BED.futon.obj
     if (fo) { drawnInTurn(fo, 0); shadowsCast(fo, true) }
   }, [])
@@ -2006,7 +2006,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     for (const el of floats.current) {
       if (!el.isConnected) { floats.current.delete(el); continue }
       // (item 1366: nor while he's wholly through the staff's door, on the stair behind it: up behind the wall over the door, mostly)
-      const vis = m.visible && !own && !STAFF_DOOR_HOLD.deep ? '' : 'hidden'
+      const vis = m.visible && !own && !STAIR_SEEN.deep ? '' : 'hidden'
       if (el.style.visibility !== vis) el.style.visibility = vis
     }
     // (always solid (the owner's, 2026-11-10): he faded to a dithered ghost of himself whenever he stood between the camera and what it was
@@ -3776,10 +3776,10 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     if (carry.current?.on) { s.y = s.ground + CARRY_UP; s.vy = 0 }
     m.position.set(s.x, s.y, s.z)
     m.rotation.y = s.yaw
-    // (item 1366: coming to the staff's door to go up the stair behind it, on it, down it and out: drawn in turn with its pane (bar's
+    // (item 1366: coming to the staff's door to go up the stair behind it, on it, down it and out: drawn in turn with its pane (stairTrip's
     // STAIR_DRAWN); wholly through, only where its doorway's seen, his shadow off (out on the lot behind that wall, where he really is))
     const stairOn = stairBack > -STAIR_NEAR, stairDeep = stairBack > STAIR_DEEP + STAIR_DEEP_LEANT * stairCarry
-    STAFF_DOOR_HOLD.through = stairOn; STAFF_DOOR_HOLD.deep = stairDeep
+    STAIR_SEEN.through = stairOn; STAIR_SEEN.deep = stairDeep
     drawnInTurn(m, stairOn ? STAIR_DRAWN + 2 : 0)
     shadowsCast(m, !stairDeep)
     // (item 1366: and his futon in his arms (item 1364's), the same)

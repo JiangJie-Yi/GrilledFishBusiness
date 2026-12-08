@@ -1,7 +1,7 @@
 // (item 1366) The owner up the stair behind the staff's door and down it again (game/staff/stairWay's, in the door's own units): his way
 // on it in his parent's frame, put where the door is; how high he stands as he goes (a hop a tread); how far back behind the door's pane he
 // is; how far he leans back and tips his futon up (item 1364's, in his arms) as he takes it up; and his drawing while he's at it, in turn
-// with the stair's (bar's STAIR_DRAWN), his shadow off while he's wholly through (out on the lot behind the wall, where he really is).
+// with the stair's (STAIR_DRAWN, STAIR_SEEN), his shadow off while he's wholly through (out on the lot behind the wall, where he really is).
 //
 // The stair's frame: `x` along the doorway (the eye's left looking in is -x), `y` up from its floor, `z` back from the pane (the door's
 // group: its x, from the pane at -0.004, is the stair's depth; its z is the stair's along).
@@ -14,6 +14,19 @@ const PANE = -0.004
 /** how far past the opening's wall at the top his middle goes before he's gone (the door's units): his half across, his mittens out (0.3
  * measured, tests/e2e/_bosssize.mjs outside git), and a margin */
 export const STAIR_PAST = 0.4
+/**
+ * The stair behind the staff's door drawn after everything else that's opaque, in turn (the groups' order: three draws a group's meshes in
+ * its order): its picture, the doorway marked where it's seen (STAIR_DRAWN, dining/staffDoor's); the depth of what it shows there (+1);
+ * whoever's going through the door or up or down it (the owner's groups, +2), seen there before the steps, the walls, the ceiling behind
+ * them and hidden by those before them; the pane's own depth back again and the mark gone (+3), for what's see-through, drawn after, to be
+ * hidden by it as before
+ */
+export const STAIR_DRAWN = 2000
+/** (Boss's, each frame) whether the owner's at the staff's door going through it or on the stair behind (`through`: the stair drawn in turn
+ * with him, STAIR_DRAWN), and wholly through it (`deep`): drawn then only where its doorway's seen (dining/staffDoor), not where he really
+ * is, out on the lot behind that wall */
+export const STAIR_SEEN = { through: false, deep: false }
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __stairSeen: STAIR_SEEN })
 
 /** the staff door's group in the scene `o` is in (named 'staff-door', dining/staffDoor), looked up once a scene */
 const DOORS = new WeakMap<THREE.Object3D, THREE.Object3D>()

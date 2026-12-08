@@ -8,7 +8,8 @@ import { inkModel, inkTogether } from '@/scene/render/inkHull'
 import { OUTING_PX, paintOuting } from '@/shops/grill/decor/wallPhotos'
 import { useGLTF } from '@react-three/drei'
 import { brushText, signTexture } from '@/scene/props/signFont'
-import { STAFF_DOOR_HOLD, STAIR_DRAWN, tipOver, WC_W, nameOver } from '@/shops/grill/bar'
+import { STAFF_DOOR_HOLD, tipOver, WC_W, nameOver } from '@/shops/grill/bar'
+import { STAIR_DRAWN, STAIR_SEEN } from '@/shops/grill/staff/stairTrip'
 import { STAIR, stairDepth, stairTop } from '@/game/staff/stairWay'
 import { getEdit } from '@/shops/grill/edit'
 import { askView } from '@/shops/grill/rooms/DormRoom'
@@ -57,7 +58,7 @@ const STAIR_CURSOR = glyphCursor('climb', [3, 2])
  * seen on in the stairwell, up its steps, its walls, its ceiling and the steps before them coming between as they would (they were behind
  * the pane the moment they were through the door, hidden by it, and the owner was drawn no more from a step past it). Its measure is
  * game/staff/stairWay's, the way up it walked by the same. What's really behind the wall is the lot outside the shop, so it's drawn in turn
- * (bar's STAIR_DRAWN): after all else that's opaque, its picture as ever, the doorway marked in the stencil where it's seen (STAIR_MARK);
+ * (stairTrip's STAIR_DRAWN): after all else that's opaque, its picture as ever, the doorway marked in the stencil where it's seen (STAIR_MARK);
  * there only, the depth of what it shows (STAFF_STAIRS_DEPTH); whoever's on it, as near as they are, the owner wholly through the door
  * drawn only there (out on the lot where he really is, nothing); then the pane's own depth back, the mark gone (STAFF_STAIRS_SEAL). With no
  * one at the door, only the picture
@@ -298,7 +299,7 @@ const STAIR_PANE = new THREE.PlaneGeometry(STAFF_W + 0.06, WC_H + 0.03)
 /** (item 1366) the owner wholly through the door: what's drawn next (him) only where the doorway's seen, the stencil's test as the depth's
  * pass left it held so (three's own lock: what's drawn sets it no more) till the seal lets go. Nothing of the doorway seen (its wall hidden,
  * the camera round behind it out on the lot), nothing of him */
-const holdToDoorway = (r: THREE.WebGLRenderer) => { if (STAFF_DOOR_HOLD.deep) r.state.buffers.stencil.setLocked(true) }
+const holdToDoorway = (r: THREE.WebGLRenderer) => { if (STAIR_SEEN.deep) r.state.buffers.stencil.setLocked(true) }
 const letDoorwayGo = (r: THREE.WebGLRenderer) => r.state.buffers.stencil.setLocked(false)
 const STAFF_BOARD = plankBoard(13, ['#a2704a', '#8f6040', '#a87a52', '#966846'])
 /** 員工專用 on the staff's door, across its board below the waist (the owner's: on the door itself, on black; it was a plaque over it, half
@@ -570,7 +571,7 @@ export function StaffDoor() {
     // (item 1366: the owner at the door, going through or on the stair behind (Boss's): the doorway marked where the picture's seen, the
     // depth of what it shows drawn there, the pane's own back after him; no one there, the picture alone, as ever. The lock's let go of
     // here too, before the frame's drawn: held over (the seal not drawn after the depth), the stencil was never cleared again)
-    const on = !!STAFF_DOOR_HOLD.through
+    const on = STAIR_SEEN.through
     STAFF_STAIRS.stencilWrite = on
     if (stairsDepth.current) stairsDepth.current.visible = on
     if (stairsSeal.current) stairsSeal.current.visible = on
@@ -600,7 +601,7 @@ export function StaffDoor() {
       <mesh position={[-0.012, WC_H * 0.62, 0]} rotation-y={-Math.PI / 2} material={STAFF_SPILL_MAT} renderOrder={3} raycast={() => {}}>
         <planeGeometry args={[STAFF_W * 2.4, WC_H * 1.4]} />
       </mesh>
-      {/* (item 1366: drawn after all else that's opaque, in turn with whoever's at the door or on the stair (bar's STAIR_DRAWN): the picture,
+      {/* (item 1366: drawn after all else that's opaque, in turn with whoever's at the door or on the stair (stairTrip's STAIR_DRAWN): the picture,
           the depth of what it shows, them (+2), the pane's own depth) */}
       <group renderOrder={STAIR_DRAWN}>
         <mesh ref={stairs} position={[-0.004, (WC_H + 0.03) / 2, 0]} rotation-y={-Math.PI / 2} material={STAFF_STAIRS} geometry={STAIR_PANE}
