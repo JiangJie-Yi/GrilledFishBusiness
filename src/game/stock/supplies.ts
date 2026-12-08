@@ -123,9 +123,10 @@ export function supplyName(id: string, lang: Lang): string | null {
   if (id === BATTER) return lang === 'ja' ? '天ぷら粉' : lang === 'en' ? 'tempura flour' : '天婦羅粉'
   if (id === TISSUE) return lang === 'ja' ? 'ティッシュ（箱）' : lang === 'en' ? 'tissues (boxes)' : '衛生紙（盒）'
   // (receipt rolls: 「receipt paper (rolls)」 ran 5 px out of its card even set at the smallest, once the supplies' pictures were drawn as
-  // big as the bottles' (item 1305))
-  if (id === RECEIPT) return lang === 'ja' ? 'レシート用紙（巻）' : lang === 'en' ? 'receipt rolls' : '收據紙（捲）'
-  if (id === ROLL) return lang === 'ja' ? 'トイレットペーパー' : lang === 'en' ? 'toilet rolls' : '捲筒衛生紙'
+  // big as the bottles' (item 1305); and in Japanese (item 1371) 「レシート用紙（巻）」 and 「トイレットペーパー」 did too, their ends cut
+  // off: レジロール and トイレットロール, as the shops' own boxes of them say)
+  if (id === RECEIPT) return lang === 'ja' ? 'レジロール' : lang === 'en' ? 'receipt rolls' : '收據紙（捲）'
+  if (id === ROLL) return lang === 'ja' ? 'トイレットロール' : lang === 'en' ? 'toilet rolls' : '捲筒衛生紙'
   if (id === TOWEL) return lang === 'ja' ? 'ペーパータオル' : lang === 'en' ? 'paper towels' : '擦手紙'
   // (詰替: as the packets say it; 「ハンドソープ（詰め替え）」 ran out of its card even set at the smallest (item 961))
   if (id === SOAP) return lang === 'ja' ? 'ハンドソープ詰替' : lang === 'en' ? 'hand soap refills' : '洗手乳補充包'
