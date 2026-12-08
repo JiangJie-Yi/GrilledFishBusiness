@@ -20,7 +20,7 @@ import { memo, useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { curbStones, groundPlan, type PlinthPlan, type Rect, type Run } from '@/game/world/groundLayout'
-import { groundWet } from '@/game/world/puddles'
+import { groundWet, PUDDLE_POOLS, puddleLine, puddleWater, type PuddleWater } from '@/game/world/puddles'
 import { signTexture } from '@/scene/props/signFont'
 import { getClock } from '@/ui/kit/clockStore'
 import { RAIN_NOW } from './shopFront'
@@ -84,7 +84,49 @@ export const STREET_PLAN = { apronOut: APRON_OUT, curbW: CURB_W, earthReach: EAR
  * two three blurs that sky with; now the earth's own (toon, its picture, see-through), lighter by day and darker after dark). Its rain
  * rings as the drain's water (one program with the washstand's stream)
  */
-const PUDDLES = 6
+const PUDDLES = 3
+/**
+ * (item 1341, the owner's 「下雨後應該會有水坑」, said again) the puddles where the rain stands and the owner looks, in the earth's frame:
+ * `way` either side of the trodden way out past the last stepping stone (`dir` -1 toward the bed's far end, 1 toward the bamboo; `along`
+ * how much further out that way), `curb` along the bed's curb (`along` 0 its far end .. 1 the way out), `side` along the room's open side
+ * (`along` 0 its back .. 1 its front); `out` how far across the band before the door (0 the curb .. 1 the earth's edge); `r` across, `long`
+ * how much longer along its `turn`
+ */
+type PuddleSpot = { at: 'way' | 'curb' | 'side'; dir: number; along: number; out: number; r: number; long: number; turn: number }
+// (in the free view (1) the earth shows down the open side and before the door either side of the way out, the curb's run below the
+// picture's foot and the plinth's foot round the rest behind the building: there the most of them, and as big as the band they lie in
+// lets them be (they were 30 to 60 pixels across there, too small to see as water). Before the door against the curb's side of the band,
+// where the water off the bed stands, the cats' line along the band's middle a step clear of them on its far side: they lay across it, in
+// its middle, and a cat walked through them and sat in one)
+const PUDDLE_SPOTS: PuddleSpot[] = [
+  { at: 'way', dir: -1, along: 0, out: 0.32, r: 0.2, long: 1.8, turn: 0.1 },
+  { at: 'way', dir: 1, along: 0, out: 0.33, r: 0.17, long: 1.7, turn: -0.2 },
+  { at: 'way', dir: 1, along: 0.5, out: 0.35, r: 0.14, long: 1.5, turn: 0.35 },
+  { at: 'curb', dir: 0, along: 0.62, out: 0.3, r: 0.16, long: 2.2, turn: 0.03 },
+  { at: 'curb', dir: 0, along: 0.25, out: 0.3, r: 0.14, long: 1.8, turn: -0.12 },
+  { at: 'side', dir: 0, along: 0.14, out: 0, r: 0.16, long: 1.3, turn: 0.08 },
+  { at: 'side', dir: 0, along: 0.38, out: 0, r: 0.19, long: 1.45, turn: -0.04 },
+  { at: 'side', dir: 0, along: 0.62, out: 0, r: 0.17, long: 1.35, turn: 0.06 },
+  { at: 'side', dir: 0, along: 0.85, out: 0, r: 0.15, long: 1.25, turn: -0.1 },
+]
+/** (item 1341) how many of its size its picture's quarter spans (2.4 before: the water's rim cut by the shape's least reach; at least
+ * 1.87, or its shape's most reach, 1.13, spills into the next quarter's water): its pools and their rim inside the shape's least reach
+ * everywhere; how far its water and rim reach out of its size (its pools' most reach with the rim, 0.393 of a quarter, by PUDDLE_UV: past
+ * that the shape's clear), and how far in from the earth's edge it keeps */
+const PUDDLE_UV = 1.9, PUDDLE_OUT = 0.76, PUDDLE_MARGIN = 0.05
+/** (item 1341) how far its soaked rim reaches out past its water, of its size; how far in from its box's corners its pools' water reaches
+ * at most there (its pools are round) */
+const PUDDLE_RIM = 0.1, PUDDLE_CORNER = 0.85
+/** (item 1341: a cat walked through them, sat in one) where the puddles' water stands now (the floor's frame, as the cat's street has it:
+ * game/world/puddles' PuddleWater; none while the ground's dry), laid again as they fill and dry; and the earth round them one can walk on (on
+ * it, clear of the building's plinth, the gravel bed and its curb, the drain's basin and the bamboo's pot): for a cat to keep its paws dry
+ * (game/world/catPuddles, guestbar/strayCat) */
+export const WATER_GROUND: { water: readonly PuddleWater[]; walkable: ((x: number, z: number) => boolean) | null } = { water: [], walkable: null }
+const NO_WATER: readonly PuddleWater[] = []
+/** round a box: its sides' middles and its corners */
+const BOX_ROUND: readonly (readonly [number, number])[] = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]]
+/** how far in from the earth's edge, and from the plinth, the bed's curb, the basin and the pot, a cat walks (its side, the street's units) */
+const WALK_EDGE = 0.03
 const PUDDLE_GEO = (() => {
   const N = 16, pts: [number, number][] = []
   for (let i = 0; i < N; i++) {
@@ -92,8 +134,8 @@ const PUDDLE_GEO = (() => {
     pts.push([Math.cos(a) * r, Math.sin(a) * r])
   }
   const pos: number[] = [], nor: number[] = [], uv: number[] = []
-  // (its picture laid flat over it, 2.4 across: the picture's water inside the shape everywhere, faded out before its edge)
-  const put = (...ix: number[]) => { for (const i of ix) { pos.push(pts[i][0], 0, pts[i][1]); nor.push(0, 1, 0); uv.push(pts[i][0] / 2.4 + 0.5, pts[i][1] / 2.4 + 0.5) } }
+  // (its picture laid flat over it, PUDDLE_UV across: the picture's water and its rim inside the shape everywhere, faded out before its edge)
+  const put = (...ix: number[]) => { for (const i of ix) { pos.push(pts[i][0], 0, pts[i][1]); nor.push(0, 1, 0); uv.push(pts[i][0] / PUDDLE_UV + 0.5, pts[i][1] / PUDDLE_UV + 0.5) } }
   // (rungs between k and N - k, wound to face up)
   put(0, N - 1, 1)
   for (let k = 1; k < N / 2 - 1; k++) { put(k, N - k, N - k - 1); put(k, N - k - 1, k + 1) }
@@ -105,24 +147,69 @@ const PUDDLE_GEO = (() => {
   return g
 })()
 /**
- * The puddle's picture: still water, the sky's light in it (lighter streaks where it catches more), darkening through a rim of soaked earth
- * to nothing at its uneven edge, so it lies in the earth rather than on it. Made by hand, each pixel its colour whether clear or not (a
- * canvas's clear pixels are black, and its smaller copies ringed it dark)
+ * The puddle's picture: still water, the sky's light in it, a rim of soaked earth round it fading out, so it lies in the earth rather than
+ * on it. Made by hand, each pixel its colour whether clear or not (a canvas's clear pixels are black, and its smaller copies ringed it dark)
  */
+// (item 1341, the owner's 「下雨後應該會有水坑」, said again: its light water was the middle 40% of the shape across, the rest a rim of
+// soaked earth darkening into the wet earth round it, and lit as the earth is (toon): small grey patches, read as stones. Water filling
+// the shape to a line, lighter to its far side and darker in a band inside its line, read as a polished pebble: an oval, shaded round its
+// line, is a dome; a light grey all over, against the warm earth, a stain. Now four shapes, one to a quarter of the picture (game/world/
+// puddles' PUDDLE_POOLS: each puddle its own by its place in the row), each a few round pools run together, hollows between them where
+// the earth bulges in, and in one a little pool of its own beside it; the water dark and flat, a little lighter toward its far side
+// straight across, whatever its line; a thin light line round it where the sky's caught, broader on its far side; two short glints there;
+// then the soaked earth's rim outside it. Unlit (PUDDLE_MAT): a puddle shows what it mirrors, however the light falls on the earth round it)
+/** where in each shape its rain's rings start: well in its water */
+const PUDDLE_INSIDE = PUDDLE_POOLS.map((_, k) => {
+  const out: [number, number][] = []
+  for (let v = -0.4; v <= 0.4; v += 0.025) for (let u = -0.4; u <= 0.4; u += 0.025) if (puddleLine(k, u, v) < -0.06) out.push([u, v])
+  return out
+})
+/** the glints: each a stroke (its middle, its half length, its turn, its half width, how bright), in the quarter's frame, where every
+ * shape has water */
+const PUDDLE_GLINTS: [number, number, number, number, number, number][] = [[-0.03, -0.14, 0.09, 0.3, 0.013, 0.85], [0.015, -0.084, 0.05, 0.3, 0.01, 0.65]]
 const PUDDLE_TEX = (() => {
-  const N = 128, data = new Uint8Array(N * N * 4)
-  const water = [110, 122, 134], rim = [40, 31, 24]
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const u = (x + 0.5) / N - 0.5, v = (y + 0.5) / N - 0.5, r = Math.hypot(u, v), a = Math.atan2(v, u)
-    const edge = 0.3 + 0.03 * Math.sin(2 * a + 0.7) + 0.02 * Math.sin(5 * a + 1.3)
-    const alpha = Math.min(1, Math.max(0, (edge - r) / 0.07))
-    // (the rim: soaked earth from the edge in, over a third of the way)
-    const wetRim = Math.min(1, Math.max(0, (r - edge * 0.55) / (edge * 0.45)))
-    // (streaks of the sky's light across it, soft: what it mirrors, painted)
-    const streak = 0.34 * Math.max(0, Math.sin(u * 14 + v * 5 + 1.1)) * Math.max(0, Math.sin(u * 3 - v * 9))
-    const i = (y * N + x) * 4
-    for (let c = 0; c < 3; c++) data[i + c] = Math.round(Math.min(255, (water[c] * (1 - wetRim) + rim[c] * wetRim) * (1 + streak)))
-    data[i + 3] = Math.round(255 * alpha * (0.88 + 0.12 * wetRim))
+  const Q = 128, N = 2 * Q, data = new Uint8Array(N * N * 4)
+  const near = [52, 58, 64], far = [74, 84, 94], sky = [168, 180, 192], glint = [232, 238, 242], rim = [42, 32, 24]
+  const ease = (e0: number, e1: number, x: number) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t) }
+  const glints = Float64Array.from(PUDDLE_GLINTS.flatMap(([gu, gv, len, turn, wid, b]) => [gu, gv, len, Math.cos(turn), Math.sin(turn), wid, b]))
+  // (each pixel's way from its line worked out once (its slope from its neighbours'), clear past its pools' reach: a quarter's, then its
+  // colour)
+  const D = new Float32Array(Q * Q), at = (x: number, y: number) => D[Math.min(Q - 1, Math.max(0, y)) * Q + Math.min(Q - 1, Math.max(0, x))]
+  for (let k = 0; k < PUDDLE_POOLS.length; k++) {
+    const ox = (k % 2) * Q, oy = Math.floor(k / 2) * Q
+    for (let y = 0; y < Q; y++) for (let x = 0; x < Q; x++) {
+      const u = (x + 0.5) / Q - 0.5, v = (y + 0.5) / Q - 0.5
+      D[y * Q + x] = u * u + v * v > 0.42 * 0.42 ? 1 : puddleLine(k, u, v)
+    }
+    for (let y = 0; y < Q; y++) for (let x = 0; x < Q; x++) {
+      const d = D[y * Q + x], i = ((oy + y) * N + ox + x) * 4
+      if (d >= 0) {
+        // (the soaked earth round it, dark, fading out over a narrow rim)
+        const r = Math.max(0, 1 - d / 0.045)
+        data[i] = rim[0]; data[i + 1] = rim[1]; data[i + 2] = rim[2]; data[i + 3] = Math.round(204 * r * r)
+        continue
+      }
+      // (the water: dark, a little lighter toward its far side, straight across; the sky caught along its line, a thin light line round
+      // it, broader on its far side, where the bank falls toward the eye (a hollow's lit side: lit round its middle, it was a dome); its
+      // glints there)
+      const u = (x + 0.5) / Q - 0.5, v = (y + 0.5) / Q - 0.5, g = ease(0.22, -0.3, v + 0.3 * u)
+      let lip = 0
+      if (d > -0.05) {
+        const dv = at(x, y + 1) - at(x, y - 1), du = at(x + 1, y) - at(x - 1, y), f = Math.max(0, -dv / (Math.sqrt(du * du + dv * dv) || 1))
+        lip = Math.max((1 - ease(0.004, 0.016, -d)) * 0.55, (1 - ease(0.01, 0.05, -d)) * f * f * 0.8)
+      }
+      let shine = 0
+      for (let j = 0; j < glints.length; j += 7) {
+        const du = u - glints[j], dv = v - glints[j + 1], c = glints[j + 3], sn = glints[j + 4], wid = glints[j + 5]
+        const across = -du * sn + dv * c
+        if (across >= wid || across <= -wid) continue
+        const along = Math.abs(du * c + dv * sn), len = glints[j + 2], past = Math.max(0, along - len)
+        if (past >= wid) continue
+        shine = Math.max(shine, glints[j + 6] * (1 - ease(wid * 0.4, wid, Math.sqrt(past * past + across * across))) * (1 - 0.5 * ease(len * 0.4, len, along)))
+      }
+      for (let c = 0; c < 3; c++) data[i + c] = Math.round(((near[c] + (far[c] - near[c]) * g) * (1 - lip) + sky[c] * lip) * (1 - shine) + glint[c] * shine)
+      data[i + 3] = Math.round(255 * Math.min(1, -d / 0.012 + 0.75))
+    }
   }
   const t = new THREE.DataTexture(data, N, N, THREE.RGBAFormat)
   t.colorSpace = THREE.SRGBColorSpace
@@ -132,11 +219,15 @@ const PUDDLE_TEX = (() => {
   t.needsUpdate = true
   return t
 })()
-const PUDDLE_MAT = new THREE.MeshToonMaterial({ color: '#ffffff', map: PUDDLE_TEX, transparent: true, depthWrite: false,
+// (item 1341: unlit, as the ground's soft shadow under the shop is (guestbar/floors: the same program); it was the earth's toon, lit as it is)
+const PUDDLE_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', map: PUDDLE_TEX, transparent: true, depthWrite: false, toneMapped: false,
   polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })
 PUDDLE_MAT.name = 'ShopPuddle'
-/** how light they are by the sky now (the sky's light in them, dim after dark) */
-const PUDDLE_SHINE: Record<string, number> = { day: 1, dawn: 0.86, dusk: 0.78, night: 0.62 }
+/** (item 1341) the sky in them by the time of day (the overcast day's light grey; the dawn's and the dusk's warm; the night's deep blue),
+ * darker under the rain's cloud (PUDDLE_RAIN_DIM at the hardest); their rain's rings darker than the sky in them by day, lighter by night */
+const PUDDLE_TINT: Record<string, THREE.Color> = { day: new THREE.Color('#ffffff'), dawn: new THREE.Color('#ecd9cc'), dusk: new THREE.Color('#dcbaa0'), night: new THREE.Color('#5a6886') }
+const PUDDLE_RAIN_DIM = 0.3
+const RIPPLE_TINT: Record<string, THREE.Color> = { day: new THREE.Color('#6f7b85'), dawn: new THREE.Color('#7c7470'), dusk: new THREE.Color('#7a6a5e'), night: new THREE.Color('#c4d2de') }
 type Puddle = { x: number; z: number; r: number; turn: number; long: number }
 /** the puddles' mesh laid `s` as full as they get (1 full): each the shape stretched `long` along its turn and `r` across, flat on the earth */
 function layPuddles(g: THREE.BufferGeometry, puddles: readonly Puddle[], s: number) {
@@ -792,21 +883,93 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
     const earth = new THREE.PlaneGeometry(W, H)
     // ---- where the puddles stand after rain (item 752): in the earth along the plinth's foot, a hand to a forearm out from it, clear of the
     // way out, the bed and what's kept clear; and one by the drain's basin, where its run-off gathers
+    // (item 1341, the owner's 「下雨後應該會有水坑」, said again: they all stood along the plinth's foot round the building's sides and back,
+    // out of the owner's view (in the free view one of them, 330 pixels of it; in the others none), and the rain falls before the door,
+    // where there were none. Now first where the rain stands on a real shop's ground and the owner looks (PUDDLE_SPOTS): in the earth before
+    // the door, either side of the trodden way out past the last stepping stone and along the bed's curb, where the water off the bed runs
+    // to; and along the room's open side; then the plinth's foot round the rest (PUDDLES of them) and the drain's, as before. Each one's
+    // outline as full as it gets on the earth (its square, its rounded corners), clear of the way, the bed, the pot and the others)
     const puddles: Puddle[] = []
-    for (let tries = 0; puddles.length < PUDDLES && tries < 200; tries++) {
+    const rr = Math.min(EARTH_ROUND, (sq[2] - sq[0]) / 2, (sq[3] - sq[1]) / 2)
+    const onEarth = (x: number, z: number) => {
+      if (x < sq[0] + PUDDLE_MARGIN || x > sq[2] - PUDDLE_MARGIN || z < sq[1] + PUDDLE_MARGIN || z > sq[3] - PUDDLE_MARGIN) return false
+      const cx = Math.min(Math.max(x, sq[0] + rr), sq[2] - rr), cz = Math.min(Math.max(z, sq[1] + rr), sq[3] - rr)
+      return Math.hypot(x - cx, z - cz) <= rr - PUDDLE_MARGIN
+    }
+    const offBuilding = (x: number, z: number) => building.every(([a0, b0, a1, b1]) => x < a0 - plinthOut - 0.03 || x > a1 + plinthOut + 0.03 || z < b0 - plinthOut - 0.03 || z > b1 + plinthOut + 0.03)
+    // (item 1341) the gravel bed and its curb, the drain's basin and the bamboo's pot, as clearOfWay has them, within `pad` of them; the way out
+    const onStuff = (x: number, z: number, pad: number) =>
+      (x > apron[0] - CURB_W - pad && x < apron[2] + CURB_W + pad && z > apron[1] - 0.02 && z < apron[3] + CURB_W + pad) ||
+      (keep ?? []).some(([x0, z0, x1, z1]) => x > x0 - pad && x < x1 + pad && z > z0 - pad && z < z1 + pad) ||
+      (x > pot[0] - pad && x < pot[2] + pad && z > pot[1] - pad && z < pot[3] + pad)
+    const onWay = (x: number, z: number) => z > front && Math.abs(x - mid) < STEP_RX + 0.2
+    // (item 1341: its water's box as its shape has it (game/world/puddles' PUDDLE_BOX, its corners in to where its round pools reach) on the
+    // earth, clear of the building, the way and what stands on the earth, right up against the bed's curb (where the water off the bed stands);
+    // its soaked rim round it on the earth too, clear of the building and the way (under the curb's stones it's hidden). It was its shapes'
+    // most reach all round, rim and all, kept as far off the curb as the tufts are: none fitted before the door nearer the curb than the
+    // middle of the earth there, where the cats walk)
+    const fits = (q: Puddle) => {
+      const w = puddleWater(puddles.length % PUDDLE_POOLS.length, PUDDLE_UV, q, 1), c = Math.cos(w.turn), sn = Math.sin(w.turn), rim = PUDDLE_RIM * q.r
+      for (const [ux, uz] of BOX_ROUND) {
+        const k = ux && uz ? PUDDLE_CORNER : 1
+        for (let edge = 0; edge < 2; edge++) {
+          const lx = ux * (w.hx * k + edge * rim), lz = uz * (w.hz * k + edge * rim), x = w.x + lx * c + lz * sn, z = w.z - lx * sn + lz * c
+          if (!onEarth(x, z) || !offBuilding(x, z) || onWay(x, z) || (edge === 0 && onStuff(x, z, 0.006))) return false
+        }
+      }
+      return !puddles.some((o) => Math.hypot(o.x - q.x, o.z - q.z) < (o.r * o.long + q.r * q.long) * PUDDLE_OUT + 0.06)
+    }
+    // (item 1341) the earth a cat walks on round them (WATER_GROUND): on it, clear of the building's plinth, the bed and its curb, the basin
+    // and the pot, by WALK_EDGE
+    const walkable = (x: number, z: number) => {
+      if (x < sq[0] + WALK_EDGE || x > sq[2] - WALK_EDGE || z < sq[1] + WALK_EDGE || z > sq[3] - WALK_EDGE) return false
+      const cx = Math.min(Math.max(x, sq[0] + rr), sq[2] - rr), cz = Math.min(Math.max(z, sq[1] + rr), sq[3] - rr)
+      return Math.hypot(x - cx, z - cz) <= rr - WALK_EDGE && !onStuff(x, z, WALK_EDGE) &&
+        building.every(([a0, b0, a1, b1]) => x < a0 - plinthOut - WALK_EDGE || x > a1 + plinthOut + WALK_EDGE || z < b0 - plinthOut - WALK_EDGE || z > b1 + plinthOut + WALK_EDGE)
+    }
+    // (each spot tried as drawn, then a little smaller, a few times, before it's left out)
+    const put = (q: Puddle) => {
+      for (let k = 0; k < 4; k++, q = { ...q, r: q.r * 0.85 }) if (fits(q)) { puddles.push(q); return }
+    }
+    {
+      const bandIn = apron[3] + CURB_W, band = sq[3] - bandIn, way = STEP_RX + 0.2
+      const bx0 = Math.min(...bx), bz0 = Math.min(...bz), bz1 = Math.max(...bz), side = (sq[0] + bx0 - plinthOut) / 2
+      for (const s of PUDDLE_SPOTS) {
+        if (s.at === 'way') {
+          const half = s.r * s.long * PUDDLE_OUT
+          put({ x: mid + s.dir * (way + half + 0.05 + s.along), z: bandIn + band * s.out, r: s.r, turn: s.turn, long: s.long })
+        } else if (s.at === 'curb') {
+          put({ x: apron[0] + (mid - way - apron[0]) * s.along, z: bandIn + band * s.out, r: s.r, turn: s.turn, long: s.long })
+        } else put({ x: side, z: bz0 + (bz1 - bz0) * s.along, r: s.r, turn: Math.PI / 2 + s.turn, long: s.long })
+      }
+    }
+    for (let tries = 0, n = 0; n < PUDDLES && tries < 200; tries++) {
       const { r, off } = pick()
       if (off !== 0.004) continue
       const alongX = r.out[0] === 0, s0 = alongX ? r.a[0] : r.a[1], s1 = alongX ? r.b[0] : r.b[1]
       if (s1 - s0 < 0.6) continue
       const s = s0 + 0.25 + rnd() * (s1 - s0 - 0.5), size = 0.07 + rnd() * 0.08, out = off + size + 0.05 + rnd() * (EARTH_REACH - 2 * size - 0.12)
       const edge = alongX ? r.a[1] : r.a[0], x = alongX ? s : edge + r.out[0] * out, z = alongX ? edge + r.out[1] * out : s
-      if (!clearOfWay(x, z) || puddles.some((q) => Math.hypot(q.x - x, q.z - z) < q.r + size + 0.25)) continue
+      if (!clearOfWay(x, z) || puddles.some((q) => Math.hypot(q.x - x, q.z - z) < q.r * q.long + size + 0.25)) continue
       puddles.push({ x, z, r: size, turn: rnd() * Math.PI, long: 1.2 + rnd() * 0.5 })
+      n++
     }
-    for (const [x0, , x1, z1] of (keep ?? []).slice(0, 1)) puddles.push({ x: (x0 + x1) / 2, z: z1 + 0.11, r: 0.075, turn: 0.3, long: 1.5 })
+    for (const [x0, , x1, z1] of (keep ?? []).slice(0, 1)) puddles.push({ x: (x0 + x1) / 2, z: z1 + 0.11, r: 0.095, turn: 0.3, long: 1.5 })
+    // (no tuft stands in one: where the water stands the earth's bare, trodden and washed)
+    for (let i = tufts.length - 1; i >= 0; i--) {
+      const [x, z] = tufts[i]
+      if (puddles.some((q) => {
+        const c = Math.cos(q.turn), sn = Math.sin(q.turn), dx = x - q.x, dz = z - q.z
+        const lx = (dx * c - dz * sn) / (q.r * q.long * PUDDLE_OUT + 0.04), lz = (dx * sn + dz * c) / (q.r * PUDDLE_OUT + 0.04)
+        return lx * lx + lz * lz < 1
+      })) tufts.splice(i, 1)
+    }
     // (item 1083) its side down from its outline, all round
     const side = earthSide(sq, Math.min(EARTH_ROUND, (sq[2] - sq[0]) / 2, (sq[3] - sq[1]) / 2), seeded(1083))
-    return { gravel, stones, tufts, tex, earthMat, earth, side, ex: (X0 + X1) / 2, ez: (Z0 + Z1) / 2, puddles }
+    const area = puddles.reduce((t, q) => t + q.r * q.r * q.long, 0)
+    // (item 1341: each one's water where it stands as full as it's laid (WATER_GROUND), one kept for each)
+    const water: PuddleWater[] = puddles.map(() => ({ x: 0, z: 0, hx: 0, hz: 0, turn: 0 }))
+    return { gravel, stones, tufts, tex, earthMat, earth, side, ex: (X0 + X1) / 2, ez: (Z0 + Z1) / 2, puddles, area, water, walkable }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
   useEffect(() => () => { if (!made) return; made.gravel.dispose(); made.stones.dispose(); made.tex.dispose(); made.earthMat.dispose(); made.earth.dispose(); made.side.dispose() }, [made])
@@ -855,7 +1018,12 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
     const g = new THREE.BufferGeometry()
     const nor = new Float32Array(k * n * 3), uv = new Float32Array(k * n * 2)
     for (let i = 0; i < k * n; i++) nor[i * 3 + 1] = 1
-    for (let i = 0; i < k; i++) uv.set(PUDDLE_GEO.attributes.uv.array as Float32Array, i * n * 2)
+    // (item 1341: each its shape, by its place in the row: its quarter of the picture)
+    const base = PUDDLE_GEO.attributes.uv.array as Float32Array
+    for (let i = 0; i < k; i++) {
+      const q = i % PUDDLE_POOLS.length, qu = q % 2, qv = Math.floor(q / 2)
+      for (let j = 0; j < n; j++) { uv[(i * n + j) * 2] = (base[j * 2] + qu) / 2; uv[(i * n + j) * 2 + 1] = (base[j * 2 + 1] + qv) / 2 }
+    }
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(k * n * 3), 3))
     g.setAttribute('normal', new THREE.BufferAttribute(nor, 3))
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
@@ -872,9 +1040,15 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
     return me
   }, [made])
   useEffect(() => () => puddleMesh?.geometry.dispose(), [puddleMesh])
-  const wet = useRef({ key: '', fill: -1, damp: -1, shown: -1, want: { puddles: 0, damp: 0 } })
+  const wet = useRef({ key: '', fill: -1, damp: -1, shown: -1, want: { puddles: 0, damp: 0 }, sky: '', rain: -1 })
+  // (item 1341) the earth round the puddles a cat walks on; their water laid again with them next frame (made again, they're new)
+  useEffect(() => {
+    WATER_GROUND.walkable = made?.walkable ?? null
+    wet.current.shown = -1
+    return () => { WATER_GROUND.walkable = null; WATER_GROUND.water = NO_WATER }
+  }, [made])
   const rings = useRef<(THREE.Mesh | null)[]>([])
-  const ringLife = useRef(RIPPLE_MATS.map(() => ({ t: 1, at: 0, x: 0, z: 0, r: 0 })))
+  const ringLife = useRef(RIPPLE_MATS.map(() => ({ t: 1, at: 0, x: 0, z: 0, r: 0, g: 0 })))
   useFrame((_, dt) => {
     if (!made) return
     const w = wet.current, c = getClock()
@@ -893,7 +1067,13 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
       STONE_MAT.color.setScalar(1 - 0.18 * damp)
     }
     w.damp = damp
-    PUDDLE_MAT.color.setScalar(PUDDLE_SHINE[skyNow()] ?? 1)
+    // (the sky in them, and their rings', set as the time of day or the rain's strength changes)
+    const sk = skyNow(), rk = Math.round(RAIN_NOW.k * 20) / 20
+    if (sk !== w.sky || rk !== w.rain) {
+      w.sky = sk; w.rain = rk
+      PUDDLE_MAT.color.copy(PUDDLE_TINT[sk] ?? PUDDLE_TINT.day).multiplyScalar(1 - PUDDLE_RAIN_DIM * rk)
+      for (const m of RIPPLE_MATS) m.color.copy(RIPPLE_TINT[sk] ?? RIPPLE_TINT.day)
+    }
     const pm = puddleMesh
     // (their size as drawn: laid again only as it changes by a little, and gone below a trace)
     const s = fill > 0.02 ? 0.3 + 0.7 * Math.sqrt(fill) : 0
@@ -901,6 +1081,9 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
       w.shown = s
       layPuddles(pm.geometry, made.puddles, s)
       pm.visible = s > 0
+      // (item 1341: where their water stands now, for the cats to keep out of)
+      if (s > 0) for (let i = 0; i < made.puddles.length; i++) puddleWater(i % PUDDLE_POOLS.length, PUDDLE_UV, made.puddles[i], s, made.water[i])
+      WATER_GROUND.water = s > 0 ? made.water : NO_WATER
     }
     w.fill = fill
     // (rain on them: a ring here and there spreading out and fading, each in a puddle as full as it is)
@@ -911,13 +1094,18 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
       L.t += dt / 0.7
       if (L.t >= 1) {
         if (!raining || Math.random() > RAIN_NOW.k * 0.5) { mesh.visible = false; return }
-        const q = made.puddles[Math.floor(Math.random() * made.puddles.length)], s = 0.3 + 0.7 * Math.sqrt(fill)
-        const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * 0.6 * q.r * s
-        L.t = 0; L.x = q.x + Math.cos(a) * d * q.long; L.z = q.z + Math.sin(a) * d; L.r = 0.012 + Math.random() * 0.012
+        // (item 1341: a puddle the more often the bigger it is; within it at a spot well in its shape's water, along its own turn (they
+        // were laid unturned, some of them off the end of a long one turned across, and round, some of them on a pool's earth); as big as
+        // a drop's ring is against its size (a hand across, they were as wide as a small puddle))
+        let pick = Math.random() * made.area, qi = 0
+        for (; qi < made.puddles.length - 1; qi++) { const p = made.puddles[qi]; pick -= p.r * p.r * p.long; if (pick <= 0) break }
+        const q = made.puddles[qi], spots = PUDDLE_INSIDE[qi % PUDDLE_POOLS.length], [u, v] = spots[Math.floor(Math.random() * spots.length)]
+        const s = 0.3 + 0.7 * Math.sqrt(fill), lx = u * PUDDLE_UV * q.r * q.long * s, lz = v * PUDDLE_UV * q.r * s, c = Math.cos(q.turn), sn = Math.sin(q.turn)
+        L.t = 0; L.x = q.x + lx * c + lz * sn; L.z = q.z - lx * sn + lz * c; L.r = (0.08 + Math.random() * 0.08) * q.r * s; L.g = 0.3 * q.r * s
       }
       mesh.visible = true
       mesh.position.set(L.x, EARTH_Y + 0.0026, L.z)
-      const w2 = L.r + 0.05 * L.t
+      const w2 = L.r + L.g * L.t
       mesh.scale.set(w2, 1, w2)
       RIPPLE_MATS[i].opacity = (1 - L.t) * 0.5 * RAIN_NOW.k
     })
