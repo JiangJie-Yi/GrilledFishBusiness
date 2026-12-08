@@ -45,7 +45,17 @@ export function sortByProgram(r: THREE.WebGLRenderer) {
       return pa !== pb ? pa - pb : ma.id - mb.id
     }
     if (a.materialVariant !== b.materialVariant) return (a.materialVariant ?? 0) - (b.materialVariant ?? 0)
-    if (a.z !== b.z) return a.z - b.z
+    // (near to far: -1, 0 or 1, not the depths' difference (item 1372): a fraction, handed back to the sort it was a number put on the heap
+    // for every pair it's asked of, some hundreds a frame)
+    if (a.z !== b.z) return a.z < b.z ? -1 : a.z > b.z ? 1 : 0
     return a.id - b.id
   }) as unknown as Parameters<THREE.WebGLRenderer['setOpaqueSort']>[0])
+  // (item 1372) what's see-through sorted as three's own sort has it (reversePainterSortStable: by its group's order, its own, then far to
+  // near, then as it was made), its depths' order answered -1, 0 or 1 as the opaque one's is, not their difference
+  r.setTransparentSort(((a: Item, b: Item) => {
+    if (a.groupOrder !== b.groupOrder) return a.groupOrder - b.groupOrder
+    if (a.renderOrder !== b.renderOrder) return a.renderOrder - b.renderOrder
+    if (a.z !== b.z) return a.z > b.z ? -1 : a.z < b.z ? 1 : 0
+    return a.id - b.id
+  }) as unknown as Parameters<THREE.WebGLRenderer['setTransparentSort']>[0])
 }
