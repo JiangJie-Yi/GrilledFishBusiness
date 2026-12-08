@@ -1,7 +1,8 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { BOSS_LINES, MORNING_PRAYER, nextBossLine, type BossNow, type BossSituation } from '@/data/bossLines'
-import { morningPrayDue } from '@/game/staff/bossPrayer'
+import { BOSS_LINES, PRAYERS, nextBossLine, type BossNow, type BossSituation } from '@/data/bossLines'
+import { CLAPS, PRAY_HOLD, PRAY_S, morningPrayDue, prayBeat, prayHoldFor, prayerKind, prayerPick, praySFor } from '@/game/staff/bossPrayer'
+import { OWNER_PACE, WORN_PACE, typedMs } from '@/game/world/speechPace'
 import { OPEN_DORM, OPEN_HOME } from '@/data/commuteLines'
 import { CREW_BUSY, CREW_SELF, CREW_SELF_TIME } from '@/data/crewLines'
 import { bossSituation, talkPart } from '@/game/staff/talkTime'
@@ -114,12 +115,72 @@ feature('老闆說的話跟他當下的情況對得上（店主說的：「然�
   })
 })
 
-feature('「神明保佑，今天生意興隆。」在早上拜拜時說（店主說的：「他說這句時，可以安排在早上拜拜時後」）', () => {
-  scenario('這句不再是上午隨口念的話，是早上到神棚前拜拜、拍完手時說的', ({ then }) => {
-    then('碎碎念裡沒有這句；早上拜拜的那句就是它，中日英都有', () => {
-      for (const ls of Object.values(BOSS_LINES)) for (const l of ls) expect(l.zh).not.toContain('神明保佑，今天生意興隆')
-      expect(MORNING_PRAYER.zh).toBe('神明保佑，今天生意興隆。')
-      expect(MORNING_PRAYER.ja).toBeTruthy(); expect(MORNING_PRAYER.en).toBeTruthy()
+feature('拜拜時對惠比壽說的話（店主說的：「他說這句時，可以安排在早上拜拜時後」「老闆會說神明保佑之類的話語，看能不能讓文字內涵再豐富點，神明是帶來豐收的惠比壽七福神。」）', () => {
+  const all = [...PRAYERS.morning, ...PRAYERS.night, ...PRAYERS.quiet]
+  scenario('祈禱的話不是上午隨口念的，是到神棚前拍完手時說的；店主排的那句還在，改成對惠比壽說', ({ then }) => {
+    then('碎碎念裡沒有祈禱的話；早上那組的第一句就是生意興隆那句，中日英都有', () => {
+      for (const ls of Object.values(BOSS_LINES)) for (const l of ls) expect(l.zh).not.toMatch(/神明保佑|惠比壽/)
+      expect(PRAYERS.morning[0].zh).toBe('惠比壽大神保佑，今天也生意興隆。')
+      expect(PRAYERS.morning[0].ja).toBeTruthy(); expect(PRAYERS.morning[0].en).toBeTruthy()
+    })
+  })
+
+  scenario('每一句都是對惠比壽（七福神）說的，不再只說籠統的「神明」', ({ then, and }) => {
+    then('早上祈求、晚上道謝、沒客人的晚上求明天，三組各有好幾句', () => {
+      expect(PRAYERS.morning.length).toBeGreaterThanOrEqual(8)
+      expect(PRAYERS.night.length).toBeGreaterThanOrEqual(8)
+      expect(PRAYERS.quiet.length).toBeGreaterThanOrEqual(3)
+    })
+    and('每句中日英都點名惠比壽或七福神', () => {
+      for (const l of all) {
+        expect(l.zh).toMatch(/惠比壽|七福神/); expect(l.ja).toMatch(/恵比寿|七福神/); expect(l.en).toMatch(/Ebisu|lucky gods/)
+      }
+    })
+    and('沒有一句重複，也沒有「神明」兩個字', () => {
+      expect(new Set(all.map((l) => l.zh)).size).toBe(all.length)
+      for (const l of all) expect(l.zh).not.toContain('神明')
+    })
+  })
+
+  scenario('換著說：不會連兩次說同一句，其他每一句都輪得到', ({ then }) => {
+    then('上次說的那句這次抽不到；其他每一句都抽得到', () => {
+      for (const n of [PRAYERS.morning.length, PRAYERS.night.length, PRAYERS.quiet.length]) {
+        for (let last = -1; last < n; last++) {
+          const got = new Set<number>()
+          for (let k = 0; k < 400; k++) got.add(prayerPick(n, k / 400, last))
+          if (last >= 0) expect(got.has(last)).toBe(false)
+          expect(got.size).toBe(last >= 0 ? n - 1 : n)
+        }
+      }
+    })
+  })
+
+  scenario('看今天說哪一組：早上祈求；晚上開了店、有客人進來就道謝；沒客人或沒開店，求明天', ({ then, and }) => {
+    then('早上一律祈求', () => {
+      expect(prayerKind(true, true, true)).toBe('morning'); expect(prayerKind(true, false, false)).toBe('morning')
+    })
+    and('晚上：開了店又有客人就道謝，否則求明天', () => {
+      expect(prayerKind(false, true, true)).toBe('night')
+      expect(prayerKind(false, true, false)).toBe('quiet'); expect(prayerKind(false, false, true)).toBe('quiet'); expect(prayerKind(false, false, false)).toBe('quiet')
+    })
+  })
+
+  scenario('合掌到話說完才放下（第 1295 項定的：祈禱的話整句在合掌時說完）', ({ then, and }) => {
+    then('話越長，合掌越久；最短仍是原本的 3.4 秒', () => {
+      expect(prayHoldFor(1000)).toBe(PRAY_HOLD)
+      expect(prayHoldFor(6000)).toBeCloseTo(6.3, 5)
+    })
+    and('每一句、每種語言，用老闆累了的語速說，最後一個字出來時他還合著掌', () => {
+      const pace = OWNER_PACE * WORN_PACE
+      for (const l of all) for (const text of [l.zh, l.ja, l.en]) {
+        const ms = typedMs(text, pace), hold = prayHoldFor(ms), t = CLAPS[1] + ms / 1000
+        expect(prayBeat(t, undefined, hold).praying).toBe(true)
+        expect(prayBeat(t, undefined, hold).join).toBeGreaterThan(0.99)
+      }
+    })
+    and('最後一拜跟著往後，整段拜拜也跟著加長；原本的長度不變', () => {
+      expect(praySFor(PRAY_HOLD)).toBeCloseTo(PRAY_S, 5)
+      expect(praySFor(6)).toBeCloseTo(PRAY_S + (6 - PRAY_HOLD), 5)
     })
   })
 

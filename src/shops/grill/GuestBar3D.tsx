@@ -1,4 +1,4 @@
-import { batchSeconds, FINISH_S, kitchenBatch, leftToCook, LOAD_S, stationOf } from '@/game/kitchen/station'
+import { batchSeconds, FINISH_S, kitchenBatch, leftToCook, LOAD_S, prepSeconds, stationOf } from '@/game/kitchen/station'
 import type { Station } from '@/data/kitchenDishes'
 import { KitchenDishes } from '@/shops/grill/kitchen/Stove'
 import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -8,7 +8,7 @@ import { rattleSound } from '@/shops/grill/sounds/skewerSound'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { crewBehind, crewCall, crewHandOff, crewThanks, crewWelcome } from '@/shops/grill/staff/crewTalk'
 import { CROSS_S, LOOK_S, nextClean, sweeps, sweepStand, SWEEP_S, WIPE_S as FLOOR_WIPE_S, type FloorPt, type StoolAt, type SweepPart } from '@/game/service/spills'
-import { strayHomeOf, strayMutters, strayReady } from '@/game/service/strayDrinks'
+import { strayHomeOf, strayMutters, strayPair, strayReady } from '@/game/service/strayDrinks'
 import { SIP_FIZZ, SIP_HOLD, SIP_MOST, ownerLate, sipAfterWork, sipBeat, sipChoice, sipDue, sipHad, sipPlanAt, sipTip, type SipBeat, type SipLook, type SipPlan, type SipWho } from '@/game/service/selfDrink'
 import { binOf, toss, type BinKind } from '@/game/service/bins'
 import { FigureHit } from '@/scene/people/FigureHit'
@@ -845,6 +845,39 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     }
     return best && stand ? { sd: best, stand } : null
   }
+  /** (item 1346, the owner's 「老闆跟員工都有一定的偵測範圍，根據這範圍來行事」) another lying on the floor within reach of `sd` (STRAY_REACH:
+   * game/service/strayDrinks' strayPair, the nearest to it) that no one's on, to be taken up with it on the same round in the other hand: one
+   * with a place to go back to in a fridge, as `sd` must have too (one for the stock room is taken alone), and one that can be stood to */
+  const strayPairOf = (sd: StrayDrink) => {
+    const a = strayHome(sd) ? strayMid(sd, STRAY_V) : null
+    if (!a) return undefined
+    const first = { x: a.x, z: a.z }, from = new THREE.Vector3(a.x, a.y, a.z)
+    const list = FRIDGE_STOCK.out.map((o) => {
+      if (o === sd || !strayReady(o) || o.held || o.sip || !strayHome(o)) return null
+      const m = strayMid(o, STRAY_V)
+      if (!m) return null
+      const at = { x: m.x, z: m.z }
+      return strayStand(o, from) ? at : null
+    })
+    const i = strayPair(first, list)
+    return i >= 0 ? FRIDGE_STOCK.out[i] : undefined
+  }
+  /** (item 1346) a drink lying whole near broken glass (within STRAY_REACH of it, the nearest) that no one's on and that has a place to go back
+   * to in a fridge: put back first, their hands still free, before the sweeping things are fetched for the glass */
+  const strayNearSpill = (sp: Spill) => {
+    const f = frame.current
+    if (!f) return undefined
+    const p = f.worldToLocal(new THREE.Vector3(sp.at[0], sp.at[1], sp.at[2]))
+    const list = FRIDGE_STOCK.out.map((o) => {
+      if (!strayReady(o) || o.held || o.sip || !strayHome(o)) return null
+      const m = strayMid(o, STRAY_V)
+      if (!m) return null
+      const at = { x: m.x, z: m.z }
+      return strayStand(o, p) ? at : null
+    })
+    const i = strayPair({ x: p.x, z: p.z }, list)
+    return i >= 0 ? FRIDGE_STOCK.out[i] : undefined
+  }
   /** (items 1299, 1303) a drink off the floor let go of where it is (its picker called off it): stood on the floor under where it was held,
    * for the next to take up */
   const strayDown = (sd: StrayDrink) => {
@@ -874,8 +907,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
    * with the others it pushed. All in their own frame (`o`'s, as it's drawn this frame); the drink put where the hand's asked to be this
    * frame (their figures put their hands there this same frame: STRAY_LAG)
    */
-  const strayPose = (wi: number, w: { phase: string; t: number; stray?: StrayDrink; strayTo?: [number, number, number]; strayPutAt?: number; strayPush?: boolean },
-    o: THREE.Object3D) => {
+  const strayPose = (wi: number, w: { phase: string; t: number; stray?: StrayDrink; strayTo?: [number, number, number]; strayPutAt?: number; strayPush?: boolean
+    stray2?: StrayDrink }, o: THREE.Object3D) => {
     const sd = w.stray!, S = STRAY_HELD[wi], H = STRAY_HANDS[wi], carry = ownerServes ? STRAY_CARRY_OWNER : STRAY_CARRY
     const g = STRAY.drawn.get(sd), gHost = STRAY.hosts[sd.unit], out = FRIDGE_STOCK.out.includes(sd), holdY = shelfTall(sd.id) * STRAY_HOLD_AT
     o.updateWorldMatrix(true, false)
@@ -897,7 +930,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const k = clamp01((w.t - STRAY_GRAB - 0.05) / (STRAY_UP_S - STRAY_GRAB - 0.2)), e = k * k * (3 - 2 * k), up = 1 - (1 - k) * (1 - k)
       S.at.set(S.from.x + (carry.x - S.from.x) * e, S.from.y + (carry.y - S.from.y) * up, S.from.z + (carry.z - S.from.z) * e)
       S.q.slerpQuaternions(S.qFrom, STRAY_TURN, e)
-    } else if (w.phase === 'strayCarry' || STRAY_STOWING.has(w.phase) || (w.phase === 'strayPut' && w.t < STRAY_DOOR && w.strayPutAt === undefined)) {
+    } else if (w.phase === 'strayCarry' || w.phase === 'strayGo2' || w.phase === 'strayUp2' || STRAY_STOWING.has(w.phase)
+      || (w.phase === 'strayPut' && w.t < STRAY_DOOR && w.strayPutAt === undefined)) {
+      // (item 1346: and on to another near by with it, and stooped to that one: held at their side)
       S.at.copy(carry); S.q.copy(STRAY_TURN)
     } else if (w.phase === 'strayPut' && w.strayTo && STRAY.hosts[w.strayTo[0]]) {
       const [n, r, k] = w.strayTo, host = STRAY.hosts[n]!, step = rankStep(sd.id), x = shelfLayout(n, r).xs[k], y = FRIDGE_UNITS[n].shelves[r].y
@@ -951,10 +986,73 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       g.position.copy(gHost.worldToLocal(o.localToWorld(STRAY_P.copy(at)))).sub(STRAY_P2.set(0, holdY, 0).applyQuaternion(g.quaternion))
     }
     S.was.copy(S.at); S.qWas.copy(S.q)
-    // (the right hand where it's asked now; the left on the knee stooped to it, hanging at rest once they're up)
+    // (the right hand where it's asked now; the left on the knee stooped to it, hanging at rest once they're up; item 1346: or on another,
+    // reached for, in hand, passed over to the right: strayPose2)
     o.localToWorld(H.right.copy(S.at))
-    const kl = w.phase === 'strayUp' ? clamp01((w.t - STRAY_GRAB - 0.1) / 0.35) : 1
-    o.localToWorld(H.left.lerpVectors(STRAY_KNEE, STRAY_REST_L, kl * kl * (3 - 2 * kl)))
+    const sd2 = w.stray2
+    if (sd2 && (w.phase === 'strayUp2' || sd2.held)) strayPose2(wi, w, o, sd2, oQ)
+    else {
+      const kl = w.phase === 'strayUp' ? clamp01((w.t - STRAY_GRAB - 0.1) / 0.35) : 1
+      o.localToWorld(H.left.lerpVectors(STRAY_KNEE, STRAY_REST_L, kl * kl * (3 - 2 * kl)))
+    }
+  }
+  /**
+   * (item 1346) the other drink, in the left hand (taken up near the first: STRAY_REACH): the hand out to it where it lies as they stoop to
+   * it, the first held at their right side; up to their left side with it as they straighten, carried so to the first's fridge. Once the
+   * first's in, brought up before the chest, the right hand come out of the fridge to it there and taking it over (strayPass), on to their
+   * right side as the left goes back to hang at rest: in the right as the first was, for its own place. Their own frame, as strayPose's
+   */
+  const strayPose2 = (wi: number, w: { phase: string; t: number }, o: THREE.Object3D, sd: StrayDrink, oQ: THREE.Quaternion) => {
+    const S = STRAY_HELD2[wi], H = STRAY_HANDS[wi], carry = ownerServes ? STRAY_CARRY_OWNER : STRAY_CARRY, carryL = ownerServes ? STRAY_CARRY_OWNER_L : STRAY_CARRY_L
+    const g = STRAY.drawn.get(sd), gHost = STRAY.hosts[sd.unit], out = FRIDGE_STOCK.out.includes(sd), holdY = shelfTall(sd.id) * STRAY_HOLD_AT
+    if (w.phase === 'strayUp2' && !sd.held) {
+      // (out to it where it lies: on its middle)
+      if (g) { g.updateWorldMatrix(true, false); o.worldToLocal(g.localToWorld(S.at.set(0, holdY, 0))) }
+      S.set = false
+    } else if (sd.held && out && g && !S.set) {
+      // (just taken hold of: as it lay, to lift it from)
+      g.updateWorldMatrix(true, false)
+      o.worldToLocal(g.localToWorld(S.from.set(0, holdY, 0)))
+      S.qFrom.copy(oQ).invert().multiply(g.getWorldQuaternion(STRAY_GQ))
+      S.at.copy(S.from); S.q.copy(S.qFrom); S.was.copy(S.from); S.qWas.copy(S.qFrom)
+      S.set = true
+    }
+    let pass = false
+    if (S.set && w.phase === 'strayUp2') {
+      // (up to their left side as they straighten: up first, then in to them; turned upright on the way)
+      const k = clamp01((w.t - STRAY_GRAB - 0.05) / (STRAY_UP_S - STRAY_GRAB - 0.2)), e = k * k * (3 - 2 * k), up = 1 - (1 - k) * (1 - k)
+      S.at.set(S.from.x + (carryL.x - S.from.x) * e, S.from.y + (carryL.y - S.from.y) * up, S.from.z + (carryL.z - S.from.z) * e)
+      S.q.slerpQuaternions(S.qFrom, STRAY_TURN, e)
+      S.pass = false
+    } else if (S.set && w.phase === 'strayPass') {
+      // (the right hand from where it let go of the first in its place)
+      const M = ownerServes ? STRAY_PASS_OWNER : STRAY_PASS
+      if (!S.pass) { S.r0.copy(STRAY_HELD[wi].at); S.pass = true }
+      pass = true
+      if (w.t < STRAY_PASS_OVER) {
+        // (up before the chest in the left, the right out to it there, on it over the left)
+        const e = kitEase(w.t / STRAY_PASS_IN)
+        S.at.lerpVectors(carryL, M, e)
+        STRAY_PR.copy(S.r0).lerp(STRAY_P3.copy(M).add(STRAY_PASS_R), e)
+        STRAY_PL.copy(S.at).addScaledVector(STRAY_PASS_L, e)
+      } else {
+        // (taken over: on to their right side in the right, the left let go of it and back to hang at rest)
+        const e = kitEase((w.t - STRAY_PASS_OVER) / (STRAY_PASS_S - STRAY_PASS_OVER))
+        S.at.lerpVectors(M, carry, e)
+        STRAY_PR.copy(S.at).addScaledVector(STRAY_PASS_R, 1 - e)
+        STRAY_PL.copy(M).add(STRAY_PASS_L).lerp(STRAY_REST_L, e)
+      }
+      S.q.copy(STRAY_TURN)
+    } else if (S.set) { S.at.copy(carryL); S.q.copy(STRAY_TURN); S.pass = false }
+    if (S.set && sd.held && out && g && gHost) {
+      gHost.updateWorldMatrix(true, false)
+      const at = STRAY_LAG.on ? S.was : S.at, q = STRAY_LAG.on ? S.qWas : S.q
+      g.quaternion.copy(gHost.getWorldQuaternion(STRAY_HQ).invert().multiply(STRAY_WQ.copy(oQ).multiply(q)))
+      g.position.copy(gHost.worldToLocal(o.localToWorld(STRAY_P.copy(at)))).sub(STRAY_P2.set(0, holdY, 0).applyQuaternion(g.quaternion))
+    }
+    S.was.copy(S.at); S.qWas.copy(S.q)
+    if (pass) { o.localToWorld(H.right.copy(STRAY_PR)); o.localToWorld(H.left.copy(STRAY_PL)) }
+    else o.localToWorld(H.left.copy(S.at))
   }
   /**
    * (item 1300) what one of the shop's own takes out of the fridges for themselves (game/service/selfDrink's sipChoice: what they like, of what
@@ -1277,6 +1375,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // (items 1299, 1303: a drink lying on the floor before the fridges: to it, stooped to take it up, carried to its fridge, put back in its
     // place)
     | 'strayGo' | 'strayUp' | 'strayCarry' | 'strayPut' | 'strayStowGo' | 'strayStowWait' | 'strayStowIn' | 'strayStow'
+    // (item 1346: another lying near the first (STRAY_REACH): on to it with the first in the right hand, stooped to take it up in the left;
+    // the first put back, the other passed over to the right before the chest)
+    | 'strayGo2' | 'strayUp2' | 'strayPass'
     // (item 1300: a drink of their own, the shop shut: to a fridge, taken out (its door open while they're at it), a step back from it,
     // opened, drunk standing there in a few mouthfuls, the empty to the bins by the sink and thrown in)
     | 'sipGo' | 'sipTake' | 'sipStep' | 'sipOpen' | 'sipDrink' | 'sipBinGo' | 'sipBin'
@@ -1308,6 +1409,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
      * fridge, shelf and place); how many they've taken up on this round (a mutter over the first, and every third after); once it's in,
      * when (the page's clock: as it's pushed in, the place's drinks slide back a place, SLIDE_S) and whether it pushed the others back */
     stray?: StrayDrink; strayTo?: [number, number, number]; strayN?: number; strayPutAt?: number; strayPush?: boolean
+    /** (item 1346, the owner's 「老闆跟員工都有一定的偵測範圍，根據這範圍來行事」) another lying within reach of the first (STRAY_REACH), theirs
+     * too from the start: taken up in the left hand on the same round, passed to the right once the first's in */
+    stray2?: StrayDrink
+    /** (item 1346) the fridge whose door's been held open since the first went in (the other passed over and on to its own place in it): its
+     * door not waited for to swing open again */
+    strayOpen?: number
     /** (item 1300) a drink of their own: the place it's taken from (fridge, shelf, place), in hand once taken (FRIDGE_STOCK.out's, `sip`); how
      * many mouthfuls they'll have; whether it's the owner's (called off if that changes: the staff come in); its line said; the bin its empty
      * goes in, where it's held over its mouth (the bar's frame), let go of and falling (from, to, as it was turned, the axis it tips over
@@ -1465,7 +1572,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     | 'toCrate' | 'takeCoal' | 'toBucket' | 'scoopWater' | 'toHearth' | 'feedCoal' | 'sprinkle' | 'toSoup' | 'stir' | 'rake'
     | 'turnCrate' | 'turnBack' | 'toCoalSack' | 'liftSack' | 'toFill' | 'fillCrate' | 'toSake' | 'pourSake' | 'toShape' | 'shape'
     | 'toRiceBowl' | 'riceBowl' | 'toSoupBowl' | 'soupBowl' | 'toBowlPass' | 'bowlPut' | 'toGrate' | 'grate'
-    | 'toStation' | 'cookStation' | 'toDishPass' | 'dishPut'
+    | 'toStation' | 'cookStation' | 'toDishPass' | 'dishPut' | 'toPrep' | 'prepCut'
     t: number; path: THREE.Vector3[]; len: number
     pos: THREE.Vector3; yaw: number; n: number
     /** what they've gone for for the fire: the charcoal or the water (what's in their hands to the hearth, whatever the grill asks meanwhile) */
@@ -4931,8 +5038,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       FRIDGE_CUSTOMERS[fr.n] = shown.filter((x) => x.wc?.who === 'drink' && (x.wc.unit ?? 0) === fr.n && (x.phase === 'wcIn'
         || ((x.phase === 'wcGo' || x.phase === 'wcBack') && (groups.current.get(x.id)?.position.distanceTo(fr.front) ?? 9) < 0.7))).length
       // (items 1299, 1303: and for one of the floor's staff come up to it with a drink off the floor, till it's in and their hand's out)
+      // (item 1346: held open on from the first's put, the other passed over and carried on to its own place in it)
       FRIDGE_STATE[fr.n].passing = FRIDGE_CUSTOMERS[fr.n] + waiters.current.filter((x) => (x.strayTo?.[0] === fr.n && ((x.phase === 'strayCarry'
-        && x.len - rampedAlong(x.t, x.len) < 0.5) || (x.phase === 'strayPut' && (x.strayPutAt === undefined
+        && (x.strayOpen === fr.n || x.len - rampedAlong(x.t, x.len) < 0.5)) || x.phase === 'strayPass' || (x.phase === 'strayPut' && (x.strayPutAt === undefined
         || performance.now() - x.strayPutAt < ((x.strayPush ? SLIDE_S : 0) + 0.3) * 1000))))
         // (item 1300: and for one come up to it for a drink of their own, till they've stepped back off its doors' swing with it)
         || (x.sipTo?.[0] === fr.n && ((x.phase === 'sipGo' && x.len - rampedAlong(x.t, x.len) < 0.5) || x.phase === 'sipTake' || x.phase === 'sipStep'))).length
@@ -5333,7 +5441,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         }
         kitchenJob.current = { guest: w.guest, seat: guestSeat(w.guest), id: w.id, station, of: batchSeconds(w.id, 1 + more.length), row: freeRow(), more }
         pl.pos.copy(home())
-        setOff(station === 'board' ? prepSpot() : inBar(`${station}-front`, home()).setY(0), 'toStation')
+        // (item 1362: what's made of the shop's own food got ready at the board first (the potatoes peeled and cut, the sweet potato sliced and
+        // all of it dipped in the batter), then to its station)
+        if (prepSeconds(w.id, 1 + more.length) > 0) setOff(prepSpot(), 'toPrep')
+        else setOff(station === 'board' ? prepSpot() : inBar(`${station}-front`, home()).setY(0), 'toStation')
         away(true)
       }
       /** (item 1006) whether a dish's station has something left cooking at it by itself (its basket down, its pot on) */
@@ -5664,6 +5775,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       }
       // (a dish at its station: made there (KITCHEN.cooking: the stove's flame, the pan, the fryer's basket go by it), to the counter with it,
       // set down in its row for a server; they gone meanwhile, put by)
+      // (item 1362: at the board with what's made of the shop's own food: the potatoes peeled and cut into sticks, or the sweet potato sliced and
+      // the prawns, the slices and the shiso dipped in the batter, the knife going (StaffFigure's prep); then on to the fryer with it)
+      else if (pl.phase === 'toPrep') walk(() => { pl.phase = 'prepCut'; faceTo(inBar('prep-board', pl.pos)) })
+      else if (pl.phase === 'prepCut') {
+        const j = kitchenJob.current
+        if (!j) setOff(home(), 'home')
+        else if (pl.t >= prepSeconds(j.id, 1 + j.more.length)) setOff(inBar(`${j.station}-front`, home()).setY(0), 'toStation')
+      }
       else if (pl.phase === 'toStation') walk(() => {
         const j = kitchenJob.current
         pl.phase = 'cookStation'
@@ -5845,15 +5964,17 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         o.userData.lean = pl.phase === 'liftSack' ? 0.5 * bend(0.8) : pl.phase === 'feedCoal' || pl.phase === 'sprinkle' || pl.phase === 'scoopWater' ? 0.32 * bend(0.8)
           : pl.phase === 'rake' ? 0.26 * bend(RAKE_S)
           : pl.phase === 'takeCoal' ? 0.18 * bend(0.6) : pl.phase === 'fillCrate' ? 0.22 * Math.sin(Math.PI * Math.max(0, Math.min(1, (pl.t - 0.2) / 0.7))) : pl.phase === 'stir' ? 0.14
-          : pl.phase === 'shape' ? 0.12 : pl.phase === 'grate' ? 0.16 : pl.phase === 'pourSake' ? 0.06 : pl.phase === 'cookStation' ? 0.12 : 0
+          : pl.phase === 'shape' ? 0.12 : pl.phase === 'grate' ? 0.16 : pl.phase === 'pourSake' ? 0.06 : pl.phase === 'cookStation' || pl.phase === 'prepCut' ? 0.12 : 0
         // (item 1133, its ninth batch: one squeezing past behind them at their work: leaned in to it a little more, out of the way, eased in and out)
-        const atWork = pl.phase === 'cookStation' || pl.phase === 'stir' || pl.phase === 'shape' || pl.phase === 'grate'
+        const atWork = pl.phase === 'cookStation' || pl.phase === 'stir' || pl.phase === 'shape' || pl.phase === 'grate' || pl.phase === 'prepCut'
         platerTuck.current += ((atWork && (SQUEEZE_BY.get(o) ?? 0) > performance.now() ? 1 : 0) - platerTuck.current) * Math.min(1, dt * SQUEEZE_RATE)
         if (platerTuck.current > 0.002) o.userData.lean = (o.userData.lean ?? 0) + SQUEEZE_LEAN * platerTuck.current
         // (bent at the waist at the work counter as anywhere (item 1085: it was bent where the counter's top was, 72% of his height, his chin
         // and glasses under its slab otherwise (item 509); the counter's at half his height now, under his waist: bar.ts's WORK_TOP))
         // (shaping a rice ball: both hands cupped round it before them, pressed together and turned, three presses to one (StaffFigure))
         o.userData.shape = pl.phase === 'shape' || (pl.phase === 'cookStation' && kitchenJob.current?.station === 'board') ? pl.t / SHAPE_EACH : undefined
+        // (item 1362: peeling, cutting and dipping at the board: the knife hand going, the other holding what's cut)
+        o.userData.prep = pl.phase === 'prepCut'
         // (at the stove or the fryer (items 461, 469): the right hand on the pan's handle (tossing it now and then) or the basket's, the left by
         // the pan or on the counter)
         COOK_HANDS_ON.v = false
@@ -6543,7 +6664,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const by = sp.by === null ? null : waiters.current[sp.by]
       // (item 1304: or on their way for the broom and the pan in the stock room first)
       if (sp.by !== null && (!by || by.spill !== sp.key || (by.phase !== 'sweepGo' && by.phase !== 'sweepLook' && by.phase !== 'sweep' && by.phase !== 'wipeFloor'
-        && !(by.kitNext === 'sweep' && KIT_LANE.has(by.phase))))) sp.by = null
+        && !(by.kitNext === 'sweep' && KIT_LANE.has(by.phase))
+        // (item 1346: the drinks lying near it being put back first, the sweeping things still to be fetched)
+        && !(by.kit === undefined && STRAY_PHASES.has(by.phase))))) sp.by = null
     }
     // (item 1329, the owner's 「外場看到第一時間應該要處理」: glass just broken on the floor: the floor's nearest to it, whatever they're about,
     // calls out at once (the staff their word to the room, keep clear; the owner serving the floor himself cross, who broke it (item 1298));
@@ -6579,7 +6702,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     for (const sd of FRIDGE_STOCK.out) {
       if (sd.by === undefined || sd.sip) continue
       const by = waiters.current[sd.by]
-      if (!by || by.stray !== sd || !STRAY_PHASES.has(by.phase)) strayDown(sd)
+      if (!by || (by.stray !== sd && by.stray2 !== sd) || !STRAY_PHASES.has(by.phase)) strayDown(sd)
     }
     // (item 1300: a drink of their own's empty in a bin by the sink: gone once its lid's down over it (its shutting heard); one whose drinker's
     // no longer on it (gone home, called off) gone with them; the fridge free for the next once no one's on one)
@@ -6845,25 +6968,70 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const face = (at: THREE.Vector3) => { w.yaw = Math.atan2(at.x - w.pos.x, at.z - w.pos.z) }
       /** (items 1299, 1303) off to the nearest drink lying on the floor that no one's on (theirs from now), along `lead` from where they are
        * (none: from their place, out through their gate and along the aisle), the `nth` of their round; false none */
-      const strayStart = (lead: THREE.Vector3[] | undefined, nth: number) => {
-        const near = strayNear(w.pos, !!stowAt)
+      /** (item 1346) the other drink let go of (put down where it is, if it's in their hand), for the next to take up */
+      const strayLet2 = () => {
+        const sd2 = w.stray2
+        w.stray2 = undefined
+        if (sd2 && sd2.by === wi) strayDown(sd2)
+        if (wi < STRAY_HELD2.length) { STRAY_HELD2[wi].set = false; STRAY_HELD2[wi].pass = false }
+      }
+      /** (item 1346) whether the other drink's still theirs and lying there to be taken up */
+      const strayFree2 = (sd2: StrayDrink) => FRIDGE_STOCK.out.includes(sd2) && sd2.by === wi && strayReady({ ...sd2, by: undefined })
+      const strayStart = (lead: THREE.Vector3[] | undefined, nth: number, pick?: StrayDrink) => {
+        // (item 1346: or the one given, the one lying near broken glass)
+        const at = pick ? strayStand(pick, w.pos) : null, near = pick ? (at ? { sd: pick, stand: at } : null) : strayNear(w.pos, !!stowAt)
         if (!near) return false
         near.sd.by = wi
         w.stray = near.sd; w.strayTo = undefined; w.strayPutAt = undefined; w.strayPush = undefined; w.strayN = nth
+        // (item 1346: another lying near it (STRAY_REACH) with a place to go back to: theirs too, taken up on the same round in the left hand)
+        strayLet2()
+        const two = STRAY_ROUND.pair && wi < STRAY_HELD2.length ? strayPairOf(near.sd) : undefined
+        if (two) { two.by = wi; w.stray2 = two }
         go(lead ? [...lead, near.stand] : [...backPath(wi, nearestSeat(near.stand)).slice(0, -1), near.stand], 'strayGo')
         return true
       }
-      /** (items 1299, 1303) done with the drinks on the floor, or called off one (put down where it is if it's in hand): back to their place */
+      /** (items 1299, 1303) done with the drinks on the floor, or called off one (put down where it is if it's in hand): back to their place;
+       * (item 1346) or, the drinks near broken glass put back first, on for the sweeping things and to the glass (strayToKit) */
       const strayEnd = () => {
         if (w.stray && w.stray.by === wi) strayDown(w.stray)
-        w.stray = undefined; w.strayTo = undefined; w.strayPutAt = undefined; w.strayPush = undefined; w.strayN = undefined
+        strayLet2()
+        w.stray = undefined; w.strayTo = undefined; w.strayPutAt = undefined; w.strayPush = undefined; w.strayN = undefined; w.strayOpen = undefined
+        if (w.spill !== undefined && w.kit === undefined && strayToKit()) return
         go([...backPath(wi, nearestSeat(w.pos)).slice(0, -1), w.pos.clone()], 'back')
+      }
+      /**
+       * (item 1346, the owner's 「我發現有兩個酒瓶掉地板時，老闆會分兩次來回走」: one broken before the fridges and one lying whole beside it, he
+       * fetched the sweeping things, swept and wiped right beside the whole one, took them back to the stock room and only then came out again
+       * for it) the glass theirs (w.spill) and the drinks lying near it put back first, their hands free: now along the aisle to the stock
+       * room for a set of the sweeping things (as kitStart, from where they are), and out with it to the glass; the lane someone else's or no
+       * set free, the glass let go of for the next (false)
+       */
+      const strayToKit = () => {
+        const sp = SPILLS.list.find((x) => x.key === w.spill), k = sp && sp.by === wi && !SHOP.leaving && kitWay() ? kitFree(wi) : -1
+        if (!sp || k < 0 || !storeLane) { if (sp && sp.by === wi) sp.by = null; w.spill = undefined; return false }
+        SWEEP_KIT.by[k] = wi
+        w.kit = k; w.kitNext = 'sweep'; w.kitGlass = false; w.inLane = true; w.laneOut = undefined
+        STORE_PASS.until = performance.now() + 600
+        const here = nearestSeat(w.pos)
+        go([w.pos.clone(), aisleBeside(here), ...turnTo1(seats[here].counter), storeLane.aisle.clone()], 'kitGo')
+        return true
+      }
+      /** (items 1299, 1303) on with the drink in the right hand: to its fridge (its place looked for again: the stock keeper may have filled it
+       * meanwhile), or none left in either, to the stock room with it (item 1299); neither, put down */
+      const strayOn = () => {
+        const sd = w.stray
+        if (!sd) { strayEnd(); return }
+        const to = strayHome(sd), at = to ? strayPutSpot(to) : null
+        if (to && at) { w.strayTo = to; go([w.pos.clone(), at], 'strayCarry') }
+        else if (!strayToStore()) { strayDown(sd); strayEnd() }
       }
       /** (item 1299) no room for the drink in hand in either fridge: along the aisle to before the stock room's doorway with it (strayStowGo,
        * and on as the sweeping things are fetched); false without the stock room */
       const strayToStore = () => {
         const sl = storeLane
         if (!sl || !stowAt) return false
+        // (item 1346: another in the left put down here first: one at a time into the stock room's crates)
+        strayLet2()
         const here = nearestSeat(w.pos)
         w.strayTo = undefined; w.strayPutAt = undefined; w.strayPush = undefined
         go([w.pos.clone(), aisleBeside(here), ...turnTo1(seats[here].counter), sl.aisle.clone()], 'strayStowGo')
@@ -7189,6 +7357,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             if (toSpill && kitK !== -1) {
               spill.by = wi
               w.spill = spill.key
+              // (item 1346: a drink lying whole near it: put back first on the way, their hands still free, then for the sweeping things
+              // (strayToKit); with the set in hand it was left for a second trip out once the set was back in the stock room)
+              const near = STRAY_ROUND.spill && kitK >= 0 && wi !== H && wi < STRAY_HELD.length ? strayNearSpill(spill) : undefined
+              if (near && strayStart(undefined, 0, near)) return
               if (kitK >= 0) { kitStart(kitK, 'sweep'); return }
               w.broom = true
               go(toSpill, 'sweepGo')
@@ -7635,12 +7807,47 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (in their hand from here: drawn where it's held (below), not where it lay)
           if (w.t >= STRAY_GRAB && !sd.held) sd.held = true
           if (w.t >= STRAY_UP_S) {
-            // (its place looked for again (the stock keeper may have filled it meanwhile): none left in either fridge, to the stock room with it
-            // (item 1299))
-            const to = strayHome(sd), at = to ? strayPutSpot(to) : null
-            if (to && at) { w.strayTo = to; go([w.pos.clone(), at], 'strayCarry') }
-            else if (!strayToStore()) { strayDown(sd); strayEnd() }
+            // (item 1346: another lying near by, theirs from the start: on to it with this one in hand, while this one still has a place to go
+            // back to and that one's still lying there; else (strayOn) its place looked for again (the stock keeper may have filled it
+            // meanwhile): none left in either fridge, to the stock room with it (item 1299))
+            const sd2 = w.stray2, at2 = sd2 && strayFree2(sd2) && strayHome(sd) ? strayStand(sd2, w.pos) : null
+            if (at2) go([w.pos.clone(), at2], 'strayGo2')
+            else { strayLet2(); strayOn() }
           }
+        }
+      }
+      // (item 1346: on to the other with the first at their side; facing it, stooped to it again, the left hand to it, up in it as they
+      // straighten; gone meanwhile, on to the first's fridge)
+      else if (w.phase === 'strayGo2') walk(() => {
+        const sd = w.stray, sd2 = w.stray2, mid = sd2 && strayFree2(sd2) ? strayMid(sd2, STRAY_V) : null
+        if (!sd || !FRIDGE_STOCK.out.includes(sd)) { strayEnd(); return }
+        if (!mid) { strayLet2(); strayOn(); return }
+        face(mid)
+        w.phase = 'strayUp2'
+        w.t = 0
+      })
+      else if (w.phase === 'strayUp2') {
+        const sd = w.stray, sd2 = w.stray2
+        if (!sd || !FRIDGE_STOCK.out.includes(sd)) strayEnd()
+        else if (!sd2 || !FRIDGE_STOCK.out.includes(sd2)) { strayLet2(); strayOn() }
+        else {
+          if (w.t >= STRAY_GRAB && !sd2.held) sd2.held = true
+          if (w.t >= STRAY_UP_S) strayOn()
+        }
+      }
+      // (item 1346: the first in its place, the other passed from the left to the right before the chest, the fridge's door still open; then
+      // on with it to its own place, as the first was)
+      else if (w.phase === 'strayPass') {
+        const sd2 = w.stray2
+        if (!sd2 || !FRIDGE_STOCK.out.includes(sd2)) { w.stray = undefined; strayEnd() }
+        else if (w.t >= STRAY_PASS_S) {
+          const R = STRAY_HELD[wi], carry = ownerServes ? STRAY_CARRY_OWNER : STRAY_CARRY
+          R.set = true; R.at.copy(carry); R.q.copy(STRAY_TURN); R.was.copy(carry); R.qWas.copy(STRAY_TURN)
+          STRAY_HELD2[wi].set = false; STRAY_HELD2[wi].pass = false
+          w.strayOpen = w.strayTo?.[0]
+          w.stray = sd2; w.stray2 = undefined; w.strayTo = undefined; w.strayPutAt = undefined; w.strayPush = undefined
+          w.strayN = (w.strayN ?? 0) + 1
+          strayOn()
         }
       }
       // (carried to its fridge in the right hand at their side; a step short of it while a customer's at it, till they've gone)
@@ -7650,7 +7857,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         walk(() => {
           if (fridges?.[n]) w.yaw = fridges[n].yaw + Math.PI
           w.phase = 'strayPut'
-          w.t = 0
+          // (item 1346: its door held open since the first went in: the hand up to its place at once)
+          w.t = w.strayOpen === n ? STRAY_DOOR : 0
+          w.strayOpen = undefined
           w.strayPutAt = undefined
         })
       }
@@ -7675,10 +7884,15 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
               else if (!strayToStore()) { strayDown(sd); strayEnd() }
             }
           }
+        } else if (w.stray2?.held && FRIDGE_STOCK.out.includes(w.stray2)) {
+          // (item 1346: the other in the left: passed over to the right as soon as the hand's out of its place)
+          if (performance.now() - w.strayPutAt >= ((w.strayPush ? SLIDE_S : 0) + 0.05) * 1000) { w.phase = 'strayPass'; w.t = 0 }
         } else if (performance.now() - w.strayPutAt >= ((w.strayPush ? SLIDE_S : 0) + 0.35) * 1000) {
           // (in: on to the next lying there, a mutter now and then; none, back)
+          strayLet2()
           w.stray = undefined; w.strayTo = undefined; w.strayPutAt = undefined; w.strayPush = undefined
-          if (SHOP.leaving || !strayStart([w.pos.clone()], (w.strayN ?? 0) + 1)) strayEnd()
+          // (item 1346: broken glass of theirs waiting: on for the sweeping things now (strayEnd), the rest lying further off after)
+          if (SHOP.leaving || w.spill !== undefined || !strayStart([w.pos.clone()], (w.strayN ?? 0) + 1)) strayEnd()
         }
       }
       // (item 1299, its row's 「放不回去的（那一格已滿…）放到吧台或收進倉庫，照真的店怎麼做自己判斷」: no room for it in its kind's places in
@@ -8720,19 +8934,23 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // the figure's where it's drawn this frame): the staff's both hands where they're asked (StaffFigure's handsAt), the owner's right
       // (ownerWalker's holdR); stooped to it on the floor (the owner squatted) till they straighten with it)
       const strayReach = !!w.stray && wi < STRAY_HANDS.length && (w.phase === 'strayUp' || w.phase === 'strayCarry' || STRAY_STOWING.has(w.phase)
+        // (item 1346: on to another near by and taking it up in the left, and passing it over to the right)
+        || w.phase === 'strayGo2' || w.phase === 'strayUp2' || w.phase === 'strayPass'
         || (w.phase === 'strayStow' && w.t < STRAY_STOW_AT + 0.05) || (w.phase === 'strayPut'
-        && (w.strayPutAt === undefined || performance.now() - w.strayPutAt < ((w.strayPush ? SLIDE_S : 0) + 0.05) * 1000)))
+        && (w.strayPutAt === undefined || !!w.stray2?.held || performance.now() - w.strayPutAt < ((w.strayPush ? SLIDE_S : 0) + 0.05) * 1000)))
       // (item 1300: a drink of their own: the right hand to it in its fridge, in hand, opened with the left, drunk, thrown away (sipPose, below
       // once the figure's where it's drawn this frame); stooped to one on the bottom shelf)
       const sipReach = !!w.sipTo && wi < OWN_HANDS.length && (w.phase === 'sipTake' || w.phase === 'sipStep' || w.phase === 'sipOpen'
         || w.phase === 'sipDrink' || w.phase === 'sipBinGo' || w.phase === 'sipBin')
       if (o) {
-        o.userData.stoop = (w.phase === 'strayUp' && w.t < STRAY_GRAB + STRAY_RISE)
+        o.userData.stoop = ((w.phase === 'strayUp' || w.phase === 'strayUp2') && w.t < STRAY_GRAB + STRAY_RISE)
           || (w.phase === 'sipTake' && w.sipTo?.[1] === 0 && w.t > 0.2 && w.t < OWN_OUT + 0.15)
           || (w.phase === 'strayStow' && !ownerServes && w.t > STRAY_STOW_OVER - 0.05 && w.t < STRAY_STOW_AT + 0.15) ? true : undefined
         o.userData.holdR = strayReach && ownerServes ? STRAY_HANDS[wi].right : sipReach && ownerServes ? OWN_HANDS[wi].right : undefined
         // (item 1300: his left to the top of a drink of his own as he opens it)
-        o.userData.holdL = sipReach && ownerServes && w.phase === 'sipOpen' && w.t < OWN_LEFT_OUT + 0.05 ? OWN_HANDS[wi].left : undefined
+        o.userData.holdL = sipReach && ownerServes && w.phase === 'sipOpen' && w.t < OWN_LEFT_OUT + 0.05 ? OWN_HANDS[wi].left
+          // (item 1346: and his left out to another drink off the floor, with it, passing it over to his right)
+          : strayReach && ownerServes && (w.phase === 'strayUp2' || !!w.stray2?.held) ? STRAY_HANDS[wi].left : undefined
       }
       const atKit = w.phase === 'kitTake' || w.phase === 'kitPut' || w.phase === 'kitDump'
       if (o) o.userData.handsAt = w.phase === 'sakePour' && SAKE_HANDS_ON.v ? SAKE_HANDS
@@ -10533,6 +10751,16 @@ const STRAY_HOLD_AT = 0.5, STRAY_FRONT_Z = 0.42, STRAY_OVER = 0.015
  * round his belly); the left on the knee stooped, hanging at rest stood (StaffFigure's floorWipePose and REST) */
 const STRAY_CARRY = new THREE.Vector3(0.25, 0.36, 0.17), STRAY_CARRY_OWNER = new THREE.Vector3(0.3, 0.4, 0.24)
 const STRAY_KNEE = new THREE.Vector3(-0.13, 0.3, 0.36), STRAY_REST_L = new THREE.Vector3(-0.31, 0.26, 0.05)
+/** (item 1346) another taken up near the first, carried in the left hand at their left side as the first is at their right; passed over to
+ * the right before the chest (a little to the right of its middle: item 1300's OWN_CHEST, where a drink's held between mouthfuls), the left
+ * under it on it there, the right over it taking it (their own frame) */
+const STRAY_CARRY_L = new THREE.Vector3(-0.25, 0.36, 0.17), STRAY_CARRY_OWNER_L = new THREE.Vector3(-0.3, 0.4, 0.24)
+const STRAY_PASS = new THREE.Vector3(0.02, 0.44, 0.33), STRAY_PASS_OWNER = new THREE.Vector3(0.03, 0.44, 0.38)
+const STRAY_PASS_L = new THREE.Vector3(-0.02, -0.035, 0), STRAY_PASS_R = new THREE.Vector3(0.02, 0.035, 0)
+/** (item 1346) the pass, their pace's seconds: up before the chest in the left and the right out to it by STRAY_PASS_IN, taken over at
+ * STRAY_PASS_OVER, at their right side by STRAY_PASS_S */
+const STRAY_PASS_IN = 0.24, STRAY_PASS_OVER = 0.32, STRAY_PASS_S = 0.58
+const STRAY_PR = new THREE.Vector3(), STRAY_PL = new THREE.Vector3(), STRAY_P3 = new THREE.Vector3()
 /** (items 1299, 1303) carried turned half round to them: once they face its fridge, it's turned as it stands in its place; and its shelf's
  * slope */
 const STRAY_TURN = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI)
@@ -10543,17 +10771,26 @@ const STRAY_TILT_Q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1
 const STRAY_HANDS = [0, 1, 2, 3].map(() => ({ left: new THREE.Vector3(), right: new THREE.Vector3() }))
 const STRAY_HELD = [0, 1, 2, 3].map(() => ({ set: false, at: new THREE.Vector3(), q: new THREE.Quaternion(), was: new THREE.Vector3(),
   qWas: new THREE.Quaternion(), from: new THREE.Vector3(), qFrom: new THREE.Quaternion() }))
+/** (item 1346) and what's in the left (another taken up near the first): as STRAY_HELD's; passing it over (`pass`), where the right hand came
+ * out of the fridge from (`r0`) */
+const STRAY_HELD2 = [0, 1, 2, 3].map(() => ({ set: false, at: new THREE.Vector3(), q: new THREE.Quaternion(), was: new THREE.Vector3(),
+  qWas: new THREE.Quaternion(), from: new THREE.Vector3(), qFrom: new THREE.Quaternion(), pass: false, r0: new THREE.Vector3() }))
 /** (items 1299, 1303) the drink put where the hand was asked to be the frame before (on), or this frame (off). Off: both the staff's figure
  * and the owner's put their hands where they're asked this same frame (measured, tests/e2e/_stray1299.mjs LAG=0: on, the drink trailed the
  * moving hand by 2 to 10 cm as it was lifted and put in; off, 0.6 cm at the most for the owner, 2.1 for the staff, whose hand's middle sits
  * 1.4 cm off the bottle's middle as it holds it) */
 const STRAY_LAG = { on: false }
-if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __strayLag: STRAY_LAG, __strayHands: STRAY_HANDS, __strayHeld: STRAY_HELD })
+/** (item 1346) another lying near the first taken up on the same round in the other hand (`pair`), and drinks lying whole near broken glass
+ * put back before the sweeping things are fetched (`spill`): both on; off only to measure how it was before (tests/e2e/_stray1346.mjs,
+ * _break1346.mjs: `__strayRound`) */
+const STRAY_ROUND = { pair: true, spill: true }
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __strayLag: STRAY_LAG, __strayRound: STRAY_ROUND, __strayHands: STRAY_HANDS, __strayHeld: STRAY_HELD, __strayHeld2: STRAY_HELD2 })
 const STRAY_V = new THREE.Vector3(), STRAY_W = new THREE.Vector3(), STRAY_P = new THREE.Vector3(), STRAY_P2 = new THREE.Vector3()
 const STRAY_OQ = new THREE.Quaternion(), STRAY_GQ = new THREE.Quaternion(), STRAY_HQ = new THREE.Quaternion(), STRAY_WQ = new THREE.Quaternion()
 const STRAY_SQ = new THREE.Quaternion()
 /** (items 1299, 1303) the phases of a drink taken up off the floor and put back */
-const STRAY_PHASES = new Set<string>(['strayGo', 'strayUp', 'strayCarry', 'strayPut', 'strayStowGo', 'strayStowWait', 'strayStowIn', 'strayStow'])
+const STRAY_PHASES = new Set<string>(['strayGo', 'strayUp', 'strayCarry', 'strayPut', 'strayStowGo', 'strayStowWait', 'strayStowIn', 'strayStow',
+  'strayGo2', 'strayUp2', 'strayPass'])
 /** (item 1299) carried to the stock room to be put away there (in hand at their side as to a fridge) */
 const STRAY_STOWING = new Set<string>(['strayStowGo', 'strayStowWait', 'strayStowIn'])
 /** (item 1299) put away in the stock room: how far on from the lane's middle toward the stock they stand (the bar's units: the milk crate

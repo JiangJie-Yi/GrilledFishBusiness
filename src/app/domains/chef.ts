@@ -1,7 +1,7 @@
 // (item 1140: out of App.tsx) the chef: cooking, the menu he makes, his talk; buying in and restocking
 import { type Dish as DishInfo, DISHES } from '@/data/menu'
 import { type Seasoning, findItem, signature, recipeKey, MENU_MIN, MENU_MAX, partName, SEASON_NAME } from '@/data/recipes'
-import { takesOf, partCost, menuPrice, goodsOf, roomFor, costOf, averageOrder, eachOrder, topUpOrder } from '@/game/money/economy'
+import { takesOf, partCost, menuPrice, goodsOf, roomFor, costOf, averageOrder, eachOrder, topUpOrder, hasFood, takeNeed } from '@/game/money/economy'
 import { dishName, understand, bestDabs, expectedTaste, cookable } from '@/game/kitchen/chefChat'
 import { nameIn, tl } from '@/data/i18n'
 import { idealSteps, trialIdeas } from '@/game/kitchen/research'
@@ -44,14 +44,15 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
    * ought to (plan.taste), better or worse by how good he is. Returns what he made.
    */
   const chefCook = (d: DishInfo, plans: { id: string; dabs: Seasoning[]; taste: number }[], max: number, skills: number | number[]) => {
-    const left = { ...stock }
-    const can = (id: string) => Object.entries(takesOf(d, id)).every(([k, q]) => (left[k] ?? 0) >= q)
+    let left = { ...stock }
     let spent = 0
     const made: { id: string; dabs: Seasoning[]; taste: number; name: string }[] = []
     for (const x of plans) {
       if (made.length >= max) break
-      if (!can(x.id)) continue
-      for (const [k, q] of Object.entries(takesOf(d, x.id))) left[k] = (left[k] ?? 0) - q
+      // (item 1362: one made of the shop's own food out of what it's made of, a sweet potato sliced as its slices are wanted)
+      const next = takeNeed(left, takesOf(d, x.id))
+      if (!next) continue
+      left = next
       spent += partCost(d, { id: x.id, dabs: x.dabs, name: '', ja: '' })
       // (several cooks take turns, dish by dish, each as able as they are)
       const skill = Array.isArray(skills) ? skills[made.length % skills.length] : skills
@@ -94,7 +95,7 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
   const makeMenu = (d: DishInfo, n: number) => {
     const cooks = cooksNow(d)
     const listed = new Set(entriesOf(d.id).map((e) => e.key))
-    const pool = trialIdeas(d).filter((x) => !listed.has(recipeKey(x.id, x.dabs)) && (stock[x.id] ?? 0) > 0)
+    const pool = trialIdeas(d).filter((x) => !listed.has(recipeKey(x.id, x.dabs)) && hasFood(d, stock, x.id))
       .map((x) => ({ ...x, pick: x.taste + Math.random() * 18 })).sort((a, b) => b.pick - a.pick)
     // (the menu's every section with something in it (item 470, the owner's 「菜單在整合一下」): the dishes off the fire (the fried, the egg's,
     // the rice's, the soup's) put up first, one each that's in stock; the grill's after them, the best first)
@@ -208,7 +209,7 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
         // a kind of food: the best of it there's food for (one not tried yet, if any); asked about, he offers it,
         // otherwise he just makes it
         const label = lang === 'ja' ? intent.food.ja : intent.food.zh
-        const have = intent.ids.filter((id) => (stock[id] ?? 0) > 0)
+        const have = intent.ids.filter((id) => hasFood(d, stock, id))
         const idea = untriedIdeas(d, skill).find((x) => have.includes(x.id))
           ?? have.map((id) => ({ id, dabs: bestDabs(d, id).slice(0, 1) }))
             .sort((a, b) => expectedTaste(d, b.id, b.dabs) - expectedTaste(d, a.id, a.dabs))[0]
@@ -243,7 +244,7 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
       case 'hello': reply = T.hello(); break
       default: {
         // he didn't follow: he says so, and suggests something there's food for
-        const idea = untriedIdeas(d, skill).find((x) => (stock[x.id] ?? 0) > 0) ?? untriedIdeas(d, skill)[0]
+        const idea = untriedIdeas(d, skill).find((x) => hasFood(d, stock, x.id)) ?? untriedIdeas(d, skill)[0]
         if (idea) offered.current[d.id] = { id: idea.id, dabs: idea.dabs }
         reply = T.unknown(idea ? nameOf(idea.id, idea.dabs) : foodOf(cookable(d)[0]?.id ?? ''))
       }

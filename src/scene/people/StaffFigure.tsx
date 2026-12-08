@@ -1136,6 +1136,22 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const stooped = job?.sweep !== undefined || job?.floorWipe !== undefined || !!job?.stoop
     const [jw, jh] = stooped ? [1, 1] : jelly(t - fw.at)
     fig.body.scale.set(jw, (1 + (1 - walk) * Math.sin(t * 2 + seed) * 0.008) * jh, jw)
+    // (item 1346: and so before the hands are put where a job wants them in the world (handsAt, reachR, below): those are taken into their
+    // own frame as it stands once the stoop's taken the tip into the waist; taken in before (the tip still on them), a server stooped to a
+    // drink on the floor as they muttered over it had the hand 5 to 9 cm off it as they took it up)
+    // (stooped over it while they sweep, upright after: bent at the waist (item 1129: the whole figure was tipped about its feet, like a
+    // tumbler going over), their feet where they stand; the broom and the pan on the floor in their upright frame)
+    bend.current += ((stooped ? STAFF_STOOP : 0) - bend.current) * Math.min(1, dt * 8)
+    // (item 1328: down at the floor, whatever else tips them forward (worn out, a shuffle, the nod as they say they'll see to it) bent at the
+    // waist with the stoop, as far as they're down, and not tipped about their feet: their hands, the broom and the pan are on the floor in
+    // their upright frame, and a server's nod as they started took the dustpan hand 6 cm into the boards (the pan and the broom's straw
+    // with it, 10); a glad one's bounce on their toes lifted them all off it, and their sway from foot to foot as they stand rocked the pan
+    // put down at their side (wiping) in and out of the boards, 0.7 cm)
+    const down = bend.current / STAFF_STOOP, tip = fig.body.rotation.x
+    fig.body.rotation.x = tip * (1 - down)
+    fig.body.rotation.z *= 1 - down
+    fig.body.position.y *= 1 - down
+    if (fig.waist) fig.waist.rotation.x = bend.current + tip * down
     // (item 675: a server's tray put by for an errand, their hands down at their sides, swinging as they walk (held out before them still,
     // at the tray's height, holding nothing, they went into the sink's cabinet as they stood at it); out to hold it and back eased, a
     // quarter second, not at once)
@@ -1339,19 +1355,6 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (the stock keeper's clipboard, held up while they stand)
     fig.clip?.scale.setScalar(role === 'stock' && !offDuty && !going && !slack ? 1 : 0)
     // (a server's broom: swept, or carried at their side in their right hand, there and back; their tray put by meanwhile)
-    // (stooped over it while they sweep, upright after: bent at the waist (item 1129: the whole figure was tipped about its feet, like a
-    // tumbler going over), their feet where they stand; the broom and the pan on the floor in their upright frame)
-    bend.current += ((stooped ? STAFF_STOOP : 0) - bend.current) * Math.min(1, dt * 8)
-    // (item 1328: down at the floor, whatever else tips them forward (worn out, a shuffle, the nod as they say they'll see to it) bent at the
-    // waist with the stoop, as far as they're down, and not tipped about their feet: their hands, the broom and the pan are on the floor in
-    // their upright frame, and a server's nod as they started took the dustpan hand 6 cm into the boards (the pan and the broom's straw
-    // with it, 10); a glad one's bounce on their toes lifted them all off it, and their sway from foot to foot as they stand rocked the pan
-    // put down at their side (wiping) in and out of the boards, 0.7 cm)
-    const down = bend.current / STAFF_STOOP, tip = fig.body.rotation.x
-    fig.body.rotation.x = tip * (1 - down)
-    fig.body.rotation.z *= 1 - down
-    fig.body.position.y *= 1 - down
-    if (fig.waist) fig.waist.rotation.x = bend.current + tip * down
     // (item 1304: the pan carried in the left hand as the broom is in the right, both taken up off the stock room's stand and put back there)
     poseSweepSet(broom, pan, job, fig.handL?.position ?? REST.L, fig.handR?.position ?? REST.R)
     // (nor while they're down wiping the floor)

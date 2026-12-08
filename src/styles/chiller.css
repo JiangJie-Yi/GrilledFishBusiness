@@ -124,6 +124,25 @@
   line-height: 1.15;
 }
 
+/* (item 1370, the owner's 「後面會標註是淡水、深海...」: the waters a fish (the prawns, the squid, the scallops, the nori) is from, right after its
+   name on the same line: the three its card's band is drawn as (item 1286), each in its band's own ink on a wash of it, a printed label's
+   square corners; in em, so a name set smaller to fit (ui/FitLine) takes it down with it) */
+.chiller-waters {
+  display: inline-block;
+  margin-left: 0.4em;
+  padding: 0.12em 0.36em 0.08em 0.42em;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-size: 0.7em;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.06em;
+  vertical-align: 0.14em;
+}
+.chiller-waters.is-deep { color: #2f5578; background: #e1ebf4; }
+.chiller-waters.is-fresh { color: #55712a; background: #edf3da; }
+.chiller-waters.is-farmed { color: #23716c; background: #ddf0ed; }
+
 /* (a name or a line that keeps to one line, set smaller where it doesn't fit (ui/FitLine): the owner's, nothing on two lines) */
 .fit-line {
   display: block;

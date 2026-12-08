@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { depthOf, type Places } from '@/game/stock/drinkStock'
-import { strayHomeOf, strayMutters, strayPlace, strayReady } from '@/game/service/strayDrinks'
+import { STRAY_REACH, strayHomeOf, strayMutters, strayPair, strayPlace, strayReady } from '@/game/service/strayDrinks'
 
 /** a fridge's places from what stands in each: [drink, how many] or null */
 const placesFrom = (rows: ([string, number] | null)[][]): Places => ({
@@ -101,5 +101,43 @@ feature('地上的飲料放回飲料櫃（第 1299、1303 項）', () => {
   scenario('低聲唸：第一瓶唸一句，之後每撿三瓶才再唸', ({ then, and }) => {
     then('第 1、4、7 瓶會唸', () => { expect([0, 3, 6].every(strayMutters)).toBe(true) })
     and('其他的不唸', () => { expect([1, 2, 4, 5].some(strayMutters)).toBe(false) })
+  })
+})
+
+feature('偵測範圍：附近的第二瓶順路一起撿（第 1346 項）', () => {
+  scenario('兩瓶掉在飲料櫃前，相隔不到範圍：一趟撿兩瓶，另一隻手拿第二瓶', ({ given, when, then }) => {
+    given('第一瓶在櫃前，第二瓶在 0.8 外（兩台櫃子前面加起來 1.75 寬）', (w) => {
+      w.first = { x: -3.1, z: 1.7 }
+      w.others = [{ x: -2.8, z: 2.45 }]
+    })
+    when('撿第一瓶時看看四周', (w) => { w.pick = strayPair(w.first, w.others) })
+    then('第二瓶一起撿，不再跑第二趟', (w) => { expect(w.pick).toBe(0) })
+  })
+
+  scenario('第二瓶在範圍外：這一趟不撿，放好第一瓶再去', ({ given, when, then }) => {
+    given(`第二瓶滾到走道另一頭，離第一瓶 ${STRAY_REACH + 1} 遠`, (w) => {
+      w.first = { x: 0, z: 0 }
+      w.others = [{ x: STRAY_REACH + 1, z: 0 }]
+    })
+    when('撿第一瓶時看看四周', (w) => { w.pick = strayPair(w.first, w.others) })
+    then('沒有順路的', (w) => { expect(w.pick).toBe(-1) })
+  })
+
+  scenario('範圍內有好幾瓶：另一隻手只拿得了一瓶，拿離第一瓶最近的', ({ given, when, then }) => {
+    given('範圍內三瓶，離第一瓶 1.5、0.4、1.0', (w) => {
+      w.first = { x: 0, z: 0 }
+      w.others = [{ x: 1.5, z: 0 }, { x: 0, z: 0.4 }, { x: -0.6, z: 0.8 }]
+    })
+    when('撿第一瓶時看看四周', (w) => { w.pick = strayPair(w.first, w.others) })
+    then('拿 0.4 外的那一瓶，其他的下一趟', (w) => { expect(w.pick).toBe(1) })
+  })
+
+  scenario('有人在撿的、沒地方放的不算', ({ given, when, then }) => {
+    given('最近的那一瓶別人在撿（不列入），稍遠的一瓶沒人管', (w) => {
+      w.first = { x: 0, z: 0 }
+      w.others = [null, { x: 1.2, z: 0 }]
+    })
+    when('撿第一瓶時看看四周', (w) => { w.pick = strayPair(w.first, w.others) })
+    then('拿沒人管的那一瓶', (w) => { expect(w.pick).toBe(1) })
   })
 })

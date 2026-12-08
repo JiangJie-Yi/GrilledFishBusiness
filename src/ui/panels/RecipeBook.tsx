@@ -49,6 +49,17 @@ type Props = {
 }
 
 const t = (lang: Lang, zh: string, ja: string, en: string) => (lang === 'ja' ? ja : lang === 'en' ? en : zh)
+/** (item 1362) what a dish made of the shop's own food (its `madeOf`) takes of each, as the recipe lists it */
+const MADE: Record<string, (q: number, lang: Lang) => string> = {
+  Potato: (q, lang) => t(lang, `馬鈴薯 ${q} 顆`, `じゃがいも${q}個`, `${q} potato${q > 1 ? 'es' : ''}`),
+  ShrimpSkewer: (q, lang) => t(lang, `蝦 ${q} 尾`, `海老${q}尾`, `${q} prawn${q > 1 ? 's' : ''}`),
+  'cut:SweetPotato': (_q, lang) => t(lang, '地瓜片（四分之一顆）', 'さつまいも（4分の1本）', 'sweet potato (a quarter)'),
+}
+/** (item 1362) and what's done to it at the board first, before its station */
+const PREP: Record<string, [string, string, string]> = {
+  Fries: ['在砧板削皮、切條', 'まな板で皮をむき、切る', 'Peeled and cut at the board'],
+  Tempura: ['在砧板切地瓜片、沾麵衣', 'まな板で切り、衣をつける', 'Sliced and battered at the board'],
+}
 const pick = (lang: Lang, x: [string, string, string]) => x[lang === 'ja' ? 1 : lang === 'en' ? 2 : 0]
 
 export function RecipeBook({ dish, lang, notes, entries, partCost, onPublish, onUnpublish }: Props) {
@@ -65,11 +76,14 @@ export function RecipeBook({ dish, lang, notes, entries, partCost, onPublish, on
   /** what goes into it: the food (as it's kept: a dish off the fire its fixings, 雞肉炒飯料…, not its own name again), at the grill its
    * seasonings; off the fire its eggs, oil, nori */
   const needs = (r: Recipe) => {
-    const item = findItem(dish, r.part.id)
-    const bits = [stockNameOf(r.part.id, lang) ?? (item ? nameIn(lang, item) : r.part.name)]
+    const item = findItem(dish, r.part.id), kd = kitchenDish(r.part.id)
+    // (item 1362: one made of the shop's own food, what of it goes into one: the fries' potato, the tempura's prawn and sweet potato)
+    const bits = kd?.madeOf ? Object.entries(kd.madeOf).map(([k, q]) => MADE[k]?.(q, lang) ?? stockNameOf(k, lang) ?? k)
+      : [stockNameOf(r.part.id, lang) ?? (item ? nameIn(lang, item) : r.part.name)]
     for (const k of r.part.dabs) bits.push(SEASON_NAME[lang][k])
-    const kd = kitchenDish(r.part.id)
     if (kd?.eggs) bits.push(t(lang, `蛋 ${kd.eggs} 顆`, `卵 ${kd.eggs}個`, `${kd.eggs} egg${kd.eggs > 1 ? 's' : ''}`))
+    if (kd?.shiso) bits.push(t(lang, `紫蘇 ${kd.shiso} 片`, `大葉${kd.shiso}枚`, `${kd.shiso} shiso leaves`))
+    if (kd?.batter) bits.push(t(lang, '天婦羅粉', '天ぷら粉', 'tempura flour'))
     if (kd?.oil) bits.push(t(lang, '炸油', '揚げ油', 'frying oil'))
     if (kd?.nori) bits.push(t(lang, '海苔', '海苔', 'nori'))
     return bits.join(lang === 'en' ? ', ' : '、')
@@ -79,7 +93,7 @@ export function RecipeBook({ dish, lang, notes, entries, partCost, onPublish, on
   const steps = (r: Recipe): { list: string[]; tips: string[] } => {
     const kd = kitchenDish(r.part.id)
     if (kd) {
-      return { list: [t(lang, `在${pick(lang, STATION[kd.station])}用${pick(lang, WARE[kd.ware] ?? WARE.fry)}做，約 ${kd.cookS} 秒`,
+      return { list: [...(PREP[kd.id] ? [pick(lang, PREP[kd.id])] : []), t(lang, `在${pick(lang, STATION[kd.station])}用${pick(lang, WARE[kd.ware] ?? WARE.fry)}做，約 ${kd.cookS} 秒`,
         `${pick(lang, STATION[kd.station])}で${pick(lang, WARE[kd.ware] ?? WARE.fry)}を使って約${kd.cookS}秒`,
         `At the ${pick(lang, STATION[kd.station]).toLowerCase()}, in the ${pick(lang, WARE[kd.ware] ?? WARE.fry)}, about ${kd.cookS} s`)], tips: [] }
     }

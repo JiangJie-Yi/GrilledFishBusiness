@@ -4,6 +4,7 @@ import { DRINKS_KEY, TISSUES_KEY, TASTED_KEY, TILL_CASH, SIDE_SALE, CALM_ASK, RI
 import { CANDIDATES } from '@/game/staff/hiring'
 import { personName } from '@/data/people'
 import { METER_KEY, VISITS_KEY, DAYS_KEY, BOSS_FATIGUE_KEY } from '@/app/keys'
+import { CANDLE_KEY } from '@/game/world/stoneCandle'
 import { startingSupplies } from '@/game/stock/supplies'
 import { useRef, useEffect, useCallback } from 'react'
 import { BOSS_FX } from '@/shops/grill/staff/Boss'
@@ -14,7 +15,7 @@ import { type Dish as DishInfo, DISHES } from '@/data/menu'
 import { drawerTotal, refundFor, TILL_FLOAT } from '@/game/money/till'
 import { ALL_ITEMS } from '@/app/dishes'
 import { type Entry, partEn, findItem } from '@/data/recipes'
-import { needOf, canServe, entryCost, partsOf } from '@/game/money/economy'
+import { needOf, canServe, entryCost, partsOf, takeNeed } from '@/game/money/economy'
 import { unitCost } from '@/game/stock/drinkStock'
 import type { OwnerTillPart } from './ownerTill'
 import type { ChatCore } from '@/app/core/chat'
@@ -46,6 +47,8 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
       localStorage.removeItem(TASTED_KEY)
       // (and how tired the owner is (item 444))
       localStorage.removeItem(BOSS_FATIGUE_KEY)
+      // (and which night the stone lantern's candle was lit for (item 1365))
+      localStorage.removeItem(CANDLE_KEY)
       // (and this tab's kept progress, from a lost 3D view: never brought back over the fresh start)
       sessionStorage.removeItem(RESUME_KEY)
     } catch {
@@ -144,13 +147,10 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
     // (a full fire doesn't turn the order away (item 203: with its eight places taken, every skewer ordered was refused, and the customer
     // went out with "nothing to be had"): the kitchen takes it all the same, and it waits its turn in the fridge, then on the board, till a
     // place round the fire comes free (game/fireSlots); the test grill, the shop closed, still holds to the fire's room)
-    stockRef.current = { ...stockRef.current }
-    for (const [k, q] of Object.entries(need)) stockRef.current[k] = (stockRef.current[k] ?? 0) - q
-    setStock((st) => {
-      const next = { ...st }
-      for (const [k, q] of Object.entries(need)) next[k] = (next[k] ?? 0) - q
-      return next
-    })
+    // (item 1362: what's cut, cut from a whole one as it's wanted: a sweet potato sliced for the tempura)
+    const take = (st: Record<string, number>) => takeNeed(st, need) ?? Object.fromEntries([...Object.entries(st), ...Object.entries(need).map(([k, q]) => [k, (st[k] ?? 0) - q])])
+    stockRef.current = take(stockRef.current)
+    setStock(take)
     book('revenue', e.price, 'dish')
     book('food', entryCost(e, warm), 'dish')
     // (a delivery's order, placed through the platform its rider rides for: what it keeps of it (game/costs, item 210))
@@ -199,6 +199,8 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
     const e = Object.values(menuByRef.current).flat().find((x) => x.key === key)
     return !!e && orderEntryRef.current(e, guest, reuse, atTill, warm)
   }, [menuByRef])
+  // (in development, a dish on the menu ordered for a customer by its key, as Roasting's customers order: its parts out of stock, billed)
+  if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __orderEntry: onOrderEntry })
   return { onDrink, onOrderEntry, refund, startOver }
 }
 export type OrdersPart = ReturnType<typeof useOrders>

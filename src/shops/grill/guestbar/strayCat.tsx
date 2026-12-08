@@ -773,6 +773,8 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     coatOn(fig, v.coat)
     tip.current = nameOver(CAT_TIP_TITLE, catTipHint(v.coat, !!v.beg))
     CATS_OUT.visit = true
+    // (item 1354: this visit's number, for the owner's word seeing it sat by the door)
+    CAT_FEED.visits += 1
     const r: Run = { v, pts: [], cum: [], total: 0, stopAt: [], next: 0, s: 0, dir: 1, doing: wetWay ? 'trot' : 'walk', stop: null, t: 0, waited: 0, trotT: 0,
       yaw: 0, ph: 0, lookAt: null, beg: null, off: 0, shelter: wetWay?.under ? shelterOf(wetWay.face) : null, hurry: !!wetWay, bolt: 9, pace: 1, fadeIn: true,
       fadeOut: true }
@@ -812,6 +814,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     if (run.current?.beg) begOver(run.current)
     run.current = null
     CATS_OUT.visit = false
+    CAT_FEED.sat = 0
     fig.root.visible = false
     fig.hit.raycast = () => {}
     nextAt.current = now + catGap(minute, Math.random)
@@ -1070,6 +1073,11 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     }
     if (r.doing !== 'shelter' && ((r.dir === 1 && r.s >= r.total) || (r.dir === -1 && r.s <= 0))) { end(now, ck.minute); return }
     pointAt(r, Math.min(r.total, Math.max(0, r.s)), tmp.a, tmp.d)
+    // (item 1354: sat by the door looking in (not one come to be fed: he goes out to that one): which visit, how far from the door's middle,
+    // for the owner at his place to say something seeing it)
+    const looksIn = r.doing === 'stop' && r.stop?.kind === 'sit' && !r.v.beg
+    CAT_FEED.sat = looksIn ? CAT_FEED.visits : 0
+    if (looksIn) CAT_FEED.satFrom = Math.abs(r.stop!.x - (street.door[0] + street.door[1]) / 2)
     // (its heading: along its way (the way it's going), or at a stop: sat by the door facing the shop, sniffing facing what it sniffs)
     let yawTo = Math.atan2(tmp.d.x * r.dir, tmp.d.y * r.dir)
     if (r.doing === 'stop' && r.stop?.kind === 'sit') yawTo = Math.PI

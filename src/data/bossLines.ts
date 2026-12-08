@@ -167,9 +167,42 @@ export const bossLineText = (s: BossSituation, i: number, lang: Lang) => {
   return lang === 'ja' ? l.ja : lang === 'en' ? l.en : l.zh
 }
 
-/** (item 1243, the owner's 「他說這句時，可以安排在早上拜拜時後」) what he says before the shrine in the morning, the shop still shut, after
- * his two claps (Boss's morning prayer): it was among his morning's muttering, said whatever he was doing */
-export const MORNING_PRAYER: Line = { zh: '神明保佑，今天生意興隆。', ja: '神様、今日も商売繁盛で頼みます。', en: 'Gods, a good trade today, please.' }
+/** (item 1243, the owner's 「他說這句時，可以安排在早上拜拜時後」) what he says before the shrine after his two claps (Boss's prayer): it was
+ * among his morning's muttering, said whatever he was doing. (Item 1359, the owner's 「老闆會說神明保佑之類的話語，看能不能讓文字內涵再豐富點，
+ * 神明是帶來豐收的惠比壽七福神。」) said to the shrine's own god by name, Ebisu (its statue: of the seven lucky gods, the fishermen's and the
+ * merchants', his great sea bream under his arm; good catches, a good trade, the harvest, luck to a smiling door), one of several and not
+ * the one he said last time (game/staff/bossPrayer's prayerPick): of a morning, the shop still shut, the day asked for (the trade, the
+ * catch, the guests, the fishermen at sea, his fire, his crew, the year's harvest; the first, the line the owner put there, named); of a
+ * night on his way to his futon, thanks for the day; a night after a day with no one in, or no shop open (prayerKind), the next one asked
+ * for. Said with his palms together, all of it (prayHoldFor) */
+export const PRAYERS: Record<'morning' | 'night' | 'quiet', Line[]> = {
+  morning: [
+    { zh: '惠比壽大神保佑，今天也生意興隆。', ja: '恵比寿様、今日も商売繁盛でお願いします。', en: "Ebisu, a good day's trade again today, please." },
+    { zh: '惠比壽大神，保佑今天漁獲豐收、魚貨新鮮。', ja: '恵比寿様、今日も大漁で、いい魚が入りますように。', en: 'Ebisu, a big catch today, and good fish to our door.' },
+    { zh: '惠比壽大神，請讓今天千客萬來、座無虛席。', ja: '恵比寿様、今日も千客万来、満席になりますように。', en: 'Ebisu, guests by the thousand, and not a seat to spare.' },
+    { zh: '惠比壽大神，保佑出海的漁夫們平安回港。', ja: '恵比寿様、海に出る漁師さんたちをお守りください。', en: 'Ebisu, bring the fishermen safe home from the sea.' },
+    { zh: '惠比壽大神，今天的炭火也請您照看著。', ja: '恵比寿様、今日も炭火を見守っていてください。', en: 'Ebisu, keep an eye on my coals today.' },
+    { zh: '笑門來福。惠比壽大神，讓客人都笑著回家。', ja: '笑う門には福来る。お客さんみんなに笑顔を、恵比寿様。', en: 'Luck comes to a smiling door. Smiles all round today, Ebisu.' },
+    { zh: '抱著大鯛魚的惠比壽大神，分我們一點福氣吧。', ja: '鯛を抱えた恵比寿様、うちにも福を分けてください。', en: 'Ebisu of the sea bream, a little of your luck, please.' },
+    { zh: '七福神的惠比壽大神，保佑大家今天平安不受傷。', ja: '七福神の恵比寿様、今日もみんな怪我なく働けますように。', en: 'Ebisu of the seven lucky gods, keep us all from harm today.' },
+    { zh: '惠比壽大神，願五穀豐收、漁船滿載而歸。', ja: '恵比寿様、五穀豊穣、大漁満船をお願いします。', en: 'Ebisu, full fields and full boats this year, please.' },
+  ],
+  night: [
+    { zh: '惠比壽大神，今天也平安收工了，謝謝您。', ja: '恵比寿様、今日も無事に店を閉められました。', en: 'Ebisu, another day closed safe and sound. Thank you.' },
+    { zh: '託惠比壽大神的福，今天的魚都烤得恰到好處。', ja: '恵比寿様のおかげで、今日も魚がうまく焼けました。', en: 'Thanks to you, Ebisu, the fish grilled just right today.' },
+    { zh: '客人們吃得開開心心，謝謝惠比壽大神的福氣。', ja: '恵比寿様、今日もお客さんが笑顔で帰りました。', en: 'Ebisu, every guest went home happy. Thank you for the luck.' },
+    { zh: '大家今天都辛苦了。惠比壽大神，明天也拜託您。', ja: 'みんなよく働いてくれました。恵比寿様、明日もどうか。', en: 'Everyone worked hard. Ebisu, tomorrow too, please.' },
+    { zh: '謝謝惠比壽大神保佑漁夫平安，送來這麼好的魚。', ja: '恵比寿様、いい魚と漁師さんの無事を、ありがとうございます。', en: 'Thank you, Ebisu: good fish, and the fishermen home safe.' },
+    { zh: '炭火熄了，碗盤也洗好了。惠比壽大神，晚安。', ja: '炭も落とした、器も洗った。恵比寿様、おやすみなさい。', en: 'Coals out, dishes washed. Goodnight, Ebisu.' },
+    { zh: '託七福神的福，今天沒人受傷，平平安安。', ja: '七福神のご加護で、今日も誰も怪我なく終われました。', en: "By the lucky gods' grace, nobody hurt today. All's well." },
+    { zh: '今天生意託您的福。惠比壽大神，明天也一樣興隆。', ja: '恵比寿様、今日もおかげさまで繁盛しました。明日もどうか。', en: "A good day's trade, Ebisu, thanks to you. The same tomorrow!" },
+  ],
+  quiet: [
+    { zh: '今天店裡冷清了點……惠比壽大神，明天請帶客人上門。', ja: '今日は静かでした……恵比寿様、明日はお客さんをお願いします。', en: 'A quiet day... Ebisu, send us some guests tomorrow.' },
+    { zh: '生意有起有落，明天再努力。惠比壽大神，請看著吧。', ja: '商売は浮き沈み。恵比寿様、明日また頑張ります。', en: 'Trade comes and goes. Tomorrow I try again, Ebisu.' },
+    { zh: '客人不多，也平安過了一天，謝謝惠比壽大神。', ja: 'お客さんは少なくても、無事な一日でした。恵比寿様に感謝。', en: 'Few guests, but a safe day all the same. Thank you, Ebisu.' },
+  ],
+}
 
 /** what he says as he comes over to taste something from the tasting bowl */
 export const TASTE_LINES: Line[] = [
@@ -234,7 +267,8 @@ export const drinkLineText = (r: number, lang: Lang) => {
 /** what he reads off his phone, the shop shut, a moment into it (item 475, the owner's 「老闆也會滑手機，有生活感」), and the face he makes at it */
 export const PHONE_LINES: (Line & { face: 'surprised' | 'happy' | 'proud' | 'half' | 'mad' })[] = [
   { zh: '哦，今天漁港的香魚很便宜。', ja: 'お、今日は港の鮎が安いな。', en: 'Oh, sweetfish is cheap at the port today.', face: 'surprised' },
-  { zh: '哈哈，這隻貓也太可愛了。', ja: 'はは、この猫かわいすぎる。', en: 'Ha, this cat is too cute.', face: 'happy' },
+  // (item 1354, the owner's 「這句話要等老闆有外出餵食或看到貓咪時才說。」: the cat's line only with a cat there (CAT_FEED_LINES, CAT_SEEN_LINES))
+  { zh: '哈哈，這部影片也太好笑了。', ja: 'はは、この動画おもしろすぎる。', en: 'Ha, this video is too funny.', face: 'happy' },
   { zh: '有客人說我們的烤魚好吃耶！', ja: 'うちの焼き魚がうまいってさ！', en: 'Someone says our grilled fish is great!', face: 'proud' },
   { zh: '明天會下雨啊……', ja: '明日は雨か……', en: 'Rain tomorrow, huh...', face: 'half' },
   { zh: '什麼？炭又要漲價了？', ja: 'なに、炭がまた値上がり？', en: "What? Charcoal's going up again?", face: 'mad' },
@@ -285,6 +319,7 @@ export const CAT_FEED_LINES: Line[] = [
   { zh: '今天的沙丁魚很新鮮喔。', ja: '今日のイワシは新鮮だぞ。', en: "Today's sardines are fresh, you know." },
   { zh: '乖，吃飽了就回家吧。', ja: 'よしよし、食ったら帰りな。', en: "Good cat. Off home once you're full." },
   { zh: '吃得真香，好可愛。', ja: 'うまそうに食うなあ、かわいい。', en: 'Look at you tuck in. So cute.' },
+  { zh: '哈哈，這隻貓也太可愛了。', ja: 'はは、この猫かわいすぎる。', en: 'Ha, this cat is too cute.' },
 ]
 /** (items 1226, 1306, the owner's 「老闆也沒講甚麼話，不夠生動」「老闆會說貓咪好可愛之類的話，然後冒愛心」) what he says to it out there at
  * each of his beats (game/world/catFeed's feedTalkDue): putting the plate down; stroking it (a fond word: his hearts up, and the cat's); watching
@@ -312,6 +347,14 @@ export const catTalkText = (kind: keyof typeof CAT_TALK, r: number, lang: Lang) 
   return lineIn(ls[Math.floor(r * ls.length) % ls.length], lang)
 }
 export const catGoLineText = (r: number, lang: Lang) => lineIn(CAT_GO_LINES[Math.floor(r * CAT_GO_LINES.length) % CAT_GO_LINES.length], lang)
+/** (item 1354, the owner's 「這句話要等老闆有外出餵食或看到貓咪時才說。」) what he says seeing a stray sat by the door looking in, the shop
+ * shut and he free at his place (staff/Boss, once a visit: game/world/catFeed's catSeenDue); off his phone it was said with no cat about */
+export const CAT_SEEN_LINES: Line[] = [
+  { zh: '哈哈，這隻貓也太可愛了。', ja: 'はは、この猫かわいすぎる。', en: 'Ha, this cat is too cute.' },
+  { zh: '喔，門口有隻貓在看我們。', ja: 'お、入口で猫がこっち見てるな。', en: "Oh, there's a cat at the door watching us." },
+  { zh: '又是那隻貓，聞到烤魚香了吧。', ja: 'またあの猫か、焼き魚の匂いにつられたな。', en: 'That cat again. Smelled the fish, I bet.' },
+]
+export const catSeenText = (r: number, lang: Lang) => lineIn(CAT_SEEN_LINES[Math.floor(r * CAT_SEEN_LINES.length) % CAT_SEEN_LINES.length], lang)
 /** (item 1208, the owner's 「貓咪偶爾會在外面打架」) two cats squaring up on the street outside, yowling: what he says hearing it (the last,
  * of the customers, only while the shop's open) */
 export const CAT_FIGHT_LINES: Line[] = [

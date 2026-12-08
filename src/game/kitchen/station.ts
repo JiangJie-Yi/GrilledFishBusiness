@@ -2,7 +2,7 @@
 // stock (its own food, and its eggs, its frying oil, its nori: supplies' GARNISH). Pure: GuestBar3D's cooks and the stations' looks go by it.
 import { KITCHEN_IDS, kitchenDish, type Station } from '@/data/kitchenDishes'
 import { GARNISH } from '@/game/stock/supplies'
-import type { Stock } from '@/game/money/economy'
+import { takeNeed, type Stock } from '@/game/money/economy'
 
 /** which station a dish is made at (null: not one of the stations': grilled, or a side) */
 export const stationOf = (id: string): Station | null => kitchenDish(id)?.station ?? null
@@ -54,9 +54,16 @@ export function sideAllowed(ordered: readonly string[], parts: readonly string[]
 /** what a dish uses beside its own food, a portion */
 export const extrasOf = (id: string): Stock => GARNISH[id] ?? {}
 
-/** whether one of a dish can be made now: its own food and everything it uses beside it in stock */
-export const canCook = (id: string, stock: Stock) =>
-  (stock[id] ?? 0) >= 1 && Object.entries(extrasOf(id)).every(([k, n]) => (stock[k] ?? 0) >= n)
+/** whether one of a dish can be made now: its own food (item 1362: or what it's made of, a cut thing cut from a whole one as it's wanted) and
+ * everything it uses beside it in stock */
+export const canCook = (id: string, stock: Stock) => takeNeed(stock, { ...(kitchenDish(id)?.madeOf ?? { [id]: 1 }), ...extrasOf(id) }) !== null
+
+/** (item 1362) how long `n` portions of a dish take getting ready at the board before its station (the game's seconds): what's peeled, cut
+ * and dipped together, each more a little longer; none for one that isn't */
+export const prepSeconds = (id: string, n = 1) => {
+  const p = kitchenDish(id)?.prepS ?? 0
+  return p > 0 ? p * (0.6 + 0.4 * Math.max(1, n)) : 0
+}
 
 /**
  * The steps a dish goes through at its station (for how it looks there and what's heard): the egg beaten or what's fried put in (`start`),
