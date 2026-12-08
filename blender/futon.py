@@ -7,10 +7,12 @@ Nodes, each its own (the game unrolls, unfolds and folds them, each from its foo
 - "FutonKake": the quilt (kakebuton), thicker, in indigo with white fish printed over it in rows, white all round its edges (a hem down
   its sides and across its foot, a white collar, the eri, at its head: item 1357); its middle swelling over the one lying under it, its
   sides falling to the mattress, its head's end at his neck; its foot end's middle at its origin.
-- "FutonMakura": the buckwheat pillow, a soft round-ended roll in white with a blue band; its foot's middle at its origin.
+- "FutonMakura": the buckwheat pillow (item 1351, the owner's 「枕頭要方的」: it was a round-ended roll), a soft oblong box, its corners and
+  its edges rounded and its sides puffed out a little, flat on top, in white with a blue band across its middle; its foot's middle at its
+  origin.
 
 The game's frame, in the bar's units (the owner stands about 1.0 tall in them): y up, z along the futon from its foot to its head.
-Low-poly: rounded quads, every cap a ladder, about 640 triangles all told (the quilt 354 of them).
+Low-poly: rounded quads, every cap a ladder, about 560 triangles all told (the quilt 354 of them, the pillow 92).
 
 Run:
     blender -b --factory-startup --python blender/futon.py -- <project path> [preview.png]
@@ -42,7 +44,7 @@ def P(x, y, z):
 # 「避免棉被穿過身體」: 0.95 long, its head's end stood over his face and through it; 0.74, it stops 1.2 cm short of his chin)
 SW, SL, ST = 0.62, 1.25, 0.07
 KW, KL, KT, HUMP = 0.78, 0.74, 0.035, 0.44
-MW, MD, MH = 0.30, 0.15, 0.085
+MW, MD, MH = 0.30, 0.17, 0.085
 
 
 # ---------------------------------------------------------------- the quilt's shape (its picture's laid out by its surface: first)
@@ -298,32 +300,58 @@ def kake_slab(bm, uvl):
 make("FutonKake", "kake", kake_slab)
 
 
-# ---------------------------------------------------------------- the pillow: a soft roll, its ends rounded
+# ---------------------------------------------------------------- the pillow: a soft oblong box
+# (item 1351, the owner's 「枕頭要方的」: a round-ended roll it was, 176 triangles. Now its outline from above an oblong, its corners rounded
+# (PIL_R), its sides puffed out PIL_PUFF at their middles; four rings of it up its side, each that outline drawn in by so much: pressed flat
+# under it, out to its full size at its seam, in again at its shoulder and in more where its flat top begins, so its edges roll over;
+# its top and its bottom a ladder each, every rung straight across it (z to -z, one point to its mirror), never a fan; 92 triangles)
+PIL_R, PIL_PUFF = 0.04, 0.004
+PIL_RINGS = ((0.0, 0.014), (0.036, 0.0), (0.072, 0.01), (MH, 0.03))
+# (where the head goes: its top's middle rung (x = 0, its long sides' middles) pressed down PIL_DENT, its ends not at all (cos^2 along x),
+# so its ladder dips to a soft groove across it under the blue band; its box's height as it was (the bed's fold measures it))
+PIL_DENT = 0.008
+
+
+def pillow_ring(d):
+    """the pillow's outline from above, drawn in by d all round: twelve points (x, z), round from the middle of its +x end through +z,
+    every point's mirror across z = 0 the same number of places from the end's"""
+    a, b, r = MW / 2, MD / 2, PIL_R - d
+    half = [(a + PIL_PUFF - d, 0.0)]
+    for deg in (30, 60):
+        t = math.radians(deg)
+        half.append((a - PIL_R + r * math.cos(t), b - PIL_R + r * math.sin(t)))
+    half.append((0.0, b + PIL_PUFF - d))
+    for deg in (120, 150):
+        t = math.radians(deg)
+        half.append((-(a - PIL_R) + r * math.cos(t), b - PIL_R + r * math.sin(t)))
+    half.append((-(a + PIL_PUFF - d), 0.0))
+    return half + [(x, -z) for x, z in half[-2:0:-1]]
+
+
 def pillow(bm, uvl):
-    # (its rings along it: its ends a small cap each (a ladder, a quarter of its girth), a ring a little further in to keep them round;
-    # they went to a point once, ten triangles fanned into it, a dark blotch (the iron rule: close the ring beside the axis, not a point))
-    segs = 10
-    ts = (0.005, 0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95, 0.995)
-    vs = []
-    for t in ts:
-        x = -MW / 2 + MW * t
-        end = math.sin(math.pi * t) ** 0.35
-        vs.append([bm.verts.new(P(x, MH / 2 + (MH / 2) * end * math.sin(2 * math.pi * s / segs) * 0.95,
-                                  (MD / 2) * end * math.cos(2 * math.pi * s / segs))) for s in range(segs)])
+    top = len(PIL_RINGS) - 1
+    xmax = max(abs(x) for x, _ in pillow_ring(PIL_RINGS[top][1]))
+    dip = lambda j, x: PIL_DENT * math.cos(math.pi / 2 * x / xmax) ** 2 if j == top else 0.0
+    rings = [[bm.verts.new(P(x, y - dip(j, x), z)) for x, z in pillow_ring(d)] for j, (y, d) in enumerate(PIL_RINGS)]
+    n = len(rings[0])
     faces = []
-    for j in range(len(ts) - 1):
-        for s in range(segs):
-            t = (s + 1) % segs
-            faces.append(bm.faces.new((vs[j][s], vs[j][t], vs[j + 1][t], vs[j + 1][s])))
-    faces += ladder_fill(bm, vs[0]) + ladder_fill(bm, vs[-1][::-1])
+    for j in range(len(rings) - 1):
+        for s in range(n):
+            t = (s + 1) % n
+            faces.append(bm.faces.new((rings[j][s], rings[j][t], rings[j + 1][t], rings[j + 1][s])))
+    faces += ladder_fill(bm, rings[0]) + ladder_fill(bm, rings[-1])
     mid = Vector(P(0, MH / 2, 0))
+    span = MW + 2 * PIL_PUFF
     for f in faces:
         f.normal_update()
         if f.normal.dot(f.calc_center_median() - mid) < 0:
             f.normal_flip()
-        for lp in f.loops:
-            co = lp.vert.co
-            lp[uvl].uv = ((co.x + MW / 2) / MW, 0.5 + math.atan2(co.z - MH / 2, -co.y) / (2 * math.pi))
+        # (along it, its picture's band across its middle; round its girth, how far round from its back at half its height: one face
+        # across that line (its back's seam to its shoulder) takes the far side's round past 1, not all the way back through the picture)
+        uvs = [((lp.vert.co.x + span / 2) / span, 0.5 + math.atan2(lp.vert.co.z - MH / 2, -lp.vert.co.y) / (2 * math.pi)) for lp in f.loops]
+        wrap = max(v for _, v in uvs) - min(v for _, v in uvs) > 0.5
+        for lp, (uu, vv) in zip(f.loops, uvs):
+            lp[uvl].uv = (uu, vv + 1 if wrap and vv < 0.5 else vv)
     return faces
 
 
@@ -334,7 +362,11 @@ bpy.context.collection.objects.link(root)
 for o in parts:
     o.parent = root
 parts[1].location = P(0, 0, 0)
-parts[2].location = P(0, ST, SL - 0.16)
+# (item 1351: pressed PIL_SINK into the mattress, as a buckwheat pillow lies: flat-bottomed, on the mattress's top as its grid has it (sloping
+# down toward its head from 0.21 short of it) it touched only along its foot's edge, 2.6 cm of air under its head's (the round one was 0.9 off it
+# all along), tests/e2e/_pillowlaid1351.mjs)
+PIL_SINK = 0.008
+parts[2].location = P(0, ST - PIL_SINK, SL - 0.16)
 print("FUTON_TRIS", sum(len(p.vertices) - 2 for o in parts for p in o.data.polygons))
 if PREVIEW:
     target = P(0, 0.15, 0.6)
