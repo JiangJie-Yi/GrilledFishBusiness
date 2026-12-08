@@ -179,6 +179,8 @@ export const TRAY_ERRANDS = new Set(['tidyGo', 'tidy', 'washGo', 'wash', 'handGo
   // (items 1299, 1303: to a drink lying on the floor, taken up, carried to its fridge in the right hand and put back; or, no room in either
   // fridge, into the stock room with it, item 1299)
   'strayGo', 'strayUp', 'strayCarry', 'strayPut', 'strayStowGo', 'strayStowWait', 'strayStowIn', 'strayStow',
+  // (item 1346: on to another near by, taken up in the left, passed over to the right)
+  'strayGo2', 'strayUp2', 'strayPass',
   // (item 1300: to the fridge for a drink of their own, drunk, the empty to the bins by the sink)
   'sipGo', 'sipTake', 'sipStep', 'sipOpen', 'sipDrink', 'sipBinGo', 'sipBin'])
 /** figures placed where they are at least once since they were put in the scene (till then hidden, item 242) */
