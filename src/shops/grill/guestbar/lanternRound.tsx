@@ -211,12 +211,17 @@ export const LanternRound = memo(function LanternRound() {
       const len = r.cum[r.cum.length - 1]
       r.d = Math.min(len, r.d + SPEED * dt)
       along(r.pts, r.cum, r.d, o.position, W_GO)
-      if (W_GO.lengthSq() > 1e-10) r.yaw = turnTo(r.yaw, Math.atan2(W_GO.x, W_GO.z), dt * 10)
+      // (turned along his way only while he's on it: at its end, still turned toward its last stretch each frame as well as back to the
+      // way he faced at his place, the two pulled him about half way between and held him there; home, he was never turned near enough
+      // to be done, and stood there his job still 'lantern' (his fire waiting on him) till a frame a tenth of a second long turned him all
+      // the way at once: 12 minutes shut, an hour open, tests/e2e/_candleflow1365.mjs)
+      const there = r.d >= len - 1e-4
+      if (!there && W_GO.lengthSq() > 1e-10) r.yaw = turnTo(r.yaw, Math.atan2(W_GO.x, W_GO.z), dt * 10)
       o.rotation.set(0, r.yaw, 0)
       o.updateWorldMatrix(true, false)
       const me = o.getWorldPosition(W_AT), c = COMMUTERS.get(WALKER_ID)
       if (c) { c.go.copy(W_GO).transformDirection(par.matrixWorld).setY(0); c.p.copy(me) } else COMMUTERS.set(WALKER_ID, { p: me.clone(), go: new THREE.Vector3() })
-      if (r.d >= len - 1e-4) {
+      if (there) {
         if (r.phase === 'go') {
           r.phase = 'light'; r.t = 0; COMMUTERS.delete(WALKER_ID)
           // (where he stands at it and which way he'll face, the world's: his hands' own places are from these)
