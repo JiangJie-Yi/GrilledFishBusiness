@@ -2,14 +2,14 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { DRESS_S, TIE_BEATS, changeS, nightwearAt, tieBeat, tieS, type MorningBeat } from '@/game/staff/bossStamina'
 
-// (item 1343, the owner's 「起床衣服都沒換直接變工作服?」)
-const MORNING: MorningBeat[] = ['sit', 'stand', 'fold', 'toDoor', 'change', 'out', 'tie']
+// (item 1343, the owner's 「起床衣服都沒換直接變工作服?」; item 1364: the folded futon taken up in his arms after the fold)
+const MORNING: MorningBeat[] = ['sit', 'stand', 'fold', 'lift', 'toDoor', 'change', 'out', 'tie']
 
 feature('老闆早上起床先換衣服，才去拜拜、上工', () => {
   scenario('穿著睡衣睡的：坐起、站起、折被、走去員工門都還穿睡衣，進了門後才換成工作服', ({ given, then, and }) => {
     given('洗完澡穿睡衣睡在地舖上', (w) => { w.night = true })
-    then('坐起、站起、折被、走到員工門的路上，都還是睡衣', (w) => {
-      for (const b of ['sit', 'stand', 'fold', 'toDoor'] as const) expect(nightwearAt(b, w.night)).toBe(true)
+    then('坐起、站起、折被、抱起被子、抱著走到員工門的路上，都還是睡衣', (w) => {
+      for (const b of ['sit', 'stand', 'fold', 'lift', 'toDoor'] as const) expect(nightwearAt(b, w.night)).toBe(true)
     })
     and('在門後換好，出來、綁頭巾的時候已經是工作服', (w) => {
       for (const b of ['change', 'out', 'tie'] as const) expect(nightwearAt(b, w.night)).toBe(false)

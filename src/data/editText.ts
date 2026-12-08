@@ -353,9 +353,12 @@ PIECES_EN['分類回收桶'] = 'Recycling bins'
 // (item 1162: the dumpster at the corner, the owner's, drawn again as ours; item 1182: a 子母車's container, 子母垃圾桶)
 PIECES_JA['子母垃圾桶'] = 'ゴミ収集コンテナ'
 PIECES_EN['子母垃圾桶'] = 'Waste container'
-// (item 1190: the yard lamp over the bins)
-PIECES_JA['垃圾區照明'] = 'ゴミ置き場の照明'
-PIECES_EN['垃圾區照明'] = 'Bin-area light'
+// (item 1368: the shop front's security camera, and the floodlight on its top lighting the bins (item 1190's light, its lamp gone in item 1256,
+// thrown from it))
+PIECES_JA['監視器'] = '防犯カメラ'
+PIECES_EN['監視器'] = 'Security camera'
+PIECES_JA['垃圾區照明燈'] = 'ゴミ置き場の投光器'
+PIECES_EN['垃圾區照明燈'] = 'Bin-area floodlight'
 export const NAMED_PIECES: Record<string, string> = { 'skewer-tray': '回收燒烤串木桶', 'skewer-holder': '燒烤串木桶' }
 PIECES_JA['回收燒烤串木桶'] = '使用済み焼き串の木桶'
 PIECES_JA['燒烤串木桶'] = '焼き串の木桶'

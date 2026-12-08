@@ -374,7 +374,11 @@ export const BOSS_BED = keep(import.meta.hot, 'BOSS_BED', {
   cat: null as ((fromGrill: THREE.Vector3, standW: THREE.Vector3, groundW: ((w: THREE.Vector3) => number) | null) => THREE.Vector3[] | null) | null,
   /** when the player last came to his fire (the hearth's view, the shop shut: they'll be cooking by hand with him), performance.now() */
   callAt: -1,
-  futon: { on: false, foot: new THREE.Vector3(), yaw: 0, unroll: 0, pillow: 0, cover: 0, fold: 0 },
+  /** (item 1364, the owner's 「折好的被子改成抱著走」) and of a morning, folded, how far he's taken it up in his arms (`held`, game/bossStamina's
+   * liftPose: 0 lying where it was folded, 1 held before his belly as he carries it to the staff's door) and how hard he hugs it (`hug`: its
+   * quilt's sides pressed in to the mattress's); while it's held (`held` over 0) Boss puts it where his arms have it each frame as he's drawn
+   * (`obj`: BossFuton's group, the futon's own frame), not BossFuton where it lay */
+  futon: { on: false, foot: new THREE.Vector3(), yaw: 0, unroll: 0, pillow: 0, cover: 0, fold: 0, held: 0, hug: 0, obj: null as THREE.Object3D | null },
 })
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __bossBed?: typeof BOSS_BED }).__bossBed = BOSS_BED
 /**
@@ -519,6 +523,14 @@ export const gateCut = (g: { w: number; shift?: number }) => g.w - (g.shift ?? 0
 export const BAR_BASE_Z = [0.02, 0.28] as const
 /** where each place's soy dish stands (the world's; Roasting's BarTableware, as it may be moved in edit mode): the soy's poured there */
 export const SOY_DISH_AT = keep(import.meta.hot, 'SOY_DISH_AT', new Map<number, THREE.Vector3>())
+/** (item 1349, the owner's 「下班時，筷子得洗、得收，垃圾桶也得清」) the little waste basket each two places share (barTableware's, one at
+ * each sharedAlong), known by the first of its two places (game/service/closeUp's basketOf): how many crumpled tissues are in each (`n`,
+ * emptied on the round as the shop shuts); where each stands (`at`, its world matrix: BarTableware keeps it, as the soy dishes'); tissues
+ * dropped in by customers as they get up (`toss`: which basket, from when (performance.now()), from where in the world: in once landed,
+ * roasting/bins' BasketBalls); and those out of the baskets (`out`, world matrices, the first `outN` of them: on a server's hand as the shop
+ * shuts, tossed into the rubbish bin by the sink: GuestBar3D's, each frame); `ver` up as a basket's count or place changes */
+export const BASKETS = keep(import.meta.hot, 'BASKETS', { n: new Map<number, number>(), at: new Map<number, THREE.Matrix4>(),
+  toss: [] as { basket: number; t0: number; from: THREE.Vector3 }[], out: Array.from({ length: 24 }, () => new THREE.Matrix4()), outN: 0, ver: 0 })
 export function gateOf(c: Counter, g: Gate) {
   const hinge = g.end * ((c.length + 0.2) / 2 - gateCut(g))
   return { hinge, mid: c.at.clone().addScaledVector(c.along, hinge + g.end * g.leaf / 2).addScaledVector(c.lay, (BAR_BASE_Z[0] + BAR_BASE_Z[1]) / 2) }

@@ -14,6 +14,13 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '花崗岩的石燈籠，木框格子紙窗': ['御影石の灯籠、木枠に格子の障子窓', 'A granite lantern, its window a papered wooden lattice'],
   // (item 1365: a candle inside, lit by hand by the owner each evening, burnt down by daybreak; item 1318's 'lit after dark' before it)
   '裡面是蠟燭：傍晚老闆出來親手點上，天亮燒完自己熄': ['中はろうそく：夕方に店主が出てきて手で灯し、夜明けに燃え尽きて消える', 'A candle inside: the owner lights it by hand each evening; it burns out by daybreak'],
+  // (item 1368: the security camera under the head beam's right end beside the way in, and the floodlight on the shop front's top lighting the bins)
+  '【門口】監視器': ['【入口】防犯カメラ', '[Entrance] Security camera'],
+  '照著門口與旁邊的垃圾區': ['入口と隣のゴミ置き場を映す', 'Watches the way in and the bins beside it'],
+  '天一暗，鏡頭旁那圈紅外線燈就亮起來': ['暗くなるとレンズの周りの赤外線ライトが点く', 'After dark the infrared ring round its lens comes on'],
+  '【門口】照明燈': ['【入口】投光器', '[Entrance] Floodlight'],
+  'LED 投光燈，照著門外的垃圾區': ['LED投光器、表のゴミ置き場を照らす', 'An LED floodlight on the bins out front'],
+  '天一暗就自己亮起來，天亮熄': ['暗くなると自動で点き、夜明けに消える', 'On by itself at dusk, off at dawn'],
   '【掛軸】三味線美人圖': ['【掛軸】三味線美人図', '[Scroll] Beauty with shamisen'],
   '【觀賞盆栽】青竹': ['【観葉鉢】青竹', '[Potted plant] Green bamboo'],
   '【觀賞盆栽】垂柳': ['【観葉鉢】枝垂れ柳', '[Potted plant] Weeping willow'],
