@@ -79,16 +79,15 @@ export const stairTurnZ = () => stairDepth() - STAIR.openFrom + (STAIR.openFrom 
 export type StairPoint = { x: number; y: number; z: number }
 /**
  * The way up from behind the door (`from`, on the entry's floor) to the floor above, as points to go straight between (their heights the
- * climb's: straight between them, as climbY): over to the stair's middle at its foot (half a tread before the first riser); up its middle to
- * the middle of its last tread; on along the landing to before the opening in its left wall; and through it, `past` beyond the wall, where
- * nothing of whoever's gone up shows any more. `halfW`: half the stairwell's width (its walls either side of the doorway's middle)
+ * climb's: straight between them, as climbY): straight on up the stair from there to the middle of its last tread, coming over to its middle
+ * as it goes (not turned to its middle at its foot: the owner's way in through the door is a little to one side of it, and turned there with
+ * his futon in his arms, its corner swung into the stairwell's wall, item 1364's); on along the landing to before the opening in its left
+ * wall; and through it, `past` beyond the wall, where nothing of whoever's gone up shows any more. `halfW`: half the stairwell's width (its
+ * walls either side of the doorway's middle)
  */
 export function stairUp(from: { x: number; z: number }, halfW: number, past = 0.3): StairPoint[] {
-  const foot = STAIR.entry - STAIR.run / 2, last = STAIR.entry + (STAIR.steps - 0.5) * STAIR.run, top = stairTop(), turn = stairTurnZ()
-  const pts: StairPoint[] = [{ x: from.x, y: 0, z: from.z }]
-  if (from.z < foot - 1e-6) pts.push({ x: 0, y: 0, z: foot })
-  pts.push({ x: 0, y: top, z: last }, { x: 0, y: top, z: turn }, { x: -halfW - past, y: top, z: turn })
-  return pts
+  const last = STAIR.entry + (STAIR.steps - 0.5) * STAIR.run, top = stairTop(), turn = stairTurnZ()
+  return [{ x: from.x, y: 0, z: from.z }, { x: 0, y: top, z: last }, { x: 0, y: top, z: turn }, { x: -halfW - past, y: top, z: turn }]
 }
 /** the same way down from the floor above to behind the door (`to`, on the entry's floor) */
 export const stairDown = (to: { x: number; z: number }, halfW: number, past = 0.3) => stairUp(to, halfW, past).reverse()

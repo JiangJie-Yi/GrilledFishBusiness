@@ -32,6 +32,11 @@ feature('老闆走進員工門後，看得到他沿著樓梯走上二樓', () =>
       for (let i = 1; i < w.way.length; i++) expect(w.way[i].z).toBeGreaterThanOrEqual(w.way[i - 1].z)
     })
     and('樓梯上走中間', (w) => { for (const p of w.way.slice(1, -1)) expect(p.x).toBe(0) })
+    and('門後那一點偏一邊（老闆的路從門口偏左 0.065 進來），就從那裡直直往樓梯頂的中間走，樓梯口不急轉（抱著被子一轉，被子角掃進牆，第 1364 項）', () => {
+      const way = stairUp({ x: -0.065, z: 0.254 }, HALF_W), a = way[0], b = way[1]
+      expect(b.z).toBeGreaterThan(STAIR.entry + (STAIR.steps - 1) * STAIR.run)
+      expect(Math.abs(Math.atan2(b.x - a.x, b.z - a.z))).toBeLessThan(0.03)
+    })
     and('最後一段在樓梯頂往左，從開口沒有紙門的那一半穿過去，走到左邊的牆後面', (w) => {
       const a = w.way[w.way.length - 2], b = w.way[w.way.length - 1]
       expect(a.y).toBeCloseTo(stairTop(), 9)
