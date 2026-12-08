@@ -267,7 +267,8 @@ export const drinkLineText = (r: number, lang: Lang) => {
 /** what he reads off his phone, the shop shut, a moment into it (item 475, the owner's 「老闆也會滑手機，有生活感」), and the face he makes at it */
 export const PHONE_LINES: (Line & { face: 'surprised' | 'happy' | 'proud' | 'half' | 'mad' })[] = [
   { zh: '哦，今天漁港的香魚很便宜。', ja: 'お、今日は港の鮎が安いな。', en: 'Oh, sweetfish is cheap at the port today.', face: 'surprised' },
-  { zh: '哈哈，這隻貓也太可愛了。', ja: 'はは、この猫かわいすぎる。', en: 'Ha, this cat is too cute.', face: 'happy' },
+  // (item 1354, the owner's 「這句話要等老闆有外出餵食或看到貓咪時才說。」: the cat's line only with a cat there (CAT_FEED_LINES, CAT_SEEN_LINES))
+  { zh: '哈哈，這部影片也太好笑了。', ja: 'はは、この動画おもしろすぎる。', en: 'Ha, this video is too funny.', face: 'happy' },
   { zh: '有客人說我們的烤魚好吃耶！', ja: 'うちの焼き魚がうまいってさ！', en: 'Someone says our grilled fish is great!', face: 'proud' },
   { zh: '明天會下雨啊……', ja: '明日は雨か……', en: 'Rain tomorrow, huh...', face: 'half' },
   { zh: '什麼？炭又要漲價了？', ja: 'なに、炭がまた値上がり？', en: "What? Charcoal's going up again?", face: 'mad' },
@@ -318,6 +319,7 @@ export const CAT_FEED_LINES: Line[] = [
   { zh: '今天的沙丁魚很新鮮喔。', ja: '今日のイワシは新鮮だぞ。', en: "Today's sardines are fresh, you know." },
   { zh: '乖，吃飽了就回家吧。', ja: 'よしよし、食ったら帰りな。', en: "Good cat. Off home once you're full." },
   { zh: '吃得真香，好可愛。', ja: 'うまそうに食うなあ、かわいい。', en: 'Look at you tuck in. So cute.' },
+  { zh: '哈哈，這隻貓也太可愛了。', ja: 'はは、この猫かわいすぎる。', en: 'Ha, this cat is too cute.' },
 ]
 /** (items 1226, 1306, the owner's 「老闆也沒講甚麼話，不夠生動」「老闆會說貓咪好可愛之類的話，然後冒愛心」) what he says to it out there at
  * each of his beats (game/world/catFeed's feedTalkDue): putting the plate down; stroking it (a fond word: his hearts up, and the cat's); watching
@@ -345,6 +347,14 @@ export const catTalkText = (kind: keyof typeof CAT_TALK, r: number, lang: Lang) 
   return lineIn(ls[Math.floor(r * ls.length) % ls.length], lang)
 }
 export const catGoLineText = (r: number, lang: Lang) => lineIn(CAT_GO_LINES[Math.floor(r * CAT_GO_LINES.length) % CAT_GO_LINES.length], lang)
+/** (item 1354, the owner's 「這句話要等老闆有外出餵食或看到貓咪時才說。」) what he says seeing a stray sat by the door looking in, the shop
+ * shut and he free at his place (staff/Boss, once a visit: game/world/catFeed's catSeenDue); off his phone it was said with no cat about */
+export const CAT_SEEN_LINES: Line[] = [
+  { zh: '哈哈，這隻貓也太可愛了。', ja: 'はは、この猫かわいすぎる。', en: 'Ha, this cat is too cute.' },
+  { zh: '喔，門口有隻貓在看我們。', ja: 'お、入口で猫がこっち見てるな。', en: "Oh, there's a cat at the door watching us." },
+  { zh: '又是那隻貓，聞到烤魚香了吧。', ja: 'またあの猫か、焼き魚の匂いにつられたな。', en: 'That cat again. Smelled the fish, I bet.' },
+]
+export const catSeenText = (r: number, lang: Lang) => lineIn(CAT_SEEN_LINES[Math.floor(r * CAT_SEEN_LINES.length) % CAT_SEEN_LINES.length], lang)
 /** (item 1208, the owner's 「貓咪偶爾會在外面打架」) two cats squaring up on the street outside, yowling: what he says hearing it (the last,
  * of the customers, only while the shop's open) */
 export const CAT_FIGHT_LINES: Line[] = [

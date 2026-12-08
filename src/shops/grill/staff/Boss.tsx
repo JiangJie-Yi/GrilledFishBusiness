@@ -11,7 +11,7 @@ import { airbrush, gradientMap } from '@/scene/people/Person3D'
 import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, type SkinPiece } from '@/scene/people/rigidSkin'
 import { getEdit } from '@/shops/grill/edit'
 import type { Lang } from '@/data/i18n'
-import { bedLineText, bossLineText, cashLineText, catFightLineText, catGoLineText, catTalkText, drinkLineText, lineIn, PRAYERS, munchLineText, phoneLine, bookLine, nextBossLine, tasteLineText, tasteVerdict, verdictLineText, type BossNow, type BossSituation } from '@/data/bossLines'
+import { bedLineText, bossLineText, cashLineText, catFightLineText, catGoLineText, catSeenText, catTalkText, drinkLineText, lineIn, PRAYERS, munchLineText, phoneLine, bookLine, nextBossLine, tasteLineText, tasteVerdict, verdictLineText, type BossNow, type BossSituation } from '@/data/bossLines'
 import { bossSituation } from '@/game/staff/talkTime'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { OWNER_BATH, bathOf, bathedTonight, bookBath, rebookBath } from '@/game/staff/dormBath'
@@ -40,7 +40,7 @@ import { TILL_BEAT, countFlicks, inHand, moneyAt, stepAt, stepLen, tillSteps, ty
 import { CoinStack, NoteStack, type CoinKind, type Note } from '@/shops/grill/till/Cash'
 import { noteFlick } from '@/shops/grill/sounds/paperSound'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import { FEED_ORDER, FEED_TALK, FETCH_ORDER, LET_GO, STROKES, TAKE_AT, WATCH_MOST, beatAt, crouchOf, feedBeat, feedLen, feedOn, feedTalkDue, fishDown, plateUp, type FeedBeat } from '@/game/world/catFeed'
+import { FEED_ORDER, FEED_TALK, FETCH_ORDER, LET_GO, STROKES, TAKE_AT, WATCH_MOST, beatAt, catSeenDue, crouchOf, feedBeat, feedLen, feedOn, feedTalkDue, fishDown, plateUp, type FeedBeat } from '@/game/world/catFeed'
 import { FISH_K, FISH_URL, makeCatFish } from '@/shops/grill/guestbar/catFish'
 import { PLATE_R_W, PLATE_URL, fishOnPlate, makeCatPlate, placeIn, placePlate } from '@/shops/grill/guestbar/catPlate'
 const FEET = new THREE.Vector3()
@@ -1603,6 +1603,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   const catTried = useRef(-1e9)
   /** (item 1208) the cats' fight outside he's last heard (CAT_FIGHT's loudAt) */
   const fightHeard = useRef(CAT_FIGHT.loudAt)
+  /** (item 1354) the cat's visit he last said something about, seeing it sat by the door (CAT_FEED's sat) */
+  const catSeenSaid = useRef(0)
   // (item 1204: the fish he takes it, the dish's sardine (guestbar/catFish: its copy on the street the cat's), hidden till he takes it up)
   const fishGltf = useGLTF(FISH_URL) as unknown as { scene: THREE.Group }
   const catFish = useMemo(() => makeCatFish(fishGltf.scene), [fishGltf])
@@ -2382,6 +2384,16 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       const busy = edit || !!catTrip.current || BOSS_BODY.bed !== 'off' || !!BOSS_TASTE.at || !!BOSS_DRINK.at
         || performance.now() - CAT_FIGHT.loudAt > 4000 || STAFF_TALK.some((w) => (w.id === 'owner' || SPEAKERS.get(w.id) === SPEAKERS.get('owner')) && w.until > performance.now())
       if (!busy) setSay({ text: catFightLineText(Math.random(), lang, open), key: Date.now() })
+    }
+    // ---- (item 1354, the owner's 「這句話要等老闆有外出餵食或看到貓咪時才說。」: what he said off his phone about a cat with none about) a
+    // stray sat by the door looking in while he's free at his place: a word about it, once a visit (game/world/catFeed's catSeenDue), not
+    // over something else he's saying
+    if (CAT_FEED.sat && CAT_FEED.sat !== catSeenSaid.current) {
+      const talking = STAFF_TALK.some((w) => (w.id === 'owner' || SPEAKERS.get(w.id) === SPEAKERS.get('owner')) && w.until > performance.now())
+      if (catSeenDue({ free: catFree && !talking, sitting: true, fromDoor: CAT_FEED.satFrom, visit: CAT_FEED.sat, said: catSeenSaid.current })) {
+        catSeenSaid.current = CAT_FEED.sat
+        setSay({ text: catSeenText(Math.random(), lang), key: Date.now() })
+      }
     }
     // (item 1225: the plate left out there (he was called in before he'd taken it up) and the cat gone: out for it; not out to feed one with
     // the plate still down)

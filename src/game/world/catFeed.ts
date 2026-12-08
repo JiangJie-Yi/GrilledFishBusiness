@@ -215,3 +215,13 @@ export function begNext(st: BegStage, w: { waited: number; near: boolean; coming
   if (st === 'lick') return w.licked >= LICK_S ? 'done' : 'lick'
   return 'done'
 }
+
+/**
+ * (item 1354, the owner's 「這句話要等老闆有外出餵食或看到貓咪時才說。」, over the owner at his place on his phone saying 「哈哈，這隻貓也太可愛了。」
+ * with no cat about) Whether he says something about a stray he can see from his place: he's free there (the shop shut, nothing asked of him,
+ * not out to one, not saying something else), it's sat on the strip by the door looking in (its stop, within SEEN_NEAR of the door's middle
+ * along the front), and he hasn't on this visit (`said`: the visit he last did, `visit` this one's). Once a visit, then not again till the next
+ */
+export const SEEN_NEAR = 1.2
+export const catSeenDue = (s: { free: boolean; sitting: boolean; fromDoor: number; visit: number; said: number }) =>
+  s.free && s.sitting && s.visit > 0 && s.fromDoor <= SEEN_NEAR && s.visit !== s.said

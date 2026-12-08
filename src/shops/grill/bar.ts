@@ -392,7 +392,14 @@ export const CAT_FEED = keep(import.meta.hot, 'CAT_FEED', {
   plateAt: new THREE.Vector3(), plateQ: new THREE.Quaternion(),
   eaten: 0, gone: false, groundW: null as ((w: THREE.Vector3) => number) | null,
   free: false, coming: false, boss: new THREE.Vector3(), down: false, petAt: 0,
+  /** (item 1354) the cats' visits counted as each comes (guestbar/strayCat); the visit whose cat's sat by the door looking in just now (0 none)
+   * and how far along the front it sits from the door's middle: staff/Boss says something seeing it, once a visit */
+  visits: 0, sat: 0, satFrom: 0,
 })
+// (a page kept from before item 1354)
+CAT_FEED.visits ??= 0
+CAT_FEED.sat ??= 0
+CAT_FEED.satFrom ??= 0
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __catFeed?: typeof CAT_FEED }).__catFeed = CAT_FEED
 /** (item 1208, the owner's 「貓咪偶爾會在外面打架」) two cats fighting on the street (guestbar/catFight) heard in the shop: when they last
  * squared up and started yowling (performance.now()'s ms; staff/Boss says something about it, once a fight), and whether they're at it now
