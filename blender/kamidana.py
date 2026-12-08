@@ -1862,9 +1862,11 @@ M["brocade"] = pbr("KamiBrocade", (1, 1, 1), tex=brocade_tex, rough=0.45)
 M["cord"] = pbr("KamiCord", lin("#5a2068"), rough=0.5)
 for y, nm in ((0.0015, "Back"), (H2 - 0.0015, "Front")):
     cov = box(f"KamiSutra{nm}", S(W2, 0.003, D2), P(0, y, 0), M["brocade"], bev=0.0008, uv=0)
-    # (the brocade's pattern laid square on the cover)
+    # (the brocade's pattern laid square on the cover, written over the cube's own unwrap, its one layer (item 1339): till then into a
+    # layer added beside it, which neither the atlas nor the export takes, so the cover wore the cube's unwrap, a quarter of the picture
+    # on its top, the rings four times their size and the picture's pixels a millimetre across)
     me_ = cov.data
-    uvl = me_.uv_layers.new().data
+    uvl = me_.uv_layers.active.data
     for poly in me_.polygons:
         for li in poly.loop_indices:
             co = me_.vertices[me_.loops[li].vertex_index].co
