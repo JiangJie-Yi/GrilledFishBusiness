@@ -1,13 +1,13 @@
 // (item 1366) The owner up the stair behind the staff's door and down it again (game/staff/stairWay's, in the door's own units): his way
 // on it in his parent's frame, put where the door is; how high he stands as he goes (a hop a tread); how far back behind the door's pane he
-// is; how far his futon's tipped up along the steps out before him (item 1364's, in his arms); and his drawing while he's at it, in turn
+// is; how far he leans back and tips his futon up (item 1364's, in his arms) as he takes it up; and his drawing while he's at it, in turn
 // with the stair's (bar's STAIR_DRAWN), his shadow off while he's wholly through (out on the lot behind the wall, where he really is).
 //
 // The stair's frame: `x` along the doorway (the eye's left looking in is -x), `y` up from its floor, `z` back from the pane (the door's
 // group: its x, from the pane at -0.004, is the stair's depth; its z is the stair's along).
 
 import * as THREE from 'three'
-import { climbY, hopY, stairDown, stairUp } from '@/game/staff/stairWay'
+import { carryTilt, hopY, stairDown, stairUp } from '@/game/staff/stairWay'
 
 /** the door's pane, back from its group's middle into the room (dining/staffDoor's stair pane, at -0.004) */
 const PANE = -0.004
@@ -58,17 +58,12 @@ export function onStair(door: THREE.Object3D, par: THREE.Object3D, p: THREE.Vect
   out.y = fromStair(door, par, q, Q2).y
   return out
 }
-const A = new THREE.Vector3(), B = new THREE.Vector3(), DS = new THREE.Vector3()
-/** how far his futon in his arms is tipped up (radians, its far end up) as he goes on the stair: along the steps under it, from its near end
- * (`near` out before him) to its far end (`far`), both the world's; level before the stair's foot and over the landing. `p`: where he is,
- * `yaw` his heading, both `par`'s frame */
-export function futonTip(door: THREE.Object3D, par: THREE.Object3D, p: THREE.Vector3, yaw: number, near: number, far: number) {
-  const k = 1 / (door.getWorldScale(DS).x || 1), ps = par.getWorldScale(DS).x || 1
-  const fx = Math.sin(yaw) / ps, fz = Math.cos(yaw) / ps
-  const a = inStair(door, par, A.set(p.x + fx * near, p.y, p.z + fz * near), A)
-  const b = inStair(door, par, B.set(p.x + fx * far, p.y, p.z + fz * far), B)
-  const run = (far - near) * k
-  return run > 1e-6 ? Math.atan2(climbY(b.z) - climbY(a.z), run) : 0
+const DS = new THREE.Vector3()
+/** how far into the stair's lean and tip (game/staff/stairWay's CARRY_UP, carryTilt) one going up it with a load before them is (0..1), `back`
+ * behind the door's pane (onStair's): the load's near face `near` out before their feet, `len` long, the world's */
+export function carryTiltAt(door: THREE.Object3D, back: number, near: number, len: number) {
+  const k = 1 / (door.getWorldScale(DS).x || 1)
+  return carryTilt(back, near * k, len * k)
 }
 /** each group in `o` (and `o`) drawn in this order (three draws a mesh in its nearest group's): 0 their own again. Once a change */
 export function drawnInTurn(o: THREE.Object3D, order: number) {

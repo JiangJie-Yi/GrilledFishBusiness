@@ -2,7 +2,7 @@ import { expect } from 'vitest'
 import * as THREE from 'three'
 import { feature, scenario } from './bdd'
 import { STAIR, climbY, hopY, stairDepth, stairTop } from '@/game/staff/stairWay'
-import { STAIR_PAST, drawnInTurn, fromStair, futonTip, inStair, onStair, shadowsCast, stairWayDown, stairWayUp } from '@/shops/grill/staff/stairTrip'
+import { STAIR_PAST, carryTiltAt, drawnInTurn, fromStair, inStair, onStair, shadowsCast, stairWayDown, stairWayUp } from '@/shops/grill/staff/stairTrip'
 
 // (item 1366: the owner's way up the stair behind the staff's door in his own parent's frame, as the shop has them: the door's group in the
 // room at twice the world's and turned; his parent elsewhere in it, turned its own way, at its own scale)
@@ -64,25 +64,21 @@ feature('老闆上下員工門後的樓梯：樓梯的尺寸放到門所在的�
     })
   })
 
-  scenario('抱著被子上樓：被子沿著前面的樓梯斜抬，平地與平台上放平', ({ given, then, and }) => {
-    given('店裡的員工門與老闆的座標，他面朝樓梯上去的方向', (w) => {
+  scenario('抱著被子上樓：沿著樓梯往後仰、被子翹起，門前與平台上放平（被子的大小照世界的，換成門的單位）', ({ given, then, and }) => {
+    given('店裡的員工門（門的群組在世界是兩倍大），被子從他腳前 0.496 起、長 0.877（世界的）', (w) => {
       Object.assign(w, shop())
-      const a = fromStair(w.door, w.par, new THREE.Vector3(0, 0, 0), new THREE.Vector3()), b = fromStair(w.door, w.par, new THREE.Vector3(0, 0, 1), new THREE.Vector3())
-      w.yaw = Math.atan2(b.x - a.x, b.z - a.z)
-      // (in his arms from 0.48 to 1.5 out before him, the world's)
-      w.tip = (z: number, yaw = w.yaw) => futonTip(w.door, w.par, fromStair(w.door, w.par, new THREE.Vector3(0, 0, z), new THREE.Vector3()), yaw, 0.48, 1.5)
+      w.tilt = (z: number) => carryTiltAt(w.door, z, 0.496, 0.877)
     })
-    then('樓梯中段，被子抬到跟樓梯一樣斜', (w) => { near(w.tip(1.5), Math.atan2(STAIR.rise, STAIR.run)) })
-    and('門後還沒到樓梯（被子還伸不到第一階）放平；平台上放平', (w) => {
-      near(w.tip(-0.5), 0)
-      near(w.tip(stairDepth() - 0.8), 0)
+    then('樓梯中段整個仰、整個翹', (w) => { near(w.tilt(1.5), 1) })
+    and('離門還有一步多時是平的；走上平台後是平的', (w) => {
+      near(w.tilt(-0.6), 0)
+      near(w.tilt(stairDepth() - 0.8), 0)
     })
-    and('剛到樓梯口，被子前端先抬起一些，不到整段斜度', (w) => {
-      const t = w.tip(0.1)
-      expect(t).toBeGreaterThan(0.05)
-      expect(t).toBeLessThan(Math.atan2(STAIR.rise, STAIR.run))
+    and('剛到樓梯口，被子前端伸到第一階上時只仰一部分', (w) => {
+      const t = w.tilt(-0.2)
+      expect(t).toBeGreaterThan(0.1)
+      expect(t).toBeLessThan(0.9)
     })
-    and('橫著樓梯（面朝牆）時不抬', (w) => { near(w.tip(1.5, w.yaw + Math.PI / 2), 0) })
   })
 
   scenario('上樓時老闆跟樓梯一起排順序畫，影子關掉；回來後恢復原樣', ({ given, when, then, and }) => {
