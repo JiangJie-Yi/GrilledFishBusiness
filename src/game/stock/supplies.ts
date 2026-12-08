@@ -49,15 +49,25 @@ export const EGG_PAR = 30
 export const FRYOIL = 'supply:fryoil'
 export const FRYOIL_COST = 8
 export const FRYOIL_PAR = 20
+/** (item 1362) shiso leaves (大葉), each: two to a plate of tempura, dipped in its batter on one side; kept in the fridge to their usual stock */
+export const SHISO = 'supply:shiso'
+export const SHISO_COST = 3
+export const SHISO_PAR = 30
+/** (item 1362) tempura flour (天ぷら粉), a plate's batter each, mixed with cold water as it's wanted; kept dry, to its usual stock */
+export const BATTER = 'supply:batter'
+export const BATTER_COST = 4
+export const BATTER_PAR = 20
 /** what each dish uses beside its own food, a portion each (the onigiri's sheet of nori; the kitchen's dishes' eggs, oil and nori:
  * data/kitchenDishes) */
 export const GARNISH: Record<string, Record<string, number>> = {
   Onigiri: { [NORI]: 1 },
-  ...Object.fromEntries(KITCHEN_DISHES.map((d) => [d.id, Object.fromEntries(([[EGG, d.eggs], [FRYOIL, d.oil], [NORI, d.nori]] as [string, number][]).filter(([, n]) => n > 0))])),
+  ...Object.fromEntries(KITCHEN_DISHES.map((d) => [d.id, Object.fromEntries(([[EGG, d.eggs], [FRYOIL, d.oil], [NORI, d.nori], [SHISO, d.shiso ?? 0],
+    [BATTER, d.batter ?? 0]] as [string, number][]).filter(([, n]) => n > 0))])),
 }
-export const GARNISH_GOODS = [{ id: NORI, price: 0, cost: NORI_COST }, { id: EGG, price: 0, cost: EGG_COST }, { id: FRYOIL, price: 0, cost: FRYOIL_COST }]
+export const GARNISH_GOODS = [{ id: NORI, price: 0, cost: NORI_COST }, { id: EGG, price: 0, cost: EGG_COST }, { id: FRYOIL, price: 0, cost: FRYOIL_COST },
+  { id: SHISO, price: 0, cost: SHISO_COST }, { id: BATTER, price: 0, cost: BATTER_COST }]
 /** each of them's usual stock (補滿 tops it up to this) */
-export const GARNISH_PAR: Record<string, number> = { [NORI]: NORI_PAR, [EGG]: EGG_PAR, [FRYOIL]: FRYOIL_PAR }
+export const GARNISH_PAR: Record<string, number> = { [NORI]: NORI_PAR, [EGG]: EGG_PAR, [FRYOIL]: FRYOIL_PAR, [SHISO]: SHISO_PAR, [BATTER]: BATTER_PAR }
 
 /** what a new shop starts with besides its food */
 export const startingSupplies = (): Stock => ({
@@ -66,6 +76,8 @@ export const startingSupplies = (): Stock => ({
   [NORI]: NORI_PAR,
   [EGG]: EGG_PAR,
   [FRYOIL]: FRYOIL_PAR,
+  [SHISO]: SHISO_PAR,
+  [BATTER]: BATTER_PAR,
   // (spare boxes of tissues for the places' drawers: game/tissues)
   [TISSUE]: TISSUE_START,
   // (and spare rolls of receipt paper for the register's printer: game/receipts)
@@ -107,6 +119,8 @@ export function supplyName(id: string, lang: Lang): string | null {
   if (id === NORI) return lang === 'ja' ? '焼き海苔' : lang === 'en' ? 'nori' : '海苔'
   if (id === EGG) return lang === 'ja' ? '卵' : lang === 'en' ? 'eggs' : '雞蛋'
   if (id === FRYOIL) return lang === 'ja' ? '揚げ油' : lang === 'en' ? 'frying oil' : '炸油'
+  if (id === SHISO) return lang === 'ja' ? '大葉' : lang === 'en' ? 'shiso leaves' : '紫蘇葉'
+  if (id === BATTER) return lang === 'ja' ? '天ぷら粉' : lang === 'en' ? 'tempura flour' : '天婦羅粉'
   if (id === TISSUE) return lang === 'ja' ? 'ティッシュ（箱）' : lang === 'en' ? 'tissues (boxes)' : '衛生紙（盒）'
   // (receipt rolls: 「receipt paper (rolls)」 ran 5 px out of its card even set at the smallest, once the supplies' pictures were drawn as
   // big as the bottles' (item 1305))
