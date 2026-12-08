@@ -18,7 +18,6 @@ import { EARTH_Y, GRAVEL_Y, GROUND_WET, STREET_PLAN, ShopGround } from './ground
 import { GUTTER, GUTTER_CLEAR, ShopGutter } from './drain'
 import { RECYCLE_CART, RecycleCart } from './recycleCart'
 import { DUMPSTER, Dumpster } from './dumpster'
-import { BinLamp } from './binLamp'
 import { StrayCat, type CatBed, type CatStone } from './strayCat'
 import { CatFight } from './catFight'
 import type { CatStreet } from '@/game/world/strayCats'
@@ -742,16 +741,14 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
   // apron: the building's front corner less the plinth's reach), its back (the wheels') 2 cm off the plinth's foot, its fronts out to the street)
   // (item 1162, the owner's: the dumpster in the bins' place at the corner (its end 6 cm in from the gravel's end, its back 2 cm off the
   // plinth's foot, as theirs were), the bins beside it toward the door, 8 cm on)
-  const { cartAt, dumpAt, lampAt } = useMemo(() => {
+  const { cartAt, dumpAt } = useMemo(() => {
     const atFront = footprint.filter((r) => Math.abs(r[3] - a1) < 0.05)
     const corner = Math.min(...(atFront.length ? atFront : footprint).map((r) => r[0])) - PLINTH_OUT
     const d = DUMPSTER, k = RECYCLE_CART
     const dumpAt: [number, number, number] = [corner + 0.06 - d.x[0] * d.scale, GRAVEL_Y, a1 + PLINTH_OUT + 0.02 - d.z[0] * d.scale]
     const next = corner + 0.06 + (d.x[1] - d.x[0]) * d.scale + 0.08
     const cartAt: [number, number, number] = [next - k.x[0] * k.scale, GRAVEL_Y, a1 + PLINTH_OUT + 0.02 - k.z[0] * k.scale]
-    // (item 1190: the lamp over them, its post in the middle of the gap between them, 3 cm off the bins' backs' line (5 off the plinth's foot))
-    const lampAt: [number, number, number] = [next - 0.04, GRAVEL_Y, a1 + PLINTH_OUT + 0.05]
-    return { cartAt, dumpAt, lampAt }
+    return { cartAt, dumpAt }
   }, [footprint, a1])
   // (item 1192: the street as a stray cat walks it, from the ground's own lines (guestbar/ground's ShopGround): along the middle of the strip
   // of earth past the bed's curb, round the earth's rounded corners onto its strips along the building's sides (clear of its plinth, its
@@ -834,11 +831,8 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
       <StrayCat street={catStreet} ground={EARTH_Y} stone={catStone} bed={catBed} />
       {/* (item 1208: now and then by night two of them fighting out there) */}
       <CatFight street={catStreet} ground={EARTH_Y} stone={catStone} />
-      {/* (item 1190: the light over the bins, lit from dusk to dawn, its light only outside: in metres, the bins' size; its lamp gone, item
-          1256) */}
-      <Movable id="binlamp" label="垃圾區照明" ground={GRAVEL_Y}>
-        <group position={lampAt} scale={RECYCLE_CART.scale}><BinLamp /></group>
-      </Movable>
+      {/* (item 1190's light over the bins, thrown from where item 1256 took its lamp away, is the floodlight's on the shop front's top since
+          item 1368: entrance.tsx's binflood) */}
       {/* the genkan: its stones laid crazy-paving in pebble-wash, the shoe-off stone at the step, the threshold, the polished keyaki step
           (item 185: one flat picture of stones and two thin boards before) */}
       <GenkanFloor x={[-gl, -l0]} z={[g0, a1]} />

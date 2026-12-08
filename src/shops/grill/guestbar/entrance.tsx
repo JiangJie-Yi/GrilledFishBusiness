@@ -22,6 +22,7 @@ import { DoorRain } from './doorRain'
 import { GRAVEL_Y } from './ground'
 import { StoneLantern } from './stoneLantern'
 import { LanternRound } from './lanternRound'
+import { BinFlood, DoorCam } from './frontWatch'
 /** where the door's bamboo stands (the doorway's frame: x along the front, + toward the north wall; z out to the street): its box's foot
  * on the street's ground right of the way in, under the eave, up against the building's side (item 707, the owner's 「幫我貼齊，然後有點陰影」:
  * its rim 2 mm off the facade's dark side panel); out to the street 0.30 so its culms stand in front of the door's frame, not hidden behind
@@ -210,6 +211,11 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
       {/* (the lanterns hung from it with it (item 441, the owner's 「上面燈籠跟燈座要連動」): the red one and the grill's from its bar, the big one from
           its eave, each still its own piece: moved, the front takes them along, as they hang from it) */}
       <Movable id="facade" label="門面"><ShopFront />
+        {/* (item 1368, the owner's 「紅色圈裝一台監視器，黃色裝一盞照明燈，照往垃圾桶的區域」: on the shop front, each its own piece, going with it as
+            its lanterns do: the security camera under the head beam's right end (his red circle), the floodlight on its top at its left end, the
+            nearest of it to the bins, throwing the light on them (frontWatch.tsx)) */}
+        <Movable id="doorcam" label="監視器"><DoorCam /></Movable>
+        <Movable id="binflood" label="垃圾區照明燈"><BinFlood /></Movable>
         <group position-x={DX}>
         {/* (item 1096: each lantern ROOM_K the size about where it hangs from (its cord's top, Chochin's hang at (-0.26, 2.25) in it), with the way in:
             let down whole they hung at the people's heads; scaled about its group's middle the red one's hang came 10 cm to the doorway, into
