@@ -13,10 +13,10 @@ const ALL = new THREE.Box3()
 /**
  * The pointer's way onto a person (the owner's: anyone in the shop named as the pointer's over them): an unseen box round the figure it's
  * put beside (its parent's meshes, measured a few times as they load), so the pointer never has to test the figure's skinned mesh itself
- * (every vertex through its bones: dear); its tag their name in the speakers' yellow. `onPointerDown`: what grabbing them does (customers
- * only: the owner and the staff can't be dragged, they keep to their work).
+ * (every vertex through its bones: dear); its tag their name in the speakers' yellow. `onPointerDown`: what grabbing them does (the owner
+ * only, carried (item 635); customers were dragged to another stool till item 1350, the staff keep to their work).
  */
-/** someone being carried just now (GuestBar3D's drag): their glow and the closed hand kept on while the pointer slips off them */
+/** someone being carried just now (the owner, Boss's takeUp): their glow and the closed hand kept on while the pointer slips off them */
 export const GRABBING = { on: false }
 /** (item 1192) every person's box while they're in the scene (its `userData.on` whether they're shown): where the people are, for what has
  * to keep out of their way (the stray cats on the street before the shop) */

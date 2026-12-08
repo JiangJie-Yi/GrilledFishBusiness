@@ -586,6 +586,9 @@ const RELAIDS: [string, string[]][] = [
   // (item 1323, the owner's 「然後Reset」 over the stone lantern's panel again (X -0.060, Z -0.060): where he had it made its place: what was kept
   // for it dropped once more)
   ['jgs-edit-relaid-71', ['stonelantern']],
+  // (item 1344, the owner's 「移動後，然後 Reset」 over the stone lantern's panel (X -0.050, Z -0.050): about where he had it made its place (2 cm
+  // short of it toward the steps, clear of them: entrance.tsx's STONE_LANTERN_AT): what was kept for it dropped once more)
+  ['jgs-edit-relaid-72', ['stonelantern']],
 ]
 const relaidDue = RELAIDS.filter(([k]) => { try { return !localStorage.getItem(k) } catch { return false } })
 const relaid = !relaidDue.length

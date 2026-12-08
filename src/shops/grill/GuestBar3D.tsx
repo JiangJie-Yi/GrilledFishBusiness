@@ -11,8 +11,8 @@ import { CROSS_S, LOOK_S, nextClean, sweeps, sweepStand, SWEEP_S, WIPE_S as FLOO
 import { strayHomeOf, strayMutters, strayReady } from '@/game/service/strayDrinks'
 import { SIP_FIZZ, SIP_HOLD, SIP_MOST, ownerLate, sipAfterWork, sipBeat, sipChoice, sipDue, sipHad, sipPlanAt, sipTip, type SipBeat, type SipLook, type SipPlan, type SipWho } from '@/game/service/selfDrink'
 import { binOf, toss, type BinKind } from '@/game/service/bins'
-import { FigureHit, GRABBING } from '@/scene/people/FigureHit'
-import { glowOff, restingMaterial } from '@/scene/interact/hoverGlow'
+import { FigureHit } from '@/scene/people/FigureHit'
+import { restingMaterial } from '@/scene/interact/hoverGlow'
 import { BOX_SHEETS, sheetsFor, takeSheets } from '@/game/stock/tissues'
 import { takeOne, takesTowel } from '@/game/guests/washroom'
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
@@ -93,7 +93,7 @@ import { looksOf, openRoom, penaltyOf, visitRoom } from '@/game/guests/restroom'
 import { HELP_AFTER, HELP_FILL, bowlRunGoes, bowlsBeforeFood, bowlsByServers, helperJobs, platerFree, sakeOverdue } from '@/game/kitchen/kitchenCrew'
 import { WARE, SEAT_LEFT, CHOPS_USED, CHOPS_OFF, CHOPS_LOOSE, SEATS_UNCLEARED, FLOOR_CHECK, type PathCross, BOSS_BED } from './bar'
 import { SWEEP_KIT, STORE_PASS, STORE_STATE } from './bar'
-import { bossAway, OWNER_GRILL, CARRIED_NODES, BOSS_BENCH, DRAIN_KINDS, PLATE_FACES, SEATS_SAT, DRAWER_KICK, seatTurn, GRATING, ONIGIRI_TRAY, HAND_WASH, FIGURES, CARRIED, SOY_DISH_AT, FETCHER, FIRE_TEND, SKEWERS, SEAT_MOVE, SEAT_PULL, STOOL_TUCK, SHOE_CELLS, aisleCornerOf, aisleOf, SHOP_PURSE, STOCKER_WC, SUPPLIES, CHOPS_UP, FED, ON_ITS_WAY, IN_HAND, BENCH, BENCH_SEATS, BENCH_EACH, BENCH_PLACE, BENCH2_ALONG, TAKEOUT_STAND, STAND_AT, cashierIn, gripe, setTissues, tissuesAt, meterWater, OWNER_OUT, OWNER_SPOT, OWNER_YAW, FIRE_SHIFT, KITCHEN_ROUTE, PATH_MAP, type PathRoute, SERVE_COUNTER, PLACE, SICK, SHRINE_FLOWERS, PLATING, READY_SLOTS, PLATE_STACK_ALONG, PLATE_STACK_ACROSS, readyAlong, PLATES_OUT, PLATER_OUT, DRYER, DRAIN, PLATE_COUNT, SINK_BIN, SEAT_STICKS, SEAT_BONES, RICE, SOUP, SOUP_SEATS, SAKE, SAKE_SEATS, SAKE_AT, SAKE_MIN, HELPER_OUT, LOW_RACK, takeDrink, KITCHEN_DROP, kitchenOf, FLOOR_FAR, FLOOR_NEAR, PLATES_SET, SINK, PILE, KITCHEN_FOLK, GENKAN, inGenkan, sauceSide, SEATS_TAKEN, SERVICE, BAR_GATES, TILL, TILL_CASH, anyInStock, batchOf, payIn, TILL_STATE, PLATE_RACK, GUEST_BILLS, DRINKS, yen, payOf, TAKEOUT, takeoutOf, tipOver, TOILETS, WC_GRUMBLE, DRINK_BACK, FRIDGE, FRIDGE_AT, FRIDGE_STATE, isCan, drinkFor, farOf, fridgesOf, storeOf, fridgeUnitOf, gateOf, toiletsOf, type DrinkId, platingOf, alongPath, doorOf, wayInOf, doorAt, doorOutOf, DOOR_LANE, pathLength, pathTo, seatsOf, singleCounter, type Counter, SPILLS, IRONS, type Spill, genkanY, soapPlate, scrubDose, SAY_SEATED, BOWLS, RICE_SEATS, sakeLeft, ownerAway, ownerFree, ownerBack, DRINK_COMING, KITCHEN, DRINK_FRIDGE_TEMP, BAG_HANDS, PAY_HANDS, SHIKI, SHIKI_MID, bathAfterWork, FRIDGE_STOCK, FRIDGE_UNITS, STRAY, placesOf, putBack as putDrinkBack, stowBack } from './bar'
+import { bossAway, OWNER_GRILL, CARRIED_NODES, BOSS_BENCH, DRAIN_KINDS, PLATE_FACES, SEATS_SAT, DRAWER_KICK, seatTurn, GRATING, ONIGIRI_TRAY, HAND_WASH, FIGURES, CARRIED, SOY_DISH_AT, FETCHER, FIRE_TEND, SKEWERS, SEAT_PULL, STOOL_TUCK, SHOE_CELLS, aisleCornerOf, aisleOf, SHOP_PURSE, STOCKER_WC, SUPPLIES, CHOPS_UP, FED, ON_ITS_WAY, IN_HAND, BENCH, BENCH_SEATS, BENCH_EACH, BENCH_PLACE, BENCH2_ALONG, TAKEOUT_STAND, STAND_AT, cashierIn, gripe, setTissues, tissuesAt, meterWater, OWNER_OUT, OWNER_SPOT, OWNER_YAW, FIRE_SHIFT, KITCHEN_ROUTE, PATH_MAP, type PathRoute, SERVE_COUNTER, PLACE, SICK, SHRINE_FLOWERS, PLATING, READY_SLOTS, PLATE_STACK_ALONG, PLATE_STACK_ACROSS, readyAlong, PLATES_OUT, PLATER_OUT, DRYER, DRAIN, PLATE_COUNT, SINK_BIN, SEAT_STICKS, SEAT_BONES, RICE, SOUP, SOUP_SEATS, SAKE, SAKE_SEATS, SAKE_AT, SAKE_MIN, HELPER_OUT, LOW_RACK, takeDrink, KITCHEN_DROP, kitchenOf, FLOOR_FAR, FLOOR_NEAR, PLATES_SET, SINK, PILE, KITCHEN_FOLK, GENKAN, inGenkan, sauceSide, SEATS_TAKEN, SERVICE, BAR_GATES, TILL, TILL_CASH, anyInStock, batchOf, payIn, TILL_STATE, PLATE_RACK, GUEST_BILLS, DRINKS, yen, payOf, TAKEOUT, takeoutOf, tipOver, TOILETS, WC_GRUMBLE, DRINK_BACK, FRIDGE, FRIDGE_AT, FRIDGE_STATE, isCan, drinkFor, farOf, fridgesOf, storeOf, fridgeUnitOf, gateOf, toiletsOf, type DrinkId, platingOf, alongPath, doorOf, wayInOf, doorAt, doorOutOf, DOOR_LANE, pathLength, pathTo, seatsOf, singleCounter, type Counter, SPILLS, IRONS, type Spill, genkanY, soapPlate, scrubDose, SAY_SEATED, BOWLS, RICE_SEATS, sakeLeft, ownerAway, ownerFree, ownerBack, DRINK_COMING, KITCHEN, DRINK_FRIDGE_TEMP, BAG_HANDS, PAY_HANDS, SHIKI, SHIKI_MID, bathAfterWork, FRIDGE_STOCK, FRIDGE_UNITS, STRAY, placesOf, putBack as putDrinkBack, stowBack } from './bar'
 import { CAT_FEED, SELF_DRINK, drinkGone, emptyOf, pullOut } from './bar'
 import { CALM_ASK, kidTreat } from './bar'
 import { TREAT_GULP } from '@/game/guests/calm'
@@ -3976,80 +3976,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     })
   }, [guests])
 
-  // ---- a customer dragged to another stool (the owner's: customers only; the owner and the staff keep to their work): picked up off
-  // their stool while they wait, carried under the pointer over the floor, set down on a free stool if nothing's on the way to them yet
-  // (Roasting answers: SEAT_MOVE), else back onto their own
-  const getThree = useThree((st) => st.get)
+  // (item 1350, the owner's 「客人拖曳功能移除」: customers aren't picked up and carried to another stool any more (the owner had them so
+  // on 2026-11-09: held down on one sat waiting, dragged to a free stool, Roasting asked through bar's SEAT_MOVE); they keep to the stool
+  // the shop gave them. Their groups and the stools still for the probes)
   if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __guestGroups: groups, __barSeats: seats })
-  const drag = useRef<{ id: number; at: THREE.Vector3; asked: number } | null>(null)
-  const canMove = (s: Shown) => {
-    const g = guestsRef.current.find((x) => x.id === s.id)
-    return s.phase === 'sit' && !s.leaving && g?.state === 'waiting' && !runs.current.some((r) => r.seat === s.seat) && !PLATES_SET.has(s.seat)
-      && !PLATING.slots.some((sl) => sl?.seat === s.seat) && ![...SERVICE.waiting.values()].includes(s.seat)
-  }
-  const grab = (s: Shown) => (e: ThreeEvent<PointerEvent>) => {
-    if (getEdit().on || e.button !== 0 || drag.current || !canMove(s)) return
-    const grp = groups.current.get(s.id)
-    if (!grp?.parent) return
-    e.stopPropagation()
-    const st = getThree()
-    const ctl = st.controls as unknown as { enabled: boolean } | null
-    if (ctl) ctl.enabled = false
-    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -grp.getWorldPosition(new THREE.Vector3()).y)
-    drag.current = { id: s.id, at: grp.position.clone(), asked: 0 }
-    const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), hit = new THREE.Vector3()
-    const el = st.gl.domElement
-    // (held: the closed hand, and they go on glowing till they're let go)
-    el.style.cursor = 'grabbing'
-    GRABBING.on = true
-    const move = (ev: PointerEvent) => {
-      const r = el.getBoundingClientRect()
-      ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1)
-      ray.setFromCamera(ndc, st.camera)
-      const d = drag.current
-      if (d && !d.asked && grp.parent && ray.ray.intersectPlane(plane, hit)) d.at.copy(grp.parent.worldToLocal(hit))
-    }
-    const up = () => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', up)
-      if (ctl) ctl.enabled = true
-      el.style.cursor = ''
-      GRABBING.on = false
-      glowOff(grp)
-      const d = drag.current
-      if (!d) return
-      // (the nearest stool to where they're let go, if it's close; free of anyone, their plate, their bones)
-      let to = -1, best = 0.5
-      seats.forEach((p, i) => { const k = Math.hypot(p.stool.x - d.at.x, p.stool.z - d.at.z); if (k < best) { best = k; to = i } })
-      const free = to >= 0 && to !== s.seat && !shownRef.current.some((x) => x.seat === to) && !runs.current.some((r) => r.seat === to)
-        && !PLATES_SET.has(to) && !guestsRef.current.some((x) => x.id !== s.id && x.seat === to && (x.state === 'waiting' || x.state === 'eating'))
-      if (free && canMove(s)) { SEAT_MOVE.ask = { guest: s.id, from: s.seat, to }; d.asked = performance.now() }
-      else drag.current = null
-    }
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
-  }
-  useFrame(() => {
-    const d = drag.current
-    if (!d) return
-    const s = shownRef.current.find((x) => x.id === d.id)
-    const a = SEAT_MOVE.answer
-    if (d.asked && a?.guest === d.id) {
-      SEAT_MOVE.answer = null
-      drag.current = null
-      if (a.ok && s) {
-        // (their shoes into the cubby of the stool they're on now: they're taken out of it on the way home)
-        const shoes = SHOE_CELLS.shoes.get(s.seat % SHOE_CUBBIES)
-        if (shoes) { SHOE_CELLS.shoes.delete(s.seat % SHOE_CUBBIES); SHOE_CELLS.shoes.set(a.to % SHOE_CUBBIES, shoes) }
-        s.seat = a.to
-      }
-      return
-    }
-    if (d.asked && performance.now() - d.asked > 1500) { drag.current = null; return }
-    // (held up a little under the pointer, over the floor, while they're carried; their stool's frame put back by the bar's clock once let go)
-    if (!s || s.phase !== 'sit') { drag.current = null; return }
-    groups.current.get(d.id)?.position.set(d.at.x, d.at.y + 0.18, d.at.z)
-  })
   useFrame(({ camera: cam }, dt) => {
     clock.current += tick(dt)
     // (the room's murmur: by how many are sat at the bar; louder with the camera among them)
@@ -9995,24 +9925,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   // language) as they are when called; made afresh each time, every customer's hit box was drawn again with the bar, several times a second
   const langNow = useRef(lang)
   langNow.current = lang
-  const moveNow = useRef(canMove)
-  moveNow.current = canMove
-  const grabNow = useRef(grab)
-  grabNow.current = grab
-  const hits = useRef(new Map<number, { title: () => string; hint: () => string; onPointerDown: (e: ThreeEvent<PointerEvent>) => void; grabbable: () => boolean }>())
+  // (item 1350: their name only, as the staff's: no 「拖曳到空位換座位」, no open hand or glow over them, nothing taken up on a press)
+  const hits = useRef(new Map<number, Hit>())
   const hitOf = (id: number) => {
     let h = hits.current.get(id)
     if (h) return h
-    const now = () => shownRef.current.find((x) => x.id === id)
-    h = {
-      title: () => guestLabel(id, langNow.current),
-      hint: () => {
-        const v = now(), l = langNow.current
-        return v && moveNow.current(v) ? (l === 'ja' ? 'ドラッグして空席へ' : l === 'en' ? 'Drag to a free seat' : '拖曳到空位換座位') : ''
-      },
-      onPointerDown: (e) => { const v = now(); if (v) grabNow.current(v)(e) },
-      grabbable: () => { const v = now(); return !getEdit().on && !!v && moveNow.current(v) },
-    }
+    h = { title: () => guestLabel(id, langNow.current) }
     hits.current.set(id, h)
     return h
   }
@@ -10371,7 +10289,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
  * one whose props are as they were is left as it is. Their figures' own components were already memoized: what's left out is the making
  * and the going through
  */
-type Hit = { title: () => string; hint: () => string; onPointerDown: (e: ThreeEvent<PointerEvent>) => void; grabbable: () => boolean }
+type Hit = { title: () => string }
 type Held = { current: Map<number, THREE.Group> }
 const Customer = memo(function Customer({ s, from, phase, drink, eating, talk, mood, drunk, labelY, dots, rating, angry, partner, name, lang, clock, plateOf,
   drinkOf, soupOf, onEl, hit, groups }: { s: Shown; from: THREE.Vector3; phase: string; drink?: string; eating: boolean; talk: number; mood: ReturnType<typeof moodOf>
@@ -10387,7 +10305,7 @@ const Customer = memo(function Customer({ s, from, phase, drink, eating, talk, m
       <BlobShadow r={0.17 * PEOPLE_SCALE} />
       <group scale={PEOPLE_SCALE}>
         <PersonClock s={s} phase={phase} drink={drink} eating={eating} clock={clock} talk={talk} mood={mood} plateOf={plateOf} drinkOf={drinkOf} soupOf={soupOf} drunk={drunk} />
-        {/* (named as the pointer's over them; picked up and carried to another stool while they wait) */}
+        {/* (named as the pointer's over them) */}
         <FigureHit {...hit} />
       </group>
       {/* (their label just over their head, sat up on the seat or standing) */}
