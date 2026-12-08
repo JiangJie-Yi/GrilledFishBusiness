@@ -1,5 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { coinSound } from '@/ui/kit/uiSound'
+import { debtTone } from '@/game/money/debt'
 import { TillGlyph } from '@/ui/panels/TillPanel'
 
 /**
@@ -15,8 +16,14 @@ export const CashChip = memo(function CashChip({ cash, title, open, onClick, til
   /** what's in the till's drawer (read a few times a second), whether its panel's open, opening it */
   tillRead?: () => number; tillOpen?: boolean; onTill?: () => void; tillTitle?: string }) {
   const shown = useRef(cash)
-  const num = useRef<HTMLSpanElement>(null)
-  const paint = (v: number) => { shown.current = v; if (num.current) num.current.textContent = Math.round(v).toLocaleString() }
+  const num = useRef<HTMLSpanElement>(null), chip = useRef<HTMLButtonElement>(null)
+  // (item 1363: in the red, its figure light red, and deep red from NT$-10,000 (game/money/debt): by the figure shown, as it counts)
+  const paint = (v: number) => {
+    shown.current = v
+    if (num.current) num.current.textContent = Math.round(v).toLocaleString()
+    const tone = debtTone(v), c = chip.current
+    if (c && (c.dataset.debt ?? null) !== tone) { if (tone) c.dataset.debt = tone; else delete c.dataset.debt }
+  }
   // (and after every redraw: the figure's span is a new one each time a sum comes in, for its bob)
   useLayoutEffect(() => { paint(shown.current) })
   const [gain, setGain] = useState<{ n: number; key: number } | null>(null)
@@ -48,7 +55,7 @@ export const CashChip = memo(function CashChip({ cash, title, open, onClick, til
   return (
     <div className="cash-pair">
       {tillRead && onTill && <TillChip read={tillRead} open={tillOpen} onClick={onTill} title={tillTitle} />}
-      <button type="button" className="money-chip" onClick={onClick} aria-expanded={open} title={title}>
+      <button ref={chip} type="button" className="money-chip" onClick={onClick} aria-expanded={open} title={title}>
         {/* (each its own key: the figure drawn afresh for its bob, the float for its rise, at each sum come in) */}
         <b key={`sum-${gain?.key ?? 0}`} className={`money${gain ? ' is-up' : ''}`}><small className="money-cur">NT$</small><span ref={num} /></b>
         {gain && <span key={`in-${gain.key}`} className="cash-up" aria-hidden="true">+NT${gain.n.toLocaleString()}</span>}
