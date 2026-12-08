@@ -26,7 +26,13 @@ export function fireAct(act: 'tongs' | 'fan', open: boolean, lit: boolean, onFir
  * day's buying and the night's takings gone over, a pen in his hand; never stood easy, never a wave at no one. His phone only with the
  * shop to himself (none of his staff in), and only every other round (`round`, his rounds counted): a break, not what he does.
  */
-export type ShutAct = 'tongs' | 'fan' | 'wipe' | 'book' | 'phone'
+/*
+ * (item 1347, the owner's 「老闆在閒置時一直在擦桌子?」, a shot of him head down at his place, his hand on the blue cloth on the board at his
+ * side: his tongs' beat and his fan's, 12 seconds of each 29 of his round, were that board wiped down whenever it was bare, the whole time
+ * the shop was shut) The board's wiped once it's been used (something on it, or the shop open, his second cook at it), a few rounds of his
+ * cloth and it's clean (boardDirt); clean, his tongs' beat is his order book, his fan's a look round the shop or a stretch, turn about.
+ */
+export type ShutAct = 'tongs' | 'fan' | 'wipe' | 'book' | 'phone' | 'look' | 'stretch'
 export interface ShutNow {
   /** none of his staff in the shop (in before it opens, or not yet gone home after it shuts) */
   alone: boolean
@@ -36,13 +42,37 @@ export interface ShutNow {
   lit: boolean; onFire: number
   /** the big chopping board there by him, nothing on it */
   canWipe: boolean
+  /** (item 1347) and it's been used since he last wiped it down (boardDirt over 0) */
+  dirty: boolean
+  /** (item 1347) how many seconds of wiping it still wants (boardDirt's left of it, times BOARD_CLEAN_S), how many are left of this beat of
+   * his round, and whether he was at it a moment ago: begun only with the time to see it clean, kept on with once begun (begun with 4.8 s
+   * of a beat left, he left it a little short and came back to it 23 s later for a fifth of a second: tests/e2e/_chores1347.mjs, outside
+   * git). Not known, no matter */
+  need?: number; left?: number; wiping?: boolean
   /** his rounds so far */
   round: number
 }
 export function shutAct(beat: 'tongs' | 'fan' | 'wave' | 'idle' | 'phone', s: ShutNow): ShutAct {
   if (beat === 'tongs' && s.lit && s.onFire > 0) return 'tongs'
   if (beat === 'fan' && s.lit && !s.closing) return 'fan'
-  if (beat === 'tongs' || beat === 'fan') return s.canWipe ? 'wipe' : 'book'
+  if (beat === 'tongs' || beat === 'fan') return s.canWipe && s.dirty && wipeFits(s) ? 'wipe' : beat === 'tongs' ? 'book' : s.round % 2 === 0 ? 'look' : 'stretch'
   if (beat === 'phone' && s.alone && !s.closing && s.round % 2 === 0) return 'phone'
   return 'book'
+}
+
+/** (item 1347) seconds of his wiping that see the board clean: three rounds of his cloth (Boss's WIPE_LOOP, 1.7 s) */
+export const BOARD_CLEAN_S = 5
+/** (item 1347) how much less of a beat than the wiping wants will still do (s: the beat's seconds and the board's are the same frames'; what's
+ * left of it under this is counted done, boardDirt) */
+export const WIPE_SLACK = 0.1
+/** (item 1347) whether he takes his cloth to the board now: at it already, or the time left of this beat to see it clean */
+const wipeFits = (s: ShutNow) => !!s.wiping || (s.left ?? Infinity) + WIPE_SLACK >= (s.need ?? BOARD_CLEAN_S)
+/** (item 1347) how much wiping the board at his side still wants, 1 (just used) .. 0 (clean): `used` just now (something on it, or the shop
+ * open, his second cook at it), all of it; `wiped` seconds of his wiping take 1 / BOARD_CLEAN_S each off it */
+export function boardDirt(dirt: number, used: boolean, wiped: number): number {
+  if (used) return 1
+  // (what's left of a wipe made up of frames, a whisker over nothing by their sum, counted as nothing: not one frame's more wiping for it;
+  // nor a tenth of a second's, WIPE_SLACK: the end of a beat begun with as little more than enough)
+  const d = dirt - wiped / BOARD_CLEAN_S
+  return d > WIPE_SLACK / BOARD_CLEAN_S ? d : 0
 }

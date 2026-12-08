@@ -17,7 +17,7 @@ import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { OWNER_BATH, bathOf, bathedTonight, bookBath, rebookBath } from '@/game/staff/dormBath'
 import { skyAt } from '@/game/world/clock'
 import { getLights } from '@/scene/render/lightsStore'
-import { fireAct, shutAct } from '@/game/staff/bossChores'
+import { BOARD_CLEAN_S, boardDirt, fireAct, shutAct } from '@/game/staff/bossChores'
 import { DrinkBottle } from '@/shops/grill/dining/bottles'
 import { STAFF_W } from '@/shops/grill/dining/staffDoor'
 import { STAIR_DRAWN, STAIR_SEEN, carryTiltAt, drawnInTurn, onStair, shadowsCast, staffDoorOf, stairWayDown, stairWayUp } from '@/shops/grill/staff/stairTrip'
@@ -314,6 +314,25 @@ const ROUND_OPEN: Phase[] = [{ act: 'tongs', len: 6 }, { act: 'idle', len: 2.5 }
 /** (item 1238) the least while between two things said off his order book (seconds): with his staff in, three beats of it come one after
  * another (the wave, the while stood easy and the phone's, all the book's then) */
 const BOOK_SAY = 14
+/**
+ * (item 1347, the owner's 「老闆在閒置時一直在擦桌子?」) his fan's beat, shut, with his fire cold and the board at his side clean (bossChores'
+ * shutAct), every other round: a stretch, his hands from as they hang up over his head (`inX` in, `upY` up, `back` back, his frame's from
+ * as they hang (REST): his head 0.60 to 1.06 up in that frame, 0.32 either side at its widest (0.70 to 0.80 up) and 0.14 over 1.0; up 0.78
+ * and 0.17 in, they were in it, unseen (tests/e2e/_bossbox1347.mjs, outside git): now 0.28 out either side and 1.12 up, over it, seen from
+ * before him and behind), leant back a little at its top (`lean`), held a breath there, swayed, down again at `down`, and his shoulders let go of
+ * (`shrug` up a moment after); or, the rounds between, a look round the shop: turned to the room as on his phone, and a little either way of
+ * it (`sweep` radians, `rate` its pace), his eyes ahead of his turn as the crew's go where their heads turn (faceLife's `turn`, his face's
+ * own life: his face set to look one way or the other by his turn, each change came through a blink, and it was seldom seen)
+ */
+const STRETCH = { up: [0.3, 1.3] as const, down: [2.6, 3.4] as const, inX: 0.03, upY: 0.86, back: -0.05, lean: -0.1, shrug: [3.5, 4.3] as const }
+const LOOK = { sweep: 0.45, rate: 1.1 }
+/** (item 1347, dev) what he's at this frame, how far into its beat, and how much wiping the board still wants: `__bossNow`, for the checks of
+ * his round (tests/e2e/_chores1347.mjs, outside git); what he's at in the end (after his futon, a carry, a word have had their say), whether
+ * the board's being used (`used`), whether his futon's routine has him (`bed`) and the face he's showing (`face`) */
+const BOSS_NOW = { act: '', t: 0, dirt: 0, used: false, bed: false, face: '' }
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __bossNow: BOSS_NOW })
+/** (item 1347) how far up his stretch has his hands, this far into the beat (0 as they hang .. 1 over his head) */
+const stretchUp = (t: number) => THREE.MathUtils.smoothstep(t, STRETCH.up[0], STRETCH.up[1]) * (1 - THREE.MathUtils.smoothstep(t, STRETCH.down[0], STRETCH.down[1]))
 const WALK_SPEED = 0.9
 /** (item 1244) how long a walk of his this long takes on the clock (its minutes): he walks on the scene's time, which runs at the game's
  * speed as the clock does (scene/render/FramePacer), a second of it a minute of the clock's at any speed (so not times the speed: at ×4 he'd
@@ -1535,6 +1554,14 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   // (item 1233: the cloth he wipes the board down with, and whether it's left lying on it, where on his rounds)
   const clothRef = useRef<THREE.Mesh>(null)
   const wipeCloth = useRef({ left: false, a: 0 })
+  // (item 1347: how much wiping the board still wants (bossChores' boardDirt): clean when the game's loaded (it was wiped the night before))
+  const boardDirty = useRef(0)
+  /** (item 1347) the night's leaving seen while the shop's still open: held till `open` goes false (see `closing`) */
+  const leftSeen = useRef(false)
+  /** (item 1347) at the board with his cloth last frame (kept on with till it's clean: bossChores' shutAct) */
+  const wiped = useRef(false)
+  /** (item 1347) his yaw last frame (the world's, as the crew's is taken: his eyes ahead of his turn as he looks round) */
+  const yawWas = useRef(0)
   // (item 1234: when the shop last opened and was last open, and whether anyone's come in since, for what he mutters (bossNow))
   const talkWas = useRef<TalkWas>({ open, openedAt: -1e9, lastOpen: -1e9, firstIn: false })
   useEffect(() => {
@@ -3461,8 +3488,12 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // (item 1213: the drawer out for him from his sitting down at it till he pushes it home (guestbar/register))
     TILL_COUNT.on =!edit && bd.phase === 'till' && !!tillTrip.current?.drawer
     // (item 1238: the night's leaving, the shop being shut up: his shut round, not his open one (at his tongs over an empty net, he stood still
-    // half a minute at a time through it); `open` is App's ai, true all through it)
-    const closing = open && SHOP.leaving
+    // half a minute at a time through it); `open` is App's ai, true all through it. Item 1347: and held from then on till `open` goes false:
+    // the night done, autoPilot puts SHOP.leaving back false at once, a frame or more before the redraw brings `open` false, and in between
+    // he was open again, his board taken for used (boardDirt) and wiped once more just as he went up to bed)
+    if (!open) leftSeen.current = false
+    else if (SHOP.leaving) leftSeen.current = true
+    const closing = open && (SHOP.leaving || leftSeen.current)
     const ROUNDS = open && !closing ? ROUND_OPEN : ROUND
     if (edit) { s.phase = 0; s.t = 0; s.x = 0; s.z = 0; s.yaw = 0 }
     const ph = ROUNDS[s.phase % ROUNDS.length]
@@ -3474,7 +3505,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       BOSS_TASTE.verdict = null
       chewSaid.current = false
     }
-    let act: Phase['act'] | 'taste' | 'drink' | 'hold' | 'dab' | 'pierce' | 'wipe' | 'book' = ph.act
+    let act: Phase['act'] | 'taste' | 'drink' | 'hold' | 'dab' | 'pierce' | 'wipe' | 'book' | 'look' | 'stretch' = ph.act
     // (item 652: stood where he was put, not at his fire: no tongs, no fan, no walk of his round from there; he looks about, waves, or has his
     // phone out as his round comes to it)
     if (away.current && (act === 'tongs' || act === 'fan' || act === 'walk' || act === 'run')) act = 'idle'
@@ -3488,7 +3519,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       wipeBoard = (act === 'tongs' || act === 'fan') && m.parent && Math.hypot(s.x, s.z) < 0.05 ? boardNear(sceneNow, m.parent) : null
       if (T - crewSeen.current.at > 0.5) { crewSeen.current.at = T; crewSeen.current.in = crewInShop() }
       act = shutAct(act, { alone: !crewSeen.current.in, closing, lit: OWNER_GRILL.lit, onFire: OWNER_GRILL.over, canWipe: !!wipeBoard && OWNER_GRILL.onBoard === 0,
-        round: s.rounds })
+        dirty: boardDirty.current > 0, round: s.rounds, need: boardDirty.current * BOARD_CLEAN_S, left: ph.len > 0 ? ph.len - s.t : Infinity,
+        wiping: wiped.current })
       // (item 1264: one of his staff having a word with him just now (staff/closedTalk's): the board left a moment (his cloth on it), stood
       // turned to them, back to it after; at his fire cooking, his eyes stay on it)
       if (act === 'wipe' && OWNER_CHAT.who && performance.now() >= OWNER_CHAT.from && performance.now() <= OWNER_CHAT.until) act = 'idle'
@@ -3701,10 +3733,12 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       // he's having a word with (staff/closedTalk's), as they come in at the door and as they talk; not at the fire, nor wiping the board
       // down (his eyes on it, the word said over his shoulder). Free for a word at those, and wiping)
       const look = kept || edit ? null : ownerLook(sceneNow, m, s.x, s.z)
-      const chatTo = act === 'book' || act === 'idle' || act === 'wave' ? look : null
-      if (!kept && !edit && !OWNER_OUT.on && (act === 'book' || act === 'idle' || act === 'wave' || act === 'wipe')) OWNER_AT.freeAt = performance.now()
-      // (item 1233: wiping the board at his side down, turned a little to it)
-      if (!kept) turnTo(s, chatTo ?? (onPhone ? Math.PI : act === 'wipe' ? BOARD.yaw : 0), dt, chatTo !== null ? 4 : onPhone ? 3.5 : 5)
+      const chatTo = act === 'book' || act === 'idle' || act === 'wave' || act === 'look' ? look : null
+      if (!kept && !edit && !OWNER_OUT.on && (act === 'book' || act === 'idle' || act === 'wave' || act === 'wipe' || act === 'look')) OWNER_AT.freeAt = performance.now()
+      // (item 1233: wiping the board at his side down, turned a little to it; item 1347: looking round the shop, turned to the room as on his
+      // phone and a little either way of it)
+      const turnFor = onPhone ? Math.PI : act === 'wipe' ? BOARD.yaw : act === 'look' ? Math.PI + LOOK.sweep * Math.sin(s.t * LOOK.rate) : 0
+      if (!kept) turnTo(s, chatTo ?? turnFor, dt, chatTo !== null ? 4 : onPhone || act === 'look' ? 3.5 : 5)
       // (not while two cats fight outside (item 1208): his ear on them, not what's on it; item 1264: nor while he's having a word with one of
       // his staff)
       if (onPhone && s.t > 3.2 && s.t - dt <= 3.2 && !CAT_FIGHT.on && performance.now() > OWNER_CHAT.until) {
@@ -3791,6 +3825,13 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // shop shut (staff/closedTalk's): not at his futon, the bath, the shrine or the till's seat on his way, not out to a cat, not carried, not
     // out on a job (another figure of him walks it), not in the editor)
     OWNER_AT.x = m.matrixWorld.elements[12]; OWNER_AT.z = m.matrixWorld.elements[14]; OWNER_AT.act = act
+    // (item 1347, the owner's 「老闆在閒置時一直在擦桌子?」: the board wants wiping once it's been used, something on it or the shop open (his
+    // second cook at it); his wiping (what he's doing in the end, at the board: not taken off it to his futon, a carry, a word) sees it clean,
+    // three rounds of his cloth, and it's left be till it's used again)
+    if (!edit) boardDirty.current = boardDirt(boardDirty.current, OWNER_GRILL.onBoard > 0 || (open && !closing), act === 'wipe' && wipeBoard ? dt : 0)
+    wiped.current = act === 'wipe' && !!wipeBoard
+    BOSS_NOW.act = act; BOSS_NOW.t = s.t; BOSS_NOW.dirt = boardDirty.current
+    BOSS_NOW.used = OWNER_GRILL.onBoard > 0 || (open && !closing); BOSS_NOW.bed = bedOn
     if (!bedOn && !edit && !OWNER_OUT.on && !catTrip.current && !carry.current) OWNER_AT.hereAt = performance.now()
 
     // ---- the body: a waddle (up at each step, rocking, leaning in) when moving, breathing when not
@@ -3813,7 +3854,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     b.scale.set((2 - squash) * jw, squash * jh, (2 - squash) * jw)
     // (item 1225: bent a little to his cook table reaching out over it for the plate or putting it back; walked with upright)
     const reach = bedOn ? tableLeanOf(ct, bd.phase) : 0, plateIn = bedOn && !!ct?.has && (bd.phase === 'toCat' || bd.phase === 'back')
-    const lean0 = bedOn && bd.phase === 'till' ? tillLean.current : sat && !carry.current?.on ? SIT_LEAN : reach > 0 ? reach : moving ? (plateIn ? PLATE_WALK_LEAN : futonIn ? (run ? CARRY_RUN_LEAN : CARRY_LEAN) : run ? 0.26 : 0.09) : act === 'hold' ? OWNER_GRILL.lean : act === 'fan' ? 0.11 : act === 'dab' ? 0.12 : act === 'pierce' ? 0.14 : act === 'wipe' ? 0.12 : act === 'phone' || act === 'book' ? 0.1 : 0
+    const lean0 = bedOn && bd.phase === 'till' ? tillLean.current : sat && !carry.current?.on ? SIT_LEAN : reach > 0 ? reach : moving ? (plateIn ? PLATE_WALK_LEAN : futonIn ? (run ? CARRY_RUN_LEAN : CARRY_LEAN) : run ? 0.26 : 0.09) : act === 'hold' ? OWNER_GRILL.lean : act === 'fan' ? 0.11 : act === 'dab' ? 0.12 : act === 'pierce' ? 0.14 : act === 'wipe' ? 0.12 : act === 'phone' || act === 'book' ? 0.1 : act === 'stretch' ? STRETCH.lean * stretchUp(s.t) : 0
     // (item 1366: his futon in his arms up the stair: leant back with it as the stair rises under it (STAIR_LOAD), it over the treads before
     // him; that much where he is on it, not eased after: eased, he was leant back too little coming onto the stair, its far end lower, and
     // the more so hurrying)
@@ -3996,6 +4037,12 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       const w = Math.sin(s.t * 9)
       R.set(0.02 + w * 0.04, 0.32, 0.06)
       L.set(0, 0.012 * Math.sin(T * 1.6 + 1), 0)
+    } else if (act === 'stretch') {
+      // (item 1347: both hands up over his head, swayed a little side to side at the top, down again, his shoulders let go of after)
+      const k = stretchUp(s.t), sway = Math.sin(s.t * 2.4) * 0.03 * k
+      const shrug = Math.sin(Math.PI * THREE.MathUtils.clamp((s.t - STRETCH.shrug[0]) / (STRETCH.shrug[1] - STRETCH.shrug[0]), 0, 1)) * 0.035
+      R.set(-STRETCH.inX * k + sway, STRETCH.upY * k + shrug, STRETCH.back * k)
+      L.set(STRETCH.inX * k + sway, STRETCH.upY * k + shrug, STRETCH.back * k)
     } else {
       R.set(0, 0.012 * Math.sin(T * 1.6), 0)
       L.set(0, 0.012 * Math.sin(T * 1.6 + 1), 0)
@@ -4199,7 +4246,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     const gape = talking && Math.sin(T * 17) + Math.sin(T * 7.3) * 0.6 > 0.2
     let face: CrewFace = act === 'fan' || act === 'tongs' || act === 'hold' || act === 'dab' || act === 'wipe' ? 'focused' : act === 'taste' ? (Math.sin((T - BOSS_TASTE.since) * 7) > 0.3 ? 'drink' : 'happy')
       : act === 'drink' ? ((T - BOSS_DRINK.since) % 1.4 < 1 ? 'drink' : 'talk') : heardRush(now, m) ? 'panic' : now - BOSS_FX.joyAt < 2000 ? 'proud'
-      : act === 'wave' ? 'happy' : act === 'phone' || act === 'book' ? (T < feed.current.faceTill ? feed.current.face : 'focused') : 'idle'
+      : act === 'wave' ? 'happy' : act === 'phone' || act === 'book' ? (T < feed.current.faceTill ? feed.current.face : 'focused')
+      // (item 1347: stretched, his eyes half shut at its top, pleased after; looking round the shop, at ease, his eyes ahead of his turn (below))
+      : act === 'stretch' ? (stretchUp(s.t) > 0.6 ? 'half' : s.t > STRETCH.down[1] ? 'happy' : 'idle') : 'idle'
     if (BOSS_FACE.face && now < BOSS_FACE.until) face = BOSS_FACE.face
     // (item 444: asleep, his eyes shut; worn out, or getting up off his futon, tired)
     const bedPhase = bed.current.phase
@@ -4223,8 +4272,18 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     const spoken = talking ? undefined : STAFF_TALK.find((w) => w.id === 'owner' && now < w.out)
     const word = talking || !!spoken
     const fl = (bossLife.current ??= newFaceLife(4.2, face, T))
-    const lifeNow = faceNow(fl, T, face, { free: face === 'idle' && act === 'idle', talk: word, rate: talking ? paceOf.current.pace : spoken?.pace })
+    // (item 1347: looking round the shop, his eyes ahead of his turn as the crew's go (faceLife's `turn`, his yaw's pace as theirs is taken,
+    // StaffFigure): first his face itself set to look the way he turned, each change of it came through a blink, two a turn, and it was
+    // seldom seen)
+    const yawNow = Math.atan2(m.matrixWorld.elements[8], m.matrixWorld.elements[10])
+    let dYaw = yawNow - yawWas.current
+    while (dYaw > Math.PI) dYaw -= 2 * Math.PI
+    while (dYaw < -Math.PI) dYaw += 2 * Math.PI
+    yawWas.current = yawNow
+    const lifeNow = faceNow(fl, T, face, { free: face === 'idle' && (act === 'idle' || act === 'look'), turn: act === 'look' && dt > 0 ? dYaw / dt : 0, talk: word,
+      rate: talking ? paceOf.current.pace : spoken?.pace })
     face = crewFrame(lifeNow.face as CrewFace, lifeNow)
+    BOSS_NOW.face = face
     void gape
     // (a new face (not a blink, not the flap of a word) sets off a squash and stretch; so does starting to talk. Item 1072, the owner's
     // 「老闆的樣子抖動的太劇烈」: the face set against last frame's is the one his doing sets (`base`, before faceLife's blink, glance and
