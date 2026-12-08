@@ -59,9 +59,9 @@ export function hopY(z: number, hop = 0.4) {
  * the stair's slope, over the nosings before them all the way up, and its top no higher than their head (the owner's, his futon's, measured:
  * tests/bdd/stair-way's)
  */
-export const CARRY_UP = { lean: 0.35, tip: 0.3 } as const
+export const STAIR_LOAD = { lean: 0.35, tip: 0.3 } as const
 /**
- * How much of CARRY_UP one carrying a load before them is leant back and tips it at depth `z` (0..1; their feet's middle; the load's near face
+ * How much of STAIR_LOAD one carrying a load before them is leant back and tips it at depth `z` (0..1; their feet's middle; the load's near face
  * `near` out before their feet, `len` long, the door's units): as the stair rises under it from its foot (the nosings' line from its near face
  * to its far end, of the stair's slope: from before the door, as its far end comes over the first riser); level again over the last tread,
  * as they come up onto the landing

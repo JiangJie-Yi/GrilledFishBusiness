@@ -59,7 +59,7 @@ export function onStair(door: THREE.Object3D, par: THREE.Object3D, p: THREE.Vect
   return out
 }
 const DS = new THREE.Vector3()
-/** how far into the stair's lean and tip (game/staff/stairWay's CARRY_UP, carryTilt) one going up it with a load before them is (0..1), `back`
+/** how far into the stair's lean and tip (game/staff/stairWay's STAIR_LOAD, carryTilt) one going up it with a load before them is (0..1), `back`
  * behind the door's pane (onStair's): the load's near face `near` out before their feet, `len` long, the world's */
 export function carryTiltAt(door: THREE.Object3D, back: number, near: number, len: number) {
   const k = 1 / (door.getWorldScale(DS).x || 1)
