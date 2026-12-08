@@ -150,8 +150,8 @@ const PART_BASE: Record<'coat' | 'apron' | 'trousers' | 'headband', [number, num
 }
 type Pic = CanvasImageSource & { width: number; height: number }
 /** what of him is dressed, found as he's made: his atlas's material, the pictures it was made with (his body's, his headband's), his
- * towel's vertices in his one shape (their colour as made) */
-const DRESS: { mat: THREE.Material | null; body: Pic | null; bands: Pic[]; towel: { geo: THREE.BufferGeometry; from: number; count: number; was: Float32Array }[]; worn: string
+ * towel's vertices in his one shape (their colour as made, and (item 1352) their places as made: `at`) */
+const DRESS: { mat: THREE.Material | null; body: Pic | null; bands: Pic[]; towel: { geo: THREE.BufferGeometry; from: number; count: number; was: Float32Array; at: Float32Array }[]; worn: string
   /** (item 1244) the regions' picture he was last dressed by, and whether he's in his yukata now (out of his bath, till he's up again) */
   regions: Pic | null; yukata: boolean } =
   { mat: null, body: null, bands: [], towel: [], worn: '', regions: null, yukata: false }
@@ -268,6 +268,24 @@ export function dressBoss(outfit: Outfit, regions: Pic | null) {
       else a.set(t.was, t.from * 3)
       col.addUpdateRange(t.from * 3, t.count * 3)
       col.needsUpdate = true
+    }
+  }
+  // (item 1352, the owner's 「老闆在休息時，如果有洗澡一定得換衣服」: his work's hand towel, tucked under his apron's cord at his right, put
+  // by with his clothes: in his nightwear it was on him still, a white flap at his hip over the sash (the nightwear's his body's picture
+  // painted again, the towel a piece of its own): its vertices all at its middle while he's in it (nothing of it drawn), as made out of it)
+  if (swap) {
+    for (const t of DRESS.towel) {
+      const pos = t.geo.attributes.position as THREE.BufferAttribute
+      const a = pos.array
+      if (!(a instanceof Float32Array)) continue
+      if (DRESS.yukata) {
+        let x = 0, y = 0, z = 0
+        for (let i = 0; i < t.count; i++) { x += t.at[i * 3]; y += t.at[i * 3 + 1]; z += t.at[i * 3 + 2] }
+        x /= t.count; y /= t.count; z /= t.count
+        for (let i = t.from; i < t.from + t.count; i++) { a[i * 3] = x; a[i * 3 + 1] = y; a[i * 3 + 2] = z }
+      } else a.set(t.at, t.from * 3)
+      pos.addUpdateRange(t.from * 3, t.count * 3)
+      pos.needsUpdate = true
     }
   }
 }
@@ -479,8 +497,11 @@ function morningBeatOf(bd: BedTrip): MorningBeat | null {
   return bd.phase === 'toDress' ? 'toDoor' : bd.phase === 'dressing' ? 'change' : bd.phase === 'fromDress' ? 'out' : bd.phase === 'tie' ? 'tie' : null
 }
 /** (items 1110, 1111) sat up in his futon: how far back he leans (of lying flat, 0.38 it was, stood up about his feet), and how far up him the
- * quilt is (of pulled up to his chin: pushed down to his lap, his legs under it) */
-const SIT_LIE = 0.1, COVER_SIT = 0.5
+ * quilt is (of pulled up to his chin: pushed down to his lap, his legs under it). (items 1352, 1357, the owner's 「避免棉被穿過身體」: at 0.5
+ * its head end stood up through his belly and its swell was as high as his chest, as he sat and as he lay back down; this far down it's
+ * over his legs to his lap, its swell lowered to his waist (bossBed.tsx's BossFuton lowers it pulled down under a fifth), and nothing of
+ * him through it sat up or lying back: tests/e2e/_quiltsit1357.mjs) */
+const SIT_LIE = 0.1, COVER_SIT = 0.18
 /** (dev) sent to bed now, however tired */
 const TO_BED = { now: false }
 /** (dev: `__bossAway.on = false`, as it was before item 659a's second follow-up: put down away from his place (or carried, or on his way
@@ -1315,7 +1336,8 @@ function styledBoss(scene: THREE.Group, fan: THREE.Object3D) {
       let from = 0
       for (let i = 0; i < k; i++) from += pieces[i].geo.attributes.position.count
       const count = pieces[k].geo.attributes.position.count
-      return { geo: mesh.geometry, from, count, was: (mesh.geometry.attributes.color.array as Float32Array).slice(from * 3, (from + count) * 3) }
+      return { geo: mesh.geometry, from, count, was: (mesh.geometry.attributes.color.array as Float32Array).slice(from * 3, (from + count) * 3),
+        at: (mesh.geometry.attributes.position.array as Float32Array).slice(from * 3, (from + count) * 3) }
     })
     for (const p of pieces) p.geo.dispose()
     mesh.castShadow = true
