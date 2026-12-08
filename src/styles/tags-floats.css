@@ -240,18 +240,26 @@
 }
 
 /* short message over the stage (e.g. the fire is full) */
+/* (item 1369, the owner's 「記得斷行避免超出」: a long one goes on over more lines, as wide as its words or 720px at the most and never past
+   the stage, its words the same size; on one line, the menu too short to open (95 characters) ran 514px out past its pill and off the
+   screen. Its corners a one-line pill's, so a short one looks as ever) */
 .notice {
   position: absolute;
   left: 50%;
   bottom: 120px;
-  max-width: calc(100% - 32px);
+  width: max-content;
+  max-width: min(720px, calc(100% - 32px));
+  box-sizing: border-box;
   margin: 0;
   padding: 8px 18px;
-  border-radius: 999px;
+  border-radius: 19px;
   background: rgb(59 42 32 / 0.88);
   color: var(--washi);
   font-size: 15px;
-  white-space: nowrap;
+  line-height: 1.45;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
   transform: translate(-50%, 8px);
   opacity: 0;
   pointer-events: none;

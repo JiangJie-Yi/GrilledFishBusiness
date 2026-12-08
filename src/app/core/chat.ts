@@ -61,7 +61,9 @@ export function useChatCore() {
   const say = (text: string) => {
     setNotice(text)
     window.clearTimeout(noticeTimer.current)
-    noticeTimer.current = window.setTimeout(() => setNotice(null), 2600)
+    // (item 1369: up long enough to be read, a long one over more lines (the menu too short to open, 95 characters, was gone in the 2.6 s a
+    // short one has): about a tenth of a second a character, 10 s at the most)
+    noticeTimer.current = window.setTimeout(() => setNotice(null), Math.min(10000, Math.max(2600, text.length * 90)))
   }
   return { chat, chatId, chatPinned, lang, langRef, notice, ordered, phoneRef, say, setChat, setLang, talk }
 }
