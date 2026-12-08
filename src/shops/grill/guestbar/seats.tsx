@@ -42,8 +42,11 @@ export const SEAT_SHIFT = new THREE.Vector3()
 export const BENCH_AT = Array.from({ length: BENCH_SEATS }, () => new THREE.Vector3())
 export const BENCH_A = new THREE.Vector3(), BENCH_B = new THREE.Vector3()
 export const STOOL_PULL_S = 0.25, STOOL_STEP_S = 0.3, STOOL_SLIDE_S = 0.4, STOOL_HOME_AT = 0.4
-/** the way back from a place's stool toward the aisle (level) */
-export const backOf = (st: { stool: THREE.Vector3; aisle: THREE.Vector3 }) => st.aisle.clone().sub(st.stool).setY(0).normalize()
+/** the way back from a place's stool toward the aisle (level); (item 1342) into `out` if given (a vector kept for it, for a caller every
+ * frame), else into a new one */
+export const backOf = (st: { stool: THREE.Vector3; aisle: THREE.Vector3 }, out = new THREE.Vector3()) => out.copy(st.aisle).sub(st.stool).setY(0).normalize()
+/** (item 1342) a stool's way back, worked out in this for each stool every frame (Stools), read off at once */
+const STOOL_BACK = new THREE.Vector3()
 export type Shown = { payK?: number; id: number; seat: number; phase: 'enter' | 'sit' | 'leave' | 'wcGo' | 'wcIn' | 'wcWash' | 'wcBack'; t: number
   /** (in a toilet) sat on it just now; whether they switched its light on going in (and so put it out after, if they're the last); their
    * way out from it to the washstand once they're up (and how far along it, in seconds walked) */
@@ -448,7 +451,7 @@ export const Stools = memo(function Stools({ seats }: { seats: ReturnType<typeof
       const o = pulls.current[n]
       if (!o) return
       const k = SEAT_PULL.get(n) ?? -STOOL_TUCK
-      const b = backOf(st)
+      const b = backOf(st, STOOL_BACK)
       if (Math.abs(o.position.x - b.x * k) > 1e-5 || Math.abs(o.position.z - b.z * k) > 1e-5) o.position.set(b.x * k, 0, b.z * k)
     })
   })

@@ -1371,9 +1371,11 @@ const HEAD_END = 1
 export const seatTurn = (seat: number) => {
   const st = GRILL_SEATS[seat]
   if (!st) return 0
-  const a = LAY.clone().normalize(), b = GRILL_COUNTERS[st.counter].along.clone().normalize().multiplyScalar(HEAD_END)
+  const a = TURN_A.copy(LAY).normalize(), b = TURN_B.copy(GRILL_COUNTERS[st.counter].along).normalize().multiplyScalar(HEAD_END)
   return Math.atan2(a.z * b.x - a.x * b.z, a.dot(b))
 }
+/** (item 1342) seatTurn's two ways, worked out in these, not in two new vectors a call (it's asked for every plate set down, every frame) */
+const TURN_A = new THREE.Vector3(), TURN_B = new THREE.Vector3()
 /**
  * The takeaways and deliveries waiting (game/takeout, the owner's): Roasting takes the order, packs its food into the box at the plating place
  * (TAKEOUT_SPOT: the plating place's second slot, toward the chef, free) and marks it ready; GuestBar3D walks the one waiting to the till, has
@@ -1816,7 +1818,7 @@ const STREET_Y = DOOR_STEPS[DOOR_STEPS.length - 1][1], PLINTH_OUT = 0.03
  * its steps (item 410: one going out stood on the air over them); anywhere else out past the building's face, on the street's earth */
 export function genkanY(cs: Counter[], p: THREE.Vector3) {
   if (!inGenkan(cs, p)) {
-    const c0 = cs[0], d = p.clone().sub(c0.at)
+    const c0 = cs[0], d = GENKAN_D.copy(p).sub(c0.at)
     const out = d.dot(c0.along) - c0.length / 2 - GENKAN.along[1], l = d.dot(c0.lay)
     if (out > 0.01 && l > GENKAN.lay[0] - 0.01 && l < GENKAN.lay[1]) for (const [to, y] of DOOR_STEPS) if (out <= to) return y
     // (item 1189, the owner's 「人會浮空」: out to either side of the door's way, or further out than its steps and bed reach, it gave the
@@ -1825,17 +1827,20 @@ export function genkanY(cs: Counter[], p: THREE.Vector3) {
     if (out > PLINTH_OUT) return STREET_Y
     return 0
   }
-  const c0 = cs[0], d = p.clone().sub(c0.at)
+  const c0 = cs[0], d = GENKAN_D.copy(p).sub(c0.at)
   const a = d.dot(c0.along) - c0.length / 2, l = d.dot(c0.lay)
   const on = a > GENKAN_RUG.along[0] && a < GENKAN_RUG.along[1] && l > GENKAN_RUG.lay[0] && l < GENKAN_RUG.lay[1]
   return -GENKAN.depth + (on ? GENKAN_RUG.top : 0)
 }
 /** whether a point (the bar's frame) is down in the genkan */
 export function inGenkan(cs: Counter[], p: THREE.Vector3) {
-  const c0 = cs[0], d = p.clone().sub(c0.at)
+  const c0 = cs[0], d = IN_GENKAN_D.copy(p).sub(c0.at)
   const a = d.dot(c0.along) - c0.length / 2, l = d.dot(c0.lay)
   return a > GENKAN.along[0] && a < GENKAN.along[1] + 0.01 && l > GENKAN.lay[0] - 0.01 && l < GENKAN.lay[1]
 }
+/** (item 1342) a point less the first counter's middle, for genkanY and for inGenkan (which genkanY asks first): worked out in these, not in a
+ * new vector a call (they're asked for everyone walking about the shop, every frame); only numbers read off them */
+const GENKAN_D = new THREE.Vector3(), IN_GENKAN_D = new THREE.Vector3()
 /** where the first counter's aisle meets another counter's (the aisle behind its stools) */
 export function aisleCornerOf(cs: Counter[], c: Counter) {
   const c0 = cs[0]
