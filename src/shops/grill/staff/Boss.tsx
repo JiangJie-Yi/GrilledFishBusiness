@@ -503,7 +503,8 @@ const FOLD_BACK = 0.36, FOLD_BOW = 0.45, FOLD_AT = new THREE.Vector3()
  * `near` out before his feet (his belly comes out 0.42 at its height, more as he waddles: 4 cm clear of it then), its underside `low` off the
  * floor (its quilt's top under his chin, his head's front there 0.3 out); his palms on its far end low down either side (HELD_PALM, its own
  * units: across, up off its underside, out from the mattress's end, a mitten's half its depth and 2 cm: a centimetre, the mittens' backs
- * were 6 mm into that end as he carried it), under the pillow
+ * were 6 mm into that end as he carried it); the pillow on the folded quilt, over the mattress's end nearer him (bossBed's BossFuton,
+ * PILLOW_FOLD)
  */
 const HELD = { near: 0.48, low: 0.4 }
 const HELD_PALM = new THREE.Vector3(0.21, 0.075, 0.054)
