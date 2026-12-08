@@ -248,9 +248,11 @@ export const Reputation = memo(function Reputation({ open, lang, rating, visits,
               </dl>
             </div>
             {/* (the work used under a licence that asks for its author to be named (item 1242, the owner's 「這樣太佔區域空間，而且要說使用
-                3D模型」: a card each, 96 to 146 px tall, its changes broken onto two to four lines): one card, two lines a piece, neither ever
-                broken (FitLine): what it is in the shop and its title; its author and what was changed in it (CC BY asks that changes be
-                said); the licence and where they're from, the same for all of them, said once under them. Two tabs where its heading was
+                3D模型」: a card each, 96 to 146 px tall, its changes broken onto two to four lines): one card, two lines a piece (item 1355, the
+                owner's 「字型大小請一致，如果有超過就斷行」: each kept to one line by FitLine, the long ones (an author's changes, a long title) were
+                set smaller than the rest; now each kind of line the one size in every row, onto a next line where it's too long, in this list
+                only): what it is in the shop and its title; its author and what was changed in it (CC BY asks that changes be said); the
+                licence and where they're from, the same for all of them, said once under them. Two tabs where its heading was
                 (item 1282, the owner's 「這邊做成頁籤，如果有使用到貼圖也算」): the 3D models used and the textures used (the sake barrels'
                 pictures, baked from a scan), each with its count) */}
             <nav className="rep-credit-tabs" role="tablist">
@@ -265,20 +267,18 @@ export const Reputation = memo(function Reputation({ open, lang, rating, visits,
               <ul>
                 {work.list.map((c) => (
                   <li key={c.title}>
-                    <FitLine><span className="rep-credit-what">{pick(c.what.zh, c.what.ja, c.what.en)}</span><b>「{c.title}」</b></FitLine>
-                    <FitLine className="rep-credit-by">
+                    <div><span className="rep-credit-what">{pick(c.what.zh, c.what.ja, c.what.en)}</span><b>「{c.title}」</b></div>
+                    <div className="rep-credit-by">
                       by {c.author}{work.same ? '' : <>・<a href={CC_BY_URL} target="_blank" rel="noopener noreferrer">{c.licence}</a>・{c.from}</>}・{pick(c.changed.zh, c.changed.ja, c.changed.en)}
-                    </FitLine>
+                    </div>
                   </li>
                 ))}
               </ul>
               {work.same && (
                 <p className="rep-credit-terms">
-                  <FitLine>
-                    {work.list.length > 1 ? pick('以上皆為 ', 'いずれも ', 'All ') : pick('以上為 ', '', '')}
-                    <a href={CC_BY_URL} target="_blank" rel="noopener noreferrer">{work.list[0].licence}</a>
-                    {pick(` 授權，取自 ${work.list[0].from}`, `、${work.list[0].from} より`, `, from ${work.list[0].from}`)}
-                  </FitLine>
+                  {work.list.length > 1 ? pick('以上皆為 ', 'いずれも ', 'All ') : pick('以上為 ', '', '')}
+                  <a href={CC_BY_URL} target="_blank" rel="noopener noreferrer">{work.list[0].licence}</a>
+                  {pick(` 授權，取自 ${work.list[0].from}`, `、${work.list[0].from} より`, `, from ${work.list[0].from}`)}
                 </p>
               )}
             </div>

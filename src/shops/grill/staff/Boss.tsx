@@ -11,7 +11,7 @@ import { airbrush, gradientMap } from '@/scene/people/Person3D'
 import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, type SkinPiece } from '@/scene/people/rigidSkin'
 import { getEdit } from '@/shops/grill/edit'
 import type { Lang } from '@/data/i18n'
-import { bedLineText, bossLineText, cashLineText, catFightLineText, catGoLineText, catTalkText, drinkLineText, lineIn, MORNING_PRAYER, munchLineText, phoneLine, bookLine, nextBossLine, tasteLineText, tasteVerdict, verdictLineText, type BossNow, type BossSituation } from '@/data/bossLines'
+import { bedLineText, bossLineText, cashLineText, catFightLineText, catGoLineText, catTalkText, drinkLineText, lineIn, PRAYERS, munchLineText, phoneLine, bookLine, nextBossLine, tasteLineText, tasteVerdict, verdictLineText, type BossNow, type BossSituation } from '@/data/bossLines'
 import { bossSituation } from '@/game/staff/talkTime'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { OWNER_BATH, bathOf, bathedTonight, bookBath, rebookBath } from '@/game/staff/dormBath'
@@ -32,7 +32,7 @@ import { dormDoing } from '@/game/staff/dormLife'
 import { businessDay } from '@/game/world/weather'
 import { BOSS_BODY, bossWorn, layBeat, riseBeat, sleepsDown, wakesUp, shaken, shakenAwake, sleepsAgain, relieBeat, RISE_S, changeS, nightwearAt, tieBeat, tieS,
   type MorningBeat } from '@/game/staff/bossStamina'
-import { CLAPS, PRAY_S, morningPrayDue, prayBeat, praysTonight } from '@/game/staff/bossPrayer'
+import { CLAPS, PRAY_HOLD, morningPrayDue, prayBeat, prayHoldFor, prayerKind, prayerPick, praySFor, praysTonight } from '@/game/staff/bossPrayer'
 import { clapSound } from '@/shops/grill/sounds/restroomSound'
 import { footDust, newSteps } from '@/scene/effects/DustPuffs'
 import { TILL_FLOAT, tillSettled } from '@/game/money/till'
@@ -72,6 +72,8 @@ const bossName = () => SPEAKERS.get('owner') ?? '老闆'
  * taken hold of and carried (item 635). His clothes are chosen upstairs at the closet or the chest (item 636, the owner's 「老闆的衣服要上
  * 樓點衣櫃才能」: a click on him opened them) */
 const pick3 = (zh: string, ja: string, en: string) => { const l = document.documentElement.lang; return l.startsWith('ja') ? ja : l.startsWith('en') ? en : zh }
+/** (item 1359) the prayer he said last, of each kind (its index in data/bossLines' PRAYERS): not the same one next time */
+const PRAYED: Record<'morning' | 'night' | 'quiet', number> = { morning: -1, night: -1, quiet: -1 }
 /** the hands over him (item 624, the owner's 「hover 會變成手的符號，需另外設計 cursor」): shaking him awake, taking hold, holding him up */
 const CURSOR_SHAKE = glyphCursor('handShake', [8, 8]), CURSOR_GRAB = glyphCursor('handOpen', [8, 8]), CURSOR_HOLD = glyphCursor('handFist', [8, 8])
 /** (item 624) how long he stirs, woken with nothing to get up for, before he's off again (ms); (item 635) how high he's held off the floor
@@ -316,8 +318,10 @@ const doorLast = (pts: THREE.Vector3[], len: number) => {
  * game/staff/dormBath's turn); then 'go' from the door to his futon, or 'upstairs' to her (item 637) */
 /** (item 1343) up in his nightwear: 'toDress' to the staff's door and through it; 'dressing' behind it at the stair's foot, out of sight,
  * changing into his day's clothes; 'fromDress' out again before it; 'tie' there, his tenugui's knot pulled tight; then the shrine or home */
+/** (item 1352) to bed in his day's clothes with his bath had tonight: 'toUndress' to the staff's door and through it; 'undressing' behind it,
+ * out of sight, into his nightwear; then 'go' from the door to his futon as from his bath */
 type BedTrip = { phase: 'off' | 'go' | 'lay' | 'sleep' | 'rise' | 'awake' | 'relie' | 'back' | 'up' | 'upstairs' | 'toPray' | 'pray' | 'fromPray' | 'toTill' | 'till' | 'toCat' | 'cat' | 'bathUp' | 'bathing'
-    | 'toDress' | 'dressing' | 'fromDress' | 'tie'; pts: THREE.Vector3[]; len: number; d: number; t: number
+    | 'toDress' | 'dressing' | 'fromDress' | 'tie' | 'toUndress' | 'undressing'; pts: THREE.Vector3[]; len: number; d: number; t: number
   /** (item 1343) the staff's door from his futon's night (his parent's frame): behind it at the stair's foot, and the floor before it; whether
    * he got up in his nightwear (sat up in it: game/staff/bossStamina's nightwearAt); wanted as he dresses (each beat of it quicker) */
   dressAt?: { door: THREE.Vector3; front: THREE.Vector3 }; nightwear?: boolean; rush?: boolean
@@ -342,7 +346,7 @@ type BedTrip = { phase: 'off' | 'go' | 'lay' | 'sleep' | 'rise' | 'awake' | 'rel
   roomSide?: number
   /** (item 1201) his way to his futon kept while he's gone to the shrine (to go back by, wanted); which way he faces there; the business day
    * he last went (once a night); how many claps so far */
-  goPts?: THREE.Vector3[]; prayYaw?: number; prayDay?: number; claps?: number
+  goPts?: THREE.Vector3[]; prayYaw?: number; prayDay?: number; claps?: number; prayHold?: number
   /** (item 1243) the morning's prayer, not the night's: home from the shrine (by the bar's gate to his place), not to his futon; since when */
   morning?: boolean; amAt?: number }
 /** (item 1201) how far before the shrine's wall he stands to pray (the world's), and how far he bows (radians): measured (tests/e2e/
@@ -1440,9 +1444,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       // (nor at the shrine of a morning (item 1243): what he says there is his prayer)
       // (item 1343: nor up off his futon to change behind the staff's door, behind it unseen, or tying his tenugui out before it: his word as
       // he set off (「先去換個衣服。」) was gone again a tenth of a second after, under 「哼～哼哼～」, and 「鹽……鹽放哪去了？」 came from
-      // behind the shut door)
+      // behind the shut door; item 1352: nor on his way there to change for the night, or behind it)
       const ph = bed.current.phase
-      if (ph === 'toPray' || ph === 'pray' || ph === 'toDress' || ph === 'dressing' || ph === 'fromDress' || ph === 'tie') { h = window.setTimeout(next, 1500); return }
+      if (ph === 'toPray' || ph === 'pray' || ph === 'toDress' || ph === 'dressing' || ph === 'fromDress' || ph === 'tie' || ph === 'toUndress' || ph === 'undressing') { h = window.setTimeout(next, 1500); return }
       const s = bossSituation(getClock().minute, open)
       // (item 1234, the owner's 「然後老闆有時會講一些話跟自己做的事情不符的狀況。」: of this time's lines, one that fits what's so just now
       // (bossNow); none (all said, or none fits): quiet a little longer)
@@ -1708,6 +1712,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   /** (item 1244) his turn in the bath booked, waited for at his round: where he goes after it, and how long his way up to it takes (the
    * clock's minutes at the game's speed now: he sets off that long before it) */
   const bathWait = useRef<{ then: 'bed' | 'her'; travel: number; since: number } | null>(null)
+  // (item 1358) his night as the editor opened on him in his futon (when he fell asleep, whether in his nightwear): back in it as it shuts
+  const editSlept = useRef<{ since: number; nightwear: boolean } | null>(null)
   /** (item 770) whether tonight's hour together at the bar was still to come last frame: just over, he's off to his futon if worn out */
   const hourWasDue = useRef(false)
   /** (item 635, the owner's 「老闆可以用滑鼠左鍵拖曳」) him carried by the pointer: where it is, where he was taken from (his parent's frame);
@@ -1865,8 +1871,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     if (!m) return
     // (out on the floor serving, drawn there by GuestBar3D: not here at his place meanwhile)
     // (nor while he's upstairs with her (item 637), or in the bath up there (item 1244))
-    // (item 1343: nor while he's changing behind the staff's door of a morning)
-    m.visible = !OWNER_OUT.on && bed.current.phase !== 'upstairs' && bed.current.phase !== 'bathing' && bed.current.phase !== 'dressing'
+    // (item 1343: nor while he's changing behind the staff's door of a morning; item 1352: or of a night)
+    m.visible = !OWNER_OUT.on && bed.current.phase !== 'upstairs' && bed.current.phase !== 'bathing' && bed.current.phase !== 'dressing' && bed.current.phase !== 'undressing'
     // (nor through his own eyes (item 769, the owner's 「第一人稱應該看不到老闆自己對話」): his words, gulps and coins floated in front of
     // the camera that is his eyes)
     const own = VIEW_NOW.id === 'boss'
@@ -2252,10 +2258,30 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // (item 1213: and on his way to the till after closing)
     // (item 1204: and on his way out to a cat at the door, and crouched by it there)
     // (item 1243: and on his way to the shrine of a morning)
-    // (item 1343: and to the staff's door to change of a morning, and out again)
+    // (item 1343: and to the staff's door to change of a morning, and out again; item 1352: and of a night)
     BOSS_BED.passing = !edit && ((bd.phase === 'back' && !!bd.home) || bd.phase === 'toTill' || bd.phase === 'toCat' || bd.phase === 'cat' || (bd.phase === 'toPray' && !!bd.morning)
-      || bd.phase === 'toDress' || bd.phase === 'fromDress')
-    if (edit && bd.phase !== 'off') { bd.phase = 'off'; ff.on = false; BOSS_BODY.bed = 'off'; setAsleep(false); s.x = 0; s.z = 0; s.y = 0; NIGHT_WITH.up = false }
+      || bd.phase === 'toDress' || bd.phase === 'fromDress' || bd.phase === 'toUndress')
+    // (item 1358, the owner's 「我發現老闆在睡覺時，我按G編輯模式回來後，他人就瞬間在固定的點上了，而非睡眠狀態。」: into the editor as he
+    // lies in his futon (laying it and getting in, asleep, shaken up sitting, back down), he's shown at his place for it as ever (his
+    // Movable's), his night kept (editSlept); out of it, back in his futon asleep where he lay, the quilt up over him, in his nightwear if he
+    // was, and on from there (rested, wanted or called, up he gets as he would have; else asleep on). Up off it already, or on his way
+    // anywhere, he's at his place after it, as before)
+    if (edit && bd.phase !== 'off') {
+      const lying = bd.phase === 'lay' || bd.phase === 'sleep' || bd.phase === 'awake' || bd.phase === 'relie' || (bd.phase === 'rise' && !!bd.sitOnly)
+      editSlept.current = lying && ff.on ? { since: BOSS_BODY.since, nightwear: DRESS.yukata } : null
+      bd.phase = 'off'; ff.on = false; BOSS_BODY.bed = 'off'; setAsleep(false); s.x = 0; s.z = 0; s.y = 0; NIGHT_WITH.up = false
+    } else if (!edit && editSlept.current) {
+      const was = editSlept.current
+      editSlept.current = null
+      if (bd.phase === 'off' && m.parent) {
+        const hd = Math.atan2(bd.head.x - bd.foot.x, bd.head.z - bd.foot.z)
+        bd.phase = 'sleep'; bd.t = 0; bd.lie = 1; bd.legs = 1; bd.lean = 0; bd.specs = true; bd.sitOnly = false; bd.wake = false; bd.stir = 0
+        ff.on = true; ff.unroll = 1; ff.pillow = 1; ff.cover = 1; ff.fold = 0
+        s.x = bd.feet.x; s.z = bd.feet.z; s.y = bd.off.y + FUTON.top * bd.bar; s.yaw = hd + Math.PI; s.vy = 0
+        bd.nightwear = was.nightwear; setBossYukata(was.nightwear)
+        BOSS_BODY.bed = 'asleep'; BOSS_BODY.since = was.since; setAsleep(true)
+      }
+    }
     // (item 1244: the editor: none of his bath kept, back in his clothes; and in them whenever the shop's open)
     if (edit && (BOSS_BATH.up || bathWait.current)) { BOSS_BATH.up = false; bathWait.current = null }
     if ((edit || open) && bd.phase === 'off') setBossYukata(false)
@@ -2377,7 +2403,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     }
     // ---- (item 1243, the owner's 「他說這句時，可以安排在早上拜拜時後」: 「神明保佑，今天生意興隆。」 was a line of his morning's muttering) the
     // morning's prayer: once a day between eight and noon (game/staff/bossPrayer's morningPrayDue), the shop shut, to the shrine: the same
-    // 二拝二拍手一拝 as some nights, a good day's trade asked for (data/bossLines' MORNING_PRAYER) at the claps; then home through the bar's
+    // 二拝二拍手一拝 as some nights, a good day's trade asked for (data/bossLines' PRAYERS, item 1359: of Ebisu) at the claps; then home through the bar's
     // gate. Up off his futon of a morning, from there across the room (at the futon's end, below); else from his place, free there as he
     // must be to go out to a cat (and no cat calling), the way he'd come home from the shrine (BOSS_BED.home) the other way
     const amPray = (fromPlace: boolean) => {
@@ -2405,7 +2431,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       if (!wayW || wayW.length < 2 || !end || Math.hypot(end.x - st.at.x, end.z - st.at.z) > 0.3) return false
       AM_PRAY.day = ckNow.day; PRAY_FORCE.am = false
       bd.pts = wayW.map((p) => par.worldToLocal(p.clone()))
-      bd.len = lengthOf(bd.pts); bd.d = 0; bd.t = 0; bd.claps = 0; bd.home = false; bd.lie = 0; bd.legs = 0; bd.lean = 0
+      bd.len = lengthOf(bd.pts); bd.d = 0; bd.t = 0; bd.claps = 0; bd.prayHold = undefined; bd.home = false; bd.lie = 0; bd.legs = 0; bd.lean = 0
       bd.morning = true; bd.amAt = performance.now(); bd.goPts = undefined
       const f = par.worldToLocal(st.at.clone().add(st.face)).sub(par.worldToLocal(st.at.clone()))
       bd.prayYaw = Math.atan2(f.x, f.z)
@@ -2445,6 +2471,59 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       BOSS_BED.wayW = pts.map((p) => par.localToWorld(p.clone()))
       setSay({ text: rush ? pick3('來了來了，換個衣服就來！', 'はいはい、着替えたらすぐ行く！', 'Coming! Just getting dressed!')
         : pick3('先去換個衣服。', 'さて、着替えてくるか。', 'Better get dressed.'), key: Date.now() })
+      return true
+    }
+    // ---- (item 1352, the owner's 「老闆在休息時，如果有洗澡一定得換衣服」: his bath had tonight and up again after it (woken, called to his
+    // fire: changed into his day's clothes behind the staff's door, item 1343), off to bed again later he went straight to his futon in them and
+    // slept in them) to the staff's door first from where he is, round all that's in the room (BOSS_BED.route), and through it to the stair's
+    // foot behind it, where he changes into his nightwear out of sight ('undressing'); then out and down to his futon the way he comes from his
+    // bath (downToFuton). A word as he sets off
+    const toUndress = (w: BossBedWay) => {
+      const par = m.parent, frame = BOSS_BED.frame
+      if (!par || !frame) return false
+      const mine = (p: THREE.Vector3) => par.worldToLocal(frame.localToWorld(p.clone()))
+      const at = bd.dressAt = { door: mine(w.door), front: mine(w.doorFront) }
+      const here = new THREE.Vector3(s.x, s.y, s.z), hereW = par.localToWorld(here.clone()), frontW = par.localToWorld(at.front.clone()).setY(hereW.y)
+      const way = BOSS_BED.route?.(hereW, frontW)
+      const pts = way && way.length >= 2 ? way.map((p) => par.worldToLocal(p.clone().setY(hereW.y))) : [here.clone(), at.front.clone()]
+      pts[0].copy(here)
+      pts[pts.length - 1].copy(at.front)
+      pts.push(at.door.clone())
+      bd.pts = pts; bd.len = lengthOf(pts); bd.d = 0; bd.t = 0
+      bd.door = doorLast(pts, bd.len)
+      bd.bathW = w; bd.rush = false; bd.home = false; bd.morning = false; bd.goPts = undefined
+      bd.lie = 0; bd.legs = 0; bd.lean = 0
+      bd.phase = 'toUndress'
+      BOSS_BODY.bed = 'going'; BOSS_BODY.since = performance.now()
+      BOSS_BED.wayW = pts.map((p) => par.localToWorld(p.clone()))
+      setSay({ text: pick3('澡洗過了，換上睡衣再睡。', '風呂は済んだし、寝間着に着替えて寝るか。', "Bath's done. Into my nightclothes, then bed."), key: Date.now() })
+      return true
+    }
+    // (item 1287: down from his bath, in his nightwear, from the staff's door's mouth round all that's there to where he stands at his futon's
+    // foot (bossBed's `down`), the futon laid there; item 1352: the same from behind the door, changed into his nightwear there)
+    const downToFuton = (w: BossBedWay) => {
+      const frame = BOSS_BED.frame, par = m.parent
+      if (!frame || !par) return false
+      setBossYukata(true)
+      const mine = (p: THREE.Vector3) => par.worldToLocal(frame.localToWorld(p.clone()))
+      bd.pts = w.down.map(mine)
+      bd.len = lengthOf(bd.pts)
+      bd.door = doorFirst(bd.pts)
+      bd.d = 0; bd.t = 0; bd.lie = 0
+      bd.foot = mine(w.foot); bd.head = mine(w.head)
+      bd.bar = bd.foot.distanceTo(bd.head) / FUTON.L
+      bd.feet = bd.foot.clone().lerp(bd.head, FEET_IN / FUTON.L)
+      bd.off = bd.foot.clone().lerp(bd.head, -0.14 / FUTON.L)
+      bd.roomSide = roomSideOf(mine(w.door), mine(w.doorFront), bd.foot, bd.head)
+      // (item 1343: the staff's door, to change behind it of a morning (toDress))
+      bd.dressAt = { door: mine(w.door), front: mine(w.doorFront) }
+      bd.phase = 'go'
+      TO_BED.now = false
+      BOSS_BODY.bed = 'going'; BOSS_BODY.since = performance.now()
+      STAFF_DOOR_HOLD.until = performance.now() + 1500
+      const dir = w.head.clone().sub(w.foot)
+      ff.foot.copy(w.foot); ff.yaw = Math.atan2(dir.x, dir.z)
+      ff.on = false; ff.unroll = 0; ff.pillow = 0; ff.cover = 0; ff.fold = 0
       return true
     }
     if (catFree && !CAT_FEED.call && !catTrip.current && (PRAY_FORCE.am || morningPrayDue(ckNow.day, ckNow.minute, AM_PRAY.day))) amPray(true)
@@ -2539,6 +2618,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         const slot = bookBath(BATH_NIGHT, OWNER_BATH, nowB + travel, nowB)
         bathWait.current = { then: 'bed', travel, since: performance.now() }
         if (slot.from - travel > nowB + 1) setSay({ text: pick3('浴室有人在用，先做別的。', '風呂は使用中か。先に他のことを。', "Someone's in the bath. Something else first."), key: Date.now() })
+      } else if (w && !DRESS.yukata && toUndress(w)) {
+        // (item 1352: his bath had tonight, in his day's clothes: to the staff's door first, into his nightwear behind it (toUndress))
       } else if (w) {
         const mine = (p: THREE.Vector3) => m.parent!.worldToLocal(frame.localToWorld(p.clone()))
         bd.pts = w.path.map(mine)
@@ -2598,7 +2679,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // (item 659 d: off his way (at his place, taken up, laying his futon), none of his giving way kept)
     const gv = giving.current
     const walking = bd.phase === 'go' || bd.phase === 'back' || bd.phase === 'up' || bd.phase === 'toPray' || bd.phase === 'fromPray' || bd.phase === 'toTill' || bd.phase === 'toCat'
-      || bd.phase === 'bathUp' || bd.phase === 'toDress' || bd.phase === 'fromDress'
+      || bd.phase === 'bathUp' || bd.phase === 'toDress' || bd.phase === 'fromDress' || bd.phase === 'toUndress'
     if (!(bedOn && walking) && (gv.k !== 1 || gv.x || gv.z || gv.for)) { Object.assign(gv, newGiving()); GOING.clear() }
     // (item 1201) some nights, at his futon's foot, to the shrine first: his way there round what's in the room (BOSS_BED.route), his way to
     // his futon kept; once a night, whether he gets there or not
@@ -2614,7 +2695,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       if (!way || way.length < 2 || way[way.length - 1].clone().setY(here.y).distanceTo(st.at) > 0.3) return false
       bd.goPts = bd.pts
       bd.pts = way.map((p) => m.parent!.worldToLocal(p.clone().setY(here.y)))
-      bd.len = lengthOf(bd.pts); bd.d = 0; bd.t = 0; bd.claps = 0
+      bd.len = lengthOf(bd.pts); bd.d = 0; bd.t = 0; bd.claps = 0; bd.prayHold = undefined
       const f = m.parent.worldToLocal(st.at.clone().add(st.face)).sub(m.parent.worldToLocal(st.at.clone()))
       bd.prayYaw = Math.atan2(f.x, f.z)
       bd.phase = 'toPray'
@@ -2662,7 +2743,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       if (walking) {
         if ((bd.phase === 'toPray' || bd.phase === 'fromPray') && prayCalledOff()) { /* (turned back: on below along it) */ }
         // (along his way; wanted on the way there, he turns back)
-        if ((bd.phase === 'go' || bd.phase === 'up' || bd.phase === 'bathUp') && (BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since)) {
+        // (item 1352: and on his way to the staff's door to change for the night, in his day's clothes still)
+        if ((bd.phase === 'go' || bd.phase === 'up' || bd.phase === 'bathUp' || bd.phase === 'toUndress') && (BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since)) {
           // (item 1244: on his way up to his bath, his turn given up: booked again when he's next off to bed)
           if (bd.phase === 'bathUp') BATH_NIGHT.slots.delete(OWNER_BATH)
           // (item 1287: down from his bath, on his way from the staff's door to his futon: home from where he is, out of his yukata; item 1343:
@@ -2751,16 +2833,21 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         }
         else if (p.distanceTo(was) > 1e-5) toward(Math.atan2(p.x - was.x, p.z - was.z), 8)
         if (bd.d >= bd.len - 1e-6) {
+          // (item 1352: up to her with his bath had tonight, in his day's clothes still: into his nightwear on the stair, out of sight, before
+          // the room upstairs has him by her (OwnerBeside's figure dressed as he is))
+          if (bd.phase === 'up' && !DRESS.yukata && bathedTonight(BATH_NIGHT, OWNER_BATH, minutesNow())) setBossYukata(true)
           if (bd.phase === 'up') { bd.phase = 'upstairs'; bd.t = 0; NIGHT_WITH.up = true; NIGHT_WITH.at = performance.now(); BOSS_BODY.bed = 'asleep'; BOSS_BODY.since = performance.now() }
           // (item 1244: through the staff's door, up the stair to his bath: the room upstairs has him from here)
           else if (bd.phase === 'bathUp') { bd.phase = 'bathing'; bd.t = 0; BOSS_BATH.up = true; BOSS_BATH.upMin = minutesNow() }
           // (item 1343: through the staff's door to the stair's foot behind it: changing there, out of sight (not drawn from this frame: the
           // door's still open behind him); out again in his clothes, before it: his tenugui tied fast)
           else if (bd.phase === 'toDress') { bd.phase = 'dressing'; bd.t = 0; m.visible = false }
+          // (item 1352: through the staff's door for the night: behind it, out of sight, into his nightwear)
+          else if (bd.phase === 'toUndress') { bd.phase = 'undressing'; bd.t = 0; m.visible = false }
           else if (bd.phase === 'fromDress') { bd.phase = 'tie'; bd.t = 0 }
           else if (bd.phase === 'go' && startPray()) { /* (item 1201: to the shrine first) */ }
           else if (bd.phase === 'go' || bd.phase === 'fromPray') { bd.phase = 'lay'; bd.t = 0; bd.goPts = undefined; BOSS_BODY.bed = 'laying'; BOSS_BODY.since = performance.now(); ff.on = true }
-          else if (bd.phase === 'toPray') { bd.phase = 'pray'; bd.t = 0; bd.claps = 0 }
+          else if (bd.phase === 'toPray') { bd.phase = 'pray'; bd.t = 0; bd.claps = 0; bd.prayHold = undefined }
           // (item 1213: at the cashier's place behind the chair: up onto it)
           else if (bd.phase === 'toTill' && tr) { bd.phase = 'till'; bd.t = 0; tr.stage = 'sit'; tr.t = 0; tr.yaw0 = s.yaw }
           // (item 1204: by the cat: down by it)
@@ -2892,10 +2979,18 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         while ((bd.claps ?? 0) < CLAPS.length && bd.t >= CLAPS[bd.claps ?? 0]) {
           clapSound(m.getWorldPosition(new THREE.Vector3()))
           bd.claps = (bd.claps ?? 0) + 1
-          // (item 1243: of a morning, a good day's trade asked for)
-          if (bd.claps === CLAPS.length) setSay({ text: bd.morning ? lineIn(MORNING_PRAYER, lang) : pick3('今天也平安收工，謝謝神明保佑。', '今日も一日、無事に終わりました。ありがとうございます。', 'Another day done safe and sound. Thank you.'), key: Date.now() })
+          // (item 1243: of a morning, a good day's trade asked for; item 1359, the owner's 「…神明是帶來豐收的惠比壽七福神。」: to Ebisu by name,
+          // one of several, not the one said last time; of a night thanks for the day, or after a day with no one in (or no shop open: open
+          // within the last 12 hours) the next one asked for. His palms together till it's all said, at his pace (prayHoldFor))
+          if (bd.claps === CLAPS.length) {
+            const tw = talkWas.current, kind = prayerKind(!!bd.morning, ckNow.day * DAY_M + ckNow.minute - tw.lastOpen < 12 * 60, tw.firstIn)
+            const i = prayerPick(PRAYERS[kind].length, Math.random(), PRAYED[kind]), text = lineIn(PRAYERS[kind][i], lang)
+            PRAYED[kind] = i
+            bd.prayHold = prayHoldFor(typedMs(text, crewPace('owner')))
+            setSay({ text, key: Date.now() })
+          }
         }
-        if (!prayCalledOff() && bd.t >= PRAY_S) {
+        if (!prayCalledOff() && bd.t >= praySFor(bd.prayHold ?? PRAY_HOLD)) {
           if (bd.morning) amHome()
           else { bd.phase = 'fromPray'; bd.pts = bd.pts.slice().reverse(); bd.d = 0 }
         }
@@ -2915,6 +3010,18 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           if (m.parent) BOSS_BED.wayW = bd.pts.map((p) => m.parent!.localToWorld(p.clone()))
           STAFF_DOOR_HOLD.until = performance.now() + 1500
         } else if (!at) { bd.nightwear = false; bd.rush = false; offUp() }
+      } else if (bd.phase === 'undressing') {
+        // (item 1352: behind the staff's door (the stair's pane in its doorway hides him), out of his clothes and into his nightwear, his
+        // tenugui off, as long as he takes to dress of a morning; then out and down to his futon as from his bath (downToFuton). Wanted
+        // meanwhile (the shop opening, the player at his fire): out again the way he went in, in his clothes still, back to his fire)
+        bd.t += dt
+        const w = bd.bathW
+        if (BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since || open || !w) {
+          bd.phase = 'back'; bd.pts = bd.pts.slice().reverse(); bd.d = 0; BOSS_BODY.bed = 'off'; bd.door = doorFirst(bd.pts)
+          STAFF_DOOR_HOLD.until = performance.now() + 900
+        } else if (bd.t >= changeS(false) && downToFuton(w)) {
+          setSay({ text: pick3('換好了，睡覺睡覺。', 'よし、着替えた。寝るか。', 'There. Bed.'), key: Date.now() })
+        }
       } else if (bd.phase === 'tie') {
         // (item 1343: out before the staff's door in his clothes, turned to the room as he came out: his tenugui's knot pulled tight behind his
         // head, his apron smoothed (tieHands, below); then on (the shrine of a morning, or his fire))
@@ -2938,28 +3045,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
             bd.phase = 'upstairs'; bd.t = 0; NIGHT_WITH.up = true; NIGHT_WITH.at = performance.now(); BOSS_BODY.bed = 'asleep'; BOSS_BODY.since = performance.now()
           } else if (w && frame && m.parent) {
             BOSS_BATH.up = false
-            setBossYukata(true)
-            const mine = (p: THREE.Vector3) => m.parent!.worldToLocal(frame.localToWorld(p.clone()))
-            // (item 1287: from the door's mouth round all that's there to where he stands at its foot (bossBed's `down`))
-            bd.pts = w.down.map(mine)
-            bd.len = lengthOf(bd.pts)
-            bd.door = doorFirst(bd.pts)
-            bd.d = 0; bd.t = 0; bd.lie = 0
-            bd.foot = mine(w.foot); bd.head = mine(w.head)
-            bd.bar = bd.foot.distanceTo(bd.head) / FUTON.L
-            bd.feet = bd.foot.clone().lerp(bd.head, FEET_IN / FUTON.L)
-            bd.off = bd.foot.clone().lerp(bd.head, -0.14 / FUTON.L)
-            bd.roomSide = roomSideOf(mine(w.door), mine(w.doorFront), bd.foot, bd.head)
-            // (item 1343: the staff's door, to change behind it of a morning (toDress))
-            bd.dressAt = { door: mine(w.door), front: mine(w.doorFront) }
-            bd.phase = 'go'
-            TO_BED.now = false
-            BOSS_BODY.bed = 'going'; BOSS_BODY.since = performance.now()
-            STAFF_DOOR_HOLD.until = performance.now() + 1500
+            // (item 1287: from the door's mouth round all that's there to where he stands at its foot (bossBed's `down`), in his yukata)
+            downToFuton(w)
             setSay({ text: pick3('啊～洗完澡真舒服。', 'ああ～、いい湯だった。', 'Ahh, that was a good soak.'), key: Date.now() })
-            const dir = w.head.clone().sub(w.foot)
-            ff.foot.copy(w.foot); ff.yaw = Math.atan2(dir.x, dir.z)
-            ff.on = false; ff.unroll = 0; ff.pillow = 0; ff.cover = 0; ff.fold = 0
           } else { BOSS_BATH.up = false; bd.phase = 'back'; bd.pts = bd.pts.slice().reverse(); bd.d = 0; BOSS_BODY.bed = 'off'; bd.door = doorFirst(bd.pts); STAFF_DOOR_HOLD.until = performance.now() + 900 }
         }
       } else if (bd.phase === 'upstairs') {
@@ -3154,10 +3242,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       m.parent.localToWorld(CAT_FEED.boss.set(s.x, s.y, s.z))
       BOSS_BED.drivenAt = bd.phase === 'toCat' || bd.phase === 'back' ? DRIVEN_AT.copy(CAT_FEED.boss) : null
     } else if (!edit && m.parent && (bd.phase === 'go' || bd.phase === 'up' || bd.phase === 'bathUp' || bd.phase === 'back' || bd.phase === 'toPray'
-      || bd.phase === 'fromPray' || bd.phase === 'toTill')) {
+      || bd.phase === 'fromPray' || bd.phase === 'toTill' || bd.phase === 'toDress' || bd.phase === 'toUndress')) {
       // (item 1243: and to the shrine of a morning and home from it, through the bar's gate; item 1287: and on all his own ways out of the
       // kitchen and back in through it (to his futon, up to his bath or to her, home after, to the till): it swung only for those, and he
-      // went through its shut leaf, his legs in it to the knee)
+      // went through its shut leaf, his legs in it to the knee; item 1352: and to the staff's door to change, of a morning (item 1343's way
+      // there from his futon) and of a night (from his fire, through the bar's gate))
       BOSS_BED.drivenAt = m.parent.localToWorld(DRIVEN_AT.set(s.x, s.y, s.z))
     } else if (!driving) BOSS_BED.drivenAt = null
     // (item 635: carried by the pointer, or let go and settling where he's put: nothing else moves him meanwhile)
@@ -3454,7 +3543,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         // (item 1274, the owner's 「鞠躬的樣子過於生硬」: bent at his waist (as he crouches by the cat, without the squat), not tipped over
         // stiff about his feet: his hips' part kept upright, the joint between held where it is; his chest up a moment before each bow, down
         // quick and slowing, held, up slow to begin with and a touch past upright (prayBeat); his head a moment behind his body each way)
-        const pb = prayBeat(bd.t), th = pb.bow * PRAY_BOW, cs = Math.cos(th), sn = Math.sin(th)
+        const pb = prayBeat(bd.t, undefined, bd.prayHold), th = pb.bow * PRAY_BOW, cs = Math.cos(th), sn = Math.sin(th)
         b.rotation.x = th
         if (parts.hips) parts.hips.rotation.x = -th
         b.position.y += hipJ.y * (1 - cs) + hipJ.z * sn
@@ -3502,7 +3591,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       // (item 1201: at his sides as he bows; up together before his chest, palms meeting, drawn apart a hand's width for each clap. Item 1295,
       // the owner's 「要有拜拜合掌的樣子」: palm to palm (合掌), their inner faces met at his middle (GASSHO): they stopped 0.3 apart (0.5 in the
       // world), a hand's width and more each side of it, and never met, not even as they clapped)
-      const pb = prayBeat(bd.t)
+      const pb = prayBeat(bd.t, undefined, bd.prayHold)
       // (item 1274: and as he bends, hanging down from his shoulders, so forward and a little up his body: not held stiff along his sides)
       const th = Math.max(0, pb.bow) * PRAY_BOW, hang = PRAY_HANG * (1 - pb.join), fwd = hang * Math.sin(th), lift = hang * (1 - Math.cos(th))
       R.set((GASSHO.r + pb.apart * GASSHO.spread) * pb.join, (GASSHO.up - GASSHO.low * pb.clap) * pb.join + lift, GASSHO.fwd * pb.join + fwd)
@@ -3799,7 +3888,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     else if (bedPhase === 'awake' && now - (bed.current.awakeAt ?? 0) < 900) face = 'talkWide'
     else if ((bedPhase !== 'off' && !tillTrip.current && !catTrip.current && !bed.current.morning) || (bossWorn(BOSS_BODY.fatigue) && face === 'idle')) face = 'tired'
     // (item 1243: at the shrine of a morning, his eyes shut as his hands are together; item 1295: of a night too)
-    if (bedPhase === 'pray' && prayBeat(bed.current.t).praying) face = 'blink'
+    if (bedPhase === 'pray' && prayBeat(bed.current.t, undefined, bed.current.prayHold).praying) face = 'blink'
     // (item 1213: at the till, intent on the money as he takes it up; pleased with the night's as he's said what it came to)
     const trF = tillTrip.current
     if (trF && bedPhase === 'till') face = now - trF.saidAt < 2200 ? 'proud' : trF.stage === 'pre' || trF.stage === 'step' ? 'focused' : face

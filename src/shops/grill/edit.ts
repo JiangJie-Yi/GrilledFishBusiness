@@ -586,6 +586,12 @@ const RELAIDS: [string, string[]][] = [
   // (item 1323, the owner's 「然後Reset」 over the stone lantern's panel again (X -0.060, Z -0.060): where he had it made its place: what was kept
   // for it dropped once more)
   ['jgs-edit-relaid-71', ['stonelantern']],
+  // (item 1344, the owner's 「移動後，然後 Reset」 over the stone lantern's panel (X -0.050, Z -0.050): about where he had it made its place (2 cm
+  // short of it toward the steps, clear of them: entrance.tsx's STONE_LANTERN_AT): what was kept for it dropped once more)
+  ['jgs-edit-relaid-72', ['stonelantern']],
+  // (item 1353, the owner's 「位移後 Reset」 over the sake barrels' panel (X -0.030, Z 0.053): where he had them made their place (BASES): what
+  // was kept for them dropped once)
+  ['jgs-edit-relaid-73', ['sake']],
 ]
 const relaidDue = RELAIDS.filter(([k]) => { try { return !localStorage.getItem(k) } catch { return false } })
 const relaid = !relaidDue.length
@@ -756,7 +762,9 @@ export const BASES: Record<string, V3> = {
   chochin: [0, 0.25, 0],
   chochin2: [0, 0.25, 0],
   // (then X -0.2, Z 0.16 as the owner set it in the panel's object axes (2026-11-15), taken into the parent's (turned 20.25°))
-  sake: [-0.0483, 0, 0.3373],
+  // (item 1353, the owner's 「位移後 Reset」 over its panel: then X -0.030, Z 0.053 in the room's axes (位置（W）), taken into the parent's (turned
+  // 36.07° from them): [0.007, 0, 0.0605] on; what a browser kept for it dropped once (jgs-edit-relaid-73))
+  sake: [-0.0413, 0, 0.3978],
   // (the charcoal basket: moved by [0.273, 0.125, 0.082] in the room's frame, taken into the parent's units; its 1.75 size and 44° turn are Decor's)
   crate: [-0.0941, 0.125, -0.2691],
   // (the lantern: moved by [-0.083, 0, -0.651] in the room's frame, taken into this parent's units; its 12° turn is Decor's)

@@ -167,9 +167,42 @@ export const bossLineText = (s: BossSituation, i: number, lang: Lang) => {
   return lang === 'ja' ? l.ja : lang === 'en' ? l.en : l.zh
 }
 
-/** (item 1243, the owner's 「他說這句時，可以安排在早上拜拜時後」) what he says before the shrine in the morning, the shop still shut, after
- * his two claps (Boss's morning prayer): it was among his morning's muttering, said whatever he was doing */
-export const MORNING_PRAYER: Line = { zh: '神明保佑，今天生意興隆。', ja: '神様、今日も商売繁盛で頼みます。', en: 'Gods, a good trade today, please.' }
+/** (item 1243, the owner's 「他說這句時，可以安排在早上拜拜時後」) what he says before the shrine after his two claps (Boss's prayer): it was
+ * among his morning's muttering, said whatever he was doing. (Item 1359, the owner's 「老闆會說神明保佑之類的話語，看能不能讓文字內涵再豐富點，
+ * 神明是帶來豐收的惠比壽七福神。」) said to the shrine's own god by name, Ebisu (its statue: of the seven lucky gods, the fishermen's and the
+ * merchants', his great sea bream under his arm; good catches, a good trade, the harvest, luck to a smiling door), one of several and not
+ * the one he said last time (game/staff/bossPrayer's prayerPick): of a morning, the shop still shut, the day asked for (the trade, the
+ * catch, the guests, the fishermen at sea, his fire, his crew, the year's harvest; the first, the line the owner put there, named); of a
+ * night on his way to his futon, thanks for the day; a night after a day with no one in, or no shop open (prayerKind), the next one asked
+ * for. Said with his palms together, all of it (prayHoldFor) */
+export const PRAYERS: Record<'morning' | 'night' | 'quiet', Line[]> = {
+  morning: [
+    { zh: '惠比壽大神保佑，今天也生意興隆。', ja: '恵比寿様、今日も商売繁盛でお願いします。', en: "Ebisu, a good day's trade again today, please." },
+    { zh: '惠比壽大神，保佑今天漁獲豐收、魚貨新鮮。', ja: '恵比寿様、今日も大漁で、いい魚が入りますように。', en: 'Ebisu, a big catch today, and good fish to our door.' },
+    { zh: '惠比壽大神，請讓今天千客萬來、座無虛席。', ja: '恵比寿様、今日も千客万来、満席になりますように。', en: 'Ebisu, guests by the thousand, and not a seat to spare.' },
+    { zh: '惠比壽大神，保佑出海的漁夫們平安回港。', ja: '恵比寿様、海に出る漁師さんたちをお守りください。', en: 'Ebisu, bring the fishermen safe home from the sea.' },
+    { zh: '惠比壽大神，今天的炭火也請您照看著。', ja: '恵比寿様、今日も炭火を見守っていてください。', en: 'Ebisu, keep an eye on my coals today.' },
+    { zh: '笑門來福。惠比壽大神，讓客人都笑著回家。', ja: '笑う門には福来る。お客さんみんなに笑顔を、恵比寿様。', en: 'Luck comes to a smiling door. Smiles all round today, Ebisu.' },
+    { zh: '抱著大鯛魚的惠比壽大神，分我們一點福氣吧。', ja: '鯛を抱えた恵比寿様、うちにも福を分けてください。', en: 'Ebisu of the sea bream, a little of your luck, please.' },
+    { zh: '七福神的惠比壽大神，保佑大家今天平安不受傷。', ja: '七福神の恵比寿様、今日もみんな怪我なく働けますように。', en: 'Ebisu of the seven lucky gods, keep us all from harm today.' },
+    { zh: '惠比壽大神，願五穀豐收、漁船滿載而歸。', ja: '恵比寿様、五穀豊穣、大漁満船をお願いします。', en: 'Ebisu, full fields and full boats this year, please.' },
+  ],
+  night: [
+    { zh: '惠比壽大神，今天也平安收工了，謝謝您。', ja: '恵比寿様、今日も無事に店を閉められました。', en: 'Ebisu, another day closed safe and sound. Thank you.' },
+    { zh: '託惠比壽大神的福，今天的魚都烤得恰到好處。', ja: '恵比寿様のおかげで、今日も魚がうまく焼けました。', en: 'Thanks to you, Ebisu, the fish grilled just right today.' },
+    { zh: '客人們吃得開開心心，謝謝惠比壽大神的福氣。', ja: '恵比寿様、今日もお客さんが笑顔で帰りました。', en: 'Ebisu, every guest went home happy. Thank you for the luck.' },
+    { zh: '大家今天都辛苦了。惠比壽大神，明天也拜託您。', ja: 'みんなよく働いてくれました。恵比寿様、明日もどうか。', en: 'Everyone worked hard. Ebisu, tomorrow too, please.' },
+    { zh: '謝謝惠比壽大神保佑漁夫平安，送來這麼好的魚。', ja: '恵比寿様、いい魚と漁師さんの無事を、ありがとうございます。', en: 'Thank you, Ebisu: good fish, and the fishermen home safe.' },
+    { zh: '炭火熄了，碗盤也洗好了。惠比壽大神，晚安。', ja: '炭も落とした、器も洗った。恵比寿様、おやすみなさい。', en: 'Coals out, dishes washed. Goodnight, Ebisu.' },
+    { zh: '託七福神的福，今天沒人受傷，平平安安。', ja: '七福神のご加護で、今日も誰も怪我なく終われました。', en: "By the lucky gods' grace, nobody hurt today. All's well." },
+    { zh: '今天生意託您的福。惠比壽大神，明天也一樣興隆。', ja: '恵比寿様、今日もおかげさまで繁盛しました。明日もどうか。', en: "A good day's trade, Ebisu, thanks to you. The same tomorrow!" },
+  ],
+  quiet: [
+    { zh: '今天店裡冷清了點……惠比壽大神，明天請帶客人上門。', ja: '今日は静かでした……恵比寿様、明日はお客さんをお願いします。', en: 'A quiet day... Ebisu, send us some guests tomorrow.' },
+    { zh: '生意有起有落，明天再努力。惠比壽大神，請看著吧。', ja: '商売は浮き沈み。恵比寿様、明日また頑張ります。', en: 'Trade comes and goes. Tomorrow I try again, Ebisu.' },
+    { zh: '客人不多，也平安過了一天，謝謝惠比壽大神。', ja: 'お客さんは少なくても、無事な一日でした。恵比寿様に感謝。', en: 'Few guests, but a safe day all the same. Thank you, Ebisu.' },
+  ],
+}
 
 /** what he says as he comes over to taste something from the tasting bowl */
 export const TASTE_LINES: Line[] = [

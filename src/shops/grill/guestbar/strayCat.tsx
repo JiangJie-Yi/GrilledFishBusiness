@@ -53,7 +53,8 @@ import { chirpSound, meowSound } from '@/shops/grill/sounds/catSound'
 import { FISH_HALF, FISH_K, FISH_URL, biteFish, makeCatFish } from './catFish'
 import { MAX_BITES } from '@/shops/grill/roasting/pieceLook'
 import { PLATE_FOOT_W, PLATE_R_W, PLATE_URL, fishOnPlate, makeCatPlate, placeIn, placePlate } from './catPlate'
-import { TUFT_ROOTS } from './ground'
+import { TUFT_ROOTS, WATER_GROUND } from './ground'
+import { begDry, dodgeWay, dryVisit } from '@/game/world/catPuddles'
 import { RAIN_NOW } from './shopFront'
 
 export const CAT_URL = import.meta.env.BASE_URL + 'models/strayCat.glb'
@@ -721,7 +722,9 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
   const catGround = (x: number, z: number) => groundUnder(stone, ground, x, z, bed)
   /** (item 1281) its way (made again): its points (the floor's frame) and the length to each, from its start (each stop at its length);
    * whether its ends fade (one made again from where it is starts there, shown) */
-  const setWay = (r: Run, pts: readonly CatPoint[], fadeIn: boolean, fadeOut: boolean, stopAt: number[] = []) => {
+  const setWay = (r: Run, way: readonly CatPoint[], fadeIn: boolean, fadeOut: boolean, stops: number[] = []) => {
+    // (item 1341: round the puddles on it where there's earth to walk on, its stops where they were on it: catPuddles' dodgeWay)
+    const { pts, stopAt } = dodgeWay(way, stops, WATER_GROUND.water, WATER_GROUND.walkable ?? undefined)
     r.pts = pts.map((p) => new THREE.Vector2(p.x, p.z))
     r.cum = [0]
     for (let i = 1; i < r.pts.length; i++) r.cum.push(r.cum[i - 1] + r.pts[i].distanceTo(r.pts[i - 1]))
@@ -749,14 +752,23 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     // (item 1292, the owner's 「花草穿過盤子?」: sat to be fed where the plate's to go down on clear ground, its rim clear of the tufts' blades
     // out there (catFeed's begSpot: moved along from its usual spot, the plate nearer it or further, as little as will do))
     const clear = beg ? plateClear() : undefined
-    let plan = planCatVisit(Math.random, street, beg, clear)
+    // (item 1341: not sat by the door to be fed while the ground's wet there, his way out to it, where he'd crouch, the plate's and its
+    // own (catPuddles' begDry): come by as one not fed, till it's dried (in development, asked for: fed as asked))
+    const water = WATER_GROUND.water, wayX = (street.door[0] + street.door[1]) / 2
+    const plan1 = () => {
+      const p = planCatVisit(Math.random, street, beg, clear)
+      return !p.beg || over?.beg || begDry(water, street.laneZ, p.stops[0].x, wayX) ? p : planCatVisit(Math.random, street, false)
+    }
+    let plan = plan1()
     // (item 1281: one coming by in the rain: no stops on the way, in at its trot straight to the eave)
     let wetWay = raining ? planRainVisit(Math.random, street) : null
     for (let i = 0; i < 40 && over?.from !== undefined && (wetWay ? wetWay.v.from : plan.from) !== over.from; i++) {
       if (wetWay) wetWay = planRainVisit(Math.random, street)
-      else plan = planCatVisit(Math.random, street, beg, clear)
+      else plan = plan1()
     }
-    const v = { ...(wetWay ? wetWay.v : plan), ...over }
+    // (item 1341: its stops on dry ground, moved along to the nearest or left out: catPuddles' dryVisit)
+    const v0 = { ...(wetWay ? wetWay.v : plan), ...over }
+    const v = wetWay ? v0 : dryVisit(v0, street, water)
     const way = wetWay ? { pts: wetWay.pts, stopAt: [] } : catWay(v, street)
     coatOn(fig, v.coat)
     tip.current = nameOver(CAT_TIP_TITLE, catTipHint(v.coat, !!v.beg))
@@ -809,7 +821,8 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     if (!import.meta.env.DEV) return
     const w = window as unknown as { __cats?: unknown }
     w.__cats = { come: (over?: Partial<CatVisit>) => begin(over), get run() { return run.current }, get nextAt() { return nextAt.current }, root: fig.root,
-      street, stone, fish, plate, bones: fig.bones, get wet() { return wet.current }, get people() { return people.current }, tufts: TUFT_ROOTS }
+      street, stone, fish, plate, bones: fig.bones, get wet() { return wet.current }, get people() { return people.current }, tufts: TUFT_ROOTS,
+      ground: WATER_GROUND }
     return () => { delete w.__cats }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fig])
