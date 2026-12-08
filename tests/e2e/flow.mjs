@@ -15,9 +15,15 @@ const URL = process.argv[2] ?? 'http://localhost:5173/GrilledFishBusiness/'
 // (only the grill is open in this build; a new game starts in it, already set up)
 const SHOPS = ['grilledfish']
 const ONLY = process.argv.slice(3)
-// (software GL draws the full shop at about ten frames a second, and the customers' clock runs by the frame (each frame's step held to a
-// tenth of a second): the first order takes about a minute to come in)
+// (the customers' clock runs by the frame, each frame's step held to a tenth of a second, so under ten frames a second they come slower:
+// software GL drew the low tier at about ten once, the first order in about a minute; item 1337, 12-08, a quiet machine: about 1.4 a
+// second at 1440 by 860 with nobody in yet (the day's clock in minutes as ever), the first customer in at about 110 s, the first order
+// at about 120 s)
+// (OPEN_FOR: the shop watched at least so long once open, as before, page errors and all; OPEN_MAX: and with no takings in by then, on till
+// they come, at most so long (item 1337, the Origin window's: on a busy machine software GL draws fewer frames a second, the customers'
+// clock goes slower with them, and at 90 s the first order wasn't in yet: the run failed, though the shop worked))
 const OPEN_FOR = Number(process.env.OPEN_FOR ?? 90000)
+const OPEN_MAX = Math.max(OPEN_FOR, Number(process.env.OPEN_MAX ?? 300000))
 
 // (CHROME_PATH: a Chromium to use instead of the installed Chrome, e.g. in a container)
 const browser = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }), headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
@@ -108,12 +114,15 @@ for (const [i, shop] of SHOPS.entries()) {
     // only as it's taken out of the till's drawer (item 195), so it's the books' takings that's watched)
     const takings = () => page.evaluate(() => window.__books?.().revenue ?? 0)
     const open = await takings()
-    let best = open
-    for (let t = 0; t < OPEN_FOR; t += 500) {
+    let best = open, first = -1
+    // (by the clock, not by the waits counted: each look at the takings takes a while of its own on a slow page)
+    const t0 = Date.now()
+    for (let t = 0; t < OPEN_MAX && (t < OPEN_FOR || best <= open); t = Date.now() - t0) {
       await page.waitForTimeout(500)
       best = Math.max(best, await takings())
+      if (first < 0 && best > open) first = Date.now() - t0
     }
-    check(shop, 'customers come in and order (the takings go up)', best > open, `${open} -> ${best}`)
+    check(shop, 'customers come in and order (the takings go up)', best > open, `${open} -> ${best}${first >= 0 ? `, the first in at ${Math.round(first / 1000)} s` : `, none in ${Math.round((Date.now() - t0) / 1000)} s`}`)
     // (SHOT=<path>: a picture of the shop at work, customers in, for a look at how they're drawn)
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT })
   } catch (e) {
