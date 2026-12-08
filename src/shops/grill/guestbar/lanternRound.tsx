@@ -1,0 +1,343 @@
+// The owner's round out to the stone lantern before the way in (item 1365, the owner's 「這邊是手動員工或老闆去點燈(蠟燭)」, a shot of it lit
+// at night on the gravel: its paper came on by itself): each evening he walks out of the door, down its steps and along the gravel before
+// them to stand off its corner, opens the little door of its street window, strikes a long match (an altar's, 28 cm), lights the candle
+// inside with it, shuts the door again and comes back in to his fire (game/world/stoneCandle: when he's to go and when he may, his beats at
+// it). Before the doors open (from 16:00) if he's free and the fire's not the player's; with them open, while his fire's quiet. A figure of
+// him out there (OwnerWalker, as on the floor in a server's stead), his own at his place hidden meanwhile (OWNER_OUT, his job 'lantern');
+// his way out and back the one he takes to a cat at the door (BOSS_BED.cat): the bar's gate swings for him (COMMUTERS), the door slides open
+// for him (FIGURES). The candle burns through the night and is out by daybreak (stoneLantern.tsx).
+import { memo, useEffect, useRef } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import * as THREE from 'three'
+import { LIGHT_S, boxHeld, candleDue, caughtAt, doorOpenAt, lightBeat, matchAt, matchHeld, mayGoOut, nightOf, type LightBeat } from '@/game/world/stoneCandle'
+import { OWNER_AT, SHOP, STAFF_SAY } from '@/game/world/shopState'
+import { CANDLE_GO, CANDLE_GO_OPEN, CANDLE_LIT } from '@/data/candleLines'
+import { VIEW_NOW } from '@/scene/kit/viewNow'
+import { tick } from '@/scene/kit/speed'
+import { warmLater } from '@/scene/render/Prewarm'
+import { BlobShadow } from '@/scene/effects/BlobShadow'
+import { getClock } from '@/ui/kit/clockStore'
+import { BOSS_BED, CAT_FEED, FIGURES, KITCHEN_FOLK, OWNER_GRILL, OWNER_OUT, bossAway, ownerAway, ownerFree } from '@/shops/grill/bar'
+import { getEdit } from '@/shops/grill/edit'
+import { COMMUTERS } from '@/shops/grill/staff/commuteWalk'
+import { BOSS_DRINK, BOSS_TASTE, drawnCentre } from '@/shops/grill/staff/Boss'
+import { FLAME_CORE_MAT, FLAME_GEO, FLAME_MAT, STONE_CANDLE, candleLit, flicker } from './candleParts'
+import { OwnerWalker } from './ownerWalker'
+import { STAFF_SCALE } from './staffPoses'
+import { SPEED } from './walking'
+
+/** (the world's) where he stands at its street window: out from the paper, and along it toward the door's free edge (the steps' side): on
+ * the gravel before the lower step, off the lantern's corner, turned to it. (His figure's head is as wide as the lantern, his skirt as wide
+ * as the lower step's deep, and the window's at his face: on the lower step his skirt's in the upper one and his face in the lantern
+ * (tests/e2e/_candlefit1365.mjs, outside git); nearer than this, his left mitt on the door's edge as it swings open toward him is in his
+ * face (tests/e2e/_candletune1365.mjs)) */
+const STAND = { out: 0.85, side: 0.37 }
+/** (the world's) his left mitt's palm out from the door's free edge as he swings it, the door open, and more as it's shut (shut, its edge is
+ * behind the window's jamb: nearer, the mitt's in the jamb; open, nearer his face); and his hands' places away from the window, his own
+ * (forward of his feet, to his left, up from them; below his head, before his body): where his left mitt comes up to before it goes up to
+ * the window, and comes back down to after (straight between his side and the window it'd go through his face); the box held before him
+ * by its end (BossHandL, his figure's on his right), where his left (BossHandR) takes a match out of it, strikes it along its face (from,
+ * to: the match across before him, its head to his right), holds it up as it flares */
+const HAND = { off: 0.1, shut: 0.05, lower: [0.55, 0.3, 0.8], box: [0.46, -0.2, 0.8], pick: [0.43, 0.23, 0.84], strikeA: [0.47, 0.3, 0.81],
+  strikeB: [0.47, 0.17, 0.81], flourish: [0.55, 0.2, 0.92] }
+/** (the world's) the match, a long one: how long its stick is, how far up from straight in at the window it points (level: turned up more,
+ * his mitt behind it is down in the window's sill; turned down, up in its top), how far it's drawn straight back out of the window (its
+ * head out past the window's frame: put in and taken out so, it's never through the sill as it's turned); the box (how far its middle is
+ * from where it's held, to the held end's other side) */
+const MATCH = { len: 0.28, up: 0, pull: 0.21, boxIn: 0.08 }
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __candleTune: { STAND, HAND, MATCH } })
+/** his id among those walking (the bar's gate swings for him) */
+const WALKER_ID = 'owner-lantern'
+
+type Round = {
+  phase: 'go' | 'light' | 'back'
+  /** his way (the way in's frame, this group's parent's), its points' running lengths, how far along it he is */
+  pts: THREE.Vector3[]
+  cum: number[]
+  d: number
+  /** game seconds at the lantern */
+  t: number
+  yaw: number
+  /** which way he faced at his place (this frame), and the way to face the window (toward its wick) */
+  homeYaw: number
+  winYaw: number
+  /** (at it, the world's) where his feet are, which way he faces, his left: where his hands' own places are from */
+  feet: THREE.Vector3
+  fwd: THREE.Vector3
+  left: THREE.Vector3
+  said: boolean
+  lit: boolean
+}
+
+const W_AT = new THREE.Vector3(), W_GO = new THREE.Vector3(), L_A = new THREE.Vector3(), L_B = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0)
+const R_HAND = new THREE.Vector3(), L_HAND = new THREE.Vector3(), V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), V3 = new THREE.Vector3()
+const BOX_AT = new THREE.Vector3(), PICK = new THREE.Vector3(), FLOURISH = new THREE.Vector3(), WICK_AT = new THREE.Vector3(), DRAWN = new THREE.Vector3()
+const EDGE_AT = new THREE.Vector3(), POINT = new THREE.Vector3(), Q_W = new THREE.Quaternion(), Q_P = new THREE.Quaternion(), M_LOOK = new THREE.Matrix4()
+const S_W = new THREE.Vector3(), LOWER = new THREE.Vector3(), FL = { h: 1, w: 1, lean: 0 }
+const ACROSS = new THREE.Vector3(), RAISED = new THREE.Vector3(), SHAKEN = new THREE.Vector3(), M_DIR = new THREE.Vector3(), Z_AXIS = new THREE.Vector3(0, 0, 1)
+const ease = (k: number) => { const x = Math.min(1, Math.max(0, k)); return x * x * (3 - 2 * x) }
+const turnTo = (from: number, to: number, k: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * Math.min(1, k)
+/** which way the match points (the world's): across before him, its head to his right, as it's taken out of the box and struck along it;
+ * raised up and out as it flares; turned to point in at the window (POINT) as it's brought up before it, and so as it's put in to the wick
+ * and drawn back out; turned up and off to his left once it's out, as it's shaken out */
+function matchWay(b: { beat: LightBeat; k: number } | null, r: Round, out: THREE.Vector3) {
+  ACROSS.copy(r.left).negate().addScaledVector(r.fwd, 0.12).normalize()
+  RAISED.copy(r.fwd).multiplyScalar(0.5).addScaledVector(r.left, -0.3).addScaledVector(UP, 1).normalize()
+  SHAKEN.copy(r.left).multiplyScalar(0.35).addScaledVector(r.fwd, -0.1).addScaledVector(UP, 1).normalize()
+  if (!b || b.beat === 'box') return out.copy(ACROSS)
+  if (b.beat === 'strike') return b.k < 0.6 ? out.copy(ACROSS) : out.copy(ACROSS).lerp(RAISED, ease((b.k - 0.6) / 0.4)).normalize()
+  if (b.beat === 'carry') return out.copy(RAISED).lerp(POINT, ease(b.k / 0.6)).normalize()
+  if (b.beat === 'shake') return out.copy(POINT).lerp(SHAKEN, ease((b.k - 0.25) / 0.15)).normalize()
+  return out.copy(POINT)
+}
+/** a place of his own (forward of his feet, to his left, up from them) in the world */
+const mine = (r: Round, v: readonly number[], out: THREE.Vector3) => out.copy(r.feet).addScaledVector(r.fwd, v[0]).addScaledVector(r.left, v[1]).addScaledVector(UP, v[2])
+
+/** the matchbox (red card) and the match (a pale stick with its dark head), shared: each held in his hand as his figure's own while it's out */
+const BOX_GEO = new THREE.BoxGeometry(0.3, 0.028, 0.075).translate(MATCH.boxIn, 0, 0)
+const BOX_MAT = new THREE.MeshToonMaterial({ color: '#b2402f' })
+const STICK_GEO = new THREE.BoxGeometry(0.007, 0.007, MATCH.len).translate(0, 0, MATCH.len / 2)
+const STICK_MAT = new THREE.MeshToonMaterial({ color: '#e4c896' })
+const HEAD_GEO = new THREE.BoxGeometry(0.012, 0.012, 0.016).translate(0, 0, MATCH.len)
+const HEAD_MAT = new THREE.MeshToonMaterial({ color: '#5e1d16' })
+
+/** where along a way `d` is: its point and the way it goes there */
+function along(pts: THREE.Vector3[], cum: number[], d: number, at: THREE.Vector3, go: THREE.Vector3) {
+  let i = 1
+  while (i < pts.length - 1 && cum[i] < d) i++
+  const a = pts[i - 1], b = pts[i], seg = cum[i] - cum[i - 1]
+  const k = seg > 1e-6 ? Math.min(1, Math.max(0, (d - cum[i - 1]) / seg)) : 1
+  at.copy(a).lerp(b, k)
+  go.copy(b).sub(a).setY(0)
+}
+
+export const LanternRound = memo(function LanternRound() {
+  const scene = useThree((s) => s.scene)
+  const g = useRef<THREE.Group>(null)
+  const round = useRef<Round | null>(null)
+  const props = useRef<{ box: THREE.Group; match: THREE.Group; flame: THREE.Group } | null>(null)
+  const held = useRef<{ box: THREE.Object3D; match: THREE.Object3D } | null>(null)
+  const lastTry = useRef(0)
+  // (what he holds made once, programs made with the rest as the page loads)
+  useEffect(() => {
+    const box = new THREE.Group(), match = new THREE.Group(), flame = new THREE.Group()
+    box.add(new THREE.Mesh(BOX_GEO, BOX_MAT))
+    match.add(new THREE.Mesh(STICK_GEO, STICK_MAT), new THREE.Mesh(HEAD_GEO, HEAD_MAT), flame)
+    const outer = new THREE.Mesh(FLAME_GEO, FLAME_MAT), core = new THREE.Mesh(FLAME_GEO, FLAME_CORE_MAT)
+    core.scale.setScalar(0.55)
+    core.position.y = 0.04
+    flame.add(outer, core)
+    flame.position.z = MATCH.len + 0.004
+    box.visible = false
+    match.visible = false
+    props.current = { box, match, flame }
+    warmLater(box)
+    warmLater(match)
+    return () => { box.removeFromParent(); match.removeFromParent(); props.current = null; held.current = null }
+  }, [])
+  // (let go of if he's taken away mid-round: his own figure back at his place, the door and the gate no longer kept for him)
+  useEffect(() => () => {
+    if (round.current) { ownerAway('lantern', false); STONE_CANDLE.beatT = -1 }
+    COMMUTERS.delete(WALKER_ID)
+    round.current = null
+  }, [])
+  useFrame((_, delta) => {
+    const o = g.current, par = o?.parent
+    if (!o || !par) return
+    const dt = tick(delta), now = performance.now()
+    if (getEdit().on) return
+    let r = round.current
+    if (!r) {
+      o.visible = false
+      // (once in a while: whether it wants lighting, and whether he may go now)
+      if (now - lastTry.current < 400) return
+      lastTry.current = now
+      const c = getClock()
+      if (!STONE_CANDLE.win.ok || !BOSS_BED.cat || !BOSS_BED.frame) return
+      if (!STONE_CANDLE.force && !candleDue(c.day, c.minute, STONE_CANDLE.litFor)) return
+      if (!ownerFree('lantern') || OWNER_OUT.by !== null || bossAway() || BOSS_TASTE.at || BOSS_DRINK.at) return
+      if (now - OWNER_AT.hereAt > 600) return
+      const open = SHOP.open
+      if (!STONE_CANDLE.force && !mayGoOut({ open, closing: SHOP.leaving || SHOP.closing, free: CAT_FEED.free && !CAT_FEED.coming, atFire: VIEW_NOW.id === 'grill',
+        onFire: OWNER_GRILL.over, onBoard: OWNER_GRILL.onBoard, sinceOpen: now - SHOP.openedAt })) return
+      const boss = scene.getObjectByName('BossFollow')
+      if (!boss) return
+      // (his way: from where he stands at his place, out the way he goes to a cat at the door, to where he stands at the window)
+      const fr = BOSS_BED.frame, win = STONE_CANDLE.win
+      fr.updateWorldMatrix(true, false)
+      par.updateWorldMatrix(true, false)
+      boss.updateWorldMatrix(true, false)
+      const home = boss.getWorldPosition(new THREE.Vector3())
+      const stand = S_W.copy(win.mid).addScaledVector(win.out, STAND.out).addScaledVector(win.side, STAND.side)
+      const way = BOSS_BED.cat(fr.worldToLocal(home.clone()), stand.clone(), CAT_FEED.groundW)
+      if (!way || way.length < 2) return
+      const pts = way.map((p) => par.worldToLocal(fr.localToWorld(p.clone())))
+      const cum = [0]
+      for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z))
+      // (which way he faces at his place, and toward the window, in this frame)
+      const face = boss.getWorldDirection(V1)
+      L_A.copy(home); L_B.copy(home).add(face); par.worldToLocal(L_A); par.worldToLocal(L_B)
+      const homeYaw = Math.atan2(L_B.x - L_A.x, L_B.z - L_A.z)
+      L_A.copy(stand); L_B.copy(win.wick); par.worldToLocal(L_A); par.worldToLocal(L_B)
+      const winYaw = Math.atan2(L_B.x - L_A.x, L_B.z - L_A.z)
+      r = round.current = { phase: 'go', pts, cum, d: 0, t: 0, yaw: homeYaw, homeYaw, winYaw, feet: new THREE.Vector3(), fwd: new THREE.Vector3(),
+        left: new THREE.Vector3(), said: false, lit: false }
+      STONE_CANDLE.force = false
+      ownerAway('lantern', true)
+      STAFF_SAY.say('owner', open ? CANDLE_GO_OPEN : CANDLE_GO)
+      o.position.copy(pts[0])
+      o.rotation.set(0, homeYaw, 0)
+    }
+    o.visible = true
+    const ud = o.userData
+    ud.trayDown = true
+    // (what he holds put in his hands once his figure's drawn: each at its palm, sized to the world)
+    if (!held.current && props.current) {
+      const hr = o.getObjectByName('BossHandR'), hl = o.getObjectByName('BossHandL')
+      if (hr && hl) {
+        const at = (bone: THREE.Object3D, thing: THREE.Object3D) => {
+          thing.position.copy(drawnCentre(o, bone))
+          bone.add(thing)
+          bone.updateWorldMatrix(true, false)
+          thing.scale.setScalar(1 / Math.max(1e-6, bone.getWorldScale(V3).x))
+        }
+        at(hr, props.current.match)
+        at(hl, props.current.box)
+        held.current = { box: props.current.box, match: props.current.match }
+      }
+    }
+    if (r.phase === 'go' || r.phase === 'back') {
+      // (walking: an unhurried walk, the gate and the door kept for him)
+      const len = r.cum[r.cum.length - 1]
+      r.d = Math.min(len, r.d + SPEED * dt)
+      along(r.pts, r.cum, r.d, o.position, W_GO)
+      if (W_GO.lengthSq() > 1e-10) r.yaw = turnTo(r.yaw, Math.atan2(W_GO.x, W_GO.z), dt * 10)
+      o.rotation.set(0, r.yaw, 0)
+      o.updateWorldMatrix(true, false)
+      const me = o.getWorldPosition(W_AT), c = COMMUTERS.get(WALKER_ID)
+      if (c) { c.go.copy(W_GO).transformDirection(par.matrixWorld).setY(0); c.p.copy(me) } else COMMUTERS.set(WALKER_ID, { p: me.clone(), go: new THREE.Vector3() })
+      if (r.d >= len - 1e-4) {
+        if (r.phase === 'go') {
+          r.phase = 'light'; r.t = 0; COMMUTERS.delete(WALKER_ID)
+          // (where he stands at it and which way he'll face, the world's: his hands' own places are from these)
+          r.feet.copy(me)
+          r.fwd.set(Math.sin(r.winYaw), 0, Math.cos(r.winYaw)).transformDirection(par.matrixWorld).setY(0).normalize()
+          r.left.crossVectors(UP, r.fwd).normalize()
+        }
+        else {
+          // (home: turned back the way he faced at his place, and his own figure there again)
+          r.yaw = turnTo(r.yaw, r.homeYaw, dt * 10)
+          o.rotation.set(0, r.yaw, 0)
+          if (Math.abs(Math.atan2(Math.sin(r.homeYaw - r.yaw), Math.cos(r.homeYaw - r.yaw))) < 0.05) {
+            round.current = null
+            COMMUTERS.delete(WALKER_ID)
+            ownerAway('lantern', false)
+            o.visible = false
+          }
+        }
+      }
+      ud.holdR = undefined; ud.holdL = undefined
+      if (props.current) { props.current.box.visible = false; props.current.match.visible = false }
+      return
+    }
+    // ---- at the lantern, beat by beat
+    r.t += dt
+    const t = r.t, win = STONE_CANDLE.win
+    STONE_CANDLE.beatT = t
+    r.yaw = turnTo(r.yaw, r.winYaw, dt * 6)
+    o.rotation.set(0, r.yaw, 0)
+    // (his hands' places, the world's: his own before him, and at the window)
+    mine(r, HAND.lower, LOWER)
+    mine(r, HAND.box, BOX_AT)
+    mine(r, HAND.pick, PICK)
+    mine(r, HAND.flourish, FLOURISH)
+    EDGE_AT.copy(win.edge).addScaledVector(win.out, HAND.off + HAND.shut * (1 - doorOpenAt(t)))
+    // (the match points in at the window: its world turn, where his palm's to be for its head to be at the wick, and drawn straight back out
+    // from there, its head just out of the window)
+    POINT.copy(win.out).negate().addScaledVector(UP, MATCH.up).normalize()
+    WICK_AT.copy(win.wick).addScaledVector(POINT, -(MATCH.len + 0.004))
+    DRAWN.copy(WICK_AT).addScaledVector(win.out, MATCH.pull)
+    const b = lightBeat(t)
+    let right = true, left = false
+    if (!b || (b.beat === 'stoop' && b.k < 0.4) || (b.beat === 'rise' && b.k >= 0.45)) right = false
+    else if (b.beat === 'stoop') R_HAND.copy(LOWER)
+    else if (b.beat === 'reach') R_HAND.copy(LOWER).lerp(EDGE_AT, ease(b.k / 0.7))
+    else if (b.beat === 'open') R_HAND.copy(EDGE_AT)
+    else if (b.beat === 'box') { R_HAND.copy(EDGE_AT).lerp(PICK, ease(b.k / 0.6)); left = b.k >= 0.15 }
+    else if (b.beat === 'strike') {
+      left = true
+      mine(r, HAND.strikeA, V1); mine(r, HAND.strikeB, V2)
+      if (b.k < 0.6) R_HAND.copy(PICK).lerp(V1, ease(b.k / 0.15)).lerp(V2, ease((b.k - 0.15) / 0.45))
+      else R_HAND.copy(V2).lerp(FLOURISH, ease((b.k - 0.6) / 0.4))
+    } else if (b.beat === 'carry') {
+      // (brought up before the window as it's turned to point in, then put in straight to the wick)
+      if (b.k < 0.6) R_HAND.copy(FLOURISH).lerp(DRAWN, ease(b.k / 0.6))
+      else R_HAND.copy(DRAWN).lerp(WICK_AT, ease((b.k - 0.6) / 0.4))
+      left = b.k < 0.5
+    } else if (b.beat === 'catch') R_HAND.copy(WICK_AT).addScaledVector(UP, 0.004 * Math.sin(t * 7))
+    else if (b.beat === 'shake') {
+      // (drawn straight back out, then shaken out there)
+      R_HAND.copy(WICK_AT).lerp(DRAWN, ease(b.k / 0.25))
+      if (b.k > 0.3) R_HAND.addScaledVector(r.left, 0.035 * Math.sin((b.k - 0.3) * Math.PI * 2 * 4) * (1 - ease((b.k - 0.75) / 0.25)))
+    } else if (b.beat === 'close') R_HAND.copy(DRAWN).lerp(EDGE_AT, ease(b.k / 0.35))
+    else if (b.beat === 'rise') R_HAND.copy(EDGE_AT).lerp(LOWER, ease(b.k / 0.45))
+    ud.holdR = right ? R_HAND : undefined
+    ud.holdL = left ? L_HAND.copy(BOX_AT) : undefined
+    // (the box and the match: shown while in his hands, the match turned the way it's held, its flame as struck and shaken out)
+    if (props.current && held.current) {
+      const { box, match, flame } = props.current
+      box.visible = boxHeld(t)
+      match.visible = matchHeld(t)
+      if (match.visible && match.parent) {
+        Q_W.setFromUnitVectors(Z_AXIS, matchWay(b, r, M_DIR))
+        match.parent.getWorldQuaternion(Q_P)
+        match.quaternion.copy(Q_P.invert().multiply(Q_W))
+        const f = matchAt(t)
+        flame.visible = f > 0.01
+        if (flame.visible) {
+          flicker(t, 0.7, FL)
+          // (its flame upright whatever way the stick points: turned back from the stick's turn to the world's up)
+          flame.quaternion.copy(Q_W).invert()
+          flame.rotation.z += FL.lean
+          flame.scale.set(0.05 * f * FL.w, 0.075 * f * FL.h, 0.05 * f * FL.w)
+        }
+      }
+      if (box.visible && box.parent) {
+        // (the box flat before him, its long side across)
+        M_LOOK.lookAt(V1.set(0, 0, 0), V2.copy(r.fwd).negate(), UP)
+        Q_W.setFromRotationMatrix(M_LOOK)
+        box.parent.getWorldQuaternion(Q_P)
+        box.quaternion.copy(Q_P.invert().multiply(Q_W))
+      }
+    }
+    // (the wick caught: lit for the night, kept)
+    if (!r.lit && caughtAt(t) > 0) {
+      r.lit = true
+      const c = getClock(), n = nightOf(c.day, c.minute)
+      if (n !== null) candleLit(n)
+    }
+    if (b?.beat === 'rise' && !r.said) { r.said = true; STAFF_SAY.say('owner', CANDLE_LIT) }
+    if (t >= LIGHT_S) {
+      // (done: back the way he came)
+      STONE_CANDLE.beatT = -1
+      ud.holdR = undefined; ud.holdL = undefined
+      r.phase = 'back'
+      r.pts = r.pts.slice().reverse()
+      const cum = [0]
+      for (let i = 1; i < r.pts.length; i++) cum.push(cum[i - 1] + Math.hypot(r.pts[i].x - r.pts[i - 1].x, r.pts[i].z - r.pts[i - 1].z))
+      r.cum = cum
+      r.d = 0
+    }
+  })
+  return (
+    <group ref={(o) => {
+      const was = g.current
+      if (was && was !== o) { KITCHEN_FOLK.delete(was); FIGURES.delete(was) }
+      g.current = o
+      if (o) { KITCHEN_FOLK.add(o); FIGURES.set(o, 'owner') }
+    }} name="owner-floor" scale={STAFF_SCALE} visible={false} userData={{ trayDown: true }}>
+      <BlobShadow r={0.2} />
+      <OwnerWalker />
+    </group>
+  )
+})

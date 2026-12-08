@@ -21,6 +21,7 @@ import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { DoorRain } from './doorRain'
 import { GRAVEL_Y } from './ground'
 import { StoneLantern } from './stoneLantern'
+import { LanternRound } from './lanternRound'
 /** where the door's bamboo stands (the doorway's frame: x along the front, + toward the north wall; z out to the street): its box's foot
  * on the street's ground right of the way in, under the eave, up against the building's side (item 707, the owner's 「幫我貼齊，然後有點陰影」:
  * its rim 2 mm off the facade's dark side panel); out to the street 0.30 so its culms stand in front of the door's frame, not hidden behind
@@ -287,13 +288,15 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
         <group position={DOOR_BAMBOO_AT} scale={ROOM_K}><BlobShadow r={0.27} /></group>
         <group position={DOOR_BAMBOO_AT} scale={ROOM_K}><DoorBambooHit {...DOOR_BAMBOO_SAYS} /></group>
       </Movable>
-      {/* (item 1260: the stone lantern on the gravel left of the steps (stoneLantern.tsx), its paper lit with the door's lanterns; a soft
-          shadow on the gravel round its foot, as the bamboo's) */}
+      {/* (item 1260: the stone lantern on the gravel left of the steps (stoneLantern.tsx), its paper lit by the candle the owner lights in it
+          (item 1365); a soft shadow on the gravel round its foot, as the bamboo's) */}
       <Movable id="stonelantern" label="石燈籠" ground={STONE_LANTERN_AT[1]}>
         <group position={STONE_LANTERN_AT} scale={STONE_LANTERN_K}><StoneLantern /></group>
         {/* (item 1317: as wide round as its base's corners are, its base drawn in) */}
         <group position={[STONE_LANTERN_AT[0], GRAVEL_Y, STONE_LANTERN_AT[2]]}><BlobShadow r={0.23} /></group>
       </Movable>
+      {/* (item 1365: the owner out to it each evening to light its candle, in the way in's frame: his figure walked out and back) */}
+      <LanternRound />
       <group position-x={DX}>
       {/* (the street's light out through the doorway, facing in only; and the day spilling in on the genkan's stones (item 306)) */}
       {/* (past the door, nothing: the street that stood out there (items 360, 386) taken away, item 397 (the owner's 「戶外景拿掉好了」): from out

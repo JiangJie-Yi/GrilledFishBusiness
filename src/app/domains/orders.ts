@@ -4,6 +4,7 @@ import { DRINKS_KEY, TISSUES_KEY, TASTED_KEY, TILL_CASH, SIDE_SALE, CALM_ASK, RI
 import { CANDIDATES } from '@/game/staff/hiring'
 import { personName } from '@/data/people'
 import { METER_KEY, VISITS_KEY, DAYS_KEY, BOSS_FATIGUE_KEY } from '@/app/keys'
+import { CANDLE_KEY } from '@/game/world/stoneCandle'
 import { startingSupplies } from '@/game/stock/supplies'
 import { useRef, useEffect, useCallback } from 'react'
 import { BOSS_FX } from '@/shops/grill/staff/Boss'
@@ -46,6 +47,8 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
       localStorage.removeItem(TASTED_KEY)
       // (and how tired the owner is (item 444))
       localStorage.removeItem(BOSS_FATIGUE_KEY)
+      // (and which night the stone lantern's candle was lit for (item 1365))
+      localStorage.removeItem(CANDLE_KEY)
       // (and this tab's kept progress, from a lost 3D view: never brought back over the fresh start)
       sessionStorage.removeItem(RESUME_KEY)
     } catch {

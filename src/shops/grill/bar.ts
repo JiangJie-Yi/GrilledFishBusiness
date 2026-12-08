@@ -288,8 +288,9 @@ export const SKEWERS: { s: Skewers; inUse: number } = keep(import.meta.hot, 'SKE
 export const PULLED: { from: THREE.Vector3; at: number }[] = keep(import.meta.hot, 'PULLED', [])
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __skewers?: typeof SKEWERS }).__skewers = SKEWERS
 /** what takes the owner off his place at the fire: out on the floor serving (no server hired: he carries the plates, clears them and takes
- * the washed ones back himself, the owner's: nothing flies), washing up at the sink, the third cook's rounds with none hired */
-export type OwnerJob = 'serve' | 'wash' | 'plate'
+ * the washed ones back himself, the owner's: nothing flies), washing up at the sink, the third cook's rounds with none hired; out to the
+ * stone lantern before the way in to light its candle (item 1365, guestbar/lanternRound) */
+export type OwnerJob = 'serve' | 'wash' | 'plate' | 'lantern'
 /**
  * The owner off his place at the fire, and what for: GuestBar3D walks a figure of him for that job; Roasting's (Boss), at his place in the
  * kitchen, is hidden meanwhile. `by`: the one job that has him (item 216, the owner's 「老闆會引分身」: the three each set and cleared the one
