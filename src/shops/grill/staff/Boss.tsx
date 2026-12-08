@@ -20,7 +20,7 @@ import { getLights } from '@/scene/render/lightsStore'
 import { fireAct, shutAct } from '@/game/staff/bossChores'
 import { DrinkBottle } from '@/shops/grill/dining/bottles'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
-import { BAR_GATES, BOSS_BED, CAT_FEED, CAT_FIGHT, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, OWNER_GRILL, OWNER_OUT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
+import { BAR_GATES, BOSS_BED, CAT_FEED, CAT_FIGHT, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, OWNER_GRILL, OWNER_OUT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
   kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, SEATS_TAKEN, TAKEOUT_STAND, TILL, TILL_STATE, TILL_CASH, TILL_COUNT, cashierIn, BATH_NIGHT, BOSS_BATH, type BossBedWay, type DrinkId } from '@/shops/grill/bar'
 import { BENCH_MARKS } from '@/shops/grill/guestbar/seats'
 import { PIECE_GROUPS } from '@/shops/grill/editor/Movable'
@@ -31,7 +31,8 @@ import { PEOPLE_SCALE } from '@/shops/grill/guestbar/staffPoses'
 import { dormDoing } from '@/game/staff/dormLife'
 import { businessDay } from '@/game/world/weather'
 import { BOSS_BODY, bossWorn, layBeat, riseBeat, sleepsDown, wakesUp, shaken, shakenAwake, sleepsAgain, relieBeat, RISE_S, changeS, nightwearAt, tieBeat, tieS,
-  type MorningBeat } from '@/game/staff/bossStamina'
+  behindDoorS, liftPose, type MorningBeat } from '@/game/staff/bossStamina'
+import { carryWay, type Flat } from '@/game/staff/carryWay'
 import { CLAPS, PRAY_S, morningPrayDue, prayBeat, praysTonight } from '@/game/staff/bossPrayer'
 import { clapSound } from '@/shops/grill/sounds/restroomSound'
 import { footDust, newSteps } from '@/scene/effects/DustPuffs'
@@ -323,6 +324,10 @@ type BedTrip = { phase: 'off' | 'go' | 'lay' | 'sleep' | 'rise' | 'awake' | 'rel
   /** (item 1343) the staff's door from his futon's night (his parent's frame): behind it at the stair's foot, and the floor before it; whether
    * he got up in his nightwear (sat up in it: game/staff/bossStamina's nightwearAt); wanted as he dresses (each beat of it quicker) */
   dressAt?: { door: THREE.Vector3; front: THREE.Vector3 }; nightwear?: boolean; rush?: boolean
+  /** (item 1364) to the staff's door with his futon in his arms only to put it away behind it (gone to bed in his clothes: no change, no
+   * tenugui); how far along his way he stops to turn square to the doorway with it (carried, it's out before him further than the doorway's
+   * wall is: turned there in his stride, its corner went into the wall by the door); how far he's bowed over it, folding it and taking it up */
+  stow?: boolean; turnAt?: number; bow?: number
   /** (item 1244) his way to his futon as he set off up to his bath (the grill's frame): from its door to it after */
   bathW?: BossBedWay
   /** (item 1287) the staff's door on the way he's on (`pts`, that way): how far along it its plane is, the length of the way's leg through
@@ -470,10 +475,37 @@ const FEET_IN = 0.29
 const LIE_LIFT = 0.07 + 0.11
 /** wanted while still laying it down: straight to folding it up (the rise's sit and stand skipped) */
 const RISE_SKIP = RISE_S.sit + RISE_S.stand
+/** (item 1364) how far back off his futon's foot he stands to fold it and take it up (the bar's units): from where he stands to lay it (0.14
+ * off it), bowed over it as it folded his belly went 27 cm into the stack; from here, bowed, the front of him is 2 cm short of its near edge */
+const FOLD_BACK = 0.36, FOLD_BOW = 0.45, FOLD_AT = new THREE.Vector3()
+/**
+ * (item 1364, the owner's 「折好的被子改成抱著走」) his folded futon held in his arms (the world's): level, its foot end toward him, that end
+ * `near` out before his feet (his belly comes out 0.42 at its height, more as he waddles: 4 cm clear of it then), its underside `low` off the
+ * floor (its quilt's top under his chin, his head's front there 0.3 out); his palms on its far end low down either side (HELD_PALM, its own
+ * units: across, up off its underside, out from the mattress's end, a mitten's half its depth and 2 cm: a centimetre, the mittens' backs
+ * were 6 mm into that end as he carried it), under the pillow
+ */
+const HELD = { near: 0.48, low: 0.4 }
+const HELD_PALM = new THREE.Vector3(0.21, 0.075, 0.054)
+/** (item 1364) the folded stack's half its width (its own units: the mattress's, the quilt drawn in to it in his arms), and how much it's
+ * pressed in more at its sides as he hugs it (the doorway's clear width is 1.4 m, the stack 1.24 across; the bamboo's pot by the doorway
+ * came within 2 mm of its side going in, its rim 1.5 cm under the stack's edge: 2.3 cm off it now) */
+const FOLDED_HALF = 0.31, CARRY_SQUEEZE = 0.04
+/** (item 1364) on his way with it: leaning into his walk a little only (0.09 without it, at a run 0.26), his waddle's rock halved, and no
+ * squash and stretch as he speaks (puffed out 12% for a moment, his belly came into it) */
+const CARRY_LEAN = 0.04, CARRY_RUN_LEAN = 0.1, CARRY_ROCK = 0.5
+/**
+ * (item 1364) how far out before him it reaches (the world's: its far end and his mittens on it), so: where he first tries stopping to turn
+ * square to the staff's doorway, clear of the wall either side of it (past the floor before the door CARRY_TURN of the doorway's leg again,
+ * its leg's own line on into the room; carryPlanOf looks further out, and round an arc to it, where the stack's way there isn't clear), and
+ * from how far off he waits for the door: right open (its edge left in the doorway is 3 cm further into it at DOOR_OPEN than open, and the
+ * stack is all but as wide as what's clear)
+ */
+const CARRY_REACH = 1.5, CARRY_TURN = 0.75, CARRY_DOOR_OPEN = 0.99
 /** (item 1343) his morning's beat (game/staff/bossStamina's MorningBeat) at a phase of his: getting up off his futon, to the staff's door, behind
  * it, out of it, tying his tenugui; none: not his morning's */
 function morningBeatOf(bd: BedTrip): MorningBeat | null {
-  if (bd.phase === 'rise' || bd.phase === 'awake' || bd.phase === 'relie') { const p = riseBeat(bd.t).phase; return p === 'done' ? 'fold' : p }
+  if (bd.phase === 'rise' || bd.phase === 'awake' || bd.phase === 'relie') { const p = riseBeat(bd.t).phase; return p === 'done' ? 'lift' : p }
   return bd.phase === 'toDress' ? 'toDoor' : bd.phase === 'dressing' ? 'change' : bd.phase === 'fromDress' ? 'out' : bd.phase === 'tie' ? 'tie' : null
 }
 /** (items 1110, 1111) sat up in his futon: how far back he leans (of lying flat, 0.38 it was, stood up about his feet), and how far up him the
@@ -729,6 +761,10 @@ const CAT_F = new THREE.Vector3(), CAT_SIDE = new THREE.Vector3(), CAT_FEET = ne
 const CAT_CARRY = new THREE.Vector3(), CAT_KNEE_R = new THREE.Vector3(), CAT_KNEE_L = new THREE.Vector3()
 const CAT_HERE = new THREE.Vector3(), CAT_F0 = new THREE.Vector3(), CAT_R0 = new THREE.Vector3(), CAT_STAND = new THREE.Vector3()
 const CAT_A = new THREE.Vector3(), CAT_B = new THREE.Vector3(), CAT_C = new THREE.Vector3(), CAT_GR = new THREE.Vector3(), CAT_GL = new THREE.Vector3()
+/** (item 1364) futonHeld's scratch */
+const FH_HM = new THREE.Matrix4(), FH_M = new THREE.Matrix4(), FH_HP = new THREE.Vector3(), FH_FP = new THREE.Vector3(), FH_S = new THREE.Vector3()
+const FH_HQ = new THREE.Quaternion(), FH_FQ = new THREE.Quaternion(), FH_Q = new THREE.Quaternion(), FH_A = new THREE.Vector3(), FH_B = new THREE.Vector3()
+const FH_R = new THREE.Vector3(), FH_L = new THREE.Vector3()
 const CAT_DR = new THREE.Vector3(), CAT_DL = new THREE.Vector3(), CAT_OUT_R = new THREE.Vector3(), CAT_OUT_L = new THREE.Vector3(), CAT_AHEAD = new THREE.Vector3(), CAT_WS = new THREE.Vector3()
 const CAT_FT = new THREE.Vector3(), CAT_BOWL = new THREE.Vector3()
 const CAT_Q = new THREE.Quaternion(), CAT_YAW = new THREE.Quaternion()
@@ -919,6 +955,36 @@ const reachAlong = (pts: THREE.Vector3[], from: number, end: number, p: THREE.Ve
 const lengthOf = (pts: THREE.Vector3[]) => pts.reduce((n, p, i) => (i ? n + p.distanceTo(pts[i - 1]) : 0), 0)
 const easeIO = (k: number) => k * k * (3 - 2 * k)
 const RUN_SPEED = 2.4
+const CP_V = new THREE.Vector3()
+/**
+ * (item 1364, the owner's 「折好的被子改成抱著走」) his way to the staff's doorway with his folded futon in his arms (game/staff/carryWay): worked
+ * out on the shop's floor map (BOSS_BED's) with the stack out before him as he'll walk it (`rush`: at a run, turning no faster), from `here`
+ * facing `yaw` (his mover's parent's frame, `par`'s), to where he turns in square to the doorway (`at`: its door and the floor before it, the
+ * same frame), its points in that frame; null without the map (then straight to CARRY_TURN out, and turned there)
+ */
+function carryPlanOf(par: THREE.Object3D, at: { door: THREE.Vector3; front: THREE.Vector3 }, here: THREE.Vector3, yaw: number, rush: boolean) {
+  const taken = BOSS_BED.taken, clear = BOSS_BED.clear, route = BOSS_BED.route
+  if (!taken || !clear || !route) return null
+  par.updateWorldMatrix(true, false)
+  const W = (v: THREE.Vector3) => par.localToWorld(v.clone())
+  const hereW = W(here), doorW = W(at.door), frontW = W(at.front), y = hereW.y
+  const out = frontW.clone().sub(doorW).setY(0), leg = out.length()
+  if (leg < 1e-6) return null
+  out.divideScalar(leg)
+  // (the doorway's middle on its wall's plane: the door's point is 0.25 of its leg's 0.7 behind it (bossBed's doorIn, doorFront))
+  const wall = doorW.clone().lerp(frontW, 0.25 / 0.7)
+  const face = W(here.clone().add(CP_V.set(Math.sin(yaw), 0, Math.cos(yaw)))).sub(hereW)
+  const at3 = (p: Flat) => new THREE.Vector3(p.x, y, p.z)
+  const wsc = par.getWorldScale(CP_V).x || 1
+  const input = { here: { x: hereW.x, z: hereW.z }, yaw: Math.atan2(face.x, face.z), door: { wall: { x: wall.x, z: wall.z }, out: { x: out.x, z: out.z } },
+    stack: { near: HELD.near, far: CARRY_REACH - 0.05, half: FOLDED_HALF * GRILL_SCALE * (1 - CARRY_SQUEEZE) },
+    gait: { look: HELD.near + (FUTON.L / 6) * GRILL_SCALE, speed: (rush ? RUN_SPEED * 0.8 : WALK_SPEED) * wsc, rate: 8, square: SQUARE_TO },
+    out0: Math.hypot(frontW.x - wall.x, frontW.z - wall.z) + CARRY_TURN * leg, y }
+  const way = carryWay(input.here, input.yaw, input.door, input.stack, { ...input.gait, turn: (a, b, dt) => turnEase(a, b, dt, input.gait.rate) },
+    { taken: (p, h) => taken(at3(p), h), free: (p) => clear(at3(p)), route: (a, b) => route(at3(a), at3(b))?.map((q) => ({ x: q.x, z: q.z })) ?? null }, input.out0)
+  if (import.meta.env.DEV) (window as unknown as { __carryWay?: unknown }).__carryWay = way && { out: way.out, arc: way.arc, hits: way.hits, n: way.pts.length, pts: way.pts, input }
+  return way ? way.pts.map((p) => par.worldToLocal(at3(p))) : null
+}
 
 /** `to`: the far end of his walk, in the frame he stands in (x, z), from his place at its origin, facing +z */
 /** a taste he's been asked for (Roasting, as the owner clicks something in the tasting bowl): where it is (world), and whether he's there
@@ -2222,6 +2288,60 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       fish.visible = show
     }
   }
+  /**
+   * (item 1364, the owner's 「折好的被子改成抱著走」) his folded futon as he takes it up and carries it (BOSS_BED.futon's `held` over 0): put
+   * where his arms have it this frame, as he's drawn (BossFuton's group: the futon's own frame, across, up, along from its foot), and his
+   * palms on it, the world's, into FH_R, FH_L (false: it isn't in his arms). Taken up (`k` through it, liftPose): from where it was folded,
+   * lifted level `up` of the way to his arms' height, drawn in `hug` of the way to before his belly; his hands meanwhile out to its far end
+   * round its side (`grip`: from as they hang, out past its side before it, along beside it to past its far end, in onto that end, clear of
+   * it all the way). Carried: before his belly, level, its foot end toward him (HELD), leant and bobbed with his body; not rocked with his
+   * waddle nor squashed with it (its own size). His palms on its far end low down either side (HELD_PALM), held out from it as far as his
+   * mittens are tipped with his bow over it (they're his body's)
+   */
+  const futonHeld = (b: THREE.Object3D, m: THREE.Object3D, rising: boolean) => {
+    const ff = BOSS_BED.futon, fo = ff.obj, par = fo?.parent, hr = parts.handR, hl = parts.handL
+    if (!fo || !par || !ff.on || !(ff.held > 0) || !hr || !hl) return false
+    const pose = rising ? liftPose(ff.held) : null
+    par.updateWorldMatrix(true, false)
+    m.updateWorldMatrix(true, false)
+    const ws = m.getWorldScale(FH_S).x || 1
+    // (in his arms: off his feet, his body's lean and bob, out before him and up)
+    FH_HM.copy(m.matrixWorld).multiply(FH_M.makeTranslation(b.position.x, b.position.y, b.position.z)).multiply(FH_M.makeRotationX(b.rotation.x))
+      .multiply(FH_M.makeTranslation(0, HELD.low / ws, HELD.near / ws))
+    FH_HM.decompose(FH_HP, FH_HQ, FH_S)
+    if (pose) {
+      // (where it was folded: its foot's middle on the floor, along its length; up level off it, and in toward that)
+      FH_FP.copy(ff.foot).applyMatrix4(par.matrixWorld)
+      FH_FP.y += HELD.low * pose.up
+      par.getWorldQuaternion(FH_FQ).multiply(FH_Q.setFromAxisAngle(UP, ff.yaw))
+      FH_HP.lerpVectors(FH_FP, FH_HP, pose.hug)
+      FH_HQ.slerpQuaternions(FH_FQ, FH_HQ, pose.hug)
+    }
+    fo.position.copy(par.worldToLocal(FH_A.copy(FH_HP)))
+    fo.quaternion.copy(par.getWorldQuaternion(FH_Q).invert().multiply(FH_HQ))
+    // (pressed in a little at its sides as he hugs it (CARRY_SQUEEZE))
+    const k = GRILL_SCALE / (par.getWorldScale(FH_S).x || 1)
+    fo.scale.set(k * (1 - CARRY_SQUEEZE * (pose?.hug ?? 1)), k, k)
+    fo.updateWorldMatrix(false, false)
+    // (his palms: on its far end; his mittens tipped with his bow over it, the far end level, held out from it so much more)
+    const far = FUTON.L / 3, tip = (0.105 * Math.abs(Math.sin(b.rotation.x * (1 - (pose?.hug ?? 1))))) / GRILL_SCALE
+    const onEnd = (side: number, out: THREE.Vector3) => fo.localToWorld(out.set(side * HELD_PALM.x, HELD_PALM.y, far + HELD_PALM.z + tip))
+    onEnd(1, FH_R); onEnd(-1, FH_L)
+    if (pose && pose.grip < 1) {
+      // (out to it from as they hang: past its side before its near end, along beside it to past its far end, in onto that end)
+      palm.current ??= drawnCentre(root, hr)
+      palmL.current ??= drawnCentre(root, hl)
+      const way = (side: number, rest: THREE.Vector3, out: THREE.Vector3) => {
+        const g = pose.grip, wide = 0.465
+        if (g < 0.35) return out.lerpVectors(rest, fo.localToWorld(FH_B.set(side * wide, 0.15, -0.06)), g / 0.35)
+        if (g < 0.75) return fo.localToWorld(FH_A.set(side * wide, 0.15, -0.06)).lerp(fo.localToWorld(FH_B.set(side * wide, HELD_PALM.y, far + 0.06)), (g - 0.35) / 0.4)
+        return fo.localToWorld(FH_A.set(side * wide, HELD_PALM.y, far + 0.06)).lerp(out, (g - 0.75) / 0.25)
+      }
+      FH_R.copy(way(1, palmAtRest(hr, palm.current, CAT_REST_R), FH_R.clone()))
+      FH_L.copy(way(-1, palmAtRest(hl, palmL.current, CAT_REST_L), FH_L.clone()))
+    }
+    return true
+  }
   useFrame(({ clock, camera }) => {
     const s = st.current
     const T = clock.elapsedTime
@@ -2274,7 +2394,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       if (bd.phase === 'off' && m.parent) {
         const hd = Math.atan2(bd.head.x - bd.foot.x, bd.head.z - bd.foot.z)
         bd.phase = 'sleep'; bd.t = 0; bd.lie = 1; bd.legs = 1; bd.lean = 0; bd.specs = true; bd.sitOnly = false; bd.wake = false; bd.stir = 0
-        ff.on = true; ff.unroll = 1; ff.pillow = 1; ff.cover = 1; ff.fold = 0
+        ff.on = true; ff.unroll = 1; ff.pillow = 1; ff.cover = 1; ff.fold = 0; ff.held = 0; ff.hug = 0
         s.x = bd.feet.x; s.z = bd.feet.z; s.y = bd.off.y + FUTON.top * bd.bar; s.yaw = hd + Math.PI; s.vy = 0
         bd.nightwear = was.nightwear; setBossYukata(was.nightwear)
         BOSS_BODY.bed = 'asleep'; BOSS_BODY.since = was.since; setAsleep(true)
@@ -2290,8 +2410,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     if (bd.phase === 'off' && catTrip.current) { catTrip.current = null; CAT_FEED.coming = false }
     // (no futon down unless he's at it: laying it, in it, or up and folding it (item 561, the owner's 「老闆起身厚，棉被殘留」: he was
     // back at his fire, his own night's state begun again (drawn anew: a change of the code while he slept), and the futon, the shop's,
-    // was left lying out by the staff's door)
-    if (ff.on && bd.phase !== 'lay' && bd.phase !== 'sleep' && bd.phase !== 'rise' && bd.phase !== 'awake' && bd.phase !== 'relie') { ff.on = false; ff.fold = 0; ff.cover = 0; ff.unroll = 0; ff.pillow = 0; bd.legs = 0; bd.lean = 0; bd.specs = false }
+    // was left lying out by the staff's door); item 1364: or in his arms on his way to the staff's door with it (into the editor so, it's
+    // put away: he's at his place after it)
+    if (ff.on && bd.phase !== 'lay' && bd.phase !== 'sleep' && bd.phase !== 'rise' && bd.phase !== 'awake' && bd.phase !== 'relie' && !(bd.phase === 'toDress' && ff.held > 0)) {
+      ff.on = false; ff.fold = 0; ff.cover = 0; ff.unroll = 0; ff.pillow = 0; ff.held = 0; ff.hug = 0; bd.legs = 0; bd.lean = 0; bd.specs = false
+    }
     // (...nor asleep in the shop's eyes (App rests him by it, the office says so) when he isn't on his way or at it)
     if (bd.phase === 'off' && BOSS_BODY.bed !== 'off') BOSS_BODY.bed = 'off'
     // ---- (item 770) an hour together at the bar after hours still to come tonight (App's UP_WITH; CompanionAtBar sits them by his fire):
@@ -2442,7 +2565,10 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // up in his nightwear (off his futon of a morning; or down from his bath and wanted before he's in it): to the staff's door from where
     // he is, round all that's in the room (BOSS_BED.route), and through it to the stair's foot behind it, where he changes out of sight; a
     // word as he sets off. `rush`: wanted (the shop opening, the player at his fire), each beat of it quicker
-    const toDress = (rush: boolean) => {
+    // (item 1364, the owner's 「折好的被子改成抱著走」: and his futon in his arms, put away behind the door as he changes; `stow`: in his clothes
+    // already (to bed in them), only to put it away there. With it, he's turned square to the doorway first, out in the room on its line, and
+    // straight in through it from there (CARRY_TURN))
+    const toDress = (rush: boolean, stow = false) => {
       const par = m.parent, frame = BOSS_BED.frame
       if (!par || !frame) return false
       let at = bd.dressAt
@@ -2451,23 +2577,36 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         if (w) at = bd.dressAt = { door: par.worldToLocal(frame.localToWorld(w.door.clone())), front: par.worldToLocal(frame.localToWorld(w.doorFront.clone())) }
       }
       if (!at) return false
-      const here = new THREE.Vector3(s.x, s.y, s.z), hereW = par.localToWorld(here.clone()), frontW = par.localToWorld(at.front.clone()).setY(hereW.y)
+      const carrying = ff.on && ff.held >= 1
+      const here = new THREE.Vector3(s.x, s.y, s.z), hereW = par.localToWorld(here.clone())
+      // (carrying it: where he turns square to the doorway, out on its line before the door, and his way there, worked out on the floor's map
+      // with the stack out before him (carryPlanOf: further out, or round an arc to it, where that isn't clear); without the map, CARRY_TURN
+      // of the doorway's leg out past the floor before it)
+      const plan = carrying ? carryPlanOf(par, at, here, s.yaw, rush) : null
+      const turn = plan ? plan[plan.length - 1].clone() : carrying ? at.front.clone().addScaledVector(at.front.clone().sub(at.door), CARRY_TURN) : null
+      const frontW = par.localToWorld((turn ?? at.front).clone()).setY(hereW.y)
       // (in its doorway still, just down from his bath: straight back through it)
-      const inWay = here.distanceTo(at.door) < at.door.distanceTo(at.front) && here.distanceTo(at.front) <= at.door.distanceTo(at.front) + 0.05
-      const way = inWay ? null : BOSS_BED.route?.(hereW, frontW)
-      const pts = inWay ? [here.clone()] : way && way.length >= 2 ? way.map((p) => par.worldToLocal(p.clone().setY(hereW.y))) : [here.clone(), at.front.clone()]
+      const inWay = !carrying && here.distanceTo(at.door) < at.door.distanceTo(at.front) && here.distanceTo(at.front) <= at.door.distanceTo(at.front) + 0.05
+      const way = inWay || plan ? null : BOSS_BED.route?.(hereW, frontW)
+      const pts = plan ?? (inWay ? [here.clone()] : way && way.length >= 2 ? way.map((p) => par.worldToLocal(p.clone().setY(hereW.y))) : [here.clone(), (turn ?? at.front).clone()])
       pts[0].copy(here)
-      if (!inWay) pts[pts.length - 1].copy(at.front)
+      if (!inWay) pts[pts.length - 1].copy(turn ?? at.front)
+      bd.turnAt = turn ? lengthOf(pts) : undefined
+      if (turn) pts.push(at.front.clone())
       pts.push(at.door.clone())
       bd.pts = pts; bd.len = lengthOf(pts); bd.d = 0; bd.t = 0
       bd.door = doorLast(pts, bd.len)
       bd.rush = rush; bd.home = false; bd.morning = false; bd.goPts = undefined
-      bd.lie = 0; bd.legs = 0; bd.lean = 0; bd.specs = false
-      // (in it till he's behind the door, whichever way he came to be off to change: out of bed, or down from his bath on his way to it)
-      bd.nightwear = true
+      bd.lie = 0; bd.legs = 0; bd.lean = 0; bd.specs = false; bd.bow = 0
+      // (in it till he's behind the door, whichever way he came to be off to change: out of bed, or down from his bath on his way to it; only
+      // to put his futon away, in his clothes)
+      bd.nightwear = !stow; bd.stow = stow
       bd.phase = 'toDress'
       BOSS_BED.wayW = pts.map((p) => par.localToWorld(p.clone()))
-      setSay({ text: rush ? pick3('來了來了，換個衣服就來！', 'はいはい、着替えたらすぐ行く！', 'Coming! Just getting dressed!')
+      setSay({ text: stow ? (rush ? pick3('來了來了，被子收好就來！', 'はいはい、布団しまったらすぐ行く！', 'Coming! Just putting the futon away!')
+        : pick3('被子先收起來。', '布団、しまってくるか。', 'Better put the futon away.'))
+        : rush ? pick3('來了來了，換個衣服就來！', 'はいはい、着替えたらすぐ行く！', 'Coming! Just getting dressed!')
+        : carrying ? pick3('先把被子收好，換個衣服。', '布団をしまって、着替えてくるか。', 'Futon away, then get dressed.')
         : pick3('先去換個衣服。', 'さて、着替えてくるか。', 'Better get dressed.'), key: Date.now() })
       return true
     }
@@ -2521,7 +2660,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       STAFF_DOOR_HOLD.until = performance.now() + 1500
       const dir = w.head.clone().sub(w.foot)
       ff.foot.copy(w.foot); ff.yaw = Math.atan2(dir.x, dir.z)
-      ff.on = false; ff.unroll = 0; ff.pillow = 0; ff.cover = 0; ff.fold = 0
+      ff.on = false; ff.unroll = 0; ff.pillow = 0; ff.cover = 0; ff.fold = 0; ff.held = 0; ff.hug = 0
       return true
     }
     if (catFree && !CAT_FEED.call && !catTrip.current && (PRAY_FORCE.am || morningPrayDue(ckNow.day, ckNow.minute, AM_PRAY.day))) amPray(true)
@@ -2636,7 +2775,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         setSay({ text: bedLineText(Math.random(), lang), key: Date.now() })
         const dir = w.head.clone().sub(w.foot)
         ff.foot.copy(w.foot); ff.yaw = Math.atan2(dir.x, dir.z)
-        ff.on = false; ff.unroll = 0; ff.pillow = 0; ff.cover = 0; ff.fold = 0
+        ff.on = false; ff.unroll = 0; ff.pillow = 0; ff.cover = 0; ff.fold = 0; ff.held = 0; ff.hug = 0
       }
     }
     // ---- (item 1244) his turn in the bath waited for: at his place again on his round (not off at the till or a cat, not taken up) once
@@ -2782,9 +2921,19 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         bedSpeed = (bd.phase === 'back' && open) || ((bd.phase === 'toDress' || bd.phase === 'fromDress') && bd.rush) ? RUN_SPEED * 0.8 : WALK_SPEED
         // (item 1287: before it while it's still sliding open, he waits for it (a moment and a half at most: its door not there): down from his
         // bath he set off from behind it as it began to slide, and went through it a half to four fifths open, its edge across his way)
-        if (dr && doorAhead > 0 && doorAhead < dr.leg * DOOR_WAIT && STAFF_DOOR_HOLD.k < DOOR_OPEN) {
+        // (item 1364: his futon in his arms, from as far off as it's out before him, till it's right open)
+        const futonOn = bd.phase === 'toDress' && ff.on && ff.held >= 1, wsc = m.parent ? m.parent.getWorldScale(CAT_WS).x || 1 : 1
+        if (dr && doorAhead > 0 && (futonOn ? doorAhead < (CARRY_REACH + 0.1) / wsc && STAFF_DOOR_HOLD.k < CARRY_DOOR_OPEN : doorAhead < dr.leg * DOOR_WAIT && STAFF_DOOR_HOLD.k < DOOR_OPEN)) {
           if (dr.since < 0) dr.since = performance.now()
           if (performance.now() - dr.since < 1500) bedSpeed = 0
+        }
+        // (item 1364: and stopped where his way turns in to the doorway, turned square to it there (its leg on to the floor before the door),
+        // then on straight in)
+        const turnAt = futonOn ? bd.turnAt : undefined
+        if (turnAt !== undefined && bd.d >= turnAt - 1e-6 && bd.pts.length >= 3) {
+          const a = bd.pts[bd.pts.length - 3], b2 = bd.pts[bd.pts.length - 2], legYaw = Math.atan2(b2.x - a.x, b2.z - a.z)
+          if (squareTo(s.yaw, legYaw)) bd.turnAt = undefined
+          else { bedSpeed = 0; toward(legYaw, 8) }
         }
         // (item 1204: the fish taken off his table first, turned to it; item 1225: on its plate, at his cook table by the fire (his way's first
         // leg), in his hands from his touching it)
@@ -2809,6 +2958,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         // (item 1225: not past his cook table before he's done there)
         if (grabbing && ct) bd.d = Math.min(bd.d, ct.at)
         if (stowing && ct) bd.d = Math.min(bd.d, stowAt)
+        if (futonOn && bd.turnAt !== undefined) bd.d = Math.min(bd.d, bd.turnAt)
         const p = alongPts(bd.pts, bd.d, new THREE.Vector3())
         s.stride += p.distanceTo(was)
         s.x = p.x; s.z = p.z; s.y = p.y
@@ -2829,6 +2979,12 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           const ahead = reachAlong(bd.pts, bd.d, bd.phase === 'back' ? stowAt : bd.len, p, r, CAT_AHEAD)
           if (Math.hypot(ahead.x - p.x, ahead.z - p.z) > 1e-3) toward(Math.atan2(ahead.x - p.x, ahead.z - p.z), 8)
         }
+        // (item 1364: his futon in his arms, so too: turned to the point on his way as far on as the stack's middle is out before him, the stack
+        // over his way as it bends, as far as where he turns in to the doorway)
+        else if (futonOn && bd.turnAt !== undefined) {
+          const ahead = reachAlong(bd.pts, bd.d, bd.turnAt, p, (HELD.near + FUTON.L / 6 * GRILL_SCALE) / wsc, CAT_AHEAD)
+          if (Math.hypot(ahead.x - p.x, ahead.z - p.z) > 1e-3) toward(Math.atan2(ahead.x - p.x, ahead.z - p.z), 8)
+        }
         else if (p.distanceTo(was) > 1e-5) toward(Math.atan2(p.x - was.x, p.z - was.z), 8)
         if (bd.d >= bd.len - 1e-6) {
           // (item 1352: up to her with his bath had tonight, in his day's clothes still: into his nightwear on the stair, out of sight, before
@@ -2839,9 +2995,12 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           else if (bd.phase === 'bathUp') { bd.phase = 'bathing'; bd.t = 0; BOSS_BATH.up = true; BOSS_BATH.upMin = minutesNow() }
           // (item 1343: through the staff's door to the stair's foot behind it: changing there, out of sight (not drawn from this frame: the
           // door's still open behind him); out again in his clothes, before it: his tenugui tied fast)
-          else if (bd.phase === 'toDress') { bd.phase = 'dressing'; bd.t = 0; m.visible = false }
+          // (item 1364: his futon in his arms put away there, as he goes out of sight with it)
+          else if (bd.phase === 'toDress') { bd.phase = 'dressing'; bd.t = 0; m.visible = false; ff.on = false; ff.fold = 0; ff.cover = 0; ff.unroll = 0; ff.pillow = 0; ff.held = 0; ff.hug = 0 }
           // (item 1352: through the staff's door for the night: behind it, out of sight, into his nightwear)
           else if (bd.phase === 'toUndress') { bd.phase = 'undressing'; bd.t = 0; m.visible = false }
+          // (item 1364: out from only putting his futon away, in his clothes all along: on at once, nothing to tie)
+          else if (bd.phase === 'fromDress' && bd.stow) { bd.stow = false; bd.nightwear = false; bd.rush = false; offUp() }
           else if (bd.phase === 'fromDress') { bd.phase = 'tie'; bd.t = 0 }
           else if (bd.phase === 'go' && startPray()) { /* (item 1201: to the shrine first) */ }
           else if (bd.phase === 'go' || bd.phase === 'fromPray') { bd.phase = 'lay'; bd.t = 0; bd.goPts = undefined; BOSS_BODY.bed = 'laying'; BOSS_BODY.since = performance.now(); ff.on = true }
@@ -2991,7 +3150,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         bd.t += dt
         if (BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since || open) bd.rush = true
         const at = bd.dressAt
-        if (bd.t >= changeS(!!bd.rush) && at) {
+        // (item 1364: or there only to put his futon away (stowS), in his clothes already)
+        if (bd.t >= behindDoorS(!bd.stow, !!bd.rush) && at) {
           bd.pts = [at.door.clone(), at.front.clone()]
           bd.len = lengthOf(bd.pts); bd.d = 0; bd.t = 0
           bd.door = doorFirst(bd.pts)
@@ -2999,7 +3159,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           bd.phase = 'fromDress'
           if (m.parent) BOSS_BED.wayW = bd.pts.map((p) => m.parent!.localToWorld(p.clone()))
           STAFF_DOOR_HOLD.until = performance.now() + 1500
-        } else if (!at) { bd.nightwear = false; bd.rush = false; offUp() }
+        } else if (!at) { bd.nightwear = false; bd.rush = false; bd.stow = false; offUp() }
       } else if (bd.phase === 'undressing') {
         // (item 1352: behind the staff's door (the stair's pane in its doorway hides him), out of his clothes and into his nightwear, his
         // tenugui off, as long as he takes to dress of a morning; then out and down to his futon as from his bath (downToFuton). Wanted
@@ -3131,20 +3291,41 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           bd.lie = SIT_LIE * (1 - k)
           bd.lean = Math.sin(Math.PI * beat.k) * 0.4
           if (beat.k > 0.55) bd.specs = false
-          s.x = bd.feet.x + (bd.off.x - bd.feet.x) * k; s.z = bd.feet.z + (bd.off.z - bd.feet.z) * k
-          s.y = bd.off.y + FUTON.top * bd.bar * (1 - k)
+          // (item 1364: back off its foot as far as he folds it from)
+          const fa = FOLD_AT.copy(bd.foot).lerp(bd.head, -FOLD_BACK / FUTON.L)
+          s.x = bd.feet.x + (fa.x - bd.feet.x) * k; s.z = bd.feet.z + (fa.z - bd.feet.z) * k
+          s.y = fa.y + FUTON.top * bd.bar * (1 - k)
+          bd.bow = 0
           toward(beat.k > 0.6 ? hd : hd + Math.PI, 6)
         } else if (beat.phase === 'fold') {
-          bd.lie = 0; bd.legs = 0; bd.lean = 0; bd.specs = false; ff.fold = beat.k
-          s.x = bd.off.x; s.z = bd.off.z; s.y = bd.off.y
+          bd.lie = 0; bd.legs = 0; bd.lean = 0; bd.specs = false; ff.fold = beat.k; ff.held = 0; ff.hug = 0
+          // (item 1364: bowed over it from a step back off its foot (FOLD_BACK); straight to it from laying it (wanted then: the rise's sit and
+          // stand skipped), that step back taken first; bowed into it, not dropped to it all at once)
+          const fa = FOLD_AT.copy(bd.foot).lerp(bd.head, -FOLD_BACK / FUTON.L), back = Math.min(1, dt * 10)
+          s.x += (fa.x - s.x) * back; s.z += (fa.z - s.z) * back; s.y = fa.y
+          bd.bow = FOLD_BOW * easeIO(Math.min(1, beat.k / 0.15))
+          toward(hd, 8)
+        } else if (beat.phase === 'lift') {
+          // (item 1364, the owner's 「折好的被子改成抱著走」: taken up in his arms (game/staff/bossStamina's liftPose): his hands out round its sides
+          // to its far end as he's still bowed over it, up straight as it comes up off the floor level before him, drawn in to his belly; where
+          // it is and his hands on it are worked out as he's drawn (futonHeld))
+          bd.lie = 0; bd.legs = 0; bd.lean = 0; bd.specs = false; ff.fold = 1
+          const pose = liftPose(beat.k), fa = FOLD_AT.copy(bd.foot).lerp(bd.head, -FOLD_BACK / FUTON.L), back = Math.min(1, dt * 10)
+          ff.held = Math.max(1e-4, beat.k); ff.hug = pose.hug
+          bd.bow = FOLD_BOW * pose.bend
+          s.x += (fa.x - s.x) * back; s.z += (fa.z - s.z) * back; s.y = fa.y
           toward(hd, 8)
         } else {
-          // (folded and taken off; back to his fire the way he came)
-          ff.on = false; ff.fold = 0; ff.cover = 0; ff.unroll = 0; ff.pillow = 0
+          // (folded and in his arms (item 1364: it shrank away and was gone where it lay): to the staff's door with it, put away behind it as he
+          // changes there out of his nightwear (item 1343: to bed in it from his bath), quicker if he's wanted; in his clothes already, there
+          // all the same only to put it away (`stow`). No way there: put away, and on as he is (offUp: the shrine of a morning, or his fire))
+          ff.on = true; ff.fold = 1; ff.held = 1; ff.hug = 1; bd.bow = 0
           BOSS_BODY.bed = 'off'
-          // (item 1343: in his nightwear (to bed in it from his bath), to the staff's door to change behind it first, quicker if he's wanted;
-          // else on as he is (offUp: the shrine of a morning, or his fire))
-          if (!(bd.nightwear && DRESS.yukata && toDress(open || BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since))) offUp()
+          const change = !!bd.nightwear && DRESS.yukata
+          if (!toDress(open || BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since, !change)) {
+            ff.on = false; ff.fold = 0; ff.cover = 0; ff.unroll = 0; ff.pillow = 0; ff.held = 0; ff.hug = 0; bd.nightwear = false
+            offUp()
+          }
         }
       }
     }
@@ -3491,19 +3672,21 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     b.position.y = bob
     b.position.z = 0
     if (parts.hips) { parts.hips.rotation.x = 0; parts.hips.scale.set(1, 1, 1) }
-    // (and Overcooked's squash and stretch, as he starts to say something or his face changes (BOSS_FACE.at))
-    const [jw, jh] = jelly((performance.now() - BOSS_FACE.at) / 1000)
+    // (and Overcooked's squash and stretch, as he starts to say something or his face changes (BOSS_FACE.at); item 1364: not with his futon in
+    // his arms, his belly puffed out into it)
+    const futonIn = bedOn && ff.on && ff.held > 0
+    const [jw, jh] = futonIn ? [1, 1] : jelly((performance.now() - BOSS_FACE.at) / 1000)
     b.scale.set((2 - squash) * jw, squash * jh, (2 - squash) * jw)
     // (item 1225: bent a little to his cook table reaching out over it for the plate or putting it back; walked with upright)
     const reach = bedOn ? tableLeanOf(ct, bd.phase) : 0, plateIn = bedOn && !!ct?.has && (bd.phase === 'toCat' || bd.phase === 'back')
-    const lean = bedOn && bd.phase === 'till' ? tillLean.current : sat && !carry.current?.on ? SIT_LEAN : reach > 0 ? reach : moving ? (plateIn ? PLATE_WALK_LEAN : run ? 0.26 : 0.09) : act === 'hold' ? OWNER_GRILL.lean : act === 'fan' ? 0.11 : act === 'dab' ? 0.12 : act === 'pierce' ? 0.14 : act === 'wipe' ? 0.12 : act === 'phone' || act === 'book' ? 0.1 : 0
+    const lean = bedOn && bd.phase === 'till' ? tillLean.current : sat && !carry.current?.on ? SIT_LEAN : reach > 0 ? reach : moving ? (plateIn ? PLATE_WALK_LEAN : futonIn ? (run ? CARRY_RUN_LEAN : CARRY_LEAN) : run ? 0.26 : 0.09) : act === 'hold' ? OWNER_GRILL.lean : act === 'fan' ? 0.11 : act === 'dab' ? 0.12 : act === 'pierce' ? 0.14 : act === 'wipe' ? 0.12 : act === 'phone' || act === 'book' ? 0.1 : 0
     b.rotation.x += (lean - b.rotation.x) * Math.min(1, dt * 8)
     // (item 1225: at his cook table for the plate, from there turning square to it till his hands are back at his sides from it, still where
     // he stands: his idle sway tipped his head 2 cm into his right hand's way up past it)
     const atPlate = bedOn && !!ct && ((bd.phase === 'toCat' && ct.grab < CAT_GRAB_S && bd.d >= ct.at - 1e-6) ||
       (bd.phase === 'back' && (ct.has || ct.stow > 0) && ct.stow < STOW_S && bd.d >= Math.max(0, bd.len - ct.at) - 1e-6))
     swayK.current += ((atPlate ? 0 : 1) - swayK.current) * Math.min(1, dt * 6)
-    b.rotation.z = moving ? Math.sin(step * Math.PI) * (run ? 0.13 : 0.09) : Math.sin(T * 0.7) * 0.025 * swayK.current
+    b.rotation.z = moving ? Math.sin(step * Math.PI) * (run ? 0.13 : 0.09) * (futonIn ? CARRY_ROCK : 1) : Math.sin(T * 0.7) * 0.025 * swayK.current
     // (a little hop of joy as he waves)
     if (act === 'wave') b.position.y += Math.max(0, Math.sin(s.t * 5)) * 0.015
     // (item 444: on his futon: lain back about his feet onto his back, lifted onto it by his back's depth; breathing slow asleep; bent over it
@@ -3511,7 +3694,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // (item 1274: his head's nod, as he bows at the shrine; item 1285: and turned on his pillow as he sleeps)
     let nod = 0, turn = 0
     if (bedOn) {
-      const bend = bd.phase === 'lay' && bd.lie === 0 && !(ff.unroll >= 1 && ff.pillow >= 1) ? 0.5 : bd.phase === 'rise' && ff.fold > 0 && ff.fold < 1 ? 0.45 : 0
+      // (item 1364: bowed over it as he folds it and takes it up, as far as the rise has him (bd.bow))
+      const bend = bd.phase === 'lay' && bd.lie === 0 && !(ff.unroll >= 1 && ff.pillow >= 1) ? 0.5 : bd.phase === 'rise' ? bd.bow ?? 0 : 0
       const legs = bd.legs ?? 0
       if (bd.lie > 0 || legs > 0) {
         // (item 624: stirring, he sits up a little and lies down again; shaken, he wobbles where he lies)
@@ -3550,6 +3734,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         b.position.z = hipJ.z * (1 - cs) - hipJ.y * sn
       }
     }
+    // (item 1364: his folded futon in his arms, taken up or carried: where it is as he's drawn this frame, his palms on it (futonHeld))
+    const futonHands = futonIn && futonHeld(b, m, bd.phase === 'rise')
     // (item 1110, the owner's 「很像睜眼睡」: his glasses off as he lies back (put away: set by his pillow, from over him they were two stray
     // lines), on again as he gets up off it, popped in)
     const sg = parts.glasses
@@ -3692,6 +3878,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       gripTurn(parts.handR, palm.current, gw, GRIP_POSE.sR, -1, rate)
       gripTurn(parts.handL, palmL.current, gw, GRIP_POSE.sL, 1, rate)
       if (catHands) { palmAt(parts.handR, palm.current, CW_R, R); palmAt(parts.handL, palmL.current, CW_L, L) }
+      // (item 1364: his futon taken up and carried: his palms on its far end low down either side, on their way out to it round its side as
+      // he takes it up (futonHeld), the bones put for them; nothing of his walk's swing, his hands are full)
+      if (futonHands) { palmAt(parts.handR, palm.current, FH_R, R); palmAt(parts.handL, palmL.current, FH_L, L) }
     }
     // (the palms to their heights at the fire: eased there in the world, and held there whatever his lean (leaning in, his body tips his
     // hands down with it, and eased in his own frame they lagged, dipping into the table's edge as he reached))
@@ -3709,7 +3898,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // (item 1343: tying his tenugui, right on their way round his head (eased after it, they cut in through it), eased in from his walk's swing
     // over the first moment)
     const tieing = bedOn && bd.phase === 'tie'
-    const handRate = tieing ? (bd.t < 0.12 ? 20 : 1e3) : atTable && trip ? 22 + 38 * Math.min(1, (bd.phase === 'toCat' ? trip.grab : trip.stow) / 0.15) : catHands && PLATE_HELD.on ? 1e3 : tillHands || catHands ? 22 : 12
+    // (item 1364: on his futon, right where they're aimed, as it's drawn where it's to be this frame (on their way out to it round its side from
+    // as they hung, the way itself eased out of where they were))
+    const handRate = futonHands ? 1e3 : tieing ? (bd.t < 0.12 ? 20 : 1e3) : atTable && trip ? 22 + 38 * Math.min(1, (bd.phase === 'toCat' ? trip.grab : trip.stow) / 0.15) : catHands && PLATE_HELD.on ? 1e3 : tillHands || catHands ? 22 : 12
     if (parts.handR) { parts.handR.position.lerp(R, Math.min(1, dt * handRate)); if (Number.isFinite(holdR)) parts.handR.position.y = holdR }
     if (parts.handL) { parts.handL.position.lerp(L, Math.min(1, dt * handRate)); if (Number.isFinite(holdL)) parts.handL.position.y = holdL }
     // (item 1233: the cloth on the board under his hand as he wipes it down (where his rounds have his hand going), its long side along the

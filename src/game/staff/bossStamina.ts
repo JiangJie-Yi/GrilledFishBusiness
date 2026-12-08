@@ -45,12 +45,14 @@ export function layBeat(t: number): { phase: LayPhase; k: number } {
   return { phase: 'asleep', k: 1 }
 }
 /** getting up and putting it away (s): the quilt thrown back as he sits up, on his feet, the quilt and the mattress folded and the pillow on
- * them, carried off out of the way; then done */
-export const RISE_S = { sit: 0.9, stand: 1.0, fold: 1.6 }
-export type RisePhase = 'sit' | 'stand' | 'fold' | 'done'
+ * them, taken up in his arms; then done (and off with it to the staff's door, item 1364: it had shrunk away to nothing where it lay, and
+ * stood up he'd stepped back off its foot only as far as he stood to lay it, bowed over it his belly 27 cm into the folding stack: a step
+ * further back now, a moment longer) */
+export const RISE_S = { sit: 0.9, stand: 1.2, fold: 1.0, lift: 1.0 }
+export type RisePhase = 'sit' | 'stand' | 'fold' | 'lift' | 'done'
 export function riseBeat(t: number): { phase: RisePhase; k: number } {
   let left = t
-  for (const phase of ['sit', 'stand', 'fold'] as const) {
+  for (const phase of ['sit', 'stand', 'fold', 'lift'] as const) {
     if (left < RISE_S[phase]) return { phase, k: Math.max(0, left / RISE_S[phase]) }
     left -= RISE_S[phase]
   }
@@ -83,23 +85,46 @@ export function relieBeat(t: number): { phase: ReliePhase; k: number } {
 }
 /** how long laying it down takes, all told, and getting up */
 export const LAY_TOTAL = LAY_S.unroll + LAY_S.pillow + LAY_S.lie + LAY_S.cover
-export const RISE_TOTAL = RISE_S.sit + RISE_S.stand + RISE_S.fold
+export const RISE_TOTAL = RISE_S.sit + RISE_S.stand + RISE_S.fold + RISE_S.lift
+/**
+ * (item 1364, the owner's 「折好的被子改成抱著走」) the folded futon taken up in his arms, `k` through it (0..1): still bowed over it where it
+ * lies, his hands out round its sides to its far end ('reach'); straightened up as it comes up level off the floor before him ('up'); drawn
+ * in to his belly ('hug'). How far each is (0..1, eased): `grip` his hands to its far end, `bend` how much of his bow is left, `up` it up off
+ * the floor, `hug` drawn in to him (and pressed in at its sides). Never up straight before it's off the floor, nor drawn in before it's up
+ */
+export const LIFT_BEATS = { reach: 0.25, up: 0.45, hug: 0.3 }
+export type LiftPhase = keyof typeof LIFT_BEATS
+export type LiftPose = { phase: LiftPhase; grip: number; bend: number; up: number; hug: number }
+export function liftPose(k: number): LiftPose {
+  const e = (u: number) => { const c = Math.min(1, Math.max(0, u)); return c * c * (3 - 2 * c) }
+  const r = LIFT_BEATS.reach, u = LIFT_BEATS.up
+  if (k < r) return { phase: 'reach', grip: e(k / r), bend: 1, up: 0, hug: 0 }
+  if (k < r + u) { const q = e((k - r) / u); return { phase: 'up', grip: 1, bend: 1 - q, up: q, hug: 0 } }
+  return { phase: 'hug', grip: 1, bend: 0, up: 1, hug: e((k - r - u) / LIFT_BEATS.hug) }
+}
 
 /**
  * (item 1343, the owner's 「起床衣服都沒換直接變工作服?」) his morning off his futon, in the nightwear he went to bed in after his bath
  * (game/staff/dormBath): sat up, on his feet and folding it in it still; then to the staff's door ('toDoor') and through it to the stair's
  * foot behind it, out of sight, where he changes ('change'); out again in his day's clothes ('out'), the knot of his tenugui pulled tight
- * behind his head before the room ('tie'); then on (the shrine of a morning, or his fire). In his clothes already (no bath that night), he
- * goes straight on from the fold, as before
+ * behind his head before the room ('tie'); then on (the shrine of a morning, or his fire). Item 1364: his futon folded and taken up in his
+ * arms ('lift'), carried to the staff's door and put away behind it as he changes. In his clothes already (no bath that night), he carries
+ * it there all the same, puts it away (stowS) and comes straight out again
  */
-export type MorningBeat = 'sit' | 'stand' | 'fold' | 'toDoor' | 'change' | 'out' | 'tie'
+export type MorningBeat = 'sit' | 'stand' | 'fold' | 'lift' | 'toDoor' | 'change' | 'out' | 'tie'
 /** whether he's in his nightwear at a beat of his morning (`nightwear`: he went to bed in it): till he's behind the staff's door */
-export const nightwearAt = (beat: MorningBeat, nightwear: boolean) => nightwear && (beat === 'sit' || beat === 'stand' || beat === 'fold' || beat === 'toDoor')
+export const nightwearAt = (beat: MorningBeat, nightwear: boolean) => nightwear && (beat === 'sit' || beat === 'stand' || beat === 'fold' || beat === 'lift' || beat === 'toDoor')
 /** how long he's behind the door changing, and tying his tenugui out before it (s); wanted (the shop opening, the player at his fire), each
  * quicker, nothing left out */
 export const DRESS_S = { change: 4.5, tie: 1.7 }, DRESS_RUSH_S = { change: 2, tie: 0.9 }
 export const changeS = (rush: boolean) => (rush ? DRESS_RUSH_S : DRESS_S).change
 export const tieS = (rush: boolean) => (rush ? DRESS_RUSH_S : DRESS_S).tie
+/** (item 1364) gone to bed in his clothes (no bath that night): behind the staff's door only to put his futon away (s), out again at once, no
+ * tenugui to tie; wanted, quicker. Changing, it's put away as he changes */
+export const STOW_S = 0.8, STOW_RUSH_S = 0.5
+export const stowS = (rush: boolean) => (rush ? STOW_RUSH_S : STOW_S)
+/** how long he's behind the staff's door of a morning: changing (his futon put away meanwhile), or only putting it away */
+export const behindDoorS = (change: boolean, rush: boolean) => (change ? changeS(rush) : stowS(rush))
 /** the tie's beats, of the whole of it: his hands up his head's sides and round to its knot behind ('up'); the knot pulled tight twice, the
  * hands drawn apart and in again ('tug'); down his front smoothing his apron ('smooth'); back to his sides ('down') */
 export const TIE_BEATS = { up: 0.3, tug: 0.36, smooth: 0.2, down: 0.14 }
