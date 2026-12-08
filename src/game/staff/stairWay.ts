@@ -53,6 +53,26 @@ export function hopY(z: number, hop = 0.4) {
   const k = Math.min(1, Math.max(0, (x - n - (1 - hop)) / hop))
   return (n + k * k * (3 - 2 * k)) * STAIR.rise
 }
+/**
+ * Going up it with a load in their arms before them (the owner's folded futon of a morning, item 1364): leant back so much (radians) and the
+ * load tipped up so much more about its near top edge (its far end up), at the most (carryTilt's whole): its underside then all but along
+ * the stair's slope, over the nosings before them all the way up, and its top no higher than their head (the owner's, his futon's, measured:
+ * tests/bdd/stair-way's)
+ */
+export const CARRY_UP = { lean: 0.35, tip: 0.3 } as const
+/**
+ * How much of CARRY_UP one carrying a load before them is leant back and tips it at depth `z` (0..1; their feet's middle; the load's near face
+ * `near` out before their feet, `len` long, the door's units): as the stair rises under it from its foot (the nosings' line from its near face
+ * to its far end, of the stair's slope: from before the door, as its far end comes over the first riser); level again over the last tread,
+ * as they come up onto the landing
+ */
+export function carryTilt(z: number, near: number, len: number) {
+  const nose = (x: number) => Math.max(0, STAIR.rise * ((x - STAIR.entry + STAIR.nosing) / STAIR.run + 1))
+  const a = z + near, b = a + len
+  const up = Math.min(1, Math.max(0, ((nose(b) - nose(a)) / len) * (STAIR.run / STAIR.rise)))
+  const off = Math.min(1, Math.max(0, (stairTop() - climbY(z)) / STAIR.rise))
+  return Math.min(up, off)
+}
 /** where the way up turns off the landing: before the middle of what's open of the opening in its left wall (past its shoji) */
 export const stairTurnZ = () => stairDepth() - STAIR.openFrom + (STAIR.openFrom - STAIR.openTo) * (1 + STAIR.shoji) / 2
 /** a point on a way up or down it (the door's units) */

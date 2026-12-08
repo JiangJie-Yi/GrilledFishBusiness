@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { STAIR, ceilingOver, climbY, floorUnder, hopY, stairDepth, stairDown, stairTop, stairTurnZ, stairUp } from '@/game/staff/stairWay'
+import { CARRY_UP, STAIR, carryTilt, ceilingOver, climbY, floorUnder, hopY, stairDepth, stairDown, stairTop, stairTurnZ, stairUp } from '@/game/staff/stairWay'
 
 // (item 1366: through the staff's door he goes up the stair behind it, seen, not gone the moment he's past the door)
 const HALF_W = 0.41
@@ -8,6 +8,21 @@ const FROM = { x: 0, z: 0.25 }
 /** taller than him (the owner, the door's units: 0.88 measured, tests/e2e/_bosssize.mjs outside git; the door's group at twice the world's),
  * with a margin */
 const HEAD = 0.95
+/** (item 1364) his folded futon in his arms (the door's units, his frame): its near face out before his feet, its underside up off them (Boss's
+ * HELD: 0.48, 0.4 the world's), how long it is out from him and how thick (0.877, 0.654 the world's: tests/e2e/_held1366.mjs outside git) */
+const FUTON = { near: 0.248, low: 0.218, len: 0.4385, t: 0.327 }
+/** the futon's outline (its underside, its top, its near face, its far end) in his frame at a tilt `r` of CARRY_UP: tipped up about its near
+ * top edge, him and it leant back about his feet */
+function futonOutline(r: number) {
+  const tau = r * CARRY_UP.tip, lam = r * CARRY_UP.lean, { near, low, len, t } = FUTON
+  const pts: [number, number][] = []
+  for (let u = 0; u <= 1.0001; u += 0.05) pts.push([u * len, -t], [u * len, 0])
+  for (let v = 0; v <= 1.0001; v += 0.1) pts.push([0, -t * v], [len, -t * v])
+  return pts.map(([a, b]) => {
+    const d = near + a * Math.cos(tau) - b * Math.sin(tau), y = low + t + a * Math.sin(tau) + b * Math.cos(tau)
+    return [d * Math.cos(lam) - y * Math.sin(lam), d * Math.sin(lam) + y * Math.cos(lam)] as [number, number]
+  })
+}
 
 feature('老闆走進員工門後，看得到他沿著樓梯走上二樓', () => {
   scenario('從門後的地板走到樓梯口，沿著樓梯中間上去，到樓梯頂轉進左邊的開口，走到牆後', ({ given, then, and }) => {
@@ -85,6 +100,36 @@ feature('老闆走進員工門後，看得到他沿著樓梯走上二樓', () =>
       for (let z = FROM.z; z <= stairTurnZ(); z += 0.005) {
         expect(climbY(z) + HEAD).toBeLessThan(ceilingOver(z))
         expect(hopY(z) + HEAD).toBeLessThan(ceilingOver(z))
+      }
+    })
+  })
+
+  scenario('抱著被子上樓（第 1364 項）：身體往後仰、被子沿著樓梯翹起，被子一路都在踏板上面，不用抬到頭上', ({ then, and }) => {
+    then('門前到平台，每一點被子的底、前端、後端都在它底下那一階的上面（一階一階跳上去的高度）', () => {
+      for (let z = -0.8; z <= stairDepth() - 1; z += 0.002) {
+        const yf = hopY(z)
+        for (const [d, y] of futonOutline(carryTilt(z, FUTON.near, FUTON.len))) expect(yf + y).toBeGreaterThan(floorUnder(z + d) + 0.02)
+      }
+    })
+    and('被子頂端不高過他的頭頂，也碰不到天花板', () => {
+      for (let z = -0.8; z <= stairDepth() - 1; z += 0.01) {
+        const pts = futonOutline(carryTilt(z, FUTON.near, FUTON.len))
+        expect(Math.max(...pts.map((p) => p[1]))).toBeLessThan(HEAD)
+        for (const [d, y] of pts) expect(hopY(z) + y).toBeLessThan(ceilingOver(z + d))
+      }
+    })
+    and('還沒到門口、走上平台以後，身體與被子都是平的', () => {
+      for (let z = -1.5; z <= -0.45; z += 0.01) expect(carryTilt(z, FUTON.near, FUTON.len)).toBe(0)
+      for (let z = STAIR.entry + (STAIR.steps - 0.5) * STAIR.run; z <= stairDepth(); z += 0.01) expect(carryTilt(z, FUTON.near, FUTON.len)).toBe(0)
+    })
+    and('一路慢慢仰、慢慢翹，不會一下子跳一大截', () => {
+      let was = carryTilt(-1, FUTON.near, FUTON.len)
+      for (let z = -0.995; z <= stairDepth(); z += 0.005) {
+        const r = carryTilt(z, FUTON.near, FUTON.len)
+        expect(r).toBeGreaterThanOrEqual(0)
+        expect(r).toBeLessThanOrEqual(1)
+        expect(Math.abs(r - was)).toBeLessThan(0.05)
+        was = r
       }
     })
   })

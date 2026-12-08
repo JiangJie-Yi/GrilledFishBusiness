@@ -19,8 +19,10 @@ import { skyAt } from '@/game/world/clock'
 import { getLights } from '@/scene/render/lightsStore'
 import { fireAct, shutAct } from '@/game/staff/bossChores'
 import { DrinkBottle } from '@/shops/grill/dining/bottles'
+import { STAFF_W } from '@/shops/grill/dining/staffDoor'
+import { drawnInTurn, onStair, shadowsCast, staffDoorOf, stairWayDown, stairWayUp } from '@/shops/grill/staff/stairTrip'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
-import { BAR_GATES, BOSS_BED, CAT_FEED, CAT_FIGHT, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, OWNER_GRILL, OWNER_OUT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
+import { BAR_GATES, BOSS_BED, CAT_FEED, CAT_FIGHT, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, OWNER_GRILL, OWNER_OUT, STAFF_DOOR_HOLD, STAIR_DRAWN, UP_WITH, aisleOf, gateOf,
   kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, SEATS_TAKEN, TAKEOUT_STAND, TILL, TILL_STATE, TILL_CASH, TILL_COUNT, cashierIn, BATH_NIGHT, BOSS_BATH, type BossBedWay, type DrinkId } from '@/shops/grill/bar'
 import { BENCH_MARKS } from '@/shops/grill/guestbar/seats'
 import { PIECE_GROUPS } from '@/shops/grill/editor/Movable'
@@ -304,6 +306,19 @@ const doorLast = (pts: THREE.Vector3[], len: number) => {
   const leg = pts.length > 1 ? pts[pts.length - 1].distanceTo(pts[pts.length - 2]) : 0
   return { pts, at: len - leg * DOOR_BACK, leg, since: -1 }
 }
+/** (item 1366) the staff's door on a way that goes on up the stair behind it (`up`: its leg through the door ends at `pts[ix]`, the point
+ * behind it) or comes down the stair first (its leg through the door starts at `pts[ix]`): its plane as far along as it is */
+const doorAt = (pts: THREE.Vector3[], ix: number, up: boolean) => {
+  let to = 0
+  for (let k = 1; k <= ix; k++) to += pts[k].distanceTo(pts[k - 1])
+  const leg = up ? pts[ix].distanceTo(pts[ix - 1]) : pts[ix + 1].distanceTo(pts[ix])
+  return { pts, at: up ? to - leg * DOOR_BACK : to + leg * DOOR_BACK, leg, since: -1, stair: up ? 'up' as const : 'down' as const, ix }
+}
+/** (item 1366) from how far before the staff door's pane he's drawn in turn with the stair behind it (its units: his front, his futon out
+ * before him), and from how far behind it he's wholly through (his back's half, a margin): drawn then only where its doorway's seen */
+const STAIR_NEAR = 1, STAIR_DEEP = 0.4
+/** onStair's answer */
+const ON_STAIR = { y: 0, back: 0 }
 /** (item 444) his way to his futon the nights he's worn out, and back: where he is along it; laying it down, asleep, getting up; where its
  * foot is and where he lies down on it (his own frame); how far he's lain back (0 standing .. 1 on his back) */
 /** (item 637) 'up': to the staff's door and through it, up the stair to her; 'upstairs': up there (the room upstairs draws him); then 'back' */
@@ -326,8 +341,9 @@ type BedTrip = { phase: 'off' | 'go' | 'lay' | 'sleep' | 'rise' | 'awake' | 'rel
   /** (item 1244) his way to his futon as he set off up to his bath (the grill's frame): from its door to it after */
   bathW?: BossBedWay
   /** (item 1287) the staff's door on the way he's on (`pts`, that way): how far along it its plane is, the length of the way's leg through
-   * it, and since when he's waited before it for it to slide open (performance.now(); not yet: -1) */
-  door?: { pts: THREE.Vector3[]; at: number; leg: number; since: number }
+   * it, and since when he's waited before it for it to slide open (performance.now(); not yet: -1); (item 1366) whether the way goes on up
+   * the stair behind it past its plane, or comes down it first, and the point behind the door on it (its index) */
+  door?: { pts: THREE.Vector3[]; at: number; leg: number; since: number; stair?: 'up' | 'down'; ix?: number }
   foot: THREE.Vector3; feet: THREE.Vector3; off: THREE.Vector3; head: THREE.Vector3; bar: number; lie: number
   /** (item 624) shaken awake with nothing to get up for: till when he stirs, sits up a little and lies down again; till when he's shaken */
   stir?: number; shake?: number
@@ -1587,6 +1603,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   const catPlate = useMemo(() => makeCatPlate(plateGltf.scene), [plateGltf])
   // (gone (drawn afresh as the shop opens or shuts, the page left) on his way to it or by it: not coming, not free)
   useEffect(() => () => { CAT_FEED.coming = false; CAT_FEED.free = false }, [])
+  // (item 1366: gone (drawn afresh) on the stair: not there for the stair's pane any more)
+  useEffect(() => () => { STAFF_DOOR_HOLD.through = false; STAFF_DOOR_HOLD.deep = false }, [])
   // (dev: his way to bed and where he is on it, `__bossTrip`)
   useEffect(() => { if (import.meta.env?.DEV) Object.assign(window, { __bossTrip: bed.current }) }, [])
   // (item 1213, dev: his taking the till up to be asked for and looked at, `__bossTill`: whether it's due, his trip, where his palms are
@@ -1876,7 +1894,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     const own = VIEW_NOW.id === 'boss'
     for (const el of floats.current) {
       if (!el.isConnected) { floats.current.delete(el); continue }
-      const vis = m.visible && !own ? '' : 'hidden'
+      // (item 1366: nor while he's wholly through the staff's door, on the stair behind it: up behind the wall over the door, mostly)
+      const vis = m.visible && !own && !STAFF_DOOR_HOLD.deep ? '' : 'hidden'
       if (el.style.visibility !== vis) el.style.visibility = vis
     }
     // (always solid (the owner's, 2026-11-10): he faded to a dithered ghost of himself whenever he stood between the camera and what it was
@@ -2252,6 +2271,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // ---- (item 444) the nights he's worn out, as the shop's shut: off to the stair's foot by the staff's door, his futon down there, in under
     // it, asleep; up again rested, or wanted (the shop opening, the player at his fire), the futon folded and taken off, back to his fire
     const bd = bed.current, ff = BOSS_BED.futon
+    // (item 1366: how far back behind the staff door's pane he is on his way up the stair behind it or down it (its units); not on it: none)
+    let stairBack = -Infinity
     // (item 659: on his way home from where he was put down: the others give him room)
     // (item 1213: and on his way to the till after closing)
     // (item 1204: and on his way out to a cat at the door, and crouched by it there)
@@ -2459,8 +2480,12 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       pts[0].copy(here)
       if (!inWay) pts[pts.length - 1].copy(at.front)
       pts.push(at.door.clone())
+      // (item 1366, the 1343 report's 「走進員工門後直接不畫，不是真的上樓」: on up the stair behind it, through the opening at its top, out
+      // of sight past its wall; changed up there)
+      const door = staffDoorOf(m), ix = pts.length - 1
+      if (door) pts.push(...stairWayUp(door, par, at.door, STAFF_W / 2))
       bd.pts = pts; bd.len = lengthOf(pts); bd.d = 0; bd.t = 0
-      bd.door = doorLast(pts, bd.len)
+      bd.door = door ? doorAt(pts, ix, true) : doorLast(pts, bd.len)
       bd.rush = rush; bd.home = false; bd.morning = false; bd.goPts = undefined
       bd.lie = 0; bd.legs = 0; bd.lean = 0; bd.specs = false
       // (in it till he's behind the door, whichever way he came to be off to change: out of bed, or down from his bath on his way to it)
@@ -2775,7 +2800,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         // open before he's there (it was 0.9 off: 95% open as he came to it), and till he's a leg past it)
         const dr = bd.door && bd.door.pts === bd.pts ? bd.door : null
         const doorAhead = dr ? dr.at - bd.d : NaN
-        if ((dr && doorAhead > -dr.leg && doorAhead < 2 * dr.leg) || (bd.phase === 'back' && NIGHT_WITH.day === nightGone.current && bd.d < 0.6 && !tr && !ct && !bd.morning)) STAFF_DOOR_HOLD.until = performance.now() + 900
+        // (item 1366: and all the while he's on the stair behind it, up it or down it: it's open as long as he's to be seen there)
+        const onTheStair = !!dr?.stair && (dr.stair === 'up' ? doorAhead < 0 : doorAhead > 0)
+        if ((dr && doorAhead > -dr.leg && doorAhead < 2 * dr.leg) || onTheStair || (bd.phase === 'back' && NIGHT_WITH.day === nightGone.current && bd.d < 0.6 && !tr && !ct && !bd.morning)) STAFF_DOOR_HOLD.until = performance.now() + 900
         // (his own pace there; back at a run if the shop's opening without him)
         // (item 1343: and to the staff's door to change and out again, wanted)
         if (bd.phase === 'toDress' && (BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since)) bd.rush = true
@@ -2810,6 +2837,12 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         if (grabbing && ct) bd.d = Math.min(bd.d, ct.at)
         if (stowing && ct) bd.d = Math.min(bd.d, stowAt)
         const p = alongPts(bd.pts, bd.d, new THREE.Vector3())
+        // (item 1366: on the stair behind the staff's door: as high as he stands there, a hop a tread (his round foot on each), his waddle's
+        // steps as far as he goes along, not up)
+        if (dr?.stair && m.parent) {
+          const door = staffDoorOf(m)
+          if (door) { onStair(door, m.parent, p, ON_STAIR); stairBack = ON_STAIR.back; if (stairBack > 0) { p.y = ON_STAIR.y; was.y = p.y } }
+        }
         s.stride += p.distanceTo(was)
         s.x = p.x; s.z = p.z; s.y = p.y
         // (and stepped off his way for one coming at him, his feet going with it)
@@ -2992,10 +3025,12 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         if (BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since || open) bd.rush = true
         const at = bd.dressAt
         if (bd.t >= changeS(!!bd.rush) && at) {
-          bd.pts = [at.door.clone(), at.front.clone()]
+          // (item 1366: down the stair from past the opening's wall at its top, the way he went up, and out through the door, turned along it)
+          const door = staffDoorOf(m), down = door && m.parent ? stairWayDown(door, m.parent, at.door, STAFF_W / 2) : []
+          bd.pts = [...down, at.door.clone(), at.front.clone()]
           bd.len = lengthOf(bd.pts); bd.d = 0; bd.t = 0
-          bd.door = doorFirst(bd.pts)
-          s.x = at.door.x; s.z = at.door.z; s.y = at.door.y
+          bd.door = down.length ? doorAt(bd.pts, down.length, false) : doorFirst(bd.pts)
+          s.x = bd.pts[0].x; s.z = bd.pts[0].z; s.y = bd.pts[0].y; s.yaw = Math.atan2(bd.pts[1].x - bd.pts[0].x, bd.pts[1].z - bd.pts[0].z)
           bd.phase = 'fromDress'
           if (m.parent) BOSS_BED.wayW = bd.pts.map((p) => m.parent!.localToWorld(p.clone()))
           STAFF_DOOR_HOLD.until = performance.now() + 1500
@@ -3473,6 +3508,12 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     if (carry.current?.on) { s.y = s.ground + CARRY_UP; s.vy = 0 }
     m.position.set(s.x, s.y, s.z)
     m.rotation.y = s.yaw
+    // (item 1366: coming to the staff's door to go up the stair behind it, on it, down it and out: drawn in turn with its pane (bar's
+    // STAIR_DRAWN); wholly through, only where its doorway's seen, his shadow off (out on the lot behind that wall, where he really is))
+    const stairOn = stairBack > -STAIR_NEAR, stairDeep = stairBack > STAIR_DEEP
+    STAFF_DOOR_HOLD.through = stairOn; STAFF_DOOR_HOLD.deep = stairDeep
+    drawnInTurn(m, stairOn ? STAIR_DRAWN + 2 : 0)
+    shadowsCast(m, !stairDeep)
     // (item 1264: where he is (last frame's, as drawn), and whether he's in the shop and his own just now, for a word with his staff with the
     // shop shut (staff/closedTalk's): not at his futon, the bath, the shrine or the till's seat on his way, not out to a cat, not carried, not
     // out on a job (another figure of him walks it), not in the editor)
@@ -3484,9 +3525,10 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     const moving = speed > 0
     // (his footfalls' puffs of dust (scene/DustPuffs); not the viewer's copy of him)
     if (!tall.current) { const bx = new THREE.Box3().setFromObject(m); if (!bx.isEmpty()) tall.current = bx.max.y - bx.min.y }
-    if (tall.current && m.visible) footDust(steps.current, m.getWorldPosition(FEET), moving ? Math.min(1, 0.6 + speed * 0.4) : 0, tall.current, dt, 'boss')
+    if (tall.current && m.visible && !(stairBack > 0)) footDust(steps.current, m.getWorldPosition(FEET), moving ? Math.min(1, 0.6 + speed * 0.4) : 0, tall.current, dt, 'boss')
     const run = speed > 1
-    const bob = moving ? Math.abs(Math.sin(step * Math.PI)) * (run ? 0.055 : 0.035) : 0
+    // (item 1366: on the stair, his hop a tread is his step up)
+    const bob = moving && !(stairBack > 0) ? Math.abs(Math.sin(step * Math.PI)) * (run ? 0.055 : 0.035) : 0
     const squash = moving ? 1 - Math.abs(Math.cos(step * Math.PI)) * 0.04 : 1 + Math.sin(T * 1.6) * 0.012
     b.position.y = bob
     b.position.z = 0
