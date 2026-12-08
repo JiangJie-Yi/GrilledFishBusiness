@@ -6,6 +6,7 @@
 import * as THREE from 'three'
 import { replaces } from '@/scene/kit/hot'
 import { gate, heard, sharedAudio } from '@/scene/interact/sfx'
+import { noiseBuffer } from './noiseBank'
 
 let ac: AudioContext | null = null
 function ctx() {
@@ -24,26 +25,14 @@ if (typeof window !== 'undefined') {
 
 /**
  * A burst of noise shaped by `shape` (0 to 1 through it). `pool`: the sounds heard over and over while the shop's busy (a sizzle as the chef
- * seasons, a plate scrubbed, a stool) made a few ways the first times and then one of those picked each time (item 374: a new buffer worked out
- * on the page's own thread every time, the sizzle's 34,000 samples four times a second, was most of what the shop's sounds made to be thrown
- * away); their pitch, loudness and side still each time's own
+ * seasons, a plate scrubbed, the bar's swing door, a stool, a plate set down, the cold cabinets' doors, a bottle's clink) made a few ways the
+ * first times and then one of those picked each time (item 374: a new buffer worked out on the page's own thread every time, the sizzle's
+ * 34,000 samples four times a second, was most of what the shop's sounds made to be thrown away; noiseBank.ts's since item 1345, shared with
+ * the tasting's and the seasonings' sounds); their pitch, loudness and side still each time's own
  */
-const POOLS = new Map<string, AudioBuffer[]>()
 function noise(a: AudioContext, seconds: number, shape: (t: number) => number, smooth = 0.4, pool?: { key: string; ways: number }) {
-  const kept = pool ? POOLS.get(pool.key) ?? [] : null
-  if (pool && kept && !POOLS.has(pool.key)) POOLS.set(pool.key, kept)
-  let b: AudioBuffer
-  if (kept && kept.length >= (pool?.ways ?? 0) && kept[0].sampleRate === a.sampleRate) b = kept[Math.floor(Math.random() * kept.length)]
-  else {
-    const n = Math.max(1, Math.floor(a.sampleRate * seconds))
-    b = a.createBuffer(1, n, a.sampleRate)
-    const d = b.getChannelData(0)
-    let last = 0
-    for (let i = 0; i < n; i++) { last = last * smooth + (Math.random() * 2 - 1) * (1 - smooth); d[i] = last * shape(i / n) }
-    if (kept) { if (kept.length && kept[0].sampleRate !== a.sampleRate) kept.length = 0; kept.push(b) }
-  }
   const s = a.createBufferSource()
-  s.buffer = b
+  s.buffer = noiseBuffer(a, seconds, shape, smooth, pool)
   return s
 }
 function out(a: AudioContext, gain: number, pan = 0) {
@@ -532,17 +521,17 @@ export function coolerDoorSound(opening: boolean, near = 1, chest = false) {
   if (!a || near < 0.02 || !gate(`cooler${opening}${chest}${near.toFixed(1)}`)) return
   const t = a.currentTime
   if (opening) {
-    const s = noise(a, 0.09, (x) => Math.min(1, x * 8) * (1 - x) ** 2, 0.3)
+    const s = noise(a, 0.09, (x) => Math.min(1, x * 8) * (1 - x) ** 2, 0.3, { key: 'cooler-open', ways: 3 })
     const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = chest ? 900 : 1300; bp.Q.value = 0.5
     s.connect(bp).connect(out(a, 0.15 * near))
     s.start(t)
     return
   }
-  const s = noise(a, 0.05, (x) => (1 - x) ** 3, 0.6)
+  const s = noise(a, 0.05, (x) => (1 - x) ** 3, 0.6, { key: 'cooler-shut', ways: 3 })
   const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = chest ? 420 : 600; lp.Q.value = 0.4
   s.connect(lp).connect(out(a, 0.28 * near))
   s.start(t)
-  const k = noise(a, 0.004, (x) => 1 - x, 0)
+  const k = noise(a, 0.004, (x) => 1 - x, 0, { key: 'cooler-click', ways: 3 })
   const hp = a.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3000
   k.connect(hp).connect(out(a, 0.07 * near))
   k.start(t + 0.008)
@@ -611,7 +600,7 @@ export function bottleClink(can: boolean, at: THREE.Vector3) {
     ping(a, t + 0.002, 3420 + Math.random() * 200, 0.3, 0.1, o)
     ping(a, t + 0.075, 2900, 0.25, 0.12, o)
   }
-  const k = noise(a, 0.006, (x) => 1 - x, 0)
+  const k = noise(a, 0.006, (x) => 1 - x, 0, { key: 'clink-tick', ways: 3 })
   const hp = a.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 4000
   k.connect(hp).connect(o); k.start(t)
 }
@@ -817,14 +806,14 @@ export function gateSound(at: THREE.Vector3, kind: 'push' | 'tap') {
   const t = a.currentTime, o = out(a, (kind === 'push' ? 0.16 : 0.12) * near, pan)
   if (kind === 'push') {
     // (the hinge: a little rasp drawn up in pitch as it turns)
-    const r = noise(a, 0.16, (x) => Math.sin(Math.PI * x) * (0.6 + 0.4 * Math.sin(x * 60)), 0.2)
+    const r = noise(a, 0.16, (x) => Math.sin(Math.PI * x) * (0.6 + 0.4 * Math.sin(x * 60)), 0.2, { key: 'gate-hinge', ways: 4 })
     const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 6
     bp.frequency.setValueAtTime(620, t); bp.frequency.linearRampToValueAtTime(980, t + 0.16)
     const rg = a.createGain(); rg.gain.value = 0.7
     r.connect(bp).connect(rg).connect(o); r.start(t)
   }
   // (the knock: wood, hollow and low)
-  const k = noise(a, 0.03, (x) => (1 - x) ** 2, 0.15)
+  const k = noise(a, 0.03, (x) => (1 - x) ** 2, 0.15, { key: 'gate-knock', ways: 3 })
   const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = kind === 'push' ? 900 : 1300
   k.connect(lp).connect(o); k.start(t)
   ping(a, t, kind === 'push' ? 180 : 240, 0.25, 0.08, o)
@@ -837,7 +826,7 @@ export function plateDownSound(at: THREE.Vector3) {
   const { near, pan } = heard(at)
   if (!a || near < 0.02 || !gate(`plate${at.x.toFixed(1)}${at.z.toFixed(1)}`, 250)) return
   const t = a.currentTime, o = out(a, 0.16 * near, pan)
-  const k = noise(a, 0.03, (x) => (1 - x) ** 3, 0.1)
+  const k = noise(a, 0.03, (x) => (1 - x) ** 3, 0.1, { key: 'plate-knock', ways: 3 })
   const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 1.6
   k.connect(bp).connect(o); k.start(t)
   ping(a, t, 2650, 0.22, 0.09, o)
@@ -850,7 +839,7 @@ export function stoolSound(at: THREE.Vector3) {
   const { near, pan } = heard(at)
   if (!a || near < 0.02 || !gate(`stool${at.x.toFixed(1)}${at.z.toFixed(1)}`)) return
   const t = a.currentTime, o = out(a, 0.14 * near, pan)
-  const r = noise(a, 0.22, (x) => Math.sin(Math.PI * Math.min(1, x * 1.6)) * (1 - x) * (0.7 + 0.3 * Math.sin(x * 90)), 0.25)
+  const r = noise(a, 0.22, (x) => Math.sin(Math.PI * Math.min(1, x * 1.6)) * (1 - x) * (0.7 + 0.3 * Math.sin(x * 90)), 0.25, { key: 'stool', ways: 4 })
   const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 2.5
   bp.frequency.setValueAtTime(420, t); bp.frequency.linearRampToValueAtTime(300, t + 0.22)
   r.connect(bp).connect(o); r.start(t)
