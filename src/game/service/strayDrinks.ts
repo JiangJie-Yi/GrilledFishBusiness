@@ -57,3 +57,25 @@ export function strayHomeOf<T extends string>(fridges: readonly { p: Places<T>; 
 /** whether a picker says something over this one, the `nth` of their round (from 0): over the first, and every third after it. A mutter now
  * and then, to themselves, not at every bottle */
 export const strayMutters = (nth: number) => nth % 3 === 0
+
+/**
+ * (item 1346, the owner's 「老闆跟員工都有一定的偵測範圍，根據這範圍來行事」: two bottles dropped side by side and he went to and from the
+ * fridges twice for them) how far round the one they go to take up a picker sees the others lying (the bar's units, a metre or so each: both
+ * fridges' fronts, 1.75 across, the aisle before them): one there is taken up on the same round in the other hand, not left for a second trip
+ */
+export const STRAY_REACH = 2
+
+/**
+ * (item 1346) of the others lying on the floor (`others`: where each lies; null one that isn't to be taken up now, someone's on it or it has
+ * nowhere to go), the one taken up along with the first (`first`, where it lies) in the other hand: the nearest to it within `reach`. Two
+ * hands, two bottles: any more wait for the next round. -1 none
+ */
+export function strayPair(first: { x: number; z: number }, others: readonly ({ x: number; z: number } | null)[], reach = STRAY_REACH): number {
+  let best = -1, bd = reach
+  others.forEach((o, i) => {
+    if (!o) return
+    const d = Math.hypot(o.x - first.x, o.z - first.z)
+    if (d <= bd) { bd = d; best = i }
+  })
+  return best
+}
