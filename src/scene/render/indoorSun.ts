@@ -13,10 +13,11 @@ import * as THREE from 'three'
  * The boxes are set from the scene (app/sceneParts' IndoorSun); `indoorSunPaused` while another canvas draws (the editor's character viewer,
  * its figures stood at the world's middle, in the shop's box, lit by its own lights).
  */
-// (the shop's four and the dorm's (item 758: a fourth of the shop's, the boards along its front))
-const BOXES = 5
+// (the shop's five and the dorm's (item 758: a fourth of the shop's, the boards along its front; item 1338: a fifth, the strip along its open
+// side over the boards))
+const BOXES = 6
 /** (item 1223) the shop's own boxes, the first ones (the dorm's is the last): where the daylight comes in by the windows only */
-const SHOP_BOXES = 4
+const SHOP_BOXES = 5
 /**
  * (item 1223, the owner's 「雖然是白天，但光源還是不對，你想看看有光源進來的地方就那幾扇窗，怎裡面亮的跟外面一樣」) The daylight in the shop
  * comes in by its windows and its door: away from them a point indoors has only so much (DAYLIGHT, by the hour) of the sun's share (given
@@ -40,10 +41,14 @@ const OCCS = 2
 const OCCM: Float32Array[] = []
 /** (item 1250) how far (world units) off its face a point's way to the light is begun, clear of the box it's on the face of */
 const OCC_OFF = 0.02
-/** (item 1223) the share indoors away from the windows: its first two the sun's and the sky's (1, 1: as out of doors, till it's set) */
+/** (item 1223) the share indoors away from the windows: its first two the sun's and the sky's (1, 1: as out of doors, till it's set); (item
+ * 1338) its third the environment's soft light's (the sky's but for the room's switch: the environment's own strength goes with the lamps),
+ * its fourth the sun's and the sky's by the windows (by day all the daylight; by night the room's own, as away from them) */
 const DAYLIGHT = new Float32Array(16)
 DAYLIGHT[0] = 1
 DAYLIGHT[1] = 1
+DAYLIGHT[2] = 1
+DAYLIGHT[3] = 1
 /** each box's matrix, shared by every material's uniforms (a typed array: three's clone of a material's uniforms keeps it, not a copy) */
 const MATS: Float32Array[] = []
 /** the boxes' edges' softness as set (the last of each matrix), kept while they're paused */
@@ -132,7 +137,7 @@ function patch() {
     // (item 1223: and, indoors in the shop, how much of the daylight's there: the sky's fill and the sun's share, little away from the windows)
     // (item 1250, 1255: the first windows' light (the round window's, the door's) kept off what their boxes stand between them and a point, a
     // way begun a hair off its face; and their spill, past the daylight's own, gathered (the sun's share by it, given back with it below))
-    .replace(DIR_START, `vec3 jgsSunFill = vec3( 0.0 );\nfloat jgsIn = ${MARK}( geometryPosition );\nfloat jgsSky = 1.0, jgsSunIn = 1.0, jgsSpill = 0.0;\n{
+    .replace(DIR_START, `vec3 jgsSunFill = vec3( 0.0 );\nfloat jgsIn = ${MARK}( geometryPosition );\nfloat jgsSky = 1.0, jgsEnv = 1.0, jgsSunIn = 1.0, jgsSpill = 0.0;\n{
 	vec3 jgsWp = ( ( vec4( geometryPosition, 1.0 ) - viewMatrix[ 3 ] ) * viewMatrix ).xyz;
 	float jgsShop = jgsInShop( jgsWp );
 	if ( jgsShop > 0.0 ) {
@@ -142,8 +147,9 @@ ${Array.from({ length: OCCS }, (_, i) => `\t\tfloat jgsW${i} = jgsWinAt( jgsWin$
 		if ( jgsW${i} > 0.0 ) jgsW${i} *= jgsClear( jgsOcc${i}, jgsOff, jgsWin${i}[ 0 ].xyz );
 		if ( jgsS${i} > 0.0 ) jgsS${i} *= jgsClear( jgsOcc${i}, jgsOff, jgsWin${i}[ 2 ].xyz );`).join('\n')}
 		float jgsLit = clamp( ${Array.from({ length: WINDOWS }, (_, i) => (i < OCCS ? `jgsW${i}` : `jgsWinAt( jgsWin${i}, jgsWp, jgsN )`)).join(' + ')}, 0.0, 1.0 );
-		jgsSunIn = mix( 1.0, mix( jgsIndoorDay[ 0 ][ 0 ], 1.0, jgsLit ), jgsShop );
-		jgsSky = mix( 1.0, mix( jgsIndoorDay[ 0 ][ 1 ], 1.0, jgsLit ), jgsShop );
+		jgsSunIn = mix( 1.0, mix( jgsIndoorDay[ 0 ][ 0 ], jgsIndoorDay[ 0 ][ 3 ], jgsLit ), jgsShop );
+		jgsSky = mix( 1.0, mix( jgsIndoorDay[ 0 ][ 1 ], jgsIndoorDay[ 0 ][ 3 ], jgsLit ), jgsShop );
+		jgsEnv = mix( 1.0, mix( jgsIndoorDay[ 0 ][ 2 ], 1.0, jgsLit ), jgsShop );
 		jgsSpill = ( ${Array.from({ length: OCCS }, (_, i) => `jgsS${i}`).join(' + ')} ) * jgsShop;
 	}
 }\n\n${DIR_START}\n`)
@@ -152,8 +158,9 @@ ${Array.from({ length: OCCS }, (_, i) => `\t\tfloat jgsW${i} = jgsWinAt( jgsWin$
     // it as much as comes in by the windows)
     // (item 1250, 1255: and the open window's and door's spill with it)
     .replace(GRID, `\tirradiance *= jgsSky;\n\tirradiance += jgsSunFill * ( jgsSunIn * ( ${FILL_BASE.toFixed(3)} + ${FILL_UP.toFixed(3)} * ( vec4( geometryNormal, 0.0 ) * viewMatrix ).y ) + jgsSpill );\n\n${GRID}`)
-  // (item 1223: the environment's soft light as much as the sky's)
-  C.lights_fragment_maps = C.lights_fragment_maps.replace(IBL, `iblIrradiance += getIBLIrradiance( geometryNormal ) * jgsSky;`)
+  // (item 1223: the environment's soft light as much as the sky's; item 1338: but for the room's switch, which the environment's own
+  // strength has already (app/Scene's IndoorHDRI: the lit room it is, its reflections with it))
+  C.lights_fragment_maps = C.lights_fragment_maps.replace(IBL, `iblIrradiance += getIBLIrradiance( geometryNormal ) * jgsEnv;`)
   // (each lit material's own uniforms, cloned from these as its program's made, the matrices shared)
   const lib = THREE.ShaderLib as Record<string, { uniforms: Record<string, THREE.IUniform> }>
   for (let i = 0; i < BOXES; i++) {
@@ -181,12 +188,17 @@ if (!MATS.length) {
   for (let i = 0; i < OCCS; i++) OCCM[i] = (lib.standard.uniforms[`jgsOcc${i}`]?.value as Float32Array | undefined) ?? new Float32Array(16)
 }
 /** (item 1223) the shop's daylight inside, as the time of day is: how much of the sun's share and of the sky's fill a point indoors away from
- * any window has, of what it would have out of doors (by a window, all of it) */
-export function setIndoorDaylight(sun: number, sky: number) {
+ * any window has, of what it would have out of doors (by a window, all of it); (item 1338) and of the environment's soft light (the sky's,
+ * but for the room's switch, whose share the environment's own strength has); and by a window, `win` of them (by day 1, the daylight in at
+ * it; by night the moon's fill stands for the lamps' light about the room, by a window as away from it, and goes with the room's switch: a
+ * window brought it back whole, the floor round the round window and the door as light with the lamps out as on) */
+export function setIndoorDaylight(sun: number, sky: number, env = sky, win = 1) {
   const lib = THREE.ShaderLib as Record<string, { uniforms: Record<string, THREE.IUniform> }>
   const e = (lib.standard.uniforms.jgsIndoorDay?.value as Float32Array | undefined) ?? DAYLIGHT
   e[0] = sun
   e[1] = sky
+  e[2] = env
+  e[3] = win
 }
 /** (item 1223) window `i` the daylight comes in by: its middle in the world, the way out of it (a unit vector in the world), how far into the
  * room its light goes (world units) and how much it lets in (0..1); `null` takes it away */

@@ -3,7 +3,6 @@ import { memo, useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { warmLater } from '@/scene/render/Prewarm'
-import { useLights } from '@/scene/render/lightsStore'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { homeCopy, plainColours, mergeByMaterial } from '@/scene/render/StaticBatch'
 import { inkModel } from '@/scene/render/inkHull'
@@ -463,15 +462,14 @@ export const DrinkFridge = memo(DrinkFridgeImpl)
 
 /** (item 1128, the owner's 「冷藏櫃的光應該照出來」, a shot of the shop with the lamps out: the fridges lit inside, the floor before them as
  * dark as the rest) the drinks fridges' own light, always on: one for the pair, out through their glass, FRIDGE_GLOW_OUT in front of it
- * between them at half their height (it was in among them, behind their glass, at their middle's depth); with the room's lamps on it lights
- * the drinks as it did (FRIDGE_LIT), with them out its cold light's on the floor before them and round about (FRIDGE_SPILL). Its strength
- * alone changes, the light itself there from the first (a light added has every material made again) */
+ * between them at half their height (it was in among them, behind their glass, at their middle's depth). Item 1338, the owner's 「店內光源
+ * 不夠精準」: the fridges are on a socket of their own, not on the room's switch, so their light's as strong with the room's lamps on as
+ * with them out (it was 1.1 with them on and 3.2 with them out: the floor before the fridges brighter for the room's switch put off); at
+ * the strength item 1128 put on the dark floor before them, and with the lamps on that's the lamps' light and the fridges' together */
 export const FRIDGE_GLOW_OUT = 0.22
-export const FRIDGE_LIT = 1.1
-export const FRIDGE_SPILL = 3.2
+export const FRIDGE_GLOW = 3.2
 export const FridgeGlow = memo(function FridgeGlow({ at }: { at: THREE.Vector3 }) {
-  const lights = useLights()
-  return <pointLight position={at} color="#eaf4ff" intensity={lights.on ? FRIDGE_LIT : FRIDGE_SPILL} distance={FRIDGE_MODEL.H * 2.4} decay={1.4} />
+  return <pointLight position={at} color="#eaf4ff" intensity={FRIDGE_GLOW} distance={FRIDGE_MODEL.H * 2.4} decay={1.4} />
 })
 /**
  * The flyers taped up on the fridges' outer sides (the owner's, 2026-11-10: the black sides were bare): the shop's own promotions and what's

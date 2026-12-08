@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { comesIn, exitSignLit, LIGHTS_DEFAULT, lampGlow, lanternsLit, lightOn, patienceIn, readLights, roomDim, roomMood, keyLightFrom, shadowDepth, shadowSoft, keyUnderRain, studioLight, switchLights, unlitShade, writeLights } from '@/game/world/roomLights'
+import { comesIn, exitSignLit, indoorShare, LIGHTS_DEFAULT, lampGlow, lanternsLit, lightOn, patienceIn, readLights, roomDim, roomMood, keyLightFrom, shadowDepth, shadowSoft, keyUnderRain, studioLight, switchLights, unlitShade, writeLights } from '@/game/world/roomLights'
 
 feature('牆上的電燈開關', () => {
   scenario('一開店燈是開著的', ({ given, then }) => {
@@ -139,13 +139,27 @@ feature('牆上的電燈開關', () => {
   })
 
   // (item 378, the owner's 「白天的陰影感要明確」: the day's shadows were faint and wide-blurred, straight under what cast them; item 706, the
-  // owner's 「門口有陰影我可以接受，但是內能否白天不要有硬陰影」: made deep and clear-edged, inside they read hard)
-  scenario('白天的影子看得出來，但店內不要硬邊：柔和、不全黑', ({ given, then, and }) => {
-    given('白天與晚上、開燈與關燈', (w) => { w.d = [shadowDepth(true, false), shadowDepth(false, false), shadowDepth(true, true), shadowDepth(false, true)] })
-    then('白天開燈的影子看得出來（比以前的平光 0.5 深），但不是七成以上的深黑', (w) => { expect(w.d[0]).toBeGreaterThan(0.5); expect(w.d[0]).toBeLessThan(0.7) })
-    and('白天關燈少了燈光補，影子更深一點，但還是不全黑', (w) => { expect(w.d[1]).toBeGreaterThan(w.d[0]); expect(w.d[1]).toBeLessThan(0.9) })
-    and('晚上開著燈，影子幾乎被燈補亮；關燈後月光的影子才明顯', (w) => { expect(w.d[2]).toBeLessThan(w.d[0]); expect(w.d[3]).toBeGreaterThan(w.d[2]) })
+  // owner's 「門口有陰影我可以接受，但是內能否白天不要有硬陰影」: made deep and clear-edged, inside they read hard; item 1338: the sun's and the
+  // moon's shadows fall out of doors only (scene/render/indoorSun, item 721), so the shop's switch has nothing to do with them)
+  scenario('白天的影子看得出來，但不要硬邊：柔和、不全黑；店內的開關不改變日光、月光的影子', ({ given, then, and }) => {
+    given('白天與晚上', (w) => { w.d = [shadowDepth(false), shadowDepth(true)] })
+    then('白天的影子看得出來（比以前的平光 0.5 深），但不是七成以上的深黑', (w) => { expect(w.d[0]).toBeGreaterThan(0.5); expect(w.d[0]).toBeLessThan(0.7) })
+    and('晚上的月影淡淡的，比白天淺', (w) => { expect(w.d[1]).toBeLessThan(w.d[0]); expect(w.d[1]).toBeGreaterThan(0) })
     and('白天影子的邊緣糊開得寬（十格以上），沒有一刀切的硬邊；晚上只糊一點', () => { expect(shadowSoft(false)).toBeGreaterThanOrEqual(10); expect(shadowSoft(true)).toBeLessThan(shadowSoft(false)) })
+  })
+
+  // (item 1338, the owner's 「店內光源不夠精準」, two shots of the shop by night, the lamps on and off: the shop's switch put the moon out over the
+  // street and the eaves as well, and the room's light was all one share whatever it was)
+  scenario('店內的開關只管店內的光：晚上關燈，店內的月光補光跟著暗；白天從窗照進來的陽光不受開關影響', ({ then, and }) => {
+    then('開著燈：店內的光都在，白天晚上都是', () => { expect(indoorShare(true, true)).toEqual({ sun: 1, sky: 1, win: 1 }); expect(indoorShare(true, false)).toEqual({ sun: 1, sky: 1, win: 1 }) })
+    and('晚上關燈：店內的月光補光與天光一起暗到跟房間一樣，窗邊、門口也一樣暗（不會因為靠窗又亮回來）', () => {
+      const s = indoorShare(false, true)
+      expect(s.sun).toBe(roomDim(false, true)); expect(s.sky).toBe(roomDim(false, true)); expect(s.sun).toBeLessThan(0.5); expect(s.win).toBe(s.sun)
+    })
+    and('白天關燈：陽光照舊，窗邊照進來的日光也照舊，只有離窗遠的天光補光少一點，店裡不會暗下來', () => {
+      const s = indoorShare(false, false)
+      expect(s.sun).toBe(1); expect(s.win).toBe(1); expect(s.sky).toBe(roomDim(false, false)); expect(s.sky).toBeLessThan(1); expect(s.sky).toBeGreaterThan(0.5)
+    })
   })
 
   scenario('白天的太陽從圓窗那一側高高地斜照進來，影子投到旁邊的地板上', ({ given, then, and }) => {
@@ -215,9 +229,9 @@ feature('牆上的電燈開關', () => {
 
 feature('下雨時影子變淡變柔（第 834 項）', () => {
   scenario('雨越大，太陽的影子越淡、邊越柔，光也弱一點；雨停回到原樣', ({ then, and }) => {
-    then('白天開燈：沒下雨跟原本一樣', () => { expect(shadowDepth(true, false, 0)).toBe(shadowDepth(true, false)); expect(shadowSoft(false, 0)).toBe(shadowSoft(false)) })
-    and('大雨時影子淡到一半以下、邊更柔', () => { expect(shadowDepth(true, false, 1)).toBeLessThan(shadowDepth(true, false) * 0.5); expect(shadowSoft(false, 1)).toBeGreaterThan(shadowSoft(false)) })
-    and('雨越大越淡（一路變，不跳）', () => { expect(shadowDepth(false, false, 0.5)).toBeLessThan(shadowDepth(false, false, 0.2)); expect(shadowDepth(false, false, 0.5)).toBeGreaterThan(shadowDepth(false, false, 0.9)) })
+    then('白天：沒下雨跟原本一樣', () => { expect(shadowDepth(false, 0)).toBe(shadowDepth(false)); expect(shadowSoft(false, 0)).toBe(shadowSoft(false)) })
+    and('大雨時影子淡到一半以下、邊更柔', () => { expect(shadowDepth(false, 1)).toBeLessThan(shadowDepth(false) * 0.5); expect(shadowSoft(false, 1)).toBeGreaterThan(shadowSoft(false)) })
+    and('雨越大越淡（一路變，不跳）', () => { expect(shadowDepth(false, 0.5)).toBeLessThan(shadowDepth(false, 0.2)); expect(shadowDepth(false, 0.5)).toBeGreaterThan(shadowDepth(false, 0.9)) })
     and('太陽光雨中弱一點，但不會全暗', () => { expect(keyUnderRain(0)).toBe(1); expect(keyUnderRain(1)).toBeGreaterThan(0.5); expect(keyUnderRain(1)).toBeLessThan(1) })
   })
 })

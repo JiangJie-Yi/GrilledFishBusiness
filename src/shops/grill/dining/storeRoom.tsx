@@ -191,7 +191,7 @@ const BULB_FIL_MAT = new THREE.MeshBasicMaterial({ color: '#2c2420', toneMapped:
  * a shade keeps dark): under the shade's rim only, brightest at the mouth and fading down and out, nothing over it (a sprite's up is the
  * screen's: the shade seen from the side or from a little over it, its glow under it)
  */
-const MOUTH_GLOW = (() => {
+export const MOUTH_GLOW = (() => {
   if (typeof document === 'undefined') return null
   const N = 128, c = document.createElement('canvas')
   c.width = c.height = N

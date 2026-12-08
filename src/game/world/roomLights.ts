@@ -46,6 +46,15 @@ export const lampGlow = (on: boolean) => (on ? 1 : 0)
 
 /** how much of the room's usual light is left (1: all of it): with the lights off, the daylight by day, little by night */
 export const roomDim = (on: boolean, night: boolean) => (on ? 1 : night ? 0.3 : 0.75)
+/**
+ * (item 1338, the owner's 「店內光源不夠精準」) What the room's switch leaves of the light indoors in the shop, away from its windows (1: all of
+ * it): by night the moon's soft fill in there (scene/render/indoorSun, item 721) and the sky's stand for the lamps' own light about the
+ * room, and fall with them (roomDim); by day the sun's share is the daylight's own, the lamps on or off, and the sky's fill falls a little.
+ * `win`: the sun's and the sky's by the windows: by day all the daylight in at them, whatever the switch; by night as the room's, the lamps'
+ * stand-in by a window as away from it. Indoors only: the moon, the sky and the sun out of doors (the street, the eaves, the dorm upstairs)
+ * and their shadows are as they are whatever the shop's switch is (they all fell with it, the street put out with the shop's lamps)
+ */
+export const indoorShare = (on: boolean, night: boolean) => ({ sun: night ? roomDim(on, night) : 1, sky: roomDim(on, night), win: night ? roomDim(on, night) : 1 })
 
 /** how the room is for the customers: lit, dim (the lights off by day: the daylight's enough, just), or dark (off by night) */
 export type RoomMood = 'lit' | 'dim' | 'dark'
@@ -62,8 +71,9 @@ export const patienceIn = (m: RoomMood) => (m === 'dark' ? 0.35 : m === 'dim' ? 
 export const studioLight = (on: boolean, night: boolean) => (on ? (night ? 0.6 : 1) : night ? 0.1 : 0.5)
 /**
  * How dark the key light's shadows fall (1: black where its light's cut off). By day the room's full of light, the sky's through the windows
- * and the lamps' besides, so the sun's shadows are light, what's in them still showing (black, they looked cut out of the picture); with the
- * lamps off a little deeper. By night the lamps fill the moon's shadows in, faint; with them off the moon's are plain.
+ * and the lamps' besides, so the sun's shadows are light, what's in them still showing (black, they looked cut out of the picture). By night
+ * faint. (Item 1338) Out of doors only since item 721 (the sun's light and its shadows are taken off indoors): the shop's switch doesn't
+ * change them (with its lamps off they went deeper, the moon's plain, as the lamps filled them in when they fell indoors)
  */
 // (item 378, the owner's, 2026-11-19: 「白天的陰影感要明確」: by day they were faint (0.5) and blurred wide (8), straight under what cast them:
 // the day read as flat; they were made deep (0.72) and clear-edged (3), thrown across the floor by a sun in at the window. Item 706, the
@@ -72,7 +82,7 @@ export const studioLight = (on: boolean, night: boolean) => (on ? (night ? 0.6 :
 // lighter (0.6, 0.68 with the lamps off) and soft-edged (shadowSoft))
 // (item 834, the owner's 「下雨時，門口會有表現，也會有陰影變化」: `rain` 0..1 how hard it's raining (eased, guestbar/shopFront's RAIN_NOW):
 // under the rain's cloud the sun's (or the moon's) light thins and its shadows go faint and soft, as an overcast day's do; back as it stops)
-export const shadowDepth = (on: boolean, night: boolean, rain = 0) => (night ? (on ? 0.28 : 0.75) : on ? 0.6 : 0.68) * (1 - RAIN_SHADOW * rainOf(rain))
+export const shadowDepth = (night: boolean, rain = 0) => (night ? 0.28 : 0.6) * (1 - RAIN_SHADOW * rainOf(rain))
 /** how far the shadows' edges blur (in the shadow map's texels, about 1.4 cm each across the shop): by day wide (12, item 706: a soft
  * shade, not a hard line, inside the shop), by night a little (the moon's and the lamps' under them); wider under rain (item 834) */
 export const shadowSoft = (night: boolean, rain = 0) => (night ? 5 : 12) + RAIN_SOFT * rainOf(rain)

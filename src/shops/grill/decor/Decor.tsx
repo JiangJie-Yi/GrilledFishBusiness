@@ -26,6 +26,7 @@ import { ironSkewer } from '@/shops/grill/kitchen/skewerShape'
 import { FREEZER_DEFAULT, FREEZER_MAX, FREEZER_MIN, driftTemp, stepTemp } from '@/game/stock/freezer'
 import { setTip } from '@/scene/interact/hoverTip'
 import { Movable } from '@/shops/grill/editor/Movable'
+import { HearthLamp } from '@/shops/grill/decor/hearthLamp'
 import { Fryer, GasStove } from '@/shops/grill/kitchen/Stove'
 import { COOK_S, RICE_FULL, riceGoes, setOn } from '@/game/kitchen/rice'
 import { HEAT_S, heatNow, nextHeat, setSoup, soupGoes, SOUP_BOWLS } from '@/game/kitchen/soup'
@@ -2312,6 +2313,8 @@ function DecorImpl({ held, lanternAt, fanAt }: { held: RefObject<Held>; lanternA
       <HeldStick held={held} />
       <HeldRod held={held} />
       <Movable id="lantern" label="行燈" baseTurn={[0, -12, 0]}><Lantern at={lanternAt} /></Movable>
+      {/* (item 1338: the lamp over the hearth, the room's warm spot's light in it) */}
+      <Movable id="hearthlamp" label="灶台吊燈"><HearthLamp /></Movable>
       <Movable id="sakestand" label="酒台"><SakeStand /></Movable>
       <Movable id="warmer" label="料理台（保溫座）"><Warmer /></Movable>
       <Movable id="prepcounter" label="料理台（飯糰）"><PrepCounter /></Movable>

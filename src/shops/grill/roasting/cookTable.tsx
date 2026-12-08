@@ -11,6 +11,8 @@ import { tick } from '@/scene/kit/speed'
 import { FloorPiece } from '@/scene/props/FloorPiece'
 import { CubbyStock } from '@/shops/grill/kitchen/KitchenStores'
 import { QUALITY } from '@/scene/render/quality'
+import { getLights } from '@/scene/render/lightsStore'
+import { unlitShade } from '@/game/world/roomLights'
 import { IRONS } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
 import { setTip } from '@/scene/interact/hoverTip'
@@ -37,6 +39,13 @@ import { HearthGuard } from './hearthGuard'
 // too (BACK_GLOW))
 const GROOVE = 0.036, GROOVE_IN = GROOVE / 2 + 0.003, GLOW_W = 0.2
 const RECESS_COVE = new THREE.MeshBasicMaterial({ color: '#ffe0a8', toneMapped: false })
+/** (item 1338, the owner's 「店內光源不夠精準」, a shot with the room's lamps out, the cook table's recesses still lit: the slot lights are the
+ * shop's own lighting, on the room's circuit as its lamps are: out with them, the strip in its groove an unlit pale diffuser (dimmer by
+ * night, in the recess's shade), its glow on the walls gone, and the catch of its light along the groove's edge (GROOVE_LIP, drawn as a
+ * colour, no light of its own) as dark as the wall. The glass-fronted cold cupboards under the bar's side (CubbyDoors) are fridges, their
+ * own lamps always on, as the drinks fridges' are) */
+const COVE_ON = new THREE.Color('#ffe0a8'), COVE_OFF = new THREE.Color()
+const LIP_ON = new THREE.Color('#f4efe6'), LIP_OFF = new THREE.Color()
 const GROOVE_FLOOR = new THREE.MeshBasicMaterial({ color: '#3a3028', polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })
 const GROOVE_SHADE = new THREE.MeshBasicMaterial({ color: '#1e1814', polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })
 const GROOVE_LIP = new THREE.MeshBasicMaterial({ color: '#f4efe6', polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })
@@ -88,6 +97,23 @@ function backGlowGeo(h: number) {
 }
 const RecessShade = memo(function RecessShade() {
   const floor = GRILL_OFFSET.y - KITCHEN_DROP + KICK_H, top = -TABLE_T, h = top - floor
+  // (item 1338: the slot lights on the room's switch, eased over a moment as a lamp's filament is; their materials set only as they change)
+  const lit = useRef(getLights().on ? 1 : 0)
+  const shown = useRef(-1)
+  useFrame((_, dt) => {
+    const want = getLights().on ? 1 : 0
+    lit.current += (want - lit.current) * Math.min(1, dt * 12)
+    if (Math.abs(lit.current - want) < 0.002) lit.current = want
+    const night = typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark'
+    const v = lit.current, key = v + (night ? 10 : 0)
+    if (key === shown.current) return
+    shown.current = key
+    COVE_OFF.set(unlitShade(night)).multiplyScalar(night ? 0.45 : 0.7)
+    RECESS_COVE.color.copy(COVE_OFF).lerp(COVE_ON, v)
+    GLOW_MAT.color.setScalar(v)
+    LIP_OFF.set(unlitShade(night)).multiplyScalar(night ? 0.35 : 0.95)
+    GROOVE_LIP.color.copy(LIP_OFF).lerp(LIP_ON, v)
+  })
   const IN = 0.06, OFF = 0.002
   // (each wall: where along it runs (from, to: the table's frame, along or lay), where it stands across it, the way it faces)
   const walls: { a: [number, number]; at: number; across: 'along' | 'lay'; face: 1 | -1 }[] = [

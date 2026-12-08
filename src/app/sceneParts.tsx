@@ -32,6 +32,11 @@ const SHOP_INDOORS: { min: THREE.Vector3Tuple; max: THREE.Vector3Tuple }[] = [
   // 不切到室內」: the floor runs on 10 cm past the facade's box, its last strip out of doors, and the eave's shadow lay along it inside the
   // room by the till at any hour); low, so the base's face under that edge and the facade stay out of doors)
   { min: [-4.465, -0.1, 3.4], max: [0.4, 0.25, 3.712] },
+  // (item 1338, the owner's 「店內光源不夠精準」: and the room's open side (the camera's, -x, its wall left off) over the boards: the chest
+  // freezer and the sink's counter stand flush with the floor's edge there (the freezer's lid 1 cm past it, measured, tests/e2e/
+  // _light1338x.mjs), their faces on that side out of doors, in the moon's full light with the room's lamps out; from 12 mm over the boards
+  // (the floor's edge and the plinth under it, out of doors, as they were), 3.5 cm out past the floor's edge)
+  { min: [-4.5, 0.012, -5.435], max: [-4.44, 2.3, 3.44] },
 ]
 /** how far in (bar units) the sun's gone entirely: its edge eased over 4 mm (the wall within it 5 mm in, the plinth 5 mm out), no stair of
  * light and dark across what stands at the door's line */

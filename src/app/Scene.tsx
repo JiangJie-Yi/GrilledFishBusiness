@@ -17,11 +17,12 @@ import { BlobShadows } from '@/scene/effects/BlobShadow'
 import { RenderPrefsApply } from '@/shops/grill/editor/renderPrefs'
 import { SceneTally } from '@/shops/grill/editor/SceneTally'
 import { useLights } from '@/scene/render/lightsStore'
-import { keyLightFrom, keyUnderRain, lampGlow, roomDim, shadowDepth, shadowSoft, studioLight } from '@/game/world/roomLights'
+import { indoorShare, keyLightFrom, keyUnderRain, lampGlow, roomDim, shadowDepth, shadowSoft, studioLight } from '@/game/world/roomLights'
 import { RAIN_NOW } from '@/shops/grill/guestbar/shopFront'
 import { setStudioLight } from '@/scene/render/studio'
 import { setIndoorDaylight } from '@/scene/render/indoorSun'
 import { FIRE_SHIFT, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, type DrinkId } from '@/shops/grill/bar'
+import { HEARTH_LAMP, HEARTH_LAMP_CONE, HEARTH_LAMP_K, HEARTH_LAMP_REACH, HEARTH_LAMP_SOFT } from '@/shops/grill/decor/hearthLamp'
 import { deselectAll, offsetOf, rotationOf, setViewCams, useEditSel } from '@/shops/grill/edit'
 import { EditBlock, GroupGizmo, SelectionDim, ShadeView, WireView } from '@/shops/grill/editor/Movable'
 import { type ViewCam } from '@/game/system/editGroups'
@@ -173,29 +174,34 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
   }, [camera, size, frame, editing])
   const look = LIGHTING[sky]
   // (the wall switch by the door: with the lights out, the warm lamp over the fire is out and the room's own light falls to the daylight by day,
-  // to little by night (the night's key light, standing for the moon, with it: the fire then carries the room); the day's sun is as it was)
+  // to little by night (the moon's soft fill indoors with it: the fire then carries the room); the day's sun is as it was. Item 1338, the
+  // owner's 「店內光源不夠精準」: indoors only (game/world/roomLights' indoorShare, scene/render/indoorSun's shares): out of doors the moon, the
+  // sky and their shadows are as they are whatever the shop's switch is; they all fell with it, the street and the dorm put out with the lamps)
   const lights = useLights()
+  const share = indoorShare(lights.on, theme === 'dark')
+  /** (the room's environment, what the glossy things reflect: the lit room (IndoorHDRI's own picture), as bright as its lamps are) */
   const dim = roomDim(lights.on, theme === 'dark')
   // (the polished metal's reflections as bright as the room: no gold or brass shining in the dark)
   useEffect(() => setStudioLight(studioLight(lights.on, theme === 'dark')), [lights.on, theme])
-  // (item 1223: the daylight indoors as the time of day is: away from the windows little of it by day)
-  useLayoutEffect(() => setIndoorDaylight(look.indoorSun, look.indoorSky), [look])
+  // (item 1223: the daylight indoors as the time of day is: away from the windows little of it by day; item 1338: and the room's switch's
+  // share of it, indoors only; the environment's soft light indoors the sky's share without it, its own strength going with the lamps)
+  useLayoutEffect(() => setIndoorDaylight(look.indoorSun * share.sun, look.indoorSky * share.sky, look.indoorSky, share.win), [look, share.sun, share.sky, share.win])
   // (the key light: by day the sun high out past the round window, its shadows thrown a little across the floor (item 378); by night the moon,
   // in through the round window, its shadows falling away from it: game/roomLights' keyLightFrom)
   const keyLight = useRef<THREE.DirectionalLight>(null)
   const scene3 = useThree((s) => s.scene)
   const glKey = useThree((s) => s.gl)
   const moonAt = useRef(0)
-  const keyNow = useRef({ on: lights.on, night: theme === 'dark', sky })
-  keyNow.current = { on: lights.on, night: theme === 'dark', sky }
+  const keyNow = useRef({ night: theme === 'dark', sky })
+  keyNow.current = { night: theme === 'dark', sky }
   /** the key light set as the lights and the time of day are now: its shadows' depth and softness, where it shines from */
   const placeKey = () => {
     const k = keyLight.current
     if (!k) return
-    // (how dark its shadows fall and how soft: light and soft by day, faint by night with the lamps on, plain under the moon with them off)
-    const { on, night, sky: now } = keyNow.current
+    // (how dark its shadows fall and how soft: light and soft by day, faint by night; out of doors only, the shop's switch not in it, item 1338)
+    const { night, sky: now } = keyNow.current
     // (item 834: under rain fainter and softer, as an overcast day's; RAIN_NOW eased as the rain comes and goes)
-    k.shadow.intensity = shadowDepth(on, night, RAIN_NOW.k)
+    k.shadow.intensity = shadowDepth(night, RAIN_NOW.k)
     k.shadow.radius = shadowSoft(night, RAIN_NOW.k)
     // (by day the sun high out past the round window (item 378); by night the moon, high out past it too (the window's room is toward its
     // -x); at dusk the evening sun low in through it, at dawn the early sun from the room's other side)
@@ -220,7 +226,7 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
   // (and every half second, the round window's moon following the window, should it be moved; and its shadows as the rain is)
   // (item 834: its own light thinned under rain every frame, from what it's set to as the lights and the time of day are (keyBase))
   const keyBase = useRef(0)
-  keyBase.current = look.sunIntensity * (theme === 'dark' ? dim : 1)
+  keyBase.current = look.sunIntensity
   useFrame((st) => {
     const k = keyLight.current
     if (k) k.intensity = keyBase.current * keyUnderRain(RAIN_NOW.k)
@@ -510,11 +516,14 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
     const focusY = DISHES[active].focusY
     const s = spot.current
     if (s) {
-      s.target.position.set(0, focusY, 0)
-      s.position.lerp(spotGoal.current.set(...(dishLight.spotPosition ?? SPOT_POSITION)), k)
+      // (item 1338, the owner's 「店內光源不夠精準」: in the lamp over the hearth, straight down from its bulb, once it's hung (shops/grill/decor/
+      // hearthLamp: it shone from 2 m over the room's top with nothing there); till then, where the dish's light was)
+      const lamp = HEARTH_LAMP.set ? HEARTH_LAMP.at : null
+      if (lamp) { s.position.copy(lamp); s.target.position.set(lamp.x, lamp.y - 1, lamp.z) }
+      else { s.target.position.set(0, focusY, 0); s.position.lerp(spotGoal.current.set(...(dishLight.spotPosition ?? SPOT_POSITION)), k) }
       // (item 1127, the owner's 「燈都關了，這邊不該亮」「除非有炭火」: the room's lamps' light, out with them (lampGlow, as it's first given;
       // eased straight back up to its full strength here every frame, the cook table lit with the lamps out); a fire lights it with its own)
-      s.intensity += (look.spot * (dishLight.spotIntensity ?? 1) * lampGlow(lights.on) - s.intensity) * k
+      s.intensity += (look.spot * (lamp ? HEARTH_LAMP_K : dishLight.spotIntensity ?? 1) * lampGlow(lights.on) - s.intensity) * k
       s.shadow.radius = dishLight.shadowSoftness ?? SPOT_SOFTNESS
     }
     if (floor.current) {
@@ -621,7 +630,7 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
     <>
       {/* (the sun casts the room's shadows, the figures' and the furniture's on the floor: from high over the open side, its shadow camera
           spanning the whole shop; redrawn every third frame (ShadowPacer), the shadows moving a little behind what casts them) */}
-      <directionalLight ref={keyLight} position={[9, 16, 7]} intensity={look.sunIntensity * (theme === 'dark' ? dim : 1)} color={look.sun} castShadow={QUALITY.shadows}
+      <directionalLight ref={keyLight} position={[9, 16, 7]} intensity={look.sunIntensity} color={look.sun} castShadow={QUALITY.shadows}
         shadow-mapSize={[QUALITY.shadowSize, QUALITY.shadowSize]} shadow-bias={-0.0008} shadow-normalBias={0.04} shadow-radius={shadowSoft(theme === 'dark')}
         shadow-camera-left={-14} shadow-camera-right={14} shadow-camera-top={14} shadow-camera-bottom={-14} shadow-camera-near={1} shadow-camera-far={48} />
       <ShadowPacer />
@@ -638,25 +647,27 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       )}
       {/* (where things meet what they stand on, darker: their contact shades, one mesh (item 306)) */}
       <ContactShades />
-      <hemisphereLight args={[look.sky, look.ground, look.hemi * dim]} />
+      {/* (the sky's fill: indoors as much as the room's switch leaves (item 1338, indoorShare), out of doors whatever it is) */}
+      <hemisphereLight args={[look.sky, look.ground, look.hemi]} />
       <IndoorHDRI night={theme === 'dark'} intensity={(theme === 'dark' ? 0.3 + look.hemi * 0.4 : 0.5 + look.hemi * 0.5) * look.env * dim} />
       <spotLight
         ref={spot}
         position={SPOT_POSITION}
         color="#ffbf7a"
-        intensity={look.spot * lampGlow(lights.on)}
-        angle={0.5}
-        penumbra={0.9}
-        distance={14}
-        decay={1.6}
+        intensity={look.spot * HEARTH_LAMP_K * lampGlow(lights.on)}
+        // (item 1338: the lamp over the hearth's: its cone the shade's mouth, falling off as a lamp's a metre over the fire does)
+        angle={HEARTH_LAMP_CONE}
+        penumbra={HEARTH_LAMP_SOFT}
+        distance={HEARTH_LAMP_REACH}
+        decay={2}
         castShadow
         shadow-mapSize={[QUALITY.shadowSize, QUALITY.shadowSize]}
         // (biased enough that a surface doesn't shadow itself in stripes (acne) across the bar and the floor, the shadow camera's range held
         // to the room so its depth is spent where it's needed)
         shadow-bias={-0.0015}
         shadow-normalBias={0.05}
-        shadow-camera-near={0.5}
-        shadow-camera-far={14}
+        shadow-camera-near={0.05}
+        shadow-camera-far={HEARTH_LAMP_REACH}
       />
 
       <OpeningSpot on={spotOn} focusY={DISHES[active].focusY} />
