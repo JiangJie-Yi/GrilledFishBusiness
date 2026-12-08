@@ -280,12 +280,6 @@ const printerSubs = new Set<() => void>()
 export const onPrinter = (f: () => void) => { printerSubs.add(f); return () => { printerSubs.delete(f) } }
 export function setPrinter(slips: number) { if (PRINTER.slips === slips) return; PRINTER.slips = slips; PRINTER.ver++; printerSubs.forEach((f) => f()) }
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __printer?: typeof PRINTER }).__printer = PRINTER
-/**
- * A customer dragged to another stool (the owner's: customers can be, the owner and the staff can't): GuestBar3D asks (`ask`), Roasting
- * answers (`answer`): yes only while they're sat waiting with nothing cooked theirs yet (a dish is tied to a stool once it's off the fire)
- * and the stool's free; then both move them, Roasting's guest and GuestBar3D's figure.
- */
-export const SEAT_MOVE: { ask: { guest: number; from: number; to: number } | null; answer: { guest: number; to: number; ok: boolean } | null } = keep(import.meta.hot, 'SEAT_MOVE', { ask: null, answer: null })
 /** the shop's fifty iron skewers (game/skewers): clean in the holder, dirty in the used tray, carried to the sink; `inUse`, those on food now
  * (Roasting counts them each frame) */
 export const SKEWERS: { s: Skewers; inUse: number } = keep(import.meta.hot, 'SKEWERS', { s: startSkewers(), inUse: 0 })
