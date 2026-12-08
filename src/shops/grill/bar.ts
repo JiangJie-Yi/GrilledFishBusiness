@@ -187,8 +187,17 @@ export const CUBBY_OPEN = keep(import.meta.hot, 'CUBBY_OPEN', { left: false, rig
 /** when the chef last reached into each fridge under the cook table (performance.now()): its doors open part way for him a moment */
 export const CUBBY_KICK = keep(import.meta.hot, 'CUBBY_KICK', { left: -1e9, right: -1e9 })
 /** the staff door held open till then (performance.now()): one of the staff going up or coming down the stair behind it; and (item 1287) how
- * far it's slid open now, 0 shut to 1 open (StaffDoor's own, each frame): the boss waits before it till it's open */
-export const STAFF_DOOR_HOLD = keep(import.meta.hot, 'STAFF_DOOR_HOLD', { until: -1e9, k: 0 })
+ * far it's slid open now, 0 shut to 1 open (StaffDoor's own, each frame): the boss waits before it till it's open; and (item 1366, Boss's,
+ * each frame) whether the owner's at it going through or on the stair behind (`through`: the stair drawn in turn with him, STAIR_DRAWN), and
+ * wholly through it (`deep`): drawn then only where its doorway's seen (StaffDoor), not where he really is, out on the lot behind that wall */
+export const STAFF_DOOR_HOLD = keep(import.meta.hot, 'STAFF_DOOR_HOLD', { until: -1e9, k: 0, through: false, deep: false })
+/**
+ * (item 1366) The stair behind the staff's door drawn after everything else that's opaque, in turn (the groups' order: three draws a group's
+ * meshes in its order): its picture, the doorway marked where it's seen (STAIR_DRAWN); the depth of what it shows there (+1); whoever's going
+ * through the door or up or down it (the owner's groups, +2), seen there before the steps, the walls, the ceiling behind them and hidden by
+ * those before them; the pane's own depth back again and the mark gone (+3), for what's see-through, drawn after, to be hidden by it as before
+ */
+export const STAIR_DRAWN = 2000
 /**
  * (item 637, the owner's 「交往中拿掉，是說只要住宿是女生，好感度達到一定程度，在睡覺時間上樓有機率會恩愛」) tonight's night together upstairs, as
  * App settled it as the shop shut (game/nightTogether): with whom (none: null) and the business day it was; whether the owner's up there now

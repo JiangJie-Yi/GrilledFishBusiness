@@ -1,0 +1,100 @@
+import { expect } from 'vitest'
+import { feature, scenario } from './bdd'
+import { STAIR, ceilingOver, climbY, floorUnder, hopY, stairDepth, stairDown, stairTop, stairTurnZ, stairUp } from '@/game/staff/stairWay'
+
+// (item 1366: through the staff's door he goes up the stair behind it, seen, not gone the moment he's past the door)
+const HALF_W = 0.41
+const FROM = { x: 0, z: 0.25 }
+/** taller than him (the owner, the door's units: 0.88 measured, tests/e2e/_bosssize.mjs outside git; the door's group at twice the world's),
+ * with a margin */
+const HEAD = 0.95
+
+feature('老闆走進員工門後，看得到他沿著樓梯走上二樓', () => {
+  scenario('從門後的地板走到樓梯口，沿著樓梯中間上去，到樓梯頂轉進左邊的開口，走到牆後', ({ given, then, and }) => {
+    given('門後地板上的一點', (w) => { w.way = stairUp(FROM, HALF_W) })
+    then('第一點就是門後那一點，在地板上', (w) => { expect(w.way[0]).toEqual({ x: FROM.x, y: 0, z: FROM.z }) })
+    and('一路往裡面走，不會往回', (w) => {
+      for (let i = 1; i < w.way.length; i++) expect(w.way[i].z).toBeGreaterThanOrEqual(w.way[i - 1].z)
+    })
+    and('樓梯上走中間', (w) => { for (const p of w.way.slice(1, -1)) expect(p.x).toBe(0) })
+    and('最後一段在樓梯頂往左，從開口沒有紙門的那一半穿過去，走到左邊的牆後面', (w) => {
+      const a = w.way[w.way.length - 2], b = w.way[w.way.length - 1]
+      expect(a.y).toBeCloseTo(stairTop(), 9)
+      expect(b.y).toBeCloseTo(stairTop(), 9)
+      expect(b.x).toBeLessThan(-HALF_W)
+      expect(b.z).toBeCloseTo(stairTurnZ(), 9)
+      const open0 = stairDepth() - STAIR.openFrom + (STAIR.openFrom - STAIR.openTo) * STAIR.shoji
+      // (his shoulders, half of them either side of the way: clear of the shoji and of the opening's far side)
+      const half = 0.13
+      expect(stairTurnZ() - half).toBeGreaterThan(open0)
+      expect(stairTurnZ() + half).toBeLessThan(stairDepth() - STAIR.openTo)
+    })
+  })
+
+  scenario('一步一階：每一階踏板的中間剛好踩在踏板上，哪裡都不會陷進樓梯或浮在半空超過一步', ({ then, and }) => {
+    then('每一階踏板的中間，腳底就在那一階上', () => {
+      for (let i = 0; i < STAIR.steps; i++) {
+        const z = STAIR.entry + (i + 0.5) * STAIR.run
+        expect(climbY(z)).toBeCloseTo(floorUnder(z), 9)
+        expect(floorUnder(z)).toBeCloseTo((i + 1) * STAIR.rise, 9)
+      }
+    })
+    and('樓梯口以前在地板上，樓梯頂以後在平台上', () => {
+      expect(climbY(0)).toBe(0)
+      expect(climbY(STAIR.entry - STAIR.run / 2)).toBeCloseTo(0, 9)
+      expect(climbY(stairDepth())).toBeCloseTo(stairTop(), 9)
+    })
+    and('一路上離腳下的踏板都不到一階（一腳在上一階、一腳在下一階）', () => {
+      const most = STAIR.rise * (0.5 + STAIR.nosing / STAIR.run) + 1e-9
+      for (let z = 0; z <= stairDepth(); z += 0.005) expect(Math.abs(climbY(z) - floorUnder(z))).toBeLessThanOrEqual(most)
+      expect(most).toBeLessThan(STAIR.rise)
+    })
+    and('路上每一點的高度就是爬到那裡的高度', () => {
+      for (const p of stairUp(FROM, HALF_W)) expect(p.y).toBeCloseTo(climbY(p.z), 9)
+    })
+  })
+
+  scenario('圓底的老闆一階一階跳上去：身體中間的底永遠在腳下那一階上面，不陷進踏板，也不會浮超過一階', ({ then, and }) => {
+    then('門後到平台，每一點都不低於他中間底下的踏板，也不高出一階以上', () => {
+      for (let z = 0; z <= stairDepth(); z += 0.002) {
+        expect(hopY(z)).toBeGreaterThanOrEqual(floorUnder(z) - 1e-9)
+        expect(hopY(z)).toBeLessThanOrEqual(floorUnder(z) + STAIR.rise + 1e-9)
+      }
+    })
+    and('一路往上，不會往下掉，也不會一下跳上兩階（連續）', () => {
+      let was = hopY(0)
+      for (let z = 0.002; z <= stairDepth(); z += 0.002) {
+        const y = hopY(z)
+        expect(y).toBeGreaterThanOrEqual(was - 1e-9)
+        expect(y - was).toBeLessThan(STAIR.rise * 0.2)
+        was = y
+      }
+    })
+    and('每一階前段站穩在那一階上，跳上去的那段才離開它', () => {
+      for (let i = 1; i <= STAIR.steps; i++) {
+        const z = STAIR.entry + (i - 1) * STAIR.run - STAIR.nosing + STAIR.run * 0.3
+        expect(hopY(z)).toBeCloseTo(Math.min(i, STAIR.steps) * STAIR.rise, 9)
+      }
+      expect(hopY(0)).toBe(0)
+      expect(hopY(stairDepth())).toBeCloseTo(stairTop(), 9)
+    })
+  })
+
+  scenario('走上樓梯的一路，頭都碰不到天花板', ({ then }) => {
+    then('從門後到樓梯頂，比他高一截的頭頂都在天花板下面（一路平均的高度，和一階一階跳上去的高度都是）', () => {
+      for (let z = FROM.z; z <= stairTurnZ(); z += 0.005) {
+        expect(climbY(z) + HEAD).toBeLessThan(ceilingOver(z))
+        expect(hopY(z) + HEAD).toBeLessThan(ceilingOver(z))
+      }
+    })
+  })
+
+  scenario('換好衣服下樓：走的就是上樓的那條路倒過來', ({ then }) => {
+    then('從左邊的牆後面走出來，下樓梯，走到門後', () => {
+      const down = stairDown(FROM, HALF_W), up = stairUp(FROM, HALF_W)
+      expect(down).toEqual(up.slice().reverse())
+      expect(down[0].x).toBeLessThan(-HALF_W)
+      expect(down[down.length - 1]).toEqual({ x: FROM.x, y: 0, z: FROM.z })
+    })
+  })
+})
