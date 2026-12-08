@@ -358,30 +358,70 @@ const OWNER_UP = { walking: false }
  * its origin, the rest toward -z (the shoulders), so it gathers toward the feet as it's pushed back (QUILT_L long, QUILT_W wide)
  */
 const QUILT_W = 1.04, QUILT_L = 1.25
+/**
+ * (item 1373, after the owner's quilt, item 1357: 「棉被應該都是白邊，然後棉被是"魚"的花紋。」) its print the room's quilts' white fish
+ * (blender/dorm.py's, the picture repeating every QUILT_TILE): laid on by how far over its surface each point is, across from its middle and
+ * along from its feet, the fish as big as on the quilt it lies over and not drawn out down its sides or its feet's end (laid on from above,
+ * the print ran down its steep sides in streaks; laid along by its length, down its feet's end, three times as long). White (its second
+ * group, the sheet's cloth, the room's DormSheet, as the quilt laid out under it is round its edges): its first row, at the shoulders, its
+ * collar (8.9 cm, its end rising to them), and down each side a hem, from where that quilt's top meets it to its edge: under that one's top
+ * all along, but where it showed past its rounded edge, the print down beside the mattress (the points on the line its edge was drawn on)
+ */
+const QUILT_TILE = 0.48
 const QUILT_GEO = (() => {
-  const NX = 12, NZ = 14, pos: number[] = [], uv: number[] = [], idx: number[] = []
+  const NX = 12, NZ = 14, pos: number[] = [], uv: number[] = [], idx: number[] = [], white: number[] = []
   const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
-  for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) {
-    const u = (i / NX) * 2 - 1, v = j / NZ
+  const height = (u: number, v: number) => {
     // (across: full over the middle, down over the sides; along: the chest, the legs a little lower, the feet; down at both ends)
     const across = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(u), 3.2)), 0.5)
     const body = v < 0.5 ? 1 : v < 0.82 ? 0.9 + 0.02 * Math.sin(((v - 0.5) / 0.32) * Math.PI) : 0.95
     const ends = 0.35 + 0.65 * smooth(0, 0.08, v) * smooth(1, 0.94, v)
     // (as high over the chest as the one under it (their apron's front came through at 0.26 over the futon))
-    pos.push(u * (QUILT_W / 2), -0.06 + 0.4 * across * body * ends, -QUILT_L + v * QUILT_L)
-    uv.push((u + 1) / 2, 1 - v)
+    return -0.06 + 0.4 * across * body * ends
   }
-  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
-    const a = j * (NX + 1) + i, b = a + 1, c = a + NX + 1, d = c + 1
-    idx.push(a, c, b, b, c, d)
+  // (each row's points across, and between its last two either side one where the line from the one to the other comes down to 5 mm over
+  // the quilt laid out's top (QUILT_ON.top over the mark, this set 2 cm over it: quiltAt): the hem's edge, so where the two meet it's white
+  // on white (the print met that one's top at a slant, its edge in teeth); where the row's lower than that all its last quad's the hem)
+  const IN = 1 - 2 / NX, EDGE = QUILT_ON.top - 0.02 + 0.005, NC = NX + 3
+  for (let j = 0; j <= NZ; j++) {
+    const v = j / NZ, row: number[][] = [], hi = height(IN, v), lo = height(1, v)
+    for (let i = 0; i <= NX; i++) { const u = (i / NX) * 2 - 1; row.push([u * (QUILT_W / 2), height(u, v)]) }
+    const cut = THREE.MathUtils.clamp((hi - EDGE) / (hi - lo), 0.01, 0.99)
+    const on = (a: number[], b: number[]) => [a[0] + (b[0] - a[0]) * cut, a[1] + (b[1] - a[1]) * cut]
+    for (const [x, y] of [row[0], on(row[1], row[0]), ...row.slice(1, NX), on(row[NX - 1], row[NX]), row[NX]]) pos.push(x, y, -QUILT_L + v * QUILT_L)
+  }
+  // (how far over the surface each point is: along each row from its middle, either way; along each column from the feet (its last row))
+  const gap = (a: number, b: number) => Math.hypot(pos[a * 3] - pos[b * 3], pos[a * 3 + 1] - pos[b * 3 + 1], pos[a * 3 + 2] - pos[b * 3 + 2])
+  const up: number[] = [], MID = (NC - 1) / 2
+  for (let i = 0; i < NC; i++) {
+    up[NZ * NC + i] = 0
+    for (let j = NZ - 1; j >= 0; j--) up[j * NC + i] = up[(j + 1) * NC + i] + gap((j + 1) * NC + i, j * NC + i)
+  }
+  for (let j = 0; j <= NZ; j++) {
+    const row = j * NC, s: number[] = []
+    s[MID] = 0
+    for (let i = MID + 1; i < NC; i++) s[i] = s[i - 1] + gap(row + i - 1, row + i)
+    for (let i = MID - 1; i >= 0; i--) s[i] = s[i + 1] - gap(row + i + 1, row + i)
+    for (let i = 0; i < NC; i++) uv.push(0.5 + s[i] / QUILT_TILE, up[row + i] / QUILT_TILE)
+  }
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NC - 1; i++) {
+    const a = j * NC + i, b = a + 1, c = a + NC, d = c + 1
+    ;(j === 0 || i === 0 || i === NC - 2 ? white : idx).push(a, c, b, b, c, d)
   }
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
-  g.setIndex(idx)
+  g.setIndex([...idx, ...white])
+  g.addGroup(0, idx.length, 0)
+  g.addGroup(idx.length, white.length, 1)
   g.computeVertexNormals()
   return g
 })()
+/** (item 1373) the quilts over those asleep, the blue and the pink: each its print and its collar's white (QUILT_GEO's two groups) */
+const quiltsOf = (byName: (n: string) => THREE.Material | null) => ['DormFutonBlue', 'DormFutonPink'].map((n) => {
+  const print = byName(n), white = byName('DormSheet')
+  return print && white ? [print, white] : null
+})
 /** the quilt where one lies at `spot`, as far drawn up over them as `f` (0 gathered at the feet .. 1 up to the shoulders) */
 function quiltAt(q: THREE.Object3D, spot: THREE.Vector3, f: number) {
   q.position.set(spot.x, spot.y + 0.02, spot.z + 0.25 + QUILT_L)
@@ -486,7 +526,7 @@ function poseOf(was: Pose, moving: boolean, seated: boolean, asleep: boolean, pl
     && was.yukata === yukata && was.soak === soak) return was
   return { moving, seated, asleep, playing, laugh, doing, yukata, soak }
 }
-const Resident = memo(function Resident({ m, k, marks, open, quilt, off }: { m: Living; k: number; marks: Marks; open: boolean; quilt: THREE.Material | null; off: boolean }) {
+const Resident = memo(function Resident({ m, k, marks, open, quilt, off }: { m: Living; k: number; marks: Marks; open: boolean; quilt: THREE.Material[] | null; off: boolean }) {
   const g = useRef<THREE.Group>(null), cover = useRef<THREE.Group>(null)
   const [pose, setPose] = useState(POSE_REST)
   /** (from one place to the other as the time of day turns (to bed at four in the morning, up at eleven): up off it, across, down onto the
@@ -983,7 +1023,7 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
     const lk = r.getObjectByName('DormLook')
     // (the glow round the set (its colour and how strong set each frame), let go with the room's own materials)
     const halo = new THREE.MeshBasicMaterial({ map: haloTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, toneMapped: false })
-    return { root: r, look: lk ? lk.position.clone() : new THREE.Vector3(0.15, 0.6, 0.1), marks: mk, pieces: ps, quilts: [byName('DormFutonBlue'), byName('DormFutonPink')],
+    return { root: r, look: lk ? lk.position.clone() : new THREE.Vector3(0.15, 0.6, 0.1), marks: mk, pieces: ps, quilts: quiltsOf(byName),
       leftCut, leftX, bathDoor, bathX: bathDoor?.position.x ?? 0, bathCut, bathCutX, bathWin: byName('DormBathWindow') as THREE.MeshToonMaterial | null,
       mats: [...made.values(), halo],
       tv: { g: tvCanvas.getContext('2d')!, tex: tvTex, box: tvBox, halo, last: -1, dark: false }, binAt,

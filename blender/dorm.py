@@ -90,9 +90,62 @@ boards = mix((0.56, 0.4, 0.25), (0.45, 0.31, 0.19), smooth(0.6, 1.0, grain) * 0.
 # (the shoji's paper; the fusuma's: pale waves on cream)
 paper = mix((0.97, 0.95, 0.9), (0.93, 0.9, 0.84), fbm(N, 10, 10, 4) * 0.5)
 fusuma = mix((0.9, 0.86, 0.76), (0.8, 0.74, 0.6), (np.sin(np.hypot((u % 0.25) - 0.125, (v % 0.25) + 0.05) * 90) * 0.5 + 0.5) ** 6 * 0.55)
-# (the futons: deep blue with white kasuri marks; pink with small flowers)
-futon_b = mix((0.16, 0.26, 0.5), (0.92, 0.92, 0.95), smooth(0.88, 0.94, vnoise(N, 60, 30)) * 0.85)
-futon_p = mix((0.9, 0.62, 0.66), (0.98, 0.95, 0.9), smooth(0.85, 0.9, vnoise(N, 40, 40)) * 0.8)
+# (the futons (item 1373, after the owner's own, item 1357: 「棉被應該都是白邊，然後棉被是"魚"的花紋。」; they were white kasuri marks on
+# the deep blue, small flowers on the pink): white fish printed over each, as his quilt's are (blender/futon.py), the cloth left white where
+# the stencil lay: 7.5 cm long, a column of them every 8 cm across, a fish every 12 cm along, each column the other way and half a fish on,
+# each a little askew. The picture repeats every Q_TILE both ways (six columns, four fish: each fish the same in its repeat) and is laid on
+# at that, so the fish are the same size on the futons laid out, the folded ones and the quilt over one asleep (DormRoom.tsx's QUILT_GEO);
+# the quilts' white edges are the sheet's cloth, faces of their own (dorm_quilt), not in the picture, which repeats. Drawn at twice and
+# halved, for soft edges; its noise from a generator of its own, the room's drawn from as the marks were, so the pictures after come out
+# as they did)
+Q_TILE = 0.48
+F_LEN, F_ACROSS, F_ALONG = 0.075, 0.08, 0.12
+F_COLS, F_ROWS = round(Q_TILE / F_ACROSS), round(Q_TILE / F_ALONG)
+
+
+def fish_mask(x, y):
+    """a fish in white in its own frame (nose at -x, about 1 long), as the owner's quilt's and tenugui's: its body, tail, fins, eye, gill
+    and a line down its side left in the ground's colour, as a stencil leaves them"""
+    t = (x + 0.5)
+    half = 0.2 * np.sin(np.pi * np.clip(t / 0.85, 0, 1)) ** 0.75
+    body = (t > 0) & (t < 0.85) & (np.abs(y) < half)
+    tail = (t >= 0.78) & (t < 1.05) & (np.abs(y) < (t - 0.78) * 1.25 + 0.02) & ~((t > 0.98) & (np.abs(y) < (t - 0.98) * 3))
+    dorsal = (t > 0.3) & (t < 0.62) & (y > 0) & (y < half + 0.07 * np.sin(np.pi * (t - 0.3) / 0.32))
+    belly = (t > 0.45) & (t < 0.62) & (y < 0) & (-y < half + 0.04 * np.sin(np.pi * (t - 0.45) / 0.17))
+    white = body | tail | dorsal | belly
+    eye = np.hypot(t - 0.12, y - 0.04) < 0.028
+    gill = np.abs(np.hypot(t - 0.05, y) - 0.17) < 0.012
+    gill &= (t > 0.15) & (np.abs(y) < 0.14)
+    line = (t > 0.22) & (t < 0.8) & (np.abs(y - 0.01 * np.sin(t * 9)) < 0.008)
+    return (white & ~eye & ~gill & ~line).astype(np.float32)
+
+
+fu, fv = grid01(2 * N)
+fs, fz = fu * Q_TILE, fv * Q_TILE
+fcol = np.round(fs / F_ACROSS)
+fshift = (fcol % 2) * F_ALONG / 2
+frow = np.round((fz - fshift) / F_ALONG)
+
+
+def fish_cell(k):
+    """each fish's own 0..1, the k-th: a fish's and its repeat's the same"""
+    return (np.sin((fcol % F_COLS) * 12.9898 + (frow % F_ROWS) * 78.233 + k * 37.719) * 43758.5453) % 1.0
+
+
+fang = (fish_cell(1) - 0.5) * math.radians(24)
+fdz = fz - (frow * F_ALONG + fshift + (fish_cell(3) - 0.5) * 0.016)
+fds = fs - (fcol * F_ACROSS + (fish_cell(2) - 0.5) * 0.012)
+fway = np.where(fcol % 2 == 0, 1.0, -1.0)
+fish = fish_mask((fdz * np.cos(fang) + fds * np.sin(fang)) * fway / F_LEN, (fds * np.cos(fang) - fdz * np.sin(fang)) / F_LEN)
+fish = fish.reshape(N, 2, N, 2).mean(axis=(1, 3))
+import common  # noqa: E402
+room_rng, common.rng = common.rng, np.random.default_rng(1373)
+weave = (0.94 + 0.08 * fbm(N, 48, 48, 2))[..., None]
+futon_b = mix(mix((0.15, 0.25, 0.48), (0.19, 0.29, 0.53), fbm(N, 5, 5, 4)), (0.90, 0.89, 0.84), fish * 0.95) * weave
+futon_p = mix(mix((0.88, 0.60, 0.64), (0.92, 0.65, 0.69), fbm(N, 5, 5, 4)), (0.97, 0.95, 0.91), fish * 0.95) * weave
+common.rng = room_rng
+vnoise(N, 60, 30), vnoise(N, 40, 40)
+del fu, fv, fs, fz, fcol, fshift, frow, fang, fdz, fds, fway, fish, weave
 # (the night through the window: the sky deep blue going lighter low down, the roofs across the lane black against it, their windows lit)
 sky = mix((0.05, 0.07, 0.16), (0.2, 0.2, 0.34), smooth(0.9, 0.2, v))
 roof = (v < 0.42 + 0.05 * np.sin(u * 9) + 0.04 * np.sign(np.sin(u * 23))).astype(np.float32)
@@ -422,7 +475,7 @@ block("DormClosetShelf", (OX0, 0.8, OZ0), (X0, 0.84, OZ1), "boards", 0.9)
 block("DormClosetShelfFace", (X0 - 0.04, 0.78, OZ0), (X0, 0.86, OZ1), "wood", 0.5)
 for k, (mat, h) in enumerate((("futon_b", 0.15), ("futon_p", 0.14), ("futon_b", 0.14), ("sheet", 0.07))):
     y0 = 0.84 + sum(hh for _, hh in (("futon_b", 0.15), ("futon_p", 0.14), ("futon_b", 0.14), ("sheet", 0.07))[:k])
-    soft(f"DormStack{k}", (OX0 + 0.06 + 0.01 * k, y0, OZ1 - 1.05 + 0.01 * k), (X0 - 0.08 - 0.01 * k, y0 + h - 0.003, OZ1 - 0.05 - 0.01 * k), mat, r=0.03, tile=0.8)
+    soft(f"DormStack{k}", (OX0 + 0.06 + 0.01 * k, y0, OZ1 - 1.05 + 0.01 * k), (X0 - 0.08 - 0.01 * k, y0 + h - 0.003, OZ1 - 0.05 - 0.01 * k), mat, r=0.03, tile=Q_TILE)
 soft("DormStackPillow", (OX0 + 0.25, 1.34, OZ1 - 0.75), (X0 - 0.3, 1.42, OZ1 - 0.35), "sheet", r=0.03, tile=0.5)
 for k, z in enumerate((OZ1 - 0.95, OZ1 - 0.45)):
     block(f"DormClosetBox{k}", (OX0 + 0.08, 0.06, z), (X0 - 0.12, 0.42, z + 0.4), "box", 0.6)
@@ -514,10 +567,37 @@ for k, (sx, sz, mat) in enumerate(SEATS):
 # ---------------------------------------------------------------------------------------------------- the futons laid out
 # (for the night, two side by side, their heads to the back wall: the mattress, the quilt over all but the pillow's end, the pillow)
 BEDS = [(X0 + 0.68, "futon_b"), (X0 + 1.82, "futon_p")]
+# (item 1373: each quilt white all round its edges, as the owner's is (item 1357): its print over its flat top, white over its rounded edges
+# (4 cm across seen from above: its hem down its sides and across its foot), down its sides and under it, and a collar (the eri) 10 cm across
+# its head, the white the sheet's cloth (DormSheet, the mattress's and the pillow's); its top cut across where the collar begins, so the
+# white's edge is an edge of the mesh, straight (the hem's is the rounding's own); the print laid on at its repeat (Q_TILE). Its underside
+# 2 mm over the mattress's top, not on it (the two were in one plane))
+Q_COLLAR = 0.10
+
+
+def dorm_quilt(name, bx, mat, group):
+    lo, hi = (bx - 0.52, FLOOR + 0.072, Z0 + 0.98), (bx + 0.52, FLOOR + 0.16, Z0 + 2.58)
+    o = soft(name, lo, hi, mat, r=0.04, tile=Q_TILE, group=group, bulge=0.03)
+    o.data.materials.append(M["sheet"])
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bm.normal_update()
+    top = [f for f in bm.faces if f.normal.z > 0.99]
+    geom = top + list({e for f in top for e in f.edges}) + list({vv for f in top for vv in f.verts})
+    bmesh.ops.bisect_plane(bm, geom=geom, plane_co=P(0, 0, lo[2] + Q_COLLAR), plane_no=(0, 1, 0))
+    bm.normal_update()
+    for f in bm.faces:
+        f.material_index = 0 if f.normal.z > 0.99 and -f.calc_center_median().y > lo[2] + Q_COLLAR else 1
+    bm.to_mesh(o.data)
+    bm.free()
+    box_uv(o, Q_TILE)
+    return o
+
+
 for k, (bx, mat) in enumerate(BEDS):
     g = f"DormBedding{k}"
     soft(f"DormMattress{k}", (bx - 0.5, FLOOR, Z0 + 0.55), (bx + 0.5, FLOOR + 0.07, Z0 + 2.55), "sheet", r=0.03, tile=0.8, group=g)
-    soft(f"DormQuilt{k}", (bx - 0.52, FLOOR + 0.07, Z0 + 0.98), (bx + 0.52, FLOOR + 0.16, Z0 + 2.58), mat, r=0.04, tile=0.8, group=g, bulge=0.03)
+    dorm_quilt(f"DormQuilt{k}", bx, mat, g)
     soft(f"DormPillow{k}", (bx - 0.22, FLOOR + 0.07, Z0 + 0.62), (bx + 0.22, FLOOR + 0.15, Z0 + 0.92), "sheet", r=0.03, tile=0.5, group=g)
 
 # ---------------------------------------------------------------------------------------------------- the lamp
