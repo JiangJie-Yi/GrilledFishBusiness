@@ -3,7 +3,7 @@ import { feature, scenario } from './bdd'
 import { KITCHEN_DISHES, SECTIONS, bySection, sectionOf } from '@/data/kitchenDishes'
 import { batchSeconds, canCook, cookSeconds, extrasOf, FINISH_S, kitchenBatch, leftToCook, LOAD_S, sideAllowed, stationOf, stepOf } from '@/game/kitchen/station'
 import { costOf } from '@/game/money/economy'
-import { EGG, FRYOIL, GARNISH_GOODS, GARNISH_PAR, NORI, startingSupplies } from '@/game/stock/supplies'
+import { BATTER, EGG, FRYOIL, GARNISH_GOODS, GARNISH_PAR, NORI, SHISO, startingSupplies } from '@/game/stock/supplies'
 import { dishOf, oneOfEach, partEn, partName } from '@/data/recipes'
 
 feature('爐子、油炸台與手卷的菜', () => {
@@ -53,7 +53,8 @@ feature('爐子、油炸台與手卷的菜', () => {
       expect(extrasOf('EggDropSoup')).toEqual({ [EGG]: 1 })
       expect(extrasOf('HandRoll')).toEqual({ [EGG]: 1, [NORI]: 1 })
       expect(extrasOf('Fries')).toEqual({ [FRYOIL]: 1 })
-      expect(extrasOf('Tempura')).toEqual({ [FRYOIL]: 1 })
+      // (item 1362: and the tempura its batter and two shiso leaves)
+      expect(extrasOf('Tempura')).toEqual({ [FRYOIL]: 1, [SHISO]: 2, [BATTER]: 1 })
     })
   })
 

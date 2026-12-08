@@ -96,22 +96,39 @@ export const COST_SHARE: Record<string, number> = {
   Rice: 0.14, MisoSoup: 0.15, Sake: 0.3, Onion: 0.18, Negi: 0.2, Carrot: 0.18, Gobo: 0.23, Daikon: 0.18,
   Tomato: 0.21, Cucumber: 0.18, Eggplant: 0.21, Piman: 0.2, Paprika: 0.24,
   // (the kitchen's dishes (data/kitchenDishes): their own food's share, their eggs, oil and nori bought apart (supplies' GARNISH))
-  Tamagoyaki: 0.12, Omurice: 0.2, HandRoll: 0.28, EggDropSoup: 0.12, Fries: 0.18, Tempura: 0.32,
+  // (item 1362: the fries and the tempura none: they cost what they're made of, `madeOf`)
+  Tamagoyaki: 0.12, Omurice: 0.2, HandRoll: 0.28, EggDropSoup: 0.12,
 }
 /** the share for anything not in the list */
 export const COST_SHARE_ELSE = 0.29
 
-/** what one of something costs to buy in */
-export const costOf = (x: { id?: string; price: number; cost?: number }) =>
-  x.cost ?? Math.round(x.price * (COST_SHARE[x.id ?? ''] ?? COST_SHARE_ELSE))
+/**
+ * (item 1362, the owner's 「薯條應該是經由馬鈴薯再切?!」「天婦羅是複合式」) What's cut up ahead out of a whole one kept in stock, and how many
+ * portions one makes: a sweet potato sliced for four plates of tempura (two slices each, with its skin, the ends trimmed). Cut when a plate
+ * wants some and none are left cut, the rest kept in water in the fridge for the next ones: a stock of its own (`cut:` and the whole one's id),
+ * never bought, going off as what's chilled does
+ */
+export const CUTS: Record<string, { from: string; per: number }> = { 'cut:SweetPotato': { from: 'SweetPotato', per: 4 } }
+/** (item 1362) every food a shop sells by its id: what one made of the shop's own costs */
+const FOOD_BY_ID = new Map(DISHES.flatMap((d) => d.items.map((it) => [it.id, it] as const)))
+
+/** what one of something costs to buy in (item 1362: one made of the shop's own food (`madeOf`), what's used of it, a cut thing its share
+ * of the whole it's cut from) */
+export const costOf = (x: { id?: string; price: number; cost?: number; madeOf?: Stock }): number =>
+  x.cost ?? (x.madeOf ? Math.round(Object.entries(x.madeOf).reduce((n, [k, q]) => {
+    const c = CUTS[k], g = FOOD_BY_ID.get(c ? c.from : k)
+    return n + (g && !g.madeOf ? costOf(g) : 0) * q / (c ? c.per : 1)
+  }, 0)) : Math.round(x.price * (COST_SHARE[x.id ?? ''] ?? COST_SHARE_ELSE)))
 
 const shopOf = (e: Entry) => DISHES.find((x) => x.id === e.shop)!
 /** what a dish on the menu is worth (item 210): its parts at their own prices (menuPrice), a set at all of them */
 export const fairPrice = (e: Entry) => e.parts.reduce((n, p) => n + menuPrice(shopOf(e), p), 0)
 
-/** what a thing takes out of stock (a set: its parts; it isn't bought as a set) */
-export const takesOf = (d: Dish, id: string): Stock =>
-  (findItem(d, id) as { includes?: Stock } | undefined)?.includes ?? { [id]: 1 }
+/** what a thing takes out of stock (a set: its parts; it isn't bought as a set. Item 1362: one made of the shop's own food, what it's made of) */
+export const takesOf = (d: Dish, id: string): Stock => {
+  const it = findItem(d, id) as { includes?: Stock; madeOf?: Stock } | undefined
+  return it?.includes ?? it?.madeOf ?? { [id]: 1 }
+}
 
 /** a part's cost: the food, and what's put on it */
 export const partCost = (d: Dish, p: Part) => costOf(findItem(d, p.id) ?? { price: 0 }) +
@@ -134,11 +151,14 @@ export const needOf = (e: Entry, skip: Stock = {}): Stock => {
   const d = shopOf(e)
   const need: Stock = {}
   for (const p of partsLeft(e, skip)) {
-    for (const [k, q] of Object.entries(takesOf(d, p.id))) {
+    const takes = takesOf(d, p.id)
+    for (const [k, q] of Object.entries(takes)) {
       need[k] = (need[k] ?? 0) + q
       // (and what goes with it: a sheet of nori round each onigiri, in a set as on its own)
       for (const [g, n] of Object.entries(GARNISH[k] ?? {})) need[g] = (need[g] ?? 0) + n * q
     }
+    // (item 1362: one made of the shop's own food: what goes with it, its own (the fries' oil; the tempura's oil, batter and shiso))
+    if (!(p.id in takes)) for (const [g, n] of Object.entries(GARNISH[p.id] ?? {})) need[g] = (need[g] ?? 0) + n
     for (const k of p.dabs ?? []) need[seasonId(k)] = (need[seasonId(k)] ?? 0) + 1
   }
   return need
@@ -151,23 +171,72 @@ export const partsOf = (e: Entry): Stock => {
   return n
 }
 
-/** whether there's stock enough for one of a dish */
-export const canServe = (e: Entry, stock: Stock, skip: Stock = {}) => Object.entries(needOf(e, skip)).every(([k, q]) => (stock[k] ?? 0) >= q)
-
-/** how many of a dish could be made from what's in stock */
-export const portionsLeft = (e: Entry, stock: Stock) =>
-  Math.min(...Object.entries(needOf(e)).map(([k, q]) => Math.floor((stock[k] ?? 0) / q)))
-
-/** stock less what a dish takes (null if there isn't enough) */
-export const takeStock = (e: Entry, stock: Stock): Stock | null => {
-  if (!canServe(e, stock)) return null
-  const next = { ...stock }
-  for (const [k, q] of Object.entries(needOf(e))) next[k] -= q
+/**
+ * (item 1362) stock less what's wanted of it (`need`): what's cut is cut from whole ones as it's wanted, as few as will do (a sweet potato
+ * sliced when the slices are gone); null: not enough of something
+ */
+export function takeNeed(stock: Stock, need: Stock): Stock | null {
+  const next: Stock = { ...stock }
+  for (const [k, q] of Object.entries(need)) next[k] = (next[k] ?? 0) - q
+  for (const [k, c] of Object.entries(CUTS)) {
+    const short = -(next[k] ?? 0)
+    if (short <= 0) continue
+    const n = Math.ceil(short / c.per)
+    next[c.from] = (next[c.from] ?? 0) - n
+    next[k] = (next[k] ?? 0) + n * c.per
+  }
+  for (const k of Object.keys(need)) if ((next[k] ?? 0) < 0) return null
+  for (const c of Object.values(CUTS)) if ((next[c.from] ?? 0) < 0) return null
   return next
 }
+/** (item 1362) a need with what's cut put as the whole ones it's cut from (what's ordered in: the stock keeper buys sweet potatoes, not
+ * slices) */
+export const asBought = (need: Stock): Stock => {
+  const out: Stock = {}
+  for (const [k, q] of Object.entries(need)) {
+    const c = CUTS[k]
+    if (c) out[c.from] = (out[c.from] ?? 0) + Math.ceil(q / c.per)
+    else out[k] = (out[k] ?? 0) + q
+  }
+  return out
+}
 
-/** everything a shop buys in (not its ready-made sets: those are made up from the rest) */
-export const goodsOf = (d: Dish) => [...d.bases.filter((b) => !b.includes), ...d.items]
+/** whether there's stock enough for one of a dish (item 1362: what's cut, those cut and the whole ones they'd be cut from) */
+export const canServe = (e: Entry, stock: Stock, skip: Stock = {}) => takeNeed(stock, needOf(e, skip)) !== null
+/** (item 1362) whether there's the food for one of a thing, to try it out or put it on the menu: its own in stock; for one made of the
+ * shop's own food (the fries, the tempura), what it's made of, a cut thing counted with the whole ones it'd be cut from */
+export const hasFood = (d: Dish, stock: Stock, id: string) => {
+  const made = (findItem(d, id) as { madeOf?: Stock } | undefined)?.madeOf
+  return made ? takeNeed(stock, made) !== null : (stock[id] ?? 0) > 0
+}
+
+/** how many of a dish could be made from what's in stock (item 1362: what's cut counted with the whole ones it'd be cut from) */
+export const portionsLeft = (e: Entry, stock: Stock) => {
+  const need = needOf(e)
+  const have = (k: string) => (stock[k] ?? 0) + (CUTS[k] ? CUTS[k].per * (stock[CUTS[k].from] ?? 0) : 0)
+  let n = Math.min(...Object.entries(need).map(([k, q]) => Math.floor(have(k) / q)))
+  // (a cut thing and the whole one it's cut from wanted by one dish together: fewer than each alone says)
+  while (n > 0 && Number.isFinite(n) && !takeNeed(stock, Object.fromEntries(Object.entries(need).map(([k, q]) => [k, q * n])))) n--
+  return n
+}
+
+/** stock less what a dish takes (null if there isn't enough) */
+export const takeStock = (e: Entry, stock: Stock): Stock | null => takeNeed(stock, needOf(e))
+
+/** everything a shop buys in (not its ready-made sets: those are made up from the rest; item 1362: nor what's made of the shop's own food,
+ * the fries and the tempura) */
+export const goodsOf = (d: Dish) => [...d.bases.filter((b) => !b.includes), ...d.items.filter((it) => !it.madeOf)]
+
+/** (item 1362) what an older game kept that isn't bought any more, what each cost (as COST_SHARE had it: the frozen fries 0.18 of 80, the
+ * pack of tempura's makings 0.32 of 220) */
+export const RETIRED: Record<string, number> = { Fries: 14, Tempura: 70 }
+/** (item 1362) an older game's stock as it's loaded: what isn't bought any more sent back to the supplier, and the money for it returned */
+export function retire(stock: Stock): { stock: Stock; back: number } {
+  const out: Stock = { ...stock }
+  let back = 0
+  for (const [k, c] of Object.entries(RETIRED)) if (k in out) { back += Math.max(0, out[k] ?? 0) * c; delete out[k] }
+  return { stock: out, back }
+}
 
 /** what's bought in packs, not portions: the rice by the sack (the owner's: a kitchen buys polished rice by the sack and cooks it, it
  * doesn't buy onigiri): a 5 kg bag, about 33 合, cooks about sixty portions (item 210: it was ten to a bag), three pots and more; stock keeps
@@ -235,7 +304,8 @@ export const supplierDiscount = (skill: number) => Math.max(0, Math.min(0.05, (s
  */
 export function restockOrder(d: Dish, menu: Entry[], stock: Stock, cash: number, skill: number, use?: Stock) {
   const per: Stock = {}
-  for (const e of menu) for (const [k, q] of Object.entries(needOf(e))) per[k] = Math.max(per[k] ?? 0, q)
+  // (item 1362: what's cut, as the whole ones it's cut from: the tempura's slices ordered as sweet potatoes)
+  for (const e of menu) for (const [k, q] of Object.entries(asBought(needOf(e)))) per[k] = Math.max(per[k] ?? 0, q)
   // (and the sides' rice and soup, whatever's on the menu, once there's a menu at all)
   if (menu.length) for (const id of Object.keys(SIDE_PAR)) per[id] = Math.max(per[id] ?? 0, 1)
   const goods = new Map([...goodsOf(d), ...SEASON_GOODS, ...GARNISH_GOODS].map((g) => [g.id, g]))

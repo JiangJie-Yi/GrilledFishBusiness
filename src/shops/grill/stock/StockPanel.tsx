@@ -13,13 +13,14 @@ import type { Dish } from '@/data/menu'
 import { SeasoningArt } from '@/ui/art/SeasoningArt'
 import { SEASONINGS, SEASON_COST, type Seasoning } from '@/data/recipes'
 import { STORAGES, stockLabelOf, stockNameOf, storageName, storageOf, type Storage } from '@/data/storage'
-import { PAR, STOCK_CAP, inPacks, keepsDry, packOf, roomFor } from '@/game/money/economy'
+import { CUTS, PAR, STOCK_CAP, inPacks, keepsDry, packOf, roomFor } from '@/game/money/economy'
 import { freshGrade } from '@/game/stock/freshness'
 import { lotGrades, type Lot } from '@/game/stock/lots'
-import { CHARCOAL, EGG, FRYOIL, GARNISH_GOODS, GARNISH_PAR, NORI, SACK_COST, SACK_STICKS, SEASON_PAR, seasonId, supplyName } from '@/game/stock/supplies'
+import { BATTER, CHARCOAL, EGG, FRYOIL, GARNISH_GOODS, GARNISH_PAR, NORI, SACK_COST, SACK_STICKS, SEASON_PAR, SHISO, seasonId, supplyName } from '@/game/stock/supplies'
 import { FitLine } from '@/ui/kit/FitLine'
 import { Glyph } from '@/ui/art/GameIcons'
 import { FoodArt } from '@/ui/art/FoodArt'
+import { HABITAT } from '@/ui/art/CuteFood'
 import type { Restock } from '@/ui/panels/Menu'
 import { CRATE, FREEZER_TEMP } from '@/shops/grill/decor/Decor'
 import { GRILL_SEATS, KAKUBAT, onPrinter, PLATE_COUNT, PRINTER, SERVICE, tissuesAt, TOILETS, WARE } from '@/shops/grill/bar'
@@ -113,7 +114,8 @@ export function StockPanel(p: Props) {
     const t = window.setInterval(() => tick((n) => n + 1), 500)
     return () => window.clearInterval(t)
   }, [])
-  const foods = [...p.dish.bases.filter((b) => !b.includes), ...p.dish.items]
+  // (item 1362: not what's made of the shop's own food (the fries, the tempura): no card of their own, what they're made of has)
+  const foods = [...p.dish.bases.filter((b) => !b.includes), ...p.dish.items.filter((it) => !it.madeOf)]
   useEffect(() => {
     if (!p.focus) return
     const id = p.focus.id
@@ -193,6 +195,17 @@ export function StockPanel(p: Props) {
   )
 }
 
+// (item 1370, the owner's 「後面會標註是淡水、深海...」: what's from the water says which waters after its name, on the name's line: the three
+// its card's band is drawn as (item 1286's 深海、淡水、養殖); a field's, the soil's, the board's, none)
+// (in English short words: the longest names (Blackthroat Seaperch) still fit their line with it; Fresh would read as not frozen)
+const WATERS = { deep: ['深海', '深海', 'Sea'], fresh: ['淡水', '淡水', 'River'], farmed: ['養殖', '養殖', 'Farmed'] } as const
+function Waters({ id, lang }: { id: string; lang: Lang }) {
+  const h = HABITAT[id]
+  if (h !== 'deep' && h !== 'fresh' && h !== 'farmed') return null
+  const [zh, ja, en] = WATERS[h]
+  return <span className={`chiller-waters is-${h}`}>{tl(lang, zh, ja, en)}</span>
+}
+
 /** a food tab: the food kept there, and the seasonings kept there; its foot, what's out to try (researching) and the three ways to restock */
 function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
   const { lang, zone, stock, cash, research } = p
@@ -206,6 +219,9 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
     const name = stockNameOf(x.id, lang) ?? nameIn(lang, x)
     // (what's in it on a line of its own under its name (item 1309): in brackets after the name it was cut off, the name's line too narrow)
     const kept = stockLabelOf(x.id, lang)
+    // (item 1362: what's been cut of it for a dish and not used yet (a sweet potato's slices for the tempura, four to one), said under its name)
+    const cut = Object.entries(CUTS).find(([, c]) => c.from === x.id)
+    const cutLeft = cut ? Math.floor(stock[cut[0]] ?? 0) : 0
     const cost = p.unitCost(x.id)
     const have = stock[x.id] ?? 0
     const out = have <= 0
@@ -230,9 +246,10 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
         onKeyDown={(e) => { if (research && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); p.onAdd(x.id) } }}>
         <span className="chiller-bin-head">
           <FoodArt id={pack > 1 ? 'RiceBag' : x.id} store={storageOf(x.id)} band />
-          <FitLine className="chiller-bin-name">{kept?.name ?? name}</FitLine>
+          <FitLine className="chiller-bin-name">{kept?.name ?? name}<Waters id={x.id} lang={lang} /></FitLine>
           {n > 0 && <span key={n} className="chiller-taken" aria-hidden="true">{tl(lang, '試', '試', 'Try')}×{n}</span>}
           {kept?.has && <FitLine className="chiller-bin-has" min={8}>{kept.has}</FitLine>}
+          {cutLeft > 0 && <FitLine className="chiller-bin-has" min={8}>{tl(lang, `已切 ${cutLeft} 片（天婦羅用）`, `切り置き ${cutLeft}枚（天ぷら用）`, `${cutLeft} sliced (for tempura)`)}</FitLine>}
         </span>
         {/* (its English under it, for the Chinese and Japanese: in English it'd only say the name again, so its line's left blank, the card
             as tall as the others) */}
@@ -293,6 +310,9 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
     [NORI]: { art: 'Nori', store: 'ambient', unit: [' 片', '枚', ''], each: ['每片', '1枚', 'Each'] },
     [EGG]: { art: 'Egg', store: 'chilled', unit: [' 顆', '個', ''], each: ['每顆', '1個', 'Each'] },
     [FRYOIL]: { art: 'FryOil', store: 'ambient', unit: [' 份', '回分', ''], each: ['每份', '1回分', 'Each'] },
+    // (item 1362: the tempura's shiso leaves and its batter's flour)
+    [SHISO]: { art: 'Shiso', store: 'chilled', unit: [' 片', '枚', ''], each: ['每片', '1枚', 'Each'] },
+    [BATTER]: { art: 'Batter', store: 'ambient', unit: [' 份', '回分', ''], each: ['每份', '1回分', 'Each'] },
   }
   const garnishBin = (id: string) => {
     const look = GARNISH_LOOK[id], par = GARNISH_PAR[id], unitCost = GARNISH_GOODS.find((g) => g.id === id)?.cost ?? 0
@@ -304,7 +324,7 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
     const unit = tl(lang, ...look.unit)
     return (
       <div key={id} className={`chiller-bin season-bin is-still${out ? ' is-out' : ''}`} aria-label={`${supplyName(id, lang)}，${tl(lang, '庫存', '在庫', 'Stock')} ${have}`}>
-        <span className="chiller-bin-head"><FoodArt id={look.art} store={look.store} band /><FitLine className="chiller-bin-name">{supplyName(id, lang)}</FitLine></span>
+        <span className="chiller-bin-head"><FoodArt id={look.art} store={look.store} band /><FitLine className="chiller-bin-name">{supplyName(id, lang)}<Waters id={look.art} lang={lang} /></FitLine></span>
         <span className={`chiller-level${out ? ' is-zero' : have < par / 3 ? ' is-low' : ''}`} aria-hidden="true"><i style={{ width: `${Math.min(100, (have / par) * 100)}%` }} /></span>
         <span className="chiller-bin-info" aria-hidden="true">
           <b className={out ? 'is-zero' : ''}>{tl(lang, '剩', '残り', 'Left')} <em>{have}</em>{unit}</b>
@@ -355,15 +375,15 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
         </section>
         {zone === 'ambient' && (
           <section className={`chiller-zone is-${zone} is-seasonings`}>
-            <h3 className="chiller-zone-head"><span>{tl(lang, '配料', '付け合わせ', 'Garnish')}</span><i aria-hidden="true">{tl(lang, '海苔與炸油', '海苔と揚げ油', 'nori, frying oil')}</i></h3>
-            <div className="chiller-bins">{garnishBin(NORI)}{garnishBin(FRYOIL)}</div>
+            <h3 className="chiller-zone-head"><span>{tl(lang, '配料', '付け合わせ', 'Garnish')}</span><i aria-hidden="true">{tl(lang, '海苔、炸油、天婦羅粉', '海苔・揚げ油・天ぷら粉', 'nori, oil, flour')}</i></h3>
+            <div className="chiller-bins">{garnishBin(NORI)}{garnishBin(FRYOIL)}{garnishBin(BATTER)}</div>
           </section>
         )}
-        {/* (the eggs (item 461), with the chilled food) */}
+        {/* (the eggs (item 461), with the chilled food; item 1362: and the tempura's shiso leaves) */}
         {zone === 'chilled' && (
           <section className={`chiller-zone is-${zone} is-seasonings`}>
-            <h3 className="chiller-zone-head"><span>{tl(lang, '蛋', '卵', 'Eggs')}</span><i aria-hidden="true">{tl(lang, '玉子燒、蛋包飯、蛋花湯、手卷', '玉子焼き、オムライス、かき玉汁、手巻き', 'tamagoyaki, omurice, soup, rolls')}</i></h3>
-            <div className="chiller-bins">{garnishBin(EGG)}</div>
+            <h3 className="chiller-zone-head"><span>{tl(lang, '蛋與紫蘇', '卵と大葉', 'Eggs, shiso')}</span><i aria-hidden="true">{tl(lang, '蛋料理、手卷、天婦羅', '卵料理・手巻き・天ぷら', 'egg dishes, rolls, tempura')}</i></h3>
+            <div className="chiller-bins">{garnishBin(EGG)}{garnishBin(SHISO)}</div>
           </section>
         )}
         {seasonings.length > 0 && (

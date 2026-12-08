@@ -1,4 +1,4 @@
-import { batchSeconds, FINISH_S, kitchenBatch, leftToCook, LOAD_S, stationOf } from '@/game/kitchen/station'
+import { batchSeconds, FINISH_S, kitchenBatch, leftToCook, LOAD_S, prepSeconds, stationOf } from '@/game/kitchen/station'
 import type { Station } from '@/data/kitchenDishes'
 import { KitchenDishes } from '@/shops/grill/kitchen/Stove'
 import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -1572,7 +1572,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     | 'toCrate' | 'takeCoal' | 'toBucket' | 'scoopWater' | 'toHearth' | 'feedCoal' | 'sprinkle' | 'toSoup' | 'stir' | 'rake'
     | 'turnCrate' | 'turnBack' | 'toCoalSack' | 'liftSack' | 'toFill' | 'fillCrate' | 'toSake' | 'pourSake' | 'toShape' | 'shape'
     | 'toRiceBowl' | 'riceBowl' | 'toSoupBowl' | 'soupBowl' | 'toBowlPass' | 'bowlPut' | 'toGrate' | 'grate'
-    | 'toStation' | 'cookStation' | 'toDishPass' | 'dishPut'
+    | 'toStation' | 'cookStation' | 'toDishPass' | 'dishPut' | 'toPrep' | 'prepCut'
     t: number; path: THREE.Vector3[]; len: number
     pos: THREE.Vector3; yaw: number; n: number
     /** what they've gone for for the fire: the charcoal or the water (what's in their hands to the hearth, whatever the grill asks meanwhile) */
@@ -5441,7 +5441,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         }
         kitchenJob.current = { guest: w.guest, seat: guestSeat(w.guest), id: w.id, station, of: batchSeconds(w.id, 1 + more.length), row: freeRow(), more }
         pl.pos.copy(home())
-        setOff(station === 'board' ? prepSpot() : inBar(`${station}-front`, home()).setY(0), 'toStation')
+        // (item 1362: what's made of the shop's own food got ready at the board first (the potatoes peeled and cut, the sweet potato sliced and
+        // all of it dipped in the batter), then to its station)
+        if (prepSeconds(w.id, 1 + more.length) > 0) setOff(prepSpot(), 'toPrep')
+        else setOff(station === 'board' ? prepSpot() : inBar(`${station}-front`, home()).setY(0), 'toStation')
         away(true)
       }
       /** (item 1006) whether a dish's station has something left cooking at it by itself (its basket down, its pot on) */
@@ -5772,6 +5775,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       }
       // (a dish at its station: made there (KITCHEN.cooking: the stove's flame, the pan, the fryer's basket go by it), to the counter with it,
       // set down in its row for a server; they gone meanwhile, put by)
+      // (item 1362: at the board with what's made of the shop's own food: the potatoes peeled and cut into sticks, or the sweet potato sliced and
+      // the prawns, the slices and the shiso dipped in the batter, the knife going (StaffFigure's prep); then on to the fryer with it)
+      else if (pl.phase === 'toPrep') walk(() => { pl.phase = 'prepCut'; faceTo(inBar('prep-board', pl.pos)) })
+      else if (pl.phase === 'prepCut') {
+        const j = kitchenJob.current
+        if (!j) setOff(home(), 'home')
+        else if (pl.t >= prepSeconds(j.id, 1 + j.more.length)) setOff(inBar(`${j.station}-front`, home()).setY(0), 'toStation')
+      }
       else if (pl.phase === 'toStation') walk(() => {
         const j = kitchenJob.current
         pl.phase = 'cookStation'
@@ -5953,15 +5964,17 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         o.userData.lean = pl.phase === 'liftSack' ? 0.5 * bend(0.8) : pl.phase === 'feedCoal' || pl.phase === 'sprinkle' || pl.phase === 'scoopWater' ? 0.32 * bend(0.8)
           : pl.phase === 'rake' ? 0.26 * bend(RAKE_S)
           : pl.phase === 'takeCoal' ? 0.18 * bend(0.6) : pl.phase === 'fillCrate' ? 0.22 * Math.sin(Math.PI * Math.max(0, Math.min(1, (pl.t - 0.2) / 0.7))) : pl.phase === 'stir' ? 0.14
-          : pl.phase === 'shape' ? 0.12 : pl.phase === 'grate' ? 0.16 : pl.phase === 'pourSake' ? 0.06 : pl.phase === 'cookStation' ? 0.12 : 0
+          : pl.phase === 'shape' ? 0.12 : pl.phase === 'grate' ? 0.16 : pl.phase === 'pourSake' ? 0.06 : pl.phase === 'cookStation' || pl.phase === 'prepCut' ? 0.12 : 0
         // (item 1133, its ninth batch: one squeezing past behind them at their work: leaned in to it a little more, out of the way, eased in and out)
-        const atWork = pl.phase === 'cookStation' || pl.phase === 'stir' || pl.phase === 'shape' || pl.phase === 'grate'
+        const atWork = pl.phase === 'cookStation' || pl.phase === 'stir' || pl.phase === 'shape' || pl.phase === 'grate' || pl.phase === 'prepCut'
         platerTuck.current += ((atWork && (SQUEEZE_BY.get(o) ?? 0) > performance.now() ? 1 : 0) - platerTuck.current) * Math.min(1, dt * SQUEEZE_RATE)
         if (platerTuck.current > 0.002) o.userData.lean = (o.userData.lean ?? 0) + SQUEEZE_LEAN * platerTuck.current
         // (bent at the waist at the work counter as anywhere (item 1085: it was bent where the counter's top was, 72% of his height, his chin
         // and glasses under its slab otherwise (item 509); the counter's at half his height now, under his waist: bar.ts's WORK_TOP))
         // (shaping a rice ball: both hands cupped round it before them, pressed together and turned, three presses to one (StaffFigure))
         o.userData.shape = pl.phase === 'shape' || (pl.phase === 'cookStation' && kitchenJob.current?.station === 'board') ? pl.t / SHAPE_EACH : undefined
+        // (item 1362: peeling, cutting and dipping at the board: the knife hand going, the other holding what's cut)
+        o.userData.prep = pl.phase === 'prepCut'
         // (at the stove or the fryer (items 461, 469): the right hand on the pan's handle (tossing it now and then) or the basket's, the left by
         // the pan or on the counter)
         COOK_HANDS_ON.v = false

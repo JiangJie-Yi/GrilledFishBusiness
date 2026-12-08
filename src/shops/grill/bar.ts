@@ -288,8 +288,9 @@ export const SKEWERS: { s: Skewers; inUse: number } = keep(import.meta.hot, 'SKE
 export const PULLED: { from: THREE.Vector3; at: number }[] = keep(import.meta.hot, 'PULLED', [])
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __skewers?: typeof SKEWERS }).__skewers = SKEWERS
 /** what takes the owner off his place at the fire: out on the floor serving (no server hired: he carries the plates, clears them and takes
- * the washed ones back himself, the owner's: nothing flies), washing up at the sink, the third cook's rounds with none hired */
-export type OwnerJob = 'serve' | 'wash' | 'plate'
+ * the washed ones back himself, the owner's: nothing flies), washing up at the sink, the third cook's rounds with none hired; out to the
+ * stone lantern before the way in to light its candle (item 1365, guestbar/lanternRound) */
+export type OwnerJob = 'serve' | 'wash' | 'plate' | 'lantern'
 /**
  * The owner off his place at the fire, and what for: GuestBar3D walks a figure of him for that job; Roasting's (Boss), at his place in the
  * kitchen, is hidden meanwhile. `by`: the one job that has him (item 216, the owner's 「老闆會引分身」: the three each set and cleared the one
@@ -395,7 +396,14 @@ export const CAT_FEED = keep(import.meta.hot, 'CAT_FEED', {
   plateAt: new THREE.Vector3(), plateQ: new THREE.Quaternion(),
   eaten: 0, gone: false, groundW: null as ((w: THREE.Vector3) => number) | null,
   free: false, coming: false, boss: new THREE.Vector3(), down: false, petAt: 0,
+  /** (item 1354) the cats' visits counted as each comes (guestbar/strayCat); the visit whose cat's sat by the door looking in just now (0 none)
+   * and how far along the front it sits from the door's middle: staff/Boss says something seeing it, once a visit */
+  visits: 0, sat: 0, satFrom: 0,
 })
+// (a page kept from before item 1354)
+CAT_FEED.visits ??= 0
+CAT_FEED.sat ??= 0
+CAT_FEED.satFrom ??= 0
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __catFeed?: typeof CAT_FEED }).__catFeed = CAT_FEED
 /** (item 1208, the owner's 「貓咪偶爾會在外面打架」) two cats fighting on the street (guestbar/catFight) heard in the shop: when they last
  * squared up and started yowling (performance.now()'s ms; staff/Boss says something about it, once a fight), and whether they're at it now
@@ -1151,7 +1159,9 @@ export const TILL = { along: 0.75, W: 1.2, D: 0.82, rise: 0.22,
 /** the till's live state: what its displays read and how far its drawer is out (0 shut, 1 open), set by the customer paying there */
 export const TILL_STATE = keep(import.meta.hot, 'TILL_STATE', { text: '0', drawer: 0,
   /** how far on the customer's payment has got (0..1; -1 when no one's paying), the note they hand over and the change they're due */
-  k: -1, tender: 0, change: 0,
+  // (item 1356: paying by the change tray (`tray`, game/money/till's trayPays: cash with change to give), on past 1 to TRAY_K, its beats up to
+  // the cash key where they always were)
+  k: -1, tender: 0, change: 0, tray: false,
   /** what's rung up for the customer paying: each dish, then the drink if any; and how many of those are dishes */
   parts: [] as number[], items: 0,
   /** the drawer pulled out by hand (clicked), apart from the customers' payments */
@@ -1400,11 +1410,14 @@ export const BAG_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3()
  * world: guestbar/register's RegisterLive puts it there, their figure reaches for it: guestbar/labels' PersonClock); whose, how far out (0..1) */
 // (and where their hand is just now, as their figure says (FolkFigure's reachHand), and when it last said (performance.now()'s): the
 // note's held in it, the change taken up into it)
-export const PAY_REACH = { id: -1, at: new THREE.Vector3(), k: 0, hand: new THREE.Vector3(), handAt: -1e9 }
+// (item 1356: and the nod they give with their thanks as they've taken their change off the tray: how far through it (0..1) and whose)
+export const PAY_REACH = { id: -1, at: new THREE.Vector3(), k: 0, hand: new THREE.Vector3(), handAt: -1e9, nod: 0, nodId: -1 }
 /** (item 1133) the cashier's hands at the register's drawer as the note goes into it and the change comes out of its cups (the world, eased
  * there by StaffFigure's handsAt): on while it does (roasting/crewWalk's cashier in their chair; GuestBar3D's server or plater ringing up
  * in their place) */
-export const PAY_HANDS = { on: false, left: new THREE.Vector3(), right: new THREE.Vector3() }
+// (item 1356: and, as she reaches out for the change tray and sends it back, how far she's turned round in her chair toward it (radians, her
+// +y) and how far she leans out over the till to it (radians), guestbar/register's; roasting/crewWalk turns and leans her)
+export const PAY_HANDS = { on: false, left: new THREE.Vector3(), right: new THREE.Vector3(), turn: 0, lean: 0 }
 /** where the stand is, in the bar's frame: right behind the cashier's chair, its front to it */
 export const STAND_AT = { x: 1.72, z: -2.14, yaw: Math.atan2(-0.59, -0.81) }
 /**

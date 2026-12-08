@@ -5,7 +5,7 @@ import type { Lang } from './i18n'
 export type Storage = 'frozen' | 'chilled' | 'ambient'
 
 const FROZEN = new Set(['ExtraFish', 'Saury', 'Mackerel', 'Aji', 'Iwashi', 'Shishamo', 'Salmon', 'Hokke', 'Buri', 'Gindara', 'Nodoguro',
-  'ShrimpSkewer', 'Squid', 'Scallop', 'Fries', 'Tempura'])
+  'ShrimpSkewer', 'Squid', 'Scallop'])
 // (and the seasonings that keep dry: salt, the peanut powder, shichimi; the sauces, once opened, go in the fridge)
 // (the rice balls' rice too: white rice keeps at room temperature, in its sacks by the sake (the owner's))
 // (the onions and burdock in their sacks on the floor too; the leeks, the daikon and the carrots chilled (the carrots moved to the fridge, the
@@ -13,7 +13,7 @@ const FROZEN = new Set(['ExtraFish', 'Saury', 'Mackerel', 'Aji', 'Iwashi', 'Shis
 // (and the corn with them, in its husk in the summer vegetables' crate (item 1193, the owner's 「玉米不該在冷藏區，應該是長溫，可放在木箱」):
 // it was chilled, a crate of four in the cook table's fridge)
 const AMBIENT = new Set(['Sake', 'Potato', 'SweetPotato', 'Onigiri', 'Onion', 'Gobo', 'Tomato', 'Cucumber', 'Eggplant', 'Piman', 'Paprika', 'GrilledCorn',
-  'season:salt', 'season:peanut', 'season:shichimi', 'charcoal', 'supply:fryoil'])
+  'season:salt', 'season:peanut', 'season:shichimi', 'charcoal', 'supply:fryoil', 'supply:batter'])
 
 /** where a food is kept (anything not named frozen or at room temperature is chilled) */
 export const storageOf = (id: string): Storage => (FROZEN.has(id) ? 'frozen' : AMBIENT.has(id) ? 'ambient' : 'chilled')
@@ -36,11 +36,10 @@ const STOCK_NAMES: Record<string, Names & { has?: Partial<Names> }> = {
   Omurice: { zh: '雞肉炒飯料', ja: 'チキンライスの具', en: 'Chicken rice fixings', has: { zh: '雞肉、洋蔥、番茄醬' } },
   HandRoll: { zh: '手卷料', ja: '手巻きの具', en: 'Hand roll fixings', has: { zh: '醋飯、小黃瓜、鮭魚', ja: '酢飯、きゅうり、鮭' } },
   EggDropSoup: { zh: '蛋花湯湯底', ja: 'かき玉汁の出汁', en: 'Egg-drop soup stock', has: { zh: '高湯、蔥' } },
-  Fries: { zh: '冷凍薯條', ja: '冷凍フライドポテト', en: 'Frozen fries' },
-  Tempura: {
-    zh: '天婦羅料', ja: '天ぷらの種', en: 'Tempura',
-    has: { zh: '蝦、地瓜、紫蘇、天婦羅粉', ja: '海老、さつまいも、大葉、天ぷら粉', en: 'prawns, sweet potato, shiso, batter' },
-  },
+  // (item 1362: the fries and the tempura are made from the shop's own potatoes, prawns, sweet potatoes, shiso and batter, nothing of their
+  // own kept (the frozen fries and the pack of tempura's makings aren't bought any more); a sweet potato sliced for the tempura, its slices
+  // kept in water in the fridge for the next plates: game/money/economy's CUTS)
+  'cut:SweetPotato': { zh: '地瓜片（已切）', ja: 'さつまいも（切り置き）', en: 'Sliced sweet potato' },
   Onigiri: { zh: '越光米（袋裝）', ja: 'コシヒカリ（袋）', en: 'Koshihikari rice (bag)' },
   // (the vegetables as they're kept, raw: the dish is the grilled one)
   Onion: { zh: '洋蔥', ja: '玉ねぎ', en: 'Onion' },
