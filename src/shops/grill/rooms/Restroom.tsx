@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import { glowOff, glowOn } from '@/scene/interact/hoverGlow'
 import { tissuePull } from '@/shops/grill/sounds/paperSound'
@@ -12,6 +12,7 @@ import { handOver, TOILETS, meterWater, SUPPLIES, scrubDose, WASH_SPOT } from '@
 import { ROLL, SOAP, SOAP_FULL, takeOne, TOWEL, TOWEL_FULL } from '@/game/guests/washroom'
 import { getEdit } from '@/shops/grill/edit'
 import { roundMirror } from '@/shops/grill/decor/mirror'
+import { whenWarm } from '@/scene/render/Prewarm'
 import { shrineDoor } from '@/shops/grill/sounds/shrineSound'
 import { basinPour, drainGurgle, dryerSound, flushSound, knockSound, otohimeNear, otohimeSound, overflowTrickle, plipSound, plugSound, pumpSound, rollSound, scrubSound, tapRunning, tapTurnSound } from '@/shops/grill/sounds/restroomSound'
 import { drip } from '@/scene/effects/Drips'
@@ -1157,6 +1158,9 @@ export function WashstandLive({ who }: { who: Who }) {
   }, [gltf, who])
   const cab = useRef({ open: false, k: 0 })
   useEffect(() => () => { parts.mirror.glass.getRenderTarget().dispose(); (parts.mirror.glass.material as THREE.Material).dispose() }, [parts])
+  // (item 1386: the programs its picture's drawn with made once the page's warming's done, not the first time the eye comes near it)
+  const gl = useThree((s) => s.gl), sceneNow = useThree((s) => s.scene)
+  useEffect(() => whenWarm(() => { void parts.mirror.warm(gl, sceneNow) }), [parts, gl, sceneNow])
   const frame = useRef(0)
   const st = useRef({ turn: 0, lastHand: -1e9, was: false, pumped: TOILETS[who].pumpAt })
   const stream = useRef<THREE.Mesh>(null)

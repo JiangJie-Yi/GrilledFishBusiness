@@ -291,6 +291,9 @@ function takeoutReady(guest: unknown) {
 }
 /** (item 1079) the potatoes' foil, as drawn: a cool silver grey (the model's 0.82 to 0.86 was near white in the toon light) */
 const FOIL_GREY = new THREE.Color(0.42, 0.45, 0.5)
+/** (item 1389) a stick of charcoal's own colour, under its ash (read from its '#6a6a6a' for every stick every frame before: the words taken
+ * apart each time, some 125 KB a second thrown away in a rush, tests/e2e/_alloc1345.mjs) */
+const COAL_GREY = new THREE.Color('#6a6a6a')
 function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false, fire, heat, onOffFire, onEat,
   onNotice, smoke, blackSmoke, ai = false, research = false, onOrder, onAddCharcoal, onSay, chef = CHEFS[1], onGuests, space = 'closed', crewIn = false,
   locked = false, notes = {}, crowd = 1, blessed = false, onDrink, onWalkOut, onVisit, lang = 'zh', names = {}, crew = [], bar = true,
@@ -3771,7 +3774,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         const ashed = Math.max(0, Math.min(1, (Math.min(1, c.age / COAL_LAST_S) - 0.72) / 0.28))
         const h = c.heat * (1 - ashed * ashed * (3 - 2 * ashed)) * (c.dying ? Math.max(0, 1 - burnt) : 1)
         // (charcoal-dark under the fire's light, only its cracks glowing; greying with ash at the end)
-        c.mat.color.set('#6a6a6a').lerp(ASH_TINT, ashed).multiplyScalar(1 + 2.2 * ashed ** 1.5)
+        c.mat.color.copy(COAL_GREY).lerp(ASH_TINT, ashed).multiplyScalar(1 + 2.2 * ashed ** 1.5)
         const flick = 0.9 + 0.1 * Math.sin(clock * 9 + c.top * 90) * Math.sin(clock * 4.3 + c.rx)
         // (only the fractures light up (the emissive map): an orange that goes yellower and brighter as the stick kindles, a dull red while it's still catching)
         c.mat.emissive.setRGB(1, 0.32 + 0.4 * h ** 1.6, 0.06 + 0.2 * h ** 3)

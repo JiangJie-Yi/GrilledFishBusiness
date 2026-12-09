@@ -4,7 +4,7 @@
 import { memo, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Html } from '@/scene/interact/Html'
-import { VIEW_NOW } from '@/scene/kit/viewNow'
+import { FOLLOW_STAND_IN, VIEW_NOW } from '@/scene/kit/viewNow'
 import * as THREE from 'three'
 import { SPEAKERS, STAFF_IDLE, STAFF_TALK, STAFF_TIRED, type StaffWord } from '@/game/world/shopState'
 import { Typed } from '@/ui/kit/Typed'
@@ -363,7 +363,8 @@ const Word = memo(function Word({ word }: { word: StaffWord }) {
     // (shown only while they are: not while a stand-in walks for them, nor once they've faded out of a doorway)
     let shown = !!t && chainShown(t)
     // (the owner's own words not while the view is his eyes (item 769): they hung in front of the camera)
-    if (t && t.name === 'BossFollow' && VIEW_NOW.id === 'boss') shown = false
+    // (item 1386: nor over a figure of him out on the floor's jobs while the view's through its eyes)
+    if (t && (t.name === 'BossFollow' || t === FOLLOW_STAND_IN.obj) && VIEW_NOW.id === 'boss') shown = false
     o.visible = shown
     showEl(el.current, o.visible)
     if (!t) return

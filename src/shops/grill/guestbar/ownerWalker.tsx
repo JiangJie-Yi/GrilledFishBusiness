@@ -2,7 +2,9 @@ import { memo, useCallback, useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { TRAY_AT as HELD_AT, SweepBroom, ownerSweepPose, floorWipePose, OWNER_BEND } from '@/scene/people/StaffFigure'
-import { BossModel, drawnCentre } from '@/shops/grill/staff/Boss'
+import { BossModel, drawnCentre, eyeFold } from '@/shops/grill/staff/Boss'
+import { OWNER_OUT } from '@/shops/grill/bar'
+import { FOLLOW_STAND_IN } from '@/scene/kit/viewNow'
 import { tick } from '@/scene/kit/speed'
 import type { CrewFace } from '@/scene/people/faceSheet'
 import { makeEmote, type Emote } from '@/scene/people/crewEmote'
@@ -116,10 +118,23 @@ function OwnerWalkerImpl() {
     if (e) { e.g.removeFromParent(); OVERHEAD_MARKS.delete(e.main) }
     emote.current = null
   }, [])
+  // (item 1386, the owner's 「剛剛老闆去喝飲料的時候，我再切老闆視角發現有BUG!」: out on the floor's jobs in his stead, his own figure hidden at
+  // his place (bar's OWNER_OUT), the boss view goes with this one (scene/kit/viewNow's FOLLOW_STAND_IN, claimed each frame below) and its
+  // head's folded away for it as his own is (Boss's eyeFold); let go of as it's gone)
+  const standIn = useRef<THREE.Object3D | null>(null)
+  useEffect(() => {
+    const off = body.current ? eyeFold(body.current, () => !!standIn.current && FOLLOW_STAND_IN.obj === standIn.current) : null
+    return () => { off?.(); if (standIn.current && FOLLOW_STAND_IN.obj === standIn.current) FOLLOW_STAND_IN.obj = null }
+  }, [])
   useFrame((_, delta) => {
     const o = g.current
     if (!o) return
     const dt = tick(delta)
+    // (item 1386: shown, out in his stead: the boss view's through this one; not, and it was: through his own again)
+    const grp = o.parent
+    let out = !!grp && OWNER_OUT.on
+    for (let q: THREE.Object3D | null = grp; out && q; q = q.parent) if (!q.visible) out = false
+    if (out && grp) { FOLLOW_STAND_IN.obj = grp; standIn.current = grp } else if (grp && FOLLOW_STAND_IN.obj === grp) FOLLOW_STAND_IN.obj = null
     // (how fast he's going, 0 to 1 at a walk (as the staff's figures have it); from nothing while he's out of sight, not from where he was
     // put away)
     if (o.parent && !o.parent.visible) { last.current = null; pace.current = 0 }

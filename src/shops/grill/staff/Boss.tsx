@@ -123,7 +123,7 @@ import { GIVE, giveWay, type Floor, type GiveWay } from '@/game/staff/giveWay'
 import { steppingAside } from '@/shops/grill/roasting/hearthGuard'
 import { CHEF_AT, KITCHEN_FLOOR_Y, floorAt, fromBar, toBar } from '@/shops/grill/roasting/kitchen'
 import { DRIVE, canJump, driveStep, noKeys, slide, type DriveKeys } from '@/game/staff/bossDrive'
-import { VIEW_NOW } from '@/scene/kit/viewNow'
+import { FOLLOW_STAND_IN, VIEW_NOW } from '@/scene/kit/viewNow'
 
 /**
  * The owner (blender/boss.py): an Overcooked 2 cook (a big round head on a short plump body rounding off underneath, floating mitten
@@ -1521,6 +1521,32 @@ function styledBoss(scene: THREE.Group, fan: THREE.Object3D) {
   return made
 }
 /** the owner standing still, a copy of him (developer mode's character viewer) */
+/**
+ * (item 1386, the owner's 「剛剛老闆去喝飲料的時候，我再切老闆視角發現有BUG!」) the figures of him the boss view can be seen through, for item
+ * 771's fold: his own at his place, and GuestBar3D's figures of him out on the floor's jobs (guestbar/ownerWalker); each one's head and
+ * moustache, its skin, whether the view's through it now (`mine`), and whether they're folded. Boss's own hook on the scene's draw folds
+ * every one of them (one hook for all: each figure hooking the scene's draw itself, chained, the chain would come apart as they came and
+ * went in another order than they were hooked in)
+ */
+type EyeFold = { folds: THREE.Object3D[]; skin: THREE.SkinnedMesh; mine: () => boolean; folded: boolean }
+const EYE_FOLDS: EyeFold[] = []
+const foldEye = (e: EyeFold, on: boolean) => {
+  if (on === e.folded) return false
+  e.folded = on
+  for (const o of e.folds) { o.scale.setScalar(on ? 1e-4 : 1); o.updateMatrixWorld(true) }
+  return true
+}
+/** (item 1386) a figure of him (its root, his model in it) among those the boss view can be through, `mine` while it is; what it gives back
+ * takes it out again, unfolded */
+export function eyeFold(root: THREE.Object3D, mine: () => boolean): () => void {
+  const head = root.getObjectByName('BossHeadBone'), tache = root.getObjectByName('BossMoustache')
+  let skin: THREE.SkinnedMesh | null = null
+  root.traverse((o) => { if (!skin && (o as THREE.SkinnedMesh).isSkinnedMesh) skin = o as THREE.SkinnedMesh })
+  if (!head || !skin) return () => {}
+  const e: EyeFold = { folds: [head, tache].filter((o): o is THREE.Object3D => !!o), skin, mine, folded: false }
+  EYE_FOLDS.push(e)
+  return () => { foldEye(e, false); const k = EYE_FOLDS.indexOf(e); if (k >= 0) EYE_FOLDS.splice(k, 1) }
+}
 export function BossModel({ face = 'idle', faceOf }: { face?: CrewFace
   /** (item 1298) a face asked for frame by frame over `face` (the floor's copy of him: cross at glass broken) */
   faceOf?: () => CrewFace | undefined }) {
@@ -1710,38 +1736,28 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   // (item 771, the owner's 「第一人稱看的到手」: through his own eyes the camera's at his eyes (app/Scene's BOSS_EYE), and his head (with his
   // moustache) folded to nothing for that view's own draw: the shadows drawn in it go without it; a washroom's mirror drawn within it (three's
   // Reflector draws the scene again, from its own camera, in the middle of the view's) has it back for its own picture, folded again after
-  // it for the rest of the view's (his skeleton worked out again: its bones' picture is one, shared by every draw)
+  // it for the rest of the view's (his skeleton worked out again: its bones' picture is one, shared by every draw). (item 1386: and so for
+  // each figure of him out on the floor's jobs the view's through meanwhile (eyeFold): his own here, while none stands in for him)
   const sceneNow = useThree((s) => s.scene)
   const getThree = useThree((s) => s.get)
   useEffect(() => {
-    const head = root.getObjectByName('BossHeadBone')
-    let skin: THREE.SkinnedMesh | null = null
-    root.traverse((o) => { if (!skin && (o as THREE.SkinnedMesh).isSkinnedMesh) skin = o as THREE.SkinnedMesh })
-    if (!head || !skin) return
-    const sk = (skin as THREE.SkinnedMesh).skeleton
-    const folds = [head, parts.moustache].filter((o): o is THREE.Object3D => !!o)
-    let folded = false
-    const fold = (on: boolean) => {
-      if (on === folded) return false
-      folded = on
-      for (const o of folds) { o.scale.setScalar(on ? 1e-4 : 1); o.updateMatrixWorld(true) }
-      return true
-    }
+    const off = eyeFold(root, () => !FOLLOW_STAND_IN.obj)
     const stack: boolean[] = []
     const was = sceneNow.onBeforeRender, wasAfter = sceneNow.onAfterRender
     sceneNow.onBeforeRender = function (...a) {
       const want = VIEW_NOW.id === 'boss' && a[2] === getThree().camera && !getEdit().on
       stack.push(want)
-      fold(want)
+      for (let k = 0; k < EYE_FOLDS.length; k++) foldEye(EYE_FOLDS[k], want && EYE_FOLDS[k].mine())
       was.apply(this, a)
     }
     sceneNow.onAfterRender = function (...a) {
       wasAfter.apply(this, a)
       stack.pop()
-      if (fold(stack.length ? stack[stack.length - 1] : false) && stack.length) sk.update()
+      const want = stack.length ? stack[stack.length - 1] : false
+      for (let k = 0; k < EYE_FOLDS.length; k++) if (foldEye(EYE_FOLDS[k], want && EYE_FOLDS[k].mine()) && stack.length) EYE_FOLDS[k].skin.skeleton.update()
     }
-    return () => { sceneNow.onBeforeRender = was; sceneNow.onAfterRender = wasAfter; fold(false) }
-  }, [root, parts, sceneNow, getThree])
+    return () => { sceneNow.onBeforeRender = was; sceneNow.onAfterRender = wasAfter; off() }
+  }, [root, sceneNow, getThree])
   /** the face he made last frame (a change sets off a squash and stretch) */
   /** the face his doing set last frame (before faceLife's blink, glance and mouth go over it): a new one sets off his squash (item 1072) */
   const baseWas = useRef<CrewFace>('idle')
@@ -3652,7 +3668,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // not in bed, carried, nor off to taste or drink something)
     const kk = keys.current
     if (VIEW_NOW.id !== 'boss' || edit) { kk.w = kk.a = kk.s = kk.d = kk.jump = false }
-    const driving = !noKeys(kk) && !bedOn && !carry.current && !ask && !!m.parent
+    // (item 1386: nor while a figure of him's out on the floor's jobs (OWNER_OUT), his own hidden here: the keys walked this one off unseen,
+    // and he'd come back from the job and be shown where they'd left it)
+    const driving = !noKeys(kk) && !bedOn && !carry.current && !ask && !!m.parent && !OWNER_OUT.on
     // (item 1057: away from his place, for the floor's jobs to wait for him back at it (bar's BOSS_AWAY))
     BOSS_AWAY.on = !edit && (!!carry.current || !!away.current || bedOn || driving || !!ask)
     // (let go on his round's line: on with his round from there, not stood there and walked home; but only after a moment, stood as he was
@@ -3897,7 +3915,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     }
     const scale = m.parent?.getWorldScale(new THREE.Vector3()).y || 1
     // (item 748: a jump asked for, on his feet: up he springs (the fall below brings him down, a little bounce as he lands))
-    if (kk.jump) { kk.jump = false; if (!bedOn && !carry.current && canJump(s.y, s.ground, s.vy)) s.vy = DRIVE.jump / scale }
+    if (kk.jump) { kk.jump = false; if (!bedOn && !carry.current && !OWNER_OUT.on && canJump(s.y, s.ground, s.vy)) s.vy = DRIVE.jump / scale }
     // (walked by the keys, his height his own (a jump, a step down): not held to the floor as on his round's walk)
     if (speed > 0 && !driving) { s.y += (s.ground - s.y) * Math.min(1, dt * 14); s.vy = 0 }
     else if (s.y > s.ground + 1e-4 || s.vy > 0) {

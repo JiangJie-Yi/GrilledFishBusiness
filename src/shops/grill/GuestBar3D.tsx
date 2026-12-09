@@ -1523,6 +1523,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     lift?: number; fromSink?: boolean
     /** (item 1381) on their way to the bins by the sink with what they've cleared, and at them (guestbar/binToss) */
     toss?: TossJob
+    /** (item 1386) the owner back at his own figure's place from the floor: how long he's been turning there to the way it faces (seconds) */
+    homeTurn?: number
     /** (item 600) the washed bowls, renge and chopsticks on their tray, out of the washer back to the cabinets; and the place they're laying
      * a clean pair at once it's wiped (-1: none to lay), from when */
     ware?: Wares; lay?: number; layT?: number
@@ -3404,6 +3406,33 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const b = scene.getObjectByName('BossFollow'), f = frame.current
     return b && f ? f.worldToLocal(b.getWorldPosition(new THREE.Vector3())).setY(0) : ownerAt()
   }
+  /** (item 1386) his way from `from` out in the room (the bar's frame) in through the nearer of the bar's gates to his place, as he walks
+   * home himself (BOSS_BED.home, the grill's frame); null with no map yet */
+  const intoKitchen = (from: THREE.Vector3): THREE.Vector3[] | null => {
+    const g = BOSS_BED.frame, f = frame.current
+    if (!g || !f || !BOSS_BED.home) return null
+    g.updateWorldMatrix(true, false)
+    f.updateWorldMatrix(true, false)
+    const toGrill = (v: THREE.Vector3) => g.worldToLocal(f.localToWorld(v.clone()))
+    const way = BOSS_BED.home(toGrill(from), toGrill(ownerAt()))
+    return way && way.length > 1 ? way.map((q) => f.worldToLocal(g.localToWorld(q.clone())).setY(0)) : null
+  }
+  /** (item 1386) his way to the sink from where he stands: out in the room (he'd been walked there, or stood there after his prayers of a
+   * morning), in through a gate first (kitchenRoute is the kitchen's floor's alone: from out in the room its way went through the cook
+   * table, and the hearth's guard put him out on one side of it then the other, 1.5 m in a frame) */
+  const washWay = (from: THREE.Vector3) => {
+    const lead = inKitchenAt(from) ? null : intoKitchen(from)
+    return lead ? [...lead.slice(0, -1), ...kitchenRoute(lead[lead.length - 1], washSpot())] : kitchenRoute(from, washSpot())
+  }
+  /** (item 1386) the way his own figure faces just now (its front its +z), in the bar's frame; null without it */
+  const bossYaw = () => {
+    const b = bossMover.current ?? (bossMover.current = scene.getObjectByName('BossFollow') ?? null), f = frame.current
+    if (!b?.parent || !f) return null
+    b.updateWorldMatrix(true, false)
+    f.worldToLocal(b.localToWorld(BOSS_FACE.set(0, 0, 1)))
+    f.worldToLocal(b.getWorldPosition(BOSS_FACE0))
+    return Math.atan2(BOSS_FACE.x - BOSS_FACE0.x, BOSS_FACE.z - BOSS_FACE0.z)
+  }
   // ---- the owner washing up by hand, beat by beat (item 174, the owner's, 2026-11-15: 「別再讓我看到這麼低水平的動畫」: a plate a second went
   // out of the stack and into the basket by itself while his hands circled inside the counter, the sponge left on its dish): he takes the
   // sponge up, takes the top plate off the stack, scrubs it over the water as he turns it, rinses it under the tap (or swishes it in the
@@ -3904,7 +3933,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (b.t < SPONGE_S) return
       washDone()
       b.phase = 'back'; b.t = 0
-      b.path = kitchenRoute(b.pos, b.home ?? ownerAt()); b.len = pathLength(b.path)
+      // (item 1386: back out to him in the room the way he came in (washWay), not across the kitchen's map to there)
+      const home = b.home ?? ownerAt(), lead = inKitchenAt(home) ? null : intoKitchen(home)
+      b.path = lead ? [...kitchenRoute(b.pos, lead[lead.length - 1]).slice(0, -1), ...[...lead].reverse()] : kitchenRoute(b.pos, home)
+      b.len = pathLength(b.path)
       return
     }
     const dirt = b.dirt ?? 1
@@ -4025,7 +4057,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (bossWash.current) { bossWash.current.manual = true; HAND_WASH.ask = null }
       else if (ownerFree('wash')) {
         HAND_WASH.ask = null
-        const from = bossNow(), path = kitchenRoute(from, washSpot())
+        const from = bossNow(), path = washWay(from)
         bossWash.current = { phase: 'go', path, len: pathLength(path), t: 0, pos: from.clone(), yaw: OWNER_YAW, manual: true, home: from }
         ownerAway('wash', true)
         STAFF_SAY.say('owner', HAND_WASH_LINES.start)
@@ -4040,7 +4072,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (ownerServes) PILE.n = 0
       else {
         // (from where he's drawn and back there, as when the player asks him (item 1057: from his place, he jumped there from where he stood))
-        const from = bossNow(), path = kitchenRoute(from, washSpot())
+        const from = bossNow(), path = washWay(from)
         bossWash.current = { phase: 'go', path, len: pathLength(path), t: 0, pos: from.clone(), yaw: OWNER_YAW, home: from }
         ownerAway('wash', true)
       }
@@ -4053,13 +4085,16 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const d = Math.min(b.len, b.t * SERVER_SPEED)
       const { p, dir } = alongPath(b.path, d)
       b.pos.copy(p)
-      if (dir.x || dir.z) { const want = Math.atan2(dir.x, dir.z); b.yaw += Math.atan2(Math.sin(want - b.yaw), Math.cos(want - b.yaw)) * Math.min(1, step * 12) }
+      // (item 1386: turned to his way as the crew turn to theirs (turnSmooth, item 183): a fifth of what was left of the turn a frame, setting
+      // off home from the sink he swung round 35 degrees in a frame, through his own eyes the view with him)
+      if (dir.x || dir.z) b.yaw = turnSmooth(b.yaw, Math.atan2(dir.x, dir.z), step)
       if (d >= b.len) {
         if (b.phase === 'go') {
           // (at the sink, facing the basin: the sponge taken up first (item 174))
           b.phase = 'wash'; b.t = 0; b.sub = 'grab'; b.inHand = false; b.fromL = undefined
           const at = inBar('SinkWaterTop', endOf(1)).sub(b.pos)
-          b.yaw = b.base = Math.atan2(at.x, at.z)
+          // (item 1386: turned to it from the way he came as he takes up the sponge (washShow eases him to `base`), not at once)
+          b.base = Math.atan2(at.x, at.z)
           spongeHome()
         } else { bossWash.current = null; ownerAway('wash', false); if (o) o.visible = false; washDone(); return }
       }
@@ -7211,7 +7246,23 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             w.len = pathLength(w.path)
             w.pos.copy(at)
           }
+          // (item 1386: and turned as that one stood, turning to his way from there: shown at once as this one last stood, turned another way,
+          // through his own eyes the view swung round)
+          const yaw = bossYaw()
+          if (yaw !== null) w.look = yaw
         }
+        // (item 1386, the owner's 「剛剛老闆去喝飲料的時候，我再切老闆視角發現有BUG!」: and back to where that one stands, not his serving place
+        // inside the gate: from a drink of his own, of a morning with the shop shut, the way back ended 1.5 m short of him at the fire, and he
+        // was shown there at once as the floor let him go)
+        if (ownerServes && wi !== H && back && w.path.length) {
+          const at = bossNow(), flat = (a: THREE.Vector3, b: THREE.Vector3) => Math.hypot(a.x - b.x, a.z - b.z)
+          if (flat(at, w.path[0]) > 0.05) {
+            const rest = flat(w.path[0], home.at) < 0.05 && w.path.length > 1 ? w.path.slice(1) : w.path
+            w.path = [...kitchenRoute(at, rest[0]).slice(0, -1), ...rest]
+            w.len = pathLength(w.path)
+          }
+        }
+        w.homeTurn = undefined
         w.still = 0
       }
       const walk = (then: () => void) => {
@@ -8732,7 +8783,16 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1145: stepping back out from beside the customer to the aisle, turned to the way on as they go: pivotDir)
         const pv = STAFF_PIVOT.on ? pivotDir(w.path, d, true, PIVOT_DIR) : null
         w.yaw = pv ? Math.atan2(pv.x, pv.z) : Math.atan2(-dir.x, -dir.z)
-        if (d >= w.len) {
+        // (item 1386: the owner, there again: turned to the way his own figure faces before he's let go to it (shown at once turned another
+        // way, through his own eyes the view swung round); HOME_TURN_MOST at most, in case it's turning itself)
+        const settle = d >= w.len && ownerServes && wi !== H ? bossYaw() : null
+        if (settle !== null) {
+          w.yaw = settle
+          w.homeTurn = (w.homeTurn ?? 0) + adv
+        }
+        const turned = settle === null || (w.homeTurn ?? 0) > HOME_TURN_MOST || Math.abs(Math.atan2(Math.sin(settle - (w.look ?? settle)), Math.cos(settle - (w.look ?? settle)))) < 0.06
+        if (d >= w.len && turned) {
+          w.homeTurn = undefined
           w.phase = 'idle'
           w.pos.copy(home.at)
           w.yaw = home.yaw
@@ -11348,6 +11408,8 @@ const CARRY_D = new THREE.Vector3()
 const CARRY_SYNC = { on: true }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __carrySync: CARRY_SYNC })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __staffPick: STAFF_PICK, __pickHands: PICK_HANDS })
+/** (item 1386) scratch for bossYaw; how long the owner turns at his place to his own figure's way at most before he's let go to it (s) */
+const BOSS_FACE = new THREE.Vector3(), BOSS_FACE0 = new THREE.Vector3(), HOME_TURN_MOST = 1.2
 const BACK_DIR = new THREE.Vector3()
 /** (item 1304) each floor server's hands at the sweeping things (the world's): on a set's grip and handle on the stand, the pan out over the
  * can's mouth */

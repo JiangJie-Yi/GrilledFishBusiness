@@ -15,6 +15,7 @@ import { LATE_GRIPE, POINTER_HINT, PRINTER, setPrinter, SUPPLIES, TILL_STATE } f
 import { getEdit } from '@/shops/grill/edit'
 import { coinRollMats, type CoinKind } from './Cash'
 import { sharedAudio } from '@/scene/interact/sfx'
+import { noiseBuffer } from '@/shops/grill/sounds/noiseBank'
 
 /**
  * The till's register, live: the model from blender/register.py (its body, its drawer, its keys and its mode lock), the register's own
@@ -250,7 +251,10 @@ export function beep(kind: 'ok' | 'error') {
  * the drawer springing open, as a real till's does, in three layers one after the other (the owner's: it was thin, the rails hardly heard):
  * at 0 the latch letting go (a crisp click of the catch and a tick of its spring, some 50 ms); from 0.05 to 0.3 s the drawer running out on
  * its steel ball-bearing rails (a smooth metal hiss that swells as it speeds and dies as it slows, the balls' fine rattle in it, a low
- * rumble of the box under it); at 0.3 s its knock against the stop (a dull thud, a little metal clank) and the bell, struck, ringing on
+ * rumble of the box under it); at 0.3 s its knock against the stop (a dull thud, a little metal clank) and the bell, struck, ringing on.
+ * Its six bursts of noise each worked out four ways the first times the drawer's heard and one of those picked each time after (item 1389,
+ * as the shop's other sounds since item 1345: made afresh each time, their 42,000 samples' every Math.random() was a number put on the heap
+ * and thrown away at once, 111 KB a second in a rush); the filters, loudness and timing still each time's own
  */
 export function chime() {
   try {
@@ -258,12 +262,9 @@ export function chime() {
     const ac = audio
     const t = ac.currentTime
     const sr = ac.sampleRate
-    const noise = (len: number, shape: (x: number) => number) => {
-      const b = ac.createBuffer(1, Math.round(sr * len), sr)
-      const d = b.getChannelData(0)
-      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * shape(i / d.length)
+    const noise = (key: string, len: number, shape: (x: number) => number) => {
       const n = ac.createBufferSource()
-      n.buffer = b
+      n.buffer = noiseBuffer(ac, len, shape, 0, { key: `till-drawer-${key}`, ways: 4 })
       return n
     }
     const filtered = (src: AudioBufferSourceNode, type: BiquadFilterType, f: number, q: number, gain: number, at: number) => {
@@ -293,8 +294,8 @@ export function chime() {
     out.connect(ac.destination)
 
     // 1. the latch (0 s, ~50 ms): the catch's crisp click, high and low, and a tick of its spring let go a moment after
-    filtered(noise(0.025, (x) => (1 - x) ** 5), 'bandpass', 3600, 1.2, 0.45, t)
-    filtered(noise(0.04, (x) => (1 - x) ** 4), 'bandpass', 900, 1, 0.3, t)
+    filtered(noise('click', 0.025, (x) => (1 - x) ** 5), 'bandpass', 3600, 1.2, 0.45, t)
+    filtered(noise('catch', 0.04, (x) => (1 - x) ** 4), 'bandpass', 900, 1, 0.3, t)
     tone(2850, 0.035, t + 0.012, 0.045)
     tone(4100, 0.018, t + 0.014, 0.03)
 
@@ -302,23 +303,23 @@ export function chime() {
     // the balls' fine rattle in it, and the box's low rumble under it
     const t2 = t + 0.05, run = 0.25
     const swell = (x: number) => Math.sin(Math.PI * Math.min(1, x * 1.15)) ** 0.8
-    const hiss = filtered(noise(run, swell), 'bandpass', 2600, 1.6, 0.32, t2)
+    const hiss = filtered(noise('hiss', run, swell), 'bandpass', 2600, 1.6, 0.32, t2)
     hiss.frequency.setValueAtTime(2000, t2)
     hiss.frequency.linearRampToValueAtTime(3800, t2 + run * 0.45)
     hiss.frequency.linearRampToValueAtTime(2300, t2 + run)
     // (the balls: tiny clicks, fast and uneven, as they roll)
     let next = 0
-    const rattle = noise(run, (x) => {
+    const rattle = noise('rattle', run, (x) => {
       if (x * run * sr < next) return 0.15 * swell(x)
       next = x * run * sr + sr * (0.0025 + Math.random() * 0.004)
       return swell(x)
     })
     filtered(rattle, 'highpass', 4500, 0.7, 0.12, t2)
-    filtered(noise(run, swell), 'lowpass', 380, 0.8, 0.35, t2)
+    filtered(noise('rumble', run, swell), 'lowpass', 380, 0.8, 0.35, t2)
 
     // 3. the stop (0.3 s): a dull thud of the box, a short clank of metal on metal, then the bell struck and ringing on
     const t3 = t + 0.3
-    filtered(noise(0.07, (x) => (1 - x) ** 3), 'lowpass', 320, 0.9, 0.7, t3)
+    filtered(noise('thud', 0.07, (x) => (1 - x) ** 3), 'lowpass', 320, 0.9, 0.7, t3)
     tone(140, 0.25, t3, 0.09, 'sine', 0.6)
     tone(1180, 0.05, t3 + 0.002, 0.08, 'triangle')
     tone(2730, 0.025, t3 + 0.002, 0.06)
