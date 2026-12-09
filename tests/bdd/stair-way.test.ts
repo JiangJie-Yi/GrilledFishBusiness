@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { STAIR_GAIT, STAIR_LOAD, STAIR, carryTilt, ceilingOver, climbY, floorUnder, hopY, stairDepth, stairDown, stairOpen, stairTop, stairTurnZ, stairUp, type StairGait } from '@/game/staff/stairWay'
+import { STAIR_GAIT, STAIR_LOAD, STAIR_REACH, STAIR, carryTilt, ceilingOver, climbY, floorUnder, hopY, stairDepth, stairDown, stairOpen, stairTop, stairTurnZ, stairUp, type StairGait } from '@/game/staff/stairWay'
 
 // (item 1366: through the staff's door he goes up the stair behind it, seen, not gone the moment he's past the door)
 const HALF_W = 0.41
@@ -48,7 +48,17 @@ feature('老闆走進員工門後，看得到他沿著樓梯走上二樓', () =>
     and('一路往裡面走，不會往回', (w) => {
       for (let i = 1; i < w.way.length; i++) expect(w.way[i].z).toBeGreaterThanOrEqual(w.way[i - 1].z)
     })
-    and('樓梯上走中間', (w) => { for (const p of w.way.slice(1, -1)) expect(p.x).toBe(0) })
+    and('樓梯上走中間', (w) => { expect(w.way[1].x).toBe(0) })
+    and('樓梯頂轉角的那一點往開口那邊偏一點：從開口出來、沿著平台走到那裡要轉下樓時，最寬的人身體前面（0.44）碰不到右邊的牆（第 1391 項：在正中間轉，員工伸進右牆 0.03）', (w) => {
+      const turn = w.way[2]
+      expect(turn.x).toBeLessThanOrEqual(0)
+      expect(turn.x + STAIR_REACH).toBeLessThan(HALF_W - 0.02)
+    })
+    and('上樓時往那一點偏過去，到開口的近端之前，最寬的人左手都還在左牆裡面', (w) => {
+      const a = w.way[1], b = w.way[2], o = stairOpen()
+      const x = a.x + ((b.x - a.x) * (o.from - a.z)) / (b.z - a.z)
+      expect(x - BODY_HALF).toBeGreaterThan(-HALF_W)
+    })
     and('門後那一點偏一邊（老闆的路從門口偏左 0.065 進來），就從那裡直直往樓梯頂的中間走，樓梯口不急轉（抱著被子一轉，被子角掃進牆，第 1364 項）', () => {
       const way = stairUp({ x: -0.065, z: 0.254 }, HALF_W), a = way[0], b = way[1]
       expect(b.z).toBeGreaterThan(STAIR.entry + (STAIR.steps - 1) * STAIR.run)
@@ -66,7 +76,7 @@ feature('老闆走進員工門後，看得到他沿著樓梯走上二樓', () =>
       expect(stairTurnZ() - BODY_HALF).toBeGreaterThan(o.from + 0.03)
       expect(stairTurnZ() + BODY_HALF).toBeLessThan(o.to - 0.03)
     })
-    and('走到轉角時，身體前面（最前 0.44）碰不到平台盡頭的牆', () => { expect(stairTurnZ() + 0.44).toBeLessThan(stairDepth() - 0.02) })
+    and('走到轉角時，身體前面（最前 0.44）碰不到平台盡頭的牆', () => { expect(stairTurnZ() + STAIR_REACH).toBeLessThan(stairDepth() - 0.02) })
   })
 
   scenario('一步一階：每一階踏板的中間剛好踩在踏板上，哪裡都不會陷進樓梯或浮在半空超過一步', ({ then, and }) => {

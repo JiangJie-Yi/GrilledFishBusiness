@@ -581,7 +581,8 @@ export function StaffDoor() {
     // doorway marked where the picture's seen, the depth of what it shows drawn there, the hold, the pane's own back after them; no one
     // there, the picture alone, as ever. The lock's let go of here too, before the frame's drawn: held over (the seal not drawn after the
     // depth), the stencil was never cleared again)
-    const on = stairSeenNow().through
+    // (its frame counted as it asks: one at it not heard from in two of them is let go of, stairTrip's)
+    const on = stairSeenNow(true).through
     STAFF_STAIRS.stencilWrite = on
     if (stairsDepth.current) stairsDepth.current.visible = on
     if (stairsHold.current) stairsHold.current.visible = on

@@ -124,17 +124,30 @@ feature('員工門後的樓梯：門口有誰（老闆、住宿的員工）一�
     })
   })
 
-  scenario('說了在門口之後就沒再說的（中途重畫、離開畫面），過一下就不算', ({ given, when, then }) => {
-    let now = 1000
+  scenario('說了在門口之後就沒再說的（中途重畫、離開畫面），門過了兩格就不算', ({ given, when, then }) => {
     given('一位住宿的員工在樓梯上說了一次', () => {
-      vi.spyOn(performance, 'now').mockImplementation(() => now)
       atStair('crew-b', true, true)
-      expect(stairSeenNow().deep).toBe(true)
+      expect(stairSeenNow(true).deep).toBe(true)
     })
-    when('過了一秒都沒再說', () => { now += 1000 })
+    when('門又過了兩格，他都沒再說', () => { stairSeenNow(true); stairSeenNow(true) })
     then('不算在門口了', () => {
       const s = stairSeenNow()
       expect(s.through).toBe(false); expect(s.deep).toBe(false)
+    })
+  })
+
+  scenario('畫面卡了一下（一格 0.32 秒，有人進來上班的那一格）：每格都還在說的人照樣算在門口（照門的格數算，不照時鐘）', ({ given, when, then }) => {
+    let now = 5000
+    given('一位住宿的員工整個人進門、在樓梯上', () => {
+      vi.spyOn(performance, 'now').mockImplementation(() => now)
+      atStair('crew-c', true, true)
+      expect(stairSeenNow(true).deep).toBe(true)
+    })
+    when('下一格過了 0.32 秒才到，門先問', () => { now += 320 })
+    then('他還算在門口、整個人進門（以前照時鐘 0.25 秒，那一格大家都不算，門口沒卡住、進了門的人被門板擋住）', () => {
+      const s = stairSeenNow(true)
+      expect(s.through).toBe(true); expect(s.deep).toBe(true)
+      atStair('crew-c', false, false)
       vi.restoreAllMocks()
     })
   })

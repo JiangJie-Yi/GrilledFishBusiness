@@ -32,11 +32,15 @@ export const stairTurn = (deep: boolean) => STAIR_DRAWN + (deep ? 4 : 2)
  * they really are, out on the lot behind that wall. Item 1391: all of them (atStair), the owner's alone overwritten each frame before */
 export const STAIR_SEEN = { through: false, deep: false }
 /** (item 1391) each one at the staff's door or on the stair behind it (the owner, those of the staff who live upstairs): their id, whether
- * wholly through, and when they last said so (performance.now()). A few at most: a list looked through by index, nothing new made a frame
- * (a Map's iterator was, each frame the door asked, anyone there or not) */
+ * wholly through, and the door's frame they last said so in (DOOR_FRAME). A few at most: a list looked through by index, nothing new made a
+ * frame (a Map's iterator was, each frame the door asked, anyone there or not) */
 const AT_STAIR: { id: string; deep: boolean; at: number }[] = []
-/** (item 1391) one not heard from for this long (ms) is let go of: gone mid-way (drawn afresh, the page left), or not drawn */
-const STAIR_STALE = 250
+/** (item 1391) the door's frames, one each time it asks in its own frame (stairSeenNow(true), dining/staffDoor's useFrame) */
+let DOOR_FRAME = 0
+/** (item 1391) one not heard from in more of the door's frames than this is let go of: gone mid-way (drawn afresh, the page left), or not
+ * drawn. By the door's frames, not the clock: by 250 ms, a frame of a third of a second (as one of them came in to work) let everyone go
+ * for a frame, the doorway not held, whoever was wholly through hidden by the door's pane (tests/e2e/_stairs1391.mjs outside git) */
+const STAIR_STALE = 2
 const claimOf = (id: string) => {
   for (let k = 0; k < AT_STAIR.length; k++) if (AT_STAIR[k].id === id) return k
   return -1
@@ -46,15 +50,15 @@ const claimOf = (id: string) => {
 export function atStair(id: string, on: boolean, deep: boolean) {
   const k = claimOf(id)
   if (!on) { if (k >= 0) AT_STAIR.splice(k, 1); return }
-  if (k >= 0) { AT_STAIR[k].deep = deep; AT_STAIR[k].at = performance.now() } else AT_STAIR.push({ id, deep, at: performance.now() })
+  if (k >= 0) { AT_STAIR[k].deep = deep; AT_STAIR[k].at = DOOR_FRAME } else AT_STAIR.push({ id, deep, at: DOOR_FRAME })
 }
-/** (item 1391) STAIR_SEEN as everyone has it just now */
-export function stairSeenNow() {
-  const now = performance.now()
+/** (item 1391) STAIR_SEEN as everyone has it just now; `frame`: asked in the door's own frame (once a frame), a frame of its on */
+export function stairSeenNow(frame = false) {
+  if (frame) DOOR_FRAME++
   let through = false, deep = false
   for (let k = AT_STAIR.length - 1; k >= 0; k--) {
     const c = AT_STAIR[k]
-    if (now - c.at > STAIR_STALE) { AT_STAIR.splice(k, 1); continue }
+    if (DOOR_FRAME - c.at > STAIR_STALE) { AT_STAIR.splice(k, 1); continue }
     through = true
     if (c.deep) deep = true
   }
