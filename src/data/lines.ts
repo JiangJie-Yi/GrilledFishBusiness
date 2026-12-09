@@ -148,6 +148,9 @@ const ZH = {
   // (by the game's hour (the owner's: "late at night, mind the road" at half past eight in the morning; item 372: and at six in the evening):
   // data/lines' partOfDay)
   cashierThanks: (bill: string, hour = 20) => `謝謝，一共 ${bill}。${({ morning: '祝您今天順利！', afternoon: '慢走喔！', evening: '慢走，歡迎再來！', late: '晚了，路上小心！' } as const)[partOfDay(hour)]}`,
+  /** (item 1356) the cashier taking the customer's note off the change tray: what they've given (exactly the bill: said so), and, laying it on the tray, their change */
+  cashTaken: (given: string, exact: boolean) => (exact ? `收您 ${given}，剛好，謝謝！` : `收您 ${given}。`),
+  changeBack: (change: string) => `找您 ${change}，請點收。`,
   wcBack: (_id: number, k: number) => pick(k, [
     '呼～神清氣爽！滿血復活，繼續開吃！',
     '洗完手了，這撲鼻的炭烤香氣真受不了！',
@@ -278,6 +281,8 @@ const JA: typeof ZH = {
   ]),
   payThanks: (_id: number, k: number) => pick(k, ['ごちそうさまでした！', 'おいしかったです！', 'お腹いっぱい、ありがとう！', 'また来ます！']),
   cashierThanks: (bill: string, hour = 20) => `ありがとうございます、${bill}になります。${({ morning: '良い一日を！', afternoon: 'お気をつけて！', evening: 'またお越しください！', late: '夜道、お気をつけて！' } as const)[partOfDay(hour)]}`,
+  cashTaken: (given: string, exact: boolean) => (exact ? `${given}ちょうどお預かりします。` : `${given}お預かりします。`),
+  changeBack: (change: string) => `${change}のお返しです。お確かめください。`,
   wcBack: (_id, k) => pick(k, [
     'ふぅ～すっきりした！さあ、焼き魚の続きを平らげるぞ！',
     'さっぱりした！香ばしい匂いに胃袋がまた刺激されるな！',
@@ -409,6 +414,8 @@ const EN: typeof ZH = {
   ]),
   payThanks: (_id: number, k: number) => pick(k, ['Thanks, that was great!', 'Gochisousama!', 'So full, thank you!', 'We will be back!']),
   cashierThanks: (bill: string, hour = 20) => `Thank you, that is ${bill}. ${({ morning: 'Have a good day!', afternoon: 'Take care!', evening: 'Enjoy your evening!', late: 'Safe home tonight!' } as const)[partOfDay(hour)]}`,
+  cashTaken: (given: string, exact: boolean) => (exact ? `${given}, exactly. Thank you!` : `Out of ${given}.`),
+  changeBack: (change: string) => `Here's your change, ${change}.`,
   wcBack: (_id, k) => pick(k, [
     'Whew, refreshed and recharged! Back to the grilled fish feast!',
     'All washed up! That charcoal smoke aroma has my appetite roaring again!',

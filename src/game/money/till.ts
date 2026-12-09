@@ -14,22 +14,124 @@ export const drawerOpens = (card: boolean) => !card
 
 /** a smooth step from 0 at `e0` to 1 at `e1` */
 const ease = (e0: number, e1: number, x: number) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t) }
+/** (item 1133) the customer's hand out with their note, toward the tray and let go of onto it: 0 to 1, from 0.28 to 0.5 of their paying */
+const noteReach = (k: number) => (k >= 0.28 && k < 0.5 ? ease(0.28, 0.34, k) * (1 - ease(0.44, 0.5, k)) : 0)
 /**
  * (item 1133, the owner's 「角色間行為避免僵硬」: no money going from hand to hand by itself) who has a hand on the money as a customer pays
- * at the till, by how far along their paying is (`k`, 0 to 1, below 0 not paying): the customer's hand out (`reach`, 0 to 1) and with
- * what: their note held out toward the tray in it and let go of onto it (0.28 to 0.5), their card held to the reader while it's paid
- * (0.24 to 0.68), their change taken up off the tray into it (0.82 on); the cashier's hands at the drawer while it's out, at the note going into it (0.5 to 0.64), then at
- * the coins coming out of its cups (to 0.76). A card's paid on the reader: no drawer, the cashier's hands free
+ * at the till, by how far along their paying is (`k`, 0 to 1, below 0 not paying): the customer's hand out (`reach`, 0 to 1) and with what:
+ * their card held to the reader while it's paid (0.24 to 0.68), or their note held out toward the change tray and let go of onto it (0.28 to
+ * 0.5). A card's paid on the reader, no drawer, the cashier's hands free
  */
-export function payHands(k: number, card: boolean): { reach: number; with: 'note' | 'card' | 'change' | null; cashier: 'note' | 'coins' | null } {
-  if (k < 0) return { reach: 0, with: null, cashier: null }
-  if (card) {
-    const reach = ease(0.24, 0.32, k) * (1 - ease(0.6, 0.68, k))
-    return { reach, with: reach > 0 ? 'card' : null, cashier: null }
-  }
-  const note = k >= 0.28 && k < 0.5, change = k >= 0.82
-  const reach = note ? ease(0.28, 0.34, k) * (1 - ease(0.44, 0.5, k)) : change ? ease(0.82, 0.88, k) * (1 - ease(0.95, 1, k)) : 0
-  return { reach, with: reach > 0 ? (note ? 'note' : 'change') : null, cashier: k >= 0.5 && k < 0.64 ? 'note' : k >= 0.64 && k < 0.76 ? 'coins' : null }
+// (item 1356: what's done with the note once it's on the tray is the tray's (trayAt): the cashier's hands had waited at the drawer for it
+// and it went into it by itself, a metre, and the change out onto the tray by itself)
+export function payHands(k: number, card: boolean): { reach: number; with: 'note' | 'card' | null } {
+  if (k < 0) return { reach: 0, with: null }
+  const reach = card ? ease(0.24, 0.32, k) * (1 - ease(0.6, 0.68, k)) : noteReach(k)
+  return { reach, with: reach > 0 ? (card ? 'card' : 'note') : null }
+}
+
+/**
+ * (item 1356, the owner's 「如果有找零錢的話，記得員工要拿零錢盤並把錢放在上面給客人，以及與客人的互動，這個小細節希望能做到。」, and item 1382,
+ * his 「不應該是L型拖曳，而是放在零錢盤上給彼此，請將零錢盤移至平板後方。」) Cash is paid by the change tray (カルトン), which stays where it's
+ * put: on the till's walnut stand before the tablet's back, between the customer and the cashier, each reaching it from their own side. The
+ * customer reaches up over the partition and lays their note on it, and their hand goes back; the cashier turns to it and leans out, her
+ * hand round the pen cup to it, takes the note up off it and into the drawer, takes their change out of the drawer, round to it, lays it on
+ * it, saying what it comes to, and sits back; they reach over again, take their change up off it, thank her and nod, and she bows a little.
+ * Given exactly, she says so and lays nothing on it. A card's paid on the reader (payHands)
+ */
+// (item 1356's first go slid the tray to her and back from its place in the partition's opening at the till's bell end, over a metre along
+// the counter from her: pushed off along the counter and round the stand's end, an L, which the owner didn't want)
+export const trayPays = (card: boolean) => !card
+/** how much longer a payment by the tray takes than one without: its own time (`u`, its k times this; a u of 1 at x1 is 5.6 s) runs on to
+ * TRAY_K, the note laid on the tray when it always was */
+export const TRAY_K = 1.56
+export type TrayBeat = 'lay' | 'note' | 'change' | 'take'
+/** (each beat's from and to in u: the customer's hand down at the tray with their note, laying it on it, and up off it (LAY); the cashier's
+ * hand going round for it and taking it into the drawer (NOTE_BEAT); her hand with their change out of the drawer, round to the tray, laying
+ * it on it and back (CHANGE_BEAT); the customer's hand down at the tray again, taking their change up off it, and up (TAKE)) */
+const LAY = [0.345, 0.48] as const, NOTE_BEAT = [0.5, 0.84] as const, CHANGE_BEAT = [0.84, 1.16] as const, TAKE = [1.225, 1.355] as const
+/** when things happen in a payment, in its own time (u, to `end`): the cash key, the drawer out and the bill into the takings (`payIn`); the
+ * drawer pushed shut; the takings' figure floated up (as the note goes into the drawer); the register's display from the bill to the change
+ * (`changeShown`); what the change comes to said (by the tray only, -1 without); the customer's thanks (their change in their hand) */
+// (by the tray, the cash key's pressed and the drawer out as the cashier's sat back with the note, taken up off the tray (NOTE_STEPS' pick)
+// and on its way back round the pen cup, out before the note's at it (NOTE_STEPS' carried: it's out in 0.12 s, 0.043 of u at x2); shut as
+// soon as the change is up out of it (CHANGE_STEPS' pick), before she leans out with it to the tray; the takings' figure up as the note goes
+// into the drawer (NOTE_STEPS' carried), what it comes to said as it's laid on the tray, their thanks as their hand comes back with it
+// (trayAt's `taken`))
+// (item 1382: out while she leant out over the till to the tray, rocked forward in her chair (roasting/crewWalk's SEAT_BEND), its front
+// came 4 to 7 mm into her middle, tests/e2e/_tray1382.mjs)
+export type PayTimes = { end: number; payIn: number; drawerShut: number; float: number; changeShown: number; handOver: number; thanks: number }
+const TRAY_TIMES: Readonly<PayTimes> = { end: TRAY_K, payIn: 0.73, drawerShut: 0.94, float: 0.79, changeShown: 0.73, handOver: 1.075, thanks: 1.37 }
+const PLAIN_TIMES: Readonly<PayTimes> = { end: 1, payIn: 0.44, drawerShut: 0.78, float: 0.62, changeShown: 0.62, handOver: -1, thanks: 0.86 }
+export const payTimes = (tray: boolean): Readonly<PayTimes> => (tray ? TRAY_TIMES : PLAIN_TIMES)
+/** what the customer's hand is at the tray for: to lay their note on it, or to take their change up off it */
+export type TrayGrip = 'note' | 'change'
+/**
+ * where a payment by the tray is at (u its own time; `out`, made by newTrayNow, filled and returned: nothing new a frame): the beat and how
+ * far through it (null and 0 outside them). The cashier: whether her hands are out (`hands`, from a little before she goes for the note
+ * till a little after her hand's back from laying the change), what her working hand's at (`work`: the note off the tray into the drawer,
+ * the change out of it onto the tray, how far through (`workT`); null: by her, ready), how far she's turned to it and leant out (`engaged`,
+ * 0 to 1: as far as that hand's out from her, guestbar/register's) and her small bow with their thanks (0 to 1 through it, 0 none). The
+ * customer: their hand out (`reach`, 0 to 1), up over the partition (`lift`, 0 to 1: down at the tray at 0), what for (`grip`), how far
+ * their change has gone up into their hand (0 to 1) and their nod as they thank her
+ */
+export type TrayNow = {
+  beat: TrayBeat | null; t: number
+  hands: boolean; work: 'note' | 'change' | null; workT: number; engaged: number; bow: number
+  reach: number; lift: number; grip: TrayGrip; taken: number; nod: number
+}
+export const newTrayNow = (): TrayNow => ({
+  beat: null, t: 0, hands: false, work: null, workT: 0, engaged: 0, bow: 0, reach: 0, lift: 0, grip: 'note', taken: 0, nod: 0,
+})
+/**
+ * the tray's beats, each from and to in a payment's own time (`u`): the customer's note laid on it; the cashier's hand going for it and
+ * taking it into the drawer; her hand with their change out of the drawer to it, laying it on it and back; the customer taking it up
+ */
+export const TRAY_BEATS: readonly (readonly [TrayBeat, number, number])[] = [
+  ['lay', LAY[0], LAY[1]], ['note', NOTE_BEAT[0], NOTE_BEAT[1]], ['change', CHANGE_BEAT[0], CHANGE_BEAT[1]], ['take', TAKE[0], TAKE[1]],
+]
+/**
+ * the cashier's working hand through the 'note' and 'change' beats (`workT`, as far through the beat): each step's end. The note: out along
+ * its way round to the tray and over the note on it, taken up off it, carried back along the way to its place in the drawer (the drawer out
+ * by then: TRAY_TIMES' payIn) and let go of in it. The change: over to the drawer's coin cups, taken up out of them, carried along the way
+ * round to over the tray, laid on it, and back along the way toward her
+ */
+// (item 1382: the change's way back from the tray as long in time as most of its way there: laid at 0.85 it had 0.15 of the beat to come
+// back the 0.85 it went (a quarter of a second at x1), and at x2 her hand ran a frame ahead of it as she turned and sat back up after it,
+// over the money tree's leaves and up 0.27 over the counter, tests/e2e/_tray1382.mjs)
+export const NOTE_STEPS = { over: 0.32, pick: 0.42, carried: 0.85 } as const
+export const CHANGE_STEPS = { reach: 0.15, pick: 0.24, carried: 0.62, laid: 0.72 } as const
+export function trayAt(u: number, out: TrayNow): TrayNow {
+  out.beat = null
+  out.t = 0
+  for (const [b, from, to] of TRAY_BEATS) if (u >= from && u < to) { out.beat = b; out.t = (u - from) / (to - from); break }
+  // (the cashier's hands: out a while before she goes for the note (StaffFigure's reach, REACH_S, there in a third of a second: 0.054 of u
+  // at x1, 0.11 at x2, its time the screen's), her hand by her, ready, as she starts; in again a little after it's back from the tray)
+  out.hands = u >= NOTE_BEAT[0] - 0.12 && u < CHANGE_BEAT[1] + 0.03
+  out.work = null
+  out.workT = 0
+  if (u >= NOTE_BEAT[0] && u < NOTE_BEAT[1]) { out.work = 'note'; out.workT = (u - NOTE_BEAT[0]) / (NOTE_BEAT[1] - NOTE_BEAT[0]) }
+  else if (u >= CHANGE_BEAT[0] && u < CHANGE_BEAT[1]) { out.work = 'change'; out.workT = (u - CHANGE_BEAT[0]) / (CHANGE_BEAT[1] - CHANGE_BEAT[0]) }
+  // (turned to her hand and leant out after it as it goes, from as her hands come out till a little after they're in; a small bow with their
+  // thanks)
+  out.engaged = ease(NOTE_BEAT[0] - 0.1, NOTE_BEAT[0] - 0.02, u) * (1 - ease(CHANGE_BEAT[1] + 0.01, CHANGE_BEAT[1] + 0.07, u))
+  const bow = (u - (TRAY_TIMES.thanks + 0.02)) / 0.12
+  out.bow = bow > 0 && bow < 1 ? bow : 0
+  // (the customer's hand: out with their note, up over the partition and down to over the tray, the note let go of onto it (0.4 to 0.46,
+  // guestbar/register's), up over the partition again and back; out again once their change is on it, down to it, their change taken up off
+  // it, up and back)
+  const first = u < 1
+  out.grip = first ? 'note' : 'change'
+  const goOut = ease(0.28, 0.34, u), back = ease(LAY[1], LAY[1] + 0.06, u)
+  const againOut = ease(TAKE[0] - 0.065, TAKE[0] - 0.005, u), done = ease(TAKE[1], TAKE[1] + 0.06, u)
+  out.reach = first ? goOut * (1 - back) : againOut * (1 - done)
+  out.lift = first
+    ? 1 - ease(LAY[0], LAY[0] + 0.03, u) + ease(LAY[1] - 0.02, LAY[1], u)
+    : 1 - ease(TAKE[0], TAKE[0] + 0.03, u) + ease(TAKE[1] - 0.02, TAKE[1], u)
+  out.taken = ease(TAKE[0] + 0.045, TAKE[0] + 0.105, u)
+  const nod = (u - (TRAY_TIMES.thanks + 0.01)) / 0.12
+  out.nod = nod > 0 && nod < 1 ? nod : 0
+  return out
 }
 
 /** the notes and coins a till holds, biggest first */

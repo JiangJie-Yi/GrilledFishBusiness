@@ -22,4 +22,20 @@ feature('收銀員的道別跟著時段', () => {
       expect(LINES.ja.cashierThanks('¥1', 9)).toContain('良い一日')
     })
   })
+  scenario('付現金用找零盤：收銀員收鈔票時說收您多少，推回去時說找您多少（第 1356 項）', ({ then, and }) => {
+    then('收鈔票時說收您多少', () => {
+      expect(LINES.zh.cashTaken('NT$2,000', false)).toBe('收您 NT$2,000。')
+      expect(LINES.ja.cashTaken('NT$2,000', false)).toBe('NT$2,000お預かりします。')
+    })
+    and('給得剛好就說剛好，不說找錢', () => {
+      expect(LINES.zh.cashTaken('NT$1,200', true)).toContain('剛好')
+      expect(LINES.ja.cashTaken('NT$1,200', true)).toContain('ちょうど')
+      expect(LINES.en.cashTaken('NT$1,200', true)).toContain('exactly')
+    })
+    and('推回去時說找您多少、請點收', () => {
+      expect(LINES.zh.changeBack('NT$800')).toBe('找您 NT$800，請點收。')
+      expect(LINES.ja.changeBack('NT$800')).toBe('NT$800のお返しです。お確かめください。')
+      expect(LINES.en.changeBack('NT$800')).toContain('NT$800')
+    })
+  })
 })

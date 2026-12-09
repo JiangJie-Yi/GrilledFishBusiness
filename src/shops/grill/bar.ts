@@ -1179,8 +1179,8 @@ export const TILL = { along: 0.75, W: 1.2, D: 0.82, rise: 0.22,
 /** the till's live state: what its displays read and how far its drawer is out (0 shut, 1 open), set by the customer paying there */
 export const TILL_STATE = keep(import.meta.hot, 'TILL_STATE', { text: '0', drawer: 0,
   /** how far on the customer's payment has got (0..1; -1 when no one's paying), the note they hand over and the change they're due */
-  // (item 1356: paying by the change tray (`tray`, game/money/till's trayPays: cash with change to give), on past 1 to TRAY_K, its beats up to
-  // the cash key where they always were)
+  // (item 1356: paying by the change tray (`tray`, game/money/till's trayPays: all cash), on past 1 to TRAY_K, its beats up to the note laid
+  // on the tray where they always were; the cash key pressed later, as the cashier takes the note off it (till's payTimes' payIn))
   k: -1, tender: 0, change: 0, tray: false,
   /** what's rung up for the customer paying: each dish, then the drink if any; and how many of those are dishes */
   parts: [] as number[], items: 0,
@@ -1323,8 +1323,13 @@ export const DRAWER_HELD = keep(import.meta.hot, 'DRAWER_HELD', new Set<number>(
 export const billOf = (items: number, drink?: DrinkId) => Math.max(1, items) * 380 + (drink ? 320 : 0)
 /** the figures on the register's displays: a number with its thousands comma */
 export const yen = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
-/** (item 1219) how much further in along the till than its middle those paying stand (see payOf) */
-const PAY_BACK = 0.17
+/** (items 1219, 1356, 1382) how much further in along the till than its middle those paying stand (see payOf): before the change tray on
+ * the walnut stand behind the partition, the tray's middle 10 cm to their right (their right hand straight out over the partition to it),
+ * and clear of the genkan's step past them (at 0.44 a grown-up's side went 2.7 cm into its kamachi) */
+const PAY_BACK = 0.38
+/** (item 1356) how far in along the till from its middle those paying stood before (item 1219's PAY_BACK): where a server hands a takeaway
+ * over at the genkan's step is still found from there (payOf's `front`) */
+const TILL_FRONT = 0.17
 /**
  * Where a customer pays on the way out: they stand before the till (on the floor of the room, just short of the
  * genkan's step), reached from the aisle by a lane past the bar's end, and go on from there to the door.
@@ -1335,7 +1340,15 @@ export function payOf(cs: Counter[]) {
   // (stood a step back from the counter's marble edge, which comes to their chest: close, it went into them)
   // (item 1219: and PAY_BACK further in along the till than its middle: the takeaway waiting in the genkan's corner was taken in off the
   // sliding door (guestbar/service's TAKEOUT_WAIT), and stood 0.3 from those paying, in them, both a good 0.3 round)
-  return { spot: at(TILL.along - PAY_BACK, TILL.lay - TILL.D / 2 - 0.46), lane: at(0.4, TILL.lay - TILL.D / 2 - 0.46), aisle: at(0.4, -aisleOf(c0)) }
+  // (items 1356 and 1382: and before the change tray, on the walnut stand behind the till's partition (the partition's top as high as their
+  // heads): their right hand up over it and down to the tray, straight out from them)
+  // (item 1356: the lane's turn up to the till no further along it than their place: at 0.4, their place at 0.37, they came up to the till
+  // 3 cm off it and stepped across to it)
+  const pay = TILL.along - PAY_BACK, lay = TILL.lay - TILL.D / 2 - 0.46
+  // (item 1356: and where they stood before, `front` (TILL_FRONT in along it): where a server hands a takeaway over at the genkan's step is
+  // found from it (GuestBar3D's takeoutWay), as it was: found from where those paying stand now, it was 6 cm further from the customer
+  // waiting for it, tests/e2e/_tw1356.mjs)
+  return { spot: at(pay, lay), lane: at(Math.min(0.4, pay), lay), aisle: at(0.4, -aisleOf(c0)), front: at(TILL.along - TILL_FRONT, lay) }
 }
 
 /** how tall the raised lip along the counters' cook's side stands over their tops (item 416, the owner's 「客人區與老闆的圍牆架高一些，最少兩倍」:
@@ -1431,12 +1444,17 @@ export const BAG_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3()
 // (and where their hand is just now, as their figure says (FolkFigure's reachHand), and when it last said (performance.now()'s): the
 // note's held in it, the change taken up into it)
 // (item 1356: and the nod they give with their thanks as they've taken their change off the tray: how far through it (0..1) and whose)
-export const PAY_REACH = { id: -1, at: new THREE.Vector3(), k: 0, hand: new THREE.Vector3(), handAt: -1e9, nod: 0, nodId: -1 }
+// (item 1382: and `follow`, guestbar/register's: the money in their hand put with it as their figure says where it is, in the same frame:
+// drawn from where it said the frame before, their note was a frame behind their hand, up to 21 cm as it went out at x2)
+export const PAY_REACH = { id: -1, at: new THREE.Vector3(), k: 0, hand: new THREE.Vector3(), handAt: -1e9, nod: 0, nodId: -1,
+  follow: null as ((hand: THREE.Vector3) => void) | null }
 /** (item 1133) the cashier's hands at the register's drawer as the note goes into it and the change comes out of its cups (the world, eased
  * there by StaffFigure's handsAt): on while it does (roasting/crewWalk's cashier in their chair; GuestBar3D's server or plater ringing up
  * in their place) */
-// (item 1356: and, as she reaches out for the change tray and sends it back, how far she's turned round in her chair toward it (radians, her
-// +y) and how far she leans out over the till to it (radians), guestbar/register's; roasting/crewWalk turns and leans her)
+// (items 1356 and 1382: by the change tray, on the walnut stand before the tablet's back: her working hand (`right`) round the pen cup to it
+// and back, the note off it into the drawer and the change out of the drawer onto it, her other (`left`) where it is idle; how far
+// she's turned round in her chair to between the tray and the drawer (radians, her +y) and how far she leans out over the till after her
+// working hand (radians), guestbar/register's; roasting/crewWalk turns and leans her)
 export const PAY_HANDS = { on: false, left: new THREE.Vector3(), right: new THREE.Vector3(), turn: 0, lean: 0 }
 /** where the stand is, in the bar's frame: right behind the cashier's chair, its front to it */
 export const STAND_AT = { x: 1.72, z: -2.14, yaw: Math.atan2(-0.59, -0.81) }

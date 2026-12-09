@@ -181,5 +181,7 @@ function PersonClockImpl({ s, eating, clock, talk, mood, plateOf, drinkOf, soupO
     soupKey={s.phase === 'sit' ? `soup:${s.seat}` : undefined} fume={() => FUMING.get(s.id) ?? 0}
     plate={() => (s.phase === 'sit' ? plateOf(s.seat) : null)}
     reach={() => (PAY_REACH.id === s.id ? PAY_REACH.k : 0)} reachAt={() => (PAY_REACH.id === s.id ? PAY_REACH.at : null)}
-    reachHand={(v) => { if (PAY_REACH.id === s.id) { PAY_REACH.hand.copy(v); PAY_REACH.handAt = performance.now() } }} /></Suspense>
+    reachHand={(v) => { if (PAY_REACH.id === s.id) { PAY_REACH.hand.copy(v); PAY_REACH.handAt = performance.now(); PAY_REACH.follow?.(v) } }}
+    // (item 1356: a nod with their thanks, their change taken up off the tray: the head alone, the till's top as high as their heads)
+    nod={() => (PAY_REACH.nodId === s.id ? PAY_REACH.nod : 0)} /></Suspense>
 }

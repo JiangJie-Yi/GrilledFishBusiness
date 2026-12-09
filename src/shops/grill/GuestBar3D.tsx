@@ -69,7 +69,7 @@ import { rankStep, shelfLayout, shelfTall } from './dining/shelves'
 import { FridgeGlow, FRIDGE_GLOW_OUT } from './dining/fridge'
 import { Tokkuri } from '@/shops/grill/kitchen/Tokkuri'
 import { SakeStation, STATION, STATION_OBJ, stationPose, STATION_STREAM_TO } from '@/shops/grill/kitchen/SakeStation'
-import { drawerOpens, paysByCard, tabletActive, tenderOf } from '@/game/money/till'
+import { drawerOpens, paysByCard, payTimes, tabletActive, tenderOf, trayPays } from '@/game/money/till'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { getEdit, offsetOf, setLocked } from './edit'
 import { WASH_GUIDE, basinHint, guideOff, guideOn } from '@/shops/grill/kitchen/Sink'
@@ -572,15 +572,17 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const fetchPath = (wi: number) => kitchenRoute(homeOf(wi).at, pickupSpot)
   /** a takeaway's way (the owner's: the customer, or the rider, waits in the genkan in their shoes, by the till): in from the front door to just
    * short of the step up into the room (`wait`); where the server stands on the step to give them their box (`hand`); and the server's way from
-   * their place out through their gate, along the aisle by the till to the step (the way customers walk out to pay, backwards) */
+   * their place out through their gate, along the aisle to its corner by the till and on to the step */
   const takeoutWay = useMemo(() => {
     if (!given || !seats.length) return null
-    const door = pathTo(counters, seats[0])[0], { spot, lane, aisle } = payOf(counters)
-    const line = [door, spot], len = pathLength(line)
+    // (item 1356: where they hand it over found from where those paying stood before (bar's payOf `front`), as it was: those paying went on
+    // along the till to its change tray)
+    const door = pathTo(counters, seats[0])[0], { front, aisle } = payOf(counters)
+    const line = [door, front], len = pathLength(line)
     let edge = 0
     for (let d = 0; d < len; d += 0.02) if (!inGenkan(counters, alongPath(line, d).p)) { edge = d; break }
     // (across the line in, for a second one waiting beside the first)
-    const side = new THREE.Vector3(-(spot.z - door.z), 0, spot.x - door.x).normalize()
+    const side = new THREE.Vector3(-(front.z - door.z), 0, front.x - door.x).normalize()
     // (where they wait (item 1134, guestbar/service's TAKEOUT_WAIT): in the genkan's own terms, off every way through it; the step where a
     // server hands a bag over from the room, as before)
     const c0 = counters[0], inGenkanAt = (p: readonly [number, number]) => c0.at.clone().addScaledVector(c0.along, c0.length / 2 + p[0]).addScaledVector(c0.lay, p[1]).setY(0)
@@ -591,7 +593,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const bench2 = bench.clone().addScaledVector(u, BENCH2_ALONG)
     const benchSpots = Array.from({ length: BENCH_SEATS }, (_, k) => (k < BENCH_EACH ? bench : bench2).clone()
       .addScaledVector(u, ((k % BENCH_EACH) - (BENCH_EACH - 1) / 2) * BENCH_PLACE.pitch))
-    return { door: door.clone(), wait, hand, side, out: [aisle.clone(), lane.clone(), spot.clone(), hand.clone()], bench, bench2, benchYaw: BENCH_PLACE.yaw, benchSpots }
+    // (item 1356: the server's way out from the aisle's corner straight on to where they hand it over: up past the till's front and back, the
+    // way those paying used to go to it, they went 3 cm off the one paying there now, and neither steps aside for the other (the one paying
+    // keeps their place, the staff to their way): through them, with no cashier in to hand it over the till)
+    return { door: door.clone(), wait, hand, side, out: [aisle.clone(), hand.clone()], bench, bench2, benchYaw: BENCH_PLACE.yaw, benchSpots }
   }, [counters, seats, given])
   /** the cashier's chair (its seat's mark, Register's: it may be moved) in the bar's frame: where their hands are, turned round `turn` of the
    * way to the takeaway stand behind them (0: facing the till) */
@@ -1590,7 +1595,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // (a neat row of them, not each pair where the last was (three at one spot, one in another): two side by side along the step's edge, two
     // more behind them toward the door, the fifth and sixth squeezed between; all on the stone and away from the shoe cupboard (its front a
     // step from where they cross: tests/e2e/_shoerow203.mjs))
-    return r.at.clone().addScaledVector(r.across, 0.1 + 0.17 * (k % 2) + (k >= 4 ? 0.085 : 0)).addScaledVector(r.toes, 0.18 * (Math.floor(k / 2) % 2) + (k >= 4 ? 0.09 : 0))
+    // (item 1356: two side by side and three deep toward the door, not two by two with the fifth and sixth squeezed between: those paying
+    // now stand nearer the step (bar's PAY_BACK), and the sixth's place squeezed in was 0.13 from where they stand (stood out of their shoes
+    // there, they were in the one paying); the nearest now the fourth's, 0.23 (0.26 from where they stood before), and on their way to the
+    // bench in a rush at x2 none came nearer the one paying than 0.21 (0.20 before, tests/e2e/_bench1356.mjs). A pair is 16 cm across at its
+    // toes and 17 long (public/models/shoes.glb's widest): squeezed between, the fifth and sixth went 8 cm into the pairs about them, and side
+    // by side 0.14 apart (tried) 2 cm; 0.17 across and 0.18 deep, a centimetre clear)
+    const across = 0.1 + 0.17 * (k % 2), toes = 0.18 * Math.floor(k / 2)
+    return r.at.clone().addScaledVector(r.across, across).addScaledVector(r.toes, toes)
   }
   /** those called off the bench whose shoes have been put in their place's cubby (item 203), for their seated self to take out going */
   const benchShoesIn = useRef(new Set<number>())
@@ -4740,7 +4752,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // game's minutes each, the last out 54 minutes past closing time: those set off after it's called pay in half the time, the
         // register's reading and its drawer keeping step (TILL_STATE follows the same k); fixed as they set off, so it never jumps mid-way)
         s.payK ??= SHOP.hurry ? PAY_HURRY : 1
-        const shoeAt = lp.len - stepAt(lp.path), shoeHold = (SHOES_S + coatS) * v, payHold = payD ? PAY_S * s.payK * v : 0
+        // (item 1356: cash paid by the change tray (game/money/till's trayPays), the money laid on it and taken up off it from each side:
+        // longer (its payTimes' `end`, the payment's own time to it); fixed as they set off, as payK)
+        s.payTray ??= trayPays(paysByCard(s.id))
+        const PT = payTimes(s.payTray)
+        const shoeAt = lp.len - stepAt(lp.path), shoeHold = (SHOES_S + coatS) * v, payHold = payD ? PAY_S * PT.end * s.payK * v : 0
         const payFirst = payAt <= shoeAt
         const payRaw = payAt + (payFirst ? 0 : shoeHold), shoeRaw = shoeAt + (payFirst ? payHold : 0)
         // (no cashier sat at the till: they wait at it, a server called round to ring them up (item 203: the register took their money by itself),
@@ -4752,15 +4768,19 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             if (tc.who === s.id && !tc.there && clock.current - tc.since < TILL_WAIT_MAX) s.hold = (s.hold ?? 0) + dt
           } else if (tc.who === s.id) { tc.who = -1; tc.there = false }
         }
-        if (payD && raw >= payRaw + 0.44 * payHold && !TILL_CASH.paid.has(s.id)) payIn(s.id, billFor(s).bill, paysByCard(s.id), tenderOf(billFor(s).bill, s.id))
+        if (payD && raw >= payRaw + (PT.payIn / PT.end) * payHold && !TILL_CASH.paid.has(s.id)) payIn(s.id, billFor(s).bill, paysByCard(s.id), tenderOf(billFor(s).bill, s.id))
         // (in the queue for the till (the owner's): someone else at it paying, they wait a body's length back till it's free)
         // (or the cashier handing a takeaway's bag over it, item 203)
         // (item 1133: or others ahead of them waiting their turn, each a body's length back from the one before, in the order they came to it
         // (tillLine): every one of them stood a body's length back from the till, the second and third in the first; never on the step while
         // someone's at their shoes there, but before it)
+        // (item 1356: a body's length each along the way itself: back from the till to the step, their shoes on, and on back from it into the
+        // room, their shoes not yet on, by what's left. Taken back from the till in the walk's own terms, the stop at the step (its time for
+        // their shoes) was counted as so much of the way: the second in line and every one after stood on the step, in each other, the second
+        // 0.18 behind the first once those paying stood further along the till (bar's PAY_BACK; 0.26 before), tests/e2e/_queue1356.mjs)
         const inLine = tillLine.current.indexOf(s.id), ahead = inLine < 0 ? tillLine.current.length : inLine
-        let stopAt = payRaw - QUEUE_GAP * (1 + ahead)
-        if (!payFirst && stopAt > shoeRaw && stopAt < shoeRaw + shoeHold) stopAt = shoeRaw
+        const lineBack = QUEUE_GAP * (1 + ahead), stepToTill = payRaw - shoeRaw - shoeHold
+        const stopAt = payFirst || lineBack <= stepToTill ? payRaw - lineBack : shoeRaw - (lineBack - stepToTill)
         // (item 1134: and while a takeaway's up at the till, or thanking and stepping away from it (tillTaken, the visitors' last frame))
         const tillBusy = (TILL_STATE.k >= 0 && TILL_STATE.payer !== s.id) || !!TAKEOUT_STAND.handing || tillTaken.current
         if (lp.payD && raw < payRaw && (inLine >= 0 || tillBusy)) LINE_NOW.add(s.id)
@@ -4874,16 +4894,20 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (waiting to pay: on the way out and not yet past the till)
         if (payD && raw < payRaw + payHold) queue++
         if (payD && raw >= payRaw && raw < payRaw + payHold) {
-          paying = { s, k: (raw - payRaw) / payHold }
+          paying = { s, k: ((raw - payRaw) / payHold) * PT.end }
           // (item 1133: their eyes on whoever's ringing them up as they pay (stood there, they'd look about the room, their phone out))
           if (frame.current) { const at = frame.current.localToWorld(cashierHands(0)); GAZE.set(s.id, { x: at.x, z: at.z, until: performance.now() + 400 }) }
           const k = paying.k
           // (once the register's on their bill: the frame they step up it's still the last one's)
+          // (whoever's ringing them up: the cashier, or whoever's come round to the till for them)
+          const tillVoice = () => {
+            const tcs = tillCall.current.staff
+            return cashierIn() || tcs < 0 ? 'role:cashier' : tcs === TILL_BY_PLATER ? plater?.id ?? 'role:cashier' : ownerServes ? 'owner' : servers[tcs]?.id ?? 'role:cashier'
+          }
           if ((s.said ?? 0) < 2 && k > 0.12 && TILL_STATE.payer === s.id) {
             s.said = 2
             const bill = TILL_STATE.bill
-            const tcs = tillCall.current.staff
-            const by = cashierIn() || tcs < 0 ? 'role:cashier' : tcs === TILL_BY_PLATER ? plater?.id ?? 'role:cashier' : ownerServes ? 'owner' : servers[tcs]?.id ?? 'role:cashier'
+            const by = tillVoice()
             STAFF_TALK.push(crewWord(performance.now() + s.id, by, LINES[lang].cashierThanks(`NT$${yen(bill)}`, Math.floor(getClock().minute / 60)), 3800))
             // (and thanks from one or two more of those in (item 324))
             // (item 1133: and those saying it look round at them as they say it, free and stood (StaffFigure), as at the welcome: they said it
@@ -4895,11 +4919,21 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
               for (const c of thankers) STAFF_GAZE.set(c.id, { x: WELCOME_AT.x, z: WELCOME_AT.z, from: nowMs + c.after, until: nowMs + c.after + WELCOME_LOOK_MS })
             }
           }
-          if ((s.said ?? 0) < 3 && k > 0.62 && TILL_STATE.payer === s.id) {
+          // (item 1356: by the change tray, what's been given said as the note's taken off it (given exactly, just so), and what the change comes
+          // to as it's laid on it for them, in the same voice as the thanks)
+          if (s.payTray && (s.said ?? 0) < 2.5 && k > PT.payIn && TILL_STATE.payer === s.id) {
+            s.said = 2.5
+            STAFF_TALK.push(crewWord(performance.now() + s.id + 0.2, tillVoice(), LINES[lang].cashTaken(`NT$${yen(TILL_STATE.tender)}`, TILL_STATE.change <= 0), 2600))
+          }
+          if ((s.said ?? 0) < 3 && k > PT.float && TILL_STATE.payer === s.id) {
             s.said = 3
             setPayFloats((all) => [...all, { key: performance.now() + s.id, id: s.id, text: `+NT$${yen(TILL_STATE.bill)}` }])
           }
-          if ((s.said ?? 0) < 4 && k > 0.86) {
+          if (s.payTray && (s.said ?? 0) < 3.5 && k > PT.handOver && TILL_STATE.payer === s.id) {
+            s.said = 3.5
+            if (TILL_STATE.change > 0) STAFF_TALK.push(crewWord(performance.now() + s.id + 0.4, tillVoice(), LINES[lang].changeBack(`NT$${yen(TILL_STATE.change)}`), 3000))
+          }
+          if ((s.said ?? 0) < 4 && k > PT.thanks) {
             s.said = 4
             onSay?.('guest', LINES[lang].payThanks(s.id, s.id + 1), s.id)
           }
@@ -4915,7 +4949,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         else if (lp.len - d < leaveFade) s.fadeT = (s.fadeT ?? 0) + dt
         s.fade = Math.max(0, Math.min(1, Math.max((lp.len - d) / leaveFade, 1 - (s.fadeT ?? 0) / FADE_S)))
         // (and if they've somehow not got out in all the time it can take, they're gone all the same)
-        if ((d >= lp.len && s.fade <= 0) || raw > lp.len + (PAY_S + SHOES_S + COAT_ON_S + DOOR_SLIDE_S + 2 + 8) * v) done.push(s.id)
+        if ((d >= lp.len && s.fade <= 0) || raw > lp.len + (PAY_S * PT.end + SHOES_S + COAT_ON_S + DOOR_SLIDE_S + 2 + 8) * v) done.push(s.id)
       }
       // (their stool where it's been moved to by hand: sat on it there, and stepped up to it and away from it there)
       const mk = SEAT_MARKS.get(s.seat), fr = frame.current
@@ -4981,12 +5015,16 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (the note they hand over (game/till's tenderOf, item 210: it went no higher than ten thousand, a bill over it short))
       const given = tenderOf(bill, x.id)
       const rung = Math.min(parts.length, Math.floor(k / 0.32 * parts.length) + 1)
-      TILL_STATE.text = yen(k < 0.32 ? parts.slice(0, rung).reduce((a, b) => a + b, 0) : k < 0.62 ? bill : Math.max(0, given - bill))
+      // (item 1356: paid by the change tray, its own times: the note taken off the tray and the cash key pressed later, the drawer out till
+      // the change is laid on the tray (game/money/till's payTimes))
+      const PT = payTimes(!!x.payTray)
+      TILL_STATE.tray = !!x.payTray
+      TILL_STATE.text = yen(k < 0.32 ? parts.slice(0, rung).reduce((a, b) => a + b, 0) : k < PT.changeShown ? bill : Math.max(0, given - bill))
       // (a card: rung up and paid on the reader, the drawer staying shut and no money changing hands; cash: the cashier presses the cash key
       // at 0.44, the drawer shoots out, the note goes in, the change comes out, and at 0.78 it's pushed shut)
       const card = paysByCard(x.id)
       TILL_STATE.card = card
-      TILL_STATE.drawer = drawerOpens(card) && k >= 0.44 && k < 0.78 ? 1 : 0
+      TILL_STATE.drawer = drawerOpens(card) && k >= PT.payIn && k < PT.drawerShut ? 1 : 0
       TILL_STATE.k = k
       TILL_STATE.tender = card ? 0 : given
       TILL_STATE.change = card ? 0 : Math.max(0, given - bill)
@@ -5000,6 +5038,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       TILL_STATE.tender = 0
       TILL_STATE.change = 0
       TILL_STATE.card = false
+      TILL_STATE.tray = false
     }
     // (the liquor shop's deliveries come in (item 243): each case due paid for and put in the back; no cash for it, sent back; a word as they
     // come, from the stocker if there's one)
@@ -5070,7 +5109,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (x.phase === 'wcIn' && x.wc?.who !== 'drink') continue
         const gp = groups.current.get(x.id)?.position
         // (those sitting don't move aside, but nobody walks through them either: the ones going by step round them)
-        if (gp) add(gp, x.phase !== 'sit', x.id, x)
+        // (item 1356: nor does the one paying at the till, their hand out over its counter to the change tray, as a takeaway up at it (item
+        // 1134): stepping aside for a customer on their way to the bench stopped out of their shoes behind them, they were 0.13 to 0.15 off
+        // their place in a rush, on toward the genkan's step, tests/e2e/_bench1356.mjs)
+        if (gp) add(gp, x.phase !== 'sit' && paying?.s.id !== x.id, x.id, x)
       }
       waiters.current.forEach((w, wi) => { if (wi !== H || HELPER_OUT.id === aide?.id) add(waiterObjs.current[wi]?.position ?? w.pos, false, -1 - wi) })
       if (STOCKER_FIG.o?.visible) add(STOCKER_FIG.o.position, false, STOCKER_KEY)
@@ -5152,15 +5194,21 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           }
           passing.current.set(key, side)
         }
+        // (item 1356: from the one paying, who keeps their place (above), straight off them as they are now, not round them: the side to pass
+        // them on, kept from when they first met or turned about for the room there was that way (aisleRoom knows nothing of the till), had
+        // one stopped out of their shoes by the step pushed round them on the till's side, into them, 1 cm off them in a rush (the push all
+        // theirs), tests/e2e/_bench1356b.mjs)
+        let sx = side.x, sz = side.z
+        if (paying && d > 1e-4 && (lo.id === paying.s.id || hi.id === paying.s.id)) { sx = rx / d; sz = rz / d }
         // (two walking: half of it each; one into someone who doesn't give (sat, or a server with a tray): all of it, round them)
         // (and one with the benches or the helmet's stand behind them steps back toward it only as far as there's room: the other takes the
         // rest, into the room behind the stools if it's there (item 193: held off the benches, the two passing went into each other))
         let sl = lo.give ? (hi.give ? need * 0.5 : need) : 0, sh = hi.give ? (lo.give ? need * 0.5 : need) : 0
-        const rl = lo.give ? roomToward(lo.p, side.x, side.z) : 0, rh = hi.give ? roomToward(hi.p, -side.x, -side.z) : 0
+        const rl = lo.give ? roomToward(lo.p, sx, sz) : 0, rh = hi.give ? roomToward(hi.p, -sx, -sz) : 0
         if (sl > rl) { if (hi.give) sh += sl - rl; sl = rl }
         if (sh > rh) { if (lo.give) sl = Math.min(rl, sl + sh - rh); sh = rh }
-        if (lo.give) { lo.ax += side.x * sl; lo.az += side.z * sl }
-        if (hi.give) { hi.ax -= side.x * sh; hi.az -= side.z * sh }
+        if (lo.give) { lo.ax += sx * sl; lo.az += sz * sl }
+        if (hi.give) { hi.ax -= sx * sh; hi.az -= sz * sh }
       }
       for (const k of passing.current.keys()) if (!met.has(k)) passing.current.delete(k)
       // (each one's step aside eased to what it should be now: out as they come up, back once they're by)
@@ -9278,7 +9326,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           : strayReach && !ownerServes ? STRAY_HANDS[wi]
           // (item 1300: a drink of their own)
           : sipReach && !ownerServes ? OWN_HANDS[wi] : undefined
-      if (o) o.userData.handsKeep = posed || atKit || (strayReach && !ownerServes) || (sipReach && !ownerServes) || undefined
+      // (items 1356 and 1382: and ringing a customer up by the change tray, the working hand going over past the other to the drawer's notes)
+      if (o) o.userData.handsKeep = posed || atKit || (strayReach && !ownerServes) || (sipReach && !ownerServes) || (w.phase === 'tillAt' && PAY_HANDS.on) || undefined
       // (item 1133: taking their plate up off the plating place, the right hand alone on it, leaning in to it as it's reached and up again
       // as it's lifted: the further along the plating place it lies, the further over (the far slots' plates lie beyond the near ones', and
       // there's no standing nearer them: the hand out 0.87 and the body upright, it was a hand off on its own))

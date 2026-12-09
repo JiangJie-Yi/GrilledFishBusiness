@@ -192,6 +192,26 @@ const ARM = 0.42
 const ARM_MOST = 0.66
 const TIP_IN = (CHOP_LEN - CHOP_GRIP) * 0.93
 const LEAN_MAX = 0.32
+/**
+ * (item 1356) a reach over the till's counter to a place on it (reachAt: their note onto the change tray and their change up off it, their
+ * card to the reader): the hand up first and then in over the counter's edge (down: out first, then down), as far as the place is, up to
+ * ARM_TILL (further, at its height and short of it); up on their toes for it (TILL_RISE, a little taller with it, TILL_STRETCH) as far as
+ * it's past the arm (full at TILL_PAST past it), never leant in
+ */
+// (the till's top comes up to a grown-up's head as they stand in the genkan before it (0.78 over the floor they stand on, the tops of their
+// heads 0.96, the till's frame), the tray 0.34 in from its edge: leant in for it as for their food (up to LEAN_MAX), their heads went into
+// its marble edge; held to ARM_MOST, their hand stopped short, down at the counter's front and inside it, and their note went on to the
+// tray by itself; straight out from their side to the tray, the hand went through the counter's front (tests/e2e/_tray1356b.mjs))
+// (ARM_TILL in their own measure: to the tray's middle a grown-up's hand goes 1.08 of it from their shoulder, an elementary schooler's
+// (the till's top as high as their eyes) 1.39, as far out in the room's own; at 1.25 a child's stopped 9 to 21 cm short of where it was
+// to be, their note going on to the tray by itself (tests/e2e/_tray1356c.mjs WHO=kid))
+// (both with the tray where it was at first, on the marble at the till's bell end (item 1356's first go); on the walnut stand behind the
+// partition (item 1382), their hand up over the partition and down to it (guestbar/register's PAYER_LIFT): a grown-up's hand comes to
+// within 4 mm of its middle, a child's 2 to 3 cm off it (7 at most), tests/e2e/_tray1382.mjs)
+const ARM_TILL = 1.45, TILL_RISE = 0.07, TILL_STRETCH = 0.03, TILL_PAST = 0.3
+/** (item 1356) how far their head nods with their thanks at the till (radians: the head alone; bowed from their feet (`bow`), it went
+ * into the till's marble edge) */
+const NOD_PITCH = 0.22
 const REACH = new THREE.Vector3()
 /** a sip: the hand at the drink on the bar (from its foot up to where it's held), at the mouth with a bottle or can (tipped up, its top at the
  * lips) or with a sake cup (nearer, tipped less); with no drink to go to, just out in front */
@@ -1107,7 +1127,7 @@ function FolkWarmImpl() {
  */
 // (item 374: drawn again only when its own props change: what it does frame by frame it reads through its callbacks)
 export const FolkFigure = memo(FolkFigureImpl)
-function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = null, fade, pose, washAt, away, held, fit = 1, ground = false, seat = SEAT, plate, sip, drinkAt, heldShown, cup = false, bite, soup, soupAt, soupKey, fume, gear, gearScale = 1, reach: reachOut, reachAt, reachHand, bow, phoneOften = false, hat, pack }: {
+function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = null, fade, pose, washAt, away, held, fit = 1, ground = false, seat = SEAT, plate, sip, drinkAt, heldShown, cup = false, bite, soup, soupAt, soupKey, fume, gear, gearScale = 1, reach: reachOut, reachAt, reachHand, bow, nod, phoneOften = false, hat, pack }: {
   id: number; eating: boolean; walking: boolean; still?: () => boolean; clock?: { current: number }; talk?: number; mood?: Mood | null
   fade?: () => number; slippers?: () => boolean; pose?: string; held?: ReactNode; fit?: number
   /** (pose 'Wash', items 1131, 1142) where the basin they wash at has them hold their hands, in the world: both to it, rubbing round each
@@ -1154,6 +1174,8 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
   reachHand?: (at: THREE.Vector3) => void
   /** (item 1134) how far through a little bow of thanks they are (0 to 1) */
   bow?: () => number
+  /** (item 1356) how far through a nod of the head they are (0 to 1): their thanks at the till, its top as high as their head */
+  nod?: () => number
   /** (item 1134) stood waiting, their phone the pastime they turn to most (a rider: the delivery app) */
   phoneOften?: boolean
   /** (item 1134) worn on the head (a rider's helmet) and on the back (their delivery box): drawn in the figure's frame as it stands at rest,
@@ -1320,8 +1342,9 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
   /** (item 687) how far each hand's drawn in (left, right), eased in time to what whoever moves them says */
   const tuckEase = useRef([0, 0])
   const leanWant = useRef(0)
-  /** (item 1133) how far they lean in to reach what's past their arm (reachAt's), wanted and as it is */
-  const reachLeanWant = useRef(0), reachLean = useRef(0)
+  /** (item 1356) how far up on their toes they are for a reach over the till's counter (reachAt's; 0 to 1), wanted and as it is (item
+   * 1133 leant them in for it: their heads went into the counter's marble edge) */
+  const tillRiseWant = useRef(0), tillRise = useRef(0)
   const faded = useRef(1)
   const look = useRef({ yaw: 0, pitch: 0 })
   const pace = useRef(0)
@@ -1521,20 +1544,21 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
     if (import.meta.env?.DEV) fig.root.userData.sipK = sipping && !souping ? sipK : -1
     phoneLean.current += ((pb ? (pb.beat === 'laugh' || pb.beat === 'up' || pb.beat === 'type' ? 0.04 : 0.06) : rb && reading ? (rb.beat === 'up' ? 0.01 : reading !== 'cards' && (rb.beat === 'turn' || rb.beat === 'out' || rb.beat === 'away') ? -0.01 : RD_LEAN[reading]) : 0) - phoneLean.current) * follow(dt, 5)
     const b = fig.body
+    // (item 1356: up on their toes for a reach over the till's counter (TILL_RISE))
+    tillRise.current += (tillRiseWant.current - tillRise.current) * follow(dt, 6)
     b.position.y = walk * Math.abs(Math.sin(ph)) * 0.035 + lift + hop + (pb?.beat === 'laugh' && pb.k < 0.75 ? 0.01 * Math.abs(Math.sin(t * 19 + id)) * (1 - pb.k / 0.75) : 0)
+      + TILL_RISE * tillRise.current
     // (item 1134: stood, their weight from one foot to the other now and then)
     b.rotation.z = walk * Math.sin(ph) * 0.07 + (sk > 0.01 ? weightOn(t, id) * WEIGHT_SWAY * sk : 0)
     // (leaning in to reach their plate, if it's further than the arm goes (below))
     eatLean.current += ((eating && !walking ? leanWant.current : 0) - eatLean.current) * follow(dt, 4)
-    // (item 1133: and in over the till's counter to the tray, past their arm)
-    reachLean.current += (reachLeanWant.current - reachLean.current) * follow(dt, 4)
     // (item 1134: and a little bow of thanks, when asked (a takeaway's bag in hand): down, a beat, up)
     const bk = bow?.() ?? 0
-    b.rotation.x = walk * 0.08 + eatLean.current + reachLean.current + phoneLean.current + (bk > 0 && bk < 1 ? Math.sin(Math.PI * bk) * 0.24 : 0)
+    b.rotation.x = walk * 0.08 + eatLean.current + phoneLean.current + (bk > 0 && bk < 1 ? Math.sin(Math.PI * bk) * 0.24 : 0)
     // (talking to the one they came with: turned toward them)
     const turn = !walking && talk && !eating ? talk * 0.35 : 0
     b.rotation.y += (turn - b.rotation.y) * follow(dt, 4)
-    b.scale.y = 1 + (walking ? sk * STAND_BREATH : 0.008) * Math.sin(t * 1.7 + id) + squash
+    b.scale.y = 1 + (walking ? sk * STAND_BREATH : 0.008) * Math.sin(t * 1.7 + id) + squash + TILL_STRETCH * tillRise.current
     b.scale.x = b.scale.z = 1 - squash * 0.5
     // (a bite's beats (item 242): the hand out from where it rests to the food, the tips down into it and up with a bite, up to the mouth (the
     // head coming up to meet it), the bite, back down to rest over the plate, and chewing there a while; each their own pace, 2.6 to 4 s a
@@ -1616,7 +1640,9 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
       const ease = 1 - Math.exp(-dt * (rb && reading !== 'cards' && (rb.beat === 'turn' || rb.beat === 'out' || rb.beat === 'away') ? 7 : 3))
       look.current.yaw += (yaw - look.current.yaw) * ease
       look.current.pitch += (pitch - look.current.pitch) * ease
-      fig.head.rotation.set(-look.current.pitch, look.current.yaw, 0, 'YXZ')
+      // (item 1356: and a nod with their thanks at the till, the head alone (`nod`))
+      const nk = nod?.() ?? 0
+      fig.head.rotation.set(-look.current.pitch + (nk > 0 && nk < 1 ? Math.sin(Math.PI * nk) * NOD_PITCH : 0), look.current.yaw, 0, 'YXZ')
     }
     // (item 1134: the hat and the pack put on the head's part and the body's the first frame they're at rest (the head straight, not a step
     // taken, not breathing in yet: as they're drawn in the figure's frame), to go with them from then on)
@@ -1785,19 +1811,27 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
       if (held && !eating && !sipping && !pb && !rb) { lp.set(-0.22, 0.34, 0.2); lr = -0.3 }
       // (item 1134: their right hand out before them for what's handed to them (a takeaway's bag over the till), and back)
       const rk = reachOut?.() ?? 0
-      if (rk <= 0) reachLeanWant.current = 0
+      tillRiseWant.current = 0
       if (rk > 0) {
-        // (item 1133: or out to a place in the world (their note over the till's tray, their change up off it, their card to the reader), as
-        // far as an arm goes from its shoulder)
+        // (item 1133: or out to a place in the world (their note over the till's tray, their change up off it, their card to the reader))
         const to = reachAt?.() ?? null
-        reachLeanWant.current = 0
         if (to) {
           fig.body.worldToLocal(REACH_AT.copy(to))
-          // (past the arm: leaning in for it, as for their food)
+          // (item 1356: over the till's counter, as far as ARM_TILL: up on their toes as far as it's past the arm, not leant in; the hand up
+          // first and then in over the counter's edge, coming back out first and then down)
           const d = REACH_AT.distanceTo(SHOULDER_R)
-          reachLeanWant.current = Math.min(LEAN_MAX, Math.max(0, (d - ARM) * 1.2)) * rk
-          if (d > ARM_MOST) REACH_AT.sub(SHOULDER_R).setLength(ARM_MOST).add(SHOULDER_R)
-          lp.lerp(REACH_AT, rk)
+          tillRiseWant.current = Math.min(1, Math.max(0, (d - ARM) / TILL_PAST)) * rk
+          // (past ARM_TILL, short of it across the counter at its height: drawn in along the line from the shoulder, a child's hand (the
+          // till's top as high as their eyes) went down into the marble's edge short of the tray and grazed the bell's dome on its way back)
+          if (d > ARM_TILL) {
+            const dy = REACH_AT.y - SHOULDER_R.y, h = Math.hypot(REACH_AT.x - SHOULDER_R.x, REACH_AT.z - SHOULDER_R.z)
+            if (Math.abs(dy) < ARM_TILL && h > 1e-6) {
+              const s = Math.sqrt(ARM_TILL * ARM_TILL - dy * dy) / h
+              REACH_AT.set(SHOULDER_R.x + (REACH_AT.x - SHOULDER_R.x) * s, REACH_AT.y, SHOULDER_R.z + (REACH_AT.z - SHOULDER_R.z) * s)
+            } else REACH_AT.sub(SHOULDER_R).setLength(ARM_TILL).add(SHOULDER_R)
+          }
+          const up = 1 - (1 - rk) ** 4, out = rk ** 3, down = REACH_AT.y < lp.y
+          lp.set(lp.x + (REACH_AT.x - lp.x) * (down ? up : out), lp.y + (REACH_AT.y - lp.y) * (down ? out : up), lp.z + (REACH_AT.z - lp.z) * (down ? up : out))
         } else lp.lerp(REACH_OUT, rk)
         lr += (-0.9 - lr) * rk
       }
@@ -1843,20 +1877,25 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
       // hand cut in under the arc, over a camera on the chest))
       // (item 1336: and on its place outright while it's at the drink in a sip (grip), as long as it's by it: its place gone from under it (the
       // drink on the bar changed for one set elsewhere), it goes after it as ever, not across in a frame)
+      // (item 1356: and closely on a reach over the till's counter: their hand on the change tray as they pushed it (a tenth of a second at x1)
+      // went a good way behind it at 10 a second; item 1382: up over the till's partition and down to the tray behind it, it'd cut the corner)
+      const tillHand = (reachOut?.() ?? 0) > 0 && !!reachAt?.()
       const kL = Math.max(grip * (1 - THREE.MathUtils.smoothstep(L.position.distanceTo(lp), 0.03, 0.06)),
-        follow(dt, eating || sipping ? 24 : rb && (rb.beat === 'turn' || rb.beat === 'out' || rb.beat === 'away') ? 40 : pb || rb || onPull ? 28 : gearOn ? 16 : 10))
+        follow(dt, tillHand ? 30 : eating || sipping ? 24 : rb && (rb.beat === 'turn' || rb.beat === 'out' || rb.beat === 'away') ? 40 : pb || rb || onPull ? 28 : gearOn ? 16 : 10))
       const kR = follow(dt, souping ? 24 : rb && (rb.beat === 'out' || rb.beat === 'away') ? 40 : pb || rb || onPull ? 28 : gearOn ? 16 : 10)
       // (item 676, the owner's 「客人會穿越」: the hand on a side that's up against something as they walk by it drawn in to their side, as one does
       // squeezing past (whoever moves them says which, on their group: tuckL / tuckR); coming in by the cats' stand at the door, the passage
       // narrower than their arms, their hands went 13 to 19 cm into it)
       // (item 687, the Tester window's 688: drawn in and let out over TUCK_EASE_S, eased at both ends: told at once (0 or 1), the place the hand
       // goes after moved 0.29 in a frame, the hand 15 cm in a slow one)
+      // (item 1356: not the right hand as it's out to something (reachOut): stood paying in the genkan, the step's edge or the counter by their
+      // side on the shop's map, their hand out over the counter to the change tray was drawn back to their belly, 0.6 short of it)
       {
         const ud = walking && !gearOn ? tuckSays(o)?.userData as { tuckL?: number; tuckR?: number } | undefined : undefined
         const te = tuckEase.current, r = dt / TUCK_EASE_S
         te[0] = Math.min(1, Math.max(0, te[0] + ((ud?.tuckL ?? 0) > 0 ? r : -r)))
         te[1] = Math.min(1, Math.max(0, te[1] + ((ud?.tuckR ?? 0) > 0 ? r : -r)))
-        if (te[0] > 0) { const k = te[0] * te[0] * (3 - 2 * te[0]); lp.x += (-TUCK_X - lp.x) * k; lp.z += (TUCK_Z - lp.z) * k }
+        if (te[0] > 0) { const k = te[0] * te[0] * (3 - 2 * te[0]) * (1 - rk); lp.x += (-TUCK_X - lp.x) * k; lp.z += (TUCK_Z - lp.z) * k }
         if (te[1] > 0) { const k = te[1] * te[1] * (3 - 2 * te[1]); rp.x += (TUCK_X - rp.x) * k; rp.z += (TUCK_Z - rp.z) * k }
       }
       L.position.lerp(lp, kL)

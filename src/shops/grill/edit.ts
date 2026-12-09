@@ -592,6 +592,9 @@ const RELAIDS: [string, string[]][] = [
   // (item 1353, the owner's 「位移後 Reset」 over the sake barrels' panel (X -0.030, Z 0.053): where he had them made their place (BASES): what
   // was kept for them dropped once)
   ['jgs-edit-relaid-73', ['sake']],
+  // (item 1382, the owner's 「請將零錢盤移至平板後方」: the change tray put on the walnut stand before the tablet's back (BASES), turned with
+  // its lettering to the customer: what was kept for it dropped once)
+  ['jgs-edit-relaid-74', ['till-tray']],
 ]
 const relaidDue = RELAIDS.filter(([k]) => { try { return !localStorage.getItem(k) } catch { return false } })
 const relaid = !relaidDue.length
@@ -796,7 +799,11 @@ export const BASES: Record<string, V3> = {
   // (the bell moved on by X 0.012 Z -0.031, the printer by X -0.02, in the room's frame)
   'till-bell': [-0.2005, 0, -0.2226],
   'till-cat': [-0.0466, 0, -0.0403],
-  'till-tray': [-0.2353, 0, 0.6064],
+  // (item 1382, the owner's 「請將零錢盤移至平板後方」 with his picture's ring on the stand: on the walnut stand, its middle at x -0.479 z
+  // -0.085 in the till's frame: 3.4 cm clear of the card reader and of the omamori, 1.5 cm in from the stand's front edge, 6.5 cm before the
+  // tablet's foot (tests/e2e/_standgeo1382.mjs); raised onto it with its feet 0.3 mm over its top (at 0.15, as the card reader is, they went
+  // 1.6 mm into it); it was at the till's bell end, in the partition's opening, at [-0.2353, 0, 0.6064])
+  'till-tray': [0.0098, 0.1519, 0.3516],
   // (the free view's camera: moved X -0.45 along its own axes (object space), taken into its parent's (the world's) units; its turn of
   // Y 15° Z 5° is App's VIEWCAM_TURN)
   'viewcam-free': [0.0478, 0, 0.4475],

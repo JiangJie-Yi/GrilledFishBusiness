@@ -206,22 +206,17 @@ feature('現金只算抽屜外的錢，抽屜裡的錢拿出來才加進現金�
 })
 
 feature('結帳時錢經過誰的手（第 1133 項）', () => {
-  scenario('付現金：客人伸手放鈔票，收銀員在抽屜收進去、拿零錢，客人再伸手拿零錢', ({ when, then, and }) => {
+  // (item 1356: what's done with the note once it's on the change tray, and with the change, is the tray's now: change-tray.test.ts)
+  scenario('付現金：客人伸手把鈔票放上找零盤', ({ when, then, and }) => {
     when('付帳進行到各個時候', (w) => { w.at = (k: number) => payHands(k, false) })
     then('放鈔票時客人的手伸出去，拿的是鈔票', (w) => { expect(w.at(0.4).with).toBe('note'); expect(w.at(0.4).reach).toBe(1) })
-    and('鈔票放下後手收回，收銀員的手在抽屜收鈔票、再拿零錢', (w) => {
-      expect(w.at(0.55).reach).toBe(0)
-      expect(w.at(0.55).cashier).toBe('note')
-      expect(w.at(0.7).cashier).toBe('coins')
-      expect(w.at(0.8).cashier).toBe(null)
-    })
-    and('零錢放上托盤後，客人伸手拿走', (w) => { expect(w.at(0.92).with).toBe('change'); expect(w.at(0.92).reach).toBe(1) })
+    and('還沒拿出鈔票時手沒伸出去', (w) => { expect(w.at(0.2).reach).toBe(0); expect(w.at(0.2).with).toBe(null) })
   })
 
   scenario('刷卡：客人把卡伸向讀卡機，收銀員的手不碰抽屜', ({ when, then, and }) => {
     when('刷卡付帳進行到一半', (w) => { w.mid = payHands(0.45, true) })
     then('客人的手伸向讀卡機', (w) => { expect(w.mid.with).toBe('card'); expect(w.mid.reach).toBe(1) })
-    and('收銀員的手不在抽屜', (w) => { expect(w.mid.cashier).toBe(null); expect(payHands(0.7, true).cashier).toBe(null) })
+    and('抽屜不出來，收銀員的手不碰抽屜', () => { expect(drawerOpens(true)).toBe(false) })
   })
 
   scenario('手是慢慢伸出去、慢慢收回的，不會一格就到', ({ then }) => {
@@ -235,6 +230,6 @@ feature('結帳時錢經過誰的手（第 1133 項）', () => {
   })
 
   scenario('沒有在付帳時誰的手都不在錢上', ({ then }) => {
-    then('k 小於 0 時什麼都沒有', () => { expect(payHands(-1, false)).toEqual({ reach: 0, with: null, cashier: null }) })
+    then('k 小於 0 時什麼都沒有', () => { expect(payHands(-1, false)).toEqual({ reach: 0, with: null }) })
   })
 })

@@ -1,4 +1,4 @@
-import { memo, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -20,7 +20,7 @@ import { beep, behindBody, chime, DRAWER_FRONT, DRAWER_KEY, showKeyTip, turnKey,
 import { Movable } from '@/shops/grill/editor/Movable'
 import { getEdit } from '@/shops/grill/edit'
 import { changeOf, CoinPile, CoinStack, isNote, NoteStack, type CoinKind, type Note } from '@/shops/grill/till/Cash'
-import { payHands, takeOut, type Denom } from '@/game/money/till'
+import { CHANGE_STEPS, newTrayNow, NOTE_STEPS, payHands, takeOut, TRAY_BEATS, trayAt, type Denom, type TrayNow } from '@/game/money/till'
 import { TILL_CASH, TILL_STATE, POINTER_HINT, tipOver, PAY_REACH, PAY_HANDS, TILL_COUNT, TILL_PREP } from '@/shops/grill/bar'
 import { tl } from '@/data/i18n'
 import { PEOPLE_SCALE } from './staffPoses'
@@ -106,9 +106,11 @@ function RegisterImpl({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
       <group position={[-0.38, top, 0.12]}><TillDeskPiece name="TillPrinter" /></group>
       </group>
       </StaticBatch></Movable>
-      <Movable id="till-tray" label="找零盤" baseTurn={[0, 90, 0]}><StaticBatch plain>
+      <Movable id="till-tray" label="找零盤" baseTurn={[0, 180, 0]}><StaticBatch plain>
       <group position={at} rotation-y={yaw}>
       {/* the change tray (カルトン, blender/tilldesk.py): black resin, its floor ribbed, ありがとうございました in gold along its edge */}
+      {/* (item 1382, the owner's 「請將零錢盤移至平板後方」: on the walnut stand before the tablet's back, between the pen cup and the card
+          reader (edit.ts's BASES), its lettered edge turned to the customer; each of them reaches it from their side, RegisterLive's) */}
       <group position={[0.0, top, -0.4]}><TillDeskPiece name="TillTray" /></group>
       </group>
       </StaticBatch></Movable>
@@ -219,19 +221,37 @@ const COIN_Z = -0.079, COIN_Y = 0.02, COIN_TILT = -0.12
 /** a point in the insert (the drawer's frame), in the till's frame, with the drawer out as far as `open` (into `out`, or a new one) */
 const insertToTill = (ix: number, iy: number, iz: number, top: number, open: number, out = new THREE.Vector3()) =>
   out.set(0.05 - ix * REG_SC, top + iy * REG_SC, 0.06 - (iz - 0.24 * open) * REG_SC)
-/** where the coin tray's middle is, and how far down the till's top its dish is, in the till's frame */
-const TRAY_AT = { x: 0.0, z: -0.4, y: 0.0215 }
 const smooth = (e0: number, e1: number, x: number) => THREE.MathUtils.smoothstep(x, e0, e1)
-/** (item 1133) where the note's held out over the coin tray, toward the customer, before it's laid down (the register's frame, off TRAY_AT);
- * how far over the card reader's face a card's held (the world); the cashier's hands at the drawer: the left on its front, along from the
- * right and toward them (the register's frame, off the money's place) */
-const NOTE_HELD = new THREE.Vector3(0, 0.1, -0.16), CARD_UP = 0.05, DRAWER_LEFT = new THREE.Vector3(-0.11, 0.01, 0.06)
-const PAY_V = new THREE.Vector3(), PAY_H = new THREE.Vector3()
+/** (item 1133) how far over the card reader's face a card's held (the world) */
+// (item 1356: the note held out over the tray and the cashier's hands at the drawer (NOTE_HELD, DRAWER_LEFT, off TRAY_AT, the tray's old
+// place before the register: the owner's since put it at the till's end, and the money was laid where it had been) went with the tray's way)
+const CARD_UP = 0.05
+const PAY_H = new THREE.Vector3()
+/** (item 1382) the money in the customer's hand, put with their hand as their figure says where it is (bar's PAY_REACH.follow), in the same
+ * frame: the note on its way down to the tray (`note`, how far it's let go of, 0..1; below 0 not in their hand) and their change on its way
+ * up off it (`change`, how far it's taken up), the tray's places for each, and the register's frame; RegisterLive's frame sets them, before
+ * their figure's (a customer's figure comes after the till's, and their hand's put in their own frame) */
+const CUST_HELD = { note: -1, change: -1, noteTray: new THREE.Vector3(), changeTray: new THREE.Vector3(), tg: null as THREE.Object3D | null,
+  cg: null as THREE.Object3D | null, root: null as THREE.Object3D | null }
+const FOLLOW_H = new THREE.Vector3()
+function followHand(hand: THREE.Vector3) {
+  const h = CUST_HELD
+  if (!h.root || (h.note < 0 && h.change < 0)) return
+  h.root.worldToLocal(FOLLOW_H.copy(hand))
+  if (h.note >= 0 && h.tg) {
+    h.tg.position.lerpVectors(FOLLOW_H, h.noteTray, h.note)
+    h.tg.position.y += Math.sin(Math.PI * h.note) * 0.03
+  }
+  if (h.change >= 0 && h.cg) {
+    h.cg.position.copy(h.changeTray).lerp(FOLLOW_H, h.change)
+    h.cg.position.y += Math.sin(Math.PI * h.change) * 0.02
+  }
+}
 /** (item 1213) the owner taking the drawer up after closing, sat in the cashier's chair (TILL_COUNT): where his bank bag lies on the
  * counter (its middle), beside the drawer on his left (the till's -x), turned a quarter round, its length toward the register: clear of the
  * open drawer's front (1.6 cm) and of the desk mat behind (5 cm), on the counter's marble to its near edge (at (-0.16, 0.4), lain across,
  * the open drawer's tray went over 13 cm of it); where the notes are counted in his hands, before his chest over the
- * drawer's front (out past his belly: at 0.53 they were 0.14 inside it, tests/e2e/_till1213sink.mjs); and the drawer's front's middle off the 100s' cup (as the cashier's left hand on it: DRAWER_LEFT) (the till's frame, the
+ * drawer's front (out past his belly: at 0.53 they were 0.14 inside it, tests/e2e/_till1213sink.mjs); and the drawer's front's middle off the 100s' cup (as the cashier's left hand was on it as she was paid, item 1133) (the till's frame, the
  * heights over its top) */
 const BAG_AT = new THREE.Vector3(-0.21, 0, 0.34), COUNT_AT = new THREE.Vector3(0.06, 0.13, 0.39), FRONT_OFF = new THREE.Vector3(0, 0.01, 0.06)
 const COUNT_S = new THREE.Vector3()
@@ -242,7 +262,7 @@ const COUNT_S = new THREE.Vector3()
  * wide as two of the drawer's cups doesn't go down into one: it comes down onto its walls' tops (over `top`: the coins' 0.039, the notes'
  * 0.05, measured with the drawer out), the fingers in it, and lifts off them PREP_LIFT going between compartments (and a little of it off
  * each note or pair), a pair of coins slid in toward her PREP_SLIDE. Her other hand along the drawer's front from the counting one, to her
- * left of it (as the cashier's left is on it as she's paying, DRAWER_LEFT: the two never pass each other), on its top edge (0.074 over
+ * left of it (as the cashier's left was on it as she was paid, item 1133: the two never pass each other), on its top edge (0.074 over
  * `top`, its middle in the insert's frame at PREP_FRONT_IZ), kept on it (from PREP_OTHER_MIN: the front's end is at -0.142) and the
  * counting hand kept PREP_APART along from it; pushing the drawer home, both palms on the front's face (out at PREP_PUSH_IZ), at the height
  * of its upper half. The cloth (a hand towel folded in two, the servers' rag's blue: as small as the boss's, 0.11 by 0.07 here (the till's
@@ -260,6 +280,96 @@ const PREP_CLOTH_GEO = new RoundedBoxGeometry(PREP_CLOTH[0], PREP_CLOTH[1], PREP
 const PREP_CLOTH_MAT = new THREE.MeshToonMaterial({ color: '#3f78b5' })
 if (typeof document !== 'undefined') { const g = new THREE.Group(); g.add(new THREE.Mesh(PREP_CLOTH_GEO, PREP_CLOTH_MAT)); warmLater(g) }
 const PREP_V = new THREE.Vector3(), PREP_W = new THREE.Vector3(), PREP_KEY = new THREE.Vector3(), PREP_NOW = newPrepNow()
+/**
+ * (item 1356, the owner's 「如果有找零錢的話，記得員工要拿零錢盤並把錢放在上面給客人，以及與客人的互動」, and item 1382, his 「放在零錢盤上給
+ * 彼此，請將零錢盤移至平板後方」) the change tray stays where it's put (on the walnut stand before the tablet's back), each of them reaching it
+ * from their own side as game/money/till's trayAt has it; in the till's frame (tests/e2e/_standgeo1382.mjs): the customer's hand up over the
+ * partition before them (its top 0.216 over the counter's, as high as the tops of their heads) and down to it; the cashier's round the pen
+ * cup, from by her (WAY_READY, clear of the drawer's end) along the gap between the register (its upper part's end at x -0.12, over its
+ * case's, -0.15) and the pen cup (its side at -0.257), her hand (11.6 cm across) in the middle of it, to between the omamori and the money
+ * tree's leaves (from z -0.065 and to -0.184), in the middle of that, on the customer's side of the pen cup and the omamori, and on to it;
+ * WAY_Y over the counter's top (over the stand's, 0.15, and the tray on it), rounding each corner WAY_ROUND short
+ */
+// (item 1382: at x -0.204 and z -0.135 her hand went 1 to 2 mm by the pen cup's side and 3 mm by the tree's leaves, tests/e2e/_tray1382.mjs)
+const WAY_X = -0.19, WAY_Y = 0.24, WAY_NEAR_Z = 0.3, WAY_FAR_Z = -0.125, WAY_ROUND = 0.05
+const WAY_READY = [-0.19, 0.13, 0.38] as const
+/** the height its money lies at (on the ribs of its floor, 3.6 mm up) and a note's thickness there (Cash's NoteStack) */
+const TRAY_FLOOR = 0.0038, NOTE_THICK = 0.0024
+/** (the cashier's other hand as she's at it: where it is as she sits idle, over the counter's top by her (on her right, before her chest),
+ * her working hand going about under it and before it. On the drawer's front, out with it as it came out (item 1238's palm as it pushes it
+ * home), it went 9.6 cm into her belly: out, the drawer's front comes to 1.6 cm off it; on the counter by her, between the drawer's end (x
+ * 0.242) and the partition's side, 0.7 to 2.1 cm into the partition's end post (9 cm there for a hand 10 across), tests/e2e/_tray1382.mjs) */
+const OTHER_REST = [0.14, 0.265, 0.415] as const
+/** (how much nearer her than the note's place in the drawer her working hand comes down onto the compartment's walls: over the note's place,
+ * the back of her hand went 3.9 cm into the register's front over the drawer, its face 2.1 cm behind the note's place with the drawer out;
+ * 5 cm nearer, 2 mm into the case's top edge; 6 cm nearer, the front of her hand came down by the back of the customer's display
+ * (RegCustDisplay) as near as nothing, and 6 mm into it, tests/e2e/_tray1382.mjs) */
+const SLOT_IN = 0.075
+/** the customer's hand over the tray's middle (its foot's) as they lay their note on it and as they take their change up off it; how high
+ * over the counter's top their hand goes, out over the partition to the tray and back (its top 0.216 over it; the hand's middle over it by
+ * the hand's half-height and 2 cm); how high the cashier's working hand comes up off the tray or out of the drawer */
+// (item 1356's PAYER_LIFT, 0.15, took it over the counter's edge and the bell before them to the tray at the till's bell end)
+const NOTE_HAND = 0.065, CHANGE_HAND = 0.065, PAYER_LIFT = 0.31, WORK_LIFT = 0.03
+/** how high the change lies on the tray under a hand on it, and how small it's gathered in a hand (its pieces drawn closer and smaller) */
+const CHANGE_PILE = 0.004, CHANGE_HELD = 0.7
+/** where she turns to as she's at it: between the tray's middle and the drawer's notes (with it out), TURN_DRAWER of the way to the drawer;
+ * how far she leans out over the till after her working hand (radians): LEAN_SOME whenever she's at it, and up to LEAN_MORE more as that
+ * hand's out further from her chair (from LEAN_NEAR to LEAN_FAR, the till's frame: the tray's some 0.95 from it); her little bow as they
+ * thank her */
+// (item 1382: LEAN_MORE 0.45 while she was bent at a standing one's waist, her middle swung back under her and her head barely out; rocked
+// forward in her chair about her middle (roasting/crewWalk's SEAT_BEND), at 0.51 she went out 29 degrees, her head 20 cm out over the
+// register, tests/e2e/_trayshot1382.mjs)
+const TURN_DRAWER = 0.5, LEAN_SOME = 0.06, LEAN_MORE = 0.32, LEAN_NEAR = 0.5, LEAN_FAR = 0.85, PAY_BOW = 0.14
+/** where each piece of the change lies on the tray, its own frame (x along it): the notes along its length on the customer's side (+z, its
+ * lettered edge, turned to them), the coins in a row or two of up to five beside them (or in its middle, with no notes) */
+const changeNoteAt = (i: number): [number, number, number] => [0.004 * i, NOTE_THICK * i, 0.031]
+function changeCoinAt(j: number, n: number, notes: boolean): [number, number, number] {
+  const rows = n > 5 ? 2 : 1, first = Math.ceil(n / rows), row = j < first ? 0 : 1, inRow = row ? n - first : first, i = row ? j - first : j
+  const z = notes ? (rows === 1 ? -0.03 : row ? -0.048 : -0.022) : rows === 1 ? 0 : row ? -0.016 : 0.016
+  return [(i - (inRow - 1) / 2) * 0.03, 0, z]
+}
+/** (the payment by the tray now; the tray's frame in the till's and its turn (its place, its scale); when the customer's note's gone into the
+ * drawer, and when the cashier's laid the change) */
+const TRAY_NOW = newTrayNow()
+const TRAY_M = new THREE.Matrix4(), TRAY_Q = new THREE.Quaternion(), TRAY_H = new THREE.Vector3(), TRAY_S = new THREE.Vector3()
+const NOTE_END = TRAY_BEATS.find(([b]) => b === 'note')![2], CHANGE_END = TRAY_BEATS.find(([b]) => b === 'change')![2]
+const TV_A = new THREE.Vector3(), TV_B = new THREE.Vector3(), TV_C = new THREE.Vector3(), TV_Q = new THREE.Vector3(), TV_R = new THREE.Vector3()
+const TV_S = new THREE.Vector3()
+const CASH_A = new THREE.Vector3(), CASH_B = new THREE.Vector3(), PAYER_AT = new THREE.Vector3(), MONEY_Q = new THREE.Quaternion(), SLOT_Q = new THREE.Quaternion()
+const SEAT_W = new THREE.Vector3(), SEAT_P = new THREE.Vector3(), SEAT_F = new THREE.Vector3(), TURN_AT = new THREE.Vector3()
+const UP = new THREE.Vector3(0, 1, 0)
+/** (item 1356) the tray's frame in the till's, where its piece is (its Movable's: moved in edit mode, the hands go to it there; a batch's
+ * originals' world matrices worked out afresh, not kept up) */
+function trayFrames(root: THREE.Object3D, obj: THREE.Object3D) {
+  obj.updateWorldMatrix(true, false)
+  TRAY_M.copy(root.matrixWorld).invert().multiply(obj.matrixWorld)
+  TRAY_M.decompose(TRAY_H, TRAY_Q, TRAY_S)
+}
+/** a point on the tray, its own frame, in the till's frame */
+const onTray = (x: number, y: number, z: number, out: THREE.Vector3) => out.set(x, y, z).applyMatrix4(TRAY_M)
+/** (the points the cashier's hand goes through along a way, filled as it's wanted: up to five; and a point worked out along it) */
+const WAY_PTS = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]
+const WAY_V = new THREE.Vector3()
+/** the point `s` along the way through the first `n` of WAY_PTS, by its length (held to its ends) */
+function wayPoint(n: number, s: number, out: THREE.Vector3) {
+  if (s <= 0) return out.copy(WAY_PTS[0])
+  for (let i = 1; i < n; i++) {
+    const d = WAY_PTS[i].distanceTo(WAY_PTS[i - 1])
+    if (s <= d) return out.lerpVectors(WAY_PTS[i - 1], WAY_PTS[i], d > 1e-9 ? s / d : 1)
+    s -= d
+  }
+  return out.copy(WAY_PTS[n - 1])
+}
+/** her hand `t` (0 to 1) of the way along the first `n` of WAY_PTS, setting off and coming in gently, and round its corners (the points
+ * WAY_ROUND before and after where it is averaged in: none at its ends) */
+function alongWay(n: number, t: number, out: THREE.Vector3) {
+  let len = 0
+  for (let i = 1; i < n; i++) len += WAY_PTS[i].distanceTo(WAY_PTS[i - 1])
+  const s = smooth(0, 1, t) * len, r = Math.min(WAY_ROUND, s, len - s)
+  wayPoint(n, s, out).multiplyScalar(2)
+  out.add(wayPoint(n, s - r, WAY_V)).add(wayPoint(n, s + r, WAY_V))
+  return out.multiplyScalar(0.25)
+}
 const NO_RAY = () => {}
 /** (item 1133) whether the paying customer's figure has said where their hand is just now (PAY_REACH.hand: their money's held there) */
 const handNow = () => PAY_REACH.id >= 0 && PAY_REACH.id === TILL_STATE.payer && performance.now() - PAY_REACH.handAt < 250
@@ -296,6 +406,15 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
   const change = useRef<THREE.Group>(null)
   // (in development: the note and the change as they go about, for item 1133's probe of whose hand they're in)
   if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __payMoney: { tender, change } })
+  // (item 1382: the money in the customer's hand put with it as their figure puts it (followHand), till the till's gone)
+  useEffect(() => {
+    PAY_REACH.follow = followHand
+    return () => {
+      if (PAY_REACH.follow === followHand) PAY_REACH.follow = null
+      CUST_HELD.note = CUST_HELD.change = -1
+      CUST_HELD.tg = CUST_HELD.cg = CUST_HELD.root = null
+    }
+  }, [])
   const open = useRef(0)
   const vel = useRef(0)
   const innerShown = useRef<boolean | null>(null)
@@ -337,6 +456,10 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
   const prepKey = useRef<THREE.Object3D | null>(null)
   const prepKeyed = useRef(false)
   const prepCloth = useRef<THREE.Mesh>(null)
+  /** (item 1356) the change tray's piece (TillDesk's TillTray), found as it's first wanted; the cashier's chair's mark (how she sits: the way
+   * she's turned from) */
+  const trayObj = useRef<THREE.Object3D | null>(null)
+  const seatMark = useRef<THREE.Object3D | null>(null)
   useFrame((fr, delta) => {
     // (the drawer: out while a customer's paying, or when it's been clicked open, easing out and in)
     // (a spring: opening, the latch lets go and it shoots out, runs a little past where it stops and settles back; shutting, it's pushed home and
@@ -389,62 +512,186 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
       sl.visible = t >= 0 && t <= 20
       if (sl.visible) { sl.scale.y = Math.max(0.01, smooth(0, 0.3 + 0.4 * REGISTER.printLen, t) * REGISTER.printLen); sl.position.y = 0.2185 }
     }
-    // (the note laid on the tray, then taken into its place in the drawer)
-    const tg = tender.current
+    // (item 1356, the owner's 「如果有找零錢的話，記得員工要拿零錢盤並把錢放在上面給客人，以及與客人的互動」, and item 1382, his 「放在零錢盤上
+    // 給彼此」: cash is paid by the change tray (TILL_STATE.tray) where it stands, as game/money/till's trayAt has it in the payment's own time:
+    // the customer reaches over the partition and lays their note on it; the cashier's hand goes round the pen cup to it, takes the note into
+    // the drawer, takes their change out and lays it on it; they take it up; their hands and hers, her turn and lean, their nod. (Item 1133's
+    // had the note and the change laid where the tray had been, before the register; item 1356's first go slid the tray to her and back)
+    const tg = tender.current, cg = change.current
+    const payer = TILL_STATE.payer, root = tg?.parent
+    let tn: TrayNow | null = null
+    if (TILL_STATE.tray && payer >= 0 && k >= 0 && root && !getEdit().on) {
+      if (!trayObj.current?.parent) trayObj.current = fr.scene.getObjectByName('TillTray') ?? null
+      if (trayObj.current) tn = trayAt(k, TRAY_NOW)
+    }
+    if (tn) {
+      trayFrames(root!, trayObj.current!)
+      // (the customer's hand: over the tray's middle with their note, or for their change; up over the partition on its way out to it and
+      // back (`lift`))
+      onTray(0, tn.grip === 'note' ? NOTE_HAND : CHANGE_HAND, 0, PAYER_AT)
+      if (tn.lift > 0) PAYER_AT.y += Math.max(0, top + PAYER_LIFT - PAYER_AT.y) * tn.lift
+      // (the cashier's: her other hand where it is as she sits idle (OTHER_REST); her working hand by her, ready, where what it's at doesn't
+      // take it)
+      CASH_B.set(OTHER_REST[0], top + OTHER_REST[1], OTHER_REST[2])
+      CASH_A.set(WAY_READY[0], top + WAY_READY[1], WAY_READY[2])
+    }
+    // (her working hand: round to the tray along her way (WAY_*), the note taken up off it, carried back round and down into its place in the
+    // drawer and let go of in it; the change taken up out of its cup (or its note's compartment), carried round to the tray, laid on it, and
+    // back round to by her (NOTE_STEPS, CHANGE_STEPS); the money under it while it's in it)
+    let held: 'note' | 'change' | null = null, noteIn = -1, layT = 1
+    const nTender = Math.max(1, pay.tender.length), tenderH = NOTE_THICK * nTender
+    if (tn?.work) {
+      const t = tn.workT
+      // (the note's place in the drawer, and the hand on the compartment's walls over it)
+      insertToTill(NOTE_X[pay.tender[0] ?? 1000], NOTE_Y + 0.011, NOTE_Z, top, open.current, TV_R)
+      const slotHand = top + PREP_RIM.note + PREP_UNDER
+      if (tn.work === 'note') {
+        const S = NOTE_STEPS, mid = (S.over + S.pick) / 2
+        // (over the note on the tray)
+        onTray(0, TRAY_FLOOR + tenderH + PREP_UNDER + WORK_LIFT, 0, TV_Q)
+        if (t < S.over) {
+          WAY_PTS[0].copy(CASH_A)
+          WAY_PTS[1].set(WAY_X, top + WAY_Y, WAY_NEAR_Z)
+          WAY_PTS[2].set(WAY_X, top + WAY_Y, WAY_FAR_Z)
+          WAY_PTS[3].copy(TV_Q)
+          alongWay(4, t / S.over, CASH_A)
+        } else if (t < mid) CASH_A.copy(TV_Q).setY(TV_Q.y - WORK_LIFT * smooth(S.over, mid, t))
+        else if (t < S.pick) { CASH_A.copy(TV_Q).setY(TV_Q.y - WORK_LIFT * (1 - smooth(mid, S.pick, t))); held = 'note'; layT = 0 }
+        else if (t < S.carried) {
+          const e = (t - S.pick) / (S.carried - S.pick)
+          WAY_PTS[0].copy(TV_Q)
+          WAY_PTS[1].set(WAY_X, top + WAY_Y, WAY_FAR_Z)
+          WAY_PTS[2].set(WAY_X, top + WAY_Y, WAY_NEAR_Z)
+          WAY_PTS[3].set(TV_R.x, slotHand, TV_R.z + SLOT_IN)
+          alongWay(4, e, CASH_A)
+          held = 'note'
+          layT = smooth(0, 1, e)
+        } else { noteIn = smooth(S.carried, 1, t); CASH_A.set(TV_R.x, slotHand + WORK_LIFT * noteIn, TV_R.z + SLOT_IN) }
+      } else {
+        const S = CHANGE_STEPS, mid = (S.reach + S.pick) / 2, first = pay.change[0]
+        // (over the tray where the change is laid; up off the note's place in the drawer)
+        onTray(0, TRAY_FLOOR + CHANGE_PILE + PREP_UNDER + WORK_LIFT, 0, TV_C)
+        TV_B.set(TV_R.x, slotHand + WORK_LIFT, TV_R.z + SLOT_IN)
+        // (given exactly: nothing to lay, the hand back by her from the drawer)
+        if (first === undefined) CASH_A.lerpVectors(TV_B, CASH_A, smooth(0, 0.4, t))
+        else {
+          const cup = isNote(first) ? undefined : COIN_CUPS.find(([c]) => c === first)
+          if (cup) insertToTill(cup[1], 0, COIN_Z, top, open.current, TV_Q).setY(top + PREP_RIM.coin + PREP_UNDER)
+          else { insertToTill(NOTE_X[first as Note], 0, NOTE_Z, top, open.current, TV_Q).setY(slotHand); TV_Q.z += SLOT_IN }
+          if (t < S.reach) CASH_A.copy(TV_B).lerp(TV_A.copy(TV_Q).setY(TV_Q.y + WORK_LIFT), smooth(0, S.reach, t))
+          else if (t < mid) CASH_A.copy(TV_Q).setY(TV_Q.y + WORK_LIFT * (1 - smooth(S.reach, mid, t)))
+          else if (t < S.pick) { CASH_A.copy(TV_Q).setY(TV_Q.y + WORK_LIFT * smooth(mid, S.pick, t)); held = 'change'; layT = 0 }
+          else if (t < S.carried) {
+            WAY_PTS[0].copy(TV_Q).setY(TV_Q.y + WORK_LIFT)
+            WAY_PTS[1].set(WAY_X, top + WAY_Y, WAY_NEAR_Z)
+            WAY_PTS[2].set(WAY_X, top + WAY_Y, WAY_FAR_Z)
+            WAY_PTS[3].copy(TV_C)
+            alongWay(4, (t - S.pick) / (S.carried - S.pick), CASH_A)
+            held = 'change'
+            layT = 0
+          } else if (t < S.laid) { layT = smooth(S.carried, S.laid, t); CASH_A.copy(TV_C).setY(TV_C.y - WORK_LIFT * layT); held = 'change' }
+          else {
+            // (back round to by her, ready)
+            WAY_PTS[0].copy(TV_C)
+            WAY_PTS[1].set(WAY_X, top + WAY_Y, WAY_FAR_Z)
+            WAY_PTS[2].set(WAY_X, top + WAY_Y, WAY_NEAR_Z)
+            WAY_PTS[3].copy(CASH_A)
+            alongWay(4, (t - S.laid) / (1 - S.laid), CASH_A)
+          }
+        }
+      }
+    }
+    // (the note: in the customer's hand as it comes out to the tray (their figure saying where the hand is, or where it's sent), let go of down
+    // onto the tray's middle, there till the cashier takes it up, in her hand round to the drawer and into its place in it; gone once it's in)
+    CUST_HELD.note = -1
+    CUST_HELD.change = -1
+    CUST_HELD.tg = tg
+    CUST_HELD.cg = cg
+    CUST_HELD.root = root ?? null
     if (tg) {
-      tg.visible = k >= 0.33 && k < 0.64
-      if (tg.visible) {
-        const t = smooth(0.54, 0.64, k)
-        const kind = pay.tender[0] ?? 1000
-        // (its slot in the drawer, in the till's frame: the drawer's own place, less how far out it's drawn)
-        const slot = insertToTill(NOTE_X[kind], NOTE_Y + 0.011, NOTE_Z, top, open.current)
-        // (item 1133: from the customer's hand, held out over the tray's near side, laid down on it; it was let down out of the air)
-        const tray = new THREE.Vector3(TRAY_AT.x, top + TRAY_AT.y, TRAY_AT.z)
-        // (held in the customer's hand as it's out over the counter, let go of over the tray and down onto it; their figure not saying where
-        // the hand is, held out over the tray's near side)
-        const drop = smooth(0.4, 0.46, k)
-        if (drop < 1 && handNow() && tg.parent) { tray.lerpVectors(tg.parent.worldToLocal(PAY_H.copy(PAY_REACH.hand)), tray, drop); tray.y += Math.sin(Math.PI * drop) * 0.03 }
-        else tray.addScaledVector(NOTE_HELD, 1 - smooth(0.38, 0.44, k))
-        tg.position.lerpVectors(tray, slot, t)
-        tg.position.y += Math.sin(Math.PI * t) * 0.07
-        tg.rotation.y = THREE.MathUtils.lerp(Math.PI + 0.12, Math.PI / 2, t)
+      tg.visible = !!tn && k >= 0.33 && (tn.work === 'note' || (tn.work === null && k < NOTE_END))
+      if (tg.visible && tn) {
+        onTray(0, TRAY_FLOOR, 0, TV_S)
+        MONEY_Q.setFromAxisAngle(UP, 0.1).premultiply(TRAY_Q)
+        SLOT_Q.setFromAxisAngle(UP, Math.PI / 2)
+        tg.quaternion.copy(MONEY_Q)
+        if (k < 0.46) {
+          const drop = smooth(0.4, 0.46, k)
+          tg.position.lerpVectors(handNow() ? root!.worldToLocal(PAY_H.copy(PAY_REACH.hand)) : PAYER_AT, TV_S, drop)
+          tg.position.y += Math.sin(Math.PI * drop) * 0.03
+          if (handNow()) { CUST_HELD.note = drop; CUST_HELD.noteTray.copy(TV_S) }
+        } else if (held === 'note') {
+          tg.position.copy(CASH_A).setY(CASH_A.y - PREP_UNDER - tenderH)
+          tg.quaternion.slerp(SLOT_Q, layT)
+        } else if (noteIn >= 0) {
+          tg.position.set(TV_R.x, top + PREP_RIM.note - tenderH, TV_R.z + SLOT_IN).lerp(TV_R, noteIn)
+          tg.quaternion.copy(SLOT_Q)
+        } else tg.position.copy(TV_S)
       }
     }
-    // (the change: taken out of the drawer's coin cups and notes while it's open, carried over to the tray, and taken away by the customer)
-    const cg = change.current
+    // (the change: in her hand from its cup, gathered, carried round and laid out on the tray; there till the customer takes it up into their
+    // hand, and put away as their hand goes back)
     if (cg) {
-      cg.visible = k >= 0.64 && k < 0.95
-      if (cg.visible) {
-        const t = smooth(0.64, 0.74, k)
-        const from = insertToTill(COIN_CUPS[1][1], COIN_Y + 0.007, COIN_Z, top, open.current)
-        const to = new THREE.Vector3(TRAY_AT.x, top + TRAY_AT.y, TRAY_AT.z)
-        cg.position.lerpVectors(from, to, t)
-        cg.position.y += Math.sin(Math.PI * t) * 0.06
-        // (item 1133: taken up off the tray into the customer's hand, out over it (their figure not saying where the hand is: over its near
-        // side); it went straight up into the air)
-        const up = smooth(0.88, 0.94, k)
-        if (up > 0) cg.position.lerp(handNow() && cg.parent ? cg.parent.worldToLocal(PAY_H.copy(PAY_REACH.hand)) : PAY_H.set(TRAY_AT.x, top + TRAY_AT.y, TRAY_AT.z).add(NOTE_HELD), up)
+      cg.visible = !!tn && pay.change.length > 0 && (held === 'change' || (tn.work === 'change' && tn.workT >= CHANGE_STEPS.laid) || k >= CHANGE_END)
+        && !(tn.taken >= 1 && tn.reach < 0.98)
+      if (cg.visible && tn) {
+        cg.quaternion.copy(TRAY_Q)
+        if (held === 'change') {
+          cg.position.copy(CASH_A).setY(CASH_A.y - PREP_UNDER - CHANGE_PILE)
+          cg.scale.setScalar(CHANGE_HELD + (1 - CHANGE_HELD) * layT)
+        } else {
+          onTray(0, TRAY_FLOOR, 0, cg.position)
+          if (tn.taken > 0) {
+            if (handNow()) { CUST_HELD.change = tn.taken; CUST_HELD.changeTray.copy(cg.position) }
+            cg.position.lerp(handNow() ? root!.worldToLocal(PAY_H.copy(PAY_REACH.hand)) : PAYER_AT, tn.taken)
+            cg.position.y += Math.sin(Math.PI * tn.taken) * 0.02
+          }
+          cg.scale.setScalar(1 - (1 - CHANGE_HELD) * tn.taken)
+        }
       }
     }
-    // (item 1133, the owner's 「角色間行為避免僵硬」: the money changes hands. The payer's hand out with their note, over the tray's near side
-    // and down onto it, and later up off it with their change; a card held out to the reader while it's paid. The cashier's at the drawer
-    // while it's out: the right at the note's place in it as the note goes in, then at the coins' cups as the change is taken out, the left
-    // on its front. The note and the change went from the customer to the till and back by themselves, no hand near them)
-    // (when whose hand is on what: game/money/till's payHands)
-    const payer = TILL_STATE.payer, root = tg?.parent, ph = payHands(payer >= 0 && root ? k : -1, TILL_STATE.card)
-    let reach = ph.reach
-    if (ph.with === 'card') {
-      if (!reader.current?.parent) reader.current = fr.scene.getObjectByName('TillCardReader') ?? null
-      if (reader.current) { reader.current.getWorldPosition(PAY_REACH.at); PAY_REACH.at.y += CARD_UP } else reach = 0
-    } else if ((ph.with === 'note' || ph.with === 'change') && root) root.localToWorld(PAY_REACH.at.set(TRAY_AT.x, top + TRAY_AT.y + 0.03, TRAY_AT.z))
-    PAY_HANDS.on = !!ph.cashier && !!root
-    if (PAY_HANDS.on) {
-      if (ph.cashier === 'note') PAY_V.copy(insertToTill(NOTE_X[pay.tender[0] ?? 1000], NOTE_Y + 0.011, NOTE_Z, top, open.current))
-      else PAY_V.copy(insertToTill(COIN_CUPS[1][1], COIN_Y + 0.007, COIN_Z, top, open.current))
-      root!.localToWorld(PAY_HANDS.right.copy(PAY_V))
-      root!.localToWorld(PAY_HANDS.left.copy(PAY_V).add(DRAWER_LEFT))
+    // (item 1133, the owner's 「角色間行為避免僵硬」: the money changes hands, no money going from one to the other by itself. By the tray, the
+    // customer's hand where trayAt has it (not out a second time when there's no change to take); a card held out to the reader while it's paid
+    // (payHands))
+    let reach = 0
+    if (tn) {
+      reach = tn.grip === 'change' && TILL_STATE.change <= 0 ? 0 : tn.reach
+      if (reach > 0) root!.localToWorld(PAY_REACH.at.copy(PAYER_AT))
+    } else {
+      const ph = payHands(payer >= 0 && root && TILL_STATE.card ? k : -1, true)
+      reach = ph.reach
+      if (ph.with === 'card') {
+        if (!reader.current?.parent) reader.current = fr.scene.getObjectByName('TillCardReader') ?? null
+        if (reader.current) { reader.current.getWorldPosition(PAY_REACH.at); PAY_REACH.at.y += CARD_UP } else reach = 0
+      }
     }
     if (reach > 0) { PAY_REACH.id = payer; PAY_REACH.k = reach } else if (PAY_REACH.id >= 0) { PAY_REACH.id = -1; PAY_REACH.k = 0 }
+    PAY_REACH.nod = tn ? tn.nod : 0
+    PAY_REACH.nodId = tn && tn.nod > 0 ? payer : -1
+    // (the cashier's hands while she's at it: her working hand where it's at, her other where it is idle; turned from how she sits round
+    // to between the tray and the drawer, and leant out after her working hand as far as it's out from her chair, while she's at it
+    // (`engaged`); sat back once it's back, and a little bow with the customer's thanks)
+    PAY_HANDS.on = !!tn && tn.hands
+    if (PAY_HANDS.on) { root!.localToWorld(PAY_HANDS.right.copy(CASH_A)); root!.localToWorld(PAY_HANDS.left.copy(CASH_B)) }
+    let payTurn = 0, payLean = 0
+    if (tn && tn.engaged > 0) {
+      if (!seatMark.current?.parent) seatMark.current = fr.scene.getObjectByName('cashier-seat') ?? null
+      const sm = seatMark.current
+      if (sm) {
+        root!.worldToLocal(SEAT_P.copy(sm.getWorldPosition(SEAT_W)))
+        root!.worldToLocal(SEAT_F.set(0, 0, -1).transformDirection(sm.matrixWorld).add(SEAT_W)).sub(SEAT_P)
+        // (item 1382: turned to between the tray and the drawer all the while she's at it, not after her working hand as it goes: turned only
+        // as she sets to and as she sits back, her hand ready by her. StaffFigure puts her hands where they're sent with her turned as she
+        // was, before roasting/crewWalk turns her on in the frame; turned after her hand as it went, it was thrown 4 to 14 cm across its way,
+        // into the register's side in the gap by the pen cup, tests/e2e/_tray1382.mjs)
+        onTray(0, 0, 0, TURN_AT)
+        TV_A.lerpVectors(TURN_AT, insertToTill(NOTE_X[1000], 0, NOTE_Z, top, 1, TV_B), TURN_DRAWER).sub(SEAT_P)
+        payTurn = Math.atan2(SEAT_F.z * TV_A.x - SEAT_F.x * TV_A.z, SEAT_F.x * TV_A.x + SEAT_F.z * TV_A.z) * tn.engaged
+        payLean = (LEAN_SOME + LEAN_MORE * smooth(LEAN_NEAR, LEAN_FAR, Math.hypot(CASH_A.x - SEAT_P.x, CASH_A.z - SEAT_P.z))) * tn.engaged
+      }
+    }
+    PAY_HANDS.turn = payTurn
+    PAY_HANDS.lean = payLean + (tn ? Math.sin(Math.PI * tn.bow) * PAY_BOW : 0)
     // (item 1213: the owner at the drawer after closing: where his hand goes for the compartment or cup he's at, with the drawer as far out
     // as it is (its money a little over the insert's floor, as the cashier's), where his bag's held and where the notes are counted, the world's)
     if (TILL_COUNT.on && root) {
@@ -534,14 +781,15 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
     <group position={at} rotation-y={yaw}>
       {/* (the note the customer lays down: on the coin tray's dish) */}
       <group ref={tender} visible={false}>
-        {pay.tender.map((v, i) => <NoteStack key={i} kind={v} n={1} position={[i * 0.006, i * 0.0016, i * 0.008]} rotation-y={0.07 * i} />)}
+        {pay.tender.map((v, i) => <NoteStack key={i} kind={v} n={1} position={[i * 0.006, i * NOTE_THICK, i * 0.006]} rotation-y={0.07 * i} />)}
       </group>
       {/* (item 1238: the cashier's cloth, out as she wipes the counter before the doors open) */}
       <mesh ref={prepCloth} name="till-prep-cloth" geometry={PREP_CLOTH_GEO} material={PREP_CLOTH_MAT} visible={false} raycast={NO_RAY} />
-      {/* (the change on the tray: the notes first, then the coins in rows) */}
+      {/* (the change on the tray (item 1356: laid out in the tray's own frame, its group turned as the tray is): the notes along it, the coins
+          in a row or two beside them) */}
       <group ref={change} visible={false}>
-        {noteList.map((v, i) => <NoteStack key={`n${i}`} kind={v} n={1} position={[0.04, i * 0.0016, 0.0]} rotation-y={Math.PI + 0.1} />)}
-        {coinList.map((v, j) => <CoinStack key={`c${j}`} kind={v} n={1} position={[-0.08 + (j % 4) * 0.032, 0, (Math.floor(j / 4) - 0.5) * 0.045]} />)}
+        {noteList.map((v, i) => <NoteStack key={`n${i}`} kind={v} n={1} position={changeNoteAt(i)} rotation-y={i % 2 ? -0.05 : 0.05} />)}
+        {coinList.map((v, j) => <CoinStack key={`c${j}`} kind={v} n={1} position={changeCoinAt(j, coinList.length, noteList.length > 0)} />)}
       </group>
       <group position={[0.05, top, 0.06]} rotation-y={Math.PI} scale={REG_SC}>
         {/* the drawer: its front panel (a lock, the label, a pull slot) and its tray behind it, in one piece that comes out; clicked, it opens */}

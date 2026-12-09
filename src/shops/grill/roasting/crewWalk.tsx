@@ -15,6 +15,14 @@ import { FREEZER, FREEZER_HELD } from '@/shops/grill/decor/Decor'
 import { TAKEOUT_STAND, BAG_HANDS, PAY_HANDS, TILL_PREP } from '@/shops/grill/bar'
 /** (item 1134) how far the cashier leans out over the till as she holds a takeaway's bag out to its customer (radians) */
 const GIVE_LEAN = 0.2
+/** (item 1382) the cashier rocked forward in her chair as she leans out to the change tray, bent low about her middle and not at a standing
+ * figure's waist: where she's bent, of her height from her seat (StaffFigure's leanAt: its LEAN_WAIST, 0.55, otherwise), how far she's
+ * lifted for her bottom's front tipped down into the seat (the world's measure: StaffFigure tips her about her seat, sat back SAT_TIP), and
+ * how far she's leant before she's bent there (from SEAT_FROM, wholly at SEAT_TO: sat back at her drawer, leant LEAN_SOME (0.06), she's
+ * bent at her waist as she always was) */
+const SEAT_BEND = 0.15, WAIST_BEND = 0.55, SAT_TIP = 0.07, SEAT_ROUND = 0.57, SEAT_FROM = 0.07, SEAT_TO = 0.12
+/** (item 1382) the cashier's figure's body (StaffFigure's, its tip and its squash as it's drawn this frame), found once */
+const FIG_BODY = new WeakMap<THREE.Object3D, THREE.Object3D>()
 import { SHOP, clockIn, comeInNow, idleTick, paceOfStaff } from '@/game/world/shopState'
 import { aisleCornerOf, aisleOf, FIGURES, STAFF_DOOR_HOLD, CUBBY_KICK, KITCHEN_ROUTE, PLATER_OUT, HELPER_OUT, FETCHER, RICE, genkanY, ONIGIRI_TRAY, staffWayOut, doorOutOf, alongPath, pathLength, KITCHEN_FOLK, BAR_GATES, gateOf, GRILL_COUNTERS, GRILL_SCALE } from '@/shops/grill/bar'
 import { CHEF_SCALE, fromBar, toBar, floorAt } from './kitchen'
@@ -327,7 +335,11 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, childre
           // (the cashier at the till: turned round in the chair to the takeaway stand behind them, hands out with a bag (bar.ts's TAKEOUT_STAND))
           if (seat === 'cashier-seat') {
             TAKEOUT_STAND.cashierAt = performance.now()
-            o.rotation.y += TAKEOUT_STAND.turn * Math.PI * 0.8
+            // (items 1356 and 1382: and toward the change tray on the stand on her left (the till's -x) as she's at it, between it and the
+            // drawer (guestbar/register's PAY_HANDS.turn: her +y turns her that way), eased)
+            const payTurn = (o.userData.payTurn as number | undefined) ?? 0
+            o.userData.payTurn = payTurn + (PAY_HANDS.turn - payTurn) * Math.min(1, tick(dt) * 10)
+            o.rotation.y += TAKEOUT_STAND.turn * Math.PI * 0.8 + (o.userData.payTurn as number)
             o.userData.carry = TAKEOUT_STAND.carry
             // (item 1238, the owner's 「閉店時，有人物在店內時，應該要找事做。」: sat at the till before the doors open, nobody paying and no
             // bag out, getting it ready (game/staff/tillPrep): the day's change counted once, then the counter wiped till the doors open;
@@ -344,11 +356,39 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, childre
             // (item 1134: leaning out over the till with the bag as it's held out to its customer, and back, eased; item 1238: in a little to
             // what she's at as she gets the till ready)
             const lean = (o.userData.lean as number | undefined) ?? 0
-            const leanTo = Math.max(Math.sin((Math.PI / 2) * TAKEOUT_STAND.give) * GIVE_LEAN, prepHands ? TILL_PREP.lean : 0)
+            // (item 1356: out over the counter to the change tray, and a small bow as she sits back (PAY_HANDS.lean))
+            const leanTo = Math.max(Math.sin((Math.PI / 2) * TAKEOUT_STAND.give) * GIVE_LEAN, prepHands ? TILL_PREP.lean : 0, PAY_HANDS.lean)
             o.userData.lean = lean + (leanTo - lean) * Math.min(1, tick(dt) * 8)
+            // (item 1382: rocked forward in her chair as she leans out to the change tray, bent low about her middle: bent at a standing one's
+            // waist (StaffFigure's leanAt, 0.55 of her height), her bottom went 24 cm back through the chair's kumiko back, its top rail 9 cm
+            // into her; and tipped about her seat, her bottom's front went 5 to 6 cm down into its rush: lifted by as much, for the lean and the
+            // bend her figure drew this frame (before this), tests/e2e/_tray1382.mjs. Eased as her lean is, never a jump)
+            // (and for her figure's tip as it's drawn, not her lean alone, and its squash and stretch: as she says something of her own, a nod
+            // (0.16 more for half a second) and a squash (12% wider and lower about her seat, StaffFigure's), out over the tray her bottom's front
+            // went 2.6 cm further down; her bottom taken as round, squashed and stretched with her (at neither, as it was). And all through
+            // paying, however she's bent: her figure tips her about her seat however it bends her. Starting out from her drawer with the change,
+            // still bent at her waist (her lean short of SEAT_FROM) and tipped 0.3 with a stretch, her bottom's front went 1 cm down, then was
+            // lifted all at once as she was bent low (x2, a 40 ms frame). Eased in and out, never a jump; the takeaway's bag and the till's
+            // getting ready as they were)
+            const bend = (o.userData.leanAt as number | undefined) ?? WAIST_BEND
+            const paying = PAY_HANDS.on || PAY_HANDS.lean > 0.001
+            const liftK = (o.userData.liftK as number | undefined) ?? 0
+            o.userData.liftK = liftK + ((paying ? 1 : (WAIST_BEND - bend) / (WAIST_BEND - SEAT_BEND)) - liftK) * Math.min(1, tick(dt) * 8)
+            let fb = FIG_BODY.get(o)
+            if (!fb?.parent) { fb = o.getObjectByName('body'); if (fb) FIG_BODY.set(o, fb) }
+            const tip = fb ? fb.rotation.x : SAT_TIP + lean, sw = fb ? fb.scale.x : 1, sh = fb ? fb.scale.y : 1
+            o.position.y += SEAT_ROUND * (Math.cos(SAT_TIP) - 1 - sh * Math.cos(tip) + Math.hypot(sw * Math.sin(tip), sh * Math.cos(tip))) * liftK
+            // (bent low only as she leans out, at her waist again as she sits back: her drawer's out before her then, and bent low about her
+            // middle, her middle went 7 mm into its front; and so till she's sat back up from her bow, bent low as she started it)
+            o.userData.leanAt = paying || bend < WAIST_BEND
+              ? WAIST_BEND - (WAIST_BEND - SEAT_BEND) * THREE.MathUtils.smoothstep(o.userData.lean as number, SEAT_FROM, SEAT_TO) : WAIST_BEND
             // (item 1131: their hands at the bag's handles while it's held out, lifting it over the till's partition (GuestBar3D's BAG_HANDS))
             // (item 1133: and at the register's drawer as a customer's note goes into it and their change comes out (guestbar/register's))
             o.userData.handsAt = TAKEOUT_STAND.give > 0 ? BAG_HANDS : PAY_HANDS.on ? PAY_HANDS : prepHands ? TILL_PREP : undefined
+            // (items 1356 and 1382: each of her hands kept to its own place while she's at the change tray (StaffFigure's handsKeep): matched to
+            // them by where they are across her, her working hand and her other swapped as it went over to the drawer's notes past the other,
+            // each 28 cm in a frame, tests/e2e/_tray1382.mjs)
+            o.userData.handsKeep = TAKEOUT_STAND.give <= 0 && PAY_HANDS.on ? true : undefined
           }
           return
         }
