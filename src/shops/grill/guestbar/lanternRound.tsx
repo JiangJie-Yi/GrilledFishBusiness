@@ -2,14 +2,18 @@
 // at night on the gravel: its paper came on by itself): each evening he walks out of the door, down its steps and along the gravel before
 // them to stand off its corner, opens the little door of its street window, strikes a long match (an altar's, 28 cm), lights the candle
 // inside with it, shuts the door again and comes back in to his fire (game/world/stoneCandle: when he's to go and when he may, his beats at
-// it). Before the doors open (from 16:00) if he's free and the fire's not the player's; with them open, while his fire's quiet. A figure of
+// it). From dusk (17:00; item 1383: from 16:00 before, in the daylight) if he's free and the fire's not the player's; with the doors open,
+// while his fire's quiet, or, kept waiting too long (from 17:15: an open evening's fire is never quiet), once his fire's let clear, nothing
+// more put on it meanwhile nor while he's out (STONE_CANDLE.holdFire, Roasting's: what's on his board waits till he's back). A figure of
 // him out there (OwnerWalker, as on the floor in a server's stead), his own at his place hidden meanwhile (OWNER_OUT, his job 'lantern');
 // his way out and back the one he takes to a cat at the door (BOSS_BED.cat): the bar's gate swings for him (COMMUTERS), the door slides open
 // for him (FIGURES). The candle burns through the night and is out by daybreak (stoneLantern.tsx).
 import { memo, useEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { LIGHT_S, boxHeld, candleDue, caughtAt, doorOpenAt, lightBeat, matchAt, matchHeld, mayGoOut, nightOf, type LightBeat } from '@/game/world/stoneCandle'
+import {
+  LIGHT_S, boxHeld, candleDue, caughtAt, doorOpenAt, holdsFire, lightBeat, matchAt, matchHeld, mayGoOut, nightOf, overdue, type LightBeat,
+} from '@/game/world/stoneCandle'
 import { OWNER_AT, SHOP, STAFF_SAY } from '@/game/world/shopState'
 import { CANDLE_GO, CANDLE_GO_OPEN, CANDLE_LIT } from '@/data/candleLines'
 import { VIEW_NOW } from '@/scene/kit/viewNow'
@@ -32,6 +36,9 @@ import { SPEED } from './walking'
  * (tests/e2e/_candlefit1365.mjs, outside git); nearer than this, his left mitt on the door's edge as it swings open toward him is in his
  * face (tests/e2e/_candletune1365.mjs)) */
 const STAND = { out: 0.85, side: 0.37 }
+/** (item 1383, ms) his fire held for him (nothing more put on it) no longer than this at a stretch without his going (something else keeps
+ * him: it's let be), then not again for the other while: the kitchen never stopped for good */
+const HOLD_MS = 90000, HOLD_REST_MS = 60000
 /** (the world's) his left mitt's palm out from the door's free edge as he swings it, the door open, and more as it's shut (shut, its edge is
  * behind the window's jamb: nearer, the mitt's in the jamb; open, nearer his face); and his hands' places away from the window, his own
  * (forward of his feet, to his left, up from them; below his head, before his body): where his left mitt comes up to before it goes up to
@@ -118,6 +125,8 @@ export const LanternRound = memo(function LanternRound() {
   const props = useRef<{ box: THREE.Group; match: THREE.Group; flame: THREE.Group } | null>(null)
   const held = useRef<{ box: THREE.Object3D; match: THREE.Object3D } | null>(null)
   const lastTry = useRef(0)
+  /** (item 1383) since when his fire's been held for him (ms), and till when it's not to be again */
+  const holdFrom = useRef(0), holdRest = useRef(0)
   // (what he holds made once, programs made with the rest as the page loads)
   useEffect(() => {
     const box = new THREE.Group(), match = new THREE.Group(), flame = new THREE.Group()
@@ -140,6 +149,7 @@ export const LanternRound = memo(function LanternRound() {
     if (round.current) { ownerAway('lantern', false); STONE_CANDLE.beatT = -1 }
     COMMUTERS.delete(WALKER_ID)
     round.current = null
+    STONE_CANDLE.holdFire = false
   }, [])
   useFrame((_, delta) => {
     const o = g.current, par = o?.parent
@@ -152,14 +162,20 @@ export const LanternRound = memo(function LanternRound() {
       // (once in a while: whether it wants lighting, and whether he may go now)
       if (now - lastTry.current < 400) return
       lastTry.current = now
-      const c = getClock()
-      if (!STONE_CANDLE.win.ok || !BOSS_BED.cat || !BOSS_BED.frame) return
-      if (!STONE_CANDLE.force && !candleDue(c.day, c.minute, STONE_CANDLE.litFor)) return
-      if (!ownerFree('lantern') || OWNER_OUT.by !== null || bossAway() || BOSS_TASTE.at || BOSS_DRINK.at) return
-      if (now - OWNER_AT.hereAt > 600) return
-      const open = SHOP.open
-      if (!STONE_CANDLE.force && !mayGoOut({ open, closing: SHOP.leaving || SHOP.closing, free: CAT_FEED.free && !CAT_FEED.coming, atFire: VIEW_NOW.id === 'grill',
-        onFire: OWNER_GRILL.over, onBoard: OWNER_GRILL.onBoard, sinceOpen: now - SHOP.openedAt })) return
+      const c = getClock(), open = SHOP.open, closing = SHOP.leaving || SHOP.closing
+      const due = candleDue(c.day, c.minute, STONE_CANDLE.litFor), late = overdue(c.minute)
+      // (free to go but for his fire: its window and his way out known, at his place, on nothing else)
+      const canGo = STONE_CANDLE.win.ok && !!BOSS_BED.cat && !!BOSS_BED.frame && ownerFree('lantern') && OWNER_OUT.by === null && !bossAway()
+        && !BOSS_TASTE.at && !BOSS_DRINK.at && now - OWNER_AT.hereAt <= 600
+      // (item 1383: kept waiting too long with the doors open, his fire's let clear for him to go, nothing more put on it; never for longer
+      // than HOLD_MS at a stretch, then let be a while)
+      const hold = holdsFire({ open, closing, due, overdue: late, canGo, out: false }) && now >= holdRest.current
+      if (hold && !STONE_CANDLE.holdFire) holdFrom.current = now
+      STONE_CANDLE.holdFire = hold
+      if (hold && now - holdFrom.current > HOLD_MS) { STONE_CANDLE.holdFire = false; holdRest.current = now + HOLD_REST_MS }
+      if (!canGo || !BOSS_BED.cat || !BOSS_BED.frame || (!STONE_CANDLE.force && !due)) return
+      if (!STONE_CANDLE.force && !mayGoOut({ open, closing, free: CAT_FEED.free && !CAT_FEED.coming, atFire: VIEW_NOW.id === 'grill',
+        onFire: OWNER_GRILL.over, onBoard: OWNER_GRILL.onBoard, sinceOpen: now - SHOP.openedAt, overdue: late })) return
       const boss = scene.getObjectByName('BossFollow')
       if (!boss) return
       // (his way: from where he stands at his place, out the way he goes to a cat at the door, to where he stands at the window)
@@ -184,6 +200,7 @@ export const LanternRound = memo(function LanternRound() {
         left: new THREE.Vector3(), said: false, lit: false }
       STONE_CANDLE.force = false
       ownerAway('lantern', true)
+      STONE_CANDLE.holdFire = holdsFire({ open, closing, due, overdue: late, canGo, out: true })
       STAFF_SAY.say('owner', open ? CANDLE_GO_OPEN : CANDLE_GO)
       o.position.copy(pts[0])
       o.rotation.set(0, homeYaw, 0)
@@ -237,6 +254,7 @@ export const LanternRound = memo(function LanternRound() {
             round.current = null
             COMMUTERS.delete(WALKER_ID)
             ownerAway('lantern', false)
+            STONE_CANDLE.holdFire = false
             o.visible = false
           }
         }

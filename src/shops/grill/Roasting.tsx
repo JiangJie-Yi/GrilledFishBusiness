@@ -100,6 +100,7 @@ import { BOX_TIER, tierOf, bentoSpot, TakeoutBox, TasteBowl } from './roasting/t
 import { TRAY_SWAP, KAKU, ServeTongs, Basket } from './roasting/serving'
 import { type Looks, EYE_LOOKS, addCharring, MAX_BITES, newBites, biteOutline, warmCharring, ledgeCopy, inkOneLine, PULL_MS, PULL_OUT, rodReach, ROD_LEN, standardStick, seeded, crumpleFoil } from './roasting/pieceLook'
 import { SEAT_MARKS } from './guestbar/seats'
+import { STONE_CANDLE } from './guestbar/candleParts'
 import { ON_TABLE } from './guestbar/service'
 
 
@@ -2158,7 +2159,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (the sous chef puts things on; with no sous chef, the second chef does it too)
     const next = hasSous || hasChef ? live.filter((p) => p.staged && !p.fetching && !((p.prepUntil ?? 0) > performance.now()) && (!p.sticks.length || p.skewerAt !== undefined))
       .sort((a, b) => a.stagedAt - b.stagedAt)[0] : undefined
-    if (next && !busy() && putOnFire(next)) {
+    // (item 1383: nothing more put on while his fire's held for his round out to the stone lantern: let clear for him to go, and with him
+    // out there (guestbar/lanternRound.tsx): what's on the board waits till he's back)
+    if (next && !busy() && !STONE_CANDLE.holdFire && putOnFire(next)) {
       // (in his hands from the board to its place in the fire)
       if (handLive) carry(next, 'toFire')
       say(L().onFire(nameOfP(next)))

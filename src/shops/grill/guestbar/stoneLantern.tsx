@@ -7,7 +7,10 @@
 // box, lit by hand: each evening the owner walks out to it (lanternRound.tsx), swings open the little door its street window is, strikes a
 // long match and lights the candle, and shuts the door again; it burns through the night and is out by daybreak (game/world/stoneCandle).
 // Its window's door hung on its side away from the steps (he stands off its other corner, on the gravel before the lower step); inside,
-// seen only with it open, the fire box's walls (lit by the flame), the candle and its flame.
+// seen only with it open, the fire box's walls (lit by the flame), the candle and its flame. (Item 1383, the owner's 「白天會自己熄滅，然後
+// 燈籠顏色要有變化」, a shot of it by day, its paper yellow as if lit) out, its paper's the white-grey of washi by day, a dim grey by night
+// (its paper's own picture was the yellow of a lit paper); lit (from dusk now), its glow's a pale gold, deepening to an amber as the dark
+// comes, an orange-red as it gutters at daybreak.
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
@@ -17,9 +20,9 @@ import { mergeByMaterial } from '@/scene/render/StaticBatch'
 import { warmLater } from '@/scene/render/Prewarm'
 import { tick } from '@/scene/kit/speed'
 import { getClock } from '@/ui/kit/clockStore'
-import { burnLeft, burning, caughtAt, doorOpenAt } from '@/game/world/stoneCandle'
+import { skyAt, type Sky } from '@/game/world/clock'
+import { burnLeft, burning, caughtAt, doorOpenAt, glowWarmth } from '@/game/world/stoneCandle'
 import { nameOver } from '@/shops/grill/bar'
-import { paperColour } from './lanterns'
 import { FLAME_CORE_MAT, FLAME_GEO, FLAME_MAT, STONE_CANDLE, flicker } from './candleParts'
 
 const URL = import.meta.env.BASE_URL + 'models/stoneLantern.glb'
@@ -44,6 +47,76 @@ const WAX_GEO = new THREE.LatheGeometry([[CANDLE.r, 0], [CANDLE.r, CANDLE.h - 0.
   [CANDLE.r * 0.25, CANDLE.h - 0.002]].map(([x, y]) => new THREE.Vector2(x, y)), 10)
 const WICK_GEO = new THREE.BoxGeometry(0.003, CANDLE.wick + 0.004, 0.003).translate(0, CANDLE.h - 0.002 + (CANDLE.wick + 0.004) / 2, 0)
 const FL = { h: 1, w: 1, lean: 0 }
+
+/**
+ * (item 1383) its paper's own picture (baked off the original's) is a warm yellow, the yellow of a lit paper: out, by day, its paper was drawn
+ * (195, 179, 93) at noon, and lit by night (216, 206, 133), the one as yellow as the other. Its colour's off a picture of its own: its
+ * paper's texels (the light ones) turned from that yellow to washi (each channel's light times these, the more the lighter the texel: its
+ * fibres and shading kept), its lattice (the dark ones) as it was. The day's sun is warm (on the paper its light's blue was under half its
+ * red), so the washi's a cool white, drawn a white-grey by day (196, 191, 174). Its glow's still off the loaded picture: its warm yellow
+ * under the glow's colour (GLOW_*)
+ */
+const WASHI: readonly [number, number, number] = [1.035, 1.22, 4.4]
+/** the texels' lightness (0..255) under which they're the lattice (left as they are) and over which the paper (made washi): a blend between */
+const LATTICE_LUM = 45, PAPER_LUM = 105
+/** (item 1383) its paper's colour over its washi in each part of the day: as it is by day; its blue down a little at dusk and dawn, and more
+ * by night (the moon's light is bluer than the sun's: the day's cool white went a cold blue by night, (84, 92, 120)), a dim grey */
+const PAPER_SKY: Record<Sky, THREE.Color> = {
+  day: new THREE.Color(1, 1, 1), dusk: new THREE.Color(1, 0.98, 0.9), night: new THREE.Color(0.97, 0.93, 0.61), dawn: new THREE.Color(1, 0.98, 0.85),
+}
+/** (item 1383) its glow's colour (in light, over the loaded picture's warm paper): a pale gold just lit at dusk, a deep amber in the dark, a
+ * guttering orange-red (game/world/stoneCandle's glowWarmth 0, 1, 2) */
+const GLOW_PALE = new THREE.Color('#fff1cc'), GLOW_AMBER = new THREE.Color().setRGB(1.4, 0.55, 0.035), GLOW_EMBER = new THREE.Color().setRGB(1.2, 0.2, 0)
+const GLOW = new THREE.Color()
+/** an sRGB byte's light (0..1), and the byte back from it */
+const LIN = Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+const toByte = (l: number) => Math.max(0, Math.min(255, Math.round((l <= 0.0031308 ? l * 12.92 : 1.055 * l ** (1 / 2.4) - 0.055) * 255)))
+
+/**
+ * (item 1383) its paper's washi picture: of the loaded picture (the stone's and the paper's, one), only the part its paper's drawn from (its
+ * UVs' box and a few texels round it), its paper made washi (WASHI); set so its paper's UVs fall where they did in the whole (its repeat and
+ * offset). Null if the picture can't be read: its paper as it was
+ */
+function washiOf(src: THREE.Texture, uv: THREE.BufferAttribute): THREE.Texture | null {
+  const img = src.image as (CanvasImageSource & { width: number; height: number }) | null
+  if (!img?.width || !img.height || typeof document === 'undefined') return null
+  let u0 = 1, u1 = 0, v0 = 1, v1 = 0
+  for (let i = 0; i < uv.count; i++) {
+    const u = uv.getX(i), v = uv.getY(i)
+    u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v)
+  }
+  const W = img.width, H = img.height, PAD = 4
+  // (its rows from the picture's top: a v down from it as the loader's pictures are (not flipped), up from its foot if flipped)
+  const ya = (src.flipY ? 1 - v1 : v0) * H, yb = (src.flipY ? 1 - v0 : v1) * H
+  const x0 = Math.max(0, Math.floor(u0 * W) - PAD), x1 = Math.min(W, Math.ceil(u1 * W) + PAD)
+  const y0 = Math.max(0, Math.floor(ya) - PAD), y1 = Math.min(H, Math.ceil(yb) + PAD)
+  const w = x1 - x0, h = y1 - y0
+  if (w <= 0 || h <= 0) return null
+  const c = document.createElement('canvas')
+  c.width = w
+  c.height = h
+  const g = c.getContext('2d', { willReadFrequently: true })
+  if (!g) return null
+  try { g.drawImage(img, x0, y0, w, h, 0, 0, w, h) } catch { return null }
+  const px = g.getImageData(0, 0, w, h), d = px.data
+  for (let i = 0; i < d.length; i += 4) {
+    const t = Math.min(1, ((0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]) - LATTICE_LUM) / (PAPER_LUM - LATTICE_LUM))
+    if (t <= 0) continue
+    const k = t * t * (3 - 2 * t)
+    for (let j = 0; j < 3; j++) d[i + j] = toByte(LIN[d[i + j]] * (1 + (WASHI[j] - 1) * k))
+  }
+  g.putImageData(px, 0, 0)
+  const tex = new THREE.CanvasTexture(c)
+  tex.flipY = src.flipY
+  tex.colorSpace = src.colorSpace
+  tex.magFilter = src.magFilter
+  tex.minFilter = src.minFilter
+  tex.anisotropy = src.anisotropy
+  tex.channel = src.channel
+  tex.repeat.set(W / w, H / h)
+  tex.offset.set(-x0 / w, src.flipY ? (h - H + y0) / h : -y0 / h)
+  return tex
+}
 
 /**
  * (item 1365) its street window's paper (the triangles of its paper facing +z, its own frame) taken out of the paper's shape to be a door of
@@ -122,18 +195,23 @@ export function StoneLantern() {
   const ref = useRef<THREE.Group>(null)
   // (its stone and frame toon-shaded on their baked picture, as the door's lanterns' caps are; its paper as their paper is, and it alone
   // takes no shadow (the door lanterns' items 120, 125): lit, its glow isn't cut by the eave's)
-  const { model, body, paper, door, inside, win } = useMemo(() => {
+  const { model, body, paper, washi, door, inside, win } = useMemo(() => {
     const r = gltf.scene.getObjectByName('StoneLantern')!.clone(true)
     r.position.set(0, 0, 0)
     r.updateMatrixWorld(true)
-    let body: THREE.MeshToonMaterial | null = null, paper: THREE.MeshToonMaterial | null = null
+    let body: THREE.MeshToonMaterial | null = null, paper: THREE.MeshToonMaterial | null = null, washi: THREE.Texture | null = null
     let cut: ReturnType<typeof doorOf> = null
     r.traverse((o) => {
       const m = o as THREE.Mesh
       if (!m.isMesh) return
       const src = m.material as THREE.MeshStandardMaterial
       if (src.name === 'StoneLanternPaper') {
-        m.material = paper ??= new THREE.MeshToonMaterial({ map: src.map, emissiveMap: src.map, emissive: 0x000000 })
+        // (item 1383: its colour off its washi picture, its glow off the loaded one)
+        if (!paper) {
+          washi = src.map ? washiOf(src.map, m.geometry.attributes.uv as THREE.BufferAttribute) : null
+          paper = new THREE.MeshToonMaterial({ map: washi ?? src.map, emissiveMap: src.map, emissive: 0x000000 })
+        }
+        m.material = paper
         m.receiveShadow = false
         // (item 1365: its street window cut out of it, a door of its own)
         if (!cut) { cut = doorOf(m, m.matrixWorld); if (cut) m.geometry = cut.left }
@@ -184,11 +262,12 @@ export function StoneLantern() {
       inside.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = false; m.receiveShadow = false } })
       win = { hinge: c.hinge, edge: c.edge, mid: c.mid, wick: new THREE.Vector3(c.axis.x, box.floor + CANDLE.h + CANDLE.wick, c.axis.z), flame, walls }
     }
-    return { model: r, body: body as THREE.MeshToonMaterial | null, paper: paper as THREE.MeshToonMaterial | null, door, inside, win }
+    return { model: r, body: body as THREE.MeshToonMaterial | null, paper: paper as THREE.MeshToonMaterial | null,
+      washi: washi as THREE.Texture | null, door, inside, win }
   }, [gltf])
-  // (what's its own, made here, let go with it: the merged ink line and its two materials, the door's shapes and the inside's walls; the
-  // loaded model's shapes and picture are shared, and the ink's material is all the ink lines' of that width; the candle and the flame are
-  // made once for good)
+  // (what's its own, made here, let go with it: the merged ink line and its two materials, its paper's washi picture, the door's shapes and
+  // the inside's walls; the loaded model's shapes and picture are shared, and the ink's material is all the ink lines' of that width; the
+  // candle and the flame are made once for good)
   useEffect(() => {
     warmLater(inside)
     return () => {
@@ -197,8 +276,9 @@ export function StoneLantern() {
       for (const root of [model, door, inside]) root.traverse((o) => { const g = (o as THREE.Mesh).geometry; if ((o as THREE.Mesh).isMesh && !shared.has(g)) g.dispose() })
       body?.dispose()
       paper?.dispose()
+      washi?.dispose()
     }
-  }, [gltf, model, body, paper, door, inside])
+  }, [gltf, model, body, paper, washi, door, inside])
   /** how lit it is (0 out .. 1 lit), going to the candle's over some 0.4 s */
   const lit = useRef(0)
   useFrame(({ clock }, dt) => {
@@ -210,7 +290,14 @@ export function StoneLantern() {
     const left = burnLeft(c.minute)
     let flame = 0.9 + 0.06 * Math.sin(t * 1.7 + 0.4) + 0.04 * Math.sin(t * 6.4 + 2.0)
     if (left < 1) flame *= 0.8 + 0.2 * Math.sin(t * 17 + 3 * Math.sin(t * 5))
-    if (paper) paperColour(paper, lit.current, flame, '#fff1cc')
+    // (item 1383: its glow's colour going with the night, a pale gold to an amber to an orange-red; its paper's own colour with the sky's)
+    if (paper) {
+      const w = glowWarmth(c.minute)
+      if (w <= 1) GLOW.copy(GLOW_PALE).lerp(GLOW_AMBER, w)
+      else GLOW.copy(GLOW_AMBER).lerp(GLOW_EMBER, Math.min(1, w - 1))
+      paper.emissive.copy(GLOW).multiplyScalar(flame * lit.current)
+      paper.color.copy(PAPER_SKY[skyAt(c.minute)])
+    }
     // (its door: swung open by him, shut otherwise; the inside drawn only while it's open)
     const open = beat >= 0 ? doorOpenAt(beat) : 0
     door.rotation.y = -DOOR_SWING * open

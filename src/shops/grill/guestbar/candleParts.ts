@@ -13,6 +13,9 @@ export const STONE_CANDLE = keep(import.meta.hot, 'STONE_CANDLE', {
   beatT: -1,
   /** (in development) sent out now if he's free at all, whatever the moment's like (the time, his fire) */
   force: false,
+  /** (item 1383) the kitchen puts nothing more on his fire (Roasting's runChef): kept waiting too long with the doors open, the fire let
+   * clear for him to go, and while he's out at it (game/world/stoneCandle's holdsFire; lanternRound.tsx keeps it) */
+  holdFire: false,
   /** its window, the world's, kept by the lantern each frame it's drawn (`ok` once it has been): its middle (on the paper), which way it looks
    * out (level) and along it toward the free edge of its little door (level), the door's free edge (its middle, as it swings), the wick */
   win: { ok: false, mid: new THREE.Vector3(), out: new THREE.Vector3(), side: new THREE.Vector3(), edge: new THREE.Vector3(), wick: new THREE.Vector3() },

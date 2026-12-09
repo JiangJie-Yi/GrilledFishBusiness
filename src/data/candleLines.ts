@@ -1,9 +1,10 @@
 // What the owner says on his round out to the stone lantern before the way in (item 1365, the owner's 「這邊是手動員工或老闆去點燈(蠟燭)」):
-// as he sets out to light its candle (before the doors open, or while his fire's quiet with them open), and once it's lit
+// as he sets out to light its candle at dusk (the shop shut, or with the doors open once his fire's quiet, or let clear for him: item 1383),
+// and once it's lit
 import type { Lang } from './i18n'
 
 type Lines = Record<Lang, readonly string[]>
-/** setting out, the shop not yet open */
+/** setting out, the shop shut */
 export const CANDLE_GO: Lines = {
   zh: ['天快黑了，去把門口的石燈籠點上。', '差不多該點燈了，我出去一下。', '石燈籠的蠟燭還沒點，我去點一下。'],
   ja: ['そろそろ暗くなるな。表の石灯籠に火を入れてくるか。', 'そろそろ灯りの時間だ。ちょっと表に出てくる。', '石灯籠のろうそく、まだだったな。点けてくる。'],

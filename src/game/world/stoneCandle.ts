@@ -2,12 +2,16 @@
 // on the gravel: its paper came on by itself, with the door's lanterns or with the dark, item 1318): lit by hand each evening by the owner,
 // who walks out to it, opens its window's little door, strikes a match, lights it and shuts the door again; it burns through the night and
 // is burnt down by daybreak. Pure: which night a moment's in, when he's to go and when he may, whether it still burns and how much of its
-// flame's left, and his beats at it.
+// flame's left, how its glow's colour stands, and his beats at it.
 import { SKIES } from './clock'
 import { CLOSE_AT } from './hours'
 
-/** (game minutes) he goes out to light it from 16:00, before the doors open (16:30): lit as the noren goes up */
-export const LIGHT_FROM = 16 * 60
+/** (game minutes) he goes out to light it as the sky turns to dusk (17:00: 灯ともし頃, the lamps' lighting time), not before: by day it's out
+ * (item 1383, the owner's 「白天會自己熄滅，然後燈籠顏色要有變化」, with a shot of it by day, its paper yellow: item 1365 had him go from 16:00,
+ * before the doors open (16:30), and it burnt in the daylight till the dusk) */
+export const LIGHT_FROM = SKIES.find((s) => s.sky === 'dusk')?.from ?? 17 * 60
+/** (item 1383) the sky's night (18:30): its glow's deepened to its full amber by then */
+export const DARK_FROM = SKIES.find((s) => s.sky === 'night')?.from ?? 18 * 60 + 30
 /** it's burnt down as the day comes (the sky's day, 06:30), as item 1318 had it lit till then */
 export const OUT_AT = SKIES.find((s) => s.sky === 'day')?.from ?? 6 * 60 + 30
 /** not gone out to light after the shop's shut for the night (04:30): no one's coming, and it'd be burnt down by daybreak */
@@ -42,6 +46,21 @@ export function burnLeft(minute: number): number {
   return 1
 }
 
+/**
+ * (item 1383) how its glow's colour stands at a moment, lit: 0 a pale gold, as he lights it with the sky still light (dusk), deepening (eased
+ * in and out) to 1, a deep amber, as the dark comes (night), and held there through it; on past 1 to 2, a guttering orange-red, as it burns
+ * down at daybreak (its flame's last GUTTER_MIN minutes); 0 by day (it's out)
+ */
+export function glowWarmth(minute: number): number {
+  if (minute >= LIGHT_FROM) {
+    const s = Math.min(1, (minute - LIGHT_FROM) / (DARK_FROM - LIGHT_FROM))
+    return s * s * (3 - 2 * s)
+  }
+  if (minute >= OUT_AT) return 0
+  const gutter = OUT_AT - GUTTER_MIN
+  return minute < gutter ? 1 : 1 + (minute - gutter) / GUTTER_MIN
+}
+
 /** the night kept (localStorage's text), or null if there's none or it's not a whole number */
 export function readLitFor(raw: string | null): number | null {
   if (raw === null || raw.trim() === '') return null
@@ -64,16 +83,40 @@ export type CandleMoment = {
   onBoard: number
   /** open: how long since the doors opened (ms) */
   sinceOpen: number
+  /** (item 1383) open: it's waited too long for him (`overdue`), his fire let clear for him to go */
+  overdue: boolean
 }
 /** (ms) open, not gone till the first moments are over, as he waits to wash up (GuestBar3D) */
 export const OPEN_SETTLE_MS = 9000
 
 /** whether he may go out to light it now (it's due): shut, when he's free and the fire's not the player's; open, only while his fire's
- * quiet (nothing on it, nothing waiting on his board) */
+ * quiet (nothing on it, nothing waiting on his board), or, once it's waited too long for him (item 1383), as soon as nothing's on his
+ * fire, what's on his board waiting till he's back */
 export function mayGoOut(m: CandleMoment): boolean {
   if (m.closing) return false
   if (!m.open) return m.free && !m.atFire
-  return m.onFire === 0 && m.onBoard === 0 && m.sinceOpen >= OPEN_SETTLE_MS
+  if (m.sinceOpen < OPEN_SETTLE_MS || m.onFire > 0) return false
+  return m.onBoard === 0 || m.overdue
+}
+
+/**
+ * (item 1383, game minutes) how long past LIGHT_FROM it waits for his fire to be quiet with the doors open: an open evening's never was (from
+ * the doors opening at 16:40 to 21:00 he never went: nothing on his fire and nothing on his board at once never came), and the lantern stood
+ * dark all night. From then the kitchen puts nothing more on his fire (holdsFire): what's on it cooks and comes off, and he goes once it's bare
+ */
+export const OVERDUE_MIN = 15
+/** whether it's waited too long for him (it being due): OVERDUE_MIN past LIGHT_FROM, or past midnight */
+export const overdue = (minute: number) => minute >= LIGHT_FROM + OVERDUE_MIN || minute < DUE_TILL
+
+/** (item 1383) how the moment stands for the kitchen's fire: the doors open, the shop being shut up, it due and waited too long for him, he
+ * free to go but for his fire (at his place, on nothing else), and whether he's out at it now */
+export type FireHold = { open: boolean; closing: boolean; due: boolean; overdue: boolean; canGo: boolean; out: boolean }
+/** (item 1383) whether the kitchen keeps what's waiting on his board off his fire: with the doors open, while he's out at it (no one's at the
+ * fire), and once it's waited too long for him and he's free to go but for his fire (let clear for him), not as the shop's shut up */
+export function holdsFire(h: FireHold): boolean {
+  if (!h.open) return false
+  if (h.out) return true
+  return h.due && h.overdue && h.canGo && !h.closing
 }
 
 /** his beats at it, one after the other: settled before its window (turned to it, a hand brought up before him), that hand to its little

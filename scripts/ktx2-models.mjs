@@ -48,6 +48,8 @@ export const KTX2_MODELS = [
   { file: 'kabuto.glb' },
   { file: 'milkCrate.glb' },
   { file: 'knives.glb' },
+  // (not stoneLantern.glb: its paper's picture is read back, its washi made off it as it loads (guestbar/stoneLantern.tsx's washiOf, item
+  // 1383); a KTX2 one can't be, and its paper would be the yellow of a lit one again by day)
 ]
 
 const args = process.argv.slice(2)
