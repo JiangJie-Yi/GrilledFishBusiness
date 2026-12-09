@@ -3395,6 +3395,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
      * frame); the way he faces the basin; the beats' sounds made */
     sub?: 'grab' | 'plate' | 'stow'; dirt?: number; design?: number; spin?: number; inHand?: boolean; from?: THREE.Vector3; fromL?: THREE.Vector3
     base?: number; sounds?: number
+    /** (item 1386) back at his place: how long he's been turning there to the way his own figure faces (s) */
+    homeTurn?: number
     /** whether the plate in hand's washed with the liquid (item 217: without, scrubbed longer and no suds) */
     soapy?: boolean
     /** the plate in hand's kind (item 228) */
@@ -4052,10 +4054,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   }
   const bossWashTick = (step: number) => {
     // (the player's washing up handed to him (item 166, Sink's scrubOnce): he goes once he's free; at the counter's stack already, he washes
-    // the lot)
+    // the lot. Item 1386: free as for the floor's other jobs, back at his place and not on a way of his own (to his futon, the shrine, to
+    // change, walked by the keys: bossAway): the figure of him that went stood in for his own still walking on its way, hidden, and handed
+    // back to it the view flew the 3.5 m it had gone meanwhile)
     if (HAND_WASH.ask === 'wash' && !SHOP.leaving && !(open && ownerServes)) {
       if (bossWash.current) { bossWash.current.manual = true; HAND_WASH.ask = null }
-      else if (ownerFree('wash')) {
+      else if (ownerFree('wash') && !bossAway()) {
         HAND_WASH.ask = null
         const from = bossNow(), path = washWay(from)
         bossWash.current = { phase: 'go', path, len: pathLength(path), t: 0, pos: from.clone(), yaw: OWNER_YAW, manual: true, home: from }
@@ -4087,7 +4091,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       b.pos.copy(p)
       // (item 1386: turned to his way as the crew turn to theirs (turnSmooth, item 183): a fifth of what was left of the turn a frame, setting
       // off home from the sink he swung round 35 degrees in a frame, through his own eyes the view with him)
-      if (dir.x || dir.z) b.yaw = turnSmooth(b.yaw, Math.atan2(dir.x, dir.z), step)
+      // (not once he's back at his place: there he turns to his own figure's way, below)
+      if ((dir.x || dir.z) && !(b.phase === 'back' && d >= b.len)) b.yaw = turnSmooth(b.yaw, Math.atan2(dir.x, dir.z), step)
       if (d >= b.len) {
         if (b.phase === 'go') {
           // (at the sink, facing the basin: the sponge taken up first (item 174))
@@ -4096,7 +4101,15 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (item 1386: turned to it from the way he came as he takes up the sponge (washShow eases him to `base`), not at once)
           b.base = Math.atan2(at.x, at.z)
           spongeHome()
-        } else { bossWash.current = null; ownerAway('wash', false); if (o) o.visible = false; washDone(); return }
+        } else {
+          // (item 1386: there again, turned to the way his own figure faces before he's let go to it, as from the drink trip (the waiters'
+          // homeTurn): shown at once turned another way, through his own eyes the view swung 95 degrees in 0.2 s); HOME_TURN_MOST at most
+          const settle = bossYaw()
+          if (settle !== null && (b.homeTurn ?? 0) < HOME_TURN_MOST && Math.abs(Math.atan2(Math.sin(settle - b.yaw), Math.cos(settle - b.yaw))) > 0.06) {
+            b.yaw = turnSmooth(b.yaw, settle, step)
+            b.homeTurn = (b.homeTurn ?? 0) + step
+          } else { bossWash.current = null; ownerAway('wash', false); if (o) o.visible = false; washDone(); return }
+        }
       }
     } else {
       washTick(b)
@@ -4112,6 +4125,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       o.rotation.y = b.yaw
       o.userData.scrub = undefined
       o.userData.washHands = b.phase === 'wash' ? WASH_HANDS : undefined
+      // (item 1386: off to the sink and back with his hands free, the floor's tray (ownerWalker) not in them: it went along, an empty black
+      // disc before him (as item 249's), through his own eyes a dark round over the floor before him)
+      o.userData.trayDown = true
     }
   }
   /** where one stands on the kitchen's floor to reach something on (or by) the cook table: the nearest spot clear of it */
