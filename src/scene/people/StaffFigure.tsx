@@ -897,7 +897,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       }
     }
     // (not on the character viewer's turntable: its own little canvas, the puffs are the room's)
-    if (tall.current && o.visible && !id.startsWith('viewer-')) footDust(steps.current, at, walk, tall.current, dt, 'staff')
+    // (item 1391: nor up the stair behind the staff's door or down it, those who live upstairs: the room's floor's dust, not the stair's)
+    const job0 = o.parent?.userData as { onStair?: boolean; stairDeep?: boolean } | undefined
+    if (tall.current && o.visible && !id.startsWith('viewer-') && !job0?.onStair) footDust(steps.current, at, walk, tall.current, dt, 'staff')
     // (how they feel (item 381): not the character viewer's turntable, nor while they come and go through the door (faded))
     const nowMs = performance.now()
     const viewer = id.startsWith('viewer-')
@@ -931,7 +933,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       emoteRef.current.main.userData.who = id
       OVERHEAD_MARKS.add(emoteRef.current.main)
     }
-    const shows: CrewEmote = feeling && ((o.parent?.userData as { fade?: number } | undefined)?.fade ?? 1) > 0.5 && o.visible ? feeling.emote : 'none'
+    // (item 1391: nor wholly through the staff's door on the stair behind it: up behind the wall over the door, mostly)
+    const shows: CrewEmote = feeling && ((o.parent?.userData as { fade?: number } | undefined)?.fade ?? 1) > 0.5 && o.visible && !job0?.stairDeep ? feeling.emote : 'none'
     if (!viewer && o.visible) {
       const c = CREW_SPOTS.get(id)
       if (c) { c.x = at.x; c.z = at.z; c.sweat = shows === 'sweat'; c.seen = nowMs } else CREW_SPOTS.set(id, { x: at.x, z: at.z, sweat: shows === 'sweat', seen: nowMs })

@@ -11,12 +11,16 @@
  * riser under it); how deep the entry's floor is before the first riser, and the landing past the last; the ceiling flat over the entry so
  * high over the floor, then on up along the stair from so far past the first riser, and flat again over the landing so high over it; the way
  * on at the top, an opening in the left wall over the landing (from so far before the far wall to so far before it, so high), a shoji slid
- * across so much of it from its near side
+ * across so much of it from its near side. (Item 1391: the opening from the landing's near edge to all but the far wall, its shoji slid all
+ * but open, what's left open of it (stairOpen) 0.78 across: the staff and the owner, their hands at their sides 0.7 across, go through it
+ * clear of the shoji and of its far post. It was from 0.85 before the far wall to 0.1 before it, the shoji 0.42 across it, what was left
+ * open narrower than they are: they went through the shoji and the post, 0.15 (tests/e2e/_stairs1391.mjs outside git; no view in the game
+ * sees up there, item 1366's.)
  */
 export const STAIR = {
   steps: 11, rise: 0.19, run: 0.25, nosing: 0.026, entry: 0.55, landing: 0.95,
   ceiling: 2.15, ceilingFlat: 0.55, capOver: 2.1,
-  openFrom: 0.85, openTo: 0.1, openH: 1.85, shoji: 0.42,
+  openFrom: 0.95, openTo: 0.05, openH: 1.85, shoji: 0.1,
 } as const
 /** how deep the stairwell goes: its far wall's depth (the entry, the steps, the landing) */
 export const stairDepth = () => STAIR.entry + STAIR.steps * STAIR.run + STAIR.landing
@@ -40,17 +44,31 @@ export function climbY(z: number) {
   return Math.max(0, Math.min(STAIR.steps, (z - STAIR.entry) / STAIR.run + 0.5)) * STAIR.rise
 }
 /**
- * How high a round-bottomed figure (the owner: a daruma's round foot, no legs) stands going up or down it at depth `z`, their middle's foot:
- * on the tread under it, hopping up onto the next over the last `hop` of each tread before the next one's nosing, landed on it as their
- * middle comes over that (going down the same backwards: off the edge once their middle's past it). Never lower than what's under their
- * middle, never a step over it; each tread's run as long as a step of his waddle, a hop a step
+ * (item 1391) How a round-bottomed figure hops up it or down it (hopY): each hop `hop` of a tread's run long, over `lead` of a run before their
+ * middle comes over the nosing they're hopping up to (coming down, the same backwards). Their bottom (no legs: round, and deeper front to back
+ * than a tread's run) can't stand on one tread: as soon as the next nosing up comes under it (going up, its front; coming down, its back) it
+ * rests on that, so they're up level with it before their middle's over it. Each as measured, the lowest of their bottom every 0.02 before and
+ * behind their feet (tests/e2e/_stairbottom.mjs at work, _stairs1391.mjs on the stair, outside git; tests/bdd/stair-way has them): the owner
+ * flat to 0.08 either side of his feet, 0.02 up at 0.1, 0.05 at 0.16, 0.14 at 0.22, behind him much the same to 0.2; the staff (six of
+ * them) as low as 0.01 out to 0.2 before their feet (at work, leant into a walk), 0.12 at 0.22, 0.08 at 0.24, 0.14 at 0.28, behind them as
+ * the owner. Fitted so that no part of them is in a tread, and as little over the nosing they rest on as a hop allows (most of the way none;
+ * mid-hop the owner 0.09 at the most, the staff 0.07). Item 1366's
+ * hop (0.4 long, landed as their middle came over the nosing) left the front of them (coming down, the back) in the next tread up, 0.17 to
+ * 0.19 deep
  */
-export function hopY(z: number, hop = 0.4) {
-  // (counted in treads: the entry's floor 0, n the n-th tread's top, its fraction how far over it toward the next one's nosing)
-  const x = Math.max(0, (z - STAIR.entry + STAIR.nosing) / STAIR.run + 1)
+export type StairGait = { hop: number; lead: number }
+export const STAIR_GAIT = { owner: { hop: 0.46, lead: 0.68 }, crew: { hop: 0.72, lead: 0.77 } } as const satisfies Record<string, StairGait>
+/**
+ * How high a round-bottomed figure (the owner: a daruma's round foot, no legs; the staff: a plump body rounding off underneath) stands going up
+ * or down it at depth `z`, their middle's foot: a hop a tread, as `gait` hops (STAIR_GAIT); never lower than the tread under their middle
+ */
+export function hopY(z: number, gait: StairGait = STAIR_GAIT.owner) {
+  // (counted in treads: the entry's floor 0, n the n-th tread's top, its fraction how far over it toward the next one's nosing; and `lead` of
+  // a tread on, each hop that much sooner)
+  const x = Math.max(0, (z - STAIR.entry + STAIR.nosing) / STAIR.run + 1 + gait.lead)
   const n = Math.floor(x)
   if (n >= STAIR.steps) return stairTop()
-  const k = Math.min(1, Math.max(0, (x - n - (1 - hop)) / hop))
+  const k = Math.min(1, Math.max(0, (x - n - (1 - gait.hop)) / gait.hop))
   return (n + k * k * (3 - 2 * k)) * STAIR.rise
 }
 /**
@@ -73,8 +91,15 @@ export function carryTilt(z: number, near: number, len: number) {
   const off = Math.min(1, Math.max(0, (stairTop() - climbY(z)) / STAIR.rise))
   return Math.min(up, off)
 }
-/** where the way up turns off the landing: before the middle of what's open of the opening in its left wall (past its shoji) */
-export const stairTurnZ = () => stairDepth() - STAIR.openFrom + (STAIR.openFrom - STAIR.openTo) * (1 + STAIR.shoji) / 2
+/** the opening's frame at the top, dark wood, either side of it and over it (of its width; of its height) */
+export const OPEN_FRAME = 0.03
+/** what's open of the opening at the top (its depths): from past its shoji (or its near post) to its far post */
+export function stairOpen() {
+  const a = stairDepth() - STAIR.openFrom, w = STAIR.openFrom - STAIR.openTo
+  return { from: a + w * Math.max(STAIR.shoji, OPEN_FRAME), to: a + w * (1 - OPEN_FRAME) }
+}
+/** where the way up turns off the landing: before the middle of what's open of the opening in its left wall */
+export const stairTurnZ = () => { const o = stairOpen(); return (o.from + o.to) / 2 }
 /** a point on a way up or down it (the door's units) */
 export type StairPoint = { x: number; y: number; z: number }
 /**

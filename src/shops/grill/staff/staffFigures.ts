@@ -11,7 +11,8 @@ export function figuresOf(scene: THREE.Object3D, id: string, into: THREE.Object3
 }
 /** shown, it and all it's in, and not faded out of a doorway */
 export const chainShown = (o: THREE.Object3D) => {
-  for (let q: THREE.Object3D | null = o; q; q = q.parent) if (!q.visible || (q.userData.fade ?? 1) < 0.5) return false
+  // (item 1391: nor wholly through the staff's door, up the stair behind it or down it (roasting/crewWalk's): behind the wall over the door)
+  for (let q: THREE.Object3D | null = o; q; q = q.parent) if (!q.visible || (q.userData.fade ?? 1) < 0.5 || q.userData.stairDeep) return false
   return true
 }
 /** of them the one shown just now (the stand-in out walking, item 845: the first found was the one at the board, hidden, and what he said out

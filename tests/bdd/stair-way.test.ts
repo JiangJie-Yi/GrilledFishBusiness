@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { STAIR_LOAD, STAIR, carryTilt, ceilingOver, climbY, floorUnder, hopY, stairDepth, stairDown, stairTop, stairTurnZ, stairUp } from '@/game/staff/stairWay'
+import { STAIR_GAIT, STAIR_LOAD, STAIR, carryTilt, ceilingOver, climbY, floorUnder, hopY, stairDepth, stairDown, stairOpen, stairTop, stairTurnZ, stairUp, type StairGait } from '@/game/staff/stairWay'
 
 // (item 1366: through the staff's door he goes up the stair behind it, seen, not gone the moment he's past the door)
 const HALF_W = 0.41
@@ -12,6 +12,22 @@ const HEAD = 0.95
  * HELD: 0.48, 0.4 the world's), how long it is out from him and how thick (0.833, 0.673 with the pillow on it, the world's:
  * tests/e2e/_held1366.mjs outside git) */
 const FUTON = { near: 0.248, low: 0.218, len: 0.4165, t: 0.3365 }
+/** (item 1391) half as wide as the widest of them, their hands at their sides (the staff's, 0.349 and 0.336 out from their middle; the owner
+ * 0.301 and 0.317: tests/e2e/_stairfront.mjs, _stairsize.mjs outside git) */
+const BODY_HALF = 0.35
+/**
+ * (item 1391) Their bottoms as measured, their own frame (tests/e2e/_stairbottom.mjs at work, _stairs1391.mjs on the stair, outside git): for
+ * each 0.02 before their feet `k` (behind them, less than 0), the lowest of them there over their feet. The owner's; the staff's the lowest of
+ * six of them (three on the stair, three at work). A little under their feet as they lean into a walk (the staff at most 0.016) taken as at
+ * them: they're that much in the floor everywhere they walk
+ */
+const BOTTOM: Record<'owner' | 'crew', [number, number][]> = {
+  owner: [[-11, 0.175], [-10, 0.173], [-9, 0.072], [-8, 0.07], [-7, 0.031], [-6, 0.03], [-5, 0.029], [-4, 0.013], [-3, 0.008], [-2, 0.007], [-1, 0.007], [0, 0], [1, 0.004], [2, 0.002], [3, 0.001], [4, 0.001], [5, 0.018], [6, 0.016], [7, 0.016], [8, 0.054], [9, 0.051], [10, 0.052], [11, 0.141], [12, 0.148], [13, 0.217], [14, 0.291], [15, 0.312], [16, 0.317], [17, 0.361]],
+  crew: [[-12, 0.157], [-11, 0.155], [-10, 0.065], [-9, 0.063], [-8, 0.07], [-7, 0.027], [-6, 0.029], [-5, 0.026], [-4, 0.007], [-3, 0.006], [-2, 0.006], [-1, 0.007], [0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0], [6, 0], [7, 0], [8, 0.026], [9, 0.008], [10, 0.004], [11, 0.104], [12, 0.083], [13, 0.079], [14, 0.142], [15, 0.138], [16, 0.278], [17, 0.278], [18, 0.258], [19, 0.259], [20, 0.26], [21, 0.268], [22, 0.283]],
+}
+/** the lowest one with `bottom` can stand at depth `z` facing up the stair (`dir` 1) or down it (-1), none of them in a tread: each 0.02 of
+ * them over the higher end of it */
+const restY = (bottom: [number, number][], z: number, dir: 1 | -1) => Math.max(...bottom.map(([k, l]) => floorUnder(z + dir * 0.02 * k + 0.01) - l))
 /** the futon's outline (its underside, its top, its near face, its far end) in his frame at a tilt `r` of STAIR_LOAD: tipped up about its near
  * top edge, him and it leant back about his feet */
 function futonOutline(r: number) {
@@ -38,18 +54,19 @@ feature('老闆走進員工門後，看得到他沿著樓梯走上二樓', () =>
       expect(b.z).toBeGreaterThan(STAIR.entry + (STAIR.steps - 1) * STAIR.run)
       expect(Math.abs(Math.atan2(b.x - a.x, b.z - a.z))).toBeLessThan(0.03)
     })
-    and('最後一段在樓梯頂往左，從開口沒有紙門的那一半穿過去，走到左邊的牆後面', (w) => {
+    and('最後一段在樓梯頂往左，從開口沒有紙門的那一段穿過去，走到左邊的牆後面', (w) => {
       const a = w.way[w.way.length - 2], b = w.way[w.way.length - 1]
       expect(a.y).toBeCloseTo(stairTop(), 9)
       expect(b.y).toBeCloseTo(stairTop(), 9)
       expect(b.x).toBeLessThan(-HALF_W)
       expect(b.z).toBeCloseTo(stairTurnZ(), 9)
-      const open0 = stairDepth() - STAIR.openFrom + (STAIR.openFrom - STAIR.openTo) * STAIR.shoji
-      // (his shoulders, half of them either side of the way: clear of the shoji and of the opening's far side)
-      const half = 0.13
-      expect(stairTurnZ() - half).toBeGreaterThan(open0)
-      expect(stairTurnZ() + half).toBeLessThan(stairDepth() - STAIR.openTo)
     })
+    and('開口沒拉紙門的那一段比最寬的人（手垂在兩側）還寬，穿過去兩側都不碰到紙門與門柱（第 1391 項：以前那一段比人窄，穿過紙門與門柱 0.15）', () => {
+      const o = stairOpen()
+      expect(stairTurnZ() - BODY_HALF).toBeGreaterThan(o.from + 0.03)
+      expect(stairTurnZ() + BODY_HALF).toBeLessThan(o.to - 0.03)
+    })
+    and('走到轉角時，身體前面（最前 0.44）碰不到平台盡頭的牆', () => { expect(stairTurnZ() + 0.44).toBeLessThan(stairDepth() - 0.02) })
   })
 
   scenario('一步一階：每一階踏板的中間剛好踩在踏板上，哪裡都不會陷進樓梯或浮在半空超過一步', ({ then, and }) => {
@@ -75,29 +92,41 @@ feature('老闆走進員工門後，看得到他沿著樓梯走上二樓', () =>
     })
   })
 
-  scenario('圓底的老闆一階一階跳上去：身體中間的底永遠在腳下那一階上面，不陷進踏板，也不會浮超過一階', ({ then, and }) => {
-    then('門後到平台，每一點都不低於他中間底下的踏板，也不高出一階以上', () => {
-      for (let z = 0; z <= stairDepth(); z += 0.002) {
-        expect(hopY(z)).toBeGreaterThanOrEqual(floorUnder(z) - 1e-9)
-        expect(hopY(z)).toBeLessThanOrEqual(floorUnder(z) + STAIR.rise + 1e-9)
+  scenario('圓底的人一階一階跳上去、跳下來（第 1391 項）：身體底下的每一點都不陷進踏板，不比靠著的那一階的邊高出一跳以上', ({ then, and }) => {
+    const WHO: ['owner' | 'crew', StairGait, number][] = [['owner', STAIR_GAIT.owner, 0.09], ['crew', STAIR_GAIT.crew, 0.075]]
+    then('門前到樓梯頂，老闆與員工，上樓（身體前面）、下樓（身體後面）量到的底，每一點都不在踏板裡', () => {
+      for (const [who, gait] of WHO) for (let z = -0.6; z <= stairTurnZ(); z += 0.002) for (const dir of [1, -1] as const) {
+        expect(hopY(z, gait), `${who} ${z.toFixed(3)} ${dir}`).toBeGreaterThanOrEqual(restY(BOTTOM[who], z, dir) - 0.002)
+      }
+    })
+    and('也不低於他中間底下的那一階；靠著的那一階的邊以上，最多高出一跳的一截（跳到一半，老闆 0.09、員工 0.075）', () => {
+      for (const [who, gait, most] of WHO) for (let z = -0.6; z <= stairTurnZ(); z += 0.002) {
+        const y = hopY(z, gait), rest = Math.max(floorUnder(z), restY(BOTTOM[who], z, 1), restY(BOTTOM[who], z, -1))
+        expect(y).toBeGreaterThanOrEqual(floorUnder(z) - 1e-9)
+        expect(y - rest, `${who} ${z.toFixed(3)}`).toBeLessThanOrEqual(most)
       }
     })
     and('一路往上，不會往下掉，也不會一下跳上兩階（連續）', () => {
-      let was = hopY(0)
-      for (let z = 0.002; z <= stairDepth(); z += 0.002) {
-        const y = hopY(z)
-        expect(y).toBeGreaterThanOrEqual(was - 1e-9)
-        expect(y - was).toBeLessThan(STAIR.rise * 0.2)
-        was = y
+      for (const [, gait] of WHO) {
+        let was = hopY(-0.6, gait)
+        for (let z = -0.598; z <= stairDepth(); z += 0.002) {
+          const y = hopY(z, gait)
+          expect(y).toBeGreaterThanOrEqual(was - 1e-9)
+          expect(y - was).toBeLessThan(STAIR.rise * 0.2)
+          was = y
+        }
       }
     })
-    and('每一階前段站穩在那一階上，跳上去的那段才離開它', () => {
-      for (let i = 1; i <= STAIR.steps; i++) {
-        const z = STAIR.entry + (i - 1) * STAIR.run - STAIR.nosing + STAIR.run * 0.3
-        expect(hopY(z)).toBeCloseTo(Math.min(i, STAIR.steps) * STAIR.rise, 9)
+    and('門前在地板上，平台上在平台上', () => {
+      for (const [, gait] of WHO) {
+        expect(hopY(-0.6, gait)).toBe(0)
+        expect(hopY(stairTurnZ(), gait)).toBeCloseTo(stairTop(), 9)
       }
-      expect(hopY(0)).toBe(0)
-      expect(hopY(stairDepth())).toBeCloseTo(stairTop(), 9)
+    })
+    and('第 1366 項的跳法（每階最後四成才跳上去）：身體前面陷進上一階 0.17 以上', () => {
+      let most = 0
+      for (let z = 0; z <= stairTurnZ(); z += 0.002) most = Math.max(most, restY(BOTTOM.owner, z, 1) - hopY(z, { hop: 0.4, lead: 0 }))
+      expect(most).toBeGreaterThan(0.17)
     })
   })
 
@@ -106,6 +135,7 @@ feature('老闆走進員工門後，看得到他沿著樓梯走上二樓', () =>
       for (let z = FROM.z; z <= stairTurnZ(); z += 0.005) {
         expect(climbY(z) + HEAD).toBeLessThan(ceilingOver(z))
         expect(hopY(z) + HEAD).toBeLessThan(ceilingOver(z))
+        expect(hopY(z, STAIR_GAIT.crew) + HEAD).toBeLessThan(ceilingOver(z))
       }
     })
   })

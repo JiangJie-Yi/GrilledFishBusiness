@@ -1,8 +1,10 @@
-import { expect } from 'vitest'
+import { expect, vi } from 'vitest'
 import * as THREE from 'three'
 import { feature, scenario } from './bdd'
 import { STAIR, climbY, hopY, stairDepth, stairTop } from '@/game/staff/stairWay'
-import { STAIR_PAST, carryTiltAt, drawnInTurn, fromStair, inStair, onStair, shadowsCast, stairWayDown, stairWayUp } from '@/shops/grill/staff/stairTrip'
+import { NOD_S } from '@/game/staff/commute'
+import { STAIR_DRAWN, STAIR_PAST, atStair, carryTiltAt, drawnInTurn, fromStair, inStair, onStair, shadowsCast, stairSeenNow, stairTurn, stairWayDown, stairWayUp } from '@/shops/grill/staff/stairTrip'
+import { makeTrip, tripStep, type TripPose } from '@/shops/grill/staff/commuteWalk'
 
 // (item 1366: the owner's way up the stair behind the staff's door in his own parent's frame, as the shop has them: the door's group in the
 // room at twice the world's and turned; his parent elsewhere in it, turned its own way, at its own scale)
@@ -96,6 +98,87 @@ feature('老闆上下員工門後的樓梯：樓梯的尺寸放到門所在的�
     and('回來後全部恢復原樣', (w) => {
       drawnInTurn(w.him, 0); shadowsCast(w.him, true)
       expect(w.him.renderOrder).toBe(0); expect(w.inner.renderOrder).toBe(0); expect(w.body.castShadow).toBe(true)
+    })
+  })
+})
+
+// (item 1391: the stair's pane drawn as all at the door have it, the owner's and those of the staff who live upstairs, each saying so each frame)
+feature('員工門後的樓梯：門口有誰（老闆、住宿的員工）一起算，樓梯圖照合計畫', () => {
+  scenario('老闆與一位住宿的員工都在門口：一個走了，另一個還在，樓梯圖照樣畫；兩個都走了才不畫', ({ given, when, then, and }) => {
+    given('老闆還半個身子在房間裡，住宿的員工已經整個人進門上樓', () => {
+      atStair('owner', true, false); atStair('crew-a', true, true)
+    })
+    then('有人在門口，也有人整個人進門了', () => {
+      const s = stairSeenNow()
+      expect(s.through).toBe(true); expect(s.deep).toBe(true)
+    })
+    when('員工上到樓梯頂、不見了', () => { atStair('crew-a', false, false) })
+    then('老闆還在門口：樓梯圖照樣畫，但沒有人整個人進門', () => {
+      const s = stairSeenNow()
+      expect(s.through).toBe(true); expect(s.deep).toBe(false)
+    })
+    and('老闆也走開了：不畫', () => {
+      atStair('owner', false, false)
+      const s = stairSeenNow()
+      expect(s.through).toBe(false); expect(s.deep).toBe(false)
+    })
+  })
+
+  scenario('說了在門口之後就沒再說的（中途重畫、離開畫面），過一下就不算', ({ given, when, then }) => {
+    let now = 1000
+    given('一位住宿的員工在樓梯上說了一次', () => {
+      vi.spyOn(performance, 'now').mockImplementation(() => now)
+      atStair('crew-b', true, true)
+      expect(stairSeenNow().deep).toBe(true)
+    })
+    when('過了一秒都沒再說', () => { now += 1000 })
+    then('不算在門口了', () => {
+      const s = stairSeenNow()
+      expect(s.through).toBe(false); expect(s.deep).toBe(false)
+      vi.restoreAllMocks()
+    })
+  })
+
+  scenario('畫的順序：半個身子還在房間裡的排在門口卡住之前，整個人進門的排在之後', ({ then }) => {
+    then('半個身子的在樓梯圖與深度之後（+2），整個人進門的在門口卡住之後（+4）', () => {
+      expect(stairTurn(false)).toBe(STAIR_DRAWN + 2)
+      expect(stairTurn(true)).toBe(STAIR_DRAWN + 4)
+    })
+  })
+})
+
+// (item 1391: those who live upstairs up the stair behind the staff's door as the shop shuts, down it as it opens: commuteWalk's trip with
+// its stair, a way along the world's z: from the room to the door's plane (z 2), a step behind it, then up and on)
+feature('住宿的員工走員工門後的樓梯上下班：在門口點頭，之後真的走上樓，不在門後淡出；下樓也不淡入', () => {
+  const way = () => [new THREE.Vector3(0, 0, 5), new THREE.Vector3(0, 0, 2), new THREE.Vector3(0, 0, 1.7), new THREE.Vector3(0, 1.2, 0.2), new THREE.Vector3(-0.8, 1.2, 0.2)]
+  const run = (tr: ReturnType<typeof makeTrip>, most = 2000) => {
+    const poses: TripPose[] = []
+    for (let i = 0; i < most && !tr.done; i++) poses.push(tripStep(tr, 1 / 60, 1.6, (v) => v.clone()))
+    return poses
+  }
+  scenario('下班上樓：走到門口那一點轉回房間點個頭，再一路走到樓梯頂，從頭到尾都看得到', ({ given, when, then, and }) => {
+    given('一條穿過員工門、接著上樓梯的路（門那一點是第 2 點）', (w) => { w.tr = makeTrip('crew-up', 'out', way(), 0, 1, 1) })
+    when('一格一格走完', (w) => { w.poses = run(w.tr) })
+    then('走完了，停在樓梯頂', (w) => {
+      expect(w.tr.done).toBe(true)
+      expect(w.tr.d).toBeCloseTo(w.tr.len, 6)
+    })
+    and('點頭是在門口那一點，面向房間', (w) => {
+      const nods = (w.poses as TripPose[]).filter((p) => p.nod > 0)
+      expect(nods.length).toBeGreaterThan(NOD_S * 60 * 0.5)
+      for (const p of nods) { expect(p.p.distanceTo(new THREE.Vector3(0, 0, 2))).toBeLessThan(1e-9); expect(Math.cos(p.yaw!)).toBeGreaterThan(0.99) }
+    })
+    and('走完以前每一格都整個看得到（沒有淡出）', (w) => {
+      const poses = w.poses as TripPose[]
+      for (const p of poses.slice(0, -1)) { expect(p.vis).toBe(1); expect(p.shown).toBe(true) }
+    })
+  })
+  scenario('上班下樓：從樓梯頂走下來、穿過門，從頭到尾都看得到，沒有淡入', ({ given, when, then, and }) => {
+    given('同一條路倒過來（門那一點是倒數第 2 點）', (w) => { const wy = way().reverse(); w.tr = makeTrip('crew-down', 'in', wy, 0, 1, wy.length - 2) })
+    when('一格一格走完', (w) => { w.poses = run(w.tr) })
+    then('走到自己的位置', (w) => { expect(w.tr.done).toBe(true) })
+    and('每一格都整個看得到', (w) => {
+      for (const p of w.poses as TripPose[]) { expect(p.vis).toBe(1); expect(p.shown).toBe(true) }
     })
   })
 })
