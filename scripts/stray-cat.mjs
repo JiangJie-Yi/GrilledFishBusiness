@@ -41,10 +41,17 @@ const groupOf = (n) => (n.includes('l_FrontLeg') ? 'LF' : n.includes('r_FrontLeg
  * any higher, its leg's swing would carry its back's skin over the top of its shoulder or its hip, folded, as it sits or trots); `reach`:
  * how far from it a vertex can be and still be its (its own weight eased out between the two: the model's weights spill a little of its
  * legs' over its back and sides, which lie level with its shoulder or its hip along its leg, far off it; a little of its leg's swing there,
- * that far from its pivot, rucks its back up) */
+ * that far from its pivot, rucks its back up); (item 1385) its forelegs' `mid`: its skin across its middle between them, above where they
+ * part (`y`, eased in over its two heights), its body's within `x` of its middle (all of it at the first, eased out to none at the second):
+ * its chest's underside between its elbows. The model's weights give it to its legs (its forearms', from its elbows inside its chest),
+ * shared between the two by the side they're on: one foreleg up at its mouth grooming, the other on the ground, its chest's underside was
+ * torn between them. Below where they part, its legs' inner sides are 7 mm or more off its middle (tests/tmp1101/_catslice1385.mjs), so `x`
+ * stops short of them; `tube`: its forearm's and its paw's weights only on its leg's own skin up at its chest (TUBE) */
 const CHAIN_OF = {
-  LF: { joints: ['l_FrontLeg_Hip', 'l_FrontLeg_Knee', 'l_FrontLeg_Ankle', 'l_FrontLeg_Toe'], parts: ['FL1', 'FL2', 'FL3'], r: [0.014, 0.01], fade: [-0.015, 0.02], reach: [0.05, 0.08] },
-  RF: { joints: ['r_FrontLeg_Hip', 'r_FrontLeg_Knee', 'r_FrontLeg_Ankle', 'r_FrontLeg_Toe'], parts: ['FR1', 'FR2', 'FR3'], r: [0.014, 0.01], fade: [-0.015, 0.02], reach: [0.05, 0.08] },
+  LF: { joints: ['l_FrontLeg_Hip', 'l_FrontLeg_Knee', 'l_FrontLeg_Ankle', 'l_FrontLeg_Toe'], parts: ['FL1', 'FL2', 'FL3'], r: [0.014, 0.01], fade: [-0.015, 0.02], reach: [0.05, 0.08],
+    mid: { x: [0, 0.015], y: [0.11, 0.12] }, tube: true },
+  RF: { joints: ['r_FrontLeg_Hip', 'r_FrontLeg_Knee', 'r_FrontLeg_Ankle', 'r_FrontLeg_Toe'], parts: ['FR1', 'FR2', 'FR3'], r: [0.014, 0.01], fade: [-0.015, 0.02], reach: [0.05, 0.08],
+    mid: { x: [0, 0.015], y: [0.11, 0.12] }, tube: true },
   LH: { joints: ['l_HindLeg_Hip', 'l_HindLeg_Knee1', 'l_HindLeg_Knee2', HIND_PAW_L, HIND_TOE_L], parts: ['BL1', 'BL2', 'BL3', 'BL4'], r: [0.016, 0.012, 0.008],
     fade: [-0.02, 0.02], reach: [0.06, 0.09] },
   RH: { joints: ['r_HindLeg_Hip', 'r_HindLeg_Knee1', 'r_HindLeg_Knee2', HIND_PAW_R, HIND_TOE_R], parts: ['BR1', 'BR2', 'BR3', 'BR4'], r: [0.016, 0.012, 0.008],
@@ -55,6 +62,48 @@ const CHAIN_OF = {
  * either side (the head turning on its neck, the neck half as much on its body) */
 const HEAD_CUT = { at: [0, 0.3, 0.185], n: [0, 0.577, 0.817], r: 0.012 }
 const NECK_CUT = { at: [0, 0.244, 0.2], n: [0, 0.878, 0.479], r: 0.04 }
+/** (item 1385) how far either side of its middle its legs' weights are eased from one side's to the other's: its paws' inner sides come within
+ * 7 mm of it. Over the 15 mm they were eased over before, a tenth to a fifth of each paw's inner side went with the other paw: one forepaw up at
+ * its mouth grooming, the other on the ground, its inner side was drawn out between them, a thin white sliver (the owner's 「貓手抬起來權重沒
+ * 畫好」) */
+const MID_SPLIT = 0.003
+/** (item 1385) its hind legs' split eased wider up at its groin (over `y`, to `x` either side of its middle): its thighs' inner sides there
+ * share its belly between them, as they did (its belly's middle given to its body instead, walking, the skin from it to its thighs stretched
+ * twice as far, a strip a few millimetres wide: tests/e2e/_cat1385groom.mjs) */
+const GROIN = { y: [0.125, 0.145], x: 0.015 }
+/** (item 1385) its forelegs' split eased wider up at its chest's underside, as its hind legs' at its groin (its middle there its body's: their
+ * `mid`) */
+const CHEST = { y: [0.11, 0.12], x: 0.015 }
+/** (item 1385) its forelegs' own skin below its chest: each one's middle (a vertical line, x and z) and how far its skin reaches from it to
+ * the sides and fore and aft (an ellipse round it: its points' furthest), measured on the model's mesh between `y` (over its paws, under its
+ * chest's underside, which is 0.125 to 0.135 up); up at its chest (over y[1], eased in over `up`), a point further off that line than its
+ * skin reaches (by `m`, eased) is its body's, not its forearm's or its paw's. The model's elbows are inside its chest, 2.6 cm over its
+ * underside, and a point's part along its limb is where it lies along it: its forearms took its chest's underside round them and its ribs
+ * behind its elbows, and one foreleg up at its mouth grooming, those went up with it, 8 cm (tests/e2e/_cat1385groom.mjs) */
+const TUBE = { y: [0.03, 0.11], up: 0.012, m: [0, 0.025] }
+/** each foreleg's skin's middle and reach (TUBE), from the body's points (A) and its limbs' weights at each (GW, the model's) */
+function tubesOf(A, GW) {
+  const out = {}
+  for (const [g, sgn] of [['LF', 1], ['RF', -1]]) {
+    const pts = A.filter((v, i) => v[1] >= TUBE.y[0] && v[1] <= TUBE.y[1] && Math.sign(v[0]) === sgn && (GW[i].LF ?? 0) + (GW[i].RF ?? 0) > 0.5)
+    const x = pts.reduce((s, v) => s + v[0], 0) / pts.length, z = pts.reduce((s, v) => s + v[2], 0) / pts.length
+    let rx = Math.max(...pts.map((v) => Math.abs(v[0] - x))), rz = Math.max(...pts.map((v) => Math.abs(v[2] - z)))
+    // (the ellipse through its furthest point)
+    const k = Math.max(...pts.map((v) => Math.hypot((v[0] - x) / rx, (v[2] - z) / rz)))
+    rx *= k; rz *= k
+    out[g] = { x, z, rx, rz, n: pts.length }
+  }
+  console.log('forelegs\' skin below its chest', JSON.stringify(out, (key, v) => (typeof v === 'number' ? +v.toFixed(4) : v)))
+  return out
+}
+let TUBES = null
+/** how much of a point is its foreleg's (`g`), by its leg's own skin (TUBE): 1 under its chest, and up at it, inside the ellipse */
+function tubeOwn(g, v) {
+  const tb = TUBES?.[g]
+  if (!tb || v[1] <= TUBE.y[1]) return 1
+  const d = (Math.hypot((v[0] - tb.x) / tb.rx, (v[2] - tb.z) / tb.rz) - 1) * Math.min(tb.rx, tb.rz)
+  return 1 - smooth(TUBE.y[1], TUBE.y[1] + TUBE.up, v[1]) * smooth(TUBE.m[0], TUBE.m[1], d)
+}
 /** the morph targets kept, by their place in the model's own (named here: the model's are unnamed) */
 const TARGETS = [['blink', 0], ['eyes', 1], ['ears', 2]]
 
@@ -139,15 +188,25 @@ function partsOf(v, gw, only = null) {
       const h = side(HEAD_CUT, v), nk = side(NECK_CUT, v)
       add('Head', gw.H * h); add('Neck', gw.H * (1 - h) * nk); add('Body', gw.H * (1 - h) * (1 - nk))
     }
-    // (its legs' weights taken by the side they're on: the model's own spill over from one leg to the other's side)
-    const left = smooth(-0.015, 0.015, v[0])
+    // (its legs' weights taken by the side they're on: the model's own spill over from one leg to the other's side; split within MID_SPLIT,
+    // its hind legs' wider up at its groin: GROIN)
+    const fb = MID_SPLIT + (CHEST.x - MID_SPLIT) * smooth(CHEST.y[0], CHEST.y[1], v[1]), left = smooth(-fb, fb, v[0])
+    const hb = MID_SPLIT + (GROIN.x - MID_SPLIT) * smooth(GROIN.y[0], GROIN.y[1], v[1]), leftH = smooth(-hb, hb, v[0])
     const legs = { LF: ((gw.LF ?? 0) + (gw.RF ?? 0)) * left, RF: ((gw.LF ?? 0) + (gw.RF ?? 0)) * (1 - left),
-      LH: ((gw.LH ?? 0) + (gw.RH ?? 0)) * left, RH: ((gw.LH ?? 0) + (gw.RH ?? 0)) * (1 - left), T: gw.T ?? 0 }
+      LH: ((gw.LH ?? 0) + (gw.RH ?? 0)) * leftH, RH: ((gw.LH ?? 0) + (gw.RH ?? 0)) * (1 - leftH), T: gw.T ?? 0 }
     for (const g of Object.keys(CHAINS)) {
       if (!legs[g]) continue
-      const ch = CHAINS[g], [s, off] = along(ch, v), own = smooth(ch.fade[0], ch.fade[1], s) * (1 - smooth(ch.reach[0], ch.reach[1], off))
+      const ch = CHAINS[g], [s, off] = along(ch, v)
+      // (item 1385: its skin across its middle between them, its body's: `mid`)
+      const mid = ch.mid ? (1 - smooth(ch.mid.x[0], ch.mid.x[1], Math.abs(v[0]))) * smooth(ch.mid.y[0], ch.mid.y[1], v[1]) : 0
+      const own = smooth(ch.fade[0], ch.fade[1], s) * (1 - smooth(ch.reach[0], ch.reach[1], off)) * (1 - mid)
       add('Body', legs[g] * (1 - own))
-      for (const [b, x] of shareAlong(ch, s)) add(b, legs[g] * own * x)
+      // (item 1385: its forearm's and its paw's only on its leg's own skin up at its chest: `tube`)
+      const tb = ch.tube ? tubeOwn(g, v) : 1
+      for (const [b, x] of shareAlong(ch, s)) {
+        const k = b === ch.parts[0] ? 1 : tb
+        add(b, legs[g] * own * x * k); add('Body', legs[g] * own * x * (1 - k))
+      }
     }
   }
   const top = [...w.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4)
@@ -164,7 +223,7 @@ function restOf(node, only = null) {
   const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), part = new Uint8Array(n * 4), wt = new Float32Array(n * 4)
   const lin = new Array(n)
   const nodeMat = node.getWorldMatrix()
-  const p = [], q = [], u = [], jj = [], ww = []
+  const p = [], q = [], u = [], jj = [], ww = [], A = new Array(n), GW = new Array(n)
   for (let i = 0; i < n; i++) {
     P.getElement(i, p); N.getElement(i, q); UV.getElement(i, u)
     let M
@@ -184,6 +243,12 @@ function restOf(node, only = null) {
     lin[i] = M
     const a = point(M, p[0], p[1], p[2]), b = norm(dir(M, q[0], q[1], q[2]))
     pos.set(a, i * 3); nor.set(b, i * 3); uv.set(u, i * 2)
+    A[i] = a; GW[i] = gw
+  }
+  // (item 1385: the body's forelegs' own skin below its chest, before its points' parts: TUBE)
+  if (!only && !TUBES) TUBES = tubesOf(A, GW)
+  for (let i = 0; i < n; i++) {
+    const a = A[i], gw = GW[i]
     partsOf(a, gw, only).forEach(([pt, w], k) => { part[i * 4 + k] = pt; wt[i * 4 + k] = w })
     if (PROBES) for (const pr of PROBES) { const d = Math.hypot(a[0] - pr.at[0], a[1] - pr.at[1], a[2] - pr.at[2]); if (d < pr.d) Object.assign(pr, { d, a, gw: { ...gw }, parts: partsOf(a, gw, only).map(([b, w]) => `${PARTS[b]} ${w.toFixed(2)}`) }) }
   }
