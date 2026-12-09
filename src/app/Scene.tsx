@@ -127,7 +127,13 @@ const BOSS_EYE = { up: 0.84, out: 0.28, down: 0.8,
   /** (item 1386) through a figure of him out on the floor's jobs: as far on from its middle as puts its eyes as far on from its head as his
    * own are from his at the fire, where he stands bent over it (his head 0.107 m on from his middle; the floor's figure stands upright, its
    * head over its middle): by `out`, 0.5 m on from its head, its eyes were in the fridge as it took a drink out (shots/1386) */
-  standInOut: 0.2 }
+  standInOut: 0.2,
+  /** (item 1386) and while it stands still at a job (the fridge, the sink, the bins, a lantern): at its face, 0.15 m on from its middle (by
+   * standInOut its eyes were 18 cm from the fridge's glass as it took a drink out, the door it had opened swung past them) */
+  standInStill: 0.09 }
+/** (item 1386) how slow a figure of him on the floor goes to count as standing still (m/s), for how long before its eyes are drawn in (s), and
+ * how fast they're drawn in or out (per s); scratch for it */
+const STAND_STILL = { speed: 0.05, after: 0.3, rate: 3 }, STAND_AT = new THREE.Vector3()
 /** (item 1386) a following view handed from one figure of him to another (his own, one out on the floor's jobs): how long it's eased onto
  * the new one's eyes (s); and scratch for it */
 const HANDOVER_S = 0.35, HAND_AIM = new THREE.Vector3()
@@ -313,7 +319,7 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       const eye = own === anchor
         ? anchor.getWorldPosition(new THREE.Vector3()).setY(frame.localToWorld(new THREE.Vector3(p.x, p.y + BOSS_EYE.up, p.z)).y)
         : anchor.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, BOSS_EYE.up * unit, 0))
-      eye.addScaledVector(fwd, (own === anchor ? BOSS_EYE.out : BOSS_EYE.standInOut) * unit)
+      eye.addScaledVector(fwd, (own === anchor ? BOSS_EYE.out : THREE.MathUtils.lerp(BOSS_EYE.standInOut, BOSS_EYE.standInStill, standStill.current.k)) * unit)
       return { pos: eye, target: eye.clone().addScaledVector(fwd, 1.6 * unit).add(new THREE.Vector3(0, -BOSS_EYE.down * unit, 0)) }
     }
     // (seen from the way the whole shop's overview looks in: from the open side of the room, so the walls are always behind what's seen,
@@ -468,6 +474,9 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
   /** (item 1386) which figure of him a following view is on (null: his own), whether it was on one last frame, and from the last hand-over:
    * how long ago, where the view was and which way it looked */
   const handover = useRef({ by: null as THREE.Object3D | null, on: false, t: HANDOVER_S, pos: new THREE.Vector3(), aim: new THREE.Vector3() })
+  /** (item 1386) the figure of him out on the floor a following view's through: where it was last frame, how long it's stood still, and how
+   * far its eyes are drawn in to its face (0 to 1) */
+  const standStill = useRef({ obj: null as THREE.Object3D | null, at: new THREE.Vector3(), still: 0, k: 0 })
   // (developer mode navigates without a middle button or Alt, for a Mac's trackpad and two-button mouse (the owner's): the left button on
   // empty space turns the view (on a piece or a handle it's theirs: what's under the pointer is r3f's hovered), Shift with it or the right
   // button pans, the wheel or a pinch dollies, two fingers on a trackpad pan (onWheel); Maya's Alt ways as before. A frames the whole shop)
@@ -581,6 +590,17 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
         upBounds.current = false
       }
     }
+    // (item 1386: a figure of him out on the floor standing still at a job: its eyes drawn in to its face (BOSS_EYE.standInStill), out again as
+    // it sets off)
+    const si = FOLLOW_STAND_IN.obj, st = standStill.current
+    if (si) {
+      si.getWorldPosition(STAND_AT)
+      const moved = st.obj === si ? STAND_AT.distanceTo(st.at) : Infinity
+      if (st.obj !== si) { st.obj = si; st.still = 0; st.k = 0 }
+      st.at.copy(STAND_AT)
+      st.still = moved <= STAND_STILL.speed * delta ? st.still + delta : 0
+      st.k += ((st.still > STAND_STILL.after ? 1 : 0) - st.k) * (reducedMotion ? 1 : Math.min(1, delta * STAND_STILL.rate))
+    } else if (st.obj) { st.obj = null; st.still = 0; st.k = 0 }
     // (a view that follows what it looks at (the owner, about his grill): its aim moved on with him every frame, the camera gliding after)
     const follow = VIEW_SPOTS.find((v) => v.id === view)?.follow && spotLock ? poseOf(view) : null
     // (first person: held to his eyes at once)
