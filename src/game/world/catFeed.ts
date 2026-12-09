@@ -14,6 +14,9 @@
  * is in its mouth gone as it comes), its head up tearing the rest off; then chewing it, its head up, the fish still. It had slid in to its
  * mouth the whole time it ate, its head still. And the plate goes down on clear ground (begSpot's `clear`): it went down on a tuft by the
  * curb, their blades up through it.
+ * (Item 1367, the owner's 「玩耍或是在地上打滾給老闆摸」) Most of them, once they've eaten, step back off the plate and roll over on their
+ * backs beside it (game/world/catPlay's roll, held on its back as long as he's at it): he reaches over and rubs its belly, says how sweet
+ * it is, its hearts and his up, and takes the plate up once he's done (feedOn, the rub); one that doesn't, he takes it up as before.
  */
 
 /** of the visits that come while he's free, how many come to be fed (the rest pass by as before: two or three a day while the shop's shut) */
@@ -92,10 +95,20 @@ export const tuftsClear = (tufts: readonly { x: number; z: number; r: number }[]
 
 /** his beats out there (s): crouched down beside it, turned to it; the plate with the fish on it put down before it (let go LET_GO into
  * it); a moment's wait as it gets up and steps to it; its head stroked as it eats (STROKES times); watching it eat, his hands on his knees
- * (item 1225: held till it's eaten it all, feedOn); the plate taken up off the street (in his hands TAKE_AT into it); up again with it */
-export const FEED_BEAT = { kneel: 0.6, put: 0.9, wait: 0.7, pet: 3.0, watch: 1.4, take: 0.9, rise: 0.6 }
+ * (item 1225: held till it's eaten it all, feedOn); (item 1367) its belly rubbed as it lies on its back for him (his hand out to it, the
+ * rub, back to his knee: RUB; held till it's over on its back, none if it doesn't roll over: feedOn); the plate taken up off the street
+ * (in his hands TAKE_AT into it); up again with it */
+export const FEED_BEAT = { kneel: 0.6, put: 0.9, wait: 0.7, pet: 3.0, watch: 1.4, rub: 4.8, take: 0.9, rise: 0.6 }
 export type FeedBeat = keyof typeof FEED_BEAT
-export const FEED_ORDER: readonly FeedBeat[] = ['kneel', 'put', 'wait', 'pet', 'watch', 'take', 'rise']
+export const FEED_ORDER: readonly FeedBeat[] = ['kneel', 'put', 'wait', 'pet', 'watch', 'rub', 'take', 'rise']
+/** (item 1367) his rub (s): his hand out from his knee to its belly, rubbing it (small rounds, RUB_ROUNDS of them), back to his knee */
+export const RUB = { reach: 1.2, rub: 2.8, back: 0.8 }, RUB_ROUNDS = 4
+/** (item 1367) how many of the fed ones roll over for him once they've eaten (the rest lick themselves clean and go, as before); the longest
+ * one lies on its back for him (s: he's called in, it gets up) */
+export const ROLL_FED = 0.7, ROLL_FED_MOST = 9
+/** (item 1367) its roll for him, as he sees it: none (it won't, or it's getting up again), coming (it's eating, or rolling over), on its
+ * back (its belly up for him) */
+export type FedRoll = 'no' | 'coming' | 'belly'
 /** (item 1225) out only for the plate, left there as he was called in before he'd taken it up: down by it, taken up, up again */
 export const FETCH_ORDER: readonly FeedBeat[] = ['kneel', 'take', 'rise']
 export const LET_GO = 0.6, TAKE_AT = 0.45
@@ -128,11 +141,18 @@ export function crouchOf(t: number, order = FEED_ORDER) {
 export const fishDown = (t: number) => t >= beatAt('put') + LET_GO * FEED_BEAT.put
 /** (item 1225) whether the plate's back in his hands (taken up off the street) `t` into his beats */
 export const plateUp = (t: number, order = FEED_ORDER) => t >= beatAt('take', order) + TAKE_AT * FEED_BEAT.take
-/** (item 1225) his beats on `dt` from `t`: held at his watch's end till it's eaten it all (`done`: or it's gone, or he's waited WATCH_MOST) */
-export function feedOn(t: number, dt: number, done: boolean, order = FEED_ORDER) {
-  const end = beatAt('take', order)
-  if (done || t > end || !order.includes('watch')) return t + dt
-  return Math.min(end, t + dt)
+/** (item 1225) his beats on `dt` from `t`: held at his watch's end till it's eaten it all (`done`: or it's gone, or he's waited WATCH_MOST);
+ * (item 1367) then, as it rolls for him (`roll`): held there till it's over on its back, on through his rub once it is; none (it won't, or
+ * it's up again), on to the take (from his rub's middle as much as its start) */
+export function feedOn(t: number, dt: number, done: boolean, order = FEED_ORDER, roll: FedRoll = 'no') {
+  if (!order.includes('watch')) return t + dt
+  const rub = beatAt('rub', order), take = beatAt('take', order)
+  if (t >= take) return t + dt
+  if (t < rub) return Math.min(rub, t + dt)
+  if (!done) return t
+  if (roll === 'no') return take
+  if (roll === 'coming' && t <= rub) return rub
+  return Math.min(take, t + dt)
 }
 
 /**
@@ -141,22 +161,32 @@ export function feedOn(t: number, dt: number, done: boolean, order = FEED_ORDER)
  * watches it eat (half the fish gone, or a while into his watch); as he gets up to go. Only out to feed it (not out for the plate alone);
  * one at a time, each once: jumped on past one (the cat gone, he's called), only the latest of those due is said
  */
-export type FeedTalk = 'put' | 'pet' | 'watch' | 'bye'
-export const FEED_TALK: readonly FeedTalk[] = ['put', 'pet', 'watch', 'bye']
-/** (items 1226, 1306) how far into his first stroke he says his fond word (s), and into his watch at the latest his next (s) */
-export const PET_SAY = 0.3, WATCH_SAY = 1.5
-const talkDue = (k: FeedTalk, t: number, eaten: number) =>
+export type FeedTalk = 'put' | 'pet' | 'watch' | 'rub' | 'bye'
+export const FEED_TALK: readonly FeedTalk[] = ['put', 'pet', 'watch', 'rub', 'bye']
+/** (items 1226, 1306) how far into his first stroke he says his fond word (s), and into his watch at the latest his next (s); (item 1367)
+ * how far into his rub he says how sweet it is (his hand on its belly) */
+export const PET_SAY = 0.3, WATCH_SAY = 1.5, RUB_SAY = RUB.reach + 0.2
+const talkDue = (k: FeedTalk, t: number, eaten: number, rubbed: boolean) =>
   k === 'put' ? t >= beatAt('put') + LET_GO * FEED_BEAT.put
     : k === 'pet' ? t >= beatAt('pet') + PET_SAY
       : k === 'watch' ? t >= beatAt('watch') && (eaten >= 0.5 || t >= beatAt('watch') + WATCH_SAY)
-        : t >= beatAt('rise')
-/** (items 1226, 1306) his next word to it `t` into his beats, `said` of FEED_TALK said so far, `eaten` of the fish gone: which, and how
- * many are said with it; none due, null */
-export function feedTalkDue(t: number, said: number, eaten: number, order = FEED_ORDER): { kind: FeedTalk; said: number } | null {
+        : k === 'rub' ? rubbed && t >= beatAt('rub') + RUB_SAY
+          : t >= beatAt('rise')
+/** (items 1226, 1306) his next word to it `t` into his beats, `said` of FEED_TALK said so far, `eaten` of the fish gone (item 1367: `rubbed`,
+ * whether he's rubbing its belly: none if it didn't roll over for him): which, and how many are said with it; none due, null */
+export function feedTalkDue(t: number, said: number, eaten: number, order = FEED_ORDER, rubbed = false): { kind: FeedTalk; said: number } | null {
   if (order !== FEED_ORDER) return null
   let due = -1
-  for (let i = said; i < FEED_TALK.length; i++) if (talkDue(FEED_TALK[i], t, eaten)) due = i
+  for (let i = said; i < FEED_TALK.length; i++) if (talkDue(FEED_TALK[i], t, eaten, rubbed)) due = i
   return due < 0 ? null : { kind: FEED_TALK[due], said: due + 1 }
+}
+/** (item 1367) where his hand is in his rub `k` through it (0..1): how far out from his knee to its belly (0..1), and how far round its
+ * rounds (radians: rubbing, small circles on its belly) */
+export function rubHand(k: number) {
+  const t = Math.min(1, Math.max(0, k)) * FEED_BEAT.rub, r = RUB.reach, m = RUB.rub
+  const out = t < r ? ease(t / r) : t < r + m ? 1 : 1 - ease((t - r - m) / RUB.back)
+  const round = t < r ? 0 : 2 * Math.PI * RUB_ROUNDS * Math.min(1, (t - r) / m)
+  return { out, round, on: t >= r * 0.85 && t <= r + m }
 }
 
 /** how long it takes over the fish (s), and licking itself clean after */
@@ -199,11 +229,13 @@ export const biteSide = (eaten: number, bites: number) => (biteK(eaten, bites) %
 export const fishLeft = (eaten: number) => Math.min(1, Math.max(0, 1 - eaten))
 
 /** what the cat's at, called to be fed: calling (sat, facing the shop), up to meet him (he's out and near), stepping to the fish once it's down,
- * eating it, licking itself clean after; or given up (he never came) */
-export type BegStage = 'call' | 'greet' | 'step' | 'eat' | 'lick' | 'done'
+ * eating it, (item 1367) rolled over on its back for him, licking itself clean after; or given up (he never came) */
+export type BegStage = 'call' | 'greet' | 'step' | 'eat' | 'roll' | 'lick' | 'done'
 /** its next stage, by what's happened: `waited` s calling, `near` him out and near it, `down` the fish put down, `eaten` how much of it's
- * gone, `licked` s licking */
-export function begNext(st: BegStage, w: { waited: number; near: boolean; coming: boolean; down: boolean; stepped: boolean; eaten: number; licked: number }): BegStage {
+ * gone, `licked` s licking; (item 1367) `rolls`, whether it rolls over for him once it's eaten (he's still out there), `rolled` its roll over
+ * (up again and shaken) */
+export function begNext(st: BegStage, w: { waited: number; near: boolean; coming: boolean; down: boolean; stepped: boolean; eaten: number; licked: number
+  rolls?: boolean; rolled?: boolean }): BegStage {
   if (st === 'call' || st === 'greet') {
     if (w.down) return 'step'
     if (w.near) return 'greet'
@@ -211,7 +243,8 @@ export function begNext(st: BegStage, w: { waited: number; near: boolean; coming
     return 'call'
   }
   if (st === 'step') return w.stepped ? 'eat' : 'step'
-  if (st === 'eat') return w.eaten >= 1 ? 'lick' : 'eat'
+  if (st === 'eat') return w.eaten >= 1 ? (w.rolls ? 'roll' : 'lick') : 'eat'
+  if (st === 'roll') return w.rolled ? 'lick' : 'roll'
   if (st === 'lick') return w.licked >= LICK_S ? 'done' : 'lick'
   return 'done'
 }

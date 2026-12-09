@@ -8,7 +8,8 @@
  * (game/world/puddles' PuddleWater, guestbar/ground's WATER_GROUND), the floor's frame the street's (game/world/strayCats).
  */
 import type { PuddleWater } from './puddles'
-import { DOOR_CLEAR, type CatPoint, type CatStop, type CatStreet, type CatVisit } from './strayCats'
+import { DOOR_CLEAR, stopReach, type CatPoint, type CatStop, type CatStreet, type CatVisit } from './strayCats'
+import { PERCH } from './catPlay'
 
 /** a cat's half width, and how far it keeps its side from the water (the street's units: a cat some 12 cm across) */
 export const CAT_HALF = 0.04, WATER_KEEP = 0.03
@@ -164,7 +165,8 @@ export function dryStopX(x: number, z: number, water: readonly PuddleWater[], lo
  * where there's none near; in the order it comes to them still, none on top of another. Turning back at its last, or where it would have
  * turned moved off the water (its feet clear of it, TURN_REACH, as it turns round on its way); none near on its side of the door's way
  * (it would turn round in the water), on past the door's way instead and out the other side. Come to be fed, as it was (begDry: it isn't,
- * where the ground's wet)
+ * where the ground's wet). (Item 1367) Up onto the dumpster's lids only where it springs from (and lands coming down) is dry; a leaf played
+ * with or a roll in the dust, the whole stretch it takes moved along to dry ground
  */
 export function dryVisit(v: CatVisit, st: CatStreet, water: readonly PuddleWater[]): CatVisit {
   if (!water.length || v.beg) return v
@@ -180,10 +182,22 @@ export function dryVisit(v: CatVisit, st: CatStreet, water: readonly PuddleWater
     } else if (s.kind === 'sit' || s.kind === 'groom' || s.kind === 'look') {
       const [lo, hi] = sideOf(s.x), x = dryStopX(s.x, st.laneZ, water, lo, hi)
       if (x !== null) stops.push({ ...s, x })
+    } else if (s.kind === 'perch') {
+      if (st.lid && !nearWater(water, s.x, st.lid.front + PERCH.from, SIT_REACH + WATER_KEEP)) stops.push(s)
+    } else if (s.kind === 'play' || s.kind === 'roll') {
+      // (its stretch's middle moved along, all of it on its side of the door's way, all round it clear of the water)
+      const [below, above] = stopReach(s.kind, v.from), shift = (above - below) / 2, half = (above + below) / 2
+      const [lo, hi] = sideOf(s.x), m = dryStopX(s.x + shift, st.laneZ, water, lo + half, hi - half, half + SIT_REACH + WATER_KEEP)
+      if (m !== null) stops.push({ ...s, x: m - shift })
     } else stops.push(s)
   }
   stops.sort((a, b) => (v.from === 0 ? a.x - b.x : b.x - a.x))
-  const kept = stops.filter((s, i) => i === 0 || Math.abs(s.x - stops[i - 1].x) > 2 * SIT_REACH)
+  // (none on top of the one before it: the stretches they take (item 1367) apart)
+  const apart = (a: CatStop, b: CatStop) => {
+    const [a0, a1] = stopReach(a.kind, v.from), [b0, b1] = stopReach(b.kind, v.from)
+    return Math.max(b.x - b0 - (a.x + a1), a.x - a0 - (b.x + b1))
+  }
+  const kept = stops.filter((s, i) => i === 0 || apart(stops[i - 1], s) > 2 * SIT_REACH)
   let turn = v.turn
   if (v.to === v.from) {
     if (kept.length) turn = kept[kept.length - 1].x

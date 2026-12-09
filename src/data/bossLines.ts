@@ -319,7 +319,6 @@ export const CAT_FEED_LINES: Line[] = [
   { zh: '今天的沙丁魚很新鮮喔。', ja: '今日のイワシは新鮮だぞ。', en: "Today's sardines are fresh, you know." },
   { zh: '乖，吃飽了就回家吧。', ja: 'よしよし、食ったら帰りな。', en: "Good cat. Off home once you're full." },
   { zh: '吃得真香，好可愛。', ja: 'うまそうに食うなあ、かわいい。', en: 'Look at you tuck in. So cute.' },
-  { zh: '哈哈，這隻貓也太可愛了。', ja: 'はは、この猫かわいすぎる。', en: 'Ha, this cat is too cute.' },
 ]
 /** (items 1226, 1306, the owner's 「老闆也沒講甚麼話，不夠生動」「老闆會說貓咪好可愛之類的話，然後冒愛心」) what he says to it out there at
  * each of his beats (game/world/catFeed's feedTalkDue): putting the plate down; stroking it (a fond word: his hearts up, and the cat's); watching
@@ -335,12 +334,20 @@ export const CAT_PET_LINES: Line[] = [
   { zh: '你怎麼這麼可愛啊。', ja: 'お前はなんでこんなにかわいいんだ。', en: 'How are you this cute?' },
   { zh: '小可愛，好乖喔。', ja: 'かわいいやつめ、おりこうだな。', en: 'Little cutie. Such a good one.' },
 ]
+/** (item 1367, the owner's 「玩耍或是在地上打滾給老闆摸」) rolled over on its back for him once it's eaten, its belly rubbed (his hearts up,
+ * and its): the owner's own word for it first (item 1354's: it was said watching it eat) */
+export const CAT_RUB_LINES: Line[] = [
+  { zh: '哈哈，這隻貓也太可愛了。', ja: 'はは、この猫かわいすぎる。', en: 'Ha, this cat is too cute.' },
+  { zh: '肚子給我摸喔？好啦好啦。', ja: 'お腹見せてくれるのか？よしよし。', en: 'Showing me your tummy? There, there.' },
+  { zh: '翻肚撒嬌啊，真拿你沒辦法。', ja: '腹出して甘えてるのか、しょうがないなあ。', en: "Belly up for a fuss? What am I going to do with you." },
+  { zh: '毛軟軟的，很舒服吧？', ja: 'ふわふわだな、気持ちいいか？', en: 'So fluffy. Feels nice, huh?' },
+]
 export const CAT_BYE_LINES: Line[] = [
   { zh: '好啦，我回去了，下次再來喔。', ja: 'じゃあ戻るよ、また来いよ。', en: 'Right, back in I go. Come again.' },
   { zh: '要乖乖的喔，明天見。', ja: 'いい子にしてろよ、また明日な。', en: 'Be good. See you tomorrow.' },
   { zh: '吃飽了吧？路上小心。', ja: '腹いっぱいか？気をつけて帰れよ。', en: 'Full now? Mind how you go.' },
 ]
-const CAT_TALK = { put: CAT_PUT_LINES, pet: CAT_PET_LINES, watch: CAT_FEED_LINES, bye: CAT_BYE_LINES }
+const CAT_TALK = { put: CAT_PUT_LINES, pet: CAT_PET_LINES, watch: CAT_FEED_LINES, rub: CAT_RUB_LINES, bye: CAT_BYE_LINES }
 /** (items 1226, 1306) one of his words to it for that beat */
 export const catTalkText = (kind: keyof typeof CAT_TALK, r: number, lang: Lang) => {
   const ls = CAT_TALK[kind]

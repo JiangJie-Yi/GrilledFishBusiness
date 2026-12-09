@@ -10,16 +10,22 @@
  * or round a corner of the building and away (home, under some house's floor); one that comes by while it's raining trots in straight to
  * the eave (planRainVisit). Once it's over (a while dry: catWet, DRY_S) it gets up, looks round and comes out slowly, on its way; with no
  * end to it, it's had enough after a while and hurries on through it (shelterNext).
+ * (Item 1367, the owner's 「貓咪走路太呆版有時候會跑、跳或是跳上垃圾桶上」「玩耍或是在地上打滾給老闆摸」) And now and then livelier
+ * (game/world/catPlay): up onto the dumpster's lids instead of a sniff at them, sat up there a while looking out over the street, and down
+ * again ('perch'); a leaf blown along the earth played with ('play'), or a roll on its back in the dust ('roll'), in place of a groom or
+ * a look round.
  */
 import { skyAt } from './clock'
 import { BEG_WAIT, begSpot } from './catFeed'
+import { PERCH, PLAY_RUN, PLAY_S, ROLL_REACH, perchSpots, type CatLid } from './catPlay'
 
 export type CatCoat = 'chatora' | 'kijitora' | 'mike' | 'hachiware'
 /** the neighbourhood's cats by their coats: a ginger tabby, a brown tabby, a calico and a black-and-white */
 export const CAT_COATS: readonly CatCoat[] = ['chatora', 'kijitora', 'mike', 'hachiware']
 /** (item 1204: 'beg', sat by the door calling to be fed: game/world/catFeed; item 1208: 'fight', its place facing off with another, and 'glare',
- * where it stands glaring after the one it's chased off: game/world/catFight) */
-export type CatStopKind = 'sniff' | 'sit' | 'groom' | 'look' | 'beg' | 'fight' | 'glare'
+ * where it stands glaring after the one it's chased off: game/world/catFight; item 1367: 'perch', up on the dumpster's lids (its x where it
+ * sits up there), 'play', a leaf played with (its x where it's done: it begins catPlay's PLAY_RUN short of it), 'roll', a roll in the dust) */
+export type CatStopKind = 'sniff' | 'sit' | 'groom' | 'look' | 'beg' | 'fight' | 'glare' | 'perch' | 'play' | 'roll'
 
 /**
  * The street before the shop as a cat walks it (the floor's frame: x along the front, toward the door; z out to the street): the line along
@@ -28,10 +34,11 @@ export type CatStopKind = 'sniff' | 'sit' | 'groom' | 'look' | 'beg' | 'fight' |
  * (`round`); the door's way across the strip (`door`, where people cross); the dumpster's stretch along the front (`bins`) and where a cat
  * stands to sniff at it (`sniffZ`: its nose at the dumpster's front, its feet on the earth past the curb); (item 1281) where under the eave
  * over the door it sits out the rain (`shelter`: on the gravel before the door's steps, clear of them, of the stone lantern beside them and
- * of the way in; none, it has nowhere to keep dry before the shop)
+ * of the way in; none, it has nowhere to keep dry before the shop); (item 1367) the dumpster's lids, as it jumps up onto them (`lid`: none,
+ * it never does)
  */
 export type CatStreet = { laneZ: number; curbZ: number; sideX: [number, number]; backZ: number; round: number; door: [number, number]
-  bins: [number, number]; sniffZ: number; shelter?: CatPoint | null }
+  bins: [number, number]; sniffZ: number; shelter?: CatPoint | null; lid?: CatLid | null }
 /** a stop on its way: what it does, where along the front (x), for how long (s of the game's pace) */
 export type CatStop = { kind: CatStopKind; x: number; secs: number; gap?: number }
 /** a visit: which cat; which side it comes in from and goes out by (0 the bins' end, 1 the door's); its stops in the order it comes to them;
@@ -48,10 +55,23 @@ export function catGap(minute: number, rnd: () => number) {
   return lo + rnd() * (hi - lo)
 }
 
-/** how long each stop lasts (s, at least and at most), and how far from the door's way a cat sits or grooms (clear of who comes and goes) */
-const STOP_SECS: Record<CatStopKind, [number, number]> = { sniff: [3, 6], sit: [6, 10], groom: [6, 10], look: [1.5, 3], beg: [BEG_WAIT, BEG_WAIT],
-  fight: [0, 0], glare: [0, 0] }
+/** how long each stop lasts (s, at least and at most), and how far from the door's way a cat sits or grooms (clear of who comes and goes);
+ * (item 1367) sat up on the dumpster's lids (the leaps up and down besides), its play with a leaf (catPlay's beats), its roll (its wriggle
+ * on its back the most of it: catPlay's rollAt) */
+export const STOP_SECS: Record<CatStopKind, [number, number]> = { sniff: [3, 6], sit: [6, 10], groom: [6, 10], look: [1.5, 3], beg: [BEG_WAIT, BEG_WAIT],
+  fight: [0, 0], glare: [0, 0], perch: [10, 18], play: [PLAY_S, PLAY_S], roll: [6, 8] }
 export const DOOR_CLEAR = 0.38
+/** (item 1367) of the visits that'd sniff at the dumpster, how many jump up onto its lids instead; of the ones stopping a third time (a
+ * groom or a look round, before), how many play or roll instead (the draw's shares: groom, look, play, the rest roll), and of each, how
+ * many do it (as many of them as before groom or look); how far it keeps the stretch it plays or rolls along clear of its other stops */
+export const PERCH_SHARE = 0.4, THIRD = { groom: 0.3, look: 0.55, play: 0.8 }, THIRD_DO: Partial<Record<CatStopKind, number>> = { groom: 0.3,
+  look: 0.45, play: 0.6, roll: 0.5 }, STOP_GAP = 0.3
+/** (item 1367) how far along the front a stop takes either way from its place (toward the front's start, and toward its end), coming from
+ * `from`: a play's run up to its place, from the way it came; a roll lain out round it; the rest, just where they are */
+export function stopReach(kind: CatStopKind, from: 0 | 1): [number, number] {
+  const run = kind === 'play' ? PLAY_RUN : kind === 'roll' ? ROLL_REACH : 0, on = kind === 'roll' ? ROLL_REACH : 0
+  return from === 0 ? [run, on] : [on, run]
+}
 const pick = <T,>(rnd: () => number, xs: readonly T[]) => xs[Math.min(xs.length - 1, Math.floor(rnd() * xs.length))]
 const span = (rnd: () => number, [a, b]: [number, number]) => a + rnd() * (b - a)
 
@@ -78,16 +98,31 @@ export function planCatVisit(rnd: () => number, st: CatStreet, beg = false, clea
   // (the bins: sniffed along their middle; the door: sat by on the side it came from, looking in; a groom or a look anywhere clear of the
   // door's way)
   const binsX = st.bins[0] + (0.2 + rnd() * 0.6) * (st.bins[1] - st.bins[0])
-  if (inReach(binsX) && rnd() < 0.55) stops.push({ kind: 'sniff', x: binsX, secs: span(rnd, STOP_SECS.sniff) })
+  if (inReach(binsX) && rnd() < 0.55) {
+    // (item 1367: some of them up onto the dumpster's lids instead, sat up there a while (where on them nearest; none, as before))
+    const spots = st.lid ? perchSpots(st.lid).filter(inReach) : []
+    if (spots.length && rnd() < PERCH_SHARE) {
+      const x = spots.reduce((b, p) => (Math.abs(p - binsX) < Math.abs(b - binsX) ? p : b))
+      stops.push({ kind: 'perch', x, secs: span(rnd, STOP_SECS.perch) })
+    } else stops.push({ kind: 'sniff', x: binsX, secs: span(rnd, STOP_SECS.sniff) })
+  }
   const doorX = from === 0 ? d0 - DOOR_CLEAR - rnd() * 0.15 : d1 + DOOR_CLEAR + rnd() * 0.15
   if (inReach(doorX) && rnd() < 0.5) stops.push({ kind: 'sit', x: doorX, secs: span(rnd, STOP_SECS.sit) })
   if (stops.length < 2) {
-    const kind: CatStopKind = rnd() < 0.45 ? 'groom' : 'look'
-    if (rnd() < (kind === 'groom' ? 0.3 : 0.45)) {
-      let x = reach[0] + 0.3 + rnd() * Math.max(0, reach[1] - reach[0] - 0.6)
-      // (clear of the door's way)
-      if (x > d0 - DOOR_CLEAR && x < d1 + DOOR_CLEAR) x = x - d0 < d1 - x ? d0 - DOOR_CLEAR : d1 + DOOR_CLEAR
-      if (inReach(x)) stops.push({ kind, x, secs: span(rnd, STOP_SECS[kind]) })
+    // (item 1367: or a leaf played with, or a roll in the dust)
+    const r = rnd()
+    const kind: CatStopKind = r < THIRD.groom ? 'groom' : r < THIRD.look ? 'look' : r < THIRD.play ? 'play' : 'roll'
+    if (rnd() < (THIRD_DO[kind] ?? 0)) {
+      // (the stretch it takes (`below` toward the front's start, `above` toward its end) clear of its reach's ends (a groom or a look 0.3 in))
+      const [below, above] = stopReach(kind, from), edge = kind === 'groom' || kind === 'look' ? 0.3 : 0.15
+      const lo = reach[0] + edge + below, hi = reach[1] - edge - above
+      let x = from === 0 ? lo + rnd() * Math.max(0, hi - lo) : hi - rnd() * Math.max(0, hi - lo)
+      // (all of it clear of the door's way: moved off it to the side it's the less far to)
+      const L = d0 - DOOR_CLEAR, R = d1 + DOOR_CLEAR
+      if (x + above > L && x - below < R) x = x + above - L < R - (x - below) ? L - above : R + below
+      // (and clear of the stop before it or after it on its way)
+      const clear = stops.every((s) => s.x < x - below - STOP_GAP || s.x > x + above + STOP_GAP)
+      if (inReach(x - below) && inReach(x + above) && clear) stops.push({ kind, x, secs: span(rnd, STOP_SECS[kind]) })
     }
   }
   // (in the order it comes to them)
@@ -122,9 +157,11 @@ export function catWay(v: CatVisit, st: CatStreet): { pts: CatPoint[]; stopAt: n
   const stopAt: number[] = []
   const len = () => { let d = 0; for (let i = 1; i < pts.length; i++) d += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z); return d }
   for (const s of v.stops) {
-    if (s.kind === 'sniff') {
-      // (in toward the dumpster, its nose at its front, and back out to the line after)
-      pts.push({ x: s.x - (v.from === 0 ? 0.12 : -0.12), z: st.laneZ }, { x: s.x, z: st.sniffZ })
+    if (s.kind === 'sniff' || (s.kind === 'perch' && st.lid)) {
+      // (in toward the dumpster, its nose at its front, and back out to the line after; (item 1367) up onto its lids, in to where it springs
+      // from, before it, and out from where it lands coming down)
+      const z = s.kind === 'perch' ? st.lid!.front + PERCH.from : st.sniffZ
+      pts.push({ x: s.x - (v.from === 0 ? 0.12 : -0.12), z: st.laneZ }, { x: s.x, z })
       stopAt.push(len())
       pts.push({ x: s.x + (v.from === 0 ? 0.12 : -0.12), z: st.laneZ })
     } else {
