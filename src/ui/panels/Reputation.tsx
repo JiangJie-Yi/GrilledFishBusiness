@@ -254,7 +254,8 @@ export const Reputation = memo(function Reputation({ open, lang, rating, visits,
                 only): what it is in the shop and its title; its author and what was changed in it (CC BY asks that changes be said); the
                 licence and where they're from, the same for all of them, said once under them. Two tabs where its heading was
                 (item 1282, the owner's 「這邊做成頁籤，如果有使用到貼圖也算」): the 3D models used and the textures used (the sake barrels'
-                pictures, baked from a scan), each with its count) */}
+                pictures, baked from a scan, till item 1394 painted them all here: a tab's not shown while there's none), each with its
+                count) */}
             <nav className="rep-credit-tabs" role="tablist">
               {CREDIT_TABS.map((t) => (
                 <button key={t.kind} type="button" role="tab" aria-selected={t.kind === work.kind} onClick={() => pickCredit(t.kind)}>

@@ -2,41 +2,36 @@
 between them on top, as they're piled by a shop's door. A barrel 0.5 across and 0.47 tall (its straw 0.44, its lid's dome on that), in
 metres, z up, the stack's middle at the origin.
 
-Its pictures are from the owner's scan (item 1280, the owner's, 2026-12-07: 「我有在"public/models"新增一個"kazaridaru_sake_barrels_lowpoly_remesh.glb"
-貼圖拿來用，直接取代掉原本的圖，模型依然是用原本的，如果不太像就就微幅調整，都改完後合併這兩個檔。」): "Kazaridaru Sake Barrels (Lowpoly Remesh)"
-by Dawnstar-Chronicles (sketchfab.com, CC BY 4.0: credited in the game's About tab and the README), a stack of three like ours. The scan is
-cut into its three barrels; each is laid over one of ours (its middle on ours, its radius and height ours, turned so its label is at our
-front) and its colour baked onto our barrel's body (Cycles, selected to active). The scan itself isn't shipped: it lies with the
-reference pictures (public/textures/ReferenceTexture/sake-barrels/, not in git), read only when this is run; what's taken from it goes out
-in komodaru.glb, the one file. The baked picture is then mended: where the scan had nothing (where its barrels touched each other or the
-floor) filled from the same barrel's straw at the same height, a patch at a time, feathered in; the brewers' names, seals, marks and
-addresses (real ones; docs/MODELING.md: no real brands) taken off the print (each ink judged against the paper or the straw right round
-it), their inks' colours kept, and made-up ones printed in their places in those inks (八雲泉, 瑞雲錦, 霧ノ松, as before; none a real
-brewer's nor the shop's own name: item 399).
+Its pictures are all painted here (item 1394, the owner's, 2026-12-09, having laid ours beside the scan he'd given us (item 1280):
+「還是不太一樣，所以嚴格來說他不必寫在關於的"使用貼圖"上，而且酒桶上部的貼圖可以參照、桶身的紋理可以模仿、繩子的顏色可以再淡一點，線的綁法
+亦可參照，感覺會更自然。」). From item 1280 to item 1393 that scan ("Kazaridaru Sake Barrels (Lowpoly Remesh)" by Dawnstar-Chronicles,
+CC BY 4.0) was baked onto our barrels and painted again from it, its pine and chrysanthemums kept and its rope's and inks' colours taken
+from it; since item 1394 none of it is in them, so it's no longer credited (the About tab, the README), and this doesn't read it. It was
+only looked at, and its lids, its mat's weave and its twine's binding painted after it, our own way:
+- the straw a mat of close rows (as the scan's, about 1.2 cm a row), each bound by a thin line across that wavers a little, its straws
+  side by side, a shade apart; gathered under each foot to a clean edge and rolled over at its shoulder; all of it white (item 1324, the
+  owner's 「清酒這模型要全白，不要褐色」), the labels' paper too (item 1315, his 「這要全白」);
+- the labels: our own made-up names (八雲泉, 瑞雲錦, 霧ノ松: none a real brewer's nor the shop's own: item 399; docs/MODELING.md, no real
+  brands), the small print a label has (登録商標, 地酒, 芳醇清酒...), seals and verses, in black, grey and red (no brown: item 1324); a
+  pine's bough over 瑞雲錦's name and a chrysanthemum either side of 霧ノ松, drawn here;
+- the ropes, the twine and the twine's two loose ends light brown (item 1375, the owner's 「唯獨繩子是淡褐色」), lighter since item 1394;
+  the twine wound round each barrel three times side by side (as the scan's: one cord till then), round each rope it passes but the
+  first (whose picture is also its way over the lid) and knotted on the second, its ends hanging from the knot;
+- each lid as the scan's: the mat folded over its head in pleats from its tuft out to its rim, each its rows straight across it, a
+  shadowed crease where the next lies over it, a few more folds part of the way; the straws' cut ends in a ragged tuft in its middle,
+  the rim rolled; a twine laced over it in a net, nine ways out from under the tuft to under the rim, bound round twice between them,
+  its cells uneven (item 1375 had taken off a thin cord laced fourteen times round the pleats alone, its points a star: the owner's
+  「那一圈綁得很像星星」; a lacing in to the tuft and out again, tried first here, came out a star too);
+- the normal maps from the painting's own heights: the rows, the creases, the roll, the ropes' and the twine's round and twist; the
+  labels flat.
+All of it flat colour, a cartoon (item 1296, the owner's 「材質質感能調成卡通嗎?」: no light or shadow in it but a crease's).
 
-It's all then painted again from that as a cartoon (item 1296, the owner's, 2026-12-07, with a picture of the stack: 「材質質感能調成卡通嗎?
-然後這底下黑黑的是?」: the black under each was the scan's own, the floor's shadow and the hollow each stood in, baked in with its straw),
-flat, all of it white (item 1324, the owner's, 2026-12-08: 「清酒這模型要全白，不要褐色」: till then the scan's colours made lighter and a
-little more vivid, the straw's and the rope's tan, the middle of each, its shadows and glints left out; its brown print black) but its
-ropes, its cord and the cord's ends, light brown again (item 1375, the owner's, 2026-12-09: 「且唯獨繩子是淡褐色」: the scan's rope's
-own tone, as they were till item 1324): the straw a
-mat of rows, a darker line binding each and the straws standing in them as short strokes,
-gathered under each foot to a clean edge and rolled over at its shoulder; each label's paper flat and white (item 1315, the owner's
-「這要全白」: till then the scan's cream, the straw's rows faint through it), the scan's own pine and chrysanthemums
-kept on it (their light made even, their grain smoothed), its small print (登録商標, 地酒, the frame of the name's four squares, 芳醇清酒 on
-the back) drawn again crisp where it was, ours over it; the ropes and the thin cord twists of two tones with a dark line along them, the
-knot a bound bundle; the lid's picture painted too (a mat in rows, the straw pleated round it; item 1375 took off the thin cord laced in
-and out round the pleats, the owner's 「那一圈綁得很像星星」, and the top one's ropes painted crossing over it: the ropes go on over each
-lid themselves). The normal maps from the painting's own heights: the rows' grooves, the roll, the ropes'
-round and twist; the labels flat.
-
-The model is still ours (item 72, the owner's, 2026-11-13: "far too many faces; it could be wrapped in a picture alone": a squat cask of
-20 sides, its pictures doing the detail), changed a little toward the scan's: a touch taller (0.42 to 0.44 and its dome 0.016 to 0.03 over
-that: the scan's barrels are about as tall as they're wide), its shoulder rounded in to the lid as the scan's straw is rolled; its ropes
-where the scan's are (four thick ones up each and a thin one round near its head, at each barrel's own heights), drawn with the sides'
-own picture, so the painted rope is what's on them; the lid's rope ring gone (the scan's lid has its own ropes, in its picture)
-and the straw frayed over the rims (the scan's straw is rolled clean); the thin cord's two loose ends hanging from its knot (where the
-scan's hang), cut out of a card's picture in the rope's two tones.
+The model is ours (item 72, the owner's, 2026-11-13: "far too many faces; it could be wrapped in a picture alone": a squat cask of 20
+sides, its pictures doing the detail), changed a little toward the scan's (item 1280): a touch taller (0.42 to 0.44 and its dome 0.016 to
+0.03 over that: the scan's barrels are about as tall as they're wide), its shoulder rounded in to the lid as its straw is rolled; its
+ropes where the scan's are (four thick ones up each and the twine round near its head, at each barrel's own heights), drawn with the
+sides' own picture, so the painted rope is what's on them; the lid's rope ring gone and the straw no longer frayed over the rims; the
+twine's two loose ends hanging from its knot, cut out of a card's picture in the rope's two tones.
 
 Its thick ropes go on over each lid (item 1375, the owner's, 2026-12-09, with a picture of the top one's lid: 「那一圈綁得很像星星、繩子
 的模型應延伸到上方，比較一致」: they had stopped at the lid's edge, sunk into it, their way over it only painted on the lid's picture):
@@ -48,8 +43,7 @@ a rope's thickness, as at first, it sat 19.5 mm up on one crossing, 12 mm over t
 
 Run:
     blender -b --factory-startup --python blender/komodaru.py -- <project path> [preview.png]
-(KOMO_BAKED=<folder>: the bake kept there and read back on the next run, and the painted pictures saved there to look at, to work on
-them without baking again)
+(KOMO_LOOK=<folder>: the painted pictures saved there too, to look at)
 """
 import math
 import os
@@ -70,8 +64,7 @@ from common import *  # noqa: E402,F403
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PREVIEW = argv[1] if len(argv) > 1 else None
-SCAN = os.path.join(PROJECT, "public", "textures", "ReferenceTexture", "sake-barrels", "kazaridaru_sake_barrels_lowpoly_remesh.glb")
-BAKED = os.environ.get("KOMO_BAKED")
+LOOK = os.environ.get("KOMO_LOOK")
 bpy.ops.wm.read_factory_settings(use_empty=True)
 random.seed(4)
 rng = np.random.default_rng(3)
@@ -138,109 +131,8 @@ SW, RH = 2048, 512
 PPM_X, PPM_Y = SW / (2 * math.pi * R), RH / HT        # (pixels a metre, round and up)
 ASPECT = PPM_Y / PPM_X                                 # (a character square on the barrel: its height in pixels over its width)
 LN = 512
-TURNS = (32.0, 47.0, 45.0)     # (degrees each of the scan's barrels is turned, laid over ours, to bring its label to our front)
 
 
-def bake_scan(bodies):
-    """the scan's three barrels' colour on our three bodies (the sides' picture, a row each): float RGBA, rows up as Blender's pictures
-    are, alpha 0 where the scan had nothing there"""
-    if BAKED and os.path.exists(os.path.join(BAKED, "side.npy")):
-        return np.load(os.path.join(BAKED, "side.npy"))
-    before = set(bpy.data.objects)
-    bpy.ops.import_scene.gltf(filepath=SCAN)
-    fresh = [o for o in bpy.data.objects if o not in before]
-    scan = next(o for o in fresh if o.type == "MESH" and o.data.materials and o.data.materials[0].name.startswith("Default_OBJ"))
-    mw = scan.matrix_world.copy()
-    for o in fresh:
-        if o is not scan:
-            bpy.data.objects.remove(o)
-    scan.parent = None
-    scan.data.transform(mw)
-    scan.matrix_world = Matrix.Identity(4)
-    sv = np.array([v.co[:] for v in scan.data.vertices], np.float64)
-    # (its three barrels: the one on top its points over 0.5 up and those out round its side down to 0.445; the two under it apart by
-    # k-means on x, y, from where they stand)
-    up, low = sv[:, 2] > 0.5, sv[:, 2] < 0.4
-    tq = sv[up]
-    tc = np.array([(tq[:, 0].min() + tq[:, 0].max()) / 2, (tq[:, 1].min() + tq[:, 1].max()) / 2])
-    tr = float(np.percentile(np.hypot(tq[:, 0] - tc[0], tq[:, 1] - tc[1]), 60))
-    bc = np.array([[0.05, 0.1], [0.48, -0.2]])
-    for _ in range(25):
-        lb = ((sv[low][:, None, :2] - bc[None]) ** 2).sum(-1).argmin(1)
-        bc = np.array([sv[low][lb == j][:, :2].mean(0) for j in range(2)])
-    lab = np.sqrt(((sv[:, None, :2] - bc[None]) ** 2).sum(-1)).argmin(1)
-    dt = np.hypot(sv[:, 0] - tc[0], sv[:, 1] - tc[1])
-    lab[up] = 2
-    lab[~up & ~low & (sv[:, 2] >= 0.445) & (dt > 0.8 * tr) & (dt < 1.15 * tr)] = 2
-    scene = bpy.context.scene
-    scene.render.engine = "CYCLES"
-    scene.cycles.device = "CPU"
-    scene.cycles.samples = 4
-    bake_mat = bpy.data.materials.new("KomoBake")
-    bake_mat.use_nodes = True
-    node = bake_mat.node_tree.nodes.new("ShaderNodeTexImage")
-    bake_mat.node_tree.nodes.active = node
-    side = np.zeros((3 * RH, SW, 4), np.float32)
-    for k in range(3):
-        q = sv[lab == k]
-        foot, top = np.percentile(q[:, 2], 1.0), np.percentile(q[:, 2], 99.5)
-        mid = q[(q[:, 2] > foot + (top - foot) * 0.3) & (q[:, 2] < foot + (top - foot) * 0.7)]
-        cx, cy = (mid[:, 0].min() + mid[:, 0].max()) / 2, (mid[:, 1].min() + mid[:, 1].max()) / 2
-        rr = float(np.percentile(np.hypot(mid[:, 0] - cx, mid[:, 1] - cy), 60))
-        print("SCAN_BARREL", k, "middle", round(cx, 3), round(cy, 3), "radius", round(rr, 3), "height", round(top - foot, 3))
-        # (its faces alone, its middle on ours, its radius ours, its foot to its top ours, turned; then set where ours stands)
-        me = scan.data.copy()
-        bm = bmesh.new()
-        bm.from_mesh(me)
-        bm.verts.ensure_lookup_table()
-        keep = lab == k
-        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not keep[v.index]], context="VERTS")
-        a = math.radians(TURNS[k])
-        c, s = math.cos(a), math.sin(a)
-        sxy, sz = R / rr, TOP / (top - foot)
-        for v in bm.verts:
-            x, y, z = v.co.x - cx, v.co.y - cy, v.co.z - foot
-            v.co = Vector(((x * c - y * s) * sxy, (x * s + y * c) * sxy, z * sz))
-        bm.to_mesh(me)
-        bm.free()
-        src = bpy.data.objects.new(f"ScanLaid{k}", me)
-        bpy.context.collection.objects.link(src)
-        src.matrix_world = bodies[k].matrix_world.copy()
-        # (each baked into a picture of its own, its row then taken: the bake's margin runs out past a row's edge, over the next one's)
-        tgt, w, h = bodies[k], SW, 3 * RH
-        img = bpy.data.images.new(f"komo_bake_{tgt.name}", w, h, alpha=True)
-        img.pixels.foreach_set(np.zeros(w * h * 4, np.float32))
-        node.image = img
-        tgt.data.materials.clear()
-        tgt.data.materials.append(bake_mat)
-        bpy.ops.object.select_all(action="DESELECT")
-        src.select_set(True)
-        tgt.select_set(True)
-        bpy.context.view_layer.objects.active = tgt
-        bpy.ops.object.bake(type="DIFFUSE", pass_filter={"COLOR"}, use_selected_to_active=True, cage_extrusion=0.045,
-                            max_ray_distance=0.1, margin=8, use_clear=False)
-        px = np.empty(w * h * 4, np.float32)
-        img.pixels.foreach_get(px)
-        side[k * RH:(k + 1) * RH] = px.reshape(h, w, 4)[k * RH:(k + 1) * RH]
-        bpy.data.images.remove(img)
-        print("BAKED", tgt.name)
-        bpy.data.objects.remove(src)
-        bpy.data.meshes.remove(me)
-    # (the scan and all it brought taken out again, so none of it is saved in the .blend)
-    me = scan.data
-    bpy.data.objects.remove(scan)
-    bpy.data.meshes.remove(me)
-    bpy.data.materials.remove(bake_mat)
-    for coll in (bpy.data.materials, bpy.data.images, bpy.data.textures):
-        for d in [d for d in coll if d.users == 0]:
-            coll.remove(d)
-    if BAKED:
-        os.makedirs(BAKED, exist_ok=True)
-        np.save(os.path.join(BAKED, "side.npy"), side)
-    return side
-
-
-# ---- mending the pictures (worked on as their files run: rows down, x to the right; the sides' row of barrel 2 at the top)
 def _box1(a, r, axis):
     n = a.shape[axis]
     pad = [(0, 0)] * a.ndim
@@ -254,207 +146,6 @@ def blur(a, r):
     for _ in range(3):
         a = _box1(_box1(a, r, 0), r, 1)
     return a
-
-
-def dilate(m, n=1):
-    for _ in range(n):
-        p = np.pad(m, 1, mode="edge")
-        m = (p[1:-1, 1:-1] | p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]
-             | p[:-2, :-2] | p[2:, 2:] | p[:-2, 2:] | p[2:, :-2])
-    return m
-
-
-def grow_fill(rgb, known, steps=80):
-    """unknown pixels filled from their known neighbours, a ring at a time (small holes); any left after `steps` the known ones' mean"""
-    rgb, known = rgb.copy(), known.copy()
-    for _ in range(steps):
-        if known.all():
-            break
-        pk = np.pad(known, 1, mode="edge").astype(np.float32)
-        pc = np.pad(rgb * known[..., None], ((1, 1), (1, 1), (0, 0)), mode="edge")
-        acc = np.zeros_like(rgb)
-        cnt = np.zeros(known.shape, np.float32)
-        for dy in (0, 1, 2):
-            for dx in (0, 1, 2):
-                if dy == 1 and dx == 1:
-                    continue
-                acc += pc[dy:dy + known.shape[0], dx:dx + known.shape[1]]
-                cnt += pk[dy:dy + known.shape[0], dx:dx + known.shape[1]]
-        new = ~known & (cnt > 0)
-        rgb[new] = acc[new] / cnt[new][:, None]
-        known |= new
-    if (~known).any():
-        rgb[~known] = rgb[known].mean(0)
-    return rgb
-
-
-def patch(rgb, region, dx, dy, mirror=None, ref=None, feather=8):
-    """`region`'s pixels taken from (dx, dy) away (x round the barrel, so wrapping; `mirror`: x taken from `mirror` - x instead, the
-    donor turned left for right, so two patches side by side don't repeat), feathered over `feather` px into what's round it, never past
-    its own barrel's row; `ref`: a box (x0, y0, x1, y1) of the barrel's own straw whose colour the patch is brought to (a patch from
-    another barrel)"""
-    ys, xs = np.nonzero(region)
-    if not len(ys):
-        return
-    H_, W_ = region.shape
-    lo = (ys.min() // RH) * RH
-    y0, y1 = max(lo, ys.min() - feather), min(lo + RH, ys.max() + feather + 1)
-    x0, x1 = max(0, xs.min() - feather), min(W_, xs.max() + feather + 1)
-    m = region[y0:y1, x0:x1]
-    w = m.astype(np.float32)
-    cur = m.copy()
-    for d in range(1, feather + 1):
-        grown = dilate(cur)
-        w[grown & ~cur] = 1 - d / (feather + 1)
-        cur = grown
-    sy = np.clip(np.arange(y0, y1) + dy, 0, H_ - 1)
-    sx = ((mirror - np.arange(x0, x1)) if mirror is not None else (np.arange(x0, x1) + dx)) % W_
-    src = rgb[sy][:, sx].copy()
-    if ref is not None:
-        rx0, ry0, rx1, ry1 = ref
-        src += rgb[ry0:ry1, rx0:rx1].reshape(-1, 3).mean(0) - src[m].mean(0)
-    rgb[y0:y1, x0:x1] = rgb[y0:y1, x0:x1] * (1 - w[..., None]) + src * w[..., None]
-
-
-def box_mask(shape, x0, y0, x1, y1):
-    m = np.zeros(shape, bool)
-    m[y0:y1, x0:x1] = True
-    return m
-
-
-def soft_mean(a, ok, r):
-    """`a`'s mean over the `ok` pixels within about `r` of each (a blur that takes in nothing else)"""
-    k = ok.astype(np.float32)
-    den = np.maximum(blur(k, r), 1e-4)
-    if a.ndim == 3:
-        return blur(a * k[..., None], r) / den[..., None]
-    return blur(a * k, r) / den
-
-
-def harmonic(img, known, its=30):
-    """the unknown pixels of `img` (h, w, c) filled smoothly from the known ones round them (each the mean of its four neighbours: a
-    membrane stretched over the hole), solved coarse to fine"""
-    h, w = known.shape
-    if min(h, w) >= 8:
-        h2, w2 = (h + 1) // 2, (w + 1) // 2
-        pad = ((0, 2 * h2 - h), (0, 2 * w2 - w))
-        kw = np.pad(known.astype(np.float32), pad, mode="edge")
-        iw = np.pad(img * known[..., None], pad + ((0, 0),), mode="edge")
-        n = kw.reshape(h2, 2, w2, 2).sum((1, 3))
-        s = iw.reshape(h2, 2, w2, 2, -1).sum((1, 3))
-        coarse = harmonic(s / np.maximum(n, 1e-6)[..., None], n > 0, its)
-        init = np.repeat(np.repeat(coarse, 2, 0), 2, 1)[:h, :w]
-    else:
-        init = np.broadcast_to(img[known].mean(0) if known.any() else img.mean((0, 1)), img.shape)
-    k3 = known[..., None]
-    out = np.where(k3, img, init).astype(np.float32)
-    for _ in range(its):
-        p = np.pad(out, ((1, 1), (1, 1), (0, 0)), mode="edge")
-        out = np.where(k3, img, (p[:-2, 1:-1] + p[2:, 1:-1] + p[1:-1, :-2] + p[1:-1, 2:]) * 0.25)
-    return out
-
-
-def fibre(h, w):
-    """a noise like the straw's and the paper's grain: long along the rows, thin across them; its spread one"""
-    n = rng.standard_normal((h, w)).astype(np.float32)
-    n = _box1(_box1(n, 5, 1), 5, 1)
-    n = 0.5 * n + 0.5 * _box1(n, 1, 0)
-    return n / max(float(n.std()), 1e-6)
-
-
-def leafy_of(sub):
-    """the flowers' and the pine's green (green over red: the straw in shade is olive, its green no higher than its red) and yellow"""
-    r, g, b = sub[..., 0], sub[..., 1], sub[..., 2]
-    return ((g > r + 0.04) & (g > b + 0.08)) | ((r > b + 0.28) & (g > b + 0.22))
-
-
-def _ext(a, r, fn):
-    """the max (or min: `fn`) of `a` over a square 2r+1 across round each pixel, its edges held"""
-    n0, n1 = a.shape
-    p = np.pad(a, ((r, r), (0, 0)), mode="edge")
-    out = p[0:n0].copy()
-    for s in range(1, 2 * r + 1):
-        fn(out, p[s:s + n0], out=out)
-    p = np.pad(out, ((0, 0), (r, r)), mode="edge")
-    out = p[:, 0:n1].copy()
-    for s in range(1, 2 * r + 1):
-        fn(out, p[:, s:s + n1], out=out)
-    return out
-
-
-def _close(a, r):
-    """dark marks narrower than 2r taken out (the lightest within r, then the darkest of those within r)"""
-    return _ext(_ext(a, r, np.maximum), r, np.minimum)
-
-
-def _open(a, r):
-    """light marks narrower than 2r taken out"""
-    return _ext(_ext(a, r, np.minimum), r, np.maximum)
-
-
-def ink_mask(sub, r=32):
-    """a piece of the print's inks, each judged against the paper right round it (white paper, paper tinged red, or straw, shaded as it
-    is): the paper's own light (dark strokes and light cords narrower than 2r taken out), its redness and its green the same way; the
-    dark ink well under the paper's light (the more so the coarser the paper's grain: straw's woven rows are dark between), the red
-    well redder than the paper and its green well under the paper's; the flowers' and the pine's green and yellow never ink; and what's
-    well lighter than the paper (a cord over it)"""
-    L = sub.mean(-1)
-    q, g = sub[..., 0] - sub[..., 1], sub[..., 1]
-    leafy = leafy_of(sub)
-    level = blur(_open(_close(L, r), r), 3)
-    grain = float(np.median(np.abs(L - blur(L, 2))))
-    red = (q > blur(_open(q, r), 3) + 0.12) & (g < blur(_close(g, r), 3) - 0.12) & ~leafy
-    dark = (L < level - 0.13 - 2.0 * max(0.0, grain - 0.015)) & ~leafy & ~red
-    light = L > level + 0.08
-    return red, dark, leafy, light
-
-
-def erase(rgb, x0, y0, x1, y1, what="ink", grow=3, keep_rows=(), inks=None, tag="black", margin=24):
-    """the print taken off a box: its ink found (`what`: "red", "dark", both ("ink"), or the whole box ("all")), grown a little over
-    its soft edge, and the hole filled from what's round it in its own barrel's row: its colour a smooth membrane from the clean pixels
-    round it (none of the other print's, nor the flowers', nor a cord's), then the grain laid back on: each row's own light or dark (the straw's woven
-    rows and the paper's fibres run along the rows) and a fine noise as strong as the rows' own. `keep_rows`: rows (a thin cord across
-    the print) where only the darkest ink and the red go; `inks`: the inks' own colours gathered (the red, and the dark as `tag`), for
-    the new print"""
-    H_, W_ = rgb.shape[:2]
-    lo = (y0 // RH) * RH
-    X0, Y0, X1, Y1 = max(0, x0 - margin), max(lo, y0 - margin), min(W_, x1 + margin), min(lo + RH, y1 + margin)
-    reg = rgb[Y0:Y1, X0:X1]
-    h, w = reg.shape[:2]
-    red, dark, leafy, light = ink_mask(reg)
-    L = reg.mean(-1)
-    bx = np.zeros((h, w), bool)
-    bx[y0 - Y0:y1 - Y0, x0 - X0:x1 - X0] = True
-    if what == "all":
-        tgt = bx.copy()
-    else:
-        tgt = {"red": red, "dark": dark, "ink": red | dark}[what] & bx
-        for ka, kb in keep_rows:
-            ra, rb = max(0, ka - Y0), max(0, min(Y1, kb) - Y0)
-            tgt[ra:rb] &= (L[ra:rb] < 0.3) | red[ra:rb]
-        if inks is not None:
-            if what in ("red", "ink"):
-                inks.setdefault("red", []).append(reg[red & bx & ~dilate(~red, 2)])
-            if what in ("dark", "ink"):
-                inks.setdefault(tag, []).append(reg[dark & bx & ~dilate(~dark, 2)])
-        tgt = dilate(tgt, grow) & dilate(bx, grow)
-        if what != "red":
-            tgt &= ~dilate(leafy, 2)          # (the flowers' and the pine's black outlines, on them, kept)
-    if not tgt.any():
-        return
-    src = ~tgt & ~dilate(red | dark | leafy | light, 2)
-    if src.sum() < 50:
-        src = ~tgt
-    base = harmonic(soft_mean(reg, src, 3), src)
-    Lb = np.maximum(base.mean(-1), 0.03)
-    hp = np.where(src, L - soft_mean(L, src, 3), 0.0)
-    cnt = src.sum(1)
-    row = np.where(cnt >= 12, hp.sum(1) / np.maximum(cnt, 1), 0.0).astype(np.float32)
-    res = (hp - row[:, None])[src]
-    amp = float(res.std()) if len(res) > 50 else 0.02
-    grain = row[:, None] + fibre(h, w) * amp
-    out = base * (1 + grain / Lb)[..., None]
-    reg[tgt] = out[tgt]
 
 
 SS = 2
@@ -606,59 +297,8 @@ class Ink:
             rgb[sl] = rgb[sl] * (1 - c) + np.asarray(colour, np.float32)[None, None, :] * c
 
 
-# ---- what's mended where, in the sides' picture's pixels (as its file runs: rows down; barrel 2's row 0-512, 1's 512-1024, 0's 1024-1536)
-# (where the scan had nothing, or a smear: (a box; all of it replaced, or only what wasn't baked; taken from dx, dy away; and the patch's
-# options: `mirror`, `ref`, as patch()'s))
-FILLS = [
-    # (barrel 1's back, turned to barrel 0 in the scan, never seen: a smear and nothing; barrel 2's straw at the same height, the second
-    # half turned left for right; then the left of its third rope from barrel 2's, there at the same place)
-    ((655, 512, 905, 1024), True, -290, -512, {"ref": (330, 600, 600, 950)}),
-    ((905, 512, 1128, 1024), True, 0, -512, {"mirror": 1520, "ref": (330, 600, 600, 950)}),
-    ((1128, 512, 1190, 1024), False, 0, -512, {}),
-    # (barrel 0's shoulder at its back, where barrel 1 and the one on top stood: barrel 2's at the same height)
-    ((0, 1024, 262, 1110), False, 0, -1024, {"ref": (20, 1110, 250, 1172)}),
-    ((690, 1050, 960, 1140), False, 60, -1024, {"ref": (720, 1140, 960, 1178)}),
-    # (holes on its knotted rope and by its third rope: the same rope from below and above)
-    ((545, 1222, 690, 1335), False, 0, 100, {}),
-    ((995, 1370, 1105, 1445), False, 0, -70, {}),
-    # (its right side, where it stood against barrel 1: barrel 1's own right side, its rope just past the label)
-    ((1928, 1024, 2048, 1536), True, -25, -512, {}),
-    # (barrel 2's foot under its label, sat in the scan's hollow: barrel 1's foot there)
-    ((1150, 455, 1800, 512), False, 0, 512, {"ref": (1200, 446, 1780, 470)}),
-]
-# (the brewers' print taken off: (box, which ink, rows a thin cord crosses, whose ink it is (gathered for the new print)))
-ERASE = [
-    # (barrel 2: its red verse, its round seal (the brewer's name), its red seal of the place, the brushed name; on its right side
-    # across the picture's seam, the brewer's name and its place in a frame)
-    ((1185, 105, 1325, 270), "ink", (), "black"),
-    ((1200, 268, 1352, 404), "ink", (), "black"),
-    ((1785, 130, 1895, 352), "red", (), "black"),
-    ((1350, 70, 1762, 402), "dark", ((76, 94),), "black"),
-    ((1975, 160, 2048, 420), "ink", (), "black"),
-    ((0, 165, 108, 420), "ink", (), "black"),
-    # (barrel 1: the name's three characters in their frame's squares (the frame kept), its red seal, the brewer's line beside it in grey,
-    # and the brewer's name and address on its back)
-    ((1379, 667, 1544, 800), "dark", ((650, 674),), "black"),
-    ((1555, 667, 1717, 800), "dark", ((650, 674),), "black"),
-    ((1555, 812, 1717, 944), "dark", (), "black"),
-    ((1405, 830, 1515, 935), "red", (), "black"),
-    ((1218, 668, 1284, 966), "dark", ((650, 674),), "grey"),
-    ((0, 650, 205, 935), "dark", (), "brown"),
-    # (its back's second handle, the first's turned left for right by its fill: two side by side looked like a face)
-    ((975, 738, 1092, 812), "all", (), None),
-    # (barrel 0: its red verse, its seal (the brewer's name), the name and its reading, its red line of the place; on its back, the seal
-    # and the line by it, and the brand's big round seal)
-    ((1195, 1160, 1342, 1330), "red", (), "black"),
-    ((1218, 1330, 1350, 1468), "ink", (), "black"),
-    ((1485, 1140, 1664, 1462), "ink", ((1172, 1208),), "black"),
-    ((1843, 1160, 1900, 1405), "red", (), "black"),
-    ((0, 1160, 215, 1382), "dark", (), "brown"),
-    ((785, 1135, 1070, 1405), "ink", (), "brown"),
-]
-
-
 def print_names(ink, col):
-    """our own made-up print in the places the brewers' was, in the scan's inks (`col`: "black", "red", "grey"), laid out as theirs was"""
+    """our own made-up print (`col`: its inks, "black", "red", "grey"), laid out as a sake barrel's label is"""
     black, red, grey = col["black"], col["red"], col["grey"]
     # (barrel 2, 八雲泉: 八雲 down the right where its first two characters were, 泉 big at the lower left where its third was; a red verse
     # (百藥之長, "the best of all medicines"), a round seal 謹醸 and a tall one 吟醸清酒 where theirs were)
@@ -693,10 +333,9 @@ def print_names(ink, col):
 
 
 def print_kept(ink, col):
-    """the scan's own small print that's kept, drawn again crisp where it was (the scan's was soft and grainy, and the paper under it is
-    painted flat now): 登録商標 over each label (barrel 2's in red, barrel 1's either side of its pine in brown, barrel 0's black), 地酒
-    down barrel 1's right in brown, the frame of its name's four squares, and on barrel 2's back 芳醇清酒 and 三六立詰 by it, a line
-    between, in a frame with round corners"""
+    """the small print a sake barrel's label has: 登録商標 over each label (barrel 2's in red, barrel 1's either side of its pine in
+    grey, barrel 0's black), 地酒 down barrel 1's right in grey, the frame of its name's four squares, and on barrel 2's back 芳醇清酒
+    and 三六立詰 by it, a line between, in a frame with round corners"""
     black, red, brown = col["black"], col["red"], col["grey"]
     for ch, x in zip("登録商標", (1421, 1489, 1587, 1650)):
         ink.text(ch, x, 50, 48, red, tall=0.8, bold=0.02)
@@ -721,27 +360,36 @@ def print_kept(ink, col):
 
 
 # =====================================================================
-# The cartoon (item 1296): the sides' picture and the lid's painted again, flat, from the mended scan's colours, its pine and
-# chrysanthemums, and its print's places (see the head of this file)
+# The painting (item 1394: all of it ours, see the head of this file): the sides' picture and the lid's, flat colour
 # =====================================================================
-NROW = 22                          # (the mat's rows up a barrel, each bound by a line across)
+NROW = 34                          # (the mat's rows up a barrel, each bound by a line across: as close as the scan's, about 1.2 cm a row;
+#                                    22 till item 1394)
 VF, VS = 0.045, 0.95               # (its straw gathered under its foot below VF, rolled over its shoulder above VS: shares of its height)
 PAPER_LO = 0.075                   # (the label's paper from here up to the roll)
-PAPER = (1.0, 1.0, 1.0)            # (its colour: white, as white as the picture goes (item 1315, the owner's 「這要全白」: the scan's cream,
-#                                    made lighter, had been taken); in the shop's warm light it comes out as a white card hung there does)
-WHITE = (1.0, 1.0, 1.0)            # (item 1324, the owner's 「清酒這模型要全白，不要褐色」, his 「這要全白」 again: the straw, the ropes, the lid and
-#                                    the cards white too, as the labels' paper (item 1315 had made the labels alone white, the straw and
-#                                    ropes left the scan's tan); their rows, straws, twists and pleats in the lines painted over it and the
-#                                    normal map, its print black (no brown ink: col's "black" and "grey" each a grey as dark as it was)
-#                                    (item 1375: but for its ropes, light brown again, the owner's 「唯獨繩子是淡褐色」: toon_colours)
+PAPER = (1.0, 1.0, 1.0)            # (its colour: white (item 1315, the owner's 「這要全白」); in the shop's warm light it comes out as a
+#                                    white card hung there does)
+WHITE = (1.0, 1.0, 1.0)            # (the straw and the lid white as the paper (item 1324, the owner's 「清酒這模型要全白，不要褐色」))
+# (the print's inks, as they were: its black and grey neutral (item 1324: 「不要褐色」), its seals red)
+INK = {"black": (0.16, 0.16, 0.16), "red": (0.64, 0.17, 0.17), "grey": (0.29, 0.29, 0.29)}
+# (the ropes', the twine's and its ends': light brown (item 1375, the owner's 「唯獨繩子是淡褐色」), lighter since item 1394 (「繩子的顏色可
+# 以再淡一點」: its light strands had been 0.875, 0.8, 0.722, its dark ones 0.84 of that, its lines 0.55): the light strands, the dark ones,
+# the lines between them and along their edges)
+ROPE_HI = np.array((0.93, 0.885, 0.80), np.float32)
+ROPE_MID, ROPE_EDGE = ROPE_HI * 0.87, ROPE_HI * 0.6
 NORMAL = 2.5                       # (the normal maps' strength over the painting's heights)
-# (the scan's own pictures on the labels, kept: (box as the picture's file runs, rows where only its greens are taken: a chrysanthemum's
-# top, where the scan's cord lay over its bud and stem (ours a little higher, over the bud: its stem goes up behind ours)))
-ART = (
-    ((1338, 557, 1776, 650), ()),
-    ((1325, 1120, 1550, 1450), (1120, 1215)),
-    ((1610, 1122, 1840, 1450), (1122, 1215)),
-)
+# (the labels' pictures, drawn here (till item 1394 the scan's own were kept): a pine's bough over 瑞雲錦's label (barrel 1) between its
+# 登録 and 商標; a chrysanthemum either side of 霧ノ松 (barrel 0): their boxes as the picture's file runs (x right, y down), each flower's
+# head (its middle, the same measure) and which way its stem bows (+1 right), and its own run of chance)
+PINE_BOX = (1338, 557, 1776, 652)
+KIKU = (((1322, 1118, 1552, 1452), (1436, 1252), 1, 11), ((1606, 1118, 1842, 1452), (1728, 1268), -1, 23))
+SA = 3                             # (the labels' pictures drawn this many times finer than the picture, then averaged down: smooth edges)
+WEB = 9                            # (the lid's twine: this many ways out from its tuft to its rim, bound round twice between them)
+# (the pine's and the chrysanthemums' colours)
+NEEDLE_DARK, NEEDLE_LIGHT, NEEDLE_EDGE = (0.15, 0.42, 0.19), (0.46, 0.74, 0.31), (0.07, 0.22, 0.1)
+BARK, BARK_EDGE = (0.34, 0.22, 0.14), (0.13, 0.08, 0.05)
+PETAL_EDGE = (0.72, 0.4, 0.07)
+LEAF_DARK, LEAF_LIGHT, LEAF_EDGE, LEAF_VEIN = (0.22, 0.5, 0.21), (0.42, 0.7, 0.31), (0.08, 0.24, 0.09), (0.14, 0.36, 0.14)
+STEM = (0.25, 0.48, 0.2)
 
 
 def hsh(a, s):
@@ -759,106 +407,243 @@ def soft1(a):
     return _box1(_box1(a, 1, 0), 1, 1)
 
 
-def lift(c, light, vivid):
-    """a colour's hue kept, made `light` (its mean) and `vivid` times as far from its grey"""
-    c = np.asarray(c, np.float32)
-    m = float(c.mean())
-    return np.clip(light + (c - m) * (light / m) * vivid, 0, 1).astype(np.float32)
+class Art:
+    """a box of the sides' picture (as its file runs: x right, y down) to draw a picture in, SA times finer: its shapes given by their
+    distance, in the picture's pixels across and as many up it (y over ASPECT, so a round thing is round on the barrel), each laid over
+    what's drawn before it, an outline round it first; then laid onto the picture"""
+
+    def __init__(self, x0, y0, x1, y1):
+        self.x0, self.y0 = int(x0), int(y0)
+        self.w, self.h = int(math.ceil(x1)) - self.x0, int(math.ceil(y1)) - self.y0
+        yy, xx = np.mgrid[0:self.h * SA, 0:self.w * SA].astype(np.float32)
+        self.x = self.x0 + (xx + 0.5) / SA
+        self.y = (self.y0 + (yy + 0.5) / SA) / ASPECT
+        self.rgb = np.zeros(self.x.shape + (3,), np.float32)        # (premultiplied by its cover)
+        self.a = np.zeros(self.x.shape, np.float32)
+
+    def win(self, x0, y0, x1, y1):
+        """the art's pixels within (x0, y0)-(x1, y1) (its own measure): their slice and their x, y"""
+        j0 = max(0, int((x0 - self.x0) * SA))
+        j1 = min(self.x.shape[1], int(math.ceil((x1 - self.x0) * SA)) + 1)
+        i0 = max(0, int((y0 * ASPECT - self.y0) * SA))
+        i1 = min(self.x.shape[0], int(math.ceil((y1 * ASPECT - self.y0) * SA)) + 1)
+        sl = (slice(i0, max(i0, i1)), slice(j0, max(j0, j1)))
+        return sl, self.x[sl], self.y[sl]
+
+    def lay(self, d, colour, line=0.0, ink=None, sl=None):
+        """the shape `d` (its distance, less than nothing inside; over the window `sl` if given): an outline `line` wide round it in
+        `ink`, then `colour` in it (one colour, or one for each of its pixels)"""
+        if line:
+            self._over(np.clip(0.5 - (d - line) * SA, 0, 1), ink, sl)
+        self._over(np.clip(0.5 - d * SA, 0, 1), colour, sl)
+
+    def _over(self, c, colour, sl):
+        sl = sl or (slice(None), slice(None))
+        col = np.asarray(colour, np.float32)
+        if col.ndim == 1:
+            col = col[None, None, :]
+        rgb, a = self.rgb[sl], self.a[sl]
+        rgb[:] = rgb * (1 - c[..., None]) + col * c[..., None]
+        a[:] = a * (1 - c) + c
+
+    def onto(self, out):
+        """laid onto the picture `out`"""
+        h, w = self.h, self.w
+        a = self.a.reshape(h, SA, w, SA).mean(axis=(1, 3))
+        rgb = self.rgb.reshape(h, SA, w, SA, 3).mean(axis=(1, 3))
+        o = out[self.y0:self.y0 + h, self.x0:self.x0 + w]
+        o[:] = o * (1 - a[..., None]) + rgb
 
 
-def toon_colours(S):
-    """the cartoon's flat colours: its straw (each barrel's), the labels' paper (PAPER), its rope's. The straw white since item 1324
-    (WHITE), as the paper; the rope the scan's own (the middle of its lighter strands), its hue kept, lighter and a little more vivid:
-    white from item 1324, light brown again since item 1375 (the owner's 「唯獨繩子是淡褐色」). The straw the scan's too till item 1324,
-    each the middle of the scan's own (its shadows and glints left out): still worked out, and printed, to compare"""
-    straw = []
-    X = np.arange(SW)[None, :]
-    vp = (RH - np.arange(RH) - 0.5)[:, None]
-    for k in range(3):
-        b = 2 - k
-        sub = S[b * RH:(b + 1) * RH]
-        xa, xb = ROPES[k][2] * SW, ROPES[k][3] * SW
-        near = np.zeros((RH, SW), bool)
-        for u in ROPES[k]:
-            near |= np.abs(((X - u * SW + SW / 2) % SW) - SW / 2) < 40
-        near |= np.abs(vp - BANDS[k] * RH) < 14
-        body = (vp > 0.12 * RH) & (vp < 0.88 * RH)
-        st = sub[~near & body & ((X < xa - 40) | (X > xb + 40))]
-        L = st.mean(-1)
-        lo, hi = np.percentile(L, (35, 75))
-        straw.append(np.median(st[(L >= lo) & (L <= hi)], 0))
-    straw = np.array(straw, np.float32)
-    sm = straw.mean(0)
-    # (the three the scan's one straw (its barrels' differ by how they were lit), each a shade apart)
-    straw = np.array([lift(sm, 0.62 * (float(s.mean()) / float(sm.mean())) ** 0.2, 1.25) for s in straw])
-    rp = []
-    for k in range(3):
-        b = 2 - k
-        for u in ROPES[k]:
-            x = int(u * SW)
-            rp.append(S[b * RH + int(RH * 0.3):b * RH + int(RH * 0.7), max(0, x - 8):x + 8].reshape(-1, 3))
-    rp = np.concatenate(rp)
-    lum = rp.mean(-1)
-    rope = np.median(rp[lum >= np.percentile(lum, 70)], 0)
-    print("SCAN_TONES", [[round(float(c), 3) for c in s] for s in straw], [round(float(c), 3) for c in lift(rope, 0.8, 1.3)])
-    # (item 1324: the straw white as the paper, the scan's tones above printed to compare; item 1375: the ropes the scan's own again)
-    return np.array([WHITE] * 3, np.float32), np.asarray(PAPER, np.float32), lift(rope, 0.8, 1.3)
+def sd_stroke(x, y, ax, ay, bx, by, ra, rb=None):
+    """the distance to a stroke from (ax, ay) to (bx, by), `ra` its half width at its start and `rb` at its end"""
+    rb = ra if rb is None else rb
+    dx, dy = bx - ax, by - ay
+    t = np.clip(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy + 1e-9), 0, 1)
+    return np.hypot(x - ax - t * dx, y - ay - t * dy) - (ra + (rb - ra) * t)
 
 
-def median3(a):
-    """each pixel the middle of the 3 by 3 round it (each channel alone)"""
-    p = np.pad(a, ((1, 1), (1, 1), (0, 0)), mode="edge")
-    return np.median(np.stack([p[dy:dy + a.shape[0], dx:dx + a.shape[1]] for dy in range(3) for dx in range(3)]), 0)
+def sd_path(x, y, pts, ra, rb=None):
+    """the distance to a stroke along the points `pts`, `ra` its half width at the first and `rb` at the last"""
+    rb = ra if rb is None else rb
+    n = len(pts) - 1
+    d = None
+    for j in range(n):
+        dj = sd_stroke(x, y, *pts[j], *pts[j + 1], ra + (rb - ra) * j / n, ra + (rb - ra) * (j + 1) / n)
+        d = dj if d is None else np.minimum(d, dj)
+    return d
 
 
-def kept_art(S, out, box, greens):
-    """the scan's own picture in `box` (the pine, a chrysanthemum) kept, cleaned, over `out`: its grain smoothed (each pixel the middle of
-    those round it), its light made even (over the scan's paper's own (grey, not dark), blurred: a shadowed leaf the same green as a lit
-    one, shadowed paper paper), a little more vivid; laid on where it isn't paper (grey and light), its edge a pixel soft, the paper left
-    as painted. `greens`: rows (as the file runs) where only its greens are taken"""
+def sd_oval(x, y, cx, cy, rx, ry, turn=0.0):
+    """near enough the distance to an oval `rx` by `ry` about (cx, cy), turned `turn` (radians, y down)"""
+    c, s = math.cos(turn), math.sin(turn)
+    u, v = (x - cx) * c + (y - cy) * s, -(x - cx) * s + (y - cy) * c
+    k = np.hypot(u / rx, v / ry)
+    g = np.hypot(u / (rx * rx), v / (ry * ry))
+    return np.where(k < 1e-3, -min(rx, ry), (k - 1) * k / np.maximum(g, 1e-9))
+
+
+def bezier(p0, p1, p2, n=12):
+    """n + 1 points along the quadratic curve p0, p1, p2"""
+    return [((1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * p1[0] + t * t * p2[0], (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * p1[1] + t * t * p2[1])
+            for t in (j / n for j in range(n + 1))]
+
+
+def along(pts, t):
+    """the point a share `t` of the way along the points `pts` (by their count), and the way it runs there (a unit vector)"""
+    f = t * (len(pts) - 1)
+    j = min(int(f), len(pts) - 2)
+    (ax, ay), (bx, by) = pts[j], pts[j + 1]
+    ln = math.hypot(bx - ax, by - ay) or 1.0
+    return (ax + (bx - ax) * (f - j), ay + (by - ay) * (f - j)), ((bx - ax) / ln, (by - ay) / ln)
+
+
+def draw_pine(out, box):
+    """a pine's bough over a label, drawn here (item 1394; till then the scan's): a gnarled branch along under it, thick at its left and
+    thinning out to the right, a few marks of its bark; its needles in fans along it, each a half round of fine needles out from where
+    it grows on its twig, their tips a little toothed (dark green at its foot to a light one at its tips, a dark edge round it), those
+    behind raised higher on their twigs and a shade darker; a twig down from each to the branch"""
     x0, y0, x1, y1 = box
-    sub = median3(S[y0:y1, x0:x1])
-    L = sub.mean(-1)
-    grey = sub.max(-1) - sub.min(-1) < 0.1
-    pm = (grey & (L > np.median(L[grey]) - 0.12)).astype(np.float32)
-    wt = blur(pm, 20)
-    ref = np.median(sub[pm > 0], 0)
-    level = np.stack([blur(sub[..., c] * pm, 20) for c in range(3)], -1) / np.maximum(wt, 1e-4)[..., None]
-    level = mix(np.broadcast_to(ref, sub.shape), level, smooth(0.01, 0.05, wt))
-    sub = np.clip(sub / np.maximum(level, 0.05) * 0.86, 0, 1)
-    L = sub.mean(-1)
-    ch = sub.max(-1) - sub.min(-1)
-    a = np.maximum(smooth(0.14, 0.22, ch), smooth(0.55, 0.42, L))
-    if greens:
-        r0, r1 = greens[0] - y0, greens[1] - y0
-        s = sub[r0:r1]
-        a[r0:r1] *= smooth(0.04, 0.1, s[..., 1] - np.maximum(s[..., 0], s[..., 2]))
-    a = smooth(0.3, 0.7, soft1(a))
-    col = np.clip(L[..., None] + (sub - L[..., None]) * 1.25, 0, 1)
-    o = out[y0:y1, x0:x1]
-    o[:] = mix(o, col, a)
+    art = Art(x0, y0, x1, y1)
+    X, Y = art.x, art.y
+    foot = y1 / ASPECT
+    xs = np.linspace(x0 + 9, x1 - 7, 24)
+    ys = foot - 15 - 5 * np.sin((xs - x0) / (x1 - x0) * math.pi * 1.6 + 0.4) - 2.0 * np.sin((xs - x0) * 0.09)
+    branch = list(zip(xs.tolist(), ys.tolist()))
+
+    def branch_y(x):
+        return float(np.interp(x, xs, ys))
+    # (each fan: the x of its foot (from the box's left), how far its twig raises it off the branch, its half width, its height, behind)
+    fans = ((52, 17, 47, 50, True), (190, 21, 49, 52, True), (326, 19, 47, 50, True),
+            (118, 7, 54, 60, False), (258, 8, 56, 62, False), (394, 9, 43, 48, False))
+    e0, e1 = 0.26, math.pi - 0.26
+    for fx, rise, rx, ry, behind in fans:
+        bx = x0 + fx
+        by = branch_y(bx) - rise
+        sl, Xw, Yw = art.win(bx - rx - 6, by - ry - 6, bx + rx + 6, by + 4)
+        u, v = Xw - bx, by - Yw
+        ang = np.arctan2(v, u)
+        tooth = 1.8 * (0.5 + 0.5 * np.cos((ang - e0) * 30.0))
+        d = np.maximum(sd_oval(Xw, Yw, bx, by, rx, ry) + tooth,
+                       np.maximum(u * math.sin(e0) - v * math.cos(e0), v * math.cos(e1) - u * math.sin(e1)))
+        t = np.clip(np.hypot(u / rx, v / ry), 0, 1)
+        col = mix(np.asarray(NEEDLE_DARK, np.float32), np.asarray(NEEDLE_LIGHT, np.float32), smooth(0.12, 0.95, t))
+        r = np.hypot(u, v)
+        step = 0.075
+        nd = np.abs((ang - e0) / step - np.round((ang - e0) / step)) * step * r
+        col = col * (1 - 0.42 * line_cov(nd, 1.0) * smooth(0.14, 0.24, t))[..., None]
+        if behind:
+            col = col * 0.86
+        art.lay(d, col, 1.9, NEEDLE_EDGE, sl)
+        # (its twig down to the branch, from a little to the left of under it)
+        tx = bx - 0.18 * rx
+        sl, Xw, Yw = art.win(min(tx, bx) - 8, by - 4, max(tx, bx) + 8, branch_y(tx) + 6)
+        art.lay(sd_stroke(Xw, Yw, tx, branch_y(tx) - 1.0, bx, by + 1.5, 2.6, 1.6), BARK, 1.3, BARK_EDGE, sl)
+    art.lay(sd_path(X, Y, branch, 5.6, 2.2), BARK, 1.5, BARK_EDGE)
+    # (a few marks of its bark along the branch: short dark strokes across it)
+    for j, x_ in enumerate(np.linspace(x0 + 30, x1 - 60, 9)):
+        y_ = branch_y(x_)
+        w_ = 4.6 - 2.6 * (x_ - x0) / (x1 - x0)
+        sl, Xw, Yw = art.win(x_ - 8, y_ - 8, x_ + 8, y_ + 8)
+        art.lay(sd_stroke(Xw, Yw, x_ - 2.0, y_ - w_ * 0.6, x_ + 2.5, y_ + w_ * 0.5, 0.7), BARK_EDGE, 0.0, None, sl)
+    art.onto(out)
+
+
+def draw_chrysanthemum(out, box, head, lean, seed):
+    """a chrysanthemum over a label, drawn here (item 1394; till then the scan's): its head seen a little from the side (rows of narrow
+    petals: the back ones long and up round it, a cup of short ones up in its middle, the front ones short and down over its foot; gold,
+    darker behind, lighter to their tips, an orange edge); a stem bowed down from under it to the box's foot, a lobed leaf off it behind
+    the head and three down it (two greens, a dark edge, a midrib and its veins)"""
+    x0, y0, x1, y1 = box
+    art = Art(x0, y0, x1, y1)
+    X, Y = art.x, art.y
+    rnd = np.random.default_rng(seed)
+    hx, hy = head[0], head[1] / ASPECT
+    foot = y1 / ASPECT - 3
+    stem = bezier((hx, hy + 18), (hx + lean * 34, (hy + foot) / 2 + 12), (hx - lean * 12, foot), 16)
+
+    def leaf(t_, side, ln, wd, tilt):
+        (sx, sy), _ = along(stem, t_)
+        dx, dy = side * math.cos(tilt), -math.sin(tilt)
+        px_, py_ = -dy, dx
+        bx, by = sx + dx * 7, sy + dy * 7
+        cx, cy = bx + dx * ln * 0.5, by + dy * ln * 0.5
+        turn = math.atan2(dy, dx)
+        m = ln * 0.55 + wd
+        sl, Xw, Yw = art.win(cx - m, cy - m, cx + m, cy + m)
+        d = sd_oval(Xw, Yw, cx, cy, ln * 0.5, wd * 0.42, turn)
+        for s_, w_, r_ in ((-0.12, 0.42, 0.34), (0.22, 0.4, 0.31), (0.5, 0.3, 0.24)):
+            for sg in (-1, 1):
+                lx = cx + dx * s_ * ln + px_ * sg * w_ * wd
+                ly = cy + dy * s_ * ln + py_ * sg * w_ * wd
+                d = np.minimum(d, sd_oval(Xw, Yw, lx, ly, r_ * wd * 1.15, r_ * wd, turn))
+        tt = np.clip(((Xw - bx) * dx + (Yw - by) * dy) / ln, 0, 1)
+        col = mix(np.asarray(LEAF_DARK, np.float32), np.asarray(LEAF_LIGHT, np.float32), smooth(0.0, 0.9, tt))
+        # (its petiole from the stem, then the leaf, its midrib and two veins each side)
+        sl2, Xp, Yp = art.win(min(sx, bx) - 5, min(sy, by) - 5, max(sx, bx) + 5, max(sy, by) + 5)
+        art.lay(sd_stroke(Xp, Yp, sx, sy, bx, by, 2.2, 1.8), STEM, 1.2, LEAF_EDGE, sl2)
+        art.lay(d, col, 1.7, LEAF_EDGE, sl)
+        tipx, tipy = bx + dx * ln * 0.96, by + dy * ln * 0.96
+        art.lay(sd_stroke(Xw, Yw, bx, by, tipx, tipy, 1.1, 0.45), LEAF_VEIN, 0.0, None, sl)
+        for s_ in (0.3, 0.6):
+            ox, oy = bx + dx * s_ * ln, by + dy * s_ * ln
+            for sg in (-1, 1):
+                ex = ox + dx * 0.16 * ln + px_ * sg * 0.33 * wd
+                ey = oy + dy * 0.16 * ln + py_ * sg * 0.33 * wd
+                art.lay(sd_stroke(Xw, Yw, ox, oy, ex, ey, 0.7, 0.35), LEAF_VEIN, 0.0, None, sl)
+
+    sl, Xw, Yw = art.win(min(p[0] for p in stem) - 8, hy, max(p[0] for p in stem) + 8, foot + 4)
+    art.lay(sd_path(Xw, Yw, stem, 3.4, 2.8), STEM, 1.3, LEAF_EDGE, sl)
+    leaf(0.06, -lean, 46, 25, 1.05)
+    leaf(0.42, -lean, 50, 27, 0.5)
+    leaf(0.6, lean, 54, 29, 0.32)
+    leaf(0.85, -lean, 44, 24, 0.18)
+
+    def petal(cx, cy, ang, L, ra, rb, c0, c1, start, sq):
+        ex, ey = math.cos(ang), -math.sin(ang) * sq
+        ax_, ay_ = cx + ex * L * start, cy + ey * L * start
+        bx_, by_ = cx + ex * L, cy + ey * L
+        sl, Xw, Yw = art.win(min(ax_, bx_) - ra - 4, min(ay_, by_) - ra - 4, max(ax_, bx_) + ra + 4, max(ay_, by_) + ra + 4)
+        d = sd_stroke(Xw, Yw, ax_, ay_, bx_, by_, ra, rb)
+        tt = np.clip(((Xw - ax_) * (bx_ - ax_) + (Yw - ay_) * (by_ - ay_)) / ((bx_ - ax_) ** 2 + (by_ - ay_) ** 2 + 1e-6), 0, 1)
+        art.lay(d, mix(np.asarray(c0, np.float32), np.asarray(c1, np.float32), tt), 1.3, PETAL_EDGE, sl)
+
+    # (its rows of petals, back to front: (how many, from and to which way (maths' angles, up +), how long, how wide at its foot and its
+    # tip, its colours at its foot and tip, where along it a petal starts, how flat the row is seen, how far its middle is down or up)
+    rows = ((17, math.pi + 0.34, -0.34, 64, 7.4, 5.0, (0.84, 0.5, 0.1), (0.95, 0.67, 0.17), 0.18, 0.8, 0.0),
+            (14, math.pi + 0.14, -0.14, 49, 7.0, 5.0, (0.92, 0.6, 0.12), (1.0, 0.77, 0.25), 0.16, 0.8, 0.0),
+            (9, math.pi - 0.45, 0.45, 29, 6.4, 5.0, (0.99, 0.8, 0.3), (1.0, 0.92, 0.55), 0.1, 0.78, -6.0),
+            (11, -0.36, -math.pi + 0.36, 35, 7.0, 5.6, (0.97, 0.7, 0.2), (1.0, 0.87, 0.42), 0.05, 0.62, 7.0))
+    for n_, a0, a1, L, ra, rb, c0, c1, start, sq, dy in rows:
+        for j in range(n_):
+            a = a0 + (a1 - a0) * j / (n_ - 1) + rnd.uniform(-0.04, 0.04)
+            petal(hx, hy + dy, a, L * rnd.uniform(0.92, 1.06), ra, rb, c0, c1, start, sq)
+    art.onto(out)
 
 
 def straw_band(vp, X, base, seed):
-    """a barrel's straw mat, flat: its rows, each bound by a darker line across, the straws standing in each as short upright strokes;
-    gathered a shade darker under its foot (close upright strokes, a line where it turns under), rolled over at its head (a shade lighter,
-    its straw slanting round it, a line under the roll); and its heights (a groove along each line, the roll's round)"""
+    """a barrel's straw mat, flat, woven as the scan's is (item 1394, the owner's 「桶身的紋理可以模仿」): close rows (NROW), each bound by a
+    thin line across that wavers a little, the straws in each side by side, each a shade apart with a fine line between, the row a
+    little fuller in its middle than at its lines; gathered under its foot (close upright strokes, a line where it turns under), rolled
+    over at its head (its straw slanting round it, a line under the roll); and its heights (each row round between its lines, its straws'
+    ridges, the roll's round)"""
     P = RH / NROW
-    f = vp / P
+    wav = 0.9 * np.sin(X * (2 * math.pi / 61.0) + seed) + 0.45 * np.sin(X * (2 * math.pi / 23.0) + 2.1 * seed)
+    f = (vp + wav) / P
     i = np.floor(f)
     fr = f - i
     d = np.minimum(fr, 1 - fr) * P
-    col = np.broadcast_to(np.asarray(base, np.float32), vp.shape + (3,))
-    sp = 10.0 + 4.0 * hsh(i, seed + 1)
+    sp = 4.6 + 2.2 * hsh(i, seed + 1)
     ph = sp * hsh(i, seed + 2)
-    j = np.floor((X - ph) / sp)
-    jit = (hsh(j + i * 131.0, seed + 3) - 0.5) * sp * 0.5
-    dx = X - ph - (j + 0.5) * sp - jit
-    half = 0.22 + 0.18 * hsh(j * 7.0 + i, seed + 4)
-    tick = line_cov(dx, 1.3) * smooth(half * P + 0.6, half * P - 0.6, np.abs(fr - 0.5) * P)
-    col = col * (1 - 0.08 * tick)[..., None]
-    col = col * (1 - 0.18 * line_cov(d, 2.0))[..., None]
-    h = 0.6 - 0.6 * np.exp(-(d / 2.4) ** 2)
+    s = np.floor((X + ph) / sp)
+    ds = (X + ph) - (s + 0.5) * sp
+    shade = 1 - 0.045 * hsh(s * 7.0 + i * 131.0, seed + 3)
+    col = np.asarray(base, np.float32)[None, None, :] * shade[..., None]
+    col = col * (1 - 0.1 * line_cov(sp / 2 - np.abs(ds), 1.0))[..., None]
+    full = np.sin(fr * math.pi)
+    col = col * (1 - 0.07 * (1 - full) ** 2)[..., None]
+    col = col * (1 - 0.2 * line_cov(d, 1.6))[..., None]
+    h = 0.6 * full ** 0.6 + 0.08 * (1 - (2 * ds / sp) ** 2)
     VFp, VSp = VF * RH, VS * RH
     fs = 6.0
     fj = np.floor(X / fs)
@@ -878,13 +663,15 @@ def straw_band(vp, X, base, seed):
     return col, h, d
 
 
-def rope_on(col, h, along, across, half, pitch, slant, hi, mid, edge):
-    """a twisted rope over `col` where |across| < `half` px: its strands slanting across it, each lit on one half, a dark line between
-    them and along its edges; and its heights (its round and each strand's)"""
+def rope_on(col, h, along_, across, half, pitch, slant, hi, mid, edge, mask=None):
+    """a twisted rope over `col` where |across| < `half` px (and where `mask` is, if given): its strands slanting across it, each lit on
+    one half, a dark line between them and along its edges; and its heights (its round and each strand's)"""
     a = np.abs(across)
     on = np.clip(half + 0.5 - a, 0, 1)
+    if mask is not None:
+        on = on * mask
     k_ = pitch / math.sqrt(1 + slant * slant)
-    ph = (along + across * slant) / pitch
+    ph = (along_ + across * slant) / pitch
     fr = ph - np.floor(ph)
     lit = 1 - smooth(0.5 - 0.6 / k_, 0.5 + 0.6 / k_, fr)
     rc = mix(mid, hi, lit)
@@ -895,133 +682,239 @@ def rope_on(col, h, along, across, half, pitch, slant, hi, mid, edge):
     h[:] = h * (1 - on) + (1.0 + hr) * on
 
 
-def paint_sides(S, ink, straw, paper, rope_hi):
-    """the sides' picture painted again (as its file runs: rows down; barrel 2's row at the top): each barrel's straw, its label's paper
-    between its third and fourth ropes (from a little over its foot up to the roll; one white all over, the straw's rows not through it:
-    item 1315), the scan's pine and chrysanthemums on it, the print over that (`ink`: ours and the scan's kept), then its thin cord round
-    it, its four thick ropes up it and the cord's knot; and its heights for the normal map (the label flat)"""
+def paint_sides(ink):
+    """the sides' picture (as its file runs: rows down; barrel 2's row at the top): each barrel's straw, its label's paper between its
+    third and fourth ropes (from a little over its foot up to the roll; white all over: item 1315), the pine and the chrysanthemums on
+    it, the print over that (`ink`), then the twine wound round it (three turns side by side), its four thick ropes up it, the twine's
+    turns round each it passes (but the first: its picture is its way over the lid too) and its knot on the second; and its heights for
+    the normal map (the label flat)"""
     out = np.zeros((3 * RH, SW, 3), np.float32)
     hgt = np.zeros((3 * RH, SW), np.float32)
     X = np.broadcast_to((np.arange(SW, dtype=np.float32) + 0.5)[None, :], (RH, SW))
     vp = np.broadcast_to((RH - np.arange(RH, dtype=np.float32) - 0.5)[:, None], (RH, SW))
     for k in range(3):
         b = 2 - k
-        col, h, _ = straw_band(vp, X, straw[k], 10 * k)
+        col, h, _ = straw_band(vp, X, WHITE, 10 * k)
         xa, xb = ROPES[k][2] * SW, ROPES[k][3] * SW
         lo, top = PAPER_LO * RH, VS * RH
         across = smooth(xa - 0.6, xa + 0.6, X) * smooth(xb + 0.6, xb - 0.6, X)
         pan = across * smooth(lo - 0.6, lo + 0.6, vp) * smooth(top + 0.6, top - 0.6, vp)
-        col = mix(col, paper, pan)
+        col = mix(col, PAPER, pan)
         col = col * (1 - 0.2 * line_cov(vp - lo, 1.8) * across)[..., None]
         out[b * RH:(b + 1) * RH] = col
         hgt[b * RH:(b + 1) * RH] = h * (1 - pan)
-    for box, greens in ART:
-        kept_art(S, out, box, greens)
+    draw_pine(out, PINE_BOX)
+    for box, head, lean, seed in KIKU:
+        draw_chrysanthemum(out, box, head, lean, seed)
     ink.onto(out)
-    hi = np.asarray(rope_hi, np.float32)
-    mid, edge = hi * 0.84, hi * 0.55
+    hi, mid, edge = ROPE_HI, ROPE_MID, ROPE_EDGE
+    rw = ROPE_R / (2 * math.pi * R) * SW
+    half = BAND_R / HT * RH
     for k in range(3):
         b = 2 - k
         col, h = out[b * RH:(b + 1) * RH], hgt[b * RH:(b + 1) * RH]
         vc = BANDS[k] * RH
-        rope_on(col, h, X, vp - vc, BAND_R / HT * RH, 11.0, -0.9, hi, mid, edge)
+        # (the twine, wound round it three times side by side (item 1394, the owner's 「線的綁法亦可參照」: the scan's is a few turns of a
+        # thin twine; one cord till then), a dark line between the turns)
+        band = np.clip(half + 0.5 - np.abs(vp - vc), 0, 1)
+        col[:] = mix(col, edge, band)
+        h[:] = h * (1 - band) + 0.9 * band
+        for j, off in enumerate((-2 * half / 3, 0.0, 2 * half / 3)):
+            rope_on(col, h, X + 37.0 * j, vp - vc - off, half / 3 + 0.25, 6.0, -0.9, hi, mid, edge)
         for u in ROPES[k]:
-            rope_on(col, h, vp, ((X - u * SW + SW / 2) % SW) - SW / 2, ROPE_R / (2 * math.pi * R) * SW, 20.0, 0.9, hi, mid, edge)
-        # (the cord's knot on its second thick rope: a bound bundle, two turns round it)
+            rope_on(col, h, vp, ((X - u * SW + SW / 2) % SW) - SW / 2, rw, 20.0, 0.9, hi, mid, edge)
+        # (the twine round each rope it passes, as the scan's is (but the first rope: its picture is its way over the lid too): its turns
+        # slanting up across the rope, two, three on the knot's)
+        for j in range(1, 4):
+            ex = ((X - ROPES[k][j] * SW + SW / 2) % SW) - SW / 2
+            on_rope = np.clip(rw - 1.0 - np.abs(ex), 0, 1)
+            n_ = 3 if j == KNOT else 2
+            for q in range(n_):
+                c_ = vc + (q - (n_ - 1) / 2) * (2 * half / 3 + 1.5)
+                rope_on(col, h, ex, (vp - c_) - 0.42 * ex, half / 3 + 0.4, 6.0, -0.9, hi, mid, edge, mask=on_rope)
+        # (its knot on the second: a small bundle over its turns, its two loose ends hanging from it either side (the cards))
         ex = ((X - ROPES[k][KNOT] * SW + SW / 2) % SW) - SW / 2
-        dd = np.sqrt((ex / 19.0) ** 2 + ((vp - vc) / 13.0) ** 2)
-        on = np.clip((1 - dd) * 13.0 + 0.5, 0, 1)
-        kc = mix(np.broadcast_to(mid, col.shape), hi, smooth(0.7, 0.2, dd))
-        kc = kc * (1 - 0.4 * (line_cov(ex - 6.0, 1.6) + line_cov(ex + 6.0, 1.6)))[..., None]
-        kc = mix(kc, edge, 0.85 * np.clip((dd - 0.88) * 13.0 + 0.5, 0, 1))
+        dd = np.sqrt((ex / 15.0) ** 2 + ((vp - vc - 2.0) / 11.0) ** 2)
+        on = np.clip((1 - dd) * 11.0 + 0.5, 0, 1)
+        kc = mix(np.broadcast_to(mid, col.shape), hi, smooth(0.75, 0.2, dd))
+        kc = kc * (1 - 0.35 * (line_cov(ex - 5.0 + 0.4 * (vp - vc), 1.6) + line_cov(ex + 5.0 + 0.4 * (vp - vc), 1.6)))[..., None]
+        kc = mix(kc, edge, 0.85 * np.clip((dd - 0.86) * 11.0 + 0.5, 0, 1))
         col[:] = mix(col, kc, on)
-        h[:] = h * (1 - on) + on * (1.6 + 0.6 * np.sqrt(np.clip(1 - dd ** 2, 0, 1)))
+        h[:] = h * (1 - on) + on * (2.0 + 0.6 * np.sqrt(np.clip(1 - dd ** 2, 0, 1)))
     return out, hgt
 
 
+def twine_over(col, h, path, sc, hi, mid, edge, shadow=True):
+    """a twine of two strands laid along the points `path` (the picture's pixels, x right and y down) over `col`, its heights over `h`:
+    each strand twisted (lit on one half, a dark line between), a dark line along its edges; first its shadow under it, a little down
+    and right of it; each stretch of it worked out only over the box round it"""
+    n0, n1 = col.shape[:2]
+    S, HW = 3.2 * sc / 512, 2.9 * sc / 512          # (a strand's middle off the twine's, and its half width, in the picture's pixels:
+    #                                                 the twine some 6 mm across)
+    run = 0.0
+    for (ax, ay), (bx, by) in zip(path, path[1:]):
+        L = math.hypot(bx - ax, by - ay) or 1.0
+        pad = 4 * S + 8
+        x0, x1 = int(max(0, min(ax, bx) - pad)), int(min(n1, max(ax, bx) + pad + 1))
+        y0, y1 = int(max(0, min(ay, by) - pad)), int(min(n0, max(ay, by) + pad + 1))
+        if x1 <= x0 or y1 <= y0:
+            run += L
+            continue
+        yy, xx = np.mgrid[y0:y1, x0:x1].astype(np.float32) + 0.5
+        dx, dy = (bx - ax) / L, (by - ay) / L
+        t = np.clip((xx - ax) * dx + (yy - ay) * dy, 0, L)
+        acr = (xx - ax) * (-dy) + (yy - ay) * dx
+        cut = (np.hypot(xx - ax - t * dx, yy - ay - t * dy) < 3.5 * S + 1)
+        c, hh = col[y0:y1, x0:x1], h[y0:y1, x0:x1]
+        if shadow:
+            ox, oy = 1.4 * S, 1.4 * S
+            ts = np.clip((xx - ox - ax) * dx + (yy - oy - ay) * dy, 0, L)
+            dsh = np.hypot(xx - ox - ax - ts * dx, yy - oy - ay - ts * dy)
+            c *= (1 - 0.22 * np.clip((2.6 * S - dsh) / (1.2 * S), 0, 1))[..., None]
+        for sgn in (-1, 1):
+            a = np.abs(acr - sgn * S)
+            on = np.clip(HW + 0.5 - a, 0, 1) * cut
+            ph = (run + t + acr * 0.9) / (2.6 * S)
+            fr = ph - np.floor(ph)
+            lit = 1 - smooth(0.35, 0.65, fr)
+            rc = mix(mid, hi, lit)
+            rc = rc * (1 - 0.3 * line_cov(np.minimum(fr, 1 - fr) * 2.6 * S, 1.4))[..., None]
+            rc = mix(rc, edge, 0.8 * line_cov(HW - a - 0.6, 1.4))
+            c[:] = mix(c, rc, on)
+            hh[:] = np.maximum(hh * (1 - on), on * (1.7 + 0.6 * np.sqrt(np.clip(1 - (a / HW) ** 2, 0, 1))))
+        run += L
+
+
 def paint_lid(straw):
-    """the lids' picture painted again (as its file runs, the barrel's +y up it): a mat across the middle, its rows straight; the straw
-    pleated round it out to the rim, a ring between; the rim rolled; and its heights. Item 1375 (the owner, 2026-12-09, with a picture of
-    the top one's lid: 「那一圈綁得很像星星、繩子的模型應延伸到上方，比較一致」): the thin cord that was laced in and out round the
-    pleats taken off (fourteen times round, its points a star), and the thick ropes no longer painted crossing over it: they go on over
-    each lid themselves (barrel()), each lid its own barrel's way"""
-    n = LN
+    """the lids' picture (as its file runs, the barrel's +y up it), painted after the scan's lids (item 1394, the owner's 「酒桶上部的貼圖可
+    以參照」, 「線的綁法亦可參照」): the mat folded over its head in pleats from its tuft out to its rim, their creases swirled a little and
+    wavering, a few more folds part of the way in from the rim or out from the tuft; on each pleat its rows straight across it and its
+    straws along it, shadowed where the next lies over it; the straws' cut ends in a ragged tuft in its middle; the rim rolled, a little
+    creased; a twine laced over it in a net, as the scan's is: WEB ways out from under the tuft to under the rim, each bending a little
+    where it's bound, bound round twice between them, its cells uneven, a stretch of a round missed here and there and one across a cell
+    (two strands, its shadow under it; item 1375 had taken off a thin cord laced fourteen times round the pleats, its points a star, the
+    owner's 「那一圈綁得很像星星」); and its heights. Drawn twice as fine and averaged down"""
+    n = 2 * LN
+    sc = n / 2
+    tau = 2 * math.pi
     yy, xx = np.mgrid[0:n, 0:n].astype(np.float32) + 0.5
-    px, py = xx - n / 2, n / 2 - yy
-    rr = np.hypot(px, py) / (n / 2)
+    px, py = (xx - n / 2) / sc, (n / 2 - yy) / sc
+    rr = np.hypot(px, py)
     th = np.arctan2(py, px)
-    base = np.asarray(straw, np.float32) * 1.03
-    P = 20.0
-    fr = yy / P - np.floor(yy / P)
-    d = np.minimum(fr, 1 - fr) * P
-    mat = base[None, None, :] * (1 - 0.18 * line_cov(d, 2.0))[..., None]
-    hm = 0.6 - 0.6 * np.exp(-(d / 2.4) ** 2)
-    NP = 40
-    fa = (th / (2 * math.pi) + 1.0) * NP
-    fra = fa - np.floor(fa)
-    da = np.minimum(fra, 1 - fra) * (2 * math.pi / NP) * rr * (n / 2)
-    plt = base[None, None, :] * np.where(np.floor(fa) % 2 == 0, 1.0, 0.96)[..., None].astype(np.float32)
-    plt = plt * (1 - 0.18 * line_cov(da, 2.0))[..., None]
-    hp = 0.6 - 0.6 * np.exp(-(da / 2.4) ** 2)
-    RI = 0.6
-    inner = smooth(RI + 0.6 / 256, RI - 0.6 / 256, rr)
-    col = mix(plt, mat, inner)
-    h = hp * (1 - inner) + hm * inner
-    col = col * (1 - 0.25 * line_cov((rr - RI) * (n / 2), 2.2))[..., None]
-    RO = 0.95
-    sd = ((th * (n / 2) + (rr - RO) * (n / 2) * 0.9) % 12.0) - 6.0
-    rcol = base[None, None, :] / 1.03 * 1.05 * (1 - 0.1 * line_cov(sd, 1.4))[..., None]
-    rim = smooth(RO - 0.6 / 256, RO + 0.6 / 256, rr)
-    col = mix(col, rcol, rim)
-    col = col * (1 - 0.25 * line_cov((rr - RO) * (n / 2), 2.2))[..., None]
-    h = h * (1 - rim) + rim * 0.8
+    base = np.asarray(straw, np.float32)
+    rnd = np.random.default_rng(1394)
+    col = np.broadcast_to(base, (n, n, 3)).copy()
+    h = np.full((n, n), 0.5, np.float32)
+    RT, RO = 0.16, 0.84
+    # (the pleats: N, their creases straight in an angle warped to swirl them a little and waver)
+    warp = (th - 0.3 * (rr - RO) - 0.035 * np.sin(3 * th + 4 * rr) - 0.02 * np.sin(5 * th - 6 * rr)) % tau
+    N = 12
+    bnd = np.sort((tau / N * (np.arange(N) + rnd.uniform(-0.3, 0.3, N))) % tau)
+    span = (np.roll(bnd, -1) - bnd) % tau
+    j = (np.searchsorted(bnd, warp, side="right") - 1) % N
+    b0, sp = bnd[j], span[j]
+    da0 = (warp - b0) % tau
+    l0, l1 = da0 * rr * sc, (sp - da0) * rr * sc        # (its pixels from the crease it starts at, and from the next)
+    psi = b0 + sp / 2 + 0.3 * (0.5 - RO)               # (its middle's way out)
+    P, G = 44.0, 15.0                                   # (its rows and its straws this many pixels apart: a row some 2 cm, as the scan's)
+    s_ = (px * np.cos(psi) + py * np.sin(psi)) * sc / P
+    fr = s_ - np.floor(s_)
+    drow = np.minimum(fr, 1 - fr) * P
+    g_ = (-px * np.sin(psi) + py * np.cos(psi)) * sc / G
+    gfr = g_ - np.floor(g_)
+    k_ = (1 - 0.04 * hsh(np.floor(g_) * 3.0 + np.floor(s_) * 7.0 + j * 17.0, 5.0)) * (1 - 0.16 * line_cov(drow, 2.6))
+    k_ = k_ * (1 - 0.06 * line_cov(np.minimum(gfr, 1 - gfr) * G, 1.6))
+    k_ = k_ * (1 - 0.2 * np.exp(-l1 / 8.0)) * (1 - 0.34 * line_cov(l0, 2.6))
+    hp = 0.55 + 0.25 * smooth(0.0, 14.0, l0) - 0.3 * np.exp(-l1 / 7.0) - 0.22 * np.exp(-(drow / 2.6) ** 2)
+    # (more folds part of the way: in from the rim, or out from the tuft, fading where they end; shadowed on one side)
+    for _ in range(7):
+        a = rnd.uniform(0, tau)
+        if rnd.random() < 0.6:
+            r0 = rnd.uniform(0.42, 0.62)
+            fade = smooth(r0, r0 + 0.1, rr)
+        else:
+            r1 = rnd.uniform(0.3, 0.42)
+            fade = smooth(r1, r1 - 0.08, rr)
+        dd = (((warp - a + math.pi) % tau) - math.pi) * rr * sc
+        k_ = k_ * (1 - fade * (0.3 * line_cov(dd, 2.4) + 0.16 * np.exp(-np.clip(dd, 0, None) / 8.0) * (dd > 0)))
+        hp = hp - fade * 0.2 * np.exp(-np.abs(dd) / 6.0)
+    mat = (rr < RO)
+    col[mat] = base[None, :] * k_[mat][:, None]
+    h[mat] = hp[mat]
+    # (the twine's net: WEB ways out, each through two points it's bound at and on under the rim; then bound round twice between them)
+    a0 = tau / WEB * (np.arange(WEB) + rnd.uniform(-0.2, 0.2, WEB))
+    lean = rnd.uniform(-0.18, 0.18, WEB)
+    J = []
+    for k in range(WEB):
+        pts = []
+        for q, r in enumerate((RT - 0.05, rnd.uniform(0.36, 0.44), rnd.uniform(0.58, 0.68), RO + 0.03)):
+            a = a0[k] + lean[k] * (r - RT) / (RO - RT) + (rnd.uniform(-0.08, 0.08) if 0 < q < 3 else 0.0)
+            pts.append((r * math.cos(a), r * math.sin(a)))
+        J.append(pts)
+
+    def bow(p, q_, sag):
+        """a stretch from p to q_, its middle off the straight by `sag` (a share of its length, + to its left)"""
+        ln = math.hypot(q_[0] - p[0], q_[1] - p[1]) or 1.0
+        nx, ny = -(q_[1] - p[1]) / ln, (q_[0] - p[0]) / ln
+        return bezier(p, ((p[0] + q_[0]) / 2 + nx * sag * ln, (p[1] + q_[1]) / 2 + ny * sag * ln), q_, 6)
+
+    ways = []
+    for pts in J:
+        path = []
+        for p, q_ in zip(pts, pts[1:]):
+            seg = bow(p, q_, rnd.uniform(-0.03, 0.03))
+            path += seg if not path else seg[1:]
+        ways.append(path)
+    for q in (1, 2):
+        missed = set(rnd.choice(WEB, q, replace=False).tolist())
+        ways += [bow(J[k][q], J[(k + 1) % WEB][q], rnd.uniform(-0.02, 0.06)) for k in range(WEB) if k not in missed]
+    k = int(rnd.integers(WEB))
+    ways.append(bow(J[k][1], J[(k + 1) % WEB][2], 0.02))
+    for path in ways:
+        twine_over(col, h, [(n / 2 + x_ * sc, n / 2 - y_ * sc) for x_, y_ in path], sc, ROPE_HI, ROPE_MID, ROPE_EDGE)
+    # (the tuft over the twine's ends: the straws' cut ends, out from its middle, darker to its ragged edge; a crease and a shadow round it)
+    rt = RT * (1 + sum(w_ * np.sin(f_ * th + rnd.uniform(0, tau)) for f_, w_ in ((5, 0.05), (11, 0.04), (23, 0.035), (41, 0.03), (67, 0.02))))
+    tuft = rr < rt
+    ta = tau / 70
+    adist = np.abs(th / ta - np.round(th / ta)) * ta * rr * sc
+    kt = (1 - 0.1 * line_cov(adist, 1.8) * smooth(0.02, 0.05, rr)) * (1 - 0.08 * smooth(0.3, 1.0, rr / RT))
+    col[tuft] = base[None, :] * kt[tuft][:, None]
+    h[tuft] = (0.9 + 0.8 * np.sqrt(np.clip(1 - (rr / rt) ** 2, 0, 1)))[tuft]
+    dt = (rr - rt) * sc
+    col *= (1 - 0.22 * np.exp(-np.clip(dt, 0, None) / 6.0) * (dt > 0) * (rr < RO) - 0.25 * line_cov(dt, 2.6))[..., None]
+    # (the rim over the twine's other ends: the mat rolled over the shoulder, its straws slanting round it, a few creases across it; a
+    # line and a shadow inside it)
+    roll = rr >= RO
+    sd = ((th * sc + (rr - RO) * sc * 0.9) % 24.0) - 12.0
+    crease = np.zeros_like(rr)
+    for a in np.sort(rnd.uniform(0, tau, 15)):
+        dd = np.abs(((th - a + math.pi) % tau) - math.pi) * rr * sc
+        crease = np.maximum(crease, line_cov(dd, 2.2) * smooth(RO + 0.02, RO + 0.06, rr) * smooth(0.99, 0.94, rr) * rnd.uniform(0.6, 1))
+    kr = (1 - 0.08 * line_cov(sd, 2.6)) * (1 - 0.12 * crease)
+    col[roll] = base[None, :] * kr[roll][:, None]
+    h[roll] = (0.8 + 0.5 * np.sin(np.clip((rr - RO) / (1 - RO), 0, 1) * math.pi))[roll]
+    dr = (RO - rr) * sc
+    col *= (1 - 0.14 * np.exp(-np.clip(dr, 0, None) / 8.0) * (dr > 0) * (rr > rt) - 0.28 * line_cov(dr, 3.0))[..., None]
+    col = col.reshape(LN, 2, LN, 2, 3).mean(axis=(1, 3))
+    h = h.reshape(LN, 2, LN, 2).mean(axis=(1, 3))
     return col, h
 
 
-def mend(side):
-    """the baked picture mended, then all painted again from it as a cartoon (see the head of this file): the sides' and the lid's colour
-    and normal maps (rows up), and the rope's two tones (for the cards)"""
-    S = side[::-1, :, :3].copy()
-    known = side[::-1, :, 3] > 0.5
-    print("UNBAKED_SIDE", int((~known).sum()))
-    for place, whole, dx, dy, opts in FILLS:
-        m = box_mask(S.shape[:2], *place)
-        patch(S, m if whole else (m & ~known), dx, dy, **opts)
-        known |= m
-    # (what's left: small, filled in from round it, a barrel's row at a time)
-    for k in range(3):
-        sl = slice(k * RH, (k + 1) * RH)
-        S[sl] = grow_fill(S[sl], known[sl])
-    inks = {}
-    for (x0, y0, x1, y1), what, keep, tag in ERASE:
-        erase(S, x0, y0, x1, y1, what, keep_rows=keep, inks=inks, tag=tag)
-    col = {}
-    for nm, dflt in (("black", (0.12, 0.1, 0.09)), ("red", (0.62, 0.14, 0.1)), ("grey", (0.4, 0.36, 0.32))):
-        px = np.concatenate(inks[nm]) if inks.get(nm) else np.zeros((0, 3), np.float32)
-        col[nm] = tuple(float(c) for c in np.median(px, 0)) if len(px) > 50 else dflt
-        print("INK", nm, len(px), [round(c, 3) for c in col[nm]])
-    # (item 1324, the owner's 「不要褐色」: the scan's black (a warm one) and its brown print (地酒, 伝統手造り純米酒, barrel 1's 登録商標) each a
-    # neutral grey as dark as it was; the red seals kept red)
-    for nm in ("black", "grey"):
-        g = sum(col[nm]) / 3
-        col[nm] = (g, g, g)
-    print("INK_NEUTRAL", {nm: [round(c, 3) for c in col[nm]] for nm in col})
-    straw, paper, rope_hi = toon_colours(S)
-    print("TOON_COLOURS", [[round(float(c), 3) for c in s] for s in straw], [round(float(c), 3) for c in paper],
-          [round(float(c), 3) for c in rope_hi])
+def paint_all():
+    """the sides' and the lid's colour and normal maps (rows up), all painted here (item 1394), and the rope's two tones (for the cards)"""
     ink = Ink()
-    print_names(ink, col)
-    print_kept(ink, col)
-    side_t, side_h = paint_sides(S, ink, straw, paper, rope_hi)
-    lid_t, lid_h = paint_lid(straw.mean(0))
-    if BAKED:
-        image_out(side_t, os.path.join(BAKED, "side_done.png"))
-        image_out(lid_t, os.path.join(BAKED, "lid_done.png"))
+    print_names(ink, INK)
+    print_kept(ink, INK)
+    side_t, side_h = paint_sides(ink)
+    lid_t, lid_h = paint_lid(WHITE)
+    if LOOK:
+        image_out(side_t, os.path.join(LOOK, "side_done.png"))
+        image_out(lid_t, os.path.join(LOOK, "lid_done.png"))
     side_col = np.clip(side_t[::-1], 0, 1).astype(np.float32)
     lid_col = np.clip(lid_t[::-1], 0, 1).astype(np.float32)
     side_nrm = to_normal(blur(side_h, 1)[::-1], NORMAL).astype(np.float32)
     lid_nrm = to_normal(blur(lid_h, 1)[::-1], NORMAL).astype(np.float32)
-    return side_col, side_nrm, lid_col, lid_nrm, (rope_hi * 0.84, rope_hi)
+    return side_col, side_nrm, lid_col, lid_nrm, (ROPE_MID, ROPE_HI)
 
 
 def image_out(rgb, path):
@@ -1101,8 +994,8 @@ def barrel(at, turn, k):
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     lid_tree = BVHTree.FromBMesh(bm)          # (to lay the ropes over it on its own faces)
     fin(mesh_obj(f"KomoLid{k}", bm), "lid")
-    # (the ropes: half-rounds over the body, laid with the sides' own picture as the body is (round it and up it), so the scan's rope
-    # painted there is what's on them)
+    # (the ropes: half-rounds over the body, laid with the sides' own picture as the body is (round it and up it), so the rope painted
+    # there is what's on them)
     bm = bmesh.new()
     uvl = bm.loops.layers.uv.new()
 
@@ -1306,7 +1199,7 @@ for o in top_one:
     o.matrix_world = Matrix.Translation((0, 0, rise)) @ o.matrix_world
 print("KOMO_RISE", round(rise, 4))
 
-side_col, side_nrm, lid_col, lid_nrm, (rope_lo, rope_hi) = mend(bake_scan([bpy.data.objects[f"KomoBody{k}"] for k in range(3)]))
+side_col, side_nrm, lid_col, lid_nrm, (rope_lo, rope_hi) = paint_all()
 
 # =====================================================================
 # The cards' picture, cut out by its alpha: a cord's end, its frayed tassel below (its knot at the top), in the rope's two tones, flat
