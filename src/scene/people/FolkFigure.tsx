@@ -28,6 +28,7 @@ import { warmLater } from '@/scene/render/Prewarm'
 import { crownOf, puffBurst } from './angerPuffs'
 import { OVERHEAD_MARKS } from './overheadMarks'
 import { VINYL } from '@/game/guests/rainGear'
+import { hairUnderHelmet } from '@/game/guests/helmetHair'
 import { ROD_TIP, canopyScale, coatPictures, rainMats, useKasa, type GearAt } from './rainGear3D'
 
 /*
@@ -1189,7 +1190,9 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
   const spec = useMemo(() => {
     const s = folkSpec(id)
     if (!boxed && !helmeted) return s
-    return { ...s, acc: s.acc.filter((a) => !(boxed && ON_BACK.has(a)) && !(helmeted && UNDER_HELMET.has(a))) }
+    // (item 1400, the owner's 「刺蝟會穿過帽子」: and their hair pressed down under the helmet to a style that goes under it
+    // (game/guests/helmetHair): a rider's spikes, quiff, high bun and perm came out through its crown, 4.6 to 6.8 cm)
+    return { ...s, hair: helmeted ? hairUnderHelmet(s.hair) : s.hair, acc: s.acc.filter((a) => !(boxed && ON_BACK.has(a)) && !(helmeted && UNDER_HELMET.has(a))) }
   }, [id, boxed, helmeted])
   // (item 1332: a camera hung on their chest, what they hold before them held out over it)
   const chestCam = spec.acc.includes('camera')

@@ -16,6 +16,7 @@ import { fromTray, takeRice } from '@/game/kitchen/rice'
 import type { Role } from '@/data/staff'
 import { FREEZER, FREEZER_HELD } from '@/shops/grill/decor/Decor'
 import { TAKEOUT_STAND, BAG_HANDS, PAY_HANDS, TILL_PREP } from '@/shops/grill/bar'
+import { keepsHands, tillReach } from '@/game/staff/tillHands'
 /** (item 1134) how far the cashier leans out over the till as she holds a takeaway's bag out to its customer (radians) */
 const GIVE_LEAN = 0.2
 /** (item 1382) the cashier rocked forward in her chair as she leans out to the change tray, bent low about her middle and not at a standing
@@ -58,6 +59,15 @@ const readying = (id: string) => (performance.now() / 1000 + (READY_ON + READY_O
 
 /** (item 1024) how long the cashier stays on at the till for those still to pay after the others set off home (the game's minutes) */
 const TILL_STAY = 25
+/** (item 1396, the owner's 「下班後客人的手還惦念不忘」 (the cashier's)) her hands at the till's things only while she's sat at it
+ * (game/staff/tillHands), from what she's at there: the bag's handles, the drawer and the change tray, the till as she gets it ready. They
+ * were set as she sat and never unset: the night's leaving begun as she was giving change, her hands stayed held over the till as she got
+ * up and walked off upstairs, 3.8 m from her (tests/e2e/_handsleave1396.mjs) */
+function atTill(o: THREE.Object3D, seated: boolean, prep = false) {
+  const r = tillReach({ seated, give: TAKEOUT_STAND.give, paying: PAY_HANDS.on, prep })
+  o.userData.handsAt = r === 'bag' ? BAG_HANDS : r === 'pay' ? PAY_HANDS : r === 'prep' ? TILL_PREP : undefined
+  o.userData.handsKeep = keepsHands(r) ? true : undefined
+}
 
 export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, children }: { id: string; role: Role; at: THREE.Vector3; yaw: number; way: THREE.Vector3[]; seat?: string; round?: boolean
   fetcher?: boolean; children: React.ReactNode }) {
@@ -418,15 +428,16 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, childre
               ? WAIST_BEND - (WAIST_BEND - SEAT_BEND) * THREE.MathUtils.smoothstep(o.userData.lean as number, SEAT_FROM, SEAT_TO) : WAIST_BEND
             // (item 1131: their hands at the bag's handles while it's held out, lifting it over the till's partition (GuestBar3D's BAG_HANDS))
             // (item 1133: and at the register's drawer as a customer's note goes into it and their change comes out (guestbar/register's))
-            o.userData.handsAt = TAKEOUT_STAND.give > 0 ? BAG_HANDS : PAY_HANDS.on ? PAY_HANDS : prepHands ? TILL_PREP : undefined
             // (items 1356 and 1382: each of her hands kept to its own place while she's at the change tray (StaffFigure's handsKeep): matched to
             // them by where they are across her, her working hand and her other swapped as it went over to the drawer's notes past the other,
             // each 28 cm in a frame, tests/e2e/_tray1382.mjs)
-            o.userData.handsKeep = TAKEOUT_STAND.give <= 0 && PAY_HANDS.on ? true : undefined
+            atTill(o, true, prepHands)
           }
           return
         }
       }
+      // (item 1396: the cashier not sat at the till (its chair not placed yet): her hands her own)
+      if (seat === 'cashier-seat') atTill(o, false)
       o.position.copy(placeOf())
       // (turned back to their work a frame at a time: home from the stores, they snapped round to it)
       o.rotation.y = turnToward(o.rotation.y, yaw, tick(dt))
@@ -452,10 +463,14 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, childre
       if (stayFrom.current === null) stayFrom.current = nowM
       if (SHOP.inRoom > 0 && nowM - stayFrom.current < TILL_STAY) {
         TAKEOUT_STAND.cashierAt = performance.now()
+        // (item 1396: her hands at what she's at there as ever, a bag or someone's change; not left where they were as the others set off)
+        atTill(o, true)
         SHOP.walking.add(id)
         return
       }
     }
+    // (item 1396: up off the till's seat and away: her hands her own again, with her, not left at the till's things)
+    if (seat === 'cashier-seat') atTill(o, false)
     // (sat (the cashier): up off the seat and down onto the floor by their place first, over a moment, as they sat down: they dropped from
     // the seat to the floor in a frame and set off)
     if (seat && sat.current > 0 && seatAt.current && !commute.current) {
