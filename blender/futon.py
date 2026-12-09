@@ -4,9 +4,10 @@ floor by the staff's door the nights he's too tired for the stair, gets into, an
 Nodes, each its own (the game unrolls, unfolds and folds them, each from its foot end):
 - "FutonShiki": the mattress (shikibuton), a cotton-wadded slab with its edges rounded over, its cover pale ecru with a fine blue stripe
   along it; its foot end's middle at its origin, its length along +z.
-- "FutonKake": the quilt (kakebuton), thicker, in indigo with white fish printed over it in rows, white all round its edges (a hem down
-  its sides and across its foot, a white collar, the eri, at its head: item 1357); its middle swelling over the one lying under it, its
-  sides falling to the mattress, its head's end at his neck; its foot end's middle at its origin.
+- "FutonKake": the quilt (kakebuton), thicker, in indigo with a white kasuri cross scattered over it (item 1384: the white fish of item
+  1357 put back to them), white all round its edges (a hem down its sides and across its foot, a white collar, the eri, at its head: item
+  1357); its middle swelling over the one lying under it, its sides falling to the mattress, its head's end at his neck; its foot end's
+  middle at its origin.
 - "FutonMakura": the buckwheat pillow (item 1351, the owner's 「枕頭要方的」: it was a round-ended roll), a soft oblong box, its corners and
   its edges rounded and its sides puffed out a little, flat on top, in white with a blue band across its middle; its foot's middle at its
   origin.
@@ -99,54 +100,33 @@ eggshell = mix((0.90, 0.87, 0.80), (0.84, 0.81, 0.74), fbm(N, 6, 6, 4))
 shiki = mix(eggshell, (0.36, 0.48, 0.66), stripe * 0.85)
 shiki = shiki * (0.95 + 0.06 * fbm(N, 64, 64, 2))[..., None]
 SHIKI_TEX = image("futon_shiki", np.clip(shiki, 0, 1).astype(np.float32))
-# (the quilt (item 1357, the owner's 「棉被應該都是白邊，然後棉被是"魚"的花紋。」: it was indigo with white kasuri crosses, and down its sides
-# to the mattress and over its head's end the indigo ran on): indigo, white fish printed over it, 7.5 cm long, in rows along it 8 cm apart,
-# a fish every 12 cm, each row the other way and half a fish on, each a little askew; white down its sides. 1024 across, 512 along (about
-# 7 to the cm each way), drawn at twice that and halved for soft edges)
-def fish_mask(x, y):
-    """a fish in white in its own frame (nose at -x, about 1 long), as the owner's tenugui's (blender/boss.py): its body, tail, fins, eye,
-    gill and a line down its side left in the cloth's indigo, as a stencil leaves them"""
-    t = (x + 0.5)
-    half = 0.2 * np.sin(np.pi * np.clip(t / 0.85, 0, 1)) ** 0.75
-    body = (t > 0) & (t < 0.85) & (np.abs(y) < half)
-    tail = (t >= 0.78) & (t < 1.05) & (np.abs(y) < (t - 0.78) * 1.25 + 0.02) & ~((t > 0.98) & (np.abs(y) < (t - 0.98) * 3))
-    dorsal = (t > 0.3) & (t < 0.62) & (y > 0) & (y < half + 0.07 * np.sin(np.pi * (t - 0.3) / 0.32))
-    belly = (t > 0.45) & (t < 0.62) & (y < 0) & (-y < half + 0.04 * np.sin(np.pi * (t - 0.45) / 0.17))
-    white = body | tail | dorsal | belly
-    eye = np.hypot(t - 0.12, y - 0.04) < 0.028
-    gill = np.abs(np.hypot(t - 0.05, y) - 0.17) < 0.012
-    gill &= (t > 0.15) & (np.abs(y) < 0.14)
-    line = (t > 0.22) & (t < 0.8) & (np.abs(y - 0.01 * np.sin(t * 9)) < 0.008)
-    return (white & ~eye & ~gill & ~line).astype(np.float32)
-
-
+# (the quilt: indigo, a white kasuri cross every 8 cm in a staggered grid, each a little ragged; white down its sides (its hems, collar and
+# walls, item 1357). Item 1384, the owner's 「棉被花紋改回原本樣式」: item 1357 (「棉被應該都是白邊，然後棉被是"魚"的花紋。」) had white fish
+# printed over it; the crosses it had before are back, drawn as they were (ten across its width, a row every 8 cm, every other row half a
+# cross on), now in metres over its surface (across by arc length, as its picture's laid out since item 1357), its white edges kept.
+# 1024 across, 512 along (about 7 to the cm each way); the hems' edge drawn at twice that and halved for a soft edge)
 KTW, KTH = 1024, 512
 ks = np.tile(((np.arange(KTW * 2) + 0.5) / (KTW * 2) - 0.5) * UW, (KTH * 2, 1))
 kz = np.tile(((np.arange(KTH * 2) + 0.5) / (KTH * 2) * VL - V0)[:, None], (1, KTW * 2))
-F_LEN, F_ACROSS, F_ALONG = 0.075, 0.08, 0.12
-fcol = np.round(ks / F_ACROSS)
-fshift = (fcol % 2) * F_ALONG / 2
-frow = np.round((kz - fshift) / F_ALONG)
-
-
-def fish_cell(k):
-    """each fish's own 0..1, the k-th"""
-    return (np.sin(fcol * 12.9898 + frow * 78.233 + k * 37.719) * 43758.5453) % 1.0
-
-
-fang = (fish_cell(1) - 0.5) * math.radians(24)
-fdz = kz - (frow * F_ALONG + fshift + (fish_cell(3) - 0.5) * 0.016)
-fds = ks - (fcol * F_ACROSS + (fish_cell(2) - 0.5) * 0.012)
-fway = np.where(fcol % 2 == 0, 1.0, -1.0)
-fish = fish_mask((fdz * np.cos(fang) + fds * np.sin(fang)) * fway / F_LEN, (fds * np.cos(fang) - fdz * np.sin(fang)) / F_LEN)
-fish = fish.reshape(KTH, 2, KTW, 2).mean(axis=(1, 3))
 hem = (np.abs(ks) >= S_IN).astype(np.float32).reshape(KTH, 2, KTW, 2).mean(axis=(1, 3))
+X_ACROSS, X_ALONG = KW / 10, 0.08
+gx, gy = ks[::2, ::2] / X_ACROSS, kz[::2, ::2] / X_ALONG
+row = np.floor(gy)
+cx = (gx + (row % 2) * 0.5) % 1.0 - 0.5
+cy = gy % 1.0 - 0.5
+# (their raggedness from a generator of their own: the pictures after this one (the pillow's) come out as they did)
+import common  # noqa: E402
+_rng, common.rng = common.rng, np.random.default_rng(1384)
+rag = (fbm(KTW, 40, 40, 3)[:KTH] - 0.5) * 0.05
+common.rng = _rng
+cross = np.maximum(smooth(0.06 + rag, 0.03 + rag, np.abs(cx)) * smooth(0.22, 0.18, np.abs(cy)),
+                   smooth(0.06 + rag, 0.03 + rag, np.abs(cy)) * smooth(0.22, 0.18, np.abs(cx)))
 ind = mix((0.10, 0.16, 0.33), (0.14, 0.21, 0.40), fbm(KTW, 5, 5, 4)[:KTH])
-kake = mix(ind, (0.90, 0.89, 0.84), fish * 0.95)
+kake = mix(ind, (0.88, 0.88, 0.84), cross * 0.9)
 kake = mix(kake, (0.94, 0.93, 0.90), hem)
 kake = kake * (0.94 + 0.08 * fbm(KTW, 48, 48, 2)[:KTH])[..., None]
 KAKE_TEX = image("futon_kake", np.clip(kake, 0, 1).astype(np.float32))
-del ks, kz, fcol, fshift, frow, fang, fdz, fds, fway
+del ks, kz, gx, gy, row, cx, cy, rag, cross
 # (the pillow: white cotton, a blue band round its middle)
 pil = mix((0.93, 0.92, 0.88), (0.86, 0.85, 0.80), fbm(N, 8, 8, 3))
 pil = mix(pil, (0.30, 0.44, 0.66), smooth(0.0, 0.01, 0.1 - np.abs(u - 0.5)))

@@ -90,62 +90,14 @@ boards = mix((0.56, 0.4, 0.25), (0.45, 0.31, 0.19), smooth(0.6, 1.0, grain) * 0.
 # (the shoji's paper; the fusuma's: pale waves on cream)
 paper = mix((0.97, 0.95, 0.9), (0.93, 0.9, 0.84), fbm(N, 10, 10, 4) * 0.5)
 fusuma = mix((0.9, 0.86, 0.76), (0.8, 0.74, 0.6), (np.sin(np.hypot((u % 0.25) - 0.125, (v % 0.25) + 0.05) * 90) * 0.5 + 0.5) ** 6 * 0.55)
-# (the futons (item 1373, after the owner's own, item 1357: 「棉被應該都是白邊，然後棉被是"魚"的花紋。」; they were white kasuri marks on
-# the deep blue, small flowers on the pink): white fish printed over each, as his quilt's are (blender/futon.py), the cloth left white where
-# the stencil lay: 7.5 cm long, a column of them every 8 cm across, a fish every 12 cm along, each column the other way and half a fish on,
-# each a little askew. The picture repeats every Q_TILE both ways (six columns, four fish: each fish the same in its repeat) and is laid on
-# at that, so the fish are the same size on the futons laid out, the folded ones and the quilt over one asleep (DormRoom.tsx's QUILT_GEO);
-# the quilts' white edges are the sheet's cloth, faces of their own (dorm_quilt), not in the picture, which repeats. Drawn at twice and
-# halved, for soft edges; its noise from a generator of its own, the room's drawn from as the marks were, so the pictures after come out
-# as they did)
-Q_TILE = 0.48
-F_LEN, F_ACROSS, F_ALONG = 0.075, 0.08, 0.12
-F_COLS, F_ROWS = round(Q_TILE / F_ACROSS), round(Q_TILE / F_ALONG)
-
-
-def fish_mask(x, y):
-    """a fish in white in its own frame (nose at -x, about 1 long), as the owner's quilt's and tenugui's: its body, tail, fins, eye, gill
-    and a line down its side left in the ground's colour, as a stencil leaves them"""
-    t = (x + 0.5)
-    half = 0.2 * np.sin(np.pi * np.clip(t / 0.85, 0, 1)) ** 0.75
-    body = (t > 0) & (t < 0.85) & (np.abs(y) < half)
-    tail = (t >= 0.78) & (t < 1.05) & (np.abs(y) < (t - 0.78) * 1.25 + 0.02) & ~((t > 0.98) & (np.abs(y) < (t - 0.98) * 3))
-    dorsal = (t > 0.3) & (t < 0.62) & (y > 0) & (y < half + 0.07 * np.sin(np.pi * (t - 0.3) / 0.32))
-    belly = (t > 0.45) & (t < 0.62) & (y < 0) & (-y < half + 0.04 * np.sin(np.pi * (t - 0.45) / 0.17))
-    white = body | tail | dorsal | belly
-    eye = np.hypot(t - 0.12, y - 0.04) < 0.028
-    gill = np.abs(np.hypot(t - 0.05, y) - 0.17) < 0.012
-    gill &= (t > 0.15) & (np.abs(y) < 0.14)
-    line = (t > 0.22) & (t < 0.8) & (np.abs(y - 0.01 * np.sin(t * 9)) < 0.008)
-    return (white & ~eye & ~gill & ~line).astype(np.float32)
-
-
-fu, fv = grid01(2 * N)
-fs, fz = fu * Q_TILE, fv * Q_TILE
-fcol = np.round(fs / F_ACROSS)
-fshift = (fcol % 2) * F_ALONG / 2
-frow = np.round((fz - fshift) / F_ALONG)
-
-
-def fish_cell(k):
-    """each fish's own 0..1, the k-th: a fish's and its repeat's the same"""
-    return (np.sin((fcol % F_COLS) * 12.9898 + (frow % F_ROWS) * 78.233 + k * 37.719) * 43758.5453) % 1.0
-
-
-fang = (fish_cell(1) - 0.5) * math.radians(24)
-fdz = fz - (frow * F_ALONG + fshift + (fish_cell(3) - 0.5) * 0.016)
-fds = fs - (fcol * F_ACROSS + (fish_cell(2) - 0.5) * 0.012)
-fway = np.where(fcol % 2 == 0, 1.0, -1.0)
-fish = fish_mask((fdz * np.cos(fang) + fds * np.sin(fang)) * fway / F_LEN, (fds * np.cos(fang) - fdz * np.sin(fang)) / F_LEN)
-fish = fish.reshape(N, 2, N, 2).mean(axis=(1, 3))
-import common  # noqa: E402
-room_rng, common.rng = common.rng, np.random.default_rng(1373)
-weave = (0.94 + 0.08 * fbm(N, 48, 48, 2))[..., None]
-futon_b = mix(mix((0.15, 0.25, 0.48), (0.19, 0.29, 0.53), fbm(N, 5, 5, 4)), (0.90, 0.89, 0.84), fish * 0.95) * weave
-futon_p = mix(mix((0.88, 0.60, 0.64), (0.92, 0.65, 0.69), fbm(N, 5, 5, 4)), (0.97, 0.95, 0.91), fish * 0.95) * weave
-common.rng = room_rng
-vnoise(N, 60, 30), vnoise(N, 40, 40)
-del fu, fv, fs, fz, fcol, fshift, frow, fang, fdz, fds, fway, fish, weave
+# (the futons: deep blue with white kasuri marks; pink with small flowers. Item 1384, the owner's 「棉被花紋改回原本樣式」: item 1373 (after
+# the owner's own quilt, item 1357's 「棉被應該都是白邊，然後棉被是"魚"的花紋。」) printed white fish over both; back to what they had, drawn
+# as they were and laid on at the repeat they had (Q_TILE 0.8, was 0.48 for the fish: the quilts laid out, the folded ones in the closet and
+# the one over each asleep, DormRoom.tsx's QUILT_TILE). Their white edges and collars (item 1373's, the sheet's cloth: dorm_quilt) kept.
+# The room's noise drawn from as it was, so every picture after comes out as it did)
+Q_TILE = 0.8
+futon_b = mix((0.16, 0.26, 0.5), (0.92, 0.92, 0.95), smooth(0.88, 0.94, vnoise(N, 60, 30)) * 0.85)
+futon_p = mix((0.9, 0.62, 0.66), (0.98, 0.95, 0.9), smooth(0.85, 0.9, vnoise(N, 40, 40)) * 0.8)
 # (the night through the window: the sky deep blue going lighter low down, the roofs across the lane black against it, their windows lit)
 sky = mix((0.05, 0.07, 0.16), (0.2, 0.2, 0.34), smooth(0.9, 0.2, v))
 roof = (v < 0.42 + 0.05 * np.sin(u * 9) + 0.04 * np.sign(np.sin(u * 23))).astype(np.float32)

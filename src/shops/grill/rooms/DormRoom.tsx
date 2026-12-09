@@ -359,15 +359,16 @@ const OWNER_UP = { walking: false }
  */
 const QUILT_W = 1.04, QUILT_L = 1.25
 /**
- * (item 1373, after the owner's quilt, item 1357: 「棉被應該都是白邊，然後棉被是"魚"的花紋。」) its print the room's quilts' white fish
- * (blender/dorm.py's, the picture repeating every QUILT_TILE): laid on by how far over its surface each point is, across from its middle and
- * along from its feet, the fish as big as on the quilt it lies over and not drawn out down its sides or its feet's end (laid on from above,
+ * (item 1373, after the owner's quilt, item 1357: 「棉被應該都是白邊，然後棉被是"魚"的花紋。」) its print the room's quilts' (blender/dorm.py's,
+ * the picture repeating every QUILT_TILE: white kasuri marks on the blue, small flowers on the pink, item 1384's 「棉被花紋改回原本樣式」 (item
+ * 1373 had them white fish, repeating every 0.48)): laid on by how far over its surface each point is, across from its middle and
+ * along from its feet, the marks as big as on the quilt it lies over and not drawn out down its sides or its feet's end (laid on from above,
  * the print ran down its steep sides in streaks; laid along by its length, down its feet's end, three times as long). White (its second
  * group, the sheet's cloth, the room's DormSheet, as the quilt laid out under it is round its edges): its first row, at the shoulders, its
  * collar (8.9 cm, its end rising to them), and down each side a hem, from where that quilt's top meets it to its edge: under that one's top
  * all along, but where it showed past its rounded edge, the print down beside the mattress (the points on the line its edge was drawn on)
  */
-const QUILT_TILE = 0.48
+const QUILT_TILE = 0.8
 const QUILT_GEO = (() => {
   const NX = 12, NZ = 14, pos: number[] = [], uv: number[] = [], idx: number[] = [], white: number[] = []
   const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
