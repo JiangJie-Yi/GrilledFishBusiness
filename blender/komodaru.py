@@ -17,14 +17,17 @@ brewer's nor the shop's own name: item 399).
 It's all then painted again from that as a cartoon (item 1296, the owner's, 2026-12-07, with a picture of the stack: 「材質質感能調成卡通嗎?
 然後這底下黑黑的是?」: the black under each was the scan's own, the floor's shadow and the hollow each stood in, baked in with its straw),
 flat, all of it white (item 1324, the owner's, 2026-12-08: 「清酒這模型要全白，不要褐色」: till then the scan's colours made lighter and a
-little more vivid, the straw's and the rope's tan, the middle of each, its shadows and glints left out; its brown print black): the straw a
+little more vivid, the straw's and the rope's tan, the middle of each, its shadows and glints left out; its brown print black) but its
+ropes, its cord and the cord's ends, light brown again (item 1375, the owner's, 2026-12-09: 「且唯獨繩子是淡褐色」: the scan's rope's
+own tone, as they were till item 1324): the straw a
 mat of rows, a darker line binding each and the straws standing in them as short strokes,
 gathered under each foot to a clean edge and rolled over at its shoulder; each label's paper flat and white (item 1315, the owner's
 「這要全白」: till then the scan's cream, the straw's rows faint through it), the scan's own pine and chrysanthemums
 kept on it (their light made even, their grain smoothed), its small print (登録商標, 地酒, the frame of the name's four squares, 芳醇清酒 on
 the back) drawn again crisp where it was, ours over it; the ropes and the thin cord twists of two tones with a dark line along them, the
-knot a bound bundle; the lid's picture painted too (a mat in rows, the straw pleated round it, the thin cord laced in and out, the top
-one's ropes crossing over it as the scan's do). The normal maps from the painting's own heights: the rows' grooves, the roll, the ropes'
+knot a bound bundle; the lid's picture painted too (a mat in rows, the straw pleated round it; item 1375 took off the thin cord laced in
+and out round the pleats, the owner's 「那一圈綁得很像星星」, and the top one's ropes painted crossing over it: the ropes go on over each
+lid themselves). The normal maps from the painting's own heights: the rows' grooves, the roll, the ropes'
 round and twist; the labels flat.
 
 The model is still ours (item 72, the owner's, 2026-11-13: "far too many faces; it could be wrapped in a picture alone": a squat cask of
@@ -34,6 +37,14 @@ where the scan's are (four thick ones up each and a thin one round near its head
 own picture, so the painted rope is what's on them; the lid's rope ring gone (the scan's lid has its own ropes, in its picture)
 and the straw frayed over the rims (the scan's straw is rolled clean); the thin cord's two loose ends hanging from its knot (where the
 scan's hang), cut out of a card's picture in the rope's two tones.
+
+Its thick ropes go on over each lid (item 1375, the owner's, 2026-12-09, with a picture of the top one's lid: 「那一圈綁得很像星星、繩子
+的模型應延伸到上方，比較一致」: they had stopped at the lid's edge, sunk into it, their way over it only painted on the lid's picture):
+each two one rope, up the one side, straight over the lid and down the other (its second and fourth, its first and third, as the scan's
+go), on the lid's own faces, laid with a stretch of the sides' painted rope; the two crossing, the second and fourth's over the other,
+lifted a little, that one pressed into the straw under it (pressed in more than the other's lifted: the one on top sits on those over
+the two under it, lifted till none of it is in them and a hair, and a crossing's the most it's lifted by; with the one over lifted half
+a rope's thickness, as at first, it sat 19.5 mm up on one crossing, 12 mm over the ropes elsewhere).
 
 Run:
     blender -b --factory-startup --python blender/komodaru.py -- <project path> [preview.png]
@@ -51,6 +62,7 @@ import bpy
 import imbuf
 import numpy as np
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa: E402,F403
@@ -102,6 +114,14 @@ def n_at(t):
     o, u = sum(n[0] for n in ns) / len(ns), sum(n[1] for n in ns) / len(ns)
     ln = math.hypot(o, u)
     return o / ln, u / ln
+
+
+def lid_share(p):
+    """how far out a point (x, y) over the lid is, as a share of its rim's 20-gon there (1 at the rim, the dome's rings at their DOME
+    shares: the lid's faces between them flat, so its height goes straight with this)"""
+    a = math.atan2(p[1], p[0]) % (2 * math.pi)
+    sg = 2 * math.pi / NA
+    return math.hypot(p[0], p[1]) * math.cos(a - (math.floor(a / sg) + 0.5) * sg) / (math.cos(sg / 2) * R * PROFILE[-1][1])
 
 
 # (the ropes, where the scan's are (as u round each barrel, its picture's): four thick ones up it, none across the label; a thin one round
@@ -713,6 +733,7 @@ WHITE = (1.0, 1.0, 1.0)            # (item 1324, the owner's 「清酒這模型�
 #                                    the cards white too, as the labels' paper (item 1315 had made the labels alone white, the straw and
 #                                    ropes left the scan's tan); their rows, straws, twists and pleats in the lines painted over it and the
 #                                    normal map, its print black (no brown ink: col's "black" and "grey" each a grey as dark as it was)
+#                                    (item 1375: but for its ropes, light brown again, the owner's 「唯獨繩子是淡褐色」: toon_colours)
 NORMAL = 2.5                       # (the normal maps' strength over the painting's heights)
 # (the scan's own pictures on the labels, kept: (box as the picture's file runs, rows where only its greens are taken: a chrysanthemum's
 # top, where the scan's cord lay over its bud and stem (ours a little higher, over the bud: its stem goes up behind ours)))
@@ -746,9 +767,10 @@ def lift(c, light, vivid):
 
 
 def toon_colours(S):
-    """the cartoon's flat colours: its straw (each barrel's), the labels' paper (PAPER), its rope's; all white since item 1324 (WHITE).
-    Till then the straw and the rope the scan's, each the middle of the scan's own (its shadows and glints left out), its hue kept, lighter
-    and a little more vivid: still worked out, and printed, to compare"""
+    """the cartoon's flat colours: its straw (each barrel's), the labels' paper (PAPER), its rope's. The straw white since item 1324
+    (WHITE), as the paper; the rope the scan's own (the middle of its lighter strands), its hue kept, lighter and a little more vivid:
+    white from item 1324, light brown again since item 1375 (the owner's 「唯獨繩子是淡褐色」). The straw the scan's too till item 1324,
+    each the middle of the scan's own (its shadows and glints left out): still worked out, and printed, to compare"""
     straw = []
     X = np.arange(SW)[None, :]
     vp = (RH - np.arange(RH) - 0.5)[:, None]
@@ -779,8 +801,8 @@ def toon_colours(S):
     lum = rp.mean(-1)
     rope = np.median(rp[lum >= np.percentile(lum, 70)], 0)
     print("SCAN_TONES", [[round(float(c), 3) for c in s] for s in straw], [round(float(c), 3) for c in lift(rope, 0.8, 1.3)])
-    # (item 1324: all white, the straw and the ropes as the paper; the scan's tones above, as they were taken till then, printed to compare)
-    return np.array([WHITE] * 3, np.float32), np.asarray(PAPER, np.float32), np.asarray(WHITE, np.float32)
+    # (item 1324: the straw white as the paper, the scan's tones above printed to compare; item 1375: the ropes the scan's own again)
+    return np.array([WHITE] * 3, np.float32), np.asarray(PAPER, np.float32), lift(rope, 0.8, 1.3)
 
 
 def median3(a):
@@ -917,18 +939,18 @@ def paint_sides(S, ink, straw, paper, rope_hi):
     return out, hgt
 
 
-def paint_lid(straw, rope_hi):
+def paint_lid(straw):
     """the lids' picture painted again (as its file runs, the barrel's +y up it): a mat across the middle, its rows straight; the straw
-    pleated round it out to the rim, a ring between; the thin cord laced in and out round the pleats; the rim rolled; the top barrel's
-    thick ropes over it, each from where it comes over the shoulder to the one across, crossing (as the scan's do); and its heights"""
+    pleated round it out to the rim, a ring between; the rim rolled; and its heights. Item 1375 (the owner, 2026-12-09, with a picture of
+    the top one's lid: 「那一圈綁得很像星星、繩子的模型應延伸到上方，比較一致」): the thin cord that was laced in and out round the
+    pleats taken off (fourteen times round, its points a star), and the thick ropes no longer painted crossing over it: they go on over
+    each lid themselves (barrel()), each lid its own barrel's way"""
     n = LN
     yy, xx = np.mgrid[0:n, 0:n].astype(np.float32) + 0.5
     px, py = xx - n / 2, n / 2 - yy
     rr = np.hypot(px, py) / (n / 2)
     th = np.arctan2(py, px)
     base = np.asarray(straw, np.float32) * 1.03
-    hi = np.asarray(rope_hi, np.float32)
-    mid, edge = hi * 0.84, hi * 0.55
     P = 20.0
     fr = yy / P - np.floor(yy / P)
     d = np.minimum(fr, 1 - fr) * P
@@ -953,38 +975,6 @@ def paint_lid(straw, rope_hi):
     col = mix(col, rcol, rim)
     col = col * (1 - 0.25 * line_cov((rr - RO) * (n / 2), 2.2))[..., None]
     h = h * (1 - rim) + rim * 0.8
-    # (the thin cord laced round the pleats: in and out, fourteen times round)
-    NZ = 28
-    pts = [((0.9 if i % 2 == 0 else 0.68) * math.cos(2 * math.pi * i / NZ) * n / 2,
-            (0.9 if i % 2 == 0 else 0.68) * math.sin(2 * math.pi * i / NZ) * n / 2) for i in range(NZ)]
-    best = np.full((n, n), 1e9, np.float32)
-    al = np.zeros((n, n), np.float32)
-    ac = np.zeros((n, n), np.float32)
-    run = 0.0
-    for i in range(NZ):
-        (ax_, ay_), (bx_, by_) = pts[i], pts[(i + 1) % NZ]
-        dxs, dys = bx_ - ax_, by_ - ay_
-        ln = math.hypot(dxs, dys)
-        t = np.clip(((px - ax_) * dxs + (py - ay_) * dys) / (ln * ln), 0, 1)
-        dist = np.hypot(px - ax_ - t * dxs, py - ay_ - t * dys)
-        better = dist < best
-        best = np.where(better, dist, best)
-        al = np.where(better, run + t * ln, al)
-        ac = np.where(better, np.sign((px - ax_) * dys - (py - ay_) * dxs) * dist, ac)
-        run += ln
-    rope_on(col, h, al, ac, 4.5, 10.0, 0.9, hi, mid, edge)
-    # (the top one's thick ropes over the top: its second to its fourth, its first to its third, crossing)
-    ends = [(0.86 * math.cos(2 * math.pi * u) * n / 2, 0.86 * math.sin(2 * math.pi * u) * n / 2) for u in ROPES[2]]
-    for i0, i1 in ((1, 3), (0, 2)):
-        (ax_, ay_), (bx_, by_) = ends[i0], ends[i1]
-        ln = math.hypot(bx_ - ax_, by_ - ay_)
-        ux, uy = (bx_ - ax_) / ln, (by_ - ay_) / ln
-        along = (px - ax_) * ux + (py - ay_) * uy
-        inside = smooth(-0.6, 0.6, along) * smooth(ln + 0.6, ln - 0.6, along)
-        c2, h2 = col.copy(), h.copy()
-        rope_on(c2, h2, along, (px - ax_) * uy - (py - ay_) * ux, ROPE_R / (R * 0.82) * (n / 2), 20.0, 0.9, hi, mid, edge)
-        col = mix(col, c2, inside)
-        h = h * (1 - inside) + h2 * inside
     return col, h
 
 
@@ -1023,7 +1013,7 @@ def mend(side):
     print_names(ink, col)
     print_kept(ink, col)
     side_t, side_h = paint_sides(S, ink, straw, paper, rope_hi)
-    lid_t, lid_h = paint_lid(straw.mean(0), rope_hi)
+    lid_t, lid_h = paint_lid(straw.mean(0))
     if BAKED:
         image_out(side_t, os.path.join(BAKED, "side_done.png"))
         image_out(lid_t, os.path.join(BAKED, "lid_done.png"))
@@ -1109,6 +1099,7 @@ def barrel(at, turn, k):
             co = l.vert.co
             l[uvl].uv = (0.5 + co.x / rt * 0.5, 0.5 + co.y / rt * 0.5)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    lid_tree = BVHTree.FromBMesh(bm)          # (to lay the ropes over it on its own faces)
     fin(mesh_obj(f"KomoLid{k}", bm), "lid")
     # (the ropes: half-rounds over the body, laid with the sides' own picture as the body is (round it and up it), so the scan's rope
     # painted there is what's on them)
@@ -1150,9 +1141,16 @@ def barrel(at, turn, k):
         angs = [seg * i for i in range(NA)]
         rope([Vector((math.cos(a) * (rr - o_ * 0.2 * BAND_R), math.sin(a) * (rr - o_ * 0.2 * BAND_R), tb * HT - u_ * 0.2 * BAND_R)) for a in angs],
              [Vector((math.cos(a) * o_, math.sin(a) * o_, u_)) for a in angs], BAND_R, True)
-    # (the thick ones up it, on its faces (a face's chord in from the round between its corners), from its foot over the shoulder, their
-    # ends sunk into the lid)
-    for uc in ROPES[k]:
+    # (the thick ones, on its faces (a face's chord in from the round between its corners): up it from its foot, over its shoulder, on
+    # over the lid straight across it and down the far side, each two one rope (item 1375, the owner's 「繩子的模型應延伸到上方，比較一
+    # 致」: they had ended at the lid's edge, sunk into it, their way over it only painted on the lid's picture): its second and fourth,
+    # its first and third, as the scan's go; the two crossing on the lid, the second and fourth's over the other where they cross, lifted
+    # a little (a fifth of the rope's round), that one pressed into the straw under it (three fifths): the one on top sits on them)
+    QS = (math.radians(10), math.radians(62), math.radians(118), math.radians(170))
+
+    def up_side(uc):
+        """a thick rope's way up a side at u `uc`, its foot to the lid's edge: its points (sunk a little, to sit on it), the surface's
+        normal at each, and where it comes over the lid's edge (x, y)"""
         a = 2 * math.pi * uc
         cs, sn = math.cos(a), math.sin(a)
         flat = math.cos(seg / 2) / math.cos(a - (math.floor(a / seg) + 0.5) * seg)
@@ -1163,14 +1161,98 @@ def barrel(at, turn, k):
             z = max(t * HT, 0.004)
             pts.append(Vector((cs * (rr - o_ * 0.2 * ROPE_R), sn * (rr - o_ * 0.2 * ROPE_R), z - u_ * 0.2 * ROPE_R)))
             ups.append(Vector((cs * o_, sn * o_, u_)))
-        fr, up = DOME[0]
-        dz, dr = up, -(1 - fr) * rt
-        ln = math.hypot(dz, dr)
-        o_, u_ = dz / ln, -dr / ln
-        rr = rt * fr * flat
-        pts.append(Vector((cs * (rr - o_ * 1.2 * ROPE_R), sn * (rr - o_ * 1.2 * ROPE_R), HT + up - u_ * 1.2 * ROPE_R)))
-        ups.append(Vector((cs * o_, sn * o_, u_)))
-        rope(pts, ups, ROPE_R, False)
+        return pts, ups, Vector((cs * rt * flat, sn * rt * flat, 0.0))
+
+    def on_lid(p):
+        """the lid under (x, y) `p`: the point on it and its face's normal"""
+        hit = lid_tree.ray_cast(Vector((p.x, p.y, TOP + 0.5)), Vector((0.0, 0.0, -1.0)))
+        return hit[0], hit[1]
+
+    def thick(pts, ups, tops, ucs):
+        """a thick rope through `pts`, a half-round, its round side toward `ups` (the surface's normal at each), laid with the sides'
+        picture so the rope painted there is what's on it: up a side across from its own u (`ucs`, the rope's there) and up as the
+        body is; over the lid (its rows tops[0] to tops[1]) across from its first rope's u (the knot's never on that one) and along a
+        stretch of it, from the height it comes over the lid's edge at in the picture on (less a whole number of the twist's pitch, 20
+        pixels: paint_sides), as long as up a side give or take a little, so its strands run on from the side and out into the far
+        side's (that turned half round: the twist's lines the same, its light on the other half of each)"""
+        m_ = len(pts)
+        rows, sides = [], []
+        for i in range(m_):
+            t_ = ((pts[i + 1] if i < m_ - 1 else pts[i]) - (pts[i - 1] if i else pts[i])).normalized()
+            up = ups[i].normalized()
+            side = t_.cross(up).normalized()
+            up = side.cross(t_).normalized()
+            rows.append([bm.verts.new(pts[i] + (side * math.cos(q) + up * math.sin(q)) * ROPE_R) for q in QS])
+            sides.append(side)
+        run = [0.0]
+        for i in range(1, m_):
+            run.append(run[-1] + (pts[i] - pts[i - 1]).length)
+        # (the picture's height (its pixels up the row, as painted) where it comes over the lid's edge and where it goes down the far side:
+        # as the body's, its height up the barrel between its row's two edge pixels)
+        vp_a = 1 + (RH - 2) * pts[tops[0]].z / HT
+        vp_b = 1 + (RH - 2) * pts[tops[1]].z / HT
+        ln = run[tops[1]] - run[tops[0]]
+        span = ln * (RH - 2) / HT
+        span += ((-(vp_a + span + vp_b)) % 20.0 + 10.0) % 20.0 - 10.0
+        vp0 = vp_a - 20.0 * math.ceil(max(0.0, vp_a + span - (RH - 3)) / 20.0)
+        ppm = span / ln
+
+        def uv(i, q, top):
+            co = rows[i][q].co
+            if top:
+                return (ROPES[k][0] + (co - pts[i]).dot(sides[i]) / (2 * math.pi * R),
+                        v0 + (v1 - v0) * (vp0 + (run[i] - run[tops[0]]) * ppm - 1) / (RH - 2))
+            az = math.atan2(pts[i].y, pts[i].x)
+            return (ucs[i] + (co - pts[i]).dot(Vector((-math.sin(az), math.cos(az), 0.0))) / (2 * math.pi * R),
+                    v0 + (v1 - v0) * min(max(co.z / HT, 0.0), 1.0))
+
+        for i in range(m_ - 1):
+            top = tops[0] <= i < tops[1]
+            for q in range(3):
+                f = bm.faces.new((rows[i][q], rows[i + 1][q], rows[i + 1][q + 1], rows[i][q + 1]))
+                for l, (ii, qq) in zip(f.loops, ((i, q), (i + 1, q), (i + 1, q + 1), (i, q + 1))):
+                    l[uvl].uv = uv(ii, qq, top)
+
+    sides_ = [up_side(uc) for uc in ROPES[k]]
+    ways = {}
+    for i0, i1 in ((1, 3), (0, 2)):
+        a2, b2 = sides_[i0][2], sides_[i1][2]
+        ways[i0] = (a2, (b2 - a2).length, (b2 - a2).normalized())
+    (pa, _, da), (pb, _, db) = ways[1], ways[0]
+    den = da.x * db.y - da.y * db.x
+    cross_at = {1: ((pb.x - pa.x) * db.y - (pb.y - pa.y) * db.x) / den, 0: ((pb.x - pa.x) * da.y - (pb.y - pa.y) * da.x) / den}
+    # (how far along either it's over the other (their widths overlapping there): lifted or pressed in all that way, easing off past it)
+    hold = 0.985 * ROPE_R * (1 + abs(da.dot(db))) / abs(den) + 0.2 * ROPE_R
+    ease = 2.0 * ROPE_R
+    for i0, i1, by in ((1, 3, 0.2 * ROPE_R), (0, 2, -0.6 * ROPE_R)):
+        a2, ln, d2 = ways[i0]
+        sx = cross_at[i0]
+        # (where it's laid on the lid: where it crosses each of the dome's rings (its slope turning there), and over the crossing)
+        fs = [ln * j / 400 for j in range(401)]
+        sh = [lid_share(a2 + d2 * f) for f in fs]
+        cuts = []
+        for fr_, _ in DOME:
+            for j in range(400):
+                if (sh[j] - fr_) * (sh[j + 1] - fr_) < 0:
+                    cuts.append(fs[j] + (fs[j + 1] - fs[j]) * (sh[j] - fr_) / (sh[j] - sh[j + 1]))
+        cuts += [sx + sg_ * w_ for sg_ in (-1, 1) for w_ in (hold, hold + ease / 2, hold + ease)]
+        keep = []
+        for c in sorted(c for c in cuts if 0.008 < c < ln - 0.008):
+            if not keep or c - keep[-1] > 0.005:
+                keep.append(c)
+        pts, ups = [], []
+        for f in keep:
+            loc, _ = on_lid(a2 + d2 * f)
+            nrm = (on_lid(a2 + d2 * max(f - 0.003, 0.004))[1] + on_lid(a2 + d2 * min(f + 0.003, ln - 0.004))[1]).normalized()
+            dd = abs(f - sx)
+            e = 1.0 if dd <= hold else max(0.0, 1.0 - (dd - hold) / ease)
+            e = e * e * (3 - 2 * e)
+            pts.append(loc + nrm * (-0.2 * ROPE_R + by * e))
+            ups.append(nrm)
+        s0, s1 = sides_[i0], sides_[i1]
+        n0 = len(s0[0]) - 1
+        thick(s0[0] + pts + s1[0][::-1], s0[1] + ups + s1[1][::-1], (n0, n0 + len(pts) + 1),
+              [ROPES[k][i0]] * len(s0[0]) + [None] * len(pts) + [ROPES[k][i1]] * len(s1[0]))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     fin(mesh_obj(f"KomoRopes{k}", bm), "straw")
     # (the thin cord's two loose ends, hanging from its knot either side of the thick rope it's tied on: each two crossed strips)
@@ -1193,12 +1275,36 @@ def barrel(at, turn, k):
     tilt = Matrix.Rotation(random.uniform(-0.025, 0.025), 4, "X")
     for o in parts[start:]:
         o.matrix_world = Matrix.Translation(at) @ Matrix.Rotation(turn, 4, "Z") @ tilt @ o.matrix_world
+    return parts[start:]
 
 
-# (two on the floor side by side, the third sat on them in the hollow between, set back a touch, on their lids' tops)
-barrel(Vector((-R * 1.03, 0, 0)), 0.15, 0)
-barrel(Vector((R * 1.03, 0.02, 0)), -0.2, 1)
-barrel(Vector((0, 0.07, TOP + 0.005)), 0.05, 2)
+# (two on the floor side by side, the third sat on them in the hollow between, set back a touch, on their lids' tops; since item 1375 on
+# the ropes over those: lifted till none of it is in the two under it, and a hair more)
+lows = barrel(Vector((-R * 1.03, 0, 0)), 0.15, 0) + barrel(Vector((R * 1.03, 0.02, 0)), -0.2, 1)
+top_one = barrel(Vector((0, 0.07, TOP + 0.005)), 0.05, 2)
+
+
+def world_tree(objs, dz=0.0):
+    """a BVH of `objs`' faces where they stand, lifted `dz`"""
+    vs, fs = [], []
+    for o in objs:
+        mw = Matrix.Translation((0, 0, dz)) @ o.matrix_world
+        base = len(vs)
+        vs += [mw @ v.co for v in o.data.vertices]
+        fs += [[base + i for i in p.vertices] for p in o.data.polygons]
+    return BVHTree.FromPolygons(vs, fs)
+
+
+under_tree = world_tree(lows)
+print("KOMO_TOUCHING", len(world_tree(top_one).overlap(under_tree)))
+rise = 0.0
+while rise < 0.05 and world_tree(top_one, rise).overlap(under_tree):
+    rise += 0.0005
+assert rise < 0.05, rise
+rise += 0.0015
+for o in top_one:
+    o.matrix_world = Matrix.Translation((0, 0, rise)) @ o.matrix_world
+print("KOMO_RISE", round(rise, 4))
 
 side_col, side_nrm, lid_col, lid_nrm, (rope_lo, rope_hi) = mend(bake_scan([bpy.data.objects[f"KomoBody{k}"] for k in range(3)]))
 
