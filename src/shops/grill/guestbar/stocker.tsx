@@ -14,7 +14,7 @@ import { STAFF_IDLE, idleTick, paceOfStaff } from '@/game/world/shopState'
 import { StaffFigure, TRAY_AT as HELD_AT } from '@/scene/people/StaffFigure'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { mergedAway } from '@/scene/render/worldMerge'
-import { STORE_PASS, BASKETS } from '@/shops/grill/bar'
+import { STORE_PASS, BASKETS, atSinkBins, sinkBinsBusy } from '@/shops/grill/bar'
 import { binAtClose } from '@/game/service/closeUp'
 import { worldMark } from '@/scene/render/hiddenMatrices'
 import { activityOf, type Look as StaffLook } from '@/data/staff'
@@ -31,6 +31,11 @@ import { RECYCLE_LIDS } from './recycleCart'
 import { EARTH_Y } from './ground'
 import { StockerLoad, STOCKER_LOAD, holdHands, inArms, loadDone, loadUp, putStep, stepIn, unload } from './stockerLoad'
 import { tick } from '@/scene/kit/speed'
+import { lipOf } from '@/scene/kit/lidLip'
+import { CARRY_AT, DUMP, DUMP_IN, FALL_S, LET_DOWN, LET_GO, ONE_AT, OUT_AT, PUT_IN, SHAKE_MAX, SIDE_AT, SORT, TAKE_BACK, TAKE_OUT, bagSqueeze, beatAt, carrySwing,
+  dropTime, dumpStep, ease as easeK, endOf, fitRound, holdAngle, hoistKnot, lidAngle, pullKnot, putBagIn, putLidUp, shakeAt, sideKnot, startOf, takeBagOut,
+  takeLidUp, takeStep, tieHands, tipOf, type Out3, type V3 } from '@/game/staff/binRound'
+import { bagRustle, bagThud, binDropSound } from '@/shops/grill/sounds/restroomSound'
 
 /**
  * The stocker (倉儲), there only once one's hired and while the shop's open (drawn as that hire): stands by the crates of drinks at the
@@ -148,14 +153,37 @@ type BinWays = { toBin: THREE.Vector3[]; mouths: Record<BinKind, THREE.Vector3>;
 const LANE_OUT = 1.75, STAND_OFF = 0.33, OUT_ON_EARTH = 0.5
 /** (item 1349) how far along his lane he walks home from the dumpster, away from the door, fading as he goes (commuteWalk's doorway's fade) */
 const HOME_ALONG = 1.4
-/** (item 1178) at each recycling bin he sorts into: the whole of it (stepped over from the last, its lid lifted, the bag tipped, let down),
- * the step over, when the lid's lifted, the tip's start and length, when it's let down (s) */
-const SORT_S = 2.2, SORT_STEP = 0.4, SORT_LIFT = 0.35, SORT_TIP = 0.95, SORT_TIP_S = 0.6, SORT_DOWN = 1.7
-/** (item 1178) at the dumpster: its lid lifted, the bag heaved in (its start and length), the lid let down, done (s) */
-const DUMP_LIFT = 0.25, DUMP_HEAVE = 1.1, DUMP_HEAVE_S = 0.6, DUMP_DOWN = 1.9, DUMP_DONE = 2.5
+/** (item 1381) how far before the dumpster's front he comes up to it (the doorway's measures, as STAND_OFF), the bag carried before him
+ * clear of its front (that stands 0.19 of his measure out past its lid's lip; the rim 0.89 up, he 1.15 tall: tests/e2e/_bin1381b.mjs);
+ * he steps in from there to its lid (game/staff/binRound's DUMP_IN) once the bag's at his side, his hand then at its lip */
+const DUMP_OFF = 1.05
 /** (item 1178) the recycling bins in the row (RecycleCart's KINDS: PET, cans, glass), by what goes in each */
 const RECYCLE_BIN: Record<Recyclable, number> = { pet: 0, can: 1, glass: 2 }
 const RECYCLE_NAME = [['寶特瓶', 'ペットボトル', 'PET bottles'], ['鐵鋁罐', '缶', 'cans'], ['玻璃瓶', 'びん', 'glass bottles']] as const
+/** (item 1381) his hands at rest through a bin's round, held a little out from him (his own frame), and how far apart they are at the bag's
+ * knot; the knot carried in both hands and in his right alone (game/staff/binRound's CARRY_AT, ONE_AT) */
+const REST_L = new THREE.Vector3(-0.3, 0.28, 0.08), REST_R = new THREE.Vector3(0.3, 0.28, 0.08), KNOT_HALF = 0.05
+/** (item 1381) his shoulder on his +x side (his own frame; the other's mirrored) and how far his hand reaches from it: a lid's lip further off
+ * (swung up out of his reach as it's lifted, or stood open) is reached toward as far as that */
+const SHOULDER_AT = new THREE.Vector3(0.2, 0.5, 0.05), REACH_MAX = 0.7
+/** (item 1381) how far a bin's bag hangs below its knot (blender/sink.py's BAG_KNOT, the sink's metres); a bin's mouth's round, a little in
+ * from its rim (BW / 2) */
+const BAG_KNOT = 0.376, BIN_IN_R = 0.12
+/** (item 1381) how fast what's shaken out of the recycling's bag falls (his own measure a second, a second) */
+const FALL_G = 8
+/** (item 1381) the roll of new bags in his left hand before his chest; the corner of the bag hanging off its front, taken in his right, and
+ * where his hand tugs it to tearing it off; where the roll's put by (his apron's pocket, at his left side) */
+const ROLL_AT = new THREE.Vector3(-0.12, 0.42, 0.28), TEAR_AT = new THREE.Vector3(-0.04, 0.35, 0.33), TORN_AT = new THREE.Vector3(0.1, 0.24, 0.35)
+// (at his round body's side, not in it: at -0.29 forward 0.02 the roll went 20 cm into him)
+const POCKET_AT = new THREE.Vector3(-0.31, 0.3, 0.1)
+/** (item 1381) how far the recycling's bag's turned to tip it over a bin's mouth (radians about his forward line: its body up to his right,
+ * its neck down over the mouth), and how far over the rim its neck's held */
+const TIP_TURN = 2.0, NECK_OVER = 0.1
+/** (item 1381) what's shaken out of the recycling's bag as it falls into its bin (the bins' order: PET, cans, glass), each its size as the
+ * sink's bags have them (blender/sink.py's BOTTLE and CAN, the sink's size against his figure: 0.874 of its metres) */
+const SHAKEN_GEO = [new THREE.CylinderGeometry(0.024, 0.027, 0.144, 10), new THREE.CylinderGeometry(0.029, 0.029, 0.107, 10), new THREE.CylinderGeometry(0.024, 0.027, 0.144, 10)]
+const SHAKEN_MAT = [new THREE.MeshToonMaterial({ color: '#dceaf0' }), new THREE.MeshToonMaterial({ color: '#b8bdc3' }), new THREE.MeshToonMaterial({ color: '#3f6a3a' })]
+const SHAKEN_KIND = ['pet', 'can', 'glass'] as const
 /** (item 855) stowing a full bag under the sink, in the sink's own metres from where he stands before the bins (blender/sink.py's SinkBinFront):
  * along toward the cabinet and out from the wall. The cupboard's under the basin, its noren from 0.06 in from the cabinet's end, and the step
  * stool stands before the basin (Sink's STEP_STOOL_AT, 0.66 wide: its end 0.045 short of the cabinet's), so he steps out past the cabinet's
@@ -168,6 +196,9 @@ const RECYCLE_NAME = [['寶特瓶', 'ペットボトル', 'PET bottles'], ['鐵�
 const STOW_AT = [0, 0.7] as const, NOREN_AT = [0.4, 0.134] as const
 /** (item 855) the step to there and back (s), the bend to the noren (s) and how far he bends */
 const STOW_STEP = 0.45, STOW_BEND = 1.1, STOW_LEAN = 0.38
+/** (item 1381) how far short of the bins by the sink, along his way in to them (the bar's units), he's held while a server's at them; the
+ * bins his from there on */
+const BIN_HOLD = 0.55
 /** (item 1349) as the shop's left, how long he waits at most for the floor's staff to be done with the bar's close-up before taking the bins
  * out (ms from the leaving's start), and how long the night's shutting waits for him at them at most */
 const CLOSE_BIN_WAIT = 120000, CLOSE_BIN_HOLD = 200000
@@ -208,6 +239,25 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
   const scene = useThree((st3) => st3.scene)
   // (a bin's bag tied up and carried out, and the new one brought back (item 208): copies of the sink's own)
   const bags = useBinBags()
+  /** (item 1381) his hands and the bag through a bin's round (binPose): the bins by the sink, their lids (each one's lip in its own frame)
+   * and mouths, found once; how far the bag hangs below its knot (his measure); the bag's drop into the dumpster (how long it's fallen, -1
+   * not falling; how long it takes); the dumpster's lid's lip shut before him and its hinge, where the bag lands in it, the recycling bin's
+   * mouth, each worked out with its lid still down; which dumpster lid's in his hand (-1 none) and where his hand let it go; how many things
+   * have been shaken out at this recycling bin, the sounds played; points worked out each frame (made once) */
+  const bp = useRef({
+    on: false, sink: null as null | Record<BinKind, { lid: THREE.Object3D; lip: THREE.Vector3; top: THREE.Object3D }>,
+    fly: -1, landed: false, dropT: 0.3, to: [0, 0, 0] as Out3, rim: [0, 0, 0] as Out3, rimAt: -1, held: -1, lipGo: new THREE.Vector3(),
+    // (the dumpster's lid's lip and hinge, where the bag lands in it, and the bag's drop's ends, kept in the world: he steps in to it, and
+    // in his own frame what was found a moment before is somewhere else)
+    rimW: new THREE.Vector3(), hingeW: new THREE.Vector3(), landW: new THREE.Vector3(), fromW: new THREE.Vector3(), toW: new THREE.Vector3(), q2: new THREE.Vector3(),
+    shook: 0, back: new THREE.Vector3(),
+    L: new THREE.Vector3(), R: new THREE.Vector3(), K: new THREE.Vector3(), A: new THREE.Vector3(), B: new THREE.Vector3(), M: new THREE.Vector3(),
+    lip: new THREE.Vector3(), mid: new THREE.Vector3(), q: new THREE.Vector3(), w: new THREE.Vector3(),
+    a3: [0, 0, 0] as Out3, m3: [0, 0, 0] as Out3, tie: { left: [0, 0, 0] as Out3, right: [0, 0, 0] as Out3 }, sw: { knot: [0, 0, 0] as Out3, turnX: 0, turnZ: 0 },
+    hands: { left: new THREE.Vector3(), right: new THREE.Vector3() },
+  })
+  /** (item 1381) what's shaken out of the recycling's bag, falling into its bin: three at most at once */
+  const shaken = useRef<(THREE.Mesh | null)[]>([null, null, null])
   const statusEl = useRef<HTMLSpanElement>(null)
   const c1 = counters[1]
   const home = useMemo(() => {
@@ -477,7 +527,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       lid = a0 > a1 ? 0 : 1
       lidAlong = Math.max(a0, a1)
     }
-    const dump = { stand: pt(lidAlong, dr.front + STAND_OFF), face: pt(lidAlong, dr.front - 0.3), lid }
+    const dump = { stand: pt(lidAlong, dr.front + DUMP_OFF), face: pt(lidAlong, dr.front - 0.3), lid }
     const recycle = recO.map((q) => { const r = reach(q as THREE.Object3D); return { stand: pt(r.mid, r.front + STAND_OFF), face: pt(r.mid, r.front - 0.25) } })
     // (out from the bins the way he came in to them, through the gate, along the aisle to the door, out through it and down its steps; out
     // onto the earth to his lane along the front, along it to before the one he's going to; back from there the same way)
@@ -512,6 +562,342 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
    * many he's taken out so far that night */
   const closeBin = useRef({ from: -1, day: -1, n: 0 })
   useEffect(() => () => { SHOP.walking.delete(who.id) }, [who.id])
+  // (item 1381: a dumpster lid in his hand as he goes (the page changed, the shop shut) let go of, to fall shut)
+  useEffect(() => () => { const B = bp.current; if (B.held >= 0) DUMPSTER_LIDS.hold?.(B.held, null); B.held = -1 }, [])
+  // ---- (item 1381) his hands and the bag through a bin's round
+  /** a point of the world into his own frame (in place) */
+  const ownOf = (v: THREE.Vector3) => g.current!.worldToLocal(v)
+  /** a point of the bar's frame (his parent's) into his own (in place) */
+  const ownFromBar = (v: THREE.Vector3) => { const o = g.current!; o.parent!.localToWorld(v); return o.worldToLocal(v) }
+  const setV = (v: THREE.Vector3, a: V3 | Out3) => v.set(a[0], a[1], a[2])
+  /** the bins by the sink: each one's lid, its lip in its own frame, its mouth; found once (again if the sink's been put up again) */
+  const sinkOf = (which: BinKind) => {
+    const B = bp.current
+    if (!B.sink || !B.sink.rubbish.lid.parent) {
+      const lid = scene.getObjectByName('SinkBinLid'), rlid = scene.getObjectByName('SinkBinRecLid')
+      const top = scene.getObjectByName('SinkBinTop'), rtop = scene.getObjectByName('SinkBinRecTop')
+      if (!lid || !rlid || !top || !rtop) return null
+      B.sink = { rubbish: { lid, lip: lipOf(lid), top }, recycle: { lid: rlid, lip: lipOf(rlid), top: rtop } }
+    }
+    return B.sink[which]
+  }
+  /** a bin by the sink's lid's lip as it's turned now, in his frame (into `out`) */
+  const sinkLip = (S: { lid: THREE.Object3D; lip: THREE.Vector3 }, out: THREE.Vector3) => {
+    S.lid.updateWorldMatrix(true, false)
+    return ownOf(S.lid.localToWorld(out.copy(S.lip)))
+  }
+  /** a place out of his reach brought in to as far as his arm on that side (`sd`) goes toward it (in place) */
+  const reachable = (v: THREE.Vector3, sd: number) => {
+    const B = bp.current, sh = B.w.set(sd * SHOULDER_AT.x, SHOULDER_AT.y, SHOULDER_AT.z), d = B.q.copy(v).sub(sh), n = d.length()
+    if (n > REACH_MAX) v.copy(sh).addScaledVector(d, REACH_MAX / n)
+    return v
+  }
+  /** both hands on the knot (`k`), either side of it (`apart` of KNOT_HALF) */
+  const atKnot = (k: THREE.Vector3, apart = 1) => { const B = bp.current; B.L.set(k.x - KNOT_HALF * apart, k.y, k.z); B.R.set(k.x + KNOT_HALF * apart, k.y, k.z) }
+  /** whether the round's clock (`t`, on by `dt` this frame) has just come to `at` */
+  const came = (t: number, dt: number, at: number) => t >= at && t - dt < at
+  /** where the hands go round a bin by the sink's mouth (`mouth`, his frame) at an angle from its front (+ to his +x side), into `out` */
+  const roundMouth = (mouth: THREE.Vector3, a: number, r: number, out: THREE.Vector3) => out.set(mouth.x + r * Math.sin(a), mouth.y + 0.012, mouth.z - r * Math.cos(a))
+  /**
+   * (item 1381, the owner's 「記得丟垃圾或做資源回收時，要有該動作」「及垃圾袋的模型」) his hands, his bend and the bag through a bin's round
+   * this frame, after where he stands is set: the beats of game/staff/binRound for what he's at, each place his hands go found where it is
+   * now in his own frame (the lids' lips as they're turned, the bins' mouths). At the bin by the sink: the lid lifted with the hand on its
+   * side, both hands down into its mouth, the bag's top gathered and tied there, pulled up out of it by the knot and back to him (a step
+   * back as it comes), the lid let down with the hand, the bag taken in both hands. Carried out before him in both, swinging with his step.
+   * At the dumpster: its lid's lip taken with his free hand and lifted, the bag taken low in both, heaved up before him and let go of to fly
+   * in over the rim (a thud as it lands), the lid pushed over. At each recycling bin: its lid lifted, the bag's neck over its mouth and its
+   * foot lifted with the other hand, what goes in that one shaken out falling in one by one (each heard landing), back, the lid let down.
+   * The new bags' roll out of the cupboard under the basin in his hand; at the bin, its lid lifted, a bag torn off the roll, the roll
+   * pocketed, the bag shaken open and fitted round the rim with both hands, the lid let down. Before (item 208), the bag hung from his
+   * tray hold the while, his hands never at a lid, and the lids rose and fell by themselves
+   */
+  const binPose = (c: StockChore, s: typeof st.current, dt: number) => {
+    const o = g.current, h = held.current, B = bp.current, bag = h.bag, w = s.ways
+    if (bag) {
+      // (the group's three, in the order they're hung in it: the rubbish's bag, the recycling's, the new ones' roll)
+      const [rub, rec, fresh] = bag.children
+      if (rub) rub.visible = s.bag === 'rubbish'
+      if (rec) rec.visible = s.bag === 'recycle'
+      if (fresh) fresh.visible = s.bag === 'new'
+    }
+    const sh = shaken.current
+    for (let j = 0; j < sh.length; j++) { const m = sh[j]; if (m) m.visible = false }
+    // (a dumpster lid in his hand let go of once he's not at it: falling shut)
+    if (B.held >= 0 && !(c?.kind === 'bin' && c.which === 'rubbish' && s.phase === 'work' && s.leg === 1)) { DUMPSTER_LIDS.hold?.(B.held, null); B.held = -1 }
+    if (!o || !bag || !w || c?.kind !== 'bin') {
+      if (bag) bag.visible = false
+      if (B.on && o) { o.userData.handsKeep = false; o.userData.lean = 0 }
+      B.on = false
+      B.fly = -1
+      return
+    }
+    B.on = true
+    o.updateWorldMatrix(true, false)
+    const ud = o.userData, t = s.t
+    const sc = w.scale * (s.bag === 'recycle' ? 0.55 + 0.45 * s.bagK : 1), below = BAG_KNOT * sc
+    const L = B.L.copy(REST_L), R = B.R.copy(REST_R), K = setV(B.K, CARRY_AT)
+    let lean = 0, put = false, sqz = 1, turnX = 0, turnZ = 0, show = s.bag !== null, roll = false
+    if (s.phase === 'work' && s.leg === 0) {
+      // ---- the full bag out of the bin by the sink
+      const S = sinkOf(c.which)
+      if (S) {
+        const lip = sinkLip(S, B.lip), mouth = ownOf(S.top.getWorldPosition(B.M)), b = beatAt(TAKE_OUT, t), e = easeK(b.k)
+        // (the lid's side: that hand lifts it and lets it down; the bag ends up in the other, before him on that side)
+        const sd = lip.x >= 0 ? 1 : -1, mir = -sd
+        const lid = sd > 0 ? R : L, other = sd > 0 ? L : R, rest = sd > 0 ? REST_R : REST_L, restO = sd > 0 ? REST_L : REST_R
+        const knot0 = B.A.set(mouth.x, mouth.y + 0.02, mouth.z), tie = tieHands(b.name === 'tie' ? b.k : 0, B.tie)
+        put = true
+        if (b.name === 'reach') { lid.lerpVectors(rest, reachable(lip, sd), e); lean = 0.12 * e }
+        else if (b.name === 'lift') { lid.copy(reachable(lip, sd)); lean = 0.12 }
+        else if (b.name === 'into') {
+          // (both hands down into its mouth, to where the tie starts: the bag's top gathered up off the rim)
+          const to = B.B.set(knot0.x + (sd > 0 ? tie.right : tie.left)[0], knot0.y + (sd > 0 ? tie.right : tie.left)[1], knot0.z + (sd > 0 ? tie.right : tie.left)[2])
+          lid.lerpVectors(reachable(lip, sd), to, e)
+          const to2 = B.w.set(knot0.x + (sd > 0 ? tie.left : tie.right)[0], knot0.y + (sd > 0 ? tie.left : tie.right)[1], knot0.z + (sd > 0 ? tie.left : tie.right)[2])
+          other.lerpVectors(restO, to2, e)
+          lean = 0.12 + 0.24 * e
+        } else if (b.name === 'tie') {
+          L.set(knot0.x + tie.left[0], knot0.y + tie.left[1], knot0.z + tie.left[2])
+          R.set(knot0.x + tie.right[0], knot0.y + tie.right[1], knot0.z + tie.right[2])
+          K.copy(knot0)
+          lean = 0.36
+          if (came(t, dt, startOf(TAKE_OUT, 'tie') + 0.05)) bagRustle(o.localToWorld(B.q.copy(K)), 0.6)
+        } else if (b.name === 'pull') {
+          // (up out of it by the knot, then back to him (his step back's the chore's), its hand on that side of him (mirrored to the bag's))
+          B.m3[0] = mir * mouth.x; B.m3[1] = mouth.y; B.m3[2] = mouth.z
+          const k3 = pullKnot(b.k, B.m3, mouth.y, below, B.a3)
+          K.set(mir * k3[0], k3[1], k3[2])
+          atKnot(K)
+          lean = 0.36 - 0.26 * e
+          if (came(t, dt, startOf(TAKE_OUT, 'pull') + 0.05)) bagRustle(o.localToWorld(B.q.copy(K)), 1)
+        } else if (b.name === 'shut') {
+          K.set(mir * ONE_AT[0], ONE_AT[1], ONE_AT[2])
+          other.copy(K)
+          const from = B.B.set(K.x + sd * KNOT_HALF, K.y, K.z)
+          if (b.k < 0.3) lid.lerpVectors(from, reachable(lip, sd), easeK(b.k / 0.3))
+          else lid.copy(reachable(lip, sd))
+          lean = 0.1 + 0.05 * e
+        } else {
+          // (up: taken in both hands to carry)
+          K.set(mir * ONE_AT[0], ONE_AT[1], ONE_AT[2]).lerp(B.B.set(CARRY_AT[0], CARRY_AT[1], CARRY_AT[2]), e)
+          other.set(K.x - sd * KNOT_HALF * e, K.y, K.z)
+          lid.lerpVectors(reachable(lip, sd), B.B.set(K.x + sd * KNOT_HALF, K.y, K.z), e)
+          lean = 0.15 * (1 - e)
+        }
+        // (held in by the bin while it's in it, swelling out as it's freed of it: while its knot's over the mouth, as much as its foot's below the
+        // rim)
+        if (show && Math.hypot(K.x - mouth.x, K.z - mouth.z) < BIN_IN_R * w.scale) sqz = bagSqueeze(Math.max(0, Math.min(1, (mouth.y - (K.y - below)) / below)))
+      }
+    } else if (s.phase === 'go' && s.leg === 1) {
+      // ---- carried out before him in both hands, swinging with his step
+      const sw = carrySwing(ud.stepPh ?? 0, ud.walkK ?? 0, B.sw)
+      setV(K, sw.knot)
+      turnX = sw.turnX; turnZ = sw.turnZ
+      atKnot(K)
+      put = true
+    } else if (s.phase === 'work' && s.leg === 1 && c.which === 'rubbish') {
+      // ---- into the dumpster, its lid held up over his head (game/staff/binRound's DUMP)
+      const b = beatAt(DUMP, t), e = easeK(b.k), i = w.dump.lid
+      // (its lid's lip and hinge as it lies shut, and where the bag lands in it, kept in the world: found through the reach, before it's lifted)
+      if (b.name === 'reach' || B.rimAt !== 100 + i) {
+        const lipW = DUMPSTER_LIDS.lip?.(i, B.rimW), midW = DUMPSTER_LIDS.mid?.(i, B.landW), hingeW = DUMPSTER_LIDS.at?.(i, B.hingeW)
+        if (lipW && midW && hingeW) { B.rimAt = 100 + i; B.fly = -1; B.landed = false }
+      }
+      if (B.rimAt === 100 + i) {
+        // (in his frame as he stands now: its lip shut, how deep its lid is, how far up he holds it)
+        const rimO = ownOf(B.q.copy(B.rimW)), hO = ownOf(B.q2.copy(B.hingeW))
+        B.rim[0] = rimO.x; B.rim[1] = rimO.y; B.rim[2] = rimO.z
+        const aHold = holdAngle(B.rim, Math.hypot(hO.y - rimO.y, hO.z - rimO.z))
+        // (the lid as his hand has it, let go of in the drop to fall shut)
+        const la = lidAngle(t, aHold)
+        if (la !== null) { DUMPSTER_LIDS.hold?.(i, la); B.held = i }
+        else if (B.held === i) { DUMPSTER_LIDS.hold?.(i, null); B.held = -1 }
+        // (his left hand on its lip as it's turned now, a little to his left of his middle, before its edge and under its top)
+        const lipNow = DUMPSTER_LIDS.lip?.(i, B.lip)
+        const grip = lipNow ? ownOf(lipNow).add(B.w.set(0, -0.03, -0.05)).setX(-0.15) : B.w.set(-0.15, B.rim[1] - 0.03, B.rim[2] - 0.05)
+        put = true
+        if (b.name === 'reach') {
+          // (the bag to his right hand at his side, both on its knot till it's there; his left hand on to the lid's lip)
+          setV(K, sideKnot(b.k, B.a3))
+          R.set(K.x + KNOT_HALF * (1 - easeK(b.k / 0.6)), K.y, K.z)
+          L.lerpVectors(B.B.set(K.x - KNOT_HALF, K.y, K.z), grip, easeK((b.k - 0.45) / 0.55))
+          lean = 0.04 * e
+        } else if (b.name === 'lift') {
+          // (lifted, up over his head; he straightens and leans back a little under it)
+          setV(K, SIDE_AT); R.copy(K); L.copy(grip)
+          lean = 0.04 - 0.1 * e
+        } else if (b.name === 'hoist') {
+          // (the bag up at his side till its foot's over the rim, swinging out a little as it comes up)
+          setV(K, hoistKnot('hoist', b.k, B.rim, below, B.a3)); R.copy(K); L.copy(grip)
+          turnZ = -0.12 * Math.sin(b.k * Math.PI)
+          lean = -0.06
+          if (came(t, dt, startOf(DUMP, 'hoist') + 0.05)) bagRustle(o.localToWorld(B.q.copy(K)), 0.4)
+        } else if (b.name === 'in') {
+          // (on in under the lid, leaning in to it, and let go of; his hand back out)
+          setV(R, hoistKnot('in', b.k, B.rim, below, B.a3)); L.copy(grip)
+          if (b.k < LET_GO) { K.copy(R); turnX = 0.25 * easeK(b.k / LET_GO) }
+          lean = -0.06 + 0.12 * easeK(b.k / LET_GO)
+          if (b.k >= LET_GO && B.fly < 0 && !B.landed) {
+            // (let go of: its drop worked out in his frame as he stands, its ends kept in the world)
+            const f = hoistKnot('in', LET_GO, B.rim, below, B.a3), land = ownOf(B.q.copy(B.landW))
+            B.to[0] = land.x; B.to[1] = land.y - 0.12; B.to[2] = land.z
+            B.dropT = dropTime(f[1] - B.to[1])
+            o.localToWorld(setV(B.fromW, f)); o.localToWorld(setV(B.toW, B.to))
+            B.fly = 0
+          }
+        } else if (b.name === 'drop') {
+          // (his right hand down to his side; the lid held a moment more while the bag drops, brought down a way and let go of)
+          R.lerpVectors(B.B.set(OUT_AT[0], OUT_AT[1], OUT_AT[2]), REST_R, easeK(b.k / 0.6))
+          if (b.k < LET_DOWN) { L.copy(grip); B.lipGo.copy(grip) }
+          else L.lerpVectors(B.lipGo, REST_L, easeK((b.k - LET_DOWN) / (1 - LET_DOWN)))
+          lean = 0.06 * (1 - e)
+        }
+        // (the bag's drop once let go of: down into it, a thump as it lands, gone in)
+        if (B.fly >= 0 && !B.landed) {
+          B.fly += dt
+          const kf = Math.min(1, B.fly / B.dropT)
+          K.lerpVectors(B.fromW, B.toW, kf)
+          K.y = B.fromW.y + (B.toW.y - B.fromW.y) * kf * kf
+          ownOf(K)
+          turnX = 0.25 + 0.6 * kf
+          if (kf >= 1) { B.landed = true; bagThud(o.localToWorld(B.q.copy(K))) }
+        }
+        // (gone in: or past its drop without it seen (the round run on ahead))
+        if (B.landed || (B.fly < 0 && (b.name === 'drop' || b.name === 'done'))) show = false
+      }
+    } else if (s.phase === 'work' && s.leg === 1) {
+      // ---- the recycling tipped into each bin its things go in
+      const i = s.sort[s.sortI], b = beatAt(SORT, t), e = easeK(b.k)
+      const lipW = RECYCLE_LIDS.lip?.(i, B.lip), midW = RECYCLE_LIDS.mid?.(i, B.mid)
+      if (lipW && midW && i !== undefined) {
+        const lip = ownOf(lipW), mid = ownOf(midW)
+        // (its mouth, from its lid's middle lying shut, once he's before it and before it's lifted)
+        if (b.name === 'reach' || B.rimAt !== i) { B.rimAt = i; B.rim[0] = mid.x; B.rim[1] = mid.y; B.rim[2] = mid.z }
+        if (t < startOf(SORT, 'tip')) B.shook = 0
+        put = true
+        if (b.name === 'step') {
+          const sw = carrySwing(ud.stepPh ?? 0, ud.walkK ?? 0, B.sw)
+          setV(K, sw.knot)
+          turnX = sw.turnX; turnZ = sw.turnZ
+          atKnot(K)
+        } else if (b.name === 'reach') {
+          K.set(CARRY_AT[0], CARRY_AT[1], CARRY_AT[2]).lerp(B.B.set(ONE_AT[0], ONE_AT[1], ONE_AT[2]), e)
+          R.set(K.x + KNOT_HALF * (1 - e), K.y, K.z)
+          L.lerpVectors(B.B.set(CARRY_AT[0] - KNOT_HALF, CARRY_AT[1], CARRY_AT[2]), reachable(lip, -1), e)
+          lean = 0.06 * e
+        } else if (b.name === 'lift') { setV(K, ONE_AT); R.copy(K); L.copy(reachable(lip, -1)); lean = 0.06 }
+        else if (b.name === 'tip') {
+          // (its neck over the mouth, held in his -x hand; its foot lifted with the other, up to that side: what's in it out of its neck)
+          const tp = tipOf(b.k), neck = B.A.set(B.rim[0], B.rim[1] + NECK_OVER, B.rim[2])
+          K.set(ONE_AT[0], ONE_AT[1], ONE_AT[2]).lerp(neck, tp)
+          turnZ = TIP_TURN * tp
+          L.lerpVectors(reachable(lip, -1), B.B.set(K.x - KNOT_HALF, K.y + 0.02, K.z), easeK(b.k / 0.25))
+          R.lerpVectors(K, B.w.set(K.x + below * Math.sin(turnZ), K.y - below * Math.cos(turnZ) - 0.05, K.z), tp)
+          lean = 0.06 + 0.08 * tp
+          if (came(t, dt, startOf(SORT, 'tip') + 0.15)) bagRustle(o.localToWorld(B.q.copy(K)), 0.8)
+          // (what goes in this one shaken out of its neck, one after another, each falling in and heard landing)
+          const kind = SHAKEN_KIND[i], n = Math.min(SHAKE_MAX, kind === 'pet' ? s.load.pet : kind === 'can' ? s.load.cans : s.load.glass)
+          const tip0 = startOf(SORT, 'tip'), tipLen = startOf(SORT, 'shut') - tip0
+          for (let j = 0; j < n && j < sh.length; j++) {
+            const m = sh[j], ft = t - (tip0 + shakeAt(j, n) * tipLen)
+            if (!m || ft < 0) continue
+            if (ft < FALL_S) {
+              if (m.geometry !== SHAKEN_GEO[i]) m.geometry = SHAKEN_GEO[i]
+              if (m.material !== SHAKEN_MAT[i]) m.material = SHAKEN_MAT[i]
+              m.position.set(neck.x + (j - 1) * 0.015, neck.y - 0.03 - 0.5 * FALL_G * ft * ft, neck.z)
+              m.rotation.set(1.2 + ft * 9 + j, 0, 0.4 * j)
+              m.visible = true
+            } else if (j >= B.shook) { B.shook = j + 1; binDropSound(kind, o.localToWorld(B.q.set(neck.x, B.rim[1], neck.z))) }
+          }
+        } else if (b.name === 'shut') {
+          setV(K, ONE_AT)
+          R.copy(K)
+          if (b.k < 0.3) L.lerpVectors(B.B.set(K.x - KNOT_HALF, K.y + 0.02, K.z), reachable(lip, -1), easeK(b.k / 0.3))
+          else L.copy(reachable(lip, -1))
+          lean = 0.06
+        } else {
+          K.set(ONE_AT[0], ONE_AT[1], ONE_AT[2]).lerp(B.B.set(CARRY_AT[0], CARRY_AT[1], CARRY_AT[2]), e)
+          R.set(K.x + KNOT_HALF * e, K.y, K.z)
+          L.lerpVectors(reachable(lip, -1), B.B.set(K.x - KNOT_HALF, K.y, K.z), e)
+          lean = 0.06 * (1 - e)
+        }
+      }
+    } else if (s.phase === 'work' && s.leg === 4) {
+      // ---- the new bags' roll out of the cupboard under the basin: both hands in under its noren, the roll out in his -x hand
+      const bend = (t - STOW_STEP) / STOW_BEND, back = (t - STOW_STEP - STOW_BEND) / STOW_STEP
+      if (bend > 0 && back <= 0) {
+        const nor = ownFromBar(B.A.copy(w.noren))
+        nor.y = 0.28
+        if (nor.z > 0.48) nor.multiplyScalar(0.48 / nor.z).setY(0.28)
+        lean = STOW_LEAN * Math.sin(Math.min(1, bend) * Math.PI)
+        if (bend < 0.5) {
+          const k2 = easeK(bend * 2)
+          L.lerpVectors(REST_L, B.B.set(nor.x - 0.06, nor.y, nor.z), k2)
+          R.lerpVectors(REST_R, B.w.set(nor.x + 0.06, nor.y, nor.z), k2)
+        } else {
+          const k2 = easeK((bend - 0.5) * 2)
+          L.lerpVectors(B.B.set(nor.x - 0.06, nor.y, nor.z), ROLL_AT, k2)
+          R.lerpVectors(B.w.set(nor.x + 0.06, nor.y, nor.z), REST_R, k2)
+        }
+        put = true
+      } else if (back > 0) { L.copy(ROLL_AT); put = true }
+      roll = s.bag === 'new'
+    } else if (s.phase === 'work' && s.leg === 3) {
+      // ---- the new bag in
+      const S = sinkOf(c.which)
+      if (S) {
+        const lip = sinkLip(S, B.lip), mouth = ownOf(S.top.getWorldPosition(B.M)), b = beatAt(PUT_IN, t), e = easeK(b.k)
+        const r = BIN_IN_R * w.scale
+        put = true
+        roll = s.bag === 'new'
+        L.copy(ROLL_AT)
+        if (b.name === 'reach') { R.lerpVectors(REST_R, reachable(lip, 1), e); lean = 0.12 * e }
+        else if (b.name === 'lift') { R.copy(reachable(lip, 1)); lean = 0.12 }
+        else if (b.name === 'tear') {
+          // (the bag hanging off the roll's front taken and tugged down off it, the roll jerked with it)
+          if (b.k < 0.4) R.lerpVectors(reachable(lip, 1), TEAR_AT, easeK(b.k / 0.4))
+          else R.lerpVectors(TEAR_AT, TORN_AT, easeK((b.k - 0.4) / 0.6))
+          L.y -= 0.015 * Math.sin(Math.max(0, Math.min(1, (b.k - 0.4) / 0.3)) * Math.PI)
+          lean = 0.12 - 0.08 * e
+          if (came(t, dt, startOf(PUT_IN, 'tear') + 0.16)) bagRustle(o.localToWorld(B.q.copy(TEAR_AT)), 0.7)
+        } else if (b.name === 'stow') { L.lerpVectors(ROLL_AT, POCKET_AT, e); R.copy(TORN_AT); lean = 0.04 }
+        else if (b.name === 'fit') {
+          // (shaken open and fitted round the rim, his hands going round it each their own way and back)
+          const f = fitRound(b.k), e0 = easeK(b.k / 0.15)
+          L.lerpVectors(POCKET_AT, roundMouth(mouth, f.left, r, B.B), e0)
+          R.lerpVectors(TORN_AT, roundMouth(mouth, f.right, r, B.w), e0)
+          lean = 0.04 + 0.32 * easeK(b.k / 0.2)
+          if (came(t, dt, startOf(PUT_IN, 'fit') + 0.05)) bagRustle(o.localToWorld(B.q.copy(mouth)), 0.9)
+        } else {
+          const f = fitRound(1)
+          if (b.k < 0.3) R.lerpVectors(roundMouth(mouth, f.right, r, B.B), reachable(lip, 1), easeK(b.k / 0.3))
+          else R.copy(reachable(lip, 1))
+          L.lerpVectors(roundMouth(mouth, f.left, r, B.w), REST_L, e)
+          lean = 0.36 * (1 - e)
+        }
+      }
+    }
+    ud.lean = lean
+    if (put) {
+      o.localToWorld(B.hands.left.copy(L))
+      o.localToWorld(B.hands.right.copy(R))
+      ud.handsAt = B.hands
+      ud.handsKeep = true
+    } else ud.handsKeep = false
+    bag.visible = show
+    if (show) {
+      if (roll) {
+        // (the roll in his -x hand, on its palm)
+        bag.position.set(L.x, L.y + 0.025, L.z + 0.03)
+        bag.rotation.set(0, 0, 0)
+        bag.scale.setScalar(w.scale)
+      } else {
+        bag.position.copy(K)
+        bag.rotation.set(turnX, 0, turnZ)
+        bag.scale.set(sc * sqz, sc, sc * sqz)
+      }
+    }
+  }
   useFrame((_, dt0) => {
     // (worn out, at half pace (the owner's))
     const dt = Math.min(dt0, 0.1) * paceOfStaff(who.id)
@@ -758,7 +1144,14 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         s.t = 0
       }
     } else if (s.phase === 'go') {
-      if (walk()) { s.phase = storeWay && c?.kind === 'drinks' ? 'take' : 'work'; s.t = 0 }
+      // (item 1381: the last stretch in to the bins by the sink, a server at them tossing in what they've cleared: held there till they're
+      // done (they wait for him the same way, GuestBar3D's tossWait); the bins his from there in)
+      const toBins = c?.kind === 'bin' && (s.leg === 0 || s.leg === 4) && s.len - s.d < BIN_HOLD
+      if (toBins && sinkBinsBusy('stock')) { /* waiting a step short of them */ }
+      else {
+        if (toBins) atSinkBins('stock')
+        if (walk()) { s.phase = storeWay && c?.kind === 'drinks' ? 'take' : 'work'; s.t = 0 }
+      }
     } else if (s.phase === 'work' && c) {
       s.t += dt
       if (c.kind === 'drinks') {
@@ -854,6 +1247,9 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         if (s.t > 2.8) s.phase = 'back'
       } else if (c.kind === 'bin') {
         const w = s.ways!
+        // (item 1381: at the bins by the sink, the full bag out, a new one from the cupboard under the basin and in: no server in to them
+        // meanwhile)
+        if (s.leg === 0 || s.leg === 3 || s.leg === 4) atSinkBins('stock')
         if (s.leg === 0 || s.leg === 3) {
           // (at the bins, bent to the one he's come for, its lid held up: the full bag lifted out and its neck tied (0), or the new one shaken
           // out and set in over its rim (3))
@@ -862,9 +1258,16 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
           // 6.6 cm lifting the bag out and 7.8 setting the new one in (tests/e2e/_sinkhand855.mjs))
           const [mx, mz] = binFacing(w, c.which)
           s.yaw = Math.atan2(mx - s.pos.x, mz - s.pos.z)
-          SINK_BIN.lids[c.which].until = performance.now() + 450
-          if (g.current) g.current.userData.lean = 0.38 * Math.sin(Math.min(1, s.t / 1.4) * Math.PI)
-          if (s.leg === 0 && s.t > 0.7 && !s.done) {
+          // (item 1381: turned to it first, as he's drawn: what his hands do is worked out as he faces it)
+          if (s.t < 0.15 && g.current && Math.abs(Math.atan2(Math.sin(s.yaw - g.current.rotation.y), Math.cos(s.yaw - g.current.rotation.y))) > 0.25) s.t = 0
+          // (item 1381: its lid lifted by his hand and let down by it (binPose has his hand on its lip): up only while the beat has it)
+          if (s.leg === 0 ? takeLidUp(s.t) : putLidUp(s.t)) SINK_BIN.lids[c.which].until = performance.now() + 120
+          // (item 1381: a step back from it as the bag comes up out of it: there's no room for it between him and the bin)
+          if (s.leg === 0) {
+            const n = w.toBin.length, back = bp.current.back.copy(w.toBin[n - 2]).sub(w.toBin[n - 1]).setY(0)
+            if (back.lengthSq() > 1e-6) s.pos.copy(w.bin).addScaledVector(back.normalize(), TAKE_BACK * STAFF_SCALE * takeStep(s.t))
+          }
+          if (s.leg === 0 && takeBagOut(s.t) && !s.done) {
             s.done = true
             // (item 1178: what's in the recycling's bag, to be sorted out at the front)
             s.load = { cans: SINK_BIN.b.cans, pet: SINK_BIN.b.pet, glass: SINK_BIN.b.glass }
@@ -876,7 +1279,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
           // (item 1178, the owner's 「然後到快要滿或者滿了再由倉儲丟到外面。(記得分類)」: out of the front door with it (never the staff door,
           // item 318) to the bins at the front: the rubbish to the dumpster; the recycling to the bins its things go in, the nearest the door
           // first (an empty bag's things none: to the nearest, as it is))
-          if (s.leg === 0 && s.t > 1.4) {
+          if (s.leg === 0 && s.t > endOf(TAKE_OUT)) {
             const near = (a: number, b2: number) => Math.abs(w.along(w.recycle[a].stand)) - Math.abs(w.along(w.recycle[b2].stand))
             if (bagGoes(c.which) === 'recycling') {
               s.sort = sortOut(s.load).map((x) => RECYCLE_BIN[x.into]).sort(near)
@@ -887,11 +1290,16 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
             s.tip = 0
             s.bagK = 1
             s.leg = 1
-            set(w.outTo(c.which === 'rubbish' ? w.dump.stand : w.recycle[s.sort[0]].stand))
+            // (item 1381: from where he's stepped back to with it, not from before the bin)
+            const way = w.outTo(c.which === 'rubbish' ? w.dump.stand : w.recycle[s.sort[0]].stand)
+            way[0] = s.pos.clone()
+            set(way)
             s.phase = 'go'
           }
-          if (s.leg === 3 && s.t > 0.7 && s.bag) { s.bag = null; SINK_BIN.out = null }
-          if (s.leg === 3 && s.t > 1.3) { if (g.current) g.current.userData.lean = 0; set(w.toBin); s.phase = 'back' }
+          // (item 1381: the roll put by as the new bag's fitted, the bin's own bag in once it's in)
+          if (s.leg === 3 && s.t >= startOf(PUT_IN, 'fit') && s.bag) s.bag = null
+          if (s.leg === 3 && putBagIn(s.t) && SINK_BIN.out === c.which) SINK_BIN.out = null
+          if (s.leg === 3 && s.t > endOf(PUT_IN)) { if (g.current) g.current.userData.lean = 0; SINK_BIN.out = null; s.bag = null; set(w.toBin); s.phase = 'back' }
         } else if (s.leg === 4) {
           // (to the cupboard under the basin, the other side of the bins from the recycling's (the rubbish bin stands against the sink): a step
           // out past the cabinet's front, turned to its noren (item 855: STOW_AT), bent to it, a new bag out of the roll kept there (item 1178:
@@ -906,13 +1314,16 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
           const [lx, lz] = s.t < STOW_STEP || back > 0 ? binFacing(w, c.which) : [w.noren.x, w.noren.z]
           const face = Math.atan2(lx - s.pos.x, lz - s.pos.z)
           s.yaw += Math.atan2(Math.sin(face - s.yaw), Math.cos(face - s.yaw)) * Math.min(1, dt * 8)
-          if (g.current) g.current.userData.lean = bend > 0 && bend < 1 ? STOW_LEAN * Math.sin(bend * Math.PI) : 0
           if (bend > 0.5 && s.bag !== 'new') s.bag = 'new'
           if (back >= 1) { if (g.current) g.current.userData.lean = 0; s.pos.copy(w.bin); s.leg = 3; s.t = 0 }
         } else if (s.leg === 1) {
           // (item 1178: out at the front with it)
           const ease = (x: number) => { const y = Math.min(1, Math.max(0, x)); return y * y * (3 - 2 * y) }
           const turnTo = (q: THREE.Vector3) => { const f = Math.atan2(q.x - s.pos.x, q.z - s.pos.z); s.yaw += Math.atan2(Math.sin(f - s.yaw), Math.cos(f - s.yaw)) * Math.min(1, dt * 8) }
+          // (item 1381: how far he's still to turn to face `q`, as he's drawn (his figure turns after his way, half a second right round): the
+          // round's begun once he faces it, what his hands do worked out as he faces it (he comes up to the dumpster from along the alley, as
+          // much as 140° from facing it: the lid's lip came out at his side and his hand went to it there))
+          const turnLeft = (q: THREE.Vector3) => { if (!g.current) return 0; const f = Math.atan2(q.x - s.pos.x, q.z - s.pos.z), r = g.current.rotation.y; return Math.abs(Math.atan2(Math.sin(f - r), Math.cos(f - r))) }
           const goBack = () => { s.tip = 0; s.leg = 4; set(w.backFrom(s.pos)); s.phase = 'go'; if (g.current) g.current.userData.lean = 0 }
           // (item 1349: the night's rubbish in, the shop being left: done here, home from here (his ways kept for it))
           const doneOut = () => {
@@ -921,31 +1332,36 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
             unload(g.current)
           }
           if (c.which === 'rubbish') {
-            // (before the dumpster's nearer lid: lifted, the bag heaved in over its rim, the lid let down to fall shut)
+            // (before the dumpster's nearer lid: lifted, the bag put in over its rim, the lid let down to fall shut)
+            // (item 1381: the bag to his side, a step in, its lid lifted and held up over his head in one hand, the bag hoisted up at his side
+            // in the other and on in under it, let go of; the lid brought down a way and let go of, falling shut (binPose works his hands, the
+            // lid and the bag))
             const d = w.dump
+            s.pos.copy(d.stand).addScaledVector(bp.current.back.copy(d.face).sub(d.stand).setY(0).normalize(), DUMP_IN * STAFF_SCALE * dumpStep(s.t))
             turnTo(d.face)
-            if (s.t > DUMP_LIFT && !s.lid && s.t < DUMP_DOWN) { s.lid = true; DUMPSTER_LIDS.set?.(d.lid, true) }
-            const heave = (s.t - DUMP_HEAVE) / DUMP_HEAVE_S
-            if (g.current) g.current.userData.lean = heave > 0 && heave < 1 ? 0.34 * Math.sin(heave * Math.PI) : 0
-            if (heave > 0.55 && s.bag) s.bag = null
-            if (s.t > DUMP_DOWN && s.lid) { s.lid = false; DUMPSTER_LIDS.set?.(d.lid, false) }
-            if (s.t > DUMP_DONE) { if (s.closing) doneOut(); else goBack() }
+            if (s.t < 0.15 && turnLeft(d.face) > 0.25) s.t = 0
+            // (a stray cat sat up on its lids: sent off before it's lifted, and waited for off this one)
+            if (DUMPSTER_LIDS.perch >= 0 && s.t < startOf(DUMP, 'lift')) {
+              if (DUMPSTER_LIDS.perch === d.lid) s.t = Math.min(s.t, startOf(DUMP, 'lift') - 0.01)
+              DUMPSTER_LIDS.shoo?.()
+            }
+            if (s.t > endOf(DUMP)) { s.bag = null; if (s.closing) doneOut(); else goBack() }
           } else {
             // (at each bin its things go in, the nearest the door first: stepped over to it from the last, its lid lifted, the bag tipped over
             // its mouth (that kind sorted out of it into it), the lid let down; on to the next)
-            const i = s.sort[s.sortI], r = w.recycle[i]
-            if (s.sortI > 0 && s.t < SORT_STEP) s.pos.lerpVectors(s.from, r.stand, ease(s.t / SORT_STEP))
+            // (item 1381: his free hand to its lip and it lifted; the bag tipped over its mouth, his other hand under its foot, that kind
+            // shaken out into it one by one (binPose draws them falling); the lid let down with his hand)
+            const i = s.sort[s.sortI], r = w.recycle[i], b = beatAt(SORT, s.t)
+            if (s.sortI > 0 && b.name === 'step') s.pos.lerpVectors(s.from, r.stand, ease(b.k))
             else s.pos.copy(r.stand)
             turnTo(r.face)
-            if (s.t > SORT_LIFT && !s.lid && s.t < SORT_DOWN) { s.lid = true; RECYCLE_LIDS.set?.(i, true) }
-            const tip = (s.t - SORT_TIP) / SORT_TIP_S
-            const tipping = tip > 0 && tip < 1 ? Math.sin(tip * Math.PI) : 0
-            s.tip = 0.9 * tipping
-            if (g.current) g.current.userData.lean = 0.24 * tipping
-            s.bagK = 1 - (s.sortI + (tip >= 0.5 ? 1 : 0)) / s.sort.length
-            if (s.t > SORT_DOWN && s.lid) { s.lid = false; RECYCLE_LIDS.set?.(i, false) }
-            if (s.t > SORT_S) {
-              if (s.sortI + 1 < s.sort.length) { s.from.copy(s.pos); s.sortI++; s.t = 0 }
+            if (s.sortI === 0 && s.t < 0.15 && turnLeft(r.face) > 0.25) s.t = 0
+            if (s.t >= startOf(SORT, 'lift') && !s.lid && s.t < startOf(SORT, 'shut')) { s.lid = true; RECYCLE_LIDS.set?.(i, true) }
+            s.tip = b.name === 'tip' ? tipOf(b.k) : 0
+            s.bagK = 1 - (s.sortI + ((b.name === 'tip' && b.k >= 0.75) || b.name === 'shut' || b.name === 'done' ? 1 : 0)) / s.sort.length
+            if (b.name === 'shut' && b.k > 0.3 && s.lid) { s.lid = false; RECYCLE_LIDS.set?.(i, false) }
+            if (s.t > endOf(SORT)) {
+              if (s.sortI + 1 < s.sort.length) { s.from.copy(s.pos); s.sortI++; s.t = 0; bp.current.shook = 0 }
               // (the bag empty: folded up and put away; back in for a new one)
               else { s.bag = null; goBack() }
             }
@@ -1047,18 +1463,9 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     }
     if (h.roll) h.roll.visible = out && c?.kind === 'roll' && !s.done && rolling(c.who)
     if (h.box) h.box.visible = out && c?.kind === 'tissue' && !s.done
-    // (a bin's bag: the full one tied up and carried out, the new one brought back folded (item 208))
-    if (h.bag) {
-      h.bag.visible = c?.kind === 'bin' && s.bag !== null
-      // (the group's three, in the order they're hung in it: the rubbish's, the recycling's, the new one)
-      const [rub, rec, fresh] = h.bag.children
-      if (rub) rub.visible = s.bag === 'rubbish'
-      if (rec) rec.visible = s.bag === 'recycle'
-      if (fresh) fresh.visible = s.bag === 'new'
-      // (item 1178: tipped over a recycling bin's mouth, a share of it out each time (its own size: the sink's, against his figure's))
-      h.bag.rotation.x = c?.kind === 'bin' ? s.tip : 0
-      if (s.ways) h.bag.scale.setScalar(s.ways.scale * (s.bag === 'recycle' ? 0.55 + 0.45 * s.bagK : 1))
-    }
+    // (a bin's bag: the full one tied up and carried out, the new one brought back folded (item 208); item 1381: his hands with it where the
+    // beat has them)
+    binPose(c, s, dt)
     // (item 854: his hands out for what's in them (StaffFigure's carrying), at his sides going with nothing)
     if (g.current) g.current.userData.carry = !!(inArms() || h.roll?.visible || h.box?.visible || h.bag?.visible)
   })
@@ -1086,7 +1493,9 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         <boxGeometry args={[0.2, 0.06, 0.11]} />
         <meshToonMaterial color="#e9e3d4" />
       </mesh>
-      {/* (a bin's bag by its knot in his hands, hanging below them; or the new one folded (item 208)) */}
+      {/* (item 1381: what's shaken out of the recycling's bag into a bin, falling: one of each kind's shape, set as it falls) */}
+      {[0, 1, 2].map((j) => <mesh key={j} ref={(m) => { shaken.current[j] = m }} geometry={SHAKEN_GEO[0]} material={SHAKEN_MAT[0]} visible={false} />)}
+      {/* (a bin's bag by its knot in his hands, hanging below them; or the new ones' roll (item 208)) */}
       <group ref={(o) => { held.current.bag = o }} position={[0, HELD_AT[1] + 0.02, HELD_AT[2]]} visible={false}>
         <primitive object={bags.rubbish} />
         <primitive object={bags.recycle} />

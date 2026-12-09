@@ -961,6 +961,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const job = o.parent?.userData as { carry?: boolean; prep?: boolean; pierce?: number; fanNow?: boolean; fetcher?: boolean; stretch?: boolean; nod?: number; fade?: number; lean?: number; leanBack?: number; wipe?: number
       /** where they bend, of their height, if not at the waist (LEAN_WAIST): at a counter as high as their chin, its top (item 509) */
       leanAt?: number
+      /** (item 1381) their step's phase and how much they're walking (0 .. 1), as their hands swing by them: set here every frame, for whoever
+       * moves something in their hands to swing it with their step (the stock keeper's bin bag) */
+      stepPh?: number
+      walkK?: number
       sweep?: number; broom?: boolean; scrub?: number; shape?: number
       /** (item 1304) the broom laid over the pan as it's taken up off the stand or put back (0 hanging from the hand .. 1); the pan tipped
        * over the can (0 level .. 1); the two put down beside them while they wipe the floor after sweeping */
@@ -982,6 +986,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       squeeze?: number
       /** (a server on an errand: their tray put down, item 249) */
       trayDown?: boolean
+      /** (item 1381) their tray kept in the left hand while both hands are at a job (handsAt: the left on its edge, the right at the bins) */
+      trayHeld?: boolean
       /** (item 1211) nothing on their tray, nothing about to go on it: hugged upright against them (HUG_AT), not held out flat */
       trayEmpty?: boolean
       /** (item 675) their tray lifted (their own frame) over the sink's top as they come up to it and go from it, the hands under it */
@@ -1043,6 +1049,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (item 1145: none of the walk's sway side to side squeezing through a stretch narrower than them: by the door cats' shelf it took their
     // belly 1.7 cm further into it, the shelf's front and seat 1's stool 0.413 apart, they 0.43 across there)
     fig.body.rotation.z = (walk * Math.sin(ph) * 0.07 + (1 - walk) * Math.sin(t * 0.8 + seed * 2.1) * 0.022) * (1 - Math.min(1, Math.max(0, job?.squeeze ?? 0)))
+    // (item 1381: their step, for what's swung in their hands by whoever moves them)
+    if (job) { job.stepPh = ph; job.walkK = walk }
     // (a bow of the head and shoulders at the door)
     const workLean = job?.lean ?? 0
     fig.body.rotation.x = walk * 0.08 + (sat ? 0.07 : 0) + (job?.nod ?? 0) * 0.28 + workLean + (playing || (!id.startsWith('viewer-') && walk < 0.2 && activityOf(STAFF_IDLE.get(id)) === 'slack') ? 0.1 : 0)
@@ -1362,7 +1370,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (nor while they're on an errand (GuestBar3D's trayDown: the till, the skewers, the sink, sweeping up): the tray's put down for it, picked
     // up again at their place, item 249)
     // (picked up again once their hands are out for it (item 675: they come out to it eased now); lifted with them over the sink's top)
-    fig.tray?.scale.setScalar(trays && !offDuty && !job?.broom && job?.floorWipe === undefined && !job?.trayDown && reachK.current < 0.5 && hold > 0.9 ? 1 : 0)
+    // (item 1381: kept in the left hand while the right works at the bins by the sink, both at their places then)
+    fig.tray?.scale.setScalar(trays && !offDuty && !job?.broom && job?.floorWipe === undefined && !job?.trayDown && (reachK.current < 0.5 || !!job?.trayHeld) && hold > 0.9 ? 1 : 0)
     if (fig.tray) {
       if (hug > 0.001) {
         // (item 1211: its middle eased from where it's held out flat to against them, turned up about it)

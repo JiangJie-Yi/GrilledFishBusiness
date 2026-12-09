@@ -13,6 +13,7 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { inkModel } from '@/scene/render/inkHull'
+import { lipOf, shutMid } from '@/scene/kit/lidLip'
 import { setTip } from '@/scene/interact/hoverTip'
 import { handOver } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
@@ -51,6 +52,8 @@ type LidState = {
   hand: { a0: number; a1: number; v0: number; v1: number; t: number; T: number } | null
   /** (item 1367) lifted with a cat sat on it: how long before it's lifted (s; the cat off it first) */
   wait: number
+  /** (item 1381) held up in the stock keeper's hand: turned as his hand has it, its weight not its own till he lets it go */
+  held?: boolean
 }
 /** (item 1367) how long a lid waits, lifted with a cat sat on it, for it to jump off (s: off over its front edge in this, catPlay's leapDown) */
 const SHOO_S = 0.45
@@ -59,7 +62,14 @@ const SHOO_S = 0.45
  * right), how far up one is (radians up from shut), and where one's hinge is in the world (the nearer one's gone to); nothing while it isn't
  * there. (Item 1367) Which lid a stray cat's sat up on (-1 none), and what sends it off (it jumps down): set by the cat (guestbar/strayCat) */
 export const DUMPSTER_LIDS: { set: ((i: number, open: boolean) => void) | null; up: (i: number) => number; at: ((i: number, out: THREE.Vector3) => THREE.Vector3) | null
-  perch: number; shoo: (() => void) | null } = { set: null, up: () => 0, at: null, perch: -1, shoo: null }
+  perch: number; shoo: (() => void) | null
+  /** (item 1381) where a lid's lip is in the world now, as it's turned (where the stock keeper's hand takes it to lift it and push it down);
+   * and its middle as it lies shut (where what's put in goes in) */
+  lip: ((i: number, out: THREE.Vector3) => THREE.Vector3 | null) | null; mid: ((i: number, out: THREE.Vector3) => THREE.Vector3 | null) | null
+  /** (item 1381) a lid in the stock keeper's hand: held `a` radians up from shut (as his hand lifts it, holds it up over his head, brings it
+   * down), or let go of (null): from there it falls shut by its weight, a thump on the rim */
+  hold: ((i: number, a: number | null) => void) | null } = {
+  set: null, up: () => 0, at: null, perch: -1, shoo: null, lip: null, mid: null, hold: null }
 /** the model's materials as the room's toon ones (their pictures kept), one for each for as long as the page is open */
 const TOONS = new Map<string, THREE.MeshToonMaterial>()
 function toon(made: THREE.Material) {
@@ -131,6 +141,8 @@ export function Dumpster() {
   /** a lid lifted or let down, by a click or by the stock keeper (item 1178); (item 1367) lifted with a stray cat sat up on the lids, off it
    * goes, and its own lid's lifted once it's jumped off it */
   function flip(i: number, open: boolean) {
+    // (item 1381: one in the stock keeper's hand is his)
+    if (st.current[i].held) return
     if (open && DUMPSTER_LIDS.perch >= 0) {
       const on = DUMPSTER_LIDS.perch === i
       DUMPSTER_LIDS.shoo?.()
@@ -161,7 +173,28 @@ export function Dumpster() {
     DUMPSTER_LIDS.set = (i, open) => { if (lids[i] && st.current[i].open !== open) flip(i, open) }
     DUMPSTER_LIDS.up = (i) => -(st.current[i]?.a ?? 0)
     DUMPSTER_LIDS.at = (i, out) => (lids[i] ?? model).getWorldPosition(out)
-    return () => { DUMPSTER_LIDS.set = null; DUMPSTER_LIDS.up = () => 0; DUMPSTER_LIDS.at = null }
+    // (item 1381: its lip in its own frame, found once; its middle shut, through the hinge's parent: as it lay before it was turned)
+    const lips: (THREE.Vector3 | null)[] = [null, null]
+    const lipOfLid = (i: number) => { const l = lids[i]; if (!l) return null; return lips[i] ?? (lips[i] = lipOf(l)) }
+    DUMPSTER_LIDS.lip = (i, out) => { const l = lids[i], p = lipOfLid(i); if (!l || !p) return null; l.updateWorldMatrix(true, false); return l.localToWorld(out.copy(p)) }
+    DUMPSTER_LIDS.mid = (i, out) => { const l = lids[i], p = lipOfLid(i); return l && p ? shutMid(l, p, out) : null }
+    DUMPSTER_LIDS.hold = (i, a) => {
+      const s = st.current[i], lid = lids[i]
+      if (!lid) return
+      if (a === null) {
+        // (let go of: down by its weight from where it's held, still as it was)
+        if (!s.held) return
+        s.held = false; s.open = false; s.hand = null; s.hit = false; s.wait = 0
+        s.v = 0; s.moving = true
+        return
+      }
+      // (taken from shut: let go of the rim with a pop)
+      if (!s.held && s.a > -0.05 && a > 0.01) binLidSound('lift', where(i))
+      s.held = true; s.hand = null; s.wait = 0; s.moving = false
+      s.a = -Math.max(0, a); s.v = 0; s.open = s.a < 0
+      lid.rotation.x = s.a
+    }
+    return () => { DUMPSTER_LIDS.set = null; DUMPSTER_LIDS.up = () => 0; DUMPSTER_LIDS.at = null; DUMPSTER_LIDS.lip = null; DUMPSTER_LIDS.mid = null; DUMPSTER_LIDS.hold = null }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model, lids])
   useFrame((_, delta) => {

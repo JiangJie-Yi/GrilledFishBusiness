@@ -68,6 +68,9 @@ export type PlateRun = { key: number; seat: number; guest: number; phase: 'ready
   /** (item 1186) its place's used paper crumpled into a ball as it was taken up (guestbar/paperBall): the ball rides the tray on it to the
    * sink and is tossed into the rubbish bin there; what it adds to the bin is binThrow's (`paper`), as before */
   balled?: boolean
+  /** (item 1381) that ball, and what else was left on it, scraped off into the rubbish bin by its server on their way to the sink with it
+   * (guestbar/binToss): not on it any more */
+  ballIn?: boolean; scraped?: boolean
   /** (item 1178) what was left on it is in the bins already (binThrow): never twice (a plate whose server was lost is binned then and flies
    * on to the sink by itself, binned again there it was) */
   binned?: boolean
@@ -87,8 +90,9 @@ export const UP_Y = new THREE.Vector3(0, 1, 0)
 /** what was left on cleared plates thrown into the bins by the sink (item 208, game/bins): the sticks, the fish's bones and the crumpled
  * tissues into the rubbish bin, the bottles and cans into the recycling bin; each bin's lid lifted a moment for what goes in it. Item 1178
  * (「記得分類」): every empty the customer had at their place, each by what it is (bar's emptyOf: a PET bottle, a can, a glass bottle; a paper
- * pack into the rubbish), and the place's used paper into the rubbish */
-export function binThrow(plates: readonly PlateRun[]) {
+ * pack into the rubbish), and the place's used paper into the rubbish. Item 1381: `lids` false: a server's put it in by hand (guestbar/binToss),
+ * the lids lifted and let down by them, not on their own */
+export function binThrow(plates: readonly PlateRun[], lids = true) {
   let b = SINK_BIN.b
   const was = { ...b }
   for (const x of plates) {
@@ -102,6 +106,7 @@ export function binThrow(plates: readonly PlateRun[]) {
     if (x.drink) b = toss(b, emptyOf(x.drink) as Waste)
   }
   SINK_BIN.b = b
+  if (!lids) return
   const now = performance.now()
   if (b.rubbish > was.rubbish) SINK_BIN.lids.rubbish.until = now + 1400
   if (b.recycle > was.recycle) SINK_BIN.lids.recycle.until = now + 1400

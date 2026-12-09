@@ -1284,26 +1284,127 @@ for o_, x_ in ((rub_heap, BX), (rec_heap, RX)):
     o_.location = P(x_, PLINTH + 0.012, BZ)
 # (the bags tied up and taken out: a lumpy sack gathered to a knot at its top, black for the rubbish and pale blue for the bottles and
 # cans; their origin at their knot, where a hand holds them)
-BAG = [(0.07, 0.0), (0.105, 0.04), (0.115, 0.13), (0.09, 0.2), (0.035, 0.245), (0.016, 0.26), (0.026, 0.285), (0.01, 0.3)]
-for nm, x_, mat, sd in (("SinkBinBag", BX, "liner", 3), ("SinkBinRecBag", RX, "liner_rec", 5)):
-    b_ = lathe(nm, x_, PLINTH + 0.02, BZ, BAG, 8, mat, wob=0.07, seed_=sd)
+# (item 1381, the owner's 「記得丟垃圾或做資源回收時，要有該動作」「及垃圾袋的模型」: made over as a full bin bag is lifted out of a bin this
+# size. They were a teardrop eight sides round and 0.3 tall, plain black or blue, a small lump in his hands; now its body swells out past
+# the bin's mouth (its sides held it in) over a flattish foot, its shoulders drawn in in six pleats to the neck where it's gathered and tied,
+# the knot over that and the tie's two ends standing up out of it. Twelve round (each pleat two of them), lumped a little by what's in it;
+# its foot and the knot's top closed with ladders (no fan). Its faces from a picture of its own: the plastic's sheen and creases, the
+# pleats' folds in light and shade; the recycling's pale blue and half see-through, as such bags are, the cans and bottles in it showing
+# through. 0.394 tall, 0.30 across its swell)
+BAG = [(0.095, 0.0), (0.138, 0.034), (0.152, 0.112), (0.146, 0.2), (0.115, 0.268), (0.064, 0.322), (0.022, 0.356), (0.03, 0.376), (0.011, 0.394)]
+BAG_KNOT, BAG_SEG = 0.376, 12
+# (each ring's pleats (of its radius, out and in by turns round it) and its lumps (the most, of its radius, either way))
+BAG_PLEAT = (0.0, 0.0, 0.0, 0.03, 0.14, 0.26, 0.0, 0.0, 0.0)
+BAG_LUMP = (0.02, 0.05, 0.06, 0.05, 0.03, 0.0, 0.0, 0.06, 0.0)
+
+
+def bag_pic(seed_, base, rec):
+    """a full bag's picture (u round it from its +x, v up it): its plastic's sheen round its swell and over its shoulders, its creases, its
+    pleats' folds; the recycling's with the cans and bottles in it showing through"""
+    n = 128
+    u_, v_ = grid01(n)
+    rnd = np.random.default_rng(seed_)
+    lit = 0.35 * np.exp(-((v_ - 0.42) / 0.14) ** 2) + 0.22 * np.exp(-((v_ - 0.66) / 0.05) ** 2) - 0.3 * np.clip(1 - v_ / 0.12, 0, 1)
+    # (the pleats: their ridges lit and their folds dark, from its shoulders up to its neck)
+    w = np.clip((v_ - 0.6) / 0.12, 0, 1) * np.clip((0.92 - v_) / 0.04, 0, 1)
+    f = np.cos(2 * np.pi * 6 * u_)
+    lit += w * (0.55 * np.clip(f, 0, 1) ** 2 - 0.6 * np.clip(-f, 0, 1) ** 2)
+    # (creases over its body: short lines of light, each with its shade beside it, wrapped round its seam)
+    for _ in range(10):
+        u0, v0, a, ln = rnd.uniform(0, 1), rnd.uniform(0.12, 0.6), rnd.uniform(-0.9, 0.9), rnd.uniform(0.06, 0.16)
+        x = (u_ - u0 + 0.5) % 1.0 - 0.5
+        y = v_ - v0
+        along, across = x * np.cos(a) + y * np.sin(a), -x * np.sin(a) + y * np.cos(a)
+        k = np.clip(1 - np.abs(along) / (ln / 2), 0, 1)
+        lit += 0.4 * k * np.exp(-(across / 0.006) ** 2) - 0.25 * k * np.exp(-((across - 0.013) / 0.008) ** 2)
+    col = np.empty((n, n, 3), np.float32)
+    col[:] = np.asarray(base, np.float32)
+    if rec:
+        # (the cans and bottles in it, upright and lying, darker where they're against it)
+        sh = np.zeros((n, n), np.float32)
+        for (uc, vc, hw, hh, ang) in ((0.12, 0.24, 0.04, 0.13, 0.2), (0.38, 0.18, 0.04, 0.13, -0.15), (0.58, 0.36, 0.11, 0.035, 0.0),
+                                      (0.83, 0.22, 0.035, 0.2, 0.1), (0.3, 0.48, 0.1, 0.03, 0.25)):
+            x = (u_ - uc + 0.5) % 1.0 - 0.5
+            y = v_ - vc
+            xr, yr = x * np.cos(ang) + y * np.sin(ang), -x * np.sin(ang) + y * np.cos(ang)
+            d = np.maximum(np.abs(xr) / hw, np.abs(yr) / hh)
+            sh = np.maximum(sh, np.clip((1.08 - d) / 0.08, 0, 1))
+        col *= (1 - 0.34 * sh)[..., None]
+        col *= (1 + 0.35 * lit)[..., None]
+    else:
+        col += 0.3 * lit[..., None]
+    return np.clip(col, 0, 1)
+
+
+M["bag_rub"] = pbr("SinkBinBagPic", (1, 1, 1), tex=image("sink_bin_bag", bag_pic(31, (0.114, 0.118, 0.129), False)), rough=0.4)
+M["bag_rec"] = pbr("SinkBinRecBagPic", (1, 1, 1), tex=image("sink_bin_recbag", bag_pic(37, (0.65, 0.796, 0.89), True)), rough=0.38)
+
+
+def bin_bag(name, x0, y0, z0, mat, seed_):
+    """a full bag tied up (BAG, BAG_PLEAT, BAG_LUMP), its foot on (x0, y0, z0); its picture round it (u) and up it (v)"""
+    rnd = __import__("random").Random(seed_)
+    bm_ = bmesh.new()
+    uvl = bm_.loops.layers.uv.new("UVMap")
+    H = BAG[-1][1]
+    rings = []
+    for i, (r, h) in enumerate(BAG):
+        ring = []
+        for k in range(BAG_SEG):
+            a = k / BAG_SEG * 2 * math.pi
+            rr = r * (1 + BAG_PLEAT[i] * (1 if k % 2 == 0 else -1) + rnd.uniform(-BAG_LUMP[i], BAG_LUMP[i]))
+            ring.append(bm_.verts.new(Vector((rr * math.cos(a), rr * math.sin(a), h))))
+        rings.append(ring)
+    for i in range(len(rings) - 1):
+        r0, r1 = rings[i], rings[i + 1]
+        v0, v1 = BAG[i][1] / H, BAG[i + 1][1] / H
+        for k in range(BAG_SEG):
+            k2 = (k + 1) % BAG_SEG
+            f = bm_.faces.new((r0[k], r0[k2], r1[k2], r1[k]))
+            ua, ub = k / BAG_SEG, (k + 1) / BAG_SEG
+            for lp, uv in zip(f.loops, ((ua, v0), (ub, v0), (ub, v1), (ua, v1))):
+                lp[uvl].uv = uv
+    # (its foot and the knot's top closed across, each one shade of it)
+    for ring, vv in ((rings[0][::-1], 0.03), (rings[-1], 0.97)):
+        for f in ladder_fill(bm_, ring):
+            for lp in f.loops:
+                lp[uvl].uv = (0.25, vv)
+    bmesh.ops.recalc_face_normals(bm_, faces=bm_.faces)
+    me = bpy.data.meshes.new(name)
+    bm_.to_mesh(me)
+    bm_.free()
+    o = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(o)
+    o.location = P(x0, y0, z0)
+    o.data.materials.append(M[mat])
+    for poly in o.data.polygons:
+        poly.use_smooth = True
+    parts.append(o)
+    return o
+
+
+for nm, x_, mat, sd in (("SinkBinBag", BX, "bag_rub", 3), ("SinkBinRecBag", RX, "bag_rec", 5)):
+    b_ = bin_bag(nm, x_, PLINTH + 0.02, BZ, mat, sd)
     # (and its tie's two ears standing up out of the knot, as a tied bin bag's handles do (item 369): two flat lobes, out each way; joined to
-    # it (neither has UVs to lose))
+    # it, the knot's shade of its picture)
     for sd_ in (-1, 1):
         e_ = bpy.data.objects.new(nm + "Ear", bpy.data.meshes.new(nm + "Ear"))
         bpy.context.collection.objects.link(e_)
         bme = bmesh.new()
+        euv = bme.loops.layers.uv.new("UVMap")
         bmesh.ops.create_cube(bme, size=1.0)
-        bmesh.ops.scale(bme, vec=Vector((0.026, 0.0045, 0.05)), verts=bme.verts)
-        bmesh.ops.translate(bme, vec=Vector((0.0, 0.0, 0.024)), verts=bme.verts)
-        bmesh.ops.rotate(bme, cent=Vector((0, 0, 0)), matrix=Matrix.Rotation(sd_ * 0.8, 3, "Y"), verts=bme.verts)
+        bmesh.ops.scale(bme, vec=Vector((0.03, 0.005, 0.056)), verts=bme.verts)
+        bmesh.ops.translate(bme, vec=Vector((0.0, 0.0, 0.026)), verts=bme.verts)
+        bmesh.ops.rotate(bme, cent=Vector((0, 0, 0)), matrix=Matrix.Rotation(sd_ * 0.75, 3, "Y"), verts=bme.verts)
+        for f in bme.faces:
+            for lp in f.loops:
+                lp[euv].uv = (0.25, 0.9)
         bme.to_mesh(e_.data)
         bme.free()
-        e_.location = P(x_, PLINTH + 0.02 + 0.288, BZ)
+        e_.location = P(x_, PLINTH + 0.02 + BAG_KNOT + 0.006, BZ)
         e_.data.materials.append(M[mat])
         bpy.ops.object.select_all(action="DESELECT"); e_.select_set(True); b_.select_set(True); bpy.context.view_layer.objects.active = b_
         bpy.ops.object.join()
-    bpy.context.scene.cursor.location = P(x_, PLINTH + 0.02 + 0.285, BZ)
+    bpy.context.scene.cursor.location = P(x_, PLINTH + 0.02 + BAG_KNOT, BZ)
     bpy.ops.object.select_all(action="DESELECT"); b_.select_set(True); bpy.context.view_layer.objects.active = b_
     bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
 # (a new bag brought back to go in (item 369, the owner's 「黃圈是?」: a flat black square at his belly read as nothing): a roll of black bin

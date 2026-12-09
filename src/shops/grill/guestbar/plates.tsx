@@ -75,7 +75,7 @@ function PlateImpl({ kind = 'round', dirty = false, dirt = 1, design = 0, sticks
         <meshBasicMaterial color={INK} side={THREE.BackSide} />
       </mesh>
       {garnish && GARNISHES && kind !== 'mame' && (
-        <mesh geometry={GARNISHES[long ? 'long' : 'round'][garnish]} material={GARNISH_MAT} raycast={() => {}} />
+        <mesh name="plate-garnish" geometry={GARNISHES[long ? 'long' : 'round'][garnish]} material={GARNISH_MAT} raycast={() => {}} />
       )}
       {dirty && (
         <>
@@ -86,7 +86,7 @@ function PlateImpl({ kind = 'round', dirty = false, dirt = 1, design = 0, sticks
             <meshBasicMaterial color="#8a5a32" transparent opacity={smearOpacity(dirt)} depthWrite={false} />
           </mesh>
           {STICKS_ON.slice(0, Math.min(4, sticks)).map(([x, yaw], i) => (
-            <mesh key={i} geometry={USED_STICK_GEO} position={[x, floor + 0.0042 + i * 0.006, 0.03 - i * 0.012]} rotation={[0, yaw, Math.PI / 2]}>
+            <mesh key={i} name="plate-stick" geometry={USED_STICK_GEO} position={[x, floor + 0.0042 + i * 0.006, 0.03 - i * 0.012]} rotation={[0, yaw, Math.PI / 2]}>
               <meshToonMaterial color="#c9a46a" />
             </mesh>
           ))}

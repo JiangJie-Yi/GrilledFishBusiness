@@ -167,7 +167,9 @@ function OwnerWalkerImpl() {
     // (nor on an errand, the till, the skewers, the sink or sweeping up, there and back (trayDown, item 249: back from sweeping up broken glass
     // he had it in his hands again, an empty black disc, "a black plate"))
     if (tray.current) tray.current.visible = !o.parent?.userData.broom && o.parent?.userData.scrub === undefined && o.parent?.userData.sweep === undefined
-      && o.parent?.userData.floorWipe === undefined && o.parent?.userData.washHands === undefined && o.parent?.userData.handsAt === undefined
+      && o.parent?.userData.floorWipe === undefined && o.parent?.userData.washHands === undefined
+      // (item 1381: kept in his left hand while his right works at the bins by the sink)
+      && (o.parent?.userData.handsAt === undefined || !!o.parent?.userData.trayHeld)
       && !o.parent?.userData.trayDown
     // (sweeping: both his hands on the broom's handle, going with it from side to side, as a server's are (the owner's, 2026-11-11: his hands
     // stood still at his sides while the broom swept); back where they rest after)

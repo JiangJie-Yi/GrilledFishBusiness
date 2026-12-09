@@ -1323,6 +1323,34 @@ export function sipGulp(at: THREE.Vector3) {
   s.connect(g).connect(o); s.start(t); s.stop(t + 0.18)
 }
 
+/** (item 1381) a bin bag handled, heard at `at`: its plastic crinkling as it's pulled up out of its bin, its neck twisted and tied, shaken
+ * open, scraped into: a few quick crackles in a high band, softer for a light touch (`k` 0..1) */
+export function bagRustle(at: THREE.Vector3, k = 1) {
+  const a = ctx()
+  const { near, pan } = heard(at)
+  if (!a || near < 0.02 || !gate('bagRustle', 160)) return
+  const t = a.currentTime, o = out(a, 0.16 * near * Math.max(0.2, Math.min(1, k)), pan)
+  const n = noise(a, 0.28, (x) => (1 - x) ** 1.4 * (0.25 + 0.75 * Math.max(0, Math.sin(x * 47) * Math.sin(x * 13 + 1))), 0.15, { key: 'bag-rustle', ways: 3 })
+  const hp = a.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1800 + Math.random() * 600
+  const pk = a.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 4200; pk.gain.value = 6
+  n.connect(hp).connect(pk).connect(o); n.start(t)
+}
+/** (item 1381) a full bin bag landing in the dumpster, heard at `at`: a soft heavy thump in its hollow steel, and what's in it settling */
+export function bagThud(at: THREE.Vector3) {
+  const a = ctx()
+  const { near, pan } = heard(at)
+  if (!a || near < 0.02 || !gate('bagThud', 300)) return
+  const t = a.currentTime, o = out(a, 0.3 * near, pan)
+  const s = a.createOscillator(); s.type = 'sine'
+  s.frequency.setValueAtTime(110 + Math.random() * 15, t); s.frequency.exponentialRampToValueAtTime(48, t + 0.2)
+  const g = a.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28)
+  s.connect(g).connect(o); s.start(t); s.stop(t + 0.3)
+  const n = noise(a, 0.2, (x) => (1 - x) ** 2, 0.5, { key: 'bag-thud', ways: 2 })
+  const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420
+  const ng = a.createGain(); ng.gain.value = 0.7
+  n.connect(lp).connect(ng).connect(o); n.start(t + 0.015)
+}
+
 /** (item 1300) an empty dropped into a bin by the sink, heard at `at`: landing on what's in its bag, a can's tinny clank, a PET bottle's hollow
  * plastic knock, a glass bottle's clink on the others, a paper pack's soft pat */
 export function binDropSound(kind: 'can' | 'pet' | 'glass' | 'pack', at: THREE.Vector3) {

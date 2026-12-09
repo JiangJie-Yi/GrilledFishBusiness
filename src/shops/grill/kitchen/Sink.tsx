@@ -495,6 +495,8 @@ export const basinHint = () => basinHintOf({ water: SINK.water, plug: SINK.plug,
 // degrees to touch it; at 1.75 it went 3 cm into the wall)
 const BIN_LID_OPEN = 1.63
 const BIN_LID_AJAR = 0.16
+/** (item 1381) a sink bin's lid's turn about its hinge, `k` open (0 shut .. 1 stood open against the wall) */
+export const binLidTurn = (k: number) => -BIN_LID_OPEN * k * k * (3 - 2 * k)
 /** each bin's own parts (item 208): its lid on its hinge, its bag and what's in it (raised as it fills, taken out with the bag), and the bags
  * carried out and the new one brought back (copies for the stock keeper's hands, GuestBar3D: hidden here) */
 const BIN_OWN = new Set(['SinkBinLid', 'SinkBinRecLid', 'SinkBinLiner', 'SinkBinRecLiner', 'SinkBinHeap', 'SinkBinRecHeap', 'SinkBinBag', 'SinkBinRecBag', 'SinkBinNewBag'])
@@ -589,8 +591,10 @@ export function SinkPart({ node }: { node: string }) {
     for (const kind of ['rubbish', 'recycle'] as const) {
       const b = bins[kind], L = SINK_BIN.lids[kind], fill = SINK_BIN.b[kind], out = SINK_BIN.out === kind
       const want = L.open || now < L.until ? 1 : fill > 1 ? BIN_LID_AJAR / BIN_LID_OPEN : 0
-      b.k += (want - b.k) * Math.min(1, dt * 7)
-      if (b.lid) b.lid.rotation.x = -BIN_LID_OPEN * b.k * b.k * (3 - 2 * b.k)
+      // (item 1381: held where a server's hand has it, it goes with the hand; let go of, it's its own again from there)
+      if (L.held != null && now < (L.heldUntil ?? 0)) b.k = L.held
+      else b.k += (want - b.k) * Math.min(1, dt * 7)
+      if (b.lid) b.lid.rotation.x = binLidTurn(b.k)
       if (b.liner) b.liner.visible = !out
       if (b.heap) {
         b.heap.visible = !out && fill > 0.01

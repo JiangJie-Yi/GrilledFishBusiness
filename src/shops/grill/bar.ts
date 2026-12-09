@@ -1614,10 +1614,21 @@ SHIKI_MID.az ??= []
 SHIKI_MID.s ??= 1
 /** the bins by the sink (item 208, game/bins): how many used sticks are in the rubbish one (cleared off the customers' plates with them;
  * the owner's: thrown away there), how full each is and the PET bottles, cans and glass bottles in the recycling one; each lid asked open
- * (a click) or lifted till then (something thrown in, the stock keeper at it); and the bin whose bag is out just now (being carried out to
- * the front by the stock keeper (item 1178): none in it till he's back with a new one) */
-export const SINK_BIN: { sticks: number; b: Bins; lids: Record<BinKind, { open: boolean; until: number }>; out: BinKind | null } = keep(import.meta.hot, 'SINK_BIN', {
+ * (a click) or lifted till then (something thrown in, the stock keeper at it), or held where a hand has it (item 1381: a server's at it,
+ * 0 shut .. 1 stood open, till `heldUntil`: whoever holds it says so every frame); the bin whose bag is out just now (being carried out to
+ * the front by the stock keeper (item 1178): none in it till he's back with a new one); and who's working at the pair (item 1381: a server
+ * with what they've cleared, `server<n>`, or the stock keeper, `stock`; theirs till `until`, said again every frame they're at it), the
+ * next to come waiting for them to be done */
+export const SINK_BIN: { sticks: number; b: Bins; lids: Record<BinKind, { open: boolean; until: number; held?: number | null; heldUntil?: number }>
+  out: BinKind | null; at?: { who: string; until: number } | null } = keep(import.meta.hot, 'SINK_BIN', {
   sticks: 0, b: emptyBins(), lids: { rubbish: { open: false, until: 0 }, recycle: { open: false, until: 0 } }, out: null })
+/** (item 1381) whether someone else is working at the bins by the sink just now */
+export const sinkBinsBusy = (me: string, now = performance.now()) => !!SINK_BIN.at && SINK_BIN.at.who !== me && now < SINK_BIN.at.until
+/** (item 1381) at the bins by the sink, said every frame they're at them (a moment more, so a frame's gap doesn't let another in) */
+export function atSinkBins(me: string, now = performance.now()) {
+  if (SINK_BIN.at && SINK_BIN.at.who === me) SINK_BIN.at.until = now + 400
+  else SINK_BIN.at = { who: me, until: now + 400 }
+}
 // (a page kept from before item 1178: its bins' counts as they're counted now (bottles were one count; stowed bags are no more))
 {
   const kept = SINK_BIN.b as Partial<Bins> & { bottles?: number }

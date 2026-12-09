@@ -11,6 +11,7 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { inkModel } from '@/scene/render/inkHull'
+import { lipOf, shutMid } from '@/scene/kit/lidLip'
 import { setTip } from '@/scene/interact/hoverTip'
 import { handOver } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
@@ -86,7 +87,11 @@ function tinted(geo: THREE.BufferGeometry, tint: string) {
 
 /** (item 1178) the bins' lids for the stock keeper's hands, worked as a click works them: one lifted or let down (its index in KINDS' order:
  * PET bottles, cans, glass), and how far up one is (radians up from shut); nothing while the bins aren't there */
-export const RECYCLE_LIDS: { set: ((i: number, open: boolean) => void) | null; up: (i: number) => number } = { set: null, up: () => 0 }
+export const RECYCLE_LIDS: { set: ((i: number, open: boolean) => void) | null; up: (i: number) => number
+  /** (item 1381) where a lid's lip is in the world now, as it's turned (where the stock keeper's hand takes it); its middle as it lies shut
+   * (over the bin's mouth, where what's tipped in goes in) */
+  lip: ((i: number, out: THREE.Vector3) => THREE.Vector3 | null) | null; mid: ((i: number, out: THREE.Vector3) => THREE.Vector3 | null) | null } = {
+  set: null, up: () => 0, lip: null, mid: null }
 /** the bins, standing (the row's foot's middle at the origin, their fronts toward +z): pointed at, each says what it is; clicked, its lid goes
  * up or down */
 export function RecycleCart() {
@@ -173,7 +178,12 @@ export function RecycleCart() {
   useEffect(() => {
     RECYCLE_LIDS.set = (i, open) => { if (lids.current[i] && lids.current[i].open !== open) flip(i, open) }
     RECYCLE_LIDS.up = (i) => -(lids.current[i]?.a ?? 0)
-    return () => { RECYCLE_LIDS.set = null; RECYCLE_LIDS.up = () => 0 }
+    // (item 1381: each lid's lip in its own frame, found once)
+    const lips: (THREE.Vector3 | null)[] = bins.map(() => null)
+    const lipOfLid = (i: number) => { const b = bins[i]; if (!b) return null; return lips[i] ?? (lips[i] = lipOf(b.pivot)) }
+    RECYCLE_LIDS.lip = (i, out) => { const p = lipOfLid(i); if (!p) return null; bins[i].pivot.updateWorldMatrix(true, false); return bins[i].pivot.localToWorld(out.copy(p)) }
+    RECYCLE_LIDS.mid = (i, out) => { const p = lipOfLid(i); return p ? shutMid(bins[i].pivot, p, out) : null }
+    return () => { RECYCLE_LIDS.set = null; RECYCLE_LIDS.up = () => 0; RECYCLE_LIDS.lip = null; RECYCLE_LIDS.mid = null }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bins])
   useFrame((_, delta) => {
