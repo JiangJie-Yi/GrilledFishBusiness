@@ -22,6 +22,7 @@ import { DrinkBottle } from '@/shops/grill/dining/bottles'
 import { STAFF_W } from '@/shops/grill/dining/staffDoor'
 import { STAIR_DRAWN, STAIR_SEEN, carryTiltAt, drawnInTurn, onStair, shadowsCast, staffDoorOf, stairWayDown, stairWayUp } from '@/shops/grill/staff/stairTrip'
 import { STAIR_LOAD } from '@/game/staff/stairWay'
+import { stirCover } from '@/game/staff/sleepQuilt'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
 import { BAR_GATES, BOSS_BED, CAT_FEED, CAT_FIGHT, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, OWNER_GRILL, OWNER_OUT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
   kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, SEATS_TAKEN, TAKEOUT_STAND, TILL, TILL_STATE, TILL_CASH, TILL_COUNT, cashierIn, BATH_NIGHT, BOSS_BATH, type BossBedWay, type DrinkId } from '@/shops/grill/bar'
@@ -524,8 +525,9 @@ function shrineStand(scene: THREE.Object3D): { at: THREE.Vector3; face: THREE.Ve
   const off = c.clone().sub(o).setY(0).dot(out)
   return { at: c.addScaledVector(out, PRAY_OFF - off), face: out.negate() }
 }
-/** (item 624) how far he lifts, stirring (0 lying .. 0.08: a stir under the quilt, not a sit up through it, item 631): and down over STIR_MS */
-const stirUp = (bd: BedTrip) => { const left = (bd.stir ?? 0) - performance.now(); if (left <= 0) return 0; const k = 1 - left / STIR_MS; return 0.08 * Math.sin(Math.PI * k) }
+/** (item 624) how far he lifts, stirring (0 lying .. STIR_LIFT: a stir under the quilt, not a sit up through it, item 631): and down over STIR_MS */
+const STIR_LIFT = 0.08
+const stirUp = (bd: BedTrip) => { const left = (bd.stir ?? 0) - performance.now(); if (left <= 0) return 0; const k = 1 - left / STIR_MS; return STIR_LIFT * Math.sin(Math.PI * k) }
 /** scratch for carrying him (item 635): the pointer on the screen, its ray, the floor's plane, where it meets */
 const RAY_NDC = new THREE.Vector2(), CARRY_RAY = new THREE.Raycaster(), CARRY_PLANE = new THREE.Plane(), CARRY_AT = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0)
 /** how far in from the futon's foot his feet go as he lies down, so his head comes to the pillow (the bar's units) */
@@ -3475,7 +3477,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       } else if (bd.phase === 'sleep') {
         // (item 624: shaken with nothing to get up for: he lifts a little and settles again, the quilt left over him (item 631: sat up
         // half way with it slid down, he came up through it))
-        bd.lie = 1; bd.legs = 1; ff.cover = 1
+        // (item 1398, the owner's 「睡覺棉被可蓋住下巴」: the quilt over his chin, slipped down off it as he lifts stirring (game/staff/
+        // sleepQuilt), his chin up through it else)
+        bd.lie = 1; bd.legs = 1; ff.cover = stirCover(stirUp(bd) / STIR_LIFT)
         if (wakesUp(BOSS_BODY.fatigue, BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since)) { bd.phase = 'rise'; bd.t = 0; bd.sitOnly = false; BOSS_BODY.bed = 'rising'; BOSS_BODY.since = performance.now(); setAsleep(false) }
         // (item 750: shaken enough, he sits up: the quilt thrown back, up he sits (the rise's sit), and there he waits for a word)
         else if (bd.wake) {
@@ -3511,7 +3515,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           // (the quilt thrown back off him first, as he lies, then up he sits (item 631, the owner's 「睡覺動畫有破綻」: he sat up as it was
           // thrown back, through it, his arms and his shirt out through its top))
           // (items 1110, 1111: the quilt pushed down to his lap, then up he sits about his middle, his legs along the futon under it)
-          ff.cover = 1 - (1 - COVER_SIT) * easeIO(Math.min(1, beat.k / 0.45))
+          // (item 1398: up from his stir's top as he wakes (wakesUp leaves it be), the quilt not back up over his chin first)
+          ff.cover = Math.min(1 - (1 - COVER_SIT) * easeIO(Math.min(1, beat.k / 0.45)), stirCover(stirUp(bd) / STIR_LIFT))
           bd.legs = 1
           bd.lie = 1 - (1 - SIT_LIE) * easeIO(Math.max(0, (beat.k - 0.45) / 0.55))
         } else if (beat.phase === 'stand') {

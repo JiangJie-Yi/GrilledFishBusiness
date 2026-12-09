@@ -17,6 +17,7 @@ import { whenWarm } from '@/scene/render/Prewarm'
 import { fromBar, toBar, floorAt, CHEF_AT, CHEF_YAW, BOSS_SCALE, BOSS_AISLE, BOSS_WALK, HEARTH_ZONES } from './kitchen'
 import { WALK_IJ } from './hearthGuard'
 import { FOLD_BACK } from '@/game/staff/futonBow'
+import { quiltLength } from '@/game/staff/sleepQuilt'
 import { CASHIER_TURN } from './crew'
 
 /**
@@ -1119,7 +1120,9 @@ export const BossFuton = memo(function BossFuton() {
     const kl = 1 / 3 + (2 / 3) * cv
     // (its swell up to his full height as soon as it's being pulled over him (item 631, the owner's 「睡覺動畫有破綻」: risen with its
     // length, half pulled up it was half his height, and his shirt and his hands came out through its top)
-    parts.kake.scale.set(1 - (1 - parts.hugX) * (f.hug || 0), PILLOW_FOLD.squash + (1 - PILLOW_FOLD.squash) * ease(Math.min(1, cv / 0.2)), kl)
+    // (item 1398, the owner's 「睡覺棉被可蓋住下巴」: and as long as it comes up over his chin (game/staff/sleepQuilt), its foot where it was:
+    // at its own length it stopped at his neck, the mattress seen between it and his chin from over him)
+    parts.kake.scale.set(1 - (1 - parts.hugX) * (f.hug || 0), PILLOW_FOLD.squash + (1 - PILLOW_FOLD.squash) * ease(Math.min(1, cv / 0.2)), quiltLength(cv))
     // (its picture as long as what's shown of it, its head's band at its head (item 474, the owner's 「棉被被拉開的時候破圖了」: shortened, the
     // whole picture was squeezed into it, the crosses a third their size and running, as it was pulled up over him))
     if (parts.kakeMap) { parts.kakeMap.repeat.set(1, kl); parts.kakeMap.offset.set(0, 1 - kl) }
