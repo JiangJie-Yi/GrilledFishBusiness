@@ -31,24 +31,30 @@ export const stairTurn = (deep: boolean) => STAIR_DRAWN + (deep ? 4 : 2)
  * the stair drawn in turn with them, STAIR_DRAWN), and anyone wholly through it (`deep`): drawn then only where its doorway's seen, not where
  * they really are, out on the lot behind that wall. Item 1391: all of them (atStair), the owner's alone overwritten each frame before */
 export const STAIR_SEEN = { through: false, deep: false }
-/** (item 1391) each one at the staff's door or on the stair behind it, by id (the owner, those of the staff who live upstairs): whether wholly
- * through, and when they last said so (performance.now()) */
-const AT_STAIR = new Map<string, { deep: boolean; at: number }>()
+/** (item 1391) each one at the staff's door or on the stair behind it (the owner, those of the staff who live upstairs): their id, whether
+ * wholly through, and when they last said so (performance.now()). A few at most: a list looked through by index, nothing new made a frame
+ * (a Map's iterator was, each frame the door asked, anyone there or not) */
+const AT_STAIR: { id: string; deep: boolean; at: number }[] = []
 /** (item 1391) one not heard from for this long (ms) is let go of: gone mid-way (drawn afresh, the page left), or not drawn */
 const STAIR_STALE = 250
+const claimOf = (id: string) => {
+  for (let k = 0; k < AT_STAIR.length; k++) if (AT_STAIR[k].id === id) return k
+  return -1
+}
 /** (item 1391; each one's own, each frame) `id` at the staff's door or on the stair behind it (`on`: within a step of its pane, in front or
  * behind), and wholly through it (`deep`); not, let go of */
 export function atStair(id: string, on: boolean, deep: boolean) {
-  if (!on) { AT_STAIR.delete(id); return }
-  const c = AT_STAIR.get(id)
-  if (c) { c.deep = deep; c.at = performance.now() } else AT_STAIR.set(id, { deep, at: performance.now() })
+  const k = claimOf(id)
+  if (!on) { if (k >= 0) AT_STAIR.splice(k, 1); return }
+  if (k >= 0) { AT_STAIR[k].deep = deep; AT_STAIR[k].at = performance.now() } else AT_STAIR.push({ id, deep, at: performance.now() })
 }
 /** (item 1391) STAIR_SEEN as everyone has it just now */
 export function stairSeenNow() {
   const now = performance.now()
   let through = false, deep = false
-  for (const [id, c] of AT_STAIR) {
-    if (now - c.at > STAIR_STALE) { AT_STAIR.delete(id); continue }
+  for (let k = AT_STAIR.length - 1; k >= 0; k--) {
+    const c = AT_STAIR[k]
+    if (now - c.at > STAIR_STALE) { AT_STAIR.splice(k, 1); continue }
     through = true
     if (c.deep) deep = true
   }
