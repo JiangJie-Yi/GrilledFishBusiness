@@ -50,6 +50,7 @@ import { CAMERA_POSITION, OVERVIEW_TARGET, TOP_AT, TOP_UP, TOP_OPEN, OVERVIEW_PO
 import { type Theme, LIGHTING, SPOT_POSITION, SPOT_SOFTNESS } from '@/app/lighting'
 import { ShadowPacer, FloorLayers, AxisWidget, ViewMarkers, FocusTracker, ViewCams, Drawn, IndoorSun } from '@/app/sceneParts'
 import { HOLD_POSE, viewCamPlaced } from '@/app/camera'
+import { FOLLOW_STAND_IN } from '@/scene/kit/viewNow'
 
 type SceneProps = {
   /** the room upstairs in the scene (item 350, the owner's 「2F 可以跑進度條讀取，你這樣的方法不好」: it stood in the scene all the time, off in
@@ -122,7 +123,14 @@ type SceneProps = {
 const HOUSE_SERVER: CrewMember = { id: 'house-server', role: 'server', look: { female: false, age: 'middle' } }
 /** the owner's eyes in his first-person view (item 771): how high (his frame's units) and how far in front of his middle (at his eyes, inside
  * his head: it's folded away for this view's own draw, staff/Boss), and how far down it looks over 1.6 on (0.55 was 19 degrees; 0.8, 27) */
-const BOSS_EYE = { up: 0.84, out: 0.28, down: 0.8 }
+const BOSS_EYE = { up: 0.84, out: 0.28, down: 0.8,
+  /** (item 1386) through a figure of him out on the floor's jobs: as far on from its middle as puts its eyes as far on from its head as his
+   * own are from his at the fire, where he stands bent over it (his head 0.107 m on from his middle; the floor's figure stands upright, its
+   * head over its middle): by `out`, 0.5 m on from its head, its eyes were in the fridge as it took a drink out (shots/1386) */
+  standInOut: 0.2 }
+/** (item 1386) a following view handed from one figure of him to another (his own, one out on the floor's jobs): how long it's eased onto
+ * the new one's eyes (s); and scratch for it */
+const HANDOVER_S = 0.35, HAND_AIM = new THREE.Vector3()
 export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, heat, frame, onOffFire, onEat, onNotice, resetView, pins = false, view, onView, ai, prep = false, research, lang, spotOn, chefOf, crowdOf, crewOf, livingOf, guestsBy, onWalkOut, onVisit, onGuests, notes, inUse, phone, entriesOf, onOrderEntry,
   onOrder, onAddCharcoal, onSay, blessed = false, onDrink, dorm = false, onDormDrawn }: SceneProps) {
   const groups = useRef<(THREE.Group | null)[]>([])
@@ -279,7 +287,8 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
     if (id === 'top') return { pos: TOP_AT.clone().add(new THREE.Vector3(0, TOP_UP, 0)).addScaledVector(TOP_OPEN, 0.01), target: TOP_AT.clone() }
     if (id === 'free') return DISHES[active].roast ? { pos: OVERVIEW_POSITION.clone(), target: OVERVIEW_TARGET.clone() } : null
     const spot = VIEW_SPOTS.find((v) => v.id === id)
-    const anchor = spot?.anchor ? scene.getObjectByName(spot.anchor) : null
+    // (item 1386: a view that follows him, while a figure of him out on the floor's jobs stands in for his own: through that one's eyes)
+    const anchor = spot?.follow && FOLLOW_STAND_IN.obj?.parent ? FOLLOW_STAND_IN.obj : spot?.anchor ? scene.getObjectByName(spot.anchor) : null
     if (!spot || !anchor) return null
     const at = anchor.getWorldPosition(new THREE.Vector3())
     const floor = OVERVIEW_TARGET.y - 1.5
@@ -292,13 +301,19 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
     // out in front of him, his hands at the fire were behind the camera, never seen; from here what his hands do before him is in the
     // view's lower part, as one's own are)
     if (spot.follow) {
-      const frame = anchor.parent ?? anchor
+      // (item 1386: through a figure of him standing in for his own, his eyes as far up and out as on his own: by his own frame's units, not
+      // the bar's the floor's figures of him are in (by those, the view was 27 cm over his eyes))
+      const own = anchor === FOLLOW_STAND_IN.obj && spot.anchor ? scene.getObjectByName(spot.anchor) ?? anchor : anchor
+      const frame = own.parent ?? own
       frame.updateWorldMatrix(true, false)
       anchor.updateWorldMatrix(true, false)
       const p = anchor.position
       const fwd = new THREE.Vector3(0, 0, OWNER_FACING).transformDirection(anchor.matrixWorld).setY(0).normalize()
       const unit = frame.getWorldScale(new THREE.Vector3()).x
-      const eye = anchor.getWorldPosition(new THREE.Vector3()).setY(frame.localToWorld(new THREE.Vector3(p.x, p.y + BOSS_EYE.up, p.z)).y).addScaledVector(fwd, BOSS_EYE.out * unit)
+      const eye = own === anchor
+        ? anchor.getWorldPosition(new THREE.Vector3()).setY(frame.localToWorld(new THREE.Vector3(p.x, p.y + BOSS_EYE.up, p.z)).y)
+        : anchor.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, BOSS_EYE.up * unit, 0))
+      eye.addScaledVector(fwd, (own === anchor ? BOSS_EYE.out : BOSS_EYE.standInOut) * unit)
       return { pos: eye, target: eye.clone().addScaledVector(fwd, 1.6 * unit).add(new THREE.Vector3(0, -BOSS_EYE.down * unit, 0)) }
     }
     // (seen from the way the whole shop's overview looks in: from the open side of the room, so the walls are always behind what's seen,
@@ -450,6 +465,9 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
     }
   }, [gl, camera])
   const zoomDir = useRef(new THREE.Vector3())
+  /** (item 1386) which figure of him a following view is on (null: his own), whether it was on one last frame, and from the last hand-over:
+   * how long ago, where the view was and which way it looked */
+  const handover = useRef({ by: null as THREE.Object3D | null, on: false, t: HANDOVER_S, pos: new THREE.Vector3(), aim: new THREE.Vector3() })
   // (developer mode navigates without a middle button or Alt, for a Mac's trackpad and two-button mouse (the owner's): the left button on
   // empty space turns the view (on a piece or a handle it's theirs: what's under the pointer is r3f's hovered), Shift with it or the right
   // button pans, the wheel or a pinch dollies, two fingers on a trackpad pan (onWheel); Maya's Alt ways as before. A frames the whole shop)
@@ -567,12 +585,31 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
     const follow = VIEW_SPOTS.find((v) => v.id === view)?.follow && spotLock ? poseOf(view) : null
     // (first person: held to his eyes at once)
     if (c && follow) {
+      // (item 1386: handed from his own figure to one out on the floor's jobs, or back: from where the view was, eased onto the new one's
+      // eyes over HANDOVER_S, its facing turned the short way round (the two not stood quite as one, through his eyes it swung there at once);
+      // coming into the view, held to them at once)
+      const h = handover.current, by = FOLLOW_STAND_IN.obj
+      if (h.by !== by) {
+        h.by = by
+        if (h.on) { h.t = 0; h.pos.copy(camera.position); h.aim.copy(c.target).sub(camera.position) }
+      }
+      h.on = true
+      if (h.t < HANDOVER_S && !reducedMotion) {
+        h.t += delta
+        const s = Math.min(1, h.t / HANDOVER_S), e = s * s * (3 - 2 * s)
+        const aim = HAND_AIM.copy(follow.target).sub(follow.pos), len = aim.length()
+        const yaw0 = Math.atan2(h.aim.x, h.aim.z), yaw1 = Math.atan2(aim.x, aim.z)
+        const yaw = yaw0 + Math.atan2(Math.sin(yaw1 - yaw0), Math.cos(yaw1 - yaw0)) * e
+        const pitch = THREE.MathUtils.lerp(Math.atan2(h.aim.y, Math.hypot(h.aim.x, h.aim.z)), Math.atan2(aim.y, Math.hypot(aim.x, aim.z)), e)
+        follow.pos.lerpVectors(h.pos, follow.pos, e)
+        follow.target.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(len).add(follow.pos)
+      } else h.t = HANDOVER_S
       // (first person: held to his eyes every frame, no gliding after)
       camera.position.copy(follow.pos)
       c.target.copy(follow.target)
       c.update()
       homing.current = false
-    }
+    } else handover.current.on = false
     if (c && lockView) {
       // (held at camera 1: it glides there, and the controls are off so nothing drags it away)
       const pose = cameraOneOf(home.current, homeTarget, offsetOf('camera1'), rotationOf('camera1'))

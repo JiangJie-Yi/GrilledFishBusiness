@@ -12,6 +12,9 @@ const LAYER = 3
 const NEAR = 4.5
 /** what's within this of the mirror is drawn in it (its room and what's in it) */
 const REACH = 2.2
+/** (item 1386) the eye its programs are made for ahead of time (warm): only its layers count there, for which of the lights are in */
+const WARM_EYE = new THREE.Camera()
+WARM_EYE.layers.set(LAYER)
 
 const SHADER = {
   name: 'RoundMirror',
@@ -45,7 +48,12 @@ const SHADER = {
     }`,
 }
 
-export type Mirror = { glass: Reflector; tick: (scene: THREE.Scene, camera: THREE.Camera, frame: number) => boolean }
+export type Mirror = {
+  glass: Reflector
+  tick: (scene: THREE.Scene, camera: THREE.Camera, frame: number) => boolean
+  /** (item 1386) its picture's programs made now (how many things near it they're for, once they're ready) */
+  warm: (gl: THREE.WebGLRenderer, scene: THREE.Scene) => Promise<number>
+}
 
 /** a round mirror `r` across its radius, its face toward its own +z; tick() each frame says whether it's showing (else show the plain glass) */
 export function roundMirror(r: number): Mirror {
@@ -67,6 +75,19 @@ export function roundMirror(r: number): Mirror {
   glass.onBeforeRender = function (...args) { odd = !odd; if (odd || glass.forceUpdate) draw.apply(this, args) }
   const at = new THREE.Vector3(), eye = new THREE.Vector3(), face = new THREE.Vector3(), sphere = new THREE.Sphere()
   let swept = -1e9
+  // (what's come near it (a guest walked in), the people and the lights, put on its layer; `at` where it is)
+  const sweep = (scene: THREE.Scene) => {
+    scene.traverse((o) => {
+      if ((o as THREE.Light).isLight || (o as THREE.SkinnedMesh).isSkinnedMesh) { o.layers.enable(LAYER); return }
+      const m = o as THREE.Mesh
+      if (!m.isMesh || o === glass || !m.geometry) return
+      // (what's kept out of it: the toilets' warm boxes, item 733 (its picture has no stencil; the warm's laid on the glass where it hangs))
+      if (o.userData.noMirror) return
+      if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere()
+      sphere.copy(m.geometry.boundingSphere!).applyMatrix4(m.matrixWorld)
+      if (sphere.center.distanceTo(at) - sphere.radius < REACH) o.layers.enable(LAYER)
+    })
+  }
   const tick = (scene: THREE.Scene, camera: THREE.Camera, frame: number) => {
     glass.getWorldPosition(at)
     camera.getWorldPosition(eye)
@@ -77,21 +98,57 @@ export function roundMirror(r: number): Mirror {
     const d = to.length()
     const on = d < NEAR && to.dot(face) > 0.5 * d
     glass.visible = on
-    // (now and then while it shows: what's come near it (a guest walked in), the people and the lights, put on its layer)
+    // (now and then while it shows: what's come near it put on its layer)
     if (on && frame - swept > 60) {
       swept = frame
-      scene.traverse((o) => {
-        if ((o as THREE.Light).isLight || (o as THREE.SkinnedMesh).isSkinnedMesh) { o.layers.enable(LAYER); return }
-        const m = o as THREE.Mesh
-        if (!m.isMesh || o === glass || !m.geometry) return
-        // (what's kept out of it: the toilets' warm boxes, item 733 (its picture has no stencil; the warm's laid on the glass where it hangs))
-        if (o.userData.noMirror) return
-        if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere()
-        sphere.copy(m.geometry.boundingSphere!).applyMatrix4(m.matrixWorld)
-        if (sphere.center.distanceTo(at) - sphere.radius < REACH) o.layers.enable(LAYER)
-      })
+      sweep(scene)
     }
     return on
   }
-  return { glass, tick }
+  // (item 1386: its picture's drawn into a target of its own, in linear colour and not tone mapped (laid on the glass, the glass's shader
+  // does those), and three makes another program for each material drawn into it: made the first time it showed, 13 at once, the picture
+  // stopped 1.7 s as the eye first came near it (through the owner's own eyes on his way past the washroom to the drinks). What's near it
+  // put on its layer now and their programs for its target made, ahead of that; once the page's warming's done (scene/render/Prewarm's
+  // whenWarm), made alongside (compileAsync: the picture's not held for them))
+  const warm = (gl: THREE.WebGLRenderer, scene: THREE.Scene) => {
+    glass.updateWorldMatrix(true, false)
+    glass.getWorldPosition(at)
+    sweep(scene)
+    const near: THREE.Object3D[] = []
+    scene.traverse((o) => {
+      if (o === glass || !o.layers.isEnabled(LAYER)) return
+      if ((o as THREE.Mesh).isMesh || (o as THREE.Points).isPoints || (o as THREE.Line).isLine || (o as THREE.Sprite).isSprite) near.push(o)
+    })
+    // (those alone, not what's under them: a stand-in whose walk is that list)
+    const these = new THREE.Object3D()
+    these.traverse = (f) => { for (const o of near) f(o) }
+    const was = gl.getRenderTarget()
+    gl.setRenderTarget(glass.getRenderTarget())
+    let made: Promise<unknown>
+    try { made = gl.compileAsync(these, WARM_EYE, scene) } catch (e) { made = Promise.reject(e) } finally { gl.setRenderTarget(was) }
+    return made.then(() => {
+      // (and drawn into once, from a step in front of it, all that's on its layer drawn whether or not it's in that view (frustumCulled off
+      // for it): ANGLE makes a program's part for what it's drawn with the first time it's drawn, and with the programs made already the
+      // picture still stopped 0.08 s as the eye first came near it)
+      const was: [THREE.Object3D, boolean][] = []
+      scene.traverse((o) => { if (o !== glass && o.layers.isEnabled(LAYER)) { was.push([o, o.frustumCulled]); o.frustumCulled = false } })
+      const shown = glass.visible
+      try {
+        glass.updateWorldMatrix(true, false)
+        glass.getWorldPosition(at)
+        face.set(0, 0, 1).transformDirection(glass.matrixWorld)
+        const view = new THREE.PerspectiveCamera(60, 1, 0.05, 20)
+        view.position.copy(at).addScaledVector(face, 1)
+        view.lookAt(at)
+        view.updateMatrixWorld()
+        glass.forceUpdate = true
+        glass.onBeforeRender(gl, scene, view, glass.geometry, glass.material as THREE.Material, null as unknown as THREE.Group)
+      } finally {
+        for (const [o, c] of was) o.frustumCulled = c
+        glass.visible = shown
+      }
+      return near.length
+    }).catch((e: unknown) => { console.error('[mirror] warm', e); return 0 })
+  }
+  return { glass, tick, warm }
 }
