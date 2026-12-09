@@ -2,6 +2,7 @@
 // stand first, then their way at their own pace, giving way to whoever's just ahead; going out, a pause at the door turned back to the
 // room with a nod, and through it fading; coming in, through the door fading in, and on to their place. Each walker (Roasting's crew,
 // GuestBar3D's servers and stock keeper) steps its own along in its own frame; where they all are in the world is kept here, to keep apart.
+// (Item 1391: those who live upstairs, by the staff's door, not faded: on up the stair behind it past the nod, and down it coming in.)
 import * as THREE from 'three'
 import { FADE_S, NOD_S, yieldTo } from '@/game/staff/commute'
 import { clockIn, clockOut, comingIn, STAFF_TALK, SWITCH_SPOT } from '@/game/world/shopState'
@@ -31,6 +32,11 @@ export type Trip = {
   nod: number
   /** going out: how long (s) they've been in the doorway, fading */
   door?: number
+  /** (item 1391) a way on up the stair behind the staff's door or down it first (those who live upstairs): its point a step before the door
+   * (its index; going out the nod's there, turned back to the room, then on through the door and up the stair, not faded out; coming in, down
+   * from the top of the stair and through the door to it and on, not faded in), and how far along the way that is */
+  stair?: number
+  toDoor?: number
   done: boolean
   /** where they were in the world last step (which way they're going, for giving way) */
   last: THREE.Vector3 | null
@@ -40,10 +46,13 @@ export type Trip = {
 }
 
 const lengthOf = (w: THREE.Vector3[]) => w.reduce((s, p, i) => (i ? s + p.distanceTo(w[i - 1]) : 0), 0)
-export function makeTrip(id: string, dir: 'out' | 'in', way: THREE.Vector3[], wait: number, pace: number): Trip {
+/** `stair` (item 1391): the way's point a step before the staff's door, the way on through it and up the stair behind it past there (out) or
+ * down it and through the door to there first (in) */
+export function makeTrip(id: string, dir: 'out' | 'in', way: THREE.Vector3[], wait: number, pace: number, stair?: number): Trip {
   // (item 1026: on their way in to work, so on duty for the pointer)
   if (dir === 'in') comingIn(id)
-  return { id, dir, way, len: lengthOf(way), d: 0, t: 0, wait, pace, nod: 0, done: false, last: null }
+  const st = stair !== undefined && stair > 0 && stair < way.length - 1 ? stair : undefined
+  return { id, dir, way, len: lengthOf(way), d: 0, t: 0, wait, pace, nod: 0, done: false, last: null, stair: st, toDoor: st !== undefined ? lengthOf(way.slice(0, st + 1)) : undefined }
 }
 /** a point and the way's direction so far along it */
 function along(w: THREE.Vector3[], d: number) {
@@ -92,7 +101,10 @@ export function tripStep(tr: Trip, dt: number, speed: number, world: (v: THREE.V
   tr.t += dt
   const n = tr.way.length
   // (the last stretch going out, the first coming in: through the doorway)
-  const doorLen = n > 1 ? tr.way[n - 1].distanceTo(tr.way[n - 2]) : 0, inLen = n > 1 ? tr.way[1].distanceTo(tr.way[0]) : 0
+  // (item 1391: by the staff's door, the stair behind it: from its plane on up it going out, down it to there coming in)
+  const st = tr.stair, toDoor = tr.toDoor ?? 0
+  const doorLen = st !== undefined ? tr.len - toDoor : n > 1 ? tr.way[n - 1].distanceTo(tr.way[n - 2]) : 0
+  const inLen = st !== undefined ? toDoor : n > 1 ? tr.way[1].distanceTo(tr.way[0]) : 0
   const lamp = lampStep(tr, dt, speed, world, inLen)
   if (lamp) return lamp
   if (tr.t < tr.wait) {
@@ -104,7 +116,8 @@ export function tripStep(tr: Trip, dt: number, speed: number, world: (v: THREE.V
   if (atDoor && tr.nod < NOD_S) {
     // (turned back to the room, a nod: then through the door)
     tr.nod += dt
-    const p = tr.way[n - 2].clone(), back = tr.way[Math.max(0, n - 3)].clone().sub(p)
+    const at = st ?? n - 2
+    const p = tr.way[at].clone(), back = tr.way[Math.max(0, at - 1)].clone().sub(p)
     const k = Math.min(1, tr.nod / NOD_S)
     return { p, yaw: Math.atan2(back.x, back.z), vis: 1, shown: true, nod: Math.sin(Math.PI * k), stretch: false, walking: false }
   }
@@ -112,10 +125,11 @@ export function tripStep(tr: Trip, dt: number, speed: number, world: (v: THREE.V
   // (face to face, only the one of the two whose name comes later gives way: both did, and the two crept past each other)
   // (not in the doorway, though: one held up there by whoever was through it before them (or a place left of someone gone) stood in it
   // faded to nothing, never out, and the shop waited its 40 s for them to go)
+  // (item 1391: up the stair behind the staff's door, not faded: giving way to one before them on it as anywhere, not to walk into them)
   let slow = 1
   const me = world(along(tr.way, tr.d).p)
   const go = tr.last ? me.clone().sub(tr.last).setY(0) : new THREE.Vector3()
-  if (go.lengthSq() > 1e-10 && !atDoor) {
+  if (go.lengthSq() > 1e-10 && !(atDoor && st === undefined)) {
     go.normalize()
     for (const [id, o] of COMMUTERS) {
       if (id === tr.id) continue
@@ -133,14 +147,14 @@ export function tripStep(tr: Trip, dt: number, speed: number, world: (v: THREE.V
   tr.d = Math.min(tr.len, tr.d + dt * speed * tr.pace * slow * (inDoor ? 0.7 : 1))
   const { p, dir } = along(tr.way, tr.d)
   let vis = 1
-  if (tr.dir === 'out' && atDoor) {
+  if (tr.dir === 'out' && atDoor && st === undefined) {
     // (a fade no quicker than FADE_S, however short the doorway or quick the game: through it, they stand on there till they're gone (they
     // were let go at the doorway's far end half seen, a blink out of sight, the owner saw them vanish))
     tr.door = (tr.door ?? 0) + dt
     vis = Math.max(0, 1 - (tr.d - (tr.len - doorLen)) / Math.max(1e-4, doorLen), 1 - tr.door / FADE_S)
   }
-  if (tr.dir === 'in' && tr.d < inLen) vis = Math.min(1, tr.d / Math.max(1e-4, inLen))
-  if ((tr.d >= tr.len && (tr.dir !== 'out' || vis <= 0)) || (tr.dir === 'out' && atDoor && (tr.door ?? 0) >= FADE_S && vis <= 0.02)) {
+  if (tr.dir === 'in' && tr.d < inLen && st === undefined) vis = Math.min(1, tr.d / Math.max(1e-4, inLen))
+  if ((tr.d >= tr.len && (tr.dir !== 'out' || vis <= 0 || st !== undefined)) || (tr.dir === 'out' && atDoor && st === undefined && (tr.door ?? 0) >= FADE_S && vis <= 0.02)) {
     tr.done = true
     COMMUTERS.delete(tr.id)
     // (in at their place: clocked in; out of the door or up the stair: clocked out (item 336: paid from then till then, not from the opening))

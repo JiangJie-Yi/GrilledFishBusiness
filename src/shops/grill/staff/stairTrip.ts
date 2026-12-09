@@ -7,7 +7,7 @@
 // group: its x, from the pane at -0.004, is the stair's depth; its z is the stair's along).
 
 import * as THREE from 'three'
-import { carryTilt, hopY, stairDown, stairUp } from '@/game/staff/stairWay'
+import { STAIR_GAIT, carryTilt, hopY, stairDown, stairUp, type StairGait } from '@/game/staff/stairWay'
 
 /** the door's pane, back from its group's middle into the room (dining/staffDoor's stair pane, at -0.004) */
 const PANE = -0.004
@@ -17,16 +17,55 @@ export const STAIR_PAST = 0.4
 /**
  * The stair behind the staff's door drawn after everything else that's opaque, in turn (the groups' order: three draws a group's meshes in
  * its order): its picture, the doorway marked where it's seen (STAIR_DRAWN, dining/staffDoor's); the depth of what it shows there (+1);
- * whoever's going through the door or up or down it (the owner's groups, +2), seen there before the steps, the walls, the ceiling behind
- * them and hidden by those before them; the pane's own depth back again and the mark gone (+3), for what's see-through, drawn after, to be
- * hidden by it as before
+ * whoever's going through the door or up or down it and isn't wholly through yet (+2: stairTurn's), seen there before the steps, the walls,
+ * the ceiling behind them and hidden by those before them, and in the room where they still are; the doorway held (+3: what's drawn next
+ * only where it's seen, dining/staffDoor's); whoever's wholly through (+4), seen only there, not out on the lot behind the wall where they
+ * really are; the pane's own depth back again and the mark gone (+5), for what's see-through, drawn after, to be hidden by it as before.
+ * (Item 1391: the owner was the only one up it and was held to the doorway as he was wholly through, all of what's drawn at +2 with him;
+ * one of the staff at the door behind another wholly through would have been cut off at the doorway's edge, the half still in the room)
  */
 export const STAIR_DRAWN = 2000
-/** (Boss's, each frame) whether the owner's at the staff's door going through it or on the stair behind (`through`: the stair drawn in turn
- * with him, STAIR_DRAWN), and wholly through it (`deep`): drawn then only where its doorway's seen (dining/staffDoor), not where he really
- * is, out on the lot behind that wall */
+/** (item 1391) the turn one at the staff's door or on the stair behind it is drawn in (STAIR_DRAWN's): wholly through it or not */
+export const stairTurn = (deep: boolean) => STAIR_DRAWN + (deep ? 4 : 2)
+/** (dining/staffDoor's, each frame and as it's drawn) whether anyone's at the staff's door going through it or on the stair behind (`through`:
+ * the stair drawn in turn with them, STAIR_DRAWN), and anyone wholly through it (`deep`): drawn then only where its doorway's seen, not where
+ * they really are, out on the lot behind that wall. Item 1391: all of them (atStair), the owner's alone overwritten each frame before */
 export const STAIR_SEEN = { through: false, deep: false }
-if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __stairSeen: STAIR_SEEN })
+/** (item 1391) each one at the staff's door or on the stair behind it (the owner, those of the staff who live upstairs): their id, whether
+ * wholly through, and the door's frame they last said so in (DOOR_FRAME). A few at most: a list looked through by index, nothing new made a
+ * frame (a Map's iterator was, each frame the door asked, anyone there or not) */
+const AT_STAIR: { id: string; deep: boolean; at: number }[] = []
+/** (item 1391) the door's frames, one each time it asks in its own frame (stairSeenNow(true), dining/staffDoor's useFrame) */
+let DOOR_FRAME = 0
+/** (item 1391) one not heard from in more of the door's frames than this is let go of: gone mid-way (drawn afresh, the page left), or not
+ * drawn. By the door's frames, not the clock: by 250 ms, a frame of a third of a second (as one of them came in to work) let everyone go
+ * for a frame, the doorway not held, whoever was wholly through hidden by the door's pane (tests/e2e/_stairs1391.mjs outside git) */
+const STAIR_STALE = 2
+const claimOf = (id: string) => {
+  for (let k = 0; k < AT_STAIR.length; k++) if (AT_STAIR[k].id === id) return k
+  return -1
+}
+/** (item 1391; each one's own, each frame) `id` at the staff's door or on the stair behind it (`on`: within a step of its pane, in front or
+ * behind), and wholly through it (`deep`); not, let go of */
+export function atStair(id: string, on: boolean, deep: boolean) {
+  const k = claimOf(id)
+  if (!on) { if (k >= 0) AT_STAIR.splice(k, 1); return }
+  if (k >= 0) { AT_STAIR[k].deep = deep; AT_STAIR[k].at = DOOR_FRAME } else AT_STAIR.push({ id, deep, at: DOOR_FRAME })
+}
+/** (item 1391) STAIR_SEEN as everyone has it just now; `frame`: asked in the door's own frame (once a frame), a frame of its on */
+export function stairSeenNow(frame = false) {
+  if (frame) DOOR_FRAME++
+  let through = false, deep = false
+  for (let k = AT_STAIR.length - 1; k >= 0; k--) {
+    const c = AT_STAIR[k]
+    if (DOOR_FRAME - c.at > STAIR_STALE) { AT_STAIR.splice(k, 1); continue }
+    through = true
+    if (c.deep) deep = true
+  }
+  STAIR_SEEN.through = through; STAIR_SEEN.deep = deep
+  return STAIR_SEEN
+}
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __stairSeen: STAIR_SEEN, __atStair: AT_STAIR })
 
 /** the staff door's group in the scene `o` is in (named 'staff-door', dining/staffDoor), looked up once a scene */
 const DOORS = new WeakMap<THREE.Object3D, THREE.Object3D>()
@@ -63,11 +102,11 @@ export function stairWayDown(door: THREE.Object3D, par: THREE.Object3D, doorIn: 
 }
 const Q = new THREE.Vector3(), Q2 = new THREE.Vector3()
 /** where he is on it (`p`, `par`'s frame): how far back behind the door's pane (the stair's units; before it, less than 0), and how high he
- * stands there (`par`'s frame): a hop a tread (hopY) */
-export function onStair(door: THREE.Object3D, par: THREE.Object3D, p: THREE.Vector3, out: { y: number; back: number }) {
+ * stands there (`par`'s frame): a hop a tread (hopY), as `gait` hops (the owner's, or the staff's: item 1391) */
+export function onStair(door: THREE.Object3D, par: THREE.Object3D, p: THREE.Vector3, out: { y: number; back: number }, gait: StairGait = STAIR_GAIT.owner) {
   const q = inStair(door, par, p, Q)
   out.back = q.z
-  q.y = hopY(q.z)
+  q.y = hopY(q.z, gait)
   out.y = fromStair(door, par, q, Q2).y
   return out
 }

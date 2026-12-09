@@ -20,7 +20,7 @@ import { getLights } from '@/scene/render/lightsStore'
 import { BOARD_CLEAN_S, boardDirt, fireAct, shutAct } from '@/game/staff/bossChores'
 import { DrinkBottle } from '@/shops/grill/dining/bottles'
 import { STAFF_W } from '@/shops/grill/dining/staffDoor'
-import { STAIR_DRAWN, STAIR_SEEN, carryTiltAt, drawnInTurn, onStair, shadowsCast, staffDoorOf, stairWayDown, stairWayUp } from '@/shops/grill/staff/stairTrip'
+import { atStair, carryTiltAt, drawnInTurn, onStair, shadowsCast, staffDoorOf, stairTurn, stairWayDown, stairWayUp } from '@/shops/grill/staff/stairTrip'
 import { STAIR_LOAD } from '@/game/staff/stairWay'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
 import { BAR_GATES, BOSS_BED, CAT_FEED, CAT_FIGHT, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, OWNER_GRILL, OWNER_OUT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
@@ -356,6 +356,10 @@ const doorAt = (pts: THREE.Vector3[], ix: number, up: boolean) => {
   const leg = up ? pts[ix].distanceTo(pts[ix - 1]) : pts[ix + 1].distanceTo(pts[ix])
   return { pts, at: up ? to - leg * DOOR_BACK : to + leg * DOOR_BACK, leg, since: -1, stair: up ? 'up' as const : 'down' as const, ix }
 }
+/** (item 1391) the staff's door on his way turned back (`pts`: the way he came on, reversed, `len` long): as far from its other end, and the
+ * stair behind it the other way about (up it on the way he came, down it first now) */
+const doorBack = (dr: NonNullable<BedTrip['door']>, pts: THREE.Vector3[], len: number): NonNullable<BedTrip['door']> =>
+  dr.stair && dr.ix !== undefined ? doorAt(pts, pts.length - 1 - dr.ix, dr.stair !== 'up') : { pts, at: len - dr.at, leg: dr.leg, since: -1 }
 /** (item 1366) from how far before the staff door's pane he's drawn in turn with the stair behind it (its units: his front, his futon out
  * before him), and from how far behind it he's wholly through (his back's half, a margin; leant back with his futon up the stair, his head's
  * back so much more): drawn then only where its doorway's seen */
@@ -1802,7 +1806,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   useEffect(() => () => { CAT_FEED.coming = false; CAT_FEED.free = false }, [])
   // (item 1366: gone (drawn afresh) on the stair: not there for the stair's pane any more, nor his futon in his arms drawn in turn with it)
   useEffect(() => () => {
-    STAIR_SEEN.through = false; STAIR_SEEN.deep = false
+    atStair('owner', false, false)
     const fo = BOSS_BED.futon.obj
     if (fo) { drawnInTurn(fo, 0); shadowsCast(fo, true) }
   }, [])
@@ -2082,6 +2086,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   /** what floats over him (his words, gulps, coins): drei's Html draws them whether he's shown or not, so with him out on the floor his
    * words hung on at his empty place; hidden with him */
   const floats = useRef(new Set<HTMLElement>())
+  /** (item 1391) whether he's wholly through the staff's door, on the stair behind it (his own: stairTrip's STAIR_SEEN is anyone's now) */
+  const stairDeepNow = useRef(false)
   const floatEl = useCallback((el: HTMLElement | null) => { if (el) floats.current.add(el) }, [])
   useFrame(({ clock }) => {
     const m = mover.current
@@ -2096,7 +2102,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     for (const el of floats.current) {
       if (!el.isConnected) { floats.current.delete(el); continue }
       // (item 1366: nor while he's wholly through the staff's door, on the stair behind it: up behind the wall over the door, mostly)
-      const vis = m.visible && !own && !STAIR_SEEN.deep ? '' : 'hidden'
+      const vis = m.visible && !own && !stairDeepNow.current ? '' : 'hidden'
       if (el.style.visibility !== vis) el.style.visibility = vis
     }
     // (always solid (the owner's, 2026-11-10): he faded to a dithered ghost of himself whenever he stood between the camera and what it was
@@ -2751,6 +2757,26 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // (item 1364, the owner's 「折好的被子改成抱著走」: and his futon in his arms, put away behind the door as he changes; `stow`: in his clothes
     // already (to bed in them), only to put it away there. With it, he's turned square to the doorway first, out in the room on its line, and
     // straight in through it from there (CARRY_TURN))
+    // (item 1391, the 1366 report's 「還沒修的」: his way up to behind the staff's door (bossBed's `up`: for his bath, to her) or to it from
+    // where he is (to change for the night) on up the stair behind it, through the opening at its top and out of sight past its wall, as of
+    // a morning (toDress); and the staff's door on it. They ended a step behind the door, where he was drawn no more)
+    const upTheStair = (pts: THREE.Vector3[]) => {
+      const door = m.parent ? staffDoorOf(m) : null, ix = pts.length - 1
+      if (door && m.parent) pts.push(...stairWayUp(door, m.parent, pts[ix], STAFF_W / 2))
+      const len = lengthOf(pts)
+      return { pts, len, door: door ? doorAt(pts, ix, true) : doorLast(pts, len) }
+    }
+    // (item 1391: back the way he came from up the stair (his bath, her, his nightwear): down it first, from past the opening's wall at its top
+    // where he is, turned down it there out of sight, and out through the staff's door; it was from behind the door, where he'd gone from sight)
+    const backDown = () => {
+      const dr = bd.door, was = bd.pts
+      bd.phase = 'back'; bd.pts = was.slice().reverse(); bd.d = 0; BOSS_BODY.bed = 'off'
+      bd.door = dr && dr.pts === was ? doorBack(dr, bd.pts, bd.len) : doorFirst(bd.pts)
+      if (bd.door.stair && bd.pts.length > 1) {
+        const a = bd.pts[0], b = bd.pts[1]
+        s.x = a.x; s.z = a.z; s.y = a.y; s.yaw = Math.atan2(b.x - a.x, b.z - a.z)
+      }
+    }
     const toDress = (rush: boolean, stow = false) => {
       const par = m.parent, frame = BOSS_BED.frame
       if (!par || !frame) return false
@@ -2800,8 +2826,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // ---- (item 1352, the owner's 「老闆在休息時，如果有洗澡一定得換衣服」: his bath had tonight and up again after it (woken, called to his
     // fire: changed into his day's clothes behind the staff's door, item 1343), off to bed again later he went straight to his futon in them and
     // slept in them) to the staff's door first from where he is, round all that's in the room (BOSS_BED.route), and through it to the stair's
-    // foot behind it, where he changes into his nightwear out of sight ('undressing'); then out and down to his futon the way he comes from his
-    // bath (downToFuton). A word as he sets off
+    // foot behind it, where he changes into his nightwear out of sight ('undressing'; item 1391: up the stair behind it, past the opening at
+    // its top, as of a morning); then down and out to his futon the way he comes from his bath (downToFuton). A word as he sets off
     const toUndress = (w: BossBedWay) => {
       const par = m.parent, frame = BOSS_BED.frame
       if (!par || !frame) return false
@@ -2813,26 +2839,30 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       pts[0].copy(here)
       pts[pts.length - 1].copy(at.front)
       pts.push(at.door.clone())
-      bd.pts = pts; bd.len = lengthOf(pts); bd.d = 0; bd.t = 0
-      bd.door = doorLast(pts, bd.len)
+      const up = upTheStair(pts)
+      bd.pts = up.pts; bd.len = up.len; bd.d = 0; bd.t = 0
+      bd.door = up.door
       bd.bathW = w; bd.rush = false; bd.home = false; bd.morning = false; bd.goPts = undefined
       bd.lie = 0; bd.legs = 0; bd.lean = 0
       bd.phase = 'toUndress'
       BOSS_BODY.bed = 'going'; BOSS_BODY.since = performance.now()
-      BOSS_BED.wayW = pts.map((p) => par.localToWorld(p.clone()))
+      BOSS_BED.wayW = up.pts.map((p) => par.localToWorld(p.clone()))
       setSay({ text: pick3('澡洗過了，換上睡衣再睡。', '風呂は済んだし、寝間着に着替えて寝るか。', "Bath's done. Into my nightclothes, then bed."), key: Date.now() })
       return true
     }
     // (item 1287: down from his bath, in his nightwear, from the staff's door's mouth round all that's there to where he stands at his futon's
     // foot (bossBed's `down`), the futon laid there; item 1352: the same from behind the door, changed into his nightwear there)
+    // (item 1391: down the stair behind it first, from past the opening's wall at its top where he was, out of sight, turned down it there)
     const downToFuton = (w: BossBedWay) => {
       const frame = BOSS_BED.frame, par = m.parent
       if (!frame || !par) return false
       setBossYukata(true)
       const mine = (p: THREE.Vector3) => par.worldToLocal(frame.localToWorld(p.clone()))
-      bd.pts = w.down.map(mine)
+      const door = staffDoorOf(m), down = door ? stairWayDown(door, par, mine(w.door), STAFF_W / 2) : []
+      bd.pts = [...down, ...w.down.map(mine)]
       bd.len = lengthOf(bd.pts)
-      bd.door = doorFirst(bd.pts)
+      bd.door = down.length ? doorAt(bd.pts, down.length, false) : doorFirst(bd.pts)
+      if (down.length) { const a = bd.pts[0], b = bd.pts[1]; s.x = a.x; s.z = a.z; s.y = a.y; s.yaw = Math.atan2(b.x - a.x, b.z - a.z) }
       bd.d = 0; bd.t = 0; bd.lie = 0
       bd.foot = mine(w.foot); bd.head = mine(w.head)
       bd.bar = bd.foot.distanceTo(bd.head) / FUTON.L
@@ -2874,21 +2904,21 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         TO_BED.now = false
         const mine = (p: THREE.Vector3) => m.parent!.worldToLocal(frame.localToWorld(p.clone()))
         // (his way to the staff's door and through it (item 1287: its own, by whichever of the bar's gates is the shorter way to it; it was his
-        // way to his futon as far as its last turn, by its foot, and back from there to the door))
-        const pts = w.up.map(mine)
+        // way to his futon as far as its last turn, by its foot, and back from there to the door); item 1391: and on up the stair behind it)
+        const up = upTheStair(w.up.map(mine))
         // (item 1244: his bath up there first, then to her; his turn waited for at his round if it's taken)
         const nowB = minutesNow()
         if (bathWait.current) bathWait.current.then = 'her'
         else if (!bathedTonight(BATH_NIGHT, OWNER_BATH, nowB)) {
-          const travel = walkMinutes(lengthOf(pts))
+          const travel = walkMinutes(up.len)
           const slot = bookBath(BATH_NIGHT, OWNER_BATH, nowB + travel, nowB)
           bathWait.current = { then: 'her', travel, since: performance.now() }
           if (slot.from - travel > nowB + 1) setSay({ text: pick3('浴室有人在用，先做別的。', '風呂は使用中か。先に他のことを。', "Someone's in the bath. Something else first."), key: Date.now() })
         } else {
-          bd.pts = pts
-          bd.len = lengthOf(bd.pts)
+          bd.pts = up.pts
+          bd.len = up.len
           bd.d = 0; bd.t = 0; bd.lie = 0
-          bd.phase = 'up'; bd.door = doorLast(bd.pts, bd.len)
+          bd.phase = 'up'; bd.door = up.door
           BOSS_BODY.bed = 'going'; BOSS_BODY.since = performance.now()
         }
       }
@@ -2938,7 +2968,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       const nowB = minutesNow()
       if (w && !bathedTonight(BATH_NIGHT, OWNER_BATH, nowB)) {
         const mine = (p: THREE.Vector3) => m.parent!.worldToLocal(frame.localToWorld(p.clone()))
-        const travel = walkMinutes(lengthOf(w.up.map(mine)))
+        const travel = walkMinutes(upTheStair(w.up.map(mine)).len)
         const slot = bookBath(BATH_NIGHT, OWNER_BATH, nowB + travel, nowB)
         bathWait.current = { then: 'bed', travel, since: performance.now() }
         if (slot.from - travel > nowB + 1) setSay({ text: pick3('浴室有人在用，先做別的。', '風呂は使用中か。先に他のことを。', "Someone's in the bath. Something else first."), key: Date.now() })
@@ -2980,12 +3010,12 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         const w = BOSS_BED.way(frame.worldToLocal(m.getWorldPosition(new THREE.Vector3())))
         if (w) {
           const mine = (p: THREE.Vector3) => m.parent!.worldToLocal(frame.localToWorld(p.clone()))
-          const pts = w.up.map(mine), len = lengthOf(pts)
+          const { pts, len, door: upDoor } = upTheStair(w.up.map(mine))
           const travel = walkMinutes(len)
           const sl = nowB + travel > slot.from + 2 ? rebookBath(BATH_NIGHT, OWNER_BATH, nowB + travel, nowB) : slot
           if (sl.from - travel <= nowB + 0.5) {
             bd.pts = pts; bd.len = len; bd.d = 0; bd.t = 0; bd.lie = 0
-            bd.phase = 'bathUp'; bd.bathW = w; bd.door = doorLast(pts, len)
+            bd.phase = 'bathUp'; bd.bathW = w; bd.door = upDoor
             BOSS_BATH.then = bw.then
             bathWait.current = null
             TO_BED.now = false
@@ -3068,7 +3098,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         if ((bd.phase === 'toPray' || bd.phase === 'fromPray') && prayCalledOff()) { /* (turned back: on below along it) */ }
         // (along his way; wanted on the way there, he turns back)
         // (item 1352: and on his way to the staff's door to change for the night, in his day's clothes still)
-        if ((bd.phase === 'go' || bd.phase === 'up' || bd.phase === 'bathUp' || bd.phase === 'toUndress') && (BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since)) {
+        // (item 1391: not while he's on the stair still, coming down it before the staff's door: seen to once he's through it, in the room)
+        const downStair = bd.door?.pts === bd.pts && bd.door.stair === 'down' && bd.d < bd.door.at
+        if ((bd.phase === 'go' || bd.phase === 'up' || bd.phase === 'bathUp' || bd.phase === 'toUndress') && !downStair && (BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since)) {
           // (item 1244: on his way up to his bath, his turn given up: booked again when he's next off to bed)
           if (bd.phase === 'bathUp') BATH_NIGHT.slots.delete(OWNER_BATH)
           // (item 1287: down from his bath, on his way from the staff's door to his futon: home from where he is, out of his yukata; item 1343:
@@ -3077,8 +3109,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           else {
             const was = bd.pts
             bd.phase = 'back'; bd.pts = bd.pts.slice().reverse(); bd.d = Math.max(0, bd.len - bd.d)
-            // (item 1287: the staff's door on it, as far from its other end)
-            if (bd.door?.pts === was) bd.door = { pts: bd.pts, at: bd.len - bd.door.at, leg: bd.door.leg, since: -1 }
+            // (item 1287: the staff's door on it, as far from its other end; item 1391: up the stair behind it, down it again first)
+            if (bd.door?.pts === was) bd.door = doorBack(bd.door, bd.pts, bd.len)
           }
         }
         // (item 1213: wanted on his way to the till (the shop opening, the player at his fire): back the way he came, the drawer left as it is)
@@ -3386,13 +3418,13 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           STAFF_DOOR_HOLD.until = performance.now() + 1500
         } else if (!at) { bd.nightwear = false; bd.rush = false; bd.stow = false; offUp() }
       } else if (bd.phase === 'undressing') {
-        // (item 1352: behind the staff's door (the stair's pane in its doorway hides him), out of his clothes and into his nightwear, his
+        // (item 1352: behind the staff's door (item 1391: up the stair behind it, past the opening at its top), out of his clothes and into his nightwear, his
         // tenugui off, as long as he takes to dress of a morning; then out and down to his futon as from his bath (downToFuton). Wanted
         // meanwhile (the shop opening, the player at his fire): out again the way he went in, in his clothes still, back to his fire)
         bd.t += dt
         const w = bd.bathW
         if (BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since || open || !w) {
-          bd.phase = 'back'; bd.pts = bd.pts.slice().reverse(); bd.d = 0; BOSS_BODY.bed = 'off'; bd.door = doorFirst(bd.pts)
+          backDown()
           STAFF_DOOR_HOLD.until = performance.now() + 900
         } else if (bd.t >= changeS(false) && downToFuton(w)) {
           setSay({ text: pick3('換好了，睡覺睡覺。', 'よし、着替えた。寝るか。', 'There. Bed.'), key: Date.now() })
@@ -3412,7 +3444,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         if (BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since) {
           BOSS_BATH.up = false; setBossYukata(false)
           if (slot && slot.to > nowB) BATH_NIGHT.slots.delete(OWNER_BATH)
-          bd.phase = 'back'; bd.pts = bd.pts.slice().reverse(); bd.d = 0; BOSS_BODY.bed = 'off'; bd.door = doorFirst(bd.pts)
+          backDown()
           STAFF_DOOR_HOLD.until = performance.now() + 900
         } else if (!slot || nowB >= slot.to) {
           if (BOSS_BATH.then === 'her') {
@@ -3423,7 +3455,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
             // (item 1287: from the door's mouth round all that's there to where he stands at its foot (bossBed's `down`), in his yukata)
             downToFuton(w)
             setSay({ text: pick3('啊～洗完澡真舒服。', 'ああ～、いい湯だった。', 'Ahh, that was a good soak.'), key: Date.now() })
-          } else { BOSS_BATH.up = false; bd.phase = 'back'; bd.pts = bd.pts.slice().reverse(); bd.d = 0; BOSS_BODY.bed = 'off'; bd.door = doorFirst(bd.pts); STAFF_DOOR_HOLD.until = performance.now() + 900 }
+          } else { BOSS_BATH.up = false; backDown(); STAFF_DOOR_HOLD.until = performance.now() + 900 }
         }
       } else if (bd.phase === 'upstairs') {
         // (up there with her: rested as if asleep (App's bossRest); down the stair as she wakes, or wanted, and back the way he came)
@@ -3432,7 +3464,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           NIGHT_WITH.up = false
           // (item 1244: out of his yukata up there before he's down)
           BOSS_BATH.up = false; setBossYukata(false)
-          bd.phase = 'back'; bd.pts = bd.pts.slice().reverse(); bd.d = 0; BOSS_BODY.bed = 'off'; bd.door = doorFirst(bd.pts)
+          backDown()
           STAFF_DOOR_HOLD.until = performance.now() + 900
         }
       } else if (bd.phase === 'lay') {
@@ -3898,14 +3930,17 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     m.rotation.y = s.yaw
     // (item 1366: coming to the staff's door to go up the stair behind it, on it, down it and out: drawn in turn with its pane (stairTrip's
     // STAIR_DRAWN); wholly through, only where its doorway's seen, his shadow off (out on the lot behind that wall, where he really is))
+    // (item 1391: one of those at it, the stair's pane as all of them have it (stairTrip's atStair: those of the staff who live upstairs too);
+    // wholly through, drawn after its doorway's held, not with those at it still half in the room (stairTurn))
     const stairOn = stairBack > -STAIR_NEAR, stairDeep = stairBack > STAIR_DEEP + STAIR_DEEP_LEANT * stairCarry
-    STAIR_SEEN.through = stairOn; STAIR_SEEN.deep = stairDeep
-    drawnInTurn(m, stairOn ? STAIR_DRAWN + 2 : 0)
+    atStair('owner', stairOn, stairDeep)
+    stairDeepNow.current = stairDeep
+    drawnInTurn(m, stairOn ? stairTurn(stairDeep) : 0)
     shadowsCast(m, !stairDeep)
     // (item 1366: and his futon in his arms (item 1364's), the same)
     if (ff.obj) {
       const held = ff.on && ff.held > 0
-      drawnInTurn(ff.obj, stairOn && held ? STAIR_DRAWN + 2 : 0); shadowsCast(ff.obj, !(stairDeep && held))
+      drawnInTurn(ff.obj, stairOn && held ? stairTurn(stairDeep) : 0); shadowsCast(ff.obj, !(stairDeep && held))
     }
     // (item 1264: where he is (last frame's, as drawn), and whether he's in the shop and his own just now, for a word with his staff with the
     // shop shut (staff/closedTalk's): not at his futon, the bath, the shrine or the till's seat on his way, not out to a cat, not carried, not
