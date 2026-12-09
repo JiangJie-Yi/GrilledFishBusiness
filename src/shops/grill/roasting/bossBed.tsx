@@ -16,6 +16,7 @@ import { kitchenOf, aisleCornerOf, aisleOf, FIGURES, KITCHEN_ROUTE, ALONG, staff
 import { whenWarm } from '@/scene/render/Prewarm'
 import { fromBar, toBar, floorAt, CHEF_AT, CHEF_YAW, BOSS_SCALE, BOSS_AISLE, BOSS_WALK, HEARTH_ZONES } from './kitchen'
 import { WALK_IJ } from './hearthGuard'
+import { FOLD_BACK } from '@/game/staff/futonBow'
 import { CASHIER_TURN } from './crew'
 
 /**
@@ -222,6 +223,10 @@ function futonFits(f: FloorMap, u: number, v: number, du: number, dv: number, ke
   // got up)
   const ou = u + du * (half + 0.14 * GRILL_SCALE), ov = v + dv * (half + 0.14 * GRILL_SCALE)
   if (f.taken(ou - STAND_CLEAR, ou + STAND_CLEAR, ov - STAND_CLEAR, ov + STAND_CLEAR)) return null
+  // (item 1378: and as far round where he stands to lay it out now, a step further back (FOLD_BACK, where item 1364 has him fold it); his
+  // way onto it is over the step he stood on before)
+  const nu = u + du * (half + FOLD_BACK * GRILL_SCALE), nv = v + dv * (half + FOLD_BACK * GRILL_SCALE)
+  if (f.taken(nu - STAND_CLEAR, nu + STAND_CLEAR, nv - STAND_CLEAR, nv + STAND_CLEAR)) return null
   const m = f.at(u, v), before = f.at(bu, bv)
   // (and that spot clear up to his height (the shop's map, his: item 652, the Tester window's: laid by the side counter, he stood up to fold it
   // under its top, 1.2 m up, and through a stool's seat going back); item 1287: and where he stands, as far round)
@@ -230,6 +235,8 @@ function futonFits(f: FloorMap, u: number, v: number, du: number, dv: number, ke
     if (tall.taken(tu - 0.15, tu + 0.15, tv - 0.15, tv + 0.15)) return null
     const o = f.at(ou, ov).sub(tall.at(0, 0)), su = o.dot(tall.U), sv = o.dot(tall.V)
     if (tall.taken(su - STAND_CLEAR, su + STAND_CLEAR, sv - STAND_CLEAR, sv + STAND_CLEAR)) return null
+    const n = f.at(nu, nv).sub(tall.at(0, 0)), nu2 = n.dot(tall.U), nv2 = n.dot(tall.V)
+    if (tall.taken(nu2 - STAND_CLEAR, nu2 + STAND_CLEAR, nv2 - STAND_CLEAR, nv2 + STAND_CLEAR)) return null
   }
   const corners = [-1, 1].flatMap((su) => [-1, 1].map((sv) => f.at(u + su * eu, v + sv * ev)))
   if (![m, ...corners, before].every(f.inRoom)) return null
@@ -359,7 +366,8 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
       // before it (0.8 m on), turned back to its foot, and was put back the step to where he stands as he began; and to it straight from where
       // he comes, round all that's there on the shop's map (roomWay, A*), else straight (item 652, the Tester window's: the futon laid by the
       // side counter, straight from the aisle's corner went through its stools and under its top))
-      const stand = foot.clone().lerp(head, -0.14 / FUTON.L)
+      // (item 1378: a step further back (FOLD_BACK), as Boss's `off` now: 0.14 off it, bowed over it, his belly went into the folded stack)
+      const stand = foot.clone().lerp(head, -FOLD_BACK / FUTON.L)
       const roundTo = (from: THREE.Vector3, to: THREE.Vector3) => {
         const a = g.localToWorld(onFloor(from)), b = g.localToWorld(onFloor(to))
         const w = roomWay(a, b)

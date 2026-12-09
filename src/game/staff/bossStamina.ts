@@ -33,7 +33,12 @@ export const wakesUp = (fatigue: number, wanted: boolean) => wanted || fatigue <
 /** laying it down and getting in (s): the mattress unrolled from its fold, the pillow put at its head, lying down onto it, the quilt pulled
  * over; then asleep */
 // (items 1110, 1111: lying down sat down first, then back; getting up the legs drawn in under him: each a breath longer, 1.0 and 0.7 they were)
-export const LAY_S = { unroll: 1.4, pillow: 0.5, lie: 1.5, cover: 0.9 }
+// (item 1378: the step onto it from a step further back off its foot (futonBow's FOLD_BACK: 0.36 off it, not 0.14) as quick as it was, LIE_STEP
+// of `lie` (0.45 it was); down onto it as before, 1.05)
+export const LAY_S = { unroll: 1.4, pillow: 0.5, lie: 1.73, cover: 0.9 }
+/** (item 1378) of laying it down's `lie` (s): the step onto it to where his feet go, turned round (FOLD_BACK off its foot to Boss's FEET_IN on
+ * it, 0.65 of the bar's units, at the 0.43 in 0.45 s it was); the rest of it is down onto his back */
+export const LIE_STEP = 0.68
 export type LayPhase = 'unroll' | 'pillow' | 'lie' | 'cover' | 'asleep'
 /** where in laying it down he is, `t` seconds after he's reached its place: the phase, and how far through it (0..1) */
 export function layBeat(t: number): { phase: LayPhase; k: number } {
