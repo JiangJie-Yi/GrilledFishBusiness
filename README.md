@@ -58,7 +58,7 @@
 
 - React 19 + TypeScript + Vite
 - three.js（@react-three/fiber、@react-three/drei），卡通著色與描邊
-- 3D 模型都由 `blender/*.py` 腳本產生（Blender 5.2），只有招財貓與飲料冷藏櫃是外部模型、野貓的形狀取樣自三個參考模型、菰樽的貼圖烘自一個外部的掃描模型（見 Credits）
+- 3D 模型都由 `blender/*.py` 腳本產生（Blender 5.2），只有招財貓與飲料冷藏櫃是外部模型、野貓的形狀取樣自三個參考模型（見 Credits）
 - 遊戲規則是純邏輯（`src/game/`），以 BDD 情境測試（`tests/bdd/`）
 - 程式碼照領域分資料夾：遊戲規則 `src/game/`（錢、廚房、庫存、盤子水槽、客人、員工、時間天氣、裝置、新手引導）、共用 3D `src/scene/`、介面 `src/ui/`、店面 `src/shops/grill/`、組裝 `src/app/`、樣式 `src/styles/`；依賴只能單向（`tests/architecture.test.ts` 檢查）
 - 音效（炭火、門、水、收銀機……）都由 Web Audio 即時合成
@@ -85,7 +85,3 @@ npm run build    # 產生 dist/
 - Lucky cat (招き猫) model: "Maneki neko" by Ramujiro (@Ramzus), CC BY 4.0, via Sketchfab.
 - Stray cat (野良猫) model: "Bicolor Cat" by kenchoo, licensed under Creative Commons Attribution 4.0 (CC BY 4.0), via Sketchfab. Changed for use here (scripts/stray-cat.mjs): its body, eyes and whiskers made one mesh at rest, its body turned right way out, its joints taken onto the game's own parts, its coat recoloured four ways (its own orange and white, a brown tabby, a calico, a black and white), its textures made smaller; its own animation not used.
 - Stone lantern (石灯籠) model: "Japanese Stone Lantern" by Sahir Virmani (https://sketchfab.com/sahirvirmani), licensed under Creative Commons Attribution 4.0 (CC BY 4.0), via Sketchfab (https://sketchfab.com/3d-models/japanese-stone-lantern-e0417d1e05984727a50f9ab1451d162d). Changed for use here (blender/stonelantern.py): its shape made again as a low-poly mesh of 558 triangles (its stone, its wooden fire box and paper, its roof and finial), its colours baked onto that from its own, and the characters cut down its post (春日社) painted out of its stone.
-
-### Textures
-
-- Sake barrel (菰樽) textures: "Kazaridaru Sake Barrels (Lowpoly Remesh)" by Dawnstar-Chronicles, licensed under Creative Commons Attribution 4.0 (CC BY 4.0), via Sketchfab. Changed for use here (blender/komodaru.py): its colours baked onto the game's own low-poly barrels (its own mesh not used), where its barrels touched each other or the floor filled in from their own straw, its brewers' names, seals, marks and addresses replaced with made-up ones, and all then painted again from it as flat cartoon pictures (its colours, its pine and chrysanthemums and its small print kept).

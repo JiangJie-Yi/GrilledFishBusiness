@@ -133,18 +133,20 @@ const LOWS: [BoneName, number[]][] = [['Body', [-0.75, -0.5, -0.25, 0.25, 0.5]],
  * squaring up to another); (item 1222) its neck stretched down (+: its neck's own pitch, its head turned back up as much, so its face is
  * where `hx` says: its mouth down at what's on the ground; its model's neck is short, its head turned about the top of it); (item 1240) its
  * paws' own turn as it steps, on top of being laid flat (+: a forepaw curled back, a hind paw's toes hanging down), and how far its legs keep
- * to its round of steps (`gk`, 0..1: walking 1, else 0; eased, so its legs come onto their steps from whatever they were doing) */
+ * to its round of steps (`gk`, 0..1: walking 1, else 0; eased, so its legs come onto their steps from whatever they were doing); (item 1377)
+ * its legs splayed out from its shoulders and its hips (`fsp`, `bsp`); (item 1385) its right upper foreleg turned in toward its middle
+ * (`frz`, +: grooming, its paw before its mouth) */
 export type Pose = { lift: number; bx: number; bz: number; hx: number; hy: number; t1x: number; t1y: number; t2x: number; t2y: number; t3x: number; t3y: number
   fl1: number; fl2: number; fr1: number; fr2: number; bl1: number; bl2: number; br1: number; br2: number; bl3: number; br3: number; puff: number; nx: number
-  fl3: number; fr3: number; bl4: number; br4: number; gk: number; fsp: number; bsp: number }
+  fl3: number; fr3: number; bl4: number; br4: number; gk: number; fsp: number; bsp: number; frz: number }
 export const KEYS = ['lift', 'bx', 'bz', 'hx', 'hy', 't1x', 't1y', 't2x', 't2y', 't3x', 't3y', 'fl1', 'fl2', 'fr1', 'fr2', 'bl1', 'bl2', 'br1', 'br2', 'bl3', 'br3',
-  'puff', 'nx', 'fl3', 'fr3', 'bl4', 'br4', 'gk', 'fsp', 'bsp'] as const
+  'puff', 'nx', 'fl3', 'fr3', 'bl4', 'br4', 'gk', 'fsp', 'bsp', 'frz'] as const
 /** the slow ones (sitting down and getting up: its hips, its body, its hind legs folding, its tail laid round): how fast each eases (/s) */
 export const SLOW = new Set<keyof Pose>(['lift', 'bx', 'bl1', 'bl2', 'br1', 'br2', 'bl3', 'br3', 't1y', 't2y', 't3y', 'puff', 'gk'])
 /** (item 1240) its legs' parts and its paws: walking, held to their round of steps (easePose) */
-const LEG_KEYS = new Set<keyof Pose>(['fl1', 'fl2', 'fr1', 'fr2', 'bl1', 'bl2', 'br1', 'br2', 'bl3', 'br3', 'fl3', 'fr3', 'bl4', 'br4', 'fsp', 'bsp'])
+const LEG_KEYS = new Set<keyof Pose>(['fl1', 'fl2', 'fr1', 'fr2', 'bl1', 'bl2', 'br1', 'br2', 'bl3', 'br3', 'fl3', 'fr3', 'bl4', 'br4', 'fsp', 'bsp', 'frz'])
 export const zero = (): Pose => ({ lift: 0, bx: 0, bz: 0, hx: 0, hy: 0, t1x: 0, t1y: 0, t2x: 0, t2y: 0, t3x: 0, t3y: 0, fl1: 0, fl2: 0, fr1: 0, fr2: 0, bl1: 0, bl2: 0,
-  br1: 0, br2: 0, bl3: 0, br3: 0, puff: 0, nx: 0, fl3: 0, fr3: 0, bl4: 0, br4: 0, gk: 0, fsp: 0, bsp: 0 })
+  br1: 0, br2: 0, bl3: 0, br3: 0, puff: 0, nx: 0, fl3: 0, fr3: 0, bl4: 0, br4: 0, gk: 0, fsp: 0, bsp: 0, frz: 0 })
 /** (item 1240) how fast its legs keep to their round of steps once it's under way (/s): near at once (eased as the slow ones are, at 5, its
  * hind legs trailed a third of a round behind and swung less than half as far, its paws sliding along the ground, 150 mm a step; at 60, a
  * frame behind, trotting, each paw skidded 10 mm as it was put down; at 120, under 6) */
@@ -335,13 +337,18 @@ export function sit(p: Pose, look: number, t: number) {
   p.hy = look
   p.t1x = -0.146; p.t1y = -0.046; p.t2x = 0.804; p.t2y = -0.792; p.t3x = 1.328; p.t3y = -0.916 + 0.1 * Math.sin(t * 1.1)
 }
-/** grooming: sat, its right forepaw up at its mouth, licked, its head bent to it */
+/** grooming: sat, its right forepaw up at its mouth, licked, its head bent to it; (item 1385, the owner's 「貓手抬起來權重沒畫好」) as a cat
+ * licks its paw: its upper foreleg hardly forward of where it is sitting (29° on from straight down), its elbow bent up (its forearm up
+ * before its chest), its paw drawn in toward its middle (`frz`), before its chin, a little up and down as it licks. Before, its upper
+ * foreleg was out level before it (83° forward) and its forearm on up from there, its paw out 14 cm before its nose at its own side, as if
+ * waving: its chest's skin round its elbow drawn out after it, 7.7 cm (tests/e2e/_cat1385pose.mjs) */
+const GROOM = { fr1: 0, fr2: -2.0, frz: 0.3, sway: 0.03 }
 export function groom(p: Pose, t: number) {
   sit(p, 0, t)
   const lick = Math.sin(t * 8)
-  // (its upper foreleg out level before it, the lower up to its chin)
-  p.fr1 = 0.6 - 1.55 + 0.05 * Math.sin(t * 2)
-  p.fr2 = -0.9
+  p.fr1 = GROOM.fr1 + GROOM.sway * Math.sin(t * 2)
+  p.fr2 = GROOM.fr2
+  p.frz = GROOM.frz
   p.hx = 1.0 + 0.1 * lick
   p.hy = -0.5
 }
@@ -904,7 +911,7 @@ export function posed(fig: Figure, cur: Pose) {
   B.BL1.rotation.x = cur.bl1; B.BL2.rotation.x = cur.bl2; B.BL3.rotation.x = cur.bl3
   B.BR1.rotation.x = cur.br1; B.BR2.rotation.x = cur.br2; B.BR3.rotation.x = cur.br3
   // (item 1377: its legs splayed out from its shoulders and hips, either side (its left ones on its +x), as it lies on its back)
-  B.FL1.rotation.z = cur.fsp; B.FR1.rotation.z = -cur.fsp
+  B.FL1.rotation.z = cur.fsp; B.FR1.rotation.z = -cur.fsp + cur.frz
   B.BL1.rotation.z = cur.bsp; B.BR1.rotation.z = -cur.bsp
   // (item 1240: walking, a forepaw's curl its round of steps' own (fl3), not its elbow's bend's; each paw's own turn on top of its lying flat)
   const curl = PAW_CURL * (1 - cur.gk)

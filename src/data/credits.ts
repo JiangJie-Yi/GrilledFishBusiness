@@ -6,7 +6,8 @@ const SHRUNK: Words = { zh: '貼圖縮小', ja: 'テクスチャを縮小', en: 
  * (item 1203's own low-poly cat, its shape sampled from three cats, gone with it, and its two other references with it) */
 const CAT_MADE: Words = { zh: '合成一個網格、骨架改綁、毛色畫成四種、貼圖縮小', ja: 'メッシュ統合、リグ変更、毛色四種、テクスチャ縮小',
   en: 'one mesh, re-rigged, four coats, smaller textures' }
-/** (item 1282) a 3D model used, or a texture (its pictures alone, on a model of the game's own): a tab each on the About tab */
+/** (item 1282) a 3D model used, or a texture (its pictures alone, on a model of the game's own): a tab each on the About tab, while there's
+ * any of it (no texture since item 1394: the sake barrels' pictures were the one, now all painted by blender/komodaru.py itself) */
 export type CreditKind = 'model' | 'texture'
 /**
  * Models and other work used under a licence that asks for the author to be named, and what was changed in each (CC BY asks for that too):
@@ -20,10 +21,6 @@ export const CREDITS: { kind: CreditKind; what: Words; title: string; author: st
   { kind: 'model', what: { zh: '招財貓模型', ja: '招き猫のモデル', en: 'Lucky cat model' }, title: 'Maneki neko', author: 'Ramujiro (@Ramzus)', licence: 'CC BY 4.0', from: 'Sketchfab', changed: SHRUNK },
   // (item 1222) the stray cat outside: the owner's model of it
   { kind: 'model', what: { zh: '野貓模型', ja: '野良猫のモデル', en: 'Stray cat model' }, title: 'Bicolor Cat', author: 'kenchoo', licence: 'CC BY 4.0', from: 'Sketchfab', changed: CAT_MADE },
-  // (item 1280) the sake barrels' pictures: the owner's scan of a stack of three, its colours baked onto the game's own barrels
-  { kind: 'texture', what: { zh: '菰樽貼圖', ja: '菰樽のテクスチャ', en: 'Sake barrel textures' }, title: 'Kazaridaru Sake Barrels (Lowpoly Remesh)', author: 'Dawnstar-Chronicles',
-    licence: 'CC BY 4.0', from: 'Sketchfab',
-    changed: { zh: '烘到自己的模型、酒廠名換成編的', ja: '自作モデルに焼き込み、銘柄は架空に', en: 'baked onto ours, brands made up' } },
   // (item 1260) the stone lantern before the way in: the owner's model, made again low (blender/stonelantern.py), the writing down its post
   // painted out
   { kind: 'model', what: { zh: '石燈籠模型', ja: '石灯籠のモデル', en: 'Stone lantern model' }, title: 'Japanese Stone Lantern', author: 'Sahir Virmani',
