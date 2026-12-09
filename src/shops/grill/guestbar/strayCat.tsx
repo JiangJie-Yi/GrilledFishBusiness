@@ -27,6 +27,15 @@
  * it's been over a while, up, a look round, and out slowly on the way it's facing. One coming by in the rain trots in straight to the
  * eave, and if it keeps on, after a while on through it. Someone close in the rain or under the eave sends it off out round the far corner
  * from them (from under the eave at its dash, quick enough to swing its rump clear of the steps as it turns out).
+ * (Item 1367, the owner's 「貓咪走路太呆版有時候會跑、跳或是跳上垃圾桶上」「玩耍或是在地上打滾給老闆摸」: game/world/catPlay) Now and then a
+ * stretch of its way at a run, up from its walk to a gallop and back down (catRomp: its legs' round of steps a gallop's, its body rocking,
+ * off the ground between its strides); up onto the dumpster's lids (one of its stops at the bins): eyeing them, gathered, a leap near
+ * straight up close before them and over onto them, turned round, sat up there a while looking out over the street, to their edge, a look
+ * down and off again (its lowest point on the leap's arc, pitched as it goes; up there, all of it over the lids' top as it is under it,
+ * beads and handles and all), off at once if someone comes close, it rains, or a lid's lifted (the lid waits for it: dumpster); a leaf blown
+ * in along the earth, stalked, pounced on, batted on ahead, pounced on again till the wind takes it off (playAt; the leaf a few faces of its
+ * own); a roll on its back in the dust (rollAt: the whole of it turned over about its length, its lowest point of all on the ground). Fed,
+ * it rolls over for him once it's eaten, its belly up, and lies so till he's rubbed it (CAT_FEED.roll, belly, rubbed: staff/Boss).
  */
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useFrame } from '@react-three/fiber'
@@ -35,8 +44,10 @@ import * as THREE from 'three'
 import { CAT_COATS, FIRST_CAT, OUT_PACE, SHAKE_S, SHELTER_NEAR, catGap, catWay, catWet, catYield, planCatVisit, planRainVisit, rainCover, shelterMost,
   shelterNext, shelterYaw, wayFromShelter, wayOut, type CatCoat, type CatPoint, type CatStop, type CatStreet, type CatVisit, type ShelterStage }
   from '@/game/world/strayCats'
-import { BITE_REACH, BITE_TEAR, BITE_TUG, EAT_S, begNext, begs, besideCat, biteDrawn, bitePull, biteShown, biteSide, biteTear, biteU, meowGap, tugOf, tuftsClear,
-  type BegStage } from '@/game/world/catFeed'
+import { BITE_REACH, BITE_TEAR, BITE_TUG, EAT_S, ROLL_FED, ROLL_FED_MOST, begNext, begs, besideCat, biteDrawn, bitePull, biteShown, biteSide, biteTear, biteU,
+  meowGap, tugOf, tuftsClear, type BegStage } from '@/game/world/catFeed'
+import { DOWN_TILT, PERCH, PLAY_RUN, ROLL_BEATS, ROLL_REACH, UP_REAR, catRomp, leapAt, leapDown, leapUp, lidOf, lidTop, playAt, rollAt, rollLen,
+  rompPace, type Leap, type RollBeat } from '@/game/world/catPlay'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { paintable, thinWithFade } from '@/scene/people/rigidSkin'
 import { gradientMap } from '@/scene/people/Person3D'
@@ -56,6 +67,7 @@ import { PLATE_FOOT_W, PLATE_R_W, PLATE_URL, fishOnPlate, makeCatPlate, placeIn,
 import { TUFT_ROOTS, WATER_GROUND } from './ground'
 import { begDry, dodgeWay, dryVisit } from '@/game/world/catPuddles'
 import { RAIN_NOW } from './shopFront'
+import { DUMPSTER_LIDS } from './dumpster'
 
 export const CAT_URL = import.meta.env.BASE_URL + 'models/strayCat.glb'
 useGLTF.preload(CAT_URL)
@@ -69,6 +81,9 @@ export const CAT_SCALE = 0.62
  * whole round of steps carries it, a trot's */
 export const WALK = 0.32 * CAT_SCALE, TROT = 0.85 * CAT_SCALE, DASH = 1.8 * CAT_SCALE, DASH_S = 0.6
 export const STRIDE = 0.19 * CAT_SCALE, TROT_STRIDE = 0.3 * CAT_SCALE
+/** (item 1367) at a run now and then (catPlay's catRomp): its gallop's pace and how far a round of its steps carries it (a cat at a run, 2 m/s,
+ * its round 0.6 m: three and a third rounds a second); creeping up on a leaf, its round (short: low and slow, its paws put down softly) */
+export const GALLOP = 2.0 * CAT_SCALE, GALLOP_STRIDE = 0.6 * CAT_SCALE, CREEP_STRIDE = 0.12 * CAT_SCALE
 /** (item 1281) hurrying through the rain: its trot (item 1240's: its diagonal pairs of legs together, its body a little down in front, its
  * head out, its tail low), quicker than one trotting off from someone (its legs' round as long, more of them a second: 3.3 to its 2.8) */
 export const RAIN_TROT = 1.0 * CAT_SCALE
@@ -82,6 +97,8 @@ export const CAT_TIP_TITLE = '野貓'
 const catTipHint = (coat: CatCoat, beg = false) => (beg ? `附近的${COAT_NAME[coat]}貓，在門口討魚吃` : `附近的${COAT_NAME[coat]}貓，偶爾從店門口經過`)
 /** (item 1281) under the eave, keeping out of the rain */
 const catTipDry = (coat: CatCoat) => `附近的${COAT_NAME[coat]}貓，在屋簷下躲雨`
+/** (item 1367) up on the dumpster's lids */
+const catTipPerch = (coat: CatCoat) => `附近的${COAT_NAME[coat]}貓，跳到子母垃圾桶的蓋子上歇著`
 /** (item 1204) come to be fed: within this of him (the world's) as he comes out to it, it's up to meet him; how far from its spot to the fish
  * it steps once it's down (the street's units a second), and how far its mouth reaches before its feet as it eats (the fish's head end
  * there: measured, tests/e2e/_catfeed1204.mjs) */
@@ -101,10 +118,14 @@ const PARENT: Record<BoneName, BoneName | null> = { Body: null, Neck: 'Body', He
   BR4: 'BR3' }
 /** its paws: each leg's last part, what it stands on */
 const PAWS = ['FL3', 'FR3', 'BL4', 'BR4'] as const satisfies readonly BoneName[]
+const PAW_TURNS = [1, 2, 3, 4, 5, 6, 7].map((k) => (k * Math.PI) / 4)
 /** (item 1222) what else of it can come down to the ground, and at what pitches of that part (its own frame's turn about its side-to-side,
  * + its front down): its rump as it sits (its body pitched up) and its chest as it crouches (down), its hocks as it sits on them (its foot
  * from its hock laid along the ground) */
-const LOWS: [BoneName, number[]][] = [['Body', [-0.75, -0.5, -0.25, 0.25, 0.5]], ['BL3', [-1.6, -1.2]], ['BR3', [-1.6, -1.2]]]
+const LOWS: [BoneName, number[]][] = [['Body', [-0.75, -0.5, -0.25, 0.25, 0.5]], ['BL3', [-1.6, -1.2]], ['BR3', [-1.6, -1.2]],
+  // (item 1367: and its forepaws turned at its wrist any way at all, as it lies down and gets up again, folds them under it and rolls over:
+  // the furthest of each every eighth of a turn round, no toe, heel or knuckle into the ground)
+  ['FL3', PAW_TURNS], ['FR3', PAW_TURNS]]
 
 /** its pose: (no longer used: its lowest paw's always on the ground, posed) its hips' rise; its body's pitch (+ its front down) and roll,
  * its head's pitch (+ down) and turn (+ to its left), its tail's three (pitch + up, turn), its legs' upper and lower (+ back), (item 1222) its
@@ -115,15 +136,15 @@ const LOWS: [BoneName, number[]][] = [['Body', [-0.75, -0.5, -0.25, 0.25, 0.5]],
  * to its round of steps (`gk`, 0..1: walking 1, else 0; eased, so its legs come onto their steps from whatever they were doing) */
 export type Pose = { lift: number; bx: number; bz: number; hx: number; hy: number; t1x: number; t1y: number; t2x: number; t2y: number; t3x: number; t3y: number
   fl1: number; fl2: number; fr1: number; fr2: number; bl1: number; bl2: number; br1: number; br2: number; bl3: number; br3: number; puff: number; nx: number
-  fl3: number; fr3: number; bl4: number; br4: number; gk: number }
+  fl3: number; fr3: number; bl4: number; br4: number; gk: number; fsp: number; bsp: number }
 export const KEYS = ['lift', 'bx', 'bz', 'hx', 'hy', 't1x', 't1y', 't2x', 't2y', 't3x', 't3y', 'fl1', 'fl2', 'fr1', 'fr2', 'bl1', 'bl2', 'br1', 'br2', 'bl3', 'br3',
-  'puff', 'nx', 'fl3', 'fr3', 'bl4', 'br4', 'gk'] as const
+  'puff', 'nx', 'fl3', 'fr3', 'bl4', 'br4', 'gk', 'fsp', 'bsp'] as const
 /** the slow ones (sitting down and getting up: its hips, its body, its hind legs folding, its tail laid round): how fast each eases (/s) */
 export const SLOW = new Set<keyof Pose>(['lift', 'bx', 'bl1', 'bl2', 'br1', 'br2', 'bl3', 'br3', 't1y', 't2y', 't3y', 'puff', 'gk'])
 /** (item 1240) its legs' parts and its paws: walking, held to their round of steps (easePose) */
-const LEG_KEYS = new Set<keyof Pose>(['fl1', 'fl2', 'fr1', 'fr2', 'bl1', 'bl2', 'br1', 'br2', 'bl3', 'br3', 'fl3', 'fr3', 'bl4', 'br4'])
+const LEG_KEYS = new Set<keyof Pose>(['fl1', 'fl2', 'fr1', 'fr2', 'bl1', 'bl2', 'br1', 'br2', 'bl3', 'br3', 'fl3', 'fr3', 'bl4', 'br4', 'fsp', 'bsp'])
 export const zero = (): Pose => ({ lift: 0, bx: 0, bz: 0, hx: 0, hy: 0, t1x: 0, t1y: 0, t2x: 0, t2y: 0, t3x: 0, t3y: 0, fl1: 0, fl2: 0, fr1: 0, fr2: 0, bl1: 0, bl2: 0,
-  br1: 0, br2: 0, bl3: 0, br3: 0, puff: 0, nx: 0, fl3: 0, fr3: 0, bl4: 0, br4: 0, gk: 0 })
+  br1: 0, br2: 0, bl3: 0, br3: 0, puff: 0, nx: 0, fl3: 0, fr3: 0, bl4: 0, br4: 0, gk: 0, fsp: 0, bsp: 0 })
 /** (item 1240) how fast its legs keep to their round of steps once it's under way (/s): near at once (eased as the slow ones are, at 5, its
  * hind legs trailed a third of a round behind and swung less than half as far, its paws sliding along the ground, 150 mm a step; at 60, a
  * frame behind, trotting, each paw skidded 10 mm as it was put down; at 120, under 6) */
@@ -162,10 +183,16 @@ function measureLegs(rest: Record<BoneName, THREE.Vector3>) {
  * 76-101° lifted walking, as a cat's are, its legs never straight; its paws down never sliding: tests/e2e/_catlab.html). (item 1322, the
  * owner's 「連走路也是」: its legs looked straight, it walked tall: walking it's lower on its legs, 12 mm of the model's, 5 it was, its legs
  * the more bent under it; and its body rocks (`rock`, radians), its front dipping as each forepaw takes its weight, its hips as each hind
- * one does, two to a round) */
+ * one does, two to a round). (Item 1367) A gallop: its hind paws put down one just after the other, then its fore (each down less than a
+ * third of its round, so between them it's off the ground), its body pitched front up as its hind legs drive it and front down as its
+ * forelegs take it (`pitch` either way, about `pitchAt` of its round), its legs reaching far fore and aft and its paws carried high; a creep:
+ * low on its legs (bent well under it), slow, its paws barely lifted */
 const STEP = {
-  walk: { st: 0.6, low: 0.012, bx: 0.04, rock: 0.014, lift: 0.03, on: 0.1, off: -0.45, droop: 0.35, curl: 0.9, o: [0.75, 0.25, 0, 0.5] },
-  trot: { st: 0.45, low: 0.01, bx: 0.06, rock: 0, lift: 0.04, on: 0.1, off: -0.5, droop: 0.45, curl: 1.2, o: [0.5, 0, 0, 0.5] },
+  walk: { st: 0.6, low: 0.012, bx: 0.04, rock: 0.014, pitch: 0, pitchAt: 0, lift: 0.03, on: 0.1, off: -0.45, droop: 0.35, curl: 0.9, o: [0.75, 0.25, 0, 0.5] },
+  trot: { st: 0.45, low: 0.01, bx: 0.06, rock: 0, pitch: 0, pitchAt: 0, lift: 0.04, on: 0.1, off: -0.5, droop: 0.45, curl: 1.2, o: [0.5, 0, 0, 0.5] },
+  gallop: { st: 0.3, low: 0.024, bx: 0.03, rock: 0, pitch: 0.13, pitchAt: 0.4, lift: 0.055, on: 0.15, off: -0.7, droop: 0.6, curl: 1.4,
+    o: [0.55, 0.47, 0, 0.92] },
+  creep: { st: 0.7, low: 0.05, bx: 0.1, rock: 0.006, pitch: 0, pitchAt: 0, lift: 0.018, on: 0.05, off: -0.3, droop: 0.25, curl: 0.6, o: [0.75, 0.25, 0, 0.5] },
 } as const
 /** (item 1322) walking, its head carried low and forward (its head had been held up over its back, its neck upright): its neck stretched on
  * down from its shoulders (`nx`, its face kept as it was by its head), its face a little down (`hx`), nodding (`nod`) as each forepaw's put
@@ -187,21 +214,31 @@ function reach(ry: number, rz: number, ty: number, tz: number, a: number, b: num
   REACH[0] = up
   REACH[1] = Math.atan2(dz - a * Math.sin(up), -(dy + a * Math.cos(up)))
 }
+/** (item 1367) how far its lowest paw was off the ground as gait last put its legs (the model's units): galloping, between its strides it's off
+ * the ground altogether (posed puts its lowest paw on it: raised again by this) */
+export const GAIT = { air: 0 }
+/** walking, trotting (true), (item 1367) galloping or creeping */
+export type GaitKind = boolean | 'gallop' | 'creep'
 /** walking (a cat's walk) or trotting off (a trot): (item 1240) each paw where it's to be through its round of steps (down, it stays where it
  * was put as its body goes on over it, a round carrying it `stride` (the world's: STRIDE walking, TROT_STRIDE trotting); lifted, carried
  * forward low, a hind paw's heel up and its toes hanging, a forepaw curled back), its legs' turns found to put it there (reach); its body's
  * roll (and walking, its rock), its head (walking: low and nodding, item 1322's WALK_LOOK; trotting: level) and its tail (walking: low, its
- * tip up; trotting: out) swaying. Its fur on end (`puff`) set before, if it's to be */
-export function gait(p: Pose, ph: number, trot: boolean, t: number, stride = trot ? TROT_STRIDE : STRIDE) {
-  const g = trot ? STEP.trot : STEP.walk
+ * tip up; trotting: out) swaying. Its fur on end (`puff`) set before, if it's to be. (Item 1367) Galloping, its head carried level and
+ * forward, held steady as its body rocks under it, its tail streaming out behind; creeping, its head out low and level before it, its eyes
+ * on what it's after, its tail low, its tip twitching */
+export function gait(p: Pose, ph: number, trot: GaitKind, t: number,
+  stride = trot === 'gallop' ? GALLOP_STRIDE : trot === 'creep' ? CREEP_STRIDE : trot ? TROT_STRIDE : STRIDE) {
+  const g = trot === 'gallop' ? STEP.gallop : trot === 'creep' ? STEP.creep : trot ? STEP.trot : STEP.walk
   // (how far a paw down goes back under it, the model's units, in its body's own size (its fur on end, set before: its legs a size up with
   // its body); a little bob, two to a round)
   const E = (g.st * stride) / CAT_SCALE / (1 + PUFF_BODY * p.puff), bob = 0.0015 * Math.cos(4 * Math.PI * ph)
   // (its body's pitch, rocking (item 1322): its front down most a little after each forepaw's put down, at a quarter and three quarters)
-  const bx = g.bx + g.rock * Math.cos(4 * Math.PI * (ph - WALK_LOOK.at))
+  const bx = g.bx + g.rock * Math.cos(4 * Math.PI * (ph - WALK_LOOK.at)) + g.pitch * Math.sin(2 * Math.PI * (ph - g.pitchAt))
   // (its shoulders where its body's pitch takes them, about its body's pivot)
   const c = Math.cos(bx), s = Math.sin(bx), sy = LEG.fy - LEG.by, sz = LEG.fz - LEG.bz
   const fy = LEG.by + sy * c - sz * s, fz = LEG.bz + sy * s + sz * c
+  // (item 1367: how far its lowest paw's lifted: none while one's down)
+  let air = Infinity
   for (let k = 0; k < 4; k++) {
     const q = (ph + g.o[k]) % 1, hind = k >= 2
     const mid = hind ? LEG.hz + HIND_MID : fz + FORE_MID
@@ -210,12 +247,15 @@ export function gait(p: Pose, ph: number, trot: boolean, t: number, stride = tro
       const u = q / g.st
       z = mid + E * (0.5 - u)
       lean = g.on + (g.off - g.on) * u * u
+      air = 0
     } else {
       // (carried forward, its way's middle the quickest; off the ground and onto it going back under it as fast as it went down (as still as
       // the ground: not slid at either end, its legs' easing smoothing a stop into a skid))
       const u = (q - g.st) / (1 - g.st), w = Math.min(1, u / 0.85), m = (-E * (1 - g.st)) / g.st
       z = mid - E / 2 + E * u * u * (3 - 2 * u) + m * u * (2 * u - 1) * (u - 1)
-      y += g.lift * Math.sin(Math.PI * Math.pow(u, 0.8))
+      const up = g.lift * Math.sin(Math.PI * Math.pow(u, 0.8))
+      y += up
+      air = Math.min(air, up)
       lean = g.off + (g.on - g.off) * w * w * (3 - 2 * w)
       // (curled or hung once it's off the ground: at once, its toes dipped and scraped back along it)
       hang = Math.sin(Math.PI * Math.min(1, Math.max(0, (u - 0.1) / 0.6)))
@@ -234,10 +274,23 @@ export function gait(p: Pose, ph: number, trot: boolean, t: number, stride = tro
       if (k === 0) { p.fl1 = t1; p.fl2 = t2; p.fl3 = g.curl * hang } else { p.fr1 = t1; p.fr2 = t2; p.fr3 = g.curl * hang }
     }
   }
+  GAIT.air = Number.isFinite(air) ? air : 0
   p.gk = 1
   p.lift = 0
   p.bx = bx
-  p.bz = 0.03 * Math.sin(2 * Math.PI * ph)
+  p.bz = (trot === 'gallop' ? 0.012 : trot === 'creep' ? 0.02 : 0.03) * Math.sin(2 * Math.PI * ph)
+  if (trot === 'gallop') {
+    p.nx = 0.12; p.hx = -0.05 - 0.9 * (bx - g.bx); p.hy = 0
+    p.t1x = 0.3 + 0.12 * Math.sin(2 * Math.PI * (ph - g.pitchAt) + 1); p.t2x = -0.08; p.t3x = 0.12
+    p.t1y = 0.05 * Math.sin(2 * Math.PI * ph); p.t2y = 0.06 * Math.sin(2 * Math.PI * ph - 0.6); p.t3y = 0.08 * Math.sin(2 * Math.PI * ph - 1.2)
+    return
+  }
+  if (trot === 'creep') {
+    p.nx = 0.32; p.hx = -0.12; p.hy = 0
+    p.t1x = -0.05; p.t2x = 0.02; p.t3x = 0.15
+    p.t1y = 0.03 * Math.sin(2 * Math.PI * ph); p.t2y = 0; p.t3y = 0.3 * Math.sin(t * 6) * Math.max(0, Math.sin(t * 1.7))
+    return
+  }
   // (trotting off, its head as level as it was, its tail out; walking (item 1322), as WALK_LOOK has them)
   const W = WALK_LOOK
   p.nx = trot ? 0 : W.nx
@@ -389,11 +442,162 @@ export function shakeOver(p: Pose, k: number, t: number) {
   p.t3y += 0.3 * tail * Math.sin(2 * Math.PI * 6 * t + 3.2)
 }
 
+/** (item 1367) gathered to spring up onto something (`k` 0..1 through it): crouched on its hind legs, its forelegs under its chest, its eyes on
+ * where it's going (its head up), its rump shimmying as it sets its feet, its tail out low behind, its tip twitching */
+export function gather(p: Pose, k: number, t: number) {
+  Object.assign(p, zero())
+  crouch(p)
+  p.bx = 0.05
+  p.fl1 = p.fr1 = 0.45; p.fl2 = p.fr2 = -1.2
+  p.hx = -0.5; p.nx = -0.05
+  p.bz = 0.05 * Math.sin(t * 15) * Math.sin(Math.PI * Math.min(1, Math.max(0, (k - 0.2) / 0.6)))
+  p.t1x = 0.15; p.t2x = -0.1; p.t3x = 0.25; p.t3y = 0.35 * Math.sin(t * 9)
+}
+/** (item 1367) in a leap (catPlay's leapAt: `u` 0..1 through it; `up` leaping up, else down; its pitch the root's): leaping up, its hind legs out
+ * straight behind it as they push off, then drawn up under it as it comes over the edge, its forelegs reaching up ahead of it and then down
+ * onto what it lands on; leaping down, its forelegs reaching down before it, its hind legs pushed off out behind and drawn under it as it
+ * comes down; its tail out behind it (a counterweight), its head up at where it's going */
+export function leapPose(p: Pose, u: number, up: boolean) {
+  Object.assign(p, zero())
+  const sm = (a: number, b: number) => ease01((u - a) / (b - a))
+  const push = up ? 1 - sm(0.12, 0.4) : 1 - sm(0.05, 0.35), tuck = up ? sm(0.3, 0.7) : sm(0.55, 0.9)
+  p.bl1 = p.br1 = 0.95 * push - 1.0 * tuck; p.bl2 = p.br2 = -0.35 * push + 1.5 * tuck; p.bl3 = p.br3 = 0.55 * push - 0.9 * tuck
+  if (up) {
+    const down = sm(0.5, 0.9)
+    p.fl1 = p.fr1 = -1.35 + 1.05 * down; p.fl2 = p.fr2 = 0.25 - 0.25 * down
+    p.hx = -0.45 + 0.4 * down
+  } else {
+    p.fl1 = p.fr1 = -0.75 + 0.3 * sm(0.6, 1); p.fl2 = p.fr2 = 0.15
+    p.hx = 0.25
+  }
+  p.t1x = 0.9; p.t2x = -0.2; p.t3x = 0.1
+}
+/** (item 1367) come down from a leap (`k` 0..1 through it): its legs giving under it as it takes its weight, and straightening */
+export function landPose(p: Pose, k: number, t: number) {
+  stand(p, 0, t)
+  const d = Math.sin(Math.PI * Math.min(1, k * 1.3))
+  p.fl1 = p.fr1 = 0.35 * d; p.fl2 = p.fr2 = -0.9 * d
+  p.bl1 = p.br1 = -0.5 * d; p.bl2 = p.br2 = 0.75 * d; p.bl3 = p.br3 = -0.45 * d
+  p.hx = 0.1
+  p.t1x = 0.7; p.t2x = 0; p.t3x = -0.1
+}
+/** (item 1367) at the edge of something, looking down off it before it jumps (`k` 0..1 through it): its front low, its head down over the
+ * edge, its weight shifting as it picks its spot */
+export function peerPose(p: Pose, k: number, t: number) {
+  Object.assign(p, zero())
+  crouch(p)
+  p.bx = 0.2
+  p.hx = 0.55 + 0.05 * Math.sin(t * 5); p.nx = 0.15
+  p.t1x = 0.4; p.t3y = 0.25 * Math.sin(t * 6)
+  p.bz = 0.03 * Math.sin(t * 13) * k
+}
+/** (item 1367) crouched low, its rump wiggled side to side as its hind feet tread, about to pounce (`k` 0..1 through it), its eyes on it */
+export function wiggle(p: Pose, k: number, t: number) {
+  Object.assign(p, zero())
+  crouch(p)
+  p.bx = 0.22
+  const w = Math.sin(t * 17)
+  p.bz = 0.07 * w * Math.sin(Math.PI * k)
+  p.bl1 += 0.06 * w; p.br1 -= 0.06 * w
+  p.hx = -0.05; p.nx = 0.3
+  p.t1x = -0.05; p.t3y = 0.4 * Math.sin(t * 10)
+}
+/** (item 1367) a pounce (`k` 0..1 through it; its hop the root's: catPlay's playAt): from crouched, pushed off on its hind legs, stretched out
+ * over it, its forelegs reaching, and down crouched over it on its forepaws */
+const CROUCHED = { bx: 0.15, f1: 0.75, f2: -2.0, b1: -0.791, b2: 1.101, b3: -0.837 }, STRETCHED = { bx: -0.12, f1: -0.95, f2: 0.25, b1: 0.75, b2: -0.25, b3: 0.45 }
+export function pouncePose(p: Pose, k: number) {
+  Object.assign(p, zero())
+  const w = k < 0.3 ? ease01((k - 0.02) / 0.28) : 1 - ease01((k - 0.62) / 0.3)
+  const C = CROUCHED, S = STRETCHED, at = (a: number, b: number) => a + (b - a) * w
+  p.bx = at(C.bx, S.bx)
+  p.fl1 = p.fr1 = at(C.f1, S.f1); p.fl2 = p.fr2 = at(C.f2, S.f2)
+  p.bl1 = p.br1 = at(C.b1, S.b1); p.bl2 = p.br2 = at(C.b2, S.b2); p.bl3 = p.br3 = at(C.b3, S.b3)
+  p.hx = 0.45 - 0.35 * w; p.nx = 0.2
+  p.t1x = 0.1 + 0.25 * w; p.t3x = 0.2
+}
+/** (item 1367) crouched over something, batting at it (`k` 0..1 through it): its right forepaw up and swiped down onto it, then its left (the
+ * second flicking it on ahead: catPlay's LEAF.swipe), its head down at it, its tail's tip lashing */
+export function batPose(p: Pose, k: number, t: number) {
+  Object.assign(p, zero())
+  crouch(p)
+  const swipe = (a: number, b: number) => { const u = (k - a) / (b - a); return u <= 0 || u >= 1 ? 0 : Math.sin(Math.PI * u) }
+  const r = swipe(0.12, 0.38), l = swipe(0.52, 0.78)
+  p.fr1 = 0.75 - 1.45 * r; p.fr2 = -2.0 + 1.5 * r
+  p.fl1 = 0.75 - 1.45 * l; p.fl2 = -2.0 + 1.5 * l
+  p.hx = 0.45; p.nx = 0.2
+  p.bz = 0.04 * (r - l)
+  p.t1x = 0.1; p.t3y = 0.35 * Math.sin(t * 7)
+}
+/** (item 1367) rolling over (catPlay's rollAt; the whole of it turned over itself about its length is the root's: rollTurn): down onto its
+ * chest, its legs folded under it; over onto its side, its legs loose; onto its back, its forepaws curled up to its chest and its hind legs
+ * bent out (as a cat lies belly up), wriggling there (`wig` 0..1: its paws batting the air, its head rolling, its tail sweeping), its head
+ * tipped back; back onto its side, up (crouched first) and a shake (shakeOver, laid over it) */
+// (item 1377, the owner's 「然後貓咪翻肚有點怪、注意權重」: on its back its four legs stood straight up side by side, its shoulders swung
+// 83° forward and its hips 60°, so the skin weighted to them folded over its chest and pinched in at its groin. Now (as a cat lies belly
+// up) its forelegs hardly forward, bent at the elbow, their paws curled over its chest, and its hind legs splayed out from its hips (fsp,
+// bsp: posed's turn of the upper leg out to its side), their knees bent: no joint turned past where its weights hold the skin)
+const LIE = {
+  stand: { bx: 0, f1: 0, f2: 0, b1: 0, b2: 0, b3: 0, hx: -0.08, t1x: 0.55, fsp: 0, bsp: 0, fp: 0 },
+  crouch: { bx: 0.15, f1: 0.75, f2: -2.0, b1: -0.791, b2: 1.101, b3: -0.837, hx: 0, t1x: 0.1, fsp: 0, bsp: 0, fp: 0 },
+  loaf: { bx: 0.04, f1: 1.2, f2: -2.45, b1: -1.0, b2: 1.95, b3: -1.3, hx: 0.12, t1x: -0.2, fsp: 0, bsp: 0, fp: 0 },
+  side: { bx: 0, f1: -0.25, f2: 0.35, b1: -0.35, b2: 0.55, b3: -0.1, hx: 0.25, t1x: 0.05, fsp: 0.05, bsp: 0.1, fp: 0.2 },
+  belly: { bx: 0, f1: -0.5, f2: 1.6, b1: -0.55, b2: 1.25, b3: -0.45, hx: -0.35, t1x: 0.1, fsp: 0.3, bsp: 0.6, fp: 0.8 },
+}
+type Lie = (typeof LIE)['stand']
+function lieAt(p: Pose, a: Lie, b: Lie, w: number) {
+  const at = (x: number, y: number) => x + (y - x) * w
+  p.bx = at(a.bx, b.bx)
+  p.fl1 = p.fr1 = at(a.f1, b.f1); p.fl2 = p.fr2 = at(a.f2, b.f2)
+  p.bl1 = p.br1 = at(a.b1, b.b1); p.bl2 = p.br2 = at(a.b2, b.b2); p.bl3 = p.br3 = at(a.b3, b.b3)
+  p.hx = at(a.hx, b.hx); p.t1x = at(a.t1x, b.t1x)
+  p.fsp = at(a.fsp, b.fsp); p.bsp = at(a.bsp, b.bsp); p.fl3 = p.fr3 = at(a.fp, b.fp)
+}
+export function rollPose(p: Pose, beat: RollBeat, k: number, t: number, wig: number) {
+  Object.assign(p, zero())
+  const e = ease01(k)
+  if (beat === 'down') lieAt(p, LIE.stand, LIE.loaf, e)
+  else if (beat === 'flop') lieAt(p, LIE.loaf, LIE.side, e)
+  else if (beat === 'over') lieAt(p, LIE.side, LIE.belly, e)
+  else if (beat === 'wriggle') {
+    lieAt(p, LIE.belly, LIE.belly, 1)
+    p.fl1 += 0.35 * wig * Math.sin(t * 9); p.fr1 += 0.35 * wig * Math.sin(t * 9 + 2)
+    p.fl2 += 0.25 * wig * Math.sin(t * 9 + 1); p.fr2 += 0.25 * wig * Math.sin(t * 9 + 3)
+    p.bl1 += 0.2 * wig * Math.sin(t * 4); p.br1 += 0.2 * wig * Math.sin(t * 4 + 2)
+    p.hy = 0.3 * wig * Math.sin(t * 2.6)
+    p.t1y = 0.5 * wig * Math.sin(t * 3.1); p.t3y = 0.4 * Math.sin(t * 5)
+  } else if (beat === 'back') lieAt(p, LIE.belly, LIE.side, e)
+  else if (beat === 'up') { if (k < 0.5) lieAt(p, LIE.side, LIE.crouch, ease01(k / 0.5)); else lieAt(p, LIE.crouch, LIE.stand, ease01((k - 0.5) / 0.5)) }
+  else stand(p, 0, t)
+}
+/** (item 1367) on its back, how far it's turned over from its feet (radians, about its length): the most of it (a little to its side, as a
+ * cat lies belly up), and wriggling there a little either way */
+const ROLL_BACK = 0.85 * Math.PI
+/** (item 1367) how far over (radians) it is at its roll's beat (`k` 0..1 through it; wriggling `tw` s into it, `wl` long) */
+export function rollTurn(beat: RollBeat, k: number, tw: number, wl: number) {
+  const e = ease01(k)
+  if (beat === 'flop') return (Math.PI / 2) * e
+  if (beat === 'over') return Math.PI / 2 + (ROLL_BACK - Math.PI / 2) * e
+  if (beat === 'wriggle') return ROLL_BACK + 0.22 * Math.sin(tw * 5.2) * Math.max(0, Math.min(1, tw / 0.35, (wl - tw) / 0.35))
+  if (beat === 'back') return ROLL_BACK + (Math.PI / 2 - ROLL_BACK) * e
+  if (beat === 'up') return (Math.PI / 2) * (1 - e)
+  return 0
+}
+/** (item 1367) how long into a roll it's on its back (s): down, over onto its side, onto its back */
+const ROLL_IN = ROLL_BEATS.down + ROLL_BEATS.flop + ROLL_BEATS.over
+/** (item 1367) how high its body's middle is lain on its side (the model's units): turned over about that, not about its feet (it rolls in its
+ * place, not round a point under it) */
+const ROLL_MID = 0.1
+/** (item 1367) fed, how far it steps back off the plate as it lies down to roll over for him (the floor's units) */
+const ROLL_STEP = 0.06
+
 /** the cat's figure: its parts' bones under a root (its feet's middle at the origin, its nose along +z), one skinned mesh and its ink, its
  * own material (its coat's offset, its fade); (item 1222) what of it can touch the ground (its paws' soles, its rump, chest and hocks: each in
  * its part's frame; the lowest is grounded), the top of its head (in its head's frame) and of its back (its body's), where he strokes it */
 export type Figure = { root: THREE.Group; bones: Record<BoneName, THREE.Object3D>; rest: Record<BoneName, THREE.Vector3>; mat: THREE.MeshToonMaterial
-  ink: THREE.Mesh | null; hit: THREE.Mesh; blob: THREE.Group; soles: { bone: BoneName; at: THREE.Vector3 }[]; crown: THREE.Vector3; back: THREE.Vector3 }
+  ink: THREE.Mesh | null; hit: THREE.Mesh; blob: THREE.Group; soles: { bone: BoneName; at: THREE.Vector3 }[]; crown: THREE.Vector3; back: THREE.Vector3
+  /** (item 1367) what of its body and head can come down to the ground turned over or pitched (each in its part's frame), and the middle of
+   * its belly (its body's), where he rubs it */
+  hull: { bone: BoneName; at: THREE.Vector3 }[]; belly: THREE.Vector3 }
 
 /** its ink's width (its model's metres) */
 const INK_W = 0.003
@@ -436,7 +640,8 @@ function catHull() {
  * pivots; its paws' soles (the back and front of what's lowest of each paw, within a centimetre) and its LOWS (for each pitch, the vertex
  * of that part that's then lowest); its crown and back; its body's box (its tail left out) */
 type Shape = { geo: THREE.BufferGeometry; ink: THREE.BufferGeometry; coat: THREE.Texture | null; rest: Record<BoneName, THREE.Vector3>
-  soles: { bone: BoneName; at: THREE.Vector3 }[]; crown: THREE.Vector3; back: THREE.Vector3; box: THREE.Box3 }
+  soles: { bone: BoneName; at: THREE.Vector3 }[]; crown: THREE.Vector3; back: THREE.Vector3; box: THREE.Box3
+  hull: { bone: BoneName; at: THREE.Vector3 }[]; belly: THREE.Vector3 }
 const SHAPES = new WeakMap<THREE.Object3D, Shape>()
 function shapeOf(src: THREE.Group): Shape {
   const had = SHAPES.get(src)
@@ -490,10 +695,44 @@ function shapeOf(src: THREE.Group): Shape {
       if (best >= 0) soles.push({ bone: part, at: new THREE.Vector3().fromBufferAttribute(pos, best).sub(o) })
     }
   }
+  // (item 1367: turned over or pitched, what of its body and head comes down to the ground: for each of HULL_TURNS ways round its length the
+  // vertex furthest that way, in each of HULL_BANDS lengths of its body (its head one); its belly's middle, the lowest of its body along its
+  // middle between its legs)
+  const hull: Shape['hull'] = []
+  const furthest = (part: BoneName, turns: number, bands: number) => {
+    const bi = BONES.indexOf(part), o = rest[part], mine: number[] = []
+    let z0 = Infinity, z1 = -Infinity
+    for (let i = 0; i < n; i++) if (weightOf(i, bi) >= 0.6) { mine.push(i); z0 = Math.min(z0, pos.getZ(i)); z1 = Math.max(z1, pos.getZ(i)) }
+    for (let band = 0; band < bands; band++) {
+      const lo = z0 + ((z1 - z0) * band) / bands, hi = z0 + ((z1 - z0) * (band + 1)) / bands
+      for (let a = 0; a < turns; a++) {
+        const sx = Math.sin((2 * Math.PI * a) / turns), sy = -Math.cos((2 * Math.PI * a) / turns)
+        let best = -1, far = -Infinity
+        for (const i of mine) {
+          const z = pos.getZ(i)
+          if (z < lo || z > hi) continue
+          const d = (pos.getX(i) - o.x) * sx + (pos.getY(i) - o.y) * sy
+          if (d > far) { far = d; best = i }
+        }
+        if (best >= 0) hull.push({ bone: part, at: new THREE.Vector3().fromBufferAttribute(pos, best).sub(o) })
+      }
+    }
+  }
+  furthest('Body', 16, 3)
+  furthest('Head', 8, 1)
+  // (and its paws, rolled onto its side: the outside of each, not only its sole, its toes and its heel)
+  for (const paw of PAWS) furthest(paw, 8, 2)
+  const belly = new THREE.Vector3(), bodyI = BONES.indexOf('Body')
+  let bellyY = Infinity
+  for (let i = 0; i < n; i++) {
+    if (weightOf(i, bodyI) < 0.6 || Math.abs(pos.getX(i)) > 0.015 || Math.abs(pos.getZ(i)) > 0.06 || pos.getY(i) >= bellyY) continue
+    bellyY = pos.getY(i); belly.fromBufferAttribute(pos, i)
+  }
+  belly.sub(rest.Body)
   const box = new THREE.Box3(), v = new THREE.Vector3()
   for (let i = 0; i < n; i++) { v.fromBufferAttribute(pos, i); if (v.z > -0.21) box.expandByPoint(v) }
   const coat = (cat.material as THREE.MeshStandardMaterial).map
-  const shape = { geo, ink, coat, rest, soles, crown: at('CatCrown').sub(rest.Head), back: at('CatBack').sub(rest.Body), box }
+  const shape = { geo, ink, coat, rest, soles, crown: at('CatCrown').sub(rest.Head), back: at('CatBack').sub(rest.Body), box, hull, belly }
   SHAPES.set(src, shape)
   return shape
 }
@@ -550,8 +789,10 @@ export function makeFigure(gltf: { scene: THREE.Group }): Figure {
   const blob = new THREE.Group()
   root.add(blob)
   root.scale.setScalar(CAT_SCALE)
+  // (item 1367: turned to its heading first, then pitched (a leap), then over about its length (a roll))
+  root.rotation.order = 'YXZ'
   root.visible = false
-  return { root, bones, rest, mat, ink, hit, blob, soles: shape.soles, crown: shape.crown, back: shape.back }
+  return { root, bones, rest, mat, ink, hit, blob, soles: shape.soles, crown: shape.crown, back: shape.back, hull: shape.hull, belly: shape.belly }
 }
 /** (item 1222) its coat: its own part of the picture they share (scripts/stray-cat.mjs: four side by side, each COAT_PX of its COAT_CELL,
  * its edges carried out round it), in game/world/strayCats' order */
@@ -580,7 +821,20 @@ type Run = { v: CatVisit; pts: THREE.Vector2[]; cum: number[]; total: number; st
   /** (item 1281) hurrying through the rain at its trot, all the way (never slowing to a walk; startled, its dash first all the same); how
    * long since someone close last turned it in the rain (s); its walk's pace (OUT_PACE coming out from under the eave, back up to its own);
    * whether its way's ends fade (made again from where it was, the end it starts at is where it is: shown; under the eave at its end, shown) */
-  hurry: boolean; bolt: number; pace: number; fadeIn: boolean; fadeOut: boolean }
+  hurry: boolean; bolt: number; pace: number; fadeIn: boolean; fadeOut: boolean
+  /** (item 1367) the stretch of its way it runs (catRomp), and the round of steps it's walking with (up to its gallop and down), since when (s) */
+  romp: [number, number] | null; gk: GaitKind; gkT: number
+  /** (item 1367) up onto the dumpster's lids (at its stop there): how it's going */
+  perch: Perch | null
+  /** (item 1367) playing with a leaf (at its stop for it): how far along its way it was as it began, and as it last went on */
+  play: { s0: number; went: number } | null
+  /** (item 1367) how far it's turned over about its length (radians: rolling), and its pitch (a leap), as they're drawn; which way it rolls */
+  turnZ: number; pitch: number; rollSide: 1 | -1 }
+/** (item 1367) up onto the dumpster's lids: what it's at and for how long (s), where along the front, which lid, its leap (up or down), where it
+ * is out from the building (z, the floor's frame) and the leap's lowest point's height, its pitch (+ its front up), the way it turns round up
+ * there, whether it's been sent off it (DUMPSTER_LIDS.shoo), how long it sits */
+type Perch = { stage: PerchStage; t: number; x: number; lid: 0 | 1; leap: Leap | null; z: number; y: number; th: number; turn: 1 | -1; shoo: boolean
+  sit: number }
 /** (item 1204) one come to be fed, sat at the door: what it's at (game/world/catFeed's stages) and that stage's clock; how long it's called;
  * when its next meow is and how far through the last one it is; how far it's stepped toward the fish and how far it steps (the street's
  * units, `k` the way: toward the door's way); its legs' round as it steps; how much of the fish is gone, how long it's licked itself; its
@@ -589,7 +843,10 @@ type Beg = { stage: BegStage; t: number; waited: number; nextMeow: number; meowT
   eaten: number; licked: number; pitch: number
   /** (items 1226, 1306) his last fond word it's answered (CAT_FEED.petAt); how long since it pushed its head into his hand, and since it
    * meowed its thanks, fed (s) */
-  petSeen: number; bunt: number; thank: number }
+  petSeen: number; bunt: number; thank: number
+  /** (item 1367) whether it rolls over for him once it's eaten (catFeed's ROLL_FED); its roll's clock (s), how long it lies wriggling on its back
+   * (held till he's rubbed it: then a little longer), whether he has, where it stepped back from (its step), whether it's up again */
+  rolls: boolean; rollT: number; wriggle: number; rubSeen: boolean; back0: number; rolled: boolean }
 /** (item 1225) whether its plate's been put down on the street (by its last visit to be fed: drawn from then till the plate's taken up, after
  * its visit too; CAT_FEED.plateAt, plateQ where), and the way to the cat from it (along the street's x); (item 1292) how far the fish is
  * drawn in after the cat's mouth (catFeed's biteDrawn: as CAT_FEED.eaten but as it tugs) */
@@ -646,6 +903,9 @@ export function posed(fig: Figure, cur: Pose) {
   B.FR1.rotation.x = cur.fr1; B.FR2.rotation.x = cur.fr2
   B.BL1.rotation.x = cur.bl1; B.BL2.rotation.x = cur.bl2; B.BL3.rotation.x = cur.bl3
   B.BR1.rotation.x = cur.br1; B.BR2.rotation.x = cur.br2; B.BR3.rotation.x = cur.br3
+  // (item 1377: its legs splayed out from its shoulders and hips, either side (its left ones on its +x), as it lies on its back)
+  B.FL1.rotation.z = cur.fsp; B.FR1.rotation.z = -cur.fsp
+  B.BL1.rotation.z = cur.bsp; B.BR1.rotation.z = -cur.bsp
   // (item 1240: walking, a forepaw's curl its round of steps' own (fl3), not its elbow's bend's; each paw's own turn on top of its lying flat)
   const curl = PAW_CURL * (1 - cur.gk)
   B.FL3.rotation.x = flat(-(cur.bx + cur.fl1 + cur.fl2) + curl * Math.max(0, cur.fl2 - 0.08)) + cur.fl3
@@ -661,6 +921,74 @@ export function posed(fig: Figure, cur: Pose) {
   }
   if (Number.isFinite(low)) { B.Body.position.y -= low; B.Body.updateMatrix() }
 }
+/** (item 1367) scratch for lowest and standOn */
+const PT = new THREE.Vector3(), RQ = new THREE.Quaternion(), RE = new THREE.Euler(0, 0, 0, 'YXZ')
+/** (item 1367) each point of it that can touch what's under it (its soles, its body's and head's hull) as posed has put its parts, pitched
+ * (`th`, + its front up) and rolled over (`roll`) as its root is: in its root's frame (the model's units), given to `each`; the lowest's
+ * height back */
+function turnedPoints(fig: Figure, th: number, roll: number, each?: (v: THREE.Vector3) => void) {
+  RQ.setFromEuler(RE.set(-th, 0, roll, 'YXZ'))
+  let low = Infinity
+  for (const list of [fig.soles, fig.hull]) for (const s of list) {
+    PT.copy(s.at)
+    for (let b: BoneName | null = s.bone; b; b = PARENT[b]) PT.applyMatrix4(fig.bones[b].matrix)
+    PT.applyQuaternion(RQ)
+    if (PT.y < low) low = PT.y
+    each?.(PT)
+  }
+  return low
+}
+/** (item 1367) how high its root's to be (the floor's frame) for none of it to be in what's under it (`under`'s height at a point, the floor's
+ * frame) and the lowest of it on it, its root at (x, z), turned `yaw`, pitched and rolled so */
+function standOn(fig: Figure, th: number, roll: number, x: number, z: number, yaw: number, under: (x: number, z: number) => number) {
+  const c = Math.cos(yaw), s = Math.sin(yaw)
+  let y = -Infinity
+  turnedPoints(fig, th, roll, (v) => {
+    const wx = x + CAT_SCALE * (v.x * c + v.z * s), wz = z + CAT_SCALE * (-v.x * s + v.z * c)
+    y = Math.max(y, under(wx, wz) - CAT_SCALE * v.y)
+  })
+  return y
+}
+/** (item 1367) the leaf a cat plays with now and then: a dry one fallen and blown along the earth (a cherry's: the street's trees), 9 cm long
+ * at the cat's size; along its x (its stalk toward -x), lying on y, a strip down either side of its midrib, its edges curled up a little
+ * off it, a stub of stalk: 13 faces, drawn both sides (it's turned over as it tumbles), its program the cat's toon one made as the shop
+ * loads; dithered out as the wind takes it (alphaHash, as the cat fades) */
+const LEAF_LEN = 0.09 * CAT_SCALE, LEAF_HALF = [0.26, 0.34, 0.2] as const, LEAF_AT = [-0.3, 0.02, 0.3] as const, LEAF_CURL = 0.18
+/** (item 1367) its widest half width and how high its edges are there (the floor's units), and how far over the ground it's laid */
+const LEAF_W = LEAF_HALF[1] * LEAF_LEN, LEAF_H = LEAF_CURL * LEAF_W, LEAF_UP = 0.002
+function makeLeaf() {
+  const L = LEAF_LEN, pts: number[] = [-0.5 * L, 0, 0, 0.5 * L, 0, 0]
+  for (const a of LEAF_AT) pts.push(a * L, 0, 0)
+  for (const sg of [1, -1]) LEAF_AT.forEach((a, i) => pts.push(a * L, LEAF_CURL * LEAF_HALF[i] * L, sg * LEAF_HALF[i] * L))
+  pts.push(-0.64 * L, 0.003 * L, 0, -0.5 * L, 0, 0.03 * L)
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3))
+  // (base 0, tip 1, its midrib 2-4, its edges 5-7 and 8-10, its stalk 11-12)
+  g.setIndex([0, 5, 2, 2, 5, 6, 2, 6, 3, 3, 6, 7, 3, 7, 4, 4, 7, 1, 0, 2, 8, 2, 9, 8, 2, 3, 9, 3, 10, 9, 3, 4, 10, 4, 1, 10, 0, 11, 12])
+  g.computeVertexNormals()
+  const m = new THREE.MeshToonMaterial({ color: '#b06a35', gradientMap, side: THREE.DoubleSide, alphaHash: true })
+  m.name = 'StrayCatLeaf'
+  const leaf = new THREE.Mesh(g, m)
+  leaf.name = 'stray-cat-leaf'
+  leaf.rotation.order = 'YXZ'
+  leaf.castShadow = false
+  leaf.raycast = () => {}
+  leaf.visible = false
+  return leaf
+}
+/** (item 1367) of a stop at `at` along its way, the stretch of it taken up (from where it begins on what it does there to where it goes on
+ * from it): in to the bins and back out, its play's run up to where it stops, its roll's reach either side; no run there (catRomp) */
+const stopSpan = (kind: CatStop['kind'] | undefined, at: number): [number, number] =>
+  kind === 'play' ? [at - PLAY_RUN, at] : kind === 'roll' ? [at - ROLL_REACH, at + ROLL_REACH] : kind === 'sniff' || kind === 'perch' ? [at - 0.35, at + 0.35]
+    : [at, at]
+/** (item 1367) up onto the dumpster's lids: its beats there (s; up there sat for its stop's secs) */
+type PerchStage = 'eye' | 'gather' | 'up' | 'land' | 'turn' | 'perch' | 'edge' | 'peer' | 'down' | 'land2'
+const PERCH_S = { eye: 0.6, gather: 0.55, land: 0.3, turn: 0.9, edge: 0.6, peer: 0.5, land2: 0.35 }
+/** (item 1367) how near someone comes before it's off the lids (the floor's units, flat); how far the lids' hinge may be from where the
+ * street has it (moved in the shop's editor) for it to go up there; how far a lid's up for it to be open */
+const PERCH_NEAR = 0.5, LID_TRUST = 0.02, LID_OPEN = 0.02
+const onLids = (s: PerchStage) => s === 'land' || s === 'turn' || s === 'perch' || s === 'edge' || s === 'peer'
+
 /** (item 1208) one thing at a time on the street: a cat passing or come to be fed (`visit`), or two fighting (`fight`: guestbar/catFight); none
  * come by till `quiet` (the game's minutes: a while after a fight) */
 export const CATS_OUT = { visit: false, fight: false, quiet: 0 }
@@ -674,6 +1002,9 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
   // (item 1225: the plate it's on (one of the shop's round ones, shared with his copy in his hands: guestbar/catPlate))
   const plateGltf = useGLTF(PLATE_URL) as unknown as { scene: THREE.Group }
   const plate = useMemo(() => makeCatPlate(plateGltf.scene), [plateGltf])
+  // (item 1367: the leaf it plays with now and then, made as the shop loads (its program then, with the cat's) and let go of with it)
+  const leaf = useMemo(() => makeLeaf(), [])
+  useEffect(() => { warmLater(leaf); return () => { leaf.geometry.dispose(); (leaf.material as THREE.Material).dispose() } }, [leaf])
   const lay = useRef<Lay>({ set: false, k: 1, drawn: 0 })
   // (how the fish lies on the plate as it's eaten, worked out now as the shop loads: catPlate's fishOnPlate)
   useMemo(() => fishOnPlate(fishGltf.scene, 0, new THREE.Vector3(), new THREE.Quaternion()), [fishGltf])
@@ -700,7 +1031,8 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
   }), [])
   const tmp = useMemo(() => ({ v: new THREE.Vector3(), inv: new THREE.Matrix4(), a: new THREE.Vector2(), d: new THREE.Vector2(), w: new THREE.Vector3(),
     m: new THREE.Matrix4(), q: new THREE.Quaternion(), s: new THREE.Vector3(), x: new THREE.Vector3(), y: new THREE.Vector3(), z: new THREE.Vector3(),
-    boss: new THREE.Vector3(), q2: new THREE.Quaternion(), up: new THREE.Vector3(0, 1, 0), fp: new THREE.Vector3(), fq: new THREE.Quaternion(), lw: new THREE.Vector3() }), [])
+    boss: new THREE.Vector3(), q2: new THREE.Quaternion(), up: new THREE.Vector3(0, 1, 0), fp: new THREE.Vector3(), fq: new THREE.Quaternion(), lw: new THREE.Vector3(),
+    a2: new THREE.Vector2(), d2: new THREE.Vector2() }), [])
   // (item 1204: the earth's height under a point of the world's, for his way out over it (the stepping stone's where it's on it))
   useEffect(() => {
     const at = new THREE.Vector3()
@@ -720,6 +1052,12 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
   const groundAt = (x: number, z: number) => groundUnder(stone, ground, x, z)
   /** (item 1281) the ground under the cat itself: as groundAt, and in on the gravel bed before the door, over its curb */
   const catGround = (x: number, z: number) => groundUnder(stone, ground, x, z, bed)
+  /** (item 1367) by the dumpster (up onto its lids and down again): the lids' top (lidTop) over them, else the ground before them as
+   * catGround has it (the bed reaches from the dumpster's far end: the curb along its front, the gravel inside it) */
+  const binsUnder = (x: number, z: number) => {
+    const y = street.lid ? lidTop(street.lid, x, z) : -Infinity
+    return y > -Infinity ? y : catGround(x, z)
+  }
   /** (item 1281) its way (made again): its points (the floor's frame) and the length to each, from its start (each stop at its length);
    * whether its ends fade (one made again from where it is starts there, shown) */
   const setWay = (r: Run, way: readonly CatPoint[], fadeIn: boolean, fadeOut: boolean, stops: number[] = []) => {
@@ -731,6 +1069,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     r.total = r.cum[r.cum.length - 1]
     r.stopAt = stopAt; r.next = 0; r.s = 0; r.dir = 1; r.off = 0
     r.fadeIn = fadeIn; r.fadeOut = fadeOut
+    r.perch = null; r.play = null; r.romp = null
   }
   /** (item 1281) under the eave at the end of its way: its sitting out the rain there (how long at most, which way it sits: along the steps,
    * facing on the way it came in along them, turned out a little) */
@@ -777,8 +1116,10 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     CAT_FEED.visits += 1
     const r: Run = { v, pts: [], cum: [], total: 0, stopAt: [], next: 0, s: 0, dir: 1, doing: wetWay ? 'trot' : 'walk', stop: null, t: 0, waited: 0, trotT: 0,
       yaw: 0, ph: 0, lookAt: null, beg: null, off: 0, shelter: wetWay?.under ? shelterOf(wetWay.face) : null, hurry: !!wetWay, bolt: 9, pace: 1, fadeIn: true,
-      fadeOut: true }
+      fadeOut: true, romp: null, gk: false, gkT: 9, perch: null, play: null, turnZ: 0, pitch: 0, rollSide: 1 }
     setWay(r, way.pts, true, !wetWay?.under, way.stopAt)
+    // (item 1367: now and then a stretch of its way at a run, clear of its stops (catPlay's catRomp); none hurrying through the rain)
+    if (!wetWay) r.romp = catRomp(Math.random, r.total, r.stopAt.map((at, i) => stopSpan(r.v.stops[i]?.kind, at)), FADE_LEN)
     r.yaw = Math.atan2(r.pts[1].x - r.pts[0].x, r.pts[1].y - r.pts[0].y)
     run.current = r
     Object.assign(pose.current, zero())
@@ -807,6 +1148,80 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     r.hurry = wet.current.on; r.doing = 'trot'; r.trotT = 2.0; r.stop = null; r.shelter = null; r.bolt = 0; r.pace = 1
     tip.current = nameOver(CAT_TIP_TITLE, catTipHint(r.v.coat))
   }
+  /** (item 1367) whether the dumpster's lids are as a cat would go up onto them at `x`: there, that one shut, its hinge where the street has it
+   * (the dumpster moved in the shop's editor: not) */
+  const lidReady = (x: number) => {
+    const lid = street.lid, par = fig.root.parent
+    if (!lid || !par || !DUMPSTER_LIDS.at) return false
+    const i = lidOf(lid, x)
+    if (DUMPSTER_LIDS.up(i) > LID_OPEN) return false
+    par.updateWorldMatrix(true, false)
+    const h = par.worldToLocal(DUMPSTER_LIDS.at(i, tmp.w))
+    return Math.hypot(h.x - lid.handles[i].x, h.y - lid.hinge, h.z - lid.back) < LID_TRUST
+  }
+  /** (item 1367) at its stop by the bins to go up onto the lids: eyeing them first; not to be gone up onto, a sniff at them instead */
+  const perchStart = (r: Run) => {
+    const s = r.stop!, lid = street.lid
+    if (!lid || !lidReady(s.x)) { r.stop = { ...s, secs: Math.min(s.secs, 3 + Math.random() * 3) }; return }
+    r.perch = { stage: 'eye', t: 0, x: s.x, lid: lidOf(lid, s.x), leap: null, z: lid.front + PERCH.from, y: 0, th: 0, turn: s.x < lid.mid ? -1 : 1,
+      shoo: false, sit: s.secs }
+  }
+  /** (item 1367) up onto the dumpster's lids and down again, beat by beat: eyeing them, gathered (its front lifting off last), the leap up
+   * (DUMPSTER_LIDS.perch: a lid lifted meanwhile waits for it), landed, turned round to face out (its head round the dumpster's middle's
+   * way), sat a while, to their edge, a look down, the leap down, landed; off at once from where it is up there if someone comes near, it
+   * rains, or its lid's lifted (DUMPSTER_LIDS.shoo); its lid lifted as it's about to spring, a sniff at them instead */
+  const perchOn = (r: Run, pc: Perch, dt: number) => {
+    const lid = street.lid
+    if (!lid) { r.perch = null; return }
+    pc.t += dt
+    const go = (stage: PerchStage) => { pc.stage = stage; pc.t = 0 }
+    const foot = binsUnder(pc.x, lid.front + PERCH.from)
+    if (onLids(pc.stage) && (pc.shoo || wet.current.on || DUMPSTER_LIDS.up(pc.lid) > LID_OPEN
+      || people.current.some((q) => Math.hypot(q.x - pc.x, q.z - pc.z) < PERCH_NEAR))) {
+      pc.shoo = true; pc.leap = leapDown(lid, pc.x, foot, pc.z); go('down')
+    }
+    if (pc.stage === 'eye') { if (pc.t >= PERCH_S.eye) go('gather') }
+    else if (pc.stage === 'gather') {
+      pc.th = UP_REAR * ease01((pc.t / PERCH_S.gather - 0.7) / 0.3)
+      if (pc.t >= PERCH_S.gather) {
+        if (!lidReady(pc.x)) { r.perch = null; r.stop = { ...r.stop!, secs: r.t + 1.5 }; return }
+        pc.leap = leapUp(lid, pc.x, foot); go('up')
+        DUMPSTER_LIDS.perch = pc.lid
+        tip.current = nameOver(CAT_TIP_TITLE, catTipPerch(r.v.coat))
+      }
+    } else if (pc.stage === 'up' || pc.stage === 'down') {
+      const a = leapAt(pc.leap!, pc.t)
+      pc.z = a.z; pc.y = a.y; pc.th = a.th
+      if (pc.t >= pc.leap!.T) go(pc.stage === 'up' ? 'land' : 'land2')
+    } else if (pc.stage === 'land') { pc.th = 0; if (pc.t >= PERCH_S.land) go('turn') }
+    else if (pc.stage === 'turn') {
+      const e = ease01(pc.t / PERCH_S.turn)
+      pc.z = lid.front - PERCH.land - (PERCH.sit - PERCH.land) * e
+      r.yaw = Math.PI + pc.turn * Math.PI * e
+      r.ph = (r.ph + dt * 1.6) % 1
+      if (pc.t >= PERCH_S.turn) { r.yaw = 0; go('perch') }
+    } else if (pc.stage === 'perch') { if (pc.t >= pc.sit) go('edge') }
+    else if (pc.stage === 'edge') {
+      const was = pc.z
+      pc.z = lid.front - PERCH.sit + (PERCH.sit - PERCH.edge) * ease01(pc.t / PERCH_S.edge)
+      r.ph = (r.ph + (pc.z - was) / STRIDE) % 1
+      if (pc.t >= PERCH_S.edge) go('peer')
+    } else if (pc.stage === 'peer') {
+      if (pc.t >= PERCH_S.peer) { pc.leap = leapDown(lid, pc.x, foot, pc.z); go('down') }
+    } else if (pc.stage === 'land2') {
+      pc.th = -DOWN_TILT * (1 - ease01(pc.t / PERCH_S.land2))
+      if (pc.t >= PERCH_S.land2) {
+        DUMPSTER_LIDS.perch = -1
+        r.perch = null; r.doing = 'walk'; r.stop = null; r.next++
+        tip.current = nameOver(CAT_TIP_TITLE, catTipHint(r.v.coat))
+      }
+    }
+  }
+  // (item 1367: a lid lifted with it up on them: off it goes (the lid waits a moment for it: dumpster))
+  useEffect(() => {
+    DUMPSTER_LIDS.shoo = () => { const pc = run.current?.perch; if (pc) pc.shoo = true }
+    return () => { DUMPSTER_LIDS.shoo = null; DUMPSTER_LIDS.perch = -1 }
+  }, [])
   // (item 1257: in development a hot update makes it again (its useMemo run again) while its visit goes on (a ref, kept, and what it's
   // called by): its new picture the whole of it, all four coats' pieces at once, till its coat's put on again, here)
   useEffect(() => { if (run.current) coatOn(fig, run.current.v.coat) }, [fig])
@@ -815,6 +1230,9 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     run.current = null
     CATS_OUT.visit = false
     CAT_FEED.sat = 0
+    // (item 1367: off the lids, and its leaf gone with it)
+    DUMPSTER_LIDS.perch = -1
+    leaf.visible = false
     fig.root.visible = false
     fig.hit.raycast = () => {}
     nextAt.current = now + catGap(minute, Math.random)
@@ -825,7 +1243,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     const w = window as unknown as { __cats?: unknown }
     w.__cats = { come: (over?: Partial<CatVisit>) => begin(over), get run() { return run.current }, get nextAt() { return nextAt.current }, root: fig.root,
       street, stone, fish, plate, bones: fig.bones, get wet() { return wet.current }, get people() { return people.current }, tufts: TUFT_ROOTS,
-      ground: WATER_GROUND }
+      ground: WATER_GROUND, lid: street.lid, leaf, lids: DUMPSTER_LIDS, under: (x: number, z: number) => binsUnder(x, z), lie: LIE }
     return () => { delete w.__cats }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fig])
@@ -861,7 +1279,11 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     // (stepped up to the fish once it's down: its mouth (EAT_REACH before its feet) to the fish's head end)
     const stepTo = Math.max(0, Math.abs(f.x - x) - FISH_HALF * fs - EAT_REACH)
     r.beg = { stage: 'call', t: 0, waited: 0, nextMeow: 0.6 + Math.random() * 0.8, meowT: 9, step: 0, stepTo, k, ph: 0, eaten: 0, licked: 0,
-      pitch: 0.9 + Math.random() * 0.22, petSeen: CAT_FEED.petAt, bunt: 9, thank: 9 }
+      pitch: 0.9 + Math.random() * 0.22, petSeen: CAT_FEED.petAt, bunt: 9, thank: 9, rolls: Math.random() < ROLL_FED, rollT: 0, wriggle: ROLL_FED_MOST,
+      rubSeen: false, back0: 0, rolled: false }
+    // (item 1367: whether it'll roll over for him once it's eaten (he waits for it then), and he hasn't rubbed its belly yet)
+    CAT_FEED.roll = r.beg.rolls ? 'coming' : 'no'
+    CAT_FEED.rubbed = false
   }
   /** (item 1204) its being fed over (fed, given up, gone off): he's free of it; (item 1225) the plate where it is (taken up by him, or left
    * there with what's left of the fish on it till he comes out for it) */
@@ -870,6 +1292,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     lay.current.drawn = CAT_FEED.eaten
     CAT_FEED.call = false
     CAT_FEED.gone = true
+    CAT_FEED.roll = 'no'
     r.beg = null
   }
   /** a point along the way and its heading there */
@@ -919,6 +1342,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     if (!root.parent) return
     r.t += dt
     r.bolt += dt
+    r.gkT += dt
     // (where the people out front are (every few frames): their boxes' middles in the floor's frame)
     looked.current -= dt0
     if (looked.current <= 0) {
@@ -934,12 +1358,15 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
         people.current.push({ x: tmp.v.x, z: tmp.v.z })
       }
     }
+    // (item 1367: up on the dumpster's lids, or in the air to or from them: through that first, minding no one and nothing else (off the lids
+    // at once: perchOn))
+    const aloft = r.doing === 'stop' && !!r.perch && r.perch.stage !== 'eye' && r.perch.stage !== 'gather'
     // (item 1281: caught out in the rain: off at its trot to the nearest cover; not while it's being fed (through that first, once begun))
-    if (wt.on && !r.hurry && !r.shelter && !(r.beg && r.beg.stage !== 'call')) takeCover(r)
+    if (wt.on && !aloft && !r.hurry && !r.shelter && !(r.beg && r.beg.stage !== 'call')) takeCover(r)
     pointAt(r, r.s, tmp.a, tmp.d)
     const heading = { x: tmp.d.x * r.dir, z: tmp.d.y * r.dir }
     // (item 1281: sat out of the rain under the eave, it lets them come nearer before it runs out into it)
-    const yieldTo0 = catYield({ x: tmp.a.x, z: tmp.a.y }, heading, people.current, r.doing === 'shelter' ? SHELTER_NEAR : undefined)
+    const yieldTo0 = aloft ? 'go' : catYield({ x: tmp.a.x, z: tmp.a.y }, heading, people.current, r.doing === 'shelter' ? SHELTER_NEAR : undefined)
     // (item 1204: up to him and at the fish, it minds no one else)
     const yieldTo = r.beg && r.beg.stage !== 'call' ? 'go' : yieldTo0
     // (someone close: off with a dash, on its way, or back the way it came if they're ahead of it (or level with it, crossing the strip);
@@ -953,7 +1380,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
       if ((near.x - tmp.a.x) * heading.x + (near.z - tmp.a.y) * heading.z > -0.05) r.dir = r.dir === 1 ? -1 : 1
       if (r.doing === 'stop') r.next++
       if (r.beg) begOver(r)
-      r.doing = 'trot'; r.trotT = 2.0; r.stop = null
+      r.doing = 'trot'; r.trotT = 2.0; r.stop = null; r.perch = null; r.play = null
     }
     if (r.doing === 'trot') {
       // (item 1281: hurrying through the rain, trotting all the way (startled, its dash first all the same))
@@ -983,6 +1410,18 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
       // (item 1292: held while it pushes its head up into his hand)
       if (b.stage === 'eat' && !(b.bunt >= 0 && b.bunt < BUNT_S)) b.eaten = Math.min(1, b.eaten + dt / EAT_S)
       if (b.stage === 'lick') b.licked += dt
+      // (item 1367: rolled over for him once it's eaten: stepped back off the plate a little as it lies down, over onto its back, its belly
+      // up for him (CAT_FEED.roll) and lain so till he's rubbed it (CAT_FEED.rubbed: then a little longer), it's lain there long enough
+      // (ROLL_FED_MOST) or he's gone in; back over, up and a shake)
+      if (b.stage === 'roll') {
+        b.rollT += dt
+        const tw = b.rollT - ROLL_IN
+        if (!b.rubSeen && tw > 0 && (CAT_FEED.rubbed || !CAT_FEED.coming)) { b.rubSeen = true; b.wriggle = Math.max(0.8, tw + 0.6) }
+        const beat = rollAt(b.rollT, b.wriggle).beat
+        if (beat === 'down') b.step = Math.max(0, b.back0 - ROLL_STEP * ease01(b.rollT / ROLL_BEATS.down))
+        CAT_FEED.roll = beat === 'down' || beat === 'flop' || beat === 'over' ? 'coming' : beat === 'wriggle' ? 'belly' : 'no'
+        b.rolled = b.rollT >= rollLen(b.wriggle)
+      }
       // (items 1226, 1306, the owner's 「貓也回應」「冒愛心」: stroked as he says his fond word, it pushes its head up into his hand and rubs it,
       // a little chirp, its hearts up; fed, it looks up at him and meows its thanks, its hearts up again)
       b.bunt += dt; b.thank += dt
@@ -993,13 +1432,15 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
           const u = biteU(b.eaten, MAX_BITES), tug = b.stage === 'eat' && u > BITE_REACH && u < BITE_REACH + BITE_TUG
           b.bunt = tug ? -(1 - tugOf(u)) * BITE_TUG * (EAT_S / MAX_BITES) : 0
           chirpSound(CAT_FEED.head, b.pitch); setLove((v) => v + 1)
-        }
+        } else if (b.stage === 'roll') { chirpSound(CAT_FEED.head, b.pitch); setLove((v) => v + 1) }
       }
       const next = begNext(b.stage, { waited: b.waited, near, coming: CAT_FEED.coming, down: CAT_FEED.down, stepped: b.step >= b.stepTo - 1e-4 && b.t > 0.35,
-        eaten: b.eaten, licked: b.licked })
+        eaten: b.eaten, licked: b.licked, rolls: b.rolls && CAT_FEED.coming, rolled: b.rolled })
       if (next !== b.stage) {
         if (next === 'greet') { chirpSound(CAT_FEED.at, b.pitch); b.nextMeow = 1.2 + Math.random() * 0.6 }
         if (next === 'eat') { b.eaten = 0 }
+        if (next === 'roll') { b.rollT = 0; b.back0 = b.step; b.wriggle = ROLL_FED_MOST; b.rubSeen = false; b.rolled = false; r.rollSide = Math.random() < 0.5 ? 1 : -1 }
+        if (next === 'lick') CAT_FEED.roll = 'no'
         if (next === 'lick' && CAT_FEED.coming) { b.thank = 0; meowSound(CAT_FEED.head, b.pitch, 0.35, false); setLove((v) => v + 1) }
         b.stage = next; b.t = 0
       }
@@ -1028,8 +1469,13 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
         if (CAT_FEED.down) r.dir = -1
         else if (tmp.d.x * Math.sign(r.off) > 0.95) { r.s = Math.min(r.total, r.s + Math.abs(r.off)); r.off = 0 }
       }
+    } else if (r.doing === 'stop' && r.perch) {
+      // (item 1367: up onto the dumpster's lids, a while up there, and down again)
+      perchOn(r, r.perch, dt)
     } else if (r.doing === 'stop') {
-      if (r.t >= (r.stop?.secs ?? 0)) { r.doing = 'walk'; r.stop = null; r.next++ }
+      // (item 1367: playing with a leaf: on along its way as its play has it)
+      if (r.play) { const go = playAt(r.t).go; r.s = r.play.s0 + go; r.ph = (r.ph + (go - r.play.went) / CREEP_STRIDE) % 1; r.play.went = go }
+      if (r.t >= (r.stop?.secs ?? 0)) { r.doing = 'walk'; r.stop = null; r.next++; r.play = null }
     } else if (r.doing === 'shelter' && r.shelter) {
       // (item 1281: under the eave: turned to sit along the steps (stepping round), the wet shaken off, sat watching it come down; a while
       // after it's stopped, up and a look round, and out slowly on the way it's facing; had enough of it and it's still coming down, on through
@@ -1054,13 +1500,24 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
       // (item 1281: hurrying through the rain at its own trot; coming out from under the eave slowly, back up to its walk's pace)
       const trot = r.doing === 'trot'
       const dash = TROT + (DASH - TROT) * Math.min(1, Math.max(0, (r.trotT - (2.0 - DASH_S)) / 0.25))
-      const v = trot ? (r.hurry ? Math.max(RAIN_TROT, dash) : dash) : WALK * r.pace
+      // (item 1367: now and then a stretch at a run, going on along its way with no one about: up from its walk through a trot to its gallop
+      // and back down (catPlay's rompPace))
+      const rush = !trot && r.dir === 1 && !r.hurry && yieldTo === 'go' ? rompPace(r.romp, r.s) : 0
+      const v = trot ? (r.hurry ? Math.max(RAIN_TROT, dash) : dash) : WALK * r.pace + (GALLOP - WALK * r.pace) * rush
+      const gk: GaitKind = trot ? true : rush > 0.45 ? 'gallop' : rush > 0.15
+      if (gk !== r.gk) { r.gk = gk; r.gkT = 0 }
       if (!trot && r.pace < 1) r.pace = Math.min(1, r.pace + dt * 0.15)
       let s = r.s + v * dt * r.dir
-      if (r.doing === 'walk' && r.dir === 1 && r.next < r.stopAt.length && s >= r.stopAt[r.next]) {
-        s = r.stopAt[r.next]
+      // (item 1367: a play's run up to its stop begun short of it)
+      const lead = r.v.stops[r.next]?.kind === 'play' ? PLAY_RUN : 0
+      if (r.doing === 'walk' && r.dir === 1 && r.next < r.stopAt.length && s >= r.stopAt[r.next] - lead) {
+        s = r.stopAt[r.next] - lead
         r.doing = 'stop'; r.stop = r.v.stops[r.next]; r.t = 0
         if (r.stop?.kind === 'beg') begStart(r, r.stop.x, r.stop.gap)
+        // (item 1367: up onto the dumpster's lids; a leaf to play with; a roll in the dust, this way or that)
+        if (r.stop?.kind === 'perch') perchStart(r)
+        if (r.stop?.kind === 'play') r.play = { s0: s, went: 0 }
+        if (r.stop?.kind === 'roll') r.rollSide = Math.random() < 0.5 ? 1 : -1
       }
       // (item 1281: there, under the eave: stopped, to turn round and sit it out)
       if (r.shelter?.stage === 'go' && s >= r.total) {
@@ -1069,7 +1526,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
         tip.current = nameOver(CAT_TIP_TITLE, catTipDry(r.v.coat))
       }
       r.s = s
-      r.ph = (r.ph + (v * dt) / (trot ? TROT_STRIDE : STRIDE)) % 1
+      r.ph = (r.ph + (v * dt) / (gk === 'gallop' ? GALLOP_STRIDE : gk ? TROT_STRIDE : STRIDE)) % 1
     }
     if (r.doing !== 'shelter' && ((r.dir === 1 && r.s >= r.total) || (r.dir === -1 && r.s <= 0))) { end(now, ck.minute); return }
     pointAt(r, Math.min(r.total, Math.max(0, r.s)), tmp.a, tmp.d)
@@ -1081,6 +1538,9 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     // (its heading: along its way (the way it's going), or at a stop: sat by the door facing the shop, sniffing facing what it sniffs)
     let yawTo = Math.atan2(tmp.d.x * r.dir, tmp.d.y * r.dir)
     if (r.doing === 'stop' && r.stop?.kind === 'sit') yawTo = Math.PI
+    // (item 1367: up onto the dumpster: facing it, then (turned round up there: perchOn) out over the street; sniffing at it instead, facing it)
+    const pc = r.doing === 'stop' ? r.perch : null
+    if (r.doing === 'stop' && r.stop?.kind === 'perch') yawTo = !pc || pc.stage === 'eye' || pc.stage === 'gather' || pc.stage === 'up' || pc.stage === 'land' ? Math.PI : 0
     // (item 1281: under the eave, along the steps, turned out a little)
     if (r.doing === 'shelter' && r.shelter) yawTo = r.shelter.yaw
     // (item 1204: called to be fed: facing the shop as it calls; turned along the strip to him once he's out, and to the fish; walked back
@@ -1091,16 +1551,16 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     let dy = yawTo - r.yaw
     while (dy > Math.PI) dy -= 2 * Math.PI
     while (dy < -Math.PI) dy += 2 * Math.PI
-    r.yaw += dy * (1 - Math.exp(-dt * (r.doing === 'trot' ? 10 : 5)))
+    if (pc?.stage !== 'turn') r.yaw += dy * (1 - Math.exp(-dt * (r.doing === 'trot' || pc?.shoo ? 10 : 5)))
     const offX = bg ? bg.k * bg.step : r.off
-    root.position.set(tmp.a.x + offX, catGround(tmp.a.x + offX, tmp.a.y), tmp.a.y)
+    if (pc) root.position.set(pc.x, binsUnder(pc.x, pc.z), pc.z)
+    else root.position.set(tmp.a.x + offX, catGround(tmp.a.x + offX, tmp.a.y), tmp.a.y)
     root.rotation.y = r.yaw
     // (faded in from where it comes in, out to where it goes)
     // (item 1281: a way made again from where it was not faded in at its start; one to the eave not faded out at its end)
     const f = Math.min(1, Math.max(0, Math.min(r.fadeIn ? r.s : FADE_LEN, r.fadeOut ? r.total - r.s : FADE_LEN) / FADE_LEN))
     fig.mat.opacity = f
     if (fig.ink) { fig.ink.userData.fade = f; fig.ink.visible = f > 0.04 }
-    fig.blob.scale.setScalar(f)
     if (!root.visible) { root.visible = true; fig.hit.raycast = THREE.Mesh.prototype.raycast }
     // (its pose: what it's doing, eased into)
     const p = want.current
@@ -1111,15 +1571,28 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
       while (a < -Math.PI) a += 2 * Math.PI
       return Math.max(-1.1, Math.min(1.1, a))
     }
+    // (item 1367: playing with a leaf: its beat, and the leaf where it has it (the floor's frame: along its way from where its play began, out
+    // toward the street): tmp.a2)
+    const pl = r.doing === 'stop' && r.play ? playAt(r.t) : null
+    if (pl) { pointAt(r, Math.min(r.total, r.play!.s0 + pl.leaf.d), tmp.a2, tmp.d2); tmp.a2.y += pl.leaf.c }
+    // (item 1367: rolling over, in the dust (its stop) or for him once it's eaten: its beat, how far through it, how long into its wriggling
+    // and how long that is)
+    let rl: { beat: RollBeat; k: number; tw: number; wl: number } | null = null
+    if (bg?.stage === 'roll') { const a = rollAt(bg.rollT, bg.wriggle); rl = { beat: a.beat, k: a.k, tw: bg.rollT - ROLL_IN, wl: bg.wriggle } }
+    else if (!bg && r.doing === 'stop' && r.stop?.kind === 'roll') {
+      const wl = Math.max(0.8, r.stop.secs - rollLen(0)), a = rollAt(r.t, wl)
+      rl = { beat: a.beat, k: a.k, tw: r.t - ROLL_IN, wl }
+    }
     if (bg) {
       // (item 1204: sat calling, a meow now and then (its head up); up to meet him, its tail up; stepping up to the fish; eating; licking itself)
       if (bg.stage === 'call') sit(p, 0.15 * Math.sin(r.t * 0.5), r.t)
       else if (bg.stage === 'greet') greet(p, 0, r.t)
       else if (bg.stage === 'step') gait(p, bg.ph, false, r.t)
       else if (bg.stage === 'eat') eat(p, r.t)
+      else if (bg.stage === 'roll' && rl) rollPose(p, rl.beat, rl.k, r.t, 1)
       else groom(p, r.t)
       if (bg.stage === 'call' || bg.stage === 'greet') meowUp(p, bg.meowT / MEOW_UP)
-      if (bg.bunt < BUNT_S) buntUp(p, bg.bunt / BUNT_S, r.t)
+      if (bg.bunt < BUNT_S && bg.stage !== 'roll') buntUp(p, bg.bunt / BUNT_S, r.t)
       if (bg.thank < MEOW_UP) meowUp(p, bg.thank / MEOW_UP)
     } else if (r.doing === 'shelter' && r.shelter) {
       // (item 1281: under the eave: stepping round to sit along the steps; standing, shaking the wet off (laid over it below); sat watching
@@ -1139,14 +1612,45 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
         p.t1x = 1.25; p.t2x = 0.15; p.t3x = -0.25
       }
       if (sh.stage === 'peek') p.hx = -0.18
-    } else if (r.doing === 'walk' || r.doing === 'trot') gait(p, r.ph, r.doing === 'trot', r.t)
-    else if (r.doing === 'wait') stand(p, lookYaw(r.lookAt), r.t)
-    else if (r.stop?.kind === 'sniff') sniff(p, r.t)
+    } else if (pc) {
+      // (item 1367: up onto the dumpster's lids and down again, as perchOn has it)
+      const k = (s: number) => Math.min(1, pc.t / s)
+      if (pc.stage === 'eye') { stand(p, 0, r.t); p.hx = -0.4 }
+      else if (pc.stage === 'gather') gather(p, k(PERCH_S.gather), r.t)
+      else if (pc.stage === 'up' || pc.stage === 'down') leapPose(p, pc.leap ? Math.min(1, pc.t / pc.leap.T) : 1, pc.stage === 'up')
+      else if (pc.stage === 'land') landPose(p, k(PERCH_S.land), r.t)
+      else if (pc.stage === 'land2') landPose(p, k(PERCH_S.land2), r.t)
+      else if (pc.stage === 'turn' || pc.stage === 'edge') gait(p, r.ph, false, r.t)
+      else if (pc.stage === 'peer') peerPose(p, k(PERCH_S.peer), r.t)
+      else {
+        // (sat up there looking out over the street, a while licking itself; its tail up off the lids' slope behind it)
+        if (pc.sit > 12 && pc.t > 5 && pc.t < 8.5) groom(p, r.t)
+        else sit(p, 0.7 * Math.sin(r.t * 0.4) + 0.2 * Math.sin(r.t * 1.3), r.t)
+        p.t1x += 0.2
+      }
+    } else if (r.doing === 'walk' || r.doing === 'trot') {
+      gait(p, r.ph, r.doing === 'trot' ? true : r.gk, r.t)
+      // (item 1367: from one round of steps to another (its walk, trot, gallop), its legs eased over to it, not snapped)
+      if (r.doing === 'walk' && r.gkT < 0.15) p.gk = 0
+    } else if (r.doing === 'wait') stand(p, lookYaw(r.lookAt), r.t)
+    else if (pl) {
+      // (item 1367: playing with the leaf, its eyes on it all the while, as playAt has it)
+      const look = lookYaw(tmp.a2)
+      if (pl.beat === 'spot') { stand(p, look, r.t); p.hx = 0.25 }
+      else if (pl.beat === 'stalk' || pl.beat === 'stalk2') { gait(p, r.ph, 'creep', r.t); p.hy = 0.6 * look }
+      else if (pl.beat === 'wiggle') wiggle(p, pl.k, r.t)
+      else if (pl.beat === 'pounce' || pl.beat === 'pounce2') pouncePose(p, pl.k)
+      else if (pl.beat === 'bat') batPose(p, pl.k, r.t)
+      else { sit(p, look, r.t); p.t3y += 0.3 * Math.sin(r.t * 4) }
+    } else if (rl) rollPose(p, rl.beat, rl.k, r.t, 1)
+    else if (r.stop?.kind === 'sniff' || r.stop?.kind === 'perch') sniff(p, r.t)
     else if (r.stop?.kind === 'groom') groom(p, r.t)
     else if (r.stop?.kind === 'sit') sit(p, 0.25 * Math.sin(r.t * 0.5), r.t)
     else stand(p, lookYaw(null), r.t)
     const cur = pose.current
-    easePose(cur, p, dt)
+    // (item 1367: leaping, landing, pouncing, batting, rolling: quick, its legs and hips too (eased as slowly as sitting down, they lagged it))
+    const quick = (!!pc && pc.stage !== 'perch' && pc.stage !== 'eye') || (!!pl && pl.beat !== 'spot' && pl.beat !== 'watch') || !!rl
+    easePose(cur, p, dt, quick ? 16 : 5)
     // (item 1281: shaking the wet off: the shake laid over the pose it's eased to)
     if (r.doing === 'shelter' && r.shelter?.stage === 'shake') {
       const sp = Object.assign(shown.current, cur)
@@ -1158,7 +1662,46 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
       const bunt = bg.bunt >= 0 && bg.bunt < BUNT_S ? Math.sin((Math.PI * bg.bunt) / BUNT_S) : 0
       biteOver(sp, biteU(bg.eaten, MAX_BITES), r.t, biteSide(bg.eaten, MAX_BITES), 1 - bunt)
       posed(fig, sp)
+    } else if (rl?.beat === 'shake') {
+      // (item 1367: up from its roll, the dust shaken off: the shake laid over the pose it's eased to)
+      const sp = Object.assign(shown.current, cur)
+      shakeOver(sp, rl.k, r.t)
+      posed(fig, sp)
     } else posed(fig, cur)
+    // (item 1367: pitched in a leap, turned over rolling, up on the dumpster's lids: all of it over what's under it, the lowest of it on it (in a
+    // leap, the lowest of it on the leap's arc); galloping, off the ground between its strides; pouncing, its hop. Its shadow flat on the
+    // ground under it, smaller the higher it is)
+    r.turnZ = rl ? r.rollSide * rollTurn(rl.beat, rl.k, rl.tw, rl.wl) : r.turnZ * Math.exp(-dt * 10)
+    r.pitch = pc ? pc.th : r.pitch * Math.exp(-dt * 10)
+    const th = r.pitch, tz = r.turnZ, turned = Math.abs(th) > 1e-4 || Math.abs(tz) > 1e-4
+    root.rotation.set(-th, r.yaw, tz)
+    if (Math.abs(tz) > 1e-4) {
+      // (rolled over in its place: about its body's middle, not its feet)
+      const o = CAT_SCALE * ROLL_MID * Math.sin(tz)
+      root.position.x += o * Math.cos(r.yaw); root.position.z -= o * Math.sin(r.yaw)
+    }
+    const px = root.position.x, pz = root.position.z, under = pc ? binsUnder : catGround, gy = under(px, pz)
+    const flying = !!pc && (pc.stage === 'up' || pc.stage === 'down')
+    const low = turned || flying ? CAT_SCALE * turnedPoints(fig, th, tz) : 0
+    if (flying) root.position.y = Math.max(pc!.y - low, standOn(fig, th, tz, px, pz, r.yaw, under))
+    else if ((pc && onLids(pc.stage)) || turned) root.position.y = standOn(fig, th, tz, px, pz, r.yaw, under)
+    if (pl) root.position.y += pl.air
+    if (r.doing === 'walk' && r.gk === 'gallop') root.position.y += CAT_SCALE * GAIT.air
+    const bl = fig.blob
+    RQ.setFromEuler(RE.set(-th, 0, tz, 'YXZ')).invert()
+    bl.quaternion.copy(RQ)
+    bl.position.set(0, (gy - root.position.y) / CAT_SCALE, 0).applyQuaternion(RQ)
+    bl.scale.setScalar(f / (1 + 5 * Math.max(0, root.position.y + low - gy)))
+    // (item 1367: the leaf, where its play has it: laid on the earth there, its edges clear of it however it's turned over; dithered in as it's
+    // blown in, out as it's blown off)
+    if (pl && leaf.parent) {
+      const L = pl.leaf, lx = tmp.a2.x, lz = tmp.a2.y
+      const lift = Math.max(0, LEAF_W * Math.abs(Math.sin(L.flip)) - LEAF_H * Math.cos(L.flip))
+      leaf.position.set(lx, catGround(lx, lz) + LEAF_UP + L.up + lift, lz)
+      leaf.rotation.set(L.flip, Math.atan2(-tmp.d2.y, tmp.d2.x) + L.spin, 0)
+      ;(leaf.material as THREE.MeshToonMaterial).opacity = L.show * f
+      leaf.visible = L.show * f > 0.02
+    } else leaf.visible = false
     const B = fig.bones
     // (item 1204: the top of its head and of its back, the world's, for his hand stroking it (staff/Boss): its crown as it moves its head over
     // the fish, its back between its shoulders)
@@ -1166,6 +1709,8 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
       root.updateMatrixWorld(true)
       B.Head.localToWorld(CAT_FEED.head.copy(fig.crown))
       B.Body.localToWorld(CAT_FEED.back.copy(fig.back))
+      // (item 1367: its belly's middle, for his hand rubbing it as it lies on its back for him)
+      B.Body.localToWorld(CAT_FEED.belly.copy(fig.belly))
       // (its hearts over its crown, where it is)
       const la = loveAt.current
       if (la?.parent) la.position.copy(la.parent.worldToLocal(tmp.lw.copy(CAT_FEED.head).setY(CAT_FEED.head.y + LOVE_UP)))
@@ -1179,6 +1724,8 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
       </primitive>
       {fish && <primitive object={fish} />}
       {plate && <primitive object={plate} />}
+      {/* (item 1367: the leaf it plays with now and then) */}
+      <primitive object={leaf} />
       {/* (items 1226, 1306: its hearts up as he strokes it and as it thanks him) */}
       <group ref={loveAt}>
         {love > 0 && (

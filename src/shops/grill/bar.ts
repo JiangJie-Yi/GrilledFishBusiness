@@ -399,11 +399,19 @@ export const CAT_FEED = keep(import.meta.hot, 'CAT_FEED', {
   /** (item 1354) the cats' visits counted as each comes (guestbar/strayCat); the visit whose cat's sat by the door looking in just now (0 none)
    * and how far along the front it sits from the door's middle: staff/Boss says something seeing it, once a visit */
   visits: 0, sat: 0, satFrom: 0,
+  /** (item 1367, the owner's 「玩耍或是在地上打滾給老闆摸」) fed, its roll over for him (game/world/catFeed's FedRoll: none, coming (eating
+   * still, or rolling over), on its back), its belly's middle on its fur as it lies there (the world's, each frame: his hand rubs it), and
+   * whether he's done rubbing it (it gets up then) */
+  roll: 'no' as 'no' | 'coming' | 'belly', belly: new THREE.Vector3(), rubbed: false,
 })
 // (a page kept from before item 1354)
 CAT_FEED.visits ??= 0
 CAT_FEED.sat ??= 0
 CAT_FEED.satFrom ??= 0
+// (and from before item 1367)
+CAT_FEED.roll ??= 'no'
+CAT_FEED.belly ??= new THREE.Vector3()
+CAT_FEED.rubbed ??= false
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __catFeed?: typeof CAT_FEED }).__catFeed = CAT_FEED
 /** (item 1208, the owner's 「貓咪偶爾會在外面打架」) two cats fighting on the street (guestbar/catFight) heard in the shop: when they last
  * squared up and started yowling (performance.now()'s ms; staff/Boss says something about it, once a fight), and whether they're at it now

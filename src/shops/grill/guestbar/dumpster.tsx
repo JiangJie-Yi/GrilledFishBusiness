@@ -6,6 +6,8 @@
 // stop just past upright (105°: the plinth and the eave behind it clear to 110°), another lets it down to fall shut; inside, the bags.
 // Item 1182, the owner's 「改成子母垃圾桶，且環境是日本。」: made over as a 子母車's container (lifting pins on its sides for the truck, pressed
 // steel lids with grab handles, its words in Japanese: blender/dumpster.py), and named as one: 子母垃圾桶.
+// Item 1367, the owner's 「貓咪…有時候會跑、跳或是跳上垃圾桶上」: a stray cat sits up on its lids now and then (guestbar/strayCat); a lid lifted
+// with one sat on it waits a moment for it to jump off first.
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
@@ -15,6 +17,7 @@ import { setTip } from '@/scene/interact/hoverTip'
 import { handOver } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
 import { binLidSound } from '@/shops/grill/sounds/restroomSound'
+import type { LidModel } from '@/game/world/catPlay'
 import { RECYCLE_CART } from './recycleCart'
 
 const URL = import.meta.env.BASE_URL + 'models/commercialDumpster.glb'
@@ -22,8 +25,14 @@ useGLTF.preload(URL)
 
 /** its reach (the model's metres, its foot's middle at the origin, its front toward +z): across with its lip and lids, back to its lids'
  * back edge, forward to the bar along its front; and the metre's length in the floor's frame it stands in (as the recycling bins': the
- * same world, a real two-yard container beside real wheelie bins) */
-export const DUMPSTER = { x: [-0.935, 0.935] as const, z: [-0.535, 0.65] as const, scale: RECYCLE_CART.scale }
+ * same world, a real two-yard container beside real wheelie bins); (item 1367) its lids as a cat finds them up there (blender/dumpster.py's:
+ * either way across from the seam, back and front edges, their top there, the two beads across them, the grab handles) */
+const LID_MODEL: LidModel = { x1: 0.935, zb: -0.535, zf: 0.63, yb: 1.295, yf: 1.245, t: 0.05, beads: [0.2106, -0.1855], beadHz: 0.03, beadH: 0.012, handleX: 0.4695,
+  handleHx: 0.11, handleZ: [0.538, 0.562], handleH: 0.046 }
+/** (item 1367) the middle of its foot as the editor's Movable takes it, which it's sized about there (editor/Movable's footOf): its whole
+ * box's middle (across to its lifting pins' ends, along from its lids' back edge to their front edge), off the model's origin */
+const MID = [0, (-0.535 + 0.63) / 2] as const
+export const DUMPSTER = { x: [-0.935, 0.935] as const, z: [-0.535, 0.65] as const, scale: RECYCLE_CART.scale, lid: LID_MODEL, mid: MID }
 
 /** a lid's swing, in radians up from shut (turned the other way about x as it's drawn): where it rests open (on its stop, 105°: just past
  * upright, leaning back), where the hand lets it go as it lifts it (it swings on over by itself), where it lets it go as it pushes it shut
@@ -40,13 +49,17 @@ const WHAT = '店裡的可燃垃圾，綁好袋子丟這裡｜清運車來時整
 type LidState = {
   open: boolean; a: number; v: number; moving: boolean; hit: boolean
   hand: { a0: number; a1: number; v0: number; v1: number; t: number; T: number } | null
+  /** (item 1367) lifted with a cat sat on it: how long before it's lifted (s; the cat off it first) */
+  wait: number
 }
+/** (item 1367) how long a lid waits, lifted with a cat sat on it, for it to jump off (s: off over its front edge in this, catPlay's leapDown) */
+const SHOO_S = 0.45
 
 /** (item 1178) its lids for the stock keeper's hands, worked as a click works them: one lifted or let down (0 the left as one faces it, 1 the
  * right), how far up one is (radians up from shut), and where one's hinge is in the world (the nearer one's gone to); nothing while it isn't
- * there */
-export const DUMPSTER_LIDS: { set: ((i: number, open: boolean) => void) | null; up: (i: number) => number; at: ((i: number, out: THREE.Vector3) => THREE.Vector3) | null } = {
-  set: null, up: () => 0, at: null }
+ * there. (Item 1367) Which lid a stray cat's sat up on (-1 none), and what sends it off (it jumps down): set by the cat (guestbar/strayCat) */
+export const DUMPSTER_LIDS: { set: ((i: number, open: boolean) => void) | null; up: (i: number) => number; at: ((i: number, out: THREE.Vector3) => THREE.Vector3) | null
+  perch: number; shoo: (() => void) | null } = { set: null, up: () => 0, at: null, perch: -1, shoo: null }
 /** the model's materials as the room's toon ones (their pictures kept), one for each for as long as the page is open */
 const TOONS = new Map<string, THREE.MeshToonMaterial>()
 function toon(made: THREE.Material) {
@@ -77,7 +90,7 @@ export function Dumpster() {
     const lids = ['DumpsterLidL', 'DumpsterLidR'].map((n) => r.getObjectByName(n) ?? null)
     return { model: r, lids }
   }, [gltf])
-  const st = useRef<LidState[]>([0, 1].map(() => ({ open: false, a: 0, v: 0, moving: false, hit: false, hand: null })))
+  const st = useRef<LidState[]>([0, 1].map(() => ({ open: false, a: 0, v: 0, moving: false, hit: false, hand: null, wait: 0 })))
   const at = useRef(new THREE.Vector3())
   const local = useRef(new THREE.Vector3())
   /** which lid's half the pointer's on (0 left, 1 right): the lid itself, else by where on the dumpster, across */
@@ -115,13 +128,23 @@ export function Dumpster() {
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model, lids])
-  /** a lid lifted or let down, by a click or by the stock keeper (item 1178) */
+  /** a lid lifted or let down, by a click or by the stock keeper (item 1178); (item 1367) lifted with a stray cat sat up on the lids, off it
+   * goes, and its own lid's lifted once it's jumped off it */
   function flip(i: number, open: boolean) {
+    if (open && DUMPSTER_LIDS.perch >= 0) {
+      const on = DUMPSTER_LIDS.perch === i
+      DUMPSTER_LIDS.shoo?.()
+      if (on) { const s = st.current[i]; s.open = true; s.wait = SHOO_S; return }
+    }
+    move(i, open)
+  }
+  function move(i: number, open: boolean) {
     const s = st.current[i]
     s.open = open
     s.moving = true
     s.hit = false
     s.hand = null
+    s.wait = 0
     if (s.open) {
       // (lifted: the hand takes its front lip (let go of the rim with a pop, if it was shut) and lifts it, quicker as it goes, and lets it go
       // short of upright, still turning: on over by itself onto its stop. Already past there: helped on its way)
@@ -145,6 +168,8 @@ export function Dumpster() {
     const dt = Math.min(delta, 0.05)
     for (let i = 0; i < 2; i++) {
       const s = st.current[i], lid = lids[i]
+      // (item 1367: lifted once the cat sat on it's off it)
+      if (s.wait > 0) { s.wait -= dt; if (s.wait <= 0 && s.open) move(i, true) }
       if (!s.moving || !lid) continue
       const h = s.hand
       if (h) {

@@ -44,7 +44,7 @@ import { TILL_BEAT, countFlicks, inHand, moneyAt, stepAt, stepLen, tillSteps, ty
 import { CoinStack, NoteStack, type CoinKind, type Note } from '@/shops/grill/till/Cash'
 import { noteFlick } from '@/shops/grill/sounds/paperSound'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import { FEED_ORDER, FEED_TALK, FETCH_ORDER, LET_GO, STROKES, TAKE_AT, WATCH_MOST, beatAt, catSeenDue, crouchOf, feedBeat, feedLen, feedOn, feedTalkDue, fishDown, plateUp, type FeedBeat } from '@/game/world/catFeed'
+import { FEED_ORDER, FEED_TALK, FETCH_ORDER, LET_GO, RUB, STROKES, TAKE_AT, WATCH_MOST, beatAt, catSeenDue, crouchOf, feedBeat, feedLen, feedOn, feedTalkDue, fishDown, plateUp, rubHand, type FeedBeat } from '@/game/world/catFeed'
 import { FISH_K, FISH_URL, makeCatFish } from '@/shops/grill/guestbar/catFish'
 import { PLATE_R_W, PLATE_URL, fishOnPlate, makeCatPlate, placeIn, placePlate } from '@/shops/grill/guestbar/catPlate'
 const FEET = new THREE.Vector3()
@@ -672,7 +672,9 @@ const arcTo = (out: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3, k: number
  * (yaw, his parent's frame), and where he stands to it (the world's)
  */
 type CatTrip = { since: number; stand: THREE.Vector3; yaw: number; t: number; grab: number; talk: number
-  order: readonly FeedBeat[]; has: boolean; stow: number; held: number; at: number; table: THREE.Vector3; tableYaw: number; tableStand: THREE.Vector3 }
+  order: readonly FeedBeat[]; has: boolean; stow: number; held: number; at: number; table: THREE.Vector3; tableYaw: number; tableStand: THREE.Vector3
+  /** (item 1367) whether he's rubbing (or has rubbed) its belly, it rolled over for him */
+  rubbed: boolean }
 /** (item 1204) not off to a cat again (called back, or it went) for this long (ms); how long after its first call he goes (ms: he's heard a
  * call or two first); how long he takes over the plate off his table (s), his hands on it GRAB_AT into it; (item 1225) how long he takes
  * over putting it back down there, home (s: off his hands 1 - GRAB_AT into it); half of either his hands' way out to it or back from it
@@ -827,6 +829,9 @@ const GRIP_POSE = { w: 0, sR: new THREE.Vector3(1, 0, 0), sL: new THREE.Vector3(
  * head a little higher, its ears' tips 0.03 over its crown under his mitten; measured, tests/e2e/_catfeed1204.mjs), how much of each stroke's
  * along it (the rest lifted back over it to its head) and how high it's lifted back */
 const KNEE_F = 0.55, KNEE_X = 0.26, KNEE_UP = 0.6, PET_UP_HEAD = 0.15, PET_UP_BACK = 0.13, PET_ALONG = 0.6, PET_LIFT = 0.07
+/** (item 1367) rubbing its belly as it lies on its back for him: how far over its belly's middle his palm's middle goes (his mitten on its
+ * fur, as on its back) and how wide his hand's rounds are (the world's) */
+const PET_UP_BELLY = 0.12, RUB_R = 0.025
 /** (item 1204) scratch (the world's); his palms' aims out with the cat (dev's __bossCat) */
 const CAT_F = new THREE.Vector3(), CAT_SIDE = new THREE.Vector3(), CAT_FEET = new THREE.Vector3(), CAT_REST_R = new THREE.Vector3(), CAT_REST_L = new THREE.Vector3()
 const CAT_CARRY = new THREE.Vector3(), CAT_KNEE_R = new THREE.Vector3(), CAT_KNEE_L = new THREE.Vector3()
@@ -2340,6 +2345,15 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       r.lerp(kneeR, 1 - easeIO(Math.min(1, n / 0.35, (STROKES - n) / 0.35)))
       l.copy(kneeL)
     } else if (beat === 'watch') { r.copy(kneeR); l.copy(kneeL) }
+    else if (beat === 'rub') {
+      // (item 1367: rolled over for him, its belly up: his right hand out from his knee to it, rubbing it in small rounds, and back to his knee
+      // (catFeed's rubHand); his left on its knee)
+      const h = rubHand(k)
+      const belly = CAT_B.copy(CAT_FEED.belly).addScaledVector(UP, PET_UP_BELLY)
+      belly.addScaledVector(side, RUB_R * (Math.cos(h.round) - 1)).addScaledVector(f, RUB_R * Math.sin(h.round))
+      r.copy(kneeR).lerp(belly, h.out)
+      l.copy(kneeL)
+    }
     else if (beat === 'take') {
       // (out to it from his knees, a palm either side of it; up off the street with it)
       if (k < TAKE_AT || !ct.has) toGrip(spot, kneeR, kneeL, ease(k / TAKE_AT))
@@ -2617,7 +2631,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         const table = here.clone().addScaledVector(f0, TABLE_AT[0]).addScaledVector(r0, TABLE_AT[1]).setY(OWNER_GRILL.top)
         const tl = par.worldToLocal(table.clone()), sl = bd.pts[1]
         catTrip.current = { since: performance.now(), stand: end.clone(), yaw: Math.atan2(cat.x - end.x, cat.z - end.z), t: 0, grab: fetch ? CAT_GRAB_S : 0,
-          talk: 0, order: fetch ? FETCH_ORDER : FEED_ORDER, has: false, stow: 0, held: 0, at: bd.pts[0].distanceTo(sl), table,
+          talk: 0, order: fetch ? FETCH_ORDER : FEED_ORDER, has: false, stow: 0, held: 0, rubbed: false, at: bd.pts[0].distanceTo(sl), table,
           tableYaw: Math.atan2(tl.x - sl.x, tl.z - sl.z), tableStand: standW.clone() }
         // (item 1225: the plate ready on his table with the fish on it, as he'd have put it there, turned as he'll take it up (its +z his
         // facing there); out only for the plate left out there, nothing on it)
@@ -3242,7 +3256,10 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         // it; gone off before it's eaten it all, the plate taken up with what's left on it. Out only for the plate: down, up with it, in)
         const order = ct.order, feeding = order === FEED_ORDER, rise = beatAt('rise', order), take = beatAt('take', order)
         if (feeding && ct.t >= beatAt('watch') && ct.t <= take) ct.held += dt
-        ct.t = feedOn(ct.t, dt, CAT_FEED.eaten >= 1 || !CAT_FEED.call || ct.held >= WATCH_MOST, order)
+        ct.t = feedOn(ct.t, dt, CAT_FEED.eaten >= 1 || !CAT_FEED.call || ct.held >= WATCH_MOST, order, CAT_FEED.roll)
+        // (item 1367: it's rolled over for him once it's eaten, its belly up: he rubs it (and once he has, it gets up: CAT_FEED.rubbed))
+        if (feeding && feedBeat(ct.t, order).beat === 'rub' && CAT_FEED.roll === 'belly') ct.rubbed = true
+        if (ct.rubbed && ct.t >= beatAt('rub', order) + RUB.reach + RUB.rub) CAT_FEED.rubbed = true
         s.x = ct.stand.x; s.z = ct.stand.z; s.y = ct.stand.y
         toward(ct.yaw, 6)
         const called = BOSS_BED.wanted || BOSS_BED.callAt > ct.since
@@ -3257,11 +3274,12 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         // beats (catFeed's feedTalkDue): the plate put down; a fond one as he strokes it, his hearts up (and its: CAT_FEED.petAt); as he watches
         // it eat; as he gets up to go. It was one word, as he stroked it. Called in, no more)
         if (called) ct.talk = FEED_TALK.length
-        const due = feedTalkDue(ct.t, ct.talk, CAT_FEED.eaten, order)
+        const due = feedTalkDue(ct.t, ct.talk, CAT_FEED.eaten, order, ct.rubbed)
         if (due) {
           ct.talk = due.said
           setSay({ text: catTalkText(due.kind, Math.random(), lang), key: Date.now() })
-          if (due.kind === 'pet') { setLove((v) => v + 1); CAT_FEED.petAt = performance.now() }
+          // (item 1367: and as he rubs its belly (「哈哈，這隻貓也太可愛了。」), his hearts up and its)
+          if (due.kind === 'pet' || due.kind === 'rub') { setLove((v) => v + 1); CAT_FEED.petAt = performance.now() }
         }
         if (ct.t >= feedLen(order)) {
           bd.phase = 'back'; bd.home = true; bd.pts = bd.pts.slice().reverse(); bd.d = 0; BOSS_BED.wayW = BOSS_BED.wayW.slice().reverse()

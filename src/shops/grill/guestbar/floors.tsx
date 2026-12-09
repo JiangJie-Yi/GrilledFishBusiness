@@ -21,6 +21,7 @@ import { DUMPSTER, Dumpster } from './dumpster'
 import { StrayCat, type CatBed, type CatStone } from './strayCat'
 import { CatFight } from './catFight'
 import type { CatStreet } from '@/game/world/strayCats'
+import { lidAt } from '@/game/world/catPlay'
 import { plinthWall, type WallAtlas, type WallPiece } from './castleWall'
 
 /**
@@ -769,9 +770,13 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
     const potX1 = -l0 + P.pot.x[1]
     const x0 = Math.min(...bx) - P.earthReach, x1 = Math.max(Math.max(...bx) + P.earthReach, potX1 + P.potClear)
     const dumpX0 = dumpAt[0] + d.x[0] * d.scale, dumpX1 = dumpAt[0] + d.x[1] * d.scale, dumpFront = dumpAt[2] + d.z[1] * d.scale
+    // (item 1367: and the dumpster's lids, as it jumps up onto them, where its model's really drawn: the editor's Movable sizes a piece about
+    // the middle of its foot (DUMPSTER.mid), not about the model's origin, so the origin lands (1 - scale) of the way from dumpAt toward it.
+    // Its hinges measured (tests/e2e/_cat1367perch.mjs) 0.021 further out from the building than dumpAt with the model's own lids put them)
+    const drawn = [dumpAt[0] + (1 - d.scale) * d.mid[0], dumpAt[1], dumpAt[2] + (1 - d.scale) * d.mid[1]] as const
     const street: CatStreet = { laneZ: (curbZ + edgeZ) / 2, curbZ, sideX: [x0 + 0.13, Math.max(x1 - 0.13, potX1 + 0.07)], backZ: a1 - 1.0, round: 0.2,
       door: [-gl, -l0], bins: [dumpX0, dumpX1], sniffZ: Math.max(curbZ + 0.1, dumpFront + 0.19),
-      shelter: { x: -gl + 0.15, z: a1 + 2 * STEP_GO + 0.12 } }
+      shelter: { x: -gl + 0.15, z: a1 + 2 * STEP_GO + 0.12 }, lid: lidAt(d.lid, drawn, d.scale) }
     const stone: CatStone = { x: (-gl - l0) / 2 + 0.04, z: curbZ + 0.03 + P.step.rz, rx: P.step.rx, rz: P.step.rz, turn: -0.1, top: P.step.top }
     // (the bed: from the building's corner (the dumpster's end, 6 cm in from it) along the front to just past the way in)
     const bed: CatBed = { x: [dumpX0 - 0.06, -l0 + P.apronSide], z0: curbZ - P.curbW, z1: curbZ, curb: P.curbTop, gravel: GRAVEL_Y }
