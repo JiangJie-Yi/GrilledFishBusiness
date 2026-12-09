@@ -25,7 +25,8 @@ if (typeof window !== 'undefined') {
 
 /**
  * A burst of noise shaped by `shape` (0 to 1 through it). `pool`: the sounds heard over and over while the shop's busy (a sizzle as the chef
- * seasons, a plate scrubbed, the bar's swing door, a stool, a plate set down, the cold cabinets' doors, a bottle's clink) made a few ways the
+ * seasons, a plate scrubbed, the bar's swing door, a stool, a plate set down, the cold cabinets' doors, a bottle's clink; the bins' lids and
+ * what's dropped into them since item 1389: 11 of their bursts made afresh in 30 s of a rush before) made a few ways the
  * first times and then one of those picked each time (item 374: a new buffer worked out on the page's own thread every time, the sizzle's
  * 34,000 samples four times a second, was most of what the shop's sounds made to be thrown away; noiseBank.ts's since item 1345, shared with
  * the tasting's and the seasonings' sounds); their pitch, loudness and side still each time's own
@@ -1248,7 +1249,7 @@ export function binLidSound(how: 'lift' | 'stop' | 'shut', at: THREE.Vector3, k 
   const t = a.currentTime, kk = Math.min(1, Math.max(0.25, k))
   if (how === 'lift') {
     const o = out(a, 0.16 * near, pan)
-    const s = noise(a, 0.05, (x) => Math.min(1, x * 30) * (1 - x) ** 2, 0.35)
+    const s = noise(a, 0.05, (x) => Math.min(1, x * 30) * (1 - x) ** 2, 0.35, { key: 'binlid-lift', ways: 3 })
     const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = 0.8
     s.connect(bp).connect(o); s.start(t)
     ping(a, t + 0.004, 230, 0.35, 0.09, o)
@@ -1258,7 +1259,7 @@ export function binLidSound(how: 'lift' | 'stop' | 'shut', at: THREE.Vector3, k 
   // (the bounce's tap when the lid comes down on the rim again: 0.15 s after, as recycleCart's lid falls (bounced up 2 degrees))
   const taps: [number, number][] = how === 'shut' ? [[0, 1], [0.15, 0.3]] : [[0, 1]]
   for (const [dt, g] of taps) {
-    const n = noise(a, 0.08, (x) => (1 - x) ** 3, 0.55)
+    const n = noise(a, 0.08, (x) => (1 - x) ** 3, 0.55, { key: 'binlid-knock', ways: 4 })
     const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = how === 'shut' ? 480 : 700; lp.Q.value = 0.9
     const ng = a.createGain(); ng.gain.value = g
     n.connect(lp).connect(ng).connect(o); n.start(t + dt)
@@ -1360,7 +1361,7 @@ export function binDropSound(kind: 'can' | 'pet' | 'glass' | 'pack', at: THREE.V
   const t = a.currentTime, o = out(a, 0.2 * near, pan)
   if (kind === 'can') { ping(a, t, 760 + Math.random() * 50, 0.4, 0.1, o, 'triangle'); ping(a, t + 0.003, 1750 + Math.random() * 80, 0.22, 0.07, o, 'triangle') }
   else if (kind === 'glass') { ping(a, t, 2500 + Math.random() * 200, 0.35, 0.12, o); ping(a, t + 0.06, 3100, 0.15, 0.08, o) }
-  const n = noise(a, kind === 'pack' ? 0.05 : 0.04, (x) => (1 - x) ** 2.5, 0.5)
+  const n = noise(a, kind === 'pack' ? 0.05 : 0.04, (x) => (1 - x) ** 2.5, 0.5, { key: kind === 'pack' ? 'bindrop-pack' : 'bindrop', ways: 3 })
   const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = kind === 'pet' ? 900 : kind === 'pack' ? 500 : 1500; bp.Q.value = 0.9
   const ng = a.createGain(); ng.gain.value = kind === 'pet' || kind === 'pack' ? 1 : 0.5
   n.connect(bp).connect(ng).connect(o); n.start(t)
