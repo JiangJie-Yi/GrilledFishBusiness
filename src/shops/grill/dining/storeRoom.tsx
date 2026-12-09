@@ -594,7 +594,15 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
   // brackets within the posts' outer sides (they reached 1 to 2 cm past them, into the fridge now it's beside), the head 2 mm in from them
   // (its ends not in one plane with the posts' sides))
   // (item 1053: the noren within the opening now, between its sides, not over the posts' outer sides on the wall's face)
-  const outerW = door[1] - door[0] + 2 * STORE_POST, innerW = door[1] - door[0], norenW = innerW - 0.012
+  // (item 1402, the owner's 「紅色區塊應該切齊冷藏櫃」「倉庫門簾也應對整齊」, a red box round the plaster hanging in the doorway's far end by
+  // the fridge: since item 709 took the post against the fridge's side away the opening ran on to the fridge (the shop's wall cut to the
+  // post's outer side, DiningRoom's hole, the first fridge's opening on from there), but its head, the rod, the noren, the sill and the mat
+  // stopped where the post had been, 5 cm short of it, and the small wall's step hung down to the stock room's line over the rest. The
+  // doorway's far side the fridge's cabinet's side now, all of them on to it: 2 mm on from the opening's end (its opening 4 mm clear of
+  // FRIDGE.W each side, the cabinet as drawn 2 mm of that: tests/e2e/_side1402.mjs))
+  // (and the noren 2 mm clear of either side, as its rod is: 6 mm clear, a line of the room in there showed down the fridge's side)
+  const doorEnd = door[1] + STORE_POST + 0.002
+  const outerW = door[1] - door[0] + 2 * STORE_POST, innerW = doorEnd - door[0], norenW = innerW - 0.004
   const noren = useRef<THREE.Group>(null)
   const whole = useRef<THREE.Group>(null)
   useFrame((_, dt0) => {
@@ -642,14 +650,15 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
     const x0 = Math.max(0.004, -FRIDGE_GAP + 0.002), x1 = WALL_OUT - 0.004
     // (item 1053: over the doorway from the opening's new top, over the fridges from the doorway's old height as before: a step at the
     // doorway's far side)
-    const yd = STORE_OPEN_TOP - 0.001, zd = Math.min(zc, door[1] + 0.001)
+    // (item 1402: the step at the fridge's side, in one plane with it: not hung down in the doorway's end)
+    const yd = STORE_OPEN_TOP - 0.001, zd = Math.min(zc, doorEnd)
     const sh = new THREE.Shape([new THREE.Vector2(za, yd), new THREE.Vector2(zd, yd), new THREE.Vector2(zd, yb), new THREE.Vector2(zc, yb),
       new THREE.Vector2(zc, yt), new THREE.Vector2(za, yt)])
     // (drawn in its z-y plane, carried through the wall along its x: turned a quarter so the shape's x is the room's z, its depth the room's x)
     const g = new THREE.ExtrudeGeometry(sh, { depth: x1 - x0, bevelEnabled: false })
     g.rotateY(-Math.PI / 2).translate(x1, 0, 0)
     return g
-  }, [frame, door, h])
+  }, [frame, door, doorEnd, h])
   useEffect(() => () => smallWall?.dispose(), [smallWall])
   // (its noren only named now, nothing to do with it (item 735, the owner's 「應該是點擊貨物而非門簾」): the goods in there open the drinks'
   // stock, pointed at themselves (ShopProps' StockHit); it lit and opened the stock, the doorway as one thing to point at (item 430))
@@ -757,6 +766,17 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
         {frame?.fillers.map(([a, b]) => (
           <mesh key={`ff${a}`} position={[-FRIDGE_GAP + 0.003 - 0.024, FRIDGE.H / 2, (a + b) / 2]}><boxGeometry args={[0.048, FRIDGE.H, b - a]} /><meshToonMaterial color="#1d1e21" /></mesh>
         ))}
+        {/* (item 1402: and at the doorway's far side the first fridge's side carried on through the wall's thickness in that black, as a
+            built-in cooler's trim is: the noren on to the fridge's side, from the shop at a slant the room in there still showed in a line
+            down beside it, between the fridge's back and the noren 3 cm in. From the plinth's top in its opening's foot to the small
+            wall's step's foot, its face in one plane with the cabinet's side, the plinth's end and the step's side (none of them over
+            another); 4 mm thick, 1.5 mm off the cabinet's back (its back trim and its sliding doors 3.5 and 9 cm along from its side,
+            tests/e2e/_rear1402.mjs)) */}
+        {frame && (
+          <mesh position={[(-FRIDGE_GAP + 0.002 + WALL_OUT - 0.004) / 2, (FRIDGE_FOOT + h - 0.001) / 2, doorEnd + 0.002]}>
+            <boxGeometry args={[WALL_OUT - 0.004 - (-FRIDGE_GAP + 0.002), h - 0.001 - FRIDGE_FOOT, 0.004]} /><meshToonMaterial color="#1d1e21" />
+          </mesh>
+        )}
         {/* (the foot of the fridges' openings filled (item 952, the owner's 「這邊需填滿」, a red box along their foot from over the stock
             room): their backs stand 6 mm in from the wall's face on the shop's side (item 746), the wall 21 cm thick, so a slot as deep ran
             along their foot from the stock room, its floor seen down it from above. A plinth of the frame's dark wood in each, from 2.5 mm
@@ -776,18 +796,21 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
         {/* (item 1053: at the opening's new top, the small wall's foot there; its shop's face 2 mm behind the wall's line, under the frieze
             (1 mm off its plane it'd fight it), its stock room's face as before) */}
         {/* (item 1220: the shop's side of it only now, to a millimetre into the block behind the stock room's side (INNER_IN on)) */}
-        <mesh position={[(0.002 + INNER_IN + 0.001) / 2, STORE_OPEN_TOP - 0.002 + LINTEL_H / 2, (door[0] - 0.001 + door[1] + 0.001) / 2]}>
-          <boxGeometry args={[INNER_IN - 0.001, LINTEL_H, door[1] - door[0] + 0.002]} /><meshToonMaterial color="#35200f" />
+        <mesh position={[(0.002 + INNER_IN + 0.001) / 2, STORE_OPEN_TOP - 0.002 + LINTEL_H / 2, (door[0] - 0.001 + doorEnd) / 2]}>
+          <boxGeometry args={[INNER_IN - 0.001, LINTEL_H, doorEnd - door[0] + 0.001]} /><meshToonMaterial color="#35200f" />
         </mesh>
         {/* (item 1220) the doorway's stock room side: the block of dark wood from INNER_IN back to 8 mm short of the wall's inner face, from
             the line up to a millimetre into the small wall (its far end 2 mm into the small wall over the fridges, its near end in the
             post); the plaster over it in the small wall's plane, its foot on the line; the lintel under that line, its stock room's face
             as the old lintel's was, 2 mm proud of the wall's */}
-        <mesh position={[(INNER_IN + WALL_OUT - 0.008) / 2, (INNER_TOP + STORE_OPEN_TOP) / 2, (door[0] - 0.001 + door[1] + 0.003) / 2]}>
-          <boxGeometry args={[WALL_OUT - 0.008 - INNER_IN, STORE_OPEN_TOP - INNER_TOP, door[1] - door[0] + 0.004]} /><meshToonMaterial color="#35200f" />
+        {/* (item 1402, the owner's 「箭頭部份的牆壁應為白色」, an arrow from the posters in there up to it: from the shop, under the rail and
+            behind the rod, the band of the block's dark wood over the opening. The block the plaster's now, the doorway's head white
+            over the rod as the walls round it are) */}
+        <mesh position={[(INNER_IN + WALL_OUT - 0.008) / 2, (INNER_TOP + STORE_OPEN_TOP) / 2, (door[0] - 0.001 + doorEnd + 0.002) / 2]}>
+          <boxGeometry args={[WALL_OUT - 0.008 - INNER_IN, STORE_OPEN_TOP - INNER_TOP, doorEnd - door[0] + 0.003]} /><meshToonMaterial color="#ece0c6" />
         </mesh>
-        <mesh position={[WALL_OUT - 0.006, (INNER_TOP + STORE_OPEN_TOP) / 2, (door[0] - 0.001 + door[1] + 0.001) / 2]}>
-          <boxGeometry args={[0.004, STORE_OPEN_TOP - INNER_TOP, door[1] - door[0] + 0.002]} /><meshToonMaterial color="#ece0c6" />
+        <mesh position={[WALL_OUT - 0.006, (INNER_TOP + STORE_OPEN_TOP) / 2, (door[0] - 0.001 + doorEnd) / 2]}>
+          <boxGeometry args={[0.004, STORE_OPEN_TOP - INNER_TOP, doorEnd - door[0] + 0.001]} /><meshToonMaterial color="#ece0c6" />
         </mesh>
         {/* (the lintel under that line taken away (item 1302, the owner's 「這邊這一塊拿掉」, a red box round it from the stock room: a black
             strip 4.65 cm high between the plaster's foot and the noren's top): the plaster's foot the opening's top on this side, the noren
@@ -795,8 +818,8 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
             seen from under it, the small wall's plaster as it is beside the doorway (over the strip on to the fridge): from the stock
             room's floor a dark strip still, the block's dark wood; 2 mm of plaster under it (1.5 mm under the line, half a millimetre into
             the block), from a millimetre behind the block's face to half a millimetre in from the plaster's, a millimetre into the post) */}
-        <mesh position={[(INNER_IN + 0.001 + WALL_OUT - 0.0045) / 2, INNER_TOP - 0.0005, (door[0] - 0.001 + door[1] + 0.001) / 2]}>
-          <boxGeometry args={[WALL_OUT - 0.0045 - INNER_IN - 0.001, 0.002, door[1] - door[0] + 0.002]} /><meshToonMaterial color="#ece0c6" />
+        <mesh position={[(INNER_IN + 0.001 + WALL_OUT - 0.0045) / 2, INNER_TOP - 0.0005, (door[0] - 0.001 + doorEnd) / 2]}>
+          <boxGeometry args={[WALL_OUT - 0.0045 - INNER_IN - 0.001, 0.002, doorEnd - door[0] + 0.001]} /><meshToonMaterial color="#ece0c6" />
         </mesh>
       </StaticBatch>
       {/* (item 1042, the owner's 「這一區塊在這視角時，拿掉。」: its far end past the men's room's back line, its face and outside it the short
@@ -835,16 +858,17 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
             (guestbar/lanterns' POLE_WOOD, its ground #c99f6e), a plain colour of it, so the shop's two noren rods are one wood) */}
         {/* (item 1053: in the opening, ROD_IN back from the wall's face, from side to side of it, 2 mm clear of each; item 1068: with the noren,
             out of the doorway's batch) */}
-        <mesh position={[ROD_IN, ROD_Y, (door[0] + door[1]) / 2]} rotation-x={Math.PI / 2}>
+        {/* (item 1402: from the post at the wall's start to the fridge's side, the doorway's whole opening) */}
+        <mesh position={[ROD_IN, ROD_Y, (door[0] + doorEnd) / 2]} rotation-x={Math.PI / 2}>
           <cylinderGeometry args={[ROD_R, ROD_R, innerW - 0.004, 12, 1]} /><meshToonMaterial color="#c49a68" />
         </mesh>
-        <group ref={noren} name="look-store" position={[ROD_IN + 0.002, NOREN_TOP - 0.012, (door[0] + door[1]) / 2]}>
+        <group ref={noren} name="look-store" position={[ROD_IN + 0.002, NOREN_TOP - 0.012, (door[0] + doorEnd) / 2]}>
           {[-1, 1].map((sd) => <StoreNorenPanel key={sd} sd={sd} wide={norenW} />)}
         </group>
         {/* the noren, named when pointed at (item 735): over its cloth only, so the goods seen under it through the doorway are pointed at
             themselves; a click on it stopped there (it went through to them). (Item 1068: in the editor its stand-in, `proxy`: chosen as the
             noren, pressed there; it took the pointer first and the editor saw nothing solid under it, and let it go again at the release) */}
-        <mesh position={[ROD_IN - 0.012, NOREN_TOP - STORE_NOREN_L / 2, (door[0] + door[1]) / 2]} rotation-y={-Math.PI / 2} material={STORE_BLOCK_MAT} {...hit} onClick={stopHere}
+        <mesh position={[ROD_IN - 0.012, NOREN_TOP - STORE_NOREN_L / 2, (door[0] + doorEnd) / 2]} rotation-y={-Math.PI / 2} material={STORE_BLOCK_MAT} {...hit} onClick={stopHere}
           userData={{ proxy: true }}>
           <planeGeometry args={[innerW, STORE_NOREN_L]} />
         </mesh>
@@ -883,8 +907,9 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
           mat's 4.5 mm over it (the Optimization window's count: 0% of the mat seen at 15, 20, 27 m). The mat pulled by the same slant and 2
           units more: always over the mortar, and no nearer the eye than the mortar against anything standing on it) */}
       <Movable id="storemat" label="倉庫門口地墊" ground={0.007}>
-        <group position={[STORE_SILL_IN + 0.01 + STORE_MAT_D / 2, 0.007, (door[0] + door[1]) / 2]} rotation-y={Math.PI / 2}>
-          <PatternMat art="navyWaves" w={door[1] - door[0] - 0.02} d={STORE_MAT_D} t={0.004} edge={0.03} rim="#1b1e26" lift={STORE_MAT_LIFT} />
+        {/* (item 1402: the opening on to the fridge's side, the mat with it) */}
+        <group position={[STORE_SILL_IN + 0.01 + STORE_MAT_D / 2, 0.007, (door[0] + doorEnd) / 2]} rotation-y={Math.PI / 2}>
+          <PatternMat art="navyWaves" w={doorEnd - door[0] - 0.02} d={STORE_MAT_D} t={0.004} edge={0.03} rim="#1b1e26" lift={STORE_MAT_LIFT} />
         </group>
       </Movable>
       {/* (item 1304, the owner's 「角落會放一些掃地用具，給需要的人使用」: the sweeping things in its far corner against its end wall, under its
@@ -898,7 +923,7 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
         <planeGeometry args={[deep - 0.008, z1 - z0]} />
         <meshToonMaterial color="#ffffff" map={STORE_FLOOR} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-2} />
       </mesh>
-      <StoreSill door={door} />
+      <StoreSill door={door} end={doorEnd} />
     </group>
   )
 }
@@ -916,8 +941,9 @@ const STORE_SILL_IN = 0.062
  * its foot a millimetre into the shop's boards (not in one plane with them). Its own piece, not in the frame's batch (the room's merge takes
  * it). Item 709 took the sill there was away with the posts the owner had out; he's asked for one again.
  */
-function StoreSill({ door }: { door: [number, number] }) {
-  const x0 = -0.008, x1 = STORE_SILL_IN, z0 = door[0] + 0.001, z1 = door[1] - 0.001
+// (item 1402: its far side `end`, the fridge's side, where the doorway's opening ends now)
+function StoreSill({ door, end }: { door: [number, number]; end: number }) {
+  const x0 = -0.008, x1 = STORE_SILL_IN, z0 = door[0] + 0.001, z1 = end - 0.001
   return (
     <mesh name="store-sill" position={[(x0 + x1) / 2, 0.003 + SILL_H / 2, (z0 + z1) / 2]} receiveShadow>
       <boxGeometry args={[x1 - x0, SILL_H, z1 - z0]} />
