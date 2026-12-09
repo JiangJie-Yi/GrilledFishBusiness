@@ -1,8 +1,9 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { BEG_END, BEG_OFF, BEG_ROOM, BEG_SHARE, BEG_WAIT, BITE_MOUTH, BITE_PULL, BITE_REACH, BITE_TEAR, BITE_TUG, DOOR_IN, EAT_S, FEED_BEAT, FEED_ORDER, FETCH_ORDER,
-  LET_GO, LICK_S, MEOW_GAP, MEOW_GAP_SEEN, PLATE_GAP, STROKES, TAKE_AT, WATCH_MOST, begNext, begSpot, begs, beatAt, biteDrawn, biteShown, biteSide,
-  biteU, crouchOf, feedBeat, feedLen, feedOn, feedTalkDue, fishDown, fishLeft, meowGap, plateUp, tugOf, tuftsClear, type BegStage } from '@/game/world/catFeed'
+import { BEG_END, BEG_OFF, BEG_ROOM, BEG_SHARE, BEG_WAIT, BITE_MOUTH, BITE_PULL, BITE_REACH, BITE_TEAR, BITE_TUG, DOOR_IN, EAT_S, FEED_BEAT, FEED_ORDER, FEED_TALK,
+  FETCH_ORDER, LET_GO, LICK_S, MEOW_GAP, MEOW_GAP_SEEN, PLATE_GAP, ROLL_FED, ROLL_FED_MOST, RUB, RUB_SAY, STROKES, TAKE_AT, WATCH_MOST, begNext, begSpot,
+  begs, beatAt, biteDrawn, biteShown, biteSide, biteU, crouchOf, feedBeat, feedLen, feedOn, feedTalkDue, fishDown, fishLeft, meowGap, plateUp, rubHand, tugOf,
+  tuftsClear, type BegStage, type FedRoll } from '@/game/world/catFeed'
 import { catWay, planCatVisit, type CatStreet } from '@/game/world/strayCats'
 
 // (item 1204, the owner's, 2026-12-06: 「然後新增觸發事件，會有貓咪在門口喵喵叫，老闆都會拿魚去餵食。」)
@@ -125,8 +126,9 @@ feature('貓咪在門口喵喵叫，老闆拿魚去餵（第 1204 項）', () =>
       expect(fishDown(beatAt('put') + LET_GO * 0.9 + 0.01)).toBe(true)
       expect(fishDown(beatAt('kneel'))).toBe(false)
     })
-    and('不算等牠吃完的時間，整趟在外面不到 9 秒，摸頭有三下', () => {
-      expect(feedLen()).toBeLessThan(9)
+    and('不算等牠吃完的時間，整趟在外面不到 9 秒（第 1367 項：牠翻肚給他摸的話再多 5 秒內），摸頭有三下', () => {
+      expect(feedLen() - FEED_BEAT.rub).toBeLessThan(9)
+      expect(FEED_BEAT.rub).toBeLessThanOrEqual(5)
       expect(STROKES).toBe(3)
     })
   })
@@ -136,14 +138,14 @@ feature('貓咪在門口喵喵叫，老闆拿魚去餵（第 1204 項）', () =>
     given('老闆蹲著看牠吃', (w) => { w.t = beatAt('watch') })
     when('牠還沒吃完，過了 10 秒', (w) => { for (let i = 0; i < 100; i++) w.t = feedOn(w.t, 0.1, false) })
     then('他一直停在看牠吃的最後，不會去收盤子', (w) => {
-      expect(w.t).toBeCloseTo(beatAt('take'), 6)
-      expect(feedBeat(w.t)).toEqual({ beat: 'take', k: 0 })
+      expect(w.t).toBeCloseTo(beatAt('rub'), 6)
+      expect(feedBeat(w.t)).toEqual({ beat: 'rub', k: 0 })
       expect(plateUp(w.t)).toBe(false)
     })
     and('牠吃完了，他才往下：收盤子、站起來', (w) => {
       let t = w.t
       const seen: string[] = []
-      while (t < feedLen()) { const b = feedBeat(t).beat; if (seen[seen.length - 1] !== b) seen.push(b); t = feedOn(t, 0.05, true) }
+      while (t < feedLen()) { t = feedOn(t, 0.05, true); const b = feedBeat(t).beat; if (seen[seen.length - 1] !== b) seen.push(b) }
       expect(seen).toEqual(['take', 'rise'])
     })
     and('盤子是收的那一拍途中才回到手上，站起來的時候已經拿著', () => {
@@ -225,7 +227,7 @@ feature('貓咪在門口喵喵叫，老闆拿魚去餵（第 1204 項）', () =>
     and('兩句之間至少隔一秒，不會一句蓋過一句', (w) => { for (let i = 1; i < w.said.length; i++) expect(w.said[i].t - w.said[i - 1].t).toBeGreaterThanOrEqual(1) })
   })
   scenario('跳過的幾句不補說；只出去收盤子時不說這些（第 1226、1306 項）', ({ then, and }) => {
-    then('一下跳到要站起來，只說起身走那一句', () => { expect(feedTalkDue(beatAt('rise') + 0.1, 0, 0)).toEqual({ kind: 'bye', said: 4 }) })
+    then('一下跳到要站起來，只說起身走那一句', () => { expect(feedTalkDue(beatAt('rise') + 0.1, 0, 0)).toEqual({ kind: 'bye', said: FEED_TALK.length }) })
     and('盤子還沒放下之前什麼都不說', () => { expect(feedTalkDue(beatAt('put'), 0, 0)).toBeNull() })
     and('只出去收盤子時不說', () => { expect(feedTalkDue(feedLen(FETCH_ORDER), 0, 0, FETCH_ORDER)).toBeNull() })
   })
@@ -328,6 +330,55 @@ feature('餵貓的盤子放在空地上，貓一口一口吃（第 1292 項）',
       expect(begNext('eat', { ...rest, eaten: torn })).toBe('eat')
       expect(begNext('eat', { ...rest, eaten: 1 })).toBe('lick')
       expect(biteU(1, w.n)).toBe(1)
+    })
+  })
+  // (item 1367, the owner's, 2026-12-08: 「玩耍或是在地上打滾給老闆摸」)
+  scenario('吃完翻肚給老闆摸：他等牠翻過來、伸手摸肚子、說牠好可愛，摸完才收盤子（第 1367 項）', ({ given, when, then, and }) => {
+    given('牠吃完了，老闆蹲在看牠吃的最後', (w) => { w.t = beatAt('rub') })
+    when('牠還在翻身（還沒肚子朝上）', (w) => { for (let i = 0; i < 10; i++) w.t = feedOn(w.t, 0.1, true, FEED_ORDER, 'coming') })
+    then('他等著，不先去收盤子', (w) => { expect(w.t).toBeCloseTo(beatAt('rub'), 9) })
+    and('牠肚子朝上了，他伸手摸牠肚子，摸完才收盤子、站起來', (w) => {
+      const seen: string[] = []
+      let t = w.t
+      while (t < feedLen()) { const b = feedBeat(t).beat; if (seen[seen.length - 1] !== b) seen.push(b); t = feedOn(t, 0.05, true, FEED_ORDER, 'belly') }
+      expect(seen).toEqual(['rub', 'take', 'rise'])
+    })
+    and('手先伸到肚子上、在上面小圈圈地摸，再收回膝蓋', () => {
+      expect(rubHand(0).out).toBe(0)
+      expect(rubHand(RUB.reach / FEED_BEAT.rub).out).toBeCloseTo(1, 9)
+      expect(rubHand((RUB.reach + RUB.rub / 2) / FEED_BEAT.rub)).toMatchObject({ out: 1, on: true })
+      expect(rubHand((RUB.reach + RUB.rub / 2) / FEED_BEAT.rub).round).toBeGreaterThan(0)
+      expect(rubHand(1).out).toBeCloseTo(0, 9)
+      expect(RUB.reach + RUB.rub + RUB.back).toBeCloseTo(FEED_BEAT.rub, 9)
+    })
+    and('手放到肚子上之後才說「好可愛」那句，一次；沒摸的話不說', () => {
+      expect(RUB_SAY).toBeGreaterThan(RUB.reach)
+      expect(feedTalkDue(beatAt('rub') + RUB_SAY + 0.01, 3, 1, FEED_ORDER, true)).toEqual({ kind: 'rub', said: 4 })
+      expect(feedTalkDue(beatAt('rub') + RUB_SAY - 0.01, 3, 1, FEED_ORDER, true)).toBeNull()
+      expect(feedTalkDue(beatAt('take') + 0.1, 3, 1, FEED_ORDER, false)).toBeNull()
+      expect(feedTalkDue(beatAt('rise') + 0.1, 3, 1, FEED_ORDER, false)).toEqual({ kind: 'bye', said: FEED_TALK.length })
+    })
+  })
+  scenario('不翻肚的貓：他照舊直接收盤子；摸到一半牠起來了，也就收手（第 1367 項）', ({ then, and }) => {
+    then('牠不翻（或已經起身）：他一下就到收盤子', () => {
+      expect(feedOn(beatAt('rub'), 0.05, true, FEED_ORDER, 'no')).toBeCloseTo(beatAt('take'), 9)
+      expect(feedOn(beatAt('rub') + 2, 0.05, true, FEED_ORDER, 'no')).toBeCloseTo(beatAt('take'), 9)
+    })
+    and('還沒吃完時不管牠怎樣，他都等', () => {
+      for (const r of ['no', 'coming', 'belly'] as FedRoll[]) expect(feedOn(beatAt('rub'), 0.1, false, FEED_ORDER, r)).toBeCloseTo(beatAt('rub'), 9)
+    })
+    and('只出去收盤子時沒有這段', () => { expect(FETCH_ORDER).not.toContain('rub') })
+    and('大多數吃完會翻肚；翻著等他的時間有上限（他被叫回去了，牠就起來）', () => {
+      expect(ROLL_FED).toBeGreaterThan(0.5)
+      expect(ROLL_FED).toBeLessThan(1)
+      expect(ROLL_FED_MOST).toBeGreaterThan(FEED_BEAT.rub)
+    })
+    and('牠的步驟：吃完、翻肚（他在的話）、舔毛、走', () => {
+      const rest = { waited: 0, near: true, coming: true, down: true, stepped: true, licked: 0 }
+      expect(begNext('eat', { ...rest, eaten: 1, rolls: true })).toBe('roll')
+      expect(begNext('roll', { ...rest, eaten: 1, rolls: true, rolled: false })).toBe('roll')
+      expect(begNext('roll', { ...rest, eaten: 1, rolls: true, rolled: true })).toBe('lick')
+      expect(begNext('eat', { ...rest, eaten: 1, rolls: false })).toBe('lick')
     })
   })
 })

@@ -34,7 +34,8 @@ import { PEOPLE_SCALE } from '@/shops/grill/guestbar/staffPoses'
 import { dormDoing } from '@/game/staff/dormLife'
 import { businessDay } from '@/game/world/weather'
 import { BOSS_BODY, bossWorn, layBeat, riseBeat, sleepsDown, wakesUp, shaken, shakenAwake, sleepsAgain, relieBeat, RISE_S, changeS, nightwearAt, tieBeat, tieS,
-  behindDoorS, liftPose, type MorningBeat } from '@/game/staff/bossStamina'
+  behindDoorS, liftPose, LAY_S, LIE_STEP, type MorningBeat } from '@/game/staff/bossStamina'
+import { FOLD_BACK, bowOver, type Ahead } from '@/game/staff/futonBow'
 import { carryWay, type Flat } from '@/game/staff/carryWay'
 import { CLAPS, PRAY_HOLD, morningPrayDue, prayBeat, prayHoldFor, prayerKind, prayerPick, praySFor, praysTonight } from '@/game/staff/bossPrayer'
 import { clapSound } from '@/shops/grill/sounds/restroomSound'
@@ -44,7 +45,7 @@ import { TILL_BEAT, countFlicks, inHand, moneyAt, stepAt, stepLen, tillSteps, ty
 import { CoinStack, NoteStack, type CoinKind, type Note } from '@/shops/grill/till/Cash'
 import { noteFlick } from '@/shops/grill/sounds/paperSound'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import { FEED_ORDER, FEED_TALK, FETCH_ORDER, LET_GO, STROKES, TAKE_AT, WATCH_MOST, beatAt, catSeenDue, crouchOf, feedBeat, feedLen, feedOn, feedTalkDue, fishDown, plateUp, type FeedBeat } from '@/game/world/catFeed'
+import { FEED_ORDER, FEED_TALK, FETCH_ORDER, LET_GO, RUB, STROKES, TAKE_AT, WATCH_MOST, beatAt, catSeenDue, crouchOf, feedBeat, feedLen, feedOn, feedTalkDue, fishDown, plateUp, rubHand, type FeedBeat } from '@/game/world/catFeed'
 import { FISH_K, FISH_URL, makeCatFish } from '@/shops/grill/guestbar/catFish'
 import { PLATE_R_W, PLATE_URL, fishOnPlate, makeCatPlate, placeIn, placePlate } from '@/shops/grill/guestbar/catPlate'
 const FEET = new THREE.Vector3()
@@ -533,9 +534,50 @@ const FEET_IN = 0.29
 const LIE_LIFT = 0.07 + 0.11
 /** wanted while still laying it down: straight to folding it up (the rise's sit and stand skipped) */
 const RISE_SKIP = RISE_S.sit + RISE_S.stand
-/** (item 1364) how far back off his futon's foot he stands to fold it and take it up (the bar's units): from where he stands to lay it (0.14
- * off it), bowed over it as it folded his belly went 27 cm into the stack; from here, bowed, the front of him is 2 cm short of its near edge */
-const FOLD_BACK = 0.36, FOLD_BOW = 0.45, FOLD_AT = new THREE.Vector3()
+/** (item 1364) how far he's bowed over his futon to fold it and take it up, FOLD_BACK off its foot (futonBow's, the bar's units: from where he
+ * stood to lay it, 0.14 off it, bowed over it as it folded his belly went 27 cm into the stack; from there, bowed, the front of him is 2 cm
+ * short of its near edge); scratch, where he stands for it */
+const FOLD_BOW = 0.45, FOLD_AT = new THREE.Vector3()
+/** (item 1378) his side's outline upright, as he stands at his futon to lay it out (his body's group's own frame, about his feet: [height, how
+ * far ahead of his feet the front-most of him is], the world's metres): his triangles' side silhouette, the most of each 4 cm of height and the
+ * 2 cm either side of it (tests/e2e/_top1378.mjs; his mittens are inside it). His belly 0.44 out from his feet at 0.5 up, under his big head
+ * (0.55 out at 1.26 up) */
+const LAY_FRONT: readonly (readonly [number, number])[] = [[0.02, 0.2], [0.06, 0.28], [0.1, 0.33], [0.14, 0.36], [0.18, 0.38], [0.22, 0.39],
+  [0.26, 0.4], [0.3, 0.42], [0.34, 0.43], [0.38, 0.43], [0.42, 0.44], [0.46, 0.44], [0.5, 0.44], [0.54, 0.44], [0.58, 0.43], [0.62, 0.42],
+  [0.66, 0.41], [0.7, 0.41], [0.74, 0.4], [0.78, 0.39], [0.82, 0.38], [0.86, 0.36], [0.9, 0.34], [0.94, 0.31], [0.98, 0.3], [1.02, 0.34],
+  [1.06, 0.37], [1.1, 0.39], [1.14, 0.47], [1.18, 0.53], [1.22, 0.54], [1.26, 0.55], [1.3, 0.54], [1.34, 0.5], [1.38, 0.5], [1.42, 0.5],
+  [1.46, 0.49], [1.5, 0.43], [1.54, 0.44], [1.58, 0.43], [1.62, 0.4], [1.66, 0.38], [1.7, 0.35], [1.74, 0.29], [1.78, 0.23]]
+/** (item 1378) how far clear of his futon all of him is kept, bowed over it as he lays it out (the world's: his breath's swell, and his
+ * triangles between his outline's points, within it), and the most he'll bow */
+const LAY_GAP = 0.035, LAY_BOW_MOST = 0.6
+/** (item 1378) scratch: his futon's parts' boxes in its own frame, his feet in it; what's before him (its mattress, its quilt, its pillow) */
+const LB_BOX = new THREE.Box3(), LB_M = new THREE.Matrix4(), LB_INV = new THREE.Matrix4(), LB_F = new THREE.Vector3(), LB_S = new THREE.Vector3()
+const LB_PARTS = ['FutonShiki', 'FutonKake', 'FutonMakura'] as const
+const LB_AHEAD: Ahead[] = LB_PARTS.map(() => ({ near: 0, far: 0, top: 0 }))
+/**
+ * (item 1378, the owner's 「不准穿模」 after item 1364's 「還沒修的」) how far he can bow over his futon as he lays it out, where he stands
+ * (`m`, his feet; facing its head): its parts as they're drawn now (BossFuton's: the mattress spread so far, the quilt folded on it at its
+ * foot, the pillow once it's put down), each one's box in the futon's own frame, how far ahead of his feet along it and how high over them
+ * (the world's), and his outline turned forward about his feet kept LAY_GAP clear of each (futonBow's bowOver). No futon: not bowed
+ */
+function layBow(m: THREE.Object3D, ff: typeof BOSS_BED.futon) {
+  const fo = ff.obj
+  if (!fo || !ff.on) return 0
+  fo.updateWorldMatrix(true, true)
+  m.updateWorldMatrix(true, false)
+  LB_INV.copy(fo.matrixWorld).invert()
+  const fs = LB_S.setFromMatrixScale(fo.matrixWorld).x
+  LB_F.setFromMatrixPosition(m.matrixWorld).applyMatrix4(LB_INV)
+  for (let i = 0; i < LB_PARTS.length; i++) {
+    const p = fo.getObjectByName(LB_PARTS[i]) as THREE.Mesh | undefined, a = LB_AHEAD[i]
+    // (not there, or not shown (the pillow till it's put down): before him nothing)
+    if (!p?.isMesh || !p.visible) { a.near = Infinity; a.far = -Infinity; a.top = -Infinity; continue }
+    if (!p.geometry.boundingBox) p.geometry.computeBoundingBox()
+    LB_BOX.copy(p.geometry.boundingBox!).applyMatrix4(LB_M.multiplyMatrices(LB_INV, p.matrixWorld))
+    a.near = (LB_BOX.min.z - LB_F.z) * fs; a.far = (LB_BOX.max.z - LB_F.z) * fs; a.top = (LB_BOX.max.y - LB_F.y) * fs
+  }
+  return bowOver(LAY_FRONT, LB_AHEAD, LAY_GAP, LAY_BOW_MOST)
+}
 /**
  * (item 1364, the owner's 「折好的被子改成抱著走」) his folded futon held in his arms (the world's): level, its foot end toward him, that end
  * `near` out before his feet (his belly comes out 0.42 at its height, more as he waddles: 4 cm clear of it then), its underside `low` off the
@@ -672,7 +714,9 @@ const arcTo = (out: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3, k: number
  * (yaw, his parent's frame), and where he stands to it (the world's)
  */
 type CatTrip = { since: number; stand: THREE.Vector3; yaw: number; t: number; grab: number; talk: number
-  order: readonly FeedBeat[]; has: boolean; stow: number; held: number; at: number; table: THREE.Vector3; tableYaw: number; tableStand: THREE.Vector3 }
+  order: readonly FeedBeat[]; has: boolean; stow: number; held: number; at: number; table: THREE.Vector3; tableYaw: number; tableStand: THREE.Vector3
+  /** (item 1367) whether he's rubbing (or has rubbed) its belly, it rolled over for him */
+  rubbed: boolean }
 /** (item 1204) not off to a cat again (called back, or it went) for this long (ms); how long after its first call he goes (ms: he's heard a
  * call or two first); how long he takes over the plate off his table (s), his hands on it GRAB_AT into it; (item 1225) how long he takes
  * over putting it back down there, home (s: off his hands 1 - GRAB_AT into it); half of either his hands' way out to it or back from it
@@ -827,6 +871,9 @@ const GRIP_POSE = { w: 0, sR: new THREE.Vector3(1, 0, 0), sL: new THREE.Vector3(
  * head a little higher, its ears' tips 0.03 over its crown under his mitten; measured, tests/e2e/_catfeed1204.mjs), how much of each stroke's
  * along it (the rest lifted back over it to its head) and how high it's lifted back */
 const KNEE_F = 0.55, KNEE_X = 0.26, KNEE_UP = 0.6, PET_UP_HEAD = 0.15, PET_UP_BACK = 0.13, PET_ALONG = 0.6, PET_LIFT = 0.07
+/** (item 1367) rubbing its belly as it lies on its back for him: how far over its belly's middle his palm's middle goes (his mitten on its
+ * fur, as on its back) and how wide his hand's rounds are (the world's) */
+const PET_UP_BELLY = 0.12, RUB_R = 0.025
 /** (item 1204) scratch (the world's); his palms' aims out with the cat (dev's __bossCat) */
 const CAT_F = new THREE.Vector3(), CAT_SIDE = new THREE.Vector3(), CAT_FEET = new THREE.Vector3(), CAT_REST_R = new THREE.Vector3(), CAT_REST_L = new THREE.Vector3()
 const CAT_CARRY = new THREE.Vector3(), CAT_KNEE_R = new THREE.Vector3(), CAT_KNEE_L = new THREE.Vector3()
@@ -2340,6 +2387,15 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       r.lerp(kneeR, 1 - easeIO(Math.min(1, n / 0.35, (STROKES - n) / 0.35)))
       l.copy(kneeL)
     } else if (beat === 'watch') { r.copy(kneeR); l.copy(kneeL) }
+    else if (beat === 'rub') {
+      // (item 1367: rolled over for him, its belly up: his right hand out from his knee to it, rubbing it in small rounds, and back to his knee
+      // (catFeed's rubHand); his left on its knee)
+      const h = rubHand(k)
+      const belly = CAT_B.copy(CAT_FEED.belly).addScaledVector(UP, PET_UP_BELLY)
+      belly.addScaledVector(side, RUB_R * (Math.cos(h.round) - 1)).addScaledVector(f, RUB_R * Math.sin(h.round))
+      r.copy(kneeR).lerp(belly, h.out)
+      l.copy(kneeL)
+    }
     else if (beat === 'take') {
       // (out to it from his knees, a palm either side of it; up off the street with it)
       if (k < TAKE_AT || !ct.has) toGrip(spot, kneeR, kneeL, ease(k / TAKE_AT))
@@ -2617,7 +2673,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         const table = here.clone().addScaledVector(f0, TABLE_AT[0]).addScaledVector(r0, TABLE_AT[1]).setY(OWNER_GRILL.top)
         const tl = par.worldToLocal(table.clone()), sl = bd.pts[1]
         catTrip.current = { since: performance.now(), stand: end.clone(), yaw: Math.atan2(cat.x - end.x, cat.z - end.z), t: 0, grab: fetch ? CAT_GRAB_S : 0,
-          talk: 0, order: fetch ? FETCH_ORDER : FEED_ORDER, has: false, stow: 0, held: 0, at: bd.pts[0].distanceTo(sl), table,
+          talk: 0, order: fetch ? FETCH_ORDER : FEED_ORDER, has: false, stow: 0, held: 0, rubbed: false, at: bd.pts[0].distanceTo(sl), table,
           tableYaw: Math.atan2(tl.x - sl.x, tl.z - sl.z), tableStand: standW.clone() }
         // (item 1225: the plate ready on his table with the fish on it, as he'd have put it there, turned as he'll take it up (its +z his
         // facing there); out only for the plate left out there, nothing on it)
@@ -2765,7 +2821,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       bd.foot = mine(w.foot); bd.head = mine(w.head)
       bd.bar = bd.foot.distanceTo(bd.head) / FUTON.L
       bd.feet = bd.foot.clone().lerp(bd.head, FEET_IN / FUTON.L)
-      bd.off = bd.foot.clone().lerp(bd.head, -0.14 / FUTON.L)
+      bd.off = bd.foot.clone().lerp(bd.head, -FOLD_BACK / FUTON.L)
       bd.roomSide = roomSideOf(mine(w.door), mine(w.doorFront), bd.foot, bd.head)
       // (item 1343: the staff's door, to change behind it of a morning (toDress))
       bd.dressAt = { door: mine(w.door), front: mine(w.doorFront) }
@@ -2880,7 +2936,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         bd.foot = mine(w.foot); bd.head = mine(w.head)
         bd.bar = bd.foot.distanceTo(bd.head) / FUTON.L
         bd.feet = bd.foot.clone().lerp(bd.head, FEET_IN / FUTON.L)
-        bd.off = bd.foot.clone().lerp(bd.head, -0.14 / FUTON.L)
+        bd.off = bd.foot.clone().lerp(bd.head, -FOLD_BACK / FUTON.L)
         bd.roomSide = roomSideOf(mine(w.door), mine(w.doorFront), bd.foot, bd.head)
         // (item 1343: the staff's door, to change behind it of a morning (toDress))
         bd.dressAt = { door: mine(w.door), front: mine(w.doorFront) }
@@ -3142,7 +3198,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           else if (bd.phase === 'fromDress' && bd.stow) { bd.stow = false; bd.nightwear = false; bd.rush = false; offUp() }
           else if (bd.phase === 'fromDress') { bd.phase = 'tie'; bd.t = 0 }
           else if (bd.phase === 'go' && startPray()) { /* (item 1201: to the shrine first) */ }
-          else if (bd.phase === 'go' || bd.phase === 'fromPray') { bd.phase = 'lay'; bd.t = 0; bd.goPts = undefined; BOSS_BODY.bed = 'laying'; BOSS_BODY.since = performance.now(); ff.on = true }
+          else if (bd.phase === 'go' || bd.phase === 'fromPray') { bd.phase = 'lay'; bd.t = 0; bd.bow = 0; bd.goPts = undefined; BOSS_BODY.bed = 'laying'; BOSS_BODY.since = performance.now(); ff.on = true }
           else if (bd.phase === 'toPray') { bd.phase = 'pray'; bd.t = 0; bd.claps = 0; bd.prayHold = undefined }
           // (item 1213: at the cashier's place behind the chair: up onto it)
           else if (bd.phase === 'toTill' && tr) { bd.phase = 'till'; bd.t = 0; tr.stage = 'sit'; tr.t = 0; tr.yaw0 = s.yaw }
@@ -3242,7 +3298,10 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         // it; gone off before it's eaten it all, the plate taken up with what's left on it. Out only for the plate: down, up with it, in)
         const order = ct.order, feeding = order === FEED_ORDER, rise = beatAt('rise', order), take = beatAt('take', order)
         if (feeding && ct.t >= beatAt('watch') && ct.t <= take) ct.held += dt
-        ct.t = feedOn(ct.t, dt, CAT_FEED.eaten >= 1 || !CAT_FEED.call || ct.held >= WATCH_MOST, order)
+        ct.t = feedOn(ct.t, dt, CAT_FEED.eaten >= 1 || !CAT_FEED.call || ct.held >= WATCH_MOST, order, CAT_FEED.roll)
+        // (item 1367: it's rolled over for him once it's eaten, its belly up: he rubs it (and once he has, it gets up: CAT_FEED.rubbed))
+        if (feeding && feedBeat(ct.t, order).beat === 'rub' && CAT_FEED.roll === 'belly') ct.rubbed = true
+        if (ct.rubbed && ct.t >= beatAt('rub', order) + RUB.reach + RUB.rub) CAT_FEED.rubbed = true
         s.x = ct.stand.x; s.z = ct.stand.z; s.y = ct.stand.y
         toward(ct.yaw, 6)
         const called = BOSS_BED.wanted || BOSS_BED.callAt > ct.since
@@ -3257,11 +3316,12 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         // beats (catFeed's feedTalkDue): the plate put down; a fond one as he strokes it, his hearts up (and its: CAT_FEED.petAt); as he watches
         // it eat; as he gets up to go. It was one word, as he stroked it. Called in, no more)
         if (called) ct.talk = FEED_TALK.length
-        const due = feedTalkDue(ct.t, ct.talk, CAT_FEED.eaten, order)
+        const due = feedTalkDue(ct.t, ct.talk, CAT_FEED.eaten, order, ct.rubbed)
         if (due) {
           ct.talk = due.said
           setSay({ text: catTalkText(due.kind, Math.random(), lang), key: Date.now() })
-          if (due.kind === 'pet') { setLove((v) => v + 1); CAT_FEED.petAt = performance.now() }
+          // (item 1367: and as he rubs its belly (「哈哈，這隻貓也太可愛了。」), his hearts up and its)
+          if (due.kind === 'pet' || due.kind === 'rub') { setLove((v) => v + 1); CAT_FEED.petAt = performance.now() }
         }
         if (ct.t >= feedLen(order)) {
           bd.phase = 'back'; bd.home = true; bd.pts = bd.pts.slice().reverse(); bd.d = 0; BOSS_BED.wayW = BOSS_BED.wayW.slice().reverse()
@@ -3365,14 +3425,22 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         if ((BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since) && beat.phase !== 'asleep') { bd.phase = 'rise'; bd.t = RISE_SKIP }
         if (beat.phase === 'unroll' || beat.phase === 'pillow') {
           // (stood at its foot, bent to it, spreading it out along to its head, then the pillow down at its head)
+          // (item 1378, the owner's 「不准穿模」 after item 1364's 「還沒修的」: a step back off its foot (FOLD_BACK, where he folds it of a
+          // morning), bowed once he's turned to its head, as far as the stack before him lets him (layBow: deeper as it's spread out and its
+          // top comes down; eased down into it, never past it); up straight again as the pillow's put down, before he steps onto it. Stood
+          // 0.14 off it bowed 0.5 all the while, his belly went 15 cm into the folded stack and his left mitten 16)
           ff.unroll = beat.phase === 'unroll' ? beat.k : 1
           ff.pillow = beat.phase === 'pillow' ? beat.k : 0
           s.x = bd.off.x; s.z = bd.off.z; s.y = bd.off.y
           toward(hd, 8)
+          const up = beat.phase === 'pillow' ? 1 - THREE.MathUtils.smoothstep(beat.k, 0.45, 1) : 1
+          const most = layBow(m, ff) * THREE.MathUtils.smoothstep(Math.cos(hd - s.yaw), 0.9, 0.99) * up, was = bd.bow ?? 0
+          bd.bow = Math.min(most, was + (most - was) * Math.min(1, dt * 5))
         } else if (beat.phase === 'lie') {
           // (a step on to where his feet go, turned round, his back to its head; then down onto his back, onto it)
-          ff.unroll = 1; ff.pillow = 1
-          const step = easeIO(Math.min(1, beat.k / 0.3)), down = Math.max(0, (beat.k - 0.3) / 0.7)
+          // (item 1378: from a step further back now, as quick as it was from 0.14 off it: LIE_STEP of it (LAY_S.lie); then down as before)
+          ff.unroll = 1; ff.pillow = 1; bd.bow = 0
+          const tk = beat.k * LAY_S.lie, step = easeIO(Math.min(1, tk / LIE_STEP)), down = Math.max(0, (tk - LIE_STEP) / (LAY_S.lie - LIE_STEP))
           s.x = bd.off.x + (bd.feet.x - bd.off.x) * step; s.z = bd.off.z + (bd.feet.z - bd.off.z) * step
           s.y = bd.off.y + FUTON.top * bd.bar * step
           toward(hd + Math.PI, 6)
@@ -3876,8 +3944,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // (item 1274: his head's nod, as he bows at the shrine; item 1285: and turned on his pillow as he sleeps)
     let nod = 0, turn = 0
     if (bedOn) {
-      // (item 1364: bowed over it as he folds it and takes it up, as far as the rise has him (bd.bow))
-      const bend = bd.phase === 'lay' && bd.lie === 0 && !(ff.unroll >= 1 && ff.pillow >= 1) ? 0.5 : bd.phase === 'rise' ? bd.bow ?? 0 : 0
+      // (item 1364: bowed over it as he folds it and takes it up, as far as the rise has him (bd.bow); item 1378: and as he lays it out, as far
+      // as the stack before him lets him (the lay's: bowed 0.5 whatever was before him, his belly went into it))
+      const bend = (bd.phase === 'lay' && bd.lie === 0 && !(ff.unroll >= 1 && ff.pillow >= 1)) || bd.phase === 'rise' ? bd.bow ?? 0 : 0
       const legs = bd.legs ?? 0
       if (bd.lie > 0 || legs > 0) {
         // (item 624: stirring, he sits up a little and lies down again; shaken, he wobbles where he lies)

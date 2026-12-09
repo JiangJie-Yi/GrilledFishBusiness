@@ -1,8 +1,9 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { CAT_COATS, DOOR_CLEAR, DRY_S, FIRST_CAT, OUT_PACE, PEEK_S, RAIN_DRY, RAIN_WET, RUN_NEAR, SHAKE_S, SHELTER_NEAR, SHELTER_S, TURN_S, catGap, catWay, catWet, catYield,
-  planCatVisit, planRainVisit, rainCover, shelterMost, shelterNext, shelterYaw, wayFromShelter, type CatStreet, type CatVisit, type ShelterStage }
-  from '@/game/world/strayCats'
+import { CAT_COATS, DOOR_CLEAR, DRY_S, FIRST_CAT, OUT_PACE, PEEK_S, RAIN_DRY, RAIN_WET, RUN_NEAR, SHAKE_S, SHELTER_NEAR, SHELTER_S, STOP_GAP, TURN_S, catGap, catWay,
+  catWet, catYield, planCatVisit, planRainVisit, rainCover, shelterMost, shelterNext, shelterYaw, stopReach, wayFromShelter, type CatStreet, type CatVisit,
+  type ShelterStage } from '@/game/world/strayCats'
+import { PERCH, lidAt, perchSpots } from '@/game/world/catPlay'
 import { rainGear } from '@/game/world/weather'
 
 // (item 1192, the owner's, 2026-12-06: 「外面偶爾會有野貓經過」)
@@ -27,6 +28,11 @@ function along(pts: { x: number; z: number }[]) {
   return out
 }
 const visits = (n: number, seed: number): CatVisit[] => { const r = seeded(seed); return Array.from({ length: n }, () => planCatVisit(r, ST)) }
+/** (item 1367) the same street with the dumpster's lids over the bins (its front where the cat sniffs it from, less 0.19; its model's lids at
+ * the shop's scale: tests/bdd/cat-play) */
+const LID = lidAt({ x1: 0.935, zb: -0.535, zf: 0.63, yb: 1.295, yf: 1.245, t: 0.05, beads: [0.2106, -0.1855], beadHz: 0.03, beadH: 0.012, handleX: 0.4695, handleHx: 0.11,
+  handleZ: [0.538, 0.562], handleH: 0.046 }, [-5.1, 0.0085, 0.77 - 0.65 * 0.558], 0.558)
+const ST_LID: CatStreet = { ...ST, lid: LID }
 
 feature('外面偶爾會有野貓經過（第 1192 項）', () => {
   scenario('偶爾才經過，晚上比白天常來', ({ given, when, then, and }) => {
@@ -61,17 +67,26 @@ feature('外面偶爾會有野貓經過（第 1192 項）', () => {
       }
     })
   })
-  scenario('有時停下來：嗅垃圾桶、坐在門邊看、理毛、張望', ({ given, then, and }) => {
+  scenario('有時停下來：嗅垃圾桶、坐在門邊看、理毛、張望（第 1367 項：玩葉子、打滾）', ({ given, then, and }) => {
     given('400 隻貓', (w) => { w.vs = visits(400, 11) })
-    then('四種都有，一隻最多停兩次', (w) => {
+    then('六種都有，一隻最多停兩次', (w) => {
       const kinds = new Set(w.vs.flatMap((v: CatVisit) => v.stops.map((s) => s.kind)))
-      expect([...kinds].sort()).toEqual(['groom', 'look', 'sit', 'sniff'])
+      expect([...kinds].sort()).toEqual(['groom', 'look', 'play', 'roll', 'sit', 'sniff'])
       for (const v of w.vs) expect(v.stops.length).toBeLessThanOrEqual(2)
       expect(new Set(w.vs.map((v: CatVisit) => v.coat)).size).toBe(CAT_COATS.length)
     })
-    and('坐下、理毛、張望都不在門口的路上（不擋客人）', (w) => {
+    and('坐下、理毛、張望都不在門口的路上（不擋客人）；玩葉子、打滾的整段也不在', (w) => {
       for (const v of w.vs) for (const s of v.stops) if (s.kind !== 'sniff') {
-        expect(s.x <= ST.door[0] - DOOR_CLEAR + 1e-9 || s.x >= ST.door[1] + DOOR_CLEAR - 1e-9).toBe(true)
+        const [below, above] = stopReach(s.kind, v.from)
+        expect(s.x + above <= ST.door[0] - DOOR_CLEAR + 1e-9 || s.x - below >= ST.door[1] + DOOR_CLEAR - 1e-9).toBe(true)
+      }
+    })
+    and('玩葉子、打滾的那段離其他停的地方 0.3 以上，在牠走得到的地方（不在轉角外）', (w) => {
+      for (const v of w.vs) for (const s of v.stops) if (s.kind === 'play' || s.kind === 'roll') {
+        const [below, above] = stopReach(s.kind, v.from)
+        for (const o of v.stops) if (o !== s) expect(o.x < s.x - below - STOP_GAP + 1e-9 || o.x > s.x + above + STOP_GAP - 1e-9).toBe(true)
+        expect(s.x - below).toBeGreaterThanOrEqual(ST.sideX[0] + ST.round - 1e-9)
+        expect(s.x + above).toBeLessThanOrEqual(ST.sideX[1] - ST.round + 1e-9)
       }
     })
     and('嗅的是子母垃圾桶前，坐著看的是門邊', (w) => {
@@ -79,6 +94,41 @@ feature('外面偶爾會有野貓經過（第 1192 項）', () => {
         if (s.kind === 'sniff') { expect(s.x).toBeGreaterThan(ST.bins[0]); expect(s.x).toBeLessThan(ST.bins[1]) }
         if (s.kind === 'sit') expect(Math.min(Math.abs(s.x - ST.door[0]), Math.abs(s.x - ST.door[1]))).toBeLessThan(DOOR_CLEAR + 0.2)
       }
+    })
+  })
+  // (item 1367, the owner's, 2026-12-08: 「貓咪走路太呆版有時候會跑、跳或是跳上垃圾桶上」)
+  scenario('有時跳上子母垃圾桶蓋上坐一會兒（取代嗅垃圾桶）；沒有蓋子可跳的街就不會（第 1367 項）', ({ given, then, and }) => {
+    given('有子母垃圾桶蓋的街，400 隻貓', (w) => { const r = seeded(1367); w.vs = Array.from({ length: 400 }, () => planCatVisit(r, ST_LID)) })
+    then('有的跳上去，也還有的只是嗅一嗅', (w) => {
+      const n = (k: string) => w.vs.filter((v: CatVisit) => v.stops.some((s) => s.kind === k)).length
+      expect(n('perch')).toBeGreaterThan(20)
+      expect(n('sniff')).toBeGreaterThan(20)
+    })
+    and('坐的位置都是蓋子上可以坐的地方，坐 10 到 18 秒', (w) => {
+      const spots = perchSpots(LID)
+      for (const v of w.vs) for (const s of v.stops) if (s.kind === 'perch') {
+        expect(spots.some((x) => Math.abs(x - s.x) < 1e-9)).toBe(true)
+        expect(s.secs).toBeGreaterThanOrEqual(10)
+        expect(s.secs).toBeLessThanOrEqual(18)
+      }
+    })
+    and('牠的路走到起跳的地方（蓋子前緣外，泥土上）停下，再走回路上', (w) => {
+      const v = w.vs.find((q: CatVisit) => q.stops.some((s) => s.kind === 'perch'))!
+      const i = v.stops.findIndex((s) => s.kind === 'perch'), way = catWay(v, ST_LID)
+      let d = 0, at: { x: number; z: number } | null = null
+      for (let k = 1; k < way.pts.length; k++) {
+        d += Math.hypot(way.pts[k].x - way.pts[k - 1].x, way.pts[k].z - way.pts[k - 1].z)
+        if (Math.abs(d - way.stopAt[i]) < 1e-9) at = way.pts[k]
+      }
+      expect(at).not.toBeNull()
+      expect(at!.x).toBeCloseTo(v.stops[i].x, 9)
+      expect(at!.z).toBeCloseTo(LID.front + PERCH.from, 9)
+      expect(at!.z).toBeGreaterThan(ST_LID.curbZ)
+    })
+    and('沒有蓋子的街（舊的、或量不到）照舊只嗅，抽的亂數也一樣', () => {
+      const a = seeded(5), b = seeded(5)
+      for (let i = 0; i < 50; i++) expect(planCatVisit(a, ST)).toEqual(planCatVisit(b, { ...ST, lid: null }))
+      expect(visits(400, 11).some((v) => v.stops.some((s) => s.kind === 'perch'))).toBe(false)
     })
   })
   scenario('往回走的貓不會穿過門口', ({ given, then }) => {
