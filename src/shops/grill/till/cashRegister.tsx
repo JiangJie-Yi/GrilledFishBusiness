@@ -10,6 +10,7 @@ import { DEPTS, newRegister, pressKey, REG_MODES, REG_TAG_TEXT, regFigure, setMo
 import { keyHelp } from '@/data/registerKeys'
 import type { Lang } from '@/data/i18n'
 import { printSlip, RECEIPT } from '@/game/money/receipts'
+import { payTimes } from '@/game/money/till'
 import { LATE_GRIPE, POINTER_HINT, PRINTER, setPrinter, SUPPLIES, TILL_STATE } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
 import { coinRollMats, type CoinKind } from './Cash'
@@ -43,8 +44,9 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
 /** what the displays read: the customer's bill while one's paying, otherwise the register's own */
 export const registerText = () => (TILL_STATE.k >= 0 ? TILL_STATE.text : REGISTER.state.display)
 /** the word lit beside the figures (what they are), and the lock's mark when the drawer's locked */
+// (item 1356: the change once the cash key's pressed: by the change tray, as the cashier takes the note off it (game/money/till's payTimes))
 export const registerTag = () => {
-  const tag = TILL_STATE.k >= 0 ? (TILL_STATE.k < 0.32 ? '品項' : TILL_STATE.k < 0.44 || TILL_STATE.card ? '合計' : '找零') : REG_TAG_TEXT[REGISTER.state.tag]
+  const tag = TILL_STATE.k >= 0 ? (TILL_STATE.k < 0.32 ? '品項' : TILL_STATE.k < payTimes(TILL_STATE.tray).payIn || TILL_STATE.card ? '合計' : '找零') : REG_TAG_TEXT[REGISTER.state.tag]
   return REGISTER.state.drawerLocked ? `${tag} 鎖`.trim() : tag
 }
 /** the drawer won't come: it knocks against the lock */
@@ -481,7 +483,9 @@ export function RegisterKeys({ lang }: { lang: Lang }) {
         if (TILL_STATE.slip) { REGISTER.printLen = drawReceipt(receipt); REGISTER.printAt = -1 }
         else LATE_GRIPE.add(TILL_STATE.payer, 'receipt')
       }
-      if (pk < 0.44 && k >= 0.44) {
+      // (item 1356: by the change tray, as the cashier takes the note off it: game/money/till's payTimes)
+      const keyAt = payTimes(TILL_STATE.tray).payIn
+      if (pk < keyAt && k >= keyAt) {
         REGISTER.pressed.set(TILL_STATE.card ? 'CHARGE' : 'CASH', now)
         beep('ok')
         // (the cashier unlocks the drawer to take the money: the key's turned upright; the bill goes into it (GuestBar3D, bar's payIn))
