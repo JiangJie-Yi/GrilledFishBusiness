@@ -1,0 +1,61 @@
+// (item 1452) The owner's hands drawn in before his belly through the bar's gates and past what stands by them (game/staff/gateHands has when, and
+// where to), in the shop: each gate's doorway as it lies in the world, and what stands beside his way to it, as the crew's kitchen routes know it
+// (bar's KITCHEN_ROUTE). For both figures of him: his own (Boss) and the one out on the floor's jobs in his stead (guestbar/ownerWalker).
+import * as THREE from 'three'
+import { BESIDE, feelBeside, gateHandAt, gateLane, stepGateHands, swingLeft, type GateHands, type GateLane } from '@/game/staff/gateHands'
+import { BAR_BASE_Z, BAR_GATES, BOSS_BED, FIRE_SHIFT, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, KITCHEN_ROUTE, gateOf } from '@/shops/grill/bar'
+import { positionOf } from '@/shops/grill/edit'
+import { fromBar } from '@/shops/grill/roasting/kitchen'
+
+/** the doorways, as made in a frame (Roasting's), and when what's beside each was last felt for (ms) */
+const DOORS = { frame: null as THREE.Object3D | null, lanes: [] as GateLane[], felt: [] as number[] }
+/** where a gate's leaf hangs across its counter's base (roasting/barGate), with however far it's been moved by hand, from the doorway's middle out */
+const leafOut = (k: number) => (BAR_BASE_Z[0] + BAR_BASE_Z[1]) / 2 - 0.08 - positionOf(`gate${k}`)[2]
+function lanesIn(f: THREE.Object3D) {
+  f.updateWorldMatrix(true, false)
+  return BAR_GATES.map((gate, k) => {
+    const c = GRILL_COUNTERS[k], mid = gateOf(c, gate).mid.setY(0), world = (v: THREE.Vector3) => f.localToWorld(fromBar(v)).setY(0)
+    const m = world(mid), out = world(mid.clone().sub(c.lay)).sub(m), off = world(mid.clone().addScaledVector(c.along, gate.end)).sub(m)
+    const o = out.length(), a = off.length()
+    return gateLane(m.x, m.z, out.x / o, out.z / o, off.x / a, off.z / a, leafOut(k) * o, gate.leaf * a)
+  })
+}
+
+/** felt for again as he walks up to a doorway, if it's been this long (ms): a piece may have been moved in the meantime */
+const FELT_FOR = 15000
+/** as near a doorway's line as this, he's on his way to it */
+const BY_LINE = 1.1
+/** the room the crew are kept off each piece on the kitchen's floor (guestbar/service's PASS_ROOM, the bar's units), the world's */
+const KEPT_OFF = 0.13 * GRILL_SCALE
+const AT = new THREE.Vector3()
+/** whether a place (the world's) is in something that stands on the kitchen's floor, or within the room the crew are kept off it */
+function taken(x: number, z: number) {
+  AT.set(x, 0, z)
+  // (kitchen's toBar, with nothing made)
+  return KITCHEN_ROUTE.inside!(DOORS.frame!.worldToLocal(AT).add(FIRE_SHIFT).sub(GRILL_OFFSET).divideScalar(GRILL_SCALE).setY(0)) > 0
+}
+
+/** a frame of it for one of his figures: where he is, his right hand's side (a unit long), both the world's; whether his hands are free */
+export function atGates(h: GateHands, x: number, z: number, rx: number, rz: number, free: boolean, dt: number) {
+  const f = BOSS_BED.frame
+  if (f && DOORS.frame !== f) { DOORS.frame = f; DOORS.lanes = lanesIn(f); DOORS.felt = DOORS.lanes.map(() => -Infinity) }
+  // (only as he walks there: by then the way he's on has had the kitchen's pieces looked at, all of them in)
+  if (f && KITCHEN_ROUTE.inside && (h.vx !== 0 || h.vz !== 0)) for (let k = 0; k < DOORS.lanes.length; k++) {
+    const lane = DOORS.lanes[k], dx = x - lane.x, dz = z - lane.z, out = dx * lane.outX + dz * lane.outZ
+    if (Math.abs(dx * lane.offX + dz * lane.offZ) > BY_LINE || out > lane.reach * 2 || out < -BESIDE.back - BY_LINE) continue
+    const now = performance.now()
+    if (now - DOORS.felt[k] < FELT_FOR) continue
+    DOORS.felt[k] = now
+    lane.leaf = leafOut(k) * GRILL_SCALE
+    feelBeside(lane, taken, KEPT_OFF)
+  }
+  stepGateHands(h, DOORS.lanes, x, z, rx, rz, free, dt)
+}
+
+const IN = new THREE.Vector3()
+/** a hand of his as his walk has it (from where it hangs), drawn in as far as it is by now */
+export function drawIn(h: GateHands, right: boolean, hand: THREE.Vector3) {
+  const k = right ? h.r : h.l
+  if (k > 0) hand.multiplyScalar(swingLeft(k)).add(gateHandAt(h, right, IN))
+}
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __gateLanes: DOORS })
