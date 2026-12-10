@@ -4,6 +4,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { NO_RAY } from '@/scene/interact/pickable'
 import { StaticBatch } from '@/scene/render/StaticBatch'
+import { AnchoredLight } from '@/scene/render/AnchoredLight'
 import { useGLTF } from '@react-three/drei'
 import { tipOver, nameOver } from '@/shops/grill/bar'
 import { Movable } from '@/shops/grill/editor/Movable'
@@ -422,7 +423,9 @@ export function Altar({ omiki }: { omiki?: { pouredAt: number | null; onPour: ()
         <planeGeometry args={[1, 1]} />
         <meshBasicMaterial map={RIPPLE} color="#fff0c0" transparent opacity={0} depthWrite={false} toneMapped={false} />
       </mesh>
-      <pointLight ref={lamp} position={[EBISU_AT[0] - 0.06, EBISU_AT[1] + 0.02, EBISU_AT[2]]} color="#ffc070" intensity={0} distance={0.9} decay={2} />
+      {/* (item 1451: in the scene itself, following its place here: hidden with the wall as the camera went behind it, it had every lit material
+          linked again) */}
+      <AnchoredLight light={lamp} position={[EBISU_AT[0] - 0.06, EBISU_AT[1] + 0.02, EBISU_AT[2]]} color="#ffc070" intensity={0} distance={0.9} decay={2} />
       {/* the offering of sake (御神酒): a pair of white flasks either side of the oranges, and a flat cup before them that the
           sake's poured into: only the shrine itself is clicked, to make the offering */}
       {/* (item 1137: the book the model makes is the 大祓詞, the Shinto great purification's prayer, as fits the god's shelf; it was named a
