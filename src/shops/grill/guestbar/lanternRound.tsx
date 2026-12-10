@@ -36,6 +36,9 @@ import { SPEED } from './walking'
  * (tests/e2e/_candlefit1365.mjs, outside git); nearer than this, his left mitt on the door's edge as it swings open toward him is in his
  * face (tests/e2e/_candletune1365.mjs)) */
 const STAND = { out: 0.85, side: 0.37 }
+/** (item 1430, the way in's frame) his walk over the steps (OwnerWalker's onSteps): from how far out it begins, the aisle's line, and how much
+ * further out he's all in it: before his middle's over the genkan's edge */
+const STEPS = { from: -1.08, over: 0.18 }
 /** (item 1383, ms) his fire held for him (nothing more put on it) no longer than this at a stretch without his going (something else keeps
  * him: it's let be), then not again for the other while: the kitchen never stopped for good */
 const HOLD_MS = 90000, HOLD_REST_MS = 60000
@@ -108,6 +111,13 @@ const STICK_MAT = new THREE.MeshToonMaterial({ color: '#e4c896' })
 const HEAD_GEO = new THREE.BoxGeometry(0.012, 0.012, 0.016).translate(0, 0, MATCH.len)
 const HEAD_MAT = new THREE.MeshToonMaterial({ color: '#5e1d16' })
 
+/** a way's points' running lengths, up and down with it (item 1430: over the steps he's as much slower along as he goes up or down them, not
+ * down a step in the time the flat of it takes) */
+function runOf(pts: THREE.Vector3[]) {
+  const cum = [0]
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + pts[i].distanceTo(pts[i - 1]))
+  return cum
+}
 /** where along a way `d` is: its point and the way it goes there */
 function along(pts: THREE.Vector3[], cum: number[], d: number, at: THREE.Vector3, go: THREE.Vector3) {
   let i = 1
@@ -188,8 +198,7 @@ export const LanternRound = memo(function LanternRound() {
       const way = BOSS_BED.cat(fr.worldToLocal(home.clone()), stand.clone(), CAT_FEED.groundW)
       if (!way || way.length < 2) return
       const pts = way.map((p) => par.worldToLocal(fr.localToWorld(p.clone())))
-      const cum = [0]
-      for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z))
+      const cum = runOf(pts)
       // (which way he faces at his place, and toward the window, in this frame)
       const face = boss.getWorldDirection(V1)
       L_A.copy(home); L_B.copy(home).add(face); par.worldToLocal(L_A); par.worldToLocal(L_B)
@@ -228,6 +237,8 @@ export const LanternRound = memo(function LanternRound() {
       const len = r.cum[r.cum.length - 1]
       r.d = Math.min(len, r.d + SPEED * dt)
       along(r.pts, r.cum, r.d, o.position, W_GO)
+      // (item 1430: upright over the genkan's step and the door's, from the aisle on)
+      ud.onSteps = ease((o.position.z - STEPS.from) / STEPS.over)
       // (turned along his way only while he's on it: at its end, still turned toward its last stretch each frame as well as back to the
       // way he faced at his place, the two pulled him about half way between and held him there; home, he was never turned near enough
       // to be done, and stood there his job still 'lantern' (his fire waiting on him) till a frame a tenth of a second long turned him all
@@ -346,9 +357,7 @@ export const LanternRound = memo(function LanternRound() {
       ud.holdR = undefined; ud.holdL = undefined
       r.phase = 'back'
       r.pts = r.pts.slice().reverse()
-      const cum = [0]
-      for (let i = 1; i < r.pts.length; i++) cum.push(cum[i - 1] + Math.hypot(r.pts[i].x - r.pts[i - 1].x, r.pts[i].z - r.pts[i - 1].z))
-      r.cum = cum
+      r.cum = runOf(r.pts)
       r.d = 0
     }
   })
