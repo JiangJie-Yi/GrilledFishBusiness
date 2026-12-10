@@ -130,7 +130,7 @@ import { GuestLabel, CUP_AHEAD, CUP_SIDE, SeatDrink, PersonClock } from './guest
 import { tossLid, tossPlan, beatAt as tossBeatAt, endOf as tossEnd } from '@/game/staff/binRound'
 import { binLidTurn } from '@/shops/grill/kitchen/Sink'
 import { lipOf } from '@/scene/kit/lidLip'
-import { EMPTY_IN, EMPTY_TAKE, HOLE_IN, HOLE_OVER, HOLE_Y, HOLE_Z, SCRAPE_FALL, SCRAPE_TAKE, TOSS_ALONG, TOSS_BIN_HALF, TOSS_OUT, TOSS_OVER, TOSS_TURN,
+import { BIN_LIFT_IN, BIN_LIFT_OUT, EMPTY_IN, EMPTY_TAKE, HOLE_IN, HOLE_OVER, HOLE_Y, HOLE_Z, SCRAPE_FALL, SCRAPE_TAKE, TOSS_ALONG, TOSS_BIN_HALF, TOSS_OUT, TOSS_OVER, TOSS_TURN,
   TOSS_TURN_FIRST, TOSS_WAIT_MOST, TOSS_WAIT_OUT, bottleOf, carryTo as tossCarry, emptyK, goneIn, holdOf, putBack as tossPutBack, scrapeK, scrapsOf,
   tossHand, type TossAt, type TossJob } from './guestbar/binToss'
 import { atSinkBins, sinkBinsBusy } from './bar'
@@ -1523,6 +1523,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     lift?: number; fromSink?: boolean
     /** (item 1381) on their way to the bins by the sink with what they've cleared, and at them (guestbar/binToss) */
     toss?: TossJob
+    /** (item 1381) how far their tray was lifted (the bar's units) as they turned from the bins for the sink: lifted on from there to the sink's
+     * top along the way (BIN_LIFT_OUT) */
+    liftFrom?: number
     /** (item 1386) the owner back at his own figure's place from the floor: how long he's been turning there to the way it faces (seconds) */
     homeTurn?: number
     /** (item 600) the washed bowls, renge and chopsticks on their tray, out of the washer back to the cabinets; and the place they're laying
@@ -2655,6 +2658,23 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         top.updateWorldMatrix(true, false)
         if (top.isMesh) { if (!top.geometry.boundingBox) top.geometry.computeBoundingBox(); LIFT_BOX.copy(top.geometry.boundingBox!).applyMatrix4(top.matrixWorld) }
         else LIFT_BOX.setFromObject(top)
+        c.y = f.worldToLocal(LIFT_P.copy(LIFT_BOX.max)).y
+      } else c.y = NaN
+    }
+    return c.y
+  }
+  /** (item 1381) the bins' lids' top by the sink (the bar's frame), from the recycling lid's own box (it doesn't open; the rubbish lid's of a
+   * height with it shut), looked at again once a second as the sink's top is; NaN with no bins in */
+  const binTopMemo = useRef({ y: NaN, t: -1e9 })
+  const binTopBar = () => {
+    const c = binTopMemo.current, now = performance.now()
+    if (now - c.t > 1000) {
+      c.t = now
+      const lid = markOf('SinkBinRecLid'), f = frame.current
+      if (lid && f) {
+        f.updateWorldMatrix(true, false)
+        lid.updateWorldMatrix(true, true)
+        LIFT_BOX.setFromObject(lid)
         c.y = f.worldToLocal(LIFT_P.copy(LIFT_BOX.max)).y
       } else c.y = NaN
     }
@@ -7521,6 +7541,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       /** (item 1381) done at the bins, or not going in to them after all: on to the sink with the plates, out by the step before them */
       const tossOff = () => {
         const before = w.toss?.before
+        // (the tray lifted on from where it is now to the sink's top (item 1381: from the lids' height, or their waist))
+        w.liftFrom = w.lift ?? 0
         tossLet()
         const to = sinkFront(), inner = kitchenRoute(before ?? w.pos, to)
         go([w.pos.clone(), ...(before ? [before.clone()] : []), ...inner.slice(1)], 'clearBack')
@@ -9177,6 +9199,25 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // height) just over the top)
           const c = Math.min(1, k), sm = c * c * (3 - 2 * c)
           w.lift = sm * Math.max(0, top + LIFT_CLEAR - fig.position.y - (HELD_AT[1] - LIFT_HANDS) * STAFF_SCALE)
+        }
+      }
+      // (item 1381: and over the bins' lids by the sink as they come in to them with what they've cleared and as they work at them, and lifted
+      // on from there to the sink's top on the way to it after (held at their waist, 0.04 under the lids, it and the hand under it on the bins'
+      // side went 14 to 17 cm into the recycling bin as they came up and as that hand first went out to the rubbish lid, tests/e2e/sinkin.mjs;
+      // and going on from the bins, the sink's own lift came in at once, part way up at a jump, the way to it being short): the hands'
+      // undersides just over the lids, as over the sink's top)
+      if (w.phase !== 'clearBack') w.liftFrom = undefined
+      if (w.phase === 'tossIn' || w.phase === 'toss' || w.liftFrom !== undefined) {
+        const fig = waiterObjs.current[wi], d = rampedAlong(w.t, w.len)
+        if (w.liftFrom !== undefined) {
+          const c = Math.min(1, d / Math.max(1e-6, BIN_LIFT_OUT * w.len)), sm = c * c * (3 - 2 * c)
+          w.lift = w.liftFrom + (w.lift - w.liftFrom) * sm
+        } else {
+          const top = binTopBar()
+          if (fig && Number.isFinite(top)) {
+            const c = w.phase === 'toss' ? 1 : Math.min(1, d / Math.max(1e-6, BIN_LIFT_IN * w.len)), sm = c * c * (3 - 2 * c)
+            w.lift = Math.max(w.lift, sm * Math.max(0, top + LIFT_CLEAR - fig.position.y - (HELD_AT[1] - LIFT_HANDS) * STAFF_SCALE))
+          }
         }
       }
       // (item 858: and over a bar stool's seat as it comes over one (going to and from beside a customer): held at their waist, 0.33 up, the

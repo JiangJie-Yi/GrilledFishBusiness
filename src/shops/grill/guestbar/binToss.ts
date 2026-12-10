@@ -49,6 +49,11 @@ export const TOSS_OVER = 0.06
  * (blender/sink.py's 0.041 round), so it stops on the ring and only what it holds goes in. (Down in through the hole, 0.035 under the lid's
  * top, its points went 0.18 into the lid and the bin, tests/e2e/_toss1381.mjs, and sinkin.mjs found its hand in the bin at every empty) */
 export const HOLE_OVER = 0.1, HOLE_IN = 0.056
+/** (item 1381) their tray lifted over the bins' lids, the hands under it just over them, as they come in to the bins and as they work at
+ * them: full by this part of the way in from the step out; and eased on from there to the sink's top over this part of the way to it after.
+ * Held at their waist, under the lids' height (0.04 under), it and the hand under it on the bins' side went 14 to 17 cm into the recycling
+ * bin as they came up, and as that hand first went out from the tray to the rubbish lid (tests/e2e/sinkin.mjs) */
+export const BIN_LIFT_IN = 0.6, BIN_LIFT_OUT = 0.8
 /** where the recycling lid's hole is against its lip (its own frame, from the hinge): blender/sink.py's hole 0.045 before the bin's middle,
  * LID_R 0.128, so (0.128 + 0.045) / 0.256 of the way to the lip; on the lid's top (0.018 of the lip's 0.034 with the cleat) */
 export const HOLE_Z = 0.676, HOLE_Y = 0.53
