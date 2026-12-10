@@ -24,6 +24,7 @@ import { atStair, carryTiltAt, drawnInTurn, heelLiftAt, onStair, shadowsCast, st
 import { STAIR_GAIT, STAIR_LOAD, bounceLeft, type StairGait } from '@/game/staff/stairWay'
 import { STEPS_BOB, overTread, shadeSize } from '@/game/staff/doorSteps'
 import { notchStepY, type NotchStep } from '@/game/staff/notchStep'
+import { RUN_FROM, bobOf, footLift, gaitStep, newGait, rockOf, squashOf } from '@/game/staff/bossGait'
 import { stirCover } from '@/game/staff/sleepQuilt'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
 import { BAR_GATES, BOSS_BED, CAT_FEED, CAT_FIGHT, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, OWNER_GRILL, OWNER_OUT, SEATS_SAT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
@@ -1834,6 +1835,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   const tillLean = useRef(0)
   /** (item 1366) how far he's leant back with his futon up the stair this frame (STAIR_LOAD's): off his lean before it's eased the next */
   const stairLeant = useRef(0)
+  /** (item 1441) his waddle, eased in and out (game/staff/bossGait), and how far he'd gone (`st`'s stride) as of its last frame */
+  const waddle = useRef({ ...newGait(), stride: 0 })
   // (gone (drawn afresh as the shop opens or shuts, the page left) with the drawer out for him: it's pushed home)
   useEffect(() => () => { TILL_COUNT.on = false }, [])
   /** (item 1213) his bank bag, and the money in his hand (a group of each denomination's, shown one at a time) */
@@ -2576,7 +2579,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // (the step from the clock itself, as the frame's delta runs short while the frames are paced)
     const dt = Math.min(Math.max(0, T - s.last), 0.1)
     s.last = T
-    if (import.meta.env.DEV) root.userData.st = s
+    if (import.meta.env.DEV) { root.userData.st = s; root.userData.gait = waddle.current }
     const m = mover.current, b = body.current
     if (!m || !b) return
     const edit = getEdit().on
@@ -4033,12 +4036,14 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     if (!bedOn && !edit && !OWNER_OUT.on && !catTrip.current && !carry.current) OWNER_AT.hereAt = performance.now()
 
     // ---- the body: a waddle (up at each step, rocking, leaning in) when moving, breathing when not
-    const step = s.stride * (speed > 1 ? 2.6 : 3.4)
-    const moving = speed > 0
+    // (item 1441: the waddle eased in as he sets off and out as he stops (game/staff/bossGait), his breathing and his idle sway coming in as it goes:
+    // on or off with `moving`, he dropped up to 5.9 cm in the frame he stopped, 9.2 running, and jumped up as much setting off)
+    const moving = speed > 0, gait = waddle.current
+    gaitStep(gait, s.stride - gait.stride, speed, dt); gait.stride = s.stride
     // (his footfalls' puffs of dust (scene/DustPuffs); not the viewer's copy of him)
     if (!tall.current) { const bx = new THREE.Box3().setFromObject(m); if (!bx.isEmpty()) tall.current = bx.max.y - bx.min.y }
     if (tall.current && m.visible && !(stairBack > 0)) footDust(steps.current, m.getWorldPosition(FEET), moving ? Math.min(1, 0.6 + speed * 0.4) : 0, tall.current, dt, 'boss')
-    const run = speed > 1
+    const run = speed > RUN_FROM
     // (item 1430: down the door's steps to a cat and up them home, each his hop too, less of his bob (game/staff/doorSteps); `firm`, no squash
     // and stretch on them, nor on the bed, its curb or the stepping stone: higher than the earth he crouches on by it)
     const trip0 = bedOn ? catTrip.current : null, onSteps = trip0 ? THREE.MathUtils.smoothstep(trip0.door.at.y - s.y, 0.005, 0.03) : 0
@@ -4053,10 +4058,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       }
       shade.current.position.y = -over * u; shade.current.scale.setScalar(shadeSize(over))
     }
-    // (item 1366: on the stair, his hop a tread is his step up; item 1440: his bounce less and less coming to it, not cut off in the doorway)
-    const bob = moving ? Math.abs(Math.sin(step * Math.PI)) * (run ? 0.055 : 0.035) * bounceLeft(stairBack) * (1 - (1 - STEPS_BOB) * onSteps) : 0
-    const squash = moving ? 1 - Math.abs(Math.cos(step * Math.PI)) * 0.04 : 1 + Math.sin(T * 1.6) * 0.012
-    b.position.y = bob
+    const bob = bobOf(gait) * (1 - (1 - STEPS_BOB) * onSteps)
+    const squash = 1 - squashOf(gait) + Math.sin(T * 1.6) * 0.012 * (1 - gait.walk)
     b.position.z = 0
     if (parts.hips) { parts.hips.rotation.x = 0; parts.hips.scale.set(1, 1, 1) }
     // (and Overcooked's squash and stretch, as he starts to say something or his face changes (BOSS_FACE.at); item 1364: not with his futon in
@@ -4076,16 +4079,22 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     b.rotation.x -= stairLeant.current
     b.rotation.x += (lean - b.rotation.x) * Math.min(1, dt * 8)
     b.rotation.x += leanUp; stairLeant.current = leanUp
-    // (item 1440: leant by the staff's door and the stair's foot, rocked onto the back of his round foot (leant forward, its front), not about
-    // its middle: up off the floor by as much of it as was in it, his futon with him (futonHeld))
-    const stairDoor = stairOn ? staffDoorOf(m) : null
-    if (stairDoor) b.position.y += heelLiftAt(stairDoor, m, stairBack, b.rotation.x, stairGait)
     // (item 1225: at his cook table for the plate, from there turning square to it till his hands are back at his sides from it, still where
     // he stands: his idle sway tipped his head 2 cm into his right hand's way up past it)
     const atPlate = bedOn && !!ct && ((bd.phase === 'toCat' && ct.grab < CAT_GRAB_S && bd.d >= ct.at - 1e-6) ||
       (bd.phase === 'back' && (ct.has || ct.stow > 0) && ct.stow < STOW_S && bd.d >= Math.max(0, bd.len - ct.at) - 1e-6))
     swayK.current += ((atPlate ? 0 : 1) - swayK.current) * Math.min(1, dt * 6)
-    b.rotation.z = moving ? Math.sin(step * Math.PI) * (run ? 0.13 : 0.09) * (futonIn ? CARRY_ROCK : 1) : Math.sin(T * 0.7) * 0.025 * swayK.current
+    b.rotation.z = rockOf(gait) * (futonIn ? CARRY_ROCK : 1) + Math.sin(T * 0.7) * 0.025 * swayK.current * (1 - gait.walk)
+    // (item 1441: on his feet and leant forward, up off them by his bob, or where that's less by as much as has the front of his round foot on the
+    // floor (footLift): turned about its middle, leant into his run, that was up to 2 cm in it each time he came down, and in his step at the fire
+    // as he leant in over it. Not as he's bent below, over his futon, at the shrine or by the cat, nor sat at the till.
+    // Item 1366: on the stair, his hop a tread is his step up; item 1440: his bounce less and less coming to it, not cut off in the doorway)
+    const onFeet = !bedOn || (bd.phase !== 'lay' && bd.phase !== 'rise' && bd.phase !== 'pray' && bd.phase !== 'cat' && bd.phase !== 'till')
+    b.position.y = Math.max(bob, onFeet ? footLift(b.rotation.x, b.rotation.z, b.scale.x, b.scale.y) : 0) * bounceLeft(stairBack)
+    // (item 1440: leant by the staff's door and the stair's foot, rocked onto the back of his round foot (leant forward, its front), not about
+    // its middle: up off the floor by as much of it as was in it, his futon with him (futonHeld))
+    const stairDoor = stairOn ? staffDoorOf(m) : null
+    if (stairDoor) b.position.y += heelLiftAt(stairDoor, m, stairBack, b.rotation.x, stairGait)
     // (a little hop of joy as he waves)
     if (act === 'wave') b.position.y += Math.max(0, Math.sin(s.t * 5)) * 0.015
     // (item 444: on his futon: lain back about his feet onto his back, lifted onto it by his back's depth; breathing slow asleep; bent over it
@@ -4179,7 +4188,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       nod = tieHands(bd.t / tieS(!!bd.rush), R, L)
     } else if (moving) {
       // (swinging, opposite each other, forward and back with each step, a little up as they come forward)
-      const sw = Math.sin(step * Math.PI) * (run ? 0.13 : 0.08)
+      const sw = Math.sin(gait.ph) * (run ? 0.13 : 0.08)
       R.set(0, Math.max(0, sw) * 0.6 + (run ? 0.05 : 0), sw)
       L.set(0, Math.max(0, -sw) * 0.6 + (run ? 0.05 : 0), -sw)
     } else if (act === 'tongs') {
@@ -4274,7 +4283,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     if (bedOn && trip && parts.handR && parts.handL && (bd.phase === 'toCat' || bd.phase === 'cat' || bd.phase === 'back')) {
       palm.current ??= drawnCentre(root, parts.handR)
       palmL.current ??= drawnCentre(root, parts.handL)
-      catHands = catPalms(trip, bd.phase, moving ? Math.sin(step * Math.PI) : 0, CW_R, CW_L)
+      catHands = catPalms(trip, bd.phase, Math.sin(gait.ph) * gait.walk, CW_R, CW_L)
     }
     // (item 1321: his mittens turned in to the plate's rim either side of it as catPalms has them, before they're put there (palmAt turns
     // their palms' places with them); otherwise back to as they hang. BossHandR's thumb is on its own -x, BossHandL's on its +x)
