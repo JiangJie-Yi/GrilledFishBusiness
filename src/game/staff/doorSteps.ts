@@ -11,10 +11,10 @@ export type Tread = { to: number; top: number }
  * round bottom clear of the step and of the curb both; and how near to where he'll stand there he keeps to that */
 export const BED = { from: 0.879, to: 1.289, turn: 1.13, near: 0.2 } as const
 /**
- * What's underfoot on his way out, as drawn there (every face of it laid on a 1 mm grid: tests/e2e/_edges1430.mjs outside git): the room's floor
- * to the lip of the beam it ends in over the genkan; the genkan, as high as its rug (its stones 6 mm lower), to its door's rail; its sill,
+ * What's underfoot on his way out, as drawn there (every face of it laid on a grid of 0.001: tests/e2e/_edges1430.mjs outside git): the room's floor
+ * to the lip of the beam it ends in over the genkan; the genkan, as high as its rug (its stones 0.006 lower), to its door's rail; its sill,
  * and the band of stone under that; the two stone steps; the gravel bed; its curb (the highest of its stones); the street's earth. The same
- * steps as bar's genkanY has for everyone (tests/bdd/door-steps holds the two together), each edge where it's drawn (genkanY's are 24 mm
+ * steps as bar's genkanY has for everyone (tests/bdd/door-steps holds the two together), each edge where it's drawn (genkanY's are 0.024
  * nearer in), and what it leaves out: the sill, the curb
  */
 export const DOOR_TREADS: readonly Tread[] = [
@@ -31,7 +31,7 @@ export const DOOR_TREADS: readonly Tread[] = [
 
 /**
  * His round bottom (a daruma's: no legs), going over them upright: how far up off where he stands it is, so far from under his middle ([how
- * far, how far up]; further out than the last of them, on up at LIFT). 2 to 4 mm under the lowest it's before him or behind him at any moment
+ * far, how far up]; further out than the last of them, on up at LIFT). 0.002 to 0.004 under the lowest it's before him or behind him at any moment
  * of his waddle, his own figure's and his stand-in's (tests/e2e/_shape1430.mjs outside git; tests/bdd/door-steps has them as measured)
  */
 const SOLE: readonly (readonly [number, number])[] = [[0.06, 0], [0.08, 0.005], [0.14, 0.023], [0.19, 0.063]]

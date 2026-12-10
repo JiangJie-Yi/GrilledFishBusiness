@@ -39,7 +39,7 @@ function clear(b: { before: number[]; behind: number[] }, z: number, dir: 1 | -1
   }
   return c
 }
-/** from the aisle before the genkan to the street, as he walks it: every 2 mm */
+/** from the aisle before the genkan to the street, as he walks it: every 0.002 */
 const way = (f: (z: number) => void) => { for (let z = -1.1; z <= 1.6; z += 0.002) f(z) }
 
 feature('老闆出門下石階、回來上石階，身體都不吃進石階（第 1430 項）', () => {
@@ -84,10 +84,10 @@ feature('老闆出門下石階、回來上石階，身體都不吃進石階（�
 
   scenario('踏面跟客人與員工走的石階是同一組：石階改了，這裡也要跟著改', ({ then, and }) => {
     const at = (z: number) => genkanY(GRILL_COUNTERS, doorAt(GRILL_COUNTERS, DOOR_LANE.x, z))
-    then('店裡、玄關、兩級石階、碎石、街上的中間，高度跟店裡其他人站的一樣（玄關差不到 1.5 公分：他站在地毯的高度）', () => {
+    then('店裡、玄關、兩級石階、碎石、街上的中間，高度跟店裡其他人站的一樣（差不到 0.015：玄關裡他站在地毯的高度）', () => {
       for (const z of [-1, -0.5, 0.2, 0.56, 0.76, 1.1, 1.5]) expect(Math.abs(under(z) - at(z)), `z ${z}`).toBeLessThan(0.015)
     })
-    and('兩級石階的邊也在同一個地方（差不到 3 公分）', () => {
+    and('兩級石階的邊也在同一個地方（差不到 0.03）', () => {
       for (const t of STEPS) {
         expect(at(t.to - 0.03), `邊 ${t.to}`).toBeCloseTo(t.top, 2)
         expect(at(t.to + 0.004), `邊 ${t.to}`).toBeLessThan(t.top - 0.05)
