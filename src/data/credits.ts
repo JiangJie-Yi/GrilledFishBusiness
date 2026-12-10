@@ -26,6 +26,9 @@ export const CREDITS: { kind: CreditKind; what: Words; title: string; author: st
   { kind: 'model', what: { zh: '石燈籠模型', ja: '石灯籠のモデル', en: 'Stone lantern model' }, title: 'Japanese Stone Lantern', author: 'Sahir Virmani',
     licence: 'CC BY 4.0', from: 'Sketchfab',
     changed: { zh: '重新拓撲減面、貼圖重烘、抹掉刻字', ja: 'リトポで軽量化、テクスチャ再焼き込み、刻字を消去', en: 'retopologised, textures rebaked, carving removed' } },
+  // (items 1390, 1408) the cockroaches of a dirty shop: the owner's model of one, made again as 96 triangles (blender/roach.py)
+  { kind: 'model', what: { zh: '蟑螂模型', ja: 'ゴキブリのモデル', en: 'Cockroach model' }, title: 'Cockroach', author: 'CK (@xcellf)', licence: 'CC BY 4.0', from: 'Sketchfab',
+    changed: { zh: '重做成低面數、貼圖重烘、不用骨架', ja: 'ローポリで作り直し、テクスチャ再焼き込み、リグなし', en: 'remade low-poly, textures rebaked, no rig' } },
 ]
 /** the licence's own page */
 export const CC_BY_URL = 'https://creativecommons.org/licenses/by/4.0/'

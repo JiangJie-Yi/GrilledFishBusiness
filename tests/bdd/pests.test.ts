@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { GRIME_OK, grimeOf, pestsOf, pestStep, type Mess } from '@/game/world/pests'
+import { GRIME_OK, grimeOf, legLift, legSwing, pestsOf, pestStep, type Mess } from '@/game/world/pests'
 import { GRIPE_COST, satisfaction, type Visit } from '@/game/guests/reputation'
 
 // (item 1181, the owner's, 2026-12-05: 「增加一些要素，如果環境太髒亂可以會有蟑螂+老鼠，會影響評價。」)
@@ -35,6 +35,16 @@ feature('店裡太髒亂會有蟑螂與老鼠，客人看到會扣評價（第 1
     given('蟑螂老鼠都有了', (w) => { w.p = 0.95; expect(pestsOf(w.p).rats).toBeGreaterThan(0) })
     when('碗洗了、垃圾倒了、廁所刷了，過了一個小時', (w) => { w.p = run(w.p, grimeOf(clean), 60) })
     then('都不見了', (w) => { expect(pestsOf(w.p)).toEqual({ roaches: 0, rats: 0 }) })
+  })
+  // (item 1408, the owner's 「蟑螂 1,500 面 也太多，100面即可，然後看能不能一隻模型 多用，有點像是特效的用法，省資源」)
+  scenario('蟑螂跑的時候六隻腳三隻三隻輪流，隨時都有三隻踩在地上', ({ given, then, and }) => {
+    given('跑一步的每一刻', (w) => { w.at = Array.from({ length: 200 }, (_, k) => (k / 200) * Math.PI * 2) })
+    then('兩組腳不會同時離地', (w) => { for (const a of w.at) expect(Math.min(legLift(a, 0), legLift(a, 1))).toBe(0) })
+    and('往前跨的那一組才抬起來，往後推的那一組踩著地', (w) => {
+      const d = 1e-4
+      for (const a of w.at) for (const three of [0, 1]) if (legLift(a, three) > 1e-3) expect(legSwing(a + d, three)).toBeGreaterThan(legSwing(a - d, three))
+    })
+    and('一組在最前面的時候，另一組在最後面', (w) => { for (const a of w.at) expect(legSwing(a, 0)).toBeCloseTo(-legSwing(a, 1), 6) })
   })
   scenario('客人看到會扣評價，比廁所髒還嚴重', ({ given, then, and }) => {
     const visit = (gripes: Visit['gripes']): Visit => ({ id: 1, taste: 80, waited: 30, walkedOut: false, gripes })

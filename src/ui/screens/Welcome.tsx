@@ -8,7 +8,6 @@ import { tl } from '@/data/i18n'
  */
 export function Welcome({ lang, onStart, capital, shopCost }:
   { lang: Lang; onStart: (name: string) => void; capital: number; shopCost: number }) {
-  const ja = lang === 'ja'
   const nt = (n: number) => `NT$${n.toLocaleString()}`
   return (
     <div className="welcome" role="dialog" aria-modal="true" aria-label={tl(lang, '歡迎', 'ようこそ', 'Welcome')}>
@@ -20,7 +19,7 @@ export function Welcome({ lang, onStart, capital, shopCost }:
           <button type="button" className="welcome-go" autoFocus onClick={() => onStart('')}>{tl(lang, '創業', '創業する', 'Start')}</button>
         </div>
         <p className="welcome-credits">
-          {CREDITS.map((c) => `${c.what[ja ? 'ja' : 'zh']}：「${c.title}」 by ${c.author}（${c.licence}、${c.from}）`).join(' ／ ')}
+          {CREDITS.map((c) => `${c.what[lang]}：「${c.title}」 by ${c.author}（${c.licence}、${c.from}）`).join(' ／ ')}
         </p>
       </div>
     </div>

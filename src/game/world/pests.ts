@@ -45,3 +45,8 @@ export function pestsOf(p: number): { roaches: number; rats: number } {
 }
 /** how near a running pest has to come to a customer to be seen by them (the bar's units) */
 export const SEEN_WITHIN = 2.2
+/** (item 1408) a running cockroach's six legs go three and three (`three`: 0 its left front, right middle and left back; 1 the others), one
+ * three swung forward off the floor while the other, down, pushes back: how far forward a leg is (-1 right back, 1 right forward) and how
+ * far up off the floor (0 on it, 1 at its highest), `phase` into its stride (radians) */
+export const legSwing = (phase: number, three: number) => -Math.cos(phase + three * Math.PI)
+export const legLift = (phase: number, three: number) => Math.max(0, Math.sin(phase + three * Math.PI))

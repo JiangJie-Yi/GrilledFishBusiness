@@ -5,14 +5,18 @@
  * under the sink's cabinet by the bins, along its foot, stopping and running on; the third cockroach and the second rat out along the foot
  * of the first counter, among the customers' feet. As the mess is cleaned up they go back in where they came from. Where they are is kept
  * (PESTS.out) for the customers near one to see it (GuestBar3D: they mind it, 'pest', and say so; the chef says so as the first one shows).
- * Made of a few plain shapes, the colours on their points, one draw a cockroach and two a rat; all of them made as the shop's loaded (no
- * program to compile in the evening: warmLater), shrunk to nothing while they're away.
+ * The cockroaches (items 1390 and 1408, the owner's model of one and 「100面即可，然後看能不能一隻模型 多用，有點像是特效的用法，省資源」): the
+ * owner's made again as 96 triangles (blender/roach.py), one model for them all, used as an effect's particles are: every one about written
+ * into one mesh each frame, its legs and feelers where they are in its stride (roachSwarm), one draw for them all and none while none's about
+ * (it was one draw each, 196 triangles of plain shapes, its legs stuck out still). A rat: a few plain shapes, the colours on their points,
+ * two draws, hidden while it's away. All made as the shop's loaded (no program to compile in the evening: warmLater).
  */
-import { memo, useEffect, useMemo, useRef } from 'react'
+import { memo, Suspense, useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
+import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { grimeOf, pestsOf, pestStep } from '@/game/world/pests'
+import { grimeOf, legLift, legSwing, pestsOf, pestStep } from '@/game/world/pests'
 import { SEATS_UNCLEARED, SINK, SINK_BIN, SPILLS, TOILETS, seatsOf, type Counter } from '@/shops/grill/bar'
 import { getClock } from '@/ui/kit/clockStore'
 import { warmLater } from '@/scene/render/Prewarm'
@@ -39,23 +43,96 @@ function tinted(g: THREE.BufferGeometry, hex: string) {
 /** a shape moved and turned into place */
 const placed = (g: THREE.BufferGeometry, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) =>
   g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz)))
-/** a cockroach (the bar's units, its head toward +z, its feet on y 0): its shell a flattened oval, dark glossy brown, a little lighter at its
- * head's shield; six legs splayed, two long feelers. 5 cm (as a big one is, a little more, to be seen at all from where the camera is) */
-function roachGeometry() {
-  const parts = [
-    tinted(placed(new THREE.SphereGeometry(0.5, 8, 5), 0, 0.007, 0, 0, 0, 0, 0.024, 0.011, 0.05), '#3a1a0c'),
-    tinted(placed(new THREE.SphereGeometry(0.5, 6, 4), 0, 0.007, 0.024, 0, 0, 0, 0.018, 0.008, 0.014), '#5a2c14'),
-  ]
-  // (the legs, three a side, each a thin bar out and back from under the shell, its foot on the floor)
-  for (const s of [-1, 1]) for (const [z, a] of [[0.012, 0.6], [0, 0.05], [-0.012, -0.5]] as const) {
-    parts.push(tinted(placed(new THREE.BoxGeometry(0.03, 0.0025, 0.0025), s * 0.018, 0.004, z + Math.sin(a) * 0.01, 0, -s * a, s * -0.25), '#2a1208'))
+const ROACH_URL = import.meta.env.BASE_URL + 'models/roach.glb'
+useGLTF.preload(ROACH_URL)
+/** the most cockroaches about at once (pestsOf's) */
+const ROACHES = 3
+/** a cockroach's legs swing this far forward and back about their hips and lift this far off the floor as they come forward (radians); how far
+ * it runs in a stride of both its threes (the bar's units: some ten a second, the fastest still seen as steps) */
+const LEG_SWING = 0.4, LEG_LIFT = 0.32, STRIDE = 0.055
+/** which of its two threes each leg's in (roach.py's nodes: front, middle, back; left, right) */
+const THREE_OF: Record<string, number> = { FL: 0, MR: 0, BL: 0, FR: 1, ML: 1, BR: 1 }
+type RoachPart = { from: number; to: number; x: number; y: number; z: number; three: number; feeler: boolean; side: number }
+/** the cockroach's model written over and over into one mesh, as an effect's particles are: `write` puts the k-th down at its place with its
+ * legs where they are in its stride (`phase`, `run`: 1 running, 0 stood) and its feelers feeling about (`t`: its own time); `show` draws the first `n` */
+type Swarm = { mesh: THREE.Mesh; write: (k: number, at: THREE.Vector3, yaw: number, phase: number, run: number, t: number) => void; show: (n: number) => void; dispose: () => void }
+function roachSwarm(model: THREE.Object3D, most: number): Swarm {
+  // (the one model: its parts' points one after another, each part's about its own root)
+  const parts: RoachPart[] = [], P: number[] = [], N: number[] = [], U: number[] = [], I: number[] = []
+  let map: THREE.Texture | null = null
+  model.traverse((o) => {
+    const m = o as THREE.Mesh
+    if (!m.isMesh) return
+    const g = m.geometry, p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, from = P.length / 3
+    for (let i = 0; i < p.count; i++) { P.push(p.getX(i), p.getY(i), p.getZ(i)); N.push(n.getX(i), n.getY(i), n.getZ(i)); U.push(u.getX(i), u.getY(i)) }
+    for (let i = 0; i < (g.index?.count ?? p.count); i++) I.push(from + (g.index ? g.index.getX(i) : i))
+    const leg = /^RoachLeg(\w\w)/.exec(m.name)?.[1]
+    parts.push({ from, to: from + p.count, x: m.position.x, y: m.position.y, z: m.position.z, three: leg ? THREE_OF[leg] ?? 0 : -1, feeler: m.name.startsWith('RoachFeeler'), side: Math.sign(m.position.x) || 1 })
+    map ??= (m.material as THREE.MeshStandardMaterial).map
+  })
+  const V = P.length / 3, pos = new Float32Array(most * V * 3), nrm = new Float32Array(most * V * 3), uv = new Float32Array(most * V * 2), index = new Uint16Array(most * I.length)
+  for (let k = 0; k < most; k++) { uv.set(U, k * V * 2); for (let i = 0; i < I.length; i++) index[k * I.length + i] = k * V + I[i] }
+  const geo = new THREE.BufferGeometry()
+  const ap = new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage), an = new THREE.BufferAttribute(nrm, 3).setUsage(THREE.DynamicDrawUsage)
+  geo.setAttribute('position', ap)
+  geo.setAttribute('normal', an)
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+  geo.setIndex(new THREE.BufferAttribute(index, 1))
+  const ball = geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 0)
+  // (two-sided: its legs are flat)
+  const mat = new THREE.MeshToonMaterial({ map, side: THREE.DoubleSide })
+  mat.name = 'Roach'
+  const mesh = new THREE.Mesh(geo, mat)
+  mesh.name = 'roaches'
+  mesh.raycast = NO_RAY
+  mesh.visible = false
+  const write: Swarm['write'] = (k, at, yaw, phase, run, t) => {
+    const cy = Math.cos(yaw), sy = Math.sin(yaw)
+    for (const q of parts) {
+      // (a leg about its hip: round to the front and up; a feeler about its root: in and out, up and down, slow and wide stood still, quick
+      // and small at a run; the rest as it is)
+      let a = 0, b = 0
+      if (q.three >= 0) { a = -q.side * LEG_SWING * run * legSwing(phase, q.three); b = q.side * LEG_LIFT * run * legLift(phase, q.three) }
+      else if (q.feeler) { a = q.side * (run ? 0.1 * Math.sin(t * 23 + q.side) : 0.34 * Math.sin(t * 3.1 + q.side * 1.3)); b = q.side * (run ? 0 : 0.16 * Math.sin(t * 4.3 - q.side)) }
+      const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b)
+      for (let i = q.from, o = (k * V + q.from) * 3; i < q.to; i++, o += 3) {
+        const j = i * 3
+        let x = P[j] * cb - P[j + 1] * sb, y = P[j] * sb + P[j + 1] * cb, z = P[j + 2]
+        let r = x * ca + z * sa + q.x
+        z = z * ca - x * sa + q.z
+        pos[o] = r * cy + z * sy + at.x; pos[o + 1] = y + q.y + at.y; pos[o + 2] = z * cy - r * sy + at.z
+        x = N[j] * cb - N[j + 1] * sb; y = N[j] * sb + N[j + 1] * cb; z = N[j + 2]
+        r = x * ca + z * sa
+        z = z * ca - x * sa
+        nrm[o] = r * cy + z * sy; nrm[o + 1] = y; nrm[o + 2] = z * cy - r * sy
+      }
+    }
+    // (the ball they're all in, to be left out when none of them's in view)
+    if (k === 0) { ball.center.copy(at); ball.radius = 0.07 }
+    else { const d = ball.center.distanceTo(at) + 0.07; if (d > ball.radius) ball.radius = d }
   }
-  // (the feelers, long and swept back over its sides)
-  for (const s of [-1, 1]) parts.push(tinted(placed(new THREE.BoxGeometry(0.0015, 0.0015, 0.045), s * 0.01, 0.01, 0.05, 0.25, s * 0.35, 0), '#2a1208'))
-  const g = mergeGeometries(parts)!
-  for (const p of parts) p.dispose()
-  return g
+  return {
+    mesh, write,
+    show: (n) => {
+      mesh.visible = n > 0
+      if (!n) return
+      geo.setDrawRange(0, n * I.length)
+      ap.needsUpdate = an.needsUpdate = true
+    },
+    dispose: () => { geo.dispose(); mat.dispose() },
+  }
 }
+/** the cockroaches' one mesh, handed to Pests (`to`) once the model's in */
+const Roaches = memo(function Roaches({ to }: { to: { current: Swarm | null } }) {
+  const gltf = useGLTF(ROACH_URL)
+  const swarm = useMemo(() => roachSwarm(gltf.scene, ROACHES), [gltf])
+  useEffect(() => {
+    to.current = swarm
+    warmLater(swarm.mesh)
+    return () => { if (to.current === swarm) to.current = null; swarm.dispose() }
+  }, [swarm, to])
+  return <primitive object={swarm.mesh} />
+})
 /** a rat (the bar's units, its nose toward +z, its feet on y 0): its body a long round lump, grey-brown; its head a cone to its pink nose,
  * two round pink ears, its eyes black beads; 17 cm its body and head. Its tail apart (it swings): a thin pink taper back from its rump */
 function ratGeometry() {
@@ -83,11 +160,15 @@ MAT.name = 'PestColours'
 
 /** a place they run: where they come out from and go back into (`hole`, hidden under something), and the way they run out there and back */
 type Run = { hole: THREE.Vector3; way: THREE.Vector3[] }
-type Pest = { kind: PestKind; run: number; obj: THREE.Group; tail: THREE.Object3D | null; on: boolean; leaving: boolean
-  pos: THREE.Vector3; yaw: number; at: number; dir: number; pause: number; k: number; wig: number }
+/** one of them: its drawn group (a rat's: the cockroaches are one mesh, roachSwarm), `went`: how far it's run (its legs' stride) */
+type Pest = { kind: PestKind; run: number; obj: THREE.Group | null; tail: THREE.Object3D | null; on: boolean; leaving: boolean
+  pos: THREE.Vector3; yaw: number; at: number; dir: number; pause: number; k: number; wig: number; went: number }
 /** how fast each runs (the bar's units a second), how long it stops between runs (s, at least and at most more) */
 const SPEED: Record<PestKind, number> = { roach: 0.55, rat: 0.85 }
 const PAUSE: Record<PestKind, [number, number]> = { roach: [0.3, 1.6], rat: [0.6, 2.2] }
+/** how fast each turns where its way does (radians a second): a half turn in a fifth of a second, not on the instant */
+const TURN = 16
+const STEP_TO = new THREE.Vector3()
 /** which of the runs each one out takes, in the order they come: the cockroaches the sink's two then the counter's; the rats the sink's then
  * the counter's */
 const RUN_OF: Record<PestKind, number[]> = { roach: [0, 1, 2], rat: [1, 2] }
@@ -95,31 +176,26 @@ const RUN_OF: Record<PestKind, number[]> = { roach: [0, 1, 2], rat: [1, 2] }
 export const Pests = memo(function Pests({ counters }: { counters: Counter[] }) {
   const scene = useThree((s) => s.scene)
   const root = useRef<THREE.Group>(null)
+  const swarm = useRef<Swarm | null>(null)
   const pool = useMemo(() => {
-    const roachG = roachGeometry(), ratG = ratGeometry(), tailG = tailGeometry()
+    const ratG = ratGeometry(), tailG = tailGeometry()
     const make = (kind: PestKind): Pest => {
-      const obj = new THREE.Group()
-      const body = new THREE.Mesh(kind === 'roach' ? roachG : ratG, MAT)
-      body.raycast = NO_RAY
-      obj.add(body)
-      let tail: THREE.Object3D | null = null
-      if (kind === 'rat') {
-        const t = new THREE.Mesh(tailG, MAT)
-        t.raycast = NO_RAY
-        const hold = new THREE.Group()
-        hold.position.set(0, 0.03, -0.06)
-        hold.add(t)
-        obj.add(hold)
-        tail = hold
-      }
-      obj.scale.setScalar(0)
-      return { kind, run: 0, obj, tail, on: false, leaving: false, pos: new THREE.Vector3(), yaw: 0, at: 0, dir: 1, pause: 0, k: 0, wig: Math.random() * 10 }
+      const x: Pest = { kind, run: 0, obj: null, tail: null, on: false, leaving: false, pos: new THREE.Vector3(), yaw: 0, at: 0, dir: 1, pause: 0, k: 0, wig: Math.random() * 10, went: 0 }
+      if (kind === 'roach') return x
+      const obj = x.obj = new THREE.Group(), body = new THREE.Mesh(ratG, MAT), t = new THREE.Mesh(tailG, MAT), hold = x.tail = new THREE.Group()
+      body.raycast = t.raycast = NO_RAY
+      hold.position.set(0, 0.03, -0.06)
+      hold.add(t)
+      obj.add(body, hold)
+      obj.visible = false
+      return x
     }
-    return { list: [make('roach'), make('roach'), make('roach'), make('rat'), make('rat')], geos: [roachG, ratG, tailG] }
+    const of = { roach: Array.from({ length: ROACHES }, () => make('roach')), rat: [make('rat'), make('rat')] }
+    return { of, list: [...of.roach, ...of.rat], geos: [ratG, tailG] }
   }, [])
   useEffect(() => () => { for (const g of pool.geos) g.dispose() }, [pool])
   // (made as the shop's loaded: their program compiled then, not the evening the first one shows)
-  useEffect(() => { for (const x of pool.list) warmLater(x.obj) }, [pool])
+  useEffect(() => { for (const x of pool.of.rat) warmLater(x.obj!) }, [pool])
   const seats = useMemo(() => seatsOf(counters), [counters])
   /** the runs (the bar's frame), found once the sink and its bins are there (looked for again every few seconds till they are) */
   const runs = useRef<{ list: Run[]; y: number[]; looked: number } | null>(null)
@@ -177,37 +253,41 @@ export const Pests = memo(function Pests({ counters }: { counters: Counter[] }) 
     const rs = runs.current
     if (!rs) return
     // (as many out as the pressure has, each kind: one more set off from its hole, or the last one out sent back into it)
-    for (const kind of ['roach', 'rat'] as const) {
-      const want = kind === 'roach' ? PESTS.counts.roaches : PESTS.counts.rats
-      const mine = pool.list.filter((x) => x.kind === kind)
-      const out = mine.filter((x) => x.on && !x.leaving).length
-      if (out < want) {
-        const x = mine.find((q) => !q.on)
-        if (x) {
-          const n = mine.indexOf(x)
-          x.run = RUN_OF[kind][n] ?? 0
-          const run = rs.list[x.run]
-          x.on = true; x.leaving = false; x.at = 0; x.dir = 1; x.pause = 0; x.k = 0
-          x.pos.copy(run.hole).setY(rs.y[x.run])
-        }
-      } else if (out > want) {
-        const x = [...mine].reverse().find((q) => q.on && !q.leaving)
-        if (x) x.leaving = true
+    for (let w = 0; w < 2; w++) {
+      const kind: PestKind = w ? 'rat' : 'roach', want = w ? PESTS.counts.rats : PESTS.counts.roaches, mine = pool.of[kind]
+      let out = 0, free = -1, last = -1
+      for (let n = 0; n < mine.length; n++) {
+        if (!mine[n].on) { if (free < 0) free = n } else if (!mine[n].leaving) { out++; last = n }
       }
+      if (out < want && free >= 0) {
+        const x = mine[free]
+        x.run = RUN_OF[kind][free] ?? 0
+        const run = rs.list[x.run]
+        x.on = true; x.leaving = false; x.at = 0; x.dir = 1; x.pause = 0; x.k = 0
+        x.pos.copy(run.hole).setY(rs.y[x.run])
+        x.yaw = Math.atan2(run.way[0].x - x.pos.x, run.way[0].z - x.pos.z)
+      } else if (out > want && last >= 0) mine[last].leaving = true
     }
     // (each one out: along its way, a stop now and then, back the other way at its ends; one going back, along its way back to its hole)
     PESTS.out.length = 0
+    let roaches = 0
     for (const x of pool.list) {
-      if (!x.on) { x.obj.scale.setScalar(0); continue }
+      if (x.obj) x.obj.visible = x.on
+      if (!x.on) continue
       const run = rs.list[x.run], y = rs.y[x.run]
       const target = x.leaving ? run.hole : x.at === 0 && x.k < 1 ? run.way[0] : run.way[x.at]
       if (x.pause > 0) x.pause -= dt
       else {
-        const to = target.clone().setY(y), d = to.clone().sub(x.pos), len = d.length(), step = SPEED[x.kind] * dt
-        if (len > 1e-4) x.yaw = Math.atan2(d.x, d.z)
+        const d = STEP_TO.copy(target).setY(y).sub(x.pos), len = d.length(), step = SPEED[x.kind] * dt
+        if (len > 1e-4) {
+          let turn = Math.atan2(d.x, d.z) - x.yaw
+          turn -= Math.round(turn / (Math.PI * 2)) * Math.PI * 2
+          x.yaw += Math.sign(turn) * Math.min(Math.abs(turn), TURN * dt)
+        }
+        x.went += Math.min(step, len)
         if (len <= step) {
-          x.pos.copy(to)
-          if (x.leaving) { x.on = false; x.obj.scale.setScalar(0); continue }
+          x.pos.copy(target).setY(y)
+          if (x.leaving) { x.on = false; if (x.obj) x.obj.visible = false; continue }
           if (x.k < 1) x.k = 1
           else {
             // (at a point on its way: on to the next, back at its ends; and a stop there now and then)
@@ -218,20 +298,24 @@ export const Pests = memo(function Pests({ counters }: { counters: Counter[] }) 
         } else x.pos.addScaledVector(d, step / len)
       }
       x.wig += dt
-      x.obj.position.copy(x.pos)
-      // (a cockroach jitters as it runs; a rat's body bobs and its tail swings)
       const running = x.pause <= 0
-      x.obj.rotation.set(0, x.yaw + (x.kind === 'roach' && running ? Math.sin(x.wig * 40) * 0.12 : 0), 0)
-      x.obj.position.y += x.kind === 'rat' && running ? Math.abs(Math.sin(x.wig * 18)) * 0.006 : 0
-      if (x.tail) x.tail.rotation.y = Math.sin(x.wig * (running ? 9 : 2)) * (running ? 0.45 : 0.2)
-      x.obj.scale.setScalar(1)
+      // (a cockroach jitters as it runs, its legs going; stopped, only its feelers; a rat's body bobs and its tail swings)
+      if (!x.obj) swarm.current?.write(roaches++, x.pos, x.yaw + (running ? Math.sin(x.wig * 40) * 0.12 : 0), (x.went / STRIDE) * Math.PI * 2, running ? 1 : 0, x.wig)
+      else {
+        x.obj.position.copy(x.pos)
+        x.obj.rotation.set(0, x.yaw, 0)
+        if (running) x.obj.position.y += Math.abs(Math.sin(x.wig * 18)) * 0.006
+        if (x.tail) x.tail.rotation.y = Math.sin(x.wig * (running ? 9 : 2)) * (running ? 0.45 : 0.2)
+      }
       // (out in the open once it's past its hole's mouth)
       if (x.k >= 1 || x.pos.distanceTo(run.hole) > 0.12) PESTS.out.push({ kind: x.kind, x: x.pos.x, z: x.pos.z })
     }
+    swarm.current?.show(roaches)
   })
   return (
     <group ref={root} name="pests">
-      {pool.list.map((x, i) => <primitive key={i} object={x.obj} />)}
+      <Suspense fallback={null}><Roaches to={swarm} /></Suspense>
+      {pool.of.rat.map((x, i) => <primitive key={i} object={x.obj!} />)}
     </group>
   )
 })
