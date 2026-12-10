@@ -665,11 +665,12 @@ const TILL_DUE = { on: false, tried: -1e9, hold: false }
 const TILL_RETRY_MS = 60000
 /** (item 1213) up onto the cashier's chair and down off it (s), and the hop over the climb (his frame's units: its seat's as high as his
  * chest; the cashier's way onto it, roasting/crewWalk's sitBetween, a little slower); how far forward of its middle he sits, toward the
- * counter (the world's: at 0.12 his middle met the drawer's front and its tray by 1.1 to 1.8 cm as it was out, at 0.09 by 1.9 as he leant
- * in a little for the front cups); how far he leans in over the counter (radians) as his hand goes out to the drawer's far side, by how far
- * out his hand is from his middle (the world's: none at TILL_REACH_FROM, all of it at TILL_REACH_FULL; none for the notes counted before
- * him, 0.6 out: leant in for them, his belly came into his own hands; the far compartments are 0.9 out) */
-const TILL_SIT_S = 0.9, TILL_HOP = 0.1, TILL_FWD = 0.065, TILL_LEAN = 0.26, TILL_REACH_FROM = 0.62, TILL_REACH_FULL = 0.95
+ * counter (the world's, less than none a little back of it: at 0.12 his middle met the drawer's front and its tray by 1.1 to 1.8 cm as it
+ * was out, at 0.09 by 1.9 as he leant in a little for the front cups; item 1410: the bigger register's front is up to where he's widest, and
+ * met him by 1.2 to 2.1 all the way from 0.065 to -0.01); how far he leans in over the counter (radians) as his hand goes out to the
+ * drawer's far side, by how far out his hand is from his middle (the world's: none at TILL_REACH_FROM, all of it at TILL_REACH_FULL; none
+ * for the notes counted before him, 0.6 out: leant in for them, his belly came into his own hands; the far compartments are 1 out) */
+const TILL_SIT_S = 0.9, TILL_HOP = 0.1, TILL_FWD = -0.025, TILL_LEAN = 0.24, TILL_REACH_FROM = 0.71, TILL_REACH_FULL = 1.04
 /** (item 1213) his bank bag: a flat zipped pouch of navy canvas, a brass zip along its top toward its far edge, a white label toward him;
  * in the till's own units (its money's: the world's twice), longer than a ten-thousand note. Out of his breast at the till, the night's
  * money into it, back into his breast. Made with the rest of him (warmLater): nothing for the renderer to make as it comes out */
