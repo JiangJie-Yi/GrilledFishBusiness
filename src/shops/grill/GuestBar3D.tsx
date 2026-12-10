@@ -3,7 +3,7 @@ import type { Station } from '@/data/kitchenDishes'
 import { KitchenDishes } from '@/shops/grill/kitchen/Stove'
 import { memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SKEWER_WASH_S, WASH_LOW, pickUpDirty, putBackClean, washAll, washGoes, washUrgent } from '@/game/kitchen/skewers'
-import { stepFrame, waitsForStep } from '@/game/guests/genkanStep'
+import { holdOn, stepFrame, waitsForStep } from '@/game/guests/genkanStep'
 import { rattleSound } from '@/shops/grill/sounds/skewerSound'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { crewBehind, crewCall, crewHandOff, crewThanks, crewWelcome } from '@/shops/grill/staff/crewTalk'
@@ -4810,7 +4810,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     for (const s of shown) {
       // (item 1406: waiting a step short of a server at the bar they've no room to go by behind (by the cats' stand), their time held with them)
       const wo = s.phase === 'sit' ? undefined : groups.current.get(s.id)
-      s.t += tick(dt) * (wo ? 1 - holdAtBar(s.id, wo.position, wo.rotation.y, tick(dt)) : 1)
+      const went = tick(dt) * (wo ? 1 - holdAtBar(s.id, wo.position, wo.rotation.y, tick(dt)) : 1)
+      s.t += went
+      // (item 1431: held in line the frame before: where they were then)
+      if (s.held) { s.held = false; if (s.phase === 'enter') s.stepHold = holdOn(s.stepHold, went); else s.hold = holdOn(s.hold, went) }
       // (they come and go whether or not they're drawn: on a phone they aren't, but their plates still follow them)
       const g = groups.current.get(s.id)
       const st = seats[s.seat]
@@ -4855,7 +4858,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1393: one of the staff in the doorway just then: let by first, that time out of their walk, stood where they've stopped at the
         // door (the last of their moment there: an umbrella closed by then, the door drawn); they went in on that one's heels, through them)
         const doorEnd = doorLead.waitD + atDoorS * v
-        if (pullIn && raw0 >= doorEnd - DOOR_STEP_IN_S * v && raw0 < doorEnd && staffAtDoor()) s.stepHold = (s.stepHold ?? 0) + tick(dt)
+        if (pullIn && raw0 >= doorEnd - DOOR_STEP_IN_S * v && raw0 < doorEnd && staffAtDoor()) s.held = true
         // (their left hand out to the pull, the door drawn along with it, let go; on their way up to it they don't want it opened for them)
         if (pullIn && g) {
           const pt = (raw0 - doorLead.waitD) / v - (umbIn ? UMB_DOOR_S : 0), ga = gearAtOf(s)
@@ -4882,7 +4885,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (the genkan's step one at a time (item 414): someone else on it changing their shoes, they wait a body's length back, that time
         // out of their walk)
         const stepD = stepAt(path)
-        if (!s.from && waitsForStep(STEP_TURN, s.id, raw, stepD, stepD + (SHOES_S + coatS) * v, QUEUE_GAP)) s.stepHold = (s.stepHold ?? 0) + tick(dt)
+        if (!s.from && waitsForStep(STEP_TURN, s.id, raw, stepD, stepD + (SHOES_S + coatS) * v, QUEUE_GAP)) s.held = true
         // (item 1143: one called off the bench has no shoes to change on their way: not held where they stood up for it)
         let d = Math.min(stand, s.from ? raw : withPause(raw, stepD, (SHOES_S + coatS) * v))
         // (item 1406: their place still being cleared: they wait on the aisle a step short of it, that time out of their walk (the server stands
@@ -5281,7 +5284,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const tc = tillCall.current
           if (payD && raw >= payRaw && raw < payRaw + payHold && !cashierIn()) {
             if (tc.who < 0) { tc.who = s.id; tc.since = clock.current; tc.there = false }
-            if (tc.who === s.id && !tc.there && clock.current - tc.since < TILL_WAIT_MAX) s.hold = (s.hold ?? 0) + dt
+            if (tc.who === s.id && !tc.there && clock.current - tc.since < TILL_WAIT_MAX) s.held = true
           } else if (tc.who === s.id) { tc.who = -1; tc.there = false }
         }
         if (payD && raw >= payRaw + (PT.payIn / PT.end) * payHold && !TILL_CASH.paid.has(s.id)) payIn(s.id, billFor(s).bill, paysByCard(s.id), tenderOf(billFor(s).bill, s.id))
@@ -5301,11 +5304,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const tillBusy = (TILL_STATE.k >= 0 && TILL_STATE.payer !== s.id) || !!TAKEOUT_STAND.handing || tillTaken.current
         if (lp.payD && raw < payRaw && (inLine >= 0 || tillBusy)) LINE_NOW.add(s.id)
         if (lp.payD && (tillBusy || ahead > 0) && raw >= stopAt && raw < payRaw) {
-          s.hold = (s.hold ?? 0) + dt
+          s.held = true
           if (inLine < 0) tillLine.current.push(s.id)
         }
         // (and for the genkan's step, one at a time (item 414): someone else on it changing their shoes, they wait a body's length back)
-        else if (waitsForStep(STEP_TURN, s.id, payFirst ? withPause(raw, payAt, payHold) : raw, shoeAt, shoeAt + shoeHold, QUEUE_GAP)) s.hold = (s.hold ?? 0) + tick(dt)
+        else if (waitsForStep(STEP_TURN, s.id, payFirst ? withPause(raw, payAt, payHold) : raw, shoeAt, shoeAt + shoeHold, QUEUE_GAP)) s.held = true
         // (a word getting up, if they ate; at the till, the cashier's thanks and the bill; the money handed over, theirs)
         const said = s.said ?? 0
         if (said < 1 && s.t > 0.3) {

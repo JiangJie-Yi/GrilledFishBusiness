@@ -6,6 +6,13 @@
 // shop gives each customer's walk (how far along their way, where their stop at the step is on it, how far on they let it go) and holds them
 // while this says they wait.
 
+/**
+ * How long one's been held on their walk (`hold`), a frame on: held the frame before (waitsForStep; the line for the till), all of what this one's
+ * moved them on (`went`, seconds), so they stand right where they were. (item 1431: the frame before's own time was taken back, and one longer or shorter
+ * than it had them on or back by the difference: in line at the genkan's edge they were shaken to and fro, up on it and down, walking on the spot)
+ */
+export const holdOn = (hold: number | undefined, went: number) => (hold ?? 0) + went
+
 /** who has the step (a customer's id, -1 no one) and the frame they were last seen with it; this frame; those waiting for it in turn, and
  * the frame each was last seen (one not walked a frame, gone from the shop's list, is out of it) */
 export type StepTurn = { by: number; tick: number; now: number; line: number[]; seen: Map<number, number> }

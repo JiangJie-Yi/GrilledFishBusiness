@@ -80,6 +80,8 @@ export type Shown = { payK?: number; payTray?: boolean; id: number; seat: number
   hold?: number; said?: number
   /** (coming in) how long they've waited for the genkan's step, someone else on it (item 414) */
   stepHold?: number
+  /** (item 1431) held where they are this frame, in line or at the door: the next one's time goes into those (game/guests/genkanStep's holdOn) */
+  held?: boolean
   /** (item 1406) how long of that for their own place, still being cleared */
   seatHold?: number
   /** how far along their way they'd come last frame, and whether they've stood still since (a pause: shoes, paying, getting up) */
