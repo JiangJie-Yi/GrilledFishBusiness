@@ -455,6 +455,8 @@ const HAND_SPEED = 6
 const HAND_D = new THREE.Vector3()
 /** (item 689) how long a reach out to a job's places takes (and back), seconds of the game's */
 const REACH_S = 0.3
+/** (item 1409) how much of their nod and squash is left with something close before them */
+const TIGHT_GIVE = 0.12
 function limitHand(hand: THREE.Object3D, was: THREE.Vector3, ready: boolean, dt: number) {
   if (ready) {
     HAND_D.subVectors(hand.position, was)
@@ -905,6 +907,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   const reachK = useRef(0)
   /** (item 689) how far through reaching out (or back) they are, in time: reachK is it eased */
   const reachLin = useRef(0)
+  /** (item 1409) how much of their nod and their squash is left as they speak (the job's `tight`), eased */
+  const giveK = useRef(1)
   /** (item 1392) their tray kept in the left hand at a job (the job's trayHeld), and on till the hands are back from it */
   const trayKept = useRef(false)
   /** (item 1133) the right hand alone out to something (job's reachR): how far through it in time, eased, and where it is in their own frame */
@@ -1071,6 +1075,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       /** (item 1212) `left` to the -x hand and `right` to the +x one whatever their places, not each to the hand on its side: the second
        * cook at the freezer, one hand holding its lid up by the edge and the other reaching in under it, their places near one line from him */
       handsKeep?: boolean
+      /** (item 1409) something close before them (the till's drawer out): hardly a nod or a squash as they speak */
+      tight?: boolean
+      /** (item 1409) how far up on their seat they are, 0 stood by it or walking .. 1 sat, said by whoever gets them onto it and off it; `seated` alone, sat */
+      sat?: number
       /** (item 1133) the right hand alone out to this (the world), the tray held on the left under its middle: a plate taken up off the
        * plating place onto it */
       reachR?: THREE.Vector3
@@ -1151,7 +1159,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     if (job) { job.stepPh = ph; job.walkK = walk }
     // (a bow of the head and shoulders at the door)
     const workLean = job?.lean ?? 0
-    fig.body.rotation.x = walk * 0.08 + (sat ? 0.07 : 0) + (job?.nod ?? 0) * 0.28 + workLean + (playing || (!id.startsWith('viewer-') && walk < 0.2 && activityOf(STAFF_IDLE.get(id)) === 'slack') ? 0.1 : 0)
+    const satK = sat ? job?.sat ?? 1 : 0
+    fig.body.rotation.x = walk * 0.08 + satK * 0.07 + (job?.nod ?? 0) * 0.28 + workLean + (playing || (!id.startsWith('viewer-') && walk < 0.2 && activityOf(STAFF_IDLE.get(id)) === 'slack') ? 0.1 : 0)
       // (worn out, their head and shoulders down; pressed, leaning into their stride)
       + 0.13 * B.slump + 0.07 * B.hurry * walk
     // (a lean to their work bent at the waist, about where a counter's top comes on them, not from their feet: what's under it drawn back as
@@ -1172,7 +1181,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // thumbs going, the face of one deep in a game; not as they walk)
     const slack = (playing || (!id.startsWith('viewer-') && walk < 0.2 && activityOf(STAFF_IDLE.get(id)) === 'slack')) && job?.sweep === undefined && !job?.broom
     const word = talkOf(id)
-    const tapping = seated === true && (t + seed) % 7 < 2.2
+    const tapping = seated === true && satK >= 1 && (t + seed) % 7 < 2.2
     const asked = faceAsked ?? job?.face
     let face: CrewFace = asked ?? (now - RUSH.at < 2500 ? 'panic' : job?.prep || job?.fanNow || (cook && fanning.current) || tapping || job?.wipe !== undefined || job?.sweep !== undefined || job?.floorWipe !== undefined || slack ? 'focused'
       : job?.carry || job?.stretch || (job?.nod ?? 0) > 0.2 ? 'happy' : 'idle')
@@ -1224,9 +1233,11 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       }
     }
     // (a little nod of the head and shoulders as they start to say something, as one does greeting or serving (item 183))
-    if (word) fig.body.rotation.x += Math.max(0, Math.sin(Math.min(1, (t - fw.saidAt) / 0.55) * Math.PI)) * 0.16
+    // (item 1409: saying what she'd been given as the till's drawer came out before her, a cashier's belly went 4 cm through its front)
+    giveK.current += ((job?.tight ? TIGHT_GIVE : 1) - giveK.current) * Math.min(1, dt * 14)
+    if (word) fig.body.rotation.x += Math.max(0, Math.sin(Math.min(1, (t - fw.saidAt) / 0.55) * Math.PI)) * 0.16 * giveK.current
     // (and, standing free (not at a task that holds them: the till, a wipe, a sweep, a reach, the handheld), looking about now and then)
-    const free = !sat && !slack && !job?.handsAt && !job?.reachR && job?.wipe === undefined && job?.sweep === undefined && job?.floorWipe === undefined && !id.startsWith('viewer-')
+    const free = satK < 1 && !slack && !job?.handsAt && !job?.reachR && job?.wipe === undefined && job?.sweep === undefined && job?.floorWipe === undefined && !id.startsWith('viewer-')
     // (item 1133: and turned round to whoever they're looking at (STAFF_GAZE: the one come in at the door, as they call the welcome), free and
     // stood, as far as LOOK_MOST either way, eased there and back; they called it to the wall)
     const gz = STAFF_GAZE.get(id), gzNow = performance.now()
@@ -1237,10 +1248,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       lookWant = THREE.MathUtils.clamp(Math.atan2(v.x, v.z), -LOOK_MOST, LOOK_MOST) * (1 - walk)
     }
     lookK.current += (lookWant - lookK.current) * Math.min(1, dt * LOOK_RATE)
-    fig.body.rotation.y = (free ? (1 - walk) * (Math.sin(t * 0.31 + seed * 1.7) * 0.13 + Math.sin(t * 0.73 + seed) * 0.04) : 0) + lookK.current
+    fig.body.rotation.y = (free ? (1 - walk) * (1 - satK) * (Math.sin(t * 0.31 + seed * 1.7) * 0.13 + Math.sin(t * 0.73 + seed) * 0.04) : 0) + lookK.current
     // (no squash and stretch while they sweep, stooped: it pushed the broom's straw and the dustpan into the floor and lifted them off it)
     const stooped = job?.sweep !== undefined || job?.floorWipe !== undefined || !!job?.stoop
-    const [jw, jh] = stooped ? [1, 1] : jelly(t - fw.at)
+    const [sw, sh] = stooped ? [1, 1] : jelly(t - fw.at), jw = 1 + (sw - 1) * giveK.current, jh = 1 + (sh - 1) * giveK.current
     fig.body.scale.set(jw, (1 + (1 - walk) * Math.sin(t * 2 + seed) * 0.008) * jh, jw)
     // (item 1346: and so before the hands are put where a job wants them in the world (handsAt, reachR, below): those are taken into their
     // own frame as it stands once the stoop's taken the tip into the waist; taken in before (the tip still on them), a server stooped to a
@@ -1339,7 +1350,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         hand.rotation.set(HANDHELD_TIP, 0, 0)
         continue
       }
-      if (sat) {
+      if (satK >= 1) {
         // (on the counter in front, a little apart; a spell of tapping at the keys every so often, a hand at a time) (0.45 up: at 0.4 they
         // rested 6 cm down in the till's counter all the while the cashier sat, item 387)
         const tap = tapping ? Math.max(0, Math.sin(t * 14 + (sd > 0 ? Math.PI : 0))) * 0.03 : 0
@@ -1376,6 +1387,16 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         const tk = tuckK.current[ti]
         const tkh = holder ? tk * (1 - hold) : hold < 1 ? tk : 0
         if (tkh > 0.002) { hand.position.x += (sd * TUCK_X - hand.position.x) * tkh; hand.position.z += (TUCK_Z - hand.position.z) * tkh }
+      }
+      // (item 1409: getting up onto their seat: their hands at their sides, then up, then out over the counter, and back the other way round as they get
+      // down. Out before them all the way, and as they walked in and home, a cashier's went down through the counter's top and its end)
+      if (satK > 0) {
+        const up = THREE.MathUtils.smoothstep(satK, 0.5, 0.84), out = THREE.MathUtils.smoothstep(satK, 0.7, 1)
+        hand.position.lerp(rest, THREE.MathUtils.smoothstep(satK, 0, 0.3))
+        hand.position.x += (sd * 0.15 - hand.position.x) * out
+        hand.position.y += (0.45 + HAND_LIFT - hand.position.y) * up
+        hand.position.z += (0.34 - hand.position.z) * out
+        hand.rotation.x += (-0.5 - hand.rotation.x) * out
       }
       if (job?.stretch) {
         // (finishing up: both arms up over the head in a long stretch, swaying a little)

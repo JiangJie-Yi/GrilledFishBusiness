@@ -1,5 +1,5 @@
 // How the fish on the loading screen is taking it (item 1453, the owner's 「跑到中間時候魚會流汗，覺得很熱」): raw and calm as the page
-// opens; from the middle of the bar hot, red in the face, panting and running with sweat; near its end cooked through, its eye an X
+// opens; from the middle of the bar hot, red in the face, puffing and running with sweat; near its end cooked through, its eye an X
 // (item 1230). Each gives way to the next at once (item 1289: no fading one into the other), as ui/art/GrillingFish draws it.
 
 /**

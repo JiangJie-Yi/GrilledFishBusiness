@@ -40,7 +40,7 @@ export const GAME_GUIDE: GuidePage[] = [
       { icon: 'list', head: t('從點菜到上菜', '注文から配膳まで', 'Order to table'),
         text: t('客人入座點菜 → 二廚取料、穿串 → 老闆（大廚）上火烤 → 三廚擺盤、煮飯、盛湯 → 外場端到客人面前。', '着席して注文 → 二番手が仕込んで串打ち → 店主（大将）が焼く → 三番手が盛り付け・ご飯・汁 → ホールが運ぶ。', 'They sit and order; the second cook fetches and skewers; you, the head chef, grill; the third cook plates; a server carries it out.') },
       { icon: 'receipt', head: t('結帳與外帶', '会計と持ち帰り', 'Paying, takeaway'),
-        text: t('吃完到櫃檯付錢，收銀員結帳。外帶客和外送員在玄關等，外場把袋子送出去。', '食べ終えたらレジで会計。持ち帰りの客や配達員は玄関で待ち、ホールが袋を渡す。', 'Done, they pay at the till. Takeaway customers and riders wait in the entrance for a server to bring the bag.') },
+        text: t('吃完到櫃檯付錢：付現進收銀機，刷卡在平板旁的刷卡機。收銀員先問載具，沒有載具就印發票。外帶客和外送員在玄關等，收銀員把袋子遞過去。櫃檯最多請兩位，老闆也能拖過去幫忙。', '食べ終えたらレジで会計。現金はレジスター、カードはタブレット横の端末で。電子レシートか聞いて、なければ紙を印刷。持ち帰りの客や配達員は玄関で待ち、レジ係が袋を渡す。レジは二人まで、店主を運んで手伝わせてもいい。', 'Done, they pay at the till: cash in the register, cards at the reader by the tablet. They’re asked for their e-invoice barcode; without one it’s printed. Takeaway customers and riders wait in the entrance, and the cashier hands them the bag. Two can work the counter, and the owner can be put there too.') },
       { icon: 'heart', head: t('評價', '評判', 'Reviews'),
         text: t('等太久、菜不好吃會扣分；評價越好，上門的客人越多。', '待たせすぎや味が悪いと評価が下がる。評判が良いほど客が増える。', 'Long waits and poor dishes cost you; the better your reviews, the more customers come.') },
       { icon: 'coin', head: t('成本與定價', '原価と値段', 'Cost and price'),

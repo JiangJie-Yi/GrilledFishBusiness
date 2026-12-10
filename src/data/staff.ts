@@ -3,7 +3,7 @@
 //
 // Each shop is staffed the way such a place really is:
 //   火鉢居酒屋 (a robata counter): the chef grills right in front of the customers and takes their orders himself, so
-//     there's one chef (板前) and one cashier, no floor staff
+//     there's one chef (板前) and one or two at the counter (the till and its tablet), no floor staff
 //
 // Everyone has 手藝 (skill), 速度 (speed) and 體力 (stamina), from 1 to 100, and a wage by the hour. Better people
 // cost more — mostly. Now and then someone is a bargain (good and cheap), and now and then someone is overpaid. While
@@ -36,16 +36,17 @@ export type Worker = {
 }
 
 // The owner is the head chef (大廚) of every shop, at the fire while it's open. Each can take on two more cooks — a second chef (二廚)
-// fetching each order and skewering it at the board, and a third (三廚) plating, keeping the fire's charcoal and clearing — two people on the floor (外場), one at the till (收銀), and a stock keeper
-// (倉儲) who watches what's running low and orders it in before it runs out.
+// fetching each order and skewering it at the board, and a third (三廚) plating, keeping the fire's charcoal and clearing — two people on the floor (外場), one at the till (收銀; item 1409, the owner's
+// 「櫃台總共可以雇用兩位。」: up to two, the second the player's to take on), and a stock keeper (倉儲) who watches what's running low and orders it in
+// before it runs out. (`max` the most on a shift; `want` how many the one-click hiring and the auto-run take on for one, where it's fewer)
 const STAFFING = (chef: string, sous: string, chefJa: string, sousJa: string) => [
   { role: 'chef' as Role, max: 1, zh: chef, ja: chefJa },
   { role: 'sous' as Role, max: 1, zh: sous, ja: sousJa },
   { role: 'server' as Role, max: 2, zh: '外場', ja: 'ホール' },
-  { role: 'cashier' as Role, max: 1, zh: '收銀', ja: 'レジ' },
+  { role: 'cashier' as Role, max: 2, want: 1, zh: '收銀', ja: 'レジ' },
   { role: 'stock' as Role, max: 1, zh: '倉儲（叫貨・補貨）', ja: '仕入れ' },
 ]
-export const ROLES: Record<string, { role: Role; max: number; zh: string; ja: string }[]> = {
+export const ROLES: Record<string, { role: Role; max: number; want?: number; zh: string; ja: string }[]> = {
   grilledfish: STAFFING('二廚（取料・穿串）', '三廚（擺盤・顧火・收拾）', '二番手', '追い回し'),
 }
 

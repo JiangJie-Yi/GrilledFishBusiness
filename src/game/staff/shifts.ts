@@ -52,6 +52,9 @@ export function shutDay(r: Rota, day: number): Rota {
   return { ...r, floor: r.fatigue * (1 - recoverShare(r.streak ?? 1)) }
 }
 
+/** (item 1409) how many a shift a job's rota is made out for, `n` taken on for it: all its places (`max`), or, where fewer are wanted (data/staff's
+ * `want`: the counter), no more than its people share out to over the two shifts: the counter's two, one each; three or four, two each */
+export const perShift = (n: number, max: number, want = max) => Math.min(max, Math.max(want, Math.ceil(n / 2)))
 /**
  * The rota made out (the auto-run's, the owner's): for each job, `max` a shift, its people (best first) put on A till it's full, then B; a
  * shift short of hands (fewer than two shifts' worth taken on), the best of A on both too
