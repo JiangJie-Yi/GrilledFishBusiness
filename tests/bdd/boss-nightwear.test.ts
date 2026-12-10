@@ -32,7 +32,7 @@ function painted(src: Uint8ClampedArray, partOf: Uint8Array) {
 }
 
 feature('老闆洗完澡換上自己的寢間着（第 1285 項：「睡衣好看點」）', () => {
-  scenario('衣領是右前：左襟從他的左肩斜到右腰蓋在上面（割烹着的圖是反過來的，左前是往生者的穿法）', ({ given, when, then, and }) => {
+  scenario('衣領是右前：左襟從他的左肩斜到右腰蓋在上面，跟白天的割烹着一樣（左前是往生者的穿法）', ({ given, when, then, and }) => {
     given('他身上的圖：白上衣、紺前掛、褲子', (w) => Object.assign(w, bodyPicture()))
     when('畫成寢間着', (w) => { w.out = painted(w.src, w.partOf) })
     then('右胸下方（左襟斜下來到的地方）是紺色的衣領', (w) => { expect(near(rgb(w.out, front(-0.09, 0.4)), NIGHTWEAR.navy)).toBe(true) })

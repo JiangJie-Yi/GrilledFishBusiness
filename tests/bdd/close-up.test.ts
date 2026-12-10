@@ -5,7 +5,7 @@ import { BALL_SHEETS, BASKET_HOLD, BASKET_S, CLOSE_MIN, PAIR_GRAB, PAIR_S, balls
 import { WARE_ALL, layPlace } from '@/game/service/ware'
 import { emptyBins, toss } from '@/game/service/bins'
 import { sheetsFor } from '@/game/stock/tissues'
-import { PAIR_DOWN, PAIR_OUT, PAIR_PULL, PAPER_BEAT, paperLen, paperStackDelta, paperStart, paperSteps, paperWhere } from '@/game/service/barPaper'
+import { paperLen, paperStackDelta, paperStart, paperSteps, paperWhere } from '@/game/service/barPaper'
 
 // (item 1349, the owner's, 2026-12-09: 「下班時，筷子得洗、得收，垃圾桶也得清」, circled over a pair of chopsticks left on their rest and over
 // the little waste basket on the bar with a crumpled tissue in it)
@@ -84,7 +84,9 @@ feature('下班時筷子洗好收好、桌上的垃圾桶清掉（第 1349 項�
       expect(p.basket).toBe(PAIR_S)
       expect(p.end).toBeCloseTo(PAIR_S + BASKET_S)
     })
-    and('筷子已經收走的座位，一到就倒垃圾桶', () => { expect(chopsPlace(false, true)).toEqual({ pair: 0, pairEnd: 0, basket: 0, end: BASKET_S }) })
+    and('筷子已經收走的座位，一到就倒垃圾桶', () => {
+      expect(chopsPlace(false, true)).toEqual({ pair: 0, pairEnd: 0, rest: 0, restEnd: 0, dish: 0, dishEnd: 0, basket: 0, end: BASKET_S })
+    })
     but('沒有東西要收的座位不停', () => { expect(chopsPlace(false, false).end).toBe(0) })
   })
 
@@ -98,21 +100,18 @@ feature('下班時筷子洗好收好、桌上的垃圾桶清掉（第 1349 項�
     })
   })
 
-  scenario('隔天備料：每個座位鋪好新紙，接著從左手那疊紙底下抽一雙筷子放上筷架', ({ then, and }) => {
-    then('鋪紙的順序是：上前、拿紙、移過去攤開、放下、放筷子、退回', () => {
-      expect(paperSteps(false, true, false)).toEqual(['in', 'take', 'carry', 'lay', 'pair', 'out'])
+  // (item 1392, the owner's 「碟子跟筷架都沒收，直接蓋下去?」: the pair's no longer drawn out from under the papers as each is laid; the rest,
+  // the pair and the soy dish are brought out on a tray once the papers are all down: tests/bdd/bar-set)
+  scenario('隔天備料：鋪紙那一趟只鋪紙，筷子跟筷架、醬油碟等紙全鋪好再一起端出來擺（第 1392 項）', ({ then, and }) => {
+    then('鋪紙的順序是：上前、拿紙、移過去攤開、放下、退回', () => {
+      expect(paperSteps(false, true, false)).toEqual(['in', 'take', 'carry', 'lay', 'out'])
     })
-    and('放筷子的時候紙已經鋪在桌上，左手那疊少一張', () => {
-      const mid = paperStart('pair', false, true, false) + PAPER_BEAT.pair / 2
+    and('退回的時候紙已經鋪在桌上，左手那疊少一張', () => {
+      const mid = paperStart('out', false, true, false) + 0.1
       expect(paperWhere(mid, false, true, false)).toEqual({ at: 'down', fold: 0 })
       expect(paperStackDelta(mid, false, true, false)).toBe(-1)
     })
-    and('右手先伸到筷子尾端，抽出來，再移到筷架放下', () => { expect(0 < PAIR_PULL && PAIR_PULL < PAIR_OUT && PAIR_OUT < PAIR_DOWN && PAIR_DOWN < 1).toBe(true) })
-    and('收店收紙、備料擦桌子不放筷子', () => {
-      expect(paperSteps(true, false, false)).not.toContain('pair')
-      expect(paperSteps(false, false, true)).not.toContain('pair')
-    })
-    and('一個座位鋪紙加放筷子 2.55 秒', () => { expect(paperLen(false, true, false)).toBeCloseTo(2.55, 5) })
+    and('一個座位鋪紙 1.75 秒', () => { expect(paperLen(false, true, false)).toBeCloseTo(1.75, 5) })
   })
 
   scenario('倉儲下班時把一般垃圾那一袋帶出去，丟進門外的大垃圾桶再回家', ({ then, and, but }) => {

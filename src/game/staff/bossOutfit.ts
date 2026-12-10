@@ -91,7 +91,7 @@ export function bodyRadius(y: number) {
  * (item 1285) the owner's nightwear (寝間着): brown cotton in a cream 翁格子 (a broad check, two fine lines through each, as an old man's
  * is), its collar and its soft sash (兵児帯) navy, the sash tied in a bow at his left front, the white of his undershirt in the V at his
  * neck. Crossed left over right (右前: the left side's collar from his left shoulder down across him to his right, the right side's under
- * it, showing above it only): his kappōgi's picture has them the other way (boss.py), which a robe mustn't (左前 is how the dead are dressed).
+ * it, showing above it only), on the lines his kappōgi's is drawn on (boss.py; the other way round, 左前, is how the dead are dressed).
  * `round`: the checks round him; `broad`, `fine`: the lines' widths (of a check); `broadK`, `fineK`: how much each shows; `sash`: half the
  * sash's width; `bowAt`: its bow's place round him from his front toward his left (radians)
  */
