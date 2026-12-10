@@ -8,6 +8,11 @@
  * stock keeper as he goes home, once the floor's tissues are in it: out of the front door, into the dumpster, home from there (the bins are
  * seen to overnight, as they were: emptied and bagged anew, game/service/bins).
  *
+ * (Item 1392, the owner's, 2026-12-09: 「碟子跟筷架都沒收，直接蓋下去?」, over a new paper laid in the getting ready over a place's soy dish and
+ * its chopstick rest, both left on the bar overnight.) Each place's rest and soy dish go with its pair: taken up onto the tray after it, the
+ * rest and then the dish, washed by hand with the pairs at the sink and put away with them; set again with the pairs once the new papers are
+ * down (game/service/barSet).
+ *
  * The baskets fill through the day: of the few tissues a customer takes from their drawer once they're done (game/stock/tissues), one's left
  * crumpled by their plate (the owner's), the rest crumpled together and dropped in the basket they share with the next place as they get up.
  */
@@ -44,17 +49,27 @@ export const pairToTake = (seat: number, off: ReadonlySet<number>, up: ReadonlyS
  * pair lifted onto the tray, PAIR_S; then the basket's: the hand out to its mouth and in, the tissues up out of it (BALLS_UP into it) and set
  * on the tray, BASKET_S */
 export const PAIR_S = 0.9, PAIR_GRAB = 0.35, BASKET_S = 1.0, BALLS_UP = 0.5
-/** when each begins at a place and when they're done there: the pair first (if it's on its rest), then the basket (if there's anything in
- * it); nothing to do there, done at once */
-export function chopsPlace(pair: boolean, basket: boolean) {
+/** (item 1392) then its rest, and then its soy dish: the right hand out to it (taken up REST_GRAB, DISH_GRAB into its beat) and over onto the
+ * tray with it, REST_S, DISH_S (the dish's a little longer: lifted level, set down on the others) */
+export const REST_S = 0.7, REST_GRAB = 0.28, DISH_S = 0.8, DISH_GRAB = 0.3
+/** when each begins at a place and when they're done there: the pair first (if it's on its rest), its rest (if it's on the place), its dish
+ * (the same), then the basket (if there's anything in it); nothing to do there, done at once */
+export function chopsPlace(pair: boolean, basket: boolean, rest = false, dish = false) {
   const pairEnd = pair ? PAIR_S : 0
-  return { pair: 0, pairEnd, basket: pairEnd, end: pairEnd + (basket ? BASKET_S : 0) }
+  const restEnd = pairEnd + (rest ? REST_S : 0)
+  const dishEnd = restEnd + (dish ? DISH_S : 0)
+  return { pair: 0, pairEnd, rest: pairEnd, restEnd, dish: restEnd, dishEnd, basket: dishEnd, end: dishEnd + (basket ? BASKET_S : 0) }
 }
+/** (item 1392) a place's rest or dish is taken up on the round if it's on its place (not off it already: taken up, or never set again) */
+export const onPlace = (seat: number, off: ReadonlySet<number>) => !off.has(seat)
 
-/** how long the pairs taken up are washed by hand at the sink (seconds at the server's pace): a little longer for each */
+/** how long the pairs taken up are washed by hand at the sink (seconds at the server's pace): a little longer for each; (item 1392) and for
+ * each rest and dish washed with them */
 export const CHOPS_WASH_S = 2.4
 export const CHOPS_WASH_EACH = 0.15
-export const chopsWashS = (pairs: number) => (pairs > 0 ? CHOPS_WASH_S + CHOPS_WASH_EACH * pairs : 0)
+export const SETTING_WASH_EACH = 0.2
+export const chopsWashS = (pairs: number, pieces = 0) =>
+  (pairs + pieces > 0 ? CHOPS_WASH_S + CHOPS_WASH_EACH * Math.max(0, pairs) + SETTING_WASH_EACH * Math.max(0, pieces) : 0)
 
 /** the cabinets overnight: everything washed and put away, but for a pair still laid at each place that isn't bare */
 export const cabinetOvernight = (seats: number, bare: number): Wares => cabinetAtStart(Math.max(0, seats - bare))
