@@ -10,7 +10,7 @@ import { warmLater } from '@/scene/render/Prewarm'
  * where it lands, and there settling, spread flat, and gone (into the water, into the sponge, down the basin). One small pool of them for
  * the shop, each kind its colour; drawn in the toon light everything is (its program made at load: nothing new compiled as they're used).
  */
-export type DripKind = 'foam' | 'dishSoap'
+export type DripKind = 'foam' | 'dishSoap' | 'water'
 export type Drip = {
   /** where it comes out and where it lands (the world's) */
   from: THREE.Vector3
@@ -34,6 +34,8 @@ const LOOK: Record<DripKind, { color: string; r: number; lie: number }> = {
   foam: { color: '#f6f3ea', r: 0.02, lie: 1.5 },
   // (washing-up liquid: the bottle's lemon yellow, a thick string of it that pools on the sponge and soaks in)
   dishSoap: { color: '#efc94a', r: 0.011, lie: 0.8 },
+  // (item 1407: water wrung out of a cloth over the sink)
+  water: { color: '#bfe0ea', r: 0.008, lie: 0.15 },
 }
 const MATS = Object.fromEntries(Object.entries(LOOK).map(([k, l]) => [k, new THREE.MeshToonMaterial({ color: l.color })])) as Record<DripKind, THREE.MeshToonMaterial>
 /** a smooth little blob: a once-split icosahedron, its points shared so it shades round (80 faces) */
@@ -112,9 +114,9 @@ function fallAt(out: THREE.Vector3, from: THREE.Vector3, to: THREE.Vector3, s: n
   return out
 }
 const AT = new THREE.Vector3(), NEXT = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), Q = new THREE.Quaternion()
-/** the washing-up liquid's string of beads and its pool; whether it's all over */
+/** the washing-up liquid's (or the water's) string of beads and its pool; whether it's all over */
 function liquidTick(x: Live, set: THREE.Mesh[]) {
-  const { from, to } = x.d, r = LOOK.dishSoap.r
+  const { from, to } = x.d, { r, lie } = LOOK[x.d.kind]
   let inPool = 0
   for (let k = 0; k < BEADS; k++) {
     const m = set[k], s = (x.t - k * BEAD_GAP) / x.T, rk = r * (1 - BEAD_LESS * k)
@@ -140,7 +142,7 @@ function liquidTick(x: Live, set: THREE.Mesh[]) {
   if (!x.landed) { pool.visible = false; return false }
   const all = Array.from({ length: BEADS }, (_, k) => (1 - BEAD_LESS * k) ** 3).reduce((a, b) => a + b, 0)
   const lastIn = x.landed + (BEADS - 1) * BEAD_GAP
-  const u = Math.max(0, (x.t - lastIn) / LOOK.dishSoap.lie)
+  const u = Math.max(0, (x.t - lastIn) / lie)
   if (u >= 1) { pool.visible = false; return true }
   const size = r * 2.8 * Math.cbrt(inPool / all) * (1 - 0.35 * u)
   pool.visible = size > 1e-4

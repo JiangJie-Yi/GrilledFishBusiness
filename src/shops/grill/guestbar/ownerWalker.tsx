@@ -10,6 +10,7 @@ import { OWNER_OUT } from '@/shops/grill/bar'
 import { FOLLOW_STAND_IN } from '@/scene/kit/viewNow'
 import { tick } from '@/scene/kit/speed'
 import type { CrewFace } from '@/scene/people/faceSheet'
+import type { HeldCloth } from '@/scene/props/clothShapes'
 import { makeEmote, type Emote } from '@/scene/people/crewEmote'
 import { OVERHEAD_MARKS } from '@/scene/people/overheadMarks'
 import { OWNER_IN_STAFF, OWNER_HAND, OWNER_BONE, OWNER_TRAY_GEO } from './staffPoses'
@@ -313,7 +314,8 @@ function OwnerWalkerImpl() {
       }
       if (floorWipe !== undefined) {
         // (his own frame is the server's he stands in for, scaled up to his height: the cloth's place brought into it)
-        const w = floorWipePose(OWNER_HAND.set(...(wipeAt ?? [0.05, 0.004, 0.62])).divideScalar(OWNER_IN_STAFF))
+        // (item 1407: over to the floor's cloth on his dustpan and back, as a server's)
+        const w = floorWipePose(OWNER_HAND.set(...(wipeAt ?? [0.05, 0.004, 0.62])).divideScalar(OWNER_IN_STAFF), (o.parent?.userData.floorCloth as HeldCloth | undefined)?.at)
         OWNER_HAND.copy(h.upper ? w.right : w.left)
         if (h.upper) OWNER_HAND.y += WIPE_LIFT
         h.node.position.copy(parent.worldToLocal(o.localToWorld(OWNER_HAND))).sub(palm)

@@ -25,6 +25,8 @@ import { bathAfterWork, FIGURES, aisleCornerOf, aisleOf, DRAWER_HELD, SHOP_PURSE
 import { caseCost, emptyFillable, emptyGaps, orderCase } from '@/game/stock/drinkStock'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { DOOR_BOUND } from './shopFront'
+import { LANE_TAKEN } from './walking'
+import { laneClearOf, laneWaits } from '@/game/staff/storeLane'
 import { STAFF_SCALE } from './staffPoses'
 import { type WallKeep, measureWall, SERVER_HALF, aisleSqueeze, squeezePath } from './aisle'
 import { DUMPSTER_LIDS } from './dumpster'
@@ -319,6 +321,9 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     const from = store ? store.at(store.mid - 0.25, 0) : home
     return c1.at.clone().addScaledVector(c1.along, from.clone().sub(c1.at).dot(c1.along) / c1.along.lengthSq()).addScaledVector(c1.lay, -AISLE)
   }, [home, c1, store])
+  /** (item 1407) how far out that is along his way from his place: past there the stock room's lane's clear of him, and on his way back he waits there for one
+   * of the floor's staff to come out of it (game/staff/storeLane) */
+  const mark = useMemo(() => (storeWay ? pathLength([home, storeWay.inside, storeWay.mid, storeWay.out, homeAisle]) : 0), [home, storeWay, homeAisle])
   const st = useRef({ phase: 'idle' as 'idle' | 'take' | 'go' | 'work' | 'back', t: 0, chore: null as StockChore, path: [] as THREE.Vector3[], len: 0, d: 0,
     pos: home.clone(), yaw: 0, check: 0, done: false,
     /** (a fridge filled from behind, item 535) its hatch let go to close, and he waits by it till it's shut before he turns away */
@@ -921,9 +926,9 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       if ((!c.arrived || SHOP.leaving || c.trip) && statusEl.current) statusEl.current.style.visibility = 'hidden'
       const wayFrom = (from: THREE.Vector3) => {
         // (on out through the sliding door's open way and down its steps (item 410: a step past the door, through its shut middle))
-        // (out of the stock room first, from his place in it (item 481))
+        // (out of the stock room first, from his place in it (item 481); item 1407: or from where he's stepped aside in it)
         // (item 857: bent in past the cats' stand along the first counter's aisle, as his chores' ways are (squeezed))
-        return squeezed([from.clone(), ...(from.distanceTo(home) < 0.05 ? outOfStore() : []), homeAisle.clone(), aisleCornerOf(counters, c1), doorOf(counters), ...doorOutOf(counters)])
+        return squeezed([from.clone(), ...(from.distanceTo(home) < 0.05 || (storeWay && behindOf(from) > 0) ? outOfStore() : []), homeAisle.clone(), aisleCornerOf(counters, c1), doorOf(counters), ...doorOutOf(counters)])
       }
       const apply = (tr: Trip) => {
         const pose = tripStep(tr, dtWalk, 1.0, (v) => (o.parent ? o.parent.localToWorld(v.clone()) : v.clone()))
@@ -954,7 +959,10 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
           else { c.arrived = true; clockIn(who.id, minutesNow()); o.visible = true }
         }
         if (c.trip) {
+          // (item 1407: one of the floor's staff in the stock room's lane: not in till they're out of it)
+          if (laneWaits(c.trip.len - c.trip.d, dtWalk * c.trip.pace, mark, LANE_TAKEN.on)) { STORE_PASS.clear = true; return }
           apply(c.trip)
+          STORE_PASS.clear = laneClearOf(c.trip.len - c.trip.d, mark)
           if (!c.trip.done) return
           c.trip = null
           c.arrived = true
@@ -978,7 +986,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       // (shut: once back from what he was about, finishing up, then home; item 1393: the same for one off today)
       if (SHOP.leaving || who.off) {
         if (SHOP.leaving || c.trip) SHOP.walking.add(who.id)
-        if ((s.phase === 'idle' && !binWait && !closeBinK) || c.trip) {
+        // (item 1407: nor out along the stock room's lane with one of the floor's staff in it: stood aside till they're by)
+        if ((s.phase === 'idle' && !binWait && !closeBinK && (s.outside || !LANE_TAKEN.on)) || c.trip) {
           if (!c.trip) {
             // (item 1349: out at the dumpster with the night's rubbish, on home along the front from there: no nod back in at a doorway)
             const out = s.outside && s.ways ? s.ways.homeFrom(s.pos) : null
@@ -986,6 +995,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
             if (out) c.trip.nod = NOD_S
           }
           apply(c.trip)
+          STORE_PASS.clear = s.outside || laneClearOf(c.trip.d, mark)
           // (item 1244: living in, their turn in the bath upstairs tonight booked as they're out)
           if (c.trip.done) { SHOP.walking.delete(who.id); if (SHOP.leaving && LODGERS.has(who.id)) bathAfterWork(who.id); STORE_PASS.clear = true; s.outside = false; s.ways = null }
           return
@@ -1011,6 +1021,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       STORE_STATE.dir = Math.sin(s.yaw) * ix + Math.cos(s.yaw) * iz >= 0 ? 1 : -1
     }
     idleTick(who.id, s.phase === 'idle' && !SHOP.leaving, dt, true)
+    let waits = false
     if (s.phase === 'idle') {
       s.check += dt
       s.t += dt
@@ -1386,7 +1397,10 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       }
       if (s.phase === 'back') { s.d = 0 }
     } else if (s.phase === 'back') {
-      const arrived = walk()
+      // (item 1407: one of the floor's staff in the stock room's lane: waited for on the aisle by its doorway, facing it)
+      waits = c?.kind !== 'drinks' && laneWaits(s.len - s.d, dt, mark, LANE_TAKEN.on)
+      if (waits) s.yaw = Math.atan2(storeWay!.mid.x - s.pos.x, storeWay!.mid.z - s.pos.z)
+      const arrived = !waits && walk()
       // (item 859: setting off from the bins, turned away from the sink's cabinet first, then on out: the way out is the other way round from
       // facing them, and turned the shorter way round to it his hands held out before him swept through the cabinet's end, 19 cm in)
       if (!arrived && c?.kind === 'bin' && s.ways && s.d < BIN_TURN_AWAY) s.yaw = Math.atan2(-s.ways.toward.x, -s.ways.toward.z)
@@ -1406,9 +1420,11 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     // and back at his place till he's turned to the way he stands by (come in through the stock room's doorway he was still facing the milk
     // crates as he got there, and out it came, 8 cm into them))
     // (item 1304: stood aside at his place, out of the way of a trip to the sweeping things)
-    STORE_PASS.clear = s.phase === 'idle' && (!asideAt || away.current.k >= 1)
+    // (item 1407: or out on a chore past his spot on the aisle: a fridge is filled from in there, the rest are out in the shop or at the front)
+    STORE_PASS.clear = s.phase === 'idle' ? !asideAt || away.current.k >= 1
+      : !!s.chore && s.chore.kind !== 'drinks' && (s.phase === 'work' || (s.chore.kind === 'bin' && s.leg > 0 && s.phase === 'go') || laneClearOf(s.phase === 'back' ? s.len - s.d : s.d, mark))
     const settling = s.phase === 'idle' && !!g.current && Math.abs(Math.atan2(Math.sin(s.face - g.current.rotation.y), Math.cos(s.face - g.current.rotation.y))) > 0.6
-    if (g.current) g.current.userData.walking = s.phase !== 'idle' || settling || away.current.go
+    if (g.current) g.current.userData.walking = (s.phase !== 'idle' && !waits) || settling || away.current.go
     // (his hands down at his sides, not held out before him holding nothing (StaffFigure's carrying): going about in the stock room, turning at
     // his place, and come to take a case till it's in them (item 854: held out they went into the cartons, the fridges' backs and the milk
     // crates); held out as before going about the shop (down at his sides there, his left hand went 22 cm into the cats' stand at the door))
