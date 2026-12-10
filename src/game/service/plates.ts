@@ -207,6 +207,18 @@ export const ON_THE_WAY = 3
 export function onTheWay<T extends { counter: number; far: number }>(counter: number, dirty: T[]): T[] {
   return dirty.filter((d) => d.counter === counter).sort((a, b) => a.far - b.far).slice(0, ON_THE_WAY)
 }
+/**
+ * (item 1406) The next of those a server went for that's still at its place: `carry`, the plates of their round in the order they go to them. Where they
+ * go on to and which one they take up there by the one list (the place went by the order the plates had been set down in: with three to take they stood
+ * at one place taking another's, then stepped out and in again for its own)
+ */
+export function nextToTake<T extends { key: number; phase: string }>(carry: readonly number[] | undefined, runs: readonly T[]): T | undefined {
+  for (const k of carry ?? []) {
+    const r = runs.find((x) => x.key === k)
+    if (r?.phase === 'dirty') return r
+  }
+  return undefined
+}
 /** each server's duty: two or more, the first on the floor and the second at the dishes (any more on the floor); one alone does both */
 export const dutyOf = (k: number, servers: number): Duty => (servers < 2 ? 'all' : k === 1 ? 'dish' : 'floor')
 

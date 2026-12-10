@@ -1,0 +1,190 @@
+// (item 1406, the owner's 「員工在擦桌子時，不是平移，而是有種先進來再出去的感覺」) How the floor's servers wipe the bar. The cloth went side to side but
+// was drawn 12 cm in toward them on the way, and they went in and out themselves: clearing a place, they stood out behind the stools and lunged
+// 35 cm in to the bar's edge as the wipe began and back out as it ended; in the getting ready, in from the aisle and back out to it at every
+// place. Now they stand square behind the place, its stool pushed in under the bar, and the cloth only goes from side to side; clearing it, they
+// come up to the bar once, their tray down on it beside the place, and leave it once; in the getting ready they go sideways along the bar,
+// facing it, wiping as they go, from one end of it to the other. Pure: GuestBar3D says where the bar is and draws them.
+import type { BarRound } from './barPrep'
+
+const clamp01 = (k: number) => Math.min(1, Math.max(0, k))
+const ease = (k: number) => { const c = clamp01(k); return c * c * (3 - 2 * c) }
+
+// ---- where they stand, and coming up to it and away from it
+
+/** how far back from the bar's middle line they stand at a place to clear it, wipe it, take its paper up or lay a new one: square behind it, its
+ * stool tucked in under the bar (its back edge 0.44 from that line, they 0.22 round there; the bar's near edge 0.31 to 0.36, they 0.17) */
+export const SQUARE_BACK = 0.68
+/** coming up to the bar they slow down over the last of the way, leaving it with their tray still coming up off it they get going over the first
+ * (how long that is, the bar's units): at a walk right up to it they'd stop dead against it */
+export const BY_BAR = 0.42
+/** how much of their walk they go at with `left` still to go to where they stand at the bar */
+export const slowIn = (left: number) => (left >= BY_BAR ? 1 : Math.max(0.3, Math.sqrt(Math.max(0, left) / BY_BAR)))
+/** how much of their walk they go at `gone` from where they stood at the bar */
+export const slowOut = (gone: number) => 0.55 + 0.45 * ease(gone / BY_BAR)
+/** sideways from place to place along the bar, facing it: slower than a walk, and slowing over the last `SIDE_STOP` of it */
+export const SIDE_WALK = 0.6, SIDE_STOP = 0.2
+export const sidePace = (left: number) => SIDE_WALK * (left >= SIDE_STOP ? 1 : Math.max(0.35, Math.sqrt(Math.max(0, left) / SIDE_STOP)))
+/** going along with the papers on their left hand: how far up over the bar's top the hands are by how far back from its middle line they are (0
+ * low before them out in the aisle, 1 over it before they're at its edge) */
+export const ROUND_UP = { from: 1.04, by: 0.8 }
+export const roundUp = (back: number) => 1 - ease((back - ROUND_UP.by) / (ROUND_UP.from - ROUND_UP.by))
+
+// ---- their hands on the bar, and those going by behind them
+
+/** half a hand's height (StaffFigure's mitten, the bar's units): how far over what it's on its middle is. With it 1 to 3 cm over the bar, 2 to 4 cm of
+ * the hand was in the bar's top, and the cloth inside it */
+export const HAND_UP = 0.048
+/** the least a hand's middle is over the bar's top, their tray `k` of the way out to its spot there (putAt): from the tray's rim as it's carried, all of
+ * HAND_UP before it's over the bar's edge */
+export const handLow = (k: number) => 0.01 + (HAND_UP - 0.01) * ease(k / 0.5)
+/** how far from one stood at the bar those going by behind them keep, middle to middle, where the aisle has the room: 0.22 round each of the two where
+ * they're widest, and 3 cm between them */
+export const BAR_APART = 0.47
+/**
+ * Where the aisle hasn't the room to go by behind one at the bar (by the door cats' stand, 1.2 from the bar's middle line; they're out to 0.95), those on
+ * their way along it wait for them (the bar's units): slowing down over the last `slow` to where they stop, `stop` short of them, each one more in line
+ * `gap` further back; one nearer than `by` already goes on; no longer than `most` (s of the shop's)
+ */
+export const BEHIND = { stop: 0.5, slow: 0.35, gap: 0.6, by: 0.4, most: 8 }
+/** how much of their walk they hold back: 0 none of it, 1 stood. `ahead` of them, how far along the aisle the one at the bar is; `inLine`, how many wait
+ * between the two; `waited`, how long they have */
+export const holdBehind = (ahead: number, inLine: number, waited: number) =>
+  ahead < BEHIND.by || waited >= BEHIND.most ? 0 : clamp01(1 - (ahead - BEHIND.stop - inLine * BEHIND.gap) / BEHIND.slow)
+
+// ---- clearing a place with the shop open
+
+/**
+ * Clearing a place with the shop open, from their standing at it, their tray down on the bar beside it (s of the shop's): the hand out to the
+ * plate; it's lifted over onto the tray, the used paper crumpled up after it by the other (guestbar/paperBall); that put on the plates; the
+ * cloth out onto the place by the tray; the place wiped, ending at its far end; the new paper laid; the clean pair set on its rest (that and
+ * the paper went down while the cloth was still going over the place)
+ */
+export const CLEAR_BEAT = { reach: 0.3, lift: 0.35, set: 0.25, cloth: 0.2, wipe: 1.15, paper: 0.5, lay: 0.6 }
+export type ClearStep = keyof typeof CLEAR_BEAT
+const CLEAR_STEPS = Object.keys(CLEAR_BEAT) as ClearStep[]
+/** when a step of it begins */
+export function clearStart(step: ClearStep): number {
+  let at = 0
+  for (const s of CLEAR_STEPS) { if (s === step) return at; at += CLEAR_BEAT[s] }
+  return at
+}
+/** how far through a step they are `t` into it: 0 not begun, 1 done */
+export const clearAt = (t: number, step: ClearStep) => clamp01((t - clearStart(step)) / CLEAR_BEAT[step])
+/** all of it */
+export const CLEAR_LEN = CLEAR_STEPS.reduce((a, s) => a + CLEAR_BEAT[s], 0)
+/** the paper's step: the cloth put away in the hand over the first of it, the new paper down on the place by the second, the hands then drawn
+ * back off it; the pair's: the hand at it on the tray by the first of it, it on its rest by the second, the hand back at the tray after */
+export const PAPER_FROM = 0.25, PAPER_BY = 0.9, PAIR_FROM = 0.2, PAIR_BY = 0.72
+/** how far the new paper's down on the place, `t` into it all: 0 not begun */
+export const paperDown = (t: number) => clamp01((clearAt(t, 'paper') - PAPER_FROM) / (PAPER_BY - PAPER_FROM))
+/** how far from the tray to its rest the clean pair is, `t` since they began to lay it */
+export const pairOut = (t: number) => clamp01((t / CLEAR_BEAT.lay - PAIR_FROM) / (PAIR_BY - PAIR_FROM))
+
+/**
+ * The tray they carry, put down on the bar beside the place as they come up to it and taken up again as they leave: by how far they are from where
+ * they stand at it (the bar's units). It's up over the bar's top between `upFrom` and `upBy` from it, before it's near the edge; goes out to its
+ * spot over the last `from`; `over` the top a little on the way across, down on it at the end (from `settle` of the way)
+ */
+export const PUT = { from: 0.42, upFrom: 0.95, upBy: 0.45, over: 0.02, settle: 0.8 }
+/** how far out to its spot it is, `d` from where they stand: 0 held before them, 1 on it */
+export const putAt = (d: number) => 1 - ease(d / PUT.from)
+/** how far up over the bar's top: 0 as it's carried, 1 up */
+export const putUp = (d: number) => 1 - ease((d - PUT.upBy) / (PUT.upFrom - PUT.upBy))
+/** how far over the top, `k` of the way out (putAt) */
+export const putOver = (k: number) => PUT.over * Math.min(ease(k / 0.3), 1 - ease((k - PUT.settle) / (1 - PUT.settle)))
+/** where its middle is from them, `k` of the way from held (`held` straight before them) to its spot, `turn` round from the way they face (radians,
+ * their own +x side +) and `far` from them: swung round before them, never nearer than it's held; [to their +x, before them] */
+export function trayFrom(k: number, held: number, turn: number, far: number, out: [number, number]): [number, number] {
+  const c = clamp01(k), r = held + (far - held) * c, a = turn * c
+  out[0] = Math.sin(a) * r
+  out[1] = Math.cos(a) * r
+  return out
+}
+
+// ---- the cloth
+
+/** the cloth over a place: this many strokes from side to side; how far either side of the place's middle its own middle goes (the bar's
+ * units: the paper 0.3 either side, the tray's plates 0.26 from it), and how far it bows across the bar half way through a stroke (an arm's
+ * swing, not a ruler's) */
+export const STROKES = 3, STROKE_REACH = 0.17, STROKE_BOW = 0.012
+/** how far the cloth's turned by its way (radians), its leading edge trailing a little */
+export const STROKE_TURN = 0.1
+/** where the cloth's middle is, and its turn: along the bar, across it (away from the one wiping) */
+export interface ClothAt { along: number; across: number; turn: number }
+export const newClothAt = (): ClothAt => ({ along: 0, across: 0, turn: 0 })
+/** the cloth `p` (0..1) into wiping a place, from its middle: from the end by their tray (`tray`: which way along the bar that is, +1 or -1), side
+ * to side, done at the other, the hand there for that end of the new paper */
+export function strokeAt(p: number, tray: number, out: ClothAt): ClothAt {
+  const a = clamp01(p) * Math.PI * STROKES, s = Math.sin(a)
+  out.along = tray * STROKE_REACH * Math.cos(a)
+  out.across = STROKE_BOW * s * s
+  out.turn = tray * STROKE_TURN * s
+  return out
+}
+
+// ---- along the bar, in the getting ready
+
+/**
+ * Going along the bar wiping it, in the getting ready (the bar's units, s of the game's): how fast; how quickly they get to that, and stop;
+ * how far before the first place's middle they begin, and past the last one's they end; how far the cloth goes either side of them, and how
+ * long it takes there and back; how long the hand takes out to the bar as they come up to it, and back to them once they're done
+ */
+export const PASS = { v: 0.32, get: 1.3, lead: 0.12, reach: 0.17, beat: 1.1, hand: 0.35 }
+/** how fast they go `dt` on, going at `v`, with `left` still to go to where they stop (Infinity: on past the next place) */
+export function passSpeed(v: number, left: number, dt: number): number {
+  const most = Math.min(PASS.v, Math.sqrt(2 * PASS.get * Math.max(0, left)))
+  return v < most ? Math.min(most, v + PASS.get * dt) : most
+}
+/** the cloth `t` into going along (`dir`, which way along the bar), from their own middle line: to and fro as they go, from behind them first */
+export function passStroke(t: number, dir: number, out: ClothAt): ClothAt {
+  const a = (Math.max(0, t) / PASS.beat) * Math.PI * 2, s = Math.sin(a)
+  out.along = -dir * PASS.reach * Math.cos(a)
+  out.across = STROKE_BOW * s * s
+  out.turn = -dir * STROKE_TURN * s
+  return out
+}
+/** how far out on the bar the hand is (0 before them, 1 on the cloth there): `t` since they came up to it, `done` since they were done (-1 not
+ * yet) */
+export const passHand = (t: number, done: number) => (done >= 0 ? 1 - ease(done / PASS.hand) : ease(t / PASS.hand))
+
+/** where a pass along the bar begins and which way along it goes */
+export interface WipePass { seat: number; dir: 1 | -1 }
+/** how much further off the end of a stretch next to a place someone else is on is taken to be: they'd be coming on into it */
+const BY_OTHER = 100
+/**
+ * Where a floor server with their cloth begins going along the bar: each counter's places still to wipe, in stretches with none done, no one
+ * on them and all to be gone along behind (`can`); the nearest end of one, and from it toward its other; not the end by the place another's on
+ * (they're coming on into it), but the other, the two wiping toward each other. `per`: how many places each counter has, in their order.
+ * Written into `out` (none made: asked each frame one stands free); false, none
+ */
+export function passStart(r: BarRound, per: readonly number[], can: (seat: number) => boolean, out: WipePass): boolean {
+  let best = Infinity, from = 0
+  const free = (s: number) => !r.wiped.has(s) && can(s) && !r.claimed(s)
+  for (const n of per) {
+    const end = from + n
+    for (let a = from; a < end; a++) {
+      if (!free(a)) continue
+      let b = a
+      while (b + 1 < end && free(b + 1)) b++
+      const lo = r.far(a) + (a > from && r.claimed(a - 1) ? BY_OTHER : 0), hi = r.far(b) + (b + 1 < end && r.claimed(b + 1) ? BY_OTHER : 0)
+      if (lo < best) { best = lo; out.seat = a; out.dir = 1 }
+      if (b > a && hi < best) { best = hi; out.seat = b; out.dir = -1 }
+      a = b
+    }
+    from = end
+  }
+  return best < Infinity
+}
+/** the place they go on to from `seat`, going `dir`: the next along the same counter, still to wipe, no one on it and to be gone along behind;
+ * -1, they stop at this one */
+export function passNext(r: BarRound, per: readonly number[], can: (seat: number) => boolean, seat: number, dir: number): number {
+  let from = 0
+  for (const n of per) {
+    if (seat < from + n) {
+      const s = seat + dir
+      return s >= from && s < from + n && !r.wiped.has(s) && can(s) && !r.claimed(s) ? s : -1
+    }
+    from += n
+  }
+  return -1
+}

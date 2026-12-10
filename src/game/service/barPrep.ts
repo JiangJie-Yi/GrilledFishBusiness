@@ -95,12 +95,13 @@ export function sweepJob(r: BarRound, swept: ReadonlySet<number>): number {
   return best
 }
 
-/** how many new papers are still to be laid this getting ready: a place is ready once it's been wiped and has its new one */
-export function papersToLay(r: Pick<BarRound, 'seats' | 'away' | 'wiped'>) {
+/** how many new papers are still to be laid this getting ready: a place is ready once it's been wiped and has its new one. (Item 1406) `but`: the
+ * places left out for now, someone sat at them (the owner's companion before the shop opens: they're done once she's gone up) */
+export function papersToLay(r: Pick<BarRound, 'seats' | 'away' | 'wiped'>, but?: (seat: number) => boolean) {
   let n = 0
-  for (let s = 0; s < r.seats; s++) if (!r.wiped.has(s) || r.away.has(s)) n++
+  for (let s = 0; s < r.seats; s++) if ((!r.wiped.has(s) || r.away.has(s)) && !but?.(s)) n++
   return n
 }
 
-/** whether the bar's ready for the day: every place wiped and its new paper laid */
-export const barReady = (r: Pick<BarRound, 'seats' | 'away' | 'wiped'>) => papersToLay(r) === 0
+/** whether the bar's ready for the day: every place wiped and its new paper laid (but those left out for now: papersToLay) */
+export const barReady = (r: Pick<BarRound, 'seats' | 'away' | 'wiped'>, but?: (seat: number) => boolean) => papersToLay(r, but) === 0

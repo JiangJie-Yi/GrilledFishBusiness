@@ -1,6 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { OUT_HANDS, PAPER_BEAT, clothOn, paperAt, paperIn, paperLen, paperStackDelta, paperStart, paperWhere, paperWipe } from '@/game/service/barPaper'
+import { PAPER_BEAT, clothOn, paperLen, paperStackDelta, paperStart, paperSteps, paperWhere, paperWipe } from '@/game/service/barPaper'
+import { STROKES } from '@/game/service/barWipe'
 
 // (item 1216, the owner's 「這過程還是不太OK，擦桌子記得要有抹布」; item 1237, the owner's 「外場在整理的時候是店一結束外場會把桌檯上的餐桌紙
 // 都收光，等到要開業時才會擦過一遍再全部鋪上。」: as the shop shuts only taken up; in the getting ready wiped all along, then laid)
@@ -14,19 +15,15 @@ const CASES = [
 
 feature('外場沿吧台收紙、擦桌、鋪紙：每一步都是手做的', () => {
   for (const c of CASES) {
-    scenario(`${c.name}：先走到吧台邊，才動手`, ({ then, and }) => {
-      then('紙離開檯面、手伸出去以前，人已經靠到吧台邊', () => {
-        for (const t of times(paperLen(c.takeUp, c.layNew, c.wipe))) {
-          const { step } = paperAt(t, c.takeUp, c.layNew, c.wipe)
-          if (step !== 'in' && step !== 'out') expect(paperIn(t, c.takeUp, c.layNew, c.wipe)).toBe(1)
-        }
+    scenario(`${c.name}：站定在座位後面才動手，做完手先收回來才走`, ({ then, and }) => {
+      then('先站定，最後把手收回來，中間每一步都站在原地做（以前每個座位都湊進去再退出來）', () => {
+        const steps = paperSteps(c.takeUp, c.layNew, c.wipe)
+        expect(steps[0]).toBe('in')
+        expect(steps[steps.length - 1]).toBe('out')
+        expect(steps.slice(1, -1)).not.toContain('in')
+        expect(steps.slice(1, -1)).not.toContain('out')
       })
-      and('整段做完才退回走道', () => { expect(paperIn(paperLen(c.takeUp, c.layNew, c.wipe), c.takeUp, c.layNew, c.wipe)).toBe(0) })
-      and('右手先從位子上收回來，人才往後退（手還伸在檯面上就退，手會穿過吧台邊）', () => {
-        const a = paperStart('out', c.takeUp, c.layNew, c.wipe)
-        for (let t = a; t < a + PAPER_BEAT.out * OUT_HANDS; t += 0.01) expect(paperIn(t, c.takeUp, c.layNew, c.wipe)).toBe(1)
-        expect(paperIn(a + PAPER_BEAT.out * (OUT_HANDS + 0.2), c.takeUp, c.layNew, c.wipe)).toBeLessThan(1)
-      })
+      and('站定與收手加起來不到半秒（以前湊進去、退出來要 0.85 秒）', () => { expect(PAPER_BEAT.in + PAPER_BEAT.out).toBeLessThan(0.5) })
     })
     scenario(`${c.name}：紙只在手上時移動，不會自己縮小、飄走或滑進來`, ({ then }) => {
       then('紙從檯面上到別處（或從別處回到檯面）之間，一定經過手上', () => {
@@ -45,7 +42,7 @@ feature('外場沿吧台收紙、擦桌、鋪紙：每一步都是手做的', ()
       and('抹布擦的時候在檯面上，其他時候在右手，從不消失', () => {
         for (const t of times(paperLen(c.takeUp, c.layNew, c.wipe))) expect(clothOn(t, c.takeUp, c.layNew, c.wipe)).toBe(paperWipe(t, c.takeUp, c.layNew, c.wipe) !== null ? 'bar' : 'hand')
       })
-      and('擦的長度跟收盤後擦桌一樣：來回兩次', () => { expect(PAPER_BEAT.wipe).toBe(1.6) })
+      and('擦的時間夠左右擦三趟，每趟超過 0.4 秒', () => { expect(PAPER_BEAT.wipe / STROKES).toBeGreaterThan(0.4) })
     })
     scenario(`${c.name}：紙不會憑空出現或消失`, ({ then }) => {
       then('檯面上的、手上的、左手那疊多出來的，加起來一直一樣多', () => {
@@ -70,7 +67,7 @@ feature('外場沿吧台收紙、擦桌、鋪紙：每一步都是手做的', ()
       expect(paperStart('wipe', true, false, false)).toBe(-1)
       for (const t of times(paperLen(true, false, false))) expect(clothOn(t, true, false, false)).toBe('hand')
     })
-    and('一個座位收完比以前收加擦快（以前 3.45 秒）', () => { expect(paperLen(true, false, false)).toBeCloseTo(1.85, 5) })
+    and('一個座位收完 1.4 秒（以前湊進去、退出來，要 1.85 秒）', () => { expect(paperLen(true, false, false)).toBeCloseTo(1.4, 5) })
   })
   scenario('開店前擦一遍：前一晚收光的座位只擦，紙不會出現', ({ then, and }) => {
     then('擦的整段，這個座位一直沒有紙', () => {
@@ -79,7 +76,7 @@ feature('外場沿吧台收紙、擦桌、鋪紙：每一步都是手做的', ()
     and('左手那疊不多也不少', () => {
       for (const t of times(paperLen(false, false, true))) expect(paperStackDelta(t, false, false, true)).toBe(0)
     })
-    and('來回擦兩次', () => { expect(paperWipe(paperStart('wipe', false, false, true) + PAPER_BEAT.wipe / 2, false, false, true)).toBeCloseTo(0.5, 5) })
+    and('擦的進度從頭走到尾，不會停在一半', () => { expect(paperWipe(paperStart('wipe', false, false, true) + PAPER_BEAT.wipe / 2, false, false, true)).toBeCloseTo(0.5, 5) })
   })
   scenario('開店前鋪紙：擦過的座位只鋪，做完時平平地鋪在位子上', ({ then, and }) => {
     then('鋪紙這一趟不再擦', () => {

@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { CARRY, CLEAR_LATE, DRYER_CAP, ON_THE_WAY, onTheWay, DRY_S, STACK_CAP, STACK_LOW, RACK_FULL, WASH_AT, dryerStarts, dryerTick, dutyOf, nextChore, platerGoes, platesToBring,
+import { CARRY, CLEAR_LATE, DRYER_CAP, ON_THE_WAY, nextToTake, onTheWay, DRY_S, STACK_CAP, STACK_LOW, RACK_FULL, WASH_AT, dryerStarts, dryerTick, dutyOf, nextChore, platerGoes, platesToBring,
   putBack, unload, washNow, washOne, type Dryer, canOpen, dryerPhase, playerLoad, shutStarts, DRAIN_CAP, DRAIN_S, drainTick, handNow, handOne,
   unbasket, washerBusy, START_DIRTY, START_DRAIN, rackAtStart, LOW_FULL, PLATES_ALL } from '@/game/service/plates'
 import { kitchenPath, reachSpot, standClear, type Rect } from '@/game/kitchen/kitchenPath'
@@ -68,6 +68,22 @@ feature('外場分工：一個端菜收盤，另一個洗碗、烘碗、搬回�
     then('只收同一條吧台的，近的先收', () => { expect(onTheWay(0, dirty).map((d) => d.seat)).toEqual([1, 2, 0]) })
     and(`一次最多 ${ON_THE_WAY} 個（托盤疊得下的）`, () => { expect(onTheWay(0, dirty)).toHaveLength(ON_THE_WAY) })
     but('另一條吧台沒有髒盤：不繞過去', () => { expect(onTheWay(1, dirty.filter((d) => d.counter === 0))).toEqual([]) })
+  })
+  scenario('一趟收三個位子：走到哪個位子，就收那個位子的盤子', ({ given, when, then, and }) => {
+    given('先收放最久的 3 號位，再收近的 2 號、遠的 0 號；盤子當初上桌的順序是 0、2、3 號', (w) => {
+      w.runs = [{ key: 11, seat: 0, phase: 'dirty' }, { key: 12, seat: 2, phase: 'dirty' }, { key: 13, seat: 3, phase: 'dirty' }]
+      w.carry = [13, 12, 11]
+    })
+    when('一個一個收完', (w) => {
+      w.went = []
+      for (let r = nextToTake<{ key: number; seat: number; phase: string }>(w.carry, w.runs); r; r = nextToTake(w.carry, w.runs)) { w.went.push(r.seat); r.phase = 'taken' }
+    })
+    then('照走過去的順序，每個位子只去一次', (w) => { expect(w.went).toEqual([3, 2, 0]) })
+    and('都收走了就沒有下一個', (w) => { expect(nextToTake(w.carry, w.runs)).toBeUndefined() })
+    and('中途有一個不見了（例如打烊收掉），就接著收下一個', (w) => {
+      const runs = [{ key: 11, seat: 0, phase: 'dirty' }, { key: 13, seat: 3, phase: 'taken' }]
+      expect(nextToTake(w.carry, runs)?.seat).toBe(0)
+    })
   })
   scenario('流理台的髒盤子由管洗碗的洗', ({ then, but }) => {
     then(`流理台有 ${WASH_AT} 個：管洗碗的去洗`, () => { expect(nextChore({ ...base, duty: 'dish', sink: WASH_AT })).toBe('wash') })
