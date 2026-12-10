@@ -130,8 +130,9 @@ import { FAN_FLICK, UCHIWA_URL, fanStroke, uchiwaInHand } from '@/scene/people/u
 import { GIVE, giveWay, type Floor, type GiveWay } from '@/game/staff/giveWay'
 import { steppingAside } from '@/shops/grill/roasting/hearthGuard'
 import { counterStand } from '@/shops/grill/roasting/crew'
-import { gateHands } from '@/game/staff/gateHands'
+import { closeOn, gateHands, waddleLeft } from '@/game/staff/gateHands'
 import { atGates, drawIn } from './ownerHands'
+import { ownerWay } from './ownerWay'
 import { CHEF_AT, KITCHEN_FLOOR_Y, floorAt, fromBar, toBar } from '@/shops/grill/roasting/kitchen'
 import { DRIVE, canJump, driveStep, noKeys, slide, type DriveKeys } from '@/game/staff/bossDrive'
 import { FOLLOW_STAND_IN, VIEW_NOW } from '@/scene/kit/viewNow'
@@ -773,9 +774,10 @@ const TABLE_AT = [0.885, 0.904] as const, TABLE_STAND = [0.428, 0.244] as const
  * and what's on it reach in within its rim (the ledge's edge, the lemon's dish and its wedges, the seasoning box), up to 0.231 over the
  * top, 1.9 cm under its foot (at 0.2 they were in it, 0.5 to 2 cm over its foot, and the first of his turn away swept it through them);
  * the big bowl's rim he turns over going and coming (0.17) well under it; so within HIGH_NEAR of where he stands to it, down to his carry
- * by HIGH_FAR
+ * by HIGH_FAR (item 1458: past the serving counter's corner by then, in the aisle; from 0.35 to 0.85, the mitten out beside it was in the
+ * counter's top there as he turned, 2.6 cm)
  */
-const TABLE_HIGH = 0.25, HIGH_NEAR = 0.35, HIGH_FAR = 0.85
+const TABLE_HIGH = 0.25, HIGH_NEAR = 1, HIGH_FAR = 1.9
 /**
  * (item 1225) the plate's way up off his table to before him (and back down onto it), the points it goes by: in the table's frame (from
  * the plate's spot: on toward it from where he stands to it, out to the big bowl's side (the frame's (-z, x) of that), up over the
@@ -880,6 +882,8 @@ const GRIP_COS = Math.cos(GRIP_TURN), GRIP_SIN = Math.sin(GRIP_TURN)
  * (HIGH_NEAR to HIGH_FAR)
  */
 const CARRY_OUT = 0.11, GRIP_SIDE_TURN = 0.2, GRIP_SIDE_R = 0.214, GRIP_SIDE_H = 0, GRIP_SIDE_TIP = 0.12, GRIP_HANG_LO = 0.03, GRIP_HANG_HI = 0.17
+/** (item 1458) his hands before him, as they are at his fire: both so far forward of where they hang, or more (his own size) */
+const HANDS_BEFORE = 0.07
 /**
  * (item 1321) his way out to the cat (BOSS_BED.cat's, Roasting's frame) moved CAT_GATE_ASIDE over toward the far side of the first counter's
  * gate from its hinge (the till's side) where it goes through the doorway: from CAT_GATE_IN in from its middle (the kitchen's side) to
@@ -1969,7 +1973,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         const a = his(inside), b = his(out)
         segs.push([a.x, a.z, b.x, b.z, DRIVE_GATE_HALF * gate.w * unit])
         // (the route's line, as near it as his round's: where it's squeezed past something, or set off from his notch in the cook table)
-        const way = route(home.clone(), inside.clone()) ?? [home, inside]
+        // (item 1458: to the first gate, as he walks it himself)
+        const line = route(home.clone(), inside.clone()) ?? [home, inside], way = k ? line : ownerWay(line)
         for (let i = 1; i < way.length; i++) {
           const q0 = his(way[i - 1].clone().setY(0)), q1 = his(way[i].clone().setY(0))
           segs.push([q0.x, q0.z, q1.x, q1.z, DRIVE_ROUND])
@@ -4129,7 +4134,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       shade.current.position.y = -over * u; shade.current.scale.setScalar(shadeSize(over))
     }
     const bob = bobOf(gait) * (1 - (1 - STEPS_BOB) * onSteps)
-    const squash = 1 - squashOf(gait) + Math.sin(T * 1.6) * 0.012 * (1 - gait.walk)
+    // (item 1458: less of his waddle in the narrow places on his way to the bar's first gate)
+    const steady = waddleLeft(gateHold.current)
+    const squash = 1 - squashOf(gait) * steady + Math.sin(T * 1.6) * 0.012 * (1 - gait.walk)
     b.position.z = 0
     if (parts.hips) { parts.hips.rotation.x = 0; parts.hips.scale.set(1, 1, 1) }
     // (and Overcooked's squash and stretch, as he starts to say something or his face changes (BOSS_FACE.at); item 1364: not with his futon in
@@ -4154,7 +4161,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     const atPlate = bedOn && !!ct && ((bd.phase === 'toCat' && ct.grab < CAT_GRAB_S && bd.d >= ct.at - 1e-6) ||
       (bd.phase === 'back' && (ct.has || ct.stow > 0) && ct.stow < STOW_S && bd.d >= Math.max(0, bd.len - ct.at) - 1e-6))
     swayK.current += ((atPlate ? 0 : 1) - swayK.current) * Math.min(1, dt * 6)
-    b.rotation.z = rockOf(gait) * (futonIn ? CARRY_ROCK : 1) + Math.sin(T * 0.7) * 0.025 * swayK.current * (1 - gait.walk)
+    b.rotation.z = rockOf(gait) * (futonIn ? CARRY_ROCK : 1) * steady + Math.sin(T * 0.7) * 0.025 * swayK.current * (1 - gait.walk)
     // (item 1441: on his feet and leant forward, up off them by his bob, or where that's less by as much as has the front of his round foot on the
     // floor (footLift): turned about its middle, leant into his run, that was up to 2 cm in it each time he came down, and in his step at the fire
     // as he leant in over it. Not as he's bent below, over his futon, at the shrine or by the cat, nor sat at the till.
@@ -4386,7 +4393,10 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     if (catHands || futonHands) hang = false
     if (pw) {
       const cy = Math.cos(s.yaw), sy = Math.sin(s.yaw), rx = pw[0] * cy - pw[8] * sy, rz = pw[2] * cy - pw[10] * sy, rl = Math.hypot(rx, rz) || 1
-      atGates(gh, pw[0] * s.x + pw[4] * s.y + pw[8] * s.z + pw[12], pw[2] * s.x + pw[6] * s.y + pw[10] * s.z + pw[14], rx / rl, rz / rl, hang, dt)
+      // (item 1458: going over to his cook table for the cat's plate isn't on his way yet: drawn in before him, his hands were in it)
+      const going = driving || !!away.current || (bedOn && !(bd.phase === 'toCat' && !!trip && bd.d < trip.at))
+      const before = !!parts.handR && !!parts.handL && Math.min(parts.handR.position.z, parts.handL.position.z) > HANDS_BEFORE
+      atGates(gh, pw[0] * s.x + pw[4] * s.y + pw[8] * s.z + pw[12], pw[2] * s.x + pw[6] * s.y + pw[10] * s.z + pw[14], rx / rl, rz / rl, hang, dt, going, before)
       if (hang) { drawIn(gh, true, R); drawIn(gh, false, L) }
     }
     // (the palms to their heights at the fire: eased there in the world, and held there whatever his lean (leaning in, his body tips his
@@ -4416,7 +4426,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     }
     const handRate = atCounter || reaching ? 1e3 : futonHands ? 1e3 : tieing ? (bd.t < 0.12 ? 20 : 1e3) : atTable && trip ? 22 + 38 * Math.min(1, (bd.phase === 'toCat' ? trip.grab : trip.stow) / 0.15) : catHands && PLATE_HELD.on ? 1e3 : tillHands || catHands ? 22 : 12
     // (item 1452: a hand coming in, close on its way round his belly: eased after it at 12 it cut in through his side)
-    const inR = hang ? 24 * Math.min(1, gh.r * 4) : 0, inL = hang ? 24 * Math.min(1, gh.l * 4) : 0
+    const inR = hang ? 24 * closeOn(gh, true) : 0, inL = hang ? 24 * closeOn(gh, false) : 0
     if (parts.handR) { parts.handR.position.lerp(R, Math.min(1, dt * (handRate + inR))); if (Number.isFinite(holdR)) parts.handR.position.y = holdR }
     if (parts.handL) { parts.handL.position.lerp(L, Math.min(1, dt * (handRate + inL))); if (Number.isFinite(holdL)) parts.handL.position.y = holdL }
     // (item 1233: the cloth on the board under his hand as he wipes it down (where his rounds have his hand going), its long side along the

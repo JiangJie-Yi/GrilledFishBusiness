@@ -128,6 +128,7 @@ import { SEEN_WITHIN } from '@/game/world/pests'
 import { DOOR_BOUND, DOOR_INV, DOOR_OPEN, DOOR_PULL, DOOR_PULLERS, RAIN_NOW } from './guestbar/shopFront'
 import { DOOR_PULL_S, doorPullBeat } from '@/game/world/slideDoor'
 import { CompanionAtBar } from './staff/CompanionAtBar'
+import { ownerSolids } from './staff/ownerWay'
 import { Entrance } from './guestbar/entrance'
 import { SHOE_CUBBIES, BenchShoes } from './guestbar/genkan'
 import { shoeKey } from '@/game/guests/shoes'
@@ -3139,7 +3140,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (fl) grown(fl, name)
     }
     const t0 = markOf('cook-table-c0'), t1 = markOf('cook-table-c1')
-    if (t0 && t1) grown([flat(f.worldToLocal(t0.getWorldPosition(new THREE.Vector3()))), flat(f.worldToLocal(t1.getWorldPosition(new THREE.Vector3())))], 'cooktable')
+    const table = t0 && t1 ? [t0, t1].map((t) => flat(f.worldToLocal(t.getWorldPosition(new THREE.Vector3())))) : null
+    if (table) grown(table, 'cooktable')
     // (items 1031, 1034: and each as it really stands, with the room it's kept, for the narrow ways between them (midNarrows); with the pieces
     // a way in goes by that aren't on the map (NARROW_SOLIDS: the till counter's end by the first gate))
     const solids = out.map((r, i) => ({ x0: r.x0 + rooms[i], z0: r.z0 + rooms[i], x1: r.x1 - rooms[i], z1: r.z1 - rooms[i] })), solidRooms = [...rooms]
@@ -3150,6 +3152,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (fl) { solids.push({ x0: fl[0][0], z0: fl[0][1], x1: fl[1][0], z1: fl[1][1] }); solidRooms.push(PASS_ROOM) }
     }
     solidsMade.current = { solids, rooms: solidRooms }
+    // (item 1458: and for the owner, wider than the crew, whose place is in the table's notch)
+    const bin = scene.getObjectByName('FoodWaste'), binFoot = bin ? footOf(bin) : null
+    if (table) ownerSolids(solids, ids.indexOf('cooktable'), table[0], table[1], binFoot ? [{ x0: binFoot[0][0], z0: binFoot[0][1], x1: binFoot[1][0], z1: binFoot[1][1] }] : [])
     blocksMade.current = out
     blockIds.current = ids
     return out
