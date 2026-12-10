@@ -1,9 +1,9 @@
 import { memo, useMemo, useRef } from 'react'
 import { useGLTF } from '@react-three/drei'
-import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { BASKET_SHOWN, basketAdd } from '@/game/service/closeUp'
 import { BASKETS } from '@/shops/grill/bar'
+import { useCarriedFrame } from '@/shops/grill/guestbar/carried'
 import { brushText, signTexture } from '@/scene/props/signFont'
 import { forPhone } from '@/shops/grill/kitchen/ware'
 import { LAY_DIR, TRASH_R, TRASH_H } from './tuning'
@@ -181,7 +181,8 @@ export const BasketBalls = memo(function BasketBalls({ baskets }: { baskets: num
   const v = useMemo(() => ({ inv: new THREE.Matrix4(), w: new THREE.Matrix4(), l: new THREE.Matrix4(), m: new THREE.Matrix4(), e: new THREE.Euler(),
     p: new THREE.Vector3(), to: new THREE.Vector3(), q: new THREE.Quaternion(), q2: new THREE.Quaternion(), s: new THREE.Vector3(),
     ax: new THREE.Vector3(1, 0, 0.4).normalize(), ver: -1, shown: 0, live: false }), [])
-  useFrame(() => {
+  // (item 1392: the same frame as the tray they're on)
+  useCarriedFrame(() => {
     const I = ref.current
     if (!I?.parent) return
     const now = performance.now()

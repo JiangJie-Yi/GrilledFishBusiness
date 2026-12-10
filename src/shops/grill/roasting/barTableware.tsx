@@ -9,10 +9,12 @@ import { homeCopy, StaticBatch, type BatchParts } from '@/scene/render/StaticBat
 import { inkModel } from '@/scene/render/inkHull'
 import { signTexture } from '@/scene/props/signFont'
 import { paintShikigami, SHIKI_ATLAS, SHIKI_LETTERS, SHIKI_SIZE, shikiSideOf } from '@/shops/grill/decor/shikigami'
-import { DRAWER_HELD, setTissues, tissuesAt, SHIKI, SHIKI_MID } from '@/shops/grill/bar'
+import { DRAWER_HELD, setTissues, tissuesAt, SHIKI, SHIKI_MID, SETTING_OFF } from '@/shops/grill/bar'
 import { BOX_SHEETS } from '@/game/stock/tissues'
 import { getEdit, positionOf, useEditSel, type V3 } from '@/shops/grill/edit'
+import { useCarriedFrame } from '@/shops/grill/guestbar/carried'
 import { setTip } from '@/scene/interact/hoverTip'
+import { NO_RAY } from '@/scene/interact/pickable'
 import { slide as drawerSound } from '@/shops/grill/till/TillDesk'
 import { tissuePull } from '@/shops/grill/sounds/paperSound'
 import { reflectStudio, useStudio } from '@/scene/render/studio'
@@ -264,7 +266,24 @@ function ShikiPapers() {
  * each is moved as any other piece. The chopsticks themselves are BarChopsticks' (a pair is picked up as someone eats), laid where their
  * set's piece stands; the soy GuestBar3D pours is poured where the dish is (SOY_DISH_AT). Out of edit mode it's all drawn as one copy
  * (homeCopy: a draw or two for each of its materials, as when it was in the bar's batch), made again as edit mode's left.
+ * (Item 1392, the owner's 「碟子跟筷架都沒收，直接蓋下去?」) A place's rest and soy dish go with its pair as the shop shuts, are washed and put
+ * away overnight, and are set again once the new papers are down (GuestBar3D's, SETTING_OFF): the copy draws each only while it's on its
+ * place (homeEach); one off it is drawn itself where GuestBar3D has it (on a tray, in the sink, in a hand: its own frame moved there), or
+ * not at all (put away in the cabinets). In edit mode they're all at their places, to be moved.
  */
+/** (item 1392) scratch for a rest's or a dish's frame turned back into its place's (BarTableware's placeAt) */
+const PLACE_INV = new THREE.Matrix4()
+/** (item 1392) a rest's or a dish's own meshes left out of the pointer's rays while it's put away (each its own way of being hit kept) */
+function rayOff(inner: THREE.Object3D, off: boolean) {
+  if (!!inner.userData.rayOff === off) return
+  inner.userData.rayOff = off
+  inner.traverse((o) => {
+    const m = o as THREE.Mesh
+    if (!m.isMesh) return
+    if (!m.userData.ray0) m.userData.ray0 = m.raycast
+    m.raycast = off ? NO_RAY : (m.userData.ray0 as typeof m.raycast)
+  })
+}
 /** (item 1349) how many baskets there are on the bar, one at each two places of each counter */
 const BASKETS_ALL = GRILL_COUNTERS.reduce((n, c) => n + Math.ceil(c.seats / 2), 0)
 export const BarTableware = memo(function BarTableware() {
@@ -273,7 +292,41 @@ export const BarTableware = memo(function BarTableware() {
   const copy = useRef<{ made: number; home: ReturnType<typeof homeCopy> | null; group: THREE.Object3D | null }>({ made: 0, home: null, group: null })
   const frames = useRef(0)
   const editing = useEditSel((s) => s.on)
-  useFrame(() => {
+  /** (item 1392) where a piece is drawn: at its place (undefined: not a rest or a dish, or on its place); off it, nowhere (null: put away) or
+   * where GuestBar3D has it (its frame's world matrix) */
+  const offAt = (p: THREE.Object3D): THREE.Matrix4 | null | undefined => {
+    const rs = p.userData.restSeat as number | undefined
+    if (rs !== undefined) return SETTING_OFF.rest.has(rs) ? SETTING_OFF.restAt.get(rs) ?? null : undefined
+    const ds = p.userData.soySeat as number | undefined
+    if (ds !== undefined) return SETTING_OFF.dish.has(ds) ? SETTING_OFF.dishAt.get(ds) ?? null : undefined
+    return undefined
+  }
+  /** (item 1392) a rest's or a dish's own part (under its frame, which stays at its place for edit mode and the soy's pouring) drawn as offAt
+   * says; the other pieces' parts left as they are (shown with them, the chopsticks' reach, a hidden box, lay white over every place's pair) */
+  const placeAt = (p: THREE.Object3D, at: THREE.Matrix4 | null | undefined) => {
+    if (p.userData.restSeat === undefined && p.userData.soySeat === undefined) return
+    const inner = p.children[0]
+    if (!inner) return
+    // (not pointed at where it isn't: put away, its place showed it named as the pointer went over the bare bar)
+    rayOff(inner, at === null)
+    if (at === undefined) {
+      if (!inner.matrixAutoUpdate) { inner.matrixAutoUpdate = true; inner.updateMatrix(); inner.matrixWorldNeedsUpdate = true }
+      inner.visible = true
+      return
+    }
+    if (at === null) { inner.visible = false; return }
+    // (its own turn and place under its frame kept, the frame drawn at `at`)
+    let home = inner.userData.homeM as THREE.Matrix4 | undefined
+    if (!home) { if (inner.matrixAutoUpdate) inner.updateMatrix(); home = inner.userData.homeM = inner.matrix.clone() }
+    inner.matrixAutoUpdate = false
+    p.updateWorldMatrix(true, false)
+    inner.matrix.copy(PLACE_INV.copy(p.matrixWorld).invert()).multiply(at).multiply(home)
+    inner.matrixWorldNeedsUpdate = true
+    inner.visible = true
+  }
+  const isHome = (i: number) => offAt(pieces.current[i]) === undefined
+  // (item 1392: the same frame as the tray a rest or a dish is on)
+  useCarriedFrame(() => {
     const r = root.current
     if (!r) return
     frames.current++
@@ -293,16 +346,23 @@ export const BarTableware = memo(function BarTableware() {
     if (editing) {
       // (each piece drawn itself while it may be moved; the copy put away, made again after)
       if (c.home) { c.home.home(false); c.group?.removeFromParent(); c.group?.traverse((m) => { if ((m as THREE.Mesh).isMesh) (m as THREE.Mesh).geometry.dispose() }); c.home = null; c.group = null }
+      // (item 1392: every rest and dish at its place meanwhile, off it or not)
+      for (const p of pieces.current) placeAt(p, undefined)
       return
     }
     // (made once everything in it has been drawn a while: each piece's own batch made, the edit offsets on them)
     const shown = (p: THREE.Object3D) => { for (let q: THREE.Object3D | null = p; q && q !== r; q = q.parent) if (!q.visible) return false; return true }
     if (!c.home && frames.current > 60 && pieces.current.length && pieces.current.every((p) => p.parent && shown(p))) {
+      // (item 1392: each made into it as it stands at its place, those off theirs too: the copy draws only those on them)
+      for (const p of pieces.current) placeAt(p, undefined)
       const before = new Set(r.children)
       c.home = homeCopy(r, pieces.current)
       c.group = r.children.find((k) => !before.has(k)) ?? null
       c.home.home(true)
     }
+    // (item 1392: the rests and dishes on their places drawn by the copy, the others themselves where they are, or not at all)
+    c.home?.homeEach(isHome)
+    for (const p of pieces.current) placeAt(p, offAt(p))
   })
   useEffect(() => () => {
     const c = copy.current
@@ -328,7 +388,8 @@ export const BarTableware = memo(function BarTableware() {
                   {/* (the place's printed paper (item 310) is ShikiPapers' (item 1157): each place's its own, changed as its plate's cleared) */}
                   {/* (the chopstick rest: its own piece (the owner's, 2026-11-12: the chopsticks themselves a piece to be moved, said three times)) */}
                   <Movable id={`chopsticks${seat}`} label={`筷架（座位 ${no}）`}>
-                    <group ref={keep(k++)} name={`chop-set-${seat}`} position={[x, BAR_TOP, PLACE.chop]} {...nameOver('筷架', '靛藍釉的筷架，黑漆塗箸擱在上面')}>
+                    <group ref={keep(k++)} name={`chop-set-${seat}`} userData={{ restSeat: seat }} position={[x, BAR_TOP, PLACE.chop]}
+                      {...nameOver('筷架', '靛藍釉的筷架，黑漆塗箸擱在上面')}>
                       {/* (itself, 136 triangles, its glaze shining (item 281): as a flat sheet (item 144) it was a blue line along the bar) */}
                       {/* (its model's own shapes, the same for every place (item 492: batched one by one, each place made its own copy of each, sixteen
                           on the card for two)) */}
@@ -350,12 +411,13 @@ export const BarTableware = memo(function BarTableware() {
                     {/* (at its own seat: sauceSide is the dish's offset from the seat's middle; drawn at the offset alone since the tableware
                         became pieces of their own (2026-11-10), every counter's dishes lay heaped by its middle (item 335, the owner's: 「醬油碟
                         分配不均?」)) */}
-                    <group ref={keep(k++)} userData={{ soySeat: seat }} position={[x + sauceSide(c, gate, x), BAR_TOP + 0.001, PLACE.sauce[1]]}
+                    <group ref={keep(k++)} name={`soy-dish-${seat}`} userData={{ soySeat: seat }} position={[x + sauceSide(c, gate, x), BAR_TOP + 0.001, PLACE.sauce[1]]}
                       {...nameOver('醬油碟', '染付的小碟，客人坐下時倒醬油、放一點蘿蔔泥')}>
                       {/* (itself, its little well and rim in the round (item 344, the owner's: 「醬油碟是平的?」): one flat sheet with its picture from
                           above it was (item 144), and the soy poured into it lay on nothing) */}
                       {/* (its shape the model's own, shared by every place (item 492), not batched into a copy of its own) */}
-                      <BarPiece name="BarSoyDish" design={n} />
+                      {/* (item 1392: in a group of its own, moved off the place as it's taken up and set again, its frame left here) */}
+                      <group><BarPiece name="BarSoyDish" design={n} /></group>
                     </group>
                   </Movable>
                 </group>
@@ -632,7 +694,8 @@ export const BarChopsticks = memo(function BarChopsticks() {
   // (which places' pairs are up, last laid out: laid out again only when that changes)
   const shown = useRef('-')
   const loose = useMemo(() => ({ inv: new THREE.Matrix4(), m: new THREE.Matrix4() }), [])
-  useFrame(() => {
+  // (item 1392: the same frame as the tray a pair's on)
+  useCarriedFrame(() => {
     if (!made) return
     // (up in a hand, or taken up with what's cleared and not laid again (item 600); and those off the places, as they move)
     let up = 0, off = 0
