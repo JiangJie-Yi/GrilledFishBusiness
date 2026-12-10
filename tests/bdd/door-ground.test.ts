@@ -335,6 +335,16 @@ feature('客人與員工走門口的石階、上下玄關，身體都不吃進�
         expect(atDoorGround(0.1, 0, body)).toBe(true)
       }
     })
+    and('員工沿著玄關的木框走到收銀台旁再走回來，一路都在木框與地板上，不會往下頓一下，累了、趕時間也一樣', () => {
+      const pts = net('staff', 1)
+      for (const lean of [0, WALK_LEAN, 0.15, 0.21, 0.28]) for (const dir of [1, -1]) for (const z of [-1.1, -1, -0.92, -0.88, -0.858, -0.84]) {
+        for (let x = -1.04; x < 0.3; x += 0.005) {
+          const y = atDoorGround(x, z, 'staff') ? doorStandY(x, z, 'staff', 1, dir * lean, 0) : genkanY(GRILL_COUNTERS, doorAt(GRILL_COUNTERS, x, z)), at = `x ${x.toFixed(3)} z ${z} 傾 ${dir * lean}`
+          expect(clear(pts, x, z, y, dir * lean, 0), at).toBeGreaterThan(-HAIR)
+          expect(y, at).toBeLessThan(0.02)
+        }
+      }
+    })
     and('收銀台那一側的地板上只有員工會站，客人讓路讓到邊上也還是在玄關裡', () => {
       expect(atDoorGround(TILL_EDGE.x - 0.01, 0, 'staff')).toBe(false)
       expect(atDoorGround(TILL_EDGE.x - 0.01, 0, 'guest')).toBe(true)

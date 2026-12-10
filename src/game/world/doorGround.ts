@@ -41,9 +41,11 @@ export const DOOR_GROUND: readonly Slab[] = [
   slab(-FAR, 0.535, 0.471, 1.291, -0.45, -0.4435),
   slab(-FAR, FAR, -FAR, FAR, -0.462),
 ]
-/** where it's these that are underfoot: from the room's floor just in from the genkan to the street before it; in the genkan, between the till's edge
- * and the wall (a customer's never up on the till's side of that edge, whichever way they've stepped aside) */
-export const atDoorGround = (x: number, z: number, body: Body) => z > -1.15 && z < 2.6 && (z < 0.471 ? x > (body === 'guest' ? -1.05 : TILL_EDGE.x) && x < WIDE[1] : x > -1.1 && x < 1.1)
+/** where it's these that are underfoot: from the room's floor just in from the genkan (by the till too) to the street before it; in the genkan, between the
+ * till's edge and the wall (a customer's never up on the till's side of that edge, whichever way they've stepped aside) */
+// (by the till too for the staff: by genkanY the genkan's 0.02 wider there than it's drawn, and one walking along its beam to the till went 0.03 down into it
+// for a frame; pressed or worn out, their front edge was up to 0.025 in the boards)
+export const atDoorGround = (x: number, z: number, body: Body) => z > -1.15 && z < 2.6 && (z < 0.471 ? x > (body === 'guest' || z < TILL_EDGE.from ? -1.05 : TILL_EDGE.x) && x < WIDE[1] : x > -1.1 && x < 1.1)
 
 /**
  * A grown-up's round bottom (no legs to them), theirs and the staff's: how far up off where they stand it is, so far from under their middle ([how
