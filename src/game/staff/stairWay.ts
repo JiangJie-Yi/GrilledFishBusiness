@@ -54,10 +54,13 @@ export function climbY(z: number) {
  * the owner. Fitted so that no part of them is in a tread, and as little over the nosing they rest on as a hop allows (most of the way none;
  * mid-hop the owner 0.09 at the most, the staff 0.07). Item 1366's
  * hop (0.4 long, landed as their middle came over the nosing) left the front of them (coming down, the back) in the next tread up, 0.17 to
- * 0.19 deep
+ * 0.19 deep. (Item 1440: `load`, the owner's up it leant back with his futon in his arms (STAIR_LOAD): the front of his foot comes up with
+ * his lean, so the next nosing comes under him later, and nearer his middle. Hopping as upright he never came down on a tread, 0.09 over them
+ * on the average, 18 cm, and 0.17 at the most; a heave a tread, all but the whole of its run long and on it as his middle comes to its nosing,
+ * he's 0.017 over them on the average and 0.063 at the most (hurrying, 0.075), on them three tenths of the way, no part of him in one)
  */
 export type StairGait = { hop: number; lead: number }
-export const STAIR_GAIT = { owner: { hop: 0.46, lead: 0.68 }, crew: { hop: 0.72, lead: 0.77 } } as const satisfies Record<string, StairGait>
+export const STAIR_GAIT = { owner: { hop: 0.46, lead: 0.68 }, crew: { hop: 0.72, lead: 0.77 }, load: { hop: 0.9, lead: 0.1 } } as const satisfies Record<string, StairGait>
 /**
  * How high a round-bottomed figure (the owner: a daruma's round foot, no legs; the staff: a plump body rounding off underneath) stands going up
  * or down it at depth `z`, their middle's foot: a hop a tread, as `gait` hops (STAIR_GAIT); never lower than the tread under their middle
@@ -90,6 +93,33 @@ export function carryTilt(z: number, near: number, len: number) {
   const up = Math.min(1, Math.max(0, ((nose(b) - nose(a)) / len) * (STAIR.run / STAIR.rise)))
   const off = Math.min(1, Math.max(0, (stairTop() - climbY(z)) / STAIR.rise))
   return Math.min(up, off)
+}
+/**
+ * (item 1440) How much of the owner's walk's bounce (up at each step) is left at depth `z`: all of it in the room, less and less over the last
+ * 0.3 before the door's pane, none from there on, his hop a tread his step up; out of the door, the same the other way. Cut off at the pane
+ * (item 1366's) he dropped 4.5 cm in a frame in the doorway, 9 hurrying, and coming out of it jumped up as much
+ */
+export const bounceLeft = (z: number) => Math.min(1, Math.max(0, -z / 0.3))
+/**
+ * (item 1440) The owner's round foot, leant on: a ball's, this big round (the door's units), so that leant `a` about its middle the back of it
+ * (leant forward, its front) is STAIR_HEEL * (1 - cos a) down under his feet. As measured: how much higher he'd to stand for none of him to be
+ * in the floor, every frame from before the door to the stair's foot with his futon in his arms, walking and hurrying, leant back up to 0.35,
+ * is that or up to 0.003 less (tests/e2e/_heel1440.mjs outside git)
+ */
+export const STAIR_HEEL = 0.31
+/**
+ * (item 1440) How much higher than his feet (hopY, as `gait` hops) he stands at depth `z`, leant `lean` (radians, as three turns about x: back,
+ * less than 0): rocked onto the back of his foot (leant forward, its front), that on the floor, not in it. Leant about its middle (item
+ * 1366's), by the stair's foot with his futon (carryTilt) the back of it was 0.018 in the floor, 3.6 cm, in sight of the room; hurrying out
+ * again, leant into his run, its front 0.011, and so on the landing. None once he's as high off the floor as that on his first hop, nor up the
+ * stair: over a nosing, the back of his foot's out past it, over the tread before. On the landing as on the floor, less nearer its edge (what
+ * he's leant on is 0.065 out from his middle, past the edge from there). Leant forward in the room he walks as everywhere else in it: lifted
+ * only as his bounce goes (bounceLeft)
+ */
+export function heelLift(lean: number, z: number, gait: StairGait = STAIR_GAIT.owner) {
+  const all = STAIR_HEEL * (1 - Math.cos(lean)), past = z - (STAIR.entry - STAIR.nosing + (STAIR.steps - 1) * STAIR.run)
+  const up = past > 0 ? all * Math.min(1, past / 0.065) : Math.max(0, all - hopY(z, gait))
+  return lean < 0 ? up : up * (1 - bounceLeft(z))
 }
 /** the opening's frame at the top, dark wood, either side of it and over it (of its width; of its height) */
 export const OPEN_FRAME = 0.03

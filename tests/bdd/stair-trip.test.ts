@@ -1,9 +1,9 @@
 import { expect, vi } from 'vitest'
 import * as THREE from 'three'
 import { feature, scenario } from './bdd'
-import { STAIR, climbY, hopY, stairDepth, stairTop } from '@/game/staff/stairWay'
+import { STAIR, STAIR_GAIT, climbY, heelLift, hopY, stairDepth, stairTop } from '@/game/staff/stairWay'
 import { NOD_S } from '@/game/staff/commute'
-import { STAIR_DRAWN, STAIR_PAST, atStair, carryTiltAt, drawnInTurn, fromStair, inStair, onStair, shadowsCast, stairSeenNow, stairTurn, stairWayDown, stairWayUp } from '@/shops/grill/staff/stairTrip'
+import { STAIR_DRAWN, STAIR_PAST, atStair, carryTiltAt, drawnInTurn, fromStair, heelLiftAt, inStair, onStair, shadowsCast, stairSeenNow, stairTurn, stairWayDown, stairWayUp } from '@/shops/grill/staff/stairTrip'
 import { makeTrip, tripStep, type TripPose } from '@/shops/grill/staff/commuteWalk'
 
 // (item 1366: the owner's way up the stair behind the staff's door in his own parent's frame, as the shop has them: the door's group in the
@@ -80,6 +80,32 @@ feature('老闆上下員工門後的樓梯：樓梯的尺寸放到門所在的�
       const t = w.tilt(-0.2)
       expect(t).toBeGreaterThan(0.1)
       expect(t).toBeLessThan(0.9)
+    })
+  })
+
+  scenario('往後仰時身體墊高（第 1440 項）：墊多少照樓梯的單位算，換成老闆自己的座標', ({ given, then, and }) => {
+    given('店裡的員工門，老闆站在自己的座標裡（大小跟門不同）', (w) => {
+      Object.assign(w, shop())
+      w.him = new THREE.Group(); w.par.add(w.him); w.scene.updateMatrixWorld(true)
+    })
+    then('換成世界的大小，就是樓梯上算的那麼高（門的群組是世界的兩倍）', (w) => {
+      for (const [z, lean] of [[-0.1, -0.25], [0.1, -0.34], [0.2, -0.35], [0.1, 0.26]]) {
+        expect(heelLift(lean, z)).toBeGreaterThan(0.005)
+        near(heelLiftAt(w.door, w.him, z, lean) * w.him.getWorldScale(new THREE.Vector3()).y, heelLift(lean, z) * 2)
+      }
+    })
+    and('抱著被子上樓的跳法，起跳比較早：照那個跳法的高度墊，墊到跳得夠高為止', (w) => {
+      const lift = (z: number) => heelLift(-0.35, z, STAIR_GAIT.load)
+      for (const z of [0.2, 0.3, 0.31]) {
+        expect(lift(z)).toBeGreaterThan(0.002)
+        near(heelLiftAt(w.door, w.him, z, -0.35, STAIR_GAIT.load) * w.him.getWorldScale(new THREE.Vector3()).y, lift(z) * 2)
+      }
+      expect(lift(0.31)).toBeLessThan(lift(0.2))
+      expect(lift(0.33)).toBe(0)
+    })
+    and('站直、在樓梯上都不墊', (w) => {
+      near(heelLiftAt(w.door, w.him, 0.1, 0), 0)
+      near(heelLiftAt(w.door, w.him, 1.5, -0.35), 0)
     })
   })
 
