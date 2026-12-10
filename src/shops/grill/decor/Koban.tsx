@@ -167,7 +167,7 @@ function paint(g: CanvasRenderingContext2D, mode: Mode) {
  * A glint of light on the gold (item 128, the owner's, 2026-11-15: "now and then a little sparkle on the coin", a four-pointed star): a soft
  * round glow with a long thin cross through it, drawn once; added to what's behind (no light of its own), not tone-mapped
  */
-const SPARK_TEX = (() => {
+export const SPARK_TEX = (() => {
   if (typeof document === 'undefined') return null
   const c = document.createElement('canvas')
   c.width = c.height = 128
@@ -186,36 +186,50 @@ const SPARK_TEX = (() => {
 })()
 /** how long a glint lasts, and the wait between them (s, a range) */
 const SPARK_S = 0.6, SPARK_GAP: [number, number] = [3, 7]
+/** a koban's two pictures, its colours and its relief, painted once for all of them */
+let faces: { pic: THREE.Texture | null; bump: THREE.Texture | null } | null = null
+function koban() {
+  if (faces) return faces
+  const pic = signTexture(S, S, (g) => paint(g, 'colour'))
+  // (a glTF model's pictures are read top row first: these too, or they're upside down)
+  if (pic) pic.flipY = false
+  let bump: THREE.CanvasTexture | null = null
+  if (typeof document !== 'undefined') {
+    const hc = document.createElement('canvas')
+    hc.width = hc.height = S
+    paint(hc.getContext('2d')!, 'height')
+    bump = new THREE.CanvasTexture(normalFromHeight(hc, 4))
+    bump.flipY = false
+    bump.anisotropy = 4
+  }
+  return (faces = { pic, bump })
+}
+/** a koban's gold (the one on its stand, and those heaped in the cupboard under it: guestbar/catHoard, item 1397) */
+export function kobanGold(p: THREE.MeshStandardMaterialParameters = {}) {
+  const { pic, bump } = koban()
+  // (brighter (the owner's): the studio's reflection 1.6 times as strong, a smoother polish, and its own picture glowing a little warm, so
+  // it's gold even where the room's dim. Item 1165, the owner's 「金幣白天黑黑的」: on his Mac the studio's reflection comes out black (his
+  // shot's coin #2c1001; ours with the reflection taken away #2a0d00, the same): all metal, nothing but the reflection gave it its colour,
+  // and the little glow left it dark brown. Half metal now: the room's own light on its gold as well, a warmer glow turned with the room's
+  // light (glowWithStudio), and the studio's gleam over that wherever it's there, 0.7 of it (at 1.6 over the rest it went pale, near
+  // cream): from his look onto it, by day, #290d01 to #b47b25 with no reflection, #dbc58b to #e1c57e with it)
+  const gold = new THREE.MeshStandardMaterial({ color: '#ffffff', map: pic, normalMap: bump, metalness: 0.5, roughness: 0.32, envMapIntensity: 0.7,
+    emissive: '#8a6420', emissiveMap: pic, emissiveIntensity: 0.9, ...p })
+  reflectStudio(gold)
+  glowWithStudio(gold)
+  return gold
+}
 /** the koban on its stand (its foot's middle at the origin, its front toward +z): pointed at, it says what it is */
 export function Koban() {
   const gltf = useGLTF(URL) as unknown as { scene: THREE.Group }
   const obj = useMemo(() => {
     const r = gltf.scene.getObjectByName('Koban')!.clone(true)
     r.position.set(0, 0, 0)
-    const pic = signTexture(S, S, (g) => paint(g, 'colour'))
-    // (a glTF model's pictures are read top row first: these too, or they're upside down)
-    if (pic) pic.flipY = false
-    let bump: THREE.CanvasTexture | null = null
-    if (typeof document !== 'undefined') {
-      const hc = document.createElement('canvas')
-      hc.width = hc.height = S
-      paint(hc.getContext('2d')!, 'height')
-      bump = new THREE.CanvasTexture(normalFromHeight(hc, 4))
-      bump.flipY = false
-      bump.anisotropy = 4
-    }
-    // (brighter (the owner's): the studio's reflection 1.6 times as strong, a smoother polish, and its own picture glowing a little warm, so
-    // it's gold even where the room's dim. Item 1165, the owner's 「金幣白天黑黑的」: on his Mac the studio's reflection comes out black (his
-    // shot's coin #2c1001; ours with the reflection taken away #2a0d00, the same): all metal, nothing but the reflection gave it its colour,
-    // and the little glow left it dark brown. Half metal now: the room's own light on its gold as well, a warmer glow turned with the room's
-    // light (glowWithStudio), and the studio's gleam over that wherever it's there, 0.7 of it (at 1.6 over the rest it went pale, near
-    // cream): from his look onto it, by day, #290d01 to #b47b25 with no reflection, #dbc58b to #e1c57e with it)
-    const gold = new THREE.MeshStandardMaterial({ color: '#ffffff', map: pic, normalMap: bump, metalness: 0.5, roughness: 0.32, envMapIntensity: 0.7,
-      emissive: '#8a6420', emissiveMap: pic, emissiveIntensity: 0.9 })
+    const gold = kobanGold()
     const line = new THREE.MeshStandardMaterial({ color: '#d9a944', metalness: 0.5, roughness: 0.35, emissive: '#5a3c10', emissiveIntensity: 0.6 })
     const lacquer = new THREE.MeshToonMaterial({ color: '#1c130f' })
-    reflectStudio(gold, line)
-    glowWithStudio(gold, line)
+    reflectStudio(line)
+    glowWithStudio(line)
     r.traverse((o) => {
       const m = o as THREE.Mesh
       if (!m.isMesh) return

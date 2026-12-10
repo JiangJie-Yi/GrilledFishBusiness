@@ -73,6 +73,13 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   儲藏室電燈: ['倉庫の電球', 'Store room bulb'],
   門口燈籠: ['入口の提灯', 'Door lanterns'],
   小判金幣: ['小判', 'Koban coin'],
+  // (item 1397: the cupboard in the lucky cats' stand, stuffed with them)
+  招財貓台的拉門: ['招き猫台の引き戸', 'Sliding doors under the cats'],
+  裡面塞滿小判金幣: ['中は小判がぎっしり', 'Packed with gold koban'],
+  金幣堆裡埋著收招財貓的桐木盒: ['小判の山に招き猫の桐箱が埋もれている', 'The cats’ paulownia box, buried in koban'],
+  滿櫃的小判金幣: ['棚いっぱいの小判', 'A cupboard full of koban'],
+  招財貓守著的金庫: ['招き猫が守る金庫', 'The lucky cats’ own treasury'],
+  點一下撥一撥: ['クリックでじゃらり', 'Click to give them a stir'],
   平板: ['タブレット', 'Tablet'],
   廁所門: ['トイレの戸', 'Toilet door'],
   御守: ['お守り', 'Omamori charm'],
