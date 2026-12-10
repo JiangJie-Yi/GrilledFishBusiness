@@ -7,7 +7,7 @@
 // group: its x, from the pane at -0.004, is the stair's depth; its z is the stair's along).
 
 import * as THREE from 'three'
-import { STAIR_GAIT, carryTilt, hopY, stairDown, stairUp, type StairGait } from '@/game/staff/stairWay'
+import { STAIR_GAIT, carryTilt, heelLift, hopY, stairDown, stairUp, type StairGait } from '@/game/staff/stairWay'
 
 /** the door's pane, back from its group's middle into the room (dining/staffDoor's stair pane, at -0.004) */
 const PANE = -0.004
@@ -116,6 +116,12 @@ const DS = new THREE.Vector3()
 export function carryTiltAt(door: THREE.Object3D, back: number, near: number, len: number) {
   const k = 1 / (door.getWorldScale(DS).x || 1)
   return carryTilt(back, near * k, len * k)
+}
+const OS = new THREE.Vector3()
+/** (item 1440) how much higher than his feet he stands, leant `lean` (game/staff/stairWay's heelLift), `back` behind the door's pane, hopping as
+ * `gait` does (onStair's), in `o`'s own frame (his) */
+export function heelLiftAt(door: THREE.Object3D, o: THREE.Object3D, back: number, lean: number, gait: StairGait = STAIR_GAIT.owner) {
+  return heelLift(lean, back, gait) * door.getWorldScale(DS).y / (o.getWorldScale(OS).y || 1)
 }
 /** each group in `o` (and `o`) drawn in this order (three draws a mesh in its nearest group's): 0 their own again. Once a change */
 export function drawnInTurn(o: THREE.Object3D, order: number) {

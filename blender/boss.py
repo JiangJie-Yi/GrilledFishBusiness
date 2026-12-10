@@ -642,14 +642,15 @@ if WEAR in ("bun", "hair"):
     for o in [x for x in parts if x.name.startswith("BossKnot")]:
         parts.remove(o); bpy.data.objects.remove(o)
 
-# ---- the kappōgi's collar: wide flat bands crossed left over right on the chest, lying on it; the indigo under-collar at the neck
+# ---- the kappōgi's collar: wide flat bands crossed left over right on the chest (右前: the left side's over, from his left shoulder, +x, down to
+# his right), lying on it; the indigo under-collar at the neck
 def body_out(q):
     return Vector((q.x, 0, q.z)).normalized() + Vector((0, 0.35, 0))
 
 
-under = [on_body(0.1 - 0.1 * u, 0.43 + DY - 0.11 * u, 0.002) for u in [k / 2 for k in range(3)]]
+under = [on_body(-0.1 + 0.1 * u, 0.43 + DY - 0.11 * u, 0.002) for u in [k / 2 for k in range(3)]]
 ribbon("BossCollarUnder", under, [body_out(q) for q in under], 0.05, 0.008, M["collar"])
-over = [on_body(-0.1 + 0.24 * u, 0.43 + DY - 0.19 * u, 0.008) for u in [k / 2 for k in range(3)]]
+over = [on_body(0.1 - 0.24 * u, 0.43 + DY - 0.19 * u, 0.008) for u in [k / 2 for k in range(3)]]
 ribbon("BossCollarOver", over, [body_out(q) for q in over], 0.055, 0.008, M["collar"])
 neck = [on_body(-0.08 + 0.16 * u, 0.44 + DY - 0.055 * (1 - abs(2 * u - 1)), 0.001) for u in [k / 2 for k in range(3)]]
 ribbon("BossCollarUnderNeck", neck, [body_out(q) for q in neck], 0.03, 0.006, M["pants"])
@@ -971,11 +972,13 @@ def _band(img, mask_d, w, col):
 
 _cc = tuple(c for c in M["collar"].diffuse_color[:3])
 _cc = tuple(float(c) ** (1 / 2.2) for c in _cc)
-# (the crossed collar: the dark under-collar at the neck, the right side under, the left over it, as a kappōgi's)
+# (the crossed collar, his and all the crew's: the dark under-collar at the neck, the right side under, the left over it (右前), from his left
+# shoulder, +x, down to his right, as a kappōgi's, a samue's, a kimono's and a yukata's is; item 1412: it was drawn the other way round, 左前, how
+# the dead are dressed. game/staff/bossOutfit.ts paints his nightwear's on the same lines)
 _body = _band(_body, np.minimum(_seg(_bx, _by_, (-0.08, 0.44 + DY), (0.0, 0.385 + DY)), _seg(_bx, _by_, (0.0, 0.385 + DY), (0.08, 0.44 + DY))), 0.03, PANTS)
-_over_y = 0.43 + DY - 0.19 * (_bx + 0.1) / 0.24
-_body = _band(_body, np.where(_by_ > _over_y, _seg(_bx, _by_, (0.1, 0.43 + DY), (0.0, 0.32 + DY)), 9.0), 0.05, _cc)
-_body = _band(_body, _seg(_bx, _by_, (-0.1, 0.43 + DY), (0.14, 0.24 + DY)), 0.055, _cc)
+_over_y = 0.43 + DY - 0.19 * (0.1 - _bx) / 0.24
+_body = _band(_body, np.where(_by_ > _over_y, _seg(_bx, _by_, (-0.1, 0.43 + DY), (0.0, 0.32 + DY)), 9.0), 0.05, _cc)
+_body = _band(_body, _seg(_bx, _by_, (0.1, 0.43 + DY), (-0.14, 0.24 + DY)), 0.055, _cc)
 if CREW not in ("serverF", "yukata", "yukataF"):
     # (the apron's cord round the waist, and its bow at his left side with two short tails)
     CORD = (0.91, 0.86, 0.75)
@@ -1185,7 +1188,9 @@ from mathutils.bvhtree import BVHTree  # noqa: E402
 
 def cull_hidden(o, covers, reach=0.07):
     """delete the faces of `o` that can't be seen: from a face's middle and from near each of its corners, rays out along its normal and
-    tilted 35 degrees four ways round it all meet one of `covers` within `reach` (it's under them, or inside them)"""
+    tilted off it up to 85 degrees, eight ways round, all meet one of `covers` before they're `reach` over the face (it's under them, or
+    inside them). (Item 1412: tilted 35 degrees only, every ray from the scalp and the hair just inside the tenugui's edge met the tenugui: they
+    were cut, and from lower down one looked in under the edge and out through the head, at the pillow as he slept)"""
     covers = [c for c in covers if c is not None and c is not o]
     if not covers:
         return 0
@@ -1206,10 +1211,12 @@ def cull_hidden(o, covers, reach=0.07):
         n = (nm @ f.normal).normalized()
         a = n.cross(Vector((0, 0, 1)) if abs(n.z) < 0.9 else Vector((1, 0, 0))).normalized()
         b = n.cross(a)
-        dirs = [n] + [(n + d * math.tan(math.radians(35))).normalized() for d in (a, -a, b, -b)]
+        rays = [(n, reach)]
+        for t in (math.radians(d) for d in (35, 55, 75, 85)):
+            rays += [((n + (a * math.cos(k * math.pi / 4) + b * math.sin(k * math.pi / 4)) * math.tan(t)).normalized(), reach / math.cos(t)) for k in range(8)]
         c0 = f.calc_center_median()
         pts = [c0] + [c0 + (v.co - c0) * 0.8 for v in f.verts]
-        if all(tree.ray_cast(mw @ q + n * 0.001, d, reach)[0] is not None for q in pts for d in dirs):
+        if all(tree.ray_cast(mw @ q + n * 0.001, d, far)[0] is not None for q in pts for d, far in rays):
             gone.append(f)
     bmesh.ops.delete(bm_, geom=gone, context="FACES")
     bm_.to_mesh(o.data); bm_.free()

@@ -342,6 +342,12 @@ const TRAY_R = 0.1
 /** where a server's tray is held, and the stock keeper's clipboard: on the hands, out in front of the belly (the figure's frame), the tray's
  * back rim clear of it (item 628: at 0.36 the back of a server's tray was 2 cm into the samue) */
 export const TRAY_AT: [number, number, number] = [0, 0.4, CARRY_FRONT + TRAY_R + HOLD_AIR]
+/** (item 1392) the tray as it's made (rimmedTray): its underside TRAY_SINK under TRAY_AT, its rim TRAY_H tall and its floor TRAY_T thick;
+ * so, in the figure's frame, the top of its floor inside the rim (what's carried on it stands there: GuestBar3D's trayAt), the top of its
+ * rim */
+const TRAY_SINK = 0.007, TRAY_H = 0.02, TRAY_T = 0.006
+export const TRAY_FLOOR = TRAY_AT[1] - TRAY_SINK + TRAY_T
+export const TRAY_RIM = TRAY_AT[1] - TRAY_SINK + TRAY_H
 /** (item 1211, the owner's 「三不五時拿個盤子+杯子也很怪」: a server stood about holding their tray out flat before them, nothing on it but a
  * cup of tea that never went anywhere, read as a plate and a cup held for no reason) an empty tray turned up on its edge against the belly,
  * its face out and both hands on its rim either side, as servers stand and walk with one; out flat again for what's put on it. Its middle
@@ -355,6 +361,10 @@ const HUG_HAND_X = TRAY_R + 0.008
 /** how quickly it's turned up or down: of what's left, this much a second (eased, as the hold is) */
 const HUG_RATE = 9
 const HUG_C = new THREE.Vector3(), HUG_P = new THREE.Vector3(), HUG_HAND = new THREE.Vector3(), HUG_Q = new THREE.Quaternion()
+/** (item 1392, scratch) the body's placing undone (its turn, its bob and lean, its stretch), for a tray held out flat kept steady in their
+ * upright frame; the hands' hold under it there */
+const STEADY_M = new THREE.Matrix4(), STEADY_L = new THREE.Matrix4(), STEADY_P = new THREE.Vector3(), STEADY_S = new THREE.Vector3()
+const HUG_ONE = new THREE.Vector3(1, 1, 1)
 const REST = { L: new THREE.Vector3(-0.31, 0.26, 0.05), R: new THREE.Vector3(0.31, 0.26, 0.05) }
 /** (item 1304) the owner's hands for his broom and pan (SweepBroom), in its frame */
 const OWNER_HAND_L = new THREE.Vector3(), OWNER_HAND_R = new THREE.Vector3()
@@ -528,7 +538,7 @@ function heldPieces(): { geo: THREE.BufferGeometry; part: Part }[] {
   return [
     // (a tray with a rim standing round it (scene/trayGeometry, item 248): a flat disc it was, read as a plate; its underside where the
     // disc's was)
-    { part: 'tray', geo: piece(rimmedTray(TRAY_R, 0.02, 0.006), '#3a1a14', at.clone().multiply(new THREE.Matrix4().makeTranslation(0, -0.007, 0))) },
+    { part: 'tray', geo: piece(rimmedTray(TRAY_R, TRAY_H, TRAY_T), '#3a1a14', at.clone().multiply(new THREE.Matrix4().makeTranslation(0, -TRAY_SINK, 0))) },
     { part: 'clip', geo: piece(new THREE.BoxGeometry(0.12, 0.008, 0.16), '#c9a66b', clip) },
     { part: 'clip', geo: piece(new THREE.PlaneGeometry(0.1, 0.12), '#f7f3ea', clip.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0.005, 0.01)).multiply(new THREE.Matrix4().makeRotationX(-Math.PI / 2))) },
     // (its steel clip across the top, holding the list's top edge; the list's lines, written in pencil)
@@ -829,6 +839,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   const reachK = useRef(0)
   /** (item 689) how far through reaching out (or back) they are, in time: reachK is it eased */
   const reachLin = useRef(0)
+  /** (item 1392) their tray kept in the left hand at a job (the job's trayHeld), and on till the hands are back from it */
+  const trayKept = useRef(false)
   /** (item 1133) the right hand alone out to something (job's reachR): how far through it in time, eased, and where it is in their own frame */
   const oneLin = useRef(0)
   const oneK = useRef(0)
@@ -1194,6 +1206,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // of it, the hand a metre in a frame to a plate on the bar)
     reachLin.current = Math.min(1, Math.max(0, reachLin.current + (reach ? 1 : -1) * dt / REACH_S))
     reachK.current = reachLin.current * reachLin.current * (3 - 2 * reachLin.current)
+    // (item 1392: till they're back: let go of as the job was done, the hands still out, the tray was gone for 0.15 s as they set off from each
+    // place on the round for the settings, what was on it drawn on nothing)
+    if (job?.trayHeld) trayKept.current = true
+    else if (reachLin.current <= 0) trayKept.current = false
     // (item 1133: the right hand alone out to something and back (job's reachR: a plate taken up off the plating place onto the tray), eased
     // as a reach of both is)
     const one = job?.reachR
@@ -1207,6 +1223,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     }
     handheld.visible = slack
     if (slack) handheld.position.y = HANDHELD_AT.y + Math.sin(t * 2.2 + seed) * 0.004
+    // (item 1392: a tray held out flat kept level and steady in their upright frame whatever the body does (the tray's own, below), the hands'
+    // hold under it with it; less so as an empty one's hugged to them)
+    const steady = trays && holder
+    if (steady) { fig.body.updateMatrix(); STEADY_M.copy(fig.body.matrix).invert() }
     // (the left hand and then the right, by index: a list of the two made every frame for each of them before (item 804))
     for (let hi = 0; hi < 2; hi++) {
       const hand = hi === 0 ? fig.handL : fig.handR, rest = hi === 0 ? REST.L : REST.R, sd = hi === 0 ? -1 : 1
@@ -1246,6 +1266,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       // (held out in front (a tray, a clipboard), together at the front (the cashier), swinging as they walk, or the fan waved)
       const swing = walk * Math.sin(ph + (sd > 0 ? Math.PI : 0)) * 0.07
       const out = HAND_OUT.set(sd * (holder ? 0.13 : 0.12), holder ? TRAY_AT[1] - 0.04 + lift : 0.22, holder ? TRAY_AT[2] - 0.02 : 0.26)
+      if (steady) out.lerp(STEADY_P.copy(out).applyMatrix4(STEADY_M), 1 - hug)
       hand.position.lerpVectors(rest, out, hold)
       if (!holder) hand.position.z += swing
       else if (hold < 1) hand.position.z += swing * (1 - hold)
@@ -1374,18 +1395,29 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // up again at their place, item 249)
     // (picked up again once their hands are out for it (item 675: they come out to it eased now); lifted with them over the sink's top)
     // (item 1381: kept in the left hand while the right works at the bins by the sink, both at their places then)
-    fig.tray?.scale.setScalar(trays && !offDuty && !job?.broom && job?.floorWipe === undefined && !job?.trayDown && (reachK.current < 0.5 || !!job?.trayHeld) && hold > 0.9 ? 1 : 0)
+    fig.tray?.scale.setScalar(trays && !offDuty && !job?.broom && job?.floorWipe === undefined && !job?.trayDown && (reachK.current < 0.5 || trayKept.current) && hold > 0.9 ? 1 : 0)
     if (fig.tray) {
+      // (item 1392) held out flat: level and steady in their upright frame whatever the body does (its bob and sway as they walk, its lean
+      // into a stride or to their work, its looking round, its breath and its jelly's stretch), where GuestBar3D lays what's carried on it
+      // (its trayAt, from where they stand and face). Moved with the body it was 2.7 cm ahead of that and 9 mm under it in a stride, tipped
+      // 4.6 degrees forward and rocking 4 either way, a stack of soy dishes on it over its back rim; and stood still, up and down 2.5 mm with
+      // their breath and up 1 cm in a jelly. The hands' hold under it goes with it (above); shown or not as it was (its scale, above)
+      const shown = fig.tray.scale.x
+      fig.body.updateMatrix()
+      // (the body undone whole, as the tray's matrix: bent to their work and stretched by a jelly at once, what undoes it isn't a place, a turn
+      // and a scale any more, and put as those the tray rose 1 cm through the dishes on it)
+      STEADY_M.copy(fig.body.matrix).invert().multiply(STEADY_L.makeTranslation(0, lift, 0))
+      fig.tray.matrixAutoUpdate = false
       if (hug > 0.001) {
-        // (item 1211: its middle eased from where it's held out flat to against them, turned up about it)
+        STEADY_M.decompose(fig.tray.position, fig.tray.quaternion, STEADY_S)
+        // (item 1211: its middle eased from where it's held out flat to against them, turned up about it; with them as they go, from steady)
         HUG_Q.slerpQuaternions(FLAT_TURN, HUG_TURN, hug)
         HUG_C.set(TRAY_AT[0], TRAY_AT[1] + lift, TRAY_AT[2]).lerp(HUG_AT, hug)
-        fig.tray.quaternion.copy(HUG_Q)
-        fig.tray.position.copy(HUG_C).sub(HUG_P.set(TRAY_AT[0], TRAY_AT[1], TRAY_AT[2]).applyQuaternion(HUG_Q))
-      } else {
-        fig.tray.quaternion.identity()
-        fig.tray.position.set(0, lift, 0)
-      }
+        fig.tray.position.lerp(HUG_C.sub(HUG_P.set(TRAY_AT[0], TRAY_AT[1], TRAY_AT[2]).applyQuaternion(HUG_Q)), hug)
+        fig.tray.quaternion.slerp(HUG_Q, hug)
+        fig.tray.matrix.compose(fig.tray.position, fig.tray.quaternion, STEADY_S.lerp(HUG_ONE, hug).multiplyScalar(shown))
+      } else fig.tray.matrix.copy(STEADY_M).scale(STEADY_S.setScalar(shown))
+      fig.tray.matrixWorldNeedsUpdate = true
     }
   })
   // (clicked: the owner's ways with them (App's popover, item 348); the same handler from one redraw to the next (item 374: a new one each
