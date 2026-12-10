@@ -20,7 +20,7 @@ import type { Role } from '@/data/staff'
 import { FREEZER, FREEZER_HELD } from '@/shops/grill/decor/Decor'
 import { TAKEOUT_STAND, BAG_HANDS, PAY_HANDS, TILL_PREP, TILL_STATE } from '@/shops/grill/bar'
 import { sideOver, sideUp } from '@/game/staff/counterCrew'
-import { askedBy, COUNTER_BY, COUNTER_CREW, COUNTER_WHO, drawerNear, PAYING, STOOL_HANDS, stoolIn } from '@/shops/grill/till/paying'
+import { askedBy, COUNTER_BY, COUNTER_CREW, COUNTER_REST, COUNTER_WHO, drawerNear, PAYING, STOOL_HANDS, stoolIn } from '@/shops/grill/till/paying'
 import { BAG_OVER, bagOf } from '@/shops/grill/till/bagOver'
 import { keepsHands, tillReach } from '@/game/staff/tillHands'
 /** (item 1382) the cashier rocked forward in her chair as she leans out to the change tray, bent low about her middle and not at a standing
@@ -96,12 +96,12 @@ function atTill(o: THREE.Object3D, seated: boolean, prep = false, dt = 0) {
   o.userData.handsAt = swapTo(o, r === 'bag' ? BAG_HANDS : r === 'pay' ? PAY_HANDS : r === 'prep' ? TILL_PREP : undefined, dt)
   o.userData.handsKeep = keepsHands(r) ? true : undefined
 }
-/** (item 1409) the same for the second, on the stool: at a takeaway's bag, a card's payment or the tablet (till/paying's STOOL_HANDS) only while they're
- * sat there */
+/** (item 1409) the same for the second, on the stool: at a takeaway's bag, a card's payment or the tablet (till/paying's STOOL_HANDS), else at rest over the
+ * counter (COUNTER_REST), only while they're sat there */
 function atStool(o: THREE.Object3D, seated: false): void
 function atStool(o: THREE.Object3D, seated: true, dt: number): void
 function atStool(o: THREE.Object3D, seated: boolean, dt = 0) {
-  const at = swapTo(o, !seated ? undefined : bagOf('stool') && BAG_OVER.hands ? BAG_HANDS : STOOL_HANDS.on ? STOOL_HANDS : undefined, dt)
+  const at = swapTo(o, !seated ? undefined : bagOf('stool') && BAG_OVER.hands ? BAG_HANDS : STOOL_HANDS.on ? STOOL_HANDS : COUNTER_REST.stool.on ? COUNTER_REST.stool : undefined, dt)
   o.userData.handsAt = at
   o.userData.handsKeep = at ? true : undefined
 }
@@ -111,6 +111,8 @@ const STOOL_OFF = 0.06
 const OVER_PACE = 1.3
 /** (item 1409) how far past their turn out from behind the two seats the chair's is, going home, before the second goes on (Roasting's units) */
 const BY_GAP = 0.4
+/** (item 1409) how long one who's got down off their seat is stood by it before they set off home (s) */
+const OFF_SEAT_S = 0.15
 /** (item 1409) how much later the counter's second sets off in from the door than anyone else's latest, all of them in at once as it opens (s) */
 const STOOL_AFTER = 3.5
 
@@ -659,6 +661,8 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, off = f
     if (!commute.current || commute.current.dir !== 'out') {
       const w = wayOf(o.position.clone().setY(way[0].y), o)
       commute.current = SHOP.leaving ? makeTrip(id, 'out', w, delayOf(id, SHOP.day), paceOf(id), wayStair.current) : offTrip(id, w, wayStair.current)
+      // (item 1409: down off a seat, straight off: finishing up by it first as the others do (delayOf), the chair's stood in its back for up to 4 s)
+      if (seat) commute.current.wait = OFF_SEAT_S
       SHOP.walking.add(id)
     }
     if (stepCommute(o, dt)) {

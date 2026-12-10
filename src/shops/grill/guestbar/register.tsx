@@ -1049,17 +1049,16 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
     others.on = false
     others.lean = 0
     others.turn = PAYING.seat !== 'stool' && stoolNow ? sp.turn : 0
-    // (on the stool, out till they've bowed to their thanks: low over the counter, idle, they went down into its top with the bow, 1.8 cm)
-    hands.on = !!tn && (tn.hands || (!card && k < 0.4) || PAYING.seat === 'stool')
+    hands.on = !!tn && (tn.hands || (!card && k < 0.4))
     if (tn && PAYING.seat === 'stool') {
       if (sp.n && sp.t < tabletEnd(sp.n)) sp.cut = 0
       if (sp.cut < 1) { sp.cut = Math.min(1, sp.cut + tick(delta) / SPELL_CUT); CASH_A.lerpVectors(sp.last, CASH_A, smooth(0, 1, sp.cut)) }
     } else sp.cut = 1
     if (hands.on) { root!.localToWorld(hands.right.copy(CASH_A)); root!.localToWorld(hands.left.copy(CASH_B)) }
-    if (root && (COUNTER_WHO.chair === 'owner' || COUNTER_WHO.stool === 'owner')) for (const s of COUNTER_SEATS) {
-      const r = HIS_REST[s], to = COUNTER_REST[s]
-      root.localToWorld(to.right.set(r.right[0], top + r.right[1], r.right[2]))
-      root.localToWorld(to.left.set(r.left[0], top + r.left[1], r.left[2]))
+    if (root) for (const s of COUNTER_SEATS) {
+      const his = COUNTER_WHO[s] === 'owner', right = his ? HIS_REST[s].right : COUNTER[s].ready, left = his ? HIS_REST[s].left : COUNTER[s].other, to = COUNTER_REST[s]
+      root.localToWorld(to.right.set(right[0], top + right[1], right[2]))
+      root.localToWorld(to.left.set(left[0], top + left[1], left[2]))
       to.on = true
     }
     let payTurn = base, payLean = 0

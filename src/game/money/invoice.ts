@@ -58,12 +58,13 @@ export function invoiceOf(n: number, total: number, minute: number, day: Date): 
 
 /**
  * When the carrier's asked for and scanned, in a payment's own time from as they step up (`u`, a second about 0.18 of it): the cashier asks for
- * it as they step up, the dishes being rung up (`ask`); they answer (`answer`). With one, their hand goes out with their phone, over the
- * partition and down to the scanner on the stand (`out`, `over`, `down`), it's read with a beep (`read`), and back (`up`, `back`, `home`); the
+ * it as they step up, the dishes being rung up (`ask`); they answer (`answer`). With one, their hand's on its way out with their phone as they
+ * do, over the partition and down to the scanner on the stand (`out`, `over`, `down`: half a second, a third was a flick of it), it's read with
+ * a beep (`read`), and back (`up`, `back`, `home`); the
  * paying itself stands still for it (SCAN_K, from HELD_AT: nobody's hand out yet), their money or their card out after it. What it comes to
  * is said once it's all rung up and they've answered, or it's been read (totalAt)
  */
-export const CARRIER = { ask: 0.015, answer: 0.15, out: 0.17, over: 0.232, down: 0.25, read: 0.28, up: 0.305, back: 0.325, home: 0.385 } as const
+export const CARRIER = { ask: 0.015, answer: 0.15, out: 0.14, over: 0.225, down: 0.243, read: 0.267, up: 0.285, back: 0.3, home: 0.385 } as const
 export const SCAN_K = 0.15
 const HELD_AT = 0.235
 /** the bill rung up, its dishes one after another, from once their hand's out to the keys (or the tablet) to RUNG_K (`k`, and `u`: the paying
@@ -91,14 +92,14 @@ export const payU = (k: number, carrier: boolean) => (carrier && k > HELD_AT ? k
 /** a smooth step from 0 at `e0` to 1 at `e1` */
 const ease = (e0: number, e1: number, x: number) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t) }
 /** their hand with their phone at `u` (`out` filled and returned: nothing new a frame): how far out (0 to 1), up over the partition (`lift`, 0
- * down at the scanner), and the scanner lit over it, red till it's read it and green after (`lit`) */
+ * down at the scanner), and the scanner lit under it, red till it's read it, green after and a moment longer as the phone goes (`lit`) */
 export type ScanNow = { reach: number; lift: number; lit: 'red' | 'green' | null }
 export const newScanNow = (): ScanNow => ({ reach: 0, lift: 0, lit: null })
 export function scanAt(u: number, carrier: boolean, out: ScanNow): ScanNow {
   const C = CARRIER, on = carrier && u > C.out && u < C.home
   out.reach = on ? ease(C.out, C.over, u) * (1 - ease(C.back, C.home, u)) : 0
   out.lift = on ? 1 - ease(C.over, C.down, u) + ease(C.up, C.back, u) : 0
-  out.lit = on && u >= C.over && u < C.back ? (u < C.read ? 'red' : 'green') : null
+  out.lit = on && u >= C.over && u < C.home - 0.03 ? (u < C.read ? 'red' : 'green') : null
   return out
 }
 

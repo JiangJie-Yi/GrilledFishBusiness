@@ -59,8 +59,9 @@ export function slipOff() {
  * roasting/crewWalk, staff/Boss), as bar's TAKEOUT_STAND.cashierAt is the chair's
  */
 export const STOOL_HANDS = { on: false, left: new THREE.Vector3(), right: new THREE.Vector3(), turn: 0, lean: 0 }
-/** where the owner's hands rest on the counter, sat in either seat with nothing to do (the world; `on` once guestbar/register's put them there): at his sides,
- * one was in whoever sat next to him and went through the marble's edge as he turned round */
+/** where one's hands rest at the counter, sat with nothing to do (the world; `on` once guestbar/register's put them there): the owner's in either seat (at
+ * his sides, one was in whoever sat next to him and went through the marble's edge as he turned round), the second's on the stool, the same as they bow and
+ * speak (held out before them, they went down with it, up to 2.1 cm into the marble) */
 export const COUNTER_REST: Record<CounterSeat, { on: boolean; left: THREE.Vector3; right: THREE.Vector3 }> = {
   chair: { on: false, left: new THREE.Vector3(), right: new THREE.Vector3() }, stool: { on: false, left: new THREE.Vector3(), right: new THREE.Vector3() },
 }
