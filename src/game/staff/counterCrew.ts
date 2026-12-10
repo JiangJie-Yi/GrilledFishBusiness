@@ -19,6 +19,9 @@ export const manned = (job: CounterJob, chair: boolean, stool: boolean) => (seat
 export const PAY_TWO = 0.8
 export const payPace = (crew: number) => (crew >= COUNTER_MAX ? PAY_TWO : 1)
 
+/** getting onto the stool from beside it (`k`, 0 stood by it .. 1 sat; off it the other way round): how far up, then how far over onto it */
+export const sideUp = (k: number) => ease(0, 0.62, k)
+export const sideOver = (k: number) => ease(0.36, 1, k)
 /** the chair's in before the stool's (its way's behind the stool, no wider than one): of the day's times to come in (`at`), those of the counter's
  * (`ids`, as they're given their places) in that order */
 export function chairFirst(at: Map<string, number>, ids: readonly string[]) {

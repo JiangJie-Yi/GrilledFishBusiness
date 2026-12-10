@@ -4,6 +4,7 @@
 import * as THREE from 'three'
 import { keep } from '@/game/system/hotKeep'
 import { invoiceTimes, payK, type InvoiceTimes } from '@/game/money/invoice'
+import { payTimes } from '@/game/money/till'
 import { manned, seatFor, type CounterSeat } from '@/game/staff/counterCrew'
 import { printSlip, RECEIPT } from '@/game/money/receipts'
 import { cashierIn, PRINTER, setPrinter, SUPPLIES, TILL_STATE } from '@/shops/grill/bar'
@@ -38,6 +39,11 @@ export function payAt(u: number) {
   PAYING.u = u
   TILL_STATE.k = u < 0 ? -1 : payK(u, PAYING.carrier)
 }
+/** the register's drawer out before whoever's in the chair, or just about to be */
+export const drawerNear = () => {
+  const T = payTimes(true)
+  return TILL_STATE.drawer > 0 || (!TILL_STATE.card && TILL_STATE.k > T.payIn - 0.08 && TILL_STATE.k < T.drawerShut)
+}
 /** a slip off the roll (game/money/receipts): a spare roll put in from the stock when it's run out; false with none spare (no paper) */
 export function slipOff() {
   const spares = SUPPLIES.has(RECEIPT)
@@ -63,5 +69,9 @@ export const COUNTER_CREW = keep(import.meta.hot, 'COUNTER_CREW', new Map<string
 /** who's sat at the counter's places, for whose words are said there (a figure's id: '' nobody yet) */
 export const COUNTER_WHO = keep(import.meta.hot, 'COUNTER_WHO', { chair: '', stool: '', stoolAt: -1e9 })
 export const stoolIn = () => performance.now() - COUNTER_WHO.stoolAt < 800
+/** when whoever's in the chair last asked to be let by (performance.now(): off with the shop open, sat till the stool's free, then on their way behind it,
+ * no wider than one): whoever's on the stool gets down off it, done with what they're at (roasting/crewWalk, staff/Boss) */
+export const COUNTER_BY = { askedAt: -1e9 }
+export const askedBy = () => performance.now() - COUNTER_BY.askedAt < 300
 /** whether someone's sat who takes a payment by card, or one by cash (game/staff/counterCrew) */
 export const takesPay = (card: boolean) => manned(card ? 'card' : 'cash', cashierIn(), stoolIn())

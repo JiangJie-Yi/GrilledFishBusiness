@@ -34,7 +34,7 @@ import { PIECE_GROUPS } from '@/shops/grill/editor/Movable'
 import { dropGlow, HOVER } from '@/scene/interact/hoverGlow'
 import { dropTip, FIGURE_CURSOR, type Tip } from '@/scene/interact/hoverTip'
 import { TILL_MIND, counterSeat, overTill, seatTaken, tillMindOver, tillSeatFor, type TillSeat } from '@/game/money/ownerTill'
-import type { CounterSeat } from '@/game/staff/counterCrew'
+import { sideOver, sideUp, type CounterSeat } from '@/game/staff/counterCrew'
 import { PEOPLE_SCALE } from '@/shops/grill/guestbar/staffPoses'
 import { dormDoing } from '@/game/staff/dormLife'
 import { businessDay } from '@/game/world/weather'
@@ -64,7 +64,7 @@ const heardRush = (now: number, m: THREE.Object3D | null) => {
   return t >= 0 && t < 2500
 }
 import { ON_DUTY, OWNER_AT, OWNER_CHAT, RUSH, SHOP, SPEAKERS, STAFF_TALK } from '@/game/world/shopState'
-import { COUNTER_CREW, COUNTER_REST, COUNTER_WHO, PAYING, STOOL_HANDS } from '@/shops/grill/till/paying'
+import { askedBy, COUNTER_CREW, COUNTER_REST, COUNTER_WHO, PAYING, STOOL_HANDS } from '@/shops/grill/till/paying'
 import { BAG_OVER, bagOf } from '@/shops/grill/till/bagOver'
 import { ownerLook } from './closedTalk'
 import { heardAt } from '@/game/staff/crewMood'
@@ -3038,7 +3038,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       // (item 1103: at the till, his while there over (ringing them up, not while anyone's still to pay: game/money/ownerTill), wanted or not)
       // (item 1409: nor in the middle of a payment of his, or with a takeaway's bag in his hands)
       const tillOver = !!aw.till && tillMindOver((performance.now() - aw.since) / 1000, aw.stay, aw.till, TILL_STATE.queue,
-        (TILL_STATE.k >= 0 && PAYING.seat === counterSeat(aw.till)) || bagOf(counterSeat(aw.till)), seatTaken(aw.till, COUNTER_CREW.size))
+        (TILL_STATE.k >= 0 && PAYING.seat === counterSeat(aw.till)) || bagOf(counterSeat(aw.till)), seatTaken(aw.till, COUNTER_CREW.size) || (aw.till === 'helper' && askedBy()))
       if (tillOver) setSay({ text: pick3('好，回去顧火了。', 'さて、火の番に戻るか。', 'Right, back to the fire.'), key: Date.now() })
       if (aw.round && !wanted && performance.now() - aw.since > aw.stay * 1000 && onRound(s.x, s.z)) away.current = null
       else if (tillOver && aw.till && sit.current && BOSS_BED.till) {
@@ -3398,8 +3398,10 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         const called = BOSS_BED.wanted || BOSS_BED.callAt > tr.since
         if (tr.stage === 'sit' || tr.stage === 'rise') {
           const k = Math.min(1, tr.t / TILL_SIT_S), e = easeIO(tr.stage === 'sit' ? k : 1 - k)
-          s.x = tr.stand.x + (tr.seat.x - tr.stand.x) * e; s.z = tr.stand.z + (tr.seat.z - tr.stand.z) * e
-          s.y = tr.stand.y + (tr.seat.y - tr.stand.y) * e + Math.sin(e * Math.PI) * TILL_HOP
+          // (item 1409: the stool's got off by its side: over first, then down, not through its edge)
+          const side = tr.minded === 'stool', over = side ? sideOver(tr.stage === 'sit' ? k : 1 - k) : e, up = side ? sideUp(tr.stage === 'sit' ? k : 1 - k) : e
+          s.x = tr.stand.x + (tr.seat.x - tr.stand.x) * over; s.z = tr.stand.z + (tr.seat.z - tr.stand.z) * over
+          s.y = tr.stand.y + (tr.seat.y - tr.stand.y) * up + Math.sin(e * Math.PI) * TILL_HOP
           s.yaw = tr.stage === 'sit' ? tr.yaw0 + Math.atan2(Math.sin(tr.yaw - tr.yaw0), Math.cos(tr.yaw - tr.yaw0)) * e : tr.yaw
           if (k >= 1 && tr.stage === 'sit') { tr.stage = called ? 'rise' : 'pre'; tr.t = 0; tr.steps = tillSteps(TILL_CASH.drawer); tr.at = 0; tr.moved = false }
           else if (k >= 1) {

@@ -46,9 +46,9 @@ export function seatCrew<M extends Hand>(want: readonly M[]): Placed<M>[] {
  * back if nothing's changed), `added` those come onto it (their time to come in still to be given them), `off` those told they're off now.
  * Wanted, they stay where they are; no longer wanted and in the shop, they're off: still at their place till they've finished up, then on
  * their way out, and off the list once they're gone; not come in yet, off it at once. Off and wanted again before they've set off, they stay;
- * after, they go first and come in anew. The new ones each take a place of their job's that's free. (Item 1409) the counter's second, alone there once
- * the first's gone, moves up to the first's place, the chair at the register (one at the counter does it all, and the money's there); its way in
- * and out is behind the stool, no wider than one: not till whoever had it is out of the door, and anyone new waits for the stool
+ * after, they go first and come in anew. The new ones each take a place of their job's that's free. (Item 1409) the counter's second, alone there as
+ * the first sets off, moves up to the first's place, the chair at the register (one at the counter does it all, and the money's there), and anyone
+ * new waits for the stool; the chair's way out is behind it, no wider than one: they're down off it by then, letting the first by (roasting/crewWalk)
  */
 export function crewChange<M extends Hand>(was: readonly Placed<M>[], want: readonly M[], where: (id: string) => Where): { crew: Placed<M>[]; added: M[]; off: M[] } {
   const wanted = new Map(want.map((m) => [m.id, m]))
@@ -70,7 +70,7 @@ export function crewChange<M extends Hand>(was: readonly Placed<M>[], want: read
     changed = true
   }
   const second = crew.findIndex((p) => p.m.role === 'cashier' && p.place > 0 && !p.off)
-  if (second >= 0 && !crew.some((p) => p.m.role === 'cashier' && p.place === 0)) { crew[second] = { ...crew[second], place: 0 }; changed = true }
+  if (second >= 0 && !crew.some((p) => p.m.role === 'cashier' && p.place === 0 && !p.going)) { crew[second] = { ...crew[second], place: 0 }; changed = true }
   const had = new Set(was.map((p) => p.m.id))
   for (const m of want) {
     if (had.has(m.id)) continue

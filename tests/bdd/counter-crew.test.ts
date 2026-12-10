@@ -2,7 +2,7 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { ROLES } from '@/data/staff'
 import { makeCandidates, pickHires, seeded } from '@/game/staff/hiring'
-import { chairFirst, COUNTER_MAX, COUNTER_SEATS, COUNTER_WANT, manned, payPace, seatFor, spellOf, TABLET, tabletAt, tabletEnd, type CounterJob } from '@/game/staff/counterCrew'
+import { chairFirst, COUNTER_MAX, COUNTER_SEATS, COUNTER_WANT, manned, payPace, seatFor, sideOver, sideUp, spellOf, TABLET, tabletAt, tabletEnd, type CounterJob } from '@/game/staff/counterCrew'
 import { crewChange, PLACES, seatCrew, type Where } from '@/game/staff/handover'
 import { arrange, perShift } from '@/game/staff/shifts'
 
@@ -56,12 +56,16 @@ feature('櫃台兩張椅子前後只容一個人走：坐收銀機的先進來�
   scenario('營業中請走坐收銀機的那位', ({ given, when, then, and }) => {
     given('兩位都在座位上', (w) => { w.where = {} as Record<string, Where>; w.crew = seatCrew([A, B]); w.look = (want: { id: string; role: 'cashier' }[]) => { const r = crewChange(w.crew, want, (id) => w.where[id] ?? 'in'); w.crew = r.crew; return r } })
     when('名單上換成另一位', (w) => { w.look([B, C]) })
-    then('她做完手上的事以前，平板那位留在原位，新來的先不進來', (w) => { expect(seats(w.crew)).toEqual({ a: 'chair', b: 'stool' }) })
-    when('她起身往外走', (w) => { w.where.a = 'going'; w.look([B, C]) })
-    then('走道讓給她，平板那位還坐著', (w) => { expect(seats(w.crew)).toEqual({ a: 'chair', b: 'stool' }) })
-    when('她出了門', (w) => { w.where.a = 'gone'; w.added = w.look([B, C]).added })
-    then('平板那位移到收銀機，新來的坐平板', (w) => { expect(seats(w.crew)).toEqual({ b: 'chair', c: 'stool' }) })
+    then('她做完手上的事、平板那位下來讓路以前，座位不變，新來的先不進來', (w) => { expect(seats(w.crew)).toEqual({ a: 'chair', b: 'stool' }) })
+    when('平板那位讓開了，她起身往外走', (w) => { w.where.a = 'going'; w.added = w.look([B, C]).added })
+    then('平板那位接著坐收銀機，不用等她出門', (w) => { expect(seats(w.crew.filter((p: { going: boolean }) => !p.going))).toEqual({ b: 'chair', c: 'stool' }) })
     and('新來的這時才排進來', (w) => { expect(w.added.map((m: { id: string }) => m.id)).toEqual(['c']) })
+    when('她出了門', (w) => { w.where.a = 'gone'; w.look([B, C]) })
+    then('座位不再變', (w) => { expect(seats(w.crew)).toEqual({ b: 'chair', c: 'stool' }) })
+  })
+  scenario('從矮凳旁邊坐上去', ({ then, and }) => {
+    then('先抬到凳面高，才移到凳子上面，身體不穿過凳邊', () => { for (let k = 0; k <= 1; k += 0.01) if (sideOver(k) > 0.22) expect(sideUp(k)).toBeGreaterThan(0.93) })
+    and('從站著的地方開始，坐好時正好在凳上', () => { expect([sideUp(0), sideOver(0), sideUp(1), sideOver(1)]).toEqual([0, 0, 1, 1]) })
   })
   scenario('只有一位時換人照舊：前一位出發，下一位就進來', ({ given, when, then }) => {
     given('一位坐收銀機，正往外走', (w) => { w.crew = seatCrew([A]).map((p) => ({ ...p, off: true, going: true })) })
