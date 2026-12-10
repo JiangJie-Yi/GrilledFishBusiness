@@ -20,7 +20,7 @@ import { DoorBambooHit, DoorBambooSway } from '@/shops/grill/decor/BarFurnish'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { DoorRain } from './doorRain'
 import { GRAVEL_Y } from './ground'
-import { StoneLantern } from './stoneLantern'
+import { StoneLantern, StoneLanternLight } from './stoneLantern'
 import { LanternRound } from './lanternRound'
 import { BinFlood, DoorCam } from './frontWatch'
 /** where the door's bamboo stands (the doorway's frame: x along the front, + toward the north wall; z out to the street): its box's foot
@@ -301,6 +301,8 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
         {/* (item 1317: as wide round as its base's corners are, its base drawn in) */}
         <group position={[STONE_LANTERN_AT[0], GRAVEL_Y, STONE_LANTERN_AT[2]]}><BlobShadow r={0.23} /></group>
       </Movable>
+      {/* (item 1401: its light on the gravel, the steps and the building's foot round it, flickering with its candle) */}
+      <StoneLanternLight />
       {/* (item 1365: the owner out to it each evening to light its candle, in the way in's frame: his figure walked out and back) */}
       <LanternRound />
       <group position-x={DX}>
