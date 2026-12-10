@@ -55,10 +55,10 @@ export const gateHands = (): GateHands => ({ r: 0, l: 0, keepR: 0, keepL: 0, ove
 
 /**
  * When: wanted in from so long before he'd be there (`look`, seconds: they take their time coming in) and so far (`ahead`: they swing ahead of him,
- * and go on further forward round his belly), kept in `keep` seconds after (the crew's, item 676: less, and a hand flickered in and out along an
+ * and go on further forward round his belly), kept in `keep` seconds after (the crew's, item 687: less, and a hand flickered in and out along an
  * edge), in over `inS` and down again over `outS`; over `lateS`, already there as it's wanted (round the warmer's corner onto the line). Only on a
  * doorway's line, no further off it than `lane`, and going along it, his side to its side by `along` at least (1 straight along it): turned to
- * face what's beside it, before him is where that stands (item 687's: drawn in there, the crew's went into the cupboard they faced). `door`: so
+ * face what's beside it, before him is where that stands (item 689's: drawn in there, the crew's went into the cupboard they faced). `door`: so
  * far past the leaf's reach is still the doorway
  */
 const WHEN = { look: 0.44, ahead: 0.34, keep: 0.3, inS: 0.4, lateS: 0.25, outS: 0.42, lane: 0.35, along: 0.35, door: 0.1 } as const
