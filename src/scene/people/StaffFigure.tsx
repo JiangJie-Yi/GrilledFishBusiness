@@ -327,10 +327,11 @@ function toWaist(hand: THREE.Object3D, w: WaistPlace, k: number) {
   hand.rotation.x *= 1 - e
 }
 /** (item 1407) and wherever it's got to on the way (limitHand keeps it back, still up by their head with the rest of it behind them already): no nearer them than
- * at their waist, that much further out by their head */
+ * at their waist, that much further out by their head. `y`, the height it's really at: where it's going too, before limitHand (pushed out only after, it used up what
+ * it may go in a short frame going in again, and stayed up there) */
 const HEAD_CLEAR = 0.065
-function offHead(p: THREE.Vector3, w: WaistPlace, k: number) {
-  const r = Math.hypot(p.x, p.z), least = w.out + HEAD_CLEAR * smooth01((p.y - 0.42) / 0.14)
+function offHead(p: THREE.Vector3, w: WaistPlace, k: number, y: number) {
+  const r = Math.hypot(p.x, p.z), least = w.out + HEAD_CLEAR * smooth01((y - 0.42) / 0.14)
   if (r >= least || r < 1e-6) return
   const by = 1 + (least / r - 1) * smooth01(k / 0.2)
   p.x *= by
@@ -1481,7 +1482,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (item 1407: the right hand to the cloth at their waist, drawn out of it or tucked back in, whatever else it's at; from as far off as the tray's other side
     // limitHand has it there a moment late: it stays till the cloth's gone over, and goes on from there)
     const tucked = who.female ? WAIST.f : WAIST.m, toCloth = !job?.cloth ? 0 : clothAt.current.late > 0 ? 1 : Math.min(1, job.cloth.at)
-    if (fig.handR && toCloth > 0.001) toWaist(fig.handR, tucked, toCloth)
+    if (fig.handR && toCloth > 0.001) { toWaist(fig.handR, tucked, toCloth); offHead(fig.handR.position, tucked, toCloth, handWas.current.R.y) }
     // (item 689: no hand across more than HAND_SPEED of their own frame a second (the game's): a pose put on at once (the scrub at the sink,
     // a stretch, the board's), a reach eased in a frame or two at double speed in a slow frame, and a hand went a metre in one frame (a
     // reach to a plate 1.07, the plater's 0.97, the scrub 0.72); a hand moving as it should (the scrub's own round 2.2, the knife 0.6) is
@@ -1490,7 +1491,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // metre in a frame; kept to it the way up first or out first, it keeps clear of a counter's edge as the reach itself does)
     if (fig.handL) limitHand(fig.handL, handWas.current.L, handWas.current.set, dt)
     if (fig.handR) limitHand(fig.handR, handWas.current.R, handWas.current.set, dt)
-    if (fig.handR && toCloth > 0.001) { offHead(fig.handR.position, tucked, toCloth); handWas.current.R.copy(fig.handR.position) }
+    if (fig.handR && toCloth > 0.001) { offHead(fig.handR.position, tucked, toCloth, fig.handR.position.y); handWas.current.R.copy(fig.handR.position) }
     handWas.current.set = true
     if (fig.fan && fig.handR) {
       const shown = cook && fanning.current
