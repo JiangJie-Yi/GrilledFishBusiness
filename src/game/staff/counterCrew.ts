@@ -1,0 +1,53 @@
+// Who at the counter does what (item 1409, the owner's 「櫃台總共可以雇用兩位。」「收銀員還有任務就是接電話外帶及外送平台的訂單。」): one there does it
+// all; with two, one's on the register and one on the tablet. Rules kept out of the 3D so they can be tested.
+
+/** the most at the counter on a shift, and how many the one-click hiring and the auto-run take on (the second's the player's to take on) */
+export const COUNTER_MAX = 2, COUNTER_WANT = 1
+/** the counter's two places, as they're filled: the chair behind the register, and the low stool along from it behind the tablet */
+export type CounterSeat = 'chair' | 'stool'
+export const COUNTER_SEATS: readonly CounterSeat[] = ['chair', 'stool']
+/** what there's to do at the counter: cash into the register and the change; a card on the reader and its invoice; the phone (a takeaway rung
+ * in, a delivery app's order); a takeaway's bag over the till */
+export type CounterJob = 'cash' | 'card' | 'phone' | 'bag'
+/** whose it is: one in the chair does it all; with someone on the stool (`stool`), by the tablet at the counter's open end, the cards, the phone and the
+ * bags are theirs (handed out at that end, game/guests/bagGive: the chair's turned for one with them there, its hands and the bag went through them), the
+ * money the chair's */
+export const seatFor = (job: CounterJob, stool: boolean): CounterSeat => (stool && job !== 'cash' ? 'stool' : 'chair')
+/** whether whose it is is sat there: if not, it waits for someone called round to stand in at the register */
+export const manned = (job: CounterJob, chair: boolean, stool: boolean) => (seatFor(job, stool) === 'stool' ? stool : chair)
+/** how long a payment takes with so many at the counter (×): with two, one's ringing up while the other does the rest of it */
+export const PAY_TWO = 0.8
+export const payPace = (crew: number) => (crew >= COUNTER_MAX ? PAY_TWO : 1)
+
+/** getting onto the stool from beside it (`k`, 0 stood by it .. 1 sat; off it the other way round): how far up, then how far over onto it */
+export const sideUp = (k: number) => ease(0, 0.62, k)
+export const sideOver = (k: number) => ease(0.36, 1, k)
+/** the chair's in before the stool's (its way's behind the stool, no wider than one): of the day's times to come in (`at`), those of the counter's
+ * (`ids`, as they're given their places) in that order */
+export function chairFirst(at: Map<string, number>, ids: readonly string[]) {
+  const mine = ids.filter((id) => at.has(id)), times = mine.map((id) => at.get(id)!).sort((a, b) => a - b)
+  mine.forEach((id, k) => { at.set(id, times[k]) })
+  return at
+}
+
+/**
+ * The one on the stool with nobody's card to take, at the tablet (the game's seconds): their hand out to it, a few touches of its screen, and back
+ * (`spell`: how many, and how long they rest after it; before the doors open, setting the day's menu up on it, hardly a rest between)
+ */
+export const TABLET = { out: 0.55, touch: 0.6, back: 0.55, least: 3, more: 3, rest: [6, 6], prep: [0.8, 1.4] } as const
+export const spellOf = (r: () => number, prep: boolean) => {
+  const n = TABLET.least + Math.floor(r() * TABLET.more), [least, more] = prep ? TABLET.prep : TABLET.rest
+  return { n, rest: least + r() * more }
+}
+/** where they are in a spell of `n` touches, `t` into it: how far their hand's out to the tablet (`reach`), which touch it's at (`at`: between two,
+ * on its way from the one to the next) and how far down on the glass (`down`); `reach` 0 before and after */
+export type TabletNow = { reach: number; at: number; down: number }
+const ease = (a: number, b: number, x: number) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k) }
+export const tabletEnd = (n: number) => TABLET.out + n * TABLET.touch + TABLET.back
+export function tabletAt(t: number, n: number, now: TabletNow): TabletNow {
+  const x = Math.min(n - 1e-6, Math.max(0, (t - TABLET.out) / TABLET.touch)), i = Math.floor(x), f = x - i, on = t > TABLET.out && t < TABLET.out + n * TABLET.touch
+  now.reach = ease(0, TABLET.out, t) * (1 - ease(tabletEnd(n) - TABLET.back, tabletEnd(n), t))
+  now.at = Math.min(n - 1, i + ease(0.55, 1, f))
+  now.down = on ? ease(0.08, 0.28, f) * (1 - ease(0.4, 0.58, f)) : 0
+  return now
+}

@@ -47,7 +47,11 @@ export const STOOL_PULL_S = 0.25, STOOL_STEP_S = 0.3, STOOL_SLIDE_S = 0.4, STOOL
 export const backOf = (st: { stool: THREE.Vector3; aisle: THREE.Vector3 }, out = new THREE.Vector3()) => out.copy(st.aisle).sub(st.stool).setY(0).normalize()
 /** (item 1342) a stool's way back, worked out in this for each stool every frame (Stools), read off at once */
 const STOOL_BACK = new THREE.Vector3()
-export type Shown = { payK?: number; payTray?: boolean; id: number; seat: number; phase: 'enter' | 'sit' | 'leave' | 'wcGo' | 'wcIn' | 'wcWash' | 'wcBack'; t: number
+export type Shown = { payK?: number;
+  /** (item 1409) how long their payment lasts, in its own time (game/money/invoice's paySpan); whether they've stepped up and it's settled, and whether
+   * their invoice is printed (till/paying's stepUp) */
+  paySpan?: number; payOn?: boolean; payPaper?: boolean
+  id: number; seat: number; phase: 'enter' | 'sit' | 'leave' | 'wcGo' | 'wcIn' | 'wcWash' | 'wcBack'; t: number
   /** (in a toilet) sat on it just now; whether they switched its light on going in (and so put it out after, if they're the last); their
    * way out from it to the washstand once they're up (and how far along it, in seconds walked) */
   wcSit?: boolean; wcLit?: boolean; wcOut?: { path: THREE.Vector3[]; len: number; t: number }

@@ -20,6 +20,8 @@ import { TILL_STATE, UTILITY, SINK, DRAIN_FLOW, TOILETS, CUBBY_OPEN, GRILL_SEATS
 import { crewChatTick } from '@/shops/grill/staff/crewTalk'
 import { closedArrive, closedTick } from '@/shops/grill/staff/closedTalk'
 import { arrivalsOf, talkersOf } from '@/game/staff/commute'
+import { chairFirst } from '@/game/staff/counterCrew'
+import { COUNTER_CREW, PAYING } from '@/shops/grill/till/paying'
 import { comingAfter, comingLater, crewChange, gettingReady, seatCrew, type Where } from '@/game/staff/handover'
 import { businessDay } from '@/game/world/weather'
 import { LET_GO, NEW_HERE, NOT_OPENED, OPEN_HOME, ROTA_OFF, STAND_IN_OFF } from '@/data/commuteLines'
@@ -155,7 +157,8 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
             // (faster in the deep night, and as their special skills make it (the owner's); resting, not below what a run of days leaves)
             // (at work, as they're about (the owner's): busy, tiring; standing by, hardly; slacking, getting a little back (data/staff's
             // workFatigue); the cashier idle while no one's paying)
-            if (working && w.role === 'cashier') idleTick(wid, TILL_STATE.k < 0, GAME_SPEED.value * 5)
+            // (item 1409: with two there, while it isn't theirs)
+            if (working && w.role === 'cashier') idleTick(wid, TILL_STATE.k < 0 || PAYING.seat !== (COUNTER_CREW.get(wid) ?? 'chair'), GAME_SPEED.value * 5)
             const fatigue = working ? workFatigue(st.fatigue, tireNow(w, LATE.on), activityOf(STAFF_IDLE.get(wid)), GAME_SPEED.value * 5 / 60)
               : Math.max(Math.min(st.fatigue, st.floor ?? 0), st.fatigue - restPerHour / 60 * GAME_SPEED.value * 5)
             if (w.skills?.length) STAFF_SKILLS.set(wid, w.skills)
@@ -189,7 +192,9 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         const c = getClock(), nowM = c.day * 1440 + c.minute
         const opened = aiRef.current.ai, wanted = wantedRef.current
         const coming = !opened && businessDay(c.day, c.minute) > lastOpenDay.current
-        const times = () => new Map([...arrivalsOf(wanted.map((w) => w.id), dutyDay(false), new Set(wanted.filter((w) => w.role === 'server').map((w) => w.id)))].map(([id, m]) => [id, c.day * 1440 + m]))
+        // (item 1409: the counter's two, the one in the chair first)
+        const times = () => chairFirst(new Map([...arrivalsOf(wanted.map((w) => w.id), dutyDay(false), new Set(wanted.filter((w) => w.role === 'server').map((w) => w.id)))].map(([id, m]) => [id, c.day * 1440 + m])),
+          wanted.filter((w) => w.role === 'cashier').map((w) => w.id))
         if (coming && c.minute >= 12 * 60 && PREP_CREW.day !== dutyDay(false)) {
           PREP_CREW.day = dutyDay(false)
           PREP_CREW.at = times()
@@ -237,6 +242,12 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
           }
           // (those still to come wait outside for those going out, in again one after another once they're gone)
           if (wayTaken()) for (const [id, at] of comingAfter(crew.filter((p) => LATE_IN.has(p.m.id) && !PREP_CREW.came.has(p.m.id)).map((p) => p.m), nowM)) { LATE_IN.set(id, at); PREP_CREW.at.set(id, at) }
+          // (item 1409: taken on for the counter while the one in its chair is still to come: after them)
+          if (next.added.some((m) => m.role === 'cashier')) {
+            const till = crew.filter((p) => p.m.role === 'cashier' && !p.off && !PREP_CREW.came.has(p.m.id)).sort((a, b) => a.place - b.place).map((p) => p.m.id)
+            chairFirst(PREP_CREW.at, till)
+            for (const id of till) if (LATE_IN.has(id)) LATE_IN.set(id, PREP_CREW.at.get(id)!)
+          }
           const hired = restockRef.current.hired[aiRef.current.shop] ?? {}, say = over ? talkersOf(next.off.map((m) => m.id), PREP_CREW.day) : null
           for (const m of next.off) if (!say || say.includes(m.id)) offWords.current.push({ id: m.id, pool: over ? NOT_OPENED : m.id.startsWith('house-') ? STAND_IN_OFF : hired[m.id] ? ROTA_OFF : LET_GO })
         }

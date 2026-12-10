@@ -9,11 +9,12 @@ import { HOVER } from '@/scene/interact/hoverGlow'
 import { DEPTS, newRegister, pressKey, REG_MODES, REG_TAG_TEXT, regFigure, setMode, settle, turnDrawerKey, type Receipt, type RegKey } from '@/game/money/register'
 import { keyHelp } from '@/data/registerKeys'
 import type { Lang } from '@/data/i18n'
-import { printSlip, RECEIPT } from '@/game/money/receipts'
 import { payTimes } from '@/game/money/till'
-import { LATE_GRIPE, POINTER_HINT, PRINTER, setPrinter, SUPPLIES, TILL_STATE } from '@/shops/grill/bar'
+import { RUNG_K, rungLines } from '@/game/money/invoice'
+import { POINTER_HINT, TILL_STATE } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
 import { coinRollMats, type CoinKind } from './Cash'
+import { slipOff } from './paying'
 import { sharedAudio } from '@/scene/interact/sfx'
 import { noiseBuffer } from '@/shops/grill/sounds/noiseBank'
 
@@ -42,12 +43,15 @@ export const REGISTER = {
 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __register?: typeof REGISTER }).__register = REGISTER
 
-/** what the displays read: the customer's bill while one's paying, otherwise the register's own */
-export const registerText = () => (TILL_STATE.k >= 0 ? TILL_STATE.text : REGISTER.state.display)
+/** whether a customer's paying on the register: cash (item 1409, the owner's 「收銀機跟平板是不同的」「如果是刷卡是僅有平版區」: a card's taken on the
+ * tablet, the register's keys and displays left as they are) */
+const ringing = () => TILL_STATE.k >= 0 && !TILL_STATE.card
+/** what the displays read: the customer's bill while one's paying cash, otherwise the register's own */
+export const registerText = () => (ringing() ? TILL_STATE.text : REGISTER.state.display)
 /** the word lit beside the figures (what they are), and the lock's mark when the drawer's locked */
 // (item 1356: the change once the cash key's pressed: by the change tray, as the cashier takes the note off it (game/money/till's payTimes))
 export const registerTag = () => {
-  const tag = TILL_STATE.k >= 0 ? (TILL_STATE.k < 0.32 ? '品項' : TILL_STATE.k < payTimes(TILL_STATE.tray).payIn || TILL_STATE.card ? '合計' : '找零') : REG_TAG_TEXT[REGISTER.state.tag]
+  const tag = ringing() ? (TILL_STATE.k < RUNG_K ? '品項' : TILL_STATE.k < payTimes(true).payIn ? '合計' : '找零') : REG_TAG_TEXT[REGISTER.state.tag]
   return REGISTER.state.drawerLocked ? `${tag} 鎖`.trim() : tag
 }
 /** the drawer won't come: it knocks against the lock */
@@ -353,7 +357,7 @@ export function drawReceipt(r: Receipt | null): number {
     g.fillStyle = '#222'
     g.textAlign = 'center'
     g.font = 'bold 15px "Noto Sans JP", "Yu Gothic", sans-serif'
-    g.fillText('闊野 日式烤魚', 85, 20)
+    g.fillText('火鉢居酒屋', 85, 20)
     g.font = 'bold 10px "Noto Sans JP", "Yu Gothic", sans-serif'
     g.fillText(KIND_TITLE[r.kind], 85, 35)
     g.font = '9px "Courier New", monospace'
@@ -399,15 +403,6 @@ export function drawReceipt(r: Receipt | null): number {
   return h / 200
 }
 
-/** a slip off the printer's roll (game/receipts): a spare roll put in from the stock when it's run out; false with none spare (no paper) */
-function slipOff() {
-  const spares = SUPPLIES.has(RECEIPT)
-  const r = printSlip(PRINTER.slips, spares < 0 ? Infinity : spares)
-  if (r.changed) SUPPLIES.take(RECEIPT, 1)
-  setPrinter(r.roll)
-  return r.printed
-}
-
 /** do what pressing a key does: the register's state, the beep, the drawer, the receipt */
 export function press(key: RegKey, now = new Date()) {
   REGISTER.pressed.set(key, performance.now())
@@ -436,8 +431,8 @@ type Ev = { stopPropagation: () => void; object: THREE.Object3D; nativeEvent: Ev
 
 /**
  * The keys and the mode lock: each key goes down under the finger and comes back up, beeps, and does what it does; the mode lock turns
- * OFF → REG → X → Z. While a customer's paying, the cashier's hands are on it: the keys go down as they ring the bill up, and the sale's
- * receipt is the one printed.
+ * OFF → REG → X → Z. While a customer's paying cash, the cashier's hands are on it: the keys go down as they ring the bill up, and the cash
+ * key settles it (their invoice, printed as it's pressed, is guestbar/register's).
  */
 export function RegisterKeys({ lang }: { lang: Lang }) {
   const { keys, keyList, keyHome, modeKey, drawerKey } = useRegisterModel()
@@ -458,39 +453,30 @@ export function RegisterKeys({ lang }: { lang: Lang }) {
   const knob = useRef(THREE.MathUtils.degToRad(-MODE_ANGLE.REG))
   useFrame((_, delta) => {
     const now = performance.now()
-    // (the cashier ringing a customer up: a department key for each dish, the drink, the subtotal, the cash key)
-    const k = TILL_STATE.k, pk = lastK.current
+    // (the cashier ringing a customer's cash up: a department key for each dish, the drink, the subtotal, the cash key; item 1409: a long bill's
+    // several to a press (game/money/invoice's rungLines), her hands on them: guestbar/register)
+    const k = ringing() ? TILL_STATE.k : -1, pk = lastK.current
+    // (one paying by card at the tablet: the change of the one before off the displays, not read as theirs)
+    if (TILL_STATE.k >= 0 && TILL_STATE.card && REGISTER.state.tag === 'CG') REGISTER.state = { ...REGISTER.state, display: '0', tag: '' }
     if (k >= 0) {
-      if (pk < 0) { rung.current = 0; TILL_STATE.slip = true }
-      const parts = TILL_STATE.parts
-      const n = Math.min(parts.length, Math.floor((k / 0.32) * parts.length) + 1)
-      if (k < 0.32 && n > rung.current) {
+      if (pk < 0) rung.current = 0
+      const parts = TILL_STATE.parts, n = rungLines(k, parts.length)
+      if (n > rung.current) {
         rung.current = n
         REGISTER.pressed.set(n > TILL_STATE.items ? 'D2' : 'D1', now)
         beep('ok')
       }
-      if (pk < 0.3 && k >= 0.3) {
-        // (the sale's settled: its receipt printed, the day's takings counted)
-        REGISTER.pressed.set('SUBTOTAL', now)
-        const lines = parts.map((amount, i) => ({ label: i < TILL_STATE.items ? DEPTS[0].name : DEPTS[1].name, amount, qty: 1 }))
-        const base = REGISTER.state.mode === 'REG' ? REGISTER.state : setMode(REGISTER.state, 'REG')
-        // (a card's sale settled as CHARGE: no cash tendered, the drawer left shut)
-        const { state, receipt } = settle(base, lines, TILL_STATE.card ? 0 : TILL_STATE.tender, TILL_STATE.card ? 'CHARGE' : 'CASH', new Date())
-        REGISTER.state = state
-        // (the customer's receipt: always given while the shop's open (the owner's: a key pressed by mistake mustn't change how the shop
-        // runs; the RCPT key's for sales rung up by hand), on a slip off the printer's roll; with the roll out and no spare, none, and the
-        // customer's put out by it (their visit's scored already: added to it))
-        TILL_STATE.slip = slipOff()
-        if (TILL_STATE.slip) { REGISTER.printLen = drawReceipt(receipt); REGISTER.printAt = -1 }
-        else LATE_GRIPE.add(TILL_STATE.payer, 'receipt')
-      }
+      if (pk < RUNG_K && k >= RUNG_K) { REGISTER.pressed.set('SUBTOTAL', now); beep('ok') }
       // (item 1356: by the change tray, as the cashier takes the note off it: game/money/till's payTimes)
-      const keyAt = payTimes(TILL_STATE.tray).payIn
+      const keyAt = payTimes(true).payIn
       if (pk < keyAt && k >= keyAt) {
-        REGISTER.pressed.set(TILL_STATE.card ? 'CHARGE' : 'CASH', now)
+        REGISTER.pressed.set('CASH', now)
         beep('ok')
+        // (the sale's settled, the day's takings counted)
+        const lines = parts.map((amount, i) => ({ label: i < TILL_STATE.items ? DEPTS[0].name : DEPTS[1].name, amount, qty: 1 }))
+        REGISTER.state = settle(REGISTER.state.mode === 'REG' ? REGISTER.state : setMode(REGISTER.state, 'REG'), lines, TILL_STATE.tender, 'CASH', new Date()).state
         // (the cashier unlocks the drawer to take the money: the key's turned upright; the bill goes into it (GuestBar3D, bar's payIn))
-        if (!TILL_STATE.card && REGISTER.state.drawerLocked) REGISTER.state = turnDrawerKey(REGISTER.state)
+        if (REGISTER.state.drawerLocked) REGISTER.state = turnDrawerKey(REGISTER.state)
       }
     }
     lastK.current = k

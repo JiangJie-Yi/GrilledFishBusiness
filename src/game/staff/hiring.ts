@@ -11,7 +11,7 @@ export type Rand = () => number
 
 /** how many come for each job at each shop: a good few to choose from for each place (the owner's: there were too few, four cooks for
  * the grill and three of the rest), the most for the grill (the cook in charge of it, the shop's own 師傅) and the floor (two places) */
-export const APPLICANTS: Record<Role, number> = { chef: 8, sous: 6, cashier: 5, server: 8, stock: 5 }
+export const APPLICANTS: Record<Role, number> = { chef: 8, sous: 6, cashier: 8, server: 8, stock: 5 }
 /** how likely each job's applicants are women */
 const WOMEN: Record<Role, number> = { chef: 0.3, sous: 0.4, cashier: 0.7, server: 0.55, stock: 0.35 }
 const AGES: Look['age'][] = ['young', 'middle', 'old']

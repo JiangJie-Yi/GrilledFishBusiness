@@ -1,0 +1,78 @@
+// A payment at the till beyond bar's TILL_STATE (item 1409): the carrier, the invoice, and who at the counter is at it. GuestBar3D's customers'
+// loop settles it as each steps up and moves it on; guestbar/register draws it and puts the hands to it; the register's keys, the tablet, the
+// reader and the crew follow it.
+import * as THREE from 'three'
+import { keep } from '@/game/system/hotKeep'
+import { invoiceTimes, payK, type InvoiceTimes } from '@/game/money/invoice'
+import { payTimes } from '@/game/money/till'
+import { manned, seatFor, type CounterSeat } from '@/game/staff/counterCrew'
+import { printSlip, RECEIPT } from '@/game/money/receipts'
+import { cashierIn, PRINTER, setPrinter, SUPPLIES, TILL_STATE } from '@/shops/grill/bar'
+
+/**
+ * The payment now (`u` its own time from as they stepped up, below 0 nobody paying: TILL_STATE.k is the same with the scan's time out,
+ * game/money/invoice's payK). Settled as they step up, the same to its end: whether their invoice goes onto their phone (`carrier`) and
+ * whether it's printed on paper (`paper`: no carrier, and paper to be had), how many are at the counter (`crew`) and whose payment it is
+ * (`seat`). `n`: how many invoices the shop's given so far, the number of the one this payment's
+ */
+export const PAYING = keep(import.meta.hot, 'PAYING', { u: -1, carrier: false, paper: false, crew: 1, seat: 'chair' as CounterSeat, n: 0,
+  /** this payment's slip has come off the roll (once, as it begins to print: slipOut) */
+  printed: false })
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __paying: PAYING })
+
+/** paper to be had: some left on the roll in the machines, or a spare roll (fewer than 0 of them: no end) */
+const paperIn = () => PRINTER.slips >= 1 || SUPPLIES.has(RECEIPT) !== 0
+/** one steps up to pay: what's settled for it */
+export function stepUp(carrier: boolean, card: boolean) {
+  const stool = stoolIn()
+  PAYING.carrier = carrier
+  PAYING.paper = !carrier && paperIn()
+  PAYING.crew = (cashierIn() ? 1 : 0) + (stool ? 1 : 0)
+  PAYING.seat = seatFor(card ? 'card' : 'cash', stool)
+  PAYING.printed = false
+  PAYING.n++
+}
+/** when things happen in the payment now */
+export const payingTimes = (): Readonly<InvoiceTimes> => invoiceTimes(TILL_STATE.card, PAYING.paper)
+/** the payment's own time, and the paying's (till's `k`) with it */
+export function payAt(u: number) {
+  PAYING.u = u
+  TILL_STATE.k = u < 0 ? -1 : payK(u, PAYING.carrier)
+}
+/** the register's drawer out before whoever's in the chair, or just about to be */
+export const drawerNear = () => {
+  const T = payTimes(true)
+  return TILL_STATE.drawer > 0 || (!TILL_STATE.card && TILL_STATE.k > T.payIn - 0.08 && TILL_STATE.k < T.drawerShut)
+}
+/** a slip off the roll (game/money/receipts): a spare roll put in from the stock when it's run out; false with none spare (no paper) */
+export function slipOff() {
+  const spares = SUPPLIES.has(RECEIPT)
+  const r = printSlip(PRINTER.slips, spares < 0 ? Infinity : spares)
+  if (r.changed) SUPPLIES.take(RECEIPT, 1)
+  setPrinter(r.roll)
+  return r.printed
+}
+
+/**
+ * The second at the counter (game/staff/counterCrew), on the low stool behind the tablet: their hands at a payment by card and how they turn and
+ * lean to it, as bar's PAY_HANDS are the chair's (guestbar/register puts them there); and when someone was last sat there (performance.now():
+ * roasting/crewWalk, staff/Boss), as bar's TAKEOUT_STAND.cashierAt is the chair's
+ */
+export const STOOL_HANDS = { on: false, left: new THREE.Vector3(), right: new THREE.Vector3(), turn: 0, lean: 0 }
+/** where one's hands rest at the counter, sat with nothing to do (the world; `on` once guestbar/register's put them there): the owner's in either seat (at
+ * his sides, one was in whoever sat next to him and went through the marble's edge as he turned round), the second's on the stool, the same as they bow and
+ * speak (held out before them, they went down with it, up to 2.1 cm into the marble) */
+export const COUNTER_REST: Record<CounterSeat, { on: boolean; left: THREE.Vector3; right: THREE.Vector3 }> = {
+  chair: { on: false, left: new THREE.Vector3(), right: new THREE.Vector3() }, stool: { on: false, left: new THREE.Vector3(), right: new THREE.Vector3() },
+}
+/** the cashiers on tonight, whose seat's whose (roasting/crewWalk, while they're on the list, in yet or not): the owner's is what's left of the two */
+export const COUNTER_CREW = keep(import.meta.hot, 'COUNTER_CREW', new Map<string, CounterSeat>())
+/** who's sat at the counter's places, for whose words are said there (a figure's id: '' nobody yet) */
+export const COUNTER_WHO = keep(import.meta.hot, 'COUNTER_WHO', { chair: '', stool: '', stoolAt: -1e9 })
+export const stoolIn = () => performance.now() - COUNTER_WHO.stoolAt < 800
+/** when whoever's in the chair last asked to be let by (performance.now(): off with the shop open, sat till the stool's free, then on their way behind it,
+ * no wider than one): whoever's on the stool gets down off it, done with what they're at (roasting/crewWalk, staff/Boss) */
+export const COUNTER_BY = { askedAt: -1e9 }
+export const askedBy = () => performance.now() - COUNTER_BY.askedAt < 300
+/** whether someone's sat who takes a payment by card, or one by cash (game/staff/counterCrew) */
+export const takesPay = (card: boolean) => manned(card ? 'card' : 'cash', cashierIn(), stoolIn())

@@ -6,6 +6,7 @@
 // list (app/domains/prep), the walks are the shop's (Roasting's crew, GuestBar3D's servers and stock keeper).
 import type { Role } from '@/data/staff'
 import { ARRIVE_FROM } from '@/game/staff/commute'
+import { COUNTER_MAX } from '@/game/staff/counterCrew'
 import { CLOSE_AT } from '@/game/world/hours'
 import { businessDay } from '@/game/world/weather'
 
@@ -17,7 +18,7 @@ export type Where = 'home' | 'coming' | 'in' | 'going' | 'gone'
 export type Placed<M extends Hand> = { m: M; place: number; off: boolean; going: boolean; late: boolean }
 
 /** how many places each job has (data/staff's STAFFING, the bar's two gates): no more of them are drawn at once */
-export const PLACES: Readonly<Record<Role, number>> = { chef: 1, sous: 1, server: 2, cashier: 1, stock: 1 }
+export const PLACES: Readonly<Record<Role, number>> = { chef: 1, sous: 1, server: 2, cashier: COUNTER_MAX, stock: 1 }
 /** the jobs whose next one may come in as the one before sets off: each is drawn by themselves, and they're out of the place long before the
  * other's across the room. The floor's servers and the stock keeper walk as the place they have (GuestBar3D's list, the stock room's one
  * keeper): theirs is free once they're out of the door */
@@ -45,7 +46,9 @@ export function seatCrew<M extends Hand>(want: readonly M[]): Placed<M>[] {
  * back if nothing's changed), `added` those come onto it (their time to come in still to be given them), `off` those told they're off now.
  * Wanted, they stay where they are; no longer wanted and in the shop, they're off: still at their place till they've finished up, then on
  * their way out, and off the list once they're gone; not come in yet, off it at once. Off and wanted again before they've set off, they stay;
- * after, they go first and come in anew. The new ones each take a place of their job's that's free
+ * after, they go first and come in anew. The new ones each take a place of their job's that's free. (Item 1409) the counter's second, alone there as
+ * the first sets off, moves up to the first's place, the chair at the register (one at the counter does it all, and the money's there), and anyone
+ * new waits for the stool; the chair's way out is behind it, no wider than one: they're down off it by then, letting the first by (roasting/crewWalk)
  */
 export function crewChange<M extends Hand>(was: readonly Placed<M>[], want: readonly M[], where: (id: string) => Where): { crew: Placed<M>[]; added: M[]; off: M[] } {
   const wanted = new Map(want.map((m) => [m.id, m]))
@@ -66,10 +69,12 @@ export function crewChange<M extends Hand>(was: readonly Placed<M>[], want: read
     crew.push({ ...p, off: true, going })
     changed = true
   }
+  const second = crew.findIndex((p) => p.m.role === 'cashier' && p.place > 0 && !p.off)
+  if (second >= 0 && !crew.some((p) => p.m.role === 'cashier' && p.place === 0 && !p.going)) { crew[second] = { ...crew[second], place: 0 }; changed = true }
   const had = new Set(was.map((p) => p.m.id))
   for (const m of want) {
     if (had.has(m.id)) continue
-    const taken = new Set(crew.filter((p) => p.m.role === m.role && !(p.going && FREE_AS_THEY_GO.has(m.role))).map((p) => p.place))
+    const taken = new Set(crew.filter((p) => p.m.role === m.role && !(p.going && FREE_AS_THEY_GO.has(m.role) && !(m.role === 'cashier' && second >= 0))).map((p) => p.place))
     let place = 0
     while (taken.has(place)) place++
     if (place >= PLACES[m.role]) continue

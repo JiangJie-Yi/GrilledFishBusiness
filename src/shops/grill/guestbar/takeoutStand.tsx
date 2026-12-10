@@ -7,6 +7,7 @@ import { useRiceTub } from '@/shops/grill/decor/Decor'
 import { inkModel } from '@/scene/render/inkHull'
 import { getEdit } from '@/shops/grill/edit'
 import { WARM_TUB_HOLDS, keptWarm } from '@/game/guests/takeout'
+import { BAG_GRIP } from '@/game/guests/bagGive'
 import { nameOver, TAKEOUT } from '@/shops/grill/bar'
 import { tick } from '@/scene/kit/speed'
 import { useRiderBag, useOwnLooks, fading } from './looks'
@@ -215,13 +216,8 @@ export const WarmTub = memo(function WarmTub() {
     </group>
   )
 })
-/** seconds: the cashier turning round to the stand (and back), taking the bag up, holding it out over the till to the customer */
-// (item 1134: held out a little longer, the customer's hand coming out to meet it and the bag going into it)
-export const STAND_TURN = 0.7, STAND_LIFT = 0.4, STAND_GIVE = 0.7
-/** (item 1134) how far down the bag hangs from the fist round its handles (blender/takeout.py: their tops 0.06 over its 0.15, the fold 0.012
- * proud, less the fist's grip): the bag's own units; and how it hangs turned from their facing (its broad sides to their side, as a bag's
- * carried) */
-export const BAG_GRIP = 0.205, HELD_BAG_TURN = Math.PI / 2
+/** (item 1134) how a bag hangs turned from their facing (its broad sides to their side, as a bag's carried), BAG_GRIP down from the fist round its handles */
+export const HELD_BAG_TURN = Math.PI / 2
 const HB_Q = new THREE.Quaternion(), HB_P = new THREE.Quaternion(), HB_V = new THREE.Vector3(), HB_UP = new THREE.Vector3(0, 1, 0)
 /** (item 1134) the turn in the world a bag hangs at from the group it's held in (FolkFigure's `held`, in the right hand): plumb, about the up
  * only, at their facing and HELD_BAG_TURN */

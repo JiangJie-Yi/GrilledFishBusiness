@@ -123,8 +123,9 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
   const drag = useDrag('office')
   // (a skill's label taken away with the office, if it was up when it shut)
   useEffect(() => () => setTip(null), [])
-  // (two shifts' worth of every job (game/shifts, the owner's); the wages are the shift on duty's)
-  const shiftRoles = roles.map((r) => ({ ...r, max: r.max * 2 }))
+  // (two shifts' worth of every job (game/shifts, the owner's), for the one-click hiring: one a shift at the counter (item 1409), where two may be,
+  // the second the player's to take on; the wages are the shift on duty's)
+  const shiftRoles = roles.map((r) => ({ ...r, max: (r.want ?? r.max) * 2 }))
   const onToday = (w: Worker) => !!hired[w.id] && worksOn(hired[w.id].shift, today)
   // (what they're paid now, raises and cuts in (item 370))
   const wages = people.filter(onToday).reduce((s, w) => s + (payOf ? payOf(w) : w.wage), 0)

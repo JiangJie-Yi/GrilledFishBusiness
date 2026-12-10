@@ -147,10 +147,18 @@ const ZH = {
   payThanks: (_id: number, k: number) => pick(k, ['謝謝招待，很好吃！', 'ごちそうさまでした！', '吃得好飽，謝謝老闆！', '下次再來！']),
   // (by the game's hour (the owner's: "late at night, mind the road" at half past eight in the morning; item 372: and at six in the evening):
   // data/lines' partOfDay)
-  cashierThanks: (bill: string, hour = 20) => `謝謝，一共 ${bill}。${({ morning: '祝您今天順利！', afternoon: '慢走喔！', evening: '慢走，歡迎再來！', late: '晚了，路上小心！' } as const)[partOfDay(hour)]}`,
+  // (item 1409: what it comes to is said once they've answered about their carrier; this, as they're off)
+  cashierThanks: (hour = 20) => `謝謝光臨，${({ morning: '祝您今天順利！', afternoon: '慢走喔！', evening: '慢走，歡迎再來！', late: '晚了，路上小心！' } as const)[partOfDay(hour)]}`,
+  /** (item 1409, the owner's 「然後會問要不要刷載具，這再加入一下」) at the till: the cashier asks for their carrier as they step up (Taiwan's e-invoice on their phone), they've one or want
+   * it on paper, what it comes to (read off their phone, or to be printed), and their invoice laid on the tray as a card's paid */
+  askCarrier: (_id: number, k: number) => pick(k, ['請問有載具嗎？', '您好，要刷載具嗎？', '請問發票要存載具嗎？']),
+  carrierYes: (_id: number, k: number) => pick(k, ['有，刷這個。', '有，麻煩你。', '要，存手機條碼。', '有載具，在這裡。']),
+  carrierNo: (_id: number, k: number) => pick(k, ['沒有，印出來就好。', '不用，給我紙本。', '沒有耶，幫我印出來。', '印紙本，我要對獎！']),
+  billIs: (bill: string, saved: boolean) => (saved ? `存好了，一共 ${bill}。` : `好的，一共 ${bill}。`),
+  invoiceHere: (card: boolean): string => (card ? '刷好了，這是您的發票。' : '這是您的發票。'),
   /** (item 1356) the cashier taking the customer's note off the change tray: what they've given (exactly the bill: said so), and, laying it on the tray, their change */
   cashTaken: (given: string, exact: boolean) => (exact ? `收您 ${given}，剛好，謝謝！` : `收您 ${given}。`),
-  changeBack: (change: string) => `找您 ${change}，請點收。`,
+  changeBack: (change: string, slip = false) => (slip ? `找您 ${change}，還有您的發票。` : `找您 ${change}，請點收。`),
   wcBack: (_id: number, k: number) => pick(k, [
     '呼～神清氣爽！滿血復活，繼續開吃！',
     '洗完手了，這撲鼻的炭烤香氣真受不了！',
@@ -280,9 +288,14 @@ const JA: typeof ZH = {
     'もう食べられない……大将、お勘定！',
   ]),
   payThanks: (_id: number, k: number) => pick(k, ['ごちそうさまでした！', 'おいしかったです！', 'お腹いっぱい、ありがとう！', 'また来ます！']),
-  cashierThanks: (bill: string, hour = 20) => `ありがとうございます、${bill}になります。${({ morning: '良い一日を！', afternoon: 'お気をつけて！', evening: 'またお越しください！', late: '夜道、お気をつけて！' } as const)[partOfDay(hour)]}`,
+  cashierThanks: (hour = 20) => `ありがとうございました。${({ morning: '良い一日を！', afternoon: 'お気をつけて！', evening: 'またお越しください！', late: '夜道、お気をつけて！' } as const)[partOfDay(hour)]}`,
+  askCarrier: (_id, k) => pick(k, ['電子レシートはお使いですか？', 'レシートのバーコードはお持ちですか？', 'レシートはスマホに入れますか？']),
+  carrierYes: (_id, k) => pick(k, ['はい、これで。', 'はい、お願いします。', 'スマホに入れてください。', 'バーコード、ここです。']),
+  carrierNo: (_id, k) => pick(k, ['いえ、紙でお願いします。', '紙のレシートをください。', '持ってないので、紙で。', '紙で。くじの番号を見たいので！']),
+  billIs: (bill, saved) => (saved ? `入りました。${bill}になります。` : `はい、${bill}になります。`),
+  invoiceHere: (card) => (card ? 'お済みです。こちらレシートです。' : 'こちらレシートです。'),
   cashTaken: (given: string, exact: boolean) => (exact ? `${given}ちょうどお預かりします。` : `${given}お預かりします。`),
-  changeBack: (change: string) => `${change}のお返しです。お確かめください。`,
+  changeBack: (change: string, slip = false) => (slip ? `${change}のお返しとレシートです。` : `${change}のお返しです。お確かめください。`),
   wcBack: (_id, k) => pick(k, [
     'ふぅ～すっきりした！さあ、焼き魚の続きを平らげるぞ！',
     'さっぱりした！香ばしい匂いに胃袋がまた刺激されるな！',
@@ -413,9 +426,14 @@ const EN: typeof ZH = {
     'I can’t eat another thing… check, please!',
   ]),
   payThanks: (_id: number, k: number) => pick(k, ['Thanks, that was great!', 'Gochisousama!', 'So full, thank you!', 'We will be back!']),
-  cashierThanks: (bill: string, hour = 20) => `Thank you, that is ${bill}. ${({ morning: 'Have a good day!', afternoon: 'Take care!', evening: 'Enjoy your evening!', late: 'Safe home tonight!' } as const)[partOfDay(hour)]}`,
+  cashierThanks: (hour = 20) => `Thank you for coming. ${({ morning: 'Have a good day!', afternoon: 'Take care!', evening: 'Enjoy your evening!', late: 'Safe home tonight!' } as const)[partOfDay(hour)]}`,
+  askCarrier: (_id, k) => pick(k, ['Do you have an e-invoice barcode?', 'Invoice to your phone?', 'Is the invoice going on your phone?']),
+  carrierYes: (_id, k) => pick(k, ['Yes, here.', 'Yes, please.', 'On my phone, thanks.', 'Here’s my barcode.']),
+  carrierNo: (_id, k) => pick(k, ['No, just print it.', 'On paper, please.', 'I don’t have one, print it please.', 'On paper: I want to check the lottery!']),
+  billIs: (bill, saved) => (saved ? `Got it. That’s ${bill}.` : `Sure. That’s ${bill}.`),
+  invoiceHere: (card) => (card ? 'All done. Here’s your invoice.' : 'Here’s your invoice.'),
   cashTaken: (given: string, exact: boolean) => (exact ? `${given}, exactly. Thank you!` : `Out of ${given}.`),
-  changeBack: (change: string) => `Here's your change, ${change}.`,
+  changeBack: (change: string, slip = false) => (slip ? `Here’s your change, ${change}, and your invoice.` : `Here's your change, ${change}.`),
   wcBack: (_id, k) => pick(k, [
     'Whew, refreshed and recharged! Back to the grilled fish feast!',
     'All washed up! That charcoal smoke aroma has my appetite roaring again!',

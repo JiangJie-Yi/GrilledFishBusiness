@@ -46,10 +46,10 @@ describe('data: every shop', () => {
     expect(MENU_MAX).toBe(40)
     for (const d of DISHES) expect(MENU_MIN[d.id]).toBeLessThanOrEqual(MENU_MAX)
   })
-  it('staffs two cooks, a server and a cashier at each shop', () => {
+  it('staffs two cooks, two servers, up to two at the counter (item 1409) and a stock keeper at each shop', () => {
     for (const d of DISHES) {
       const roles = ROLES[d.id]
-      expect(roles.map((r) => `${r.role}x${r.max}`).sort(), d.id).toEqual(['cashierx1', 'chefx1', 'serverx2', 'sousx1', 'stockx1'])
+      expect(roles.map((r) => `${r.role}x${r.max}`).sort(), d.id).toEqual(['cashierx2', 'chefx1', 'serverx2', 'sousx1', 'stockx1'])
     }
   })
   it('has the grill pairing for every grill food (or the default)', () => {

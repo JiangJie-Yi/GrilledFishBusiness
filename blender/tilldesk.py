@@ -8,7 +8,7 @@ Run:
 Writes public/models/tillDesk.glb and blender/tilldesk.blend.
 
 Frame: the till's own (+y up, the cashier at +z); each piece built round its own origin (the middle of its foot), as its group in the game
-stands it. Node names the game looks for: TillPens, TillPrinter, TillCardReader, TillBell, TillMat.
+stands it. Node names the game looks for: TillPens, TillPrinter, TillCardReader, TillBell, TillMat, TillScanner.
 """
 import math
 import os
@@ -161,6 +161,7 @@ M = {
     "hole": mat("DeskHole", "#060607", 0.6), "holeRing": mat("DeskHoleRing", "#3a3c40", 0.3, 0.8), "cable": mat("DeskCable", "#17171a", 0.4),
     "cableW": mat("DeskCableWhite", "#e9e9ec", 0.4),
     "stone": mat("CatStone", "#ffffff", 0.75, tex=stone_tex),
+    "scanner": mat("ScannerBody", "#2e3136", 0.45), "scanGlass": mat("ScannerGlass", "#4a1216", 0.1),
 }
 PEN_COLORS = ["#1f3f9c", "#c22a24", "#16171a", "#2f8a4a", "#e05a9c", "#f0e14a", "#7a4ab0", "#ef8a2a", "#1f9cc8", "#16171a", "#d0d4da"]
 
@@ -412,7 +413,8 @@ pc.append(box("ScissorPivot", (0.003, 0.003, 0.03), P(0.0, FLOOR + 0.125, 0.0), 
 nodes.append(node("TillPens", pc))
 
 # =====================================================================
-# The receipt printer: a pale thermal printer, its cover rounded over the paper roll at the back, the slip coming out of the slot
+# The receipt printer: a pale thermal printer, its cover rounded over the paper roll at the back, its slot before it (item 1409: the slip that
+# always stood out of it is the game's now, fed out as a card's paid: src/shops/grill/till/invoiceSlip.ts)
 # =====================================================================
 pr = []
 PW, PH, PD = 0.13, 0.085, 0.15
@@ -421,30 +423,10 @@ pr.append(box("PrinterBody", S(PW, PH - 0.012, PD - 0.004), P(0, 0.012 + (PH - 0
 # (the cover over the roll: the back two thirds of the top, a shade darker, its seam round it)
 pr.append(box("PrinterCover", S(PW - 0.012, 0.006, PD * 0.62), P(0, PH + 0.001, -PD * 0.15), M["printer"], bev=0.004))
 pr.append(box("PrinterSeam", S(PW - 0.008, 0.0012, 0.0015), P(0, PH + 0.0002, PD * 0.16), M["slot"]))
-# (the slot in front of the cover, its serrated cutter, and the slip of paper standing out of it, curling toward the cashier)
+# (the slot in front of the cover, and its serrated cutter)
 pr.append(box("PrinterSlot", S(PW * 0.72, 0.0014, 0.005), P(0, PH + 0.0003, PD * 0.2), M["slot"]))
 for k in range(18):
     pr.append(box(f"PrinterTooth{k}", (0.0018, 0.0016, 0.0012), P(-PW * 0.34 + k * PW * 0.68 / 17, PH + 0.001, PD * 0.2 + 0.003), M["steel"]))
-slip = bpy.data.objects.new("ReceiptSlip", None)
-bm = bmesh.new()
-segs = 10
-vs = []
-for i in range(segs + 1):
-    t = i / segs
-    y = PH + 0.001 + 0.05 * t
-    z = PD * 0.2 + 0.03 * t * t
-    vs.append((bm.verts.new(P(-0.028, y, z)), bm.verts.new(P(0.028, y, z))))
-for a, b in zip(vs, vs[1:]):
-    bm.faces.new((a[0], a[1], b[1], b[0]))
-me = bpy.data.meshes.new("ReceiptSlip")
-bm.to_mesh(me)
-bm.free()
-slip = bpy.data.objects.new("ReceiptSlip", me)
-bpy.context.collection.objects.link(slip)
-finish(slip, "ReceiptSlip", M["paper"])
-sl = slip.modifiers.new("Solidify", "SOLIDIFY"); sl.thickness = 0.0004
-apply_mods(slip)
-pr.append(slip)
 # (its lights (power, error, paper) and the feed button, on the front's top right; the cover's release lever on the left)
 for k, m_ in enumerate((M["green"], M["amber"], M["slot"])):
     pr.append(cyl(f"PrinterLed{k}", 0.0016, 0.0008, P(PW * 0.3 + k * 0.007, PH - 0.006, PD / 2 - 0.0003), m_, rot=(math.pi / 2, 0, 0), verts=12))
@@ -1123,6 +1105,51 @@ apply_mods(coin)
 bpy.data.objects.remove(hole_)
 mtree.append(coin)
 nodes.append(node("TillMoneyTree", mtree))
+
+# =====================================================================
+# The carrier's scanner (item 1409, the owner's 「然後會問要不要刷載具，這再加入一下，這部份是兩台都可以用。」): a little desk scanner for both
+# machines, on the stand's corner toward the customers: they hold their phone's barcode over it. A dark body, its top a little lower at the
+# customers' side, a glass window let into a black frame (the game lights it: red as it looks, green as it's read), 掃描載具 before it to them,
+# its lead down into a hole behind it. Low: the cashier's hand goes over it on its way to the change tray (register.tsx's WAY_Y)
+# =====================================================================
+sc = []
+SW, SH, SD, SF = 0.066, 0.026, 0.07, 0.021        # its width, its height at the back, its depth, its height at the customers' side (-z)
+bm = bmesh.new()
+_c = 0.005                                         # (its corners cut across: an octagon from above)
+_ring = [(-SW / 2 + _c, -SD / 2), (SW / 2 - _c, -SD / 2), (SW / 2, -SD / 2 + _c), (SW / 2, SD / 2 - _c), (SW / 2 - _c, SD / 2), (-SW / 2 + _c, SD / 2),
+         (-SW / 2, SD / 2 - _c), (-SW / 2, -SD / 2 + _c)]
+_top = lambda z: SF + (SH - SF) * (z + SD / 2) / SD  # noqa: E731
+_lo = [bm.verts.new(P(x, 0.0, z)) for x, z in _ring]
+_up = [bm.verts.new(P(x, _top(z) - 0.003, z)) for x, z in _ring]
+_in = [bm.verts.new(P(x * 0.93, _top(z * 0.93), z * 0.93)) for x, z in _ring]
+for k in range(8):
+    n = (k + 1) % 8
+    bm.faces.new((_lo[k], _lo[n], _up[n], _up[k]))
+    bm.faces.new((_up[k], _up[n], _in[n], _in[k]))
+# (its top in strips across it, none of them meeting in a point)
+for q in ((0, 1, 2, 7), (7, 2, 3, 6), (6, 3, 4, 5)):
+    bm.faces.new([_in[j] for j in q])
+bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+me = bpy.data.meshes.new("ScannerBody")
+bm.to_mesh(me)
+bm.free()
+o = bpy.data.objects.new("ScannerBody", me)
+bpy.context.collection.objects.link(o)
+sc.append(finish(o, "ScannerBody", M["scanner"], smooth_shade=False))
+# (on its top, lying with its slope: the window's frame, its glass a hair over it, the words before it)
+_tilt = math.atan2(SH - SF, SD)
+def on_top(x, z, up):
+    """a point `up` off the scanner's sloped top"""
+    return P(x, _top(z) + up * math.cos(_tilt), z - up * math.sin(_tilt))
+WIN, WZ = 0.042, 0.006
+sc.append(box("ScannerFrame", S(WIN + 0.008, 0.0012, WIN + 0.008), on_top(0, WZ, 0.0005), M["slot"], rot=(-_tilt, 0, 0)))
+bpy.ops.mesh.primitive_plane_add(size=WIN, location=on_top(0, WZ, 0.0014), rotation=(-_tilt, 0, 0))
+sc.append(finish(active(), "ScannerGlass", M["scanGlass"], smooth_shade=False))
+sc.append(DESK_PRINT.add(text("ScannerLabel", "掃描載具", 0.0098, M["white"], on_top(0, -0.0265, 0.0003), (_tilt, 0, math.pi), HAN_, res=8)))
+sc.append(tube("ScannerCable", [(0.0, 0.009, SD / 2 - 0.002), (0.0, 0.0085, SD / 2 + 0.006), (0.0, 0.0, SD / 2 + 0.0095), (0.0, -0.01, SD / 2 + 0.0095)], 0.0024, M["cable"], steps=2))
+sc.append(cyl("ScannerHole", 0.0062, 0.0008, P(0, 0.0004, SD / 2 + 0.0095), M["hole"], verts=12))
+nodes.append(node("TillScanner", sc))
+
 DESK_PRINT.finish()
 
 # =====================================================================
