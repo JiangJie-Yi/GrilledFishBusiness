@@ -24,8 +24,8 @@ import { atStair, carryTiltAt, drawnInTurn, onStair, shadowsCast, staffDoorOf, s
 import { STAIR_LOAD } from '@/game/staff/stairWay'
 import { stirCover } from '@/game/staff/sleepQuilt'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
-import { BAR_GATES, BOSS_BED, CAT_FEED, CAT_FIGHT, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, OWNER_GRILL, OWNER_OUT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
-  kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, SEATS_TAKEN, TAKEOUT_STAND, TILL, TILL_STATE, TILL_CASH, TILL_COUNT, cashierIn, BATH_NIGHT, BOSS_BATH, type BossBedWay, type DrinkId } from '@/shops/grill/bar'
+import { BAR_GATES, BOSS_BED, CAT_FEED, CAT_FIGHT, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, OWNER_GRILL, OWNER_OUT, SEATS_SAT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
+  inKitchen, kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, SEATS_TAKEN, TAKEOUT_STAND, TILL, TILL_STATE, TILL_CASH, TILL_COUNT, cashierIn, BATH_NIGHT, BOSS_BATH, type BossBedWay, type DrinkId } from '@/shops/grill/bar'
 import { BENCH_MARKS } from '@/shops/grill/guestbar/seats'
 import { PIECE_GROUPS } from '@/shops/grill/editor/Movable'
 import { dropGlow, HOVER } from '@/scene/interact/hoverGlow'
@@ -38,6 +38,7 @@ import { BOSS_BODY, bossWorn, layBeat, riseBeat, sleepsDown, wakesUp, shaken, sh
   behindDoorS, liftPose, LAY_S, LIE_STEP, type MorningBeat } from '@/game/staff/bossStamina'
 import { FOLD_BACK, bowOver, type Ahead } from '@/game/staff/futonBow'
 import { carryWay, type Flat } from '@/game/staff/carryWay'
+import { crossRoom } from '@/game/staff/directWay'
 import { CLAPS, PRAY_HOLD, morningPrayDue, prayBeat, prayHoldFor, prayerKind, prayerPick, praySFor, praysTonight } from '@/game/staff/bossPrayer'
 import { clapSound } from '@/shops/grill/sounds/restroomSound'
 import { footDust, newSteps } from '@/scene/effects/DustPuffs'
@@ -506,8 +507,13 @@ const PRAY_FORCE = { on: false, am: false }
 /** (item 1243) the calendar day he last went to the shrine of a morning, when he last tried (no way there yet: tried again a little later),
  * and when it first came due on this page: not till AM_SETTLE after (the page opened of a morning, he set off on its first frame, before
  * anything was drawn, the shop's places all still at the world's middle: his way worked out then took him to the wall across the room, and
- * he prayed to it) */
-const AM_PRAY = { day: -1, tried: -1e9, first: 0 }, AM_SETTLE = 4000
+ * he prayed to it).
+ * (item 1422, the owner's 「一開始老闆去拜拜的走路動線，記得別迂迴。」) Nor, from his place, before the shop's floor map's made (mapMade; since
+ * when he's waited for it, MAP_WAIT at the most): the page opened of a morning, he set off 4 to 6 s before it was, and with no map his way
+ * went by the middles of the two aisles and their corner, on past the shrine and back to it (19.2 m, with it 15.9) */
+const AM_PRAY = { day: -1, tried: -1e9, first: 0, noMap: 0 }, AM_SETTLE = 4000, MAP_WAIT = 90000
+/** (item 1422) whether the shop's floor map (roasting/bossBed's) is made: the bar stands on it (with none, nothing does) */
+const mapMade = () => !!BOSS_BED.frame && !!BOSS_BED.taken?.(BOSS_BED.frame.localToWorld(fromBar(GRILL_COUNTERS[0].at)), 0.1)
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __bossPray: PRAY_FORCE })
 /** (item 1201) where he stands to pray (the world's, on the floor PRAY_OFF out from the wall before the middle of the shrine's shelf) and the way
  * he faces there (toward the wall): the shrine's shelf (its editor piece, 'altar') and the staff's door beside it (its wall's face its plane,
@@ -1109,6 +1115,46 @@ function carryPlanOf(par: THREE.Object3D, at: { door: THREE.Vector3; front: THRE
   if (import.meta.env.DEV) (window as unknown as { __carryWay?: unknown }).__carryWay = way && { out: way.out, arc: way.arc, hits: way.hits, n: way.pts.length, pts: way.pts, input }
   return way ? way.pts.map((p) => par.worldToLocal(at3(p))) : null
 }
+/** (item 1422) the edge of the wooden step at his place: he's up on it till his middle's `on` past it, the flat of his round bottom, and down on
+ * the floor by `off`, the rest of it clear of the step's edge (the world's; his bottom as item 1391 measured it, game/staff/stairWay) */
+const STEP_EDGE = { on: 0.16, off: 0.31 }
+/**
+ * (item 1422, the owner's 「一開始老闆去拜拜的走路動線，記得別迂迴。」) his way home (the world's) from `here` to his place (`par`, his frame, its
+ * origin): BOSS_BED.home's, by the nearer of the bar's gates and round the kitchen's people, but the part of it across the room direct
+ * (game/staff/directWay), not out to the middle of the aisle and square in to the gate from there (with customers sat at the bar, as it was:
+ * round them); and on at its end into his place itself, up on its wooden step (`step`, BossAisle's). (The kitchen's way stops short of his
+ * place, 0.37 out: setting off along it the other way he was there in a frame, and down in the step.) Null with no way
+ */
+function homeWay(frame: THREE.Object3D, here: THREE.Vector3, par: THREE.Object3D, step?: BossAisle['step']) {
+  const place = par.localToWorld(new THREE.Vector3()), wsc = par.getWorldScale(CP_V).x || 1
+  // (called back as he's just setting off, in his notch still: straight in again)
+  const way = step && Math.hypot(here.x - place.x, here.z - place.z) < step.to * wsc + STEP_EDGE.off ? [here.clone()]
+    : BOSS_BED.home?.(frame.worldToLocal(here.clone()), frame.worldToLocal(place.clone()))?.map((p) => frame.localToWorld(p.clone()))
+  if (!way) return null
+  // (where it goes in at the gate: the first of it in the kitchen; before that the gate's mouth, and the middle of the aisle before it)
+  const i = way.findIndex((p) => inKitchen(GRILL_COUNTERS, toBar(frame.worldToLocal(p.clone())))), taken = BOSS_BED.taken, clear = BOSS_BED.clear
+  if (i > 1 && taken && clear && !SEATS_SAT.size) {
+    const mouth = way[i - 1], at = (p: Flat) => CP_V.set(p.x, mouth.y, p.z)
+    const across = crossRoom(here, { mouth, inside: way[i], most: mouth.distanceTo(way[i - 2]) }, { taken: (p, half) => taken(at(p), half), free: (p) => clear(at(p)) })
+    if (across) way.splice(0, i, ...across.map((p, k) => new THREE.Vector3(p.x, k ? mouth.y : here.y, p.z)))
+  }
+  way.push(place)
+  if (step) {
+    // (a point put in on it `d` before its end; its place in it)
+    const cut = (d: number) => {
+      let k = way.length - 1
+      for (; k > 1 && d > way[k].distanceTo(way[k - 1]); k--) d -= way[k].distanceTo(way[k - 1])
+      way.splice(k, 0, way[k].clone().lerp(way[k - 1], Math.min(1, d / (way[k].distanceTo(way[k - 1]) || 1))))
+      return k
+    }
+    cut(step.to * wsc + STEP_EDGE.off)
+    for (let k = cut(step.to * wsc + STEP_EDGE.on), y = place.y + step.h * wsc; k < way.length; k++) way[k].y = y
+  }
+  return way
+}
+/** (item 1422) a way across the room (BOSS_BED.route's) to its end from its last corner: the middle of the floor map's square its end is on,
+ * the last before it, left out (2 cm short of the shrine, he turned 126 degrees for those) */
+const toItsEnd = (way: THREE.Vector3[]) => way.filter((p, i) => i === 0 || i !== way.length - 2 || Math.hypot(p.x - way[i + 1].x, p.z - way[i + 1].z) > 0.1)
 
 /** `to`: the far end of his walk, in the frame he stands in (x, z), from his place at its origin, facing +z */
 /** a taste he's been asked for (Roasting, as the owner clicks something in the tasting bowl): where it is (world), and whether he's there
@@ -2723,21 +2769,25 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       if (!frame || !par || performance.now() - AM_PRAY.tried < 5000) return false
       AM_PRAY.first ||= performance.now()
       if (performance.now() - AM_PRAY.first < AM_SETTLE) return false
+      // (item 1422: from his place, once there's the shop's floor map to work his way out on)
+      if (!fromPlace || mapMade()) AM_PRAY.noMap = 0
+      else if (performance.now() - (AM_PRAY.noMap ||= performance.now()) < MAP_WAIT) return false
       AM_PRAY.tried = performance.now()
       const st = shrineStand(sceneNow)
       if (!st) return false
       const here = m.getWorldPosition(new THREE.Vector3())
       let wayW: THREE.Vector3[] | null = null
       if (fromPlace) {
-        const back = BOSS_BED.home?.(frame.worldToLocal(st.at.clone()), frame.worldToLocal(par.localToWorld(new THREE.Vector3()))) ?? null
+        const back = homeWay(frame, st.at, par, aisle?.step)
         // (item 1267, the owner's 「是我看錯嗎?」 over a picture of him in the air before the staff's door: where he stands to pray on the floor,
         // as the rest of his way is: shrineStand's is the shelf's middle, its height and all, and the way home from it keeps its first point as
         // it's given, so the last of his way there went up into the air and he prayed up there, 2.2 over the floor)
-        if (back && back.length >= 2) back[0].y = back[1].y
-        wayW = back && back.length >= 2 ? back.map((p) => frame.localToWorld(p.clone())).reverse() : null
+        if (back) back[0].y = back[1].y
+        wayW = back && back.reverse()
       } else {
         st.at.y = here.y
-        wayW = BOSS_BED.route?.(here, st.at)?.map((p) => p.clone().setY(here.y)) ?? null
+        const way = BOSS_BED.route?.(here, st.at)
+        wayW = way ? toItsEnd(way).map((p) => p.clone().setY(here.y)) : null
       }
       const end = wayW?.[wayW.length - 1]
       if (!wayW || wayW.length < 2 || !end || Math.hypot(end.x - st.at.x, end.z - st.at.z) > 0.3) return false
@@ -3050,7 +3100,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       const way = BOSS_BED.route(here, st.at)
       if (!way || way.length < 2 || way[way.length - 1].clone().setY(here.y).distanceTo(st.at) > 0.3) return false
       bd.goPts = bd.pts
-      bd.pts = way.map((p) => m.parent!.worldToLocal(p.clone().setY(here.y)))
+      bd.pts = toItsEnd(way).map((p) => m.parent!.worldToLocal(p.clone().setY(here.y)))
       bd.len = lengthOf(bd.pts); bd.d = 0; bd.t = 0; bd.claps = 0; bd.prayHold = undefined
       const f = m.parent.worldToLocal(st.at.clone().add(st.face)).sub(m.parent.worldToLocal(st.at.clone()))
       bd.prayYaw = Math.atan2(f.x, f.z)
@@ -3058,17 +3108,16 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       return true
     }
     // (item 1243: home from the shrine after the morning's prayer, or called home on his way there: his way home from where he is, by the
-    // bar's gate (BOSS_BED.home), those on it standing aside)
+    // bar's gate (homeWay), those on it standing aside)
     const amHome = () => {
       const frame = BOSS_BED.frame, par = m.parent
       if (!frame || !par) return false
-      const here = frame.worldToLocal(m.getWorldPosition(new THREE.Vector3()))
-      const place = frame.worldToLocal(par.localToWorld(new THREE.Vector3()))
-      const way = BOSS_BED.home?.(here, place) ?? [here, place]
-      bd.pts = way.map((p) => par.worldToLocal(frame.localToWorld(p.clone())))
+      const here = m.getWorldPosition(new THREE.Vector3())
+      const way = homeWay(frame, here, par, aisle?.step) ?? [here, par.localToWorld(new THREE.Vector3())]
+      bd.pts = way.map((p) => par.worldToLocal(p.clone()))
       bd.len = lengthOf(bd.pts); bd.d = 0; bd.t = 0
       bd.phase = 'back'; bd.home = true
-      BOSS_BED.wayW = way.map((p) => frame.localToWorld(p.clone()))
+      BOSS_BED.wayW = way
       return true
     }
     // (item 1287: whether a way of his to his futon came from his place (his fire, where he's put back as a way home ends): down from his bath
@@ -3257,7 +3306,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           // (item 1225: home with the plate, putting it down on his table: his table's at his way's end only if his place is at it)
           else if (bd.phase === 'back' && ct && (ct.has || (ct.stow > 0 && ct.stow < STOW_S))) { /* (the stow, above) */ }
           else {
-            bd.phase = 'off'; bd.home = false; bd.morning = false; BOSS_BODY.bed = 'off'; s.x = 0; s.z = 0; s.y = 0; s.phase = 0; s.t = 0
+            bd.phase = 'off'; bd.home = false; bd.morning = false; BOSS_BODY.bed = 'off'; s.x = 0; s.z = 0; s.y = aisle?.step?.h ?? 0; s.phase = 0; s.t = 0
+            // (item 1422: at his place up on its wooden step: down on the floor, in it, he was for a frame)
             // (item 1213: home from the till: off to his futon now if he's worn out, as he'd have been as the shop shut)
             if (tr) { tillTrip.current = null; if (sleepsDown(BOSS_BODY.fatigue)) TO_BED.now = true }
             // (item 1204: in from the cat)
