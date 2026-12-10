@@ -2,8 +2,10 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import {
   COAT_COLOURS, COAT_OFF_S, COAT_ON_S, STAND_SLOTS, UMB_COLOURS, UMB_IN_S, coatOf, coatOffBeat, coatOnBeat, freeSlot, gearOf, newCoatPose,
-  newUmbPose, umbInBeat, umbOutBeat, umbOutS, umbrellaOf, UMB_DOOR_S, UMB_TAKE_S,
+  newUmbPose, umbInBeat, umbOutBeat, umbOutS, umbrellaOf, UMB_DOOR_S, UMB_HAND, UMB_TAKE_S, furledHold, turnOverY,
 } from '@/game/guests/rainGear'
+import { DOOR_GROUND, DOOR_STOPS, doorStandY } from '@/game/world/doorGround'
+import { DOOR_LANE } from '@/shops/grill/bar'
 
 const ids = Array.from({ length: 400 }, (_, i) => i + 1)
 
@@ -31,6 +33,35 @@ feature('客人的傘與雨衣（第 623 項第三段）', () => {
       for (const id of ids) {
         expect(coatOf(id, true)).toBe(yellow)
         expect(coatOf(id, false)).not.toBe(yellow)
+      }
+    })
+  })
+
+  scenario('收起來的傘倒拿著走：傘尖在腳邊、離地一點點，不插進地板，也不插進前面那級石階（第 1431 項）', ({ then, and }) => {
+    // (a grown-up, a grandmother, a child: how many of the bar's units one of their figure's own is; the umbrella 0.455 from its grip to its point, 0.02 round)
+    const LONG = 0.455, held = [1, 0.93, 0.78].map((size) => { const k = 0.8227 * size; return { size, k, long: LONG / k, ...furledHold(LONG / k, 0.03 / k) } })
+    then('大人、老奶奶、小孩都一樣：傘尖就在身體正中間的旁邊，不在前面，離地 0.03', () => {
+      for (const h of held) {
+        expect(UMB_HAND.z - h.long * Math.sin(h.back), `${h.size}`).toBeCloseTo(0, 5)
+        expect((h.y - h.long * Math.cos(h.back)) * h.k, `${h.size}`).toBeCloseTo(0.03, 5)
+      }
+    })
+    and('甩傘時手往下頓一下（0.035），傘尖還是碰不到地', () => { for (const h of held) expect((h.y - 0.035 - h.long * Math.cos(h.back)) * h.k).toBeGreaterThan(0) })
+    and('傘身不切進他們自己的肚子（最寬的地方）', () => {
+      // (their widest ring: 0.2157 round, 0.2453 up, a grown-up's, in the bar's units: tests/bdd/door-ground's RINGS)
+      for (const h of held) {
+        const up = 0.2453 * h.size, z = UMB_HAND.z * h.k - (h.y * h.k - up) * Math.tan(h.back)
+        expect(Math.hypot(UMB_HAND.x * h.k, z), `${h.size}`).toBeGreaterThan(0.2157 * h.size + 0.02)
+      }
+    })
+    and('在門口把傘倒過來，傘尖從前面兩級石階與門檻的上面掃過，不插進去', () => {
+      const z0 = DOOR_LANE.wait + DOOR_STOPS.back, x = DOOR_LANE.x + 0.25
+      for (const h of held) for (let k = 0; k <= 1; k += 0.01) {
+        // (the hand from open over them, 0.86 up and 0.12 before them, and the umbrella's turn and its lean in over the head, as FolkFigure has them)
+        const turn = (Math.PI + h.back) * k + 0.12 * (1 - k), out = LONG * Math.cos(0.32 * (1 - k))
+        const z = z0 - (0.12 + (UMB_HAND.z - 0.12) * k) * h.k - out * Math.sin(turn), up = turnOverY(0.86, h.y, h.long, k) * h.k + out * Math.cos(turn)
+        const under = DOOR_GROUND.find((s) => x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1)!.top
+        expect(doorStandY(DOOR_LANE.x, z0, 'guest', h.size, 0, 0) + up - under, `${h.size} ${k.toFixed(2)}`).toBeGreaterThan(0)
       }
     })
   })
