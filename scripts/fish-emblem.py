@@ -1,13 +1,19 @@
-"""Writes the loading screens' emblem (a salt-grilled black sea bream over flames, in a gold-ringed medallion; cooked, its
+"""Writes the loading screens' emblem (a salt-grilled black sea bream over a charcoal fire, in a gold-ringed medallion; cooked, its
 eye an X and its mouth open, item 1230, changed at once, item 1289; item 1228,
 the owner's 「魚的樣子可參考」 a black seabream model: it was an ayu): src/ui/art/fishEmblem.ts
 and its rules, src/styles/fish-emblem.css. Both loading screens show it from there: the app's veil (ui/screens/LoadingScreen, cooked by
 --done) and index.html's first placeholder (raw), which vite.config.ts's bootLook writes into the page (item 798; this wrote it into
-index.html itself before). Run: python scripts/fish-emblem.py"""
+index.html itself before). The fire under it is a sheet of pictures (item 1450: scripts/loading_fire.py), stepped through here.
+Run: python scripts/fish-emblem.py"""
+import math
 import os
 import re
+import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.dont_write_bytecode = True
+from loading_fire import COLS, FRAMES, ROWS, SECS, X0, X1, Y0, Y1
 
 # colours raw -> cooked, mixed in CSS by --done (0..1)
 def mixc(raw, done):
@@ -81,6 +87,42 @@ def on_tail_edge(t):
     k = s - i
     return pts[i][0] + (pts[i + 1][0] - pts[i][0]) * k, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * k
 rays_t = ''.join(f'<path d="M214 100 L{on_tail_edge(i / 8)[0]:.1f} {on_tail_edge(i / 8)[1]:.1f}"/>' for i in range(9) if i != 4)
+# (item 1450, the owner's 「火的品質可以再提升」: the fire was three drops of two flat colours standing apart on nothing, each squeezed and leant
+# by itself, and lit nothing. Now a real fire's shapes (scripts/loading_fire.py's pictures, stepped through by .fe-fire, light added to the dark
+# behind it) over a bed of coals: lumps of charcoal, corners taken off, lit along their tops and ashy there, the heat showing between them and in
+# their cracks; the fire's light on the well behind it (.fe-hearth) and up under the fish (.fe-lit), both flickering)
+coal_seed = 11
+def rnd():
+    global coal_seed
+    coal_seed = coal_seed * 16807 % 2147483647
+    return coal_seed / 2147483647
+def r1(v):
+    return f'{v:.1f}'.removesuffix('.0')
+def lump(cx, cy, rx, ry, turn, n=8):
+    """a many-sided stone, each corner rounded off"""
+    P = []
+    for i in range(n):
+        a = (i + 0.25 * (rnd() - 0.5)) / n * math.pi * 2 + turn
+        k = 0.86 + rnd() * 0.22
+        P.append((cx + math.cos(a) * rx * k, cy + math.sin(a) * ry * k))
+    along = lambda a, b, k: (a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k)
+    at = lambda p: f'{r1(p[0])} {r1(p[1])}'
+    d = 'M' + at(along(P[0], P[1], 0.22))
+    for i in range(n):
+        a, b, c = P[i], P[(i + 1) % n], P[(i + 2) % n]
+        d += f'L{at(along(a, b, 0.78))}Q{at(b)} {at(along(b, c, 0.22))}'
+    return d + 'Z'
+def crack(x, y, w):
+    return 'M' + 'L'.join(f'{r1(x + dx * w)} {r1(y + (rnd() - 0.5) * j)}' for dx, j in ((-0.6, 5), (-0.1, 4), (0.15, 5), (0.55, 5)))
+COALS = [(92, 191.5, 10, 7), (108, 188.5, 11.5, 7.5), (127, 186.5, 12, 8), (148, 185.5, 12.5, 8.2), (169, 186, 12, 8), (189, 188, 11.5, 7.5), (206, 191.5, 10, 7),
+         (101, 197.5, 11, 7), (119, 196.5, 12.5, 7.8), (140, 196, 12.5, 8.2), (161, 196, 12.5, 8.2), (182, 197, 12, 7.8), (199, 198, 10.5, 7),
+         (130, 204, 12, 6.5), (152, 204.5, 12.5, 6.5), (173, 204, 11, 6)]
+LIT = COALS[:13]
+cracks = ''.join(crack(x, y, rx) for i, (x, y, rx, _) in enumerate(COALS) if i % 3 != 1)
+lumps = ''.join(f'<path d="{lump(x, y, rx, ry, rnd() * 3)}"/>' for x, y, rx, ry in COALS)
+tops = ''.join(f'<path d="M{r1(x - rx * 0.62)} {r1(y - ry * 0.62)}Q{r1(x)} {r1(y - ry * 1.02)} {r1(x + rx * 0.62)} {r1(y - ry * 0.62)}"/>' for x, y, rx, ry in LIT)
+ash = ''.join(f'<ellipse cx="{r1(x - rx * 0.1)}" cy="{r1(y - ry * 0.35)}" rx="{r1(rx * 0.5)}" ry="{r1(ry * 0.26)}"/>' for x, y, rx, ry in LIT)
+
 # (item 1236, the owner's 「外面的圓圈可以做成圓圈造型」「做成盤子造型」: the medallion a plate seen from over it: its rim from the well (r 88)
 # out to its lip (r 106), glazed amber, darker down its slope into the well, the glaze thin and the clay pale at its lip; a fine gold line round
 # the rim, the glaze's shine on it to the upper left and a faint one across; the well the dark ground the flames and the waves are in, as the
@@ -96,12 +138,17 @@ rays_t = ''.join(f'<path d="M214 100 L{on_tail_edge(i / 8)[0]:.1f} {on_tail_edge
 # line its edge, drawn over the flames' foot and under the fish (1.5 wide at 0.9, 1.1 at 0.75 on the white). The bamboo skewer's two
 # binding marks gone with it: the skewer itself never drawn (its gradient by its bounding box, and a line straight along has no height for
 # it to go by, so nothing's painted), its marks were left on the rim and would have hung in the air outside the medallion)
-svg = f'''<svg class="fish-emblem" viewBox="0 0 300 220" aria-hidden="true">
+# (item 1450: two drawings now, the fire's pictures between them: the well, its sea and the fire's light on them; the coals, the sparks, the gold
+# line, the fish and its steam. The picture's path is the page's own, /textures/…: Vite gives it the site's base in index.html, GrillingFish in
+# the app's)
+svg = f'''<svg class="fish-emblem fe-back" viewBox="0 0 300 220" aria-hidden="true">
 <defs>
 <radialGradient id="fe-disc" cx="0.5" cy="0.42" r="0.6"><stop offset="0" stop-color="#3a2416"/><stop offset="1" stop-color="#160d07"/></radialGradient>
 <linearGradient id="fe-body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:{BACK}"/><stop offset="0.45" style="stop-color:{SIDE}"/><stop offset="1" style="stop-color:{BELLY}"/></linearGradient>
-<linearGradient id="fe-flame" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ff5a1f"/><stop offset="0.6" stop-color="#ffa63a"/><stop offset="1" stop-color="#ffe08a"/></linearGradient>
-<linearGradient id="fe-flame2" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffb347"/><stop offset="1" stop-color="#fff2c4"/></linearGradient>
+<radialGradient id="fe-hearth" cx="150" cy="198" r="104" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ff9a3c" stop-opacity="0.7"/><stop offset="0.4" stop-color="#f2601c" stop-opacity="0.42"/><stop offset="0.72" stop-color="#a8320c" stop-opacity="0.18"/><stop offset="1" stop-color="#7a1f06" stop-opacity="0"/></radialGradient>
+<linearGradient id="fe-coal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6b3018"/><stop offset="0.3" stop-color="#2c130b"/><stop offset="1" stop-color="#0e0705"/></linearGradient>
+<linearGradient id="fe-heat" x1="0" y1="180" x2="0" y2="208" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffd98a"/><stop offset="0.45" stop-color="#ff8a2c"/><stop offset="1" stop-color="#c23408"/></linearGradient>
+<linearGradient id="fe-lit" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffac4a" stop-opacity="0.8"/><stop offset="0.2" stop-color="#ff8a34" stop-opacity="0.4"/><stop offset="0.5" stop-color="#ff7a2a" stop-opacity="0"/></linearGradient>
 <filter id="fe-soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.6"/></filter>
 <filter id="fe-mist" x="-60%" y="-60%" width="220%" height="220%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="18"/><feGaussianBlur stdDeviation="5"/></filter>
 <radialGradient id="fe-smoke"><stop offset="0" stop-color="#f4ead8" stop-opacity="0.55"/><stop offset="1" stop-color="#f4ead8" stop-opacity="0"/></radialGradient>
@@ -121,14 +168,17 @@ svg = f'''<svg class="fish-emblem" viewBox="0 0 300 220" aria-hidden="true">
 <circle cx="150" cy="110" r="95.6" fill="none" stroke="#000" stroke-width="3" opacity="0.3"/>
 <g clip-path="url(#fe-in)">
 <g class="fe-sea" fill="none" stroke="#c9a24a" stroke-width="1">{seigaiha}</g>
-<g class="fe-flames">
-<path class="fe-f1" d="M96 206 C88 176 104 160 112 146 C114 166 126 170 126 186 C126 196 118 206 96 206 Z" fill="url(#fe-flame)"/>
-<path class="fe-f2" d="M130 206 C118 168 142 150 150 128 C156 152 176 164 172 190 C170 200 160 206 130 206 Z" fill="url(#fe-flame)"/>
-<path class="fe-f3" d="M172 206 C166 182 182 168 190 152 C194 172 206 178 204 192 C202 200 194 206 172 206 Z" fill="url(#fe-flame)"/>
-<path class="fe-f2" d="M138 206 C134 186 146 174 150 160 C154 174 166 184 162 198 C160 204 152 206 138 206 Z" fill="url(#fe-flame2)" opacity="0.85"/>
-<path class="fe-f1" d="M104 206 C100 192 107 182 111 172 C113 184 119 190 117 199 C116 204 111 206 104 206 Z" fill="url(#fe-flame2)" opacity="0.7"/>
-<path class="fe-f3" d="M178 206 C175 194 182 186 189 176 C191 186 197 192 195 200 C194 204 189 206 178 206 Z" fill="url(#fe-flame2)" opacity="0.7"/>
+<circle class="fe-hearth" cx="150" cy="110" r="97" fill="url(#fe-hearth)"/>
 </g>
+</svg>
+<div class="fe-fire" aria-hidden="true"><i><img src="/textures/loading-fire.webp" decoding="sync" alt="" draggable="false"></i></div>
+<svg class="fish-emblem fe-front" viewBox="0 0 300 220" aria-hidden="true">
+<g clip-path="url(#fe-in)">
+<path class="fe-heat" d="M80 190C98 181 126 178 150 177.5C174 178 202 181 220 190C212 204 180 210 150 210C120 210 88 204 80 190Z" fill="url(#fe-heat)"/>
+<g fill="url(#fe-coal)" stroke="#1a0b05" stroke-width="0.9">{lumps}</g>
+<g fill="none" stroke="#ff9a48" stroke-width="0.7" stroke-linecap="round" opacity="0.75">{tops}</g>
+<g fill="#b9a698" opacity="0.2">{ash}</g>
+<path class="fe-heat" d="{cracks}" fill="none" stroke="#ff9d44" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"/>
 <g class="fe-sparks" fill="#ffd27a">{sparks}</g>
 </g>
 <circle cx="150" cy="110" r="97.5" fill="none" stroke="url(#fe-gold)" stroke-width="1.5" opacity="0.9"/>
@@ -160,6 +210,7 @@ svg = f'''<svg class="fish-emblem" viewBox="0 0 300 220" aria-hidden="true">
 <g class="fe-bars" fill="url(#fe-char)" filter="url(#fe-soft)">{bars}</g>
 <g class="fe-bars" fill="#2a1206" opacity="0.7">{blisters}</g>
 <ellipse class="fe-browned" cx="150" cy="132" rx="76" ry="16" fill="url(#fe-glow)"/>
+<rect class="fe-lit" x="60" y="50" width="160" height="92" fill="url(#fe-lit)"/>
 <path d="M76 98 C110 84 170 82 214 96" fill="none" stroke="url(#fe-sheen)" stroke-width="12" opacity="0.6"/>
 <ellipse cx="97" cy="101" rx="9" ry="14" fill="url(#fe-cheek)"/>
 <path d="M86 75 C104 62 132 56 160 59 C182 63 198 74 210 88" fill="none" stroke="#fff" stroke-width="1.3" stroke-linecap="round" opacity="0.22"/>
@@ -201,13 +252,24 @@ svg = re.sub(r'\n', '', svg)
 # mouth at once at 85% (they were faded one into the other from 72% to 92%, the two eyes seen through each other on the way, a pale ring round
 # a dark pupil); the cooked one its X alone (a pale disc was under it); the raw eye still white round its dark pupil, as a fresh fish's is
 # (made dark for a while, and the owner asked 「魚眼怎是黑的」: the ring to go was the one seen on the way and the disc, not the eye's white))
-CSS = """.fish-emblem { width: min(300px, 64vw); height: auto; margin-bottom: -10px; overflow: visible; filter: drop-shadow(0 12px 22px rgb(0 0 0 / 0.5));
+# (item 1450: the fire's box the well's (a circle: its own round clip is the compositor's), the sheet in a window in it a picture's size, moved by
+# a whole picture at a time: one thing moved by one transform, so it goes on while the page is held up reading the models, as the rest does)
+def pc(a, b):
+    return f'{a / b * 100:.3f}%'
+steps = ' '.join(f'{k / FRAMES * 100:.4g}% {{ transform: translate({-(k % COLS) * 100 / COLS:.4g}%, {-(k // COLS) * 100 / ROWS:.4g}%); }}' for k in range(FRAMES)).replace('(-0%', '(0%').replace(' -0%', ' 0%')
+CSS = """.fish-emblem { width: min(300px, 64vw); height: auto; margin-bottom: -10px; overflow: visible;
   --fe-cooked: clamp(0, calc((var(--done, 0) - 0.85) * 10000), 1); }
+.fish-emblem.fe-back { position: absolute; left: 0; top: 0; filter: drop-shadow(0 12px 22px rgb(0 0 0 / 0.5)); }
+.fish-emblem.fe-front { position: relative; }
+.fe-fire { position: absolute; left: FIRE_L; top: FIRE_T; width: FIRE_W; aspect-ratio: 1; border-radius: 50%; overflow: hidden; pointer-events: none;
+  mix-blend-mode: screen; }
+.fe-fire i { position: absolute; left: 0; top: FIRE_UP; width: 100%; aspect-ratio: FIRE_BOX; overflow: hidden; }
+.fe-fire img { position: absolute; left: 0; top: 0; width: FIRE_COLS; max-width: none; height: auto; will-change: transform; animation: fe-fire FIRE_S step-end infinite; }
+.fish-emblem .fe-hearth { animation: fe-flare 2.3s ease-in-out infinite; }
+.fish-emblem .fe-lit { animation: fe-flare 1.7s ease-in-out infinite; }
+.fish-emblem .fe-heat { animation: fe-flare 3.1s ease-in-out infinite; }
 .fish-emblem .fe-eye-raw, .fish-emblem .fe-mouth-shut { opacity: calc(1 - var(--fe-cooked)); }
 .fish-emblem .fe-eye-done, .fish-emblem .fe-mouth-open { opacity: var(--fe-cooked); }
-.fish-emblem .fe-flames path { transform-box: fill-box; transform-origin: 50% 100%; animation: fe-flick 1.1s ease-in-out infinite alternate; }
-.fish-emblem .fe-f2 { animation-duration: 0.8s !important; animation-delay: -0.3s !important; }
-.fish-emblem .fe-f3 { animation-duration: 1.3s !important; animation-delay: -0.6s !important; }
 .fish-emblem .fe-sea { animation: fe-sea 3s linear infinite; }
 .fish-emblem .fe-row { animation: fe-roll 3.6s ease-in-out infinite; }
 .fish-emblem .fe-sparks circle { opacity: 0; animation: fe-spark 2.4s ease-out infinite; }
@@ -217,13 +279,18 @@ CSS = """.fish-emblem { width: min(300px, 64vw); height: auto; margin-bottom: -1
 .fish-emblem .fe-browned { opacity: var(--done, 0); }
 .fish-emblem .fe-crust { opacity: calc(0.2 + var(--done, 0) * 0.7); }
 .fish-emblem .fe-salt { opacity: calc(0.35 + var(--done, 0) * 0.6); }
-@keyframes fe-flick { 0% { transform: scale(1, 1); } 50% { transform: scale(0.94, 1.08) skewX(2deg); } 100% { transform: scale(1.04, 0.95) skewX(-2deg); } }
+@keyframes fe-fire { FIRE_STEPS }
+@keyframes fe-flare { 0%, 100% { opacity: 0.86; } 18% { opacity: 1; } 34% { opacity: 0.78; } 52% { opacity: 0.95; } 70% { opacity: 0.8; } 84% { opacity: 1; } }
 @keyframes fe-spark { 0% { opacity: 0; transform: translate(0, 0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx, 0), -70px); } }
 @keyframes fe-sea { to { transform: translateX(-22px); } }
 @keyframes fe-roll { 50% { transform: translateY(-3px); } }
 @keyframes fe-bob { 50% { transform: translateY(-2px) rotate(-0.8deg); } }
 @keyframes fe-steam { 0% { opacity: 0; transform: translateY(14px) scale(0.6); } 30% { opacity: 0.9; } 100% { opacity: 0; transform: translateY(-26px) scale(1.5, 1.3); } }
-@media (prefers-reduced-motion: reduce) { .fish-emblem * { animation: none !important; } }"""
+@media (prefers-reduced-motion: reduce) { .fish-emblem *, .fe-fire img { animation: none !important; } }"""
+WIDE = X1 - X0
+for name, v in (('FIRE_L', pc(X0, 300)), ('FIRE_T', pc(110 - WIDE / 2, 210)), ('FIRE_W', pc(WIDE, 300)), ('FIRE_UP', pc(Y0 - (110 - WIDE / 2), WIDE)),
+                ('FIRE_BOX', f'{WIDE} / {Y1 - Y0}'), ('FIRE_COLS', f'{COLS * 100}%'), ('FIRE_STEPS', steps), ('FIRE_S', f'{SECS}s')):
+    CSS = re.sub(rf'\b{name}\b', lambda _: v, CSS)
 
 ts = ('// (written by scripts/fish-emblem.py: edit it there and run it, not here)\n'
       f'export const FISH_EMBLEM = {repr(svg)}\n')
