@@ -253,7 +253,7 @@ feature('老闆走進員工門後，看得到他沿著樓梯走上二樓', () =>
       for (const z of [0, 0.1, 2]) expect(bounceLeft(z)).toBeCloseTo(0, 9)
       for (let z = -0.5; z <= 0.2; z += 0.002) expect(Math.abs(bounceLeft(z + 0.03) - bounceLeft(z))).toBeLessThan(0.101)
     })
-    and('房間裡往前傾著走、跑照舊，不墊高', () => { for (const z of [-Infinity, -2, -0.3]) expect(heelLift(0.26, z)).toBe(0) })
+    and('房間裡往前傾著走、跑，樓梯這邊不墊：店裡跑步的墊高是第 1441 項的（bossGait 的 footLift）', () => { for (const z of [-Infinity, -2, -0.3]) expect(heelLift(0.26, z)).toBe(0) })
   })
 
   scenario('抱著被子仰著上樓（第 1440 項）：一階一階把自己抬上去，圓底貼著踏板，不陷進去、也不懸空', ({ given, then, and }) => {
