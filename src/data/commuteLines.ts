@@ -36,6 +36,36 @@ export const OPEN_HOME: Lines = {
   ja: ['お疲れさまです～！ホール開けます！', '店長、お疲れさまです！コーヒー買ってきました、今日もよろしくお願いします！', 'みなさんお疲れさまです、卓の調味料を補充してきます。'],
   en: ["Hi, everyone~! I'll get the floor open!", 'Hi, boss! Picked up coffee on the way. Here we go again!', "Hello, all. I'll top up the condiments on the counters first."],
 }
+/** (item 1393) the shop's own server or second cook, in for the getting ready, as someone's hired for their job: off home */
+export const STAND_IN_OFF: Lines = {
+  zh: ['老闆找到人啦？那代班就到這裡，我先走囉！', '有新夥伴來了，代班的我先回去，大家加油！', '那就交給新來的囉，老闆，有需要再叫我！'],
+  ja: ['店長、人が見つかったんですね。代わりはここまで、お先です！', '新しい仲間が来るなら安心です。お先に失礼します！', 'あとは新しい方にお任せします。また呼んでくださいね！'],
+  en: ["Found your people, boss? Then I'm done standing in!", "New hands on the way? I'll head home, good luck!", 'Over to the new ones, then. Call me if you need me!'],
+}
+/** (item 1393) one of the staff in already, the rota changed and today no longer their day */
+export const ROTA_OFF: Lines = {
+  zh: ['今天換別人上班嗎？那我先回去囉！', '班表改了？那我先下班，下次見！'],
+  ja: ['今日は交代ですね。お先に失礼します！', 'シフト変わったんですね。じゃあ、また次の日に！'],
+  en: ["Someone else's day now? I'll head home, then!", 'The rota changed? See you on my next day!'],
+}
+/** (item 1393) one of the staff let go while they're in: what they're at finished, then out */
+export const LET_GO: Lines = {
+  zh: ['……我知道了。這段時間謝謝大家照顧。', '我把手邊的做完就走，大家保重。'],
+  ja: ['……わかりました。今までお世話になりました。', '手元を片付けたら失礼します。みなさん、お元気で。'],
+  en: ['...I understand. Thank you all for everything.', "I'll finish this and go. Take care, everyone."],
+}
+/** (item 1393) closing time come and the shop never opened: those in for its getting ready off home */
+export const NOT_OPENED: Lines = {
+  zh: ['今天沒開店啊……那我先回去囉，老闆早點休息！', '就當放一天假吧，明天見！'],
+  ja: ['今日はお休みでしたか……では、お先に失礼します！', '一日休みをもらったと思って。また明日！'],
+  en: ["So we never opened... I'll head home. Get some rest, boss!", "I'll call it a day off. See you tomorrow!"],
+}
+/** (item 1393) someone hired while the shop's got ready or open, as they come in for the first time */
+export const NEW_HERE: Lines = {
+  zh: ['大家好，我今天開始上班，請多指教！', '老闆好！我是新來的，馬上幫忙！', '第一天上班，有什麼要做的都交給我！'],
+  ja: ['はじめまして、今日からお世話になります！', '店長、新人です！すぐ手伝います！', '初日です。何でも言ってください！'],
+  en: ["Hi, everyone! It's my first day, nice to meet you!", "Hi, boss! I'm the new one. I'll get right to it!", 'First day on the job. Give me anything!'],
+}
 /** coming in at the front door to a dark shop, on the way to the switch by the door (the owner's) */
 export const LIGHTS_ON: Lines = {
   zh: ['店裡好暗，來開燈吧！', '怎麼黑漆漆的，我先開個燈。'],

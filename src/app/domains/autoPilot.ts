@@ -347,8 +347,10 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
       say(T.autoHired(hires.length, autoK()))
       return
     }
-    // (and the rota made out by itself (game/shifts' arrange): A, then B, the best on both where a shift's short of hands)
-    {
+    // (and the rota made out by itself (game/shifts' arrange): A, then B, the best on both where a shift's short of hands. Item 1393: not with
+    // the day's crew in: a moment after the hiring, some of those just in at the door were off again and others on in their place; each new one
+    // is on the shift that's short already (staff's shiftFor), and it's made out once the day's over)
+    if (!ON_DUTY.coming.size && ![...ON_DUTY.in.keys()].some((id) => !ON_DUTY.out.has(id))) {
       const want: Record<string, Shift> = {}
       for (const r of ROLES[d.id] ?? []) Object.assign(want, arrange((CANDIDATES[d.id] ?? []).filter((w) => w.role === r.role && mine[w.id]).sort((a, b) => valueOf(b) - valueOf(a)), r.max))
       if (Object.entries(want).some(([id, k]) => (mine[id]?.shift ?? 'A') !== k)) {

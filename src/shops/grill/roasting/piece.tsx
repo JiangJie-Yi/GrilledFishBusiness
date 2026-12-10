@@ -13,7 +13,7 @@ import type { GuestView } from '@/game/types'
 import { BAMBOO_WARE, wareGeometry } from '@/shops/grill/kitchen/ware'
 import { type DrinkId } from '@/shops/grill/bar'
 import { PLATE_R } from './tuning'
-import { type CrewMember } from './kitchen'
+import { type CrewAt } from './kitchen'
 import { wareOnce } from './tools'
 import { type Looks, type Bites } from './pieceLook'
 import type { PlateSpot } from '@/game/service/plateSize'
@@ -261,7 +261,7 @@ export type RoastingProps = {
   bar?: boolean
   /** who's hired to help the owner (the head chef): a second chef, a sous chef */
   /** who's on the staff here (each drawn at their place while the shop is open) */
-  crew?: CrewMember[]
+  crew?: CrewAt[]
   /** what's said is in this language, with these names for the food */
   lang?: Lang
   names?: Record<string, string>

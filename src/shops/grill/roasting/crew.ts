@@ -12,7 +12,7 @@ import { type Piece } from './piece'
 import { PIT_LIFT, UP_AXIS, ringFootR } from './hearth'
 import { surfaceY } from '@/game/kitchen/coalPile'
 import { worldMark } from '@/scene/render/hiddenMatrices'
-import { COOK_TABLE, type CrewMember, KITCHEN_YAW, fromBar, toBar, floorAt, SOUS_AT, WALK_LAY, BOARD_COOK_AT, BOARD_COOK_YAW, HEARTH_ZONES } from './kitchen'
+import { COOK_TABLE, type CrewAt, KITCHEN_YAW, fromBar, toBar, floorAt, SOUS_AT, WALK_LAY, BOARD_COOK_AT, BOARD_COOK_YAW, HEARTH_ZONES } from './kitchen'
 
 /**
  * The crew's way home once the shop's shut and empty (Roasting's frame), each from their place: past the table's end (between it and the
@@ -616,7 +616,8 @@ export function chefWay(home: THREE.Vector3, to: THREE.Vector3) {
 /** how long sitting down onto a seat (or getting up off it) takes (the shop's seconds), and how high over the straight way up they step */
 export const SIT_S = 0.7
 export const SIT_HOP = 0.08
-export function crewPlaces(crew: CrewMember[]) {
+/** (item 1393: each at their own place (handover's Placed), one on their way home still at the place they're leaving while the next comes in to it) */
+export function crewPlaces(crew: CrewAt[]) {
   const c0 = GRILL_COUNTERS[0]
   const onFloor = (v: THREE.Vector3) => toGrillScene(v).setY(GRILL_OFFSET.y)
   const spots: Record<Role, { at: THREE.Vector3; yaw: number }[]> = {
@@ -631,13 +632,10 @@ export function crewPlaces(crew: CrewMember[]) {
     // (the servers are on the floor with the customers, and walk: GuestBar3D draws them)
     server: [],
   }
-  const used: Partial<Record<Role, number>> = {}
   return crew.flatMap((m) => {
-    const k = used[m.role] ?? 0
-    used[m.role] = k + 1
-    const spot = spots[m.role][k]
+    const spot = spots[m.role][m.place]
     // (the first cashier sits on the till's chair: GuestBar3D's Register marks its seat)
-    const seat = m.role === 'cashier' && k === 0 ? 'cashier-seat' : undefined
+    const seat = m.role === 'cashier' && m.place === 0 ? 'cashier-seat' : undefined
     return spot ? [{ m, ...spot, way: crewWayOut(m.role, spot.at), seat }] : []
   })
 }

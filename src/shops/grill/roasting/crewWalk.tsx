@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { tick } from '@/scene/kit/speed'
 import { TRAY_AT } from '@/scene/people/StaffFigure'
 import { commuteOf, delayOf, paceOf, unit } from '@/game/staff/commute'
-import { COMMUTERS, makeTrip, tripStep, turnToward, type Trip } from '@/shops/grill/staff/commuteWalk'
+import { COMMUTERS, makeTrip, mayTurnBack, offTrip, tripStep, turnBack, turnToward, type Trip } from '@/shops/grill/staff/commuteWalk'
 import { atStair, drawnInTurn, onStair, shadowsCast, staffDoorOf, stairTurn, stairWayUp } from '@/shops/grill/staff/stairTrip'
 import { STAFF_W } from '@/shops/grill/dining/staffDoor'
 import { STAIR_GAIT } from '@/game/staff/stairWay'
@@ -15,7 +15,7 @@ import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { fromTray, takeRice } from '@/game/kitchen/rice'
 import type { Role } from '@/data/staff'
 import { FREEZER, FREEZER_HELD } from '@/shops/grill/decor/Decor'
-import { TAKEOUT_STAND, BAG_HANDS, PAY_HANDS, TILL_PREP } from '@/shops/grill/bar'
+import { TAKEOUT_STAND, BAG_HANDS, PAY_HANDS, TILL_PREP, TILL_STATE } from '@/shops/grill/bar'
 import { keepsHands, tillReach } from '@/game/staff/tillHands'
 /** (item 1134) how far the cashier leans out over the till as she holds a takeaway's bag out to its customer (radians) */
 const GIVE_LEAN = 0.2
@@ -27,7 +27,7 @@ const GIVE_LEAN = 0.2
 const SEAT_BEND = 0.15, WAIST_BEND = 0.55, SAT_TIP = 0.07, SEAT_ROUND = 0.57, SEAT_FROM = 0.07, SEAT_TO = 0.12
 /** (item 1382) the cashier's figure's body (StaffFigure's, its tip and its squash as it's drawn this frame), found once */
 const FIG_BODY = new WeakMap<THREE.Object3D, THREE.Object3D>()
-import { SHOP, clockIn, comeInNow, idleTick, paceOfStaff } from '@/game/world/shopState'
+import { LATE_IN, SHOP, clockIn, comeInNow, idleTick, paceOfStaff } from '@/game/world/shopState'
 import { aisleCornerOf, aisleOf, FIGURES, STAFF_DOOR_HOLD, CUBBY_KICK, KITCHEN_ROUTE, PLATER_OUT, HELPER_OUT, FETCHER, RICE, genkanY, ONIGIRI_TRAY, staffWayOut, doorOutOf, alongPath, pathLength, KITCHEN_FOLK, BAR_GATES, gateOf, GRILL_COUNTERS, GRILL_SCALE } from '@/shops/grill/bar'
 import { CHEF_SCALE, fromBar, toBar, floorAt } from './kitchen'
 import { CHEF_TRIP, prepOf, takeOf, inHandFrom, freezerLid, freezerGrip, freezerWay, freezerHold, FZ_CLEAR_WALK, storeSpot, SACK_MOUTH, SACK_ACROSS, SACK_HAND_GAP, SACK_BEND, SACK_HANDS, SACK_LIFT_AT, SACK_CLEAR_WALK, ARRIVE_TURN, sackLift, chefWay, SIT_S, SIT_HOP } from './crew'
@@ -69,8 +69,9 @@ function atTill(o: THREE.Object3D, seated: boolean, prep = false) {
   o.userData.handsKeep = keepsHands(r) ? true : undefined
 }
 
-export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, children }: { id: string; role: Role; at: THREE.Vector3; yaw: number; way: THREE.Vector3[]; seat?: string; round?: boolean
-  fetcher?: boolean; children: React.ReactNode }) {
+/** `off` (item 1393): no longer wanted today, someone else on the list in their place (game/staff/handover): what they're at finished, then home */
+export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, off = false, children }: { id: string; role: Role; at: THREE.Vector3; yaw: number; way: THREE.Vector3[]; seat?: string; round?: boolean
+  fetcher?: boolean; off?: boolean; children: React.ReactNode }) {
   const g = useRef<THREE.Group>(null)
   const trip = useRef<{ way: THREE.Vector3[]; len: number; gone: number } | null>(null)
   /** (one who sits (the cashier): how far they're sat down on their seat from their place on the floor beside it, 0 stood there .. 1 sat; and
@@ -320,11 +321,28 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, childre
     if (tr.done) { o.userData.fade = 1; o.userData.nod = 0; o.userData.stretch = false }
     return tr.done
   }
+  /** (item 1393) off today, whether they go now: set off already; or done with what they were at (a round of the orders, out with plates or
+   * for the floor, a customer's money or their bag at the till); on their way in still, turned back the way they came */
+  const offNow = () => {
+    const tr = commute.current
+    if (tr?.dir === 'out') return true
+    if (!arrived.current) {
+      if (!tr || !mayTurnBack(id)) return false
+      commute.current = turnBack(tr)
+      SHOP.walking.add(id)
+      return true
+    }
+    if (PLATER_OUT.id === id || HELPER_OUT.id === id || (fetcher && CHEF_TRIP.phase !== 'idle')) return false
+    return seat !== 'cashier-seat' || (TILL_STATE.k < 0 && !PAY_HANDS.on && TAKEOUT_STAND.give === 0 && TAKEOUT_STAND.turn < 0.01)
+  }
   useFrame((_, dt) => {
     const o = g.current
     if (!o) return
     stairBack.current = -Infinity
-    if (!SHOP.leaving) {
+    // (item 1393: the second cook changing over with the shop open, one on his way out, the next on his way in: the orders wait in their stores
+    // for him (they came out onto the board by themselves with no one there to fetch them))
+    if (fetcher && SHOP.open && !SHOP.leaving && (off || !arrived.current)) { CHEF_TRIP.seenAt = performance.now(); FETCHER.id = id }
+    if (!SHOP.leaving && !(off && offNow())) {
       gone.current = 0
       stayFrom.current = null
       path.current = null
@@ -341,7 +359,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, childre
           const w = how === 'walk' ? wayOf(placeOf().clone(), o) : null
           // (item 1391: down the stair from its top first, living upstairs: the staff door's plane on the way the other way round)
           const st = wayStair.current
-          if (w && w.length > 2) commute.current = makeTrip(id, 'in', w.reverse(), SHOP.open ? delayOf(id, SHOP.day + 0.5) * 0.8 : 0.2, paceOf(id), st !== undefined ? w.length - 1 - st : undefined)
+          if (w && w.length > 2) commute.current = makeTrip(id, 'in', w.reverse(), SHOP.open && !LATE_IN.has(id) ? delayOf(id, SHOP.day + 0.5) * 0.8 : 0.2, paceOf(id), st !== undefined ? w.length - 1 - st : undefined)
           else { arrived.current = true; clockIn(id, minutesNow()) }
           // (living upstairs: off down the stair up there as they set off (item 339))
           if (commuteOf(role, id) === 'dorm') { DORM_LIFE.downAt.set(id, performance.now()); DORM_LIFE.upAt.delete(id) }
@@ -458,7 +476,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, childre
     // three a customer kept on for their food (item 1008) was still in the till's queue, rung up by someone else six minutes on. The cashier
     // stays sat at the till while anyone's still in the room (paying, or still to: SHOP.inRoom), at most TILL_STAY of the game's minutes
     // after the others set off, the till working as ever; the shop shut once they're out (SHOP.walking))
-    if (seat === 'cashier-seat' && seatAt.current && !commute.current && sat.current >= 1) {
+    if (SHOP.leaving && seat === 'cashier-seat' && seatAt.current && !commute.current && sat.current >= 1) {
       const c = getClock(), nowM = c.day * 1440 + c.minute
       if (stayFrom.current === null) stayFrom.current = nowM
       if (SHOP.inRoom > 0 && nowM - stayFrom.current < TILL_STAY) {
@@ -484,13 +502,13 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, childre
     if (fetcher) { CHEF_TRIP.phase = 'idle'; CHEF_TRIP.keys = []; CHEF_TRIP.shape = -1; trip.current = null; o.userData.carry = o.userData.prep = false; FETCHER.busy = false }
     if (!commute.current || commute.current.dir !== 'out') {
       const w = wayOf(o.position.clone().setY(way[0].y), o)
-      commute.current = makeTrip(id, 'out', w, delayOf(id, SHOP.day), paceOf(id), wayStair.current)
+      commute.current = SHOP.leaving ? makeTrip(id, 'out', w, delayOf(id, SHOP.day), paceOf(id), wayStair.current) : offTrip(id, w, wayStair.current)
       SHOP.walking.add(id)
     }
     if (stepCommute(o, dt)) {
       // (through the staff door, living upstairs: on the stair up there now (item 339))
       // (item 1244: and their turn in the bath tonight booked)
-      if (SHOP.walking.has(id) && commuteOf(role, id) === 'dorm') { DORM_LIFE.upAt.set(id, performance.now()); DORM_LIFE.downAt.delete(id); bathAfterWork(id) }
+      if (SHOP.walking.has(id) && commuteOf(role, id) === 'dorm') { DORM_LIFE.upAt.set(id, performance.now()); DORM_LIFE.downAt.delete(id); if (SHOP.leaving) bathAfterWork(id) }
       SHOP.walking.delete(id)
     }
   })

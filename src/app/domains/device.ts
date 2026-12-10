@@ -77,7 +77,7 @@ export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
     const roleName: Record<Role, [string, string, string]> = { chef: ['二廚', '二番手', 'Second cook'], sous: ['三廚', '追い回し', 'Third cook'], server: ['外場', 'ホール', 'Server'],
       cashier: ['收銀', 'レジ', 'Cashier'], stock: ['倉儲', '仕入れ', 'Stock'] }
     const tag = (r: Role, name: string) => `${roleName[r]?.[lang === 'ja' ? 1 : lang === 'en' ? 2 : 0] ?? ''} ${name}`.trim()
-    SPEAKERS.clear()
+    // (none taken off it: one let go says goodbye and walks out by their name still (item 1393))
     const bossRole = lang === 'ja' ? '店主' : lang === 'en' ? 'Owner' : '老闆'
     // (the owner's own name after it, unless they've kept the default (老闆 老闆))
     const boss = owner && owner !== '老闆' ? `${bossRole} ${owner}` : bossRole

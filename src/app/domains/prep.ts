@@ -4,6 +4,8 @@ import { useRef, useState, useEffect } from 'react'
 import { SUPPLIES } from '@/shops/grill/bar'
 import { CHARCOAL, crateRefill, dabFrom, supplyName, seasonId } from '@/game/stock/supplies'
 import { tl } from '@/data/i18n'
+import { dutyList, seatCrew, type Placed } from '@/game/staff/handover'
+import { HOUSE_CHEF, HOUSE_SERVER, type CrewAt, type CrewMember } from '@/shops/grill/roasting/kitchen'
 import type { Seasoning } from '@/data/recipes'
 import type { ShopCore } from '@/app/core/shop'
 import type { KitchenCore } from '@/app/core/kitchen'
@@ -23,18 +25,17 @@ export function usePrep(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
   const aiRef = useRef({ ai, crew: shiftNow, shop: DISHES[active].id })
   aiRef.current = { ai, crew: shiftNow, shop: DISHES[active].id }
   // (item 1117: who comes in before the shop opens: the shift coming (as it's shut), and the shop's own server and cook where none's hired of
-  // them (Scene's HOUSE_SERVER, Roasting's HOUSE_CHEF); item 1237: the floor's servers first of them (game/staff/commute's arrivalsOf), the
+  // them (HOUSE_SERVER, HOUSE_CHEF: handover's dutyList); item 1237: the floor's servers first of them (game/staff/commute's arrivalsOf), the
   // bar to wipe all along and its papers to lay before the doors open)
-  const [prepIds, prepFirst] = (() => {
-    const ws = staffOf(DISHES[active].id), ids = ws.map((w) => w.id), first = new Set(ws.filter((w) => w.role === 'server').map((w) => w.id))
-    if (!first.size) { ids.push('house-server'); first.add('house-server') }
-    if (!ws.some((w) => w.role === 'chef')) ids.push('house-chef')
-    return [ids, first] as const
-  })()
-  const prepIdsRef = useRef(prepIds)
-  prepIdsRef.current = prepIds
-  const prepFirstRef = useRef(prepFirst)
-  prepFirstRef.current = prepFirst
+  const wanted: CrewMember[] = dutyList(staffOf(DISHES[active].id).map((w) => ({ id: w.id, role: w.role, look: w.look })), HOUSE_SERVER, HOUSE_CHEF)
+  const wantedRef = useRef(wanted)
+  wantedRef.current = wanted
+  /** (item 1393, the owner's 「原本一樓的兩位員工會突然消失在從門口走進」) the day's crew as they're drawn, place by place (game/staff/handover):
+   * stepped once a second (shopSim's clock) while anyone's in, whoever's off the list today walking out and whoever's new walking in; null with
+   * nobody in, the list as it stands. Drawn as the list stood, those in were gone where they stood the moment it changed */
+  const [crewDay, setCrewDay] = useState<Placed<CrewMember>[] | null>(null)
+  const crewDayRef = useRef(crewDay)
+  const crewNow: CrewAt[] = (crewDay ?? seatCrew(wanted)).map(({ m, ...p }) => ({ ...m, ...p }))
   /** (item 1117) the day's getting ready under way (its staff coming in, the shop not open yet); the calendar day the shop last opened on; who's
    * said good morning as they came in */
   const [prep, setPrep] = useState(false)
@@ -87,6 +88,6 @@ export function usePrep(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
   const lastRound = useRef<Record<string, number>>({})
   /** each shop's stock as the stock keeper left it at their last round (item 343): what's gone since is what's being used */
   const roundLeft = useRef<Record<string, Record<string, number>>>({})
-  return { aiRef, lastRound, prep, prepIdsRef, prepFirstRef, prepRef, prepSaid, restockRef, roundLeft, setPrep }
+  return { aiRef, crewDayRef, crewNow, lastRound, prep, prepRef, prepSaid, restockRef, roundLeft, setCrewDay, setPrep, wantedRef }
 }
 export type PrepPart = ReturnType<typeof usePrep>

@@ -4,8 +4,8 @@
 // GuestBar3D's servers and stock keeper) steps its own along in its own frame; where they all are in the world is kept here, to keep apart.
 // (Item 1391: those who live upstairs, by the staff's door, not faded: on up the stair behind it past the nod, and down it coming in.)
 import * as THREE from 'three'
-import { FADE_S, NOD_S, yieldTo } from '@/game/staff/commute'
-import { clockIn, clockOut, comingIn, STAFF_TALK, SWITCH_SPOT } from '@/game/world/shopState'
+import { delayOf, FADE_S, NOD_S, paceOf, yieldTo } from '@/game/staff/commute'
+import { clockIn, clockOut, comingIn, ON_DUTY, ON_WAY, PREP_CREW, STAFF_TALK, SWITCH_SPOT } from '@/game/world/shopState'
 import { crewWord } from '@/game/world/speechPace'
 import { minutesNow } from '@/ui/kit/clockStore'
 import { getLights, pressLightSwitch } from '@/scene/render/lightsStore'
@@ -13,8 +13,9 @@ import { LIGHTS_ON } from '@/data/commuteLines'
 import type { Lang } from '@/data/i18n'
 import { lightSwitchSound } from '@/shops/grill/sounds/restroomSound'
 
-/** where everyone on their way is just now (the world), and which way they're going, by id */
-export const COMMUTERS = new Map<string, { p: THREE.Vector3; go: THREE.Vector3 }>()
+/** where everyone on their way is just now (the world), and which way they're going, by id (item 1393: `trip`, one of the staff's walk in or out;
+ * not the owner's round of the lanterns) */
+export const COMMUTERS = new Map<string, { p: THREE.Vector3; go: THREE.Vector3; trip?: boolean }>()
 
 export type Trip = {
   id: string
@@ -32,6 +33,9 @@ export type Trip = {
   nod: number
   /** going out: how long (s) they've been in the doorway, fading */
   door?: number
+  /** (item 1393) off today with others coming in (offTrip): not set off till those on their way in are in at their places; how long (s) they've
+   * waited for them */
+  lets?: number
   /** (item 1391) a way on up the stair behind the staff's door or down it first (those who live upstairs): its point a step before the door
    * (its index; going out the nod's there, turned back to the room, then on through the door and up the stair, not faded out; coming in, down
    * from the top of the stair and through the door to it and on, not faded in), and how far along the way that is */
@@ -53,6 +57,24 @@ export function makeTrip(id: string, dir: 'out' | 'in', way: THREE.Vector3[], wa
   if (dir === 'in') comingIn(id)
   const st = stair !== undefined && stair > 0 && stair < way.length - 1 ? stair : undefined
   return { id, dir, way, len: lengthOf(way), d: 0, t: 0, wait, pace, nod: 0, done: false, last: null, stair: st, toDoor: st !== undefined ? lengthOf(way.slice(0, st + 1)) : undefined }
+}
+/** (item 1393) one off today with the shop going on without them, out along `way` from their place: each at their own moment after what they were
+ * at's done, as at its shutting, and after those on their way in are in (shopState's ON_WAY) */
+export const offTrip = (id: string, way: THREE.Vector3[], stair?: number): Trip => ({ ...makeTrip(id, 'out', way, delayOf(id, PREP_CREW.day), paceOf(id), stair), lets: 0 })
+/** how long (s) they wait for them at the most */
+const LETS_MOST = 30
+/** (item 1393) one on their way in no longer wanted today: whether they turn back there (turnBack), no one else coming in behind them to walk into;
+ * else on to their place first, and out from there */
+export const mayTurnBack = (id: string) => { for (const x of ON_DUTY.coming) if (x !== id) return false; return true }
+/** (item 1393) one on their way in no longer wanted today: turned round where they are and back out the way they came */
+export function turnBack(tr: Trip): Trip {
+  // (off at the light switch by the door: from there; and the switch let go for the next one in)
+  const p = tr.lamp && tr.lamp.phase !== 'done' ? tr.lamp.pos.clone() : along(tr.way, tr.d).p
+  if (SWITCH_SPOT.by === tr.id) SWITCH_SPOT.by = ''
+  let left = tr.d, i = 1
+  while (i < tr.way.length - 1 && left > tr.way[i].distanceTo(tr.way[i - 1])) { left -= tr.way[i].distanceTo(tr.way[i - 1]); i++ }
+  const back = [p, ...tr.way.slice(0, i).reverse()], st = tr.stair
+  return makeTrip(tr.id, 'out', back, 0.3, tr.pace, st !== undefined && st < i ? back.length - 1 - st : undefined)
 }
 /** a point and the way's direction so far along it */
 function along(w: THREE.Vector3[], d: number) {
@@ -99,6 +121,13 @@ export const turnSmooth = turnToward
  */
 export function tripStep(tr: Trip, dt: number, speed: number, world: (v: THREE.Vector3) => THREE.Vector3): TripPose {
   tr.t += dt
+  // (item 1393: the way's taken, for those who'd go the other way along it; and one off today stood by till those on their way in are by)
+  if (!tr.done) {
+    const now = performance.now()
+    if (tr.lets !== undefined && tr.d === 0 && now - ON_WAY.in < 250 && tr.lets < LETS_MOST) { tr.lets += dt; tr.t = Math.min(tr.t, tr.wait * 0.3) }
+    if (tr.dir === 'in') ON_WAY.in = now
+    else ON_WAY.out = now
+  }
   const n = tr.way.length
   // (the last stretch going out, the first coming in: through the doorway)
   // (item 1391: by the staff's door, the stair behind it: from its plane on up it going out, down it to there coming in)
@@ -141,7 +170,7 @@ export function tripStep(tr: Trip, dt: number, speed: number, world: (v: THREE.V
     }
   }
   tr.last = me
-  COMMUTERS.set(tr.id, { p: me, go })
+  COMMUTERS.set(tr.id, { p: me, go, trip: true })
   // (through the doorway at an easy pace, slower than across the room)
   const inDoor = tr.dir === 'out' ? atDoor : tr.d < inLen
   tr.d = Math.min(tr.len, tr.d + dt * speed * tr.pace * slow * (inDoor ? 0.7 : 1))
@@ -207,7 +236,7 @@ function lampStep(tr: Trip, dt: number, speed: number, world: (v: THREE.Vector3)
   if (L.phase === 'done') return null
   const pose = (walking: boolean, yaw: number | null, nod = 0): TripPose => {
     const w = world(L.pos.clone())
-    COMMUTERS.set(tr.id, { p: w, go: new THREE.Vector3() })
+    COMMUTERS.set(tr.id, { p: w, go: new THREE.Vector3(), trip: true })
     return { p: L.pos.clone(), yaw, vis: 1, shown: true, nod, stretch: false, walking }
   }
   const walkTo = (to: THREE.Vector3) => {

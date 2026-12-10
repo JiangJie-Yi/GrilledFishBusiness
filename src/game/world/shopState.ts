@@ -51,20 +51,50 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
  * opens). App sets it as the getting ready begins and keeps who's on duty from then (ON_DUTY begun afresh then, not again at the opening)
  */
 export const PREP_CREW = keep(import.meta.hot, 'PREP_CREW', { day: -1, at: new Map<string, number>(), came: new Set<string>() })
-if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __prepCrew: PREP_CREW })
+/** (item 1393, the owner's 「原本一樓的兩位員工會突然消失在從門口走進」) those put on the day's list since its getting ready began, or with the
+ * shop open (hired, or the rota changed), and when each comes in (the game's minutes from day 0; game/staff/handover's comingLater, App's):
+ * with no time of their own they were unseen till the shop opened, and stood at their place at once if it was open */
+export const LATE_IN = keep(import.meta.hot, 'LATE_IN', new Map<string, number>())
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __prepCrew: PREP_CREW, __lateIn: LATE_IN })
 /** (item 1117) how long past their time someone's taken to have come in while the time was skipped over (the next working day's button):
  * there at their place, not walking in all together from the door */
 export const ARRIVE_LATE = 2
+/** (item 1393) the same for one of LATE_IN: only as the time's skipped over, not for the minutes a second of the game sped up goes by */
+export const LATE_SKIPPED = 30
+/** (item 1393) the one way between the door and the staff's places (no room on it for two to pass: the gate by the till, the aisle past the cats'
+ * stand), when (performance.now()) anyone of them last went a step along it coming in, and going out or ready to (commuteWalk's tripStep); and when
+ * the last of LATE_IN set off in. Those going out go first, once those on it are in; those coming in wait outside till they're out */
+export const ON_WAY = keep(import.meta.hot, 'ON_WAY', { in: -1e9, out: -1e9, late: -1e9 })
+/** how long (ms) after the last one's out the next comes in; how long one on their way out counts with no frame drawn (a slow one); how far apart
+ * two of LATE_IN come in at the least, however fast the clock goes */
+const WAY_CLEAR_MS = 600, WAY_SLOW_MS = 4000, LATE_APART_MS = 1000
+/** whether anyone's on their way out, or ready to go */
+export const wayTaken = () => {
+  const ago = performance.now() - ON_WAY.out
+  return ago < WAY_CLEAR_MS || (SHOP.walking.size > 0 && ago < WAY_SLOW_MS)
+}
 /**
  * (item 1117) what one of the staff's walk in to work is to do now (`now`: the game's minutes from day 0), for whoever walks them (Roasting's
  * crew, GuestBar3D's servers and stock keeper): 'walk' in from the door (or down the stair) now; 'there' at their place at once; 'wait': not
  * yet, unseen. Open: as it opened (in the first seconds after, those not in yet walk in; later, there at once), and whoever came before it
- * is there; shut: each at their own time of the day's getting ready (PREP_CREW)
+ * is there; shut: each at their own time of the day's getting ready (PREP_CREW); put on the list since it began (LATE_IN), in from the door at
+ * their own time whether it's open or not. Anyone whose time it is with someone on their way out waits for them, as one of LATE_IN
  */
 export function comeInNow(id: string, now: number): 'walk' | 'there' | 'wait' {
-  if (SHOP.open) return PREP_CREW.came.has(id) || performance.now() - SHOP.openedAt >= 4000 ? 'there' : 'walk'
+  const late = LATE_IN.get(id)
+  if (late !== undefined && !PREP_CREW.came.has(id)) {
+    if (now < late || SHOP.leaving || wayTaken()) return 'wait'
+    const there = now - late > LATE_SKIPPED
+    if (!there && performance.now() - ON_WAY.late < LATE_APART_MS) return 'wait'
+    if (!there) ON_WAY.late = performance.now()
+    PREP_CREW.came.add(id)
+    return there ? 'there' : 'walk'
+  }
+  const held = () => { LATE_IN.set(id, now); return 'wait' as const }
+  if (SHOP.open) return PREP_CREW.came.has(id) || performance.now() - SHOP.openedAt >= 4000 ? 'there' : !SHOP.leaving && wayTaken() ? held() : 'walk'
   const at = PREP_CREW.day === dutyDay(false) ? PREP_CREW.at.get(id) : undefined
   if (at === undefined || now < at) return 'wait'
+  if (now - at <= ARRIVE_LATE && wayTaken()) return held()
   PREP_CREW.came.add(id)
   return now - at > ARRIVE_LATE ? 'there' : 'walk'
 }

@@ -17,6 +17,8 @@ import { DISHES } from '@/data/menu'
 import { commuteOf, lineOf, talkersOf, delayOf } from '@/game/staff/commute'
 import { crewWord } from '@/game/world/speechPace'
 import { HOUSE_STAFF, personName } from '@/data/people'
+import { CANDIDATES } from '@/game/staff/hiring'
+import { businessDay } from '@/game/world/weather'
 import { rentDue } from '@/game/money/costs'
 import { flowOf } from '@/game/guests/reputation'
 import { goalStreak, goalBonus, dayGoal } from '@/game/money/dayGoal'
@@ -112,7 +114,8 @@ export function useShopDay(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
     const text = lineOf(pool[lang], k, day)
     STAFF_TALK.push(crewWord(++chatId.current, id, text, 4800))
     // (item 1245: the shop's own second cook and server by their names too)
-    const w = id === 'owner' ? null : staffOf(DISHES[active].id).find((x) => x.id === id) ?? HOUSE_STAFF.get(id)
+    // (item 1393: one off today, or let go, saying so as they leave, by their name still)
+    const w = id === 'owner' ? null : staffOf(DISHES[active].id).find((x) => x.id === id) ?? HOUSE_STAFF.get(id) ?? (CANDIDATES[DISHES[active].id] ?? []).find((x) => x.id === id)
     const name = w ? personName(w, lang) : ''
     talk(id === 'owner' ? 'owner' : 'staff', name ? `${name}${lang === 'ja' ? '「' : lang === 'en' ? ': ' : '：'}${text}${lang === 'ja' ? '」' : ''}` : text)
   }
@@ -129,7 +132,9 @@ export function useShopDay(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
       ON_DUTY.out.clear()
       ON_DUTY.coming.clear()
     }
-    lastOpenDay.current = getClock().day
+    // (item 1393: the business day, not the calendar's: opened past midnight, that same evening had no getting ready, the staff not coming
+    // in till the shop was open)
+    lastOpenDay.current = businessDay(getClock().day, getClock().minute)
     // (the rent, a day at a time, for every day since it was last paid, this one's too (game/costs, item 210): a day shut is paid for as well)
     {
       const due = rentDue(rentPaid.current, getClock().day)

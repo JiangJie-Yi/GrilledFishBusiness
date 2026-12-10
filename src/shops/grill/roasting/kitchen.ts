@@ -49,9 +49,14 @@ export const COOK_TABLE_PARTS: [number, number, number, number, [number, number,
   [CUBBY.lay[0], COOK_TABLE.lay[1], COOK_NOTCH.along[1], CUBBY.along[0], [0.01, 0.06, 0.06, -0.01]],
 ]
 export type CrewMember = { id: string; role: Role; look: Look }
+/** (item 1393) one of the day's crew as they're drawn (game/staff/handover's Placed): which of their job's places, off today (finishing up, then
+ * home), on their way out, not in at it yet with the others in already */
+export type CrewAt = CrewMember & { place: number; off: boolean; going: boolean; late: boolean }
 /** the shop's own second cook, at the board while the shop's open when none's been hired (the kitchen cooks by itself: someone has to
  * fetch each order and bring it to the board, the owner at the fire) */
 export const HOUSE_CHEF: CrewMember = { id: 'house-chef', role: 'chef', look: { female: false, age: 'middle' } }
+/** the shop's own waiter, there when no one's been hired for the floor: the cooked food is always carried to the customers, never tossed over the bar */
+export const HOUSE_SERVER: CrewMember = { id: 'house-server', role: 'server', look: { female: false, age: 'middle' } }
 /**
  * Where each of the staff stands while the shop's open (the owner is the player, so isn't drawn): the second cook at
  * the board, the third cook in his bay at the cook's table's far end (SOUS_AT), facing in at the fire; the cashier behind the till by the door; one server at

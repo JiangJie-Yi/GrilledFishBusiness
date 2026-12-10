@@ -1,0 +1,111 @@
+// (Item 1393, the owner's 「我發現到了開店時間沒開店，我再突然開店，原本一樓的兩位員工會突然消失在從門口走進。」) Who's at work today, place by
+// place, as the day's list changes with people in the shop already. With no one hired, the shop's own server and second cook were in for the
+// getting ready; the moment others were hired for their jobs (by hand, or by the auto-run before it opens the shop) they were off the list and
+// gone where they stood, and the new ones, with no time of their own to come in, walked in at the door once it opened. Now whoever's in and no
+// longer wanted today finishes what they're at and walks out, and whoever's new walks in as there's a place for them. Pure rules: App keeps the
+// list (app/domains/prep), the walks are the shop's (Roasting's crew, GuestBar3D's servers and stock keeper).
+import type { Role } from '@/data/staff'
+import { ARRIVE_FROM } from '@/game/staff/commute'
+import { CLOSE_AT } from '@/game/world/hours'
+import { businessDay } from '@/game/world/weather'
+
+export type Hand = { id: string; role: Role }
+/** where one of them is: not come in yet, on their way in, in at their place, on their way out, gone */
+export type Where = 'home' | 'coming' | 'in' | 'going' | 'gone'
+/** one at their place: which of their job's places, whether they're off (no longer wanted today: finishing up), and on their way out; `late`: put
+ * on the list with the others in already, and not in at their place yet */
+export type Placed<M extends Hand> = { m: M; place: number; off: boolean; going: boolean; late: boolean }
+
+/** how many places each job has (data/staff's STAFFING, the bar's two gates): no more of them are drawn at once */
+export const PLACES: Readonly<Record<Role, number>> = { chef: 1, sous: 1, server: 2, cashier: 1, stock: 1 }
+/** the jobs whose next one may come in as the one before sets off: each is drawn by themselves, and they're out of the place long before the
+ * other's across the room. The floor's servers and the stock keeper walk as the place they have (GuestBar3D's list, the stock room's one
+ * keeper): theirs is free once they're out of the door */
+const FREE_AS_THEY_GO: ReadonlySet<Role> = new Set<Role>(['chef', 'sous', 'cashier'])
+/** the order those coming in late come in: the floor first (the customers are theirs), then the kitchen, the till, the stock */
+const COME_ORDER: readonly Role[] = ['server', 'chef', 'sous', 'cashier', 'stock']
+
+/** who's wanted today: those hired and on the shift, and the shop's own server and second cook where there's none of them */
+export function dutyList<M extends Hand>(hired: readonly M[], server: M, chef: M): M[] {
+  return [...hired, ...(hired.some((m) => m.role === 'server') ? [] : [server]), ...(hired.some((m) => m.role === 'chef') ? [] : [chef])]
+}
+
+/** everyone at a place from the start (nobody in the shop yet), each job's in their order; those with no place left out */
+export function seatCrew<M extends Hand>(want: readonly M[]): Placed<M>[] {
+  const n: Partial<Record<Role, number>> = {}
+  return want.flatMap((m) => {
+    const place = n[m.role] ?? 0
+    n[m.role] = place + 1
+    return place < PLACES[m.role] ? [{ m, place, off: false, going: false, late: false }] : []
+  })
+}
+
+/**
+ * The day's crew after a look at who's wanted now (`want`) and where each of them is (`where`): `crew` as they're drawn from now (the same one
+ * back if nothing's changed), `added` those come onto it (their time to come in still to be given them), `off` those told they're off now.
+ * Wanted, they stay where they are; no longer wanted and in the shop, they're off: still at their place till they've finished up, then on
+ * their way out, and off the list once they're gone; not come in yet, off it at once. Off and wanted again before they've set off, they stay;
+ * after, they go first and come in anew. The new ones each take a place of their job's that's free
+ */
+export function crewChange<M extends Hand>(was: readonly Placed<M>[], want: readonly M[], where: (id: string) => Where): { crew: Placed<M>[]; added: M[]; off: M[] } {
+  const wanted = new Map(want.map((m) => [m.id, m]))
+  const crew: Placed<M>[] = [], added: M[] = [], off: M[] = []
+  let changed = false
+  for (const p of was) {
+    const w = wanted.get(p.m.id), at = where(p.m.id)
+    if (w && !p.off) {
+      if (p.late && at === 'in') { crew.push({ ...p, late: false }); changed = true } else crew.push(p)
+      continue
+    }
+    // (gone, or never come: off the list)
+    if (at === 'gone' || at === 'home') { changed = true; continue }
+    const going = p.going || at === 'going'
+    if (w && !going) { crew.push({ ...p, off: false }); changed = true; continue }
+    if (!p.off) off.push(p.m)
+    if (p.off && p.going === going) { crew.push(p); continue }
+    crew.push({ ...p, off: true, going })
+    changed = true
+  }
+  const had = new Set(was.map((p) => p.m.id))
+  for (const m of want) {
+    if (had.has(m.id)) continue
+    const taken = new Set(crew.filter((p) => p.m.role === m.role && !(p.going && FREE_AS_THEY_GO.has(m.role))).map((p) => p.place))
+    let place = 0
+    while (taken.has(place)) place++
+    if (place >= PLACES[m.role]) continue
+    crew.push({ m, place, off: false, going: false, late: true })
+    added.push(m)
+    changed = true
+  }
+  return { crew: changed ? crew : was as Placed<M>[], added, off }
+}
+
+/** the floor's two places (the one by the first counter's gate, the one by the side counter's), each with who's at it, null nobody: always
+ * both, so one coming or going is no change to the other */
+export const floorPlaces = <M extends { role: Role; place: number }>(crew: readonly M[]): (M | null)[] =>
+  Array.from({ length: PLACES.server }, (_, k) => crew.find((m) => m.role === 'server' && m.place === k) ?? null)
+/** who in the kitchen's counted on for its jobs just now (the plating, the fire, a hand for the floor: kitchenCrew's platerOf, helperOf): not one
+ * on their way out, nor a third cook not in at his place yet, the second doing his jobs till then */
+export const kitchenNow = <M extends { role: Role; going: boolean; late: boolean }>(crew: readonly M[]): M[] =>
+  crew.filter((m) => !m.going && !(m.late && m.role === 'sous'))
+
+/** (the game's minutes) how long after one another those come in who were put on the list with the getting ready under way or the shop open */
+export const COME_GAP = 1.5
+/** when each of them comes in (the game's minutes from day 0), from `now`, after the last of those still to come (`after`, -Infinity none) */
+export function comingLater(ms: readonly Hand[], now: number, after: number): Map<string, number> {
+  const from = Math.max(now, after)
+  return new Map([...ms].sort((a, b) => COME_ORDER.indexOf(a.role) - COME_ORDER.indexOf(b.role)).map((m, k) => [m.id, from + COME_GAP * (k + 1)]))
+}
+/** the same for all those still to come while others are on their way out (the gate by the till and the aisle past the cats' stand are no wider
+ * than one: met there, they walked through each other): outside till the way's clear (shopState's wayTaken), then in one after another, the first
+ * of them soon */
+export const comingAfter = (ms: readonly Hand[], now: number) => comingLater(ms, now + COME_SOON - COME_GAP, -Infinity)
+const COME_SOON = 0.5
+
+/**
+ * Whether the day's getting ready is on at this minute, the shop not open: from the first one's time to come in, on an evening it hasn't opened
+ * on yet (`lastOpen`, the business day it last did), and, not opened all the while, on over midnight till closing time (`on`, whether it was on
+ * a moment ago). It ended at midnight, as the day's number turned, and everyone in was gone at once
+ */
+export const gettingReady = (day: number, minute: number, lastOpen: number, on: boolean) =>
+  businessDay(day, minute) > lastOpen && (minute >= ARRIVE_FROM || (on && minute < CLOSE_AT))

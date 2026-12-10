@@ -4,7 +4,7 @@ import { paused, GAME_SPEED } from '@/scene/kit/speed'
 import { DISHES } from '@/data/menu'
 import { keeperIn } from '@/game/stock/stocker'
 import { CANDIDATES } from '@/game/staff/hiring'
-import { ON_DUTY, SHOP, LATE, dutyDay, idleTick, STAFF_IDLE, STAFF_SKILLS, STAFF_TIRED, PREP_CREW, LAST_CALL } from '@/game/world/shopState'
+import { ON_DUTY, SHOP, LATE, dutyDay, idleTick, STAFF_IDLE, STAFF_SKILLS, STAFF_TIRED, PREP_CREW, LAST_CALL, LATE_IN, LATE_SKIPPED, wayTaken } from '@/game/world/shopState'
 import { keeperEvery, keepsDry, restockOrder } from '@/game/money/economy'
 import { isSupply, supplyName } from '@/game/stock/supplies'
 import { UI, nameIn } from '@/data/i18n'
@@ -19,8 +19,10 @@ import { onShift } from '@/game/staff/shifts'
 import { TILL_STATE, UTILITY, SINK, DRAIN_FLOW, TOILETS, CUBBY_OPEN, GRILL_SEATS, tissuesAt, setTissues } from '@/shops/grill/bar'
 import { crewChatTick } from '@/shops/grill/staff/crewTalk'
 import { closedArrive, closedTick } from '@/shops/grill/staff/closedTalk'
-import { arrivalsOf, ARRIVE_FROM } from '@/game/staff/commute'
-import { OPEN_HOME } from '@/data/commuteLines'
+import { arrivalsOf, talkersOf } from '@/game/staff/commute'
+import { comingAfter, comingLater, crewChange, gettingReady, seatCrew, type Where } from '@/game/staff/handover'
+import { businessDay } from '@/game/world/weather'
+import { LET_GO, NEW_HERE, NOT_OPENED, OPEN_HOME, ROTA_OFF, STAND_IN_OFF } from '@/data/commuteLines'
 import { crowdPart } from '@/data/guests'
 import { pour } from '@/game/world/drain'
 import { meterAdd, energyOver, nextDay } from '@/game/money/utilities'
@@ -54,7 +56,11 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
   const { opened } = ownerTillPart
   const { tossRef } = chefPart
   const { fire } = stagePart
-  const { aiRef, lastRound, prepIdsRef, prepFirstRef, prepRef, prepSaid, restockRef, roundLeft, setPrep } = prepPart
+  const { aiRef, crewDayRef, lastRound, prepRef, prepSaid, restockRef, roundLeft, setCrewDay, setPrep, wantedRef } = prepPart
+  /** (item 1393) what those off today have still to say as they go, one a second, not all at once; and the clock a second ago (the game's minutes
+   * from day 0), to tell the time skipped over from its going by */
+  const offWords = useRef<{ id: string; pool: typeof OPEN_HOME }[]>([])
+  const clockWas = useRef(Infinity)
   useEffect(() => {
     const id = window.setInterval(() => {
       if (paused()) return
@@ -180,34 +186,93 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
       // The day's times known from noon (his companion down at the bar goes up in time for hers, CompanionAtBar), worked out again as it
       // begins (anyone hired meanwhile))
       {
-        const c = getClock()
-        const coming = !aiRef.current.ai && c.day > lastOpenDay.current
-        const times = () => new Map([...arrivalsOf(prepIdsRef.current, dutyDay(false), prepFirstRef.current)].map(([id, m]) => [id, c.day * 1440 + m]))
+        const c = getClock(), nowM = c.day * 1440 + c.minute
+        const opened = aiRef.current.ai, wanted = wantedRef.current
+        const coming = !opened && businessDay(c.day, c.minute) > lastOpenDay.current
+        const times = () => new Map([...arrivalsOf(wanted.map((w) => w.id), dutyDay(false), new Set(wanted.filter((w) => w.role === 'server').map((w) => w.id)))].map(([id, m]) => [id, c.day * 1440 + m]))
         if (coming && c.minute >= 12 * 60 && PREP_CREW.day !== dutyDay(false)) {
           PREP_CREW.day = dutyDay(false)
           PREP_CREW.at = times()
           PREP_CREW.came.clear()
         }
-        const prepNow = coming && c.minute >= ARRIVE_FROM && PREP_CREW.day === dutyDay(false)
-        if (prepNow && !prepRef.current) {
+        // (item 1393: on past midnight if it's still not opened, till closing time (handover's gettingReady): it ended at midnight, everyone
+        // in gone at once)
+        const readying = !opened && gettingReady(c.day, c.minute, lastOpenDay.current, prepRef.current) && PREP_CREW.day === dutyDay(false)
+        const begins = readying && !prepRef.current
+        if (begins) {
           PREP_CREW.at = times()
+          PREP_CREW.came.clear()
+          LATE_IN.clear()
           ON_DUTY.in.clear()
           ON_DUTY.out.clear()
           ON_DUTY.coming.clear()
           prepSaid.current.clear()
         }
+        // (item 1393, the owner's 「我發現到了開店時間沒開店，我再突然開店，原本一樓的兩位員工會突然消失在從門口走進。」: the day's crew as they're
+        // drawn, place by place (game/staff/handover): nobody in, the list as it stands; anyone in and the list changed (someone hired where the
+        // shop's own was standing in, let go, the rota changed), those off it finish up and walk out, those new to it walk in one after another
+        // as there's a place for them. `over`: closing time come, the shop never opened: all of them off home, the getting ready on till
+        // they're out of the door; the hours skipped over instead (the next working day's button, the sky's), they went home meanwhile)
+        const over = !opened && prepRef.current && !readying && Math.abs(nowM - clockWas.current) < LATE_SKIPPED
+        clockWas.current = nowM
+        const was = crewDayRef.current
+        let crew = was
+        if (!(opened || readying || over)) { crew = null; offWords.current = [] }
+        else if (begins || !was) crew = seatCrew(wanted)
+        else if (!SHOP.leaving) {
+          const where = (id: string): Where => (ON_DUTY.out.has(id) ? 'gone' : SHOP.walking.has(id) ? 'going' : ON_DUTY.in.has(id) ? 'in'
+            : PREP_CREW.came.has(id) || ON_DUTY.coming.has(id) ? 'coming' : 'home')
+          const next = crewChange(was, over ? [] : wanted, where)
+          crew = next.crew
+          let after = -Infinity
+          for (const [id, at] of LATE_IN) if (!PREP_CREW.came.has(id)) after = Math.max(after, at)
+          for (const [id, at] of comingLater(next.added, nowM, after)) {
+            LATE_IN.set(id, at)
+            PREP_CREW.at.set(id, at)
+            PREP_CREW.came.delete(id)
+            ON_DUTY.in.delete(id)
+            ON_DUTY.out.delete(id)
+            ON_DUTY.coming.delete(id)
+            prepSaid.current.delete(id)
+          }
+          // (those still to come wait outside for those going out, in again one after another once they're gone)
+          if (wayTaken()) for (const [id, at] of comingAfter(crew.filter((p) => LATE_IN.has(p.m.id) && !PREP_CREW.came.has(p.m.id)).map((p) => p.m), nowM)) { LATE_IN.set(id, at); PREP_CREW.at.set(id, at) }
+          const hired = restockRef.current.hired[aiRef.current.shop] ?? {}, say = over ? talkersOf(next.off.map((m) => m.id), PREP_CREW.day) : null
+          for (const m of next.off) if (!say || say.includes(m.id)) offWords.current.push({ id: m.id, pool: over ? NOT_OPENED : m.id.startsWith('house-') ? STAND_IN_OFF : hired[m.id] ? ROTA_OFF : LET_GO })
+        }
+        if (crew !== was) { crewDayRef.current = crew; setCrewDay(crew) }
+        const bye = offWords.current.shift()
+        if (bye && !ON_DUTY.out.has(bye.id)) sayStaff.current(bye.id, bye.pool, PREP_CREW.day, offWords.current.length)
+        const prepNow = readying || (over && !!crew?.length)
+        // (the getting ready over, the shop not opened: nobody on duty or come in any more (those living upstairs weren't up there the whole of
+        // the next day, come in to work for all anyone knew))
+        if (prepRef.current && !prepNow && !opened) {
+          PREP_CREW.came.clear()
+          LATE_IN.clear()
+          ON_DUTY.in.clear()
+          ON_DUTY.out.clear()
+          ON_DUTY.coming.clear()
+        }
         // (item 1264, the owner's 「在沒營業的狀態下，我發現老闆與員工之間沒甚麼交流」: and each one come in says what they'll see to first, if
         // they've not said good evening to all, the owner answering them by name; and, a second of the getting ready at a time, what he asks
         // of them, the bar reported ready, a word while they wait (shops/grill/staff/closedTalk))
         const talkIn = { lang: langRef.current, shop: aiRef.current.shop }
-        if (prepNow) for (const id of PREP_CREW.came) {
+        // (item 1393: one hired since it began says it's their first day, the shop open by then or not; two of them at most)
+        if (readying || opened) for (const id of PREP_CREW.came) {
           if (prepSaid.current.has(id)) continue
+          // (their first day: never on a day before this one (the rota's `last`, this one's already if the shop's open))
+          const late = LATE_IN.has(id), last = restockRef.current.hired[aiRef.current.shop]?.[id]?.last
+          const first = late && (last === undefined || (last === SHOP.day && restockRef.current.hired[aiRef.current.shop]?.[id]?.streak === 1))
+          let before = 0
+          for (const x of prepSaid.current) if (LATE_IN.has(x) === late) before++
           prepSaid.current.add(id)
-          const said = prepSaid.current.size <= 2 && !id.startsWith('house-')
-          if (said) sayStaff.current(id, OPEN_HOME, PREP_CREW.day, prepSaid.current.size - 1)
-          closedArrive(id, said, talkIn)
+          const said = before < 2 && !id.startsWith('house-')
+          if (said) sayStaff.current(id, first ? NEW_HERE : OPEN_HOME, PREP_CREW.day, before)
+          if (readying) closedArrive(id, said, talkIn)
         }
-        if (!aiRef.current.ai && !paused()) closedTick(talkIn, prepNow, PREP_CREW.day, prepIdsRef.current.length, PREP_CREW.came.size)
+        let came = 0
+        for (const w of wanted) if (PREP_CREW.came.has(w.id)) came++
+        if (!aiRef.current.ai && !paused()) closedTick(talkIn, readying, PREP_CREW.day, wanted.length, came)
         if (prepNow !== prepRef.current) { prepRef.current = prepNow; setPrep(prepNow) }
       }
       // (the deep night, past midnight till the sky lightens (game/hours): the staff tire faster, a different crowd comes in, the night
@@ -265,7 +330,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
       if (meterTick.current % 15 === 0) { try { localStorage.setItem(METER_KEY, JSON.stringify(m.meter)) } catch { /* (not kept) */ } }
     }, 1000)
     return () => window.clearInterval(id)
-  }, [guestsRef, aiRef, setBossFatigue, setHired, langRef, pairsNow, newDay, lastOpenDay, prepIdsRef, prepFirstRef, prepRef, prepSaid, sayStaff, setPrep, lastCallSay, crowdWas, crowdSay, hoursOver, meterRef, fire, meterTick, setMeterShown, book])
+  }, [guestsRef, aiRef, setBossFatigue, setHired, langRef, pairsNow, newDay, lastOpenDay, crewDayRef, prepRef, prepSaid, restockRef, sayStaff, setCrewDay, setPrep, wantedRef, lastCallSay, crowdWas, crowdSay, hoursOver, meterRef, fire, meterTick, setMeterShown, book])
   // (a new opening day each time the shop opens: the month's next day (the water meter's basic charge on its first), the floors mopped)
   useEffect(() => {
     if (!ai) return

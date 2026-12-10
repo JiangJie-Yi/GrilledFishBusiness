@@ -9,7 +9,7 @@ import { Html } from '@/scene/interact/Html'
 import * as THREE from 'three'
 import { delayOf, NOD_S, paceOf } from '@/game/staff/commute'
 import { DOOR_SHOVE_S, DOOR_SHOVED, doorShoveBeat } from '@/game/world/slideDoor'
-import { makeTrip, tripStep, turnToward, type Trip } from '@/shops/grill/staff/commuteWalk'
+import { makeTrip, mayTurnBack, offTrip, tripStep, turnBack, turnToward, type Trip } from '@/shops/grill/staff/commuteWalk'
 import { STAFF_IDLE, idleTick, paceOfStaff } from '@/game/world/shopState'
 import { StaffFigure, TRAY_AT as HELD_AT } from '@/scene/people/StaffFigure'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
@@ -19,7 +19,7 @@ import { binAtClose } from '@/game/service/closeUp'
 import { worldMark } from '@/scene/render/hiddenMatrices'
 import { activityOf, type Look as StaffLook } from '@/data/staff'
 import { useBinBags } from '@/shops/grill/kitchen/Sink'
-import { LODGERS, SHOP, clockIn, comeInNow } from '@/game/world/shopState'
+import { LATE_IN, LODGERS, SHOP, clockIn, comeInNow } from '@/game/world/shopState'
 import { newRoll } from '@/game/guests/restroom'
 import { bathAfterWork, FIGURES, aisleCornerOf, aisleOf, DRAWER_HELD, SHOP_PURSE, STOCKER_WC, SUPPLIES, setTissues, tissuesAt, KITCHEN_ROUTE, SINK_BIN, AISLE, SEATS_TAKEN, BAR_GATES, TOILETS, DRINK_BACK, FRIDGE, FRIDGE_STATE, FRIDGE_REARS, placesOf, FRIDGE_UNITS, farOf, fridgesOf, storeOf, STORE_STATE, gateOf, toiletsOf, alongPath, doorOf, doorAt, doorOutOf, pathLength, seatsOf, type Counter, genkanY, DRINK_COMING, FRIDGE_GAP } from '@/shops/grill/bar'
 import { caseCost, emptyFillable, emptyGaps, orderCase } from '@/game/stock/drinkStock'
@@ -225,7 +225,7 @@ const wcLow = (w: 'm' | 'f') => {
 }
 /** whether it's a roll he's going to change there (else he's topping up the towels or the soap) */
 const rolling = (w: 'm' | 'f') => TOILETS[w].room.paper < ROLL_LOW && SUPPLIES.has(ROLL) > 0
-export const Stocker = memo(StockerImpl, (a, b) => a.counters === b.counters && a.fridges === b.fridges && a.who.id === b.who.id && a.who.look === b.who.look)
+export const Stocker = memo(StockerImpl, (a, b) => a.counters === b.counters && a.fridges === b.fridges && a.who.id === b.who.id && a.who.look === b.who.look && a.who.off === b.who.off)
 /**
  * The stock keeper (倉儲; the owner's: they order in and restock, and walk to do it), by game/stocker's chores: a toilet's roll running out,
  * changed for a new one (in through its door when nobody's using it, the guests leaving it till he's out); the drinks carried out of the back
@@ -233,7 +233,8 @@ export const Stocker = memo(StockerImpl, (a, b) => a.counters === b.counters && 
  * there); and, looking round, a case of a drink ordered in once the back's down to under half a case of it. From his place by the crates
  * along the aisles, round the corner for the long counter.
  */
-function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges: NonNullable<ReturnType<typeof fridgesOf>>; who: { id: string; look: StaffLook } }) {
+/** `who.off` (item 1393): no longer wanted today, someone else on the list in his place: his round finished, then home (no bins to see to first) */
+function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges: NonNullable<ReturnType<typeof fridgesOf>>; who: { id: string; look: StaffLook; off?: boolean } }) {
   const g = useRef<THREE.Group>(null)
   const held = useRef<{ roll: THREE.Object3D | null; box: THREE.Object3D | null; bag: THREE.Group | null }>({ roll: null, box: null, bag: null })
   const scene = useThree((st3) => st3.scene)
@@ -916,7 +917,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     if (o) {
       const c = cm.current
       // (his status put away while he walks in or home: shown again below once he's at work)
-      if ((!c.arrived || SHOP.leaving) && statusEl.current) statusEl.current.style.visibility = 'hidden'
+      if ((!c.arrived || SHOP.leaving || c.trip) && statusEl.current) statusEl.current.style.visibility = 'hidden'
       const wayFrom = (from: THREE.Vector3) => {
         // (on out through the sliding door's open way and down its steps (item 410: a step past the door, through its shut middle))
         // (out of the stock room first, from his place in it (item 481))
@@ -937,6 +938,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         o.userData.nod = pose.nod
         o.userData.stretch = pose.stretch
       }
+      // (item 1393: off today before he's in at his place: turned back the way he came)
+      if (who.off && !c.arrived && c.trip?.dir === 'in' && mayTurnBack(who.id)) { c.trip = turnBack(c.trip); c.arrived = true }
       if (!c.arrived) {
         if (!c.trip) {
           // (item 1117: as the shop opens, or at his own time of the day's getting ready before it (game/shopState's comeInNow); not yet:
@@ -945,7 +948,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
           const how = comeInNow(who.id, minutesNow())
           // (item 1304: not in yet: none of his to meet in the stock room)
           if (how === 'wait') { o.visible = false; STORE_PASS.clear = true; return }
-          if (how === 'walk') c.trip = makeTrip(who.id, 'in', wayFrom(home).reverse(), SHOP.open ? delayOf(who.id, SHOP.day + 0.5) * 0.8 + 1.2 : 0.2, paceOf(who.id))
+          if (how === 'walk') c.trip = makeTrip(who.id, 'in', wayFrom(home).reverse(), SHOP.open && !LATE_IN.has(who.id) ? delayOf(who.id, SHOP.day + 0.5) * 0.8 + 1.2 : 0.2, paceOf(who.id))
           else { c.arrived = true; clockIn(who.id, minutesNow()); o.visible = true }
         }
         if (c.trip) {
@@ -970,19 +973,19 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       const binLeft = SHOP.leaving && !c.trip && cb.n < 1
       const binWait = binLeft && BASKETS.busy && now - cb.from < CLOSE_BIN_WAIT
       closeBinK = binLeft && !binWait && !SINK_BIN.out ? binAtClose(SINK_BIN.b) : null
-      // (shut: once back from what he was about, finishing up, then home)
-      if (SHOP.leaving) {
-        SHOP.walking.add(who.id)
+      // (shut: once back from what he was about, finishing up, then home; item 1393: the same for one off today)
+      if (SHOP.leaving || who.off) {
+        if (SHOP.leaving || c.trip) SHOP.walking.add(who.id)
         if ((s.phase === 'idle' && !binWait && !closeBinK) || c.trip) {
           if (!c.trip) {
             // (item 1349: out at the dumpster with the night's rubbish, on home along the front from there: no nod back in at a doorway)
             const out = s.outside && s.ways ? s.ways.homeFrom(s.pos) : null
-            c.trip = makeTrip(who.id, 'out', out ?? wayFrom(s.pos), out ? 0.3 : delayOf(who.id, SHOP.day), paceOf(who.id))
+            c.trip = out || SHOP.leaving ? makeTrip(who.id, 'out', out ?? wayFrom(s.pos), out ? 0.3 : delayOf(who.id, SHOP.day), paceOf(who.id)) : offTrip(who.id, wayFrom(s.pos))
             if (out) c.trip.nod = NOD_S
           }
           apply(c.trip)
           // (item 1244: living in, their turn in the bath upstairs tonight booked as they're out)
-          if (c.trip.done) { SHOP.walking.delete(who.id); if (LODGERS.has(who.id)) bathAfterWork(who.id); STORE_PASS.clear = true; s.outside = false; s.ways = null }
+          if (c.trip.done) { SHOP.walking.delete(who.id); if (SHOP.leaving && LODGERS.has(who.id)) bathAfterWork(who.id); STORE_PASS.clear = true; s.outside = false; s.ways = null }
           return
         }
       }

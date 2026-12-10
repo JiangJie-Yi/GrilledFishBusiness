@@ -54,7 +54,7 @@ export function AppCanvas({ chatCore, viewCore, moneyCore, shopCore, kitchenCore
   const { onDormDrawn } = navigationPart
   const { glLost, lostTimer, phone, reducedMotion, resumeRef, setGlLost } = devicePart
   const { addCharcoal, fire, flatGrill, frame, heat, onBattery, pacedDpr, sceneNotice, sceneOffFire, sceneOrder } = stagePart
-  const { prep } = prepPart
+  const { crewNow, prep } = prepPart
   const { onDrink, onOrderEntry, refund } = ordersPart
   return (
     <>
@@ -144,7 +144,7 @@ export function AppCanvas({ chatCore, viewCore, moneyCore, shopCore, kitchenCore
             lang={lang} notes={notes} spotOn={spotOn && !opened[dish.id]} chefOf={chefOf} crowdOf={(id) => (staffOf(id, 'cashier').length ? 1 : 1.8) * (blessed ? 0.65 : 1)} blessed={blessed}
             omiki={omikiProp} onDrink={onDrink} onWalkOut={refund} onVisit={addVisit} entriesOf={entriesOf} onOrderEntry={onOrderEntry}
             guestsBy={guestsBy}
-            crewOf={(id) => staffOf(id).map((w) => ({ id: w.id, role: w.role, look: w.look }))} onGuests={setShopGuests}
+            crewOf={(id) => (id === dish.id ? crewNow : [])} onGuests={setShopGuests}
             livingOf={(id) => (CANDIDATES[id] ?? []).filter((w) => hired[id]?.[w.id]?.lives).map((w) => ({ id: w.id, role: w.role, look: w.look }))}
             phone={phone} inUse={DISHES.map((d) => d.id).filter((id) => [ordersBy.closed[id], ordersBy.open[id]].some((o) => Object.values(o ?? {}).some((n) => n > 0)))} />}
         </Canvas>}

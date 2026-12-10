@@ -30,7 +30,8 @@ import { cameraOneOf } from '@/scene/interact/camera1'
 import { holdsCameraOne, modeOf } from '@/game/kitchen/mode'
 import { Roasting } from '@/shops/grill/Roasting'
 import { BAR_AT, BAR_TOP } from '@/shops/grill/roasting/barPlaces'
-import { HOUSE_CHEF, type CrewMember } from '@/shops/grill/roasting/kitchen'
+import { HOUSE_CHEF, type CrewAt, type CrewMember } from '@/shops/grill/roasting/kitchen'
+import { floorPlaces, kitchenNow } from '@/game/staff/handover'
 import { PIT_LIFT } from '@/shops/grill/roasting/hearth'
 import type { GuestView, Notes, Step } from '@/game/types'
 import { GuestBar3D } from '@/shops/grill/GuestBar3D'
@@ -100,7 +101,7 @@ type SceneProps = {
   lang: Lang
   chefOf: (dishId: string) => Chef
   crowdOf: (dishId: string) => number
-  crewOf: (dishId: string) => CrewMember[]
+  crewOf: (dishId: string) => CrewAt[]
   /** everyone hired who lives upstairs, on today's shift or not (item 339: the room upstairs drew today's crew, and as the shop shut and the
    * shift turned over to tomorrow's the one who'd just come up the stair was swapped for another, there in bed already) */
   livingOf?: (dishId: string) => CrewMember[]
@@ -119,8 +120,6 @@ type SceneProps = {
   phone: boolean
 }
 
-/** the shop's own waiter, there when no one's been hired for the floor: the cooked food is always carried to the customers, never tossed over the bar */
-const HOUSE_SERVER: CrewMember = { id: 'house-server', role: 'server', look: { female: false, age: 'middle' } }
 /** the owner's eyes in his first-person view (item 771): how high (his frame's units) and how far in front of his middle (at his eyes, inside
  * his head: it's folded away for this view's own draw, staff/Boss), and how far down it looks over 1.6 on (0.55 was 19 degrees; 0.8, 27) */
 const BOSS_EYE = { up: 0.84, out: 0.28, down: 0.8,
@@ -769,18 +768,19 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
                 // the customers, in 3D (a phone has them in 2D on the guest board, and no 3D bar at all), at the bar behind (the grill's bar is drawn by Roasting, which serves onto it);
                 // the grill's room is there before it opens too, empty
                 <group position={dish.roast ? FIRE_SHIFT.clone().negate() : undefined}><GuestBar3D open={ai} guests={ai ? guestsBy[dish.id] ?? [] : []} lang={lang} drawCounter={!dish.roast}
-                  servers={dish.roast && (ai || prep) ? (() => { const hired = crewOf(dish.id).filter((w) => w.role === 'server'); return hired.length ? hired : [HOUSE_SERVER] })() : []}
+                  servers={dish.roast && (ai || prep) ? floorPlaces(crewOf(dish.id)) : []}
                   plater={dish.roast && (ai || prep) ? (() => {
                     // (who plates at the pass, fetching its plates from the racks, and keeps the fire: the third cook; with none, the second (hired,
                     // or the shop's own), between his rounds of the orders: the owner's at the fire, taking things on and off it)
-                    const m = platerOf(crewOf(dish.id), HOUSE_CHEF)
-                    return { id: m.id, role: m.role as 'chef' | 'sous', look: m.look }
+                    // (item 1393: those of them in (handover's kitchenNow); one off today till they set off, taking nothing more on)
+                    const m: CrewMember & { off?: boolean } = platerOf<CrewMember & { off?: boolean }>(kitchenNow(crewOf(dish.id)), HOUSE_CHEF)
+                    return { id: m.id, role: m.role as 'chef' | 'sous', look: m.look, off: !!m.off }
                   })() : null}
                   stocker={dish.roast && (ai || prep) ? crewOf(dish.id).find((w) => w.role === 'stock') ?? null : null}
                   helper={dish.roast && (ai || prep) ? (() => {
                     // (item 845: with a third cook at the plating, the second (hired, or the shop's own) lends the floor a hand between his rounds)
-                    const m = helperOf(crewOf(dish.id), HOUSE_CHEF)
-                    return m ? { id: m.id, look: m.look } : null
+                    const m = helperOf<CrewMember & { off?: boolean }>(kitchenNow(crewOf(dish.id)), HOUSE_CHEF)
+                    return m && !m.off ? { id: m.id, look: m.look } : null
                   })() : null}
                   mark={dish.roast ? '火鉢' : '食堂'}
                   top={dish.roast ? BAR_TOP : 0.465} counters={dish.roast ? GRILL_COUNTERS : undefined} scale={dish.roast ? GRILL_SCALE : 1} offset={dish.roast ? GRILL_OFFSET : undefined}

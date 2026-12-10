@@ -31,6 +31,13 @@ export const STOCKER_KEY = -99
 /** (item 659) the owner among those stepping aside for each other (he keeps to his way), and his place this frame, the bar's frame */
 export const BOSS_KEY = -98
 export const BOSS_AT = new THREE.Vector3()
+/** (item 1393) the kitchen's and the till's people among them, on their way in or out with the shop open (changing over): a key each, from -200 down */
+const CREW_KEYS = new Map<string, number>()
+export const crewKey = (id: string) => {
+  let k = CREW_KEYS.get(id)
+  if (k === undefined) CREW_KEYS.set(id, (k = -200 - CREW_KEYS.size))
+  return k
+}
 /** those waiting on the genkan's bench, among those stepping aside for each other: keyed apart from the customers (SITTER_KEY less their id) */
 export const SITTER_KEY = -1000
 /** (item 1134) the takeaways and riders in the genkan among them: keyed apart from everyone else's (half way between whole numbers) */

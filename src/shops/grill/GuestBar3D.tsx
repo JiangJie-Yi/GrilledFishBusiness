@@ -1,7 +1,7 @@
 import { batchSeconds, FINISH_S, kitchenBatch, leftToCook, LOAD_S, prepSeconds, stationOf } from '@/game/kitchen/station'
 import type { Station } from '@/data/kitchenDishes'
 import { KitchenDishes } from '@/shops/grill/kitchen/Stove'
-import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SKEWER_WASH_S, WASH_LOW, pickUpDirty, putBackClean, washAll, washGoes, washUrgent } from '@/game/kitchen/skewers'
 import { stepFrame, waitsForStep } from '@/game/guests/genkanStep'
 import { rattleSound } from '@/shops/grill/sounds/skewerSound'
@@ -26,7 +26,7 @@ import type { GuestView } from '@/game/types'
 import { guestLabel, kindOf } from '@/data/guests'
 import { FOLK_HEIGHT, FolkFigure, FolkWarm, SEAT as FOLK_SEAT, BENCH_SEAT, folkSpec, FOLK_HAND_REST } from '@/scene/people/FolkFigure'
 import { delayOf, FADE_S, paceOf } from '@/game/staff/commute'
-import { makeTrip, tripStep, turnSmooth, turnToward, type Trip } from '@/shops/grill/staff/commuteWalk'
+import { COMMUTERS, makeTrip, mayTurnBack, offTrip, tripStep, turnBack, turnSmooth, turnToward, type Trip } from '@/shops/grill/staff/commuteWalk'
 import { StaffWords, TiredBadges } from '@/shops/grill/staff/StaffWords'
 import { GAZE, STAFF_GAZE, STAFF_SAY, STAFF_TALK, idleTick, paceOfStaff } from '@/game/world/shopState'
 import { crewWord } from '@/game/world/speechPace'
@@ -84,7 +84,7 @@ import { addWares, canFill, layPlace, leftAdded, noWares, takeForFill, wareCount
 import { canTip, coatSound, umbrellaSound } from '@/shops/grill/sounds/restroomSound'
 import { bottleClink, lightSwitchSound, plateClink, plateDownSound, scrubSound, stoolSound, washSplash } from '@/shops/grill/sounds/restroomSound'
 import { binDropSound, binLidSound, drinkOpenSound, sipGulp } from '@/shops/grill/sounds/restroomSound'
-import { LAST_CALL, LODGERS, ON_DUTY, SHOP, clockIn, comeInNow } from '@/game/world/shopState'
+import { LAST_CALL, LATE_IN, LODGERS, ON_DUTY, SHOP, clockIn, comeInNow } from '@/game/world/shopState'
 import { flowerBuffs } from '@/game/world/shrineFlowers'
 import { murmur } from '@/game/kitchen/fireSound'
 import { crowdAmbience } from '@/shops/grill/sounds/fireAmbience'
@@ -104,7 +104,7 @@ import { servedWarm } from '@/game/stock/fridgeTemp'
 import { arrivals, buyCase, caseCost } from '@/game/stock/drinkStock'
 import { GAME_SPEED, tick } from '@/scene/kit/speed'
 import { Register } from './guestbar/register'
-import { SOUND_AT, LAY, ALONG, SPEED, RAKE_S, SERVER_SPEED, rampedAlong, AHEAD_S, ASIDE_V, WALK_MOST, STOCKER_KEY, BOSS_KEY, BOSS_AT, SITTER_KEY, visitorKey } from './guestbar/walking'
+import { SOUND_AT, LAY, ALONG, SPEED, RAKE_S, SERVER_SPEED, rampedAlong, AHEAD_S, ASIDE_V, WALK_MOST, STOCKER_KEY, BOSS_KEY, BOSS_AT, SITTER_KEY, crewKey, visitorKey } from './guestbar/walking'
 import { type WallKeep, measureWall, SERVER_HALF, BESIDE_LEAST, BESIDE_MOST, aisleShort, aisleSqueeze, squeezeLay, squeezePath } from './guestbar/aisle'
 import { Part } from './guestbar/part'
 import { PEOPLE_SCALE, STAFF_SCALE, BALL_GEO, BALL_NORI_GEO, STATION_POSE, SAKE_HANDS, SAKE_HANDS_ON, BOWL_HANDS, BOWL_HANDS_ON, STIR_HANDS, STIR_HANDS_ON, COOK_HANDS, COOK_HANDS_ON, GRATE_HANDS, GRATE_ON, BOWL_PASS, RICE_LEN, SOUP_LEN, BOWL_PUT_S, BOWL_UP_S, BOWL_SET_S, PASS_MAX, PASS_Z, TRAY_SETS, SAKE_TRAY, SAKE_TRAY_YAW } from './guestbar/staffPoses'
@@ -302,7 +302,7 @@ const IN_HAND_PHASES: ReadonlySet<string> = new Set(['go', 'set', 'bowlGo', 'bow
  * flat again, ready for what's put on it there (the bar's units) */
 const HUG_AHEAD = 0.45
 function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, top = 0.465, people = true, mark = '食堂', counters: given, scale = 1, offset,
-  servers = [], plater = null, stocker = null, helper = null, omiki, onDrink, onSay, open = true }:
+  servers = [], plater: platerNow = null, stocker = null, helper = null, omiki, onDrink, onSay, open = true }:
   { guests: GuestView[]; at: THREE.Vector3; length?: number; drawCounter?: boolean; lang: Lang
     /** where the customers sit (the first counter's middle is at, and its door past its far end); one of four if not given */
     counters?: Counter[]
@@ -320,12 +320,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     open?: boolean
     /** the omiki (御神酒) offered at the shrine by the door (poured when, and offering it again) */
     omiki?: { pouredAt: number | null; onPour: () => void }
-    /** the servers on the floor: they carry what's plated at the plating place to the customers, clear the plates done with, and wash them */
-    servers?: { id: string; look: StaffLook }[]
+    /** the servers on the floor: they carry what's plated at the plating place to the customers, clear the plates done with, and wash them.
+     * (Item 1393: by their place (game/staff/handover's floorPlaces), null one with nobody at it; `off`, here and below: no longer wanted
+     * today, what they're at finished and then home) */
+    servers?: ({ id: string; look: StaffLook; off?: boolean } | null)[]
     /** who plates in the kitchen, fetching plates from the racks for the plating place (the third cook, or the second): none, the owner does */
-    plater?: { id: string; role: 'chef' | 'sous'; look: StaffLook } | null
+    plater?: { id: string; role: 'chef' | 'sous'; look: StaffLook; off?: boolean } | null
     /** the stocker, once one's hired (none: no one by the crates, and the fridges aren't filled from the back) */
-    stocker?: { id: string; look: StaffLook } | null
+    stocker?: { id: string; look: StaffLook; off?: boolean } | null
     /** (item 845) the second cook, with a third cook at the plating: out from his board to lend the floor a hand when what's plated, or a
      * customer's bowls or tokkuri, have waited with both servers busy (none: no third cook, so he plates himself; or no servers) */
     helper?: { id: string; look: StaffLook } | null
@@ -529,6 +531,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   }
   /** who's walking as the server `wi` (the helper after the servers) */
   const crewAt = (wi: number) => (wi === H ? aide : servers[wi])
+  /** (item 1393) how many of the floor's two places have a server on today: not an empty one, nor one whose server's off (finishing up to go home);
+   * and whether the server `wi` is off */
+  const floorN = servers.reduce((n, s) => n + (s && !s.off ? 1 : 0), 0)
+  const offToday = (wi: number) => wi !== H && !!servers[wi]?.off
   const ownerHome = useRef<(typeof homes)[number] | null>(null)
   const ownerAt = () => OWNER_SPOT.clone().add(FIRE_SHIFT).sub(offset ?? new THREE.Vector3()).divideScalar(scale).setY(0)
   // (a server's place stood clear of what's on the kitchen's floor, as it is today (the miso pot by the rice tub was on one, the owner saw her
@@ -1537,6 +1543,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     waitAt?: THREE.Vector3; still?: number
     /** their walk home once the shop's shut, and in as it opens (commuteWalk); whether they're in yet */
     out?: Trip; in?: Trip; arrived?: boolean
+    /** (item 1393) whose place it is (their id; '' nobody's): another come to it begins afresh */
+    who?: string
     /** (item 1098) the bowls being filled are for the customer whose food's ready at the plating place (`slot`, claimed): over to it with
      * them after, and out with both on one tray */
     thenFood?: boolean
@@ -1687,6 +1695,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     stirAt?: FillAt
     /** (item 1133, its third batch) how long they've waited short of where their way ends for a server stood there (their pace's seconds) */
     queued?: number }>({ phase: 'idle', t: 0, path: [], len: 0, pos: new THREE.Vector3(), yaw: 0, n: 0 })
+  /** (item 1393) who plates: another come to it (a third cook hired with the second at it) once what's under way is done and put down, not in the
+   * middle of it, the run going on as theirs from where the other stood */
+  const platerKept = useRef(platerNow)
+  if (!platerNow || platerNow.id === platerKept.current?.id || platerRun.current.phase === 'idle') platerKept.current = platerNow
+  const plater = platerKept.current
   /**
    * A customer's tokkuri of sake (item 177, the owner's, 2026-11-15: "that sake stand: the way it goes looks odd, and not professional"): taken
    * off SAKE.want by the plater (the third cook; with no plater, a server), poured by hand at the sake station on the serving counter
@@ -1956,7 +1969,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   /** (item 1098, the owner's 「我覺得打飯 + 味僧湯，可以交給服務員就好，動線規劃好即可。」) whether a customer's rice and soup are the servers'
    * to fill now (kitchenCrew's bowlsByServers): one of them in at their place and not gone home, the owner serving it all, or no crew; with
    * none in yet, the third cook's as before */
-  const bowlsToServers = () => bowlsByServers({ crew: !!given, ownerServes, serversIn: waiters.current.reduce((n, x, i) => n + (i !== H && !!x.arrived && !x.out ? 1 : 0), 0) })
+  const bowlsToServers = () => bowlsByServers({ crew: !!given, ownerServes, serversIn: waiters.current.reduce((n, x, i) => n + (i !== H && !!x.arrived && !x.out && !offToday(i) ? 1 : 0), 0) })
   /** (item 600) a customer's bowls begun: the clean ones out of the cabinets (nextBowls has only given what there's a clean bowl for) */
   const takeBowlsFor = (b: { rice: boolean; soup: boolean }) => {
     if (b.rice) WARE.cab = takeForFill(WARE.cab, 'rice')
@@ -2435,11 +2448,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // (no server: the owner, from his place)
     waiters.current = ownerServes
       ? [{ phase: 'idle', t: 0, seat: -1, keys: [], run: null, path: [], len: 0, pos: ownerAt(), yaw: OWNER_YAW }]
-      : [...servers.slice(0, homes.length).map((_, i) => ({ phase: 'idle' as WaiterPhase, t: 0, seat: -1, keys: [], run: null, path: [], len: 0,
-        pos: homes[i].at.clone(), yaw: homes[i].yaw })),
+      : [...servers.slice(0, homes.length).map((s, i) => ({ phase: 'idle' as WaiterPhase, t: 0, seat: -1, keys: [], run: null, path: [], len: 0,
+        pos: homes[i].at.clone(), yaw: homes[i].yaw, who: s?.id ?? '' })),
         // (item 845: the second cook, in and home again by his own figure at the board, Roasting's)
         ...(H >= 0 ? [{ phase: 'idle' as WaiterPhase, t: 0, seat: -1, keys: [], run: null, path: [], len: 0, pos: homes[0].at.clone(), yaw: homes[0].yaw, arrived: true }] : [])]
-    SERVICE.servers = ownerServes ? 1 : Math.min(homes.length, servers.length)
+    SERVICE.servers = ownerServes ? 1 : Math.min(homes.length, servers.length, Math.max(1, floorN))
     helperHomes.current.clear()
     HELPER_OUT.id = null
     return () => {
@@ -2451,6 +2464,20 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [servers.length, homes, ownerServes])
+  // (item 1393, the owner's 「原本一樓的兩位員工會突然消失在從門口走進」: another server at one of the floor's places: that one begun afresh, them not in
+  // yet, the other going on as they were; the list made afresh for it sent them both back to their places. As they're put in the scene (a layout
+  // effect), before the next frame: a frame on, the new one was at that place as the last one had left it, seen there and free to take a job on)
+  const floorIds = servers.map((s) => s?.id ?? '').join()
+  useLayoutEffect(() => {
+    if (ownerServes) return
+    waiters.current.forEach((w, i) => {
+      const id = servers[i]?.id ?? ''
+      if (i === H || i >= homes.length || w.who === id) return
+      waiters.current[i] = { phase: 'idle', t: 0, seat: -1, keys: [], run: null, path: [], len: 0, pos: homes[i].at.clone(), yaw: homes[i].yaw, who: id }
+    })
+    SERVICE.servers = Math.min(homes.length, servers.length, Math.max(1, floorN))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [floorIds, floorN])
   // (item 845) the second cook onto the servers' list after them or off it, their own entries left as they are (only as the shop opens or
   // shuts, now he's kept while it's open: off it, the day's put away with everything else)
   useEffect(() => {
@@ -4316,7 +4343,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     ownerBack()
     waiters.current = waiters.current.map((w, i) => (i === H ? { phase: 'idle', t: 0, seat: -1, keys: [], run: null, path: [], len: 0, pos: w.pos, yaw: w.yaw, arrived: true }
       : { phase: 'idle', t: 0, seat: -1, keys: [], run: null, path: [], len: 0,
-        pos: (ownerServes ? ownerAt() : homes[i]?.at)?.clone() ?? w.pos, yaw: ownerServes ? OWNER_YAW : homes[i]?.yaw ?? w.yaw }))
+        pos: (ownerServes ? ownerAt() : homes[i]?.at)?.clone() ?? w.pos, yaw: ownerServes ? OWNER_YAW : homes[i]?.yaw ?? w.yaw, who: w.who }))
     SERVICE.waiting.clear()
     SERVICE.carried.clear()
     SEATS_TAKEN.clear()
@@ -5226,8 +5253,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // their place in a rush, on toward the genkan's step, tests/e2e/_bench1356.mjs)
         if (gp) add(gp, x.phase !== 'sit' && paying?.s.id !== x.id, x.id, x)
       }
-      waiters.current.forEach((w, wi) => { if (wi !== H || HELPER_OUT.id === aide?.id) add(waiterObjs.current[wi]?.position ?? w.pos, false, -1 - wi) })
+      // (item 1393: not a floor place with nobody at it)
+      waiters.current.forEach((w, wi) => { if (wi === H ? HELPER_OUT.id === aide?.id : ownerServes || servers[wi]) add(waiterObjs.current[wi]?.position ?? w.pos, false, -1 - wi) })
       if (STOCKER_FIG.o?.visible) add(STOCKER_FIG.o.position, false, STOCKER_KEY)
+      // (item 1393: and the kitchen's and the till's people on their way in or out with the shop open, changing over: they keep to their way)
+      if (frame.current) for (const [id, c] of COMMUTERS) if (c.trip && id !== stocker?.id && !servers.some((x) => x?.id === id)) add(frame.current.worldToLocal(c.p.clone()), false, crewKey(id))
       // (item 659: and the owner on his way home from where he was put down: they step round him, he keeps to his way)
       if (BOSS_BED.passing && frame.current) {
         const b = bossMover.current ?? (bossMover.current = scene.getObjectByName('BossFollow') ?? null)
@@ -5575,6 +5605,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const pl = platerRun.current
       // (the third cook at their place with nothing to do (the second cook doing it is Roasting's to tell: he may be off fetching))
       if (plater?.role === 'sous') idleTick(plater.id, pl.phase === 'idle' && FIRE_TEND.want === null && !SHOP.leaving, dt)
+      // (item 1393: theirs who's come to it, this one's run done)
+      if (pl.phase === 'idle' && platerNow?.id !== plater?.id) redraw()
       // (someone to keep the fire: the grill asks them rather than dropping the coals in itself)
       FIRE_TEND.tender = !!given && !ownerServes && open
       CRATE.tended = FIRE_TEND.tender
@@ -5840,7 +5872,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (and not with the shop open till the third cook's in at his place (game/shopState's ON_DUTY: his walk in from the door done): sent off
         // from his place while he was still out at the door or on his way, which was where his mark was, and home to it, he went out to the
         // steps and jumped back (item 411))
-        if (pl.t > 0.5 && (!!plater || (ownerFree('plate') && !bossAway())) && platerFree(!!plater && FETCHER.id === plater.id, FETCHER.busy) && !(plater && open && !ON_DUTY.in.has(plater.id))) {
+        if (pl.t > 0.5 && (!!plater || (ownerFree('plate') && !bossAway())) && platerFree(!!plater && FETCHER.id === plater.id, FETCHER.busy) && !(plater && open && !ON_DUTY.in.has(plater.id)) && !plater?.off) {
           pl.t = 0
           // (item 835: how long the oldest of each of his three jobs for those sat at the bar has been waited on (ms), -1 none he can take now)
           const tq = performance.now(), atBar = open && !SHOP.leaving && !!STATION_OBJ.group
@@ -6571,7 +6603,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // its customer; the plates done with, cleared to the sink, their sticks into the bin beside it; washed there into the dish dryer; dried,
     // back to the racks
     // (the servers only, not the second cook after them (item 845): his entry's put on after the drawing, so for a frame it may not be there yet)
-    const nServers = H >= 0 ? Math.min(waiters.current.length, H) : waiters.current.length
+    // (item 1393: those on today: one alone does both duties, the other's place empty or its server on their way home)
+    const nServers = ownerServes ? waiters.current.length : Math.min(waiters.current.length, Math.max(1, floorN))
     /** a server's walk in or out a step on: their place and facing, how much of them shows, their stretch and nod */
     const walkCommute = (o: THREE.Group, tr: Trip, w: { pos: THREE.Vector3; yaw: number }) => {
       const pose = tripStep(tr, tick(dt), 1.1, (v) => (o.parent ? o.parent.localToWorld(v.clone()) : v.clone()))
@@ -7070,7 +7103,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (!SHOP.leaving) { closeFrom.current = -1; BASKETS.busy = false }
       else {
         if (closeFrom.current < 0) closeFrom.current = now
-        const left = !!given && !ownerServes && waiters.current.some((x, j) => j !== H && !x.out && (x.phase !== 'idle' || closeNext(j) >= 0 || chFor(j)))
+        const left = !!given && !ownerServes && waiters.current.some((x, j) => j !== H && !!servers[j] && !x.out && (x.phase !== 'idle' || closeNext(j) >= 0 || chFor(j)))
         const hold = left && now - closeFrom.current < CH_HOLD_MS
         if (hold) SHOP.sipAt = now
         let tissues = waiters.current.some((x) => (x.chBalls ?? 0) > 0 || (x.chHand ?? 0) > 0)
@@ -7153,7 +7186,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const still = step > 0 && Math.hypot(PAST_AT.x - was.x, PAST_AT.z - was.z) < STAND_V * step
         const vx = step > 0 ? (PAST_AT.x - was.x) / step : 0, vz = step > 0 ? (PAST_AT.z - was.z) / step : 0
         was.x = PAST_AT.x; was.z = PAST_AT.z
-        if (!inKitchenArea(PAST_AT)) continue
+        if (!inKitchenArea(PAST_AT)) {
+          // (item 1393: out on the floor, on their way in or out with the shop open: those at work there step aside for them too)
+          if (STAFF_PASS.on && !still && o !== platerObj.current && vx * vx + vz * vz < WALK_MOST * WALK_MOST) other(COOK_KEY + o.id, PAST_AT.x, PAST_AT.z, vx, vz, false)
+          continue
+        }
         if (still) {
           if (!STAFF_PAST.on) continue
           const e = sc[n] ?? (sc[n] = { x: 0, z: 0 })
@@ -7193,6 +7230,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     shikiOn.current = on
     ballAt.shown.fill(false)
     waiters.current.forEach((w, wi) => {
+      // (item 1393: a floor place with nobody at it)
+      if (!ownerServes && wi !== H && !servers[wi]) return
       const home = homeOf(wi)
       // (coming in as the shop opens: in at the front door, along the aisle and through their gate to their place, each at their own
       // moment, unseen before it; no work till they're there)
@@ -7206,10 +7245,16 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (o && how === 'walk') {
             const way = [home.at.clone(), ...home.way.slice(1).map((v) => v.clone()), ...(home.counter ? [aisleCorner(counters[home.counter])] : []), doorOf(counters)]
             way.push(...doorOutOf(counters))
-            w.in = makeTrip(id, 'in', commuteWay(way).reverse(), SHOP.open ? delayOf(id, SHOP.day + 0.5) * 0.8 + 0.8 : 0.2, paceOf(id))
+            w.in = makeTrip(id, 'in', commuteWay(way).reverse(), SHOP.open && !LATE_IN.has(id) ? delayOf(id, SHOP.day + 0.5) * 0.8 + 0.8 : 0.2, paceOf(id))
           } else { w.arrived = true; clockIn(id, minutesNow()); if (o) o.visible = true }
         }
-        if (w.in && o) {
+        if (w.in && offToday(wi) && mayTurnBack(id)) {
+          // (item 1393: off today before they're in at their place: turned back the way they came, walked out below)
+          w.out = turnBack(w.in)
+          w.in = undefined
+          w.arrived = true
+          SHOP.walking.add(id)
+        } else if (w.in && o) {
           walkCommute(o, w.in, w)
           if (!w.in.done) return
           w.in = undefined
@@ -7741,7 +7786,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (only from his board, no round of his own on and none waiting for him, the shop open and him on duty)
           const free = open && !SHOP.leaving && !!board && helper?.id === aide.id && HELPER_OUT.atBoard && !FETCHER.busy && HELPER_OUT.queued === 0
             && ON_DUTY.in.has(aide.id) && !ON_DUTY.out.has(aide.id)
-          const serversBusy = waiters.current.every((x, i) => i === H || (x.phase !== 'idle' && x.phase !== 'toWait'))
+          const serversBusy = waiters.current.every((x, i) => i === H || !servers[i] || offToday(i) || (x.phase !== 'idle' && x.phase !== 'toWait'))
           if (free) {
             const out = (path: THREE.Vector3[], phase: WaiterPhase) => { HELPER_OUT.id = aide.id; go(path, phase) }
             const ready = readySlot()
@@ -7817,7 +7862,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 216))
         // (nor while he's away from his place at the fire (item 1057: carried off and let down across the room, he was hidden there and
         // stood at his place at once to go out from it): once he's back at it)
-        if (w.t >= 0.25 && !(ownerServes && (!ownerFree('serve') || bossAway()))) {
+        // (item 1393: one off today takes nothing more on: home, below)
+        if (w.t >= 0.25 && !offToday(wi) && !(ownerServes && (!ownerFree('serve') || bossAway()))) {
           w.t = 0
           // (not at their place: the day's first moment, stood where it was before the kitchen's floor was looked at (in the miso pot): over to it)
           // (or by the takeaway stand, waiting there (item 722))
@@ -8198,7 +8244,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       })
       else if (w.phase === 'tidy' && (w.t >= TIDY_S || open)) {
         const from = w.seat
-        const n = open || SHOP.leaving ? -1 : tidyNext(wi)
+        const n = open || SHOP.leaving || offToday(wi) ? -1 : tidyNext(wi)
         if (n >= 0) {
           // (along the aisle from where they are to beside the next place, round the corner where the counters' aisles meet for the other's)
           const ca = seats[from].counter, cn = seats[n].counter
@@ -9039,7 +9085,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // bare place), and they're off to put away what they have)
         let n = -1
         if (open) { if (w.phase === 'prepWipe' && SHIKI.away.has(from)) { SHIKI.away.delete(from); if (CHOPS_OFF.has(from)) relay(from) } }
-        else if (!SHOP.leaving) n = w.cloth ? wipeNext(wi) : layNext(wi)
+        else if (!SHOP.leaving && !offToday(wi)) n = w.cloth ? wipeNext(wi) : layNext(wi)
         const rail = n < 0 && w.cloth && w.clothAt !== undefined ? clothRail() : null
         if (n >= 0) {
           w.seat = n
@@ -9805,7 +9851,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (item 1300: their night's work done, some nights a drink of their own from the fridge before they go: one of them a night, sipStart)
       // (item 1349: nor while the round for the pairs is theirs to go on)
       if (o && SHOP.leaving && !ownerServes && wi !== H && !w.out && w.phase === 'idle' && !(given && (closeNext(wi) >= 0 || chFor(wi)))) sipStart(true)
-      if (o && SHOP.leaving && !ownerServes && wi !== H && (w.out || (w.phase === 'idle' && !(given && (closeNext(wi) >= 0 || chFor(wi)))))) {
+      // (item 1393: and one off today, what they were at done, the shop going on without them)
+      if (o && !ownerServes && wi !== H && (SHOP.leaving || offToday(wi)) && (w.out || (w.phase === 'idle' && !(SHOP.leaving && given && (closeNext(wi) >= 0 || chFor(wi)))))) {
         // (the shop's shut and empty: finishing up a moment where they are, then out through their gate, along the aisle (round the corner
         // from the side counter's) to the front door, a nod back in, and through it fading, as the customers go (commuteWalk))
         const id = servers[wi]?.id ?? `server${wi}`
@@ -9816,12 +9863,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           w.waitAt = undefined
           const way = [...from, ...h.way.slice(1).map((v) => v.clone()), ...(h.counter ? [aisleCorner(counters[h.counter])] : []), doorOf(counters)]
           way.push(...doorOutOf(counters))
-          w.out = makeTrip(id, 'out', commuteWay(way), delayOf(id, SHOP.day), paceOf(id))
+          w.out = SHOP.leaving ? makeTrip(id, 'out', commuteWay(way), delayOf(id, SHOP.day), paceOf(id)) : offTrip(id, commuteWay(way))
           SHOP.walking.add(id)
         }
         walkCommute(o, w.out, w)
         // (item 1244: one living in, their turn in the bath upstairs tonight booked as they're out)
-        if (w.out.done) { SHOP.walking.delete(id); if (LODGERS.has(id)) bathAfterWork(id) }
+        if (w.out.done) { SHOP.walking.delete(id); if (SHOP.leaving && LODGERS.has(id)) bathAfterWork(id) }
       } else if (o) {
         // (a trip out dropped, the shop not leaving any more: not still walking either (item 1040))
         if (w.out) SHOP.walking.delete(servers[wi]?.id ?? `server${wi}`)
@@ -11159,7 +11206,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         </group>
       ))}
       <Later stage={3}>
-      {given && fridges && stocker && <Stocker counters={counters} fridges={fridges} who={stocker} />}
+      {given && fridges && stocker && <Stocker key={stocker.id} counters={counters} fridges={fridges} who={stocker} />}
       {/* (item 1181: the cockroaches and rats a messy shop draws) */}
       {given && <Pests counters={counters} />}
       {/* (item 696: his companion down with him while the shop's shut by day, sat at the bar by his fire with her tea) */}
@@ -11194,7 +11241,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           <OwnerWalker />
         </group>
       )}
-      {!ownerServes && servers.slice(0, homes.length).map((w, i) => (
+      {!ownerServes && servers.slice(0, homes.length).map((w, i) => w && (
         <group key={w.id} ref={(o) => {
           const was = waiterObjs.current[i]
           if (was && was !== o) { KITCHEN_FOLK.delete(was); FIGURES.delete(was) }
@@ -11329,8 +11376,8 @@ const TakeoutVisitor = memo(function TakeoutVisitor({ id, rider, has, clock, cal
  * clock, its log), each time with its crew made afresh (the same people in new objects) and its place a new vector; drawn again with them,
  * all of the bar (some five hundred elements) went through React again for nothing. Its crew compared by who they are, a place by where */
 type BarProps = Parameters<typeof GuestBar3DImpl>[0]
-type BarWorker = { id: string; role?: string; look: unknown } | null | undefined
-const sameWorker = (a: BarWorker, b: BarWorker) => a === b || (!!a && !!b && a.id === b.id && a.role === b.role && a.look === b.look)
+type BarWorker = { id: string; role?: string; look: unknown; off?: boolean } | null | undefined
+const sameWorker = (a: BarWorker, b: BarWorker) => a === b || (!!a && !!b && a.id === b.id && a.role === b.role && a.look === b.look && !!a.off === !!b.off)
 function sameBar(a: BarProps, b: BarProps) {
   const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof BarProps>
   for (const k of keys) {
