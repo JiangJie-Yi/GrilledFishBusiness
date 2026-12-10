@@ -387,27 +387,29 @@ const coinFace = (kind: CoinKind) => {
 
 const noteTex = new Map<Note, THREE.Texture>()
 const coinTex = new Map<CoinKind, THREE.Texture>()
+/** a note's, a coin's printed face, painted once for all of them; a coin's radius (the stand's drawers' too: till/spareCash, item 1399) */
+export const notePicture = (kind: Note) => { let t = noteTex.get(kind); if (!t) noteTex.set(kind, t = noteFace(kind)); return t }
+export const coinPicture = (kind: CoinKind) => { let t = coinTex.get(kind); if (!t) coinTex.set(kind, t = coinFace(kind)); return t }
+export const coinRadius = (kind: CoinKind) => COINS[kind].r
 // (each kind's materials made once and shared by every note and coin of it: made again for every payment, they piled up all day)
 const noteMatsMade = new Map<Note, THREE.Material[]>()
 const coinMatsMade = new Map<CoinKind, THREE.Material[]>()
 const noteMats = (kind: Note) => {
   const had = noteMatsMade.get(kind)
   if (had) return had
-  if (!noteTex.has(kind)) noteTex.set(kind, noteFace(kind))
   const edge = new THREE.MeshToonMaterial({ color: '#e9e4d0' })
   // (its edges and underside, then its face: NOTE_GEO's two groups)
-  const out = [edge, new THREE.MeshToonMaterial({ color: '#ffffff', map: noteTex.get(kind) })]
+  const out = [edge, new THREE.MeshToonMaterial({ color: '#ffffff', map: notePicture(kind) })]
   noteMatsMade.set(kind, out)
   return out
 }
 const coinMats = (kind: CoinKind) => {
   const had = coinMatsMade.get(kind)
   if (had) return had
-  if (!coinTex.has(kind)) coinTex.set(kind, coinFace(kind))
   // (struck metal: a satin sheen that catches the lamps, the aluminium 1 duller; the edge the metal's own darker tone)
   const metal = kind === 1 ? 0.55 : 0.85, rough = kind === 1 ? 0.5 : 0.32
   const side = new THREE.MeshStandardMaterial({ color: COINS[kind].edge, metalness: metal, roughness: rough + 0.1 })
-  const out = [side, new THREE.MeshStandardMaterial({ color: '#ffffff', map: coinTex.get(kind), metalness: metal, roughness: rough, envMapIntensity: 1.2, alphaTest: 0.5 }), side]
+  const out = [side, new THREE.MeshStandardMaterial({ color: '#ffffff', map: coinPicture(kind), metalness: metal, roughness: rough, envMapIntensity: 1.2, alphaTest: 0.5 }), side]
   coinMatsMade.set(kind, out)
   return out
 }

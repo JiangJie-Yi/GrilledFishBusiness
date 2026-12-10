@@ -26,6 +26,14 @@ The pictures are worked out in linear light and kept as sRGB (srgb()), as common
 felt carries white on its points as the wood its shades, every piece of the stand with the same make-up (the game's batch puts their
 outlines together, one material for them all: one piece without, and they were all left out).
 
+Item 1397 (the owner's, 2026-12-09: 「底下塞滿金幣」, the cupboard's right half ringed): the cupboard stuffed full of koban (小判) from side to
+side: a few layers flat along the front, their edges toward the doors, then up at some fifty degrees to near its ceiling, level from there
+back; the paulownia box and the spare felt stay where they are, half buried, the box's cord and the felt's front edge showing. Each coin laid
+by itself on what's under it (koban_heap: the lowest it can come to rest there, flat against it, through no other), the ones never seen
+from in front left out (some 200 stay), under them a plain dark slope (no coins inside the heap). The game draws them as one: "CatKoban",
+one coin (34 triangles, its picture the big koban's (blender/koban.py's unwrapping, its front)), and "CatKobanSpots", not drawn: a triangle for
+each, its corners the coin's middle, 2 cm from there along its width, 3 cm along its length; its colour how much light comes to it there.
+
 Nodes under "CatStand": everything that doesn't move; and "CatStandDoorA" (the front track, the right as you face it) and "CatStandDoorB"
 (the back track, the left), each slid across before or behind the other to open its half (the game's genkan.tsx's CatStandDoors).
 
@@ -34,11 +42,14 @@ Run:
 """
 import math
 import os
+import random
 import sys
 
 import bmesh
 import bpy
 import numpy as np
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa: E402,F403
@@ -448,7 +459,8 @@ inside = [
     plain_box("CatBoxCord2", -0.195, -0.187, 0.136, 0.314, 0.127, 0.1615, M["wood"], CORD),
 ]
 # (its folds rounded by a single bevel: a small thing, kept under a hundred faces)
-spare = chunky_box("CatFeltSpare", -0.28, -0.12, -0.32, -0.14, fl, fl + 0.036, 0.012, 1, M["felt"], M["felt"], bottom=True, uv_scale=1.0)
+# (item 1397: 3 cm further in than it was, so the koban lie before it too)
+spare = chunky_box("CatFeltSpare", -0.25, -0.09, -0.32, -0.14, fl, fl + 0.036, 0.012, 1, M["felt"], M["felt"], bottom=True, uv_scale=1.0)
 planar_uv(spare, U_LEN, V_LEN, 0.3, 0.45)
 shade(spare, "#ffffff")
 inside.append(spare)
@@ -462,6 +474,255 @@ doorB = door("CatStandDoorB", "B", OPEN_Y - 0.001 - DOOR_W, OPEN_Y - 0.001, True
 for o in (doorA, doorB):
     o.parent = root
     parts.append(o)
+
+
+# =====================================================================
+# The koban heaped in the cupboard (item 1397)
+# =====================================================================
+# (a coin: across, long, thick; the points round its ellipse)
+COIN_W, COIN_L, COIN_T, COIN_N = 0.041, 0.0765, 0.0044, 12
+# (where they can lie: from 9 mm behind the doors to the cupboard's back, a hair in from its sides and its ceiling)
+HEAP_FRONT, HEAP_BACK, HEAP_HALF, HEAP_FLOOR, HEAP_TOP = -0.304, 0.079, 0.399, OPEN_Z[0] + 0.0005, 0.2235
+# (what's in there with them: x from, to, y from, to, its top)
+HEAP_ROUND = ((-0.254, -0.126, 0.136, 0.314, 0.1615), (-0.25, -0.09, -0.32, -0.14, fl + 0.036))
+# (how much coin there is over the slope inside the heap; that slope's points along x and y; the height field's cell)
+HEAP_DEEP, BED_NX, BED_NY, CELL = 0.026, 5, 12, 0.001
+
+
+def heap_top(x, y):
+    """how high the heap's to come: some layers straight up behind the doors, then up, level at the back near the ceiling; uneven along it, two
+    deep before the spare felt, so its front shows"""
+    lump = 0.010 * np.sin(y * 15.0 + 0.9) + 0.006 * np.sin(y * 33.0 + x * 21.0 + 2.0)
+    dip = 0.064 * np.exp(-((y + 0.222) / 0.068) ** 4) * np.clip((-0.197 - x) / 0.036, 0, 1)
+    up = 0.026 + (x - HEAP_FRONT) * 1.2 + lump * np.clip((x - HEAP_FRONT) / 0.06, 0.35, 1) - dip
+    return HEAP_FLOOR + np.minimum(0.164 + 0.3 * lump, np.maximum(0.0115, up))
+
+
+BED_X = np.linspace(HEAP_FRONT + 0.056, HEAP_BACK + 0.0005, BED_NX + 1)
+BED_Y = np.linspace(-HEAP_HALF - 0.0005, HEAP_HALF + 0.0005, BED_NY + 1)
+_bx, _by = np.meshgrid(BED_X, BED_Y, indexing="ij")
+BED_Z = np.maximum(HEAP_FLOOR - 0.002, np.minimum(heap_top(_bx, _by) - HEAP_DEEP, HEAP_FLOOR + (_bx - BED_X[0]) * 1.15))
+BED_Z[0, :] = HEAP_FLOOR - 0.002
+
+
+def bed_at(x, y):
+    """the slope inside the heap, as it's drawn (straight between its points)"""
+    i = np.clip((x - BED_X[0]) / (BED_X[1] - BED_X[0]), 0, BED_NX - 1e-6)
+    j = np.clip((y - BED_Y[0]) / (BED_Y[1] - BED_Y[0]), 0, BED_NY - 1e-6)
+    i0, j0 = i.astype(int), j.astype(int)
+    u, v = i - i0, j - j0
+    z = (BED_Z[i0, j0] * (1 - u) + BED_Z[i0 + 1, j0] * u) * (1 - v) + (BED_Z[i0, j0 + 1] * (1 - u) + BED_Z[i0 + 1, j0 + 1] * u) * v
+    return np.where(x < BED_X[0], HEAP_FLOOR, np.maximum(HEAP_FLOOR, z))
+
+
+COIN_EDGE = [(COIN_W / 2 * math.sin(2 * math.pi * (k + 0.5) / COIN_N), COIN_L / 2 * math.cos(2 * math.pi * (k + 0.5) / COIN_N)) for k in range(COIN_N)]
+COIN_FACES = [list(range(COIN_N)), list(range(2 * COIN_N - 1, COIN_N - 1, -1))] + [
+    [k, COIN_N + k, COIN_N + (k + 1) % COIN_N, (k + 1) % COIN_N] for k in range(COIN_N)]
+
+
+def coin_points(c, ex, ey, n):
+    """a coin's corners: its upper edge's, then its lower's"""
+    return [c + ex * u + ey * v + n * w for w in (COIN_T / 2, -COIN_T / 2) for u, v in COIN_EDGE]
+
+
+def koban_heap(seed=1397):
+    """the coins as they lie: each one's middle, its width's way, its length's, its face's, and how much light comes to it (0..1)"""
+    rnd = random.Random(seed)
+    X, Y = np.meshgrid(np.arange(HEAP_FRONT + CELL / 2, HEAP_BACK, CELL), np.arange(-HEAP_HALF + CELL / 2, HEAP_HALF, CELL), indexing="ij")
+    want = heap_top(X, Y)
+    # (how high what's there stands now, place by place)
+    H = bed_at(X, Y)
+    for x0, x1, y0, y1, z in HEAP_ROUND:
+        m = (X > x0) & (X < x1) & (Y > y0) & (Y < y1)
+        H[m] = np.maximum(H[m], z)
+    laid, stood = [], []
+
+    def rests(cx, cy, a):
+        """one let down at (cx, cy), its length turned `a`: the slopes it comes to rest at, the lowest its middle can come"""
+        rr = COIN_L / 2 + 0.002
+        i0, i1 = max(0, int((cx - rr - HEAP_FRONT) / CELL)), int((cx + rr - HEAP_FRONT) / CELL) + 1
+        j0, j1 = max(0, int((cy - rr + HEAP_HALF) / CELL)), int((cy + rr + HEAP_HALF) / CELL) + 1
+        x, y, h = X[i0:i1, j0:j1] - cx, Y[i0:i1, j0:j1] - cy, H[i0:i1, j0:j1]
+        c, s = math.cos(a), math.sin(a)
+
+        def under(gx, gy):
+            # (what's under it, tipped so: shorter up its slope by that slope's cosine)
+            g = math.hypot(gx, gy)
+            px, py = x, y
+            if g > 1e-5:
+                al = (x * gx + y * gy) / g * (math.sqrt(1 + g * g) - 1) / g
+                px, py = x + gx * al, y + gy * al
+            return ((px * c + py * s) / (COIN_W / 2)) ** 2 + ((-px * s + py * c) / (COIN_L / 2)) ** 2 <= 1.0
+        z = gx = gy = 0.0
+        step = 0.6
+        for _ in range(6):
+            tries = []
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    tx, ty = gx + dx * step, gy + dy * step
+                    m = under(tx, ty)
+                    if tx * tx + ty * ty < 1.7 and m.any():
+                        tries.append((float((h[m] - tx * x[m] - ty * y[m]).max()), tx, ty))
+            z, gx, gy = min(tries)
+            step *= 0.5
+        m = under(gx, gy)
+        return z, gx, gy, (slice(i0, i1), slice(j0, j1)), m, z + gx * x + gy * y + COIN_T * math.sqrt(1 + gx * gx + gy * gy)
+
+    def put(cx, cy, a, level):
+        """one there for good, if it's inside the cupboard, no steeper than `level` (its face's way up) and through none by it"""
+        z, gx, gy, at, m, top = rests(cx, cy, a)
+        n = Vector((-gx, -gy, 1)).normalized()
+        if n.z < level:
+            return False
+        ey = Vector((-math.sin(a), math.cos(a), gy * math.cos(a) - gx * math.sin(a))).normalized()
+        ex = ey.cross(n).normalized()
+        ey = n.cross(ex)
+        for up in range(9):
+            c = Vector((cx, cy, z + up * 0.0007)) + n * (COIN_T / 2)
+            p = coin_points(c, ex, ey, n)
+            b = [f(q[k] for q in p) for k in range(3) for f in (min, max)]
+            if b[0] < HEAP_FRONT or b[1] > HEAP_BACK or b[2] < -HEAP_HALF or b[3] > HEAP_HALF or b[5] > HEAP_TOP:
+                return False
+            tree = BVHTree.FromPolygons(p, COIN_FACES)
+            if not any(q[0] <= b[1] and b[0] <= q[1] and q[2] <= b[3] and b[2] <= q[3] and q[4] <= b[5] and b[4] <= q[5] and t.overlap(tree) for q, t in stood):
+                stood.append((b, tree))
+                H[at][m] = np.maximum(H[at][m], top[m] + up * 0.0007)
+                laid.append((c, ex, ey, n))
+                return True
+        return False
+
+    def fill(xs, goal, look, places, ways, level, tired, ys=(-HEAP_HALF + 0.0215, HEAP_HALF - 0.0215)):
+        """coins put where the heap's furthest under `goal`, till `tired` tries in a row come to nothing"""
+        fails = 0
+        while fails < tired:
+            spots = []
+            for _ in range(14):
+                cx, cy = rnd.uniform(*xs), rnd.uniform(*ys)
+                i, j = int((cx - HEAP_FRONT) / CELL), int((cy + HEAP_HALF) / CELL)
+                sl = (slice(max(0, i - look[0]), i + look[0] + 1), slice(max(0, j - look[1]), j + look[1] + 1))
+                spots.append((float((H[sl] - goal[sl]).max() if look[0] > 5 else (H[sl] - goal[sl]).mean()) + rnd.uniform(0, 0.003), cx, cy))
+            spots.sort()
+            done = any(low < -0.001 and any(put(cx, cy, a, level) for a in ways()) for low, cx, cy in spots[:places])
+            fails = 0 if done else fails + 1
+    # (first those along the front, flat on the floor and on each other, their edges toward the doors; some on the felt, or there's a hollow over it under
+    # those that bridge it; then the rest, any way round)
+    fill((HEAP_FRONT + 0.0212, HEAP_FRONT + 0.046), np.minimum(want, HEAP_FLOOR + 0.034), (10, 16), 5, lambda: (rnd.gauss(0, 0.4) + rnd.choice((0, math.pi)),), 0.93, 60)
+
+    def any_way():
+        a = rnd.uniform(0, 2 * math.pi)
+        return [a + k * math.pi / 7 for k in range(7)]
+    fx0, fx1, fy0, fy1, fz = HEAP_ROUND[1]
+    fill((fx0 + 0.024, fx0 + 0.085), np.full_like(want, fz + 0.016), (4, 4), 5, any_way, 0.8, 60, (fy0 + 0.02, fy1 - 0.02))
+    fill((HEAP_FRONT + 0.0215, HEAP_BACK - 0.03), want, (4, 4), 4, any_way, 0.6, 70)
+
+    # (which of them are seen from in front: looked at through the opening from 35 ways)
+    vs, fs, who = [], [], []
+    for i, coin in enumerate(laid):
+        b = len(vs)
+        vs += coin_points(*coin)
+        fs += [[b + q for q in f] for f in COIN_FACES]
+        who += [i] * len(COIN_FACES)
+    for x0, x1, y0, y1, z in HEAP_ROUND:
+        b = len(vs)
+        vs += [Vector(p) for p in ((x0, y0, 0), (x0, y1, 0), (x1, y1, 0), (x1, y0, 0), (x0, y0, z), (x0, y1, z), (x1, y1, z), (x1, y0, z))]
+        fs += [[b + q for q in f] for f in ((4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7))]
+        who += [-1] * 5
+    tree = BVHTree.FromPolygons(vs, fs)
+    seen = [0] * len(laid)
+    for az in (-65, -45, -25, 0, 25, 45, 65):
+        for el in (2, 12, 25, 40, 55):
+            a, e = math.radians(az), math.radians(el)
+            d = Vector((math.cos(e) * math.cos(a), math.cos(e) * math.sin(a), -math.sin(e)))
+            for iy in range(160):
+                for iz in range(40):
+                    p = Vector((HEAP_FRONT - 0.006, HEAP_HALF * (2 * (iy + 0.5) / 160 - 1), HEAP_FLOOR + (OPEN_Z[1] - HEAP_FLOOR) * (iz + 0.5) / 40))
+                    hit = tree.ray_cast(p, d, 1.2)
+                    if hit[2] is not None and who[hit[2]] >= 0 and abs(hit[0].y) < HEAP_HALF:
+                        seen[who[hit[2]]] += 1
+
+    def light(c, ex, ey, n):
+        """how much of what's before its face is the open front (the rest the cupboard's walls, the box, other coins), from three places on it"""
+        out = total = 0
+        for u, v in ((0, 0), (0, 0.6), (0, -0.6)):
+            p = c + ex * (u * COIN_W / 2) + ey * (v * COIN_L / 2) + n * (COIN_T / 2 + 0.0008)
+            for k in range(40):
+                q, t = (k + 0.5) / 40, k * 2.39996
+                d = (ex * math.cos(t) + ey * math.sin(t)) * math.sqrt(q) + n * math.sqrt(1 - q)
+                total += 1
+                if d.x > -0.05:
+                    continue
+                s = (HEAP_FRONT - 0.03 - p.x) / d.x
+                w = p + d * s
+                if HEAP_FLOOR < w.z < OPEN_Z[1] and abs(w.y) < OPEN_Y and tree.ray_cast(p, d, s)[2] is None:
+                    out += 1
+        return out / total
+    keep = [laid[i] for i in range(len(laid)) if seen[i] >= 8]
+    print("KOBAN_LAID", len(laid), "SEEN", len(keep))
+    return [(*coin, light(*coin)) for coin in keep]
+
+
+def koban_coin():
+    """one coin, its middle at the origin, its face up (z), its length along y: its upper face a ladder of quads straight across it and its
+    side (its underside never seen), its picture the big koban's front (blender/koban.py's cell), its side on that picture's plain strip"""
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new("UVMap")
+    ring = [bm.verts.new((u, v, COIN_T / 2)) for u, v in COIN_EDGE]
+    h = COIN_N // 2
+    for k in range(h - 1):
+        # (the points k and k + 1 down one side, their fellows down the other)
+        f = bm.faces.new([ring[(q) % COIN_N] for q in (k, k + 1, COIN_N - k - 2, COIN_N - k - 1)])
+        for lp in f.loops:
+            lp[uvl].uv = (0.5 * (lp.vert.co.x / COIN_W + 0.5), 0.08 + 0.92 * (lp.vert.co.y / COIN_L + 0.5))
+    top = [bm.verts.new((u, v, COIN_T / 2)) for u, v in COIN_EDGE]
+    foot = [bm.verts.new((u, v, -COIN_T / 2)) for u, v in COIN_EDGE]
+    for k in range(COIN_N):
+        q = (k + 1) % COIN_N
+        f = bm.faces.new((top[k], foot[k], foot[q], top[q]))
+        f.smooth = True
+        for lp, uv in zip(f.loops, ((k, 0.06), (k, 0.01), (k + 1, 0.01), (k + 1, 0.06))):
+            lp[uvl].uv = (uv[0] / COIN_N, uv[1])
+    bm.normal_update()
+    for f in bm.faces:
+        c = f.calc_center_median()
+        if f.normal.dot(Vector((0, 0, 1)) if not f.smooth else Vector((c.x, c.y, 0))) < 0:
+            f.normal_flip()
+    me = bpy.data.meshes.new("CatKoban")
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new("CatKoban", me)
+    bpy.context.collection.objects.link(o)
+    o.data.materials.append(pbr("CatKobanGold", (0.83, 0.6, 0.2), rough=0.35, metal=0.5))
+    return o
+
+
+def mesh_of(name, verts, faces, mat):
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([tuple(v) for v in verts], [], faces)
+    me.materials.append(mat)
+    me.update()
+    o = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(o)
+    return o
+
+
+heap = koban_heap()
+# (the slope inside the heap, what shows of it between them in their own dark gold)
+bed = mesh_of("CatKobanBed", [(BED_X[i], BED_Y[j], BED_Z[i, j]) for i in range(BED_NX + 1) for j in range(BED_NY + 1)],
+              [(i * (BED_NY + 1) + j, (i + 1) * (BED_NY + 1) + j, (i + 1) * (BED_NY + 1) + j + 1, i * (BED_NY + 1) + j + 1) for i in range(BED_NX) for j in range(BED_NY)], M["wood"])
+planar_uv(bed)
+shade(bed, "#7a5218")
+bed.parent = root
+parts.append(bed)
+coin = koban_coin()
+spots = mesh_of("CatKobanSpots", [p for c, ex, ey, n, k in heap for p in (c, c + ex * 0.02, c + ey * 0.03)], [(3 * k, 3 * k + 1, 3 * k + 2) for k in range(len(heap))], coin.data.materials[0])
+_light = spots.data.color_attributes.new(name="Col", type="FLOAT_COLOR", domain="CORNER")
+for pg in spots.data.polygons:
+    for li in pg.loop_indices:
+        _light.data[li].color = (heap[pg.index][4],) * 3 + (1.0,)
+print("KOBAN_LIGHT", " ".join(f"{q:.2f}" for q in sorted(h[4] for h in heap)[::20]))
+# (on their own beside the stand, not under it: neither drawn with it)
+parts += [coin, spots]
+
 
 def one_slot_each(o):
     """a material in one slot only (chunky_box gives its top and its sides a slot each: the same wood twice, two draws' worth of pieces in

@@ -163,10 +163,10 @@ function RegisterImpl({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
       </Movable>
       <Movable id="till-mat" label="木質台座（含抽屜）">
       <group position={at} rotation-y={yaw}>
-      {/* the walnut stand the reader, the printer, the pens and the tablet stand on (blender/tilldesk.py); its drawers open with a click (not batched) */}
+      {/* the walnut stand the reader, the printer, the pens and the tablet stand on (blender/tilldesk.py); its drawers, the shop's spare money in them, open
+          with a click, lock with one on their keyholes (not batched) */}
       <group position={[-0.21, top, -0.005]}>
-        <TillMatLive editing={() => getEdit().on}
-          tip={(open) => lang === 'ja' ? tipOver('引き出し', open ? 'クリックで閉める' : 'クリックで開ける') : tipOver('抽屜', open ? '點一下關上' : '點一下拉開')} />
+        <TillMatLive editing={() => getEdit().on} />
       </group>
       </group>
       </Movable>

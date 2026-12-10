@@ -11,6 +11,8 @@ import { inkModel, inkTogether } from '@/scene/render/inkHull'
 import { aimTip, setTip } from '@/scene/interact/hoverTip'
 import { shrineDoor } from '@/shops/grill/sounds/shrineSound'
 import { slideDoorSound } from '@/shops/grill/sounds/restroomSound'
+import { jingleSound } from '@/shops/grill/sounds/coinSound'
+import { CatHoard } from './catHoard'
 import { getEdit } from '@/shops/grill/edit'
 import { SHOE_CELLS, BENCH_SEATS, nameOver, POINTER_HINT } from '@/shops/grill/bar'
 import { tick } from '@/scene/kit/speed'
@@ -621,13 +623,14 @@ export function CatStand() {
 const CAT_DOOR_SLIDE = 0.37, CAT_DOOR_S = 0.32
 const CAT_DOOR_TITLE = '招財貓台的拉門'
 /** what's said of each (A the right one, B the left), shut and open */
-const catDoorHint = (i: number, open: boolean) => (open ? '再點一下關上' : i === 0 ? '點一下拉開・裡面是備用的紅毛氈' : '點一下拉開・裡面是收招財貓的桐木盒')
+const catDoorHint = (i: number, open: boolean) => (open ? '點一下關上拉門' : i === 0 ? '點一下拉開拉門・裡面塞滿小判金幣' : '點一下拉開拉門・金幣堆裡埋著收招財貓的桐木盒')
 /**
  * (item 1330) The two sliding doors (引き違い戸) of the cupboard in the cats' stand's bottom step, on their own out of the stand's batch so
  * they slide and take the pointer: a click on one slides it open along its track (the right one, in the front track, across in front of
  * the left; the left, in the back one, behind the right), again shuts it; they only pass each other, so opening one slides the other shut.
  * Eased off and onto its stop (its run heard, the knock as it meets the post: the staff door's and the helmet cabinet's sound), lit under the
- * pointer with the hand, what's in it named. Along the stand's front, never out into the way in
+ * pointer with the hand, what's in it named. Along the stand's front, never out into the way in. Behind them the cupboard's stuffed with koban
+ * (item 1397, guestbar/catHoard), heard shifting as one's drawn back from them
  */
 export function CatStandDoors() {
   const gltf = useGLTF(CAT_STAND_URL) as unknown as { scene: THREE.Group }
@@ -680,6 +683,8 @@ export function CatStandDoors() {
     setTip(null)
   }
   return (
+    <>
+    <CatHoard scene={gltf.scene} doors={st} />
     <primitive object={model.r}
       onClick={(e: ThreeEvent<MouseEvent>) => {
         const i = which(e.object)
@@ -689,9 +694,11 @@ export function CatStandDoors() {
         s.open[i] = !s.open[i]
         if (s.open[i]) s.open[1 - i] = false
         slideDoorSound(s.open[i], 0.35, CAT_DOOR_S)
+        if (s.open[i]) jingleSound(e.point, 9, 0.6, 0.8)
         setTip({ title: CAT_DOOR_TITLE, hint: catDoorHint(i, s.open[i]) })
       }}
       onPointerOver={point} onPointerMove={point} onPointerOut={leave} />
+    </>
   )
 }
 export const DOOR_CATS = [
