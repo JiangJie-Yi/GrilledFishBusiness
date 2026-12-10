@@ -1128,7 +1128,7 @@ function FolkWarmImpl() {
  */
 // (item 374: drawn again only when its own props change: what it does frame by frame it reads through its callbacks)
 export const FolkFigure = memo(FolkFigureImpl)
-function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = null, fade, pose, washAt, away, held, fit = 1, ground = false, seat = SEAT, plate, sip, drinkAt, heldShown, cup = false, bite, soup, soupAt, soupKey, fume, gear, gearScale = 1, reach: reachOut, reachAt, reachHand, bow, nod, phoneOften = false, hat, pack }: {
+function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = null, fade, pose, washAt, away, held, fit = 1, ground = false, seat = SEAT, plate, sip, drinkAt, heldShown, cup = false, bite, soup, soupAt, soupKey, fume, gear, gearScale = 1, reach: reachOut, reachAt, reachHand, heldAt, bow, nod, phoneOften = false, hat, pack }: {
   id: number; eating: boolean; walking: boolean; still?: () => boolean; clock?: { current: number }; talk?: number; mood?: Mood | null
   fade?: () => number; slippers?: () => boolean; pose?: string; held?: ReactNode; fit?: number
   /** (pose 'Wash', items 1131, 1142) where the basin they wash at has them hold their hands, in the world: both to it, rubbing round each
@@ -1173,6 +1173,9 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
   reachAt?: () => THREE.Vector3 | null
   /** (item 1133) told where that hand is (the world) every frame it's out: what's held in it drawn there */
   reachHand?: (at: THREE.Vector3) => void
+  /** (item 1409) where that hand is as they go about with what they hold, their own measure (a takeaway's bag, hung clear of their robe); none: a drink's,
+   * before them */
+  heldAt?: THREE.Vector3
   /** (item 1134) how far through a little bow of thanks they are (0 to 1) */
   bow?: () => number
   /** (item 1356) how far through a nod of the head they are (0 to 1): their thanks at the till, its top as high as their head */
@@ -1811,7 +1814,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
       }
       // (item 1332: not while it's at their phone or what they read: a drink by them, their right hand was put here, still, all the while they
       // were at their phone, the screen never touched)
-      if (held && !eating && !sipping && !pb && !rb) { lp.set(-0.22, 0.34, 0.2); lr = -0.3 }
+      if (held && !eating && !sipping && !pb && !rb) { if (heldAt) lp.copy(heldAt); else lp.set(-0.22, 0.34, 0.2); lr = -0.3 }
       // (item 1134: their right hand out before them for what's handed to them (a takeaway's bag over the till), and back)
       const rk = reachOut?.() ?? 0
       tillRiseWant.current = 0

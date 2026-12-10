@@ -67,16 +67,19 @@ export const CARRIER = { ask: 0.015, answer: 0.15, out: 0.17, over: 0.232, down:
 export const SCAN_K = 0.15
 const HELD_AT = 0.235
 /** the bill rung up, its dishes one after another, from once their hand's out to the keys (or the tablet) to RUNG_K (`k`, and `u`: the paying
- * hasn't stood still yet); in so many goes at most, a long bill's several to a go (one by one, ten were a press every 80 ms) */
-export const RING_FROM = 0.05, RUNG_K = 0.19, RING_MOST = 6
+ * hasn't stood still yet); in so many goes at most, a long bill's several to a go (one by one, ten were a press every 80 ms; six goes, one every
+ * 0.13 s, the hand darting about the tablet's menu) */
+export const RING_FROM = 0.05, RUNG_K = 0.19, RING_MOST = 4
 const ringGoes = (lines: number) => Math.min(RING_MOST, Math.max(1, lines))
 /** how many of a bill's `lines` are rung up by `k` */
 export const rungLines = (k: number, lines: number) => (k < RING_FROM || lines <= 0 ? 0 : k >= RUNG_K ? lines
   : Math.min(lines, Math.ceil((Math.floor(((k - RING_FROM) / (RUNG_K - RING_FROM)) * ringGoes(lines) + 1e-9) + 1) * (lines / ringGoes(lines)))))
 /** the go it's on (0 the first) and how far on to the next: 0 as the hand's down on it, 0.5 up between the two, and at 1 down on the next. Before the
  * first and after the last, up */
-export const ringGo = (k: number, lines: number) => (k < RING_FROM ? -0.5 + (0.5 * k) / RING_FROM : k >= RUNG_K ? ringGoes(lines) - 0.5
-  : ((k - RING_FROM) / (RUNG_K - RING_FROM)) * ringGoes(lines))
+export const ringGo = (k: number, lines: number) => (k < RING_FROM ? -0.5 + (0.5 * k) / RING_FROM
+  : Math.min(ringGoes(lines) - 0.5, ((k - RING_FROM) / (RUNG_K - RING_FROM)) * ringGoes(lines)))
+/** when the hand's down on the last of them */
+export const lastRung = (lines: number) => RING_FROM + ((ringGoes(lines) - 1) / ringGoes(lines)) * (RUNG_K - RING_FROM)
 /** a card's bill rung up, the tablet touched to settle it (`u`): what it comes to on its screen and on the reader's */
 export const PAY_TAP = 0.225
 /** when what it comes to is said (`u`) */

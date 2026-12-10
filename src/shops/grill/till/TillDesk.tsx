@@ -11,9 +11,10 @@ import { sharedAudio } from '@/scene/interact/sfx'
 import { PAYING } from './paying'
 
 /**
- * The small things on the till's counter, from blender/tilldesk.py: the pen cup, the receipt printer, the card reader, the service bell, the
- * walnut stand with its drawers, the change tray (カルトン), the carriers' barcode scanner (item 1409) and the cat's stand (a river stone). Each is its own node, shown wherever its group stands it (its own Movable in GuestBar3D); materials made toon, the bell's
- * dome and the steel bits real metal, an ink line round the bigger parts.
+ * The small things on the till's counter, from blender/tilldesk.py: the pen cup, the tablet's invoice printer, the card reader, the service
+ * bell, the walnut stand with its drawers, the change tray (カルトン), the carriers' barcode scanner (item 1409) and the cat's stand (a river
+ * stone). Each is its own node, shown wherever its group stands it (its own Movable in GuestBar3D); materials made toon, the bell's dome and
+ * the steel bits real metal, an ink line round the bigger parts.
  */
 const URL = import.meta.env.BASE_URL + 'models/tillDesk.glb'
 export type DeskPiece = 'TillPens' | 'TillPrinter' | 'TillCardReader' | 'TillBell' | 'TillMat' | 'TillCatStand' | 'TillTray' | 'TillMoneyTree' | 'TillIngot' | 'TillScanner'
@@ -25,7 +26,7 @@ const METAL = new Set(['DeskChrome', 'DeskSteel', 'BellGold', 'BellNickel', 'Sta
 
 /**
  * The card reader's LCD, drawn as a real one reads: standing by, it says it's ready and asks for a card (and the time); while a customer pays
- * by card it shows the sale and the amount, then asks for the PIN or a tap, and thanks them once it's gone through
+ * by card it shows the sale and the amount and asks for their card, and thanks them once it's gone through
  */
 const READER = (() => {
   if (typeof document === 'undefined') return null

@@ -53,6 +53,11 @@ export function slipOff() {
  * roasting/crewWalk, staff/Boss), as bar's TAKEOUT_STAND.cashierAt is the chair's
  */
 export const STOOL_HANDS = { on: false, left: new THREE.Vector3(), right: new THREE.Vector3(), turn: 0, lean: 0 }
+/** where the owner's hands rest on the counter, sat in either seat with nothing to do (the world; `on` once guestbar/register's put them there): at his sides,
+ * one was in whoever sat next to him and went through the marble's edge as he turned round */
+export const COUNTER_REST: Record<CounterSeat, { on: boolean; left: THREE.Vector3; right: THREE.Vector3 }> = {
+  chair: { on: false, left: new THREE.Vector3(), right: new THREE.Vector3() }, stool: { on: false, left: new THREE.Vector3(), right: new THREE.Vector3() },
+}
 /** the cashiers on tonight, whose seat's whose (roasting/crewWalk, while they're on the list, in yet or not): the owner's is what's left of the two */
 export const COUNTER_CREW = keep(import.meta.hot, 'COUNTER_CREW', new Map<string, CounterSeat>())
 /** who's sat at the counter's places, for whose words are said there (a figure's id: '' nobody yet) */

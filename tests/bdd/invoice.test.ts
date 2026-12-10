@@ -3,7 +3,7 @@ import { feature, scenario } from './bdd'
 import { KINDS, kindOf } from '@/data/guests'
 import { CHANGE_SLIP_STEPS, NOTE_STEPS, newTrayNow, paysByCard, payHands, SLIP_K, TRAY_K, trayAt, trayBeats, trayPays, type TrayBeat } from '@/game/money/till'
 import { CARD_DONE, CARD_TAP, CARRIER, cardAt, carrierCode, FEED_K, fedOut, hasCarrier, invoiceOf, invoiceTimes, machineFor, newScanNow, payK, paySpan, payU, realSellerId,
-  RING_FROM, RING_MOST, ringGo, RUNG_K, rungLines, SCAN_K, scanAt, SELLER_ID, SLIP_STEPS, takesUp, totalAt } from '@/game/money/invoice'
+  lastRung, RING_FROM, RING_MOST, ringGo, RUNG_K, rungLines, SCAN_K, scanAt, SELLER_ID, SLIP_STEPS, takesUp, totalAt } from '@/game/money/invoice'
 import { printSlip } from '@/game/money/receipts'
 
 // (item 1409, the owner's 「要記得收銀機跟平板是不同的，有就是說會有兩個地方會印發票，但收錢統一再收銀櫃，櫃台總共可以雇用兩位。」「只是刷卡是同一個地方」
@@ -50,6 +50,14 @@ feature('收銀機與平板是兩台：各自印發票，現金只進收銀機�
         for (let i = 0; i < goes; i++) expect(ringGo(RING_FROM + (i / goes) * (RUNG_K - RING_FROM), n)).toBeCloseTo(i, 6)
         expect(Math.abs(ringGo(RUNG_K + 0.01, n) % 1)).toBe(0.5)
         expect(ringGo(0, n)).toBe(-0.5)
+      }
+    })
+    and('最後一樣打完手就抬著，不會再多按一下，也不會一格跳上去', () => {
+      for (const n of [1, 3, 4, 11]) {
+        const goes = Math.min(n, RING_MOST)
+        expect(ringGo(lastRung(n), n)).toBeCloseTo(goes - 1, 6)
+        let was = ringGo(0, n)
+        for (const k of steps(0, 0.25)) { const g = ringGo(k, n); expect(g).toBeGreaterThanOrEqual(was); expect(g - was).toBeLessThan(0.2); expect(g).toBeLessThanOrEqual(goes - 0.5); was = g }
       }
     })
     and('沒有東西的帳一樣也不打', () => { expect(rungLines(0.1, 0)).toBe(0) })

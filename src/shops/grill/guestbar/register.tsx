@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -21,9 +21,13 @@ import { Movable } from '@/shops/grill/editor/Movable'
 import { getEdit } from '@/shops/grill/edit'
 import { changeOf, CoinPile, CoinStack, isNote, NoteStack, type CoinKind, type Note } from '@/shops/grill/till/Cash'
 import { CHANGE_SLIP_STEPS, CHANGE_STEPS, newTrayNow, NOTE_STEPS, takeOut, trayAt, trayBeats, type Denom, type TrayNow } from '@/game/money/till'
-import { CARD_DONE, CARD_OK, CARD_TAP, cardAt, FEED_K, fedOut, invoiceOf, newScanNow, PAY_TAP, RING_MOST, ringGo, RUNG_K, scanAt, SLIP_STEPS, takesUp, TORN_K } from '@/game/money/invoice'
+import { CARD_DONE, CARD_OK, CARD_TAP, cardAt, FEED_K, fedOut, invoiceOf, lastRung, newScanNow, PAY_TAP, RING_MOST, ringGo, RUNG_K, scanAt, SLIP_STEPS, takesUp, TORN_K } from '@/game/money/invoice'
 import { LATE_GRIPE, TILL_CASH, TILL_STATE, POINTER_HINT, tipOver, PAY_REACH, PAY_HANDS, TILL_COUNT, TILL_PREP } from '@/shops/grill/bar'
-import { PAYING, payingTimes, slipOff, STOOL_HANDS } from '@/shops/grill/till/paying'
+import { COUNTER_REST, COUNTER_WHO, PAYING, payingTimes, slipOff, STOOL_HANDS, stoolIn } from '@/shops/grill/till/paying'
+import { bagOf, TILL_FRAME } from '@/shops/grill/till/bagOver'
+import { COUNTER_SEATS, spellOf, TABLET, tabletAt, tabletEnd, type TabletNow } from '@/game/staff/counterCrew'
+import { SHOP } from '@/game/world/shopState'
+import { tick } from '@/scene/kit/speed'
 import { bendSlip, drawInvoice, SLIP, SLIP_MAT, slipGeometry } from '@/shops/grill/till/invoiceSlip'
 import { HELD, heldBy } from '@/shops/grill/till/custHeld'
 import { approveSound, printSound, scanSound, tearSound } from '@/shops/grill/till/tillSounds'
@@ -40,8 +44,8 @@ const TILL_BOXES = [['bags', '紙袋'], ['napkins', '紙巾'], ['rolls', '收銀
 /**
  * The till by the door (帳場): a counter of the bar's dark wood under a pale top with a rounded edge, set back on the
  * bar's side of the way in with room behind it for the cashier. On it the cash register (its keys, its drawer, the
- * customers' display), a card reader, a receipt printer with its paper curling out, a tray for the change, a cup of
- * pens, a little bell to ring, the お会計 sign facing the customers, and a beckoning cat (招き猫) for luck.
+ * customers' display), the tablet with its invoice printer, the card reader and the carriers' scanner (item 1409), a tray for the
+ * change, a cup of pens, a little bell to ring, the お会計 sign facing the customers, and a beckoning cat (招き猫) for luck.
  */
 /** where the cashier's chair stands behind the till (its frame: x along the bar, +z behind it), and its seat's height (the model's) (item 516:
  * 6 cm further back than it was, its front had touched the counter's back and the cashier's knees went 4.6 cm into it all the time they sat;
@@ -58,6 +62,8 @@ const SCANNER_AT: [number, number, number] = [-0.0194, 0.15, -0.1553]
 const TILL_STOOL: [number, number, number] = [-0.44, 0, 0.68]
 const TILL_STOOL_YAW = -0.28
 const STOOL_SEAT = 0.352
+/** (item 1409) how far back on the stool its mark is (its own way round): sat on its middle, the second's belly was 1.2 cm in the marble's edge */
+const STOOL_BACK = 0.016
 // (the till and all on and about it, some thirty pieces: likewise drawn again only for its own changes)
 export const Register = memo(RegisterImpl, (a, b) => a.yaw === b.yaw && a.top === b.top && a.lang === b.lang && a.at.equals(b.at))
 function RegisterImpl({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; top: number; lang: Lang }) {
@@ -76,7 +82,7 @@ function RegisterImpl({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
         <group position={at} rotation-y={yaw}><group position={TILL_STOOL} rotation-y={TILL_STOOL_YAW} scale={PEOPLE_SCALE}><TillStoolModel which="Low" /></group></group>
       </StaticBatch>
         {/* (its seat's mark, as the chair's: the owner's, put at the till with a cashier on (item 1103, staff/Boss.tsx); facing as it does) */}
-        <group position={at} rotation-y={yaw}><group name="helper-seat" position={[TILL_STOOL[0], STOOL_SEAT * PEOPLE_SCALE, TILL_STOOL[2]]} rotation-y={TILL_STOOL_YAW} /></group>
+        <group position={at} rotation-y={yaw}><group position={TILL_STOOL} rotation-y={TILL_STOOL_YAW}><group name="helper-seat" position={[0, STOOL_SEAT * PEOPLE_SCALE, STOOL_BACK]} /></group></group>
       </Movable>
       <Movable id="till-counter" label="收銀櫃檯" blocks><StaticBatch plain>
       <group position={at} rotation-y={yaw}>
@@ -116,7 +122,7 @@ function RegisterImpl({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
       </StaticBatch></Movable>
       <Movable id="till-printer" label="明細印表機" baseTurn={[0, 180, 0]}><StaticBatch plain>
       <group position={at} rotation-y={yaw}>
-      {/* the receipt printer, its slip curling out (blender/tilldesk.py), on the desk mat */}
+      {/* the tablet's invoice printer (blender/tilldesk.py), on the walnut stand: its slip is RegisterLive's, fed out as it's printed (item 1409) */}
       <group position={[-0.38, top, 0.12]}><TillDeskPiece name="TillPrinter" /></group>
       </group>
       </StaticBatch></Movable>
@@ -230,9 +236,9 @@ const REG_CABLES = {
  * 1.15 of its model's, the same every way; as it's modelled it was at one with the tablet, printer and card reader beside it, and 1.4 times
  * that, before, out of scale with them). Its middle in the till's frame: its left side 1 cm further out to the pen cup, its right 2 cm from
  * the partition's foot, its back 0.9 cm off the cat's stone (measured face to face). How far its drawer comes out, there: to 1.3 cm off
- * whoever's sat at it, the coin cups and the near half of the notes' compartments out from under the case */
+ * whoever's sat at it, the coin cups and the near half of the notes' compartments out from under the case; and its stop there, with that one's give */
 const REG_SC = 1.15
-const REG_AT = { x: 0.07, z: 0.058 }, DRAWER_OUT = 0.25
+const REG_AT = { x: 0.07, z: 0.058 }, DRAWER_OUT = 0.25, DRAWER_STOP = 1.03
 /**
  * The insert's layout (blender/register.py's RegInsert), in the register's own units, in the drawer's frame: the middles of the notes'
  * compartments along the back (the 2000 one holds coin rolls) and of the six coin cups along the front, their floors' heights, the cups'
@@ -302,8 +308,8 @@ const COUNT_S = new THREE.Vector3()
  * frame is at twice the world's), it was all under her hand, 0.14 across, and from above only a corner of it showed), her hand on its near
  * half (PREP_GRIP: the rest of it out before her hand); the patches of the counter it wipes, along before the register between its
  * drawer's front (0.285, item 1410) and the counter's near edge (0.455) (tests/e2e/_tillmap1238.mjs), her hand's middle from side to side
- * PREP_ALONG and in toward her PREP_IN; her other hand meanwhile on the counter, off the patch to her left (clear of the stand with the printer,
- * from x -0.24 and z 0.225 in)
+ * PREP_ALONG, in toward her only at a stroke's two ends (game/staff/tillPrep's WIPE_BOW of PREP_IN, item 1406); her other hand meanwhile on
+ * the counter, off the patch to her left (clear of the stand with the printer, from x -0.24 and z 0.225 in)
  */
 const PREP_UNDER = 0.055, PREP_LIFT = 0.035, PREP_SLIDE = 0.03, PREP_OTHER_X = -0.09, PREP_OTHER_MIN = -0.13, PREP_APART = 0.075
 const PREP_RIM = { coin: 0.039 * REG_SC, note: 0.05 * REG_SC }, PREP_FRONT_Y = 0.074, PREP_FRONT_IZ = -0.172, PREP_PUSH_IZ = -0.2525
@@ -353,7 +359,7 @@ const CHANGE_PILE = 0.004, CHANGE_HELD = 0.7
 // (item 1382: LEAN_MORE 0.45 while she was bent at a standing one's waist, her middle swung back under her and her head barely out; rocked
 // forward in her chair about her middle (roasting/crewWalk's SEAT_BEND), at 0.51 she went out 29 degrees, her head 20 cm out over the
 // register, tests/e2e/_trayshot1382.mjs)
-const TURN_DRAWER = 0.5, TURN_PRINTER = 0.35, LEAN_SOME = 0.06, LEAN_MORE = 0.32, LEAN_NEAR = 0.5, LEAN_FAR = 0.85, PAY_BOW = 0.14
+const TURN_DRAWER = 0.5, TURN_PRINTER = 0.35, LEAN_SOME = 0.06, LEAN_MORE = 0.32, LEAN_DRAWER = 0.09, LEAN_NEAR = 0.5, LEAN_FAR = 0.85, PAY_BOW = 0.14
 /** where each piece of the change lies on the tray, its own frame (x along it): the notes along its length on the customer's side (+z, its
  * lettered edge, turned to them), the coins in a row or two of up to five beside them (or in its middle, with no notes) */
 const changeNoteAt = (i: number): [number, number, number] => [0.004 * i, NOTE_THICK * i, 0.031]
@@ -442,11 +448,14 @@ function takeSpots(scene: THREE.Object3D, root: THREE.Object3D) {
   pointOn(scene, root, 'TillScanner', 0, 0.027, 0.006, SPOT.scan)
 }
 /** where each at the counter has their hands, ready (the working one, the other), and the mark they sit on: the chair's as at the tray; on the low
- * stool, lower, before the tablet, clear of the other's on their right */
-const COUNTER = {
+ * stool, before the tablet, right where they are as they sit there idle facing it (StaffFigure's: going out to them, nothing moves), 3 cm clear of
+ * the other's working hand on their right */
+export const COUNTER = {
   chair: { mark: 'cashier-seat', ready: WAY_READY, other: OTHER_REST },
-  stool: { mark: 'helper-seat', ready: [-0.52, 0.16, 0.42], other: [-0.335, 0.14, 0.46] },
+  stool: { mark: 'helper-seat', ready: [-0.59, 0.14, 0.425], other: [-0.345, 0.135, 0.425] },
 } as const
+/** where the owner's hands lie on the marble before him, sat in either with nothing to do (till/paying's COUNTER_REST) */
+const HIS_REST = { chair: { right: [-0.17, 0.075, 0.4], left: [0.17, 0.075, 0.4] }, stool: { right: [-0.61, 0.075, 0.4], left: [-0.345, 0.075, 0.4] } } as const
 /** her working hand waiting for the card, before the tablet; the tablet's button it's settled with, off its screen's middle (along it, up it), and the
  * cards of its menu she touches (till/Ipad's: four along, three down; none where her hand would meet the printer by it) */
 const CARD_WAIT = [-0.43, 0.215, 0.35] as const, PAY_BTN = [0.086, -0.074] as const
@@ -474,11 +483,24 @@ const FLAT_DOWN = 0.018, IN_PALM = PREP_UNDER + 0.0052, SLIP_OUT = 0.018, SLIP_U
 /** the customer's hand at the scanner (from its window's middle: their phone out before it, 1.6 cm over the glass) and at the reader (from its
  * middle, their card out over its screen), and how they hold each: from their hand's middle to the phone's (its screen up, and face down) and
  * the card's */
-const SCAN_HAND = new THREE.Vector3(0, 0.036, -0.056), CARD_HAND = new THREE.Vector3(0, 0.05, -0.04)
-const PHONE_FWD = 0.056, PHONE_Y = [0.02, -0.017] as const, CARD_OFF = new THREE.Vector3(0, -0.022, 0.05)
-/** her hand back from settling the bill on the tablet (the payment's own time) */
-const RING_BACK = 0.29
+const SCAN_HAND = new THREE.Vector3(0, 0.044, -0.056), CARD_HAND = new THREE.Vector3(0, 0.05, -0.04)
+const PHONE_FWD = 0.056, PHONE_Y = [0.02, -0.025] as const, CARD_OFF = new THREE.Vector3(0, -0.022, 0.05)
+/** her hand over from the last dish to the tablet's button to settle the bill, at the longest, and back from it by (the payment's own time) */
+const TO_PAY = 0.08, RING_BACK = 0.29
+/** her hand from what she's at on the tablet to a card that's come (s) */
+const SPELL_CUT = 0.3
 const SCAN_NOW = newScanNow()
+const TABLET_NOW: TabletNow = { reach: 0, at: 0, down: 0 }
+/** how far the second turns on the stool to the tablet before them, from how the stool's turned to the chair */
+function stoolTurn(scene: THREE.Object3D, root: THREE.Object3D) {
+  const name = COUNTER.stool.mark
+  let m = PIECES.get(name)
+  if (!m?.parent) { m = scene.getObjectByName(name); if (!m) return 0; PIECES.set(name, m) }
+  root.worldToLocal(SEAT_P.copy(m.getWorldPosition(SEAT_W)))
+  root.worldToLocal(SEAT_F.set(0, 0, -1).transformDirection(m.matrixWorld).add(SEAT_W)).sub(SEAT_P)
+  const x = SPOT.screen.x - SEAT_P.x, z = SPOT.screen.z - SEAT_P.z
+  return Math.atan2(SEAT_F.z * x - SEAT_F.x * z, SEAT_F.x * x + SEAT_F.z * z)
+}
 const INVOICE_GEO = slipGeometry()
 /** (how the slip's bent now: bent again only as that changes) */
 const BENT = { out: -1, foot: 0, head: 0, byHead: false }
@@ -575,6 +597,12 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
       CUST_HELD.tg = CUST_HELD.cg = CUST_HELD.ig = CUST_HELD.thing = CUST_HELD.root = null
     }
   }, [])
+  // (item 1409: the till's frame, for a takeaway's bag on its way over the counter (till/bagOver))
+  useLayoutEffect(() => {
+    const root = tender.current?.parent ?? null
+    TILL_FRAME.root = root; TILL_FRAME.top = top
+    return () => { if (TILL_FRAME.root === root) TILL_FRAME.root = null }
+  }, [top])
   const open = useRef(0)
   const vel = useRef(0)
   const innerShown = useRef<boolean | null>(null)
@@ -619,10 +647,14 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
   /** (item 1409) the invoice; the payment last seen (its number, how far it was on, the scanner's light): what happens once in each, as it comes to it */
   const invoice = useRef<THREE.Mesh>(null)
   const was = useRef({ n: -1, k: -1, u: -1, lit: null as 'red' | 'green' | null })
+  /** (item 1409) the second at the counter: sat there (`here`), how far they're turned on the stool to the tablet; and at it with nobody's card to
+   * take (counterCrew's spells): how far into this one, how many touches, the rest after it, and which dish of its menu each is on; where their hand was
+   * at it last (the till's frame), and how far it's come away from there to the card that cut it short */
+  const spell = useRef({ here: false, turn: 0, t: 0, n: 0, rest: 1, on: [] as number[], last: new THREE.Vector3(), cut: 1 })
   useFrame((fr, delta) => {
     // (the drawer: out while a customer's paying, or when it's been clicked open, easing out and in)
-    // (a spring: opening, the latch lets go and it shoots out, runs a little past where it stops and settles back; shutting, it's pushed home and
-    // meets its stop with a small bounce)
+    // (a spring: opening, the latch lets go and it shoots out, meets its stop and settles back; shutting, it's pushed home and meets its stop with a
+    // small bounce)
     // (pointed at while shut, it comes out a hair, as if a finger's on it)
     // (item 1213: and while the owner's sat at it taking the night's money up (staff/Boss.tsx's TILL_COUNT): locked or not, it's his key)
     // (item 1238: and while the cashier's counting the day's change before the doors open (TILL_PREP))
@@ -639,6 +671,8 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
     open.current += vel.current * dt2
     // (it can't go in past shut: it stops there, with a little of its speed given back)
     if (open.current < 0) { open.current = 0; vel.current = Math.abs(vel.current) * 0.25 }
+    // (item 1409: nor out past its stop but for that one's give: it ran an eighth further on, its front 0.8 cm in the belly of whoever's sat at it)
+    else if (open.current > DRAWER_STOP) { open.current = DRAWER_STOP; vel.current = -Math.abs(vel.current) * 0.25 }
     // (locked, pulled at: it knocks out a hair against the lock and back, twice)
     const rt = (performance.now() - REGISTER.rattleAt) / 1000
     const knock = rt < 0.3 ? Math.abs(Math.sin(rt * Math.PI * 2 / 0.15)) * 0.0025 * (1 - rt / 0.3) : 0
@@ -712,7 +746,8 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
       if (card) {
         TV_A.set(CARD_WAIT[0], top + CARD_WAIT[1], CARD_WAIT[2])
         if (u < RING_BACK) {
-          ringHand(u, lines, TILL_STATE.items, true, payer, CASH_A).lerp(onScreen(PAY_BTN[0], PAY_BTN[1], TAP_UP * (1 - downAt(u, PAY_TAP)), TV_B), smooth(RUNG_K, PAY_TAP - 0.014, u))
+          ringHand(u, lines, TILL_STATE.items, true, payer, CASH_A).lerp(onScreen(PAY_BTN[0], PAY_BTN[1], TAP_UP * (1 - downAt(u, PAY_TAP)), TV_B),
+            smooth(Math.max(lastRung(lines) + 0.008, PAY_TAP - TO_PAY), PAY_TAP - 0.012, u))
           CASH_A.lerp(TV_A, smooth(PAY_TAP + 0.015, RING_BACK, u))
         } else if (k < 1) {
           CASH_A.copy(TV_A).lerp(onScreen(PAY_BTN[0], PAY_BTN[1], TAP_UP * (1 - downAt(k, CARD_TAP)), TV_B), smooth(CARD_TAP - 0.08, CARD_TAP - 0.018, k))
@@ -1005,11 +1040,29 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
     // (item 1409: whoever's at the counter it is, the chair's or the stool's (`seat`); from as they step up, ringing the bill up, till their hands are
     // in. A card: turned to between the tablet and its printer all the while; leant out after whichever hand's the further out)
     const hands = PAYING.seat === 'stool' ? STOOL_HANDS : PAY_HANDS, others = PAYING.seat === 'stool' ? PAY_HANDS : STOOL_HANDS
+    // (the second's turned to the tablet all the while they're sat there: the stool's turned a little to the chair, and their left hand was in the
+    // other's working one)
+    const sp = spell.current, stoolNow = !!root && stoolIn() && !getEdit().on
+    if (stoolNow && !sp.here) { takeSpots(fr.scene, root!); sp.turn = stoolTurn(fr.scene, root!) }
+    sp.here = stoolNow
+    const base = PAYING.seat === 'stool' && stoolNow ? sp.turn : 0
     others.on = false
-    others.turn = others.lean = 0
-    hands.on = !!tn && (tn.hands || (!card && k < 0.4))
+    others.lean = 0
+    others.turn = PAYING.seat !== 'stool' && stoolNow ? sp.turn : 0
+    // (on the stool, out till they've bowed to their thanks: low over the counter, idle, they went down into its top with the bow, 1.8 cm)
+    hands.on = !!tn && (tn.hands || (!card && k < 0.4) || PAYING.seat === 'stool')
+    if (tn && PAYING.seat === 'stool') {
+      if (sp.n && sp.t < tabletEnd(sp.n)) sp.cut = 0
+      if (sp.cut < 1) { sp.cut = Math.min(1, sp.cut + tick(delta) / SPELL_CUT); CASH_A.lerpVectors(sp.last, CASH_A, smooth(0, 1, sp.cut)) }
+    } else sp.cut = 1
     if (hands.on) { root!.localToWorld(hands.right.copy(CASH_A)); root!.localToWorld(hands.left.copy(CASH_B)) }
-    let payTurn = 0, payLean = 0
+    if (root && (COUNTER_WHO.chair === 'owner' || COUNTER_WHO.stool === 'owner')) for (const s of COUNTER_SEATS) {
+      const r = HIS_REST[s], to = COUNTER_REST[s]
+      root.localToWorld(to.right.set(r.right[0], top + r.right[1], r.right[2]))
+      root.localToWorld(to.left.set(r.left[0], top + r.left[1], r.left[2]))
+      to.on = true
+    }
+    let payTurn = base, payLean = 0
     const atKeys = tn && !card ? smooth(0, 0.05, u) * (1 - smooth(RUNG_K + 0.02, RUNG_K + 0.09, u)) : 0
     if (tn && (tn.engaged > 0 || atKeys > 0)) {
       let sm = PIECES.get(seat.mark)
@@ -1023,13 +1076,36 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
         // into the register's side in the gap by the pen cup, tests/e2e/_tray1382.mjs)
         if (card) TV_A.lerpVectors(SPOT.screen, SPOT.printer, TURN_PRINTER).sub(SEAT_P)
         else { onTray(0, 0, 0, TURN_AT); TV_A.lerpVectors(TURN_AT, insertToTill(NOTE_X[1000], 0, NOTE_Z, top, 1, TV_B), TURN_DRAWER).sub(SEAT_P) }
-        payTurn = Math.atan2(SEAT_F.z * TV_A.x - SEAT_F.x * TV_A.z, SEAT_F.x * TV_A.x + SEAT_F.z * TV_A.z) * tn.engaged
+        payTurn = base + (Math.atan2(SEAT_F.z * TV_A.x - SEAT_F.x * TV_A.z, SEAT_F.x * TV_A.x + SEAT_F.z * TV_A.z) - base) * tn.engaged
         const far = Math.max(Math.hypot(CASH_A.x - SEAT_P.x, CASH_A.z - SEAT_P.z), Math.hypot(CASH_B.x - SEAT_P.x, CASH_B.z - SEAT_P.z))
-        payLean = (LEAN_SOME + LEAN_MORE * smooth(LEAN_NEAR, LEAN_FAR, far)) * Math.max(tn.engaged, atKeys)
+        // (less with the drawer out before her: as she put the change on the tray, her belly was 0.9 cm in its front)
+        payLean = (LEAN_SOME + (LEAN_MORE - (card ? 0 : LEAN_DRAWER * open.current)) * smooth(LEAN_NEAR, LEAN_FAR, far)) * Math.max(tn.engaged, atKeys)
       }
     }
     hands.turn = payTurn
     hands.lean = payLean + (tn ? Math.sin(Math.PI * tn.bow) * PAY_BOW : 0)
+    // (item 1409: the second, on the stool with nobody's card to take: at the tablet now and then, a few of its dishes touched one after another, the
+    // orders in and what's on tonight; before the doors open hardly a rest between, the day's menu set up on it (item 1238's 「閉店時，有人物
+    // 在店內時，應該要找事做。」)
+    if (root && stoolNow && !(tn && PAYING.seat === 'stool') && !bagOf('stool')) {
+      sp.t += tick(delta)
+      if (sp.t >= (sp.n ? tabletEnd(sp.n) : 0) + sp.rest) {
+        const s = spellOf(Math.random, !SHOP.open)
+        sp.t = 0; sp.n = s.n; sp.rest = s.rest
+        sp.on.length = 0
+        for (let i = 0; i < s.n; i++) { const d = Math.floor(Math.random() * (DISHES.length - 1)); sp.on.push(i && d >= sp.on[i - 1] ? d + 1 : d) }
+        takeSpots(fr.scene, root)
+        sp.turn = stoolTurn(fr.scene, root)
+      }
+      if (sp.n && sp.t < tabletEnd(sp.n)) {
+        const T = tabletAt(sp.t, sp.n, TABLET_NOW), i = Math.floor(T.at), a = DISHES[sp.on[i]], b = DISHES[sp.on[Math.min(sp.n - 1, i + 1)]], S = COUNTER.stool
+        TV_A.set(S.ready[0], top + S.ready[1], S.ready[2]).lerp(onScreen(a[0] + (b[0] - a[0]) * (T.at - i), a[1] + (b[1] - a[1]) * (T.at - i), TAP_UP * (1 - T.down), TV_B), T.reach)
+        root.localToWorld(STOOL_HANDS.right.copy(sp.last.copy(TV_A)))
+        root.localToWorld(STOOL_HANDS.left.set(S.other[0], top + S.other[1], S.other[2]))
+        STOOL_HANDS.on = true
+        STOOL_HANDS.lean = LEAN_SOME * T.reach
+      }
+    } else if (sp.n) { sp.t = 0; sp.n = 0; sp.rest = TABLET.rest[0] }
     w.k = tn ? k : -1
     w.u = tn ? u : -1
     // (item 1213: the owner at the drawer after closing: where his hand goes for the compartment or cup he's at, with the drawer as far out
