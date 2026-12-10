@@ -3,7 +3,9 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { TRAY_AT as HELD_AT, SweepBroom, ownerSweepPose, floorWipePose, OWNER_BEND } from '@/scene/people/StaffFigure'
 import { STEPS_BOB } from '@/game/staff/doorSteps'
+import { gateHands } from '@/game/staff/gateHands'
 import { BossModel, drawnCentre, eyeFold } from '@/shops/grill/staff/Boss'
+import { atGates, drawIn } from '@/shops/grill/staff/ownerHands'
 import { OWNER_OUT } from '@/shops/grill/bar'
 import { FOLLOW_STAND_IN } from '@/scene/kit/viewNow'
 import { tick } from '@/scene/kit/speed'
@@ -100,6 +102,8 @@ function OwnerWalkerImpl() {
   const tall = useRef<{ world: number; own: number } | null>(null)
   /** his hands (the model's own nodes) and where they rest, found once he's drawn */
   const hands = useRef<{ node: THREE.Object3D; at: THREE.Vector3; q: THREE.Quaternion; upper: boolean }[] | null>(null)
+  /** (item 1452) how far his hands are drawn in through the bar's gates */
+  const gateHold = useRef(gateHands())
   /** (items 1299, 1303) how far his right hand's out at what it holds (eased, 0 to 1), and where that is (his hand's bone's parent's frame:
    * kept as it was let go, to ease back from) */
   const holdLin = useRef(0)
@@ -252,11 +256,19 @@ function OwnerWalkerImpl() {
     // (his hands free as he walks (no tray shown, no broom, no job): swinging, item 1055)
     const free = !posing && !o.parent?.userData.broom && !tray.current?.visible
     const sw = free ? Math.sin(ph) * SWING * k : 0
+    // (item 1452: and drawn in before his belly through the bar's gates and by what stands at them, as his own figure's; his right hand's side
+    // the world's, as he was turned last frame)
+    const gh = gateHold.current
+    if (last.current) {
+      const e = o.matrixWorld.elements, l = Math.hypot(e[0], e[2]) || 1
+      atGates(gh, last.current.x, last.current.z, e[0] / l, e[2] / l, free, dt)
+    }
     if (hands.current) for (const h of hands.current) {
       if (!posing || !h.node.parent) {
         const s = h.upper ? sw : -sw
-        h.node.position.copy(h.at)
-        if (s || h.node.position.z !== h.at.z) h.node.position.add(OWNER_HAND.set(0, Math.max(0, s) * 0.6, s))
+        OWNER_HAND.set(0, Math.max(0, s) * 0.6, s)
+        drawIn(gh, h.upper, OWNER_HAND)
+        h.node.position.copy(h.at).add(OWNER_HAND)
         h.node.quaternion.copy(h.q)
         continue
       }
