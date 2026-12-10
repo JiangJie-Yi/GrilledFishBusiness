@@ -1584,6 +1584,14 @@ export const CHOPS_OFF = keep(import.meta.hot, 'CHOPS_OFF', new Set<number>())
  * standing in the soaking pot, on the way to a place); GuestBar3D lays them out every frame, `n` of them, `ver` changed when they move */
 export const CHOPS_LOOSE = keep(import.meta.hot, 'CHOPS_LOOSE', { m: Array.from({ length: 96 }, () => new THREE.Matrix4()), n: 0, ver: 0 })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __ware: WARE, __seatLeft: SEAT_LEFT, __chopsOff: CHOPS_OFF, __chopsLoose: CHOPS_LOOSE })
+/** (item 1392, the owner's 「碟子跟筷架都沒收，直接蓋下去?」) each place's chopstick rest and soy dish off it (`rest`, `dish`): taken up with
+ * its pair on the round as the shop shuts, washed by hand with the pairs and put away in the cabinets overnight, set again with its pair once
+ * the new papers are all down (GuestBar3D's; Roasting's BarTableware draws a place's own at it only while they're on it). Those off their
+ * places drawn where GuestBar3D lays them out every frame (`restAt`, `dishAt`: the world matrix their piece's own frame is drawn at, on a tray,
+ * in the sink, in a hand; none, put away and not drawn); `ver` up as one's taken off or set again */
+export const SETTING_OFF = keep(import.meta.hot, 'SETTING_OFF', { rest: new Set<number>(), dish: new Set<number>(),
+  restAt: new Map<number, THREE.Matrix4>(), dishAt: new Map<number, THREE.Matrix4>(), ver: 0 })
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __settingOff: SETTING_OFF })
 /**
  * (item 1157, the owner's 「白色的紙客人走後就換一張新的」) each place's paper (敷紙): `used`, the places whose paper's been eaten over (spotted
  * with soy and grease once their plate's empty); `swap`, a place's paper being changed as its plate's cleared: how far the old one's been
