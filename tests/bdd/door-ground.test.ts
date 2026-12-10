@@ -75,13 +75,18 @@ const HANGS: [string, string, number, [number, number][], [number, number][]][] 
   ['小孩的書包', 'randoseru', 0.78, [[-0.105, 0.16], [-0.05, 0.16], [0, 0.16], [0.05, 0.16], [0.105, 0.16]], [[-0.369, 0.04], [-0.34, 0.033], [-0.32, 0.016], [-0.28, 0.008], [-0.24, 0], [-0.22, 0.016]]],
   ['大學生的背包', 'backpack', 1, [[-0.13, 0.2], [-0.08, 0.165], [0, 0.165], [0.08, 0.165], [0.13, 0.2]], [[-0.32, 0.05], [-0.3, 0.03], [-0.28, 0.01], [-0.26, 0], [-0.24, 0.01], [-0.22, 0.03]]],
 ]
-/** how far what hangs on one is over the ground where it's nearest to it, stood `y` high at (x, z), facing (fx, fz), leant (leanX, leanZ); less than 0: in it */
-const hangClear = ([, , size, across, along]: (typeof HANGS)[number], x: number, z: number, y: number, fx: number, fz: number, leanX: number, leanZ: number) => {
+/** how far what hangs on one is over the ground where it's nearest to it, stood `y` high at (x, z), facing (fx, fz), leant (leanX, leanZ); less than 0: in it.
+ * Stood, their weight on either foot or on both (FolkFigure's WEIGHT_SWAY: 0.035 over to that side); walking, rolled twice as far at each step, but up with it */
+const hangClear = ([, , size, across, along]: (typeof HANGS)[number], x: number, z: number, y: number, fx: number, fz: number, leanX: number, leanZ: number, walks = false) => {
   const lean = Math.hypot(leanX, leanZ), ux = lean ? leanX / lean : 0, uz = lean ? leanZ / lean : 0, sin = Math.sin(lean), cos = Math.cos(lean)
   let c = Infinity
-  for (const [px, up0] of across) for (const [pz, more] of along) {
-    const up = size * (up0 + more), dx = size * (px * fz + pz * fx), dz = size * (pz * fz - px * fx), on = dx * ux + dz * uz, go = on * (cos - 1) + up * sin
-    c = Math.min(c, y + up * cos - on * sin - drawn(x + dx + go * ux, z + dz + go * uz))
+  for (const foot of [-1, 0, 1]) {
+    const roll = foot * (walks ? 0.07 : 0.035), bob = walks ? Math.abs(foot) * 0.035 * 0.8227 : 0
+    for (const [px, up0] of across) for (const [pz, more] of along) {
+      const side = px - (up0 + more) * roll, up = size * (up0 + more + px * roll + bob), dx = size * (side * fz + pz * fx), dz = size * (pz * fz - side * fx)
+      const on = dx * ux + dz * uz, go = on * (cos - 1) + up * sin
+      c = Math.min(c, y + up * cos - on * sin - drawn(x + dx + go * ux, z + dz + go * uz))
+    }
   }
   return c
 }
@@ -141,19 +146,19 @@ feature('客人與員工走門口的石階、上下玄關，身體都不吃進�
     then('從店裡的地板到街上，出去與進來，底下的每一點都在地面以上；剛停下正要站直也一樣', () => {
       for (const h of HANGS) ways((z, x, dir) => {
         const at = `${h[0]} ${dir > 0 ? '出去' : '進來'} x ${x} z ${z.toFixed(2)}`
-        expect(hangClear(h, x, z, high(h, x, z, 0, dir, 0, dir * WALK_LEAN), 0, dir, 0, dir * WALK_LEAN), at).toBeGreaterThanOrEqual(-HAIR)
+        expect(hangClear(h, x, z, high(h, x, z, 0, dir, 0, dir * WALK_LEAN), 0, dir, 0, dir * WALK_LEAN, true), at).toBeGreaterThanOrEqual(-HAIR)
         for (const was of [0, 0.03, 0.06]) expect(hangClear(h, x, z, high(h, x, z, 0, dir, 0, dir * WALK_LEAN, 0, dir * LEAN_KEPT * was), 0, dir, 0, dir * was * 0.875), `${at}，前一格前傾 ${was}`)
           .toBeGreaterThanOrEqual(-HAIR)
       }, WITHIN)
     })
-    and('在玄關裡往哪邊轉身、脫鞋時彎下去，也碰不到木框、門檻與門軌', () => {
+    and('在玄關裡往哪邊轉身、站著換腳、脫鞋時彎下去，也碰不到木框、門檻與門軌', () => {
       // (bent over their shoes, all of them tipped toward the bar's +z whichever way they face: seats' g.rotation.x, 0.16 to 0.28)
       const a = ALONG.clone().normalize()
       for (const h of HANGS) for (let k = 0; k < 24; k++) for (const [lean, tip] of [[0, 0], [WALK_LEAN, 0], [0, 0.16], [0, 0.28]]) {
         const fx = Math.sin((k * Math.PI) / 12), fz = Math.cos((k * Math.PI) / 12), lx = lean * fx - tip * a.x, lz = lean * fz + tip * a.z
         for (let x = -0.3; x <= 0.2; x += 0.1) for (let z = -0.7; z <= 0.3; z += 0.02) {
           const y = high(h, x, z, fx, fz, lx, lz, LEAN_KEPT * lean * fx - tip * a.x, LEAN_KEPT * lean * fz + tip * a.z)
-          expect(hangClear(h, x, z, y, fx, fz, lx, lz), `${h[0]} 轉 ${k * 15} 度、前傾 ${lean}、彎 ${tip} x ${x.toFixed(1)} z ${z.toFixed(2)}`).toBeGreaterThanOrEqual(-HAIR)
+          expect(hangClear(h, x, z, y, fx, fz, lx, lz, lean > 0), `${h[0]} 轉 ${k * 15} 度、前傾 ${lean}、彎 ${tip} x ${x.toFixed(1)} z ${z.toFixed(2)}`).toBeGreaterThanOrEqual(-HAIR)
         }
       }
     })

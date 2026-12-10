@@ -73,15 +73,16 @@ function leantUp(body: Body, lean: number) {
 }
 /**
  * What hangs low on some of the customers, its underside as modelled, a grown-up's, in their own frame (tests/e2e/_hung1431.mjs outside git): its middle (x to
- * their left, z before them), how far it goes each way from it, and how far up it is, 0.003 under it as drawn. A guitar's bag comes down to 0.076
- * off the floor and goes 0.31 behind them, half as far again as their back: on their bottom alone they were down a step with it still in the edge, up to 0.065
+ * their left, z before them), how far it goes each way from it, and how far up it is: 0.005 under it as drawn, with their weight on the foot that has it the lowest
+ * (stood, they sway by 0.035 from one to the other: FolkFigure's WEIGHT_SWAY; a shopping bag at their side is down by 0.009 with it). A guitar's bag comes down to
+ * 0.076 off the floor and goes 0.31 behind them, half as far again as their back: on their bottom alone they were down a step with it still in the edge, up to 0.065
  */
 export type Hung = { x: number; z: number; w: number; l: number; up: number }
 const HUNG: Record<string, Hung> = {
-  guitar: { x: -0.02, z: -0.253, w: 0.12, l: 0.054, up: 0.073 },
-  ecobag: { x: 0.21, z: -0.165, w: 0.04, l: 0.086, up: 0.12 },
-  randoseru: { x: 0, z: -0.285, w: 0.11, l: 0.085, up: 0.157 },
-  backpack: { x: 0, z: -0.26, w: 0.13, l: 0.07, up: 0.162 },
+  guitar: { x: -0.02, z: -0.253, w: 0.12, l: 0.054, up: 0.069 },
+  ecobag: { x: 0.21, z: -0.165, w: 0.04, l: 0.086, up: 0.109 },
+  randoseru: { x: 0, z: -0.285, w: 0.11, l: 0.085, up: 0.151 },
+  backpack: { x: 0, z: -0.26, w: 0.13, l: 0.07, up: 0.157 },
 }
 /** how far up the sides of what hangs on them, from its underside, a step's edge may be */
 const SIDES = 0.1
