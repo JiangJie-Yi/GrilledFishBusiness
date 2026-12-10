@@ -63,3 +63,17 @@ export function doorStepY(z: number) {
   }
   return y
 }
+
+/**
+ * His soft shadow over them: how far he is over what's right under his middle, so far out and standing `y` high (between two steps he rests on
+ * the higher, the lower up to the whole of a step under him), so how far under his feet his shadow lies, on it. At his feet, it lay flat in
+ * mid-air over the lower one. Over the bed's curb, on the gravel (the curb a quarter as wide as it: on that, most of it would hang over either
+ * side); past it, on the `street` as high as it is under him (its earth, the stepping stone; not given, he's on it); none in the room (the
+ * kitchen's floor's higher)
+ */
+export function overTread(z: number, y: number, street = y) {
+  const i = DOOR_TREADS.findIndex((t) => z < t.to), curb = DOOR_TREADS.length - 2
+  return i <= 0 ? 0 : Math.max(0, y - (i > curb ? street : DOOR_TREADS[i === curb ? i - 1 : i].top))
+}
+/** and how big it is, that far under him, of its size at his feet: less the higher he is (as the cat's in its jump, guestbar/strayCat) */
+export const shadeSize = (over: number) => 1 / (1 + 5 * over)

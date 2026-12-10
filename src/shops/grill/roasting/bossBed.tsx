@@ -918,17 +918,25 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
       const restY = (v: THREE.Vector3, steps: boolean) => {
         const flat = genkanY(cs, v)
         let y = steps ? doorStepY(v.clone().sub(d0).dot(dOut)) : flat
-        if (groundW && flat <= earth + 1e-4) for (const d of [0, 0.04, 0.08, 0.12]) for (const way of [dOut, dAlong]) for (const s of [d, -d]) y = Math.max(y, groundAt(v.clone().addScaledVector(way, s)) - soleUp(d))
+        if (groundW && flat <= earth + 1e-4) {
+          y = Math.max(y, groundAt(v))
+          for (const d of [0.04, 0.08, 0.12]) for (const way of [dOut, dAlong]) for (const s of [d, -d]) y = Math.max(y, groundAt(v.clone().addScaledVector(way, s)) - soleUp(d))
+        }
         return y
       }
-      const fine: { v: THREE.Vector3; y: number; whole: boolean }[] = []
+      const fine: { v: THREE.Vector3; y: number }[] = []
       for (let i = 1; i < legs.length; i++) {
-        const a = legs[i - 1], b = legs[i], n = Math.max(1, Math.ceil(a.distanceTo(b) / CAT_STEP)) * CAT_FINE
-        for (let k = 1; k <= n; k++) { const v = a.clone().lerp(b, k / n); fine.push({ v, y: restY(v, i < down.length), whole: k % CAT_FINE === 0 }) }
+        const a = legs[i - 1], b = legs[i], n = Math.max(1, Math.ceil(a.distanceTo(b) / CAT_STEP))
+        const at = (k: number) => { const v = a.clone().lerp(b, k / n); return { v, y: restY(v, i < down.length) } }
+        for (let k = 1, was = at(0).y; k <= n; k++) {
+          const p = at(k)
+          if (Math.abs(p.y - was) > 1e-5) for (let f = 1; f < CAT_FINE; f++) fine.push(at(k - 1 + f / CAT_FINE))
+          fine.push(p)
+          was = p.y
+        }
       }
       const inside = kitchen.map((v, i) => { if (!i) return fromGrill.clone(); const q = fromBar(v.clone()); return q.setY(floorAt(q)) })
-      const level = (i: number) => i < 1 || i >= fine.length || Math.abs(fine[i].y - fine[i - 1].y) < 1e-5
-      const outside = fine.filter((p, i) => p.whole || !level(i) || !level(i + 1)).map(({ v, y }) => { const q = fromBar(v.clone()); return q.setY(floorAt(q) + y * GRILL_SCALE) })
+      const outside = fine.map(({ v, y }) => { const q = fromBar(v); return q.setY(floorAt(q) + y * GRILL_SCALE) })
       return [...inside, ...outside]
     }
     if (import.meta.env.DEV) Object.assign(window, { __bossWay: { roomWay, map: () => shopMap, walk: () => walk, seated: SEATED_WAY, folkNow, seatedNow: () => seatedNow((v) => (ref.current ? ref.current.localToWorld(fromBar(v).setY(0)) : null)) } })

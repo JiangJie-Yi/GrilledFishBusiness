@@ -22,11 +22,11 @@ import { DrinkBottle } from '@/shops/grill/dining/bottles'
 import { STAFF_W } from '@/shops/grill/dining/staffDoor'
 import { atStair, carryTiltAt, drawnInTurn, heelLiftAt, onStair, shadowsCast, staffDoorOf, stairTurn, stairWayDown, stairWayUp } from '@/shops/grill/staff/stairTrip'
 import { STAIR_GAIT, STAIR_LOAD, bounceLeft, type StairGait } from '@/game/staff/stairWay'
-import { STEPS_BOB } from '@/game/staff/doorSteps'
+import { STEPS_BOB, overTread, shadeSize } from '@/game/staff/doorSteps'
 import { stirCover } from '@/game/staff/sleepQuilt'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
 import { BAR_GATES, BOSS_BED, CAT_FEED, CAT_FIGHT, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, OWNER_GRILL, OWNER_OUT, SEATS_SAT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
-  inKitchen, kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, SEATS_TAKEN, TAKEOUT_STAND, TILL, TILL_STATE, TILL_CASH, TILL_COUNT, cashierIn, BATH_NIGHT, BOSS_BATH, type BossBedWay, type DrinkId } from '@/shops/grill/bar'
+  inKitchen, kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, SEATS_TAKEN, TAKEOUT_STAND, TILL, TILL_STATE, TILL_CASH, TILL_COUNT, cashierIn, BATH_NIGHT, BOSS_BATH, doorAt as wayInAt, type BossBedWay, type DrinkId } from '@/shops/grill/bar'
 import { BENCH_MARKS } from '@/shops/grill/guestbar/seats'
 import { PIECE_GROUPS } from '@/shops/grill/editor/Movable'
 import { dropGlow, HOVER } from '@/scene/interact/hoverGlow'
@@ -730,8 +730,9 @@ type CatTrip = { since: number; stand: THREE.Vector3; yaw: number; t: number; gr
   order: readonly FeedBeat[]; has: boolean; stow: number; held: number; at: number; table: THREE.Vector3; tableYaw: number; tableStand: THREE.Vector3
   /** (item 1367) whether he's rubbing (or has rubbed) its belly, it rolled over for him */
   rubbed: boolean
-  /** (item 1430) how high the room's floor is (his parent's frame): under that, he's on the door's steps or out past them */
-  room: number }
+  /** (item 1430) the way in's frame in his parent's: where it's from, as high as the room's floor (under that, he's on the door's steps or out
+   * past them), and one of its units out to the street */
+  door: { at: THREE.Vector3; out: THREE.Vector3 } }
 /** (item 1204) not off to a cat again (called back, or it went) for this long (ms); how long after its first call he goes (ms: he's heard a
  * call or two first); how long he takes over the plate off his table (s), his hands on it GRAB_AT into it; (item 1225) how long he takes
  * over putting it back down there, home (s: off his hands 1 - GRAB_AT into it); half of either his hands' way out to it or back from it
@@ -1842,6 +1843,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   /** (item 1204) his going out to feed a cat at the door (CatTrip), from his taking the fish off his table till he's home; when he last set
    * off for one or was called back from one (performance.now()) */
   const catTrip = useRef<CatTrip | null>(null)
+  /** (item 1430) his soft shadow (BossSpot's), on the step under him as he goes over the door's */
+  const shade = useRef<THREE.Group>(null)
   const catTried = useRef(-1e9)
   /** (item 1208) the cats' fight outside he's last heard (CAT_FIGHT's loudAt) */
   const fightHeard = useRef(CAT_FIGHT.loudAt)
@@ -2747,9 +2750,10 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         const end = bd.pts[bd.pts.length - 1], cat = par.worldToLocal(CAT_FEED.at.clone())
         const table = here.clone().addScaledVector(f0, TABLE_AT[0]).addScaledVector(r0, TABLE_AT[1]).setY(OWNER_GRILL.top)
         const tl = par.worldToLocal(table.clone()), sl = bd.pts[1]
+        const wayIn = (z: number) => par.worldToLocal(frame.localToWorld(fromBar(wayInAt(GRILL_COUNTERS, 0, z).setY(0)))), doorIn = wayIn(0)
         catTrip.current = { since: performance.now(), stand: end.clone(), yaw: Math.atan2(cat.x - end.x, cat.z - end.z), t: 0, grab: fetch ? CAT_GRAB_S : 0,
           talk: 0, order: fetch ? FETCH_ORDER : FEED_ORDER, has: false, stow: 0, held: 0, rubbed: false, at: bd.pts[0].distanceTo(sl), table,
-          tableYaw: Math.atan2(tl.x - sl.x, tl.z - sl.z), tableStand: standW.clone(), room: par.worldToLocal(frame.localToWorld(fromBar(new THREE.Vector3()))).y }
+          tableYaw: Math.atan2(tl.x - sl.x, tl.z - sl.z), tableStand: standW.clone(), door: { at: doorIn, out: wayIn(1).sub(doorIn) } }
         // (item 1225: the plate ready on his table with the fish on it, as he'd have put it there, turned as he'll take it up (its +z his
         // facing there); out only for the plate left out there, nothing on it)
         if (!fetch) {
@@ -4026,8 +4030,18 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     const run = speed > 1
     // (item 1430: down the door's steps to a cat and up them home, each his hop too, less of his bob (game/staff/doorSteps); `firm`, no squash
     // and stretch on them, nor on the bed, its curb or the stepping stone: higher than the earth he crouches on by it)
-    const trip0 = bedOn ? catTrip.current : null, onSteps = trip0 ? THREE.MathUtils.smoothstep(trip0.room - s.y, 0.005, 0.03) : 0
+    const trip0 = bedOn ? catTrip.current : null, onSteps = trip0 ? THREE.MathUtils.smoothstep(trip0.door.at.y - s.y, 0.005, 0.03) : 0
     const firm = trip0 ? onSteps * THREE.MathUtils.smoothstep(s.y - trip0.stand.y, 0.002, 0.012) : 0
+    // (and his soft shadow on the step under him, not at his feet; out on the street, on that)
+    if (shade.current) {
+      const d = trip0?.door, u = d ? d.out.length() : 1
+      let over = 0
+      if (d) {
+        const street = CAT_FEED.groundW && m.parent ? m.parent.worldToLocal(m.getWorldPosition(FEET).setY(CAT_FEED.groundW(FEET))).y : s.y
+        over = overTread(((s.x - d.at.x) * d.out.x + (s.z - d.at.z) * d.out.z) / (u * u), (s.y - d.at.y) / u, (street - d.at.y) / u)
+      }
+      shade.current.position.y = -over * u; shade.current.scale.setScalar(shadeSize(over))
+    }
     // (item 1366: on the stair, his hop a tread is his step up; item 1440: his bounce less and less coming to it, not cut off in the doorway)
     const bob = moving ? Math.abs(Math.sin(step * Math.PI)) * (run ? 0.055 : 0.035) * bounceLeft(stairBack) * (1 - (1 - STEPS_BOB) * onSteps) : 0
     const squash = moving ? 1 - Math.abs(Math.cos(step * Math.PI)) * 0.04 : 1 + Math.sin(T * 1.6) * 0.012
@@ -4670,7 +4684,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   }
   return (
     <group ref={mover} name="BossFollow">
-      {children}
+      <group ref={shade}>{children}</group>
       {/* (item 1213: his bank bag and the money in his hand at the till after closing: hidden till then, made with him (their programs with
           the rest's: the bag's warmLater, the money's the drawer's own)) */}
       <group ref={bagRef} name="boss-till-bag" visible={false}>

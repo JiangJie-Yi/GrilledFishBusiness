@@ -16,6 +16,7 @@ import {
 } from '@/game/world/stoneCandle'
 import { OWNER_AT, SHOP, STAFF_SAY } from '@/game/world/shopState'
 import { CANDLE_GO, CANDLE_GO_OPEN, CANDLE_LIT } from '@/data/candleLines'
+import { overTread, shadeSize } from '@/game/staff/doorSteps'
 import { VIEW_NOW } from '@/scene/kit/viewNow'
 import { tick } from '@/scene/kit/speed'
 import { warmLater } from '@/scene/render/Prewarm'
@@ -131,6 +132,8 @@ function along(pts: THREE.Vector3[], cum: number[], d: number, at: THREE.Vector3
 export const LanternRound = memo(function LanternRound() {
   const scene = useThree((s) => s.scene)
   const g = useRef<THREE.Group>(null)
+  /** (item 1430) his soft shadow: on the step under him, not at his feet (game/staff/doorSteps' overTread) */
+  const shade = useRef<THREE.Group>(null)
   const round = useRef<Round | null>(null)
   const props = useRef<{ box: THREE.Group; match: THREE.Group; flame: THREE.Group } | null>(null)
   const held = useRef<{ box: THREE.Object3D; match: THREE.Object3D } | null>(null)
@@ -239,6 +242,8 @@ export const LanternRound = memo(function LanternRound() {
       along(r.pts, r.cum, r.d, o.position, W_GO)
       // (item 1430: upright over the genkan's step and the door's, from the aisle on)
       ud.onSteps = ease((o.position.z - STEPS.from) / STEPS.over)
+      const over = overTread(o.position.z, o.position.y)
+      if (shade.current) { shade.current.position.y = -over / STAFF_SCALE; shade.current.scale.setScalar(shadeSize(over)) }
       // (turned along his way only while he's on it: at its end, still turned toward its last stretch each frame as well as back to the
       // way he faced at his place, the two pulled him about half way between and held him there; home, he was never turned near enough
       // to be done, and stood there his job still 'lantern' (his fire waiting on him) till a frame a tenth of a second long turned him all
@@ -368,7 +373,7 @@ export const LanternRound = memo(function LanternRound() {
       g.current = o
       if (o) { KITCHEN_FOLK.add(o); FIGURES.set(o, 'owner') }
     }} name="owner-floor" scale={STAFF_SCALE} visible={false} userData={{ trayDown: true }}>
-      <BlobShadow r={0.2} />
+      <group ref={shade}><BlobShadow r={0.2} /></group>
       <OwnerWalker />
     </group>
   )
