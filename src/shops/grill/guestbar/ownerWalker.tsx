@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { TRAY_AT as HELD_AT, SweepBroom, ownerSweepPose, floorWipePose, OWNER_BEND } from '@/scene/people/StaffFigure'
+import { STEPS_BOB } from '@/game/staff/doorSteps'
 import { BossModel, drawnCentre, eyeFold } from '@/shops/grill/staff/Boss'
 import { OWNER_OUT } from '@/shops/grill/bar'
 import { FOLLOW_STAND_IN } from '@/scene/kit/viewNow'
@@ -21,7 +22,10 @@ const OWNER_AT = new THREE.Vector3()
  * server hired) he rocked a little by the clock, 0.05 to a side, 1.4 cm up, upright, his hands still at his sides, where at his fire (Boss)
  * he waddles) his walk as at his fire: by how far he's gone a step at a time, STEP_OF his height a step; up at each step (BOB_OF his height),
  * rocking side to side (ROCK), leant in (LEAN), squashed a little as he lands (SQUASH); his hands, when they're free (no tray, no broom, no
- * job), swinging forward and back opposite each other (SWING, his hands' own units, as Boss's), a little up as they come forward
+ * job), swinging forward and back opposite each other (SWING, his hands' own units, as Boss's), a little up as they come forward. (Item 1430)
+ * over steps (his group's userData.onSteps, 0 to 1: lanternRound's, out of the door and in again) upright, each step's his hop: how high he
+ * is along them's made for his round bottom as it is upright, the same both ways (game/staff/doorSteps); leant in, it's lower before him
+ * than behind him by a third of a step; STEPS_BOB of his bob
  */
 const STEP_OF = 0.2, BOB_OF = 0.025, ROCK = 0.09, LEAN = 0.09, SQUASH = 0.04, SWING = 0.08
 /**
@@ -172,7 +176,8 @@ function OwnerWalkerImpl() {
       }
     }
     emote.current?.update(clock.current, huff !== undefined ? 'anger' : 'none', 0.9)
-    o.position.y = Math.abs(Math.sin(ph)) * BOB_OF * (tall.current?.own ?? 0) * k
+    const onSteps = (o.parent?.userData.onSteps as number | undefined) ?? 0
+    o.position.y = Math.abs(Math.sin(ph)) * BOB_OF * (tall.current?.own ?? 0) * k * (1 - (1 - STEPS_BOB) * onSteps)
     if (body.current) {
       const q = 1 - Math.abs(Math.cos(ph)) * SQUASH * k
       body.current.scale.set(OWNER_IN_STAFF * (2 - q) * (1 - HUFF_UP * 0.5 * puff), OWNER_IN_STAFF * q * (1 + HUFF_UP * puff), OWNER_IN_STAFF * (2 - q) * (1 - HUFF_UP * 0.5 * puff))
@@ -218,7 +223,7 @@ function OwnerWalkerImpl() {
     // (stooped over the small broom while he sweeps, upright after: bent at the waist, item 1129, his figure upright under it)
     // (leant in a little as he walks, item 1055)
     const stooped = sweep !== undefined || floorWipe !== undefined || !!o.parent?.userData.stoop
-    o.rotation.x += ((stooped ? 0 : scrub !== undefined || washHands ? OWNER_BEND * 0.35 : LEAN * k) - o.rotation.x) * 0.2
+    o.rotation.x += ((stooped ? 0 : scrub !== undefined || washHands ? OWNER_BEND * 0.35 : LEAN * k * (1 - onSteps)) - o.rotation.x) * 0.2
     stoop.current += ((stooped ? STOOP.bend : 0) - stoop.current) * 0.2
     squat.current += ((stooped ? STOOP.squat : 0) - squat.current) * 0.2
     {

@@ -50,4 +50,24 @@ describe('architecture', () => {
       for (const imp of f.text.match(/import\s*\{[^}]*\}\s*from\s*'@react-three\/drei'/g) ?? []) expect(/\bHtml\b/.test(imp), `${f.path}: ${imp}`).toBe(false)
     }
   })
+  // (item 1451, CLAUDE.md's fixed rule 6: a light hidden with what it's in, a wall not drawn from behind or a piece not measured yet, changes how
+  // many lights the scene's drawn with, and every lit material is linked again there and then: going round behind the shrine's wall was a frame
+  // of seconds)
+  it('hangs its lights in the scene itself (scene/render/AnchoredLight), never in what can be hidden', () => {
+    const HUNG: Record<string, string> = {
+      'scene/render/AnchoredLight.tsx': 'in the scene itself, following its mark',
+      'shops/grill/guestbar/binLamp.tsx': 'in the scene itself, as AnchoredLight',
+      'app/Scene.tsx': "the scene's own",
+      'scene/props/OpeningSpot.tsx': "the scene's own (only for a shop not opened yet)",
+      'shops/grill/dining/fridge.tsx': "in the bar's frame, never hidden",
+      'shops/grill/dining/storeRoom.tsx': "in the bar's frame, outside what's hidden from behind",
+      'shops/grill/kitchen/Fire.tsx': "in the hearth's frame, never hidden",
+      'shops/grill/roasting/cookTable.tsx': "in the cook's table's frame, never hidden",
+      'shops/grill/editor/CharacterViewer.tsx': "the editor's own little scene",
+    }
+    for (const f of all) {
+      const light = f.text.match(/<(?:point|spot|directional|hemisphere|ambient|rectArea)Light\b|new THREE\.(?:Point|Spot|Directional|Hemisphere|Ambient|RectArea)Light\(/)
+      if (light) expect(HUNG[f.path], `${f.path}: ${light[0]}`).toBeDefined()
+    }
+  })
 })

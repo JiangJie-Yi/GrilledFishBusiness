@@ -176,7 +176,9 @@ export const DoorRain = memo(function DoorRain() {
       const s = sp[i]
       if (s.t < 1) s.t = Math.min(1, s.t + dt / SPLASH_S)
       const r = 0.012 + 0.05 * Math.sqrt(s.t), a = s.t < 1 ? (1 - s.t) * (1 - s.t) * 0.55 : 0
-      m4.makeScale(r, 1, r).setPosition(s.x, GROUND_Y + 0.004, s.z)
+      // (over the stepping stones' tops (1.2 cm over the gravel; item 1401: 4 mm over the ground, one on a stone's edge was cut off under it) and
+      // the stone lantern's light on them (stoneLantern.tsx), drawn before the rain)
+      m4.makeScale(r, 1, r).setPosition(s.x, GROUND_Y + 0.0155, s.z)
       splashes.setMatrixAt(i, m4)
       splashes.setColorAt(i, col.setScalar(a))
     }

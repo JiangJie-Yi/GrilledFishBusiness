@@ -21,8 +21,11 @@ import { warmLater } from '@/scene/render/Prewarm'
 import { tick } from '@/scene/kit/speed'
 import { getClock } from '@/ui/kit/clockStore'
 import { skyAt, type Sky } from '@/game/world/clock'
+import { candleFlick } from '@/game/world/candleFlick'
 import { burnLeft, burning, caughtAt, doorOpenAt, glowWarmth } from '@/game/world/stoneCandle'
 import { nameOver } from '@/shops/grill/bar'
+import { NO_RAY } from '@/scene/interact/pickable'
+import { EARTH_Y, GRAVEL_Y } from './ground'
 import { FLAME_CORE_MAT, FLAME_GEO, FLAME_MAT, STONE_CANDLE, flicker } from './candleParts'
 
 const URL = import.meta.env.BASE_URL + 'models/stoneLantern.glb'
@@ -68,6 +71,110 @@ const PAPER_SKY: Record<Sky, THREE.Color> = {
  * guttering orange-red (game/world/stoneCandle's glowWarmth 0, 1, 2) */
 const GLOW_PALE = new THREE.Color('#fff1cc'), GLOW_AMBER = new THREE.Color().setRGB(1.4, 0.55, 0.035), GLOW_EMBER = new THREE.Color().setRGB(1.2, 0.2, 0)
 const GLOW = new THREE.Color()
+/**
+ * (item 1401, the owner's 「應該要有光暈一閃一閃」, a shot of it lit at night: its paper glowed, evenly, and nothing round it) once it's lit, a
+ * soft glow in the air round its fire box (HALO) and its light on the ground at its foot (POOL), both its glow's colour (the pale gold, the
+ * amber, the guttering orange) and both flickering with its paper, as the candle does (candleFlick). Laid over what's drawn, no light of the
+ * scene's; each made once (one lantern), its program made at load (warmLater), not drawn while it's out
+ */
+const glowTex = (a: (r: number) => number, solid = false) => {
+  if (typeof document === 'undefined') return null
+  const c = document.createElement('canvas')
+  c.width = c.height = 128
+  const g = c.getContext('2d')!
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 63)
+  for (let i = 0; i <= 24; i++) {
+    const v = Math.min(1, Math.max(0, a(i / 24))), b = Math.round(v * 255)
+    grad.addColorStop(i / 24, solid ? `rgb(${b},${b},${b})` : `rgba(255,255,255,${v.toFixed(4)})`)
+  }
+  // (a round of it: past its edge, nothing at all, not even black (the ground's is cut off there, drawn and kept in the depth no further))
+  g.fillStyle = grad
+  g.beginPath()
+  g.arc(64, 64, 63, 0, Math.PI * 2)
+  g.fill()
+  const t = new THREE.CanvasTexture(c)
+  if (solid) t.colorSpace = THREE.SRGBColorSpace
+  return t
+}
+/** its halo: close round the fire box and a wide faint skirt, a little less over the paper itself (bright as it is: its flicker's seen) */
+const HALO_MAT = new THREE.SpriteMaterial({
+  map: glowTex((r) => (0.6 * Math.exp(-((r / 0.33) ** 2)) + 0.24 * Math.exp(-((r / 0.58) ** 2))) * (1 - 0.35 * Math.exp(-((r / 0.16) ** 2))) * (1 - r * r) ** 2),
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: 0 })
+/** (the lantern's own units) how bright, how far it reaches and how much taller than wide; how far before the fire box's middle it's drawn,
+ * toward the eye (clear of the roof's corners, so it's over the whole lantern: at its middle, nearly all of it was behind the stone); how far
+ * behind that middle the building's wall is (it's never so wide that it goes into it) */
+const HALO = { k: 0.9, half: 0.95, tall: 1.06, out: 0.47, wall: 0.5 }
+/**
+ * Its light on the ground: how bright by how far out from under the flame (over the flame's height), dim under its platform, brightest a step
+ * out. Not a film of light over the stones but a gain on them (each pixel there brought up by its own colour times the light, and that once
+ * more: POOL_GEO's faces are drawn twice): the pebbles go bright and warm, the dark between them stays dark, as in light. Its faces keep their
+ * depth, so no place is lit twice over (a face's a few mm off its stone: seen at a slant, its edge is over what's behind it: along the curb
+ * the pebbles went white)
+ */
+const POOL_S = 1.75
+const POOL_MAT = new THREE.MeshBasicMaterial({
+  map: glowTex((r) => { const s = r * POOL_S, e = Math.min(1, Math.max(0, (s - 0.3) / 0.55)); return 1.85 * (1 + s * s) ** -0.625 * (1 - r * r) ** 1.5 * (0.35 + 0.65 * e * e * (3 - 2 * e)) }, true),
+  transparent: true, depthWrite: true, alphaTest: 0.002, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor, toneMapped: false,
+  polygonOffset: true, polygonOffsetFactor: -2 })
+/** how much it brings them up (each time over), by its red, green and blue */
+const POOL_K = [0.82, 0.62, 0.34] as const
+/**
+ * What it falls on, in the way in's frame (its edges measured to the millimetre: tests/e2e/_steps1401.mjs, outside git): [x from, x to], its
+ * back edge and its front edge ([y, z] each), 3 mm off each surface, the higher before the lower (POOL_MAT): the two stone steps' treads; the
+ * building's timber foot, the ledge and the slope of the stones under it, their light at a slant (`dim`: taken as from that much further
+ * out); the curb's top, the gravel (over the stepping stones in it), the earth past the curb. The flame's place over them is the lantern's
+ * own, wherever it's been moved (layPool)
+ */
+const POOL_ON: { x: [number, number]; a: [number, number]; b: [number, number]; dim?: number }[] = [
+  { x: [-0.7305, 0.5], a: [-0.2253, 0.4725], b: [-0.2253, 0.6685] },
+  { x: [-0.7285, 0.5], a: [-0.3377, 0.6685], b: [-0.3377, 0.8785] },
+  { x: [-3, -0.7305], a: [0.019, 0.462], b: [-0.18, 0.462], dim: 1.05 },
+  { x: [-3, -0.7305], a: [-0.18, 0.462], b: [-0.1865, 0.481], dim: 0.95 },
+  { x: [-3, -0.7305], a: [-0.1865, 0.481], b: [GRAVEL_Y + 0.014, 0.5505], dim: 0.95 },
+  { x: [-3, 0.5], a: [-0.4135, 1.2885], b: [-0.4135, 1.3385] },
+  { x: [-3, 0.5], a: [GRAVEL_Y + 0.014, 0.5505], b: [GRAVEL_Y + 0.014, 1.2885] },
+  { x: [-3, 0.5], a: [EARTH_Y + 0.005, 1.34], b: [EARTH_Y + 0.005, 1.69] },
+]
+const POOL_GEO = (() => {
+  const g = new THREE.BufferGeometry(), p: number[] = [], k: number[] = []
+  POOL_ON.forEach(({ x, a, b }, i) => {
+    p.push(x[0], a[0], a[1], x[1], a[0], a[1], x[1], b[0], b[1], x[0], b[0], b[1])
+    k.push(4 * i, 4 * i + 3, 4 * i + 2, 4 * i, 4 * i + 2, 4 * i + 1)
+  })
+  k.push(...k)
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3))
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(POOL_ON.length * 8), 2))
+  g.setIndex(k)
+  g.computeBoundingSphere()
+  return g
+})()
+const POOL = new THREE.Mesh(POOL_GEO, POOL_MAT)
+POOL.name = 'StoneLanternLight'
+POOL.visible = false
+// (after the ground, its soft shadows, its puddles and their rings (ground.tsx, up to 2), before the rain (doorRain.tsx, 3), whose splashes
+// lie over it; its halo after them all, light in the air)
+POOL.renderOrder = 2.5
+POOL.raycast = NO_RAY
+/** where the flame was as the light was last laid (the way in's frame) */
+const POOL_FROM = new THREE.Vector3(NaN, 0, 0)
+/** the light laid on the ground from a flame at `f` (the way in's frame): each place's share of the picture, by how far out it is from under
+ * the flame over how far under it it is */
+function layPool(f: THREE.Vector3) {
+  if (POOL_FROM.distanceToSquared(f) < 1e-6) return
+  POOL_FROM.copy(f)
+  const uv = POOL_GEO.attributes.uv as THREE.BufferAttribute
+  POOL_ON.forEach(({ x, a, b, dim }, i) => {
+    const up = Math.max(0.1, f.y - (a[0] + b[0]) / 2) * 2 * POOL_S
+    const v = (e: [number, number]) => 0.5 + (dim === undefined ? (e[1] - f.z) / up : dim / (2 * POOL_S))
+    const u0 = 0.5 + (x[0] - f.x) / up, u1 = 0.5 + (x[1] - f.x) / up
+    uv.setXY(4 * i, u0, v(a)); uv.setXY(4 * i + 1, u1, v(a)); uv.setXY(4 * i + 2, u1, v(b)); uv.setXY(4 * i + 3, u0, v(b))
+  })
+  uv.needsUpdate = true
+}
+/** (item 1401) its light on the ground, put in the way in's frame (entrance.tsx): the ground's where it is, wherever the lantern's moved to in
+ * the editor; lit by the lantern's own beat (StoneLantern) */
+export const StoneLanternLight = () => <primitive object={POOL} />
+const EYE = new THREE.Vector3(), TINT = new THREE.Color()
 /** an sRGB byte's light (0..1), and the byte back from it */
 const LIN = Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
 const toByte = (l: number) => Math.max(0, Math.min(255, Math.round((l <= 0.0031308 ? l * 12.92 : 1.055 * l ** (1 / 2.4) - 0.055) * 255)))
@@ -195,7 +302,7 @@ export function StoneLantern() {
   const ref = useRef<THREE.Group>(null)
   // (its stone and frame toon-shaded on their baked picture, as the door's lanterns' caps are; its paper as their paper is, and it alone
   // takes no shadow (the door lanterns' items 120, 125): lit, its glow isn't cut by the eave's)
-  const { model, body, paper, washi, door, inside, win } = useMemo(() => {
+  const { model, body, paper, washi, door, inside, win, halo } = useMemo(() => {
     const r = gltf.scene.getObjectByName('StoneLantern')!.clone(true)
     r.position.set(0, 0, 0)
     r.updateMatrixWorld(true)
@@ -233,7 +340,8 @@ export function StoneLantern() {
     mergeByMaterial(r)
     // (item 1365: the door on its hinge, its ink line round its front; turned open about it as he swings it)
     const door = new THREE.Group(), inside = new THREE.Group()
-    let win: { hinge: THREE.Vector3; edge: THREE.Vector3; mid: THREE.Vector3; wick: THREE.Vector3; flame: THREE.Group; walls: THREE.Mesh } | null = null
+    let win: { hinge: THREE.Vector3; edge: THREE.Vector3; mid: THREE.Vector3; wick: THREE.Vector3; axis: THREE.Vector3; flame: THREE.Group; walls: THREE.Mesh } | null = null
+    let halo: THREE.Sprite | null = null
     const c = cut as ReturnType<typeof doorOf>
     if (c && paper) {
       const leaf = new THREE.Mesh(c.front, paper)
@@ -260,14 +368,22 @@ export function StoneLantern() {
       inside.add(walls, candle)
       inside.visible = false
       inside.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = false; m.receiveShadow = false } })
-      win = { hinge: c.hinge, edge: c.edge, mid: c.mid, wick: new THREE.Vector3(c.axis.x, box.floor + CANDLE.h + CANDLE.wick, c.axis.z), flame, walls }
+      win = { hinge: c.hinge, edge: c.edge, mid: c.mid, wick: new THREE.Vector3(c.axis.x, box.floor + CANDLE.h + CANDLE.wick, c.axis.z), axis: c.axis, flame, walls }
+      // (item 1401: its halo about the fire box's middle)
+      halo = new THREE.Sprite(HALO_MAT)
+      halo.name = 'StoneLanternHalo'
+      halo.renderOrder = 4
+      halo.raycast = NO_RAY
+      halo.visible = false
     }
     return { model: r, body: body as THREE.MeshToonMaterial | null, paper: paper as THREE.MeshToonMaterial | null,
-      washi: washi as THREE.Texture | null, door, inside, win }
+      washi: washi as THREE.Texture | null, door, inside, win, halo: halo as THREE.Sprite | null }
   }, [gltf])
   // (what's its own, made here, let go with it: the merged ink line and its two materials, its paper's washi picture, the door's shapes and
   // the inside's walls; the loaded model's shapes and picture are shared, and the ink's material is all the ink lines' of that width; the
   // candle and the flame are made once for good)
+  // (item 1401: its halo's and its light's programs made at load, as the inside's: they show first at dusk)
+  useEffect(() => { if (halo) warmLater(halo); warmLater(POOL); return () => { POOL.visible = false } }, [halo])
   useEffect(() => {
     warmLater(inside)
     return () => {
@@ -281,14 +397,17 @@ export function StoneLantern() {
   }, [gltf, model, body, paper, washi, door, inside])
   /** how lit it is (0 out .. 1 lit), going to the candle's over some 0.4 s */
   const lit = useRef(0)
-  useFrame(({ clock }, dt) => {
+  /** (item 1401) how dark it is out (0 by day, at dusk and daybreak, 1 by night), eased */
+  const dark = useRef(skyAt(getClock().minute) === 'night' ? 1 : 0)
+  useFrame(({ clock, camera }, dt) => {
     const g = ref.current, c = getClock(), beat = STONE_CANDLE.beatT, t = clock.elapsedTime
     // (its flame: caught from his match while he's at it, then burning till the night's out, burnt down at daybreak)
     const k = (beat >= 0 ? caughtAt(beat) : burning(c.day, c.minute, STONE_CANDLE.litFor) ? 1 : 0) * burnLeft(c.minute)
     lit.current += (k - lit.current) * Math.min(1, tick(dt) * 7)
     // (its flame breathing on its own beat, not the hanging lanterns'; guttering as it burns down)
     const left = burnLeft(c.minute)
-    let flame = 0.9 + 0.06 * Math.sin(t * 1.7 + 0.4) + 0.04 * Math.sin(t * 6.4 + 2.0)
+    // (item 1401: flickering as a candle does behind paper, a draught's flutter now and then: it was 0.9 +- 0.1, a slow breath, and read as a lamp)
+    let flame = candleFlick(t)
     if (left < 1) flame *= 0.8 + 0.2 * Math.sin(t * 17 + 3 * Math.sin(t * 5))
     // (item 1383: its glow's colour going with the night, a pale gold to an amber to an orange-red; its paper's own colour with the sky's)
     if (paper) {
@@ -296,6 +415,29 @@ export function StoneLantern() {
       if (w <= 1) GLOW.copy(GLOW_PALE).lerp(GLOW_AMBER, w)
       else GLOW.copy(GLOW_AMBER).lerp(GLOW_EMBER, Math.min(1, w - 1))
       paper.emissive.copy(GLOW).multiplyScalar(flame * lit.current)
+      // (item 1401: its halo (its glow's hue, paler) and its light on the ground, as bright as it's lit, flaring with it; less while there's
+      // daylight left, at dusk and daybreak, the ground's hardly any)
+      dark.current += ((skyAt(c.minute) === 'night' ? 1 : 0) - dark.current) * Math.min(1, tick(dt) * 1.2)
+      const a = lit.current * flame, air = a * (0.5 + 0.5 * dark.current), ground = a * (0.2 + 0.8 * dark.current)
+      const on = a > 0.003 && !!g && !!win
+      POOL.visible = on
+      if (halo) halo.visible = on
+      if (on && halo) {
+        TINT.copy(GLOW).multiplyScalar(1 / Math.max(GLOW.r, GLOW.g, GLOW.b)).lerp(GLOW_PALE, 0.3)
+        POOL_MAT.color.setRGB(Math.min(1, POOL_K[0] * ground), Math.min(1, POOL_K[1] * ground), Math.min(1, POOL_K[2] * ground), THREE.SRGBColorSpace)
+        layPool(POOL.worldToLocal(g.localToWorld(EYE.copy(win.axis))))
+        HALO_MAT.color.copy(TINT)
+        HALO_MAT.opacity = Math.min(1, HALO.k * air * flame)
+        // (drawn before the lantern as the eye has it: out toward the eye, at its middle's size from there; from the building's side, at its
+        // middle; as wide as clears the wall behind it, however the eye's round to the side; bigger as it flares, smaller as it gutters)
+        g.worldToLocal(EYE.copy(camera.position)).sub(win.axis)
+        const far = Math.max(0.01, EYE.length()), side = EYE.z / far
+        const out = Math.min(far * 0.5, HALO.out * Math.min(1, Math.max(0, (side + 0.1) / 0.35)))
+        const wide = Math.min(HALO.half * (0.8 + 0.2 * flame) * (left < 1 ? 0.75 + 0.25 * left : 1), (HALO.wall + out * side) / Math.sqrt(Math.max(1e-4, 1 - side * side)))
+        const k = 2 * wide * (far - out) / far
+        halo.position.copy(win.axis).addScaledVector(EYE, out / far)
+        halo.scale.set(k, k * HALO.tall, 1)
+      }
       paper.color.copy(PAPER_SKY[skyAt(c.minute)])
     }
     // (its door: swung open by him, shut otherwise; the inside drawn only while it's open)
@@ -331,6 +473,7 @@ export function StoneLantern() {
       <primitive object={model} />
       <primitive object={door} />
       <primitive object={inside} />
+      {halo && <primitive object={halo} />}
     </group>
   )
 }

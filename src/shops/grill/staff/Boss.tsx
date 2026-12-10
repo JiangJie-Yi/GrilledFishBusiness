@@ -22,10 +22,11 @@ import { DrinkBottle } from '@/shops/grill/dining/bottles'
 import { STAFF_W } from '@/shops/grill/dining/staffDoor'
 import { atStair, carryTiltAt, drawnInTurn, heelLiftAt, onStair, shadowsCast, staffDoorOf, stairTurn, stairWayDown, stairWayUp } from '@/shops/grill/staff/stairTrip'
 import { STAIR_GAIT, STAIR_LOAD, bounceLeft, type StairGait } from '@/game/staff/stairWay'
+import { STEPS_BOB, overTread, shadeSize } from '@/game/staff/doorSteps'
 import { stirCover } from '@/game/staff/sleepQuilt'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
 import { BAR_GATES, BOSS_BED, CAT_FEED, CAT_FIGHT, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, OWNER_GRILL, OWNER_OUT, SEATS_SAT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
-  inKitchen, kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, SEATS_TAKEN, TAKEOUT_STAND, TILL, TILL_STATE, TILL_CASH, TILL_COUNT, cashierIn, BATH_NIGHT, BOSS_BATH, type BossBedWay, type DrinkId } from '@/shops/grill/bar'
+  inKitchen, kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, SEATS_TAKEN, TAKEOUT_STAND, TILL, TILL_STATE, TILL_CASH, TILL_COUNT, cashierIn, BATH_NIGHT, BOSS_BATH, doorAt as wayInAt, type BossBedWay, type DrinkId } from '@/shops/grill/bar'
 import { BENCH_MARKS } from '@/shops/grill/guestbar/seats'
 import { PIECE_GROUPS } from '@/shops/grill/editor/Movable'
 import { dropGlow, HOVER } from '@/scene/interact/hoverGlow'
@@ -728,7 +729,10 @@ const arcTo = (out: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3, k: number
 type CatTrip = { since: number; stand: THREE.Vector3; yaw: number; t: number; grab: number; talk: number
   order: readonly FeedBeat[]; has: boolean; stow: number; held: number; at: number; table: THREE.Vector3; tableYaw: number; tableStand: THREE.Vector3
   /** (item 1367) whether he's rubbing (or has rubbed) its belly, it rolled over for him */
-  rubbed: boolean }
+  rubbed: boolean
+  /** (item 1430) the way in's frame in his parent's: where it's from, as high as the room's floor (under that, he's on the door's steps or out
+   * past them), and one of its units out to the street */
+  door: { at: THREE.Vector3; out: THREE.Vector3 } }
 /** (item 1204) not off to a cat again (called back, or it went) for this long (ms); how long after its first call he goes (ms: he's heard a
  * call or two first); how long he takes over the plate off his table (s), his hands on it GRAB_AT into it; (item 1225) how long he takes
  * over putting it back down there, home (s: off his hands 1 - GRAB_AT into it); half of either his hands' way out to it or back from it
@@ -1839,6 +1843,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   /** (item 1204) his going out to feed a cat at the door (CatTrip), from his taking the fish off his table till he's home; when he last set
    * off for one or was called back from one (performance.now()) */
   const catTrip = useRef<CatTrip | null>(null)
+  /** (item 1430) his soft shadow (BossSpot's), on the step under him as he goes over the door's */
+  const shade = useRef<THREE.Group>(null)
   const catTried = useRef(-1e9)
   /** (item 1208) the cats' fight outside he's last heard (CAT_FIGHT's loudAt) */
   const fightHeard = useRef(CAT_FIGHT.loudAt)
@@ -2744,9 +2750,10 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         const end = bd.pts[bd.pts.length - 1], cat = par.worldToLocal(CAT_FEED.at.clone())
         const table = here.clone().addScaledVector(f0, TABLE_AT[0]).addScaledVector(r0, TABLE_AT[1]).setY(OWNER_GRILL.top)
         const tl = par.worldToLocal(table.clone()), sl = bd.pts[1]
+        const wayIn = (z: number) => par.worldToLocal(frame.localToWorld(fromBar(wayInAt(GRILL_COUNTERS, 0, z).setY(0)))), doorIn = wayIn(0)
         catTrip.current = { since: performance.now(), stand: end.clone(), yaw: Math.atan2(cat.x - end.x, cat.z - end.z), t: 0, grab: fetch ? CAT_GRAB_S : 0,
           talk: 0, order: fetch ? FETCH_ORDER : FEED_ORDER, has: false, stow: 0, held: 0, rubbed: false, at: bd.pts[0].distanceTo(sl), table,
-          tableYaw: Math.atan2(tl.x - sl.x, tl.z - sl.z), tableStand: standW.clone() }
+          tableYaw: Math.atan2(tl.x - sl.x, tl.z - sl.z), tableStand: standW.clone(), door: { at: doorIn, out: wayIn(1).sub(doorIn) } }
         // (item 1225: the plate ready on his table with the fish on it, as he'd have put it there, turned as he'll take it up (its +z his
         // facing there); out only for the plate left out there, nothing on it)
         if (!fetch) {
@@ -4021,19 +4028,34 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     if (!tall.current) { const bx = new THREE.Box3().setFromObject(m); if (!bx.isEmpty()) tall.current = bx.max.y - bx.min.y }
     if (tall.current && m.visible && !(stairBack > 0)) footDust(steps.current, m.getWorldPosition(FEET), moving ? Math.min(1, 0.6 + speed * 0.4) : 0, tall.current, dt, 'boss')
     const run = speed > 1
+    // (item 1430: down the door's steps to a cat and up them home, each his hop too, less of his bob (game/staff/doorSteps); `firm`, no squash
+    // and stretch on them, nor on the bed, its curb or the stepping stone: higher than the earth he crouches on by it)
+    const trip0 = bedOn ? catTrip.current : null, onSteps = trip0 ? THREE.MathUtils.smoothstep(trip0.door.at.y - s.y, 0.005, 0.03) : 0
+    const firm = trip0 ? onSteps * THREE.MathUtils.smoothstep(s.y - trip0.stand.y, 0.002, 0.012) : 0
+    // (and his soft shadow on the step under him, not at his feet; out on the street, on that)
+    if (shade.current) {
+      const d = trip0?.door, u = d ? d.out.length() : 1
+      let over = 0
+      if (d) {
+        const street = CAT_FEED.groundW && m.parent ? m.parent.worldToLocal(m.getWorldPosition(FEET).setY(CAT_FEED.groundW(FEET))).y : s.y
+        over = overTread(((s.x - d.at.x) * d.out.x + (s.z - d.at.z) * d.out.z) / (u * u), (s.y - d.at.y) / u, (street - d.at.y) / u)
+      }
+      shade.current.position.y = -over * u; shade.current.scale.setScalar(shadeSize(over))
+    }
     // (item 1366: on the stair, his hop a tread is his step up; item 1440: his bounce less and less coming to it, not cut off in the doorway)
-    const bob = moving ? Math.abs(Math.sin(step * Math.PI)) * (run ? 0.055 : 0.035) * bounceLeft(stairBack) : 0
+    const bob = moving ? Math.abs(Math.sin(step * Math.PI)) * (run ? 0.055 : 0.035) * bounceLeft(stairBack) * (1 - (1 - STEPS_BOB) * onSteps) : 0
     const squash = moving ? 1 - Math.abs(Math.cos(step * Math.PI)) * 0.04 : 1 + Math.sin(T * 1.6) * 0.012
     b.position.y = bob
     b.position.z = 0
     if (parts.hips) { parts.hips.rotation.x = 0; parts.hips.scale.set(1, 1, 1) }
     // (and Overcooked's squash and stretch, as he starts to say something or his face changes (BOSS_FACE.at); item 1364: not with his futon in
-    // his arms, his belly puffed out into it)
+    // his arms, his belly puffed out into it; item 1430: nor over the door's steps, his bottom out wide in them)
     const futonIn = bedOn && ff.on && ff.held > 0
-    const [jw, jh] = futonIn ? [1, 1] : jelly((performance.now() - BOSS_FACE.at) / 1000)
-    b.scale.set((2 - squash) * jw, squash * jh, (2 - squash) * jw)
-    // (item 1225: bent a little to his cook table reaching out over it for the plate or putting it back; walked with upright)
-    const reach = bedOn ? tableLeanOf(ct, bd.phase) : 0, plateIn = bedOn && !!ct?.has && (bd.phase === 'toCat' || bd.phase === 'back')
+    const [jw, jh] = futonIn ? [1, 1] : jelly((performance.now() - BOSS_FACE.at) / 1000), wide = (2 - squash) * (1 + (jw - 1) * (1 - firm))
+    b.scale.set(wide, squash * (1 + (jh - 1) * (1 - firm)), wide)
+    // (item 1225: bent a little to his cook table reaching out over it for the plate or putting it back; walked with upright; item 1430: and
+    // over the door's steps as upright without it, called in before he's got to it: leant in, his front's in the step before him)
+    const reach = bedOn ? tableLeanOf(ct, bd.phase) : 0, plateIn = bedOn && ((!!ct?.has && (bd.phase === 'toCat' || bd.phase === 'back')) || onSteps > 0)
     const lean0 = bedOn && bd.phase === 'till' ? tillLean.current : sat && !carry.current?.on ? SIT_LEAN : reach > 0 ? reach : moving ? (plateIn ? PLATE_WALK_LEAN : futonIn ? (run ? CARRY_RUN_LEAN : CARRY_LEAN) : run ? 0.26 : 0.09) : act === 'hold' ? OWNER_GRILL.lean : act === 'fan' ? 0.11 : act === 'dab' ? 0.12 : act === 'pierce' ? 0.14 : act === 'wipe' ? 0.12 : act === 'phone' || act === 'book' ? 0.1 : act === 'stretch' ? STRETCH.lean * stretchUp(s.t) : 0
     // (item 1366: his futon in his arms up the stair: leant back with it as the stair rises under it (STAIR_LOAD), it over the treads before
     // him; that much where he is on it, not eased after: eased, he was leant back too little coming onto the stair, its far end lower, and
@@ -4662,7 +4684,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   }
   return (
     <group ref={mover} name="BossFollow">
-      {children}
+      <group ref={shade}>{children}</group>
       {/* (item 1213: his bank bag and the money in his hand at the till after closing: hidden till then, made with him (their programs with
           the rest's: the bag's warmLater, the money's the drawer's own)) */}
       <group ref={bagRef} name="boss-till-bag" visible={false}>

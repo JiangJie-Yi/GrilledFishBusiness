@@ -16,6 +16,7 @@ import { kitchenOf, aisleCornerOf, aisleOf, FIGURES, KITCHEN_ROUTE, ALONG, staff
 import { whenWarm } from '@/scene/render/Prewarm'
 import { fromBar, toBar, floorAt, CHEF_AT, CHEF_YAW, BOSS_SCALE, BOSS_AISLE, BOSS_WALK, HEARTH_ZONES } from './kitchen'
 import { WALK_IJ } from './hearthGuard'
+import { BED, doorStepY, soleUp } from '@/game/staff/doorSteps'
 import { FOLD_BACK } from '@/game/staff/futonBow'
 import { quiltLength } from '@/game/staff/sleepQuilt'
 import { CASHIER_TURN } from './crew'
@@ -293,9 +294,9 @@ function bedFinds(scene: THREE.Object3D): BedFinds {
 /** (item 1213) how far behind the till chair's seat the cashier's place is (crew's crewPlaces: half the till's depth and 0.5 back from its
  * middle, the chair 0.7 back; the till's frame, measured 0.42 m behind it in the world, tests/e2e/_till1213cashier.mjs) */
 const TILL_BEHIND = 0.21
-/** (item 1204) how far apart the points of his way out to the cat are, from the aisle on (the bar's units): the genkan's step and the door's
- * steps each a few points wide, so he steps down them, not slides */
-const CAT_STEP = 0.05
+/** (item 1204) how far apart the points of his way out to the cat are, from the aisle on (the bar's units); (item 1430) and how many times as
+ * close together where he's going up or down, so his height between them's as his round bottom rests there */
+const CAT_STEP = 0.05, CAT_FINE = 4
 /** (item 1364) the middle of the staff's doorway's clear width with its door slid open (its own units, along its +z: the panel slides that
  * way, dining/staffDoor's STAFF_SLIDE 0.69 of its STAFF_W 0.82, its last 0.13 left in the doorway; the frame's post at -STAFF_W / 2) */
 const DOOR_CLEAR = -(0.82 - 0.69) / 2
@@ -885,8 +886,8 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
     // (item 1204: out to a cat calling at the door (CAT_FEED): across the kitchen to the first counter's gate as the crew go home (staffWayOut),
     // through it (drawn to the middle of its narrow way past the till counter's end, as the stock keeper's is) and out onto the aisle's line,
     // along it to the door, out through the door's open way and down its steps, straight out onto the street's line and along it to where he
-    // crouches, facing the cat. From the aisle on, a point every CAT_STEP, so his feet follow the genkan's step down, the door's steps and the
-    // stepping stone as he walks over them (his height along his way is his way's points')
+    // crouches, facing the cat. From the aisle on, a point every CAT_STEP (item 1430: closer together where he goes up or down), so he follows
+    // the genkan's step down, the door's steps and the stepping stone as he walks over them (his height along his way is his way's points')
     BOSS_BED.cat = (fromGrill, standW, groundW) => {
       const g = ref.current, route = KITCHEN_ROUTE.route
       if (!g || !route) return null
@@ -901,23 +902,41 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
       const d0 = doorAt(cs, 0, 0).setY(0), dOut = doorAt(cs, 0, 1).setY(0).sub(d0).normalize(), dAlong = doorAt(cs, 1, 0).setY(0).sub(d0).normalize()
       const st = toBar(g.worldToLocal(standW.clone())).setY(0).sub(d0)
       const sx = st.dot(dAlong), sz = st.dot(dOut)
-      const legs = [line, doorOf(cs).setY(0), ...doorOutOf(cs).map((v) => v.setY(0)), doorAt(cs, DOOR_LANE.x, sz).setY(0), doorAt(cs, sx, sz).setY(0)]
-      const fine: THREE.Vector3[] = []
-      for (let i = 1; i < legs.length; i++) {
-        const a = legs[i - 1], b = legs[i], n = Math.max(1, Math.ceil(a.distanceTo(b) / CAT_STEP))
-        for (let k = 1; k <= n; k++) fine.push(a.clone().lerp(b, k / n))
-      }
-      // (heights: the kitchen's and the room's floors; from the aisle on, down into the genkan, down the door's steps, out on the street's
-      // earth (as high as the cat has it there: over the stepping stone where he's on it))
+      // (item 1430: out to what's on the gravel bed (the stone lantern), he turns to it in the bed's middle, his skirt clear of the lower step
+      // and of the curb, and keeps to its middle till he's nearly there (at `sz`, his front was over the curb as he turned, his side in it all
+      // along it); past the curb (a cat), straight on out over it)
+      const bed = sz < BED.to, turn = bed ? Math.min(sz, BED.turn) : sz, back = DOOR_LANE.x - sx
+      const down = [line, doorOf(cs), ...doorOutOf(cs), doorAt(cs, DOOR_LANE.x, turn)]
+      const legs = [...down, ...(bed ? [doorAt(cs, sx + Math.sign(back) * Math.min(BED.near, Math.abs(back)), turn)] : []), doorAt(cs, sx, sz)].map((v) => v.setY(0))
+      // (heights: the kitchen's and the room's floors; from the aisle on (the bar's units, over the room's floor; item 1430) as his round bottom
+      // rests on all that's under it, not the floor's right under his middle (game/staff/doorSteps): down into the genkan and down the door's
+      // steps, each once his back's clear of the one behind him, over the bed's curb; along the bed as high as it is; out on the street the
+      // highest the ground is round him (as the cat has it there: the earth, the stepping stone), less how far up his bottom is over it)
       const earth = genkanY(cs, doorAt(cs, 0, 2.5))
       const W = new THREE.Vector3()
+      const groundAt = (v: THREE.Vector3) => { const q = fromBar(v); g.localToWorld(W.copy(q)); W.y = groundW!(W); return (g.worldToLocal(W).y - floorAt(q)) / GRILL_SCALE }
+      const restY = (v: THREE.Vector3, steps: boolean) => {
+        const flat = genkanY(cs, v)
+        let y = steps ? doorStepY(v.clone().sub(d0).dot(dOut)) : flat
+        if (groundW && flat <= earth + 1e-4) {
+          y = Math.max(y, groundAt(v))
+          for (const d of [0.04, 0.08, 0.12]) for (const way of [dOut, dAlong]) for (const s of [d, -d]) y = Math.max(y, groundAt(v.clone().addScaledVector(way, s)) - soleUp(d))
+        }
+        return y
+      }
+      const fine: { v: THREE.Vector3; y: number }[] = []
+      for (let i = 1; i < legs.length; i++) {
+        const a = legs[i - 1], b = legs[i], n = Math.max(1, Math.ceil(a.distanceTo(b) / CAT_STEP))
+        const at = (k: number) => { const v = a.clone().lerp(b, k / n); return { v, y: restY(v, i < down.length) } }
+        for (let k = 1, was = at(0).y; k <= n; k++) {
+          const p = at(k)
+          if (Math.abs(p.y - was) > 1e-5) for (let f = 1; f < CAT_FINE; f++) fine.push(at(k - 1 + f / CAT_FINE))
+          fine.push(p)
+          was = p.y
+        }
+      }
       const inside = kitchen.map((v, i) => { if (!i) return fromGrill.clone(); const q = fromBar(v.clone()); return q.setY(floorAt(q)) })
-      const outside = fine.map((v) => {
-        const q = fromBar(v.clone()), y = genkanY(cs, v)
-        q.y = floorAt(q) + y * GRILL_SCALE
-        if (groundW && y <= earth + 1e-4) { g.localToWorld(W.copy(q)); W.y = groundW(W); q.y = g.worldToLocal(W).y }
-        return q
-      })
+      const outside = fine.map(({ v, y }) => { const q = fromBar(v); return q.setY(floorAt(q) + y * GRILL_SCALE) })
       return [...inside, ...outside]
     }
     if (import.meta.env.DEV) Object.assign(window, { __bossWay: { roomWay, map: () => shopMap, walk: () => walk, seated: SEATED_WAY, folkNow, seatedNow: () => seatedNow((v) => (ref.current ? ref.current.localToWorld(fromBar(v).setY(0)) : null)) } })
