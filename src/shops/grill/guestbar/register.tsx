@@ -36,8 +36,9 @@ const TILL_BOXES = [['bags', '紙袋'], ['napkins', '紙巾'], ['rolls', '收銀
  */
 /** where the cashier's chair stands behind the till (its frame: x along the bar, +z behind it), and its seat's height (the model's) (item 516:
  * 6 cm further back than it was, its front had touched the counter's back and the cashier's knees went 4.6 cm into it all the time they sat;
- * the takeaway stand behind it still 10 cm clear of its back) */
-const TILL_CHAIR: [number, number, number] = [0.05, 0, 0.70]
+ * the takeaway stand behind it still 10 cm clear of its back; item 1410: 3.5 cm more, as the bigger register's drawer comes out that much
+ * nearer whoever's sat in it, the stand 6.5 cm clear) */
+const TILL_CHAIR: [number, number, number] = [0.05, 0, 0.735]
 const TILL_SEAT = 0.452
 /** the helper's stool along from the chair, turned a little to it (blender/tillstools.py's TillStoolLow, 34 cm to its seat), and its seat's
  * height as the chair's is measured (the rush's dome over the frame): where the owner sits, put at the till with a cashier on (item 1103) */
@@ -78,7 +79,7 @@ function RegisterImpl({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
           under a body whose sloped panel carries the keys (the coloured function keys to the left, the grey number pad, the
           big cream keys and the teal total key to the right), the till roll's cover at the back with its paper coming
           out, a small operator's display on a stalk, and over it all the customers' display, its green figures facing both ways */}
-      <group position={[0.05, top, 0.06]} rotation-y={Math.PI} scale={REG_SC}>
+      <group position={[REG_AT.x, top, REG_AT.z]} rotation-y={Math.PI} scale={REG_SC}>
         {/* the register itself, from blender/register.py: the drawer's case, the body on it with its keys, the displays' housings, the deck */}
         <RegisterBody />
         {/* the cables: one tidy bundle out of the back through a grommet, held to the counter by a clip, with the card reader's lead and the tablet's branching from it */}
@@ -157,9 +158,10 @@ function RegisterImpl({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
       </StaticBatch></Movable>
       <Movable id="till-cat" label="櫃檯招財貓" baseTurn={[0, -45, 0]}>
       <group position={at} rotation-y={yaw}>
-      <group position={[0.45, top, -0.21]} rotation-y={Math.PI}>
+      <group position={[0.45, top, -0.23]} rotation-y={Math.PI}>
         {/* the beckoning cat, bigger, at the till's corner by the door, facing the customers, sat up on a river stone (blender/tilldesk.py);
             not batched: it waves its paw (a batch would take every pose of the wave at once, a fan of paws) */}
+        {/* (item 1410: 2 cm back, the bigger register's back where the stone's front was) */}
         <TillDeskPiece name="TillCatStand" />
         <group position-y={CAT_STAND_H}><LuckyCat kind={1} height={0.46} /></group>
       </group>
@@ -204,9 +206,13 @@ const REG_CABLES = {
   // (out of its back, held close down the case's back, under the case's back edge and into the grommet below: from above, none of it shows)
   power: cable([[0.05, 0.12, 0.158], [0.05, 0.104, 0.175], [0.05, 0.06, 0.178], [0.05, 0.006, 0.178], [0.05, 0.0026, 0.16], [GROMMET[0], -0.012, GROMMET[2]]], 0.0045),
 }
-/** the register's size in the till, its body and its working parts (drawer, keys, displays) alike: as it's modelled, at one with the tablet,
- * printer and card reader beside it (it had been 1.4 times larger, out of scale with them) */
-const REG_SC = 1
+/** the register's size in the till, its body and its working parts (drawer, keys, displays) alike (item 1410, the owner's 「收銀機再幫我加大一些」:
+ * 1.15 of its model's, the same every way; as it's modelled it was at one with the tablet, printer and card reader beside it, and 1.4 times
+ * that, before, out of scale with them). Its middle in the till's frame: its left side 1 cm further out to the pen cup, its right 2 cm from
+ * the partition's foot, its back 0.9 cm off the cat's stone (measured face to face). How far its drawer comes out, there: to 1.3 cm off
+ * whoever's sat at it, the coin cups and the near half of the notes' compartments out from under the case */
+const REG_SC = 1.15
+const REG_AT = { x: 0.07, z: 0.058 }, DRAWER_OUT = 0.25
 /**
  * The insert's layout (blender/register.py's RegInsert), in the register's own units, in the drawer's frame: the middles of the notes'
  * compartments along the back (the 2000 one holds coin rolls) and of the six coin cups along the front, their floors' heights, the cups'
@@ -220,7 +226,7 @@ const COIN_CUPS: [CoinKind, number, number][] = [[500, 0.1392, 14], [100, 0.0835
 const COIN_Z = -0.079, COIN_Y = 0.02, COIN_TILT = -0.12
 /** a point in the insert (the drawer's frame), in the till's frame, with the drawer out as far as `open` (into `out`, or a new one) */
 const insertToTill = (ix: number, iy: number, iz: number, top: number, open: number, out = new THREE.Vector3()) =>
-  out.set(0.05 - ix * REG_SC, top + iy * REG_SC, 0.06 - (iz - 0.24 * open) * REG_SC)
+  out.set(REG_AT.x - ix * REG_SC, top + iy * REG_SC, REG_AT.z - iz * REG_SC + DRAWER_OUT * open)
 const smooth = (e0: number, e1: number, x: number) => THREE.MathUtils.smoothstep(x, e0, e1)
 /** (item 1133) how far over the card reader's face a card's held (the world) */
 // (item 1356: the note held out over the tray and the cashier's hands at the drawer (NOTE_HELD, DRAWER_LEFT, off TRAY_AT, the tray's old
@@ -253,7 +259,11 @@ function followHand(hand: THREE.Vector3) {
  * the open drawer's tray went over 13 cm of it); where the notes are counted in his hands, before his chest over the
  * drawer's front (out past his belly: at 0.53 they were 0.14 inside it, tests/e2e/_till1213sink.mjs); and the drawer's front's middle off the 100s' cup (as the cashier's left hand was on it as she was paid, item 1133) (the till's frame, the
  * heights over its top) */
-const BAG_AT = new THREE.Vector3(-0.21, 0, 0.34), COUNT_AT = new THREE.Vector3(0.06, 0.13, 0.39), FRONT_OFF = new THREE.Vector3(0, 0.01, 0.06)
+// (item 1410: with the bigger register, the bag as far off the drawer's end; the counting as far off him, his chair further back; the front's
+// point so that the tray's top and the front's inner face are where Boss has them from it; and a bundle's near end, where he takes it, as far
+// before the register's face as it was: the face comes further out over the notes)
+const BAG_AT = new THREE.Vector3(-0.22, 0, 0.34), COUNT_AT = new THREE.Vector3(0.06, 0.13, 0.47), FRONT_OFF = new THREE.Vector3(0, 0.0135, 0.073)
+const BUNDLE_NEAR = 0.023
 const COUNT_S = new THREE.Vector3()
 /**
  * (item 1238) the cashier getting the till ready before the doors open (TILL_PREP, game/staff/tillPrep), in the till's frame. Her hand's
@@ -268,14 +278,14 @@ const COUNT_S = new THREE.Vector3()
  * of its upper half. The cloth (a hand towel folded in two, the servers' rag's blue: as small as the boss's, 0.11 by 0.07 here (the till's
  * frame is at twice the world's), it was all under her hand, 0.14 across, and from above only a corner of it showed), her hand on its near
  * half (PREP_GRIP: the rest of it out before her hand); the patches of the counter it wipes, along before the register between its
- * drawer's front (0.258) and the counter's near edge (0.455) (tests/e2e/_tillmap1238.mjs), her hand's middle from side to side PREP_ALONG
- * and in toward her PREP_IN; her other hand meanwhile on the counter, off the patch to her left (clear of the stand with the printer,
+ * drawer's front (0.285, item 1410) and the counter's near edge (0.455) (tests/e2e/_tillmap1238.mjs), her hand's middle from side to side
+ * PREP_ALONG and in toward her PREP_IN; her other hand meanwhile on the counter, off the patch to her left (clear of the stand with the printer,
  * from x -0.24 and z 0.225 in)
  */
 const PREP_UNDER = 0.055, PREP_LIFT = 0.035, PREP_SLIDE = 0.03, PREP_OTHER_X = -0.09, PREP_OTHER_MIN = -0.13, PREP_APART = 0.075
-const PREP_RIM = { coin: 0.039, note: 0.05 }, PREP_FRONT_Y = 0.074, PREP_FRONT_IZ = -0.172, PREP_PUSH_IZ = -0.2525
+const PREP_RIM = { coin: 0.039 * REG_SC, note: 0.05 * REG_SC }, PREP_FRONT_Y = 0.074, PREP_FRONT_IZ = -0.172, PREP_PUSH_IZ = -0.2525
 const PREP_CLOTH = [0.16, 0.0075, 0.1] as const, PREP_GRIP = 0.022
-const PREP_PATCH_X = [-0.03, 0.09, 0.21], PREP_PATCH_Z = 0.377, PREP_ALONG = 0.035, PREP_IN = 0.033, PREP_REST = new THREE.Vector3(-0.17, 0, 0.055)
+const PREP_PATCH_X = [-0.03, 0.09, 0.21], PREP_PATCH_Z = 0.391, PREP_ALONG = 0.035, PREP_IN = 0.022, PREP_REST = new THREE.Vector3(-0.17, 0, 0.055)
 const PREP_CLOTH_GEO = new RoundedBoxGeometry(PREP_CLOTH[0], PREP_CLOTH[1], PREP_CLOTH[2], 1, 0.002)
 const PREP_CLOTH_MAT = new THREE.MeshToonMaterial({ color: '#3f78b5' })
 if (typeof document !== 'undefined') { const g = new THREE.Group(); g.add(new THREE.Mesh(PREP_CLOTH_GEO, PREP_CLOTH_MAT)); warmLater(g) }
@@ -285,26 +295,27 @@ const PREP_V = new THREE.Vector3(), PREP_W = new THREE.Vector3(), PREP_KEY = new
  * 彼此，請將零錢盤移至平板後方」) the change tray stays where it's put (on the walnut stand before the tablet's back), each of them reaching it
  * from their own side as game/money/till's trayAt has it; in the till's frame (tests/e2e/_standgeo1382.mjs): the customer's hand up over the
  * partition before them (its top 0.216 over the counter's, as high as the tops of their heads) and down to it; the cashier's round the pen
- * cup, from by her (WAY_READY, clear of the drawer's end) along the gap between the register (its upper part's end at x -0.12, over its
- * case's, -0.15) and the pen cup (its side at -0.257), her hand (11.6 cm across) in the middle of it, to between the omamori and the money
+ * cup, from by her (WAY_READY, clear of the drawer's end) along the gap between the register (its upper part's end at x -0.126, over its
+ * case's, -0.16, item 1410) and the pen cup (its side at -0.257), her hand (11.6 cm across) in the middle of it, to between the omamori and the money
  * tree's leaves (from z -0.065 and to -0.184), in the middle of that, on the customer's side of the pen cup and the omamori, and on to it;
  * WAY_Y over the counter's top (over the stand's, 0.15, and the tray on it), rounding each corner WAY_ROUND short
  */
 // (item 1382: at x -0.204 and z -0.135 her hand went 1 to 2 mm by the pen cup's side and 3 mm by the tree's leaves, tests/e2e/_tray1382.mjs)
 const WAY_X = -0.19, WAY_Y = 0.24, WAY_NEAR_Z = 0.3, WAY_FAR_Z = -0.125, WAY_ROUND = 0.05
-const WAY_READY = [-0.19, 0.13, 0.38] as const
+const WAY_READY = [-0.2, 0.145, 0.415] as const
 /** the height its money lies at (on the ribs of its floor, 3.6 mm up) and a note's thickness there (Cash's NoteStack) */
 const TRAY_FLOOR = 0.0038, NOTE_THICK = 0.0024
 /** (the cashier's other hand as she's at it: where it is as she sits idle, over the counter's top by her (on her right, before her chest),
  * her working hand going about under it and before it. On the drawer's front, out with it as it came out (item 1238's palm as it pushes it
- * home), it went 9.6 cm into her belly: out, the drawer's front comes to 1.6 cm off it; on the counter by her, between the drawer's end (x
- * 0.242) and the partition's side, 0.7 to 2.1 cm into the partition's end post (9 cm there for a hand 10 across), tests/e2e/_tray1382.mjs) */
-const OTHER_REST = [0.14, 0.265, 0.415] as const
+ * home), it went 9.6 cm into her belly: out, the drawer's front comes to 1.3 cm off it; on the counter by her, between the drawer's end (x
+ * 0.291) and the partition's side, 0.7 to 2.1 cm into the partition's end post (9 cm there for a hand 10 across), tests/e2e/_tray1382.mjs) */
+const OTHER_REST = [0.14, 0.265, 0.45] as const
 /** (how much nearer her than the note's place in the drawer her working hand comes down onto the compartment's walls: over the note's place,
  * the back of her hand went 3.9 cm into the register's front over the drawer, its face 2.1 cm behind the note's place with the drawer out;
  * 5 cm nearer, 2 mm into the case's top edge; 6 cm nearer, the front of her hand came down by the back of the customer's display
- * (RegCustDisplay) as near as nothing, and 6 mm into it, tests/e2e/_tray1382.mjs) */
-const SLOT_IN = 0.075
+ * (RegCustDisplay) as near as nothing, and 6 mm into it, tests/e2e/_tray1382.mjs; item 1410: 2.3 cm more, the bigger register's face level
+ * with the note's place) */
+const SLOT_IN = 0.098
 /** the customer's hand over the tray's middle (its foot's) as they lay their note on it and as they take their change up off it; how high
  * over the counter's top their hand goes, out over the partition to the tray and back (its top 0.216 over it; the hand's middle over it by
  * the hand's half-height and 2 cm); how high the cashier's working hand comes up off the tray or out of the drawer */
@@ -483,7 +494,7 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
     // (locked, pulled at: it knocks out a hair against the lock and back, twice)
     const rt = (performance.now() - REGISTER.rattleAt) / 1000
     const knock = rt < 0.3 ? Math.abs(Math.sin(rt * Math.PI * 2 / 0.15)) * 0.0025 * (1 - rt / 0.3) : 0
-    if (drawer.current) drawer.current.position.z = -open.current * 0.24 - knock
+    if (drawer.current) drawer.current.position.z = (-open.current * DRAWER_OUT) / REG_SC - knock
     if (cash.current) cash.current.visible = open.current > 0.15 || warmFrames.current < 40
     // (its inside drawn only once it's out a little: shut, it's all in the dark of the till; and its first few dozen frames, unseen inside
     // the shut till, so the programs it's drawn with (its shadow's too) are made as the shop loads, not at the first pull a minute in)
@@ -543,7 +554,9 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
     if (tn?.work) {
       const t = tn.workT
       // (the note's place in the drawer, and the hand on the compartment's walls over it)
-      insertToTill(NOTE_X[pay.tender[0] ?? 1000], NOTE_Y + 0.011, NOTE_Z, top, open.current, TV_R)
+      // (item 1410: the drawer's places taken with it out, as it is by the time her hand's down in it: taken as far out as it was, her hand
+      // set off for where the note's place is with it shut, 0.9 cm into the front of the keys as it sprang open, tests/e2e/_tray1382.mjs)
+      insertToTill(NOTE_X[pay.tender[0] ?? 1000], NOTE_Y + 0.011, NOTE_Z, top, 1, TV_R)
       const slotHand = top + PREP_RIM.note + PREP_UNDER
       if (tn.work === 'note') {
         const S = NOTE_STEPS, mid = (S.over + S.pick) / 2
@@ -576,8 +589,8 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
         if (first === undefined) CASH_A.lerpVectors(TV_B, CASH_A, smooth(0, 0.4, t))
         else {
           const cup = isNote(first) ? undefined : COIN_CUPS.find(([c]) => c === first)
-          if (cup) insertToTill(cup[1], 0, COIN_Z, top, open.current, TV_Q).setY(top + PREP_RIM.coin + PREP_UNDER)
-          else { insertToTill(NOTE_X[first as Note], 0, NOTE_Z, top, open.current, TV_Q).setY(slotHand); TV_Q.z += SLOT_IN }
+          if (cup) insertToTill(cup[1], 0, COIN_Z, top, 1, TV_Q).setY(top + PREP_RIM.coin + PREP_UNDER)
+          else { insertToTill(NOTE_X[first as Note], 0, NOTE_Z, top, 1, TV_Q).setY(slotHand); TV_Q.z += SLOT_IN }
           if (t < S.reach) CASH_A.copy(TV_B).lerp(TV_A.copy(TV_Q).setY(TV_Q.y + WORK_LIFT), smooth(0, S.reach, t))
           else if (t < mid) CASH_A.copy(TV_Q).setY(TV_Q.y + WORK_LIFT * (1 - smooth(S.reach, mid, t)))
           else if (t < S.pick) { CASH_A.copy(TV_Q).setY(TV_Q.y + WORK_LIFT * smooth(mid, S.pick, t)); held = 'change'; layT = 0 }
@@ -699,6 +712,7 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
       const cup = ck > 0 && ck < 1000 ? COIN_CUPS.find(([c]) => c === ck) : undefined
       const v = ck >= 1000 ? insertToTill(NOTE_X[ck as Note] ?? 0, NOTE_Y + 0.011, NOTE_Z, top, open.current)
         : cup ? insertToTill(cup[1], COIN_Y + 0.007, COIN_Z, top, open.current) : null
+      if (v && ck >= 1000) v.z += BUNDLE_NEAR
       if (v) root.localToWorld(TILL_COUNT.at.copy(v))
       root.localToWorld(TILL_COUNT.bag.set(BAG_AT.x, top + BAG_AT.y, BAG_AT.z))
       root.localToWorld(TILL_COUNT.count.set(COUNT_AT.x, top + COUNT_AT.y, COUNT_AT.z))
@@ -791,7 +805,7 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
         {noteList.map((v, i) => <NoteStack key={`n${i}`} kind={v} n={1} position={changeNoteAt(i)} rotation-y={i % 2 ? -0.05 : 0.05} />)}
         {coinList.map((v, j) => <CoinStack key={`c${j}`} kind={v} n={1} position={changeCoinAt(j, coinList.length, noteList.length > 0)} />)}
       </group>
-      <group position={[0.05, top, 0.06]} rotation-y={Math.PI} scale={REG_SC}>
+      <group position={[REG_AT.x, top, REG_AT.z]} rotation-y={Math.PI} scale={REG_SC}>
         {/* the drawer: its front panel (a lock, the label, a pull slot) and its tray behind it, in one piece that comes out; clicked, it opens */}
         <group ref={drawer} onClick={(e) => {
           e.stopPropagation()

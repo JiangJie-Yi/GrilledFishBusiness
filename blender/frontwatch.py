@@ -2,14 +2,16 @@
 securityCam.glb and floodLight.glb, both in the door's frame (look-door's: x along the front, the doorway's left -x, the bins' way; y up;
 z out to the street).
 
-securityCam.glb, a bullet camera (防犯カメラ) on its wall bracket, for the head beam's face at its right end (the owner's red circle); the
-beam's face at z = 0, the bracket's plate's middle at the origin:
-- "CamPlate": the bracket's plate on the beam, soft-cornered, ivory; "CamArm": its arm out from it to the swivel; "CamSwivel": the swivel
-  under the camera's middle.
+securityCam.glb, a bullet camera (防犯カメラ) hung from the eave's underside at its front right corner (the owner's red circle, as the front's seen
+from the street); the plate's middle, on the eave's boards, at the origin:
+- "CamPlate": the bracket's plate on the boards (SOFFIT their slope), soft-cornered, ivory; "CamArm": the post straight down from it; "CamSwivel":
+  the collar it ends in, the camera held by its back end in it.
 - "CamBody": the camera's body, a bullet, ivory, and its hood (a sun shield) over its top and on past its front.
 - "CamBezel": the black ring round its front; "CamGlass": its dark glass front, the whole of it; "CamLens": the lens in the glass's middle, a
   hair proud of it; "CamIR": the ring of infrared lights round the lens (dull red; the game lights it faintly by night).
-Its body aimed at the street before the door and on along the front toward the bins (CAM_YAW left of straight out, CAM_PITCH down).
+Its body aimed back at the doorway and the way up to it, the bins beyond at the picture's left (CAM_YAW round from straight out to the street toward
+the bins' way and on back to the shop, CAM_PITCH down). (Item 1395, the owner's 「增加一台掛壁電視，可以看門口監控。」: on the wall beside the door, as
+item 1368 had it, aimed along the front at the bins, the big lantern hung half a metre before its lens, and none of the door was in its picture.)
 
 floodLight.glb, an LED floodlight (LED投光器) on a U bracket (コの字金具), for the top of the shop front's left end (the band of little
 lanterns over the eave), aimed down along the front at the bins; its foot on the band's top at y = 0, its middle at the origin:
@@ -154,18 +156,20 @@ def tris(objs):
 # ---------------------------------------------------------------------------------------------------------------------------------------
 # the camera
 # ---------------------------------------------------------------------------------------------------------------------------------------
-CAM_YAW, CAM_PITCH = math.radians(55), math.radians(22)
+CAM_YAW, CAM_PITCH = math.radians(125), math.radians(45)
 D, U, R = frame_of(V(-math.sin(CAM_YAW) * math.cos(CAM_PITCH), -math.sin(CAM_PITCH), math.cos(CAM_YAW) * math.cos(CAM_PITCH)))
 BODY_R, BODY_L, BEZEL = 0.0205, 0.105, 0.008
-# (the swivel's top, under the body's middle, 5.6 cm out from the beam: the body's back end then clear of the beam's face, turned toward it)
-SWIVEL = V(0.0, 0.010, 0.056)
-SWIVEL_TOP = SWIVEL + V(0, 0.012, 0)
-C = SWIVEL_TOP + U * BODY_R
+# (the boards' underside: down 0.2 for every 1 out to the street, as measured, tests/e2e/_eave2_1395.mjs; the way out of it, down)
+SOFFIT = V(0, -1, -0.2).normalized()
+# (the collar's middle under the plate: the body under the gable board's foot, 4.5 cm down, seen from the street)
+COLLAR = V(0.0, -0.066, 0.0)
+COLLAR_R, COLLAR_L = 0.0115, 0.02
+C = COLLAR + D * (COLLAR_L / 2 + BODY_L / 2)
 cam = []
-cam.append(prism("CamPlate", M["ivory"], round_rect(0.040, 0.054, 0.008, 1), V(0, 0, 0.0005), V(1, 0, 0), V(0, 1, 0), V(0, 0, 1), 0.0, 0.007))
-cam.append(tube("CamArm", M["ivory"], V(0, -0.004, 0.004), SWIVEL + V(0, 0.002, 0), 0.0062, 6, caps=(False, False)))
-# (its top's in the body: no lid on it)
-cam.append(tube("CamSwivel", M["ivory"], SWIVEL - V(0, 0.004, 0), SWIVEL_TOP + V(0, 0.002, 0), 0.0085, 8, caps=(True, False)))
+cam.append(prism("CamPlate", M["ivory"], round_rect(0.044, 0.044, 0.008, 1), SOFFIT * 0.0005, V(1, 0, 0), V(1, 0, 0).cross(SOFFIT), SOFFIT, 0.0, 0.007))
+cam.append(tube("CamArm", M["ivory"], V(0, -0.004, 0), COLLAR, 0.0062, 6, caps=(False, False)))
+# (its front's in the body's back end: no lid on it)
+cam.append(tube("CamSwivel", M["ivory"], COLLAR - D * (COLLAR_L / 2), COLLAR + D * (COLLAR_L / 2 + 0.001), COLLAR_R, 8, caps=(True, False)))
 # (the body: its ivory length, its rear end closed; the black ring at its front, its front face a ring round the glass, the glass the rest of it)
 rear, ring0, front = C - D * (BODY_L / 2), C + D * (BODY_L / 2 - BEZEL), C + D * (BODY_L / 2)
 cam.append(prism("CamBody", M["ivory"], circle(BODY_R, 12, math.pi / 12), rear, R, U, D, 0.0, BODY_L - BEZEL, smooth=True, caps=(True, False)))

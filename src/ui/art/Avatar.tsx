@@ -63,9 +63,10 @@ export function Avatar({ id, look, role, size = 44 }: { id: string; look: Look; 
           </g>
         )}
         {/* the collar's wide bands crossed left over right, kimono-wise, inked, the under-collar showing at the neck (the owner's with its red
-            line) */}
-        <path d="M18.5 35l9 13M29.5 35L24 43" fill="none" stroke={INK} strokeWidth="3.6" strokeLinecap="round" />
-        <path d="M18.5 35l9 13M29.5 35L24 43" fill="none" stroke={wear ? wear.collar : '#d8cfbd'} strokeWidth="2.2" strokeLinecap="round" />
+            line); the long band, the one on top, comes from the picture's right, their own left shoulder (item 1432: it came from the other one,
+            right over left, as only the dead are dressed; the figures' collars were put right in item 1412) */}
+        <path d="M29.5 35l-9 13M18.5 35L24 43" fill="none" stroke={INK} strokeWidth="3.6" strokeLinecap="round" />
+        <path d="M29.5 35l-9 13M18.5 35L24 43" fill="none" stroke={wear ? wear.collar : '#d8cfbd'} strokeWidth="2.2" strokeLinecap="round" />
         <path d="M20 35.2l4 4.6 4-4.6" fill="none" stroke={wear ? wear.neck : '#334066'} strokeWidth="1.5" />
         {owner && <path d="M19 36.2l5 3.2 5-3.2" fill="none" stroke="#c4442f" strokeWidth="1.6" />}
         {wear?.obi && <path d="M8 45.5h32v3H8z" fill={wear.obi} stroke={INK} strokeWidth=".8" />}
