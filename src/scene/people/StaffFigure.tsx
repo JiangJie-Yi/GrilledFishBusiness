@@ -23,6 +23,7 @@ import { activityOf } from '@/data/staff'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { FigureHit } from './FigureHit'
 import { FAN_FLICK, FAN_TILT, UCHIWA_URL, fanStroke, uchiwaInHand } from './uchiwa'
+import { WAIST_BEAT } from '@/game/service/barCloth'
 import { CLOTH_SHAPE, FLAT_UNDER, WAIST, makeCloth, setCloth, type ClothMesh, type HeldCloth, type WaistPlace } from '@/scene/props/clothShapes'
 import { tick } from '@/scene/kit/speed'
 import type { DormDoing } from '@/game/staff/dormTv'
@@ -335,6 +336,8 @@ function offHead(p: THREE.Vector3, w: WaistPlace, k: number) {
   p.x *= by
   p.z *= by
 }
+/** (item 1407) the hand this near the cloth at their waist, it's at it; not there this long after it should be (s of the game's), the cloth's gone over anyway */
+const CLOTH_NEAR = 0.15, CLOTH_LATE = 0.5
 /** (item 1407) wringing a cloth out over the sink: each hand at its end of it, up out of the water */
 const WRING_AT = new THREE.Vector3(0.095, 0.73, 0.57), WRING_V = new THREE.Vector3()
 /** the broom, made over for the room (its toon light; its straw, bamboo and cord as they're made), a copy for each who might hold it, hidden */
@@ -927,6 +930,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   const heldAs = useRef(false)
   /** (item 689) where each hand was drawn last frame (their own frame), for how far it may go in this one */
   const handWas = useRef({ L: new THREE.Vector3(), R: new THREE.Vector3(), set: false })
+  /** (item 1407) how far their bar cloth's gone over from their waist to their hand as it's drawn (under 0: not drawn), and how long it's waited there for the hand */
+  const clothAt = useRef({ k: -1, late: 0 })
   /** their face's life (game/faceLife, item 368), and which way they faced last frame (for the eyes to go first where they're turning) */
   const life = useRef<FaceLife | null>(null)
   const yawWas = useRef(0)
@@ -1473,9 +1478,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       }
       if (fig.handL) fig.handL.position.x += (ONE_HOLD_X - fig.handL.position.x) * k
     }
-    // (item 1407: the right hand to the cloth at their waist, drawn out of it or tucked back in, whatever else it's at)
-    const tucked = who.female ? WAIST.f : WAIST.m
-    if (fig.handR && job?.cloth && job.cloth.at > 0.001) toWaist(fig.handR, tucked, Math.min(1, job.cloth.at))
+    // (item 1407: the right hand to the cloth at their waist, drawn out of it or tucked back in, whatever else it's at; from as far off as the tray's other side
+    // limitHand has it there a moment late: it stays till the cloth's gone over, and goes on from there)
+    const tucked = who.female ? WAIST.f : WAIST.m, toCloth = !job?.cloth ? 0 : clothAt.current.late > 0 ? 1 : Math.min(1, job.cloth.at)
+    if (fig.handR && toCloth > 0.001) toWaist(fig.handR, tucked, toCloth)
     // (item 689: no hand across more than HAND_SPEED of their own frame a second (the game's): a pose put on at once (the scrub at the sink,
     // a stretch, the board's), a reach eased in a frame or two at double speed in a slow frame, and a hand went a metre in one frame (a
     // reach to a plate 1.07, the plater's 0.97, the scrub 0.72); a hand moving as it should (the scrub's own round 2.2, the knife 0.6) is
@@ -1484,7 +1490,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // metre in a frame; kept to it the way up first or out first, it keeps clear of a counter's edge as the reach itself does)
     if (fig.handL) limitHand(fig.handL, handWas.current.L, handWas.current.set, dt)
     if (fig.handR) limitHand(fig.handR, handWas.current.R, handWas.current.set, dt)
-    if (fig.handR && job?.cloth && job.cloth.at > 0.001) { offHead(fig.handR.position, tucked, job.cloth.at); handWas.current.R.copy(fig.handR.position) }
+    if (fig.handR && toCloth > 0.001) { offHead(fig.handR.position, tucked, toCloth); handWas.current.R.copy(fig.handR.position) }
     handWas.current.set = true
     if (fig.fan && fig.handR) {
       const shown = cook && fanning.current
@@ -1503,6 +1509,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       // the belt it's in (as much of the waist's turn as their clothes take there) and a little further out from them, hanging straight still)
       const held = job?.cloth, floor = job?.floorCloth, b = fig.waist, handR = fig.handR?.position ?? REST.R
       cloths.table.mesh.visible = !!held
+      if (!held) { clothAt.current.k = -1; clothAt.current.late = 0 }
       if (held) {
         HOME_P.copy(tucked.at)
         HOME_Q.setFromAxisAngle(UP_Y, tucked.turn).multiply(HELD_SWAY.setFromAxisAngle(X_AXIS, -0.06 * walk * (0.5 + 0.5 * Math.sin(ph * 2))))
@@ -1513,7 +1520,12 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
           HOME_P.y += on * (y * c - z * s - y)
           HOME_P.z += on * (y * s + z * c - z) + Math.cos(tucked.turn) * out
         }
-        poseHeld(cloths.table, held, smooth01(held.k), who.female ? CLOTH_SHAPE.waistF : CLOTH_SHAPE.waistM, handR, fig.handL?.position ?? REST.L, 0.12 * walk * Math.sin(ph))
+        // (gone over only with the hand at it: the hand late, it flew a forearm's length to it)
+        const c = clothAt.current, most = (2 * dt) / WAIST_BEAT.grab
+        if (c.k < 0) c.k = held.k
+        else if (c.late > CLOTH_LATE || handR.distanceTo(HOME_P) < CLOTH_NEAR) c.k += Math.max(-most, Math.min(most, held.k - c.k))
+        c.late = Math.abs(held.k - c.k) < 1e-4 ? 0 : c.late + dt
+        poseHeld(cloths.table, held, smooth01(c.k), who.female ? CLOTH_SHAPE.waistF : CLOTH_SHAPE.waistM, handR, fig.handL?.position ?? REST.L, 0.12 * walk * Math.sin(ph))
       }
       cloths.floor.mesh.visible = !!floor
       if (floor) poseFloorCloth(cloths.floor, floor, pan, job?.floorWipe !== undefined ? job.wipeAt : undefined, handR)
