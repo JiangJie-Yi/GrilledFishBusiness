@@ -1,7 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { GUEST_FACES, LOOKS, guestFaceStrip, guestFrame, type FaceKind, type GuestFace } from './faceSheet'
 import { PHONE_OUT_S, phoneBeat, unit2, type PhoneAt, type PhoneBeat } from '@/game/guests/phoneBeats'
-import { FOLK_STANCE, thanksLean } from '@/game/world/doorGround'
+import { FOLK_STANCE, hungOn, thanksLean } from '@/game/world/doorGround'
 import { HANDS_BUSY, coverOf, handsBusy, pastimeOf, readBeat, readingOf, READ_OUT_S, type Pastime, type ReadAt, type Reading } from '@/game/guests/pastime'
 import { faceNow, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
 import { GAZE, LATE } from '@/game/world/shopState'
@@ -1222,9 +1222,9 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
   useEffect(() => () => releaseFigure(fig.root), [fig])
   // (item 1332: their hands' business let go of with them)
   useEffect(() => () => { HANDS_BUSY.delete(id) }, [id])
-  // (item 1431: and how far they're leant forward, for how high they stand on the door's steps, and how far up they're to hold their hands there; let go of
-  // with them, if it's still theirs (one called off the bench is drawn twice a moment, sat there and setting off))
-  const stance = useMemo(() => ({ tilt: 0, up: 0 }), [])
+  // (item 1431: and how far they're leant forward and what hangs low on them, for how high they stand on the door's steps, and how far up they're to hold
+  // their hands there; let go of with them, if it's still theirs (one called off the bench is drawn twice a moment, sat there and setting off))
+  const stance = useMemo(() => ({ tilt: 0, up: 0, hung: hungOn(spec.acc) }), [spec])
   useEffect(() => {
     FOLK_STANCE.set(id, stance)
     return () => { if (FOLK_STANCE.get(id) === stance) FOLK_STANCE.delete(id) }
@@ -1742,6 +1742,8 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
         lp.copy(REST.L).lerp(CLASP_L, sk); rp.copy(REST.R).lerp(CLASP_R, sk)
         lr = rr = -0.35 * sk
       }
+      // (item 1431: and no lower than that whatever the hand's at: into their pocket for their phone, the briefcase in it went 0.04 into the edge by the till)
+      if (walking && spec.briefcase) rp.y = Math.max(rp.y, REST.R.y + CASE_OVER * stance.up)
       if (pose === 'Fetch') { rp.set(0.16, 0.52, 0.38); rr = -1.2 }
       // (washing their hands at a basin: both out in front, rubbing round each other under the tap)
       if (pose === 'Wash') {

@@ -3,7 +3,7 @@
 // walking about the shop, every frame: only numbers, nothing made for it but each one's DoorStand, once.
 import * as THREE from 'three'
 import { shadeSize } from '@/game/staff/doorSteps'
-import { type Body, FOLK_STANCE, LEAN_KEPT, STEP_Y_RATE, WALK_LEAN, atDoorGround, doorStandY, handsUp, settleTo, shadeAt, tillOff } from '@/game/world/doorGround'
+import { type Body, FOLK_STANCE, type Hung, LEAN_KEPT, STEP_Y_RATE, WALK_LEAN, atDoorGround, doorStandY, handsUp, hungStandY, settleTo, shadeAt, tillOff } from '@/game/world/doorGround'
 import { blobOf, layBlob } from '@/scene/effects/BlobShadow'
 import { folkSpec } from '@/scene/people/FolkFigure'
 import { ALONG, type Counter, doorOf, genkanY } from '@/shops/grill/bar'
@@ -17,8 +17,11 @@ export type DoorStand = {
   y: number | undefined
   /** where they were the frame before (the bar's frame); how far they were leant forward then and the one before it (radians) */
   x: number; z: number; tilt: number; tiltWas: number
-  /** whether they're about the door; their place in the way in's own frame, which way they're leant and how far, and how much of that's sure (doorStandY's `behind`) */
-  door: boolean; atX: number; atZ: number; leanX: number; leanZ: number; behind: number
+  /** whether they're about the door; their place in the way in's own frame, which way they face and are leant, how far, and how much of that's sure (doorStandY's
+   * `behind`) */
+  door: boolean; atX: number; atZ: number; faceX: number; faceZ: number; leanX: number; leanZ: number; behind: number
+  /** what hangs low on them, if anything (a guitar's bag on their back); and how they're leant at the least (the lean above's at the most) */
+  hung: Hung | null; sureX: number; sureZ: number
   /** how high they were shown the frame before, and how long ago it was: for one moved again after (standMoved) */
   from: number; dt: number
   /** how far what's under their middle is under their feet; their soft shadow there, once found, and how many of the bar's units one of their group's is */
@@ -28,7 +31,7 @@ export type DoorStand = {
 const STANDS = new WeakMap<THREE.Object3D, DoorStand>()
 export const standOf = (g: THREE.Object3D) => STANDS.get(g)
 function newStand(g: THREE.Object3D, body: Body, size: number): DoorStand {
-  const st: DoorStand = { body, size, y: undefined, x: 0, z: 0, tilt: 0, tiltWas: 0, door: false, atX: 0, atZ: 0, leanX: 0, leanZ: 0, behind: 0, from: 0, dt: 0, over: 0, blob: null, unit: 1 }
+  const st: DoorStand = { body, size, y: undefined, x: 0, z: 0, tilt: 0, tiltWas: 0, door: false, atX: 0, atZ: 0, faceX: 0, faceZ: 1, leanX: 0, leanZ: 0, behind: 0, hung: null, sureX: 0, sureZ: 0, from: 0, dt: 0, over: 0, blob: null, unit: 1 }
   STANDS.set(g, st)
   return st
 }
@@ -56,13 +59,19 @@ function atDoor(cs: Counter[], p: THREE.Vector3, yaw: number, st: DoorStand, til
   // (their figure's lean is the frame before's: leaning further, as much further again by now; going, at least a walk's, which it comes to over their first
   // steps; for their back, only what there is of it)
   const going = Math.abs(p.x - st.x) + Math.abs(p.z - st.z) > 1e-4, is = Math.max(0, st.tilt)
-  const k = Math.max(going ? WALK_LEAN : 0, is, 2 * is - Math.max(0, st.tiltWas)), lx = k * Math.sin(yaw), lz = k * Math.cos(yaw) + tip
-  st.leanX = lx * f.az - lz * f.ax; st.leanZ = lx * f.ax + lz * f.az
+  const k = Math.max(going ? WALK_LEAN : 0, is, 2 * is - Math.max(0, st.tiltWas)), fx = Math.sin(yaw), fz = Math.cos(yaw)
+  st.faceX = fx * f.az - fz * f.ax; st.faceZ = fx * f.ax + fz * f.az
+  st.leanX = k * st.faceX - tip * f.ax; st.leanZ = k * st.faceZ + tip * f.az
   st.behind = k > 0 ? (LEAN_KEPT * is) / k : 0
+  st.sureX = LEAN_KEPT * is * st.faceX - tip * f.ax; st.sureZ = LEAN_KEPT * is * st.faceZ + tip * f.az
   return true
 }
 /** how high one stands there, `dx`, `dz` from where they were found */
-const standsAt = (st: DoorStand, dx = 0, dz = 0) => doorStandY(st.atX + dx, st.atZ + dz, st.body, st.size, st.leanX, st.leanZ, st.behind)
+function standsAt(st: DoorStand, dx = 0, dz = 0) {
+  const x = st.atX + dx, z = st.atZ + dz, h = st.hung, y = doorStandY(x, z, st.body, st.size, st.leanX, st.leanZ, st.behind)
+  // (what hangs on them in nothing, leant as little as they may be or as far)
+  return h ? Math.max(y, hungStandY(x, z, h, st.size, st.faceX, st.faceZ, st.leanX, st.leanZ), hungStandY(x, z, h, st.size, st.faceX, st.faceZ, st.sureX, st.sureZ)) : y
+}
 /** `p` moved off the genkan's edge by the till, if it's nearer it than they are round */
 function offEdge(cs: Counter[], p: THREE.Vector3, st: DoorStand) {
   const dx = tillOff(st.atZ, standsAt(st), st.body, st.size, st.leanX) - st.atX
@@ -113,13 +122,15 @@ export function standMoved(g: THREE.Object3D, dx: number, dz: number) {
 
 /** a customer's group (in the bar's frame) down in the genkan drawn off its edge by the till: moved as far as they need */
 export function offTill(cs: Counter[], g: THREE.Object3D, id: number) {
-  const st = guestStand(g, id)
-  if (atDoor(cs, g.position, g.rotation.y, st, FOLK_STANCE.get(id)?.tilt, g.rotation.x)) offEdge(cs, g.position, st)
+  const st = guestStand(g, id), f = FOLK_STANCE.get(id)
+  st.hung = f?.hung ?? null
+  if (atDoor(cs, g.position, g.rotation.y, st, f?.tilt, g.rotation.x)) offEdge(cs, g.position, st)
 }
 /** a customer's group put as high as they stand where it is, their soft shadow under them, their hands up over the steps. `bow`: how far a bow has them leant this
  * very frame (their figure's lean is the frame before's); `sat`: on the bench */
 export function standGuest(cs: Counter[], g: THREE.Object3D, id: number, dt: number, bow = 0, sat = false) {
   const st = guestStand(g, id), f = FOLK_STANCE.get(id)
+  st.hung = f?.hung ?? null
   g.position.y = standAt(cs, g.position, g.rotation.y, st, dt, sat ? 0 : Math.max(f?.tilt ?? 0, bow), g.rotation.x)
   if (f) f.up = st.door ? handsUp(st.atZ) : 0
   shadeUnder(g, st)

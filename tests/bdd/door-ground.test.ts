@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { DOOR_TREADS } from '@/game/staff/doorSteps'
-import { type Body, DOOR_GROUND, DOOR_STOPS, LEAN_KEPT, SHOE_ROW, STEP_Y_RATE, TILL_EDGE, WALK_LEAN, atDoorGround, doorStandY, settleTo, shadeAt, soleUp, tillOff } from '@/game/world/doorGround'
+import { type Body, DOOR_GROUND, DOOR_STOPS, LEAN_KEPT, SHOE_ROW, STEP_Y_RATE, TILL_EDGE, WALK_LEAN, atDoorGround, doorStandY, hungOn, hungStandY, settleTo, shadeAt, soleUp, tillOff } from '@/game/world/doorGround'
 import { ALONG, BENCH2_ALONG, BENCH_EACH, BENCH_PLACE, DOOR_LANE, GRILL_COUNTERS, doorAt, doorOf, genkanY } from '@/shops/grill/bar'
 
 // (item 1431: the customers and the staff over the door's two stone steps, the genkan's edges: up to 0.24 in the stone. The way in's own frame and
@@ -50,8 +50,8 @@ const WHO: [string, Body, number, number, number][] = [
   ['員工', 'staff', 1, WALK_LEAN, 1.1], ['趕時間的員工', 'staff', 1, 0.15, 1.1], ['累了的員工', 'staff', 1, 0.21, 1.1], ['又累又趕的員工', 'staff', 1, 0.28, 1.1],
 ]
 /** from the room's floor to the street and back, across the width of the way in */
-const ways = (f: (z: number, x: number, dir: 1 | -1) => void) => {
-  for (const dir of [1, -1] as const) for (const x of [-0.12, DOOR_LANE.x, 0.36]) for (let z = -1.1; z <= 1.8; z += 0.01) f(z, x, dir)
+const ways = (f: (z: number, x: number, dir: 1 | -1) => void, xs = [-0.12, DOOR_LANE.x, 0.36]) => {
+  for (const dir of [1, -1] as const) for (const x of xs) for (let z = -1.1; z <= 1.8; z += 0.01) f(z, x, dir)
 }
 const STEP = 0.1125
 /** how far in they may be drawn and it's nothing (2 mm: anyone walking on the room's floor leans their front edge that far into it) */
@@ -63,6 +63,28 @@ const stood = (x: number, z: number, body: Body, size: number, leanX = 0, leanZ 
 }
 /** the takeaway waiting in the genkan's corner by the till, as they come up to it, and one paying (guestbar/service's TAKEOUT_WAIT, bar's payOf) */
 const TILL_PLACES: [string, number, number][] = [['等外帶的人', -0.58, 0.02], ['到收銀台前拿外帶的人', -0.66, 0.02], ['付錢的人', -0.58, -0.64]]
+
+/**
+ * What hangs low on some customers, its underside as modelled (tests/e2e/_hung1431.mjs outside git): whose, what, how big they're drawn, and a grown-up's at points
+ * of it: [how far to their left, how far up off their feet], [how far before them, how much further up it is there]
+ */
+const HANGS: [string, string, number, [number, number][], [number, number][]][] = [
+  ['樂團青年的吉他袋', 'guitar', 1, [[-0.135, 0.138], [-0.12, 0.123], [-0.105, 0.108], [-0.09, 0.1], [-0.075, 0.09], [-0.06, 0.081], [-0.045, 0.076], [-0.03, 0.083], [0, 0.078], [0.015, 0.077],
+    [0.03, 0.079], [0.045, 0.082], [0.06, 0.086], [0.075, 0.097], [0.09, 0.112], [0.105, 0.144]], [[-0.306, 0], [-0.28, 0], [-0.253, 0], [-0.226, 0], [-0.2, 0]]],
+  ['主婦的購物袋', 'ecobag', 1, [[0.174, 0.123], [0.21, 0.123], [0.246, 0.123]], [[-0.25, 0], [-0.21, 0], [-0.165, 0], [-0.12, 0], [-0.08, 0]]],
+  ['小孩的書包', 'randoseru', 0.78, [[-0.105, 0.16], [-0.05, 0.16], [0, 0.16], [0.05, 0.16], [0.105, 0.16]], [[-0.369, 0.04], [-0.34, 0.033], [-0.32, 0.016], [-0.28, 0.008], [-0.24, 0], [-0.22, 0.016]]],
+  ['大學生的背包', 'backpack', 1, [[-0.13, 0.2], [-0.08, 0.165], [0, 0.165], [0.08, 0.165], [0.13, 0.2]], [[-0.32, 0.05], [-0.3, 0.03], [-0.28, 0.01], [-0.26, 0], [-0.24, 0.01], [-0.22, 0.03]]],
+]
+/** how far what hangs on one is over the ground where it's nearest to it, stood `y` high at (x, z), facing (fx, fz), leant (leanX, leanZ); less than 0: in it */
+const hangClear = ([, , size, across, along]: (typeof HANGS)[number], x: number, z: number, y: number, fx: number, fz: number, leanX: number, leanZ: number) => {
+  const lean = Math.hypot(leanX, leanZ), ux = lean ? leanX / lean : 0, uz = lean ? leanZ / lean : 0, sin = Math.sin(lean), cos = Math.cos(lean)
+  let c = Infinity
+  for (const [px, up0] of across) for (const [pz, more] of along) {
+    const up = size * (up0 + more), dx = size * (px * fz + pz * fx), dz = size * (pz * fz - px * fx), on = dx * ux + dz * uz, go = on * (cos - 1) + up * sin
+    c = Math.min(c, y + up * cos - on * sin - drawn(x + dx + go * ux, z + dz + go * uz))
+  }
+  return c
+}
 
 /** where one for the bench goes to up out of the genkan, a step out before their place on it (GuestBar3D's BENCH_BEFORE, 0.42 out) */
 const beforeBench = (k: number) => {
@@ -106,6 +128,42 @@ feature('客人與員工走門口的石階、上下玄關，身體都不吃進�
         })
       }
     })
+  })
+
+  scenario('背上、肩上掛得低的東西（吉他袋最低），下石階時也不吃進上一級', ({ then, and }) => {
+    // (as far over as the whole of it's still before the door, not its wall: a shopping bag hangs 0.25 out to their left)
+    const WITHIN = [-0.12, DOOR_LANE.x, 0.24]
+    /** how high one with it stands, leant at the most so far and at the least so far */
+    const high = ([, thing, size]: (typeof HANGS)[number], x: number, z: number, fx: number, fz: number, lx: number, lz: number, sx = LEAN_KEPT * lx, sz = LEAN_KEPT * lz) => {
+      const h = hungOn([thing])!
+      return Math.max(doorStandY(x, z, 'guest', size, lx, lz), hungStandY(x, z, h, size, fx, fz, lx, lz), hungStandY(x, z, h, size, fx, fz, sx, sz))
+    }
+    then('從店裡的地板到街上，出去與進來，底下的每一點都在地面以上；剛停下正要站直也一樣', () => {
+      for (const h of HANGS) ways((z, x, dir) => {
+        const at = `${h[0]} ${dir > 0 ? '出去' : '進來'} x ${x} z ${z.toFixed(2)}`
+        expect(hangClear(h, x, z, high(h, x, z, 0, dir, 0, dir * WALK_LEAN), 0, dir, 0, dir * WALK_LEAN), at).toBeGreaterThanOrEqual(-HAIR)
+        for (const was of [0, 0.03, 0.06]) expect(hangClear(h, x, z, high(h, x, z, 0, dir, 0, dir * WALK_LEAN, 0, dir * LEAN_KEPT * was), 0, dir, 0, dir * was * 0.875), `${at}，前一格前傾 ${was}`)
+          .toBeGreaterThanOrEqual(-HAIR)
+      }, WITHIN)
+    })
+    and('在玄關裡往哪邊轉身、脫鞋時彎下去，也碰不到木框、門檻與門軌', () => {
+      // (bent over their shoes, all of them tipped toward the bar's +z whichever way they face: seats' g.rotation.x, 0.16 to 0.28)
+      const a = ALONG.clone().normalize()
+      for (const h of HANGS) for (let k = 0; k < 24; k++) for (const [lean, tip] of [[0, 0], [WALK_LEAN, 0], [0, 0.16], [0, 0.28]]) {
+        const fx = Math.sin((k * Math.PI) / 12), fz = Math.cos((k * Math.PI) / 12), lx = lean * fx - tip * a.x, lz = lean * fz + tip * a.z
+        for (let x = -0.3; x <= 0.2; x += 0.1) for (let z = -0.7; z <= 0.3; z += 0.02) {
+          const y = high(h, x, z, fx, fz, lx, lz, LEAN_KEPT * lean * fx - tip * a.x, LEAN_KEPT * lean * fz + tip * a.z)
+          expect(hangClear(h, x, z, y, fx, fz, lx, lz), `${h[0]} 轉 ${k * 15} 度、前傾 ${lean}、彎 ${tip} x ${x.toFixed(1)} z ${z.toFixed(2)}`).toBeGreaterThanOrEqual(-HAIR)
+        }
+      }
+    })
+    and('只在它還掛在上一級上面時多高一點：最多 0.07（一級石階 0.11）；進來時它在身後較低的那邊，跟沒背一樣', () => {
+      for (const h of HANGS) ways((z, x, dir) => {
+        const more = high(h, x, z, 0, dir, 0, dir * WALK_LEAN) - doorStandY(x, z, 'guest', h[2], 0, dir * WALK_LEAN)
+        expect(more, `${h[0]} ${dir > 0 ? '出去' : '進來'} x ${x} z ${z.toFixed(2)}`).toBeLessThanOrEqual(dir > 0 ? 0.07 : 1e-9)
+      }, WITHIN)
+    })
+    and('沒有這些東西的人，什麼都沒有掛著', () => expect(hungOn(['glasses', 'towel', 'obibow'])).toBeNull())
   })
 
   scenario('累了的員工在門口轉身道別，彎得再深也站得住', ({ then, and }) => {

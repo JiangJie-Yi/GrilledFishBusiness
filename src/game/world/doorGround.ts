@@ -71,9 +71,26 @@ function leantUp(body: Body, lean: number) {
   for (let i = 1; i < s.length; i++) up = Math.max(up, s[i][0] * lean - s[i][1])
   return up
 }
-/** each customer's, by their id, changed in place every frame: how far they're leant forward as they're drawn (`tilt`, radians), their figure's own
- * (scene/people/FolkFigure; the staff's is on whoever moves them, StaffFigure's `tilt`); how far up their figure's to hold its hands (`up`, handsUp), the shop's */
-export const FOLK_STANCE = keep(import.meta.hot, 'FOLK_STANCE', new Map<number, { tilt: number; up: number }>())
+/**
+ * What hangs low on some of the customers, its underside as modelled, a grown-up's, in their own frame (tests/e2e/_hung1431.mjs outside git): its middle (x to
+ * their left, z before them), how far it goes each way from it, and how far up it is, 0.003 under it as drawn. A guitar's bag comes down to 0.076
+ * off the floor and goes 0.31 behind them, half as far again as their back: on their bottom alone they were down a step with it still in the edge, up to 0.065
+ */
+export type Hung = { x: number; z: number; w: number; l: number; up: number }
+const HUNG: Record<string, Hung> = {
+  guitar: { x: -0.02, z: -0.253, w: 0.12, l: 0.054, up: 0.073 },
+  ecobag: { x: 0.21, z: -0.165, w: 0.04, l: 0.086, up: 0.12 },
+  randoseru: { x: 0, z: -0.285, w: 0.11, l: 0.085, up: 0.157 },
+  backpack: { x: 0, z: -0.26, w: 0.13, l: 0.07, up: 0.162 },
+}
+/** how far up the sides of what hangs on them, from its underside, a step's edge may be */
+const SIDES = 0.1
+/** what one with these on them has hanging low (scene/people/FolkFigure's `acc`), if anything */
+export const hungOn = (acc: readonly string[]): Hung | null => { for (const a of acc) if (HUNG[a]) return HUNG[a]; return null }
+/** each customer's, by their id, changed in place every frame: how far they're leant forward as they're drawn (`tilt`, radians) and what hangs low on them
+ * (`hung`), their figure's own (scene/people/FolkFigure; the staff's lean is on whoever moves them, StaffFigure's `tilt`); how far up their figure's to
+ * hold its hands (`up`, handsUp), the shop's */
+export const FOLK_STANCE = keep(import.meta.hot, 'FOLK_STANCE', new Map<number, { tilt: number; up: number; hung: Hung | null }>())
 /** how far up one holds their hands there, out so far (0 at their sides as ever, 1): up from before the steps till they're on the room's floor. At their
  * sides, a briefcase went 0.07 into the step ahead of them, a child's hand into the sill */
 export const handsUp = (z: number) => Math.min(1, Math.max(0, Math.min((1.9 - z) / 0.4, (z + 1.15) / 0.2)))
@@ -112,6 +129,30 @@ export function doorStandY(x: number, z: number, body: Body, size: number, leanX
     y = Math.max(y, s.top - Math.max(0, soleUp(body, size, dx, dz, k * leanX, k * leanZ)))
   }
   return y + size * leantUp(body, Math.sqrt(leanX * leanX + leanZ * leanZ))
+}
+
+/**
+ * How high one stands there for what hangs low on them to be in nothing: on the highest of what's under any of it. `faceX`, `faceZ`: the way they face;
+ * `leanX`, `leanZ`: which way they're leant and how far (radians), all of it turned about their feet with them
+ */
+export function hungStandY(x: number, z: number, h: Hung, size: number, faceX: number, faceZ: number, leanX: number, leanZ: number) {
+  const up = h.up * size, ax = Math.abs(faceX), az = Math.abs(faceZ)
+  const lean = Math.sqrt(leanX * leanX + leanZ * leanZ), ux = lean > 0 ? leanX / lean : 0, uz = lean > 0 ? leanZ / lean : 0, sin = Math.sin(lean), cos = Math.cos(lean)
+  /** how much of the way they're leant is across them, and along the way they face */
+  const la = Math.abs(faceZ * ux - faceX * uz), lf = Math.abs(faceX * ux + faceZ * uz)
+  // (its middle from under theirs (to their left: (faceZ, -faceX)), and how far over it goes with the lean: its sides further the higher up them, as far up
+  // as a step's edge may come: SIDES)
+  const dx = (h.x * faceZ + h.z * faceX) * size, dz = (h.z * faceZ - h.x * faceX) * size, on = dx * ux + dz * uz, more = (SIDES * size * sin) / 2
+  const go = on * (cos - 1) + up * sin + more, cx = x + dx + go * ux, cz = z + dz + go * uz, w = h.w * size + more * la, l = h.l * size + more * lf
+  // (the part of it furthest over that way is the lowest)
+  const off = up * cos - (on + size * (h.w * la + h.l * lf)) * sin
+  for (let i = 0; i < DOOR_GROUND.length; i++) {
+    const s = DOOR_GROUND[i], sx = (s.x1 - s.x0) / 2, sz = (s.z1 - s.z0) / 2, mx = (s.x0 + s.x1) / 2 - cx, mz = (s.z0 + s.z1) / 2 - cz
+    // (two oblongs, one turned against the other, are apart if they are along one of their four sides)
+    if (Math.abs(mx) < sx + az * w + ax * l && Math.abs(mz) < sz + ax * w + az * l
+      && Math.abs(mx * faceZ - mz * faceX) < w + sx * az + sz * ax && Math.abs(mx * faceX + mz * faceZ) < l + sx * ax + sz * az) return s.top - off
+  }
+  return -Infinity
 }
 
 /**
