@@ -84,6 +84,8 @@ export type Shown = { payK?: number;
   hold?: number; said?: number
   /** (coming in) how long they've waited for the genkan's step, someone else on it (item 414) */
   stepHold?: number
+  /** (item 1406) how long of that for their own place, still being cleared */
+  seatHold?: number
   /** how far along their way they'd come last frame, and whether they've stood still since (a pause: shoes, paying, getting up) */
   lastD?: number; still?: boolean
   /** (off to the toilet, or to the fridge for a drink) where, and the way there from their stool; told to go home
@@ -177,7 +179,7 @@ export function billFor(x: { id: number; items?: number; drink?: DrinkId }) {
  * washing up and their hands at the sink. The rest (fetching what's plated, carrying it, setting it down, clearing, the dried plates, the sake)
  * is carried on it, and at their place they hold it */
 export const TRAY_ERRANDS = new Set(['tidyGo', 'tidy', 'washGo', 'wash', 'handGo', 'handwash', 'toBox', 'boxTake', 'toTill', 'hand', 'toStand', 'standPut', 'skTrayGo', 'skTake',
-  'skSinkGo', 'skWash', 'skHolderGo', 'skPut', 'tillGo', 'tillAt', 'sweepGo', 'sweepLook', 'sweep', 'wipeFloor', 'prepGo', 'prepWipe', 'prepLay', 'closeGo', 'closeTake',
+  'skSinkGo', 'skWash', 'skHolderGo', 'skPut', 'tillGo', 'tillAt', 'sweepGo', 'sweepLook', 'sweep', 'wipeFloor', 'prepGo', 'prepWipe', 'prepPass', 'prepLay', 'closeGo', 'closeTake',
   // (item 1304: to the sweeping things in the stock room and back with them)
   'kitGo', 'kitWait', 'kitIn', 'kitTake', 'kitHold', 'kitDump', 'kitPut',
   // (items 1299, 1303: to a drink lying on the floor, taken up, carried to its fridge in the right hand and put back; or, no room in either

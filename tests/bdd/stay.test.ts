@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { HOLD_MAX, NEXT_WAIT, STAY_MAX, gaveUpOnNext, holdsOn, overstayed } from '@/game/guests/stay'
+import { HOLD_MAX, NEXT_WAIT, STAY_MAX, ateAll, gaveUpOnNext, holdsOn, overstayed, seenState } from '@/game/guests/stay'
 
 // (item 207, the owner's: 「是否有客人站位置太久，需制定用餐時間」: a customer sat on two hours and more, waiting on a dish that was long in
 // coming, and their stool was nobody else's)
@@ -33,5 +33,25 @@ feature('東西在路上、擺上了、正在吃時，客人先吃完再走（�
     then(`本來該走了 ${HOLD_MAX - 1} 分鐘，菜還在路上：再等等`, () => { expect(holdsOn({ setDown: false, eatingSide: false, coming: true, heldFor: HOLD_MAX - 1 })).toBe(true) })
     but(`過了 ${HOLD_MAX} 分鐘還沒來：照樣結帳走，座位讓出來`, () => { expect(holdsOn({ setDown: false, eatingSide: false, coming: true, heldFor: HOLD_MAX })).toBe(false) })
     and('什麼都沒在路上：照原本的時間走', () => { expect(holdsOn({ setDown: false, eatingSide: false, coming: false, heldFor: 0 })).toBe(false) })
+  })
+})
+
+// (item 1454: nine of eighteen on a busy evening were up 2 to 6 minutes after the last of what they'd ordered was set down, an omurice, a tempura or
+// their rice, and it stood there untouched for 10 more, under the cloth of the server who'd come to clear the place; a last fish, 8 minutes' eating, went
+// on being bitten with no one at it)
+feature('最後一道吃完才擦嘴起身（第 1454 項）', () => {
+  scenario('最後一道是爐台的菜、飯或湯', ({ given, then, and }) => {
+    given('最後一道在第 100 分鐘放下，吃到第 112 分鐘', (w) => { w.seen = (now: number) => seenState('done', ateAll({ biting: false, sideUntil: 112 }, now)) })
+    then('剛放下時他還在吃，不是吃完了', (w) => { expect(w.seen(100)).toBe('eating') })
+    and('第 111 分鐘也還在吃', (w) => { expect(w.seen(111)).toBe('eating') })
+    and('第 112 分鐘吃完了，這時才擦嘴、起身', (w) => { expect(w.seen(112)).toBe('done') })
+  })
+  scenario('最後一道是火上烤的', ({ then, but }) => {
+    then('魚還剩幾口：還在吃，不會先走讓魚自己變少', () => { expect(seenState('done', ateAll({ biting: true }, 100))).toBe('eating') })
+    but('最後一口吃完：吃完了', () => { expect(seenState('done', ateAll({ biting: false }, 100))).toBe('done') })
+  })
+  scenario('其他客人照舊', ({ then, and }) => {
+    then('等太久生氣走的，不會因為桌上有一碗湯就坐回去', () => { expect(seenState('angry', ateAll({ biting: false, sideUntil: 112 }, 100))).toBe('angry') })
+    and('還在等、還在吃的不變', () => { expect(seenState('waiting', true)).toBe('waiting'); expect(seenState('eating', true)).toBe('eating') })
   })
 })

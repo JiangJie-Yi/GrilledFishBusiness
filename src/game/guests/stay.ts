@@ -1,3 +1,5 @@
+import type { GuestView } from '@/game/types'
+
 /**
  * How long a customer sits (item 207, the owner's, 2026-11-16: 「是否有客人站位置太久，需制定用餐時間」): a sitting is STAY_MAX of the shop's
  * minutes, as an izakaya keeps its seats to a time; at it, they pay for what they've had and go, what never came given back.
@@ -25,3 +27,13 @@ export const gaveUpOnNext = (lastAte: number, now: number) => now - lastAte > NE
 export const HOLD_MAX = 20
 export const holdsOn = (s: { setDown: boolean; eatingSide: boolean; coming: boolean; heldFor: number }) =>
   s.setDown || s.eatingSide || (s.coming && s.heldFor < HOLD_MAX)
+/**
+ * (item 1454) Whether one who's been served all they ordered has eaten it: nothing off the fire half eaten before them (`biting`), and their side (a dish
+ * from the stove, their rice, their soup) eaten, which lasts them till `sideUntil` (the shop's minutes)
+ */
+export const ateAll = (s: { biting: boolean; sideUntil?: number }, now: number) => !s.biting && (s.sideUntil ?? 0) <= now
+/**
+ * What the bar's told of a customer: done once they've eaten it all, eating till then. Told as the last of it was set down, they wiped their mouth and
+ * were up 2 to 6 minutes after it came: an omurice left there untouched, a fish going on being bitten with no one at it
+ */
+export const seenState = (state: GuestView['state'], ate: boolean): GuestView['state'] => state === 'done' && !ate ? 'eating' : state

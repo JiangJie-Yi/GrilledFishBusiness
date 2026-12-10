@@ -6,15 +6,15 @@ import * as THREE from 'three'
  * gathers the sheet in toward its middle as SHIKI.swap's `off` runs, and the ball grows there, squeezed three times as it forms), set on the
  * plates on the tray, carried to the sink with them and tossed into the rubbish bin there, its lid up for it. GuestBar3D places the balls
  * (one instanced draw, one a place); what the paper adds to the bin is binThrow's (service), as it was before. Times in the clearing's own
- * seconds (clearTake's `t`: the plate reached for in CLEAR_REACH 0.35, lifted onto the tray in CLEAR_LIFT 0.4, set in CLEAR_SET 0.15,
- * the wipe from 0.9); at the sink in the tip's (`drop`: its plates into the basin in 0.45).
+ * seconds (clearTake's `t`, game/service/barWipe's CLEAR_BEAT: the plate reached for in 0.3, lifted onto the tray in 0.35; the ball on the
+ * plates by 0.9, as the cloth goes out); at the sink in the tip's (`drop`: its plates into the basin in 0.45).
  */
 /** the ball's size (the bar's frame: a 0.6 by 0.34 sheet of washi, crumpled; at 0.042 it stood over the plates like a second dish) */
 export const BALL_R = 0.034
 /** when the sheet's crumpling starts (the plate a little up off it) and how long it takes (done as the plate's on the tray) */
-export const CRUMPLE_AT = 0.45, CRUMPLE_S = 0.35
+export const CRUMPLE_AT = 0.4, CRUMPLE_S = 0.3
 /** when the made ball's set on the plates on the tray, and how long that takes (off the bar before the wipe's first stroke comes by) */
-export const BALL_UP_AT = 0.8, BALL_UP_S = 0.16
+export const BALL_UP_AT = 0.7, BALL_UP_S = 0.2
 /** at the sink: how long its toss takes, off the plates into the rubbish bin's mouth and down into it (the plates go into the basin meanwhile) */
 export const TOSS_S = 0.42
 /** how far up the plates' top is over where the stack's bottom one sits (a round plate's depth), and the ball's rest on it */
@@ -48,12 +48,15 @@ export function ballSqueeze(c: number, out: THREE.Vector3) {
   return out.set(g * (1 + q), g * (1 - q), g * (1 + q * 0.6))
 }
 
+/** (item 1406) how far from a plate's middle the balls are put with a bottle stood on it (service's GLASS_ON, 3 cm off its middle), on the side away from
+ * it: the hand that puts them there clear of it too (put in the middle, the ball was in the bottle, and 2 cm of the hand) */
+const BALL_BY = 0.075
 /** where a ball rests on the tray's plates (the bar's frame): over the stack's top plate, `j` of `n` balls side by side across the tray (its
- * right, as the server faces `yaw`) */
-export function ballOnTray(tray: THREE.Vector3, plates: number, yaw: number, j: number, n: number, out: THREE.Vector3) {
-  const across = (j - (n - 1) / 2) * BALL_R * 1.7
-  return out.set(tray.x + Math.cos(yaw) * across, tray.y + 0.006 + Math.max(0, plates - 1) * 0.026 + PLATE_TOP + BALL_R * 0.78,
-    tray.z - Math.sin(yaw) * across)
+ * right, as the server faces `yaw`); with a bottle on the plate (`by`: which way it is from the plate's middle), across from it */
+export function ballOnTray(tray: THREE.Vector3, plates: number, yaw: number, j: number, n: number, by: { x: number; z: number } | null, out: THREE.Vector3) {
+  const across = (j - (n - 1) / 2) * BALL_R * 1.7, y = tray.y + 0.006 + Math.max(0, plates - 1) * 0.026 + PLATE_TOP + BALL_R * 0.78
+  if (by) return out.set(tray.x - by.x * BALL_BY + by.z * across, y, tray.z - by.z * BALL_BY - by.x * across)
+  return out.set(tray.x + Math.cos(yaw) * across, y, tray.z - Math.sin(yaw) * across)
 }
 
 /** where a ball not out is put (nothing drawn) */
