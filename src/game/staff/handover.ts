@@ -6,6 +6,7 @@
 // list (app/domains/prep), the walks are the shop's (Roasting's crew, GuestBar3D's servers and stock keeper).
 import type { Role } from '@/data/staff'
 import { ARRIVE_FROM } from '@/game/staff/commute'
+import { COUNTER_MAX } from '@/game/staff/counterCrew'
 import { CLOSE_AT } from '@/game/world/hours'
 import { businessDay } from '@/game/world/weather'
 
@@ -17,7 +18,7 @@ export type Where = 'home' | 'coming' | 'in' | 'going' | 'gone'
 export type Placed<M extends Hand> = { m: M; place: number; off: boolean; going: boolean; late: boolean }
 
 /** how many places each job has (data/staff's STAFFING, the bar's two gates): no more of them are drawn at once */
-export const PLACES: Readonly<Record<Role, number>> = { chef: 1, sous: 1, server: 2, cashier: 1, stock: 1 }
+export const PLACES: Readonly<Record<Role, number>> = { chef: 1, sous: 1, server: 2, cashier: COUNTER_MAX, stock: 1 }
 /** the jobs whose next one may come in as the one before sets off: each is drawn by themselves, and they're out of the place long before the
  * other's across the room. The floor's servers and the stock keeper walk as the place they have (GuestBar3D's list, the stock room's one
  * keeper): theirs is free once they're out of the door */

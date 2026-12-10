@@ -50,6 +50,9 @@ export type TrayBeat = 'lay' | 'note' | 'change' | 'take'
  * hand going round for it and taking it into the drawer (NOTE_BEAT); her hand with their change out of the drawer, round to the tray, laying
  * it on it and back (CHANGE_BEAT); the customer's hand down at the tray again, taking their change up off it, and up (TAKE)) */
 const LAY = [0.345, 0.48] as const, NOTE_BEAT = [0.5, 0.84] as const, CHANGE_BEAT = [0.84, 1.16] as const, TAKE = [1.225, 1.355] as const
+/** (item 1409) with their invoice printed on paper (game/money/invoice), how much longer the change's beat is: torn off the register by her
+ * other hand, passed to the one with the change and laid on the tray with it (CHANGE_SLIP_STEPS); everything after it that much later */
+export const SLIP_K = 0.18
 /** when things happen in a payment, in its own time (u, to `end`): the cash key, the drawer out and the bill into the takings (`payIn`); the
  * drawer pushed shut; the takings' figure floated up (as the note goes into the drawer); the register's display from the bill to the change
  * (`changeShown`); what the change comes to said (by the tray only, -1 without); the customer's thanks (their change in their hand) */
@@ -63,9 +66,15 @@ const LAY = [0.345, 0.48] as const, NOTE_BEAT = [0.5, 0.84] as const, CHANGE_BEA
 export type PayTimes = { end: number; payIn: number; drawerShut: number; float: number; changeShown: number; handOver: number; thanks: number }
 const TRAY_TIMES: Readonly<PayTimes> = { end: TRAY_K, payIn: 0.73, drawerShut: 0.94, float: 0.79, changeShown: 0.73, handOver: 1.075, thanks: 1.37 }
 const PLAIN_TIMES: Readonly<PayTimes> = { end: 1, payIn: 0.44, drawerShut: 0.78, float: 0.62, changeShown: 0.62, handOver: -1, thanks: 0.86 }
-export const payTimes = (tray: boolean): Readonly<PayTimes> => (tray ? TRAY_TIMES : PLAIN_TIMES)
+// (item 1409: `slip`, an invoice printed on paper to be laid on the tray and taken up: by card too (game/money/invoice's cardAt))
+const TRAY_SLIP_TIMES: Readonly<PayTimes> = { ...TRAY_TIMES, end: TRAY_K + SLIP_K, handOver: TRAY_TIMES.handOver + SLIP_K, thanks: TRAY_TIMES.thanks + SLIP_K }
+const PLAIN_SLIP_TIMES: Readonly<PayTimes> = { ...PLAIN_TIMES, end: 1.3, thanks: 1.135 }
+export const payTimes = (tray: boolean, slip = false): Readonly<PayTimes> => (tray ? (slip ? TRAY_SLIP_TIMES : TRAY_TIMES) : slip ? PLAIN_SLIP_TIMES : PLAIN_TIMES)
 /** what the customer's hand is at the tray for: to lay their note on it, or to take their change up off it */
 export type TrayGrip = 'note' | 'change'
+/** what the cashier's working hand's at: the note off the tray into the drawer, the change out of it onto the tray, or (item 1409) a card's
+ * invoice off the tablet's printer onto it */
+export type TrayWork = 'note' | 'change' | 'slip'
 /**
  * where a payment by the tray is at (u its own time; `out`, made by newTrayNow, filled and returned: nothing new a frame): the beat and how
  * far through it (null and 0 outside them). The cashier: whether her hands are out (`hands`, from a little before she goes for the note
@@ -77,7 +86,7 @@ export type TrayGrip = 'note' | 'change'
  */
 export type TrayNow = {
   beat: TrayBeat | null; t: number
-  hands: boolean; work: 'note' | 'change' | null; workT: number; engaged: number; bow: number
+  hands: boolean; work: TrayWork | null; workT: number; engaged: number; bow: number
   reach: number; lift: number; grip: TrayGrip; taken: number; nod: number
 }
 export const newTrayNow = (): TrayNow => ({
@@ -90,6 +99,11 @@ export const newTrayNow = (): TrayNow => ({
 export const TRAY_BEATS: readonly (readonly [TrayBeat, number, number])[] = [
   ['lay', LAY[0], LAY[1]], ['note', NOTE_BEAT[0], NOTE_BEAT[1]], ['change', CHANGE_BEAT[0], CHANGE_BEAT[1]], ['take', TAKE[0], TAKE[1]],
 ]
+/** (item 1409) the same with their invoice printed on paper */
+const SLIP_BEATS: typeof TRAY_BEATS = [
+  ['lay', LAY[0], LAY[1]], ['note', NOTE_BEAT[0], NOTE_BEAT[1]], ['change', CHANGE_BEAT[0], CHANGE_BEAT[1] + SLIP_K], ['take', TAKE[0] + SLIP_K, TAKE[1] + SLIP_K],
+]
+export const trayBeats = (slip: boolean) => (slip ? SLIP_BEATS : TRAY_BEATS)
 /**
  * the cashier's working hand through the 'note' and 'change' beats (`workT`, as far through the beat): each step's end. The note: out along
  * its way round to the tray and over the note on it, taken up off it, carried back along the way to its place in the drawer (the drawer out
@@ -101,21 +115,29 @@ export const TRAY_BEATS: readonly (readonly [TrayBeat, number, number])[] = [
 // over the money tree's leaves and up 0.27 over the counter, tests/e2e/_tray1382.mjs)
 export const NOTE_STEPS = { over: 0.32, pick: 0.42, carried: 0.85 } as const
 export const CHANGE_STEPS = { reach: 0.15, pick: 0.24, carried: 0.62, laid: 0.72 } as const
-export function trayAt(u: number, out: TrayNow): TrayNow {
+/**
+ * (item 1409) the change's beat with their invoice to tear off: the change up out of the drawer when it always is, then her working hand waits
+ * with it before her (`met`) while her other goes over the keys to the slip stood out of the register (from `out`, once the drawer's on its
+ * way in, there at `at`), tears it off (`torn`), brings it back to the hand with the change (`back`) and lets go of it there (`passed`); the
+ * two carried round to the tray and laid on it, and back
+ */
+export const CHANGE_SLIP_STEPS = { reach: 0.096, pick: 0.154, met: 0.34, out: 0.21, at: 0.35, torn: 0.4, back: 0.52, passed: 0.56, carried: 0.77, laid: 0.83 } as const
+export function trayAt(u: number, out: TrayNow, slip = false): TrayNow {
   out.beat = null
   out.t = 0
-  for (const [b, from, to] of TRAY_BEATS) if (u >= from && u < to) { out.beat = b; out.t = (u - from) / (to - from); break }
+  const late = slip ? SLIP_K : 0, changeEnd = CHANGE_BEAT[1] + late, take0 = TAKE[0] + late, take1 = TAKE[1] + late, thanks = TRAY_TIMES.thanks + late
+  for (const [b, from, to] of trayBeats(slip)) if (u >= from && u < to) { out.beat = b; out.t = (u - from) / (to - from); break }
   // (the cashier's hands: out a while before she goes for the note (StaffFigure's reach, REACH_S, there in a third of a second: 0.054 of u
   // at x1, 0.11 at x2, its time the screen's), her hand by her, ready, as she starts; in again a little after it's back from the tray)
-  out.hands = u >= NOTE_BEAT[0] - 0.12 && u < CHANGE_BEAT[1] + 0.03
+  out.hands = u >= NOTE_BEAT[0] - 0.12 && u < changeEnd + 0.03
   out.work = null
   out.workT = 0
   if (u >= NOTE_BEAT[0] && u < NOTE_BEAT[1]) { out.work = 'note'; out.workT = (u - NOTE_BEAT[0]) / (NOTE_BEAT[1] - NOTE_BEAT[0]) }
-  else if (u >= CHANGE_BEAT[0] && u < CHANGE_BEAT[1]) { out.work = 'change'; out.workT = (u - CHANGE_BEAT[0]) / (CHANGE_BEAT[1] - CHANGE_BEAT[0]) }
+  else if (u >= CHANGE_BEAT[0] && u < changeEnd) { out.work = 'change'; out.workT = (u - CHANGE_BEAT[0]) / (changeEnd - CHANGE_BEAT[0]) }
   // (turned to her hand and leant out after it as it goes, from as her hands come out till a little after they're in; a small bow with their
   // thanks)
-  out.engaged = ease(NOTE_BEAT[0] - 0.1, NOTE_BEAT[0] - 0.02, u) * (1 - ease(CHANGE_BEAT[1] + 0.01, CHANGE_BEAT[1] + 0.07, u))
-  const bow = (u - (TRAY_TIMES.thanks + 0.02)) / 0.12
+  out.engaged = ease(NOTE_BEAT[0] - 0.1, NOTE_BEAT[0] - 0.02, u) * (1 - ease(changeEnd + 0.01, changeEnd + 0.07, u))
+  const bow = (u - (thanks + 0.02)) / 0.12
   out.bow = bow > 0 && bow < 1 ? bow : 0
   // (the customer's hand: out with their note, up over the partition and down to over the tray, the note let go of onto it (0.4 to 0.46,
   // guestbar/register's), up over the partition again and back; out again once their change is on it, down to it, their change taken up off
@@ -123,13 +145,13 @@ export function trayAt(u: number, out: TrayNow): TrayNow {
   const first = u < 1
   out.grip = first ? 'note' : 'change'
   const goOut = ease(0.28, 0.34, u), back = ease(LAY[1], LAY[1] + 0.06, u)
-  const againOut = ease(TAKE[0] - 0.065, TAKE[0] - 0.005, u), done = ease(TAKE[1], TAKE[1] + 0.06, u)
+  const againOut = ease(take0 - 0.065, take0 - 0.005, u), done = ease(take1, take1 + 0.06, u)
   out.reach = first ? goOut * (1 - back) : againOut * (1 - done)
   out.lift = first
     ? 1 - ease(LAY[0], LAY[0] + 0.03, u) + ease(LAY[1] - 0.02, LAY[1], u)
-    : 1 - ease(TAKE[0], TAKE[0] + 0.03, u) + ease(TAKE[1] - 0.02, TAKE[1], u)
-  out.taken = ease(TAKE[0] + 0.045, TAKE[0] + 0.105, u)
-  const nod = (u - (TRAY_TIMES.thanks + 0.01)) / 0.12
+    : 1 - ease(take0, take0 + 0.03, u) + ease(take1 - 0.02, take1, u)
+  out.taken = ease(take0 + 0.045, take0 + 0.105, u)
+  const nod = (u - (thanks + 0.01)) / 0.12
   out.nod = nod > 0 && nod < 1 ? nod : 0
   return out
 }

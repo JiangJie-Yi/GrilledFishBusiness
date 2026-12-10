@@ -16,14 +16,17 @@ feature('老闆拖到收銀台：收銀台發亮，放開就坐下來顧收銀�
     and('在櫃檯前面一步之外：不算', () => { expect(overTill(0, -D / 2 - 0.3, W, D, SEATS)).toBe(false) })
   })
   scenario('今晚沒排收銀員：老闆坐收銀員的椅子，自己幫客人結帳', ({ given, then, and }) => {
-    given('今晚的班表沒有收銀員', (w) => { w.seat = tillSeatFor(false) })
+    given('今晚的班表沒有收銀員', (w) => { w.seat = tillSeatFor(0) })
     then('他坐收銀員的椅子', (w) => { expect(w.seat).toBe('cashier') })
     and('要結帳的客人由他來結（不用等外場被叫過來）', (w) => { expect(ringsUp(w.seat)).toBe(true) })
   })
   scenario('今晚有收銀員：老闆坐旁邊的助手凳陪著，結帳照舊是收銀員', ({ given, then, and }) => {
-    given('今晚的班表有收銀員', (w) => { w.seat = tillSeatFor(true) })
+    given('今晚的班表有收銀員', (w) => { w.seat = tillSeatFor(1) })
     then('他坐助手凳，不搶收銀員的椅子', (w) => { expect(w.seat).toBe('helper') })
     and('結帳不由他來', (w) => { expect(ringsUp(w.seat)).toBe(false) })
+  })
+  scenario('今晚有兩位收銀員：兩張椅子都有人，老闆放不上去（第 1409 項）', ({ then }) => {
+    then('沒有他的位子', () => { expect(tillSeatFor(2)).toBe(null) })
   })
   scenario('營業中顧收銀：還有人要結帳就不走；沒人了、也坐夠了，才回爐前', ({ given, then, and }) => {
     const stay = TILL_MIND.open[0]

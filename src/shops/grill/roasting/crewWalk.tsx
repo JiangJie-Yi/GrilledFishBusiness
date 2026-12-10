@@ -17,6 +17,7 @@ import { fromTray, takeRice } from '@/game/kitchen/rice'
 import type { Role } from '@/data/staff'
 import { FREEZER, FREEZER_HELD } from '@/shops/grill/decor/Decor'
 import { TAKEOUT_STAND, BAG_HANDS, PAY_HANDS, TILL_PREP, TILL_STATE } from '@/shops/grill/bar'
+import { COUNTER_CREW } from '@/shops/grill/till/paying'
 import { keepsHands, tillReach } from '@/game/staff/tillHands'
 /** (item 1134) how far the cashier leans out over the till as she holds a takeaway's bag out to its customer (radians) */
 const GIVE_LEAN = 0.2
@@ -259,6 +260,12 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, off = f
     FIGURES.set(o, role === 'sous' ? 'sous' : 'other')
     return () => { KITCHEN_FOLK.delete(o); FIGURES.delete(o); SHOP.walking.delete(id); COMMUTERS.delete(id) }
   }, [id, role])
+  // (item 1409: one of tonight's at the counter, whose seat's whose (till/paying), till they're off the list)
+  useEffect(() => {
+    if (!seat) return
+    COUNTER_CREW.set(id, seat === 'helper-seat' ? 'stool' : 'chair')
+    return () => { COUNTER_CREW.delete(id) }
+  }, [id, seat])
   /**
    * Their way out from a place (this frame, on the floor), through the door and a step past it: a cook across the kitchen round all that
    * stands on its floor (GuestBar3D's route) to the gate, the cashier along behind the till; home through the front door; a cook who lives

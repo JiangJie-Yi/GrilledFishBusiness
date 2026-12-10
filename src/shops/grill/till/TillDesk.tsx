@@ -5,20 +5,22 @@ import * as THREE from 'three'
 import { homeCopy, mergeByMaterial, plainColours } from '@/scene/render/StaticBatch'
 import { inkModel } from '@/scene/render/inkHull'
 import { reflectStudio, useStudio } from '@/scene/render/studio'
+import { CARD_OK, PAY_TAP } from '@/game/money/invoice'
 import { TILL_STATE, yen } from '@/shops/grill/bar'
 import { sharedAudio } from '@/scene/interact/sfx'
+import { PAYING } from './paying'
 
 /**
  * The small things on the till's counter, from blender/tilldesk.py: the pen cup, the receipt printer, the card reader, the service bell, the
- * walnut stand with its drawers, the change tray (カルトン) and the cat's stand (a river stone). Each is its own node, shown wherever its group stands it (its own Movable in GuestBar3D); materials made toon, the bell's
+ * walnut stand with its drawers, the change tray (カルトン), the carriers' barcode scanner (item 1409) and the cat's stand (a river stone). Each is its own node, shown wherever its group stands it (its own Movable in GuestBar3D); materials made toon, the bell's
  * dome and the steel bits real metal, an ink line round the bigger parts.
  */
 const URL = import.meta.env.BASE_URL + 'models/tillDesk.glb'
-export type DeskPiece = 'TillPens' | 'TillPrinter' | 'TillCardReader' | 'TillBell' | 'TillMat' | 'TillCatStand' | 'TillTray' | 'TillMoneyTree' | 'TillIngot'
+export type DeskPiece = 'TillPens' | 'TillPrinter' | 'TillCardReader' | 'TillBell' | 'TillMat' | 'TillCatStand' | 'TillTray' | 'TillMoneyTree' | 'TillIngot' | 'TillScanner'
 /** how high the cat's stand lifts the cat: the stone's worn-flat top */
 export const CAT_STAND_H = 0.166
 /** the parts too small or too flat for an ink line: lettering, lights, slots, teeth, keys, cables and holes */
-const UNINKED = /(Label|Amount|Prompt|Led|Seam|Slot|Tooth|Vent|Switch|Feed|Lever|Key|Fn|Nfc|Stripe|Screen|Cable|Hole|Clip|Cap|Felt|Band|Floor|Stem|Knob|Slip|Rim|Blades|Ribs|Thanks|Foot|Post|Pull|Box|Sub|Seam|Arrow|Card|Lid|Tear|Catch|Lip|Tassel)/
+const UNINKED = /(Label|Amount|Prompt|Led|Seam|Slot|Tooth|Vent|Switch|Feed|Lever|Key|Fn|Nfc|Stripe|Screen|Cable|Hole|Clip|Cap|Felt|Band|Floor|Stem|Knob|Slip|Rim|Blades|Ribs|Thanks|Foot|Post|Pull|Box|Sub|Seam|Arrow|Card|Lid|Tear|Catch|Lip|Tassel|ScannerFrame|ScannerGlass)/
 const METAL = new Set(['DeskChrome', 'DeskSteel', 'BellGold', 'BellNickel', 'StandBrass', 'IngotGold'])
 
 /**
@@ -35,10 +37,11 @@ const READER = (() => {
 })()
 function drawReader() {
   if (!READER) return
-  const paying = TILL_STATE.card && TILL_STATE.k >= 0
+  // (item 1409: what it comes to sent to it as the tablet's touched to settle it, the dishes rung up; gone through as it beeps)
+  const paying = TILL_STATE.card && PAYING.u >= PAY_TAP
   const now = new Date()
   const hm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
-  const stage = !paying ? 'idle' : TILL_STATE.k < 0.62 ? 'sale' : 'done'
+  const stage = !paying ? 'idle' : TILL_STATE.k < CARD_OK ? 'sale' : 'done'
   const key = `${stage}|${TILL_STATE.bill}|${stage === 'idle' ? hm : ''}`
   if (READER.key === key) return
   READER.key = key
@@ -55,7 +58,7 @@ function drawReader() {
   } else if (stage === 'sale') {
     g.font = font(22); g.textAlign = 'left'; g.fillText('CREDIT  SALE', 14, 22)
     g.textAlign = 'right'; g.font = font(44); g.fillText(`¥${yen(TILL_STATE.bill)}`, c.width - 14, 72)
-    g.textAlign = 'center'; g.font = font(20, 500); g.fillText('ENTER PIN OR TAP', c.width / 2, 118)
+    g.textAlign = 'center'; g.font = font(20, 500); g.fillText('INSERT / TAP CARD', c.width / 2, 118)
   } else {
     g.font = font(22); g.textAlign = 'left'; g.fillText('CREDIT  SALE', 14, 22)
     g.textAlign = 'right'; g.font = font(36); g.fillText(`¥${yen(TILL_STATE.bill)}`, c.width - 14, 64)
@@ -64,6 +67,42 @@ function drawReader() {
   READER.t.needsUpdate = true
 }
 drawReader()
+
+/**
+ * (item 1409) The scanner's window: dark glass, a faint red deep in it as it waits; its criss-cross of red lines lit while a phone's over it, and
+ * all of it green a moment once the barcode's read (game/money/invoice's scanAt). A little picture, as the reader's screen: drawn again only as
+ * it changes
+ */
+const SCAN_WINDOW = (() => {
+  if (typeof document === 'undefined') return null
+  const c = document.createElement('canvas')
+  c.width = c.height = 64
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  return { c, g: c.getContext('2d')!, t, lit: undefined as 'red' | 'green' | null | undefined }
+})()
+export function scanWindow(lit: 'red' | 'green' | null) {
+  if (!SCAN_WINDOW || SCAN_WINDOW.lit === lit) return
+  SCAN_WINDOW.lit = lit
+  const { g, t } = SCAN_WINDOW, glow = g.createRadialGradient(32, 32, 2, 32, 32, 44)
+  for (const [at, c] of (lit === 'green' ? [[0, '#d8ffe0'], [0.45, '#46e070'], [1, '#0b6a2c']] : lit ? [[0, '#ff5a48'], [0.5, '#a41212'], [1, '#2a0507']] : [[0, '#3a0d10'], [0.6, '#190a0d'], [1, '#0c0a0d']]) as [number, string][]) glow.addColorStop(at, c)
+  g.fillStyle = glow
+  g.fillRect(0, 0, 64, 64)
+  // (the lines it reads with, each way across; unlit, where they'd be, hardly seen)
+  if (lit !== 'green') {
+    g.strokeStyle = lit ? '#ffd2c8' : 'rgba(160, 60, 60, 0.35)'
+    g.lineWidth = lit ? 2 : 1
+    for (const a of [0, Math.PI / 4, Math.PI / 2, (3 * Math.PI) / 4]) {
+      const x = Math.cos(a) * 40, y = Math.sin(a) * 40
+      for (const o of [-9, 9]) { const ox = -Math.sin(a) * o, oy = Math.cos(a) * o; g.beginPath(); g.moveTo(32 - x + ox, 32 - y + oy); g.lineTo(32 + x + ox, 32 + y + oy); g.stroke() }
+    }
+  }
+  // (the glass's own gleam along its far edge)
+  g.fillStyle = 'rgba(255, 255, 255, 0.16)'
+  g.beginPath(); g.moveTo(0, 0); g.lineTo(40, 0); g.lineTo(22, 14); g.lineTo(0, 14); g.fill()
+  t.needsUpdate = true
+}
+scanWindow(null)
 
 let pieces: Record<DeskPiece, THREE.Object3D> | null = null
 function piecesOf(scene: THREE.Group) {
@@ -103,7 +142,8 @@ function piecesOf(scene: THREE.Group) {
       mats.set(src, t)
     }
     if (METAL.has(src.name)) reflectStudio(t as THREE.MeshPhysicalMaterial)
-    m.material = m.name === 'ReaderScreen' && READER ? new THREE.MeshBasicMaterial({ map: READER.t, toneMapped: false }) : t
+    m.material = m.name === 'ReaderScreen' && READER ? new THREE.MeshBasicMaterial({ map: READER.t, toneMapped: false })
+      : m.name === 'ScannerGlass' && SCAN_WINDOW ? new THREE.MeshBasicMaterial({ map: SCAN_WINDOW.t, toneMapped: false }) : t
     m.castShadow = !UNINKED.test(m.name)
     m.receiveShadow = true
   })
@@ -114,7 +154,8 @@ function piecesOf(scene: THREE.Group) {
   // what moves on its own (the bell's plunger; the stand's drawers, merged round in TillMat): the pens were fifteen draws, the card reader
   // and the printer nine and more)
   plainColours(root)
-  pieces = { TillPens: get('TillPens'), TillPrinter: get('TillPrinter'), TillCardReader: get('TillCardReader'), TillBell: get('TillBell'), TillMat: get('TillMat'), TillCatStand: get('TillCatStand'), TillTray: get('TillTray'), TillMoneyTree: get('TillMoneyTree'), TillIngot: get('TillIngot') }
+  pieces = { TillPens: get('TillPens'), TillPrinter: get('TillPrinter'), TillCardReader: get('TillCardReader'), TillBell: get('TillBell'), TillMat: get('TillMat'), TillCatStand: get('TillCatStand'), TillTray: get('TillTray'), TillMoneyTree: get('TillMoneyTree'), TillIngot: get('TillIngot'),
+    TillScanner: get('TillScanner') }
   for (const [n, o] of Object.entries(pieces)) if (n !== 'TillMat') mergeByMaterial(o, (q) => /^TillBellPlunger/.test(q.name))
   return pieces
 }

@@ -18,7 +18,7 @@ import { type Lodger, tonightWith, afterTogether, TOGETHER_BOND } from '@/game/s
 import { NIGHT_WITH, payIn, TILL_CASH } from '@/shops/grill/bar'
 import { personName } from '@/data/people'
 import { type AfterId, nightBond } from '@/game/staff/afterWork'
-import { shutDay, type Shift, arrange } from '@/game/staff/shifts'
+import { shutDay, type Shift, arrange, perShift } from '@/game/staff/shifts'
 import { AFTER_NIGHT } from '@/data/afterLines'
 import { tabTotal, paysByCard, tenderOf, takeTakings, autoSweep } from '@/game/money/till'
 import { daySummary, soldBetween, addDay } from '@/game/money/daySummary'
@@ -340,8 +340,8 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
       }
       return
     }
-    // (two shifts' worth taken on (the owner's: two lots, turn about))
-    const hires = pickHires(CANDIDATES[d.id] ?? [], (ROLES[d.id] ?? []).map((r) => ({ ...r, max: r.max * 2 })), mine)
+    // (two shifts' worth taken on (the owner's: two lots, turn about); item 1409: one a shift at the counter, a second the player's to take on)
+    const hires = pickHires(CANDIDATES[d.id] ?? [], (ROLES[d.id] ?? []).map((r) => ({ ...r, max: (r.want ?? r.max) * 2 })), mine)
     if (hires.length) {
       hire(d.id, hires)
       say(T.autoHired(hires.length, autoK()))
@@ -352,7 +352,10 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
     // is on the shift that's short already (staff's shiftFor), and it's made out once the day's over)
     if (!ON_DUTY.coming.size && ![...ON_DUTY.in.keys()].some((id) => !ON_DUTY.out.has(id))) {
       const want: Record<string, Shift> = {}
-      for (const r of ROLES[d.id] ?? []) Object.assign(want, arrange((CANDIDATES[d.id] ?? []).filter((w) => w.role === r.role && mine[w.id]).sort((a, b) => valueOf(b) - valueOf(a)), r.max))
+      for (const r of ROLES[d.id] ?? []) {
+        const of = (CANDIDATES[d.id] ?? []).filter((w) => w.role === r.role && mine[w.id]).sort((a, b) => valueOf(b) - valueOf(a))
+        Object.assign(want, arrange(of, perShift(of.length, r.max, r.want)))
+      }
       if (Object.entries(want).some(([id, k]) => (mine[id]?.shift ?? 'A') !== k)) {
         setHired((h) => ({ ...h, [d.id]: Object.fromEntries(Object.entries(h[d.id] ?? {}).map(([id, r]) => [id, want[id] ? { ...r, shift: want[id] } : r])) }))
         say(T.autoRota(autoK()))

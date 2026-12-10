@@ -62,7 +62,8 @@ const heardRush = (now: number, m: THREE.Object3D | null) => {
   const p = m.getWorldPosition(HEARD_AT), t = now - heardAt(RUSH, p.x, p.z)
   return t >= 0 && t < 2500
 }
-import { CREW_ROLES, ON_DUTY, OWNER_AT, OWNER_CHAT, RUSH, SHOP, SPEAKERS, STAFF_TALK } from '@/game/world/shopState'
+import { ON_DUTY, OWNER_AT, OWNER_CHAT, RUSH, SHOP, SPEAKERS, STAFF_TALK } from '@/game/world/shopState'
+import { COUNTER_CREW } from '@/shops/grill/till/paying'
 import { ownerLook } from './closedTalk'
 import { heardAt } from '@/game/staff/crewMood'
 import { crewPace, holdFor, typedMs } from '@/game/world/speechPace'
@@ -2035,7 +2036,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     const seats: [number, number][] = [[TILL_S.x, TILL_S.z]]
     if (hm) { f.worldToLocal(hm.getWorldPosition(TILL_H)); seats.push([TILL_H.x, TILL_H.z]) }
     if (!overTill(TILL_L.x, TILL_L.z, TILL.W, TILL.D, seats)) return null
-    const seat: TillSeat = hm ? tillSeatFor([...CREW_ROLES.values()].includes('cashier')) : 'cashier'
+    // (item 1409: by tonight's cashiers, not all who're hired (one on the other shift kept him off the chair); both seats theirs, none for him)
+    const seat: TillSeat | null = hm ? tillSeatFor(COUNTER_CREW.size) : 'cashier'
+    if (!seat) return null
     const mk = seat === 'helper' && hm ? hm : cm
     parent.updateWorldMatrix(true, false)
     const top = parent.worldToLocal(mk.getWorldPosition(SIT_W))

@@ -18,9 +18,10 @@ export function overTill(x: number, z: number, w: number, d: number, seats: read
   return seats.some(([sx, sz]) => Math.hypot(x - sx, z - sz) <= reach)
 }
 
-/** which seat he sits on: the cashier's chair with no cashier on tonight (free all night: the till's his); with one on, the helper's stool
- * beside hers (her chair's hers, whether she's in it just now or on her way back to it) */
-export const tillSeatFor = (cashierOn: boolean): TillSeat => (cashierOn ? 'helper' : 'cashier')
+/** which seat he sits on, so many cashiers on tonight: the cashier's chair with none (free all night: the till's his); with one, the helper's
+ * stool beside hers (her chair's hers, whether she's in it just now or on her way back to it); with two (item 1409) both are theirs, and
+ * there's no seat for him */
+export const tillSeatFor = (cashiers: number): TillSeat | null => (cashiers >= 2 ? null : cashiers === 1 ? 'helper' : 'cashier')
 
 /** whether he rings up those paying: in the cashier's chair (with a cashier on, she does, and he keeps her company) */
 export const ringsUp = (seat: TillSeat) => seat === 'cashier'

@@ -1,14 +1,17 @@
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 import { useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { inkModel } from '@/scene/render/inkHull'
 import { plainColours, mergeByMaterial } from '@/scene/render/StaticBatch'
+import { CARD_OK, CARD_TAP, carrierCode, CARRIER, PAY_TAP, rungLines } from '@/game/money/invoice'
 import { TILL_STATE, tipOver } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
 import type { Lang } from '@/data/i18n'
 import { drawGlyph } from '@/ui/art/glyphs'
 import { sharedAudio } from '@/scene/interact/sfx'
+import { PAYING } from './paying'
+import { glassSound } from './tillSounds'
 
 /**
  * The till's order tablet on its stand, from blender/ipad.py, in the frame the till had it (the stand's middle at the origin, the screen
@@ -184,7 +187,7 @@ function drawPos(g: CanvasRenderingContext2D) {
     g.textAlign = 'left'
   }
 }
-/** the till app drawn once as it starts (for anything that wants a picture of it) */
+/** the till app drawn once as it starts (for anything that wants a picture of it: item 1409, a card's sale is drawn over it) */
 export const TILL_APP = (() => {
   if (typeof document === 'undefined') return null
   const c = document.createElement('canvas')
@@ -195,9 +198,74 @@ export const TILL_APP = (() => {
 })()
 
 /**
+ * A card's sale on the tablet (item 1409, the owner's 「收銀機跟平板是不同的」「如果是刷卡是僅有平版區」: rung up, paid and its invoice printed here, none of
+ * it on the register), as far on as it is (till/paying, game/money/invoice): its dishes onto the order one after another as they're touched; what
+ * it comes to on a sheet over it, where their invoice goes and their card wanted; gone through; its invoice printed, or onto their phone. The
+ * sheet's words in the page's language. Drawn over TILL_APP's picture: the cards' shadows alone are most of what drawPos takes
+ */
+const CARD_WORDS: Record<Lang, { dish: string; drink: string; title: string; tap: string; ok: string; print: string; saved: string; none: string; carrier: string; paper: string }> = {
+  zh: { dish: '料理', drink: '飲料', title: '刷卡結帳', tap: '請感應或插入卡片', ok: '刷卡成功', print: '發票列印中', saved: '發票已存入載具', none: '發票紙用完了', carrier: '載具', paper: '紙本發票' },
+  ja: { dish: '料理', drink: 'お飲み物', title: 'カード決済', tap: 'カードをかざしてください', ok: '決済完了', print: 'レシート印刷中', saved: '電子レシートに保存しました', none: '用紙切れです', carrier: '電子レシート', paper: '紙のレシート' },
+  en: { dish: 'Dish', drink: 'Drink', title: 'Card payment', tap: 'Tap or insert the card', ok: 'Approved', print: 'Printing the invoice', saved: 'Invoice saved to the phone', none: 'Out of paper', carrier: 'E-invoice', paper: 'Paper invoice' },
+}
+type CardStep = 'ring' | 'card' | 'ok' | 'print' | 'saved' | 'none'
+const cardStep = (): CardStep => (PAYING.u < PAY_TAP ? 'ring' : TILL_STATE.k < CARD_OK ? 'card' : TILL_STATE.k < CARD_TAP ? 'ok' : PAYING.carrier ? 'saved' : PAYING.paper ? 'print' : 'none')
+function drawCardSale(g: CanvasRenderingContext2D, lang: Lang, step: CardStep, rung: number, read: boolean) {
+  const t = CARD_WORDS[lang], { parts, items, bill, payer } = TILL_STATE, px = PANEL.x, pw = PANEL.w
+  g.drawImage(TILL_APP!, 0, 0)
+  g.textBaseline = 'middle'
+  // (the order: the last six touched, and what they come to so far)
+  rr(g, px, 48, pw, H - 74, 16); g.fillStyle = '#fff'; g.fill()
+  g.textAlign = 'left'
+  g.fillStyle = '#000'; g.font = `700 24px ${SANS}`; g.fillText('ご注文', px + 18, 76)
+  let sum = 0
+  for (let i = 0; i < rung; i++) sum += parts[i]
+  for (let i = Math.max(0, rung - 6), y = 112; i < rung; i++, y += 60) {
+    g.fillStyle = '#000'; g.font = `600 20px ${SANS}`; g.fillText(i < items ? t.dish : t.drink, px + 18, y)
+    g.fillStyle = '#8e8e93'; g.font = `500 16px ${SANS}`; g.fillText('× 1', px + 18, y + 24)
+    g.fillStyle = '#000'; g.font = `600 20px ${SANS}`; g.textAlign = 'right'; g.fillText(yen(parts[i]), px + pw - 18, y + 6); g.textAlign = 'left'
+    g.fillStyle = '#e5e5ea'; g.fillRect(px + 18, y + 40, pw - 36, 1)
+  }
+  for (const [a, b, yy, big] of [['小計', yen(sum), H - 200, false], ['内消費税 (10%)', yen(Math.round(sum / 11)), H - 174, false], ['合計', yen(sum), H - 136, true]] as const) {
+    g.fillStyle = big ? '#000' : '#6c6c70'; g.font = `${big ? 700 : 600} ${big ? 28 : 18}px ${SANS}`
+    g.fillText(a, px + 18, yy); g.textAlign = 'right'; g.fillText(b, px + pw - 18, yy); g.textAlign = 'left'
+  }
+  rr(g, PAY.x, PAY.y, PAY.w, PAY.h, 14); g.fillStyle = rung ? BLUE : '#b8c9e0'; g.fill()
+  g.textAlign = 'center'
+  g.fillStyle = '#fff'; g.font = `700 24px ${SANS}`; g.fillText('会計する', px + pw / 2, H - 78)
+  if (step === 'ring') return
+  // (the sheet: dimmed behind, a white card in the middle)
+  const mx = W / 2, my = H / 2, line = (text: string, y: number, font: string, colour: string) => { g.fillStyle = colour; g.font = `${font} ${SANS}`; g.fillText(text, mx, y, 460) }
+  g.fillStyle = 'rgba(0,0,0,0.38)'
+  g.fillRect(0, 0, W, H)
+  rr(g, mx - 260, my - 215, 520, 430, 28); g.fillStyle = '#fff'; g.fill()
+  line(t.title, my - 168, '600 26px', '#8e8e93')
+  line(yen(bill), my - 88, '700 82px', '#000')
+  // (where the invoice goes: onto their phone once it's read, or on paper)
+  line(read ? `${t.carrier} ${carrierCode(payer)}` : t.paper, my - 20, '600 26px', read ? '#2b7a78' : '#6c6c70')
+  if (step === 'card') {
+    // (a card held to a reader, its waves)
+    rr(g, mx - 92, my + 28, 120, 76, 10); g.fillStyle = '#2f7fd0'; g.fill()
+    g.fillStyle = '#e8c56a'; g.fillRect(mx - 74, my + 50, 26, 20)
+    g.strokeStyle = BLUE; g.lineWidth = 7; g.lineCap = 'round'
+    for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(mx + 30, my + 66, 22 + i * 18, -0.75, 0.75); g.stroke() }
+    g.lineCap = 'butt'
+    line(t.tap, my + 158, '700 32px', '#000')
+  } else {
+    const bad = step === 'none'
+    g.beginPath(); g.arc(mx, my + 68, 38, 0, Math.PI * 2); g.fillStyle = bad ? '#ff9500' : '#34c759'; g.fill()
+    g.strokeStyle = '#fff'; g.lineWidth = 7; g.beginPath()
+    if (bad) { g.moveTo(mx, my + 48); g.lineTo(mx, my + 72); g.moveTo(mx, my + 82); g.lineTo(mx, my + 88) }
+    else { g.moveTo(mx - 17, my + 68); g.lineTo(mx - 4, my + 82); g.lineTo(mx + 19, my + 53) }
+    g.stroke()
+    line(step === 'ok' ? t.ok : step === 'print' ? t.print : bad ? t.none : t.saved, my + 158, '700 32px', '#000')
+  }
+}
+
+/**
  * What the tablet shows, by what's going on at the till (TILL_STATE.tablet, from game/till): at rest, the lock screen (dark, the time and the
- * shop's name, "待機中"); in use with a queue, the order screen (the POS above, the queue's count on it); taking a card, the order screen under
- * a payment sheet (the amount, "カードを端末に"). Redrawn only when that changes.
+ * shop's name, "待機中"); in use with a queue, the order screen (the POS above, the queue's count on it); taking a card, its sale (drawCardSale).
+ * Redrawn only when that changes.
  */
 const SCREEN = (() => {
   if (typeof document === 'undefined' || !TILL_APP) return null
@@ -210,9 +278,10 @@ const SCREEN = (() => {
   // (`mode`: what the picture shows as last drawn)
   return { c, g: c.getContext('2d')!, t, key: '', mode: '' }
 })()
-function drawScreen(mode: 'idle' | 'queue' | 'card', bill: number, queue: number) {
+function drawScreen(mode: 'idle' | 'queue' | 'card', bill: number, queue: number, lang: Lang = 'zh') {
   if (!SCREEN || !TILL_APP) return
-  const key = `${mode}|${bill}|${queue}|${POS.rev}|${performance.now() - POS.paidAt < 2200}`
+  const step = mode === 'card' ? cardStep() : '', rung = step === 'ring' ? rungLines(PAYING.u, TILL_STATE.parts.length) : TILL_STATE.parts.length, read = PAYING.carrier && PAYING.u >= CARRIER.read
+  const key = step ? `card|${bill}|${TILL_STATE.payer}|${step}|${rung}|${read}|${lang}` : `${mode}|${bill}|${queue}|${POS.rev}|${performance.now() - POS.paidAt < 2200}`
   if (SCREEN.key === key) return
   SCREEN.key = key
   SCREEN.mode = mode
@@ -236,28 +305,15 @@ function drawScreen(mode: 'idle' | 'queue' | 'card', bill: number, queue: number
     g.font = `400 22px ${SANS}`
     g.fillText('混雑時・カード決済時に起動', W / 2, H * 0.68)
     rr(g, W / 2 - 70, H - 12, 140, 5, 3); g.fillStyle = 'rgba(255,255,255,0.8)'; g.fill()
-  } else {
+  } else if (step) drawCardSale(g, lang, step, rung, read)
+  else {
     drawPos(g)
     // (the queue's count on the order screen, a red badge at its top)
     if (queue > 0) {
+      g.textAlign = 'center'
       rr(g, W / 2 - 110, 30, 220, 40, 20); g.fillStyle = '#ff3b30'; g.fill()
       g.fillStyle = '#fff'; g.font = `700 22px ${SANS}`
       g.fillText(`会計待ち ${queue} 組`, W / 2, 50)
-    }
-    if (mode === 'card') {
-      // (the payment sheet over it: dimmed behind, a white card in the middle with the amount and what to do)
-      g.fillStyle = 'rgba(0,0,0,0.38)'
-      g.fillRect(0, 0, W, H)
-      rr(g, W / 2 - 250, H / 2 - 190, 500, 380, 28); g.fillStyle = '#fff'; g.fill()
-      g.fillStyle = '#8e8e93'; g.font = `600 24px ${SANS}`
-      g.fillText('クレジットカード決済', W / 2, H / 2 - 140)
-      g.fillStyle = '#000'; g.font = `700 78px ${SANS}`
-      g.fillText(yen(bill), W / 2, H / 2 - 50)
-      // (a card going into a reader, drawn simply)
-      rr(g, W / 2 - 60, H / 2 + 20, 120, 76, 10); g.fillStyle = '#2f7fd0'; g.fill()
-      g.fillStyle = '#e8c56a'; g.fillRect(W / 2 - 40, H / 2 + 44, 26, 20)
-      g.fillStyle = '#000'; g.font = `500 24px ${SANS}`
-      g.fillText('カードを端末に挿入してください', W / 2, H / 2 + 135)
     }
   }
   g.textAlign = 'left'
@@ -349,14 +405,19 @@ export function IpadModel({ lang = 'zh' }: { lang?: Lang }) {
   // (what's on the screen follows the till: asleep, the order screen, or a card being taken)
   // (and the owner's touches: awake while it's being worked, or while the till has it in use)
   const screen = useMemo(() => (root.getObjectByName('IpadScreen') as THREE.Mesh | undefined) ?? null, [root])
+  const touches = useRef(0)
   useFrame(({ camera, size }) => {
     const awake = performance.now() < POS.awakeUntil
     const mode = TILL_STATE.tablet ? (TILL_STATE.k >= 0 && TILL_STATE.card ? 'card' : 'queue') : awake ? 'queue' : 'idle'
+    // (item 1409: each touch of whoever's taking a card heard: the dishes, the button to settle them, and the one for the invoice)
+    const n = mode === 'card' ? rungLines(PAYING.u, TILL_STATE.parts.length) + (PAYING.u >= PAY_TAP ? 1 : 0) + (TILL_STATE.k >= CARD_TAP ? 1 : 0) : 0
+    if (n > touches.current && screen) glassSound(screen.getWorldPosition(SEEN.v))
+    touches.current = n
     if (screen && SCREEN) {
       const s = sight(screen, camera, size.height)
       if (s === 0 || (s === 1 && mode === SCREEN.mode)) return
     }
-    drawScreen(mode, TILL_STATE.bill, TILL_STATE.tablet ? TILL_STATE.queue : 0)
+    drawScreen(mode, TILL_STATE.bill, TILL_STATE.tablet ? TILL_STATE.queue : 0, lang)
   })
   const tip = lang === 'ja' ? tipOver('タブレット', '画面をタップして操作') : tipOver('平板', '點螢幕操作：點單、分類、結帳')
   return (

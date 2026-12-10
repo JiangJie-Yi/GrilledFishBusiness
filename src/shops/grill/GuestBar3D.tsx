@@ -71,7 +71,10 @@ import { rankStep, shelfLayout, shelfTall } from './dining/shelves'
 import { FridgeGlow, FRIDGE_GLOW_OUT } from './dining/fridge'
 import { Tokkuri } from '@/shops/grill/kitchen/Tokkuri'
 import { SakeStation, STATION, STATION_OBJ, stationPose, STATION_STREAM_TO } from '@/shops/grill/kitchen/SakeStation'
-import { drawerOpens, paysByCard, payTimes, tabletActive, tenderOf, trayPays } from '@/game/money/till'
+import { drawerOpens, paysByCard, tabletActive, tenderOf } from '@/game/money/till'
+import { CARRIER, hasCarrier, invoiceTimes, payK, paySpan, payU, RUNG_K, rungLines, TORN_K, totalAt } from '@/game/money/invoice'
+import { payPace } from '@/game/staff/counterCrew'
+import { COUNTER_WHO, payAt as payingAt, PAYING, stepUp, takesPay } from '@/shops/grill/till/paying'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { getEdit, offsetOf, setLocked } from './edit'
 import { WASH_GUIDE, basinHint, guideOff, guideOn } from '@/shops/grill/kitchen/Sink'
@@ -4666,7 +4669,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     }
     let done: number[] = []
     stepFrame(STEP_TURN)
-    let paying: { s: Shown; k: number } | null = null
+    let paying: { s: Shown; u: number } | null = null
     let queue = 0
     LINE_NOW.clear()
     for (const s of shown) {
@@ -5122,21 +5125,34 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         s.payK ??= SHOP.hurry ? PAY_HURRY : 1
         // (item 1356: cash paid by the change tray (game/money/till's trayPays), the money laid on it and taken up off it from each side:
         // longer (its payTimes' `end`, the payment's own time to it); fixed as they set off, as payK)
-        s.payTray ??= trayPays(paysByCard(s.id))
-        const PT = payTimes(s.payTray)
-        const shoeAt = lp.len - stepAt(lp.path), shoeHold = (SHOES_S + coatS) * v, payHold = payD ? PAY_S * PT.end * s.payK * v : 0
+        // (item 1409: and by whether their invoice goes onto their phone, scanned first, or is printed for them (game/money/invoice's paySpan);
+        // settled as they step up, with whether there's paper for it and how many are at the counter (below), the same from there to its end)
+        const byCard = paysByCard(s.id), carrier = hasCarrier(s.id)
+        s.paySpan ??= paySpan(byCard, carrier)
+        const shoeAt = lp.len - stepAt(lp.path), shoeHold = (SHOES_S + coatS) * v
         const payFirst = payAt <= shoeAt
-        const payRaw = payAt + (payFirst ? 0 : shoeHold), shoeRaw = shoeAt + (payFirst ? payHold : 0)
+        const payRaw = payAt + (payFirst ? 0 : shoeHold)
+        if (payD && !s.payOn && raw >= payRaw) {
+          stepUp(carrier, byCard)
+          s.payOn = true
+          s.payPaper = PAYING.paper
+          s.paySpan = paySpan(byCard, carrier, PAYING.paper)
+          s.payK *= payPace(PAYING.crew)
+        }
+        const payHold = payD ? PAY_S * s.paySpan * s.payK * v : 0, shoeRaw = shoeAt + (payFirst ? payHold : 0)
+        // (how far on their payment is, in its own time, below 0 not begun; when things happen in it, in the paying's (`k`))
+        const pu = payHold ? ((raw - payRaw) / payHold) * s.paySpan : -1, PT = invoiceTimes(byCard, s.payPaper ?? !carrier)
         // (no cashier sat at the till: they wait at it, a server called round to ring them up (item 203: the register took their money by itself),
         // and pay once one's behind it; at most TILL_WAIT_MAX, then as before)
+        // (item 1409: nobody sat who'd take it: a card's the one's on the stool with someone on it, whether or not there's anyone in the chair)
         {
           const tc = tillCall.current
-          if (payD && raw >= payRaw && raw < payRaw + payHold && !cashierIn()) {
+          if (payD && raw >= payRaw && raw < payRaw + payHold && !takesPay(byCard)) {
             if (tc.who < 0) { tc.who = s.id; tc.since = clock.current; tc.there = false }
             if (tc.who === s.id && !tc.there && clock.current - tc.since < TILL_WAIT_MAX) s.hold = (s.hold ?? 0) + dt
           } else if (tc.who === s.id) { tc.who = -1; tc.there = false }
         }
-        if (payD && raw >= payRaw + (PT.payIn / PT.end) * payHold && !TILL_CASH.paid.has(s.id)) payIn(s.id, billFor(s).bill, paysByCard(s.id), tenderOf(billFor(s).bill, s.id))
+        if (payD && pu >= payU(PT.payIn, carrier) && !TILL_CASH.paid.has(s.id)) payIn(s.id, billFor(s).bill, byCard, tenderOf(billFor(s).bill, s.id))
         // (in the queue for the till (the owner's): someone else at it paying, they wait a body's length back till it's free)
         // (or the cashier handing a takeaway's bag over it, item 203)
         // (item 1133: or others ahead of them waiting their turn, each a body's length back from the one before, in the order they came to it
@@ -5263,21 +5279,46 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (waiting to pay: on the way out and not yet past the till)
         if (payD && raw < payRaw + payHold) queue++
         if (payD && raw >= payRaw && raw < payRaw + payHold) {
-          paying = { s, k: ((raw - payRaw) / payHold) * PT.end }
+          paying = { s, u: pu }
           // (item 1133: their eyes on whoever's ringing them up as they pay (stood there, they'd look about the room, their phone out))
           if (frame.current) { const at = frame.current.localToWorld(cashierHands(0)); GAZE.set(s.id, { x: at.x, z: at.z, until: performance.now() + 400 }) }
-          const k = paying.k
+          const k = payK(pu, carrier)
           // (once the register's on their bill: the frame they step up it's still the last one's)
           // (whoever's ringing them up: the cashier, or whoever's come round to the till for them)
+          // (item 1409: theirs who's at it, of the two at the counter)
           const tillVoice = () => {
-            const tcs = tillCall.current.staff
-            return cashierIn() || tcs < 0 ? 'role:cashier' : tcs === TILL_BY_PLATER ? plater?.id ?? 'role:cashier' : ownerServes ? 'owner' : servers[tcs]?.id ?? 'role:cashier'
+            const tcs = tillCall.current.staff, seated = COUNTER_WHO[PAYING.seat] || 'role:cashier'
+            return takesPay(byCard) || tcs < 0 ? seated : tcs === TILL_BY_PLATER ? plater?.id ?? 'role:cashier' : ownerServes ? 'owner' : servers[tcs]?.id ?? 'role:cashier'
           }
-          if ((s.said ?? 0) < 2 && k > 0.12 && TILL_STATE.payer === s.id) {
-            s.said = 2
-            const bill = TILL_STATE.bill
+          const tillSays = (n: number, text: string, ms: number) => STAFF_TALK.push(crewWord(performance.now() + s.id + n, tillVoice(), text, ms))
+          // (item 1409, the owner's 「然後會問要不要刷載具」: asked as they step up whether they've a carrier for their invoice; they say; then what it
+          // comes to (the cashier's thanks at k 0.12 had the bill in them, said before it was rung up))
+          const mine = TILL_STATE.payer === s.id
+          if ((s.said ?? 0) < 2 && pu > CARRIER.ask && mine) { s.said = 2; tillSays(0, LINES[lang].askCarrier(s.id, s.id), 1900) }
+          if ((s.said ?? 0) < 2.2 && pu > CARRIER.answer && mine) { s.said = 2.2; onSay?.('guest', carrier ? LINES[lang].carrierYes(s.id, s.id + 1) : LINES[lang].carrierNo(s.id, s.id + 1), s.id) }
+          if ((s.said ?? 0) < 2.4 && pu > totalAt(carrier) && mine) { s.said = 2.4; tillSays(0.1, LINES[lang].billIs(`NT$${yen(TILL_STATE.bill)}`, carrier), 2600) }
+          // (item 1356: by the change tray, what's been given said as the note's taken off it (given exactly, just so), and what the change comes
+          // to as it's laid on it for them, in the same voice as the thanks)
+          if (!byCard && (s.said ?? 0) < 2.5 && k > PT.payIn && mine) { s.said = 2.5; tillSays(0.2, LINES[lang].cashTaken(`NT$${yen(TILL_STATE.tender)}`, TILL_STATE.change <= 0), 2600) }
+          if ((s.said ?? 0) < 3 && k > PT.float && mine) {
+            s.said = 3
+            setPayFloats((all) => [...all, { key: performance.now() + s.id, id: s.id, text: `+NT$${yen(TILL_STATE.bill)}` }])
+          }
+          // (item 1409: and their invoice with it; a card's as it's torn off for them)
+          if ((s.said ?? 0) < 3.5 && mine && (byCard ? PAYING.paper && k > TORN_K.tablet : k > PT.handOver)) {
+            s.said = 3.5
+            if (!byCard && TILL_STATE.change > 0) tillSays(0.4, LINES[lang].changeBack(`NT$${yen(TILL_STATE.change)}`, PAYING.paper), 3000)
+            else if (PAYING.paper) tillSays(0.4, LINES[lang].invoiceHere(byCard), 2400)
+          }
+          if ((s.said ?? 0) < 4 && k > PT.thanks) {
+            s.said = 4
+            onSay?.('guest', LINES[lang].payThanks(s.id, s.id + 1), s.id)
+          }
+          // (item 1409: the cashier's thanks to them as they go, after theirs: said before the bill was rung up, it was over before they'd paid)
+          if ((s.said ?? 0) < 5 && k > PT.thanks + 0.06) {
+            s.said = 5
             const by = tillVoice()
-            STAFF_TALK.push(crewWord(performance.now() + s.id, by, LINES[lang].cashierThanks(`NT$${yen(bill)}`, Math.floor(getClock().minute / 60)), 3800))
+            tillSays(0.5, LINES[lang].cashierThanks(Math.floor(getClock().minute / 60)), 3400)
             // (and thanks from one or two more of those in (item 324))
             // (item 1133: and those saying it look round at them as they say it, free and stood (StaffFigure), as at the welcome: they said it
             // to the wall, their board or the fire)
@@ -5287,24 +5328,6 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
               const nowMs = performance.now()
               for (const c of thankers) STAFF_GAZE.set(c.id, { x: WELCOME_AT.x, z: WELCOME_AT.z, from: nowMs + c.after, until: nowMs + c.after + WELCOME_LOOK_MS })
             }
-          }
-          // (item 1356: by the change tray, what's been given said as the note's taken off it (given exactly, just so), and what the change comes
-          // to as it's laid on it for them, in the same voice as the thanks)
-          if (s.payTray && (s.said ?? 0) < 2.5 && k > PT.payIn && TILL_STATE.payer === s.id) {
-            s.said = 2.5
-            STAFF_TALK.push(crewWord(performance.now() + s.id + 0.2, tillVoice(), LINES[lang].cashTaken(`NT$${yen(TILL_STATE.tender)}`, TILL_STATE.change <= 0), 2600))
-          }
-          if ((s.said ?? 0) < 3 && k > PT.float && TILL_STATE.payer === s.id) {
-            s.said = 3
-            setPayFloats((all) => [...all, { key: performance.now() + s.id, id: s.id, text: `+NT$${yen(TILL_STATE.bill)}` }])
-          }
-          if (s.payTray && (s.said ?? 0) < 3.5 && k > PT.handOver && TILL_STATE.payer === s.id) {
-            s.said = 3.5
-            if (TILL_STATE.change > 0) STAFF_TALK.push(crewWord(performance.now() + s.id + 0.4, tillVoice(), LINES[lang].changeBack(`NT$${yen(TILL_STATE.change)}`), 3000))
-          }
-          if ((s.said ?? 0) < 4 && k > PT.thanks) {
-            s.said = 4
-            onSay?.('guest', LINES[lang].payThanks(s.id, s.id + 1), s.id)
           }
         }
         // (out of the door they fade away, the last stretch, and no quicker than FADE_S: through it, they stand on there till they're gone
@@ -5318,7 +5341,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         else if (lp.len - d < leaveFade) s.fadeT = (s.fadeT ?? 0) + dt
         s.fade = Math.max(0, Math.min(1, Math.max((lp.len - d) / leaveFade, 1 - (s.fadeT ?? 0) / FADE_S)))
         // (and if they've somehow not got out in all the time it can take, they're gone all the same)
-        if ((d >= lp.len && s.fade <= 0) || raw > lp.len + (PAY_S * PT.end + SHOES_S + COAT_ON_S + DOOR_SLIDE_S + 2 + 8) * v) done.push(s.id)
+        if ((d >= lp.len && s.fade <= 0) || raw > lp.len + (PAY_S * s.paySpan + SHOES_S + COAT_ON_S + DOOR_SLIDE_S + 2 + 8) * v) done.push(s.id)
       }
       // (their stool where it's been moved to by hand: sat on it there, and stepped up to it and away from it there)
       const mk = SEAT_MARKS.get(s.seat), fr = frame.current
@@ -5379,22 +5402,23 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // (the register and the money follow what's being paid: each dish rung up in turn, the total, the note laid on the tray, the drawer out and
     // the note put in it, the change worked out and set on the tray, the drawer shut, the change taken)
     if (paying) {
-      const { s: x, k } = paying
+      const { s: x, u } = paying
       const { parts, items, bill } = billFor(x)
       // (the note they hand over (game/till's tenderOf, item 210: it went no higher than ten thousand, a bill over it short))
       const given = tenderOf(bill, x.id)
-      const rung = Math.min(parts.length, Math.floor(k / 0.32 * parts.length) + 1)
+      // (a card: rung up and paid on the tablet's side, the drawer staying shut and no money changing hands; cash: the cashier presses the cash
+      // key, the drawer shoots out, the note goes in, the change comes out, and it's pushed shut)
       // (item 1356: paid by the change tray, its own times: the note taken off the tray and the cash key pressed later, the drawer out till
       // the change is laid on the tray (game/money/till's payTimes))
-      const PT = payTimes(!!x.payTray)
-      TILL_STATE.tray = !!x.payTray
-      TILL_STATE.text = yen(k < 0.32 ? parts.slice(0, rung).reduce((a, b) => a + b, 0) : k < PT.changeShown ? bill : Math.max(0, given - bill))
-      // (a card: rung up and paid on the reader, the drawer staying shut and no money changing hands; cash: the cashier presses the cash key
-      // at 0.44, the drawer shoots out, the note goes in, the change comes out, and at 0.78 it's pushed shut)
-      const card = paysByCard(x.id)
+      const card = paysByCard(x.id), PT = invoiceTimes(card, PAYING.paper)
+      payingAt(u)
+      const k = TILL_STATE.k, rung = rungLines(k, parts.length)
+      let sum = 0
+      for (let i = 0; i < rung; i++) sum += parts[i]
+      TILL_STATE.tray = !card
+      TILL_STATE.text = yen(k < RUNG_K ? sum : card || k < PT.changeShown ? bill : Math.max(0, given - bill))
       TILL_STATE.card = card
       TILL_STATE.drawer = drawerOpens(card) && k >= PT.payIn && k < PT.drawerShut ? 1 : 0
-      TILL_STATE.k = k
       TILL_STATE.tender = card ? 0 : given
       TILL_STATE.change = card ? 0 : Math.max(0, given - bill)
       TILL_STATE.bill = bill
@@ -5403,7 +5427,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       TILL_STATE.items = items
     } else {
       TILL_STATE.drawer = 0
-      TILL_STATE.k = -1
+      payingAt(-1)
       TILL_STATE.tender = 0
       TILL_STATE.change = 0
       TILL_STATE.card = false
