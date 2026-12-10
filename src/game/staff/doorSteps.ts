@@ -8,8 +8,9 @@
 /** a stretch of what's underfoot on his way out: how far out it reaches (from where the one before it ends), how high its top is */
 export type Tread = { to: number; top: number }
 /** the gravel bed between the lower step and its curb: from where to where; how far out he turns along it for what's on it (the lantern), his
- * round bottom clear of the step and of the curb both; and how near to where he'll stand there he keeps to that */
-export const BED = { from: 0.879, to: 1.289, turn: 1.13, near: 0.2 } as const
+ * round bottom clear of the step and of the curb both; how near to where he'll stand there he keeps to that; and how high the stepping stone
+ * in it is (guestbar/ground's STEP_TOP), 0.0085 over where he walks, just under the lowest of him */
+export const BED = { from: 0.879, to: 1.289, turn: 1.13, near: 0.2, stone: -0.4415 } as const
 /**
  * What's underfoot on his way out, as drawn there (every face of it laid on a grid of 0.001: tests/e2e/_edges1430.mjs outside git): the room's floor
  * to the lip of the beam it ends in over the genkan; the genkan, as high as its rug (its stones 0.006 lower), to its door's rail; its sill,
@@ -67,13 +68,15 @@ export function doorStepY(z: number) {
 /**
  * His soft shadow over them: how far he is over what's right under his middle, so far out and standing `y` high (between two steps he rests on
  * the higher, the lower up to the whole of a step under him), so how far under his feet his shadow lies, on it. At his feet, it lay flat in
- * mid-air over the lower one. Over the bed's curb, on the gravel (the curb a quarter as wide as it: on that, most of it would hang over either
- * side); past it, on the `street` as high as it is under him (its earth, the stepping stone; not given, he's on it); none in the room (the
- * kitchen's floor's higher)
+ * mid-air over the lower one. In the gravel bed, as high as the stepping stone in it (a little over his feet: at them, it was under the stone as
+ * he went over that), and over the bed's curb too (the curb a quarter as wide as it: on that, most of it would hang over either side); past it,
+ * on the `street` as high as it is under him (its earth, the stepping stone; not given, he's on it); none in the room (the kitchen's floor's
+ * higher)
  */
 export function overTread(z: number, y: number, street = y) {
   const i = DOOR_TREADS.findIndex((t) => z < t.to), curb = DOOR_TREADS.length - 2
-  return i <= 0 ? 0 : Math.max(0, y - (i > curb ? street : DOOR_TREADS[i === curb ? i - 1 : i].top))
+  if (i <= 0) return 0
+  return i === curb - 1 || i === curb ? y - BED.stone : Math.max(0, y - (i > curb ? street : DOOR_TREADS[i].top))
 }
 /** and how big it is, that far under him, of its size at his feet: less the higher he is (as the cat's in its jump, guestbar/strayCat) */
-export const shadeSize = (over: number) => 1 / (1 + 5 * over)
+export const shadeSize = (over: number) => 1 / (1 + 5 * Math.max(0, over))

@@ -84,16 +84,19 @@ feature('老闆出門下石階、回來上石階，身體都不吃進石階（�
 
   scenario('腳下的影子留在他正下方那一段的頂面上，不懸在半空', ({ then, and }) => {
     const curb = DOOR_TREADS[DOOR_TREADS.length - 2].to
-    then('從玄關到碎石，影子都貼著他中間底下的那一段', () => {
-      for (let z = DOOR_TREADS[0].to + 0.0005; z < BED.to; z += 0.002) expect(doorStepY(z) - overTread(z, doorStepY(z)), `z ${z.toFixed(3)}`).toBeCloseTo(under(z), 9)
+    then('從玄關到下面那級石階，影子都貼著他中間底下的那一段', () => {
+      for (let z = DOOR_TREADS[0].to + 0.0005; z < BED.from; z += 0.002) expect(doorStepY(z) - overTread(z, doorStepY(z)), `z ${z.toFixed(3)}`).toBeCloseTo(under(z), 9)
     })
     and('站在踏面上時影子跟平常一樣大，離踏面越高越小，跨一整級時還剩一半以上', () => {
       expect(shadeSize(0)).toBe(1)
+      expect(shadeSize(overTread(BED.turn, doorStepY(BED.turn)))).toBe(1)
       for (let d = 0; d < 0.12; d += 0.01) expect(shadeSize(d + 0.01)).toBeLessThan(shadeSize(d))
       expect(shadeSize(0.12)).toBeGreaterThan(0.5)
     })
-    and('跨過碎石外那道窄窄的石邊時，影子留在碎石上', () => {
-      for (let z = BED.to + 0.0005; z < curb; z += 0.002) expect(doorStepY(z) - overTread(z, doorStepY(z)), `z ${z.toFixed(3)}`).toBeCloseTo(under(BED.turn), 9)
+    and('在碎石上和跨過外面那道窄窄的石邊時，影子鋪在踏腳石那麼高，不會被石頭蓋住，也只比碎石高一點點', () => {
+      for (let z = BED.from + 0.0005; z < curb; z += 0.002) expect(doorStepY(z) - overTread(z, doorStepY(z)), `z ${z.toFixed(3)}`).toBeCloseTo(BED.stone, 9)
+      expect(BED.stone - under(BED.turn)).toBeGreaterThan(0)
+      expect(BED.stone - under(BED.turn)).toBeLessThan(0.01)
     })
     and('剛跨過石邊、後面還擱在上面時，影子在街上的土上', () => {
       expect(-0.43 - overTread(curb + 0.01, -0.43, -0.462)).toBeCloseTo(-0.462, 9)
