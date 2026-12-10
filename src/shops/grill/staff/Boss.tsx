@@ -126,6 +126,8 @@ import { NO_RAY } from '@/scene/interact/pickable'
 import { FAN_FLICK, UCHIWA_URL, fanStroke, uchiwaInHand } from '@/scene/people/uchiwa'
 import { GIVE, giveWay, type Floor, type GiveWay } from '@/game/staff/giveWay'
 import { steppingAside } from '@/shops/grill/roasting/hearthGuard'
+import { gateHands } from '@/game/staff/gateHands'
+import { atGates, drawIn } from './ownerHands'
 import { CHEF_AT, KITCHEN_FLOOR_Y, floorAt, fromBar, toBar } from '@/shops/grill/roasting/kitchen'
 import { DRIVE, canJump, driveStep, noKeys, slide, type DriveKeys } from '@/game/staff/bossDrive'
 import { FOLLOW_STAND_IN, VIEW_NOW } from '@/scene/kit/viewNow'
@@ -1986,6 +1988,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   }
   /** (item 637) the business day whose night he last went up for (once a night) */
   const nightGone = useRef(-1)
+  /** (item 1452) how far his hands are drawn in through the bar's gates */
+  const gateHold = useRef(gateHands())
   /** (item 1244) his turn in the bath booked, waited for at his round: where he goes after it, and how long his way up to it takes (the
    * clock's minutes at the game's speed now: he sets off that long before it) */
   const bathWait = useRef<{ then: 'bed' | 'her'; travel: number; since: number } | null>(null)
@@ -4160,6 +4164,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // he stands on the kitchen's floor, the table's top at his chest (he stood up on it before (the owner saw), and these were his own);
     // worked out below (palmTo), NaN: the pose's own)
     let wantR = NaN, wantL = NaN
+    // (item 1452: nothing of his to do with them: swinging as he walks, or at his sides)
+    let hang = false
     const at = (over: number) => OWNER_GRILL.top + over
     // (item 1213: at the till, from the bag coming out of his breast to its going back in)
     const tillHands = bedOn && bd.phase === 'till' && !!tr && (tr.stage === 'pre' || tr.stage === 'step' || tr.stage === 'post') && !!parts.handR && !!parts.handL
@@ -4191,6 +4197,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       const sw = Math.sin(gait.ph) * (run ? 0.13 : 0.08)
       R.set(0, Math.max(0, sw) * 0.6 + (run ? 0.05 : 0), sw)
       L.set(0, Math.max(0, -sw) * 0.6 + (run ? 0.05 : 0), -sw)
+      hang = true
     } else if (act === 'tongs') {
       // (both hands out in front, the tongs in the right; every so often a quick turn of whatever's on the fire)
       const flip = Math.max(0, Math.sin(s.t * 2.2)) ** 6
@@ -4273,6 +4280,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     } else {
       R.set(0, 0.012 * Math.sin(T * 1.6), 0)
       L.set(0, 0.012 * Math.sin(T * 1.6 + 1), 0)
+      hang = true
     }
     // (item 1204: out with the cat, his hands where his beats have them (catPalms); item 1225: the plate in both of them, from taking it off his
     // table till he's put it down before the cat, and from taking it up again till it's down on his table again (walking with nothing in his
@@ -4297,6 +4305,15 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       // he takes it up (futonHeld), the bones put for them; nothing of his walk's swing, his hands are full)
       if (futonHands) { palmAt(parts.handR, palm.current, FH_R, R); palmAt(parts.handL, palmL.current, FH_L, L) }
     }
+    // (item 1452: through the bar's gates, and by what stands at them, his empty hands drawn in round his belly to before it (staff/ownerHands);
+    // the plate, his futon, the till's bag: where those have them. Where he is this frame, and his right hand's side, the world's)
+    const gh = gateHold.current, pw = m.parent?.matrixWorld.elements
+    if (catHands || futonHands) hang = false
+    if (pw) {
+      const cy = Math.cos(s.yaw), sy = Math.sin(s.yaw), rx = pw[0] * cy - pw[8] * sy, rz = pw[2] * cy - pw[10] * sy, rl = Math.hypot(rx, rz) || 1
+      atGates(gh, pw[0] * s.x + pw[4] * s.y + pw[8] * s.z + pw[12], pw[2] * s.x + pw[6] * s.y + pw[10] * s.z + pw[14], rx / rl, rz / rl, hang, dt)
+      if (hang) { drawIn(gh, true, R); drawIn(gh, false, L) }
+    }
     // (the palms to their heights at the fire: eased there in the world, and held there whatever his lean (leaning in, his body tips his
     // hands down with it, and eased in his own frame they lagged, dipping into the table's edge as he reached))
     const sm = palmY.current
@@ -4316,8 +4333,10 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // (item 1364: on his futon, right where they're aimed, as it's drawn where it's to be this frame (on their way out to it round its side from
     // as they hung, the way itself eased out of where they were))
     const handRate = futonHands ? 1e3 : tieing ? (bd.t < 0.12 ? 20 : 1e3) : atTable && trip ? 22 + 38 * Math.min(1, (bd.phase === 'toCat' ? trip.grab : trip.stow) / 0.15) : catHands && PLATE_HELD.on ? 1e3 : tillHands || catHands ? 22 : 12
-    if (parts.handR) { parts.handR.position.lerp(R, Math.min(1, dt * handRate)); if (Number.isFinite(holdR)) parts.handR.position.y = holdR }
-    if (parts.handL) { parts.handL.position.lerp(L, Math.min(1, dt * handRate)); if (Number.isFinite(holdL)) parts.handL.position.y = holdL }
+    // (item 1452: a hand coming in, close on its way round his belly: eased after it at 12 it cut in through his side)
+    const inR = hang ? 24 * Math.min(1, gh.r * 4) : 0, inL = hang ? 24 * Math.min(1, gh.l * 4) : 0
+    if (parts.handR) { parts.handR.position.lerp(R, Math.min(1, dt * (handRate + inR))); if (Number.isFinite(holdR)) parts.handR.position.y = holdR }
+    if (parts.handL) { parts.handL.position.lerp(L, Math.min(1, dt * (handRate + inL))); if (Number.isFinite(holdL)) parts.handL.position.y = holdL }
     // (item 1233: the cloth on the board under his hand as he wipes it down (where his rounds have his hand going), its long side along the
     // board's, turned a little to and fro as it goes round; left lying there folded after, till the shop opens or something's put on it)
     // (item 1238: wiped as the shop's shut up too, the night's leaving (`open` true all through it): it was taken away with the shop open, his

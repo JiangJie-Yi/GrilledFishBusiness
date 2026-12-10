@@ -1,8 +1,10 @@
-"""Writes the loading screens' emblem (a salt-grilled black sea bream over a charcoal fire, in a gold-ringed medallion; cooked, its
+"""Writes the loading screens' emblem (a salt-grilled black sea bream over a charcoal fire, in a gold-ringed medallion; from the middle of
+the bar hot and sweating, item 1453; cooked, its
 eye an X and its mouth open, item 1230, changed at once, item 1289; item 1228,
 the owner's 「魚的樣子可參考」 a black seabream model: it was an ayu): src/ui/art/fishEmblem.ts
 and its rules, src/styles/fish-emblem.css. Both loading screens show it from there: the app's veil (ui/screens/LoadingScreen, cooked by
---done) and index.html's first placeholder (raw), which vite.config.ts's bootLook writes into the page (item 798; this wrote it into
+--done, how it's taking it by a class on its wrap: game/system/loadingFish) and index.html's first placeholder (raw, no class), which
+vite.config.ts's bootLook writes into the page (item 798; this wrote it into
 index.html itself before). The fire under it is a sheet of pictures (item 1450: scripts/loading_fire.py), stepped through here.
 Run: python scripts/fish-emblem.py"""
 import math
@@ -24,6 +26,8 @@ def mixc(raw, done):
 BACK = mixc('#2e3a44', '#6e3410')
 SIDE = mixc('#8e9aa3', '#c98a3a')
 BELLY = mixc('#e2e7ea', '#f6dca6')
+LID = mixc('#5a6771', '#8e4c1c')
+LIP = mixc('#a0685f', '#cf7446')
 
 # (item 1289, the owner's 「後面的海浪看起來會動」: the well's sea drifting along by one scale's width and round again (.fe-sea); a row
 # more at its foot and two more along, so the drifting pattern never shows a gap.
@@ -123,6 +127,31 @@ lumps = ''.join(f'<path d="{lump(x, y, rx, ry, rnd() * 3)}"/>' for x, y, rx, ry 
 tops = ''.join(f'<path d="M{r1(x - rx * 0.62)} {r1(y - ry * 0.62)}Q{r1(x)} {r1(y - ry * 1.02)} {r1(x + rx * 0.62)} {r1(y - ry * 0.62)}"/>' for x, y, rx, ry in LIT)
 ash = ''.join(f'<ellipse cx="{r1(x - rx * 0.1)}" cy="{r1(y - ry * 0.35)}" rx="{r1(rx * 0.5)}" ry="{r1(ry * 0.26)}"/>' for x, y, rx, ry in LIT)
 
+# (item 1453, the owner's 「跑到中間時候魚會流汗，覺得很熱」: from 46% of the bar till it's cooked at 85 (game/system/loadingFish) the fish is
+# hot: its lid heavy over an eye looking down at the fire, red in the face, its tongue out panting, its side fin going like a fan; a bead of
+# sweat comes out on its brow, runs down behind its eye in fits and starts, hangs off its chin and falls on the coals, which hiss; and at that
+# it screws its eye shut and shudders, the sweat flying off it; half a round later another's run down its side and gone to steam in the fire.
+# One round of it all is HOT_S long, every part on the one clock from the moment it's hot, so each thing follows from the last. Only moved,
+# turned, scaled and shown or not, as the rest: it goes on while the page is held up. All in one drawing with the calm face and the cooked one,
+# .fe-raw, .fe-hot and .fe-cooked shown by the wrap's class (no class: raw). With less motion asked for, the beads stand where they come out)
+HOT_S = 3.2
+def drop(h, w):
+    """a drop of sweat, its point at 0 0 and its round end down, h long and w wide, with its shine"""
+    r = w / 2
+    return (f'<path d="M0 0C{r1(r * 0.34)} {r1(h * 0.3)} {r1(r)} {r1(h * 0.46)} {r1(r)} {r1(h - r)}A{r1(r)} {r1(r)} 0 0 1 {r1(-r)} {r1(h - r)}C{r1(-r)} {r1(h * 0.46)} {r1(-r * 0.34)} {r1(h * 0.3)} 0 0Z" '
+            'fill="url(#fe-sweat)" stroke="#17445f" stroke-width="0.9" stroke-linejoin="round"/>'
+            f'<ellipse cx="{r1(-r * 0.36)}" cy="{r1(h - r * 1.05)}" rx="{r1(r * 0.24)}" ry="{r1(r * 0.42)}" fill="#fff"/>')
+# (each from where it comes out, in the fish's own measures, turned upright again: down is down on the screen)
+def bead(cls, x, y, h, w, turn=16):
+    return f'<g transform="translate({x} {y}) rotate({turn})"><g class="{cls}">{drop(h, w)}</g></g>'
+SWEAT = (bead('fe-bead-run', 98.5, 69, 15, 9.8) + bead('fe-bead-side', 177, 66, 13, 8.4) + bead('fe-bead-brow', 80.5, 77, 11.5, 7.4) + bead('fe-bead-nape', 113, 63, 10.5, 6.8)
+         # (flying off it as it shudders: their round ends foremost, so turned half about)
+         + bead('fe-fly', 77, 80, 10, 6.4, 130) + bead('fe-fly', 89, 68, 11, 7, 168) + bead('fe-fly', 106, 59, 10, 6.4, 205))
+# (the coals' hiss where each falls: the one off its chin on their edge, the one off its side in the thick of the fire, gone to steam over them)
+def hiss(x, y, cls):
+    return f'<g class="{cls}">' + ''.join(f'<circle class="fe-hiss" cx="{x + dx}" cy="{y + dy}" r="{r}"/>' for dx, dy, r in ((-4, 2, 7), (4, 1, 8), (0, -3, 9))) + '</g>'
+HISS = hiss(103, 179, 'fe-hiss-run') + hiss(165, 168, 'fe-hiss-side')
+
 # (item 1236, the owner's 「外面的圓圈可以做成圓圈造型」「做成盤子造型」: the medallion a plate seen from over it: its rim from the well (r 88)
 # out to its lip (r 106), glazed amber, darker down its slope into the well, the glaze thin and the clay pale at its lip; a fine gold line round
 # the rim, the glaze's shine on it to the upper left and a faint one across; the well the dark ground the flames and the waves are in, as the
@@ -161,6 +190,9 @@ svg = f'''<svg class="fish-emblem fe-back" viewBox="0 0 300 220" aria-hidden="tr
 <radialGradient id="fe-iris" cx="0.38" cy="0.34" r="0.72"><stop offset="0" stop-color="#f8faf8"/><stop offset="0.6" stop-color="#c8d1d2"/><stop offset="1" stop-color="#8b989b"/></radialGradient>
 <linearGradient id="fe-length" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity="0.14"/><stop offset="0.3" stop-color="#000" stop-opacity="0"/><stop offset="0.78" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.24"/></linearGradient>
 <radialGradient id="fe-cheek"><stop offset="0" stop-color="#fff" stop-opacity="0.3"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<radialGradient id="fe-flush"><stop offset="0" stop-color="#ff3018" stop-opacity="0.62"/><stop offset="0.55" stop-color="#ff3618" stop-opacity="0.36"/><stop offset="1" stop-color="#ff3a18" stop-opacity="0"/></radialGradient>
+<linearGradient id="fe-sweat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="0.5" stop-color="#d3f0ff"/><stop offset="1" stop-color="#7ec8f0"/></linearGradient>
+<radialGradient id="fe-puff"><stop offset="0" stop-color="#fffaf0" stop-opacity="0.95"/><stop offset="0.55" stop-color="#fff2e0" stop-opacity="0.5"/><stop offset="1" stop-color="#fff0dc" stop-opacity="0"/></radialGradient>
 <clipPath id="fe-in"><circle cx="150" cy="110" r="97"/></clipPath>
 <clipPath id="fe-fish"><path d="{BODY}"/></clipPath>
 </defs>
@@ -180,10 +212,12 @@ svg = f'''<svg class="fish-emblem fe-back" viewBox="0 0 300 220" aria-hidden="tr
 <g fill="#b9a698" opacity="0.2">{ash}</g>
 <path class="fe-heat" d="{cracks}" fill="none" stroke="#ff9d44" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"/>
 <g class="fe-sparks" fill="#ffd27a">{sparks}</g>
+<g class="fe-hot" fill="url(#fe-puff)">{HISS}</g>
 </g>
 <circle cx="150" cy="110" r="97.5" fill="none" stroke="url(#fe-gold)" stroke-width="1.5" opacity="0.9"/>
 <g transform="rotate(-16 150 100)">
 <g class="fe-fish">
+<g class="fe-shudder">
 <g transform="translate(150 100) scale(0.94) translate(-150 -100)">
 <path d="{TAIL}" style="fill:{BACK}"/>
 <path d="{TAIL}" fill="url(#fe-finlight)"/>
@@ -213,6 +247,7 @@ svg = f'''<svg class="fish-emblem fe-back" viewBox="0 0 300 220" aria-hidden="tr
 <rect class="fe-lit" x="60" y="50" width="160" height="92" fill="url(#fe-lit)"/>
 <path d="M76 98 C110 84 170 82 214 96" fill="none" stroke="url(#fe-sheen)" stroke-width="12" opacity="0.6"/>
 <ellipse cx="97" cy="101" rx="9" ry="14" fill="url(#fe-cheek)"/>
+<g class="fe-hot fe-flush" fill="url(#fe-flush)"><ellipse cx="88" cy="92" rx="31" ry="33" opacity="0.75"/><ellipse cx="96.5" cy="102" rx="13.5" ry="10.5"/></g>
 <path d="M86 75 C104 62 132 56 160 59 C182 63 198 74 210 88" fill="none" stroke="#fff" stroke-width="1.3" stroke-linecap="round" opacity="0.22"/>
 <path class="fe-browned" d="M98 70 C128 58 172 60 204 80" fill="none" stroke="#ffe7b0" stroke-width="2.2" stroke-linecap="round" opacity="0.55" filter="url(#fe-soft)"/>
 <g class="fe-crust" fill="#fff">{''.join(f'<circle cx="{86 + (i * 37) % 124}" cy="{66 + (i * 17) % 62}" r="{1.0 if i % 3 else 1.6}"/>' for i in range(36))}</g>
@@ -221,23 +256,46 @@ svg = f'''<svg class="fish-emblem fe-back" viewBox="0 0 300 220" aria-hidden="tr
 <path d="M110.5 72 C119.5 88 119.5 108 110.5 122" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round" opacity="0.12"/>
 <path d="M108 70 C117 88 117 108 108 124" fill="none" stroke="#1a120c" stroke-width="1.8" stroke-linecap="round"/>
 <path d="M100 76 C106 88 106 104 100 116" fill="none" stroke="#1a120c" stroke-width="0.8" opacity="0.5"/>
+<g class="fe-fin">
 <path d="M114 100 C126 101 137 106 146 114 C134 113 122 110 114 106 Z" style="fill:{SIDE}" stroke="#1a120c" stroke-width="1" opacity="0.92"/>
 <path d="M117 102 L143 113 M117 104.5 L138 112" fill="none" stroke="#1a120c" stroke-width="0.6" opacity="0.4"/>
-<path class="fe-mouth-shut" d="M68 101 L78 103" fill="none" stroke="#1a120c" stroke-width="1.4" stroke-linecap="round"/>
-<g class="fe-mouth-open">
+</g>
+<path class="fe-raw" d="M68 101 L78 103" fill="none" stroke="#1a120c" stroke-width="1.4" stroke-linecap="round"/>
+<g class="fe-hot"><g class="fe-pant">
+<path d="M66.8 98.6 Q75 99 81.4 103.2 Q77 108.4 69.8 111.4 C67.6 107.6 66.6 103 66.8 98.6 Z" fill="#4a130c"/>
+<path d="M66.8 98.6 Q75 99 81.4 103.2 Q77 108.4 69.8 111.4" fill="none" stroke="#1a120c" stroke-width="1.3" stroke-linejoin="round"/>
+<ellipse cx="71.4" cy="111.6" rx="3.5" ry="2.1" transform="rotate(-24 71.4 111.6)" style="fill:{LIP}" stroke="#1a120c" stroke-width="1.2"/>
+<path d="M76.8 104.2 C74 103 70.8 104.2 69.4 107 C67.2 111 65 115 65.4 118.8 C65.8 122.2 69.8 122.6 71.6 119.6 C73.6 116.2 75.2 110.4 76.8 104.2 Z" fill="#f0695a" stroke="#1a120c" stroke-width="1.2" stroke-linejoin="round"/>
+<path d="M73.6 107 C71.4 110.4 69.6 114 68.6 117.4" fill="none" stroke="#b33a30" stroke-width="0.9" stroke-linecap="round"/>
+<path d="M78 101 Q71.6 100.8 67 100.8 C63.8 100.4 63.6 96.4 66.6 95.2 C68.2 94.6 69.6 94.2 70.4 92.2 L74 95 Z" style="fill:{LIP}"/>
+<path d="M78 101 Q71.6 100.8 67 100.8 C63.8 100.4 63.6 96.4 66.6 95.2 C68.2 94.6 69.4 93.8 70 92" fill="none" stroke="#1a120c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g></g>
+<g class="fe-cooked">
 <path d="M64.8 98.4 C70 97.2 76 99.4 81 103 C76.6 107.6 71.2 111.8 66.6 113.2 C64.8 108.4 64.3 103.2 64.8 98.4 Z" fill="#3a1608" stroke="#1a120c" stroke-width="1.4" stroke-linejoin="round"/>
 <path d="M67.4 111.2 C71.8 109.8 76.2 106.8 79.4 103.6" fill="none" stroke="#f3c98a" stroke-width="0.9" opacity="0.55"/>
 <path d="M66.2 101.4 C69.8 100.8 74.2 102 77.6 104" fill="none" stroke="#7a2a10" stroke-width="1.8" stroke-linecap="round" opacity="0.8"/>
 </g>
-<path d="M66.5 98.5 C70 96.5 74 97 77 99.5" fill="none" stroke="#1a120c" stroke-width="1.1" stroke-linecap="round" opacity="0.7"/>
-<g class="fe-eye-raw">
+<path class="fe-lip" d="M66.5 98.5 C70 96.5 74 97 77 99.5" fill="none" stroke="#1a120c" stroke-width="1.1" stroke-linecap="round" opacity="0.7"/>
+<g class="fe-raw">
 <circle cx="89" cy="86" r="7" fill="url(#fe-iris)" stroke="#1a120c" stroke-width="1.6"/>
 <circle cx="89.6" cy="86.4" r="3.8" fill="#120c08"/>
 <circle cx="91.2" cy="84.6" r="1.3" fill="#fff"/>
 <circle cx="88.1" cy="88.3" r="0.6" fill="#fff" opacity="0.7"/>
 </g>
-<g class="fe-eye-done">
+<g class="fe-hot">
+<g class="fe-eye-heavy">
+<circle cx="89" cy="86" r="7" fill="url(#fe-iris)" stroke="#1a120c" stroke-width="1.6"/>
+<circle cx="87.6" cy="88.8" r="3.5" fill="#120c08"/>
+<circle cx="89.2" cy="88.2" r="1.1" fill="#fff"/>
+<path d="M82.6 83.2 A7 7 0 0 1 95.4 88.8 Q88.4 88.2 82.6 83.2 Z" style="fill:{LID}" stroke="#1a120c" stroke-width="1.6" stroke-linejoin="round"/>
+</g>
+<path class="fe-eye-tight" d="M94.6 79.4 L83.4 86 L94.6 92.6" transform="rotate(16 89 86)" fill="none" stroke="#1a120c" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M88.6 75.8 C92.4 75 96.4 77 99.4 81.2" fill="none" stroke="#1a120c" stroke-width="2" stroke-linecap="round"/>
+{SWEAT}
+</g>
+<g class="fe-cooked">
 <path d="M83.6 80.6 L94.4 91.4 M94.4 80.6 L83.6 91.4" fill="none" stroke="#1a120c" stroke-width="2.9" stroke-linecap="round"/>
+</g>
 </g>
 </g>
 </g>
@@ -257,8 +315,7 @@ svg = re.sub(r'\n', '', svg)
 def pc(a, b):
     return f'{a / b * 100:.3f}%'
 steps = ' '.join(f'{k / FRAMES * 100:.4g}% {{ transform: translate({-(k % COLS) * 100 / COLS:.4g}%, {-(k // COLS) * 100 / ROWS:.4g}%); }}' for k in range(FRAMES)).replace('(-0%', '(0%').replace(' -0%', ' 0%')
-CSS = """.fish-emblem { width: min(300px, 64vw); height: auto; margin-bottom: -10px; overflow: visible;
-  --fe-cooked: clamp(0, calc((var(--done, 0) - 0.85) * 10000), 1); }
+CSS = """.fish-emblem { width: min(300px, 64vw); height: auto; margin-bottom: -10px; overflow: visible; }
 .fish-emblem.fe-back { position: absolute; left: 0; top: 0; filter: drop-shadow(0 12px 22px rgb(0 0 0 / 0.5)); }
 .fish-emblem.fe-front { position: relative; }
 .fe-fire { position: absolute; left: FIRE_L; top: FIRE_T; width: FIRE_W; aspect-ratio: 1; border-radius: 50%; overflow: hidden; pointer-events: none;
@@ -268,8 +325,23 @@ CSS = """.fish-emblem { width: min(300px, 64vw); height: auto; margin-bottom: -1
 .fish-emblem .fe-hearth { animation: fe-flare 2.3s ease-in-out infinite; }
 .fish-emblem .fe-lit { animation: fe-flare 1.7s ease-in-out infinite; }
 .fish-emblem .fe-heat { animation: fe-flare 3.1s ease-in-out infinite; }
-.fish-emblem .fe-eye-raw, .fish-emblem .fe-mouth-shut { opacity: calc(1 - var(--fe-cooked)); }
-.fish-emblem .fe-eye-done, .fish-emblem .fe-mouth-open { opacity: var(--fe-cooked); }
+.fish-emblem .fe-hot, .fish-emblem .fe-cooked, .is-hot .fe-raw, .is-cooked .fe-raw, .is-hot .fe-lip { display: none; }
+.is-hot .fish-emblem .fe-hot, .is-cooked .fish-emblem .fe-cooked { display: inline; }
+.fish-emblem .fe-eye-tight, .fish-emblem .fe-fly, .fish-emblem .fe-hiss { opacity: 0; }
+.is-hot .fe-shudder { animation: fe-shudder HOT_Ss linear infinite; transform-origin: 196px 96px; }
+.is-hot .fe-fin { animation: fe-fan 0.36s ease-in-out infinite alternate; transform-origin: 115px 103px; }
+.is-hot .fe-pant { animation: fe-pant 0.3s ease-in-out infinite alternate; transform-origin: 78px 100px; }
+.is-hot .fe-eye-heavy { animation: fe-heavy HOT_Ss step-end infinite; }
+.is-hot .fe-eye-tight { animation: fe-tight HOT_Ss step-end infinite; }
+.is-hot .fe-bead-run { animation: fe-run HOT_Ss linear infinite; }
+.is-hot .fe-bead-side { animation: fe-side HOT_Ss linear HOT_HALFs infinite backwards; }
+.is-hot .fe-bead-brow { animation: fe-brow HOT_Ss linear infinite; }
+.is-hot .fe-bead-nape { animation: fe-nape HOT_Ss linear infinite; }
+.is-hot .fe-fly { animation: fe-fly HOT_Ss linear infinite; }
+.is-hot .fe-hiss { transform-box: fill-box; transform-origin: 50% 90%; animation: fe-hiss HOT_Ss linear infinite; }
+.is-hot .fe-hiss-side .fe-hiss { animation-delay: HOT_HALFs; }
+.is-hot .fe-hiss:nth-child(2) { --dx: 5px; }
+.is-hot .fe-hiss:nth-child(3) { --dx: -3px; }
 .fish-emblem .fe-sea { animation: fe-sea 3s linear infinite; }
 .fish-emblem .fe-row { animation: fe-roll 3.6s ease-in-out infinite; }
 .fish-emblem .fe-sparks circle { opacity: 0; animation: fe-spark 2.4s ease-out infinite; }
@@ -283,11 +355,23 @@ CSS = """.fish-emblem { width: min(300px, 64vw); height: auto; margin-bottom: -1
 @keyframes fe-flare { 0%, 100% { opacity: 0.86; } 18% { opacity: 1; } 34% { opacity: 0.78; } 52% { opacity: 0.95; } 70% { opacity: 0.8; } 84% { opacity: 1; } }
 @keyframes fe-spark { 0% { opacity: 0; transform: translate(0, 0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx, 0), -70px); } }
 @keyframes fe-sea { to { transform: translateX(-22px); } }
+@keyframes fe-run { 0% { opacity: 1; transform: scale(0); animation-timing-function: ease-out; } 13% { transform: scale(1); } 20% { transform: scale(1); animation-timing-function: ease-in; } 30% { transform: translate(8.6px, 11px) scale(0.96, 1.08); animation-timing-function: ease-out; } 35% { transform: translate(10.4px, 17px); } 42% { transform: translate(10.6px, 18px); animation-timing-function: ease-in; } 53% { transform: translate(9.8px, 36px) scale(0.94, 1.1); animation-timing-function: ease-out; } 59% { transform: translate(8.7px, 47px); } 66% { transform: translate(8.7px, 48.5px) scale(0.92, 1.14); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); } 75% { opacity: 1; transform: translate(8.7px, 92px) scale(0.86, 1.2); animation-timing-function: step-start; } 75.5%, 100% { opacity: 0; transform: translate(8.7px, 92px) scale(0); } }
+@keyframes fe-side { 0% { opacity: 1; transform: scale(0); animation-timing-function: ease-out; } 12% { transform: scale(1); animation-timing-function: ease-in; } 26% { transform: translate(-1px, 17px) scale(0.96, 1.08); animation-timing-function: ease-out; } 33% { transform: translate(-1.4px, 23px); } 40% { transform: translate(-1.4px, 24px); animation-timing-function: ease-in; } 56% { transform: translate(-0.6px, 55px) scale(0.94, 1.1); animation-timing-function: ease-out; } 61% { transform: translate(0, 63px); } 66% { transform: translate(0, 64px) scale(0.92, 1.14); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); } 75% { opacity: 1; transform: translate(0, 100px) scale(0.86, 1.2); animation-timing-function: step-start; } 75.5%, 100% { opacity: 0; transform: translate(0, 100px) scale(0); } }
+@keyframes fe-brow { 0% { opacity: 1; transform: scale(0.35); animation-timing-function: ease-out; } 9% { transform: scale(1); } 30% { transform: translate(-0.6px, 1px); animation-timing-function: ease-in-out; } 46% { transform: translate(-3.4px, 8px) scale(0.97, 1.06); } 79% { opacity: 1; transform: translate(-3.8px, 9.4px); animation-timing-function: ease-out; } 90%, 100% { opacity: 0; transform: translate(-22px, 13px) scale(0.6); } }
+@keyframes fe-nape { 0% { opacity: 1; transform: scale(0); animation-timing-function: ease-out; } 18% { transform: scale(1); animation-timing-function: ease-in-out; } 44% { transform: translate(5px, 9px) scale(0.96, 1.08); } 62% { transform: translate(5.4px, 10.6px); animation-timing-function: ease-in; } 79% { opacity: 1; transform: translate(9px, 25px) scale(0.9, 1.12); } 84%, 100% { opacity: 0; transform: translate(9.4px, 29px) scale(0.5); } }
+@keyframes fe-fly { 0%, 79% { opacity: 0; transform: scale(0.5); } 80% { opacity: 1; transform: scale(0.7); animation-timing-function: cubic-bezier(0.1, 0.6, 0.4, 1); } 92% { opacity: 1; transform: translateY(19px); } 97%, 100% { opacity: 0; transform: translateY(22px) scale(0.7); } }
+@keyframes fe-hiss { 0%, 75% { opacity: 0; transform: scale(0.3); animation-timing-function: ease-out; } 79% { opacity: 1; transform: translate(0, -2px) scale(0.8); animation-timing-function: ease-out; } 100% { opacity: 0; transform: translate(var(--dx, -5px), -24px) scale(1.7); } }
+@keyframes fe-shudder { 0%, 78% { transform: none; } 79.5% { transform: rotate(1.9deg); } 81.5% { transform: rotate(-1.9deg); } 83.5% { transform: rotate(1.8deg); } 85.5% { transform: rotate(-1.6deg); } 87.5% { transform: rotate(1.3deg); } 89.5% { transform: rotate(-1deg); } 91.5% { transform: rotate(0.6deg); } 94%, 100% { transform: none; } }
+@keyframes fe-heavy { 0% { opacity: 1; } 78% { opacity: 0; } 94% { opacity: 1; } }
+@keyframes fe-tight { 0% { opacity: 0; } 78% { opacity: 1; } 94% { opacity: 0; } }
+@keyframes fe-fan { from { transform: rotate(8deg); } to { transform: rotate(-34deg); } }
+@keyframes fe-pant { from { transform: scale(1, 0.8); } to { transform: scale(1, 1.06); } }
 @keyframes fe-roll { 50% { transform: translateY(-3px); } }
 @keyframes fe-bob { 50% { transform: translateY(-2px) rotate(-0.8deg); } }
 @keyframes fe-steam { 0% { opacity: 0; transform: translateY(14px) scale(0.6); } 30% { opacity: 0.9; } 100% { opacity: 0; transform: translateY(-26px) scale(1.5, 1.3); } }
 @media (prefers-reduced-motion: reduce) { .fish-emblem *, .fe-fire img { animation: none !important; } }"""
 WIDE = X1 - X0
+CSS = CSS.replace('HOT_Ss', f'{HOT_S}s').replace('HOT_HALFs', f'{HOT_S / 2}s')
 for name, v in (('FIRE_L', pc(X0, 300)), ('FIRE_T', pc(110 - WIDE / 2, 210)), ('FIRE_W', pc(WIDE, 300)), ('FIRE_UP', pc(Y0 - (110 - WIDE / 2), WIDE)),
                 ('FIRE_BOX', f'{WIDE} / {Y1 - Y0}'), ('FIRE_COLS', f'{COLS * 100}%'), ('FIRE_STEPS', steps), ('FIRE_S', f'{SECS}s')):
     CSS = re.sub(rf'\b{name}\b', lambda _: v, CSS)
