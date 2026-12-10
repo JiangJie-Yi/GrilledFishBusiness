@@ -11,19 +11,20 @@ only looked at, and its lids, its mat's weave and its twine's binding painted af
 - the straw a mat of close rows (as the scan's, about 1.2 cm a row), each bound by a thin line across that wavers a little, its straws
   side by side, a shade apart; gathered under each foot to a clean edge and rolled over at its shoulder; all of it white (item 1324, the
   owner's 「清酒這模型要全白，不要褐色」), the labels' paper too (item 1315, his 「這要全白」);
-- the labels: our own made-up names (八雲泉, 瑞雲錦, 霧ノ松: none a real brewer's nor the shop's own: item 399; docs/MODELING.md, no real
+- the labels painted white on the mat itself, its rows and straws showing through (item 1411, the owner's 「正面也得有紋路」; a flat white
+  paper over it till then), the print over that, its ink a little thinner in the mat's lines; our own made-up names (八雲泉, 瑞雲錦, 霧ノ松: none a real brewer's nor the shop's own: item 399; docs/MODELING.md, no real
   brands), the small print a label has (登録商標, 地酒, 芳醇清酒...), seals and verses, in black, grey and red (no brown: item 1324); a
   pine's bough over 瑞雲錦's name and a chrysanthemum either side of 霧ノ松, drawn here;
 - the ropes, the twine and the twine's two loose ends light brown (item 1375, the owner's 「唯獨繩子是淡褐色」), lighter since item 1394;
   the twine wound round each barrel three times side by side (as the scan's: one cord till then), round each rope it passes but the
   first (whose picture is also its way over the lid) and knotted on the second, its ends hanging from the knot;
-- each lid as the scan's: the mat folded over its head in pleats from its tuft out to its rim, each its rows straight across it, a
-  shadowed crease where the next lies over it, a few more folds part of the way; the straws' cut ends in a ragged tuft in its middle,
-  the rim rolled; a twine laced over it in a net, nine ways out from under the tuft to under the rim, bound round twice between them,
-  its cells uneven (item 1375 had taken off a thin cord laced fourteen times round the pleats alone, its points a star: the owner's
-  「那一圈綁得很像星星」; a lacing in to the tuft and out again, tried first here, came out a star too);
-- the normal maps from the painting's own heights: the rows, the creases, the roll, the ropes' and the twine's round and twist; the
-  labels flat.
+- each lid as the scan's (item 1411, the owner's, with a picture of one from above: 「上面這一圈需再做調整」; item 1394's was thin creases,
+  an uneven web of twine with rounds broken off and a tuft like a cog): the mat folded over its head in ten broad pleats, each lying over
+  the one before it, its shadow on that one crisp, its rows straight across it as close as the body's; a twine tied over it in an even
+  net, over and under by turns and bound where it crosses (no star's points: item 1375's 「那一圈綁得很像星星」); the straws' cut ends a loose
+  tuft in its middle; the rim rolled, the pleats' creases going on over it;
+- the normal maps from the painting's own heights: the rows (the labels' too), the pleats' edges, the roll, the ropes' and the twine's
+  round and twist.
 All of it flat colour, a cartoon (item 1296, the owner's 「材質質感能調成卡通嗎?」: no light or shadow in it but a crease's).
 
 The model is ours (item 72, the owner's, 2026-11-13: "far too many faces; it could be wrapped in a picture alone": a squat cask of 20
@@ -366,6 +367,10 @@ NROW = 34                          # (the mat's rows up a barrel, each bound by 
 #                                    22 till item 1394)
 VF, VS = 0.045, 0.95               # (its straw gathered under its foot below VF, rolled over its shoulder above VS: shares of its height)
 PAPER_LO = 0.075                   # (the label's paper from here up to the roll)
+PAINT, PAINT_FILL, INK_GAP = 0.85, 0.15, 0.25     # (the label's painted on the mat (item 1411, the owner's, 2026-12-10, with a picture of one's
+#                                    front: 「正面也得有紋路」; a flat white paper laid over the mat till then): how much of the mat's shade shows
+#                                    through its white paint, how much of its relief the paint fills, and how much thinner the print's ink
+#                                    is in the mat's lines (a little: its characters stay clear, item 1315's 「有一個字糊掉」))
 PAPER = (1.0, 1.0, 1.0)            # (its colour: white (item 1315, the owner's 「這要全白」); in the shop's warm light it comes out as a
 #                                    white card hung there does)
 WHITE = (1.0, 1.0, 1.0)            # (the straw and the lid white as the paper (item 1324, the owner's 「清酒這模型要全白，不要褐色」))
@@ -383,7 +388,11 @@ NORMAL = 2.5                       # (the normal maps' strength over the paintin
 PINE_BOX = (1338, 557, 1776, 652)
 KIKU = (((1322, 1118, 1552, 1452), (1436, 1252), 1, 11), ((1606, 1118, 1842, 1452), (1728, 1268), -1, 23))
 SA = 3                             # (the labels' pictures drawn this many times finer than the picture, then averaged down: smooth edges)
-WEB = 9                            # (the lid's twine: this many ways out from its tuft to its rim, bound round twice between them)
+# (the lid's, item 1411: its tuft's radius and where its rim's rolled, shares of the picture's half; its pleats and how far round they lean
+# by the tuft; the net's lines each way, how far apart, the way its two go (about NET_AT) and how far off each other)
+RT, RO = 0.15, 0.84
+PLEATS, SWIRL = 10, 0.32
+NET, NET_STEP, NET_AT, NET_CROSS = 5, 0.33, 0.35, math.radians(76)
 # (the pine's and the chrysanthemums' colours)
 NEEDLE_DARK, NEEDLE_LIGHT, NEEDLE_EDGE = (0.15, 0.42, 0.19), (0.46, 0.74, 0.31), (0.07, 0.22, 0.1)
 BARK, BARK_EDGE = (0.34, 0.22, 0.14), (0.13, 0.08, 0.05)
@@ -626,7 +635,7 @@ def straw_band(vp, X, base, seed):
     thin line across that wavers a little, the straws in each side by side, each a shade apart with a fine line between, the row a
     little fuller in its middle than at its lines; gathered under its foot (close upright strokes, a line where it turns under), rolled
     over at its head (its straw slanting round it, a line under the roll); and its heights (each row round between its lines, its straws'
-    ridges, the roll's round)"""
+    ridges, the roll's round), and where its lines are (its rows' and its straws' edges: the print's ink is thinner in them)"""
     P = RH / NROW
     wav = 0.9 * np.sin(X * (2 * math.pi / 61.0) + seed) + 0.45 * np.sin(X * (2 * math.pi / 23.0) + 2.1 * seed)
     f = (vp + wav) / P
@@ -660,7 +669,8 @@ def straw_band(vp, X, base, seed):
     col = mix(col, rcol, roll)
     col = col * (1 - 0.25 * line_cov(vp - VSp, 2.2))[..., None]
     h = h * (1 - roll) + roll * (0.6 + 0.7 * np.sin(np.clip((vp - VSp) / (RH - VSp), 0, 1) * math.pi))
-    return col, h, d
+    lines = np.clip(line_cov(d, 2.8) + 0.45 * line_cov(sp / 2 - np.abs(ds), 1.2), 0, 1) * (1 - foot) * (1 - roll)
+    return col, h, lines
 
 
 def rope_on(col, h, along_, across, half, pitch, slant, hi, mid, edge, mask=None):
@@ -683,30 +693,37 @@ def rope_on(col, h, along_, across, half, pitch, slant, hi, mid, edge, mask=None
 
 
 def paint_sides(ink):
-    """the sides' picture (as its file runs: rows down; barrel 2's row at the top): each barrel's straw, its label's paper between its
-    third and fourth ropes (from a little over its foot up to the roll; white all over: item 1315), the pine and the chrysanthemums on
-    it, the print over that (`ink`), then the twine wound round it (three turns side by side), its four thick ropes up it, the twine's
+    """the sides' picture (as its file runs: rows down; barrel 2's row at the top): each barrel's straw, its label's white paint on it
+    between its third and fourth ropes (from a little over its foot up to the roll; white all over: item 1315; the mat's rows and straws
+    showing through it: item 1411), the pine and the chrysanthemums on it, the print over that (`ink`), thinner in the mat's lines, then
+    the twine wound round it (three turns side by side), its four thick ropes up it, the twine's
     turns round each it passes (but the first: its picture is its way over the lid too) and its knot on the second; and its heights for
-    the normal map (the label flat)"""
+    the normal map (the label's the mat's, its paint filling it a little)"""
     out = np.zeros((3 * RH, SW, 3), np.float32)
     hgt = np.zeros((3 * RH, SW), np.float32)
+    weave = np.zeros((3 * RH, SW), np.float32)
     X = np.broadcast_to((np.arange(SW, dtype=np.float32) + 0.5)[None, :], (RH, SW))
     vp = np.broadcast_to((RH - np.arange(RH, dtype=np.float32) - 0.5)[:, None], (RH, SW))
     for k in range(3):
         b = 2 - k
-        col, h, _ = straw_band(vp, X, WHITE, 10 * k)
+        col, h, lines = straw_band(vp, X, WHITE, 10 * k)
         xa, xb = ROPES[k][2] * SW, ROPES[k][3] * SW
         lo, top = PAPER_LO * RH, VS * RH
         across = smooth(xa - 0.6, xa + 0.6, X) * smooth(xb + 0.6, xb - 0.6, X)
         pan = across * smooth(lo - 0.6, lo + 0.6, vp) * smooth(top + 0.6, top - 0.6, vp)
-        col = mix(col, PAPER, pan)
+        # (the mat's shade through the label's paint)
+        col = mix(col, np.asarray(PAPER, np.float32) * (1 - PAINT * (1 - col / np.asarray(WHITE, np.float32))), pan)
         col = col * (1 - 0.2 * line_cov(vp - lo, 1.8) * across)[..., None]
         out[b * RH:(b + 1) * RH] = col
-        hgt[b * RH:(b + 1) * RH] = h * (1 - pan)
+        hgt[b * RH:(b + 1) * RH] = h * (1 - PAINT_FILL * pan)
+        weave[b * RH:(b + 1) * RH] = lines
+    bare = out.copy()
     draw_pine(out, PINE_BOX)
     for box, head, lean, seed in KIKU:
         draw_chrysanthemum(out, box, head, lean, seed)
     ink.onto(out)
+    # (the print's on the mat itself: what it's printed over showing a little in the mat's lines)
+    out[:] = mix(out, bare, INK_GAP * weave)
     hi, mid, edge = ROPE_HI, ROPE_MID, ROPE_EDGE
     rw = ROPE_R / (2 * math.pi * R) * SW
     half = BAND_R / HT * RH
@@ -785,119 +802,209 @@ def twine_over(col, h, path, sc, hi, mid, edge, shadow=True):
         run += L
 
 
+def straw_on(col, h, pts, w0, w1, c0, c1, line, lift):
+    """a straw along the points `pts` (the picture's pixels, x right and y down) over `col`: its half width from w0 at its start to w1 at
+    its end, its colour from c0 to c1, a line in `line` down its one side; its height `lift` over `h` at its middle"""
+    P = np.asarray(pts, np.float32)
+    L = np.maximum(np.hypot(P[1:, 0] - P[:-1, 0], P[1:, 1] - P[:-1, 1]), 1e-6)
+    tot = float(L.sum())
+    pad = max(w0, w1) + 2
+    n0, n1 = col.shape[:2]
+    x0, x1 = int(max(0, P[:, 0].min() - pad)), int(min(n1, P[:, 0].max() + pad + 1))
+    y0, y1 = int(max(0, P[:, 1].min() - pad)), int(min(n0, P[:, 1].max() + pad + 1))
+    if x1 <= x0 or y1 <= y0:
+        return
+    yy, xx = np.mgrid[y0:y1, x0:x1].astype(np.float32) + 0.5
+    best = np.full(xx.shape, 1e9, np.float32)
+    at, side = np.zeros_like(best), np.zeros_like(best)
+    run = 0.0
+    for (ax, ay), (bx, by), ln in zip(P[:-1], P[1:], L):
+        dx, dy = (bx - ax) / ln, (by - ay) / ln
+        t = np.clip((xx - ax) * dx + (yy - ay) * dy, 0, ln)
+        ex, ey = xx - ax - t * dx, yy - ay - t * dy
+        d = np.hypot(ex, ey)
+        m = d < best
+        best[m], at[m], side[m] = d[m], ((run + t) / tot)[m], (ey * dx - ex * dy)[m]
+        run += ln
+    w = w0 + (w1 - w0) * at
+    on = np.clip(w + 0.5 - best, 0, 1)
+    c = mix(np.asarray(c0, np.float32), np.asarray(c1, np.float32), at)
+    c = mix(c, line, 0.8 * line_cov(side - (w - 0.7), 1.4))
+    cc, hh = col[y0:y1, x0:x1], h[y0:y1, x0:x1]
+    cc[:] = mix(cc, c, on)
+    hh[:] = np.maximum(hh * (1 - on), on * (lift + 0.5 * np.sqrt(np.clip(1 - (best / np.maximum(w, 0.5)) ** 2, 0, 1))))
+
+
+def between(path, s0, s1):
+    """the stretch of the points `path` from `s0` to `s1` along it"""
+    P = np.asarray(path, np.float32)
+    s = np.concatenate([[0.0], np.cumsum(np.hypot(P[1:, 0] - P[:-1, 0], P[1:, 1] - P[:-1, 1]))])
+    s0, s1 = max(0.0, s0), min(float(s[-1]), s1)
+    mid = [p for p, q in zip(P, s) if s0 < q < s1]
+    ends = [(np.interp(q, s, P[:, 0]), np.interp(q, s, P[:, 1])) for q in (s0, s1)]
+    return [ends[0]] + [tuple(p) for p in mid] + [ends[1]]
+
+
 def paint_lid(straw):
-    """the lids' picture (as its file runs, the barrel's +y up it), painted after the scan's lids (item 1394, the owner's 「酒桶上部的貼圖可
-    以參照」, 「線的綁法亦可參照」): the mat folded over its head in pleats from its tuft out to its rim, their creases swirled a little and
-    wavering, a few more folds part of the way in from the rim or out from the tuft; on each pleat its rows straight across it and its
-    straws along it, shadowed where the next lies over it; the straws' cut ends in a ragged tuft in its middle; the rim rolled, a little
-    creased; a twine laced over it in a net, as the scan's is: WEB ways out from under the tuft to under the rim, each bending a little
-    where it's bound, bound round twice between them, its cells uneven, a stretch of a round missed here and there and one across a cell
-    (two strands, its shadow under it; item 1375 had taken off a thin cord laced fourteen times round the pleats, its points a star, the
-    owner's 「那一圈綁得很像星星」); and its heights. Drawn twice as fine and averaged down"""
+    """the lids' picture (as its file runs, the barrel's +y up it), painted after the scan's lids (item 1411, the owner's, 2026-12-10, with a
+    picture of one from above: 「上面這一圈需再做調整」; item 1394's was thin creases, an uneven web of twine, some of its rounds broken off, and
+    a tuft like a cog in its middle): the mat folded in over its head in PLEATS broad pleats, each lying over the one before it, its edge
+    lifted and its shadow on that one crisp (a cartoon's: item 1296), its rows straight across it and its straws along it, as close as the
+    body's; a twine tied over it in a net (as the scan's is, but even): NET lines each way, crossing a little off square, over and under
+    by turns and bound where they cross, under the rolled rim at their ends (no lacing in and out, whose points were a star: item 1375's
+    「那一圈綁得很像星星」); the straws' cut ends a loose tuft in its middle, long and short and a little bent, over the net; the rim rolled,
+    each pleat's crease going on over it; and its heights. Drawn twice as fine and averaged down"""
     n = 2 * LN
     sc = n / 2
     tau = 2 * math.pi
     yy, xx = np.mgrid[0:n, 0:n].astype(np.float32) + 0.5
     px, py = (xx - n / 2) / sc, (n / 2 - yy) / sc
-    rr = np.hypot(px, py)
-    th = np.arctan2(py, px)
+    rr, th = np.hypot(px, py), np.arctan2(py, px)
     base = np.asarray(straw, np.float32)
-    rnd = np.random.default_rng(1394)
-    col = np.broadcast_to(base, (n, n, 3)).copy()
-    h = np.full((n, n), 0.5, np.float32)
-    RT, RO = 0.16, 0.84
-    # (the pleats: N, their creases straight in an angle warped to swirl them a little and waver)
-    warp = (th - 0.3 * (rr - RO) - 0.035 * np.sin(3 * th + 4 * rr) - 0.02 * np.sin(5 * th - 6 * rr)) % tau
-    N = 12
-    bnd = np.sort((tau / N * (np.arange(N) + rnd.uniform(-0.3, 0.3, N))) % tau)
+    rnd = np.random.default_rng(1411)
+    mm = sc / (R * PROFILE[-1][1] * 1000)                  # (its pixels a millimetre: the picture's half the lid's rim)
+    # (the pleats: each one's creases leaning round as they go in, by SWIRL at the tuft; their widths uneven)
+    warp = (th - SWIRL * (RO - rr) / (RO - RT)) % tau
+    wd = 1 + rnd.uniform(-0.2, 0.2, PLEATS)
+    bnd = np.sort((np.cumsum(wd) / wd.sum() * tau + rnd.uniform(0, tau)) % tau)
     span = (np.roll(bnd, -1) - bnd) % tau
-    j = (np.searchsorted(bnd, warp, side="right") - 1) % N
-    b0, sp = bnd[j], span[j]
-    da0 = (warp - b0) % tau
-    l0, l1 = da0 * rr * sc, (sp - da0) * rr * sc        # (its pixels from the crease it starts at, and from the next)
-    psi = b0 + sp / 2 + 0.3 * (0.5 - RO)               # (its middle's way out)
-    P, G = 44.0, 15.0                                   # (its rows and its straws this many pixels apart: a row some 2 cm, as the scan's)
-    s_ = (px * np.cos(psi) + py * np.sin(psi)) * sc / P
-    fr = s_ - np.floor(s_)
-    drow = np.minimum(fr, 1 - fr) * P
+    j = (np.searchsorted(bnd, warp, side="right") - 1) % PLEATS
+    da = (warp - bnd[j]) % tau
+    l0, l1 = da * rr * sc, (span[j] - da) * rr * sc        # (its pixels from its own lifted edge, and from where the next lies over it)
+    r_m = (RO + RT) / 2
+    psi = bnd[j] + span[j] / 2 + SWIRL / 2 - math.atan(r_m * SWIRL / (RO - RT))      # (its way out, at its middle)
+    # (its rows across it, a line at each, and its straws along it, each a shade apart: as far apart as the body's)
+    ROW, G = HT / NROW * 1000 * mm, 4.3 * mm
+    s_ = (px * np.cos(psi) + py * np.sin(psi)) * sc / ROW + hsh(j.astype(np.float32), 3.0)
+    drow = np.abs(s_ - np.round(s_)) * ROW
     g_ = (-px * np.sin(psi) + py * np.cos(psi)) * sc / G
-    gfr = g_ - np.floor(g_)
-    k_ = (1 - 0.04 * hsh(np.floor(g_) * 3.0 + np.floor(s_) * 7.0 + j * 17.0, 5.0)) * (1 - 0.16 * line_cov(drow, 2.6))
-    k_ = k_ * (1 - 0.06 * line_cov(np.minimum(gfr, 1 - gfr) * G, 1.6))
-    k_ = k_ * (1 - 0.2 * np.exp(-l1 / 8.0)) * (1 - 0.34 * line_cov(l0, 2.6))
-    hp = 0.55 + 0.25 * smooth(0.0, 14.0, l0) - 0.3 * np.exp(-l1 / 7.0) - 0.22 * np.exp(-(drow / 2.6) ** 2)
-    # (more folds part of the way: in from the rim, or out from the tuft, fading where they end; shadowed on one side)
-    for _ in range(7):
-        a = rnd.uniform(0, tau)
-        if rnd.random() < 0.6:
-            r0 = rnd.uniform(0.42, 0.62)
-            fade = smooth(r0, r0 + 0.1, rr)
-        else:
-            r1 = rnd.uniform(0.3, 0.42)
-            fade = smooth(r1, r1 - 0.08, rr)
+    k = 1 - 0.045 * hsh(np.floor(g_) + 31.0 * j, 5.0)
+    k = k * (1 - 0.055 * line_cov((g_ - np.round(g_)) * G, 1.4))
+    k = k * (1 - 0.17 * line_cov(drow, 2.8))
+    hp = 0.5 + 0.35 * np.exp(-l0 / 16.0) - 0.32 * np.exp(-l1 / 8.0) - 0.18 * np.exp(-(drow / 2.6) ** 2) + 0.05 * np.cos(tau * g_)
+    # (a few folds in from the rim, part of the way, fading out)
+    for a in rnd.uniform(0, tau, 4):
+        r0 = rnd.uniform(0.55, 0.68)
+        fade = smooth(r0, r0 + 0.12, rr)
         dd = (((warp - a + math.pi) % tau) - math.pi) * rr * sc
-        k_ = k_ * (1 - fade * (0.3 * line_cov(dd, 2.4) + 0.16 * np.exp(-np.clip(dd, 0, None) / 8.0) * (dd > 0)))
-        hp = hp - fade * 0.2 * np.exp(-np.abs(dd) / 6.0)
-    mat = (rr < RO)
-    col[mat] = base[None, :] * k_[mat][:, None]
-    h[mat] = hp[mat]
-    # (the twine's net: WEB ways out, each through two points it's bound at and on under the rim; then bound round twice between them)
-    a0 = tau / WEB * (np.arange(WEB) + rnd.uniform(-0.2, 0.2, WEB))
-    lean = rnd.uniform(-0.18, 0.18, WEB)
-    J = []
-    for k in range(WEB):
-        pts = []
-        for q, r in enumerate((RT - 0.05, rnd.uniform(0.36, 0.44), rnd.uniform(0.58, 0.68), RO + 0.03)):
-            a = a0[k] + lean[k] * (r - RT) / (RO - RT) + (rnd.uniform(-0.08, 0.08) if 0 < q < 3 else 0.0)
-            pts.append((r * math.cos(a), r * math.sin(a)))
-        J.append(pts)
+        k = k * (1 - fade * (0.2 * line_cov(dd, 2.2) + 0.1 * smooth(9.0, 6.0, dd) * (dd > 0)))
+        hp = hp - fade * 0.15 * np.exp(-np.abs(dd) / 6.0)
+    # (where the next pleat lies over it: that one's shadow, a crisp band, and a line along its edge)
+    k = k * (1 - 0.25 * smooth(14.0, 11.0, l1)) * (1 - 0.1 * smooth(27.0, 22.0, l1)) * (1 - 0.36 * line_cov(l1 - 1.2, 2.8))
+    col = base[None, None, :] * k[..., None]
+    h = hp.copy()
+    # (the net: its lines each way, each a little off its place, off its way and off straight; the second way's over the first's, or under,
+    # by turns where they cross: laid over it again there, and a turn of twine bound round them)
+    S = twine_lines(rnd)
 
-    def bow(p, q_, sag):
-        """a stretch from p to q_, its middle off the straight by `sag` (a share of its length, + to its left)"""
-        ln = math.hypot(q_[0] - p[0], q_[1] - p[1]) or 1.0
-        nx, ny = -(q_[1] - p[1]) / ln, (q_[0] - p[0]) / ln
-        return bezier(p, ((p[0] + q_[0]) / 2 + nx * sag * ln, (p[1] + q_[1]) / 2 + ny * sag * ln), q_, 6)
-
-    ways = []
-    for pts in J:
-        path = []
-        for p, q_ in zip(pts, pts[1:]):
-            seg = bow(p, q_, rnd.uniform(-0.03, 0.03))
-            path += seg if not path else seg[1:]
-        ways.append(path)
-    for q in (1, 2):
-        missed = set(rnd.choice(WEB, q, replace=False).tolist())
-        ways += [bow(J[k][q], J[(k + 1) % WEB][q], rnd.uniform(-0.02, 0.06)) for k in range(WEB) if k not in missed]
-    k = int(rnd.integers(WEB))
-    ways.append(bow(J[k][1], J[(k + 1) % WEB][2], 0.02))
-    for path in ways:
-        twine_over(col, h, [(n / 2 + x_ * sc, n / 2 - y_ * sc) for x_, y_ in path], sc, ROPE_HI, ROPE_MID, ROPE_EDGE)
-    # (the tuft over the twine's ends: the straws' cut ends, out from its middle, darker to its ragged edge; a crease and a shadow round it)
-    rt = RT * (1 + sum(w_ * np.sin(f_ * th + rnd.uniform(0, tau)) for f_, w_ in ((5, 0.05), (11, 0.04), (23, 0.035), (41, 0.03), (67, 0.02))))
-    tuft = rr < rt
-    ta = tau / 70
-    adist = np.abs(th / ta - np.round(th / ta)) * ta * rr * sc
-    kt = (1 - 0.1 * line_cov(adist, 1.8) * smooth(0.02, 0.05, rr)) * (1 - 0.08 * smooth(0.3, 1.0, rr / RT))
-    col[tuft] = base[None, :] * kt[tuft][:, None]
-    h[tuft] = (0.9 + 0.8 * np.sqrt(np.clip(1 - (rr / rt) ** 2, 0, 1)))[tuft]
-    dt = (rr - rt) * sc
-    col *= (1 - 0.22 * np.exp(-np.clip(dt, 0, None) / 6.0) * (dt > 0) * (rr < RO) - 0.25 * line_cov(dt, 2.6))[..., None]
-    # (the rim over the twine's other ends: the mat rolled over the shoulder, its straws slanting round it, a few creases across it; a
-    # line and a shadow inside it)
-    roll = rr >= RO
+    def to_px(p):
+        return (n / 2 + p[0] * sc, n / 2 - p[1] * sc)
+    ways = [[[to_px(p) for p in path] for path in fam] for fam in S]
+    for fam in ways:
+        for path in fam:
+            twine_over(col, h, path, sc, ROPE_HI, ROPE_MID, ROPE_EDGE)
+    for i, A in enumerate(ways[0]):
+        for q, B in enumerate(ways[1]):
+            hit = meet(A, B)
+            if hit is None:
+                continue
+            (x, y), sa, sb = hit
+            if math.hypot(x - n / 2, y - n / 2) > RO * sc:
+                continue
+            over = between(A, sa - 12, sa + 12) if (i + q) % 2 else between(B, sb - 12, sb + 12)
+            twine_over(col, h, over, sc, ROPE_HI, ROPE_MID, ROPE_EDGE, shadow=False)
+            # (bound there: two turns of twine across them both, between their ways)
+            ta = A[min(len(A) - 1, 1)], A[0]
+            tb = B[min(len(B) - 1, 1)], B[0]
+            ang = (math.atan2(ta[0][1] - ta[1][1], ta[0][0] - ta[1][0]) + math.atan2(tb[0][1] - tb[1][1], tb[0][0] - tb[1][0])) / 2
+            ca, sa_ = math.cos(ang + math.pi / 2), math.sin(ang + math.pi / 2)
+            for q_ in (-3.0, 3.0):
+                cx, cy = x + q_ * math.cos(ang), y + q_ * math.sin(ang)
+                straw_on(col, h, [(cx - 9 * ca, cy - 9 * sa_), (cx + 9 * ca, cy + 9 * sa_)], 2.4, 2.4, ROPE_HI, ROPE_HI, ROPE_EDGE, 2.4)
+    # (the tuft's shadow on the mat, a crisp one, a little down and right of it; then its straws, the long ones first, each from near its
+    # middle out, a little bent, a line down its side)
+    ox, oy = 7.0 / sc, -7.0 / sc
+    rs = np.hypot(px - ox, py - oy)
+    wob = RT * (1.12 + 0.07 * np.sin(7 * th + 1.3) + 0.05 * np.sin(13 * th + 0.4) + 0.03 * np.sin(29 * th))
+    under = smooth(wob + 0.006, wob - 0.006, rs) * (rr < RO)
+    col *= (1 - 0.22 * under)[..., None]
+    LINE = base * 0.6
+    straws = []
+    for q in range(84):
+        a = tau * (q + rnd.uniform(-0.8, 0.8)) / 84
+        r1 = RT * (rnd.uniform(0.82, 1.1) if rnd.random() < 0.85 else rnd.uniform(1.1, 1.25))
+        a0 = a + rnd.uniform(-0.9, 0.9)
+        p0 = np.array([math.cos(a0), math.sin(a0)]) * RT * rnd.uniform(0.05, 0.3)
+        p2 = np.array([math.cos(a), math.sin(a)]) * r1
+        perp = np.array([-math.sin(a), math.cos(a)])
+        p1 = (p0 + p2) / 2 + perp * r1 * rnd.uniform(-0.3, 0.3)
+        straws.append((r1, p0, p1, p2, rnd.uniform(0.92, 1.0)))
+    straws.sort(key=lambda s: -s[0])
+    for r1, p0, p1, p2, shade in straws:
+        pts = [to_px(p) for p in bezier(tuple(p0), tuple(p1), tuple(p2), 6)]
+        straw_on(col, h, pts, 4.6, 4.0, base * shade * 0.86, base * shade, LINE, 1.2 + 0.5 * (1.25 - r1 / RT))
+    for _ in range(22):
+        a, r = rnd.uniform(0, tau), RT * rnd.uniform(0.25, 0.5)
+        p0 = np.array([math.cos(a), math.sin(a)]) * RT * rnd.uniform(0.0, 0.35)
+        b = a + rnd.uniform(-1.2, 1.2)
+        p2 = p0 + np.array([math.cos(b), math.sin(b)]) * r
+        straw_on(col, h, [to_px(tuple(p0)), to_px(tuple(p2))], 4.4, 4.0, base * 0.94, base, LINE, 1.9)
+    # (the rim: the mat rolled over the shoulder over the net's ends, its straws slanting round it; each pleat's crease going on across it,
+    # shadowed on one side; a line and a crisp shadow inside it)
+    roll = smooth(RO - 1.0 / sc, RO + 1.0 / sc, rr)
     sd = ((th * sc + (rr - RO) * sc * 0.9) % 24.0) - 12.0
-    crease = np.zeros_like(rr)
-    for a in np.sort(rnd.uniform(0, tau, 15)):
-        dd = np.abs(((th - a + math.pi) % tau) - math.pi) * rr * sc
-        crease = np.maximum(crease, line_cov(dd, 2.2) * smooth(RO + 0.02, RO + 0.06, rr) * smooth(0.99, 0.94, rr) * rnd.uniform(0.6, 1))
-    kr = (1 - 0.08 * line_cov(sd, 2.6)) * (1 - 0.12 * crease)
-    col[roll] = base[None, :] * kr[roll][:, None]
-    h[roll] = (0.8 + 0.5 * np.sin(np.clip((rr - RO) / (1 - RO), 0, 1) * math.pi))[roll]
+    kr = 1 - 0.07 * line_cov(sd, 2.4)
+    for a in bnd:
+        dd = (((th - a + math.pi) % tau) - math.pi) * rr * sc
+        ln = smooth(RO, RO + 0.02, rr) * smooth(0.98, 0.9, rr)
+        kr = kr * (1 - ln * (0.1 * line_cov(dd, 2.4) + 0.09 * smooth(12.0, 4.0, dd) * (dd > 0)))
+    col = mix(col, base[None, None, :] * kr[..., None], roll)
+    h = h * (1 - roll) + roll * (0.8 + 0.5 * np.sin(np.clip((rr - RO) / (1 - RO), 0, 1) * math.pi))
     dr = (RO - rr) * sc
-    col *= (1 - 0.14 * np.exp(-np.clip(dr, 0, None) / 8.0) * (dr > 0) * (rr > rt) - 0.28 * line_cov(dr, 3.0))[..., None]
+    inside = (dr > 0) & (rr > RT * 1.4)
+    col *= (1 - 0.16 * smooth(9.0, 6.5, dr) * inside - 0.3 * line_cov(dr, 3.0))[..., None]
     col = col.reshape(LN, 2, LN, 2, 3).mean(axis=(1, 3))
     h = h.reshape(LN, 2, LN, 2).mean(axis=(1, 3))
     return col, h
+
+
+def twine_lines(rnd):
+    """the net's lines over a lid (shares of the picture's half, y up), as two families (each way its NET lines): each from under the rim
+    across to under it, its middle a little off the straight"""
+    out = []
+    for way in (NET_AT + NET_CROSS / 2, NET_AT - NET_CROSS / 2):
+        fam = []
+        for i in range(NET):
+            off = (i - (NET - 1) / 2) * NET_STEP + rnd.uniform(-0.028, 0.028)
+            a = way + rnd.uniform(-0.055, 0.055)
+            d, nrm = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
+            ln = math.sqrt(max(0.0, (RO + 0.04) ** 2 - off ** 2))
+            p, q = [(nrm[0] * off + d[0] * s, nrm[1] * off + d[1] * s) for s in (-ln, ln)]
+            sag = rnd.uniform(-0.05, 0.05) * 2 * ln
+            m = ((p[0] + q[0]) / 2 + nrm[0] * sag, (p[1] + q[1]) / 2 + nrm[1] * sag)
+            fam.append(bezier(p, m, q, 12))
+        out.append(fam)
+    return out
+
+
+def meet(A, B):
+    """where the paths A and B cross (points in pixels): the point, and how far along each; None if they don't"""
+    sa = 0.0
+    for a0, a1 in zip(A, A[1:]):
+        la = math.hypot(a1[0] - a0[0], a1[1] - a0[1])
+        sb = 0.0
+        for b0, b1 in zip(B, B[1:]):
+            lb = math.hypot(b1[0] - b0[0], b1[1] - b0[1])
+            rx, ry, qx, qy = a1[0] - a0[0], a1[1] - a0[1], b1[0] - b0[0], b1[1] - b0[1]
+            den = rx * qy - ry * qx
+            if abs(den) > 1e-9:
+                t = ((b0[0] - a0[0]) * qy - (b0[1] - a0[1]) * qx) / den
+                u = ((b0[0] - a0[0]) * ry - (b0[1] - a0[1]) * rx) / den
+                if 0 <= t <= 1 and 0 <= u <= 1:
+                    return (a0[0] + t * rx, a0[1] + t * ry), sa + t * la, sb + u * lb
+            sb += lb
+        sa += la
+    return None
 
 
 def paint_all():
