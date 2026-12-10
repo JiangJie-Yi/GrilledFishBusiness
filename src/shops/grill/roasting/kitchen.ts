@@ -141,7 +141,8 @@ export const SOUS_STEP_AT = new THREE.Vector3().addScaledVector(ALONG, (SOUS_NOT
   .addScaledVector(LAY, (SOUS_NOTCH.lay[0] + SOUS_NOTCH.lay[1]) / 2 - FIRE_SHIFT.dot(LAY)).setY(KITCHEN_FLOOR_Y)
 export const SOUS_STEP_YAW = Math.atan2(ALONG.x, ALONG.z)
 export const BOSS_AISLE = { ...bossAisle(CHEF_AT),
-  step: { to: (NOTCH_STEP_AT.dot(LAY) + NOTCH_STEP.d / 2 - CHEF_AT.dot(LAY)) / BOSS_SCALE, h: NOTCH_STEP.h / BOSS_SCALE } }
+  step: { to: (NOTCH_STEP_AT.dot(LAY) + NOTCH_STEP.d / 2 - CHEF_AT.dot(LAY)) / BOSS_SCALE, h: NOTCH_STEP.h / BOSS_SCALE,
+    half: ((COOK_NOTCH.along[1] - COOK_NOTCH.along[0]) / 2 + STEP_FIT) / BOSS_SCALE } }
 // (his walk on his round: out of the notch (straight back) and along the aisle)
 export const BOSS_WALK = bossFrame(ALONG.clone().multiplyScalar(1.7).addScaledVector(LAY, WALK_LAY - CHEF_AT.dot(LAY)))
 /**

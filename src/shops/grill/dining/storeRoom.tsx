@@ -28,6 +28,7 @@ import { pointsEach } from './shrine'
 import { CoolPosters } from './coolPosters'
 import { GLOW } from './shrine'
 import { SweepKit } from './sweepKit'
+import { StoreTv } from './storeTv'
 
 /** the stock room's doorway's frame (items 430): its posts' width in the wall's line, its head's height over the opening */
 export const STORE_POST = STORE.post, STORE_HEAD = 0.07
@@ -915,6 +916,10 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
       {/* (item 1304, the owner's 「角落會放一些掃地用具，給需要的人使用」: the sweeping things in its far corner against its end wall, under its
           lamp: a stand with two sets of a dustpan and a hand broom, and a tin can for what's swept up) */}
       <Movable id="sweepkit" label="掃地用具" ground={0.0065}><SweepKit zw={zE - 0.006} /></Movable>
+      {/* (item 1395, the owner's 「增加一台掛壁電視，可以看門口監控。」, his red circle round the corner of its far end wall and the small wall over the
+          fridges' backs: a wall TV there on a swivel arm, the front door's security camera's picture on it, its top 5 cm under the walls' rail; its
+          cable's cover down to the panelling's rail made for this height, blender/storetv.py's DUCT_TO) */}
+      <Movable id="storetv" label="倉庫電視"><group position={[WALL_OUT, 1.47, zE - 0.006]} rotation-y={Math.PI}><StoreTv /></group></Movable>
       {/* its mortar floor (item 739), over the shop's boards (their top 4 mm up here: at a millimetre it was under them, never seen), 2.5 mm
           over them and drawn in front of them; the crates' feet a few millimetres into it, as they were into the boards */}
       {/* (from the wall's line on the shop's side: the wall's thickness behind the fridges and the doorway's sill were a strip of the shop's

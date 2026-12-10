@@ -113,8 +113,8 @@ export const STAIR_HEEL = 0.31
  * 1366's), by the stair's foot with his futon (carryTilt) the back of it was 0.018 in the floor, 3.6 cm, in sight of the room; hurrying out
  * again, leant into his run, its front 0.011, and so on the landing. None once he's as high off the floor as that on his first hop, nor up the
  * stair: over a nosing, the back of his foot's out past it, over the tread before. On the landing as on the floor, less nearer its edge (what
- * he's leant on is 0.065 out from his middle, past the edge from there). Leant forward in the room he walks as everywhere else in it: lifted
- * only as his bounce goes (bounceLeft)
+ * he's leant on is 0.065 out from his middle, past the edge from there). Leant forward in the room he walks as everywhere else in it (what he's
+ * lifted there leant into his run: bossGait's footLift, item 1441): lifted only as his bounce goes (bounceLeft)
  */
 export function heelLift(lean: number, z: number, gait: StairGait = STAIR_GAIT.owner) {
   const all = STAIR_HEEL * (1 - Math.cos(lean)), past = z - (STAIR.entry - STAIR.nosing + (STAIR.steps - 1) * STAIR.run)

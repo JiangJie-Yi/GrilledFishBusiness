@@ -1,11 +1,11 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { barReady, closeJob, papersToLay, prepJob, sweepJob, TIDY_S, type BarRound, type PrepJob } from '@/game/service/barPrep'
+import { paperLen } from '@/game/service/barPaper'
 
 // (item 1237, the owner's 「這邊需要注意一下，外場在整理的時候是店一結束外場會把桌檯上的餐桌紙都收光，等到要開業時才會擦過一遍再全部鋪上。」)
 // A bar of places in a row, one unit apart; the floor's servers off one list (game/service/barPrep), a step of 0.05 s at a time: walking
-// a unit a second to the place they've taken, then the beats there (game/service/barPaper's: taking up 1.85 s, wiping 2.45 s, laying 2.55 s
-// with its pair, item 1349)
+// a unit a second to the place they've taken, then the beats there (game/service/barPaper's)
 type Kind = 'take' | 'wipe' | 'lay'
 type Done = { t: number; who: number; kind: Kind; seat: number }
 type Who = { at: number; from: number; seat: number; kind: Kind; left: number }
@@ -32,7 +32,7 @@ function run(seats: number, who: { at: number; from?: number }[], shut: boolean,
           w.seat = job.seat; w.kind = job.lay ? 'lay' : 'wipe'
         }
         chosen.push({ t, who: i, kind: w.kind, seat: w.seat })
-        const beats = w.kind === 'take' ? 1.85 : w.kind === 'lay' ? 2.55 : 2.45 + (away.has(w.seat) ? 0 : 1)
+        const beats = w.kind === 'take' ? paperLen(true, false, false) : w.kind === 'lay' ? paperLen(false, true, false) : paperLen(!away.has(w.seat), false, true)
         w.left = Math.abs(w.at - w.seat) + beats
         w.at = w.seat
       }
@@ -129,6 +129,20 @@ feature('外場收、擦、鋪餐桌紙：打烊收光，開店前先全部擦�
     })
     and('全部擦過、鋪好：準備好了', () => {
       expect(barReady({ seats: 8, away: new Set(), wiped: new Set([0, 1, 2, 3, 4, 5, 6, 7]) })).toBe(true)
+    })
+  })
+  // (item 1406: they stand square behind a place to do it, where the one sat there is; the owner's companion sits by his fire till she's in)
+  scenario('有人坐在吧台邊：那個座位先跳過，其他座位照樣擦、照樣鋪', ({ given, then, and }) => {
+    given('座位 3 有人坐著，紙還沒鋪，其他七個都擦過、鋪好了', (w) => {
+      w.r = { seats: 8, away: new Set([3]), wiped: new Set([0, 1, 2, 4, 5, 6, 7]) }
+    })
+    then('跳過那個座位，不用再多拿紙，吧台算準備好了（可以接著擺筷子和碟子）', (w) => {
+      expect(papersToLay(w.r, (s) => s === 3)).toBe(0)
+      expect(barReady(w.r, (s) => s === 3)).toBe(true)
+    })
+    and('那個人離開以後，還有一張要鋪', (w) => {
+      expect(papersToLay(w.r)).toBe(1)
+      expect(barReady(w.r)).toBe(false)
     })
   })
 

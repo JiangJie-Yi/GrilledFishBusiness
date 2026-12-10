@@ -20,15 +20,16 @@ export const PREP_BEAT = {
   pair: 0.4,
   /** both hands to the drawer's front and it pushed home (let go to its spring SHUT_AT of the way through) */
   shut: 1.2,
-  /** a patch of the counter wiped: the cloth from side to side WIPE_STROKES times, worked in toward her */
+  /** a patch of the counter wiped: the cloth from side to side WIPE_STROKES times, on one line (item 1406, the owner's 「員工在擦桌子時，不是平移，
+   * 而是有種先進來再出去的感覺」: it was worked in toward her as it went) */
   wipe: 3.6,
   /** the cloth slid over to the next patch */
   shift: 0.7,
 }
 /** how far through the key's beat it goes down; how far through the shutting the drawer's let go to its spring */
 export const PRESS_AT = 0.6, SHUT_AT = 0.25
-/** side to side over a patch this many times */
-export const WIPE_STROKES = 3
+/** side to side over a patch this many times; in toward her at each stroke's ends this much (of `across`): an arm's swing */
+export const WIPE_STROKES = 3, WIPE_BOW = 0.2
 /** the patches of the counter wiped in turn, along before the register and back (0 the one on her left, 1 before it, 2 her right) */
 export const WIPE_PATCHES = [1, 2, 1, 0] as const
 
@@ -55,7 +56,7 @@ export interface PrepNow {
   /** counting: a pair of coins slid along toward her (0..1), a note's corner thumbed over (0..1) */
   slide: number
   /** wiping: the patch at (WIPE_PATCHES' value), the next (the same, but for sliding over to it), the cloth from side to side (-1..1) and
-   * from the register's side in toward her (-1..1) */
+   * how far in toward her from its line (-1..1: a little at a stroke's two ends, WIPE_BOW) */
   patch: number
   next: number
   along: number
@@ -102,19 +103,14 @@ export function prepAt(t: number, out: PrepNow, float: Readonly<DrawerCash> = TI
   if (s < B.shut) { out.act = 'shut'; out.p = s / B.shut; out.drawer = out.p < SHUT_AT; return out }
   s -= B.shut
   out.drawer = false
-  // (then the counter, a patch at a time: the cloth from side to side over it, worked in from the register's side toward her; slid over to
-  // the next, out at its far side again)
+  // (then the counter, a patch at a time: the cloth from side to side over it; slid over to the next)
   const cyc = B.wipe + B.shift, n = Math.floor(s / cyc), u = s - n * cyc
   out.patch = WIPE_PATCHES[n % WIPE_PATCHES.length]
   out.next = WIPE_PATCHES[(n + 1) % WIPE_PATCHES.length]
   if (u < B.wipe) {
     out.act = 'wipe'; out.p = u / B.wipe; out.next = out.patch
     out.along = Math.sin(out.p * Math.PI * 2 * WIPE_STROKES)
-    out.across = -Math.cos(out.p * Math.PI)
-  } else {
-    out.act = 'shift'; out.p = (u - B.wipe) / B.shift
-    const e = out.p * out.p * (3 - 2 * out.p)
-    out.across = 1 - 2 * e
-  }
+    out.across = WIPE_BOW * out.along * out.along
+  } else { out.act = 'shift'; out.p = (u - B.wipe) / B.shift }
   return out
 }

@@ -64,12 +64,12 @@ feature('開店前收銀員先清點找零、再擦收銀台，坐著不會閒�
       const s = watch(countLen(), countLen() + 60, 0.1)
       expect(new Set(s.filter((x) => x.act === 'wipe').map((x) => x.patch))).toEqual(new Set([0, 1, 2]))
     })
-    and('抹布左右來回、從收銀機那側往自己這側擦過來', () => {
+    and('抹布在一條線上左右來回，不會一路往自己這側拉過來（兩頭只略彎，是手臂擺動的弧）', () => {
       const s = watch(countLen(), countLen() + PREP_BEAT.wipe - 0.05, 0.05).filter((x) => x.act === 'wipe')
       expect(Math.min(...s.map((x) => x.along))).toBeLessThan(-0.9)
       expect(Math.max(...s.map((x) => x.along))).toBeGreaterThan(0.9)
-      expect(s[0].across).toBeLessThan(-0.9)
-      expect(s[s.length - 1].across).toBeGreaterThan(0.9)
+      for (const x of s) expect(Math.abs(x.across)).toBeLessThan(0.25)
+      expect(Math.abs(s[s.length - 1].across - s[0].across)).toBeLessThan(0.1)
     })
   })
 

@@ -111,7 +111,7 @@ feature('下班時筷子洗好收好、桌上的垃圾桶清掉（第 1349 項�
       expect(paperWhere(mid, false, true, false)).toEqual({ at: 'down', fold: 0 })
       expect(paperStackDelta(mid, false, true, false)).toBe(-1)
     })
-    and('一個座位鋪紙 1.75 秒', () => { expect(paperLen(false, true, false)).toBeCloseTo(1.75, 5) })
+    and('一個座位鋪紙 1.3 秒（第 1406 項：站在原地鋪，不再湊進去又退出來）', () => { expect(paperLen(false, true, false)).toBeCloseTo(1.3, 5) })
   })
 
   scenario('倉儲下班時把一般垃圾那一袋帶出去，丟進門外的大垃圾桶再回家', ({ then, and, but }) => {

@@ -212,7 +212,7 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
           its eave, each still its own piece: moved, the front takes them along, as they hang from it) */}
       <Movable id="facade" label="門面"><ShopFront />
         {/* (item 1368, the owner's 「紅色圈裝一台監視器，黃色裝一盞照明燈，照往垃圾桶的區域」: on the shop front, each its own piece, going with it as
-            its lanterns do: the security camera under the head beam's right end (his red circle), the floodlight on its top at its left end, the
+            its lanterns do: the security camera under the eave's right end (his red circle), the floodlight on its top at its left end, the
             nearest of it to the bins, throwing the light on them (frontWatch.tsx)) */}
         <Movable id="doorcam" label="監視器"><DoorCam /></Movable>
         <Movable id="binflood" label="垃圾區照明燈"><BinFlood /></Movable>

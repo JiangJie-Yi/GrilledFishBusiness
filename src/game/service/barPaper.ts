@@ -14,12 +14,15 @@
 
 /** how long each step at a place takes (s of the game's) */
 export const PAPER_BEAT = {
-  /** up to the bar's edge between the stools from beside the seat; and back out after, the right hand first drawn back off the place (in
-   * OUT_HANDS of it: stepped back with it still out over the bar, it went down through the bar's edge, and the stack with it) */
-  in: 0.35, out: 0.5,
+  /** stood square behind the place, a moment before the hand goes out; and the right hand drawn back off the place to them before they go on
+   * (with it still out over the bar, it went down through the bar's edge, and the stack with it). (Item 1406, the owner's 「員工在擦桌子時，
+   * 不是平移，而是有種先進來再出去的感覺」: they went in to the bar's edge from beside the seat for each place, 0.35 s, and back out, 0.5:
+   * now they stand where they do it all, and go from place to place) */
+  in: 0.12, out: 0.28,
   /** the right hand out to the paper's near edge; lifting it off, folding it as it comes up; onto those in the left hand */
   reach: 0.3, lift: 0.35, stow: 0.35,
-  /** the bar wiped down with the cloth, two strokes along and back (as where a plate's been cleared: guestbar/service's WIPE_S) */
+  /** the bar wiped down with the cloth from side to side (barWipe's strokeAt) at a place whose paper was still down; the bare ones are wiped
+   * going along the bar (barWipe's PASS) */
   wipe: 1.6,
   /** a new one taken off those in the left hand; carried over its place, opening out; laid down flat, the hand drawn back off it */
   take: 0.25, carry: 0.35, lay: 0.3,
@@ -29,11 +32,9 @@ export const PAPER_BEAT = {
 // on the bare bar first, every one, and the settings brought out after them on a tray (game/service/barSet): the rest, the pair on it, the
 // dish)
 export type PaperStep = keyof typeof PAPER_BEAT
-/** how much of the step back out goes on the right hand's coming back to them off the place, before they move */
-export const OUT_HANDS = 0.5
 
-/** the steps at a place in order: up to the bar; its paper taken up if one's down; wiped (if it's wiped this time); a new one laid if it's
- * the getting ready's laying; back */
+/** the steps at a place in order: stood at it; its paper taken up if one's down; wiped (if it's wiped this time); a new one laid if it's the
+ * getting ready's laying; the hand back */
 export function paperSteps(takeUp: boolean, layNew: boolean, wipe = true): PaperStep[] {
   return ['in', ...(takeUp ? (['reach', 'lift', 'stow'] as const) : []), ...(wipe ? (['wipe'] as const) : []),
     ...(layNew ? (['take', 'carry', 'lay'] as const) : []), 'out']
@@ -58,12 +59,6 @@ export function paperAt(t: number, takeUp: boolean, layNew: boolean, wipe = true
   return { step: steps[steps.length - 1], k: 1 }
 }
 const ease = (k: number) => { const x = Math.min(1, Math.max(0, k)); return x * x * (3 - 2 * x) }
-/** how far they've come in to the bar's edge (0 beside the seat, 1 at the bar), eased: in at the start, there throughout, back out at the end
- * once the right hand's back to them */
-export function paperIn(t: number, takeUp: boolean, layNew: boolean, wipe = true) {
-  const { step, k } = paperAt(t, takeUp, layNew, wipe)
-  return step === 'in' ? ease(k) : step === 'out' ? 1 - ease((k - OUT_HANDS) / (1 - OUT_HANDS)) : 1
-}
 /**
  * Where the place's paper is `t` into it: 'down' on the bar at its place; 'hand' in the right hand (lifted and folded, carried to those in
  * the left hand; or a new one off them, carried over its place opening out, and laid); 'gone' among those in the left hand (taken up, or

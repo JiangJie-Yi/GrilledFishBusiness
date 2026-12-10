@@ -41,7 +41,7 @@ import { fairPrice } from '@/game/money/economy'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { crewAnswer, crewEcho } from '@/shops/grill/staff/crewTalk'
 import { sideChance } from '@/game/kitchen/sides'
-import { gaveUpOnNext, holdsOn, overstayed } from '@/game/guests/stay'
+import { ateAll, gaveUpOnNext, holdsOn, overstayed, seenState } from '@/game/guests/stay'
 import { RICE_SIDE, riceName } from '@/data/sides'
 import { SOUP_SERVE_S, SOUP_SIDE, soupReady, takeBowl } from '@/game/kitchen/soup'
 import { SAKE_SERVE_S, SAKE_SIDE, SAKE_WAIT_S } from '@/game/kitchen/sakeStand'
@@ -1827,7 +1827,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   const heldFrom = useRef(new Map<number, number>())
   /** when the kitchen last said a bowl of rice or soup couldn't be had for want of it in stock (item 229) */
   const sideSaid = useRef<Partial<Record<'rice' | 'soup', number>>>({})
-  const report = () => onGuests?.(guests.current.filter((g) => !g.takeout).map((g) => ({ id: g.id, state: g.state, items: g.orders.length, ate: [...g.ate],
+  // (item 1454: one with all they ordered before them told of as eating till it's eaten (`leftAt`), and told of again then)
+  const report = () => onGuests?.(guests.current.filter((g) => !g.takeout).map((g) => ({ id: g.id, state: seenState(g.state, g.leftAt !== undefined), items: g.orders.length, ate: [...g.ate],
     rating: g.eaten.length ? g.eaten.reduce((a, b) => a + b, 0) / g.eaten.length : null, seat: g.seat, partner: g.partner, family: g.family, plate: plateFor(g.orders) })))
   const chefSaid = useRef(0)
   /** when the chef last said there's no clean skewer */
@@ -2559,9 +2560,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // the bare sticks on it go with it
     for (const g of guests.current) {
       if (g.state === 'waiting' || g.state === 'eating' || g.cleared) continue
-      if (pieces.current.some((p) => p.guest === g.id && p.eat > 0 && !p.stickOnly && !p.eaten)) continue
-      if (g.state === 'done' && (g.sideUntil ?? 0) > now) continue
-      g.leftAt ??= now
+      if (!ateAll({ biting: pieces.current.some((p) => p.guest === g.id && p.eat > 0 && !p.stickOnly && !p.eaten), sideUntil: g.state === 'done' ? g.sideUntil : 0 }, now)) continue
+      if (g.leftAt === undefined) { g.leftAt = now; report() }
       if (now - g.leftAt < 1.6) continue
       g.cleared = true
       // (what they leave at their place to be washed (item 600, the owner's: the bowls, the renge and the chopsticks as the plates are): their
