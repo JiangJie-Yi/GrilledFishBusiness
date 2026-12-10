@@ -1,6 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { BESIDE, feelBeside, gateHandAt, gateHands, gateLane, stepGateHands, swingLeft, type GateHands, type GateLane } from '@/game/staff/gateHands'
+import { BESIDE, closeOn, feelBeside, gateHandAt, gateHands, gateLane, stepGateHands, swingLeft, waddleLeft, type GateHands, type GateLane, type HandWay } from '@/game/staff/gateHands'
+import { besideWay, evenly } from '@/game/staff/roomyWay'
 
 // (item 1452: the owner's hands went through the bar's gates, the dish cupboard and the sacks by them each time he went out of the kitchen or in)
 // A doorway at (0, 0), out to the room along +z, its leaf's hinge on the -x side, so facing out his right hand's on the side away from it: the two
@@ -184,7 +185,7 @@ feature('老闆走過吧台的閘門，把手收到身前，過了再放下（�
     const way = (over: number) => Array.from({ length: 101 }, (_, i) => frameOf({ ...gateHands(), r: i / 100, l: i / 100, over }, 0, 0, 0))
     /** how near his middle a mitten comes */
     const near = (q: Spot, x: number) => { const a = Math.atan2(x + q.x, HANG.z + q.z); return Math.hypot(x + q.x, HANG.z + q.z) - Math.hypot(WIDE * Math.sin(a), DEEP * Math.cos(a)) }
-    given('兩手偏左、在正前方、偏右', (w) => { w.overs = [-0.5, -0.25, -0.1, 0, 0.1, 0.25, 0.5] })
+    given('兩手偏左、在正前方、偏右', (w) => { w.overs = [-0.65, -0.5, -0.25, -0.1, 0, 0.1, 0.25, 0.5, 0.65] })
     then('收好時手貼在肚子外面', (w) => {
       for (const over of w.overs as number[]) { const f = way(over).at(-1)!; for (const d of [near(f.right, HANG.r), near(f.left, HANG.l)]) { expect(d).toBeGreaterThan(BELLY + 0.005); expect(d).toBeLessThan(BELLY + 0.015) } }
     })
@@ -207,5 +208,96 @@ feature('老闆走過吧台的閘門，把手收到身前，過了再放下（�
       const lane = laneOf(TILL), at = (z: number, side: number) => lane.beside[side][Math.round(-z / BESIDE.step)]
       for (let z = -4.8; z < -0.4; z += 0.1) expect([at(z, 0), at(z, 1)], `離門 ${(-z).toFixed(1)}`).toEqual([1, 0])
     })
+  })
+})
+
+// (item 1458) his own way across the kitchen: from his place, facing the fire (-z before him), out backwards from its notch and round into the aisle
+// behind his table, along it (+x), then up by the warmer, 0.73 off it, to the gate
+const NOTCH: Box[] = [{ name: '爐台這頭', x0: 0.66, x1: 2.57, z0: -2, z1: 0 }, { name: '爐台那頭', x0: -2.5, x1: -0.66, z0: -2, z1: 0 }, { name: '備餐檯', x0: 0.47, x1: 2.5, z0: 1.07, z1: 1.8 },
+  { name: '保溫座', x0: 3.85, x1: 4.85, z0: -4, z1: 0.2 }]
+const OWN: [number, number][] = [[0, -0.35], [0, 0], [0.04, 0.25], [0.14, 0.4], [0.26, 0.49], [0.45, 0.53], [4.6, 0.53], [5.05, 0.5], [5.3, 0.4], [5.45, 0.25], [5.53, 0.05], [5.58, -0.3], [5.58, -4]]
+const wayOf = (way: [number, number][]): HandWay => {
+  const at = evenly(way, BESIDE.step)
+  return { x: Float32Array.from(at, (p) => p[0]), z: Float32Array.from(at, (p) => p[1]), by: besideWay(at, NOTCH, 1, BESIDE.reach, 0.5) }
+}
+type OwnFrame = Frame & { waddle: number; close: number }
+/** him walked along a way of his, turned from `a` to each next stretch of it as quickly as he turns in the shop (rad a second) */
+function walkOwn(own: HandWay | null, way: [number, number][], a: number, free = true, before = false) {
+  const h = gateHands(), dt = 1 / 60, out: OwnFrame[] = []
+  let [x, z] = way[0]
+  for (const [tx, tz] of way.slice(1)) while (Math.hypot(tx - x, tz - z) > 1.5 * dt) {
+    const to = Math.atan2(tx - x, tz - z), d = Math.atan2(Math.sin(to - a), Math.cos(to - a))
+    x += Math.sin(to) * 1.5 * dt; z += Math.cos(to) * 1.5 * dt
+    a += Math.sign(d) * Math.min(6 * dt, Math.abs(d) * Math.min(1, 8 * dt))
+    stepGateHands(h, [], x, z, Math.cos(a), -Math.sin(a), free, dt, own, before)
+    out.push({ ...frameOf(h, x, z, a), waddle: waddleLeft(h), close: closeOn(h, true) })
+  }
+  return out
+}
+const clearOf = (walked: Frame[], by: Box[]) => {
+  for (const f of walked) for (const p of mitts(f)) for (const b of by) {
+    const d = Math.hypot(Math.max(b.x0 - p.x, 0, p.x - b.x1), Math.max(b.z0 - p.z, 0, p.z - b.z1))
+    expect(d, `走到 ${f.x.toFixed(2)}、${f.z.toFixed(2)}，${p.who}碰到${b.name}`).toBeGreaterThan(MITT * SIZE - 0.02)
+  }
+}
+
+feature('老闆走自己的路過廚房，手照路旁的東西收放（第 1458 項）', () => {
+  scenario('從火爐前退出來、轉進走道，手一路不碰到兩旁', ({ given, when, then, and }) => {
+    given('他面向火爐站著，路從爐台的凹處出來，轉進走道', (w) => { w.own = wayOf(OWN) })
+    when('他起步走過去', (w) => { w.walked = walkOwn(w.own as HandWay, OWN, Math.PI) })
+    then('出了凹處以後，兩手都不碰到爐台、備餐檯與保溫座', (w) => clearOf((w.walked as Frame[]).filter((f) => f.z > 0.1 || f.x > 1), NOTCH))
+    and('轉進走道前兩手已經收好', (w) => { const f = (w.walked as Frame[]).find((q) => q.z > 0.4)!; expect([f.r, f.l]).toEqual([1, 1]) })
+    and('走道裡一路收著', (w) => { for (const f of (w.walked as Frame[]).filter((q) => q.x > 0.6 && q.x < 2.4)) expect([f.r, f.l]).toEqual([1, 1]) })
+    and('沿著保溫座走時離它夠遠，手放下來擺動', (w) => { for (const f of (w.walked as Frame[]).filter((q) => q.x > 5.5 && q.z < -1.5)) expect([f.r, f.l]).toEqual([0, 0]) })
+  })
+
+  scenario('還背對著路時，手先收在正前方，轉過來才往要轉去的那側讓', ({ given, when, then, and }) => {
+    given('他面向火爐站著', (w) => { w.own = wayOf(OWN) })
+    when('他起步走過去', (w) => { w.walked = walkOwn(w.own as HandWay, OWN, Math.PI) })
+    then('剛開始轉身時兩手在正前方', (w) => { for (const f of (w.walked as Frame[]).slice(0, 8)) expect(Math.abs(f.over)).toBeLessThan(0.1) })
+    and('走到走道轉角時兩手偏向要轉去的左邊', (w) => {
+      // (facing out from the fire, the way on along the aisle is to his left hand's side)
+      const f = (w.walked as Frame[]).find((q) => q.z > 0.42)!
+      expect(Math.abs(f.over)).toBeGreaterThan(0.3)
+      expect(Math.sign(f.over)).toBe(Math.sign(Math.cos(f.a) * (1 - f.x) - Math.sin(f.a) * (0.53 - f.z)))
+    })
+  })
+
+  scenario('在爐前兩手本來就在身前，出發時直接收著，不先放下', ({ given, when, then, and }) => {
+    given('他面向火爐站著，兩手在爐火上', (w) => { w.own = wayOf(OWN) })
+    when('他起步走過去', (w) => { w.walked = walkOwn(w.own as HandWay, OWN, Math.PI, true, true) })
+    then('從第一步起兩手就在身前，一路到走道都不放下', (w) => { for (const f of (w.walked as Frame[]).filter((q) => q.x < 2.4)) expect([f.r, f.l]).toEqual([1, 1]) })
+    and('手從爐火上緩過來，不是一格就到，四分之一秒內貼緊', (w) => {
+      const close = (w.walked as OwnFrame[]).map((f) => f.close)
+      expect(close[0]).toBeLessThan(0.1)
+      close.slice(1, 12).forEach((c, i) => expect(c - close[i]).toBeLessThan(0.1))
+      expect(close[15]).toBe(1)
+    })
+    and('走在路上兩手才到身前的，照常慢慢收', (w) => {
+      const h = gateHands()
+      w.r = [0, 1, 2, 3].map((i) => { stepGateHands(h, [], 0.6 + i * 0.025, 0.53, 0, -1, true, 1 / 60, w.own as HandWay, i > 1); return h.r })
+      expect(Math.max(...(w.r as number[]))).toBeLessThan(0.3)
+    })
+  })
+
+  scenario('回程照同一條路，左右對調', ({ given, when, then, and }) => {
+    given('只有走道的一側有東西', (w) => { w.way = [[0, 0.53], [5, 0.53]]; w.own = { ...wayOf(w.way as [number, number][]), by: new Uint8Array(Math.round(5 / BESIDE.step) + 1).fill(1, 30, 60) } })
+    when('他走過去，再走回來', (w) => { const way = w.way as [number, number][]; w.out = walkOwn(w.own as HandWay, way, Math.PI / 2); w.back = walkOwn(w.own as HandWay, [...way].reverse(), -Math.PI / 2) })
+    then('去的時候只收右手', (w) => { const f = w.out as Frame[]; expect([Math.max(...f.map((q) => q.r)), Math.max(...f.map((q) => q.l))]).toEqual([1, 0]) })
+    and('回來的時候只收左手', (w) => { const f = w.back as Frame[]; expect([Math.max(...f.map((q) => q.r)), Math.max(...f.map((q) => q.l))]).toEqual([0, 1]) })
+  })
+
+  scenario('比他窄的地方，走路的搖擺收小，過了再恢復', ({ given, when, then, and }) => {
+    given('走道中間有一段只剩他身體的寬度', (w) => { w.way = [[0, 0.53], [6, 0.53]]; w.own = { ...wayOf(w.way as [number, number][]), by: new Uint8Array(101).fill(8 | 3, 45, 60) } })
+    when('他空手走過去，又端著盤子走一次', (w) => { w.walked = [true, false].map((free) => walkOwn(w.own as HandWay, w.way as [number, number][], Math.PI / 2, free)) })
+    then('在那一段裡搖擺不到平常的一半', (w) => { for (const walked of w.walked as OwnFrame[][]) for (const f of walked.filter((q) => q.x > 2.8 && q.x < 3.5)) expect(f.waddle).toBeLessThan(0.5) })
+    and('前後都照常', (w) => { for (const walked of w.walked as OwnFrame[][]) { expect(walked[0].waddle).toBe(1); expect(walked.at(-1)!.waddle).toBe(1) } })
+    and('收與放都慢慢來，一格不超過十分之一', (w) => { for (const walked of w.walked as OwnFrame[][]) walked.forEach((f, i) => { if (i) expect(Math.abs(f.waddle - walked[i - 1].waddle)).toBeLessThan(0.1) }) })
+  })
+
+  scenario('不在自己的路上，手照常擺動', ({ given, when, then }) => {
+    given('他自己的路在走道裡', (w) => { w.own = wayOf(OWN) })
+    when('他在離那條路半公尺外走', (w) => { w.walked = walkOwn(w.own as HandWay, [[1, 1.2], [4, 1.2]], Math.PI / 2) })
+    then('兩手都不收，搖擺也照常', (w) => { for (const f of w.walked as OwnFrame[]) expect([f.r, f.l, f.waddle]).toEqual([0, 0, 1]) })
   })
 })

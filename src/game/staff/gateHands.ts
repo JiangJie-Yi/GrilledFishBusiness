@@ -40,6 +40,15 @@ export function feelBeside(lane: GateLane, taken: (x: number, z: number) => bool
   }
 }
 
+/**
+ * (item 1458) His own way across the kitchen, laid for how wide he is (game/staff/roomyWay), as his hands go by it: places BESIDE.step apart along it
+ * (the world's), and which of them hanging would be in something there, as he goes the way it runs (roomyWay's besideWay: 1 his right, 2 his left), and
+ * with them TIGHT, where there's no room for his waddle. On it, what's beside him is known from it, round its turns before he's at them, and as far
+ * off as it is, not from a doorway's line he's beside
+ */
+export type HandWay = { x: Float32Array; z: Float32Array; by: Uint8Array }
+export const TIGHT = 8
+
 /** his hands going in and out: one of these for each figure of his */
 export type GateHands = {
   /** how far in each is, 0 as it hangs to 1 before his belly, even in time (eased where it's drawn: gateHandAt) */
@@ -48,10 +57,14 @@ export type GateHands = {
   keepR: number; keepL: number
   /** how far round his belly the two are from straight before him (rad), off the leaf or whatever he's turned toward: under 0 to his left */
   over: number
+  /** how far his waddle's held back for it being TIGHT, 0 to 1 (waddleLeft) */
+  tight: number
+  /** set off with them before him as it is: how much of their way over from there's left, 1 to 0 (closeOn) */
+  off: number
   /** where he was, and how fast he was going */
   x: number; z: number; vx: number; vz: number
 }
-export const gateHands = (): GateHands => ({ r: 0, l: 0, keepR: 0, keepL: 0, over: 0, x: NaN, z: NaN, vx: 0, vz: 0 })
+export const gateHands = (): GateHands => ({ r: 0, l: 0, keepR: 0, keepL: 0, over: 0, tight: 0, off: 0, x: NaN, z: NaN, vx: 0, vz: 0 })
 
 /**
  * When: wanted in from so long before he'd be there (`look`, seconds: they take their time coming in) and so far (`ahead`: they swing ahead of him,
@@ -66,12 +79,21 @@ const WHEN = { look: 0.44, ahead: 0.34, keep: 0.3, inS: 0.4, lateS: 0.25, outS: 
  * Which way round his belly, as he holds them there: in the doorway, to the middle of what its open leaf leaves clear (`before`: how far before his
  * middle they are, the world's), from wherever he's walking across it; coming onto its line at a slant, turned toward something beside it, the way
  * he's going to turn (so far round, turned square to it: they were against the dish cupboard's drawers, straight before him there). No further
- * than `most`, and no quicker than a share of the way a second, `rate`
+ * than `most`, and no quicker than a share of the way a second, `rate`. Item 1458: on his own way, to where it goes on before him, no further than
+ * `round` (straight before him as he came out from the fire and turned, they were in the serving counter across the aisle); but straight before him
+ * while that's `about` or more round from there, turning about as he sets off (over to one side in his notch by the fire, the hand that goes across
+ * him was in its corner)
  */
-const OVER = { before: 0.53, turned: 0.55, most: 0.5, rate: 9 } as const
+const OVER = { before: 0.53, turned: 0.55, most: 0.5, rate: 9, round: 0.65, about: 2 } as const
+/** (item 1458) his waddle where it's TIGHT: so much of its rock and its squash held back, over so long (s), from so long before he's there */
+const CAREFUL = { by: 0.7, s: 0.4, look: 0.35 } as const
+/** (item 1458) and setting off with them before him, they go over from there to where he has them drawn in this long (s) */
+const OFF_S = 0.2
 /** further than this in a frame he's been put there, not walked; slower than this (a second) he's stood */
 const LEAP = 0.6, STOOD = 0.15
 const RIGHT = 1, LEFT = 2, DOOR = 4
+/** as near his own way as this, he's walking it */
+const ON_WAY = 0.25
 
 /**
  * What's about a place on a lane: something beside it on his right or his left (his right hand's side to the lane's far side from the hinge, `side`
@@ -85,26 +107,62 @@ function about(lane: GateLane, x: number, z: number, side: number) {
   return door | (lane.beside[side > 0 ? 1 : 0][i] ? RIGHT : 0) | (lane.beside[side > 0 ? 0 : 1][i] ? LEFT : 0)
 }
 
+/** which of his way's places he's at, (x, z); -1, none of them as near as ON_WAY */
+function placeOn(way: HandWay, x: number, z: number) {
+  let at = -1, best = ON_WAY * ON_WAY
+  for (let i = 0; i < way.x.length; i++) {
+    const dx = way.x[i] - x, dz = way.z[i] - z, d = dx * dx + dz * dz
+    if (d < best) { best = d; at = i }
+  }
+  return at
+}
+/** what's by his way as he sees it, his right hand to its right (`side` over 0) or, coming back along it, to its left */
+const asHis = (by: number, side: number) => (side > 0 ? by & (RIGHT | LEFT) : (by & RIGHT ? LEFT : 0) | (by & LEFT ? RIGHT : 0))
+
 const towards = (v: number, keep: number, late: number, dt: number) => Math.min(1, Math.max(0, v + (keep > 0 ? dt / (late ? WHEN.lateS : WHEN.inS) : -dt / WHEN.outS)))
 /**
  * A frame of it: he's at (x, z), his right hand's side toward (rx, rz) (a unit long), his hands `free` or with something in them (then neither's
- * wanted in: they're where that has them)
+ * wanted in: they're where that has them); `own`, his own way across the kitchen; `before`, they're before him as it is, at the fire: setting off
+ * along his own way with them so, they're in at once (let down first, and drawn in again as he turned, the one was in the cook table's side)
  */
-export function stepGateHands(h: GateHands, lanes: readonly GateLane[], x: number, z: number, rx: number, rz: number, free: boolean, dt: number) {
+export function stepGateHands(h: GateHands, lanes: readonly GateLane[], x: number, z: number, rx: number, rz: number, free: boolean, dt: number, own: HandWay | null = null, before = false) {
   if (dt <= 0) return
+  const stood = Math.hypot(h.vx, h.vz) <= STOOD
   const dx = x - h.x, dz = z - h.z, walked = dx * dx + dz * dz < LEAP * LEAP
   h.vx = walked ? dx / dt : 0; h.vz = walked ? dz / dt : 0
   h.x = x; h.z = z
+  h.off = Math.max(0, h.off - dt / OFF_S)
   // (where he'll be by the time they're in; stood still, where he is)
   const pace = Math.hypot(h.vx, h.vz), on = pace > STOOD ? WHEN.look + WHEN.ahead / pace : 0
-  let want = 0, here = 0, over = 0
+  let want = 0, here = 0, over = 0, tight = -1
+  const at = own ? placeOn(own, x, z) : -1
+  if (own && at >= 0) {
+    const last = own.x.length - 1, a = Math.max(0, at - 1), b = Math.min(last, at + 1), tx = own.x[b] - own.x[a], tz = own.z[b] - own.z[a]
+    const side = (rx * tz - rz * tx) / (Math.hypot(tx, tz) || 1)
+    if (Math.abs(side) >= WHEN.along) {
+      // (along it the way he's going, round its turns; stood still, the way he faces)
+      const go = (on ? h.vx * tx + h.vz * tz : side) < 0 ? -1 : 1, far = Math.round((on * pace) / BESIDE.step)
+      const soon = on ? Math.round((CAREFUL.look * pace) / BESIDE.step) : 0
+      let w = own.by[at]
+      if (free) here = asHis(w, side)
+      if (w & TIGHT) tight = 1
+      for (let k = 1, i = at + go; k <= far && i >= 0 && i <= last; k++, i += go) { w |= own.by[i]; if (k <= soon && own.by[i] & TIGHT) tight = 1 }
+      if (free) want = asHis(w, side)
+      if (before && stood && want) { h.off = 1; if (want & RIGHT) h.r = 1; if (want & LEFT) h.l = 1 }
+      const i = Math.min(last, Math.max(0, at + go * Math.round(OVER.before / BESIDE.step))), nx = own.x[i] - x, nz = own.z[i] - z, turn = Math.atan2(nx * rx + nz * rz, nz * rx - nx * rz)
+      if (nx * nx + nz * nz > ON_WAY * ON_WAY && Math.abs(turn) < OVER.about) over = Math.min(OVER.round, Math.max(-OVER.round, turn))
+    }
+  }
+  h.tight = Math.min(1, Math.max(0, h.tight + (tight * dt) / CAREFUL.s))
+  // (on his own way, only the doorway itself of what a gate's line has)
+  const only = at >= 0 ? DOOR : RIGHT | LEFT | DOOR
   if (free) for (let i = 0; i < lanes.length; i++) {
     const lane = lanes[i], side = rx * lane.offX + rz * lane.offZ
     if (Math.abs(side) < WHEN.along) continue
     // (and half way there: at a slant, he's across the line in less than that)
-    let w = about(lane, x, z, side)
+    let w = about(lane, x, z, side) & only
     here |= w
-    if (on) w |= about(lane, x + h.vx * on / 2, z + h.vz * on / 2, side) | about(lane, x + h.vx * on, z + h.vz * on, side)
+    if (on) w |= (about(lane, x + h.vx * on / 2, z + h.vz * on / 2, side) | about(lane, x + h.vx * on, z + h.vz * on, side)) & only
     if (!w) continue
     want |= w
     // (`to`: how far he's turned to the side away from the hinge, under 0 to the hinge's; nothing beside it there, it's no matter)
@@ -133,6 +191,10 @@ const IN = { up: 0.37, by: 0.2545, wide: 0.064, deep: 0.047, apart: 0.36, close:
  * deeper in him anywhere on it than where it hangs */
 const WAY = { up: 2.2, out: 0.04 } as const
 const ease = (k: number) => { const t = Math.min(1, Math.max(0, k)); return t * t * (3 - 2 * t) }
+/** (item 1458) how much of his waddle's left him: where it's TIGHT, rocked from side to side and squashed wide, he was that much further in what's by him */
+export const waddleLeft = (h: GateHands) => 1 - CAREFUL.by * ease(h.tight)
+/** how close a hand's to be kept on its way in, 0 to 1 (eased after it, it cut in through his side; item 1458: but over from before him, eased) */
+export const closeOn = (h: GateHands, right: boolean) => Math.min(1, (right ? h.r : h.l) * 4) * (1 - h.off)
 /** how much of his walk's swing is left in a hand so far in: gone by the time it's up */
 export const swingLeft = (k: number) => 1 - ease(k * WAY.up)
 /** where his right hand or his left is now, from where it hangs, into `out` */

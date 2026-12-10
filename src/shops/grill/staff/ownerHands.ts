@@ -6,6 +6,7 @@ import { BESIDE, feelBeside, gateHandAt, gateLane, stepGateHands, swingLeft, typ
 import { BAR_BASE_Z, BAR_GATES, BOSS_BED, FIRE_SHIFT, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, KITCHEN_ROUTE, gateOf } from '@/shops/grill/bar'
 import { positionOf } from '@/shops/grill/edit'
 import { fromBar } from '@/shops/grill/roasting/kitchen'
+import { OWNER_WAY } from './ownerWay'
 
 /** the doorways, as made in a frame (Roasting's), and when what's beside each was last felt for (ms) */
 const DOORS = { frame: null as THREE.Object3D | null, lanes: [] as GateLane[], felt: [] as number[] }
@@ -35,8 +36,10 @@ function taken(x: number, z: number) {
   return KITCHEN_ROUTE.inside!(DOORS.frame!.worldToLocal(AT).add(FIRE_SHIFT).sub(GRILL_OFFSET).divideScalar(GRILL_SCALE).setY(0)) > 0
 }
 
-/** a frame of it for one of his figures: where he is, his right hand's side (a unit long), both the world's; whether his hands are free */
-export function atGates(h: GateHands, x: number, z: number, rx: number, rz: number, free: boolean, dt: number) {
+/** a frame of it for one of his figures: where he is, his right hand's side (a unit long), both the world's; whether his hands are free; and whether
+ * he's on his way somewhere, not on his round by the fire (item 1458: on his own way across the kitchen, by what's beside that), his hands `before`
+ * him as it is */
+export function atGates(h: GateHands, x: number, z: number, rx: number, rz: number, free: boolean, dt: number, going = true, before = false) {
   const f = BOSS_BED.frame
   if (f && DOORS.frame !== f) { DOORS.frame = f; DOORS.lanes = lanesIn(f); DOORS.felt = DOORS.lanes.map(() => -Infinity) }
   // (only as he walks there: by then the way he's on has had the kitchen's pieces looked at, all of them in)
@@ -49,7 +52,7 @@ export function atGates(h: GateHands, x: number, z: number, rx: number, rz: numb
     lane.leaf = leafOut(k) * GRILL_SCALE
     feelBeside(lane, taken, KEPT_OFF)
   }
-  stepGateHands(h, DOORS.lanes, x, z, rx, rz, free, dt)
+  stepGateHands(h, DOORS.lanes, x, z, rx, rz, free, dt, going ? OWNER_WAY.hands : null, before)
 }
 
 const IN = new THREE.Vector3()
