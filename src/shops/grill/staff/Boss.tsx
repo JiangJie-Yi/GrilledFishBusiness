@@ -20,8 +20,8 @@ import { getLights } from '@/scene/render/lightsStore'
 import { BOARD_CLEAN_S, boardDirt, fireAct, shutAct } from '@/game/staff/bossChores'
 import { DrinkBottle } from '@/shops/grill/dining/bottles'
 import { STAFF_W } from '@/shops/grill/dining/staffDoor'
-import { atStair, carryTiltAt, drawnInTurn, onStair, shadowsCast, staffDoorOf, stairTurn, stairWayDown, stairWayUp } from '@/shops/grill/staff/stairTrip'
-import { STAIR_LOAD } from '@/game/staff/stairWay'
+import { atStair, carryTiltAt, drawnInTurn, heelLiftAt, onStair, shadowsCast, staffDoorOf, stairTurn, stairWayDown, stairWayUp } from '@/shops/grill/staff/stairTrip'
+import { STAIR_GAIT, STAIR_LOAD, bounceLeft, type StairGait } from '@/game/staff/stairWay'
 import { stirCover } from '@/game/staff/sleepQuilt'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
 import { BAR_GATES, BOSS_BED, CAT_FEED, CAT_FIGHT, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, OWNER_GRILL, OWNER_OUT, SEATS_SAT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
@@ -2599,6 +2599,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     let stairBack = -Infinity
     // (item 1366: and his futon in his arms up it: how far into the stair's lean and tip he is (stairWay's carryTilt), none off it)
     let stairCarry = 0
+    // (item 1440: and how he hops up it or down it, a hop a tread (stairWay's STAIR_GAIT); leant back with his futon, a heave a tread)
+    let stairGait: StairGait = STAIR_GAIT.owner
     // (item 659: on his way home from where he was put down: the others give him room)
     // (item 1213: and on his way to the till after closing)
     // (item 1204: and on his way out to a cat at the door, and crouched by it there)
@@ -3248,10 +3250,12 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         if (dr?.stair && m.parent) {
           const door = staffDoorOf(m)
           if (door) {
-            onStair(door, m.parent, p, ON_STAIR); stairBack = ON_STAIR.back
+            const loaded = futonOn && dr.stair === 'up'
+            if (loaded) stairGait = STAIR_GAIT.load
+            onStair(door, m.parent, p, ON_STAIR, stairGait); stairBack = ON_STAIR.back
             if (stairBack > 0) { p.y = ON_STAIR.y; was.y = p.y }
             // (his futon in his arms up it: leant back, it tipped up, as the stair rises under it)
-            if (futonOn && dr.stair === 'up') stairCarry = carryTiltAt(door, stairBack, HELD.near, HELD_LONG)
+            if (loaded) stairCarry = carryTiltAt(door, stairBack, HELD.near, HELD_LONG)
           }
         }
         s.stride += p.distanceTo(was)
@@ -4017,8 +4021,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     if (!tall.current) { const bx = new THREE.Box3().setFromObject(m); if (!bx.isEmpty()) tall.current = bx.max.y - bx.min.y }
     if (tall.current && m.visible && !(stairBack > 0)) footDust(steps.current, m.getWorldPosition(FEET), moving ? Math.min(1, 0.6 + speed * 0.4) : 0, tall.current, dt, 'boss')
     const run = speed > 1
-    // (item 1366: on the stair, his hop a tread is his step up)
-    const bob = moving && !(stairBack > 0) ? Math.abs(Math.sin(step * Math.PI)) * (run ? 0.055 : 0.035) : 0
+    // (item 1366: on the stair, his hop a tread is his step up; item 1440: his bounce less and less coming to it, not cut off in the doorway)
+    const bob = moving ? Math.abs(Math.sin(step * Math.PI)) * (run ? 0.055 : 0.035) * bounceLeft(stairBack) : 0
     const squash = moving ? 1 - Math.abs(Math.cos(step * Math.PI)) * 0.04 : 1 + Math.sin(T * 1.6) * 0.012
     b.position.y = bob
     b.position.z = 0
@@ -4039,6 +4043,10 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     b.rotation.x -= stairLeant.current
     b.rotation.x += (lean - b.rotation.x) * Math.min(1, dt * 8)
     b.rotation.x += leanUp; stairLeant.current = leanUp
+    // (item 1440: leant by the staff's door and the stair's foot, rocked onto the back of his round foot (leant forward, its front), not about
+    // its middle: up off the floor by as much of it as was in it, his futon with him (futonHeld))
+    const stairDoor = stairOn ? staffDoorOf(m) : null
+    if (stairDoor) b.position.y += heelLiftAt(stairDoor, m, stairBack, b.rotation.x, stairGait)
     // (item 1225: at his cook table for the plate, from there turning square to it till his hands are back at his sides from it, still where
     // he stands: his idle sway tipped his head 2 cm into his right hand's way up past it)
     const atPlate = bedOn && !!ct && ((bd.phase === 'toCat' && ct.grab < CAT_GRAB_S && bd.d >= ct.at - 1e-6) ||
