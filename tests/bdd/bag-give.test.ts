@@ -71,8 +71,8 @@ feature('外帶袋從櫃台沒有隔板的那一端遞給客人（第 1409 項�
   })
   scenario('客人把袋子收回身邊，不碰到櫃台，也不碰到自己的臉', ({ given, then, and }) => {
     // 大人站在付錢的位置（地板比檯面低 78 公分）：頭連頭髮左右各 24.7、前後各 23.5、上下各 22 公分，手收在身體右前側
-    const size = 0.642, head: Pt = [-0.661, -0.09, -0.83], r = [0.247, 0.22, 0.235], c = carriedAt(size)
-    const rest: Pt = [-0.661 + c[0] * size, -0.78 + (c[1] + 0.11) * size, -0.847 + c[2] * size], way = takeWay(rest, -0.661, size), at: [number, number, number][] = []
+    const size = 0.823, head: Pt = [-0.661, -0.09, -0.83], r = [0.247, 0.22, 0.235], c = carriedAt(size)
+    const rest: Pt = [-0.661 + c[0] * size, -0.78 + (c[1] + 0.02) * size, -0.847 + c[2] * size], way = takeWay(rest, -0.661, size), at: [number, number, number][] = []
     given('客人的手從櫃台上把袋子帶回來，一路分成 80 格', () => { for (let i = 0; i <= 80; i++) at.push([...alongWay(way, i / 80, [0, 0, 0])] as [number, number, number]) })
     then('袋子先退出檯面，才往下放', () => {
       for (const p of at) expect(into(['袋子', p[0] - 0.053, p[0] + 0.053, p[1] - 0.205, p[1] + 0.01, p[2] - 0.077, p[2] + 0.077], ['檯面', -0.93, 0.37, -0.69, 0, -0.465, 0.455])).toBeLessThan(0)
@@ -86,11 +86,12 @@ feature('外帶袋從櫃台沒有隔板的那一端遞給客人（第 1409 項�
     and('最後手停在身體旁邊', () => { at.at(-1)!.forEach((x, c) => expect(x).toBeCloseTo(rest[c], 6)) })
   })
   scenario('客人提著袋子走，不陷進身體、不拖地，也走得出門', ({ then, and }) => {
-    const SIZES = [0.45, 0.55, 0.642, 0.72]
+    // （小朋友、阿嬤、大人）
+    const SIZES = [0.642, 0.765, 0.823]
     then('袋子在身體（半徑 0.26 倍身長單位）外面', () => {
-      for (const s of SIZES) { const [x, , z] = carriedAt(s); expect(Math.hypot(Math.max(0, Math.abs(x) - 0.053 / 0.642), Math.max(0, z - 0.077 / 0.642))).toBeGreaterThan(0.25) }
+      for (const s of SIZES) { const [x, , z] = carriedAt(s); expect(Math.hypot(Math.max(0, Math.abs(x) - 0.053 / s), Math.max(0, z - 0.077 / s))).toBeGreaterThan(0.25) }
     })
-    and('袋底離地至少 2 公分，小朋友也一樣', () => { for (const s of SIZES) expect((carriedAt(s)[1] + 0.11) * s - BAG_GRIP).toBeGreaterThan(0.02) })
+    and('袋底離地超過 10 公分（收銀台前的地板邊有這麼高），小朋友也一樣', () => { for (const s of SIZES) expect((carriedAt(s)[1] + 0.02) * s - BAG_GRIP).toBeGreaterThan(0.1) })
     and('袋子外側離身體中心不超過拉門開口的一半（28.5 公分）', () => { for (const s of SIZES) expect(Math.abs(carriedAt(s)[0]) * s + 0.053).toBeLessThan(0.285) })
   })
   scenario('整段動作是連續的，人和袋子都不會一格跳過去', ({ then, and }) => {

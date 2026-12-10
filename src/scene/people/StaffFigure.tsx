@@ -978,6 +978,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
        * moves something in their hands to swing it with their step (the stock keeper's bin bag) */
       stepPh?: number
       walkK?: number
+      /** (item 1431) how far they're leant forward, all of them, about their feet (radians): set here every frame, for how high they stand on the
+       * door's steps (guestbar/doorStand) */
+      tilt?: number
       sweep?: number; broom?: boolean; scrub?: number; shape?: number
       /** (item 1304) the broom laid over the pan as it's taken up off the stand or put back (0 hanging from the hand .. 1); the pan tipped
        * over the can (0 level .. 1); the two put down beside them while they wipe the floor after sweeping */
@@ -1180,6 +1183,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // put down at their side (wiping) in and out of the boards, 0.7 cm)
     const down = bend.current / STAFF_STOOP, tip = fig.body.rotation.x
     fig.body.rotation.x = tip * (1 - down)
+    if (job) job.tilt = fig.body.rotation.x
     fig.body.rotation.z *= 1 - down
     fig.body.position.y *= 1 - down
     if (fig.waist) fig.waist.rotation.x = bend.current + tip * down

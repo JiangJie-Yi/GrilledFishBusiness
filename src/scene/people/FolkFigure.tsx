@@ -1,6 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { GUEST_FACES, LOOKS, guestFaceStrip, guestFrame, type FaceKind, type GuestFace } from './faceSheet'
 import { PHONE_OUT_S, phoneBeat, unit2, type PhoneAt, type PhoneBeat } from '@/game/guests/phoneBeats'
+import { FOLK_STANCE, hungOn, thanksLean } from '@/game/world/doorGround'
 import { HANDS_BUSY, coverOf, handsBusy, pastimeOf, readBeat, readingOf, READ_OUT_S, type Pastime, type ReadAt, type Reading } from '@/game/guests/pastime'
 import { faceNow, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
 import { GAZE, LATE } from '@/game/world/shopState'
@@ -27,9 +28,9 @@ import type { Mood } from './people'
 import { warmLater } from '@/scene/render/Prewarm'
 import { crownOf, puffBurst } from './angerPuffs'
 import { OVERHEAD_MARKS } from './overheadMarks'
-import { VINYL } from '@/game/guests/rainGear'
+import { UMB_HAND, VINYL, furledHold, turnOverY } from '@/game/guests/rainGear'
 import { hairUnderHelmet } from '@/game/guests/helmetHair'
-import { ROD_TIP, canopyScale, coatPictures, rainMats, useKasa, type GearAt } from './rainGear3D'
+import { ROD_TIP, TIP_END, canopyScale, coatPictures, rainMats, useKasa, type GearAt } from './rainGear3D'
 
 /*
  * A customer in the boss's style (blender/folk.py: public/models/folk.glb): an Overcooked cook's big round head on a short plump body, no
@@ -84,6 +85,9 @@ const NECK = new THREE.Vector3(0, 0.56, 0)
 const REST = { L: new THREE.Vector3(-0.31, 0.26, 0.05), R: new THREE.Vector3(0.31, 0.26, 0.05) }
 /** (item 676) where each hand hangs at their side (the body's frame): for whoever moves them to look whether it's up against something */
 export const FOLK_HAND_REST = REST
+/** (item 1431) how much higher their hands are held over the door's steps, and the hand a briefcase hangs from (their own frame); and the hand with a
+ * takeaway's bag for each radian of their bow of thanks */
+const HAND_OVER = 0.03, CASE_OVER = 0.11, BAG_OVER = 0.35
 /** (item 1335) where the hands go this frame (the body's frame), worked out in these, not in two new vectors a customer a frame: each
  * customer's frame runs to its end before the next one's, and what's in them is copied out (onto the hands, into SIP_FROM), never kept.
  * Not REST's own: roundFront writes into these while it reads REST */
@@ -531,7 +535,9 @@ const PH_HOLD = new THREE.Vector3(0.099, 0.444, 0.29)
 // the head while it's open over them (its shaft leant in over the head); furled and turned over, tip down, at the shoulder; out to the
 // stand, high over it (UMB_LIFT: its point clear of the rim), then down into it. The raincoat: both hands to its collar, spread out and back
 // as it's shrugged off (or on), together in front folding it
-const UMB_OVER = new THREE.Vector3(-0.27, 0.86, 0.12), UMB_CARRY = new THREE.Vector3(-0.26, 0.58, 0.16), UMB_LIFT = 0.3
+const UMB_OVER = new THREE.Vector3(-0.27, 0.86, 0.12), UMB_LIFT = 0.3
+/** (item 1431) how far off the floor its point's carried, furled (the bar's units): as far as a shake takes it down */
+const UMB_OFF = 0.03
 const COAT_AT = {
   collarL: new THREE.Vector3(-0.12, 0.55, 0.24), collarR: new THREE.Vector3(0.12, 0.55, 0.24),
   spreadL: new THREE.Vector3(-0.38, 0.47, -0.06), spreadR: new THREE.Vector3(0.38, 0.47, -0.06),
@@ -1217,6 +1223,13 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
   useEffect(() => () => releaseFigure(fig.root), [fig])
   // (item 1332: their hands' business let go of with them)
   useEffect(() => () => { HANDS_BUSY.delete(id) }, [id])
+  // (item 1431: and how far they're leant forward and what hangs low on them, for how high they stand on the door's steps, and how far up they're to hold
+  // their hands there; let go of with them, if it's still theirs (one called off the bench is drawn twice a moment, sat there and setting off))
+  const stance = useMemo(() => ({ tilt: 0, up: 0, hung: hungOn(spec.acc) }), [spec])
+  useEffect(() => {
+    FOLK_STANCE.set(id, stance)
+    return () => { if (FOLK_STANCE.get(id) === stance) FOLK_STANCE.delete(id) }
+  }, [id, stance])
   // (their own material (their clothes, their face, their knit; theirs alone, to fade) and their own colours (skin and hair over the shared
   // shape): made as they're shown and let go as they go, the template's put back (in development every customer left a set behind: the copy
   // that was made twice and dropped))
@@ -1272,6 +1285,11 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
   /** (item 623, part three) their material and their clothes' picture (the raincoat's put in its place while they wear one) */
   const clothes = useRef<{ mat: THREE.MeshToonMaterial; outfit: THREE.Texture | null } | null>(null)
   const kasa = useKasa()
+  /** (item 1431) how they carry an umbrella furled, tip down (game/guests/rainGear's furledHold): how long it is, where the hand is, how far back it's leant */
+  const umbHeld = useMemo(() => {
+    const long = TIP_END * gearScale, h = furledHold(long, UMB_OFF * gearScale)
+    return { long, back: h.back, at: new THREE.Vector3(UMB_HAND.x, h.y, UMB_HAND.z) }
+  }, [gearScale])
   /** the umbrella (its rod, its canopy on a pivot at the rod's tip, scaled about it to furl it) and the folded coat: their own meshes of the
    * shared shapes and materials, hidden till there's one; none casts a shadow */
   /** (item 1138) where their briefcase and folded raincoat last lay by the stool, in the world (kept as they sit), for while they're away */
@@ -1559,8 +1577,9 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
     // (leaning in to reach their plate, if it's further than the arm goes (below))
     eatLean.current += ((eating && !walking ? leanWant.current : 0) - eatLean.current) * follow(dt, 4)
     // (item 1134: and a little bow of thanks, when asked (a takeaway's bag in hand): down, a beat, up)
-    const bk = bow?.() ?? 0
-    b.rotation.x = walk * 0.08 + eatLean.current + phoneLean.current + (bk > 0 && bk < 1 ? Math.sin(Math.PI * bk) * 0.24 : 0)
+    const thanks = thanksLean(bow?.() ?? 0)
+    b.rotation.x = walk * 0.08 + eatLean.current + phoneLean.current + thanks
+    stance.tilt = b.rotation.x
     // (talking to the one they came with: turned toward them)
     const turn = !walking && talk && !eating ? talk * 0.35 : 0
     b.rotation.y += (turn - b.rotation.y) * follow(dt, 4)
@@ -1672,6 +1691,8 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
       const lp = HAND_AIM.L.copy(REST.L), rp = HAND_AIM.R.copy(REST.R)
       let lr = 0, rr = 0
       if (walking) { lp.z += swing; rp.z -= swing }
+      // (item 1431: up a little over the door's steps, the one with a briefcase well up: held at their side as ever, it went 0.07 into the step ahead)
+      if (walking) { lp.y += HAND_OVER * stance.up; rp.y += (spec.briefcase ? CASE_OVER : HAND_OVER) * stance.up }
       if (eating && !sipping) {
         // (the right hand, the chopsticks in it, through a bite's beats (above): the food on their plate, by the mouth, resting between; the
         // left resting on the bar's edge (it held up a bowl, which nobody could make out))
@@ -1722,6 +1743,8 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
         lp.copy(REST.L).lerp(CLASP_L, sk); rp.copy(REST.R).lerp(CLASP_R, sk)
         lr = rr = -0.35 * sk
       }
+      // (item 1431: and no lower than that whatever the hand's at: into their pocket for their phone, the briefcase in it went 0.04 into the edge by the till)
+      if (walking && spec.briefcase) rp.y = Math.max(rp.y, REST.R.y + CASE_OVER * stance.up)
       if (pose === 'Fetch') { rp.set(0.16, 0.52, 0.38); rr = -1.2 }
       // (washing their hands at a basin: both out in front, rubbing round each other under the tap)
       if (pose === 'Wash') {
@@ -1814,7 +1837,8 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
       }
       // (item 1332: not while it's at their phone or what they read: a drink by them, their right hand was put here, still, all the while they
       // were at their phone, the screen never touched)
-      if (held && !eating && !sipping && !pb && !rb) { if (heldAt) lp.copy(heldAt); else lp.set(-0.22, 0.34, 0.2); lr = -0.3 }
+      // (item 1431: up with their bow of thanks, a takeaway's bag in it)
+      if (held && !eating && !sipping && !pb && !rb) { if (heldAt) lp.copy(heldAt); else lp.set(-0.22, 0.34, 0.2); lp.y += BAG_OVER * thanks; lr = -0.3 }
       // (item 1134: their right hand out before them for what's handed to them (a takeaway's bag over the till), and back)
       const rk = reachOut?.() ?? 0
       tillRiseWant.current = 0
@@ -1846,7 +1870,8 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
       // high over it and down into it (or out of it); a raincoat at the step: the hands at its collar, spread as it's shrugged, folding it)
       if (ga && ga.umb >= 0) {
         const p = ga.pose, fl = p.flip * p.flip * (3 - 2 * p.flip)
-        lp.copy(UMB_OVER).lerp(UMB_CARRY, fl)
+        lp.copy(UMB_OVER).lerp(umbHeld.at, fl)
+        lp.y = turnOverY(UMB_OVER.y, umbHeld.at.y, umbHeld.long, fl)
         lp.y -= 0.035 * p.shake
         if (p.reach > 0 && ga.standAt) {
           fig.body.worldToLocal(GEAR_V.copy(ga.standAt))
@@ -1950,7 +1975,8 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
       if (showUmb && ga) {
         const p = ga.pose, fl = p.flip * p.flip * (3 - 2 * p.flip), m = rainMats()
         rain.root.scale.setScalar(gearScale)
-        rain.root.rotation.set(Math.PI * fl + 0.12 * (1 - fl), 0, -0.32 * (1 - fl))
+        // (upright again over the stand)
+        rain.root.rotation.set((Math.PI + umbHeld.back * (1 - p.reach)) * fl + 0.12 * (1 - fl), 0, -0.32 * (1 - fl))
         canopyScale(p.open, rain.pivot.scale)
         const mat = ga.umb === VINYL && p.open > 0.3 ? m.vinylOpen : m.canopy[ga.umb]
         if (rain.canopy.material !== mat) rain.canopy.material = mat

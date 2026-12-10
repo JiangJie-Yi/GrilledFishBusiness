@@ -147,9 +147,11 @@ export const TAKE_AT: Pt = [OPEN_END[0], OPEN_END[1] + BAG_GRIP, OPEN_END[2] - H
 /**
  * Their hand with it at their side, in their own measure (`size`: that in the till's frame), the bag hung from it (its half width 0.053 and half length
  * 0.077): before their right hip, clear of their robe (0.26 round; 5 cm in it, hung at their side: the front door opens no wider than
- * would let it by there), and for a small one high enough that its foot's off the floor
+ * would let it by there); as high as keeps its foot CARRY_UP over theirs, whatever their size (item 1431: over the room's floor by the till, 0.1 up;
+ * hung as high by all, it was 0.04 in it, a child's 0.06)
  */
-export const carriedAt = (size: number): Pt => [-0.26, Math.max(0.34, (BAG_GRIP + 0.03) / size - 0.11), 0.3]
+const CARRY_UP = 0.115
+export const carriedAt = (size: number): Pt => [-0.26, (BAG_GRIP + CARRY_UP) / size - 0.02, 0.3]
 /** and back with it to there (`rest`), their hand's way: back off the counter at its height and out past their head's side (`x`, their own place), down
  * beside it, then in (straight in to their side and then down, it came down through their cheek; before their face there's no room, the counter's front
  * 11 cm from it) */

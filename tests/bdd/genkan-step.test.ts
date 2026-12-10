@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { newStepTurn, stepFrame, waitsForStep, type StepTurn } from '@/game/guests/genkanStep'
+import { holdOn, newStepTurn, stepFrame, waitsForStep, type StepTurn } from '@/game/guests/genkanStep'
 
 // (item 414: found by the crowd audit, two customers stood at the genkan's step in each other changing their shoes)
 // (a customer's way: the step 1.0 along it, their stop there 1.2 long (in the walk's units), a body's length 0.6)
@@ -67,6 +67,31 @@ feature('玄關台階一次站一位客人', () => {
     and('第三位往前走，補到離台階一個身位的地方再停', () => {
       expect(w.now[3]).toBe(false)
       expect(frame(w.t, { 2: AT + 0.2, 3: AT - GAP })[3]).toBe(true)
+    })
+  })
+
+  scenario('畫面每一格長短不一，在隊伍裡等的人還是站在原地，不會前後抖', ({ given, when, then, and }) => {
+    // (as the shop walks them: this frame's time on, what they were held for the frame before taken back, then whether they wait)
+    const V = 1.3, FRAMES = [1 / 60, 1 / 30, 1 / 60, 1 / 20, 1 / 30, 1 / 60, 1 / 10, 1 / 60]
+    const t = newStepTurn(), one = { t: 0, hold: 0, held: false }, at: number[] = []
+    let n = 0, first = AT - 0.5
+    const next = (firstGoes: number) => {
+      const went = FRAMES[n++ % FRAMES.length]
+      first += firstGoes
+      one.t += went
+      if (one.held) { one.held = false; one.hold = holdOn(one.hold, went) }
+      const d = (one.t - one.hold) * V - 0.4
+      one.held = frame(t, { 1: first, 2: d })[2]
+      return d
+    }
+    given('第一位在台階上脫鞋，第二位從門口走過來', () => { frame(t, { 1: first }); while (!one.held && n < 200) next(0); expect(one.held).toBe(true) })
+    when('他在後面一個身位等了一百格，每格 10 到 60 分之一秒不等', () => { for (let i = 0; i < 100; i++) at.push(next(0)) })
+    then('他一直站在同一個地方', () => expect(Math.max(...at) - Math.min(...at)).toBeLessThan(1e-9))
+    and('離台階還有一個身位，最多差一格走的路', () => { expect(at[0]).toBeGreaterThanOrEqual(AT - GAP); expect(at[0]).toBeLessThan(AT - GAP + V / 10) })
+    and('第一位走上去以後，他從那裡接著往前走', () => {
+      next(HOLD + 1)
+      const a = next(0), b = next(0)
+      expect(a).toBeGreaterThan(at[0]); expect(b).toBeGreaterThan(a); expect(b - at[0]).toBeLessThan(V / 5)
     })
   })
 

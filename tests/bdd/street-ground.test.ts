@@ -1,5 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
+import { DOOR_STOPS } from '@/game/world/doorGround'
 import { DOOR_LANE, GRILL_COUNTERS, doorAt, genkanY } from '@/shops/grill/bar'
 
 // (item 1189, the owner's 「人會浮空」: a rider out before the shop at night, as high as the shop's floor, over the street's earth)
@@ -10,8 +11,8 @@ const at = (x: number, z: number) => genkanY(cs, doorAt(cs, x, z))
 feature('店門外的人站在地面上，不浮空（第 1189 項）', () => {
   scenario('第二位外帶客在門外旁邊等的位置，跟街上同一個高度', ({ given, then }) => {
     given('客人從街上出現的地方（門前步道的盡頭）的高度', (w) => { w.street = at(DOOR_LANE.x, DOOR_LANE.street) })
-    then('門外旁邊那個等候位置（步道旁 0.5、門外 1.4，guestbar/service 的 TAKEOUT_OUT_X、TAKEOUT_OUT_Z）站在地面上', (w) => {
-      expect(at(DOOR_LANE.x + 0.5, 1.4)).toBeCloseTo(w.street, 3)
+    then('門外旁邊那個等候位置（步道旁 0.5、門外 1.48，game/world/doorGround 的 DOOR_STOPS）站在地面上', (w) => {
+      expect(at(DOOR_LANE.x + DOOR_STOPS.aside, DOOR_STOPS.street)).toBeCloseTo(w.street, 3)
     })
   })
   scenario('店門前左右兩邊、比台階更遠的地方都是地面，比店裡的地板低', ({ given, then, and }) => {

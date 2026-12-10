@@ -9,6 +9,7 @@ import { wareGeometry } from '@/shops/grill/kitchen/ware'
 import { HAND_MS } from '@/shops/grill/rooms/Restroom'
 import { STACK_CAP } from '@/game/service/plates'
 import { type Wares } from '@/game/service/ware'
+import { DOOR_STOPS } from '@/game/world/doorGround'
 import { TISSUE_REACH_MS, SINK_BIN, emptyOf, type DrinkId, platingOf } from '@/shops/grill/bar'
 import { SEAT } from '@/scene/people/FolkFigure'
 import { PEOPLE_SCALE } from './staffPoses'
@@ -370,7 +371,8 @@ export const DOOR_PULL_BACK = 0.32
 /** (item 1134) where the second waits outside: this far out from the door (the doorway's frame, as DOOR_LANE's z: past its steps and the
  * bed, on the earth; out of the door's reach too, which slides open for one stood within 1.05 of it), and this far to the side of the way
  * in and out (its x): stood on it, those going out walked through them */
-export const TAKEOUT_OUT_Z = 1.4, TAKEOUT_OUT_X = 0.5
+// (item 1431: 0.08 further out, off the bed's curb: game/world/doorGround's DOOR_STOPS)
+export const TAKEOUT_OUT_Z = DOOR_STOPS.street, TAKEOUT_OUT_X = DOOR_STOPS.aside
 /** (item 1134) seconds: a takeaway's hand out for the bag; their little bow of thanks with it in hand before they turn to go; and how long, as
  * they wait, they stand turned one way before another (give or take their own) */
 export const TAKE_REACH_S = 0.35, THANK_S = 0.8, WAIT_TURN_S = 5
@@ -379,8 +381,9 @@ export const WAIT_LEANS = [-0.45, -0.15, 0.2, 0.4]
 /** those waiting for a stool, at the genkan's step: how long they stop there to step out of their shoes (or into them going), and how far
  * the pair's left on the stone back from where they stepped up, toes out (item 203: the bench is on the room's boards, and they walked up
  * onto them in their shoes) */
+// (item 1431: 0.13 further back: they were in the step's edge as they stood at them: game/world/doorGround's DOOR_STOPS)
 export const SHOE_OFF_S = 0.8
-export const SHOES_BACK = 0.13
+export const SHOES_BACK = DOOR_STOPS.shoes
 /** the step stool's half its width and its depth, in its own frame (blender/stepstool.py: 0.66 by 0.40), and the ramp at its edges over
  * which one stepping onto it comes up to its top (the bar's units) */
 export const STOOL_HALF = [0.33, 0.2] as const

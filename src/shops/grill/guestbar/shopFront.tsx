@@ -16,6 +16,8 @@ import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
 import { FIGURES, CARRIED, DOOR_LANE, ROOM_K } from '@/shops/grill/bar'
 import { tick } from '@/scene/kit/speed'
 import { paperColour, DOOR_GAP } from './lanterns'
+import { standMoved } from './doorStand'
+import { blobsAgain } from '@/scene/effects/BlobShadow'
 
 /**
  * The shop's front over the way in (item 300, the owner's, 2026-11-17: 「玄關門的門改成，這樣。」「指屋頂」, after a picture of an izakaya's
@@ -300,7 +302,7 @@ function GenkanDoorImpl() {
   useEffect(() => {
     const was = scene.onBeforeRender
     // (each figure in turn by the map's own forEach, and the same function each frame: its for-of made a pair for each one (item 374))
-    let g: THREE.Group | null = null, now = 0
+    let g: THREE.Group | null = null, now = 0, moved = false
     const ws = walkers.list
     const pass = (_role: unknown, o: THREE.Object3D) => {
       if (!o.parent || !o.visible || !g) return
@@ -345,8 +347,11 @@ function GenkanDoorImpl() {
       }
       const pushX = px - DOOR_P.x - was1.shift, pushZ = pz - DOOR_P.z
       if (!was1.shift && Math.abs(pushX) < 1e-5 && Math.abs(pushZ) < 1e-5) return
+      // (item 1431: as high as they stand where they're drawn, its steps under them there: doorStand)
+      DOOR_P.y += standMoved(o, px - DOOR_P.x, pz - DOOR_P.z)
       DOOR_P.x = px
       DOOR_P.z = pz
+      moved = true
       DOOR_P.applyMatrix4(g.matrixWorld)
       DOOR_SHIFT.subVectors(DOOR_P, DOOR_W)
       o.parent.worldToLocal(DOOR_P)
@@ -371,7 +376,9 @@ function GenkanDoorImpl() {
       DOOR_INV.copy(g.matrixWorld).invert()
       now = clock.current
       ws.length = 0
+      moved = false
       FIGURES.forEach(pass)
+      if (moved) blobsAgain()
       seen.forEach(forget)
       wanted.current = doorWantOpen(ws, held.current)
       // (item 1146: a hand on its pull, and no one else wanting it open: the leaf where that hand has it this frame. The customers come and

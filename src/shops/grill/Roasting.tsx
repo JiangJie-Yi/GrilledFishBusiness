@@ -5071,7 +5071,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   const crewWalks = useMemo(() => crewPlaces(crew).map(({ m, at, yaw, way, seat }, i, all) => (
     <CrewWalk key={m.id} id={m.id} role={m.role} at={at} yaw={yaw} way={way} seat={seat} round={m.role === 'chef' || m.role === 'sous'} off={!!m.off}
       fetcher={m.role === 'chef' && !m.going && all.findIndex((x) => x.m.role === 'chef' && !x.m.going) === i}>
-      {seat ? <group name="sat-shade"><BlobShadow r={0.17} /></group> : <BlobShadow r={0.17} />}<StaffFigure id={m.id} role={m.role} look={m.look} seated={!!seat} />
+      <BlobShadow r={0.17} /><StaffFigure id={m.id} role={m.role} look={m.look} seated={!!seat} />
     </CrewWalk>
   )), [crew])
   return (
