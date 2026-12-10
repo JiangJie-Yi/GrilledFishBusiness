@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { TRAY_AT as HELD_AT, TRAY_FOOT, SweepBroom, ownerSweepPose, floorWipePose, OWNER_BEND } from '@/scene/people/StaffFigure'
 import { STEPS_BOB } from '@/game/staff/doorSteps'
-import { gateHands } from '@/game/staff/gateHands'
+import { gateHands, waddleLeft } from '@/game/staff/gateHands'
 import { BossModel, drawnCentre, eyeFold } from '@/shops/grill/staff/Boss'
 import { atGates, drawIn } from '@/shops/grill/staff/ownerHands'
 import { OWNER_OUT } from '@/shops/grill/bar'
@@ -166,10 +166,11 @@ function OwnerWalkerImpl() {
       }
       if (tall.current) steps.current += moved / (STEP_OF * tall.current.world)
     }
-    const k = pace.current
+    // (item 1458: less of his waddle in the narrow places on his way to the bar's first gate)
+    const k = pace.current, waddle = k * waddleLeft(gateHold.current)
     // (item 1055: a step at a time, as at his fire)
     const ph = steps.current * Math.PI
-    o.rotation.z = Math.sin(ph) * ROCK * k
+    o.rotation.z = Math.sin(ph) * ROCK * waddle
     // (item 1298: a huff as he says who broke it, shaken side to side and swelling up, settling)
     const huff = o.parent?.userData.huff as number | undefined
     const puff = huff !== undefined && huff < HUFF_S ? Math.sin(Math.PI * huff / HUFF_S) : 0
@@ -190,7 +191,7 @@ function OwnerWalkerImpl() {
     const onSteps = (o.parent?.userData.onSteps as number | undefined) ?? 0
     o.position.y = Math.abs(Math.sin(ph)) * BOB_OF * (tall.current?.own ?? 0) * k * (1 - (1 - STEPS_BOB) * onSteps)
     if (body.current) {
-      const q = 1 - Math.abs(Math.cos(ph)) * SQUASH * k
+      const q = 1 - Math.abs(Math.cos(ph)) * SQUASH * waddle
       body.current.scale.set(OWNER_IN_STAFF * (2 - q) * (1 - HUFF_UP * 0.5 * puff), OWNER_IN_STAFF * q * (1 + HUFF_UP * puff), OWNER_IN_STAFF * (2 - q) * (1 - HUFF_UP * 0.5 * puff))
     }
     // (sweeping up broken glass, or the broom carried: the tray put by)

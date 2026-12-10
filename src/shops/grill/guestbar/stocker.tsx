@@ -32,6 +32,7 @@ import { type WallKeep, measureWall, SERVER_HALF, aisleSqueeze, squeezePath } fr
 import { DUMPSTER_LIDS } from './dumpster'
 import { RECYCLE_LIDS } from './recycleCart'
 import { EARTH_Y } from './ground'
+import { standStaff } from './doorStand'
 import { StockerLoad, STOCKER_LOAD, holdHands, inArms, loadDone, loadUp, putStep, stepIn, unload } from './stockerLoad'
 import { tick } from '@/scene/kit/speed'
 import { lipOf } from '@/scene/kit/lidLip'
@@ -938,7 +939,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         o.position.copy(s.pos)
         // (down on the genkan's stone as he crosses it, as the customers are (item 203: a step's height over it); item 1349: out on the earth,
         // gone home from the dumpster)
-        o.position.y += s.outside && s.ways ? s.ways.ground(s.pos) : genkanY(counters, s.pos)
+        // (item 1431: and over the door's steps, clear of them: doorStand)
+        o.position.y += standStaff(counters, o, s.yaw, dtWalk, s.outside && s.ways ? s.ways.ground : undefined)
         o.rotation.y = s.yaw
         o.visible = pose.shown
         o.userData.fade = tr.done ? 1 : pose.vis
@@ -1440,11 +1442,11 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     const fade = 1
     if (g.current) {
       g.current.position.copy(s.pos)
-      // (item 1178: out of the front door with a bin's bag, down its steps and out on the earth: stood on the ground there, as the customers
-      // and the crew are walking in and home)
-      if (c?.kind === 'bin' && s.ways) g.current.position.y += s.ways.ground(s.pos)
       // (turned toward the way he's to face a frame at a time: set at once, he spun round at each corner and at the fridge, 130° in a frame)
       g.current.rotation.y = s.turnNow ? s.yaw : turnToward(g.current.rotation.y, s.yaw, dt)
+      // (item 1178: out of the front door with a bin's bag, down its steps and out on the earth: stood on the ground there, as the customers
+      // and the crew are walking in and home (item 1431: clear of the steps: doorStand))
+      if (c?.kind === 'bin' && s.ways) g.current.position.y += standStaff(counters, g.current, g.current.rotation.y, dt, s.ways.ground)
       // (seen all the way in the toilet's stall changing the roll, as the customers are since the owner's 2026-11-12 (item 203: he alone still
       // faded out in there); seen all the way taking a bin's bag out of the front door too (item 1178: he faded through the staff door with it))
       g.current.userData.fade = fade

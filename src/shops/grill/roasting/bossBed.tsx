@@ -9,6 +9,7 @@ import { inkModel, isInk } from '@/scene/render/inkHull'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import type { Lang } from '@/data/i18n'
 import { Boss } from '@/shops/grill/staff/Boss'
+import { OWNER_WAY, ownerWay } from '@/shops/grill/staff/ownerWay'
 import { getEdit, subscribeEdit } from '@/shops/grill/edit'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { kitchenOf, aisleCornerOf, aisleOf, FIGURES, KITCHEN_ROUTE, ALONG, staffWayOut, inKitchen, BAR_GATES, gateOf, inGenkan, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, KITCHEN_DROP, LAY, roomOf, type Counter,
@@ -381,6 +382,9 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
       // clearly shorter
       const lengthOf = (pts: THREE.Vector3[]) => pts.slice(1).reduce((n, q, i) => n + q.distanceTo(pts[i]), 0)
       const outs: { pts: THREE.Vector3[]; at: THREE.Vector3 }[] = [{ pts: [...head0, onFloor(out[1]), ...aisle.map(onFloor)], at: aisle[aisle.length - 1] }]
+      // (item 1458: the first gate's as he walks it, laid for how wide he is; which gate, by the crew's ways to the two)
+      let first: THREE.Vector3[] | null = null
+      const firstLaid = () => (first ??= across ? [fromGrill.clone(), ...ownerWay([...across, out[1]]).slice(1).map(onFloor), ...aisle.map(onFloor)] : outs[0].pts)
       const c1 = GRILL_COUNTERS[1]
       if (c1 && BAR_GATES[1] && KITCHEN_ROUTE.route) {
         const g1 = gateOf(c1, BAR_GATES[1]).mid
@@ -391,12 +395,12 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
         outs.push({ pts: [fromGrill.clone(), ...across1.slice(1).map((v) => onFloor(v)), onFloor(out1), onFloor(aisle1)], at: aisle1 })
       }
       const wayTo = (end: THREE.Vector3[]) => {
-        let best: THREE.Vector3[] = [], bestLen = Infinity
+        let best: THREE.Vector3[] = [], bestLen = Infinity, gate = 0
         for (let k = 0; k < outs.length; k++) {
-          const p = [...outs[k].pts, ...roundTo(outs[k].at, end[0]), ...end.map(onFloor)], len = lengthOf(p) + (k ? 0.3 : 0)
-          if (len < bestLen) { best = p; bestLen = len }
+          const on = [...roundTo(outs[k].at, end[0]), ...end.map(onFloor)], len = lengthOf([...outs[k].pts, ...on]) + (k ? 0.3 : 0)
+          if (len < bestLen) { best = on; bestLen = len; gate = k }
         }
-        return best
+        return [...(gate ? outs[gate].pts : firstLaid()), ...best]
       }
       // (the staff's door (behind it, on the stair's foot), and the floor just inside the room before it: his way up the stair to the room
       // upstairs (item 637) and to his bath (item 1244); item 1287: to them by a way of their own (it was his way to his futon as far as its
@@ -409,6 +413,8 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
       const clear = bar(sd.localToWorld(new THREE.Vector3(0, 0, DOOR_CLEAR))).setY(0).sub(d)
       const doorIn = d.clone().add(clear).addScaledVector(room, -0.25), doorFront = d.clone().add(clear).addScaledVector(room, 0.45)
       const path = wayTo([stand]), up = wayTo([doorFront, doorIn])
+      // (both by the second gate: his hands nothing to do with a way he took by the first)
+      if (!first) OWNER_WAY.hands = null
       const down = [onFloor(doorIn), onFloor(doorFront), ...roundTo(doorFront, stand), onFloor(stand)]
       return { path, up, down, foot: onFloor(foot), head: onFloor(head), door: onFloor(doorIn), doorFront: onFloor(doorFront) }
     }
@@ -878,7 +884,7 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
       turn.y = floorAt(turn)
       const place = g.worldToLocal(cm.localToWorld(new THREE.Vector3(0, 0, TILL_BEHIND)))
       place.y = floorAt(place)
-      const mid = route(toBar(fromGrill), toBar(turn)).slice(1, -1).map(fromBar).map((v) => v.setY(floorAt(v)))
+      const mid = ownerWay(route(toBar(fromGrill), toBar(turn))).slice(1, -1).map(fromBar).map((v) => v.setY(floorAt(v)))
       const seat = g.worldToLocal(cm.getWorldPosition(new THREE.Vector3()))
       const face = g.worldToLocal(cm.localToWorld(new THREE.Vector3(0, 0, -1))).sub(seat).setY(0).normalize()
       return { path: [fromGrill.clone(), ...mid, turn, place], seat, face }
@@ -897,7 +903,7 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
       const line = c0.at.clone().addScaledVector(c0.along, out.clone().sub(c0.at).dot(c0.along)).addScaledVector(c0.lay, -aisleOf(c0)).setY(0)
       const narrow = KITCHEN_ROUTE.narrow ?? ((p: THREE.Vector3[]) => p)
       const from = toBar(fromGrill).setY(0)
-      const kitchen = narrow([from, ...route(from, inn).slice(1), mid, out, line.clone()])
+      const kitchen = ownerWay(narrow([from, ...route(from, inn).slice(1), mid, out, line.clone()]))
       // (the doorway's own frame (doorAt: x along the front, z out to the street) in the bar's, and where he crouches in it)
       const d0 = doorAt(cs, 0, 0).setY(0), dOut = doorAt(cs, 0, 1).setY(0).sub(d0).normalize(), dAlong = doorAt(cs, 1, 0).setY(0).sub(d0).normalize()
       const st = toBar(g.worldToLocal(standW.clone())).setY(0).sub(d0)
@@ -1010,7 +1016,7 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
         for (; s < pts.length; s++) out.push(pts[s])
         return out
       }
-      /** how many of them a way goes through still (a body's width or less from it, past `from`) */
+      /** those of them a way goes through still (a body's width or less from it, past `from`) */
       const through = (pts: THREE.Vector3[], from: number) => folk.filter((q) => {
         for (let i = Math.max(1, from + 1); i < pts.length; i++) {
           const a = pts[i - 1], ab = pts[i].clone().sub(a), L2 = ab.lengthSq()
@@ -1018,8 +1024,10 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
           if (a.clone().addScaledVector(ab, k).distanceTo(q) < clear * 0.6) return true
         }
         return false
-      }).length
-      if (inKitchen(cs, P)) return [fromGrill.clone(), ...aside([P, ...route(P, H).slice(1)], 0).slice(1).map(onFloor)]
+      })
+      /** (item 1458) a way laid for how wide he is, round those it's been taken round (past `from`); the others stand aside for him */
+      const laid = (pts: THREE.Vector3[], from: number) => { const met = through(pts, from); return ownerWay(pts, folk.filter((q) => !met.includes(q)), H) }
+      if (inKitchen(cs, P)) return [fromGrill.clone(), ...laid(aside([P, ...route(P, H).slice(1)], 0), 0).slice(1).map(onFloor)]
       // (out in the room: square onto the aisle he's by (the first counter's or the side counter's, whichever's nearer), along it (round the
       // corner where the two meet, if the gate's on the other), out to the gate, in through it, and across the kitchen to his place; the
       // place on the aisle kept to its length, from where the two aisles meet to the counter's end (the Tester window's: from by the genkan,
@@ -1038,7 +1046,7 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
       const g = ref.current
       const world = (v: THREE.Vector3) => (g ? g.localToWorld(onFloor(v)) : null)
       const barOf = (w: THREE.Vector3) => (g ? toBar(g.worldToLocal(w.clone())).setY(0) : w)
-      let path: THREE.Vector3[] | null = null, pathCost = Infinity
+      let path: THREE.Vector3[] | null = null, pathCost = Infinity, gate = 0, inAt = 0
       // (the customers sat at the bar kept off in the room's part (item 659a): they don't step aside for him)
       const sat = seatedNow((v) => world(v))
       for (let k = 0; k < Math.min(cs.length, BAR_GATES.length); k++) {
@@ -1048,9 +1056,11 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
         const across = wa && wb ? roomWay(wa, wb, sat) : null
         const to = across ? across.slice(1).map(barOf) : near === k || !corner ? [onAisle(c, P), lane] : [onAisle(cs[near], P), corner, lane]
         const way = aside([P, ...to, out, inn, ...route(inn, H).slice(1)], to.length + 1)
-        const cost = lengthOf(way) + PASS_COST * through(way, to.length + 1)
-        if (!path || cost < pathCost) { path = way; pathCost = cost }
+        const cost = lengthOf(way) + PASS_COST * through(way, to.length + 1).length
+        if (!path || cost < pathCost) { path = way; pathCost = cost; gate = k; inAt = to.length + 1 }
       }
+      if (path && !gate) path = laid(path, inAt)
+      else OWNER_WAY.hands = null
       return path ? [fromGrill.clone(), ...path.slice(1).map(onFloor)] : null
     }
     return () => { BOSS_BED.way = null; BOSS_BED.frame = null; BOSS_BED.drop = null; BOSS_BED.home = null; BOSS_BED.clear = null; BOSS_BED.taken = null; BOSS_BED.route = null; BOSS_BED.till = null; BOSS_BED.cat = null; unsub(); unwarm(); mapJob++; cancelAnimationFrame(mapRaf); window.clearTimeout(mapLater); FLOOR_CHECK.inSomething = null; FLOOR_CHECK.pieceAt = null; if (import.meta.env.DEV) Object.assign(FLOOR_CHECK, { meshAt: null }) }

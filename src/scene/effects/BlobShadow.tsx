@@ -21,6 +21,8 @@ const GEO = new THREE.PlaneGeometry(1, 1)
 const MAT = new THREE.MeshBasicMaterial({ map: BLOB, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })
 /** how many can be drawn at once in each set of layers (the shop's people, the umbrella stand and the serving counter come to twenty-odd) */
 const CAP = 64
+/** how far off the floor a shadow lies (its parent's units) */
+const BLOB_UP = 0.008
 /** where each shadow is: an unseen group in its place, as its quad was (its own frame: lying flat, just off the floor, its size) */
 const ANCHORS = new Set<THREE.Object3D>()
 // (their program made with the page's, not as the first is drawn: one drawn as instances is a program of its own)
@@ -41,8 +43,25 @@ export const BlobShadow = memo(function BlobShadow({ r = 0.2 }: { r?: number }) 
     ANCHORS.add(g)
     return () => { ANCHORS.delete(g) }
   }, [])
-  return <group ref={ref} rotation-x={-Math.PI / 2} position-y={0.008} scale={[r * 2, r * 2, 1]} />
+  return <group ref={ref} rotation-x={-Math.PI / 2} position-y={BLOB_UP} scale={[r * 2, r * 2, 1]} userData-r={r} />
 })
+/** (item 1431) the shadow lying right under `g`, or null */
+export function blobOf(g: THREE.Object3D) {
+  for (let i = 0; i < g.children.length; i++) if (ANCHORS.has(g.children[i])) return g.children[i]
+  return null
+}
+/** (item 1431) a shadow laid `down` lower than the feet it's under (its parent's units) and `k` times its size: one between two steps has theirs on
+ * the step under them, not in the air at their feet */
+export function layBlob(blob: THREE.Object3D, down: number, k: number) {
+  const d = 2 * k * (blob.userData.r as number)
+  blob.position.y = BLOB_UP - down
+  blob.scale.set(d, d, 1)
+}
+
+/** (item 1431) the frame's shadows put under their figures again: some have been moved since (the sliding door's own pass, guestbar/shopFront: its model in
+ * after these are, it's the last before a frame's drawn). Theirs stayed where they'd been, up to 0.23 to the side of them */
+export const blobsAgain = () => { FILL.again?.() }
+const FILL: { again: (() => void) | null } = { again: null }
 
 /** shown: it and everything it's under, to the scene */
 function shownIn(o: THREE.Object3D, scene: THREE.Object3D) {
@@ -81,9 +100,7 @@ export const BlobShadows = memo(function BlobShadows() {
     meshFor(1)
     // (in development: the places and the drawn quads, for the probes to set against each other)
     if (import.meta.env.DEV) Object.assign(window, { __blob: { anchors: ANCHORS, meshes } })
-    const was = scene.onBeforeRender
-    scene.onBeforeRender = function (...args) {
-      was.apply(this, args)
+    const fill = () => {
       for (const m of meshes.values()) m.count = 0
       for (const g of ANCHORS) {
         if (!shownIn(g, scene)) continue
@@ -93,8 +110,12 @@ export const BlobShadows = memo(function BlobShadows() {
       }
       for (const m of meshes.values()) m.instanceMatrix.needsUpdate = true
     }
+    const was = scene.onBeforeRender
+    scene.onBeforeRender = function (...args) { was.apply(this, args); fill() }
+    FILL.again = fill
     return () => {
       scene.onBeforeRender = was
+      FILL.again = null
       for (const m of meshes.values()) { m.removeFromParent(); m.dispose() }
     }
   }, [scene])

@@ -7,6 +7,7 @@ import { TRAY_AT } from '@/scene/people/StaffFigure'
 import { commuteOf, delayOf, paceOf, unit } from '@/game/staff/commute'
 import { COMMUTERS, makeTrip, mayTurnBack, offTrip, tripStep, turnBack, turnToward, type Trip } from '@/shops/grill/staff/commuteWalk'
 import { DOOR_BOUND } from '@/shops/grill/guestbar/shopFront'
+import { shadeUnder, staffStand, standAt } from '@/shops/grill/guestbar/doorStand'
 import { atStair, drawnInTurn, onStair, shadowsCast, staffDoorOf, stairTurn, stairWayUp } from '@/shops/grill/staff/stairTrip'
 import { STAFF_W } from '@/shops/grill/dining/staffDoor'
 import { STAIR_GAIT } from '@/game/staff/stairWay'
@@ -29,7 +30,7 @@ const SEAT_BEND = 0.15, WAIST_BEND = 0.55, SAT_TIP = 0.07, SEAT_ROUND = 0.57, SE
 /** (item 1382) the cashier's figure's body (StaffFigure's, its tip and its squash as it's drawn this frame), found once */
 const FIG_BODY = new WeakMap<THREE.Object3D, THREE.Object3D>()
 import { LATE_IN, SHOP, clockIn, comeInNow, idleTick, paceOfStaff } from '@/game/world/shopState'
-import { aisleCornerOf, aisleOf, FIGURES, STAFF_DOOR_HOLD, CUBBY_KICK, KITCHEN_ROUTE, PLATER_OUT, HELPER_OUT, FETCHER, RICE, genkanY, ONIGIRI_TRAY, staffWayOut, doorOutOf, alongPath, pathLength, KITCHEN_FOLK, BAR_GATES, gateOf, GRILL_COUNTERS, GRILL_SCALE } from '@/shops/grill/bar'
+import { aisleCornerOf, aisleOf, FIGURES, STAFF_DOOR_HOLD, CUBBY_KICK, KITCHEN_ROUTE, PLATER_OUT, HELPER_OUT, FETCHER, RICE, ONIGIRI_TRAY, staffWayOut, doorOutOf, alongPath, pathLength, KITCHEN_FOLK, BAR_GATES, gateOf, GRILL_COUNTERS, GRILL_SCALE } from '@/shops/grill/bar'
 import { CHEF_SCALE, fromBar, toBar, floorAt } from './kitchen'
 import { CHEF_TRIP, prepOf, takeOf, inHandFrom, freezerLid, freezerGrip, freezerWay, freezerHold, FZ_CLEAR_WALK, storeSpot, SACK_MOUTH, SACK_ACROSS, SACK_HAND_GAP, SACK_BEND, SACK_HANDS, SACK_LIFT_AT, SACK_CLEAR_WALK, ARRIVE_TURN, sackLift, chefWay, SIT_S, SIT_HOP } from './crew'
 
@@ -301,8 +302,13 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, off = f
     const pose = tripStep(tr, tick(dt), 1.6, (v) => (o.parent ? o.parent.localToWorld(v.clone()) : v.clone()))
     if (pose.door) DOOR_BOUND.add(o); else DOOR_BOUND.delete(o)
     o.position.copy(pose.p)
-    // (down on the genkan's stone as they cross it, in or out by the front door (item 203: a step's height over it, in their shoes))
-    o.position.y += genkanY(GRILL_COUNTERS, toBar(o.position)) * GRILL_SCALE
+    if (pose.yaw !== null) o.rotation.y = turnToward(o.rotation.y, pose.yaw, tick(dt))
+    // (down on the genkan's stone as they cross it, in or out by the front door (item 203: a step's height over it, in their shoes), and over the door's
+    // steps, clear of them (item 1431: guestbar/doorStand, in the bar's frame))
+    const st = staffStand(o), at = toBar(o.position), atX = at.x, atZ = at.z
+    o.position.y += standAt(GRILL_COUNTERS, at, o.rotation.y, st, tick(dt), o.userData.tilt) * GRILL_SCALE
+    o.position.x += (at.x - atX) * GRILL_SCALE; o.position.z += (at.z - atZ) * GRILL_SCALE
+    shadeUnder(o, st, o.scale.x / GRILL_SCALE)
     // (item 1391: up the stair behind the staff's door or down it: as high as they stand there, a hop a tread (as the owner, with their own
     // bottom's gait), and how far behind its pane they are)
     const door = tr.stair !== undefined && o.parent ? staffDoorOf(o) : null
@@ -311,7 +317,6 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, off = f
       stairBack.current = ON_STAIR.back
       if (ON_STAIR.back > 0) o.position.y = ON_STAIR.y
     }
-    if (pose.yaw !== null) o.rotation.y = turnToward(o.rotation.y, pose.yaw, tick(dt))
     o.visible = pose.shown
     o.userData.fade = pose.vis
     o.userData.nod = pose.nod

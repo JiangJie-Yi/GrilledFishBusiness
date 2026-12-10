@@ -80,6 +80,8 @@ export type Shown = { payK?: number; payTray?: boolean; id: number; seat: number
   hold?: number; said?: number
   /** (coming in) how long they've waited for the genkan's step, someone else on it (item 414) */
   stepHold?: number
+  /** (item 1431) held where they are this frame, in line or at the door: the next one's time goes into those (game/guests/genkanStep's holdOn) */
+  held?: boolean
   /** (item 1406) how long of that for their own place, still being cleared */
   seatHold?: number
   /** how far along their way they'd come last frame, and whether they've stood still since (a pause: shoes, paying, getting up) */
@@ -110,9 +112,7 @@ export type Shown = { payK?: number; payTray?: boolean; id: number; seat: number
   /** (item 623) the last of their door moment's sounds played (closed, shaken; taken out, opened), so each plays once */
   umbSaid?: number
   /** in the house's slippers (inside, past the genkan's step), or their own shoes */
-  slippers?: boolean
-  /** the height they were last shown at (item 410: eased up and down the sliding door's steps) */
-  shownY?: number }
+  slippers?: boolean }
 /** how long they stand at the genkan's step changing their shoes */
 // (item 1106: 1.2 while they stood at the step and the door swung open by itself; now they go to it, open it, shut it and come back)
 export const SHOES_S = 2.6
@@ -128,8 +128,6 @@ export const DOOR_WAIT_S = 0.9, DOOR_SLIDE_S = 0.35
 /** (item 832) the beat at the door for one who's walked up to it from the street: it's been sliding open as they came
  * (game/slideDoor), so they stop only a moment and step in */
 export const DOOR_STEP_IN_S = 0.35
-/** how fast a customer's height may change (a second, the bar's units): a step's 0.13 in a little over a tenth of a second (item 410) */
-export const STEP_Y_RATE = 1.2
 /** (their shoes go into the cupboard now: none left out on the genkan's stones) */
 export const NO_SHOES: { at: THREE.Vector3; turn: number; colour: string }[] = []
 /** the money a customer's just paid, over their head: rising a hand's width and fading in 1.6 s, following them */

@@ -52,6 +52,21 @@ const ss = (x: number, a: number, b: number) => (x <= a ? 0 : x >= b ? 1 : ((x -
 export type UmbPose = { open: number; flip: number; shake: number; reach: number; lift: number; turn: number; inStand: boolean }
 export const newUmbPose = (): UmbPose => ({ open: 1, flip: 0, shake: 0, reach: 0, lift: 0, turn: 0, inStand: false })
 
+/**
+ * (item 1431) How an umbrella's carried furled, tip down, `long` from its grip to its point: the hand out to the side and before them (UMB_HAND, the figure's own
+ * frame), how high it is (`y`), how far back from it the umbrella's leant (`back`, radians): its point beside their feet, `off` over the floor, whatever their
+ * size. Straight down from the hand, its point was ahead of them, at the door a whole step deep in the one before them; the hand as high for all, a child's was
+ * 0.08 in the floor
+ */
+export const UMB_HAND = { x: -0.3, z: 0.16 } as const
+export function furledHold(long: number, off: number) {
+  const back = Math.asin(Math.min(1, UMB_HAND.z / long))
+  return { y: long * Math.cos(back) + off, back }
+}
+/** (item 1431) how high the hand is as it's turned over, `k` of the way from `over` (open over them) to `at` (furledHold's): up till it's nearly round, then down
+ * with it; up more the longer it is for them (a child's): its point goes by over the door's steps before them, not through them */
+export const turnOverY = (over: number, at: number, long: number, k: number) => over + (at - over) * k ** 4 + 4 * Math.max(0, long - 0.55) * k * (1 - k)
+
 /** coming in, how long after they show at the door they start closing it (the door's sliding open for them meanwhile) */
 export const UMB_CLOSE_AT = 0.6
 /** coming in, their moment out at the door (s): closed, turned over, shaken; then they come in with it furled, tip down (item 700: the stand's

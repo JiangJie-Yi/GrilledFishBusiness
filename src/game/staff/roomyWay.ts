@@ -1,0 +1,159 @@
+// (item 1458) A way laid again for someone wider than it was found for: the owner's, across the kitchen. The crew's routes (game/kitchen/kitchenPath)
+// keep a body's middle 0.26 m off each piece, as wide as they are; he's 0.49 either side of his middle as he waddles, his head 0.62, his hands 0.68,
+// and on his way between the fire and the bar's first gate he went through the used skewers' bucket, the bin under it, the serving counter and the
+// warmer. So the crew's way is taken as a strip of cane run through its corners: drawn tight, too stiff to bend sharply, and held off what stands by
+// it, as far as he needs where there's that much room, down the middle between two things where there isn't. Pure; any flat frame, what stands
+// there as rectangles along its axes, its own units throughout.
+import type { Rect } from '@/game/kitchen/kitchenPath'
+import { TIGHT } from './gateHands'
+
+type P = [number, number]
+/** how much room he takes, from his middle: `free`, all of him, his hands at his sides; `body`, with his hands drawn in */
+export type Girth = { free: number; body: number }
+
+/** of `free`: how far apart the strip's points are; how stiff it is (about how far off a bend shows in it); how much off the middle it may be where
+ * it's narrow but there's room for his body, to run the straighter; the ends of a stretch as good as straight are left standing, the rest is not */
+const STEP = 0.2, STIFF = 0.4, EASE = 0.15, STRAIGHT = 0.004
+/** coming away from a narrow place, or from where he stood, it's this much further off what's by it for each step along: his body at once, as good
+ * as, the rest of his room little by little */
+const BODY_OFF = 1, ROOM_OFF = 0.25
+/** it's laid with its points far apart first, so the whole of it finds its place at once, then closer: how many times STEP, how often it's gone over
+ * there and back; each time a point goes PULL of the way to where it would lie (over 1, it's there the sooner) */
+const LAID = [[4, 60], [2, 60], [1, 60]] as const, PULL = 1.5
+
+const OFF = { d: 0, x: 0, z: 0 }
+/** how far (x, z) is from a rectangle (in it, less than 0), and the way straight away from it (a unit): into OFF */
+function off(r: Rect, x: number, z: number) {
+  const dx = x - Math.min(r.x1, Math.max(r.x0, x)), dz = z - Math.min(r.z1, Math.max(r.z0, z)), d = Math.sqrt(dx * dx + dz * dz)
+  if (d > 1e-9) { OFF.d = d; OFF.x = dx / d; OFF.z = dz / d; return }
+  const a = x - r.x0, b = r.x1 - x, c = z - r.z0, e = r.z1 - z, m = Math.min(a, b, c, e)
+  OFF.d = -m; OFF.x = m === a ? -1 : m === b ? 1 : 0; OFF.z = OFF.x ? 0 : m === c ? -1 : 1
+}
+/** how far (x, z) is from the nearest of them */
+export function roomAt(solids: readonly Rect[], x: number, z: number) {
+  let d = Infinity
+  for (const r of solids) { off(r, x, z); if (OFF.d < d) d = OFF.d }
+  return d
+}
+
+const far = (a: P, b: P) => Math.hypot(b[0] - a[0], b[1] - a[1])
+export const lengthOf = (way: readonly P[]) => way.reduce((s, p, i) => (i ? s + far(way[i - 1], p) : 0), 0)
+/** the place so far along a way, and the corner after it */
+function along(way: readonly P[], s: number): [P, number] {
+  let left = s
+  for (let i = 1; i < way.length; i++) {
+    const a = way[i - 1], b = way[i], L = far(a, b)
+    if (left <= L && L > 0) return [[a[0] + ((b[0] - a[0]) * left) / L, a[1] + ((b[1] - a[1]) * left) / L], i]
+    left -= L
+  }
+  return [way[way.length - 1], way.length]
+}
+/** a way's points `step` apart or about it, its two ends among them */
+export function evenly(way: readonly P[], step: number): P[] {
+  const len = lengthOf(way), n = Math.max(1, Math.round(len / step))
+  return Array.from({ length: n + 1 }, (_, k) => [...(k === n ? way[way.length - 1] : along(way, (len * k) / n)[0])] as P)
+}
+
+/**
+ * `way` (its corners) laid again round `solids` (the pieces as they stand), on the sides of them it went: the same ends. `hold`: so much of it at its
+ * start and at its end left as it was (by a gate, where it's been laid by hand). As it was too if it would be nearer anything than it was and than
+ * he's wide
+ */
+export function roomyWay(way: readonly P[], solids: readonly Rect[], girth: Girth, hold: readonly [number, number] = [0, 0]): P[] {
+  const { free, body } = girth, step = STEP * free, was = way.map((p): P => [p[0], p[1]]), len = lengthOf(was)
+  const h0 = Math.max(0, hold[0]), h1 = Math.max(0, hold[1])
+  if (!solids.length || len - h0 - h1 < step * 3) return was
+  const [A, a] = along(was, h0), [B, b] = along(was, len - h1), mid = [A, ...was.slice(a, b), B]
+  const head = h0 ? [...was.slice(0, a), A] : [A], tail = h1 ? [B, ...was.slice(b)] : [B]
+  let pts = mid
+  for (const [times, sweeps] of LAID) {
+    pts = evenly(pts, step * times)
+    // (on into what's held of it at either end the strip runs on, so it comes away from it straight)
+    if (pts.length > 3) settle(pts, evenly([...head].reverse(), step * times), evenly(tail, step * times), solids, free, body, STEP * times, sweeps)
+  }
+  const least = (w: readonly P[]) => Math.min(...evenly(w, step / 2).map((p) => roomAt(solids, p[0], p[1])))
+  if (least(pts) < Math.min(body, least(mid)) - 0.02 * free) return was
+  return [...head.slice(0, -1), ...straightened(pts, STRAIGHT * free), ...tail.slice(1)]
+}
+
+/** the strip's points (`apart` of `free` between them; its ends stay) let come to lie, gone over `sweeps` times there and back; `before`, `after`:
+ * what it runs on into at its start (from there back) and its end */
+function settle(pts: P[], before: readonly P[], after: readonly P[], solids: readonly Rect[], free: number, body: number, apart: number, sweeps: number) {
+  const n = pts.length - 1, stiff = (STIFF / apart) ** 2, quick = BODY_OFF * apart * free, slow = ROOM_OFF * apart * free
+  const at = (k: number): P | null => (k < 0 ? (before.length > -k ? before[-k] : null) : k > n ? (after.length > k - n ? after[k - n] : null) : pts[k])
+  // (only what's near each point: it's moved no further than that)
+  const by = pts.map((p) => solids.filter((r) => { off(r, p[0], p[1]); return OFF.d < free * 3 }))
+  /** half of what's between the things either side of it, at each point (`free` with more than that); how far off them it's to be there */
+  const half = new Float64Array(n + 1).fill(free), want = new Float64Array(n + 1).fill(free)
+  half[0] = Math.min(free, roomAt(by[0], pts[0][0], pts[0][1])); half[n] = Math.min(free, roomAt(by[n], pts[n][0], pts[n][1]))
+  const clear = (k: number) => {
+    const p = pts[k], near = by[k]
+    let it = -1, d = Infinity, x = 0, z = 0
+    for (let j = 0; j < near.length; j++) { off(near[j], p[0], p[1]); if (OFF.d < d) { d = OFF.d; it = j; x = OFF.x; z = OFF.z } }
+    half[k] = free
+    if (d >= free) return
+    // (away from the nearest of them, till there's all his room, or something across from it is as near)
+    let go = free - d
+    for (let m = 0; m < 4; m++) {
+      let other = Infinity
+      for (let j = 0; j < near.length; j++) if (j !== it) { off(near[j], p[0] + x * go, p[1] + z * go); if (OFF.d < other) other = OFF.d }
+      if (other >= d + go - 1e-5) break
+      go = Math.max(0, go - (d + go - other) / 2)
+    }
+    half[k] = d + go
+    go = Math.min(go - Math.max(0, Math.min(EASE * free, free - half[k], half[k] - body)), want[k] - d)
+    if (go > 0) { p[0] += x * go; p[1] += z * go }
+  }
+  for (let s = 0; s < sweeps; s++) {
+    for (let q = 1; q < 2 * n - 1; q++) {
+      // (where it lies between the two either side of it and the two past those, drawn tight and bent the least)
+      const k = q < n ? q : 2 * n - 1 - q, p = pts[k], u = pts[k - 1], v = pts[k + 1], t = at(k - 2), w = at(k + 2)
+      let m = 2 + 4 * stiff, x = (1 + 2 * stiff) * (u[0] + v[0]), z = (1 + 2 * stiff) * (u[1] + v[1])
+      if (t) { m += stiff; x += stiff * (2 * u[0] - t[0]); z += stiff * (2 * u[1] - t[1]) }
+      if (w) { m += stiff; x += stiff * (2 * v[0] - w[0]); z += stiff * (2 * v[1] - w[1]) }
+      p[0] += (x / m - p[0]) * PULL; p[1] += (z / m - p[1]) * PULL
+      clear(k)
+    }
+    want[0] = half[0]
+    for (let k = 1; k <= n; k++) want[k] = Math.min(half[k], want[k - 1] + (want[k - 1] < body ? quick : slow))
+    for (let k = n - 1; k >= 0; k--) want[k] = Math.min(want[k], want[k + 1] + (want[k + 1] < body ? quick : slow))
+  }
+}
+
+/** a way without the points that are as good as on the straight between two others (no further off it than `by`) */
+function straightened(pts: readonly P[], by: number): P[] {
+  const out: P[] = [pts[0]]
+  for (let a = 0; a < pts.length - 1;) {
+    let b = a + 1
+    for (let c = a + 2; c < pts.length; c++) {
+      const dx = pts[c][0] - pts[a][0], dz = pts[c][1] - pts[a][1], L = Math.hypot(dx, dz) || 1
+      if (pts.slice(a + 1, c).some((p) => Math.abs(dx * (p[1] - pts[a][1]) - dz * (p[0] - pts[a][0])) / L > by)) break
+      b = c
+    }
+    out.push(pts[b]); a = b
+  }
+  return out
+}
+
+/** a thing's beside him, not before him or behind, when it's at least this much of the way round to his side (1 straight to it) */
+const BESIDE_HIM = 0.5
+/**
+ * What's by him at each of a way's places as he goes along it, for his hands and his waddle (gateHands' HandWay): 1, something nearer than `reach`
+ * (how far out they hang) on his right hand's side, 2 on his left's; TIGHT, less than `room` either side. `right`: his right hand's side, going the
+ * way z runs, is the way x runs (1), or the other way in a frame that's the other way round (-1)
+ */
+export function besideWay(places: readonly P[], solids: readonly Rect[], right: number, reach: number, room: number) {
+  const by = new Uint8Array(places.length)
+  places.forEach(([x, z], i) => {
+    const a = places[Math.max(0, i - 1)], b = places[Math.min(places.length - 1, i + 1)], l = far(a, b) || 1
+    const rx = ((b[1] - a[1]) / l) * right, rz = ((a[0] - b[0]) / l) * right
+    for (const r of solids) {
+      off(r, x, z)
+      // (straight away from it: it's on the other side)
+      const side = OFF.x * rx + OFF.z * rz
+      if (OFF.d < reach && Math.abs(side) > BESIDE_HIM) by[i] |= side < 0 ? 1 : 2
+      if (OFF.d < room) by[i] |= TIGHT
+    }
+  })
+  return by
+}
