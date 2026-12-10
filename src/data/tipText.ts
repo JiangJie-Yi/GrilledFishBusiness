@@ -17,6 +17,10 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   // (item 1368: the security camera under the head beam's right end beside the way in, and the floodlight on the shop front's top lighting the bins)
   '【門口】監視器': ['【入口】防犯カメラ', '[Entrance] Security camera'],
   '照著門口與旁邊的垃圾區': ['入口と隣のゴミ置き場を映す', 'Watches the way in and the bins beside it'],
+  倉庫電視: ['倉庫のテレビ', 'Stock room TV'],
+  門口監視器的即時畫面: ['入口の防犯カメラの生映像', 'The front door camera, live'],
+  左鍵關掉: ['左クリックで消す', 'Left-click to turn it off'],
+  '左鍵打開，看門口的監視器': ['左クリックで入口の映像をつける', 'Left-click to watch the front door'],
   '天一暗，鏡頭旁那圈紅外線燈就亮起來': ['暗くなるとレンズの周りの赤外線ライトが点く', 'After dark the infrared ring round its lens comes on'],
   '【門口】照明燈': ['【入口】投光器', '[Entrance] Floodlight'],
   'LED 投光燈，照著門外的垃圾區': ['LED投光器、表のゴミ置き場を照らす', 'An LED floodlight on the bins out front'],
