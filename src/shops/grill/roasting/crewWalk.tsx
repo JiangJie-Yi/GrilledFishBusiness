@@ -6,6 +6,7 @@ import { tick } from '@/scene/kit/speed'
 import { TRAY_AT } from '@/scene/people/StaffFigure'
 import { commuteOf, delayOf, paceOf, unit } from '@/game/staff/commute'
 import { COMMUTERS, makeTrip, mayTurnBack, offTrip, tripStep, turnBack, turnToward, type Trip } from '@/shops/grill/staff/commuteWalk'
+import { DOOR_BOUND } from '@/shops/grill/guestbar/shopFront'
 import { atStair, drawnInTurn, onStair, shadowsCast, staffDoorOf, stairTurn, stairWayUp } from '@/shops/grill/staff/stairTrip'
 import { STAFF_W } from '@/shops/grill/dining/staffDoor'
 import { STAIR_GAIT } from '@/game/staff/stairWay'
@@ -298,6 +299,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, off = f
   const stepCommute = (o: THREE.Group, dt: number) => {
     const tr = commute.current!
     const pose = tripStep(tr, tick(dt), 1.6, (v) => (o.parent ? o.parent.localToWorld(v.clone()) : v.clone()))
+    if (pose.door) DOOR_BOUND.add(o); else DOOR_BOUND.delete(o)
     o.position.copy(pose.p)
     // (down on the genkan's stone as they cross it, in or out by the front door (item 203: a step's height over it, in their shoes))
     o.position.y += genkanY(GRILL_COUNTERS, toBar(o.position)) * GRILL_SCALE

@@ -24,6 +24,7 @@ import { newRoll } from '@/game/guests/restroom'
 import { bathAfterWork, FIGURES, aisleCornerOf, aisleOf, DRAWER_HELD, SHOP_PURSE, STOCKER_WC, SUPPLIES, setTissues, tissuesAt, KITCHEN_ROUTE, SINK_BIN, AISLE, SEATS_TAKEN, BAR_GATES, TOILETS, DRINK_BACK, FRIDGE, FRIDGE_STATE, FRIDGE_REARS, placesOf, FRIDGE_UNITS, farOf, fridgesOf, storeOf, STORE_STATE, gateOf, toiletsOf, alongPath, doorOf, doorAt, doorOutOf, pathLength, seatsOf, type Counter, genkanY, DRINK_COMING, FRIDGE_GAP } from '@/shops/grill/bar'
 import { caseCost, emptyFillable, emptyGaps, orderCase } from '@/game/stock/drinkStock'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
+import { DOOR_BOUND } from './shopFront'
 import { STAFF_SCALE } from './staffPoses'
 import { type WallKeep, measureWall, SERVER_HALF, aisleSqueeze, squeezePath } from './aisle'
 import { DUMPSTER_LIDS } from './dumpster'
@@ -926,6 +927,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       }
       const apply = (tr: Trip) => {
         const pose = tripStep(tr, dtWalk, 1.0, (v) => (o.parent ? o.parent.localToWorld(v.clone()) : v.clone()))
+        if (pose.door) DOOR_BOUND.add(o); else DOOR_BOUND.delete(o)
         s.pos.copy(pose.p)
         if (pose.yaw !== null) s.yaw = turnToward(s.yaw, pose.yaw, dtWalk)
         o.position.copy(s.pos)

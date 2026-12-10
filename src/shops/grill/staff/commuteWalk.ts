@@ -5,6 +5,7 @@
 // (Item 1391: those who live upstairs, by the staff's door, not faded: on up the stair behind it past the nod, and down it coming in.)
 import * as THREE from 'three'
 import { delayOf, FADE_S, NOD_S, paceOf, yieldTo } from '@/game/staff/commute'
+import { DOOR_IN, doorFree } from '@/game/staff/passBy'
 import { clockIn, clockOut, comingIn, ON_DUTY, ON_WAY, PREP_CREW, STAFF_TALK, SWITCH_SPOT } from '@/game/world/shopState'
 import { crewWord } from '@/game/world/speechPace'
 import { minutesNow } from '@/ui/kit/clockStore'
@@ -12,10 +13,14 @@ import { getLights, pressLightSwitch } from '@/scene/render/lightsStore'
 import { LIGHTS_ON } from '@/data/commuteLines'
 import type { Lang } from '@/data/i18n'
 import { lightSwitchSound } from '@/shops/grill/sounds/restroomSound'
+import { doorGoers, faceBy, goBy, goOn, groundOf, offBy, offOf, waitsOutside, type Ground } from './goBy'
 
 /** where everyone on their way is just now (the world), and which way they're going, by id (item 1393: `trip`, one of the staff's walk in or out;
- * not the owner's round of the lanterns) */
-export const COMMUTERS = new Map<string, { p: THREE.Vector3; go: THREE.Vector3; trip?: boolean }>()
+ * not the owner's round of the lanterns; `way`, `at`: their way and how far along it they are, the world's, for those stood in it to stand aside) */
+export const COMMUTERS = new Map<string, { p: THREE.Vector3; go: THREE.Vector3; trip?: boolean; way?: THREE.Vector3[]; at?: number }>()
+/** (in development: each one's walk just now, by id) */
+const TRIPS = import.meta.env?.DEV && typeof window !== 'undefined' ? new Map<string, Trip>() : null
+if (TRIPS) Object.assign(window, { __trips: TRIPS })
 
 export type Trip = {
   id: string
@@ -44,6 +49,10 @@ export type Trip = {
   done: boolean
   /** where they were in the world last step (which way they're going, for giving way) */
   last: THREE.Vector3 | null
+  /** (item 1393) their way as it lies in the world, and how they're going by the people about (goBy) */
+  ground?: Ground
+  /** (item 1393) coming in: how long (s) they've waited outside the front door for it to be free */
+  held?: number
   /** coming in to a dark shop, the first through the front door goes to the switch by it (the owner's): where they stand at it, where
    * they'll take up their way again (their own frame), where they are just now, how far into pressing it */
   lamp?: { phase: 'to' | 'press' | 'back' | 'done'; at: THREE.Vector3; back: THREE.Vector3; pos: THREE.Vector3; face: number; t: number; pressed: boolean }
@@ -76,6 +85,8 @@ export function turnBack(tr: Trip): Trip {
   const back = [p, ...tr.way.slice(0, i).reverse()], st = tr.stair
   return makeTrip(tr.id, 'out', back, 0.3, tr.pace, st !== undefined && st < i ? back.length - 1 - st : undefined)
 }
+/** (item 1393) those on such a way themselves: not gone round, kept behind (yieldTo) */
+const onTrip = (id: string) => !!COMMUTERS.get(id)?.trip
 /** a point and the way's direction so far along it */
 function along(w: THREE.Vector3[], d: number) {
   let left = d
@@ -95,6 +106,8 @@ export type TripPose = {
   p: THREE.Vector3; yaw: number | null; vis: number; shown: boolean
   /** how far into their nod (0..1..0); stretching while they finish up */
   nod: number; stretch: boolean; walking: boolean
+  /** (item 1393) at the front door on their way out, turned to the room or going through it: it's to stay open for them (shopFront's DOOR_BOUND) */
+  door?: boolean
 }
 /** how fast anyone in the shop turns round at most (rad/s): right round in about half a second, as a person turns (item 242) */
 export const TURN_RATE = 6
@@ -114,6 +127,18 @@ export const turnToward = (cur: number, want: number, dt: number) => turnEase(cu
 /** a turn as it's shown (item 183, the owner's: "the staff are far too stiff"): the same as turnToward now (turnEase) */
 export const turnSmooth = turnToward
 
+/** (item 1393) the last of them to set off in through the front door, and when; how near it (the world's) one's at it (shopState's staffAtDoor) */
+const LAST_IN = { tr: null as Trip | null, at: 0 }, DOOR_NEAR = 2.2
+/** (item 1393) outside the front door, unseen: whether it's their turn to come in (passBy's doorFree), nobody in their way on from it */
+function mayComeIn(tr: Trip, ground: Ground, speed: number, dt: number) {
+  const l = LAST_IN.tr, now = performance.now(), waited = tr.held ?? 0
+  const before = l && l !== tr && !l.done && l.ground && COMMUTERS.has(l.id) && now - LAST_IN.at < 8000 ? l.d * l.ground.perM : Infinity
+  if (!doorFree(doorGoers(ground, onTrip), before, waited)) return false
+  goBy(ground, 0, tr.len, speed * tr.pace, dt, onTrip)
+  if (waitsOutside(ground) && waited < DOOR_IN.most) return false
+  LAST_IN.tr = tr; LAST_IN.at = now
+  return true
+}
 /**
  * A step along a trip: `dt` seconds, `speed` everyone's walking pace in the walker's frame, `world` the walker's frame to the world (for
  * giving way). Out: finishing up, then the way to the door, the nod, the step through it fading; in: unseen till their moment, through
@@ -121,6 +146,7 @@ export const turnSmooth = turnToward
  */
 export function tripStep(tr: Trip, dt: number, speed: number, world: (v: THREE.Vector3) => THREE.Vector3): TripPose {
   tr.t += dt
+  TRIPS?.set(tr.id, tr)
   // (item 1393: the way's taken, for those who'd go the other way along it; and one off today stood by till those on their way in are by)
   if (!tr.done) {
     const now = performance.now()
@@ -141,22 +167,36 @@ export function tripStep(tr: Trip, dt: number, speed: number, world: (v: THREE.V
     return { p, yaw: null, vis: tr.dir === 'out' ? 1 : 0, shown: tr.dir === 'out', nod: 0, stretch: tr.dir === 'out' && tr.t > tr.wait * 0.35, walking: false }
   }
   if (tr.done) return { p: tr.way[n - 1].clone(), yaw: null, vis: tr.dir === 'out' ? 0 : 1, shown: tr.dir === 'in', nod: 0, stretch: false, walking: false }
+  const ground = tr.ground ??= groundOf(tr.way, world)
+  // (item 1393: not in through the front door till it's free)
+  if (tr.dir === 'in' && tr.d === 0 && st === undefined && !mayComeIn(tr, ground, speed, dt)) {
+    tr.held = (tr.held ?? 0) + dt
+    tr.last = null
+    COMMUTERS.delete(tr.id)
+    return { p: tr.way[0].clone(), yaw: null, vis: 0, shown: false, nod: 0, stretch: false, walking: false }
+  }
+  if (st === undefined && (tr.dir === 'in' ? tr.d - inLen : tr.len - doorLen - tr.d) * ground.perM < DOOR_NEAR) ON_WAY.door = performance.now()
   const atDoor = tr.dir === 'out' && tr.d >= tr.len - doorLen - 1e-4
   if (atDoor && tr.nod < NOD_S) {
     // (turned back to the room, a nod: then through the door)
     tr.nod += dt
     const at = st ?? n - 2
-    const p = tr.way[at].clone(), back = tr.way[Math.max(0, at - 1)].clone().sub(p)
+    const back = tr.way[Math.max(0, at - 1)].clone().sub(tr.way[at])
+    goOn(ground, dt)
+    const p = offOf(ground, tr.way[at].clone())
     const k = Math.min(1, tr.nod / NOD_S)
-    return { p, yaw: Math.atan2(back.x, back.z), vis: 1, shown: true, nod: Math.sin(Math.PI * k), stretch: false, walking: false }
+    // (item 1393: the front door kept open for them: stood there, they were nobody going through it, and it slid shut on them, pushed them a hand's
+    // breadth aside, and let them go back 0.3 m in a frame as they turned to go)
+    return { p, yaw: Math.atan2(back.x, back.z), vis: 1, shown: true, nod: Math.sin(Math.PI * k), stretch: false, walking: false, door: st === undefined }
   }
   // (giving way to whoever's just ahead on their own way)
-  // (face to face, only the one of the two whose name comes later gives way: both did, and the two crept past each other)
+  // (face to face, only the one of the two whose name comes later gives way: both did, and the two crept past each other; item 1393: and each in
+  // front of the other with their ways crossing)
   // (not in the doorway, though: one held up there by whoever was through it before them (or a place left of someone gone) stood in it
   // faded to nothing, never out, and the shop waited its 40 s for them to go)
   // (item 1391: up the stair behind the staff's door, not faded: giving way to one before them on it as anywhere, not to walk into them)
   let slow = 1
-  const me = world(along(tr.way, tr.d).p)
+  const me = world(offOf(ground, along(tr.way, tr.d).p))
   const go = tr.last ? me.clone().sub(tr.last).setY(0) : new THREE.Vector3()
   if (go.lengthSq() > 1e-10 && !(atDoor && st === undefined)) {
     go.normalize()
@@ -164,17 +204,22 @@ export function tripStep(tr: Trip, dt: number, speed: number, world: (v: THREE.V
       if (id === tr.id) continue
       const to = o.p.clone().sub(me).setY(0), gap = to.length()
       if (gap < 1e-4) continue
-      const headOn = o.go.dot(go) < -0.3
-      if (headOn && id > tr.id) continue
+      if ((o.go.dot(go) < -0.3 || o.go.dot(to) < -0.5 * gap) && id > tr.id) continue
       slow = Math.min(slow, yieldTo(gap, go.dot(to.divideScalar(gap))))
     }
   }
   tr.last = me
-  COMMUTERS.set(tr.id, { p: me, go, trip: true })
+  COMMUTERS.set(tr.id, { p: me, go, trip: true, way: ground.way, at: tr.d * ground.perM })
   // (through the doorway at an easy pace, slower than across the room)
   const inDoor = tr.dir === 'out' ? atDoor : tr.d < inLen
-  tr.d = Math.min(tr.len, tr.d + dt * speed * tr.pace * slow * (inDoor ? 0.7 : 1))
+  // (item 1393: the shop's people about gone by, not through: round them where there's room, waited for where there's none (goBy); not in the
+  // doorway, to stand in it half faded: coming in, the way on from it's looked at before they're through it (mayComeIn))
+  let by = 1
+  if (tr.dir === 'out' ? atDoor : tr.d < inLen && st === undefined) goOn(ground, dt)
+  else by = goBy(ground, tr.d, tr.dir === 'out' ? tr.len - doorLen : tr.len, speed * tr.pace, dt, onTrip)
+  tr.d = Math.min(tr.len, tr.d + dt * speed * tr.pace * slow * by * (inDoor ? 0.7 : 1))
   const { p, dir } = along(tr.way, tr.d)
+  offOf(ground, p)
   let vis = 1
   if (tr.dir === 'out' && atDoor && st === undefined) {
     // (a fade no quicker than FADE_S, however short the doorway or quick the game: through it, they stand on there till they're gone (they
@@ -183,14 +228,15 @@ export function tripStep(tr: Trip, dt: number, speed: number, world: (v: THREE.V
     vis = Math.max(0, 1 - (tr.d - (tr.len - doorLen)) / Math.max(1e-4, doorLen), 1 - tr.door / FADE_S)
   }
   if (tr.dir === 'in' && tr.d < inLen && st === undefined) vis = Math.min(1, tr.d / Math.max(1e-4, inLen))
-  if ((tr.d >= tr.len && (tr.dir !== 'out' || vis <= 0 || st !== undefined)) || (tr.dir === 'out' && atDoor && st === undefined && (tr.door ?? 0) >= FADE_S && vis <= 0.02)) {
+  // (item 1393: in at their place itself, not stepped aside from it)
+  if ((tr.d >= tr.len && (tr.dir !== 'out' ? offBy(ground) < 0.01 : vis <= 0 || st !== undefined)) || (tr.dir === 'out' && atDoor && st === undefined && (tr.door ?? 0) >= FADE_S && vis <= 0.02)) {
     tr.done = true
     COMMUTERS.delete(tr.id)
     // (in at their place: clocked in; out of the door or up the stair: clocked out (item 336: paid from then till then, not from the opening))
     if (tr.dir === 'in') clockIn(tr.id, minutesNow())
     else clockOut(tr.id)
   }
-  return { p, yaw: dir.x || dir.z ? Math.atan2(dir.x, dir.z) : null, vis: tr.done ? (tr.dir === 'out' ? 0 : 1) : vis, shown: !(tr.done && tr.dir === 'out'), nod: 0, stretch: false, walking: true }
+  return { p, yaw: faceBy(ground, dir, speed * tr.pace, by), vis: tr.done ? (tr.dir === 'out' ? 0 : 1) : vis, shown: !(tr.done && tr.dir === 'out'), nod: 0, stretch: false, walking: true, door: atDoor && st === undefined && !tr.done }
 }
 /** a step through a door: the point that far on past `door` from `from` (out through it), for the way's last stretch */
 export const through = (from: THREE.Vector3, door: THREE.Vector3, by: number) => door.clone().add(door.clone().sub(from).setY(0).normalize().multiplyScalar(by))

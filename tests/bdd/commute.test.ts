@@ -28,9 +28,18 @@ feature('打烊與開店：員工上下班', () => {
   })
 
   scenario('前面有人就放慢禮讓，不會疊在一起', ({ then, and }) => {
-    then('就在正前方：幾乎停下來等', () => { expect(yieldTo(0.2, 1)).toBeLessThan(0.2) })
-    and('前面一小段：放慢保持距離', () => { expect(yieldTo(0.5, 0.9)).toBe(0.5) })
+    then('就在正前方：幾乎停下來等', () => { expect(yieldTo(0.2, 1)).toBeLessThan(0.2); expect(yieldTo(0.75, 1)).toBeLessThan(0.2) })
+    and('前面一小段：放慢保持距離', () => { expect(yieldTo(1.1, 0.9)).toBeGreaterThan(0.2); expect(yieldTo(1.1, 0.9)).toBeLessThan(1) })
     and('在旁邊或後面：照常走', () => { expect(yieldTo(0.3, 0)).toBe(1); expect(yieldTo(0.3, -1)).toBe(1) })
+    and('前一位停在門口點頭（兩秒），後一位在一個身體寬（0.72 公尺）外等他', () => {
+      let front = 1.2, me = 0, near = Infinity
+      for (let t = 0; t < 6; t += 1 / 60) {
+        if (t < 1 || t > 3) front += 1.6 / 60
+        me += (yieldTo(front - me, 1) * 1.6) / 60
+        near = Math.min(near, front - me)
+      }
+      expect(near).toBeGreaterThan(0.72)
+    })
   })
 
   scenario('寒暄只有一兩句，每人說的不一樣', ({ given, then, and }) => {

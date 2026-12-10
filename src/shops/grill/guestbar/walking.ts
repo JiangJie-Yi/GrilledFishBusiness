@@ -17,6 +17,14 @@ export const SOUND_AT = new THREE.Vector3()
 export const LAY = new THREE.Vector3(0.59, 0, 0.81)       // toward the camera (the cook's side)
 export const ALONG = new THREE.Vector3(0.81, 0, -0.59)    // along the first counter
 export const SPEED = 1.32                                  // how fast they walk in and out (per second: unhurried, the owner's)
+/** (item 1393) the way one's walking, how far along it they are (`back`: from its end to its start) and when: for those going by them to see
+ * them on along it, round its corners (staff/goBy) */
+export type OnWay = { path: THREE.Vector3[]; d: number; back: boolean; at: number }
+export function onWay(o: THREE.Object3D | null | undefined, path: THREE.Vector3[], d: number, back = false) {
+  if (!o) return
+  const w = (o.userData.onWay ??= { path, d, back, at: 0 }) as OnWay
+  w.path = path; w.d = d; w.back = back; w.at = performance.now()
+}
 /** how long the third cook rakes the fire over with the irons (item 108) */
 export const RAKE_S = 1.6
 export const SERVER_SPEED = 2.1                            // and the servers, carrying (brisk)

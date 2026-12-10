@@ -47,6 +47,10 @@ export const NOD_S = 0.6
 /** (no quicker than this, however short the doorway: at 0.5 s, at ×2, they were gone in a quarter of a second) */
 export const FADE_S = 1.1
 
+/** how near one behind another comes: a body's width between their middles and a little (the world's metres), all but stopped there; how much
+ * further back they start to slow (item 1393: 0.35 and 0.7 it was, and a body's 0.72 across: the next one home walked half into whoever was
+ * stood at the door with their nod) */
+const FOLLOW = { stop: 0.8, slow: 0.6, least: 0.05 }
 /**
  * How fast to go for someone ahead on the way: `gap` how far they are, `ahead` how much they're in front (the cosine between the way
  * one's going and the way to them). Close in front: wait for them; a little further: fall back to keep a sociable distance; beside or
@@ -54,9 +58,7 @@ export const FADE_S = 1.1
  */
 export function yieldTo(gap: number, ahead: number) {
   if (ahead < 0.5) return 1
-  if (gap < 0.35) return 0.1
-  if (gap < 0.7) return 0.5
-  return 1
+  return Math.min(1, Math.max(FOLLOW.least, (gap - FOLLOW.stop) / FOLLOW.slow))
 }
 
 /** the line for the `k`th of those speaking that day: the day's own place in the pool, and on from it, so no two say the same thing */

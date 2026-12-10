@@ -64,7 +64,11 @@ export const LATE_SKIPPED = 30
 /** (item 1393) the one way between the door and the staff's places (no room on it for two to pass: the gate by the till, the aisle past the cats'
  * stand), when (performance.now()) anyone of them last went a step along it coming in, and going out or ready to (commuteWalk's tripStep); and when
  * the last of LATE_IN set off in. Those going out go first, once those on it are in; those coming in wait outside till they're out */
-export const ON_WAY = keep(import.meta.hot, 'ON_WAY', { in: -1e9, out: -1e9, late: -1e9 })
+export const ON_WAY = keep(import.meta.hot, 'ON_WAY', { in: -1e9, out: -1e9, late: -1e9, door: -1e9 })
+/** whether one of them's at the front door just now (`door`, when one last was): coming in through it or a few steps in from it, or on their way out
+ * up to it or through it. A customer not in sight yet isn't shown on the street till they're by: shown there, a few steps from it, they walked
+ * into them in the doorway */
+export const staffAtDoor = () => performance.now() - ON_WAY.door < 400
 /** how long (ms) after the last one's out the next comes in; how long one on their way out counts with no frame drawn (a slow one); how far apart
  * two of LATE_IN come in at the least, however fast the clock goes */
 const WAY_CLEAR_MS = 600, WAY_SLOW_MS = 4000, LATE_APART_MS = 1000
