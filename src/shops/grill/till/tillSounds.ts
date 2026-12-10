@@ -106,6 +106,39 @@ export function glassSound(p: THREE.Vector3) {
   } catch { /* (no sound to be had) */ }
 }
 
+/** a short knock of something small and hard: a tick of noise at `f` and the low thump under it */
+function tock(ac: AudioContext, to: AudioNode, key: string, f: number, low: number, gain: number, t: number) {
+  hiss(ac, to, key, 0.035, (x) => (1 - x) ** 5, 'bandpass', f, 1.6, 0.5 * gain, t)
+  const o = ac.createOscillator(), v = ac.createGain()
+  o.frequency.setValueAtTime(low, t)
+  o.frequency.exponentialRampToValueAtTime(low * 0.55, t + 0.04)
+  v.gain.setValueAtTime(0.11 * gain, t)
+  v.gain.exponentialRampToValueAtTime(0.0001, t + 0.06)
+  o.connect(v).connect(to)
+  o.start(t)
+  o.stop(t + 0.07)
+}
+/** (item 1399) a drawer's lock turned: the plug's small click, then the bolt across, or back */
+export function boltSound(p: THREE.Vector3, locking: boolean) {
+  const h = ear(p)
+  if (!h || !gate('till-bolt', 100)) return
+  try {
+    const ac = sharedAudio(), t = ac.currentTime + 0.005, to = out(ac, h, 0.6)
+    tock(ac, to, 'plug', 4200, 520, 0.5, t)
+    tock(ac, to, 'bolt', locking ? 1900 : 2500, locking ? 230 : 300, 1, t + 0.12)
+  } catch { /* (no sound to be had) */ }
+}
+/** (item 1399) a locked drawer pulled at: it knocks against its bolt, twice */
+export function heldSound(p: THREE.Vector3) {
+  const h = ear(p)
+  if (!h || !gate('till-held', 150)) return
+  try {
+    const ac = sharedAudio(), t = ac.currentTime + 0.005, to = out(ac, h, 0.6)
+    tock(ac, to, 'held', 1300, 170, 1, t)
+    tock(ac, to, 'held', 1150, 150, 0.7, t + 0.13)
+  } catch { /* (no sound to be had) */ }
+}
+
 /** a barcode read: the scanner's one clear beep */
 export function scanSound(p: THREE.Vector3) {
   const h = ear(p)

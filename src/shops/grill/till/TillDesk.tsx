@@ -1,14 +1,20 @@
 import { useMemo, useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { homeCopy, mergeByMaterial, plainColours } from '@/scene/render/StaticBatch'
 import { inkModel } from '@/scene/render/inkHull'
 import { reflectStudio, useStudio } from '@/scene/render/studio'
 import { CARD_OK, PAY_TAP } from '@/game/money/invoice'
-import { TILL_STATE, yen } from '@/shops/grill/bar'
+import { TILL_STATE, tipOver, yen } from '@/shops/grill/bar'
 import { sharedAudio } from '@/scene/interact/sfx'
+import { setTip } from '@/scene/interact/hoverTip'
+import { DRAWER_SHUT, pullDrawer, turnLock, type StandDrawer } from '@/game/money/spareDrawer'
 import { PAYING } from './paying'
+import { jingleSound } from '@/shops/grill/sounds/coinSound'
+import { keep } from '@/game/system/hotKeep'
+import { spareCoins, spareNotesMat } from './spareCash'
+import { boltSound, heldSound } from './tillSounds'
 
 /**
  * The small things on the till's counter, from blender/tilldesk.py: the pen cup, the tablet's invoice printer, the card reader, the service
@@ -21,7 +27,7 @@ export type DeskPiece = 'TillPens' | 'TillPrinter' | 'TillCardReader' | 'TillBel
 /** how high the cat's stand lifts the cat: the stone's worn-flat top */
 export const CAT_STAND_H = 0.166
 /** the parts too small or too flat for an ink line: lettering, lights, slots, teeth, keys, cables and holes */
-const UNINKED = /(Label|Amount|Prompt|Led|Seam|Slot|Tooth|Vent|Switch|Feed|Lever|Key|Fn|Nfc|Stripe|Screen|Cable|Hole|Clip|Cap|Felt|Band|Floor|Stem|Knob|Slip|Rim|Blades|Ribs|Thanks|Foot|Post|Pull|Box|Sub|Seam|Arrow|Card|Lid|Tear|Catch|Lip|Tassel|ScannerFrame|ScannerGlass)/
+const UNINKED = /(Label|Amount|Prompt|Led|Seam|Slot|Tooth|Vent|Switch|Feed|Lever|Key|Fn|Nfc|Stripe|Screen|Cable|Hole|Clip|Cap|Felt|Band|Floor|Stem|Knob|Slip|Rim|Blades|Ribs|Thanks|Foot|Post|Pull|Box|Sub|Seam|Arrow|Card|Lid|Tear|Catch|Lip|Tassel|ScannerFrame|ScannerGlass|DeskCash|DeskMatLock|DeskMatPlug|DrawerTray)/
 const METAL = new Set(['DeskChrome', 'DeskSteel', 'BellGold', 'BellNickel', 'StandBrass', 'IngotGold'])
 
 /**
@@ -144,7 +150,8 @@ function piecesOf(scene: THREE.Group) {
     }
     if (METAL.has(src.name)) reflectStudio(t as THREE.MeshPhysicalMaterial)
     m.material = m.name === 'ReaderScreen' && READER ? new THREE.MeshBasicMaterial({ map: READER.t, toneMapped: false })
-      : m.name === 'ScannerGlass' && SCAN_WINDOW ? new THREE.MeshBasicMaterial({ map: SCAN_WINDOW.t, toneMapped: false }) : t
+      : m.name === 'ScannerGlass' && SCAN_WINDOW ? new THREE.MeshBasicMaterial({ map: SCAN_WINDOW.t, toneMapped: false })
+      : m.name === 'DeskCash0' ? spareNotesMat() : t
     m.castShadow = !UNINKED.test(m.name)
     m.receiveShadow = true
   })
@@ -272,67 +279,130 @@ export function slide(closing: boolean) {
   } catch { /* (no sound to be had) */ }
 }
 
+/** (item 1399) the stand's drawers as they are (game/money/spareDrawer): kept through the till's being made again */
+const DRAWERS: StandDrawer[] = keep(import.meta.hot, 'standDrawers', [DRAWER_SHUT, DRAWER_SHUT])
+/** how long a lock's plug takes to turn its quarter, and how long a locked drawer knocks against it, how far it comes (the till's metres) */
+const LOCK_S = 0.16, HELD_S = 0.34, HELD_OUT = 0.0055
+/** what's said of a drawer (0 the left one, the notes; 1 the coins), and of its lock */
+const DRAWER_TITLE = ['備用金（鈔票）', '備用金（零錢）'] as const
+const tipWords = (k: number, lock: boolean) => {
+  const { out, locked } = DRAWERS[k]
+  return lock ? { title: '抽屜的鎖孔', hint: locked ? '點一下開鎖' : '點一下上鎖' } : { title: DRAWER_TITLE[k], hint: locked ? '上鎖了・點鎖孔打開' : out ? '點一下關上' : '點一下拉開' }
+}
+const LOCK_HIT = new THREE.BoxGeometry(0.026, 0.028, 0.006), LOCK_HIT_MAT = new THREE.MeshBasicMaterial()
+const AT = new THREE.Vector3()
+
 /**
  * The walnut stand, live: its two drawers each slide out toward the cashier when clicked, and back in with another click (with the runners'
- * sound); named by the pointer. Not batched (the drawers move); nothing works in edit mode.
+ * sound); named by the pointer. Not batched (the drawers move); nothing works in edit mode. Both are full of the shop's spare money (item 1399,
+ * till/spareCash: the left one notes in bundles, the right one coins), drawn only while its drawer's out at all; over each pull a keyhole: clicked,
+ * its plug turns a quarter and the drawer's locked (pushed in first), clicked again unlocked (upright unlocked, lying locked: as the register's key);
+ * locked, it only knocks against its bolt
  */
-export function TillMatLive({ tip, editing }: { tip: (open: boolean) => Record<string, unknown>; editing: () => boolean }) {
+export function TillMatLive({ editing }: { editing: () => boolean }) {
   const gltf = useGLTF(URL) as unknown as { scene: THREE.Group }
   const mat = useMemo(() => {
     const m = piecesOf(gltf.scene).TillMat
     // (the stand itself, which never moves, folded into a mesh or two per material (its ink lines too); the two drawers, which slide out,
-    // left as they are)
-    if (!m.userData.folded) { mergeByMaterial(m, (o) => /^DeskMatDrawer/.test(o.name)); m.userData.folded = true }
+    // left as they are, but each folded the same way within itself, all but its lock and its money (item 1399))
+    if (!m.userData.folded) {
+      mergeByMaterial(m, (o) => /^DeskMatDrawer/.test(o.name))
+      for (const k of [0, 1]) {
+        const d = m.getObjectByName(`DeskMatDrawer${k}`)!, lock = m.getObjectByName(`DeskMatLock${k}`)!
+        // (its money beside it, moved with it, not in it: the drawer pointed at glows, and the money in it is still seen as it is, not washed out)
+        const money = k ? spareCoins() : m.getObjectByName('DeskCash0')!
+        money.visible = false
+        m.add(money)
+        mergeByMaterial(d, (o) => /^DeskMatLock/.test(o.name))
+        // (the lock's a thumbnail across: an unseen box over it takes the pointer, a little bigger)
+        const hit = new THREE.Mesh(LOCK_HIT, LOCK_HIT_MAT)
+        hit.visible = false
+        hit.position.z = 0.003
+        lock.add(hit)
+      }
+      m.userData.folded = true
+    }
     return m
   }, [gltf])
   const drawers = useMemo(() => [0, 1].map((k) => mat.getObjectByName(`DeskMatDrawer${k}`)!), [mat])
+  const locks = useMemo(() => [0, 1].map((k) => mat.getObjectByName(`DeskMatLock${k}`)!), [mat])
+  const plugs = useMemo(() => [0, 1].map((k) => mat.getObjectByName(`DeskMatPlug${k}`)!), [mat])
+  const cash = useMemo(() => [0, 1].map((k) => mat.getObjectByName(`DeskCash${k}`)!), [mat])
   // (both shut and not pointed at, drawn as one: a draw a material, not six a drawer; pointed at, each its own, its glow on it)
   const home = useMemo(() => (mat.userData.home ??= homeCopy(mat, drawers.filter(Boolean))) as ReturnType<typeof homeCopy>, [mat, drawers])
-  const open = useRef([false, false])
-  const at = useRef([0, 0])
-  /** (item 1167) whether a drawer's home for the copy: in, shut, not pointed at (made once, asked every frame) */
-  const drawerHome = useMemo(() => (k: number) => hover.current !== k && at.current[k] === 0 && !open.current[k], [])
+  /** how far out each is, how far its plug's turned (0 to 1), and how much longer it's knocking against its bolt (s) */
+  const at = useRef([0, 0]), turn = useRef([0, 0]), held = useRef([0, 0])
+  /** what of it the pointer's on: 0 or 1 a drawer, 2 or 3 its lock, -1 neither (a ref, not state: one pointer move reaches the group once per mesh it
+   * crosses, and each must see the last one's change) */
+  const hover = useRef(-1)
+  /** (item 1167) whether a drawer's home for the copy: in, shut, not pointed at (made once, asked every frame); locked, it isn't: its plug's turned */
+  const drawerHome = useMemo(() => (k: number) => hover.current % 2 !== k && at.current[k] === 0 && !DRAWERS[k].out && turn.current[k] === 0 && !DRAWERS[k].locked, [])
   useFrame((_, dt) => {
     // (item 1167: each drawer on its own, the one pulled or pointed at by itself, the other still in the copy)
     home.homeEach(drawerHome)
-    drawers.forEach((d, k) => {
-      if (!d) return
-      const want = open.current[k] ? 1 : 0
+    for (let k = 0; k < 2; k++) {
+      const want = DRAWERS[k].out ? 1 : 0
       at.current[k] += (want - at.current[k]) * Math.min(1, dt * 7)
       if (!want && at.current[k] < 1e-4) at.current[k] = 0
-      // (out along the drawer's own +z, toward the cashier, about two thirds of its depth)
-      d.position.z = at.current[k] * 0.2
-    })
+      // (its bolt goes across only once it's in)
+      const bolt = DRAWERS[k].locked && at.current[k] < 0.006 ? 1 : 0, was = turn.current[k]
+      turn.current[k] = bolt ? Math.min(1, was + dt / LOCK_S) : Math.max(0, was - dt / LOCK_S)
+      if (bolt && was === 0) boltSound(plugs[k].getWorldPosition(AT), true)
+      plugs[k].rotation.z = -turn.current[k] * (Math.PI / 2)
+      held.current[k] = Math.max(0, held.current[k] - dt)
+      const knock = held.current[k] / HELD_S
+      // (out along the drawer's own +z, toward the cashier, about two thirds of its depth; locked, it comes as far as its bolt lets it, twice)
+      drawers[k].position.z = at.current[k] * 0.2 + HELD_OUT * knock * Math.abs(Math.sin(knock * Math.PI * 2))
+      cash[k].position.z = drawers[k].position.z
+      if (cash[k].visible !== at.current[k] > 0.002) cash[k].visible = at.current[k] > 0.002
+    }
   })
-  // (which drawer, if any, the pointer's on: the hit mesh's ancestors)
-  const which = (o: THREE.Object3D | undefined) => { for (let p = o ?? null; p; p = p.parent) { const k = drawers.indexOf(p); if (k >= 0) return k } return -1 }
-  // (a ref, not state: one pointer move reaches the group once per mesh it crosses, and each must see the last one's change)
-  const hover = useRef(-1)
-  type Ev = { stopPropagation: () => void; object: THREE.Object3D; eventObject: THREE.Object3D; nativeEvent: Event; intersections?: { object: THREE.Object3D }[] }
+  // (which drawer, or which one's lock, if any, the pointer's on: the hit mesh's ancestors)
+  const which = (o: THREE.Object3D | undefined) => {
+    let lock = 0
+    for (let p = o ?? null; p; p = p.parent) {
+      if (locks.includes(p)) lock = 2
+      const k = Math.max(drawers.indexOf(p), cash.indexOf(p))
+      if (k >= 0) return k + lock
+    }
+    return -1
+  }
+  type Ev = ThreeEvent<PointerEvent> | ThreeEvent<MouseEvent>
   // (only what's nearest under the pointer counts: a ray through the stand's top or face would still reach a drawer's hidden box inside)
   const nearest = (e: Ev) => which(e.intersections?.[0]?.object ?? e.object)
   type Tip = { onPointerOver: (e: Ev) => void; onPointerOut: (e: Ev) => void }
-  // (the glow and the name go to the drawer itself, not the whole stand: the event passed on as if it were the drawer's own)
-  const asDrawer = (e: Ev, k: number) => ({ ...e, eventObject: drawers[k], stopPropagation: () => e.stopPropagation() })
+  // (the glow and the name go to the drawer itself, or its lock, not the whole stand: the event passed on as if it were its own)
+  const asPart = (e: Ev, h: number) => ({ ...e, eventObject: h > 1 ? locks[h - 2] : drawers[h], stopPropagation: () => e.stopPropagation() }) as unknown as Ev
+  const say = (e: Ev, h: number, over: boolean) => {
+    const { title, hint } = tipWords(h % 2, h > 1), t = tipOver(title, hint) as unknown as Tip
+    ;(over ? t.onPointerOver : t.onPointerOut)(asPart(e, h))
+  }
   return (
     // (handlers on a group round it: a primitive's own aren't attached)
     <group
       onPointerMove={(e: Ev) => {
-        const k = editing() ? -1 : nearest(e)
-        if (k >= 0) e.stopPropagation()
-        if (k !== hover.current) {
-          if (hover.current >= 0) (tip(open.current[hover.current]) as Tip).onPointerOut(asDrawer(e, hover.current))
-          if (k >= 0) (tip(open.current[k]) as Tip).onPointerOver(asDrawer(e, k))
-          hover.current = k
+        const h = editing() ? -1 : nearest(e)
+        if (h >= 0) e.stopPropagation()
+        if (h !== hover.current) {
+          if (hover.current >= 0) say(e, hover.current, false)
+          if (h >= 0) say(e, h, true)
+          hover.current = h
         }
       }}
-      onPointerOut={(e: Ev) => { if (hover.current >= 0) (tip(open.current[hover.current]) as Tip).onPointerOut(asDrawer(e, hover.current)); hover.current = -1 }}
+      onPointerOut={(e: Ev) => { if (hover.current >= 0) say(e, hover.current, false); hover.current = -1 }}
       onClick={(e: Ev) => {
-        const k = nearest(e)
-        if (k < 0 || editing()) return
+        const h = nearest(e)
+        if (h < 0 || editing()) return
         e.stopPropagation()
-        open.current[k] = !open.current[k]
-        slide(!open.current[k])
+        const k = h % 2, { drawer, did } = h > 1 ? turnLock(DRAWERS[k]) : pullDrawer(DRAWERS[k])
+        const wasOut = DRAWERS[k].out
+        DRAWERS[k] = drawer
+        if (did === 'held') { held.current[k] = HELD_S; heldSound(e.point) }
+        else if (did === 'unlocked') boltSound(e.point, false)
+        else if (did === 'out' || wasOut) slide(did !== 'out')
+        // (the coins heard shifting as theirs is pulled out or pushed in)
+        if (k === 1 && (did === 'out' || wasOut)) jingleSound(e.point, did === 'out' ? 7 : 4, 0.34, 0.4, 3700)
+        setTip(tipWords(k, h > 1))
       }}>
       <primitive object={mat} />
     </group>

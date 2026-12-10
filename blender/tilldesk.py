@@ -8,7 +8,8 @@ Run:
 Writes public/models/tillDesk.glb and blender/tilldesk.blend.
 
 Frame: the till's own (+y up, the cashier at +z); each piece built round its own origin (the middle of its foot), as its group in the game
-stands it. Node names the game looks for: TillPens, TillPrinter, TillCardReader, TillBell, TillMat, TillScanner.
+stands it. Node names the game looks for: TillPens, TillPrinter, TillCardReader, TillBell, TillMat, TillScanner, and in TillMat's drawers
+DeskMatLock0/1 (their locks, the plug in each, DeskMatPlug0/1, turned in the game) and DeskCash0 (the notes in the left one).
 """
 import math
 import os
@@ -783,9 +784,204 @@ nodes.append(node("TillBell", bl))
 # =====================================================================
 # The desk stand: a walnut cabinet 15 cm high the reader, the printer, the pens and the tablet stand on: a thick top with eased edges
 # overhanging a little, solid sides and a back, a plinth set in under it, and below the top two drawers side by side across its front,
-# each with a raised fielded front and a brass bar pull, the divider between them; felt pads under
+# each with a raised fielded front and a brass bar pull, the divider between them; felt pads under. In them the shop's spare money (item 1399, the
+# owner's 「抽屜裡塞滿錢，作為備用金」): the left one full of notes in banded bundles, the right one a wooden tray of six compartments for the coins
+# (the coins themselves the game's, as in the register's drawer); over each pull a lock (his 「然後抽屜增加鎖孔」)
 # =====================================================================
 MW, MD, MH = 0.5, 0.39, 0.15
+
+
+def mesh(name, verts, faces, mat_, uvs=None, smooth_=()):
+    """a mesh of `faces` over `verts` (the till's frame), `uvs` a face's corners' places in its picture (from its top left, as a canvas has them)"""
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([P(*q) for q in verts], [], faces)
+    me.materials.append(mat_)
+    if uvs:
+        lay = me.uv_layers.new(name="UVMap")
+        for pg, uv in zip(me.polygons, uvs):
+            for li, (a, b) in zip(pg.loop_indices, uv):
+                lay.data[li].uv = (a, 1 - b)
+    for i in smooth_:
+        me.polygons[i].use_smooth = True
+    me.update()
+    o = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(o)
+    return o
+
+
+# (item 1399) the locks: how high their middles are, the plate's half width and half height, the plug's radius, how far each stands out
+LOCK_Y, PLATE_W, PLATE_H, PLUG_R, PLATE_T, PLUG_T = 0.0922, 0.0098, 0.0118, 0.0072, 0.0013, 0.0012
+
+
+def lock_plate(name):
+    """the brass plate round it, its back's middle at the origin: an upright oval of sixteen, its edge sloped, a round hole in its middle the plug stands in"""
+    n, vs, fs = 16, [], []
+    ang = [2 * math.pi * k / n for k in range(n)]
+    for rw, rh, z in ((PLATE_W, PLATE_H, 0.0), (PLATE_W - 0.0007, PLATE_H - 0.0007, PLATE_T), (PLUG_R + 0.0002, PLUG_R + 0.0002, PLATE_T)):
+        vs += [(rw * math.sin(a), rh * math.cos(a), z) for a in ang]
+    for r in (0, 1):
+        for k in range(n):
+            q = (k + 1) % n
+            fs.append((r * n + k, (r + 1) * n + k, (r + 1) * n + q, r * n + q))
+    return mesh(name, vs, fs, M["brass"])
+
+
+def lock_plug(name):
+    """the plug, round its own middle: a ring of sixteen round its face, the face with the keyhole cut in it (a round eye, the slot widening down
+    from it), the hole's sides going in to its dark end"""
+    e = bpy.data.objects.new(name, None)
+    bpy.context.collection.objects.link(e)
+    n, zf = 16, PLATE_T + PLUG_T
+    # (the keyhole, from its top round to the right: the eye's nine points, the slot's two at its foot)
+    er, ey, foot, half = 0.0022, 0.0015, -0.0046, 0.0017
+    key = [(er * math.sin(a), ey + er * math.cos(a)) for a in [math.radians(d) for d in (0, 40, 80, 120, 152)]]
+    key += [(half, foot), (-half, foot)]
+    key += [(er * math.sin(a), ey + er * math.cos(a)) for a in [math.radians(-d) for d in (152, 120, 80, 40)]]
+    m = len(key)
+    rim = [(PLUG_R * math.sin(2 * math.pi * k / n), PLUG_R * math.cos(2 * math.pi * k / n)) for k in range(n)]
+    rim2 = [(x * 0.9, y * 0.9) for x, y in rim]
+    vs = [(x, y, 0.0) for x, y in rim] + [(x, y, zf - 0.0004) for x, y in rim] + [(x, y, zf) for x, y in rim2] + [(x, y, zf) for x, y in key]
+    fs = []
+    for r in (0, 1):
+        for k in range(n):
+            q = (k + 1) % n
+            fs.append((r * n + k, (r + 1) * n + k, (r + 1) * n + q, r * n + q))
+    # (its face between its edge and the keyhole: walked round both at once, whichever's next further round)
+    a_out = [2 * math.pi * k / n for k in range(n + 1)]
+    a_in = []
+    for x, y in key:
+        a = math.atan2(x, y) % (2 * math.pi)
+        a_in.append(a)
+    a_in[0] = 0.0
+    a_in.append(2 * math.pi)
+    i = j = 0
+    while i < n or j < m:
+        if j >= m or (i < n and a_out[i + 1] <= a_in[j + 1]):
+            fs.append((2 * n + i % n, 3 * n + j % m, 2 * n + (i + 1) % n))
+            i += 1
+        else:
+            fs.append((2 * n + i % n, 3 * n + j % m, 3 * n + (j + 1) % m))
+            j += 1
+    face = mesh(name + "Face", vs, fs, M["brass"])
+    # (inside it: its sides straight in to just over the panel, its end closed in strips across it, not a fan)
+    deep = 0.0002
+    vs2 = [(x, y, zf) for x, y in key] + [(x, y, deep) for x, y in key]
+    fs2 = [(k, m + k, m + (k + 1) % m, (k + 1) % m) for k in range(m)]
+    h = m // 2
+    fs2 += [(m + m - 1, m + 1, m)] + [(m + m - k, m + m - k - 1, m + k + 1, m + k) for k in range(1, h)]
+    inside = mesh(name + "Hole", vs2, fs2, M["hole"])
+    for o in (face, inside):
+        o.parent = e
+    mt.extend([face, inside])
+    return e
+
+
+# (item 1399) the inside of a drawer: half its width, from its back to its front, its floor and its rim
+IN_W, IN_Z, IN_Y = 0.095, (-0.131, 0.163), (0.032, 0.114)
+
+
+def coin_tray(name, cx):
+    """the coins' tray let into the right drawer: three compartments across and two deep, under the part that's seen as it's out, its floor high in the
+    drawer so they lie near its rim"""
+    x0, x1, z0, z1, top, low, t = cx - IN_W + 0.0005, cx + IN_W - 0.0005, -0.045, IN_Z[1] - 0.0005, IN_Y[1] - 0.004, IN_Y[1] - 0.016, 0.003
+    w, d = (x1 - x0 - 4 * t) / 3, (z1 - z0 - 3 * t) / 2
+    xs, zs = [x0], [z0]
+    for _ in range(3):
+        xs += [xs[-1] + t, xs[-1] + t + w]
+    for _ in range(2):
+        zs += [zs[-1] + t, zs[-1] + t + d]
+    xs.append(x1)
+    zs.append(z1)
+    vs, fs = [], []
+
+    def quad(*q):
+        fs.append(tuple(range(len(vs), len(vs) + 4)))
+        vs.extend(q)
+    # (the rim: a bar the tray's width along each row of walls, short ones between them)
+    for j in (0, 2, 4):
+        quad((x0, top, zs[j]), (x0, top, zs[j + 1]), (x1, top, zs[j + 1]), (x1, top, zs[j]))
+    for j in (1, 3):
+        for i in (0, 2, 4, 6):
+            quad((xs[i], top, zs[j]), (xs[i], top, zs[j + 1]), (xs[i + 1], top, zs[j + 1]), (xs[i + 1], top, zs[j]))
+        for i in (1, 3, 5):
+            a, b, c, e = xs[i], xs[i + 1], zs[j], zs[j + 1]
+            quad((a, low, c), (a, low, e), (b, low, e), (b, low, c))
+            quad((a, low, c), (a, top, c), (a, top, e), (a, low, e))
+            quad((b, low, e), (b, top, e), (b, top, c), (b, low, c))
+            quad((b, low, c), (b, top, c), (a, top, c), (a, low, c))
+            quad((a, low, e), (a, top, e), (b, top, e), (b, low, e))
+    print("COIN_TRAY", "cells x", [round(v, 4) for v in xs], "z", [round(v, 4) for v in zs], "floor", round(low, 4), "top", round(top, 4))
+    return mesh(name, vs, fs, M["drawerIn"])
+
+
+# (item 1399) the notes' picture, as the game paints it (till/spareCash.ts's SHEET): its size; each face's place in it (x, y, across, down), the notes lying
+# along it; the bundles' long sides seven deep, their short ones
+SHEET = (1024, 768)
+FACES = {10000: (0, 0, 512, 256), 5000: (512, 0, 512, 256), 1000: (0, 256, 512, 256)}
+LOOSE = {10000: (512, 256, 512, 256), 1000: (0, 512, 512, 256)}
+SIDE_L, SIDE_S, LAYERS = (512, 512, 512, 126), (512, 640, 256, 126), 7
+# (a bundle of a hundred: across, long (the ten thousand's: the others a little shorter), thick; game Cash.tsx's NOTE_D, NOTE_W, NOTE_LEN)
+BUN_W, BUN_L, BUN_T = 0.0612, 0.1195, 0.0088
+NOTE_LONG = {10000: 1.0, 5000: 156 / 160, 1000: 150 / 160}
+
+
+def note_bundles(name, cx):
+    """the notes in the left drawer, one mesh: three columns of bundles across it (ten thousands, five thousands, thousands) and two rows from its front
+    back, each a pile with its bundles' edges painted on its sides and its top one by itself, a little askew; one more lying across them, and a
+    few loose"""
+    vs, fs, uvs = [], [], []
+
+    def part(r, inset=1.5):
+        x, y, w, h = r
+        return (x + inset) / SHEET[0], (y + inset) / SHEET[1], (x + w - inset) / SHEET[0], (y + h - inset) / SHEET[1]
+
+    def face(q, uv):
+        fs.append(tuple(range(len(vs), len(vs) + 4)))
+        vs.extend(q)
+        uvs.append(uv)
+
+    def pile(x, z, y0, n, kind, turn=0.0, bend=0.0, down=False):
+        """`n` bundles from y0 up, their middle at (x, z), their length along z turned `turn`; the top one's picture read from the drawer's right
+        (`down`: its left)"""
+        hw, hl, y1 = BUN_W / 2, BUN_L / 2 * NOTE_LONG[kind], y0 + n * BUN_T
+        c, s_ = math.cos(turn), math.sin(turn)
+        at = lambda a, b, y: (x + a * c + b * s_, y, z - a * s_ + b * c)
+        p = [(-hw, -hl), (-hw, hl), (hw, hl), (hw, -hl)]
+        u0, v0, u1, v1 = part(FACES[kind])
+        # (its face: the picture's length along the drawer, its left end at the back, or the other way round)
+        ring = [(u0, v1), (u1, v1), (u1, v0), (u0, v0)] if not down else [(u1, v0), (u0, v0), (u0, v1), (u1, v1)]
+        face([at(*q, y1) for q in p], ring)
+        for (a, b), strip in (((0, 1), SIDE_L), ((1, 2), SIDE_S), ((2, 3), SIDE_L), ((3, 0), SIDE_S)):
+            x0, yy0, w, h = strip
+            # (so many of the strip's bundles, from its top)
+            u0, u1 = (x0 + 1.5) / SHEET[0], (x0 + w - 1.5) / SHEET[0]
+            v0, v1 = (yy0 + 0.5) / SHEET[1], (yy0 + h * n / LAYERS - 0.5) / SHEET[1]
+            face([at(*p[a], y1), at(*p[a], y0), at(*p[b], y0), at(*p[b], y1)], [(u0, v0), (u0, v1), (u1, v1), (u1, v0)])
+
+    def loose(x, z, y, kind, turn, tip=0.0):
+        """one note by itself, a hair over what it lies on, its far end `tip` higher"""
+        hw, hl = BUN_W / 2, BUN_L / 2 * NOTE_LONG[kind]
+        c, s_ = math.cos(turn), math.sin(turn)
+        u0, v0, u1, v1 = part(LOOSE[kind])
+        q = [(-hw, -hl, tip), (-hw, hl, 0), (hw, hl, 0), (hw, -hl, tip)]
+        face([(x + a * c + b * s_, y + up, z - a * s_ + b * c) for a, b, up in q], [(u0, v1), (u1, v1), (u1, v0), (u0, v0)])
+    gap = (2 * IN_W - 3 * BUN_W) / 4
+    floor_ = IN_Y[0] + 0.0004
+    for i, kind in enumerate((10000, 5000, 1000)):
+        x = cx - IN_W + gap + BUN_W / 2 + i * (BUN_W + gap)
+        for j, high in enumerate(((8, 7, 8), (7, 8, 7))):
+            n = high[i]
+            z = IN_Z[1] - 0.0014 - BUN_L / 2 - j * (BUN_L + 0.002)
+            pile(x, z, floor_, n - 1, kind)
+            pile(x + (0.0003 if i % 2 else -0.0002), z, floor_ + (n - 1) * BUN_T + 0.0002, 1, kind, math.radians((1.1, -0.9, 0.8, -1.2, 0.7, 1.2)[i + 3 * j]), down=(i + j) % 2 == 1)
+    # (a bundle across the front ones, on the two that stand higher; a loose note on it, one behind)
+    up = floor_ + 8 * BUN_T + 0.0006
+    pile(cx + 0.012, 0.108, up, 1, 10000, math.radians(74))
+    loose(cx - 0.012, 0.1, up + BUN_T + 0.0008, 1000, math.radians(52))
+    loose(cx + 0.008, -0.022, up, 10000, math.radians(12), 0.001)
+    b = [f(q[k] for q in vs) for k in range(3) for f in (min, max)]
+    print("NOTES", "x %.4f..%.4f y %.4f..%.4f z %.4f..%.4f" % tuple(b), "in x %.4f..%.4f y %.4f..%.4f z %.4f..%.4f" % (cx - IN_W, cx + IN_W, *IN_Y, *IN_Z), len(fs), "quads")
+    return mesh(name, vs, fs, pbr("DeskCashNotes", (0.8, 0.78, 0.7), rough=0.8), uvs)
 TT, ST, PL = 0.022, 0.016, 0.014         # the top's thickness, the sides', the plinth's height
 mt = []
 mt.append(box("DeskMat", S(MW, TT, MD), P(0, MH - TT / 2, 0), M["walnut"], bev=0.005))
@@ -820,11 +1016,26 @@ for k, sx in enumerate((-1, 1)):
     for px in (-1, 1):
         mt.append(cyl(f"DeskMatDrawer{k}Post{px}", 0.0025, 0.012, P(cx + px * 0.035, OY, FZ + 0.011), M["brass"], rot=(math.pi / 2, 0, 0), verts=12))
     mt.append(cyl(f"DeskMatDrawer{k}Pull", 0.0032, 0.082, P(cx, OY, FZ + 0.017), M["brass"], rot=(0, math.pi / 2, 0), verts=16))
+    # (item 1399: its lock over the pull: a brass plate let onto the panel, the plug in it with the keyhole, a node of its own (the game turns it a
+    # quarter: upright unlocked, lying locked, as the register's key))
+    lock_ = bpy.data.objects.new(f"DeskMatLock{k}", None)
+    bpy.context.collection.objects.link(lock_)
+    lock_.location = P(cx, LOCK_Y, FZ + 0.005)
+    mt.append(lock_)
+    for o in (lock_plate(f"DeskMatLock{k}Plate"), lock_plug(f"DeskMatPlug{k}")):
+        o.parent = lock_
+        mt.append(o)
+    if k == 1:
+        mt.append(coin_tray("DeskMatDrawer1Tray", cx))
+    else:
+        mt.append(note_bundles("DeskCash0", cx))
     # (each drawer its own node, DeskMatDrawer0/1, so the game can slide it out (along +z, toward the cashier))
     dr = bpy.data.objects.new(f"DeskMatDrawer{k}", None)
     bpy.context.collection.objects.link(dr)
     for o in mt[first_:]:
-        o.parent = dr
+        # (the lock's face and its hole stay with its plug)
+        if o.parent is None:
+            o.parent = dr
     mt.append(dr)
 for sx in (-1, 1):
     for sz in (-1, 1):
