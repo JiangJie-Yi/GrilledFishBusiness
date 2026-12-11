@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { rimmedTray } from '@/scene/people/trayGeometry'
+import { rimmedOblong } from '@/scene/people/trayGeometry'
+import { OBON_FIG } from '@/game/service/obon'
 import { SERVE_TOP, newStationPose } from '@/shops/grill/kitchen/SakeStation'
 import { RICE_BEATS, SOUP_BEATS, beatsLength } from '@/game/kitchen/sides'
 
@@ -54,5 +55,6 @@ export const TRAY_SETS = 2
 export const SAKE_TRAY = new THREE.Vector3()
 export const SAKE_TRAY_YAW = { v: 0 }
 export const OWNER_BONE = new THREE.Vector3()
-/** the owner's tray: a server's rimmed lacquered one (scene/trayGeometry, item 249: a flat black disc, it read as "a black plate") */
-export const OWNER_TRAY_GEO = rimmedTray(0.15, 0.024, 0.008)
+/** the owner's tray: a server's rimmed lacquered one (scene/trayGeometry, item 249: a flat black disc, it read as "a black plate"); item 1420:
+ * the servers' oblong one (game/service/obon, 36 by 26), what's on it laid as on theirs (it was a round one 25 cm across, 30 cm plates on it) */
+export const OWNER_TRAY_GEO = rimmedOblong(OBON_FIG.w, OBON_FIG.d, 0.02, OBON_FIG.t, OBON_FIG.corner)

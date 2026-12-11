@@ -33,7 +33,9 @@ import { TRAY_WOOD, BAR_DEPTH, barBrassOf } from './common'
  * once the brush hand's letters are in
  */
 export const SHIKI_W = 0.6, SHIKI_D = 0.34
-const SHIKI_Z = 0.063
+export const SHIKI_Z = 0.063
+/** (item 1420) how far along the counter a place's paper's middle is from the place's own (SHIKI_HOMES) */
+export const SHIKI_ALONG = -0.0125
 const SHIKI_GEO = new THREE.PlaneGeometry(SHIKI_W, SHIKI_D).rotateX(-Math.PI / 2).rotateY(Math.PI)
 // (item 1239: the two prints one over the other in one picture, A its bottom half, B its top)
 const SHIKI_TEX = signTexture(SHIKI_ATLAS[0], SHIKI_ATLAS[1], (g) => paintShikigami(g))
@@ -125,7 +127,7 @@ const SHIKI_HOMES = (() => {
     const yaw = Math.atan2(-c.along.z, c.along.x)
     for (let n = 0; n < c.seats; n++) {
       out.push(new THREE.Matrix4().makeTranslation(c.at.x, c.at.y, c.at.z).multiply(new THREE.Matrix4().makeRotationY(yaw))
-        .multiply(new THREE.Matrix4().makeTranslation(seatAlong(c, n) - 0.0125, BAR_TOP + 0.0005, SHIKI_Z)))
+        .multiply(new THREE.Matrix4().makeTranslation(seatAlong(c, n) + SHIKI_ALONG, BAR_TOP + 0.0005, SHIKI_Z)))
     }
   }
   return out
