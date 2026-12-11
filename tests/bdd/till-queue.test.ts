@@ -1,0 +1,107 @@
+import { expect } from 'vitest'
+import { feature, scenario } from './bdd'
+import { tillWait } from '@/game/guests/tillQueue'
+
+// (item 1495: the first in line for the till stood down in the genkan with their shoes on, 0.17 from the step and 0.14 from where one stands at the
+// cubbies nearest it, the one at their cubby and the one paying either side not giving way: those waiting for it now wait up in the room)
+// (one going out's walk in its own terms: the step 2.0 along it, their shoes on there 3.38 long (2.6 s at 1.3 a second), the till 0.77 on from it;
+// a body's length 0.6)
+const SHOE = 2.0, HOLD = 3.38, PAY = SHOE + HOLD + 0.77, V = 1.3, GAP = 0.6
+const wait = (raw: number, o: { ahead?: number; taken?: boolean; freeIn?: number; stepIn?: number; going?: boolean; walking?: boolean } = {}) =>
+  ({ ...tillWait(raw, SHOE, HOLD, PAY, o.ahead ?? 0, o.taken ?? true, o.freeIn ?? 30, o.stepIn ?? 0, V, GAP, o.going ?? false, o.walking ?? false) })
+
+feature('結帳排隊在屋內等，不站在玄關裡', () => {
+  scenario('收銀台有人結帳時，排第一的人在屋內、台階前一個身位等，鞋還沒穿', ({ given, then, and }) => {
+    let on = wait(0), there = wait(0)
+    given('有人在收銀台結帳，還要很久；他從座位走過來', () => { on = wait(SHOE - GAP - 0.3); there = wait(SHOE - GAP) })
+    then('還沒走到時照常走，知道自己會停在台階前一個身位', () => { expect(on.held).toBe(false); expect(on.stop).toBeCloseTo(SHOE - GAP, 9) })
+    and('走到那裡就停下來等，排進隊伍', () => { expect(there.held).toBe(true); expect(there.inLine).toBe(true) })
+    and('等的地方在台階之前（屋內），不是台階下的玄關', () => expect(there.stop).toBeLessThan(SHOE))
+  })
+
+  scenario('排第二的人在第一位後面一個身位等', ({ when, then }) => {
+    let w = wait(0)
+    when('前面已經有一位在排', () => { w = wait(SHOE - 2 * GAP, { ahead: 1 }) })
+    then('他在台階前兩個身位停下來', () => { expect(w.held).toBe(true); expect(w.stop).toBeCloseTo(SHOE - 2 * GAP, 9) })
+  })
+
+  scenario('收銀台快空出來時，排第一的人算好時間下去穿鞋，穿好鞋剛好空出來，直接走上去', ({ given, when, then, and }) => {
+    const DT = 1 / 30
+    const w = { raw: SHOE - GAP, going: false, left: 12, freeAt: -1, upAt: -1, heldDown: 0, t: 0, wentAt: -1 }
+    given('前一位還要 12 秒才結完帳，他在屋內等', () => expect(wait(w.raw, { freeIn: w.left }).held).toBe(true))
+    when('一格一格過去，前一位結完帳離開', () => {
+      for (let n = 0; n < 30 * 40 && w.upAt < 0; n++) {
+        const tw = wait(w.raw, { taken: w.left > 0, freeIn: Math.max(0, w.left), going: w.going })
+        if (tw.going && !w.going) w.wentAt = w.t
+        w.going = tw.going
+        if (tw.held && w.raw >= SHOE + HOLD) w.heldDown += DT
+        if (!tw.held) w.raw = Math.min(PAY, w.raw + V * DT)
+        if (w.raw >= PAY) w.upAt = w.t
+        w.left -= DT; w.t += DT
+        if (w.left <= 0 && w.freeAt < 0) w.freeAt = w.t
+      }
+    })
+    then('他在前一位結完以前就出發下去穿鞋，不是等空了才去', () => { expect(w.wentAt).toBeGreaterThan(0); expect(w.wentAt).toBeLessThan(w.freeAt) })
+    and('穿好鞋站在台階邊等收銀台不到 0.1 秒', () => expect(w.heldDown).toBeLessThan(0.1))
+    and('前一位結完以後才走到收銀台，晚到的只有從台階走過去的那一段', () => {
+      expect(w.upAt).toBeGreaterThanOrEqual(w.freeAt - DT)
+      expect(w.upAt - w.freeAt).toBeLessThan((PAY - SHOE - HOLD) / V + 0.1)
+    })
+  })
+
+  scenario('台階上有別人在換鞋：算上等台階的時間，提早下去', ({ then, and }) => {
+    const left = (SHOE + HOLD - (SHOE - GAP)) / V
+    then('台階空著，收銀台還要比走過去久一點才空，還不下去', () => expect(wait(SHOE - GAP, { freeIn: left + 1 }).going).toBe(false))
+    and('台階上有人還要 2 秒，同樣的時候就出發', () => expect(wait(SHOE - GAP, { freeIn: left + 1, stepIn: 2 }).going).toBe(true))
+  })
+
+  scenario('穿好鞋收銀台還沒空：就在台階邊等，不往玄關裡走', ({ when, then }) => {
+    let w = wait(0)
+    when('他下去穿好鞋，收銀台上的人比預計的久', () => { w = wait(SHOE + HOLD, { freeIn: 5, going: true }) })
+    then('他停在台階那裡等', () => { expect(w.held).toBe(true); expect(w.stop).toBeCloseTo(SHOE + HOLD, 9) })
+  })
+
+  scenario('已經出發下去的人，收銀台又要等比較久，也不會停在半路', ({ when, then }) => {
+    let w = wait(0)
+    when('他正走下去穿鞋，前一位卻還要很久', () => { w = wait(SHOE - 0.2, { freeIn: 60, going: true }) })
+    then('他照樣走到台階穿鞋', () => { expect(w.held).toBe(false); expect(w.stop).toBeCloseTo(SHOE + HOLD, 9) })
+  })
+
+  scenario('收銀台沒人也沒人排：直接走過去，路上不停', ({ then, and }) => {
+    const w = wait(SHOE - GAP, { taken: false, freeIn: 0 })
+    then('不用等', () => expect(w.held).toBe(false))
+    and('一路走到收銀台，不算排隊', () => { expect(w.stop).toBe(PAY); expect(w.inLine).toBe(false) })
+  })
+
+  // (two in line each waiting for the other: one at the step for one up in the room, who can't come down to it)
+  scenario('收銀台空了，隊伍裡排在他前面的人還在屋內：已經在台階換鞋的人照樣走過去，不等屋內那一位', ({ then, and }) => {
+    const w = wait(SHOE + 0.5, { taken: false, ahead: 1, freeIn: 0 })
+    then('不用等', () => expect(w.held).toBe(false))
+    and('一路走到收銀台，不算排隊', () => { expect(w.stop).toBe(PAY); expect(w.inLine).toBe(false) })
+  })
+
+  scenario('收銀台空了，但前面那一位才剛下去結帳：第二位還在屋內，台階前兩個身位等', ({ then, and }) => {
+    const w = wait(SHOE - 2 * GAP, { taken: false, ahead: 1, freeIn: 0 })
+    then('他停著等', () => { expect(w.held).toBe(true); expect(w.stop).toBeCloseTo(SHOE - 2 * GAP, 9) })
+    and('還算在隊伍裡', () => expect(w.inLine).toBe(true))
+  })
+
+  scenario('排第一的人（或在等台階的人）走到等的地方，那一格多走了一點：照樣停在那裡等，不當成已經下去了', ({ then, and }) => {
+    const w = wait(SHOE - GAP + V / 30)
+    then('他停著等', () => expect(w.held).toBe(true))
+    and('沒有出發下去', () => expect(w.going).toBe(false))
+  })
+
+  scenario('直走下去的人走過屋內第一位等的地方以後，收銀台才被占：照樣下去穿鞋，不停在半路擋後面的人', ({ then, and }) => {
+    const w = wait(SHOE - GAP + 0.2, { walking: true })
+    then('他不停', () => expect(w.held).toBe(false))
+    and('當成已經出發下去，排進隊伍', () => { expect(w.going).toBe(true); expect(w.inLine).toBe(true); expect(w.stop).toBeCloseTo(SHOE + HOLD, 9) })
+  })
+
+  // (a takeaway's or a rider's turn at the till under way, or one of theirs next: how long it'll be can't be told, their bag given after they've paid)
+  scenario('收銀台這一輪（或下一輪）是外帶、外送，要多久說不準：排第一的人在屋內等，不先下去穿好鞋站在台階', ({ then, and }) => {
+    const w = wait(SHOE - GAP, { freeIn: Infinity })
+    then('他停在屋內等', () => { expect(w.held).toBe(true); expect(w.stop).toBeCloseTo(SHOE - GAP, 9) })
+    and('沒有出發下去', () => expect(w.going).toBe(false))
+  })
+})

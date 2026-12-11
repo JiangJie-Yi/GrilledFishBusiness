@@ -4,6 +4,7 @@ import { KitchenDishes, dishOnTray } from '@/shops/grill/kitchen/Stove'
 import { memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SKEWER_WASH_S, WASH_LOW, pickUpDirty, putBackClean, washAll, washGoes, washUrgent } from '@/game/kitchen/skewers'
 import { holdOn, stepFrame, stepStop, waitsForStep } from '@/game/guests/genkanStep'
+import { tillWait } from '@/game/guests/tillQueue'
 import { type Folk, type Going, WALK_MOST, addFolk, crowdFrame, newCrowd, stepAside } from '@/game/guests/stepAside'
 import { rattleSound } from '@/shops/grill/sounds/skewerSound'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
@@ -89,7 +90,7 @@ import { BAG_OVER, TILL_FRAME, bagDone, bagSeat, bagsIn, seatIn } from '@/shops/
 import { COUNTER_WHO, payAt as payingAt, PAYING, stepUp, stoolIn, takesPay } from '@/shops/grill/till/paying'
 import { PHONE, phoneFirst, phoneSeat, phoneStep, phoneStop } from '@/shops/grill/till/phoneState'
 import { platformOf } from '@/data/platforms'
-import { hasCome } from '@/game/guests/phoneOrders'
+import { ANSWER_S, hasCome, phoneEnd } from '@/game/guests/phoneOrders'
 import type { TakeoutOrder } from '@/game/guests/takeout'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { getEdit, offsetOf, setLocked } from './edit'
@@ -1841,6 +1842,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const handOff = useRef<{ id: number; t: number } | null>(null)
   /** (item 1133) those waiting their turn at the till, in the order they came to the line */
   const tillLine = useRef<number[]>([])
+  /** (item 1495) in how long the till will be free, as those at it went on the frame before (the one paying's time left there; seconds); and the
+   * genkan's step: who's on it and how long till they're off it, who's first in line for it and how long their turn will be, from where they stand:
+   * for the first in line for the till, up in the room, to go down for their shoes in time */
+  const tillFreeIn = useRef(0), stepFree = useRef({ by: -1, in: 0, front: -1, frontIn: 0 })
   /** (item 1134) a takeaway at the till, or just leaving it (the visitors' last frame) */
   const tillTaken = useRef(false)
   /** (item 1134) where a takeaway's bag will hang in their hand and how it'll be turned, in the bar's frame (a bag there in the frame's units):
@@ -5061,12 +5066,21 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     let queue = 0
     stepping.current = null
     LINE_NOW.clear()
+    // (item 1495: in how long the till and the genkan's step will be free, as those at them go on this frame; tillFreeIn and stepFree the frame before's)
+    let tillNext = 0
+    STEP_NOW.by = STEP_NOW.front = -1; STEP_NOW.in = STEP_NOW.frontIn = 0
+    // (item 1495: and whether a takeaway has the till next, after whoever's paying at it: one waiting with their bag on the stand, its turn about with the
+    // line's (the stand's, below), nobody turned for it yet)
+    let bagNext = !bagGo.current && tillTurn.current === 'pay' && bagsIn()
+    if (bagNext) { bagNext = false; for (const x of TAKEOUT_STAND.bags) if (visitors.current.get(x)?.phase === 'wait') { bagNext = true; break } }
     for (const s of shown) {
       // (item 1406: waiting a step short of a server at the bar they've no room to go by behind (by the cats' stand), their time held with them)
       const wo = s.phase === 'sit' ? undefined : groups.current.get(s.id)
       const went = tick(dt) * (wo ? 1 - holdAtBar(s.id, wo.position, wo.rotation.y, tick(dt)) : 1)
       s.t += went
       // (item 1431: held in line the frame before: where they were then)
+      // (item 1495: and stood there, waiting: not on their way (game/guests/tillQueue))
+      s.stood = !!s.held
       if (s.held) { s.held = false; if (s.phase === 'enter') s.stepHold = holdOn(s.stepHold, went); else s.hold = holdOn(s.hold, went) }
       // (they come and go whether or not they're drawn: on a phone they aren't, but their plates still follow them)
       const g = groups.current.get(s.id)
@@ -5146,6 +5160,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1462: the second in line and on out at the sliding door, not in its way; their moment at it begun, at the end of that)
         const stepD = stepAt(path), stepDoor = pullIn && (raw0 < doorLead.waitD || doorLast) ? stepD - doorLead.waitD : 0
         if (!s.from && waitsForStep(STEP_TURN, s.id, raw, stepD, stepD + (SHOES_S + coatS) * v, QUEUE_GAP, stepDoor)) s.held = true
+        // (item 1495: how long till they're off the step, on it or first in line for it; their time at it as waitsForStep's just above)
+        if (!s.from) stepLeft(s.id, (stepD + (SHOES_S + coatS) * v - raw) / v)
         // (item 1143: one called off the bench has no shoes to change on their way: not held where they stood up for it)
         let d = Math.min(stand, s.from ? raw : withPause(raw, stepD, (SHOES_S + coatS) * v))
         // (item 1406: their place still being cleared: they wait on the aisle a step short of it, that time out of their walk (the server stands
@@ -5572,23 +5588,54 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // room, their shoes not yet on, by what's left. Taken back from the till in the walk's own terms, the stop at the step (its time for
         // their shoes) was counted as so much of the way: the second in line and every one after stood on the step, in each other, the second
         // 0.18 behind the first once those paying stood further along the till (bar's PAY_BACK; 0.26 before), tests/e2e/_queue1356.mjs)
-        const inLine = tillLine.current.indexOf(s.id), ahead = inLine < 0 ? tillLine.current.length : inLine
+        // (item 1495: one not in it yet and on their way, not stood waiting (for the step), who's past where its first waits up in the room (on their way down to
+        // the step as it's taken, at it, or on from it) at its front, before any still up there: behind them, those would walk through them going down)
+        const inLine = tillLine.current.indexOf(s.id), walking = inLine < 0 && !s.stood, front = !payFirst && !!lp.payD && walking && raw > shoeRaw - QUEUE_GAP
+        const ahead = inLine < 0 ? (front ? 0 : tillLine.current.length) : inLine
         const lineBack = QUEUE_GAP * (1 + ahead), stepToTill = payRaw - shoeRaw - shoeHold
-        const stopAt = payFirst || lineBack <= stepToTill ? payRaw - lineBack : shoeRaw - (lineBack - stepToTill)
         // (item 1134: and while a takeaway's up at the till, or thanking and stepping away from it (tillTaken, the visitors' last frame))
         // (item 1403: and while whoever'd take their money is on the shop's phone, or it's ringing for them: it's answered first, those already on their last
         // steps up before it)
         const payTo = seatFor(byCard ? 'card' : 'cash', stoolIn())
         const tillBusy = (TILL_STATE.k >= 0 && TILL_STATE.payer !== s.id) || !!bagGo.current || tillTaken.current || (!s.goesUp && phoneFirst(payTo))
-        if (lp.payD && raw < payRaw && (inLine >= 0 || tillBusy)) LINE_NOW.add(s.id)
+        // (item 1495: the line waits up in the room before the step, their shoes not on yet, a body's length back from it for each in it, themselves too; the first of it goes
+        // down for their shoes once the till will be free by the time they're on, next at the step after whoever's first in line for it, before those waiting at the door;
+        // their shoes on and it still taken, they wait at the step, theirs meanwhile (game/guests/tillQueue). The first stood a body's length back from the till along the
+        // way, down in the genkan: 0.17 from the step and 0.14 from where one stands at the cubbies nearest it, on everyone's way to them, the one at their cubby and the
+        // one paying either side not giving way)
+        // (the till's time left as those at it went on the last frame; and the phone first, theirs, picked up once it's rung ANSWER_S: till they're off it.
+        // The step's: whoever's on it, and the first in line for it (they'd go down next after them))
+        // (item 1495: a takeaway's or a rider's turn at it, or one of theirs next after whoever's paying (bagNext): how long can't be told (their bag after
+        // they've paid, one stood there for it till it's ready): the first waits up in the room till it's over, not down at the step in their shoes all
+        // through it, the way up into the room shut meanwhile)
+        const ring = PHONE.ring, phoneIn = ring && !s.goesUp && phoneFirst(payTo) ? (PHONE.at ? -PHONE.at.t : Math.max(0, ANSWER_S - ring.t)) + phoneEnd(ring.by) : 0
+        const sf = stepFree.current, stepIn = (sf.by >= 0 && sf.by !== s.id ? sf.in : 0) + (sf.front >= 0 && sf.front !== s.id ? sf.frontIn : 0)
+        const freeIn = bagNext || !!bagGo.current || tillTaken.current ? Infinity : Math.max(tillFreeIn.current, phoneIn)
+        const tw = payFirst || !lp.payD ? null : tillWait(raw, shoeRaw, shoeHold, payRaw, ahead, tillBusy, freeIn, stepIn, v, QUEUE_GAP, LINE_GOING.has(s.id), walking)
+        if (tw?.going && raw < payRaw) LINE_GOING.add(s.id); else LINE_GOING.delete(s.id)
+        const stopAt = payFirst || lineBack <= stepToTill ? payRaw - lineBack : shoeRaw - (lineBack - stepToTill)
+        // (in the line from where they stop for it: those after them count them in it from here)
+        const queued = !!lp.payD && raw < payRaw && (tw ? tw.inLine : (tillBusy || ahead > 0) && raw >= stopAt)
+        if (queued && inLine < 0) { if (front) tillLine.current.unshift(s.id); else tillLine.current.push(s.id) }
+        // (item 1495: kept in it from the frame they join it, the till free or not: one ahead of them on their way down, it's not yet)
+        if (lp.payD && raw < payRaw && (inLine >= 0 || tillBusy || (!!tw && queued))) LINE_NOW.add(s.id)
         // (item 1409: past the line with nobody at the till, on their last steps up to it: no bag turned for meanwhile)
-        if (lp.payD && !tillBusy && !ahead && raw >= stopAt && raw < payRaw) { stepping.current = payTo; s.goesUp = true }
-        if (lp.payD && (tillBusy || ahead > 0) && raw >= stopAt && raw < payRaw) {
-          s.held = true
-          if (inLine < 0) tillLine.current.push(s.id)
+        // (item 1495: from the step, their shoes on, whoever's before them in it: up in the room still, the step theirs)
+        if (lp.payD && !tillBusy && (tw ? raw >= shoeRaw + shoeHold : !ahead && raw >= stopAt) && raw < payRaw) { stepping.current = payTo; s.goesUp = true }
+        // (item 1495: the step theirs till they're up at the till, the way from it to the till along the genkan's way first: one coming down to it the other way
+        // walked into them on it, those waiting at the door let down the moment their shoes were on. Not paying, theirs till their shoes are on, as before)
+        const stepRaw = payFirst ? withPause(raw, payAt, payHold) : raw, stepUntil = payFirst || !lp.payD ? shoeAt + shoeHold : Math.max(shoeAt + shoeHold, payRaw)
+        // (item 1495: not held while still getting up off their stool (raw 0): held then, they'd have stood that much longer once let go)
+        if (queued && (tw ? tw.held : true)) {
+          if (!tw || raw > 0) s.held = true
+          // (item 1495: at the step in their shoes waiting for the till, it's theirs still: nobody else down at it, nor at the cupboard, meanwhile)
+          if (tw && raw >= shoeRaw + shoeHold) waitsForStep(STEP_TURN, s.id, stepRaw, shoeAt, stepRaw + 0.05, QUEUE_GAP)
         }
         // (and for the genkan's step, one at a time (item 414): someone else on it changing their shoes, they wait a body's length back)
-        else if (waitsForStep(STEP_TURN, s.id, payFirst ? withPause(raw, payAt, payHold) : raw, shoeAt, shoeAt + shoeHold, QUEUE_GAP)) s.held = true
+        // (item 1495: the first in line for the till, down for their shoes in time for it: next after the first in line for the step, before those at the door)
+        else if (waitsForStep(STEP_TURN, s.id, stepRaw, shoeAt, stepUntil, QUEUE_GAP, 0, LINE_GOING.has(s.id))) s.held = true
+        // (item 1495: how long till they're off the step, on it or first in line for it)
+        stepLeft(s.id, (stepUntil - stepRaw) / v)
         // (a word getting up, if they ate; at the till, the cashier's thanks and the bill; the money handed over, theirs)
         const said = s.said ?? 0
         if (said < 1 && s.t > 0.3) {
@@ -5639,7 +5686,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (g) { if (s.umbLeave && toDoor >= inAt && toDoor < inAt + inHold) DOOR_BOUND.add(g); else DOOR_BOUND.delete(g) }
         const { p, dir } = alongPath(lp.path, lp.len - d)
         // (item 1462: in line for the till, or for the step, they'll stop there)
-        const lineAt = payFirst || lineBack <= stepToTill ? payAt - lineBack : shoeAt - (lineBack - stepToTill), tillAt = raw < payRaw && (tillBusy || ahead > 0) ? lineAt : payAt
+        // (item 1495: up in the room before the step, or at it, as tillWait has it: its stop's in the walk's own terms, the shoes' time in them)
+        const lineAt = tw ? withPause(tw.stop, shoeAt, shoeHold) : payFirst || lineBack <= stepToTill ? payAt - lineBack : shoeAt - (lineBack - stepToTill)
+        const tillAt = raw < payRaw && (tillBusy || ahead > 0) ? lineAt : payAt
         onWay(g, lp.path, lp.len - d, true, lp.len - stepStop(STEP_TURN, s.id, d, shoeAt, QUEUE_GAP), payD ? lp.len - tillAt : undefined, doorLead.len ? lp.len - inAt : undefined)
         const home = Math.max(0, s.t - STOOL_HOME_AT)
         // (pushed home in under the counter, done as they turn to go at 0.8)
@@ -5703,6 +5752,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (payD && raw < payRaw + payHold) queue++
         if (payD && raw >= payRaw && raw < payRaw + payHold) {
           paying = { s, u: pu }
+          // (item 1495: how long till they're done there; with no cashier at it yet, as long as one may take to come round to it as well)
+          const tcw = tillCall.current, calling = tcw.who === s.id && !tcw.there ? Math.max(0, TILL_WAIT_MAX - (clock.current - tcw.since)) : 0
+          tillNext = Math.max(tillNext, calling + (payRaw + payHold - raw) / v)
           // (item 1133: their eyes on whoever's ringing them up as they pay (stood there, they'd look about the room, their phone out))
           if (frame.current) { const at = frame.current.localToWorld(cashierHands(PAYING.seat)); GAZE.set(s.id, { x: at.x, z: at.z, until: performance.now() + 400 }) }
           payWords(s, pu, byCard, carrier, s.payPaper ?? !carrier, g)
@@ -5785,6 +5837,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       payWords(q, q.u, q.card, q.carrier, q.paper, visitorObjs.current.get(v.id), true)
       break
     }
+    // (item 1495: the till's and the step's for the next frame)
+    tillFreeIn.current = tillNext
+    { const sf = stepFree.current; sf.by = STEP_NOW.by; sf.in = STEP_NOW.in; sf.front = STEP_NOW.front; sf.frontIn = STEP_NOW.frontIn }
     // (the register and the money follow what's being paid: each dish rung up in turn, the total, the note laid on the tray, the drawer out and
     // the note put in it, the change worked out and set on the tray, the drawer shut, the change taken)
     if (paying) {
@@ -5852,6 +5907,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     TILL_STATE.queue = queue
     // (item 1133: the till's line kept to those still in it, in their order)
     if (tillLine.current.length) tillLine.current = tillLine.current.filter((id) => LINE_NOW.has(id))
+    for (const id of LINE_GOING) if (!LINE_NOW.has(id)) LINE_GOING.delete(id)
     LINE_NOW.clear()
     TILL_STATE.tablet = tabletActive(queue, TILL_STATE.k >= 0 && TILL_STATE.card)
     SEATS_TAKEN.clear()
@@ -13220,3 +13276,13 @@ function cutBy(door: THREE.Vector3, to: THREE.Vector3, corner: THREE.Vector3) {
 }
 /** (item 1133) those in the till's line this frame (or on their way to it, the till busy), the line's order kept in tillLine */
 const LINE_NOW = new Set<number>()
+/** (item 1495) those first in the till's line who've set off down to the genkan's step for their shoes, the till soon free (game/guests/tillQueue's `going`) */
+const LINE_GOING = new Set<number>()
+/** (item 1495) the genkan's step as those at it go on this frame: who's on it and how long till they're off it, who's first in line for it and how long their
+ * turn will be from where they stand (seconds; GuestBar3D's stepFree has the frame before's) */
+const STEP_NOW = { by: -1, in: 0, front: -1, frontIn: 0 }
+/** (item 1495) one walked this frame, `left` (seconds) from off the genkan's step: theirs, or they're first in line for it */
+function stepLeft(id: number, left: number) {
+  if (STEP_TURN.by === id) { STEP_NOW.by = id; STEP_NOW.in = Math.max(0, left) }
+  else if (STEP_TURN.line[0] === id) { STEP_NOW.front = id; STEP_NOW.frontIn = Math.max(0, left) }
+}

@@ -90,6 +90,8 @@ export type Shown = { payK?: number;
   stepHold?: number
   /** (item 1431) held where they are this frame, in line or at the door: the next one's time goes into those (game/guests/genkanStep's holdOn) */
   held?: boolean
+  /** (item 1495) held the frame before: stood waiting where they are, not on their way (game/guests/tillQueue) */
+  stood?: boolean
   /** (item 1406) how long of that for their own place, still being cleared */
   seatHold?: number
   /** (item 1462) how long they've let others through the sliding door first, stopped before it; the way over to their cubby and back (shoeStep); whether they're

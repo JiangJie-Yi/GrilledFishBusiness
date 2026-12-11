@@ -47,14 +47,20 @@ export function stepStop(t: StepTurn, id: number, d: number, at: number, gap: nu
  * along it, waits this frame. The first within `gap` of it with no one on it and no one ahead of them in line takes it, and has it till
  * they're `until` along (past their stop: up into the room, or on their way out), or gone back out of the way to it. Anyone else coming up to
  * it joins the line and waits a body's length (`gap`) back from it for each one ahead of them, along their own way: the first `gap` back,
- * the next twice that, moving up as the line does (`door`: backOf's).
+ * the next twice that, moving up as the line does (`door`: backOf's). `first` (item 1495): one coming down from the room for their shoes to
+ * pay at the till, its line kept up there till it's about to be free (game/guests/tillQueue): next after the first in line (stood down in the
+ * genkan for it, a body's length from it, by the cupboard: not kept there through another's turn), before those waiting out at the door (their
+ * time at the till's reckoned from when they'll be down; behind all those, the till stood empty a step's turn or more each).
  */
-export function waitsForStep(t: StepTurn, id: number, d: number, at: number, until: number, gap: number, door = 0): boolean {
+export function waitsForStep(t: StepTurn, id: number, d: number, at: number, until: number, gap: number, door = 0, first = false): boolean {
   if (t.by === id && (d >= until || d < at - gap - 0.05)) t.by = -1
   if (t.by === id) { t.tick = t.now; return false }
   let k = t.line.indexOf(id)
+  if (first && k > 1) { t.line.splice(k, 1); t.line.splice(1, 0, id); k = 1 }
+  // (where they'd join it: at its back, or `first`, next after the first in it)
+  const joins = first ? Math.min(1, t.line.length) : t.line.length
   // (past it, or not yet up to the back of the line: not waiting, and out of the line if they were in it)
-  if (d >= until || (k < 0 && d < at - backOf(t.line.length, d, at, gap, door))) {
+  if (d >= until || (k < 0 && d < at - backOf(joins, d, at, gap, door))) {
     if (k >= 0) { t.line.splice(k, 1); t.seen.delete(id) }
     return false
   }
@@ -66,7 +72,7 @@ export function waitsForStep(t: StepTurn, id: number, d: number, at: number, unt
     t.by = id; t.tick = t.now
     return false
   }
-  if (k < 0) { t.line.push(id); k = t.line.length - 1 }
+  if (k < 0) { t.line.splice(joins, 0, id); k = joins }
   t.seen.set(id, t.now)
   return d >= at - backOf(k, d, at, gap, door)
 }
