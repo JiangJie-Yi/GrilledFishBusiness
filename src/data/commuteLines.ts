@@ -17,11 +17,11 @@ export const CLOSE_DORM: Lines = {
 }
 /** the owner as the shop's shut for the day (closing time, 04:30): no one more comes in, those here finish. Said as it's shut, after the last
  * orders were called (04:00, the chef's): it said "nearly last orders" then, the other way round (the owner's item 39); the door's lanterns
- * are in by then (they go out at the last orders) */
+ * are in by then (they go out at the last orders), named (item 1481): the stone lantern by the steps burns on till the dawn */
 export const LAST_ORDER: Lines = {
-  zh: ['今天打烊囉～慢慢吃，不用急！', '各位，今天就到這裡，謝謝光臨！慢慢吃不用急。', '打烊囉～門口的燈籠已經收了，大家慢慢吃。'],
-  ja: ['本日はこれで閉店です～ごゆっくりどうぞ！', '閉店のお時間です、ありがとうございました！お食事はごゆっくり。', '閉店です～提灯ももう下ろしました、ごゆっくり。'],
-  en: ["We're closed for today~ take your time, no rush!", "That's closing time, everyone. Thank you for coming! No rush finishing up.", "We're closed~ the lanterns are already in, take your time."],
+  zh: ['今天打烊囉～慢慢吃，不用急！', '各位，今天就到這裡，謝謝光臨！慢慢吃不用急。', '打烊囉～門口的紅燈籠已經收了，大家慢慢吃。'],
+  ja: ['本日はこれで閉店です～ごゆっくりどうぞ！', '閉店のお時間です、ありがとうございました！お食事はごゆっくり。', '閉店です～表の赤提灯ももう下ろしました、ごゆっくり。'],
+  en: ["We're closed for today~ take your time, no rush!", "That's closing time, everyone. Thank you for coming! No rush finishing up.", "We're closed~ the red lanterns out front are already in, take your time."],
 }
 /** the owner, or one coming down the stair, as the shop opens: at half past four in the afternoon or later, so no good morning (item 372,
  * the owner's 「老闆的話要能對得上時間」: 「早安」 at the opening) */

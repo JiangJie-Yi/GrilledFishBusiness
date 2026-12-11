@@ -3,7 +3,7 @@ import { ironSkewer } from '@/shops/grill/kitchen/skewerShape'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { OUTLINE_WIDTH } from '@/scene/props/Dish'
-import { bakeable } from '@/scene/render/StaticBatch'
+import { bakeable, letGoOf } from '@/scene/render/StaticBatch'
 import { atlasModel } from '@/scene/render/atlasMerge'
 import { warmLater } from '@/scene/render/Prewarm'
 import { baseName } from './tuning'
@@ -284,7 +284,7 @@ export function ledgeCopy(dish: THREE.Object3D, members: THREE.Object3D[]) {
   }
   for (const [mat, { geos, shadow }] of groups) {
     const geo = mergeGeometries(geos)
-    for (const g of geos) g.dispose()
+    letGoOf(geos)
     if (!geo) { ok = false; continue }
     const mesh = new THREE.Mesh(geo, mat)
     mesh.castShadow = shadow

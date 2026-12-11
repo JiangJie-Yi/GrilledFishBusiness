@@ -10,6 +10,8 @@ import { TILL_STATE, tipOver, yen } from '@/shops/grill/bar'
 import { sharedAudio } from '@/scene/interact/sfx'
 import { setTip } from '@/scene/interact/hoverTip'
 import { DRAWER_SHUT, pullDrawer, turnLock, type StandDrawer } from '@/game/money/spareDrawer'
+import { hhmm } from '@/game/world/clock'
+import { getClock } from '@/ui/kit/clockStore'
 import { PAYING } from './paying'
 import { jingleSound } from '@/shops/grill/sounds/coinSound'
 import { keep } from '@/game/system/hotKeep'
@@ -46,8 +48,8 @@ function drawReader() {
   if (!READER) return
   // (item 1409: what it comes to sent to it as the tablet's touched to settle it, the dishes rung up; gone through as it beeps)
   const paying = TILL_STATE.card && PAYING.u >= PAY_TAP
-  const now = new Date()
-  const hm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+  // (item 1474: the game's time, as the tablet and the phone by it show it; the computer's own before)
+  const hm = hhmm(getClock().minute)
   const stage = !paying ? 'idle' : TILL_STATE.k < CARD_OK ? 'sale' : 'done'
   const key = `${stage}|${TILL_STATE.bill}|${stage === 'idle' ? hm : ''}`
   if (READER.key === key) return

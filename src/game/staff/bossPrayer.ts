@@ -22,6 +22,17 @@ export function praysTonight(day: number): boolean {
 /** (item 1243) whether the morning's prayer is due: in the morning (game/talkTime's: from 08:00, his night's sleep on his futon over by
  * then or soon after, till the afternoon's getting ready at noon), once a calendar day (`done`: the day it was last set off for) */
 export const morningPrayDue = (day: number, minute: number, done: number) => minute >= MORNING_FROM && minute < PREP_FROM && done !== day
+/** (item 1243) not set off for till this long (ms) after it first came due on the page: the page opened of a morning, he set off on its
+ * first frame, before anything was drawn (the shop's places all still at the world's middle), and prayed to the wall across the room */
+export const AM_SETTLE_MS = 4000
+/**
+ * (item 1478, the owner's 「開場時老闆都會這樣走，有點迂迴。」, the third time: items 1387, 1422) whether he sets off for the morning's prayer
+ * now, `since` ms after it first came due on the page: AM_SETTLE_MS after, and with the shop's floor map made (`mapMade`) to work his way
+ * on, however long that takes. (Item 1422 waited for it 90 s at the most, then went without it: by the middles of the two aisles and their
+ * corner, on past the shrine and back to it. A page slow to make it, or out of sight a while as it opened (no frames to make it over, its
+ * 90 s counted all the same), sent him that way, on its first frame back in sight.)
+ */
+export const amPrayGoes = (since: number, mapMade: boolean) => since >= AM_SETTLE_MS && mapMade
 /** when his hands meet, each clap (seconds in) */
 export const CLAPS = [5.55, 5.9] as const
 /** (item 1295, the owner's 「要有拜拜合掌的樣子」) how long he prays after the second clap, his palms together before his chest (合掌), his

@@ -6,7 +6,7 @@ import type { Entry } from '@/data/recipes'
 import type { Clock } from '@/game/world/clock'
 import type { Lang } from '@/data/i18n'
 import { CANDIDATES } from '@/game/staff/hiring'
-import { resumeFrom } from '@/game/system/resume'
+import { resumeFrom, savedFrom } from '@/game/system/resume'
 import { setClock } from '@/ui/kit/clockStore'
 import { drawerFrom } from '@/game/money/till'
 import { TILL_CASH } from '@/shops/grill/bar'
@@ -14,6 +14,13 @@ import { TILL_CASH } from '@/shops/grill/bar'
 export const SAVE_KEY = 'canteen-save'
 /** the game as it was the moment its 3D view was lost, kept for the page brought back (this tab only, read once) */
 export const RESUME_KEY = 'jgs-resume-1'
+/** the game kept between visits, written as it goes (item 1480: a reload goes on from it; only the player's own start over clears it, orders'
+ * startOver) */
+export const GAME_KEY = 'jgs-game-1'
+/** (item 1480) set once the game's being started over: nothing more written over the fresh start as the page goes */
+export const SAVING = { off: false }
+/** where the game gone on with came from: the moment the 3D view was lost, or kept between visits (none: a new game) */
+export const SAVED_FROM: { how: 'lost' | 'kept' | null } = { how: null }
 export type Saved = { v: number; ledger: { revenue: number; food: number; fuel: number; wage: number; bought: number; setup?: number; offering?: number; till?: number; tillIn?: number; utility?: number; promo?: number
     overtime?: number; night?: number; rent?: number; platform?: number; cardFee?: number; tossed?: number; refunds?: number; gift?: number
     /** (item 1300) the drinks the shop's own had from the fridges, at what they cost (in `food` already); and of them, those since the last
@@ -27,19 +34,31 @@ export type Saved = { v: number; ledger: { revenue: number; food: number; fuel: 
   fresh?: Record<string, number>
   /** each food's lots, as bought (game/lots) */
   lots?: Record<string, Lot[]>
-  /** (kept across a lost 3D view only) the menus put out, the game's clock (the day and the time of day), the language, and the people who'd
+  /** (kept across a lost 3D view and between visits) the menus put out, the game's clock (the day and the time of day), the language, and the people who'd
    * applied for the jobs (made at random each visit: the staff taken on are some of them) */
   menuBy?: Record<string, Entry[]>; clock?: Clock; lang?: Lang; candidates?: typeof CANDIDATES; rolls?: { day: number; left: number }
-  /** (kept across a lost 3D view only) the till's drawer, as it was (an older one's coin rolls let go: item 204, there are none now) */
-  till?: { drawer: unknown; rolls?: unknown } }
-// Nothing is kept between visits: a reload starts everything over (the name, the money, the shops, the staff). The one exception is a page
-// brought back because its 3D view was lost (game/resume): it goes on from where it was, once.
-// (Any save left by an older version is cleared.)
+  /** (kept across a lost 3D view and between visits) the till's drawer, as it was (an older one's coin rolls let go: item 204, there are none
+   * now) */
+  till?: { drawer: unknown; rolls?: unknown }
+  /** (item 1480) the auto-run on or not; the customers come in, today and all told; the shop open when it was kept */
+  auto?: boolean; served?: { today: number; total: number }; open?: boolean
+  /** (item 1480) the business day the day's tip was put off (guide's tipPut) */
+  tipPut?: number | null }
+// The game goes on between visits (item 1480, the owner's 「重新整理記錄就不Reset了」; till then a reload started everything over): what's
+// kept as it goes (GAME_KEY, device's writer) is read back. A page brought back because its 3D view was lost reads what was kept the moment
+// it went first (game/resume), fresher. Nothing kept: a new game. (Any save left by an older version is cleared.)
 export const SAVED: Saved | null = (() => {
   let back: Saved | null = null
   try {
     back = resumeFrom<Saved>(sessionStorage.getItem(RESUME_KEY), Date.now())
     sessionStorage.removeItem(RESUME_KEY)
+  } catch {
+    // storage blocked
+  }
+  if (back) SAVED_FROM.how = 'lost'
+  else try {
+    back = savedFrom<Saved>(localStorage.getItem(GAME_KEY))
+    if (back) SAVED_FROM.how = 'kept'
   } catch {
     // storage blocked
   }
@@ -49,7 +68,7 @@ export const SAVED: Saved | null = (() => {
   } catch {
     // storage blocked
   }
-  // (a fresh game (not one brought back): the last game's days gone from the books)
+  // (a new game (nothing kept, nothing brought back): the last game's days gone from the books)
   // (and its reviews: a new shop starts with none, nought stars (the owner's, 2026-11-10: the last game's were still there))
   if (!back) try { localStorage.removeItem('jgs-days-1'); localStorage.removeItem('jgs-reputation-1') } catch { /* (storage blocked) */ }
   // (the same applicants as before, so the staff taken on are still among them)

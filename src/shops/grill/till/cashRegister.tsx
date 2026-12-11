@@ -15,6 +15,8 @@ import { POINTER_HINT, TILL_STATE } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
 import { coinRollMats, type CoinKind } from './Cash'
 import { slipOff } from './paying'
+import { dateAt } from '@/game/world/clock'
+import { getClock } from '@/ui/kit/clockStore'
 import { sharedAudio } from '@/scene/interact/sfx'
 import { noiseBuffer } from '@/shops/grill/sounds/noiseBank'
 
@@ -404,7 +406,7 @@ export function drawReceipt(r: Receipt | null): number {
 }
 
 /** do what pressing a key does: the register's state, the beep, the drawer, the receipt */
-export function press(key: RegKey, now = new Date()) {
+export function press(key: RegKey, now = dateAt(getClock())) {
   REGISTER.pressed.set(key, performance.now())
   const r = pressKey(REGISTER.state, key, now)
   REGISTER.state = r.state
@@ -474,7 +476,7 @@ export function RegisterKeys({ lang }: { lang: Lang }) {
         beep('ok')
         // (the sale's settled, the day's takings counted)
         const lines = parts.map((amount, i) => ({ label: i < TILL_STATE.items ? DEPTS[0].name : DEPTS[1].name, amount, qty: 1 }))
-        REGISTER.state = settle(REGISTER.state.mode === 'REG' ? REGISTER.state : setMode(REGISTER.state, 'REG'), lines, TILL_STATE.tender, 'CASH', new Date()).state
+        REGISTER.state = settle(REGISTER.state.mode === 'REG' ? REGISTER.state : setMode(REGISTER.state, 'REG'), lines, TILL_STATE.tender, 'CASH', dateAt(getClock())).state
         // (the cashier unlocks the drawer to take the money: the key's turned upright; the bill goes into it (GuestBar3D, bar's payIn))
         if (REGISTER.state.drawerLocked) REGISTER.state = turnDrawerKey(REGISTER.state)
       }

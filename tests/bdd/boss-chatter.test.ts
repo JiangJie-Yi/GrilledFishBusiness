@@ -3,7 +3,7 @@ import { feature, scenario } from './bdd'
 import { BOSS_LINES, PRAYERS, nextBossLine, type BossNow, type BossSituation } from '@/data/bossLines'
 import { CLAPS, PRAY_HOLD, PRAY_S, morningPrayDue, prayBeat, prayHoldFor, prayerKind, prayerPick, praySFor } from '@/game/staff/bossPrayer'
 import { OWNER_PACE, WORN_PACE, typedMs } from '@/game/world/speechPace'
-import { OPEN_DORM, OPEN_HOME } from '@/data/commuteLines'
+import { LAST_ORDER, OPEN_DORM, OPEN_HOME } from '@/data/commuteLines'
 import { CREW_BUSY, CREW_SELF, CREW_SELF_TIME } from '@/data/crewLines'
 import { bossSituation, talkPart } from '@/game/staff/talkTime'
 
@@ -102,9 +102,28 @@ feature('老闆說的話跟他當下的情況對得上（店主說的：「然�
 
   scenario('燈籠點著時不說「燈籠還沒點」；熄著時不說「燈籠記得關」', ({ then }) => {
     then('看門口燈籠的開關', () => {
-      expect(said('closedEvening', { lanterns: true }).has('燈籠還沒點……')).toBe(false)
-      expect(said('closedEvening', { unlit: true }).has('燈籠還沒點……')).toBe(true)
-      expect(said('closedLate', { unlit: true }).has('燈籠記得關。')).toBe(false)
+      expect(said('closedEvening', { lanterns: true }).has('門口的紅燈籠還沒點……')).toBe(false)
+      expect(said('closedEvening', { unlit: true }).has('門口的紅燈籠還沒點……')).toBe(true)
+      expect(said('closedLate', { unlit: true }).has('門口的紅燈籠記得關。')).toBe(false)
+      expect(said('closedLate', { lanterns: true }).has('門口的紅燈籠記得關。')).toBe(true)
+    })
+  })
+
+  scenario('說燈籠還沒點、記得關、已經收了，都點名門口的紅燈籠：傍晚老闆親手點的石燈籠不會被當成那幾盞（店主說的：「但燈籠已經點著了」）', ({ given, then, and }) => {
+    given('老闆念的話與打烊時說的話裡，講燈籠沒點、要關、收了的句子', (w) => {
+      const closing = LAST_ORDER.zh.map((zh, i) => ({ zh, ja: LAST_ORDER.ja[i], en: LAST_ORDER.en[i] }))
+      w.lines = [...Object.values(BOSS_LINES).flat(), ...closing].filter((l) => /燈籠/.test(l.zh) && /還沒點|記得關|收了/.test(l.zh))
+    })
+    then('有三句：傍晚該開沒開時的「還沒點」、太晚時的「記得關」、打烊時的「已經收了」', (w) => {
+      expect((w.lines as unknown[]).length).toBe(3)
+    })
+    and('中文說「門口的紅燈籠」、日文說「表の赤提灯」、英文說 the red lanterns out front；沒有一句叫它石燈籠', (w) => {
+      for (const l of w.lines as { zh: string; ja: string; en: string }[]) {
+        expect(l.zh).toContain('門口的紅燈籠')
+        expect(l.ja).toContain('表の赤提灯')
+        expect(l.en).toMatch(/red lanterns out front/)
+        expect(l.zh + l.ja + l.en).not.toMatch(/石燈籠|石灯籠|stone/i)
+      }
     })
   })
 

@@ -14,7 +14,8 @@ export const LIGHTING: Record<Sky, { sun: string; sunIntensity: number; sky: str
   // owner's 「白天的陰影感要明確」: the fill down further, the sun up, so what's in shade by day reads as shade)
   // (item 1223, the owner's 「怎裡面亮的跟外面一樣」: indoors the daylight's what comes in by the windows, the room away from them dim, the
   // lamps carrying it)
-  day: { sun: '#ffe7c2', sunIntensity: 2.4, sky: '#cfe0ff', ground: '#7a6450', hemi: 0.68, spot: 18, fire: 2,
+  // (item 1473: the lamp over the hearth a little weaker by day (18), its orange over the cook table had the morning looking like evening)
+  day: { sun: '#ffe7c2', sunIntensity: 2.4, sky: '#cfe0ff', ground: '#7a6450', hemi: 0.68, spot: 15, fire: 2,
     shadow: '#000000', shadowOpacity: 0.28, env: 0.8, indoorSun: 0.38, indoorSky: 0.55 },
   // the early sun, rosy and not yet strong, low from the room's far side; the rest of the room still in the cool of the night going
   // (the owner's: dawn and dusk between day and night)
@@ -22,8 +23,10 @@ export const LIGHTING: Record<Sky, { sun: string; sunIntensity: number; sky: str
     shadow: '#000000', shadowOpacity: 0.32, env: 0.72, indoorSun: 0.8, indoorSky: 0.9 },
   // the evening sun, a warm amber-gold, low in through the round window; a dusky violet sky over warm ground (the owner: deep orange was
   // too red)
+  // (item 1473: indoors away from the windows dimmer than it was (0.65, 0.8: as bright as the day's, and dusk inside read as day): the
+  // evening's light at the windows (game/world/indoorTone's window), the lamps coming up, the room between them)
   dusk: { sun: '#ffb46e', sunIntensity: 1.5, sky: '#b6b2d6', ground: '#6e5848', hemi: 0.95, spot: 24, fire: 3,
-    shadow: '#000000', shadowOpacity: 0.36, env: 0.88, indoorSun: 0.65, indoorSky: 0.8 },
+    shadow: '#000000', shadowOpacity: 0.36, env: 0.88, indoorSun: 0.5, indoorSky: 0.7 },
   // moonlight; the warm spot, fire and burners carry the scene. The even fill from all round (hemi, env) turned well down (item 194, the
   // owner's, 2026-11-16: "the shop's light by night isn't enough, and isn't real"): it lit every corner alike, brighter than by day; the
   // pendants' own lights (DiningRoom's PendantLight) carry the room now, a pool under each, the corners darker
