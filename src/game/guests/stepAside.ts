@@ -26,6 +26,8 @@ export const WALK_MOST = 3.2, GOING_S = 0.08
 /** how far it has to come to before either steps aside (one walking up to their place in a line behind another has them half a second ahead and goes no nearer); how
  * long it's been nothing, still coming toward each other or stood, before they're by (s: one stopped a moment goes on) */
 export const SOON = 0.07, CALM_S = 0.3
+/** stood waiting (their way not going on), how long one stays aside once the one they stepped aside for is by, before they come back (s): another may be just behind */
+export const STAY_S = 1.2
 /** how many goes ahead's looked in, each so long (s); how many the side to pass on is picked by; going slower than this they're stood */
 const GOES = 4, GO_S = AHEAD_S / GOES, FAR_GOES = 8, STOOD = 0.12
 /** the furthest two step aside for each other in all (their ways crossed over between them: held off any further, one would be led along by the other) */
@@ -77,8 +79,8 @@ type Pair = {
   /** this frame's: which one; which way; who they are; how much room each has that way */
   f: number; sx: number; sz: number; a: Folk; b: Folk; rl: number; rh: number
 }
-/** how far aside one is just now, off their way; how they're stepping (a second); how far they have this frame */
-export type Aside = { x: number; z: number; vx: number; vz: number; moved: number; f: number }
+/** how far aside one is just now, off their way; how they're stepping (a second); how far they have this frame; stood, how long they'll still stay aside (s) */
+export type Aside = { x: number; z: number; vx: number; vz: number; moved: number; f: number; stay: number }
 /** everyone about, from frame to frame (nothing made each frame but for someone new) */
 export type Crowd = {
   list: Folk[]
@@ -332,9 +334,21 @@ export function stepAside(c: Crowd, step: number, room: RoomToward, keepOff: Kee
     let off = c.off.get(w.id)
     if (!off) {
       if (w.ax === 0 && w.az === 0) continue
-      c.off.set(w.id, (off = { x: 0, z: 0, vx: 0, vz: 0, moved: 0, f: 0 }))
+      c.off.set(w.id, (off = { x: 0, z: 0, vx: 0, vz: 0, moved: 0, f: 0, stay: 0 }))
     }
     off.f = c.f; off.moved = 0
+    // (stood waiting, once aside they stay aside a while after the other's by, and only then come back (STAY_S): with one after another coming by, the staff in through
+    // the door as the shop opened or those going by the queue for the till, they came back for each and went out again for the next, the first customer at the door's
+    // outer stop four times in four seconds. Not the other way, nor further than they're to be: that they take as ever; going on again, they come back as they go)
+    if (w.give && !w.busy && w.v < STOOD) {
+      const o2 = off.x * off.x + off.z * off.z, t2 = w.ax * w.ax + w.az * w.az
+      if (t2 > 1e-8 && t2 >= o2 * 0.98) off.stay = STAY_S
+      else if (off.stay > 0 && o2 > 1e-8 && w.ax * off.x + w.az * off.z >= 0) {
+        off.stay -= step
+        w.ax = off.x; w.az = off.z
+        if (keepOff) keepOff(w)
+      }
+    } else off.stay = 0
     const tx = w.ax - off.x, tz = w.az - off.z, t = Math.hypot(tx, tz)
     if (t < 1e-4 && Math.hypot(off.vx, off.vz) < 0.1) { off.x = w.ax; off.z = w.az; off.vx = off.vz = 0; if (w.ax === 0 && w.az === 0) c.off.delete(w.id); continue }
     if (step <= 0) continue

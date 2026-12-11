@@ -130,6 +130,16 @@ feature('店裡的人讓路：往旁邊讓一次就站住，對方過了再回�
     and('幾乎沒有往前或往後', () => expect(Math.max(...r.off[0].map((p) => Math.abs(p[1])))).toBeLessThan(0.08))
     and('他完全出現以前就讓開了，過了再回來', () => { expect(r.near).toBeGreaterThan(0.3); expect(r.turns[0]).toBe(1); expect(Math.hypot(...r.off[0].at(-1)!)).toBe(0) })
   })
+  scenario('站著等的時候，有人一個接一個從旁邊走過去（排隊等結帳、開店時員工進門）：讓開一次就站住，最後一個過了才回來', ({ when, then, and }) => {
+    let r: ReturnType<typeof walk>
+    // (as the game had it: the first customer at the door's outer stop as the shop opened, out and back for each of four staff, 30 to 38 cm, four times in four seconds;
+    // those waiting for the till as others went by)
+    const by = (k: number): One => ({ way: [[0.1, 2.5], [0.1, -3]], v: 0.8, from: 0.5 + 0.9 * k, until: 6.5 + 0.9 * k, unseen: true, keeps: true })
+    when('四個人每隔 0.9 秒從旁邊 10 公分走過去，畫面忽快忽慢', () => { r = walk([{ way: [[0, 0.88], [0, 0.88]], v: 0 }, by(0), by(1), by(2), by(3)], { secs: 9, dt: UNEVEN }) })
+    then('只讓一次、回一次，不是每過一個就回來一次（以前來回 7 次）', () => expect(r.turns[0]).toBe(1))
+    and('沒有擦到', () => expect(r.near).toBeGreaterThan(BODY - 0.02))
+    and('最後一個過了，過一會兒才回到自己的路上', () => expect(Math.hypot(...r.off[0].at(-1)!)).toBe(0))
+  })
   scenario('夾在兩個不能讓的人中間、放不下三個人：站在正中間，不左右抖', ({ when, then, and }) => {
     let r: ReturnType<typeof walk>
     when('左右各站一個人，中間只有 56 公分', () => {
@@ -208,7 +218,7 @@ feature('店裡的人讓路：往旁邊讓一次就站住，對方過了再回�
   scenario('兩個人站著，畫出來的左右跟路上的左右相反（剛才為別人讓過）：照畫出來的位置退開，不會從對方身上穿回另一邊', ({ given, then, and }) => {
     const c = newCrowd(), dt = 1 / 30, at: number[][] = []
     given('甲的路在 0、乙的路在 0.05，可是甲剛讓到右邊 0.25、乙讓到左邊 0.25', () => {
-      c.off.set(1, { x: 0.25, z: 0, vx: 0, vz: 0, moved: 0, f: 0 }); c.off.set(2, { x: -0.25, z: 0, vx: 0, vz: 0, moved: 0, f: 0 })
+      c.off.set(1, { x: 0.25, z: 0, vx: 0, vz: 0, moved: 0, f: 0, stay: 0 }); c.off.set(2, { x: -0.25, z: 0, vx: 0, vz: 0, moved: 0, f: 0, stay: 0 })
       for (let n = 0; n < 60; n++) {
         crowdFrame(c)
         addFolk(c, 1, 0, 0, true, dt); addFolk(c, 2, 0.05, 0, true, dt)
