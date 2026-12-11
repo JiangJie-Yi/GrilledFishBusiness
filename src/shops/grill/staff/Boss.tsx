@@ -128,7 +128,7 @@ import { worldMark } from '@/scene/render/hiddenMatrices'
 import { treeLater, treeRaycast } from '@/scene/render/rayTree'
 import { NO_RAY } from '@/scene/interact/pickable'
 import { FAN_FLICK, UCHIWA_URL, fanStroke, uchiwaInHand } from '@/scene/people/uchiwa'
-import { GIVE, giveWay, type Floor, type GiveWay } from '@/game/staff/giveWay'
+import { GIVE, backOn2, follow, giveWay, type Floor, type GiveWay } from '@/game/staff/giveWay'
 import { turnRoom, type TakenAt } from '@/game/staff/turnRoom'
 import { steppingAside } from '@/shops/grill/roasting/hearthGuard'
 import { counterStand } from '@/shops/grill/roasting/crew'
@@ -1043,15 +1043,7 @@ function noteGoing(_role: unknown, o: THREE.Object3D) {
   if (dx * dx + dz * dz > n.look2) return
   let g = GOING.get(o)
   if (!g) { GOING.set(o, { x: GIVE_C.x, z: GIVE_C.z, vx: 0, vz: 0, t: n.T, f: n.f }); return }
-  const dt = n.T - g.t
-  if (dt > 1e-4) {
-    let vx = (GIVE_C.x - g.x) / dt, vz = (GIVE_C.z - g.z) / dt
-    // (a leap (a phase begun somewhere else) or a long gap is no walk)
-    if (vx * vx + vz * vz > 36 || dt > 0.25) { vx = 0; vz = 0 }
-    const a = Math.min(1, dt * 15)
-    g.vx += (vx - g.vx) * a; g.vz += (vz - g.vz) * a
-    g.x = GIVE_C.x; g.z = GIVE_C.z; g.t = n.T
-  }
+  follow(g, GIVE_C.x, GIVE_C.z, n.T)
   g.f = n.f
   // (one stepping aside for him: where they are only, their step no walk to make way for)
   if (steppingAside(o)) GIVE_OTHERS.push(g.x, g.z, 0, 0)
@@ -1113,8 +1105,13 @@ function giveWayNow(me: THREE.Object3D, par: THREE.Object3D, bd: BedTrip, pace: 
     const near = Math.max(0, Math.min(1, ((bd.len - bd.d) * perM - 0.5) / 1.5))
     g.wantX = GIVE_OUT.dx * near; g.wantZ = GIVE_OUT.dz * near
     // (item 1476: going on from where he's stepped aside to and no floor to go on from there off his way (a step's floor to stand on only):
-    // back onto his way where he is first, then on, not on across what's by him there)
-    if (want > 0 && Math.hypot(g.x, g.z) > GIVE_BACK_ON && !GIVE_FLOOR.clear(g.x, g.z)) want = 0
+    // back onto his way where he is first, then on, not on across what's by him there; stood where he is till that step back's clear of
+    // those walking by (backOn2: a frame come late, one walking out of the first gate by him seen as stopped, he stepped back onto his way
+    // into them, 0.30 m between them))
+    if (want > 0 && Math.hypot(g.x, g.z) > GIVE_BACK_ON && !GIVE_FLOOR.clear(g.x, g.z)) {
+      want = 0
+      if (backOn2(GIVE_A.x, GIVE_A.z, g.x, g.z, GIVE_OTHERS) < GIVE.clear * GIVE.clear) { g.wantX = g.x; g.wantZ = g.z }
+    }
   } else if (GOING.size) GOING.clear()
   // (no longer than GIVE_MOST for one meeting: on regardless, till nobody's asked it of him for a moment)
   if (want < 1) {

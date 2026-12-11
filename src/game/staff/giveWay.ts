@@ -35,6 +35,10 @@ export const GIVE = {
    * nobody standing for it (metres) */
   back: 0.5,
   backClear: 0.4,
+  /** (item 1476) the most of what he's seen of one's walk a single frame may change (`follow`'s): a frame come late, the page held up 0.13 to
+   * 0.16 s by something else, saw one walking out of the first gate at him go at 0.13 m/s (their step of the frame before over that long
+   * one): nobody walking, he went back onto his way into them, 0.30 m between them */
+  followMost: 0.5,
 }
 /** whether there's floor for him at (dx, dz) off where his way has him (the shop's map: as wide and as deep as he is, item 1476), to go on
  * along it so; and (`stand`, item 1476) to stand there only, as he does where he's stepped aside to (none: as `clear`) */
@@ -79,18 +83,23 @@ function steps2(hx: number, hz: number, tx: number, tz: number, o: ArrayLike<num
 const WALKING = new Uint8Array(64)
 /** the step offs tried, the near ring first, to his sides first, then back, then forward (unit, in his way's own frame: along, left) */
 const RING: [number, number][] = [[0, 1], [0, -1], [-0.7071, 0.7071], [-0.7071, -0.7071], [-1, 0], [0.7071, 0.7071], [0.7071, -0.7071], [1, 0]]
-
-/** what he does for `others`, written into `out` and returned */
-export function giveWay(x: number, z: number, ux: number, uz: number, speed: number, cx: number, cz: number, others: ArrayLike<number>, floor: Floor | null, out: GiveWay): GiveWay {
-  out.k = 1; out.dx = 0; out.dz = 0; out.near2 = Infinity
-  const n = Math.min(WALKING.length, Math.floor(others.length / 4)), L2 = GIVE.look * GIVE.look, M2 = GIVE.moving * GIVE.moving
+/** which of `others` (the first `n`) are walking within his look of (x, z), into WALKING; whether any are */
+function markWalking(x: number, z: number, others: ArrayLike<number>, n: number) {
+  const L2 = GIVE.look * GIVE.look, M2 = GIVE.moving * GIVE.moving
   let any = false
   for (let j = 0; j < n; j++) {
     const rx = others[j * 4] - x, rz = others[j * 4 + 1] - z, vx = others[j * 4 + 2], vz = others[j * 4 + 3]
     WALKING[j] = rx * rx + rz * rz <= L2 && vx * vx + vz * vz >= M2 ? 1 : 0
     if (WALKING[j]) any = true
   }
-  if (!any) return out
+  return any
+}
+
+/** what he does for `others`, written into `out` and returned */
+export function giveWay(x: number, z: number, ux: number, uz: number, speed: number, cx: number, cz: number, others: ArrayLike<number>, floor: Floor | null, out: GiveWay): GiveWay {
+  out.k = 1; out.dx = 0; out.dz = 0; out.near2 = Infinity
+  const n = Math.min(WALKING.length, Math.floor(others.length / 4))
+  if (!markWalking(x, z, others, n)) return out
   // (stepped off his way already: kept there only while there's floor for him there still. Item 1476: stepped off it in the aisle, his way took
   // him on into the first gate's narrow doorway still off it, his hand, the cat's plate and his body into the till counter's end. Gone on so
   // only where there's floor for that (`go`); stood there while there's floor to stand on (stepped aside by the gate's narrow doorway, its
@@ -149,4 +158,26 @@ export function giveWay(x: number, z: number, ux: number, uz: number, speed: num
   const keep = bk < 0 || (bk > 0 && go)
   out.k = bk; out.dx = keep ? sx : bk ? 0 : bdx; out.dz = keep ? sz : bk ? 0 : bdz; out.near2 = best2
   return out
+}
+/** (item 1476) the nearest any of those walking comes (squared) as he steps from `cx, cz` off his way back onto it, where it has him (x, z),
+ * at GIVE.stepSpeed, and stands there for the rest of the time seen ahead: stood aside where there's no floor to go on from, he goes back
+ * onto his way first (Boss's giveWayNow), and only when that's clear */
+export function backOn2(x: number, z: number, cx: number, cz: number, others: ArrayLike<number>) {
+  const n = Math.min(WALKING.length, Math.floor(others.length / 4))
+  return markWalking(x, z, others, n) ? steps2(x + cx, z + cz, x, z, others, WALKING, n) : Infinity
+}
+/** one's walk as he sees it (item 659 d: their body's middle, the world's), from where it was at `g.t` to (x, z) at `T`, eased by the frame's
+ * length (item 1476: at most GIVE.followMost a frame); a leap (a phase begun somewhere else) is no walk, nor is what's after a long gap */
+export function follow(g: { x: number; z: number; vx: number; vz: number; t: number }, x: number, z: number, T: number) {
+  const dt = T - g.t
+  if (dt <= 1e-4) return g
+  if (dt > 0.25) { g.vx = 0; g.vz = 0 }
+  else {
+    let vx = (x - g.x) / dt, vz = (z - g.z) / dt
+    if (vx * vx + vz * vz > 36) { vx = 0; vz = 0 }
+    const a = Math.min(GIVE.followMost, dt * 15)
+    g.vx += (vx - g.vx) * a; g.vz += (vz - g.vz) * a
+  }
+  g.x = x; g.z = z; g.t = T
+  return g
 }
