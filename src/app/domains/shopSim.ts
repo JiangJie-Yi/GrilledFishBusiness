@@ -4,13 +4,13 @@ import { paused, GAME_SPEED } from '@/scene/kit/speed'
 import { DISHES } from '@/data/menu'
 import { keeperIn } from '@/game/stock/stocker'
 import { CANDIDATES } from '@/game/staff/hiring'
-import { ON_DUTY, SHOP, LATE, dutyDay, idleTick, STAFF_IDLE, STAFF_SKILLS, STAFF_TIRED, PREP_CREW, LAST_CALL, LATE_IN, LATE_SKIPPED, wayTaken } from '@/game/world/shopState'
+import { ON_DUTY, SHOP, LATE, dutyDay, idleTick, STAFF_IDLE, STAFF_SKILLS, STAFF_TIRED, PREP_CREW, LAST_CALL, LATE_IN, LATE_SKIPPED, wayTaken, PAID } from '@/game/world/shopState'
 import { keeperEvery, keepsDry, restockOrder } from '@/game/money/economy'
 import { isSupply, supplyName } from '@/game/stock/supplies'
 import { UI, nameIn } from '@/data/i18n'
 import { personName } from '@/data/people'
 import { ALL_ITEMS } from '@/app/dishes'
-import { buyingNow, isLate, lastCall, hoursEnd, crewPay } from '@/game/world/hours'
+import { buyingNow, isLate, lastCall, hoursEnd, crewPay, tallyPay } from '@/game/world/hours'
 import { getClock, advanceClock } from '@/ui/kit/clockStore'
 import { effective, workFatigue, tireNow, activityOf, restPerHour, isTired } from '@/data/staff'
 import { bossTire, BOSS_BODY, bossRest } from '@/game/staff/bossStamina'
@@ -313,6 +313,8 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         st5.wage += p.pay
         st5.overtime += p.over
         st5.night += p.night
+        // (item 1468: and each one's, kept for the day's sheet: who was in and for how long)
+        tallyPay(PAID, SHOP.day, aiRef.current.crew.map((w) => w.id), p.each)
       }
       // (and the water and power (the owner's: what keeping it going costs), metered by the second against the month)
       const k = GAME_SPEED.value

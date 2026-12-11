@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { CLOSE_AT, OPEN_AT, PAY, crewPay, dayPay, hoursBegin, hoursEnd, hoursText, inHours, isLate, isNightWork, lateBy, minutesOf, payFor, payRate } from '@/game/world/hours'
+import { CLOSE_AT, OPEN_AT, PAY, crewPay, dayPay, hoursBegin, hoursEnd, hoursText, inHours, isLate, isNightWork, lateBy, minutesOf, paidSheet, payFor, payRate, tallyPay, type Paid } from '@/game/world/hours'
 
 const at = (h: number, m = 0) => h * 60 + m
 
@@ -91,6 +91,64 @@ feature('薪水從每個人真正到店算起、離開就停（第 336 項）', 
     then('16:30 到的已過 8 小時，有加班費', (w) => { expect(w.p.over).toBeCloseTo((200 / 60) * PAY.over, 6) })
     and('17:30 到的還沒滿 8 小時，沒有', (w) => {
       expect(w.p.pay).toBeCloseTo((200 / 60) * (1 + PAY.over + PAY.night) + (200 / 60) * (1 + PAY.night), 6)
+    })
+  })
+})
+
+// (item 1468, the owner's, 2026-12-11: 「記得要當天上班才會支薪」, item 336's again)
+feature('當天有上班才支薪，結算單看得出付給誰（第 1468 項）', () => {
+  const day = (h: number, m = 0) => 1440 + at(h, m)
+  const payDay = (w: { crew: { wage: number; since?: number; gone?: boolean }[]; ids: string[]; book: { day: number; each: Map<string, Paid> } }, from: number, to: number, d = 7) => {
+    for (let m = from + 1; m <= to; m++) tallyPay(w.book, d, w.ids, crewPay(w.crew, 1, m).each)
+  }
+  scenario('排休、排了班卻沒來的人整天都不支薪；上班的照實際的時數', ({ given, when, then, and }) => {
+    given('請了四個人：甲 16:30 到店、乙 18:30 到店，丙排了今天的班卻沒來，丁今天排休（不在今天的班表上）', (w) => {
+      w.ids = ['甲', '乙', '丙']
+      w.crew = [{ wage: 300, since: day(16, 30) }, { wage: 300, since: day(18, 30) }, { wage: 300 }]
+      w.book = { day: -1, each: new Map() }
+    })
+    when('從 16:30 開店，一分鐘一分鐘付到 21:30', (w) => {
+      payDay(w as never, day(16, 30), day(21, 30))
+      w.sheet = paidSheet(w.book.each, ['甲', '乙', '丙', '丁'])
+    })
+    then('結算單：當天上班 2 人，共 8 小時（甲 5、乙 3）', (w) => {
+      expect(w.sheet.n).toBe(2)
+      expect(w.sheet.hours).toBeCloseTo(8, 6)
+    })
+    and('沒上班的 2 人（丙、丁）一毛都沒有', (w) => {
+      expect(w.sheet.off).toBe(2)
+      expect(w.book.each.has('丙')).toBe(false)
+      expect(w.book.each.has('丁')).toBe(false)
+    })
+    and('付出去的就是兩人的時數乘時薪（22 點前、不滿 8 小時，沒有加給）', (w) => {
+      expect([...w.book.each.values()].reduce((n: number, e: Paid) => n + e.pay, 0)).toBeCloseTo(300 * 8, 6)
+    })
+  })
+  scenario('下班走了就不再算', ({ given, when, then }) => {
+    given('甲 16:30 到店，19:30 已經走出店門', (w) => {
+      w.ids = ['甲']
+      w.crew = [{ wage: 300, since: day(16, 30) }]
+      w.book = { day: -1, each: new Map() }
+      payDay(w as never, day(16, 30), day(19, 30))
+      w.crew = [{ wage: 300, since: day(16, 30), gone: true }]
+    })
+    when('再付到 21:30', (w) => { payDay(w as never, day(19, 30), day(21, 30)) })
+    then('甲只有 3 小時', (w) => { expect(paidSheet(w.book.each, ['甲']).hours).toBeCloseTo(3, 6) })
+  })
+  scenario('換了一天重新算，前一天的不會算到今天', ({ given, when, then }) => {
+    given('第 7 天甲上了 3 小時', (w) => {
+      w.ids = ['甲']
+      w.crew = [{ wage: 300, since: day(16, 30) }]
+      w.book = { day: -1, each: new Map() }
+      payDay(w as never, day(16, 30), day(19, 30), 7)
+    })
+    when('第 8 天才上了 1 小時', (w) => {
+      w.crew = [{ wage: 300, since: 2 * 1440 + at(16, 30) }]
+      payDay(w as never, 2 * 1440 + at(16, 30), 2 * 1440 + at(17, 30), 8)
+    })
+    then('第 8 天的結算單只有那 1 小時', (w) => {
+      expect(w.book.day).toBe(8)
+      expect(paidSheet(w.book.each, ['甲']).hours).toBeCloseTo(1, 6)
     })
   })
 })

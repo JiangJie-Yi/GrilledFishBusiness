@@ -2,7 +2,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { warningsDue, bankrupt, restockOrder, autoOpeningOrder } from '@/game/money/economy'
 import { tl, UI } from '@/data/i18n'
-import { SHOP, ON_DUTY } from '@/game/world/shopState'
+import { SHOP, ON_DUTY, PAID } from '@/game/world/shopState'
 import { usePanelSound, boxesSound } from '@/ui/kit/uiSound'
 import { LAST_ORDER, CLOSE_HOME, CLOSE_DORM } from '@/data/commuteLines'
 import { gameMinutes, CLOSE_HURRY, CLOSE_HARD, CLOSE_LAST } from '@/app/timing'
@@ -23,7 +23,7 @@ import { AFTER_NIGHT } from '@/data/afterLines'
 import { tabTotal, paysByCard, tenderOf, takeTakings, autoSweep } from '@/game/money/till'
 import { daySummary, soldBetween, addDay } from '@/game/money/daySummary'
 import { hhmm } from '@/game/world/clock'
-import { inHours, lateBy, CLOSE_AT, buyingNow } from '@/game/world/hours'
+import { inHours, lateBy, CLOSE_AT, buyingNow, paidSheet } from '@/game/world/hours'
 import { DAYS_KEY } from '@/app/keys'
 import { REGISTER } from '@/shops/grill/till/cashRegister'
 import { keeperIn } from '@/game/stock/stocker'
@@ -282,7 +282,9 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
         const st = dayStart.current
         if (st) {
           dayStart.current = null
-          const sum = daySummary(st.ledger, ledgerNow.current, visitsNow.current.filter((v) => !st.seen.has(v.id)), soldBetween(st.sold, entryCountNow.current))
+          // (item 1468: and who the wages were for, of everyone taken on: those in today and their hours, those who weren't paid nothing)
+          const crew = paidSheet(PAID.day === SHOP.day ? PAID.each : new Map(), Object.values(hiredNow.current).flatMap((ws) => Object.keys(ws)))
+          const sum = daySummary(st.ledger, ledgerNow.current, visitsNow.current.filter((v) => !st.seen.has(v.id)), soldBetween(st.sold, entryCountNow.current), crew)
           // (item 1300: the drinks the shop's own had, counted afresh from this sheet: those had while it's shut go on the next day's)
           if (ledgerNow.current.selfNight) book('selfNight', -ledgerNow.current.selfNight)
           const made = !!st.made || sum.revenue >= st.goal
