@@ -56,3 +56,15 @@ export function hhmm(minute: number) {
   const m = Math.floor(minute) % DAY_MINUTES
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 }
+
+/** (item 1474, the owner's 「時間記得同步」: the tablet at the till read 9:41 on the 26th of October whatever the clock said, the card reader and the
+ * register's slips the computer's own time) the shop's own calendar: its first day (the game's day 1) Friday the fourth of December 2026, each day
+ * after it the next, turning at midnight as the clock's day does. The tablet, the card reader, the register's slips and the invoices show it, with
+ * the clock's time */
+export const FIRST_DAY = { year: 2026, month: 12, date: 4 } as const
+/** the game's day and minute as a Date to show or print: its fields read as local time (getFullYear .. getMinutes; getDay the weekday, 0 a Sunday),
+ * the minute's fraction dropped as hhmm drops it. (Where the clocks go forward an hour in spring, on that one date the hour past two reads three) */
+export function dateAt(c: Clock): Date {
+  const m = Math.max(0, Math.floor(c.minute)) % DAY_MINUTES
+  return new Date(FIRST_DAY.year, FIRST_DAY.month - 1, FIRST_DAY.date + Math.max(0, Math.floor(c.day) - 1), Math.floor(m / 60), m % 60)
+}
