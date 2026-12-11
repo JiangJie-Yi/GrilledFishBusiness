@@ -5,7 +5,7 @@ import { type Folk, type Going } from '@/game/guests/stepAside'
 import { WALK_LEAN, tillOff } from '@/game/world/doorGround'
 import { DOOR_R, backThrough, doorComing, doorTaken, offBeside, roomBeside, roomThrough } from '@/game/world/slideDoor'
 import { type Counter } from '@/shops/grill/bar'
-import { WALL_PAST, type WallKeep } from '@/shops/grill/guestbar/aisle'
+import { WALL_PAST, type WallKeep, squeezeOf, wallClear } from '@/shops/grill/guestbar/aisle'
 import { frameOf } from '@/shops/grill/guestbar/doorStand'
 
 /** how far down the genkan is (doorGround's); how near its edge by the till one's middle comes there, `vx` of how fast they're going (`v`) toward it or off it */
@@ -47,13 +47,16 @@ export function staffThrough(cs: Counter[], p: { x: number; z: number; vx: numbe
   return doorComing(out, rx * d.az - rz * d.ax, rx * d.ax + rz * d.az, p.vx * d.ax + p.vz * d.az)
 }
 /** and out of what stands against the first counter's wall (item 193: stepping aside for someone, customers went 0.11 to 0.24 into a bench's seat): no nearer it than just
- * short of touching it (a body's half width (`half`) and 2 cm from its front), or than their own way has them, if that runs nearer it (to a place on the bench, and up from it) */
+ * short of touching it (a body's half width (`half`) and 2 cm from its front), or than their own way has them, if that runs nearer it (to a place on the bench, and up from it)
+ * (item 1494: by the shoe cupboard, all of them: their hands, head and bag (aisle's wallClear); a body's width off it, those pushed over to it put their hands into it.
+ * Let up to it (stepAside's squeeze, stepping aside its way, side on to it: aisle's squeezeOf), their body, their hands drawn in) */
 export function offWall(c: Counter, boxes: WallKeep['boxes'], half: number, f: Folk) {
   const dx = f.x + f.ax - c.at.x, dz = f.z + f.az - c.at.z, al = dx * c.along.x + dz * c.along.z, own = (f.x - c.at.x) * c.lay.x + (f.z - c.at.z) * c.lay.z
+  const squeeze = squeezeOf(c.lay, f, f.squeeze)
   let ly = dx * c.lay.x + dz * c.lay.z
   for (const b of boxes) {
     if (al < b.a0 - half || al > b.a1 + half || own < b.front - WALL_PAST) continue
-    const near = Math.min(b.front + half + 0.02, own)
+    const near = Math.min(wallClear(b, half, al, squeeze), own)
     if (ly >= near) continue
     f.ax += c.lay.x * (near - ly); f.az += c.lay.z * (near - ly)
     ly = near

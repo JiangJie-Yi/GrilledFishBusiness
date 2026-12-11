@@ -131,7 +131,7 @@ import { GAME_SPEED, tick } from '@/scene/kit/speed'
 import { COUNTER, Register } from './guestbar/register'
 import { SOUND_AT, LAY, ALONG, SPEED, RAKE_S, SERVER_SPEED, rampedAlong, STOCKER_KEY, LANE_TAKEN, BOSS_KEY, BOSS_AT, SITTER_KEY, crewKey, visitorKey, onWay, wayOf } from './guestbar/walking'
 import { firstThrough, offDoor, offWall, roomAtDoor, staffThrough } from './guestbar/crowd'
-import { type WallKeep, WALL_PAST, measureWall, SERVER_HALF, BESIDE_LEAST, BESIDE_MOST, aisleShort, aisleSqueeze, squeezeBy, squeezePath } from './guestbar/aisle'
+import { type WallKeep, WALL_PAST, measureWall, SERVER_HALF, BESIDE_LEAST, BESIDE_MOST, aisleShort, aisleSqueeze, squeezeBy, squeezeOf, squeezePath, wallClear } from './guestbar/aisle'
 import { Part } from './guestbar/part'
 import { PEOPLE_SCALE, STAFF_SCALE, BALL_GEO, BALL_NORI_GEO, STATION_POSE, SAKE_HANDS, SAKE_HANDS_ON, BOWL_HANDS, BOWL_HANDS_ON, STIR_HANDS, STIR_HANDS_ON, COOK_HANDS, COOK_HANDS_ON, GRATE_HANDS, GRATE_ON, BOWL_PASS, RICE_LEN, SOUP_LEN, BOWL_PUT_S, BOWL_UP_S, BOWL_SET_S, PASS_MAX, PASS_Z, TRAY_SETS, SAKE_TRAY, SAKE_TRAY_YAW } from './guestbar/staffPoses'
 import { OwnerWalker } from './guestbar/ownerWalker'
@@ -3562,8 +3562,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   }
   /** how far one can step that way (sx, sz) from `p` (the bar's frame) before they'd touch what stands against the first counter's wall, or,
    * the other way, the first counter's stools (a body's half width (CROWD_R's) and 2 cm from either); no end to it if neither is that way
-   * (item 1133: the crowd's, lifted out to be shared with the staff's passing each other; what's against the wall measured by the crowd) */
-  const aisleRoom = (p: { x: number; z: number }, sx: number, sz: number) => {
+   * (item 1133: the crowd's, lifted out to be shared with the staff's passing each other; what's against the wall measured by the crowd)
+   * (item 1494: and the shoe cupboard all of them, hands, head and bag: aisle's wallClear, as offWall keeps them; `squeeze`, how far one's let up to it with their body,
+   * their hands drawn in: stepAside's, side on to it only: aisle's squeezeOf) */
+  const aisleRoom = (p: { x: number; z: number; vx?: number; vz?: number; v?: number }, sx: number, sz: number, squeeze = 0) => {
     const wallC = counters[0], keep = wallKeep.current, R = CROWD_R
     if (!wallC || !keep.boxes.length) return Infinity
     const toWall = -(sx * wallC.lay.x + sz * wallC.lay.z)
@@ -3571,12 +3573,15 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const dx = p.x - wallC.at.x, dz = p.z - wallC.at.z
     const al = dx * wallC.along.x + dz * wallC.along.z, ly = dx * wallC.lay.x + dz * wallC.lay.z
     let room = Infinity
-    if (toWall > 0) { for (const b of keep.boxes) if (al >= b.a0 - R / 2 && al <= b.a1 + R / 2 && ly > b.front - WALL_PAST) room = Math.min(room, Math.max(0, ly - (b.front + R / 2 + 0.02)) / toWall) }
+    if (toWall > 0) {
+      const sq = squeezeOf(wallC.lay, p, squeeze)
+      for (const b of keep.boxes) if (al >= b.a0 - R / 2 && al <= b.a1 + R / 2 && ly > b.front - WALL_PAST) room = Math.min(room, Math.max(0, ly - wallClear(b, R / 2, al, sq)) / toWall)
+    }
     else if (stoolLine && ly < stoolLine.back && al >= stoolLine.a0 && al <= stoolLine.a1) room = Math.max(0, stoolLine.back - R / 2 - 0.02 - ly) / -toWall
     return room
   }
   /** (item 1462) the crowd's: that, and the sliding door's leaves; and where one's to step to kept out of them */
-  const crowdRoom = (f: Going, sx: number, sz: number) => Math.min(aisleRoom(f, sx, sz), given ? roomAtDoor(counters, f, sx, sz) : Infinity)
+  const crowdRoom = (f: Going, sx: number, sz: number, squeeze?: number) => Math.min(aisleRoom(f, sx, sz, squeeze), given ? roomAtDoor(counters, f, sx, sz) : Infinity)
   const crowdOff = (f: Folk) => {
     if (f.ax === 0 && f.az === 0) return
     if (counters[0]) offWall(counters[0], wallKeep.current.boxes, CROWD_R / 2, f)
@@ -6088,7 +6093,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const g = groups.current.get(x.id)
         if (!g) continue
         // (item 676: their hands, where they hang at their sides, against something there: drawn in as they walk by it (FolkFigure))
-        const [tl, tr] = x.phase === 'sit' ? TUCK_NONE : tuckOf(g)
+        // (item 1494: let up to the shoe cupboard with no room to go by otherwise (stepAside's squeeze), both drawn in before them, stood or walking, till they're off it again)
+        const [tl, tr] = x.phase === 'sit' ? TUCK_NONE : c.squeeze.has(x.id) ? TUCK_BOTH : tuckOf(g)
         g.userData.tuckL = tl; g.userData.tuckR = tr
         // (not in a toilet's stall; nor (item 1462) kept unseen out in the street yet, their walk not begun)
         if ((x.phase === 'wcIn' && x.wc?.who !== 'drink') || (x.phase === 'enter' && x.t === 0)) continue
@@ -6128,11 +6134,17 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (item 193: going by in the aisle, customers walked through one stood before their place on it))
       // (on their way in or out they step aside as everyone walking does (item 414: one on their way in to the bench and one on their way out
       // of it walked through each other at the genkan's step, neither giving way); sat, they keep to their place)
-      sitters.current.forEach((v) => { const o = sitterObjs.current.get(v.id); if (o && !v.handed) addFolk(c, SITTER_KEY - v.id, v.pos.x, v.pos.z, v.phase !== 'sit', late, wayOf(o)) })
+      // (item 1494: let up to the shoe cupboard, their hands drawn in, as the customers' are)
+      sitters.current.forEach((v) => {
+        const o = sitterObjs.current.get(v.id)
+        if (o) o.userData.tuckL = o.userData.tuckR = c.squeeze.has(SITTER_KEY - v.id) ? 1 : 0
+        if (o && !v.handed) addFolk(c, SITTER_KEY - v.id, v.pos.x, v.pos.z, v.phase !== 'sit', late, wayOf(o))
+      })
       // (item 1134: and the takeaways and riders in the genkan: walking, they step aside as anyone does; stood waiting, up at the till or
       // bowing their thanks, they keep to their place and the rest go round them (those paying walked through them))
       visitors.current.forEach((v) => {
         const o = visitorObjs.current.get(v.id), key = visitorKey(v.id)
+        if (o) o.userData.tuckL = o.userData.tuckR = c.squeeze.has(key) ? 1 : 0
         if (!o || v.fade < 0.05) return
         if (!((v.phase === 'wait' && !v.moving) || v.phase === 'atTill' || (v.phase === 'out' && v.t < v.thankS) || (v.phase === 'in' && !!v.outside))) { addFolk(c, key, v.pos.x, v.pos.z, true, late, wayOf(o)); return }
         // (where they're drawn, off the genkan's edge by the till (item 1431), less what's left of their step aside)
@@ -12830,7 +12842,8 @@ const Customer = memo(function Customer({ s, from, phase, drink, eating, talk, m
 /** (item 767) one waiting on the bench in the genkan for a stool */
 const BenchSitter = memo(function BenchSitter({ id, sat, clock, fade, stoop, objs }: { id: number; sat: boolean; clock: { current: number }; fade: () => number
   stoop: () => number; objs: Held }) {
-  const ref = useCallback((o: THREE.Group | null) => { if (o) { if (!placedOnce.has(o)) o.visible = false; objs.current.set(id, o); FIGURES.set(o, 'other') } else objs.current.delete(id) }, [objs, id])
+  // (item 1494: which of their hands to draw in said on it from the first (FolkFigure finds where once): let up to the shoe cupboard, both)
+  const ref = useCallback((o: THREE.Group | null) => { if (o) { if (!placedOnce.has(o)) o.visible = false; o.userData.tuckL = o.userData.tuckR = 0; objs.current.set(id, o); FIGURES.set(o, 'other') } else objs.current.delete(id) }, [objs, id])
   return (
     <group name={`bench-sitter-${id}`} ref={ref}>
       <BlobShadow r={0.17 * PEOPLE_SCALE} />
@@ -12848,7 +12861,8 @@ const BenchSitter = memo(function BenchSitter({ id, sat, clock, fade, stoop, obj
 type VisitorCalls = { fade: () => number; still: () => boolean; reach: () => number; reachAt: () => THREE.Vector3 | null; reachHand: (at: THREE.Vector3) => void; bow: () => number; nod: () => number }
 const TakeoutVisitor = memo(function TakeoutVisitor({ id, rider, has, clock, calls, objs }: { id: number; rider: boolean; has: boolean; clock: { current: number }
   calls: VisitorCalls; objs: Held }) {
-  const ref = useCallback((o: THREE.Group | null) => { if (o) { objs.current.set(id, o); FIGURES.set(o, 'other') } else objs.current.delete(id) }, [objs, id])
+  // (item 1494: which of their hands to draw in said on it from the first, as the bench's)
+  const ref = useCallback((o: THREE.Group | null) => { if (o) { o.userData.tuckL = o.userData.tuckR = 0; objs.current.set(id, o); FIGURES.set(o, 'other') } else objs.current.delete(id) }, [objs, id])
   // (item 1134: the bag the cashier handed them in their hand, the same size in the world as it was in hers (their hand's group is the
   // figure's, STAFF_SCALE times their size, and its own 1.1); a rider's helmet and box worn on their head and back (they turn and breathe
   // with them), and their phone what they turn to most as they wait (the delivery app))
