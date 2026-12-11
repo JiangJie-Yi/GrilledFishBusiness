@@ -1,7 +1,9 @@
 // What the cats' stand's cupboard is stuffed with (item 1397, the owner's, 2026-12-09: 「底下塞滿金幣」, its inside ringed): koban from side to side, up
-// behind its two sliding doors nearly to its ceiling, the cats' paulownia box and the spare felt half buried in them. Each was laid by itself on
-// those under it in Blender (blender/catstand.py's koban_heap), through no other; here they're one draw, the big koban's own picture on each
-// (decor/Koban), and only while a door's open at all. A door drawn back from them, they chink and glint one after another, then one now and then
+// behind its two sliding doors nearly to its ceiling; since item 1471 (the owner's, 2026-12-11: 「裡面僅需要金幣+寶箱，其他模型不用」) nothing
+// else in there but a senryo-bako (千両箱) behind the left door, its lid open, heaped over its rim with them (the cats' paulownia box and the spare
+// felt gone). Each was laid by itself on those under it in Blender (blender/catstand.py's koban_heap), through no other; here they're one draw,
+// the coin's own picture on each (item 1471, the owner's 「金幣你幫我另外畫」: catstand.py's coin_picture; the big koban's (decor/Koban) before),
+// and only while a door's open at all. A door drawn back from them, they chink and glint one after another, then one now and then
 // for as long as it's open; under the pointer they're named, and at a click those there are knocked up a little and fall back.
 import { useMemo, useRef, type RefObject } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
@@ -18,6 +20,10 @@ export type CatDoors = { open: boolean[]; k: number[] }
 
 /** the opening the doors slide in: its front, its foot and its top, half its length (blender/catstand.py's OPEN_Z, OPEN_Y) */
 const OPENING = { x: -0.34, y: [0.045, 0.228], z: 0.4 } as const
+/** (item 1471) the chest behind the left door, the koban heaped over its rim and its lid open back over them (blender/catstand.py's CHEST_X, CHEST_Y,
+ * CHEST_H, LID_OPEN; the game's z blender's -y): the pointer on it, or on those in it, names it */
+const CHEST = new THREE.Box3(new THREE.Vector3(-0.296, 0.045, -0.336), new THREE.Vector3(-0.154, 0.224, -0.064))
+const HEAP_TIP = { title: '滿櫃的小判金幣', hint: '招財貓守著的金庫・點一下撥一撥' }, CHEST_TIP = { title: '裝滿小判的千兩箱', hint: '招財貓守著的金庫・點一下撥一撥' }
 /** how light a coin's drawn, so much of the opening before its face (`light`, 0 none .. some 0.6): those deep in, or turned to the back, darker, never
  * black */
 const shadeOf = (light: number) => 0.42 + 0.58 * Math.min(1, (light / 0.35) ** 0.45)
@@ -34,7 +40,10 @@ function heapOf(scene: THREE.Object3D) {
   const half = new THREE.Box3().setFromBufferAttribute(coin.geometry.getAttribute('position') as THREE.BufferAttribute).max
   // (a deeper gold than the one standing over them in the open: so many together in its pale one were like biscuits; and less of its glow: in here it's
   // the shade on each that tells one from the next)
-  const heap = new THREE.InstancedMesh(coin.geometry, kobanGold({ color: new THREE.Color(1, 0.79, 0.38), metalness: 0.65, envMapIntensity: 0.85, emissiveIntensity: 0.5 }), n)
+  // (item 1471: on each its own picture and relief, drawn for it (blender/catstand.py's coin_picture) in the big koban's colours, not that one's own)
+  const own = coin.material as THREE.MeshStandardMaterial
+  const heap = new THREE.InstancedMesh(coin.geometry, kobanGold({ color: new THREE.Color(1, 0.79, 0.38), metalness: 0.65, envMapIntensity: 0.85, emissiveIntensity: 0.5,
+    ...(own.map && { map: own.map, emissiveMap: own.map }), ...(own.normalMap && { normalMap: own.normalMap, normalScale: own.normalScale }) }), n)
   const coins: { home: THREE.Matrix4; mid: THREE.Vector3; face: THREE.Vector3; light: number; room: number }[] = []
   for (let i = 0; i < n; i++) {
     const [a, b, d] = [0, 1, 2].map((k) => (ix ? ix.getX(i * 3 + k) : i * 3 + k))
@@ -142,6 +151,19 @@ export function CatHoard({ scene, doors }: { scene: THREE.Object3D; doors: RefOb
     THREE.InstancedMesh.prototype.raycast.call(made.heap, RAY, hits)
     return hits.sort((x, y) => x.distance - y.distance)[0]
   }
+  /** (item 1471) whether the pointer's on the chest or the koban in it, not on those before it or round it: the chest met before any coin, or the
+   * coin it's on in the chest */
+  const onChest = (e: Ev) => {
+    const r = root.current
+    if (!r) return false
+    const hit = under(e)
+    RAY.ray.copy(e.ray).applyMatrix4(M.copy(r.matrixWorld).invert())
+    const into = RAY.ray.intersectBox(CHEST, B)
+    if (!into) return false
+    if (!hit) return true
+    r.worldToLocal(A.copy(hit.point))
+    return CHEST.containsPoint(A) || into.distanceToSquared(RAY.ray.origin) <= A.distanceToSquared(RAY.ray.origin)
+  }
   const leave = (e: ThreeEvent<PointerEvent>) => {
     if (!now.current.hov) return
     now.current.hov = false
@@ -160,7 +182,7 @@ export function CatHoard({ scene, doors }: { scene: THREE.Object3D; doors: RefOb
       o.next = Math.min(o.next, o.t)
     }
     aimTip(e)
-    setTip({ title: '滿櫃的小判金幣', hint: '招財貓守著的金庫・點一下撥一撥' })
+    setTip(onChest(e) ? CHEST_TIP : HEAP_TIP)
   }
   const knock = (e: ThreeEvent<MouseEvent>) => {
     const o = now.current, here = at(e)
