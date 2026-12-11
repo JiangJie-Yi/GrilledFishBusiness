@@ -44,9 +44,10 @@ import { PathVias, PathZones } from '@/shops/grill/editor/PathZone'
 import { StaffFigure, TRAY_AT as HELD_AT, OBON_AT, TRAY_FLOOR, TRAY_FOOT, TRAY_RIM, SHAPE_HAND, SWEEP_TIP, ownerSweepPose } from '@/scene/people/StaffFigure'
 import { BAR_DEPTH } from './roasting/common'
 import { SHIKI_MAT, SHIKI_QUARTERS, SHIKI_STACK_GEO, SHIKI_W, SHIKI_D, SHIKI_Z, SHIKI_ALONG, heldShikiSide } from './roasting/barTableware'
+import { DISHES_ASIDE } from './guestbar/dishAside'
 import { OBON_OUT, PLATE_FW, bowlWithPlate, homeRengeSpot, obonDown, offObon, pairSpot, PAIR_SIDE, plateSpot, setSpot, withDish } from '@/game/service/obon'
 import { paperAt, paperLen, paperStackDelta, paperStart, paperWhere, paperWipe } from '@/game/service/barPaper'
-import { BAR_APART, CLEAR_BEAT, CLEAR_LEN, HAND_UP, PAIR_BY, PAIR_FROM, PAPER_BY, PAPER_FROM, PASS, PUT, SQUARE_BACK, clearAt, clearStart, clothInHand, handLow,
+import { BAR_APART, CLEAR_BEAT, CLEAR_LEN, DISH_BACK, DISH_OFF, HAND_UP, PAIR_BY, PAIR_FROM, PAPER_BY, PAPER_FROM, PASS, PUT, SQUARE_BACK, clearAt, clearSkip, clearStart, clothInHand, dishAway, handLow,
   holdBehind, newClothAt, pairOut, paperDown, passHand, passNext, passSpeed, passStart, passStroke, putAt, putOver, putUp, roundUp, sidePace, slowIn, slowOut,
   strokeAt, trayFrom, type WipePass } from '@/game/service/barWipe'
 import { barReady, closeJob, layJob, papersToLay, prepStart, sweepJob, TIDY_S, wipeJob, type BarRound } from '@/game/service/barPrep'
@@ -1682,6 +1683,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     trayOff?: [number, number]
     /** (item 1420) and how far it's turned from the way they face as it's put down there: square to the counter (radians) */
     trayTurn?: number
+    /** (item 1421) clearing a place, its soy dish: the place whose dish they move off its paper and back (-1: none to move, its parts of the
+     * clearing gone by; -2, nor its paper changed, the crumpling's part gone by too; unset till they're at that part); and the place whose dish
+     * is off it now, before them on the bar or in their hand */
+    dishGo?: number; dishOff?: number
     /** (item 1420) a plate they're taking out: which way round it lies on their tray this trip (0 or a half turn), picked as it's taken up so
      * it's turned no more than a quarter turn onto the tray */
     plateFlip?: number
@@ -2323,6 +2328,37 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     if (u < grab) { hand.lerp(SET_V.v.copy(SET_V.h0.p).addScaledVector(UP_Y, up), setEase(u / grab)); return }
     hand.copy(poseLerp(SET_V.h0, poseBar(spot, yaw, SET_V.h0, SET_V.h1), (u - grab) / (len - grab), SET_V.h2).p).addScaledVector(UP_Y, up)
   }
+  /** (item 1421) a place's soy dish set down on the bar before the server as its paper's changed (DISH_ASIDE), into `out`: turned as at its
+   * place (`home`, poseHome's), its foot as far over the bar's top as it stood over the paper */
+  const poseAside = (seat: number, home: SetPose, out: SetPose) => {
+    const f = frame.current, st = seats[seat]
+    out.p.copy(home.p)
+    out.q.copy(home.q)
+    out.s.copy(home.s)
+    out.own.copy(home.own)
+    if (!f || !st) return out
+    const y = f.worldToLocal(SET_V.f.copy(home.p)).y - DISH_ASIDE.down
+    f.localToWorld(out.p.copy(st.mid).addScaledVector(st.along, DISH_ASIDE.along).addScaledVector(st.lay, DISH_ASIDE.lay).setY(y))
+    return out
+  }
+  /** (item 1421, the place's soy dish stood on its paper as that was crumpled up and the new one laid, both through it) clearing a place with the
+   * shop open, its soy dish: whether there's one to move off the paper (decided as they come to that part: the paper being changed, the dish on
+   * its place), that part and its setting back gone by at once with none (barWipe's clearSkip; with no paper changed, the crumpling's too:
+   * -2); off the place's own drawing (DISHES_ASIDE) from its being lifted till it's down on the new paper again (barWipe's dishAway), layWare's
+   * (5b) drawing it meanwhile */
+  const dishStep = (w: { phase: string; seat: number; t: number; dishGo?: number; dishOff?: number }) => {
+    const clearing = w.phase === 'clearTake' && w.seat >= 0
+    if (!clearing || w.t < clearStart('dish')) w.dishGo = undefined
+    else {
+      w.dishGo ??= !SHIKI.used.has(w.seat) ? -2 : !SETTING_OFF.dish.has(w.seat) && !DISHES_ASIDE.has(w.seat) && !!setPiece('dish', w.seat) ? w.seat : -1
+      w.t = clearSkip(w.t, w.dishGo === w.seat, w.dishGo !== -2)
+    }
+    const off = clearing && w.dishGo === w.seat && dishAway(w.t) > 0 ? w.seat : undefined
+    if (off === w.dishOff) return
+    if (w.dishOff !== undefined) DISHES_ASIDE.delete(w.dishOff)
+    if (off !== undefined) DISHES_ASIDE.add(off)
+    w.dishOff = off
+  }
   function layWare(mv: { rice: WareAt[]; soup: WareAt[]; renge: WareAt[] }) {
     const f = frame.current
     if (!f) return
@@ -2527,6 +2563,19 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const k = pairOut(w.t - (w.layT ?? 0))
       if (k > 0) pairBetween(w.lay, layFrom(w, tn, WT.p), tn.yaw + PAIR_TURN, 1 - ez(k))
     })
+    // (5b) (item 1421) a place's soy dish off its paper as that's changed: from its place to the bar before the server in the hand, a little arc
+    // up between, down there till the new paper's laid, and back onto it (barWipe's dishAway); one whose server's gone off it, back at its place
+    if (DISHES_ASIDE.size) {
+      for (const s of DISHES_ASIDE) {
+        let held = false
+        for (const x of waiters.current) if (x.dishOff === s && x.phase === 'clearTake') { held = true; break }
+        if (!held) DISHES_ASIDE.delete(s)
+      }
+      waiters.current.forEach((w) => {
+        if (w.dishOff === undefined || w.phase !== 'clearTake' || !poseHome('dish', w.dishOff, SET_V.home)) return
+        drawSetting('dish', w.dishOff, poseLerp(SET_V.home, poseAside(w.dishOff, SET_V.home, SET_V.a), dishAway(w.t), SET_V.c))
+      })
+    }
     // (6) (item 1349, the owner's 「下班時，筷子得洗、得收，垃圾桶也得清」) the round for the pairs as the shop shuts: those taken up on the tray
     // (four across its left part, in layers), the one being lifted off its rest onto it; tipped off it into the soaking pot at the sink and
     // stood there as they're washed by hand. And the baskets' tissues (BarTableware's BasketBalls draws them, BASKETS.out): up out of a
@@ -4751,6 +4800,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     SETTING_OFF.restAt.clear()
     SETTING_OFF.dishAt.clear()
     SETTING_OFF.ver++
+    // (item 1421: and none moved aside as its paper's changed)
+    DISHES_ASIDE.clear()
     // (and the baskets on the bar emptied, any that weren't as the shop shut)
     BASKETS.n.clear()
     BASKETS.toss.length = 0
@@ -8408,6 +8459,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       }
       const adv = step * paceOfStaff(crewAt(wi)?.id)
       w.t += adv
+      // (item 1421: clearing a place, its soy dish moved off its paper and back; none to move, that gone by at once)
+      dishStep(w)
       // (item 1381: taken off their way to the bins or from them by anything else (the shop shut, what they carried gone): their hold let go)
       if (w.toss && w.phase !== 'tossGo' && w.phase !== 'tossWait' && w.phase !== 'tossIn' && w.phase !== 'toss') tossLet()
       // (the customer gone meanwhile: what was being carried to them put down, and the server goes back)
@@ -10668,6 +10721,24 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
               if (q > 0) V.b.lerp(edge(V.c, -1), foldEase(q / PAPER_FROM))
             }
           } else { const k = foldEase(clearAt(t, 'lay') / 0.8); edge(V.b, -1).lerp(V.near, k); V.b.y += Math.sin(Math.PI * k) * 0.04 }
+          // (item 1421: the hand on the soy dish's side, toward the tray or not, out to it before the used paper's crumpled up (from by the
+          // tray, or from the paper), over with it to the bar before them and back; once the new paper's down, from its corner out to it there,
+          // back onto the paper with it and back to the corner (the other on the paper meanwhile, or by the tray). On its rim on their side, as on
+          // the plate's)
+          const dg = w.dishGo ?? -1
+          if (dg >= 0 && t >= clearStart('dish') && t < clearStart('lay') && (t < CRUMPLE_AT || t >= clearStart('back')) && poseHome('dish', dg, SET_V.h0)) {
+            const back = t >= clearStart('back'), u = t - clearStart(back ? 'back' : 'dish')
+            const up = back ? DISH_BACK.up : DISH_OFF.up, down = back ? DISH_BACK.down : DISH_OFF.down, end = back ? CLEAR_BEAT.back : DISH_OFF.off
+            f.worldToLocal(V.w.copy(SET_V.h0.p))
+            const hand = ((V.w.x - st.mid.x) * st.along.x + (V.w.z - st.mid.z) * st.along.z) * S > 0 ? V.a : V.b
+            f.worldToLocal(V.c.copy(poseLerp(SET_V.h0, poseAside(dg, SET_V.h0, SET_V.h1), dishAway(t), SET_V.h2).p))
+            V.w.copy(w.pos).sub(V.c).setY(0)
+            if (V.w.lengthSq() > 1e-8) V.c.addScaledVector(V.w.normalize(), DISH_GRIP.out)
+            V.c.y += DISH_GRIP.up
+            if (u < up) hand.lerp(V.c, foldEase(u / up))
+            else if (u < down) hand.copy(V.c)
+            else hand.lerp(V.c, 1 - foldEase((u - down) / (end - down)))
+          }
         }
         // (on the tray's rims, a plate's or the pair as they lie on the bar, none of the hands in its top)
         const out = putAt(offSquare(w.pos, put.seat)), low = top + handLow(out)
@@ -12874,6 +12945,14 @@ const PUT_RATE = 8
  * straight down, to the millimetre: the long counter's, the side one's), and its places' papers (barTableware's SHIKI_HOMES): from the place's
  * middle along the counter, their two ends; their near edge */
 const COUNTER_EDGE = [-0.298, -0.338]
+/** (item 1421) where a place's soy dish is set down as its paper's changed (the bar's units, from the place's middle: along it, and back toward
+ * the server, as PLACE has them), and how much lower than it stood (it stood 0.5 mm over the paper, the paper 0.5 mm over the bar: barTableware's).
+ * Before the place's middle, past its pair's rest: 9 cm across, 3.8 cm clear of the pair, 2.3 cm in from the long counter's edge (COUNTER_EDGE),
+ * 6 cm and more from the tray's end put down before the papers (obonDown), clear of both hands at the new paper's near corners */
+const DISH_ASIDE = { along: 0, lay: -0.23, down: 0.0005 }
+/** (item 1421) the hand on a soy dish as it's moved: on its rim on their side (out from its middle, the bar's units: 0.8 of its 4.5 cm), half a hand
+ * over its foot as on a plate's rim (clearHands' low) */
+const DISH_GRIP = { out: 0.036, up: HAND_UP }
 const PAPER_SPAN = [SHIKI_ALONG - SHIKI_W / 2, SHIKI_ALONG + SHIKI_W / 2] as const, PAPER_NEAR = SHIKI_Z - SHIKI_D / 2
 /** (item 1420) a pair lying on a tray's floor: over what's put on it (+0.006), its sticks' roots (their undersides) 1.5 mm over the floor as on a
  * place's rest; and turned this far from the tray, lying out along it (pairFlat lays them along its turn's x, the tray's across) */
