@@ -634,7 +634,22 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const kept = OWNER_WAY.hands
     const laid = ownerWay(path)
     if (!walks) OWNER_WAY.hands = kept
+    else sipHandsSet.current = OWNER_WAY.hands
     return laid
+  }
+  /** (item 1380, as the window doing item 1476 saw: the floor's figure of him draws his hands in by the last way laid for him (OWNER_WAY.hands);
+   * his ways on the floor's jobs aren't laid for him, so it's his own walks' as a rule, and a drink's way left in it after, his hands weren't
+   * drawn in on his next way through the first gate) what it was as he set off for a drink of his own, put back as he's at his place again or
+   * off to anything else (handsBack); and what his drink's ways left in it last: put back only over that, not over a newer way laid for him in
+   * the meantime (his own walks', or the first gate's as he's set going by the keys: Boss's onGate) */
+  const sipHandsKept = useRef<typeof OWNER_WAY.hands | undefined>(undefined)
+  const sipHandsSet = useRef<typeof OWNER_WAY.hands | undefined>(undefined)
+  const handsBack = () => {
+    if (sipHandsKept.current === undefined) return
+    // (none laid on the way: it's as he set off, or someone else's since)
+    if (sipHandsSet.current !== undefined && OWNER_WAY.hands === sipHandsSet.current) OWNER_WAY.hands = sipHandsKept.current
+    sipHandsKept.current = undefined
+    sipHandsSet.current = undefined
   }
   /** from a server's place (inside their gate) across the kitchen to the chef, for a plate he's set out ready: round what stands on its floor */
   const fetchPath = (wi: number) => kitchenRoute(homeOf(wi).at, pickupSpot)
@@ -1493,12 +1508,19 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         S.at.lerpVectors(chest, OWN_A, near)
         S.q.setFromAxisAngle(OWN_X, -tilt).multiply(STRAY_TURN)
       }
-    } else if (w.phase === 'sipBinGo') S.at.lerpVectors(chest, side, kitEase(w.t / 0.45))
-    else if (w.phase === 'sipBin' && w.sipOver) {
-      // (out over its bin's mouth; let go of, the hand a moment there and back to their side)
+    } else if (w.phase === 'sipBinGo') {
+      // (item 1380: the owner's two hands drawn in before his belly to the bins (OWN_BIN_R, OWN_BIN_L), the crew's empty at their side)
+      const e = kitEase(w.t / 0.45)
+      S.at.lerpVectors(chest, boss ? OWN_BIN_R : side, e)
+      if (boss) { S.left.lerpVectors(OWN_REST_L, OWN_BIN_L, e); left = true }
+    } else if (w.phase === 'sipBin' && w.sipOver) {
+      // (out over its bin's mouth; let go of, the hand a moment there and back to their side; the owner's other hand drawn in all the while he
+      // stands there, the sink beside the bins (his walk away draws it out again as what's by his way lets it))
+      const carry = boss ? OWN_BIN_R : side
       o.worldToLocal(f.localToWorld(OWN_A.copy(w.sipOver)))
-      if (!w.sipDrop) S.at.lerpVectors(side, OWN_A, kitEase((w.t - 0.05) / (OWN_OVER - 0.05)))
+      if (!w.sipDrop) S.at.lerpVectors(carry, OWN_A, kitEase((w.t - 0.05) / (OWN_OVER - 0.05)))
       else S.at.lerpVectors(OWN_A, OWN_REST_R, kitEase((w.t - OWN_DROP - 0.15) / (OWN_BIN_S - OWN_DROP - 0.3)))
+      if (boss) { S.left.copy(OWN_BIN_L); left = true }
     }
     const g = sd ? STRAY.drawn.get(sd) : undefined
     if (sd && g && sd.held) {
@@ -2902,6 +2924,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   useEffect(() => {
     ownerHome.current = null
     ownerVia.current.clear()
+    handsBack()
     // (no server: the owner, from his place)
     waiters.current = ownerServes
       ? [{ phase: 'idle', t: 0, seat: -1, keys: [], run: null, path: [], len: 0, pos: ownerAt(), yaw: OWNER_YAW }]
@@ -4895,6 +4918,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     helperHomes.current.clear()
     ownerHome.current = null
     ownerVia.current.clear()
+    handsBack()
     ownerBack()
     waiters.current = waiters.current.map((w, i) => (i === H ? { phase: 'idle', t: 0, seat: -1, keys: [], run: null, path: [], len: 0, pos: w.pos, yaw: w.yaw, arrived: true }
       : { phase: 'idle', t: 0, seat: -1, keys: [], run: null, path: [], len: 0,
@@ -7996,8 +8020,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           }
         }
         // (item 1380: the owner off for a drink of his own, his way across the kitchen laid for him from where he sets off (hisWay): the crew's,
-        // from where he stands at the fire pushed out of the cook table at its far end, went a metre the wrong way first and back)
-        if (ownerServes && wi !== H && phase === 'sipGo' && w.path.length > 2) { w.path = hisWay(w.path, true); w.len = pathLength(w.path) }
+        // from where he stands at the fire pushed out of the cook table at its far end, went a metre the wrong way first and back; and his way
+        // back to the fire from it so too; off to anything else, his hands' way as it was before it (handsBack))
+        if (ownerServes && wi !== H) {
+          if (!phase.startsWith('sip') && !(back && sipHandsKept.current !== undefined)) handsBack()
+          else if ((phase === 'sipGo' || back) && w.path.length > 2) { w.path = hisWay(w.path, true); w.len = pathLength(w.path) }
+        }
         w.homeTurn = undefined
         w.still = 0
       }
@@ -8229,6 +8257,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         OWN_SIP.plans.set(key, sipHad(plan, mins, Math.random()))
         w.sip = undefined; w.sipTo = pick.to; w.sipN = Math.random() < 0.5 ? 2 : 3; w.sipOwner = ownerServes; w.sipSaid = false
         w.sipBin = undefined; w.sipOver = undefined; w.sipDrop = undefined; w.sipLanded = undefined
+        // (item 1380: his hands' way as it is now, put back after (handsBack))
+        if (ownerServes && sipHandsKept.current === undefined) sipHandsKept.current = OWNER_WAY.hands
         go(sipOut(nearestSeat(stand), stand), 'sipGo')
         return true
       }
@@ -9747,6 +9777,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const turned = settle === null || (w.homeTurn ?? 0) > HOME_TURN_MOST || Math.abs(Math.atan2(Math.sin(settle - (w.look ?? settle)), Math.cos(settle - (w.look ?? settle)))) < 0.06
         if (d >= w.len && turned) {
           w.homeTurn = undefined
+          // (item 1380: the owner at his place again from a drink of his own, his hands' way as it was before it)
+          if (ownerServes && wi !== H) handsBack()
           w.phase = 'idle'
           w.pos.copy(home.at)
           w.yaw = home.yaw
@@ -11011,8 +11043,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           || (w.phase === 'sipTake' && w.sipTo?.[1] === 0 && w.t > 0.2 && w.t < OWN_OUT + 0.15)
           || (w.phase === 'strayStow' && !ownerServes && w.t > STRAY_STOW_OVER - 0.05 && w.t < STRAY_STOW_AT + 0.15) ? true : undefined
         o.userData.holdR = strayReach && ownerServes ? STRAY_HANDS[wi].right : sipReach && ownerServes ? OWN_HANDS[wi].right : undefined
-        // (item 1300: his left to the top of a drink of his own as he opens it)
-        o.userData.holdL = sipReach && ownerServes && w.phase === 'sipOpen' && w.t < OWN_LEFT_OUT + 0.05 ? OWN_HANDS[wi].left
+        // (item 1300: his left to the top of a drink of his own as he opens it; item 1380: and drawn in before his belly with the empty in his
+        // right, on his way to the bins and at them (sipPose's OWN_BIN_L))
+        o.userData.holdL = sipReach && ownerServes && ((w.phase === 'sipOpen' && w.t < OWN_LEFT_OUT + 0.05) || w.phase === 'sipBinGo' || w.phase === 'sipBin')
+          ? OWN_HANDS[wi].left
           // (item 1346: and his left out to another drink off the floor, with it, passing it over to his right)
           : strayReach && ownerServes && (w.phase === 'strayUp2' || !!w.stray2?.held) ? STRAY_HANDS[wi].left : undefined
       }
@@ -12932,6 +12966,11 @@ const OWN_CHEST = new THREE.Vector3(0.06, 0.46, 0.33), OWN_CHEST_BOSS = new THRE
 const OWN_TIP0 = 0.4
 /** (item 1300) the hands at rest at their sides (their own frame: STRAY_REST_L's, StaffFigure's REST) */
 const OWN_REST_R = new THREE.Vector3(0.31, 0.26, 0.05), OWN_REST_L = STRAY_REST_L
+/** (item 1380) the owner with his empty on his way back to the bins by the sink: both his hands drawn in before his belly, the empty in his right,
+ * where his walks draw them in going by what stands close (game/staff/gateHands' IN: 0.37 up him, 0.36 rad round from straight before him,
+ * 0.304 out from his middle; his own frame). At his sides (as the crew carry theirs), between the freezer and the root sacks his right hand
+ * and the empty were 4.3 cm into the sacks, his left 3.7 into the freezer, and before the bins 10 into the sink beside them */
+const OWN_BIN_R = new THREE.Vector3(0.107, 0.37, 0.285), OWN_BIN_L = new THREE.Vector3(-0.107, 0.37, 0.285)
 /** (item 1300) at the bins, their pace's seconds: the hand out over its bin's mouth by OWN_OVER, let go at OWN_DROP, falling OWN_FALL, done at
  * OWN_BIN_S; its lid up OWN_LID_MS from their coming up to it (real ms), the empty gone OWN_SHUT_MS after it's let down; held over the mouth
  * this far clear of its rim (the bar's units), turned over this far as it falls */
