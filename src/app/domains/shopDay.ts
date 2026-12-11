@@ -1,6 +1,7 @@
 // (item 1140: out of App.tsx) the shop's day: the omiki, closing, leaving, the next workday, the staff's sayings
 import { useState, useRef, useCallback, useEffect, useMemo } from 'react'
 import { useClock, getClock, setClock } from '@/ui/kit/clockStore'
+import { phoneClear } from '@/ui/kit/phoneStore'
 import { isLate, hoursText } from '@/game/world/hours'
 import { PREP_AT, gameMinutes } from '@/app/timing'
 import { restPerHour, type Role } from '@/data/staff'
@@ -142,6 +143,8 @@ export function useShopDay(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
       rentPaid.current = Math.max(rentPaid.current, getClock().day)
     }
     SHOP.day++
+    // (item 1403: and the shop's phone's list of orders)
+    phoneClear()
     // (the day's log begun afresh (the owner's: a day's worth of it))
     setChat([])
     chatPinned.current = true

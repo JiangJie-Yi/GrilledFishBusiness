@@ -106,7 +106,8 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
       // server called round to ring each up, the shop shut 54 minutes past its time. Those still eating or waiting are seen out at
       // CLOSE_HARD as before; those already up and paying, walking out, are waited for a while more (CLOSE_LAST), the cashier stays)
       const eating = (guestsRef.current[DISHES[active].id] ?? []).some((g) => g.state === 'waiting' || g.state === 'eating')
-      if ((eating && late < CLOSE_HARD) || (SHOP.inRoom > 0 && late < CLOSE_HARD + CLOSE_LAST)) return
+      // (item 1403: nor with a takeaway rung in or ordered through an app still to be fetched)
+      if ((eating && late < CLOSE_HARD) || (SHOP.inRoom + SHOP.toFetch > 0 && late < CLOSE_HARD + CLOSE_LAST)) return
       window.clearInterval(wait)
       setLeaving(true)
     }, 300)

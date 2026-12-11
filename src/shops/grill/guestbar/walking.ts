@@ -43,6 +43,9 @@ export const SERVER_SPEED = 2.1                            // and the servers, c
 const SERVER_RAMP = 0.2
 export const rampedAlong = (t: number, len: number) => Math.min(len, t < SERVER_RAMP ? (SERVER_SPEED * t * t) / (2 * SERVER_RAMP) : SERVER_SPEED * (t - SERVER_RAMP / 2))
 export const STOCKER_KEY = -99
+/** (item 1407) one of the floor's staff in the stock room's lane, or at its doorway (GuestBar3D's, each frame): the stock keeper waits for them on his way back
+ * into it (game/staff/storeLane) */
+export const LANE_TAKEN = { on: false }
 /** (item 659) the owner among those stepping aside for each other (he keeps to his way), and his place this frame, the bar's frame */
 export const BOSS_KEY = -98
 export const BOSS_AT = new THREE.Vector3()

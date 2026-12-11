@@ -1,4 +1,5 @@
 import { MINUTES_PER_SECOND } from '@/game/world/clock'
+import type { ClothNeed } from './barCloth'
 // The plates: all of them kept on the dish racks (碗盤櫃). The kitchen (the third cook; with none, the second; with neither, the owner) brings
 // a few at a time across to the chef's plating place on the cook table, beside him, and he plates what's grilled there; a server comes into
 // the kitchen to him for each plate ready and carries it to its customer (no pass on the bar between: the owner's), clears the plates
@@ -142,7 +143,7 @@ export const CLEAR_LATE = 20
 /** a server's part of the work (the owner's: one clears, the other washes; a lone server does it all) */
 export type Duty = 'floor' | 'dish' | 'all'
 /** what a free server does next */
-export type Chore = 'serve' | 'clear' | 'wash' | 'handwash' | 'unload' | 'unbasket' | 'skewers' | null
+export type Chore = 'serve' | 'clear' | 'cloth' | 'wash' | 'handwash' | 'unload' | 'unbasket' | 'skewers' | null
 /**
  * What a free server does next, by their duty. Food plated at the chef's plating place for a seated customer goes to them first, whoever carries it; then the
  * floor's server clears the plates left dirty at the seats to the sink, and the dishes' server takes the washer's clean plates (or the basket's
@@ -153,19 +154,25 @@ export type Chore = 'serve' | 'clear' | 'wash' | 'handwash' | 'unload' | 'unbask
  * washUrgent), before anything but a plate to carry or the bare racks (item 47: the floor's server alone took them, and a busy evening never
  * left them idle: none washed all evening, and late at night the cooks stood an hour and a half with none).
  */
-export function nextChore({ duty, serve, dirty, sink, rack, dryer, drain = NO_DRAIN, skewers = false, dirtyAge = 0, wares, seatWait = false }: { duty: Duty; serve: boolean
+export function nextChore({ duty, serve, dirty, sink, rack, dryer, drain = NO_DRAIN, skewers = false, dirtyAge = 0, wares, seatWait = false, cloth }: { duty: Duty; serve: boolean
   dirty: number; sink: number; rack: number; dryer: Dryer; drain?: Drain; skewers?: boolean | 'urgent'
   /** how long the longest left of the dirty plates at the seats has been there */
   dirtyAge?: number
   /** someone waiting on the bench for a seat: a place left uncleared is a seat they can't have (no one's seated at one till it's cleared:
    * item 600), so the dishes' server clears it too, after carrying food out, before their washing up */
   seatWait?: boolean
+  /** (item 1407) what their cloth for the bar wants (game/service/barCloth's clothNeed), as far as it can be seen to now: none of their own yet, fetched
+   * before they clear a place; washed before another ('must'), or with nothing else to do ('due'). 'wait': none, and someone else at the pegs: no place
+   * cleared till they've been */
+  cloth?: ClothNeed | 'wait'
   /** the bowls, chopsticks and renge (game/ware, item 600): how many wait in the sink to go in the washer (`sink`: they go with its plates;
    * `wash`: enough of them to go in by themselves, or a kind run short), how many washed ones are in it, and whether a kind's run short in
    * the cabinets with some of it washed or waiting (`urgent`: as the racks bare, taken out and washed first) */
   wares?: { sink: number; wash: boolean; washer: number; urgent: boolean; out?: boolean } }): Chore {
   const dish = duty !== 'floor', floor = duty !== 'dish'
-  const late = dirty > 0 && dirtyAge >= CLEAR_LATE
+  // (item 1407: a place is cleared with a cloth of their own, not worn out)
+  const places = cloth !== 'wait' && dirty > 0, clear: Chore = cloth === 'none' || cloth === 'must' ? 'cloth' : 'clear'
+  const late = places && dirtyAge >= CLEAR_LATE
   const dried = dryer.left === 0 && dryer.n + (wares?.washer ?? 0) > 0, drained = drain.left === 0 && drain.n > 0
   // (a kind of bowl or the chopsticks with none clean left, some of it in the sink or the washer (`out`): the dishes' server sees to it first,
   // before carrying food, the floor's server carrying it meanwhile (the Tester's, item 600: all the rice bowls in the sink, they came back
@@ -187,17 +194,17 @@ export function nextChore({ duty, serve, dirty, sink, rack, dryer, drain = NO_DR
   // with the dishes' server left to their washing a rush let 12% fewer through, the floor's server carrying food, the places standing empty))
   // (but not the dishes' server with a kind of bowl or the chopsticks running low to wash: the floor's server clears, they wash (the Tester's:
   // everything thrown in the sink, the soup bowls came back in 102 s, not 39, the dishes' server off clearing places for the bench))
-  if (seatWait && dirty > 0 && !(dish && wares?.urgent)) return 'clear'
+  if (seatWait && places && !(dish && wares?.urgent)) return clear
   // (the washer takes the sink's bowls and cutlery with its plates, or for themselves once there's a batch of them (game/ware's wareWashNow))
   if (dish && (washNow(sink, bare ? 0 : rack, dryer) || (!!wares?.wash && washNow(1, 0, dryer)))) return 'wash'
   if (dish && handNow(sink, rack, dryer, drain)) return 'handwash'
-  if (floor && dirty > 0) return 'clear'
+  if (floor && places) return clear
   if (dish && dried) return 'unload'
   if (dish && drained) return 'unbasket'
   // (the dishes' server with nothing of their own to do: helps clear one left a while, as they help carry plates out (item 53))
-  if (dish && late) return 'clear'
+  if (dish && late) return clear
   if (skewers) return 'skewers'
-  return null
+  return cloth && cloth !== 'wait' ? 'cloth' : null
 }
 /**
  * The dirty plates a server takes up on the way back from setting a plate down, as a server going by does (item 53): those at seats along the

@@ -67,12 +67,26 @@ const ZH = {
   // (a customer would have had a bowl of rice or miso soup with it, and there was none in stock (item 229): said, for it to be ordered in)
   noSide: (kind: 'rice' | 'soup'): string => kind === 'rice' ? '客人想加一碗白飯，可是米沒了！到庫存訂米。' : '客人想加一碗味噌湯，可是味噌湯沒了！到庫存訂味噌湯。',
   // (takeout, the owner's: someone at the till for a takeaway, a delivery rider for an order; the last half hour, only these)
-  takeoutOrder: (items: string[], rider: boolean) => rider ? `外送單進來了：${tallyNames(items).join('、')}，外送員在收銀台等！` : `外帶一份：${tallyNames(items).join('、')}，客人在收銀台等！`,
+  takeoutOrder: (items: string[]) => `外帶一份：${tallyNames(items).join('、')}，客人在收銀台等！`,
+  // (item 1403: one taken on the shop's phone, called out to the kitchen: `app` the delivery app's name (none: they rang), `at` the time it was told for;
+  // nothing to be had of what they'd like; rung too long with nobody taking it)
+  phoneOrder: (items: string[], app: string, at: string): string => app ? `${app} 外送單：${tallyNames(items).join('、')}，${at} 前出餐！` : `電話外帶：${tallyNames(items).join('、')}，客人 ${at} 來拿！`,
+  phoneNone: (app: string): string => app ? `${app} 的外送單做不了，能做的都賣完了，先退單。` : '電話外帶的客人想要的都賣完了，只好說抱歉。',
+  phoneMissed: (app: string): string => app ? `${app} 的外送單響太久沒人接，被取消了。` : '外帶電話響太久沒人接，客人掛斷了。',
+  // (and said by whoever takes it: an app's order as they press it; into the phone, picking up, saying it back with the time, or sorry)
+  phoneTaken: (app: string, n: number): string => `${app} 的單，${n} 道，接了！`,
+  phoneHello: '您好，火鉢居酒屋！' as string,
+  phoneBack: (n: number, at: string): string => `好的，${n} 道，${at} 可以來拿！`,
+  phoneSorry: '不好意思，現在能做的都賣完了…' as string,
   takeoutHand: (rider: boolean): string => rider ? '外送的餐好了，路上小心！' : '久等了！您的外帶，請慢用～',
   // (item 1134: the takeaway's customer, or the rider, as they come up to the till, and the cashier's answer; their thanks with the bag in hand
   // (they said they'd eaten well, the diners' word as they pay))
-  takeoutHi: (id: number, rider: boolean): string => rider ? pick(id, ['您好，外送取餐！', '外送員取餐，麻煩了！', '我來取外送～']) : pick(id, ['您好，我來拿外帶～', '外帶的，麻煩了！', '剛剛點的外帶，我來拿～']),
+  // (item 1403: and by how they ordered it: `rang`, they're here for one they rang in)
+  takeoutHi: (id: number, rider: boolean, rang = false): string => rider ? pick(id, ['您好，外送取餐！', '外送員取餐，麻煩了！', '我來取外送～'])
+    : rang ? pick(id, ['您好，我來拿外帶～', '剛剛打電話訂的外帶～', '電話訂的外帶，我來拿！']) : pick(id, ['您好，我要外帶～', '外帶的，麻煩了！', '想點幾樣外帶回家～']),
   takeoutHiBack: (rider: boolean): string => rider ? '好的，馬上幫您拿，稍等一下！' : '好的，請稍等一下喔～',
+  // (item 1403: their order's ready: called up to the till to pay for it, then it's handed to them)
+  takeoutCall: '外帶好了，這邊先幫您結帳喔～' as string,
   takeoutThanks: (id: number, rider: boolean): string => rider ? pick(id, ['收到，馬上送過去！', '謝啦，我出發了！', '謝謝，先走囉！']) : pick(id, ['謝謝！回家慢慢吃～', '好香喔，謝謝老闆！', '謝謝，下次來店裡吃！']),
   lastCall: '最後點餐囉！接下來只收外帶。' as string,
   // (item 377: each part of the night's crowd as it comes, in the day's log)
@@ -223,10 +237,19 @@ const JA: typeof ZH = {
   orphanMeal: (n: string) => `お客さん帰っちゃったか…もう閉店だし、この${n}はまかないにしよう！`,
   staffMeal: (n: number) => `閉店だ、バットに残った ${n} 人前はみんなのまかないに！`,
   noSide: (kind: 'rice' | 'soup') => kind === 'rice' ? 'お客さんがご飯を頼みたかったのに、米がない！在庫で米を注文して。' : 'お客さんが味噌汁を頼みたかったのに、切れてる！在庫で味噌汁を注文して。',
-  takeoutOrder: (items: string[], rider: boolean) => rider ? `デリバリー注文：${tallyNames(items).join('、')}、配達員さんがレジで待ってます！` : `お持ち帰り：${tallyNames(items).join('、')}、お客さんがレジでお待ちです！`,
+  takeoutOrder: (items: string[]) => `お持ち帰り：${tallyNames(items).join('、')}、お客さんがレジでお待ちです！`,
+  phoneOrder: (items, app, at) => app ? `${app}のデリバリー：${tallyNames(items).join('、')}、${at}までに！` : `電話でお持ち帰り：${tallyNames(items).join('、')}、${at}に取りに来ます！`,
+  phoneNone: (app) => app ? `${app}の注文は作れるものがなく、お断りしました。` : 'お電話のお持ち帰り、ご希望の品が売り切れでお断りしました。',
+  phoneMissed: (app) => app ? `${app}の注文に誰も出られず、キャンセルされました。` : 'お持ち帰りの電話に誰も出られず、切れてしまいました。',
+  phoneTaken: (app, n) => `${app}、${n}品、受けました！`,
+  phoneHello: 'はい、火鉢居酒屋です！',
+  phoneBack: (n, at) => `${n}品ですね、${at}にお越しください！`,
+  phoneSorry: '申し訳ありません、今日はもう売り切れで…',
   takeoutHand: (rider: boolean) => rider ? 'お待たせしました、配達お気をつけて！' : 'お待たせしました！お持ち帰りです、どうぞ～',
-  takeoutHi: (id: number, rider: boolean) => rider ? pick(id, ['こんばんは、デリバリーの受け取りです！', '配達の受け取りに来ました！', 'お届けの品、受け取りに来ました～']) : pick(id, ['こんばんは、持ち帰りを取りに来ました～', 'お持ち帰りの者です、お願いします！', 'さっき頼んだ持ち帰りです～']),
+  takeoutHi: (id: number, rider: boolean, rang = false) => rider ? pick(id, ['こんばんは、デリバリーの受け取りです！', '配達の受け取りに来ました！', 'お届けの品、受け取りに来ました～'])
+    : rang ? pick(id, ['こんばんは、持ち帰りを取りに来ました～', 'さっき電話した持ち帰りです～', '電話で頼んだ持ち帰り、受け取りに来ました！']) : pick(id, ['こんばんは、持ち帰りをお願いします～', 'お持ち帰りの者です、お願いします！', '持ち帰りでいくつか頼みたいです～']),
   takeoutHiBack: (rider: boolean) => rider ? 'はい、すぐお持ちします、少々お待ちください！' : 'はい、少々お待ちくださいね～',
+  takeoutCall: 'お持ち帰りできました、お会計こちらです～',
   takeoutThanks: (id: number, rider: boolean) => rider ? pick(id, ['受け取りました、すぐお届けします！', 'どうも、行ってきます！', 'ありがとうございます、失礼します！']) : pick(id, ['ありがとう！家でゆっくり食べます～', 'いい匂い！ありがとうございます！', 'どうも、今度はお店で食べますね！']),
   lastCall: 'ラストオーダーです！この後はお持ち帰りのみです。' as string,
   crowd: {
@@ -361,10 +384,19 @@ const EN: typeof ZH = {
   orphanMeal: (n: string) => `They've gone, and we're closed: this ${n} is the staff's supper!`,
   staffMeal: (n: number) => `Closing time: the ${n} left on the square tray make the staff's supper!`,
   noSide: (kind: 'rice' | 'soup') => kind === 'rice' ? "A customer wanted a bowl of rice, but we're out of rice! Order some in from the stock." : "A customer wanted miso soup, but we're out! Order some in from the stock.",
-  takeoutOrder: (items: string[], rider: boolean) => rider ? `Delivery order: ${tallyNames(items, ' ×').join(', ')}. The rider's waiting at the till!` : `Takeaway: ${tallyNames(items, ' ×').join(', ')}. They're waiting at the till!`,
+  takeoutOrder: (items: string[]) => `Takeaway: ${tallyNames(items, ' ×').join(', ')}. They're waiting at the till!`,
+  phoneOrder: (items, app, at) => app ? `${app} delivery: ${tallyNames(items, ' ×').join(', ')}, out by ${at}!` : `Phone takeaway: ${tallyNames(items, ' ×').join(', ')}, fetched at ${at}!`,
+  phoneNone: (app) => app ? `Nothing left for ${app}'s order: turned down.` : 'Nothing left of what they rang for: had to say sorry.',
+  phoneMissed: (app) => app ? `Nobody took ${app}'s order in time: it was cancelled.` : 'Nobody got to the phone in time: they hung up.',
+  phoneTaken: (app, n) => `${app}, ${n} ${n === 1 ? 'dish' : 'dishes'}: got it!`,
+  phoneHello: 'Hello, Hibachi Izakaya!',
+  phoneBack: (n, at) => `${n} ${n === 1 ? 'dish' : 'dishes'}, ready at ${at}!`,
+  phoneSorry: 'So sorry, we have sold out...',
   takeoutHand: (rider: boolean) => rider ? 'Here you go. Ride safe!' : 'Thanks for waiting! Your takeaway, enjoy~',
-  takeoutHi: (id: number, rider: boolean) => rider ? pick(id, ['Hi, delivery pickup!', 'Here to pick up a delivery!', 'Pickup for a delivery, please~']) : pick(id, ['Hi, I am here for my takeaway~', 'Takeaway pickup, please!', 'Here for the takeaway I ordered~']),
+  takeoutHi: (id: number, rider: boolean, rang = false) => rider ? pick(id, ['Hi, delivery pickup!', 'Here to pick up a delivery!', 'Pickup for a delivery, please~'])
+    : rang ? pick(id, ['Hi, I am here for my takeaway~', 'I rang about a takeaway~', 'Here for the takeaway I rang in!']) : pick(id, ['Hi, a takeaway please~', 'Takeaway, please!', 'I would like a takeaway~']),
   takeoutHiBack: (rider: boolean) => rider ? 'Sure, it will be right out, one moment!' : 'Sure, just a moment~',
+  takeoutCall: 'Your takeaway is ready! Pay here, please~',
   takeoutThanks: (id: number, rider: boolean) => rider ? pick(id, ['Got it, delivering now!', 'Thanks, off I go!', 'Cheers, see you!']) : pick(id, ['Thanks! I will enjoy it at home~', 'Smells great, thank you!', 'Thanks, I will eat in next time!']),
   lastCall: 'Last orders! Takeaway only from now.' as string,
   crowd: {

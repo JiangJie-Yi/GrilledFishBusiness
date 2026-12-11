@@ -12,7 +12,7 @@ export type Tri = { zh: string; ja: string; en: string }
 export type GuideIcon =
   | 'alarm' | 'anger' | 'shy' | 'sparkle' | 'gloom' | 'sweat' | 'note'
   | 'steam' | 'cross' | 'hop'
-  | 'box' | 'person' | 'notes' | 'calendar' | 'refresh' | 'coin' | 'heart' | 'fast' | 'eye' | 'gamepad' | 'thumb' | 'receipt' | 'drop' | 'bolt' | 'people' | 'list' | 'search' | 'globe' | 'tools' | 'ban' | 'undo'
+  | 'box' | 'person' | 'notes' | 'calendar' | 'refresh' | 'coin' | 'heart' | 'fast' | 'eye' | 'gamepad' | 'thumb' | 'receipt' | 'call' | 'drop' | 'bolt' | 'people' | 'list' | 'search' | 'globe' | 'tools' | 'ban' | 'undo'
 export type GuideLine = { icon: GuideIcon; head: Tri; text: Tri }
 export type GuidePage = { id: 'start' | 'shop' | 'grill' | 'staff' | 'guests' | 'keys' | 'dev'; tab: Tri; title: Tri; lines: GuideLine[] }
 
@@ -39,8 +39,10 @@ export const GAME_GUIDE: GuidePage[] = [
     lines: [
       { icon: 'list', head: t('從點菜到上菜', '注文から配膳まで', 'Order to table'),
         text: t('客人入座點菜 → 二廚取料、穿串 → 老闆（大廚）上火烤 → 三廚擺盤、煮飯、盛湯 → 外場端到客人面前。', '着席して注文 → 二番手が仕込んで串打ち → 店主（大将）が焼く → 三番手が盛り付け・ご飯・汁 → ホールが運ぶ。', 'They sit and order; the second cook fetches and skewers; you, the head chef, grill; the third cook plates; a server carries it out.') },
-      { icon: 'receipt', head: t('結帳與外帶', '会計と持ち帰り', 'Paying, takeaway'),
-        text: t('吃完到櫃檯付錢：付現進收銀機，刷卡在平板旁的刷卡機。收銀員先問載具，沒有載具就印發票。外帶客和外送員在玄關等，收銀員把袋子遞過去。櫃檯最多請兩位，老闆也能拖過去幫忙。', '食べ終えたらレジで会計。現金はレジスター、カードはタブレット横の端末で。電子レシートか聞いて、なければ紙を印刷。持ち帰りの客や配達員は玄関で待ち、レジ係が袋を渡す。レジは二人まで、店主を運んで手伝わせてもいい。', 'Done, they pay at the till: cash in the register, cards at the reader by the tablet. They’re asked for their e-invoice barcode; without one it’s printed. Takeaway customers and riders wait in the entrance, and the cashier hands them the bag. Two can work the counter, and the owner can be put there too.') },
+      { icon: 'receipt', head: t('結帳', '会計', 'Paying'),
+        text: t('吃完到櫃檯付錢：付現進收銀機，刷卡在平板旁的刷卡機。收銀員先問載具，沒有載具就印發票。櫃檯最多請兩位，老闆也能拖過去幫忙。', '食べ終えたらレジで会計。現金はレジスター、カードはタブレット横の端末で。電子レシートか聞いて、なければ紙を印刷。レジは二人まで、店主を運んで手伝わせてもいい。', 'Done, they pay at the till: cash in the register, cards at the reader by the tablet. They’re asked for their e-invoice barcode; without one it’s printed. Two can work the counter, and the owner can be put there too.') },
+      { icon: 'call', head: t('外帶與外送', '持ち帰りと出前', 'Takeaway, delivery'),
+        text: t('外送平台的單和外帶電話都從櫃檯的手機進來：響了，櫃檯的人去接，沒人在就點它自己接。做好裝袋，放在櫃檯後面等人來；外送員拿了就走，外帶的客人先付錢再拿。點手機看今天的單，忙不過來可以暫停接單。', 'デリバリーの注文も持ち帰りの電話も、レジのスマホに入る。鳴ったらレジ係が出る。誰もいなければクリックで受ける。できたら袋に詰めてレジの後ろへ。配達員は受け取るだけ、持ち帰りの客は会計してから受け取る。スマホを押すと今日の注文、手一杯なら受付を止められる。', 'Delivery orders and takeaway calls come in on the phone on the counter: whoever is there takes them, or click it yourself. Packed, they wait behind the till. Riders just collect; takeaway customers pay first. Click the phone for the day’s orders, or to pause them when you can’t keep up.') },
       { icon: 'heart', head: t('評價', '評判', 'Reviews'),
         text: t('等太久、菜不好吃會扣分；評價越好，上門的客人越多。', '待たせすぎや味が悪いと評価が下がる。評判が良いほど客が増える。', 'Long waits and poor dishes cost you; the better your reviews, the more customers come.') },
       { icon: 'coin', head: t('成本與定價', '原価と値段', 'Cost and price'),

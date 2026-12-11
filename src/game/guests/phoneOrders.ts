@@ -1,0 +1,101 @@
+// The shop's phone on the counter (item 1403, the owner's 「新增手機，用來接外送訂單+外帶」「收銀員還有任務就是接電話外帶及外送平台的訂單。」): the delivery
+// apps' orders and the takeaways rung in come in on it; whoever's at the counter takes them, the kitchen starts on them there and then, and whoever's to
+// fetch one comes about when it's ready, not before. Rules kept out of the 3D so they can be tested.
+import { PACK_MIN, RIDER_SHARE, type OrderBy, type TakeoutOrder } from './takeout'
+
+/** of those to take away, how many ring (through an app: takeout's RIDER_SHARE); the rest walk in */
+export const CALL_SHARE = 0.25
+export const orderBy = (r: number): OrderBy => (r < RIDER_SHARE ? 'app' : r < RIDER_SHARE + CALL_SHARE ? 'call' : 'walk')
+
+/** how long it rings before whoever it is gives up, and how long before someone sat at the counter takes it (the shop's seconds): a ring or two */
+export const RING_S = 30, ANSWER_S = 1.5
+/** whether one at the counter goes to it now: it's rung long enough, and they're free */
+export const answers = (rung: number, free: boolean) => free && rung >= ANSWER_S
+
+/**
+ * Whoever takes it, how it goes (the shop's seconds from as their hand sets out to it). An app's order: the button pressed as the phone lies there, the
+ * order looked over, back. A call: the phone taken up to the ear, a word, what they'd like listened to, said back with the time it'll be ready, put down
+ */
+export const TAP = { out: 0.5, press: 0.16, look: 1.15, back: 0.5 } as const
+export const CALL = { out: 0.45, grip: 0.14, up: 0.55, hello: 1.5, hear: 1.7, say: 2.7, down: 0.55, let: 0.14, back: 0.45 } as const
+const TAP_END = TAP.out + TAP.press + TAP.look + TAP.back
+const EAR = CALL.out + CALL.grip + CALL.up, EAR_END = EAR + CALL.hello + CALL.hear + CALL.say
+const CALL_END = EAR_END + CALL.down + CALL.let + CALL.back
+export const phoneEnd = (by: 'call' | 'app') => (by === 'app' ? TAP_END : CALL_END)
+/** when the order's down (the button pressed; what they'd like heard), the greeting said, and it's said back to them */
+export const TAKEN_AT = { app: TAP.out + TAP.press * 0.5, call: EAR + CALL.hello } as const
+export const HELLO_AT = EAR + 0.05, BACK_AT = EAR + CALL.hello + CALL.hear
+const ease = (a: number, b: number, x: number) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k) }
+/** where their hand is: how far out to the phone as it lies (`reach`), down on its glass (`press`) and drawn back off it as they read it (`clear`), the phone in it
+ * (`held`) and how far up to the ear (`up`) */
+export type PhoneNow = { reach: number; press: number; clear: number; held: boolean; up: number; done: boolean }
+export const newPhoneNow = (): PhoneNow => ({ reach: 0, press: 0, clear: 0, held: false, up: 0, done: false })
+export function phoneAt(by: 'call' | 'app', t: number, now: PhoneNow): PhoneNow {
+  const end = phoneEnd(by)
+  now.done = t >= end
+  now.reach = ease(0, by === 'app' ? TAP.out : CALL.out, t) * (1 - ease(end - (by === 'app' ? TAP.back : CALL.back), end, t))
+  now.press = by === 'app' ? ease(TAP.out - 0.08, TAP.out + TAP.press * 0.5, t) * (1 - ease(TAP.out + TAP.press * 0.5, TAP.out + TAP.press + 0.06, t)) : 0
+  now.clear = by === 'app' ? ease(TAP.out + TAP.press, TAP.out + TAP.press + 0.28, t) : 0
+  now.held = by === 'call' && t >= CALL.out + CALL.grip * 0.5 && t < end - CALL.back - CALL.let * 0.5
+  now.up = by === 'call' ? ease(CALL.out + CALL.grip, EAR, t) * (1 - ease(EAR_END, EAR_END + CALL.down, t)) : 0
+  return now
+}
+
+/** how long one's got ready for the fire (out of the fridge, skewered and seasoned at the board), each more of it longer, and each skewer already waiting its turn
+ * before it (the game's minutes, as the kitchen's own evenings went) */
+export const PREP_MIN = 8, MORE_MIN = 5, AHEAD_MIN = 3
+/** in how many minutes it's ready, as they're told: the longest of its dishes on the fire as it burns now, got ready for it and packed after, what's waiting for the
+ * fire before it (`ahead`, skewers) seen to first; to the next five, as one says it */
+export function readyIn(cookMin: readonly number[], ahead: number) {
+  const grilled = cookMin.filter((m) => m > 0).length
+  const m = Math.max(0, ...cookMin) + PACK_MIN + (grilled ? PREP_MIN + (grilled - 1) * MORE_MIN : 0) + Math.max(0, ahead) * AHEAD_MIN
+  return Math.max(10, Math.ceil(m / 5) * 5)
+}
+/**
+ * The game's minute whoever's to fetch it comes: one who rang, about when they were told (`told`: a few minutes either way, `r` 0 to 1); a rider sent by the app
+ * once the shop's packed it (`ready`), a few minutes' ride off, and by the time told whether it has or not (they wait for it then)
+ */
+export const CALL_ABOUT = [-2, 4] as const, RIDE = [2, 4] as const
+export function fetchedAt(by: 'call' | 'app', told: number, ready: number | undefined, r: number) {
+  if (by === 'call') return told + CALL_ABOUT[0] + r * (CALL_ABOUT[1] - CALL_ABOUT[0])
+  return Math.min(told, ready ?? told) + RIDE[0] + r * RIDE[1]
+}
+/** whether whoever an order's for is there by now: one who walked in for it, at once */
+export const hasCome = (o: Pick<TakeoutOrder, 'by' | 'told' | 'readyMin' | 'r' | 'came'>, now: number) =>
+  !!o.came || !o.by || o.by === 'walk' || o.told === undefined || now >= fetchedAt(o.by, o.told, o.readyMin, o.r ?? 0.5)
+/** the latest it's fetched after the time they're told: an order on the phone's taken only if that's by closing, `left` minutes off, with so many skewers waiting for
+ * the fire before it (`ahead`) */
+export const FETCH_MIN = Math.max(CALL_ABOUT[1], RIDE[0] + RIDE[1])
+export const fitsByPhone = (cookMin: readonly number[], left: number, ahead = 0) => readyIn(cookMin, ahead) + FETCH_MIN <= left
+
+/** how an order on the phone stands: rung and not taken, being cooked, packed, fetched; let go unanswered, nothing left of what they'd like, or never fetched */
+export type PhoneState = 'ringing' | 'cooking' | 'ready' | 'fetched' | 'missed' | 'soldOut' | 'left'
+/** what's on an order by its name in each language (`side`: a soup with it, not counted among its dishes) */
+export type Names = { zh: string; ja: string; en: string; side?: boolean }
+export const dishCount = (d: readonly Names[]) => d.reduce((n, x) => (x.side ? n : n + 1), 0)
+/** one on the phone's list: whose, how it came, the game's minute it rang (days on), what it's for and comes to, and the minute it was told for */
+export type PhoneOrder = { id: number; by: 'call' | 'app'; at: number; state: PhoneState; dishes: readonly Names[]; total: number; told?: number }
+/** how many the list keeps */
+export const PHONE_KEEPS = 40
+/** one more on it, the latest first */
+export const rungIn = (list: readonly PhoneOrder[], id: number, by: 'call' | 'app', at: number): PhoneOrder[] =>
+  [{ id, by, at, state: 'ringing' as const, dishes: [], total: 0 }, ...list].slice(0, PHONE_KEEPS)
+/** one on it changed (the same list if it's as it was) */
+export function marked(list: readonly PhoneOrder[], id: number, what: Partial<Omit<PhoneOrder, 'id' | 'by' | 'at'>>): readonly PhoneOrder[] {
+  const i = list.findIndex((o) => o.id === id)
+  if (i < 0 || (Object.keys(what) as (keyof typeof what)[]).every((k) => list[i][k] === what[k])) return list
+  return list.map((o, k) => (k === i ? { ...o, ...what } : o))
+}
+/** how one stands as its order goes on in the kitchen (`o`: none, it's gone) */
+export const stateAs = (was: PhoneState, o: { ready: boolean; handed: boolean; gone: boolean } | undefined): PhoneState =>
+  was !== 'cooking' && was !== 'ready' ? was : o?.handed ? 'fetched' : !o || o.gone ? 'left' : o.ready ? 'ready' : 'cooking'
+/** the day's: how many of each kind were taken and what they came to, and how many were missed */
+export function phoneTally(list: readonly PhoneOrder[]) {
+  const n = { app: 0, appTotal: 0, call: 0, callTotal: 0, missed: 0 }
+  for (const o of list) {
+    if (o.state === 'missed') n.missed++
+    if (o.state !== 'cooking' && o.state !== 'ready' && o.state !== 'fetched') continue
+    if (o.by === 'app') { n.app++; n.appTotal += o.total } else { n.call++; n.callTotal += o.total }
+  }
+  return n
+}

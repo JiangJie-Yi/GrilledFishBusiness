@@ -63,6 +63,29 @@ feature('外場分工：一個端菜收盤，另一個洗碗、烘碗、搬回�
     })
   })
   // (item 53: whoever's set a plate down takes up the dirty ones along that counter on the way back, as a server going by does)
+  // (item 1407, the owner's 「這裡放掛勾，掛幾條抹布，都從這拿，有需要洗滌再從流理台洗完再拿回來晾乾」)
+  scenario('抹布：身上沒有就先去掛勾拿再收桌；該洗了，有空才去洗；太髒了，先洗再收下一桌', ({ then, and, but }) => {
+    then('身上沒有抹布、座位有髒盤子：先去拿抹布', () => { expect(nextChore({ ...base, duty: 'floor', dirty: 2, cloth: 'none' })).toBe('cloth') })
+    and('有菜要端：還是先端', () => { expect(nextChore({ ...base, duty: 'floor', serve: true, dirty: 2, cloth: 'none' })).toBe('serve') })
+    and('該洗了，但有桌子要收：先收', () => { expect(nextChore({ ...base, duty: 'floor', dirty: 1, cloth: 'due' })).toBe('clear') })
+    and('該洗了，沒別的事：拿去洗', () => {
+      expect(nextChore({ ...base, duty: 'floor', cloth: 'due' })).toBe('cloth')
+      expect(nextChore({ ...base, duty: 'dish', cloth: 'due' })).toBe('cloth')
+    })
+    and('太髒了：先洗再收', () => {
+      expect(nextChore({ ...base, duty: 'floor', dirty: 2, cloth: 'must' })).toBe('cloth')
+      expect(nextChore({ ...base, duty: 'dish', dirty: 2, seatWait: true, cloth: 'must' })).toBe('cloth')
+    })
+    but('掛勾那邊剛好有別人：先做別的，不會空手收桌', () => {
+      expect(nextChore({ ...base, duty: 'floor', dirty: 2, dirtyAge: CLEAR_LATE, seatWait: true, cloth: 'wait' })).toBeNull()
+      expect(nextChore({ ...base, duty: 'all', dirty: 2, sink: WASH_AT, cloth: 'wait' })).toBe('wash')
+    })
+    and('抹布還乾淨：照舊收桌，沒事就沒事', () => {
+      expect(nextChore({ ...base, duty: 'floor', dirty: 1 })).toBe('clear')
+      expect(nextChore({ ...base, duty: 'floor' })).toBeNull()
+    })
+    and('管洗碗的：水槽有一批要洗，先洗碗，再管抹布', () => { expect(nextChore({ ...base, duty: 'dish', sink: WASH_AT, cloth: 'due' })).toBe('wash') })
+  })
   scenario('上完菜回去的路上，順手收同一條吧台的髒盤子', ({ then, and, but }) => {
     const dirty = [{ seat: 2, counter: 0, far: 1.6 }, { seat: 4, counter: 1, far: 0.5 }, { seat: 1, counter: 0, far: 0.8 }, { seat: 0, counter: 0, far: 2.4 }, { seat: 3, counter: 0, far: 3.2 }]
     then('只收同一條吧台的，近的先收', () => { expect(onTheWay(0, dirty).map((d) => d.seat)).toEqual([1, 2, 0]) })

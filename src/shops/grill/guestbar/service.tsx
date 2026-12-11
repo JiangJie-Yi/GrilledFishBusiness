@@ -2,7 +2,6 @@ import { toss, type Waste } from '@/game/service/bins'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { warmLater } from '@/scene/render/Prewarm'
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { PLATE_DIMS, type PlateKind } from '@/game/service/plateSize'
 import { CARRY_FRONT, HOLD_AIR } from '@/scene/people/StaffFigure'
 import { wareGeometry } from '@/shops/grill/kitchen/ware'
@@ -169,9 +168,9 @@ export const RICE_IN_GEO = new THREE.CylinderGeometry(0.092, 0.08, 0.025, 16)
  * (item 1216, the owner's 「這過程還是不太OK，擦桌子記得要有抹布」) a floor server along the bar taking the papers up as the shop shuts, or laying
  * new ones in the getting ready (game/service/barPaper's beats): what's in their hands and where, in their own frame (StaffFigure's): the
  * papers (taken up, or new) in a stack on the left hand, before their belly at the tray's height as they walk, up over the bar's top
- * (0.58 of them up where they stand) as they come up to it (barWipe's roundUp); the cloth in the right hand out to that side a little. (Items 1273, 1291: the
- * cloth only in the getting ready, fetched off the sink's rail and wiped with alone, the papers taken out after; nothing in the right as they
- * go, it's at their side (HAND_DOWN), up over the bar at a place)
+ * (0.58 of them up where they stand) as they come up to it (barWipe's roundUp); the cloth in the right hand out to that side a little. (Item 1291: the cloth only
+ * in the getting ready, wiped with alone, the papers taken out after; nothing in the right as they go, it's at their side (HAND_DOWN), up over the bar at
+ * a place. Item 1407: the cloth out of their waist as they come up to the bar)
  */
 // (the stack's back edge (a quarter's 0.103 of them deep about its middle) clear of their front at the tray's height (TRAY_AT's 0.285):
 // at 0.38 and 0.34 it was 1 to 5 hundredths of them in it; the cloth's (0.046 deep about its middle) the same)
@@ -182,8 +181,8 @@ export const PAPER_HANDS = {
 /** the stack's bottom middle from the left hand under it (their own frame: on the palm, the hand under its left part; item 1406: on top of it, the
  * hand 5 cm tall over its middle: at 0.03 it came up through the papers) */
 export const STACK_ON = new THREE.Vector3(0.09, 0.062, 0.01)
-/** how much of the wipe goes on the cloth's coming out from where the hand was to the stroke's start */
-export const WIPE_IN = 0.2
+/** how much of the wipe goes on the hand's coming out from where it was to the stroke's start (item 1407: by way of the cloth at their waist) */
+export const WIPE_IN = 0.39
 /** bent toward the place at the waist (radians, StaffFigure's lean) as a hand's out over it: from its being LEAN_FROM of the world from them
  * across the floor (before them, the cloth held up, it's 0.68) to all of it at LEAN_FULL (the end of a stroke 1.4, the clean pair's rest 1.75)
  * (as a plate's reached for off the far side of the plating place, GuestBar3D's PICK_LEAN_FAR; item 1406: 0.3, down and up again with every
@@ -216,74 +215,7 @@ export const CLEAR_HANDS = [0, 1, 2, 3].map(() => ({ left: new THREE.Vector3(), 
  * before them at their waist, through the curtain under the counter and into the cabinet */
 export const SINK_HANDS = [0, 1, 2, 3].map(() => ({ left: new THREE.Vector3(), right: new THREE.Vector3() }))
 export const CLEAR_SIDE = new THREE.Vector3()
-/** the cloth they wipe it with: a folded towel. (Item 1216, the owner's 「擦桌子記得要有抹布」: 8.5 by 5 of the bar's units and white, on the
- * pale wood beside the white paper, it wasn't seen: a folded blue kitchen cloth, half as big again and thicker, in the hand as they go along
- * the bar taking the papers up or laying them, under it as they wipe) */
-export const RAG_GEO = new RoundedBoxGeometry(0.11, 0.012, 0.075, 1, 0.004)
-export const RAG_COLOUR = '#3f78b5'
-/**
- * (items 1273, 1291, the owner's 「抹布都從紅框這個區域拿」 and 「在擦桌子時，不必拿餐墊紙」) the floor's cloths hung over the rail on the sink
- * cabinet's end (blender/sink.py's SinkTowelBar), over the dish towel on it: one for each floor server, folded over it, the blue sheet down
- * its front and a little less down its back. Made for a rail RAIL_LEN of the bar long (the bar's units; scaled with the rail, the sink scaled
- * in edit mode): its middle the rail's, +x out from the cabinet (its front), +z along the rail; `w` across, its fold's middle `r` round the
- * rail's middle (the towel's wrapped round it to 1.44 hundredths, the cabinet's end 2.5 from it), `t` thick, its feet `front` and `back` down
- * from the rail's middle; the two cloths' middles `gap` apart about the rail's middle (clear of the pegs at its ends by 1.9 hundredths)
- */
-export const RAIL_LEN = 0.216
-export const RAIL_CLOTH = { w: 0.075, r: 0.019, t: 0.003, front: 0.075, back: 0.058, gap: 0.092 }
-/** the sheet over the rail: its two faces, its long edges and its feet, a bend at a time from the front's foot round over the rail to the
- * back's (68 triangles; no fan: each foot one quad). Each face's corners shared along it, its shading smooth round the fold */
-function railClothGeometry() {
-  const { w, r, t, front, back } = RAIL_CLOTH, c = Math.SQRT1_2
-  // (the front's foot out a little from the towel, the back's in a little from the cabinet's end)
-  const line: [number, number][] = [[r + 0.007, -front], [r + 0.002, -front / 2], [r, 0], [r * c, r * c], [0, r], [-r * c, r * c], [-r, 0],
-    [-r, -back / 2], [-r + 0.002, -back]]
-  const n = line.length, pos: number[] = [], idx: number[] = []
-  // (each bend's outward, away from the rail: the way on turned a right angle)
-  const out = line.map((_, j) => {
-    const a = line[Math.max(0, j - 1)], b = line[Math.min(n - 1, j + 1)]
-    const tx = b[0] - a[0], ty = b[1] - a[1], l = Math.hypot(tx, ty) || 1
-    return [ty / l, -tx / l] as const
-  })
-  const v = (x: number, y: number, z: number) => { pos.push(x, y, z); return pos.length / 3 - 1 }
-  const copy = (k: number) => v(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2])
-  const face = (sd: number) => line.map(([x, y], j) => [-1, 1].map((s) => v(x + out[j][0] * sd * t / 2, y + out[j][1] * sd * t / 2, s * w / 2)))
-  const O = face(1), I = face(-1)
-  for (let j = 0; j < n - 1; j++) {
-    idx.push(O[j][0], O[j + 1][0], O[j + 1][1], O[j][0], O[j + 1][1], O[j][1])
-    idx.push(I[j][0], I[j + 1][1], I[j + 1][0], I[j][0], I[j][1], I[j + 1][1])
-  }
-  // (its two long edges, each a strip of its own corners: flat)
-  for (const s of [0, 1]) {
-    const oo = O.map((q) => copy(q[s])), ii = I.map((q) => copy(q[s]))
-    for (let j = 0; j < n - 1; j++) {
-      if (s === 1) idx.push(oo[j], oo[j + 1], ii[j], ii[j], oo[j + 1], ii[j + 1])
-      else idx.push(oo[j], ii[j], oo[j + 1], ii[j], ii[j + 1], oo[j + 1])
-    }
-  }
-  // (its feet: the front's facing back down its way, the back's on down it)
-  for (const j of [0, n - 1]) {
-    const q = [O[j][0], O[j][1], I[j][1], I[j][0]].map(copy)
-    if (j === 0) idx.push(q[0], q[1], q[3], q[1], q[2], q[3])
-    else idx.push(q[0], q[3], q[1], q[1], q[3], q[2])
-  }
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-  g.setIndex(idx)
-  g.computeVertexNormals()
-  g.computeBoundingSphere()
-  return g
-}
-export const RAIL_CLOTH_GEO = railClothGeometry()
-/** one material for the cloths on the rail (the cloth in hand's program: in the scene from the start) */
-export const RAIL_CLOTH_MAT = new THREE.MeshToonMaterial({ color: RAG_COLOUR })
-/** the hand taking a cloth off the rail (or hanging one up): its middle out before the cloth's front at the rail's height (the bar's units,
- * the rail's scale) */
-export const RAIL_GRIP_OUT = 0.036
-/** a cloth taken off the rail (or hung up) hangs from the hand by its fold, the one in hand (RAG_GEO) stood on its end: its middle under the
- * hand's (the bar's units, the rail's scale) */
-export const RAG_HANG = 0.05
-/** the hands at their sides (StaffFigure's REST), their own frame: one with nothing in it as the other's at the rail, or wiping the bar */
+/** the hands at their sides (StaffFigure's REST), their own frame: one with nothing in it as the other's at the stock room's hooks, or wiping the bar */
 export const HAND_DOWN = { L: new THREE.Vector3(-0.31, 0.26, 0.05), R: new THREE.Vector3(0.31, 0.26, 0.05) }
 // (as many as the stack holds: drawn from loading, shown as many as there are (item 630: the stack 4 to 8, drawn 7 to 8, not 11: the
 // Optimization window's))
@@ -345,6 +277,8 @@ export const SINK_BACK = 0.08
  * come round to it before paying as before (no one stuck at the door all night: the shop closing, every server tied up). At 30, on an
  * ordinary evening x2 a server came for 12 of 20 (4 to 27 s); 45, a busy shop's wait */
 export const TILL_WAIT_MAX = 45
+/** (item 1403: tillCall's `who` with nobody at the counter and the shop's phone ringing: someone called round to it, no customer's) */
+export const PHONE_CALL = 1e9
 /** (the till's call taken by the third cook, not a server: tillCall's `staff`) */
 export const TILL_BY_PLATER = 99
 /**

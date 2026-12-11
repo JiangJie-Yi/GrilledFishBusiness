@@ -64,6 +64,10 @@ feature('外帶客人與外送員在收銀台說的話（第 1134 項）', () =>
         expect(LINES.zh.takeoutHi(id, false)).toMatch(/外帶/)
         expect(LINES.ja.takeoutHi(id, false)).toMatch(/持ち帰り/)
         expect(LINES.en.takeoutHi(id, false).toLowerCase()).toMatch(/takeaway/)
+        // (item 1403: one who rang says they're here for it)
+        expect(LINES.zh.takeoutHi(id, false, true)).toMatch(/外帶/)
+        expect(LINES.ja.takeoutHi(id, false, true)).toMatch(/持ち帰り/)
+        expect(LINES.en.takeoutHi(id, false, true).toLowerCase()).toMatch(/takeaway/)
       }
     })
     and('收銀員回一句請稍等', () => { for (const l of langs) for (const r of [true, false]) expect(LINES[l].takeoutHiBack(r).length).toBeGreaterThan(3) })
