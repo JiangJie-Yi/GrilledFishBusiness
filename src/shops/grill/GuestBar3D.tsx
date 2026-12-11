@@ -3592,6 +3592,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const headTick = useRef(0)
   const headStepped = useRef(new Map<number, number>())
   const headSide = useRef(new Map<number, { x: number; z: number; at: number }>())
+  /** (item 1491) when each last stood waiting at one of the bar's gates for those coming through it (gateHold) as it stepped aside: the frame's count */
+  const headWaits = useRef(new Map<number, number>())
   /** (item 1133, its seventh batch) all those a walker steps aside for this frame, built as the staff's going is noted: the staff going (where
    * their ways have them, less their steps; `steps`: a server or the plater, who step aside too), the cooks walking in the kitchen and the
    * stock keeper (who don't); keyed as the staff's going is, a cook by their figure's id past COOK_KEY, the stock keeper by STOCKER_KEY; and
@@ -3647,13 +3649,15 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
    * on, their own right, or for one who won't step aside, whichever side there's room), as far as a body's width between the two needs
    * (HEAD_R; barWipe's BAR_APART by one at the bar), half of it if the other steps aside too; as far as there's room (in the kitchen, roomAt; in the first counter's aisle,
    * aisleRoom; else HEAD_MOST); less near either end of their way; eased at PAST_V. `waiting`: stood waiting at one of the bar's gates
-   * (gateHold) for those coming through it: the whole of it, however near either end of their way, and not half (item 1491) */
+   * (gateHold) for those coming through it: the whole of it, however near either end of their way, and not half (item 1491); and with one of
+   * the two waiting so, to the other side from the one the other's taken already, if it has */
   const headOnStep = (p: THREE.Vector3, dir: THREE.Vector3, d: number, len: number, me: number, step: number, waiting = false) => {
     let off = headOff.current.get(me)
     if (!off) { off = { x: 0, z: 0 }; headOff.current.set(me, off) }
     if (d >= len) { off.x = 0; off.z = 0; return PAST_NONE }
     const ht = headTick.current
     headStepped.current.set(me, ht)
+    if (waiting) headWaits.current.set(me, ht)
     let wx = 0, wz = 0, want = 0
     // (item 1491: stood waiting at one of the bar's gates, the whole of their step aside however near where they set off (by the first gate
     // the server's place is 1.71 in from its line, a step behind where they wait, 1.5) and not halved for one coming who'd step aside too
@@ -3682,6 +3686,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (away from them; dead on, their own right (-n: they face +dir), or by one who won't step aside, whichever side has the room)
           let sg = across > 0.02 ? -1 : across < -0.02 ? 1 : -1
           if (!both && Math.abs(across) <= 0.02 && inK && !roomAt(p.x + nx * sg * need, p.z + nz * sg * need)) sg = -sg
+          // (item 1491: one of the two stood waiting at a gate, and the other's taken its side for this one already: the other way round from
+          // that. They took them at different moments: the one waiting saw the other coming while still a little to one side and stepped away
+          // from that, the other, dead on by the time it was near enough to the one stood there, to its own right, the same way, and walked
+          // into the one waiting there, 1.5 cm between their middles (tests/e2e/_gatewait1491.mjs outside git))
+          const theirs = GATE_SWITCH.wait && (waiting || (headWaits.current.get(k) ?? -9) >= ht - 1) ? headSide.current.get((k + 2) * 1e9 + me + 2) : undefined
+          if (theirs && theirs.at >= ht - 1) sg = nx * theirs.x + nz * theirs.z > 0 ? -1 : 1
           side = { x: nx * sg, z: nz * sg, at: ht }
           headSide.current.set(key, side)
         }

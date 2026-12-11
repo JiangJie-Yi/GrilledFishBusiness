@@ -1302,7 +1302,10 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     m: new THREE.Matrix4(), q: new THREE.Quaternion(), s: new THREE.Vector3(), x: new THREE.Vector3(), y: new THREE.Vector3(), z: new THREE.Vector3(),
     boss: new THREE.Vector3(), q2: new THREE.Quaternion(), up: new THREE.Vector3(0, 1, 0), fp: new THREE.Vector3(), fq: new THREE.Quaternion(), lw: new THREE.Vector3(),
     a2: new THREE.Vector2(), d2: new THREE.Vector2(), ear: new THREE.Vector3() }), [])
-  // (item 1204: the earth's height under a point of the world's, for his way out over it (the stepping stone's where it's on it))
+  // (item 1204: the earth's height under a point of the world's, for his way out over it (the stepping stone's where it's on it); item 1500:
+  // and on the gravel bed, over its curb, as the cat has it (catGround): out along the bed to the stone lantern, past the way in's width
+  // (bar's genkanY has the bed only that wide), he walked on the earth under it, his bottom 0.85 below the gravel and 1.2 below where he'd
+  // walked on it just before)
   useEffect(() => {
     const at = new THREE.Vector3()
     CAT_FEED.groundW = (w) => {
@@ -1310,7 +1313,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
       if (!par) return w.y
       par.updateWorldMatrix(true, false)
       par.worldToLocal(at.copy(w))
-      at.y = groundAt(at.x, at.z)
+      at.y = catGround(at.x, at.z)
       return par.localToWorld(at).y
     }
     return () => { CAT_FEED.groundW = null; CAT_FEED.call = false }
