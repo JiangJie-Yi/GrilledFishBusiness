@@ -12,11 +12,15 @@ export const OVERVIEW_TARGET = new THREE.Vector3(0.0, 0.3, -1.2)
  * 32° lens all of it in a 16:9 frame, the shrine on the back wall in too), and the way to the room's open side (LAY), the hair the camera stands
  * off toward it so the bar's length lies across the screen */
 export const TOP_AT = new THREE.Vector3(-2.9, -0.5, 1.85)
-// (the controls' furthest: further, and it's held at 24 anyway)
+// (the controls' furthest at the least (LOOK_FAR): further, and it could be held there)
 export const TOP_UP = 24
 export const TOP_OPEN = new THREE.Vector3(0.59, 0, 0.81).normalize()
 export const OVERVIEW_POSITION = new THREE.Vector3(21.7, 15.5, 2.2)
 export const CAMERA_FOV = 40
+/** (item 1492) how far the orbit controls and the wheel let the camera stand off what it looks at, at the least; further once the free view
+ * has backed off to have the whole shop in, to FAR_SPARE times as far as it stands (before item 1492 always 24, the wheel's 20) */
+export const LOOK_FAR = 24
+export const FAR_SPARE = 1.15
 /** the lens of the view through the owner's eyes: wide, as a first-person view is */
 export const WIDE_FOV = 85
 /** how long the camera takes flying from one view to another at the most (s): what waits for a flight to be over waits this long (item
