@@ -18,9 +18,21 @@ const WALL_REACH: Record<string, number> = { shoecab: 0.35 }
 const WALL_V = new THREE.Vector3(), WALL_INV = new THREE.Matrix4()
 /** (and where they stood when last measured, `sig`; when that was, `full`; when those not found were last looked for, `looked`) */
 export type WallKeep = { at: number; boxes: { a0: number; a1: number; front: number; reach?: number }[]; roots: Map<string, THREE.Object3D>; sig: number; full: number; looked: number }
+/** (item 1494) how far past a piece's ends what reaches further than a body is kept off it too: a hand's or a bag's breadth at their side (past that, their body's half,
+ * round its corner, as by any of them: kept so a body's half past its ends, those coming in at the door or up to the genkan's step had no room to step its way there) */
+const REACH_PAST = 0.1
+/** (item 1494) one let up to it with only their body kept off it, their hands drawn in before them (stepAside's squeeze: no room to go by otherwise): its shoulders and
+ * sleeves (stood side on by the shoe cupboard, pushed over to it, half of them to 0.22: tests/e2e/_reach1494.mjs) */
+const SQUEEZE_HALF = 0.21
 /** (item 1494) how far from a piece's front (lay, toward the aisle) the middle of one `half` across is kept, stepped aside by it or walking by it drawn in: just short of
- * touching it, 2 cm; their body's half width, or all of them by those that reach further (WALL_REACH) */
-export const wallClear = (b: WallKeep['boxes'][number], half: number) => b.front + Math.max(half, b.reach ?? 0) + 0.02
+ * touching it, 2 cm; their body's half width, or all of them by those that reach further (WALL_REACH), along it (`al`, the counter's) from REACH_PAST before its one end
+ * to as far past its other; and as far as they're let up to it with their hands drawn in (`squeeze`, 0 to 1: eased as their hands are), only their body */
+export function wallClear(b: WallKeep['boxes'][number], half: number, al = (b.a0 + b.a1) / 2, squeeze = 0) {
+  const reach = b.reach ?? 0
+  if (reach <= half || al < b.a0 - REACH_PAST || al > b.a1 + REACH_PAST) return b.front + half + 0.02
+  const s = Math.min(1, Math.max(0, squeeze)), k = s * s * (3 - 2 * s), body = Math.min(reach, Math.max(half, SQUEEZE_HALF))
+  return b.front + reach - (reach - body) * k + 0.02
+}
 /**
  * Each of WALL_PIECES' footprints in the first counter's frame (item 193), from its own meshes' vertices between the floor and a body's
  * shoulders: along the counter from its middle (`a0` to `a1`), and how far toward the aisle its front comes (`front`, lay). Measured now and

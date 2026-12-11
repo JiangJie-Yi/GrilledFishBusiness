@@ -126,4 +126,31 @@ feature('讓路時離鞋櫃的距離把手、頭、書包都算進去（第 1494
       for (const a of [2.5, 2.9, 3.3]) expect(squeezeBy(w.zones as ReturnType<typeof aisleSqueeze>, a, LINE)).toBe(0)
     })
   })
+  scenario('手和頭只在鞋櫃本身那一段（兩端再多一個手掌寬）算進去，過了只算身體', ({ given, then, and }) => {
+    given('玄關的鞋櫃（沿牆 2.445 到 3.303）', (w) => { w.cab = cabOf(measured()) })
+    then('鞋櫃前和兩端外 5 公分內：0.37', (w) => {
+      const cab = w.cab as WallKeep['boxes'][number]
+      for (const a of [2.9, cab.a0 - 0.05, cab.a1 + 0.05]) expect(wallClear(cab, CROWD_HALF, a) - cab.front).toBeCloseTo(0.37, 6)
+    })
+    and('兩端外超過 10 公分（門口那端進門的人、台階那端上下台階的人）：只讓開身體 0.21，和以前一樣（以前多算半個身體，那裡的人往鞋櫃那邊一步都不能讓）', (w) => {
+      const cab = w.cab as WallKeep['boxes'][number]
+      for (const a of [cab.a0 - 0.15, cab.a1 + 0.15]) expect(wallClear(cab, CROWD_HALF, a) - cab.front).toBeCloseTo(0.21, 6)
+    })
+  })
+  scenario('兩個人沒地方錯開時才讓人貼近鞋櫃：手收到身前，只算身體', ({ given, then, and }) => {
+    given('玄關的鞋櫃與候位長凳', (w) => { w.boxes = measured() })
+    then('手完全收進來：離櫃門 0.23（肩膀和袖子 0.21，再留 2 公分）', (w) => {
+      const cab = cabOf(w.boxes as WallKeep['boxes'])
+      expect(wallClear(cab, CROWD_HALF, 2.9, 1) - cab.front).toBeCloseTo(0.23, 6)
+    })
+    and('收到一半：照手收進來的快慢，介於兩者之間；還沒收：0.37', (w) => {
+      const cab = cabOf(w.boxes as WallKeep['boxes'])
+      expect(wallClear(cab, CROWD_HALF, 2.9, 0.5) - cab.front).toBeCloseTo(0.3, 6)
+      expect(wallClear(cab, CROWD_HALF, 2.9, 0) - cab.front).toBeCloseTo(0.37, 6)
+    })
+    and('長凳沒有算手，貼不貼近都是 0.21', (w) => {
+      const bench = (w.boxes as WallKeep['boxes']).find((b) => b.a1 < 2.3)!
+      expect(wallClear(bench, CROWD_HALF, 1.6, 1) - bench.front).toBeCloseTo(0.21, 6)
+    })
+  })
 })

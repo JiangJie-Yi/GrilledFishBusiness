@@ -40,6 +40,12 @@ const CROSSED = 0.7
 const LESS = 0.1
 /** how far to one side of one of the staff on their way in or out one has to be to go by on that side (item 1393) */
 const TRIP_ACROSS = 0.05
+/** (item 1494) let up to what stands by them with only their body kept off it, their hands drawn in (the shop's room and keepOff, asked how far they are into it): two who
+ * met with no room to go by each other otherwise. Into it over SQUEEZE_S as their hands are drawn in, kept so till TIGHT_S after it last came to that, and out of it
+ * again as slowly, their hands let out once they're out of it. (Kept off the shoe cupboard by all of them always, those in line by it couldn't step its way at all: by
+ * a takeaway waiting at the door or the genkan's edge by the till, the one going by went through them, twice as often as before.) How much nearer they're to be than they
+ * are for it to have come to that */
+const SQUEEZE_S = 0.25, TIGHT_S = 0.6, SHORT = 0.02
 /** how many times round everyone's steps aside are settled among them each frame; how much each gives in to the rest (with someone either side and no room for both,
  * between them) */
 const ROUNDS = 4, SOFT = 0.25
@@ -54,6 +60,8 @@ export type Folk = {
   /** whether they step aside for the others; (item 1462) busy where they stand (at their cubby in the shoe cupboard, its door in their hand): they step aside only for
    * another as busy, and the rest go round them */
   give: boolean; busy: boolean
+  /** (item 1494) how far they're let up to what stands by them with only their body kept off it, their hands drawn in (0 not at all, 1 all the way: SQUEEZE_S) */
+  squeeze: number
   /** one of the staff on their way in or out, who steps aside by their own rule (staff/goBy) */
   trip: boolean
   /** at the bar clearing it or wiping it (item 1406): which way the bar is from them (both 0: they aren't); how far off they're gone by */
@@ -78,6 +86,8 @@ type Pair = {
   l: number; h: number
   /** this frame's: which one; which way; who they are; how much room each has that way */
   f: number; sx: number; sz: number; a: Folk; b: Folk; rl: number; rh: number
+  /** (item 1494) and as ever, not let up to what stands there */
+  rl0: number; rh0: number
 }
 /** how far aside one is just now, off their way; how they're stepping (a second); how far they have this frame; stood, how long they'll still stay aside (s) */
 export type Aside = { x: number; z: number; vx: number; vz: number; moved: number; f: number; stay: number }
@@ -89,12 +99,15 @@ export type Crowd = {
   was: Map<number, { x: number; z: number; vx: number; vz: number; tx: number; tz: number; f: number }>
   off: Map<number, Aside>
   pairs: Pair[]
+  /** (item 1494) those let up to what stands by them (Folk's squeeze): how far, how long it's still to be (s), the frame it last came to it, the frame it first did */
+  squeeze: Map<number, Squeezed>
 }
-export const newCrowd = (): Crowd => ({ list: [], n: 0, f: 0, was: new Map(), off: new Map(), pairs: [] })
+export const newCrowd = (): Crowd => ({ list: [], n: 0, f: 0, was: new Map(), off: new Map(), pairs: [], squeeze: new Map() })
 /** where one is on their way, or will be, and how they're going there (a second) */
 export type Going = { x: number; z: number; vx: number; vz: number; v: number }
-/** how far one can step that way (x, z: a length of one) from there before they'd touch something; no end to it: Infinity */
-export type RoomToward = (f: Going, x: number, z: number) => number
+/** how far one can step that way (x, z: a length of one) from there before they'd touch something; no end to it: Infinity. (Item 1494: `squeeze`, how far they're let up to
+ * what stands there with only their body kept off it, 0 to 1) */
+export type RoomToward = (f: Going, x: number, z: number, squeeze?: number) => number
 /** where one's to be (their way and `ax`, `az` aside of it) kept out of what stands there */
 export type KeepOff = (f: Folk) => void
 
@@ -103,9 +116,10 @@ export function crowdFrame(c: Crowd) { c.n = 0; c.f++ }
 /** one of them put in it: where they are, whether they step aside, how long it took them here from where they were the frame before (s: this frame's time, or the one
  * before's if they're moved after this), the way they're on */
 export function addFolk(c: Crowd, id: number, x: number, z: number, give: boolean, took: number, way?: Way | null): Folk {
-  const f = (c.list[c.n] ??= { id, x, z, give, busy: false, trip: false, barX: 0, barZ: 0, apart: BODY, vx: 0, vz: 0, v: 0, on: new Float64Array(2 * FAR_GOES + 2), ax: 0, az: 0, tx: 0, tz: 0 })
+  const f = (c.list[c.n] ??= { id, x, z, give, busy: false, squeeze: 0, trip: false, barX: 0, barZ: 0, apart: BODY, vx: 0, vz: 0, v: 0, on: new Float64Array(2 * FAR_GOES + 2), ax: 0, az: 0, tx: 0, tz: 0 })
   c.n++
   f.id = id; f.x = x; f.z = z; f.give = give; f.busy = false; f.trip = false; f.barX = f.barZ = 0; f.apart = BODY; f.ax = f.az = 0
+  f.squeeze = c.squeeze.get(id)?.k ?? 0
   let was = c.was.get(id)
   if (!was) c.was.set(id, (was = { x, z, vx: 0, vz: 0, tx: 0, tz: 0, f: c.f }))
   else if (took > 0) {
@@ -255,7 +269,7 @@ export function stepAside(c: Crowd, step: number, room: RoomToward, keepOff: Kee
       if (far) continue
       // (met by their ways; or as far aside as they're to be for others: a step aside for one isn't a step into the next)
       if (meeting(lo, hi, apart, 0, 0) < SOON && ((ox === 0 && oz === 0) || meeting(lo, hi, apart, ox, oz) < SOON)) continue
-      p = { lo: lo.id, hi: hi.id, x: 1, z: 0, far: -Infinity, calm: 0, f: 0, l: 0, h: 0, sx: 0, sz: 0, a: lo, b: hi, rl: 0, rh: 0, swapped: false, stood: false, ahead: 0, rest: 0 }
+      p = { lo: lo.id, hi: hi.id, x: 1, z: 0, far: -Infinity, calm: 0, f: 0, l: 0, h: 0, sx: 0, sz: 0, a: lo, b: hi, rl: 0, rh: 0, rl0: 0, rh0: 0, swapped: false, stood: false, ahead: 0, rest: 0 }
       sideOf(c, lo, hi, apart, room, p)
       pairs.push(p)
     }
@@ -321,13 +335,22 @@ export function stepAside(c: Crowd, step: number, room: RoomToward, keepOff: Kee
     // (kept at the most it's come to as they pass; stopped by each other there, as far as it takes now)
     if (need > p.far || p.rest > CALM_S) p.far = Math.min(MOST, need)
     p.sx = sx; p.sz = sz; p.a = lo; p.b = hi
-    p.rl = givesTo(lo, hi) ? room(lo, sx, sz) : 0; p.rh = givesTo(hi, lo) ? room(hi, -sx, -sz) : 0
+    p.rl0 = givesTo(lo, hi) ? room(lo, sx, sz) : 0; p.rh0 = givesTo(hi, lo) ? room(hi, -sx, -sz) : 0
+    // (item 1494: one let up to what stands there, as far as they are)
+    p.rl = lo.squeeze > 0 && givesTo(lo, hi) ? room(lo, sx, sz, lo.squeeze) : p.rl0; p.rh = hi.squeeze > 0 && givesTo(hi, lo) ? room(hi, -sx, -sz, hi.squeeze) : p.rh0
   }
   // (those by each other, or gone, forgotten)
   let m = 0
   for (let k = 0; k < pairs.length; k++) if (pairs[k].f === c.f) pairs[m++] = pairs[k]
   pairs.length = m
   settle(pairs)
+  // (item 1494: two still nearer than they're to be, with no more room either way as ever: the one there's room for up against what stands by them is let up to it with
+  // their body, their hands drawn in; and one let up to it already, still nearer it than they'd be let, kept so)
+  for (let k = 0; k < pairs.length; k++) {
+    const p = pairs[k], { a, b, sx, sz } = p, al = a.ax * sx + a.az * sz, bl = -b.ax * sx - b.az * sz, short = p.far - al - bl > SHORT
+    if (givesTo(a, b) && ((a.squeeze > 0 && al > p.rl0 + SHORT / 4) || (short && room(a, sx, sz, 1) > p.rl0 + SHORT))) squeezeOn(c, a.id)
+    if (givesTo(b, a) && ((b.squeeze > 0 && bl > p.rh0 + SHORT / 4) || (short && room(b, -sx, -sz, 1) > p.rh0 + SHORT))) squeezeOn(c, b.id)
+  }
   for (let i = 0; i < n; i++) {
     const w = list[i]
     if (keepOff && w.give) keepOff(w)
@@ -368,10 +391,29 @@ export function stepAside(c: Crowd, step: number, room: RoomToward, keepOff: Kee
   FORGET.f = c.f
   c.off.forEach(forget)
   c.was.forEach(forget)
+  // (item 1494: further into it or out of it, as their hands are drawn in or let out; gone, out of it)
+  SQUEEZED.f = c.f; SQUEEZED.step = step
+  c.squeeze.forEach(squeezeStep)
 }
 /** (one function for it, not one made each frame) */
 const FORGET = { f: 0 }
 const forget = (o: { f: number }, id: number, m: Map<number, { f: number }>) => { if (o.f !== FORGET.f) m.delete(id) }
+/** (item 1494) one let up to what stands by them: how far, how long it's still to be (s), the frame it last came to it, the frame it first did */
+type Squeezed = { k: number; left: number; f: number; n: number }
+/** one let up to it from now (in from the next frame on, as their hands are drawn in) */
+function squeezeOn(c: Crowd, id: number) {
+  const e = c.squeeze.get(id)
+  if (e) { e.left = TIGHT_S; e.f = c.f } else c.squeeze.set(id, { k: 0, left: TIGHT_S, f: c.f, n: c.f })
+}
+const SQUEEZED = { f: 0, step: 0 }
+/** a frame of it: in further while it still comes to it; as far as they are for TIGHT_S after it last did; then out of it, and forgotten once out */
+function squeezeStep(e: Squeezed, id: number, m: Map<number, Squeezed>) {
+  if (e.f === SQUEEZED.f) { if (e.n !== SQUEEZED.f) e.k = Math.min(1, e.k + SQUEEZED.step / SQUEEZE_S); return }
+  e.left -= SQUEEZED.step
+  if (e.left > 0) return
+  e.k -= SQUEEZED.step / SQUEEZE_S
+  if (e.k <= 0) m.delete(id)
+}
 
 /**
  * Everyone's step aside settled among them, so each two who've met are as far apart as it's come to, and no one further aside than that takes: two coming by on one side

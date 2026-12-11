@@ -286,3 +286,28 @@ feature('店裡的人讓路：往旁邊讓一次就站住，對方過了再回�
     })
   })
 })
+
+feature('鞋櫃旁讓路：平常離鞋櫃整個人的距離，兩個人沒地方錯開時才收手貼近（第 1494 項）', () => {
+  // (the shoe cupboard's face 0.31 to the right of the one stood in line by it, as the genkan has it: kept 0.37 off it, hands, head and bag; let up to it, their hands
+  // drawn in before them, 0.23 (aisle's wallClear, eased as their hands are); the genkan's other side `left` off the line of the one stood there)
+  const FACE = 0.31, clearOf = (s = 0) => { const k = Math.min(1, Math.max(0, s)); return 0.37 - 0.14 * k * k * (3 - 2 * k) }
+  const roomOf = (left: number, squeezes = true): RoomToward => (f, x, _z, s) => (x > 1e-6 ? Math.max(0, FACE - clearOf(squeezes ? s : 0) - f.x) / x : x < -1e-6 ? Math.max(0, f.x + left) / -x : Infinity)
+  const keepOf = (squeezes = true): KeepOff => (w) => { const most = Math.max(FACE - clearOf(squeezes ? w.squeeze : 0), w.x); if (w.x + w.ax > most) w.ax = most - w.x }
+  /** one stood in line by it, and one walking by them on its other side, 6 cm off their line */
+  const line = (left: number, squeezes = true) => walk([{ way: [[0, 0], [0, 0]], v: 0 }, { way: [[-0.06, -1.6], [-0.06, 1.8]], v: 1.2 }], { secs: 5, room: roomOf(left, squeezes), keep: keepOf(squeezes) })
+  const towardIt = (r: ReturnType<typeof walk>) => Math.max(...r.off[0].map((p) => p[0]))
+  scenario('另一邊有地方：站在鞋櫃旁的人不往鞋櫃讓，走過的人讓整個身寬', ({ when, then, and }) => {
+    let r: ReturnType<typeof walk>
+    when('另一邊有 0.6 的地方', () => { r = line(0.6) })
+    then('站著的人一點都不往鞋櫃那邊去', () => expect(towardIt(r)).toBeLessThan(0.002))
+    and('兩人照樣錯開一個身寬', () => expect(nearOf(r, 0, 1)).toBeGreaterThan(BODY - 0.02))
+  })
+  scenario('另一邊只剩一點地方：站著的人才收手貼近鞋櫃，兩人不疊在一起，過了再退回原處', ({ when, then, and }) => {
+    let r: ReturnType<typeof walk>, stiff: ReturnType<typeof walk>
+    when('另一邊只有 0.2（例如門口那端有外帶客人在等）；又一次，不准貼近', () => { r = line(0.2); stiff = line(0.2, false) })
+    then('不准貼近時兩人疊在一起（中心距離不到 0.22）', () => expect(nearOf(stiff, 0, 1)).toBeLessThan(0.22))
+    and('准收手貼近時站著的人往鞋櫃讓，最多讓到離櫃門 0.23', () => { expect(towardIt(r)).toBeGreaterThan(0.04); expect(towardIt(r)).toBeLessThan(FACE - 0.23 + 0.002) })
+    and('兩人不疊在一起', () => expect(nearOf(r, 0, 1)).toBeGreaterThan(0.25))
+    and('對方過了，退回自己的位置，也沒有來回抖', () => { expect(Math.hypot(...r.off[0].at(-1)!)).toBeLessThan(0.002); expect(r.backs[0]).toBe(0) })
+  })
+})

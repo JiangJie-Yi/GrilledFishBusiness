@@ -48,13 +48,14 @@ export function staffThrough(cs: Counter[], p: { x: number; z: number; vx: numbe
 }
 /** and out of what stands against the first counter's wall (item 193: stepping aside for someone, customers went 0.11 to 0.24 into a bench's seat): no nearer it than just
  * short of touching it (a body's half width (`half`) and 2 cm from its front), or than their own way has them, if that runs nearer it (to a place on the bench, and up from it)
- * (item 1494: by the shoe cupboard, all of them: their hands, head and bag (aisle's wallClear); a body's width off it, those pushed over to it put their hands into it) */
+ * (item 1494: by the shoe cupboard, all of them: their hands, head and bag (aisle's wallClear); a body's width off it, those pushed over to it put their hands into it.
+ * Let up to it (stepAside's squeeze, no room otherwise), their body, their hands drawn in) */
 export function offWall(c: Counter, boxes: WallKeep['boxes'], half: number, f: Folk) {
   const dx = f.x + f.ax - c.at.x, dz = f.z + f.az - c.at.z, al = dx * c.along.x + dz * c.along.z, own = (f.x - c.at.x) * c.lay.x + (f.z - c.at.z) * c.lay.z
   let ly = dx * c.lay.x + dz * c.lay.z
   for (const b of boxes) {
     if (al < b.a0 - half || al > b.a1 + half || own < b.front - WALL_PAST) continue
-    const near = Math.min(wallClear(b, half), own)
+    const near = Math.min(wallClear(b, half, al, f.squeeze), own)
     if (ly >= near) continue
     f.ax += c.lay.x * (near - ly); f.az += c.lay.z * (near - ly)
     ly = near
