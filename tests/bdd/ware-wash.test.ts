@@ -3,7 +3,7 @@ import { feature, scenario } from './bdd'
 import { CARRY_BOWLS, WARE_ALL, WARE_LOW, WARE_WASH_AT, WASHER_BOWLS, cabinetAtStart, canFill, layPlace, leftAdded, leftBehind, lowOf, noWares, shortOf, sinkWareSays, takeForFill,
   wareIntoWasher, wareTotal, wareTrip, wareUrgent, wareWashNow, type Wares } from '@/game/service/ware'
 import { TABLEWARE } from '@/game/service/tableware'
-import { nextChore, type Dryer } from '@/game/service/plates'
+import { DRYER_CAP, SINK_HIGH, nextChore, washerCalls, type Dryer } from '@/game/service/plates'
 
 const w = (p: Partial<Wares>): Wares => ({ ...noWares(), ...p })
 
@@ -131,6 +131,31 @@ feature('管洗碗的也照顧碗與餐具', () => {
       expect(nextChore({ ...base, sink: 5, dirty: 1, seatWait: true, wares: { sink: 4, wash: true, washer: 0, urgent: true } })).toBe('wash')
       expect(nextChore({ ...base, duty: 'floor', dirty: 1, seatWait: true, wares: { sink: 4, wash: true, washer: 0, urgent: true } })).toBe('clear')
     })
+  })
+  // (item 1486: under the auto-run, someone on the bench all evening, the washer was loaded once all night and stood full of clean plates from
+  // 23:15 till the shop shut, the sink up to 28 of the staff's: the pests)
+  scenario('洗碗機不會被晾著：長凳上有人等位，管洗碗的也先把洗好的拿出來；水槽堆到兩批的量，先放進洗碗機再去收（第 1486 項）', ({ then, and, but }) => {
+    const done = { n: 8, left: 0 }
+    then('洗碗機洗好了：先拿出來，不先去收', () => { expect(nextChore({ ...base, dryer: done, sink: 12, dirty: 1, seatWait: true })).toBe('unload') })
+    and(`水槽裡有 ${SINK_HIGH} 個、洗碗機空著：先放進去`, () => { expect(nextChore({ ...base, sink: SINK_HIGH, dirty: 1, seatWait: true })).toBe('wash') })
+    but(`還不到 ${SINK_HIGH} 個：照舊先去收`, () => { expect(nextChore({ ...base, sink: SINK_HIGH - 1, dirty: 1, seatWait: true })).toBe('clear') })
+    and('有菜要端：管洗碗的也先顧洗碗機（拿出來一趟就好），菜由外場端', () => { expect(nextChore({ ...base, serve: true, dryer: done, sink: 12, dirty: 1, seatWait: true })).toBe('unload') })
+    and(`有菜要端、水槽有 ${SINK_HIGH} 個、洗碗機空著：先放進去`, () => { expect(nextChore({ ...base, serve: true, sink: SINK_HIGH, dirty: 1 })).toBe('wash') })
+    but(`有菜要端、水槽還不到 ${SINK_HIGH} 個：先端`, () => { expect(nextChore({ ...base, serve: true, sink: SINK_HIGH - 1, dirty: 1 })).toBe('serve') })
+    but('只有一個人包辦外場：還是先端菜', () => { expect(nextChore({ ...base, duty: 'all', serve: true, dryer: done, sink: 12, dirty: 1, seatWait: true })).toBe('serve') })
+    but('管外場的：照樣去收', () => { expect(nextChore({ ...base, duty: 'floor', dryer: done, sink: 12, dirty: 1, seatWait: true })).toBe('clear') })
+    and('洗碗機還在洗：先去收（不用手洗頂）', () => { expect(nextChore({ ...base, dryer: { n: 8, left: 3 }, sink: 12, dirty: 1, seatWait: true })).toBe('clear') })
+  })
+  // (item 1486, the second go: the bowls' help (item 1098) is asked before the chores, and under the auto-run's rush someone's rice or soup
+  // was always waiting: two loads all night, the sink at 24 of the staff's)
+  scenario('有人等飯湯時，管洗碗的也先顧洗碗機（第 1486 項）', ({ then, and, but }) => {
+    const empty: Dryer = { n: 0, left: null }
+    then('洗碗機洗好了、盤子還在裡面：洗碗機叫人', () => { expect(washerCalls(3, 40, { n: DRYER_CAP, left: 0 })).toBe(true) })
+    and('只剩洗好的碗筷在裡面：也叫', () => { expect(washerCalls(0, 40, { n: 0, left: 0 }, 4)).toBe(true) })
+    and(`洗碗機空著、水槽有 ${SINK_HIGH} 個：叫人放進去`, () => { expect(washerCalls(SINK_HIGH, 40, empty)).toBe(true) })
+    but(`水槽還不到 ${SINK_HIGH} 個：去幫忙盛飯湯`, () => { expect(washerCalls(SINK_HIGH - 1, 40, empty)).toBe(false) })
+    but('洗碗機還在洗：去幫忙盛飯湯', () => { expect(washerCalls(20, 40, { n: DRYER_CAP, left: 3 })).toBe(false) })
+    but('洗好的都拿出來了：不叫', () => { expect(washerCalls(3, 40, { n: 0, left: 0 })).toBe(false) })
   })
   scenario('盤子的流程不變（沒有碗與餐具時）', ({ then }) => {
     then('盤子 5 個：洗', () => { expect(nextChore({ ...base, sink: 5 })).toBe('wash') })

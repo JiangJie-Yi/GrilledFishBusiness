@@ -11,3 +11,18 @@ export const VEG_STOCK: Record<string, string | null> = {
   Gobo: 'Gobo',
   Cucumber: 'Cucumber', Zucchini: null, Napa: null, Cabbage: null, Broccoli: null, Radish: null,
 }
+
+/**
+ * (item 1379, the owner's 「檢查一下實際營業時，會不會翻冰箱、根莖蔬菜區拿食材，這點很重要，要有實際感。」) which of the three each of the
+ * model's kinds of vegetable is in (blender/produce.py's mk(<container>, <kind>, ...)): the summer vegetables' crate (VegCrate), the roots'
+ * crate (VegCrate2) or the wicker basket (VegBasket). The cook goes to the one what he's fetching is in: he took the corn, the tomatoes, the
+ * aubergines, the peppers and the burdock out of the basket, which has none of them.
+ */
+export const VEG_IN: Record<string, 'VegCrate' | 'VegCrate2' | 'VegBasket'> = {
+  Tomato: 'VegCrate', Paprika: 'VegCrate', Eggplant: 'VegCrate', Piman: 'VegCrate', Corn: 'VegCrate',
+  Gobo: 'VegCrate2',
+  Cucumber: 'VegBasket', Zucchini: 'VegBasket', Napa: 'VegBasket', Cabbage: 'VegBasket', Broccoli: 'VegBasket', Radish: 'VegBasket',
+}
+/** (item 1379) what's in the three open sacks, in their order (KitchenStores' PILES and its produce-sack-0 to 2): he takes the onions out
+ * of the onions' sack, not out of whichever sack's nearest */
+export const SACKS = ['Potato', 'SweetPotato', 'Onion'] as const

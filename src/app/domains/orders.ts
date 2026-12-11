@@ -51,7 +51,7 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
       localStorage.removeItem(TASTED_KEY)
       // (and how tired the owner is (item 444))
       localStorage.removeItem(BOSS_FATIGUE_KEY)
-      // (and which night the stone lantern's candle was lit for (item 1365))
+      // (and the stone lantern's candle: how much of it's left and when it was lit (item 1388; item 1365 kept which night it was lit for))
       localStorage.removeItem(CANDLE_KEY)
       // (and this tab's kept progress, from a lost 3D view: never brought back over the fresh start)
       sessionStorage.removeItem(RESUME_KEY)

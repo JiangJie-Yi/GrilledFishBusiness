@@ -155,7 +155,8 @@ import { worldMark } from '@/scene/render/hiddenMatrices'
 import { treeLater, treeRaycast } from '@/scene/render/rayTree'
 import { NO_RAY } from '@/scene/interact/pickable'
 import { FAN_FLICK, UCHIWA_URL, fanStroke, uchiwaInHand } from '@/scene/people/uchiwa'
-import { GIVE, giveWay, type Floor, type GiveWay } from '@/game/staff/giveWay'
+import { GIVE, backOn2, follow, giveWay, type Floor, type GiveWay } from '@/game/staff/giveWay'
+import { turnRoom, type TakenAt } from '@/game/staff/turnRoom'
 import { steppingAside } from '@/shops/grill/roasting/hearthGuard'
 import { counterStand } from '@/shops/grill/roasting/crew'
 import { closeOn, gateHands, waddleLeft } from '@/game/staff/gateHands'
@@ -452,6 +453,9 @@ type BedTrip = { phase: 'off' | 'go' | 'lay' | 'sleep' | 'rise' | 'awake' | 'rel
   struggle?: number; shakes?: number; shakeAt?: number; wake?: boolean; sitOnly?: boolean; awakeAt?: number
   /** (item 652) the way back being walked is from where the player put him down, not from his futon: he can be taken up again on it */
   home?: boolean
+  /** (item 1476) set off home from where he was put: his way then (`pts`, this trip's own), and the way round he's to turn to it where he
+   * stands (+1 his yaw growing, -1 shrinking), or 2 while that's still to be looked at (backing along it meanwhile) */
+  about?: { pts: THREE.Vector3[]; side: number }
   /** (items 1110, 1111) how far his legs are out along the futon (0 under him .. 1 along it, his hips' part turned forward): sat on it, lying
    * on it, sitting up in it; how far he's leant forward (getting up off it); his glasses off by his pillow */
   legs?: number; lean?: number; specs?: boolean
@@ -823,8 +827,9 @@ const CAT_RETRY_MS = 4000, CAT_HEAR_MS = 2200, CAT_GRAB_S = 2, GRAB_AT = 0.4, ST
  * beside it: _catfit1225e.mjs, his mittens' faces sampled across); and where he stands to it, back out of the narrow way between the
  * counters before the fire, 0.80 short of it (stood in there, his mittens hanging at his sides were in the counters either side of him, the
  * left one 23 cm: _catfit1225c.mjs, looking out level from his middle to each of their points), his hands clear of all there as they
- * hang, and on his way to it from his place facing it */
-const TABLE_AT = [0.885, 0.904] as const, TABLE_STAND = [0.428, 0.244] as const
+ * hang, and on his way to it from his place facing it. Item 1476: 10 cm further over to his place's middle than that (tests/e2e/_trips1476
+ * outside git: there his belly was 2 to 3 cm into the cook table's end beside him, his mitten on that side 8 cm as he went over to it) */
+const TABLE_AT = [0.885, 0.904] as const, TABLE_STAND = [0.428, 0.14] as const
 /** (item 1225) by his cook table the plate's held up this high over the table's top (the world's): before him there, the hearth's ledge
  * and what's on it reach in within its rim (the ledge's edge, the lemon's dish and its wedges, the seasoning box), up to 0.231 over the
  * top, 1.9 cm under its foot (at 0.2 they were in it, 0.5 to 2 cm over its foot, and the first of his turn away swept it through them);
@@ -847,7 +852,27 @@ const LIFT_WAY: readonly (readonly [number, number, number])[] = [[0.08, 0.07, 0
  * turned to it as he came to it, he was still 20° off it as they went, and their way (REACH_WAY_R, _L: in the table's frame) went 5 cm
  * into his own side */
 const SQUARE_TO = 0.05
-const squareTo = (yaw: number, to: number) => Math.abs(Math.atan2(Math.sin(to - yaw), Math.cos(to - yaw))) < SQUARE_TO
+const squareTo = (yaw: number, to: number, within = SQUARE_TO) => Math.abs(Math.atan2(Math.sin(to - yaw), Math.cos(to - yaw))) < within
+/** (item 1476) how near turned to his cook table he is at his place before he steps over to it for the plate (rad): turning as he went over,
+ * the mitten hanging on that side swung out into the table's end beside him */
+const TURN_FIRST = 0.15
+/** (item 1476) set off home from where he was put (item 652) facing well off his way (more than ABOUT_FROM, rad): turned to it where he stands
+ * first, the way round his hands sweep clear of all there (game/staff/turnRoom, on the shop's map of what's at his hands' height, bossBed's
+ * HANDS_BAND: his hands before him, ABOUT_REACH from his middle, ABOUT_SPREAD either side of straight before him, ABOUT_HALF each way, the
+ * world's measure; as they're drawn in by the gates, and as far out as they hang at his sides); neither way round clear, backed along his way
+ * first (ABOUT_BACK of his pace), facing as he was, to where one is, ABOUT_BACK_MOST at most (then turned the short way regardless). His way's
+ * heading looked at ABOUT_LOOK on along it. Let go of by the keys just in through the first gate, facing out, he'd turned about as he set off
+ * home, his hands before him swept 5.8 cm into the till counter's end (the warmer as near on the other side); now he backs 0.75 there and
+ * turns by the till's side, clear of it. (On the map from the floor up, the kitchen floor's edge, a step up, is a line of taken squares the
+ * kitchen's whole length beside the doorway: he'd backed the most, 1.5, every time) */
+const ABOUT_FROM = 1, ABOUT_REACH = 0.58, ABOUT_SPREAD = 0.3, ABOUT_HALF = 0.09, ABOUT_BACK = 0.5, ABOUT_BACK_MOST = 1.5, ABOUT_LOOK = 0.2
+const ABOUT_P = new THREE.Vector3(), ABOUT_W = new THREE.Vector3()
+const ABOUT_AT = { par: null as THREE.Object3D | null, wsc: 1 }
+/** whether something stands on the shop's map in the square `half` each way round (x, z) of his frame (ABOUT_AT's) */
+const aboutTaken: TakenAt = (x, z, half) => {
+  const par = ABOUT_AT.par, at = BOSS_BED.handsTaken ?? BOSS_BED.taken
+  return !!par && !!at?.(par.localToWorld(ABOUT_W.set(x, 0, z)), half * ABOUT_AT.wsc)
+}
 /**
  * (item 1225) each palm's way out to the plate's near rim on his cook table (and back), between where it hangs and the rim: the points it
  * goes by, in the table's frame where he stands to it (forward of his feet to it, out to that hand's side, up over them; the world's: he's
@@ -1025,14 +1050,23 @@ const SHOP_WAS = { open: false }
 const GIVE_RULE = { on: true, k: 1, side: 0 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __bossToBed: () => { TO_BED.now = true }, __bossBody: BOSS_BODY, __bossAway: AWAY_RULE, __bossGive: GIVE_RULE })
 /** how quick he slows to a stop and gets going again (his pace's share a second), how fast he steps aside at most (the world's metres a
- * second), the longest he gives way to one meeting before going on regardless (one walking beside him that won't draw off), a body turned
- * sideways' half (the stand-aside's), how much further round him those near are kept track of than are looked at (to know how they're
- * going as they come to it) */
-const GIVE_STOP = 5, GIVE_GO = 2.2, GIVE_STEP = 1.5, GIVE_MOST = 2.5, GIVE_HALF = 0.14, GIVE_TRACK = 0.5
+ * second), the longest he gives way to one meeting before going on regardless (one walking beside him that won't draw off), how much further
+ * round him those near are kept track of than are looked at (to know how they're going as they come to it) */
+const GIVE_STOP = 5, GIVE_GO = 2.2, GIVE_STEP = 1.5, GIVE_MOST = 2.5, GIVE_TRACK = 0.5
+/** (item 1476) the furthest he backs along his way for one meeting (the world's metres): there, waiting (and so on regardless after GIVE_MOST) */
+const GIVE_BACK_MOST = 1.6
+/** (item 1476) how far off his way he may still be as he goes on from where he's stepped aside to (the world's metres), where there's no
+ * floor to go on from there off it */
+const GIVE_BACK_ON = 0.05
+/** (item 1476) the room he's to have where he steps aside to (the world's metres, round on the shop's map): his body each way round his middle
+ * (tests/e2e/_trips1476 outside git: 0.47 to 0.48 at its widest); his hands drawn in before his belly (as stepped aside they are: their
+ * mittens' far edges 0.7 before him, 0.34 to his side), a round so far before him and so wide; the cat's plate in his hands (its middle 0.69
+ * to 0.8 before him, 0.2 round, his hands at its sides), so; and off his way by more than GIVE_SQUEEZE, his hands are drawn in */
+const GIVE_BODY = 0.48, GIVE_IN_AT = 0.4, GIVE_IN_R = 0.32, GIVE_PLATE_AT = 0.72, GIVE_PLATE_R = 0.3, GIVE_SQUEEZE = 0.02
 /** his giving way: how fast he goes on (eased, 0 .. 1), how far he's stepped aside and where to (the world's x, z), how long he's been
  * giving way, how long since anyone asked it of him */
-type Giving = { k: number; x: number; z: number; wantX: number; wantZ: number; for: number; calm: number }
-const newGiving = (): Giving => ({ k: 1, x: 0, z: 0, wantX: 0, wantZ: 0, for: 0, calm: 0 })
+type Giving = { k: number; x: number; z: number; wantX: number; wantZ: number; for: number; calm: number; back: number }
+const newGiving = (): Giving => ({ k: 1, x: 0, z: 0, wantX: 0, wantZ: 0, for: 0, calm: 0, back: 0 })
 /** each one near him: where their body was (the world's), how they're going (smoothed), when, and the frame they were last seen in (those
  * not seen let go of) */
 type Going = { x: number; z: number; vx: number; vz: number; t: number; f: number }
@@ -1063,29 +1097,35 @@ function noteGoing(_role: unknown, o: THREE.Object3D) {
   if (dx * dx + dz * dz > n.look2) return
   let g = GOING.get(o)
   if (!g) { GOING.set(o, { x: GIVE_C.x, z: GIVE_C.z, vx: 0, vz: 0, t: n.T, f: n.f }); return }
-  const dt = n.T - g.t
-  if (dt > 1e-4) {
-    let vx = (GIVE_C.x - g.x) / dt, vz = (GIVE_C.z - g.z) / dt
-    // (a leap (a phase begun somewhere else) or a long gap is no walk)
-    if (vx * vx + vz * vz > 36 || dt > 0.25) { vx = 0; vz = 0 }
-    const a = Math.min(1, dt * 15)
-    g.vx += (vx - g.vx) * a; g.vz += (vz - g.vz) * a
-    g.x = GIVE_C.x; g.z = GIVE_C.z; g.t = n.T
-  }
+  follow(g, GIVE_C.x, GIVE_C.z, n.T)
   g.f = n.f
   // (one stepping aside for him: where they are only, their step no walk to make way for)
   if (steppingAside(o)) GIVE_OTHERS.push(g.x, g.z, 0, 0)
   else GIVE_OTHERS.push(g.x, g.z, g.vx, g.vz)
 }
 function dropGoing(g: Going, o: THREE.Object3D) { if (g.f !== GIVE_NOW.f) GOING.delete(o) }
-/** whether there's floor for him off where his way has him (GIVE_A, the world's) by (dx, dz): clear on the shop's map for a body turned
- * sideways */
+/** (item 1476) the way he faces as he gives way (his way's, the world's) and whether the cat's plate's in his hands: what's before him */
+const GIVE_ROOM = { ux: 0, uz: 1, plate: false }
+/** whether he'd stand clear by (dx, dz) off `p` (the world's): his body and what's before him (GIVE_ROOM) on the shop's map */
+const roomAt = (round: (w: THREE.Vector3, r: number) => boolean, p: THREE.Vector3, dx: number, dz: number) => {
+  GIVE_C.set(p.x + dx, p.y, p.z + dz)
+  if (!round(GIVE_C, GIVE_BODY)) return false
+  const at = GIVE_ROOM.plate ? GIVE_PLATE_AT : GIVE_IN_AT
+  GIVE_C.x += GIVE_ROOM.ux * at; GIVE_C.z += GIVE_ROOM.uz * at
+  return round(GIVE_C, GIVE_ROOM.plate ? GIVE_PLATE_R : GIVE_IN_R)
+}
+/** whether there's floor for him off where his way has him (GIVE_A, the world's) by (dx, dz), and as far off it a little on (GIVE_B): (item
+ * 1476) he'd stand clear there, round as he is, his hands drawn in or the plate before him (roomAt). It was a body turned sideways' square,
+ * 0.14 m each way: stepped aside by the first gate, his hand, the cat's plate and his body went 5 to 8 cm into the till counter's end */
 const GIVE_FLOOR: Floor = {
   clear(dx, dz) {
-    const clear = BOSS_BED.clear
-    if (!clear) return false
-    GIVE_C.set(GIVE_A.x + dx, GIVE_A.y, GIVE_A.z + dz)
-    return clear(GIVE_C, GIVE_HALF)
+    const round = BOSS_BED.round
+    return !!round && roomAt(round, GIVE_A, dx, dz) && roomAt(round, GIVE_B, dx, dz)
+  },
+  // (stood there only: GIVE_A's)
+  stand(dx, dz) {
+    const round = BOSS_BED.round
+    return !!round && roomAt(round, GIVE_A, dx, dz)
   },
 }
 /**
@@ -1103,6 +1143,7 @@ function giveWayNow(me: THREE.Object3D, par: THREE.Object3D, bd: BedTrip, pace: 
   const uL = Math.hypot(ux, uz)
   if (GIVE_RULE.on && uL > 1e-4 && lookL > 1e-4) {
     ux /= uL; uz /= uL
+    GIVE_ROOM.ux = ux; GIVE_ROOM.uz = uz
     const perM = uL / lookL
     const n = GIVE_NOW
     n.me = me; n.x = GIVE_A.x; n.z = GIVE_A.z; n.T = T; n.f++; n.look2 = (GIVE.look + GIVE_TRACK) ** 2
@@ -1111,15 +1152,27 @@ function giveWayNow(me: THREE.Object3D, par: THREE.Object3D, bd: BedTrip, pace: 
     GOING.forEach(dropGoing)
     giveWay(GIVE_A.x, GIVE_A.z, ux, uz, pace * perM, g.x, g.z, GIVE_OTHERS, GIVE_FLOOR, GIVE_OUT)
     want = GIVE_OUT.k
+    // (item 1476: backing along his way, no further than GIVE_BACK_MOST for one meeting, nor back past where it starts)
+    if (g.k < 0) g.back -= g.k * pace * perM * dt
+    if (want < 0 && (g.back > GIVE_BACK_MOST || bd.d * perM < 0.05)) want = 0
     // (no step off his way near its end: he's to be on it as he gets there)
     const near = Math.max(0, Math.min(1, ((bd.len - bd.d) * perM - 0.5) / 1.5))
     g.wantX = GIVE_OUT.dx * near; g.wantZ = GIVE_OUT.dz * near
+    // (item 1476: going on from where he's stepped aside to and no floor to go on from there off his way (a step's floor to stand on only):
+    // back onto his way where he is first, then on, not on across what's by him there; stood where he is till that step back's clear of
+    // those walking by (backOn2: a frame come late, one walking out of the first gate by him seen as stopped, he stepped back onto his way
+    // into them, 0.30 m between them))
+    if (want > 0 && Math.hypot(g.x, g.z) > GIVE_BACK_ON && !GIVE_FLOOR.clear(g.x, g.z)) {
+      want = 0
+      if (backOn2(GIVE_A.x, GIVE_A.z, g.x, g.z, GIVE_OTHERS) < GIVE.clear * GIVE.clear) { g.wantX = g.x; g.wantZ = g.z }
+    }
   } else if (GOING.size) GOING.clear()
   // (no longer than GIVE_MOST for one meeting: on regardless, till nobody's asked it of him for a moment)
   if (want < 1) {
-    g.calm = 0; g.for += dt
+    // (item 1476: not while he's backing out of a doorway to let one by: that's done once there's room to stand aside)
+    g.calm = 0; if (want >= 0) g.for += dt
     if (g.for > GIVE_MOST) { want = 1; g.wantX = 0; g.wantZ = 0 }
-  } else { g.calm += dt; if (g.calm > 0.4) g.for = 0 }
+  } else { g.calm += dt; if (g.calm > 0.4) { g.for = 0; g.back = 0 } }
   g.k = want < g.k ? Math.max(want, g.k - GIVE_STOP * dt) : Math.min(want, g.k + GIVE_GO * dt)
   if (import.meta.env.DEV) { GIVE_RULE.k = g.k; GIVE_RULE.side = Math.hypot(g.wantX, g.wantZ) }
   return g.k
@@ -3123,6 +3176,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         bd.len = lengthOf(bd.pts)
         bd.d = 0; bd.t = 0
         bd.phase = 'back'; bd.home = true
+        // (item 1476: turned to it where his hands sweep clear first)
+        bd.about = { pts: bd.pts, side: 2 }
         // (item 659: the way in the world, for those in it to stand aside off it)
         BOSS_BED.wayW = way
         away.current = null
@@ -3376,6 +3431,31 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           if (ct.has && ct.stow >= (1 - GRAB_AT) * STOW_S) { ct.has = false; PLATE_REST.on = true; PLATE_REST.full = false; PLATE_REST.at.copy(ct.table); PLATE_REST.q.copy(PLATE_HELD.q) }
         }
         const was = alongPts(bd.pts, bd.d, new THREE.Vector3())
+        // (item 1476: set off home from where he was put, facing well off his way: turned to it first where his hands sweep clear, the short
+        // way round or the other; neither, backed along it, facing as he was, to where they would)
+        const ab = bd.phase === 'back' && bd.about?.pts === bd.pts ? bd.about : null
+        let aboutYaw: number | null = null
+        if (ab && m.parent) {
+          const ah = alongPts(bd.pts, Math.min(bd.len, bd.d + ABOUT_LOOK / wsc), ABOUT_P)
+          const legYaw = Math.atan2(ah.x - was.x, ah.z - was.z), off = Math.atan2(Math.sin(legYaw - s.yaw), Math.cos(legYaw - s.yaw))
+          if (ab.side === 2) {
+            ABOUT_AT.par = m.parent; ABOUT_AT.wsc = wsc
+            const side = Math.abs(off) < ABOUT_FROM ? 0 : turnRoom(aboutTaken, s.x, s.z, s.yaw, legYaw, ABOUT_REACH / wsc, ABOUT_SPREAD, ABOUT_HALF / wsc)
+            if (Math.abs(off) < ABOUT_FROM) bd.about = undefined
+            else if (side) ab.side = side
+            else if (bd.d * wsc >= ABOUT_BACK_MOST || bd.d >= bd.len - 1e-6) ab.side = off >= 0 ? 1 : -1
+            else bedSpeed *= ABOUT_BACK
+          }
+          if (ab.side === 1 || ab.side === -1) {
+            bedSpeed = 0
+            if (squareTo(s.yaw, legYaw)) bd.about = undefined
+            else {
+              // (that way round: what's left of it, on toward a point no more than 2.5 rad on, so the short way to it is that way)
+              const rem = (((ab.side * (legYaw - s.yaw)) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)
+              aboutYaw = rem > 2.5 ? s.yaw + ab.side * 2.5 : legYaw
+            }
+          }
+        }
         // (item 1456: through his own eyes, turned round to his way where it starts, slower than in any other view (below): on along it no faster
         // than as far round as he's still turned from it lets him (all but a pace of it turned right round): at his own pace he'd have walked on
         // backwards meanwhile, 26 cm, the view drawn back off his way. The plate in his hands, as far round as he's still turned from its point
@@ -3383,16 +3463,21 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         // futon in his arms)
         const tabled = !!ct && ((stowing && stowAt - bd.d < TURN_NEAR) || (grabbing && ct.at - bd.d < TURN_NEAR))
         const plated = !!ct?.has && (bd.phase === 'toCat' || bd.phase === 'back')
-        if (ownView && bedSpeed > 0 && !tabled && !(futonOn && bd.turnAt !== undefined)) {
+        // (item 1476: nor as he turns about where he stands or backs along his way to where he can (above): his pace there's its own)
+        if (ownView && bedSpeed > 0 && !tabled && !(futonOn && bd.turnAt !== undefined) && !ab) {
           const ah = plated ? reachAlong(bd.pts, bd.d, bd.phase === 'back' ? stowAt : bd.len, was, CARRY_F / wsc, OWN_AT) : alongPts(bd.pts, Math.min(bd.len, bd.d + OWN_EYES.lead), OWN_AT)
           if (Math.hypot(ah.x - was.x, ah.z - was.z) > 1e-4) bedSpeed *= ownPace(Math.atan2(ah.x - was.x, ah.z - was.z) - s.yaw)
         }
         // (item 659 d: slowed or waiting for those walking near him, as they come by)
+        GIVE_ROOM.plate = !!ct?.has
         if (m.parent) bedSpeed *= giveWayNow(m, m.parent, bd, bedSpeed, T, dt, giving.current)
         const d0 = bd.d
-        bd.d = Math.min(bd.len, bd.d + bedSpeed * wdt)
+        // (item 1476: under 0, backing along it to let one by, nowhere to step aside to)
+        bd.d = Math.max(0, Math.min(bd.len, bd.d + bedSpeed * wdt))
         // (item 1225: not past his cook table before he's done there)
         if (grabbing && ct) bd.d = Math.min(bd.d, ct.at)
+        // (item 1476: and turned to it at his place before he steps over to it)
+        if (grabbing && ct && d0 < 1e-6 && !squareTo(s.yaw, ct.tableYaw, TURN_FIRST)) bd.d = d0
         if (stowing && ct) bd.d = Math.min(bd.d, stowAt)
         if (futonOn && bd.turnAt !== undefined) bd.d = Math.min(bd.d, bd.turnAt)
         // (item 1364: nor past where he waits for the door with his futon while it's not right open (a moment and a half at most, as above): at
@@ -3426,10 +3511,13 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         if (sidled > 0) { s.stride += sidled; bedSpeed = Math.max(bedSpeed, sidled / Math.max(dt, 1e-4)) }
         // (item 1225: home with the plate, turned to his cook table for the last of his way to it, the plate before him over it; and so going to
         // it for the plate, his hands at his sides clear of all by it)
+        // (item 1476: turning to his way where he stands, that way round; or backing along it, facing as he was)
+        if (ab && (aboutYaw !== null || bd.about === ab)) { if (aboutYaw !== null) turnOn(aboutYaw) }
         // (item 1456: through his own eyes, in the frame he comes up to it too: turned on as he was, not stopped dead for a frame and up to speed
         // again from still, at his table)
-        if (stowing && ct && stowAt - bd.d < TURN_NEAR) { if (bd.d < stowAt - 1e-6 || (ownView && d0 < stowAt - 1e-6)) turnOn(ct.tableYaw) }
-        else if (grabbing && ct && ct.at - bd.d < TURN_NEAR) { if (bd.d < ct.at - 1e-6 || (ownView && d0 < ct.at - 1e-6)) turnOn(ct.tableYaw) }
+        else if (stowing && ct && stowAt - bd.d < TURN_NEAR) { if (bd.d < stowAt - 1e-6 || (ownView && d0 < stowAt - 1e-6)) turnOn(ct.tableYaw) }
+        // (item 1476: and to it for the plate from his place on, wherever on his way it is: turned to it there before he steps over to it)
+        else if (grabbing && ct) { if (bd.d < ct.at - 1e-6 || (ownView && d0 < ct.at - 1e-6)) turnOn(ct.tableYaw) }
         // (item 1225: the plate in his hands, turned to the point on his way on ahead of him as far from him as the plate's out before him
         // (CARRY_F, the world's): the plate's middle over his way, which is kept clear for his body, wider than the plate. Not each little
         // leg's own way: round the kitchen's waste bin his way zigzags, and turned each leg's way the plate before him swung into the serve
@@ -3451,7 +3539,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         // to his way a little on ahead of him (OWN_EYES.lead), not where this frame's step took him: into a bend as he comes to it, as one looks
         // where he goes; turned round it only after it, at that pace, he went by the plate rack (the bath's way, the shrine's) turned from his
         // way still, his head 1-2 cm further into its top than he used to)
-        else if (p.distanceTo(was) > 1e-5) {
+        // (item 1476: not as he backs along it to let one by: facing on along it as he was)
+        else if (bd.d > d0 && p.distanceTo(was) > 1e-5) {
           const ah = ownView ? alongPts(bd.pts, Math.min(bd.len, bd.d + OWN_EYES.lead), OWN_AT) : null
           if (ah && Math.hypot(ah.x - p.x, ah.z - p.z) > 1e-4) turnOn(Math.atan2(ah.x - p.x, ah.z - p.z))
           else turnOn(Math.atan2(p.x - was.x, p.z - was.z))
@@ -4020,8 +4109,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       act = 'idle'
       s.t = 0
     } else if (bedOn) {
-      // (his futon (item 444): where he is and which way he faces worked out above; a walk's waddle while he walks)
-      speed = bedSpeed
+      // (his futon (item 444): where he is and which way he faces worked out above; a walk's waddle while he walks (item 1476: backing too))
+      speed = Math.abs(bedSpeed)
       act = 'idle'
     } else if (driving) {
       // (item 748: walked by the keys: turned by A and D, on along his facing by W, back by S; where the shop's walk map lets him stand (the room,
@@ -4611,7 +4700,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       // (item 1458: going over to his cook table for the cat's plate isn't on his way yet: drawn in before him, his hands were in it)
       const going = driving || !!away.current || (bedOn && !(bd.phase === 'toCat' && !!trip && bd.d < trip.at))
       const before = !!parts.handR && !!parts.handL && Math.min(parts.handR.position.z, parts.handL.position.z) > HANDS_BEFORE
-      atGates(gh, pw[0] * s.x + pw[4] * s.y + pw[8] * s.z + pw[12], pw[2] * s.x + pw[6] * s.y + pw[10] * s.z + pw[14], rx / rl, rz / rl, hang, dt, going, before)
+      // (item 1476: stepped aside for one coming by, or stepping aside or back: both drawn in before him)
+      const gvH = giving.current, squeeze = Math.hypot(gvH.x, gvH.z) > GIVE_SQUEEZE || Math.hypot(gvH.wantX, gvH.wantZ) > GIVE_SQUEEZE
+      atGates(gh, pw[0] * s.x + pw[4] * s.y + pw[8] * s.z + pw[12], pw[2] * s.x + pw[6] * s.y + pw[10] * s.z + pw[14], rx / rl, rz / rl, hang, dt, going, before, squeeze)
       if (hang) { drawIn(gh, true, R); drawIn(gh, false, L) }
     }
     // (the palms to their heights at the fire: eased there in the world, and held there whatever his lean (leaning in, his body tips his

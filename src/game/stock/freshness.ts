@@ -4,8 +4,17 @@
 // well give whoever eats it an upset stomach (the owner's).
 import { storageOf, type Storage } from '@/data/storage'
 
-/** freshness lost a game-minute, by where it's kept (the frozen at -20) */
-export const STALE_PER_MIN: Record<Storage, number> = { frozen: 0.15, chilled: 0.6, ambient: 1.2 }
+/**
+ * Freshness lost a minute of its ageing, by where it's kept (the frozen at -20); a game minute ages it AGE_PER_GAME_MIN of one (app/domains/
+ * stock). (Item 1469, the owner's 「目前每天支出費用很高昂，查驗一下」: they were 0.15, 0.6 and 1.2, down to INEDIBLE in two days frozen, 11.7
+ * hours chilled and 5.8 at room temperature: what was bought from 15:00 went off in the night, the summer vegetables by 21:00 and the meat
+ * and the chilled vegetables by 03:00, and was thrown out and bought again, NT$3,300 a night, a seventh of the takings. Now as a shop's: the
+ * chilled two days (raw chicken and fish, a day or two), at room temperature a day and more (the tomatoes and aubergines in their crate),
+ * frozen two weeks; what's left at closing is used at the next opening, the order of the three as it was (keepsFor))
+ */
+export const STALE_PER_MIN: Record<Storage, number> = { frozen: 0.02, chilled: 0.15, ambient: 0.25 }
+/** how much of a minute's ageing a game minute is (the stock's aged every five seconds of play, a game minute a second) */
+export const AGE_PER_GAME_MIN = 1 / 6
 /** below this it isn't fit to eat (不可食用) */
 export const INEDIBLE = 30
 
@@ -17,6 +26,12 @@ export const frozenRate = (temp: number) => Math.pow(2, (temp + 20) / 5)
 export const ageFresh = (id: string, fresh: number, mins: number, temp = -20) => {
   const where = storageOf(id)
   return Math.max(0, fresh - STALE_PER_MIN[where] * (where === 'frozen' ? frozenRate(temp) : 1) * mins)
+}
+
+/** how long food fresh in (100) keeps fit to eat where it's kept (the frozen in a freezer at `temp`), in the game's hours */
+export const keepsFor = (id: string, temp = -20) => {
+  const where = storageOf(id)
+  return (100 - INEDIBLE) / (STALE_PER_MIN[where] * (where === 'frozen' ? frozenRate(temp) : 1) * AGE_PER_GAME_MIN) / 60
 }
 
 /** how much of its taste a dish keeps at this freshness: all of it fresh, three quarters just fit to eat, falling away to a fifth spoiled through */

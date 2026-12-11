@@ -1,0 +1,86 @@
+// The stone lantern's candle's sounds (item 1388, the owner's 「門口石燈籠，也可手動打開，自己點蠟燭，會慢慢燒完(比照真實生活)」), made on
+// the spot with WebAudio as the room's others are (restroomSound.ts): its window's little wooden door swung open and shut, a match struck
+// (a rasp along the striker, the head flaring with a hiss), and a breath blowing the flame out. Each as loud as the lantern's near the view,
+// off to its side; all of them only as the door's swung or the match is struck there, by the owner or the player's hand, never on their own.
+
+import * as THREE from 'three'
+import { gate, heard, sharedAudio } from '@/scene/interact/sfx'
+import { noiseBuffer } from './noiseBank'
+
+let ac: AudioContext | null = null
+function ctx() {
+  if (ac) return ac.state === 'running' ? ac : null
+  // (the game's one context (item 576))
+  try { ac = sharedAudio() } catch { ac = null }
+  if (ac?.state === 'suspended') void ac.resume()
+  return ac?.state === 'running' ? ac : null
+}
+function out(a: AudioContext, gain: number, pan = 0) {
+  const g = a.createGain()
+  g.gain.value = gain
+  if (pan) { const p = a.createStereoPanner(); p.pan.value = pan; g.connect(p).connect(a.destination) } else g.connect(a.destination)
+  return g
+}
+/** a burst of noise shaped by `shape` (0 to 1 through it), one of a few made the first times and kept (noiseBank) */
+function burst(a: AudioContext, seconds: number, shape: (t: number) => number, smooth: number, key: string) {
+  const s = a.createBufferSource()
+  s.buffer = noiseBuffer(a, seconds, shape, smooth, { key, ways: 3 })
+  return s
+}
+
+/** the little door of its window swung open (a dry creak of its wooden pin, short) or shut (a soft knock of wood on its frame) */
+export function lanternDoorSound(at: THREE.Vector3, opening: boolean) {
+  const a = ctx()
+  const { near, pan } = heard(at)
+  if (!a || near < 0.02 || !gate(`lantern-door${opening ? 1 : 0}`, 200)) return
+  const t = a.currentTime, o = out(a, 0.22 * near, pan)
+  if (opening) {
+    // (the pin turning in its hole: a few dry ticks close together, under a short squeak that rises a little)
+    for (let i = 0; i < 4; i++) {
+      const k = burst(a, 0.012, (x) => (1 - x) ** 2, 0.2, 'lantern-tick')
+      const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1600 + 260 * i; bp.Q.value = 3
+      const g = a.createGain(); g.gain.value = 0.5 - 0.08 * i
+      k.connect(bp).connect(g).connect(o); k.start(t + 0.035 * i)
+    }
+    const sq = a.createOscillator(), sg = a.createGain()
+    sq.type = 'triangle'
+    sq.frequency.setValueAtTime(720, t); sq.frequency.linearRampToValueAtTime(860, t + 0.16)
+    sg.gain.setValueAtTime(0.0001, t); sg.gain.exponentialRampToValueAtTime(0.05, t + 0.03); sg.gain.exponentialRampToValueAtTime(0.0001, t + 0.18)
+    sq.connect(sg).connect(o); sq.start(t); sq.stop(t + 0.2)
+  } else {
+    // (wood on wood: a knock with a little body under it, and the frame's answer a moment on, softer)
+    for (const [dt, g0] of [[0, 1], [0.05, 0.35]] as const) {
+      const k = burst(a, 0.03, (x) => (1 - x) ** 3, 0.35, 'lantern-knock')
+      const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900
+      const g = a.createGain(); g.gain.value = 1.4 * g0
+      k.connect(lp).connect(g).connect(o); k.start(t + dt)
+    }
+  }
+}
+
+/** a match struck: its head rasped along the striker (a short rising scrape), then flaring (a hiss that swells and settles) */
+export function matchStrikeSound(at: THREE.Vector3) {
+  const a = ctx()
+  const { near, pan } = heard(at)
+  if (!a || near < 0.02 || !gate('match-strike', 400)) return
+  const t = a.currentTime, o = out(a, 0.3 * near, pan)
+  const rasp = burst(a, 0.11, (x) => Math.min(1, x * 6) * (1 - x) ** 0.6, 0.15, 'match-rasp')
+  const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.4
+  bp.frequency.setValueAtTime(2400, t); bp.frequency.linearRampToValueAtTime(4200, t + 0.1)
+  rasp.connect(bp).connect(o); rasp.start(t)
+  const flare = burst(a, 0.55, (x) => Math.min(1, x * 9) * (1 - x) ** 1.8, 0.08, 'match-flare')
+  const hp = a.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1800
+  const fg = a.createGain(); fg.gain.value = 0.75
+  flare.connect(hp).connect(fg).connect(o); flare.start(t + 0.07)
+}
+
+/** a breath blowing the flame out: a soft puff of air, low and short */
+export function snuffSound(at: THREE.Vector3) {
+  const a = ctx()
+  const { near, pan } = heard(at)
+  if (!a || near < 0.02 || !gate('candle-snuff', 400)) return
+  const t = a.currentTime, o = out(a, 0.26 * near, pan)
+  const puff = burst(a, 0.32, (x) => Math.min(1, x * 5) * (1 - x) ** 1.3, 0.55, 'candle-puff')
+  const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 650; bp.Q.value = 0.7
+  puff.connect(bp).connect(o); puff.start(t)
+}

@@ -38,8 +38,8 @@ function taken(x: number, z: number) {
 
 /** a frame of it for one of his figures: where he is, his right hand's side (a unit long), both the world's; whether his hands are free; and whether
  * he's on his way somewhere, not on his round by the fire (item 1458: on his own way across the kitchen, by what's beside that), his hands `before`
- * him as it is */
-export function atGates(h: GateHands, x: number, z: number, rx: number, rz: number, free: boolean, dt: number, going = true, before = false) {
+ * him as it is; `squeeze` (item 1476), stepped aside for one coming by: both drawn in */
+export function atGates(h: GateHands, x: number, z: number, rx: number, rz: number, free: boolean, dt: number, going = true, before = false, squeeze = false) {
   const f = BOSS_BED.frame
   if (f && DOORS.frame !== f) { DOORS.frame = f; DOORS.lanes = lanesIn(f); DOORS.felt = DOORS.lanes.map(() => -Infinity) }
   // (only as he walks there: by then the way he's on has had the kitchen's pieces looked at, all of them in)
@@ -52,7 +52,7 @@ export function atGates(h: GateHands, x: number, z: number, rx: number, rz: numb
     lane.leaf = leafOut(k) * GRILL_SCALE
     feelBeside(lane, taken, KEPT_OFF)
   }
-  stepGateHands(h, DOORS.lanes, x, z, rx, rz, free, dt, going ? OWNER_WAY.hands : null, before)
+  stepGateHands(h, DOORS.lanes, x, z, rx, rz, free, dt, going ? OWNER_WAY.hands : null, before, squeeze)
 }
 
 const IN = new THREE.Vector3()

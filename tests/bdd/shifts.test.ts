@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { arrange, crewOf, onShift, openDay, recoverShare, shutDay, type Rota } from '@/game/staff/shifts'
+import { AUTO_SHIFT, SHIFT_LEN, arrange, autoWants, crewOf, onShift, openDay, recoverShare, shutDay, type Rota } from '@/game/staff/shifts'
 
 feature('排班：兩批員工交替輪班', () => {
   scenario('A、B 兩班一天一天輪流', ({ then, and }) => {
@@ -29,5 +29,28 @@ feature('排班：兩批員工交替輪班', () => {
     and('外場兩個名額、只有三個人：A 兩位、B 一位，A 最好的那位也上 B', () => {
       expect(arrange([{ id: 'a' }, { id: 'b' }, { id: 'c' }], 2)).toEqual({ a: 'both', b: 'A', c: 'B' })
     })
+  })
+
+  // (item 1469, the owner's 「目前每天支出費用很高昂，查驗一下，讓自動流程可以更順。」)
+  scenario('自動經營時，收銀與倉儲各上八小時的班，廚房與外場整晚（第 1469 項）', ({ given, then, and }) => {
+    const day = 1440
+    given('第 1 天 16:30 開店；收銀 17:30、倉儲 19:30 來', () => { expect([AUTO_SHIFT.cashier, AUTO_SHIFT.stock]).toEqual([17 * 60 + 30, 19 * 60 + 30]) })
+    then('二廚、三廚、外場整晚都在，凌晨 4 點也是', () => {
+      for (const role of ['chef', 'sous', 'server']) expect(autoWants(role, 4 * 60, day + 16 * 60, 2 * day + 4 * 60)).toBe(true)
+    })
+    and('倉儲不跟大家一起備料，19:30 才來（水槽旁的垃圾桶差不多那時第一次滿），來了八小時（到 03:30 左右）就下班', () => {
+      expect(autoWants('stock', 15 * 60 + 40, undefined, day + 15 * 60 + 40)).toBe(false)
+      expect(autoWants('stock', 19 * 60 + 30, undefined, day + 19 * 60 + 30)).toBe(true)
+      expect(autoWants('stock', 3 * 60 + 29, day + 19 * 60 + 31, 2 * day + 3 * 60 + 29)).toBe(true)
+      expect(autoWants('stock', 3 * 60 + 31, day + 19 * 60 + 30, 2 * day + 3 * 60 + 31)).toBe(false)
+    })
+    and('收銀 17:30 才來，來了八小時（到 01:30 左右）就下班', () => {
+      expect(autoWants('cashier', 16 * 60 + 30, undefined, day + 16 * 60 + 30)).toBe(false)
+      expect(autoWants('cashier', 17 * 60 + 30, undefined, day + 17 * 60 + 30)).toBe(true)
+      expect(autoWants('cashier', 60, day + 17 * 60 + 32, 2 * day + 60)).toBe(true)
+      expect(autoWants('cashier', 90, day + 17 * 60 + 30, 2 * day + 90)).toBe(false)
+    })
+    and(`過了午夜還沒來的收銀也照樣要來（深夜開店時）`, () => { expect(autoWants('cashier', 60, undefined, 2 * day + 60)).toBe(true) })
+    and(`沒有人做超過 ${SHIFT_LEN / 60} 小時（不會有加班費）`, () => { expect(SHIFT_LEN).toBe(8 * 60) })
   })
 })

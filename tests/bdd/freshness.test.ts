@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { ageFresh, freshFactor, freshGrade, frozenRate, INEDIBLE, sickChance } from '@/game/stock/freshness'
+import { ageFresh, freshFactor, freshGrade, frozenRate, INEDIBLE, keepsFor, sickChance } from '@/game/stock/freshness'
 
 feature('食材鮮度', () => {
   scenario('放越久越不新鮮，冷凍最慢、常溫最快', ({ then }) => {
@@ -26,6 +26,26 @@ feature('食材鮮度', () => {
     })
     and('冷藏、常溫的東西不受冷凍櫃溫度影響', () => {
       expect(ageFresh('Yakitori', 100, 30, -5)).toBe(ageFresh('Yakitori', 100, 30, -25))
+    })
+  })
+  // (item 1469, the owner's, 2026-12-11: 「目前每天支出費用很高昂，查驗一下，讓自動流程可以更順。」)
+  scenario('放得跟真的店差不多久：前一晚進的貨，隔天開店還能用（第 1469 項）', ({ then, and, but }) => {
+    then('冷藏的生雞肉、生魚大約兩天', () => {
+      expect(keepsFor('Yakitori')).toBeGreaterThan(36)
+      expect(keepsFor('Yakitori')).toBeLessThan(60)
+    })
+    and('常溫木箱裡的番茄、茄子超過一天', () => {
+      expect(keepsFor('Tomato')).toBeGreaterThan(24)
+      expect(keepsFor('Eggplant')).toBe(keepsFor('Tomato'))
+    })
+    and('冷凍櫃 -18 度的秋刀魚一個星期以上', () => { expect(keepsFor('Saury', -18)).toBeGreaterThan(7 * 24) })
+    and('下午三點進的冷藏與常溫貨，到隔天 16:30 開店（25.5 小時後）都還能吃', () => {
+      expect(keepsFor('Yakitori')).toBeGreaterThan(25.5)
+      expect(keepsFor('Tomato')).toBeGreaterThan(25.5)
+    })
+    but('順序照舊：冷凍最耐放、冷藏其次、常溫最快壞', () => {
+      expect(keepsFor('Saury')).toBeGreaterThan(keepsFor('Yakitori'))
+      expect(keepsFor('Yakitori')).toBeGreaterThan(keepsFor('Tomato'))
     })
   })
   scenario('放太久會壞到不能吃', ({ then, and }) => {

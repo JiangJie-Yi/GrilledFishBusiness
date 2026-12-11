@@ -108,6 +108,7 @@ import { type Looks, EYE_LOOKS, addCharring, MAX_BITES, newBites, biteOutline, w
 import { SEAT_MARKS } from './guestbar/seats'
 import { STONE_CANDLE } from './guestbar/candleParts'
 import { ON_TABLE } from './guestbar/service'
+import { STOOLS_HELD } from './guestbar/stoolsHeld'
 
 
 
@@ -2330,7 +2331,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // coming in does); one who's waited too long there, or with the shop closing or past its last call, off out of the door again
     if (BENCH.ids.length) {
       const used = new Set(guests.current.filter((g) => g.state === 'waiting' || g.state === 'eating' || !g.cleared).map((g) => g.seat))
-      for (const n of SEATS_TAKEN) used.add(n)
+      // (item 1469: not one whose customer's up and off on their way out: it's the next one's as soon as it's cleared (guestbar/stoolsHeld))
+      for (const n of SEATS_TAKEN) if (STOOLS_HELD.has(n)) used.add(n)
       // (nor one not yet cleared and laid again since its last customer (item 600))
       for (const n of SEATS_UNCLEARED) used.add(n)
       const seat = Array.from({ length: BAR_SEATS }, (_, n) => n).find((n) => !used.has(n))
@@ -2389,11 +2391,11 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     if (crowdArrive && !mayComeIn(crowdIn, crowdMost, Math.random())) guestClock.current = 0
     else if (crowdArrive) {
       guestClock.current = 0
-      // (someone still getting up counts as there: the stool's not free till they've gone and their plate's cleared)
+      // (someone still getting up counts as there: the stool's not free till they're off it and their plate's cleared)
       const used = new Set(guests.current.filter((g) => g.state === 'waiting' || g.state === 'eating' || !g.cleared).map((g) => g.seat))
-      // (nor one the room still has somebody at: getting up and going, or away at the toilet; nor one not yet cleared and laid again since its
-      // last customer (item 600: the next sat down to their used chopsticks))
-      for (const n of SEATS_TAKEN) used.add(n)
+      // (nor one the room still has somebody at: getting up, or away at the toilet (item 1469: not once they're up and off on their way out,
+      // guestbar/stoolsHeld); nor one not yet cleared and laid again since its last customer (item 600: the next sat down to their used chopsticks))
+      for (const n of SEATS_TAKEN) if (STOOLS_HELD.has(n)) used.add(n)
       for (const n of SEATS_UNCLEARED) used.add(n)
       const free = (n: number) => n < BAR_SEATS && !used.has(n)
       // now and then a couple comes in together, if two stools side by side on one counter are free: a young man and

@@ -48,6 +48,13 @@ export const ROTA_OFF: Lines = {
   ja: ['今日は交代ですね。お先に失礼します！', 'シフト変わったんですね。じゃあ、また次の日に！'],
   en: ["Someone else's day now? I'll head home, then!", 'The rota changed? See you on my next day!'],
 }
+/** (item 1469) one of the staff on the auto-run's eight-hour shift (the stock keeper, the counter: game/staff/shifts' autoWants), their eight
+ * hours done: what they're at finished, then home, the rest of the night the others' */
+export const SHIFT_DONE: Lines = {
+  zh: ['我的班到這裡，先下班囉，大家辛苦了！', '八小時到了，剩下的交給大家，明天見！'],
+  ja: ['シフト上がります、お先に失礼します！', '時間なので上がります。あとはよろしくお願いします！'],
+  en: ["My shift's done. I'm off, good work, everyone!", "That's my eight hours. Over to you all, see you!"],
+}
 /** (item 1393) one of the staff let go while they're in: what they're at finished, then out */
 export const LET_GO: Lines = {
   zh: ['……我知道了。這段時間謝謝大家照顧。', '我把手邊的做完就走，大家保重。'],

@@ -301,3 +301,24 @@ feature('老闆走自己的路過廚房，手照路旁的東西收放（第 1458
     then('兩手都不收，搖擺也照常', (w) => { for (const f of w.walked as OwnFrame[]) expect([f.r, f.l, f.waddle]).toEqual([0, 0, 1]) })
   })
 })
+
+feature('老闆讓到路旁時兩手收到肚子前（第 1476 項）', () => {
+  // (stood aside, his right hand's side +x, for so many seconds; `free` his hands empty, `squeeze` stepped aside)
+  const stand = (h: GateHands, s: number, free: boolean, squeeze: boolean) => { for (let i = 0; i < s * 60; i++) stepGateHands(h, [], 0, 0, 1, 0, free, 1 / 60, null, false, squeeze) }
+  scenario('空手讓到旁邊，旁邊沒有東西也把兩手收進來，很快收好', ({ when, then }) => {
+    const h = gateHands()
+    let early = [0, 0]
+    when('他讓到路旁站著讓人過', () => { stand(h, 0.3, true, true); early = [h.r, h.l]; stand(h, 0.7, true, true) })
+    then('三分之一秒內就收好，一直收著', () => { expect(early).toEqual([1, 1]); expect([h.r, h.l]).toEqual([1, 1]) })
+  })
+  scenario('端著貓盤讓到旁邊，手照盤子拿著，不收', ({ when, then }) => {
+    const h = gateHands()
+    when('他端著盤子讓到路旁', () => { stand(h, 1, false, true) })
+    then('兩手不動', () => { expect([h.r, h.l]).toEqual([0, 0]) })
+  })
+  scenario('回到路上以後兩手放下', ({ when, then }) => {
+    const h = gateHands()
+    when('他讓完回到路上，站了一秒', () => { stand(h, 1, true, true); stand(h, 1, true, false) })
+    then('兩手都放下了', () => { expect([h.r, h.l]).toEqual([0, 0]) })
+  })
+})

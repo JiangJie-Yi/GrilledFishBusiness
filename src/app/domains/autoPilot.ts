@@ -18,7 +18,7 @@ import { type Lodger, tonightWith, afterTogether, TOGETHER_BOND } from '@/game/s
 import { NIGHT_WITH, payIn, TILL_CASH } from '@/shops/grill/bar'
 import { personName } from '@/data/people'
 import { type AfterId, nightBond } from '@/game/staff/afterWork'
-import { shutDay, type Shift, arrange, perShift } from '@/game/staff/shifts'
+import { AUTO_SHIFT, shutDay, type Shift, arrange, perShift } from '@/game/staff/shifts'
 import { AFTER_NIGHT } from '@/data/afterLines'
 import { tabTotal, paysByCard, tenderOf, takeTakings, autoSweep } from '@/game/money/till'
 import { daySummary, soldBetween, addDay } from '@/game/money/daySummary'
@@ -48,7 +48,7 @@ import type { ChefPart } from './chef'
 export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: ShopCore, kitchenCore: KitchenCore, dayLogPart: DayLogPart, shopDayPart: ShopDayPart, staffPart: StaffPart, guestsPart: GuestsPart, stockPart: StockPart, ownerTillPart: OwnerTillPart, chefPart: ChefPart, stagePart: StagePart) {
   const { lang, say, talk } = chatCore
   const { bills, book, cash, dayStart, entriesOf, entryCountNow, ledgerNow, owing, savings } = moneyCore
-  const { ai, auto, hired, setAi, setAuto, setHired, visitsNow } = shopCore
+  const { ai, auto, hired, setAi, setAuto, setHired, staffOf, visitsNow } = shopCore
   const { active, openFresh, sellable, setStock, stock } = kitchenCore
   const { setDayLog, setDaySum } = dayLogPart
   const { closing, closingAt, commuters, leaving, sayStaff, setClosing, setLeaving } = shopDayPart
@@ -396,6 +396,11 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
       openFresh()
       setAi(true)
       say(T.autoOpen(autoK()))
+      // (item 1469: and the day's shifts, where there's a counter or a stock keeper on it (game/staff/shifts' autoWants): the till empty till
+      // 17:30 isn't someone not come in)
+      const today = staffOf(d.id), on = (role: string) => (today.some((w) => w.role === role) ? hhmm(AUTO_SHIFT[role]) : null)
+      const till = on('cashier'), keep = on('stock')
+      if (till || keep) say(T.autoShifts(till, keep))
     }
   }
   useEffect(() => {

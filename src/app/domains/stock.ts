@@ -6,7 +6,7 @@ import { isSupply } from '@/game/stock/supplies'
 import { keepsDry } from '@/game/money/economy'
 import { getClock } from '@/ui/kit/clockStore'
 import { GAME_SPEED } from '@/scene/kit/speed'
-import { ageFresh } from '@/game/stock/freshness'
+import { AGE_PER_GAME_MIN, ageFresh } from '@/game/stock/freshness'
 import { FREEZER_TEMP } from '@/shops/grill/decor/Decor'
 import type { MoneyCore } from '@/app/core/money'
 import type { KitchenCore } from '@/app/core/kitchen'
@@ -49,7 +49,7 @@ export function useStock(moneyCore: MoneyCore, kitchenCore: KitchenCore) {
     const t = window.setInterval(() => {
       const mins = 5 * GAME_SPEED.value
       // (the frozen at the freezer's own temperature, as its thermostat's set and as its lid's been left up: game/freshness frozenRate)
-      setLots((all) => Object.fromEntries(Object.entries(all).map(([k, l]) => [k, ageLots(l, (v) => ageFresh(k, v, mins / 6, FREEZER_TEMP.now))])))
+      setLots((all) => Object.fromEntries(Object.entries(all).map(([k, l]) => [k, ageLots(l, (v) => ageFresh(k, v, mins * AGE_PER_GAME_MIN, FREEZER_TEMP.now))])))
     }, 5000)
     return () => window.clearInterval(t)
   }, [setLots])

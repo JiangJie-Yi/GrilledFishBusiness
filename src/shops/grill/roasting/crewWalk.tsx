@@ -14,6 +14,7 @@ import { STAFF_W } from '@/shops/grill/dining/staffDoor'
 import { STAIR_GAIT } from '@/game/staff/stairWay'
 import { afterPhase, CHEF_PACE, TAKE_S } from '@/game/kitchen/chefFlow'
 import { freezerHoldAt, freezerLeanAt, freezerLidAt, freezerLidHandAt, freezerReachAt, FZ_TAKE } from '@/game/kitchen/freezerTake'
+import { cubbyDoorAt, cubbyDoorHandAt, cubbyLeanAt, cubbyReachAt } from '@/game/kitchen/cubbyTake'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { fromTray, takeRice } from '@/game/kitchen/rice'
 import type { Role } from '@/data/staff'
@@ -33,10 +34,10 @@ const SEAT_BEND = 0.15, WAIST_BEND = 0.55, SAT_TIP = 0.07, SEAT_ROUND = 0.57, SE
 /** (item 1382) the cashier's figure's body (StaffFigure's, its tip and its squash as it's drawn this frame), found once */
 const FIG_BODY = new WeakMap<THREE.Object3D, THREE.Object3D>()
 import { LATE_IN, SHOP, clockIn, comeInNow, idleTick, paceOfStaff } from '@/game/world/shopState'
-import { aisleCornerOf, aisleOf, FIGURES, STAFF_DOOR_HOLD, CUBBY_KICK, KITCHEN_ROUTE, PLATER_OUT, HELPER_OUT, FETCHER, RICE, ONIGIRI_TRAY, staffWayOut, doorOutOf, alongPath, pathLength, KITCHEN_FOLK, BAR_GATES, gateOf, GRILL_COUNTERS, GRILL_SCALE, LAY } from '@/shops/grill/bar'
+import { aisleCornerOf, aisleOf, FIGURES, STAFF_DOOR_HOLD, CUBBY_HELD, CUBBY_OPEN, KITCHEN_ROUTE, PLATER_OUT, HELPER_OUT, FETCHER, RICE, ONIGIRI_TRAY, staffWayOut, doorOutOf, alongPath, pathLength, KITCHEN_FOLK, BAR_GATES, gateOf, GRILL_COUNTERS, GRILL_SCALE, LAY } from '@/shops/grill/bar'
 import { CHEF_SCALE, DAIS_LEVELS, fromBar, toBar, floorAt } from './kitchen'
 import { wayLevel } from '@/game/world/daisEdge'
-import { CHEF_TRIP, counterStand, prepOf, takeOf, inHandFrom, freezerLid, freezerGrip, freezerWay, freezerHold, FZ_CLEAR_WALK, storeSpot, SACK_MOUTH, SACK_ACROSS, SACK_HAND_GAP, SACK_BEND, SACK_HANDS, SACK_LIFT_AT, SACK_CLEAR_WALK, ARRIVE_TURN, sackLift, chefWay, SIT_S, SIT_HOP } from './crew'
+import { CHEF_TRIP, CUBBY_REACH, cubbyPull, counterStand, prepOf, takeOf, inHandFrom, freezerLid, freezerGrip, freezerWay, freezerHold, FZ_CLEAR_WALK, storeSpot, SACK_MOUTH, SACK_ACROSS, SACK_HAND_GAP, SACK_BEND, SACK_HANDS, SACK_LIFT_AT, SACK_CLEAR_WALK, ARRIVE_TURN, sackLift, chefWay, SIT_S, SIT_HOP } from './crew'
 
 /** (item 1391) one who lives upstairs on the stair behind the staff's door, up it or down it (stairTrip's onStair: how high they stand, how far
  * behind its pane); drawn in turn with its pane from this far before it (the door's units), and wholly through it from this far behind (their
@@ -50,6 +51,10 @@ const FZ_A = new THREE.Vector3(), FZ_B = new THREE.Vector3()
 /** how far the lid hand's come in beside the other (game/freezerTake's freezerLidHandAt): what he's taken out goes from the hand that took
  * it to between the two as it does */
 const FZ_IN = { v: 0 }
+/** (item 1379) the second cook's hands taking something out of the fridge under the cook table (the world): the one on its door's pull, the
+ * one reaching in; each to the hand on its side as he got there (handsKeep), as at the freezer */
+const CB_DOOR_HAND = new THREE.Vector3(), CB_REACH_HAND = new THREE.Vector3(), CB_HANDS = { left: CB_DOOR_HAND, right: CB_REACH_HAND }
+const CB_A = new THREE.Vector3(), CB_B = new THREE.Vector3()
 /** the two to his figure, each to the hand on its side as he got there (the lid's on its own side of the way in) */
 function fzHands(o: THREE.Object3D, lidOnRight: boolean) {
   FZ_HANDS.left = lidOnRight ? FZ_REACH_HAND : FZ_LID_HAND
@@ -234,6 +239,8 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, off = f
       if (o.userData.handsAt === SACK_HANDS) T.hand.copy(SACK_HANDS.left).add(SACK_HANDS.right).multiplyScalar(0.5)
       // (item 1212: out of the freezer, in the hand that took it, then between the two as the other comes in beside it)
       else if (o.userData.handsAt === FZ_HANDS) T.hand.copy(FZ_LID_HAND).sub(FZ_REACH_HAND).multiplyScalar(0.5 * FZ_IN.v).add(FZ_REACH_HAND)
+      // (item 1379: out of the fridge under the cook table, in the hand that took it)
+      else if (o.userData.handsAt === CB_HANDS) T.hand.copy(CB_REACH_HAND)
       else T.hand.set(...TRAY_AT).applyMatrix4(o.matrixWorld)
     }
     if (T.phase === 'toStore' || T.phase === 'toBoard') {
@@ -283,7 +290,9 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, off = f
               T.lidOnRight = (g.x - T.spot.x) * ax + (g.z - T.spot.z) * az > (r.x - T.spot.x) * ax + (r.z - T.spot.z) * az
             }
           }
-          else if (T.store === 'cubby') CUBBY_KICK.left = performance.now()
+          // (item 1379: the fridge under the cook table's door his own hand pulls open and swings shut: whether it's open already (clicked
+          // open: his hand only into it), and which of his hands is on the side its pull's on (crew's cubbySpot))
+          else if (T.store === 'cubby') { T.lidUp = CUBBY_OPEN.left; T.lidOnRight = CUBBY_REACH.onRight }
         } else o.position.copy(at)
         T.phase = afterPhase(T.phase)
       }
@@ -328,6 +337,37 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, off = f
           fzHands(o, T.lidOnRight)
           o.userData.lean = freezerLeanAt(k, T.lidUp)
         }
+      }
+      // (item 1379, the owner's 「檢查一下實際營業時，會不會翻冰箱、根莖蔬菜區拿食材，這點很重要，要有實際感。」: out of the fridge under the
+      // cook table in one go, game/kitchen/cubbyTake: one hand pulls the door on what's wanted's side by its pull and lets go of it, the door
+      // swinging on to stand open, the other goes in under the table's top to it and out with it, the first pushes the door back and lets it
+      // swing itself shut, and only then off to the board. Before, its doors swung part way open by themselves for a second and a half of the wall's clock as he got there, and he stood
+      // upright before them 0.7 s with his hands at his sides)
+      if (T.store === 'cubby' && o.parent && CUBBY_REACH.leaf >= 0) {
+        // (as far as the door may open, clear of what stands on the floor before it: crew's CUBBY_ROOM)
+        const k = T.t, open = T.lidUp ? -1 : cubbyDoorAt(k) * CUBBY_REACH.openK
+        // (the door where his hand has it, said every frame he has it: the cook table swings it so)
+        if (open >= 0) { const h = CUBBY_HELD.left; h.leaf = CUBBY_REACH.leaf; h.k = open; h.at = performance.now() }
+        o.updateMatrixWorld()
+        freezerHold(o, T.lidOnRight ? 1 : -1, CB_A)
+        if (open >= 0 && cubbyPull(scene, CUBBY_REACH.leaf, open, CB_B)) CB_DOOR_HAND.lerpVectors(CB_A, CB_B, cubbyDoorHandAt(k))
+        else CB_DOOR_HAND.copy(CB_A)
+        // (the other from where he carries it to the cupboard's mouth before it, in to it, and back out the same way with it)
+        CB_A.set(...TRAY_AT).applyMatrix4(o.matrixWorld)
+        const r = cubbyReachAt(k)
+        if (r <= 1) CB_REACH_HAND.lerpVectors(CB_A, CUBBY_REACH.mouth, r)
+        else CB_REACH_HAND.lerpVectors(CUBBY_REACH.mouth, CUBBY_REACH.item, r - 1)
+        CB_HANDS.left = T.lidOnRight ? CB_REACH_HAND : CB_DOOR_HAND
+        CB_HANDS.right = T.lidOnRight ? CB_DOOR_HAND : CB_REACH_HAND
+        o.userData.handsAt = CB_HANDS
+        o.userData.handsKeep = true
+        o.userData.lean = cubbyLeanAt(k, CUBBY_REACH.bend)
+      }
+      // (no stand clear before it (what's on the floor moved into the way) or its doors not to be found: standing back from it, its door still
+      // swung open and shut as he takes it out, as before, not left shut)
+      else if (T.store === 'cubby' && !T.lidUp) {
+        const open = cubbyDoorAt(T.t) * CUBBY_REACH.openK
+        if (open >= 0) { const h = CUBBY_HELD.left; h.leaf = 0; h.k = open; h.at = performance.now() }
       }
       // (rice balls: what the third cook's tray has taken off it as he comes to it, only the rest shaped there (item 129))
       if (T.store === 'ricetub' && T.shape < 0) { const f = fromTray(ONIGIRI_TRAY.n, T.keys.length); ONIGIRI_TRAY.n = f.left; T.shape = f.shape }

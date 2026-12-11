@@ -15,7 +15,7 @@ import { getClock, advanceClock } from '@/ui/kit/clockStore'
 import { effective, workFatigue, tireNow, activityOf, restPerHour, isTired } from '@/data/staff'
 import { bossTire, BOSS_BODY, bossRest } from '@/game/staff/bossStamina'
 import { BOSS_FATIGUE_KEY, METER_KEY } from '@/app/keys'
-import { onShift } from '@/game/staff/shifts'
+import { autoWants, onShift } from '@/game/staff/shifts'
 import { TILL_STATE, UTILITY, SINK, DRAIN_FLOW, TOILETS, CUBBY_OPEN, GRILL_SEATS, tissuesAt, setTissues } from '@/shops/grill/bar'
 import { crewChatTick } from '@/shops/grill/staff/crewTalk'
 import { closedArrive, closedTick } from '@/shops/grill/staff/closedTalk'
@@ -24,7 +24,7 @@ import { chairFirst } from '@/game/staff/counterCrew'
 import { COUNTER_CREW, PAYING } from '@/shops/grill/till/paying'
 import { comingAfter, comingLater, crewChange, gettingReady, seatCrew, type Where } from '@/game/staff/handover'
 import { businessDay } from '@/game/world/weather'
-import { LET_GO, NEW_HERE, NOT_OPENED, OPEN_HOME, ROTA_OFF, STAND_IN_OFF } from '@/data/commuteLines'
+import { LET_GO, NEW_HERE, NOT_OPENED, OPEN_HOME, ROTA_OFF, SHIFT_DONE, STAND_IN_OFF } from '@/data/commuteLines'
 import { crowdPart } from '@/data/guests'
 import { pour } from '@/game/world/drain'
 import { meterAdd, energyOver, nextDay } from '@/game/money/utilities'
@@ -51,6 +51,9 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
   const { lang, langRef, say, talk } = chatCore
   const { book } = moneyCore
   const { ai, lastOpenDay, newDay, setAi, setAuto, setHired } = shopCore
+  // (item 1469: the auto-run's on, its shifts for the stock keeper and the counter (game/staff/shifts' autoWants))
+  const autoOn = useRef(shopCore.auto)
+  autoOn.current = shopCore.auto
   const { active, sellable, setActive, setStock, shiftStockRef, stock, stockRef } = kitchenCore
   const { closing, crowdSay, crowdWas, hoursOver, lastCallSay, sayStaff, setClosing } = shopDayPart
   const { pairsNow, setBossFatigue } = staffPart
@@ -190,7 +193,11 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
       // begins (anyone hired meanwhile))
       {
         const c = getClock(), nowM = c.day * 1440 + c.minute
-        const opened = aiRef.current.ai, wanted = wantedRef.current
+        // (item 1469: under the auto-run, those whose shift's not begun or is done left off the list: the counter in from 17:30, the stock keeper
+        // from 19:30, each home after eight hours (game/staff/shifts' autoWants), the way anyone taken off the list today walks out)
+        const opened = aiRef.current.ai
+        const wanted = autoOn.current ? wantedRef.current.filter((w) => autoWants(w.role, c.minute, ON_DUTY.in.get(w.id), nowM)) : wantedRef.current
+        const shiftDone = (id: string) => autoOn.current && ON_DUTY.in.has(id) && wantedRef.current.some((w) => w.id === id) && !wanted.some((w) => w.id === id)
         const coming = !opened && businessDay(c.day, c.minute) > lastOpenDay.current
         // (item 1409: the counter's two, the one in the chair first)
         const times = () => chairFirst(new Map([...arrivalsOf(wanted.map((w) => w.id), dutyDay(false), new Set(wanted.filter((w) => w.role === 'server').map((w) => w.id)))].map(([id, m]) => [id, c.day * 1440 + m])),
@@ -249,7 +256,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
             for (const id of till) if (LATE_IN.has(id)) LATE_IN.set(id, PREP_CREW.at.get(id)!)
           }
           const hired = restockRef.current.hired[aiRef.current.shop] ?? {}, say = over ? talkersOf(next.off.map((m) => m.id), PREP_CREW.day) : null
-          for (const m of next.off) if (!say || say.includes(m.id)) offWords.current.push({ id: m.id, pool: over ? NOT_OPENED : m.id.startsWith('house-') ? STAND_IN_OFF : hired[m.id] ? ROTA_OFF : LET_GO })
+          for (const m of next.off) if (!say || say.includes(m.id)) offWords.current.push({ id: m.id, pool: over ? NOT_OPENED : m.id.startsWith('house-') ? STAND_IN_OFF : shiftDone(m.id) ? SHIFT_DONE : hired[m.id] ? ROTA_OFF : LET_GO })
         }
         if (crew !== was) { crewDayRef.current = crew; setCrewDay(crew) }
         const bye = offWords.current.shift()
