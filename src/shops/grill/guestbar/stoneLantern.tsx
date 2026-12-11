@@ -475,15 +475,23 @@ export function StoneLantern() {
   const handlers = useMemo(() => {
     const tell = () => setTip({ title: TITLE, hint: hintNow() })
     return {
-      onPointerOver: (e: ThreeEvent<PointerEvent>) => { handOver.onPointerOver(e); if (getEdit().on) return; over.current = true; tell() },
+      onPointerOver: (e: ThreeEvent<PointerEvent>) => {
+        handOver.onPointerOver(e)
+        if (getEdit().on) return
+        over.current = true
+        // (come onto it while the hand's at it: no glow, no label, till it's done)
+        if (STONE_CANDLE.hand.t >= 0) glowLeave(e.eventObject)
+        else tell()
+      },
       onPointerOut: (e: ThreeEvent<PointerEvent>) => { handOver.onPointerOut(e); over.current = false; setTip(null) },
       onClick: (e: ThreeEvent<MouseEvent>) => {
         e.stopPropagation()
         if (getEdit().on || !handTo()) return
-        // (its glow under the pointer let go while the hand's at it: the fire box, the candle and its flame seen as they are, not lit up
-        // orange; back as it's done, if the pointer's still on it)
+        // (its glow under the pointer and its label let go while the hand's at it: the fire box, the candle and its flame seen as they
+        // are, not lit up orange nor under the label (stood over the window, it hid the match at the wick); both back as it's done, if the
+        // pointer's still on it)
         glowLeave(e.eventObject)
-        if (over.current) tell()
+        setTip(null)
       },
     }
   }, [])
@@ -511,7 +519,7 @@ export function StoneLantern() {
       }
       if (h.t >= beatsS(h.beats)) {
         h.t = -1
-        if (over.current && g && !getEdit().on) glowOnly(g)
+        if (over.current && g && !getEdit().on) { glowOnly(g); setTip({ title: TITLE, hint: hintNow() }) }
       }
     }
     const cand = STONE_CANDLE.candle, handOn = h.t >= 0
@@ -629,7 +637,7 @@ export function StoneLantern() {
       }
     }
     // (item 1388: its label kept up while the pointer's on it, twice a second (the same one isn't put up again: hoverTip's showTip))
-    if (over.current) {
+    if (over.current && h.t < 0) {
       tipT.current += dt
       if (tipT.current > 0.5 && !getEdit().on) {
         tipT.current = 0
