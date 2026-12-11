@@ -1812,6 +1812,15 @@ export const OWNER_GRILL = keep(import.meta.hot, 'OWNER_GRILL', { on: false, sta
    * of the fire or what's on it only so (data/bossLines' cues, item 1234). And how many are on the big chopping board (raw, waiting their
    * turn, or being got ready there): he wipes it down only bare */
   lit: false, over: 0, onBoard: 0 })
+/**
+ * (item 1360, the owner's 「老闆偶爾也會自己烤魚試吃」) the owner grilling himself a fish to try, the shop shut (Roasting's runSelfGrill, when
+ * and which as game/kitchen/selfGrill has it): `on` from the fish taken out of the stock till it's eaten or binned; meanwhile he's at his
+ * fire as through business (staff/Boss: seen there, so his hands take it on and off and salt it, his round's beats his tongs and fan to it)
+ * and nothing else comes to him (CAT_FEED.free off: no cat, no drink of his own). `phone`: his phone's had him, the fish left on (GRILL_SLIP);
+ * `say`, a word of his to be said (staff/Boss says it and clears it), `fish` the fish's names for it
+ */
+export const SELF_GRILL = keep(import.meta.hot, 'SELF_GRILL', { on: false, phone: false, say: null as null | 'go' | 'again' | 'slip' | 'burnt',
+  fish: { zh: '', ja: '', en: '' } })
 /** the second cook (二廚), fetching the orders out of the stores and skewering them at the board (Roasting's CrewWalk): who he is, and
  * whether he's on a round now (with no third cook he plates and keeps the fire too: GuestBar3D sends him only between rounds) */
 export const FETCHER: { id: string | null; busy: boolean } = keep(import.meta.hot, 'FETCHER', { id: null, busy: false })

@@ -4,7 +4,9 @@ import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 
 import { SKEWER_POOL, skewerTotal, takeSkewer, usedSkewer, washAll } from '@/game/kitchen/skewers'
 import { BOWL_HAND_MAX, BOWL_WARM_MAX, bowlPlace, warmToEat } from '@/game/service/plates'
 import { TONG_S, TONG_TAKE_S, TRAY_PLACES, trayPlace } from '@/game/service/tray'
-import { CALM_ASK, KITCHEN, FIRE_FLARE, FUMING, KAKUBAT } from './bar'
+import { CALM_ASK, CAT_FEED, KITCHEN, FIRE_FLARE, FUMING, KAKUBAT, SELF_GRILL } from './bar'
+import { GRILL_MOST, grillDue, grillFish, grillHad, grillOffAt, grillPlanAt, type GrillPlan } from '@/game/kitchen/selfGrill'
+import { tasteVerdict, type TasteVerdict } from '@/data/bossLines'
 import { calmedSince } from '@/game/guests/calm'
 import { musicBuffs } from '@/game/world/music'
 import { CALM_GUEST, CALM_OWNER, PROP_TALK } from '@/data/calmLines'
@@ -1876,6 +1878,175 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
    * piece as it comes good (once, with what suits it best), takes it off when it's done, unwraps the potatoes,
    * and clears burnt food and bare sticks into the bucket.
    */
+  // ---- (item 1360, the owner's 「老闆偶爾也會自己烤魚試吃」) Some afternoons, the shop shut, the owner grills himself a fish to try, as a cook
+  // does before service (game/kitchen/selfGrill has when and which): out of the stock onto the board as the player's are (the shop's own use,
+  // at its cost), his rod pushed through it (staff/Boss's pierce), over the fire in his hands (a handful of charcoal on it first if it's out),
+  // salted as it goes on, the coals under it fanned half way, taken off a little past done (now and then his phone has him, and it's left on),
+  // and eaten as a taste is, he come over to it with his bowl and chopsticks; binned if it's burnt. SELF_GRILL tells staff/Boss: he's at his
+  // fire meanwhile, his hands on it as through business, nothing else asked of him
+  const selfGrill = useRef<{ plan?: GrillPlan; key: string | null; id: string; step: 'ask' | 'skewer' | 'on' | 'salt' | 'cook' | 'eat'; at: number
+    began: number; offAt: number; fanned: boolean; coalAt: number; r: number }>({ key: null, id: '', step: 'ask', at: 0, began: 0, offAt: 1.2, fanned: false, coalAt: 0, r: 0 })
+  const selfClock = useRef(0)
+  /** done with it: how it came out (for whether he'll have another), or, left off (taken away by the player, the shop opened), none more today:
+   * each one's a fish out of the stock */
+  const endSelfGrill = (verdict?: TasteVerdict) => {
+    const G = selfGrill.current
+    SELF_GRILL.on = false; SELF_GRILL.phone = false
+    if (G.plan && G.key !== null) G.plan = verdict ? grillHad(G.plan, minutesNow(), verdict) : { ...G.plan, had: GRILL_MOST }
+    G.key = null; G.step = 'ask'
+  }
+  /** taken up in his hands, the board to the fire or the fire to its plate (as runChef's carry) */
+  const ownerCarry = (p: Piece, kind: 'toFire' | 'toPlate') => {
+    const C = CHEF_CARRY
+    C.key = p.key; C.kind = kind; C.phase = 'reach'; C.t = 0
+    C.from.copy(p.node.position); C.fromQ.copy(p.node.quaternion)
+    footOf(p, C.foot)
+  }
+  /** a handful of charcoal on his fire out of the crate, as the open kitchen's owner throws one on himself (runChef's drop-coal); whether it went on */
+  const selfCoal = () => {
+    const G = selfGrill.current, now = performance.now()
+    if (!fire || now - G.coalAt < 8000 || !roomForCoal()) return false
+    G.coalAt = now
+    takeFromCrate()
+    const placed = dropCoals(undefined, Math.min(CRATE.left, coalPortion()))
+    if (!placed) return false
+    CRATE.left = Math.max(0, CRATE.left - placed)
+    onAddCharcoal?.(placed, false, true)
+    return true
+  }
+  const runSelfGrill = () => {
+    const G = selfGrill.current, S = SELF_GRILL, now = performance.now()
+    // (the shop open meanwhile: whatever's left of it is the kitchen's now)
+    if (space === 'open' || ai) { if (S.on) endSelfGrill(); return }
+    const mins = minutesNow()
+    if (!S.on) {
+      G.plan = grillPlanAt(G.plan, mins, Math.random(), Math.random())
+      if (!grillDue(G.plan, mins)) return
+      // (he's free at his place (staff/Boss's CAT_FEED.free: not abed, at the till, at a drink, out to a cat, the player not at the grill's
+      // view), nobody's taste waiting, nothing of the player's on the fire or the board: he'd not grill among what someone's trying), a clean
+      // skewer to push through it, and his fire lit or charcoal to light it with
+      if (!CAT_FEED.free || CAT_FEED.call || BOSS_TASTE.at || !fire) return
+      if (pieces.current.some((p) => present(p) && !p.eaten && p.trash < 0 && !p.collected)) return
+      if (!takeSkewer(SKEWERS.s) || (fire.current < 0.25 && SUPPLIES.coal() + CRATE.left < 1)) return
+      // (the fish there's most of in the stock; none in, not today)
+      const have: Record<string, number> = {}
+      for (const id of itemIds) { const n = SUPPLIES.has(id); if (n > 0) have[id] = n }
+      const id = grillFish(have, Math.random())
+      if (!id || !onOrder?.(id)) { G.plan = { ...G.plan, had: GRILL_MOST }; return }
+      const it = findItem(DISHES[0], id)
+      S.fish = { zh: it?.name ?? nameOf(id), ja: it?.ja ?? it?.name ?? nameOf(id), en: it?.en ?? it?.name ?? nameOf(id) }
+      S.say = G.plan.had ? 'again' : 'go'
+      S.on = true; S.phone = false
+      G.key = null; G.id = id; G.step = 'ask'; G.at = now; G.began = mins; G.offAt = grillOffAt(Math.random()); G.fanned = false
+      return
+    }
+    // (never left at it: two of the game's hours on, whatever it's come to, he's done)
+    if (mins - G.began > 120) { endSelfGrill(); return }
+    // (its piece: the newest of that fish out on the board, once it's there)
+    if (G.step === 'ask') {
+      let got: Piece | undefined
+      for (const q of pieces.current) if (q.id === G.id && present(q) && q.staged && !q.eaten && q.trash < 0 && !q.selfGrill && (!got || q.stagedAt > got.stagedAt)) got = q
+      if (!got) { if (now - G.at > 3000) { endSelfGrill(); if (G.plan) G.plan = { ...G.plan, had: GRILL_MOST } } return }
+      got.selfGrill = true
+      G.key = got.key; G.step = got.sticks.length ? 'skewer' : 'on'; G.at = now
+      return
+    }
+    const p = G.key !== null ? pieceByKey(pieces.current, G.key) : undefined
+    // (gone meanwhile: binned or put back by the player, or eaten before it was his to eat)
+    if (!p || !present(p) || p.trash >= 0 || (p.eaten && G.step !== 'eat')) { endSelfGrill(); return }
+    const r = G.r = p.progress / roast.times[p.id]
+    if (G.step === 'skewer') {
+      // (a breath to look it over first, then his rod through it, turned to it (staff/Boss's pierce, as with the player's by hand))
+      if (now - G.at < 1200) return
+      const t = takeSkewer(SKEWERS.s)
+      if (!t) return
+      SKEWERS.s = t
+      p.skewerAt = now
+      pierceSound()
+      OWNER_GRILL.pierceUntil = now + PIERCE_MS
+      new THREE.Box3().setFromObject(p.food[0] ?? p.node).getCenter(OWNER_GRILL.pierceAt)
+      G.step = 'on'; G.at = now
+      return
+    }
+    if (G.step === 'on') {
+      if (now < OWNER_GRILL.pierceUntil + 300 || CHEF_CARRY.key !== null) return
+      // (his fire out: lit first, a handful of charcoal on it, and a moment for it to catch)
+      if (fire && fire.current < 0.25) { selfCoal(); return }
+      if (!p.staged) { G.step = 'salt'; return }
+      // (a place of its own round the fire, else it waits on the board (putOnFire would tell the player the fire's full))
+      if (!p.loose) {
+        const taken = new Set<number>()
+        for (const q of pieces.current) if (q !== p && q.ringSlot !== undefined) taken.add(q.ringSlot)
+        if ((p.ringSlot === undefined || taken.has(p.ringSlot)) && freeRingSlot(taken) === null) return
+      }
+      if (!putOnFire(p)) return
+      if (now - OWNER_GRILL.seenAt < 1000) ownerCarry(p, 'toFire')
+      G.step = 'salt'; G.at = now
+      return
+    }
+    if (G.step === 'salt') {
+      // (in its place, out of his hands: a pinch of salt rubbed off his fingers over it, as a fish is salted going on (none in stock: plain))
+      if (p.homeFlight < 1 || CHEF_CARRY.key !== null) return
+      if (!p.collected && !p.staged && season(p, 'salt')) {
+        emit('salt', p.node.position.clone().add(new THREE.Vector3(0, 0.25, 0)), 30)
+        seasonSound('salt')
+        sizzleBurst(p.node.getWorldPosition(SIZZLE_AT), 0.7)
+        OWNER_GRILL.dabUntil = now + 900
+        OWNER_GRILL.dab = 'pinch'
+      }
+      G.step = 'cook'; G.at = now
+      return
+    }
+    if (G.step === 'cook') {
+      // (taken off by someone else meanwhile: on to the eating, if it's fit to)
+      if (p.collected) { S.phone = false; G.step = 'eat'; return }
+      if (p.staged) { S.phone = false; G.step = 'on'; return }
+      // (half way, the coals under it fanned a moment, a little heat banked for the fire)
+      if (!G.fanned && r >= 0.5 && fire && fire.current > 0.02 && CHEF_CARRY.key === null && now > OWNER_GRILL.dabUntil) {
+        G.fanned = true
+        OWNER_GRILL.fanUntil = now + 2200
+        fanned.current.pending = Math.min(FAN_MAX - fanned.current.extra, fanned.current.pending + FAN_MAX * 0.25)
+        fanned.current.last = now
+        return
+      }
+      // (the fire died down under it: another handful)
+      if (fire && fire.current < 0.1) selfCoal()
+      // (his phone's had him: from just done till he finds it's been left on)
+      S.phone = G.offAt > 1.6 && r >= 1 && r < G.offAt
+      if (r < G.offAt || CHEF_CARRY.key !== null) return
+      S.phone = false
+      // (burnt: the rod pulled, into the bin, with a word; counted as one that came out badly)
+      if (stageOf(r).key === 'burnt') {
+        if (p.skewerAt !== undefined && p.pullAt === undefined) { p.pullAt = now; SKEWERS.s = usedSkewer(SKEWERS.s) }
+        p.trashFrom.copy(p.node.position)
+        p.trash = 0
+        p.node.userData.onPlate = true
+        S.say = 'burnt'
+        endSelfGrill('bad')
+        return
+      }
+      collect(p)
+      if (!p.collected) return
+      if (G.offAt > 1.6) S.say = 'slip'
+      if (now - OWNER_GRILL.seenAt < 1000 && !inBasket(p) && !!p.container) ownerCarry(p, 'toPlate')
+      G.step = 'eat'; G.at = now
+      return
+    }
+    if (G.step === 'eat') {
+      // (on its plate: a taste as the player's is, he come over to it; one that's not done (taken off raw by someone) is left)
+      if (!p.eat && !p.awaitBoss && !p.stickOnly) {
+        const stage = stageOf(r).key
+        if (stage === 'raw' || stage === 'half') { endSelfGrill(); return }
+        if (p.flight < 1 || p.via || CHEF_CARRY.key === p.key) return
+        eat(p)
+        return
+      }
+      // (eaten: how it came out, for whether he'll have another)
+      if (p.eat >= 1 || p.stickOnly || p.eaten) endSelfGrill(tasteVerdict(tasteOf(p)))
+    }
+  }
+  if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __selfGrill: selfGrill.current, __selfGrillState: SELF_GRILL })
+
   const runChef = () => {
     const say = chefSay
     // (the head chef's next trip, first come first fetched, while he's at his place: with something on the fire he goes meanwhile)
@@ -4853,7 +5024,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           if (!p.node.userData.byGuest) BOSS_TASTE.at = null
           p.byBoss = false
           // (what an AI customer eats fills their stomach, not yours)
-          if (!p.node.userData.byGuest) onEat?.(p.id, tasteOf(p), { doneness: p.progress / roast.times[p.id], dabs: { ...p.dabs }, steps: [...p.steps] })
+          // (item 1360: nor what the owner grilled himself to try: his, not the player's tasting)
+          if (!p.node.userData.byGuest && !p.selfGrill) onEat?.(p.id, tasteOf(p), { doneness: p.progress / roast.times[p.id], dabs: { ...p.dabs }, steps: [...p.steps] })
           if (p.sticks.length && p.pullAt === undefined) {
             p.stickOnly = true
             for (const m of p.food) m.visible = false
@@ -5030,6 +5202,11 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (C.phase === 'idle') OWNER_GRILL.handY = NaN
       OWNER_GRILL.lean = C.lean
       OWNER_GRILL.hold = C.hold
+    }
+    // (item 1360: the shop shut, now and then the owner grills himself a fish to try)
+    if (active) {
+      selfClock.current += dt
+      if (selfClock.current > 0.3) { selfClock.current = 0; runSelfGrill() }
     }
     if (ai && active) {
       aiClock.current += dt

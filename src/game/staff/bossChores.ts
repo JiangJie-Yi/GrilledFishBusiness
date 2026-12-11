@@ -51,8 +51,12 @@ export interface ShutNow {
   need?: number; left?: number; wiping?: boolean
   /** his rounds so far */
   round: number
+  /** (item 1360) his own fish on his fire just now (Roasting's selfGrill): every beat at it, his tongs to it or his fan, not his book */
+  cooking?: boolean
 }
 export function shutAct(beat: 'tongs' | 'fan' | 'wave' | 'idle' | 'phone', s: ShutNow): ShutAct {
+  // (item 1360: grilling himself a fish to try, it over his lit coals: his eyes on it the whole time, as a cook's are, his tongs or his fan)
+  if (s.cooking && s.lit && s.onFire > 0) return beat === 'fan' && !s.closing ? 'fan' : 'tongs'
   if (beat === 'tongs' && s.lit && s.onFire > 0) return 'tongs'
   if (beat === 'fan' && s.lit && !s.closing) return 'fan'
   if (beat === 'tongs' || beat === 'fan') return s.canWipe && s.dirty && wipeFits(s) ? 'wipe' : beat === 'tongs' ? 'book' : s.round % 2 === 0 ? 'look' : 'stretch'

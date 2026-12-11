@@ -257,6 +257,32 @@ export const verdictLineText = (v: TasteVerdict, r: number, lang: Lang) => {
   return lang === 'ja' ? l.ja : lang === 'en' ? l.en : l.zh
 }
 
+/** (item 1360, the owner's 「老闆偶爾也會自己烤魚試吃」) what he says grilling himself a fish to try, the shop shut (shops/grill's Roasting,
+ * `{f}` the fish's name): taking it out of the stock (`go`; `again`, a second after one that came out badly), finding his phone's had him and
+ * it's been left on (`slip`), binning it burnt (`burnt`) */
+export const GRILL_LINES: Record<'go' | 'again' | 'slip' | 'burnt', Line[]> = {
+  go: [
+    { zh: '今天的{f}，先烤一條試試。', ja: '今日の{f}、まず一尾焼いてみるか。', en: "Today's {f}. Let me grill one to try." },
+    { zh: '開店前，自己先嚐一條{f}。', ja: '開店前に、{f}を一尾味見しとこう。', en: 'One {f} for me before we open.' },
+    { zh: '火候怎麼樣？烤條{f}就知道。', ja: '火の具合は？{f}を焼けばわかる。', en: "How's the fire? A {f} will tell me." },
+  ],
+  again: [
+    { zh: '剛才那條不行，再烤一條{f}。', ja: 'さっきのはだめだ、もう一尾{f}を焼こう。', en: 'That last one was off. Another {f}.' },
+    { zh: '不甘心，再來一條{f}。', ja: '悔しいな、もう一尾{f}だ。', en: "Not having that. One more {f}." },
+  ],
+  slip: [
+    { zh: '啊，顧著看手機……烤過頭了。', ja: 'あっ、スマホ見てたら……焼きすぎた。', en: 'Ah, my phone… left it on too long.' },
+    { zh: '糟了，忘了還在火上。', ja: 'しまった、火にかけたままだった。', en: 'Oops, forgot it was still on.' },
+  ],
+  burnt: [
+    { zh: '燒焦了……這條只能丟了。', ja: '焦げた……これは捨てるしかないな。', en: "Burnt… that one's for the bin." },
+  ],
+}
+export const grillLineText = (kind: keyof typeof GRILL_LINES, fish: Line, r: number, lang: Lang) => {
+  const ls = GRILL_LINES[kind]
+  return lineIn(ls[Math.floor(r * ls.length) % ls.length], lang).replace('{f}', lineIn(fish, lang))
+}
+
 /** what he says as he drinks what he's been handed */
 export const DRINK_LINES: Line[] = [
   { zh: '噗哈～冰得剛好！', ja: 'ぷはーっ、よく冷えてる！', en: 'Ahh, nice and cold!' },

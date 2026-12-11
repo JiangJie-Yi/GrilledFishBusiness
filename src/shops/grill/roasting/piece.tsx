@@ -123,6 +123,8 @@ export type Piece = {
   awaitBoss: number
   /** it's the boss eating it: carried from the bowl to his hand at his mouth */
   byBoss?: boolean
+  /** (item 1360) the fish he's grilled himself to try (Roasting's runSelfGrill): what he thinks of it isn't the player's tasting's */
+  selfGrill?: boolean
   /** once served: the plate, dish or basket it's on (plate-n, dish-n, basket-n), and where on it */
   container: string | null
   local: THREE.Vector3
