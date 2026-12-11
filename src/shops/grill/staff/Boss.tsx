@@ -110,8 +110,33 @@ const DRIVE_KITCHEN_EDGE = 0.13
 const DRIVE_K = new THREE.Vector3()
 /** (item 802) where he is while he's walked by the keys (the world's), for the bar's gates to swing open for him (roasting/barGate) */
 const DRIVEN_AT = new THREE.Vector3()
-/** the boards' thickness over the floor roasting/kitchen's floorAt gives (Roasting's frame): the kitchen's boards' top over its floor */
-const DRIVE_BOARDS = KITCHEN_FLOOR_Y - floorAt(CHEF_AT)
+/** (item 1457) Up onto the kitchen's dais and down off it (staff/daisFrame's, in his frame), as high as his round bottom lets him be with none of it in its
+ * edge (game/world/daisEdge): his middle's floor it was, and his front went into the edge as he came up to it, his back as he stepped down off it. How he
+ * stands just now, for how much higher than for him upright none of him's in the dais's edge (daisNeed) */
+const DAIS_STANCE: Stance = { x: 0, z: 0, yaw: 0, lean: 0, rock: 0, wide: 1, tall: 1, size: 1 }
+/**
+ * (item 1457) Whether how high he stands this frame is as by the dais (`on`: on his way on the floor's level, floorWay, or walked by the keys,
+ * groundAt), and on which: how much over the dais's block (on it as his way has it: its block's top, or its boards' at his place; walked by the keys,
+ * its boards', and off it the customers' floor's, as much over its block). Each frame anew; not, nothing of the dais's for him
+ */
+const DAIS_ON = { on: false, up: 0, keys: false }
+/** the dais's block's top where he stands on it this frame (DAIS_ON's), the boards' over that (daisNeed's rim), for daisNeed. After daisIn */
+const DAIS_HIS: Dais = { pts: DAIS_PTS, top: 0 }
+/** (item 1457) as far down as he's taken down the dais's edge on his feet in a frame, walked by the keys (his frame's: a little more than the dais is high) */
+const DAIS_FOLLOW = 0.12
+/**
+ * (item 1457) How much higher than where he stands (`s`: for him upright) he's to be drawn for none of him to be in the dais's edge, his body (`b`) leant,
+ * rocked and squashed as it is just now, turned as he faces: nothing away from it, nor over it (his foot's lift off its top, footLift, is the same)
+ */
+function daisLift(m: THREE.Object3D, s: { x: number; z: number; y: number; yaw: number }, b: THREE.Object3D) {
+  const f = BOSS_BED.frame, par = m.parent
+  if (!DAIS_ON.on || !f || !par) return 0
+  daisIn(f, par)
+  const k = DAIS_STANCE, boards = DAIS_BOARDS.y - DAIS_STAND.top
+  k.x = s.x; k.z = s.z; k.yaw = s.yaw; k.lean = b.rotation.x; k.rock = b.rotation.z; k.wide = b.scale.x; k.tall = b.scale.y
+  DAIS_HIS.top = DAIS_STAND.top + DAIS_ON.up
+  return Math.max(0, daisNeed(OWNER_BOTTOM, k, DAIS_HIS, boards - DAIS_ON.up) - s.y)
+}
 /** (item 652) how near his round's line (his frame) he must come down to be on his round from there, not put somewhere off it */
 const ON_ROUND = 0.1
 /** (item 804) the least time (s) between two looks for the ground under him as he's moved a little at a time out of the editor */
@@ -135,7 +160,9 @@ import { counterStand } from '@/shops/grill/roasting/crew'
 import { closeOn, gateHands, waddleLeft } from '@/game/staff/gateHands'
 import { atGates, drawIn } from './ownerHands'
 import { ownerWay } from './ownerWay'
-import { CHEF_AT, KITCHEN_FLOOR_Y, floorAt, fromBar, toBar } from '@/shops/grill/roasting/kitchen'
+import { fromBar, toBar } from '@/shops/grill/roasting/kitchen'
+import { OWNER_BOTTOM, daisNeed, overDais, type Dais, type Stance } from '@/game/world/daisEdge'
+import { DAIS_BOARDS, DAIS_FLOOR, DAIS_PTS, DAIS_STAND, daisGround, daisIn, floorWay } from './daisFrame'
 import { DRIVE, canJump, driveStep, noKeys, slide, type DriveKeys } from '@/game/staff/bossDrive'
 import { FOLLOW_STAND_IN, VIEW_NOW } from '@/scene/kit/viewNow'
 
@@ -1854,7 +1881,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   const palmY = useRef({ r: NaN, l: NaN })
   /** (item 1225) how much of his idle sway he has (eased out at his cook table for the plate, and back in after) */
   const swayK = useRef(1)
-  const st = useRef({ last: 0, phase: 0, rounds: 0, t: 0, x: 0, z: 0, yaw: 0, stride: 0, blinkAt: 2, blinks: 0, y: 0, vy: 0, ground: 0, probeAt: -1, probeX: 0, probeZ: 0, probeEdit: false })
+  const st = useRef({ last: 0, phase: 0, rounds: 0, t: 0, x: 0, z: 0, yaw: 0, stride: 0, blinkAt: 2, blinks: 0, y: 0, vy: 0, ground: 0, probeAt: -1, probeX: 0, probeZ: 0, probeEdit: false, daisWas: false })
   // (item 659 d: his making way for those walking near him on his way)
   const giving = useRef(newGiving())
   /** (item 1456) how fast he turned the frame before (`rate`, rad/s), whatever at, and where he faced as it was drawn: through his own eyes,
@@ -2016,13 +2043,15 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   // (in development: the walk's tests, to ask where he may step (tests/e2e))
   if (import.meta.env.DEV) Object.assign(window, { __drive: { onRound, onGate, kitchenDeep, segs: () => gateWays.current?.segs ?? null } })
   /** the floor under (x, z) of his frame, in his frame: the kitchen's raised floor or the customers' (roasting/kitchen's floorAt, in
-   * Roasting's frame), the boards on it as at his place */
+   * Roasting's frame), the boards on it as at his place. (Item 1457: by the dais, as high as his round bottom lets him be there with none of it in
+   * its edge (daisGround), up onto it a little at a time as he comes to it, not up its whole height in a frame as his middle's over it, his front
+   * 8 cm into it till then; on the boards as ever, the dais's and the customers' floor's alike: each 8 mm over its block, guestbar/floors'
+   * FloorPiece) */
   const groundAt = (m: THREE.Object3D, x: number, z: number) => {
     const f = BOSS_BED.frame, p = m.parent
     if (!f || !p) return 0
-    const q = f.worldToLocal(p.localToWorld(DRIVE_V.set(x, 0, z)))
-    q.y = floorAt(q) + DRIVE_BOARDS
-    return p.worldToLocal(f.localToWorld(q)).y
+    daisIn(f, p)
+    return daisGround(x, z) + DAIS_BOARDS.y - DAIS_STAND.top
   }
   /** (item 637) the business day whose night he last went up for (once a night) */
   const nightGone = useRef(-1)
@@ -2626,6 +2655,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     if (import.meta.env.DEV) { root.userData.st = s; root.userData.gait = waddle.current }
     const m = mover.current, b = body.current
     if (!m || !b) return
+    DAIS_ON.on = false
     const edit = getEdit().on
     // (the shop opening or shutting: he starts his round over, from his place)
     const shutting = SHOP_WAS.open && !open
@@ -3356,7 +3386,12 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         }
         s.stride += p.distanceTo(was)
         // (item 1404: none of him in the wooden step at his place, going out over its edge or coming home up it)
-        s.x = p.x; s.z = p.z; s.y = Math.max(p.y, onHisStep(aisle, p.x, p.z, wsc))
+        // (item 1457: on the floor's level, the customers' or the kitchen's dais, as high as his round bottom lets him be there with none of it in
+        // the dais's edge (daisGround): his way's height it was, straight from a point on the one to the next on the other, and his front went
+        // into the edge as he came up to it, his back as he stepped down off it, 2 to 4.7 cm, as far out as a little over his foot's width)
+        const fw = BOSS_BED.frame && m.parent && !(stairBack > 0) ? (daisIn(BOSS_BED.frame, m.parent), floorWay(bd.pts, bd.d)) : -1
+        if (fw >= 0) { DAIS_ON.on = true; DAIS_ON.up = fw; DAIS_ON.keys = false }
+        s.x = p.x; s.z = p.z; s.y = Math.max(fw >= 0 ? daisGround(p.x, p.z, 1, fw) : p.y, onHisStep(aisle, p.x, p.z, wsc))
         // (and stepped off his way for one coming at him, his feet going with it)
         const sidled = m.parent ? stepAsideNow(m.parent, p, giving.current, s, dt) : 0
         if (sidled > 0) { s.stride += sidled; bedSpeed = Math.max(bedSpeed, sidled / Math.max(dt, 1e-4)) }
@@ -4059,8 +4094,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // (the notch's step under him only in the notch, on its stretch of his round's line (his place to its mouth): `out` is how far along its
     // mouth's way he is, anywhere, and walked by the keys or put down out of it (item 748; item 652's let-go too), along the aisle at the
     // kitchen's side counter it had him stand the step's height over the floor there)
-    if (deck && out < deck.to && onRound(s.x, s.z, true)) s.ground = deck.h
-    else if (driving) s.ground = groundAt(m, s.x, s.z)
+    // (item 1457: walked by the keys, by the dais its edge's slope as his round bottom has it, frame after frame: `slope`)
+    const onDeck = !!deck && out < deck.to && onRound(s.x, s.z, true), slope = driving && !onDeck && s.daisWas
+    s.daisWas = driving && !onDeck
+    if (onDeck) s.ground = deck!.h
+    else if (driving) { s.ground = groundAt(m, s.x, s.z); DAIS_ON.on = true; DAIS_ON.up = DAIS_BOARDS.y - DAIS_STAND.top; DAIS_ON.keys = true }
     else if (speed > 0) s.ground = 0
     // (looked for again only when it may have changed: he's stopped somewhere new, or the editor's on (anything under him may be moved) or
     // has just gone off; standing at his place all through business, it was five rays a second through the room for the same answer)
@@ -4118,6 +4156,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     if (kk.jump) { kk.jump = false; if (!bedOn && !carry.current && !OWNER_OUT.on && canJump(s.y, s.ground, s.vy)) s.vy = DRIVE.jump / scale }
     // (walked by the keys, his height his own (a jump, a step down): not held to the floor as on his round's walk)
     if (speed > 0 && !driving) { s.y += (s.ground - s.y) * Math.min(1, dt * 14); s.vy = 0 }
+    // (item 1457: on his feet down the dais's edge, as low each frame as his round bottom lets him be (groundAt): not let drop off it through the air
+    // each time as off a step, a little bounce as he landed)
+    else if (slope && s.vy === 0 && s.y > s.ground && s.y - s.ground < DAIS_FOLLOW) s.y = s.ground
     else if (s.y > s.ground + 1e-4 || s.vy > 0) {
       s.vy -= (9 / scale) * dt
       s.y += s.vy * dt
@@ -4180,6 +4221,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       if (d) {
         const street = CAT_FEED.groundW && m.parent ? m.parent.worldToLocal(m.getWorldPosition(FEET).setY(CAT_FEED.groundW(FEET))).y : s.y
         over = overTread(((s.x - d.at.x) * d.out.x + (s.z - d.at.z) * d.out.z) / (u * u), (s.y - d.at.y) / u, (street - d.at.y) / u)
+      } else if (BOSS_BED.frame && m.parent) {
+        // (item 1457: by the dais's edge, his middle off it, up over the customers' floor as his round bottom has him there: his shadow on that floor,
+        // not up at his feet over it; walked by the keys, as far down as the customers' floor's boards, his feet's height there)
+        daisIn(BOSS_BED.frame, m.parent)
+        if (DAIS_ON.on && !overDais(DAIS_STAND, s.x, s.z)) over = Math.max(0, s.y - DAIS_FLOOR.y - (DAIS_ON.keys ? DAIS_BOARDS.y - DAIS_STAND.top : 0))
       }
       shade.current.position.y = -over * u; shade.current.scale.setScalar(shadeSize(over))
     }
@@ -4217,7 +4263,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // as he leant in over it. Not as he's bent below, over his futon, at the shrine or by the cat, nor sat at the till.
     // Item 1366: on the stair, his hop a tread is his step up; item 1440: his bounce less and less coming to it, not cut off in the doorway)
     const onFeet = !bedOn || (bd.phase !== 'lay' && bd.phase !== 'rise' && bd.phase !== 'pray' && bd.phase !== 'cat' && bd.phase !== 'till')
-    b.position.y = Math.max(bob, onFeet ? footLift(b.rotation.x, b.rotation.z, b.scale.x, b.scale.y) : 0) * bounceLeft(stairBack)
+    // (item 1457: and by the kitchen's dais, up off where he stands (that's for him upright: daisGround, groundAt) as much more as has none of him in its
+    // edge as he's leant, rocked and squashed just now (game/world/daisEdge's daisNeed): leant into his run up to it, his front went 6 cm lower)
+    b.position.y = Math.max(Math.max(bob, onFeet ? footLift(b.rotation.x, b.rotation.z, b.scale.x, b.scale.y) : 0) * bounceLeft(stairBack), onFeet ? daisLift(m, s, b) : 0)
     // (item 1440: leant by the staff's door and the stair's foot, rocked onto the back of his round foot (leant forward, its front), not about
     // its middle: up off the floor by as much of it as was in it, his futon with him (futonHeld))
     const stairDoor = stairOn ? staffDoorOf(m) : null

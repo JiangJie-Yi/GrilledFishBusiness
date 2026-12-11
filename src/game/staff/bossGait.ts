@@ -40,7 +40,7 @@ export const squashOf = (g: Gait) => Math.abs(Math.cos(g.ph)) * SQUASH * g.walk
  * measured (tests/e2e/_gait1441.mjs outside git; stairWay's STAIR_HEEL is the ball round them). Leant a little he's on the flat of its middle;
  * past 0.12 the first of them comes down under it
  */
-const FOOT = [[0.08, 0.0099], [0.155, 0.0372], [0.21, 0.0868]] as const
+export const FOOT = [[0.08, 0.0099], [0.155, 0.0372], [0.21, 0.0868]] as const
 /**
  * How much higher than his feet's height he has to stand, leant `lean` forward and rocked `rock` to a side (radians, as three turns about x and
  * z), `wide` and `tall` times his own size, for none of his foot to be in the floor. Turned about its middle and no more, its front went up to
