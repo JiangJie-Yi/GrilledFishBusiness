@@ -11,6 +11,7 @@ import { signTexture } from '@/scene/props/signFont'
 import { paintShikigami, SHIKI_ATLAS, SHIKI_LETTERS, SHIKI_SIZE, shikiSideOf } from '@/shops/grill/decor/shikigami'
 import { DRAWER_HELD, setTissues, tissuesAt, SHIKI, SHIKI_MID, SETTING_OFF } from '@/shops/grill/bar'
 import { DISHES_ASIDE } from '@/shops/grill/guestbar/dishAside'
+import { crumpleAt, newCrumple } from '@/game/service/barWipe'
 import { BOX_SHEETS } from '@/game/stock/tissues'
 import { getEdit, positionOf, useEditSel, type V3 } from '@/shops/grill/edit'
 import { useCarriedFrame } from '@/shops/grill/guestbar/carried'
@@ -189,7 +190,7 @@ function ShikiPapers() {
   const papers = useRef<THREE.InstancedMesh>(null)
   const stains = useRef<THREE.InstancedMesh>(null)
   const n = SHIKI_HOMES.length
-  const at = useMemo(() => ({ m: new THREE.Matrix4(), t: new THREE.Matrix4(), s: new THREE.Matrix4(), r: new THREE.Matrix4(), key: '', mids: 0 }), [])
+  const at = useMemo(() => ({ m: new THREE.Matrix4(), t: new THREE.Matrix4(), s: new THREE.Matrix4(), r: new THREE.Matrix4(), c: newCrumple(), key: '', mids: 0 }), [])
   useFrame(() => {
     const P = papers.current, S = stains.current
     if (!P || !S) return
@@ -231,15 +232,15 @@ function ShikiPapers() {
         stain = null
       } else if (w && w.off > 0) {
         // (item 1186: the old one crumpled up: gathered in toward its middle, one way faster than the other and crinkling as it goes, lifted a
-        // little in the hands and turned; gone into its ball, grown at its middle (GuestBar3D), at the end)
+        // little in the hands and turned; gone into its ball, grown at its middle (GuestBar3D), at the end. Item 1482: gathered in flat on the
+        // bar first, off the chopstick rest that stands on it, and only then lifted and turned: game/service/barWipe's crumpleAt)
         const k = w.off
         if (k >= 1) paper = NONE
         else {
-          const e = k * k * (3 - 2 * k)
-          const sx = 1 - 0.92 * e + 0.05 * Math.sin(k * 31) * e, sz = 1 - 0.85 * e + 0.06 * Math.sin(k * 23 + 1) * e
-          at.t.makeTranslation(0, 0.03 * e, 0)
-          at.r.makeRotationY((i % 2 ? 1 : -1) * 0.6 * e)
-          at.s.makeScale(Math.max(0.03, sx), 1, Math.max(0.03, sz))
+          const c = crumpleAt(k, at.c)
+          at.t.makeTranslation(0, c.lift, 0)
+          at.r.makeRotationY((i % 2 ? 1 : -1) * c.turn)
+          at.s.makeScale(c.sx, 1, c.sz)
           paper = at.m.copy(SHIKI_HOMES[i]).multiply(at.t).multiply(at.r).multiply(at.s).clone()
         }
         stain = used && k < 1 ? paper : null

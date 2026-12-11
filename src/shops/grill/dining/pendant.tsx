@@ -8,7 +8,8 @@ import { getLights } from '@/scene/render/lightsStore'
 import { AnchoredLight } from '@/scene/render/AnchoredLight'
 import { QUALITY } from '@/scene/render/quality'
 import { lampLit } from '@/shops/grill/decor/lampShades'
-import { nightGlow } from './ambient'
+import { nightGlow, skyNow } from './ambient'
+import { pendantByHour } from '@/game/world/indoorTone'
 import { INK, WALL_H, ROOM_K } from './base'
 import { GLOW } from './shrine'
 
@@ -207,14 +208,20 @@ const LANTERN_SHADE_TATEWAKU = lampLit(new THREE.MeshBasicMaterial({ color: '#ff
  * of lights never changes: every material would be compiled again), its strength alone changed; casts no shadow; not at the lowest quality
  */
 const PENDANT_LIGHT = 4
+// (item 1473: its strength and reach by the part of the day (game/world/indoorTone's pendantByHour): weak by day beside the daylight, its
+// orange had the day looking like evening; by night a little stronger and reaching further, the tables between the lamps out of the dark)
 function PendantLight({ y }: { y: number }) {
   const lamp = useRef<THREE.PointLight | null>(null)
   useFrame(() => {
     const l = lamp.current
-    const want = getLights().on ? PENDANT_LIGHT : 0
-    if (l && l.intensity !== want) l.intensity = want
+    if (!l) return
+    const hour = pendantByHour(skyNow())
+    const want = getLights().on ? PENDANT_LIGHT * hour.share : 0
+    if (l.intensity !== want) l.intensity = want
+    if (l.distance !== hour.reach) l.distance = hour.reach
   })
-  return <AnchoredLight light={lamp} position={[0, y, 0]} color="#ffb46a" intensity={getLights().on ? PENDANT_LIGHT : 0} distance={3.4} decay={2} />
+  const first = pendantByHour(skyNow())
+  return <AnchoredLight light={lamp} position={[0, y, 0]} color="#ffb46a" intensity={getLights().on ? PENDANT_LIGHT * first.share : 0} distance={first.reach} decay={2} />
 }
 /** (item 492) the pendant lamps' own parts made once for them all (each lamp made its own of every one: six of each the same), and their
  * rings and loop drawn as one (StaticBatch plain): nine draws a lamp were six. (Item 1270) Their cords drawn all at once with their light
