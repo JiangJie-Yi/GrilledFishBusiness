@@ -20,6 +20,7 @@ import { DoorBambooHit, DoorBambooSway } from '@/shops/grill/decor/BarFurnish'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { DoorRain } from './doorRain'
 import { GRAVEL_Y } from './ground'
+import { MenuBoard } from './menuBoard'
 import { StoneLantern, StoneLanternLight } from './stoneLantern'
 import { LanternRound } from './lanternRound'
 import { BinFlood, DoorCam } from './frontWatch'
@@ -49,6 +50,10 @@ const DOOR_BAMBOO_SAYS = nameOver('【門口植栽】青竹', '燒杉木箱裡�
 // (tests/e2e/_lanternclip1344.mjs, outside git); here it's clear of both by 5 mm)
 const STONE_LANTERN_AT: [number, number, number] = [-0.903, -0.466, 0.709]
 const STONE_LANTERN_K = 0.7
+/** (item 1498, the owner's 「門口外可以放一個菜單」) where the menu board stands out before the door (menuBoard.tsx: 0.97 tall, 0.57 across, its
+ * feet 0.46 apart front to back), and its turn: on the gravel left of the stone lantern (its feet 3 mm into it) */
+const MENU_BOARD_AT: [number, number, number] = [-1.62, GRAVEL_Y, 0.915]
+const MENU_BOARD_TURN = 0.35
 /** (item 1007: pointed at, the fish lantern said nothing of its own, and the pointer went through it to the shrine's lamp inside the shop) */
 const FISH_LANTERN_SAYS = nameOver('【門口】魚燈', '圓燈籠下吊著一條紙魚，跟門口兩盞長提灯一起亮，告訴街上的人這裡是烤魚店')
 
@@ -300,6 +305,12 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
         <group position={STONE_LANTERN_AT} scale={STONE_LANTERN_K}><StoneLantern /></group>
         {/* (item 1317: as wide round as its base's corners are, its base drawn in) */}
         <group position={[STONE_LANTERN_AT[0], GRAVEL_Y, STONE_LANTERN_AT[2]]}><BlobShadow r={0.23} /></group>
+      </Movable>
+      {/* (item 1498: the menu board out before the door, the menu chalked on it (menuBoard.tsx); a soft shadow on the ground under it, as the
+          stone lantern's) */}
+      <Movable id="menuboard" label="門口菜單看板" ground={MENU_BOARD_AT[1]}>
+        <group position={MENU_BOARD_AT} rotation-y={MENU_BOARD_TURN}><MenuBoard /></group>
+        <group position={MENU_BOARD_AT}><BlobShadow r={0.3} /></group>
       </Movable>
       {/* (item 1401: its light on the gravel, the steps and the building's foot round it, flickering with its candle) */}
       <StoneLanternLight />
