@@ -48,7 +48,9 @@ const DOOR_BAMBOO_SAYS = nameOver('【門口植栽】青竹', '燒杉木箱裡�
 // (item 1344, the owner's 「移動後，然後 Reset」, his panel at X -0.050, Z -0.050, the same turn: 0.050 in toward the building as he had it, but
 // 0.030 nearer the steps, not his 0.050: there its base ran 1.3 to 1.5 cm into the first stone step's side and over the gravel's edge
 // (tests/e2e/_lanternclip1344.mjs, outside git); here it's clear of both by 5 mm)
-const STONE_LANTERN_AT: [number, number, number] = [-0.903, -0.466, 0.709]
+// (item 1499, the owner's 「然後Reset」 once more, his panel at X 0.050, Z 0.040, the same turn: 0.050 back out toward the street and 0.040
+// away from the steps, as he had it)
+const STONE_LANTERN_AT: [number, number, number] = [-0.943, -0.466, 0.759]
 const STONE_LANTERN_K = 0.7
 /** (item 1498, the owner's 「門口外可以放一個菜單」) where the menu board stands out before the door (menuBoard.tsx: 0.97 tall, 0.57 across, its
  * feet 0.46 apart front to back), and its turn: on the gravel left of the stone lantern (its feet 3 mm into it) */

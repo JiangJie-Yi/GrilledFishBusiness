@@ -596,6 +596,9 @@ const RELAIDS: [string, string[]][] = [
   // (item 1382, the owner's 「請將零錢盤移至平板後方」: the change tray put on the walnut stand before the tablet's back (BASES), turned with
   // its lettering to the customer: what was kept for it dropped once)
   ['jgs-edit-relaid-74', ['till-tray']],
+  // (item 1499, the owner's 「然後Reset」 over the stone lantern's panel (X 0.050, Z 0.040): where he had it made its place (entrance.tsx's
+  // STONE_LANTERN_AT): what was kept for it dropped once more)
+  ['jgs-edit-relaid-75', ['stonelantern']],
 ]
 const relaidDue = RELAIDS.filter(([k]) => { try { return !localStorage.getItem(k) } catch { return false } })
 const relaid = !relaidDue.length

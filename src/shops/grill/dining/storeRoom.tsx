@@ -555,6 +555,12 @@ const END_IN = -FRIDGE_GAP + 0.006
 const END_SPLIT = WC_ROOM.D + WC_T + 0.002
 /** where the short end's cap begins (item 1069): over the men's room's far corner post, 5 mm over the men's end wall's cap's end (D + 0.01) */
 const END_CAP_FROM = WC_ROOM.D + 0.005
+/** (item 1497) the band along the top of its far end wall on the stock room's side, under the cap: how thick (its face 4 mm proud of the
+ * wall's face, as the head over the fridges is of the shop's wall's outer face; its back a millimetre behind that face, not in its plane),
+ * how far its top goes up into the caps over it (the men's room's end wall's, its foot `top`; the short end's, 3 mm higher) */
+const BAND_T = 0.005, BAND_INTO = 0.005
+/** (item 1497) how far the short end's cap runs past the wall's end at the room's open back: 3 mm (1 cm before, a lip over the end) */
+const END_CAP_PAST = 0.003
 const stopHere = (e: { stopPropagation: () => void }) => e.stopPropagation()
 export function StoreRoom({ door, room, deep, fridges }: { door: [number, number]; room: [number, number]; deep: number; fridges: [number, number][] }) {
   // (its walls' tops: their caps level with the head over the fridges (item 745): 0.3 over its doorway's height before, 10 cm under it)
@@ -572,7 +578,9 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
   const frame = useMemo(() => {
     const ops = [...fridges].sort((p, q) => p[0] - q[0])
     if (!ops.length) return null
-    const headY = FRIDGE.H + 0.012 - 0.003, headTop = BACK_TOP
+    // (its top a millimetre under BACK_TOP (item 1497): at the far end it runs on under the men's room's end wall's cap, whose top is
+    // BACK_TOP, the two tops in one plane there)
+    const headY = FRIDGE.H + 0.012 - 0.003, headTop = BACK_TOP - 0.001
     const posts: [number, number][] = []
     // (and where two stand side by side, the gap between their cabinets (3 cm) filled at their backs with a strip of their own black, as
     // built-in coolers are: open, the shop's light showed through it from the stock room in a bright line, and the stock room from the shop)
@@ -752,6 +760,18 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
             <boxGeometry args={[WALL_OUT + 0.004 - 0.002, frame.headTop - frame.headY, frame.z1 - frame.z0 - 0.004]} /><meshToonMaterial color="#35200f" />
           </mesh>
         )}
+        {/* (item 1497, the owner's 「這邊要接好」, two red rings along the far end wall's top from over the stock room's open back, the wall
+            TV under them: in the corner by the fridges the wall's cap (the men's room's end wall's, 3 cm) ran into the side of the head
+            over the fridges, 5.5 cm, its foot 2.6 cm under the cap's, the head's side showing down past the cap's front to the plaster: two
+            beams of two depths butted in the corner. The far end's top as deep as the head now on the stock room's side: a band of the
+            head's wood under the cap, its foot the head's (a millimetre up, its foot not in one plane with the head's where it starts 2 mm
+            into the head's side), its face 4 mm proud of the wall's as the head's is, the cap's front 2 mm proud of it as the caps are of
+            the plaster; along to the short end, and on along that (with it, below: hidden with it from past the men's room's end)) */}
+        {frame && (
+          <mesh position={[(WALL_OUT + 0.002 + END_SPLIT) / 2, (frame.headY + 0.001 + top + BAND_INTO) / 2, zE - 0.005 - BAND_T / 2]}>
+            <boxGeometry args={[END_SPLIT - WALL_OUT - 0.002, top + BAND_INTO - frame.headY - 0.001, BAND_T]} /><meshToonMaterial color="#35200f" />
+          </mesh>
+        )}
         {/* (the doorway's lintel taken away (item 821, the owner's 「這個也拿除」: a dark bar 7 cm high over the opening, 3.5 cm proud of the wall
             into the shop, seen as a strip over the noren and as a ledge from above): the small wall's plaster down to the opening instead) */}
         {/* (and over it, up to the head over the whole stretch (item 562), a small wall (小壁) of the room's plaster, as a framed wall has (on
@@ -838,9 +858,16 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
               across where the caps either side are 8.4, a pale line of plaster between): from over that post, 5 mm over the men's end
               wall's cap's end, so the dark line along the walls' tops runs on unbroken; 3 mm up, so its top isn't in one plane with theirs
               (as the wing's cap over the rooms', WcWing)) */}
-          <mesh position={[(END_CAP_FROM + deep + 0.01) / 2, top + 0.003 + WC_CAP / 2, zE + WC_T / 2]}>
-            <boxGeometry args={[deep + 0.01 - END_CAP_FROM, WC_CAP, WC_T + 0.024]} /><meshToonMaterial color="#2e1c10" />
+          {/* (item 1497, the owner's 「這邊要接好」, a red ring round its end at the room's open back: the cap ran 1 cm on past the wall's end, a
+              lip over it; 3 mm past it now, the band under it 1 mm) */}
+          <mesh position={[(END_CAP_FROM + deep + END_CAP_PAST) / 2, top + 0.003 + WC_CAP / 2, zE + WC_T / 2]}>
+            <boxGeometry args={[deep + END_CAP_PAST - END_CAP_FROM, WC_CAP, WC_T + 0.024]} /><meshToonMaterial color="#2e1c10" />
           </mesh>
+          {frame && (
+            <mesh position={[(END_SPLIT + deep + 0.001) / 2, (frame.headY + 0.001 + top + BAND_INTO) / 2, zE - 0.005 - BAND_T / 2]}>
+              <boxGeometry args={[deep + 0.001 - END_SPLIT, top + BAND_INTO - frame.headY - 0.001, BAND_T]} /><meshToonMaterial color="#35200f" />
+            </mesh>
+          )}
         </StaticBatch>
       </HiddenFromBehind>
       </EditBlock>
