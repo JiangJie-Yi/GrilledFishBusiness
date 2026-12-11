@@ -1,9 +1,10 @@
 // (item 1452) The owner's hands drawn in before his belly through the bar's gates and past what stands by them (game/staff/gateHands has when, and
 // where to), in the shop: each gate's doorway as it lies in the world, and what stands beside his way to it, as the crew's kitchen routes know it
 // (bar's KITCHEN_ROUTE). For both figures of him: his own (Boss) and the one out on the floor's jobs in his stead (guestbar/ownerWalker).
+// (Item 1500) and through the way in's sliding door, out to a cat at it or to light the stone lantern, and in again.
 import * as THREE from 'three'
-import { BESIDE, feelBeside, gateHandAt, gateLane, stepGateHands, swingLeft, type GateHands, type GateLane } from '@/game/staff/gateHands'
-import { BAR_BASE_Z, BAR_GATES, BOSS_BED, FIRE_SHIFT, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, KITCHEN_ROUTE, gateOf } from '@/shops/grill/bar'
+import { BESIDE, feelBeside, gateHandAt, gateLane, slideLane, stepGateHands, swingLeft, type GateHands, type GateLane } from '@/game/staff/gateHands'
+import { BAR_BASE_Z, BAR_GATES, BOSS_BED, DOOR_LANE, FIRE_SHIFT, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, KITCHEN_ROUTE, doorAt, gateOf } from '@/shops/grill/bar'
 import { positionOf } from '@/shops/grill/edit'
 import { fromBar } from '@/shops/grill/roasting/kitchen'
 import { OWNER_WAY } from './ownerWay'
@@ -12,14 +13,23 @@ import { OWNER_WAY } from './ownerWay'
 const DOORS = { frame: null as THREE.Object3D | null, lanes: [] as GateLane[], felt: [] as number[] }
 /** where a gate's leaf hangs across its counter's base (roasting/barGate), with however far it's been moved by hand, from the doorway's middle out */
 const leafOut = (k: number) => (BAR_BASE_Z[0] + BAR_BASE_Z[1]) / 2 - 0.08 - positionOf(`gate${k}`)[2]
+/** (item 1500) the way in's sliding door (bar's doorAt: its frame, the bar's units): how far either side of its leaves' line (DOOR_LANE.line)
+ * its frame's posts reach (blender/genkandoor.py's GenkanDoorFrame, 0.338 to 0.43 out; the leaves between) */
+const SLIDE_DEEP = 0.07
 function lanesIn(f: THREE.Object3D) {
   f.updateWorldMatrix(true, false)
-  return BAR_GATES.map((gate, k) => {
-    const c = GRILL_COUNTERS[k], mid = gateOf(c, gate).mid.setY(0), world = (v: THREE.Vector3) => f.localToWorld(fromBar(v)).setY(0)
+  const world = (v: THREE.Vector3) => f.localToWorld(fromBar(v)).setY(0)
+  const gates = BAR_GATES.map((gate, k) => {
+    const c = GRILL_COUNTERS[k], mid = gateOf(c, gate).mid.setY(0)
     const m = world(mid), out = world(mid.clone().sub(c.lay)).sub(m), off = world(mid.clone().addScaledVector(c.along, gate.end)).sub(m)
     const o = out.length(), a = off.length()
     return gateLane(m.x, m.z, out.x / o, out.z / o, off.x / a, off.z / a, leafOut(k) * o, gate.leaf * a)
   })
+  // (item 1500: and the way in's sliding door, its open way's middle, after the gates)
+  const cs = GRILL_COUNTERS, m = world(doorAt(cs, DOOR_LANE.x, DOOR_LANE.line))
+  const out = world(doorAt(cs, DOOR_LANE.x, DOOR_LANE.line + 1)).sub(m), off = world(doorAt(cs, DOOR_LANE.x + 1, DOOR_LANE.line)).sub(m)
+  const o = out.length(), a = off.length()
+  return [...gates, slideLane(m.x, m.z, out.x / o, out.z / o, off.x / a, off.z / a, SLIDE_DEEP * o)]
 }
 
 /** felt for again as he walks up to a doorway, if it's been this long (ms): a piece may have been moved in the meantime */
@@ -42,8 +52,9 @@ function taken(x: number, z: number) {
 export function atGates(h: GateHands, x: number, z: number, rx: number, rz: number, free: boolean, dt: number, going = true, before = false, squeeze = false) {
   const f = BOSS_BED.frame
   if (f && DOORS.frame !== f) { DOORS.frame = f; DOORS.lanes = lanesIn(f); DOORS.felt = DOORS.lanes.map(() => -Infinity) }
-  // (only as he walks there: by then the way he's on has had the kitchen's pieces looked at, all of them in)
-  if (f && KITCHEN_ROUTE.inside && (h.vx !== 0 || h.vz !== 0)) for (let k = 0; k < DOORS.lanes.length; k++) {
+  // (only as he walks there: by then the way he's on has had the kitchen's pieces looked at, all of them in; the bar's gates, not the way in's
+  // door after them: what's by that isn't the kitchen's)
+  if (f && KITCHEN_ROUTE.inside && (h.vx !== 0 || h.vz !== 0)) for (let k = 0; k < BAR_GATES.length; k++) {
     const lane = DOORS.lanes[k], dx = x - lane.x, dz = z - lane.z, out = dx * lane.outX + dz * lane.outZ
     if (Math.abs(dx * lane.offX + dz * lane.offZ) > BY_LINE || out > lane.reach * 2 || out < -BESIDE.back - BY_LINE) continue
     const now = performance.now()

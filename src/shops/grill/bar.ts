@@ -17,7 +17,7 @@ import { newDrain, pour } from '@/game/world/drain'
 import type { HearthRole } from '@/game/kitchen/hearthGuard'
 import { glowLeave, glowOnly, HOVER } from '@/scene/interact/hoverGlow'
 import { aimTip, figureCursorOn, setTip } from '@/scene/interact/hoverTip'
-import { openingFloat, payCash, type DrawerCash, type Tab } from '@/game/money/till'
+import { openingFloat, payCash, topUp, type DrawerCash, type Tab } from '@/game/money/till'
 import { treatOf, type CalmKind } from '@/game/guests/calm'
 import { LOW_FULL, RACK_FULL, type Dryer, type Drain } from '@/game/service/plates'
 import { cabinetAtStart, noWares, type Wares } from '@/game/service/ware'
@@ -740,8 +740,10 @@ export const FRIDGE_REARS: ({ leaf: THREE.Object3D; restX: number; slide: number
  * player's slid its back's doors open from the stock room (item 614, the owner's 「是用拉門式的，這邊可以互動」); and (item 1147) its back's
  * outer door: `rearBy` how far along its way the stock keeper has it with his back (null: its own run), `rearRun` its way across in the
  * world (DiningRoom's fridge keeps it)) */
-export const FRIDGE_STATE = [{ passing: 0, stocker: false, open: false, rear: 0, rearOpen: false, rearBy: null as number | null, rearRun: 0 },
-  { passing: 0, stocker: false, open: false, rear: 0, rearOpen: false, rearBy: null as number | null, rearRun: 0 }]
+// (`swing`: how far its front pair have swung open, 0 shut to 1 wide (item 1380: DiningRoom's FridgeDoor keeps it; the owner steps in between
+// them for a drink of his own once they're wide))
+export const FRIDGE_STATE = [{ passing: 0, stocker: false, open: false, rear: 0, rearOpen: false, rearBy: null as number | null, rearRun: 0, swing: 0 },
+  { passing: 0, stocker: false, open: false, rear: 0, rearOpen: false, rearBy: null as number | null, rearRun: 0, swing: 0 }]
 /**
  * (item 615, the owner's 「然後冰箱也有溫度可以調整，門開太久溫度會上升」) each drink fridge's thermostat (game/fridgeTemp): its setting (kept in
  * the browser, `jgs-drinkfridge-temp-1`: not the drinks' own key), the inside's temperature as it drifts (DiningRoom's fridge keeps it), and
@@ -1251,8 +1253,14 @@ export function payIn(guest: number, amount: number, card: boolean, tender = amo
   if (TILL_CASH.paid.has(guest)) return
   TILL_CASH.paid.add(guest)
   if (TILL_CASH.paid.size > 64) TILL_CASH.paid.delete(TILL_CASH.paid.values().next().value as number)
-  // (cash: the note they handed over into the drawer, their change out of it (game/till's payCash, item 210))
-  if (!card) TILL_CASH.drawer = payCash(TILL_CASH.drawer, amount, tender)
+  // (cash: the note they handed over into the drawer, their change out of it (game/till's payCash, item 210); item 1414: the drawer short
+  // of the coins for it, a note changed for coins from the spare money in the stand's drawer first (it ran out some eight cash bills in,
+  // and every cash customer after found the money exactly), and a coin's cup left low after, brought up again from there the same way)
+  if (!card) {
+    TILL_CASH.drawer = payCash(TILL_CASH.drawer, amount, tender, true)
+    const up = topUp(TILL_CASH.drawer)
+    if (up) TILL_CASH.drawer = up.drawer
+  }
   TILL_CASH.onPaid?.(guest, amount, card)
 }
 /** the dish racks' plates (game/plates): how many are on them (all the shop's but those out at the seats, in the sink, or being carried) */

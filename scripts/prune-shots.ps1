@@ -9,10 +9,16 @@ param([int]$KeepDays = 3, [int]$DoneHours = 12, [switch]$DryRun)
 # item is the number its name ends in (till1213: 1213), finished when its row in TASKS.md says so (its status starting 完成) or it's been
 # moved to docs/archive/TASKS-done.md; kept while a picture in it is named for an item still open (emblem1228's before1246-*: another
 # item's before-shots).
+# (item 1505, the owner's 「專案越來越肥」 again on 12-12, the project at 4.62 GB: 1.59 GB of it these, 1.4 GB of that finished items' folders
+# this had never taken: its item's number not at its name's end (1409till, close1349shot), or a number in a picture's name read as an open
+# item's (after-0.800-d: 800, perch-004: 4). Now the one number in the folder's name wherever it is, and of the pictures' names none that's
+# part of a decimal or begins with 0. And the shots in the worktrees the app keeps inside the project (.claude/worktrees/<name>/shots: a
+# window's own copy of it, its probes writing there, 0.85 GB then), by the same rules.)
 # Prints one line: how many files and MB went (how many finished items' folders), how many couldn't (a file in use is left where it is).
 $Proj = Split-Path -Parent $PSScriptRoot
-$Root = Join-Path $Proj 'shots'
-if (-not (Test-Path -LiteralPath $Root)) { '0 files, 0 MB (no shots folder)'; exit 0 }
+$Roots = @(@(Join-Path $Proj 'shots') + @(Get-ChildItem -LiteralPath (Join-Path $Proj '.claude\worktrees') -Directory -Force -ErrorAction SilentlyContinue |
+  ForEach-Object { Join-Path $_.FullName 'shots' }) | Where-Object { Test-Path -LiteralPath $_ })
+if (-not $Roots.Count) { '0 files, 0 MB (no shots folder)'; exit 0 }
 Add-Type -AssemblyName Microsoft.VisualBasic
 $FS = [Microsoft.VisualBasic.FileIO.FileSystem]
 $UI = [Microsoft.VisualBasic.FileIO.UIOption]::OnlyErrorDialogs
@@ -34,14 +40,14 @@ foreach ($list in 'docs\archive\TASKS-done.md', 'TASKS.md') {
   }
 }
 $files = 0; $bytes = 0; $failed = 0; $items = 0
-foreach ($e in Get-ChildItem -LiteralPath $Root -Force) {
+foreach ($e in @($Roots | ForEach-Object { Get-ChildItem -LiteralPath $_ -Force })) {
   if ($e.PSIsContainer) {
     $all = @(Get-ChildItem -LiteralPath $e.FullName -Recurse -File -Force)
     $old = @($all | Where-Object { $_.LastWriteTime -lt $cut })
     # (a finished item's, nothing written in it lately, nothing in it for an item still open: all of it)
-    if ($all.Count -gt $old.Count -and $e.Name -match '(\d{3,4})$' -and $done.ContainsKey([int]$Matches[1]) -and
+    if ($all.Count -gt $old.Count -and $e.Name -match '^\D*(\d{3,4})\D*$' -and $done.ContainsKey([int]$Matches[1]) -and
         -not @($all | Where-Object { $_.LastWriteTime -ge $idle }).Count -and
-        -not @($all | ForEach-Object { [regex]::Matches($_.FullName.Substring($e.FullName.Length), '(?<!\d)\d{3,4}(?!\d)') } |
+        -not @($all | ForEach-Object { [regex]::Matches($_.FullName.Substring($e.FullName.Length), '(?<!\d|\d\.)[1-9]\d{2,3}(?!\d|\.\d)') } |
           Where-Object { $open.ContainsKey([int]$_.Value) }).Count) {
       $old = $all; $items++
     }
@@ -77,7 +83,7 @@ foreach ($e in Get-ChildItem -LiteralPath $Root -Force) {
   }
 }
 if (-not $DryRun) {
-  Get-ChildItem -LiteralPath $Root -Recurse -Directory -Force | Sort-Object { $_.FullName.Length } -Descending |
+  Get-ChildItem -LiteralPath $Roots -Recurse -Directory -Force | Sort-Object { $_.FullName.Length } -Descending |
     Where-Object { -not (Get-ChildItem -LiteralPath $_.FullName -Force) } | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force }
 }
 "{0} files, {1:N0} MB to the Recycle Bin{2} ({5} finished items' folders), {3} left (in use); older than {4:yyyy-MM-dd}" -f $files, ($bytes / 1MB), $(if ($DryRun) { ' (dry run)' } else { '' }), $failed, $cut, $items
