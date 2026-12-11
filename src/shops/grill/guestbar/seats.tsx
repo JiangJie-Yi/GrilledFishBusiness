@@ -100,6 +100,9 @@ export type Shown = { payK?: number;
    * it, eased in their own time: shown as it's set (GuestBar3D's facings), not turned toward a frame at a time (at most 6 rad a second of the
    * world's: a half turn on the spot took a second of theirs at x2, and they walked off still turned to the cupboard, their head in its flowers) */
   shoeTrip?: ShoeTrip; faceOwn?: boolean
+  /** (item 1501) going out, where along their way they stop to take their shoes out of their cubby, settled as they set off: after the till, on
+   * their way to the door (their cubby nearer the door than the step: game/guests/shoesOut); 0 at the genkan's step as before */
+  shoesLate?: number
   /** how far along their way they'd come last frame, and whether they've stood still since (a pause: shoes, paying, getting up) */
   lastD?: number; still?: boolean
   /** (off to the toilet, or to the fridge for a drink) where, and the way there from their stool; told to go home
@@ -355,6 +358,14 @@ export type ShoeTrip = { entering: boolean; walk: ShoeWalk; yaw0: number; spin: 
 /** (item 1496) how long one stands at the genkan's step changing their shoes (s): over to their cubby and back as they walk it, once they're at it
  * (shoeStep); SHOES_S till then */
 export const shoesS = (s: Shown, entering: boolean) => (s.shoeTrip?.entering === entering ? s.shoeTrip.walk.total : SHOES_S)
+/** (item 1501) where one stands to their cubby, as shoeStep has them stand (written into `out`, in their group's parent's frame, at their height);
+ * false: the cupboard's not up yet */
+export function shoeStandFor(s: Shown, g: THREE.Object3D, out: THREE.Vector3) {
+  const cell = s.seat % SHOE_CUBBIES, handle = SHOE_CELLS.handle[cell]
+  if (!SHOE_CELLS.ready || !g.parent || !handle) return false
+  if (shoeStandAt(g, cell, out.copy(g.position)) === null) g.parent.worldToLocal(out.copy(handle).addScaledVector(SHOE_CELLS.out, SHOE_STAND_OUT)).setY(g.position.y)
+  return true
+}
 /** (item 1106) at the genkan's step, their shoes changed: over to their cubby, its door opened, their shoes put in (or taken out), the door shut,
  * and back to the step; `t` seconds into it (item 1496: walked at their `pace`, turned to the way they go, and at the step at the end turned to
  * their way on, `on`; it was a share of SHOES_S) */
