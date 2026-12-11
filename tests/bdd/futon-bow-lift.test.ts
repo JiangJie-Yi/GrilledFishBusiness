@@ -1,8 +1,9 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { FOLD_BOW, FOLD_IN, PILLOW_UP, bowLift, bowOver, foldBow, foldBowStep, layBowStep, pillowBow, type Ahead } from '@/game/staff/futonBow'
+import { FOLD_BOW, FOLD_IN, bowLift, bowOver, foldBow, foldBowStep, layBowStep, type Ahead } from '@/game/staff/futonBow'
+import { STRAIGHT_S, straightBow } from '@/game/staff/layFromHead'
 import { footLift } from '@/game/staff/bossGait'
-import { LAY_S, RISE_S, liftPose } from '@/game/staff/bossStamina'
+import { RISE_S, liftPose } from '@/game/staff/bossStamina'
 
 // (item 1455, the owner's 「不准穿模」) bowed over his futon as he folds it of a morning and lays it out of a night, he went round the middle of
 // his round foot: its front 5.6 to 5.9 cm into the floor folding it (89 of 122 frames), 6.4 to 6.8 laying it out (77 of 156)
@@ -117,12 +118,11 @@ feature('老闆折被子、鋪被子彎腰時，圓底踩在地板上（第 1455
         expect(most * 100, `${fps}`).toBeLessThanOrEqual(WALK_FRAME * (60 / fps))
       }
     })
-    and('放枕頭時直起來：從放到五分之一起慢慢直起，放好時已經站直，從最深（0.6）直起來每一格也不超過 1 公分', () => {
-      expect(PILLOW_UP).toBeLessThanOrEqual(0.2)
-      expect(pillowBow(0)).toBe(1)
-      expect(pillowBow(1)).toBe(0)
-      expect(mostAFrame((k) => MOST * pillowBow(k), LAY_S.pillow, 60)).toBeLessThanOrEqual(WALK_FRAME)
-      expect(mostAFrame((k) => MOST * pillowBow(k), LAY_S.pillow, 30)).toBeLessThanOrEqual(WALK_FRAME * 2)
+    and('踏上被子前直起來（第 1475 項：從被子頭那端走上去，放枕頭那拍拿掉了）：慢慢直起，走上去時已經站直，從最深（0.6）直起來每一格也不超過 1 公分', () => {
+      expect(straightBow(0)).toBe(1)
+      expect(straightBow(STRAIGHT_S)).toBe(0)
+      expect(mostAFrame((k) => MOST * straightBow(k * STRAIGHT_S), STRAIGHT_S, 60)).toBeLessThanOrEqual(WALK_FRAME)
+      expect(mostAFrame((k) => MOST * straightBow(k * STRAIGHT_S), STRAIGHT_S, 30)).toBeLessThanOrEqual(WALK_FRAME * 2)
     })
   })
 

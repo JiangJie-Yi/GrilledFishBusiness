@@ -66,8 +66,6 @@ export function foldBowStep(was: number, k: number, dt: number) {
  * from `was`: never past `most` */
 export const LAY_EASE = 5
 export const layBowStep = (was: number, most: number, dt: number) => Math.min(most, was + (most - was) * Math.min(1, dt * LAY_EASE))
-/** (items 1378, 1455) putting the pillow down at its head (bossStamina's LAY_S.pillow), up straight before he steps onto it: how much of his bow
- * is left `k` through it, from PILLOW_UP of it on, eased. From half way through it (0.275 s) his height came down 1.3 cm a frame at the most
- * off the front of his round foot; from a fifth, 0.95 */
-export const PILLOW_UP = 0.2
-export const pillowBow = (k: number) => 1 - ease((k - PILLOW_UP) / (1 - PILLOW_UP))
+// (item 1475: up straight from his bow as he steps onto it from its head now, no pillow put down first: layFromHead's straightBow, as long
+// as item 1455's pillowBow took (from a fifth of the pillow's 0.5 s): from half way through that, his height came down 1.3 cm a frame at the
+// most off the front of his round foot; over 0.4 s, 0.95)

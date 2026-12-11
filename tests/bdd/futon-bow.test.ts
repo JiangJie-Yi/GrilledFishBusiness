@@ -15,8 +15,10 @@ const touches = (a: number, ahead: Ahead[], gap = GAP) => FRONT.some(([y, z]) =>
   return ahead.some((b) => on > b.near - gap && on < b.far + gap && up < b.top + gap)
 })
 
+// (item 1475: of a night he stands that step back off its head now, turned to its foot, and spreads it from there: folded at his end of it as
+// before, the same distances before him)
 feature('老闆晚上鋪被子：退後一步站，照被子的位置彎腰，身體不碰到被子', () => {
-  scenario('鋪被子跟早上折被子站在同一個地方：被子腳那頭往後一步', ({ then }) => {
+  scenario('鋪被子跟早上折被子一樣退後一步站（第 1475 項起，晚上是被子頭那頭往後一步）', ({ then }) => {
     then('離被子腳 0.36（吧台的單位，世界的 0.72 公尺）', () => { expect(FOLD_BACK).toBe(0.36) })
   })
 
