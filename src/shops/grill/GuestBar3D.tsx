@@ -76,6 +76,7 @@ import { DiningWall, ShopProps } from './DiningRoom'
 import { SakeCup } from './dining/cups'
 import { cupped, SHELF_TILT, riseAt, SLIDE_S } from './dining/drinkKinds'
 import { rankStep, shelfLayout, shelfTall } from './dining/shelves'
+import { drinksAt } from './dining/drinkChill'
 import { FridgeGlow, FRIDGE_GLOW_OUT } from './dining/fridge'
 import { Tokkuri } from '@/shops/grill/kitchen/Tokkuri'
 import { SakeStation, STATION, STATION_OBJ, stationPose, STATION_STREAM_TO } from '@/shops/grill/kitchen/SakeStation'
@@ -5397,7 +5398,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             const u = takeDrink(s.drink)
             if (u >= 0) bottleClink(isCan(s.drink), FRIDGE_AT[u])
             // (out of a fridge left open too long, not cold: they mind (item 615, game/fridgeTemp; game/reputation's 'warm'), and say so)
-            if (u >= 0 && servedWarm(DRINK_FRIDGE_TEMP.units[u]?.now ?? 0)) { gripe(s.id, 'warm'); onSay?.('guest', LINES[lang].warmDrink(s.id), s.id) }
+            // (item 1469: by the drinks' own temperature, following the air slowly (dining/drinkChill): not as warm as the air a restock let in)
+            if (u >= 0 && servedWarm(drinksAt(u, DRINK_FRIDGE_TEMP.units[u]?.now ?? 0))) { gripe(s.id, 'warm'); onSay?.('guest', LINES[lang].warmDrink(s.id), s.id) }
             // (item 1293: a child's on the house: not on their bill, its cost the shop's (App's onTreat))
             if (s.wc.treat) CALM_ASK.onTreat?.(s.id, s.drink)
             else onDrink?.(s.id, s.drink)

@@ -9,7 +9,8 @@ import { inkModel } from '@/scene/render/inkHull'
 import { reflectStudio } from '@/scene/render/studio'
 import { heard } from '@/scene/interact/sfx'
 import { tick } from '@/scene/kit/speed'
-import { DRINK_MAX, DRINK_MIN, driftDrinkTemp, servedWarm } from '@/game/stock/fridgeTemp'
+import { DRINK_MAX, DRINK_MIN, chillDrinks, driftDrinkTemp, servedWarm } from '@/game/stock/fridgeTemp'
+import { DRINKS_CHILL, drinksAt } from './drinkChill'
 import { ColdMist } from '@/scene/effects/ColdMist'
 import { useGLTF } from '@react-three/drei'
 import { SIGN_FONT } from '@/scene/props/signFont'
@@ -579,7 +580,8 @@ function FridgeDoorImpl({ n = 0 }: { n?: number }) {
   useEffect(() => () => temp.tex.dispose(), [temp])
   const tempTip = () => {
     const u = DRINK_FRIDGE_TEMP.units[n]
-    return { title: '飲料櫃溫度', hint: `現在 ${Math.round(u.now)}℃（設定 ${u.set}℃）${servedWarm(u.now) ? '｜太溫，拿出來的飲料不冰' : ''}｜左鍵調冷、右鍵調暖，${DRINK_MIN}～${DRINK_MAX}℃`, warn: servedWarm(u.now) }
+    const warm = servedWarm(drinksAt(n, u.now))
+    return { title: '飲料櫃溫度', hint: `現在 ${Math.round(u.now)}℃（設定 ${u.set}℃）${warm ? '｜太溫，拿出來的飲料不冰' : ''}｜左鍵調冷、右鍵調暖，${DRINK_MIN}～${DRINK_MAX}℃`, warn: warm }
   }
   const pressTemp = (dir: 1 | -1) => { pressDrinkTemp(n, dir); lightSwitchSound(dir < 0); setTip(tempTip()) }
   // (the door's state lives outside React: leave it shut when the shop's let go, so it doesn't come back open)
@@ -610,12 +612,14 @@ function FridgeDoorImpl({ n = 0 }: { n?: number }) {
     r.k = by !== null ? Math.min(1, Math.max(0, by)) : r.k + Math.sign(wantR - r.k) * Math.min(Math.abs(wantR - r.k), Math.min(dt, 0.1) * 2.2)
     FRIDGE_STATE[n].rear = r.k
     // (item 615) the inside drifting: toward the room's air while a door's open (its front, its back's, a hand in it), back to its setting
-    // shut; the display showing it (or the setting, a moment after a press)
+    // shut; the display showing it (or the setting, a moment after a press); (item 1469) the drinks on its shelves following that air slowly,
+    // whether one taken out is cold by them
     {
       const u = DRINK_FRIDGE_TEMP.units[n]
       if (u) {
         u.now = driftDrinkTemp(u.now, u.set, want > 0 || r.k > 0.02, tick(dt))
-        const setting = performance.now() - u.shownAt < 2000, warm = servedWarm(u.now)
+        DRINKS_CHILL.units[n] = chillDrinks(drinksAt(n, u.now), u.now, tick(dt))
+        const setting = performance.now() - u.shownAt < 2000, warm = servedWarm(DRINKS_CHILL.units[n])
         const shows = setting ? u.set : Math.round(u.now)
         const key = `${shows}${setting}${warm}`
         if (key !== temp.last) { temp.last = key; drawDrinkTemp(temp.g, shows, setting, warm); temp.tex.needsUpdate = true }

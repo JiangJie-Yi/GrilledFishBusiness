@@ -22,5 +22,15 @@ export function driftDrinkTemp(t: number, set: number, open: boolean, dt: number
   return t + (set - t) * (1 - Math.exp(-dt / 20))
 }
 
-/** whether a drink taken out now isn't cold */
+/** whether a drink taken out now isn't cold (the drinks' own temperature, chillDrinks) */
 export const servedWarm = (t: number) => t > WARM_AT
+/**
+ * (item 1469, found checking the auto-run's day: 13 of a night's 34 customers minded their drink wasn't cold, taken out as warm as the air
+ * inside, which warms toward the room's in seconds whenever a door's open: the stock keeper restocking from the back, hands in at the front)
+ * How slowly the drinks themselves follow the air inside (s, the pictures' clock): a bottle or a can holds its cold a good while, the air by
+ * the door warms as it's opened and what's on the shelves takes minutes; so a restock or a few hands in don't make them warm, a door left
+ * open some minutes does, and they take a while to be cold again
+ */
+export const DRINK_LAG = 600
+/** the drinks' own temperature after dt seconds, following the air inside (`air`, driftDrinkTemp's) */
+export const chillDrinks = (d: number, air: number, dt: number) => d + (air - d) * (1 - Math.exp(-dt / DRINK_LAG))
