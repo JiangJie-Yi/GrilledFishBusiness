@@ -14,10 +14,10 @@
 export const holdOn = (hold: number | undefined, went: number) => (hold ?? 0) + went
 
 /** who has the step (a customer's id, -1 no one) and the frame they were last seen with it; this frame; those waiting for it in turn, and
- * the frame each was last seen (one not walked a frame, gone from the shop's list, is out of it) */
-export type StepTurn = { by: number; tick: number; now: number; line: number[]; seen: Map<number, number> }
+ * the frame each was last seen (one not walked a frame, gone from the shop's list, is out of it); (item 1495) those of them going out, down from the room */
+export type StepTurn = { by: number; tick: number; now: number; line: number[]; seen: Map<number, number>; out: Set<number> }
 
-export const newStepTurn = (): StepTurn => ({ by: -1, tick: 0, now: 0, line: [], seen: new Map() })
+export const newStepTurn = (): StepTurn => ({ by: -1, tick: 0, now: 0, line: [], seen: new Map(), out: new Set() })
 
 /** a new frame (before the customers are walked in it): one who had the step, or was waiting for it, and wasn't walked the frame before (gone
  * from the shop's list: sent away, out of the door, the shop shut) no longer has it, or their place in the line */
@@ -26,7 +26,7 @@ export function stepFrame(t: StepTurn) {
   if (t.by >= 0 && t.tick < t.now - 1) t.by = -1
   for (let i = t.line.length - 1; i >= 0; i--) {
     const id = t.line[i]
-    if ((t.seen.get(id) ?? -1) < t.now - 1) { t.seen.delete(id); t.line.splice(i, 1) }
+    if ((t.seen.get(id) ?? -1) < t.now - 1) { t.seen.delete(id); t.out.delete(id); t.line.splice(i, 1) }
   }
 }
 
@@ -36,10 +36,21 @@ const DOOR_SHORT = 0.12
  * the sliding door is: the second and on out there, not in its way (item 1462: stood just in from it, those going out went through them); past it as another came to the
  * line before them, where they'd have stood */
 const backOf = (k: number, d: number, at: number, gap: number, door: number) => (k > 0 && door > 0 && d <= at - door + 1e-6 ? door + DOOR_SHORT + gap * (k - 1) : gap * (k + 1))
-/** (item 1462) how far along their way one coming up to it will stop, as things stand: at it, or in line for it (those stepping aside for them see them on as far as that) */
-export function stepStop(t: StepTurn, id: number, d: number, at: number, gap: number, door = 0) {
-  const k = t.line.indexOf(id), ahead = k < 0 ? t.line.length : k
-  return t.by === id || (t.by < 0 && ahead === 0) ? at : at - backOf(ahead, d, at, gap, door)
+/** (item 1495) how many of the first `k` in its line one `same` (down from the room for their shoes, first in line for the till, or in that line on their way to
+ * where it waits up in the room: waitsForStep's `first`, `own`) waits back from it for: those
+ * going out, down from the room, as they are; not one coming in, waiting the far side of it by the cupboard (behind them they stood a body's length further up in
+ * the room, on the way from the step to the seats between the bench and the bar: those coming in walked through them, the till meanwhile free) */
+const backFor = (t: StepTurn, k: number, same: boolean) => {
+  if (!same) return k
+  let n = 0
+  for (let i = 0; i < k && i < t.line.length; i++) if (t.out.has(t.line[i])) n++
+  return n
+}
+/** (item 1462) how far along their way one coming up to it will stop, as things stand: at it, or in line for it (those stepping aside for them see them on as far as that);
+ * `first` (item 1495): the first in line for the till, down for their shoes (waitsForStep's) */
+export function stepStop(t: StepTurn, id: number, d: number, at: number, gap: number, door = 0, first = false, own = false) {
+  const k = t.line.indexOf(id), ahead = k < 0 ? (first ? Math.min(1, t.line.length) : t.line.length) : k
+  return t.by === id || (t.by < 0 && ahead === 0) ? at : at - backOf(backFor(t, ahead, first || own), d, at, gap, door)
 }
 
 /**
@@ -47,26 +58,36 @@ export function stepStop(t: StepTurn, id: number, d: number, at: number, gap: nu
  * along it, waits this frame. The first within `gap` of it with no one on it and no one ahead of them in line takes it, and has it till
  * they're `until` along (past their stop: up into the room, or on their way out), or gone back out of the way to it. Anyone else coming up to
  * it joins the line and waits a body's length (`gap`) back from it for each one ahead of them, along their own way: the first `gap` back,
- * the next twice that, moving up as the line does (`door`: backOf's).
+ * the next twice that, moving up as the line does (`door`: backOf's). `first` (item 1495): one coming down from the room for their shoes to
+ * pay at the till, its line kept up there till it's about to be free (game/guests/tillQueue): next after the first in line (stood down in the
+ * genkan for it, a body's length from it, by the cupboard: not kept there through another's turn), before those waiting out at the door (their
+ * time at the till's reckoned from when they'll be down; behind all those, the till stood empty a step's turn or more each), a body's length back from it
+ * for each going out before them (backFor), not one coming in. `out` (item 1495): one going out, down from the room. `own`: one going out in the
+ * till's line, on their way to where it waits up in the room: as `first`, back from it only for those going out before them (behind one coming in
+ * they stood a body's length further in, though nobody of theirs was before them there).
  */
-export function waitsForStep(t: StepTurn, id: number, d: number, at: number, until: number, gap: number, door = 0): boolean {
+export function waitsForStep(t: StepTurn, id: number, d: number, at: number, until: number, gap: number, door = 0, first = false, out = false, own = false): boolean {
   if (t.by === id && (d >= until || d < at - gap - 0.05)) t.by = -1
   if (t.by === id) { t.tick = t.now; return false }
   let k = t.line.indexOf(id)
+  if (first && k > 1) { t.line.splice(k, 1); t.line.splice(1, 0, id); k = 1 }
+  // (where they'd join it: at its back, or `first`, next after the first in it)
+  const joins = first ? Math.min(1, t.line.length) : t.line.length
   // (past it, or not yet up to the back of the line: not waiting, and out of the line if they were in it)
-  if (d >= until || (k < 0 && d < at - backOf(t.line.length, d, at, gap, door))) {
-    if (k >= 0) { t.line.splice(k, 1); t.seen.delete(id) }
+  if (d >= until || (k < 0 && d < at - backOf(backFor(t, joins, first || own), d, at, gap, door))) {
+    if (k >= 0) { t.line.splice(k, 1); t.seen.delete(id); t.out.delete(id) }
     return false
   }
   // (no one on it, and no one ahead of them: theirs once they're within a body's length of it)
   if (t.by < 0 && (k === 0 || (k < 0 && t.line.length === 0))) {
     if (d < at - gap) { if (k === 0) t.seen.set(id, t.now); return false }
     if (k === 0) t.line.shift()
-    t.seen.delete(id)
+    t.seen.delete(id); t.out.delete(id)
     t.by = id; t.tick = t.now
     return false
   }
-  if (k < 0) { t.line.push(id); k = t.line.length - 1 }
+  if (k < 0) { t.line.splice(joins, 0, id); k = joins }
+  if (out) t.out.add(id)
   t.seen.set(id, t.now)
-  return d >= at - backOf(k, d, at, gap, door)
+  return d >= at - backOf(backFor(t, k, first || own), d, at, gap, door)
 }

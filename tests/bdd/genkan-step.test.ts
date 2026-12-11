@@ -126,6 +126,86 @@ feature('玄關台階一次站一位客人', () => {
     and('剛來的第三位會停在後面兩個身位', () => expect(stepStop(t, 3, -1, AT, GAP)).toBeCloseTo(AT - 2 * GAP, 9))
   })
 
+  // (item 1495: the first in line for the till waits up in the room, and comes down for their shoes once it's about to be free)
+  scenario('要結帳的人從屋內下來穿鞋：排在門口外等的人前面，不插到已經在玄關裡等的那一位前面', ({ given, when, then, and }) => {
+    const t = newStepTurn()
+    const go = (ds: Record<number, number>) => { stepFrame(t); return Object.fromEntries(Object.entries(ds).map(([id, d]) => [id, waitsForStep(t, +id, d, AT, AT + HOLD, GAP, 0, +id === 9)])) }
+    let now: Record<string, boolean> = {}
+    given('一位進來的客人在台階上脫鞋，第二位在玄關裡一個身位外等，第三位在後面等', () => {
+      go({ 1: AT - 0.5 }); go({ 1: AT + 0.1, 2: AT - GAP }); go({ 1: AT + 0.2, 2: AT - GAP, 3: AT - 2 * GAP })
+    })
+    when('要去結帳的人從屋內走到台階前一個身位，要下去穿鞋', () => { now = go({ 1: AT + 0.3, 2: AT - GAP, 3: AT - 2 * GAP, 9: AT - GAP }) })
+    then('他排在玄關裡那一位的後面、門口那一位的前面', () => expect(t.line).toEqual([2, 9, 3]))
+    and('他在原地等，不往下走', () => expect(now[9]).toBe(true))
+    and('台階上那一位脫好鞋，玄關裡那一位先上台階', () => {
+      now = go({ 1: AT + HOLD, 2: AT - GAP, 3: AT - 2 * GAP, 9: AT - GAP })
+      expect(t.by).toBe(2); expect(now[9]).toBe(true); expect(now[3]).toBe(true)
+    })
+    and('那一位脫好鞋，接著輪到要去結帳的人，門口那一位再等', () => {
+      now = go({ 2: AT + HOLD, 3: AT - 2 * GAP, 9: AT - GAP })
+      expect(t.by).toBe(9); expect(now[9]).toBe(false); expect(now[3]).toBe(true)
+    })
+  })
+
+  scenario('已經排在台階隊伍最後面的人，改成要下去結帳：往前排到第一位後面', ({ given, when, then, and }) => {
+    const t = newStepTurn()
+    const go = (ds: Record<number, number>, first: number[] = []) => { stepFrame(t); return Object.fromEntries(Object.entries(ds).map(([id, d]) => [id, waitsForStep(t, +id, d, AT, AT + HOLD, GAP, 0, first.includes(+id))])) }
+    let now: Record<string, boolean> = {}
+    given('一位在台階上，兩位在等，他排在第三位', () => {
+      go({ 1: AT - 0.5 }); go({ 1: AT + 0.1, 2: AT - GAP }); go({ 1: AT + 0.2, 2: AT - GAP, 3: AT - 2 * GAP })
+      go({ 1: AT + 0.25, 2: AT - GAP, 3: AT - 2 * GAP, 9: AT - 3 * GAP })
+      expect(t.line).toEqual([2, 3, 9])
+    })
+    when('收銀台要空了，他要下去穿鞋結帳', () => { now = go({ 1: AT + 0.3, 2: AT - GAP, 3: AT - 2 * GAP, 9: AT - 3 * GAP }, [9]) })
+    then('他排到第一位後面', () => expect(t.line).toEqual([2, 9, 3]))
+    and('第一位是進門的人（在台階另一邊、鞋櫃那裡等）：他往前走到台階前一個身位，不是兩個', () => {
+      expect(now[9]).toBe(false); expect(stepStop(t, 9, AT - 3 * GAP, AT, GAP, 0, true)).toBeCloseTo(AT - GAP, 9)
+    })
+  })
+
+  // (item 1495: behind one coming in, waiting the far side of the step by the cupboard, the first in line for the till stood two body's lengths back up in the
+  // room, on the way from the step to the seats between the bench and the bar: those coming in walked through them)
+  scenario('要下去結帳的人，前面排的是也要出門的人：在屋內台階前兩個身位等；前面是進門的人：一個身位', ({ given, then, and }) => {
+    const t = newStepTurn(), u = newStepTurn()
+    const go = (w: StepTurn, ds: Record<number, number>, out: number[]) => { stepFrame(w); return Object.fromEntries(Object.entries(ds).map(([id, d]) => [id, waitsForStep(w, +id, d, AT, AT + HOLD, GAP, 0, +id === 9, out.includes(+id))])) }
+    let a: Record<string, boolean> = {}, b: Record<string, boolean> = {}
+    given('台階上有人；一邊台階前排第一的 2 是要出門的人（屋內那一側），另一邊排第一的 2 是進門的人（鞋櫃那一側）', () => {
+      go(t, { 1: AT - 0.5 }, []); go(t, { 1: AT + 0.1, 2: AT - GAP }, [2])
+      go(u, { 1: AT - 0.5 }, []); go(u, { 1: AT + 0.1, 2: AT - GAP }, [])
+    })
+    then('前面是要出門的人：他走到台階前兩個身位就停', () => {
+      a = go(t, { 1: AT + 0.2, 2: AT - GAP, 9: AT - 2 * GAP }, [2, 9])
+      expect(t.line).toEqual([2, 9]); expect(a[9]).toBe(true); expect(stepStop(t, 9, AT - 2 * GAP, AT, GAP, 0, true)).toBeCloseTo(AT - 2 * GAP, 9)
+    })
+    and('前面是進門的人：兩個身位的地方還不停，走到一個身位才停', () => {
+      b = go(u, { 1: AT + 0.2, 2: AT - GAP, 9: AT - 2 * GAP }, [9])
+      expect(b[9]).toBe(false); expect(stepStop(u, 9, AT - 2 * GAP, AT, GAP, 0, true)).toBeCloseTo(AT - GAP, 9)
+      b = go(u, { 1: AT + 0.3, 2: AT - GAP, 9: AT - GAP }, [9])
+      expect(u.line).toEqual([2, 9]); expect(b[9]).toBe(true)
+    })
+    and('排隊等收銀台、還在走過來的人（還沒要下去）：前面是進門的人，一樣在一個身位才停；不在收銀台隊伍裡的出門客人照舊兩個身位', () => {
+      const v = newStepTurn(), w = newStepTurn()
+      const step = (x: StepTurn, ds: Record<number, number>, own: boolean) => { stepFrame(x); return Object.fromEntries(Object.entries(ds).map(([id, d]) => [id, waitsForStep(x, +id, d, AT, AT + HOLD, GAP, 0, false, +id === 8, +id === 8 && own)])) }
+      step(v, { 1: AT - 0.5 }, true); step(v, { 1: AT + 0.1, 2: AT - GAP }, true)
+      step(w, { 1: AT - 0.5 }, false); step(w, { 1: AT + 0.1, 2: AT - GAP }, false)
+      expect(step(v, { 1: AT + 0.2, 2: AT - GAP, 8: AT - 2 * GAP }, true)[8]).toBe(false)
+      expect(stepStop(v, 8, AT - 2 * GAP, AT, GAP, 0, false, true)).toBeCloseTo(AT - GAP, 9)
+      expect(step(w, { 1: AT + 0.2, 2: AT - GAP, 8: AT - 2 * GAP }, false)[8]).toBe(true)
+      expect(stepStop(w, 8, AT - 2 * GAP, AT, GAP)).toBeCloseTo(AT - 2 * GAP, 9)
+    })
+  })
+
+  scenario('台階上有人、沒有人在等：要下去結帳的人排第一個，那一位穿好就輪到他', ({ given, when, then, and }) => {
+    const t = newStepTurn()
+    const go = (ds: Record<number, number>) => { stepFrame(t); return Object.fromEntries(Object.entries(ds).map(([id, d]) => [id, waitsForStep(t, +id, d, AT, AT + HOLD, GAP, 0, +id === 9)])) }
+    let now: Record<string, boolean> = {}
+    given('一位在台階上脫鞋', () => { go({ 1: AT - 0.5 }) })
+    when('要去結帳的人從屋內走過來，還在台階前一個半身位', () => { now = go({ 1: AT + 0.05, 9: AT - 1.5 * GAP }) })
+    then('他照常走，還不用停', () => { expect(now[9]).toBe(false); expect(t.line).toEqual([]) })
+    and('走到台階前一個身位，排第一個，在那裡等', () => { now = go({ 1: AT + 0.1, 9: AT - GAP }); expect(t.line).toEqual([9]); expect(now[9]).toBe(true) })
+    and('台階上那一位走開，台階換他', () => { now = go({ 1: AT + HOLD, 9: AT - GAP }); expect(t.by).toBe(9); expect(now[9]).toBe(false) })
+  })
+
   scenario('站在台階上的人不見了（被請走、關店），下一格台階就空出來，不會讓後面的人一直等', ({ given, when, then }) => {
     const w: { t: StepTurn; now: Record<number, boolean> } = { t: newStepTurn(), now: {} }
     given('一位客人站在台階上，另一位在後面等', () => { frame(w.t, { 1: AT + 0.2, 2: AT - GAP }) })
