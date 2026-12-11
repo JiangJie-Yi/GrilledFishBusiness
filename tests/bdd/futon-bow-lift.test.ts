@@ -1,8 +1,9 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { FOLD_BOW, FOLD_IN, PILLOW_UP, bowLift, bowOver, foldBow, foldBowStep, layBowStep, pillowBow, type Ahead } from '@/game/staff/futonBow'
+import { FOLD_BOW, FOLD_IN, bowLift, bowOver, foldBow, foldBowStep, layBowStep, unlayBowStep, type Ahead } from '@/game/staff/futonBow'
+import { STRAIGHT_S, straightBow } from '@/game/staff/layFromHead'
 import { footLift } from '@/game/staff/bossGait'
-import { LAY_S, RISE_S, liftPose } from '@/game/staff/bossStamina'
+import { RISE_S, liftPose } from '@/game/staff/bossStamina'
 
 // (item 1455, the owner's 「不准穿模」) bowed over his futon as he folds it of a morning and lays it out of a night, he went round the middle of
 // his round foot: its front 5.6 to 5.9 cm into the floor folding it (89 of 122 frames), 6.4 to 6.8 laying it out (77 of 156)
@@ -117,12 +118,11 @@ feature('老闆折被子、鋪被子彎腰時，圓底踩在地板上（第 1455
         expect(most * 100, `${fps}`).toBeLessThanOrEqual(WALK_FRAME * (60 / fps))
       }
     })
-    and('放枕頭時直起來：從放到五分之一起慢慢直起，放好時已經站直，從最深（0.6）直起來每一格也不超過 1 公分', () => {
-      expect(PILLOW_UP).toBeLessThanOrEqual(0.2)
-      expect(pillowBow(0)).toBe(1)
-      expect(pillowBow(1)).toBe(0)
-      expect(mostAFrame((k) => MOST * pillowBow(k), LAY_S.pillow, 60)).toBeLessThanOrEqual(WALK_FRAME)
-      expect(mostAFrame((k) => MOST * pillowBow(k), LAY_S.pillow, 30)).toBeLessThanOrEqual(WALK_FRAME * 2)
+    and('踏上被子前直起來（第 1475 項：從被子頭那端走上去，放枕頭那拍拿掉了）：慢慢直起，走上去時已經站直，從最深（0.6）直起來每一格也不超過 1 公分', () => {
+      expect(straightBow(0)).toBe(1)
+      expect(straightBow(STRAIGHT_S)).toBe(0)
+      expect(mostAFrame((k) => MOST * straightBow(k * STRAIGHT_S), STRAIGHT_S, 60)).toBeLessThanOrEqual(WALK_FRAME)
+      expect(mostAFrame((k) => MOST * straightBow(k * STRAIGHT_S), STRAIGHT_S, 30)).toBeLessThanOrEqual(WALK_FRAME * 2)
     })
   })
 
@@ -153,6 +153,31 @@ feature('老闆折被子、鋪被子彎腰時，圓底踩在地板上（第 1455
     and('平常從站直開始折被子，跟 foldBow 一樣', () => {
       let bow = 0
       for (let i = 1; i <= 60; i++) { const k = i / 60 / RISE_S.fold; bow = foldBowStep(bow, k, 1 / 60); expect(bow).toBeCloseTo(foldBow(k), 12) }
+    })
+  })
+
+  scenario('鋪被子鋪到一半被叫起來（第 1475 項：在被子頭那端捲回去再抱起來）：從原本彎的地方慢慢到抱被子的彎度，不一格跳過去', ({ given, when, then, and }) => {
+    given('他正彎著 0.57 鋪被子（鋪到一半，被子前面讓他彎到 0.6）', (w) => { w.bow = 0.57 })
+    when('捲回去，每秒 60 格', (w) => {
+      w.bows = []
+      let bow = w.bow
+      for (let i = 1; i <= 60; i++) { bow = unlayBowStep(bow, MOST, 1 / 60); w.bows.push(bow) }
+    })
+    then('第一格還彎著（直接用抱被子的彎度當上限時，一格從 0.57 變 0.45，腳底掉 3 公分）', (w) => { expect(w.bows[0]).toBeGreaterThan(0.54) })
+    and('慢慢直到抱被子的彎度、停在那裡，每一格高度變化不超過 1 公分', (w) => {
+      expect(w.bows[w.bows.length - 1]).toBeCloseTo(FOLD_BOW, 9)
+      let was = lift(w.bow)
+      for (const b of w.bows) { expect(Math.abs(lift(b) - was) * 100).toBeLessThanOrEqual(WALK_FRAME); was = lift(b) }
+    })
+    and('彎得比抱被子淺時（剛轉過來就被叫）：慢慢彎下去到抱被子的彎度，每一格不超過 1 公分', () => {
+      let bow = 0.05, was = lift(bow)
+      for (let i = 1; i <= 60; i++) { bow = unlayBowStep(bow, MOST, 1 / 60); expect(Math.abs(lift(bow) - was) * 100).toBeLessThanOrEqual(WALK_FRAME); was = lift(bow) }
+      expect(bow).toBeGreaterThan(FOLD_BOW - 0.01)
+    })
+    and('被子前面只讓他彎到比較淺：馬上不再超過，也不彎過頭', () => {
+      let bow = 0.57
+      for (let i = 1; i <= 60; i++) { bow = unlayBowStep(bow, 0.3, 1 / 60); expect(bow).toBeLessThanOrEqual(0.3 + 1e-12) }
+      expect(bow).toBeCloseTo(0.3, 9)
     })
   })
 })

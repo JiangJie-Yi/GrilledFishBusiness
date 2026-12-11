@@ -35,7 +35,8 @@ const SEAT_BEND = 0.15, WAIST_BEND = 0.55, SAT_TIP = 0.07, SEAT_ROUND = 0.57, SE
 const FIG_BODY = new WeakMap<THREE.Object3D, THREE.Object3D>()
 import { LATE_IN, SHOP, clockIn, comeInNow, idleTick, paceOfStaff } from '@/game/world/shopState'
 import { aisleCornerOf, aisleOf, FIGURES, STAFF_DOOR_HOLD, CUBBY_HELD, CUBBY_OPEN, KITCHEN_ROUTE, PLATER_OUT, HELPER_OUT, FETCHER, RICE, ONIGIRI_TRAY, staffWayOut, doorOutOf, alongPath, pathLength, KITCHEN_FOLK, BAR_GATES, gateOf, GRILL_COUNTERS, GRILL_SCALE, LAY } from '@/shops/grill/bar'
-import { CHEF_SCALE, fromBar, toBar, floorAt } from './kitchen'
+import { CHEF_SCALE, DAIS_LEVELS, fromBar, toBar, floorAt } from './kitchen'
+import { wayLevel } from '@/game/world/daisEdge'
 import { CHEF_TRIP, CUBBY_REACH, cubbyPull, counterStand, prepOf, takeOf, inHandFrom, freezerLid, freezerGrip, freezerWay, freezerHold, FZ_CLEAR_WALK, storeSpot, SACK_MOUTH, SACK_ACROSS, SACK_HAND_GAP, SACK_BEND, SACK_HANDS, SACK_LIFT_AT, SACK_CLEAR_WALK, ARRIVE_TURN, sackLift, chefWay, SIT_S, SIT_HOP } from './crew'
 
 /** (item 1391) one who lives upstairs on the stair behind the staff's door, up it or down it (stairTrip's onStair: how high they stand, how far
@@ -459,8 +460,13 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, off = f
     if (pose.yaw !== null) o.rotation.y = turnToward(o.rotation.y, pose.yaw, tick(dt))
     // (down on the genkan's stone as they cross it, in or out by the front door (item 203: a step's height over it, in their shoes), and over the door's
     // steps, clear of them (item 1431: guestbar/doorStand, in the bar's frame))
+    // (item 1457: on the floor's level, the customers' or the kitchen's dais's, up onto the dais and down off it as their round bottom has them, none of it
+    // in its edge (guestbar/doorStand's), its top as much higher as they're still on its boards at their place: their way's height it was, straight from a
+    // point on the one to the next on the other, their front into its edge)
     const st = staffStand(o), at = toBar(o.position), atX = at.x, atZ = at.z
-    o.position.y += standAt(GRILL_COUNTERS, at, o.rotation.y, st, tick(dt), o.userData.tilt) * GRILL_SCALE
+    const lv = wayLevel(tr.way, tr.d, DAIS_LEVELS.floor, DAIS_LEVELS.top, DAIS_LEVELS.boards)
+    const up = standAt(GRILL_COUNTERS, at, o.rotation.y, st, tick(dt), o.userData.tilt, 0, undefined, lv >= 0 ? lv / GRILL_SCALE : false) * GRILL_SCALE
+    o.position.y = (lv >= 0 ? DAIS_LEVELS.floor : o.position.y) + up
     o.position.x += (at.x - atX) * GRILL_SCALE; o.position.z += (at.z - atZ) * GRILL_SCALE
     shadeUnder(o, st, o.scale.x / GRILL_SCALE)
     // (item 1391: up the stair behind the staff's door or down it: as high as they stand there, a hop a tread (as the owner, with their own

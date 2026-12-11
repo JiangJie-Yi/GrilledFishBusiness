@@ -26,7 +26,7 @@ import { STEPS_BOB, overTread, shadeSize } from '@/game/staff/doorSteps'
 import { notchStepY, type NotchStep } from '@/game/staff/notchStep'
 import { OWN_EYES, firstDt, ownPace, ownTurn, spinOf } from '@/game/staff/setOff'
 import { RUN_FROM, bobOf, footLift, gaitStep, newGait, rockOf, squashOf } from '@/game/staff/bossGait'
-import { stirCover } from '@/game/staff/sleepQuilt'
+import { QUILT_UNDER, stirCover } from '@/game/staff/sleepQuilt'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
 import { BAR_GATES, BOSS_BED, CAT_FEED, CAT_FIGHT, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, OWNER_GRILL, OWNER_OUT, SEATS_SAT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
   inKitchen, kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, SEATS_TAKEN, TAKEOUT_STAND, BAG_HANDS, PAY_HANDS, TILL, TILL_STATE, TILL_CASH, TILL_COUNT, cashierIn, BATH_NIGHT, BOSS_BATH, doorAt as wayInAt, type BossBedWay, type DrinkId } from '@/shops/grill/bar'
@@ -40,10 +40,11 @@ import { PEOPLE_SCALE } from '@/shops/grill/guestbar/staffPoses'
 import { dormDoing } from '@/game/staff/dormLife'
 import { businessDay } from '@/game/world/weather'
 import { BOSS_BODY, bossWorn, layBeat, riseBeat, sleepsDown, wakesUp, shaken, shakenAwake, sleepsAgain, relieBeat, RISE_S, changeS, nightwearAt, tieBeat, tieS,
-  behindDoorS, liftPose, LAY_S, LIE_STEP, type MorningBeat } from '@/game/staff/bossStamina'
-import { FOLD_BACK, FOLD_BOW, bowLift, bowOver, foldBowStep, layBowStep, pillowBow, type Ahead } from '@/game/staff/futonBow'
+  behindDoorS, liftPose, LAY_S, type MorningBeat } from '@/game/staff/bossStamina'
+import { FOLD_BACK, FOLD_BOW, bowLift, bowOver, foldBowStep, layBowStep, unlayBowStep, type Ahead } from '@/game/staff/futonBow'
 import { carryWay, type Flat } from '@/game/staff/carryWay'
 import { crossRoom } from '@/game/staff/directWay'
+import { BREATH_UP, LIE_TILT, STOP_S, STRAIGHT_S, edgeUp, lieLift, straightBow, walkAlong } from '@/game/staff/layFromHead'
 import { CLAPS, PRAY_HOLD, amPrayGoes, morningPrayDue, prayBeat, prayHoldFor, prayerKind, prayerPick, praySFor, praysTonight } from '@/game/staff/bossPrayer'
 import { clapSound } from '@/shops/grill/sounds/restroomSound'
 import { footDust, newSteps } from '@/scene/effects/DustPuffs'
@@ -110,8 +111,33 @@ const DRIVE_KITCHEN_EDGE = 0.13
 const DRIVE_K = new THREE.Vector3()
 /** (item 802) where he is while he's walked by the keys (the world's), for the bar's gates to swing open for him (roasting/barGate) */
 const DRIVEN_AT = new THREE.Vector3()
-/** the boards' thickness over the floor roasting/kitchen's floorAt gives (Roasting's frame): the kitchen's boards' top over its floor */
-const DRIVE_BOARDS = KITCHEN_FLOOR_Y - floorAt(CHEF_AT)
+/** (item 1457) Up onto the kitchen's dais and down off it (staff/daisFrame's, in his frame), as high as his round bottom lets him be with none of it in its
+ * edge (game/world/daisEdge): his middle's floor it was, and his front went into the edge as he came up to it, his back as he stepped down off it. How he
+ * stands just now, for how much higher than for him upright none of him's in the dais's edge (daisNeed) */
+const DAIS_STANCE: Stance = { x: 0, z: 0, yaw: 0, lean: 0, rock: 0, wide: 1, tall: 1, size: 1 }
+/**
+ * (item 1457) Whether how high he stands this frame is as by the dais (`on`: on his way on the floor's level, floorWay, or walked by the keys,
+ * groundAt), and on which: how much over the dais's block (on it as his way has it: its block's top, or its boards' at his place; walked by the keys,
+ * its boards', and off it the customers' floor's, as much over its block). Each frame anew; not, nothing of the dais's for him
+ */
+const DAIS_ON = { on: false, up: 0, keys: false }
+/** the dais's block's top where he stands on it this frame (DAIS_ON's), the boards' over that (daisNeed's rim), for daisNeed. After daisIn */
+const DAIS_HIS: Dais = { pts: DAIS_PTS, top: 0 }
+/** (item 1457) as far down as he's taken down the dais's edge on his feet in a frame, walked by the keys (his frame's: a little more than the dais is high) */
+const DAIS_FOLLOW = 0.12
+/**
+ * (item 1457) How much higher than where he stands (`s`: for him upright) he's to be drawn for none of him to be in the dais's edge, his body (`b`) leant,
+ * rocked and squashed as it is just now, turned as he faces: nothing away from it, nor over it (his foot's lift off its top, footLift, is the same)
+ */
+function daisLift(m: THREE.Object3D, s: { x: number; z: number; y: number; yaw: number }, b: THREE.Object3D) {
+  const f = BOSS_BED.frame, par = m.parent
+  if (!DAIS_ON.on || !f || !par) return 0
+  daisIn(f, par)
+  const k = DAIS_STANCE, boards = DAIS_BOARDS.y - DAIS_STAND.top
+  k.x = s.x; k.z = s.z; k.yaw = s.yaw; k.lean = b.rotation.x; k.rock = b.rotation.z; k.wide = b.scale.x; k.tall = b.scale.y
+  DAIS_HIS.top = DAIS_STAND.top + DAIS_ON.up
+  return Math.max(0, daisNeed(OWNER_BOTTOM, k, DAIS_HIS, boards - DAIS_ON.up) - s.y)
+}
 /** (item 652) how near his round's line (his frame) he must come down to be on his round from there, not put somewhere off it */
 const ON_ROUND = 0.1
 /** (item 804) the least time (s) between two looks for the ground under him as he's moved a little at a time out of the editor */
@@ -135,7 +161,9 @@ import { counterStand } from '@/shops/grill/roasting/crew'
 import { closeOn, gateHands, waddleLeft } from '@/game/staff/gateHands'
 import { atGates, drawIn } from './ownerHands'
 import { ownerWay } from './ownerWay'
-import { CHEF_AT, KITCHEN_FLOOR_Y, floorAt, fromBar, toBar } from '@/shops/grill/roasting/kitchen'
+import { fromBar, toBar } from '@/shops/grill/roasting/kitchen'
+import { OWNER_BOTTOM, daisNeed, overDais, type Dais, type Stance } from '@/game/world/daisEdge'
+import { DAIS_BOARDS, DAIS_FLOOR, DAIS_PTS, DAIS_STAND, daisGround, daisIn, floorWay } from './daisFrame'
 import { DRIVE, canJump, driveStep, noKeys, slide, type DriveKeys } from '@/game/staff/bossDrive'
 import { FOLLOW_STAND_IN, VIEW_NOW } from '@/scene/kit/viewNow'
 
@@ -404,6 +432,12 @@ type BedTrip = { phase: 'off' | 'go' | 'lay' | 'sleep' | 'rise' | 'awake' | 'rel
    * tenugui); how far along his way he stops to turn square to the doorway with it (carried, it's out before him further than the doorway's
    * wall is: turned there in his stride, its corner went into the wall by the door); how far he's bowed over it, folding it and taking it up */
   stow?: boolean; turnAt?: number; bow?: number
+  /** (item 1475, the owner's 「不准穿模」) laying it out from its head: whether he's stepped onto it yet (off its head still, wanted, it's
+   * rolled up again there, `unlay`, and taken up from there); when he's past where the pillow goes, for it to be put down (bd.t then); up off
+   * it, wanted, from where he was and as he was (the rise's stand from there, not from lying where his feet go) */
+  onIt?: boolean; unlay?: boolean; pillowAt?: number; riseFrom?: { x: number; z: number; up: number; legs: number; lie: number; cover: number }
+  /** (item 1475) how far he was bowed over it as he'd laid it out, to come up straight from as he steps on */
+  bowFrom?: number
   /** (item 1244) his way to his futon as he set off up to his bath (the grill's frame): from its door to it after */
   bathW?: BossBedWay
   /** (item 1287) the staff's door on the way he's on (`pts`, that way): how far along it its plane is, the length of the way's leg through
@@ -553,8 +587,21 @@ const RAY_NDC = new THREE.Vector2(), CARRY_RAY = new THREE.Raycaster(), CARRY_PL
 const FEET_IN = 0.29
 /** lain on his back, how far up off the floor his pivot (his feet's middle) comes: the mattress and his back's depth (the bar's units) */
 const LIE_LIFT = 0.07 + 0.11
-/** wanted while still laying it down: straight to folding it up (the rise's sit and stand skipped) */
-const RISE_SKIP = RISE_S.sit + RISE_S.stand
+/**
+ * (item 1475) lain back, how far his hands are let down toward the mattress at his sides (`back`: his figure's own units, back from as
+ * they hang) and out from his sides (`out`, all of it by the time he's half way back): the quilt's hem, drawn up over him, goes over them
+ * about half covered, and as they hung they came 9 to 10 cm up through it there (let down 0.06, 0.6); let straight down, his round sides
+ * took them in up to 3.3 cm (he's widest behind where they hang; as they hang 1.3). So: 7.2 cm under its top at the least, clear of the
+ * rest of him by 1.5, 28 cm over the mattress (tests/e2e/_lay1475.mjs outside git: HANDSWEEP)
+ */
+const HAND_LIE = { back: 0.14, out: 0.02 }
+/** (item 1475) laid out from its head, how far from its foot (the bar's units) he's to be for the pillow to be put down behind him at its head
+ * (his back as he stands 0.45 m behind his feet, the pillow 2.0 to 2.36 m from its foot, coming down from half a metre over it); and how
+ * long it takes coming down (s: its beat of laying it down, item 1378's, before he stepped on) */
+const PILLOW_FROM = 0.7, PILLOW_S = 0.5
+const pillowDown = (bd: BedTrip) => (bd.pillowAt === undefined ? 0 : Math.min(1, (bd.t - bd.pillowAt) / PILLOW_S))
+/** (item 1475) scratch: along the futon, for its head end (the grill's frame) */
+const HEAD_AT = new THREE.Vector3()
 /** (item 1364) scratch: where he stands to fold his futon and take it up, FOLD_BACK off its foot (futonBow's; how far he's bowed over it,
  * FOLD_BOW, there too since item 1455, with how he bows into it) */
 const FOLD_AT = new THREE.Vector3()
@@ -595,13 +642,16 @@ function layBow(m: THREE.Object3D, ff: typeof BOSS_BED.futon) {
   LB_INV.copy(fo.matrixWorld).invert()
   const fs = LB_S.setFromMatrixScale(fo.matrixWorld).x
   LB_F.setFromMatrixPosition(m.matrixWorld).applyMatrix4(LB_INV)
+  // (item 1475: off its head, turned to its foot, laying it out from there: what's before him is back along it from his feet)
+  const toFoot = LB_F.z > FUTON.L / 2
   for (let i = 0; i < LB_PARTS.length; i++) {
     const p = fo.getObjectByName(LB_PARTS[i]) as THREE.Mesh | undefined, a = LB_AHEAD[i]
     // (not there, or not shown (the pillow till it's put down): before him nothing)
     if (!p?.isMesh || !p.visible) { a.near = Infinity; a.far = -Infinity; a.top = -Infinity; continue }
     if (!p.geometry.boundingBox) p.geometry.computeBoundingBox()
     LB_BOX.copy(p.geometry.boundingBox!).applyMatrix4(LB_M.multiplyMatrices(LB_INV, p.matrixWorld))
-    a.near = (LB_BOX.min.z - LB_F.z) * fs; a.far = (LB_BOX.max.z - LB_F.z) * fs; a.top = (LB_BOX.max.y - LB_F.y) * fs
+    a.near = (toFoot ? LB_F.z - LB_BOX.max.z : LB_BOX.min.z - LB_F.z) * fs; a.far = (toFoot ? LB_F.z - LB_BOX.min.z : LB_BOX.max.z - LB_F.z) * fs
+    a.top = (LB_BOX.max.y - LB_F.y) * fs
   }
   return bowOver(LAY_FRONT, LB_AHEAD, LAY_GAP, LAY_BOW_MOST, 0.01, LB_LIFT)
 }
@@ -1854,7 +1904,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   const palmY = useRef({ r: NaN, l: NaN })
   /** (item 1225) how much of his idle sway he has (eased out at his cook table for the plate, and back in after) */
   const swayK = useRef(1)
-  const st = useRef({ last: 0, phase: 0, rounds: 0, t: 0, x: 0, z: 0, yaw: 0, stride: 0, blinkAt: 2, blinks: 0, y: 0, vy: 0, ground: 0, probeAt: -1, probeX: 0, probeZ: 0, probeEdit: false })
+  const st = useRef({ last: 0, phase: 0, rounds: 0, t: 0, x: 0, z: 0, yaw: 0, stride: 0, blinkAt: 2, blinks: 0, y: 0, vy: 0, ground: 0, probeAt: -1, probeX: 0, probeZ: 0, probeEdit: false, daisWas: false })
   // (item 659 d: his making way for those walking near him on his way)
   const giving = useRef(newGiving())
   /** (item 1456) how fast he turned the frame before (`rate`, rad/s), whatever at, and where he faced as it was drawn: through his own eyes,
@@ -1865,6 +1915,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   const tillTrip = useRef<TillTrip | null>(null)
   /** (item 1213) how far he leans in over the counter at the till (his hands' reach, worked out with them: the body's lean the next frame) */
   const tillLean = useRef(0)
+  /** (item 1475) how much of his breath asleep he has (`br` as he lies there): eased in as he falls asleep and out as he wakes */
+  const breathK = useRef(0)
   /** (item 1409) sat at the counter: how far he's turned and leant to what his hands are at (PAY_HANDS, STOOL_HANDS), what that is, how long they've been at
    * it and where they were as they set out for it (his own frame) */
   const payTurn = useRef(0)
@@ -2016,13 +2068,15 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   // (in development: the walk's tests, to ask where he may step (tests/e2e))
   if (import.meta.env.DEV) Object.assign(window, { __drive: { onRound, onGate, kitchenDeep, segs: () => gateWays.current?.segs ?? null } })
   /** the floor under (x, z) of his frame, in his frame: the kitchen's raised floor or the customers' (roasting/kitchen's floorAt, in
-   * Roasting's frame), the boards on it as at his place */
+   * Roasting's frame), the boards on it as at his place. (Item 1457: by the dais, as high as his round bottom lets him be there with none of it in
+   * its edge (daisGround), up onto it a little at a time as he comes to it, not up its whole height in a frame as his middle's over it, his front
+   * 8 cm into it till then; on the boards as ever, the dais's and the customers' floor's alike: each 8 mm over its block, guestbar/floors'
+   * FloorPiece) */
   const groundAt = (m: THREE.Object3D, x: number, z: number) => {
     const f = BOSS_BED.frame, p = m.parent
     if (!f || !p) return 0
-    const q = f.worldToLocal(p.localToWorld(DRIVE_V.set(x, 0, z)))
-    q.y = floorAt(q) + DRIVE_BOARDS
-    return p.worldToLocal(f.localToWorld(q)).y
+    daisIn(f, p)
+    return daisGround(x, z) + DAIS_BOARDS.y - DAIS_STAND.top
   }
   /** (item 637) the business day whose night he last went up for (once a night) */
   const nightGone = useRef(-1)
@@ -2626,6 +2680,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     if (import.meta.env.DEV) { root.userData.st = s; root.userData.gait = waddle.current }
     const m = mover.current, b = body.current
     if (!m || !b) return
+    DAIS_ON.on = false
     const edit = getEdit().on
     // (the shop opening or shutting: he starts his round over, from his place)
     const shutting = SHOP_WAS.open && !open
@@ -2675,7 +2730,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       if (bd.phase === 'off' && m.parent) {
         const hd = Math.atan2(bd.head.x - bd.foot.x, bd.head.z - bd.foot.z)
         bd.phase = 'sleep'; bd.t = 0; bd.lie = 1; bd.legs = 1; bd.lean = 0; bd.specs = true; bd.sitOnly = false; bd.wake = false; bd.stir = 0
-        ff.on = true; ff.unroll = 1; ff.pillow = 1; ff.cover = 1; ff.fold = 0; ff.held = 0; ff.hug = 0
+        ff.on = true; ff.unroll = 1; ff.pillow = 1; ff.cover = 1; ff.fold = 0; ff.held = 0; ff.hug = 0; ff.head = false
         s.x = bd.feet.x; s.z = bd.feet.z; s.y = bd.off.y + FUTON.top * bd.bar; s.yaw = hd + Math.PI; s.vy = 0
         bd.nightwear = was.nightwear; setBossYukata(was.nightwear)
         BOSS_BODY.bed = 'asleep'; BOSS_BODY.since = was.since; setAsleep(true)
@@ -2972,7 +3027,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       bd.foot = mine(w.foot); bd.head = mine(w.head)
       bd.bar = bd.foot.distanceTo(bd.head) / FUTON.L
       bd.feet = bd.foot.clone().lerp(bd.head, FEET_IN / FUTON.L)
-      bd.off = bd.foot.clone().lerp(bd.head, -FOLD_BACK / FUTON.L)
+      // (item 1475: off its head, where his way ends now (bossBed's `stand`))
+      bd.off = bd.head.clone().lerp(bd.foot, -FOLD_BACK / FUTON.L)
       bd.roomSide = roomSideOf(mine(w.door), mine(w.doorFront), bd.foot, bd.head)
       // (item 1343: the staff's door, to change behind it of a morning (toDress))
       bd.dressAt = { door: mine(w.door), front: mine(w.doorFront) }
@@ -3098,7 +3154,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         bd.foot = mine(w.foot); bd.head = mine(w.head)
         bd.bar = bd.foot.distanceTo(bd.head) / FUTON.L
         bd.feet = bd.foot.clone().lerp(bd.head, FEET_IN / FUTON.L)
-        bd.off = bd.foot.clone().lerp(bd.head, -FOLD_BACK / FUTON.L)
+        bd.off = bd.head.clone().lerp(bd.foot, -FOLD_BACK / FUTON.L)
         bd.roomSide = roomSideOf(mine(w.door), mine(w.doorFront), bd.foot, bd.head)
         // (item 1343: the staff's door, to change behind it of a morning (toDress))
         bd.dressAt = { door: mine(w.door), front: mine(w.doorFront) }
@@ -3145,6 +3201,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     const tr = tillTrip.current
     const ct = catTrip.current
     let bedSpeed = 0
+    /** (item 1475) walking on along his futon from its head (the lay's step): on his feet as he walks (footLift), no dust off it */
+    let walkOn = false
     const toward = (to: number, rate: number) => turnTo(s, to, dt, rate)
     // (item 659 d: off his way (at his place, taken up, laying his futon), none of his giving way kept)
     const gv = giving.current
@@ -3205,7 +3263,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // from his place, else home from where he is)
     const offUp = () => {
       const am = !open && !BOSS_BED.wanted && !(BOSS_BED.callAt > BOSS_BODY.since) && (PRAY_FORCE.am || morningPrayDue(ckNow.day, ckNow.minute, AM_PRAY.day)) && amPray(false)
-      if (!am && (fromPlace(bd.pts) || !amHome())) { bd.phase = 'back'; bd.pts = bd.pts.slice().reverse(); bd.d = 0 }
+      // (item 1475: from where he is: the way he came ends off his futon's head now, and he's off its foot as he puts it away of a morning)
+      if (!am && (fromPlace(bd.pts) || !amHome())) { bd.phase = 'back'; bd.pts = [new THREE.Vector3(s.x, s.y, s.z), ...bd.pts.slice().reverse()]; bd.len = lengthOf(bd.pts); bd.d = 0 }
     }
     // (item 1456: how fast he was turning the frame before, whatever at (worked out as he's drawn, below))
     const spun = spin.current.rate
@@ -3356,7 +3415,12 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         }
         s.stride += p.distanceTo(was)
         // (item 1404: none of him in the wooden step at his place, going out over its edge or coming home up it)
-        s.x = p.x; s.z = p.z; s.y = Math.max(p.y, onHisStep(aisle, p.x, p.z, wsc))
+        // (item 1457: on the floor's level, the customers' or the kitchen's dais, as high as his round bottom lets him be there with none of it in
+        // the dais's edge (daisGround): his way's height it was, straight from a point on the one to the next on the other, and his front went
+        // into the edge as he came up to it, his back as he stepped down off it, 2 to 4.7 cm, as far out as a little over his foot's width)
+        const fw = BOSS_BED.frame && m.parent && !(stairBack > 0) ? (daisIn(BOSS_BED.frame, m.parent), floorWay(bd.pts, bd.d)) : -1
+        if (fw >= 0) { DAIS_ON.on = true; DAIS_ON.up = fw; DAIS_ON.keys = false }
+        s.x = p.x; s.z = p.z; s.y = Math.max(fw >= 0 ? daisGround(p.x, p.z, 1, fw) : p.y, onHisStep(aisle, p.x, p.z, wsc))
         // (and stepped off his way for one coming at him, his feet going with it)
         const sidled = m.parent ? stepAsideNow(m.parent, p, giving.current, s, dt) : 0
         if (sidled > 0) { s.stride += sidled; bedSpeed = Math.max(bedSpeed, sidled / Math.max(dt, 1e-4)) }
@@ -3409,7 +3473,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           else if (bd.phase === 'fromDress' && bd.stow) { bd.stow = false; bd.nightwear = false; bd.rush = false; offUp() }
           else if (bd.phase === 'fromDress') { bd.phase = 'tie'; bd.t = 0 }
           else if (bd.phase === 'go' && startPray()) { /* (item 1201: to the shrine first) */ }
-          else if (bd.phase === 'go' || bd.phase === 'fromPray') { bd.phase = 'lay'; bd.t = 0; bd.bow = 0; bd.goPts = undefined; BOSS_BODY.bed = 'laying'; BOSS_BODY.since = performance.now(); ff.on = true }
+          else if (bd.phase === 'go' || bd.phase === 'fromPray') {
+            bd.phase = 'lay'; bd.t = 0; bd.bow = 0; bd.goPts = undefined; BOSS_BODY.bed = 'laying'; BOSS_BODY.since = performance.now(); ff.on = true
+            // (item 1475: from its head)
+            ff.head = true; bd.onIt = false; bd.unlay = false; bd.pillowAt = undefined; bd.riseFrom = undefined; bd.bowFrom = undefined
+          }
           else if (bd.phase === 'toPray') { bd.phase = 'pray'; bd.t = 0; bd.claps = 0; bd.prayHold = undefined }
           // (item 1213: at the cashier's place behind the chair: up onto it)
           else if (bd.phase === 'toTill' && tr) { bd.phase = 'till'; bd.t = 0; tr.stage = 'sit'; tr.t = 0; tr.yaw0 = s.yaw }
@@ -3636,34 +3704,82 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       } else if (bd.phase === 'lay') {
         bd.t += dt
         const beat = layBeat(bd.t)
-        if ((BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since) && beat.phase !== 'asleep') { bd.phase = 'rise'; bd.t = RISE_SKIP }
-        if (beat.phase === 'unroll' || beat.phase === 'pillow') {
+        // (item 1475, the owner's 「不准穿模」: wanted while he's at it: off its head still, not stepped on, it's rolled up again there and taken up
+        // from there (`unlay`); on it, up off it as of a morning, from where he is and as he is (the rise's stand from there: `riseFrom`), once
+        // he's walked on to where he sits. Straight to folding it as it was (the rise's sit and stand skipped), he was put back off its foot in a
+        // few frames from wherever he was)
+        if ((BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since) && beat.phase !== 'asleep' && !bd.unlay) {
+          if (!bd.onIt) bd.unlay = true
+          else if (beat.phase !== 'step') {
+            bd.riseFrom = { x: s.x, z: s.z, up: (s.y - bd.off.y) / bd.bar, legs: bd.legs ?? 0, lie: bd.lie, cover: ff.cover }
+            bd.phase = 'rise'; bd.t = RISE_S.sit
+          }
+        }
+        if (bd.phase !== 'lay') { /* (up off it: the rise has him from here) */ }
+        else if (bd.unlay) {
+          // (item 1475: rolled up again toward its head where he stands, as quick as it was spread, bowed over it as it lets him (the quilt's
+          // fold back with it); then turned round as it lies, its foot where its head is (folded as of a morning, at its foot) and taken up in
+          // his arms from there (the rise's lift))
+          // (bowed as far as he folds it from by the time it's rolled up (the rise's lift has him so, bowed, as it begins): up to it from deeper
+          // no quicker than he comes up to fold it of a morning, eased into it from not so far down (unlayBowStep); taken up once he's there)
+          ff.unroll = Math.max(0, ff.unroll - dt / LAY_S.unroll); ff.pillow = 0; ff.head = true
+          const back = Math.min(1, dt * 10)
+          s.x += (bd.off.x - s.x) * back; s.z += (bd.off.z - s.z) * back; s.y = bd.off.y
+          toward(hd + Math.PI, 8)
+          const lim = layBow(m, ff) * THREE.MathUtils.smoothstep(Math.cos(hd + Math.PI - s.yaw), 0.9, 0.99)
+          bd.bow = unlayBowStep(bd.bow ?? 0, lim, dt)
+          if (ff.unroll <= 0 && Math.abs(bd.bow - Math.min(FOLD_BOW, lim)) < 0.01) {
+            const foot = bd.foot; bd.foot = bd.head; bd.head = foot
+            ff.foot.addScaledVector(HEAD_AT.set(Math.sin(ff.yaw), 0, Math.cos(ff.yaw)), FUTON.L * GRILL_SCALE); ff.yaw += Math.PI
+            ff.head = false; ff.unroll = 1; ff.fold = 1; bd.unlay = false
+            bd.phase = 'rise'; bd.t = RISE_S.sit + RISE_S.stand + RISE_S.fold
+          }
+        } else if (beat.phase === 'unroll') {
           // (stood at its foot, bent to it, spreading it out along to its head, then the pillow down at its head)
           // (item 1378, the owner's 「不准穿模」 after item 1364's 「還沒修的」: a step back off its foot (FOLD_BACK, where he folds it of a
           // morning), bowed once he's turned to its head, as far as the stack before him lets him (layBow: deeper as it's spread out and its
-          // top comes down; eased down into it, never past it); up straight again as the pillow's put down, before he steps onto it. Stood
-          // 0.14 off it bowed 0.5 all the while, his belly went 15 cm into the folded stack and his left mitten 16)
-          // (item 1455: up on the front of his round foot as he bows (below), up straight from a fifth of the pillow's way down
-          // (futonBow's pillowBow: from half way, his height came down up to 1.3 cm a frame), bowed in as before (layBowStep))
-          ff.unroll = beat.phase === 'unroll' ? beat.k : 1
-          ff.pillow = beat.phase === 'pillow' ? beat.k : 0
+          // top comes down; eased down into it, never past it). Stood 0.14 off it bowed 0.5 all the while, his belly went 15 cm into the folded
+          // stack and his left mitten 16)
+          // (item 1455: up on the front of his round foot as he bows (below), bowed in as before (layBowStep))
+          // (item 1475: off its head now, turned to its foot, spread from its head along to its foot (BossFuton's `head`); the pillow's put
+          // down once he's on it and past where it goes (the step))
+          ff.unroll = beat.k; ff.pillow = 0
           s.x = bd.off.x; s.z = bd.off.z; s.y = bd.off.y
-          toward(hd, 8)
-          const up = beat.phase === 'pillow' ? pillowBow(beat.k) : 1
-          const most = layBow(m, ff) * THREE.MathUtils.smoothstep(Math.cos(hd - s.yaw), 0.9, 0.99) * up
+          toward(hd + Math.PI, 8)
+          const most = layBow(m, ff) * THREE.MathUtils.smoothstep(Math.cos(hd + Math.PI - s.yaw), 0.9, 0.99)
           bd.bow = layBowStep(bd.bow ?? 0, most, dt)
+        } else if (beat.phase === 'step') {
+          // (item 1475: up straight from his bow over it first (layFromHead's STRAIGHT_S); then on along it from its head to where he sits (his hips
+          // over where they'll lie: SIT_BACK on from where his feet go), turned to its foot all the way, at his walk's pace and his waddle
+          // (walkAlong); up onto it at its head's end as his round bottom comes to its edge (edgeUp); the pillow down at its head behind him
+          // once he's past where it goes (PILLOW_FROM))
+          ff.unroll = 1; ff.head = false
+          const tk = beat.k * LAY_S.step
+          bd.bowFrom ??= bd.bow ?? 0
+          bd.bow = bd.bowFrom * straightBow(tk)
+          const go = walkAlong(tk - STRAIGHT_S, LAY_S.step - STRAIGHT_S - STOP_S), sh = Math.sin(hd), ch = Math.cos(hd), back = hipJ.y + hipJ.z
+          const sx = bd.feet.x + sh * back, sz = bd.feet.z + ch * back
+          const nx = bd.off.x + (sx - bd.off.x) * go, nz = bd.off.z + (sz - bd.off.z) * go, moved = Math.hypot(nx - s.x, nz - s.z)
+          s.x = nx; s.z = nz
+          s.y = bd.off.y + edgeUp(((nx - bd.head.x) * sh + (nz - bd.head.z) * ch) / bd.bar, FUTON.top) * bd.bar
+          toward(hd + Math.PI, 8)
+          // (on his feet on it from there, stood there at the last a moment, his walk's lean eased off (STOP_S), before he sits)
+          if (go > 0) { bd.onIt = true; s.stride += moved; bedSpeed = moved / Math.max(dt, 1e-4); walkOn = true }
+          if (bd.pillowAt === undefined && ((nx - bd.foot.x) * sh + (nz - bd.foot.z) * ch) / bd.bar < PILLOW_FROM) bd.pillowAt = bd.t
+          ff.pillow = pillowDown(bd)
         } else if (beat.phase === 'lie') {
-          // (a step on to where his feet go, turned round, his back to its head; then down onto his back, onto it)
-          // (item 1378: from a step further back now, as quick as it was from 0.14 off it: LIE_STEP of it (LAY_S.lie); then down as before)
-          ff.unroll = 1; ff.pillow = 1; bd.bow = 0
-          const tk = beat.k * LAY_S.lie, step = easeIO(Math.min(1, tk / LIE_STEP)), down = Math.max(0, (tk - LIE_STEP) / (LAY_S.lie - LIE_STEP))
-          s.x = bd.off.x + (bd.feet.x - bd.off.x) * step; s.z = bd.off.z + (bd.feet.z - bd.off.z) * step
-          s.y = bd.off.y + FUTON.top * bd.bar * step
-          toward(hd + Math.PI, 6)
           // (items 1110, 1111: down onto his bottom first, his legs out along it, then back onto the pillow (he went over backwards about his
           // feet, stiff); his glasses off as he goes back)
-          bd.legs = easeIO(Math.min(1, down / 0.45))
-          bd.lie = easeIO(Math.max(0, (down - 0.45) / 0.55))
+          // (item 1475: sat straight down where he stands, his hips where they'll lie, his feet going on out along it to where they go as his
+          // legs go out (from where his feet go, turned to its foot, he sat SIT_BACK back behind them: his front 0.19 m off its foot there,
+          // his legs and hips swept 15.7 cm into the quilt folded there as he came down); then back onto the pillow)
+          ff.unroll = 1; ff.pillow = pillowDown(bd); bd.bow = 0
+          bd.legs = easeIO(Math.min(1, beat.k / 0.45))
+          bd.lie = easeIO(Math.max(0, (beat.k - 0.45) / 0.55))
+          const back = (hipJ.y + hipJ.z) * (1 - bd.legs)
+          s.x = bd.feet.x + Math.sin(hd) * back; s.z = bd.feet.z + Math.cos(hd) * back
+          s.y = bd.off.y + FUTON.top * bd.bar
+          toward(hd + Math.PI, 6)
           if (bd.lie > 0.3) bd.specs = true
         } else {
           ff.unroll = 1; ff.pillow = 1; bd.lie = 1; bd.legs = 1; bd.specs = true
@@ -3721,22 +3837,24 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           // (up onto his feet, a step back off it to its foot, turned to fold it)
           // (items 1110, 1111: the quilt thrown back, leant forward, his legs drawn in under him as he comes up off it and steps off its foot,
           // his glasses on again; turned to it once he's up)
-          const k = easeIO(beat.k)
-          ff.cover = COVER_SIT * (1 - easeIO(Math.min(1, beat.k / 0.3)))
-          bd.legs = 1 - k
-          bd.lie = SIT_LIE * (1 - k)
-          bd.lean = Math.sin(Math.PI * beat.k) * 0.4
+          // (item 1475: wanted as he got onto it, from where he was and as he was: `riseFrom`)
+          const k = easeIO(beat.k), rf = bd.riseFrom
+          ff.cover = (rf ? rf.cover : COVER_SIT) * (1 - easeIO(Math.min(1, beat.k / 0.3)))
+          bd.legs = (rf ? rf.legs : 1) * (1 - k)
+          bd.lie = (rf ? rf.lie : SIT_LIE) * (1 - k)
+          bd.lean = Math.sin(Math.PI * beat.k) * 0.4 * (rf ? rf.legs : 1)
           if (beat.k > 0.55) bd.specs = false
           // (item 1364: back off its foot as far as he folds it from)
-          const fa = FOLD_AT.copy(bd.foot).lerp(bd.head, -FOLD_BACK / FUTON.L)
-          s.x = bd.feet.x + (fa.x - bd.feet.x) * k; s.z = bd.feet.z + (fa.z - bd.feet.z) * k
-          s.y = fa.y + FUTON.top * bd.bar * (1 - k)
+          const fa = FOLD_AT.copy(bd.foot).lerp(bd.head, -FOLD_BACK / FUTON.L), fx = rf ? rf.x : bd.feet.x, fz = rf ? rf.z : bd.feet.z
+          s.x = fx + (fa.x - fx) * k; s.z = fz + (fa.z - fz) * k
+          s.y = fa.y + (rf ? rf.up : FUTON.top) * bd.bar * (1 - k)
           bd.bow = 0
           toward(beat.k > 0.6 ? hd : hd + Math.PI, 6)
         } else if (beat.phase === 'fold') {
-          bd.lie = 0; bd.legs = 0; bd.lean = 0; bd.specs = false; ff.fold = beat.k; ff.held = 0; ff.hug = 0
+          bd.lie = 0; bd.legs = 0; bd.lean = 0; bd.specs = false; ff.fold = beat.k; ff.held = 0; ff.hug = 0; ff.head = false; bd.riseFrom = undefined
           // (item 1364: bowed over it from a step back off its foot (FOLD_BACK); straight to it from laying it (wanted then: the rise's sit and
-          // stand skipped), that step back taken first; bowed into it, not dropped to it all at once)
+          // stand skipped), that step back taken first; bowed into it, not dropped to it all at once. Item 1475: wanted laying it out now, it's
+          // rolled up again at its head and taken up there, or he's up off it from where he is: to it from the rise's stand)
           // (item 1455: up on the front of his round foot as he bows, so bowed into it over 0.3 s, not 0.15 (futonBow's foldBow: his height
           // came up 1.4 cm a frame); come to it from laying it out, bowed deeper, up from there (foldBowStep), not stood up straight first)
           const fa = FOLD_AT.copy(bd.foot).lerp(bd.head, -FOLD_BACK / FUTON.L), back = Math.min(1, dt * 10)
@@ -4059,8 +4177,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // (the notch's step under him only in the notch, on its stretch of his round's line (his place to its mouth): `out` is how far along its
     // mouth's way he is, anywhere, and walked by the keys or put down out of it (item 748; item 652's let-go too), along the aisle at the
     // kitchen's side counter it had him stand the step's height over the floor there)
-    if (deck && out < deck.to && onRound(s.x, s.z, true)) s.ground = deck.h
-    else if (driving) s.ground = groundAt(m, s.x, s.z)
+    // (item 1457: walked by the keys, by the dais its edge's slope as his round bottom has it, frame after frame: `slope`)
+    const onDeck = !!deck && out < deck.to && onRound(s.x, s.z, true), slope = driving && !onDeck && s.daisWas
+    s.daisWas = driving && !onDeck
+    if (onDeck) s.ground = deck!.h
+    else if (driving) { s.ground = groundAt(m, s.x, s.z); DAIS_ON.on = true; DAIS_ON.up = DAIS_BOARDS.y - DAIS_STAND.top; DAIS_ON.keys = true }
     else if (speed > 0) s.ground = 0
     // (looked for again only when it may have changed: he's stopped somewhere new, or the editor's on (anything under him may be moved) or
     // has just gone off; standing at his place all through business, it was five rays a second through the room for the same answer)
@@ -4118,6 +4239,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     if (kk.jump) { kk.jump = false; if (!bedOn && !carry.current && !OWNER_OUT.on && canJump(s.y, s.ground, s.vy)) s.vy = DRIVE.jump / scale }
     // (walked by the keys, his height his own (a jump, a step down): not held to the floor as on his round's walk)
     if (speed > 0 && !driving) { s.y += (s.ground - s.y) * Math.min(1, dt * 14); s.vy = 0 }
+    // (item 1457: on his feet down the dais's edge, as low each frame as his round bottom lets him be (groundAt): not let drop off it through the air
+    // each time as off a step, a little bounce as he landed)
+    else if (slope && s.vy === 0 && s.y > s.ground && s.y - s.ground < DAIS_FOLLOW) s.y = s.ground
     else if (s.y > s.ground + 1e-4 || s.vy > 0) {
       s.vy -= (9 / scale) * dt
       s.y += s.vy * dt
@@ -4167,7 +4291,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     gaitStep(gait, s.stride - gait.stride, speed, dt); gait.stride = s.stride
     // (his footfalls' puffs of dust (scene/DustPuffs); not the viewer's copy of him)
     if (!tall.current) { const bx = new THREE.Box3().setFromObject(m); if (!bx.isEmpty()) tall.current = bx.max.y - bx.min.y }
-    if (tall.current && m.visible && !(stairBack > 0)) footDust(steps.current, m.getWorldPosition(FEET), moving ? Math.min(1, 0.6 + speed * 0.4) : 0, tall.current, dt, 'boss')
+    if (tall.current && m.visible && !(stairBack > 0)) footDust(steps.current, m.getWorldPosition(FEET), moving && !walkOn ? Math.min(1, 0.6 + speed * 0.4) : 0, tall.current, dt, 'boss')
     const run = speed > RUN_FROM
     // (item 1430: down the door's steps to a cat and up them home, each his hop too, less of his bob (game/staff/doorSteps); `firm`, no squash
     // and stretch on them, nor on the bed, its curb or the stepping stone: higher than the earth he crouches on by it)
@@ -4180,6 +4304,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       if (d) {
         const street = CAT_FEED.groundW && m.parent ? m.parent.worldToLocal(m.getWorldPosition(FEET).setY(CAT_FEED.groundW(FEET))).y : s.y
         over = overTread(((s.x - d.at.x) * d.out.x + (s.z - d.at.z) * d.out.z) / (u * u), (s.y - d.at.y) / u, (street - d.at.y) / u)
+      } else if (BOSS_BED.frame && m.parent) {
+        // (item 1457: by the dais's edge, his middle off it, up over the customers' floor as his round bottom has him there: his shadow on that floor,
+        // not up at his feet over it; walked by the keys, as far down as the customers' floor's boards, his feet's height there)
+        daisIn(BOSS_BED.frame, m.parent)
+        if (DAIS_ON.on && !overDais(DAIS_STAND, s.x, s.z)) over = Math.max(0, s.y - DAIS_FLOOR.y - (DAIS_ON.keys ? DAIS_BOARDS.y - DAIS_STAND.top : 0))
       }
       shade.current.position.y = -over * u; shade.current.scale.setScalar(shadeSize(over))
     }
@@ -4216,8 +4345,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // floor (footLift): turned about its middle, leant into his run, that was up to 2 cm in it each time he came down, and in his step at the fire
     // as he leant in over it. Not as he's bent below, over his futon, at the shrine or by the cat, nor sat at the till.
     // Item 1366: on the stair, his hop a tread is his step up; item 1440: his bounce less and less coming to it, not cut off in the doorway)
-    const onFeet = !bedOn || (bd.phase !== 'lay' && bd.phase !== 'rise' && bd.phase !== 'pray' && bd.phase !== 'cat' && bd.phase !== 'till')
-    b.position.y = Math.max(bob, onFeet ? footLift(b.rotation.x, b.rotation.z, b.scale.x, b.scale.y) : 0) * bounceLeft(stairBack)
+    // (item 1475: and as he walks on along his futon from its head, its top under his feet)
+    const onFeet = !bedOn || walkOn || (bd.phase !== 'lay' && bd.phase !== 'rise' && bd.phase !== 'pray' && bd.phase !== 'cat' && bd.phase !== 'till')
+    // (item 1457: and by the kitchen's dais, up off where he stands (that's for him upright: daisGround, groundAt) as much more as has none of him in its
+    // edge as he's leant, rocked and squashed just now (game/world/daisEdge's daisNeed): leant into his run up to it, his front went 6 cm lower)
+    b.position.y = Math.max(Math.max(bob, onFeet ? footLift(b.rotation.x, b.rotation.z, b.scale.x, b.scale.y) : 0) * bounceLeft(stairBack), onFeet ? daisLift(m, s, b) : 0)
     // (item 1440: leant by the staff's door and the stair's foot, rocked onto the back of his round foot (leant forward, its front), not about
     // its middle: up off the floor by as much of it as was in it, his futon with him (futonHeld))
     const stairDoor = stairOn ? staffDoorOf(m) : null
@@ -4228,17 +4360,23 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // as he spreads it out and folds it up)
     // (item 1274: his head's nod, as he bows at the shrine; item 1285: and turned on his pillow as he sleeps)
     let nod = 0, turn = 0
+    // (item 1475: none of him under the quilt to lift it, but as he lies there (below))
+    QUILT_UNDER.breath = 0; QUILT_UNDER.stir = 0
+    // (item 1475: his breath asleep (below), eased in as he falls asleep and out as he wakes, 3 a second: put straight in and out, as he woke
+    // he came up 1.6 cm in a frame and 1.7 % wider, as much as it had him just then (up to 1.9 cm and 2 %))
+    breathK.current += ((bedOn && bd.phase === 'sleep' ? 1 : 0) - breathK.current) * Math.min(1, dt * 3)
     if (bedOn) {
       // (item 1364: bowed over it as he folds it and takes it up, as far as the rise has him (bd.bow); item 1378: and as he lays it out, as far
       // as the stack before him lets him (the lay's: bowed 0.5 whatever was before him, his belly went into it))
-      const bend = (bd.phase === 'lay' && bd.lie === 0 && !(ff.unroll >= 1 && ff.pillow >= 1)) || bd.phase === 'rise' ? bd.bow ?? 0 : 0
+      const bend = (bd.phase === 'lay' && bd.lie === 0) || bd.phase === 'rise' ? bd.bow ?? 0 : 0
       const legs = bd.legs ?? 0
       if (bd.lie > 0 || legs > 0) {
         // (item 624: stirring, he sits up a little and lies down again; shaken, he wobbles where he lies)
         // (items 1110, 1111, the owner's 「起來的樣子也很像不倒翁」: his body turned back about his feet as before, his hips' part turned forward
         // again by as much with his legs out, so it lies along the futon as he sits up; and his feet moved for his hips to stay where they lay:
         // sat up about his middle, not stood up stiff about his feet at the futon's foot)
-        const th = bd.lie * (1 - stirUp(bd)) * Math.PI / 2 - (bd.lean ?? 0)
+        // (item 1475: lain back short of flat, his head up on his pillow (game/staff/layFromHead))
+        const th = bd.lie * (1 - stirUp(bd)) * (Math.PI / 2 - LIE_TILT) - (bd.lean ?? 0)
         b.rotation.x = -th
         // (item 1285: his face to the room as he's all but flat on his back, straight again as he sits up)
         turn = SLEEP_TURN * (bd.roomSide ?? 1) * THREE.MathUtils.smoothstep(bd.lie * (1 - stirUp(bd)), 0.75, 1)
@@ -4246,14 +4384,30 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         const c = Math.cos(th), sn = Math.sin(th)
         b.position.z = legs * (-hipJ.y - (-hipJ.y * sn + hipJ.z * c))
         b.rotation.z = performance.now() < (bd.shake ?? 0) ? Math.sin(T * 42) * 0.08 : 0
+        // (item 1475: and up off the futon by as much as has none of him in it, sitting down and lying back (layFromHead's lieLift); asleep,
+        // by as much again as his breath swells him down into it)
+        const br = Math.sin(T * 1.3) * 0.02 * breathK.current
         b.position.y = Math.max(bd.lie, legs) * LIE_LIFT * bd.bar + legs * (hipJ.z - (hipJ.y * c + hipJ.z * sn))
-        if (bd.phase === 'sleep') { const br = Math.sin(T * 1.3) * 0.02; b.scale.set(1 + br, 1, 1 + br * 1.4) }
+          + (lieLift(legs, th / (Math.PI / 2 - LIE_TILT)) + BREATH_UP * br) * bd.bar
+        // (item 1475: and of his size only his breath asleep, none of what he has standing (his idle sway, his waddle's squash, the squash and
+        // stretch of his face changing: his eyes shut as he lies back, open as he wakes): down on his futon, widened by it, his back went 3.9 cm
+        // into the mattress as he lay back)
+        // (from his standing size as he begins to sit, all of it gone a fifth of the way down: put straight at it, he was as much shorter or
+        // taller in a frame as his idle breath had him standing, 1.2 % at the most)
+        const sat0 = THREE.MathUtils.smoothstep(Math.max(bd.lie, legs), 0, 0.2)
+        b.scale.set(THREE.MathUtils.lerp(b.scale.x, 1 + br, sat0), THREE.MathUtils.lerp(b.scale.y, 1, sat0), THREE.MathUtils.lerp(b.scale.z, 1 + br * 1.4, sat0))
+        // (item 1475: what's under the quilt, for its middle to go up and down with (game/staff/sleepQuilt's quiltRiseBy))
+        QUILT_UNDER.breath = br; QUILT_UNDER.stir = bd.phase === 'sleep' ? stirUp(bd) / STIR_LIFT : 0
       } else if (bend) {
         // (item 1455, the owner's 「不准穿模」: up on the front of his round foot as he's bowed, by as much as has it on the floor (bossGait's
         // footLift, as leant into his run, item 1441), his bob's if that's more: bowed about its middle, its front went 5.6 to 5.9 cm into the
         // floor folding it, 6.4 to 6.8 laying it out. His bow eased in and out (futonBow's), his height goes with it)
-        b.rotation.x = bend
-        b.position.y = Math.max(b.position.y, footLift(bend, b.rotation.z, b.scale.x, b.scale.y))
+        // (item 1475: laying it out, from the lean he's still in as it begins, eased out under it till his bow's the more (as crouching by
+        // the cat): come to the futon's head end straight off his walk, leant into it 0.08 and that eased out over a third of a second, the
+        // bow put straight at its own, 0 to begin with, had him upright in a frame and bowing again the next, 3 degrees. Folding it in the
+        // morning as it was)
+        b.rotation.x = bd.phase === 'lay' ? Math.max(bend, b.rotation.x) : bend
+        b.position.y = Math.max(b.position.y, footLift(b.rotation.x, b.rotation.z, b.scale.x, b.scale.y))
       } else if (bd.phase === 'pray') {
         // (item 1274, the owner's 「鞠躬的樣子過於生硬」: bent at his waist (as he crouches by the cat, without the squat), not tipped over
         // stiff about his feet: his hips' part kept upright, the joint between held where it is; his chest up a moment before each bow, down
@@ -4417,6 +4571,12 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     } else {
       R.set(0, 0.012 * Math.sin(T * 1.6), 0)
       L.set(0, 0.012 * Math.sin(T * 1.6 + 1), 0)
+      // (item 1475: lying back, down at his sides toward the mattress as he goes (his own frame's back) and out from them first (HAND_LIE):
+      // as they hung, at his sides under the quilt's slope, they came up through its top; let straight down, into his round sides)
+      if (bedOn && bd.lie > 0) {
+        const out = HAND_LIE.out * THREE.MathUtils.smoothstep(bd.lie, 0, 0.5), back = HAND_LIE.back * bd.lie
+        R.x += out; L.x -= out; R.z -= back; L.z -= back
+      }
       hang = true
     }
     // (item 1204: out with the cat, his hands where his beats have them (catPalms); item 1225: the plate in both of them, from taking it off his

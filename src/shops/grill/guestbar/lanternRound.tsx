@@ -17,6 +17,7 @@ import {
 import { OWNER_AT, SHOP, STAFF_SAY } from '@/game/world/shopState'
 import { CANDLE_GO, CANDLE_GO_OPEN, CANDLE_LIT } from '@/data/candleLines'
 import { overTread, shadeSize } from '@/game/staff/doorSteps'
+import { type Dais, daisOut } from '@/game/world/daisEdge'
 import { VIEW_NOW } from '@/scene/kit/viewNow'
 import { tick } from '@/scene/kit/speed'
 import { warmLater } from '@/scene/render/Prewarm'
@@ -26,7 +27,9 @@ import { BOSS_BED, CAT_FEED, FIGURES, KITCHEN_FOLK, OWNER_GRILL, OWNER_OUT, boss
 import { getEdit } from '@/shops/grill/edit'
 import { COMMUTERS } from '@/shops/grill/staff/commuteWalk'
 import { BOSS_DRINK, BOSS_TASTE, drawnCentre } from '@/shops/grill/staff/Boss'
+import { DAIS_BOARDS, DAIS_FLOOR, DAIS_PTS, DAIS_STAND, daisIn, floorWay } from '@/shops/grill/staff/daisFrame'
 import { FLAME_CORE_MAT, FLAME_GEO, FLAME_MAT, STONE_CANDLE, candleLit, flicker } from './candleParts'
+import { type OwnerPose, ownerOverDais } from './doorStand'
 import { OwnerWalker } from './ownerWalker'
 import { STAFF_SCALE } from './staffPoses'
 import { SPEED } from './walking'
@@ -127,6 +130,27 @@ function along(pts: THREE.Vector3[], cum: number[], d: number, at: THREE.Vector3
   const k = seg > 1e-6 ? Math.min(1, Math.max(0, (d - cum[i - 1]) / seg)) : 1
   at.copy(a).lerp(b, k)
   go.copy(b).sub(a).setY(0)
+}
+
+/** (item 1457) the kitchen's dais in his frame where his way has him on it: its block's top, or its boards' at his place (staff/daisFrame's) */
+const ON_DAIS: Dais = { pts: DAIS_PTS, top: 0 }
+/**
+ * (item 1457) His feet's height (`at`'s y, the way in's frame) on the floor's level, the customers' or the kitchen's dais's: up onto the dais and down off it
+ * as his round bottom has him, none of it in its edge, leant, rocked and squashed as his figure is (guestbar/doorStand's ownerOverDais). His way's height it
+ * was, straight from a point on the one to the next on the other, and his front went into the dais's edge as he came up to it (5.6 cm on the way out,
+ * tests/e2e/_hands1452.mjs outside git), his back as he stepped down off it. How far over the customers' floor that has him while his middle's off the dais
+ * (his soft shadow's there); -1 off the floor's level (the door's steps and the street: his way's own heights). His place's on its boards: as far as he's
+ * come off them or gone onto them (floorWay's), the dais's top that much higher, not the customers' floor
+ */
+function onFloor(par: THREE.Object3D, r: Round, at: THREE.Vector3, dt: number, pose: OwnerPose | undefined) {
+  const f = BOSS_BED.frame
+  if (!f) return -1
+  daisIn(f, par)
+  const lv = floorWay(r.pts, r.d)
+  if (lv < 0) return -1
+  ON_DAIS.top = DAIS_STAND.top + lv
+  at.y = Math.max(DAIS_FLOOR.y, ownerOverDais(ON_DAIS, Math.max(0, DAIS_BOARDS.y - ON_DAIS.top), at.x, at.z, r.yaw, dt, pose))
+  return daisOut(DAIS_STAND, at.x, at.z) > 0 ? at.y - DAIS_FLOOR.y : 0
 }
 
 export const LanternRound = memo(function LanternRound() {
@@ -242,8 +266,6 @@ export const LanternRound = memo(function LanternRound() {
       along(r.pts, r.cum, r.d, o.position, W_GO)
       // (item 1430: upright over the genkan's step and the door's, from the aisle on)
       ud.onSteps = ease((o.position.z - STEPS.from) / STEPS.over)
-      const over = overTread(o.position.z, o.position.y)
-      if (shade.current) { shade.current.position.y = -over / STAFF_SCALE; shade.current.scale.setScalar(shadeSize(over)) }
       // (turned along his way only while he's on it: at its end, still turned toward its last stretch each frame as well as back to the
       // way he faced at his place, the two pulled him about half way between and held him there; home, he was never turned near enough
       // to be done, and stood there his job still 'lantern' (his fire waiting on him) till a frame a tenth of a second long turned him all
@@ -251,6 +273,10 @@ export const LanternRound = memo(function LanternRound() {
       const there = r.d >= len - 1e-4
       if (!there && W_GO.lengthSq() > 1e-10) r.yaw = turnTo(r.yaw, Math.atan2(W_GO.x, W_GO.z), dt * 10)
       o.rotation.set(0, r.yaw, 0)
+      // (item 1457: up onto the kitchen's dais and down off it as his round bottom has him, turned as he is now (onFloor); his soft shadow on the floor under
+      // him while his middle's off it, as on the step under him by the door)
+      const over = Math.max(overTread(o.position.z, o.position.y), onFloor(par, r, o.position, dt, ud.ownerPose as OwnerPose | undefined))
+      if (shade.current) { shade.current.position.y = -over / STAFF_SCALE; shade.current.scale.setScalar(shadeSize(over)) }
       o.updateWorldMatrix(true, false)
       const me = o.getWorldPosition(W_AT), c = COMMUTERS.get(WALKER_ID)
       if (c) { c.go.copy(W_GO).transformDirection(par.matrixWorld).setY(0); c.p.copy(me) } else COMMUTERS.set(WALKER_ID, { p: me.clone(), go: new THREE.Vector3() })
