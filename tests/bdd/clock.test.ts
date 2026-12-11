@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { SKIES, START, hhmm, isNight, nextSky, skyAt, themeAt, tick, type Sky } from '@/game/world/clock'
+import { SKIES, START, dateAt, hhmm, isNight, nextSky, skyAt, themeAt, tick, type Sky } from '@/game/world/clock'
 
 /** how long a part of the day lasts, in game minutes */
 const lengthOf = (s: Sky) => {
@@ -95,5 +95,32 @@ feature('遊戲時鐘：現實一秒是遊戲一分鐘，晝夜跟著時間走',
     given('早上與晚上的時間', () => {})
     then('早上 6:05 寫成 06:05', () => { expect(hhmm(6 * 60 + 5)).toBe('06:05') })
     and('有零頭的分鐘捨去', () => { expect(hhmm(21 * 60 + 7.9)).toBe('21:07') })
+  })
+})
+
+feature('店裡的日曆：收銀台的平板、刷卡機、收據與發票的日期和時間都照遊戲時鐘（第 1474 項）', () => {
+  scenario('第一天是 2026 年 12 月 4 日星期五，時間是遊戲的時間', ({ given, then, and }) => {
+    given('一局剛開始，第 1 天 10:00', (w) => { w.d = dateAt(START) })
+    then('是 2026 年 12 月 4 日', (w) => { expect([w.d.getFullYear(), w.d.getMonth() + 1, w.d.getDate()]).toEqual([2026, 12, 4]) })
+    and('星期五', (w) => { expect(w.d.getDay()).toBe(5) })
+    and('10 點 0 分，不是電腦的時間', (w) => { expect([w.d.getHours(), w.d.getMinutes()]).toEqual([10, 0]) })
+  })
+
+  scenario('過了午夜，日期跟著遊戲的天數翻到下一天', ({ given, when, then }) => {
+    given('第 1 天 23:59', (w) => { w.c = { day: 1, minute: 23 * 60 + 59 } })
+    when('再過一分鐘', (w) => { w.c = tick(w.c, 1) })
+    then('是 12 月 5 日 00:00', (w) => { const d = dateAt(w.c); expect([d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes()]).toEqual([12, 5, 0, 0]) })
+  })
+
+  scenario('跨月、跨年照真的日曆走', ({ then, and }) => {
+    then('第 28 天是 12 月 31 日', () => { const d = dateAt({ day: 28, minute: 600 }); expect([d.getMonth() + 1, d.getDate()]).toEqual([12, 31]) })
+    and('第 29 天是 2027 年 1 月 1 日', () => { const d = dateAt({ day: 29, minute: 600 }); expect([d.getFullYear(), d.getMonth() + 1, d.getDate()]).toEqual([2027, 1, 1]) })
+  })
+
+  scenario('分鐘的零頭捨去，跟時鐘顯示的一樣', ({ then }) => {
+    then('第 3 天 21:07.9 是 21:07', () => {
+      const c = { day: 3, minute: 21 * 60 + 7.9 }, d = dateAt(c)
+      expect(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`).toBe(hhmm(c.minute))
+    })
   })
 })
