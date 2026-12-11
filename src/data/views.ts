@@ -78,3 +78,18 @@ export const VIEW_SPOTS: ViewSpot[] = [
 export const viewKey = (i: number) => (VIEW_SPOTS[i]?.id === 'top' ? '`' : VIEW_SPOTS[i]?.id === 'upstairs' ? '2F' : i === 9 ? '0' : String(i + 1))
 
 export const viewName = (v: ViewSpot, lang: Lang) => (lang === 'ja' ? v.ja : lang === 'en' ? v.en : v.zh)
+
+/** (item 1492) the shop's outline: the furthest any of it goes every way round, in the world's units: the plot's corners under its edging,
+ * the walls' tops, the entrance's eaves and its roof's ridge, the barrel by the plot's front, the staff door's frame. Measured with the shop
+ * closed by day (tests/e2e/_fit1492.mjs, outside git: every vertex drawn, the furthest along 936 directions round, of any two within 10 cm
+ * one kept): what the free view has all of in its stage */
+export const SHOP_OUTLINE: readonly (readonly [number, number, number])[] = [
+  [13.677, -1.864, -1.188], [12.529, -1.861, -0.08], [-4.116, -1.861, 12.044], [-4.423, -1.864, 11.995], [-13.332, -1.864, -0.235],
+  [4.768, -1.864, -13.419], [-2.598, 2.51, 9.493], [-4.15, 2.369, 10.549], [-7.215, 2.435, 6.375], [3.36, 4.129, -10.532],
+  [5.488, 3.532, -10.097], [5.606, 3.532, -9.936], [9.883, 1.04, 0.433], [-11.258, 2.435, 0.142], [4.501, 2.834, -11.358],
+  [10.84, 1.04, -0.849], [-2.142, 2.51, 9.161], [3.037, 4.129, -10.297], [5.245, 4.392, -7.783], [5.117, 4.392, -7.624],
+  [-9.558, 2.723, -0.512],
+]
+/** the room the free view leaves round the shop: shares of the stage's half width either side, and of its half height above (the shop's
+ * sign over the top left corner) and below */
+export const FREE_ROOM = { side: 0.04, top: 0.1, bottom: 0.05 }
