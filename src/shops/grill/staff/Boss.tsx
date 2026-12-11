@@ -41,10 +41,10 @@ import { dormDoing } from '@/game/staff/dormLife'
 import { businessDay } from '@/game/world/weather'
 import { BOSS_BODY, bossWorn, layBeat, riseBeat, sleepsDown, wakesUp, shaken, shakenAwake, sleepsAgain, relieBeat, RISE_S, changeS, nightwearAt, tieBeat, tieS,
   behindDoorS, liftPose, LAY_S, type MorningBeat } from '@/game/staff/bossStamina'
-import { FOLD_BACK, FOLD_BOW, bowLift, bowOver, foldBowStep, layBowStep, type Ahead } from '@/game/staff/futonBow'
+import { FOLD_BACK, FOLD_BOW, bowLift, bowOver, foldBowStep, layBowStep, unlayBowStep, type Ahead } from '@/game/staff/futonBow'
 import { carryWay, type Flat } from '@/game/staff/carryWay'
 import { crossRoom } from '@/game/staff/directWay'
-import { BREATH_UP, LIE_TILT, STRAIGHT_S, edgeUp, lieLift, straightBow, walkAlong } from '@/game/staff/layFromHead'
+import { BREATH_UP, LIE_TILT, STOP_S, STRAIGHT_S, edgeUp, lieLift, straightBow, walkAlong } from '@/game/staff/layFromHead'
 import { CLAPS, PRAY_HOLD, amPrayGoes, morningPrayDue, prayBeat, prayHoldFor, prayerKind, prayerPick, praySFor, praysTonight } from '@/game/staff/bossPrayer'
 import { clapSound } from '@/shops/grill/sounds/restroomSound'
 import { footDust, newSteps } from '@/scene/effects/DustPuffs'
@@ -560,8 +560,14 @@ const RAY_NDC = new THREE.Vector2(), CARRY_RAY = new THREE.Raycaster(), CARRY_PL
 const FEET_IN = 0.29
 /** lain on his back, how far up off the floor his pivot (his feet's middle) comes: the mattress and his back's depth (the bar's units) */
 const LIE_LIFT = 0.07 + 0.11
-/** (item 1475) lain back, how far down toward the mattress his hands are at his sides (his figure's own units, back from as they hang) */
-const HAND_LIE = 0.06
+/**
+ * (item 1475) lain back, how far his hands are let down toward the mattress at his sides (`back`: his figure's own units, back from as
+ * they hang) and out from his sides (`out`, all of it by the time he's half way back): the quilt's hem, drawn up over him, goes over them
+ * about half covered, and as they hung they came 9 to 10 cm up through it there (let down 0.06, 0.6); let straight down, his round sides
+ * took them in up to 3.3 cm (he's widest behind where they hang; as they hang 1.3). So: 7.2 cm under its top at the least, clear of the
+ * rest of him by 1.5, 28 cm over the mattress (tests/e2e/_lay1475.mjs outside git: HANDSWEEP)
+ */
+const HAND_LIE = { back: 0.14, out: 0.02 }
 /** (item 1475) laid out from its head, how far from its foot (the bar's units) he's to be for the pillow to be put down behind him at its head
  * (his back as he stands 0.45 m behind his feet, the pillow 2.0 to 2.36 m from its foot, coming down from half a metre over it); and how
  * long it takes coming down (s: its beat of laying it down, item 1378's, before he stepped on) */
@@ -1882,6 +1888,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   const tillTrip = useRef<TillTrip | null>(null)
   /** (item 1213) how far he leans in over the counter at the till (his hands' reach, worked out with them: the body's lean the next frame) */
   const tillLean = useRef(0)
+  /** (item 1475) how much of his breath asleep he has (`br` as he lies there): eased in as he falls asleep and out as he wakes */
+  const breathK = useRef(0)
   /** (item 1409) sat at the counter: how far he's turned and leant to what his hands are at (PAY_HANDS, STOOL_HANDS), what that is, how long they've been at
    * it and where they were as they set out for it (his own frame) */
   const payTurn = useRef(0)
@@ -3677,14 +3685,15 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           // (item 1475: rolled up again toward its head where he stands, as quick as it was spread, bowed over it as it lets him (the quilt's
           // fold back with it); then turned round as it lies, its foot where its head is (folded as of a morning, at its foot) and taken up in
           // his arms from there (the rise's lift))
-          // (bowed as far as he folds it from, as it's folded up (the rise's lift has him so, bowed, as it begins))
+          // (bowed as far as he folds it from by the time it's rolled up (the rise's lift has him so, bowed, as it begins): up to it from deeper
+          // no quicker than he comes up to fold it of a morning, eased into it from not so far down (unlayBowStep); taken up once he's there)
           ff.unroll = Math.max(0, ff.unroll - dt / LAY_S.unroll); ff.pillow = 0; ff.head = true
           const back = Math.min(1, dt * 10)
           s.x += (bd.off.x - s.x) * back; s.z += (bd.off.z - s.z) * back; s.y = bd.off.y
           toward(hd + Math.PI, 8)
-          const most = Math.min(FOLD_BOW, layBow(m, ff) * THREE.MathUtils.smoothstep(Math.cos(hd + Math.PI - s.yaw), 0.9, 0.99))
-          bd.bow = layBowStep(bd.bow ?? 0, most, dt)
-          if (ff.unroll <= 0) {
+          const lim = layBow(m, ff) * THREE.MathUtils.smoothstep(Math.cos(hd + Math.PI - s.yaw), 0.9, 0.99)
+          bd.bow = unlayBowStep(bd.bow ?? 0, lim, dt)
+          if (ff.unroll <= 0 && Math.abs(bd.bow - Math.min(FOLD_BOW, lim)) < 0.01) {
             const foot = bd.foot; bd.foot = bd.head; bd.head = foot
             ff.foot.addScaledVector(HEAD_AT.set(Math.sin(ff.yaw), 0, Math.cos(ff.yaw)), FUTON.L * GRILL_SCALE); ff.yaw += Math.PI
             ff.head = false; ff.unroll = 1; ff.fold = 1; bd.unlay = false
@@ -3713,13 +3722,14 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           const tk = beat.k * LAY_S.step
           bd.bowFrom ??= bd.bow ?? 0
           bd.bow = bd.bowFrom * straightBow(tk)
-          const go = walkAlong(tk - STRAIGHT_S, LAY_S.step - STRAIGHT_S), sh = Math.sin(hd), ch = Math.cos(hd), back = hipJ.y + hipJ.z
+          const go = walkAlong(tk - STRAIGHT_S, LAY_S.step - STRAIGHT_S - STOP_S), sh = Math.sin(hd), ch = Math.cos(hd), back = hipJ.y + hipJ.z
           const sx = bd.feet.x + sh * back, sz = bd.feet.z + ch * back
           const nx = bd.off.x + (sx - bd.off.x) * go, nz = bd.off.z + (sz - bd.off.z) * go, moved = Math.hypot(nx - s.x, nz - s.z)
           s.x = nx; s.z = nz
           s.y = bd.off.y + edgeUp(((nx - bd.head.x) * sh + (nz - bd.head.z) * ch) / bd.bar, FUTON.top) * bd.bar
           toward(hd + Math.PI, 8)
-          if (go > 0) { bd.onIt = true; s.stride += moved; bedSpeed = moved / Math.max(dt, 1e-4); walkOn = go < 1 }
+          // (on his feet on it from there, stood there at the last a moment, his walk's lean eased off (STOP_S), before he sits)
+          if (go > 0) { bd.onIt = true; s.stride += moved; bedSpeed = moved / Math.max(dt, 1e-4); walkOn = true }
           if (bd.pillowAt === undefined && ((nx - bd.foot.x) * sh + (nz - bd.foot.z) * ch) / bd.bar < PILLOW_FROM) bd.pillowAt = bd.t
           ff.pillow = pillowDown(bd)
         } else if (beat.phase === 'lie') {
@@ -4304,6 +4314,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     let nod = 0, turn = 0
     // (item 1475: none of him under the quilt to lift it, but as he lies there (below))
     QUILT_UNDER.breath = 0; QUILT_UNDER.stir = 0
+    // (item 1475: his breath asleep (below), eased in as he falls asleep and out as he wakes, 3 a second: put straight in and out, as he woke
+    // he came up 1.6 cm in a frame and 1.7 % wider, as much as it had him just then (up to 1.9 cm and 2 %))
+    breathK.current += ((bedOn && bd.phase === 'sleep' ? 1 : 0) - breathK.current) * Math.min(1, dt * 3)
     if (bedOn) {
       // (item 1364: bowed over it as he folds it and takes it up, as far as the rise has him (bd.bow); item 1378: and as he lays it out, as far
       // as the stack before him lets him (the lay's: bowed 0.5 whatever was before him, his belly went into it))
@@ -4325,13 +4338,16 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         b.rotation.z = performance.now() < (bd.shake ?? 0) ? Math.sin(T * 42) * 0.08 : 0
         // (item 1475: and up off the futon by as much as has none of him in it, sitting down and lying back (layFromHead's lieLift); asleep,
         // by as much again as his breath swells him down into it)
-        const br = bd.phase === 'sleep' ? Math.sin(T * 1.3) * 0.02 : 0
+        const br = Math.sin(T * 1.3) * 0.02 * breathK.current
         b.position.y = Math.max(bd.lie, legs) * LIE_LIFT * bd.bar + legs * (hipJ.z - (hipJ.y * c + hipJ.z * sn))
           + (lieLift(legs, th / (Math.PI / 2 - LIE_TILT)) + BREATH_UP * br) * bd.bar
         // (item 1475: and of his size only his breath asleep, none of what he has standing (his idle sway, his waddle's squash, the squash and
         // stretch of his face changing: his eyes shut as he lies back, open as he wakes): down on his futon, widened by it, his back went 3.9 cm
         // into the mattress as he lay back)
-        b.scale.set(1 + br, 1, 1 + br * 1.4)
+        // (from his standing size as he begins to sit, all of it gone a fifth of the way down: put straight at it, he was as much shorter or
+        // taller in a frame as his idle breath had him standing, 1.2 % at the most)
+        const sat0 = THREE.MathUtils.smoothstep(Math.max(bd.lie, legs), 0, 0.2)
+        b.scale.set(THREE.MathUtils.lerp(b.scale.x, 1 + br, sat0), THREE.MathUtils.lerp(b.scale.y, 1, sat0), THREE.MathUtils.lerp(b.scale.z, 1 + br * 1.4, sat0))
         // (item 1475: what's under the quilt, for its middle to go up and down with (game/staff/sleepQuilt's quiltRiseBy))
         QUILT_UNDER.breath = br; QUILT_UNDER.stir = bd.phase === 'sleep' ? stirUp(bd) / STIR_LIFT : 0
       } else if (bend) {
@@ -4503,9 +4519,12 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     } else {
       R.set(0, 0.012 * Math.sin(T * 1.6), 0)
       L.set(0, 0.012 * Math.sin(T * 1.6 + 1), 0)
-      // (item 1475: lying back, down at his sides toward the mattress as he goes (his own frame's back): as they hung, at his sides under the
-      // quilt's slope, they came up through its top)
-      if (bedOn && bd.lie > 0) { R.z -= HAND_LIE * bd.lie; L.z -= HAND_LIE * bd.lie }
+      // (item 1475: lying back, down at his sides toward the mattress as he goes (his own frame's back) and out from them first (HAND_LIE):
+      // as they hung, at his sides under the quilt's slope, they came up through its top; let straight down, into his round sides)
+      if (bedOn && bd.lie > 0) {
+        const out = HAND_LIE.out * THREE.MathUtils.smoothstep(bd.lie, 0, 0.5), back = HAND_LIE.back * bd.lie
+        R.x += out; L.x -= out; R.z -= back; L.z -= back
+      }
       hang = true
     }
     // (item 1204: out with the cat, his hands where his beats have them (catPalms); item 1225: the plate in both of them, from taking it off his

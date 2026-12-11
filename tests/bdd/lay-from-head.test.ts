@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { BREATH_UP, LIE_FROM, STRAIGHT_S, WALK_RAMP, edgeUp, lieLift, straightBow, walkAlong } from '@/game/staff/layFromHead'
+import { BREATH_UP, LIE_FROM, STOP_S, STRAIGHT_S, WALK_RAMP, edgeUp, lieLift, straightBow, walkAlong } from '@/game/staff/layFromHead'
 import { soleUp } from '@/game/staff/doorSteps'
 import { LAY_S, layBeat } from '@/game/staff/bossStamina'
 import { FUTON } from '@/shops/grill/bar'
@@ -35,7 +35,7 @@ const STIR_BR = -0.0118, CHIN_BY_BR = 145, CHEST_BY_BR = 170, AT_CHIN = 1, AT_CH
 
 feature('老闆晚上從被子頭那端鋪被、走上去坐下（第 1475 項）', () => {
   scenario('走上去：起步慢慢加速、中間照走路的速度、到坐的地方慢慢停下', ({ given, then, and }) => {
-    given('走上去花 1.8 秒（踏上被子那拍扣掉直起身）', (w) => { w.T = LAY_S.step - STRAIGHT_S })
+    given('走上去花 1.8 秒（踏上被子那拍扣掉直起身、走到了站一下）', (w) => { w.T = LAY_S.step - STRAIGHT_S - STOP_S })
     then('走之前在原地、走完正好到', (w) => {
       expect(walkAlong(-0.1, w.T)).toBe(0)
       expect(walkAlong(0, w.T)).toBe(0)
@@ -53,6 +53,20 @@ feature('老闆晚上從被子頭那端鋪被、走上去坐下（第 1475 項�
       const mid = 1 / (w.T - WALK_RAMP)
       expect(v(w.T / 2)).toBeCloseTo(mid, 6)
       for (let t = 0; t < w.T; t += DT) expect(v(t)).toBeLessThanOrEqual(mid + 1e-9)
+    })
+  })
+
+  scenario('走到坐的地方先站一下才坐下：走路的前傾收掉了，坐下那一格不會一下子站直、從圓腳的前緣掉下來', ({ then, and }) => {
+    then('走完到坐下之間站 0.3 秒以上', () => {
+      expect(STOP_S).toBeGreaterThanOrEqual(0.3)
+      expect(walkAlong(LAY_S.step - STRAIGHT_S - STOP_S, LAY_S.step - STRAIGHT_S - STOP_S)).toBe(1)
+    })
+    and('走路的前傾 0.09（Boss.tsx 每秒收 8 倍，每秒 60 格、30 格）站完剩不到 0.01（直接坐下時一格站直 0.09、掉 3.8 公分）', () => {
+      for (const fps of [60, 30]) {
+        let lean = 0.09
+        for (let t = 0; t < STOP_S - 1e-9; t += 1 / fps) lean -= lean * Math.min(1, 8 / fps)
+        expect(lean, `${fps}`).toBeLessThan(0.01)
+      }
     })
   })
 

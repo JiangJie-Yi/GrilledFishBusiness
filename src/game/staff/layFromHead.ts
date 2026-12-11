@@ -16,6 +16,10 @@ export const STRAIGHT_S = 0.4
 export const straightBow = (t: number) => { const c = Math.min(1, Math.max(0, t / STRAIGHT_S)); return 1 - c * c * (3 - 2 * c) }
 /** (item 1475) how long his walk on along it takes to get up to his pace from standing, and to slow to a stop from it (s) */
 export const WALK_RAMP = 0.3
+/** (item 1475) of stepping on, how long he stands where he's walked on to before he sits down (s): his walk's lean forward (0.09) eased off by
+ * then (Boss eases his lean 8 a second: 0.008 of it left), and he down off the front of his round foot with it (bossGait's footLift). Sat
+ * straight down from his walk, he came upright 0.09 and down 3.8 cm in a frame */
+export const STOP_S = 0.3
 
 /**
  * How far along his walk he is (0..1), `t` s into it of `T` s: up to his pace over `ramp`, on at it, and down from it to a stop over `ramp`
