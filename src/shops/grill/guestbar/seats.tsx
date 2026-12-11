@@ -22,7 +22,7 @@ import { SHOE_CUBBIES } from './genkan'
 import { shoeKey } from '@/game/guests/shoes'
 import { LABEL_STYLE, LABEL_Z } from './labels'
 import { SPEED, onWay } from './walking'
-import { legAlong, legFirst, legLast, legSpeed, offCab, shoeWalk, spinOf, turnOf, type ShoeWalk } from '@/game/guests/shoeWalk'
+import { keepShoeWay, legAlong, legFirst, legLast, legSpeed, offCab, shoeWalk, shoeWayOut, shoeWayS, spinOf, turnOf, type ShoeWalk, type ShoeWay, type ShoeWays } from '@/game/guests/shoeWalk'
 import { SHOE_BOW, shoeDoorHand, shoeDoorOpen, shoeDoorSide, shoeStandAt, figScale } from './shoeStands'
 
 /** a stool pulled out and pushed in (the bar's frame): where its customer stops behind it, how far it's pulled out, how far they push it back
@@ -102,6 +102,9 @@ export type Shown = { payK?: number;
    * it, eased in their own time: shown as it's set (GuestBar3D's facings), not turned toward a frame at a time (at most 6 rad a second of the
    * world's: a half turn on the spot took a second of theirs at x2, and they walked off still turned to the cupboard, their head in its flowers) */
   shoeTrip?: ShoeTrip; faceOwn?: boolean
+  /** (item 1495) going out, in off the bench (no trip of their own yet): their time at the step told by the last trip to their cubby (shoesOutS),
+   * at their pace, and the trip it was told by */
+  shoeGuess?: { way: ShoeWay; total: number }
   /** how far along their way they'd come last frame, and whether they've stood still since (a pause: shoes, paying, getting up) */
   lastD?: number; still?: boolean
   /** (off to the toilet, or to the fridge for a drink) where, and the way there from their stool; told to go home
@@ -350,6 +353,9 @@ const SHOE_OFF = SHOE_BEATS.leave + SHOE_LET_GO
  * it (turned away from it as it came back, at double speed (the door swings shut in the world's time, let go only as they set off), it swept
  * through the cubby and its door) */
 const SHOE_DOOR_S = (SHOE_OFF - SHOE_BEATS.over) * SHOES_S
+/** (item 1495) each cubby's last trip over to it and back from the step, coming in and going out: kept as shoeStep works one out (shoesOutS)
+ * (module state: the cupboard's where it is all day) */
+const SHOE_WAYS: ShoeWays = new Map()
 /** (item 1496) one's walk over to their cubby and back (game/guests/shoeWalk), worked out as they come to the step, coming in or going out; how they
  * were facing then; which way round each of its four turns went then (half round, either way's as short: a frame's wobble mustn't swing them
  * round the other way); how far into it they were drawn last (s) */
@@ -357,6 +363,18 @@ export type ShoeTrip = { entering: boolean; walk: ShoeWalk; yaw0: number; spin: 
 /** (item 1496) how long one stands at the genkan's step changing their shoes (s): over to their cubby and back as they walk it, once they're at it
  * (shoeStep); SHOES_S till then */
 export const shoesS = (s: Shown, entering: boolean) => (s.shoeTrip?.entering === entering ? s.shoeTrip.walk.total : SHOES_S)
+/** (item 1495) how long one going out will stand at the step changing their shoes (s), told before they're at it as well: the trip over to their
+ * cubby and back they made coming in (the same cubby from the same step, within a frame or two of it going out); in off the bench, none (their
+ * shoes in their cubby at the bench): the last trip to their cubby, going out or else coming in, at their pace (SHOE_WAYS); nobody's yet,
+ * SHOES_S. SHOES_S had them a second and more short of it since item 1496, the first in line for the till down for theirs that late and the
+ * till stood empty meanwhile */
+export function shoesOutS(s: Shown, pace: number) {
+  if (s.shoeTrip) return s.shoeTrip.walk.total
+  const w = shoeWayOut(SHOE_WAYS, s.seat % SHOE_CUBBIES)
+  if (!w) return SHOES_S
+  if (s.shoeGuess?.way !== w) s.shoeGuess = { way: w, total: shoeWayS(w, pace, SLID_MOST, SHOE_DOOR_S, pace / SPEED) }
+  return s.shoeGuess.total
+}
 /** (item 1106) at the genkan's step, their shoes changed: over to their cubby, its door opened, their shoes put in (or taken out), the door shut,
  * and back to the step; `t` seconds into it (item 1496: walked at their `pace`, turned to the way they go, and at the step at the end turned to
  * their way on, `on`; it was a share of SHOES_S) */
@@ -400,6 +418,7 @@ export function shoeStep(s: Shown, g: THREE.Object3D | undefined, t: number, ent
       const a = offCab(yaw0, turnOf(yaw0, goYaw), cab), b = turnOf(goYaw, atYaw), c = turnOf(atYaw, backYaw), d = offCab(backYaw, turnOf(backYaw, on), cab)
       trip = s.shoeTrip = { entering, yaw0, spin: [spinOf(a), spinOf(b), spinOf(c), spinOf(d)], at: t,
         walk: shoeWalk(len, pace, SLID_MOST * len, SHOE_DOOR_S, Math.abs(a), Math.abs(b), Math.abs(c), Math.abs(d), pace / SPEED) }
+      keepShoeWay(SHOE_WAYS, cell, entering, { len, turns: [Math.abs(a), Math.abs(b), Math.abs(c), Math.abs(d)] })
     }
     // (item 1496, its review: walking only as their time at it goes on. One going out is held where they are once a line for the till forms ahead
     // of them (item 1133's stopAt, back past the step), on their way over meanwhile: their time stood still there, and they marked time on the spot)

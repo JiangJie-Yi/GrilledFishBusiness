@@ -95,3 +95,18 @@ export function offCab(from: number, d: number, cab: number) {
 export const legFirst = (l: ShoeLeg, t: number) => (l.turned > 0 ? ease(t / l.turned) : 1)
 /** and their last */
 export const legLast = (l: ShoeLeg, t: number) => (l.last1 > l.last0 ? ease((t - l.last0) / (l.last1 - l.last0)) : t >= l.last0 ? 1 : 0)
+
+/** (item 1495) one trip over to a cubby and back from the step, as it was worked out: how far, and how far round each of its four turns (radians,
+ * either way: round to the cubby, to its door, back to the step, to their way on) */
+export type ShoeWay = { len: number; turns: [number, number, number, number] }
+/** the last of them to each cubby, going out (key twice the cubby) and coming in (one more): one's own told by it before they're at the step */
+export type ShoeWays = Map<number, ShoeWay>
+/** kept as one's worked out, the last to it either way */
+export const keepShoeWay = (ways: ShoeWays, cell: number, entering: boolean, way: ShoeWay) => void ways.set(cell * 2 + (entering ? 1 : 0), way)
+/** the trip to a cubby to go by for one going out: the last going out, else coming in (the way there the same, the turns a little different);
+ * nobody's been to it yet, none */
+export const shoeWayOut = (ways: ShoeWays, cell: number): ShoeWay | undefined => ways.get(cell * 2) ?? ways.get(cell * 2 + 1)
+/** how long it'd take one walking at `pace` (shoeWalk's total): `slid` the quickest they'd go a unit of the way there (shoeWalk's `most` over
+ * how far), `door` and `brisk` as shoeWalk's */
+export const shoeWayS = (w: ShoeWay, pace: number, slid: number, door: number, brisk = 1) =>
+  shoeWalk(w.len, pace, slid * w.len, door, w.turns[0], w.turns[1], w.turns[2], w.turns[3], brisk).total

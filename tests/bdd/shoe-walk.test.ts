@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { legAlong, legFirst, legLast, legSpeed, offCab, shoeLeg, shoeWalk, turnOf, turnTime, WALK_RAMP, type ShoeLeg } from '@/game/guests/shoeWalk'
+import { keepShoeWay, legAlong, legFirst, legLast, legSpeed, offCab, shoeLeg, shoeWalk, shoeWayOut, shoeWayS, turnOf, turnTime, WALK_RAMP, type ShoeLeg, type ShoeWay, type ShoeWays } from '@/game/guests/shoeWalk'
 
 // (item 1496: over to their cubby in the shoe cupboard and back to the step they were drawn, stood still, turned to its door as they went,
 // sideways or backwards; now they walk it)
@@ -144,5 +144,40 @@ feature('客人在玄關走去自己那一格鞋櫃、再走回台階', () => {
       expect(turnTime(Math.PI)).toBeLessThan(0.6)
     })
     and('走路慢的人轉得比較慢', () => expect(turnTime(Math.PI, 0.55)).toBeGreaterThan(turnTime(Math.PI, 1)))
+  })
+})
+
+// (item 1495: the first in line for the till goes down for their shoes once the till will be free by the time they're on: how long theirs will
+// take told before they're at the step; in off the bench they've no trip of their own yet, and SHOES_S had them a second and more short of it)
+feature('還沒走到台階就要知道等一下換鞋要多久（排第一的人什麼時候下去穿鞋）', () => {
+  scenario('照那一格鞋櫃上一趟的遠近與轉身、用自己的步速算，跟走到台階才算的一樣；比舊的 2.6 秒長，走得慢的人更久', ({ given, when, then, and }) => {
+    const ways: ShoeWays = new Map(), w = { now: 0, old: 0 }
+    given('有人剛從台階走去第 3 格再走回來（0.65 遠，轉半圈、四分之一圈、四分之一圈、半圈）', () =>
+      keepShoeWay(ways, 3, false, { len: 0.65, turns: [Math.PI, Math.PI / 2, Math.PI / 2, Math.PI] }))
+    when('第 3 格的客人還在屋內，用它估自己的', () => {
+      const x = shoeWayOut(ways, 3)!
+      w.now = shoeWayS(x, PACE, SLID, DOOR)
+      w.old = shoeWayS(x, OLD, SLID, DOOR, OLD / PACE)
+    })
+    then('跟走到台階時算出來的一樣', () =>
+      expect(w.now).toBeCloseTo(shoeWalk(0.65, PACE, SLID * 0.65, DOOR, Math.PI, Math.PI / 2, Math.PI / 2, Math.PI).total, 9))
+    and('比舊的固定 2.6 秒長', () => expect(w.now).toBeGreaterThan(2.6))
+    and('走得慢的人久一點', () => expect(w.old).toBeGreaterThan(w.now + 0.3))
+  })
+
+  scenario('出門那一趟優先；那一格只有人進門走過就用進門那一趟；沒人走過就不知道', ({ given, then, and }) => {
+    const ways: ShoeWays = new Map()
+    const inW: ShoeWay = { len: 0.5, turns: [3, 1.5, 1.5, 0.2] }, outW: ShoeWay = { len: 0.52, turns: [0.3, 1.5, 1.5, 3] }
+    given('第 2 格只有人進門走過', () => keepShoeWay(ways, 2, true, inW))
+    then('第 2 格用進門那一趟', () => expect(shoeWayOut(ways, 2)).toBe(inW))
+    and('有人出門走過以後用出門那一趟', () => {
+      keepShoeWay(ways, 2, false, outW)
+      expect(shoeWayOut(ways, 2)).toBe(outW)
+    })
+    and('之後又有人進門走過，還是出門那一趟', () => {
+      keepShoeWay(ways, 2, true, { len: 0.49, turns: [3, 1.5, 1.5, 0.2] })
+      expect(shoeWayOut(ways, 2)).toBe(outW)
+    })
+    and('第 5 格還沒人走過：不知道（店裡照舊用 2.6 秒）', () => expect(shoeWayOut(ways, 5)).toBeUndefined())
   })
 })
