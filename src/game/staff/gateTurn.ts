@@ -6,13 +6,13 @@
  * on the floor's side, 13 to 22 cm, where neither had room to step aside).
  *
  * As in a real shop: whoever comes to it first takes it, and anyone coming the other way waits a step outside it (GATE_TURN.wait: past the
- * straight way in and out of it, where there's room to pass) till they're through and clear of it (GATE_TURN.clear); one going the same way
+ * straight way in and out of it, where there's room to pass) till they're through it and by them (GATE_TURN.clear); one going the same way
  * goes on behind them a body's length back (GATE_TURN.gap), unless someone's already waiting to come the other way (then they wait their
  * turn too). No one waits longer than GATE_TURN.most: one stood in it for good holds no one up for long (on past them, as before).
  *
  * Pure: each of the staff on a way through a gate says, every frame, how far short of its line they are and from which side (gateGo); where
- * their way crosses a gate's line is found from the way itself (crossingAhead). Nothing made as they walk but a note for one who starts to
- * wait. The world's measure (metres, seconds), along their own way.
+ * their way crosses a gate's line is found from the way itself (crossingAhead; walked forwards, or from its end as the servers walk their way
+ * back). Nothing made as they walk but a note for one who starts to wait. The world's measure (metres, seconds), along their own way.
  */
 import { keep } from '@/game/system/hotKeep'
 
@@ -21,8 +21,13 @@ export const GATE_TURN = {
    * it (the servers' way runs square through it from 0.84 m in the kitchen to the aisle 2.46 m out; past 0.84 m in, and out on the floor's side,
    * there's room for two to pass) */
   wait: 1.5,
-  /** how far past its line one going through it has to be to let it go: out of the doorway, the bar's depth and half a body beyond its face */
-  clear: 0.7,
+  /** how far past its line one going through it has to be to let it go: past where one waiting to come the other way stands (`wait`), and half
+   * a body more. The ways in and out run on the one line square through it (0.84 m in to the aisle 2.46 m out): let go of at the doorway's
+   * edge (0.7 at first), the one waiting would set off at them while they were still on it, the two to pass each other walking (12-11's
+   * _gate1459: the second cook on his way back in, then not asked at all, met a server coming out 0.8 m outside it, 9 cm apart); held till
+   * they're by, the one waiting stands aside as they go by (GuestBar3D's headOnStep) and sets off after them, no more than a second later at
+   * the servers' pace (4.2 m a game second) */
+  clear: 1.85,
   /** how far ahead (along the way, to the line) one going the same way has to be for the next to go on behind them: a body's length, a little
    * more than the servers keep behind one another (followHold's FOLLOW_STOP, 0.72 m) */
   gap: 0.8,
@@ -52,8 +57,9 @@ export const gateTurn = (): GateTurn => ({ dir: 0, by: new Map(), waits: new Map
 export const GATE_TURNS: GateTurn[] = keep(import.meta.hot, 'gateTurns', [gateTurn(), gateTurn()])
 /** the gates' lines in the world (the bar's scene puts them here each frame), for those whose ways are the world's (commuteWalk) */
 export const GATE_LINES: GateLine[] = []
-/** taking the gates in turn at all (off: everyone through as before; for measuring the one against the other) */
-export const GATE_SWITCH = { on: true }
+/** taking the gates in turn at all (off: everyone through as before; for measuring the one against the other); (item 1491) `wait`: the one
+ * stood waiting at a gate stepping aside the whole of it for those coming through (off: as one walking, as before; measured the same way) */
+export const GATE_SWITCH = { on: true, wait: true }
 
 /**
  * Whether one of the staff (`id`) on a way through the gate goes on this frame: `to` how far short of its line they are (less than nothing:
@@ -130,14 +136,19 @@ export type Crossing = { gate: number; to: number; side: number }
  * The first gate's line a way crosses within its doorway (`lines`, the way's measure) that one `d` along it (the way's own measure) is short
  * of, or past by no more than GATE_TURN.clear: written into `out`, true; false for none. `way` its points (x, z; y counted in its length
  * as alongPath does); `at` how far along it each point is in its own measure (null: measured from the points themselves); `perM` metres to
- * that measure's unit. Nothing made: called for every walker every frame.
+ * that measure's unit; `back`: walked from its end, `d` from there (the servers' way back to their place is their way out to the seat,
+ * walked backwards). Nothing made: called for every walker every frame.
  */
-export function crossingAhead(way: ArrayLike<{ x: number; y?: number; z: number }>, at: ArrayLike<number> | null, lines: readonly GateLine[], d: number, perM: number, out: Crossing): boolean {
+export function crossingAhead(way: ArrayLike<{ x: number; y?: number; z: number }>, at: ArrayLike<number> | null, lines: readonly GateLine[], d: number, perM: number,
+  out: Crossing, back = false): boolean {
+  const n = way.length, end = back && at ? at[n - 1] : 0
   let run = 0
-  for (let i = 1; i < way.length; i++) {
-    const a = way[i - 1], b = way[i]
-    const len = at ? at[i] - at[i - 1] : Math.hypot(b.x - a.x, (b.y ?? 0) - (a.y ?? 0), b.z - a.z)
-    const from = at ? at[i - 1] : run
+  for (let i = 1; i < n; i++) {
+    // (each stretch from `a` to `b` as it's walked: from the end, the points taken the other way round, how far along each counted from there)
+    const ia = back ? n - i : i - 1, ib = back ? n - 1 - i : i
+    const a = way[ia], b = way[ib]
+    const len = at ? Math.abs(at[ib] - at[ia]) : Math.hypot(b.x - a.x, (b.y ?? 0) - (a.y ?? 0), b.z - a.z)
+    const from = at ? (back ? end - at[ia] : at[ia]) : run
     run = from + len
     // (a stretch wholly behind them, past any line on it by more than its clearing)
     if ((run - d) * perM < -GATE_TURN.clear) continue
@@ -162,12 +173,12 @@ export function crossingAhead(way: ArrayLike<{ x: number; y?: number; z: number 
 const CROSS: Crossing = { gate: -1, to: 0, side: 0 }
 /**
  * Whether one of the staff (`id`) on a way goes on this frame for the gates (`turns`, each with its line in `lines`, the way's measure): `way`,
- * `at`, `d` and `perM` as crossingAhead has them, `now` and `dt` as gateGo. Through no gate ahead (or past it and clear), yes, and any they
- * held or waited for let go of.
+ * `at`, `d`, `perM` and `back` as crossingAhead has them, `now` and `dt` as gateGo. Through no gate ahead (or past it and clear), yes, and
+ * any they held or waited for let go of.
  */
 export function gatesGo(turns: readonly GateTurn[], id: string, way: ArrayLike<{ x: number; y?: number; z: number }>, at: ArrayLike<number> | null,
-  lines: readonly GateLine[], d: number, perM: number, now: number, dt: number): boolean {
-  if (!GATE_SWITCH.on || !crossingAhead(way, at, lines, d, perM, CROSS) || !turns[CROSS.gate]) { gatesLeft(turns, id); return true }
+  lines: readonly GateLine[], d: number, perM: number, now: number, dt: number, back = false): boolean {
+  if (!GATE_SWITCH.on || !crossingAhead(way, at, lines, d, perM, CROSS, back) || !turns[CROSS.gate]) { gatesLeft(turns, id); return true }
   gatesLeft(turns, id, CROSS.gate)
   return gateGo(turns[CROSS.gate], id, CROSS.to, CROSS.side, now, dt)
 }

@@ -3,6 +3,7 @@
 // the shop's floor at its foot, by the staff's door, and sleeps there till he's rested (or he's wanted: the shop opening, his fire), then
 // folds it away. Pure: the 3D (Boss, the futon) and the page (App's ticking, the office's bar) take it from here.
 import { IDLE_TIRE, LATE_TIRE, TIRED_AT, restPerHour, tirePerHour } from '@/data/staff'
+import { OFF_TOTAL } from './layFromHead'
 
 /** his own stamina, on his staff's scale: a cook used to long nights (tirePerHour: 8.4 fatigue an hour at it) */
 export const BOSS_STAMINA = 80
@@ -53,7 +54,10 @@ export function layBeat(t: number): { phase: LayPhase; k: number } {
  * them, taken up in his arms; then done (and off with it to the staff's door, item 1364: it had shrunk away to nothing where it lay, and
  * stood up he'd stepped back off its foot only as far as he stood to lay it, bowed over it his belly 27 cm into the folding stack: a step
  * further back now, a moment longer) */
-export const RISE_S = { sit: 0.9, stand: 1.2, fold: 1.0, lift: 1.0 }
+// (item 1489, the owner's 「不准穿模」 after item 1475's: off it at its head now, the way he got on (game/staff/layFromHead's offBeat: up
+// where he sits, turned round, along it and down off its head, turned to it there, 4.3 s; it was 1.2, up and back off its foot over the quilt
+// folded there); then rolled up toward him there as it was spread out (`fold`), and taken up)
+export const RISE_S = { sit: 0.9, stand: OFF_TOTAL, fold: 1.0, lift: 1.0 }
 export type RisePhase = 'sit' | 'stand' | 'fold' | 'lift' | 'done'
 export function riseBeat(t: number): { phase: RisePhase; k: number } {
   let left = t

@@ -43,7 +43,12 @@ import { SPEED } from './walking'
  * as the lower step's deep, and the window's at his face: on the lower step his skirt's in the upper one and his face in the lantern
  * (tests/e2e/_candlefit1365.mjs, outside git); nearer than this, his left mitt on the door's edge as it swings open toward him is in his
  * face (tests/e2e/_candletune1365.mjs)) */
-const STAND = { out: 0.85, side: 0.37 }
+// (item 1499: the lantern moved 0.05 out toward the street and 0.04 away from the steps (the floor's units, entrance.tsx's STONE_LANTERN_AT,
+// 0.10 and 0.08 of the world's): stood 0.85 out from it, his skirt's hem was in the gravel bed's curb behind him, up to 6 cm of the world's
+// for 2 s of his beats, and his feet 1.2 cm down in the gravel (the way's ground (strayCat's groundUnder) knows no gravel bed: he was up
+// on the stepping stone's edge there, and 4 cm on he's off it); here he stands where he stood before, on the gravel before the lower step,
+// so much nearer the window and further along it (tests/e2e/_round1499.mjs, outside git))
+const STAND = { out: 0.75, side: 0.45 }
 /** (item 1430, the way in's frame) his walk over the steps (OwnerWalker's onSteps): from how far out it begins, the aisle's line, and how much
  * further out he's all in it: before his middle's over the genkan's edge */
 const STEPS = { from: -1.08, over: 0.18 }

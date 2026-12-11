@@ -1,5 +1,6 @@
 // Performance benchmark (`npm run bench`, the dev server running): a fresh page on this machine's own GPU (headless Chrome, ANGLE D3D11).
-// 1. Still: the overview once it has settled: draw calls, triangles, geometries, textures, shader programs, the JS heap after a collection.
+// 1. Still: the overview once it has settled: draw calls, triangles, geometries, textures, shader programs, the JS heap after a collection
+//    (and its two parts apart: the V8 heap, the array buffers).
 // 2. A sweep: views 1 to 9 and 0 (the owner) in turn, HOLD ms on each (default 1000, after the 0.9 s flight), the room's lights off and on
 //    again, developer mode in and out (the character viewer with it); every frame's time recorded: average fps, the 1% low, the worst frame,
 //    and the heap before and after (it shouldn't keep growing).
@@ -24,9 +25,14 @@ await page.waitForFunction(() => window.__scene && !document.querySelector('.loa
 // the room fills)
 await page.waitForTimeout(Number(process.env.WAIT ?? 6000))
 
+// (item 1483: performance.memory's usedJSHeapSize is the V8 heap and the array buffers' backing stores together (12-11, the shut overview in
+// dev: 793 = 215 + 578 MiB), so the two apart as well, as Runtime.getHeapUsage has them (usedSize; backingStorageSize: the geometry's arrays
+// and the like), a change in one not read as the other's; soak.mjs's `heap` is the V8 heap alone)
 const heap = async () => {
   await cdp.send('HeapProfiler.collectGarbage')
-  return page.evaluate(() => Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1048576))
+  const u = await cdp.send('Runtime.getHeapUsage').catch(() => null)
+  const total = await page.evaluate(() => Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1048576))
+  return { total, v8: u ? Math.round(u.usedSize / 1048576) : null, buffers: u && u.backingStorageSize !== undefined ? Math.round(u.backingStorageSize / 1048576) : null }
 }
 // (the renderer's counts over one whole frame: three resets them each frame, so they're read in the next one's callback)
 // (over six frames: the shadow map is redrawn only every third (ShadowPacer), so a frame's counts are with or without it; the least is the
@@ -47,7 +53,8 @@ const still = async () => {
     }
     requestAnimationFrame(read)
   }))
-  return { ...(s ?? {}), heap: await heap() }
+  const h = await heap()
+  return { ...(s ?? {}), heap: h.total, v8Heap: h.v8, buffers: h.buffers }
 }
 
 const settled = await still()
@@ -62,7 +69,7 @@ await page.evaluate(() => {
   window.__benchOn = true
   requestAnimationFrame(tick)
 })
-const heapBefore = await heap()
+const hBefore = await heap(), heapBefore = hBefore.total
 const pause = (ms) => page.waitForTimeout(ms)
 const step = (name) => page.evaluate((n) => { window.__benchStep = n }, name)
 await page.mouse.click(960, 1060)
@@ -86,7 +93,7 @@ await page.evaluate(() => window.__edit?.toggle()); await pause(1000)
 const [frames, steps] = await page.evaluate(() => { window.__benchOn = false; return [window.__benchFrames.slice(1), window.__benchSteps.slice(1)] })
 // (the slowest frames, and where in the sweep each came)
 const slow = frames.map((ms, i) => ({ ms: +ms.toFixed(1), step: steps[i] })).sort((a, b) => b.ms - a.ms).slice(0, 8)
-const heapAfter = await heap()
+const hAfter = await heap(), heapAfter = hAfter.total
 await browser.close()
 
 const sorted = [...frames].sort((a, b) => b - a)
@@ -105,6 +112,8 @@ const sweep = {
   low1Fps: +(1000 / (slowest1.reduce((a, b) => a + b, 0) / slowest1.length)).toFixed(1),
   worstMs: +worst.toFixed(1),
   heapBefore, heapAfter, heapDelta: heapAfter - heapBefore,
+  v8Delta: hAfter.v8 !== null && hBefore.v8 !== null ? hAfter.v8 - hBefore.v8 : null,
+  buffersDelta: hAfter.buffers !== null && hBefore.buffers !== null ? hAfter.buffers - hBefore.buffers : null,
   lights,
   slowest: slow,
 }
@@ -122,12 +131,16 @@ const rows = [
   ['Textures', (r) => r.still.tex],
   ['Shader programs', (r) => r.still.prog],
   ['JS heap（回收後，MB）', (r) => r.still.heap],
+  ['　其中 V8 heap（MB）', (r) => r.still.v8Heap],
+  ['　其中 array buffers（MB）', (r) => r.still.buffers],
   ['巡航平均 FPS', (r) => r.sweep.avgFps],
   ['巡航 1% Low FPS', (r) => r.sweep.low1Fps],
   ['巡航最差一格（ms）', (r) => r.sweep.worstMs],
   ['1% Low FPS（不含開發者模式）', (r) => r.sweep.playLow1Fps],
   ['最差一格（不含開發者模式，ms）', (r) => r.sweep.playWorstMs],
   ['巡航前後 heap 差（MB）', (r) => r.sweep.heapDelta],
+  ['　其中 V8 heap 差（MB）', (r) => r.sweep.v8Delta],
+  ['　其中 array buffers 差（MB）', (r) => r.sweep.buffersDelta],
 ]
 const fmt = (v) => (v === undefined || v === null ? '—' : typeof v === 'number' ? v.toLocaleString('en-US') : String(v))
 const lines = before
