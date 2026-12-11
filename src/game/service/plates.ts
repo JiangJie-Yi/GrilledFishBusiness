@@ -18,6 +18,9 @@ export const STACK_LOW = 4
 export const CARRY = 5
 /** the dirty plates at the sink are washed once there are this many (or straight away when the racks have run out) */
 export const WASH_AT = 5
+/** (item 1486) this many in the sink (the staff's: not the counter's stack), and the dishes' server puts a load in the washer before they help
+ * clear a place for someone on the bench: two loads' worth waiting */
+export const SINK_HIGH = 2 * WASH_AT
 /** the dish washer-dryer under the sink: how many plates it takes (the owner's, 2026-11-10: six to eight), and how long a load takes to wash
  * and dry (seconds: about eight, the owner's; it was a dryer, thirty) */
 export const DRYER_CAP = 8
@@ -148,7 +151,8 @@ export type Chore = 'serve' | 'clear' | 'cloth' | 'wash' | 'handwash' | 'unload'
  * What a free server does next, by their duty. Food plated at the chef's plating place for a seated customer goes to them first, whoever carries it; then the
  * floor's server clears the plates left dirty at the seats to the sink, and the dishes' server takes the washer's clean plates (or the basket's
  * drained ones) back to the racks (first of all, when the racks are bare), washes what's in the sink into the washer, or, while it's busy,
- * by hand into the draining basket. `dirty`: plates left at the seats; `sink`: in the sink, waiting to be washed. With nothing else to do,
+ * by hand into the draining basket (item 1486: the washer's clean plates out the moment it's done, and a load in with SINK_HIGH waiting,
+ * before they help clear a place for someone on the bench). `dirty`: plates left at the seats; `sink`: in the sink, waiting to be washed. With nothing else to do,
  * either of them takes the used skewers' bucket to the sink, washes them and puts them back in the clean ones' (`skewers`: they're due, game/
  * skewers' washGoes; the owner's, 2026-11-11: an idle server's job, not the cooks'); with the clean ones down to their last few ('urgent',
  * washUrgent), before anything but a plate to carry or the bare racks (item 47: the floor's server alone took them, and a busy evening never
@@ -190,6 +194,13 @@ export function nextChore({ duty, serve, dirty, sink, rack, dryer, drain = NO_DR
   if (dish && dried && bare) return 'unload'
   if (dish && drained && rack === 0) return 'unbasket'
   if (skewers === 'urgent') return 'skewers'
+  // (item 1486: the washer kept going ahead of clearing for the bench, the dishes' server's own work: done, its clean plates out of it (two
+  // short trips to the racks; left in it, nothing more could go in: washNow wants it empty); and a load in while it stands empty with
+  // SINK_HIGH in the sink. Under the auto-run, someone on the bench all evening, it washed one load all night (22:45): done at 23:15, it stood
+  // full of clean plates till the shop shut, the sink 12 to 28 of the staff's (tests/e2e/_sink1486.mjs, outside git), the pests' grime from it
+  // 0.65 of the 0.89)
+  if (dish && dried) return 'unload'
+  if (dish && sink >= SINK_HIGH && washNow(sink, rack, dryer)) return 'wash'
   // (someone waiting for a seat and a place uncleared: cleared first by whoever's free (item 600: a place is sat at only once it's cleared, and
   // with the dishes' server left to their washing a rush let 12% fewer through, the floor's server carrying food, the places standing empty))
   // (but not the dishes' server with a kind of bowl or the chopsticks running low to wash: the floor's server clears, they wash (the Tester's:
@@ -199,7 +210,6 @@ export function nextChore({ duty, serve, dirty, sink, rack, dryer, drain = NO_DR
   if (dish && (washNow(sink, bare ? 0 : rack, dryer) || (!!wares?.wash && washNow(1, 0, dryer)))) return 'wash'
   if (dish && handNow(sink, rack, dryer, drain)) return 'handwash'
   if (floor && places) return clear
-  if (dish && dried) return 'unload'
   if (dish && drained) return 'unbasket'
   // (the dishes' server with nothing of their own to do: helps clear one left a while, as they help carry plates out (item 53))
   if (dish && late) return clear

@@ -3,7 +3,7 @@ import { feature, scenario } from './bdd'
 import { CARRY_BOWLS, WARE_ALL, WARE_LOW, WARE_WASH_AT, WASHER_BOWLS, cabinetAtStart, canFill, layPlace, leftAdded, leftBehind, lowOf, noWares, shortOf, sinkWareSays, takeForFill,
   wareIntoWasher, wareTotal, wareTrip, wareUrgent, wareWashNow, type Wares } from '@/game/service/ware'
 import { TABLEWARE } from '@/game/service/tableware'
-import { nextChore, type Dryer } from '@/game/service/plates'
+import { SINK_HIGH, nextChore, type Dryer } from '@/game/service/plates'
 
 const w = (p: Partial<Wares>): Wares => ({ ...noWares(), ...p })
 
@@ -131,6 +131,17 @@ feature('管洗碗的也照顧碗與餐具', () => {
       expect(nextChore({ ...base, sink: 5, dirty: 1, seatWait: true, wares: { sink: 4, wash: true, washer: 0, urgent: true } })).toBe('wash')
       expect(nextChore({ ...base, duty: 'floor', dirty: 1, seatWait: true, wares: { sink: 4, wash: true, washer: 0, urgent: true } })).toBe('clear')
     })
+  })
+  // (item 1486: under the auto-run, someone on the bench all evening, the washer was loaded once all night and stood full of clean plates from
+  // 23:15 till the shop shut, the sink up to 28 of the staff's: the pests)
+  scenario('洗碗機不會被晾著：長凳上有人等位，管洗碗的也先把洗好的拿出來；水槽堆到兩批的量，先放進洗碗機再去收（第 1486 項）', ({ then, and, but }) => {
+    const done = { n: 8, left: 0 }
+    then('洗碗機洗好了：先拿出來，不先去收', () => { expect(nextChore({ ...base, dryer: done, sink: 12, dirty: 1, seatWait: true })).toBe('unload') })
+    and(`水槽裡有 ${SINK_HIGH} 個、洗碗機空著：先放進去`, () => { expect(nextChore({ ...base, sink: SINK_HIGH, dirty: 1, seatWait: true })).toBe('wash') })
+    but(`還不到 ${SINK_HIGH} 個：照舊先去收`, () => { expect(nextChore({ ...base, sink: SINK_HIGH - 1, dirty: 1, seatWait: true })).toBe('clear') })
+    but('有菜要端：還是先端', () => { expect(nextChore({ ...base, serve: true, dryer: done, sink: 12, dirty: 1, seatWait: true })).toBe('serve') })
+    but('管外場的：照樣去收', () => { expect(nextChore({ ...base, duty: 'floor', dryer: done, sink: 12, dirty: 1, seatWait: true })).toBe('clear') })
+    and('洗碗機還在洗：先去收（不用手洗頂）', () => { expect(nextChore({ ...base, dryer: { n: 8, left: 3 }, sink: 12, dirty: 1, seatWait: true })).toBe('clear') })
   })
   scenario('盤子的流程不變（沒有碗與餐具時）', ({ then }) => {
     then('盤子 5 個：洗', () => { expect(nextChore({ ...base, sink: 5 })).toBe('wash') })
