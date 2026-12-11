@@ -44,7 +44,7 @@ import { BOSS_BODY, bossWorn, layBeat, riseBeat, sleepsDown, wakesUp, shaken, sh
 import { FOLD_BACK, FOLD_BOW, bowLift, bowOver, foldBowStep, layBowStep, unlayBowStep, type Ahead } from '@/game/staff/futonBow'
 import { carryWay, type Flat } from '@/game/staff/carryWay'
 import { crossRoom } from '@/game/staff/directWay'
-import { BREATH_UP, LIE_TILT, STOP_S, STRAIGHT_S, edgeUp, lieLift, straightBow, walkAlong } from '@/game/staff/layFromHead'
+import { BREATH_UP, LIE_TILT, OFF_S, STOP_S, STRAIGHT_S, TURN_BACK, edgeUp, faceRound, lieLift, offBeat, pillowLeft, straightBow, turnRound, turnStep, upLean, walkAlong } from '@/game/staff/layFromHead'
 import { CLAPS, PRAY_HOLD, amPrayGoes, morningPrayDue, prayBeat, prayHoldFor, prayerKind, prayerPick, praySFor, praysTonight } from '@/game/staff/bossPrayer'
 import { clapSound } from '@/shops/grill/sounds/restroomSound'
 import { footDust, newSteps } from '@/scene/effects/DustPuffs'
@@ -435,8 +435,9 @@ type BedTrip = { phase: 'off' | 'go' | 'lay' | 'sleep' | 'rise' | 'awake' | 'rel
   stow?: boolean; turnAt?: number; bow?: number
   /** (item 1475, the owner's 「不准穿模」) laying it out from its head: whether he's stepped onto it yet (off its head still, wanted, it's
    * rolled up again there, `unlay`, and taken up from there); when he's past where the pillow goes, for it to be put down (bd.t then); up off
-   * it, wanted, from where he was and as he was (the rise's stand from there, not from lying where his feet go) */
-  onIt?: boolean; unlay?: boolean; pillowAt?: number; riseFrom?: { x: number; z: number; up: number; legs: number; lie: number; cover: number }
+   * it, wanted, from where he was and as he was (the rise's stand from there, not from lying where his feet go). Item 1489: as he was, the
+   * pillow as far down as it's come too; where he was is where sitting down had him (his legs: the rise's stand puts him there by them) */
+  onIt?: boolean; unlay?: boolean; pillowAt?: number; riseFrom?: { legs: number; lie: number; cover: number; pillow: number }
   /** (item 1475) how far he was bowed over it as he'd laid it out, to come up straight from as he steps on */
   bowFrom?: number
   /** (item 1244) his way to his futon as he set off up to his bath (the grill's frame): from its door to it after */
@@ -3797,10 +3798,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         // from there (`unlay`); on it, up off it as of a morning, from where he is and as he is (the rise's stand from there: `riseFrom`), once
         // he's walked on to where he sits. Straight to folding it as it was (the rise's sit and stand skipped), he was put back off its foot in a
         // few frames from wherever he was)
+        // (item 1489: up off it at its head now as of a morning, the pillow taken up from as far down as it's come: `riseFrom`'s pillow)
         if ((BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since) && beat.phase !== 'asleep' && !bd.unlay) {
           if (!bd.onIt) bd.unlay = true
           else if (beat.phase !== 'step') {
-            bd.riseFrom = { x: s.x, z: s.z, up: (s.y - bd.off.y) / bd.bar, legs: bd.legs ?? 0, lie: bd.lie, cover: ff.cover }
+            bd.riseFrom = { legs: bd.legs ?? 0, lie: bd.lie, cover: ff.cover, pillow: ff.pillow }
             bd.phase = 'rise'; bd.t = RISE_S.sit
           }
         }
@@ -3923,43 +3925,76 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           bd.legs = 1
           bd.lie = 1 - (1 - SIT_LIE) * easeIO(Math.max(0, (beat.k - 0.45) / 0.55))
         } else if (beat.phase === 'stand') {
-          // (up onto his feet, a step back off it to its foot, turned to fold it)
-          // (items 1110, 1111: the quilt thrown back, leant forward, his legs drawn in under him as he comes up off it and steps off its foot,
-          // his glasses on again; turned to it once he's up)
+          // (items 1110, 1111: the quilt thrown back, leant forward, his legs drawn in under him as he comes up off it, his glasses on again)
           // (item 1475: wanted as he got onto it, from where he was and as he was: `riseFrom`)
-          const k = easeIO(beat.k), rf = bd.riseFrom
-          ff.cover = (rf ? rf.cover : COVER_SIT) * (1 - easeIO(Math.min(1, beat.k / 0.3)))
-          bd.legs = (rf ? rf.legs : 1) * (1 - k)
-          bd.lie = (rf ? rf.lie : SIT_LIE) * (1 - k)
-          bd.lean = Math.sin(Math.PI * beat.k) * 0.4 * (rf ? rf.legs : 1)
-          if (beat.k > 0.55) bd.specs = false
-          // (item 1364: back off its foot as far as he folds it from)
-          const fa = FOLD_AT.copy(bd.foot).lerp(bd.head, -FOLD_BACK / FUTON.L), fx = rf ? rf.x : bd.feet.x, fz = rf ? rf.z : bd.feet.z
-          s.x = fx + (fa.x - fx) * k; s.z = fz + (fa.z - fz) * k
-          s.y = fa.y + (rf ? rf.up : FUTON.top) * bd.bar * (1 - k)
-          bd.bow = 0
-          toward(beat.k > 0.6 ? hd : hd + Math.PI, 6)
+          // (item 1489, the owner's 「不准穿模」 after item 1475's: off it at its head, the way he got on (game/staff/layFromHead's offBeat): up
+          // where he sits, turned round, along it and down off its head to where he stood to lay it (bd.off), turned to it there. Up and back
+          // off its foot as he was, over the quilt folded there, his hips went 14 cm through it, 3.7 cm under the mattress's top)
+          const ob = offBeat(beat.k * RISE_S.stand), rf = bd.riseFrom, sh = Math.sin(hd), ch = Math.cos(hd), back = hipJ.y + hipJ.z
+          // (turned round each way through the room's side: his face to it as he turns)
+          const side = bd.roomSide ?? 1
+          bd.bow = 0; ff.head = false
+          if (ob.phase === 'up') {
+            // (up onto his feet where he sits, as he sat down the other way round: his legs drawn in, his hips back over his feet toward its head
+            // as they come (SIT_BACK), the quilt thrown back off his lap to its fold first; the pillow taken up off its head behind him, as it
+            // was put down behind him. Leant forward over his feet as he comes up, less than he was getting up toward its foot (upLean))
+            const legs0 = rf ? rf.legs : 1
+            ff.cover = (rf ? rf.cover : COVER_SIT) * (1 - easeIO(Math.min(1, ob.k / 0.3)))
+            bd.legs = legs0 * (1 - easeIO(ob.k))
+            bd.lie = (rf ? rf.lie : SIT_LIE) * (1 - easeIO(Math.min(1, ob.k / 0.6)))
+            bd.lean = upLean(ob.k) * legs0
+            if (ob.k > 0.55) bd.specs = false
+            ff.pillow = (rf ? rf.pillow : 1) * pillowLeft(ob.k)
+            const at = back * (1 - bd.legs)
+            s.x = bd.feet.x + sh * at; s.z = bd.feet.z + ch * at; s.y = bd.off.y + FUTON.top * bd.bar
+            toward(hd + Math.PI, 6)
+          } else {
+            bd.legs = 0; bd.lie = 0; bd.lean = 0; bd.specs = false; ff.cover = 0; ff.pillow = 0
+            // (turned round to its head where he stands, a step back toward it first (TURN_BACK: he's wider than he's deep, and turned where he
+            // stood his side came over the quilt's fold); along it and down off its head, as he walked on the other way (walkAlong, edgeUp);
+            // turned round to it there)
+            const at = back + TURN_BACK * bd.bar * (ob.phase === 'turn' ? turnStep(ob.k) : 1)
+            const fx = bd.feet.x + sh * at, fz = bd.feet.z + ch * at
+            const go = ob.phase === 'walk' ? walkAlong(ob.k * OFF_S.walk, OFF_S.walk) : ob.phase === 'face' ? 1 : 0
+            const nx = fx + (bd.off.x - fx) * go, nz = fz + (bd.off.z - fz) * go, moved = Math.hypot(nx - s.x, nz - s.z)
+            s.x = nx; s.z = nz
+            s.y = bd.off.y + edgeUp(((nx - bd.head.x) * sh + (nz - bd.head.z) * ch) / bd.bar, FUTON.top) * bd.bar
+            if (ob.phase === 'turn') s.yaw = hd + Math.PI + side * Math.PI * turnRound(ob.k)
+            else if (ob.phase === 'walk') toward(hd, 8)
+            else s.yaw = hd - side * Math.PI * faceRound(ob.k)
+            if (ob.phase !== 'face') { s.stride += moved; bedSpeed = moved / Math.max(dt, 1e-4); walkOn = true }
+          }
         } else if (beat.phase === 'fold') {
-          bd.lie = 0; bd.legs = 0; bd.lean = 0; bd.specs = false; ff.fold = beat.k; ff.held = 0; ff.hug = 0; ff.head = false; bd.riseFrom = undefined
-          // (item 1364: bowed over it from a step back off its foot (FOLD_BACK); straight to it from laying it (wanted then: the rise's sit and
-          // stand skipped), that step back taken first; bowed into it, not dropped to it all at once. Item 1475: wanted laying it out now, it's
-          // rolled up again at its head and taken up there, or he's up off it from where he is: to it from the rise's stand)
+          bd.lie = 0; bd.legs = 0; bd.lean = 0; bd.specs = false; ff.held = 0; ff.hug = 0; bd.riseFrom = undefined
+          // (item 1364: bowed over it from a step back off its end (FOLD_BACK); bowed into it, not dropped to it all at once)
           // (item 1455: up on the front of his round foot as he bows, so bowed into it over 0.3 s, not 0.15 (futonBow's foldBow: his height
           // came up 1.4 cm a frame); come to it from laying it out, bowed deeper, up from there (foldBowStep), not stood up straight first)
-          const fa = FOLD_AT.copy(bd.foot).lerp(bd.head, -FOLD_BACK / FUTON.L), back = Math.min(1, dt * 10)
-          s.x += (fa.x - s.x) * back; s.z += (fa.z - s.z) * back; s.y = fa.y
+          // (item 1489: off its head, turned to it: rolled up toward him there as it was spread out from there (BossFuton's `head`), the quilt's
+          // fold going along with its rolling end to lie at its head, as when he's wanted laying it out (the lay's unlay). It was folded in three
+          // toward its foot, the pillow put up onto the quilt's fold there; the pillow's taken up as he gets up now)
+          ff.head = true; ff.fold = 0; ff.cover = 0; ff.pillow = 0; ff.unroll = Math.max(0, 1 - beat.k)
+          const back = Math.min(1, dt * 10)
+          s.x += (bd.off.x - s.x) * back; s.z += (bd.off.z - s.z) * back; s.y = bd.off.y
           bd.bow = foldBowStep(bd.bow ?? 0, beat.k, dt)
-          toward(hd, 8)
+          toward(hd + Math.PI, 8)
         } else if (beat.phase === 'lift') {
           // (item 1364, the owner's 「折好的被子改成抱著走」: taken up in his arms (game/staff/bossStamina's liftPose): his hands out round its sides
           // to its far end as he's still bowed over it, up straight as it comes up off the floor level before him, drawn in to his belly; where
           // it is and his hands on it are worked out as he's drawn (futonHeld))
+          // (item 1489: rolled up at its head: turned round as it lies first, its foot where its head is (as the lay's unlay has it), taken up
+          // from there; turned to it as it now lies)
+          if (ff.head) {
+            const foot = bd.foot; bd.foot = bd.head; bd.head = foot
+            ff.foot.addScaledVector(HEAD_AT.set(Math.sin(ff.yaw), 0, Math.cos(ff.yaw)), FUTON.L * GRILL_SCALE); ff.yaw += Math.PI
+            ff.head = false; ff.unroll = 1
+          }
+          const hl = Math.atan2(bd.head.x - bd.foot.x, bd.head.z - bd.foot.z)
           bd.lie = 0; bd.legs = 0; bd.lean = 0; bd.specs = false; ff.fold = 1
           const pose = liftPose(beat.k), fa = FOLD_AT.copy(bd.foot).lerp(bd.head, -FOLD_BACK / FUTON.L), back = Math.min(1, dt * 10)
           ff.held = Math.max(1e-4, beat.k); ff.hug = pose.hug
           bd.bow = FOLD_BOW * pose.bend
           s.x += (fa.x - s.x) * back; s.z += (fa.z - s.z) * back; s.y = fa.y
-          toward(hd, 8)
+          toward(hl, 8)
         } else {
           // (folded and in his arms (item 1364: it shrank away and was gone where it lay): to the staff's door with it, put away behind it as he
           // changes there out of his nightwear (item 1343: to bed in it from his bath), quicker if he's wanted; in his clothes already, there
@@ -4495,7 +4530,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         // the cat): come to the futon's head end straight off his walk, leant into it 0.08 and that eased out over a third of a second, the
         // bow put straight at its own, 0 to begin with, had him upright in a frame and bowing again the next, 3 degrees. Folding it in the
         // morning as it was)
-        b.rotation.x = bd.phase === 'lay' ? Math.max(bend, b.rotation.x) : bend
+        // (item 1489: and rolling it up in the morning, come to its head off it walking now and turned round there: the same, as he bows into it.
+        // Not as he comes up from it taking it up (liftPose's bend): as quick as that, not eased after it)
+        b.rotation.x = bd.phase === 'lay' || (bd.phase === 'rise' && riseBeat(bd.t).phase === 'fold') ? Math.max(bend, b.rotation.x) : bend
         b.position.y = Math.max(b.position.y, footLift(b.rotation.x, b.rotation.z, b.scale.x, b.scale.y))
       } else if (bd.phase === 'pray') {
         // (item 1274, the owner's 「鞠躬的樣子過於生硬」: bent at his waist (as he crouches by the cat, without the squat), not tipped over
