@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { BOW, BOWS, BOW_S, CLAPS, PRAY_HOLD, PRAY_S, prayBeat, praysTonight } from '@/game/staff/bossPrayer'
+import { AM_SETTLE_MS, BOW, BOWS, BOW_S, CLAPS, PRAY_HOLD, PRAY_S, amPrayGoes, prayBeat, praysTonight } from '@/game/staff/bossPrayer'
 
 // (item 1201, the owner's, 2026-12-06: 「下班候老闆偶爾會去拜」)
 feature('下班後老闆偶爾去拜神龕（第 1201 項）', () => {
@@ -77,6 +77,17 @@ feature('下班後老闆偶爾去拜神龕（第 1201 項）', () => {
     and('拍手時右手低一點，合掌祈禱時兩手對齊', () => {
       for (const c of CLAPS) expect(prayBeat(c).clap).toBeGreaterThan(0.95)
       expect(prayBeat(CLAPS[1] + 1).clap).toBeLessThan(0.01)
+    })
+  })
+  // (item 1478, the owner's, 2026-12-11: 「開場時老闆都會這樣走，有點迂迴。」, the third time after items 1387 and 1422)
+  scenario('開頁正好是早上、店裡的地圖很晚才做好：老闆等地圖好了才出發去拜，不先照走道的中線走（第 1478 項）', ({ given, when, then, and }) => {
+    given('早上該去拜了，店裡的地圖還沒做好（頁面慢，或剛開就被切到別的視窗）', (w) => { w.made = false })
+    when('從該去的時候起，過了 10 秒、90 秒、3 分鐘、10 分鐘', (w) => { w.goes = [10_000, 90_000, 180_000, 600_000].map((ms) => amPrayGoes(ms, w.made)) })
+    then('他一次都不出發（以前等到 90 秒就不等了，照走道的中線走過神棚再折回來）', (w) => { expect(w.goes).toEqual([false, false, false, false]) })
+    and('地圖一做好他就出發', () => { expect(amPrayGoes(600_000, true)).toBe(true) })
+    and('頁面剛開的頭幾秒照舊先不走（店裡的東西還沒擺好）', () => {
+      expect(amPrayGoes(AM_SETTLE_MS - 1, true)).toBe(false)
+      expect(amPrayGoes(AM_SETTLE_MS, true)).toBe(true)
     })
   })
 })
