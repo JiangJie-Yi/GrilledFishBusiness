@@ -7584,8 +7584,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (and those on the bench as they sit down, get up and go)
           g.rotation.y = turnToward(g.rotation.y, v.yaw, step * 1.5)
           // (a little bow at the step, down to their shoes)
-          // (item 1463: from their feet the way they face, their figure's stoop: their group was tipped over the bar's x, leant back or aside
-          // as often as not, as they faced)
+          // (item 1463: from their feet the way they face, their figure's stoop: their group was tipped over the bar's x, forward only as far
+          // as they happened to face along it (a sixth of their bowing aside))
           v.stoop = v.bow !== undefined && v.bow >= 0 ? 0.16 * Math.sin(Math.PI * v.bow) : 0
           if (import.meta.env?.DEV) g.userData.stoop = v.stoop
           // (item 1431: as high as they clear the genkan's floor and its edges, leant as they are: guestbar/doorStand)

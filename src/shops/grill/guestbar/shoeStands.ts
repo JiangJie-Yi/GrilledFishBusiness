@@ -1,12 +1,14 @@
 import * as THREE from 'three'
+import { GENKAN, GRILL_COUNTERS, inGenkan } from '@/shops/grill/bar'
 import { SHOE_CAB_FORM, SHOE_DOOR_SWING } from './genkan'
 import { shoeStand, outlineOf, type CabDoor, type CabRoom, type CabRound, type ShoeStand } from '@/game/guests/shoeStand'
 
 /**
  * (item 1463) Where a customer stands at their cubby in the shoe cupboard: bowed to it the way they face (their figure's `stoop`, from their
- * feet), clear of the cupboard, the door's whole swing and its flowers by KEEP (game/guests/shoeStand, in the cupboard's own frame, worked out
- * once for each figure's shape, size and cubby); told in the frame they're moved in (their group's parent's). And their hand on the door's
- * handle as the door stands now, out from its face, a moment ahead of it while it's opening.
+ * feet), clear of the cupboard, the door's whole swing and its flowers by KEEP, their feet and shins on the genkan's floor (game/guests/
+ * shoeStand, in the cupboard's own frame: worked out once for each figure's shape, size and cubby, and afresh once it's moved); told in the
+ * frame they're moved in (their group's parent's). And their hand on the door's handle as the door stands now, out from its face, a moment
+ * ahead of it while it's opening.
  */
 
 /** kept apart from the cupboard, its doors and its flowers (the frame they're moved in: the bar's units, two centimetres: 1.2 left their heads
@@ -17,7 +19,8 @@ export const SHOE_BOW = { low: 0.16, high: 0.08 }
 /** how far out from its doors' faces their feet may be, bowed (the bar's units): the genkan's way past it runs 0.31 out (the step's middle),
  * those going by already stepping round one stood 0.21 out (where all stood before). Bowed as deep as they'd go, grown-ups stood 0.29 to 0.37
  * out to the lower row, across that way; held to 0.26, they hardly bowed at all (none, or 3 degrees); here (a rush at double speed), grown-ups
- * 3 to 9 degrees (the upper row's whole 0.08 at every cubby; the lower's a third of it to all of it, as there's room by each), children 5 or 9 */
+ * 3 to 9 degrees (the upper row's whole 0.08; the lower's a third of it to all of it, as there's room by each), children 5 or 9; the tallest
+ * (their heads 0.95 up) none at the two cubbies at the step's end (0 and 4: stood up straight there) */
 const OUT_MOST = 0.3
 /** how far out from a door's face a hand on its handle is: a mitten's breadth (the figure's own units; theirs 0.067 round) */
 const MITT = 0.075
@@ -29,11 +32,19 @@ const OF_IT = new Set(['body', 'head', 'handL', 'handR', 'carried'])
 
 /** each figure's outline (its shape's points, shared by all made from it) */
 const OUTLINES = new WeakMap<object, Float32Array>()
-/** the stands worked out for each outline: by cubby, size, the cupboard's size and the bow */
-const STANDS = new WeakMap<Float32Array, Map<string, ShoeStand | null>>()
+/** the stands worked out for each outline: by cubby, size and the cupboard's size (all afresh once it's moved, the genkan's floor round it
+ * another) */
+let STANDS = new WeakMap<Float32Array, Map<string, ShoeStand | null>>()
+/** (its review: not looked up by a name made afresh every frame) each customer's stand as last looked up, and what for: their figure's
+ * outline, their cubby, their size and the cupboard's (in thousandths, ten-thousandths: as they're kept) and its placing */
+const LAST = new WeakMap<THREE.Object3D, { fig: Float32Array; cell: number; k: number; s: number; placed: number; st: ShoeStand | null }>()
+/** where the cupboard stood (the world's) as its stands were worked out (edit mode moves it), and how many placings it's had */
+const PLACED = new THREE.Matrix4().makeScale(0, 0, 0)
+let placed = 0
 /** each customer's figure (FolkFigure's mesh), found once */
 const FIGS = new WeakMap<THREE.Object3D, THREE.SkinnedMesh>()
 const MR = new THREE.Matrix4(), QR = new THREE.Quaternion(), ER = new THREE.Euler(), VA = new THREE.Vector3(), VB = new THREE.Vector3()
+const FEET_V = new THREE.Vector3()
 
 function figOf(g: THREE.Object3D) {
   const had = FIGS.get(g)
@@ -56,8 +67,9 @@ function outlineFor(m: THREE.SkinnedMesh) {
 }
 
 /** the cupboard as it stands to one at it, in its own frame (u along it, v out of its doors' faces, y up from its foot), in the units of the
- * frame they're moved in (`s` its root's in it); and its doors as shoeStand has them, with their handles along it and whether in its lower row */
-function roomOf(s: number) {
+ * frame they're moved in (`s` its root's in it), where one's feet may be round it (`feet`); and its doors as shoeStand has them, with their
+ * handles along it and whether in its lower row */
+function roomOf(s: number, feet: CabRoom['feet']) {
   const F = SHOE_CAB_FORM, f = F.facing, floor = F.body.min.y, b = F.body
   const U = (x: number) => s * f * x, V = (z: number) => s * f * (z - F.face), Y = (y: number) => s * (y - floor)
   const body = { u0: Math.min(U(b.min.x), U(b.max.x)), u1: Math.max(U(b.min.x), U(b.max.x)), v0: Math.min(V(b.min.z), V(b.max.z)),
@@ -73,13 +85,33 @@ function roomOf(s: number) {
       on.push({ u: U(VA.x), v: V(VA.z), r: s * k * t.r, y0: Y(y0), y1: Y(VA.y) })
     }
   }
-  const room: CabRoom = { body, on }
+  const room: CabRoom = { body, on, feet }
   const mid = (body.y0 + body.y1) / 2
   const doors = F.doors.map((d) => d && {
     door: { hu: U(d.pivot.x), hv: V(d.pivot.z), side: (f * d.side >= 0 ? 1 : -1) as 1 | -1, w: s * d.w, t: s * d.t, y0: Y(d.y0), y1: Y(d.y1), swing: SHOE_DOOR_SWING } as CabDoor,
     handleU: U(d.at.x), low: Y((d.y0 + d.y1) / 2) < mid,
   })
   return { room, doors }
+}
+/** (its review: the cupboard may be moved toward the step or a wall, edit mode) whether one's feet can be at (u, v), the cupboard's frame:
+ * on the genkan's floor, as far in from its edges (the step up, the sill, the walls) as their feet and shins come out from their middle (`r`,
+ * the room's units), all round */
+function feetOf(p: THREE.Object3D, root: THREE.Object3D, s: number, r: number) {
+  const F = SHOE_CAB_FORM
+  return (u: number, v: number) => {
+    for (let i = 0; i <= 8; i++) {
+      const a = (i * Math.PI) / 4, du = i < 8 ? r * Math.cos(a) : 0, dv = i < 8 ? r * Math.sin(a) : 0
+      FEET_V.set((F.facing * (u + du)) / s, F.body.min.y, F.face + (F.facing * (v + dv)) / s).applyMatrix4(root.matrixWorld)
+      if (!inGenkan(GRILL_COUNTERS, p.worldToLocal(FEET_V))) return false
+    }
+    return true
+  }
+}
+/** how far a figure's feet and shins come out from its middle (`k` its size; the room's units): its points lower than the genkan's step */
+function footReach(fig: Float32Array, k: number) {
+  let r = 0
+  for (let i = 0; i < fig.length; i += 3) if (fig[i + 1] * k < GENKAN.depth) r = Math.max(r, Math.hypot(fig[i], fig[i + 2]) * k)
+  return r
 }
 
 /**
@@ -94,15 +126,24 @@ export function shoeStandAt(g: THREE.Object3D, cell: number, out: THREE.Vector3)
   const ps = VA.setFromMatrixScale(p.matrixWorld).x
   const s = VB.setFromMatrixScale(root.matrixWorld).x / ps, k = VA.setFromMatrixScale(m.matrixWorld).x / ps
   const fig = outlineFor(m)
-  let byKey = STANDS.get(fig)
-  if (!byKey) STANDS.set(fig, (byKey = new Map()))
-  const key = `${cell}|${k.toFixed(3)}|${s.toFixed(4)}`
-  let st = byKey.get(key)
-  if (st === undefined) {
-    const { room, doors } = roomOf(s), d = doors[cell]
-    st = d ? shoeStand(room, d.door, d.handleU, fig, k, d.low ? SHOE_BOW.low : SHOE_BOW.high, KEEP, OUT_MOST) : null
-    byKey.set(key, st)
+  // (moved: worked out afresh)
+  if (!PLACED.equals(root.matrixWorld)) { PLACED.copy(root.matrixWorld); placed++; STANDS = new WeakMap() }
+  const kq = Math.round(k * 1000), sq = Math.round(s * 10000)
+  let last = LAST.get(g)
+  if (!last || last.fig !== fig || last.cell !== cell || last.k !== kq || last.s !== sq || last.placed !== placed) {
+    let byKey = STANDS.get(fig)
+    if (!byKey) STANDS.set(fig, (byKey = new Map()))
+    const key = `${cell}|${kq}|${sq}`
+    let st = byKey.get(key)
+    if (st === undefined) {
+      const { room, doors } = roomOf(s, feetOf(p, root, s, footReach(fig, k))), d = doors[cell]
+      st = d ? shoeStand(room, d.door, d.handleU, fig, k, d.low ? SHOE_BOW.low : SHOE_BOW.high, KEEP, OUT_MOST) : null
+      byKey.set(key, st)
+    }
+    if (!last) LAST.set(g, (last = { fig, cell, k: kq, s: sq, placed, st }))
+    else { last.fig = fig; last.cell = cell; last.k = kq; last.s = sq; last.placed = placed; last.st = st }
   }
+  const st = last.st
   if (!st) return null
   // (from the cupboard's frame to its root's, to the world, to theirs)
   const y = out.y

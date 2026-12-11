@@ -132,14 +132,16 @@ export type Shown = { payK?: number;
 export const SHOES_S = 2.6
 /** (item 1106) how far out from a cubby's door's handle one stands to open it (the world's units: an arm's reach and a little) */
 // (0.55 at first: the right hand 0.52 to 0.62 from its shoulder at the handle, near the most it reaches (FolkFigure's ARM_MOST 0.66))
+// (item 1463: only till where they stand is worked out (shoeStands: their figure not drawn yet), stood up straight there)
 const SHOE_STAND_OUT = 0.42
 /** (item 1106) the beats of it, of SHOES_S: over to the cubby; the hand out to its handle; the door pulled open with it; the shoes put in (or
  * taken out), bowed to it; the door pushed shut; the hand back and back to the step */
 // (item 1463: pushed shut as they stand up from it (0.82 before), and let go once it's shut, before they step back to the way on (`leave`): it was
 // pushed shut as they set off back and swung to 0.12 of this later (its 3.2 a second; 0.05 more, 0.1 at double speed, for its 120 ms held open
 // after the hand's off it), and they walked back through it, 0.15 in it; let go as it swung, the hand went back through it. Their stand is beside
-// its free edge, further from the step for most (0.85 at the furthest, 0.67 before): a little longer over and back (0.18, 0.13 before) so they go
-// no quicker than they did)
+// its free edge, further from the step for most (0.85 at the furthest, 0.67 before): a little longer over and back (0.2 and 0.18 of it, 0.18
+// and 0.13 before), the quickest of it no quicker than before's (back from the furthest, 0.85 in 0.18; before, 0.67 in 0.13), over to the
+// furthest a seventh quicker than over before)
 const SHOE_BEATS = { over: 0.2, reach: 0.28, open: 0.4, put: 0.66, shut: 0.66, leave: 0.82, back: 1 }
 /** (item 1463) how long a hand takes back from its cubby's door, of SHOES_S */
 const SHOE_LET_GO = 0.06
@@ -346,7 +348,7 @@ export function shoeStep(s: Shown, g: THREE.Object3D | undefined, f: number, ent
   // turned to the cupboard from there; now over to their own cubby first, stood before its door, the right hand out to its handle, the door
   // pulled open with it, shoes in (or out) bowing to it, pushed shut, and back to the step)
   if (SHOE_CELLS.ready && g.parent && handle) {
-    // (where they stand: an arm's reach out from its door, level with where they were)
+    // (where they stand, level with where they were)
     // (item 1463: where they're clear of the cupboard, the door's swing and its flowers, bowed to it the way they face (shoeStands): straight
     // out from its handle (as still till it's worked out, their figure not drawn yet) their heads went into the cupboard's top or the plum on
     // it, and the door swung through them; now beside the door on its free edge's side, turned to its handle)
@@ -384,7 +386,9 @@ export function shoeStep(s: Shown, g: THREE.Object3D | undefined, f: number, ent
     // (item 1463: from their feet the way they face, their figure's stoop: their group was tipped over the bar's x, and in front of the cupboard
     // they leant back or aside. The low row was never told apart (its height was the world's, the row's the bar's): 0.16 to every cubby, now the
     // low row's and half that to the upper, at their waist)
-    s.stoop = (deep ?? SHOE_BOW.high) * Math.sin(Math.PI * Math.min(1, Math.max(0, (f - B.open) / (B.put - B.open))))
+    // (item 1463, its review: stood up straight where they stand till that's worked out, out from its handle: bowed there, their heads went into
+    // its top)
+    s.stoop = (deep ?? 0) * Math.sin(Math.PI * Math.min(1, Math.max(0, (f - B.open) / (B.put - B.open))))
     // (its door open from the hand's pull till it's pushed shut)
     // (item 1463: then shut at once, not held open a moment more)
     if (opening) SHOE_CELLS.kick.set(cell, performance.now())

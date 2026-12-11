@@ -50,18 +50,25 @@ function inCupboard(pts: [number, number, number][]) {
   return pts.filter(([u, y, v]) => (u > b.u0 && u < b.u1 && v > b.v0 && v < b.v1 && y > b.y0 && y < b.y1)
     || ROOM.on.some((r) => y > r.y0 && y < r.y1 && Math.hypot(u - r.u, v - r.v) < r.r)).length
 }
+/** how many are in the door's leaf turned `t` open from shut */
+function inLeaf(pts: [number, number, number][], d: CabDoor, t: number) {
+  return pts.filter(([u, y, v]) => {
+    if (y < d.y0 || y > d.y1) return false
+    const a = (u - d.hu) * d.side, b = v - d.hv, a1 = a * Math.cos(t) + b * Math.sin(t), b1 = -a * Math.sin(t) + b * Math.cos(t)
+    return a1 > 0 && a1 < d.w && b1 > 0 && b1 < d.t
+  }).length
+}
 /** how many are in the door's leaf at any of its turns from shut to open, every 5 degrees */
 function inDoorWay(pts: [number, number, number][], d: CabDoor) {
   let n = 0
-  for (let deg = 0; deg <= 75; deg += 5) {
-    const t = (deg * Math.PI) / 180
-    n += pts.filter(([u, y, v]) => {
-      if (y < d.y0 || y > d.y1) return false
-      const a = (u - d.hu) * d.side, b = v - d.hv, a1 = a * Math.cos(t) + b * Math.sin(t), b1 = -a * Math.sin(t) + b * Math.cos(t)
-      return a1 > 0 && a1 < d.w && b1 > 0 && b1 < d.t
-    }).length
-  }
+  for (let deg = 0; deg <= 75; deg += 5) n += inLeaf(pts, d, (deg * Math.PI) / 180)
   return n
+}
+/** their breadth, mitts and all, at a size: twice the furthest the outline comes out from their middle */
+const breadth = (scale: number) => {
+  let r = 0
+  for (let i = 0; i < OUTLINE.length; i += 3) r = Math.max(r, Math.hypot(OUTLINE[i], OUTLINE[i + 2]))
+  return 2 * r * scale
 }
 
 feature('鞋櫃前開櫃門、放鞋時站的位置', () => {
@@ -88,6 +95,29 @@ feature('鞋櫃前開櫃門、放鞋時站的位置', () => {
       expect(inCupboard(placed(w.st!, GROWN, BOW))).toBe(0)
     })
     and('站直的時候也沒有', () => expect(inCupboard(placed(w.st!, GROWN, 0))).toBe(0))
+  })
+
+  scenario('彎下去時也不碰到開到底的櫃門', ({ given, when, then }) => {
+    const w: { st: ShoeStand | null } = { st: null }
+    given('櫃門開到底（75 度），人彎下去放鞋', () => {})
+    when('大人要在這一格放鞋', () => { w.st = shoeStand(ROOM, DOOR_L, HANDLE_L, OUTLINE, GROWN, BOW, CLEAR) })
+    then('彎到一半、彎到最深，都沒有一點在開著的門板裡', () => {
+      expect(inLeaf(placed(w.st!, GROWN, w.st!.bow / 2), DOOR_L, DOOR_L.swing)).toBe(0)
+      expect(inLeaf(placed(w.st!, GROWN, w.st!.bow), DOOR_L, DOOR_L.swing)).toBe(0)
+    })
+  })
+
+  scenario('彎腰時站的地方，離把手不比站直時遠太多', ({ given, when, then }) => {
+    const w: { straight: ShoeStand | null; bowed: ShoeStand | null } = { straight: null, bowed: null }
+    given('同一格鞋櫃', () => {})
+    when('大人站直、彎腰時各站在哪裡', () => {
+      w.straight = shoeStand(ROOM, DOOR_L, HANDLE_L, OUTLINE, GROWN, 0, CLEAR)
+      w.bowed = shoeStand(ROOM, DOOR_L, HANDLE_L, OUTLINE, GROWN, BOW, CLEAR)
+    })
+    then('彎腰時離把手最多比站直時遠八分之一個身寬', () => {
+      const reach = (s: ShoeStand) => Math.hypot(s.u - HANDLE_L, s.v)
+      expect(reach(w.bowed!)).toBeLessThanOrEqual(reach(w.straight!) + breadth(GROWN) / 8 + 1e-9)
+    })
   })
 
   scenario('門往另一邊開，就站另一邊', ({ given, when, then, and }) => {

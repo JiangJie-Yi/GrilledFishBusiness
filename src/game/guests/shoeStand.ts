@@ -122,8 +122,9 @@ export function shoeStand(room: CabRoom, door: CabDoor, handleU: number, fig: Fl
       if (Math.abs(du) >= most) return
       const ok = (v: number) => {
         const l = Math.sqrt(du * du + v * v) || 1, fu = -du / l, fv = -v / l
+        // (stood up straight, its open leaf looked at once, not three times)
         return clearAt(room, door, pts, u, v, fu, fv, 0, true, clear) && clearAt(room, door, pts, u, v, fu, fv, b / 2, false, clear)
-          && clearAt(room, door, pts, u, v, fu, fv, b, false, clear)
+          && (!(b > 0) || clearAt(room, door, pts, u, v, fu, fv, b, false, clear))
       }
       const top = Math.min(out, Math.sqrt(Math.max(0, most * most - du * du)))
       if (!(top > 0) || !ok(top)) return
