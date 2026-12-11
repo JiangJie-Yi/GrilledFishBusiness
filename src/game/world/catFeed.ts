@@ -26,13 +26,26 @@ export const begs = (free: boolean, r: number) => free && r < BEG_SHARE
 
 /** how long it calls at the door before it gives up and goes on (s, the game's pace) */
 export const BEG_WAIT = 75
-/** how long between its calls (s, at least and at most): a call every few seconds sat waiting; quicker once it sees him coming */
-export const MEOW_GAP: [number, number] = [2.6, 4.8]
-export const MEOW_GAP_SEEN: [number, number] = [1.2, 2.0]
-export const meowGap = (seen: boolean, r: number) => {
-  const [a, b] = seen ? MEOW_GAP_SEEN : MEOW_GAP
+/** (item 1465) how long it calls when he can't come out to it (not free: the shop open, him at his grill, in bed, carried...): two bouts or so,
+ * then on its way; it was the whole BEG_WAIT, heard all over the shop with no one going out */
+export const BEG_ALONE = 30
+/**
+ * How it calls sat waiting (item 1465, the owner's 「沒見貓咪卻一直有喵喵叫的聲音」: it was a meow every 2.6 to 4.8 s for as long as it
+ * waited, twenty or more, heard all over the shop): a bout of two or three (MEOW_BOUT) a few seconds apart (MEOW_GAP), then quiet a while
+ * (MEOW_REST), sat looking at the door, before the next bout, as a cat at a door does; quicker once it can see him coming (MEOW_GAP_SEEN:
+ * out of the door and near it, strayCat's SEEN_W)
+ */
+export const MEOW_BOUT: [number, number] = [2, 3]
+export const MEOW_GAP: [number, number] = [2.0, 3.2]
+export const MEOW_REST: [number, number] = [16, 26]
+export const MEOW_GAP_SEEN: [number, number] = [1.4, 2.2]
+/** the gap before its next call (s): him seen coming; else in a bout (`left` calls more to come in it), or the rest after one */
+export const meowGap = (seen: boolean, r: number, left = 1) => {
+  const [a, b] = seen ? MEOW_GAP_SEEN : left > 0 ? MEOW_GAP : MEOW_REST
   return a + Math.min(1, Math.max(0, r)) * (b - a)
 }
+/** how many calls a bout is (MEOW_BOUT, from a roll 0..1) */
+export const boutOf = (r: number) => MEOW_BOUT[0] + Math.min(MEOW_BOUT[1] - MEOW_BOUT[0], Math.floor(Math.max(0, r) * (MEOW_BOUT[1] - MEOW_BOUT[0] + 1)))
 
 /**
  * Where it sits to call (the street's frame, game/world/strayCats' CatStreet: x along the front, z out to the street): on the strip's line
@@ -235,11 +248,12 @@ export type BegStage = 'call' | 'greet' | 'step' | 'eat' | 'roll' | 'lick' | 'do
  * gone, `licked` s licking; (item 1367) `rolls`, whether it rolls over for him once it's eaten (he's still out there), `rolled` its roll over
  * (up again and shaken) */
 export function begNext(st: BegStage, w: { waited: number; near: boolean; coming: boolean; down: boolean; stepped: boolean; eaten: number; licked: number
-  rolls?: boolean; rolled?: boolean }): BegStage {
+  rolls?: boolean; rolled?: boolean; free?: boolean }): BegStage {
   if (st === 'call' || st === 'greet') {
     if (w.down) return 'step'
     if (w.near) return 'greet'
-    if (!w.coming && w.waited >= BEG_WAIT) return 'done'
+    // (item 1465: `free` false, he can't come out to it: given up sooner)
+    if (!w.coming && w.waited >= (w.free === false ? BEG_ALONE : BEG_WAIT)) return 'done'
     return 'call'
   }
   if (st === 'step') return w.stepped ? 'eat' : 'step'

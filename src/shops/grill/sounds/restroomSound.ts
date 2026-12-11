@@ -5,7 +5,7 @@
 
 import * as THREE from 'three'
 import { replaces } from '@/scene/kit/hot'
-import { gate, heard, sharedAudio } from '@/scene/interact/sfx'
+import { gate, heard, inView, sharedAudio } from '@/scene/interact/sfx'
 import { noiseBuffer } from './noiseBank'
 
 let ac: AudioContext | null = null
@@ -1328,14 +1328,20 @@ export function sipGulp(at: THREE.Vector3) {
  * open, scraped into: a few quick crackles in a high band, softer for a light touch (`k` 0..1) */
 export function bagRustle(at: THREE.Vector3, k = 1) {
   const a = ctx()
-  const { near, pan } = heard(at)
+  // (item 1466, the owner's 「然後偶爾會有不知名的沙沙聲，請改掉」: heard within the whole 34 with the stock keeper and his bag nowhere in the view
+  // (at the bin by the sink, out at the dumpster), a crackle from nowhere: out of the view now only near by (UNSEEN_REACH), softer and dull,
+  // its crackle's top gone as through a wall or a door)
+  const seen = inView(at)
+  const { near, pan } = heard(at, seen ? undefined : UNSEEN_REACH)
   if (!a || near < 0.02 || !gate('bagRustle', 160)) return
-  const t = a.currentTime, o = out(a, 0.16 * near * Math.max(0.2, Math.min(1, k)), pan)
+  const t = a.currentTime, o = out(a, 0.16 * near * Math.max(0.2, Math.min(1, k)) * (seen ? 1 : UNSEEN_GAIN), pan)
   const n = noise(a, 0.28, (x) => (1 - x) ** 1.4 * (0.25 + 0.75 * Math.max(0, Math.sin(x * 47) * Math.sin(x * 13 + 1))), 0.15, { key: 'bag-rustle', ways: 3 })
-  const hp = a.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1800 + Math.random() * 600
-  const pk = a.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 4200; pk.gain.value = 6
+  const hp = a.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = seen ? 1800 + Math.random() * 600 : 700
+  const pk = a.createBiquadFilter(); pk.type = seen ? 'peaking' : 'lowpass'; pk.frequency.value = seen ? 4200 : 1600; if (seen) pk.gain.value = 6
   n.connect(hp).connect(pk).connect(o); n.start(t)
 }
+/** (item 1466) how near (the shop's units) a bin bag's rustle is heard with the one handling it out of the view, and how loud then */
+const UNSEEN_REACH = 5, UNSEEN_GAIN = 0.45
 /** (item 1381) a full bin bag landing in the dumpster, heard at `at`: a soft heavy thump in its hollow steel, and what's in it settling */
 export function bagThud(at: THREE.Vector3) {
   const a = ctx()

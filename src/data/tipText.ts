@@ -13,7 +13,14 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '【門口】石燈籠': ['【入口】石灯籠', '[Entrance] Stone lantern'],
   '花崗岩的石燈籠，木框格子紙窗': ['御影石の灯籠、木枠に格子の障子窓', 'A granite lantern, its window a papered wooden lattice'],
   // (item 1365: a candle inside, lit by hand by the owner each evening, burnt down by daybreak; item 1318's 'lit after dark' before it)
-  '裡面是蠟燭：傍晚老闆出來親手點上，天亮燒完自己熄': ['中はろうそく：夕方に店主が出てきて手で灯し、夜明けに燃え尽きて消える', 'A candle inside: the owner lights it by hand each evening; it burns out by daybreak'],
+  // (item 1388: its candle burning down as the clock goes, how long it has left (SHAPES), and a click lighting it by hand or blowing it out)
+  '裡面是蠟燭：傍晚老闆出來點上': ['中はろうそく：夕方に店主が灯す', 'A candle inside: the owner lights it at dusk'],
+  '蠟燭慢慢燒短，天亮燒完自己熄': ['ゆっくり短くなり、夜明けに燃え尽きて消える', 'It burns down slowly, out by daybreak'],
+  '蠟燭燒完了': ['ろうそくは燃え尽きた', 'The candle has burnt down'],
+  '點一下把蠟燭點上': ['クリックでろうそくを灯す', 'Click to light the candle'],
+  '點一下換新蠟燭點上': ['クリックで新しいろうそくに替えて灯す', 'Click to put in a new candle and light it'],
+  '點一下吹熄，剩下的下次再點': ['クリックで吹き消す（残りは次に灯す）', 'Click to blow it out (the rest keeps)'],
+  '老闆正要去點': ['店主が灯しに向かっている', 'The owner is on his way to light it'],
   // (item 1368: the security camera under the head beam's right end beside the way in, and the floodlight on the shop front's top lighting the bins)
   '【門口】監視器': ['【入口】防犯カメラ', '[Entrance] Security camera'],
   '照著門口與旁邊的垃圾區': ['入口と隣のゴミ置き場を映す', 'Watches the way in and the bins beside it'],
@@ -453,6 +460,9 @@ const SHAPES: [RegExp, (m: string[]) => string, (m: string[]) => string][] = [
   // (the television's channel (item 660): its number, and what's on, looked up as a name is)
   [/^第 (\d+) 台：(.+)$/, (m) => `${m[1]}チャンネル：${TIP_TEXT[m[2]]?.[0] ?? m[2]}`, (m) => `Channel ${m[1]}: ${TIP_TEXT[m[2]]?.[1] ?? m[2]}`],
   [/^點一下抽一張$/, () => 'クリックで1枚取る', () => 'Click to take one'],
+  // (item 1388: the stone lantern's candle, how long it has left)
+  [/^蠟燭還能燒約 (\d+) 小時$/, (m) => `ろうそくは残り約 ${m[1]} 時間`, (m) => `About ${m[1]} hours of candle left`],
+  [/^蠟燭還能燒約 (\d+) 分鐘$/, (m) => `ろうそくは残り約 ${m[1]} 分`, (m) => `About ${m[1]} minutes of candle left`],
   [/^(\d+)\/(\d+)$/, (m) => `${m[1]}/${m[2]}`, (m) => `${m[1]}/${m[2]}`],
   [/^空了，開店前會換新的一盒$/, () => '空、開店前に新しい箱に替える', () => 'Empty: a new box goes in before opening'],
   [/^一個座位一盒衛生紙（(\d+)\/(\d+)）$/, (m) => `一席にティッシュ一箱（${m[1]}/${m[2]}）`, (m) => `A box of tissues to each place (${m[1]}/${m[2]})`],

@@ -1,7 +1,7 @@
 import { type HearthZones } from '@/game/kitchen/hearthGuard'
 import * as THREE from 'three'
 import type { Look, Role } from '@/data/staff'
-import { ALONG, inKitchen, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, SIDE_PULL, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, CUBBY, CUBBY2, COOK_NOTCH, SOUS_NOTCH, SOUS_STAND_IN } from '@/shops/grill/bar'
+import { ALONG, inKitchen, kitchenOf, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, SIDE_PULL, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, CUBBY, CUBBY2, COOK_NOTCH, SOUS_NOTCH, SOUS_STAND_IN } from '@/shops/grill/bar'
 import { HEARTH_HALF, HEARTH_LONG } from './hearth'
 
 /**
@@ -72,6 +72,17 @@ export const floorAt = (v: THREE.Vector3) => (inKitchen(GRILL_COUNTERS, toBar(v)
 /** the kitchen's floor's top in this frame, as CookTable lays it (the customers' floor, GRILL_OFFSET's height; the kitchen's dais up off
  * it; its boards a hair over that): what everyone in the kitchen stands on */
 export const KITCHEN_FLOOR_Y = GRILL_OFFSET.y - KITCHEN_DROP + 0.004 * GRILL_SCALE
+/**
+ * (item 1457) The kitchen's dais (bar's kitchenOf: from the counters' cook faces to its walls), in this frame: its corners round it, at its block's top
+ * (floorAt's over it); the customers' floor round it (floorAt's off it), and its boards a hair over the block (KITCHEN_FLOOR_Y). Up onto it and down off
+ * it, as high as one's round bottom lets one stand with none of it in its edge: game/world/daisEdge
+ */
+export const DAIS_CORNERS: readonly THREE.Vector3[] = (() => {
+  const k = kitchenOf(GRILL_COUNTERS), c = GRILL_COUNTERS[0]
+  return ([[k.along[0], k.lay[0]], [k.along[1], k.lay[0]], [k.along[1], k.lay[1]], [k.along[0], k.lay[1]]] as const)
+    .map(([a, l]) => fromBar(c.at.clone().addScaledVector(c.along, a).addScaledVector(c.lay, l)).setY(GRILL_OFFSET.y - KITCHEN_DROP))
+})()
+export const DAIS_LEVELS = { floor: GRILL_OFFSET.y, top: GRILL_OFFSET.y - KITCHEN_DROP, boards: KITCHEN_FLOOR_Y } as const
 /** where the cook stands (on the floor, in the notch: in up to the hearth, as the owner drew; he stood out past the table's edge), and the
  * way he faces: in at the fire. In the middle of the notch, along: it's only a little wider than he is (1.3 to his 1.0), and set to one side
  * (it was 0.36 nearer its left-hand side) he stood into the table beside it, by the left-hand cubby (the owner saw it) */

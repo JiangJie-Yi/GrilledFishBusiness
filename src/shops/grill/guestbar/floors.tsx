@@ -776,7 +776,7 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
     const drawn = [dumpAt[0] + (1 - d.scale) * d.mid[0], dumpAt[1], dumpAt[2] + (1 - d.scale) * d.mid[1]] as const
     const street: CatStreet = { laneZ: (curbZ + edgeZ) / 2, curbZ, sideX: [x0 + 0.13, Math.max(x1 - 0.13, potX1 + 0.07)], backZ: a1 - 1.0, round: 0.2,
       door: [-gl, -l0], bins: [dumpX0, dumpX1], sniffZ: Math.max(curbZ + 0.1, dumpFront + 0.19),
-      shelter: { x: -gl + 0.15, z: a1 + 2 * STEP_GO + 0.12 }, lid: lidAt(d.lid, drawn, d.scale) }
+      shelter: { x: -gl + 0.15, z: a1 + 2 * STEP_GO + 0.12 }, lid: lidAt(d.lid, drawn, d.scale), front: a1 }
     const stone: CatStone = { x: (-gl - l0) / 2 + 0.04, z: curbZ + 0.03 + P.step.rz, rx: P.step.rx, rz: P.step.rz, turn: -0.1, top: P.step.top }
     // (the bed: from the building's corner (the dumpster's end, 6 cm in from it) along the front to just past the way in)
     const bed: CatBed = { x: [dumpX0 - 0.06, -l0 + P.apronSide], z0: curbZ - P.curbW, z1: curbZ, curb: P.curbTop, gravel: GRAVEL_Y }

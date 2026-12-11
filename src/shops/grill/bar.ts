@@ -184,8 +184,13 @@ export const DRAIN_FLOW = keep(import.meta.hot, 'DRAIN_FLOW', newDrain())
 export const meterWater = (u: Use, n = 1) => { UTILITY.uses[u] = (UTILITY.uses[u] ?? 0) + n; pour(DRAIN_FLOW, u, n) }
 /** the cook table's fridges' doors open (for what they draw open) */
 export const CUBBY_OPEN = keep(import.meta.hot, 'CUBBY_OPEN', { left: false, right: false })
-/** when the chef last reached into each fridge under the cook table (performance.now()): its doors open part way for him a moment */
-export const CUBBY_KICK = keep(import.meta.hot, 'CUBBY_KICK', { left: -1e9, right: -1e9 })
+/** (item 1379) a fridge under the cook table's door in the second cook's hand as he takes something out of it (roasting/crewWalk, game/kitchen/
+ * cubbyTake): which of its two (0 the one hinged at its low end along the table, 1 the other; -1 none) and how far it's open (of its whole
+ * swing, CUBBY_SWING), said every frame he has it (`at`, performance.now()): let go of, it's the cupboard's own again from where it is.
+ * Before, its doors swung part way open by themselves for a second and a half by the wall's clock as he got there */
+export const CUBBY_HELD = keep(import.meta.hot, 'CUBBY_HELD', { left: { leaf: -1, k: 0, at: -1e9 }, right: { leaf: -1, k: 0, at: -1e9 } })
+/** how far a fridge under the cook table's door swings open (radians, a little past square: roasting/cookTable's doors) */
+export const CUBBY_SWING = 1.75
 /** the staff door held open till then (performance.now()): one of the staff going up or coming down the stair behind it; and (item 1287) how
  * far it's slid open now, 0 shut to 1 open (StaffDoor's own, each frame): the boss waits before it till it's open */
 export const STAFF_DOOR_HOLD = keep(import.meta.hot, 'STAFF_DOOR_HOLD', { until: -1e9, k: 0 })
@@ -349,6 +354,13 @@ export const BOSS_BED = keep(import.meta.hot, 'BOSS_BED', {
   /** (item 676) whether something stands at a point (the world's) on the shop's floor map, a square `half` each way round it (nothing
    * there, or no map made yet: false) */
   taken: null as ((w: THREE.Vector3, half: number) => boolean) | null,
+  /** (item 1476) whether a round body `r` each way round a point (the world's) stands clear on the shop's floor map (all that stands there up to
+   * his height), in the room, not in the genkan (game/roundClear); no map yet: false */
+  round: null as ((w: THREE.Vector3, r: number) => boolean) | null,
+  /** (item 1476) whether something stands there at his hands' height (the world's point, a square `half` each way round it): the shop's floor
+   * map again, of only what's in the band his hands are in (bossBed's HANDS_BAND), not the kitchen's floor's step up nor a mat (the other one
+   * from the floor up: the kitchen floor's edge a line of taken squares the kitchen's whole length); the other one's till it's made */
+  handsTaken: null as ((w: THREE.Vector3, half: number) => boolean) | null,
   /** (item 696) a way across the room's floor round all that stands there (the world's points: from `a` to `b`), on the shop's map once
    * it's made (Roasting's BossBedWays' roomWay); null with no map yet or no way */
   route: null as ((a: THREE.Vector3, b: THREE.Vector3) => THREE.Vector3[] | null) | null,
@@ -368,8 +380,10 @@ export const BOSS_BED = keep(import.meta.hot, 'BOSS_BED', {
   /** (item 1364, the owner's 「折好的被子改成抱著走」) and of a morning, folded, how far he's taken it up in his arms (`held`, game/bossStamina's
    * liftPose: 0 lying where it was folded, 1 held before his belly as he carries it to the staff's door) and how hard he hugs it (`hug`: its
    * quilt's sides pressed in to the mattress's); while it's held (`held` over 0) Boss puts it where his arms have it each frame as he's drawn
-   * (`obj`: BossFuton's group, the futon's own frame), not BossFuton where it lay */
-  futon: { on: false, foot: new THREE.Vector3(), yaw: 0, unroll: 0, pillow: 0, cover: 0, fold: 0, held: 0, hug: 0, obj: null as THREE.Object3D | null },
+   * (`obj`: BossFuton's group, the futon's own frame), not BossFuton where it lay. (Item 1475, the owner's 「不准穿模」) `head`: laid out
+   * from its head end tonight (he stands off its head to spread it, and steps on there: game/staff/layFromHead), its mattress spread from
+   * there along to its foot, the quilt's fold going with the spreading end (else from its foot, as it's folded of a morning) */
+  futon: { on: false, foot: new THREE.Vector3(), yaw: 0, unroll: 0, pillow: 0, cover: 0, fold: 0, held: 0, hug: 0, head: false, obj: null as THREE.Object3D | null },
 })
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __bossBed?: typeof BOSS_BED }).__bossBed = BOSS_BED
 /**
