@@ -20,7 +20,9 @@ import { useLights } from '@/scene/render/lightsStore'
 import { indoorShare, keyLightFrom, keyUnderRain, lampGlow, roomDim, shadowDepth, shadowSoft, studioLight } from '@/game/world/roomLights'
 import { RAIN_NOW } from '@/shops/grill/guestbar/shopFront'
 import { setStudioLight } from '@/scene/render/studio'
-import { setIndoorDaylight } from '@/scene/render/indoorSun'
+import { setIndoorDaylight, setIndoorTone } from '@/scene/render/indoorSun'
+import { CamFlight, STEP_MAX } from '@/scene/interact/camFlight'
+import { indoorTone } from '@/game/world/indoorTone'
 import { FIRE_SHIFT, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, type DrinkId } from '@/shops/grill/bar'
 import { HEARTH_LAMP, HEARTH_LAMP_CONE, HEARTH_LAMP_K, HEARTH_LAMP_REACH, HEARTH_LAMP_SOFT } from '@/shops/grill/decor/hearthLamp'
 import { deselectAll, offsetOf, rotationOf, setViewCams, useEditSel } from '@/shops/grill/edit'
@@ -47,7 +49,7 @@ import { DormRoom } from '@/shops/grill/rooms/DormRoom'
 import { type Sky } from '@/game/world/clock'
 import { SPACING, ITEM_IDS, slot, servings, onTable, orderedBase, type Frame } from '@/app/dishes'
 import { IS_TOUCH } from '@/app/renderer'
-import { CAMERA_POSITION, OVERVIEW_TARGET, TOP_AT, TOP_UP, TOP_OPEN, OVERVIEW_POSITION, CAMERA_FOV, WIDE_FOV, FLY_S, UP_TURN, OWNER_FACING, cameraDistanceScale } from '@/app/camera'
+import { CAMERA_POSITION, OVERVIEW_TARGET, TOP_AT, TOP_UP, TOP_OPEN, OVERVIEW_POSITION, CAMERA_FOV, WIDE_FOV, UP_TURN, OWNER_FACING, cameraDistanceScale } from '@/app/camera'
 import { type Theme, LIGHTING, SPOT_POSITION, SPOT_SOFTNESS } from '@/app/lighting'
 import { ShadowPacer, FloorLayers, AxisWidget, ViewMarkers, FocusTracker, ViewCams, Drawn, IndoorSun } from '@/app/sceneParts'
 import { HOLD_POSE, viewCamPlaced } from '@/app/camera'
@@ -198,7 +200,13 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
   useEffect(() => setStudioLight(studioLight(lights.on, theme === 'dark')), [lights.on, theme])
   // (item 1223: the daylight indoors as the time of day is: away from the windows little of it by day; item 1338: and the room's switch's
   // share of it, indoors only; the environment's soft light indoors the sky's share without it, its own strength going with the lamps)
-  useLayoutEffect(() => setIndoorDaylight(look.indoorSun * share.sun, look.indoorSky * share.sky, look.indoorSky, share.win), [look, share.sun, share.sky, share.win])
+  // (item 1473: and the colour of the light about the room, as the hour and the switch have it (game/world/indoorTone): warm off the wood with
+  // the lamps lit by night, the moon's blue with them out, the daylight's own by day, the evening's cool shade at dusk; at dusk the low sun
+  // straight in at the windows, its gold kept by them; by night with the lamps out the moon's light more by a window than away from it)
+  const tone = indoorTone(sky, lights.on)
+  const winShare = Math.max(share.win, tone.window)
+  useLayoutEffect(() => setIndoorDaylight(look.indoorSun * share.sun, look.indoorSky * share.sky, look.indoorSky, winShare), [look, share.sun, share.sky, winShare])
+  useLayoutEffect(() => setIndoorTone(tone.colour, tone.amount, tone.gain, tone.keep), [tone])
   // (the key light: by day the sun high out past the round window, its shadows thrown a little across the floor (item 378); by night the moon,
   // in through the round window, its shadows falling away from it: game/roomLights' keyLightFrom)
   const keyLight = useRef<THREE.DirectionalLight>(null)
@@ -271,8 +279,13 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
   // on every dish change (and when the viewport reshapes), glide the camera back to the home pose
   // so framing never drifts
   const homing = useRef(true)
-  /** the flight under way to a view: from where, and how far through it (0..1) */
-  const fly = useRef<{ pos: THREE.Vector3; target: THREE.Vector3; t: number } | null>(null)
+  /** whether the flight to a view is under way (item 1473: scene/interact/camFlight, made once; and the speed the camera was last going in
+   * one, and when: a view chosen in the middle of a flight carries on from it) */
+  const fly = useRef(false)
+  /** whether the flight into camera 1 (the research hold at the grill) is under way: the same flight, see the hold below */
+  const lockFly = useRef(false)
+  const flight = useMemo(() => new CamFlight(), [])
+  const flyVel = useMemo(() => ({ pos: new THREE.Vector3(), look: new THREE.Vector3(), was: new THREE.Vector3(), wasLook: new THREE.Vector3(), at: -1 }), [])
   const home = useRef(new THREE.Vector3())
   const homeTarget = useMemo(() => new THREE.Vector3(), [])
   // (what the camera was last homed for: a change in the canvas's own shape alone (the menu folding or opening, edit mode folding it) isn't a reason to
@@ -299,6 +312,7 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
     const floor = OVERVIEW_TARGET.y - 1.5
     if (at.y < floor + 0.3) at.y += 0.9
     if (spot.shift) at.add(new THREE.Vector3(spot.shift[0], 0, spot.shift[1]))
+    if (spot.aimUp) at.y += spot.aimUp
     // (one that follows: through his eyes (the owner's, 2026-11-10: first person; it was a portrait of him), carried along wherever he goes and
     // turning as he turns: from just in front of his face (so none of him's in the way), at his eyes' height, looking the way he faces and a
     // little down, at what's before him)
@@ -401,8 +415,7 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       aimPos.current.copy(aimTarget).add(arm)
     }
     homing.current = true
-    homeGap.current = Infinity
-    fly.current = null
+    fly.current = false
     zoomGoal.current = null
   }, [active, aspect, resetView, view, frame.w, frame.h, size.width, size.height, camTry])
 
@@ -522,14 +535,11 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       c.enabled = true
     }
   }, [editing, gl])
-  /** how far the gliding camera was from where it's going, last frame */
-  const homeGap = useRef(Infinity)
-
-  useFrame((_, delta) => {
+  useFrame((rs, delta) => {
     const k = reducedMotion ? 1 : Math.min(1, delta * 6)
-    // (the lens eased to the view's own)
+    // (the lens eased to the view's own; item 1473: flying to a view, changed with the flight instead, there when the camera is)
     const pc = camera as THREE.PerspectiveCamera
-    if (Math.abs(pc.fov - fovGoal.current) > 0.01) { pc.fov += (fovGoal.current - pc.fov) * (reducedMotion ? 1 : Math.min(1, delta * 4)); pc.updateProjectionMatrix() }
+    if (!((homing.current && fly.current) || lockFly.current) && Math.abs(pc.fov - fovGoal.current) > 0.01) { pc.fov += (fovGoal.current - pc.fov) * (reducedMotion ? 1 : Math.min(1, delta * 4)); pc.updateProjectionMatrix() }
     // slide dishes along X; a dish that wraps from one side to the other jumps instead of crossing the stage
     groups.current.forEach((g, i) => {
       if (!g) return
@@ -646,30 +656,67 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       sph.theta += tn.yaw
       sph.phi = THREE.MathUtils.clamp(sph.phi + tn.pitch, 0.05, Math.PI / 2 - 0.02)
       pose.position.setFromSpherical(sph).add(pose.target)
-      camera.position.lerp(pose.position, k)
-      c.target.lerp(pose.target, k)
+      // (item 1473: coming into it, flown there as any other view is (scene/interact/camFlight: a crane's move, its lens with it, carrying on
+      // from a flight it cut into), where it was eased a share of the way each frame, off fast and slower and slower on (the owner's
+      // 「越近越慢」, over a second and a half); held there after, eased, for the player's nearer and further and turning it round)
+      if (!wasLocked.current) {
+        const going = rs.clock.elapsedTime - flyVel.at < 0.1
+        flight.start(camera.position, c.target, pc.fov, pose.position, pose.target, fovGoal.current, going ? flyVel.pos : null, going ? flyVel.look : null)
+        lockFly.current = !flight.still && !reducedMotion
+      }
+      if (lockFly.current) {
+        flyVel.was.copy(camera.position)
+        flyVel.wasLook.copy(c.target)
+        const fov = flight.step(delta, camera.position, c.target)
+        if (Math.abs(pc.fov - fov) > 1e-4) { pc.fov = fov; pc.updateProjectionMatrix() }
+        const dt = Math.min(delta, STEP_MAX)
+        if (dt > 0) {
+          flyVel.pos.subVectors(camera.position, flyVel.was).divideScalar(dt)
+          flyVel.look.subVectors(c.target, flyVel.wasLook).divideScalar(dt)
+          flyVel.at = rs.clock.elapsedTime
+        }
+        if (flight.done) { lockFly.current = false; flyVel.at = -1 }
+      } else {
+        camera.position.lerp(pose.position, k)
+        c.target.lerp(pose.target, k)
+      }
       c.update()
       wasLocked.current = true
     } else if (c && wasLocked.current) {
       // (let go: the view is where it was, free to be turned and moved again)
       c.enabled = !spotLock
       wasLocked.current = false
+      lockFly.current = false
     } else if (c && homing.current) {
       c.enabled = !spotLock
-      // (flown there over FLY_S, eased in and out (the owner's: 0.8 to 1 s, smooth), not slowing on and on as it nears; any panning undone too)
-      if (!fly.current) fly.current = { pos: camera.position.clone(), target: c.target.clone(), t: 0 }
-      const f = fly.current
-      f.t = reducedMotion ? 1 : Math.min(1, f.t + delta / FLY_S)
-      const e = f.t < 0.5 ? 4 * f.t ** 3 : 1 - (-2 * f.t + 2) ** 3 / 2
-      camera.position.lerpVectors(f.pos, aimPos.current, e)
-      c.target.lerpVectors(f.target, aimTarget, e)
-      c.update()
-      if (f.t >= 1) { homing.current = false; fly.current = null }
-      // (there, or as near as it can come: the controls' limits (distance, how low it looks) can keep it off the aim, and then it would be held
-      // there for good, every frame, the view never let go)
-      const gap = camera.position.distanceTo(aimPos.current) + c.target.distanceTo(aimTarget)
-      if (gap < 0.004 || Math.abs(gap - homeGap.current) < 1e-5) homing.current = false
-      homeGap.current = gap
+      // (flown there (the owner's: 0.8 to 1 s, smooth; any panning undone too). Item 1473, the owner's 「運鏡」: as a crane is moved
+      // (scene/interact/camFlight): its time by how far it goes, lifted a little in the middle, off gently and set down long, the look a little
+      // ahead and a hair past before it settles, the lens changed with it; a view chosen in the middle of a flight carries on from the way it
+      // was going (its speed in the frame before, if it was flying then), not stopped dead and started again. Done when its time's up: the
+      // controls' limits (distance, how low it looks) can keep it off the aim, and it's let go there)
+      const now = rs.clock.elapsedTime
+      if (!fly.current) {
+        const going = now - flyVel.at < 0.1
+        flight.start(camera.position, c.target, pc.fov, aimPos.current, aimTarget, fovGoal.current, going ? flyVel.pos : null, going ? flyVel.look : null)
+        fly.current = true
+        // (already there: nothing to fly)
+        if (flight.still) { homing.current = false; fly.current = false }
+      }
+      if (fly.current) {
+        flyVel.was.copy(camera.position)
+        flyVel.wasLook.copy(c.target)
+        const fov = reducedMotion ? flight.finish(camera.position, c.target) : flight.step(delta, camera.position, c.target)
+        if (Math.abs(pc.fov - fov) > 1e-4) { pc.fov = fov; pc.updateProjectionMatrix() }
+        c.update()
+        // (its speed in the flight's own time: a long frame moved it on no more than STEP_MAX)
+        const dt = Math.min(delta, STEP_MAX)
+        if (dt > 0) {
+          flyVel.pos.subVectors(camera.position, flyVel.was).divideScalar(dt)
+          flyVel.look.subVectors(c.target, flyVel.wasLook).divideScalar(dt)
+          flyVel.at = now
+        }
+        if (flight.done) { homing.current = false; fly.current = false; flyVel.at = -1 }
+      }
     } else if (c && c.enabled === spotLock) {
       // (a fixed view: the controls off; the free view and the developer mode: on)
       c.enabled = !spotLock
