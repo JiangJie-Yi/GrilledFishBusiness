@@ -51,15 +51,21 @@ import { biteSound, chewSound } from '@/shops/grill/sounds/chewSound'
 import { comesIn, patienceIn, roomMood } from '@/game/world/roomLights'
 import { getLights } from '@/scene/render/lightsStore'
 import { canRide, comesAt, drinksAlcohol, familyShare, kindOf, LATE_MORE, pastHour, WITH_CHILD } from '@/data/guests'
-import { fitsBeforeClose, RIDER_SHARE, TAKEOUT_MAX, takeoutGap, takeoutSize } from '@/game/guests/takeout'
+import { fitsBeforeClose, TAKEOUT_MAX, takeoutGap, takeoutSize, type OrderBy } from '@/game/guests/takeout'
+import { fitsByPhone, hasCome, orderBy, readyIn, stateAs, type Names } from '@/game/guests/phoneOrders'
+import { platformOf } from '@/data/platforms'
+import { phoneList, phoneMark, phonePaused, phoneRung } from '@/ui/kit/phoneStore'
+import { PHONE } from '@/shops/grill/till/phoneState'
+import { tabTotal } from '@/game/money/till'
 import { CLOSE_AT } from '@/game/world/hours'
-import { type Seasoning, PULL_LEAST } from '@/data/menu'
-import { partName, type Seasoning as Dab } from '@/data/recipes'
+import { hhmm } from '@/game/world/clock'
+import { DISHES, type Seasoning, PULL_LEAST } from '@/data/menu'
+import { findItem, partName, type Seasoning as Dab } from '@/data/recipes'
 import { tipIn } from '@/data/tipText'
 import { bestStage, PAIRING, PAIRING_DEFAULT, stageOf as seasonStage, timingLoss } from '@/game/kitchen/taste'
 import type { Step } from '@/game/types'
 import { CRATE, DECOR, Decor, backToCrate, liftFromCrate, takeFromCrate, type Held } from '@/shops/grill/decor/Decor'
-import { BOARD, COAL_BRIDGE, IRONS, SAKE, SAKE_AT, SAKE_MIN, SAKE_SEATS, SAKE_TASTED, SOUP, SOUP_SEATS, SHRINE_FLOWERS, WC_GRUMBLE, TAKEOUT, RIDERS, TAKEOUT_SPOT, SERVE_COUNTER, barToFire, BENCH, BENCH_SEATS, BENCH_WAIT, PULLED } from './bar'
+import { BOARD, COAL_BRIDGE, IRONS, SAKE, SAKE_AT, SAKE_MIN, SAKE_SEATS, SAKE_TASTED, SOUP, SOUP_SEATS, SHRINE_FLOWERS, WC_GRUMBLE, TAKEOUT, RIDERS, GUEST_BILLS, TAKEOUT_SPOT, SERVE_COUNTER, barToFire, BENCH, BENCH_SEATS, BENCH_WAIT, PULLED } from './bar'
 import { fireAmbience } from '@/shops/grill/sounds/fireAmbience'
 import { fireSound } from '@/game/kitchen/fireSound'
 import { flowerBuffs } from '@/game/world/shrineFlowers'
@@ -2214,9 +2220,22 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       sideSaid.current[kind] = now
       onSay?.('chef', L().noSide(kind))
     }
-    const placeOrders = (id: number, want: number, seated = true) => {
+    /** (item 329: a takeaway's) each of a dish's parts' time on the fire as it burns now, in the game's minutes (the soup's ladled) */
+    const cookMin = (parts: readonly { id: string }[]) => {
+      const rate = roastRate(heatOf())
+      return parts.map((pt) => (pt.id === 'MisoSoup' ? 0 : KITCHEN_IDS.has(pt.id) ? cookSeconds(pt.id) : (roast.times[pt.id] ?? 0) / rate))
+    }
+    const toClosing = () => (CLOSE_AT - getClock().minute + 1440) % 1440
+    /** (item 1403) how many skewers are waiting their turn for the fire, anyone's */
+    const queued = () => pieces.current.reduce((n, p) => (p.staged && present(p) && !p.eaten ? n + 1 : n), 0)
+    /** (item 1403) a thing on the menu by its name in each language, for the phone's list */
+    const named = (id: string): Names => { const it = findItem(DISHES[0], id); return { zh: it?.name ?? nameOf(id), ja: it?.ja ?? it?.name ?? nameOf(id), en: it?.en ?? it?.name ?? nameOf(id) } }
+    /** `by` (item 1403): to take away, how it came: on the phone, only what's done and fetched by closing; all but a rider's is paid at the till as it's fetched */
+    const placeOrders = (id: number, want: number, by: OrderBy | null = null) => {
+      const seated = !by, pays = by !== 'app'
       const orders: string[] = []
       const said: string[] = []
+      const called: Names[] = [], mins: number[] = [], ahead = by === 'call' || by === 'app' ? queued() : 0
       // (passed over for its price (game/orderPick's takesAt, item 210): if that's all they passed over, it was the prices that sent them off)
       let dear = 0
       // (each dish they want picked among what can still be had (game/orderPick, item 203: two picks at random, two sold out, and they went
@@ -2230,10 +2249,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         if (!sideAllowed(orders, e.parts.map((pt) => pt.id), seated)) return false
         // (a takeaway in the last half hour: only what can be grilled, packed and handed over by closing (game/takeout's fitsBeforeClose,
         // item 329), each part's time on the fire as it burns now; the soup's ladled)
-        if (!seated && LAST_CALL.on) {
-          const rate = roastRate(heatOf()), left = (CLOSE_AT - getClock().minute + 1440) % 1440
-          if (!fitsBeforeClose(e.parts.map((pt) => (pt.id === 'MisoSoup' ? 0 : KITCHEN_IDS.has(pt.id) ? cookSeconds(pt.id) : (roast.times[pt.id] ?? 0) / rate)), left)) return false
-        }
+        if (by === 'walk' && LAST_CALL.on && !fitsBeforeClose(cookMin(e.parts), toClosing())) return false
+        if ((by === 'call' || by === 'app') && !fitsByPhone(cookMin(e.parts), toClosing(), ahead)) return false
         if (Math.random() > takesAt(e.price, fairPrice(e))) { dear++; return false }
         wants.current.push(...e.parts)
         // (its parts: one kept warm in the bowl, where there is; else made from portions already used and cleared, where there are any)
@@ -2250,7 +2267,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         // piece cleared away are new portions, as ever)
         const kept: Record<string, number> = {}
         for (const q of warm) kept[q.id] = (kept[q.id] ?? 0) + 1
-        if (onOrderEntry?.(e.key, id, reuse, seated, kept)) {
+        if (onOrderEntry?.(e.key, id, reuse, pays, kept)) {
           // (its prep: rice washed and cooked, the soup, what's rinsed)
           meterWater('cooking', e.parts.length)
           for (const q of again) revive(q)
@@ -2258,6 +2275,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           for (const q of warm) { q.guest = id; q.keepWarm = false }
           orders.push(...e.parts.map((pt) => pt.id))
           said.push(lang === 'ja' ? e.ja ?? e.name : lang === 'en' ? e.parts.map((pt) => partName({ name: pt.name, en: nameOf(pt.id) }, nameOf(pt.id), pt.id, pt.dabs as Dab[], 'en')).join(' & ') : e.name)
+          if (by) {
+            called.push({ zh: e.name, ja: e.ja ?? e.name, en: e.parts.map((pt) => { const en = named(pt.id).en; return partName({ name: pt.name, en }, en, pt.id, pt.dabs as Dab[], 'en') }).join(' & ') })
+            mins.push(...cookMin(e.parts))
+          }
           return true
         }
         wants.current.splice(wants.current.length - e.parts.length, e.parts.length)
@@ -2272,6 +2293,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         if (warm) { warm.guest = id; warm.keepWarm = false }
         orders.push(pick)
         said.push(nameOf(pick))
+        if (by) { called.push(named(pick)); mins.push(...cookMin([{ id: pick }])) }
         return true
       })
       // (a bowl of miso soup alongside, as many have (the owner's, 2026-11-11: the soup ordered): charged and taken from the stock as any
@@ -2282,6 +2304,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         if (onOrder?.('MisoSoup', id, false)) {
           orders.push('MisoSoup')
           said.push(nameOf('MisoSoup'))
+          if (by) called.push({ ...named('MisoSoup'), side: true })
         } else if (SUPPLIES.has('MisoSoup') === 0) missedSide('soup')
       }
       // (and a bowl of rice, sat at the bar (item 205: there was none to be had): scooped from the cooker and carried out as the soup is)
@@ -2301,7 +2324,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         // (theirs till it's poured: out of the stock, still in the bottle (item 199))
         SAKE.unpoured.add(id)
       }
-      return { orders, said, dear: !orders.length && dear > 0 }
+      return { orders, said, called, told: readyIn(mins, ahead), dear: !orders.length && dear > 0 }
     }
     // the bench in the genkan (bar.ts's BENCH, the owner's): the first sat waiting called to a stool that's come free (ordering then, as anyone
     // coming in does); one who's waited too long there, or with the shop closing or past its last call, off out of the door again
@@ -2442,25 +2465,54 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // takeaways and deliveries (game/takeout, the owner's): now and then one at the till, more often in the last half hour; not on a phone (no
     // room to walk them in), nor while closing up
     takeoutClock.current += 0.8
-    if (onOrder && bar && !SHOP.closing && comesIn(mood) && TAKEOUT.orders.filter((o) => !o.gone).length < TAKEOUT_MAX &&
+    /** one taken on: waited for, its box to be packed */
+    const toTake = (id: number, orders: string[], more: { rider: boolean; by: OrderBy; told?: number }) => {
+      guests.current.push({ id, orders, ate: [], eaten: [], since: now, state: 'waiting', seat: -1, takeout: true })
+      // (its soup in a cup of its own, not in the box: only what's grilled is packed there)
+      TAKEOUT.orders.push({ id, ...more, r: Math.random(), items: orders.filter((x) => x !== 'MisoSoup' && !KITCHEN_IDS.has(x)).length, packed: 0, ready: false, taken: false, handed: false, gone: false })
+    }
+    // (item 1403, the owner's 「新增手機，用來接外送訂單+外帶」「收銀員還有任務就是接電話外帶及外送平台的訂單。」: one taken on the phone (till/phoneState) put through here,
+    // the kitchen at it at once; whoever fetches it comes about when they were told, or once it's packed (game/guests/phoneOrders))
+    if (PHONE.take && onOrder) {
+      const { id, by, want } = PHONE.take, rider = by === 'app'
+      PHONE.take = null
+      // (a rider's order is the platform's: it keeps its cut (bar's RIDERS, item 210))
+      if (rider) RIDERS.add(id)
+      const { orders, said, called, told: mins } = placeOrders(id, want, by), told = orders.length ? minutesNow() + mins : 0
+      PHONE.got = { id, by, dishes: called, told, at: performance.now() }
+      if (orders.length) {
+        toTake(id, orders, { rider, by, told })
+        const bill = GUEST_BILLS.of(id)
+        phoneMark(id, { state: 'cooking', dishes: called, total: bill ? tabTotal(bill) : 0, told })
+        onSay?.('chef', L().phoneOrder(said, rider ? platformOf(id).name : '', hhmm(told)))
+      } else {
+        RIDERS.delete(id)
+        phoneMark(id, { state: 'soldOut' })
+        onSay?.('chef', L().phoneNone(rider ? platformOf(id).name : ''))
+      }
+    }
+    if (onOrder && bar && !SHOP.closing && comesIn(mood) && TAKEOUT.orders.filter((o) => !o.gone).length + (PHONE.ring || PHONE.take ? 1 : 0) < TAKEOUT_MAX &&
       takeoutClock.current > takeoutGap(LAST_CALL.on, crowd) * (0.6 + Math.random() * 0.8)) {
       takeoutClock.current = 0
-      const rider = Math.random() < RIDER_SHARE
+      // (through an app, rung in or walked in for; nothing on the menu done and fetched by closing any more, they walk in)
+      // (nor with the phone's orders paused on its list (ui/panels/PhoneOrders))
+      const ahead = queued(), by = !phonePaused() && (!entries || entries.some((e) => fitsByPhone(cookMin(e.parts), toClosing(), ahead))) ? orderBy(Math.random()) : 'walk', rider = by === 'app'
       // (a rider the next number that'd take the work (data/guests' canRide): a yukata lady came for a delivery, helmet and box on her back)
       let id = guestSeq.current + 1
       // (one who comes for it themselves, one who'd be about then (item 377: no child at the till at three in the morning))
       const minute = getClock().minute
       while ((rider ? !canRide(id) : !comesAt(id, minute)) && id < guestSeq.current + 400) id++
       guestSeq.current = id
-      // (a rider's order is the platform's: it keeps its cut (bar's RIDERS, item 210))
-      if (rider) RIDERS.add(id)
-      const { orders, said } = placeOrders(id, takeoutSize(rider, Math.random()), false)
-      if (!orders.length) RIDERS.delete(id)
-      if (orders.length) {
-        guests.current.push({ id, orders, ate: [], eaten: [], since: now, state: 'waiting', seat: -1, takeout: true })
-        // (its soup in a cup of its own, not in the box: only what's grilled is packed there)
-        TAKEOUT.orders.push({ id, rider, items: orders.filter((x) => x !== 'MisoSoup' && !KITCHEN_IDS.has(x)).length, packed: 0, ready: false, taken: false, handed: false, gone: false })
-        onSay?.('chef', L().takeoutOrder(said, rider))
+      const want = takeoutSize(rider, Math.random())
+      if (by !== 'walk') {
+        PHONE.ring = { id, by, want, t: 0 }
+        phoneRung(id, by, minutesNow())
+      } else {
+        const { orders, said } = placeOrders(id, want, by)
+        if (orders.length) {
+          toTake(id, orders, { rider, by })
+          onSay?.('chef', L().takeoutOrder(said))
+        }
       }
     }
     // (each one's food packed as it's done (its pieces in the box: Roasting's collect, serveTo); taken out by a server, those pieces done
@@ -2473,6 +2525,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       o.ready = o.packed >= o.items
       // (item 1004: when it was all packed, by the game's clock: how long it's waited for someone to take it out)
       if (o.ready && o.readyMin === undefined) o.readyMin = minutesNow()
+      // (item 1403: nobody there for it yet: their wait's from when they come)
+      if (!hasCome(o, minutesNow())) g.since = now
       if (o.taken && g.state === 'waiting') {
         for (const p of mine) { p.eaten = true; p.slot = null }
         g.state = 'done'
@@ -2480,6 +2534,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       }
     }
     for (const o of TAKEOUT.orders) if (o.gone) RIDERS.delete(o.id)
+    // (item 1403: and how each on the phone's list stands)
+    for (const x of phoneList()) if (x.state === 'cooking' || x.state === 'ready') phoneMark(x.id, { state: stateAs(x.state, TAKEOUT.orders.find((o) => o.id === x.id)) })
     TAKEOUT.orders = TAKEOUT.orders.filter((o) => !o.gone)
     // (a box under another taken away: those over it come down onto the table, their food with them)
     TAKEOUT.orders.filter((o) => !o.taken && o.tier !== undefined).sort((a, b) => a.tier! - b.tier!).forEach((o, k) => {

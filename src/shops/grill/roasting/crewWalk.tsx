@@ -22,6 +22,7 @@ import { TAKEOUT_STAND, BAG_HANDS, PAY_HANDS, TILL_PREP, TILL_STATE } from '@/sh
 import { sideOver, sideUp } from '@/game/staff/counterCrew'
 import { askedBy, COUNTER_BY, COUNTER_CREW, COUNTER_REST, COUNTER_WHO, drawerNear, PAYING, STOOL_HANDS, stoolIn } from '@/shops/grill/till/paying'
 import { BAG_OVER, bagOf } from '@/shops/grill/till/bagOver'
+import { onPhone } from '@/shops/grill/till/phoneState'
 import { keepsHands, tillReach } from '@/game/staff/tillHands'
 /** (item 1382) the cashier rocked forward in her chair as she leans out to the change tray, bent low about her middle and not at a standing
  * figure's waist: where she's bent, of her height from her seat (StaffFigure's leanAt: its LEAN_WAIST, 0.55, otherwise), how far she's
@@ -159,7 +160,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, off = f
     const asked = askedBy()
     if (!asked && (aside.current <= 0 || seat !== 'helper-seat')) { aside.current = 0; return false }
     if (sat.current > 0) {
-      if (sat.current >= 1 && ((TILL_STATE.k >= 0 && PAYING.seat === 'stool') || bagOf('stool'))) return false
+      if (sat.current >= 1 && ((TILL_STATE.k >= 0 && PAYING.seat === 'stool') || bagOf('stool') || onPhone('stool'))) return false
       atStool(o, false)
       sat.current = Math.max(0, sat.current - tick(dt) / SIT_S)
       sitBetween(o, sat.current)
@@ -454,8 +455,9 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, off = f
     }
     if (PLATER_OUT.id === id || HELPER_OUT.id === id || (fetcher && CHEF_TRIP.phase !== 'idle')) return false
     // (item 1409: with two at the counter, the payment now the other's no matter)
-    if (seat === 'helper-seat') return !(TILL_STATE.k >= 0 && PAYING.seat === 'stool') && !bagOf('stool')
-    return seat !== 'cashier-seat' || ((TILL_STATE.k < 0 || PAYING.seat === 'stool') && !PAY_HANDS.on && !bagOf('chair'))
+    // (item 1403: nor one of them on the shop's phone)
+    if (seat === 'helper-seat') return !(TILL_STATE.k >= 0 && PAYING.seat === 'stool') && !bagOf('stool') && !onPhone('stool')
+    return seat !== 'cashier-seat' || ((TILL_STATE.k < 0 || PAYING.seat === 'stool') && !PAY_HANDS.on && !bagOf('chair') && !onPhone('chair'))
   }
   useFrame((_, dt) => {
     const o = g.current

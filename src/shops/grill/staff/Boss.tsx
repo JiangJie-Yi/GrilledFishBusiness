@@ -66,6 +66,7 @@ const heardRush = (now: number, m: THREE.Object3D | null) => {
 import { ON_DUTY, OWNER_AT, OWNER_CHAT, RUSH, SHOP, SPEAKERS, STAFF_TALK } from '@/game/world/shopState'
 import { askedBy, COUNTER_CREW, COUNTER_REST, COUNTER_WHO, PAYING, STOOL_HANDS } from '@/shops/grill/till/paying'
 import { BAG_OVER, bagOf } from '@/shops/grill/till/bagOver'
+import { onPhone } from '@/shops/grill/till/phoneState'
 import { ownerLook } from './closedTalk'
 import { heardAt } from '@/game/staff/crewMood'
 import { crewPace, holdFor, typedMs } from '@/game/world/speechPace'
@@ -3036,9 +3037,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       const giveUp = !!aw.bench && BOSS_BENCH.taken.size >= BENCH_SEATS - 1
       if (giveUp) setSay({ text: pick3('來來，請坐請坐。', 'どうぞどうぞ、座って。', 'Here, have a seat.'), key: Date.now() })
       // (item 1103: at the till, his while there over (ringing them up, not while anyone's still to pay: game/money/ownerTill), wanted or not)
-      // (item 1409: nor in the middle of a payment of his, or with a takeaway's bag in his hands)
+      // (item 1409: nor in the middle of a payment of his, or with a takeaway's bag in his hands; item 1403: or on the shop's phone)
       const tillOver = !!aw.till && tillMindOver((performance.now() - aw.since) / 1000, aw.stay, aw.till, TILL_STATE.queue,
-        (TILL_STATE.k >= 0 && PAYING.seat === counterSeat(aw.till)) || bagOf(counterSeat(aw.till)), seatTaken(aw.till, COUNTER_CREW.size) || (aw.till === 'helper' && askedBy()))
+        (TILL_STATE.k >= 0 && PAYING.seat === counterSeat(aw.till)) || bagOf(counterSeat(aw.till)) || onPhone(counterSeat(aw.till)), seatTaken(aw.till, COUNTER_CREW.size) || (aw.till === 'helper' && askedBy()))
       if (tillOver) setSay({ text: pick3('好，回去顧火了。', 'さて、火の番に戻るか。', 'Right, back to the fire.'), key: Date.now() })
       if (aw.round && !wanted && performance.now() - aw.since > aw.stay * 1000 && onRound(s.x, s.z)) away.current = null
       else if (tillOver && aw.till && sit.current && BOSS_BED.till) {

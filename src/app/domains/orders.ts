@@ -131,13 +131,15 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
     // (and off what they pay at the till: it rang up the whole bill all the same, into the drawer (item 195))
     if (bill && back) Object.assign(bill, back.tab)
     if (total) { book('revenue', -total, `refund-${why ?? 'other'}`); book('refunds', total) }
+    // (item 1403: a delivery's nobody took off: the platform keeps nothing of what it gave back)
+    if (total && bill && bill.atTill === false) book('platform', -platformCut(total))
   }
   /**
    * A customer orders a dish off the menu: its parts come out of stock, it's paid at the menu's price, its cost is
    * the food and the seasonings, and its food is put out to be cooked. False if it can't be had now.
    */
   /** `reuse`: how many of each of its parts the kitchen makes from portions already put out and eaten (no new ones put out for those) */
-  /** `atTill`: they pay at the till as they leave (sat in), not as they order (a takeaway) */
+  /** `atTill`: they pay at the till, as they leave (sat in) or fetch it (a takeaway, item 1403); not a delivery's: the platform pays the shop */
   /** `warm`: so many of its parts' ids served from what's kept warm, cooked and paid for already: none taken from stock nor costed again
    * (item 203) */
   const orderEntry = (e: Entry, guest: number, reuse: Record<string, number> = {}, atTill = true, warm: Record<string, number> = {}): boolean => {

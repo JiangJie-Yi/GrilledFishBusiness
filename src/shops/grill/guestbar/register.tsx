@@ -12,6 +12,9 @@ import { setTip } from '@/scene/interact/hoverTip'
 import { HOVER } from '@/scene/interact/hoverGlow'
 import { LuckyCat } from '@/shops/grill/decor/LuckyCat'
 import { IpadModel } from '@/shops/grill/till/Ipad'
+import { OrderPhone } from '@/shops/grill/till/OrderPhone'
+import { phoneHands } from '@/shops/grill/till/phoneHands'
+import { onPhone } from '@/shops/grill/till/phoneState'
 import { TillBoxes } from '@/shops/grill/till/TillBoxes'
 import { TillStoolModel } from '@/shops/grill/decor/BarFurnish'
 import { TillCounter } from '@/shops/grill/till/TillCounter'
@@ -60,6 +63,9 @@ const SCANNER_AT: [number, number, number] = [-0.0194, 0.15, -0.1553]
 /** the helper's stool along from the chair, turned a little to it (blender/tillstools.py's TillStoolLow, 34 cm to its seat), and its seat's
  * height as the chair's is measured (the rush's dome over the frame): where the owner sits, put at the till with a cashier on (item 1103) */
 const TILL_STOOL: [number, number, number] = [-0.44, 0, 0.68]
+/** (item 1403) where the shop's phone lies on the counter (its middle, as the pieces' own places are: -0.49, 0.345 in RegisterLive's frame), turned a little from
+ * square */
+const PHONE_AT = [-0.209, 0.32] as const, PHONE_YAW = 0.12
 const TILL_STOOL_YAW = -0.28
 const STOOL_SEAT = 0.352
 /** (item 1409) how far back on the stool its mark is (its own way round): sat on its middle, the second's belly was 1.2 cm in the marble's edge */
@@ -208,6 +214,13 @@ function RegisterImpl({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
           {/* (the model from blender/ipad.py: the tablet, its screen the order screen, on its folding stand; not batched: its screen is touched) */}
           <IpadModel lang={lang} />
         </group>
+      </group>
+      </Movable>
+      <Movable id="till-phone" label="接單手機">
+      <group position={at} rotation-y={yaw}>
+        {/* (item 1403, the owner's 「新增手機，用來接外送訂單+外帶」: the shop's phone, where they circled: on the marble before the stand's left drawer, between
+            the hands of whoever's on the stool; the drawers go over it as they come out (2 cm clear)) */}
+        <group position={[PHONE_AT[0], top, PHONE_AT[1]]} rotation-y={PHONE_YAW}><OrderPhone lang={lang} /></group>
       </group>
       </Movable>
       {/* (item 574's till region, step 3: the toon pictures of every till piece's still batch above packed on one atlas (scene/render/
@@ -1086,7 +1099,7 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
     // (item 1409: the second, on the stool with nobody's card to take: at the tablet now and then, a few of its dishes touched one after another, the
     // orders in and what's on tonight; before the doors open hardly a rest between, the day's menu set up on it (item 1238's 「閉店時，有人物
     // 在店內時，應該要找事做。」)
-    if (root && stoolNow && !(tn && PAYING.seat === 'stool') && !bagOf('stool')) {
+    if (root && stoolNow && !(tn && PAYING.seat === 'stool') && !bagOf('stool') && !onPhone('stool')) {
       sp.t += tick(delta)
       if (sp.t >= (sp.n ? tabletEnd(sp.n) : 0) + sp.rest) {
         const s = spellOf(Math.random, !SHOP.open)
@@ -1105,6 +1118,8 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
         STOOL_HANDS.lean = LEAN_SOME * T.reach
       }
     } else if (sp.n) { sp.t = 0; sp.n = 0; sp.rest = TABLET.rest[0] }
+    // (item 1403: whoever's on the shop's phone: their hands at it, and it in them)
+    if (root) phoneHands(fr.scene, root, top, COUNTER, (s) => (s === 'stool' && stoolNow ? sp.turn : 0))
     w.k = tn ? k : -1
     w.u = tn ? u : -1
     // (item 1213: the owner at the drawer after closing: where his hand goes for the compartment or cup he's at, with the drawer as far out

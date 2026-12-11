@@ -155,3 +155,64 @@ export function approveSound(p: THREE.Vector3) {
     pip(ac, to, 2217, 0.12, 0.09, t + 0.1)
   } catch { /* (no sound to be had) */ }
 }
+
+/**
+ * (item 1403) The shop's phone, ringing: one go of it, `len` s of buzzing on the marble (a low hum and the rattle it makes on stone, in the bursts OrderPhone shakes
+ * it by) under a call's trill (two notes going quickly to and fro, twice) or a delivery app's chime (four bright notes going up)
+ */
+export function ringSound(p: THREE.Vector3, by: 'call' | 'app', bursts: readonly (readonly [number, number])[]) {
+  const h = ear(p)
+  if (!h || !gate('till-ring', 300)) return
+  try {
+    const ac = sharedAudio(), t = ac.currentTime + 0.01, to = out(ac, h, 0.7)
+    for (const [a, b] of bursts) {
+      const len = b - a, o = ac.createOscillator(), v = ac.createGain()
+      o.type = 'sawtooth'
+      o.frequency.value = 152
+      v.gain.setValueAtTime(0.0001, t + a)
+      v.gain.exponentialRampToValueAtTime(0.045, t + a + 0.03)
+      v.gain.setValueAtTime(0.045, t + b - 0.04)
+      v.gain.exponentialRampToValueAtTime(0.0001, t + b)
+      const f = ac.createBiquadFilter()
+      f.type = 'lowpass'
+      f.frequency.value = 620
+      o.connect(f).connect(v).connect(to)
+      o.start(t + a)
+      o.stop(t + b + 0.02)
+      const { n } = hiss(ac, to, 'rattle', 0.9, (x) => (((x * 0.9) / 0.0066) % 1 < 0.3 ? 1 : 0.12), 'bandpass', 1700, 1.1, 0.1, t + a)
+      n.stop(t + a + len)
+    }
+    if (by === 'app') [1319, 1568, 1976, 2637].forEach((f, i) => bell(ac, to, f, 0.5 - i * 0.04, 0.1, t + 0.02 + i * 0.105))
+    else for (const at of [0, 0.5]) for (let i = 0; i < 10; i++) pip(ac, to, i % 2 ? 1109 : 1397, 0.042, 0.06, t + 0.01 + at + i * 0.04)
+  } catch { /* (no sound to be had) */ }
+}
+/** a small bell of a note at `f`, dying away over `len` s: itself and its octave and a fifth */
+function bell(ac: AudioContext, to: AudioNode, f: number, len: number, gain: number, t: number) {
+  for (const [m, k] of [[1, 1], [3, 0.22]] as const) {
+    const o = ac.createOscillator(), v = ac.createGain()
+    o.type = 'sine'
+    o.frequency.value = f * m
+    v.gain.setValueAtTime(0.0001, t)
+    v.gain.exponentialRampToValueAtTime(gain * k, t + 0.006)
+    v.gain.exponentialRampToValueAtTime(0.0001, t + len / m ** 0.5)
+    o.connect(v).connect(to)
+    o.start(t)
+    o.stop(t + len + 0.02)
+  }
+}
+/** (item 1403) what came of it, from the phone: taken (two notes up), or come to nothing (two down) */
+export function phoneSays(p: THREE.Vector3, taken: boolean) {
+  const h = ear(p)
+  if (!h || !gate('till-phone', 200)) return
+  try {
+    const ac = sharedAudio(), to = out(ac, h, 0.6), t = ac.currentTime + 0.005
+    bell(ac, to, taken ? 1568 : 988, 0.3, 0.09, t)
+    bell(ac, to, taken ? 2093 : 740, 0.42, 0.09, t + 0.12)
+  } catch { /* (no sound to be had) */ }
+}
+/** (item 1403) the phone laid back on the marble */
+export function laidSound(p: THREE.Vector3) {
+  const h = ear(p)
+  if (!h || !gate('till-laid', 200)) return
+  try { const ac = sharedAudio(); tock(ac, out(ac, h, 0.55), 'laid', 1500, 210, 0.8, ac.currentTime + 0.005) } catch { /* (no sound to be had) */ }
+}
