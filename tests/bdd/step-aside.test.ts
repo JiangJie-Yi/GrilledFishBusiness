@@ -310,4 +310,23 @@ feature('鞋櫃旁讓路：平常離鞋櫃整個人的距離；往鞋櫃那邊�
     and('兩人不疊在一起', () => expect(nearOf(r, 0, 1)).toBeGreaterThan(0.22))
     and('對方過了，退回自己的位置，也沒有來回抖', () => { expect(Math.hypot(...r.off[0].at(-1)!)).toBeLessThan(0.002); expect(r.backs[0]).toBe(0) })
   })
+  // (one walking by on the cupboard's side of one who keeps their place (item 1495: those waiting at the step in their shoes for the till), on the line the genkan's
+  // first in line stands on, 0.31 off its face; the one keeping theirs 0.2 off that line toward the till, the genkan's other side `left` off it)
+  const by = (left: number, squeezes = true) => walk([{ way: [[-0.2, 0], [-0.2, 0]], v: 0, keeps: true }, { way: [[0, -1.6], [0, 1.8]], v: 1.2 }], { secs: 5, room: roomOf(left, squeezes), keep: keepOf(squeezes) })
+  const towardBy = (r: ReturnType<typeof walk>) => Math.max(...r.off[1].map((p) => p[0]))
+  scenario('旁邊站著的人不讓（像穿好鞋在台階等收銀台的人，第 1495 項），另一邊有地方：經過的人從另一邊繞過去，不往鞋櫃那邊擠', ({ when, then, and }) => {
+    let r: ReturnType<typeof walk>
+    when('不讓的人站在靠收銀台那側、離經過的人的路 0.2，再過去還有 0.4 的地方', () => { r = by(0.6) })
+    then('站著的人一動也不動', () => expect(r.most[0]).toBeLessThan(0.002))
+    and('經過的人一步也不往鞋櫃那邊讓', () => expect(towardBy(r)).toBeLessThan(0.002))
+    and('兩人不疊在一起', () => expect(nearOf(r, 0, 1)).toBeGreaterThan(0.22))
+  })
+  scenario('旁邊站著的人不讓，另一邊也沒地方（收銀台那側也站著人）：經過的人自己收手往鞋櫃貼近，最多到離櫃門 0.26', ({ when, then, and }) => {
+    let r: ReturnType<typeof walk>, stiff: ReturnType<typeof walk>
+    when('不讓的人站在靠收銀台那側、離經過的人的路 0.2，再過去只剩 0.1；又一次，不准貼近', () => { r = by(0.3); stiff = by(0.3, false) })
+    then('站著的人一動也不動', () => expect(r.most[0]).toBeLessThan(0.002))
+    and('經過的人自己往鞋櫃讓，最多到離櫃門 0.26', () => { expect(towardBy(r)).toBeGreaterThan(0.03); expect(towardBy(r)).toBeLessThan(FACE - 0.26 + 0.002) })
+    and('准收手貼近就不疊在一起；不准貼近時疊在一起', () => { expect(nearOf(r, 0, 1)).toBeGreaterThan(0.22); expect(nearOf(stiff, 0, 1)).toBeLessThan(0.22) })
+    and('過了就退回自己的路', () => expect(Math.hypot(...r.off[1].at(-1)!)).toBeLessThan(0.002))
+  })
 })
