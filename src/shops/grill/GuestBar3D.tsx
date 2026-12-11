@@ -1838,6 +1838,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     /** at the genkan's step (item 203): how far through stepping out of (or into) their shoes, 0..1, -1 not at it; and their pair left on the
      * stone, where and which way */
     bow?: number; shoes?: { at: THREE.Vector3; yaw: number }
+    /** (item 1463) bent forward from their feet the way they face, there (radians: their figure's stoop) */
+    stoop?: number
     /** how far along their way in, and their way out, the genkan's step is (found once each, not every frame); and how long they stop at it
      * going out, fixed as they set off (item 411: worked out each frame from whether their shoes were still on the stone, it went to nothing
      * halfway into the stop as they stepped into them, and they were put where the walk would have been without it: 0.75 to 1.7 on in a frame) */
@@ -7582,7 +7584,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (and those on the bench as they sit down, get up and go)
           g.rotation.y = turnToward(g.rotation.y, v.yaw, step * 1.5)
           // (a little bow at the step, down to their shoes)
-          g.rotation.x = v.bow !== undefined && v.bow >= 0 ? 0.16 * Math.sin(Math.PI * v.bow) : 0
+          // (item 1463: from their feet the way they face, their figure's stoop: their group was tipped over the bar's x, leant back or aside
+          // as often as not, as they faced)
+          v.stoop = v.bow !== undefined && v.bow >= 0 ? 0.16 * Math.sin(Math.PI * v.bow) : 0
+          if (import.meta.env?.DEV) g.userData.stoop = v.stoop
           // (item 1431: as high as they clear the genkan's floor and its edges, leant as they are: guestbar/doorStand)
           standGuest(counters, g, v.id, step, 0, v.phase === 'sit')
         }
@@ -12118,6 +12123,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     if (!f) benchFades.current.set(id, (f = () => sitters.current.get(id)?.fade ?? 0))
     return f
   }
+  // (item 1463: and their bow at the genkan's step)
+  const benchStoops = useRef(new Map<number, () => number>())
+  const benchStoopOf = (id: number) => {
+    let f = benchStoops.current.get(id)
+    if (!f) benchStoops.current.set(id, (f = () => sitters.current.get(id)?.stoop ?? 0))
+    return f
+  }
   const visitorCalls = useRef(new Map<number, VisitorCalls>())
   const visitorOf = (id: number) => {
     let c = visitorCalls.current.get(id)
@@ -12138,7 +12150,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   }
   // (those gone let go of)
   useEffect(() => { for (const id of [...hits.current.keys()]) if (!shown.some((x) => x.id === id)) hits.current.delete(id) }, [shown])
-  useEffect(() => { for (const id of [...benchFades.current.keys()]) if (!sitterList.some((x) => x.id === id)) benchFades.current.delete(id) }, [sitterList])
+  useEffect(() => {
+    for (const id of [...benchFades.current.keys()]) if (!sitterList.some((x) => x.id === id)) benchFades.current.delete(id)
+    for (const id of [...benchStoops.current.keys()]) if (!sitterList.some((x) => x.id === id)) benchStoops.current.delete(id)
+  }, [sitterList])
   useEffect(() => { for (const id of [...visitorCalls.current.keys()]) if (!visitorList.some((x) => x.id === id)) visitorCalls.current.delete(id) }, [visitorList])
 
   // (what mounts a stage later, made once for what it's made with: it was made again with every redraw of the bar, three times a second,
@@ -12436,7 +12451,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       {benchPieces}
       {/* (gone from the bench's list, faded out: drawn so until React takes them away, never back at full (it was ?? 1: a blink of them whole in the
           doorway as they went, the last frame)) */}
-      {people && sitterList.map((v) => <BenchSitter key={`bench${v.id}`} id={v.id} sat={v.sat} clock={clock} fade={benchFadeOf(v.id)} objs={sitterObjs} />)}
+      {people && sitterList.map((v) => <BenchSitter key={`bench${v.id}`} id={v.id} sat={v.sat} clock={clock} fade={benchFadeOf(v.id)} stoop={benchStoopOf(v.id)} objs={sitterObjs} />)}
       {/* (the shoes of those waiting on the bench, left on the genkan's stone at the step, toes out (item 203)) */}
       {people && given && <BenchShoes sitters={sitters} />}
       {/* takeaway customers and riders waiting in the genkan, and the boxes the servers carry out to them */}
@@ -12486,14 +12501,15 @@ const Customer = memo(function Customer({ s, from, phase, drink, eating, talk, m
   )
 })
 /** (item 767) one waiting on the bench in the genkan for a stool */
-const BenchSitter = memo(function BenchSitter({ id, sat, clock, fade, objs }: { id: number; sat: boolean; clock: { current: number }; fade: () => number; objs: Held }) {
+const BenchSitter = memo(function BenchSitter({ id, sat, clock, fade, stoop, objs }: { id: number; sat: boolean; clock: { current: number }; fade: () => number
+  stoop: () => number; objs: Held }) {
   const ref = useCallback((o: THREE.Group | null) => { if (o) { if (!placedOnce.has(o)) o.visible = false; objs.current.set(id, o); FIGURES.set(o, 'other') } else objs.current.delete(id) }, [objs, id])
   return (
     <group name={`bench-sitter-${id}`} ref={ref}>
       <BlobShadow r={0.17 * PEOPLE_SCALE} />
       <group scale={PEOPLE_SCALE}>
         <Suspense fallback={null}>
-          <FolkFigure id={id} eating={false} walking={!sat} clock={clock} fade={fade} fit={FOLK_FIT} seat={BENCH_SEAT} />
+          <FolkFigure id={id} eating={false} walking={!sat} clock={clock} fade={fade} fit={FOLK_FIT} seat={BENCH_SEAT} stoop={stoop} />
         </Suspense>
       </group>
     </group>

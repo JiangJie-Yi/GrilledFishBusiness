@@ -183,5 +183,7 @@ function PersonClockImpl({ s, eating, clock, talk, mood, plateOf, drinkOf, soupO
     reach={() => (PAY_REACH.id === s.id ? PAY_REACH.k : 0)} reachAt={() => (PAY_REACH.id === s.id ? PAY_REACH.at : null)}
     reachHand={(v) => { if (PAY_REACH.id === s.id) { PAY_REACH.hand.copy(v); PAY_REACH.handAt = performance.now(); PAY_REACH.follow?.(v) } }}
     // (item 1356: a nod with their thanks, their change taken up off the tray: the head alone, the till's top as high as their heads)
-    nod={() => (PAY_REACH.nodId === s.id ? PAY_REACH.nod : 0)} /></Suspense>
+    nod={() => (PAY_REACH.nodId === s.id ? PAY_REACH.nod : 0)}
+    // (item 1463: bowed to their cubby at the shoe cupboard, the way they face)
+    stoop={() => s.stoop ?? 0} /></Suspense>
 }

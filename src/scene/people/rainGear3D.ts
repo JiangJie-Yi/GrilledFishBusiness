@@ -30,7 +30,9 @@ export function canopyScale(open: number, out: THREE.Vector3) {
  * at it; the folded coat: 0 none, 1 between the hands, 2 in the left hand (by the stool while they sit) */
 export type GearAt = { umb: number; pose: UmbPose; standAt: THREE.Vector3 | null; coat: number; worn: boolean; coatPose: CoatPose | null; bundle: 0 | 1 | 2
   /** (item 1106) the shoe cupboard's door they've a hand on (its handle, the world's) and how far the right hand's out to it (0..1) */
-  shoe?: { at: THREE.Vector3; k: number }
+  // (item 1463: on the handle as the door stands, swung open or shut (shoeStands' shoeDoorHand); in their left hand as `door`'s is, `left`
+  // false their right: the hand on the side the door swings to)
+  shoe?: { at: THREE.Vector3; k: number; left?: boolean }
   /** (item 1146) the genkan door's pull in a hand (the world's: its face toward them), how far that hand's out to it (0..1), and whether it's
    * their left (coming in, the pull's on their left; going out, the right) */
   door?: { at: THREE.Vector3; k: number; left: boolean } }

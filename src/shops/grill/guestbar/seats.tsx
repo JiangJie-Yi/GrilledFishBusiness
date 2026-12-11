@@ -22,6 +22,7 @@ import { SHOE_CUBBIES } from './genkan'
 import { shoeKey } from '@/game/guests/shoes'
 import { LABEL_STYLE, LABEL_Z } from './labels'
 import { onWay } from './walking'
+import { SHOE_BOW, shoeDoorHand, shoeDoorOpen, shoeDoorSide, shoeStandAt, figScale } from './shoeStands'
 
 /** a stool pulled out and pushed in (the bar's frame): where its customer stops behind it, how far it's pulled out, how far they push it back
  * getting up; how long pulling it out, stepping onto it, sliding in (or home) take, and when, getting up, they push it home before they go */
@@ -122,7 +123,10 @@ export type Shown = { payK?: number;
   /** (item 623) the last of their door moment's sounds played (closed, shaken; taken out, opened), so each plays once */
   umbSaid?: number
   /** in the house's slippers (inside, past the genkan's step), or their own shoes */
-  slippers?: boolean }
+  slippers?: boolean
+  /** (item 1463) bent forward from their feet the way they face (radians: their figure's stoop), at the shoe cupboard; how far through it
+   * (shoeStep's `f`) they let go of their cubby's door, it shut */
+  stoop?: number; shoeLet?: number }
 /** how long they stand at the genkan's step changing their shoes */
 // (item 1106: 1.2 while they stood at the step and the door swung open by itself; now they go to it, open it, shut it and come back)
 export const SHOES_S = 2.6
@@ -131,7 +135,14 @@ export const SHOES_S = 2.6
 const SHOE_STAND_OUT = 0.42
 /** (item 1106) the beats of it, of SHOES_S: over to the cubby; the hand out to its handle; the door pulled open with it; the shoes put in (or
  * taken out), bowed to it; the door pushed shut; the hand back and back to the step */
-const SHOE_BEATS = { over: 0.18, reach: 0.3, open: 0.4, put: 0.72, shut: 0.82, back: 1 }
+// (item 1463: pushed shut as they stand up from it (0.82 before), and let go once it's shut, before they step back to the way on (`leave`): it was
+// pushed shut as they set off back and swung to 0.12 of this later (its 3.2 a second; 0.05 more, 0.1 at double speed, for its 120 ms held open
+// after the hand's off it), and they walked back through it, 0.15 in it; let go as it swung, the hand went back through it. Their stand is beside
+// its free edge, further from the step for most (0.85 at the furthest, 0.67 before): a little longer over and back (0.18, 0.13 before) so they go
+// no quicker than they did)
+const SHOE_BEATS = { over: 0.2, reach: 0.28, open: 0.4, put: 0.66, shut: 0.66, leave: 0.82, back: 1 }
+/** (item 1463) how long a hand takes back from its cubby's door, of SHOES_S */
+const SHOE_LET_GO = 0.06
 /** (item 410) how long one coming stands on the step at the sliding door while it's slid open (game/slideDoor: it's wanted open DOOR_SEEN_S
  * after they show out there, and open in DOOR_OPEN_S; a beat more); one going, just in from it as they slide it */
 export const DOOR_WAIT_S = 0.9, DOOR_SLIDE_S = 0.35
@@ -323,7 +334,12 @@ const ease01 = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k 
 export function shoeStep(s: Shown, g: THREE.Object3D | undefined, f: number, entering: boolean) {
   if (!g) return
   const ga = gearAtOf(s)
-  if (f < 0 || f > 1) { g.rotation.x = 0; if (ga.shoe) ga.shoe.k = 0; return }
+  if (f < 0 || f > 1) {
+    s.stoop = 0
+    if (ga.shoe) ga.shoe.k = 0
+    if (import.meta.env?.DEV) { g.userData.stoop = 0; g.userData.shoeF = undefined }
+    return
+  }
   const cell = s.seat % SHOE_CUBBIES
   const B = SHOE_BEATS, handle = SHOE_CELLS.handle[cell]
   // (item 1106, the owner's 「我有發現鞋櫃門先開客人才走進來，應該要客人進來，然後去拉門」: the door swung open as they came to the step and they
@@ -331,12 +347,18 @@ export function shoeStep(s: Shown, g: THREE.Object3D | undefined, f: number, ent
   // pulled open with it, shoes in (or out) bowing to it, pushed shut, and back to the step)
   if (SHOE_CELLS.ready && g.parent && handle) {
     // (where they stand: an arm's reach out from its door, level with where they were)
+    // (item 1463: where they're clear of the cupboard, the door's swing and its flowers, bowed to it the way they face (shoeStands): straight
+    // out from its handle (as still till it's worked out, their figure not drawn yet) their heads went into the cupboard's top or the plum on
+    // it, and the door swung through them; now beside the door on its free edge's side, turned to its handle)
     const p = g.parent, here = SHOE_W.copy(g.position)
-    const stand = p.worldToLocal(SHOE_V.copy(handle).addScaledVector(SHOE_CELLS.out, SHOE_STAND_OUT)).setY(here.y)
+    const deep = shoeStandAt(g, cell, SHOE_V.copy(here))
+    const stand = deep === null ? p.worldToLocal(SHOE_V.copy(handle).addScaledVector(SHOE_CELLS.out, SHOE_STAND_OUT)).setY(here.y) : SHOE_V
     // (back to the step once the hand's off the door, not while it's still on it)
-    const go = ease01(f / B.over) * (1 - ease01((f - B.shut - 0.05) / (B.back - B.shut - 0.05)))
+    // (item 1463: and it's swung shut)
+    const go = ease01(f / B.over) * (1 - ease01((f - B.leave) / (B.back - B.leave)))
     // (item 1462: the way they're on meanwhile, over to it and back: those in line by it saw them stood at the step, and stepped aside only as they came up against them)
-    const way = (s.shoeWay ??= [new THREE.Vector3(), new THREE.Vector3()]), len = way[0].copy(here).distanceTo(way[1].copy(stand)), back = f > B.shut
+    // (item 1463: on their way back a moment before they set off, as they were)
+    const way = (s.shoeWay ??= [new THREE.Vector3(), new THREE.Vector3()]), len = way[0].copy(here).distanceTo(way[1].copy(stand)), back = f > B.leave - 0.05
     onWay(g, way, go * len, back, back ? 0 : len)
     // (at it from as their hand goes out to its handle till they're a third of the way back: on the way over, they step aside as anyone. Busy all the way, one
     // setting off to theirs from the step went straight on past one stood below it, who'd no room left that way, 0.05 apart)
@@ -347,19 +369,31 @@ export function shoeStep(s: Shown, g: THREE.Object3D | undefined, f: number, ent
     const face = Math.atan2(at.x - g.position.x, at.z - g.position.z)
     g.rotation.y += Math.atan2(Math.sin(face - g.rotation.y), Math.cos(face - g.rotation.y)) * Math.min(1, go * 1.4)
     // (the hand: out to the handle, on it while it's opened, the shoes put in and it's shut; back)
-    const k = ease01((f - B.over * 0.7) / (B.reach - B.over * 0.7)) * (1 - ease01((f - B.shut) / 0.06))
+    // (item 1463: on it till it's shut, pushed shut by it, then let go; let go at the latest as they set off back (held open by a click))
+    if (f < B.shut) s.shoeLet = undefined
+    else if (s.shoeLet === undefined && (shoeDoorOpen(cell) <= 0 || f >= B.leave)) s.shoeLet = f
+    const k = ease01((f - B.over * 0.7) / (B.reach - B.over * 0.7)) * (s.shoeLet === undefined ? 1 : 1 - ease01((f - s.shoeLet) / SHOE_LET_GO))
     ga.shoe = ga.shoe ?? { at: new THREE.Vector3(), k: 0 }
-    ga.shoe.at.copy(handle)
+    // (item 1463: on its handle as the door stands now, out from its face (it was left where the handle is shut, the door swinging open through
+    // the hand); in the hand on the side it swings to (not the one with a briefcase in it))
+    const opening = f > B.reach && f < B.shut
+    if (!shoeDoorHand(cell, p, figScale(g) ?? 1, opening, ga.shoe.at)) ga.shoe.at.copy(handle)
     ga.shoe.k = k
+    ga.shoe.left = shoeDoorSide(cell) > 0 && !folkSpec(s.id).briefcase
     // (bowed to it while the shoes go in or come out: deeper for the low row)
-    const low = handle.y < (SHOE_CELLS.at.y + 0.2) ? 1 : 0
-    g.rotation.x = (0.16 + 0.12 * low) * Math.sin(Math.PI * Math.min(1, Math.max(0, (f - B.open) / (B.put - B.open))))
+    // (item 1463: from their feet the way they face, their figure's stoop: their group was tipped over the bar's x, and in front of the cupboard
+    // they leant back or aside. The low row was never told apart (its height was the world's, the row's the bar's): 0.16 to every cubby, now the
+    // low row's and half that to the upper, at their waist)
+    s.stoop = (deep ?? SHOE_BOW.high) * Math.sin(Math.PI * Math.min(1, Math.max(0, (f - B.open) / (B.put - B.open))))
     // (its door open from the hand's pull till it's pushed shut)
-    if (f > B.reach && f < B.shut) SHOE_CELLS.kick.set(cell, performance.now())
+    // (item 1463: then shut at once, not held open a moment more)
+    if (opening) SHOE_CELLS.kick.set(cell, performance.now())
+    else if (f >= B.shut) SHOE_CELLS.kick.delete(cell)
   } else {
-    g.rotation.x = 0.16 * Math.sin(Math.PI * f)
+    s.stoop = SHOE_BOW.high * Math.sin(Math.PI * f)
     if (f > 0.12 && f < 0.85) SHOE_CELLS.kick.set(cell, performance.now())
   }
+  if (import.meta.env?.DEV) { g.userData.stoop = s.stoop; g.userData.shoeF = f }
   if (f > 0.55 && entering && !s.shoesIn) { s.shoesIn = true; SHOE_CELLS.shoes.set(cell, shoeKey(s.id)) }
   if (f > 0.55 && !entering && s.shoesIn !== false) { s.shoesIn = false; SHOE_CELLS.shoes.delete(cell) }
 }
