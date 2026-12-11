@@ -22,6 +22,7 @@ import { RAIN_NOW } from '@/shops/grill/guestbar/shopFront'
 import { setStudioLight } from '@/scene/render/studio'
 import { setIndoorDaylight, setIndoorTone } from '@/scene/render/indoorSun'
 import { CamFlight, STEP_MAX } from '@/scene/interact/camFlight'
+import { fitAll } from '@/scene/interact/frameFit'
 import { indoorTone } from '@/game/world/indoorTone'
 import { FIRE_SHIFT, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, type DrinkId } from '@/shops/grill/bar'
 import { HEARTH_LAMP, HEARTH_LAMP_CONE, HEARTH_LAMP_K, HEARTH_LAMP_REACH, HEARTH_LAMP_SOFT } from '@/shops/grill/decor/hearthLamp'
@@ -44,12 +45,12 @@ import { QUALITY } from '@/scene/render/quality'
 import { helperOf, platerOf } from '@/game/kitchen/kitchenCrew'
 import { Steam } from '@/scene/effects/Steam'
 import { DISHES, type Dish as DishInfo } from '@/data/menu'
-import { VIEW_SPOTS, type ViewId } from '@/data/views'
+import { FREE_ROOM, SHOP_OUTLINE, VIEW_SPOTS, type ViewId } from '@/data/views'
 import { DormRoom } from '@/shops/grill/rooms/DormRoom'
 import { type Sky } from '@/game/world/clock'
 import { SPACING, ITEM_IDS, slot, servings, onTable, orderedBase, type Frame } from '@/app/dishes'
 import { IS_TOUCH } from '@/app/renderer'
-import { CAMERA_POSITION, OVERVIEW_TARGET, TOP_AT, TOP_UP, TOP_OPEN, OVERVIEW_POSITION, CAMERA_FOV, WIDE_FOV, UP_TURN, OWNER_FACING, cameraDistanceScale } from '@/app/camera'
+import { CAMERA_POSITION, OVERVIEW_TARGET, TOP_AT, TOP_UP, TOP_OPEN, OVERVIEW_POSITION, CAMERA_FOV, WIDE_FOV, UP_TURN, OWNER_FACING, cameraDistanceScale, LOOK_FAR, FAR_SPARE } from '@/app/camera'
 import { type Theme, LIGHTING, SPOT_POSITION, SPOT_SOFTNESS } from '@/app/lighting'
 import { ShadowPacer, FloorLayers, AxisWidget, ViewMarkers, FocusTracker, ViewCams, Drawn, IndoorSun } from '@/app/sceneParts'
 import { HOLD_POSE, viewCamPlaced } from '@/app/camera'
@@ -138,10 +139,15 @@ const STAND_STILL = { speed: 0.05, after: 0.3, rate: 3 }, STAND_AT = new THREE.V
 /** (item 1386) a following view handed from one figure of him to another (his own, one out on the floor's jobs): how long it's eased onto
  * the new one's eyes (s); and scratch for it */
 const HANDOVER_S = 0.35, HAND_AIM = new THREE.Vector3()
+/** (item 1492) the shop's outline as points, for the free view to have all of it in (data/views' SHOP_OUTLINE) */
+const OUTLINE = SHOP_OUTLINE.map(([x, y, z]) => new THREE.Vector3(x, y, z))
 export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, heat, frame, onOffFire, onEat, onNotice, resetView, pins = false, view, onView, ai, prep = false, research, lang, spotOn, chefOf, crowdOf, crewOf, livingOf, guestsBy, onWalkOut, onVisit, onGuests, notes, inUse, phone, entriesOf, onOrderEntry,
   onOrder, onAddCharcoal, onSay, blessed = false, onDrink, dorm = false, onDormDrawn }: SceneProps) {
   const groups = useRef<(THREE.Group | null)[]>([])
   const controls = useRef<OrbitControlsImpl>(null)
+  /** (item 1492) how far the orbit controls and the wheel let the camera stand off what it looks at: a little past where the free view
+   * stands to have the whole shop in, as the stage's shape has it; LOOK_FAR at the least */
+  const farLook = useRef(LOOK_FAR)
   // (what the walls fade for: the view's target, asked each time; the same function from one redraw to the next (item 374))
   const occluderTarget = useCallback(() => controls.current?.target, [])
   // (in development, the view can be set from the console: __ctl.target, __cam.position)
@@ -408,8 +414,17 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
     // (a longer or shorter lens than the usual, the camera dollied back or in to keep the same framing, as a cameraman would: a narrower lens
     // from where the wider one stood cropped the overview's walls)
     const lens = VIEW_SPOTS.find((v) => v.id === view)?.fov
-    // (from as far as it was ever seen from: the overview's stood further than the controls let it, and was held at their limit, 20)
-    if (def && lens && !editing) {
+    // (item 1492, the owner's 「自由視角的攝影機在往後移一些」「要看到全部」: the free view looks the way its camera's turned (edit mode) and
+    // stands where the whole shop is in the stage with room round it, in its middle, whatever the window's shape (scene/interact/frameFit,
+    // data/views' SHOP_OUTLINE and FREE_ROOM): it stood 23.1 off what it looked at, on the line through its camera's place (held there by
+    // the cap below), and at 1920x911 the plot's front, the entrance's eaves and the back wall's top were out of the frame; now 35.3. The
+    // orbit controls and the wheel let it stand that far off and a little further)
+    if (def && lens && !editing && view === 'free') {
+      const fwd = aimTarget.clone().sub(aimPos.current).normalize()
+      const off = fitAll(OUTLINE, fwd, lens, aspect, FREE_ROOM, frame.h > 0 ? frame.h / size.height : 1, aimPos.current, aimTarget)
+      farLook.current = Math.max(LOOK_FAR, off * FAR_SPARE)
+    } else if (def && lens && !editing) {
+      // (from as far as it was ever seen from: the overview's stood further than the controls let it, and was held at their limit, 20)
       const arm = aimPos.current.clone().sub(aimTarget)
       arm.setLength(Math.min(arm.length(), 20) * Math.tan((CAMERA_FOV * Math.PI) / 360) / Math.tan((lens * Math.PI) / 360))
       aimPos.current.copy(aimTarget).add(arm)
@@ -455,7 +470,7 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       }
       const now = zoomGoal.current ?? camera.position.distanceTo(c.target)
       // (within the controls' own bounds: upstairs' nearer and further (item 426))
-      zoomGoal.current = THREE.MathUtils.clamp(now * Math.exp(e.deltaY * (how === 'pinch' ? 0.01 : 0.0011)), Math.max(1.8, c.minDistance), Math.min(20, c.maxDistance))
+      zoomGoal.current = THREE.MathUtils.clamp(now * Math.exp(e.deltaY * (how === 'pinch' ? 0.01 : 0.0011)), Math.max(1.8, c.minDistance), c.maxDistance)
     }
     // (held at the grill: a right-button drag turns the view a little round what it looks at; the left button stays for the food)
     let drag: { x: number; y: number } | null = null
@@ -594,10 +609,12 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
         c.minPolarAngle = 0
         c.maxPolarAngle = Math.PI * 0.45
         c.minDistance = 1.8
-        c.maxDistance = 24
+        c.maxDistance = farLook.current
         c.enablePan = true
         upBounds.current = false
       }
+      // (item 1492: as far off as the free view stands to have the whole shop in, and a little further; upstairs, its own bounds)
+      if (!upBounds.current) c.maxDistance = farLook.current
     }
     // (item 1386: a figure of him out on the floor standing still at a job: its eyes drawn in to its face (BOSS_EYE.standInStill), out again as
     // it sets off)
@@ -899,7 +916,7 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
         // which also pinch to zoom
         touches={IS_TOUCH ? { ONE: -1 as unknown as THREE.TOUCH, TWO: THREE.TOUCH.DOLLY_ROTATE } : undefined}
         minDistance={1.8}
-        maxDistance={24}
+        maxDistance={LOOK_FAR}
         maxPolarAngle={Math.PI * 0.45}
         // the wheel is handled below for a smooth glide; rotation eases to a stop, quickly (the owner's: at 0.08 the view went on drifting
         // a good while after it was let go, and seemed to move by itself); never turning on its own
