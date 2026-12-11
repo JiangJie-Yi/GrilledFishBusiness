@@ -1480,6 +1480,8 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
     const shuffle = walking && !going && turnRate > TURN_STEP ? Math.min(0.55, turnRate * 0.35) : 0
     pace.current += ((going ? Math.min(1, Math.max(0.6, moved / 0.5)) : shuffle) - pace.current) * follow(dt, 8)
     const walk = pace.current
+    // (item 1496, dev: how far into their walk's gait they are, and whether they're going, for the probes)
+    if (import.meta.env?.DEV) { fig.root.userData.walk = walk; fig.root.userData.going = going }
     // (item 1134, the owner's 「外送員也是」: stood still on their way (walking, `still`: in a queue, in the genkan waiting for a takeaway) they
     // stood like statues, all of a sitter's life given only to those not walking (the head still, no breath): stood there a moment now, alive
     // as anyone waiting stands, breathing, their weight now on one foot and now the other, looking about, their phone out now and then; it
