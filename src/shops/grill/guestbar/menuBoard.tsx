@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
-import { boardRows, boardSplit, type BoardLang } from '@/game/kitchen/menuBoard'
+import { boardRows, boardSplit, boardWidths, HEAD_ROOM, LEAD_ROOM, type BoardLang } from '@/game/kitchen/menuBoard'
 import { hoursText } from '@/game/world/hours'
 import { inkModel } from '@/scene/render/inkHull'
 import { mergeByMaterial } from '@/scene/render/StaticBatch'
@@ -85,6 +85,33 @@ function paintSlate(g: CanvasRenderingContext2D, w: number, h: number, rnd: () =
   dust.addColorStop(1, 'rgba(236,236,226,0.16)')
   g.fillStyle = dust
   g.fillRect(0, h - 22, w, 22)
+}
+
+/** the least a line of the menu is drawn narrowed to, of its width, before it's drawn smaller as well */
+const NARROW_MOST = 0.72
+/** a line of the menu written from (x, y) on its left, as wide as `most` at most: narrowed first (chalk written narrower to fit, as a hand
+ * does), down to NARROW_MOST of its width, and only then smaller (cut down in size alone, the Japanese board's longest names were 12 px
+ * tall); never wrapped. Its width as written and its size */
+function writeFit(c: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, most: number) {
+  c.font = `700 ${size}px ${CHALK_FONT}`
+  let wide = c.measureText(text).width, sx = 1
+  if (wide > most) {
+    const k = most / wide
+    if (k >= NARROW_MOST) sx = k
+    else {
+      size = Math.max(8, Math.floor((size * k) / NARROW_MOST))
+      c.font = `700 ${size}px ${CHALK_FONT}`
+      wide = c.measureText(text).width
+      sx = Math.min(1, most / wide)
+    }
+  }
+  c.save()
+  c.translate(x, y)
+  c.scale(sx, 1)
+  c.textAlign = 'left'
+  c.fillText(text, 0, 0)
+  c.restore()
+  return { wide: wide * sx, size }
 }
 
 /** text as wide as `most` at most: its size cut down to fit (never wrapped) */
@@ -200,17 +227,24 @@ function paintBoard(g: CanvasRenderingContext2D, w: number, h: number) {
     const split = boardSplit(rows, Math.floor((bottom - top) / ROW_LEAST)), cols = split < rows.length ? 2 : 1
     const per = Math.max(split, rows.length - split)
     const rowH = Math.min(50, (bottom - top) / per)
-    const gap = 18, colW = (x1 - x0 - (cols - 1) * gap) / cols
+    const gap = 18, sizeDish = Math.min(29, Math.round(rowH * 0.6)), sizeHead = Math.min(31, Math.round(rowH * 0.66))
+    // (each line's widths written in full: two columns as wide as their lines want (game/kitchen/menuBoard's boardWidths), the one with the
+    // long names the wider)
+    const wides = rows.map((r) => {
+      c.font = `700 ${r.head ? sizeHead : sizeDish}px ${CHALK_FONT}`
+      const name = c.measureText(r.name).width
+      return r.head ? { name, price: 0, head: true } : { name, price: c.measureText(String(r.price)).width }
+    })
+    const inner = x1 - x0 - (cols - 1) * gap
+    const [wide0, wide1] = cols === 2 ? boardWidths(wides.slice(0, split), wides.slice(split), inner) : [inner, 0]
     const rowTop = top + ((bottom - top) - rowH * per) / 2
     rows.forEach((r, i) => {
       const col = cols === 2 && i >= split ? 1 : 0, k = col ? i - split : i
-      const cx0 = x0 + col * (colW + gap), cx1 = cx0 + colW, y = rowTop + rowH * (k + 0.5)
+      const colW = col ? wide1 : wide0
+      const cx0 = col ? x0 + wide0 + gap : x0, cx1 = cx0 + colW, y = rowTop + rowH * (k + 0.5)
       if (r.head) {
         c.fillStyle = CHALK.yellow
-        c.textAlign = 'left'
-        fitFont(c, r.name, Math.min(31, Math.round(rowH * 0.66)), colW * 0.6)
-        c.fillText(r.name, cx0, y)
-        const end = cx0 + c.measureText(r.name).width + 10
+        const end = cx0 + writeFit(c, r.name, cx0, y, sizeHead, colW - HEAD_ROOM).wide + 10
         c.strokeStyle = 'rgba(247,214,112,0.5)'
         c.lineWidth = 2
         if (end < cx1 - 10) wavy(c, end, cx1, y + 2, 1.2, 30)
@@ -218,14 +252,11 @@ function paintBoard(g: CanvasRenderingContext2D, w: number, h: number) {
       }
       const price = String(r.price)
       c.fillStyle = CHALK.white
-      let size = Math.min(29, Math.round(rowH * 0.6))
-      c.font = `700 ${size}px ${CHALK_FONT}`
+      c.font = `700 ${sizeDish}px ${CHALK_FONT}`
       const pw = c.measureText(price).width
-      size = fitFont(c, r.name, size, colW - pw - 26)
-      c.textAlign = 'left'
-      c.fillText(r.name, cx0 + 6, y)
-      const nameEnd = cx0 + 6 + c.measureText(r.name).width
-      c.font = `700 ${Math.min(29, Math.round(rowH * 0.6))}px ${CHALK_FONT}`
+      const said = writeFit(c, r.name, cx0 + 6, y, sizeDish, colW - pw - LEAD_ROOM), size = said.size
+      const nameEnd = cx0 + 6 + said.wide
+      c.font = `700 ${sizeDish}px ${CHALK_FONT}`
       c.textAlign = 'right'
       c.fillText(price, cx1 - 4, y)
       // (dots led along from the name to its price)
@@ -257,12 +288,20 @@ function paintBoard(g: CanvasRenderingContext2D, w: number, h: number) {
 
 /** both slates' one picture (drawn in whatever stands in for the hand till it's loaded, then again) */
 const BOARD_TEX = signTexture(PIC_W, PIC_H, (g, w, h) => paintBoard(g, w, h))
-if (BOARD_TEX) BOARD_TEX.anisotropy = 4
+// (the model's picture coordinates are glTF's, the picture's top row at v 0: not turned over as it goes up, as a canvas's is by default
+// (it stood upside down on the slate))
+// Its lettering's fine: held at up to twice the pictures' cap (scene/render/textureCap: 512 on a Mac, a laptop on its battery or below the
+// high level, where it was held at 297 by 512, the small names a blur), as the drinks fridges' light boxes and the wall's signs are
+if (BOARD_TEX) { BOARD_TEX.anisotropy = 4; BOARD_TEX.flipY = false; BOARD_TEX.userData.capScale = 2 }
+/** its own canvas, as it's painted: the texture may hold a smaller copy of it (textureCap, drawn into it again each time it's marked
+ * changed); written into that copy, a menu's dishes were painted over by the canvas's old picture as soon as they were (the board stayed as
+ * it was first painted, at the low level) */
+const BOARD_CANVAS = BOARD_TEX?.image as HTMLCanvasElement | undefined
 const BOARD_MAT = new THREE.MeshToonMaterial({ color: '#ffffff', map: BOARD_TEX })
 BOARD_MAT.name = 'MenuSlate'
 /** written out again now (the menu or the language changed), and once more when the hand's letters for it have come in */
 function rewrite(again = true) {
-  const canvas = BOARD_TEX?.image as HTMLCanvasElement | undefined
+  const canvas = BOARD_CANVAS
   if (!BOARD_TEX || !canvas?.getContext) return
   paintBoard(canvas.getContext('2d')!, canvas.width, canvas.height)
   BOARD_TEX.needsUpdate = true
@@ -301,12 +340,15 @@ export const MenuBoard = memo(function MenuBoard() {
     mergeByMaterial(r)
     return r
   }, [gltf])
-  // (the menu's changed: written out again; the page's language changed, too)
+  // (the menu's changed: written out again; the page's language changed, too; and as the page's letters come in (the hand's sheet loads
+  // after the page: drawn before it's there, the board was in whatever stood in for it))
   useFrame(() => { if (SAYS.v !== SHOP_MENU.v) rewrite() })
   useEffect(() => {
     const f = () => rewrite()
     ON_LANG.add(f)
-    return () => { ON_LANG.delete(f) }
+    const fonts = typeof document !== 'undefined' ? document.fonts : undefined
+    fonts?.addEventListener('loadingdone', f)
+    return () => { ON_LANG.delete(f); fonts?.removeEventListener('loadingdone', f) }
   }, [])
   return <primitive object={obj} {...BOARD_TIP} onClick={openMenu} />
 })

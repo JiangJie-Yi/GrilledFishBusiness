@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { boardRows, boardSplit, type BoardDish, type BoardRow } from '@/game/kitchen/menuBoard'
+import { boardRows, boardSplit, type BoardDish, type BoardRow, boardWidths, rowScale, type RowWide } from '@/game/kitchen/menuBoard'
 
 const dish = (name: string, ja: string, price: number, id?: string): BoardDish => ({ name, ja, price, id })
 const SABA = dish('鹽烤鯖魚', '鯖の塩焼き', 220, 'Saba')
@@ -53,4 +53,26 @@ feature('門口的菜單看板：照店裡現在的菜單寫，分類寫在它�
       for (let n = 19; n <= 40; n++) { const s = boardSplit(many(n, [0]), 18); expect(Math.abs(s - (n - s))).toBeLessThanOrEqual(1) }
     })
   })
+
+  scenario('兩欄照菜名的長短分寬窄：長菜名那一欄比較寬，整塊黑板上最小的字盡量大', ({ then, and }) => {
+    // (widths in px at the line's full size; 426 across, the gap taken out, as the board has it)
+    const dish = (name: number, price = 40): RowWide => ({ name, price })
+    const least = (rows: RowWide[], w: number) => Math.min(...rows.map((r) => rowScale(r, w)))
+    then('兩欄的字都寫得下：兩欄一樣寬', () => {
+      expect(boardWidths([dish(120), dish(90)], [dish(100), { name: 80, price: 0, head: true }], 426)).toEqual([213, 213])
+    })
+    and('第一欄有一道很長的菜名、第二欄都很短：第一欄比較寬，最小的字比平分時大', () => {
+      const first = [dish(300), dish(150)], second = [dish(100, 30), { name: 120, price: 0, head: true }]
+      const [a, b] = boardWidths(first, second, 426)
+      expect(a + b).toBe(426)
+      expect(a).toBeGreaterThan(b)
+      expect(Math.min(least(first, a), least(second, b))).toBeGreaterThan(Math.min(least(first, 213), least(second, 213)) + 0.2)
+    })
+    and('第二欄不會窄到它自己的字縮得比第一欄最小的還小', () => {
+      const first = [dish(300), dish(150)], second = [dish(160, 30), dish(100, 30)]
+      const [a, b] = boardWidths(first, second, 426)
+      expect(Math.abs(least(first, a) - least(second, b))).toBeLessThan(0.02)
+    })
+  })
 })
+

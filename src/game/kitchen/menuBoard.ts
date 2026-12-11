@@ -35,3 +35,29 @@ export function boardSplit(rows: readonly BoardRow[], most: number): number {
   while (split > 0 && split < rows.length && rows[split - 1].head) split--
   return split
 }
+
+/** a line's widths written in full (px): its name's, and its price's (none for a section's name) */
+export type RowWide = { name: number; price: number; head?: boolean }
+/** a dish's line's room besides its name and its price: its margins and the least of the dots led between them (px) */
+export const LEAD_ROOM = 26
+/** a section's name's room past it (px: the start of its wavy line) */
+export const HEAD_ROOM = 12
+
+/** how big a line's name is written in a column `wide` across, of its full size: 1 where it fits, else cut down to fit (never wrapped) */
+export function rowScale(r: RowWide, wide: number): number {
+  const room = wide - (r.head ? HEAD_ROOM : r.price + LEAD_ROOM)
+  return r.name <= room ? 1 : Math.max(0, room) / r.name
+}
+
+/** the two columns' widths out of `wide` (the gap between them taken out): the smallest name on the board as big as it can be, the column
+ * with the longer names the wider for it (as wide as each other, the Japanese board's grilled dishes' long names were cut down to 8 px with
+ * half the other column empty); of those, the nearest to an even split */
+export function boardWidths(first: readonly RowWide[], second: readonly RowWide[], wide: number): [number, number] {
+  const least = (rows: readonly RowWide[], w: number) => rows.reduce((m, r) => Math.min(m, rowScale(r, w)), 1)
+  let best = Math.round(wide / 2), most = -1
+  for (let a = Math.round(wide / 4); a <= Math.round((wide * 3) / 4); a++) {
+    const s = Math.min(least(first, a), least(second, wide - a))
+    if (s > most + 1e-9 || (s > most - 1e-9 && Math.abs(a - wide / 2) < Math.abs(best - wide / 2))) { best = a; most = s }
+  }
+  return [best, wide - best]
+}
