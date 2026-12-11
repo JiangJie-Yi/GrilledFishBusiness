@@ -2,8 +2,11 @@
 // on the gravel: its paper came on by itself, with the door's lanterns or with the dark, item 1318): lit by hand each evening by the owner,
 // who walks out to it, opens its window's little door, strikes a match, lights it and shuts the door again; it burns through the night and
 // is burnt down by daybreak. Pure: which night a moment's in, when he's to go and when he may, whether it still burns and how much of its
-// flame's left, how its glow's colour stands, and his beats at it.
-import { SKIES } from './clock'
+// flame's left, how its glow's colour stands, and his beats at it. (Item 1388, the owner's 「門口石燈籠，也可手動打開，自己點蠟燭，會慢慢燒完
+// (比照真實生活)」) the candle has a length now and burns it down as the game's clock goes, as a real one does: a new one he puts in at dusk
+// is burnt down at daybreak, shorter all the while; one put out keeps what's left. The player lights it by hand too, or puts it out: a click
+// at the lantern, the same beats as his but for his walking up and his matchbox (HAND_*); lit or put out by hand, it's seen to for the night.
+import { DAY_MINUTES, SKIES } from './clock'
 import { CLOSE_AT } from './hours'
 
 /** (game minutes) he goes out to light it as the sky turns to dusk (17:00: 灯ともし頃, the lamps' lighting time), not before: by day it's out
@@ -18,8 +21,72 @@ export const OUT_AT = SKIES.find((s) => s.sky === 'day')?.from ?? 6 * 60 + 30
 export const DUE_TILL = CLOSE_AT
 /** how long it gutters before it's out (game minutes): its flame down to nothing over them */
 export const GUTTER_MIN = 15
-/** where it's kept which night it was lit for (localStorage): a reload keeps it burning, or still waiting for him */
+/** where the candle's kept (localStorage, Candle as JSON; item 1365 kept only the night it was lit for, a number, read as a new candle lit
+ * at that night's dusk): a reload keeps it burning, as short as it's burnt, or still waiting for him */
 export const CANDLE_KEY = 'jgs-stone-candle-1'
+/** (item 1388, game minutes) how long a new candle burns: the one he puts in, lit at dusk, is burnt down at daybreak (as it was out at
+ * daybreak before it had a length): a big 和ろうそく's night, 13.5 hours (a minute of the game's a second at its own pace: 13.5 minutes) */
+export const BURN_MIN = DAY_MINUTES - LIGHT_FROM + OUT_AT
+/** (item 1388, game minutes) the least of a candle that's lit by hand as it is by day: under it, a new one's put in first */
+export const HAND_LEAST = 30
+
+/** (item 1388) the candle in it: how much of a new one's left (1 new .. 0 burnt down) as it stood when it was lit (`litAt`, game minutes from
+ * day 0's midnight; null: not burning), and the night it was last seen to, lit or put out, by him or by hand (nightOf; null: none yet) */
+export type Candle = { left: number; litAt: number | null; night: number | null }
+/** a new candle, not lit: the lantern's as it's first put out */
+export const NEW_CANDLE: Readonly<Candle> = { left: 1, litAt: null, night: null }
+/** a moment as game minutes from day 0's midnight */
+export const absMin = (day: number, minute: number) => day * DAY_MINUTES + minute
+
+/** (item 1388) how many game minutes it has left to burn at `now` (game minutes from day 0's midnight): burnt down as long as it's been lit
+ * (counted in minutes, not shares of one: its last GUTTER_MIN start on the minute) */
+export function minsLeft(c: Candle, now: number) {
+  const all = c.left * BURN_MIN
+  return c.litAt === null ? all : Math.max(0, all - Math.max(0, now - c.litAt))
+}
+/** (item 1388) how much of a new one's left at `now` */
+export const leftAt = (c: Candle, now: number) => minsLeft(c, now) / BURN_MIN
+/** (item 1388) whether it burns at `now`: lit and not yet burnt down */
+export const burningAt = (c: Candle, now: number) => c.litAt !== null && minsLeft(c, now) > 0
+/** (item 1388) how much of its flame's left at `now`: all of it till its last GUTTER_MIN, down to nothing as it's burnt down; none out */
+export function flameLeft(c: Candle, now: number) {
+  if (!burningAt(c, now)) return 0
+  return Math.min(1, minsLeft(c, now) / GUTTER_MIN)
+}
+/** (item 1388) whether a new one's put in before it's lit now: by night, what's left wouldn't burn till daybreak (he goes out at dusk to a
+ * burnt-down one, or to one put out with a while left in it, which he lights); by day (only ever by hand), what's left is under HAND_LEAST */
+export function wantsNew(c: Candle, day: number, minute: number) {
+  const mins = minsLeft(c, absMin(day, minute))
+  if (nightOf(day, minute) === null) return mins < HAND_LEAST
+  return mins < (OUT_AT - minute + DAY_MINUTES) % DAY_MINUTES
+}
+/** (item 1388) lit now (a new one put in first, `fresh`): burning from now on what's left; seen to for the night it is (by day, as it was) */
+export function lightCandle(c: Candle, day: number, minute: number, fresh: boolean): Candle {
+  const now = absMin(day, minute)
+  return { left: fresh ? 1 : leftAt(c, now), litAt: now, night: nightOf(day, minute) ?? c.night }
+}
+/** (item 1388) put out now: what's left kept for the next time it's lit; seen to for the night it is (he leaves it be) */
+export function snuffCandle(c: Candle, day: number, minute: number): Candle {
+  const now = absMin(day, minute)
+  return { left: leftAt(c, now), litAt: null, night: nightOf(day, minute) ?? c.night }
+}
+/** (item 1388) the candle as kept (CANDLE_KEY's text): as it's written (writeCandle); a whole number, item 1365's, the night it was lit for:
+ * a new one lit at that night's dusk; none, or not either, a new one not lit */
+export function readCandle(raw: string | null): Candle {
+  if (raw === null || raw.trim() === '') return { ...NEW_CANDLE }
+  let v: unknown
+  try { v = JSON.parse(raw) } catch { return { ...NEW_CANDLE } }
+  if (typeof v === 'number') return Number.isInteger(v) ? { left: 1, litAt: absMin(v, LIGHT_FROM), night: v } : { ...NEW_CANDLE }
+  if (!v || typeof v !== 'object') return { ...NEW_CANDLE }
+  const o = v as Record<string, unknown>
+  const left = typeof o.left === 'number' && o.left >= 0 && o.left <= 1 ? o.left : null
+  const litAt = o.litAt === null ? null : typeof o.litAt === 'number' && Number.isFinite(o.litAt) ? o.litAt : undefined
+  const night = o.night === null ? null : Number.isInteger(o.night) ? (o.night as number) : undefined
+  if (left === null || litAt === undefined || night === undefined) return { ...NEW_CANDLE }
+  return { left, litAt, night }
+}
+/** (item 1388) the candle as it's kept (CANDLE_KEY's text) */
+export const writeCandle = (c: Candle) => JSON.stringify({ left: c.left, litAt: c.litAt, night: c.night })
 
 /** the night a moment's in, by the day its evening began on: from LIGHT_FROM till midnight that day's, from midnight till OUT_AT the
  * day before's; null by day (it's out, and none's due) */
@@ -29,43 +96,26 @@ export function nightOf(day: number, minute: number): number | null {
   return null
 }
 
-/** whether it burns now, lit for the night `litFor` (null: not lit since it was last burnt down) */
-export const burning = (day: number, minute: number, litFor: number | null) => litFor !== null && nightOf(day, minute) === litFor
-
-/** whether it's waiting for him: a night, not lit for it, and the shop not yet shut for it */
-export function candleDue(day: number, minute: number, litFor: number | null): boolean {
+/** whether it's waiting for him: a night, not seen to for it (lit or put out, by him or by hand: item 1388), not burning (lit by hand by
+ * day, it may still be), and the shop not yet shut for it */
+export function candleDue(day: number, minute: number, c: Candle): boolean {
   const n = nightOf(day, minute)
-  if (n === null || n === litFor) return false
+  if (n === null || n === c.night || burningAt(c, absMin(day, minute))) return false
   return minute >= LIGHT_FROM || minute < DUE_TILL
-}
-
-/** how much of its flame's left as it burns down (lit): all of it till GUTTER_MIN before OUT_AT, down to nothing at it; none by day */
-export function burnLeft(minute: number): number {
-  if (minute >= OUT_AT && minute < LIGHT_FROM) return 0
-  if (minute >= OUT_AT - GUTTER_MIN && minute < OUT_AT) return (OUT_AT - minute) / GUTTER_MIN
-  return 1
 }
 
 /**
  * (item 1383) how its glow's colour stands at a moment, lit: 0 a pale gold, as he lights it with the sky still light (dusk), deepening (eased
- * in and out) to 1, a deep amber, as the dark comes (night), and held there through it; on past 1 to 2, a guttering orange-red, as it burns
- * down at daybreak (its flame's last GUTTER_MIN minutes); 0 by day (it's out)
+ * in and out) to 1, a deep amber, as the dark comes (night), and held there through it; 0 by day (item 1388: lit by hand); on to 2, a
+ * guttering orange-red, as it burns down (`flame`, flameLeft: its last GUTTER_MIN minutes; item 1383 had them the last before daybreak)
  */
-export function glowWarmth(minute: number): number {
+export function glowWarmth(minute: number, flame = 1): number {
+  let w = 1
   if (minute >= LIGHT_FROM) {
     const s = Math.min(1, (minute - LIGHT_FROM) / (DARK_FROM - LIGHT_FROM))
-    return s * s * (3 - 2 * s)
-  }
-  if (minute >= OUT_AT) return 0
-  const gutter = OUT_AT - GUTTER_MIN
-  return minute < gutter ? 1 : 1 + (minute - gutter) / GUTTER_MIN
-}
-
-/** the night kept (localStorage's text), or null if there's none or it's not a whole number */
-export function readLitFor(raw: string | null): number | null {
-  if (raw === null || raw.trim() === '') return null
-  const n = Number(raw)
-  return Number.isInteger(n) ? n : null
+    w = s * s * (3 - 2 * s)
+  } else if (minute >= OUT_AT) w = 0
+  return flame < 1 ? w + (2 - w) * (1 - Math.max(0, flame)) : w
 }
 
 /** how the moment stands for him to go out to it */
@@ -123,19 +173,34 @@ export function holdsFire(h: FireHold): boolean {
  * door's edge, the door swung open, the matchbox out in his other hand and a match taken from it, struck along the box (it flares), carried
  * in to the wick (the box put away), held there till it's caught and its flame's grown, drawn out and shaken out, the door swung shut, his
  * hand brought back down */
-export type LightBeat = 'stoop' | 'reach' | 'open' | 'box' | 'strike' | 'carry' | 'catch' | 'shake' | 'close' | 'rise'
+export type LightBeat = 'stoop' | 'reach' | 'open' | 'box' | 'strike' | 'carry' | 'catch' | 'shake' | 'close' | 'rise' | 'swap' | 'snuff'
+/** beats one after the other, and each one's length (seconds) */
+export type Beats = readonly (readonly [LightBeat, number])[]
 /** (game seconds) each beat's length */
-export const LIGHT_BEATS: readonly (readonly [LightBeat, number])[] = [
+export const LIGHT_BEATS: Beats = [
   ['stoop', 0.8], ['reach', 0.5], ['open', 0.8], ['box', 0.7], ['strike', 0.5], ['carry', 0.8], ['catch', 1.3], ['shake', 0.9], ['close', 0.8],
   ['rise', 0.8],
 ]
+/** how long beats take, all told */
+export const beatsS = (beats: Beats) => beats.reduce((s, [, d]) => s + d, 0)
 /** all of them */
-export const LIGHT_S = LIGHT_BEATS.reduce((s, [, d]) => s + d, 0)
+export const LIGHT_S = beatsS(LIGHT_BEATS)
+/**
+ * (item 1388, real seconds: the player's hand, not the clock's) the player lighting it by hand: its little door swung open, a burnt-down
+ * candle changed for a new one (`swap`: HAND_FRESH only; the old one lifted out, the new one set in), a match struck at its window (no box:
+ * no one's there to hold it), carried in to the wick, held there till it's caught, drawn out and shaken out, the door swung shut
+ */
+export const HAND_LIGHT: Beats = [['open', 0.55], ['strike', 0.5], ['carry', 0.6], ['catch', 1.1], ['shake', 0.6], ['close', 0.55]]
+export const HAND_FRESH: Beats = [['open', 0.55], ['swap', 0.9], ['strike', 0.5], ['carry', 0.6], ['catch', 1.1], ['shake', 0.6], ['close', 0.55]]
+/** (item 1388) and putting it out: the door swung open, a breath at the flame (it bends away and is gone, a thread of smoke going up off the
+ * wick), the door swung shut */
+export const HAND_SNUFF: Beats = [['open', 0.55], ['snuff', 1.0], ['close', 0.55]]
 
-/** the beat he's at `t` seconds after he's stood before it, and how far through it (0 to 1); null once he's done */
-export function lightBeat(t: number): { beat: LightBeat; k: number } | null {
+/** the beat he's at `t` seconds after he's stood before it, and how far through it (0 to 1); null once he's done (`beats`: his, LIGHT_BEATS,
+ * or the player's hand's) */
+export function lightBeat(t: number, beats: Beats = LIGHT_BEATS): { beat: LightBeat; k: number } | null {
   let at = 0
-  for (const [beat, d] of LIGHT_BEATS) {
+  for (const [beat, d] of beats) {
     if (t < at + d) return { beat, k: Math.max(0, (t - at) / d) }
     at += d
   }
@@ -143,18 +208,19 @@ export function lightBeat(t: number): { beat: LightBeat; k: number } | null {
 }
 
 const ease = (k: number) => { const x = Math.min(1, Math.max(0, k)); return x * x * (3 - 2 * x) }
-const order = (b: LightBeat) => LIGHT_BEATS.findIndex(([n]) => n === b)
-/** where `t` is against a beat: -1 before it, 0 in it, 1 after it; and how far through it */
-function against(t: number, b: LightBeat) {
-  const now = lightBeat(t)
+/** where `t` is against a beat: -1 before it (or it's not one of them), 0 in it, 1 after it; and how far through it */
+function against(t: number, b: LightBeat, beats: Beats = LIGHT_BEATS) {
+  const j = beats.findIndex(([n]) => n === b)
+  if (j < 0) return { side: -1, k: 0 }
+  const now = lightBeat(t, beats)
   if (!now) return { side: 1, k: 1 }
-  const i = order(now.beat), j = order(b)
+  const i = beats.findIndex(([n]) => n === now.beat)
   return { side: i < j ? -1 : i > j ? 1 : 0, k: now.k }
 }
 
 /** how far open its little door is (0 shut, 1 open): swung open, open while he's at the candle, swung shut */
-export function doorOpenAt(t: number): number {
-  const o = against(t, 'open'), c = against(t, 'close')
+export function doorOpenAt(t: number, beats: Beats = LIGHT_BEATS): number {
+  const o = against(t, 'open', beats), c = against(t, 'close', beats)
   if (o.side < 0) return 0
   if (o.side === 0) return ease(o.k)
   if (c.side < 0) return 1
@@ -164,11 +230,11 @@ export function doorOpenAt(t: number): number {
 
 /** the match's flame (0 none, 1 burning, more as it flares): struck most of the way along the box it catches, flares and settles; burning as
  * it's carried in and held to the wick; shaken out */
-export function matchAt(t: number): number {
-  const s = against(t, 'strike'), sh = against(t, 'shake')
+export function matchAt(t: number, beats: Beats = LIGHT_BEATS): number {
+  const s = against(t, 'strike', beats), sh = against(t, 'shake', beats)
   if (s.side < 0) return 0
   if (s.side === 0) return s.k < 0.6 ? 0 : s.k < 0.75 ? 1.4 * ((s.k - 0.6) / 0.15) : 1.4 - 0.25 * ((s.k - 0.75) / 0.25)
-  const c = against(t, 'carry')
+  const c = against(t, 'carry', beats)
   if (c.side === 0) return 1.15 - 0.15 * ease(c.k)
   if (sh.side < 0) return 1
   if (sh.side === 0) return sh.k < 0.35 ? 1 : sh.k < 0.55 ? 1 - (sh.k - 0.35) / 0.2 : 0
@@ -176,8 +242,8 @@ export function matchAt(t: number): number {
 }
 
 /** the candle's flame as it catches (0 none, 1 grown): the wick catching a moment after the match is at it, the flame growing to its height */
-export function caughtAt(t: number): number {
-  const c = against(t, 'catch')
+export function caughtAt(t: number, beats: Beats = LIGHT_BEATS): number {
+  const c = against(t, 'catch', beats)
   if (c.side < 0) return 0
   if (c.side > 0) return 1
   if (c.k < 0.3) return 0
@@ -195,4 +261,29 @@ export function matchHeld(t: number): boolean {
 export function boxHeld(t: number): boolean {
   const b = against(t, 'box'), c = against(t, 'carry')
   return (b.side > 0 || (b.side === 0 && b.k >= 0.15)) && (c.side < 0 || (c.side === 0 && c.k < 0.5))
+}
+
+/** (item 1388) how far a burnt-down candle's been changed for a new one over `beat` (the player's 'swap'; his own 'box', as he takes his
+ * matches out with the door open): 0 not yet, the old one lifted out by a half, the new one set in by 1 */
+export function swapAt(t: number, beats: Beats = HAND_FRESH, beat: LightBeat = 'swap') {
+  const s = against(t, beat, beats)
+  return s.side < 0 ? 0 : s.side > 0 ? 1 : ease(s.k)
+}
+
+/** (item 1388) how much of its flame's left as it's blown out: all of it till the breath gets to it, bent away and gone over the next while,
+ * none after */
+export function snuffAt(t: number, beats: Beats = HAND_SNUFF) {
+  const s = against(t, 'snuff', beats)
+  if (s.side < 0) return 1
+  if (s.side > 0) return 0
+  return s.k < 0.15 ? 1 : 1 - ease((s.k - 0.15) / 0.25)
+}
+
+/** (item 1388) the thread of smoke off its wick once it's blown out: how far through its going up it is (0 just out, 1 gone), null none */
+export function wispAt(t: number, beats: Beats = HAND_SNUFF): number | null {
+  let from = -1, at = 0
+  for (const [b, d] of beats) { if (b === 'snuff') { from = at + 0.35 * d; break } at += d }
+  if (from < 0 || t < from) return null
+  const k = (t - from) / 1.2
+  return k < 1 ? k : null
 }
