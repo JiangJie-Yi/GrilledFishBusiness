@@ -24,6 +24,7 @@ import { atStair, carryTiltAt, drawnInTurn, heelLiftAt, onStair, shadowsCast, st
 import { STAIR_GAIT, STAIR_LOAD, bounceLeft, type StairGait } from '@/game/staff/stairWay'
 import { STEPS_BOB, overTread, shadeSize } from '@/game/staff/doorSteps'
 import { notchStepY, type NotchStep } from '@/game/staff/notchStep'
+import { OWN_EYES, firstDt, ownPace, ownTurn, spinOf } from '@/game/staff/setOff'
 import { RUN_FROM, bobOf, footLift, gaitStep, newGait, rockOf, squashOf } from '@/game/staff/bossGait'
 import { stirCover } from '@/game/staff/sleepQuilt'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
@@ -121,7 +122,7 @@ const PROBE_GAP = 0.25
 const STEP_UP = 0.08
 import { crewFaceSheet, crewFrame, faceRange, markFace, ownShape, setFace, squash as jelly, SQUASH_S, type CrewFace } from '@/scene/people/faceSheet'
 import { faceNow, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
-import { turnEase } from './commuteWalk'
+import { TURN_RATE, turnEase } from './commuteWalk'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { warmLater } from '@/scene/render/Prewarm'
 import { worldMark } from '@/scene/render/hiddenMatrices'
@@ -1148,9 +1149,9 @@ function carryPlanOf(par: THREE.Object3D, at: { door: THREE.Vector3; front: THRE
 }
 /** (item 1404) as near his place as makes no odds (his frame's measure) */
 const AT_PLACE = 0.01
-/** (item 1404) on a way of his, the first steps of it (his frame's measure) no longer than at 30 frames a second (FIRST_DT, s): the frame it was
- * worked out in took as long as six (to his bath, his futon's place looked for first), and he went 0.13 in the next */
-const FIRST_STEPS = 0.2, FIRST_DT = 1 / 30
+/** (item 1456) through his own eyes, the point on along his way he's turned to and goes on as far round as he's still turned from (game/staff/
+ * setOff's OWN_EYES.lead, ownPace): scratch for it */
+const OWN_AT = new THREE.Vector3()
 /** (item 1404) the lowest he stands at `x`, `z` (his frame) with none of him in the wooden step at his place (game/staff/notchStep); far under the
  * floor away from it. `wsc`: how long his frame's measure is in the world's */
 const onHisStep = (aisle: BossAisle | undefined, x: number, z: number, wsc: number) => {
@@ -1853,6 +1854,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   const st = useRef({ last: 0, phase: 0, rounds: 0, t: 0, x: 0, z: 0, yaw: 0, stride: 0, blinkAt: 2, blinks: 0, y: 0, vy: 0, ground: 0, probeAt: -1, probeX: 0, probeZ: 0, probeEdit: false })
   // (item 659 d: his making way for those walking near him on his way)
   const giving = useRef(newGiving())
+  /** (item 1456) how fast he turned the frame before (`rate`, rad/s), whatever at, and where he faced as it was drawn: through his own eyes,
+   * his turns on his way up to speed from that */
+  const spin = useRef({ rate: 0, yaw: NaN })
   const bed = useRef<BedTrip>({ phase: 'off', pts: [], len: 0, d: 0, t: 0, foot: new THREE.Vector3(), feet: new THREE.Vector3(), off: new THREE.Vector3(), head: new THREE.Vector3(), bar: 1, lie: 0, legs: 0 })
   /** (item 1213) his taking the till up after closing (TillTrip), while he's on his way there, at it and on his way home from it */
   const tillTrip = useRef<TillTrip | null>(null)
@@ -3202,6 +3206,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       const am = !open && !BOSS_BED.wanted && !(BOSS_BED.callAt > BOSS_BODY.since) && (PRAY_FORCE.am || morningPrayDue(ckNow.day, ckNow.minute, AM_PRAY.day)) && amPray(false)
       if (!am && (fromPlace(bd.pts) || !amHome())) { bd.phase = 'back'; bd.pts = bd.pts.slice().reverse(); bd.d = 0 }
     }
+    // (item 1456: how fast he was turning the frame before, whatever at (worked out as he's drawn, below))
+    const spun = spin.current.rate
     if (bedOn) {
       const hd = Math.atan2(bd.head.x - bd.foot.x, bd.head.z - bd.foot.z)
       if (walking) {
@@ -3250,6 +3256,15 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           if (ct) ct.at += bd.len - len
           BOSS_BED.wayW = bd.pts.map((p) => m.parent!.localToWorld(p.clone()))
         }
+        // (item 1456: a frame as his first steps take it, his turns as his step (item 1404): the frame after the one his way was worked out in,
+        // 0.1 s, he turned 34 degrees in it, the view through his eyes 30 cm round at once)
+        const wdt = firstDt(bd.d, dt)
+        const onWay = (to: number, rate: number) => turnTo(s, to, wdt, rate)
+        // (item 1456: through his own eyes (not while a figure of him's out on the floor's jobs in his stead, the view through that one's), his
+        // turns on his way as game/staff/setOff's ownTurn has them: up to speed by degrees from the turn he was in, and slower; his futon in his
+        // arms aside, turned as its way's worked out for)
+        const ownView = VIEW_NOW.id === 'boss' && !OWNER_OUT.on
+        const turnOn = (to: number) => { if (ownView) s.yaw += ownTurn(turnEase(s.yaw, to, wdt, 8) - s.yaw, spun, wdt); else onWay(to, 8) }
         // (the staff's door slid open for him as he comes to it, going up or coming down (DiningRoom's StaffDoor); item 1287, the owner's
         // 「老闆下班後去 洗澡->睡覺 檢查一下這流程，目前看起來有點怪。然後記得走路動線也得留意，別亂走。」: from two of its doorway's legs off, so it's
         // open before he's there (it was 0.9 off: 95% open as he came to it), and till he's a leg past it)
@@ -3282,7 +3297,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         if (turnAt !== undefined && bd.d >= turnAt - 1e-6 && dIx >= 2) {
           const a = bd.pts[dIx - 2], b2 = bd.pts[dIx - 1], legYaw = Math.atan2(b2.x - a.x, b2.z - a.z)
           if (squareTo(s.yaw, legYaw)) bd.turnAt = undefined
-          else { bedSpeed = 0; toward(legYaw, 8) }
+          else { bedSpeed = 0; onWay(legYaw, 8) }
         }
         // (item 1204: the fish taken off his table first, turned to it; item 1225: on its plate, at his cook table by the fire (his way's first
         // leg), in his hands from his touching it)
@@ -3290,21 +3305,32 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         const grabbing = bd.phase === 'toCat' && !!ct && ct.grab < CAT_GRAB_S
         const stowing = bd.phase === 'back' && !!ct && (ct.has || (ct.stow > 0 && ct.stow < STOW_S))
         if (grabbing && ct && bd.d >= ct.at - 1e-6) {
-          bedSpeed = 0; toward(ct.tableYaw, 8)
+          bedSpeed = 0; turnOn(ct.tableYaw)
           if (ct.grab > 0 || squareTo(s.yaw, ct.tableYaw)) ct.grab += dt
           if (!ct.has && ct.grab >= GRAB_AT * CAT_GRAB_S) { ct.has = true; PLATE_REST.on = false; PLATE_REST.full = false }
         }
         // (item 1225: home with the plate: put down on his cook table where it came from first, turned to it; then on to his place)
         if (stowing && ct && bd.d >= stowAt - 1e-6) {
-          bedSpeed = 0; toward(ct.tableYaw, 8)
+          bedSpeed = 0; turnOn(ct.tableYaw)
           if (ct.stow > 0 || squareTo(s.yaw, ct.tableYaw)) ct.stow += dt
           if (ct.has && ct.stow >= (1 - GRAB_AT) * STOW_S) { ct.has = false; PLATE_REST.on = true; PLATE_REST.full = false; PLATE_REST.at.copy(ct.table); PLATE_REST.q.copy(PLATE_HELD.q) }
         }
         const was = alongPts(bd.pts, bd.d, new THREE.Vector3())
+        // (item 1456: through his own eyes, turned round to his way where it starts, slower than in any other view (below): on along it no faster
+        // than as far round as he's still turned from it lets him (all but a pace of it turned right round): at his own pace he'd have walked on
+        // backwards meanwhile, 26 cm, the view drawn back off his way. The plate in his hands, as far round as he's still turned from its point
+        // on ahead (as below). Not turning in to his cook table (the last of his way to it, his way on along it, not where he turns to), nor his
+        // futon in his arms)
+        const tabled = !!ct && ((stowing && stowAt - bd.d < TURN_NEAR) || (grabbing && ct.at - bd.d < TURN_NEAR))
+        const plated = !!ct?.has && (bd.phase === 'toCat' || bd.phase === 'back')
+        if (ownView && bedSpeed > 0 && !tabled && !(futonOn && bd.turnAt !== undefined)) {
+          const ah = plated ? reachAlong(bd.pts, bd.d, bd.phase === 'back' ? stowAt : bd.len, was, CARRY_F / wsc, OWN_AT) : alongPts(bd.pts, Math.min(bd.len, bd.d + OWN_EYES.lead), OWN_AT)
+          if (Math.hypot(ah.x - was.x, ah.z - was.z) > 1e-4) bedSpeed *= ownPace(Math.atan2(ah.x - was.x, ah.z - was.z) - s.yaw)
+        }
         // (item 659 d: slowed or waiting for those walking near him, as they come by)
         if (m.parent) bedSpeed *= giveWayNow(m, m.parent, bd, bedSpeed, T, dt, giving.current)
         const d0 = bd.d
-        bd.d = Math.min(bd.len, bd.d + bedSpeed * (bd.d < FIRST_STEPS ? Math.min(dt, FIRST_DT) : dt))
+        bd.d = Math.min(bd.len, bd.d + bedSpeed * wdt)
         // (item 1225: not past his cook table before he's done there)
         if (grabbing && ct) bd.d = Math.min(bd.d, ct.at)
         if (stowing && ct) bd.d = Math.min(bd.d, stowAt)
@@ -3335,8 +3361,10 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         if (sidled > 0) { s.stride += sidled; bedSpeed = Math.max(bedSpeed, sidled / Math.max(dt, 1e-4)) }
         // (item 1225: home with the plate, turned to his cook table for the last of his way to it, the plate before him over it; and so going to
         // it for the plate, his hands at his sides clear of all by it)
-        if (stowing && ct && stowAt - bd.d < TURN_NEAR) { if (bd.d < stowAt - 1e-6) toward(ct.tableYaw, 8) }
-        else if (grabbing && ct && ct.at - bd.d < TURN_NEAR) { if (bd.d < ct.at - 1e-6) toward(ct.tableYaw, 8) }
+        // (item 1456: through his own eyes, in the frame he comes up to it too: turned on as he was, not stopped dead for a frame and up to speed
+        // again from still, at his table)
+        if (stowing && ct && stowAt - bd.d < TURN_NEAR) { if (bd.d < stowAt - 1e-6 || (ownView && d0 < stowAt - 1e-6)) turnOn(ct.tableYaw) }
+        else if (grabbing && ct && ct.at - bd.d < TURN_NEAR) { if (bd.d < ct.at - 1e-6 || (ownView && d0 < ct.at - 1e-6)) turnOn(ct.tableYaw) }
         // (item 1225: the plate in his hands, turned to the point on his way on ahead of him as far from him as the plate's out before him
         // (CARRY_F, the world's): the plate's middle over his way, which is kept clear for his body, wider than the plate. Not each little
         // leg's own way: round the kitchen's waste bin his way zigzags, and turned each leg's way the plate before him swung into the serve
@@ -3345,15 +3373,24 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         else if (ct?.has && (bd.phase === 'toCat' || bd.phase === 'back')) {
           const r = CARRY_F / (m.parent ? m.parent.getWorldScale(CAT_WS).x || 1 : 1)
           const ahead = reachAlong(bd.pts, bd.d, bd.phase === 'back' ? stowAt : bd.len, p, r, CAT_AHEAD)
-          if (Math.hypot(ahead.x - p.x, ahead.z - p.z) > 1e-3) toward(Math.atan2(ahead.x - p.x, ahead.z - p.z), 8)
+          if (Math.hypot(ahead.x - p.x, ahead.z - p.z) > 1e-3) turnOn(Math.atan2(ahead.x - p.x, ahead.z - p.z))
         }
         // (item 1364: his futon in his arms, so too: turned to the point on his way as far on as the stack's middle is out before him, the stack
         // over his way as it bends, as far as where he turns in to the doorway)
         else if (futonOn && bd.turnAt !== undefined) {
           const ahead = reachAlong(bd.pts, bd.d, bd.turnAt, p, (HELD.near + FUTON.L / 6 * GRILL_SCALE) / wsc, CAT_AHEAD)
-          if (Math.hypot(ahead.x - p.x, ahead.z - p.z) > 1e-3) toward(Math.atan2(ahead.x - p.x, ahead.z - p.z), 8)
+          if (Math.hypot(ahead.x - p.x, ahead.z - p.z) > 1e-3) onWay(Math.atan2(ahead.x - p.x, ahead.z - p.z), 8)
         }
-        else if (p.distanceTo(was) > 1e-5) toward(Math.atan2(p.x - was.x, p.z - was.z), 8)
+        // (item 1456: through his own eyes, turned no faster than he's got up to (game/staff/setOff's OWN_EYES: from still to 3.5 a second over a
+        // quarter of one), not at 6 from the first frame of it: the view, his eyes out before him, swung 7 cm round a frame with him. And turned
+        // to his way a little on ahead of him (OWN_EYES.lead), not where this frame's step took him: into a bend as he comes to it, as one looks
+        // where he goes; turned round it only after it, at that pace, he went by the plate rack (the bath's way, the shrine's) turned from his
+        // way still, his head 1-2 cm further into its top than he used to)
+        else if (p.distanceTo(was) > 1e-5) {
+          const ah = ownView ? alongPts(bd.pts, Math.min(bd.len, bd.d + OWN_EYES.lead), OWN_AT) : null
+          if (ah && Math.hypot(ah.x - p.x, ah.z - p.z) > 1e-4) turnOn(Math.atan2(ah.x - p.x, ah.z - p.z))
+          else turnOn(Math.atan2(p.x - was.x, p.z - was.z))
+        }
         if (bd.d >= bd.len - 1e-6) {
           // (item 1352: up to her with his bath had tonight, in his day's clothes still: into his nightwear on the stair, out of sight, before
           // the room upstairs has him by her (OwnerBeside's figure dressed as he is))
@@ -4086,6 +4123,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     if (carry.current?.on) { s.y = s.ground + CARRY_UP; s.vy = 0 }
     m.position.set(s.x, s.y, s.z)
     m.rotation.y = s.yaw
+    // (item 1456: how fast he turned this frame, whatever at, for the turns on his way through his own eyes next frame: a turn he's in carried on
+    // into them, not stopped dead; put round at a stroke (sat down at his till, set down where he was carried to), he isn't turning)
+    const sp = spin.current
+    sp.rate = spinOf(sp.yaw, s.yaw, dt, TURN_RATE)
+    sp.yaw = s.yaw
     // (item 1366: coming to the staff's door to go up the stair behind it, on it, down it and out: drawn in turn with its pane (stairTrip's
     // STAIR_DRAWN); wholly through, only where its doorway's seen, his shadow off (out on the lot behind that wall, where he really is))
     // (item 1391: one of those at it, the stair's pane as all of them have it (stairTrip's atStair: those of the staff who live upstairs too);
