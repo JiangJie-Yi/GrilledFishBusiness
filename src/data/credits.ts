@@ -6,6 +6,9 @@ const SHRUNK: Words = { zh: '貼圖縮小', ja: 'テクスチャを縮小', en: 
  * (item 1203's own low-poly cat, its shape sampled from three cats, gone with it, and its two other references with it) */
 const CAT_MADE: Words = { zh: '合成一個網格、骨架改綁、毛色畫成四種、貼圖縮小', ja: 'メッシュ統合、リグ変更、毛色四種、テクスチャ縮小',
   en: 'one mesh, re-rigged, four coats, smaller textures' }
+/** (item 1405) the till's keys: what they are, and what was changed in each */
+const KEY: Words = { zh: '鑰匙模型', ja: '鍵のモデル', en: 'Key model' }
+const KEYS_MADE: Words = { zh: '重做成低面數、貼圖重烘', ja: 'ローポリで作り直し、テクスチャ再焼き込み', en: 'remade low-poly, textures rebaked' }
 /** (item 1282) a 3D model used, or a texture (its pictures alone, on a model of the game's own): a tab each on the About tab, while there's
  * any of it (no texture since item 1394: the sake barrels' pictures were the one, now all painted by blender/komodaru.py itself) */
 export type CreditKind = 'model' | 'texture'
@@ -29,6 +32,12 @@ export const CREDITS: { kind: CreditKind; what: Words; title: string; author: st
   // (items 1390, 1408) the cockroaches of a dirty shop: the owner's model of one, made again as 96 triangles (blender/roach.py)
   { kind: 'model', what: { zh: '蟑螂模型', ja: 'ゴキブリのモデル', en: 'Cockroach model' }, title: 'Cockroach', author: 'CK (@xcellf)', licence: 'CC BY 4.0', from: 'Sketchfab',
     changed: { zh: '重做成低面數、貼圖重烘、不用骨架', ja: 'ローポリで作り直し、テクスチャ再焼き込み、リグなし', en: 'remade low-poly, textures rebaked, no rig' } },
+  // (item 1405) the keys left on the till's marble: the owner's four models, each made again with few faces, their looks baked into one
+  // picture they share (blender/tillkeys.py)
+  { kind: 'model', what: KEY, title: 'Door Key', author: 'GUIBEL', licence: 'CC BY 4.0', from: 'Sketchfab', changed: KEYS_MADE },
+  { kind: 'model', what: KEY, title: 'Key with Tag', author: 'AxonFXDesigns', licence: 'CC BY 4.0', from: 'Sketchfab', changed: KEYS_MADE },
+  { kind: 'model', what: KEY, title: 'Keys', author: 'stfuaahil', licence: 'CC BY 4.0', from: 'Sketchfab', changed: KEYS_MADE },
+  { kind: 'model', what: KEY, title: 'Motorbike key', author: 'sheffrator', licence: 'CC BY 4.0', from: 'Sketchfab', changed: KEYS_MADE },
 ]
 /** the licence's own page */
 export const CC_BY_URL = 'https://creativecommons.org/licenses/by/4.0/'

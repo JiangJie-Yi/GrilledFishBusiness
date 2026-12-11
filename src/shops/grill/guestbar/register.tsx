@@ -16,6 +16,8 @@ import { OrderPhone } from '@/shops/grill/till/OrderPhone'
 import { phoneHands } from '@/shops/grill/till/phoneHands'
 import { onPhone } from '@/shops/grill/till/phoneState'
 import { TillBoxes } from '@/shops/grill/till/TillBoxes'
+import { TillKeys, type TillKey } from '@/shops/grill/till/TillKeys'
+import { RedBook3D } from '@/shops/grill/till/RedBook3D'
 import { TillStoolModel } from '@/shops/grill/decor/BarFurnish'
 import { TillCounter } from '@/shops/grill/till/TillCounter'
 import { CAT_STAND_H, scanWindow, TillBellLive, TillDeskPiece, TillMatLive } from '@/shops/grill/till/TillDesk'
@@ -43,6 +45,17 @@ import { PEOPLE_SCALE } from './staffPoses'
 
 /** the boxes on the till's low shelf, each its own piece, and its name in the developer panel */
 const TILL_BOXES = [['bags', '紙袋'], ['napkins', '紙巾'], ['rolls', '收銀紙捲'], ['coasters', '杯墊'], ['chopsticks', '割箸']] as const
+/** where each lot of keys was left on the marble (the till's frame: along it, out toward the cashier; turned about its foot) */
+/** where the red book lies (the till's frame): on the chopsticks' box (its top 0.236 up, x 0.299 to 0.521, z -0.097 to 0.217), its foot and
+ * ribbon toward the cashier, all of it on the box */
+const RED_BOOK_AT = [0.41, 0.2365, 0.03] as const
+const RED_BOOK_TURN = 0.12
+const TILL_KEY_SPOTS: readonly (readonly [TillKey, string, number, number, number])[] = [
+  ['set', '鑰匙串', -0.465, 0.31, 0.5],
+  ['door', '大門鑰匙', -0.47, 0.232, 0.15],
+  ['tag', '附名牌的鑰匙', -0.07, 0.31, -0.25],
+  ['bike', '機車鑰匙', 0.03, 0.36, 0.9],
+]
 
 /**
  * The till by the door (帳場): a counter of the bar's dark wood under a pale top with a rounded edge, set back on the
@@ -206,6 +219,22 @@ function RegisterImpl({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
       ))}
       <Movable id="till-manual" label="收銀機操作說明書">
         <group position={at} rotation-y={yaw}><TillBoxes part="manual" lang={lang} /></group>
+      </Movable>
+      {/* (item 1405, the owner's 「我有在…public\models\keys放一些key，都先幫我放在收銀台桌上」: the four lots of keys (till/TillKeys), each where it
+          was left on the marble, each its own piece) */}
+      {TILL_KEY_SPOTS.map(([k, zh, x, z, turn]) => (
+        <Movable key={k} id={`till-key-${k}`} label={zh}>
+          <group position={at} rotation-y={yaw}>
+            <group position={[x, top, z]} rotation-y={turn}><TillKeys lot={k} /></group>
+          </group>
+        </Movable>
+      ))}
+      {/* (item 1405, the owner's 「底下紅圈放一本紅皮書，裏頭詳細記載著現場客人、外送訂單、外帶客人 的流程。」: the red book (till/RedBook3D), lying
+          on the chopsticks' box on the low shelf, its title toward the cashier, a little askew; clicked, it opens) */}
+      <Movable id="till-redbook" label="紅皮書">
+        <group position={at} rotation-y={yaw}>
+          <group position={RED_BOOK_AT} rotation-y={RED_BOOK_TURN}><RedBook3D lang={lang} /></group>
+        </group>
       </Movable>
       <Movable id="till-ipad" label="平板（iPad）">
       <group position={at} rotation-y={yaw}>

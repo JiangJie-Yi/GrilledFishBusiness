@@ -39,6 +39,8 @@ function flip() {
     n.start(t)
   } catch { /* (no sound to be had) */ }
 }
+/** (the red book's pages turn with the same sound: ui/panels/RedBook) */
+export { flip as pageFlip }
 /** the page shown, and turning to another (with the sound, only when it really is another: the state set from it, never a side effect inside an updater) */
 let shown = 0
 const turn = (set: (n: number) => void, by: number) => {

@@ -11,6 +11,7 @@ import { tipFor, tipShown } from '@/game/play/dailyTip'
 import { DayTip } from '@/ui/hud/DayTip'
 import { PhoneOrders } from '@/ui/panels/PhoneOrders'
 import { RegisterManual } from '@/ui/panels/RegisterManual'
+import { RedBook } from '@/ui/panels/RedBook'
 import { dutyDay, ON_DUTY, SPEAKERS, URGED } from '@/game/world/shopState'
 import { canPraise, bondOf, PRAISE_AFTER_H } from '@/game/staff/affinity'
 import { getClock } from '@/ui/kit/clockStore'
@@ -88,6 +89,7 @@ export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCo
           ? <DayTip lang={lang} tip={tip} onGo={tipGo} onLater={tipLater} /> : null
       })()}
       <RegisterManual lang={lang} />
+      <RedBook lang={lang} />
       <PhoneOrders lang={lang} />
       {(() => {
         // (any of the hired, on today's shift or not: one living upstairs on their day off clicked is after work's too (item 1164))
