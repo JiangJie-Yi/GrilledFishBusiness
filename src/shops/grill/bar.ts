@@ -184,8 +184,13 @@ export const DRAIN_FLOW = keep(import.meta.hot, 'DRAIN_FLOW', newDrain())
 export const meterWater = (u: Use, n = 1) => { UTILITY.uses[u] = (UTILITY.uses[u] ?? 0) + n; pour(DRAIN_FLOW, u, n) }
 /** the cook table's fridges' doors open (for what they draw open) */
 export const CUBBY_OPEN = keep(import.meta.hot, 'CUBBY_OPEN', { left: false, right: false })
-/** when the chef last reached into each fridge under the cook table (performance.now()): its doors open part way for him a moment */
-export const CUBBY_KICK = keep(import.meta.hot, 'CUBBY_KICK', { left: -1e9, right: -1e9 })
+/** (item 1379) a fridge under the cook table's door in the second cook's hand as he takes something out of it (roasting/crewWalk, game/kitchen/
+ * cubbyTake): which of its two (0 the one hinged at its low end along the table, 1 the other; -1 none) and how far it's open (of its whole
+ * swing, CUBBY_SWING), said every frame he has it (`at`, performance.now()): let go of, it's the cupboard's own again from where it is.
+ * Before, its doors swung part way open by themselves for a second and a half by the wall's clock as he got there */
+export const CUBBY_HELD = keep(import.meta.hot, 'CUBBY_HELD', { left: { leaf: -1, k: 0, at: -1e9 }, right: { leaf: -1, k: 0, at: -1e9 } })
+/** how far a fridge under the cook table's door swings open (radians, a little past square: roasting/cookTable's doors) */
+export const CUBBY_SWING = 1.75
 /** the staff door held open till then (performance.now()): one of the staff going up or coming down the stair behind it; and (item 1287) how
  * far it's slid open now, 0 shut to 1 open (StaffDoor's own, each frame): the boss waits before it till it's open */
 export const STAFF_DOOR_HOLD = keep(import.meta.hot, 'STAFF_DOOR_HOLD', { until: -1e9, k: 0 })
