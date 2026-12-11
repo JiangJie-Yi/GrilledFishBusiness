@@ -740,8 +740,10 @@ export const FRIDGE_REARS: ({ leaf: THREE.Object3D; restX: number; slide: number
  * player's slid its back's doors open from the stock room (item 614, the owner's 「是用拉門式的，這邊可以互動」); and (item 1147) its back's
  * outer door: `rearBy` how far along its way the stock keeper has it with his back (null: its own run), `rearRun` its way across in the
  * world (DiningRoom's fridge keeps it)) */
-export const FRIDGE_STATE = [{ passing: 0, stocker: false, open: false, rear: 0, rearOpen: false, rearBy: null as number | null, rearRun: 0 },
-  { passing: 0, stocker: false, open: false, rear: 0, rearOpen: false, rearBy: null as number | null, rearRun: 0 }]
+// (`swing`: how far its front pair have swung open, 0 shut to 1 wide (item 1380: DiningRoom's FridgeDoor keeps it; the owner steps in between
+// them for a drink of his own once they're wide))
+export const FRIDGE_STATE = [{ passing: 0, stocker: false, open: false, rear: 0, rearOpen: false, rearBy: null as number | null, rearRun: 0, swing: 0 },
+  { passing: 0, stocker: false, open: false, rear: 0, rearOpen: false, rearBy: null as number | null, rearRun: 0, swing: 0 }]
 /**
  * (item 615, the owner's 「然後冰箱也有溫度可以調整，門開太久溫度會上升」) each drink fridge's thermostat (game/fridgeTemp): its setting (kept in
  * the browser, `jgs-drinkfridge-temp-1`: not the drinks' own key), the inside's temperature as it drifts (DiningRoom's fridge keeps it), and

@@ -585,7 +585,7 @@ function FridgeDoorImpl({ n = 0 }: { n?: number }) {
   }
   const pressTemp = (dir: 1 | -1) => { pressDrinkTemp(n, dir); lightSwitchSound(dir < 0); setTip(tempTip()) }
   // (the door's state lives outside React: leave it shut when the shop's let go, so it doesn't come back open)
-  useEffect(() => () => { FRIDGE_STATE[n].open = false; FRIDGE_STATE[n].passing = 0; FRIDGE_STATE[n].rearOpen = false }, [n])
+  useEffect(() => () => { FRIDGE_STATE[n].open = false; FRIDGE_STATE[n].passing = 0; FRIDGE_STATE[n].rearOpen = false; FRIDGE_STATE[n].swing = 0 }, [n])
   // (heard: its seal let go as it starts to swing open, a muffled knock as it swings shut (the owner's), as loud as it's near)
   const sounded = useRef(0)
   useFrame((_, dt) => {
@@ -596,6 +596,7 @@ function FridgeDoorImpl({ n = 0 }: { n?: number }) {
     else if (!want && sounded.current && open.current < 0.04) { sounded.current = 0; coolerDoorSound(false, near()) }
     open.current += Math.sign(want - open.current) * Math.min(Math.abs(want - open.current), Math.min(dt, 0.1) * 2.2)
     const e = open.current * open.current * (3 - 2 * open.current)
+    FRIDGE_STATE[n].swing = e
     // (the pair swing out from the middle: the left on its left edge, the right on its right)
     doors[0].rotation.y = -e * (Math.PI / 2)
     doors[1].rotation.y = e * (Math.PI / 2)
