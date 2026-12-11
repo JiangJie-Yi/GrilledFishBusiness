@@ -38,7 +38,7 @@
  * it rolls over for him once it's eaten, its belly up, and lies so till he's rubbed it (CAT_FEED.roll, belly, rubbed: staff/Boss).
  */
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { CAT_COATS, FIRST_CAT, OUT_PACE, SHAKE_S, SHELTER_NEAR, catGap, catWay, catWet, catYield, planCatVisit, planRainVisit, rainCover, shelterMost,
@@ -51,21 +51,27 @@ import { DOWN_TILT, PERCH, PLAY_RUN, ROLL_BEATS, ROLL_REACH, UP_REAR, catRomp, l
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { paintable, thinWithFade } from '@/scene/people/rigidSkin'
 import { gradientMap } from '@/scene/people/Person3D'
-import { FIGURE_BOXES } from '@/scene/people/FigureHit'
+import { FIGURE_BOXES, GRABBING } from '@/scene/people/FigureHit'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { warmLater } from '@/scene/render/Prewarm'
 import { tick } from '@/scene/kit/speed'
 import { getClock } from '@/ui/kit/clockStore'
 import { Html } from '@/scene/interact/Html'
+import { HOVER, glowOff, glowOn } from '@/scene/interact/hoverGlow'
+import { FIGURE_CURSOR, aimTip, setTip } from '@/scene/interact/hoverTip'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { Glyph } from '@/ui/art/GameIcons'
-import { CAT_FEED, nameOver } from '@/shops/grill/bar'
-import { chirpSound, meowSound } from '@/shops/grill/sounds/catSound'
+import { glyphCursor, glyphPicture } from '@/ui/art/glyphs'
+import { CAT_FEED } from '@/shops/grill/bar'
+import { getEdit } from '@/shops/grill/edit'
+import { chirpSound, growlSound, meowSound } from '@/shops/grill/sounds/catSound'
 import { FISH_HALF, FISH_K, FISH_URL, biteFish, makeCatFish } from './catFish'
 import { MAX_BITES } from '@/shops/grill/roasting/pieceLook'
 import { PLATE_FOOT_W, PLATE_R_W, PLATE_URL, fishOnPlate, makeCatPlate, placeIn, placePlate } from './catPlate'
 import { TUFT_ROOTS, WATER_GROUND } from './ground'
-import { begDry, dodgeWay, dryVisit } from '@/game/world/catPuddles'
+import { CAT_HALF, WATER_KEEP, begDry, dodgeWay, dryVisit, nearWater } from '@/game/world/catPuddles'
+import { HOLD_LOW, LIFT_ROOM, SWING_Z, besideRay, dropAt, holdAt, nearestSeen, onRay, rejoin, roomAt, swingStep, type CatRay, type HeldPoint, type Swing,
+  type Unseen } from '@/game/world/catLift'
 import { RAIN_NOW } from './shopFront'
 import { DUMPSTER_LIDS } from './dumpster'
 
@@ -99,6 +105,44 @@ const catTipHint = (coat: CatCoat, beg = false) => (beg ? `附近的${COAT_NAME[
 const catTipDry = (coat: CatCoat) => `附近的${COAT_NAME[coat]}貓，在屋簷下躲雨`
 /** (item 1367) up on the dumpster's lids */
 const catTipPerch = (coat: CatCoat) => `附近的${COAT_NAME[coat]}貓，跳到子母垃圾桶的蓋子上歇著`
+/** (item 1376, the owner's 「野貓可以手動拖曳，cursor會呈現手的符號」「就是另外設計過的那種」「可以把貓拎起來」) what its tag adds while it
+ * can be taken up; the pointer's own pictures over it: the open hand, and closed on its scruff as it's held (the owner's hands, as over him:
+ * ui/art/glyphs) */
+const LIFT_HINT = '｜按住可以拎起來'
+const CURSOR_GRAB = glyphCursor('handOpen', [8, 8])
+/** (item 1376) while it's held, the closed hand drawn holding its scruff, the pointer's own picture hidden (none on the page: it can't hang
+ * as low as the pointer can be put, on the ground at its feet, and the hand held below it read as not holding it at all: measured, a street
+ * seen low, its scruff 280 px over the pointer): the closed hand's picture (glyphs' handFist, as the pointer's own is over the boss held), its
+ * size, and the foot of the fist under its knuckles, the middle of its lower edge (px of it: 9.1 and 14.8 of its 16, a unit in from the
+ * picture's edge), set where it holds it */
+const HAND_PX = 32, HAND_FOOT_X = Math.round((10.1 * HAND_PX) / 18), HAND_FOOT_Y = Math.round((15.8 * HAND_PX) / 18)
+let handPic: HTMLDivElement | null = null
+/** the hand drawn on the page (made once, kept over a hot update: found again by its id), shown at a point of the page (px) or not */
+function handAt(sx: number | null, sy = 0) {
+  if (typeof document === 'undefined') return
+  if (!handPic || !handPic.isConnected) handPic = document.getElementById('cat-hand') as HTMLDivElement | null
+  if (!handPic) {
+    if (sx === null) return
+    handPic = document.createElement('div')
+    handPic.id = 'cat-hand'
+    handPic.style.cssText = `position:fixed;left:0;top:0;width:${HAND_PX}px;height:${HAND_PX}px;pointer-events:none;z-index:2147483000;`
+      + `background:url("${glyphPicture('handFist', HAND_PX)}") no-repeat;display:none`
+    document.body.appendChild(handPic)
+  }
+  if (sx === null) { handPic.style.display = 'none'; return }
+  handPic.style.transform = `translate(${Math.round(sx - HAND_FOOT_X)}px,${Math.round(sy - HAND_FOOT_Y)}px)`
+  handPic.style.display = 'block'
+}
+/** (item 1376) held up: its scruff this far over the ground where it was taken up (the floor's units: its paws well clear of the ground,
+ * its tail's tip too); how long it's taken up for, its scruff brought under the pointer, and let down for (s, the hand's own time); put down, how long it takes its weight, and licks its
+ * shoulder after its shake (s); taken up again within this long of being put down (ms), it's had enough: off out of the street once it's
+ * down again */
+const HOLD_UP = 0.62, UP_S = 0.3, GRIP_S = 0.45, DOWN_S = 0.36, LAND_S = 0.3, LICK_S = 2.2, LIFT_TIRED = 25000
+/** (item 1376) hanging from its scruff: its pitch (its front up from level: its weight under the hand); taken up, its swing critically
+ * damped (it's lifted, not dropped: its front comes up to hang without overshooting, 1.66 before), eased back to its swing's own damping
+ * over this long (s) once it's up; how far behind its neck's pivot its scruff is (its model's metres: the loose skin there, behind its
+ * head) */
+const HANG_PITCH = 1.15, UP_EASE = 0.6, SCRUFF_BACK = 0.045
 /** (item 1204) come to be fed: within this of him (the world's) as he comes out to it, it's up to meet him; how far from its spot to the fish
  * it steps once it's down (the street's units a second), and how far its mouth reaches before its feet as it eats (the fish's head end
  * there: measured, tests/e2e/_catfeed1204.mjs) */
@@ -491,6 +535,25 @@ export function landPose(p: Pose, k: number, t: number) {
   p.hx = 0.1
   p.t1x = 0.7; p.t2x = 0; p.t3x = -0.1
 }
+/** (item 1376) held up by its scruff (its root pitched up to hang: its body nearly straight down under the hand, `hang` that pitch): its
+ * forelegs hanging loose before its chest, bent at the elbows, its paws curled; its hind legs drawn up under its belly (as a kitten's, carried
+ * by its mother); its tail down between them, its tip curled up and flicking; its head turned down as far as it hangs, to look level, round
+ * at `look` (radians from ahead: whoever has it); just taken up, kicking a moment (`kick` 1..0: its legs paddling, its fur up, its tail
+ * lashing); its legs and its tail swinging after its body as it swings (`lag`, radians: + back) */
+function scruffed(p: Pose, t: number, kick: number, lag: number, look: number, hang: number) {
+  Object.assign(p, zero())
+  p.fl1 = p.fr1 = 0.95 + lag; p.fl2 = p.fr2 = -0.45
+  p.bl1 = p.br1 = -1.05 + 0.6 * lag; p.bl2 = p.br2 = 1.35; p.bl3 = p.br3 = -0.7
+  p.t1x = -0.95 + 1.2 * lag; p.t2x = -0.35; p.t3x = 0.55; p.t3y = 0.3 * Math.sin(t * 4.2)
+  p.hx = 0.85 * hang + 0.05 * Math.sin(t * 1.3); p.hy = look
+  if (kick <= 0) return
+  p.fl1 += 0.55 * kick * Math.sin(t * 15); p.fr1 += 0.55 * kick * Math.sin(t * 15 + Math.PI)
+  p.bl1 += 0.5 * kick * Math.sin(t * 13 + 0.7); p.br1 += 0.5 * kick * Math.sin(t * 13 + 0.7 + Math.PI)
+  p.bl2 += 0.4 * kick * Math.sin(t * 13 + 2); p.br2 += 0.4 * kick * Math.sin(t * 13 + 2 + Math.PI)
+  p.bz = 0.12 * kick * Math.sin(t * 9)
+  p.puff = 0.5 * kick
+  p.t1y = 0.4 * kick * Math.sin(t * 10)
+}
 /** (item 1367) at the edge of something, looking down off it before it jumps (`k` 0..1 through it): its front low, its head down over the
  * edge, its weight shifting as it picks its spot */
 export function peerPose(p: Pose, k: number, t: number) {
@@ -607,7 +670,10 @@ export type Figure = { root: THREE.Group; bones: Record<BoneName, THREE.Object3D
   ink: THREE.Mesh | null; hit: THREE.Mesh; blob: THREE.Group; soles: { bone: BoneName; at: THREE.Vector3 }[]; crown: THREE.Vector3; back: THREE.Vector3
   /** (item 1367) what of its body and head can come down to the ground turned over or pitched (each in its part's frame), and the middle of
    * its belly (its body's), where he rubs it */
-  hull: { bone: BoneName; at: THREE.Vector3 }[]; belly: THREE.Vector3 }
+  hull: { bone: BoneName; at: THREE.Vector3 }[]; belly: THREE.Vector3
+  /** (item 1376) its scruff (the top of its neck behind its head, in its neck's frame: where the player's hand takes it up), and its own
+   * skinned mesh (lit under the pointer) */
+  scruff: THREE.Vector3; body: THREE.SkinnedMesh }
 
 /** its ink's width (its model's metres) */
 const INK_W = 0.003
@@ -651,7 +717,7 @@ function catHull() {
  * of that part that's then lowest); its crown and back; its body's box (its tail left out) */
 type Shape = { geo: THREE.BufferGeometry; ink: THREE.BufferGeometry; coat: THREE.Texture | null; rest: Record<BoneName, THREE.Vector3>
   soles: { bone: BoneName; at: THREE.Vector3 }[]; crown: THREE.Vector3; back: THREE.Vector3; box: THREE.Box3
-  hull: { bone: BoneName; at: THREE.Vector3 }[]; belly: THREE.Vector3 }
+  hull: { bone: BoneName; at: THREE.Vector3 }[]; belly: THREE.Vector3; scruff: THREE.Vector3 }
 const SHAPES = new WeakMap<THREE.Object3D, Shape>()
 function shapeOf(src: THREE.Group): Shape {
   const had = SHAPES.get(src)
@@ -741,8 +807,16 @@ function shapeOf(src: THREE.Group): Shape {
   belly.sub(rest.Body)
   const box = new THREE.Box3(), v = new THREE.Vector3()
   for (let i = 0; i < n; i++) { v.fromBufferAttribute(pos, i); if (v.z > -0.21) box.expandByPoint(v) }
+  // (item 1376: its scruff: the top of its fur along its middle, SCRUFF_BACK behind its neck's pivot, in its neck's frame)
+  const scruff = new THREE.Vector3(0, -Infinity, 0)
+  for (let i = 0; i < n; i++) {
+    if (Math.abs(pos.getX(i)) > 0.012 || Math.abs(pos.getZ(i) - (rest.Neck.z - SCRUFF_BACK)) > 0.012 || pos.getY(i) <= scruff.y) continue
+    scruff.fromBufferAttribute(pos, i)
+  }
+  if (!Number.isFinite(scruff.y)) scruff.copy(rest.Neck)
+  scruff.sub(rest.Neck)
   const coat = (cat.material as THREE.MeshStandardMaterial).map
-  const shape = { geo, ink, coat, rest, soles, crown: at('CatCrown').sub(rest.Head), back: at('CatBack').sub(rest.Body), box, hull, belly }
+  const shape = { geo, ink, coat, rest, soles, crown: at('CatCrown').sub(rest.Head), back: at('CatBack').sub(rest.Body), box, hull, belly, scruff }
   SHAPES.set(src, shape)
   return shape
 }
@@ -791,6 +865,7 @@ export function makeFigure(gltf: { scene: THREE.Group }): Figure {
   // (the pointer's way onto it: an unseen box round its body (its tail left out), never its skinned mesh (dear to test))
   const size = shape.box.getSize(new THREE.Vector3()), mid = shape.box.getCenter(new THREE.Vector3())
   const hit = new THREE.Mesh(new THREE.BoxGeometry(size.x, size.y, size.z), new THREE.MeshBasicMaterial())
+  hit.geometry.computeBoundingBox()
   hit.visible = false
   // (no pointer on it till it's out: hidden at its parent's middle, it'd catch the pointer there; shown, it's given back its raycast)
   hit.raycast = () => {}
@@ -802,7 +877,8 @@ export function makeFigure(gltf: { scene: THREE.Group }): Figure {
   // (item 1367: turned to its heading first, then pitched (a leap), then over about its length (a roll))
   root.rotation.order = 'YXZ'
   root.visible = false
-  return { root, bones, rest, mat, ink, hit, blob, soles: shape.soles, crown: shape.crown, back: shape.back, hull: shape.hull, belly: shape.belly }
+  return { root, bones, rest, mat, ink, hit, blob, soles: shape.soles, crown: shape.crown, back: shape.back, hull: shape.hull, belly: shape.belly,
+    scruff: shape.scruff, body: mesh }
 }
 /** (item 1222) its coat: its own part of the picture they share (scripts/stray-cat.mjs: four side by side, each COAT_PX of its COAT_CELL,
  * its edges carried out round it), in game/world/strayCats' order */
@@ -839,7 +915,26 @@ type Run = { v: CatVisit; pts: THREE.Vector2[]; cum: number[]; total: number; st
   /** (item 1367) playing with a leaf (at its stop for it): how far along its way it was as it began, and as it last went on */
   play: { s0: number; went: number } | null
   /** (item 1367) how far it's turned over about its length (radians: rolling), and its pitch (a leap), as they're drawn; which way it rolls */
-  turnZ: number; pitch: number; rollSide: 1 | -1 }
+  turnZ: number; pitch: number; rollSide: 1 | -1
+  /** (item 1376) taken up by the player's hand: how it's going (null while it isn't) */
+  lift: Lift | null }
+/** (item 1376) taken up by its scruff in the player's hand, carried hanging from it and let down again: what's going on and how long it's
+ * been (s: taken up and held, from its taking up, and let down, by the hand's own time; landed, its shake and its lick at its shoulder by
+ * its own); the pointer held down still and where it is (the page's px); the height the hand moves at (the floor's frame) and its scruff's
+ * height where it's to be held (`tgtY`: the hand's, or along the pointer's ray, or the lowest it can hang); where the
+ * pointer has the hand on it (`want`), where it's held (`held`: with room round it, game/world/catLift's holdAt), its scruff where it's
+ * drawn (`at`) and a frame ago (`was`), its speed then and the hand's acceleration (eased); how far where it's held is from the pointer on
+ * that plane (`grip`: the pointer pressed on it lower down, eased away to nothing as it's taken up, its scruff then under the pointer; NaN
+ * till the first frame); its swing, pitch (from level, + its front up) and roll (+ its hanging body to its left), its heading as it hangs,
+ * and its roll in the dust it's taken out of; where it's coming down (its feet's middle), and its root, pitch and roll as it was let go;
+ * whether it's had enough (taken up again soon), it was going back the way it came, the first of its visit's stops still ahead (the one it
+ * was at done) and how far along its way it was; its voice
+ */
+type Lift = { stage: 'up' | 'hold' | 'down' | 'land' | 'shake' | 'lick'; t: number; on: boolean; px: number; py: number; plane: number; tgtY: number
+  want: THREE.Vector2; held: THREE.Vector2; at: THREE.Vector3; was: THREE.Vector3; vel: THREE.Vector2; acc: THREE.Vector2; grip: THREE.Vector2
+  pitch: Swing; roll: Swing; yaw: number; turn: number
+  drop: CatPoint | null; rel: THREE.Vector3; relPitch: number; relRoll: number
+  tired: boolean; back: boolean; next: number; s: number; voice: number }
 /** (item 1367) up onto the dumpster's lids: what it's at and for how long (s), where along the front, which lid, its leap (up or down), where it
  * is out from the building (z, the floor's frame) and the leap's lowest point's height, its pitch (+ its front up), the way it turns round up
  * there, whether it's been sent off it (DUMPSTER_LIDS.shoo), how long it sits */
@@ -933,6 +1028,53 @@ export function posed(fig: Figure, cur: Pose) {
 }
 /** (item 1367) scratch for lowest and standOn */
 const PT = new THREE.Vector3(), RQ = new THREE.Quaternion(), RE = new THREE.Euler(0, 0, 0, 'YXZ')
+/** (item 1376) scratch for the hand that takes it up: the floor's frame from the world, the eye, its scruff, a point of the world's (its
+ * head; where it was taken up, seen), turns */
+const L_INV = new THREE.Matrix4(), L_EYE = new THREE.Vector3(), L_S = new THREE.Vector3(), L_W = new THREE.Vector3(), L_C = new THREE.Vector3()
+const L_Q = new THREE.Quaternion(), Q_T = new THREE.Quaternion()
+const AX_X = new THREE.Vector3(1, 0, 0), AX_Y = new THREE.Vector3(0, 1, 0), AX_Z = new THREE.Vector3(0, 0, 1)
+/** (item 1376) how it's looked at as it's carried this frame (unseenAt's): the camera, the canvas's box on the page, the floor's frame from
+ * the world, the hand's height; and its scratch */
+const LIFT_VIEW = { cam: null as THREE.Camera | null, rect: null as DOMRect | null, inv: new THREE.Matrix4(), plane: 0 }
+const U_NDC = new THREE.Vector2(), U_RAY = new THREE.Raycaster(), U_PLANE = new THREE.Plane(), U_HIT = new THREE.Vector3()
+/** (item 1376) how far from the eye a place under the pointer can be, for it to be held there (the floor's units: the street seen low, the
+ * hand's height under the pointer runs off toward the horizon) */
+const HAND_FAR = 60
+/** (item 1376) the pointer's ray through a point of the page, in the floor's frame, as it's looked at this frame: into U_RAY (false: no
+ * view) */
+function pointRay(sx: number, sy: number) {
+  const V = LIFT_VIEW, r = V.rect
+  if (!r || !V.cam || r.width <= 0 || r.height <= 0) return false
+  U_NDC.set(((sx - r.left) / r.width) * 2 - 1, -((sy - r.top) / r.height) * 2 + 1)
+  U_RAY.setFromCamera(U_NDC, V.cam)
+  U_RAY.ray.applyMatrix4(V.inv)
+  return true
+}
+/** (item 1376) the place under a point of the page at the hand's height, as it's looked at this frame (game/world/catLift's Unseen) */
+const unseenAt: Unseen = (sx, sy, out) => {
+  if (!pointRay(sx, sy) || !U_RAY.ray.intersectPlane(U_PLANE.set(AX_Y, -LIFT_VIEW.plane), U_HIT) || U_HIT.distanceTo(U_RAY.ray.origin) > HAND_FAR) {
+    return false
+  }
+  out.x = U_HIT.x; out.z = U_HIT.z
+  return true
+}
+/** (item 1376) where the pointer has the hand (the page's pixels); where it's to be held, from where, and on to where (the floor's frame) */
+const L_AIM: [number, number] = [0, 0], L_TO = { x: 0, z: 0 }, L_FROM = { x: 0, z: 0 }, L_GO = { x: 0, z: 0 }
+/** (item 1376) the pointer's ray (the floor's frame) and where along it, or beside it, it's held */
+const L_RAY: CatRay = { ox: 0, oy: 0, oz: 0, dx: 0, dy: 0, dz: -1 }, L_HP: HeldPoint = { x: 0, y: 0, z: 0 }
+/** (item 1376) the pointer still over it: its ray in its box's frame */
+const P_RAY = new THREE.Raycaster(), P_INV = new THREE.Matrix4()
+/** (item 1376) its heading held: this far round from facing whoever has it (three-quarters on to them) */
+const TURN_OFF = 0.9
+const wrapPi = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
+/** (item 1376) its root's turn hanging from the hand: to its heading, its hanging body swung to its side (`roll`), its front up (`pitch`),
+ * and over about its own length as it was rolling in the dust (`turn`, eased out of as it's taken up) */
+function turnAs(q: THREE.Quaternion, yaw: number, roll: number, pitch: number, turn: number) {
+  q.setFromAxisAngle(AX_Y, yaw).multiply(Q_T.setFromAxisAngle(AX_Z, roll))
+  q.multiply(Q_T.setFromAxisAngle(AX_X, -pitch)).multiply(Q_T.setFromAxisAngle(AX_Z, turn))
+}
+/** (item 1376) held a while, now and then a wriggle to be let down (0..0.7: its legs paddling, as when it's just taken up) */
+const wriggleAt = (t: number) => { const u = (t % 4.6) - 3.9; return u > 0 && u < 0.7 ? 0.7 * Math.sin((Math.PI * u) / 0.7) : 0 }
 /** (item 1367) each point of it that can touch what's under it (its soles, its body's and head's hull) as posed has put its parts, pitched
  * (`th`, + its front up) and rolled over (`roll`) as its root is: in its root's frame (the model's units), given to `each`; the lowest's
  * height back */
@@ -958,6 +1100,24 @@ function standOn(fig: Figure, th: number, roll: number, x: number, z: number, ya
     y = Math.max(y, under(wx, wz) - CAT_SCALE * v.y)
   })
   return y
+}
+/** (item 1376) the lowest of it (its soles, its body's and head's hull, as posed has put its parts) turned as `q` turns its root: its
+ * height in its root's frame (the model's units) */
+function lowestTurned(fig: Figure, q: THREE.Quaternion) {
+  let low = Infinity
+  for (const list of [fig.soles, fig.hull]) for (const s of list) {
+    PT.copy(s.at)
+    for (let b: BoneName | null = s.bone; b; b = PARENT[b]) PT.applyMatrix4(fig.bones[b].matrix)
+    PT.applyQuaternion(q)
+    if (PT.y < low) low = PT.y
+  }
+  return low
+}
+/** (item 1376) its scruff where its parts have it now (its root's frame, the model's units) */
+function scruffNow(fig: Figure, out: THREE.Vector3) {
+  out.copy(fig.scruff)
+  for (let b: BoneName | null = 'Neck'; b; b = PARENT[b]) out.applyMatrix4(fig.bones[b].matrix)
+  return out
 }
 /** (item 1367) the leaf a cat plays with now and then: a dry one fallen and blown along the earth (a cherry's: the street's trees), 9 cm long
  * at the cat's size; along its x (its stalk toward -x), lying on y, a strip down either side of its midrib, its edges curled up a little
@@ -1034,11 +1194,110 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
   const wet = useRef({ on: false, dry: 99 })
   const people = useRef<{ x: number; z: number }[]>([])
   const looked = useRef(0)
-  const tip = useRef(nameOver(CAT_TIP_TITLE, catTipHint('chatora')))
+  // (what its tag says, put up as the pointer comes over it (a thing only named, no glow: scene/interact's nameOver); item 1376: with what
+  // to do with it while it can be taken up)
+  const hint = useRef(catTipHint('chatora'))
+  // (item 1376: the pointer over it (where: its hand's pictures go on that); whether its glow and the open hand are up just now; a press on it
+  // to be taken up, for the frame; the hand held down (where the pointer is, and the press's own plumbing, to let go of it); when it was last
+  // put down (performance.now()); how faded in it's drawn)
+  const pointed = useRef(false)
+  const overEl = useRef<HTMLElement | null>(null)
+  const shownGrab = useRef(false)
+  // (item 1376: its tag up (put up as the pointer came over it; taken down as it walked out from under it, the pointer held still, and as
+  // it's taken up))
+  const tagUp = useRef(false)
+  const took = useRef(false)
+  const hand = useRef<{ on: boolean; px: number; py: number; el: HTMLElement | null; off: (() => void) | null }>(
+    { on: false, px: 0, py: 0, el: null, off: null })
+  const lastDrop = useRef(-1e9)
+  const fadeNow = useRef(0)
+  const get = useThree((s) => s.get)
+  /** (item 1376) whether it can be taken up just now: out on the street, shown (not fading in or out), on the ground or up on the lids (not in
+   * a leap), not with the owner out to it with its fish, nothing else in hand (the owner carried), not in the shop's editor */
+  const canLift = (r: Run | null) => !!r && !r.lift && !GRABBING.on && !getEdit().on && !HOVER.paused && !HOVER.carry && fadeNow.current >= 0.95
+    && !(r.beg && CAT_FEED.coming) && !(r.perch && (r.perch.stage === 'up' || r.perch.stage === 'down'))
+  /** (item 1376) whether the pointer's still over it (its unseen box round its body; the pointer where it last was on the canvas) */
+  const underPointer = (cam: THREE.Camera, ndc: THREE.Vector2) => {
+    const box = fig.hit.geometry.boundingBox
+    if (!box) return true
+    P_RAY.setFromCamera(ndc, cam)
+    P_INV.copy(fig.hit.matrixWorld).invert()
+    return P_RAY.ray.applyMatrix4(P_INV).intersectsBox(box)
+  }
+  /** (item 1376) its glow and the open hand over it, up or down (the owner's: a glow and a hand say it can be taken up) */
+  const grab = (on: boolean) => {
+    shownGrab.current = on
+    const el = overEl.current
+    if (on) {
+      glowOn(fig.body)
+      if (el?.style) { el.style.cursor = CURSOR_GRAB; FIGURE_CURSOR.cursor = CURSOR_GRAB }
+    } else {
+      glowOff(fig.body)
+      if (el?.style && el.style.cursor === CURSOR_GRAB) el.style.cursor = ''
+      if (FIGURE_CURSOR.cursor === CURSOR_GRAB) FIGURE_CURSOR.cursor = ''
+    }
+  }
   const handlers = useMemo(() => ({
-    onPointerOver: (e: Parameters<ReturnType<typeof nameOver>['onPointerOver']>[0]) => tip.current.onPointerOver(e),
-    onPointerOut: () => tip.current.onPointerOut(),
-  }), [])
+    onPointerOver: (e: ThreeEvent<PointerEvent>) => {
+      e.stopPropagation()
+      if (HOVER.paused) return
+      pointed.current = true
+      overEl.current = (e.nativeEvent?.target as HTMLElement | null) ?? null
+      if (GRABBING.on) return
+      aimTip(e)
+      setTip({ title: CAT_TIP_TITLE, hint: hint.current + (canLift(run.current) ? LIFT_HINT : '') })
+      tagUp.current = true
+    },
+    onPointerOut: () => {
+      pointed.current = false
+      tagUp.current = false
+      if (HOVER.paused || GRABBING.on) return
+      setTip(null)
+    },
+    // (item 1376: pressed on, taken up by its scruff: the hand closed on it, the view held still, nothing else lit or named, till the press
+    // is let go of anywhere (or lost: the page left); the frame takes it up (takeUp) and carries it (liftOn))
+    onPointerDown: (e: ThreeEvent<PointerEvent>) => {
+      const ne = e.nativeEvent
+      if (ne.button !== 0 || !canLift(run.current)) return
+      e.stopPropagation()
+      const h = hand.current, el = (ne.target as HTMLElement | null) ?? null
+      h.on = true; h.px = ne.clientX; h.py = ne.clientY; h.el = el
+      took.current = true
+      setTip(null)
+      tagUp.current = false
+      HOVER.carry = true
+      GRABBING.on = true
+      const ctl = get().controls as unknown as { enabled: boolean } | null
+      if (ctl) ctl.enabled = false
+      // (the pointer's own picture hidden while it's held: the closed hand drawn on its scruff instead (handAt, liftOn), first where it's
+      // pressed)
+      FIGURE_CURSOR.cursor = 'none'
+      if (el?.style) el.style.cursor = 'none'
+      document.body.style.cursor = 'none'
+      handAt(ne.clientX, ne.clientY)
+      const move = (ev: PointerEvent) => { h.px = ev.clientX; h.py = ev.clientY }
+      const up = () => h.off?.()
+      h.off = () => {
+        window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up)
+        window.removeEventListener('pointercancel', up); window.removeEventListener('blur', up)
+        h.off = null; h.on = false
+        const c = get().controls as unknown as { enabled: boolean } | null
+        if (c) c.enabled = true
+        GRABBING.on = false
+        HOVER.carry = false
+        // (let go: the hand drawn on it gone, the pointer's own back where the pointer is)
+        handAt(null)
+        document.body.style.cursor = ''
+        if (h.el?.style && h.el.style.cursor === 'none') h.el.style.cursor = ''
+        if (FIGURE_CURSOR.cursor === 'none') FIGURE_CURSOR.cursor = ''
+      }
+      window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
+      window.addEventListener('pointercancel', up); window.addEventListener('blur', up)
+    },
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [fig])
+  // (item 1376: gone with its hand still on it: let go of)
+  useEffect(() => { const h = hand.current; return () => { h.off?.() } }, [])
   const tmp = useMemo(() => ({ v: new THREE.Vector3(), inv: new THREE.Matrix4(), a: new THREE.Vector2(), d: new THREE.Vector2(), w: new THREE.Vector3(),
     m: new THREE.Matrix4(), q: new THREE.Quaternion(), s: new THREE.Vector3(), x: new THREE.Vector3(), y: new THREE.Vector3(), z: new THREE.Vector3(),
     boss: new THREE.Vector3(), q2: new THREE.Quaternion(), up: new THREE.Vector3(0, 1, 0), fp: new THREE.Vector3(), fq: new THREE.Quaternion(), lw: new THREE.Vector3(),
@@ -1127,13 +1386,14 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     const v = wetWay ? v0 : dryVisit(v0, street, water)
     const way = wetWay ? { pts: wetWay.pts, stopAt: [] } : catWay(v, street)
     coatOn(fig, v.coat)
-    tip.current = nameOver(CAT_TIP_TITLE, catTipHint(v.coat, !!v.beg))
+    hint.current = catTipHint(v.coat, !!v.beg)
+    pointed.current = false
     CATS_OUT.visit = true
     // (item 1354: this visit's number, for the owner's word seeing it sat by the door)
     CAT_FEED.visits += 1
     const r: Run = { v, pts: [], cum: [], total: 0, stopAt: [], next: 0, s: 0, dir: 1, doing: wetWay ? 'trot' : 'walk', stop: null, t: 0, waited: 0, trotT: 0,
       yaw: 0, ph: 0, lookAt: null, beg: null, off: 0, shelter: wetWay?.under ? shelterOf(wetWay.face) : null, hurry: !!wetWay, bolt: 9, pace: 1, fadeIn: true,
-      fadeOut: true, romp: null, gk: false, gkT: 9, perch: null, play: null, turnZ: 0, pitch: 0, rollSide: 1 }
+      fadeOut: true, romp: null, gk: false, gkT: 9, perch: null, play: null, turnZ: 0, pitch: 0, rollSide: 1, lift: null }
     setWay(r, way.pts, true, !wetWay?.under, way.stopAt)
     // (item 1367: now and then a stretch of its way at a run, clear of its stops (catPlay's catRomp); none hurrying through the rain)
     if (!wetWay) r.romp = catRomp(Math.random, r.total, r.stopAt.map((at, i) => stopSpan(r.v.stops[i]?.kind, at)), FADE_LEN)
@@ -1163,7 +1423,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     if (r.beg) begOver(r)
     setWay(r, wayOut(street, at, near.x > at.x ? 0 : 1), false, true)
     r.hurry = wet.current.on; r.doing = 'trot'; r.trotT = 2.0; r.stop = null; r.shelter = null; r.bolt = 0; r.pace = 1
-    tip.current = nameOver(CAT_TIP_TITLE, catTipHint(r.v.coat))
+    hint.current = catTipHint(r.v.coat)
   }
   /** (item 1367) whether the dumpster's lids are as a cat would go up onto them at `x`: there, that one shut, its hinge where the street has it
    * (the dumpster moved in the shop's editor: not) */
@@ -1204,7 +1464,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
         if (!lidReady(pc.x)) { r.perch = null; r.stop = { ...r.stop!, secs: r.t + 1.5 }; return }
         pc.leap = leapUp(lid, pc.x, foot); go('up')
         DUMPSTER_LIDS.perch = pc.lid
-        tip.current = nameOver(CAT_TIP_TITLE, catTipPerch(r.v.coat))
+        hint.current = catTipPerch(r.v.coat)
       }
     } else if (pc.stage === 'up' || pc.stage === 'down') {
       const a = leapAt(pc.leap!, pc.t)
@@ -1230,7 +1490,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
       if (pc.t >= PERCH_S.land2) {
         DUMPSTER_LIDS.perch = -1
         r.perch = null; r.doing = 'walk'; r.stop = null; r.next++
-        tip.current = nameOver(CAT_TIP_TITLE, catTipHint(r.v.coat))
+        hint.current = catTipHint(r.v.coat)
       }
     }
   }
@@ -1253,6 +1513,9 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     fig.root.visible = false
     fig.hit.raycast = () => {}
     nextAt.current = now + catGap(minute, Math.random)
+    // (item 1376: not under the pointer any more)
+    pointed.current = false
+    if (shownGrab.current) grab(false)
   }
   // (in development: one called now, and how it's going, for the probes)
   useEffect(() => {
@@ -1260,7 +1523,8 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     const w = window as unknown as { __cats?: unknown }
     w.__cats = { come: (over?: Partial<CatVisit>) => begin(over), get run() { return run.current }, get nextAt() { return nextAt.current }, root: fig.root,
       street, stone, fish, plate, bones: fig.bones, get wet() { return wet.current }, get people() { return people.current }, tufts: TUFT_ROOTS,
-      ground: WATER_GROUND, lid: street.lid, leaf, lids: DUMPSTER_LIDS, under: (x: number, z: number) => binsUnder(x, z), lie: LIE }
+      ground: WATER_GROUND, lid: street.lid, leaf, lids: DUMPSTER_LIDS, under: (x: number, z: number) => binsUnder(x, z), lie: LIE,
+      body: fig.body, crown: fig.crown, groundAt: (x: number, z: number) => catGround(x, z) }
     return () => { delete w.__cats }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fig])
@@ -1323,6 +1587,223 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     dir.copy(pts[i]).sub(pts[i - 1]).normalize()
   }
 
+  /** (item 1376) whether a cat can stand at a point (the floor's frame): on the earth it walks on (guestbar/ground's WATER_GROUND.walkable:
+   * clear of the building, the gravel bed and its curb, the basin and the pot) and out of the puddles; none known yet, the front's strip of
+   * earth past the curb, and along the side strips */
+  const standable = (x: number, z: number) => {
+    const w = WATER_GROUND.walkable
+    if (w) return w(x, z) && !nearWater(WATER_GROUND.water, x, z, CAT_HALF + WATER_KEEP)
+    const outer = 2 * street.laneZ - street.curbZ, side = Math.min(Math.abs(x - street.sideX[0]), Math.abs(x - street.sideX[1]))
+    return z <= outer && ((z >= street.curbZ && x >= street.sideX[0] - 0.2 && x <= street.sideX[1] + 0.2) || (z >= street.backZ && side < 0.2))
+  }
+  /** (item 1376) taken up by the press on it (its plumbing set up as it was pressed: onPointerDown): what it was doing called off (being
+   * fed, up on the lids, at play, sat out of the rain), up from where its scruff is (over the nearest place it can stand, taken up where it
+   * can't: off the lids, from under the eave), a short protesting mew (a low growl, taken up again so soon) */
+  const takeUp = (r: Run, cam: THREE.Camera) => {
+    const root = fig.root
+    if (!root.parent) return
+    root.updateMatrix()
+    scruffNow(fig, L_S).applyMatrix4(root.matrix)
+    const tired = performance.now() - lastDrop.current < LIFT_TIRED
+    const next = r.doing === 'stop' ? r.next + 1 : r.next
+    if (r.beg) begOver(r)
+    if (r.perch) DUMPSTER_LIDS.perch = -1
+    r.perch = null; r.play = null; r.stop = null; r.shelter = null; r.romp = null
+    CAT_FEED.sat = 0
+    leaf.visible = false
+    const start = dropAt(standable, { x: L_S.x, z: L_S.z }) ?? { x: L_S.x, z: L_S.z }
+    const h = hand.current
+    const plane = catGround(root.position.x, root.position.z) + HOLD_UP
+    const l: Lift = { stage: 'up', t: 0, on: true, px: h.px, py: h.py, plane, tgtY: plane,
+      want: new THREE.Vector2(start.x, start.z), held: new THREE.Vector2(start.x, start.z), at: L_S.clone(), was: L_S.clone(),
+      vel: new THREE.Vector2(), acc: new THREE.Vector2(), grip: new THREE.Vector2(NaN, NaN), pitch: { a: r.pitch, v: 0 }, roll: { a: 0, v: 0 },
+      yaw: r.yaw, turn: r.turnZ, drop: null,
+      rel: new THREE.Vector3(), relPitch: 0, relRoll: 0, tired, back: r.dir === -1, next, s: r.s, voice: 0.92 + 0.06 * CAT_COATS.indexOf(r.v.coat) }
+    r.lift = l
+    fig.bones.Head.getWorldPosition(L_W)
+    if (tired) growlSound(L_W, l.voice, 0.7)
+    else meowSound(L_W, l.voice, 0.2, false, wallTo(cam))
+  }
+  /** (item 1376) let go: down onto where it's over (its feet's middle under it as it'll stand there: its scruff's that far ahead of them), or
+   * the nearest place round there it can stand (catLift's dropAt), from where it's drawn; its turn to and fro kept as it's drawn */
+  const letDown = (l: Lift) => {
+    l.yaw += 0.18 * Math.sin(l.t * 1.1)
+    const ahead = CAT_SCALE * (fig.rest.Neck.z + fig.scruff.z)
+    const want = { x: l.at.x - Math.sin(l.yaw) * ahead, z: l.at.z - Math.cos(l.yaw) * ahead }
+    l.drop = dropAt(standable, want) ?? dropAt(standable, { x: l.held.x, z: l.held.y }) ?? { x: l.held.x, z: l.held.y }
+    l.rel.copy(fig.root.position)
+    l.relPitch = l.pitch.a; l.relRoll = l.roll.a
+    l.stage = 'down'; l.t = 0
+  }
+  /** (item 1376) down and on its way again: in the rain, off to the nearest cover; had enough (taken up again so soon), going back the way it
+   * came, or its way's end under the eave: off out of the street (by the nearer side, the way it came, or the way it was going); else back onto
+   * its own way where it's nearest (catLift's rejoin), its stops still ahead kept, slowly at first */
+  const resume = (r: Run, l: Lift) => {
+    const at = l.drop!
+    r.lift = null
+    r.yaw = l.yaw; r.pitch = 0; r.turnZ = 0; r.stop = null; r.perch = null; r.play = null; r.off = 0; r.t = 0; r.bolt = 9; r.lookAt = null
+    lastDrop.current = performance.now()
+    if (wet.current.on) {
+      const c = rainCover(street, at)
+      setWay(r, c.pts, false, !c.under)
+      r.hurry = true; r.doing = 'trot'; r.trotT = 0; r.pace = 1
+      r.shelter = c.under ? shelterOf(c.face) : null
+    } else if (l.tired || l.back || !r.fadeOut) {
+      const side: 0 | 1 = l.tired ? (Math.abs(at.x - street.sideX[0]) <= Math.abs(at.x - street.sideX[1]) ? 0 : 1) : l.back ? r.v.from : r.v.to
+      setWay(r, wayOut(street, at, side), false, true)
+      r.hurry = false; r.shelter = null; r.doing = l.tired ? 'trot' : 'walk'; r.trotT = l.tired ? 1.6 : 0; r.pace = l.tired ? 1 : OUT_PACE
+    } else {
+      const w = rejoin(r.pts.map((q) => ({ x: q.x, z: q.y })), l.s, r.stopAt, l.next, at, standable)
+      r.v = { ...r.v, stops: r.v.stops.slice(w.first) }
+      setWay(r, w.pts, false, r.fadeOut, w.stopAt)
+      r.hurry = false; r.shelter = null; r.doing = 'walk'; r.pace = OUT_PACE
+    }
+    hint.current = catTipHint(r.v.coat)
+  }
+  /**
+   * (item 1376) taken up by its scruff in the player's hand (game/world/catLift): up off the ground to the hand's height, carried after the
+   * pointer over the earth it walks on (stopped at its edge and slid along it: holdAt), hanging from the hand and swinging as the hand
+   * speeds up and slows (a pendulum from its scruff: swingStep), turned slowly about it three-quarters on to whoever has it, its head round
+   * at them, its legs drawn up, a wriggle now and then; let go, let down onto where it was let go over (or the nearest place it can stand:
+   * dropAt), its front brought down level as it comes down onto its feet, its weight taken, a shake, a lick at its shoulder, and on its way
+   * (resume). The hand's own time (`dtH`) while it's in the hand, its own (`dt`, the game's) once it's down
+   */
+  const liftOn = (r: Run, l: Lift, dtH: number, dt: number, cam: THREE.Camera, canvas: HTMLElement) => {
+    const root = fig.root, par = root.parent!, p = want.current, cur = pose.current, h = hand.current
+    const inHand = l.stage === 'up' || l.stage === 'hold'
+    l.t += inHand || l.stage === 'down' ? dtH : dt
+    par.updateWorldMatrix(true, false)
+    L_INV.copy(par.matrixWorld).invert()
+    cam.getWorldPosition(L_EYE).applyMatrix4(L_INV)
+    let yaw = l.yaw
+    if (inHand) {
+      // (the hand at the pointer (pressed on it lower down: its scruff where it was taken up, seen at the hand's height, brought under the
+      // pointer over GRIP_S, smoothly: no jolt as it's taken up); where it's held, the first of (game/world/catLift): there at the hand's
+      // height, if it can be held there; on along the pointer's ray, its scruff at a height it can hang at over ground it can be held
+      // over, the nearest such to where it's held (onRay: the street seen low, the hand's height under the pointer far out over the
+      // road; 313 px between the pointer and its scruff before, the pointer on its body); kept as far off as it's held at the lowest it
+      // can hang, the pointer under that (besideRay: pressed on its body near the ground); the nearest to the pointer on the screen at the
+      // hand's height (nearestSeen: along the edge after the pointer). Carried on to it over the ground (holdAt: stopped at the edge of
+      // the earth and slid along it, never across what it can't be held over))
+      l.on = h.on; l.px = h.px; l.py = h.py
+      const V = LIFT_VIEW, rect = canvas.getBoundingClientRect()
+      V.cam = cam; V.rect = rect; V.inv.copy(L_INV); V.plane = l.plane
+      if (Number.isNaN(l.grip.x)) {
+        L_W.set(l.held.x, l.plane, l.held.y).applyMatrix4(par.matrixWorld).project(cam)
+        l.grip.set(rect.left + ((L_W.x + 1) / 2) * rect.width - h.px, rect.top + ((1 - L_W.y) / 2) * rect.height - h.py)
+      }
+      const g = 1 - ease01(l.t / GRIP_S)
+      L_AIM[0] = h.px + l.grip.x * g; L_AIM[1] = h.py + l.grip.y * g
+      L_FROM.x = l.held.x; L_FROM.z = l.held.y
+      let ty = NaN
+      if (unseenAt(L_AIM[0], L_AIM[1], L_TO) && roomAt(standable, L_TO)) ty = l.plane
+      else if (pointRay(L_AIM[0], L_AIM[1])) {
+        const o = U_RAY.ray.origin, d = U_RAY.ray.direction
+        L_RAY.ox = o.x; L_RAY.oy = o.y; L_RAY.oz = o.z; L_RAY.dx = d.x; L_RAY.dy = d.y; L_RAY.dz = d.z
+        if (onRay(standable, catGround, L_RAY, L_FROM, L_HP) || besideRay(standable, catGround, L_RAY, L_FROM, L_HP)) {
+          L_TO.x = L_HP.x; L_TO.z = L_HP.z; ty = L_HP.y
+        }
+      }
+      if (Number.isNaN(ty) && nearestSeen(standable, L_AIM, unseenAt, L_TO)) ty = l.plane
+      if (!Number.isNaN(ty)) {
+        l.want.set(L_TO.x, L_TO.z)
+        holdAt(standable, L_FROM, L_TO, LIFT_ROOM, L_GO)
+        l.held.set(L_GO.x, L_GO.z)
+        // (stopped short of it at an edge: no lower over where it is than it can hang there)
+        l.tgtY = Math.max(ty, catGround(L_GO.x, L_GO.z) + HOLD_LOW)
+      }
+      V.cam = null; V.rect = null
+      // (its scruff after it, quickly (it's in the hand), up to the hand's height as it's taken up)
+      l.was.copy(l.at)
+      const k = 1 - Math.exp(-dtH * 22), ky = 1 - Math.exp(-dtH * (l.stage === 'up' ? 14 : 22))
+      l.at.x += (l.held.x - l.at.x) * k; l.at.z += (l.held.y - l.at.z) * k; l.at.y += (l.tgtY - l.at.y) * ky
+      // (the closed hand drawn holding it: the foot of the fist over its scruff, as high as its crown where that's higher, the loose skin of
+      // its neck held from above (on the scruff itself, seen from in front, its head's before it and the fist sat on its mouth))
+      if (l.on) {
+        L_W.set(l.at.x, l.at.y, l.at.z).applyMatrix4(par.matrixWorld)
+        fig.bones.Head.localToWorld(L_C.copy(fig.crown))
+        if (L_C.y > L_W.y) L_W.y = L_C.y
+        L_W.project(cam)
+        handAt(rect.left + ((L_W.x + 1) / 2) * rect.width, rect.top + ((1 - L_W.y) / 2) * rect.height)
+      }
+      // (the hand's speed and its acceleration, eased: the pointer's steps are a frame's)
+      const inv = 1 / Math.max(dtH, 1e-3), vx = (l.at.x - l.was.x) * inv, vz = (l.at.z - l.was.z) * inv, ka = 1 - Math.exp(-dtH * 18)
+      l.acc.x += ((vx - l.vel.x) * inv - l.acc.x) * ka; l.acc.y += ((vz - l.vel.y) * inv - l.acc.y) * ka
+      l.vel.set(vx, vz)
+      // (turned slowly about the hand, three-quarters on to whoever has it, a little to and fro on top of that)
+      l.yaw += wrapPi(Math.atan2(L_EYE.x - l.at.x, L_EYE.z - l.at.z) - TURN_OFF - l.yaw) * (1 - Math.exp(-dtH * 1.4))
+      yaw = l.yaw + 0.18 * Math.sin(l.t * 1.1)
+      // (its swing: hanging back from the hand speeding on ahead of it, out to its side from the hand going the other way)
+      const fx = Math.sin(yaw), fz = Math.cos(yaw)
+      swingStep(l.pitch, l.acc.x * fx + l.acc.y * fz, dtH, HANG_PITCH, undefined, 1 - (1 - SWING_Z) * ease01((l.t - UP_S) / UP_EASE))
+      swingStep(l.roll, l.acc.x * fz - l.acc.y * fx, dtH, 0)
+      l.turn *= Math.exp(-dtH * 12)
+      // (its time kept on from its taking up: its turn to and fro, its tail's sway, no jump)
+      if (l.stage === 'up' && l.t >= UP_S) l.stage = 'hold'
+      if (!h.on) { letDown(l); yaw = l.yaw }
+    }
+    if (l.stage === 'up' || l.stage === 'hold') {
+      // (hanging from its scruff under the hand: none of it in the ground)
+      const look = Math.max(-1.1, Math.min(1.1, wrapPi(Math.atan2(L_EYE.x - l.at.x, L_EYE.z - l.at.z) - yaw)))
+      const kick = l.stage === 'up' ? 1 : Math.max(Math.max(0, 1 - (l.t - UP_S) / 0.6), wriggleAt(l.t - UP_S))
+      scruffed(p, l.t, kick, Math.max(-0.35, Math.min(0.35, -0.06 * l.pitch.v)), look, l.pitch.a)
+      easePose(cur, p, dtH, 14)
+      posed(fig, cur)
+      turnAs(root.quaternion, yaw, l.roll.a, l.pitch.a, l.turn)
+      scruffNow(fig, L_S).applyQuaternion(root.quaternion).multiplyScalar(CAT_SCALE)
+      root.position.copy(l.at).sub(L_S)
+      const low = root.position.y + CAT_SCALE * lowestTurned(fig, root.quaternion)
+      const g = Math.max(catGround(root.position.x, root.position.z), catGround(l.at.x, l.at.z)) + 0.01
+      if (low < g) root.position.y += g - low
+    } else if (l.stage === 'down') {
+      // (let down: its front brought down level, its swing out of it, onto its feet where it's to stand)
+      const u = Math.min(1, l.t / DOWN_S), e = ease01(u), d = l.drop!
+      stand(p, 0, l.t)
+      p.fl1 = p.fr1 = -0.1; p.bl1 = p.br1 = -0.15
+      easePose(cur, p, dtH, 12)
+      posed(fig, cur)
+      turnAs(root.quaternion, yaw, l.relRoll * (1 - e), l.relPitch * (1 - e), 0)
+      const x = l.rel.x + (d.x - l.rel.x) * e, z = l.rel.z + (d.z - l.rel.z) * e
+      const stood = catGround(x, z) - CAT_SCALE * lowestTurned(fig, root.quaternion)
+      root.position.set(x, Math.max(stood, l.rel.y + (stood - l.rel.y) * e), z)
+      if (u >= 1) { l.stage = 'land'; l.t = 0 }
+    } else {
+      // (down: its weight taken, a shake, a lick at its shoulder (had enough, or wet: not), and on its way)
+      const d = l.drop!
+      if (l.stage === 'land') { landPose(p, Math.min(1, l.t / LAND_S), r.t); if (l.t >= LAND_S) { l.stage = 'shake'; l.t = 0 } }
+      else if (l.stage === 'shake') {
+        stand(p, 0, r.t)
+        p.t1x = 1.25; p.t2x = 0.15; p.t3x = -0.25
+        if (l.t >= SHAKE_S) { if (l.tired || wet.current.on) resume(r, l); else { l.stage = 'lick'; l.t = 0 } }
+      } else {
+        groom(p, r.t)
+        if (l.t >= LICK_S) resume(r, l)
+      }
+      easePose(cur, p, dt, l.stage === 'land' ? 16 : 6)
+      if (l.stage === 'shake') {
+        const sp = Object.assign(shown.current, cur)
+        shakeOver(sp, Math.min(1, l.t / SHAKE_S), l.t)
+        posed(fig, sp)
+      } else posed(fig, cur)
+      root.quaternion.setFromAxisAngle(AX_Y, yaw)
+      root.position.set(d.x, catGround(d.x, d.z), d.z)
+    }
+    // (its shadow flat on the ground under it (under its scruff, as it hangs), smaller the higher it is; shown whole; no leaf)
+    const cx = inHand && l.stage !== 'down' ? l.at.x : root.position.x, cz = inHand && l.stage !== 'down' ? l.at.z : root.position.z
+    const gy = catGround(cx, cz), lowW = root.position.y + CAT_SCALE * lowestTurned(fig, root.quaternion)
+    const bl = fig.blob
+    L_Q.copy(root.quaternion).invert()
+    bl.quaternion.copy(L_Q)
+    bl.position.set((cx - root.position.x) / CAT_SCALE, (gy - root.position.y) / CAT_SCALE, (cz - root.position.z) / CAT_SCALE).applyQuaternion(L_Q)
+    bl.scale.setScalar(1 / (1 + 5 * Math.max(0, lowW - gy)))
+    fig.mat.opacity = 1
+    const bm = fig.body.material as THREE.Material
+    if (bm !== fig.mat) bm.opacity = 1
+    fadeNow.current = 1
+    if (fig.ink) { fig.ink.userData.fade = 1; fig.ink.visible = true }
+    leaf.visible = false
+    CAT_FEED.sat = 0
+  }
   useFrame((three, dt0) => {
     const dt = tick(Math.min(dt0, 0.1))
     const ck = getClock(), now = ck.day * 1440 + ck.minute
@@ -1347,6 +1828,23 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     const wt = wet.current
     wt.on = catWet(RAIN_NOW.k, wt.on)
     wt.dry = wt.on ? 0 : wt.dry + dt
+    // (item 1376: the pointer over it: lit, and the open hand, while it can be taken up (not in a leap, nor with the owner out to it); pressed
+    // on and held, kept lit till it's let go. A press on it with its visit over: let go of)
+    if (!took.current && (!GRABBING.on || !run.current?.lift)) {
+      // (walked out from under the pointer held still (it's looked under again only as the pointer moves): its glow, the hand and its tag
+      // down till it's back under it)
+      const under = pointed.current && underPointer(three.camera, three.pointer)
+      const on = under && canLift(run.current)
+      if (on !== shownGrab.current) grab(on)
+      if (pointed.current && !GRABBING.on && under !== tagUp.current) {
+        tagUp.current = under
+        if (under) {
+          aimTip({ eventObject: fig.hit, camera: three.camera, nativeEvent: { target: overEl.current } as unknown as Event })
+          setTip({ title: CAT_TIP_TITLE, hint: hint.current + (canLift(run.current) ? LIFT_HINT : '') })
+        } else setTip(null)
+      }
+    }
+    if (took.current && !run.current) { took.current = false; hand.current.off?.() }
     if (nextAt.current === null) nextAt.current = now + FIRST_CAT[0] + Math.random() * (FIRST_CAT[1] - FIRST_CAT[0])
     if (!run.current) {
       // (item 1208: none while two are fighting out there, nor for a while after; item 1225: none while the plate's left out there for him
@@ -1360,6 +1858,10 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     r.t += dt
     r.bolt += dt
     r.gkT += dt
+    // (item 1376: taken up in the player's hand: that, and nothing else, till it's down and on its way again (let go before the frame came,
+    // not taken up))
+    if (took.current && !r.lift) { took.current = false; if (hand.current.on) takeUp(r, three.camera) }
+    if (r.lift) { liftOn(r, r.lift, Math.min(dt0, 0.05), dt, three.camera, three.gl.domElement); return }
     // (where the people out front are (every few frames): their boxes' middles in the floor's frame)
     looked.current -= dt0
     if (looked.current <= 0) {
@@ -1509,7 +2011,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
       if (next === 'out' || next === 'leave') {
         setWay(r, wayFromShelter(street, sh.face), false, true)
         r.shelter = null; r.hurry = next === 'leave'; r.doing = r.hurry ? 'trot' : 'walk'; r.pace = r.hurry ? 1 : OUT_PACE
-        tip.current = nameOver(CAT_TIP_TITLE, catTipHint(r.v.coat))
+        hint.current = catTipHint(r.v.coat)
       } else if (next !== sh.stage) { sh.stage = next; sh.t = 0 }
     }
     // (on along its way, at its pace; at a stop (going its first way), stopped there)
@@ -1545,7 +2047,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
       if (r.shelter?.stage === 'go' && s >= r.total) {
         s = r.total
         r.doing = 'shelter'; r.shelter.stage = 'turn'; r.shelter.t = 0
-        tip.current = nameOver(CAT_TIP_TITLE, catTipDry(r.v.coat))
+        hint.current = catTipDry(r.v.coat)
       }
       r.s = s
       r.ph = (r.ph + (v * dt) / (gk === 'gallop' ? GALLOP_STRIDE : gk ? TROT_STRIDE : STRIDE)) % 1
@@ -1582,6 +2084,10 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     // (item 1281: a way made again from where it was not faded in at its start; one to the eave not faded out at its end)
     const f = Math.min(1, Math.max(0, Math.min(r.fadeIn ? r.s : FADE_LEN, r.fadeOut ? r.total - r.s : FADE_LEN) / FADE_LEN))
     fig.mat.opacity = f
+    // (item 1376: lit under the pointer, drawn in its glowing copy: faded as it is)
+    const bm = fig.body.material as THREE.Material
+    if (bm !== fig.mat) bm.opacity = f
+    fadeNow.current = f
     if (fig.ink) { fig.ink.userData.fade = f; fig.ink.visible = f > 0.04 }
     if (!root.visible) { root.visible = true; fig.hit.raycast = THREE.Mesh.prototype.raycast }
     // (its pose: what it's doing, eased into)
