@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import * as THREE from 'three'
 import { feature, scenario } from './bdd'
-import { aisleSqueeze, squeezeBy, squeezePath, SERVER_HALF } from '@/shops/grill/guestbar/aisle'
+import { aisleSqueeze, measureWall, squeezeBy, squeezePath, SERVER_HALF, type WallKeep, wallClear } from '@/shops/grill/guestbar/aisle'
 import type { Counter } from '@/shops/grill/bar'
 
 // (item 857: the first counter's aisle by the cats' stand, as it stands (tests/e2e/_wall856.mjs, the bar's frame, the first counter's terms):
@@ -78,6 +78,52 @@ feature('走道的收窄只在貓台那一段（第 1462 項）', () => {
     then('沿著走道每走 2 公分，最多多收 1 公分', (w) => {
       let was = 0
       for (let a = 2; a > -3; a -= 0.02) { const by = squeezeBy(w.zones as ReturnType<typeof aisleSqueeze>, a, LINE); expect(Math.abs(by - was)).toBeLessThan(0.01); was = by }
+    })
+  })
+})
+
+// (item 1494: the genkan's shoe cupboard, on along the wall from the waiting bench (tests/e2e/_reach1494.mjs, the bar's frame): its face at -1.384, 2.445 to 3.303
+// along, its top 0.432 up; the genkan's way 0.31 off its face, on the aisle's line. A piece as measureWall finds it: a box in a group named for it in edit mode)
+const piece = (id: string, a0: number, a1: number, back: number, front: number, y0: number, y1: number) => {
+  const g = new THREE.Group(), m = new THREE.Mesh(new THREE.BoxGeometry(a1 - a0, y1 - y0, front - back))
+  m.position.set((a0 + a1) / 2, (y0 + y1) / 2, (back + front) / 2)
+  g.userData.editId = id
+  g.add(m)
+  return g
+}
+const measured = () => {
+  const scene = new THREE.Scene(), frame = new THREE.Object3D()
+  scene.add(frame, piece('shoecab', 2.445, 3.303, -1.607, -1.384, -0.093, 0.432), piece('bench', 1.08, 2.2, -1.62, -1.308, 0, 0.38))
+  scene.updateMatrixWorld(true)
+  const keep: WallKeep = { at: 0, boxes: [], roots: new Map(), sig: NaN, full: 0, looked: -1e9 }
+  measureWall(scene, frame, C, keep)
+  return keep.boxes
+}
+/** a customer's half width (GuestBar3D's CROWD_R / 2) */
+const CROWD_HALF = 0.19
+const cabOf = (boxes: WallKeep['boxes']) => boxes.find((b) => b.a0 > 2.4)!
+
+feature('讓路時離鞋櫃的距離把手、頭、書包都算進去（第 1494 項）', () => {
+  scenario('量牆邊的東西時，鞋櫃記下要讓開整個人，長凳只讓開身體', ({ given, then, and }) => {
+    given('玄關的鞋櫃（含上面的花）與候位長凳', (w) => { w.boxes = measured() })
+    then('鞋櫃：被推過去的客人，身體中心離櫃門面至少 0.37（垂著的手、前傾的頭、書包最遠離中心 0.35，再留 2 公分）', (w) => {
+      const cab = cabOf(w.boxes as WallKeep['boxes'])
+      expect(cab.front).toBeCloseTo(-1.384, 3)
+      expect(wallClear(cab, CROWD_HALF) - cab.front).toBeCloseTo(0.37, 6)
+    })
+    and('長凳那段對面就是椅背（只隔 0.52），照舊只讓開身體：0.21', (w) => {
+      const bench = (w.boxes as WallKeep['boxes']).find((b) => b.a1 < 2.3)!
+      expect(bench.front).toBeCloseTo(-1.308, 3)
+      expect(wallClear(bench, CROWD_HALF) - bench.front).toBeCloseTo(0.21, 6)
+    })
+    and('外場的半寬（0.22，已含走路時垂在外面的手）在鞋櫃前也是 0.37，手不算兩次', (w) => {
+      expect(wallClear(cabOf(w.boxes as WallKeep['boxes']), SERVER_HALF) - cabOf(w.boxes as WallKeep['boxes']).front).toBeCloseTo(0.37, 6)
+    })
+  })
+  scenario('玄關走道上走路的人不會因此被拉離自己的路（鞋櫃那段不收窄）', ({ given, then }) => {
+    given('貓台、長凳與鞋櫃都量進去', (w) => { w.zones = aisleSqueeze([...WALL, cabOf(measured())], LINE, STOOLS, CROWD_HALF) })
+    then('走在玄關的走道中線上（離櫃門 0.31）的人不往吧台側拉', (w) => {
+      for (const a of [2.5, 2.9, 3.3]) expect(squeezeBy(w.zones as ReturnType<typeof aisleSqueeze>, a, LINE)).toBe(0)
     })
   })
 })

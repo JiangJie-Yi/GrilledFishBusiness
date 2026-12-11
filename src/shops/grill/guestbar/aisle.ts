@@ -8,9 +8,19 @@ import { type Counter } from '@/shops/grill/bar'
 const WALL_PIECES = ['bench', 'bench2', 'kabutostand', 'kabuto', 'doorcats', 'owncat', 'koban', 'doorcat0', 'doorcat1', 'doorcat2', 'doorcat3', 'shoecab', 'doorbamboo']
 /** one this far in behind a piece's front, by their own way, isn't before it (it's been moved by hand to the way's other side) */
 export const WALL_PAST = 0.3
+/** (item 1494) the pieces kept clear of all of one stepped aside by them, not only of their body: how far out from their middle the furthest of them comes (`reach`, the
+ * bar's measure), their hands hanging at their sides as they stand (0.32 to 0.35), the head leant forward as they walk (to 0.34), a child's school bag (to 0.30). By the
+ * shoe cupboard (and the flowers on it, in its group) people stand side on and back to it, in line for the till, waiting for the step, stepping aside for one at a cubby,
+ * and there's room across the genkan for it: kept a body's width off it, those pushed over to it put their hands into it and its cubbies to 0.11 (their doors, 0.07),
+ * their backs and bags to 0.11 (a cubby's door, 0.18), their heads into the flowers to 0.14 (tests/e2e/_reach1494.mjs, four runs). By the benches and the cats' stand
+ * the stools' backs are 0.52 across from them: room for a body and no more */
+const WALL_REACH: Record<string, number> = { shoecab: 0.35 }
 const WALL_V = new THREE.Vector3(), WALL_INV = new THREE.Matrix4()
 /** (and where they stood when last measured, `sig`; when that was, `full`; when those not found were last looked for, `looked`) */
-export type WallKeep = { at: number; boxes: { a0: number; a1: number; front: number }[]; roots: Map<string, THREE.Object3D>; sig: number; full: number; looked: number }
+export type WallKeep = { at: number; boxes: { a0: number; a1: number; front: number; reach?: number }[]; roots: Map<string, THREE.Object3D>; sig: number; full: number; looked: number }
+/** (item 1494) how far from a piece's front (lay, toward the aisle) the middle of one `half` across is kept, stepped aside by it or walking by it drawn in: just short of
+ * touching it, 2 cm; their body's half width, or all of them by those that reach further (WALL_REACH) */
+export const wallClear = (b: WallKeep['boxes'][number], half: number) => b.front + Math.max(half, b.reach ?? 0) + 0.02
 /**
  * Each of WALL_PIECES' footprints in the first counter's frame (item 193), from its own meshes' vertices between the floor and a body's
  * shoulders: along the counter from its middle (`a0` to `a1`), and how far toward the aisle its front comes (`front`, lay). Measured now and
@@ -61,7 +71,7 @@ export function measureWall(scene: THREE.Object3D, frame: THREE.Object3D, c: { a
         if (ly > front) front = ly
       }
     })
-    if (front > -Infinity) keep.boxes.push({ a0, a1, front })
+    if (front > -Infinity) keep.boxes.push({ a0, a1, front, reach: WALL_REACH[id] ?? 0 })
   }
 }
 /** a server's half width (their round body; their hands hanging out past it as they walk): the bar's measure */
@@ -82,7 +92,7 @@ type Squeeze = { a0: number; a1: number; lay: number }
 export function aisleSqueeze(boxes: WallKeep['boxes'], line: number, stools: number, half: number): Squeeze[] {
   const out: Squeeze[] = []
   for (const b of boxes) {
-    const clear = b.front + half + 0.02
+    const clear = wallClear(b, half)
     if (clear <= line + 0.01) continue
     const lay = Math.min(clear, (b.front + stools) / 2)
     if (lay > line + 0.01) out.push({ a0: b.a0 - half, a1: b.a1 + half, lay })
