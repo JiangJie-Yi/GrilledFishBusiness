@@ -23,6 +23,8 @@ import { activityOf } from '@/data/staff'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { FigureHit } from './FigureHit'
 import { FAN_FLICK, FAN_TILT, UCHIWA_URL, fanStroke, uchiwaInHand } from './uchiwa'
+import { WAIST_BEAT } from '@/game/service/barCloth'
+import { CLOTH_SHAPE, FLAT_UNDER, WAIST, makeCloth, setCloth, type ClothMesh, type HeldCloth, type WaistPlace } from '@/scene/props/clothShapes'
 import { tick } from '@/scene/kit/speed'
 import type { DormDoing } from '@/game/staff/dormTv'
 
@@ -102,10 +104,16 @@ const OWNER_TOP = new THREE.Vector3()
  */
 const WIPE_POSE = { right: new THREE.Vector3(), left: new THREE.Vector3() }
 const WIPE_AT = new THREE.Vector3()
-export function floorWipePose(at: THREE.Vector3) {
+/** (item 1407) `fetch`: the right hand's that far over to the dustpan put down beside them, for the floor's cloth over its back (taken off it before the
+ * wiping, laid back over it after) */
+export function floorWipePose(at: THREE.Vector3, fetch = 0) {
   // (the palm a hand's thickness over the cloth (item 1328: 0.03, a server's palm 0.4 cm into the boards under it))
   WIPE_POSE.right.set(at.x, at.y + 0.036, at.z)
   WIPE_POSE.left.set(-0.13, 0.3, 0.36)
+  if (fetch > 0) {
+    WIPE_POSE.right.lerp(PAN_CLOTH, fetch)
+    WIPE_POSE.right.y += 0.05 * Math.sin(Math.PI * Math.min(1, fetch))
+  }
   return WIPE_POSE
 }
 /** how far out in front of their feet the hand broom's straw tip sweeps (the figure's upright frame): where they stand for glass on the floor is
@@ -226,6 +234,8 @@ function levelIn(holder: THREE.Object3D | null, out: THREE.Quaternion) {
 /** (item 1304) where the pan and the broom are put down while whoever swept wipes the floor after (their upright frame): on the floor at
  * their left, a little before them, clear of their knee and their left hand on it */
 const SET_DOWN = new THREE.Vector3(-0.3, 0.003, 0.3)
+/** (item 1407) and the hand on the cloth over its back there */
+const PAN_CLOTH = new THREE.Vector3(SET_DOWN.x - 0.033, 0.1, SET_DOWN.z - 0.05)
 /**
  * (item 1304) the dustpan and the hand broom as their holder's userData has them (hand positions in the frame they're drawn in): swept with
  * (`sweep`: the broom in the pose, the pan on the floor before them); put down beside them while they wipe the floor after (`broomDown`);
@@ -275,6 +285,62 @@ function poseSweepSet(broom: THREE.Object3D, pan: THREE.Object3D, job: SweepJob 
   broom.position.lerpVectors(SET_HANG, SET_B, e)
   broom.quaternion.copy(SET_LEVEL).slerp(SET_Q, e)
 }
+const HOME_P = new THREE.Vector3(), HOME_Q = new THREE.Quaternion(), HELD_P = new THREE.Vector3(), HELD_Q = new THREE.Quaternion(), HELD_SWAY = new THREE.Quaternion()
+/**
+ * (item 1407, the owner's 「這裡放掛勾，掛幾條抹布，都從這拿…」) a cloth of theirs (scene/props/clothShapes) where their hands are drawn this frame: `k` of the way
+ * from where it's kept (HOME_P, HOME_Q, as the shape `home`) to the right hand's middle, level there however they lean, its front to them; soaked
+ * or wrung, half way between the two hands; swinging `sway` as it hangs
+ */
+function poseHeld(c: ClothMesh, held: HeldCloth, k: number, home: number, hand: THREE.Vector3, other: THREE.Vector3, sway: number) {
+  const both = Math.min(1, held.soak + held.roll), hang = Math.max(0, 1 - held.flat - both), m = c.mix
+  m.fill(0)
+  m[home] = 1 - k
+  m[CLOTH_SHAPE.hung] = k * hang
+  m[CLOTH_SHAPE.flat] = k * held.flat
+  m[CLOTH_SHAPE.soak] = k * held.soak
+  m[CLOTH_SHAPE.roll] = k * held.roll
+  setCloth(c, held.used, held.wet)
+  c.mesh.position.copy(HOME_P)
+  c.mesh.quaternion.copy(HOME_Q)
+  if (k <= 0) return
+  HELD_Q.setFromAxisAngle(UP_Y, Math.PI + held.turn).premultiply(HELD_SWAY.setFromAxisAngle(X_AXIS, sway * hang)).premultiply(levelIn(c.mesh.parent, SET_LEVEL))
+  c.mesh.position.lerp(HELD_P.copy(hand).lerp(other, both / 2), k)
+  c.mesh.quaternion.slerp(HELD_Q, k)
+}
+/** (item 1407) the floor's cloth lying flat on it: its middle this far over where they wipe (the hand's shape's own middle is its palm's) */
+const FLOOR_CLOTH = FLAT_UNDER + 0.003
+const FLOOR_P = new THREE.Vector3(), FLOOR_AT = new THREE.Vector3()
+/** (item 1407) the floor's cloth: over the back of their dustpan, in their right hand (`hand`), flat on the floor under it as they wipe (`wipeAt`) */
+function poseFloorCloth(c: ClothMesh, held: HeldCloth, pan: THREE.Object3D, wipeAt: [number, number, number] | undefined, hand: THREE.Vector3) {
+  HOME_P.copy(pan.position)
+  HOME_Q.copy(pan.quaternion)
+  FLOOR_P.copy(hand)
+  if (wipeAt && held.flat > 0) FLOOR_P.lerp(FLOOR_AT.set(wipeAt[0], wipeAt[1] + FLOOR_CLOTH, wipeAt[2]), held.flat)
+  poseHeld(c, held, pan.visible ? smooth01(held.k) : 1, CLOTH_SHAPE.pan, FLOOR_P, FLOOR_P, 0)
+}
+/** (item 1407) the right hand `k` of the way to the cloth at their waist: in to their side first, round them, and down to it last, so it goes neither through
+ * the bar's edge before them nor through them */
+function toWaist(hand: THREE.Object3D, w: WaistPlace, k: number) {
+  const p = hand.position, a0 = Math.atan2(p.x, p.z), r0 = Math.hypot(p.x, p.z), e = smooth01(k)
+  const a = a0 + (w.round - a0) * e, r = r0 + (w.out - r0) * smooth01(k / 0.6)
+  p.set(Math.sin(a) * r, p.y + (w.up - p.y) * smooth01((k - 0.45) / 0.55), Math.cos(a) * r)
+  hand.rotation.x *= 1 - e
+}
+/** (item 1407) and wherever it's got to on the way (limitHand keeps it back, still up by their head with the rest of it behind them already): no nearer them than
+ * at their waist, that much further out by their head. `y`, the height it's really at: where it's going too, before limitHand (pushed out only after, it used up what
+ * it may go in a short frame going in again, and stayed up there) */
+const HEAD_CLEAR = 0.065
+function offHead(p: THREE.Vector3, w: WaistPlace, k: number, y: number) {
+  const r = Math.hypot(p.x, p.z), least = w.out + HEAD_CLEAR * smooth01((y - 0.42) / 0.14)
+  if (r >= least || r < 1e-6) return
+  const by = 1 + (least / r - 1) * smooth01(k / 0.2)
+  p.x *= by
+  p.z *= by
+}
+/** (item 1407) the hand this near the cloth at their waist, it's at it; not there this long after it should be (s of the game's), the cloth's gone over anyway */
+const CLOTH_NEAR = 0.15, CLOTH_LATE = 0.5
+/** (item 1407) wringing a cloth out over the sink: each hand at its end of it, up out of the water */
+const WRING_AT = new THREE.Vector3(0.095, 0.73, 0.57), WRING_V = new THREE.Vector3()
 /** the broom, made over for the room (its toon light; its straw, bamboo and cord as they're made), a copy for each who might hold it, hidden */
 function makeBroom(src: THREE.Object3D) {
   const r = src.clone(true)
@@ -303,9 +369,12 @@ export function SweepBroom({ lean = SWEEP_LEAN.server, owner = false }: { lean?:
   const broom = useMemo(() => (owner ? makeHandBroom() : makeBroom(gltf.scene)), [gltf, owner])
   // (the owner's dustpan, held flat on the floor in his left hand while he sweeps)
   const pan = useMemo(() => (owner ? makeDustpan() : null), [owner])
+  // (item 1407: and the floor's cloth over its back)
+  const cloth = useMemo(() => (owner ? makeCloth('floor') : null), [owner])
+  useEffect(() => () => cloth?.mesh.geometry.dispose(), [cloth])
   const g = useRef<THREE.Group>(null)
   useFrame(() => {
-    let job: (SweepJob & { handsAt?: { left: THREE.Vector3; right: THREE.Vector3 } }) | undefined
+    let job: (SweepJob & { handsAt?: { left: THREE.Vector3; right: THREE.Vector3 }; floorCloth?: HeldCloth; floorWipe?: number; wipeAt?: [number, number, number] }) | undefined
     for (let q = g.current?.parent ?? null, k = 0; q && k < 4; q = q.parent, k++) if ('broom' in q.userData) { job = q.userData; break }
     if (!pan) { poseBroom(broom, job?.sweep, !!job?.broom, null, lean, owner); return }
     // (item 1304: the owner's hands where his job puts them (ownerWalker: at once, his palms on its places), or where they rest; the pan in his
@@ -314,8 +383,13 @@ export function SweepBroom({ lean = SWEEP_LEAN.server, owner = false }: { lean?:
     if (at && me) { me.updateWorldMatrix(true, false); me.worldToLocal(OWNER_HAND_L.copy(at.left)); me.worldToLocal(OWNER_HAND_R.copy(at.right)) }
     else { OWNER_HAND_L.copy(REST.L); OWNER_HAND_R.copy(REST.R) }
     poseSweepSet(broom, pan, job, OWNER_HAND_L, OWNER_HAND_R)
+    if (cloth) {
+      const held = job?.floorCloth, wipe = job?.floorWipe !== undefined ? job.wipeAt : undefined
+      cloth.mesh.visible = !!held
+      if (held) poseFloorCloth(cloth, held, pan, wipe, wipe ? floorWipePose(WIPE_AT.set(...wipe), held.at).right : OWNER_HAND_R)
+    }
   })
-  return <group ref={g}><primitive object={broom} />{pan && <primitive object={pan} />}</group>
+  return <group ref={g}><primitive object={broom} />{pan && <primitive object={pan} />}{cloth && <primitive object={cloth.mesh} />}</group>
 }
 /** the broom posed: swept (`sweep` seconds in), carried (by `hand`, or at the side), or put away */
 function poseBroom(broom: THREE.Object3D, sweep: number | undefined, carried: boolean, hand: THREE.Object3D | null, lean = SWEEP_LEAN.server, owner = false) {
@@ -628,6 +702,8 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVa
     for (const p of pieces) if (p.bone === 0) { p.geo.computeBoundingBox(); lo = Math.min(lo, p.geo.boundingBox!.min.y); hi = Math.max(hi, p.geo.boundingBox!.max.y) }
     const wy = lo + STOOP_AT * (hi - lo), band = STOOP_BAND * (hi - lo)
     waist.position.set(0, wy, 0)
+    // (item 1407: for the cloth tucked in there, to go with it as they stoop)
+    waist.userData.band = band
     for (const n of ['eyes', 'glasses'] as const) { const g = bones[BONES.indexOf(n)]; g.position.y -= wy; waist.add(g) }
     const wb = BONES.indexOf('waist')
     for (const p of pieces) if (p.bone === 0) p.blend = { bone: wb, w: (_x, y) => smooth01((y - (wy - band)) / (2 * band)) }
@@ -855,6 +931,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   const heldAs = useRef(false)
   /** (item 689) where each hand was drawn last frame (their own frame), for how far it may go in this one */
   const handWas = useRef({ L: new THREE.Vector3(), R: new THREE.Vector3(), set: false })
+  /** (item 1407) how far their bar cloth's gone over from their waist to their hand as it's drawn (under 0: not drawn), and how long it's waited there for the hand */
+  const clothAt = useRef({ k: -1, late: 0 })
   /** their face's life (game/faceLife, item 368), and which way they faced last frame (for the eyes to go first where they're turning) */
   const life = useRef<FaceLife | null>(null)
   const yawWas = useRef(0)
@@ -884,6 +962,14 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   const broom = useMemo(() => makeHandBroom(), [])
   const pan = useMemo(() => makeDustpan(), [])
   useEffect(() => { fig.root.add(broom, pan); return () => { fig.root.remove(broom, pan) } }, [fig, broom, pan])
+  // (item 1407: a server's cloths, the bar's and the floor's, put away till they have one (in the scene from the first, hidden, as the broom is))
+  const cloths = useMemo(() => (role === 'server' ? { table: makeCloth('table'), floor: makeCloth('floor') } : null), [role])
+  useEffect(() => {
+    if (!cloths) return
+    const { table, floor } = cloths
+    fig.root.add(table.mesh, floor.mesh)
+    return () => { fig.root.remove(table.mesh, floor.mesh); table.mesh.geometry.dispose(); floor.mesh.geometry.dispose() }
+  }, [fig, cloths])
   useFrame((_, delta) => {
     const dt = tick(delta)
     const t = (clock.current += dt)
@@ -987,6 +1073,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       broomLay?: number; panTip?: number; broomDown?: boolean
       /** wiping the floor (item 164): how long at it, and where the cloth is in their own upright frame */
       floorWipe?: number; wipeAt?: [number, number, number]
+      /** (item 1407) the cloths they have: the bar's, tucked in at their waist or in their right hand; the floor's, over the back of their dustpan or in it; how
+       * far what they wash is being wrung out between their hands (0 .. 1) */
+      cloth?: HeldCloth; floorCloth?: HeldCloth; wring?: number
       /** both hands where a job wants them, in the world (item 177: on the open sake bottle as it's poured, a tokkuri, a cup) */
       handsAt?: { left: THREE.Vector3; right: THREE.Vector3 }
       /** (item 1212) `left` to the -x hand and `right` to the +x one whatever their places, not each to the hand on its side: the second
@@ -1247,7 +1336,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       if (!hand) continue
       // (wiping the floor: the right hand on the cloth, going round with it, the left on the knee)
       if (job?.floorWipe !== undefined) {
-        const p = floorWipePose(WIPE_AT.set(...(job.wipeAt ?? [0.05, 0.004, 0.62])))
+        const p = floorWipePose(WIPE_AT.set(...(job.wipeAt ?? [0.05, 0.004, 0.62])), job.floorCloth?.at)
         hand.position.copy(sd > 0 ? p.right : p.left)
         hand.rotation.set(sd > 0 ? -1.2 : -0.5, 0, 0)
         continue
@@ -1348,6 +1437,11 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         // down at the knees, on the floor as seen; 0.36 out, they stopped at the counter's front edge)
         hand.position.set(sd * 0.1 + Math.sin(k) * (sd > 0 ? 0.07 : 0.02), 0.64 + (sd > 0 ? Math.abs(Math.sin(k * 0.5)) * 0.03 : 0), 0.6 + Math.cos(k) * (sd > 0 ? 0.04 : 0.01))
         hand.rotation.x = -0.9
+        // (item 1407: a cloth wrung out: up out of the water by its two ends, twisted one against the other, a squeeze and another)
+        if (job.wring) {
+          hand.position.lerp(WRING_V.set(sd * WRING_AT.x, WRING_AT.y, WRING_AT.z), job.wring)
+          hand.rotation.x += sd * job.wring * (0.5 + 0.28 * Math.sin(t * 13))
+        }
       }
       if (cook && fanning.current && sd > 0) {
         // (item 1135: the hand low out in front over the fire, the forearm going a little down and in with each flick of the fan (it was
@@ -1385,6 +1479,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       }
       if (fig.handL) fig.handL.position.x += (ONE_HOLD_X - fig.handL.position.x) * k
     }
+    // (item 1407: the right hand to the cloth at their waist, drawn out of it or tucked back in, whatever else it's at; from as far off as the tray's other side
+    // limitHand has it there a moment late: it stays till the cloth's gone over, and goes on from there)
+    const tucked = who.female ? WAIST.f : WAIST.m, toCloth = !job?.cloth ? 0 : clothAt.current.late > 0 ? 1 : Math.min(1, job.cloth.at)
+    if (fig.handR && toCloth > 0.001) { toWaist(fig.handR, tucked, toCloth); offHead(fig.handR.position, tucked, toCloth, handWas.current.R.y) }
     // (item 689: no hand across more than HAND_SPEED of their own frame a second (the game's): a pose put on at once (the scrub at the sink,
     // a stretch, the board's), a reach eased in a frame or two at double speed in a slow frame, and a hand went a metre in one frame (a
     // reach to a plate 1.07, the plater's 0.97, the scrub 0.72); a hand moving as it should (the scrub's own round 2.2, the knife 0.6) is
@@ -1393,6 +1491,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // metre in a frame; kept to it the way up first or out first, it keeps clear of a counter's edge as the reach itself does)
     if (fig.handL) limitHand(fig.handL, handWas.current.L, handWas.current.set, dt)
     if (fig.handR) limitHand(fig.handR, handWas.current.R, handWas.current.set, dt)
+    if (fig.handR && toCloth > 0.001) { offHead(fig.handR.position, tucked, toCloth, fig.handR.position.y); handWas.current.R.copy(fig.handR.position) }
     handWas.current.set = true
     if (fig.fan && fig.handR) {
       const shown = cook && fanning.current
@@ -1406,6 +1505,32 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (a server's broom: swept, or carried at their side in their right hand, there and back; their tray put by meanwhile)
     // (item 1304: the pan carried in the left hand as the broom is in the right, both taken up off the stock room's stand and put back there)
     poseSweepSet(broom, pan, job, fig.handL?.position ?? REST.L, fig.handR?.position ?? REST.R)
+    if (cloths) {
+      // (item 1407: their cloths, where their hands are now; the bar's tucked in at their waist, swinging out a little from it as they walk; stooped, up with
+      // the belt it's in (as much of the waist's turn as their clothes take there) and a little further out from them, hanging straight still)
+      const held = job?.cloth, floor = job?.floorCloth, b = fig.waist, handR = fig.handR?.position ?? REST.R
+      cloths.table.mesh.visible = !!held
+      if (!held) { clothAt.current.k = -1; clothAt.current.late = 0 }
+      if (held) {
+        HOME_P.copy(tucked.at)
+        HOME_Q.setFromAxisAngle(UP_Y, tucked.turn).multiply(HELD_SWAY.setFromAxisAngle(X_AXIS, -0.06 * walk * (0.5 + 0.5 * Math.sin(ph * 2))))
+        if (b && bend.current > 0.001) {
+          const band = (b.userData.band as number | undefined) ?? 0.07, y = tucked.at.y - b.position.y, z = tucked.at.z, c = Math.cos(b.rotation.x), s = Math.sin(b.rotation.x)
+          const on = smooth01((y + band) / (2 * band)), out = 0.0065 * down
+          HOME_P.x += Math.sin(tucked.turn) * out
+          HOME_P.y += on * (y * c - z * s - y)
+          HOME_P.z += on * (y * s + z * c - z) + Math.cos(tucked.turn) * out
+        }
+        // (gone over only with the hand at it: the hand late, it flew a forearm's length to it)
+        const c = clothAt.current, most = (2 * dt) / WAIST_BEAT.grab
+        if (c.k < 0) c.k = held.k
+        else if (c.late > CLOTH_LATE || handR.distanceTo(HOME_P) < CLOTH_NEAR) c.k += Math.max(-most, Math.min(most, held.k - c.k))
+        c.late = Math.abs(held.k - c.k) < 1e-4 ? 0 : c.late + dt
+        poseHeld(cloths.table, held, smooth01(c.k), who.female ? CLOTH_SHAPE.waistF : CLOTH_SHAPE.waistM, handR, fig.handL?.position ?? REST.L, 0.12 * walk * Math.sin(ph))
+      }
+      cloths.floor.mesh.visible = !!floor
+      if (floor) poseFloorCloth(cloths.floor, floor, pan, job?.floorWipe !== undefined ? job.wipeAt : undefined, handR)
+    }
     // (nor while they're down wiping the floor)
     // (nor while both hands are at a job (pouring the sake, item 177))
     // (nor while they're on an errand (GuestBar3D's trayDown: the till, the skewers, the sink, sweeping up): the tray's put down for it, picked

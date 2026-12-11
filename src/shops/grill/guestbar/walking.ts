@@ -36,6 +36,9 @@ export const rampedAlong = (t: number, len: number) => Math.min(len, t < SERVER_
 // second: about a walk), the fastest anyone walks (a quicker move between two frames is a leap, a phase begun elsewhere, not a walk))
 export const AHEAD_S = 0.6, ASIDE_V = 1.5, WALK_MOST = 3.2
 export const STOCKER_KEY = -99
+/** (item 1407) one of the floor's staff in the stock room's lane, or at its doorway (GuestBar3D's, each frame): the stock keeper waits for them on his way back
+ * into it (game/staff/storeLane) */
+export const LANE_TAKEN = { on: false }
 /** (item 659) the owner among those stepping aside for each other (he keeps to his way), and his place this frame, the bar's frame */
 export const BOSS_KEY = -98
 export const BOSS_AT = new THREE.Vector3()

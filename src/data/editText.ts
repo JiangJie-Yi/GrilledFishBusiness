@@ -268,6 +268,7 @@ export const EDIT_TEXT = {
 const PIECES_JA: Record<string, string> = {
   油炸台: 'フライヤー台',
   掃地用具: '掃除道具',
+  抹布掛勾: '布巾掛け',
   瓦斯爐: 'カセットコンロ',
   貓咪掛鐘: '三毛猫の掛け時計',
   高級酒吊棚: '高級酒の吊り棚',
@@ -293,6 +294,7 @@ const PIECES_JA: Record<string, string> = {
 const PIECES_EN: Record<string, string> = {
   油炸台: 'Frying station',
   掃地用具: 'Sweeping kit',
+  抹布掛勾: 'Cloth hooks',
   瓦斯爐: 'Gas stove',
   貓咪掛鐘: 'Calico cat wall clock',
   高級酒吊棚: 'Premium liquor shelf',

@@ -182,6 +182,8 @@ export const TRAY_ERRANDS = new Set(['tidyGo', 'tidy', 'washGo', 'wash', 'handGo
   'skSinkGo', 'skWash', 'skHolderGo', 'skPut', 'tillGo', 'tillAt', 'sweepGo', 'sweepLook', 'sweep', 'wipeFloor', 'prepGo', 'prepWipe', 'prepPass', 'prepLay', 'closeGo', 'closeTake',
   // (item 1304: to the sweeping things in the stock room and back with them)
   'kitGo', 'kitWait', 'kitIn', 'kitTake', 'kitHold', 'kitDump', 'kitPut',
+  // (item 1407: with the floor's cloth; and their own for the bar washed at the sink, hung up on the stock room's hooks, a dry one taken)
+  'kitCloth', 'kitHang', 'clothSinkGo', 'clothWash', 'clothGo', 'clothWait', 'clothIn', 'clothHook',
   // (items 1299, 1303: to a drink lying on the floor, taken up, carried to its fridge in the right hand and put back; or, no room in either
   // fridge, into the stock room with it, item 1299)
   'strayGo', 'strayUp', 'strayCarry', 'strayPut', 'strayStowGo', 'strayStowWait', 'strayStowIn', 'strayStow',

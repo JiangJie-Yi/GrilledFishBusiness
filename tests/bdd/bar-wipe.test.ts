@@ -2,7 +2,7 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import {
   BAR_APART, BEHIND, BY_BAR, CLEAR_BEAT, CLEAR_LEN, HAND_UP, PAIR_BY, PAIR_FROM, PAPER_BY, PAPER_FROM, PASS, PUT, ROUND_UP, SIDE_WALK, SQUARE_BACK, STROKE_BOW, STROKE_REACH, STROKES,
-  clearAt, clearStart, handLow, holdBehind, newClothAt, pairOut, paperDown, passHand, passNext, passSpeed, passStart, passStroke, putAt, putOver, putUp, roundUp, sidePace, slowIn,
+  CLOTH_IN, CLOTH_OUT, clearAt, clearStart, clothInHand, handLow, holdBehind, newClothAt, pairOut, paperDown, passHand, passNext, passSpeed, passStart, passStroke, putAt, putOver, putUp, roundUp, sidePace, slowIn,
   slowOut, strokeAt, trayFrom, type ClothAt, type WipePass,
 } from '@/game/service/barWipe'
 import type { BarRound } from '@/game/service/barPrep'
@@ -10,7 +10,7 @@ import type { BarRound } from '@/game/service/barPrep'
 // (item 1406, the owner's 「員工在擦桌子時，不是平移，而是有種先進來再出去的感覺」)
 
 /** the cloth as a place is wiped, a hundredth of it at a time */
-const stroke = (tray: number): ClothAt[] => Array.from({ length: 101 }, (_, i) => strokeAt(i / 100, tray, newClothAt()))
+const stroke = (right: number): ClothAt[] => Array.from({ length: 101 }, (_, i) => strokeAt(i / 100, right, newClothAt()))
 /** how many times it turns round along the bar */
 const turns = (at: ClothAt[]) => {
   let n = 0
@@ -72,7 +72,7 @@ function along(per: number[], who: { at: number; from?: number }[], o: { gap?: n
 
 feature('擦吧台：抹布只左右平移，人不會湊進去又退出來', () => {
   scenario('收盤後擦一個座位：抹布左右來回，前後幾乎不動', ({ when, then, and }) => {
-    when('托盤在座位右邊，看抹布擦一遍', (w) => { w.at = stroke(1); w.left = stroke(-1) })
+    when('右手拿抹布擦一遍（右手邊是吧台的這一頭，或另一頭）', (w) => { w.at = stroke(1); w.left = stroke(-1) })
     then('左右各擦到座位中間兩側 17 公分', (w) => {
       const along = (w.at as ClothAt[]).map((a) => a.along)
       expect(Math.min(...along)).toBeCloseTo(-STROKE_REACH, 3)
@@ -88,11 +88,12 @@ feature('擦吧台：抹布只左右平移，人不會湊進去又退出來', ()
       expect((w.at as ClothAt[])[0].across).toBeCloseTo((w.at as ClothAt[])[100].across, 9)
     })
     and('三趟，中間回頭兩次，不是快速抖動', (w) => { expect(turns(w.at)).toBe(STROKES - 1); expect(CLEAR_BEAT.wipe / STROKES).toBeGreaterThan(0.35) })
-    and('從托盤這一側開始，擦到另一頭結束，那隻手接著就在那一頭拿新紙（托盤在左邊就反過來）', (w) => {
-      expect((w.at as ClothAt[])[0].along).toBeGreaterThan(0)
-      expect((w.at as ClothAt[])[100].along).toBeLessThan(0)
-      expect((w.left as ClothAt[])[0].along).toBeLessThan(0)
-      expect((w.left as ClothAt[])[100].along).toBeGreaterThan(0)
+    // (item 1407: the cloth's kept at their waist on their right)
+    and('從左手邊開始，擦到右手邊結束，右手順勢就把抹布塞回腰上', (w) => {
+      expect((w.at as ClothAt[])[0].along).toBeLessThan(0)
+      expect((w.at as ClothAt[])[100].along).toBeGreaterThan(0)
+      expect((w.left as ClothAt[])[0].along).toBeGreaterThan(0)
+      expect((w.left as ClothAt[])[100].along).toBeLessThan(0)
     })
   })
   scenario('收一個座位的順序：盤子先上托盤，擦完才鋪新紙，鋪好紙才擺筷子', ({ then, and }) => {
@@ -101,7 +102,20 @@ feature('擦吧台：抹布只左右平移，人不會湊進去又退出來', ()
       expect(clearStart('paper')).toBeGreaterThanOrEqual(clearStart('wipe') + CLEAR_BEAT.wipe - 1e-9)
     })
     and('筷子在紙鋪平以後才擺', () => { expect(clearStart('lay')).toBeGreaterThanOrEqual(clearStart('paper') + CLEAR_BEAT.paper - 1e-9) })
-    and('抹布先收進手裡，手空了才去鋪紙；紙鋪好、筷子擺好，手都有時間收回來', () => {
+    // (item 1407, the owner's 「這裡放掛勾，掛幾條抹布，都從這拿」: it came out of the palm and went back into it)
+    and('抹布從腰上拿出來、擦完塞回腰上：擦的時候一定在手上，鋪紙以前已經塞好', () => {
+      expect(clothInHand(clearStart('cloth'))).toBe(false)
+      expect(clothInHand(clearStart('cloth') + CLEAR_BEAT.cloth * CLOTH_OUT + 0.001)).toBe(true)
+      for (let p = 0; p <= 1; p += 0.05) expect(clothInHand(clearStart('wipe') + CLEAR_BEAT.wipe * p)).toBe(true)
+      expect(clothInHand(clearStart('paper') + CLEAR_BEAT.paper * CLOTH_IN + 0.001)).toBe(false)
+      expect(CLOTH_IN).toBeLessThanOrEqual(PAPER_FROM)
+    })
+    and('手到腰上再伸到檯面，來得及、不會一閃就到（每一段至少 0.2 秒）', () => {
+      expect(CLEAR_BEAT.cloth * CLOTH_OUT).toBeGreaterThanOrEqual(0.2)
+      expect(CLEAR_BEAT.cloth * (1 - CLOTH_OUT)).toBeGreaterThanOrEqual(0.2)
+      expect(CLEAR_BEAT.paper * CLOTH_IN).toBeGreaterThanOrEqual(0.2)
+    })
+    and('手空了才去鋪紙；紙鋪好、筷子擺好，手都有時間收回來', () => {
       expect(PAPER_FROM).toBeGreaterThan(0)
       expect(PAPER_FROM).toBeLessThan(PAPER_BY)
       expect(PAPER_BY).toBeLessThan(1)
@@ -115,8 +129,8 @@ feature('擦吧台：抹布只左右平移，人不會湊進去又退出來', ()
       expect(pairOut(CLEAR_BEAT.lay * PAIR_BY)).toBeCloseTo(1, 9)
       expect(PAIR_FROM).toBeGreaterThan(0)
     })
-    and('每一步一個接一個，整段 3.35 秒（以前 2.5 秒，其中擦跟鋪紙疊在一起）', () => {
-      expect(CLEAR_LEN).toBeCloseTo(3.35, 9)
+    and('每一步一個接一個，整段 3.92 秒（抹布從腰上拿、塞回去，比憑空出現多 0.57 秒）', () => {
+      expect(CLEAR_LEN).toBeCloseTo(3.92, 9)
       expect(clearAt(clearStart('wipe') - 0.01, 'wipe')).toBe(0)
       expect(clearAt(clearStart('wipe') + CLEAR_BEAT.wipe / 2, 'wipe')).toBeCloseTo(0.5, 9)
       expect(clearAt(CLEAR_LEN, 'lay')).toBeCloseTo(1, 9)

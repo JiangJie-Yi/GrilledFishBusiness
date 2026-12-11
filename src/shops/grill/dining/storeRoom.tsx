@@ -29,6 +29,7 @@ import { CoolPosters } from './coolPosters'
 import { GLOW } from './shrine'
 import { SweepKit } from './sweepKit'
 import { StoreTv } from './storeTv'
+import { ClothHooks } from './clothHooks'
 
 /** the stock room's doorway's frame (items 430): its posts' width in the wall's line, its head's height over the opening */
 export const STORE_POST = STORE.post, STORE_HEAD = 0.07
@@ -916,6 +917,8 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
       {/* (item 1304, the owner's 「角落會放一些掃地用具，給需要的人使用」: the sweeping things in its far corner against its end wall, under its
           lamp: a stand with two sets of a dustpan and a hand broom, and a tin can for what's swept up) */}
       <Movable id="sweepkit" label="掃地用具" ground={0.0065}><SweepKit zw={zE - 0.006} /></Movable>
+      {/* (item 1407, the owner's 「這裡放掛勾，掛幾條抹布，都從這拿，有需要洗滌再從流理台洗完再拿回來晾乾」: the cloths' hooks on the end wall over them) */}
+      <Movable id="clothhooks" label="抹布掛勾"><ClothHooks zw={zE - 0.006} /></Movable>
       {/* (item 1395, the owner's 「增加一台掛壁電視，可以看門口監控。」, his red circle round the corner of its far end wall and the small wall over the
           fridges' backs: a wall TV there on a swivel arm, the front door's security camera's picture on it, its top 5 cm under the walls' rail; its
           cable's cover down to the panelling's rail made for this height, blender/storetv.py's DUCT_TO) */}

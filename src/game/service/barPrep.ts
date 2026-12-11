@@ -57,10 +57,9 @@ export function prepJob(r: BarRound, out: PrepJob): boolean {
 }
 
 /**
- * (items 1273, 1291, the owner's 「抹布都從紅框這個區域拿」 and 「在擦桌子時，不必拿餐墊紙」) In the getting ready the bar's wiped with the cloth
- * alone in hand: a floor server fetches their cloth off the rail on the sink cabinet's end, wipes, hangs it back up, and only then takes the
- * new papers out at their place to lay them (item 1216 had the papers on their left hand all through the wiping). With the cloth in hand: the
- * nearest place not wiped yet, no one else on it; -1 none (the cloth goes back on its rail)
+ * (item 1291, the owner's 「在擦桌子時，不必拿餐墊紙」) In the getting ready the bar's wiped with the cloth alone in hand, and only then are the new papers
+ * taken out at their place to lay them (item 1216 had the papers on their left hand all through the wiping). With the cloth: the nearest place not
+ * wiped yet, no one else on it; -1 none
  */
 export function wipeJob(r: BarRound): number {
   return nearest(r, UNWIPED)
@@ -69,12 +68,21 @@ export function wipeJob(r: BarRound): number {
 export function layJob(r: BarRound): number {
   return nearest(r, TO_LAY)
 }
-/** (items 1273, 1291) what a floor server at their place sets off to do in the getting ready: 'cloth', off to the sink's rail for their cloth
- * (a place still to wipe that no one else is on); 'papers', the new papers taken out to lay (nothing left to wipe that no one's on, a wiped
- * place still bare that no one's on); null, nothing for them yet */
-export function prepStart(r: BarRound): 'cloth' | 'papers' | null {
-  if (nearest(r, UNWIPED) >= 0) return 'cloth'
-  return nearest(r, TO_LAY) >= 0 ? 'papers' : null
+/** (item 1407) how many places still to wipe are worth a trip for a cloth of their own with another server wiping already: of fewer, the other's done
+ * before they're back with it */
+export const CLOTH_WORTH = 3
+/**
+ * (items 1291, 1407, the owner's 「這裡放掛勾，掛幾條抹布，都從這拿」) What a floor server at their place sets off to do in the getting ready: 'wipe', out to the
+ * bar with the cloth at their waist (`has`); 'cloth', to the stock room's pegs for one first (`can`: the way there free just now); 'papers', the new papers
+ * taken out to lay at the places wiped; null, nothing for them yet. `wiping`: another of the floor's at the wiping
+ */
+export function prepStart(r: BarRound, has: boolean, can: boolean, wiping: boolean): 'wipe' | 'cloth' | 'papers' | null {
+  let left = 0
+  for (let s = 0; s < r.seats; s++) if (!r.wiped.has(s) && !r.claimed(s)) left++
+  if (left && has) return 'wipe'
+  if (left && can && (!wiping || left >= CLOTH_WORTH)) return 'cloth'
+  if (nearest(r, TO_LAY) >= 0) return 'papers'
+  return left && can ? 'cloth' : null
 }
 
 /** (item 1238) how long a place's stretch of the aisle takes to sweep (s of the game's) */

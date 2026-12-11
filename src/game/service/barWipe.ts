@@ -56,10 +56,11 @@ export const holdBehind = (ahead: number, inLine: number, waited: number) =>
 /**
  * Clearing a place with the shop open, from their standing at it, their tray down on the bar beside it (s of the shop's): the hand out to the
  * plate; it's lifted over onto the tray, the used paper crumpled up after it by the other (guestbar/paperBall); that put on the plates; the
- * cloth out onto the place by the tray; the place wiped, ending at its far end; the new paper laid; the clean pair set on its rest (that and
- * the paper went down while the cloth was still going over the place)
+ * cloth from their waist (item 1407: their right hand's) out onto the place, to its far end on their left; the place wiped, ending on their right; the
+ * cloth back in at their waist and the new paper laid; the clean pair set on its rest (that and the paper went down while the cloth was still going
+ * over the place)
  */
-export const CLEAR_BEAT = { reach: 0.3, lift: 0.35, set: 0.25, cloth: 0.2, wipe: 1.15, paper: 0.5, lay: 0.6 }
+export const CLEAR_BEAT = { reach: 0.3, lift: 0.35, set: 0.25, cloth: 0.62, wipe: 1.1, paper: 0.7, lay: 0.6 }
 export type ClearStep = keyof typeof CLEAR_BEAT
 const CLEAR_STEPS = Object.keys(CLEAR_BEAT) as ClearStep[]
 /** when a step of it begins */
@@ -72,9 +73,14 @@ export function clearStart(step: ClearStep): number {
 export const clearAt = (t: number, step: ClearStep) => clamp01((t - clearStart(step)) / CLEAR_BEAT[step])
 /** all of it */
 export const CLEAR_LEN = CLEAR_STEPS.reduce((a, s) => a + CLEAR_BEAT[s], 0)
-/** the paper's step: the cloth put away in the hand over the first of it, the new paper down on the place by the second, the hands then drawn
- * back off it; the pair's: the hand at it on the tray by the first of it, it on its rest by the second, the hand back at the tray after */
-export const PAPER_FROM = 0.25, PAPER_BY = 0.9, PAIR_FROM = 0.2, PAIR_BY = 0.72
+/** the cloth's step: their right hand at it at their waist by then, out on the place with it at the end */
+export const CLOTH_OUT = 0.48
+/** the paper's step: the cloth tucked in at their waist by the first of it, the new paper down on the place by the third (from the second: the other hand
+ * has it there, this one back to it), the hands then drawn back off it; the pair's: the hand at it on the tray by the first of it, it on its rest by the
+ * second, the hand back at the tray after */
+export const CLOTH_IN = 0.43, PAPER_FROM = 0.48, PAPER_BY = 0.93, PAIR_FROM = 0.2, PAIR_BY = 0.72
+/** whether the cloth's in their hand, `t` into it all: from its being taken at their waist till it's tucked in there again */
+export const clothInHand = (t: number) => clearAt(t, 'cloth') >= CLOTH_OUT && clearAt(t, 'paper') < CLOTH_IN
 /** how far the new paper's down on the place, `t` into it all: 0 not begun */
 export const paperDown = (t: number) => clamp01((clearAt(t, 'paper') - PAPER_FROM) / (PAPER_BY - PAPER_FROM))
 /** how far from the tray to its rest the clean pair is, `t` since they began to lay it */
@@ -112,13 +118,13 @@ export const STROKE_TURN = 0.1
 /** where the cloth's middle is, and its turn: along the bar, across it (away from the one wiping) */
 export interface ClothAt { along: number; across: number; turn: number }
 export const newClothAt = (): ClothAt => ({ along: 0, across: 0, turn: 0 })
-/** the cloth `p` (0..1) into wiping a place, from its middle: from the end by their tray (`tray`: which way along the bar that is, +1 or -1), side
- * to side, done at the other, the hand there for that end of the new paper */
-export function strokeAt(p: number, tray: number, out: ClothAt): ClothAt {
+/** the cloth `p` (0..1) into wiping a place, from its middle: from the end on their left, side to side, done at the one on their right (`right`: which way
+ * along the bar that is, +1 or -1), by the waist it goes back to (item 1407) */
+export function strokeAt(p: number, right: number, out: ClothAt): ClothAt {
   const a = clamp01(p) * Math.PI * STROKES, s = Math.sin(a)
-  out.along = tray * STROKE_REACH * Math.cos(a)
+  out.along = -right * STROKE_REACH * Math.cos(a)
   out.across = STROKE_BOW * s * s
-  out.turn = tray * STROKE_TURN * s
+  out.turn = -right * STROKE_TURN * s
   return out
 }
 
