@@ -14,7 +14,7 @@ import { LIGHTS_ON } from '@/data/commuteLines'
 import type { Lang } from '@/data/i18n'
 import { lightSwitchSound } from '@/shops/grill/sounds/restroomSound'
 import { doorGoers, faceBy, goBy, goOn, groundOf, offBy, offOf, waitsOutside, type Ground } from './goBy'
-import { GATE_LINES, GATE_TURNS, gatesGo } from '@/game/staff/gateTurn'
+import { GATE_LINES, GATE_TURN, GATE_TURNS, gatesGo } from '@/game/staff/gateTurn'
 
 /** where everyone on their way is just now (the world), and which way they're going, by id (item 1393: `trip`, one of the staff's walk in or out;
  * not the owner's round of the lanterns; `way`, `at`: their way and how far along it they are, the world's, for those stood in it to stand aside) */
@@ -54,6 +54,8 @@ export type Trip = {
   ground?: Ground
   /** (item 1393) coming in: how long (s) they've waited outside the front door for it to be free */
   held?: number
+  /** (item 1459) let on after waiting at one of the bar's gates: how much of getting going again (s) is still to come */
+  gateEase?: number
   /** coming in to a dark shop, the first through the front door goes to the switch by it (the owner's): where they stand at it, where
    * they'll take up their way again (their own frame), where they are just now, how far into pressing it */
   lamp?: { phase: 'to' | 'press' | 'back' | 'done'; at: THREE.Vector3; back: THREE.Vector3; pos: THREE.Vector3; face: number; t: number; pressed: boolean }
@@ -219,7 +221,11 @@ export function tripStep(tr: Trip, dt: number, speed: number, world: (v: THREE.V
   if (tr.dir === 'out' ? atDoor : tr.d < inLen && st === undefined) goOn(ground, dt)
   else by = goBy(ground, tr.d, tr.dir === 'out' ? tr.len - doorLen : tr.len, speed * tr.pace, dt, onTrip)
   // (item 1459: a step outside one of the bar's gates while someone's coming through it the other way, or just ahead the same way)
-  const gate = !GATE_LINES.length || gatesGo(GATE_TURNS, tr.id, ground.way, ground.at, GATE_LINES, tr.d, ground.perM, performance.now() / 1000, dt) ? 1 : 0
+  // (let on after waiting: up to their pace again over a fifth of a second)
+  const through = !GATE_LINES.length || gatesGo(GATE_TURNS, tr.id, ground.way, ground.at, GATE_LINES, tr.d, ground.perM, performance.now() / 1000, dt)
+  if (!through) tr.gateEase = GATE_TURN.ease
+  else if (tr.gateEase) tr.gateEase = Math.max(0, tr.gateEase - dt)
+  const gate = through ? 1 - (tr.gateEase ?? 0) / GATE_TURN.ease : 0
   tr.d = Math.min(tr.len, tr.d + dt * speed * tr.pace * slow * by * gate * (inDoor ? 0.7 : 1))
   const { p, dir } = along(tr.way, tr.d)
   offOf(ground, p)

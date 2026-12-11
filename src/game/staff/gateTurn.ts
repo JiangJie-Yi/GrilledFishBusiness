@@ -30,6 +30,9 @@ export const GATE_TURN = {
   most: 4,
   /** how long (seconds of the clock `now` runs on) one not heard of holds it, or is counted waiting: gone off another way, or out of sight */
   stale: 0.5,
+  /** how long (the game's seconds) one let on after waiting takes to get up to their pace again, as from any standstill (item 183's fifth of a
+   * second: not off at full speed at once) */
+  ease: 0.2,
 } as const
 
 /** a gate's line where it's walked through: its middle (x, z), the way to the kitchen's side across it (lx, lz) and along it (ax, az), each

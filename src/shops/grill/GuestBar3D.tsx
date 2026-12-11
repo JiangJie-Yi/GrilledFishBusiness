@@ -153,7 +153,7 @@ import { GuestLabel, CUP_AHEAD, CUP_SIDE, SeatDrink, PersonClock } from './guest
 // (item 1381: a server at the bins by the sink with what they've cleared: the rubbish lid lifted by hand, the plates scraped into it, the
 // empties pushed in through the recycling's hole)
 import { tossLid, tossPlan, beatAt as tossBeatAt, endOf as tossEnd } from '@/game/staff/binRound'
-import { GATE_LINES, GATE_SWITCH, GATE_TURNS, gatesGo, type GateLine } from '@/game/staff/gateTurn'
+import { GATE_LINES, GATE_SWITCH, GATE_TURN, GATE_TURNS, gatesGo, type GateLine } from '@/game/staff/gateTurn'
 import { binLidTurn } from '@/shops/grill/kitchen/Sink'
 import { lipOf } from '@/scene/kit/lidLip'
 import { BIN_LIFT_IN, BIN_LIFT_OUT, EMPTY_IN, EMPTY_TAKE, HOLE_IN, HOLE_OVER, HOLE_Y, HOLE_Z, SCRAPE_FALL, SCRAPE_TAKE, TOSS_ALONG, TOSS_BIN_HALF, TOSS_OUT, TOSS_OVER, TOSS_TURN,
@@ -3424,8 +3424,17 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
    * the bar's gates while someone's coming through it the other way, or just ahead through it the same way (game/staff/gateTurn); else 0 */
   const gateHold = (wi: number, path: THREE.Vector3[], d: number, step: number) => {
     if (!gateLines.length) return 0
-    return gatesGo(GATE_TURNS, crewAt(wi)?.id ?? WAITER_KEYS[wi] ?? 'waiter', path, null, gateLines, d, scale, performance.now() / 1000, step) ? 0 : 1
+    const ease = gateEase.current
+    if (!gatesGo(GATE_TURNS, crewAt(wi)?.id ?? WAITER_KEYS[wi] ?? 'waiter', path, null, gateLines, d, scale, performance.now() / 1000, step)) { ease.set(wi, GATE_TURN.ease); return 1 }
+    // (let on after waiting: up to their pace again over a fifth of a second)
+    const e = ease.get(wi) ?? 0
+    if (e <= 0) return 0
+    const left = Math.max(0, e - step)
+    ease.set(wi, left)
+    return left / GATE_TURN.ease
   }
+  /** (item 1459) how much of a fifth of a second's getting going again each server has left after waiting at a gate */
+  const gateEase = useRef(new Map<number, number>())
   /** (item 1133, its fifth batch) the cooks stood at their work in the kitchen this frame (the bar's frame; the first `standingN`), where
    * each of the kitchen's people was the frame before, and each server's step aside past them as it is now */
   const standingCooks = useRef<{ x: number; z: number; o?: THREE.Object3D }[]>([])
