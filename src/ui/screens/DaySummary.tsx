@@ -53,8 +53,9 @@ export function DaySummary({ s, day, hours, goal, goalMade, streak = 0, broke = 
     return () => { window.clearInterval(tick); window.removeEventListener('keydown', key, true) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  // (each line: its label, the sum, whether it came in; `sub`, a part of the line above it, already in it (the wages' premiums))
-  type Row = [string, number, boolean, boolean?]
+  // (each line: its label, the sum, whether it came in; `sub`, a part of the line above it, already in it (the wages' premiums); `text`, said
+  // in the sum's place (item 1468: the wages' hours))
+  type Row = [string, number, boolean, boolean?, string?]
   const rows: Row[] = [
     [t('營業額', '売上', 'Takings'), s.revenue, true],
     // (given back to those who left before it all came, out of the takings already (item 329))
@@ -68,6 +69,12 @@ export function DaySummary({ s, day, hours, goal, goalMade, streak = 0, broke = 
     // (of the wages, what was paid over the hour's pay, as Japan's labour law has it (game/hours, item 210): past eight hours, and the night's)
     ...(s.overtime > 0.5 ? [[t('其中加班費（超過 8 小時）', 'うち残業代（8 時間超）', 'of which overtime (past 8 h)'), -s.overtime, false, true] as Row] : []),
     ...(s.night > 0.5 ? [[t('其中深夜加給（22 點後）', 'うち深夜割増（22 時以降）', 'of which night pay (after 22:00)'), -s.night, false, true] as Row] : []),
+    // (item 1468, the owner's 「記得要當天上班才會支薪」: who the wages were for, those in today and their hours together; those taken on who
+    // weren't in, nothing)
+    ...(s.crew && s.crew.n > 0 ? [[t(`當天上班 ${s.crew.n} 人`, `本日出勤 ${s.crew.n} 名`, `${s.crew.n} in today`), 0, false, true,
+      t(`共 ${s.crew.hours.toFixed(1)} 小時`, `計 ${s.crew.hours.toFixed(1)} 時間`, `${s.crew.hours.toFixed(1)} h in all`)] as Row] : []),
+    ...(s.crew && s.crew.off > 0 ? [[t(`沒上班的 ${s.crew.off} 人`, `出勤なしの ${s.crew.off} 名`, `${s.crew.off} not in`), 0, false, true,
+      t('不支薪', '給与なし', 'not paid')] as Row] : []),
     [t('水電', '光熱費', 'Power & water'), -s.utility, false],
     // (the rent, the delivery platform's cut and the card company's fee (item 210): a line each, on a day there was any)
     ...(s.rent > 0 ? [[t('房租', '家賃', 'Rent'), -s.rent, false] as Row] : []),
@@ -122,8 +129,8 @@ export function DaySummary({ s, day, hours, goal, goalMade, streak = 0, broke = 
         </div>
         <div className="day-sum-body">
           <dl className="day-sum-books">
-            {rows.map(([label, n, plus, sub]) => (
-              <div key={label} className={sub ? 'is-sub' : undefined}><dt>{label}</dt><dd className={plus ? 'is-in' : 'is-out'}>{plus || sub ? '' : '−'}{nt(Math.abs(n))}</dd></div>
+            {rows.map(([label, n, plus, sub, text]) => (
+              <div key={label} className={sub ? 'is-sub' : undefined}><dt>{label}</dt><dd className={plus ? 'is-in' : 'is-out'}>{text ?? `${plus || sub ? '' : '−'}${nt(Math.abs(n))}`}</dd></div>
             ))}
           </dl>
           <dl className="day-sum-guests">

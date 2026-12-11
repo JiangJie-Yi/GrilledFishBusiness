@@ -97,12 +97,42 @@ export function payFor(perHour: number, minutes: number, minute: number, worked:
 export function crewPay(crew: readonly { wage: number; since?: number; gone?: boolean }[], minutes: number, now: number) {
   const minute = ((now % 1440) + 1440) % 1440
   let pay = 0, over = 0, night = 0
+  // (item 1468: and each one's, in the crew's order: what they were paid and for how many of the minutes, for the day's sheet)
+  const each: Paid[] = []
   for (const w of crew) {
-    if (w.since === undefined || w.gone || w.since >= now) continue
-    const p = payFor(w.wage, Math.min(minutes, now - w.since), minute, now - w.since)
+    if (w.since === undefined || w.gone || w.since >= now) { each.push(UNPAID); continue }
+    const min = Math.min(minutes, now - w.since)
+    const p = payFor(w.wage, min, minute, now - w.since)
     pay += p.pay; over += p.over; night += p.night
+    each.push({ pay: p.pay, min })
   }
-  return { pay, over, night }
+  return { pay, over, night, each }
+}
+/** what one of the staff was paid and for how many of the shop's minutes */
+export type Paid = { pay: number; min: number }
+const UNPAID: Paid = Object.freeze({ pay: 0, min: 0 })
+/**
+ * (item 1468, the owner's 「記得要當天上班才會支薪」, 2026-12-11: item 336's again) The day's pay kept one by one, as it's paid (crewPay's
+ * `each`, the crew's `ids` in its order): a new business `day` begun afresh, only those paid anything kept
+ */
+export function tallyPay(book: { day: number; each: Map<string, Paid> }, day: number, ids: readonly string[], each: readonly Paid[]) {
+  if (book.day !== day) { book.day = day; book.each.clear() }
+  for (let i = 0; i < ids.length; i++) {
+    const e = each[i]
+    if (!e || e.pay <= 0) continue
+    const was = book.each.get(ids[i])
+    if (was) { was.pay += e.pay; was.min += e.min } else book.each.set(ids[i], { pay: e.pay, min: e.min })
+  }
+}
+/** the day's pay as the closing sheet tells it, of those taken on (`hired`): how many were paid (in that day), their hours together, and how
+ * many weren't (off on the rota, or never came in): paid nothing */
+export function paidSheet(each: ReadonlyMap<string, Paid>, hired: readonly string[]) {
+  let n = 0, min = 0
+  for (const id of hired) {
+    const e = each.get(id)
+    if (e && e.pay > 0) { n++; min += e.min }
+  }
+  return { n, hours: min / 60, off: hired.length - n }
 }
 /** a whole day's pay at the hours (16:30 to 04:30) for wages of `perHour` together, the premiums in: what a shift costs */
 export function dayPay(perHour: number) {

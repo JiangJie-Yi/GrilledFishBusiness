@@ -10,7 +10,8 @@ import { getEdit } from '@/shops/grill/edit'
 
 /**
  * The shop's red book (item 1405, the owner's 「底下紅圈放一本紅皮書，裏頭詳細記載著現場客人、外送訂單、外帶客人 的流程。」), from
- * blender/redbook.py: an A5 book bound in red leather, its title in gold, lying on a box on the till counter's low shelf; it glows under the
+ * blender/redbook.py: an A5 book bound in red leather, its title in gold (item 1470, the owner's 「紅皮書，營業教戰手則 這樣命名」: 營業教戰守則,
+ * as 教戰守則's usually written; 営業心得, the shop playbook), lying on a box on the till counter's low shelf; it glows under the
  * pointer and opens (ui/panels/RedBook) when it's clicked. Drawn in toon, as the boxes it lies among and the register's manual beside it are. In
  * the till's own frame, its foot (the back cover's underside) at the origin's height.
  */
@@ -37,7 +38,7 @@ function bookOf(gltf: { scene: THREE.Group }) {
 export function RedBook3D({ lang }: { lang: Lang }) {
   const gltf = useGLTF(URL) as unknown as { scene: THREE.Group }
   const obj = useMemo(() => bookOf(gltf), [gltf])
-  const tip = tipOver(tl(lang, '紅皮書：營業流程', '赤本：営業の手引き', 'The red book: how the shop runs'), tl(lang, '點一下翻閱', 'クリックで読む', 'Click to read'))
+  const tip = tipOver(tl(lang, '紅皮書：營業教戰守則', '赤本：営業心得', 'The red book: the shop playbook'), tl(lang, '點一下翻閱', 'クリックで読む', 'Click to read'))
   return (
     // (handlers on a group round it: a primitive's own aren't attached)
     <group {...tip} onClick={(e) => { e.stopPropagation(); if (!getEdit().on) openRedBook() }}>
