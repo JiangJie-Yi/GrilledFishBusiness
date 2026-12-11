@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import * as THREE from 'three'
 import { feature, scenario } from './bdd'
-import { aisleSqueeze, measureWall, squeezeBy, squeezePath, SERVER_HALF, type WallKeep, wallClear } from '@/shops/grill/guestbar/aisle'
+import { aisleSqueeze, measureWall, squeezeBy, squeezeOf, squeezePath, SERVER_HALF, type WallKeep, wallClear } from '@/shops/grill/guestbar/aisle'
 import type { Counter } from '@/shops/grill/bar'
 
 // (item 857: the first counter's aisle by the cats' stand, as it stands (tests/e2e/_wall856.mjs, the bar's frame, the first counter's terms):
@@ -137,20 +137,33 @@ feature('讓路時離鞋櫃的距離把手、頭、書包都算進去（第 1494
       for (const a of [cab.a0 - 0.15, cab.a1 + 0.15]) expect(wallClear(cab, CROWD_HALF, a) - cab.front).toBeCloseTo(0.21, 6)
     })
   })
-  scenario('兩個人沒地方錯開時才讓人貼近鞋櫃：手收到身前，只算身體', ({ given, then, and }) => {
+  scenario('往鞋櫃那邊讓的人收手貼近：手收到身前，只算身體', ({ given, then, and }) => {
     given('玄關的鞋櫃與候位長凳', (w) => { w.boxes = measured() })
-    then('手完全收進來：離櫃門 0.23（肩膀和袖子 0.21，再留 2 公分）', (w) => {
+    then('手完全收進來：離櫃門 0.26（肩膀和袖子離中心 0.22～0.23，留 1 公分；頭最寬 0.27～0.28，在櫃頂之上，只有櫃上的花那段可能擦到，0.26 時幾乎碰不到），再留 2 公分', (w) => {
       const cab = cabOf(w.boxes as WallKeep['boxes'])
-      expect(wallClear(cab, CROWD_HALF, 2.9, 1) - cab.front).toBeCloseTo(0.23, 6)
+      expect(wallClear(cab, CROWD_HALF, 2.9, 1) - cab.front).toBeCloseTo(0.26, 6)
     })
     and('收到一半：照手收進來的快慢，介於兩者之間；還沒收：0.37', (w) => {
       const cab = cabOf(w.boxes as WallKeep['boxes'])
-      expect(wallClear(cab, CROWD_HALF, 2.9, 0.5) - cab.front).toBeCloseTo(0.3, 6)
+      expect(wallClear(cab, CROWD_HALF, 2.9, 0.5) - cab.front).toBeCloseTo(0.315, 6)
       expect(wallClear(cab, CROWD_HALF, 2.9, 0) - cab.front).toBeCloseTo(0.37, 6)
     })
     and('長凳沒有算手，貼不貼近都是 0.21', (w) => {
       const bench = (w.boxes as WallKeep['boxes']).find((b) => b.a1 < 2.3)!
       expect(wallClear(bench, CROWD_HALF, 1.6, 1) - bench.front).toBeCloseTo(0.21, 6)
+    })
+  })
+  scenario('只有站著或沿著鞋櫃側身走的人可以貼近：朝著鞋櫃斜著走的人，收到身前的手會往鞋櫃伸', ({ given, then, and }) => {
+    given('玄關的鞋櫃（從牆往走道是 +z）', (w) => { w.cab = cabOf(measured()) })
+    const at = (w: Record<string, unknown>, f: { vx: number; vz: number; v: number }) => { const cab = w.cab as WallKeep['boxes'][number]; return wallClear(cab, CROWD_HALF, 2.9, squeezeOf(C.lay, f, 1)) - cab.front }
+    then('站著的人、沿著鞋櫃走的人、走離鞋櫃的人：貼近到 0.26', (w) => {
+      expect(at(w, { vx: 0, vz: 0, v: 0 })).toBeCloseTo(0.26, 6)
+      expect(at(w, { vx: 1.2, vz: 0, v: 1.2 })).toBeCloseTo(0.26, 6)
+      expect(at(w, { vx: 1.1, vz: 0.5, v: Math.hypot(1.1, 0.5) })).toBeCloseTo(0.26, 6)
+    })
+    and('稍微朝著鞋櫃走（不到步速的兩成）：也可以', (w) => expect(at(w, { vx: 1.18, vz: -0.2, v: Math.hypot(1.18, 0.2) })).toBeCloseTo(0.26, 6))
+    and('朝著鞋櫃斜著走（例如從收銀台走向門口，經過鞋櫃靠門那一端，臉一半朝著它）：不貼近，0.37', (w) => {
+      expect(at(w, { vx: 0.95, vz: -0.75, v: Math.hypot(0.95, 0.75) })).toBeCloseTo(0.37, 6)
     })
   })
 })

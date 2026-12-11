@@ -21,9 +21,18 @@ export type WallKeep = { at: number; boxes: { a0: number; a1: number; front: num
 /** (item 1494) how far past a piece's ends what reaches further than a body is kept off it too: a hand's or a bag's breadth at their side (past that, their body's half,
  * round its corner, as by any of them: kept so a body's half past its ends, those coming in at the door or up to the genkan's step had no room to step its way there) */
 const REACH_PAST = 0.1
-/** (item 1494) one let up to it with only their body kept off it, their hands drawn in before them (stepAside's squeeze: no room to go by otherwise): its shoulders and
- * sleeves (stood side on by the shoe cupboard, pushed over to it, half of them to 0.22: tests/e2e/_reach1494.mjs) */
-const SQUEEZE_HALF = 0.21
+/** (item 1494) one let up to it with only their body kept off it, their hands drawn in before them (stepAside's squeeze, stepping aside its way): its shoulders and
+ * sleeves, 0.22 to 0.23 from their middle (stood side on by the shoe cupboard: tests/e2e/_reach1494.mjs), and a centimetre; their head, the widest of them (0.27 to 0.28),
+ * is over the cupboard's top, but for its flowers: let up to 0.23 off its face, a head went 0.04 into the plum's card (pushed up to it before: 0.22 to 0.24, a head in
+ * them 15 frames in 86; 0.24 to 0.26, 1 in 73; 0.26 to 0.28, none in 84) */
+const SQUEEZE_HALF = 0.24
+/** (item 1494) how far one's let up to a piece by the wall with only their body kept off it, as stepAside has it (its squeeze, 0 to 1): side on to it only, stood or
+ * going along it, at most SIDE_ON of their pace toward it (`lay`: the counter's, from its wall out; going: over 0.12 a second, stepAside's STOOD). Their hands drawn in
+ * before them come out toward it as far as they face it: one going out from the till to the door past the shoe cupboard's end, half facing it, let up to it put their
+ * hands 5 cm into its cubbies */
+const SIDE_ON = 0.2
+export const squeezeOf = (lay: { x: number; z: number }, f: { vx?: number; vz?: number; v?: number }, squeeze = 0) =>
+  squeeze > 0 && (f.v ?? 0) > 0.12 && -((f.vx ?? 0) * lay.x + (f.vz ?? 0) * lay.z) > SIDE_ON * (f.v ?? 0) ? 0 : squeeze
 /** (item 1494) how far from a piece's front (lay, toward the aisle) the middle of one `half` across is kept, stepped aside by it or walking by it drawn in: just short of
  * touching it, 2 cm; their body's half width, or all of them by those that reach further (WALL_REACH), along it (`al`, the counter's) from REACH_PAST before its one end
  * to as far past its other; and as far as they're let up to it with their hands drawn in (`squeeze`, 0 to 1: eased as their hands are), only their body */

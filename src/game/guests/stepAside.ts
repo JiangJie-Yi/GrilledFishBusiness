@@ -40,11 +40,12 @@ const CROSSED = 0.7
 const LESS = 0.1
 /** how far to one side of one of the staff on their way in or out one has to be to go by on that side (item 1393) */
 const TRIP_ACROSS = 0.05
-/** (item 1494) let up to what stands by them with only their body kept off it, their hands drawn in (the shop's room and keepOff, asked how far they are into it): two who
- * met with no room to go by each other otherwise. Into it over SQUEEZE_S as their hands are drawn in, kept so till TIGHT_S after it last came to that, and out of it
- * again as slowly, their hands let out once they're out of it. (Kept off the shoe cupboard by all of them always, those in line by it couldn't step its way at all: by
- * a takeaway waiting at the door or the genkan's edge by the till, the one going by went through them, twice as often as before.) How much nearer they're to be than they
- * are for it to have come to that */
+/** (item 1494) let up to what stands by them with only their body kept off it, their hands drawn in (the shop's room and keepOff, asked how far they are into it): one
+ * stepping aside its way, kept further off it than that otherwise (all of them: hands, head, bag). Into it over SQUEEZE_S as their hands are drawn in, kept so till TIGHT_S
+ * after they last stepped its way, and out of it again as slowly, their hands let out once they're out of it. (Kept off the shoe cupboard by all of them always, those in
+ * line by it couldn't step its way at all: the one going by them took all of it, the other way, into a takeaway paying at the till or one waiting at the door, twice as
+ * often as before; let up to it only as the two of them had no room otherwise, the third wasn't seen.) Whether it gives them any more room for it, the room's to say (the
+ * shop's: side on to it only, aisle's squeezeOf). How much more room it has to give them for that */
 const SQUEEZE_S = 0.25, TIGHT_S = 0.6, SHORT = 0.02
 /** how many times round everyone's steps aside are settled among them each frame; how much each gives in to the rest (with someone either side and no room for both,
  * between them) */
@@ -344,12 +345,11 @@ export function stepAside(c: Crowd, step: number, room: RoomToward, keepOff: Kee
   for (let k = 0; k < pairs.length; k++) if (pairs[k].f === c.f) pairs[m++] = pairs[k]
   pairs.length = m
   settle(pairs)
-  // (item 1494: two still nearer than they're to be, with no more room either way as ever: the one there's room for up against what stands by them is let up to it with
-  // their body, their hands drawn in; and one let up to it already, still nearer it than they'd be let, kept so)
+  // (item 1494: one stepping aside toward what stands by them, kept further off it than their body: let up to it with their body, their hands drawn in, as long as they are)
   for (let k = 0; k < pairs.length; k++) {
-    const p = pairs[k], { a, b, sx, sz } = p, al = a.ax * sx + a.az * sz, bl = -b.ax * sx - b.az * sz, short = p.far - al - bl > SHORT
-    if (givesTo(a, b) && ((a.squeeze > 0 && al > p.rl0 + SHORT / 4) || (short && room(a, sx, sz, 1) > p.rl0 + SHORT))) squeezeOn(c, a.id)
-    if (givesTo(b, a) && ((b.squeeze > 0 && bl > p.rh0 + SHORT / 4) || (short && room(b, -sx, -sz, 1) > p.rh0 + SHORT))) squeezeOn(c, b.id)
+    const p = pairs[k], { a, b, sx, sz } = p
+    if (givesTo(a, b) && room(a, sx, sz, 1) > p.rl0 + SHORT) squeezeOn(c, a.id)
+    if (givesTo(b, a) && room(b, -sx, -sz, 1) > p.rh0 + SHORT) squeezeOn(c, b.id)
   }
   for (let i = 0; i < n; i++) {
     const w = list[i]

@@ -129,7 +129,7 @@ import { GAME_SPEED, tick } from '@/scene/kit/speed'
 import { COUNTER, Register } from './guestbar/register'
 import { SOUND_AT, LAY, ALONG, SPEED, RAKE_S, SERVER_SPEED, rampedAlong, STOCKER_KEY, LANE_TAKEN, BOSS_KEY, BOSS_AT, SITTER_KEY, crewKey, visitorKey, onWay, wayOf } from './guestbar/walking'
 import { firstThrough, offDoor, offWall, roomAtDoor, staffThrough } from './guestbar/crowd'
-import { type WallKeep, WALL_PAST, measureWall, SERVER_HALF, BESIDE_LEAST, BESIDE_MOST, aisleShort, aisleSqueeze, squeezeBy, squeezePath, wallClear } from './guestbar/aisle'
+import { type WallKeep, WALL_PAST, measureWall, SERVER_HALF, BESIDE_LEAST, BESIDE_MOST, aisleShort, aisleSqueeze, squeezeBy, squeezeOf, squeezePath, wallClear } from './guestbar/aisle'
 import { Part } from './guestbar/part'
 import { PEOPLE_SCALE, STAFF_SCALE, BALL_GEO, BALL_NORI_GEO, STATION_POSE, SAKE_HANDS, SAKE_HANDS_ON, BOWL_HANDS, BOWL_HANDS_ON, STIR_HANDS, STIR_HANDS_ON, COOK_HANDS, COOK_HANDS_ON, GRATE_HANDS, GRATE_ON, BOWL_PASS, RICE_LEN, SOUP_LEN, BOWL_PUT_S, BOWL_UP_S, BOWL_SET_S, PASS_MAX, PASS_Z, TRAY_SETS, SAKE_TRAY, SAKE_TRAY_YAW } from './guestbar/staffPoses'
 import { OwnerWalker } from './guestbar/ownerWalker'
@@ -3509,8 +3509,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
    * the other way, the first counter's stools (a body's half width (CROWD_R's) and 2 cm from either); no end to it if neither is that way
    * (item 1133: the crowd's, lifted out to be shared with the staff's passing each other; what's against the wall measured by the crowd)
    * (item 1494: and the shoe cupboard all of them, hands, head and bag: aisle's wallClear, as offWall keeps them; `squeeze`, how far one's let up to it with their body,
-   * their hands drawn in: stepAside's) */
-  const aisleRoom = (p: { x: number; z: number }, sx: number, sz: number, squeeze = 0) => {
+   * their hands drawn in: stepAside's, side on to it only: aisle's squeezeOf) */
+  const aisleRoom = (p: { x: number; z: number; vx?: number; vz?: number; v?: number }, sx: number, sz: number, squeeze = 0) => {
     const wallC = counters[0], keep = wallKeep.current, R = CROWD_R
     if (!wallC || !keep.boxes.length) return Infinity
     const toWall = -(sx * wallC.lay.x + sz * wallC.lay.z)
@@ -3518,7 +3518,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const dx = p.x - wallC.at.x, dz = p.z - wallC.at.z
     const al = dx * wallC.along.x + dz * wallC.along.z, ly = dx * wallC.lay.x + dz * wallC.lay.z
     let room = Infinity
-    if (toWall > 0) { for (const b of keep.boxes) if (al >= b.a0 - R / 2 && al <= b.a1 + R / 2 && ly > b.front - WALL_PAST) room = Math.min(room, Math.max(0, ly - wallClear(b, R / 2, al, squeeze)) / toWall) }
+    if (toWall > 0) {
+      const sq = squeezeOf(wallC.lay, p, squeeze)
+      for (const b of keep.boxes) if (al >= b.a0 - R / 2 && al <= b.a1 + R / 2 && ly > b.front - WALL_PAST) room = Math.min(room, Math.max(0, ly - wallClear(b, R / 2, al, sq)) / toWall)
+    }
     else if (stoolLine && ly < stoolLine.back && al >= stoolLine.a0 && al <= stoolLine.a1) room = Math.max(0, stoolLine.back - R / 2 - 0.02 - ly) / -toWall
     return room
   }
