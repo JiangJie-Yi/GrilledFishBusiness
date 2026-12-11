@@ -6,8 +6,11 @@
  * goes): what he'd do next is seen ahead (GIVE.ahead seconds), each of them going on as they're going, and the first of these that keeps
  * him clear of all of them taken: on at his own pace; slower (one ahead going his way: at about their pace); waiting where he is (one about
  * to cross his way ahead); a step off where his way has him (one coming at him head on, one coming up behind him quicker than he goes,
- * one crossing just where he stands), the nearest step first, where there's floor for it and none standing. None of them clear, whichever
- * keeps him furthest from them.
+ * one crossing just where he stands), the nearest step first, where there's floor for it and none standing (item 1476: floor to stand on
+ * there, `stand`: he waits there; gone on from there off his way only where there's floor to go on so, else back onto it first); (item 1476)
+ * nowhere to step
+ * aside to, as in a gate's narrow doorway, back along his way, facing as he is, out to where there's room to (none standing right behind
+ * him). None of them clear, whichever keeps him furthest from them.
  *
  * The world's measure (metres, seconds), on the floor (x, z). `x, z` where his way has him; `ux, uz` the way it goes (unit); `speed` his own
  * pace along it; `cx, cz` how far off it he's stepped already; `others` flat, x, z, vx, vz of each one's body (those standing too: no step
@@ -28,12 +31,17 @@ export const GIVE = {
   stepSpeed: 1.5,
   /** the paces tried before he'd wait (his own pace's share) */
   paces: [1, 0.75, 0.5, 0.25] as const,
+  /** (item 1476) how fast he backs along his way (his own pace's share, `k` that much under 0), and how far behind him there's to be
+   * nobody standing for it (metres) */
+  back: 0.5,
+  backClear: 0.4,
 }
-/** whether there's floor for him at (dx, dz) off where his way has him (the shop's map, a body turned sideways) */
-export type Floor = { clear(dx: number, dz: number): boolean }
+/** whether there's floor for him at (dx, dz) off where his way has him (the shop's map: as wide and as deep as he is, item 1476), to go on
+ * along it so; and (`stand`, item 1476) to stand there only, as he does where he's stepped aside to (none: as `clear`) */
+export type Floor = { clear(dx: number, dz: number): boolean; stand?(dx: number, dz: number): boolean }
 
 export type GiveWay = {
-  /** how fast he goes on: 0 waiting .. 1 his own pace */
+  /** how fast he goes on: 0 waiting .. 1 his own pace; under 0 (item 1476), backing along his way */
   k: number
   /** where off his way he's to be (the world's, from where his way has him): 0, 0 on it */
   dx: number
@@ -83,39 +91,62 @@ export function giveWay(x: number, z: number, ux: number, uz: number, speed: num
     if (WALKING[j]) any = true
   }
   if (!any) return out
-  const C2 = GIVE.clear * GIVE.clear, hx = x + cx, hz = z + cz, off = cx !== 0 || cz !== 0
+  // (stepped off his way already: kept there only while there's floor for him there still. Item 1476: stepped off it in the aisle, his way took
+  // him on into the first gate's narrow doorway still off it, his hand, the cat's plate and his body into the till counter's end. Gone on so
+  // only where there's floor for that (`go`); stood there while there's floor to stand on (stepped aside by the gate's narrow doorway, its
+  // floor narrowing on ahead of him: back onto his way, he'd crossed before one coming by him, 0.37 m between them))
+  const kept = cx !== 0 || cz !== 0, go = kept && (!floor || floor.clear(cx, cz)), off = go || (kept && !!floor?.stand?.(cx, cz))
+  const C2 = GIVE.clear * GIVE.clear, sx = off ? cx : 0, sz = off ? cz : 0, hx = x + sx, hz = z + sz
   // (on, at his own pace or slower: back onto his way if that's clear, else where he's stepped to already)
   let bestK = 0, best2 = -1
   for (const k of GIVE.paces) {
     const vx = ux * speed * k, vz = uz * speed * k
     const m = goes2(x, z, vx, vz, others, WALKING, n)
     if (m >= C2) { out.k = k; out.near2 = m; return out }
-    const mo = off ? goes2(hx, hz, vx, vz, others, WALKING, n) : m
-    if (mo >= C2) { out.k = k; out.dx = cx; out.dz = cz; out.near2 = mo; return out }
+    const mo = go ? goes2(hx, hz, vx, vz, others, WALKING, n) : m
+    if (mo >= C2) { out.k = k; out.dx = sx; out.dz = sz; out.near2 = mo; return out }
     if (mo > best2) { best2 = mo; bestK = k }
   }
   // (waiting there)
   const w = goes2(hx, hz, 0, 0, others, WALKING, n)
-  if (w >= C2) { out.k = 0; out.dx = cx; out.dz = cz; out.near2 = w; return out }
-  let bdx = cx, bdz = cz, bk = 0
+  if (w >= C2) { out.k = 0; out.dx = sx; out.dz = sz; out.near2 = w; return out }
+  let bdx = sx, bdz = sz, bk = 0
   if (w > best2) best2 = w
   else bk = bestK
-  // (a step off his way: the nearest that keeps him clear, with floor for it and none of them stood there)
+  // (a step off his way: the nearest that keeps him clear, with floor for it and none of them stood there. Item 1476: floor to stand on there
+  // (he waits there), not to go on from there too: the cat's plate in his hands, backed out of the first gate's narrow doorway, the far
+  // step was never had (the floor narrowing on toward the gate), the near one only, one coming out by him at 0.34 m)
   const lx = -uz, lz = ux
   for (const r of GIVE.steps) for (const [a, l] of RING) {
     const dx = (ux * a + lx * l) * r, dz = (uz * a + lz * l) * r
     let onSomeone = false
     for (let j = 0; j < n && !onSomeone; j++) {
       if (WALKING[j]) continue
-      const sx = others[j * 4] - (x + dx), sz = others[j * 4 + 1] - (z + dz)
-      onSomeone = sx * sx + sz * sz < C2
+      const ex = others[j * 4] - (x + dx), ez = others[j * 4 + 1] - (z + dz)
+      onSomeone = ex * ex + ez * ez < C2
     }
-    if (onSomeone || (floor && !floor.clear(dx, dz))) continue
+    if (onSomeone || (floor && !(floor.stand ? floor.stand(dx, dz) : floor.clear(dx, dz)))) continue
     const m = steps2(hx, hz, x + dx, z + dz, others, WALKING, n)
     if (m >= C2) { out.k = 0; out.dx = dx; out.dz = dz; out.near2 = m; return out }
     if (m > best2 + 0.0025) { best2 = m; bdx = dx; bdz = dz; bk = 0 }
   }
-  // (none clear: whichever keeps him furthest from them)
-  out.k = bk; out.dx = bk ? cx : bdx; out.dz = bk ? cz : bdz; out.near2 = best2
+  // (item 1476: nowhere to step aside to (a gate's narrow doorway: one coming through it at him, he went on into them, or stepped aside into
+  // the counters either side of it): back along his way, facing as he is, so long as nobody's standing right behind him)
+  let behind = false
+  const bx = hx - ux * GIVE.backClear, bz = hz - uz * GIVE.backClear
+  for (let j = 0; j < n && !behind; j++) {
+    if (WALKING[j]) continue
+    const ex = others[j * 4] - bx, ez = others[j * 4 + 1] - bz
+    behind = ex * ex + ez * ez < C2
+  }
+  if (!behind) {
+    const m = goes2(hx, hz, -ux * speed * GIVE.back, -uz * speed * GIVE.back, others, WALKING, n)
+    if (m >= C2) { out.k = -GIVE.back; out.dx = sx; out.dz = sz; out.near2 = m; return out }
+    if (m > best2 + 0.0025) { best2 = m; bk = -GIVE.back }
+  }
+  // (none clear: whichever keeps him furthest from them; going on, off his way only where there's floor to go on so (item 1476: as it was
+  // seen, from his way where there's not))
+  const keep = bk < 0 || (bk > 0 && go)
+  out.k = bk; out.dx = keep ? sx : bk ? 0 : bdx; out.dz = keep ? sz : bk ? 0 : bdz; out.near2 = best2
   return out
 }

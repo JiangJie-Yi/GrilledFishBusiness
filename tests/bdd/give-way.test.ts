@@ -57,4 +57,52 @@ feature('老闆走在路上讓路給走動中的人（第 659 項 d）', () => {
     when('一個人迎面走來，他左邊站著另一個人', () => { r = at([[0.15, 1.0, 0, -1.5], [-0.55, 0, 0, 0]]) })
     then('他讓到的位置離站著的人至少一個身體寬', () => { expect(Math.hypot(r.dx + 0.55, r.dz)).toBeGreaterThanOrEqual(GIVE.clear) })
   })
+  scenario('已經讓到旁邊、對方還沒過，那裡還放得下他，他就留在讓開的地方', ({ when, then }) => {
+    let r: GiveWay
+    when('他已經往右讓開 0.3，迎面的人還在左前方', () => { r = giveWay(0, 0, 0, 1, 1.9, 0.3, 0, [-0.3, 1.0, 0, -1.5], { clear: () => true }, { k: 1, dx: 0, dz: 0, near2: 0 }) })
+    then('他留在讓開的地方', () => { expect([r.dx, r.dz]).toEqual([0.3, 0]) })
+  })
+  scenario('已經讓到旁邊，往前走到那裡放不下他的地方，他回到自己的路上，不留在那裡（第 1476 項）', ({ when, then, and }) => {
+    let r: GiveWay
+    when('他已經往右讓開 0.3，迎面的人還在左前方，但他右邊現在是櫃檯（只有路上放得下他）', () => {
+      r = giveWay(0, 0, 0, 1, 1.9, 0.3, 0, [-0.3, 1.0, 0, -1.5], { clear: (dx) => dx <= 0.05 }, { k: 1, dx: 0, dz: 0, near2: 0 })
+    })
+    then('他不留在讓開的地方', () => { expect(r.dx).not.toBe(0.3) })
+    and('也不往放不下他的那一側讓', () => { expect(r.dx).toBeLessThanOrEqual(0.05) })
+  })
+  scenario('窄門口裡兩旁都沒有地方讓，迎面有人走來：他沿著自己的路往後退，面向不變（第 1476 項）', ({ when, then, and }) => {
+    let r: GiveWay
+    when('他左右都沒有站得下的地方（門口兩邊是櫃檯），一個人從前面 1.2 公尺迎面走來', () => { r = at([[0, 1.2, 0, -1.5]], { clear: () => false }) })
+    then('他往後退', () => { expect(r.k).toBeLessThan(0) })
+    and('退的速度是平常的一半', () => { expect(r.k).toBe(-GIVE.back) })
+    and('不往旁邊讓', () => { expect([r.dx, r.dz]).toEqual([0, 0]) })
+  })
+  scenario('兩旁沒有地方讓，但他正後方站著一個人：不往後退', ({ when, then }) => {
+    let r: GiveWay
+    when('迎面有人走來，他背後 0.45 站著一個人，兩旁站不下', () => { r = at([[0, 1.2, 0, -1.5], [0, -0.45, 0, 0]], { clear: () => false }) })
+    then('他不往後退', () => { expect(r.k).toBeGreaterThanOrEqual(0) })
+  })
+  scenario('旁邊有地方讓：照舊往旁邊讓，不往後退', ({ when, then, and }) => {
+    let r: GiveWay
+    when('迎面有人走來，兩旁都站得下', () => { r = at([[0, 1.2, 0, -1.5]], { clear: () => true }) })
+    then('他停下來', () => { expect(r.k).toBe(0) })
+    and('往旁邊讓', () => { expect(Math.abs(r.dx)).toBeGreaterThan(0.2) })
+  })
+  scenario('讓到斜後方站住了，帶著這個偏移往前走不下去（門口窄）：對方從身旁走過時，他還是站在旁邊等（第 1476 項）', ({ when, then, and }) => {
+    let r: GiveWay
+    when('他已經往左後方讓開，迎面的人剛走過他路上的那一點、還在他身旁往後走', () => {
+      r = giveWay(0, 0, 0, 1, 1.4, -0.33, -0.31, [0.19, -0.08, 0, -1.2], { clear: () => false, stand: () => true }, { k: 1, dx: 0, dz: 0, near2: 0 })
+    })
+    then('他留在讓開的地方', () => { expect([r.dx, r.dz]).toEqual([-0.33, -0.31]) })
+    and('他等著，不往前走回路上', () => { expect(r.k).toBe(0) })
+  })
+  scenario('讓開的那一步只看站不站得下：讓到的地方往前走不下去（門口窄），也照樣讓到那裡等（第 1476 項）', ({ when, then, and }) => {
+    let r: GiveWay
+    when('迎面有人走來，他左邊站得下、但從那裡帶著這個偏移往前走不下去，右邊站不下', () => {
+      r = at([[0, 1.2, 0, -1.5]], { clear: () => false, stand: (dx) => dx < 0 })
+    })
+    then('他停下來', () => { expect(r.k).toBe(0) })
+    and('往左讓，不往後退', () => { expect(r.dx).toBeLessThan(0) })
+    and('讓開以後對方經過時離他至少一個身體寬', () => { expect(Math.sqrt(r.near2)).toBeGreaterThanOrEqual(GIVE.clear) })
+  })
 })
