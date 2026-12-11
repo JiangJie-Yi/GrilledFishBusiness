@@ -151,6 +151,15 @@ export function bakeable(g: THREE.BufferGeometry, m: THREE.Matrix4, extra: reado
   return out
 }
 
+/** (item 1483) baked copies merged and done with: disposed, and the list emptied. dispose() frees only what's on the graphics card, and these
+ * never were; their arrays go only once nothing holds the list, and a closure made beside it (a copy's show(), a stub raycast, an effect's
+ * cleanup) held its scope, the list in it, as long as the merged mesh lived: every piece's copy, as big as the merge, kept for nothing
+ * (tests/e2e/_bufs1483.mjs: some 100 MB of the page's array buffers in the shut room, up to 200 as batches were made again) */
+export function letGoOf(geos: THREE.BufferGeometry[]) {
+  for (const x of geos) x.dispose()
+  geos.length = 0
+}
+
 /** `plain`: its plain-coloured pieces drawn as one (plainColours): for a batch whose colours are never changed once it's made */
 export function StaticBatch({ children, parts, plain = false }: { children: ReactNode; parts?: MutableRefObject<BatchParts | null>; plain?: boolean }) {
   const holder = useRef<THREE.Group>(null)
@@ -182,7 +191,7 @@ export function StaticBatch({ children, parts, plain = false }: { children: Reac
     for (const { mat, geos, shadow, order, parts: marked } of groups.values()) {
       const more = keptExtras(geos)
       const geo = mergeGeometries(geos)
-      for (const x of geos) x.dispose()
+      letGoOf(geos)
       if (!geo) continue
       const mesh = new THREE.Mesh(geo, mat)
       if (more.length) mesh.userData.keepAttrs = more
@@ -303,7 +312,7 @@ export function countedBatch(root: THREE.Object3D, pieces: THREE.Mesh[]) {
     ink.push(hg)
     inkEnds.push((inkEnds.at(-1) ?? 0) + hg.attributes.position.count)
   }
-  const merge = (geos: THREE.BufferGeometry[]) => { const g = geos.length ? mergeGeometries(geos) : null; for (const x of geos) x.dispose(); return g }
+  const merge = (geos: THREE.BufferGeometry[]) => { const g = geos.length ? mergeGeometries(geos) : null; letGoOf(geos); return g }
   const bodies: { mesh: THREE.Mesh; ends: number[] }[] = []
   for (const [mat, set] of sets) {
     // (a set started after some pieces of others: none of its own in those)
@@ -385,7 +394,7 @@ export function pileBatch(root: THREE.Object3D, items: THREE.Mesh[][]) {
   const made: { mesh: THREE.Mesh; spans: [number, number, number][]; pos: Float32Array; nrm: Float32Array | null; live: number }[] = []
   const merge = (set: Set_, mat: THREE.Material) => {
     const geo = set.geos.length ? mergeGeometries(set.geos) : null
-    for (const x of set.geos) x.dispose()
+    letGoOf(set.geos)
     if (!geo) return null
     const mesh = new THREE.Mesh(geo, mat)
     mesh.name = set.name
@@ -496,7 +505,7 @@ export function homeCopy(root: THREE.Object3D, movers: THREE.Object3D[]) {
   for (const [mat, { geos, of, shadow, take, order }] of groups) {
     const counts = geos.map((x) => x.index!.count)
     const geo = mergeGeometries(geos)
-    for (const x of geos) x.dispose()
+    letGoOf(geos)
     if (!geo || !geo.index) { whole = false; geo?.dispose(); continue }
     const mesh = new THREE.Mesh(geo, mat)
     mesh.castShadow = shadow
@@ -581,10 +590,10 @@ export function mergeByMaterial(root: THREE.Object3D, keep: (o: THREE.Object3D) 
   })
   const merged = new Set<THREE.Object3D>([...groups.values()].flatMap((g) => (g.meshes.length < 2 ? [] : g.meshes)))
   for (const [mat, { geos, meshes }] of groups) {
-    if (meshes.length < 2) { for (const x of geos) x.dispose(); continue }
+    if (meshes.length < 2) { letGoOf(geos); continue }
     const more = keptExtras(geos)
     const geo = mergeGeometries(geos)
-    for (const x of geos) x.dispose()
+    letGoOf(geos)
     if (!geo) continue
     const mesh = new THREE.Mesh(geo, mat)
     if (more.length) mesh.userData.keepAttrs = more
