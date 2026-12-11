@@ -26,14 +26,16 @@ function noiseOf(seed: number) {
   }
 }
 
-/** the crackle (貫入) as a darkening 0..1 a pixel: the edges of cells about `cell` px across (a jittered grid's Voronoi), and finer ones
- * inside them fainter; made once for a picture's size and shared by its designs */
-const CRACKS = new Map<string, Float32Array>()
+/** the crackle (貫入) as a darkening 0..1 a pixel, kept as 0..255: the edges of cells about `cell` px across (a jittered grid's Voronoi),
+ * and finer ones inside them fainter; made once for a picture's size and shared by its designs. (Bytes, not floats (item 1487): kept for
+ * good, as a design's made on first use whenever that is, the tables were 7.6 MB of the page's array buffers with the shop shut; rounded
+ * to a byte, a pixel's colour moves by under a fifth of a level: half a step, times k (0.6 at most) and the blue's 0.62, of its 242) */
+const CRACKS = new Map<string, Uint8Array>()
 function cracksOf(W: number, H: number, cell: number, seed: number) {
   const key = `${W}x${H}|${cell}|${seed}`
   let out = CRACKS.get(key)
   if (out) return out
-  out = new Float32Array(W * H)
+  out = new Uint8Array(W * H)
   for (const [c, k, w] of [[cell, 1, 1.3], [cell * 0.42, 0.45, 0.9]] as const) {
     const nx = Math.ceil(W / c) + 2, ny = Math.ceil(H / c) + 2
     const rnd = seeded(seed + Math.round(c * 7))
@@ -47,7 +49,7 @@ function cracksOf(W: number, H: number, cell: number, seed: number) {
         if (dd < d1) { d2 = d1; d1 = dd } else if (dd < d2) d2 = dd
       }
       const e = Math.sqrt(d2) - Math.sqrt(d1)
-      if (e < w) out[y * W + x] = Math.max(out[y * W + x], k * (1 - e / w))
+      if (e < w) out[y * W + x] = Math.max(out[y * W + x], Math.round(255 * k * (1 - e / w)))
     }
   }
   CRACKS.set(key, out)
@@ -55,32 +57,35 @@ function cracksOf(W: number, H: number, cell: number, seed: number) {
 }
 
 /** the glaze's unevenness for a picture's size, two scales of noise, made once and shared by its designs (each reads it shifted by its own
- * amount): 8 sines a pixel each time made it a third of a second at the shop's opening */
-const UNEVEN = new Map<string, Float32Array>()
+ * amount): 8 sines a pixel each time made it a third of a second at the shop's opening. 0..1 kept as 0..255, as the cracks are (rounded,
+ * a pixel moves by under a tenth of a level: half a step, times `uneven` (0.16 at most), of the base's 242) */
+const UNEVEN = new Map<string, Uint8Array>()
 function unevenOf(W: number, H: number) {
   const key = `${W}x${H}`
   let out = UNEVEN.get(key)
   if (out) return out
-  out = new Float32Array(W * H)
+  out = new Uint8Array(W * H)
   const n1 = noiseOf(5), n2 = noiseOf(22)
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) out[y * W + x] = 0.65 * n1(x / 90, y / 90) + 0.35 * n2(x / 23, y / 23)
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) out[y * W + x] = Math.round(255 * (0.65 * n1(x / 90, y / 90) + 0.35 * n2(x / 23, y / 23)))
   UNEVEN.set(key, out)
   return out
 }
 /** the glaze laid over the picture, pixel by pixel: its colour a little uneven (where it ran thicker and thinner), crazed by `crack` (k how
  * dark the cracks read), the rim's brown where `rim` says (0..1) */
-function glaze(g: CanvasRenderingContext2D, W: number, H: number, base: readonly number[], uneven: number, crack: Float32Array | null, k: number,
+function glaze(g: CanvasRenderingContext2D, W: number, H: number, base: readonly number[], uneven: number, crack: Uint8Array | null, k: number,
   seed: number, rim: ((x: number, y: number) => number) | null) {
   const img = g.getImageData(0, 0, W, H), d = img.data
   const un = unevenOf(W, H), sx = (seed * 97) % W, sy = (seed * 61) % H
+  // (the tables' bytes back to 0..1 with the amount they're taken by)
+  const unK = uneven / 255, crK = k / 255
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const p = (y * W + x) * 4
-    const v = 1 - uneven / 2 + uneven * un[((y + sy) % H) * W + ((x + sx) % W)]
+    const v = 1 - uneven / 2 + unK * un[((y + sy) % H) * W + ((x + sx) % W)]
     let r = base[0] * v, gg = base[1] * v, b = base[2] * (v * 0.98 + 0.02)
     // (the brown where the glaze thins over the rim, fading in)
     const t = rim ? rim(x, y) : 0
     if (t > 0) { r += (LIP[0] - r) * t; gg += (LIP[1] - gg) * t; b += (LIP[2] - b) * t }
-    const c = crack ? crack[y * W + x] * k : 0
+    const c = crack ? crack[y * W + x] * crK : 0
     d[p] = r * (1 - c * 0.5); d[p + 1] = gg * (1 - c * 0.56); d[p + 2] = b * (1 - c * 0.62); d[p + 3] = 255
   }
   g.putImageData(img, 0, 0)

@@ -352,10 +352,13 @@ export function countedBatch(root: THREE.Object3D, pieces: THREE.Mesh[]) {
 /**
  * (item 804) A pile of things any of which may be shown or not (a crate's vegetables, each kind counted out by its own stock): all of the
  * pile's pieces folded together by material, and the ink lines round them into one, for the whole pile, where countedBatch is a mesh and a
- * line for each kind (a basket of four kinds was 24 draws). A piece not shown has its stretch of each drawn in to one point, its normals
- * with it (the ink's shader pushes a line out along them: left as they were, a speck of ink stayed where the piece had been); shown, put
- * back from how it was made. Only its own stretches are sent again, and only as it changes. `items`: each piece's meshes (an inked one's
- * line its child, as inkModel leaves it), all shown to begin with. Returns `show(i, on)` for the i-th of `items`.
+ * line for each kind (a basket of four kinds was 24 draws). Each is drawn through an index of its own, every corner its own place in it to
+ * begin with: a piece not shown has its stretch of each one's index all its first corner (its triangles nothing, so nothing of it's drawn,
+ * nor of its ink line, however far the ink's shader pushes that out along the normals); shown, its stretch written back. Only its own
+ * stretches are sent again, and only as it changes. (Till item 1487 a piece not shown had its points drawn in to one and its normals
+ * nothing, put back from a copy of every point and normal as made, kept for good: 8.8 MB of the page's array buffers with the shop shut,
+ * the sacks' heaps and the larder basket's.) `items`: each piece's meshes (an inked one's line its child, as inkModel leaves it), all shown
+ * to begin with. Returns `show(i, on)` for the i-th of `items`.
  */
 export function pileBatch(root: THREE.Object3D, items: THREE.Mesh[][]) {
   root.updateWorldMatrix(true, true)
@@ -389,18 +392,21 @@ export function pileBatch(root: THREE.Object3D, items: THREE.Mesh[][]) {
       ink.geos.push(hg)
     }
   })
-  /** each merged mesh, its pieces' stretches, its points and normals as they were made (to put a piece back from), and how many of its
-   * stretches are shown (none: the mesh hidden, not drawn at all, as countedBatch's are with none of theirs) */
-  const made: { mesh: THREE.Mesh; spans: [number, number, number][]; pos: Float32Array; nrm: Float32Array | null; live: number }[] = []
+  /** each merged mesh, its pieces' stretches, and how many of them are shown (none: the mesh hidden, not drawn at all, as countedBatch's are
+   * with none of theirs) */
+  const made: { mesh: THREE.Mesh; spans: [number, number, number][]; live: number }[] = []
   const merge = (set: Set_, mat: THREE.Material) => {
     const geo = set.geos.length ? mergeGeometries(set.geos) : null
     letGoOf(set.geos)
     if (!geo) return null
+    // (every corner its own place in the index, drawn as it would be with none)
+    const n = geo.attributes.position.count, index = n > 65535 ? new Uint32Array(n) : new Uint16Array(n)
+    for (let j = 0; j < n; j++) index[j] = j
+    geo.setIndex(new THREE.BufferAttribute(index, 1))
     const mesh = new THREE.Mesh(geo, mat)
     mesh.name = set.name
     root.add(mesh)
-    const nrm = geo.attributes.normal as THREE.BufferAttribute | undefined
-    made.push({ mesh, spans: set.spans, pos: (geo.attributes.position.array as Float32Array).slice(), nrm: nrm ? (nrm.array as Float32Array).slice() : null, live: set.spans.length })
+    made.push({ mesh, spans: set.spans, live: set.spans.length })
     return mesh
   }
   for (const [mat, set] of sets) {
@@ -424,38 +430,26 @@ export function pileBatch(root: THREE.Object3D, items: THREE.Mesh[][]) {
       shown[i] = on
       for (const m of made) for (const [k, from, n] of m.spans) {
         if (k !== i) continue
-        const pos = m.mesh.geometry.attributes.position as THREE.BufferAttribute, arr = pos.array as Float32Array
-        const nAttr = m.mesh.geometry.attributes.normal as THREE.BufferAttribute | undefined
-        const o = from * 3, end = (from + n) * 3
-        if (on) {
-          arr.set(m.pos.subarray(o, end), o)
-          if (dys[i]) for (let j = o + 1; j < end; j += 3) arr[j] += dys[i]
-          if (nAttr && m.nrm) (nAttr.array as Float32Array).set(m.nrm.subarray(o, end), o)
-        }
-        else {
-          const x = m.pos[o], y = m.pos[o + 1], z = m.pos[o + 2]
-          for (let j = o; j < end; j += 3) { arr[j] = x; arr[j + 1] = y; arr[j + 2] = z }
-          if (nAttr) (nAttr.array as Float32Array).fill(0, o, end)
-        }
-        pos.addUpdateRange(o, n * 3)
-        pos.needsUpdate = true
-        if (nAttr) { nAttr.addUpdateRange(o, n * 3); nAttr.needsUpdate = true }
+        const index = m.mesh.geometry.index!, arr = index.array as Uint16Array | Uint32Array
+        if (on) for (let j = from; j < from + n; j++) arr[j] = j
+        else arr.fill(from, from, from + n)
+        index.addUpdateRange(from, n)
+        index.needsUpdate = true
         m.live += on ? 1 : -1
         m.mesh.visible = m.live > 0
       }
     },
     /** (item 1195) the i-th piece drawn `dy` up from where it was made (down, minus: a sack settling as it empties, what's at its mouth down
-     * with it), now if it's shown, as it's shown if not */
+     * with it), shown or not (its points are where it's drawn from, whether its triangles are drawn or not: moved by the change) */
     move(i: number, dy: number) {
       if (Math.abs(dys[i] - dy) < 1e-5) return
+      const by = dy - dys[i]
       dys[i] = dy
-      if (!shown[i]) return
       for (const m of made) for (const [k, from, n] of m.spans) {
         if (k !== i) continue
         const pos = m.mesh.geometry.attributes.position as THREE.BufferAttribute, arr = pos.array as Float32Array
         const o = from * 3, end = (from + n) * 3
-        arr.set(m.pos.subarray(o, end), o)
-        for (let j = o + 1; j < end; j += 3) arr[j] += dy
+        for (let j = o + 1; j < end; j += 3) arr[j] += by
         pos.addUpdateRange(o, n * 3)
         pos.needsUpdate = true
       }
