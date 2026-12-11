@@ -38,7 +38,9 @@ export type CatStopKind = 'sniff' | 'sit' | 'groom' | 'look' | 'beg' | 'fight' |
  * it never does)
  */
 export type CatStreet = { laneZ: number; curbZ: number; sideX: [number, number]; backZ: number; round: number; door: [number, number]
-  bins: [number, number]; sniffZ: number; shelter?: CatPoint | null; lid?: CatLid | null }
+  bins: [number, number]; sniffZ: number; shelter?: CatPoint | null; lid?: CatLid | null
+  /** (item 1465) the building's front (its z): who's listening behind it hears the street through the wall */
+  front?: number }
 /** a stop on its way: what it does, where along the front (x), for how long (s of the game's pace) */
 export type CatStop = { kind: CatStopKind; x: number; secs: number; gap?: number }
 /** a visit: which cat; which side it comes in from and goes out by (0 the bins' end, 1 the door's); its stops in the order it comes to them;
