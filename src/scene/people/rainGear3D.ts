@@ -32,7 +32,9 @@ export type GearAt = { umb: number; pose: UmbPose; standAt: THREE.Vector3 | null
   /** (item 1106) the shoe cupboard's door they've a hand on (its handle, the world's) and how far the hand's out to it (0..1) */
   // (item 1463: on the handle as the door stands, swung open or shut (shoeStands' shoeDoorHand); in their left hand as `door`'s is, `left`
   // false their right: the hand on the side the door swings to)
-  shoe?: { at: THREE.Vector3; k: number; left?: boolean }
+  // (item 1502: and while they're at the cupboard, over to their cubby and back (`on`), its doors' faces: a point on them and the way out of
+  // them (the world's); their hands not on its door kept out in front of them)
+  shoe?: { at: THREE.Vector3; k: number; left?: boolean; face?: { at: THREE.Vector3; out: THREE.Vector3; on: boolean; ends?: [THREE.Vector3, THREE.Vector3]; endsOn?: boolean } }
   /** (item 1146) the genkan door's pull in a hand (the world's: its face toward them), how far that hand's out to it (0..1), and whether it's
    * their left (coming in, the pull's on their left; going out, the right) */
   door?: { at: THREE.Vector3; k: number; left: boolean } }

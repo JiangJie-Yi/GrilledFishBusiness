@@ -178,6 +178,16 @@ export function shoeDoorOpen(cell: number) {
   return SHOE_CAB_FORM.doors[cell]?.door.k ?? 0
 }
 
+/** (item 1502) the cupboard's front's two ends, on its doors' faces half up it (the world's), written into `out`; false: it's not up */
+export function shoeCabEnds(out: [THREE.Vector3, THREE.Vector3]) {
+  const F = SHOE_CAB_FORM, root = F.root
+  if (!root) return false
+  const y = (F.body.min.y + F.body.max.y) / 2
+  out[0].set(F.body.min.x, y, F.face).applyMatrix4(root.matrixWorld)
+  out[1].set(F.body.max.x, y, F.face).applyMatrix4(root.matrixWorld)
+  return true
+}
+
 /** a customer's figure's size: its own units in the frame they're moved in (null: not drawn yet) */
 export function figScale(g: THREE.Object3D) {
   const m = figOf(g), p = g.parent

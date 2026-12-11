@@ -30,6 +30,7 @@ import { crownOf, puffBurst } from './angerPuffs'
 import { OVERHEAD_MARKS } from './overheadMarks'
 import { UMB_HAND, VINYL, furledHold, turnOverY } from '@/game/guests/rainGear'
 import { hairUnderHelmet } from '@/game/guests/helmetHair'
+import { boxReach, endOf, keepOut, offFront, sideOf } from '@/game/guests/shoeHands'
 import { ROD_TIP, TIP_END, canopyScale, coatPictures, rainMats, useKasa, type GearAt } from './rainGear3D'
 
 /*
@@ -544,6 +545,68 @@ const COAT_AT = {
   foldL: new THREE.Vector3(-0.06, 0.38, 0.32), foldR: new THREE.Vector3(0.06, 0.38, 0.32),
 }
 const GEAR_V = new THREE.Vector3()
+/** (item 1502) each mitten about its hand's middle, the hand's own frame, as made (HAND_BIG's): its lowest x, y, z and its highest
+ * (tests/e2e/_mitt1502); the furthest across its corners reach from its middle; and how far clear of the shoe cupboard's doors' faces it's
+ * kept, before their cubby (the world's) */
+const MITT_L = [-0.067, -0.068, -0.045, 0.073, 0.067, 0.06] as const, MITT_R = [-0.076, -0.068, -0.045, 0.067, 0.067, 0.06] as const
+const MITT_ACROSS = 0.092, FACE_CLEAR = 0.004
+/** (item 1502) how far out from the body's middle line a hand hanging at their side reaches, mitten and all (their own units): turned on the spot
+ * further out from the shoe cupboard's doors than this, it comes round past them clear */
+export const FOLK_HAND_SWEEP = Math.hypot(REST.L.x, REST.L.z) + MITT_ACROSS
+/** (item 1502) the shoe cupboard's doors' faces in the body's frame as it stands this frame (faceIn): the way into them across (a unit), how far
+ * across that is of the way in (the body leant or bowed, it tips), the way in's up, and how far in along it a point may be (the way in's own);
+ * and from where to where across (along (-uz, ux)) they run, to the cupboard's ends (none known: all the way) */
+const FACE = { ux: 0, uz: 0, c: 1, ny: 0, most: 0, s0: -Infinity, s1: Infinity }
+const FACE_P = new THREE.Vector3(), FACE_N = new THREE.Vector3(), FACE_W = new THREE.Vector3(), FACE_A = new THREE.Vector3(), FACE_B = new THREE.Vector3()
+/** (item 1502) FACE from its doors' faces (`at` on them, `out` the way out of them; the world's), the body's frame brought up to this frame first
+ * (their turn at it is this frame's: the shop turns them before their figure's frame), and its ends (`ends`, the cupboard's front's, the
+ * world's), FACE_CLEAR outside them; false: not to be had (the way in straight up or down) */
+function faceIn(body: THREE.Object3D, at: THREE.Vector3, out: THREE.Vector3, ends?: readonly [THREE.Vector3, THREE.Vector3] | null) {
+  body.updateWorldMatrix(true, false)
+  body.worldToLocal(FACE_P.copy(at))
+  body.worldToLocal(FACE_N.copy(at).sub(out)).sub(FACE_P)
+  const per = FACE_N.length()
+  if (!(per > 1e-9)) return false
+  FACE_N.divideScalar(per)
+  const c = Math.hypot(FACE_N.x, FACE_N.z)
+  if (!(c > 1e-3)) return false
+  FACE.ux = FACE_N.x / c; FACE.uz = FACE_N.z / c; FACE.c = c; FACE.ny = FACE_N.y
+  FACE.most = FACE_N.dot(FACE_P) - FACE_CLEAR * per
+  FACE.s0 = -Infinity; FACE.s1 = Infinity
+  if (ends) {
+    body.worldToLocal(FACE_W.copy(ends[0]))
+    const a = FACE_W.z * FACE.ux - FACE_W.x * FACE.uz
+    body.worldToLocal(FACE_W.copy(ends[1]))
+    const b = FACE_W.z * FACE.ux - FACE_W.x * FACE.uz
+    FACE.s0 = Math.min(a, b) - FACE_CLEAR * per; FACE.s1 = Math.max(a, b) + FACE_CLEAR * per
+  }
+  return true
+}
+/** (item 1502) how far a mitten (MITT_L, MITT_R) reaches from its hand's middle along FACE's way in, the hand turned `tilt` about its x as it is
+ * (as it holds the door's handle, tipped half a radian, its foot and back go further than its side: kept off by the most of them all, 9.2 cm
+ * across a corner, a free hand by the doors as they opened was pushed round into the door swinging out) */
+const mittReach = (m: readonly number[], tilt: number) => boxReach(m, FACE.ux * FACE.c, FACE.ny, FACE.uz * FACE.c, tilt)
+/** (item 1502) how far along FACE's way in, across, a hand's middle at the height `y` (the body's frame) may be, its mitten reaching `reach` */
+const faceMost = (y: number, reach: number) => (FACE.most - reach - FACE.ny * y) / FACE.c
+/** (item 1502) a hand as it stands to FACE this frame (handFace): its mitten's reach in along it; from where to where across the cupboard is in
+ * its way (FACE's ends, its mitten's reach across taken off them); and where it was last frame: the side of their middle it was on, and
+ * whether it was beside one of the cupboard's ends (shoeHands' sideOf, endOf) */
+type FaceHand = { reach: number; lo: number; hi: number; side: number; end: number }
+const FACE_HL: FaceHand = { reach: 0, lo: 0, hi: 0, side: 0, end: 0 }, FACE_HR: FaceHand = { reach: 0, lo: 0, hi: 0, side: 0, end: 0 }
+/** (item 1502) where the hand going out to its door's handle is sent for it, before anything else moves where it's sent */
+const FACE_D = new THREE.Vector3()
+/** (item 1502) a hand's FaceHand (`k`), its mitten `m` turned `tilt` about its x, from where it was last frame (`was`, the body's frame now) */
+function handFace(k: FaceHand, m: readonly number[], tilt: number, was: THREE.Vector3) {
+  k.reach = mittReach(m, tilt)
+  k.lo = FACE.s0 - boxReach(m, -FACE.uz, 0, FACE.ux, tilt)
+  k.hi = FACE.s1 + boxReach(m, FACE.uz, 0, -FACE.ux, tilt)
+  k.side = sideOf(was, FACE.ux, FACE.uz)
+  k.end = endOf(was, FACE.ux, FACE.uz, faceMost(was.y, k.reach), k.lo, k.hi)
+}
+/** (item 1502) a hand's middle `h` kept out of the cupboard (shoeHands' offFront), as its FaceHand `k` has it, no further in than `most`; on
+ * its way to `to` (where it's sent: across the doors from it, it's pushed straight back off them to go on along them, not held round its side) */
+const faceOff = (h: THREE.Vector3, k: FaceHand, most = faceMost(h.y, k.reach), to?: THREE.Vector3) =>
+  offFront(h, FACE.ux, FACE.uz, most, k.lo, k.hi, k.side, k.end, to ? sideOf(to, FACE.ux, FACE.uz) : 0)
 /** (item 1138) what's left lying by the stool, from the world back into the figure's frame */
 const AWAY_M = new THREE.Matrix4()
 const PH_POCKET = new THREE.Vector3(0.24, 0.2, 0.14)
@@ -1368,6 +1431,8 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
   const eatLean = useRef(0)
   /** (item 687) how far each hand's drawn in (left, right), eased in time to what whoever moves them says */
   const tuckEase = useRef([0, 0])
+  /** (item 1502) where each hand was in the world last frame (left, right), before the shoe cupboard's doors: the side of their middle it's on */
+  const faceWas = useRef<{ ok: boolean; L: THREE.Vector3; R: THREE.Vector3 } | null>(null)
   const leanWant = useRef(0)
   /** (item 1356) how far up on their toes they are for a reach over the till's counter (reachAt's; 0 to 1), wanted and as it is (item
    * 1133 leant them in for it: their heads went into the counter's marble edge) */
@@ -1895,12 +1960,28 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
       }
       // (closely, through a bite's or a sip's beats, which are eased themselves; more loosely from one thing to the next)
       // (and closely through the phone's: a swipe or a tap is a fifth of a second)
+      // (item 1502: before their cubby in the shoe cupboard (over to it, at it and back) its doors' faces, in the body's frame as it stands this
+      // frame: stood as near its handle as they are, a hand at their side turned toward them was in them (as they came up to it and turned to
+      // its handle, and turned away from it to go back), 1 to 6 cm; round their middle instead (game/guests/shoeHands), on the side of it each
+      // hand was on in the room last frame (it can't get round to the other but through them; turned away at double speed, a frame turned them
+      // a long way round under it), or beside the cupboard's end where it was there (it's clear of it there: FaceHand): where each is sent, and
+      // the one going to its door's handle from where it'd be)
+      const fa = ga?.shoe?.face
+      const faceOn = !!fa?.on && faceIn(fig.body, fa.at, fa.out, fa.endsOn ? fa.ends : null)
+      if (faceOn) {
+        const was = faceWas.current?.ok ? faceWas.current : null
+        handFace(FACE_HL, MITT_L, L.rotation.x, was ? fig.body.worldToLocal(FACE_W.copy(was.L)) : FACE_W.copy(L.position))
+        handFace(FACE_HR, MITT_R, Rh.rotation.x, was ? fig.body.worldToLocal(FACE_W.copy(was.R)) : FACE_W.copy(Rh.position))
+        faceOff(lp, FACE_HL)
+        faceOff(rp, FACE_HR)
+      }
       // (item 1106: the shoe cupboard's door's handle in the right hand, as far as it's out to it)
       // (item 1463: in the hand on the side its door swings to as it opens, as the genkan door's pull's (`rp` their left, on their +x; `left` false:
       // their right), on the handle as the door swings)
       if (ga?.shoe && ga.shoe.k > 0) {
         fig.body.worldToLocal(GEAR_V.copy(ga.shoe.at))
         if (ga.shoe.left === false) { lp.lerp(GEAR_V, ga.shoe.k); lr = -0.5 * ga.shoe.k } else { rp.lerp(GEAR_V, ga.shoe.k); rr = -0.5 * ga.shoe.k }
+        FACE_D.copy(ga.shoe.left === false ? lp : rp)
       }
       // (item 1146: the genkan door's pull in a hand, as far as it's out to it (their left coming in, their right going out): the door slid
       // open by it, the hand on it as it runs)
@@ -1937,11 +2018,36 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
         if (te[0] > 0) { const k = te[0] * te[0] * (3 - 2 * te[0]) * (1 - rk); lp.x += (-TUCK_X - lp.x) * k; lp.z += (TUCK_Z - lp.z) * k }
         if (te[1] > 0) { const k = te[1] * te[1] * (3 - 2 * te[1]); rp.x += (TUCK_X - rp.x) * k; rp.z += (TUCK_Z - rp.z) * k }
       }
+      // (item 1502: before the shoe cupboard's doors, each hand not on its door's handle, where it's sent after all that (drawn in squeezing past,
+      // before them), kept off them; and as it is now, eased after that: round their middle (coming back to their side from round it, it cut in
+      // through their belly), off them; the one going out to its handle or back from it no further in than where it's sent for it (FACE_D: eased
+      // after it as they turned to it, it lagged into the cubbies; drawn in before them squeezing past on their way over, let go of only as it
+      // goes out, it was sent into them), on it as the door swings, as it was. Never round across their middle line, nor held round its side
+      // where it's sent is across the doors from it: pushed straight back off them, on along them (turned to the handle, a hand drawn in before
+      // their belly went round in front of them with the doors to their other side, and stayed there: before the door they opened, or their
+      // arms crossed). Where each is in the room, for the next frame's side)
+      const shoeK = faceOn ? ga?.shoe?.k ?? 0 : 0, doorL = shoeK > 0 && ga?.shoe?.left === false, doorR = shoeK > 0 && ga?.shoe?.left !== false
+      if (faceOn) {
+        if (!doorL) faceOff(lp, FACE_HL)
+        if (!doorR) faceOff(rp, FACE_HR)
+        FACE_A.copy(L.position); FACE_B.copy(Rh.position)
+      }
       L.position.lerp(lp, kL)
       Rh.position.lerp(rp, kR)
       // (item 1146: the hand on the door's pull itself while it slides, not easing after it: at 28 a second it was over a frame behind the
       // running pull, some 14 cm at its quickest)
       if (onPull && ga?.door && ga.door.k >= 0.999) { if (ga.door.left) Rh.position.copy(rp); else L.position.copy(lp) }
+      if (faceOn) {
+        const doorIn = FACE_D.x * FACE.ux + FACE_D.z * FACE.uz
+        if (!doorL) { keepOut(L.position, FACE_A, lp); faceOff(L.position, FACE_HL, undefined, lp) }
+        else if (shoeK < 1) faceOff(L.position, FACE_HL, Math.max(faceMost(L.position.y, FACE_HL.reach), doorIn), lp)
+        if (!doorR) { keepOut(Rh.position, FACE_B, rp); faceOff(Rh.position, FACE_HR, undefined, rp) }
+        else if (shoeK < 1) faceOff(Rh.position, FACE_HR, Math.max(faceMost(Rh.position.y, FACE_HR.reach), doorIn), rp)
+        const was = (faceWas.current ??= { ok: false, L: new THREE.Vector3(), R: new THREE.Vector3() })
+        fig.body.localToWorld(was.L.copy(L.position))
+        fig.body.localToWorld(was.R.copy(Rh.position))
+        was.ok = true
+      } else if (faceWas.current) faceWas.current.ok = false
       L.rotation.x += (lr - L.rotation.x) * kL
       Rh.rotation.x += (rr - Rh.rotation.x) * kR
       // (item 1332: what they read on the left hand, turned before them as the pose has it whatever the hand's own turn, its grip at the hand's

@@ -8,7 +8,7 @@ import { warmLater } from '@/scene/render/Prewarm'
 import { STAND_SLOTS as UMB_SLOTS, coatOf, gearOf, newCoatPose, newUmbPose, umbrellaOf } from '@/game/guests/rainGear'
 import { KASA_FLOOR, ROD_TIP, TIP_END, canopyScale, coatPictures, rainMats, rainWarmGroup, standCanopyColour, useKasa, type GearAt } from '@/scene/people/rainGear3D'
 import { kindOf } from '@/data/guests'
-import { folkSpec } from '@/scene/people/FolkFigure'
+import { FOLK_HAND_SWEEP, folkSpec } from '@/scene/people/FolkFigure'
 import { DrinkFridge, FridgeDoor, DrinkWarm } from '@/shops/grill/dining/fridge'
 import { FridgeStock } from '@/shops/grill/dining/fridgeStock'
 import { StoolModel } from '@/shops/grill/decor/BarFurnish'
@@ -23,7 +23,8 @@ import { shoeKey } from '@/game/guests/shoes'
 import { LABEL_STYLE, LABEL_Z } from './labels'
 import { SPEED, onWay } from './walking'
 import { legAlong, legFirst, legLast, legSpeed, offCab, shoeWalk, spinOf, turnOf, type ShoeWalk } from '@/game/guests/shoeWalk'
-import { SHOE_BOW, shoeDoorHand, shoeDoorOpen, shoeDoorSide, shoeStandAt, figScale } from './shoeStands'
+import { SHOE_BOW, shoeCabEnds, shoeDoorHand, shoeDoorOpen, shoeDoorSide, shoeStandAt, figScale } from './shoeStands'
+import { stepBack } from '@/game/guests/shoeHands'
 
 /** a stool pulled out and pushed in (the bar's frame): where its customer stops behind it, how far it's pulled out, how far they push it back
  * getting up; how long pulling it out, stepping onto it, sliding in (or home) take, and when, getting up, they push it home before they go */
@@ -334,7 +335,10 @@ export function RainGearWarm() {
   return null
 }
 
-const SHOE_V = new THREE.Vector3(), SHOE_W = new THREE.Vector3(), SHOE_U = new THREE.Vector3()
+const SHOE_V = new THREE.Vector3(), SHOE_W = new THREE.Vector3(), SHOE_U = new THREE.Vector3(), SHOE_O = new THREE.Vector3()
+/** (item 1502) turning away from their cubby, how far clear of its doors a hand swung round past them is let be (the world's), and the most they
+ * step back from them for it (the frame they're moved in) */
+const SHOE_CLEAR = 0.005, SHOE_OUT_MOST = 0.08
 /** (item 1462) how far over to their cubby one is (0..1) to be at it, busy there */
 const SHOE_AT = 0.75
 const ease01 = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k) }
@@ -363,7 +367,7 @@ export function shoeStep(s: Shown, g: THREE.Object3D | undefined, t: number, ent
   const ga = gearAtOf(s)
   if (t < 0 || t > shoesS(s, entering)) {
     s.stoop = 0
-    if (ga.shoe) ga.shoe.k = 0
+    if (ga.shoe) { ga.shoe.k = 0; if (ga.shoe.face) ga.shoe.face.on = false }
     if (import.meta.env?.DEV) { g.userData.stoop = 0; g.userData.shoeF = undefined; g.userData.shoeB = undefined }
     return
   }
@@ -391,7 +395,16 @@ export function shoeStep(s: Shown, g: THREE.Object3D | undefined, t: number, ent
     // to their stand from the step, to its handle stood there, back to the step, and on)
     const len = Math.hypot(stand.x - here.x, stand.z - here.z)
     const atYaw = Math.atan2(at.x - stand.x, at.z - stand.z), goYaw = len > 1e-3 ? Math.atan2(stand.x - here.x, stand.z - here.z) : atYaw
-    const backYaw = len > 1e-3 ? goYaw + Math.PI : on
+    // (item 1502: turning away from it to go back, a half step back from its doors as they turn, as far out as a hand coming round past them is
+    // clear of them (`outBy`, along `SHOE_O` the way out of them here): stood as near its handle as they are (item 1463), the hand on its side
+    // came round into its cubbies as they turned on the spot (item 1496), and kept off them instead (FolkFigure) it stayed by them behind their
+    // back while they turned; walked back to the step from there, faced the way they go)
+    p.worldToLocal(SHOE_O.copy(handle).add(SHOE_CELLS.out)).sub(at)
+    const per = SHOE_O.length()
+    SHOE_O.divideScalar(per || 1)
+    const outBy = stepBack((stand.x - at.x) * SHOE_O.x + (stand.z - at.z) * SHOE_O.z, FOLK_HAND_SWEEP * (figScale(g) ?? 1), SHOE_CLEAR * per, SHOE_OUT_MOST)
+    const bx = stand.x + SHOE_O.x * outBy, bz = stand.z + SHOE_O.z * outBy
+    const backYaw = len > 1e-3 && Math.hypot(here.x - bx, here.z - bz) > 1e-3 ? Math.atan2(here.x - bx, here.z - bz) : on
     let trip = s.shoeTrip?.entering === entering ? s.shoeTrip : undefined
     if (!trip) {
       const yaw0 = g.rotation.y, cab = Math.atan2(at.x - here.x, at.z - here.z)
@@ -406,7 +419,7 @@ export function shoeStep(s: Shown, g: THREE.Object3D | undefined, t: number, ent
     const w = trip.walk, o = w.over, bk = w.back, sp = trip.spin
     const y1 = trip.yaw0 + turnOf(trip.yaw0, goYaw, sp[0]), y2 = y1 + turnOf(goYaw, atYaw, sp[1]), y3 = y2 + turnOf(atYaw, backYaw, sp[2]), y4 = y3 + turnOf(backYaw, on, sp[3])
     const atDoor = t - o.end, u = atDoor - w.door
-    let go: number, speed = 0, peak = 1
+    let go: number, speed = 0, peak = 1, stepOut = 0
     if (atDoor < 0) {
       go = legAlong(o, t); speed = legSpeed(o, t); peak = o.peak
       g.rotation.y = trip.yaw0 + (y1 - trip.yaw0) * legFirst(o, t) + (y2 - y1) * legLast(o, t)
@@ -416,6 +429,10 @@ export function shoeStep(s: Shown, g: THREE.Object3D | undefined, t: number, ent
     } else {
       go = 1 - legAlong(bk, u); speed = legSpeed(bk, u); peak = bk.peak
       g.rotation.y = y2 + (y3 - y2) * legFirst(bk, u) + (y4 - y3) * legLast(bk, u)
+      // (item 1502: the half step back with the turn, and how quickly it goes: their feet go as it does (stood still, they slid back))
+      stepOut = legFirst(bk, u)
+      const x = bk.turned > 0 ? Math.min(1, Math.max(0, u / bk.turned)) : 1
+      if (bk.turned > 0) speed += (outBy * 6 * x * (1 - x)) / bk.turned
     }
     s.faceOwn = true
     // (their feet going as they walk; stood still at its door the whole time they're at it (their figure's own small steps as it turns on the spot))
@@ -431,12 +448,20 @@ export function shoeStep(s: Shown, g: THREE.Object3D | undefined, t: number, ent
     // setting off to theirs from the step went straight on past one stood below it, who'd no room left that way, 0.05 apart)
     s.shoeKeep = go > SHOE_AT
     g.position.lerp(stand, go)
+    if (stepOut > 0 && outBy > 0) g.position.addScaledVector(SHOE_O, outBy * stepOut * go)
     // (the hand: out to the handle, on it while it's opened, the shoes put in and it's shut; back)
     // (item 1463: on it till it's shut, pushed shut by it, then let go; let go at the latest as they set off back (held open by a click))
     if (f < B.shut) s.shoeLet = undefined
     else if (s.shoeLet === undefined && (shoeDoorOpen(cell) <= 0 || f >= B.leave)) s.shoeLet = f
     const k = ease01((f - B.over * 0.7) / (B.reach - B.over * 0.7)) * (s.shoeLet === undefined ? 1 : 1 - ease01((f - s.shoeLet) / SHOE_LET_GO))
     ga.shoe = ga.shoe ?? { at: new THREE.Vector3(), k: 0 }
+    // (item 1502: its doors' faces while they're at it, over to their cubby and back: their hands not on its door kept out in front of them)
+    const fa = (ga.shoe.face ??= { at: new THREE.Vector3(), out: new THREE.Vector3(), on: false })
+    fa.at.copy(handle)
+    fa.out.copy(SHOE_CELLS.out)
+    // (and as far along as the cupboard runs: past its ends, a hand's beside it, not in it)
+    fa.endsOn = shoeCabEnds((fa.ends ??= [new THREE.Vector3(), new THREE.Vector3()]))
+    fa.on = true
     // (item 1463: on its handle as the door stands now, out from its face (it was left where the handle is shut, the door swinging open through
     // the hand); in the hand on the side it swings to (not the one with a briefcase in it))
     const opening = f > B.reach && f < B.shut
@@ -455,6 +480,7 @@ export function shoeStep(s: Shown, g: THREE.Object3D | undefined, t: number, ent
     if (opening) SHOE_CELLS.kick.set(cell, performance.now())
     else if (f >= B.shut) SHOE_CELLS.kick.delete(cell)
   } else {
+    if (ga.shoe?.face) ga.shoe.face.on = false
     s.stoop = SHOE_BOW.high * Math.sin(Math.PI * f)
     if (f > 0.12 && f < 0.85) SHOE_CELLS.kick.set(cell, performance.now())
   }
