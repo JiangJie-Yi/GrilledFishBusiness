@@ -46,7 +46,9 @@ export function measureWall(scene: THREE.Object3D, frame: THREE.Object3D, c: { a
     root.traverse((o) => {
       const m = o as THREE.Mesh
       const pos = m.isMesh && !(o as THREE.InstancedMesh).isInstancedMesh ? m.geometry?.attributes.position : undefined
-      if (!pos || !m.visible || m.userData?.editHandle) return
+      // (item 1463: nor a door as it swings (the shoe cupboard's, measured shut in its copy of them all: genkan): one caught open, all were kept
+      // out past where it stood open for a minute)
+      if (!pos || !m.visible || m.userData?.editHandle || m.userData?.swings) return
       // (a big one sampled: its outline's there in every few thousandth vertex)
       const stride = Math.max(1, Math.floor(pos.count / 3000))
       for (let i = 0; i < pos.count; i += stride) {

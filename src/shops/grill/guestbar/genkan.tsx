@@ -159,7 +159,8 @@ export const ShoeVases = memo(function ShoeVases() {
     return g
   }, [])
   return (
-    <group {...nameOver('花瓶', '玄關的插花：梅花、山茶、水仙')}>
+    // (item 1463: its group told the customers bowing to the cupboard, its flowers kept clear of their heads)
+    <group {...nameOver('花瓶', '玄關的插花：梅花、山茶、水仙')} ref={(o: THREE.Group | null) => { SHOE_CAB_FORM.vases = o }}>
       <primitive object={vases} />
       {/* (each flower three cards crossed, a third of a turn apart, every other one turned over: never a flat picture from the side (the owner's,
           「花看起來都太平」), and not the same picture twice side by side) */}
@@ -187,6 +188,27 @@ export const SHOE_CAB_X = 0.46 - 0.2 / 2
 const SHOE_TOP = 0.56
 /** its cubbies (two rows of four: one to each of the eight places) */
 export const SHOE_CUBBIES = 8
+/** (item 1463) a cubby's door as one stands at it (SHOE_CAB_FORM): the door (it turns) and its record (`k` how far it's open, eased to its turn;
+ * `s` the way it turns); shut, in the cupboard's own frame (its model's root's, unturned): its hinge's pivot, the way its free edge is from it
+ * along x (+1, -1), its width out to that edge, its thickness (its pivot's on its back), its foot and top; its handle and the way out of its
+ * face in the door's own frame (turning with it), and the handle shut in the cupboard's (`at`) */
+export type ShoeDoorForm = { o: THREE.Object3D; door: { k: number; s: number }; pivot: THREE.Vector3; side: number; w: number; t: number
+  y0: number; y1: number; at: THREE.Vector3; handle: THREE.Vector3; out: THREE.Vector3 }
+/** (item 1463) how far a cubby's door swings open */
+export const SHOE_DOOR_SWING = (75 * Math.PI) / 180
+/**
+ * (item 1463) The shoe cupboard as one stands at it to a cubby (seats' shoeStep, game/guests/shoeStand): its model's root (null till it's
+ * up), the way its doors face out along the root's z and where their faces are, its carcass (the root's frame), its doors by cubby; what stands
+ * on its top: its vases and their flowers (each flower's crossed cards as far as they reach round its stem), upright rounds in the frame of
+ * ShoeVases' group, and that group
+ */
+export const SHOE_CAB_FORM: { root: THREE.Object3D | null; facing: number; face: number; body: THREE.Box3; doors: ShoeDoorForm[]
+  tops: readonly { x: number; z: number; r: number; y0: number; y1: number }[]; vases: THREE.Object3D | null } = {
+  root: null, facing: 1, face: 0, body: new THREE.Box3(), doors: [], vases: null,
+  tops: SHOE_VASES.flatMap((v) => [
+    { x: v.x, z: v.z, r: Math.max(...v.prof.map((p) => p[0])), y0: SHOE_TOP, y1: SHOE_TOP + 0.001 + Math.max(...v.prof.map((p) => p[1])) },
+    { x: v.x, z: v.z, r: v.size[0] / 2, y0: SHOE_TOP + v.at - v.size[1] / 2, y1: SHOE_TOP + v.at + v.size[1] / 2 },
+  ]) }
 const SHOE_URL = import.meta.env.BASE_URL + 'models/shoeCab.glb'
 useGLTF.preload(SHOE_URL)
 /**
@@ -353,6 +375,21 @@ export function ShoeCupboard() {
       facing = out
       handles[d.cell] = new THREE.Vector3(c.x - d.s * w * 0.3, c.y, out > 0 ? b.max.z : b.min.z).applyMatrix4(toRoot)
     }
+    // (item 1463: each door as one stands at it, and the carcass, in the root's frame (SHOE_CAB_FORM), from them as they stand shut)
+    const forms: ShoeDoorForm[] = []
+    const body = cabBox.clone().applyMatrix4(toRoot)
+    let face = facing > 0 ? -Infinity : Infinity
+    for (const d of doors) {
+      const b = new THREE.Box3().setFromObject(d.o).applyMatrix4(toRoot)
+      const pivot = d.o.getWorldPosition(new THREE.Vector3()).applyMatrix4(toRoot)
+      const front = facing > 0 ? b.max.z : b.min.z, side = Math.sign((b.min.x + b.max.x) / 2 - pivot.x) || 1
+      face = facing > 0 ? Math.max(face, front) : Math.min(face, front)
+      const toDoor = d.o.matrixWorld.clone().invert().multiply(root.matrixWorld)
+      const handle = handles[d.cell].clone().applyMatrix4(toDoor)
+      const out = handles[d.cell].clone().setZ(front + facing * 0.01).applyMatrix4(toDoor).sub(handle).normalize()
+      forms[d.cell] = { o: d.o, door: d, pivot, side, w: side > 0 ? b.max.x - pivot.x : pivot.x - b.min.x, t: Math.abs(front - pivot.z),
+        y0: b.min.y, y1: b.max.y, at: handles[d.cell].clone(), handle, out }
+    }
     for (const d of doors) together(d.o)
     if (cab) together(cab)
     // (the veil left apart, a dark see-through, casting nothing)
@@ -360,6 +397,10 @@ export function ShoeCupboard() {
     if (veil?.isMesh) { veil.material = SHOE_VEIL_MAT; veil.castShadow = veil.receiveShadow = false }
     // (all eight shut, drawn as one with one ink line, two draws not eighteen; any of them swinging, each its own again)
     const shut = homeCopy(root, doors.map((d) => d.o))
+    // (item 1463: the doors themselves, as they swing, not counted in what stands against the wall that those walking keep off (aisle's
+    // measureWall): shut, they're measured in that copy. It's measured again a minute on, and one caught open kept all going by 0.38 out from
+    // the doors (0.21 with them shut) for that minute, those at their cubby too, reaching back to its handle from there)
+    for (const d of doors) d.o.traverse((o) => { o.userData.swings = true })
     // (each cubby's lining, all of them one mesh (item 719): a thin mat over its floor, in from its sides, its front and its back)
     const mats = cells.map((at, i) => {
       const f = floors[i]
@@ -371,8 +412,13 @@ export function ShoeCupboard() {
     const lining = mats.length ? new THREE.Mesh(mergeGeometries(mats)!, SHOE_LINING_MAT) : null
     for (const g of mats) g.dispose()
     if (lining) { lining.name = 'shoe-linings'; lining.raycast = () => {} }
-    return { root, doors, cells, floors, rooms, shut, lining, handles, facing }
+    return { root, doors, cells, floors, rooms, shut, lining, handles, facing, forms, body, face }
   }, [gltf])
+  // (item 1463: told the customers at it, while it's up)
+  useEffect(() => {
+    Object.assign(SHOE_CAB_FORM, { root: model.root, facing: model.facing, face: model.face, body: model.body, doors: model.forms })
+    return () => { if (SHOE_CAB_FORM.root === model.root) SHOE_CAB_FORM.root = null }
+  }, [model])
   /** the cubbies opened by a click, each on its own (item 256, the owner's: 「這櫃子我點一下就全開，能否一個一個開」) */
   const st = useRef({ cells: new Set<number>() })
   /** the cubby whose door's under the pointer; -1 the cupboard itself, null none of it (item 528, the owner's 「有BUG點上面、後面也有聲音，只有門
@@ -449,7 +495,7 @@ export function ShoeCupboard() {
       const want = s.cells.has(d.cell) || now - (SHOE_CELLS.kick.get(d.cell) ?? -1e9) < 120 ? 1 : 0
       d.k += Math.sign(want - d.k) * Math.min(Math.abs(want - d.k), tick(dt) * 3.2)
       const e = d.k * d.k * (3 - 2 * d.k)
-      d.o.rotation.y = d.s * e * (75 * Math.PI / 180)
+      d.o.rotation.y = d.s * e * SHOE_DOOR_SWING
     })
     // (shut, the one drawing of them all; the doors themselves hidden (still pointed at: the pointer's rays don't mind)); a door swinging, or
     // pointed at (lit alone, item 528), drawn by itself, the rest still the one drawing (item 1167: in a rush a door or two was always

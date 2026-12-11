@@ -394,6 +394,9 @@ PIECES_EN['徵人啟事（限貓）'] = 'Wanted: taster (cats only)'
 // (item 1260: the stone lantern on the gravel left of the way in's steps)
 PIECES_JA['石燈籠'] = '石灯籠'
 PIECES_EN['石燈籠'] = 'Stone lantern'
+// (item 1498: the menu board out before the door, a roofed A-frame chalkboard)
+PIECES_JA['門口菜單看板'] = '店先のメニュー看板'
+PIECES_EN['門口菜單看板'] = 'Menu board'
 /** a piece's name in the panel's language */
 export function pieceName(zh: string, lang: Lang) {
   if (lang === 'en') {

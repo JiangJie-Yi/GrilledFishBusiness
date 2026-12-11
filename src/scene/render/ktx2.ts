@@ -43,9 +43,20 @@ function ktx2(): KTX2Loader {
   return loader
 }
 
+/**
+ * A model's parser let go of once the model's handed over (item 1487). drei keeps every model it loads for as long as the page is open
+ * (useLoader's cache: suspend-react's globalCache), and each model kept the parser that made it, which holds the whole .glb a second time
+ * (KHR_binary_glTF's `body`, and `buffer:0` in its cache), each picture's bytes as they were in the file (the bufferViews in its cache) and
+ * every texture as first made: with the shop shut, 21 MB of the page's array buffers were the models' bodies, held so and by nothing else
+ * (12-11's heap snapshot). Nothing here asks a model's parser for more once it's loaded (no `getDependency`, no `associations`; nor does
+ * drei, whose useGLTF is useLoader's cache alone): all there is of a model is in its scene.
+ */
 const proto = GLTFLoader.prototype as unknown as { parse: (...a: unknown[]) => unknown; ktx2Loader: unknown; setKTX2Loader: (l: unknown) => unknown }
 const parse = proto.parse
 proto.parse = function (this: typeof proto, ...a: unknown[]) {
   if (!this.ktx2Loader && typeof document !== 'undefined') this.setKTX2Loader(ktx2())
+  // (parse(data, path, onLoad, onError): the parser forgotten once onLoad has had the model)
+  const onLoad = a[2] as ((gltf: { parser?: unknown }) => void) | undefined
+  if (typeof onLoad === 'function') a[2] = (gltf: { parser?: unknown }) => { onLoad(gltf); gltf.parser = undefined }
   return parse.apply(this, a)
 }

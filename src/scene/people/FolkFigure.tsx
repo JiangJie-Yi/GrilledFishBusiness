@@ -1134,7 +1134,7 @@ function FolkWarmImpl() {
  */
 // (item 374: drawn again only when its own props change: what it does frame by frame it reads through its callbacks)
 export const FolkFigure = memo(FolkFigureImpl)
-function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = null, fade, pose, washAt, away, held, fit = 1, ground = false, seat = SEAT, plate, sip, drinkAt, heldShown, cup = false, bite, soup, soupAt, soupKey, fume, gear, gearScale = 1, reach: reachOut, reachAt, reachHand, heldAt, bow, nod, phoneOften = false, hat, pack }: {
+function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = null, fade, pose, washAt, away, held, fit = 1, ground = false, seat = SEAT, plate, sip, drinkAt, heldShown, cup = false, bite, soup, soupAt, soupKey, fume, gear, gearScale = 1, reach: reachOut, reachAt, reachHand, heldAt, bow, nod, stoop, phoneOften = false, hat, pack }: {
   id: number; eating: boolean; walking: boolean; still?: () => boolean; clock?: { current: number }; talk?: number; mood?: Mood | null
   fade?: () => number; slippers?: () => boolean; pose?: string; held?: ReactNode; fit?: number
   /** (pose 'Wash', items 1131, 1142) where the basin they wash at has them hold their hands, in the world: both to it, rubbing round each
@@ -1186,6 +1186,9 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
   bow?: () => number
   /** (item 1356) how far through a nod of the head they are (0 to 1): their thanks at the till, its top as high as their head */
   nod?: () => number
+  /** (item 1463) bent forward from their feet the way they face (radians): to their shoes at the genkan's step, to their cubby in the shoe
+   * cupboard. Their whole group was tipped over the bar's x for it, not the way they faced: at the cupboard they leant back or aside */
+  stoop?: () => number
   /** (item 1134) stood waiting, their phone the pastime they turn to most (a rider: the delivery app) */
   phoneOften?: boolean
   /** (item 1134) worn on the head (a rider's helmet) and on the back (their delivery box): drawn in the figure's frame as it stands at rest,
@@ -1477,11 +1480,15 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
     const shuffle = walking && !going && turnRate > TURN_STEP ? Math.min(0.55, turnRate * 0.35) : 0
     pace.current += ((going ? Math.min(1, Math.max(0.6, moved / 0.5)) : shuffle) - pace.current) * follow(dt, 8)
     const walk = pace.current
+    // (item 1496, dev: how far into their walk's gait they are, and whether they're going, for the probes)
+    if (import.meta.env?.DEV) { fig.root.userData.walk = walk; fig.root.userData.going = going }
     // (item 1134, the owner's 「外送員也是」: stood still on their way (walking, `still`: in a queue, in the genkan waiting for a takeaway) they
     // stood like statues, all of a sitter's life given only to those not walking (the head still, no breath): stood there a moment now, alive
     // as anyone waiting stands, breathing, their weight now on one foot and now the other, looking about, their phone out now and then; it
     // comes over them gently and is gone the moment they go on)
-    const stoodNow = walking && !going
+    // (item 1463: not while a hand's on their cubby's door at the shoe cupboard: stood there a moment, their hands went together before them
+    // (the chin's pastime's polite wait) into its open cubby, their weight from foot to foot)
+    const stoodNow = walking && !going && !((gear?.()?.shoe?.k ?? 0) > 0)
     stoodFor.current = stoodNow ? stoodFor.current + dt : 0
     const settled = stoodNow && stoodFor.current > STAND_SETTLE_S
     stoodK.current += ((settled ? 1 : 0) - stoodK.current) * follow(dt, settled ? 2 : 10)
@@ -1578,7 +1585,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
     eatLean.current += ((eating && !walking ? leanWant.current : 0) - eatLean.current) * follow(dt, 4)
     // (item 1134: and a little bow of thanks, when asked (a takeaway's bag in hand): down, a beat, up)
     const thanks = thanksLean(bow?.() ?? 0)
-    b.rotation.x = walk * 0.08 + eatLean.current + phoneLean.current + thanks
+    b.rotation.x = walk * 0.08 + eatLean.current + phoneLean.current + thanks + (stoop?.() ?? 0)
     stance.tilt = b.rotation.x
     // (talking to the one they came with: turned toward them)
     const turn = !walking && talk && !eating ? talk * 0.35 : 0
@@ -1889,10 +1896,11 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
       // (closely, through a bite's or a sip's beats, which are eased themselves; more loosely from one thing to the next)
       // (and closely through the phone's: a swipe or a tap is a fifth of a second)
       // (item 1106: the shoe cupboard's door's handle in the right hand, as far as it's out to it)
+      // (item 1463: in the hand on the side its door swings to as it opens, as the genkan door's pull's (`rp` their left, on their +x; `left` false:
+      // their right), on the handle as the door swings)
       if (ga?.shoe && ga.shoe.k > 0) {
         fig.body.worldToLocal(GEAR_V.copy(ga.shoe.at))
-        rp.lerp(GEAR_V, ga.shoe.k)
-        rr = -0.5 * ga.shoe.k
+        if (ga.shoe.left === false) { lp.lerp(GEAR_V, ga.shoe.k); lr = -0.5 * ga.shoe.k } else { rp.lerp(GEAR_V, ga.shoe.k); rr = -0.5 * ga.shoe.k }
       }
       // (item 1146: the genkan door's pull in a hand, as far as it's out to it (their left coming in, their right going out): the door slid
       // open by it, the hand on it as it runs)

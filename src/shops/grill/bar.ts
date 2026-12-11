@@ -17,7 +17,7 @@ import { newDrain, pour } from '@/game/world/drain'
 import type { HearthRole } from '@/game/kitchen/hearthGuard'
 import { glowLeave, glowOnly, HOVER } from '@/scene/interact/hoverGlow'
 import { aimTip, figureCursorOn, setTip } from '@/scene/interact/hoverTip'
-import { openingFloat, payCash, type DrawerCash, type Tab } from '@/game/money/till'
+import { openingFloat, payCash, topUp, type DrawerCash, type Tab } from '@/game/money/till'
 import { treatOf, type CalmKind } from '@/game/guests/calm'
 import { LOW_FULL, RACK_FULL, type Dryer, type Drain } from '@/game/service/plates'
 import { cabinetAtStart, noWares, type Wares } from '@/game/service/ware'
@@ -1251,8 +1251,14 @@ export function payIn(guest: number, amount: number, card: boolean, tender = amo
   if (TILL_CASH.paid.has(guest)) return
   TILL_CASH.paid.add(guest)
   if (TILL_CASH.paid.size > 64) TILL_CASH.paid.delete(TILL_CASH.paid.values().next().value as number)
-  // (cash: the note they handed over into the drawer, their change out of it (game/till's payCash, item 210))
-  if (!card) TILL_CASH.drawer = payCash(TILL_CASH.drawer, amount, tender)
+  // (cash: the note they handed over into the drawer, their change out of it (game/till's payCash, item 210); item 1414: the drawer short
+  // of the coins for it, a note changed for coins from the spare money in the stand's drawer first (it ran out some eight cash bills in,
+  // and every cash customer after found the money exactly), and a coin's cup left low after, brought up again from there the same way)
+  if (!card) {
+    TILL_CASH.drawer = payCash(TILL_CASH.drawer, amount, tender, true)
+    const up = topUp(TILL_CASH.drawer)
+    if (up) TILL_CASH.drawer = up.drawer
+  }
   TILL_CASH.onPaid?.(guest, amount, card)
 }
 /** the dish racks' plates (game/plates): how many are on them (all the shop's but those out at the seats, in the sink, or being carried) */

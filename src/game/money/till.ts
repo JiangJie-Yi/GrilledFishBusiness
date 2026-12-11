@@ -198,19 +198,84 @@ export function changeFrom(d: DrawerCash, due: number): DrawerCash | null {
   return left === 0 ? out : null
 }
 /** a cash bill paid at the till (item 210): what they handed over into the drawer, their change out of it (the drawer's float for it); the
- * drawer short of the coins for the change, they find the money exactly */
-export function payCash(d: DrawerCash, bill: number, tender: number): DrawerCash {
+ * drawer short of the coins for the change, they find the money exactly. (item 1414) `spare`: short of them, a note's changed for coins
+ * at the spare drawer first (breakNote), as often as it takes; only with no note left to change do they find the money exactly */
+export function payCash(d: DrawerCash, bill: number, tender: number, spare = false): DrawerCash {
   const due = Math.round(bill), given = Math.max(due, Math.round(tender))
   const add = breakDown(given)
-  const withIt = Object.fromEntries(DENOMS.map((k) => [k, d[k] + add[k]])) as DrawerCash
-  const ch = changeFrom(withIt, given - due)
+  let withIt = Object.fromEntries(DENOMS.map((k) => [k, d[k] + add[k]])) as DrawerCash
+  let ch = changeFrom(withIt, given - due)
+  for (let i = 0; !ch && spare && i < 4; i++) {
+    const b = breakNote(withIt)
+    if (!b) break
+    withIt = b.drawer
+    ch = changeFrom(withIt, given - due)
+  }
   if (!ch) return deposit(d, bill)
-  return Object.fromEntries(DENOMS.map((k) => [k, withIt[k] - ch[k]])) as DrawerCash
+  const c = ch
+  return Object.fromEntries(DENOMS.map((k) => [k, withIt[k] - c[k]])) as DrawerCash
 }
 /** a cash customer's bill put into the drawer exactly (what they handed over less their change comes to the bill) */
 export const deposit = (d: DrawerCash, bill: number): DrawerCash => {
   const add = breakDown(bill)
   return Object.fromEntries(DENOMS.map((k) => [k, d[k] + add[k]])) as DrawerCash
+}
+
+/**
+ * (item 1414, Origin's own find: the drawer's change ran out some eight cash bills in, the hundreds and tens first, and from then on every
+ * cash customer found the money exactly) The coins kept up from the spare money in the locked drawer of the walnut stand under the till's
+ * tablet (item 1399): a coin's cup down below COIN_LOW, the cashier takes a note there (the smallest the drawer has, a thousand or more)
+ * and brings back its worth in coins; the drawer holds the same money all told
+ */
+export const COIN_LOW = 3
+/** the coins' cups, the biggest first */
+export const COINS: readonly Denom[] = DENOMS.filter((k) => k < 1000)
+/** whether any coin's cup is down below COIN_LOW */
+export const coinsLow = (d: DrawerCash) => COINS.some((k) => d[k] < COIN_LOW)
+/** the note taken to the spare drawer: the smallest the drawer has, a thousand or more; null with none */
+export function noteToBreak(d: DrawerCash): Denom | null {
+  for (let i = DENOMS.length - 1; i >= 0; i--) if (DENOMS[i] >= 1000 && d[DENOMS[i]] > 0) return DENOMS[i]
+  return null
+}
+/** the coins the spare drawer gives for a note: each cup brought back up to the float (`float`), the smallest first, as far as the note
+ * goes; what's left of it in the fewest coins, the biggest first */
+export function coinsFor(d: DrawerCash, note: Denom, float: Readonly<DrawerCash> = TILL_FLOAT): DrawerCash {
+  const out = Object.fromEntries(DENOMS.map((k) => [k, 0])) as DrawerCash
+  let left: number = note
+  for (let i = COINS.length - 1; i >= 0; i--) {
+    const k = COINS[i], n = Math.min(Math.max(0, float[k] - d[k]), Math.floor(left / k))
+    out[k] = n
+    left -= n * k
+  }
+  for (const k of COINS) { const n = Math.floor(left / k); out[k] += n; left -= n * k }
+  return out
+}
+/** a note changed at the spare drawer: the drawer with the note out and its coins in (the same money all told), the note, and the coins;
+ * null with no note to change */
+export function breakNote(d: DrawerCash, float: Readonly<DrawerCash> = TILL_FLOAT): { drawer: DrawerCash; note: Denom; coins: DrawerCash } | null {
+  const note = noteToBreak(d)
+  if (note === null) return null
+  const coins = coinsFor(d, note, float)
+  const drawer = Object.fromEntries(DENOMS.map((k) => [k, d[k] + coins[k] - (k === note ? 1 : 0)])) as DrawerCash
+  return { drawer, note, coins }
+}
+/** how many notes the cashier takes to the spare drawer in one trip, at most */
+export const TOP_UP_MOST = 3
+/** (item 1414) one trip to the spare drawer, the till quiet: a note changed after another while a coin's cup is still low (coinsLow), at most
+ * `most`; the drawer after (the same money all told), the notes taken and all the coins brought back; null with nothing to change or
+ * nothing low */
+export function topUp(d: DrawerCash, float: Readonly<DrawerCash> = TILL_FLOAT, most = TOP_UP_MOST):
+  { drawer: DrawerCash; notes: Denom[]; coins: DrawerCash } | null {
+  let drawer = d
+  const notes: Denom[] = [], coins = Object.fromEntries(DENOMS.map((k) => [k, 0])) as DrawerCash
+  while (notes.length < most && coinsLow(drawer)) {
+    const b = breakNote(drawer, float)
+    if (!b) break
+    drawer = b.drawer
+    notes.push(b.note)
+    for (const k of DENOMS) coins[k] += b.coins[k]
+  }
+  return notes.length ? { drawer, notes, coins } : null
 }
 
 /** the owner takes everything in one note's compartment or coin's cup: the drawer without it, and how much was taken */
