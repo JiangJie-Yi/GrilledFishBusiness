@@ -115,3 +115,10 @@ export function heard(p: THREE.Vector3, reach = EAR_REACH) {
   ear.getWorldPosition(earAt)
   return { near: Math.max(0, 1 - p.distanceTo(earAt) / reach), pan: panOf(p, ear) }
 }
+/** (item 1466) whether a point (world) is in the view heard from, a little past its edges: a small sound whose maker isn't in it can't be
+ * placed, and was heard as a noise from nowhere (the owner's 「偶爾會有不知名的沙沙聲」) */
+export function inView(p: THREE.Vector3, edge = 1.05) {
+  if (!ear) return true
+  at.copy(p).project(ear)
+  return at.z > -1 && at.z < 1 && Math.abs(at.x) <= edge && Math.abs(at.y) <= edge
+}
