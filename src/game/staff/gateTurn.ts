@@ -57,8 +57,9 @@ export const gateTurn = (): GateTurn => ({ dir: 0, by: new Map(), waits: new Map
 export const GATE_TURNS: GateTurn[] = keep(import.meta.hot, 'gateTurns', [gateTurn(), gateTurn()])
 /** the gates' lines in the world (the bar's scene puts them here each frame), for those whose ways are the world's (commuteWalk) */
 export const GATE_LINES: GateLine[] = []
-/** taking the gates in turn at all (off: everyone through as before; for measuring the one against the other) */
-export const GATE_SWITCH = { on: true }
+/** taking the gates in turn at all (off: everyone through as before; for measuring the one against the other); (item 1491) `wait`: the one
+ * stood waiting at a gate stepping aside the whole of it for those coming through (off: as one walking, as before; measured the same way) */
+export const GATE_SWITCH = { on: true, wait: true }
 
 /**
  * Whether one of the staff (`id`) on a way through the gate goes on this frame: `to` how far short of its line they are (less than nothing:

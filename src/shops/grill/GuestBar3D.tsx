@@ -8056,7 +8056,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const po = pastStep(p, dir, d, w.len, wi, step)
           p.x += po.x; p.z += po.z
           // (item 1133, its seventh batch: one of the staff coming at them on their line: each to their own side)
-          const ho = headOnStep(p, dir, d, w.len, wi, step, gateWait >= 1)
+          const ho = headOnStep(p, dir, d, w.len, wi, step, gateWait >= 1 && GATE_SWITCH.wait)
           p.x += ho.x; p.z += ho.z
         }
         w.pos.copy(p)
@@ -9750,7 +9750,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           BACK_DIR.set(-dir.x, 0, -dir.z)
           const po = pastStep(p, BACK_DIR, d, w.len, wi, step)
           p.x += po.x; p.z += po.z
-          const ho = headOnStep(p, BACK_DIR, d, w.len, wi, step, gateWait >= 1)
+          const ho = headOnStep(p, BACK_DIR, d, w.len, wi, step, gateWait >= 1 && GATE_SWITCH.wait)
           p.x += ho.x; p.z += ho.z
         }
         w.pos.copy(p)
