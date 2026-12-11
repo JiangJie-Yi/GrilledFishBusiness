@@ -30,19 +30,31 @@ export function stepFrame(t: StepTurn) {
   }
 }
 
+/** (item 1462) how far short of their stop at the sliding door the second in line and on wait, coming in: their hand not on it yet */
+const DOOR_SHORT = 0.12
+/** how far back from the step one `d` along their way waits with `k` others before them: a body's length (`gap`) for each. `door`: coming in, how far back from it their stop at
+ * the sliding door is: the second and on out there, not in its way (item 1462: stood just in from it, those going out went through them); past it as another came to the
+ * line before them, where they'd have stood */
+const backOf = (k: number, d: number, at: number, gap: number, door: number) => (k > 0 && door > 0 && d <= at - door + 1e-6 ? door + DOOR_SHORT + gap * (k - 1) : gap * (k + 1))
+/** (item 1462) how far along their way one coming up to it will stop, as things stand: at it, or in line for it (those stepping aside for them see them on as far as that) */
+export function stepStop(t: StepTurn, id: number, d: number, at: number, gap: number, door = 0) {
+  const k = t.line.indexOf(id), ahead = k < 0 ? t.line.length : k
+  return t.by === id || (t.by < 0 && ahead === 0) ? at : at - backOf(ahead, d, at, gap, door)
+}
+
 /**
  * Whether customer `id`, `d` along their way (their walk as it stands, any stops before the step taken out), their stop at the step `at`
  * along it, waits this frame. The first within `gap` of it with no one on it and no one ahead of them in line takes it, and has it till
  * they're `until` along (past their stop: up into the room, or on their way out), or gone back out of the way to it. Anyone else coming up to
  * it joins the line and waits a body's length (`gap`) back from it for each one ahead of them, along their own way: the first `gap` back,
- * the next twice that, moving up as the line does.
+ * the next twice that, moving up as the line does (`door`: backOf's).
  */
-export function waitsForStep(t: StepTurn, id: number, d: number, at: number, until: number, gap: number): boolean {
+export function waitsForStep(t: StepTurn, id: number, d: number, at: number, until: number, gap: number, door = 0): boolean {
   if (t.by === id && (d >= until || d < at - gap - 0.05)) t.by = -1
   if (t.by === id) { t.tick = t.now; return false }
   let k = t.line.indexOf(id)
   // (past it, or not yet up to the back of the line: not waiting, and out of the line if they were in it)
-  if (d >= until || (k < 0 && d < at - gap * (t.line.length + 1))) {
+  if (d >= until || (k < 0 && d < at - backOf(t.line.length, d, at, gap, door))) {
     if (k >= 0) { t.line.splice(k, 1); t.seen.delete(id) }
     return false
   }
@@ -56,5 +68,5 @@ export function waitsForStep(t: StepTurn, id: number, d: number, at: number, unt
   }
   if (k < 0) { t.line.push(id); k = t.line.length - 1 }
   t.seen.set(id, t.now)
-  return d >= at - gap * (k + 1)
+  return d >= at - backOf(k, d, at, gap, door)
 }
