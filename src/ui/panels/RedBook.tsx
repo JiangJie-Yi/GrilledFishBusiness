@@ -8,7 +8,8 @@ import { Glyph } from '@/ui/art/GameIcons'
 import { pageFlip } from '@/ui/panels/RegisterManual'
 
 /**
- * The shop's red book opened (item 1405: the book on the till counter's low shelf, shops/grill/till/RedBook3D): how the shop runs for each kind
+ * The shop's red book opened (item 1405: the book on the till counter's low shelf, shops/grill/till/RedBook3D; item 1470, its name the owner's:
+ * 營業教戰守則, 営業心得, the shop playbook): how the shop runs for each kind
  * of order (data/redBook), its parts as tabs along its top (never two lines), a page at a time, each step with who does it stamped beside it as
  * a seal. Its pages turned with the arrows (on from one part's last page to the next part's first, as a book's are), the paper's sound with
  * each; shut with its own button, Esc or a click outside; its sound as every panel's (usePanelSound).
@@ -50,7 +51,7 @@ export const RedBook = memo(function RedBook({ lang }: { lang: Lang }) {
   }, [isOpen])
   if (!isOpen) return null
   const { part, page: p } = PAGES[page]
-  const name = tl(lang, '紅皮書：營業流程', '赤本：営業の手引き', 'The red book: how the shop runs')
+  const name = tl(lang, '紅皮書：營業教戰守則', '赤本：営業心得', 'The red book: the shop playbook')
   return (
     <div className="red-book-veil" onClick={() => set(false)} role="presentation">
       <div className="red-book" role="dialog" aria-label={name} onClick={(e) => e.stopPropagation()}>

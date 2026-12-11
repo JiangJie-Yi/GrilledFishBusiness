@@ -1,5 +1,6 @@
 import { memo, useMemo, useRef, type RefObject } from 'react'
 import { useFrame } from '@react-three/fiber'
+import { useCarriedFrame } from '@/shops/grill/guestbar/carried'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { inkModel } from '@/scene/render/inkHull'
@@ -300,6 +301,8 @@ const DISH_LOOK: Record<string, { node: string; bowl: boolean; lift: number; siz
   HandRoll: { node: 'HandRoll', bowl: false, lift: 0.012 }, Fries: { node: 'Fries', bowl: false, lift: 0.012 },
   Tempura: { node: 'Tempura', bowl: false, lift: 0.012, size: 0.82 }, EggDropSoup: { node: 'EggDropTop', bowl: true, lift: 0.042 },
 }
+/** (item 1420) what a dish lies in on a tray (game/service/obon's DishKind): its own bowl, the omurice's oval, or the round plate */
+export const dishOnTray = (id: string): 'plate' | 'omurice' | 'bowl' => (DISH_LOOK[id]?.bowl ? 'bowl' : DISH_LOOK[id]?.plate === 'OmuPlate' ? 'omurice' : 'plate')
 /** how many can be drawn at once (at the places, at the counter, on the trays) */
 const SLOTS = 16
 /** their size in the bar's units (their model's metres) */
@@ -339,7 +342,9 @@ export const KitchenDishes = memo(function KitchenDishes({ seat, moving }: { sea
       { width: 0.0012, weld: true })
     return { g, plate, omuPlate, bowl, foods }
   }), [food])
-  useFrame(() => {
+  // (item 1420: drawn as soon as GuestBar3D has laid them out, the same frame as the trays they're on (guestbar/carried): in their own turn,
+  // first, those on a tray were drawn where it was a frame before, behind it as its server walked)
+  useCarriedFrame(() => {
     // (the places' first, then those on their way; no list made each frame)
     const way = moving.current ?? NO_DISHES
     for (let i = 0; i < slots.length; i++) {
