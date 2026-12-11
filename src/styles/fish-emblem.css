@@ -1,5 +1,6 @@
 /* ---- fish emblem (scripts/fish-emblem.py) ---- */
-.fish-emblem { width: min(300px, 64vw); height: auto; margin-bottom: -10px; overflow: visible; }
+.fish-emblem { width: min(300px, 64vw); height: auto; margin-bottom: -10px; overflow: visible;
+  --fe-cooked: clamp(0, calc((var(--done, 0) - 0.85) * 10000), 1); }
 .fish-emblem.fe-back { position: absolute; left: 0; top: 0; filter: drop-shadow(0 12px 22px rgb(0 0 0 / 0.5)); }
 .fish-emblem.fe-front { position: relative; }
 .fe-fire { position: absolute; left: 17.667%; top: 6.190%; width: 64.667%; aspect-ratio: 1; border-radius: 50%; overflow: hidden; pointer-events: none;
@@ -9,66 +10,23 @@
 .fish-emblem .fe-hearth { animation: fe-flare 2.3s ease-in-out infinite; }
 .fish-emblem .fe-lit { animation: fe-flare 1.7s ease-in-out infinite; }
 .fish-emblem .fe-heat { animation: fe-flare 3.1s ease-in-out infinite; }
-.fish-emblem .fe-hot, .fish-emblem .fe-cooked, .is-hot .fe-raw, .is-cooked .fe-raw { display: none; }
-.is-hot .fish-emblem .fe-hot, .is-cooked .fish-emblem .fe-cooked { display: inline; }
-.fish-emblem .fe-shut, .fish-emblem .fe-tight, .fish-emblem .fe-fly, .fish-emblem .fe-hiss, .fish-emblem .fe-phew { opacity: 0; }
-.fish-emblem .fe-tail { transform-origin: 213px 66px; animation: fe-wag 1.2s ease-in-out infinite alternate; }
-.fish-emblem .fe-fin { animation: fe-paddle 1.5s ease-in-out infinite alternate; }
-.fish-emblem .fe-look { animation: fe-look 5.6s ease-in-out infinite; }
-.fish-emblem .fe-open { animation: fe-open 5.6s step-end infinite; }
-.fish-emblem .fe-shut { animation: fe-shut 5.6s step-end infinite; }
-.is-hot .fe-shudder { animation: fe-shudder 3.2s linear infinite; transform-origin: 150px 92px; }
-.is-hot .fish-emblem .fe-tail { animation: fe-wag 0.5s ease-in-out infinite alternate; }
-.is-hot .fish-emblem .fe-fin { animation: fe-fan 0.32s ease-in-out infinite alternate; }
-.is-hot .fe-wet { animation: fe-wet 0.17s ease-in-out infinite alternate; }
-.is-hot .fe-gill { animation: fe-gill 3.2s ease-in-out infinite; }
-.is-hot .fe-cheek { animation: fe-cheek 3.2s ease-in-out infinite; transform-origin: 97px 108px; }
-.is-hot .fe-lips { animation: fe-lips 3.2s ease-in-out infinite; transform-origin: 73px 104px; }
-.is-hot .fe-phew { animation: fe-phew 3.2s linear infinite; transform-box: fill-box; transform-origin: 50% 50%; }
-.is-hot .fe-bear { animation: fe-bear 3.2s step-end infinite; }
-.is-hot .fe-tight { animation: fe-tight 3.2s step-end infinite; }
-.is-cooked .fish-emblem .fe-tail, .is-cooked .fish-emblem .fe-fin { animation: none; }
-.is-cooked .fish-emblem .fe-fin { transform: rotate(30deg); }
-.is-hot .fe-bead-run { animation: fe-run 3.2s linear infinite; }
-.is-hot .fe-bead-side { animation: fe-side 3.2s linear 1.6s infinite backwards; }
-.is-hot .fe-bead-brow { animation: fe-brow 3.2s linear infinite; }
-.is-hot .fe-bead-nape { animation: fe-nape 3.2s linear infinite; }
-.is-hot .fe-fly { animation: fe-fly 3.2s linear infinite; }
-.is-hot .fe-hiss { transform-box: fill-box; transform-origin: 50% 90%; animation: fe-hiss 3.2s linear infinite; }
-.is-hot .fe-hiss-side .fe-hiss { animation-delay: 1.6s; }
-.is-hot .fe-hiss:nth-child(2) { --dx: 5px; }
-.is-hot .fe-hiss:nth-child(3) { --dx: -3px; }
+.fish-emblem .fe-eye-raw, .fish-emblem .fe-mouth-shut { opacity: calc(1 - var(--fe-cooked)); }
+.fish-emblem .fe-eye-done, .fish-emblem .fe-mouth-open { opacity: var(--fe-cooked); }
 .fish-emblem .fe-sea { animation: fe-sea 3s linear infinite; }
 .fish-emblem .fe-row { animation: fe-roll 3.6s ease-in-out infinite; }
 .fish-emblem .fe-sparks circle { opacity: 0; animation: fe-spark 2.4s ease-out infinite; }
-.fish-emblem .fe-fish { animation: fe-bob 3s ease-in-out infinite; transform-origin: 150px 92px; }
+.fish-emblem .fe-fish { animation: fe-bob 3s ease-in-out infinite; transform-origin: 150px 100px; }
 .fish-emblem .fe-steam ellipse { opacity: 0; transform-box: fill-box; transform-origin: 50% 100%; animation: fe-steam 3.6s ease-out infinite; }
-.fish-emblem .fe-salt { opacity: clamp(0, (var(--done, 0) - 0.52) / 0.33, 1); }
-.fish-emblem .fe-toast { opacity: clamp(0, (var(--done, 0) - 0.68) / 0.2, 1); }
+.fish-emblem .fe-browned { opacity: clamp(0, (var(--done, 0) - 0.3) / 0.6, 1); }
+.fish-emblem .fe-toast { opacity: clamp(0, (var(--done, 0) - 0.46) / 0.4, 1); }
+.fish-emblem .fe-char { opacity: clamp(0, (var(--done, 0) - 0.64) / 0.28, 1); }
+.fish-emblem .fe-scales { opacity: calc(1 - clamp(0, (var(--done, 0) - 0.4) / 0.5, 1) * 0.55); }
+.fish-emblem .fe-crust { opacity: calc(0.15 + var(--done, 0) * 0.65); }
+.fish-emblem .fe-salt { opacity: calc(0.35 + var(--done, 0) * 0.6); }
 @keyframes fe-fire { 0% { transform: translate(0%, 0%); } 2.5% { transform: translate(-12.5%, 0%); } 5% { transform: translate(-25%, 0%); } 7.5% { transform: translate(-37.5%, 0%); } 10% { transform: translate(-50%, 0%); } 12.5% { transform: translate(-62.5%, 0%); } 15% { transform: translate(-75%, 0%); } 17.5% { transform: translate(-87.5%, 0%); } 20% { transform: translate(0%, -20%); } 22.5% { transform: translate(-12.5%, -20%); } 25% { transform: translate(-25%, -20%); } 27.5% { transform: translate(-37.5%, -20%); } 30% { transform: translate(-50%, -20%); } 32.5% { transform: translate(-62.5%, -20%); } 35% { transform: translate(-75%, -20%); } 37.5% { transform: translate(-87.5%, -20%); } 40% { transform: translate(0%, -40%); } 42.5% { transform: translate(-12.5%, -40%); } 45% { transform: translate(-25%, -40%); } 47.5% { transform: translate(-37.5%, -40%); } 50% { transform: translate(-50%, -40%); } 52.5% { transform: translate(-62.5%, -40%); } 55% { transform: translate(-75%, -40%); } 57.5% { transform: translate(-87.5%, -40%); } 60% { transform: translate(0%, -60%); } 62.5% { transform: translate(-12.5%, -60%); } 65% { transform: translate(-25%, -60%); } 67.5% { transform: translate(-37.5%, -60%); } 70% { transform: translate(-50%, -60%); } 72.5% { transform: translate(-62.5%, -60%); } 75% { transform: translate(-75%, -60%); } 77.5% { transform: translate(-87.5%, -60%); } 80% { transform: translate(0%, -80%); } 82.5% { transform: translate(-12.5%, -80%); } 85% { transform: translate(-25%, -80%); } 87.5% { transform: translate(-37.5%, -80%); } 90% { transform: translate(-50%, -80%); } 92.5% { transform: translate(-62.5%, -80%); } 95% { transform: translate(-75%, -80%); } 97.5% { transform: translate(-87.5%, -80%); } }
 @keyframes fe-flare { 0%, 100% { opacity: 0.86; } 18% { opacity: 1; } 34% { opacity: 0.78; } 52% { opacity: 0.95; } 70% { opacity: 0.8; } 84% { opacity: 1; } }
 @keyframes fe-spark { 0% { opacity: 0; transform: translate(0, 0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx, 0), -70px); } }
 @keyframes fe-sea { to { transform: translateX(-22px); } }
-@keyframes fe-wag { from { transform: rotate(-5deg); } to { transform: rotate(6deg); } }
-@keyframes fe-paddle { from { transform: rotate(8deg); } to { transform: rotate(26deg); } }
-@keyframes fe-look { 0%, 34% { transform: none; } 38%, 60% { transform: translate(-1.6px, 2.2px); } 64%, 100% { transform: none; } }
-@keyframes fe-open { 0% { opacity: 1; } 70% { opacity: 0; } 72.6% { opacity: 1; } 76% { opacity: 0; } 78.4% { opacity: 1; } }
-@keyframes fe-shut { 0% { opacity: 0; } 70% { opacity: 1; } 72.6% { opacity: 0; } 76% { opacity: 1; } 78.4% { opacity: 0; } }
-@keyframes fe-run { 0% { opacity: 1; transform: scale(0, 0); animation-timing-function: ease-out; } 13% { opacity: 1; transform: scale(1, 1); } 20% { opacity: 1; transform: scale(1, 1); animation-timing-function: ease-in; } 30% { opacity: 1; transform: translate(3px, 14px) scale(0.96, 1.08); animation-timing-function: ease-out; } 35% { opacity: 1; transform: translate(3.8px, 21px) scale(1, 1); } 42% { opacity: 1; transform: translate(3.8px, 22px) scale(1, 1); animation-timing-function: ease-in; } 53% { opacity: 1; transform: translate(2px, 46px) scale(0.94, 1.1); animation-timing-function: ease-out; } 60% { opacity: 1; transform: translate(-5px, 73px) scale(0.96, 1.08); } 66% { opacity: 1; transform: translate(-8px, 81px) scale(0.92, 1.14); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); } 75% { opacity: 1; transform: translate(-8px, 124px) scale(0.86, 1.2); animation-timing-function: step-start; } 75.5%, 100% { opacity: 0; transform: translate(-8px, 124px) scale(0); } }
-@keyframes fe-side { 0% { opacity: 1; transform: scale(0, 0); animation-timing-function: ease-out; } 12% { opacity: 1; transform: scale(1, 1); animation-timing-function: ease-in; } 26% { opacity: 1; transform: translate(2px, 18px) scale(0.96, 1.08); animation-timing-function: ease-out; } 33% { opacity: 1; transform: translate(3px, 25px) scale(1, 1); } 40% { opacity: 1; transform: translate(3px, 26px) scale(1, 1); animation-timing-function: ease-in; } 54% { opacity: 1; transform: translate(5px, 58px) scale(0.94, 1.1); animation-timing-function: ease-out; } 61% { opacity: 1; transform: translate(7px, 82px) scale(1, 1); } 66% { opacity: 1; transform: translate(7.5px, 84px) scale(0.92, 1.14); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); } 75% { opacity: 1; transform: translate(7.5px, 108px) scale(0.86, 1.2); animation-timing-function: step-start; } 75.5%, 100% { opacity: 0; transform: translate(7.5px, 108px) scale(0); } }
-@keyframes fe-brow { 0% { opacity: 1; transform: scale(0.35); animation-timing-function: ease-out; } 9% { transform: scale(1); } 30% { transform: translate(-0.8px, 1px); animation-timing-function: ease-in-out; } 46% { transform: translate(-6.4px, 9px) scale(0.97, 1.06); } 79% { opacity: 1; transform: translate(-7px, 10.4px); animation-timing-function: ease-out; } 90%, 100% { opacity: 0; transform: translate(-28px, 8px) scale(0.6); } }
-@keyframes fe-nape { 0% { opacity: 1; transform: scale(0); animation-timing-function: ease-out; } 18% { transform: scale(1); animation-timing-function: ease-in-out; } 44% { transform: translate(2px, 11px) scale(0.96, 1.08); } 62% { transform: translate(2.2px, 12.6px); animation-timing-function: ease-in; } 79% { opacity: 1; transform: translate(3px, 29px) scale(0.9, 1.12); } 84%, 100% { opacity: 0; transform: translate(3px, 33px) scale(0.5); } }
-@keyframes fe-fly { 0%, 79% { opacity: 0; transform: scale(0.5); } 80% { opacity: 1; transform: scale(0.7); animation-timing-function: cubic-bezier(0.1, 0.6, 0.4, 1); } 92% { opacity: 1; transform: translateY(19px); } 97%, 100% { opacity: 0; transform: translateY(22px) scale(0.7); } }
-@keyframes fe-hiss { 0%, 75% { opacity: 0; transform: scale(0.3); animation-timing-function: ease-out; } 79% { opacity: 1; transform: translate(0, -2px) scale(0.8); animation-timing-function: ease-out; } 100% { opacity: 0; transform: translate(var(--dx, -5px), -24px) scale(1.7); } }
-@keyframes fe-shudder { 0%, 78% { transform: none; } 79.5% { transform: rotate(1.9deg); } 81.5% { transform: rotate(-1.9deg); } 83.5% { transform: rotate(1.8deg); } 85.5% { transform: rotate(-1.6deg); } 87.5% { transform: rotate(1.3deg); } 89.5% { transform: rotate(-1deg); } 91.5% { transform: rotate(0.6deg); } 94%, 100% { transform: none; } }
-@keyframes fe-bear { 0% { opacity: 1; } 78% { opacity: 0; } 94% { opacity: 1; } }
-@keyframes fe-tight { 0% { opacity: 0; } 78% { opacity: 1; } 94% { opacity: 0; } }
-@keyframes fe-fan { from { transform: rotate(30deg); } to { transform: rotate(-26deg); } }
-@keyframes fe-wet { from { transform: translate(-0.5px, 0.3px); } to { transform: translate(0.5px, -0.3px); } }
-@keyframes fe-lips { 0%, 11% { transform: scale(0.55, 0.4); } 15%, 30% { transform: none; } 36%, 47% { transform: scale(0.55, 0.4); } 51%, 66% { transform: none; } 73%, 100% { transform: scale(0.55, 0.4); } }
-@keyframes fe-cheek { 0% { transform: none; } 11% { transform: scale(1.34); } 30% { transform: scale(0.94); } 47% { transform: scale(1.34); } 66% { transform: scale(0.94); } 78%, 100% { transform: none; } }
-@keyframes fe-gill { 0%, 11% { transform: none; } 17%, 28% { transform: translateX(3px); } 36%, 47% { transform: none; } 53%, 64% { transform: translateX(3px); } 73%, 100% { transform: none; } }
-@keyframes fe-phew { 0%, 13% { opacity: 0; transform: scale(0.3); animation-timing-function: ease-out; } 17% { opacity: 1; transform: scale(0.7); animation-timing-function: ease-out; } 34% { opacity: 0; transform: translate(var(--go)) scale(1.9); animation-timing-function: step-start; } 35%, 49% { opacity: 0; transform: scale(0.3); animation-timing-function: ease-out; } 53% { opacity: 1; transform: scale(0.7); animation-timing-function: ease-out; } 70% { opacity: 0; transform: translate(var(--go)) scale(1.9); } 100% { opacity: 0; transform: translate(var(--go)) scale(1.9); } }
 @keyframes fe-roll { 50% { transform: translateY(-3px); } }
 @keyframes fe-bob { 50% { transform: translateY(-2px) rotate(-0.8deg); } }
 @keyframes fe-steam { 0% { opacity: 0; transform: translateY(14px) scale(0.6); } 30% { opacity: 0.9; } 100% { opacity: 0; transform: translateY(-26px) scale(1.5, 1.3); } }
