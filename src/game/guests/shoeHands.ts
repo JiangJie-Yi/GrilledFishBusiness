@@ -65,6 +65,15 @@ export function boxReach(m: readonly number[], nx: number, ny: number, nz: numbe
  * at the most (one stood further out from them than that for a deep bow isn't drawn back) */
 export const stepBack = (stand: number, reach: number, clear: number, most: number) => Math.min(most, Math.max(0, reach + clear - stand))
 
+/** which way one faces turning away from the doors to go back (radians, as Math.atan2(x, z)): toward where they go back to (`hx`, `hz`) from
+ * where their step back (`by` along the way out of the doors, `ox`, `oz`, a unit) takes them from where they stood (`sx`, `sz`); their way on
+ * (`on`) if that's nowhere, or more back into the doors than along them (item 1501: going out, stopped for their shoes on their way to the door a
+ * centimetre or two out from their stand by the door, stepped back past it: they turned back to the doors, shuffled up to them and turned again) */
+export function backFace(sx: number, sz: number, hx: number, hz: number, ox: number, oz: number, by: number, on: number) {
+  const dx = hx - (sx + ox * by), dz = hz - (sz + oz * by)
+  return Math.hypot(dx, dz) > 1e-3 && -(dx * ox + dz * oz) <= Math.abs(dx * oz - dz * ox) ? Math.atan2(dx, dz) : on
+}
+
 /**
  * Where a hand's middle `h` is to the cupboard's front from above, for offFront: before its doors' faces (no further in than `most` along the
  * way in, `ux`, `uz`), or across them (0); further in than that beside one of its ends, past `lo` (-1) or past `hi` (+1) along (-uz, ux) (its

@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { boxReach, endOf, keepOut, offFront, roundOff, sideOf, stepBack, type Across } from '@/game/guests/shoeHands'
+import { backFace, boxReach, endOf, keepOut, offFront, roundOff, sideOf, stepBack, type Across } from '@/game/guests/shoeHands'
 
 // (item 1502: stood at their cubby in the shoe cupboard, turning on the spot to its handle and away from it again, the hand on its side went 1 to
 // 6 cm into its cubbies and their doors.) In the figure's own units (the room's are some 0.81 of them): a hand hanging at their side, how far
@@ -199,6 +199,23 @@ feature('客人在鞋櫃格前原地轉身時，空著的手不擦進櫃格與�
     then('站在 0.30：退 0.115', () => expect(stepBack(0.3, 0.41, 0.005, 0.2)).toBeCloseTo(0.115, 9))
     and('站在 0.45（為了深鞠躬站遠）：不退', () => expect(stepBack(0.45, 0.41, 0.005, 0.2)).toBe(0))
     and('站得再近也最多退 0.08', () => expect(stepBack(0.2, 0.41, 0.005, 0.08)).toBe(0.08))
+  })
+
+  scenario('轉身離開時面向退到的地方往回走的方向；那個方向往櫃門裡多於沿著櫃子（出門時在門邊那格旁停下拿鞋，停的地方離站位才一兩公分）就直接轉向要走的方向', ({ given, then, and }) => {
+    // (the doors' way out -x from where they stand (0, 0); a step back of 0.036; their way on +z: on to the door along the cupboard)
+    const ox = -1, oz = 0, by = 0.036, on = 0
+    given('站在 (0, 0)，櫃門往外是 -x，轉身時退 0.036 到 (-0.036, 0)；接著要往 +z 走', () => {})
+    then('走回台階（沿著櫃子 0.64 遠，台階還比站位往櫃門那邊 0.07）：面向往台階走的方向，不是直接轉向要走的方向', () => {
+      const y = backFace(0, 0, 0.07, -0.64, ox, oz, by, on)
+      expect(y).toBeCloseTo(Math.atan2(0.106, -0.64), 9)
+      expect(Math.sin(y)).toBeLessThan(0.2)
+    })
+    and('出門時在離櫃門 0.12 的路上停下拿鞋：面向往那裡走的方向（背對櫃門）', () => expect(Math.sin(backFace(0, 0, -0.12, 0.05, ox, oz, by, on))).toBeLessThan(-0.7))
+    and('停的地方只在站位外 0.018、旁邊 0.014（比退到的地方還靠櫃門）：直接轉向要走的方向，不轉回去面對櫃門', () => {
+      expect(backFace(0, 0, -0.018, 0.014, ox, oz, by, on)).toBe(on)
+      expect(Math.sin(Math.atan2(-0.018 + 0.036, 0.014))).toBeGreaterThan(0.7)
+    })
+    and('退到的地方就是要回去的地方：直接轉向要走的方向', () => expect(backFace(0, 0, -0.036, 0, ox, oz, by, on)).toBe(on))
   })
 
   scenario('站在櫃子最邊那一格：垂在櫃子端外的手（比櫃門的面更靠裡，但不在櫃子前）不動；櫃門的面只到櫃子兩端', ({ given, when, then, and }) => {

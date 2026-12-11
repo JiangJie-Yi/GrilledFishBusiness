@@ -24,7 +24,7 @@ import { LABEL_STYLE, LABEL_Z } from './labels'
 import { SPEED, onWay } from './walking'
 import { keepShoeWay, legAlong, legFirst, legLast, legSpeed, offCab, shoeWalk, shoeWayOut, shoeWayS, spinOf, turnOf, type ShoeWalk, type ShoeWay, type ShoeWays } from '@/game/guests/shoeWalk'
 import { SHOE_BOW, shoeCabEnds, shoeDoorHand, shoeDoorOpen, shoeDoorSide, shoeStandAt, figScale } from './shoeStands'
-import { stepBack } from '@/game/guests/shoeHands'
+import { backFace, stepBack } from '@/game/guests/shoeHands'
 
 /** a stool pulled out and pushed in (the bar's frame): where its customer stops behind it, how far it's pulled out, how far they push it back
  * getting up; how long pulling it out, stepping onto it, sliding in (or home) take, and when, getting up, they push it home before they go */
@@ -429,13 +429,13 @@ export function shoeStep(s: Shown, g: THREE.Object3D | undefined, t: number, ent
     // (item 1502: turning away from it to go back, a half step back from its doors as they turn, as far out as a hand coming round past them is
     // clear of them (`outBy`, along `SHOE_O` the way out of them here): stood as near its handle as they are (item 1463), the hand on its side
     // came round into its cubbies as they turned on the spot (item 1496), and kept off them instead (FolkFigure) it stayed by them behind their
-    // back while they turned; walked back to the step from there, faced the way they go)
+    // back while they turned; walked back to the step from there, faced the way they go: shoeHands' backFace, their way on if that's back into
+    // its doors (going out, item 1501's stop for their shoes on their way to the door just out from their stand by the door))
     p.worldToLocal(SHOE_O.copy(handle).add(SHOE_CELLS.out)).sub(at)
     const per = SHOE_O.length()
     SHOE_O.divideScalar(per || 1)
     const outBy = stepBack((stand.x - at.x) * SHOE_O.x + (stand.z - at.z) * SHOE_O.z, FOLK_HAND_SWEEP * (figScale(g) ?? 1), SHOE_CLEAR * per, SHOE_OUT_MOST)
-    const bx = stand.x + SHOE_O.x * outBy, bz = stand.z + SHOE_O.z * outBy
-    const backYaw = len > 1e-3 && Math.hypot(here.x - bx, here.z - bz) > 1e-3 ? Math.atan2(here.x - bx, here.z - bz) : on
+    const backYaw = len > 1e-3 ? backFace(stand.x, stand.z, here.x, here.z, SHOE_O.x, SHOE_O.z, outBy, on) : on
     let trip = s.shoeTrip?.entering === entering ? s.shoeTrip : undefined
     if (!trip) {
       const yaw0 = g.rotation.y, cab = Math.atan2(at.x - here.x, at.z - here.z)
