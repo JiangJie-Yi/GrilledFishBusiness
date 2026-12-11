@@ -23,7 +23,8 @@ export function useGuide(viewCore: ViewCore, panelsPart: PanelsPart) {
   })
   // (something to try, one a day from the second (ui/DayTip, game/dailyTip, item 175): those taken up, and the day it was put off)
   const [tipsSeen, setTipsSeen] = useState<TipId[]>(() => { try { return JSON.parse(localStorage.getItem(TIPS_KEY) ?? '[]') as TipId[] } catch { return [] } })
-  const [tipPut, setTipPut] = useState<number | null>(null)
+  // (item 1480: put off as it was, the game going on from the last visit: not asked again the same day for a reload)
+  const [tipPut, setTipPut] = useState<number | null>(() => SAVED?.tipPut ?? null)
   const tipLater = useCallback(() => setTipPut(getClock().day), [])
   const guideDone = useCallback(() => {
     setGuide(false)
