@@ -14,6 +14,7 @@ import type { HeldCloth } from '@/scene/props/clothShapes'
 import { makeEmote, type Emote } from '@/scene/people/crewEmote'
 import { OVERHEAD_MARKS } from '@/scene/people/overheadMarks'
 import { OWNER_IN_STAFF, OWNER_HAND, OWNER_BONE, OWNER_TRAY_GEO } from './staffPoses'
+import type { OwnerPose } from './doorStand'
 
 /** the owner out serving (no server hired): his figure with a rock and a bob as he walks, and a lacquered tray held in front */
 // (item 374: never drawn again with the bar. His rock and bob by how far he's gone since the last frame, eased in and out as he sets off
@@ -143,6 +144,8 @@ function OwnerWalkerImpl() {
   // his place (bar's OWNER_OUT), the boss view goes with this one (scene/kit/viewNow's FOLLOW_STAND_IN, claimed each frame below) and its
   // head's folded away for it as his own is (Boss's eyeFold); let go of as it's gone)
   const standIn = useRef<THREE.Object3D | null>(null)
+  /** (item 1457) how he's leant, rocked and squashed, and how big he's drawn, put on his group's userData each frame (guestbar/doorStand's ownerOverDais) */
+  const pose = useRef<OwnerPose>({ lean: 0, rock: 0, wide: 1, tall: 1, size: 1 })
   useEffect(() => {
     const off = body.current ? eyeFold(body.current, () => !!standIn.current && FOLLOW_STAND_IN.obj === standIn.current) : null
     return () => { off?.(); if (standIn.current && FOLLOW_STAND_IN.obj === standIn.current) FOLLOW_STAND_IN.obj = null }
@@ -248,6 +251,14 @@ function OwnerWalkerImpl() {
     const trayOff = o.parent?.userData.trayOff as [number, number] | undefined
     const leant = trayOff ? (o.parent?.userData.lean as number | undefined) ?? 0 : OWNER_BEND * 0.35
     o.rotation.x += ((stooped ? 0 : scrub !== undefined || washHands ? leant : LEAN * k * (1 - onSteps)) - o.rotation.x) * 0.2
+    // (item 1457: as he's leant, rocked and squashed about his feet, and as big as he's drawn in his group's parent's frame (his group's scale, his body's in
+    // it), for how high he stands by the kitchen's dais's edge, none of his round bottom in it)
+    if (o.parent) {
+      const ps = pose.current
+      ps.lean = o.rotation.x; ps.rock = o.rotation.z; ps.size = o.parent.scale.x * o.scale.x * OWNER_IN_STAFF
+      if (body.current) { ps.wide = body.current.scale.x / OWNER_IN_STAFF; ps.tall = body.current.scale.y / OWNER_IN_STAFF }
+      o.parent.userData.ownerPose = ps
+    }
     stoop.current += ((stooped ? STOOP.bend : 0) - stoop.current) * 0.2
     squat.current += ((stooped ? STOOP.squat : 0) - squat.current) * 0.2
     {
