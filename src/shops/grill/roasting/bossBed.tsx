@@ -17,6 +17,7 @@ import { kitchenOf, aisleCornerOf, aisleOf, FIGURES, KITCHEN_ROUTE, ALONG, staff
 import { whenWarm } from '@/scene/render/Prewarm'
 import { fromBar, toBar, floorAt, CHEF_AT, CHEF_YAW, BOSS_SCALE, BOSS_AISLE, BOSS_WALK, HEARTH_ZONES } from './kitchen'
 import { WALK_IJ } from './hearthGuard'
+import { roundClear } from '@/game/staff/roundClear'
 import { BED, doorStepY, soleUp } from '@/game/staff/doorSteps'
 import { FOLD_BACK } from '@/game/staff/futonBow'
 import { QUILT_RISE, QUILT_UNDER, quiltLength, quiltRiseBy } from '@/game/staff/sleepQuilt'
@@ -301,6 +302,11 @@ function bedFinds(scene: THREE.Object3D): BedFinds {
 /** (item 1213) how far behind the till chair's seat the cashier's place is (crew's crewPlaces: half the till's depth and 0.5 back from its
  * middle, the chair 0.7 back; the till's frame, measured 0.42 m behind it in the world, tests/e2e/_till1213cashier.mjs) */
 const TILL_BEHIND = 0.21
+/** (item 1476) the band his hands are in, over the room's floor (the world's): the shop's floor map again of only what's there, for what
+ * they'd sweep through as he turns where he stands, not the kitchen's floor (a step up, its edge the kitchen's whole length on the map from
+ * the floor up: past the till counter's end there was nowhere to turn) nor a mat on it. His hands' middles were 0.58 to 1.03 over the room's
+ * floor walking home after the keys (tests/e2e/_trips1476.mjs) */
+const HANDS_BAND = [0.225 * GRILL_SCALE, 0.75 * GRILL_SCALE] as const
 /** (item 1204) how far apart the points of his way out to the cat are, from the aisle on (the bar's units); (item 1430) and how many times as
  * close together where he's going up or down, so his height between them's as his round bottom rests there */
 const CAT_STEP = 0.05, CAT_FINE = 4
@@ -573,6 +579,8 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
     // again after edit mode's changed something), so where he's to come down is known the moment he's let go: worked out then, round where
     // he was let go, he stood there a quarter to half a second (some seconds on a slower laptop), in the serving counter or the low rack)
     let shopMap: FloorMap | null = null, mapJob = 0, mapRaf = 0, mapLater = 0
+    // (item 1476: and the same floor's of only what's at his hands' height (HANDS_BAND), made after it)
+    let handsMap: FloorMap | null = null
     const buildShopMap = () => {
       const g = ref.current
       if (!g) return
@@ -610,6 +618,12 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
           wk.reach = reachOf(wk, ref.current)
           walk = wk
           if (import.meta.env.DEV) Object.assign(window, { __mapTimes: { start: mapStart, made: t1, reachMs: performance.now() - t1 } })
+          // (item 1476: then the one at his hands' height, a step a frame as this was)
+          const t2 = performance.now()
+          stepped(floorMapSteps(meshesNow(), g, centre, centre.y, R, HANDS_BAND[1], HANDS_BAND[0]), (hm) => {
+            handsMap = hm
+            if (import.meta.env.DEV) Object.assign(window, { __handsMapTimes: { start: t2, made: performance.now() } })
+          })
         })
       })
       // (item 629: and, the editor's map of the ways shown, the floor at a body's middle height first: what a way goes through, named
@@ -669,7 +683,7 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
       const sig = floorSig()
       if (sig.every((v, k) => v === lastSig[k])) return
       lastSig = sig
-      dropMeshes = null; shopMap = null; walk = null; mapJob++
+      dropMeshes = null; shopMap = null; walk = null; handsMap = null; mapJob++
       // (the map of what a way goes through let go of with its functions, the dev check's too: its squares' meshes (a quarter of a megabyte)
       // kept by nothing once the paths' map is put away (the Optimization window's))
       FLOOR_CHECK.inSomething = null; FLOOR_CHECK.pieceAt = null; FLOOR_CHECK.ver++
@@ -758,6 +772,22 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
       if (!f || !g) return false
       const d = WALK_IJ.copy(w).sub(walk!.o), u = d.dot(f.U), v = d.dot(f.V)
       return !f.taken(u - half, u + half, v - half, v + half) && f.inRoom(w) && !inGenkan(GRILL_COUNTERS, toBar(g.worldToLocal(WALK_IJ.copy(w))))
+    }
+    // (item 1476: whether he'd stand clear there, round as he is (his body; what's before him, his hands drawn in or the cat's plate): for
+    // him stepping aside for one coming by)
+    BOSS_BED.round = (w, r) => {
+      const f = walk?.f, g = ref.current
+      if (!f || !g) return false
+      const d = WALK_IJ.copy(w).sub(walk!.o), u = d.dot(f.U), v = d.dot(f.V)
+      return roundClear(f.taken, u, v, r) && f.inRoom(w) && !inGenkan(GRILL_COUNTERS, toBar(g.worldToLocal(WALK_IJ.copy(w))))
+    }
+    // (item 1476: whether something stands there at his hands' height: on the map of that band once it's made (the same middle, the same
+    // squares), the shop's floor map till then)
+    BOSS_BED.handsTaken = (w, half) => {
+      const wk = walk, f = handsMap ?? wk?.f
+      if (!f || !wk) return false
+      const d = WALK_IJ.copy(w).sub(wk.o), u = d.dot(f.U), v = d.dot(f.V)
+      return f.taken(u - half, u + half, v - half, v + half)
     }
     // (item 676: whether something stands there, the genkan and the room's edge not asked about: the customers' hands as they walk by)
     BOSS_BED.taken = (w, half) => {
@@ -1071,7 +1101,7 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
       else OWNER_WAY.hands = null
       return path ? [fromGrill.clone(), ...path.slice(1).map(onFloor)] : null
     }
-    return () => { BOSS_BED.way = null; BOSS_BED.frame = null; BOSS_BED.drop = null; BOSS_BED.home = null; BOSS_BED.clear = null; BOSS_BED.taken = null; BOSS_BED.route = null; BOSS_BED.till = null; BOSS_BED.cat = null; unsub(); unwarm(); mapJob++; cancelAnimationFrame(mapRaf); window.clearTimeout(mapLater); FLOOR_CHECK.inSomething = null; FLOOR_CHECK.pieceAt = null; if (import.meta.env.DEV) Object.assign(FLOOR_CHECK, { meshAt: null }) }
+    return () => { BOSS_BED.way = null; BOSS_BED.frame = null; BOSS_BED.drop = null; BOSS_BED.home = null; BOSS_BED.clear = null; BOSS_BED.taken = null; BOSS_BED.round = null; BOSS_BED.handsTaken = null; BOSS_BED.route = null; BOSS_BED.till = null; BOSS_BED.cat = null; unsub(); unwarm(); mapJob++; cancelAnimationFrame(mapRaf); window.clearTimeout(mapLater); FLOOR_CHECK.inSomething = null; FLOOR_CHECK.pieceAt = null; if (import.meta.env.DEV) Object.assign(FLOOR_CHECK, { meshAt: null }) }
   }, [scene])
   return <group ref={ref} />
 })

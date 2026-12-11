@@ -354,6 +354,13 @@ export const BOSS_BED = keep(import.meta.hot, 'BOSS_BED', {
   /** (item 676) whether something stands at a point (the world's) on the shop's floor map, a square `half` each way round it (nothing
    * there, or no map made yet: false) */
   taken: null as ((w: THREE.Vector3, half: number) => boolean) | null,
+  /** (item 1476) whether a round body `r` each way round a point (the world's) stands clear on the shop's floor map (all that stands there up to
+   * his height), in the room, not in the genkan (game/roundClear); no map yet: false */
+  round: null as ((w: THREE.Vector3, r: number) => boolean) | null,
+  /** (item 1476) whether something stands there at his hands' height (the world's point, a square `half` each way round it): the shop's floor
+   * map again, of only what's in the band his hands are in (bossBed's HANDS_BAND), not the kitchen's floor's step up nor a mat (the other one
+   * from the floor up: the kitchen floor's edge a line of taken squares the kitchen's whole length); the other one's till it's made */
+  handsTaken: null as ((w: THREE.Vector3, half: number) => boolean) | null,
   /** (item 696) a way across the room's floor round all that stands there (the world's points: from `a` to `b`), on the shop's map once
    * it's made (Roasting's BossBedWays' roomWay); null with no map yet or no way */
   route: null as ((a: THREE.Vector3, b: THREE.Vector3) => THREE.Vector3[] | null) | null,
