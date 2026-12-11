@@ -623,7 +623,7 @@ export function CatStand() {
 const CAT_DOOR_SLIDE = 0.37, CAT_DOOR_S = 0.32
 const CAT_DOOR_TITLE = '招財貓台的拉門'
 /** what's said of each (A the right one, B the left), shut and open */
-const catDoorHint = (i: number, open: boolean) => (open ? '點一下關上拉門' : i === 0 ? '點一下拉開拉門・裡面塞滿小判金幣' : '點一下拉開拉門・金幣堆裡埋著收招財貓的桐木盒')
+const catDoorHint = (i: number, open: boolean) => (open ? '點一下關上拉門' : i === 0 ? '點一下拉開拉門・裡面塞滿小判金幣' : '點一下拉開拉門・裡面是裝滿小判的千兩箱')
 /**
  * (item 1330) The two sliding doors (引き違い戸) of the cupboard in the cats' stand's bottom step, on their own out of the stand's batch so
  * they slide and take the pointer: a click on one slides it open along its track (the right one, in the front track, across in front of

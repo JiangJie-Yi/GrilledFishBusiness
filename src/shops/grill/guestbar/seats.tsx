@@ -21,6 +21,7 @@ import { RAIN_NOW } from './shopFront'
 import { SHOE_CUBBIES } from './genkan'
 import { shoeKey } from '@/game/guests/shoes'
 import { LABEL_STYLE, LABEL_Z } from './labels'
+import { onWay } from './walking'
 
 /** a stool pulled out and pushed in (the bar's frame): where its customer stops behind it, how far it's pulled out, how far they push it back
  * getting up; how long pulling it out, stepping onto it, sliding in (or home) take, and when, getting up, they push it home before they go */
@@ -90,6 +91,9 @@ export type Shown = { payK?: number;
   held?: boolean
   /** (item 1406) how long of that for their own place, still being cleared */
   seatHold?: number
+  /** (item 1462) how long they've let others through the sliding door first, stopped before it; the way over to their cubby and back (shoeStep); whether they're
+   * at it this frame, its door in their hand (busy there: the others step round them; the crowd's pass reads it and puts it back) */
+  doorWait?: number; shoeWay?: THREE.Vector3[]; shoeKeep?: boolean
   /** how far along their way they'd come last frame, and whether they've stood still since (a pause: shoes, paying, getting up) */
   lastD?: number; still?: boolean
   /** (off to the toilet, or to the fridge for a drink) where, and the way there from their stool; told to go home
@@ -313,6 +317,8 @@ export function RainGearWarm() {
 }
 
 const SHOE_V = new THREE.Vector3(), SHOE_W = new THREE.Vector3()
+/** (item 1462) how far over to their cubby one is (0..1) to be at it, busy there */
+const SHOE_AT = 0.75
 const ease01 = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k) }
 export function shoeStep(s: Shown, g: THREE.Object3D | undefined, f: number, entering: boolean) {
   if (!g) return
@@ -329,6 +335,12 @@ export function shoeStep(s: Shown, g: THREE.Object3D | undefined, f: number, ent
     const stand = p.worldToLocal(SHOE_V.copy(handle).addScaledVector(SHOE_CELLS.out, SHOE_STAND_OUT)).setY(here.y)
     // (back to the step once the hand's off the door, not while it's still on it)
     const go = ease01(f / B.over) * (1 - ease01((f - B.shut - 0.05) / (B.back - B.shut - 0.05)))
+    // (item 1462: the way they're on meanwhile, over to it and back: those in line by it saw them stood at the step, and stepped aside only as they came up against them)
+    const way = (s.shoeWay ??= [new THREE.Vector3(), new THREE.Vector3()]), len = way[0].copy(here).distanceTo(way[1].copy(stand)), back = f > B.shut
+    onWay(g, way, go * len, back, back ? 0 : len)
+    // (at it from as their hand goes out to its handle till they're a third of the way back: on the way over, they step aside as anyone. Busy all the way, one
+    // setting off to theirs from the step went straight on past one stood below it, who'd no room left that way, 0.05 apart)
+    s.shoeKeep = go > SHOE_AT
     g.position.lerp(stand, go)
     // (turned to the door as they go to it; back to the way on as they leave it)
     const at = p.worldToLocal(SHOE_V.copy(handle))
