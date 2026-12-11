@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { type ViewId } from '@/data/views'
 import { positionOf, rotationOf, type V3 } from '@/shops/grill/edit'
+import { FLY_MAX } from '@/scene/interact/camFlight'
 
 // the one camera pose every dish is framed from (blender/open_live.py matches Blender's camera to it)
 export const CAMERA_POSITION: [number, number, number] = [2.9, 2.2, 4.0]
@@ -18,8 +19,9 @@ export const OVERVIEW_POSITION = new THREE.Vector3(21.7, 15.5, 2.2)
 export const CAMERA_FOV = 40
 /** the lens of the view through the owner's eyes: wide, as a first-person view is */
 export const WIDE_FOV = 85
-/** how long the camera takes flying from one view to another (s), eased in and out */
-export const FLY_S = 0.9
+/** how long the camera takes flying from one view to another at the most (s): what waits for a flight to be over waits this long (item
+ * 1473: each flight's own time by how far it goes, 0.8 to 1 s, scene/interact/camFlight; it was 0.9 for every one) */
+export const FLY_S = FLY_MAX
 /** how far round the room upstairs may be turned either way from straight on at its open front (rad, item 426): to 70 degrees, its side
  * walls still between the camera and the outside */
 export const UP_TURN = 1.22

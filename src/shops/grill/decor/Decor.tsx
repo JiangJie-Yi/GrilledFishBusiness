@@ -8,7 +8,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type React
 import { useFrame, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
-import { bakeable, colourVertices, countedBatch, homeCopy, plainColours, StaticBatch, mergeByMaterial } from '@/scene/render/StaticBatch'
+import { bakeable, colourVertices, countedBatch, homeCopy, letGoOf, plainColours, StaticBatch, mergeByMaterial } from '@/scene/render/StaticBatch'
 import { isDummyMap } from '@/scene/render/materialNormalize'
 import { shownByCode } from '@/scene/render/worldMerge'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -1950,7 +1950,7 @@ function standCopy(root: THREE.Object3D, movers: THREE.Object3D[], kindOf: Map<T
   let whole = groups.size > 0
   for (const [mat, { geos, shadow, lit, order }] of groups) {
     const geo = mergeGeometries(geos)
-    for (const x of geos) x.dispose()
+    letGoOf(geos)
     if (!geo) { whole = false; continue }
     const mesh = new THREE.Mesh(geo, mat)
     mesh.castShadow = shadow

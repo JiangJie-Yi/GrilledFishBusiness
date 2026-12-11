@@ -19,6 +19,9 @@ export type ViewSpot = {
   /** the point looked at moved this far across the room (x, z) from the anchor: for a part by the room's open side, so the frame
    * keeps to the room and not the empty outside */
   shift?: [number, number]
+  /** (item 1473) the point looked at (and the camera with it) raised this far over the anchor: a part whose anchor is at its foot (the
+   * shrine's shelf, the fridges' floor) framed by its middle, not sat at the top of the picture with bare wall or floor below it */
+  aimUp?: number
   /** the way (x, z) the camera stands off from what it looks at, in place of the overview's */
   from?: [number, number]
   /** seen from straight in front of what it looks at (its own +z), not from the room's open side */
@@ -32,22 +35,32 @@ export type ViewSpot = {
 }
 
 // (in the owner's order (item 165, 2026-11-15): the window sixth, after the shrine; the back room called the sink (流理台), ninth)
+// (item 1473, the owner's 「運鏡」, each framed again as a cameraman would (tests/e2e/_frame1473.mjs, outside git: the tries side by side at
+// the owner's screen size, by day and at night with the shop full): the till from a little further round to the north, aimed between the
+// register and the cashier's chair: at night she sits at the frame's left third and the register stands clear by her head, its round window
+// lit below and the stone lantern and the two paper lanterns over the street to the right (a third of the frame was the gravel outside; 1.2
+// further south, as first chosen by day, her back covered the register once she sat down); the entrance from further along the room, its
+// noren and door whole (its cloth was a white wall down the frame's side); the shrine in the middle of its frame (it sat at the top, bare
+// plaster below it); the round window from in front of the lamp that hung across it, the window in the middle, the scroll and the cat clock
+// either side; the drink fridges with their signs over them (cut off at the top), the lanterns in front of them to either side; the sink
+// aimed at its counter, not the floor before it: the sink, the freezer and both racks across the middle (half the frame was floor; from
+// lower down the racks fell out of it))
 export const VIEW_SPOTS: ViewSpot[] = [
   { id: 'free', zh: '自由視角', ja: '全体', en: 'Overview', fov: 35, about: { zh: '從高處斜看整間店', ja: '店全体を高いところから', en: 'The whole shop from up high' } },
   { id: 'grill', zh: '火烤灶台', ja: '炉端', en: 'Grill', fov: 40, about: { zh: '圍爐燒烤的灶台：炭火、烤魚、調味', ja: '囲炉裏の炉端：炭火、焼き魚、味付け', en: 'The hearth grill: charcoal, fish, seasoning' } },
-  { id: 'till', zh: '櫃檯', ja: 'レジ', en: 'Till', anchor: 'TillMarble', back: 5.0, up: 2.6, fov: 42,
+  { id: 'till', zh: '櫃檯', ja: 'レジ', en: 'Till', anchor: 'TillMarble', back: 4.8, up: 2.6, from: [0.99, -0.14], shift: [0, 0.7], fov: 40,
     about: { zh: '收銀櫃檯：收銀機、平板、刷卡機、服務鈴', ja: 'レジカウンター：レジ、タブレット、カード端末、呼び鈴', en: 'The till counter: register, tablet, card reader, bell' } },
-  { id: 'genkan', zh: '玄關', ja: '玄関', en: 'Entrance', anchor: 'look-door', back: 3.9, up: 3.6, shift: [-1.5, 0], from: [0.59, 0.81], fov: 45,
+  { id: 'genkan', zh: '玄關', ja: '玄関', en: 'Entrance', anchor: 'look-door', back: 4.4, up: 3.2, shift: [-1.5, 0], from: [0.4, 0.92], fov: 45,
     about: { zh: '入口：門簾、紅燈籠、鞋櫃、招財貓台', ja: '入口：暖簾、赤提灯、下駄箱、招き猫の台', en: 'The entrance: noren, red lantern, shoe rack, lucky cats' } },
-  { id: 'altar', zh: '小神龕', ja: '神棚', en: 'Shrine', anchor: 'look-altar', back: 2.6, up: -0.3, fov: 35,
+  { id: 'altar', zh: '小神龕', ja: '神棚', en: 'Shrine', anchor: 'look-altar', back: 2.3, up: -0.3, aimUp: 0.4, shift: [0, 0.5], fov: 33,
     about: { zh: '神棚與供桌：點御神酒供酒，可招來更多客人', ja: '神棚と供え台：御神酒を供えると客が増える', en: 'The household shrine: offer sake to bring more customers' } },
-  { id: 'window', zh: '窗口', ja: '丸窓', en: 'Window', anchor: 'look-window', back: 4.6, up: 0.6, faceOn: true, fov: 40,
+  { id: 'window', zh: '窗口', ja: '丸窓', en: 'Window', anchor: 'look-window', back: 3.0, up: 0.5, shift: [-0.73, 0.53], faceOn: true, fov: 40,
     about: { zh: '牆上的圓窗：白天是竹影，夜晚有月光與飄浮的塵埃', ja: '丸窓：昼は竹の影、夜は月明かりと舞う塵', en: 'The round window: bamboo shadows by day, moonlight and drifting dust by night' } },
-  { id: 'drinks', zh: '飲品櫃', ja: '飲み物', en: 'Drinks', anchor: 'look-fridge', back: 6.2, up: 1.6, from: [0.808, -0.589], shift: [0.53, 0.72], fov: 38,
+  { id: 'drinks', zh: '飲品櫃', ja: '飲み物', en: 'Drinks', anchor: 'look-fridge', back: 6.2, up: 1.6, aimUp: 0.4, from: [0.808, -0.589], shift: [1.13, 0.32], fov: 38,
     about: { zh: '飲料冷藏櫃：客人自己拿飲料', ja: '飲み物の冷蔵庫：客がセルフで取る', en: 'The drinks fridge: customers help themselves' } },
   { id: 'toilet', zh: '廁所', ja: 'お手洗い', en: 'Toilets', anchor: 'look-wc-m', back: 5.8, up: 2.3, from: [0.808, -0.589], shift: [-0.55, -0.76], fov: 45,
     about: { zh: '男女廁所的拉門與洗手台', ja: '男女のお手洗いの引き戸と手洗い', en: 'The toilets: sliding doors and wash basins' } },
-  { id: 'back', zh: '流理台', ja: '流し台', en: 'Sink', anchor: 'look-sink', back: 4.4, up: 5.4, faceOn: true, fov: 40,
+  { id: 'back', zh: '流理台', ja: '流し台', en: 'Sink', anchor: 'look-sink', back: 4.4, up: 4.6, shift: [0, 0.5], aimUp: 0.45, faceOn: true, fov: 40,
     about: { zh: '流理台：水槽、瀝水籃、碗盤架與冷凍櫃', ja: '流し台：シンク、水切りかご、食器ラックと冷凍庫', en: 'The sink: basin, draining basket, dish racks and freezer' } },
   { id: 'boss', zh: '老闆', ja: '店主', en: 'Owner', anchor: 'BossFollow', follow: true,
     about: { zh: '老闆的第一人稱：從他的眼睛看出去；W／S 前進後退、A／D 轉身、空白鍵跳，放開一陣子他會走回爐前', ja: '店主の目線：W／S で前後に歩き、A／D で向きを変え、スペースでジャンプ。しばらく放すと持ち場に戻る', en: 'Through the owner’s eyes: W/S walk, A/D turn, Space jumps; let go a while and he goes back to his fire' } },

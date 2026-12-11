@@ -108,8 +108,13 @@ for (const [i, shop] of SHOPS.entries()) {
     await page.locator('.ai-toggle').click()
     await page.waitForTimeout(500)
     check(shop, 'opens for business (enough dishes on the menu)', (await page.locator('.ai-toggle.is-on').count()) === 1)
+    // (the board is a panel of its own, fetched ahead (app/lazyPanels) but drawn a frame or two after the toggle: on software GL with the
+    // machine busy a frame can take a second (12-11: 0.9 s, the board not up 0.5 s after it, shown by the end). Waited for, up to 20 s, and
+    // how long it took told)
+    const boardFrom = Date.now()
+    await page.locator('.menu .strip').nth(7).waitFor({ timeout: 20000 }).catch(() => {})
     const tags = await page.locator('.menu .strip').count()
-    check(shop, 'menu board shows the menu', tags >= 8, `${tags} dishes`)
+    check(shop, 'menu board shows the menu', tags >= 8, `${tags} dishes, up ${Date.now() - boardFrom + 500} ms after opening`)
     // (the takings go up as customers order: the cash itself only as they pay at the till on their way out, and a cash customer's money
     // only as it's taken out of the till's drawer (item 195), so it's the books' takings that's watched)
     const takings = () => page.evaluate(() => window.__books?.().revenue ?? 0)

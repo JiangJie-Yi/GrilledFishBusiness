@@ -35,24 +35,10 @@ export function useOwnerTill(viewCore: ViewCore, moneyCore: MoneyCore, shopCore:
   const [asking, setAsking] = useState(false)
   // the 開業 button is hovered: a spotlight swings onto the shop
   const [spotOn, setSpotOn] = useState(false)
-  // the business is saved as it goes (every few seconds and when the page is left), and picked up next time
+  // the business as it stands, for keeping (device's writer keeps it between visits with the rest, item 1480; startOver puts it back to a
+  // new game's)
   const saveRef = useRef<Omit<Saved, 'v'>>({ ledger, stock, hired, notes, owner, opened, fresh, lots })
   saveRef.current = { ledger, stock, hired, notes, owner, opened, fresh, lots, rentPaid: rentPaid.current, pairs, mealDay }
-  useEffect(() => {
-    const write = () => {
-      try {
-        void saveRef.current      // (nothing is saved: a reload starts over)
-      } catch {
-        // nothing
-      }
-    }
-    const id = window.setInterval(write, 4000)
-    window.addEventListener('pagehide', write)
-    return () => {
-      window.clearInterval(id)
-      window.removeEventListener('pagehide', write)
-    }
-  }, [])
   /** the ledger opened or shut from the cash (the same function every time: the cash chip's drawn again only as the cash changes) */
   // (the ledger and the till's panel (item 366) one at a time: the one opened puts the other away)
   const openLedger = useCallback(() => { setTillOpen(false); setOffice((o) => (o ? null : 'ledger')) }, [setTillOpen, setOffice])

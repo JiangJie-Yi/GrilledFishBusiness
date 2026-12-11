@@ -39,6 +39,7 @@ import { approveSound, printSound, scanSound, tearSound } from '@/shops/grill/ti
 import { folkSpec } from '@/scene/people/FolkFigure'
 import { hash } from '@/scene/people/Person3D'
 import { getClock } from '@/ui/kit/clockStore'
+import { dateAt } from '@/game/world/clock'
 import { tl } from '@/data/i18n'
 import { FOLK_FIT } from './decorTex'
 import { PEOPLE_SCALE } from './staffPoses'
@@ -997,7 +998,8 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
     if (comes(PT.print) && !PAYING.printed) {
       PAYING.printed = true
       slipOff()
-      drawInvoice(invoiceOf(PAYING.n, TILL_STATE.bill, getClock().minute, new Date()))
+      // (item 1474: the shop's date, the game's (the computer's before))
+      drawInvoice(invoiceOf(PAYING.n, TILL_STATE.bill, getClock().minute, dateAt(getClock())))
       if (!card) REGISTER.printAt = -1
       printSound(root!.localToWorld(card ? SLIP_V.copy(SPOT.printer) : SLIP_V.set(REG_SLOT[0], top + REG_SLOT[1], REG_SLOT[2])), (FEED_K * Math.max(delta, 1e-3)) / Math.max(u - w.u, 1e-4))
     }

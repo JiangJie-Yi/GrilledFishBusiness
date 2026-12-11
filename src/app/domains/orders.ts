@@ -1,5 +1,5 @@
 // (item 1140: out of App.tsx) orders: starting over, refunds, the menu's entries ordered, drinks and sides sold
-import { SAVE_KEY, RESUME_KEY } from '@/app/saved'
+import { SAVE_KEY, RESUME_KEY, GAME_KEY, SAVING } from '@/app/saved'
 import { DRINKS_KEY, TISSUES_KEY, TASTED_KEY, TILL_CASH, SIDE_SALE, CALM_ASK, RIDERS, SELF_DRINK, type DrinkId, DRINKS } from '@/shops/grill/bar'
 import { CANDIDATES } from '@/game/staff/hiring'
 import { personName } from '@/data/people'
@@ -34,10 +34,14 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
   const { saveRef } = ownerTillPart
   const { menuByRef } = menuPart
   /** the game started over: every save cleared, the page loaded fresh (the shop menu's 重新開始 after it asks; the closing-down sheet's
-   * button, item 239: the player's own press either way, the only thing that clears the drinks' save) */
-  const startOver = () => {
+   * button, item 239; the sign's drawer's 重起爐灶 once it's said yes, item 1480: the player's own press each way, the only thing that clears
+   * the drinks' save). The same function every time (only refs and keys in it): the drawer's memo isn't broken by it */
+  const startOver = useCallback(() => {
+    // (nothing more written over the fresh start as the page goes (device's writer), and the game kept between visits let go (item 1480))
+    SAVING.off = true
     try {
       localStorage.removeItem(SAVE_KEY)
+      localStorage.removeItem(GAME_KEY)
       localStorage.removeItem(DRINKS_KEY)
       localStorage.removeItem(METER_KEY)
       localStorage.removeItem(VISITS_KEY)
@@ -56,7 +60,7 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
     }
     saveRef.current = { ledger: { revenue: 0, food: 0, fuel: 0, wage: 0, bought: 0, offering: 0, promo: 0, till: 0, tillIn: 0, utility: 0, overtime: 0, night: 0, rent: 0, platform: 0, cardFee: 0, tossed: 0, refunds: 0, gift: 0 }, stock: startingSupplies(), hired: {}, notes: {}, owner: null, opened: {} }
     window.location.replace(window.location.pathname + '?v=' + Date.now())
-  }
+  }, [saveRef])
   // (the owner taking money out of the register's drawer: it goes into the shop's cash)
   const sayRef = useRef(say)
   sayRef.current = say
