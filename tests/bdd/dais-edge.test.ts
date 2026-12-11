@@ -271,18 +271,18 @@ feature('老闆、老闆的替身與店員從閘門上下廚房高台，圓底�
       }
     })
   })
-  scenario('老闆視角用鍵盤走：在台上踩在木板上，走下台就在店裡的地板上，不再整路浮著一層木板的厚度（以前 8 毫米）', ({ given, then, and }) => {
-    given('台面抬高木板的那一份（跟他從台上自己的位子出發一樣），台外照樣是地板', (w) => {
-      const d: Dais = { pts: DAIS.pts, top: TOP + RIM }
-      w.y = (x: number) => Math.max(0, daisStand(OWNER_BOTTOM, x, 0, 1, d))
+  scenario('老闆視角用鍵盤走：台上台下都踩在木板上（店裡的地板也鋪了一層，跟台上的一樣比底下高 8 毫米）；走近台邊照圓底慢慢升上去，不等中間過了台邊才一格上去', ({ given, then, and }) => {
+    given('照圓底與台邊算出的高度，台上台下一起加上木板的厚度', (w) => {
+      w.y = (x: number) => Math.max(0, daisStand(OWNER_BOTTOM, x, 0, 1, DAIS)) + RIM
     })
-    then('離台邊比他的圓底遠，就剛好在地板上', (w) => {
-      for (let x = -0.8; x < -OWNER_BOTTOM.reach; x += 0.01) expect(w.y(x), x.toFixed(2)).toBe(0)
+    then('離台邊比他的圓底遠，就剛好在店裡地板的木板上', (w) => {
+      for (let x = -0.8; x < -OWNER_BOTTOM.reach; x += 0.01) expect(w.y(x), x.toFixed(2)).toBeCloseTo(RIM, 12)
     })
-    and('中間在台上，就在木板上；走近台邊一路慢慢升上去，不往下掉', (w) => {
+    and('中間在台上，就在台上的木板上；走近台邊一路慢慢升上去，不往下掉，中間還在台外就已經升了一大半', (w) => {
       for (let x = 0; x < 0.8; x += 0.01) expect(w.y(x), x.toFixed(2)).toBeCloseTo(TOP + RIM, 9)
       let was = 0
       for (let x = -0.4; x < 0.1; x += 0.002) { const y = w.y(x); expect(y, x.toFixed(3)).toBeGreaterThanOrEqual(was - 1e-12); was = y }
+      expect(w.y(-0.01) - RIM).toBeGreaterThan(TOP / 2)
     })
   })
   scenario('店員在台上走，前傾、左右搖都站在台面的高度，不會因為前傾被抬高（以前在台上也是台面的高度）', ({ then }) => {
