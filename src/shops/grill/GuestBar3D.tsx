@@ -3451,12 +3451,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const g = BAR_GATES[i], { mid } = gateOf(c, g), ln = Math.hypot(c.lay.x, c.lay.z) || 1, an = Math.hypot(c.along.x, c.along.z) || 1
     return { x: mid.x, z: mid.z, lx: c.lay.x / ln, lz: c.lay.z / ln, ax: c.along.x / an, az: c.along.z / an, half: g.w / 2 + GATE_HALF_MORE }
   })), [counters, given])
-  /** (item 1459) server `wi` (the second cook out helping, the owner serving) on their way `path`, `d` along it: 1 to stand a step outside one of
-   * the bar's gates while someone's coming through it the other way, or just ahead through it the same way (game/staff/gateTurn); else 0 */
-  const gateHold = (wi: number, path: THREE.Vector3[], d: number, step: number) => {
+  /** (item 1459) server `wi` (the second cook out helping, the owner serving) on their way `path`, `d` along it (from its end, `back`: their way
+   * back): 1 to stand a step outside one of the bar's gates while someone's coming through it the other way, or just ahead through it the same
+   * way (game/staff/gateTurn); else 0 */
+  const gateHold = (wi: number, path: THREE.Vector3[], d: number, step: number, back = false) => {
     if (!gateLines.length) return 0
     const ease = gateEase.current
-    if (!gatesGo(GATE_TURNS, crewAt(wi)?.id ?? WAITER_KEYS[wi] ?? 'waiter', path, null, gateLines, d, scale, performance.now() / 1000, step)) { ease.set(wi, GATE_TURN.ease); return 1 }
+    if (!gatesGo(GATE_TURNS, crewAt(wi)?.id ?? WAITER_KEYS[wi] ?? 'waiter', path, null, gateLines, d, scale, performance.now() / 1000, step, back)) { ease.set(wi, GATE_TURN.ease); return 1 }
     // (let on after waiting: up to their pace again over a fifth of a second)
     const e = ease.get(wi) ?? 0
     if (e <= 0) return 0
@@ -9716,7 +9717,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         else go(backPath(wi, w.seat).slice(0, -1).concat(w.pos.clone()), 'back')
       } else if (w.phase === 'back') {
         // (item 1406: and waiting on it for another at the bar, as on any way of theirs)
-        const held = holdAtBar(-1 - wi, w.pos, w.yaw, adv)
+        // (item 1459: and a step outside their gate while someone's coming out through it, or just ahead going in; walked from its end (12-11:
+        // left out, those on their way back in never waited for it: the second cook on his way back met a server coming out, 9 cm apart))
+        const held = Math.max(holdAtBar(-1 - wi, w.pos, w.yaw, adv), gateHold(wi, w.path, rampedAlong(w.t, w.len), step, true))
         if (held > 0) w.t = Math.max(0, w.t - adv * held)
         // (picking up their pace on the way back too (item 183))
         const d = rampedAlong(w.t, w.len)
