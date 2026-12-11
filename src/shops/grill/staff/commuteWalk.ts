@@ -14,6 +14,7 @@ import { LIGHTS_ON } from '@/data/commuteLines'
 import type { Lang } from '@/data/i18n'
 import { lightSwitchSound } from '@/shops/grill/sounds/restroomSound'
 import { doorGoers, faceBy, goBy, goOn, groundOf, offBy, offOf, waitsOutside, type Ground } from './goBy'
+import { GATE_LINES, GATE_TURNS, gatesGo } from '@/game/staff/gateTurn'
 
 /** where everyone on their way is just now (the world), and which way they're going, by id (item 1393: `trip`, one of the staff's walk in or out;
  * not the owner's round of the lanterns; `way`, `at`: their way and how far along it they are, the world's, for those stood in it to stand aside) */
@@ -217,7 +218,9 @@ export function tripStep(tr: Trip, dt: number, speed: number, world: (v: THREE.V
   let by = 1
   if (tr.dir === 'out' ? atDoor : tr.d < inLen && st === undefined) goOn(ground, dt)
   else by = goBy(ground, tr.d, tr.dir === 'out' ? tr.len - doorLen : tr.len, speed * tr.pace, dt, onTrip)
-  tr.d = Math.min(tr.len, tr.d + dt * speed * tr.pace * slow * by * (inDoor ? 0.7 : 1))
+  // (item 1459: a step outside one of the bar's gates while someone's coming through it the other way, or just ahead the same way)
+  const gate = !GATE_LINES.length || gatesGo(GATE_TURNS, tr.id, ground.way, ground.at, GATE_LINES, tr.d, ground.perM, performance.now() / 1000, dt) ? 1 : 0
+  tr.d = Math.min(tr.len, tr.d + dt * speed * tr.pace * slow * by * gate * (inDoor ? 0.7 : 1))
   const { p, dir } = along(tr.way, tr.d)
   offOf(ground, p)
   let vis = 1
