@@ -39,8 +39,12 @@ const res = await page.evaluate(async ({ WATCH, STEP, TOL, only, who, BOX, JOBTO
     if (!m.geometry.boundingBox) m.geometry.computeBoundingBox()
     const bb = m.geometry.boundingBox
     const sz = bb.getSize(new T.Vector3())
-    // (thin sheets and tiny bits don't count: a mat, a label, a coin)
-    if (Math.min(sz.x, sz.y, sz.z) * Math.min(...m.getWorldScale(new T.Vector3()).toArray()) < 0.02) return
+    // (thin sheets and tiny bits don't count: a mat, a label, a coin; its size as drawn read off its world matrix's axes (item 1509:
+    // getWorldScale gives a mirrored piece's scale as negative, leaving it out, and one scaled to nothing as 1); one scaled to nothing just
+    // now kept, to be looked at when it's shown)
+    m.updateWorldMatrix(true, false)
+    const ws = Math.min(...new T.Vector3().setFromMatrixScale(m.matrixWorld).toArray())
+    if (ws > 0 && Math.min(sz.x, sz.y, sz.z) * ws < 0.02) return
     solids.push({ m, id, bb })
   })
   const figs = []
@@ -89,12 +93,14 @@ const res = await page.evaluate(async ({ WATCH, STEP, TOL, only, who, BOX, JOBTO
         // (each point with the part it moves with: its bone's name, or its index)
         const si = q.geometry.attributes.skinIndex, bones = q.skeleton?.bones ?? []
         // (a part put away by scaling its bone to nothing (scene/rigidSkin: a server's tray between dishes, the fan, the handheld) is all at
-        // one point there, nothing drawn: not counted (item 628: a server's put-away tray, 173 points at one spot in the soup counter's box))
+        // one point there, nothing drawn: not counted (item 628: a server's put-away tray, 173 points at one spot in the soup counter's box);
+        // told by its world matrix's axes (item 1509: getWorldScale gives 1 for a matrix scaled to nothing (three's decompose), so they were
+        // counted all the same: the owner's put-away tongs, at his feet, 'in' the kerb))
         const gone = new Map()
         for (let i = 0; i < n; i += 5) {
           const b = si ? bones[si.getX(i)] : null
           if (b) {
-            if (!gone.has(b)) gone.set(b, b.getWorldScale(new T.Vector3()).x < 1e-3)
+            if (!gone.has(b)) { b.updateWorldMatrix(true, false); gone.set(b, new T.Vector3().setFromMatrixScale(b.matrixWorld).x < 1e-3) }
             if (gone.get(b)) continue
           }
           const v = q.getVertexPosition(i, new T.Vector3()).applyMatrix4(q.matrixWorld)
@@ -115,8 +121,10 @@ const res = await page.evaluate(async ({ WATCH, STEP, TOL, only, who, BOX, JOBTO
         const wb = so.bb.clone().applyMatrix4(so.m.matrixWorld)
         if (!wb.intersectsBox(body)) continue
         inv.copy(so.m.matrixWorld).invert()
-        so.m.getWorldScale(sc)
+        sc.setFromMatrixScale(so.m.matrixWorld)
         const k = Math.min(sc.x, sc.y, sc.z)
+        // (scaled to nothing just now: nothing of it drawn)
+        if (k < 1e-6) continue
         let count = 0, deep = 0, at = null, part = ''
         for (const p of pts) {
           l.copy(p).applyMatrix4(inv)
