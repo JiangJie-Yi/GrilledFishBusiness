@@ -18,6 +18,9 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '蠟燭慢慢燒短，天亮燒完自己熄': ['ゆっくり短くなり、夜明けに燃え尽きて消える', 'It burns down slowly, out by daybreak'],
   '蠟燭燒完了': ['ろうそくは燃え尽きた', 'The candle has burnt down'],
   '點一下把蠟燭點上': ['クリックでろうそくを灯す', 'Click to light the candle'],
+  // (item 1498: the menu board out before the door, the menu chalked on it; clicked, the menu's opened, as the wall's tags)
+  '【門口】菜單看板': ['【入口】メニュー看板', '[Entrance] Menu board'],
+  '黑板上用粉筆寫著店裡的菜單': ['黒板にチョークで書いたお品書き', 'The menu, chalked on a blackboard'],
   '點一下換新蠟燭點上': ['クリックで新しいろうそくに替えて灯す', 'Click to put in a new candle and light it'],
   '點一下吹熄，剩下的下次再點': ['クリックで吹き消す（残りは次に灯す）', 'Click to blow it out (the rest keeps)'],
   '老闆正要去點': ['店主が灯しに向かっている', 'The owner is on his way to light it'],

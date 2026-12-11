@@ -114,9 +114,9 @@ export function glyphSvg(id: GlyphId, size = 12) {
   return `<svg class="game-icon" viewBox="0 0 16 16" width="${size}" height="${size}" aria-hidden="true">${parts}</svg>`
 }
 
-/** the icon as the mouse's pointer (a CSS cursor): `size` across, dark with a pale halo round it so it reads on any ground, its point at
- * `hot` (its own 16 units); the hand after it where a picture's not taken */
-export function glyphCursor(id: GlyphId, hot: [number, number] = [2, 2], size = 32) {
+/** the icon as the mouse's pointer draws it (glyphCursor's picture; item 1376, drawn on the page where it can't be: a stray cat's scruff held
+ * in it): an svg's data url, `size` across, dark with a pale halo round it so it reads on any ground; its own 16 units 1 in from its edge */
+export function glyphPicture(id: GlyphId, size = 32) {
   const INK = '#24160c', HALO = '#fff6e6'
   const halo = GLYPHS[id].filter((p) => !p.cut).map((p) => (p.stroke
     ? `<path d="${p.d}" fill="none" stroke="${HALO}" stroke-width="${p.stroke + 1.5}" stroke-linecap="round" stroke-linejoin="round"/>`
@@ -125,8 +125,13 @@ export function glyphCursor(id: GlyphId, hot: [number, number] = [2, 2], size = 
     ? `<path d="${p.d}" fill="none" stroke="${p.cut ? HALO : INK}" stroke-width="${p.stroke}" stroke-linecap="round" stroke-linejoin="round"/>`
     : `<path d="${p.d}" fill="${p.cut ? HALO : INK}"/>`)).join('')
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -1 18 18" width="${size}" height="${size}">${halo}${ink}</svg>`
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`
+}
+/** the icon as the mouse's pointer (a CSS cursor): glyphPicture's, its point at `hot` (its own 16 units); the hand after it where a picture's
+ * not taken */
+export function glyphCursor(id: GlyphId, hot: [number, number] = [2, 2], size = 32) {
   const k = size / 18
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${Math.round((hot[0] + 1) * k)} ${Math.round((hot[1] + 1) * k)}, pointer`
+  return `url("${glyphPicture(id, size)}") ${Math.round((hot[0] + 1) * k)} ${Math.round((hot[1] + 1) * k)}, pointer`
 }
 
 /** the icon painted on a canvas: its top left at (x, y), `size` across, in `ink` (cut parts in `cut`, the background's colour) */
