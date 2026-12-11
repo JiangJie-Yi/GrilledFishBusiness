@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useProgress } from '@react-three/drei'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { bakeable, colourVertices, keepAttrsOf, keptExtras, keyOf, plainShared } from './StaticBatch'
+import { bakeable, colourVertices, keepAttrsOf, keptExtras, keyOf, letGoOf, plainShared } from './StaticBatch'
 import { laterPending, laterSeen, sceneDrawn } from './Later'
 import { HOVER, anyLit } from '@/scene/interact/hoverGlow'
 import { HOME_LOOKS, WORLD, asDrawn, clearRoots, findRoots, giveBack, inRoom, inRoomOf, mergeAway, mergeState, putBack, rootsToFind, takeOut, watchDrawing, type MergeState, type WorldSpan } from './worldMerge'
@@ -52,6 +52,12 @@ const RUNS = CELL > 0 && !RUNS_OFF
  * of it). A stretch is judged by the one of these it lies in (three across lie each in one) */
 const SHADE_CELL = 6
 const CENTRE = new THREE.Vector3()
+/** (item 1483) an attribute's array let go of once it's on the graphics card: one function for them all, made once. One made in the merge's
+ * loop, as it was, kept that loop's scope alive with the merged mesh, every piece's baked copy in it (its stretches' boxes are worked out in a
+ * closure there too): 26 MB of the room's merges kept for nothing */
+function letGoOnGpu(this: THREE.BufferAttribute) {
+  (this as unknown as { array: unknown }).array = null
+}
 /** a stretch's place in the order they're laid out: along the room's depth, then across */
 const cellOrder = (a: string, b: string) => { const [ax, az] = a.split(',').map(Number), [bx, bz] = b.split(',').map(Number); return az - bz || ax - bx }
 
@@ -347,10 +353,10 @@ export const WorldBatch = memo(function WorldBatch() {
       }
       const more = keptExtras(geos)
       const geo = mergeGeometries(geos)
-      for (const x of geos) x.dispose()
+      letGoOf(geos)
       if (!geo) continue
       // (its normals, UVs and colours let go of once they're on the graphics card: only its positions are written again (a part drawn in))
-      for (const k of ['normal', 'uv', 'color', ...more]) (geo.attributes[k] as THREE.BufferAttribute | undefined)?.onUpload(function (this: THREE.BufferAttribute) { (this as unknown as { array: unknown }).array = null })
+      for (const k of ['normal', 'uv', 'color', ...more]) (geo.attributes[k] as THREE.BufferAttribute | undefined)?.onUpload(letGoOnGpu)
       const mesh = new THREE.Mesh(geo, hull ? flatInk(g.mat) : g.mat)
       if (more.length) mesh.userData.keepAttrs = more
       mesh.name = 'world-batch'
