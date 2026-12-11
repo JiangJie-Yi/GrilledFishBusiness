@@ -58,19 +58,24 @@ export function shoesOutAt(path: readonly Pt[], len: number, stepAt: number, pay
  */
 export const crossesStep = (raw: number, stepAt: number, payAt: number, has: boolean) => raw < payAt && (raw <= stepAt || has)
 
-/** far off along one's way: not yet up to anything there */
-const FAR = -1e9
+/**
+ * The shoe cupboard as it's used, one at a time as the step is (item 414: the stands for a cubby and the one below it are a hand apart), its
+ * own turn though: who's at it (-1 nobody), one changing at the step over at their cubby and back, or one who's paid on their way from the
+ * till to their stop for it or at it; and the frame they last were (the step's turn's frame count). Not the step's turn: the step's kept by
+ * one stood at it for the till (item 1495), and one who's paid waited at the till for it, each for the other; and the next across the step
+ * for the till would be kept back while one's at the cupboard, the till empty meanwhile.
+ */
+export type Cupboard = { by: number; now: number }
+
+export const newCupboard = (): Cupboard => ({ by: -1, now: -1 })
 
 /**
- * (the genkan's one-at-a-time turn, genkanStep's waitsForStep: the cupboard's theirs as the step is anyone's changing there) where one taking
- * their shoes out after paying counts as being on their way to their stop at the cupboard, `shoeAt` along it: far off till they've paid and
- * turned from the till (`raw` their walk's own clock, `paid` where on it that is: paying, they're not in line for it); a body's length
- * (`gap`) short of it as they turn from it (if it's someone else's, they wait there, at the till, not walked on into whoever's at it); as far
- * on as they've come of the rest of the way to it (`d`, how far along their way their walk has them, the till's stop at `payAt` taken out);
- * past it, as they are.
+ * One who'd be at the cupboard this frame (`now`): whether they wait for it, someone else at it this frame or the one before (each says so
+ * every frame they're at it; one gone from it is out of it a frame later); else it's theirs this frame.
  */
-export function cupboardD(raw: number, paid: number, d: number, payAt: number, shoeAt: number, gap: number) {
-  if (raw < paid) return FAR
-  if (d >= shoeAt) return d
-  return shoeAt - gap + gap * Math.min(1, Math.max(0, (d - payAt) / Math.max(1e-6, shoeAt - payAt)))
+export function waitsForCupboard(c: Cupboard, id: number, now: number): boolean {
+  if (c.by >= 0 && c.by !== id && c.now >= now - 1) return true
+  c.by = id
+  c.now = now
+  return false
 }

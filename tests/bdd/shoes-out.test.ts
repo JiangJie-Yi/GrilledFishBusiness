@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { crossesStep, cupboardD, nearestOut, outAt, shoesAfterTill, shoesOutAt, type Pt } from '@/game/guests/shoesOut'
+import { crossesStep, nearestOut, newCupboard, outAt, shoesAfterTill, shoesOutAt, waitsForCupboard, type Pt } from '@/game/guests/shoesOut'
 import { newStepTurn, stepFrame, waitsForStep } from '@/game/guests/genkanStep'
 
 // (item 1501) the genkan as the shop has it, in the sliding door's frame (x along the front, z out to the street; measured in the game,
@@ -57,36 +57,53 @@ feature('出門的客人先付款，鞋櫃格靠拉門的在出門路上才拿�
   })
 
   scenario('有人在鞋櫃前時，付完錢的客人站在收銀台前等，不往前走到那個人身上', ({ given, when, then, and }) => {
-    const GAP = 0.6, HOLD = 2.5, shoeAt = PAY_AT + 0.6, paid = 10
-    const w = { t: newStepTurn(), wait: false }
-    given('一位剛進門的客人在台階換鞋、走去他的鞋櫃格（台階是他的）', () => {
+    const w = { t: newStepTurn(), c: newCupboard(), wait: false }
+    given('一位剛進門的客人在台階換鞋、走去他的鞋櫃格（鞋櫃是他的）', () => {
       stepFrame(w.t)
-      waitsForStep(w.t, 1, 0.98, 1, 1 + HOLD, GAP)
-      expect(w.t.by).toBe(1)
+      expect(waitsForCupboard(w.c, 1, w.t.now)).toBe(false)
     })
-    when('出門的客人付款時', () => {
+    when('出門的客人付完錢、轉身要去拿鞋', () => {
       stepFrame(w.t)
-      waitsForStep(w.t, 1, 1.5, 1, 1 + HOLD, GAP)
-      w.wait = waitsForStep(w.t, 2, cupboardD(paid - 1, paid, PAY_AT, PAY_AT, shoeAt, GAP), shoeAt, shoeAt + HOLD, GAP)
-    })
-    then('付款時不必等，也不排鞋櫃的隊', () => { expect(w.wait).toBe(false); expect(w.t.line).not.toContain(2) })
-    when('他付完錢、轉身要走', () => {
-      stepFrame(w.t)
-      waitsForStep(w.t, 1, 2, 1, 1 + HOLD, GAP)
-      w.wait = waitsForStep(w.t, 2, cupboardD(paid, paid, PAY_AT, PAY_AT, shoeAt, GAP), shoeAt, shoeAt + HOLD, GAP)
+      waitsForCupboard(w.c, 1, w.t.now)
+      w.wait = waitsForCupboard(w.c, 2, w.t.now)
     })
     then('他就站在收銀台前等', () => expect(w.wait).toBe(true))
-    when('進門的客人放好鞋、走上台階', () => {
+    when('進門的客人放好鞋、走回台階（不再在鞋櫃前）', () => {
       stepFrame(w.t)
-      waitsForStep(w.t, 1, 1 + HOLD, 1, 1 + HOLD, GAP)
-      w.wait = waitsForStep(w.t, 2, cupboardD(paid, paid, PAY_AT, PAY_AT, shoeAt, GAP), shoeAt, shoeAt + HOLD, GAP)
+      w.wait = waitsForCupboard(w.c, 2, w.t.now)
     })
-    then('換他走去鞋櫃拿鞋', () => expect(w.wait).toBe(false))
-    and('鞋櫃現在是他的', () => expect(w.t.by).toBe(2))
-    and('他往鞋櫃走時，算的位置一路往前，不會往回', () => {
-      const ds = [0, 0.1, 0.2, 0.3, 0.45, 0.6].map((k) => cupboardD(paid + k, paid, PAY_AT + k, PAY_AT, shoeAt, GAP))
-      for (let i = 1; i < ds.length; i++) expect(ds[i]).toBeGreaterThan(ds[i - 1])
-      expect(ds[ds.length - 1]).toBeCloseTo(shoeAt)
+    then('那一格還算他的，付完錢的人再等一格', () => expect(w.wait).toBe(true))
+    when('再下一格', () => {
+      stepFrame(w.t)
+      w.wait = waitsForCupboard(w.c, 2, w.t.now)
+    })
+    then('換他走去鞋櫃拿鞋', () => { expect(w.wait).toBe(false); expect(w.c.by).toBe(2) })
+    and('他在鞋櫃前時，下一位在台階換鞋的人先在台階等', () => {
+      stepFrame(w.t)
+      expect(waitsForCupboard(w.c, 2, w.t.now)).toBe(false)
+      expect(waitsForCupboard(w.c, 3, w.t.now)).toBe(true)
+    })
+  })
+
+  scenario('台階上等收銀台的人、和付完錢等鞋櫃的人不會互等：鞋櫃不是台階的輪', ({ given, when, then, and }) => {
+    const HOLD = 2.5
+    const w = { t: newStepTurn(), c: newCupboard(), wait: false }
+    given('一位出門的客人穿好鞋、站在台階等收銀台（台階還是他的，第 1495 項）', () => {
+      stepFrame(w.t)
+      waitsForStep(w.t, 1, 1 + HOLD, 1, 1 + HOLD + 0.05, GAP)
+      expect(w.t.by).toBe(1)
+    })
+    when('收銀台前付完錢的客人要去拿鞋', () => {
+      stepFrame(w.t)
+      waitsForStep(w.t, 1, 1 + HOLD, 1, 1 + HOLD + 0.05, GAP)
+      w.wait = waitsForCupboard(w.c, 2, w.t.now)
+    })
+    then('不用等台階上的人，直接走去鞋櫃（收銀台空出來，台階上的人接著上去付款）', () => expect(w.wait).toBe(false))
+    and('台階還是原來那位的，他走去收銀台時不用等鞋櫃', () => {
+      expect(w.t.by).toBe(1)
+      stepFrame(w.t)
+      expect(waitsForStep(w.t, 1, 1 + HOLD + 0.2, 1, 1 + HOLD + 0.7, GAP)).toBe(false)
+      expect(w.t.by).toBe(1)
     })
   })
 

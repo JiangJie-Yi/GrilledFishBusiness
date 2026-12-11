@@ -4,7 +4,7 @@ import { KitchenDishes, dishOnTray } from '@/shops/grill/kitchen/Stove'
 import { memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SKEWER_WASH_S, WASH_LOW, pickUpDirty, putBackClean, washAll, washGoes, washUrgent } from '@/game/kitchen/skewers'
 import { holdOn, stepFrame, stepStop, waitsForStep } from '@/game/guests/genkanStep'
-import { crossesStep, cupboardD, shoesOutAt } from '@/game/guests/shoesOut'
+import { crossesStep, newCupboard, shoesOutAt, waitsForCupboard } from '@/game/guests/shoesOut'
 import { type Folk, type Going, WALK_MOST, addFolk, crowdFrame, newCrowd, stepAside } from '@/game/guests/stepAside'
 import { rattleSound } from '@/shops/grill/sounds/skewerSound'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
@@ -5150,6 +5150,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1462: the second in line and on out at the sliding door, not in its way; their moment at it begun, at the end of that)
         const stepD = stepAt(path), stepDoor = pullIn && (raw0 < doorLead.waitD || doorLast) ? stepD - doorLead.waitD : 0
         if (!s.from && waitsForStep(STEP_TURN, s.id, raw, stepD, stepD + (shoesS(s, true) + coatS) * v, QUEUE_GAP, stepDoor)) s.held = true
+        // (item 1501: and the cupboard one at a time, their coat off: one who's paid on their way to it for theirs after the till, or at it, they
+        // wait at the step till they're done)
+        if (!s.from && raw >= stepD + coatS * v && raw < stepD + (shoesS(s, true) + coatS) * v && waitsForCupboard(CUP, s.id, STEP_TURN.now)) s.held = true
         // (item 1143: one called off the bench has no shoes to change on their way: not held where they stood up for it)
         // (item 1496: how long theirs takes, walked over to their cubby and back, once they're at it)
         let d = Math.min(stand, s.from ? raw : withPause(raw, stepD, (shoesS(s, true) + coatS) * v))
@@ -5613,13 +5616,15 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         }
         // (and for the genkan's step, one at a time (item 414): someone else on it changing their shoes, they wait a body's length back)
         // (item 1501: their shoes out after the till: on their way to it, across the step as one stopping at it would, theirs till they're up at
-        // the till, not on past whoever's at it or gone from it to their cubby (crossesStep). Then the cupboard's the same turn, from when they've
-        // paid: someone else at it or at the step, they wait where they've paid, at the till, the next in line for it kept back meanwhile and no
-        // bag called up to it)
-        else if (crosses ? waitsForStep(STEP_TURN, s.id, raw, stepShoes, payRaw, QUEUE_GAP)
-          : waitsForStep(STEP_TURN, s.id, late ? cupboardD(raw, payRaw + payHold, withPause(raw, payAt, payHold), payAt, shoeAt, QUEUE_GAP) : payFirst ? withPause(raw, payAt, payHold) : raw, shoeAt, shoeAt + shoeHold, QUEUE_GAP)) {
+        // the till, not on past whoever's at it or gone from it to their cubby (crossesStep))
+        else if (late ? crosses && waitsForStep(STEP_TURN, s.id, raw, stepShoes, payRaw, QUEUE_GAP)
+          : waitsForStep(STEP_TURN, s.id, payFirst ? withPause(raw, payAt, payHold) : raw, shoeAt, shoeAt + shoeHold, QUEUE_GAP)) s.held = true
+        // (item 1501: the cupboard one at a time, its own turn (game/guests/shoesOut's waitsForCupboard): at the step over to their cubby and back,
+        // or theirs out after the till, from when they've paid. Someone else at it, they wait at the step, or where they've paid, at the till: the
+        // next in line for it kept back meanwhile, and no bag called up to it)
+        if (raw >= (late ? payRaw + payHold : shoeRaw) && raw < shoeRaw + shoesS(s, false) * v && waitsForCupboard(CUP, s.id, STEP_TURN.now)) {
           s.held = true
-          if (late && !crosses) { ts.id = s.id; ts.now = STEP_TURN.now; stepping.current = payTo }
+          if (late) { ts.id = s.id; ts.now = STEP_TURN.now; stepping.current = payTo }
         }
         // (a word getting up, if they ate; at the till, the cashier's thanks and the bill; the money handed over, theirs)
         const said = s.said ?? 0
@@ -13259,3 +13264,5 @@ function cutBy(door: THREE.Vector3, to: THREE.Vector3, corner: THREE.Vector3) {
 const LINE_NOW = new Set<number>()
 /** (item 1501) where one going out stands to their cubby, worked out as they set off (scratch) */
 const SHOE_LATE = new THREE.Vector3()
+/** (item 1501) the shoe cupboard, one at a time: whoever's at it (game/guests/shoesOut's waitsForCupboard) */
+const CUP = newCupboard()
