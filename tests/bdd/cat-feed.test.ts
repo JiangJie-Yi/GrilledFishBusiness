@@ -1,8 +1,8 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { BEG_END, BEG_OFF, BEG_ROOM, BEG_SHARE, BEG_WAIT, BITE_MOUTH, BITE_PULL, BITE_REACH, BITE_TEAR, BITE_TUG, DOOR_IN, EAT_S, FEED_BEAT, FEED_ORDER, FEED_TALK,
-  FETCH_ORDER, LET_GO, LICK_S, MEOW_GAP, MEOW_GAP_SEEN, PLATE_GAP, ROLL_FED, ROLL_FED_MOST, RUB, RUB_SAY, STROKES, TAKE_AT, WATCH_MOST, begNext, begSpot,
-  begs, beatAt, biteDrawn, biteShown, biteSide, biteU, crouchOf, feedBeat, feedLen, feedOn, feedTalkDue, fishDown, fishLeft, meowGap, plateUp, rubHand, tugOf,
+  FETCH_ORDER, LET_GO, LICK_S, MEOW_BOUT, MEOW_GAP, MEOW_GAP_SEEN, MEOW_REST, PLATE_GAP, ROLL_FED, ROLL_FED_MOST, RUB, RUB_SAY, STROKES, TAKE_AT, WATCH_MOST, begNext, begSpot,
+  BEG_ALONE, begs, beatAt, boutOf, biteDrawn, biteShown, biteSide, biteU, crouchOf, feedBeat, feedLen, feedOn, feedTalkDue, fishDown, fishLeft, meowGap, plateUp, rubHand, tugOf,
   tuftsClear, type BegStage, type FedRoll } from '@/game/world/catFeed'
 import { catWay, planCatVisit, type CatStreet } from '@/game/world/strayCats'
 
@@ -96,16 +96,34 @@ feature('貓咪在門口喵喵叫，老闆拿魚去餵（第 1204 項）', () =>
     })
   })
 
-  scenario('牠每隔幾秒叫一聲，看到老闆出來叫得更急', ({ then, and }) => {
-    then('坐著等時，兩聲之間 2.6 到 4.8 秒', () => {
+  // (item 1465, the owner's, 2026-12-11: 「沒見貓咪卻一直有喵喵叫的聲音」)
+  scenario('牠叫兩三聲就靜下來看著門一陣，再叫；看到老闆出來叫得更急', ({ then, and }) => {
+    then(`一陣裡兩聲之間 ${MEOW_GAP[0]} 到 ${MEOW_GAP[1]} 秒`, () => {
       for (const r of [0, 0.3, 0.7, 1]) {
-        expect(meowGap(false, r)).toBeGreaterThanOrEqual(MEOW_GAP[0])
-        expect(meowGap(false, r)).toBeLessThanOrEqual(MEOW_GAP[1])
+        expect(meowGap(false, r, 1)).toBeGreaterThanOrEqual(MEOW_GAP[0])
+        expect(meowGap(false, r, 1)).toBeLessThanOrEqual(MEOW_GAP[1])
       }
     })
-    and('看到老闆出來時，兩聲之間比較短', () => {
-      for (const r of [0, 0.5, 1]) expect(meowGap(true, r)).toBeLessThan(meowGap(false, r))
+    and(`一陣叫 ${MEOW_BOUT[0]} 到 ${MEOW_BOUT[1]} 聲，叫完靜 ${MEOW_REST[0]} 到 ${MEOW_REST[1]} 秒`, () => {
+      expect([0, 0.4, 0.6, 0.99].map(boutOf)).toEqual([2, 2, 3, 3])
+      for (const r of [0, 0.5, 1]) {
+        expect(meowGap(false, r, 0)).toBeGreaterThanOrEqual(MEOW_REST[0])
+        expect(meowGap(false, r, 0)).toBeLessThanOrEqual(MEOW_REST[1])
+      }
+    })
+    and('看到老闆出來時，兩聲之間比較短，也不停下來', () => {
+      for (const r of [0, 0.5, 1]) expect(meowGap(true, r, 0)).toBeLessThan(meowGap(false, r, 1))
       expect(meowGap(true, 1)).toBeLessThanOrEqual(MEOW_GAP_SEEN[1])
+    })
+    and('一直沒人出來的 75 秒裡，叫的聲數是以前（每 2.6 到 4.8 秒一聲）的一半左右', () => {
+      const calls = (gap: (left: number) => number) => {
+        let t = 1, n = 0, left = 0
+        while (t < BEG_WAIT) { if (left <= 0) left = boutOf(0.5); n++; left--; t += gap(left) }
+        return n
+      }
+      const before = calls(() => 2.6 + 0.5 * (4.8 - 2.6)), now = calls((left) => meowGap(false, 0.5, left))
+      expect(before).toBeGreaterThanOrEqual(19)
+      expect(now).toBeLessThanOrEqual(Math.ceil(before / 2))
     })
   })
 
@@ -201,6 +219,11 @@ feature('貓咪在門口喵喵叫，老闆拿魚去餵（第 1204 項）', () =>
       expect(w.none.seen).toEqual(['call', 'done'])
       expect(w.none.waited).toBeGreaterThanOrEqual(BEG_WAIT)
       expect(w.none.waited).toBeLessThan(BEG_WAIT + 0.5)
+    })
+    and(`老闆出不來（店開著、他在烤爐或躺著），叫 ${BEG_ALONE} 秒左右就走，不叫滿 ${BEG_WAIT} 秒`, () => {
+      expect(begNext('call', { waited: BEG_ALONE - 0.1, near: false, coming: false, down: false, stepped: false, eaten: 0, licked: 0, free: false })).toBe('call')
+      expect(begNext('call', { waited: BEG_ALONE, near: false, coming: false, down: false, stepped: false, eaten: 0, licked: 0, free: false })).toBe('done')
+      expect(begNext('call', { waited: BEG_ALONE, near: false, coming: false, down: false, stepped: false, eaten: 0, licked: 0, free: true })).toBe('call')
     })
     and('老闆在 70 秒時出發（走過來要一段時間），牠就繼續等到魚放下', () => {
       const r = runCat((t) => ({ near: t >= 84, coming: t >= 70, down: t >= 86 }))

@@ -45,7 +45,7 @@ import { CAT_COATS, FIRST_CAT, OUT_PACE, SHAKE_S, SHELTER_NEAR, catGap, catWay, 
   shelterNext, shelterYaw, wayFromShelter, wayOut, type CatCoat, type CatPoint, type CatStop, type CatStreet, type CatVisit, type ShelterStage }
   from '@/game/world/strayCats'
 import { BITE_REACH, BITE_TEAR, BITE_TUG, EAT_S, ROLL_FED, ROLL_FED_MOST, begNext, begs, besideCat, biteDrawn, bitePull, biteShown, biteSide, biteTear, biteU,
-  meowGap, tugOf, tuftsClear, type BegStage } from '@/game/world/catFeed'
+  boutOf, meowGap, tugOf, tuftsClear, type BegStage } from '@/game/world/catFeed'
 import { DOWN_TILT, PERCH, PLAY_RUN, ROLL_BEATS, ROLL_REACH, UP_REAR, catRomp, leapAt, leapDown, leapUp, lidOf, lidTop, playAt, rollAt, rollLen,
   rompPace, type Leap, type RollBeat } from '@/game/world/catPlay'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -103,6 +103,9 @@ const catTipPerch = (coat: CatCoat) => `附近的${COAT_NAME[coat]}貓，跳到�
  * it steps once it's down (the street's units a second), and how far its mouth reaches before its feet as it eats (the fish's head end
  * there: measured, tests/e2e/_catfeed1204.mjs) */
 const MEET_W = 2.6, STEP_V = 0.16, EAT_REACH = 0.16
+/** (item 1465) how near him it can see him coming, out of the door (calling quicker, eagerly); and how far behind the shop's front the
+ * view has to be to hear it through the wall, all of it (the world's units) */
+const SEEN_W = 4.5, WALL_FADE = 0.6
 /** how long its head's up for a meow (s) */
 const MEOW_UP = 0.75
 /** (items 1226, 1306) how long it pushes its head up into his stroking hand, rubbing it (s); how far over its crown its hearts start (the
@@ -846,7 +849,7 @@ type Perch = { stage: PerchStage; t: number; x: number; lid: 0 | 1; leap: Leap |
  * when its next meow is and how far through the last one it is; how far it's stepped toward the fish and how far it steps (the street's
  * units, `k` the way: toward the door's way); its legs' round as it steps; how much of the fish is gone, how long it's licked itself; its
  * voice's pitch */
-type Beg = { stage: BegStage; t: number; waited: number; nextMeow: number; meowT: number; step: number; stepTo: number; k: 1 | -1; ph: number
+type Beg = { stage: BegStage; t: number; waited: number; nextMeow: number; left: number; meowT: number; step: number; stepTo: number; k: 1 | -1; ph: number
   eaten: number; licked: number; pitch: number
   /** (items 1226, 1306) his last fond word it's answered (CAT_FEED.petAt); how long since it pushed its head into his hand, and since it
    * meowed its thanks, fed (s) */
@@ -1039,7 +1042,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
   const tmp = useMemo(() => ({ v: new THREE.Vector3(), inv: new THREE.Matrix4(), a: new THREE.Vector2(), d: new THREE.Vector2(), w: new THREE.Vector3(),
     m: new THREE.Matrix4(), q: new THREE.Quaternion(), s: new THREE.Vector3(), x: new THREE.Vector3(), y: new THREE.Vector3(), z: new THREE.Vector3(),
     boss: new THREE.Vector3(), q2: new THREE.Quaternion(), up: new THREE.Vector3(0, 1, 0), fp: new THREE.Vector3(), fq: new THREE.Quaternion(), lw: new THREE.Vector3(),
-    a2: new THREE.Vector2(), d2: new THREE.Vector2() }), [])
+    a2: new THREE.Vector2(), d2: new THREE.Vector2(), ear: new THREE.Vector3() }), [])
   // (item 1204: the earth's height under a point of the world's, for his way out over it (the stepping stone's where it's on it))
   useEffect(() => {
     const at = new THREE.Vector3()
@@ -1088,6 +1091,13 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     if (!par) return undefined
     const R = PLATE_R_W / (par.getWorldScale(tmp.s).x || 1)
     return (x: number) => tuftsClear(TUFT_ROOTS, x, street.laneZ, R)
+  }
+  /** (item 1465, the owner's 「沒見貓咪卻一直有喵喵叫的聲音」) how far behind the shop's front the view is (0 out on the street, 1 inside):
+   * its calls heard through the wall then (sounds/catSound's THROUGH); the street's frame as it was last looked (tmp.inv) */
+  const wallTo = (cam: THREE.Camera) => {
+    if (street.front === undefined) return 0
+    cam.getWorldPosition(tmp.ear).applyMatrix4(tmp.inv)
+    return Math.min(1, Math.max(0, (street.front - tmp.ear.z) / WALL_FADE))
   }
   /** a visit begun: which cat, its way (in development, any of its plan given) */
   const begin = (over?: Partial<CatVisit>) => {
@@ -1285,7 +1295,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     biteFish(fishGltf.scene, 0)
     // (stepped up to the fish once it's down: its mouth (EAT_REACH before its feet) to the fish's head end)
     const stepTo = Math.max(0, Math.abs(f.x - x) - FISH_HALF * fs - EAT_REACH)
-    r.beg = { stage: 'call', t: 0, waited: 0, nextMeow: 0.6 + Math.random() * 0.8, meowT: 9, step: 0, stepTo, k, ph: 0, eaten: 0, licked: 0,
+    r.beg = { stage: 'call', t: 0, waited: 0, nextMeow: 0.6 + Math.random() * 0.8, left: boutOf(Math.random()), meowT: 9, step: 0, stepTo, k, ph: 0, eaten: 0, licked: 0,
       pitch: 0.9 + Math.random() * 0.22, petSeen: CAT_FEED.petAt, bunt: 9, thank: 9, rolls: Math.random() < ROLL_FED, rollT: 0, wriggle: ROLL_FED_MOST,
       rubSeen: false, back0: 0, rolled: false }
     // (item 1367: whether it'll roll over for him once it's eaten (he waits for it then), and he hasn't rubbed its belly yet)
@@ -1313,7 +1323,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     dir.copy(pts[i]).sub(pts[i - 1]).normalize()
   }
 
-  useFrame((_, dt0) => {
+  useFrame((three, dt0) => {
     const dt = tick(Math.min(dt0, 0.1))
     const ck = getClock(), now = ck.day * 1440 + ck.minute
     // (item 1225: the plate on the street from his letting go of it till he takes it up again, the fish on it till it's eaten (drawn in to the
@@ -1411,6 +1421,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
       const b = r.beg
       b.t += dt
       b.meowT += dt
+      const wall = wallTo(three.camera)
       const near = CAT_FEED.coming && CAT_FEED.boss.distanceTo(CAT_FEED.at) < MEET_W
       if (b.stage === 'call' || b.stage === 'greet') b.waited += dt
       if (b.stage === 'step') { const was = b.step; b.step = Math.min(b.stepTo, b.step + STEP_V * dt); b.ph = (b.ph + (b.step - was) / STRIDE) % 1 }
@@ -1438,17 +1449,17 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
           // (item 1292: a tug it's in finished first, its head up into his hand after it)
           const u = biteU(b.eaten, MAX_BITES), tug = b.stage === 'eat' && u > BITE_REACH && u < BITE_REACH + BITE_TUG
           b.bunt = tug ? -(1 - tugOf(u)) * BITE_TUG * (EAT_S / MAX_BITES) : 0
-          chirpSound(CAT_FEED.head, b.pitch); setLove((v) => v + 1)
-        } else if (b.stage === 'roll') { chirpSound(CAT_FEED.head, b.pitch); setLove((v) => v + 1) }
+          chirpSound(CAT_FEED.head, b.pitch, wall); setLove((v) => v + 1)
+        } else if (b.stage === 'roll') { chirpSound(CAT_FEED.head, b.pitch, wall); setLove((v) => v + 1) }
       }
       const next = begNext(b.stage, { waited: b.waited, near, coming: CAT_FEED.coming, down: CAT_FEED.down, stepped: b.step >= b.stepTo - 1e-4 && b.t > 0.35,
-        eaten: b.eaten, licked: b.licked, rolls: b.rolls && CAT_FEED.coming, rolled: b.rolled })
+        eaten: b.eaten, licked: b.licked, rolls: b.rolls && CAT_FEED.coming, rolled: b.rolled, free: CAT_FEED.free })
       if (next !== b.stage) {
-        if (next === 'greet') { chirpSound(CAT_FEED.at, b.pitch); b.nextMeow = 1.2 + Math.random() * 0.6 }
+        if (next === 'greet') { chirpSound(CAT_FEED.at, b.pitch, wall); b.nextMeow = 1.2 + Math.random() * 0.6 }
         if (next === 'eat') { b.eaten = 0 }
         if (next === 'roll') { b.rollT = 0; b.back0 = b.step; b.wriggle = ROLL_FED_MOST; b.rubSeen = false; b.rolled = false; r.rollSide = Math.random() < 0.5 ? 1 : -1 }
         if (next === 'lick') CAT_FEED.roll = 'no'
-        if (next === 'lick' && CAT_FEED.coming) { b.thank = 0; meowSound(CAT_FEED.head, b.pitch, 0.35, false); setLove((v) => v + 1) }
+        if (next === 'lick' && CAT_FEED.coming) { b.thank = 0; meowSound(CAT_FEED.head, b.pitch, 0.35, false, wall); setLove((v) => v + 1) }
         b.stage = next; b.t = 0
       }
       // (item 1292: a bite at a time: the fish drawn after its mouth through its tug, the bite gone into its mouth as it comes, torn off)
@@ -1456,13 +1467,17 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
       CAT_FEED.eaten = gone
       ly.drawn = Math.max(gone, biteDrawn(b.eaten, MAX_BITES))
       biteFish(fishGltf.scene, gone)
-      // (a meow every few seconds sat calling; quicker once it sees him coming (catFeed's meowGap))
+      // (sat calling: two or three meows a few seconds apart, then quiet a while looking at the door (item 1465: it was one every 2.6 to 4.8 s
+      // for as long as it waited); quicker, eager, once it sees him coming out (catFeed's meowGap))
       if (b.stage === 'call' || b.stage === 'greet') {
         b.nextMeow -= dt
         if (b.nextMeow <= 0) {
-          meowSound(CAT_FEED.head, b.pitch, Math.random(), CAT_FEED.coming)
+          const seen = CAT_FEED.coming && CAT_FEED.boss.distanceTo(CAT_FEED.at) < SEEN_W
+          if (b.left <= 0) b.left = boutOf(Math.random())
+          meowSound(CAT_FEED.head, b.pitch, Math.random(), seen, wall)
           b.meowT = 0
-          b.nextMeow = meowGap(CAT_FEED.coming, Math.random())
+          b.left--
+          b.nextMeow = meowGap(seen, Math.random(), b.left)
         }
       }
       if (b.stage === 'done') {

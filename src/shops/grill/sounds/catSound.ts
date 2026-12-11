@@ -29,6 +29,13 @@ function fightHeard(at: THREE.Vector3) {
   const h = heard(at)
   return { near: h.near * h.near, pan: h.pan }
 }
+/**
+ * (item 1465, the owner's 「沒見貓咪卻一直有喵喵叫的聲音」) a cat out on the street heard by one inside the shop (`wall` 1: the view's middle
+ * behind the building's front, strayCat's wallOf): through the front's wood and its closed door, a third as loud (-10 dB) and dull, its high
+ * half gone (the mouth's brightness and the breath); it was heard as if beside them, anywhere in the shop
+ */
+const THROUGH = { gain: 0.32, top: 0.55 }
+const through = (wall: number) => 1 - (1 - THROUGH.gain) * Math.min(1, Math.max(0, wall))
 /** a breath of noise `len` long, shaped by `shape` (0..1 along it) */
 function breath(a: AudioContext, len: number, shape: (x: number) => number) {
   const b = a.createBuffer(1, Math.max(1, Math.round(a.sampleRate * len)), a.sampleRate)
@@ -45,14 +52,15 @@ function breath(a: AudioContext, len: number, shape: (x: number) => number) {
  * `pitch` about 1 (each cat its own, a little either way), `long` 0..1 (a short questioning mew to a long drawn-out call); `eager` the
  * quicker, higher calls once it sees him coming.
  */
-export function meowSound(at: THREE.Vector3, pitch = 1, long = 0.5, eager = false) {
+export function meowSound(at: THREE.Vector3, pitch = 1, long = 0.5, eager = false, wall = 0) {
   const a = ctx()
   const { near, pan } = heard(at)
   if (!a || near < 0.02 || !gate('meow', 350)) return
   const t = a.currentTime
   const len = (eager ? 0.36 : 0.5) + 0.32 * Math.min(1, Math.max(0, long))
   const f0 = 520 * pitch * (eager ? 1.12 : 1)
-  const o = out(a, (eager ? 0.2 : 0.16) * near, pan)
+  const o = out(a, (eager ? 0.2 : 0.16) * near * through(wall), pan)
+  const dull = 1 - THROUGH.top * wall
   // (the voice: up from where it starts to its top a third of the way in, then down past where it began)
   const v = a.createOscillator()
   v.type = 'sawtooth'
@@ -82,12 +90,12 @@ export function meowSound(at: THREE.Vector3, pitch = 1, long = 0.5, eager = fals
   // (and softened: the sawtooth's buzz taken off over the top)
   const lp = a.createBiquadFilter()
   lp.type = 'lowpass'
-  lp.frequency.setValueAtTime(1100, t); lp.frequency.linearRampToValueAtTime(4200, t + len * 0.3); lp.frequency.linearRampToValueAtTime(1600, t + len)
+  lp.frequency.setValueAtTime(1100 * dull, t); lp.frequency.linearRampToValueAtTime(4200 * dull, t + len * 0.3); lp.frequency.linearRampToValueAtTime(1600 * dull, t + len)
   env.connect(f1).connect(g1).connect(lp)
   env.connect(f2).connect(g2).connect(lp)
   lp.connect(o)
   // (a breath under it)
-  const br = breath(a, len, (x) => Math.min(1, x * 10) * (1 - x) * 0.18)
+  const br = breath(a, len, (x) => Math.min(1, x * 10) * (1 - x) * 0.18 * (1 - wall))
   const bf = a.createBiquadFilter()
   bf.type = 'bandpass'; bf.frequency.value = 3200; bf.Q.value = 0.8
   br.connect(bf).connect(o)
@@ -96,12 +104,12 @@ export function meowSound(at: THREE.Vector3, pitch = 1, long = 0.5, eager = fals
 }
 
 /** the little rolled "mrrp" a cat gives as the one it's called comes up to it (from `at`, the world's): a short trill rising at its end */
-export function chirpSound(at: THREE.Vector3, pitch = 1) {
+export function chirpSound(at: THREE.Vector3, pitch = 1, wall = 0) {
   const a = ctx()
   const { near, pan } = heard(at)
   if (!a || near < 0.02 || !gate('cat-chirp', 400)) return
   const t = a.currentTime, len = 0.22
-  const o = out(a, 0.13 * near, pan)
+  const o = out(a, 0.13 * near * through(wall), pan)
   const v = a.createOscillator()
   v.type = 'triangle'
   v.frequency.setValueAtTime(430 * pitch, t)
@@ -116,7 +124,7 @@ export function chirpSound(at: THREE.Vector3, pitch = 1) {
   rd.gain.value = 0.35
   roll.connect(rd).connect(env.gain)
   const bp = a.createBiquadFilter()
-  bp.type = 'bandpass'; bp.frequency.value = 1300; bp.Q.value = 1.4
+  bp.type = 'bandpass'; bp.frequency.value = 1300 * (1 - THROUGH.top * 0.6 * wall); bp.Q.value = 1.4
   v.connect(env).connect(bp).connect(o)
   v.start(t); roll.start(t)
   v.stop(t + len + 0.05); roll.stop(t + len + 0.05)
