@@ -35,6 +35,7 @@ import { OWNER_OUT, handOver } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
 import { NO_RAY } from '@/scene/interact/pickable'
 import { setTip } from '@/scene/interact/hoverTip'
+import { glowLeave, glowOnly } from '@/scene/interact/hoverGlow'
 import { lanternDoorSound, matchStrikeSound, snuffSound } from '@/shops/grill/sounds/candleSound'
 import { EARTH_Y, GRAVEL_Y } from './ground'
 import {
@@ -468,18 +469,21 @@ export function StoneLantern() {
   const lit = useRef(0)
   /** (item 1401) how dark it is out (0 by day, at dusk and daybreak, 1 by night), eased */
   const dark = useRef(skyAt(getClock().minute) === 'night' ? 1 : 0)
-  /** (item 1388) whether the pointer's on it, the label last put up for it, and how long since it was looked at again (put up again as it
-   * changes: the candle's time left, what a click does now) */
-  const over = useRef(false), said = useRef(''), tipT = useRef(0)
+  /** (item 1388) whether the pointer's on it, and how long since its label was put up again (as the candle burns and what a click does
+   * changes; and after anyone passing before it put up their own name and took it down: scene/interact/hoverTip's whoOver) */
+  const over = useRef(false), tipT = useRef(0)
   const handlers = useMemo(() => {
-    const tell = () => { said.current = hintNow(); setTip({ title: TITLE, hint: said.current }) }
+    const tell = () => setTip({ title: TITLE, hint: hintNow() })
     return {
       onPointerOver: (e: ThreeEvent<PointerEvent>) => { handOver.onPointerOver(e); if (getEdit().on) return; over.current = true; tell() },
       onPointerOut: (e: ThreeEvent<PointerEvent>) => { handOver.onPointerOut(e); over.current = false; setTip(null) },
       onClick: (e: ThreeEvent<MouseEvent>) => {
         e.stopPropagation()
-        if (getEdit().on) return
-        if (handTo() && over.current) tell()
+        if (getEdit().on || !handTo()) return
+        // (its glow under the pointer let go while the hand's at it: the fire box, the candle and its flame seen as they are, not lit up
+        // orange; back as it's done, if the pointer's still on it)
+        glowLeave(e.eventObject)
+        if (over.current) tell()
       },
     }
   }, [])
@@ -505,7 +509,10 @@ export function StoneLantern() {
         const was = STONE_CANDLE.candle
         setCandle(h.snuff ? snuffCandle(was, c.day, c.minute) : lightCandle(was, c.day, c.minute, h.beats === HAND_FRESH))
       }
-      if (h.t >= beatsS(h.beats)) h.t = -1
+      if (h.t >= beatsS(h.beats)) {
+        h.t = -1
+        if (over.current && g && !getEdit().on) glowOnly(g)
+      }
     }
     const cand = STONE_CANDLE.candle, handOn = h.t >= 0
     // (its flame: caught from his match, or the player's, while they're at it; blown out by the player; burning as long as the candle has
@@ -621,13 +628,12 @@ export function StoneLantern() {
         spark.scale.set(0.05 * f * FL.w * u, 0.075 * f * FL.h * u, 0.05 * f * FL.w * u)
       }
     }
-    // (item 1388: its label kept up while the pointer's on it)
+    // (item 1388: its label kept up while the pointer's on it, twice a second (the same one isn't put up again: hoverTip's showTip))
     if (over.current) {
       tipT.current += dt
-      if (tipT.current > 0.5) {
+      if (tipT.current > 0.5 && !getEdit().on) {
         tipT.current = 0
-        const s = hintNow()
-        if (s !== said.current && !getEdit().on) { said.current = s; setTip({ title: TITLE, hint: s }) }
+        setTip({ title: TITLE, hint: hintNow() })
       }
     }
     // (its window in the world, for the owner's round: its middle, which way it looks out (+z, to the street) and along it to the door's
