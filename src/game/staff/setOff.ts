@@ -1,0 +1,52 @@
+// (items 1404, 1456) The owner setting off on a way of his (home, out to a cat, to the shrine, up to his bath): his first steps, and his turn to
+// his way. The frame his way's worked out in can be a slow one, and the next was taken in full: he went 13 cm in it (item 1404), and turned
+// as much as 34 degrees, the view through his eyes swung 30 cm (item 1456). And through his eyes, as he set off he turned at the most anyone in
+// the shop turns (6 rad/s, item 242) from the first frame, while he went on along his way at his full pace, his back to it: the view swung 7 cm
+// a frame for a third to half a second, as much as walking moves it in three. Pure: staff/Boss walks him.
+
+/** (item 1404) the first steps of a way of his (his frame's measure), taken as if no frame of them were longer than at 30 frames a second (s) */
+export const FIRST = { steps: 0.2, dt: 1 / 30 }
+/** (items 1404, 1456) how long a frame of `dt` s is to him `d` along his way (his frame's measure): to his step and his turn alike */
+export const firstDt = (d: number, dt: number) => (d < FIRST.steps ? Math.min(dt, FIRST.dt) : dt)
+
+/**
+ * (item 1456) Through his own eyes (view 0), on his way (to it, to his cook table at its end, the plate in his hands to its point on ahead; his
+ * futon in his arms aside, turned as its way's worked out for), he turns as one does who's to look where he goes: no faster than `turn` (rad/s;
+ * the player's own A and D turn him at 2.4), up to that from still over `rise` (s), and he doesn't go on along his way with his back to it: at
+ * his full pace while it's no more than `near` (rad) off the way he faces, slowed to `least` of it as it comes to `far` off. Where his way is,
+ * for that and to turn to: the point on it `lead` on ahead of him (his frame's measure), so he's turning into a bend as he comes to it, round
+ * it as soon as he would have been at the most anyone turns
+ */
+export const OWN_EYES = { turn: 3.5, rise: 0.25, near: Math.PI / 4, far: (3 * Math.PI) / 4, least: 0.15, lead: 0.2 }
+
+/** (item 1456) how much of his pace he goes at through his own eyes, his way `off` (rad, either way round) from where he faces */
+export function ownPace(off: number) {
+  const a = Math.abs(Math.atan2(Math.sin(off), Math.cos(off)))
+  const u = Math.min(1, Math.max(0, (a - OWN_EYES.near) / (OWN_EYES.far - OWN_EYES.near)))
+  return 1 - (1 - OWN_EYES.least) * u * u * (3 - 2 * u)
+}
+
+/**
+ * (item 1456) a turn of his through his own eyes: `turn` (rad, as worked out for a frame of `dt` s) held to no faster than OWN_EYES.turn, and to
+ * no faster than he was turning that way the frame before (`spin`, rad/s) and what he picks up in `dt`; turning the other way, from still.
+ * Turning faster than that already (set off as he was turned to something at his place, at the most anyone turns), let down to it at the same
+ * rate, not at a stroke. Slowing to where he's to face is as it comes (the last of a turn eases into place as anyone's does)
+ */
+export function ownTurn(turn: number, spin: number, dt: number) {
+  if (!(dt > 0)) return 0
+  const up = (OWN_EYES.turn / OWN_EYES.rise) * dt
+  const most = (was: number) => Math.min(Math.max(OWN_EYES.turn, was - up), was + up)
+  const hi = most(Math.max(spin, 0)), lo = -most(Math.max(-spin, 0))
+  return Math.max(lo * dt, Math.min(hi * dt, turn))
+}
+
+/**
+ * (item 1456) how fast he turned (rad/s) over a frame of `dt` s, from facing `was` to facing `now`, for his turns through his own eyes next frame
+ * to carry on from (ownTurn's `spin`): no faster than anyone turns (`most`, staff/commuteWalk's TURN_RATE; a little over, for the sums, as it).
+ * Faster than that he was put round at a stroke (sat down at his till, set down where he was carried to), not turning: still
+ */
+export function spinOf(was: number, now: number, dt: number, most: number) {
+  if (!(dt > 0) || !Number.isFinite(was) || !Number.isFinite(now)) return 0
+  const w = Math.atan2(Math.sin(now - was), Math.cos(now - was)) / dt
+  return Math.abs(w) > most * 1.05 ? 0 : Math.max(-most, Math.min(most, w))
+}
