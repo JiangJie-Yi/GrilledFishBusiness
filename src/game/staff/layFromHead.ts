@@ -66,3 +66,47 @@ export function lieLift(legs: number, back: number): number {
  * bed with it as much as his front up (at the fullest his head 2.3 cm further into the pillow, 1.5 out of it at the emptiest). Kept up off it
  * by this much of `br` (the bar's units) */
 export const BREATH_UP = 0.475
+
+/**
+ * (item 1489, the owner's 「不准穿模」 after item 1475's) of a morning, off it the way he got on. Up off it toward its foot as before, he went
+ * over the quilt folded there (a third its length, 0.24 m over the mattress, the world's): his hips 14 cm through it, 3.7 cm under the
+ * mattress's top; called up as he lay down, the same. So: up onto his feet where he sits, as he sat down the other way round, the pillow
+ * taken up off its head behind him as it was put down ('up'); turned round to its head where he stands, a step back toward it first ('turn':
+ * he's wider than he's deep, 0.6 to his sides at the quilt's height, 0.39 before him: turned where he'd stood, his side came over the
+ * quilt's fold); along it at his walk's pace and down off its head to where he stood to lay it ('walk'); turned round to it there ('face').
+ * Then it's rolled up toward him at its head as it was spread out from there, and taken up (the rise's fold and lift)
+ */
+export const OFF_S = { up: 0.9, turn: 1.0, walk: 1.6, face: 0.8 }
+export type OffPhase = keyof typeof OFF_S
+/** how long getting off it at its head takes, all told (s): the rise's stand (bossStamina's RISE_S) */
+export const OFF_TOTAL = OFF_S.up + OFF_S.turn + OFF_S.walk + OFF_S.face
+/** where in getting off it he is, `t` s into it: the phase, and how far through it (0..1); past it, turned to it */
+export function offBeat(t: number): { phase: OffPhase; k: number } {
+  let left = t
+  for (const phase of ['up', 'turn', 'walk', 'face'] as const) {
+    if (left < OFF_S[phase]) return { phase, k: Math.max(0, left / OFF_S[phase]) }
+    left -= OFF_S[phase]
+  }
+  return { phase: 'face', k: 1 }
+}
+/** (item 1489) how far back toward its head he steps as he turns round (the bar's units), and how much of his turn goes by before he's turning:
+ * his side's 0.6 out where he'd been 0.39 before him, so he's stepped back 0.65 of the way by the time he's turned half round (its fold's end
+ * a foot further off him) */
+export const TURN_BACK = 0.2, TURN_LAG = 0.2
+const ease01 = (u: number) => { const c = clamp01(u); return c * c * (3 - 2 * c) }
+/** `k` through his turn (0..1): how far back he's stepped (0..1) */
+export const turnStep = (k: number) => ease01(k)
+/** `k` through his turn (0..1): how far round he's turned (0..1), begun once he's stepping back. Half a turn in the 0.8 s left of it, eased:
+ * 5.9 rad a second at the most, as quick as he turns on his ways (6) */
+export const turnRound = (k: number) => ease01((k - TURN_LAG) / (1 - TURN_LAG))
+/** `k` through turning round to it off its head ('face', 0..1): how far round he's turned (0..1), eased (5.9 rad a second at the most) */
+export const faceRound = (k: number) => ease01(k)
+/** (item 1489) of getting up ('up', 0..1 through it), how much of the pillow's left at its head: taken up off it from PILLOW_UP on (its 0.54
+ * s as long as it took to come down, behind him: he's turned to its foot) */
+export const PILLOW_UP = 0.4
+export const pillowLeft = (k: number) => 1 - clamp01((k - PILLOW_UP) / (1 - PILLOW_UP))
+/** (item 1489) of getting up ('up', 0..1 through it), how far forward he leans (rad), sat up with his legs out: over his feet as he comes up,
+ * upright on them. Leant into it 0.4 as before (getting up toward its foot), his hips went 0.7 cm into the quilt's fold before him 0.7 of the
+ * way up (tests/e2e/_lay1489.mjs, outside git) */
+export const UP_LEAN = 0.3
+export const upLean = (k: number) => UP_LEAN * Math.sin(Math.PI * clamp01(k))

@@ -1,0 +1,93 @@
+import { expect } from 'vitest'
+import * as THREE from 'three'
+import { feature, scenario } from './bdd'
+import { fitAll, type FitRoom } from '@/scene/interact/frameFit'
+import { FREE_ROOM, SHOP_OUTLINE } from '@/data/views'
+
+const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
+/** the shop's outline as measured (data/views), and the way the free view looks (its camera as the owner turned it, measured in the game) */
+const SHOP = SHOP_OUTLINE.map(([x, y, z]) => V(x, y, z))
+const FWD = V(-0.767, -0.638, 0.074).normalize()
+/** a box of a shop: 12 by 9 and 3.5 high, turned 36 degrees round as the room is */
+const BOX = (() => {
+  const turn = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), THREE.MathUtils.degToRad(36))
+  const out: THREE.Vector3[] = []
+  for (const x of [-6, 6]) for (const z of [-4.5, 4.5]) for (const y of [-1.2, 2.3]) out.push(V(x, y, z).applyQuaternion(turn).add(V(-2.9, 0, 1.2)))
+  return out
+})()
+const ROOM: FitRoom = { side: 0.04, top: 0.1, bottom: 0.05 }
+/** where each point lands in a frame (-1 to 1 across and up), seen from `eye` looking at `target` with a `fov` lens, `aspect` wide */
+const seen = (points: THREE.Vector3[], eye: THREE.Vector3, target: THREE.Vector3, aspect: number, fov = 35) => {
+  const cam = new THREE.PerspectiveCamera(fov, aspect, 0.1, 1000)
+  cam.position.copy(eye)
+  cam.lookAt(target)
+  cam.updateMatrixWorld()
+  return points.map((p) => p.clone().project(cam))
+}
+/** how full the frame is either way: 1 right up to the room left round it */
+const fill = (ps: THREE.Vector3[], room: FitRoom) => ({
+  left: Math.max(...ps.map((p) => -p.x)) / (1 - room.side), right: Math.max(...ps.map((p) => p.x)) / (1 - room.side),
+  top: Math.max(...ps.map((p) => p.y)) / (1 - room.top), bottom: Math.max(...ps.map((p) => -p.y)) / (1 - room.bottom),
+})
+const fit = (points: THREE.Vector3[], aspect: number, room = ROOM, share = 1, fwd = FWD) => {
+  const eye = new THREE.Vector3(), target = new THREE.Vector3()
+  const off = fitAll(points, fwd, 35, aspect, room, share, eye, target)
+  return { eye, target, off }
+}
+
+feature('自由視角看得到整間店（第 1492 項）', () => {
+  scenario('店主的視窗 1920×911：店放進左邊 60% 的舞台，整間都在、四周留邊', ({ given, then, and }) => {
+    let f = fit(SHOP, 1152 / 911, FREE_ROOM)
+    given('舞台 1152×911、35 度的鏡頭、店主轉的方向', () => { f = fit(SHOP, 1152 / 911, FREE_ROOM) })
+    then('店的外輪廓每一點都在舞台裡，左右留 4%、上面 10%、下面 5%', () => {
+      const n = fill(seen(SHOP, f.eye, f.target, 1152 / 911), FREE_ROOM)
+      for (const v of Object.values(n)) expect(v).toBeLessThanOrEqual(1 + 1e-6)
+    })
+    and('上下剛好貼著留的邊（不多退，店不會小得浪費畫面），左右置中', () => {
+      const n = fill(seen(SHOP, f.eye, f.target, 1152 / 911), FREE_ROOM)
+      expect(Math.max(n.top, n.bottom)).toBeCloseTo(1, 5)
+      expect(Math.abs(n.left - n.right)).toBeLessThan(0.08)
+    })
+    and('鏡頭退到 35 左右（原本 23.1，切掉了店的前面、門口的屋簷和後牆的頂）', () => {
+      expect(f.off).toBeGreaterThan(33)
+      expect(f.off).toBeLessThan(38)
+    })
+  })
+
+  scenario('鏡頭照給的方向看，看著店的正中間', ({ then, and }) => {
+    const f = fit(BOX, 16 / 9)
+    then('從鏡頭到它看的那一點，就是給的方向', () => { expect(f.target.clone().sub(f.eye).normalize().distanceTo(FWD)).toBeLessThan(1e-9) })
+    and('看的那一點在店前後的正中間', () => {
+      const z = BOX.map((p) => p.dot(FWD))
+      expect(f.target.dot(FWD)).toBeCloseTo((Math.min(...z) + Math.max(...z)) / 2, 6)
+    })
+  })
+
+  scenario('視窗越窄退得越遠，每種形狀都看得到全部', ({ then, and }) => {
+    const shapes = [2.4, 16 / 9, 1.6, 4 / 3, 1, 0.75, 0.45]
+    then('越窄的退得越遠（或一樣遠）', () => {
+      const offs = shapes.map((a) => fit(SHOP, a).off)
+      for (let i = 1; i < offs.length; i++) expect(offs[i]).toBeGreaterThanOrEqual(offs[i - 1] - 1e-9)
+    })
+    and('每一種都整間在畫面裡，一邊剛好貼邊', () => {
+      for (const a of shapes) {
+        const f = fit(SHOP, a), n = fill(seen(SHOP, f.eye, f.target, a), ROOM)
+        for (const v of Object.values(n)) expect(v).toBeLessThanOrEqual(1 + 1e-6)
+        expect(Math.max(...Object.values(n))).toBeCloseTo(1, 5)
+      }
+    })
+  })
+
+  scenario('選單打開時的舞台只佔畫布的一部分，店放進舞台裡', ({ given, then }) => {
+    let f = fit(BOX, 1400 / 700, ROOM, 700 / 911)
+    given('畫布 1920×911，舞台寬 1400、高 700，鏡頭的中心對著舞台的中心', () => { f = fit(BOX, 1400 / 700, ROOM, 700 / 911) })
+    then('每一角都在舞台的範圍裡', () => {
+      // (seen through the whole canvas's lens: the stage is 1400 of its 1920 across and 700 of its 911 up, about the same middle)
+      for (const p of seen(BOX, f.eye, f.target, 1920 / 911)) {
+        expect(Math.abs(p.x) * 1920).toBeLessThanOrEqual(1400 * (1 - ROOM.side) + 1e-6)
+        expect(p.y * 911).toBeLessThanOrEqual(700 * (1 - ROOM.top) + 1e-6)
+        expect(-p.y * 911).toBeLessThanOrEqual(700 * (1 - ROOM.bottom) + 1e-6)
+      }
+    })
+  })
+})

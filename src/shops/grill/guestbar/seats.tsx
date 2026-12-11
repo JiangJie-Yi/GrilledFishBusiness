@@ -21,7 +21,8 @@ import { RAIN_NOW } from './shopFront'
 import { SHOE_CUBBIES } from './genkan'
 import { shoeKey } from '@/game/guests/shoes'
 import { LABEL_STYLE, LABEL_Z } from './labels'
-import { onWay } from './walking'
+import { SPEED, onWay } from './walking'
+import { legAlong, legFirst, legLast, legSpeed, offCab, shoeWalk, spinOf, turnOf, type ShoeWalk } from '@/game/guests/shoeWalk'
 import { SHOE_BOW, shoeDoorHand, shoeDoorOpen, shoeDoorSide, shoeStandAt, figScale } from './shoeStands'
 
 /** a stool pulled out and pushed in (the bar's frame): where its customer stops behind it, how far it's pulled out, how far they push it back
@@ -95,6 +96,10 @@ export type Shown = { payK?: number;
   /** (item 1462) how long they've let others through the sliding door first, stopped before it; the way over to their cubby and back (shoeStep); whether they're
    * at it this frame, its door in their hand (busy there: the others step round them; the crowd's pass reads it and puts it back) */
   doorWait?: number; shoeWay?: THREE.Vector3[]; shoeKeep?: boolean
+  /** (item 1496) their walk over to their cubby and back, worked out as they come to the step (shoeStep), coming in or going out; turned this frame by
+   * it, eased in their own time: shown as it's set (GuestBar3D's facings), not turned toward a frame at a time (at most 6 rad a second of the
+   * world's: a half turn on the spot took a second of theirs at x2, and they walked off still turned to the cupboard, their head in its flowers) */
+  shoeTrip?: ShoeTrip; faceOwn?: boolean
   /** how far along their way they'd come last frame, and whether they've stood still since (a pause: shoes, paying, getting up) */
   lastD?: number; still?: boolean
   /** (off to the toilet, or to the fridge for a drink) where, and the way there from their stool; told to go home
@@ -329,21 +334,43 @@ export function RainGearWarm() {
   return null
 }
 
-const SHOE_V = new THREE.Vector3(), SHOE_W = new THREE.Vector3()
+const SHOE_V = new THREE.Vector3(), SHOE_W = new THREE.Vector3(), SHOE_U = new THREE.Vector3()
 /** (item 1462) how far over to their cubby one is (0..1) to be at it, busy there */
 const SHOE_AT = 0.75
 const ease01 = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k) }
-export function shoeStep(s: Shown, g: THREE.Object3D | undefined, f: number, entering: boolean) {
+/** (item 1496) the quickest anyone was drawn over to their cubby before, a unit of the way there: over SHOE_BEATS.over of SHOES_S, eased (half as
+ * quick again as its mean at its middle); walked there and back, no quicker */
+const SLID_MOST = 1.5 / (SHOE_BEATS.over * SHOES_S)
+/** (item 1496) the beat they set off back on: once their hand's back off its door (let go at the latest at SHOE_BEATS.leave, as before; then
+ * drawn back over SHOE_LET_GO) */
+const SHOE_OFF = SHOE_BEATS.leave + SHOE_LET_GO
+/** (item 1496) how long they're at their cubby's door (s), stopped and turned to it till they set off back: as it was, and their hand back off
+ * it (turned away from it as it came back, at double speed (the door swings shut in the world's time, let go only as they set off), it swept
+ * through the cubby and its door) */
+const SHOE_DOOR_S = (SHOE_OFF - SHOE_BEATS.over) * SHOES_S
+/** (item 1496) one's walk over to their cubby and back (game/guests/shoeWalk), worked out as they come to the step, coming in or going out; how they
+ * were facing then; which way round each of its four turns went then (half round, either way's as short: a frame's wobble mustn't swing them
+ * round the other way); how far into it they were drawn last (s) */
+export type ShoeTrip = { entering: boolean; walk: ShoeWalk; yaw0: number; spin: [number, number, number, number]; at: number }
+/** (item 1496) how long one stands at the genkan's step changing their shoes (s): over to their cubby and back as they walk it, once they're at it
+ * (shoeStep); SHOES_S till then */
+export const shoesS = (s: Shown, entering: boolean) => (s.shoeTrip?.entering === entering ? s.shoeTrip.walk.total : SHOES_S)
+/** (item 1106) at the genkan's step, their shoes changed: over to their cubby, its door opened, their shoes put in (or taken out), the door shut,
+ * and back to the step; `t` seconds into it (item 1496: walked at their `pace`, turned to the way they go, and at the step at the end turned to
+ * their way on, `on`; it was a share of SHOES_S) */
+export function shoeStep(s: Shown, g: THREE.Object3D | undefined, t: number, entering: boolean, pace: number, on: number) {
   if (!g) return
   const ga = gearAtOf(s)
-  if (f < 0 || f > 1) {
+  if (t < 0 || t > shoesS(s, entering)) {
     s.stoop = 0
     if (ga.shoe) ga.shoe.k = 0
-    if (import.meta.env?.DEV) { g.userData.stoop = 0; g.userData.shoeF = undefined }
+    if (import.meta.env?.DEV) { g.userData.stoop = 0; g.userData.shoeF = undefined; g.userData.shoeB = undefined }
     return
   }
   const cell = s.seat % SHOE_CUBBIES
   const B = SHOE_BEATS, handle = SHOE_CELLS.handle[cell]
+  // (where they are in its beats: a share of SHOES_S, or (item 1496) from when they've come to their cubby, at the pace it was: its door's as it was)
+  let f = t / shoesS(s, entering)
   // (item 1106, the owner's 「我有發現鞋櫃門先開客人才走進來，應該要客人進來，然後去拉門」: the door swung open as they came to the step and they
   // turned to the cupboard from there; now over to their own cubby first, stood before its door, the right hand out to its handle, the door
   // pulled open with it, shoes in (or out) bowing to it, pushed shut, and back to the step)
@@ -355,21 +382,55 @@ export function shoeStep(s: Shown, g: THREE.Object3D | undefined, f: number, ent
     const p = g.parent, here = SHOE_W.copy(g.position)
     const deep = shoeStandAt(g, cell, SHOE_V.copy(here))
     const stand = deep === null ? p.worldToLocal(SHOE_V.copy(handle).addScaledVector(SHOE_CELLS.out, SHOE_STAND_OUT)).setY(here.y) : SHOE_V
+    const at = p.worldToLocal(SHOE_U.copy(handle))
+    // (item 1496, the window that took over item 1463's 「走過去、走回來那兩段沒動，仍是整個人滑過去」: drawn over to it and back stood still, their
+    // feet not going (nothing on their way moved on), turned to its handle as they went (coming in, their cubby's behind them at the step: over
+    // backwards, back sideways), and come to it with the walk's lean on them as they bowed (the plum's flowers in one's head); now walked: round
+    // to it on the spot, set off as they're most of the way round, at their pace (no quicker than they were drawn), stopped before it, and only
+    // then turned to its handle; back the same, and round to their way on at the step (going out, a U-turn) as they stop. The ways they face:
+    // to their stand from the step, to its handle stood there, back to the step, and on)
+    const len = Math.hypot(stand.x - here.x, stand.z - here.z)
+    const atYaw = Math.atan2(at.x - stand.x, at.z - stand.z), goYaw = len > 1e-3 ? Math.atan2(stand.x - here.x, stand.z - here.z) : atYaw
+    const backYaw = len > 1e-3 ? goYaw + Math.PI : on
+    let trip = s.shoeTrip?.entering === entering ? s.shoeTrip : undefined
+    if (!trip) {
+      const yaw0 = g.rotation.y, cab = Math.atan2(at.x - here.x, at.z - here.z)
+      const a = offCab(yaw0, turnOf(yaw0, goYaw), cab), b = turnOf(goYaw, atYaw), c = turnOf(atYaw, backYaw), d = offCab(backYaw, turnOf(backYaw, on), cab)
+      trip = s.shoeTrip = { entering, yaw0, spin: [spinOf(a), spinOf(b), spinOf(c), spinOf(d)], at: t,
+        walk: shoeWalk(len, pace, SLID_MOST * len, SHOE_DOOR_S, Math.abs(a), Math.abs(b), Math.abs(c), Math.abs(d), pace / SPEED) }
+    }
+    // (item 1496, its review: walking only as their time at it goes on. One going out is held where they are once a line for the till forms ahead
+    // of them (item 1133's stopAt, back past the step), on their way over meanwhile: their time stood still there, and they marked time on the spot)
+    const goes = t > trip.at
+    trip.at = t
+    const w = trip.walk, o = w.over, bk = w.back, sp = trip.spin
+    const y1 = trip.yaw0 + turnOf(trip.yaw0, goYaw, sp[0]), y2 = y1 + turnOf(goYaw, atYaw, sp[1]), y3 = y2 + turnOf(atYaw, backYaw, sp[2]), y4 = y3 + turnOf(backYaw, on, sp[3])
+    const atDoor = t - o.end, u = atDoor - w.door
+    let go: number, speed = 0, peak = 1
+    if (atDoor < 0) {
+      go = legAlong(o, t); speed = legSpeed(o, t); peak = o.peak
+      g.rotation.y = trip.yaw0 + (y1 - trip.yaw0) * legFirst(o, t) + (y2 - y1) * legLast(o, t)
+    } else if (u < 0) {
+      go = 1
+      g.rotation.y = y2
+    } else {
+      go = 1 - legAlong(bk, u); speed = legSpeed(bk, u); peak = bk.peak
+      g.rotation.y = y2 + (y3 - y2) * legFirst(bk, u) + (y4 - y3) * legLast(bk, u)
+    }
+    s.faceOwn = true
+    // (their feet going as they walk; stood still at its door the whole time they're at it (their figure's own small steps as it turns on the spot))
+    if (goes && speed > peak * 0.2) s.still = false
+    f = B.over + atDoor / SHOES_S
     // (back to the step once the hand's off the door, not while it's still on it)
     // (item 1463: and it's swung shut)
-    const go = ease01(f / B.over) * (1 - ease01((f - B.leave) / (B.back - B.leave)))
     // (item 1462: the way they're on meanwhile, over to it and back: those in line by it saw them stood at the step, and stepped aside only as they came up against them)
     // (item 1463: on their way back a moment before they set off, as they were)
-    const way = (s.shoeWay ??= [new THREE.Vector3(), new THREE.Vector3()]), len = way[0].copy(here).distanceTo(way[1].copy(stand)), back = f > B.leave - 0.05
-    onWay(g, way, go * len, back, back ? 0 : len)
+    const way = (s.shoeWay ??= [new THREE.Vector3(), new THREE.Vector3()]), wl = way[0].copy(here).distanceTo(way[1].copy(stand)), back = f > SHOE_OFF - 0.05
+    onWay(g, way, go * wl, back, back ? 0 : wl)
     // (at it from as their hand goes out to its handle till they're a third of the way back: on the way over, they step aside as anyone. Busy all the way, one
     // setting off to theirs from the step went straight on past one stood below it, who'd no room left that way, 0.05 apart)
     s.shoeKeep = go > SHOE_AT
     g.position.lerp(stand, go)
-    // (turned to the door as they go to it; back to the way on as they leave it)
-    const at = p.worldToLocal(SHOE_V.copy(handle))
-    const face = Math.atan2(at.x - g.position.x, at.z - g.position.z)
-    g.rotation.y += Math.atan2(Math.sin(face - g.rotation.y), Math.cos(face - g.rotation.y)) * Math.min(1, go * 1.4)
     // (the hand: out to the handle, on it while it's opened, the shoes put in and it's shut; back)
     // (item 1463: on it till it's shut, pushed shut by it, then let go; let go at the latest as they set off back (held open by a click))
     if (f < B.shut) s.shoeLet = undefined
@@ -397,7 +458,7 @@ export function shoeStep(s: Shown, g: THREE.Object3D | undefined, f: number, ent
     s.stoop = SHOE_BOW.high * Math.sin(Math.PI * f)
     if (f > 0.12 && f < 0.85) SHOE_CELLS.kick.set(cell, performance.now())
   }
-  if (import.meta.env?.DEV) { g.userData.stoop = s.stoop; g.userData.shoeF = f }
+  if (import.meta.env?.DEV) { g.userData.stoop = s.stoop; g.userData.shoeF = t / shoesS(s, entering); g.userData.shoeB = f }
   if (f > 0.55 && entering && !s.shoesIn) { s.shoesIn = true; SHOE_CELLS.shoes.set(cell, shoeKey(s.id)) }
   if (f > 0.55 && !entering && s.shoesIn !== false) { s.shoesIn = false; SHOE_CELLS.shoes.delete(cell) }
 }
