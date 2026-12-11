@@ -3600,15 +3600,20 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
    * stood on it ahead, from as they come up till they're HEAD_BACK by; to the side they'll pass on as they first met (away from them; dead
    * on, their own right, or for one who won't step aside, whichever side there's room), as far as a body's width between the two needs
    * (HEAD_R; barWipe's BAR_APART by one at the bar), half of it if the other steps aside too; as far as there's room (in the kitchen, roomAt; in the first counter's aisle,
-   * aisleRoom; else HEAD_MOST); less near either end of their way; eased at PAST_V */
-  const headOnStep = (p: THREE.Vector3, dir: THREE.Vector3, d: number, len: number, me: number, step: number) => {
+   * aisleRoom; else HEAD_MOST); less near either end of their way; eased at PAST_V. `waiting`: stood waiting at one of the bar's gates
+   * (gateHold) for those coming through it: the whole of it, however near either end of their way, and not half (item 1491) */
+  const headOnStep = (p: THREE.Vector3, dir: THREE.Vector3, d: number, len: number, me: number, step: number, waiting = false) => {
     let off = headOff.current.get(me)
     if (!off) { off = { x: 0, z: 0 }; headOff.current.set(me, off) }
     if (d >= len) { off.x = 0; off.z = 0; return PAST_NONE }
     const ht = headTick.current
     headStepped.current.set(me, ht)
     let wx = 0, wz = 0, want = 0
-    const fade = Math.min(1, Math.max(0, (len - d - 0.05) / PAST_END), Math.max(0, d / PAST_END))
+    // (item 1491: stood waiting at one of the bar's gates, the whole of their step aside however near where they set off (by the first gate
+    // the server's place is 1.71 in from its line, a step behind where they wait, 1.5) and not halved for one coming who'd step aside too
+    // (who may be near the end of their own way, stepping little): the second cook in from a round of the floor went through a server
+    // waiting there to go out, 8 cm between their middles; waiting to go out himself, he stood 32 cm from the server stood at his place)
+    const fade = waiting ? 1 : Math.min(1, Math.max(0, (len - d - 0.05) / PAST_END), Math.max(0, d / PAST_END))
     if (STAFF_PASS.on && fade > 0) {
       const nx = dir.z, nz = -dir.x, inK = inKitchenArea(p)
       const hos = headOthers.current
@@ -3623,7 +3628,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (!stood && o.vx * dir.x + o.vz * dir.z > -FOLLOW_SAME) continue
         if (along > (stood ? HEAD_STOOD_AHEAD : HEAD_AHEAD)) continue
         // (half of it each when they step aside too: walking at them, and stepping aside so this frame or the last)
-        const both = o.steps && !stood && (headStepped.current.get(k) ?? -9) >= ht - 1
+        const both = !waiting && o.steps && !stood && (headStepped.current.get(k) ?? -9) >= ht - 1
         const need = (apart - Math.abs(across)) * (both ? 0.5 : 1) * fade
         const key = (me + 2) * 1e9 + k + 2
         let side = headSide.current.get(key)
@@ -8032,7 +8037,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1133, its third batch: and a body's length behind one of the staff walking just ahead of them the same way)
         // (item 1406: and a step short of another at the bar with no room to go by behind them)
         // (item 1459: and a step outside one of the bar's gates while someone's coming through it the other way, or just ahead the same way)
-        const hold = Math.max(BOSS_BED.passing && !ownerServes ? serverHold(p, dir, wi, adv) : 0, followHold(p, dir, wi), w.side ? 0 : holdAtBar(-1 - wi, p, Math.atan2(dir.x, dir.z), adv), w.side ? 0 : gateHold(wi, w.path, d, step))
+        const gateWait = w.side ? 0 : gateHold(wi, w.path, d, step)
+        const hold = Math.max(BOSS_BED.passing && !ownerServes ? serverHold(p, dir, wi, adv) : 0, followHold(p, dir, wi), w.side ? 0 : holdAtBar(-1 - wi, p, Math.atan2(dir.x, dir.z), adv), gateWait)
         if (hold > 0) { w.t = Math.max(0, w.t - mine * hold); d = rampedAlong(w.t, w.len); ({ p, dir } = alongPath(w.path, d)) }
         // (item 1133: another server stood where this way ends, or nearer it on their own way there (two sent to the one place: the pass, the
         // rice, the sink): they stop a body's length short of it and wait for them to step off it (they stood in each other there); a while
@@ -8050,7 +8056,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const po = pastStep(p, dir, d, w.len, wi, step)
           p.x += po.x; p.z += po.z
           // (item 1133, its seventh batch: one of the staff coming at them on their line: each to their own side)
-          const ho = headOnStep(p, dir, d, w.len, wi, step)
+          const ho = headOnStep(p, dir, d, w.len, wi, step, gateWait >= 1)
           p.x += ho.x; p.z += ho.z
         }
         w.pos.copy(p)
@@ -9729,7 +9735,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1406: and waiting on it for another at the bar, as on any way of theirs)
         // (item 1459: and a step outside their gate while someone's coming out through it, or just ahead going in; walked from its end (12-11:
         // left out, those on their way back in never waited for it: the second cook on his way back met a server coming out, 9 cm apart))
-        const held = Math.max(holdAtBar(-1 - wi, w.pos, w.yaw, adv), gateHold(wi, w.path, rampedAlong(w.t, w.len), step, true))
+        const gateWait = gateHold(wi, w.path, rampedAlong(w.t, w.len), step, true)
+        const held = Math.max(holdAtBar(-1 - wi, w.pos, w.yaw, adv), gateWait)
         if (held > 0) w.t = Math.max(0, w.t - adv * held)
         // (picking up their pace on the way back too (item 183))
         const d = rampedAlong(w.t, w.len)
@@ -9743,7 +9750,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           BACK_DIR.set(-dir.x, 0, -dir.z)
           const po = pastStep(p, BACK_DIR, d, w.len, wi, step)
           p.x += po.x; p.z += po.z
-          const ho = headOnStep(p, BACK_DIR, d, w.len, wi, step)
+          const ho = headOnStep(p, BACK_DIR, d, w.len, wi, step, gateWait >= 1)
           p.x += ho.x; p.z += ho.z
         }
         w.pos.copy(p)
