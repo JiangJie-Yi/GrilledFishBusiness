@@ -277,6 +277,8 @@ export const SINK_BACK = 0.08
  * come round to it before paying as before (no one stuck at the door all night: the shop closing, every server tied up). At 30, on an
  * ordinary evening x2 a server came for 12 of 20 (4 to 27 s); 45, a busy shop's wait */
 export const TILL_WAIT_MAX = 45
+/** (item 1403: tillCall's `who` with nobody at the counter and the shop's phone ringing: someone called round to it, no customer's) */
+export const PHONE_CALL = 1e9
 /** (the till's call taken by the third cook, not a server: tillCall's `staff`) */
 export const TILL_BY_PLATER = 99
 /**

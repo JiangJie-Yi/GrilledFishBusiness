@@ -9,10 +9,13 @@ export type GlyphId =
   | 'fast' | 'menu' | 'close' | 'minus' | 'chevL' | 'chevR' | 'caretR' | 'caretD' | 'refresh' | 'undo'
   | 'note' | 'notes' | 'heart' | 'coin' | 'bolt' | 'drop' | 'receipt' | 'tissue' | 'globe' | 'box'
   | 'tools' | 'person' | 'group' | 'search' | 'arrowR' | 'arrowU' | 'ban' | 'plus' | 'eye' | 'gamepad' | 'thumb' | 'towel' | 'soap' | 'check' | 'calendar' | 'list' | 'people'
-  | 'fish' | 'steam' | 'crossFace' | 'gladFace' | 'climb' | 'handOpen' | 'handShake' | 'handFist'
+  | 'fish' | 'steam' | 'crossFace' | 'gladFace' | 'climb' | 'handOpen' | 'handShake' | 'handFist' | 'call' | 'bag'
 
 const S = 1.6
 export const GLYPHS: Record<GlyphId, GlyphPart[]> = {
+  // (item 1403, the shop's phone: a telephone's handset, its ear and mouth ends to the top left and bottom right; a carrier bag, its handles over it)
+  call: [{ d: 'M3.6 2.2 5.9 1.7c.4-.1.8.1 1 .5l1 2.4c.2.4.1.8-.2 1.1L6.4 6.8c.6 1.2 1.6 2.2 2.8 2.8l1.1-1.3c.3-.3.7-.4 1.1-.2l2.4 1c.4.2.6.6.5 1l-.5 2.3c-.1.5-.5.8-1 .8C7.6 13.2 2.8 8.4 2.8 3.2c0-.5.3-.9.8-1Z' }],
+  bag: [{ d: 'M2.8 5.6h10.4l-.9 8.6H3.7Z' }, { d: 'M5.5 7.4V4.2a2.5 2.5 0 0 1 5 0v3.2', stroke: 1.4 }, { d: 'M5.5 7v.6M10.5 7v.6', stroke: 1.3, cut: true }],
   // (item 624, the owner's 「hover 會變成手的符號，需另外設計 cursor」: the hands for taking hold of the owner. Open: four fingers up off a round
   // palm, the thumb out to the left; shaking: the same smaller with a swing mark either side; closed: the fingers folded over, their
   // knuckles' lines cut in)

@@ -281,6 +281,12 @@ export function slide(closing: boolean) {
 
 /** (item 1399) the stand's drawers as they are (game/money/spareDrawer): kept through the till's being made again */
 const DRAWERS: StandDrawer[] = keep(import.meta.hot, 'standDrawers', [DRAWER_SHUT, DRAWER_SHUT])
+/** (item 1403) either pushed in that's out: the shop's phone lies on the marble under them, and it's ringing */
+export function shutDrawers() {
+  let shut = false
+  for (let k = 0; k < 2; k++) if (DRAWERS[k].out) { DRAWERS[k] = { ...DRAWERS[k], out: false }; shut = true }
+  if (shut) slide(true)
+}
 /** how long a lock's plug takes to turn its quarter, and how long a locked drawer knocks against it, how far it comes (the till's metres) */
 const LOCK_S = 0.16, HELD_S = 0.34, HELD_OUT = 0.0055
 /** what's said of a drawer (0 the left one, the notes; 1 the coins), and of its lock */

@@ -421,6 +421,133 @@
   white-space: nowrap;
   cursor: pointer;
 }
+
+/* the shop's red book opened (item 1405, the book on the till counter's low shelf): bound in red leather, its title in gold on the leather
+   along its top, its parts as tabs (never two lines), a page at a time; who does each step stamped beside it as a seal (a guest's in indigo,
+   a rider's in green, a rule's in ink, the staff's in vermilion), the seals one column as wide as the page's widest */
+.red-book-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  background: rgb(20 12 6 / 0.35);
+}
+.red-book {
+  width: min(640px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  background: rgb(251 246 234 / 0.97);
+  border: 3px solid #7a1c14;
+  border-radius: 10px;
+  color: #2a1a10;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+}
+.red-book > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px 8px 14px;
+  background: linear-gradient(#a3281c, #861d14);
+  color: #f2d28a;
+  font: 700 16px/1.4 var(--brush);
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+.red-book .rb-x {
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.rb-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 10px 12px 0;
+  border-bottom: 2px solid #b0453a;
+}
+.rb-tabs button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 6px 4px;
+  border: 1px solid #d4a59a;
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  background: #f3e1d6;
+  color: #7a2a20;
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1.3;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.rb-tabs button.is-on {
+  background: #fffaf0;
+  color: #2a1a10;
+  box-shadow: 0 2px 0 #fffaf0;
+}
+.red-book .rb-title {
+  margin: 12px 18px 4px;
+  font: 700 16px/1.4 var(--brush);
+  color: #3b2a20;
+}
+.rb-steps {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  column-gap: 12px;
+  margin: 0;
+  padding: 2px 18px 8px;
+}
+.rb-step { display: contents; }
+.rb-steps dt, .rb-steps dd {
+  padding: 7px 0;
+  border-bottom: 1px dashed rgb(59 42 32 / 0.18);
+}
+.rb-step:last-child dt, .rb-step:last-child dd { border-bottom: 0; }
+.rb-steps dd {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: #3b2a20;
+}
+.rb-seal {
+  display: inline-block;
+  min-width: 3.2em;
+  padding: 2px 6px;
+  border: 2px solid var(--hanko);
+  border-radius: 4px;
+  color: var(--hanko);
+  font: 700 12.5px/1.3 var(--brush);
+  text-align: center;
+  white-space: nowrap;
+  transform: rotate(-2deg);
+}
+.rb-seal.is-guest { border-color: #2f4a7a; color: #2f4a7a; }
+.rb-seal.is-rider { border-color: #2f6a4a; color: #2f6a4a; }
+.rb-seal.is-rule { border-color: #3b2a20; background: #3b2a20; color: #fffaf0; }
+.red-book > footer {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 18px;
+  padding: 4px 0 10px;
+  color: #7a2a20;
+}
+.red-book > footer button {
+  display: inline-grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.red-book > footer button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
 @media (max-width: 600px) {
   .reg-manual dl > div { grid-template-columns: 1fr; gap: 2px; }
 }

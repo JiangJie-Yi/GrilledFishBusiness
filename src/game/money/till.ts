@@ -255,8 +255,8 @@ export const takeAll = (d: DrawerCash): { drawer: DrawerCash; amount: number } =
 /**
  * A customer's bill as the shop's books keep it (App's; item 195): what they've had at the menu's prices, less what was let go and given
  * back, for how many things; the drink they took from the fridge; the sides ordered with the dishes, each at its own price (item 203: the
- * miso soup or the sake, booked into the takings and never on the bill); whether they pay it at the till on the way out (those sat in: a
- * takeaway's paid as it's ordered), and whether they have.
+ * miso soup or the sake, booked into the takings and never on the bill); whether they pay it at the till (those sat in on the way out;
+ * since item 1403 one fetching a takeaway for themselves too; a delivery's not, the platform pays the shop), and whether they have.
  */
 export type Tab = { paid: number; parts: number; drink?: number; side?: Side[]; atTill?: boolean; settled?: boolean }
 /** a side on a bill: what it is and its price */

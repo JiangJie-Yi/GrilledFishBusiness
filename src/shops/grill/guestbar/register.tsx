@@ -12,7 +12,12 @@ import { setTip } from '@/scene/interact/hoverTip'
 import { HOVER } from '@/scene/interact/hoverGlow'
 import { LuckyCat } from '@/shops/grill/decor/LuckyCat'
 import { IpadModel } from '@/shops/grill/till/Ipad'
+import { OrderPhone } from '@/shops/grill/till/OrderPhone'
+import { phoneHands } from '@/shops/grill/till/phoneHands'
+import { onPhone } from '@/shops/grill/till/phoneState'
 import { TillBoxes } from '@/shops/grill/till/TillBoxes'
+import { TillKeys, type TillKey } from '@/shops/grill/till/TillKeys'
+import { RedBook3D } from '@/shops/grill/till/RedBook3D'
 import { TillStoolModel } from '@/shops/grill/decor/BarFurnish'
 import { TillCounter } from '@/shops/grill/till/TillCounter'
 import { CAT_STAND_H, scanWindow, TillBellLive, TillDeskPiece, TillMatLive } from '@/shops/grill/till/TillDesk'
@@ -40,6 +45,17 @@ import { PEOPLE_SCALE } from './staffPoses'
 
 /** the boxes on the till's low shelf, each its own piece, and its name in the developer panel */
 const TILL_BOXES = [['bags', '紙袋'], ['napkins', '紙巾'], ['rolls', '收銀紙捲'], ['coasters', '杯墊'], ['chopsticks', '割箸']] as const
+/** where each lot of keys was left on the marble (the till's frame: along it, out toward the cashier; turned about its foot) */
+/** where the red book lies (the till's frame): on the chopsticks' box (its top 0.236 up, x 0.299 to 0.521, z -0.097 to 0.217), its foot and
+ * ribbon toward the cashier, all of it on the box */
+const RED_BOOK_AT = [0.41, 0.2365, 0.03] as const
+const RED_BOOK_TURN = 0.12
+const TILL_KEY_SPOTS: readonly (readonly [TillKey, string, number, number, number])[] = [
+  ['set', '鑰匙串', -0.465, 0.31, 0.5],
+  ['door', '大門鑰匙', -0.47, 0.232, 0.15],
+  ['tag', '附名牌的鑰匙', -0.07, 0.31, -0.25],
+  ['bike', '機車鑰匙', 0.03, 0.36, 0.9],
+]
 
 /**
  * The till by the door (帳場): a counter of the bar's dark wood under a pale top with a rounded edge, set back on the
@@ -60,6 +76,9 @@ const SCANNER_AT: [number, number, number] = [-0.0194, 0.15, -0.1553]
 /** the helper's stool along from the chair, turned a little to it (blender/tillstools.py's TillStoolLow, 34 cm to its seat), and its seat's
  * height as the chair's is measured (the rush's dome over the frame): where the owner sits, put at the till with a cashier on (item 1103) */
 const TILL_STOOL: [number, number, number] = [-0.44, 0, 0.68]
+/** (item 1403) where the shop's phone lies on the counter (its middle, as the pieces' own places are: -0.49, 0.345 in RegisterLive's frame), turned a little from
+ * square */
+const PHONE_AT = [-0.209, 0.32] as const, PHONE_YAW = 0.12
 const TILL_STOOL_YAW = -0.28
 const STOOL_SEAT = 0.352
 /** (item 1409) how far back on the stool its mark is (its own way round): sat on its middle, the second's belly was 1.2 cm in the marble's edge */
@@ -201,6 +220,22 @@ function RegisterImpl({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
       <Movable id="till-manual" label="收銀機操作說明書">
         <group position={at} rotation-y={yaw}><TillBoxes part="manual" lang={lang} /></group>
       </Movable>
+      {/* (item 1405, the owner's 「我有在…public\models\keys放一些key，都先幫我放在收銀台桌上」: the four lots of keys (till/TillKeys), each where it
+          was left on the marble, each its own piece) */}
+      {TILL_KEY_SPOTS.map(([k, zh, x, z, turn]) => (
+        <Movable key={k} id={`till-key-${k}`} label={zh}>
+          <group position={at} rotation-y={yaw}>
+            <group position={[x, top, z]} rotation-y={turn}><TillKeys lot={k} /></group>
+          </group>
+        </Movable>
+      ))}
+      {/* (item 1405, the owner's 「底下紅圈放一本紅皮書，裏頭詳細記載著現場客人、外送訂單、外帶客人 的流程。」: the red book (till/RedBook3D), lying
+          on the chopsticks' box on the low shelf, its title toward the cashier, a little askew; clicked, it opens) */}
+      <Movable id="till-redbook" label="紅皮書">
+        <group position={at} rotation-y={yaw}>
+          <group position={RED_BOOK_AT} rotation-y={RED_BOOK_TURN}><RedBook3D lang={lang} /></group>
+        </group>
+      </Movable>
       <Movable id="till-ipad" label="平板（iPad）">
       <group position={at} rotation-y={yaw}>
         {/* the order tablet, an iPad on a folding stand, at the cashier's right hand, its screen toward the cashier, leaning back a little */}
@@ -208,6 +243,13 @@ function RegisterImpl({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
           {/* (the model from blender/ipad.py: the tablet, its screen the order screen, on its folding stand; not batched: its screen is touched) */}
           <IpadModel lang={lang} />
         </group>
+      </group>
+      </Movable>
+      <Movable id="till-phone" label="接單手機">
+      <group position={at} rotation-y={yaw}>
+        {/* (item 1403, the owner's 「新增手機，用來接外送訂單+外帶」: the shop's phone, where they circled: on the marble before the stand's left drawer, between
+            the hands of whoever's on the stool; the drawers go over it as they come out (2 cm clear)) */}
+        <group position={[PHONE_AT[0], top, PHONE_AT[1]]} rotation-y={PHONE_YAW}><OrderPhone lang={lang} /></group>
       </group>
       </Movable>
       {/* (item 574's till region, step 3: the toon pictures of every till piece's still batch above packed on one atlas (scene/render/
@@ -1086,7 +1128,7 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
     // (item 1409: the second, on the stool with nobody's card to take: at the tablet now and then, a few of its dishes touched one after another, the
     // orders in and what's on tonight; before the doors open hardly a rest between, the day's menu set up on it (item 1238's 「閉店時，有人物
     // 在店內時，應該要找事做。」)
-    if (root && stoolNow && !(tn && PAYING.seat === 'stool') && !bagOf('stool')) {
+    if (root && stoolNow && !(tn && PAYING.seat === 'stool') && !bagOf('stool') && !onPhone('stool')) {
       sp.t += tick(delta)
       if (sp.t >= (sp.n ? tabletEnd(sp.n) : 0) + sp.rest) {
         const s = spellOf(Math.random, !SHOP.open)
@@ -1105,6 +1147,8 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
         STOOL_HANDS.lean = LEAN_SOME * T.reach
       }
     } else if (sp.n) { sp.t = 0; sp.n = 0; sp.rest = TABLET.rest[0] }
+    // (item 1403: whoever's on the shop's phone: their hands at it, and it in them)
+    if (root) phoneHands(fr.scene, root, top, COUNTER, (s) => (s === 'stool' && stoolNow ? sp.turn : 0))
     w.k = tn ? k : -1
     w.u = tn ? u : -1
     // (item 1213: the owner at the drawer after closing: where his hand goes for the compartment or cup he's at, with the drawer as far out

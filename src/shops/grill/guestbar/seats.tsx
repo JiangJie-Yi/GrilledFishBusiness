@@ -51,6 +51,8 @@ export type Shown = { payK?: number;
   /** (item 1409) how long their payment lasts, in its own time (game/money/invoice's paySpan); whether they've stepped up and it's settled, and whether
    * their invoice is printed (till/paying's stepUp) */
   paySpan?: number; payOn?: boolean; payPaper?: boolean
+  /** (item 1403) on their last steps up to the till: the phone ringing then waits for them, not they for it */
+  goesUp?: boolean
   id: number; seat: number; phase: 'enter' | 'sit' | 'leave' | 'wcGo' | 'wcIn' | 'wcWash' | 'wcBack'; t: number
   /** (in a toilet) sat on it just now; whether they switched its light on going in (and so put it out after, if they're the last); their
    * way out from it to the washstand once they're up (and how far along it, in seconds walked) */

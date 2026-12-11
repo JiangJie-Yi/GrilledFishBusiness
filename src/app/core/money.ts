@@ -39,7 +39,7 @@ export function useMoneyCore() {
     streak: number; bonus: number } | null>(null)
   const ledgerNow = useRef(ledger)
   // what each customer has had, for how many things, and their drink (a walk-out is refunded for what they didn't get); paid at the till as
-  // they leave, but a takeaway's as it's ordered (game/till's Tab)
+  // they leave, or as they fetch it to take away (item 1403); a delivery's as it's ordered (game/till's Tab)
   const bills = useRef<Record<string, Record<number, Tab>>>({})
   // (in development, what each booking was for, tallied by kind and what (`__bookWhy`): where a day's food cost comes from (item 329))
   // (item 1140: one function for good, as it calls only the stable setLedger (`ledger` is its type): the effects in other hooks list it)

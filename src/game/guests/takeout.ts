@@ -26,6 +26,8 @@ export const PACK_MIN = 6
 export const fitsBeforeClose = (cookMin: readonly number[], left: number) => cookMin.every((m) => m + PACK_MIN <= left)
 /** how many dishes an order's for: a takeaway one or two, a delivery up to three */
 export const takeoutSize = (rider: boolean, r: number) => 1 + Math.floor(r * (rider ? 3 : 2))
+/** (item 1403) how an order to take away comes: someone walks in for it, rings for it, or it's placed through a delivery app (game/guests/phoneOrders) */
+export type OrderBy = 'walk' | 'call' | 'app'
 /** one order: who for (their number), a rider or not, how many dishes, how many packed so far; then taken out of the kitchen by a server,
  * handed to them at the till, and their going out of the door */
 /** (`tier`: which of the boxes stacked at the plating place is its, from the bottom: each order its own box, a second one waiting set on the
@@ -35,7 +37,10 @@ export const takeoutSize = (rider: boolean, r: number) => 1 + Math.floor(r * (ri
 export type TakeoutOrder = { id: number; rider: boolean; items: number; packed: number; ready: boolean; taken: boolean; handed: boolean; gone: boolean
   tier?: number; opened?: boolean
   /** (item 1004) the game's minute it was all packed (first seen ready) */
-  readyMin?: number }
+  readyMin?: number
+  /** (item 1403) taken on the shop's phone: how it came, the minute it was told for, how soon or late whoever fetches it is (0 to 1), and whether
+   * they've come (phoneOrders' hasCome); none of them, they walked in for it */
+  by?: OrderBy; told?: number; r?: number; came?: boolean }
 
 /** how many takeaways the warming tub on the takeaway table is keeping warm (the owner's, 2026-11-11: it holds the takeaways, not rice): those
  * packed and ready that haven't been handed over yet, as many as it holds */
