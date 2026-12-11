@@ -4,7 +4,10 @@ import { type Counter } from '@/shops/grill/bar'
 /** the pieces standing against the first counter's wall, behind its aisle: the waiting benches, the helmet's stand and the helmet on it; and
  * the cats' stand by the door with its cats (item 387: moved along the wall into the aisle (the owner's, item 96), the cat at its front
  * 0.42 from the stools' backs, those going by walked into it: aisleSqueeze) */
-const WALL_PIECES = ['bench', 'bench2', 'kabutostand', 'kabuto', 'doorcats', 'owncat', 'koban', 'doorcat0', 'doorcat1', 'doorcat2', 'doorcat3']
+// (item 1462: and on along that side, the genkan's shoe cupboard and the bamboo out by the door: stepped aside and stood so, those in the genkan were up to 0.2 into the cupboard)
+const WALL_PIECES = ['bench', 'bench2', 'kabutostand', 'kabuto', 'doorcats', 'owncat', 'koban', 'doorcat0', 'doorcat1', 'doorcat2', 'doorcat3', 'shoecab', 'doorbamboo']
+/** one this far in behind a piece's front, by their own way, isn't before it (it's been moved by hand to the way's other side) */
+export const WALL_PAST = 0.3
 const WALL_V = new THREE.Vector3(), WALL_INV = new THREE.Matrix4()
 /** (and where they stood when last measured, `sig`; when that was, `full`; when those not found were last looked for, `looked`) */
 export type WallKeep = { at: number; boxes: { a0: number; a1: number; front: number }[]; roots: Map<string, THREE.Object3D>; sig: number; full: number; looked: number }
@@ -114,6 +117,17 @@ export function squeezeLay(zones: Squeeze[], line: number, a: number) {
     if (k > 0) l = Math.max(l, line + (z.lay - line) * Math.min(1, k))
   }
   return l
+}
+/** (item 1462) how much further in toward the counter one is to keep at a place along the aisle (`a`), `l` across it as they are: for those stretches, over SQUEEZE_RAMP
+ * before and after each, and nothing anywhere else. (By squeezeLay, the aisle's own line where there's no stretch, everyone up to 0.3 to the wall's side of it was
+ * drawn onto it, in the genkan and out in the street too: 0.23 off the way through the door, and put back on it by the door) */
+export function squeezeBy(zones: Squeeze[], a: number, l: number) {
+  let by = 0
+  for (const z of zones) {
+    const k = a < z.a0 ? 1 - (z.a0 - a) / SQUEEZE_RAMP : a > z.a1 ? 1 - (a - z.a1) / SQUEEZE_RAMP : 1
+    if (k > 0) by = Math.max(by, (z.lay - l) * Math.min(1, k))
+  }
+  return by
 }
 /** (item 857) how far off the aisle's line a leg's ends may be and it still runs along the aisle, to be bent in (it was 0.06: a server's way
  * from their gate's outside, 0.07 off the line, ran straight on past the cats' stand at -1.035 to -1.053, kept to by nothing, their body

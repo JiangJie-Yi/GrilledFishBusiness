@@ -53,14 +53,26 @@ export const holdBehind = (ahead: number, inLine: number, waited: number) =>
 
 // ---- clearing a place with the shop open
 
+/** (item 1421) a place's soy dish stood on its used paper, moved off it as it's cleared: the hand on its side out to it, on it by `up`; the dish
+ * lifted over onto the bar before them and down there by `down`; the hand off it and back to where it was by `off` (the other on the used
+ * paper meanwhile, or by the tray). The paper's crumpled up after (CRUMPLE_S) and its ball set on the plates (BALL_UP_S) */
+export const DISH_OFF = { up: 0.25, down: 0.6, off: 0.75 }
+/** (item 1186's crumpled paper, guestbar/paperBall) how long the used paper takes to crumple up in the hand, and its ball to be set over onto
+ * the plates on the tray */
+export const CRUMPLE_S = 0.3, BALL_UP_S = 0.2
+/** (item 1421) the dish set back on the new paper: the hand from the paper's corner on its side out to it before them, on it by `up`; the dish
+ * over to its place and down there by `down`; the hand back to the corner by the step's end */
+export const DISH_BACK = { up: 0.25, down: 0.6 }
 /**
  * Clearing a place with the shop open, from their standing at it, their tray down on the bar beside it (s of the shop's): the hand out to the
- * plate; it's lifted over onto the tray, the used paper crumpled up after it by the other (guestbar/paperBall); that put on the plates; the
- * cloth from their waist (item 1407: their right hand's) out onto the place, to its far end on their left; the place wiped, ending on their right; the
- * cloth back in at their waist and the new paper laid; the clean pair set on its rest (that and the paper went down while the cloth was still going
- * over the place)
+ * plate; it's lifted over onto the tray; (item 1421) the place's soy dish taken off the used paper by the hand on its side and set down on the
+ * bar before them (DISH_OFF), and the paper crumpled up then by the other (guestbar/paperBall: it was as the plate came up, and it and the
+ * new one went through the dish, its whole height), its ball put on the plates; the cloth from their waist (item 1407: their right hand's)
+ * out onto the place, to its far end on their left; the place wiped, ending on their right; the cloth back in at their waist and the new paper
+ * laid; the dish set back on it where it stood (DISH_BACK); the clean pair set on its rest (that and the paper went down while the cloth was
+ * still going over the place)
  */
-export const CLEAR_BEAT = { reach: 0.3, lift: 0.35, set: 0.25, cloth: 0.62, wipe: 1.1, paper: 0.7, lay: 0.6 }
+export const CLEAR_BEAT = { reach: 0.3, lift: 0.35, set: 0.25, dish: DISH_OFF.off + CRUMPLE_S + BALL_UP_S, cloth: 0.62, wipe: 1.1, paper: 0.7, back: 0.8, lay: 0.6 }
 export type ClearStep = keyof typeof CLEAR_BEAT
 const CLEAR_STEPS = Object.keys(CLEAR_BEAT) as ClearStep[]
 /** when a step of it begins */
@@ -68,6 +80,26 @@ export function clearStart(step: ClearStep): number {
   let at = 0
   for (const s of CLEAR_STEPS) { if (s === step) return at; at += CLEAR_BEAT[s] }
   return at
+}
+/** (item 1421) when the used paper begins to crumple up (its dish down before them, the hand that took it back), and when its ball's set on the
+ * plates on the tray */
+export const CRUMPLE_AT = clearStart('dish') + DISH_OFF.off, BALL_UP_AT = CRUMPLE_AT + CRUMPLE_S
+const DISH_AT = clearStart('dish'), CLOTH_AT = clearStart('cloth'), BACK_AT = clearStart('back'), LAY_AT = clearStart('lay')
+/** (item 1421) how far a place's soy dish is from its place (0) to down on the bar before them (1), `t` into it all: taken off as DISH_OFF has it,
+ * set back as DISH_BACK has it (to be eased) */
+export function dishAway(t: number) {
+  if (t >= BACK_AT) return 1 - clamp01((t - BACK_AT - DISH_BACK.up) / (DISH_BACK.down - DISH_BACK.up))
+  if (t >= DISH_AT) return clamp01((t - DISH_AT - DISH_OFF.up) / (DISH_OFF.down - DISH_OFF.up))
+  return 0
+}
+/** (item 1421) `t` into it all, with its dish's parts gone by at once where there's no dish to move (none at the place): from the hand's going
+ * out for it on to the paper's crumpling (that at the time it would have been), and from the new paper's being down on to the pair; and with no
+ * `paper` changed (the place's second plate, its paper new), the crumpling and its ball too, on to the cloth */
+export function clearSkip(t: number, dish: boolean, paper: boolean) {
+  if (dish) return t
+  if (t >= DISH_AT && t < (paper ? CRUMPLE_AT : CLOTH_AT)) return paper ? CRUMPLE_AT : CLOTH_AT
+  if (t >= BACK_AT && t < LAY_AT) return LAY_AT
+  return t
 }
 /** how far through a step they are `t` into it: 0 not begun, 1 done */
 export const clearAt = (t: number, step: ClearStep) => clamp01((t - clearStart(step)) / CLEAR_BEAT[step])

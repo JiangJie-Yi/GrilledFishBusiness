@@ -34,6 +34,15 @@ from in front left out (some 200 stay), under them a plain dark slope (no coins 
 one coin (34 triangles, its picture the big koban's (blender/koban.py's unwrapping, its front)), and "CatKobanSpots", not drawn: a triangle for
 each, its corners the coin's middle, 2 cm from there along its width, 3 cm along its length; its colour how much light comes to it there.
 
+Item 1471 (the owner's, 2026-12-11: 「裡面僅需要金幣+寶箱，其他模型不用。 金幣你幫我另外畫，看能不能僅做一枚其他用 generation 的方法產出。」,
+with a shot of the left door open on the koban): in the cupboard the koban and a treasure chest, nothing else. The paulownia box and the spare
+felt are gone; behind the left door a senryo-bako (千両箱, the chest of the koban's own country): dark wood bound in black iron, two straps down
+its front and its back and over its lid, its corners capped, a brass lock plate on its front, its lid open back toward the wall, heaped over its
+rim with koban; those round it lower before it, so its front shows, and up to under its rim at its sides. The coin drawn by itself
+(coin_picture: its own picture and relief, a koban's hammered lines (茣蓙目) straight across it inside its raised rim, a paulownia in a fan's frame
+stamped at either end and the stamped marks between; the big koban's picture no longer), one coin, every one in there laid from it by
+koban_heap, the game drawing them all at once from that one.
+
 Nodes under "CatStand": everything that doesn't move; and "CatStandDoorA" (the front track, the right as you face it) and "CatStandDoorB"
 (the back track, the left), each slid across before or behind the other to open its half (the game's genkan.tsx's CatStandDoors).
 
@@ -48,7 +57,7 @@ import sys
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -81,7 +90,16 @@ OPEN_Y, OPEN_Z, POCKET_BACK = 0.40, (0.045, 0.228), 0.08
 TRACK_X = {"A": (-0.337, -0.326), "B": (-0.324, -0.313)}
 DOOR_W = 0.41
 DOOR_Z = (OPEN_Z[0] + 0.001, OPEN_Z[1] - 0.001)
-FELT_RED, INSIDE_WOOD, KIRI, CORD = "#b3241b", "#6f5236", "#d8c29c", "#5a2d6b"
+FELT_RED, INSIDE_WOOD = "#b3241b", "#6f5236"
+# (item 1471: the treasure chest (千両箱) behind the left door: its body's x from its front to its back, y along the wall; its height and its
+# walls' thickness; its lid's thickness, how far it's over the body all round and how far it's open (degrees from shut); the iron straps' half
+# width and where along it they are; how far the iron stands out from the wood; their colours, its wood's inside (plainer, lighter) too.
+# Its front as far out as the doors' tracks let it, under the felt's edge as little as can be; as long as the half of the opening a door
+# leaves; its lid near upright, the inside of it behind the coins heaped in it, its top under the cupboard's ceiling)
+CHEST_X, CHEST_Y, CHEST_H, CHEST_WALL = (-0.29, -0.19), (0.07, 0.33), 0.068, 0.008
+LID_T, LID_OVER, LID_OPEN = 0.013, 0.003, 98.0
+STRAP_HALF, STRAPS, IRON_OUT = 0.007, (0.115, 0.285), 0.0025
+CHEST_WOOD, CHEST_INSIDE, IRON, BRASS, KEYHOLE = "#6a3a20", "#8a5c38", "#2b2826", "#b48a3c", "#1a1410"
 
 
 def colour(hexstr):
@@ -449,24 +467,72 @@ for i, (x_front, half, z0, top, wood) in enumerate(STEPS):
     # (the next step stands on this one's felt, 2 mm into it)
     foot = top + FELT_T - 0.002
 
-# (in the cupboard: behind the left door (+y) a paulownia box, its lid a little over it, a purple cord tied round it both ways; behind the
-# right, a spare felt folded, its folds rounded)
+# (item 1471, the owner's: in the cupboard only the koban and a chest (the paulownia box and the spare felt that were in it gone): behind the
+# left door (+y) a senryo-bako, its lid open back toward the wall; its iron a hair out from its wood everywhere (no two faces in one plane), all of
+# it the stand's wood with its shades on its points (one draw with the rest))
 fl = OPEN_Z[0] + 0.0005
-inside = [
-    plain_box("CatBoxKiri", -0.25, -0.13, 0.14, 0.31, fl, 0.1455, M["wood"], KIRI),
-    plain_box("CatBoxLid", -0.252, -0.128, 0.138, 0.312, 0.13, 0.158, M["wood"], KIRI),
-    plain_box("CatBoxCord1", -0.254, -0.126, 0.221, 0.229, 0.128, 0.1605, M["wood"], CORD),
-    plain_box("CatBoxCord2", -0.195, -0.187, 0.136, 0.314, 0.127, 0.1615, M["wood"], CORD),
-]
-# (its folds rounded by a single bevel: a small thing, kept under a hundred faces)
-# (item 1397: 3 cm further in than it was, so the koban lie before it too)
-spare = chunky_box("CatFeltSpare", -0.25, -0.09, -0.32, -0.14, fl, fl + 0.036, 0.012, 1, M["felt"], M["felt"], bottom=True, uv_scale=1.0)
-planar_uv(spare, U_LEN, V_LEN, 0.3, 0.45)
-shade(spare, "#ffffff")
-inside.append(spare)
-for o in inside:
+RIM = fl + CHEST_H
+
+
+def open_box(name, x0, x1, y0, y1, z0, z1, w, mat, hexstr, inside_hex):
+    """a box with no lid, its walls and its floor `w` thick: five quads outside, five in (`inside_hex`), four along its rim (one closed shell)"""
+    bm = bmesh.new()
+    out = [bm.verts.new(p) for p in ((x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0), (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1))]
+    a0, a1, b0, b1, c0 = x0 + w, x1 - w, y0 + w, y1 - w, z0 + w
+    inn = [bm.verts.new(p) for p in ((a0, b0, c0), (a1, b0, c0), (a1, b1, c0), (a0, b1, c0), (a0, b0, z1), (a1, b0, z1), (a1, b1, z1), (a0, b1, z1))]
+    for f in ((0, 3, 2, 1), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)):
+        bm.faces.new([out[i] for i in f])
+    for f in ((0, 1, 2, 3), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)):
+        bm.faces.new([inn[i] for i in f])
+    for k in range(4):
+        q = (k + 1) % 4
+        bm.faces.new((out[4 + k], out[4 + q], inn[4 + q], inn[4 + k]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(o)
+    o.data.materials.append(mat)
+    for pg in me.polygons:
+        pg.use_smooth = False
+    planar_uv(o)
+    shade(o, hexstr, lambda pg: 5 <= pg.index < 10, inside_hex)
+    return o
+
+
+cx0, cx1 = CHEST_X
+cy0, cy1 = CHEST_Y
+cym = (cy0 + cy1) / 2
+chest = [open_box("CatChest", cx0, cx1, cy0, cy1, fl, RIM, CHEST_WALL, M["wood"], CHEST_WOOD, CHEST_INSIDE)]
+# (two straps down its front (its back's against the heap, under its lid: never seen); its four corners capped, each into its walls short of its
+# inside; the lock's plate on its front between the straps, its keyhole in it)
+for k, s in enumerate(STRAPS):
+    chest.append(plain_box(f"CatChestStrap{k}", cx0 - IRON_OUT, cx0 + 0.001, s - STRAP_HALF, s + STRAP_HALF, fl + 0.0005, RIM + 0.0005, M["wood"], IRON))
+for k, (x, y) in enumerate(((cx0, cy0), (cx0, cy1), (cx1, cy0), (cx1, cy1))):
+    xs = (x - IRON_OUT, x + CHEST_WALL - 0.001) if x == cx0 else (x - CHEST_WALL + 0.001, x + IRON_OUT)
+    ys = (y - IRON_OUT, y + CHEST_WALL - 0.001) if y == cy0 else (y - CHEST_WALL + 0.001, y + IRON_OUT)
+    chest.append(plain_box(f"CatChestCorner{k}", *xs, *ys, fl + 0.0005, RIM + 0.0005, M["wood"], IRON))
+chest.append(plain_box("CatChestLock", cx0 - IRON_OUT - 0.0012, cx0 + 0.001, cym - 0.013, cym + 0.013, RIM - 0.031, RIM - 0.008, M["wood"], BRASS))
+chest.append(plain_box("CatChestKeyhole", cx0 - IRON_OUT - 0.0019, cx0 - IRON_OUT - 0.0008, cym - 0.0025, cym + 0.0025, RIM - 0.025, RIM - 0.014, M["wood"], KEYHOLE))
+# (its lid, shut over the body, then turned open about its back edge's foot; its straps over its top and down its front edge with it)
+lx0, lx1, ly0, ly1 = cx0 - LID_OVER, cx1 + LID_OVER, cy0 - LID_OVER, cy1 + LID_OVER
+LID_TURN = Matrix.Translation((lx1, 0, RIM)) @ Matrix.Rotation(math.radians(LID_OPEN), 4, "Y") @ Matrix.Translation((-lx1, 0, -RIM))
+lid = [plain_box("CatChestLid", lx0, lx1, ly0, ly1, RIM, RIM + LID_T, M["wood"])]
+shade(lid[0], CHEST_WOOD, lambda pg: pg.normal.z < -0.5, CHEST_INSIDE)
+for k, s in enumerate(STRAPS):
+    lid.append(plain_box(f"CatChestLidStrap{k}", lx0 - IRON_OUT + 0.0003, lx1 + 0.0005, s - STRAP_HALF, s + STRAP_HALF, RIM + LID_T - 0.002, RIM + LID_T + IRON_OUT,
+                         M["wood"], IRON))
+    lid.append(plain_box(f"CatChestLidEdge{k}", lx0 - IRON_OUT, lx0 + 0.002, s - STRAP_HALF, s + STRAP_HALF, RIM + 0.0005, RIM + LID_T + IRON_OUT - 0.0003,
+                         M["wood"], IRON))
+for o in lid:
+    o.data.transform(LID_TURN)
+    o.data.update()
+chest += lid
+for o in chest:
     o.parent = root
     parts.append(o)
+print("CHEST_FACES", sum(len(o.data.polygons) for o in chest))
 
 # (the doors: A in the front track, the right as you face it (-y); B in the back one, the left; each a little over half, 2 cm over each other)
 doorA = door("CatStandDoorA", "A", -OPEN_Y + 0.001, -OPEN_Y + 0.001 + DOOR_W, False)
@@ -483,19 +549,28 @@ for o in (doorA, doorB):
 COIN_W, COIN_L, COIN_T, COIN_N = 0.041, 0.0765, 0.0044, 12
 # (where they can lie: from 9 mm behind the doors to the cupboard's back, a hair in from its sides and its ceiling)
 HEAP_FRONT, HEAP_BACK, HEAP_HALF, HEAP_FLOOR, HEAP_TOP = -0.304, 0.079, 0.399, OPEN_Z[0] + 0.0005, 0.2235
-# (what's in there with them: x from, to, y from, to, its top)
-HEAP_ROUND = ((-0.254, -0.126, 0.136, 0.314, 0.1615), (-0.25, -0.09, -0.32, -0.14, fl + 0.036))
+# (item 1471: the chest's inside, x from, to, y from, to; its middle)
+CHEST_IN = (cx0 + CHEST_WALL, cx1 - CHEST_WALL, cy0 + CHEST_WALL, cy1 - CHEST_WALL)
+CHEST_MID = ((cx0 + cx1) / 2, cym)
 # (how much coin there is over the slope inside the heap; that slope's points along x and y; the height field's cell)
 HEAP_DEEP, BED_NX, BED_NY, CELL = 0.026, 5, 12, 0.001
 
 
 def heap_top(x, y):
-    """how high the heap's to come: some layers straight up behind the doors, then up, level at the back near the ceiling; uneven along it, two
-    deep before the spare felt, so its front shows"""
+    """how high the heap's to come: some layers straight up behind the doors, then up, level at the back near the ceiling; uneven along it.
+    (Item 1471) by the chest low at its sides, so its walls show, rising away from it; behind it a little over its rim, under its lid, rising
+    further back; in it heaped over its rim, highest in its middle (its front's out by the doors: none before it)"""
     lump = 0.010 * np.sin(y * 15.0 + 0.9) + 0.006 * np.sin(y * 33.0 + x * 21.0 + 2.0)
-    dip = 0.064 * np.exp(-((y + 0.222) / 0.068) ** 4) * np.clip((-0.197 - x) / 0.036, 0, 1)
-    up = 0.026 + (x - HEAP_FRONT) * 1.2 + lump * np.clip((x - HEAP_FRONT) / 0.06, 0.35, 1) - dip
-    return HEAP_FLOOR + np.minimum(0.164 + 0.3 * lump, np.maximum(0.0115, up))
+    up = 0.026 + (x - HEAP_FRONT) * 1.2 + lump * np.clip((x - HEAP_FRONT) / 0.06, 0.35, 1)
+    h = HEAP_FLOOR + np.minimum(0.164 + 0.3 * lump, np.maximum(0.0115, up))
+    behind = x - CHEST_X[1]
+    aside = np.maximum(CHEST_Y[0] - y, y - CHEST_Y[1])
+    near = (aside < 0.1) & (behind < 0.1)
+    h = np.where(near & (aside > 0), np.minimum(h, RIM - 0.035 + np.maximum(0, aside - 0.008) * 0.7 + 0.2 * lump), h)
+    h = np.where(near & (aside <= 0) & (behind > 0), np.minimum(h, RIM + 0.004 + np.maximum(0, behind - 0.01) * 0.8), h)
+    r2 = ((x - CHEST_MID[0]) / ((CHEST_X[1] - CHEST_X[0]) / 2)) ** 2 + ((y - CHEST_MID[1]) / ((CHEST_Y[1] - CHEST_Y[0]) / 2)) ** 2
+    inside = (x > CHEST_IN[0]) & (x < CHEST_IN[1]) & (y > CHEST_IN[2]) & (y < CHEST_IN[3])
+    return np.where(inside, RIM + 0.010 + 0.015 * np.clip(1 - r2, 0, 1) + 0.2 * lump, h)
 
 
 BED_X = np.linspace(HEAP_FRONT + 0.056, HEAP_BACK + 0.0005, BED_NX + 1)
@@ -503,6 +578,9 @@ BED_Y = np.linspace(-HEAP_HALF - 0.0005, HEAP_HALF + 0.0005, BED_NY + 1)
 _bx, _by = np.meshgrid(BED_X, BED_Y, indexing="ij")
 BED_Z = np.maximum(HEAP_FLOOR - 0.002, np.minimum(heap_top(_bx, _by) - HEAP_DEEP, HEAP_FLOOR + (_bx - BED_X[0]) * 1.15))
 BED_Z[0, :] = HEAP_FLOOR - 0.002
+# (item 1471: under the chest and a cell round it the slope's down under the floor: drawn straight between its points, it'd go through the chest)
+_cx, _cy = BED_X[1] - BED_X[0], BED_Y[1] - BED_Y[0]
+BED_Z[(_bx > CHEST_X[0] - _cx) & (_bx < CHEST_X[1] + _cx) & (_by > CHEST_Y[0] - _cy) & (_by < CHEST_Y[1] + _cy)] = HEAP_FLOOR - 0.002
 
 
 def bed_at(x, y):
@@ -532,10 +610,16 @@ def koban_heap(seed=1397):
     want = heap_top(X, Y)
     # (how high what's there stands now, place by place)
     H = bed_at(X, Y)
-    for x0, x1, y0, y1, z in HEAP_ROUND:
-        m = (X > x0) & (X < x1) & (Y > y0) & (Y < y1)
-        H[m] = np.maximum(H[m], z)
+    # (item 1471: the chest: its walls and its iron as high as its rim, its inside down to its floor; it and its open lid in the way of every coin)
+    m = (X > CHEST_X[0] - IRON_OUT - 0.0015) & (X < CHEST_X[1] + IRON_OUT) & (Y > CHEST_Y[0] - IRON_OUT) & (Y < CHEST_Y[1] + IRON_OUT)
+    H[m] = np.maximum(H[m], RIM + 0.0005)
+    m = (X > CHEST_IN[0]) & (X < CHEST_IN[1]) & (Y > CHEST_IN[2]) & (Y < CHEST_IN[3])
+    H[m] = fl + CHEST_WALL
     laid, stood = [], []
+    for o in chest:
+        pts = [v.co.copy() for v in o.data.vertices]
+        b = [f(q[k] for q in pts) for k in range(3) for f in (min, max)]
+        stood.append((b, BVHTree.FromPolygons(pts, [list(p.vertices) for p in o.data.polygons])))
 
     def rests(cx, cy, a):
         """one let down at (cx, cy), its length turned `a`: the slopes it comes to rest at, the lowest its middle can come"""
@@ -611,8 +695,8 @@ def koban_heap(seed=1397):
     def any_way():
         a = rnd.uniform(0, 2 * math.pi)
         return [a + k * math.pi / 7 for k in range(7)]
-    fx0, fx1, fy0, fy1, fz = HEAP_ROUND[1]
-    fill((fx0 + 0.024, fx0 + 0.085), np.full_like(want, fz + 0.016), (4, 4), 5, any_way, 0.8, 60, (fy0 + 0.02, fy1 - 0.02))
+    # (item 1471: the chest filled first, from its floor to over its rim; then the rest)
+    fill((CHEST_IN[0] + 0.012, CHEST_IN[1] - 0.012), want, (4, 4), 5, any_way, 0.55, 90, (CHEST_IN[2] + 0.016, CHEST_IN[3] - 0.016))
     fill((HEAP_FRONT + 0.0215, HEAP_BACK - 0.03), want, (4, 4), 4, any_way, 0.6, 70)
 
     # (which of them are seen from in front: looked at through the opening from 35 ways)
@@ -622,11 +706,12 @@ def koban_heap(seed=1397):
         vs += coin_points(*coin)
         fs += [[b + q for q in f] for f in COIN_FACES]
         who += [i] * len(COIN_FACES)
-    for x0, x1, y0, y1, z in HEAP_ROUND:
+    # (item 1471: the chest before them, or round them, as it is)
+    for o in chest:
         b = len(vs)
-        vs += [Vector(p) for p in ((x0, y0, 0), (x0, y1, 0), (x1, y1, 0), (x1, y0, 0), (x0, y0, z), (x0, y1, z), (x1, y1, z), (x1, y0, z))]
-        fs += [[b + q for q in f] for f in ((4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7))]
-        who += [-1] * 5
+        vs += [v.co.copy() for v in o.data.vertices]
+        fs += [[b + q for q in p.vertices] for p in o.data.polygons]
+        who += [-1] * len(o.data.polygons)
     tree = BVHTree.FromPolygons(vs, fs)
     seen = [0] * len(laid)
     for az in (-65, -45, -25, 0, 25, 45, 65):
@@ -641,7 +726,7 @@ def koban_heap(seed=1397):
                         seen[who[hit[2]]] += 1
 
     def light(c, ex, ey, n):
-        """how much of what's before its face is the open front (the rest the cupboard's walls, the box, other coins), from three places on it"""
+        """how much of what's before its face is the open front (the rest the cupboard's walls, the chest, other coins), from three places on it"""
         out = total = 0
         for u, v in ((0, 0), (0, 0.6), (0, -0.6)):
             p = c + ex * (u * COIN_W / 2) + ey * (v * COIN_L / 2) + n * (COIN_T / 2 + 0.0008)
@@ -661,9 +746,100 @@ def koban_heap(seed=1397):
     return [(*coin, light(*coin)) for coin in keep]
 
 
+def coin_picture(n=512):
+    """(item 1471, the owner's 「金幣你幫我另外畫」) the coin's own picture and relief, drawn here: its face on the left half from v 0.08 up (u
+    across its width, v along its length, as koban_coin lays it), a koban's: its rim raised, hammered lines (茣蓙目) straight across it inside the
+    rim, a paulownia in a fan's frame stamped at either end opening outward, two stamped marks between (the one above for 壹両, the one below
+    for 光次 and his mark: worn reliefs, not letters), the lines flattened under them; its side (the strip along the foot) plain. The rest of
+    the picture its gold, so nothing darker comes in at its edges"""
+    u = (np.arange(n) + 0.5)[None, :] / n
+    v = (np.arange(n) + 0.5)[:, None] / n
+    x = (u / 0.5 - 0.5) * COIN_W
+    y = ((v - 0.08) / 0.92 - 0.5) * COIN_L
+    x, y = np.broadcast_to(x, (n, n)), np.broadcast_to(y, (n, n))
+    px = n * 0.5 / COIN_W
+    r = np.sqrt((x / (COIN_W / 2)) ** 2 + (y / (COIN_L / 2)) ** 2)
+    face = (u < 0.5) & (v > 0.08)
+
+    def bar(x0, x1, y0, y1):
+        """how much of each pixel a little upright bar covers (its corners eased)"""
+        d = np.maximum(np.maximum(x0 - x, x - x1), np.maximum(y0 - y, y - y1))
+        return soft(d * px)
+
+    def ring(cx, cy, r0, r1, a0, a1):
+        """a band of a fan's frame: between radii r0 and r1 from (cx, cy), its angle (from up, degrees) between a0 and a1"""
+        dx, dy = x - cx, y - cy
+        rr, a = np.sqrt(dx * dx + dy * dy), np.degrees(np.arctan2(dx, dy))
+        return soft(np.maximum(np.maximum(r0 - rr, rr - r1), np.maximum(a0 - a, a - a1)) * px)
+
+    def dot(cx, cy, rad):
+        return soft((np.sqrt((x - cx) ** 2 + (y - cy) ** 2) - rad) * px)
+
+    stamp = np.zeros((n, n))
+    for sgn in (1, -1):
+        # (the fan's frame: its arc, its two sides, its foot; opening outward toward its end of the coin)
+        cy = sgn * 0.0205
+        fy = lambda d: cy + sgn * d  # noqa: E731
+        if sgn > 0:
+            arc = ring(0, cy, 0.0098, 0.0109, -40, 40)
+        else:
+            dx, dy = x, cy - y
+            rr, a = np.sqrt(dx * dx + dy * dy), np.degrees(np.arctan2(dx, dy))
+            arc = soft(np.maximum(np.maximum(0.0098 - rr, rr - 0.0109), np.maximum(-40 - a, a - 40)) * px)
+        sides = np.zeros((n, n))
+        for side in (-1, 1):
+            # (each side a short bar along its ray, drawn as dots along it)
+            for k in range(6):
+                d = 0.0042 + k * 0.00125
+                sides = np.maximum(sides, dot(side * d * math.sin(math.radians(40)), fy(d * math.cos(math.radians(40))), 0.00055))
+        foot = ring(0, cy, 0.0034, 0.0044, -40, 40) if sgn > 0 else soft(np.maximum(np.maximum(0.0034 - np.sqrt(x * x + (cy - y) ** 2), np.sqrt(x * x + (cy - y) ** 2) - 0.0044),
+                                                                                     np.maximum(-40 - np.degrees(np.arctan2(x, cy - y)), np.degrees(np.arctan2(x, cy - y)) - 40)) * px)
+        # (the paulownia in it: three flower heads in a row over three leaves)
+        kiri = np.zeros((n, n))
+        for k, (dx, d) in enumerate(((-0.0026, 0.0083), (0, 0.0089), (0.0026, 0.0083))):
+            kiri = np.maximum(kiri, dot(dx, fy(d), 0.0008))
+        for dx, d, w in ((-0.0024, 0.0062, 0.0013), (0, 0.006, 0.0014), (0.0024, 0.0062, 0.0013)):
+            kiri = np.maximum(kiri, soft((np.sqrt(((x - dx) / w) ** 2 + ((y - fy(d)) / 0.0009) ** 2) - 1) * px * 0.0009))
+        stamp = np.maximum(stamp, np.maximum(np.maximum(arc, sides), np.maximum(foot, kiri)))
+    # (the marks between: each a frame and the strokes in it, a little apart; the lower one's mark (花押) a loop beside it)
+    for y0, y1, strokes in ((0.0032, 0.0128, ((-0.0026, 0.0026, 0.0044, 0.0052), (-0.002, 0.002, 0.0066, 0.0072), (-0.0005, 0.0005, 0.0040, 0.0120),
+                                                (-0.0026, 0.0026, 0.0088, 0.0095), (-0.0022, -0.0016, 0.0098, 0.0118), (0.0016, 0.0022, 0.0098, 0.0118))),
+                            (-0.0128, -0.0032, ((-0.0026, 0.0026, -0.0052, -0.0045), (-0.0006, 0.0006, -0.0075, -0.0040), (-0.0024, 0.0024, -0.0082, -0.0076),
+                                                (-0.0022, -0.0015, -0.0118, -0.0086), (0.0015, 0.0022, -0.0118, -0.0086)))):
+        frame = np.maximum(np.maximum(bar(-0.0038, 0.0038, y0, y0 + 0.0007), bar(-0.0038, 0.0038, y1 - 0.0007, y1)),
+                           np.maximum(bar(-0.0038, -0.0031, y0, y1), bar(0.0031, 0.0038, y0, y1)))
+        marks = frame
+        for s in strokes:
+            marks = np.maximum(marks, bar(*s))
+        stamp = np.maximum(stamp, marks)
+    t = np.linspace(0, 2 * math.pi, 60)
+    for k in range(60):
+        stamp = np.maximum(stamp, dot(0.0062 + 0.0012 * math.cos(t[k]), -0.0085 + 0.0034 * math.sin(t[k] * 2) * 0.9, 0.00045))
+    # (the hammered lines straight across, under the rim; the rim raised; the stamps raised over the lines, flattening them)
+    lines = 0.5 + 0.5 * np.cos(2 * np.pi * y / 0.00105)
+    inside = np.clip((0.86 - r) / 0.02, 0, 1)
+    rim = np.clip((r - 0.87) / 0.03, 0, 1) * np.clip((1.0 - r) / 0.02, 0, 1)
+    rng = np.random.default_rng(1471)
+    wear = blur(rng.normal(0, 1, (n, n)), 2)
+    wear = wear / (np.abs(wear).max() + 1e-6)
+    hf = 0.55 * rim - 0.2 * lines ** 2 * inside * (1 - stamp) + 0.42 * stamp * inside + 0.03 * wear
+    hf = np.where(face & (r <= 1.02), hf, 0.0)
+    # (its gold, in light, in the big koban's colours (decor/Koban.tsx: the game deepens both alike): paler at its middle, deeper out to its rim;
+    # darker down the lines; the rim and the stamps' tops rubbed brighter, a dark line round each stamp and inside the rim; the side's strip plain)
+    t = np.clip(r, 0, 1)[..., None]
+    pale, mid, deep = (np.array(lin(h), np.float32)[None, None, :] for h in ("#f8dc86", "#e4b24a", "#bf8833"))
+    base = np.where(t < 0.6, pale + (mid - pale) * (t / 0.6), mid + (deep - mid) * ((t - 0.6) / 0.4))
+    outline = np.clip(blur(stamp, 2) - stamp, 0, 1) * inside
+    groove = np.exp(-((r - 0.862) / 0.012) ** 2)
+    k = ((1 - 0.24 * lines ** 2 * inside * (1 - stamp)) * (1 + 0.12 * rim + 0.14 * stamp * inside) * (1 - 0.5 * outline) * (1 - 0.3 * groove)
+         * (1 + 0.05 * wear))
+    rgb = np.where(face[..., None], base * k[..., None], np.array(lin("#c99a3e"), np.float32)[None, None, :])
+    return srgb(rgb), hf * px * 0.00018
+
+
 def koban_coin():
     """one coin, its middle at the origin, its face up (z), its length along y: its upper face a ladder of quads straight across it and its
-    side (its underside never seen), its picture the big koban's front (blender/koban.py's cell), its side on that picture's plain strip"""
+    side (its underside never seen), its picture its own (coin_picture, item 1471; the big koban's before), its side on that picture's plain strip"""
     bm = bmesh.new()
     uvl = bm.loops.layers.uv.new("UVMap")
     ring = [bm.verts.new((u, v, COIN_T / 2)) for u, v in COIN_EDGE]
@@ -691,7 +867,9 @@ def koban_coin():
     bm.free()
     o = bpy.data.objects.new("CatKoban", me)
     bpy.context.collection.objects.link(o)
-    o.data.materials.append(pbr("CatKobanGold", (0.83, 0.6, 0.2), rough=0.35, metal=0.5))
+    pic, relief = coin_picture()
+    o.data.materials.append(pbr("CatKobanGold", (1, 1, 1), tex=image("catstand_koban", pic), nrm=image("catstand_koban_nrm", normal_map(relief, 1.0), data=True),
+                                nrm_strength=1.0, rough=0.35, metal=0.5))
     return o
 
 

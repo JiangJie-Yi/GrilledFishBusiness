@@ -16,6 +16,9 @@ type Line = { zh: string; ja: string; en: string }
  * fan in his hand; `guests` customers in; `empty` the shop open and no one in; `noneYet` open and no one in yet tonight; `lanterns` the door's
  * lanterns lit, `unlit` not; `cat` a cat calling at the door; `till` the till still to be taken up tonight; `worked` the shop open tonight;
  * `justOpened` its doors opened a moment ago; `dark` not light yet (night or dawn); `dusk` falling dark (dusk or night)
+ * (item 1481, the owner's 「但燈籠已經點著了」 to 「燈籠還沒點……」 said with the stone lantern by the steps alight: that's the candle he lights
+ * himself at dusk, shut or open (game/world/stoneCandle); the door's lanterns are lit only as the shop opens. So a line that says the door's
+ * lanterns aren't lit, or are to be put out, names them: the red lanterns out front, 表の赤提灯, as the way in's view has them)
  */
 export type BossCue = 'lit' | 'food' | 'fanning' | 'guests' | 'empty' | 'noneYet' | 'lanterns' | 'unlit' | 'cat' | 'till' | 'worked' | 'justOpened'
   | 'dark' | 'dusk'
@@ -64,7 +67,7 @@ export const BOSS_LINES: Record<BossSituation, BossLine[]> = {
   closedEvening: [
     { zh: '該開店了吧……', ja: 'そろそろ開けるか……', en: 'Time we opened…' },
     { zh: '門口有人在看菜單呢。', ja: '表で品書き見てる人がいるな。', en: "Someone's reading the menu outside." },
-    { zh: '燈籠還沒點……', ja: '提灯、まだ灯してないな……', en: "The lanterns aren't lit yet…", when: ['unlit'] },
+    { zh: '門口的紅燈籠還沒點……', ja: '表の赤提灯、まだ灯してないな……', en: "The red lanterns out front aren't lit yet…", when: ['unlit'] },
     { zh: '隔壁都開門了。', ja: '隣の店はもう開いてるな。', en: 'The places next door are open already.' },
     { zh: '今天要不要休息一天呢……', ja: '今日は休みにするか……', en: 'Maybe a day off today…' },
     { zh: '肚子有點餓了。', ja: 'ちょっと腹が減ったな。', en: 'Getting a bit peckish.' },
@@ -77,7 +80,7 @@ export const BOSS_LINES: Record<BossSituation, BossLine[]> = {
     { zh: '外面好安靜啊。', ja: '外は静かだねえ。', en: 'So quiet outside.' },
     { zh: '來一杯清酒犒賞自己吧。', ja: '一杯だけ、自分にご褒美だ。', en: 'Just one sake for me.' },
     { zh: '明天要進什麼魚呢……', ja: '明日はなにを仕入れるか……', en: 'What fish tomorrow…' },
-    { zh: '燈籠記得關。', ja: '提灯、消すの忘れんように。', en: "Don't forget the lanterns.", when: ['lanterns'] },
+    { zh: '門口的紅燈籠記得關。', ja: '表の赤提灯、消すの忘れんように。', en: "Don't forget the red lanterns out front.", when: ['lanterns'] },
     { zh: '野貓又在叫了。', ja: 'また野良猫が鳴いてる。', en: "That stray's yowling again.", when: ['cat'] },
     { zh: '睡前再看一下火。', ja: '寝る前に火を見とこう。', en: 'One more look at the fire before bed.', when: ['lit'] },
     { zh: '呼～好睏。', ja: 'ふあ、眠い。', en: 'Mm, sleepy.' },
