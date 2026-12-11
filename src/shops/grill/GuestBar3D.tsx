@@ -136,7 +136,7 @@ import { STOCKER_FIG, Stocker } from './guestbar/stocker'
 import { PESTS, Pests } from './guestbar/pests'
 import { SEEN_WITHIN } from '@/game/world/pests'
 import { DOOR_BOUND, DOOR_INV, DOOR_OPEN, DOOR_PULL, DOOR_PULLERS, RAIN_NOW } from './guestbar/shopFront'
-import { DOOR_PULL_S, DOOR_TURN_S, doorPullBeat } from '@/game/world/slideDoor'
+import { DOOR_PULL_S, doorPullBeat } from '@/game/world/slideDoor'
 import { DOOR_STOPS, SHOE_ROW, thanksLean } from '@/game/world/doorGround'
 import { offTill, seatGuest, shadeUnder, staffStand, standAt, standGuest, standOf, standStaff } from './guestbar/doorStand'
 import { CompanionAtBar } from './staff/CompanionAtBar'
@@ -3498,6 +3498,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const was = crowd.current.was
     for (const o of shown) if (o.phase === (out ? 'enter' : 'leave') && firstThrough(counters, was.get(o.id), out, waited)) return true
     for (const v of visitors.current.values()) if (v.phase === (out ? 'in' : 'out') && firstThrough(counters, was.get(visitorKey(v.id)), out, waited)) return true
+    // (and the staff on their way in or out through it, who stop for no one either, as the stock keeper: those coming the other way, as the crowd had them the frame
+    // before. Going out, one stopped just in from it waited (item 1462) for any of the staff about it, those going out behind them too, stood in their way out, and
+    // was walked through, 0.04 apart, at closing)
+    const c = crowd.current
+    for (let i = 0; i < c.n; i++) if (c.list[i].trip && staffThrough(counters, c.list[i], out)) return true
     return staffThrough(counters, was.get(STOCKER_KEY), out)
   }
   /** (item 1133, its seventh batch) each walker's step aside for the staff coming at them or stood on their way, as it is now (a server's
@@ -5569,9 +5574,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (doorLead.len && s.doorPullOut === undefined && toDoor >= inAt) s.doorPullOut = DOOR_OPEN.k < 0.15 && (!DOOR_PULL.by || DOOR_PULL.by === g)
         const inHold = doorLead.len ? ((s.doorPullOut ? DOOR_PULL_S : DOOR_SLIDE_S) + (s.umbLeave ? UMB_TAKE_S : 0)) * v : 0
         const d = Math.max(0, Math.min(lp.len, Math.max(back, withPause(toDoor, inAt, inHold))))
-        // (item 1462: whoever's on their way in through it, or of the staff, let by first, stood there, the last of their moment at it)
+        // (item 1462: whoever's on their way in through it, the staff too, let by first, stood there, the last of their moment at it)
         if (toDoor < inAt) s.doorWait = 0
-        else if (toDoor >= inAt + inHold - DOOR_SLIDE_S * v && toDoor < inAt + inHold && ((staffAtDoor() && (s.doorWait ?? 0) < DOOR_TURN_S) || doorWaits(true, s.doorWait ?? 0))) {
+        else if (toDoor >= inAt + inHold - DOOR_SLIDE_S * v && toDoor < inAt + inHold && doorWaits(true, s.doorWait ?? 0)) {
           s.held = true
           s.doorWait = (s.doorWait ?? 0) + tick(dt)
         }

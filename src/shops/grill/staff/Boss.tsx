@@ -4491,8 +4491,12 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         // (item 1455, the owner's 「不准穿模」: up on the front of his round foot as he's bowed, by as much as has it on the floor (bossGait's
         // footLift, as leant into his run, item 1441), his bob's if that's more: bowed about its middle, its front went 5.6 to 5.9 cm into the
         // floor folding it, 6.4 to 6.8 laying it out. His bow eased in and out (futonBow's), his height goes with it)
-        b.rotation.x = bend
-        b.position.y = Math.max(b.position.y, footLift(bend, b.rotation.z, b.scale.x, b.scale.y))
+        // (item 1475: laying it out, from the lean he's still in as it begins, eased out under it till his bow's the more (as crouching by
+        // the cat): come to the futon's head end straight off his walk, leant into it 0.08 and that eased out over a third of a second, the
+        // bow put straight at its own, 0 to begin with, had him upright in a frame and bowing again the next, 3 degrees. Folding it in the
+        // morning as it was)
+        b.rotation.x = bd.phase === 'lay' ? Math.max(bend, b.rotation.x) : bend
+        b.position.y = Math.max(b.position.y, footLift(b.rotation.x, b.rotation.z, b.scale.x, b.scale.y))
       } else if (bd.phase === 'pray') {
         // (item 1274, the owner's 「鞠躬的樣子過於生硬」: bent at his waist (as he crouches by the cat, without the squat), not tipped over
         // stiff about his feet: his hips' part kept upright, the joint between held where it is; his chest up a moment before each bow, down
