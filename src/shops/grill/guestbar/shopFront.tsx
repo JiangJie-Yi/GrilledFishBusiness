@@ -6,7 +6,7 @@ import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { StaticBatch } from '@/scene/render/StaticBatch'
-import { DOOR_OPEN_S, DOOR_SHUT_S, doorClicked, doorKOpening, doorShown, doorShut, doorStep, doorWantOpen, type DoorState, type DoorWalker } from '@/game/world/slideDoor'
+import { DOOR_OPEN_S, DOOR_R, DOOR_SHUT_S, DOOR_THROUGH, doorClicked, doorKOpening, doorShown, doorShut, doorSide, doorStep, doorWantOpen, type DoorState, type DoorWalker } from '@/game/world/slideDoor'
 import { inkModel } from '@/scene/render/inkHull'
 import { aimTip, setTip } from '@/scene/interact/hoverTip'
 import { getLights } from '@/scene/render/lightsStore'
@@ -211,22 +211,27 @@ export const DOOR_RUN: Record<string, number> = { GenkanDoorN: -0.56 }
 // (item 1219, the owner's 「這類爆模不能讓角色穿出木門模型」: from further out (1.0, the step's 0.78 before) and quicker (DOOR_SHIFT_V): the second of
 // two come up side by side, 0.24 off its middle on the step, was still a good 0.1 off it in the way, their side in the leaves stacked at
 // its side)
-const DOOR_WAY = { x: [0.144, 0.154] as const, z: [0.08, 1.0] as const, ease: 0.2 }
+// (item 1462: how far off its middle by how near the leaves they are (slideDoor's doorSide, which those stepping aside for each other keep to as well): drawn to its
+// middle all the way from 1.0 to 0.08, one going out was drawn into whoever had stepped aside for them out on the step. And only those by it: one coming up to the corner
+// by the till, stepped aside there, was drawn back 0.12 a frame)
+const DOOR_WAY = { x: [DOOR_THROUGH.x - DOOR_THROUGH.on, DOOR_THROUGH.x + DOOR_THROUGH.on] as const, z: [0.08, 1.0] as const }
 /**
- * (item 1219) a body against the door's solid parts, seen from above: each one about it a round of this radius (in the door's frame), kept
+ * (item 1219) a body against the door's solid parts, seen from above: each one about it a round of DOOR_R (slideDoor; in the door's frame), kept
  * out of the leaves (where they are, slid or shut) and the post at the wall's end, pushed out of them the shortest way, where they're drawn
  * (each frame from where their own way has them, so nothing's kept from one frame to the next: no jump). 0.2 to 0.33 of them reach toward it
  * standing, hands, phone, bag and box and all (tests/e2e/_turn1219.mjs); going through, their hands drawn in (GuestBar3D's tuckOf), the
  * body 0.23 or so, the way 0.56 across. Stood by it, the crowd stepping round a takeaway put them up against it, their back through it, and
  * the stacked leaves' edge took the side of those going through off its middle
  */
-const DOOR_R = { stand: 0.29, through: 0.24 }, DOOR_NEAR = { x: [-1.1, 0.9], z: [-0.5, 1.4] }
+const DOOR_NEAR = { x: [-1.1, 0.9], z: [-0.5, 1.4] }
 /** (item 1134) who's going through it: moving to or from it at least this fast (the doorway's frame a second of the game's), or held at it
  * as it's slid open for them; and how quickly one's drawn to its middle and let go (a share a second) */
 // (item 1134, again: a weight eased at a share a second (DOOR_PULL_RATE 6) let go of in a slow frame all at once, the takeaway coming up to the
 // corner by the till drawn back 0.9 in a frame and the next frame on again (dayaudit: 1.88 and 1.47 in the world's); the shift now goes
 // no faster than DOOR_SHIFT_V (the doorway's frame a second), and only for one going more along the way through than across it)
-const DOOR_GOING = 0.15, DOOR_SHIFT_V = 1.8
+// (item 1462: how quickly they're taken for as round as one stood, stopped by it, or as one going through, setting off (DOOR_R's two, the doorway's frame a second): in a
+// frame, they ticked back 0.05 as they stopped and as they set off)
+const DOOR_GOING = 0.15, DOOR_SHIFT_V = 1.8, DOOR_R_V = 0.25
 /** what the door's called by the pointer, and what a click does now */
 const DOOR_TIP = '玄關拉門'
 const doorHint = (open: boolean) => (open ? '點一下關上（客人進出時照樣自己開關）' : '點一下拉開，一直開著')
@@ -297,7 +302,8 @@ function GenkanDoorImpl() {
    * game/slideDoor, its entries kept from frame to frame (nothing made each frame: it runs before every frame's drawing) */
   // (item 1134: and how far each is drawn to the door's middle just now (`pull`, 0 to 1, eased))
   // (item 1134: and where each was across it (x), and how far across they're drawn toward its middle just now (`shift`, eased))
-  const seen = useMemo(() => new Map<THREE.Object3D, { z: number; x: number; t: number; since: number; shift: number }>(), [])
+  // (item 1462: and how round they're taken to be just now (`r`, DOOR_R's))
+  const seen = useMemo(() => new Map<THREE.Object3D, { z: number; x: number; t: number; since: number; shift: number; r: number }>(), [])
   const walkers = useMemo(() => ({ list: [] as DoorWalker[], pool: [] as DoorWalker[] }), [])
   useEffect(() => {
     const was = scene.onBeforeRender
@@ -309,7 +315,7 @@ function GenkanDoorImpl() {
       o.getWorldPosition(DOOR_W)
       DOOR_P.copy(DOOR_W).applyMatrix4(DOOR_INV)
       let was1 = seen.get(o)
-      if (!was1) { was1 = { z: DOOR_P.z, x: DOOR_P.x, t: now, since: now, shift: 0 }; seen.set(o, was1) }
+      if (!was1) { was1 = { z: DOOR_P.z, x: DOOR_P.x, t: now, since: now, shift: 0, r: DOOR_R.through }; seen.set(o, was1) }
       const step = now > was1.t ? now - was1.t : 0
       const dz = step > 0 ? (DOOR_P.z - was1.z) / step : 0, dx = step > 0 ? (DOOR_P.x - (was1.x ?? DOOR_P.x)) / step : 0
       const age = now - was1.since
@@ -322,18 +328,17 @@ function GenkanDoorImpl() {
       // (item 1134, the owner's 「外送員也是」: only those going through it (more along the way through than across it, or held at it as it
       // opens): every one stood within 0.78 of it was drawn to its middle, a takeaway and a rider waiting side by side into the one place,
       // one in the other, and one coming across to the corner by the till pulled aside and let go as they stopped)
-      const z0 = DOOR_WAY.z[0], z1 = DOOR_WAY.z[1]
-      const inWay = !(DOOR_P.z <= z0 || DOOR_P.z >= z1 || DOOR_P.x < -0.75 || DOOR_P.x > 0.6)
+      const inWay = DOOR_P.z > DOOR_WAY.z[0] && DOOR_P.z < DOOR_WAY.z[1] && DOOR_P.x > DOOR_WAY.x[0] && DOOR_P.x < DOOR_WAY.x[1]
       const through = DOOR_BOUND.has(o) || (Math.abs(dz) > DOOR_GOING && Math.abs(dz) > Math.abs(dx))
-      const w = inWay ? Math.min(1, (DOOR_P.z - z0) / DOOR_WAY.ease, (z1 - DOOR_P.z) / DOOR_WAY.ease) : 0
-      const to = Math.min(DOOR_WAY.x[1], Math.max(DOOR_WAY.x[0], DOOR_P.x))
-      const want = through ? (to - DOOR_P.x) * w : 0, had = was1.shift ?? 0, most = DOOR_SHIFT_V * step
+      const side = through && inWay ? doorSide(DOOR_P.z, dz) : Infinity, to = Math.min(DOOR_THROUGH.x + side, Math.max(DOOR_THROUGH.x - side, DOOR_P.x))
+      const want = to - DOOR_P.x, had = was1.shift ?? 0, most = DOOR_SHIFT_V * step
       was1.shift = had + Math.max(-most, Math.min(most, want - had))
       if (Math.abs(was1.shift) < 1e-4) was1.shift = 0
+      was1.r += Math.max(-DOOR_R_V * step, Math.min(DOOR_R_V * step, (through ? DOOR_R.through : DOOR_R.stand) - was1.r))
       // (item 1219: then out of the door's solid parts (DOOR_R): from where they're drawn with that shift, this frame's own)
       let px = DOOR_P.x + was1.shift, pz = DOOR_P.z
       if (px > DOOR_NEAR.x[0] && px < DOOR_NEAR.x[1] && pz > DOOR_NEAR.z[0] && pz < DOOR_NEAR.z[1]) {
-        const R = through ? DOOR_R.through : DOOR_R.stand, run = moving[0] ? moving[0].o.position.x - moving[0].x0 : 0
+        const R = was1.r, run = moving[0] ? moving[0].o.position.x - moving[0].x0 : 0
         for (let k = 0; k < 3; k++) {
           const b = k === 0 ? solid.s : k === 1 ? solid.n : solid.post, off = k === 1 ? run : 0
           const qx = Math.min(b.x1 + off, Math.max(b.x0 + off, px)), qz = Math.min(b.z1, Math.max(b.z0, pz))
@@ -380,7 +385,7 @@ function GenkanDoorImpl() {
       FIGURES.forEach(pass)
       if (moved) blobsAgain()
       seen.forEach(forget)
-      wanted.current = doorWantOpen(ws, held.current)
+      wanted.current = doorWantOpen(ws, held.current, st.current.opening)
       // (item 1146: a hand on its pull, and no one else wanting it open: the leaf where that hand has it this frame. The customers come and
       // go, each frame worked out after the door's own (their hand where they've drawn it this frame, the leaf where it was the last): the
       // hand a frame ahead of the pull, 5 to 8 cm as it ran quickest)

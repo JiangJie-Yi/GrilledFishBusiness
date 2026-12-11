@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import * as THREE from 'three'
 import { feature, scenario } from './bdd'
-import { aisleSqueeze, squeezePath, SERVER_HALF } from '@/shops/grill/guestbar/aisle'
+import { aisleSqueeze, squeezeBy, squeezePath, SERVER_HALF } from '@/shops/grill/guestbar/aisle'
 import type { Counter } from '@/shops/grill/bar'
 
 // (item 857: the first counter's aisle by the cats' stand, as it stands (tests/e2e/_wall856.mjs, the bar's frame, the first counter's terms):
@@ -61,5 +61,23 @@ feature('走過第一張吧台的走道時，經過招財貓台往吧台側收',
       w.bent = squeezePath(w.way as THREE.Vector3[], C, LINE, aisleSqueeze(WALL, LINE, STOOLS, SERVER_HALF))
     })
     then('路線照舊', (w) => { expect(w.bent).toEqual(w.way) })
+  })
+})
+
+// (item 1462: the same keep-in for those who walk their own way with a step aside off it (customers, takeaways, the bench's))
+feature('走道的收窄只在貓台那一段（第 1462 項）', () => {
+  scenario('站在門口、街上的人不會被拉到走道中線上', ({ given, when, then, and }) => {
+    given('貓台那段要往吧台側收', (w) => { w.zones = aisleSqueeze(WALL, LINE, STOOLS, SERVER_HALF) })
+    when('看離貓台很遠的地方、比走道中線靠牆 0.23 的人', (w) => { w.by = squeezeBy(w.zones as ReturnType<typeof aisleSqueeze>, 3.2, LINE - 0.23) })
+    then('一點都不拉（以前一律拉到走道中線，玄關和街上也是）', (w) => expect(w.by).toBe(0))
+    and('走在貓台旁的人照樣收到正中間', (w) => expect(LINE + squeezeBy(w.zones as ReturnType<typeof aisleSqueeze>, -0.9, LINE)).toBeCloseTo((-1.173 + STOOLS) / 2, 3))
+    and('已經比正中間更靠吧台的人不動', (w) => expect(squeezeBy(w.zones as ReturnType<typeof aisleSqueeze>, -0.9, -0.85)).toBe(0))
+  })
+  scenario('快走到貓台時慢慢收進來，不是一步跳過去', ({ given, then }) => {
+    given('貓台那段要往吧台側收', (w) => { w.zones = aisleSqueeze(WALL, LINE, STOOLS, SERVER_HALF) })
+    then('沿著走道每走 2 公分，最多多收 1 公分', (w) => {
+      let was = 0
+      for (let a = 2; a > -3; a -= 0.02) { const by = squeezeBy(w.zones as ReturnType<typeof aisleSqueeze>, a, LINE); expect(Math.abs(by - was)).toBeLessThan(0.01); was = by }
+    })
   })
 })
