@@ -1339,6 +1339,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const a = dx * c0.along.x + dz * c0.along.z, l = dx * c0.lay.x + dz * c0.lay.z
     return a > kitchen.along[0] && a < kitchen.along[1] && l > kitchen.lay[0] && l < kitchen.lay[1]
   }
+  /** (item 1457) how far under the kitchen's dais's top what one of the staff holds is (held as up on the dais, 0; a step lower off it): as high as they stand
+   * by it (guestbar/doorStand: up onto it and down off it as their round bottom has them), no lower than the floor (not down into the genkan) nor over it */
+  const daisHas = (o: THREE.Object3D | null | undefined) => {
+    if (KITCHEN_DROP >= 0) return 0
+    const rise = -KITCHEN_DROP / scale, y = o ? standOf(o)?.y ?? 0 : 0
+    return Math.min(rise, Math.max(0, y)) - rise
+  }
   /**
    * (item 1300) the bins by the sink for a drink's empty (the bar's frame): where they stand to them, as the stock keeper does (a step along
    * from between the two away from the sink's cabinet: stocker's BIN_SHIFT, between them his body went into it) and a step out before that,
@@ -6824,7 +6831,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (o) {
         o.visible = pl.phase !== 'idle'
         o.position.copy(pl.pos)
-        // (down on the genkan's stone where their way crosses it, item 203; clear of its edges, item 1431)
+        // (down on the genkan's stone where their way crosses it, item 203; clear of its edges, item 1431; up on the kitchen's dais while they're over it,
+        // stepped down off it at the rice sack, and up onto it and down off it as their round bottom has them, none of it in its edge, item 1457)
         o.position.y += standStaff(counters, o, pl.yaw, tick(dt)) + stoolLift(o, pl.pos, tick(dt))
         o.rotation.y = pl.yaw
         // (item 1085: no longer drawn back off the work counter at the bowls, the grater and the board (item 509: its top's slab was at his
@@ -6916,20 +6924,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             GRATING.on = true
           }
         }
-        // (up on the kitchen's dais)
-        // (up on the kitchen's dais while they're over it: stepped down off it at the rice sack)
-        if (KITCHEN_DROP < 0) {
-          const d = pl.pos.clone().sub(counters[0].at), a = d.dot(counters[0].along), l = d.dot(counters[0].lay)
-          if (a > kitchen.along[0] && a < kitchen.along[1] && l > kitchen.lay[0] && l < kitchen.lay[1]) o.position.y += -KITCHEN_DROP / scale
-        }
       }
       // (what's in their hands is held at the height a server's tray is: as it's held up on the kitchen's dais, a step lower off it (their
-      // figure's own place has the dais's height in it already, and what they held rode 16 cm over their hands))
-      const heldBase = () => {
-        const d = pl.pos.clone().sub(counters[0].at), a = d.dot(counters[0].along), l = d.dot(counters[0].lay)
-        const on = a > kitchen.along[0] && a < kitchen.along[1] && l > kitchen.lay[0] && l < kitchen.lay[1]
-        return pl.pos.clone().setY(pl.pos.y + (KITCHEN_DROP < 0 && !on ? KITCHEN_DROP / scale : 0))
-      }
+      // figure's own place has the dais's height in it already, and what they held rode 16 cm over their hands); item 1457: as high as the dais has
+      // them, up onto it and down off it with them)
+      const heldBase = () => pl.pos.clone().setY(pl.pos.y + daisHas(platerObj.current))
       // (the rice in its bowl in their hands: washing it, to the pot with it (going in at 'load'); scooped out of the pot, to the tub with it)
       const pb = platerBowl.current
       if (pb && o) {
@@ -7130,10 +7129,6 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       o.userData.stretch = pose.stretch
       // (off to home or just in: the shop's tray left at the shop, their hands at their sides (item 797, the owner's 「下班身上還有餐盤」))
       o.userData.trayDown = true
-      if (KITCHEN_DROP < 0) {
-        const d = DAIS_D.copy(w.pos).sub(counters[0].at), a = d.dot(counters[0].along), l = d.dot(counters[0].lay)
-        if (a > kitchen.along[0] && a < kitchen.along[1] && l > kitchen.lay[0] && l < kitchen.lay[1]) o.position.y += -KITCHEN_DROP / scale
-      }
     }
     /** (item 1407) that walk over, or called off: its fading, nod and stretch off them (they went with the redraw after) */
     const walked = (o: THREE.Group) => { o.userData.fade = 1; o.userData.nod = 0; o.userData.stretch = false }
@@ -7577,12 +7572,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         b.visible = w.phase === 'toTill' || w.phase === 'hand' || w.phase === 'toStand' || w.phase === 'standPut'
         if (b.visible) {
           // (on their tray, where a plate rides (trayAt, below): up on the kitchen's dais as it's held, a step lower off it; it was 2 cm into
-          // the tray and never came down off the dais)
-          const d = DAIS_D.copy(w.pos).sub(counters[0].at), a = d.dot(counters[0].along), l = d.dot(counters[0].lay)
-          const onDais = a > kitchen.along[0] && a < kitchen.along[1] && l > kitchen.lay[0] && l < kitchen.lay[1]
+          // the tray and never came down off the dais; item 1457: as high as the dais has them, up onto it and down off it with them)
           b.position.copy(w.pos).add(TRAY_OFF.fromArray(HELD_AT).setY(HELD_AT[1] + 0.02).multiplyScalar(STAFF_SCALE).applyAxisAngle(UP_Y, w.look ?? w.yaw))
           // (not down into the genkan with the step's edge under them: they stand on the step up, the room's floor, as they hand it over)
-          if (KITCHEN_DROP < 0 && !onDais) b.position.y += KITCHEN_DROP / scale
+          b.position.y += daisHas(waiterObjs.current[wi])
           b.quaternion.setFromAxisAngle(UP_Y, w.look ?? w.yaw)
           // (item 1134: held out at the step, into the customer's hand as it comes out to it, where it'll hang from their fist, turned so)
           const v = w.phase === 'hand' ? visitors.current.get(w.box ?? -1) : undefined
@@ -7861,7 +7854,6 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // the genkan as it is; and at its floor's top (TRAY_SEAT). It was a step under the figure's tray on the dais and off it alike (the
       // figure's on the floor off it; this, the dais's height less a step): what was set on it was drawn under its floor, a plate in its
       // rim and under it, the round's pairs, rests and soy dishes under it, the hand on its rim 5 cm below it)
-      const rise = KITCHEN_DROP < 0 ? -KITCHEN_DROP / scale : 0
       const onDais = () => {
         const d = DAIS_D.copy(w.pos).sub(counters[0].at), a = d.dot(counters[0].along), l = d.dot(counters[0].lay)
         return a > kitchen.along[0] && a < kitchen.along[1] && l > kitchen.lay[0] && l < kitchen.lay[1]
@@ -7870,7 +7862,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // stool's height under it as they stood at the sink and the first steps off it, 0.3 m, the Tester window's 690)
       // (item 1406: or put down on the bar beside a place they clear, `trayOff` from them)
       const trayAt = () => w.pos.clone().add((w.trayOff ? TRAY_OFF.set(w.trayOff[0], TRAY_SEAT * STAFF_SCALE, w.trayOff[1]) : TRAY_OFF.fromArray(OBON_AT).setY(TRAY_SEAT).multiplyScalar(STAFF_SCALE))
-        .applyAxisAngle(UP_Y, w.look ?? w.yaw)).add(TRAY_UP.set(0, (onDais() ? rise : 0) + (w.lift ?? 0)
+        .applyAxisAngle(UP_Y, w.look ?? w.yaw)).add(TRAY_UP.set(0, (w.lift ?? 0)
           + (waiterObjs.current[wi] ? (standOf(waiterObjs.current[wi]!)?.y ?? 0) + (stoolLifts.current.get(waiterObjs.current[wi]!) ?? 0) : 0), 0))
       const run = () => runs.current.find((x) => x.key === w.run)
       // (their way bent in past what stands out from the first counter's wall (item 387: aisleSqueeze); the way back's walked from its end,
@@ -11068,12 +11060,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const look = w.look ?? w.yaw
         o.rotation.y = look
       }
-      // (up on the kitchen's dais while they're over it; not again for one on their way home: walkCommute has put them up on it (twice up, they
-      // stood a step's height over the dais as they finished up to go, and dropped to the floor as they set off: the owner's item 42))
-      if (o && KITCHEN_DROP < 0 && !w.out) {
-        const d = DAIS_D.copy(w.pos).sub(counters[0].at), a = d.dot(counters[0].along), l = d.dot(counters[0].lay)
-        if (a > kitchen.along[0] && a < kitchen.along[1] && l > kitchen.lay[0] && l < kitchen.lay[1]) o.position.y += -KITCHEN_DROP / scale
-      }
+      // (up on the kitchen's dais while they're over it: in how high they stand (guestbar/doorStand), up onto it and down off it as their round bottom has
+      // them, item 1457; on their way home, walkCommute's the same)
       // (items 1299, 1303: a drink off the floor in hand, or the hand out to it: strayPose)
       if (o && strayReach && w.stray) strayPose(wi, w, o)
       else if (wi < STRAY_HELD.length) STRAY_HELD[wi].set = false
