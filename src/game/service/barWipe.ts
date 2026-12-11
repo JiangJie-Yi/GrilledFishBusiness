@@ -60,6 +60,27 @@ export const DISH_OFF = { up: 0.25, down: 0.6, off: 0.75 }
 /** (item 1186's crumpled paper, guestbar/paperBall) how long the used paper takes to crumple up in the hand, and its ball to be set over onto
  * the plates on the tray */
 export const CRUMPLE_S = 0.3, BALL_UP_S = 0.2
+/** (item 1482) how far in the used paper's crumpled (crumpleAt's smoothed `k`) before it's lifted off the bar and turned in the hands */
+export const CRUMPLE_FLAT = 0.6
+export interface Crumple { sx: number; sz: number; lift: number; turn: number }
+export const newCrumple = (): Crumple => ({ sx: 1, sz: 1, lift: 0, turn: 0 })
+/**
+ * (item 1186's crumpling, roasting/barTableware's ShikiPapers) the used paper as it's crumpled up, `k` 0..1 (bar's SHIKI.swap off): how much
+ * of its length (`sx`) and its width (`sz`) are left, gathered in toward its middle, one way faster than the other and crinkling as it goes;
+ * how high it's lifted (`lift`, its own measure) and how far it's turned in the hands (`turn`, radians: the place's way).
+ * (item 1482) Gathered in flat on the bar first, and only lifted and turned once it's in past CRUMPLE_FLAT (its length and width each half
+ * of what they were, or less): lifted and turned from the start, its customer's side rose into the chopstick rest that stands on it a hand's
+ * width in from its edge, 3 times in 7 (item 1421's measuring), and its corners swept out past where it lay
+ */
+export function crumpleAt(k: number, out: Crumple): Crumple {
+  const e = ease(k)
+  out.sx = Math.max(0.03, 1 - 0.92 * e + 0.05 * Math.sin(k * 31) * e)
+  out.sz = Math.max(0.03, 1 - 0.85 * e + 0.06 * Math.sin(k * 23 + 1) * e)
+  const up = ease((e - CRUMPLE_FLAT) / (1 - CRUMPLE_FLAT))
+  out.lift = 0.03 * up
+  out.turn = 0.6 * up * up
+  return out
+}
 /** (item 1421) the dish set back on the new paper: the hand from the paper's corner on its side out to it before them, on it by `up`; the dish
  * over to its place and down there by `down`; the hand back to the corner by the step's end */
 export const DISH_BACK = { up: 0.25, down: 0.6 }
