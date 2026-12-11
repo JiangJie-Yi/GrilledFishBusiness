@@ -5,8 +5,9 @@ import { asDrawn } from './worldMerge'
  * In development only: what a hot update leaves behind on the GPU, let go. Vite swaps an edited module for a fresh copy and React runs the
  * memos of its components again, so the textures and shapes the old copy made (at the top of the module, and in every memo) are never
  * disposed: they stay on the GPU, counted by three, as long as the tab stays open (the owner's dev tab, after a day of edits: 4,662 shapes
- * and 1,227 textures, where the shop uses about 2,100 and 380). So every texture and geometry is noted as it's made (forgotten again once
- * it's disposed), and a few seconds after each hot update of code, every one noted that nothing in the scene uses is disposed. What's kept
+ * and 1,227 textures, where the shop uses about 2,100 and 380). So every texture and geometry is noted as three puts it on the GPU
+ * (forgotten again once it's disposed), and a few seconds after each hot update of code, every one noted that nothing in the scene uses is
+ * disposed. What's kept
  * for later and isn't drawn just now (a customer's look not in the shop, the lamps' unlit paper) is only put on the GPU again when it's next
  * drawn; render targets (the shadow maps, the room's light) are never noted. Imported first of all (main.tsx), before anything is made.
  */
@@ -14,23 +15,21 @@ import { asDrawn } from './worldMerge'
 const made = new Set<THREE.Texture | THREE.BufferGeometry>()
 
 if (import.meta.env.DEV) {
-  const tp = THREE.Texture.prototype
-  const need = Object.getOwnPropertyDescriptor(tp, 'needsUpdate')
-  if (need?.set) {
-    Object.defineProperty(tp, 'needsUpdate', {
-      configurable: true,
-      get: need.get,
-      set(this: THREE.Texture, v: boolean) {
-        if (v && !(this as THREE.Texture & { isRenderTargetTexture?: boolean }).isRenderTargetTexture) made.add(this)
-        need.set!.call(this, v)
-      },
-    })
+  // (noted by the 'dispose' listener three hangs on it as it first puts it on the GPU (WebGLTextures' initTexture, WebGLGeometries' get),
+  // not as it's made (a texture's `needsUpdate`, a geometry's `setAttribute`, till item 1487): one made and never drawn (a merge's parts, a
+  // copy to read points from, `toNonIndexed`'s) has nothing on the GPU to let go of, and noted, it was kept by this set for good: with the
+  // shop shut, 22 MB of the dev page's array buffers held by nothing else, 116 shapes and a 3 MB DataTexture. (A listener of the shop's own:
+  // signFont's and the drinks fridge's, on pictures that are drawn.))
+  const listen = THREE.EventDispatcher.prototype.addEventListener as unknown as (this: object, type: string, fn: unknown) => void
+  const noteOnUpload = function (this: THREE.Texture | THREE.BufferGeometry, type: string, fn: unknown) {
+    if (type === 'dispose' && !(this as { isRenderTargetTexture?: boolean }).isRenderTargetTexture) made.add(this)
+    return listen.call(this, type, fn)
   }
+  const tp = THREE.Texture.prototype, gp = THREE.BufferGeometry.prototype
+  ;(tp as unknown as { addEventListener: typeof noteOnUpload }).addEventListener = noteOnUpload
+  ;(gp as unknown as { addEventListener: typeof noteOnUpload }).addEventListener = noteOnUpload
   const tDispose = tp.dispose
   tp.dispose = function (this: THREE.Texture) { made.delete(this); return tDispose.call(this) }
-  const gp = THREE.BufferGeometry.prototype
-  const set = gp.setAttribute
-  gp.setAttribute = function (this: THREE.BufferGeometry, ...a: Parameters<typeof set>) { made.add(this); return set.apply(this, a) } as typeof set
   const gDispose = gp.dispose
   gp.dispose = function (this: THREE.BufferGeometry) { made.delete(this); return gDispose.call(this) }
 }
