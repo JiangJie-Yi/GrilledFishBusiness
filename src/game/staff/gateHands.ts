@@ -3,6 +3,7 @@
 // or in, his hands went through the leaf, its post and the bar's end, the till counter's, the dish cupboard and the vegetable sacks by them. The
 // customers and the crew draw theirs in by the shop's map of the floor (items 676, 687, 689); the kitchen's raised floor is all taken on that
 // map, so his go by the gates' own lines, and by what's beside them. Pure, and nothing made as he walks (staff/ownerHands has it in the scene).
+// (Item 1500) The way in's sliding door, too, as narrow as the gates for his hands: one more doorway (slideLane), its leaves slid, not swung.
 //
 // Places on the floor are the world's; a hand's is his figure's own measure: x to his right hand's side, y up, z before him.
 
@@ -17,6 +18,9 @@ export type GateLane = {
   /** whether something stands as near its line as his hand hangs, every BESIDE.step from its middle back into the kitchen: on the hinge's side of
    * it, on the other side (feelBeside) */
   beside: readonly [Uint8Array, Uint8Array]
+  /** (item 1500) as narrow as his head as he rocks, not only as his hands hang (the way in's sliding door, all of his height): his waddle held
+   * back through it (waddleLeft), whatever's in his hands */
+  tight: boolean
 }
 /** how far back into the kitchen a doorway's sides are felt for things, how often, and how far out from its line his hands hang */
 export const BESIDE = { back: 5.4, step: 0.06, reach: 0.68 } as const
@@ -26,7 +30,21 @@ const LEAF = { open: 1.4, half: 0.079 } as const
 /** a doorway from its middle, its way out and its way across (GateLane's), where its leaf hangs and how long it is; nothing beside it yet */
 export function gateLane(x: number, z: number, outX: number, outZ: number, offX: number, offZ: number, leaf: number, long: number): GateLane {
   const n = Math.ceil(BESIDE.back / BESIDE.step) + 1
-  return { x, z, outX, outZ, offX, offZ, leaf, reach: long, gap: (long * Math.cos(LEAF.open) + LEAF.half) / 2, beside: [new Uint8Array(n), new Uint8Array(n)] }
+  return { x, z, outX, outZ, offX, offZ, leaf, reach: long, gap: (long * Math.cos(LEAF.open) + LEAF.half) / 2, beside: [new Uint8Array(n), new Uint8Array(n)], tight: false }
+}
+/** (item 1500) nothing felt for beside a doorway that's no gate of the bar's */
+const NONE = new Uint8Array(0)
+/**
+ * (item 1500) The way in's sliding door, as he goes out through it and in again (to a cat at the door, to light the stone lantern): its open
+ * way's middle, out to the street and across it (GateLane's), and how far either side of its leaves' line its frame's posts and its leaves slid
+ * aside stand (`deep`). Its open way's narrower than his hands hang (0.56 of the way in's units, 1.12 of the world's, his hands 1.2 to 1.3
+ * apart as they swing: tests/e2e/_round1499.mjs outside git had them 4.4 cm into the frame's post and 1.8 into the south leaf, each way he
+ * went). Slid, not swung: what's clear is its middle (no `gap`); nothing's felt for beside it (none of it's the kitchen's). And his head (its
+ * ears, 0.258 of the bar's units either side of his middle, as he stands) as wide as all but 2.2 cm of its open way's half: rocking as he
+ * waddles, it went 0.7 to 3.9 cm into the frame's post and the leaves (most ways he went, one look or two); held back there (`tight`)
+ */
+export function slideLane(x: number, z: number, outX: number, outZ: number, offX: number, offZ: number, deep: number): GateLane {
+  return { x, z, outX, outZ, offX, offZ, leaf: 0, reach: deep, gap: 0, beside: [NONE, NONE], tight: true }
 }
 /** what's beside a doorway's line felt for again: `taken` says whether there's something at a place (the world's), and is asked `less` nearer the
  * line than his hands hang (the room it keeps round each thing itself) */
@@ -153,6 +171,18 @@ export function stepGateHands(h: GateHands, lanes: readonly GateLane[], x: numbe
       if (before && stood && want) { h.off = 1; if (want & RIGHT) h.r = 1; if (want & LEFT) h.l = 1 }
       const i = Math.min(last, Math.max(0, at + go * Math.round(OVER.before / BESIDE.step))), nx = own.x[i] - x, nz = own.z[i] - z, turn = Math.atan2(nx * rx + nz * rz, nz * rx - nx * rz)
       if (nx * nx + nz * nz > ON_WAY * ON_WAY && Math.abs(turn) < OVER.about) over = Math.min(OVER.round, Math.max(-OVER.round, turn))
+    }
+  }
+  // (item 1500: in a doorway as narrow as his head as he rocks, or on his way into it by the time his waddle's held back, held back as where
+  // his way's TIGHT, whatever's in his hands: looked at every so far from here to where he'll be by then, nearer than its doorway's long, so
+  // none of it's stepped over)
+  for (let i = 0; i < lanes.length && tight < 0; i++) {
+    const lane = lanes[i]
+    if (!lane.tight) continue
+    const n = Math.ceil((on * pace) / (lane.reach + WHEN.door))
+    for (let k = 0; k <= n; k++) {
+      const f = n ? (on * k) / n : 0
+      if (about(lane, x + h.vx * f, z + h.vz * f, 1) & DOOR) { tight = 1; break }
     }
   }
   h.tight = Math.min(1, Math.max(0, h.tight + (tight * dt) / CAREFUL.s))

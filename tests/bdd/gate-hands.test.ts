@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { BESIDE, closeOn, feelBeside, gateHandAt, gateHands, gateLane, stepGateHands, swingLeft, waddleLeft, type GateHands, type GateLane, type HandWay } from '@/game/staff/gateHands'
+import { BESIDE, closeOn, feelBeside, gateHandAt, gateHands, gateLane, slideLane, stepGateHands, swingLeft, waddleLeft, type GateHands, type GateLane, type HandWay } from '@/game/staff/gateHands'
 import { besideWay, evenly } from '@/game/staff/roomyWay'
 
 // (item 1452: the owner's hands went through the bar's gates, the dish cupboard and the sacks by them each time he went out of the kitchen or in)
@@ -56,9 +56,10 @@ function walkBy(lane: GateLane, way: readonly (readonly [number, number])[]) {
   const h = gateHands(), dt = 1 / 60, pace = WALK * dt, out: Frame[] = []
   let [x, z] = way[0], a = Math.atan2(way[1][0] - x, way[1][1] - z)
   for (const [tx, tz] of way.slice(1)) while (Math.hypot(tx - x, tz - z) > pace) {
-    const to = Math.atan2(tx - x, tz - z)
+    const to = Math.atan2(tx - x, tz - z), turn = Math.atan2(Math.sin(to - a), Math.cos(to - a))
     x += Math.sin(to) * pace; z += Math.cos(to) * pace
-    a += (to - a) * Math.min(1, dt * 8)
+    // (the short way round: walking back in he faces half a turn round, and his turn to the slant's the other side of it)
+    a += turn * Math.min(1, dt * 8)
     out.push(step(h, lane, x, z, a, true, dt))
   }
   return out
@@ -320,5 +321,68 @@ feature('老闆讓到路旁時兩手收到肚子前（第 1476 項）', () => {
     const h = gateHands()
     when('他讓完回到路上，站了一秒', () => { stand(h, 1, true, true); stand(h, 1, true, false) })
     then('兩手都放下了', () => { expect([h.r, h.l]).toEqual([0, 0]) })
+  })
+})
+
+feature('老闆穿過玄關的拉門，把手收到身前，過了再放下（第 1500 項）', () => {
+  // (the way in's sliding door as the shop has it: guestbar's genkanDoor.glb in the way in's own frame (bar's doorAt, the bar's units, half the
+  // world's): its open way 0.56 across, from the south leaves slid aside (-0.131) to the frame's north post (0.429, to 0.498); the frame 0.338 to
+  // 0.43 out, the leaves' line 0.407 (DOOR_LANE.line). A lane through its open way's middle on that line, out to the street along +z, the world's.
+  // He comes along the aisle at the doorway's own place (0.149 off the open way's middle), slants over to it and goes straight out and down its
+  // steps (bossBed's BOSS_BED.cat; staff/ownerHands has the lane in the shop))
+  const DOOR = slideLane(0, 0, 0, 1, 1, 0, 0.14)
+  const BY: Box[] = [{ name: '門框北柱', x0: 0.56, x1: 0.7, z0: -0.138, z1: 0.046 }, { name: '收在南邊的門扇與門框', x0: -1.72, x1: -0.56, z0: -0.138, z1: 0.046 }]
+  const OUT = [[-0.298, -3], [-0.298, -0.814], [0, -0.214], [0, 1.086], [0, 2.4]] as const
+  for (const [way, pts] of [['走出店外', OUT], ['走回店裡', [...OUT].reverse()]] as const) {
+    scenario(`${way}：手不碰到門框，也不碰到收在一邊的門扇`, ({ given, when, then, and }) => {
+      given('玄關拉門照店裡的尺寸，開著', (w) => { w.lane = DOOR })
+      when('他照走路的速度從走道斜過去、穿過拉門、走下石階（或反過來走回來）', (w) => { w.walked = walkBy(w.lane as GateLane, pts) })
+      then('兩手一路都不在門框或門扇裡', (w) => clear(w.walked as Frame[], BY))
+      and('走到門的線上時兩手都收在身前', (w) => { for (const f of (w.walked as Frame[]).filter((q) => Math.abs(q.z) < 0.25)) expect([f.r, f.l]).toEqual([1, 1]) })
+      and('過了以後兩手都放回身側', (w) => { const f = (w.walked as Frame[]).at(-1)!; expect([f.r, f.l]).toEqual([0, 0]) })
+    })
+  }
+  scenario('斜著走向門口時，兩手往門的開口中間讓', ({ when, then }) => {
+    when('他從走道斜著走向拉門', (w) => { w.walked = walkBy(DOOR, OUT.slice(0, 3)) })
+    then('收著手、還在開口的南邊時，兩手偏向他的右手邊（開口的中間）', (w) => {
+      const near = (w.walked as Frame[]).filter((f) => f.r === 1 && f.x < -0.1)
+      expect(near.length).toBeGreaterThan(0)
+      for (const f of near) expect(f.over).toBeGreaterThan(0)
+    })
+  })
+  scenario('在門外的碎石上橫著走過門前，手照常擺動', ({ when, then }) => {
+    when('他在石階外順著店面走過去（往石燈籠那邊）', (w) => { w.walked = walkBy(DOOR, [[0.8, 1.45], [-1.6, 1.45]]) })
+    then('兩手都不收', (w) => { for (const f of w.walked as Frame[]) expect([f.r, f.l]).toEqual([0, 0]) })
+  })
+  scenario('門旁邊沒有東西要記：拉門不用摸兩旁', ({ then }) => {
+    then('門兩旁的記錄是空的，摸一遍也不會記下什麼', () => {
+      feelBeside(DOOR, () => true)
+      expect([DOOR.beside[0].length, DOOR.beside[1].length, DOOR.gap, DOOR.leaf]).toEqual([0, 0, 0, 0])
+    })
+  })
+  // (his head, its ears, 0.258 of the bar's units either side of his middle, in an open way 0.28 either side: his rock took it into the frame)
+  const through = (lanes: GateLane[], free: boolean, from: number, to: number) => {
+    const h = gateHands(), dt = 1 / 60, seen: { z: number; waddle: number }[] = []
+    for (let z = from; z < to; z += WALK * dt) { stepGateHands(h, lanes, 0, z, 1, 0, free, dt); seen.push({ z, waddle: waddleLeft(h) }) }
+    return seen
+  }
+  scenario('穿過拉門時左右搖擺收小（頭不擦到門框），過了再恢復', ({ when, then, and }) => {
+    when('他照走路的速度直直穿過拉門', (w) => { w.seen = through([DOOR], true, -2, 2.4) })
+    then('走到門的線上時，搖擺只剩三成', (w) => {
+      const at = (w.seen as { z: number; waddle: number }[]).filter((q) => Math.abs(q.z) < 0.2)
+      expect(at.length).toBeGreaterThan(0)
+      for (const q of at) expect(q.waddle, `走到 ${q.z.toFixed(2)}`).toBeCloseTo(0.3, 2)
+    })
+    and('過了門、走遠以後恢復原本的搖擺', (w) => { expect((w.seen as { waddle: number }[]).at(-1)!.waddle).toBe(1) })
+  })
+  scenario('手上拿著東西穿過拉門，搖擺一樣收小', ({ when, then }) => {
+    when('他拿著東西直直穿過拉門', (w) => { w.seen = through([DOOR], false, -2, 0.2) })
+    then('走到門的線上時，搖擺只剩三成', (w) => {
+      for (const q of (w.seen as { z: number; waddle: number }[]).filter((q) => Math.abs(q.z) < 0.2)) expect(q.waddle).toBeCloseTo(0.3, 2)
+    })
+  })
+  scenario('吧台的閘門不收搖擺（門扇只到腰，頭從上面過）', ({ when, then }) => {
+    when('他直直穿過水槽旁的閘門', (w) => { w.seen = through([laneOf(SINK)], true, IN, OUT) })
+    then('一路照常搖擺', (w) => { for (const q of w.seen as { waddle: number }[]) expect(q.waddle).toBe(1) })
   })
 })
