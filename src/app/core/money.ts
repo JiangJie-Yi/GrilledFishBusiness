@@ -9,7 +9,7 @@ import { entriesBySection } from '@/data/kitchenDishes'
 export function useMoneyCore() {
   // how many customers came in, today (since midnight on the game's clock) and all told (the day itself is the clock's, shown under the round
   // buttons)
-  const [days, setDays] = useState({ today: 0, total: 0 })
+  const [days, setDays] = useState(() => SAVED?.served ?? { today: 0, total: 0 })
   const seen = useRef(new Set<string>())
   // (a new game starts with the grill already set up: its opening cost is already paid)
   const [ledger, setLedger] = useState(() => {

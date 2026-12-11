@@ -26,9 +26,98 @@ export function doorWanted(ws: readonly DoorWalker[]): boolean {
     || (w.age < DOOR_NEW_S && w.z > near && w.z <= line)))
 }
 
+/** (item 1462) whether someone's where its leaves run: in the way through it, nearer their line than a body (`IN_WAY`) */
+const IN_WAY = 0.3
+export const doorBlocked = (ws: readonly DoorWalker[]) => ws.some((w) => w.x > DOOR_ZONE.x[0] && w.x < DOOR_ZONE.x[1] && Math.abs(w.z - DOOR_ZONE.line) < IN_WAY)
+
 /** wanted open: held open by the player's hand (clicked open: it stays open whoever's about), or by anyone about it (doorWanted) (item 415,
  * the owner's 「我也可以互動」) */
-export const doorWantOpen = (ws: readonly DoorWalker[], held: boolean) => held || doorWanted(ws)
+// (item 1462: and `open`, waiting for someone stood in the way of it to be out of it: the second in line for the genkan's step, stood just in from it, had
+// it shut on them, and was put 0.13 further in in a frame)
+export const doorWantOpen = (ws: readonly DoorWalker[], held: boolean, open = false) => held || doorWanted(ws) || (open && doorBlocked(ws))
+
+/** (item 1462) the way through it, for those stepping aside for each other about it: its middle (x); how far to either side of that one's middle may be between the
+ * leaves (0.24 round, going through, in an opening 0.56 across) and from where to where that is (z); how round they are; how far to either side of its middle, from
+ * where to where (z), one's on it at all */
+export const DOOR_THROUGH = { x: 0.149, half: 0.04, z: [0.385, 0.48], body: 0.24, on: 0.3, ends: [-0.25, 1.3] } as const
+/** how far to either side of its middle one on it may be at `z`, going `vz` along it: on their way to the leaves, in line by the time they're between them; else only clear
+ * of them. (Stepping aside for each other they knew nothing of the door: stood with their middle in a leaf, they were put out of it on one side of it and then the
+ * other, 0.2 to 0.3 a frame) */
+export function doorSide(z: number, vz: number) {
+  const { half, body, z: [z0, z1] } = DOOR_THROUGH, h = z < z0 ? z0 - z : z > z1 ? z - z1 : 0
+  if (Math.abs(vz) > 0.2 && (h === 0 || vz > 0 === z < z0)) return half + 0.8 * Math.max(0, h - 0.08)
+  return h >= body ? Infinity : half + body - Math.sqrt(body * body - h * h)
+}
+const onThrough = (x: number, z: number) => Math.abs(x - DOOR_THROUGH.x) < DOOR_THROUGH.on && z > DOOR_THROUGH.ends[0] && z < DOOR_THROUGH.ends[1]
+/** how far one whose way has them at (x, z), going `vz` along it, can step that way (`dx`: how much of the step's across it) before they'd be in a leaf; no end to it:
+ * Infinity */
+export const roomThrough = (x: number, z: number, vz: number, dx: number) => (!onThrough(x, z) || Math.abs(dx) < 0.1 ? Infinity
+  : Math.max(0, (doorSide(z, vz) - Math.sign(dx) * (x - DOOR_THROUGH.x)) / Math.abs(dx)))
+/** how long one stopped before it lets others out or in first, at the most (s) */
+export const DOOR_TURN_S = 2.5
+/** whether one stopped before it, going `out` or coming in, lets another through first, going the other way, whose way has them at (x, z) just now: its way's one body wide
+ * (two meeting in it went through each other, or were put into a leaf on one side of it and then the other, up to 0.3 in a frame). Coming in, stopped out on the step: whoever's
+ * in it, and those stopped just in from it, out first; going out, stopped there: one past their own stop out on the step already. `waited`: how long they have (s) */
+export const doorTaken = (out: boolean, x: number, z: number, waited: number) => Math.abs(x - DOOR_THROUGH.x) < 0.35
+  && (out ? z > 0.12 && z < 0.86 && waited < DOOR_TURN_S : z > -0.03 && z < 0.8 && (z > 0.1 || waited < DOOR_TURN_S))
+/** whether one of the staff who stops for no one (the stock keeper out with the rubbish and back), at (x, z) going `vz` out (over 0) or in, is through it the other way before one
+ * stopped before it going `out` or coming in would be: from further off (item 1462: back in with the bag, he met one going out in the doorway) */
+export const doorComing = (out: boolean, x: number, z: number, vz: number) => Math.abs(x - DOOR_THROUGH.x) < 0.5
+  && (out ? vz < -0.3 && z > 0.12 && z < 1.5 : vz > 0.3 && z > -0.6 && z < 0.8)
+/** how round one is by the leaves and the post (item 1219): stood, hands, phone, bag and box and all; going through, their hands drawn in */
+export const DOOR_R = { stand: 0.29, through: DOOR_THROUGH.body } as const
+/** where those begin, either side of its middle */
+const BESIDE = 0.28
+/** how far one whose way has them at (x, z) can step that way (dx, dz: a length of one) before they're up against them, `r` round (or as near them as their way has them,
+ * if that's nearer) */
+export function roomBeside(x: number, z: number, dx: number, dz: number, r: number) {
+  const [z0, z1] = DOOR_THROUGH.z
+  let room = Infinity
+  for (let s = -1; s <= 1; s += 2) {
+    const out = s * (x - DOOR_THROUGH.x) - BESIDE
+    let t = 0, near = r
+    // (on by as far as they're still off it, till they aren't)
+    for (let k = 0; k < 12; k++) {
+      const ex = Math.min(0, out + s * dx * t), at = z + dz * t, ez = at < z0 ? at - z0 : at > z1 ? at - z1 : 0, d = Math.hypot(ex, ez)
+      if (!k) near = Math.min(r, d)
+      if (ex * s * dx + ez * dz >= 0) { t = Infinity; break }
+      if (d - near < 0.002) break
+      t += d - near
+    }
+    room = Math.min(room, t)
+  }
+  return room
+}
+/** where one whose way has them at (x, z), to step to (tx, tz), is kept off them: on their own side of them, straight off what's nearest (nothing made for it: the same
+ * one each time) */
+export function offBeside(x: number, z: number, tx: number, tz: number, r: number) {
+  const [z0, z1] = DOOR_THROUGH.z, within = z < (z0 + z1) / 2, zo = z < z0 ? z - z0 : z > z1 ? z - z1 : 0
+  OFF.x = tx; OFF.z = tz
+  for (let s = -1; s <= 1; s += 2) {
+    const near = nearOf(x, zo, s, r), ex = s * (OFF.x - DOOR_THROUGH.x) - BESIDE
+    if (ex >= 0) { OFF.z = within ? Math.min(OFF.z, z0 - near) : Math.max(OFF.z, z1 + near); continue }
+    const ez = OFF.z < z0 ? OFF.z - z0 : OFF.z > z1 ? OFF.z - z1 : 0, d = Math.hypot(ex, ez)
+    if (d >= near) continue
+    OFF.x = DOOR_THROUGH.x + s * (BESIDE + (ex / d) * near)
+    OFF.z += (ez / d) * near - ez
+  }
+  // (between the two, near both (0.56 apart: one 0.29 round in the middle can't be that far off both): put round the one, they were 1.5 cm into the other. Straight back from
+  // them till they're off both)
+  for (let s = -1; s <= 1; s += 2) {
+    const near = nearOf(x, zo, s, r), ex = BESIDE - s * (OFF.x - DOOR_THROUGH.x)
+    if (ex > 0 && ex < near) { const back = Math.sqrt(near * near - ex * ex); OFF.z = within ? Math.min(OFF.z, z0 - back) : Math.max(OFF.z, z1 + back) }
+  }
+  return OFF
+}
+const OFF = { x: 0, z: 0 }
+/** how far off the one either side (`s`) one is to be kept: `r`, or as near it as their way has them (x, `zo` out from the leaves' line), if that's nearer */
+const nearOf = (x: number, zo: number, s: number, r: number) => Math.min(r, Math.hypot(Math.min(0, s * (x - DOOR_THROUGH.x) - BESIDE), zo))
+/** how far back across it one stepped (ax, az) aside of their way is kept: no further off its middle than that, or than their own way has them */
+export function backThrough(x: number, z: number, vz: number, ax: number, az: number) {
+  if (!onThrough(x, z)) return 0
+  const side = doorSide(z + az, vz), own = x - DOOR_THROUGH.x, at = own + ax
+  return Math.min(Math.max(side, own), Math.max(Math.min(-side, own), at)) - at
+}
 
 /** what a click on it does, as it's seen: shut or shutting, it's taken and slid open, and held open; open (or opening for someone), it's let
  * go, and shuts once no one wants it (someone in the way, it waits for them: never shut on anyone) */

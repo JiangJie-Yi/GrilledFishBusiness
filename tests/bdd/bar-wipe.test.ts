@@ -1,8 +1,8 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import {
-  BAR_APART, BEHIND, BY_BAR, CLEAR_BEAT, CLEAR_LEN, HAND_UP, PAIR_BY, PAIR_FROM, PAPER_BY, PAPER_FROM, PASS, PUT, ROUND_UP, SIDE_WALK, SQUARE_BACK, STROKE_BOW, STROKE_REACH, STROKES,
-  CLOTH_IN, CLOTH_OUT, clearAt, clearStart, clothInHand, handLow, holdBehind, newClothAt, pairOut, paperDown, passHand, passNext, passSpeed, passStart, passStroke, putAt, putOver, putUp, roundUp, sidePace, slowIn,
+  BALL_UP_AT, BALL_UP_S, BAR_APART, BEHIND, BY_BAR, CLEAR_BEAT, CLEAR_LEN, CRUMPLE_AT, CRUMPLE_S, DISH_BACK, DISH_OFF, HAND_UP, PAIR_BY, PAIR_FROM, PAPER_BY, PAPER_FROM, PASS, PUT, ROUND_UP, SIDE_WALK, SQUARE_BACK, STROKE_BOW, STROKE_REACH, STROKES,
+  CLOTH_IN, CLOTH_OUT, CRUMPLE_FLAT, clearAt, clearSkip, clearStart, clothInHand, crumpleAt, dishAway, newCrumple, handLow, holdBehind, newClothAt, pairOut, paperDown, passHand, passNext, passSpeed, passStart, passStroke, putAt, putOver, putUp, roundUp, sidePace, slowIn,
   slowOut, strokeAt, trayFrom, type ClothAt, type WipePass,
 } from '@/game/service/barWipe'
 import type { BarRound } from '@/game/service/barPrep'
@@ -97,7 +97,11 @@ feature('擦吧台：抹布只左右平移，人不會湊進去又退出來', ()
     })
   })
   scenario('收一個座位的順序：盤子先上托盤，擦完才鋪新紙，鋪好紙才擺筷子', ({ then, and }) => {
-    then('盤子放上托盤以後才把抹布拿過去', () => { expect(clearStart('cloth')).toBeCloseTo(CLEAR_BEAT.reach + CLEAR_BEAT.lift + CLEAR_BEAT.set, 9) })
+    // (item 1421: and the place's soy dish moved off the used paper, the paper crumpled up and its ball on the tray, between)
+    then('盤子放上托盤、醬油碟移開、舊紙揉成團放上托盤以後，才把抹布拿過去', () => {
+      expect(clearStart('cloth')).toBeCloseTo(CLEAR_BEAT.reach + CLEAR_BEAT.lift + CLEAR_BEAT.set + CLEAR_BEAT.dish, 9)
+      expect(BALL_UP_AT + BALL_UP_S).toBeLessThanOrEqual(clearStart('cloth') + 1e-9)
+    })
     and('新紙在抹布停下來之後才鋪（以前抹布還在擦，紙就鋪下去了）', () => {
       expect(clearStart('paper')).toBeGreaterThanOrEqual(clearStart('wipe') + CLEAR_BEAT.wipe - 1e-9)
     })
@@ -129,11 +133,74 @@ feature('擦吧台：抹布只左右平移，人不會湊進去又退出來', ()
       expect(pairOut(CLEAR_BEAT.lay * PAIR_BY)).toBeCloseTo(1, 9)
       expect(PAIR_FROM).toBeGreaterThan(0)
     })
-    and('每一步一個接一個，整段 3.92 秒（抹布從腰上拿、塞回去，比憑空出現多 0.57 秒）', () => {
-      expect(CLEAR_LEN).toBeCloseTo(3.92, 9)
+    and('每一步一個接一個，整段 5.97 秒（抹布從腰上拿、塞回去，比憑空出現多 0.57 秒；醬油碟移開、放回，紙等碟子拿開才揉，多 2.05 秒）', () => {
+      expect(CLEAR_LEN).toBeCloseTo(5.97, 9)
       expect(clearAt(clearStart('wipe') - 0.01, 'wipe')).toBe(0)
       expect(clearAt(clearStart('wipe') + CLEAR_BEAT.wipe / 2, 'wipe')).toBeCloseTo(0.5, 9)
       expect(clearAt(CLEAR_LEN, 'lay')).toBeCloseTo(1, 9)
+    })
+  })
+  // (item 1421: the place's soy dish stood on the used paper as that was crumpled up and the new one laid: each went through the dish, 1.8 to 1.9
+  // cm of its 1.9, every time (tests/e2e/_lay1421.mjs: 7 of 7, both))
+  scenario('客人走了換墊紙：醬油碟先移到面前，舊紙才揉；新紙鋪平了，碟子才放回原位，再擺筷子', ({ then, and }) => {
+    then('盤子先上托盤，手才去拿醬油碟', () => { expect(clearStart('dish')).toBeGreaterThanOrEqual(clearStart('set') + CLEAR_BEAT.set - 1e-9) })
+    and('手拿到碟子以前碟子不動；放到面前以後才開始揉紙', () => {
+      for (let t = 0; t < clearStart('dish') + DISH_OFF.up; t += 0.01) expect(dishAway(t)).toBe(0)
+      expect(dishAway(clearStart('dish') + DISH_OFF.down)).toBe(1)
+      expect(CRUMPLE_AT).toBeGreaterThanOrEqual(clearStart('dish') + DISH_OFF.down - 1e-9)
+    })
+    and('揉紙、擦桌子、鋪新紙的整段時間，碟子都放在面前', () => {
+      for (let t = CRUMPLE_AT; t <= clearStart('back') + DISH_BACK.up; t += 0.01) expect(dishAway(t)).toBe(1)
+      expect(clearStart('back')).toBeGreaterThanOrEqual(clearStart('paper') + CLEAR_BEAT.paper * PAPER_BY - 1e-9)
+    })
+    and('碟子放回原位以後才擺筷子，擺筷子時碟子已經在原位', () => {
+      expect(clearStart('lay')).toBeGreaterThanOrEqual(clearStart('back') + DISH_BACK.down - 1e-9)
+      for (let t = clearStart('lay'); t <= CLEAR_LEN; t += 0.01) expect(dishAway(t)).toBe(0)
+    })
+    and('碟子在手上時是一路移過去、移回來，不會一格就跳到', () => {
+      for (const [a, b] of [[clearStart('dish') + DISH_OFF.up, clearStart('dish') + DISH_OFF.down], [clearStart('back') + DISH_BACK.up, clearStart('back') + DISH_BACK.down]]) {
+        let last = dishAway(a)
+        for (let t = a; t <= b + 1e-9; t += 0.01) { const k = dishAway(t); expect(Math.abs(k - last)).toBeLessThan(0.05); last = k }
+      }
+    })
+    and('手伸過去、移過去、收回來，每一段都看得到（至少 0.15 秒，移的那段至少 0.3 秒）', () => {
+      expect(DISH_OFF.up).toBeGreaterThanOrEqual(0.15)
+      expect(DISH_OFF.down - DISH_OFF.up).toBeGreaterThanOrEqual(0.3)
+      expect(DISH_OFF.off - DISH_OFF.down).toBeGreaterThanOrEqual(0.15)
+      expect(DISH_BACK.up).toBeGreaterThanOrEqual(0.15)
+      expect(DISH_BACK.down - DISH_BACK.up).toBeGreaterThanOrEqual(0.3)
+      expect(CLEAR_BEAT.back - DISH_BACK.down).toBeGreaterThanOrEqual(0.15)
+    })
+    and('拿碟子的手收回來以後才揉紙，紙團在抹布拿出來以前已經放上托盤', () => {
+      expect(CRUMPLE_AT).toBeCloseTo(clearStart('dish') + DISH_OFF.off, 9)
+      expect(BALL_UP_AT).toBeCloseTo(CRUMPLE_AT + CRUMPLE_S, 9)
+      expect(BALL_UP_AT + BALL_UP_S).toBeLessThanOrEqual(clearStart('cloth') + 1e-9)
+    })
+  })
+  scenario('座位上沒有醬油碟：移碟子、放回去那兩段直接跳過，不會空等', ({ then, and }) => {
+    then('走到拿碟子那一刻，直接接到揉紙；揉紙的時間不變', () => {
+      expect(clearSkip(clearStart('dish'), false, true)).toBeCloseTo(CRUMPLE_AT, 9)
+      expect(clearSkip(clearStart('dish') + DISH_OFF.up, false, true)).toBeCloseTo(CRUMPLE_AT, 9)
+      expect(clearSkip(CRUMPLE_AT + 0.1, false, true)).toBeCloseTo(CRUMPLE_AT + 0.1, 9)
+    })
+    and('新紙鋪好，直接接到擺筷子', () => {
+      expect(clearSkip(clearStart('back'), false, true)).toBeCloseTo(clearStart('lay'), 9)
+      expect(clearSkip(clearStart('back') + 0.3, false, true)).toBeCloseTo(clearStart('lay'), 9)
+    })
+    and('其他時候、或有碟子要移，時間照走', () => {
+      for (let t = 0; t <= CLEAR_LEN; t += 0.01) {
+        expect(clearSkip(t, true, true)).toBe(t)
+        const skipped = (t >= clearStart('dish') && t < CRUMPLE_AT) || (t >= clearStart('back') && t < clearStart('lay'))
+        if (!skipped) expect(clearSkip(t, false, true)).toBe(t)
+      }
+    })
+  })
+  scenario('這次不換紙（同一個位子的第二個盤子，紙剛換過）：連揉紙那段也跳過，盤子上托盤就拿抹布', ({ then, and }) => {
+    then('走到拿碟子那一刻，直接接到拿抹布', () => {
+      for (const t of [clearStart('dish'), clearStart('dish') + DISH_OFF.up, CRUMPLE_AT, BALL_UP_AT + 0.1]) expect(clearSkip(t, false, false)).toBeCloseTo(clearStart('cloth'), 9)
+    })
+    and('整段跟還沒有移碟子以前一樣長（3.92 秒）', () => {
+      expect(CLEAR_LEN - CLEAR_BEAT.dish - CLEAR_BEAT.back).toBeCloseTo(3.92, 9)
     })
   })
   scenario('走到吧台邊一次、離開一次：站的地方在椅子後面，托盤先舉過檯面再伸進去放下', ({ given, when, then, and }) => {
@@ -301,6 +368,31 @@ feature('擦吧台：抹布只左右平移，人不會湊進去又退出來', ()
       for (let i = 0; i < 600; i++) { v = passSpeed(v, left, 1 / 60); left -= v / 60 }
       expect(left).toBeGreaterThanOrEqual(-1e-3)
       expect(left).toBeLessThan(0.01)
+    })
+  })
+  // (item 1482: the used paper lifted and turned from the start of its crumpling, its customer's side rose into the chopstick rest that stands
+  // on it, 3 times in 7 (item 1421's _lay1421; 6 in 7 before the dish was moved off it))
+  scenario('揉舊紙時先在吧台上往中間收，收進一半以上才抬起來、在手裡轉成紙團（第 1482 項）', ({ given, then, and }) => {
+    given('一張 60 × 34 的墊紙，從開始揉到揉成紙團，每 0.5% 看一次', (w) => {
+      w.W = 0.6; w.D = 0.34
+      w.at = Array.from({ length: 201 }, (_, i) => ({ k: i / 200, ...crumpleAt(i / 200, newCrumple()) }))
+    })
+    then('還沒收進一半（長、寬都還有一半以上）以前，紙貼著吧台，沒抬起來、也沒轉', (w) => {
+      for (const c of w.at) if (c.sx > 0.5 || c.sz > 0.55) { expect(c.lift).toBe(0); expect(c.turn).toBe(0) }
+      expect(CRUMPLE_FLAT).toBeGreaterThanOrEqual(0.5)
+    })
+    and('揉的時候四個角一直在原本那張紙的範圍裡，不往外掃到旁邊的醬油碟、筷架', (w) => {
+      for (const c of w.at) for (const [cx, cz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        const x = (cx * c.sx * w.W) / 2, z = (cz * c.sz * w.D) / 2
+        expect(Math.abs(x * Math.cos(c.turn) - z * Math.sin(c.turn))).toBeLessThanOrEqual(w.W / 2 + 1e-9)
+        expect(Math.abs(x * Math.sin(c.turn) + z * Math.cos(c.turn))).toBeLessThanOrEqual(w.D / 2 + 1e-9)
+      }
+    })
+    and('一路越收越小，最後是一小團（長、寬都不到一成五），抬起來、轉過去', (w) => {
+      for (let i = 1; i < w.at.length; i++) expect(w.at[i].sx * w.at[i].sz).toBeLessThanOrEqual(w.at[i - 1].sx * w.at[i - 1].sz + 0.02)
+      const end = w.at[w.at.length - 1]
+      expect(end.sx).toBeLessThan(0.15); expect(end.sz).toBeLessThan(0.15)
+      expect(end.lift).toBeGreaterThan(0.02); expect(end.turn).toBeGreaterThan(0.4)
     })
   })
 })
