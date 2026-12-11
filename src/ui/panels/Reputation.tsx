@@ -167,8 +167,32 @@ function sidesText(s: ReturnType<typeof visitSides>, lang: Lang) {
   return parts.filter(([, , , v]) => v !== null).map(([zh, ja, en, v]) => `${tl(lang, zh, ja, en)}：${v}/5`).join('｜')
 }
 
-export const Reputation = memo(function Reputation({ open, lang, rating, visits, today, cash, onBuy, onClose }:
-  { open: boolean; lang: Lang; rating: Rating; visits: Visit[]; today: number; cash: number; onBuy: (pack: number) => void; onClose: () => void }) {
+/** (item 1480, the owner's 「增加一個Button為重起爐灶，加到左上介面內」) the drawer's foot, under either tab: the game started over from day 1,
+ * asked there in place first (nothing cleared on the one press); shown again as the button each time the drawer's opened (keyed by it) */
+function RestartFoot({ lang, onRestart }: { lang: Lang; onRestart: () => void }) {
+  const [sure, setSure] = useState(false)
+  const ask = (v: boolean) => { setSure(v); tabSound() }
+  return (
+    <footer className="rep-foot">
+      {sure ? (
+        <>
+          <span className="rep-foot-ask">{tl(lang, '全部清空，從第 1 天開始？', 'すべて消して 1 日目から？', 'Clear it all, from day 1?')}</span>
+          <button type="button" className="rep-foot-yes" onClick={onRestart}>{tl(lang, '確定', 'はい', 'Yes')}</button>
+          <button type="button" className="rep-foot-no" onClick={() => ask(false)}>{tl(lang, '取消', 'やめる', 'No')}</button>
+        </>
+      ) : (
+        <button type="button" className="rep-restart" onClick={() => ask(true)}
+          title={tl(lang, '資金、庫存、員工、菜單與評價都清空，從第 1 天重新開店', '資金・在庫・スタッフ・メニュー・評価を消して 1 日目から', 'Money, stock, staff, menu and reviews cleared: open again from day 1')}>
+          {tl(lang, '重起爐灶', '一からやり直す', 'Start over')}
+        </button>
+      )}
+    </footer>
+  )
+}
+
+export const Reputation = memo(function Reputation({ open, lang, rating, visits, today, cash, onBuy, onClose, onRestart }:
+  { open: boolean; lang: Lang; rating: Rating; visits: Visit[]; today: number; cash: number; onBuy: (pack: number) => void; onClose: () => void
+    onRestart: () => void }) {
   useEffect(() => {
     if (!open) return
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
@@ -376,6 +400,7 @@ export const Reputation = memo(function Reputation({ open, lang, rating, visits,
           </>
         )}
       </div>
+      <RestartFoot key={open ? 'open' : 'shut'} lang={lang} onRestart={onRestart} />
     </section>
   )
 })

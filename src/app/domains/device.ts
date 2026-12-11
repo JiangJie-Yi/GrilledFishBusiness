@@ -6,7 +6,7 @@ import { type AdminSnap, startAdminLink } from '@/ui/admin/link'
 import { DISHES } from '@/data/menu'
 import { getClock, setClock } from '@/ui/kit/clockStore'
 import { CAPITAL } from '@/game/money/economy'
-import { nameIn, tl, type Lang } from '@/data/i18n'
+import { nameIn, tl, UI, type Lang } from '@/data/i18n'
 import { CANDIDATES } from '@/game/staff/hiring'
 import { HOUSE_STAFF, personName } from '@/data/people'
 import { traysAt } from '@/game/service/tableware'
@@ -15,7 +15,9 @@ import type { Role } from '@/data/staff'
 import { SPEAKERS, CREW_ROLES } from '@/game/world/shopState'
 import { setVoices } from '@/game/world/speechPace'
 import { LINES } from '@/data/lines'
-import { type Saved, SAVED } from '@/app/saved'
+import { type Saved, SAVED, SAVED_FROM, SAVING, GAME_KEY } from '@/app/saved'
+import { keptForSave } from '@/game/system/resume'
+import { hhmm } from '@/game/world/clock'
 import { setEditLang } from '@/shops/grill/edit'
 import type { ChatCore } from '@/app/core/chat'
 import type { KitchenCore } from '@/app/core/kitchen'
@@ -25,20 +27,20 @@ import type { OwnerTillPart } from './ownerTill'
 import type { MoneyCore } from '@/app/core/money'
 import type { DayLogPart } from './dayLog'
 import type { GuestsPart } from './guests'
-import type { TastingPart } from './tasting'
 import type { StaffPart } from './staff'
+import type { GuidePart } from './guide'
 
-export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: ShopCore, kitchenCore: KitchenCore, tastingPart: TastingPart, panelsPart: PanelsPart, dayLogPart: DayLogPart, staffPart: StaffPart, guestsPart: GuestsPart, ownerTillPart: OwnerTillPart) {
+export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: ShopCore, kitchenCore: KitchenCore, panelsPart: PanelsPart, dayLogPart: DayLogPart, staffPart: StaffPart, guestsPart: GuestsPart, ownerTillPart: OwnerTillPart, guidePart: GuidePart) {
   const { chat, lang, langRef, phoneRef, say, setLang, talk } = chatCore
-  const { cash, ledger, menuBy } = moneyCore
-  const { ai, hired, hiredOf, shopRating, shopReviews, shopVisits, staffOf } = shopCore
-  const { active, fresh, lots, ordersBy, stock } = kitchenCore
-  const { notes } = tastingPart
+  const { cash, days, ledger, menuBy } = moneyCore
+  const { ai, auto, hired, hiredOf, shopRating, shopReviews, shopVisits, staffOf } = shopCore
+  const { active, ordersBy } = kitchenCore
   const { setSpeed, speed } = panelsPart
   const { dayLog } = dayLogPart
   const { rolls } = staffPart
   const { guestsRef } = guestsPart
-  const { opened, owner } = ownerTillPart
+  const { owner, saveRef } = ownerTillPart
+  const { tipPut } = guidePart
   // the browser dropped the WebGL context (a phone out of GPU memory)
   const [glLost, setGlLost] = useState(false)
   const reducedMotion = usePrefersReducedMotion()
@@ -103,16 +105,53 @@ export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
     return () => { LATE_GRIPE.add = add }
   }, [talk, lang])
   langRef.current = lang
-  // (what's kept if the 3D view is lost: read from here the moment it happens)
-  const resumeRef = useRef<() => Omit<Saved, 'v'>>(() => ({ ledger, stock, hired, notes, owner, opened, fresh, lots }))
-  resumeRef.current = () => ({ ledger, stock, hired, notes, owner, opened, fresh, lots, menuBy, clock: getClock(), lang, candidates: CANDIDATES, rolls,
-    till: { drawer: TILL_CASH.drawer } })
+  // (the game as it is now, kept as it goes between visits (item 1480) and the moment the 3D view is lost: ownerTill's (the books, the stock,
+  // the staff and their feelings for each other, the rent paid) with the menus, the clock, the language, the applicants, the till's drawer,
+  // the auto-run, the customers counted, the shop open or not, and the day the day's tip was put off (not asked again that day for a reload))
+  const resumeRef = useRef<() => Omit<Saved, 'v'>>(() => saveRef.current)
+  resumeRef.current = () => ({ ...saveRef.current, menuBy, clock: getClock(), lang, candidates: CANDIDATES, rolls, till: { drawer: TILL_CASH.drawer },
+    auto, served: days, open: ai, tipPut })
+  // (kept every few seconds and as the page is left or hidden: a reload, a closed tab, the browser shut all go on from here (item 1480); not
+  // once the game's being started over (SAVING), or the old game would be written back over the new)
+  useEffect(() => {
+    const write = () => {
+      if (SAVING.off) return
+      try { localStorage.setItem(GAME_KEY, keptForSave(resumeRef.current(), Date.now())) } catch { /* (storage full or blocked: not kept) */ }
+    }
+    const hidden = () => { if (document.visibilityState === 'hidden') write() }
+    const id = window.setInterval(write, 4000)
+    window.addEventListener('pagehide', write)
+    document.addEventListener('visibilitychange', hidden)
+    return () => {
+      window.clearInterval(id)
+      window.removeEventListener('pagehide', write)
+      document.removeEventListener('visibilitychange', hidden)
+    }
+  }, [])
   const lostTimer = useRef(0)
-  // (brought back after it was lost: said so, once)
+  // (brought back after it was lost, or a visit going on from the last (item 1480): said so, once; the last with the day and the time. Said
+  // once the loading veil's gone, a moment on (said 1.5 s in, under the veil, it had gone again before it could be read), and the card at the
+  // foot of the screen put away (the day's tip, the guide: drawn over the stage, the line was under it); not past two minutes)
   useEffect(() => {
     if (!SAVED) return
-    const t = window.setTimeout(() => say(tl(SAVED?.lang ?? 'zh', '3D 畫面中斷後重新載入了，接著剛才的進度', '3D 画面が途切れたので読み込み直しました。続きからです',
-      'The 3D view was reloaded after it dropped out: carrying on where you were')), 1500)
+    const l = SAVED?.lang ?? 'zh'
+    // (the shop was open, and isn't now: the day's opening isn't done over by itself (its books for the closing sheet, the staff's day, the rent
+    // are the opening's), so it's said how to open it again; the auto-run opens it itself)
+    const shut = SAVED?.open && !SAVED?.auto ? tl(l, `。店先關著，按「${UI.zh.shopClosed}」再開門`, `。店は閉めてあります：「${UI.ja.shopClosed}」で開店`, `. The shop's shut for now: press its ${UI.en.shopClosed} button to open`) : ''
+    // (the day and the time as it's said, the clock's at the top right: the tip card may have been up a while)
+    const line = () => {
+      const c = getClock(), day = String(c.day), time = hhmm(c.minute)
+      return SAVED_FROM.how === 'lost'
+        ? tl(l, '3D 畫面中斷後重新載入了，接著剛才的進度', '3D 画面が途切れたので読み込み直しました。続きからです', 'The 3D view was reloaded after it dropped out: carrying on where you were') + shut
+        : tl(l, `接著上次的進度：第 ${day} 天 ${time}`, `前回の続きから：${day} 日目 ${time}`, `Carrying on from last time: day ${day}, ${time}`) + shut
+    }
+    let t = 0
+    const until = performance.now() + 120_000
+    const check = () => {
+      if (performance.now() > until) return
+      t = document.querySelector('.loading-screen, .guide-card') ? window.setTimeout(check, 300) : window.setTimeout(() => say(line()), 600)
+    }
+    t = window.setTimeout(check, 1500)
     // (its timer let go with the page: left running, it spoke twice where the effect's run twice (development))
     return () => window.clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
