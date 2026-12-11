@@ -17,9 +17,10 @@ import { kitchenOf, aisleCornerOf, aisleOf, FIGURES, KITCHEN_ROUTE, ALONG, staff
 import { whenWarm } from '@/scene/render/Prewarm'
 import { fromBar, toBar, floorAt, CHEF_AT, CHEF_YAW, BOSS_SCALE, BOSS_AISLE, BOSS_WALK, HEARTH_ZONES } from './kitchen'
 import { WALK_IJ } from './hearthGuard'
+import { roundClear } from '@/game/staff/roundClear'
 import { BED, doorStepY, soleUp } from '@/game/staff/doorSteps'
 import { FOLD_BACK } from '@/game/staff/futonBow'
-import { quiltLength } from '@/game/staff/sleepQuilt'
+import { QUILT_RISE, QUILT_UNDER, quiltLength, quiltRiseBy } from '@/game/staff/sleepQuilt'
 import { CASHIER_TURN } from './crew'
 
 /**
@@ -230,7 +231,11 @@ function futonFits(f: FloorMap, u: number, v: number, du: number, dv: number, ke
   // way onto it is over the step he stood on before)
   const nu = u + du * (half + FOLD_BACK * GRILL_SCALE), nv = v + dv * (half + FOLD_BACK * GRILL_SCALE)
   if (f.taken(nu - STAND_CLEAR, nu + STAND_CLEAR, nv - STAND_CLEAR, nv + STAND_CLEAR)) return null
-  const m = f.at(u, v), before = f.at(bu, bv)
+  // (item 1475, the owner's 「不准穿模」: and as far round where he stands off its head, the same step back (FOLD_BACK): he lays it out from
+  // there of a night and steps on there (game/staff/layFromHead); its foot's spots are where he gets off and folds it of a morning)
+  const hu = u - du * (half + FOLD_BACK * GRILL_SCALE), hv = v - dv * (half + FOLD_BACK * GRILL_SCALE)
+  if (f.taken(hu - STAND_CLEAR, hu + STAND_CLEAR, hv - STAND_CLEAR, hv + STAND_CLEAR)) return null
+  const m = f.at(u, v), before = f.at(bu, bv), off = f.at(hu, hv)
   // (and that spot clear up to his height (the shop's map, his: item 652, the Tester window's: laid by the side counter, he stood up to fold it
   // under its top, 1.2 m up, and through a stool's seat going back); item 1287: and where he stands, as far round)
   if (tall) {
@@ -240,11 +245,13 @@ function futonFits(f: FloorMap, u: number, v: number, du: number, dv: number, ke
     if (tall.taken(su - STAND_CLEAR, su + STAND_CLEAR, sv - STAND_CLEAR, sv + STAND_CLEAR)) return null
     const n = f.at(nu, nv).sub(tall.at(0, 0)), nu2 = n.dot(tall.U), nv2 = n.dot(tall.V)
     if (tall.taken(nu2 - STAND_CLEAR, nu2 + STAND_CLEAR, nv2 - STAND_CLEAR, nv2 + STAND_CLEAR)) return null
+    const h = off.clone().sub(tall.at(0, 0)), hu2 = h.dot(tall.U), hv2 = h.dot(tall.V)
+    if (tall.taken(hu2 - STAND_CLEAR, hu2 + STAND_CLEAR, hv2 - STAND_CLEAR, hv2 + STAND_CLEAR)) return null
   }
   const corners = [-1, 1].flatMap((su) => [-1, 1].map((sv) => f.at(u + su * eu, v + sv * ev)))
-  if (![m, ...corners, before].every(f.inRoom)) return null
+  if (![m, ...corners, before, off].every(f.inRoom)) return null
   const lv = f.level(m)
-  if (!corners.every((q) => f.level(q) === lv) || f.level(before) !== lv) return null
+  if (!corners.every((q) => f.level(q) === lv) || f.level(before) !== lv || f.level(off) !== lv) return null
   return { foot: f.at(u + du * half, v + dv * half), head: f.at(u - du * half, v - dv * half), before }
 }
 /** what the boss's way to bed goes by, found in one walk round the scene (item 543: a walk round it for each, eight thousand things a walk) */
@@ -295,6 +302,11 @@ function bedFinds(scene: THREE.Object3D): BedFinds {
 /** (item 1213) how far behind the till chair's seat the cashier's place is (crew's crewPlaces: half the till's depth and 0.5 back from its
  * middle, the chair 0.7 back; the till's frame, measured 0.42 m behind it in the world, tests/e2e/_till1213cashier.mjs) */
 const TILL_BEHIND = 0.21
+/** (item 1476) the band his hands are in, over the room's floor (the world's): the shop's floor map again of only what's there, for what
+ * they'd sweep through as he turns where he stands, not the kitchen's floor (a step up, its edge the kitchen's whole length on the map from
+ * the floor up: past the till counter's end there was nowhere to turn) nor a mat on it. His hands' middles were 0.58 to 1.03 over the room's
+ * floor walking home after the keys (tests/e2e/_trips1476.mjs) */
+const HANDS_BAND = [0.225 * GRILL_SCALE, 0.75 * GRILL_SCALE] as const
 /** (item 1204) how far apart the points of his way out to the cat are, from the aisle on (the bar's units); (item 1430) and how many times as
  * close together where he's going up or down, so his height between them's as his round bottom rests there */
 const CAT_STEP = 0.05, CAT_FINE = 4
@@ -370,7 +382,9 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
       // he comes, round all that's there on the shop's map (roomWay, A*), else straight (item 652, the Tester window's: the futon laid by the
       // side counter, straight from the aisle's corner went through its stools and under its top))
       // (item 1378: a step further back (FOLD_BACK), as Boss's `off` now: 0.14 off it, bowed over it, his belly went into the folded stack)
-      const stand = foot.clone().lerp(head, -FOLD_BACK / FUTON.L)
+      // (item 1475, the owner's 「不准穿模」: off its head, not its foot: he lays it out from there and steps on there, over nothing of it (from
+      // its foot, over the quilt folded there, his hips went 16 cm through it); his ways come from that side of it anyway)
+      const stand = head.clone().lerp(foot, -FOLD_BACK / FUTON.L)
       const roundTo = (from: THREE.Vector3, to: THREE.Vector3) => {
         const a = g.localToWorld(onFloor(from)), b = g.localToWorld(onFloor(to))
         const w = roomWay(a, b)
@@ -565,6 +579,8 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
     // again after edit mode's changed something), so where he's to come down is known the moment he's let go: worked out then, round where
     // he was let go, he stood there a quarter to half a second (some seconds on a slower laptop), in the serving counter or the low rack)
     let shopMap: FloorMap | null = null, mapJob = 0, mapRaf = 0, mapLater = 0
+    // (item 1476: and the same floor's of only what's at his hands' height (HANDS_BAND), made after it)
+    let handsMap: FloorMap | null = null
     const buildShopMap = () => {
       const g = ref.current
       if (!g) return
@@ -602,6 +618,12 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
           wk.reach = reachOf(wk, ref.current)
           walk = wk
           if (import.meta.env.DEV) Object.assign(window, { __mapTimes: { start: mapStart, made: t1, reachMs: performance.now() - t1 } })
+          // (item 1476: then the one at his hands' height, a step a frame as this was)
+          const t2 = performance.now()
+          stepped(floorMapSteps(meshesNow(), g, centre, centre.y, R, HANDS_BAND[1], HANDS_BAND[0]), (hm) => {
+            handsMap = hm
+            if (import.meta.env.DEV) Object.assign(window, { __handsMapTimes: { start: t2, made: performance.now() } })
+          })
         })
       })
       // (item 629: and, the editor's map of the ways shown, the floor at a body's middle height first: what a way goes through, named
@@ -661,7 +683,7 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
       const sig = floorSig()
       if (sig.every((v, k) => v === lastSig[k])) return
       lastSig = sig
-      dropMeshes = null; shopMap = null; walk = null; mapJob++
+      dropMeshes = null; shopMap = null; walk = null; handsMap = null; mapJob++
       // (the map of what a way goes through let go of with its functions, the dev check's too: its squares' meshes (a quarter of a megabyte)
       // kept by nothing once the paths' map is put away (the Optimization window's))
       FLOOR_CHECK.inSomething = null; FLOOR_CHECK.pieceAt = null; FLOOR_CHECK.ver++
@@ -750,6 +772,22 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
       if (!f || !g) return false
       const d = WALK_IJ.copy(w).sub(walk!.o), u = d.dot(f.U), v = d.dot(f.V)
       return !f.taken(u - half, u + half, v - half, v + half) && f.inRoom(w) && !inGenkan(GRILL_COUNTERS, toBar(g.worldToLocal(WALK_IJ.copy(w))))
+    }
+    // (item 1476: whether he'd stand clear there, round as he is (his body; what's before him, his hands drawn in or the cat's plate): for
+    // him stepping aside for one coming by)
+    BOSS_BED.round = (w, r) => {
+      const f = walk?.f, g = ref.current
+      if (!f || !g) return false
+      const d = WALK_IJ.copy(w).sub(walk!.o), u = d.dot(f.U), v = d.dot(f.V)
+      return roundClear(f.taken, u, v, r) && f.inRoom(w) && !inGenkan(GRILL_COUNTERS, toBar(g.worldToLocal(WALK_IJ.copy(w))))
+    }
+    // (item 1476: whether something stands there at his hands' height: on the map of that band once it's made (the same middle, the same
+    // squares), the shop's floor map till then)
+    BOSS_BED.handsTaken = (w, half) => {
+      const wk = walk, f = handsMap ?? wk?.f
+      if (!f || !wk) return false
+      const d = WALK_IJ.copy(w).sub(wk.o), u = d.dot(f.U), v = d.dot(f.V)
+      return f.taken(u - half, u + half, v - half, v + half)
     }
     // (item 676: whether something stands there, the genkan and the room's edge not asked about: the customers' hands as they walk by)
     BOSS_BED.taken = (w, half) => {
@@ -1063,7 +1101,7 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
       else OWNER_WAY.hands = null
       return path ? [fromGrill.clone(), ...path.slice(1).map(onFloor)] : null
     }
-    return () => { BOSS_BED.way = null; BOSS_BED.frame = null; BOSS_BED.drop = null; BOSS_BED.home = null; BOSS_BED.clear = null; BOSS_BED.taken = null; BOSS_BED.route = null; BOSS_BED.till = null; BOSS_BED.cat = null; unsub(); unwarm(); mapJob++; cancelAnimationFrame(mapRaf); window.clearTimeout(mapLater); FLOOR_CHECK.inSomething = null; FLOOR_CHECK.pieceAt = null; if (import.meta.env.DEV) Object.assign(FLOOR_CHECK, { meshAt: null }) }
+    return () => { BOSS_BED.way = null; BOSS_BED.frame = null; BOSS_BED.drop = null; BOSS_BED.home = null; BOSS_BED.clear = null; BOSS_BED.taken = null; BOSS_BED.round = null; BOSS_BED.handsTaken = null; BOSS_BED.route = null; BOSS_BED.till = null; BOSS_BED.cat = null; unsub(); unwarm(); mapJob++; cancelAnimationFrame(mapRaf); window.clearTimeout(mapLater); FLOOR_CHECK.inSomething = null; FLOOR_CHECK.pieceAt = null; if (import.meta.env.DEV) Object.assign(FLOOR_CHECK, { meshAt: null }) }
   }, [scene])
   return <group ref={ref} />
 })
@@ -1077,6 +1115,19 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
 /** (item 1364) the pillow onto the folded stack: how far in from the quilt's fold's end it sits, how far it presses into it (the model's own
  * units); the quilt's height as folded (of as it lies over him); up by this far through the fold, over onto it from this far on */
 const PILLOW_FOLD = { inset: 0.01, sink: 0.003, squash: 0.35, upBy: 0.5, overFrom: 0.4 }
+/** (item 1475) the quilt's raised middle and its end drawn back (game/staff/sleepQuilt's QUILT_RISE) as two morphs of its shape (its own
+ * frame: up its y, along it its z from its foot, across it its x): raised (as far as he's under it: quiltRiseBy), drawn back */
+function quiltRise(g: THREE.BufferGeometry, q = QUILT_RISE) {
+  const p = g.attributes.position, box = new THREE.Box3().setFromBufferAttribute(p as THREE.BufferAttribute)
+  const half = Math.max(-box.min.x, box.max.x) || 1, len = box.max.z - box.min.z || 1
+  const up = new Float32Array(p.count * 3), back = new Float32Array(p.count * 3)
+  for (let i = 0; i < p.count; i++) {
+    const along = (p.getZ(i) - box.min.z) / len, across = Math.abs(p.getX(i)) / half
+    up[i * 3 + 1] = q.up * THREE.MathUtils.smoothstep(along, q.from, q.full) * (1 - THREE.MathUtils.smoothstep(across, q.flat, q.edge))
+    back[i * 3 + 2] = -q.back * THREE.MathUtils.smoothstep(along, q.full, 1) * (1 - THREE.MathUtils.smoothstep(across, q.bflat, q.bedge))
+  }
+  return [new THREE.Float32BufferAttribute(up, 3), new THREE.Float32BufferAttribute(back, 3)]
+}
 const FUTON_URL = import.meta.env.BASE_URL + 'models/futon.glb'
 useGLTF.preload(FUTON_URL)
 export const BossFuton = memo(function BossFuton() {
@@ -1094,6 +1145,13 @@ export const BossFuton = memo(function BossFuton() {
       m.material = t
       m.receiveShadow = true
     })
+    // (item 1475: the quilt's raised middle and its end drawn back, shapes of its own (the loaded model's left as it is), there before its ink
+    // line's made, to bend it)
+    const km = r.getObjectByName('FutonKake') as THREE.Mesh
+    km.geometry = km.geometry.clone()
+    km.geometry.morphAttributes.position = quiltRise(km.geometry)
+    km.geometry.morphTargetsRelative = true
+    km.updateMorphTargets()
     inkModel(r, () => false, { width: 0.0009, weld: true })
     const kake = r.getObjectByName('FutonKake')!, shiki = r.getObjectByName('FutonShiki')!
     // (item 1364: hugged, the quilt's fold pressed in at its sides to the mattress's width (it hangs out past them): carried through the staff's
@@ -1121,7 +1179,10 @@ export const BossFuton = memo(function BossFuton() {
       if (!Number.isFinite(under)) under = kBox.max.y
     }
     const stackY = under * PILLOW_FOLD.squash + (2 / 3) * FUTON.top * 1.6 + pDown - PILLOW_FOLD.sink
-    return { r, shiki, kake, pillow, hugX, stackZ, stackY,
+    // (item 1475: laid out from its head, how long the mattress is spread out and the quilt folded (a third of it, sleepQuilt's quiltLength
+    // uncovered), the model's own units)
+    const sBox = new THREE.Box3().setFromObject(shiki), mLen = sBox.max.z - shiki.position.z, qLen = quiltLength(0) * kBox.max.z
+    return { r, shiki, kake, pillow, hugX, stackZ, stackY, shikiZ: shiki.position.z, mLen, qLen,
       pillowAt: pillow.position.clone(), kakeMap: ((kake as THREE.Mesh).material as THREE.MeshToonMaterial)?.map ?? null }
   }, [gltf])
   const g = useRef<THREE.Group>(null)
@@ -1143,6 +1204,11 @@ export const BossFuton = memo(function BossFuton() {
     const fold = ease(Math.min(1, f.fold))
     const len = (1 / 3 + (2 / 3) * ease(f.unroll)) * (1 - fold * (2 / 3))
     parts.shiki.scale.set(1, 1 + (1 - len) * 1.6, len)
+    // (item 1475, the owner's 「不准穿模」: laid out from its head end (`head`: he stands off its head to spread it and steps on there, the
+    // quilt's fold at its foot already in his way), spread from there along to its foot: what's of it shown up to its head, and the quilt's
+    // fold going along with the spreading end, from the near end of the stack as it comes to lie at its foot)
+    const from = f.head ? 1 - len : 0
+    parts.shiki.position.z = parts.shikiZ + from * parts.mLen
     // (the quilt: folded at its foot on the mattress till it's pulled up over him (cover), its swell rising as it goes; back to its fold in
     // the morning as he throws it back)
     const cv = ease(f.cover) * (1 - fold)
@@ -1151,17 +1217,22 @@ export const BossFuton = memo(function BossFuton() {
     // length, half pulled up it was half his height, and his shirt and his hands came out through its top)
     // (item 1398, the owner's 「睡覺棉被可蓋住下巴」: and as long as it comes up over his chin (game/staff/sleepQuilt), its foot where it was:
     // at its own length it stopped at his neck, the mattress seen between it and his chin from over him)
-    parts.kake.scale.set(1 - (1 - parts.hugX) * (f.hug || 0), PILLOW_FOLD.squash + (1 - PILLOW_FOLD.squash) * ease(Math.min(1, cv / 0.2)), quiltLength(cv))
+    const opened = ease(Math.min(1, cv / 0.2))
+    parts.kake.scale.set(1 - (1 - parts.hugX) * (f.hug || 0), PILLOW_FOLD.squash + (1 - PILLOW_FOLD.squash) * opened, quiltLength(cv))
+    // (item 1475: its middle raised over him and its end drawn back as it's opened out (QUILT_RISE); folded, none of it (the pillow's put on
+    // its fold); its middle up and down with his breath and his stirring under it (quiltRiseBy))
+    const km = parts.kake as THREE.Mesh
+    if (km.morphTargetInfluences) { km.morphTargetInfluences[0] = opened * quiltRiseBy(QUILT_UNDER); km.morphTargetInfluences[1] = opened }
     // (its picture as long as what's shown of it, its head's band at its head (item 474, the owner's 「棉被被拉開的時候破圖了」: shortened, the
     // whole picture was squeezed into it, the crosses a third their size and running, as it was pulled up over him))
     if (parts.kakeMap) { parts.kakeMap.repeat.set(1, kl); parts.kakeMap.offset.set(0, 1 - kl) }
-    parts.kake.position.set(0, (1 - len) * FUTON.top * 1.6, 0)
+    parts.kake.position.set(0, (1 - len) * FUTON.top * 1.6, f.head ? (parts.mLen - parts.qLen) * Math.min(1, from * 1.5) : 0)
     // (the pillow: dropped at its head, a little bounce; on the folded stack in the morning: item 1364, up first, then over onto the quilt's
     // fold (along it at once it went in through the fold's end))
     const pk = ease(f.pillow)
     parts.pillow.visible = pk > 0
     const up = ease(Math.min(1, fold / PILLOW_FOLD.upBy)), over = ease(Math.max(0, (fold - PILLOW_FOLD.overFrom) / (1 - PILLOW_FOLD.overFrom)))
-    const pz = parts.pillowAt.z * len * (1 - over) + parts.stackZ * over
+    const pz = parts.pillowAt.z * len * (1 - over) + parts.stackZ * over + from * parts.mLen
     parts.pillow.position.set(parts.pillowAt.x, parts.pillowAt.y + (1 - pk) * 0.25 + Math.sin(pk * Math.PI) * 0.03 + (parts.stackY - parts.pillowAt.y) * up, pz)
   })
   return <group ref={g} visible={false} name="boss-futon"><primitive object={parts.r} /></group>

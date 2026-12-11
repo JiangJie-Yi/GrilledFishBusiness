@@ -123,9 +123,11 @@ const towards = (v: number, keep: number, late: number, dt: number) => Math.min(
 /**
  * A frame of it: he's at (x, z), his right hand's side toward (rx, rz) (a unit long), his hands `free` or with something in them (then neither's
  * wanted in: they're where that has them); `own`, his own way across the kitchen; `before`, they're before him as it is, at the fire: setting off
- * along his own way with them so, they're in at once (let down first, and drawn in again as he turned, the one was in the cook table's side)
+ * along his own way with them so, they're in at once (let down first, and drawn in again as he turned, the one was in the cook table's side);
+ * `squeeze` (item 1476), he's stepped aside off his way for one coming by (or is stepping aside, or back onto it): both drawn in before his
+ * belly, clear of what's beside him there and of the one going by
  */
-export function stepGateHands(h: GateHands, lanes: readonly GateLane[], x: number, z: number, rx: number, rz: number, free: boolean, dt: number, own: HandWay | null = null, before = false) {
+export function stepGateHands(h: GateHands, lanes: readonly GateLane[], x: number, z: number, rx: number, rz: number, free: boolean, dt: number, own: HandWay | null = null, before = false, squeeze = false) {
   if (dt <= 0) return
   const stood = Math.hypot(h.vx, h.vz) <= STOOD
   const dx = x - h.x, dz = z - h.z, walked = dx * dx + dz * dz < LEAP * LEAP
@@ -170,6 +172,8 @@ export function stepGateHands(h: GateHands, lanes: readonly GateLane[], x: numbe
     const door = w & DOOR ? (lane.gap - ((x - lane.x) * lane.offX + (z - lane.z) * lane.offZ)) / OVER.before : 0
     over = Math.min(OVER.most, Math.max(-OVER.most, door * (1 - Math.abs(turn)) - turn * OVER.turned)) * Math.sign(side)
   }
+  // (item 1476: stepped aside, both in, as if beside him: hanging, stood aside off his way his hand was in what was by him there)
+  if (free && squeeze) { want |= RIGHT | LEFT; here |= RIGHT | LEFT }
   // (let down from where they were, and neither of them in, it doesn't show)
   if (want) h.over = h.r + h.l > 0 ? h.over + (over - h.over) * Math.min(1, dt * OVER.rate) : over
   // (the doorway wants both)

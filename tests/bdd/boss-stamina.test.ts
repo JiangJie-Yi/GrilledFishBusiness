@@ -35,13 +35,14 @@ feature('老闆的體力：營業時會累、休息會回來，累了在一樓�
     and('還沒睡夠，店要開了或有人要用火爐，也會起來', (w) => { expect(wakesUp(w.f, true)).toBe(true) })
   })
 
-  scenario('打地舖的順序：攤開墊被、放枕頭、躺下、蓋被，然後睡著', ({ then, and }) => {
+  // (item 1475: laid out from its head, he walks on along it from there (the pillow's put down behind him as he goes): no beat of its own)
+  scenario('打地舖的順序：攤開墊被、走上去、躺下、蓋被，然後睡著', ({ then, and }) => {
     then('一開始在攤墊被', () => { expect(layBeat(0.2).phase).toBe('unroll') })
-    and('依序放枕頭、躺下、蓋被', () => {
+    and('依序走上去、躺下、蓋被', () => {
       // (each a little into its own time, by LAY_S: items 1110, 1111 made lying down a breath longer)
-      expect(layBeat(LAY_S.unroll + 0.2).phase).toBe('pillow')
-      expect(layBeat(LAY_S.unroll + LAY_S.pillow + 0.2).phase).toBe('lie')
-      expect(layBeat(LAY_S.unroll + LAY_S.pillow + LAY_S.lie + 0.2).phase).toBe('cover')
+      expect(layBeat(LAY_S.unroll + 0.2).phase).toBe('step')
+      expect(layBeat(LAY_S.unroll + LAY_S.step + 0.2).phase).toBe('lie')
+      expect(layBeat(LAY_S.unroll + LAY_S.step + LAY_S.lie + 0.2).phase).toBe('cover')
     })
     and('都做完就睡著', () => { expect(layBeat(LAY_TOTAL + 0.01)).toEqual({ phase: 'asleep', k: 1 }) })
   })

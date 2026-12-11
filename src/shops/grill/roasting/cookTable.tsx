@@ -17,11 +17,12 @@ import { IRONS } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
 import { setTip } from '@/scene/interact/hoverTip'
 import { ColdMist } from '@/scene/effects/ColdMist'
-import { CUBBY_KICK, CUBBY_OPEN, askPantry, shutPantry, tipOver, ALONG, handOver, KITCHEN_FOLK, GRILL_OFFSET, KITCHEN_DROP, LAY, CUBBY, CUBBY2, CUBBY_FLOOR_Y, CUBBY_SHELF_Y, COOK_NOTCH, SOUS_NOTCH, SOUS_STAND_IN } from '@/shops/grill/bar'
+import { CUBBY_HELD, CUBBY_SWING, CUBBY_OPEN, askPantry, shutPantry, tipOver, ALONG, handOver, KITCHEN_FOLK, GRILL_OFFSET, KITCHEN_DROP, LAY, CUBBY, CUBBY2, CUBBY_FLOOR_Y, CUBBY_SHELF_Y, COOK_NOTCH, SOUS_NOTCH, SOUS_STAND_IN } from '@/shops/grill/bar'
 import { SIZZLE_AT } from './tuning'
 import { COOK_TABLE_WOOD, COOK_PANEL_WOOD, KICK_H, TABLE_T, TABLE_ROUND, TABLE_OUT, COOK_MARBLE, panelBox, KITCHEN_FLOOR, quadSlab, barBrassOf } from './common'
 import { COOK_TABLE, COOK_TABLE_PARTS, KITCHEN_FLOOR_Y } from './kitchen'
 import { HearthGuard } from './hearthGuard'
+import { cubbyRoom } from './crew'
 
 /**
  * The two recesses in the cook table's body (the owner's notch at its front, the third cook's bay at its end) shaded inside, under the top's
@@ -429,7 +430,9 @@ const CUBBY_LAMP = 3.2
 const CUBBY_IN = 0.15
 const CUBBY_SPILL = 0.15
 /** how far a leaf swings open (a little past square) */
-const LEAF_SWING = 1.75
+const LEAF_SWING = CUBBY_SWING
+/** (item 1379) how long a door's still the second cook's after he last said he has it (ms of the wall's clock) */
+const HELD_LAPSE = 250
 /** how near someone's middle may come to where a cupboard's doors swing (a body's half-width and a little), and how far ahead of a walker
  * that's looked for (seconds of their way: the doors swing shut in less) */
 const DOOR_ROOM = 0.35
@@ -481,8 +484,12 @@ function CubbyDoors({ along: [a0, a1], hinge, front = COOK_TABLE.lay[1] - 0.11, 
     for (const sd of leaves) if (fromSwing((x - sd * span / 2) * -sd, z, W) < DOOR_ROOM) return true
     return false
   }
-  useFrame((_, dt) => {
+  // (item 1379: how far each leaf may open, clear of what stands on the floor before it (crew's cubbyRoom: the left one's sacks); the right
+  // one's nothing stands before)
+  const room = useRef<readonly number[]>([LEAF_SWING, LEAF_SWING])
+  useFrame(({ scene }, dt) => {
     const s = st.current
+    if (side === 'left' && s.kept && s.k < 0.05) room.current = cubbyRoom(scene)
     if (frame.current && (s.k > 0.01 || s.kept)) {
       inv.copy(frame.current.matrixWorld).invert()
       // (anyone stood or passing in front, where the doors swing, where they are or where they'll be a moment on at the pace they're going:
@@ -505,20 +512,24 @@ function CubbyDoors({ along: [a0, a1], hinge, front = COOK_TABLE.lay[1] - 0.11, 
       s.blocked = false
       seen.clear()
     }
-    // (the chef reaching in: part way open a moment, whoever's before them (he is))
-    const want = performance.now() - CUBBY_KICK[side] < 1500 ? 0.6 : !s.blocked && s.kept ? 1 : 0
+    // (item 1379: one of them in the second cook's hand as he takes something out (CUBBY_HELD), where his hand has it; before, the chef's
+    // coming to it opened both part way by themselves for a second and a half of the wall's clock)
+    const held = CUBBY_HELD[side], hk = held.leaf >= 0 && performance.now() - held.at < HELD_LAPSE ? held.k : -1
+    if (hk < 0) held.leaf = -1
+    const want = !s.blocked && s.kept ? 1 : 0
     s.k += (want - s.k) * Math.min(1, tick(dt) * (s.blocked ? 16 : 5))
     // (heard as its doors come open and as they meet again: a fridge's seal, quieter than the drinks fridges' (under the table, smaller doors))
-    const opened = s.k > 0.05
+    const opened = s.k > 0.05 || hk > 0.05
     if (opened !== CUBBY_OPEN[side] && frame.current) coolerDoorSound(opened, heard(frame.current.getWorldPosition(SIZZLE_AT)).near * 0.55)
     CUBBY_OPEN[side] = opened
     // (each door about its hinge at its outer edge, its free edge swinging out toward the cook, a little past square)
     const e = s.k * s.k * (3 - 2 * s.k)
-    doors.current.forEach((d, i) => { if (d) d.rotation.y = leaves[i] * e * LEAF_SWING })
+    doors.current.forEach((d, i) => { if (d) d.rotation.y = leaves[i] * (i === held.leaf ? hk * LEAF_SWING : e * Math.min(LEAF_SWING, room.current[i] ?? LEAF_SWING)) })
     // (glass-fronted, its light's always on, a little brighter with its doors open)
-    if (lamp.current) lamp.current.intensity = (0.55 + 0.45 * e) * CUBBY_LAMP
+    const open = Math.max(e, hk)
+    if (lamp.current) lamp.current.intensity = (0.55 + 0.45 * open) * CUBBY_LAMP
     strip.current?.color.copy(STRIP_ON)
-    cold.current = e
+    cold.current = open
   })
   // (a fridge's: 冷藏櫃門, the owner's name for them)
   const tip = () => setTip({ title: lit ? '冷藏櫃門' : '櫃門', hint: st.current.blocked ? '前面有人，打不開' : st.current.kept ? '點一下關上' : '點一下打開' })
@@ -527,7 +538,7 @@ function CubbyDoors({ along: [a0, a1], hinge, front = COOK_TABLE.lay[1] - 0.11, 
     tip()
   }
   return (
-    <group ref={frame} position={mid} rotation-y={Math.atan2(-ALONG.z, ALONG.x)}>
+    <group ref={frame} name={`cubby-doors-${side}`} position={mid} rotation-y={Math.atan2(-ALONG.z, ALONG.x)}>
       {lit && (
         <>
           <mesh name={`CubbyStrip-${side}`} position={[0, top - 0.007, -0.045]}>
@@ -577,7 +588,7 @@ function CubbyDoors({ along: [a0, a1], hinge, front = COOK_TABLE.lay[1] - 0.11, 
         </>
       )}
       {leaves.map((sd, i) => (
-        <group key={i} ref={(g) => { doors.current[i] = g }} position={[sd * span / 2, 0, 0.0125]}
+        <group key={i} ref={(g) => { doors.current[i] = g }} name={`cubby-leaf-${side}-${i}`} position={[sd * span / 2, 0, 0.0125]}
           onClick={(e) => {
             e.stopPropagation()
             if (getEdit().on) return
@@ -612,7 +623,8 @@ function CubbyDoors({ along: [a0, a1], hinge, front = COOK_TABLE.lay[1] - 0.11, 
             </StaticBatch>
           </group>
           {/* (the pull: a small oval let into the stile near the free edge, dark inside) */}
-          <mesh position={[-sd * (W - 0.032), bottom + H * 0.55, 0.0172]} scale={[0.6, 1, 1]}>
+          {/* (item 1379: named, where the second cook's hand takes hold of it: roasting/crew's cubbyPull) */}
+          <mesh name="cubby-pull" position={[-sd * (W - 0.032), bottom + H * 0.55, 0.0172]} scale={[0.6, 1, 1]}>
             <circleGeometry args={[0.022, 20]} />
             <meshBasicMaterial color="#3a2616" />
           </mesh>

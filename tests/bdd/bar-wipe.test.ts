@@ -2,7 +2,7 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import {
   BALL_UP_AT, BALL_UP_S, BAR_APART, BEHIND, BY_BAR, CLEAR_BEAT, CLEAR_LEN, CRUMPLE_AT, CRUMPLE_S, DISH_BACK, DISH_OFF, HAND_UP, PAIR_BY, PAIR_FROM, PAPER_BY, PAPER_FROM, PASS, PUT, ROUND_UP, SIDE_WALK, SQUARE_BACK, STROKE_BOW, STROKE_REACH, STROKES,
-  CLOTH_IN, CLOTH_OUT, clearAt, clearSkip, clearStart, clothInHand, dishAway, handLow, holdBehind, newClothAt, pairOut, paperDown, passHand, passNext, passSpeed, passStart, passStroke, putAt, putOver, putUp, roundUp, sidePace, slowIn,
+  CLOTH_IN, CLOTH_OUT, CRUMPLE_FLAT, clearAt, clearSkip, clearStart, clothInHand, crumpleAt, dishAway, newCrumple, handLow, holdBehind, newClothAt, pairOut, paperDown, passHand, passNext, passSpeed, passStart, passStroke, putAt, putOver, putUp, roundUp, sidePace, slowIn,
   slowOut, strokeAt, trayFrom, type ClothAt, type WipePass,
 } from '@/game/service/barWipe'
 import type { BarRound } from '@/game/service/barPrep'
@@ -368,6 +368,31 @@ feature('擦吧台：抹布只左右平移，人不會湊進去又退出來', ()
       for (let i = 0; i < 600; i++) { v = passSpeed(v, left, 1 / 60); left -= v / 60 }
       expect(left).toBeGreaterThanOrEqual(-1e-3)
       expect(left).toBeLessThan(0.01)
+    })
+  })
+  // (item 1482: the used paper lifted and turned from the start of its crumpling, its customer's side rose into the chopstick rest that stands
+  // on it, 3 times in 7 (item 1421's _lay1421; 6 in 7 before the dish was moved off it))
+  scenario('揉舊紙時先在吧台上往中間收，收進一半以上才抬起來、在手裡轉成紙團（第 1482 項）', ({ given, then, and }) => {
+    given('一張 60 × 34 的墊紙，從開始揉到揉成紙團，每 0.5% 看一次', (w) => {
+      w.W = 0.6; w.D = 0.34
+      w.at = Array.from({ length: 201 }, (_, i) => ({ k: i / 200, ...crumpleAt(i / 200, newCrumple()) }))
+    })
+    then('還沒收進一半（長、寬都還有一半以上）以前，紙貼著吧台，沒抬起來、也沒轉', (w) => {
+      for (const c of w.at) if (c.sx > 0.5 || c.sz > 0.55) { expect(c.lift).toBe(0); expect(c.turn).toBe(0) }
+      expect(CRUMPLE_FLAT).toBeGreaterThanOrEqual(0.5)
+    })
+    and('揉的時候四個角一直在原本那張紙的範圍裡，不往外掃到旁邊的醬油碟、筷架', (w) => {
+      for (const c of w.at) for (const [cx, cz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        const x = (cx * c.sx * w.W) / 2, z = (cz * c.sz * w.D) / 2
+        expect(Math.abs(x * Math.cos(c.turn) - z * Math.sin(c.turn))).toBeLessThanOrEqual(w.W / 2 + 1e-9)
+        expect(Math.abs(x * Math.sin(c.turn) + z * Math.cos(c.turn))).toBeLessThanOrEqual(w.D / 2 + 1e-9)
+      }
+    })
+    and('一路越收越小，最後是一小團（長、寬都不到一成五），抬起來、轉過去', (w) => {
+      for (let i = 1; i < w.at.length; i++) expect(w.at[i].sx * w.at[i].sz).toBeLessThanOrEqual(w.at[i - 1].sx * w.at[i - 1].sz + 0.02)
+      const end = w.at[w.at.length - 1]
+      expect(end.sx).toBeLessThan(0.15); expect(end.sz).toBeLessThan(0.15)
+      expect(end.lift).toBeGreaterThan(0.02); expect(end.turn).toBeGreaterThan(0.4)
     })
   })
 })

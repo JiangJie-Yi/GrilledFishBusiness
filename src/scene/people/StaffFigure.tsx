@@ -1082,6 +1082,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       /** (item 1431) how far they're leant forward, all of them, about their feet (radians): set here every frame, for how high they stand on the
        * door's steps (guestbar/doorStand) */
       tilt?: number
+      /** (item 1457) and rocked to a side (radians, about their feet): for how high they stand by the kitchen's dais's edge (guestbar/doorStand) */
+      rock?: number
       sweep?: number; broom?: boolean; scrub?: number; shape?: number
       /** (item 1304) the broom laid over the pan as it's taken up off the stand or put back (0 hanging from the hand .. 1); the pan tipped
        * over the can (0 level .. 1); the two put down beside them while they wipe the floor after sweeping */
@@ -1292,6 +1294,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     fig.body.rotation.x = tip * (1 - down)
     if (job) job.tilt = fig.body.rotation.x
     fig.body.rotation.z *= 1 - down
+    if (job) job.rock = fig.body.rotation.z
     fig.body.position.y *= 1 - down
     if (fig.waist) fig.waist.rotation.x = bend.current + tip * down
     // (item 675: a server's tray put by for an errand, their hands down at their sides, swinging as they walk (held out before them still,

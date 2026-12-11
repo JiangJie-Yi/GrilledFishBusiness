@@ -227,6 +227,12 @@ feature('在拉門口讓路，不會讓進門扇裡（第 1462 項）', () => {
     and('跟自己同一個方向走，不用等', () => { expect(doorComing(true, lane, 1.3, 1.0)).toBe(false); expect(doorComing(false, lane, 0.3, -1.0)).toBe(false) })
     and('他還在街上遠遠的，或站著不動，也不用等', () => { expect(doorComing(true, lane, 2.0, -1.0)).toBe(false); expect(doorComing(true, lane, 0.5, 0)).toBe(false) })
   })
+  scenario('收店時員工下班從店裡出門：已經停在門內要出門的客人先走，不等後面同方向的員工；員工從街上進來才等', ({ then, and }) => {
+    // (遊戲裡量到的：客人停在門內停點 (-0.045, 0.046) 等了 2.5 秒，從後面出門的員工從他身邊 0.14 走過去；以前員工在門口附近，不管進出都要等)
+    then('員工從店裡走到門內停點旁、要出門，客人不用等他', () => expect(doorComing(true, 0.009, 0.018, 1.0)).toBe(false))
+    and('員工已經走到門口要出去，也不用等（同一個方向）', () => expect(doorComing(true, lane, 0.3, 1.0)).toBe(false))
+    and('員工從街上走進來，離門 1 公尺內，客人在門內等他進來', () => expect(doorComing(true, lane, 1.0, -1.0)).toBe(true))
+  })
   scenario('門開著，有人站在門中間：門等他走開才關', ({ given, when, then, and }) => {
     const w: { ws: DoorWalker[] } = { ws: [] }
     given('排第二個等脫鞋的人，站在門內側剛進來的地方不動', () => { w.ws = [{ x: 0.115, z: 0.255, dz: 0, age: 9 }] })
