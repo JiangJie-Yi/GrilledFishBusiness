@@ -43,7 +43,7 @@ import { BOSS_BODY, bossWorn, layBeat, riseBeat, sleepsDown, wakesUp, shaken, sh
 import { FOLD_BACK, FOLD_BOW, bowLift, bowOver, foldBowStep, layBowStep, pillowBow, type Ahead } from '@/game/staff/futonBow'
 import { carryWay, type Flat } from '@/game/staff/carryWay'
 import { crossRoom } from '@/game/staff/directWay'
-import { CLAPS, PRAY_HOLD, morningPrayDue, prayBeat, prayHoldFor, prayerKind, prayerPick, praySFor, praysTonight } from '@/game/staff/bossPrayer'
+import { CLAPS, PRAY_HOLD, amPrayGoes, morningPrayDue, prayBeat, prayHoldFor, prayerKind, prayerPick, praySFor, praysTonight } from '@/game/staff/bossPrayer'
 import { clapSound } from '@/shops/grill/sounds/restroomSound'
 import { footDust, newSteps } from '@/scene/effects/DustPuffs'
 import { TILL_FLOAT, tillSettled } from '@/game/money/till'
@@ -516,13 +516,10 @@ function roomSideOf(door: THREE.Vector3, front: THREE.Vector3, foot: THREE.Vecto
  * his next free moment, the shop shut, whatever the hour) */
 const PRAY_FORCE = { on: false, am: false }
 /** (item 1243) the calendar day he last went to the shrine of a morning, when he last tried (no way there yet: tried again a little later),
- * and when it first came due on this page: not till AM_SETTLE after (the page opened of a morning, he set off on its first frame, before
- * anything was drawn, the shop's places all still at the world's middle: his way worked out then took him to the wall across the room, and
- * he prayed to it).
- * (item 1422, the owner's 「一開始老闆去拜拜的走路動線，記得別迂迴。」) Nor, from his place, before the shop's floor map's made (mapMade; since
- * when he's waited for it, MAP_WAIT at the most): the page opened of a morning, he set off 4 to 6 s before it was, and with no map his way
- * went by the middles of the two aisles and their corner, on past the shrine and back to it (19.2 m, with it 15.9) */
-const AM_PRAY = { day: -1, tried: -1e9, first: 0, noMap: 0 }, AM_SETTLE = 4000, MAP_WAIT = 90000
+ * and when it first came due on this page: game/staff/bossPrayer's amPrayGoes, AM_SETTLE_MS after that and the shop's floor map made (item
+ * 1422: the page opened of a morning, he set off 4 to 6 s before it was, and with no map his way went by the middles of the two aisles and
+ * their corner, on past the shrine and back to it, 19.2 m, with it 15.9; item 1478: nor after 90 s of waiting for it, as he did then) */
+const AM_PRAY = { day: -1, tried: -1e9, first: 0 }
 /** (item 1422) whether the shop's floor map (roasting/bossBed's) is made: the bar stands on it (with none, nothing does) */
 const mapMade = () => !!BOSS_BED.frame && !!BOSS_BED.taken?.(BOSS_BED.frame.localToWorld(fromBar(GRILL_COUNTERS[0].at)), 0.1)
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __bossPray: PRAY_FORCE })
@@ -2822,10 +2819,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       const frame = BOSS_BED.frame, par = m.parent
       if (!frame || !par || performance.now() - AM_PRAY.tried < 5000) return false
       AM_PRAY.first ||= performance.now()
-      if (performance.now() - AM_PRAY.first < AM_SETTLE) return false
-      // (item 1422: from his place, once there's the shop's floor map to work his way out on)
-      if (!fromPlace || mapMade()) AM_PRAY.noMap = 0
-      else if (performance.now() - (AM_PRAY.noMap ||= performance.now()) < MAP_WAIT) return false
+      // (items 1422, 1478: once there's the shop's floor map to work his way on, however long it's in coming)
+      if (!amPrayGoes(performance.now() - AM_PRAY.first, mapMade())) return false
       AM_PRAY.tried = performance.now()
       const st = shrineStand(sceneNow)
       if (!st) return false
