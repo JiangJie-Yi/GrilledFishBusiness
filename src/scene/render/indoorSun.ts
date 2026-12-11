@@ -44,11 +44,18 @@ const OCC_OFF = 0.02
 /** (item 1223) the share indoors away from the windows: its first two the sun's and the sky's (1, 1: as out of doors, till it's set); (item
  * 1338) its third the environment's soft light's (the sky's but for the room's switch: the environment's own strength goes with the lamps),
  * its fourth the sun's and the sky's by the windows (by day all the daylight; by night the room's own, as away from them) */
+// (item 1473: its second column the colour of the light about the room (its brightness 1) and how far the fill indoors is drawn to it, its
+// third's first how much brighter it's made, its second how much the light by a window keeps its own colour: game/world/indoorTone, set by
+// setIndoorTone; as it was (none of it, 1) till then)
 const DAYLIGHT = new Float32Array(16)
 DAYLIGHT[0] = 1
 DAYLIGHT[1] = 1
 DAYLIGHT[2] = 1
 DAYLIGHT[3] = 1
+DAYLIGHT[4] = 1
+DAYLIGHT[5] = 1
+DAYLIGHT[6] = 1
+DAYLIGHT[8] = 1
 /** each box's matrix, shared by every material's uniforms (a typed array: three's clone of a material's uniforms keeps it, not a copy) */
 const MATS: Float32Array[] = []
 /** the boxes' edges' softness as set (the last of each matrix), kept while they're paused */
@@ -72,6 +79,14 @@ float ${MARK}( vec3 viewPos ) {
 }
 // (item 1223) the shop's daylight inside: its share away from the windows, and each window's
 uniform mat4 jgsIndoorDay;
+// (item 1473) the room's fill (c) drawn toward the colour of the light about the room, so far of the way, its brightness kept, and made so
+// much brighter; k how far indoors in the shop the point is (0 out of doors and in what hasn't the uniforms: left as it is)
+vec3 jgsToned( vec3 c, float k ) {
+	if ( k <= 0.0 ) return c;
+	vec4 t = jgsIndoorDay[ 1 ];
+	vec3 toned = mix( c, dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ) * t.rgb, t.a ) * jgsIndoorDay[ 2 ][ 0 ];
+	return mix( c, toned, k );
+}
 ${Array.from({ length: WINDOWS }, (_, i) => `uniform mat4 jgsWin${i};`).join('\n')}
 float jgsInShop( vec3 wp ) {
 	return max( ${Array.from({ length: SHOP_BOXES }, (_, i) => `jgsInBox( jgsIndoor${i}, wp )`).reduce((a, b) => `max( ${a}, ${b} )`)}, 0.0 );
@@ -137,7 +152,7 @@ function patch() {
     // (item 1223: and, indoors in the shop, how much of the daylight's there: the sky's fill and the sun's share, little away from the windows)
     // (item 1250, 1255: the first windows' light (the round window's, the door's) kept off what their boxes stand between them and a point, a
     // way begun a hair off its face; and their spill, past the daylight's own, gathered (the sun's share by it, given back with it below))
-    .replace(DIR_START, `vec3 jgsSunFill = vec3( 0.0 );\nfloat jgsIn = ${MARK}( geometryPosition );\nfloat jgsSky = 1.0, jgsEnv = 1.0, jgsSunIn = 1.0, jgsSpill = 0.0;\n{
+    .replace(DIR_START, `vec3 jgsSunFill = vec3( 0.0 );\nfloat jgsIn = ${MARK}( geometryPosition );\nfloat jgsSky = 1.0, jgsEnv = 1.0, jgsSunIn = 1.0, jgsSpill = 0.0, jgsTone = 0.0;\n{
 	vec3 jgsWp = ( ( vec4( geometryPosition, 1.0 ) - viewMatrix[ 3 ] ) * viewMatrix ).xyz;
 	float jgsShop = jgsInShop( jgsWp );
 	if ( jgsShop > 0.0 ) {
@@ -151,16 +166,20 @@ ${Array.from({ length: OCCS }, (_, i) => `\t\tfloat jgsW${i} = jgsWinAt( jgsWin$
 		jgsSky = mix( 1.0, mix( jgsIndoorDay[ 0 ][ 1 ], jgsIndoorDay[ 0 ][ 3 ], jgsLit ), jgsShop );
 		jgsEnv = mix( 1.0, mix( jgsIndoorDay[ 0 ][ 2 ], 1.0, jgsLit ), jgsShop );
 		jgsSpill = ( ${Array.from({ length: OCCS }, (_, i) => `jgsS${i}`).join(' + ')} ) * jgsShop;
+		// (item 1473: by a window, as much of its light's own colour kept as the hour has it (the sun's gold at dusk), the room's away from it)
+		jgsTone = jgsShop * ( 1.0 - jgsLit * jgsIndoorDay[ 2 ][ 1 ] );
 	}
 }\n\n${DIR_START}\n`)
     .replace(DIR_INFO, `${DIR_INFO}\n\t\tjgsSunFill += directLight.color * jgsIn;\n\t\tdirectLight.color *= 1.0 - jgsIn;\n`)
     // (and given back with the room's soft light, from all round, a little more from above; item 1223: indoors in the shop the sky's fill and
     // it as much as comes in by the windows)
     // (item 1250, 1255: and the open window's and door's spill with it)
-    .replace(GRID, `\tirradiance *= jgsSky;\n\tirradiance += jgsSunFill * ( jgsSunIn * ( ${FILL_BASE.toFixed(3)} + ${FILL_UP.toFixed(3)} * ( vec4( geometryNormal, 0.0 ) * viewMatrix ).y ) + jgsSpill );\n\n${GRID}`)
+    // (item 1473: the room's fill in the colour of the light about the room, as the hour and the switch have it (jgsToned); the open window's
+    // and door's spill the daylight's own, after it)
+    .replace(GRID, `\tirradiance *= jgsSky;\n\tirradiance += jgsSunFill * jgsSunIn * ( ${FILL_BASE.toFixed(3)} + ${FILL_UP.toFixed(3)} * ( vec4( geometryNormal, 0.0 ) * viewMatrix ).y );\n\tirradiance = jgsToned( irradiance, jgsTone );\n\tirradiance += jgsSunFill * jgsSpill;\n\n${GRID}`)
   // (item 1223: the environment's soft light as much as the sky's; item 1338: but for the room's switch, which the environment's own
-  // strength has already (app/Scene's IndoorHDRI: the lit room it is, its reflections with it))
-  C.lights_fragment_maps = C.lights_fragment_maps.replace(IBL, `iblIrradiance += getIBLIrradiance( geometryNormal ) * jgsEnv;`)
+  // strength has already (app/Scene's IndoorHDRI: the lit room it is, its reflections with it); item 1473: in the room's light's colour too)
+  C.lights_fragment_maps = C.lights_fragment_maps.replace(IBL, `iblIrradiance += jgsToned( getIBLIrradiance( geometryNormal ) * jgsEnv, jgsTone );`)
   // (each lit material's own uniforms, cloned from these as its program's made, the matrices shared)
   const lib = THREE.ShaderLib as Record<string, { uniforms: Record<string, THREE.IUniform> }>
   for (let i = 0; i < BOXES; i++) {
@@ -199,6 +218,22 @@ export function setIndoorDaylight(sun: number, sky: number, env = sky, win = 1) 
   e[1] = sky
   e[2] = env
   e[3] = win
+}
+const TONE = new THREE.Color()
+/** (item 1473) the colour of the light about the room indoors in the shop (game/world/indoorTone): its fill (the sky's soft light, the sun's
+ * given back from all round, the environment's) drawn `amount` (0..1) of the way to `colour`, its brightness kept, and made `gain` times as
+ * bright; by a window `keep` (0..1) of it as it is, its own colour; the open window's and door's spill and the lamps' own light as they are */
+export function setIndoorTone(colour: THREE.ColorRepresentation, amount: number, gain: number, keep: number) {
+  const lib = THREE.ShaderLib as Record<string, { uniforms: Record<string, THREE.IUniform> }>
+  const e = (lib.standard.uniforms.jgsIndoorDay?.value as Float32Array | undefined) ?? DAYLIGHT
+  TONE.set(colour)
+  const l = 0.2126 * TONE.r + 0.7152 * TONE.g + 0.0722 * TONE.b || 1
+  e[4] = TONE.r / l
+  e[5] = TONE.g / l
+  e[6] = TONE.b / l
+  e[7] = amount
+  e[8] = gain
+  e[9] = keep
 }
 /** (item 1223) window `i` the daylight comes in by: its middle in the world, the way out of it (a unit vector in the world), how far into the
  * room its light goes (world units) and how much it lets in (0..1); `null` takes it away */

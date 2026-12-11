@@ -40,7 +40,7 @@ export const staffStand = (g: THREE.Object3D) => STANDS.get(g) ?? newStand(g, 's
 
 /** the way in's own frame in the bar's: where its middle is (doorOf) and which way it goes out (ALONG), found once for each set of counters */
 const FRAMES = new WeakMap<Counter[], { x: number; z: number; ax: number; az: number }>()
-function frameOf(cs: Counter[]) {
+export function frameOf(cs: Counter[]) {
   let f = FRAMES.get(cs)
   if (!f) {
     const d = doorOf(cs), a = ALONG.clone().normalize()

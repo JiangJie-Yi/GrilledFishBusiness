@@ -41,7 +41,8 @@ export function useShopCore() {
   // 自動營運: the whole shop runs itself — hiring whoever's missing, buying in, having the kitchen work out a menu,
   // opening, ordering more as it sells, and shutting for a rest when the staff are worn out — one step every few
   // seconds (each step acts on the state as it is then, so it does one thing at a time)
-  const [auto, setAuto] = useState(false)
+  // (item 1480: on as it was, the game going on from the last visit)
+  const [auto, setAuto] = useState(() => SAVED?.auto === true)
   return { ai, auto, hired, hiredOf, hoursToday, lastOpenDay, newDay, setAi, setAuto, setHired, setShopVisits, shopRating, shopRatingRef, shopReviews, shopVisits, staffOf, visitsNow }
 }
 export type ShopCore = ReturnType<typeof useShopCore>

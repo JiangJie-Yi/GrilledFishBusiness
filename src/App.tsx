@@ -60,7 +60,7 @@ export default function App() {
   const chatLogPart = useChatLog(chatCore, moneyCore, shopCore, kitchenCore, guestsPart)
   const skyPart = useSkyTheme(chatCore, viewCore, shopCore, panelsPart, dayLogPart)
   const navigationPart = useNavigation(viewCore, guidePart)
-  const devicePart = useDevice(chatCore, moneyCore, shopCore, kitchenCore, tastingPart, panelsPart, dayLogPart, staffPart, guestsPart, ownerTillPart)
+  const devicePart = useDevice(chatCore, moneyCore, shopCore, kitchenCore, panelsPart, dayLogPart, staffPart, guestsPart, ownerTillPart, guidePart)
   const stagePart = useStage(chatCore, moneyCore, shopCore, kitchenCore, guestsPart, devicePart)
   const prepPart = usePrep(chatCore, moneyCore, shopCore, kitchenCore, staffPart)
   useShopSim(chatCore, moneyCore, shopCore, kitchenCore, shopDayPart, staffPart, guestsPart, ownerTillPart, chefPart, stagePart, prepPart)
