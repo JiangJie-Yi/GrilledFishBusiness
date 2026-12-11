@@ -19,11 +19,21 @@ export const ALONG = new THREE.Vector3(0.81, 0, -0.59)    // along the first cou
 export const SPEED = 1.32                                  // how fast they walk in and out (per second: unhurried, the owner's)
 /** (item 1393) the way one's walking, how far along it they are (`back`: from its end to its start) and when: for those going by them to see
  * them on along it, round its corners (staff/goBy) */
-export type OnWay = { path: THREE.Vector3[]; d: number; back: boolean; at: number }
-export function onWay(o: THREE.Object3D | null | undefined, path: THREE.Vector3[], d: number, back = false) {
+// (item 1462: and how far along it they'll stop next, of the places they stop at on it: those stepping aside for them see where they'll stand, game/guests/stepAside)
+export type OnWay = { path: THREE.Vector3[]; d: number; back: boolean; at: number; stop: number | undefined }
+export function onWay(o: THREE.Object3D | null | undefined, path: THREE.Vector3[], d: number, back = false, s0?: number, s1?: number, s2?: number) {
   if (!o) return
-  const w = (o.userData.onWay ??= { path, d, back, at: 0 }) as OnWay
+  const w = (o.userData.onWay ??= { path, d, back, at: 0, stop: undefined }) as OnWay
   w.path = path; w.d = d; w.back = back; w.at = performance.now()
+  w.stop = sooner(d, back, sooner(d, back, sooner(d, back, undefined, s0), s1), s2)
+}
+/** whichever of two places along a way one `d` along it comes to first; not one they've gone past */
+const sooner = (d: number, back: boolean, a: number | undefined, b: number | undefined) =>
+  (b === undefined || (back ? b > d + 1e-6 : b < d - 1e-6) ? a : a === undefined || (back ? b > a : b < a) ? b : a)
+/** the way one's on, this frame's or the last's; none if they're on none */
+export function wayOf(o: THREE.Object3D) {
+  const w = o.userData.onWay as OnWay | undefined
+  return w && performance.now() - w.at < 250 ? w : null
 }
 /** how long the third cook rakes the fire over with the irons (item 108) */
 export const RAKE_S = 1.6
@@ -32,9 +42,6 @@ export const SERVER_SPEED = 2.1                            // and the servers, c
  * standstill), then at it; never past its end `len` */
 const SERVER_RAMP = 0.2
 export const rampedAlong = (t: number, len: number) => Math.min(len, t < SERVER_RAMP ? (SERVER_SPEED * t * t) / (2 * SERVER_RAMP) : SERVER_SPEED * (t - SERVER_RAMP / 2))
-// (stepping aside for each other (the owner's item 45): how far ahead they see someone coming (seconds), how quick a step aside is (per
-// second: about a walk), the fastest anyone walks (a quicker move between two frames is a leap, a phase begun elsewhere, not a walk))
-export const AHEAD_S = 0.6, ASIDE_V = 1.5, WALK_MOST = 3.2
 export const STOCKER_KEY = -99
 /** (item 659) the owner among those stepping aside for each other (he keeps to his way), and his place this frame, the bar's frame */
 export const BOSS_KEY = -98

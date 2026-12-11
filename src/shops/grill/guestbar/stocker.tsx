@@ -33,6 +33,7 @@ import { EARTH_Y } from './ground'
 import { standStaff } from './doorStand'
 import { StockerLoad, STOCKER_LOAD, holdHands, inArms, loadDone, loadUp, putStep, stepIn, unload } from './stockerLoad'
 import { tick } from '@/scene/kit/speed'
+import { onWay } from './walking'
 import { lipOf } from '@/scene/kit/lidLip'
 import { CARRY_AT, DUMP, DUMP_IN, FALL_S, LET_DOWN, LET_GO, ONE_AT, OUT_AT, PUT_IN, SHAKE_MAX, SIDE_AT, SORT, TAKE_BACK, TAKE_OUT, bagSqueeze, beatAt, carrySwing,
   dropTime, dumpStep, ease as easeK, endOf, fitRound, holdAngle, hoistKnot, lidAngle, pullKnot, putBagIn, putLidUp, shakeAt, sideKnot, startOf, takeBagOut,
@@ -998,6 +999,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     const walk = () => {
       s.d = Math.min(s.len, s.d + dt * 1.0)
       const { p, dir } = alongPath(s.path, s.phase === 'back' ? s.len - s.d : s.d)
+      // (item 1462: those stepping aside for him see him on round its corners)
+      onWay(g.current, s.path, s.phase === 'back' ? s.len - s.d : s.d, s.phase === 'back')
       s.pos.copy(p)
       if (dir.x || dir.z) s.yaw = s.phase === 'back' ? Math.atan2(-dir.x, -dir.z) : Math.atan2(dir.x, dir.z)
       return s.d >= s.len
