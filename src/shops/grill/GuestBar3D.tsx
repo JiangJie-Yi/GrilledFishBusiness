@@ -4,6 +4,8 @@ import { KitchenDishes, dishOnTray } from '@/shops/grill/kitchen/Stove'
 import { memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SKEWER_WASH_S, WASH_LOW, pickUpDirty, putBackClean, washAll, washGoes, washUrgent } from '@/game/kitchen/skewers'
 import { holdOn, stepFrame, stepStop, waitsForStep } from '@/game/guests/genkanStep'
+import { tillWait, upAhead } from '@/game/guests/tillQueue'
+import { crossesStep, newCupboard, shoesOutAt, waitsForCupboard } from '@/game/guests/shoesOut'
 import { type Folk, type Going, WALK_MOST, addFolk, crowdFrame, newCrowd, stepAside } from '@/game/guests/stepAside'
 import { rattleSound } from '@/shops/grill/sounds/skewerSound'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
@@ -89,7 +91,7 @@ import { BAG_OVER, TILL_FRAME, bagDone, bagSeat, bagsIn, seatIn } from '@/shops/
 import { COUNTER_WHO, payAt as payingAt, PAYING, stepUp, stoolIn, takesPay } from '@/shops/grill/till/paying'
 import { PHONE, phoneFirst, phoneSeat, phoneStep, phoneStop } from '@/shops/grill/till/phoneState'
 import { platformOf } from '@/data/platforms'
-import { hasCome } from '@/game/guests/phoneOrders'
+import { ANSWER_S, hasCome, phoneEnd } from '@/game/guests/phoneOrders'
 import type { TakeoutOrder } from '@/game/guests/takeout'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { getEdit, offsetOf, setLocked } from './edit'
@@ -149,7 +151,7 @@ import { shoeKey } from '@/game/guests/shoes'
 import { holdsStool } from '@/game/guests/stoolHold'
 import { STOOLS_HELD } from './guestbar/stoolsHeld'
 import { GENKAN_SUNK, DiningFloor, RoomFloor } from './guestbar/floors'
-import { STOOL_STAND, STOOL_OUT, STOOL_LEAVE, STOOL_TOP, STOOL_TRAY_NEAR, STOOL_TRAY_EASE, SEAT_MARKS, BENCH_MARKS, SEAT_SHIFT, BENCH_AT, BENCH_A, BENCH_B, STOOL_PULL_S, STOOL_STEP_S, STOOL_SLIDE_S, STOOL_HOME_AT, backOf, type Shown, shoesS, DOOR_STEP_IN_S, DOOR_SLIDE_S, NO_SHOES, PayFloat, PAY_S, PAY_HURRY, QUEUE_GAP, STEP_TURN, billFor, TRAY_ERRANDS, placedOnce, withPause, UMB_STAND, standGrip, gearFor, gearAtOf, COAT_POSE, GEAR_P, GEAR_Q, shoeStep, SeatBits, Fridges, Stools } from './guestbar/seats'
+import { STOOL_STAND, STOOL_OUT, STOOL_LEAVE, STOOL_TOP, STOOL_TRAY_NEAR, STOOL_TRAY_EASE, SEAT_MARKS, BENCH_MARKS, SEAT_SHIFT, BENCH_AT, BENCH_A, BENCH_B, STOOL_PULL_S, STOOL_STEP_S, STOOL_SLIDE_S, STOOL_HOME_AT, backOf, type Shown, shoesS, shoesOutS, DOOR_STEP_IN_S, DOOR_SLIDE_S, NO_SHOES, PayFloat, PAY_S, PAY_HURRY, QUEUE_GAP, STEP_TURN, billFor, TRAY_ERRANDS, placedOnce, withPause, UMB_STAND, standGrip, gearFor, gearAtOf, COAT_POSE, GEAR_P, GEAR_Q, shoeStep, SeatBits, Fridges, Stools, shoeStandFor } from './guestbar/seats'
 import { HER, DOOR_PULL_BACK, WC_TO_SEAT, WC_SIT_LIFT, wcStayOf, HAND_S, HAND_DRY_S, REFILL_RATE, DRINKS_MAX, drinkRate, wcRate, DRINK_STAY, type PlateRun, STACK_GAP, NEST_GAP, SURFACE_RAY, SURFACE_HITS, TOP_FROM, DOWN_Y, UP_Y, binThrow, SERVE_S, CLEAR_S, CLEAR_DELAY, FLY_PER, HOME_S, READY_S, ON_TABLE, X_AXIS, COAL_STICK_GEO, COAL_STICK_MAT, DIPPER_CUP_GEO, DIPPER_HANDLE_GEO, DIPPER_MAT, DIPPER_WATER_GEO, DIPPER_WATER_MAT, SOUP_EVERY, STIR_S, GRATE_EVERY, GRATE_S, DIP_NEAR, DIP_REACH, RICE_BOWL_GEO, BOWL_HOLD, RICE_WASH_PHASES, WASH_BOWL_HANDS, WASH_BOWL_ON, riceBowlHands, RICE_IN_GEO, PAPER_HANDS, STACK_ON, WIPE_IN, PAPER_LEAN, LEAN_FROM, LEAN_FULL, STACK_EACH, PAPER_LIFT, CLOTH_UNDER, RAG_UP, ROUND_SHOW, CHOP_ON, WARE_LEFT, WARE_RINSE, SINK_BOWLS_SHOWN, POT_PAIRS_SHOWN, POT_RENGE_SHOWN, BOWL_NEST, CLEAR_HANDS, SINK_HANDS, CLEAR_SIDE, HAND_DOWN, PASS_STACK_SHOWN, IN_SINK, SINK_SHOWN, IN_DRAIN, WASH_EACH, frontOf, KITCHEN_BLOCKS, PASS_ROOM, HEAD_HIGH, NAMED_BLOCKS, HEAD_ROOM, BELLY_ROOM, HOME_ROOM, NARROW_SOLIDS, TRAY_REACH, SINK_BACK, TILL_WAIT_MAX, TILL_BY_PLATER, TAKEOUT_WAIT, TAKEOUT_OUT_Z, TAKEOUT_OUT_X, TAKE_REACH_S, THANK_S, WAIT_TURN_S, WAIT_LEANS, SHOE_OFF_S, SHOES_BACK, STOOL_HALF, STOOL_STEP, STOOL_CLIMB, PLATE_R, PLATE_GEO, DISH_ALONG, DISH_STEP, DISH_LAY, DISH_HALF_ROUND, DISH_HALF, DISH_TRAY_TURN, turnBy, PASS_YAW, FOAM_AT, FOAM_GEO, FOAM_MAT, DRIP_GEO, DRIP_MAT, WASH_SHIFT, WORK_IN, WORK_UP, WORK_BELOW, WASH_FWD, SPOUT_AT, STREAM_W, HAND_TO, HAND_TO_BASKET_S, STATION_POUR_AT, HAND_STREAM, HAND_NDC, HAND_PLANE, HAND_HIT, HAND_TOP, HAND_W, HAND_BOX, UNDER_MAX, PILE_STEP, PILE_AT, SPONGE_BACK_S, RUB_BOX, RUB_C, CARRY_UP, CARRY_CLEAR, CARRY_RAY, CARRY_FROM, CARRY_DOWN, DRIP_LOW, smearOpacity, GLASS_ON, TISSUE_ON, WIPE_MOUTH_MS, SIP_S, SOUP_SIP_S, SIP_GAP, SIPS, PHONE_CALL } from './guestbar/service'
 import { LONG_GEO, ROUND_GEO, Plate, PlateKinds, showKind, smearsOf, pickupReady } from './guestbar/plates'
 import { WaitingBench, KraftBag, TakeoutStandModel, STAND_TOP, STAND_SLOTS, WARM_TUB_Z, WarmTub, HeldKraftBag, RiderHelmet, RiderPack, heldBagTurn } from './guestbar/takeoutStand'
@@ -634,7 +636,22 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const kept = OWNER_WAY.hands
     const laid = ownerWay(path)
     if (!walks) OWNER_WAY.hands = kept
+    else sipHandsSet.current = OWNER_WAY.hands
     return laid
+  }
+  /** (item 1380, as the window doing item 1476 saw: the floor's figure of him draws his hands in by the last way laid for him (OWNER_WAY.hands);
+   * his ways on the floor's jobs aren't laid for him, so it's his own walks' as a rule, and a drink's way left in it after, his hands weren't
+   * drawn in on his next way through the first gate) what it was as he set off for a drink of his own, put back as he's at his place again or
+   * off to anything else (handsBack); and what his drink's ways left in it last: put back only over that, not over a newer way laid for him in
+   * the meantime (his own walks', or the first gate's as he's set going by the keys: Boss's onGate) */
+  const sipHandsKept = useRef<typeof OWNER_WAY.hands | undefined>(undefined)
+  const sipHandsSet = useRef<typeof OWNER_WAY.hands | undefined>(undefined)
+  const handsBack = () => {
+    if (sipHandsKept.current === undefined) return
+    // (none laid on the way: it's as he set off, or someone else's since)
+    if (sipHandsSet.current !== undefined && OWNER_WAY.hands === sipHandsSet.current) OWNER_WAY.hands = sipHandsKept.current
+    sipHandsKept.current = undefined
+    sipHandsSet.current = undefined
   }
   /** from a server's place (inside their gate) across the kitchen to the chef, for a plate he's set out ready: round what stands on its floor */
   const fetchPath = (wi: number) => kitchenRoute(homeOf(wi).at, pickupSpot)
@@ -1160,12 +1177,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   }
   /** (items 1299, 1303) where they stand to put a drink back in its place (`to`: fridge, shelf, place; the bar's frame): before its fridge
    * STRAY_PUT_Z out from its glass, across from the place by as far as their right hand's out to their side (their right, facing it, its -x),
-   * between its two doors swung open; (item 1300) or `z` out, where they stand to drink a drink of their own taken out of it */
-  const strayPutSpot = (to: [number, number, number], z = STRAY_PUT_Z) => {
+   * between its two doors swung open; (item 1300) or `z` out, where they stand to drink a drink of their own taken out of it; (item 1380)
+   * no further to either side of its middle than `side` (the owner's OWN_PUT_X) */
+  const strayPutSpot = (to: [number, number, number], z = STRAY_PUT_Z, side = STRAY_PUT_X) => {
     const host = STRAY.hosts[to[0]], f = frame.current
     if (!host || !f || !seats.length) return null
     host.updateWorldMatrix(true, false)
-    const x = THREE.MathUtils.clamp(shelfLayout(to[0], to[1]).xs[to[2]] + STRAY_CARRY.x * STAFF_SCALE * 0.5, -STRAY_PUT_X, STRAY_PUT_X)
+    const x = THREE.MathUtils.clamp(shelfLayout(to[0], to[1]).xs[to[2]] + STRAY_CARRY.x * STAFF_SCALE * 0.5, -side, side)
     const at = f.worldToLocal(host.localToWorld(new THREE.Vector3(x, 0, z)))
     at.y = seats[nearestSeat(at)].aisle.y
     return at
@@ -1493,12 +1511,24 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         S.at.lerpVectors(chest, OWN_A, near)
         S.q.setFromAxisAngle(OWN_X, -tilt).multiply(STRAY_TURN)
       }
-    } else if (w.phase === 'sipBinGo') S.at.lerpVectors(chest, side, kitEase(w.t / 0.45))
-    else if (w.phase === 'sipBin' && w.sipOver) {
-      // (out over its bin's mouth; let go of, the hand a moment there and back to their side)
+    } else if (w.phase === 'sipBinGo') {
+      // (item 1380: the owner's two hands drawn in before his belly to the bins (OWN_BIN_R, OWN_BIN_L), the crew's empty at their side)
+      const e = kitEase(w.t / 0.45)
+      S.at.lerpVectors(chest, boss ? OWN_BIN_R : side, e)
+      if (boss) { S.left.lerpVectors(OWN_REST_L, OWN_BIN_L, e); left = true }
+    } else if (w.phase === 'sipBin' && w.sipOver) {
+      // (out over its bin's mouth; let go of, the hand a moment there and back to their side; the owner's other hand drawn in all the while he
+      // stands there, the sink beside the bins (his walk away draws it out again as what's by his way lets it))
+      const carry = boss ? OWN_BIN_R : side
       o.worldToLocal(f.localToWorld(OWN_A.copy(w.sipOver)))
-      if (!w.sipDrop) S.at.lerpVectors(side, OWN_A, kitEase((w.t - 0.05) / (OWN_OVER - 0.05)))
+      if (!w.sipDrop) {
+        const e = kitEase((w.t - 0.05) / (OWN_OVER - 0.05))
+        S.at.lerpVectors(carry, OWN_A, e)
+        // (item 1380: the owner's from before his belly, lifted over its rim on the way (straight there, it went 3.2 cm into the rim))
+        if (boss) S.at.y += Math.sin(Math.PI * e) * OWN_BIN_ARC
+      }
       else S.at.lerpVectors(OWN_A, OWN_REST_R, kitEase((w.t - OWN_DROP - 0.15) / (OWN_BIN_S - OWN_DROP - 0.3)))
+      if (boss) { S.left.copy(OWN_BIN_L); left = true }
     }
     const g = sd ? STRAY.drawn.get(sd) : undefined
     if (sd && g && sd.held) {
@@ -1657,7 +1687,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     | 'strayGo2' | 'strayUp2' | 'strayPass'
     // (item 1300: a drink of their own, the shop shut: to a fridge, taken out (its door open while they're at it), a step back from it,
     // opened, drunk standing there in a few mouthfuls, the empty to the bins by the sink and thrown in)
-    | 'sipGo' | 'sipTake' | 'sipStep' | 'sipOpen' | 'sipDrink' | 'sipBinGo' | 'sipBin'
+    | 'sipGo' | 'sipIn' | 'sipTake' | 'sipStep' | 'sipOpen' | 'sipDrink' | 'sipBinGo' | 'sipBin'
     | 'toSakePass' | 'sakePour' | 'sakeUp' | 'sakeGo' | 'sakeSet'
     | 'toBowlPass' | 'bowlUp' | 'toRiceFill' | 'bowlRice' | 'toSoupFill' | 'bowlSoup' | 'bowlGo' | 'bowlSet'
     | 'toBowlWith' | 'bowlWith'
@@ -1841,8 +1871,15 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const handOff = useRef<{ id: number; t: number } | null>(null)
   /** (item 1133) those waiting their turn at the till, in the order they came to the line */
   const tillLine = useRef<number[]>([])
+  /** (item 1495) in how long the till will be free, as those at it went on the frame before (the one paying's time left there; seconds); and the
+   * genkan's step: who's on it and how long till they're off it, who's first in line for it and how long their turn will be, from where they stand:
+   * for the first in line for the till, up in the room, to go down for their shoes in time */
+  const tillFreeIn = useRef(0), stepFree = useRef({ by: -1, in: 0, front: -1, frontIn: 0 })
   /** (item 1134) a takeaway at the till, or just leaving it (the visitors' last frame) */
   const tillTaken = useRef(false)
+  /** (item 1501) one stood at the till once they've paid, waiting their turn at the shoe cupboard (their shoes out after it): who, and the
+   * frame (STEP_TURN's) they were last seen there; the till's taken while they are */
+  const tillStand = useRef({ id: -1, now: -1 })
   /** (item 1134) where a takeaway's bag will hang in their hand and how it'll be turned, in the bar's frame (a bag there in the frame's units):
    * from their figure's `held` group (FolkFigure's, in their right hand), its foot BAG_GRIP below the fist; none while they're not drawn */
   const heldPose = (v: { id: number }, p: THREE.Vector3, q: THREE.Quaternion) => {
@@ -2904,6 +2941,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   useEffect(() => {
     ownerHome.current = null
     ownerVia.current.clear()
+    handsBack()
     // (no server: the owner, from his place)
     waiters.current = ownerServes
       ? [{ phase: 'idle', t: 0, seat: -1, keys: [], run: null, path: [], len: 0, pos: ownerAt(), yaw: OWNER_YAW }]
@@ -3289,7 +3327,24 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     solidsMade.current = { solids, rooms: solidRooms }
     // (item 1458: and for the owner, wider than the crew, whose place is in the table's notch)
     const bin = scene.getObjectByName('FoodWaste'), binFoot = bin ? footOf(bin) : null
-    if (table) ownerSolids(solids, ids.indexOf('cooktable'), table[0], table[1], binFoot ? [{ x0: binFoot[0][0], z0: binFoot[0][1], x1: binFoot[1][0], z1: binFoot[1][1] }] : [])
+    const more: Rect[] = binFoot ? [{ x0: binFoot[0][0], z0: binFoot[0][1], x1: binFoot[1][0], z1: binFoot[1][1] }] : []
+    // (item 1380: and the step stool by the sink, under the crew's reach and so not in their way, but in his to the bins with his empty: its
+    // apron 2.2 cm into his round bottom. Kept off it as far as his belly's wider than he is with his hands drawn in, OWNER_BELLY)
+    let stool: THREE.Object3D | null = null
+    scene.traverse((q) => { if (!stool && q.userData?.editId === 'stepstool' && q.parent?.userData?.editId !== 'stepstool') stool = q })
+    const stoolFoot = stool ? footOf(stool) : null
+    if (stoolFoot) more.push({ x0: stoolFoot[0][0] - OWNER_BELLY, z0: stoolFoot[0][1] - OWNER_BELLY, x1: stoolFoot[1][0] + OWNER_BELLY, z1: stoolFoot[1][1] + OWNER_BELLY })
+    // (and the plate racks, as high as his head: between them and the root sacks, by the gate at the fridges, his head (0.62 across, wider than
+    // he is with his hands drawn in) went 2 cm into the one by it, going for a drink and coming back with the empty; kept off them as far as his
+    // head's wider, OWNER_HEAD)
+    // (and the root sacks across the way from them, as far as his belly's wider: kept off the racks only, he went 2.5 cm into them)
+    for (const [id, by] of [['platerack', OWNER_HEAD], ['platerack2', OWNER_HEAD], ['produce', OWNER_BELLY]] as const) {
+      let o: THREE.Object3D | null = null
+      scene.traverse((q) => { if (!o && q.userData?.editId === id && q.parent?.userData?.editId !== id) o = q })
+      const fl = o ? footOf(o) : null
+      if (fl) more.push({ x0: fl[0][0] - by, z0: fl[0][1] - by, x1: fl[1][0] + by, z1: fl[1][1] + by })
+    }
+    if (table) ownerSolids(solids, ids.indexOf('cooktable'), table[0], table[1], more)
     blocksMade.current = out
     blockIds.current = ids
     return out
@@ -3546,6 +3601,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const headTick = useRef(0)
   const headStepped = useRef(new Map<number, number>())
   const headSide = useRef(new Map<number, { x: number; z: number; at: number }>())
+  /** (item 1491) when each last stood waiting at one of the bar's gates for those coming through it (gateHold) as it stepped aside: the frame's count */
+  const headWaits = useRef(new Map<number, number>())
   /** (item 1133, its seventh batch) all those a walker steps aside for this frame, built as the staff's going is noted: the staff going (where
    * their ways have them, less their steps; `steps`: a server or the plater, who step aside too), the cooks walking in the kitchen and the
    * stock keeper (who don't); keyed as the staff's going is, a cook by their figure's id past COOK_KEY, the stock keeper by STOCKER_KEY; and
@@ -3600,15 +3657,22 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
    * stood on it ahead, from as they come up till they're HEAD_BACK by; to the side they'll pass on as they first met (away from them; dead
    * on, their own right, or for one who won't step aside, whichever side there's room), as far as a body's width between the two needs
    * (HEAD_R; barWipe's BAR_APART by one at the bar), half of it if the other steps aside too; as far as there's room (in the kitchen, roomAt; in the first counter's aisle,
-   * aisleRoom; else HEAD_MOST); less near either end of their way; eased at PAST_V */
-  const headOnStep = (p: THREE.Vector3, dir: THREE.Vector3, d: number, len: number, me: number, step: number) => {
+   * aisleRoom; else HEAD_MOST); less near either end of their way; eased at PAST_V. `waiting`: stood waiting at one of the bar's gates
+   * (gateHold) for those coming through it: the whole of it, however near either end of their way, and not half (item 1491); and with one of
+   * the two waiting so, to the other side from the one the other's taken already, if it has */
+  const headOnStep = (p: THREE.Vector3, dir: THREE.Vector3, d: number, len: number, me: number, step: number, waiting = false) => {
     let off = headOff.current.get(me)
     if (!off) { off = { x: 0, z: 0 }; headOff.current.set(me, off) }
     if (d >= len) { off.x = 0; off.z = 0; return PAST_NONE }
     const ht = headTick.current
     headStepped.current.set(me, ht)
+    if (waiting) headWaits.current.set(me, ht)
     let wx = 0, wz = 0, want = 0
-    const fade = Math.min(1, Math.max(0, (len - d - 0.05) / PAST_END), Math.max(0, d / PAST_END))
+    // (item 1491: stood waiting at one of the bar's gates, the whole of their step aside however near where they set off (by the first gate
+    // the server's place is 1.71 in from its line, a step behind where they wait, 1.5) and not halved for one coming who'd step aside too
+    // (who may be near the end of their own way, stepping little): the second cook in from a round of the floor went through a server
+    // waiting there to go out, 8 cm between their middles; waiting to go out himself, he stood 32 cm from the server stood at his place)
+    const fade = waiting ? 1 : Math.min(1, Math.max(0, (len - d - 0.05) / PAST_END), Math.max(0, d / PAST_END))
     if (STAFF_PASS.on && fade > 0) {
       const nx = dir.z, nz = -dir.x, inK = inKitchenArea(p)
       const hos = headOthers.current
@@ -3623,7 +3687,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (!stood && o.vx * dir.x + o.vz * dir.z > -FOLLOW_SAME) continue
         if (along > (stood ? HEAD_STOOD_AHEAD : HEAD_AHEAD)) continue
         // (half of it each when they step aside too: walking at them, and stepping aside so this frame or the last)
-        const both = o.steps && !stood && (headStepped.current.get(k) ?? -9) >= ht - 1
+        const both = !waiting && o.steps && !stood && (headStepped.current.get(k) ?? -9) >= ht - 1
         const need = (apart - Math.abs(across)) * (both ? 0.5 : 1) * fade
         const key = (me + 2) * 1e9 + k + 2
         let side = headSide.current.get(key)
@@ -3631,6 +3695,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (away from them; dead on, their own right (-n: they face +dir), or by one who won't step aside, whichever side has the room)
           let sg = across > 0.02 ? -1 : across < -0.02 ? 1 : -1
           if (!both && Math.abs(across) <= 0.02 && inK && !roomAt(p.x + nx * sg * need, p.z + nz * sg * need)) sg = -sg
+          // (item 1491: one of the two stood waiting at a gate, and the other's taken its side for this one already: the other way round from
+          // that. They took them at different moments: the one waiting saw the other coming while still a little to one side and stepped away
+          // from that, the other, dead on by the time it was near enough to the one stood there, to its own right, the same way, and walked
+          // into the one waiting there, 1.5 cm between their middles (tests/e2e/_gatewait1491.mjs outside git))
+          const theirs = GATE_SWITCH.wait && (waiting || (headWaits.current.get(k) ?? -9) >= ht - 1) ? headSide.current.get((k + 2) * 1e9 + me + 2) : undefined
+          if (theirs && theirs.at >= ht - 1) sg = nx * theirs.x + nz * theirs.z > 0 ? -1 : 1
           side = { x: nx * sg, z: nz * sg, at: ht }
           headSide.current.set(key, side)
         }
@@ -4898,6 +4968,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     helperHomes.current.clear()
     ownerHome.current = null
     ownerVia.current.clear()
+    handsBack()
     ownerBack()
     waiters.current = waiters.current.map((w, i) => (i === H ? { phase: 'idle', t: 0, seat: -1, keys: [], run: null, path: [], len: 0, pos: w.pos, yaw: w.yaw, arrived: true }
       : { phase: 'idle', t: 0, seat: -1, keys: [], run: null, path: [], len: 0,
@@ -5061,12 +5132,29 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     let queue = 0
     stepping.current = null
     LINE_NOW.clear()
+    ROOM_NOW.clear()
+    STEP_WAIT.clear()
+    // (item 1495: of those done and sat on for the till's line up in the room, the first done: the next up off their seat, in turn. Up as the frame's walk
+    // came to them, the bar's order, one done well after another got up first and that one sat on through two or three turns, 36 s)
+    let sitFirst = Infinity
+    for (const x of shown) if (x.phase === 'sit' && x.wipeAt && x.wipeAt < sitFirst && performance.now() - x.wipeAt > WIPE_MOUTH_MS && paysAtTill(GUEST_BILLS.of(x.id))) sitFirst = x.wipeAt
+    // (item 1495: in how long the till and the genkan's step will be free, as those at them go on this frame; tillFreeIn and stepFree the frame before's)
+    let tillNext = 0
+    STEP_NOW.by = STEP_NOW.front = -1; STEP_NOW.in = STEP_NOW.frontIn = 0
+    // (item 1495: and whether the till's turn now, or next after whoever's paying at it, is a takeaway's whose length can't be told: one waiting with their
+    // bag on the stand, its turn about with the line's (the stand's, below); one up at it or on their way to it, paying first or stood there for theirs.
+    // Nobody turned for it yet: once their bag's being handed over, that's about as long as the first in line's way down to the step and their shoes)
+    let tillLong = !bagGo.current && tillTurn.current === 'pay' && bagsIn()
+    if (tillLong) { tillLong = false; for (const x of TAKEOUT_STAND.bags) if (visitors.current.get(x)?.phase === 'wait') { tillLong = true; break } }
+    if (!tillLong && !bagGo.current) for (const x of visitors.current.values()) if (x.phase === 'toTill' || x.phase === 'atTill' || (!!x.cut && (x.phase === 'in' || x.phase === 'wait'))) { tillLong = true; break }
     for (const s of shown) {
       // (item 1406: waiting a step short of a server at the bar they've no room to go by behind (by the cats' stand), their time held with them)
       const wo = s.phase === 'sit' ? undefined : groups.current.get(s.id)
       const went = tick(dt) * (wo ? 1 - holdAtBar(s.id, wo.position, wo.rotation.y, tick(dt)) : 1)
       s.t += went
       // (item 1431: held in line the frame before: where they were then)
+      // (item 1495: and stood there, waiting: not on their way (game/guests/tillQueue))
+      s.stood = !!s.held
       if (s.held) { s.held = false; if (s.phase === 'enter') s.stepHold = holdOn(s.stepHold, went); else s.hold = holdOn(s.hold, went) }
       // (they come and go whether or not they're drawn: on a phone they aren't, but their plates still follow them)
       const g = groups.current.get(s.id)
@@ -5146,6 +5234,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1462: the second in line and on out at the sliding door, not in its way; their moment at it begun, at the end of that)
         const stepD = stepAt(path), stepDoor = pullIn && (raw0 < doorLead.waitD || doorLast) ? stepD - doorLead.waitD : 0
         if (!s.from && waitsForStep(STEP_TURN, s.id, raw, stepD, stepD + (shoesS(s, true) + coatS) * v, QUEUE_GAP, stepDoor)) s.held = true
+        // (item 1501: and the cupboard one at a time, their coat off: one who's paid on their way to it for theirs after the till, or at it, they
+        // wait at the step till they're done)
+        if (!s.from && raw >= stepD + coatS * v && raw < stepD + (shoesS(s, true) + coatS) * v && waitsForCupboard(CUP, s.id, STEP_TURN.now)) s.held = true
+        // (item 1495: how long till they're off the step, on it or first in line for it; their time at it as waitsForStep's just above)
+        if (!s.from) stepLeft(s.id, (stepD + (shoesS(s, true) + coatS) * v - raw) / v)
         // (item 1143: one called off the bench has no shoes to change on their way: not held where they stood up for it)
         // (item 1496: how long theirs takes, walked over to their cubby and back, once they're at it)
         let d = Math.min(stand, s.from ? raw : withPause(raw, stepD, (shoesS(s, true) + coatS) * v))
@@ -5269,7 +5362,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         } else SEAT_PULL.set(s.seat, 0)
         g?.position.copy(st.stool).addScaledVector(backOf(st, SEAT_BACK), SEAT_PULL.get(s.seat) ?? 0)
         if (g) g.rotation.y = st.yaw
-        if (s.wipeAt && performance.now() - s.wipeAt > WIPE_MOUTH_MS) { s.phase = 'leave'; s.t = 0; redraw() }
+        // (item 1495: done, and someone in the till's line up in the room waiting for it there for a while yet (or on their way to where it waits): sat on till
+        // they're about to go down for their shoes (roomSoon), not stood behind them in the room's way the while: the second in line a body's length further in
+        // stood on the way from the step to the seats, between the bench and the bar, those coming in walked through them and the staff by them. Up in turn,
+        // the first done first (sitFirst), one a frame (those got up this frame in ROOM_NOW so far, not to be told how long they'll be). Nothing to pay at it, off)
+        if (s.wipeAt && performance.now() - s.wipeAt > WIPE_MOUTH_MS) {
+          const paysThere = paysAtTill(GUEST_BILLS.of(s.id))
+          if (!paysThere || (s.wipeAt <= sitFirst && roomSoon())) { s.phase = 'leave'; s.t = 0; if (paysThere) ROOM_NOW.set(s.id, Infinity); redraw() }
+        }
         // (their drink, sipped now and then as they sit (the owner's, 2026-11-10: it stood untouched, gone the moment they left): one every
         // SIP_GAP seconds or so, SIP_S long, SIPS to a drink; none while they wipe their mouth to go)
         if (s.drink && !s.wipeAt && (s.drunk ?? 0) < 1) {
@@ -5540,7 +5640,23 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // settled as they step up, with whether there's paper for it and how many are at the counter (below), the same from there to its end)
         const byCard = paysByCard(s.id), carrier = hasCarrier(s.id)
         s.paySpan ??= paySpan(byCard, carrier)
-        const shoeAt = lp.len - stepAt(lp.path), shoeHold = (shoesS(s, false) + coatS) * v
+        // (item 1219: their stop at the sliding door DOOR_PULL_BACK further in than just in from it (DOOR_LANE.in): stood there, they were half
+        // out through its shut leaves)
+        const inAt = Math.max(0, lp.len - doorLead.len - DOOR_PULL_BACK)
+        // (item 1501, the main window's, measuring item 1462 at closing: those going out walked up to the sliding door's inner stop, stood there
+        // a moment and came back 0.3 to 0.75 to the step in 0.1 to 0.3 s (item 1496 then had them walk it), and only then queued for the till.
+        // Their shoes: from the step over to their cubby and back, and six of the eight are stood to by the door. One whose cubby's nearer the
+        // door than the step now pays first and takes their shoes out on their way to the door, from where the way after the till comes
+        // nearest where they stand to it (game/guests/shoesOut), settled as they set off; one whose cubby's by the step, there as before. Over
+        // the step they go on without stopping, though in turn for it as one who stops there (crossesStep, below))
+        const stepShoes = lp.len - stepAt(lp.path)
+        if (s.shoesLate === undefined) {
+          s.shoesLate = 0
+          if (lp.payD && g && shoeStandFor(s, g, SHOE_LATE)) s.shoesLate = shoesOutAt(lp.path, lp.len, stepShoes, payAt, inAt, SHOE_LATE, QUEUE_GAP)
+        }
+        const lateAt = s.shoesLate, late = lateAt > 0
+        // (item 1495: their time at the step as it'll be, before they're at it too (shoesOutS): the till's line, and those after them for the step, timed by it)
+        const shoeAt = late ? lateAt : stepShoes, shoeHold = (shoesOutS(s, v) + coatS) * v
         const payFirst = payAt <= shoeAt
         const payRaw = payAt + (payFirst ? 0 : shoeHold)
         if (payD && !s.payOn && raw >= payRaw) {
@@ -5574,23 +5690,81 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // room, their shoes not yet on, by what's left. Taken back from the till in the walk's own terms, the stop at the step (its time for
         // their shoes) was counted as so much of the way: the second in line and every one after stood on the step, in each other, the second
         // 0.18 behind the first once those paying stood further along the till (bar's PAY_BACK; 0.26 before), tests/e2e/_queue1356.mjs)
-        const inLine = tillLine.current.indexOf(s.id), ahead = inLine < 0 ? tillLine.current.length : inLine
+        // (item 1495: one not in it yet and on their way, not stood waiting (for the step), who's past where its first waits up in the room (on their way down to
+        // the step as it's taken, at it, or on from it) at its front, before any still up there: behind them, those would walk through them going down)
+        // (item 1495: and nobody in it before them: those gone down already, they wait behind them where its first does)
+        const inLine = tillLine.current.indexOf(s.id), walking = inLine < 0 && !s.stood
+        // (item 1501: one taking theirs out after the till goes down to the step and on across it as one whose shoes take no time there)
+        const lineShoe = late ? stepShoes : shoeRaw, lineHold = late ? 0 : shoeHold
+        const front = (!payFirst || late) && !!lp.payD && walking && raw > lineShoe - QUEUE_GAP && !tillLine.current.length
+        const ahead = inLine < 0 ? (front ? 0 : tillLine.current.length) : inLine
         const lineBack = QUEUE_GAP * (1 + ahead), stepToTill = payRaw - shoeRaw - shoeHold
-        const stopAt = payFirst || lineBack <= stepToTill ? payRaw - lineBack : shoeRaw - (lineBack - stepToTill)
         // (item 1134: and while a takeaway's up at the till, or thanking and stepping away from it (tillTaken, the visitors' last frame))
         // (item 1403: and while whoever'd take their money is on the shop's phone, or it's ringing for them: it's answered first, those already on their last
         // steps up before it)
         const payTo = seatFor(byCard ? 'card' : 'cash', stoolIn())
-        const tillBusy = (TILL_STATE.k >= 0 && TILL_STATE.payer !== s.id) || !!bagGo.current || tillTaken.current || (!s.goesUp && phoneFirst(payTo))
-        if (lp.payD && raw < payRaw && (inLine >= 0 || tillBusy)) LINE_NOW.add(s.id)
+        // (item 1501: and while one who's paid stands at it, waiting their turn at the shoe cupboard)
+        const ts = tillStand.current, stoodAt = ts.id >= 0 && ts.id !== s.id && ts.now >= STEP_TURN.now - 1
+        const crosses = late && crossesStep(raw, stepShoes, payRaw, STEP_TURN.by === s.id)
+        const tillBusy = (TILL_STATE.k >= 0 && TILL_STATE.payer !== s.id) || !!bagGo.current || tillTaken.current || (!s.goesUp && phoneFirst(payTo)) || stoodAt
+        // (item 1495: the line waits up in the room before the step, their shoes not on yet, a body's length back from it for each in it, themselves too; the first of it goes
+        // down for their shoes once the till will be free by the time they're on, next at the step after whoever's first in line for it, before those waiting at the door;
+        // their shoes on and it still taken, they wait at the step, theirs meanwhile (game/guests/tillQueue). The first stood a body's length back from the till along the
+        // way, down in the genkan: 0.17 from the step and 0.14 from where one stands at the cubbies nearest it, on everyone's way to them, the one at their cubby and the
+        // one paying either side not giving way)
+        // (the till's time left as those at it went on the last frame; and the phone first, theirs, picked up once it's rung ANSWER_S: till they're off it.
+        // The step's: whoever's on it, and the first in line for it (they'd go down next after them))
+        // (item 1495: a takeaway's turn at it, or one next after whoever's paying, nobody turned for their bag yet (tillLong): how long can't be told (paying
+        // first, or stood there till theirs is ready): the first waits up in the room till it's being handed over, not down at the step in their shoes all
+        // through it, the way up into the room shut meanwhile)
+        const ring = PHONE.ring, phoneIn = ring && !s.goesUp && phoneFirst(payTo) ? (PHONE.at ? -PHONE.at.t : Math.max(0, ANSWER_S - ring.t)) + phoneEnd(ring.by) : 0
+        const sf = stepFree.current, stepIn = (sf.by >= 0 && sf.by !== s.id ? sf.in : 0) + (sf.front >= 0 && sf.front !== s.id ? sf.frontIn : 0)
+        const freeIn = tillLong ? Infinity : Math.max(tillFreeIn.current, phoneIn)
+        // (item 1495: where they wait up in the room, a body's length back from the step for each before them still up there, not for those gone down;
+        // and up there themselves, their shoes not on yet (waiting for it, on their way to where it waits, or down to the step for their shoes), and how long
+        // till they're off down for them as things stand (on their way down: now; the first in it: once the till will be free by the time they're on; those
+        // after: not to be told): those done after them sit on till they're about to (ROOM_UP, roomSoon). Counted only while they stood waiting or were on
+        // their way to it, the till freed and taken again by a takeaway's turn the frame after (the first in line let go down that frame, and held again), all
+        // those sat on got up at once and stood in line behind them)
+        const roomAhead = upAhead(tillLine.current, ahead, ROOM_UP)
+        // (item 1501: one taking theirs out after it as well, the step for them a stop of no time on their way down to it, across it and on)
+        const tw = (payFirst && !late) || !lp.payD ? null : tillWait(raw, lineShoe, lineHold, payRaw, ahead, roomAhead, tillBusy, freeIn, stepIn, v, QUEUE_GAP, LINE_GOING.has(s.id), walking)
+        if (tw && raw < lineShoe) ROOM_NOW.set(s.id, tw.going || tw.stop >= lineShoe ? 0 : ahead > 0 ? Infinity : Math.max(0, freeIn - stepIn - (lineShoe + lineHold - raw) / v))
+        if (tw?.going && raw < payRaw) LINE_GOING.add(s.id); else LINE_GOING.delete(s.id)
+        const stopAt = payFirst || lineBack <= stepToTill ? payRaw - lineBack : shoeRaw - (lineBack - stepToTill)
+        // (in the line from where they stop for it: those after them count them in it from here)
+        const queued = !!lp.payD && raw < payRaw && (tw ? tw.inLine : (tillBusy || ahead > 0) && raw >= stopAt)
+        if (queued && inLine < 0) { if (front) tillLine.current.unshift(s.id); else tillLine.current.push(s.id) }
+        // (item 1495: kept in it from the frame they join it, the till free or not: one ahead of them on their way down, it's not yet)
+        if (lp.payD && raw < payRaw && (inLine >= 0 || tillBusy || (!!tw && queued))) LINE_NOW.add(s.id)
         // (item 1409: past the line with nobody at the till, on their last steps up to it: no bag turned for meanwhile)
-        if (lp.payD && !tillBusy && !ahead && raw >= stopAt && raw < payRaw) { stepping.current = payTo; s.goesUp = true }
-        if (lp.payD && (tillBusy || ahead > 0) && raw >= stopAt && raw < payRaw) {
-          s.held = true
-          if (inLine < 0) tillLine.current.push(s.id)
+        // (item 1495: from the step, their shoes on, whoever's before them in it: up in the room still, the step theirs)
+        if (lp.payD && !tillBusy && (tw ? raw >= lineShoe + lineHold : !ahead && raw >= stopAt) && raw < payRaw) { stepping.current = payTo; s.goesUp = true }
+        // (item 1495: the step theirs till they're up at the till, the way from it to the till along the genkan's way first: one coming down to it the other way
+        // walked into them on it, those waiting at the door let down the moment their shoes were on. Not paying, theirs till their shoes are on, as before)
+        const stepRaw = payFirst ? withPause(raw, payAt, payHold) : raw, stepUntil = (payFirst && !late) || !lp.payD ? shoeAt + shoeHold : Math.max(lineShoe + lineHold, payRaw)
+        // (item 1495: not held while still getting up off their stool (raw 0): held then, they'd have stood that much longer once let go)
+        if (queued && (tw ? tw.held : true)) {
+          if (!tw || raw > 0) s.held = true
+          // (item 1495: at the step in their shoes waiting for the till, it's theirs still: nobody else down at it, nor at the cupboard, meanwhile)
+          if (tw && raw >= lineShoe + lineHold) { waitsForStep(STEP_TURN, s.id, stepRaw, lineShoe, stepRaw + 0.05, QUEUE_GAP, 0, false, true); STEP_WAIT.add(s.id) }
         }
         // (and for the genkan's step, one at a time (item 414): someone else on it changing their shoes, they wait a body's length back)
-        else if (waitsForStep(STEP_TURN, s.id, payFirst ? withPause(raw, payAt, payHold) : raw, shoeAt, shoeAt + shoeHold, QUEUE_GAP)) s.held = true
+        // (item 1495: the first in line for the till, down for their shoes in time for it: next after the first in line for the step, before those at the door;
+        // a body's length back from it for each going out before them, not for one coming in waiting the far side of it)
+        // (and one in it on their way to where it waits: behind one coming in waiting the far side of it they stood a body's length further in up there)
+        // (item 1501: their shoes out after the till: on their way to it, across the step as one stopping at it would, theirs till they're up at
+        // the till, not on past whoever's at it or gone from it to their cubby (crossesStep))
+        else if ((!late || crosses) && waitsForStep(STEP_TURN, s.id, stepRaw, late ? stepShoes : shoeAt, stepUntil, QUEUE_GAP, 0, LINE_GOING.has(s.id), true, !!tw)) s.held = true
+        // (item 1495: how long till they're off the step, on it or first in line for it)
+        stepLeft(s.id, (stepUntil - stepRaw) / v)
+        // (item 1501: the cupboard one at a time, its own turn (game/guests/shoesOut's waitsForCupboard): at the step over to their cubby and back,
+        // or theirs out after the till, from when they've paid. Someone else at it, they wait at the step, or where they've paid, at the till: the
+        // next in line for it kept back meanwhile, and no bag called up to it)
+        if (raw >= (late ? payRaw + payHold : shoeRaw) && raw < shoeRaw + shoeHold - coatS * v && waitsForCupboard(CUP, s.id, STEP_TURN.now)) {
+          s.held = true
+          if (late) { ts.id = s.id; ts.now = STEP_TURN.now; stepping.current = payTo }
+        }
         // (a word getting up, if they ate; at the till, the cashier's thanks and the bill; the money handed over, theirs)
         const said = s.said ?? 0
         if (said < 1 && s.t > 0.3) {
@@ -5605,9 +5779,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 700: with their umbrella in the stand by the shoe cupboard, that stop beside it, and longer: it's taken out first (UMB_TAKE_S);
         // whether, fixed as they set off, as the raincoat's; the door held open for them meanwhile, not let shut and slid open again)
         s.umbLeave ??= s.gear === 'umbrella' && !!s.umbIn
-        // (item 1219: their stop at it DOOR_PULL_BACK further in than just in from it (DOOR_LANE.in): stood there, they were half out through
-        // its shut leaves)
-        const inAt = Math.max(0, lp.len - doorLead.len - DOOR_PULL_BACK)
+        // (item 1219: their stop at it DOOR_PULL_BACK further in than just in from it: inAt, above)
         // (item 1146: going, they slide it open themselves just in from it, as coming in (their right hand, the pull on their right; their
         // umbrella once it's out of the stand), if it's shut and no one else's hand is on it: decided as they come up to it)
         if (doorLead.len && s.doorPullOut === undefined && toDoor >= inAt) s.doorPullOut = DOOR_OPEN.k < 0.15 && (!DOOR_PULL.by || DOOR_PULL.by === g)
@@ -5641,8 +5813,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (g) { if (s.umbLeave && toDoor >= inAt && toDoor < inAt + inHold) DOOR_BOUND.add(g); else DOOR_BOUND.delete(g) }
         const { p, dir } = alongPath(lp.path, lp.len - d)
         // (item 1462: in line for the till, or for the step, they'll stop there)
-        const lineAt = payFirst || lineBack <= stepToTill ? payAt - lineBack : shoeAt - (lineBack - stepToTill), tillAt = raw < payRaw && (tillBusy || ahead > 0) ? lineAt : payAt
-        onWay(g, lp.path, lp.len - d, true, lp.len - stepStop(STEP_TURN, s.id, d, shoeAt, QUEUE_GAP), payD ? lp.len - tillAt : undefined, doorLead.len ? lp.len - inAt : undefined)
+        // (item 1495: up in the room before the step, or at it, as tillWait has it: its stop's in the walk's own terms, the shoes' time in them)
+        const lineAt = tw ? withPause(tw.stop, lineShoe, lineHold) : payFirst || lineBack <= stepToTill ? payAt - lineBack : shoeAt - (lineBack - stepToTill)
+        const tillAt = raw < payRaw && (tillBusy || ahead > 0) ? lineAt : payAt
+        // (item 1501: their shoes out after the till: in line for the step on their way to it, there; stood at the till waiting their turn at the
+        // cupboard, where they are; else at their stop for them)
+        const crossAt = crosses ? stepStop(STEP_TURN, s.id, d, stepShoes, QUEUE_GAP, 0, LINE_GOING.has(s.id), !!tw) : shoeAt
+        const shoeStop = !late ? stepStop(STEP_TURN, s.id, d, shoeAt, QUEUE_GAP, 0, LINE_GOING.has(s.id), !!tw) : crossAt < stepShoes ? crossAt : ts.id === s.id && ts.now === STEP_TURN.now ? d : shoeAt
+        onWay(g, lp.path, lp.len - d, true, lp.len - shoeStop, payD ? lp.len - tillAt : undefined, doorLead.len ? lp.len - inAt : undefined)
         const home = Math.max(0, s.t - STOOL_HOME_AT)
         // (pushed home in under the counter, done as they turn to go at 0.8)
         if (home < STOOL_SLIDE_S) SEAT_PULL.set(s.seat, s.t < STOOL_HOME_AT ? back : STOOL_LEAVE - (STOOL_LEAVE + STOOL_TUCK) * (home / STOOL_SLIDE_S))
@@ -5706,6 +5884,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (payD && raw < payRaw + payHold) queue++
         if (payD && raw >= payRaw && raw < payRaw + payHold) {
           paying = { s, u: pu }
+          // (item 1495: how long till they're done there; with no cashier at it yet, as long as one may take to come round to it as well)
+          const tcw = tillCall.current, calling = tcw.who === s.id && !tcw.there ? Math.max(0, TILL_WAIT_MAX - (clock.current - tcw.since)) : 0
+          tillNext = Math.max(tillNext, calling + (payRaw + payHold - raw) / v)
           // (item 1133: their eyes on whoever's ringing them up as they pay (stood there, they'd look about the room, their phone out))
           if (frame.current) { const at = frame.current.localToWorld(cashierHands(PAYING.seat)); GAZE.set(s.id, { x: at.x, z: at.z, until: performance.now() + 400 }) }
           payWords(s, pu, byCard, carrier, s.payPaper ?? !carrier, g)
@@ -5790,6 +5971,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       payWords(q, q.u, q.card, q.carrier, q.paper, visitorObjs.current.get(v.id), true)
       break
     }
+    // (item 1495: the till's and the step's for the next frame)
+    tillFreeIn.current = tillNext
+    { const sf = stepFree.current; sf.by = STEP_NOW.by; sf.in = STEP_NOW.in; sf.front = STEP_NOW.front; sf.frontIn = STEP_NOW.frontIn }
     // (the register and the money follow what's being paid: each dish rung up in turn, the total, the note laid on the tray, the drawer out and
     // the note put in it, the change worked out and set on the tray, the drawer shut, the change taken)
     if (paying) {
@@ -5857,7 +6041,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     TILL_STATE.queue = queue
     // (item 1133: the till's line kept to those still in it, in their order)
     if (tillLine.current.length) tillLine.current = tillLine.current.filter((id) => LINE_NOW.has(id))
+    for (const id of LINE_GOING) if (!LINE_NOW.has(id)) LINE_GOING.delete(id)
     LINE_NOW.clear()
+    // (item 1495: those up in the room for the till, the next frame's ROOM_UP)
+    ROOM_UP.clear()
+    for (const [id, t] of ROOM_NOW) ROOM_UP.set(id, t)
+    ROOM_NOW.clear()
     TILL_STATE.tablet = tabletActive(queue, TILL_STATE.k >= 0 && TILL_STATE.card)
     SEATS_TAKEN.clear()
     STOOLS_HELD.clear()
@@ -5909,7 +6098,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // their place in a rush, on toward the genkan's step, tests/e2e/_bench1356.mjs)
         // (item 1462: one over at their cubby and back, its door in their hand, is busy there: the first in line for the step stands 0.14 from where they stand at the
         // middle ones, and stepping aside for them sent them off it, 0.35, reaching for its handle from there; two at the cupboard at once step aside for each other)
-        addFolk(c, x.id, g.position.x, g.position.z, x.phase !== 'sit' && paying?.s.id !== x.id, step, wayOf(g)).busy = !!x.shoeKeep
+        // (item 1495: nor one held at the step in their shoes waiting for the till (STEP_WAIT): stepping aside they went against the shoe cupboard, hands in it)
+        addFolk(c, x.id, g.position.x, g.position.z, x.phase !== 'sit' && paying?.s.id !== x.id && !STEP_WAIT.has(x.id), step, wayOf(g)).busy = !!x.shoeKeep
         x.shoeKeep = false
       }
       // (item 1393: not a floor place with nobody at it; nor (item 1462) one kept unseen out at the door till it's their moment to come in: those coming in stepped aside
@@ -5993,7 +6183,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         && (x.strayOpen === fr.n || x.len - rampedAlong(x.t, x.len) < 0.5)) || x.phase === 'strayPass' || (x.phase === 'strayPut' && (x.strayPutAt === undefined
         || performance.now() - x.strayPutAt < ((x.strayPush ? SLIDE_S : 0) + 0.3) * 1000))))
         // (item 1300: and for one come up to it for a drink of their own, till they've stepped back off its doors' swing with it)
-        || (x.sipTo?.[0] === fr.n && ((x.phase === 'sipGo' && x.len - rampedAlong(x.t, x.len) < 0.5) || x.phase === 'sipTake' || x.phase === 'sipStep'))).length
+        // (item 1380: the owner's way ends before it, out past its doors' swing; they swing open as he comes up to it, and stay so as he steps in
+        // between them (sipIn))
+        || (x.sipTo?.[0] === fr.n && ((x.phase === 'sipGo' && x.len - rampedAlong(x.t, x.len) < (x.sipOwner ? OWN_DOOR_LEAD : 0.5)) || x.phase === 'sipIn'
+          || x.phase === 'sipTake' || x.phase === 'sipStep'))).length
       // (the stocker fills it from behind now, its back's hatch open for him (items 431, 535): its front stays shut)
       // (a door left open by hand shuts as soon as anyone else has to go by it: the door swings out over the way, so nobody
       // walks through it)
@@ -7426,7 +7619,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const paid = S.bags.find((x) => { const v = visitors.current.get(x); return v?.phase === 'atTill' && (!v.pay || v.pay.done) })
           // (item 1403: one let in out of turn, stood at the till, before anyone: the till's taken while they are)
           const cut = S.bags.find((x) => { const v = visitors.current.get(x); return !!v?.cut && v.phase === 'wait' && !v.moving })
-          const id = paid ?? cut ?? (!tillTaken.current && (!tillLine.current.length || tillTurn.current === 'pay') ? S.bags.find((x) => visitors.current.get(x)?.phase === 'wait') : undefined)
+          // (item 1495: nor while the first in the till's line is on their way down for their shoes, or at the step in them, set off as the till would be
+          // free (LINE_GOING): called up meanwhile (theirs ready only after they'd set off), they stood at the step through the takeaway's turn, the step
+          // theirs, those coming in kept at the cupboard and those going out up in the room; their bag's turned for next, after them)
+          const id = paid ?? cut ?? (!tillTaken.current && (!tillLine.current.length || tillTurn.current === 'pay') && !LINE_GOING.size ? S.bags.find((x) => visitors.current.get(x)?.phase === 'wait') : undefined)
           const v = id === undefined ? undefined : visitors.current.get(id), due = v && paid === undefined ? owes(v) : null
           const b = id === undefined ? null : standBags.current[places.get(id) ?? 0], me = b ? giverOf(bagSeat()) : null
           if (v && due && takesPay(due.card)) {
@@ -7952,8 +8148,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const c0 = counters[0], line = -aisleOf(c0)
         const zones = stoolLine && wallKeep.current.boxes.length ? aisleSqueeze(wallKeep.current.boxes, line, stoolLine.back, SERVER_HALF) : []
         const back = phase === 'back'
-        // (items 1031, 1034: down the middle of the kitchen's narrow ways, the gate's way in by the till counter's end among them)
-        const mid = narrowWay(path)
+        // (items 1031, 1034: down the middle of the kitchen's narrow ways, the gate's way in by the till counter's end among them; item 1380: not
+        // the owner's ways for a drink of his own, laid for him already (hisWay: his head and his belly kept off what's by them): moved to the
+        // crew's middle, he came back from the fridges by the plate rack's side of it, his head 2 cm into the rack)
+        const mid = w.sipOwner && (phase === 'sipGo' || phase === 'sipBinGo') ? path : narrowWay(path)
         const bent = squeezePath(back ? [...mid].reverse() : mid, c0, line, zones)
         // (item 675: back from tipping what they cleared into the sink, their tray picked up off its top and lowered as they go; item 689: and
         // from washing up there, their hands up out of it over its top a step before they come down to their sides (let down at once, the
@@ -8007,8 +8205,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           }
         }
         // (item 1380: the owner off for a drink of his own, his way across the kitchen laid for him from where he sets off (hisWay): the crew's,
-        // from where he stands at the fire pushed out of the cook table at its far end, went a metre the wrong way first and back)
-        if (ownerServes && wi !== H && phase === 'sipGo' && w.path.length > 2) { w.path = hisWay(w.path, true); w.len = pathLength(w.path) }
+        // from where he stands at the fire pushed out of the cook table at its far end, went a metre the wrong way first and back; and his way
+        // back to the fire from it so too; off to anything else, his hands' way as it was before it (handsBack))
+        if (ownerServes && wi !== H) {
+          if (!phase.startsWith('sip') && !(back && sipHandsKept.current !== undefined)) handsBack()
+          else if ((phase === 'sipGo' || back) && w.path.length > 2) { w.path = hisWay(w.path, true); w.len = pathLength(w.path) }
+        }
         w.homeTurn = undefined
         w.still = 0
       }
@@ -8032,7 +8234,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1133, its third batch: and a body's length behind one of the staff walking just ahead of them the same way)
         // (item 1406: and a step short of another at the bar with no room to go by behind them)
         // (item 1459: and a step outside one of the bar's gates while someone's coming through it the other way, or just ahead the same way)
-        const hold = Math.max(BOSS_BED.passing && !ownerServes ? serverHold(p, dir, wi, adv) : 0, followHold(p, dir, wi), w.side ? 0 : holdAtBar(-1 - wi, p, Math.atan2(dir.x, dir.z), adv), w.side ? 0 : gateHold(wi, w.path, d, step))
+        const gateWait = w.side ? 0 : gateHold(wi, w.path, d, step)
+        const hold = Math.max(BOSS_BED.passing && !ownerServes ? serverHold(p, dir, wi, adv) : 0, followHold(p, dir, wi), w.side ? 0 : holdAtBar(-1 - wi, p, Math.atan2(dir.x, dir.z), adv), gateWait)
         if (hold > 0) { w.t = Math.max(0, w.t - mine * hold); d = rampedAlong(w.t, w.len); ({ p, dir } = alongPath(w.path, d)) }
         // (item 1133: another server stood where this way ends, or nearer it on their own way there (two sent to the one place: the pass, the
         // rice, the sink): they stop a body's length short of it and wait for them to step off it (they stood in each other there); a while
@@ -8050,7 +8253,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const po = pastStep(p, dir, d, w.len, wi, step)
           p.x += po.x; p.z += po.z
           // (item 1133, its seventh batch: one of the staff coming at them on their line: each to their own side)
-          const ho = headOnStep(p, dir, d, w.len, wi, step)
+          const ho = headOnStep(p, dir, d, w.len, wi, step, gateWait >= 1 && GATE_SWITCH.wait)
           p.x += ho.x; p.z += ho.z
         }
         w.pos.copy(p)
@@ -8229,7 +8432,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         OWN_SIP.plans.set(key, plan)
         if (after ? !sipAfterWork(plan, OWN_SIP.staffNight) : !sipDue(plan, 'owner', mins, OWN_SIP.last)) return false
         const pick = sipPlace(crew ? 'staff' : 'owner', crew ? crew.look : null, ownerLate(getClock().minute))
-        const stand = pick ? strayPutSpot(pick.to) : null
+        const stand = pick ? strayPutSpot(pick.to, STRAY_PUT_Z, crew ? STRAY_PUT_X : OWN_PUT_X) : null
         if (!pick || !stand) {
           OWN_SIP.plans.set(key, after ? { ...plan, had: SIP_MOST.staff } : { ...plan, next: mins + 30 })
           return false
@@ -8240,7 +8443,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         OWN_SIP.plans.set(key, sipHad(plan, mins, Math.random()))
         w.sip = undefined; w.sipTo = pick.to; w.sipN = Math.random() < 0.5 ? 2 : 3; w.sipOwner = ownerServes; w.sipSaid = false
         w.sipBin = undefined; w.sipOver = undefined; w.sipDrop = undefined; w.sipLanded = undefined
-        go(sipOut(nearestSeat(stand), stand), 'sipGo')
+        // (item 1380: his hands' way as it is now, put back after (handsBack))
+        if (ownerServes && sipHandsKept.current === undefined) sipHandsKept.current = OWNER_WAY.hands
+        // (item 1380: the owner off the aisle to before it, out past its doors' swing (where he steps back to with it, too), to step in between
+        // them once they're wide (sipIn): walked on in as they swung open, they went 2.8 cm into his head (0.62 across) and hand)
+        const front = ownerServes ? strayPutSpot(pick.to, OWN_SIP_Z, OWN_PUT_X) : null
+        go(sipOut(nearestSeat(stand), front ?? stand), 'sipGo')
         return true
       }
       /** (item 1300) done with a drink of their own (`done`: at the bins, back across the kitchen to their place), or called off it (one in
@@ -8269,19 +8477,32 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         w.sipBin = kind
         // (item 1380: the owner in by whichever gate is the shorter way to the bins, the one by the fridges as a rule)
         const n = nearestSeat(w.pos)
-        let best: THREE.Vector3[] = [], far = Infinity
+        let best: THREE.Vector3[] = [], far = Infinity, laidFrom = 0
         for (const way of ownerServes ? homes.map((_, gi) => backPathOf(ownerHomeBy(gi), n)) : [backPath(wi, n)]) {
           const out = way.slice(0, -1).reverse()
           let cut = out.findIndex(inKitchenAt)
           if (cut < 0) cut = out.length - 1
+          // (item 1380: the owner on along his own way in (laid for him, down the middle between the plate rack and the root sacks inside the gate
+          // by the fridges) as long as it's heading for the bins (what's walked of it and what's left of the straight line to them no more than
+          // OWN_KEEP over the straight line from where it came in), the crew's only from there: the crew's from the gate on, he went by nearer
+          // the rack, his head 2 cm into it)
+          else if (ownerServes) {
+            const far = (p: THREE.Vector3, q: THREE.Vector3) => Math.hypot(p.x - q.x, p.z - q.z), from = far(out[cut], b.before)
+            for (let k = cut + 1, run = 0; k < out.length && inKitchenAt(out[k]); k++) {
+              run += far(out[k - 1], out[k])
+              if (run + far(out[k], b.before) > from + OWN_KEEP) break
+              cut = k
+            }
+          }
           const lead = out.slice(0, cut + 1), inner = kitchenRoute(lead[lead.length - 1], b.before)
           if (!inner.length || inner[inner.length - 1].distanceTo(b.before) > 0.02) inner.push(b.before.clone())
           // (off from where they drank onto the aisle ahead, and on up to before the bins)
           const p = ontoAisle([w.pos.clone(), ...lead.slice(0, -1), ...inner]), d = pathLength(p)
-          if (d < far) { far = d; best = p }
+          if (d < far) { far = d; best = p; laidFrom = Math.max(1, p.length - inner.length) }
         }
-        // (across the kitchen, the owner's laid for him, his hands drawn in along it)
-        go([...(ownerServes ? hisWay(best, true) : best), b.stand.clone()], 'sipBinGo')
+        // (across the kitchen, the owner's laid for him, his hands drawn in along it: from where he leaves his own way in, that kept as it was
+        // laid (laid again with the rest, drawn tight to the bins nearly straight on, it came back by the rack's side of the middle, as the crew's))
+        go([...(ownerServes ? [...best.slice(0, laidFrom), ...hisWay(best.slice(laidFrom), true)] : best), b.stand.clone()], 'sipBinGo')
       }
       /** (item 1407, the owner's 「這裡放掛勾，掛幾條抹布，都從這拿，有需要洗滌再從流理台洗完再拿回來晾乾」) from their place to the cloths' hooks in the stock
        * room, its lane theirs from now (one at a time, as for the sweeping things) */
@@ -9343,9 +9564,22 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (FRIDGE_CUSTOMERS[n] > 0 && w.len - rampedAlong(w.t, w.len) < 0.45) w.t = Math.max(0, w.t - adv)
           walk(() => {
             if (fridges?.[n]) w.yaw = fridges[n].yaw + Math.PI
-            w.phase = 'sipTake'
+            // (item 1380: the owner before it, out past its doors' swing: on in between them once they're wide)
+            const stand = w.sipOwner && w.sipTo ? strayPutSpot(w.sipTo, STRAY_PUT_Z, OWN_PUT_X) : null
+            if (stand) { w.path = [w.pos.clone(), stand]; w.len = pathLength(w.path); w.phase = 'sipIn' }
+            else w.phase = 'sipTake'
             w.t = 0
           })
+        }
+      }
+      else if (w.phase === 'sipIn') {
+        // (item 1380: the owner, before his fridge, waits on its doors swinging open, and steps in between them once they're wide)
+        const a = w.path[0], b = w.path[w.path.length - 1], n = w.sipTo?.[0] ?? 0
+        if (!a || !b || !w.sipTo || !STRAY.hosts[n] || w.sipOwner !== ownerServes) sipEnd('off')
+        else if (w.t < 0.05 && (FRIDGE_STATE[n]?.swing ?? 1) < OWN_WIDE) w.t = 0
+        else {
+          w.pos.lerpVectors(a, b, kitEase(w.t / OWN_STEP_S))
+          if (w.t >= OWN_STEP_S) { w.phase = 'sipTake'; w.t = 0 }
         }
       }
       else if (w.phase === 'sipTake') {
@@ -9370,8 +9604,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             }
           }
         } else if (w.sip && w.t >= OWN_TAKEN) {
-          // (in hand before the chest: a step back off its doors' swing, still facing it)
-          const back = strayPutSpot(to, OWN_DRINK_Z)
+          // (in hand before the chest: a step back off its doors' swing, still facing it; the owner back to before its middle, item 1380)
+          const back = w.sipOwner ? strayPutSpot(to, OWN_SIP_Z, OWN_PUT_X) : strayPutSpot(to, OWN_DRINK_Z)
           w.path = [w.pos.clone(), back ?? w.pos.clone()]
           w.len = pathLength(w.path)
           w.phase = 'sipStep'
@@ -9729,7 +9963,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1406: and waiting on it for another at the bar, as on any way of theirs)
         // (item 1459: and a step outside their gate while someone's coming out through it, or just ahead going in; walked from its end (12-11:
         // left out, those on their way back in never waited for it: the second cook on his way back met a server coming out, 9 cm apart))
-        const held = Math.max(holdAtBar(-1 - wi, w.pos, w.yaw, adv), gateHold(wi, w.path, rampedAlong(w.t, w.len), step, true))
+        const gateWait = gateHold(wi, w.path, rampedAlong(w.t, w.len), step, true)
+        const held = Math.max(holdAtBar(-1 - wi, w.pos, w.yaw, adv), gateWait)
         if (held > 0) w.t = Math.max(0, w.t - adv * held)
         // (picking up their pace on the way back too (item 183))
         const d = rampedAlong(w.t, w.len)
@@ -9743,7 +9978,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           BACK_DIR.set(-dir.x, 0, -dir.z)
           const po = pastStep(p, BACK_DIR, d, w.len, wi, step)
           p.x += po.x; p.z += po.z
-          const ho = headOnStep(p, BACK_DIR, d, w.len, wi, step)
+          const ho = headOnStep(p, BACK_DIR, d, w.len, wi, step, gateWait >= 1 && GATE_SWITCH.wait)
           p.x += ho.x; p.z += ho.z
         }
         w.pos.copy(p)
@@ -9760,6 +9995,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const turned = settle === null || (w.homeTurn ?? 0) > HOME_TURN_MOST || Math.abs(Math.atan2(Math.sin(settle - (w.look ?? settle)), Math.cos(settle - (w.look ?? settle)))) < 0.06
         if (d >= w.len && turned) {
           w.homeTurn = undefined
+          // (item 1380: the owner at his place again from a drink of his own, his hands' way as it was before it)
+          if (ownerServes && wi !== H) handsBack()
           w.phase = 'idle'
           w.pos.copy(home.at)
           w.yaw = home.yaw
@@ -11024,8 +11261,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           || (w.phase === 'sipTake' && w.sipTo?.[1] === 0 && w.t > 0.2 && w.t < OWN_OUT + 0.15)
           || (w.phase === 'strayStow' && !ownerServes && w.t > STRAY_STOW_OVER - 0.05 && w.t < STRAY_STOW_AT + 0.15) ? true : undefined
         o.userData.holdR = strayReach && ownerServes ? STRAY_HANDS[wi].right : sipReach && ownerServes ? OWN_HANDS[wi].right : undefined
-        // (item 1300: his left to the top of a drink of his own as he opens it)
-        o.userData.holdL = sipReach && ownerServes && w.phase === 'sipOpen' && w.t < OWN_LEFT_OUT + 0.05 ? OWN_HANDS[wi].left
+        // (item 1300: his left to the top of a drink of his own as he opens it; item 1380: and drawn in before his belly with the empty in his
+        // right, on his way to the bins and at them (sipPose's OWN_BIN_L))
+        o.userData.holdL = sipReach && ownerServes && ((w.phase === 'sipOpen' && w.t < OWN_LEFT_OUT + 0.05) || w.phase === 'sipBinGo' || w.phase === 'sipBin')
+          ? OWN_HANDS[wi].left
           // (item 1346: and his left out to another drink off the floor, with it, passing it over to his right)
           : strayReach && ownerServes && (w.phase === 'strayUp2' || !!w.stray2?.held) ? STRAY_HANDS[wi].left : undefined
       }
@@ -12956,6 +13195,30 @@ const OWN_CHEST = new THREE.Vector3(0.06, 0.46, 0.33), OWN_CHEST_BOSS = new THRE
 const OWN_TIP0 = 0.4
 /** (item 1300) the hands at rest at their sides (their own frame: STRAY_REST_L's, StaffFigure's REST) */
 const OWN_REST_R = new THREE.Vector3(0.31, 0.26, 0.05), OWN_REST_L = STRAY_REST_L
+/** (item 1380) the owner with his empty on his way back to the bins by the sink: both his hands drawn in before his belly, the empty in his right,
+ * where his walks draw them in going by what stands close (game/staff/gateHands' IN: 0.37 up him, 0.36 rad round from straight before him,
+ * 0.304 out from his middle; his own frame). At his sides (as the crew carry theirs), between the freezer and the root sacks his right hand
+ * and the empty were 4.3 cm into the sacks, his left 3.7 into the freezer, and before the bins 10 into the sink beside them */
+const OWN_BIN_R = new THREE.Vector3(0.107, 0.37, 0.285), OWN_BIN_L = new THREE.Vector3(-0.107, 0.37, 0.285)
+/** (item 1380) how much wider the owner is at his belly (0.49 across) than with his hands drawn in at a counter's edge (staff/ownerWay's
+ * GIRTH.body, 0.43), half of it with a centimetre over, the bar's units: what's lower than a counter and has no set-back side (the step stool
+ * by the sink) kept off his way by it */
+const OWNER_BELLY = 0.04
+/** (item 1380) how much wider his head is (0.62 across) than he is with his hands drawn in (0.43), half of it with a centimetre over, the bar's
+ * units: what's as high as his head kept off his way by it */
+const OWNER_HEAD = 0.105
+/** (item 1380) the owner's hand with his empty lifted this much over the bin's rim, at the most, on its way out over the bin's mouth from
+ * before his belly (his own frame); how far short of the spot before the fridge (along his way, the bar's units) its doors start to swing open
+ * for him (0.5 for the crew, from their place at it: they swing right out in 0.45 s), and how far open (FRIDGE_STATE's `swing`) before he steps
+ * in between them; and no further to either side of its middle than OWN_PUT_X (its own frame) before it: between them his head (0.62 across)
+ * went 1.7 cm into the one on that side 0.108 to the side, 3.3 cm 0.06 to the side (as it swayed stepping in) */
+const OWN_BIN_ARC = 0.1, OWN_DOOR_LEAD = 0.3, OWN_WIDE = 0.98, OWN_PUT_X = 0
+/** (item 1380) where the owner stands before his fridge, out past its doors' swing (its own frame, as OWN_DRINK_Z, the crew's): his hands out
+ * before him there too as he opens his drink, its doors swinging shut (at OWN_DRINK_Z the left one went 2.4 cm into his right hand) */
+const OWN_SIP_Z = 1.15
+/** (item 1380) how much longer than the straight line to the bins with an empty the owner keeps to his own way in through the gate (sipToBin): on
+ * the way he came in past the plate rack, off it where it turns away for his place */
+const OWN_KEEP = 0.03
 /** (item 1300) at the bins, their pace's seconds: the hand out over its bin's mouth by OWN_OVER, let go at OWN_DROP, falling OWN_FALL, done at
  * OWN_BIN_S; its lid up OWN_LID_MS from their coming up to it (real ms), the empty gone OWN_SHUT_MS after it's let down; held over the mouth
  * this far clear of its rim (the bar's units), turned over this far as it falls */
@@ -12975,7 +13238,7 @@ const OWN_BEAT_F: SipBeat = { i: 0, beat: 'up', k: 0, last: false }
 /** (item 1300) empties in a bin by the sink, each gone once its lid's down over it (when, which bin, its mouth: the world's) */
 const OWN_BINNED = new Map<StrayDrink, { at: number; kind: BinKind; mouth: THREE.Vector3 }>()
 /** (item 1300) the phases of a drink of their own */
-const OWN_PHASES = new Set<string>(['sipGo', 'sipTake', 'sipStep', 'sipOpen', 'sipDrink', 'sipBinGo', 'sipBin'])
+const OWN_PHASES = new Set<string>(['sipGo', 'sipIn', 'sipTake', 'sipStep', 'sipOpen', 'sipDrink', 'sipBinGo', 'sipBin'])
 const OWN_SAID = { n: 0 }
 const OWN_V = new THREE.Vector3(), OWN_V2 = new THREE.Vector3(), OWN_A = new THREE.Vector3(), OWN_B = new THREE.Vector3(), OWN_P = new THREE.Vector3()
 const OWN_P2 = new THREE.Vector3(), OWN_AXIS = new THREE.Vector3(), OWN_X = new THREE.Vector3(1, 0, 0)
@@ -13225,3 +13488,39 @@ function cutBy(door: THREE.Vector3, to: THREE.Vector3, corner: THREE.Vector3) {
 }
 /** (item 1133) those in the till's line this frame (or on their way to it, the till busy), the line's order kept in tillLine */
 const LINE_NOW = new Set<number>()
+/** (item 1495) those first in the till's line who've set off down to the genkan's step for their shoes, the till soon free (game/guests/tillQueue's `going`) */
+const LINE_GOING = new Set<number>()
+/** (item 1495) those in the till's line still up in the room this frame, their shoes not on yet (waiting there for it, on their way to where it waits, or
+ * down to the step), and how long till they're off down for their shoes, game seconds (Infinity: not to be told); ROOM_UP the frame before's: those done
+ * after them sit on till everyone in it's about to (roomSoon), and each waits a body's length back from the step for each in it before them
+ * (game/guests/tillQueue's upAhead) */
+const ROOM_NOW = new Map<number, number>(), ROOM_UP = new Map<number, number>()
+/** (item 1495) those held at the genkan's step in their shoes this frame, the till not free yet (the step theirs meanwhile): they don't step aside, those going
+ * by go round them. Stepping aside for a takeaway on its way to the till, they went over against the shoe cupboard, its cubbies nearest the step 0.09 off,
+ * their hands in it up to 0.10 (leavers' hand frames in it a thousand, twice as fast: 65 before the item, two runs; 112 stepping aside there, most of them one
+ * stood 8 s through a takeaway's turn; 32 not) */
+const STEP_WAIT = new Set<number>()
+/** (item 1495) how long before the one up in the room goes down for their shoes those done get up off their seats, game seconds: about as long as getting
+ * up and over to where they'd wait (2.2–4 from the bar's stools, measured), so they're at its front as it's left. Got up once they had gone down, the till
+ * stood empty while they came over: from done to paying at it 12.4 → 16.5 s (page seconds, twice as fast, three runs each). Up this long ahead, by how many
+ * were to pay before them: 0, 6.7 s; 1, 10.5; 2, 22.7 (before the item, five runs: 8.1, 11.4, 17.9; the till handed on in 1.8 s against 0.8, the next
+ * waiting on those coming in at the step) */
+const ROOM_UP_S = 4
+/** (item 1495) everyone up in the room for the till about to go down for their shoes (within ROOM_UP_S): the frame before (ROOM_UP), and so far this frame */
+function roomSoon() {
+  for (const t of ROOM_UP.values()) if (t > ROOM_UP_S) return false
+  for (const t of ROOM_NOW.values()) if (t > ROOM_UP_S) return false
+  return true
+}
+/** (item 1495) the genkan's step as those at it go on this frame: who's on it and how long till they're off it, who's first in line for it and how long their
+ * turn will be from where they stand (seconds; GuestBar3D's stepFree has the frame before's) */
+const STEP_NOW = { by: -1, in: 0, front: -1, frontIn: 0 }
+/** (item 1495) one walked this frame, `left` (seconds) from off the genkan's step: theirs, or they're first in line for it */
+function stepLeft(id: number, left: number) {
+  if (STEP_TURN.by === id) { STEP_NOW.by = id; STEP_NOW.in = Math.max(0, left) }
+  else if (STEP_TURN.line[0] === id) { STEP_NOW.front = id; STEP_NOW.frontIn = Math.max(0, left) }
+}
+/** (item 1501) where one going out stands to their cubby, worked out as they set off (scratch) */
+const SHOE_LATE = new THREE.Vector3()
+/** (item 1501) the shoe cupboard, one at a time: whoever's at it (game/guests/shoesOut's waitsForCupboard) */
+const CUP = newCupboard()

@@ -1,7 +1,8 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { afterRefund, BUSY_QUEUE, breakDown, DENOMS, deposit, dishLines, drawerFrom, drawerOpens, drawerTotal, openingFloat, owedAtTill, payHands, paysAtTill, paysByCard,
-  refundFor, refundOf, tabletActive, tabTotal, takeOut, type Tab } from '@/game/money/till'
+import { afterRefund, breakNote, BUSY_QUEUE, breakDown, COIN_LOW, coinsLow, DENOMS, deposit, dishLines, drawerFrom, drawerOpens, drawerTotal, noteToBreak, openingFloat,
+  owedAtTill, payCash, payHands, paysAtTill, paysByCard, refundFor, refundOf, tabletActive, tabTotal, takeOut, TOP_UP_MOST, topUp, type DrawerCash,
+  type Tab } from '@/game/money/till'
 import { cashInHand, SHOP_COST, type CashBooks } from '@/game/money/economy'
 
 feature('收銀櫃的平板與付款方式', () => {
@@ -231,5 +232,83 @@ feature('結帳時錢經過誰的手（第 1133 項）', () => {
 
   scenario('沒有在付帳時誰的手都不在錢上', ({ then }) => {
     then('k 小於 0 時什麼都沒有', () => { expect(payHands(-1, false)).toEqual({ reach: 0, with: null }) })
+  })
+})
+
+feature('零錢不夠時，收銀員拿千圓鈔去備用金抽屜換一把零錢（第 1414 項）', () => {
+  // (a drawer as the day opened, but for its hundreds and its tens nearly gone)
+  const short = (): DrawerCash => ({ ...openingFloat(), 500: 0, 100: 1, 50: 0, 10: 2 })
+
+  scenario('某一種零錢少於 3 個時要換錢', ({ given, then, and }) => {
+    given('一天開始的抽屜', (w) => { w.d = openingFloat() })
+    then('零錢都夠，不用換', (w) => { expect(coinsLow(w.d)).toBe(false) })
+    and(`百圓剩 ${COIN_LOW - 1} 個時要換，剩 ${COIN_LOW} 個還不用`, (w) => {
+      expect(coinsLow({ ...w.d, 100: COIN_LOW - 1 })).toBe(true)
+      expect(coinsLow({ ...w.d, 100: COIN_LOW })).toBe(false)
+    })
+  })
+
+  scenario('換錢不改變抽屜的總額', ({ given, when, then, and }) => {
+    given('百圓剩 1 個、十圓剩 2 個的抽屜', (w) => { w.d = { ...openingFloat(), 100: 1, 10: 2 } })
+    when('收銀員拿一張千圓鈔去換', (w) => { w.b = breakNote(w.d) })
+    then('換的是千圓鈔，抽屜的總額一樣', (w) => {
+      expect(w.b.note).toBe(1000)
+      expect(drawerTotal(w.b.drawer)).toBe(drawerTotal(w.d))
+      expect(w.b.drawer[1000]).toBe(w.d[1000] - 1)
+    })
+    and('換來的零錢剛好一千元，先把少的補回來', (w) => {
+      expect(drawerTotal(w.b.coins)).toBe(1000)
+      expect(w.b.drawer[10]).toBeGreaterThanOrEqual(10)
+      expect(w.b.drawer[100]).toBeGreaterThan(w.d[100])
+      expect(coinsLow(w.b.drawer)).toBe(false)
+    })
+  })
+
+  scenario('一趟最多換三張，零錢都夠了就不再換', ({ given, when, then, and }) => {
+    given('百圓、十圓快沒了，沒有五百圓、五十圓的抽屜', (w) => { w.d = short() })
+    when('收銀員趁沒人結帳去換錢', (w) => { w.t = topUp(w.d) })
+    then(`換了不超過 ${TOP_UP_MOST} 張千圓鈔，抽屜的總額一樣`, (w) => {
+      expect(w.t.notes.length).toBeGreaterThan(1)
+      expect(w.t.notes.length).toBeLessThanOrEqual(TOP_UP_MOST)
+      expect(w.t.notes.every((n: number) => n === 1000)).toBe(true)
+      expect(drawerTotal(w.t.drawer)).toBe(drawerTotal(w.d))
+    })
+    and('每種零錢都至少有 3 個', (w) => { expect(coinsLow(w.t.drawer)).toBe(false) })
+    and('零錢夠的抽屜不用跑一趟', () => { expect(topUp(openingFloat())).toBe(null) })
+  })
+
+  scenario('零錢不夠時先從備用金換，再找錢', ({ given, when, then, and }) => {
+    given('百圓、十圓快沒了，沒有五百圓、五十圓的抽屜', (w) => { w.d = short(); w.before = drawerTotal(w.d) })
+    when('客人用 2,000 元付 1,280 元的帳（要找 720 元）', (w) => {
+      w.plain = payCash(w.d, 1280, 2000)
+      w.spare = payCash(w.d, 1280, 2000, true)
+    })
+    then('不換錢找不開，只能當作客人剛好付清', (w) => {
+      expect(w.plain[1000]).toBe(w.d[1000] + 1)
+      expect(drawerTotal(w.plain) - w.before).toBe(1280)
+    })
+    and('先換一張千圓鈔再找：客人的兩張千圓鈔進抽屜、一張換成零錢，抽屜只多了帳單的錢', (w) => {
+      expect(w.spare[1000]).toBe(w.d[1000] + 2 - 1)
+      expect(drawerTotal(w.spare) - w.before).toBe(1280)
+      expect(w.spare[50]).toBeGreaterThan(0)
+    })
+  })
+
+  scenario('抽屜裡沒有千圓以上的鈔票就不換', ({ given, then }) => {
+    given('只剩零錢的抽屜', (w) => { w.d = { ...short(), 1000: 0 } })
+    then('沒有可以換的鈔票', (w) => {
+      expect(noteToBreak(w.d)).toBe(null)
+      expect(breakNote(w.d)).toBe(null)
+    })
+  })
+
+  scenario('千圓鈔用完時換一張五千圓鈔', ({ given, then }) => {
+    given('沒有千圓鈔、有一張五千圓鈔的抽屜', (w) => { w.d = { ...short(), 1000: 0, 5000: 1 } })
+    then('拿五千圓鈔去換，換來的零錢剛好五千元', (w) => {
+      const b = breakNote(w.d)
+      expect(b?.note).toBe(5000)
+      expect(drawerTotal(b!.coins)).toBe(5000)
+      expect(drawerTotal(b!.drawer)).toBe(drawerTotal(w.d))
+    })
   })
 })
