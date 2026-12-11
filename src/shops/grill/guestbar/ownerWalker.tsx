@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { TRAY_AT as HELD_AT, TRAY_FOOT, SweepBroom, ownerSweepPose, floorWipePose, OWNER_BEND } from '@/scene/people/StaffFigure'
+import { TRAY_AT as HELD_AT, TRAY_FOOT, OBON_AT, OBON_HAND_X, SweepBroom, ownerSweepPose, floorWipePose, OWNER_BEND } from '@/scene/people/StaffFigure'
 import { STEPS_BOB } from '@/game/staff/doorSteps'
 import { gateHands, waddleLeft } from '@/game/staff/gateHands'
 import { BossModel, drawnCentre, eyeFold } from '@/shops/grill/staff/Boss'
@@ -80,6 +80,10 @@ function bowHead(model: THREE.Object3D, a: number) {
  * job of the floor's has them */
 const OWNER_HOLD_S = 0.3
 const TRAY_M = new THREE.Matrix4()
+/** (item 1420, scratch) the tray turned as it's put down; his hands' spot on it (his walker's parent's frame), and each hand's from where it
+ * rests to there (its bone's parent's frame); up */
+const TRAY_TURN_M = new THREE.Matrix4(), HOLD_P = new THREE.Vector3(), HOLD_BASE = [new THREE.Vector3(), new THREE.Vector3()]
+const UP = new THREE.Vector3(0, 1, 0)
 const WAS_AT = new THREE.Vector3(), TALL_BOX = new THREE.Box3(), TALL_SIZE = new THREE.Vector3()
 /** (item 1298) his head's top in his own frame, for the mark over it: his drawn body's own box as he stands, its skin's bones put on it (the
  * box round all of his figure, what he carries hidden too, came out two thirds again as tall: the mark and its steam hung half his height
@@ -118,6 +122,8 @@ function OwnerWalkerImpl() {
    * where that is for each, his left's first (its bone's parent's frame: kept as they're let go, to ease back from) */
   const atLin = useRef(0)
   const atTo = useRef([new THREE.Vector3(), new THREE.Vector3()])
+  // (item 1420: his hands on his tray's ends as he carries it, eased there and back as a hold is)
+  const carryLin = useRef(0)
   /** (item 1129) how far he's bent at the waist just now, and where his model stands in his figure upright */
   const stoop = useRef(0)
   const squat = useRef(0)
@@ -263,10 +269,17 @@ function OwnerWalkerImpl() {
       }
     }
     const posing = sweep !== undefined || scrub !== undefined || floorWipe !== undefined || !!washHands || holdK > 0
+    // (item 1420: carrying his tray, no job's hands: his hands at its short ends, as a server's are (StaffFigure's OBON_HAND_X), turned with
+    // it as it's put down, eased there from his sides as he takes it up and back as he puts it by; at a job's start and end, from and to
+    // there. They hung at his sides as he carried it, the tray before him on nothing)
+    const carrying = !!tray.current?.visible && !posing
+    carryLin.current = Math.min(1, Math.max(0, carryLin.current + (carrying ? 1 : -1) * dt / OWNER_HOLD_S))
+    const carryK = carryLin.current * carryLin.current * (3 - 2 * carryLin.current), holds = carryK > 0
+    const trayTurn = (o.parent?.userData.trayTurn as number | undefined) ?? 0, trayLift = (o.parent?.userData.trayLift as number | undefined) ?? 0
     // (each hand's palm, where it's drawn, from its bone's origin, in the bone's parent's frame: worked out afresh each frame he's at a job,
     // his whole figure's matrices and its skin's brought up to date first (item 174: worked out once, as he came to a job and leant in, it
     // came out a hand's width off, and stayed so: his hands a hand's width off the plate and the sponge, the broom's handle, the cloth))
-    if (posing && hands.current) { o.updateWorldMatrix(true, false); o.updateMatrixWorld(true) }
+    if ((posing || holds) && hands.current) { o.updateWorldMatrix(true, false); o.updateMatrixWorld(true) }
     // (his hands free as he walks (no tray shown, no broom, no job): swinging, item 1055)
     const free = !posing && !o.parent?.userData.broom && !tray.current?.visible
     const sw = free ? Math.sin(ph) * SWING * k : 0
@@ -278,7 +291,7 @@ function OwnerWalkerImpl() {
       atGates(gh, last.current.x, last.current.z, e[0] / l, e[2] / l, free, dt)
     }
     if (hands.current) for (const h of hands.current) {
-      if (!posing || !h.node.parent) {
+      if ((!posing && !holds) || !h.node.parent) {
         const s = h.upper ? sw : -sw
         OWNER_HAND.set(0, Math.max(0, s) * 0.6, s)
         drawIn(gh, h.upper, OWNER_HAND)
@@ -290,21 +303,35 @@ function OwnerWalkerImpl() {
       }
       const parent = h.node.parent
       const palm = parent.worldToLocal(h.node.localToWorld(drawnCentre(o, h.node))).sub(parent.worldToLocal(h.node.getWorldPosition(OWNER_BONE)))
+      // (where the hand is when no job has it: at the tray's end as far as he's taken it up, else where it rests)
+      const base = HOLD_BASE[h.upper ? 1 : 0]
+      if (holds && o.parent) {
+        OWNER_HAND.set((h.upper ? 1 : -1) * OBON_HAND_X, 0, -0.02).applyAxisAngle(UP, trayTurn)
+          .add(HOLD_P.set(OBON_AT[0] + (trayOff?.[0] ?? 0), HELD_AT[1] - 0.04 + trayLift, OBON_AT[2] + (trayOff?.[1] ?? 0)))
+        base.copy(parent.worldToLocal(o.parent.localToWorld(OWNER_HAND))).sub(palm)
+        base.lerpVectors(h.at, base, carryK)
+      } else base.copy(h.at)
+      if (!posing) {
+        h.node.position.copy(base)
+        if (atK > 0) h.node.position.lerp(atTo.current[h.upper ? 1 : 0], atK)
+        h.node.quaternion.copy(h.q)
+        continue
+      }
       if (holdK > 0 && !washHands && scrub === undefined && floorWipe === undefined && sweep === undefined) {
         if (h.upper) {
           if (holdR) holdTo.current.copy(parent.worldToLocal(OWNER_HAND.copy(holdR))).sub(palm)
-          h.node.position.lerpVectors(h.at, holdTo.current, holdK)
+          h.node.position.lerpVectors(base, holdTo.current, holdK)
         } else {
           if (holdL) holdToL.current.copy(parent.worldToLocal(OWNER_HAND.copy(holdL))).sub(palm)
-          if (holdKL > 0) h.node.position.lerpVectors(h.at, holdToL.current, holdKL)
-          else h.node.position.copy(h.at)
+          if (holdKL > 0) h.node.position.lerpVectors(base, holdToL.current, holdKL)
+          else h.node.position.copy(base)
         }
         h.node.quaternion.copy(h.q)
         continue
       }
       if (washHands) {
         h.node.position.copy(parent.worldToLocal(OWNER_HAND.copy(h.upper ? washHands.right : washHands.left))).sub(palm)
-        if (atJob) { atTo.current[h.upper ? 1 : 0].copy(h.node.position); h.node.position.lerpVectors(h.at, atTo.current[h.upper ? 1 : 0], atK) }
+        if (atJob) { atTo.current[h.upper ? 1 : 0].copy(h.node.position); h.node.position.lerpVectors(base, atTo.current[h.upper ? 1 : 0], atK) }
         continue
       }
       if (scrub !== undefined) {
@@ -326,12 +353,14 @@ function OwnerWalkerImpl() {
       h.node.position.copy(parent.worldToLocal(o.localToWorld(OWNER_HAND.copy(h.upper ? p.upper : p.lower)))).sub(palm)
     }
     // (item 1406: his tray steady as he rocks, bobs and leans, as what's on it is (GuestBar3D lays it by where he is, not by his figure), as high
-    // as a server's, lifted as theirs is, and put down on the bar beside a place as he clears it (trayLift, trayOff))
+    // as a server's, lifted as theirs is, and put down on the bar beside a place as he clears it (trayLift, trayOff); item 1420: where theirs is
+    // held (OBON_AT, the oblong one's middle), turned about it square to the counter as it's put down (trayTurn))
     const t = tray.current
     if (t?.visible) {
       o.updateMatrix()
       t.matrixAutoUpdate = false
-      t.matrix.copy(o.matrix).invert().multiply(TRAY_M.makeTranslation(HELD_AT[0] + (trayOff?.[0] ?? 0), TRAY_FOOT + ((o.parent?.userData.trayLift as number | undefined) ?? 0), HELD_AT[2] + (trayOff?.[1] ?? 0)))
+      t.matrix.copy(o.matrix).invert().multiply(TRAY_M.makeTranslation(OBON_AT[0] + (trayOff?.[0] ?? 0), TRAY_FOOT + trayLift, OBON_AT[2] + (trayOff?.[1] ?? 0)))
+      if (trayTurn !== 0) t.matrix.multiply(TRAY_TURN_M.makeRotationY(trayTurn))
       t.matrixWorldNeedsUpdate = true
     }
   })
@@ -340,7 +369,7 @@ function OwnerWalkerImpl() {
       <group ref={body} scale={OWNER_IN_STAFF}><BossModel faceOf={faceOf} /></group>
       {/* (the broom, when he sweeps up broken glass in a server's stead) */}
       <SweepBroom owner />
-      <mesh ref={tray} position={[HELD_AT[0], TRAY_FOOT, HELD_AT[2]]} geometry={OWNER_TRAY_GEO}>
+      <mesh ref={tray} position={[OBON_AT[0], TRAY_FOOT, OBON_AT[2]]} geometry={OWNER_TRAY_GEO}>
         <meshToonMaterial color="#3a1a14" />
       </mesh>
     </group>
