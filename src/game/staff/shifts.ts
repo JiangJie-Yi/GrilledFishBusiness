@@ -52,6 +52,31 @@ export function shutDay(r: Rota, day: number): Rota {
   return { ...r, floor: r.fatigue * (1 - recoverShare(r.streak ?? 1)) }
 }
 
+/**
+ * (item 1469, the owner's 「目前每天支出費用很高昂，查驗一下，讓自動流程可以更順。」; it's what the day's sheet has said since item 329, 「人事費率
+ * 118%，一般店約三成／排班可以少一兩位」, and the auto-run went on keeping every job in for the whole night: six people for 13 hours, NT$29,000
+ * a night against takings of 21,000 to 22,000, the last four hours of it at time and a half, past eight hours and in the night) The auto-run's
+ * hours for the jobs that are one part of the night's work, as a real shop's shifts are, each from AUTO_SHIFT for SHIFT_LEN, never into the
+ * overtime: the counter from 17:30 (the first customers pay from about 18:00; before and after the servers ring them up, item 203); the stock
+ * keeper from 19:30 to 03:30, the bins by the sink his (item 1178): in from the getting ready, he went home at midnight and the bins were
+ * left the rest of the night (they're due their first emptying about 19:30); he takes a bag out as he goes (guestbar/stocker). (The pests of
+ * those nights, 6 and 9 a customer seeing one, were the sink's: item 1486.) Till he comes the auto-run orders in itself, as with no
+ * keeper in, and the fridges are as he left them full the night before. The kitchen and the floor are there the whole night
+ */
+export const SHIFT_LEN = 8 * 60
+/** (item 1469) the minute of the day each such job comes in from under the auto-run */
+export const AUTO_SHIFT: Readonly<Record<string, number>> = { cashier: 17 * 60 + 30, stock: 19 * 60 + 30 }
+/** a minute of the clock (0..1439) as the business night's: from midnight to noon, on past 24:00 */
+export const nightMinute = (m: number) => (m < 12 * 60 ? m + 1440 : m)
+/** (item 1469) whether one in `role` is wanted just now under the auto-run: `minute` the clock's, `since` the game's minute they came in at
+ * today (none: not yet), `now` the game's minutes. The whole night, or from their job's AUTO_SHIFT for SHIFT_LEN */
+export function autoWants(role: string, minute: number, since: number | undefined, now: number) {
+  const from = AUTO_SHIFT[role]
+  if (from === undefined) return true
+  if (since !== undefined) return now - since < SHIFT_LEN
+  return nightMinute(minute) >= from
+}
+
 /** (item 1409) how many a shift a job's rota is made out for, `n` taken on for it: all its places (`max`), or, where fewer are wanted (data/staff's
  * `want`: the counter), no more than its people share out to over the two shifts: the counter's two, one each; three or four, two each */
 export const perShift = (n: number, max: number, want = max) => Math.min(max, Math.max(want, Math.ceil(n / 2)))

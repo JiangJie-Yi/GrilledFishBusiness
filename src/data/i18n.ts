@@ -26,6 +26,8 @@ export const UI = {
     // different way each time)
     autoHired: (n: number, k = 0) => [`掌櫃：人手不夠，請了 ${n} 位新人`, `掌櫃：貼了徵人啟事，來了 ${n} 位，照班表上工`, `掌櫃：補上 ${n} 位，班表我來排`][k % 3],
     autoOpen: (k = 0) => ['掌櫃：菜單和庫存都齊了，開店！', '掌櫃：燈籠點起來，開門做生意囉', '掌櫃：炭火旺了，今天也開張'][k % 3],
+    // (item 1469: the auto-run's shifts for the counter and the stock keeper, said as it opens)
+    autoShifts: (till: string | null, stock: string | null) => `掌櫃：今天${[till ? `收銀 ${till}` : '', stock ? `倉儲 ${stock}` : ''].filter(Boolean).join('、')} 起各做八小時，廚房和外場整晚`,
     autoRest: (k = 0) => ['掌櫃：大家累了，先打烊休息一下', '掌櫃：撐不住了，今天早點收', '掌櫃：讓員工喘口氣，先關店'][k % 3],
     autoRestock: (cost: number, k = 0) => [`掌櫃：叫了一批貨，花了 ${cost.toLocaleString()} 元`, `掌櫃：庫存見底了，補貨 ${cost.toLocaleString()} 元`, `掌櫃：跟市場訂了貨，${cost.toLocaleString()} 元`][k % 3],
     autoRota: (k = 0) => ['掌櫃：重新排了班表', '掌櫃：調了一下班，A、B 兩班輪著來', '掌櫃：班表排好了，兩班交替'][k % 3],
@@ -113,6 +115,7 @@ export const UI = {
     autoOff: '自動運営：停止、あとはお任せ',
     autoHired: (n: number, k = 0) => [`番頭：人手が足りないので ${n} 人雇いました`, `番頭：求人を出したら ${n} 人来ました、シフト通りに入ります`, `番頭：${n} 人補充、シフトは任せてください`][k % 3],
     autoOpen: (k = 0) => ['番頭：献立も在庫も揃いました、開店！', '番頭：提灯に灯を入れて、商い始めます', '番頭：炭もおこりました、今日も開店'][k % 3],
+    autoShifts: (till: string | null, stock: string | null) => `番頭：今日は${[till ? `レジ ${till}` : '', stock ? `仕入れ ${stock}` : ''].filter(Boolean).join('、')} から8時間、厨房とホールは通しです`,
     autoRest: (k = 0) => ['番頭：みんな疲れたので、ひと休み', '番頭：もう限界、今日は早じまい', '番頭：スタッフを休ませます、閉店'][k % 3],
     autoRestock: (cost: number, k = 0) => [`番頭：仕入れました、${cost.toLocaleString()} 円`, `番頭：在庫が尽きかけ、${cost.toLocaleString()} 円分補充`, `番頭：市場に注文、${cost.toLocaleString()} 円`][k % 3],
     autoRota: (k = 0) => ['番頭：シフトを組み直しました', '番頭：A 番と B 番、交代で回します', '番頭：シフト表できました'][k % 3],
@@ -198,6 +201,7 @@ export const UI = {
     autoOff: 'Auto-run: stopped, over to you',
     autoHired: (n: number, k = 0) => [`Manager: short of hands, took on ${n}`, `Manager: put a notice up, ${n} came, they're on the rota`, `Manager: ${n} more on, I'll do the rota`][k % 3],
     autoOpen: (k = 0) => ['Manager: menu and stock are ready, opening up!', 'Manager: lanterns lit, open for business', 'Manager: the charcoal\'s going, open again today'][k % 3],
+    autoShifts: (till: string | null, stock: string | null) => `Manager: today ${[till ? `the till from ${till}` : '', stock ? `stock from ${stock}` : ''].filter(Boolean).join(', ')}, eight hours each; the kitchen and the floor all night`,
     autoRest: (k = 0) => ['Manager: everyone\'s tired, closing for a rest', 'Manager: we\'re done in, closing early today', 'Manager: giving the staff a breather, closing up'][k % 3],
     autoRestock: (cost: number, k = 0) => [`Manager: ordered stock in, NT$${cost.toLocaleString()}`, `Manager: we were running out, restocked NT$${cost.toLocaleString()}`, `Manager: ordered from the market, NT$${cost.toLocaleString()}`][k % 3],
     autoRota: (k = 0) => ['Manager: redid the rota', 'Manager: shifts A and B, turn about', 'Manager: rota\'s sorted, two shifts alternating'][k % 3],

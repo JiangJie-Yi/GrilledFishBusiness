@@ -976,14 +976,17 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       // binAtClose): out of the front door into the dumpster, home from there; once the floor's staff have the bar's tissues in it (the
       // baskets emptied onto their trays and tipped in: BASKETS.busy), at the latest CLOSE_BIN_WAIT after the leaving began. The night's
       // shutting waits for him meanwhile, at most CLOSE_BIN_HOLD)
+      // (item 1469: and as his shift ends under the auto-run (`who.off`: game/staff/shifts' autoWants), a bag out of the bins as he goes, as at
+      // the closing: the rest of the night without him)
+      const ending = SHOP.leaving || !!who.off
       const cb = closeBin.current, now = performance.now()
-      if (!SHOP.leaving) cb.from = -1
+      if (!ending) cb.from = -1
       else {
         if (cb.from < 0) cb.from = now
         if (cb.day !== SHOP.day) { cb.day = SHOP.day; cb.n = 0 }
-        if (s.phase !== 'idle' && s.chore?.kind === 'bin' && now - cb.from < CLOSE_BIN_HOLD) SHOP.sipAt = now
+        if (SHOP.leaving && s.phase !== 'idle' && s.chore?.kind === 'bin' && now - cb.from < CLOSE_BIN_HOLD) SHOP.sipAt = now
       }
-      const binLeft = SHOP.leaving && !c.trip && cb.n < 1
+      const binLeft = ending && c.arrived && !c.trip && cb.n < 1
       const binWait = binLeft && BASKETS.busy && now - cb.from < CLOSE_BIN_WAIT
       closeBinK = binLeft && !binWait && !SINK_BIN.out ? binAtClose(SINK_BIN.b) : null
       // (shut: once back from what he was about, finishing up, then home; item 1393: the same for one off today)
@@ -1073,7 +1076,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         // (none taken on once the shop's closing (item 838, the Tester window's 873: at 05:12 he went to fill a fridge, at 05:13 to empty the
         // bin, 36 of the game's minutes there at his half pace, and the staff waited on him to shut): what's left is done as the shop opens)
         // (item 1349: as the shop's left, only the bins by the sink, taken out before he goes (above))
-        const next: StockChore = SHOP.leaving ? (closeBinK ? { kind: 'bin', which: closeBinK } : null) : SHOP.closing ? null : stockerChore({
+        const next: StockChore = SHOP.leaving || who.off ? (closeBinK ? { kind: 'bin', which: closeBinK } : null) : SHOP.closing ? null : stockerChore({
           rolls: { m: TOILETS.m.room.paper, f: TOILETS.f.room.paper }, wcBusy: { m: busy('m'), f: busy('f') },
           fridgeShort: fridges.map((f) => emptyFillable(placesOf(f.n), FRIDGE_UNITS[f.n].shelves.map((sh) => sh.ids), DRINK_BACK.back)),
           // (and the drinks gone from each one's shelves: that fridge first (item 541))
@@ -1107,8 +1110,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
             } else set([home.clone(), f.front.clone()])
           }
           else if (next.kind === 'bin') {
-            s.closing = !!SHOP.leaving
-            if (SHOP.leaving) closeBin.current.n++
+            s.closing = !!SHOP.leaving || !!who.off
+            if (SHOP.leaving || who.off) closeBin.current.n++
             s.ways = ways
             s.leg = 0
             set(ways!.toBin)
