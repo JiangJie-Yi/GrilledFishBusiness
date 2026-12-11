@@ -94,7 +94,7 @@ import { Movable } from '@/shops/grill/editor/Movable'
 import { getEdit, offsetOf, setLocked } from './edit'
 import { WASH_GUIDE, basinHint, guideOff, guideOn } from '@/shops/grill/kitchen/Sink'
 import { paysAtTill } from '@/game/money/till'
-import { dryerPhase, DRY_S, DRYER_CAP, LOW_FULL, PLATES_ALL, STACK_CAP, dryerTick, dutyOf, lowGoes, lowToBring, nextChore, nextToTake, onTheWay, plateSource, platerGoes, platesToBring, playerLoad, putBack, rackAtStart, START_DIRTY, START_DRAIN, unload, washOne, DRAIN_CAP, drainTick, handOne, unbasket, CLEAN_AT, DIRT_BASE, handTime, plateDirt, soakStep } from '@/game/service/plates'
+import { dryerPhase, DRY_S, DRYER_CAP, LOW_FULL, PLATES_ALL, STACK_CAP, dryerTick, dutyOf, lowGoes, lowToBring, nextChore, nextToTake, onTheWay, plateSource, platerGoes, platesToBring, playerLoad, putBack, rackAtStart, START_DIRTY, START_DRAIN, unload, washOne, DRAIN_CAP, drainTick, handOne, unbasket, CLEAN_AT, DIRT_BASE, handTime, plateDirt, soakStep, washerCalls } from '@/game/service/plates'
 import { kitchenPath, kitchenPathThrough, midNarrowsAt, outOfPieces, reachSpot, reachableNear, standClear, type Rect } from '@/game/kitchen/kitchenPath'
 import { PER_RACK } from '@/shops/grill/kitchen/PlateRack'
 import { RICE_FULL, SCOOP_S, SHAPE_EACH, TRAY_MAX, WASH_S, emptyKama, kamaTick, riceGoes, setOn, takeRice, trayWants } from '@/game/kitchen/rice'
@@ -8815,7 +8815,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // second cook goes out for it) and no kind of bowl's run short in the cabinets (what the filling needs is what they wash): in a rush
           // the floor's server is at the food, and the bowls were filled by them alone, the dishes' server at the sink every time
           // (tests/e2e/_route1098: 0 of 26))
-          if (duty === 'dish' && nServers >= 2 && open && !SHOP.leaving && !!STATION_OBJ.group && !bowlJob.current && bowlsToServers() && fillableWait() >= HELP_FILL) {
+          // (item 1486: not while the washer wants them (done with its clean plates in it, or empty with two loads' worth in the sink): under
+          // the auto-run's rush the bowls kept them from it all night, two loads washed and the sink at 24 of the staff's; another at the sink, it
+          // isn't theirs to see to)
+          if (duty === 'dish' && nServers >= 2 && open && !SHOP.leaving && !!STATION_OBJ.group && !bowlJob.current && bowlsToServers() && fillableWait() >= HELP_FILL
+            && (atSink || !washerCalls(staffSink(dirty.current, PILE.n), PLATE_RACK.n, DRYER, wareCount(WARE.washer)))) {
             const ws = addWares(WARE.sink, WARE.washer)
             if (!wareUrgent(ws, WARE.cab) && !wareOut(ws, WARE.cab)) {
               const b = nextBowls()

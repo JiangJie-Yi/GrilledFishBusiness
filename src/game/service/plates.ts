@@ -100,6 +100,12 @@ export const washNow = (dirty: number, rack: number, dryer: Dryer) =>
   dirty > 0 && dryer.left === null && dryer.n < DRYER_CAP && (dirty >= WASH_AT || rack === 0)
 /** the washer busy: washing, or full and not yet started (its clean plates waiting to be taken out aren't busy: they're taken out, and it's free) */
 export const washerBusy = (d: Dryer) => (d.left !== null && d.left > 0) || (d.left === null && d.n >= DRYER_CAP)
+/** (item 1486) the washer wants the dishes' server now, ahead of their helping on the floor (filling a customer's rice and soup, clearing a
+ * place for the bench): done, its clean ones still in it (`washer`: the bowls, chopsticks and renge washed with the plates), or standing
+ * empty with SINK_HIGH waiting in the sink. Two short trips to the racks or one to put a load in; left, nothing more could be washed (the
+ * auto-run's rush kept them at the bowls: two loads all night, the sink at 24 of the staff's) */
+export const washerCalls = (sink: number, rack: number, dryer: Dryer, washer = 0) =>
+  (dryer.left === 0 && dryer.n + washer > 0) || (sink >= SINK_HIGH && washNow(sink, rack, dryer))
 /** whether the sink's dirty plates are washed by hand now (the washer first: only while it's busy): a batch of them (or any, the racks bare),
  * with room in the basket */
 export const handNow = (dirty: number, rack: number, dryer: Dryer, drain: Drain) =>
@@ -187,6 +193,12 @@ export function nextChore({ duty, serve, dirty, sink, rack, dryer, drain = NO_DR
     if (dried) return 'unload'
     if (washNow(Math.max(1, sink), 0, dryer)) return 'wash'
   }
+  // (item 1486, the second go: the dishes' server, two on the floor, sees to the washer before carrying food out while it calls (washerCalls:
+  // done with its clean plates in it, or empty with SINK_HIGH waiting): one trip to put a load in, two to take one out, a load each eight
+  // plates or so. Under the auto-run the plating place had one to three plates waiting all night, the dishes' server carried them, and the
+  // washer, unloaded once at 22:45, stood empty till the shop shut, the sink up to 19 of the staff's (tests/e2e/_sink1486.mjs, outside git).
+  // The one server doing it all ('all') still carries food first)
+  if (duty === 'dish' && washerCalls(sink, rack, dryer, wares?.washer)) return dried ? 'unload' : 'wash'
   // (not before a plate's carried out, though someone's waiting on the bench for the seat: tried (item 53), the plates ready at the plating
   // place waited 72 of the shop's minutes for a server, not 20, and those waiting for their food 128, not 96; the seat freed little sooner)
   if (serve) return 'serve'
