@@ -40,7 +40,7 @@ import { dormDoing } from '@/game/staff/dormLife'
 import { businessDay } from '@/game/world/weather'
 import { BOSS_BODY, bossWorn, layBeat, riseBeat, sleepsDown, wakesUp, shaken, shakenAwake, sleepsAgain, relieBeat, RISE_S, changeS, nightwearAt, tieBeat, tieS,
   behindDoorS, liftPose, LAY_S, type MorningBeat } from '@/game/staff/bossStamina'
-import { FOLD_BACK, bowOver, type Ahead } from '@/game/staff/futonBow'
+import { FOLD_BACK, FOLD_BOW, bowLift, bowOver, foldBowStep, layBowStep, type Ahead } from '@/game/staff/futonBow'
 import { carryWay, type Flat } from '@/game/staff/carryWay'
 import { crossRoom } from '@/game/staff/directWay'
 import { STRAIGHT_S, edgeUp, walkAlong } from '@/game/staff/layFromHead'
@@ -408,6 +408,8 @@ type BedTrip = { phase: 'off' | 'go' | 'lay' | 'sleep' | 'rise' | 'awake' | 'rel
    * rolled up again there, `unlay`, and taken up from there); when he's past where the pillow goes, for it to be put down (bd.t then); up off
    * it, wanted, from where he was and as he was (the rise's stand from there, not from lying where his feet go) */
   onIt?: boolean; unlay?: boolean; pillowAt?: number; riseFrom?: { x: number; z: number; up: number; legs: number; lie: number; cover: number }
+  /** (item 1475) how far he was bowed over it as he'd laid it out, to come up straight from as he steps on */
+  bowFrom?: number
   /** (item 1244) his way to his futon as he set off up to his bath (the grill's frame): from its door to it after */
   bathW?: BossBedWay
   /** (item 1287) the staff's door on the way he's on (`pts`, that way): how far along it its plane is, the length of the way's leg through
@@ -567,10 +569,9 @@ const PILLOW_FROM = 0.7, PILLOW_S = 0.5
 const pillowDown = (bd: BedTrip) => (bd.pillowAt === undefined ? 0 : Math.min(1, (bd.t - bd.pillowAt) / PILLOW_S))
 /** (item 1475) scratch: along the futon, for its head end (the grill's frame) */
 const HEAD_AT = new THREE.Vector3()
-/** (item 1364) how far he's bowed over his futon to fold it and take it up, FOLD_BACK off its foot (futonBow's, the bar's units: from where he
- * stood to lay it, 0.14 off it, bowed over it as it folded his belly went 27 cm into the stack; from there, bowed, the front of him is 2 cm
- * short of its near edge); scratch, where he stands for it */
-const FOLD_BOW = 0.45, FOLD_AT = new THREE.Vector3()
+/** (item 1364) scratch: where he stands to fold his futon and take it up, FOLD_BACK off its foot (futonBow's; how far he's bowed over it,
+ * FOLD_BOW, there too since item 1455, with how he bows into it) */
+const FOLD_AT = new THREE.Vector3()
 /** (item 1378) his side's outline upright, as he stands at his futon to lay it out (his body's group's own frame, about his feet: [height, how
  * far ahead of his feet the front-most of him is], the world's metres): his triangles' side silhouette, the most of each 4 cm of height and the
  * 2 cm either side of it (tests/e2e/_top1378.mjs; his mittens are inside it). His belly 0.44 out from his feet at 0.5 up, under his big head
@@ -587,17 +588,24 @@ const LAY_GAP = 0.035, LAY_BOW_MOST = 0.6
 const LB_BOX = new THREE.Box3(), LB_M = new THREE.Matrix4(), LB_INV = new THREE.Matrix4(), LB_F = new THREE.Vector3(), LB_S = new THREE.Vector3()
 const LB_PARTS = ['FutonShiki', 'FutonKake', 'FutonMakura'] as const
 const LB_AHEAD: Ahead[] = LB_PARTS.map(() => ({ near: 0, far: 0, top: 0 }))
+/** (item 1455) his figure's scale as he's at it (the world's metres a unit of his own frame), and how much higher than his feet all of him is
+ * bowed so far, the world's (futonBow's bowLift: up on the front of his round foot, as he's drawn bowed) */
+let LB_SIZE = 1
+const LB_LIFT = (a: number) => bowLift(a, LB_SIZE)
 /**
  * (item 1378, the owner's 「不准穿模」 after item 1364's 「還沒修的」) how far he can bow over his futon as he lays it out, where he stands
  * (`m`, his feet; facing its head): its parts as they're drawn now (BossFuton's: the mattress spread so far, the quilt folded on it at its
  * foot, the pillow once it's put down), each one's box in the futon's own frame, how far ahead of his feet along it and how high over them
- * (the world's), and his outline turned forward about his feet kept LAY_GAP clear of each (futonBow's bowOver). No futon: not bowed
+ * (the world's), and his outline turned forward about his feet kept LAY_GAP clear of each (futonBow's bowOver). No futon: not bowed.
+ * (item 1455: his outline lifted as he's drawn at each bow, up on the front of his round foot (LB_LIFT): bowed about its middle, its front
+ * went 6.4 to 6.8 cm into the floor)
  */
 function layBow(m: THREE.Object3D, ff: typeof BOSS_BED.futon) {
   const fo = ff.obj
   if (!fo || !ff.on) return 0
   fo.updateWorldMatrix(true, true)
   m.updateWorldMatrix(true, false)
+  LB_SIZE = LB_S.setFromMatrixScale(m.matrixWorld).x || 1
   LB_INV.copy(fo.matrixWorld).invert()
   const fs = LB_S.setFromMatrixScale(fo.matrixWorld).x
   LB_F.setFromMatrixPosition(m.matrixWorld).applyMatrix4(LB_INV)
@@ -612,7 +620,7 @@ function layBow(m: THREE.Object3D, ff: typeof BOSS_BED.futon) {
     a.near = (toFoot ? LB_F.z - LB_BOX.max.z : LB_BOX.min.z - LB_F.z) * fs; a.far = (toFoot ? LB_F.z - LB_BOX.min.z : LB_BOX.max.z - LB_F.z) * fs
     a.top = (LB_BOX.max.y - LB_F.y) * fs
   }
-  return bowOver(LAY_FRONT, LB_AHEAD, LAY_GAP, LAY_BOW_MOST)
+  return bowOver(LAY_FRONT, LB_AHEAD, LAY_GAP, LAY_BOW_MOST, 0.01, LB_LIFT)
 }
 /**
  * (item 1364, the owner's 「折好的被子改成抱著走」) his folded futon held in his arms (the world's): level, its foot end toward him, that end
@@ -3391,7 +3399,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           else if (bd.phase === 'go' || bd.phase === 'fromPray') {
             bd.phase = 'lay'; bd.t = 0; bd.bow = 0; bd.goPts = undefined; BOSS_BODY.bed = 'laying'; BOSS_BODY.since = performance.now(); ff.on = true
             // (item 1475: from its head)
-            ff.head = true; bd.onIt = false; bd.unlay = false; bd.pillowAt = undefined; bd.riseFrom = undefined
+            ff.head = true; bd.onIt = false; bd.unlay = false; bd.pillowAt = undefined; bd.riseFrom = undefined; bd.bowFrom = undefined
           }
           else if (bd.phase === 'toPray') { bd.phase = 'pray'; bd.t = 0; bd.claps = 0; bd.prayHold = undefined }
           // (item 1213: at the cashier's place behind the chair: up onto it)
@@ -3640,8 +3648,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           const back = Math.min(1, dt * 10)
           s.x += (bd.off.x - s.x) * back; s.z += (bd.off.z - s.z) * back; s.y = bd.off.y
           toward(hd + Math.PI, 8)
-          const most = Math.min(FOLD_BOW, layBow(m, ff) * THREE.MathUtils.smoothstep(Math.cos(hd + Math.PI - s.yaw), 0.9, 0.99)), was = bd.bow ?? 0
-          bd.bow = Math.min(most, was + (most - was) * Math.min(1, dt * 5))
+          const most = Math.min(FOLD_BOW, layBow(m, ff) * THREE.MathUtils.smoothstep(Math.cos(hd + Math.PI - s.yaw), 0.9, 0.99))
+          bd.bow = layBowStep(bd.bow ?? 0, most, dt)
           if (ff.unroll <= 0) {
             const foot = bd.foot; bd.foot = bd.head; bd.head = foot
             ff.foot.addScaledVector(HEAD_AT.set(Math.sin(ff.yaw), 0, Math.cos(ff.yaw)), FUTON.L * GRILL_SCALE); ff.yaw += Math.PI
@@ -3654,13 +3662,14 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           // morning), bowed once he's turned to its head, as far as the stack before him lets him (layBow: deeper as it's spread out and its
           // top comes down; eased down into it, never past it). Stood 0.14 off it bowed 0.5 all the while, his belly went 15 cm into the folded
           // stack and his left mitten 16)
+          // (item 1455: up on the front of his round foot as he bows (below), bowed in as before (layBowStep))
           // (item 1475: off its head now, turned to its foot, spread from its head along to its foot (BossFuton's `head`); the pillow's put
           // down once he's on it and past where it goes (the step))
           ff.unroll = beat.k; ff.pillow = 0
           s.x = bd.off.x; s.z = bd.off.z; s.y = bd.off.y
           toward(hd + Math.PI, 8)
-          const most = layBow(m, ff) * THREE.MathUtils.smoothstep(Math.cos(hd + Math.PI - s.yaw), 0.9, 0.99), was = bd.bow ?? 0
-          bd.bow = Math.min(most, was + (most - was) * Math.min(1, dt * 5))
+          const most = layBow(m, ff) * THREE.MathUtils.smoothstep(Math.cos(hd + Math.PI - s.yaw), 0.9, 0.99)
+          bd.bow = layBowStep(bd.bow ?? 0, most, dt)
         } else if (beat.phase === 'step') {
           // (item 1475: up straight from his bow over it first (layFromHead's STRAIGHT_S); then on along it from its head to where he sits (his hips
           // over where they'll lie: SIT_BACK on from where his feet go), turned to its foot all the way, at his walk's pace and his waddle
@@ -3668,7 +3677,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           // once he's past where it goes (PILLOW_FROM))
           ff.unroll = 1; ff.head = false
           const tk = beat.k * LAY_S.step
-          bd.bow = Math.min(bd.bow ?? 0, LAY_BOW_MOST * (1 - easeIO(Math.min(1, tk / STRAIGHT_S))))
+          bd.bowFrom ??= bd.bow ?? 0
+          bd.bow = bd.bowFrom * (1 - easeIO(Math.min(1, tk / STRAIGHT_S)))
           const go = walkAlong(tk - STRAIGHT_S, LAY_S.step - STRAIGHT_S), sh = Math.sin(hd), ch = Math.cos(hd), back = hipJ.y + hipJ.z
           const sx = bd.feet.x + sh * back, sz = bd.feet.z + ch * back
           const nx = bd.off.x + (sx - bd.off.x) * go, nz = bd.off.z + (sz - bd.off.z) * go, moved = Math.hypot(nx - s.x, nz - s.z)
@@ -3764,10 +3774,13 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         } else if (beat.phase === 'fold') {
           bd.lie = 0; bd.legs = 0; bd.lean = 0; bd.specs = false; ff.fold = beat.k; ff.held = 0; ff.hug = 0; ff.head = false; bd.riseFrom = undefined
           // (item 1364: bowed over it from a step back off its foot (FOLD_BACK); straight to it from laying it (wanted then: the rise's sit and
-          // stand skipped), that step back taken first; bowed into it, not dropped to it all at once)
+          // stand skipped), that step back taken first; bowed into it, not dropped to it all at once. Item 1475: wanted laying it out now, it's
+          // rolled up again at its head and taken up there, or he's up off it from where he is: to it from the rise's stand)
+          // (item 1455: up on the front of his round foot as he bows, so bowed into it over 0.3 s, not 0.15 (futonBow's foldBow: his height
+          // came up 1.4 cm a frame); come to it from laying it out, bowed deeper, up from there (foldBowStep), not stood up straight first)
           const fa = FOLD_AT.copy(bd.foot).lerp(bd.head, -FOLD_BACK / FUTON.L), back = Math.min(1, dt * 10)
           s.x += (fa.x - s.x) * back; s.z += (fa.z - s.z) * back; s.y = fa.y
-          bd.bow = FOLD_BOW * easeIO(Math.min(1, beat.k / 0.15))
+          bd.bow = foldBowStep(bd.bow ?? 0, beat.k, dt)
           toward(hd, 8)
         } else if (beat.phase === 'lift') {
           // (item 1364, the owner's 「折好的被子改成抱著走」: taken up in his arms (game/staff/bossStamina's liftPose): his hands out round its sides
@@ -4270,8 +4283,13 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         b.rotation.z = performance.now() < (bd.shake ?? 0) ? Math.sin(T * 42) * 0.08 : 0
         b.position.y = Math.max(bd.lie, legs) * LIE_LIFT * bd.bar + legs * (hipJ.z - (hipJ.y * c + hipJ.z * sn))
         if (bd.phase === 'sleep') { const br = Math.sin(T * 1.3) * 0.02; b.scale.set(1 + br, 1, 1 + br * 1.4) }
-      } else if (bend) b.rotation.x = bend
-      else if (bd.phase === 'pray') {
+      } else if (bend) {
+        // (item 1455, the owner's 「不准穿模」: up on the front of his round foot as he's bowed, by as much as has it on the floor (bossGait's
+        // footLift, as leant into his run, item 1441), his bob's if that's more: bowed about its middle, its front went 5.6 to 5.9 cm into the
+        // floor folding it, 6.4 to 6.8 laying it out. His bow eased in and out (futonBow's), his height goes with it)
+        b.rotation.x = bend
+        b.position.y = Math.max(b.position.y, footLift(bend, b.rotation.z, b.scale.x, b.scale.y))
+      } else if (bd.phase === 'pray') {
         // (item 1274, the owner's 「鞠躬的樣子過於生硬」: bent at his waist (as he crouches by the cat, without the squat), not tipped over
         // stiff about his feet: his hips' part kept upright, the joint between held where it is; his chest up a moment before each bow, down
         // quick and slowing, held, up slow to begin with and a touch past upright (prayBeat); his head a moment behind his body each way)

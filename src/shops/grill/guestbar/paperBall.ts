@@ -1,20 +1,23 @@
 import * as THREE from 'three'
+import { BALL_UP_AT, BALL_UP_S, CRUMPLE_AT, CRUMPLE_S } from '@/game/service/barWipe'
 
 /**
  * (item 1186, the owner's 「然後客人離開在收桌上的墊紙時，是縮小再不見，這樣不太對，應該是有揉捏的感覺，把它捏成紙團或直接收走，最後記得進垃圾桶。」)
- * A place's used paper (敷紙, item 1157) as it's cleared: crumpled up in the server's hands as its plate's lifted (barTableware's ShikiPapers
+ * A place's used paper (敷紙, item 1157) as it's cleared: crumpled up in the server's hands once its plate's lifted off it (item 1421: and its
+ * soy dish; barTableware's ShikiPapers
  * gathers the sheet in toward its middle as SHIKI.swap's `off` runs, and the ball grows there, squeezed three times as it forms), set on the
  * plates on the tray, carried to the sink with them and tossed into the rubbish bin there, its lid up for it. GuestBar3D places the balls
  * (one instanced draw, one a place); what the paper adds to the bin is binThrow's (service), as it was before. Times in the clearing's own
- * seconds (clearTake's `t`, game/service/barWipe's CLEAR_BEAT: the plate reached for in 0.3, lifted onto the tray in 0.35; the ball on the
- * plates by 0.9, as the cloth goes out); at the sink in the tip's (`drop`: its plates into the basin in 0.45).
+ * seconds (clearTake's `t`, game/service/barWipe's CLEAR_BEAT: the plate reached for in 0.3, lifted onto the tray in 0.35; item 1421: the
+ * place's soy dish then moved off the paper, and the paper crumpled up after it; the ball on the plates as the cloth goes out); at the sink in
+ * the tip's (`drop`: its plates into the basin in 0.45).
  */
 /** the ball's size (the bar's frame: a 0.6 by 0.34 sheet of washi, crumpled; at 0.042 it stood over the plates like a second dish) */
 export const BALL_R = 0.034
-/** when the sheet's crumpling starts (the plate a little up off it) and how long it takes (done as the plate's on the tray) */
-export const CRUMPLE_AT = 0.4, CRUMPLE_S = 0.3
-/** when the made ball's set on the plates on the tray, and how long that takes (off the bar before the wipe's first stroke comes by) */
-export const BALL_UP_AT = 0.7, BALL_UP_S = 0.2
+/** when the sheet's crumpling starts and how long it takes; when the made ball's set on the plates on the tray, and how long that takes (off the
+ * bar before the wipe's first stroke comes by). (Item 1421: it began as the plate was a little up off it, the place's soy dish still stood on
+ * it; now once that's off it, before them on the bar: barWipe's) */
+export { CRUMPLE_AT, CRUMPLE_S, BALL_UP_AT, BALL_UP_S }
 /** at the sink: how long its toss takes, off the plates into the rubbish bin's mouth and down into it (the plates go into the basin meanwhile) */
 export const TOSS_S = 0.42
 /** how far up the plates' top is over where the stack's bottom one sits (a round plate's depth), and the ball's rest on it */

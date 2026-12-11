@@ -10,6 +10,8 @@ import { getEdit } from '@/shops/grill/edit'
 import type { Lang } from '@/data/i18n'
 import { drawGlyph } from '@/ui/art/glyphs'
 import { sharedAudio } from '@/scene/interact/sfx'
+import { dateAt, hhmm } from '@/game/world/clock'
+import { getClock } from '@/ui/kit/clockStore'
 import { PAYING } from './paying'
 import { glassSound } from './tillSounds'
 
@@ -100,18 +102,25 @@ const PANEL = { x: 692, w: W - 692 - 20 }
 const PAY = { x: PANEL.x + 16, y: H - 104, w: PANEL.w - 32, h: 52 }
 const yen = (n: number) => '¥' + n.toLocaleString('ja-JP')
 const rr = (g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) => { g.beginPath(); g.roundRect(x, y, w, h, r) }
-/** the till app as it stands (POS's tab and order) */
-function drawPos(g: CanvasRenderingContext2D) {
+/** the status bar's strip down from the top: all of it above this (the queue's badge starts under it) */
+const STATUS_H = 29
+/** the days of the week as the app's Japanese shows them, from Sunday */
+const WEEK = '日月火水木金土'
+/** (item 1474, the owner's 「時間記得同步」: it read 9:41 on the 26th of October whatever the clock said) the status bar: the game's time and the
+ * shop's date at the left (game/world/clock's hhmm and dateAt, the time as the phone by it shows it), Wi-Fi and the battery at the right; its strip
+ * painted over first, so it's drawn again alone as the minute turns */
+function drawStatus(g: CanvasRenderingContext2D) {
+  const c = getClock(), d = dateAt(c), time = hhmm(c.minute)
   g.textBaseline = 'middle'
-  // the app's background, the system's grouped grey
+  g.textAlign = 'left'
   g.fillStyle = '#f2f2f7'
-  g.fillRect(0, 0, W, H)
-  // the status bar: the time and the date at the left, Wi-Fi and the battery at the right
+  g.fillRect(0, 0, W, STATUS_H)
   g.fillStyle = '#000'
   g.font = `600 17px ${SANS}`
-  g.fillText('9:41', 22, 16)
+  g.fillText(time, 22, 16)
+  const w = g.measureText(time).width
   g.font = `500 17px ${SANS}`
-  g.fillText('10月26日(日)', 66, 16)
+  g.fillText(`${d.getMonth() + 1}月${d.getDate()}日(${WEEK[d.getDay()]})`, 22 + w + 10, 16)
   g.textAlign = 'right'
   g.fillText('100%', W - 54, 16)
   g.textAlign = 'left'
@@ -121,6 +130,15 @@ function drawPos(g: CanvasRenderingContext2D) {
   for (let k = 0; k < 3; k++) {
     g.beginPath(); g.arc(W - 112, 22, 4 + k * 4, -Math.PI * 0.75, -Math.PI * 0.25); g.lineWidth = 2.2; g.stroke()
   }
+}
+/** the till app as it stands (POS's tab and order) */
+function drawPos(g: CanvasRenderingContext2D) {
+  g.textBaseline = 'middle'
+  // the app's background, the system's grouped grey
+  g.fillStyle = '#f2f2f7'
+  g.fillRect(0, 0, W, H)
+  // the status bar: the time and the date at the left, Wi-Fi and the battery at the right
+  drawStatus(g)
   // the nav bar: a large title, a search field, the buttons in the system blue
   g.font = `700 34px ${SANS}`
   g.fillText('お会計', 24, 64)
@@ -213,6 +231,8 @@ const cardStep = (): CardStep => (PAYING.u < PAY_TAP ? 'ring' : TILL_STATE.k < C
 function drawCardSale(g: CanvasRenderingContext2D, lang: Lang, step: CardStep, rung: number, read: boolean) {
   const t = CARD_WORDS[lang], { parts, items, bill, payer } = TILL_STATE, px = PANEL.x, pw = PANEL.w
   g.drawImage(TILL_APP!, 0, 0)
+  // (item 1474: its status bar as the time is now, not as it was when the app was first drawn)
+  drawStatus(g)
   g.textBaseline = 'middle'
   // (the order: the last six touched, and what they come to so far)
   rr(g, px, 48, pw, H - 74, 16); g.fillStyle = '#fff'; g.fill()
@@ -275,30 +295,61 @@ const SCREEN = (() => {
   const t = new THREE.CanvasTexture(c)
   t.colorSpace = THREE.SRGBColorSpace
   t.anisotropy = 8
-  // (`mode`: what the picture shows as last drawn)
-  return { c, g: c.getContext('2d')!, t, key: '', mode: '' }
+  // (`mode`: what the picture shows as last drawn; `day`, `minute`: the game's time on it (item 1474))
+  return { c, g: c.getContext('2d')!, t, key: '', mode: '', day: -1, minute: -1 }
 })()
+/** the lock screen's dark ground, top to bottom */
+let LOCK_GROUND: CanvasGradient | null = null
+const lockGround = (g: CanvasRenderingContext2D) => {
+  if (!LOCK_GROUND) {
+    LOCK_GROUND = g.createLinearGradient(0, 0, 0, H)
+    LOCK_GROUND.addColorStop(0, '#1b1d27'); LOCK_GROUND.addColorStop(1, '#0c0d12')
+  }
+  return LOCK_GROUND
+}
+/** the band of the lock screen its date and its time are in (nothing else is) */
+const LOCK_BAND = [100, 420] as const
+/** (item 1474) the lock screen's date and time, the game's (as the phone by it shows it; 9:41 on the 26th of October before): their band of its dark
+ * ground painted over first, so they're drawn again alone as the minute turns */
+function drawLockTime(g: CanvasRenderingContext2D) {
+  const c = getClock(), d = dateAt(c)
+  g.fillStyle = lockGround(g)
+  g.fillRect(0, LOCK_BAND[0], W, LOCK_BAND[1] - LOCK_BAND[0])
+  g.textBaseline = 'middle'
+  g.textAlign = 'center'
+  g.fillStyle = 'rgba(255,255,255,0.92)'
+  g.font = `200 150px ${SANS}`
+  g.fillText(hhmm(c.minute), W / 2, H * 0.36)
+  g.font = `500 28px ${SANS}`
+  g.fillText(`${d.getMonth() + 1}月${d.getDate()}日 ${WEEK[d.getDay()]}曜日`, W / 2, H * 0.17)
+}
 function drawScreen(mode: 'idle' | 'queue' | 'card', bill: number, queue: number, lang: Lang = 'zh') {
   if (!SCREEN || !TILL_APP) return
   const step = mode === 'card' ? cardStep() : '', rung = step === 'ring' ? rungLines(PAYING.u, TILL_STATE.parts.length) : TILL_STATE.parts.length, read = PAYING.carrier && PAYING.u >= CARRIER.read
   const key = step ? `card|${bill}|${TILL_STATE.payer}|${step}|${rung}|${read}|${lang}` : `${mode}|${bill}|${queue}|${POS.rev}|${performance.now() - POS.paidAt < 2200}`
-  if (SCREEN.key === key) return
+  // (item 1474: and the game's minute on it)
+  const c = getClock(), minute = Math.floor(c.minute), day = Math.floor(c.day)
+  if (SCREEN.key === key && SCREEN.minute === minute && SCREEN.day === day) return
+  SCREEN.minute = minute
+  SCREEN.day = day
+  const g = SCREEN.g
+  if (SCREEN.key === key) {
+    // (only the minute's turned: the time and the date drawn again alone, not the whole picture)
+    if (mode === 'idle') drawLockTime(g)
+    else drawStatus(g)
+    g.textAlign = 'left'
+    SCREEN.t.needsUpdate = true
+    return
+  }
   SCREEN.key = key
   SCREEN.mode = mode
-  const g = SCREEN.g
   g.textBaseline = 'middle'
   g.textAlign = 'center'
   if (mode === 'idle') {
     // (asleep: a dark lock screen, the time large, the shop and the app's name under it)
-    const grad = g.createLinearGradient(0, 0, 0, H)
-    grad.addColorStop(0, '#1b1d27'); grad.addColorStop(1, '#0c0d12')
-    g.fillStyle = grad
+    g.fillStyle = lockGround(g)
     g.fillRect(0, 0, W, H)
-    g.fillStyle = 'rgba(255,255,255,0.92)'
-    g.font = `200 150px ${SANS}`
-    g.fillText('9:41', W / 2, H * 0.36)
-    g.font = `500 28px ${SANS}`
-    g.fillText('10月26日 日曜日', W / 2, H * 0.17)
+    drawLockTime(g)
     g.fillStyle = 'rgba(255,255,255,0.7)'
     g.font = `600 30px ${SANS}`
     g.fillText('火鉢 POS ・ 待機中', W / 2, H * 0.62)

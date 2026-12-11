@@ -8,8 +8,10 @@
  */
 import { soleUp } from './doorSteps'
 
-/** (item 1475) of stepping on (bossStamina's LAY_S.step, s): how long he takes to straighten up from his bow over it first */
-export const STRAIGHT_S = 0.3
+/** (item 1475) of stepping on (bossStamina's LAY_S.step, s): how long he takes to straighten up from his bow over it first (as long as he
+ * took from it putting the pillow down before, futonBow's pillowBow: quicker, his height comes down off the front of his round foot more than
+ * a centimetre a frame) */
+export const STRAIGHT_S = 0.4
 /** (item 1475) how long his walk on along it takes to get up to his pace from standing, and to slow to a stop from it (s) */
 export const WALK_RAMP = 0.3
 

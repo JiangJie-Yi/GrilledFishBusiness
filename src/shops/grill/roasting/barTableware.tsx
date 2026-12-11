@@ -10,6 +10,7 @@ import { inkModel } from '@/scene/render/inkHull'
 import { signTexture } from '@/scene/props/signFont'
 import { paintShikigami, SHIKI_ATLAS, SHIKI_LETTERS, SHIKI_SIZE, shikiSideOf } from '@/shops/grill/decor/shikigami'
 import { DRAWER_HELD, setTissues, tissuesAt, SHIKI, SHIKI_MID, SETTING_OFF } from '@/shops/grill/bar'
+import { DISHES_ASIDE } from '@/shops/grill/guestbar/dishAside'
 import { BOX_SHEETS } from '@/game/stock/tissues'
 import { getEdit, positionOf, useEditSel, type V3 } from '@/shops/grill/edit'
 import { useCarriedFrame } from '@/shops/grill/guestbar/carried'
@@ -300,7 +301,7 @@ export const BarTableware = memo(function BarTableware() {
     const rs = p.userData.restSeat as number | undefined
     if (rs !== undefined) return SETTING_OFF.rest.has(rs) ? SETTING_OFF.restAt.get(rs) ?? null : undefined
     const ds = p.userData.soySeat as number | undefined
-    if (ds !== undefined) return SETTING_OFF.dish.has(ds) ? SETTING_OFF.dishAt.get(ds) ?? null : undefined
+    if (ds !== undefined) return SETTING_OFF.dish.has(ds) ? SETTING_OFF.dishAt.get(ds) ?? null : DISHES_ASIDE.has(ds) ? SETTING_OFF.dishAt.get(ds) : undefined
     return undefined
   }
   /** (item 1392) a rest's or a dish's own part (under its frame, which stays at its place for edit mode and the soy's pouring) drawn as offAt
