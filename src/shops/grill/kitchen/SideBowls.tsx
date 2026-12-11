@@ -5,7 +5,7 @@
  * the one carrying them out, and poses these from what's here; all in the bar's frame.
  */
 import { memo, useMemo, useRef, useLayoutEffect } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useCarriedFrame } from '@/shops/grill/guestbar/carried'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { inkModel } from '@/scene/render/inkHull'
@@ -519,7 +519,9 @@ function SeatBowlsImpl({ rice, soup, renge }: { rice: WareAt[]; soup: WareAt[]; 
   const meshes = useRef<Record<'rice' | 'soup' | 'renge', (THREE.InstancedMesh | null)[]>>({ rice: [], soup: [], renge: [] })
   const M = useMemo(() => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), s: new THREE.Vector3(), p: new THREE.Vector3(), lp: new THREE.Vector3(), lq: new THREE.Quaternion(), wq: new THREE.Quaternion() }), [])
   useLayoutEffect(() => { for (const k of ['rice', 'soup', 'renge'] as const) for (const m of meshes.current[k]) if (m) warmLater(m) }, [])
-  useFrame(() => {
+  // (item 1420: drawn as soon as GuestBar3D has laid them out, the same frame as the trays they're on (guestbar/carried): in their own turn,
+  // first, those on a tray were drawn where it was a frame before, behind it as its server walked)
+  useCarriedFrame(() => {
     const now = performance.now()
     for (const k of ['rice', 'soup', 'renge'] as const) {
       const list = k === 'rice' ? rice : k === 'soup' ? soup : renge ?? []
