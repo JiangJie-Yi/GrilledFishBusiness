@@ -11,7 +11,7 @@ import { airbrush, gradientMap } from '@/scene/people/Person3D'
 import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, type SkinPiece } from '@/scene/people/rigidSkin'
 import { getEdit } from '@/shops/grill/edit'
 import type { Lang } from '@/data/i18n'
-import { bedLineText, bossLineText, cashLineText, catFightLineText, catGoLineText, catSeenText, catTalkText, drinkLineText, lineIn, PRAYERS, munchLineText, phoneLine, bookLine, nextBossLine, tasteLineText, tasteVerdict, verdictLineText, type BossNow, type BossSituation } from '@/data/bossLines'
+import { bedLineText, bossLineText, cashLineText, grillLineText, catFightLineText, catGoLineText, catSeenText, catTalkText, drinkLineText, lineIn, PRAYERS, munchLineText, phoneLine, bookLine, nextBossLine, tasteLineText, tasteVerdict, verdictLineText, type BossNow, type BossSituation } from '@/data/bossLines'
 import { bossSituation } from '@/game/staff/talkTime'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { OWNER_BATH, bathOf, bathedTonight, bookBath, rebookBath } from '@/game/staff/dormBath'
@@ -28,7 +28,7 @@ import { OWN_EYES, firstDt, ownPace, ownTurn, spinOf } from '@/game/staff/setOff
 import { RUN_FROM, bobOf, footLift, gaitStep, newGait, rockOf, squashOf } from '@/game/staff/bossGait'
 import { QUILT_UNDER, stirCover } from '@/game/staff/sleepQuilt'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
-import { BAR_GATES, BOSS_BED, CAT_FEED, CAT_FIGHT, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, OWNER_GRILL, OWNER_OUT, SEATS_SAT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
+import { BAR_GATES, BOSS_BED, CAT_FEED, CAT_FIGHT, SELF_GRILL, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, OWNER_GRILL, OWNER_OUT, SEATS_SAT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
   inKitchen, kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, SEATS_TAKEN, TAKEOUT_STAND, BAG_HANDS, PAY_HANDS, TILL, TILL_STATE, TILL_CASH, TILL_COUNT, cashierIn, BATH_NIGHT, BOSS_BATH, doorAt as wayInAt, type BossBedWay, type DrinkId } from '@/shops/grill/bar'
 import { BENCH_MARKS } from '@/shops/grill/guestbar/seats'
 import { PIECE_GROUPS } from '@/shops/grill/editor/Movable'
@@ -2861,7 +2861,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     const upDue = !!NIGHT_WITH.id && NIGHT_WITH.day !== nightGone.current && dormDoing(ckNow.minute) === 'sleep'
     const catFree = !edit && !open && !shutting && !hourEnded && bd.phase === 'off' && !away.current && !carry.current && !sit.current && !hourDue && !upDue
       && !TILL_DUE.on && !TO_BED.now && Math.hypot(s.x, s.z) < 0.05 && !OWNER_OUT.on && OWNER_OUT.by === null && !BOSS_TASTE.at && !BOSS_DRINK.at
-      && VIEW_NOW.id !== 'grill' && noKeys(keys.current) && !!m.parent && !!BOSS_BED.frame && !!BOSS_BED.cat
+      && VIEW_NOW.id !== 'grill' && noKeys(keys.current) && !!m.parent && !!BOSS_BED.frame && !!BOSS_BED.cat && !SELF_GRILL.on
     CAT_FEED.free = catFree
     // ---- (item 1208, the owner's 「貓咪偶爾會在外面打架」) two cats squaring up on the street outside, yowling (guestbar/catFight): he hears it
     // and says so, once a fight (on his phone too: it has him look up from it), unless he's saying something else (to the shop, to a cat), out
@@ -4036,6 +4036,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       BOSS_TASTE.verdict = null
       chewSaid.current = false
     }
+    // (item 1360: a word of his grilling himself a fish to try (Roasting's runSelfGrill): taking it out, finding it left on, binning it)
+    if (SELF_GRILL.say) {
+      setSay({ text: grillLineText(SELF_GRILL.say, SELF_GRILL.fish, Math.random(), lang), key: Date.now() })
+      SELF_GRILL.say = null
+    }
     let act: Phase['act'] | 'taste' | 'drink' | 'hold' | 'dab' | 'pierce' | 'wipe' | 'book' | 'look' | 'stretch' = ph.act
     // (item 652: stood where he was put, not at his fire: no tongs, no fan, no walk of his round from there; he looks about, waves, or has his
     // phone out as his round comes to it)
@@ -4051,12 +4056,14 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       if (T - crewSeen.current.at > 0.5) { crewSeen.current.at = T; crewSeen.current.in = crewInShop() }
       act = shutAct(act, { alone: !crewSeen.current.in, closing, lit: OWNER_GRILL.lit, onFire: OWNER_GRILL.over, canWipe: !!wipeBoard && OWNER_GRILL.onBoard === 0,
         dirty: boardDirty.current > 0, round: s.rounds, need: boardDirty.current * BOARD_CLEAN_S, left: ph.len > 0 ? ph.len - s.t : Infinity,
-        wiping: wiped.current })
+        wiping: wiped.current, cooking: SELF_GRILL.on })
       // (item 1264: one of his staff having a word with him just now (staff/closedTalk's): the board left a moment (his cloth on it), stood
       // turned to them, back to it after; at his fire cooking, his eyes stay on it)
       if (act === 'wipe' && OWNER_CHAT.who && performance.now() >= OWNER_CHAT.from && performance.now() <= OWNER_CHAT.until) act = 'idle'
       if (act !== 'wipe') wipeBoard = null
     } else if (!edit && (act === 'tongs' || act === 'fan')) act = fireAct(act, open, OWNER_GRILL.lit, OWNER_GRILL.over, false)
+    // (item 1360: his phone's had him, his own fish left on the fire (Roasting's runSelfGrill, now and then): turned from it, on his phone)
+    if (!edit && SELF_GRILL.phone) act = 'phone'
     // (round and round from where his cloth was left last time: it doesn't jump to start)
     if (act === 'wipe') wipeCloth.current.a = (wipeCloth.current.a + (dt / WIPE_LOOP) * Math.PI * 2) % (Math.PI * 2)
     const wipeA = wipeCloth.current.a
@@ -4069,7 +4076,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     const want = BOSS_TASTE.at ?? BOSS_DRINK.at
     const ask = !edit && want && m.parent && !(AWAY_RULE.on && away.current) ? m.parent.worldToLocal(want.clone()) : null
     // (at his fire through business: there to take things on and off it (Roasting's, while he's seen to be))
-    const onDuty = open && !edit && !ask && !OWNER_OUT.on
+    // (item 1360: or shut, grilling himself a fish to try (Roasting's runSelfGrill): his hands take it on and off and salt it as through business)
+    const onDuty = (open || SELF_GRILL.on) && !edit && !ask && !OWNER_OUT.on
     // (but not while he's carried, put down away from it or on his way back from there (item 659a's second follow-up, the Tester window's:
     // let go in the room with something to come off the fire, Roasting had him at it still, and its carry pulled him straight over to it, 2.3
     // to 3.1 m/s for the second and a half before he set off home, past the customers sat at the bar 0.08 to 0.29 m from them); away from it,
