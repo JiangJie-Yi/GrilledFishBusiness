@@ -764,7 +764,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       if (S) {
         const lip = sinkLip(S, B.lip), mouth = ownOf(S.top.getWorldPosition(B.M)), b = beatAt(TAKE_OUT, t), e = easeK(b.k)
         // (the lid's side: that hand lifts it and lets it down; the bag ends up in the other, before him on that side)
-        const sd = lip.x >= 0 ? 1 : -1, mir = -sd
+        // ((item 1553) the food bin's lid with his left hand, its bag in his right: carried at his right side, to the drum's lid with his left)
+        const sd = c.which === 'food' ? -1 : lip.x >= 0 ? 1 : -1, mir = -sd
         const lid = sd > 0 ? R : L, other = sd > 0 ? L : R, rest = sd > 0 ? REST_R : REST_L, restO = sd > 0 ? REST_L : REST_R
         const knot0 = B.A.set(mouth.x, mouth.y + 0.02, mouth.z), tie = tieHands(b.name === 'tie' ? b.k : 0, B.tie)
         put = true
@@ -798,6 +799,13 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
           if (b.k < 0.3) lid.lerpVectors(from, reachable(lip, sd), easeK(b.k / 0.3))
           else lid.copy(reachable(lip, sd))
           lean = 0.1 + 0.05 * e
+        } else if (c.which === 'food') {
+          // ((item 1553) up: the food bin's small bag to his right side in the one hand, his other hand back from the lid: taken in both before
+          // him, it went into the food bin, close before him (it stands nearer where he stands than the other two))
+          K.set(mir * ONE_AT[0], ONE_AT[1], ONE_AT[2]).lerp(B.B.set(SIDE_AT[0], SIDE_AT[1], SIDE_AT[2]), e)
+          other.copy(K)
+          lid.lerpVectors(reachable(lip, sd), rest, e)
+          lean = 0.15 * (1 - e)
         } else {
           // (up: taken in both hands to carry)
           K.set(mir * ONE_AT[0], ONE_AT[1], ONE_AT[2]).lerp(B.B.set(CARRY_AT[0], CARRY_AT[1], CARRY_AT[2]), e)
@@ -815,6 +823,14 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       setV(K, sw.knot)
       turnX = sw.turnX; turnZ = sw.turnZ
       atKnot(K)
+      // (item 1553: the food bin's small bag carried in his right hand at his side, swinging half as much with his step, his left hand free:
+      // carried before him in both, it went into the food bin as he took it up (the bin close before him) and 16 cm into the drum's front as
+      // he came up to it)
+      if (c.which === 'food') {
+        K.set(SIDE_AT[0] + 0.5 * (K.x - CARRY_AT[0]), SIDE_AT[1] + 0.5 * (K.y - CARRY_AT[1]), SIDE_AT[2] + 0.5 * (K.z - CARRY_AT[2]))
+        turnX *= 0.5; turnZ *= 0.5
+        R.copy(K); L.copy(REST_L)
+      }
       put = true
     } else if (s.phase === 'work' && s.leg === 1 && c.which === 'rubbish') {
       // ---- into the dumpster, its lid held up over his head (game/staff/binRound's DUMP)
@@ -896,17 +912,18 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       const lipW = FOOD_DRUM_LID.lip?.(B.H), midW = FOOD_DRUM_LID.mid?.(B.I)
       if (lipW && midW) {
         const lip = P.lip.copy(ownOf(lipW)), mouth = P.mouth.copy(ownOf(midW))
-        // (the knot over the mouth, the bag hanging a little into it; the neck down at the mouth turned over)
-        const hang = B.F.set(mouth.x, mouth.y + 0.06 + below * 0.6, mouth.z), neck = B.G.set(mouth.x, mouth.y + 0.07, mouth.z)
+        // (the knot over the mouth, the bag's foot just over it (any lower, it went through the drum's front rim coming over); the neck down at
+        // the mouth turned over)
+        const hang = B.F.set(mouth.x, mouth.y + 0.05 + below, mouth.z), neck = B.G.set(mouth.x, mouth.y + 0.07, mouth.z)
         const left = pourLeft(t)
         sqz = 0.55 + 0.45 * left; tall = 0.55 + 0.45 * left
         put = true
         // (the bag's foot as it's turned over about its knot (the bag's origin), in his frame: where his other hand has it)
         const footAt = (k: THREE.Vector3, turn: number) => P.foot.set(k.x, k.y - below * tall * Math.cos(turn), k.z - below * tall * Math.sin(turn))
         if (b.name === 'reach') {
-          setV(K, sideKnot(b.k, B.a3))
-          R.set(K.x + KNOT_HALF * (1 - easeK(b.k / 0.6)), K.y, K.z)
-          L.lerpVectors(B.B.set(K.x - KNOT_HALF, K.y, K.z), reachable(P.r.copy(lip), -1), easeK((b.k - 0.45) / 0.55))
+          // (the bag at his right side already (drawn in to it coming up), his left hand out to the lid's lip)
+          setV(K, SIDE_AT); R.copy(K)
+          L.lerpVectors(REST_L, reachable(P.r.copy(lip), -1), e)
           lean = 0.06 * e
         } else if (b.name === 'lift') {
           // (with the lip as it goes up, let go of short of upright (it swings on over by itself), the hand back)
@@ -937,7 +954,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         } else if (b.name === 'shut') {
           // (turned back, to his right side; his left hand to the lid stood open, and with it as it's pushed over to fall shut)
           turnX = pourTurn(t)
-          K.lerpVectors(neck, B.B.set(SIDE_AT[0], SIDE_AT[1], SIDE_AT[2]), easeK(b.k / 0.6))
+          // (back first, then down: straight down to his side its foot went through the drum's front rim)
+          overArc(K, neck, B.B.set(SIDE_AT[0], SIDE_AT[1], SIDE_AT[2]), b.k, false)
           R.copy(K)
           if (b.k < 0.25) L.lerpVectors(footAt(K, turnX), reachable(P.r.copy(lip), -1), easeK(b.k / 0.25))
           else L.lerpVectors(reachable(P.r.copy(lip), -1), REST_L, easeK((b.k - 0.55) / 0.45))
