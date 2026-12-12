@@ -1,0 +1,176 @@
+import { expect } from 'vitest'
+import { feature, scenario } from './bdd'
+import { fair, hireCap, hireWant, ROLES, type Role } from '@/data/staff'
+import { UI } from '@/data/i18n'
+import { APPLICANTS, makeCandidates, pickHires, seeded, withRoles } from '@/game/staff/hiring'
+import { atCounter, COUNTER_MAX, COUNTER_SEATS, counterFits, counterOrder, counterPlaceFor, counterRoom, counterShift, seatFor, shiftRoom } from '@/game/staff/counterCrew'
+import { crewChange, seatCrew, type Where } from '@/game/staff/handover'
+import { AUTO_SHIFT, SHIFT_LEN, arrange, autoWants, perShift, type Shift } from '@/game/staff/shifts'
+import { buyerIn, keeperIn, managerIn } from '@/game/stock/stocker'
+
+// (item 1549, the owner's 「我看都有個"掌櫃"在處理進貨事宜，也算個職位是老闆的副手，上班時會在在收銀檯副位幫忙。」)
+const manager = ROLES.grilledfish.find((r) => r.role === 'manager')!
+const cashier = ROLES.grilledfish.find((r) => r.role === 'cashier')!
+const seats = (crew: readonly { m: { id: string }; place: number }[]) => Object.fromEntries(crew.map((p) => [p.m.id, COUNTER_SEATS[p.place]]))
+const M = { id: 'm', role: 'manager' as Role }, A = { id: 'a', role: 'cashier' as Role }
+
+feature('掌櫃是老闆的副手：一間店一位，店主自己請（第 1549 項）', () => {
+  scenario('掌櫃是一個真的職位', ({ then, and }) => {
+    then('每間店的工作裡有掌櫃，排在最前面（老闆的副手）', () => { expect(ROLES.grilledfish[0].role).toBe('manager') })
+    and('一間店只能請一位', () => { expect(hireCap(manager)).toBe(1); expect(manager.max).toBe(1) })
+    and('一鍵雇用與自動經營不會幫你請，由店主自己決定', () => { expect(hireWant(manager)).toBe(0) })
+    and('其他工作照舊：收銀每班一位、其他請滿兩班', () => {
+      expect(hireWant(cashier)).toBe(2)
+      for (const r of ROLES.grilledfish) if (r.role !== 'manager' && r.role !== 'cashier') expect(hireWant(r)).toBe(r.max * 2)
+    })
+  })
+  scenario('每天都有人來應徵掌櫃', ({ given, then, and }) => {
+    given('剛開的店與來應徵的人', (w) => { w.people = makeCandidates('grilledfish', seeded(11)) })
+    then('應徵掌櫃的至少四位，老中青都有', (w) => {
+      const mine = w.people.filter((x: { role: string }) => x.role === 'manager')
+      expect(mine.length).toBe(APPLICANTS.manager)
+      expect(mine.length).toBeGreaterThanOrEqual(hireCap(manager) * 4)
+      expect(new Set(mine.map((x: { look: { age: string } }) => x.look.age)).size).toBe(3)
+    })
+    and('一鍵雇用一位掌櫃都不請', (w) => {
+      const hires = pickHires(w.people, ROLES.grilledfish.map((r) => ({ role: r.role, max: hireWant(r) })), {})
+      expect(hires.some((x) => x.role === 'manager')).toBe(false)
+    })
+  })
+  scenario('時薪比收銀高一點', ({ then, and }) => {
+    then('一樣的手藝，掌櫃的時薪比收銀高', () => { for (const s of [0, 40, 75, 100]) expect(fair('manager', s)).toBeGreaterThan(fair('cashier', s)) })
+    and('高的不多：手藝 75 時多一成以內', () => { expect(fair('manager', 75) / fair('cashier', 75)).toBeLessThan(1.15) })
+  })
+})
+
+feature('櫃台兩個位子是收銀與掌櫃合用的：掌櫃坐副位（平板前的矮凳）（第 1549 項）', () => {
+  scenario('有收銀時掌櫃坐副位，收銀坐收銀機', ({ then, and }) => {
+    then('不管名單的先後，收銀坐收銀椅、掌櫃坐矮凳', () => {
+      for (const want of [[M, A], [A, M]]) expect(seats(seatCrew(want))).toEqual({ a: 'chair', m: 'stool' })
+    })
+    and('副位的工作是他的：刷卡、接電話（外帶與外送平台的單）、遞外帶袋；收現金是收銀', () => {
+      for (const j of ['card', 'phone', 'bag'] as const) expect(seatFor(j, true)).toBe('stool')
+      expect(seatFor('cash', true)).toBe('chair')
+    })
+    and('開店前進門的先後，坐收銀機的先進來', () => { expect(counterOrder([M, A])).toEqual(['a', 'm']) })
+  })
+  scenario('只有掌櫃在櫃台時他坐收銀機，什麼都做', ({ then }) => {
+    then('他坐收銀椅', () => { expect(seats(seatCrew([M]))).toEqual({ m: 'chair' }) })
+  })
+  scenario('收銀先下班，掌櫃遞補到收銀機', ({ given, when, then }) => {
+    given('收銀與掌櫃都在座位上', (w) => {
+      w.where = {} as Record<string, Where>
+      w.crew = seatCrew([A, M])
+      w.look = (want: { id: string; role: Role }[]) => { const r = crewChange(w.crew, want, (id) => w.where[id] ?? 'in'); w.crew = r.crew; return r }
+    })
+    when('收銀下班了，起身往外走', (w) => { w.where.a = 'going'; w.look([M]) })
+    then('掌櫃換到收銀機', (w) => { expect(seats(w.crew).m).toBe('chair') })
+  })
+  scenario('營業中才請來的掌櫃：收銀在就坐副位，櫃台沒人就坐收銀機', ({ then, and }) => {
+    then('收銀坐著時，他坐矮凳', () => {
+      const r = crewChange(seatCrew([A]), [A, M], () => 'in')
+      expect(seats(r.crew)).toEqual({ a: 'chair', m: 'stool' })
+      expect(r.added.map((x) => x.id)).toEqual(['m'])
+    })
+    and('櫃台沒人時，他坐收銀椅', () => { expect(seats(crewChange([], [M], () => 'home').crew)).toEqual({ m: 'chair' }) })
+    and('新來的位子照規則給：掌櫃旁邊有收銀就先矮凳，收銀先收銀椅，滿了就沒有', () => {
+      expect(counterPlaceFor('manager', new Set(), true)).toBe(1)
+      expect(counterPlaceFor('manager', new Set(), false)).toBe(0)
+      expect(counterPlaceFor('cashier', new Set([0]), true)).toBe(1)
+      expect(counterPlaceFor('cashier', new Set([0, 1]), true)).toBeNull()
+    })
+  })
+  scenario('櫃台一班最多兩位（收銀與掌櫃合計）', ({ then, and }) => {
+    then('掌櫃與收銀都算櫃台的人', () => { expect(atCounter('manager') && atCounter('cashier')).toBe(true); expect(atCounter('server')).toBe(false) })
+    and('A 班已有兩位收銀，掌櫃排不進 A 班，排 B 班', () => {
+      const hands = [{ role: 'cashier', shift: 'A' as Shift }, { role: 'cashier', shift: 'A' as Shift }]
+      expect(counterFits(hands, 'A')).toBe(false)
+      expect(counterShift('manager', hands, 'A')).toBe('B')
+    })
+    and('櫃台有空時掌櫃兩班都上（老闆的副手，天天在）', () => {
+      expect(counterShift('manager', [{ role: 'cashier', shift: 'A' }, { role: 'cashier', shift: 'B' }], 'A')).toBe('both')
+    })
+    and('掌櫃兩班都在時，收銀每班只能再排一位', () => {
+      const hands = [{ role: 'manager', shift: 'both' as Shift }, { role: 'cashier', shift: 'A' as Shift }]
+      expect(counterShift('cashier', hands, 'A')).toBe('B')
+      expect(counterShift('cashier', [...hands, { role: 'cashier', shift: 'B' as Shift }], 'A')).toBeNull()
+    })
+    and('兩班的櫃台都滿了，就不能再請收銀或掌櫃', () => {
+      const full = [{ role: 'cashier', shift: 'both' as Shift }, { role: 'cashier', shift: 'both' as Shift }]
+      expect(counterRoom('manager', full)).toBe(false)
+      expect(counterRoom('cashier', [{ role: 'manager', shift: 'both' }, { role: 'cashier', shift: 'A' }, { role: 'cashier', shift: 'B' }])).toBe(false)
+      expect(counterRoom('manager', [{ role: 'cashier', shift: 'A' }, { role: 'cashier', shift: 'B' }])).toBe(true)
+    })
+  })
+})
+
+feature('進貨歸掌櫃：缺貨時他叫貨，貨到了他點貨，倉儲搬貨上架（第 1549 項）', () => {
+  const staff = [{ id: 'k', role: 'stock' }, { id: 'm', role: 'manager' }]
+  const hired = { k: {}, m: {} }
+  scenario('掌櫃在店裡時，叫貨是他', ({ then, and, but }) => {
+    then('兩位都在，叫貨的是掌櫃', () => { expect(buyerIn(staff, hired, { in: new Map([['k', 0], ['m', 0]]), out: new Set<string>() }, true)?.id).toBe('m') })
+    and('倉儲還是倉儲（搬貨、上架、丟壞掉的）', () => { expect(keeperIn(staff, hired, { in: new Map([['k', 0], ['m', 0]]), out: new Set<string>() }, true)?.id).toBe('k') })
+    but('掌櫃還沒來或已下班，照舊由倉儲叫貨', () => {
+      expect(buyerIn(staff, hired, { in: new Map([['k', 0]]), out: new Set<string>() }, true)?.id).toBe('k')
+      expect(buyerIn(staff, hired, { in: new Map([['k', 0], ['m', 0]]), out: new Set(['m']) }, true)?.id).toBe('k')
+    })
+    and('沒請掌櫃也沒有倉儲在，沒人叫貨（自動經營自己叫）', () => {
+      expect(buyerIn(staff, {}, { in: new Map([['k', 0], ['m', 0]]), out: new Set<string>() }, true)).toBeUndefined()
+      expect(managerIn(staff, hired, { in: new Map([['m', 0]]), out: new Set<string>() }, false)).toBeUndefined()
+    })
+  })
+  scenario('自動經營的日誌用掌櫃的名字', ({ then, and }) => {
+    then('請了掌櫃，日誌寫他的名字', () => {
+      expect(UI.zh.autoRestock(1200, 0, '王大明')).toMatch(/^王大明：/)
+      expect(UI.ja.autoOpen(0, '王大明')).toMatch(/^王大明：/)
+      expect(UI.en.autoRota(0, 'Ken')).toMatch(/^Ken: /)
+    })
+    and('沒請掌櫃，照舊是自動經營的口吻', () => {
+      expect(UI.zh.autoRestock(1200)).toMatch(/^掌櫃：/)
+      expect(UI.ja.autoOpen()).toMatch(/^番頭：/)
+      expect(UI.en.autoRota()).toMatch(/^Manager: /)
+    })
+    and('班表那句：掌櫃在時說「櫃台」', () => {
+      expect(UI.zh.autoShifts('17:30', '19:30', '王大明', true)).toContain('櫃台 17:30')
+      expect(UI.zh.autoShifts('17:30', '19:30')).toContain('收銀 17:30')
+    })
+  })
+  scenario('自動排班：掌櫃兩班都上，收銀每班一位', ({ given, then, and }) => {
+    given('掌櫃一位、收銀兩位', (w) => {
+      const rota = (role: string, n: number, mgrs: number) => {
+        const r = ROLES.grilledfish.find((x) => x.role === role)!, max = shiftRoom(role, r.max, mgrs)
+        return arrange(Array.from({ length: n }, (_, i) => ({ id: `${role}${i}` })), perShift(n, max, Math.min(max, r.want ?? max)))
+      }
+      w.rota = { ...rota('manager', 1, 1), ...rota('cashier', 2, 1) }
+      w.alone = rota('cashier', 1, 1)
+    })
+    then('掌櫃天天在，兩位收銀 A、B 各一班', (w) => { expect(w.rota).toEqual({ manager0: 'both', cashier0: 'A', cashier1: 'B' }) })
+    and('收銀只有一位時兩班都上，櫃台每天兩位', (w) => { expect(w.alone).toEqual({ cashier0: 'both' }) })
+    and('沒有掌櫃時照舊：收銀每班最多兩位', () => { expect(shiftRoom('cashier', COUNTER_MAX, 0)).toBe(COUNTER_MAX); expect(shiftRoom('server', 2, 1)).toBe(2) })
+  })
+  scenario('自動經營下掌櫃與收銀同時進來，各做八小時', ({ then, and }) => {
+    then('17:30 進來', () => { expect(AUTO_SHIFT.manager).toBe(AUTO_SHIFT.cashier) })
+    and('進來前不在，進來後八小時才走', () => {
+      expect(autoWants('manager', 17 * 60, undefined, 0)).toBe(false)
+      expect(autoWants('manager', 17 * 60 + 30, undefined, 0)).toBe(true)
+      expect(autoWants('manager', 0, 100, 100 + SHIFT_LEN - 1)).toBe(true)
+      expect(autoWants('manager', 0, 100, 100 + SHIFT_LEN)).toBe(false)
+    })
+  })
+})
+
+feature('舊存檔：沒有掌櫃這個職位的遊戲照樣讀得進來（第 1549 項）', () => {
+  scenario('讀進舊的應徵名單', ({ given, when, then, and }) => {
+    given('舊遊戲的應徵名單（沒有掌櫃）', (w) => { w.old = makeCandidates('grilledfish', seeded(3)).filter((x) => x.role !== 'manager') })
+    when('讀進來時補上', (w) => { w.now = withRoles('grilledfish', w.old, 'm1549', seeded(4)) })
+    then('原本的人都在、在前面、一個不少', (w) => { expect(w.now.slice(0, w.old.length)).toEqual(w.old) })
+    and('補上應徵掌櫃的人，名字與編號不跟原本的重複', (w) => {
+      const added = w.now.slice(w.old.length)
+      expect(added.length).toBe(APPLICANTS.manager)
+      expect(added.every((x: { role: string }) => x.role === 'manager')).toBe(true)
+      expect(new Set(w.now.map((x: { id: string }) => x.id)).size).toBe(w.now.length)
+      expect(new Set(w.now.map((x: { zh: string }) => x.zh)).size).toBe(w.now.length)
+    })
+    and('再讀一次不會再補', (w) => { expect(withRoles('grilledfish', w.now, 'm1549', seeded(5))).toBe(w.now) })
+  })
+})

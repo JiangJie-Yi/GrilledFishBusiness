@@ -71,6 +71,9 @@ const ZH = {
   noSkewer: '燒烤串用光了！得先把髒的燒烤串洗好！',
   skewerWash: '把燒烤串刷得亮晶晶！',
   deliveryIn: (names: string, n: number): string => `酒屋送貨來了：${names}，共 ${n} 箱，我搬進後場！`,
+  // (item 1549: the manager's: the order he's put through, and what's come in looked over before it's carried in)
+  orderedIn: (what: string, more: boolean): string => `跟市場叫貨：${what}${more ? ' 等' : ''}，麻煩今天送到！`,
+  deliveryChecked: (names: string, n: number): string => `酒屋的貨到了，我點一下：${names}，${n} 箱，沒錯！`,
   burntAway: '哎呀焦黑了！這份不能砸了招牌，丟掉重烤！',
   orphanAway: '客人等不及先走了…先放在鐵盤上保溫，等下一位點的客人！',
   // (the shop shut for the day: there's no next customer to keep it for)
@@ -272,6 +275,8 @@ const JA: typeof ZH = {
   noSkewer: '焼き串が切れた！使った串を先に洗わないと！',
   skewerWash: '焼き串をピカピカに磨くぞ！',
   deliveryIn: (names: string, n: number) => `酒屋さんの配達です：${names}、${n}ケース。裏に運びます！`,
+  orderedIn: (what: string, more: boolean) => `市場に発注：${what}${more ? 'ほか' : ''}、今日中にお願いします！`,
+  deliveryChecked: (names: string, n: number) => `酒屋さんの品、検品します：${names}、${n}ケース、間違いなし！`,
   burntAway: 'あちゃー、焦げちまった！店の看板に関わる、焼き直しだ！',
   orphanAway: 'お客さん帰っちゃったか…バットで保温して、次の注文に回そう！',
   orphanMeal: (n: string) => `お客さん帰っちゃったか…もう閉店だし、この${n}はまかないにしよう！`,
@@ -442,6 +447,8 @@ const EN: typeof ZH = {
   noSkewer: 'Out of skewers! The used ones need washing first!',
   skewerWash: 'Scrubbing the skewers till they shine!',
   deliveryIn: (names: string, n: number) => `The liquor shop's delivery: ${names}, ${n} case${n > 1 ? 's' : ''}. Taking it to the back!`,
+  orderedIn: (what: string, more: boolean) => `Ordered from the market: ${what}${more ? ' and more' : ''}. In today, please!`,
+  deliveryChecked: (names: string, n: number) => `The liquor shop's here. Checking it: ${names}, ${n} case${n > 1 ? 's' : ''}. All there!`,
   burntAway: 'Blast, it charred! Can’t serve this to valued guests—toss it and restart!',
   orphanAway: 'The patron left... On the square tray to keep warm for the next order!',
   orphanMeal: (n: string) => `They've gone, and we're closed: this ${n} is the staff's supper!`,
