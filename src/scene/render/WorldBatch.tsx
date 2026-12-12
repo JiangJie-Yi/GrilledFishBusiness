@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { bakeable, colourVertices, keepAttrsOf, keptExtras, keyOf, letGoOf, plainShared } from './StaticBatch'
 import { laterPending, laterSeen, sceneDrawn } from './Later'
 import { HOVER, anyLit } from '@/scene/interact/hoverGlow'
-import { HOME_LOOKS, WORLD, asDrawn, clearRoots, findRoots, giveBack, inRoom, inRoomOf, mergeAway, mergeState, putBack, rootsToFind, takeOut, watchDrawing, type MergeState, type WorldSpan } from './worldMerge'
+import { HOME_LOOKS, WORLD, asDrawn, clearRoots, findRoots, giveBack, inRoom, inRoomOf, mergeAway, mergeState, positionsOnGpu, putBack, rootsToFind, takeOut, watchDrawing, type MergeState, type WorldSpan } from './worldMerge'
 import { CELLS } from './cellRuns'
 import { STILL, markRecord, worldMark } from './hiddenMatrices'
 import { paused } from '@/scene/kit/speed'
@@ -355,8 +355,14 @@ export const WorldBatch = memo(function WorldBatch() {
       const geo = mergeGeometries(geos)
       letGoOf(geos)
       if (!geo) continue
-      // (its normals, UVs and colours let go of once they're on the graphics card: only its positions are written again (a part drawn in))
+      // (its normals, UVs and colours let go of once they're on the graphics card; (item 1520) its positions too, a stretch written again (a
+      // part drawn in, put back) going straight to their buffer there (worldMerge's positionsOnGpu). Its bounds worked out first, while its
+      // positions are here: the renderer culls it by its sphere, and a box asked of what it's under (Box3's setFromObject) takes its box)
+      geo.computeBoundingBox()
+      geo.computeBoundingSphere()
       for (const k of ['normal', 'uv', 'color', ...more]) (geo.attributes[k] as THREE.BufferAttribute | undefined)?.onUpload(letGoOnGpu)
+      const pos = geo.attributes.position as THREE.BufferAttribute
+      pos.onUpload(positionsOnGpu(gl.getContext() as WebGL2RenderingContext))
       const mesh = new THREE.Mesh(geo, hull ? flatInk(g.mat) : g.mat)
       if (more.length) mesh.userData.keepAttrs = more
       mesh.name = 'world-batch'

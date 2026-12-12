@@ -284,7 +284,10 @@ function bedFinds(scene: THREE.Object3D): BedFinds {
     else if (q.name === 'look-fridge') f.fridge ??= q
     const m = q as THREE.Mesh
     if (!m.isMesh || (m as THREE.SkinnedMesh).isSkinnedMesh || (m as THREE.InstancedMesh).isInstancedMesh || !m.visible || /^Futon/.test(m.name)) return
-    if (!m.geometry?.attributes.position) return
+    // (nor the room's merge (scene/WorldBatch): its triangles are its pieces' own, each on the map itself (merged away, drawn by the merge, as
+    // shown to the game as ever); and its points are on the graphics card only (item 1520: read here, the map threw as the page loaded). Nor
+    // anything else whose points are let go of once they're there)
+    if (m.userData.worldBatch || !m.geometry?.attributes.position?.array) return
     if (([] as THREE.Material[]).concat(m.material).every((x) => x.transparent && x.opacity < 0.05)) return
     // (nor the ink lines' hulls: a hair bigger than the piece they're drawn round, which marks its own place; and merged with the room, as in
     // service, pushed out by their width as they're kept (scene/WorldBatch's pushedOut), as they're not drawn alone: the room's map a few
