@@ -1,6 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { FIRST_GATE, alongWay, drawnIn, firstGateIn, headingThrough, keptOn, keptTo, openFor, suckStep, turnedAlong } from '@/game/staff/firstGate'
+import { BOSS_TURN, BOSS_TURN_ID, FIRST_GATE, alongWay, drawnIn, firstGateIn, headingThrough, keptOn, keptTo, openFor, suckStep, turnPace, turnedAlong } from '@/game/staff/firstGate'
+import { GATE_TURN, gateGo, gateTurn } from '@/game/staff/gateTurn'
 
 // (item 1493) The owner through the bar's first gate (the till counter's end) and on along the till counter: the owner's 「如果過窄人物就會縮腹彼此讓道」.
 // The world's metres from the doorway's middle (`out` toward the floor's side, `off` along the bar toward the till counter), as tests/e2e/_door1493.mjs
@@ -14,10 +15,23 @@ const BAR_TOP_END = -0.361, WARMER = -0.502, TILL_BODY = 0.534
 const HEAD = 0.5, BELLY = 0.45
 /** the first gate's leaf: its hinge (on the bar's side of the middle line), half its thickness, how far its tip reaches from the hinge */
 const HINGE = -0.479, LEAF_HALF = 0.075, LEAF = 0.88
+/** how far in from the middle line its hinge is (on the kitchen's side); his legs' front before his feet (12-13: the leaf a person pushed open
+ * from the floor's side met them 0.42 before his feet) */
+const HINGE_IN = 0.199, LEGS_AHEAD = 0.45
 /** the leaf's face toward the middle line at its tip, swung open `a` (rad) along the bar's end (measured: 1.4 → -0.255, 1.5 → -0.342) */
 const leafFace = (a: number) => HINGE + LEAF * Math.cos(a) + LEAF_HALF * Math.sin(a)
 /** room to spare not to touch (m) */
 const SPARE = 0.015
+/** his round head (12-13's _trips1476, walked in from the floor): its middle 0.08 before his feet, 1.15 front to back, swaying as much as
+ * 0.12 either way as he waddles (held by as much as he's drawn in); the marble top's end on the floor's side, how far out */
+const HEAD_AHEAD = 0.08, HEAD_ROUND = 0.575, SWAY = 0.12, MARBLE_END = 0.6
+/** walked in from the floor, his feet `out` of the doorway's middle, drawn in `k`: how far his head reaches over the marble's edge (+ into it) */
+function headOverMarble(out: number, k: number) {
+  const d = Math.max(0, out - HEAD_AHEAD - MARBLE_END)
+  if (d >= HEAD_ROUND) return -Infinity
+  const half = HEAD * Math.sqrt(1 - (d / HEAD_ROUND) ** 2) * drawnIn(Math.min(1, k))[0]
+  return FIRST_GATE.aim + half + SWAY * Math.max(0, 1 - k) - MARBLE
+}
 /** the ways he took through it before (tests/e2e/_trips1476.mjs outside git, 12-11): to the shrine down its middle, to light the stone lantern
  * 6 cm toward the lip, to the cat 14 to 19 cm toward the till counter (item 1321's); as `off` along `out` */
 const WAYS: Record<string, (out: number) => number> = {
@@ -29,18 +43,18 @@ const WAYS: Record<string, (out: number) => number> = {
 feature('老闆縮著身子過櫃檯尾的閘門', () => {
   scenario('走進櫃檯尾那段才縮，走過了就回原樣', ({ given, then, and }) => {
     given('櫃檯尾閘門的門口與收銀櫃旁那段走道', () => {})
-    then('在門口中間、沿收銀櫃往廚房裡、往外場那頭，都整個縮著', () => {
-      for (const out of [0, -0.3, -1.0, -1.35, 0.5, 0.9]) expect(firstGateIn(out, 0)).toBe(1)
+    then('在門口中間、沿收銀櫃往廚房裡、往外場那頭（到門外 1.4，頭碰到收銀台之前），都整個縮著', () => {
+      for (const out of [0, -0.3, -1.0, -1.35, 0.5, 0.9, 1.25, 1.4]) expect(firstGateIn(out, 0)).toBe(1)
     })
     and('離得遠（外場的走道、廚房深處）或只是在外場從門口前經過，一點都不縮', () => {
-      for (const [out, off] of [[1.25, 0], [2.14, 0], [-1.7, 0], [-4, 0], [0.9, 0.7], [0.9, -0.8]]) expect(firstGateIn(out, off)).toBe(0)
+      for (const [out, off] of [[1.75, 0], [2.14, 0], [-1.7, 0], [-4, 0], [0.9, 0.7], [0.9, -0.8], [1.4, 0.65]]) expect(firstGateIn(out, off)).toBe(0)
     })
   })
 
   scenario('慢慢縮、慢慢放，不會一下子變形', ({ when, then }) => {
     when('從外場走進來、一路走到廚房裡（每 1 公分看一次）', (w) => {
       w.ks = [] as number[]
-      for (let out = 1.6; out >= -2; out -= 0.01) w.ks.push(firstGateIn(out, 0))
+      for (let out = 2.0; out >= -2; out -= 0.01) w.ks.push(firstGateIn(out, 0))
     })
     then('每走 1 公分，縮的程度變不到 6%', (w) => {
       const ks = w.ks as number[]
@@ -121,6 +135,56 @@ feature('老闆縮著身子過櫃檯尾的閘門', () => {
       expect(turnedAlong(0.5, 0, 1, 0)).toBe(0.5)
       expect(headingThrough(Math.PI / 2, 0)).toBe(0)
       expect(headingThrough(0.2, 0)).toBe(1)
+    })
+  })
+
+  scenario('從外場走進來，圓圓的頭碰到收銀台大理石面那一端之前就已經縮好', ({ given, when, then }) => {
+    given('他從走道那邊、門口中線上往門裡走（鍵盤每秒 1.8 公尺、自己走 1.35、外場替身慢一點，最快算到 2.2）', (w) => {
+      w.paces = [0.5, 1.35, 1.8, 2.2]; w.worst = -Infinity
+    })
+    when('每秒 60 格與畫面卡到每秒 10 格，一路縮身由彈簧跟著', (w) => {
+      for (const v of w.paces) for (const fps of [60, 10]) {
+        const s = { at: 0, vel: 0 }
+        for (let out = 2.6; out > 0.3; out -= v / fps) {
+          suckStep(s, firstGateIn(out, FIRST_GATE.aim), 1 / fps)
+          w.worst = Math.max(w.worst, headOverMarble(out - v / fps, s.at))
+        }
+      }
+    })
+    then('頭（連走路晃的）離大理石面邊緣都還有 1 公分', (w) => {
+      expect(w.worst).toBeLessThan(-0.01)
+    })
+  })
+
+  scenario('別人正在過這道門時，老闆在門板掃不到的地方等；他先到，員工等他', ({ given, when, then, and }) => {
+    given('門板被別人往他這邊推開時掃得到的地方：他的肚子靠鉸鏈那一側，往廚房裡最遠', (w) => {
+      const across = FIRST_GATE.aim - BELLY - HINGE
+      w.reach = HINGE_IN + Math.sqrt((LEAF + LEAF_HALF) ** 2 - across * across)
+    })
+    then('他等的地方（離門口中線）扣掉腳前的腿，比門板掃到的還遠', (w) => {
+      expect(FIRST_GATE.hold - LEGS_AHEAD - w.reach).toBeGreaterThan(SPARE)
+      expect(FIRST_GATE.wait).toBeGreaterThanOrEqual(FIRST_GATE.hold + FIRST_GATE.slow)
+    })
+    when('服務生從外場先進門（離中線 1.2），老闆從廚房走到離中線 2.1 才問', (w) => {
+      w.t = gateTurn()
+      w.server = gateGo(w.t, 'server-0', 1.2, -1, 0, FRAME)
+      w.boss = gateGo(w.t, BOSS_TURN_ID, 2.1, 1, 0, FRAME, BOSS_TURN)
+    })
+    then('服務生先過，老闆停下來等：一路放慢，離中線 1.7 停住', (w) => {
+      expect(w.server).toBe(true)
+      expect(w.boss).toBe(false)
+      expect(turnPace(2.1)).toBe(1)
+      expect(turnPace(1.9)).toBeCloseTo(0.5, 9)
+      expect(turnPace(FIRST_GATE.hold)).toBe(0)
+    })
+    and('服務生過了門口、走遠（過中線 1.85）就換他', (w) => {
+      expect(gateGo(w.t, 'server-0', -1.9, -1, 0.5, FRAME)).toBe(true)
+      expect(gateGo(w.t, BOSS_TURN_ID, FIRST_GATE.hold, 1, 0.5, FRAME, BOSS_TURN)).toBe(true)
+    })
+    and('反過來，老闆先到（離中線 1.9 就占了），從外場來的服務生在離中線 1.5 等他', () => {
+      const t = gateTurn()
+      expect(gateGo(t, BOSS_TURN_ID, 1.9, 1, 0, FRAME, BOSS_TURN)).toBe(true)
+      expect(gateGo(t, 'server-0', GATE_TURN.wait, -1, 0, FRAME)).toBe(false)
     })
   })
 

@@ -117,6 +117,9 @@ const DRIVEN_AT = new THREE.Vector3()
  * drawn in before his belly from this much of it */
 const SUCK_HANDS = 0.15
 const SUCK_A = new THREE.Vector3(), SUCK_B = new THREE.Vector3(), SUCK_C = new THREE.Vector3()
+/** (item 1493) where his way crosses the first gate's line ahead of him (game/staff/gateTurn's crossingAhead); walked by the keys, how far
+ * to either side of its doorway (past its half width, the world's metres) he goes on holding his turn at it */
+const TURN_CROSS: Crossing = { gate: -1, to: 0, side: 0 }, KEYS_TURN_OFF = 0.5
 /** (item 1457) Up onto the kitchen's dais and down off it (staff/daisFrame's, in his frame), as high as his round bottom lets him be with none of it in its
  * edge (game/world/daisEdge): his middle's floor it was, and his front went into the edge as he came up to it, his back as he stepped down off it. How he
  * stands just now, for how much higher than for him upright none of him's in the dais's edge (daisNeed) */
@@ -166,8 +169,9 @@ import { turnRoom, type TakenAt } from '@/game/staff/turnRoom'
 import { steppingAside } from '@/shops/grill/roasting/hearthGuard'
 import { counterStand } from '@/shops/grill/roasting/crew'
 import { closeOn, gateHands, waddleLeft } from '@/game/staff/gateHands'
-import { atGates, drawIn, firstGateLane } from './ownerHands'
-import { drawnIn, firstGateIn, headingThrough, keptOn, keptTo, suckStep, turnedAlong } from '@/game/staff/firstGate'
+import { FIRST_LINE, atGates, drawIn, firstGateLane, firstLineIn } from './ownerHands'
+import { BOSS_TURN, BOSS_TURN_ID, FIRST_GATE, drawnIn, firstGateIn, headingThrough, keptOn, keptTo, suckStep, turnPace, turnedAlong } from '@/game/staff/firstGate'
+import { GATE_LINES, GATE_TURNS, crossingAhead, gateGo, gatesLeft, type Crossing } from '@/game/staff/gateTurn'
 import { ownerWay } from './ownerWay'
 import { fromBar, toBar } from '@/shops/grill/roasting/kitchen'
 import { OWNER_BOTTOM, daisNeed, overDais, type Dais, type Stance } from '@/game/world/daisEdge'
@@ -2163,6 +2167,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   const gateHold = useRef(gateHands())
   /** (item 1493) how far he's drawn in through the first gate just now (0 to 1, the spring's), and how fast that's changing */
   const suck = useRef({ at: 0, vel: 0 })
+  /** (item 1493) walked by the keys: the side of the first gate he took his turn at it from (+1 the kitchen's, -1 the floor's; 0 none); whether
+   * he was on a turn at it the frame before (his own way through it, or the keys) */
+  const keysTurn = useRef({ side: 0 }), turnHeld = useRef(false)
   /** (item 1244) his turn in the bath booked, waited for at his round: where he goes after it, and how long his way up to it takes (the
    * clock's minutes at the game's speed now: he sets off that long before it) */
   const bathWait = useRef<{ then: 'bed' | 'her'; travel: number; since: number } | null>(null)
@@ -2770,6 +2777,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     if (import.meta.env.DEV) { root.userData.st = s; root.userData.gait = waddle.current }
     const m = mover.current, b = body.current
     if (!m || !b) return
+    // (item 1493: on a turn at the first gate this frame, on his way through it or walked to it by the keys)
+    let turned = false
     // (item 1547, the owner's 「然後它剛剛才上去我按下G(編輯模式)，他又回到原本的碳烤爐前。」, after item 1358's 「我發現老闆在睡覺時，我按G
     // 編輯模式回來後，他人就瞬間在固定的點上了」 (his night alone was kept then, and he was still drawn at his fire in the editor): the editor's
     // a pause (item 1552: the game's speed 0 in it, open or shut), and he's left in it as he is, where he is: sat at the till or on the
@@ -3536,9 +3545,22 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         // (item 659 d: slowed or waiting for those walking near him, as they come by)
         GIVE_ROOM.plate = !!ct?.has
         if (m.parent) bedSpeed *= giveWayNow(m, m.parent, bd, bedSpeed, T, dt, giving.current)
+        // (item 1493: his turn at the first gate, as the staff take theirs (game/staff/gateTurn, item 1459): while someone else is going through
+        // it (the other way, or just ahead of him the same way) he's stood FIRST_GATE.hold short of its line till they're by, out of the swing
+        // of its leaf they push open toward him (12-13: he'd stopped 1.35 in to give way to one coming in, and it swung 5 cm into his legs);
+        // and they wait for him as he comes up to it)
+        let turnHold = Infinity
+        if (m.parent && firstLineIn(m.parent, wsc) && crossingAhead(bd.pts, null, FIRST_LINE, bd.d, wsc, TURN_CROSS)) {
+          turned = true
+          if (!gateGo(GATE_TURNS[0], BOSS_TURN_ID, TURN_CROSS.to, TURN_CROSS.side, performance.now() / 1000, dt, BOSS_TURN)) {
+            if (bedSpeed > 0) bedSpeed *= turnPace(TURN_CROSS.to)
+            turnHold = bd.d + (TURN_CROSS.to - FIRST_GATE.hold) / wsc
+          }
+        }
         const d0 = bd.d
         // (item 1476: under 0, backing along it to let one by, nowhere to step aside to)
         bd.d = Math.max(0, Math.min(bd.len, bd.d + bedSpeed * wdt))
+        if (d0 <= turnHold) bd.d = Math.min(bd.d, turnHold)
         // (item 1225: not past his cook table before he's done there)
         if (grabbing && ct) bd.d = Math.min(bd.d, ct.at)
         // (item 1476: and turned to it at his place before he steps over to it)
@@ -4246,6 +4268,26 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           if (kk.a === kk.d) s.yaw = turnedAlong(s.yaw, way, k, walked)
         }
       }
+      // (item 1493: his turn at the first gate as he's walked to it by the keys, as on his own ways: coming up to it through its doorway, the
+      // staff wait for him; someone else going through it first, he's held FIRST_GATE.hold short of its line (along it as you like, or back)
+      // till they're by, or the turn's given up on (game/staff/gateTurn's GATE_TURN.most))
+      const L = GATE_LINES[0], kt = keysTurn.current
+      if (L) {
+        const a = par.localToWorld(SUCK_A.set(s.x, 0, s.z)), b = par.localToWorld(SUCK_B.set(nx, 0, nz))
+        const sa = (a.x - L.x) * L.lx + (a.z - L.z) * L.lz, sb = (b.x - L.x) * L.lx + (b.z - L.z) * L.lz
+        const across = Math.abs((b.x - L.x) * L.ax + (b.z - L.z) * L.az)
+        if (!kt.side && across <= L.half && Math.abs(sb) < Math.abs(sa) && Math.abs(sb) <= FIRST_GATE.wait) kt.side = sb < 0 ? -1 : 1
+        if (kt.side && across > L.half + KEYS_TURN_OFF) { gatesLeft(GATE_TURNS, BOSS_TURN_ID); kt.side = 0 }
+        if (kt.side) {
+          turned = true
+          const to = sb * kt.side
+          if (!gateGo(GATE_TURNS[0], BOSS_TURN_ID, to, kt.side, performance.now() / 1000, dt, BOSS_TURN)) {
+            const least = Math.min(FIRST_GATE.hold, Math.max(0, sa * kt.side))
+            if (to < least) { par.worldToLocal(b.set(b.x + L.lx * kt.side * (least - to), 0, b.z + L.lz * kt.side * (least - to))); nx = b.x; nz = b.z }
+          }
+          if (!GATE_TURNS[0].by.has(BOSS_TURN_ID) && !GATE_TURNS[0].waits.has(BOSS_TURN_ID)) kt.side = 0
+        }
+      }
       // (where he is, for the gates to swing open for him as he comes up to one, as they do for the crew)
       BOSS_BED.drivenAt = par.localToWorld(DRIVEN_AT.set(nx, 0, nz))
       const moved = Math.hypot(nx - s.x, nz - s.z)
@@ -4528,6 +4570,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       shade.current.position.y = -over * u; shade.current.scale.setScalar(shadeSize(over))
     }
     const bob = bobOf(gait) * (1 - (1 - STEPS_BOB) * onSteps)
+    // (item 1493: off his turn at the first gate once he's on his way through it no longer, walked or by the keys)
+    if (!turned && turnHeld.current) { gatesLeft(GATE_TURNS, BOSS_TURN_ID); keysTurn.current.side = 0 }
+    turnHeld.current = turned
     // (item 1493: through the first gate and on along the till counter, drawn in (game/staff/firstGate), eased in and out by a spring; his
     // waddle, his idle sway and breathing and the puff of a face's squash held while he is: each of them his head or belly a few cm wider)
     const sk = suck.current, fg = firstGateLane(), pm = m.parent?.matrixWorld.elements

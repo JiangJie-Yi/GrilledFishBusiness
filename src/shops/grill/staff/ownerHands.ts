@@ -8,6 +8,7 @@ import { BAR_BASE_Z, BAR_GATES, BOSS_BED, DOOR_LANE, FIRE_SHIFT, GRILL_COUNTERS,
 import { positionOf } from '@/shops/grill/edit'
 import { fromBar } from '@/shops/grill/roasting/kitchen'
 import { OWNER_WAY } from './ownerWay'
+import { GATE_LINES, type GateLine } from '@/game/staff/gateTurn'
 
 /** the doorways, as made in a frame (Roasting's), and when what's beside each was last felt for (ms) */
 const DOORS = { frame: null as THREE.Object3D | null, lanes: [] as GateLane[], felt: [] as number[] }
@@ -68,6 +69,24 @@ export function atGates(h: GateHands, x: number, z: number, rx: number, rz: numb
 
 /** (item 1493) the bar's first gate's doorway as it lies in the world (its middle; out to the floor through it and along the bar toward its end,
  * each a unit long), as atGates has it, made if it's not yet; null till the shop's frame is up (BOSS_BED.frame) */
+/** (item 1493) the first gate's line (game/staff/gateTurn's GATE_LINES[0], the world's) in `par`'s frame (`wsc` the world's metres to its
+ * unit), for crossingAhead along a way in that frame (his own ways, the figure's out in his stead); false: no line yet. Nothing made */
+export const FIRST_LINE: GateLine[] = [{ x: 0, z: 0, lx: 0, lz: 1, ax: 1, az: 0, half: 0 }]
+const LINE_A = new THREE.Vector3(), LINE_B = new THREE.Vector3()
+export function firstLineIn(par: THREE.Object3D, wsc: number) {
+  const L = GATE_LINES[0], o = FIRST_LINE[0]
+  if (!L) return false
+  par.worldToLocal(LINE_A.set(L.x, 0, L.z))
+  par.worldToLocal(LINE_B.set(L.x + L.lx, 0, L.z + L.lz)).sub(LINE_A)
+  let n = Math.hypot(LINE_B.x, LINE_B.z) || 1
+  o.x = LINE_A.x; o.z = LINE_A.z; o.lx = LINE_B.x / n; o.lz = LINE_B.z / n
+  par.worldToLocal(LINE_B.set(L.x + L.ax, 0, L.z + L.az)).sub(LINE_A)
+  n = Math.hypot(LINE_B.x, LINE_B.z) || 1
+  o.ax = LINE_B.x / n; o.az = LINE_B.z / n
+  o.half = L.half / wsc
+  return true
+}
+
 export function firstGateLane(): GateLane | null {
   const f = BOSS_BED.frame
   if (!f) return null

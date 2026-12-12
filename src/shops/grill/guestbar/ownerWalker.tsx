@@ -216,7 +216,7 @@ function OwnerWalkerImpl() {
         o.rotation.y = alongWay(Math.atan2(e[8], e[10]), Math.atan2(lane.outX, lane.outZ)) * fTo
       }
     }
-    if (!o.parent?.visible) { fk.at = 0; fk.vel = 0 } else suckStep(fk, fTo, Math.min(dt, 0.05))
+    if (!o.parent?.visible) { fk.at = 0; fk.vel = 0 } else suckStep(fk, fTo, dt)
     const held = Math.max(Math.min(1, Math.max(0, sk.at)), Math.min(1, Math.max(0, fk.at)))
     // (item 1458: less of his waddle in the narrow places on his way to the bar's first gate; item 1508: none of it squeezed through)
     const k = pace.current, waddle = k * waddleLeft(gateHold.current) * (1 - held * held * (3 - 2 * held))
