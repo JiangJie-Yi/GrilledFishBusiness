@@ -14,6 +14,7 @@ export const BOOK_WHO = {
   kitchen: { zh: '廚房', ja: '厨房', en: 'Kitchen' },
   server: { zh: '外場', ja: 'ホール', en: 'Floor' },
   cashier: { zh: '收銀', ja: 'レジ', en: 'Cashier' },
+  manager: { zh: '掌櫃', ja: '番頭', en: 'Manager' },
   rider: { zh: '外送員', ja: '配達員', en: 'Rider' },
   rule: { zh: '規則', ja: 'きまり', en: 'Rule' },
 } satisfies Record<string, Text>
@@ -116,6 +117,13 @@ export const RED_BOOK: BookPart[] = [
         title: { zh: '櫃台與兩台機器', ja: 'カウンターと二台の機械', en: 'The counter and its two machines' },
         steps: [
           { who: 'cashier', text: { zh: '櫃台最多兩位：一位時坐高腳椅，全部自己來；兩位時第二位坐平板前的矮凳，管刷卡、出單機、外帶袋與接手機，現金與找零歸高腳椅那位。', ja: 'レジは二人まで。一人なら高い椅子で全部。二人なら二人目はタブレット前の丸椅子でカード、プリンター、持ち帰り袋、スマホ。現金とお釣りは高い椅子の人。', en: 'Two at the counter at most: one on the tall chair does it all; with two, the second on the low stool by the tablet takes cards, its printer, the bags and the phone, the cash and change staying with the tall chair.' } },
+          // (item 1549: the manager, the owner's deputy)
+          { who: 'manager', text: { zh: '掌櫃是老闆的副手：上班時坐平板前的矮凳，做第二位的事（刷卡、出單機、外帶袋、接手機）；櫃台只有他一位時坐高腳椅，全部自己來。櫃台一班最多兩位，收銀與掌櫃合計。',
+            ja: '番頭は大将の右腕。出勤中はタブレット前の丸椅子で二人目の仕事（カード、プリンター、持ち帰り袋、スマホ）。カウンターに一人なら高い椅子で全部。カウンターは一番二人まで（レジと番頭で）。',
+            en: 'The manager is the owner\'s deputy: at work he sits on the low stool by the tablet and does the second\'s jobs (cards, the printer, the bags, the phone); alone at the counter he takes the tall chair and does it all. Two a shift at the counter at most, cashiers and manager together.' } },
+          { who: 'manager', text: { zh: '進貨歸掌櫃：貨快沒了他在平板上跟市場叫貨，酒屋送貨來時他點貨；倉儲負責搬貨上架、丟掉壞掉的。掌櫃不在時照舊由倉儲叫貨。',
+            ja: '仕入れは番頭：足りなくなればタブレットで市場に発注、酒屋さんの配達は番頭が検品。運んで棚に並べ、傷んだ物を処分するのは仕入れ係。番頭がいなければ今まで通り仕入れ係が発注。',
+            en: 'The buying is the manager\'s: running low, he orders from the market on the tablet, and checks the liquor shop\'s delivery as it comes; the stock keeper carries it in, shelves it and throws out what\'s gone off. With no manager in, the stock keeper orders as before.' } },
           { who: 'rule', text: { zh: '兩個地方會印發票：付現在收銀機，刷卡只在平板那一區（整個櫃台只有一台刷卡機）。', ja: 'レシートは二か所で出る。現金はレジ、カードはタブレット側だけ（カード端末は一台）。', en: 'Receipts come from two places: cash at the register, cards only at the tablet (the counter\'s one card reader).' } },
           { who: 'rule', text: { zh: '載具兩台都能掃，有載具就不印紙本；紙捲用完就印不出發票，沒有載具的客人會不高興。', ja: '電子レシートはどちらでも読める（紙は出さない）。ロール紙が切れると出せず、紙が要るお客様は不機嫌に。', en: 'Either machine scans a carrier, and then no paper; out of till rolls, nothing prints and a guest wanting paper goes away unhappy.' } },
           { who: 'cashier', text: { zh: '找零一律放在找零盤上給客人，客人的錢也放在盤上。', ja: 'お釣りはかならずトレーで。お預かりもトレーで受ける。', en: 'Change always goes over on the tray, and the guest\'s money comes on it.' } },

@@ -191,7 +191,7 @@ export const VOICES = keep(import.meta.hot, 'VOICES', new Map<string, Voice>())
 export function setVoices(crew: readonly Speaker[]) {
   VOICES.clear()
   for (const w of crew) VOICES.set(w.id, staffVoice(w))
-  const cashier = crew.find((w) => w.role === 'cashier')
+  const cashier = crew.find((w) => w.role === 'cashier') ?? crew.find((w) => w.role === 'manager')
   VOICES.set('role:cashier', cashier ? staffVoice(cashier) : { rate: OWNER_PACE, breath: 1 })
 }
 /** how fast one of the crew (or the owner, 'owner') says things just now: their own way (VOICES), worn out or in a rush */

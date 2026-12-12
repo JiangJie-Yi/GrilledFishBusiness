@@ -2313,8 +2313,8 @@ function DecorImpl({ held, lanternAt, fanAt }: { held: RefObject<Held>; lanternA
       <HeldStick held={held} />
       <HeldRod held={held} />
       <Movable id="lantern" label="行燈" baseTurn={[0, -12, 0]}><Lantern at={lanternAt} /></Movable>
-      {/* (item 1338: the lamp over the hearth, the room's warm spot's light in it) */}
-      <Movable id="hearthlamp" label="灶台吊燈"><HearthLamp /></Movable>
+      {/* (item 1338: the lamp over the hearth, the room's warm spot's light in it; item 1564: the exhaust duct over it, that lamp in its hood) */}
+      <Movable id="hearthlamp" label="抽油煙管"><HearthLamp /></Movable>
       <Movable id="sakestand" label="酒台"><SakeStand /></Movable>
       <Movable id="warmer" label="料理台（保溫座）"><Warmer /></Movable>
       <Movable id="prepcounter" label="料理台（飯糰）"><PrepCounter /></Movable>

@@ -7,7 +7,7 @@ import { cubbyPartsOf } from '@/shops/grill/kitchen/cubbyParts'
 import { RING_AZ } from '@/game/kitchen/fireSlots'
 import { SHAPE_S } from '@/game/kitchen/rice'
 import { freezerGrabS, freezerTakeS } from '@/game/kitchen/freezerTake'
-import { COUNTER_SEATS, type CounterSeat } from '@/game/staff/counterCrew'
+import { atCounter, COUNTER_SEATS, type CounterSeat } from '@/game/staff/counterCrew'
 import type { Role } from '@/data/staff'
 import { KITCHEN_ROUTE, ALONG, staffWayOut, TILL, GRILL_COUNTERS, FIRE_SHIFT, LAY, toGrillScene, CUBBY2, CUBBY_SWING } from '@/shops/grill/bar'
 import { UP } from './tuning'
@@ -29,8 +29,8 @@ function crewWayOut(role: Role, at: THREE.Vector3, place: number) {
   const end = (lay: number) => new THREE.Vector3().addScaledVector(ALONG, 2.95).addScaledVector(LAY, lay)
   // (the third cook straight out of his bay first, then round)
   const via = role === 'chef' ? [new THREE.Vector3().addScaledVector(ALONG, at.dot(ALONG)).addScaledVector(LAY, WALK_LAY), end(WALK_LAY), end(-0.8)] : role === 'sous' ? [end(at.dot(LAY)), end(-0.8)]
-    // (item 1409: the counter's second straight on to the gate, up on the kitchen's floor already)
-    : role === 'cashier' && !place ? [new THREE.Vector3().addScaledVector(ALONG, CASHIER_TURN[0]).addScaledVector(LAY, CASHIER_TURN[1])] : []
+    // (item 1409: the counter's second straight on to the gate, up on the kitchen's floor already; item 1549: the manager in the chair as a cashier)
+    : atCounter(role) && !place ? [new THREE.Vector3().addScaledVector(ALONG, CASHIER_TURN[0]).addScaledVector(LAY, CASHIER_TURN[1])] : []
   return [at.clone(), ...via, ...staffWayOut(GRILL_COUNTERS).map(fromBar)].map((v) => v.setY(floorAt(v)))
 }
 /**
@@ -864,20 +864,24 @@ export function counterStand(seat: CounterSeat | 'aside') {
 /** (item 1393: each at their own place (handover's Placed), one on their way home still at the place they're leaving while the next comes in to it) */
 export function crewPlaces(crew: CrewAt[]) {
   const c0 = GRILL_COUNTERS[0]
+  const counter = COUNTER_SEATS.map((s) => ({ at: counterStand(s), yaw: Math.atan2(-c0.lay.x, -c0.lay.z) }))
   const spots: Record<Role, { at: THREE.Vector3; yaw: number }[]> = {
     // (at the big chopping board: the fire's the owner's)
     chef: [{ at: BOARD_COOK_AT, yaw: BOARD_COOK_YAW }],
     sous: [{ at: SOUS_AT, yaw: KITCHEN_YAW }],
     // (the stocker's GuestBar3D's: by the drinks' crates, carrying them to the fridges; drawn here too they stood in the rice tub)
     stock: [],
-    cashier: COUNTER_SEATS.map((s) => ({ at: counterStand(s), yaw: Math.atan2(-c0.lay.x, -c0.lay.z) })),
+    cashier: counter,
+    // (item 1549: the manager at the counter's places with its cashiers, the stool his beside one: handover's places for the two of them together)
+    manager: counter,
     // (the servers are on the floor with the customers, and walk: GuestBar3D draws them)
     server: [],
   }
   return crew.flatMap((m) => {
     const spot = spots[m.role][m.place]
-    // (the first cashier sits on the till's chair: GuestBar3D's Register marks its seat; the second on the low stool by the tablet, item 1409)
-    const seat = m.role === 'cashier' ? (m.place === 0 ? 'cashier-seat' : 'helper-seat') : undefined
+    // (the first cashier sits on the till's chair: GuestBar3D's Register marks its seat; the second on the low stool by the tablet, item 1409; the
+    // manager on the stool beside a cashier, in the chair alone, item 1549)
+    const seat = atCounter(m.role) ? (m.place === 0 ? 'cashier-seat' : 'helper-seat') : undefined
     return spot ? [{ m, ...spot, way: crewWayOut(m.role, spot.at, m.place), seat }] : []
   })
 }
