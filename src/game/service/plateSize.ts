@@ -115,17 +115,18 @@ export const plateSide = (row: number) => ({ across: [0, -1, 1][row % 3], layer:
 export type PlateSpot = { across: number; along: number; layer: number }
 /** (item 1333) how big each thing grilled lies served (the bar's metres: its length, and its width across it), its model brought to it as
  * servedBoost brings it (the models measured by tests/e2e/_sizes1333.mjs; tests/bdd/served-size checks them against servedBoost): what a
- * plate's places are planned by, before what goes on it is grilled. A raft of spears (asparagus, okra) or of slices (king oyster) the long
+ * plate's places are planned by, before what goes on it is grilled. (Item 1556, the food drawn plumper: measured again, each model's own
+ * size without the random size Dish gives each portion (_sizes1556.mjs)) A raft of spears (asparagus, okra) or of slices (king oyster) the long
  * plate's width; a skewer of chunks 4 to 6 cm wide, a fillet 6 to 7.5 */
 export const SERVED_FOOT: Readonly<Record<string, readonly [number, number]>> = {
-  Fish: [0.21, 0.066], ExtraFish: [0.21, 0.066], Saury: [0.28, 0.054], Mackerel: [0.22, 0.061], Aji: [0.22, 0.071], Iwashi: [0.19, 0.051],
-  Shishamo: [0.15, 0.027], Hokke: [0.24, 0.089], Nodoguro: [0.187, 0.107], Squid: [0.28, 0.088],
-  Salmon: [0.11, 0.066], Buri: [0.11, 0.075], Gindara: [0.1, 0.059],
-  Yakitori: [0.15, 0.042], PorkBelly: [0.15, 0.049], Scallop: [0.18, 0.063], ShrimpSkewer: [0.247, 0.058], Sausage: [0.13, 0.06], Tomato: [0.13, 0.04],
-  Piman: [0.155, 0.064], Paprika: [0.11, 0.055], Shishito: [0.135, 0.091], Okra: [0.15, 0.107], Asparagus: [0.19, 0.104], KingOyster: [0.142, 0.107],
-  GrilledShiitake: [0.214, 0.054], Negi: [0.17, 0.042], Carrot: [0.17, 0.028], Gobo: [0.11, 0.074], Eggplant: [0.18, 0.043], Cucumber: [0.17, 0.059],
-  BloodCake: [0.12, 0.048], GrilledCorn: [0.16, 0.051],
-  Potato: [0.076, 0.047], SweetPotato: [0.17, 0.056], NetMochi: [0.062, 0.047], Onigiri: [0.07, 0.066], Onion: [0.07, 0.061], Daikon: [0.068, 0.068],
+  Fish: [0.222, 0.082], ExtraFish: [0.222, 0.082], Saury: [0.273, 0.053], Mackerel: [0.243, 0.076], Aji: [0.22, 0.072], Iwashi: [0.19, 0.062],
+  Shishamo: [0.15, 0.03], Hokke: [0.24, 0.092], Nodoguro: [0.199, 0.103], Squid: [0.27, 0.078],
+  Salmon: [0.11, 0.062], Buri: [0.11, 0.067], Gindara: [0.1, 0.062],
+  Yakitori: [0.15, 0.049], PorkBelly: [0.15, 0.05], Scallop: [0.18, 0.056], ShrimpSkewer: [0.242, 0.062], Sausage: [0.13, 0.053],
+  Tomato: [0.13, 0.048], Piman: [0.135, 0.063], Paprika: [0.096, 0.056], Shishito: [0.138, 0.097], Okra: [0.146, 0.107], Asparagus: [0.174, 0.107],
+  KingOyster: [0.15, 0.102], GrilledShiitake: [0.2, 0.061], Negi: [0.17, 0.043], Carrot: [0.17, 0.032], Gobo: [0.11, 0.099], Eggplant: [0.18, 0.05],
+  Cucumber: [0.17, 0.068], BloodCake: [0.106, 0.05], GrilledCorn: [0.16, 0.046],
+  Potato: [0.077, 0.046], SweetPotato: [0.17, 0.051], NetMochi: [0.062, 0.047], Onigiri: [0.07, 0.066], Onion: [0.07, 0.061], Daikon: [0.068, 0.068],
 }
 const footOf = (id: string): readonly [number, number] => SERVED_FOOT[id] ?? [servedLen(id) || 0.07, 0.05]
 /** (item 1333) how much of the smaller of two things lies under the other: their outlines' overlap (boxes on the plate, `fa` and `fb` their

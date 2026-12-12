@@ -9,24 +9,25 @@ const WHOLE = ['Fish', 'ExtraFish', 'Saury', 'Mackerel', 'Aji', 'Iwashi', 'Shish
 /** in chunks or in a heap: a third of the long plate and more, not half (brought as long, a fist's chunks) */
 const CHUNKY = ['Sausage', 'Tomato', 'Paprika', 'Shishito', 'BloodCake', 'Gobo']
 const SKEWERED = GRILLED.filter((id) => !LOOSE_DISHES.has(id) && !FILLETS.has(id) && !WHOLE.includes(id))
-/** the models' sizes at the plates' old size (the bar's metres, longest first: tests/e2e/_sizes1333.mjs, one portion each) */
+/** the models' sizes at the plates' old size (the bar's metres, longest first: tests/e2e/_sizes1333.mjs, one portion each; item 1556, the food
+ * drawn plumper: measured again, each model's own size without a portion's random size, _sizes1556.mjs) */
 const MODEL: Record<string, [number, number, number]> = {
-  Scallop: [0.119, 0.042, 0.025], Gobo: [0.057, 0.038, 0.012], Paprika: [0.083, 0.042, 0.041], Squid: [0.317, 0.1, 0.034],
-  Nodoguro: [0.195, 0.112, 0.037], ShrimpSkewer: [0.247, 0.058, 0.048], Potato: [0.092, 0.057, 0.034], Yakitori: [0.08, 0.023, 0.019],
+  Scallop: [0.1018, 0.0319, 0.0233], Gobo: [0.0668, 0.0601, 0.0163], Paprika: [0.0861, 0.0501, 0.0494], Squid: [0.2632, 0.0765, 0.0329],
+  Nodoguro: [0.1909, 0.099, 0.0527], ShrimpSkewer: [0.2416, 0.062, 0.0472], Potato: [0.0833, 0.0499, 0.033], Yakitori: [0.1046, 0.0341, 0.0264]
 }
 const served = (id: string, vary = 1) => MODEL[id].map((v) => v * servedBoost(id, MODEL[id], vary))
-/** every model, as _sizes1333.mjs measured it (the plain fish's is the extra fish's) */
+/** every model, as _sizes1556.mjs measured it (the plain fish's is the extra fish's) */
 const MODELS: Record<string, [number, number, number]> = {
-  Aji: [0.1863, 0.06, 0.0238], Asparagus: [0.1224, 0.0672, 0.0125], BloodCake: [0.0574, 0.0229, 0.0127], Buri: [0.0641, 0.0437, 0.0173],
-  Carrot: [0.1081, 0.0179, 0.0089], Cucumber: [0.1134, 0.0391, 0.012], Daikon: [0.0377, 0.0377, 0.011], Eggplant: [0.0996, 0.024, 0.0098],
-  ExtraFish: [0.1855, 0.0582, 0.0283], Fish: [0.1855, 0.0582, 0.0283], Gindara: [0.0561, 0.0331, 0.0234], Gobo: [0.0573, 0.0384, 0.012],
-  GrilledCorn: [0.0917, 0.0291, 0.0283], GrilledShiitake: [0.2143, 0.054, 0.0364], Hokke: [0.1163, 0.0431, 0.0104], Iwashi: [0.1264, 0.0337, 0.0188],
-  KingOyster: [0.1049, 0.0788, 0.0088], Mackerel: [0.2149, 0.0597, 0.0304], Negi: [0.0993, 0.0248, 0.0109], NetMochi: [0.0579, 0.0436, 0.0316],
-  Nodoguro: [0.1952, 0.1115, 0.0372], Okra: [0.1571, 0.1121, 0.0297], Onigiri: [0.064, 0.0605, 0.025], Onion: [0.0584, 0.0508, 0.009],
-  Paprika: [0.0833, 0.0417, 0.041], Piman: [0.1082, 0.0449, 0.0382], PorkBelly: [0.0832, 0.027, 0.0189], Potato: [0.0918, 0.0569, 0.0342],
-  Salmon: [0.0719, 0.0434, 0.0187], Saury: [0.2862, 0.0552, 0.0223], Sausage: [0.0817, 0.0374, 0.0336], Scallop: [0.1193, 0.0417, 0.0255],
-  Shishamo: [0.111, 0.0202, 0.0114], Shishito: [0.1108, 0.0749, 0.0448], ShrimpSkewer: [0.2466, 0.058, 0.0483], Squid: [0.3165, 0.0995, 0.0341],
-  SweetPotato: [0.1371, 0.0448, 0.0369], Tomato: [0.0706, 0.0217, 0.0209], Yakitori: [0.0802, 0.0227, 0.0188]
+  Aji: [0.1996, 0.0655, 0.0411], Asparagus: [0.0961, 0.0591, 0.0125], BloodCake: [0.048, 0.0225, 0.0165], Buri: [0.0771, 0.0472, 0.0284],
+  Carrot: [0.1023, 0.0191, 0.012], Cucumber: [0.0964, 0.0384, 0.0135], Daikon: [0.039, 0.039, 0.015], Eggplant: [0.0902, 0.0251, 0.0135],
+  ExtraFish: [0.2218, 0.0817, 0.0516], Fish: [0.2218, 0.0817, 0.0516], Gindara: [0.0695, 0.0429, 0.0337], Gobo: [0.0668, 0.0601, 0.0163],
+  GrilledCorn: [0.126, 0.036, 0.036], GrilledShiitake: [0.1966, 0.0603, 0.0351], Hokke: [0.1398, 0.0535, 0.0204], Iwashi: [0.1452, 0.0473, 0.0315],
+  KingOyster: [0.1205, 0.0817, 0.0156], Mackerel: [0.2435, 0.076, 0.0527], Negi: [0.1033, 0.0262, 0.0147], NetMochi: [0.0552, 0.0415, 0.0301],
+  Nodoguro: [0.1909, 0.099, 0.0527], Okra: [0.1401, 0.1025, 0.03], Onigiri: [0.0644, 0.0609, 0.0312], Onion: [0.0586, 0.0509, 0.0126],
+  Paprika: [0.0861, 0.0501, 0.0494], Piman: [0.0935, 0.0435, 0.0382], PorkBelly: [0.0873, 0.0292, 0.0279], Potato: [0.0833, 0.0499, 0.033],
+  Salmon: [0.077, 0.0435, 0.0266], Saury: [0.2726, 0.0529, 0.0343], Sausage: [0.076, 0.0307, 0.0252], Scallop: [0.1018, 0.0319, 0.0233],
+  Shishamo: [0.1382, 0.0277, 0.02], Shishito: [0.1381, 0.0971, 0.035], ShrimpSkewer: [0.2416, 0.062, 0.0472], Squid: [0.2632, 0.0765, 0.0329],
+  SweetPotato: [0.1414, 0.0427, 0.0415], Tomato: [0.0722, 0.0267, 0.0239], Yakitori: [0.1046, 0.0341, 0.0264]
 }
 
 feature('上桌的份量：食物照盤子的比例（第 1333 項）', () => {
@@ -53,12 +54,15 @@ feature('上桌的份量：食物照盤子的比例（第 1333 項）', () => {
     and('單點的小件至少佔豆皿的七成', () => { for (const id of GRILLED) if (plateFor([id]) === 'mame') expect(servedLen(id) / PLATE_DIMS.mame.w, id).toBeGreaterThanOrEqual(0.7) })
   })
   scenario('照模型量到的大小放大到上桌長度，但不超出盤子、不變成一大塊', ({ then, and, but }) => {
-    then('干貝串模型 11.9 公分，放大到 18 公分', () => { expect(served('Scallop')[0]).toBeCloseTo(0.18, 6) })
+    then('干貝串模型 10.2 公分，放大到 18 公分', () => { expect(served('Scallop')[0]).toBeCloseTo(0.18, 6) })
     and('雞肉串放大到 15 公分', () => { expect(served('Yakitori')[0]).toBeCloseTo(0.15, 6) })
-    and('已經夠長的（蝦串 24.7 公分）不變', () => { expect(servedBoost('ShrimpSkewer', MODEL.ShrimpSkewer)).toBe(1) })
+    and('已經夠長的（蝦串 24.2 公分）不變', () => { expect(servedBoost('ShrimpSkewer', MODEL.ShrimpSkewer)).toBe(1) })
     but('三根交叉的牛蒡不會比長角皿寬', () => { expect(served('Gobo')[1]).toBeLessThanOrEqual(widthOn('long') + 1e-9) })
     and('甜椒一塊一塊的，厚不超過 5.5 公分', () => { expect(SERVED_THICK).toBe(0.055); expect(served('Paprika')[2]).toBeLessThanOrEqual(SERVED_THICK + 1e-9) })
-    and('比盤子長的魷魚縮到放得進長角皿（兩端各留 1 公分）', () => { expect(served('Squid')[0]).toBeCloseTo(fitsOn('long'), 6) })
+    and('比盤子長的魷魚（大的一份，模型的 1.2 倍）縮到放得進長角皿（兩端各留 1 公分）', () => {
+      const big = MODEL.Squid.map((v) => v * 1.2) as [number, number, number]
+      expect(big[0]).toBeGreaterThan(fitsOn('long')); expect(big[0] * servedBoost('Squid', big)).toBeCloseTo(fitsOn('long'), 6)
+    })
     and('鰭張開的紅喉不比長角皿寬', () => { expect(served('Nodoguro')[1]).toBeLessThanOrEqual(PLATE_DIMS.long.w + 1e-9) })
     and('比豆皿長的馬鈴薯縮到放得進豆皿', () => { expect(served('Potato')[0]).toBeLessThanOrEqual(fitsOn('mame') + 1e-9) })
     but('最多放大 BOOST_MAX 倍', () => { expect(servedBoost('Daikon', [0.01, 0.01, 0.003])).toBe(BOOST_MAX) })
