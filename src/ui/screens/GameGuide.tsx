@@ -6,6 +6,8 @@ import { emotePicture } from '@/scene/people/crewEmote'
 import type { GlyphId } from '@/ui/art/glyphs'
 import { FitLine } from '@/ui/kit/FitLine'
 import { Glyph } from '@/ui/art/GameIcons'
+import { MoodFace } from '@/ui/art/MoodFace'
+import type { Face } from '@/game/guests/guestFace'
 import { withArrows } from '@/ui/panels/RegisterManual'
 import { usePanelSound } from '@/ui/kit/uiSound'
 
@@ -21,10 +23,15 @@ const EMOTES = new Set<GuideIcon>(['alarm', 'anger', 'shy', 'sparkle', 'gloom', 
 /** the customers' marks and the rest, as the game's glyphs */
 const GLYPH_OF: Partial<Record<GuideIcon, GlyphId>> = { steam: 'steam', cross: 'crossFace', hop: 'gladFace' }
 
+/** (item 1560) the faces over the customers' heads, as they're drawn there */
+const FACE_OF: Partial<Record<GuideIcon, Face>> = { faceSmile: 'smile', faceFlat: 'flat', faceCross: 'cross' }
+
 function Picture({ icon }: { icon: GuideIcon }) {
   // (a sticker's picture made once, from the scene's own canvas)
   const src = useMemo(() => (EMOTES.has(icon) ? emotePicture(icon as Parameters<typeof emotePicture>[0]) : ''), [icon])
   if (src) return <img className="gg-sticker" src={src} alt="" draggable={false} />
+  const face = FACE_OF[icon]
+  if (face) return <MoodFace face={face} />
   return <Glyph id={GLYPH_OF[icon] ?? (icon as GlyphId)} size={22} />
 }
 
