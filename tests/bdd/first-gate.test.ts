@@ -1,0 +1,140 @@
+import { expect } from 'vitest'
+import { feature, scenario } from './bdd'
+import { FIRST_GATE, alongWay, drawnIn, firstGateIn, headingThrough, keptOn, keptTo, openFor, suckStep, turnedAlong } from '@/game/staff/firstGate'
+
+// (item 1493) The owner through the bar's first gate (the till counter's end) and on along the till counter: the owner's 「如果過窄人物就會縮腹彼此讓道」.
+// The world's metres from the doorway's middle (`out` toward the floor's side, `off` along the bar toward the till counter), as tests/e2e/_door1493.mjs
+// and _leaf1493.mjs (outside git, 12-11) measured them; a frame a sixtieth of a second.
+const FRAME = 1 / 60
+/** at his head's height: the bar's bamboo lip's end (on the bar's side of the middle line), the till counter's marble top's edge (the other) */
+const LIP = -0.36, MARBLE = 0.394
+/** at his belly's: the bar's top's end, the warmer inside (the bar's side), the till counter's body */
+const BAR_TOP_END = -0.361, WARMER = -0.502, TILL_BODY = 0.534
+/** his head at its widest and his belly, either side of his middle, as he stands */
+const HEAD = 0.5, BELLY = 0.45
+/** the first gate's leaf: its hinge (on the bar's side of the middle line), half its thickness, how far its tip reaches from the hinge */
+const HINGE = -0.479, LEAF_HALF = 0.075, LEAF = 0.88
+/** the leaf's face toward the middle line at its tip, swung open `a` (rad) along the bar's end (measured: 1.4 → -0.255, 1.5 → -0.342) */
+const leafFace = (a: number) => HINGE + LEAF * Math.cos(a) + LEAF_HALF * Math.sin(a)
+/** room to spare not to touch (m) */
+const SPARE = 0.015
+/** the ways he took through it before (tests/e2e/_trips1476.mjs outside git, 12-11): to the shrine down its middle, to light the stone lantern
+ * 6 cm toward the lip, to the cat 14 to 19 cm toward the till counter (item 1321's); as `off` along `out` */
+const WAYS: Record<string, (out: number) => number> = {
+  shrine: () => 0,
+  lantern: () => -0.055,
+  cat: (out) => (out < -1 ? 0.04 : out < 0.4 ? 0.136 + (out + 1) * 0.039 : 0.19 - Math.max(0, out - 1) * 0.1),
+}
+
+feature('老闆縮著身子過櫃檯尾的閘門', () => {
+  scenario('走進櫃檯尾那段才縮，走過了就回原樣', ({ given, then, and }) => {
+    given('櫃檯尾閘門的門口與收銀櫃旁那段走道', () => {})
+    then('在門口中間、沿收銀櫃往廚房裡、往外場那頭，都整個縮著', () => {
+      for (const out of [0, -0.3, -1.0, -1.35, 0.5, 0.9]) expect(firstGateIn(out, 0)).toBe(1)
+    })
+    and('離得遠（外場的走道、廚房深處）或只是在外場從門口前經過，一點都不縮', () => {
+      for (const [out, off] of [[1.25, 0], [2.14, 0], [-1.7, 0], [-4, 0], [0.9, 0.7], [0.9, -0.8]]) expect(firstGateIn(out, off)).toBe(0)
+    })
+  })
+
+  scenario('慢慢縮、慢慢放，不會一下子變形', ({ when, then }) => {
+    when('從外場走進來、一路走到廚房裡（每 1 公分看一次）', (w) => {
+      w.ks = [] as number[]
+      for (let out = 1.6; out >= -2; out -= 0.01) w.ks.push(firstGateIn(out, 0))
+    })
+    then('每走 1 公分，縮的程度變不到 6%', (w) => {
+      const ks = w.ks as number[]
+      for (let i = 1; i < ks.length; i++) expect(Math.abs(ks[i] - ks[i - 1])).toBeLessThan(0.06)
+    })
+  })
+
+  scenario('縮到底、走在那條線上時，頭和肚子兩邊都不碰', ({ given, when, then, and }) => {
+    given('老闆走在穿過門口的那條線上', (w) => { w.at = FIRST_GATE.aim })
+    when('整個縮著', (w) => { const [x] = drawnIn(1); w.head = HEAD * x; w.belly = BELLY * x })
+    then('頭不碰竹格擋板的末端，也不碰收銀櫃的大理石邊', (w) => {
+      expect(w.at - w.head - LIP).toBeGreaterThan(SPARE)
+      expect(MARBLE - (w.at + w.head)).toBeGreaterThan(SPARE)
+    })
+    and('肚子不碰吧台面的末端、保溫座、收銀櫃身', (w) => {
+      for (const side of [BAR_TOP_END, WARMER]) expect(w.at - w.belly - side).toBeGreaterThan(SPARE)
+      expect(TILL_BODY - (w.at + w.belly)).toBeGreaterThan(SPARE)
+    })
+    and('不縮的話頭兩邊都會擦進去（改之前）', () => {
+      expect(-HEAD).toBeLessThan(LIP)
+      expect(HEAD).toBeGreaterThan(MARBLE)
+    })
+  })
+
+  scenario('照原本排的路走，過門那段都被帶到那條線上', ({ given, when, then, and }) => {
+    given('先前三趟走過這個門的路（去拜拜、點石燈籠、去餵貓）', () => {})
+    when('每 1 公分看一次他實際站的位置', (w) => {
+      w.on = {} as Record<string, [number, number][]>
+      for (const [name, way] of Object.entries(WAYS)) {
+        const pts: [number, number][] = []
+        for (let out = 1.8; out >= -2; out -= 0.01) { const off = way(out); pts.push([out, keptOn(off, firstGateIn(out, off))]) }
+        w.on[name] = pts
+      }
+    })
+    then('整個縮著的那段，三趟都在那條線上', (w) => {
+      for (const pts of Object.values(w.on as Record<string, [number, number][]>))
+        for (const [out, off] of pts) if (firstGateIn(out, 0) >= 1) expect(Math.abs(off - FIRST_GATE.aim)).toBeLessThan(1e-9)
+    })
+    and('進出那條線時是慢慢偏過去，不是橫著跳（每走 1 公分，橫移不到 1 公分）', (w) => {
+      for (const pts of Object.values(w.on as Record<string, [number, number][]>))
+        for (let i = 1; i < pts.length; i++) expect(Math.abs(pts[i][1] - pts[i - 1][1])).toBeLessThan(0.01)
+    })
+  })
+
+  scenario('門板開大一點，縮著的肚子不碰門板', ({ given, then, and }) => {
+    given('門板往外場或往廚房開，貼著吧台末端', () => {})
+    then('平常開到 1.4 弧度時，門板的尾端會碰到縮著的肚子', () => {
+      expect(leafFace(1.4)).toBeGreaterThan(FIRST_GATE.aim - BELLY * drawnIn(1)[0])
+    })
+    and('櫃檯尾這個門開到 1.5 弧度，就留得出空', () => {
+      const a = openFor(1.4, true)
+      expect(a).toBe(FIRST_GATE.open)
+      expect(FIRST_GATE.aim - BELLY * drawnIn(1)[0] - leafFace(a)).toBeGreaterThan(SPARE)
+    })
+    and('其他的門照舊開 1.4 弧度', () => { expect(openFor(1.4, false)).toBe(1.4) })
+  })
+
+  scenario('用鍵盤走時，穿過門口才被帶回那條線、轉成順著走道', ({ given, when, then, and }) => {
+    given('他偏離那條線 0.2 公尺、身體斜 0.3 弧度', (w) => { w.off = 0.2; w.yaw = 0.3 })
+    when('整個縮著、往門裡走 0.6 公尺（每步 1 公分）', (w) => {
+      for (let i = 0; i < 60; i++) {
+        const k = headingThrough(w.yaw, 0)
+        w.off = keptTo(w.off, k, 0.01); w.yaw = turnedAlong(w.yaw, 0, k, 0.01)
+      }
+    })
+    then('回到那條線 1 公分以內，也轉正了', (w) => {
+      expect(Math.abs(w.off - FIRST_GATE.aim)).toBeLessThan(0.01)
+      expect(Math.abs(w.yaw)).toBeLessThan(0.01)
+    })
+    and('背對著走道（倒著走出去）也轉向比較近的那一頭，不會整個轉過來', () => {
+      expect(alongWay(Math.PI - 0.3, 0)).toBeCloseTo(0.3, 9)
+      let yaw = Math.PI - 0.3
+      for (let i = 0; i < 60; i++) yaw = turnedAlong(yaw, 0, 1, 0.01)
+      expect(Math.abs(yaw - Math.PI)).toBeLessThan(0.01)
+    })
+    and('站著不動就不被拉，橫著走過門口前也不被拉', () => {
+      expect(keptTo(0.2, 1, 0)).toBe(0.2)
+      expect(turnedAlong(0.5, 0, 1, 0)).toBe(0.5)
+      expect(headingThrough(Math.PI / 2, 0)).toBe(0)
+      expect(headingThrough(0.2, 0)).toBe(1)
+    })
+  })
+
+  scenario('縮和放都由彈簧帶：跟得上走路，放開時彈一下再回原樣', ({ given, when, then, and }) => {
+    given('他原本沒縮', (w) => { w.s = { at: 0, vel: 0 } })
+    when('走進那段（要整個縮）0.4 秒', (w) => { for (let i = 0; i < 24; i++) suckStep(w.s, 1, FRAME) })
+    then('已縮到九成以上', (w) => { expect(w.s.at).toBeGreaterThan(0.9) })
+    and('走出那段（要放開）時，先比原樣寬一點點，一秒內回到原樣', (w) => {
+      for (let i = 0; i < 60; i++) suckStep(w.s, 1, FRAME)
+      let least = Infinity
+      for (let i = 0; i < 60; i++) { suckStep(w.s, 0, FRAME); least = Math.min(least, w.s.at) }
+      expect(least).toBeLessThan(0)
+      expect(drawnIn(least)[0]).toBeLessThan(1.08)
+      expect(Math.abs(w.s.at)).toBeLessThan(0.03)
+    })
+  })
+})

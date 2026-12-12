@@ -66,6 +66,15 @@ export function atGates(h: GateHands, x: number, z: number, rx: number, rz: numb
   stepGateHands(h, DOORS.lanes, x, z, rx, rz, free, dt, going ? OWNER_WAY.hands : null, before, squeeze)
 }
 
+/** (item 1493) the bar's first gate's doorway as it lies in the world (its middle; out to the floor through it and along the bar toward its end,
+ * each a unit long), as atGates has it, made if it's not yet; null till the shop's frame is up (BOSS_BED.frame) */
+export function firstGateLane(): GateLane | null {
+  const f = BOSS_BED.frame
+  if (!f) return null
+  if (DOORS.frame !== f) { DOORS.frame = f; DOORS.lanes = lanesIn(f); DOORS.felt = DOORS.lanes.map(() => -Infinity) }
+  return DOORS.lanes[0] ?? null
+}
+
 const IN = new THREE.Vector3()
 /** a hand of his as his walk has it (from where it hangs), drawn in as far as it is by now */
 export function drawIn(h: GateHands, right: boolean, hand: THREE.Vector3) {

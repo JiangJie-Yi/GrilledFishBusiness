@@ -113,6 +113,10 @@ const DRIVE_KITCHEN_EDGE = 0.13
 const DRIVE_K = new THREE.Vector3()
 /** (item 802) where he is while he's walked by the keys (the world's), for the bar's gates to swing open for him (roasting/barGate) */
 const DRIVEN_AT = new THREE.Vector3()
+/** (item 1493) drawn in through the first gate and along the till counter (game/staff/firstGate, eased in and out by its spring): his hands
+ * drawn in before his belly from this much of it */
+const SUCK_HANDS = 0.15
+const SUCK_A = new THREE.Vector3(), SUCK_B = new THREE.Vector3(), SUCK_C = new THREE.Vector3()
 /** (item 1457) Up onto the kitchen's dais and down off it (staff/daisFrame's, in his frame), as high as his round bottom lets him be with none of it in its
  * edge (game/world/daisEdge): his middle's floor it was, and his front went into the edge as he came up to it, his back as he stepped down off it. How he
  * stands just now, for how much higher than for him upright none of him's in the dais's edge (daisNeed) */
@@ -162,7 +166,8 @@ import { turnRoom, type TakenAt } from '@/game/staff/turnRoom'
 import { steppingAside } from '@/shops/grill/roasting/hearthGuard'
 import { counterStand } from '@/shops/grill/roasting/crew'
 import { closeOn, gateHands, waddleLeft } from '@/game/staff/gateHands'
-import { atGates, drawIn } from './ownerHands'
+import { atGates, drawIn, firstGateLane } from './ownerHands'
+import { drawnIn, firstGateIn, headingThrough, keptOn, keptTo, suckStep, turnedAlong } from '@/game/staff/firstGate'
 import { ownerWay } from './ownerWay'
 import { fromBar, toBar } from '@/shops/grill/roasting/kitchen'
 import { OWNER_BOTTOM, daisNeed, overDais, type Dais, type Stance } from '@/game/world/daisEdge'
@@ -968,25 +973,23 @@ const CARRY_OUT = 0.11, GRIP_SIDE_TURN = 0.2, GRIP_SIDE_R = 0.214, GRIP_SIDE_H =
 /** (item 1458) his hands before him, as they are at his fire: both so far forward of where they hang, or more (his own size) */
 const HANDS_BEFORE = 0.07
 /**
- * (item 1321) his way out to the cat (BOSS_BED.cat's, Roasting's frame) moved CAT_GATE_ASIDE over toward the far side of the first counter's
- * gate from its hinge (the till's side) where it goes through the doorway: from CAT_GATE_IN in from its middle (the kitchen's side) to
- * CAT_GATE_OUT out, as wide as the doorway; its heights as they were. At his hands' height the doorway's free from 0.12 in from the hinge
- * (the swing door's leaf open as far as it swings, its free end; the bar's top's end over it to 0.075) to the till's face at 0.52 (the bar's
- * units, tests/e2e/_doorway1321.mjs); down its middle as it was (0.21 to 0.24 in) his hinge-side mitten, out beside the plate, was 0.05 to
- * 0.09 in: into the leaf's top edge 6.5 cm going out, 12.7 coming back, the plate 1.6, and the top's end's outline 3.3
- * (tests/e2e/_cross1321.mjs). The way back's the same reversed
+ * (item 1493) a point `p` on his way (in `par`, his parent's frame) kept to the line through the first gate as far as he's drawn in there
+ * (game/staff/firstGate's keptOn), its height as it was: drawn in, his head's 3.7 cm off the bamboo lip's end and the till counter's marble on
+ * it, and his way through it as it was laid strayed further off it than that (6 cm toward the lip to light the stone lantern; to the cat, 14
+ * to 19 cm over toward the till counter, as item 1321 laid it: tests/e2e/_trips1476.mjs outside git, 12-11). Moved, `p` itself
  */
-const CAT_GATE_ASIDE = 0.095, CAT_GATE_IN = 0.5, CAT_GATE_OUT = 0.55
-function catGateAside(way: THREE.Vector3[]) {
-  const c = GRILL_COUNTERS[0], g = BAR_GATES[0]
-  if (!c || !g) return way
-  const mid = gateOf(c, g).mid.setY(0)
-  return way.map((p) => {
-    const b = toBar(p).setY(0).sub(mid)
-    const along = b.dot(c.along), across = b.dot(c.lay)
-    if (Math.abs(along) > g.leaf / 2 + 0.05 || across > CAT_GATE_IN || across < -CAT_GATE_OUT) return p
-    return fromBar(b.add(mid).addScaledVector(c.along, g.end * CAT_GATE_ASIDE)).setY(p.y)
-  })
+const KEEP_W = new THREE.Vector3()
+function keptThrough(p: THREE.Vector3, par: THREE.Object3D | null) {
+  const lane = par && firstGateLane()
+  if (!lane || !par) return p
+  const w = par.localToWorld(KEEP_W.copy(p))
+  const ox = w.x - lane.x, oz = w.z - lane.z, off = ox * lane.offX + oz * lane.offZ
+  const k = firstGateIn(ox * lane.outX + oz * lane.outZ, off)
+  if (k <= 0) return p
+  const by = keptOn(off, k) - off
+  par.worldToLocal(w.set(w.x + lane.offX * by, w.y, w.z + lane.offZ * by))
+  p.x = w.x; p.z = w.z
+  return p
 }
 /** (item 1321) how his hands are on the plate as catPalms has them this frame: `w` of the way from over its near half (as they hang) to
  * either side of it, turned in to its rim; `sR`, `sL` out from its middle to each, flat (the world's) */
@@ -2156,6 +2159,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   const nightGone = useRef(-1)
   /** (item 1452) how far his hands are drawn in through the bar's gates */
   const gateHold = useRef(gateHands())
+  /** (item 1493) how far he's drawn in through the first gate just now (0 to 1, the spring's), and how fast that's changing */
+  const suck = useRef({ at: 0, vel: 0 })
   /** (item 1244) his turn in the bath booked, waited for at his round: where he goes after it, and how long his way up to it takes (the
    * clock's minutes at the game's speed now: he sets off that long before it) */
   const bathWait = useRef<{ then: 'bed' | 'her'; travel: number; since: number } | null>(null)
@@ -2609,7 +2614,16 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         else toGripOver(table, restR, restL, 1 - ease((k - at) / GRAB_AT))
         return true
       }
-      if (ct.has) { gw = 1 - hi; hold(carry, yaw); return true }
+      // (item 1493: drawn in through the first gate, or the plate on before him in its doorway or by the till counter beside it, held by its
+      // near half again, his hands in over it, as by his table: a hand either side of it, his hinge's side one's 8 cm further out, into the
+      // gate's leaf down the line through it (it was out of its way over toward the till counter's side, item 1321's, his head in the marble))
+      if (ct.has) {
+        const lane = firstGateLane(), ox = lane ? carry.x - lane.x : 0, oz = lane ? carry.z - lane.z : 0
+        const near = lane ? firstGateIn(ox * lane.outX + oz * lane.outZ, ox * lane.offX + oz * lane.offZ) : 0
+        gw = (1 - hi) * (1 - Math.max(near, Math.min(1, Math.max(0, suck.current.at))))
+        hold(carry, yaw)
+        return true
+      }
       return false
     }
     // (out with the cat: either side of it whenever it's in his hands)
@@ -2916,8 +2930,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       const f0 = CAT_F0.set(0, 0, 1).transformDirection(par.matrixWorld).setY(0).normalize(), r0 = CAT_R0.set(-f0.z, 0, f0.x)
       const standW = CAT_STAND.copy(here).addScaledVector(f0, TABLE_STAND[0]).addScaledVector(r0, TABLE_STAND[1])
       const cat = BOSS_BED.cat!(frame.worldToLocal(standW.clone()), CAT_FEED.stand, CAT_FEED.groundW)
-      // (item 1321: through the first counter's gate over toward its till side, his hands either side of the plate clear of its swing door)
-      const way = cat && catGateAside(cat)
+      // (item 1321: through the first counter's gate it was moved over toward its till side, his hands either side of the plate clear of its
+      // swing door; item 1493: down the line through it as any way of his is (keptThrough), drawn in, his hands in over the plate's near half)
+      const way = cat
       if (way && way.length >= 2) {
         bd.pts = [par.worldToLocal(here.clone()), ...way.map((p) => par.worldToLocal(frame.localToWorld(p.clone())))]
         bd.len = lengthOf(bd.pts)
@@ -3451,13 +3466,15 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           if (ct.stow > 0 || squareTo(s.yaw, ct.tableYaw)) ct.stow += dt
           if (ct.has && ct.stow >= (1 - GRAB_AT) * STOW_S) { ct.has = false; PLATE_REST.on = true; PLATE_REST.full = false; PLATE_REST.at.copy(ct.table); PLATE_REST.q.copy(PLATE_HELD.q) }
         }
-        const was = alongPts(bd.pts, bd.d, new THREE.Vector3())
+        // (item 1493: through the first gate and along the till counter, kept to the line through it (keptThrough), as is each point on his
+        // way he's turned to)
+        const was = keptThrough(alongPts(bd.pts, bd.d, new THREE.Vector3()), m.parent)
         // (item 1476: set off home from where he was put, facing well off his way: turned to it first where his hands sweep clear, the short
         // way round or the other; neither, backed along it, facing as he was, to where they would)
         const ab = bd.phase === 'back' && bd.about?.pts === bd.pts ? bd.about : null
         let aboutYaw: number | null = null
         if (ab && m.parent) {
-          const ah = alongPts(bd.pts, Math.min(bd.len, bd.d + ABOUT_LOOK / wsc), ABOUT_P)
+          const ah = keptThrough(alongPts(bd.pts, Math.min(bd.len, bd.d + ABOUT_LOOK / wsc), ABOUT_P), m.parent)
           const legYaw = Math.atan2(ah.x - was.x, ah.z - was.z), off = Math.atan2(Math.sin(legYaw - s.yaw), Math.cos(legYaw - s.yaw))
           if (ab.side === 2) {
             ABOUT_AT.par = m.parent; ABOUT_AT.wsc = wsc
@@ -3486,7 +3503,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         const plated = !!ct?.has && (bd.phase === 'toCat' || bd.phase === 'back')
         // (item 1476: nor as he turns about where he stands or backs along his way to where he can (above): his pace there's its own)
         if (ownView && bedSpeed > 0 && !tabled && !(futonOn && bd.turnAt !== undefined) && !ab) {
-          const ah = plated ? reachAlong(bd.pts, bd.d, bd.phase === 'back' ? stowAt : bd.len, was, CARRY_F / wsc, OWN_AT) : alongPts(bd.pts, Math.min(bd.len, bd.d + OWN_EYES.lead), OWN_AT)
+          const ah = keptThrough(plated ? reachAlong(bd.pts, bd.d, bd.phase === 'back' ? stowAt : bd.len, was, CARRY_F / wsc, OWN_AT) : alongPts(bd.pts, Math.min(bd.len, bd.d + OWN_EYES.lead), OWN_AT), m.parent)
           if (Math.hypot(ah.x - was.x, ah.z - was.z) > 1e-4) bedSpeed *= ownPace(Math.atan2(ah.x - was.x, ah.z - was.z) - s.yaw)
         }
         // (item 659 d: slowed or waiting for those walking near him, as they come by)
@@ -3505,7 +3522,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         // a run a frame's step had taken him 8 cm on past it, his mittens' tips 1 cm short of the door's plane, into its panel still across
         // that side of the doorway. Only from before there: not held where he is, past it)
         if (carryWait !== null && dr && d0 <= carryWait + 1e-4 && STAFF_DOOR_HOLD.k < CARRY_DOOR_OPEN && (dr.since < 0 || performance.now() - dr.since < 1500)) bd.d = Math.max(d0, Math.min(bd.d, carryWait))
-        const p = alongPts(bd.pts, bd.d, new THREE.Vector3())
+        const p = keptThrough(alongPts(bd.pts, bd.d, new THREE.Vector3()), m.parent)
         // (item 1366: on the stair behind the staff's door: as high as he stands there, a hop a tread (his round foot on each), his waddle's
         // steps as far as he goes along, not up)
         if (dr?.stair && m.parent) {
@@ -3546,13 +3563,13 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         // off his way, its far rim 7 cm into the serve counter's corner)
         else if (ct?.has && (bd.phase === 'toCat' || bd.phase === 'back')) {
           const r = CARRY_F / (m.parent ? m.parent.getWorldScale(CAT_WS).x || 1 : 1)
-          const ahead = reachAlong(bd.pts, bd.d, bd.phase === 'back' ? stowAt : bd.len, p, r, CAT_AHEAD)
+          const ahead = keptThrough(reachAlong(bd.pts, bd.d, bd.phase === 'back' ? stowAt : bd.len, p, r, CAT_AHEAD), m.parent)
           if (Math.hypot(ahead.x - p.x, ahead.z - p.z) > 1e-3) turnOn(Math.atan2(ahead.x - p.x, ahead.z - p.z))
         }
         // (item 1364: his futon in his arms, so too: turned to the point on his way as far on as the stack's middle is out before him, the stack
         // over his way as it bends, as far as where he turns in to the doorway)
         else if (futonOn && bd.turnAt !== undefined) {
-          const ahead = reachAlong(bd.pts, bd.d, bd.turnAt, p, (HELD.near + FUTON.L / 6 * GRILL_SCALE) / wsc, CAT_AHEAD)
+          const ahead = keptThrough(reachAlong(bd.pts, bd.d, bd.turnAt, p, (HELD.near + FUTON.L / 6 * GRILL_SCALE) / wsc, CAT_AHEAD), m.parent)
           if (Math.hypot(ahead.x - p.x, ahead.z - p.z) > 1e-3) onWay(Math.atan2(ahead.x - p.x, ahead.z - p.z), 8)
         }
         // (item 1456: through his own eyes, turned no faster than he's got up to (game/staff/setOff's OWN_EYES: from still to 3.5 a second over a
@@ -3562,7 +3579,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         // way still, his head 1-2 cm further into its top than he used to)
         // (item 1476: not as he backs along it to let one by: facing on along it as he was)
         else if (bd.d > d0 && p.distanceTo(was) > 1e-5) {
-          const ah = ownView ? alongPts(bd.pts, Math.min(bd.len, bd.d + OWN_EYES.lead), OWN_AT) : null
+          const ah = ownView ? keptThrough(alongPts(bd.pts, Math.min(bd.len, bd.d + OWN_EYES.lead), OWN_AT), m.parent) : null
           if (ah && Math.hypot(ah.x - p.x, ah.z - p.z) > 1e-4) turnOn(Math.atan2(ah.x - p.x, ah.z - p.z))
           else turnOn(Math.atan2(p.x - was.x, p.z - was.z))
         }
@@ -4184,7 +4201,24 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       s.yaw = r.yaw
       const par = m.parent!
       const here = kitchenDeep(m, s.x, s.z)
-      const [nx, nz] = slide(s.x, s.z, r.dx, r.dz, (x, z) => onRound(x, z) || onGate(m, x, z, here) || !!BOSS_BED.clear?.(par.localToWorld(DRIVE_V.set(x, 0, z))))
+      let [nx, nz] = slide(s.x, s.z, r.dx, r.dz, (x, z) => onRound(x, z) || onGate(m, x, z, here) || !!BOSS_BED.clear?.(par.localToWorld(DRIVE_V.set(x, 0, z))))
+      // (item 1493: drawn in through the first gate and on along the till counter, kept to the line through it and turned along it as he
+      // walks through (game/staff/firstGate), not while he's turned by A or D (round, if he will) nor heading across it: walked off it, or
+      // turned across it, drawn in or not his head was in the bamboo lip's end or the till counter's marble)
+      const lane = firstGateLane()
+      if (lane) {
+        const a = par.localToWorld(SUCK_A.set(s.x, 0, s.z)), b = par.localToWorld(SUCK_B.set(nx, 0, nz)), walked = Math.hypot(b.x - a.x, b.z - a.z)
+        const ox = b.x - lane.x, oz = b.z - lane.z, off = ox * lane.offX + oz * lane.offZ
+        par.worldToLocal(a.set(lane.x, 0, lane.z)); par.worldToLocal(SUCK_C.set(lane.x + lane.outX, 0, lane.z + lane.outZ))
+        const way = Math.atan2(SUCK_C.x - a.x, SUCK_C.z - a.z)
+        const k = walked > 0 ? firstGateIn(ox * lane.outX + oz * lane.outZ, off) * headingThrough(s.yaw, way) : 0
+        if (k > 0) {
+          const by = keptTo(off, k, walked) - off
+          par.worldToLocal(b.set(b.x + lane.offX * by, 0, b.z + lane.offZ * by))
+          nx = b.x; nz = b.z
+          if (kk.a === kk.d) s.yaw = turnedAlong(s.yaw, way, k, walked)
+        }
+      }
       // (where he is, for the gates to swing open for him as he comes up to one, as they do for the crew)
       BOSS_BED.drivenAt = par.localToWorld(DRIVEN_AT.set(nx, 0, nz))
       const moved = Math.hypot(nx - s.x, nz - s.z)
@@ -4467,16 +4501,26 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       shade.current.position.y = -over * u; shade.current.scale.setScalar(shadeSize(over))
     }
     const bob = bobOf(gait) * (1 - (1 - STEPS_BOB) * onSteps)
+    // (item 1493: through the first gate and on along the till counter, drawn in (game/staff/firstGate), eased in and out by a spring; his
+    // waddle, his idle sway and breathing and the puff of a face's squash held while he is: each of them his head or belly a few cm wider)
+    const sk = suck.current, fg = firstGateLane(), pm = m.parent?.matrixWorld.elements
+    let sqTo = 0
+    if (fg && pm) {
+      const ox = pm[0] * s.x + pm[4] * s.y + pm[8] * s.z + pm[12] - fg.x, oz = pm[2] * s.x + pm[6] * s.y + pm[10] * s.z + pm[14] - fg.z
+      sqTo = firstGateIn(ox * fg.outX + oz * fg.outZ, ox * fg.offX + oz * fg.offZ)
+    }
+    suckStep(sk, sqTo, dt)
+    const loose = 1 - Math.min(1, Math.max(0, sk.at)), [inX, inY, inZ] = drawnIn(sk.at)
     // (item 1458: less of his waddle in the narrow places on his way to the bar's first gate)
-    const steady = waddleLeft(gateHold.current)
-    const squash = 1 - squashOf(gait) * steady + Math.sin(T * 1.6) * 0.012 * (1 - gait.walk)
+    const steady = waddleLeft(gateHold.current) * loose
+    const squash = 1 - squashOf(gait) * steady + Math.sin(T * 1.6) * 0.012 * (1 - gait.walk) * loose
     b.position.z = 0
     if (parts.hips) { parts.hips.rotation.x = 0; parts.hips.scale.set(1, 1, 1) }
     // (and Overcooked's squash and stretch, as he starts to say something or his face changes (BOSS_FACE.at); item 1364: not with his futon in
     // his arms, his belly puffed out into it; item 1430: nor over the door's steps, his bottom out wide in them)
     const futonIn = bedOn && ff.on && ff.held > 0
-    const [jw, jh] = futonIn ? [1, 1] : jelly((performance.now() - BOSS_FACE.at) / 1000), wide = (2 - squash) * (1 + (jw - 1) * (1 - firm))
-    b.scale.set(wide, squash * (1 + (jh - 1) * (1 - firm)), wide)
+    const [jw, jh] = futonIn ? [1, 1] : jelly((performance.now() - BOSS_FACE.at) / 1000), wide = (2 - squash) * (1 + (jw - 1) * (1 - firm) * loose)
+    b.scale.set(wide * inX, squash * (1 + (jh - 1) * (1 - firm)) * inY, wide * inZ)
     // (item 1225: bent a little to his cook table reaching out over it for the plate or putting it back; walked with upright; item 1430: and
     // over the door's steps as upright without it, called in before he's got to it: leant in, his front's in the step before him)
     const reach = bedOn ? tableLeanOf(ct, bd.phase) : 0, plateIn = bedOn && ((!!ct?.has && (bd.phase === 'toCat' || bd.phase === 'back')) || onSteps > 0)
@@ -4494,7 +4538,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     const atPlate = bedOn && !!ct && ((bd.phase === 'toCat' && ct.grab < CAT_GRAB_S && bd.d >= ct.at - 1e-6) ||
       (bd.phase === 'back' && (ct.has || ct.stow > 0) && ct.stow < STOW_S && bd.d >= Math.max(0, bd.len - ct.at) - 1e-6))
     swayK.current += ((atPlate ? 0 : 1) - swayK.current) * Math.min(1, dt * 6)
-    b.rotation.z = rockOf(gait) * (futonIn ? CARRY_ROCK : 1) * steady + Math.sin(T * 0.7) * 0.025 * swayK.current * (1 - gait.walk)
+    b.rotation.z = rockOf(gait) * (futonIn ? CARRY_ROCK : 1) * steady + Math.sin(T * 0.7) * 0.025 * swayK.current * (1 - gait.walk) * loose
     // (item 1441: on his feet and leant forward, up off them by his bob, or where that's less by as much as has the front of his round foot on the
     // floor (footLift): turned about its middle, leant into his run, that was up to 2 cm in it each time he came down, and in his step at the fire
     // as he leant in over it. Not as he's bent below, over his futon, at the shrine or by the cat, nor sat at the till.
@@ -4767,8 +4811,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       // (item 1458: going over to his cook table for the cat's plate isn't on his way yet: drawn in before him, his hands were in it)
       const going = driving || !!away.current || (bedOn && !(bd.phase === 'toCat' && !!trip && bd.d < trip.at))
       const before = !!parts.handR && !!parts.handL && Math.min(parts.handR.position.z, parts.handL.position.z) > HANDS_BEFORE
-      // (item 1476: stepped aside for one coming by, or stepping aside or back: both drawn in before him)
-      const gvH = giving.current, squeeze = Math.hypot(gvH.x, gvH.z) > GIVE_SQUEEZE || Math.hypot(gvH.wantX, gvH.wantZ) > GIVE_SQUEEZE
+      // (item 1476: stepped aside for one coming by, or stepping aside or back: both drawn in before him; item 1493: and drawn in through the
+      // first gate and along the till counter)
+      const gvH = giving.current, squeeze = Math.hypot(gvH.x, gvH.z) > GIVE_SQUEEZE || Math.hypot(gvH.wantX, gvH.wantZ) > GIVE_SQUEEZE || suck.current.at > SUCK_HANDS
       atGates(gh, pw[0] * s.x + pw[4] * s.y + pw[8] * s.z + pw[12], pw[2] * s.x + pw[6] * s.y + pw[10] * s.z + pw[14], rx / rl, rz / rl, hang, dt, going, before, squeeze)
       if (hang) { drawIn(gh, true, R); drawIn(gh, false, L) }
     }
