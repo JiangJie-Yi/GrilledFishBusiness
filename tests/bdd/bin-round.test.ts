@@ -1,8 +1,9 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { BAG_HELD_IN, DUMP, DUMP_IN, dumpStep, dropBag, dropTime, HOLD_Y, holdAngle, hoistKnot, LET_DOWN, lidAngle, lipAt, sideKnot, TAKE_BACK, pullKnot, takeStep, EMPTY_MAX,
-  LET_GO, PUT_IN, SORT, TAKE_OUT, bagSqueeze, beatAt, carrySwing, endOf, fitRound, ONE_AT, putBagIn, putLidUp, shakeAt, startOf, takeBagOut, takeLidUp, tieHands, tipOf, tossBeats,
-  tossLidUp, tossLid, tossPlan, SHUT_TAKE } from '@/game/staff/binRound'
+  LET_GO, PUT_IN, TAKE_OUT, bagSqueeze, beatAt, carrySwing, endOf, fitRound, ONE_AT, putBagIn, putLidUp, startOf, takeBagOut, takeLidUp, tieHands, tossBeats,
+  tossLidUp, tossLid, tossPlan, SHUT_TAKE, READY, SORT_LONG, SORT_QUICK, SORT_S, capOf, crushOf, oneOf, sortAt, sortBeats, sortPace, type Beats, type SortBeat } from '@/game/staff/binRound'
+import type { Recyclable } from '@/game/service/bins'
 
 // (item 1381, the owner's, 2026-12-09: 「記得丟垃圾或做資源回收時，要有該動作」「及垃圾袋的模型」)
 /** the bag as the sink's model has it (blender/sink.py's BAG: its knot 0.376 over its foot, its swell 0.152 round) in the stock keeper's own
@@ -171,28 +172,6 @@ feature('倒垃圾、做資源回收時看得到動作（第 1381 項）', () =>
       expect(t0 + T).toBeLessThan(startOf(DUMP, 'drop') + LET_DOWN * (startOf(DUMP, 'done') - startOf(DUMP, 'drop')))
     })
   })
-  scenario('資源回收分類：每一個桶都先掀蓋再倒，倒出來的東西在袋子倒過來時一個一個掉出來，倒完蓋上', ({ then, and }) => {
-    then('掀蓋在倒之前，蓋上在倒之後', () => {
-      expect(startOf(SORT, 'lift')).toBeLessThan(startOf(SORT, 'tip'))
-      expect(startOf(SORT, 'shut')).toBeGreaterThanOrEqual(startOf(SORT, 'tip') + 0.7)
-    })
-    and('袋子先倒過來、停住，最後放回來', () => {
-      expect(tipOf(0)).toBe(0)
-      expect(tipOf(0.5)).toBe(1)
-      expect(tipOf(1)).toBe(0)
-    })
-    and('掉出來的時間都在袋子倒過來停住的時候，一個接一個', () => {
-      for (const n of [1, 2, 3, 7]) {
-        let was = 0
-        for (let i = 0; i < Math.min(3, n); i++) {
-          const k = shakeAt(i, n)
-          expect(tipOf(k)).toBe(1)
-          expect(k).toBeGreaterThan(was)
-          was = k
-        }
-      }
-    })
-  })
   scenario('換新袋子：先掀蓋，從那捲撕下一個，套進桶口，手沿著桶口壓一圈，最後蓋上', ({ then, and }) => {
     then('撕下來以前蓋子已經掀開', () => { expect(putLidUp(startOf(PUT_IN, 'tear'))).toBe(true) })
     and('套進去以後桶裡才有新袋子', () => {
@@ -245,6 +224,120 @@ feature('倒垃圾、做資源回收時看得到動作（第 1381 項）', () =>
       expect(plan.empty).toEqual(['a', 'c'])
       expect(plan.beats.map((b) => b[0])).toEqual(['reach', 'lift', 'scrape', 'scrape', 'shut', 'empty', 'empty', 'done'])
       expect(tossPlan([{ key: 'a', scraps: false, empty: false }])).toBeNull()
+    })
+  })
+})
+
+// (item 1542, the owner's, 2026-12-13: 「倒垃圾的細節分類動畫要做到」, again after items 1178 and 1381)
+feature('資源回收一件一件分：拿出來、看一眼、準備好才放進它的桶（第 1542 項）', () => {
+  const KINDS = ['pet', 'can', 'glass'] as const
+  scenario('每一件都從袋子裡拿出來、看一眼、準備好，才放進它的桶；放進去的件數跟袋裡那一種的件數一樣', ({ then, and }) => {
+    then('放進去的拍子跟件數一樣多', () => {
+      for (const k of KINDS) for (const n of [1, 3, 8]) expect(sortBeats(k, n, true, true).filter((b) => b[0] === 'in' || b[0] === 'lower').length).toBe(n)
+    })
+    and('每一件照順序：伸進袋子、拿出來（看一眼）、準備、放進去', () => {
+      for (const k of KINDS) {
+        const beats = sortBeats(k, 3, true, true)
+        for (let i = 0; i < 3; i++) {
+          const mine = beats.filter((b) => b[3] === i).map((b) => b[0])
+          expect(mine).toEqual(['dip', 'draw', ...READY[k].map((r) => r[0])])
+        }
+      }
+    })
+    and('一拍接一拍，中間不跳、不重疊', () => {
+      for (const k of KINDS) {
+        const beats = sortBeats(k, 5, false, false)
+        for (let j = 1; j < beats.length; j++) { expect(beats[j][1]).toBeCloseTo(beats[j - 1][2], 9); expect(beats[j][2]).toBeGreaterThan(beats[j][1]) }
+      }
+    })
+  })
+
+  scenario('寶特瓶先轉開瓶蓋（蓋子另外收）再捏扁才放進去；鐵鋁罐先壓扁；玻璃瓶不壓，兩手拿著慢慢放進去，不用丟的', ({ then, and }) => {
+    then('寶特瓶：轉開瓶蓋、捏扁、放進去', () => expect(READY.pet.map((b) => b[0])).toEqual(['cap', 'crush', 'in']))
+    and('鐵鋁罐：壓扁、放進去', () => expect(READY.can.map((b) => b[0])).toEqual(['crush', 'in']))
+    and('玻璃瓶：兩手拿好、慢慢放進去，放的時間比丟進去的長', () => {
+      expect(READY.glass.map((b) => b[0])).toEqual(['hold', 'lower'])
+      expect(SORT_S.lower).toBeGreaterThan(SORT_S.in)
+    })
+    and('瓶蓋先轉兩圈半，轉完才拿起來，拿起來以後才收進口袋', () => {
+      expect(capOf(0.2).turn).toBe(0)
+      expect(capOf(0.7).turn).toBeCloseTo(5 * Math.PI, 9)
+      expect(capOf(0.7).off).toBe(0)
+      expect(capOf(0.8).off).toBe(1)
+      expect(capOf(0.8).away).toBe(0)
+      expect(capOf(1).away).toBe(1)
+    })
+    and('壓扁：寶特瓶壓到原本高度的六成以下、罐子壓到一半以下，越壓越扁，不會彈回去；玻璃瓶不變', () => {
+      const was = { pet: 1, can: 1 }
+      for (let k = 0; k <= 1.0001; k += 0.05) {
+        for (const x of ['pet', 'can'] as const) { const c = crushOf(x, k).tall; expect(c).toBeLessThanOrEqual(was[x] + 1e-12); was[x] = c }
+        expect(crushOf('glass', k).tall).toBe(1)
+      }
+      expect(crushOf('pet', 1).tall).toBeLessThan(0.6)
+      expect(crushOf('can', 1).tall).toBeLessThan(0.5)
+    })
+  })
+
+  scenario('每個桶都先放下袋子、掀蓋，全部放完才蓋上；第一個桶先打開袋口；還有下一個桶就把袋子提起來，最後一個桶把空袋摺起來', ({ then, and }) => {
+    const at = (b: Beats<SortBeat>, a: SortBeat) => b.findIndex((x) => x[0] === a)
+    then('掀蓋在第一件之前，蓋上在最後一件放進去之後', () => {
+      for (const k of KINDS) {
+        const b = sortBeats(k, 4, false, false)
+        const last = b.reduce((m, x, i) => (x[0] === 'in' || x[0] === 'lower' ? i : m), -1)
+        expect(at(b, 'lift')).toBeLessThan(at(b, 'dip'))
+        expect(at(b, 'shut')).toBeGreaterThan(last)
+      }
+    })
+    and('袋子在掀蓋之前放下；只有第一個桶要打開袋口', () => {
+      const a = sortBeats('pet', 2, true, false), b = sortBeats('can', 2, false, false)
+      expect(at(a, 'down')).toBeLessThan(at(a, 'open'))
+      expect(at(a, 'open')).toBeLessThan(at(a, 'reach'))
+      expect(at(b, 'open')).toBe(-1)
+    })
+    and('還有下一個桶：蓋上以後把袋子提起來；最後一個桶：把空袋摺起來，不再提起來', () => {
+      const mid = sortBeats('pet', 2, true, false), end = sortBeats('glass', 2, false, true)
+      expect(at(mid, 'up')).toBeGreaterThan(at(mid, 'shut'))
+      expect(at(mid, 'fold')).toBe(-1)
+      expect(at(end, 'fold')).toBeGreaterThan(at(end, 'shut'))
+      expect(at(end, 'up')).toBe(-1)
+    })
+  })
+
+  scenario('東西多的時候手腳加快，整袋大約 40 秒內分完；但再多也不會快到看不清楚（每件至少 0.9 秒）', ({ then, and }) => {
+    const total = (load: { into: Recyclable; n: number }[]) => {
+      const p = sortPace(load)
+      return { p, t: load.reduce((a, x, i) => a + endOf(sortBeats(x.into, x.n, i === 0, i === load.length - 1, p)), 0) }
+    }
+    then('一般的一袋（寶特瓶 8、罐子 6、玻璃瓶 3）照平常的速度，40 秒以內分完', () => {
+      const r = total([{ into: 'pet', n: 8 }, { into: 'can', n: 6 }, { into: 'glass', n: 3 }])
+      expect(r.p).toBe(1)
+      expect(r.t).toBeLessThanOrEqual(SORT_LONG)
+    })
+    and('一整袋都是罐子（壓滿 31 個）：加快，剛好 40 秒分完', () => {
+      const r = total([{ into: 'can', n: 31 }])
+      expect(r.p).toBeLessThan(1)
+      expect(r.t).toBeCloseTo(SORT_LONG, 6)
+    })
+    and('再多也不會快過 SORT_QUICK：每件至少 0.9 秒', () => {
+      expect(total([{ into: 'can', n: 80 }]).p).toBe(SORT_QUICK)
+      for (const k of KINDS) expect(oneOf(k) * SORT_QUICK).toBeGreaterThanOrEqual(0.9)
+    })
+  })
+
+  scenario('分到一半時知道現在是哪一件的哪一拍；分完停在最後一拍', ({ then, and }) => {
+    const b = sortBeats('pet', 2, true, true)
+    then('第二件伸進袋子的那一拍的中間：是第二件（1）的 dip，走了一半', () => {
+      const dip = b.find((x) => x[0] === 'dip' && x[3] === 1)!
+      const now = sortAt(b, (dip[1] + dip[2]) / 2)
+      expect(now.name).toBe('dip')
+      expect(now.item).toBe(1)
+      expect(now.k).toBeCloseTo(0.5, 9)
+    })
+    and('過了最後一拍：停在 done，不屬於哪一件', () => {
+      const now = sortAt(b, 999)
+      expect(now.name).toBe('done')
+      expect(now.item).toBe(-1)
+      expect(now.k).toBe(1)
     })
   })
 })

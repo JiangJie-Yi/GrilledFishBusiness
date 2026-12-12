@@ -57,7 +57,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
   const { ai, auto, hired, hoursToday, setAuto, setHired, shopRating, shopReviews, staffOf } = shopCore
   const { active, dish, setActive } = kitchenCore
   const { kcal, lastTry, notes, rating } = tastingPart
-  const { editOn, showFire, showFull } = panelsPart
+  const { editOn, hand, showFire, showFull } = panelsPart
   const { replayGuide } = guidePart
   const { dayLog } = dayLogPart
   const { clockDay, lateNow } = shopDayPart
@@ -101,7 +101,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
         {!editOn && !showRating && <ReviewPop pop={reviewPop} lang={lang} onOpen={openRating} />}
         {/* (the fire is the grill's own (research, at the grill's view); how full is the owner's own, on his view: the rest of the time they're
             out of the way, and the buttons under them move up into the room left) */}
-        {showFire && <FireControl onAdd={() => addCharcoal(COAL_BRIDGE.place ? COAL_BRIDGE.place() : undefined)} lang={lang} />}
+        {showFire && <FireControl onAdd={() => addCharcoal(COAL_BRIDGE.place ? COAL_BRIDGE.place() : undefined)} lang={lang} byHand={hand} />}
         {showFull && <Fullness kcal={kcal} full={FULL_KCAL} lang={lang} rating={rating.n ? rating.sum / rating.n : null} lastTry={lastTry} />}
         {/* (item 748: in his eyes, how to walk him: the keys) */}
         {showFull && !editOn && (
