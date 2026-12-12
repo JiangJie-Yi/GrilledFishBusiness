@@ -1,12 +1,14 @@
 // The hands at the shop's phone (item 1403), and the phone in them, the till's frame (till/phoneState says who's at it and how far on they are, game/guests/
 // phoneOrders where that has them): a delivery app's order is a tap on it as it lies there; a call's taken up to the ear and put back. guestbar/register calls
-// this each frame, once the counter's hands are put to its own jobs; till/OrderPhone has the phone itself.
+// this each frame, once the counter's hands are put to its own jobs; till/OrderPhone has the phone itself. Item 1545: a call taken up in the middle of a
+// payment, in the other hand, wedged between ear and shoulder while the payment goes on, and to the ear in that hand once it's done.
 import * as THREE from 'three'
+import { BUSY, BUSY_TAKEN_AT, busyAt, newBusyNow } from '@/game/guests/busyCall'
 import { CALL, newPhoneNow, phoneAt, phoneEnd } from '@/game/guests/phoneOrders'
 import type { CounterSeat } from '@/game/staff/counterCrew'
-import { PAY_HANDS } from '@/shops/grill/bar'
+import { PAY_HANDS, TILL_STATE } from '@/shops/grill/bar'
 import { figuresOf, shownOf } from '@/shops/grill/staff/staffFigures'
-import { STOOL_HANDS } from './paying'
+import { PAYING, STOOL_HANDS } from './paying'
 import { PHONE, type AtPhone } from './phoneState'
 
 /** where it lies (its piece's place), and the phone itself, moved off there in a hand */
@@ -24,6 +26,12 @@ const EAR = new V3(0.323, 0.795, 0.045), BOSS_EAR = new V3(0.314, -0.055, 0.045)
 const earTurn = (fwd: number, inward: number) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(
   new V3(0, Math.sin(fwd), Math.cos(fwd)), new V3(-1, 0, 0), new V3(0, -Math.cos(fwd), Math.sin(fwd)))).multiply(new THREE.Quaternion().setFromAxisAngle(new V3(1, 0, 0), -inward))
 const EAR_Q = earTurn(EAR_FWD, EAR_IN)
+/** (item 1545) wedged between the ear and the shoulder while both hands are at a payment: a little lower than at the ear and out at its foot, on the
+ * shoulder (from the ear's place, its +x the side it's on), its foot less forward and out over the shoulder */
+const WEDGE_OFF = new V3(0.015, -0.06, -0.015), WEDGE_Q = earTurn(0.2, -0.25)
+/** taken up at a payment it's in the hand that's free of it, the left: the ear's and the wedge's turns the other side round (x the other way) */
+const leftTurn = (q: THREE.Quaternion) => new THREE.Quaternion(q.x, -q.y, -q.z, q.w)
+const EAR_QL = leftTurn(EAR_Q), WEDGE_QL = leftTurn(WEDGE_Q)
 /** the boss's hands are bigger than the staff's: his held that much higher over the phone, or it went into the marble as he took it up and put it down */
 const BOSS_LIFT = 0.008
 /** the other hand meanwhile, flat on the marble before them, off their front (the till's frame, over its top): where it waits at the counter, it went into their belly
@@ -40,17 +48,22 @@ const ROUND: Record<CounterSeat, { readonly out: number; readonly fwd: number; r
 const TURN_TO = 0.85, LEAN = [0.06, 0.3] as const, LEAN_NEAR = 0.3, LEAN_FAR = 0.7, NOD = 0.07
 const smooth = (a: number, b: number, x: number) => THREE.MathUtils.smoothstep(x, a, b)
 
-const NOW = newPhoneNow()
+const NOW = newPhoneNow(), BUSY_NOW = newBusyNow()
 const W = { p0: new V3(), p: new V3(), ear: new V3(), mid: new V3(), out: new V3(), fwd: new V3(), hand: new V3(), v: new V3(), at: new V3(), seat: new V3(), face: new V3(),
-  q0: new THREE.Quaternion(), q: new THREE.Quaternion(), qe: new THREE.Quaternion(), qr: new THREE.Quaternion(), ql: new THREE.Quaternion(), qb: new THREE.Quaternion() }
-/** the one at it now, where their hand was as they set to it (the till's frame), what their head goes by, and the ear's place on it */
-const JOB = { at: null as AtPhone | null, from: new V3(), head: null as THREE.Object3D | null, ear: new V3(), found: [] as THREE.Object3D[] }
+  q0: new THREE.Quaternion(), q: new THREE.Quaternion(), qe: new THREE.Quaternion(), qr: new THREE.Quaternion(), ql: new THREE.Quaternion(), qb: new THREE.Quaternion(),
+  qw: new THREE.Quaternion() }
+/** the one at it now, where their hand was as they set to it (the till's frame), what their head goes by, and the ear's place on it (the left's, item 1545) */
+const JOB = { at: null as AtPhone | null, from: new V3(), head: null as THREE.Object3D | null, ear: new V3(), earL: new V3(), found: [] as THREE.Object3D[] }
 /** their head: the boss's own bone; a staff's goes with their waist's, where they bend (StaffFigure) */
 function headOf(scene: THREE.Object3D, who: string) {
-  if (who === 'owner') { JOB.ear.copy(BOSS_EAR); return scene.getObjectByName('BossFollow')?.getObjectByName('BossHeadBone') ?? null }
+  if (who === 'owner') {
+    JOB.ear.copy(BOSS_EAR)
+    JOB.earL.set(-BOSS_EAR.x, BOSS_EAR.y, BOSS_EAR.z)
+    return scene.getObjectByName('BossFollow')?.getObjectByName('BossHeadBone') ?? null
+  }
   const w = (who && shownOf(figuresOf(scene, who, JOB.found))?.getObjectByName('waist')) || null
   JOB.found.length = 0
-  if (w) JOB.ear.copy(EAR).sub(w.position)
+  if (w) { JOB.ear.copy(EAR).sub(w.position); JOB.earL.set(-EAR.x, EAR.y, EAR.z).sub(w.position) }
   return w
 }
 const MARKS = new Map<string, THREE.Object3D>()
@@ -72,6 +85,7 @@ export function phoneHands(scene: THREE.Object3D, root: THREE.Object3D, top: num
     // (stood behind the counter, its top's at their chin: they talk into it where it lies, on its speaker, holding it, not up to their ear through the marble)
     JOB.head = a.stand ? null : headOf(scene, a.who)
   }
+  if (a.busy) { busyHands(root, top, a, a.seat, seat, hands, lie, it, turned); return }
   const n = phoneAt(r.by, a.t, NOW)
   lie.updateWorldMatrix(true, false)
   root.getWorldQuaternion(W.qr)
@@ -135,4 +149,65 @@ export function phoneHands(scene: THREE.Object3D, root: THREE.Object3D, top: num
     const h = a.t - (CALL.out + CALL.grip + CALL.up + CALL.hello)
     if (h > 0 && h < CALL.hear) hands.lean += NOD * Math.max(0, Math.sin((h / CALL.hear) * Math.PI * 4 - 0.6))
   }
+}
+
+/**
+ * (item 1545) A call taken up in the middle of a payment (till/phoneState's busy one, game/guests/busyCall's clock): their left hand, free of the payment,
+ * out to it as it lies, up with it round the cheek to between the ear and the shoulder, let go of there and back to the payment (the register's hand
+ * this frame), the phone wedged there as they go on, moving with them; once the payment's done the hand up to it again, to the ear with it, and
+ * it put down again as a call is. Their working hand and their turn the payment's while it's on; after it, by them at rest, a nod as they listen
+ */
+function busyHands(root: THREE.Object3D, top: number, a: AtPhone, at: CounterSeat, seat: Seats[CounterSeat], hands: typeof PAY_HANDS, lie: THREE.Object3D,
+  it: THREE.Object3D, turned: (seat: CounterSeat) => number) {
+  const n = busyAt(a.t, BUSY_NOW)
+  lie.updateWorldMatrix(true, false)
+  root.getWorldQuaternion(W.qr)
+  lie.getWorldQuaternion(W.ql)
+  root.worldToLocal(lie.getWorldPosition(W.p0))
+  W.q0.copy(W.qr).invert().multiply(W.ql)
+  W.p.copy(W.p0)
+  W.q.copy(W.q0)
+  const b = JOB.head
+  if (b && n.up > 0) {
+    // (wedged at the shoulder, or at the ear in the hand after it: the head's frame, the left side)
+    b.updateWorldMatrix(true, false)
+    b.getWorldQuaternion(W.qb)
+    W.at.set(-WEDGE_OFF.x, WEDGE_OFF.y, WEDGE_OFF.z).multiplyScalar(1 - n.ear).add(JOB.earL)
+    root.worldToLocal(b.localToWorld(W.ear.copy(W.at)))
+    W.qe.copy(W.qr).invert().multiply(W.qb)
+    W.out.set(-1, 0, 0).applyQuaternion(W.qe)
+    W.fwd.set(0, 0, 1).applyQuaternion(W.qe)
+    W.qe.multiply(W.qw.copy(WEDGE_QL).slerp(EAR_QL, n.ear))
+    const round = ROUND[at]
+    W.mid.copy(W.ear).addScaledVector(W.out, round.out).addScaledVector(W.fwd, round.fwd)
+    W.mid.y -= round.down
+    W.p.copy(W.p0).multiplyScalar((1 - n.up) * (1 - n.up)).addScaledVector(W.mid, 2 * n.up * (1 - n.up)).addScaledVector(W.ear, n.up * n.up)
+    W.q.slerp(W.qe, smooth(0.15, 0.95, n.up))
+  }
+  // (the left hand: where the payment has it (the register's, this frame) or by them at rest; out to the phone, round its foot as it's taken up,
+  // behind it once it's up, and back)
+  const paying = TILL_STATE.k >= 0 && PAYING.seat === at
+  if (hands.on) root.worldToLocal(W.seat.copy(hands.left))
+  else W.seat.set(seat.other[0], top + seat.other[1], seat.other[2])
+  W.at.copy(GRIP).lerp(BEHIND, smooth(0.2, 0.75, n.up))
+  if (a.who === 'owner') W.at.y += BOSS_LIFT * (1 - n.up)
+  W.hand.copy(W.at).applyQuaternion(W.q).add(W.p)
+  if (n.hand < 1) {
+    W.hand.lerpVectors(W.seat, W.hand, n.hand)
+    W.hand.y += Math.sin(Math.PI * n.hand) * 0.02
+  }
+  if (!hands.on) root.localToWorld(hands.right.set(seat.ready[0], top + seat.ready[1], seat.ready[2]))
+  root.localToWorld(hands.left.copy(W.hand))
+  hands.on = true
+  if (!paying) {
+    hands.turn = turned(at)
+    hands.lean = 0
+    const h = a.t - BUSY_TAKEN_AT
+    if (h > 0 && h < BUSY.hear) hands.lean += NOD * Math.max(0, Math.sin((h / BUSY.hear) * Math.PI * 4 - 0.6))
+  }
+  // (the phone in the hand, or wedged; else as it lies)
+  if (n.held || n.wedged) {
+    lie.worldToLocal(root.localToWorld(it.position.copy(W.p)))
+    it.quaternion.copy(W.ql).invert().multiply(W.qr).multiply(W.q)
+  } else { it.position.set(0, 0, 0); it.quaternion.identity() }
 }
