@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Lang } from '@/data/i18n'
 import { APP_H, APP_W, drawApp } from './phoneApps'
 import { pageLang } from './phoneDraw'
+import { replaces } from '@/scene/kit/hot'
 
 /*
  * (item 1251, the owner's 「手機要像一點」, item 625's and 649's phone again: a dark box with a pale blue card on it, its screen one flat
@@ -181,7 +182,9 @@ export function phoneScreens() {
   t.userData.capScale = 2
   SCREENS = { t, c: cv.getContext('2d')!, lang: pageLang() }
   paintScreens(SCREENS.lang)
-  new MutationObserver(() => { const l = pageLang(); if (SCREENS && l !== SCREENS.lang) paintScreens(l) })
-    .observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] })
+  const watch = new MutationObserver(() => { const l = pageLang(); if (SCREENS && l !== SCREENS.lang) paintScreens(l) })
+  watch.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] })
+  // (a hot update's fresh copy of this file watches for itself: the copy before's watch let go, not one more left going with each edit)
+  replaces(import.meta.hot, () => watch.disconnect())
   return t
 }
