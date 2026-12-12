@@ -7,6 +7,9 @@ import { faceNow, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
 import { GAZE, LATE } from '@/game/world/shopState'
 import { GUEST_SAYING } from '@/game/world/speechPace'
 import { GASSHO_MS, gasshoOn } from '@/game/guests/pairTalk'
+import { MOTIONS } from '@/data/motions'
+import { CUT_MS, addClip, askMotion, clampReach, clearMix, type Free, handOf, handsWanted, letGo, type Mix, mixPlays, newMix, type Play, prune, rollOf, takeAsks, turnOf, weightAt } from '@/game/guests/motion'
+import { CRANE_EVERY, CRANE_FUME, CRANE_SALT, YAWN_EVERY, YAWN_SALT, idleAt, toastMeet } from '@/game/guests/motionCues'
 /** (where one's looking at a thing in the room, worked out) */
 const GZ_P = new THREE.Vector3()
 /** how tall each shape stands in its own units, its copies sharing its position data (the key); and a vector for the world's scale on one */
@@ -193,8 +196,18 @@ const SHOULDER_R = new THREE.Vector3(-0.2, 0.6, 0.08)
 /** (items 1131, 1142) the left shoulder, for the left hand's reach as the right's; and where a basin has them wash, in the body's frame */
 const SHOULDER_L = new THREE.Vector3(0.2, 0.6, 0.08)
 const WASH_HANDS = new THREE.Vector3()
-/** (item 1526) the hands together before the chest for their food (開動了), palm to palm */
-const GASSHO_L = new THREE.Vector3(-0.02, 0.53, 0.3), GASSHO_R = new THREE.Vector3(0.02, 0.53, 0.3)
+/** (item 1529) a toast's meeting place: each of a pair, while they toast, where their drink would go out to on their own (data/motions'
+ * cheers `toward`), their right shoulder and how far that arm goes (the world's); the two drinks meet at one place, worked out alike by both
+ * (toastMeet) */
+const TOAST_PT = new Map<number, { at: THREE.Vector3; sh: THREE.Vector3; r: number }>()
+const TOAST_MID = new THREE.Vector3(), MO_P = new THREE.Vector3(), TOAST_SCALE = new THREE.Vector3()
+const TOAST_TO: [number, number, number] = [0, 0, 0]
+/** (item 1529) while they toast: the body further round toward the one they came with, and the head round to look at them (rad, at the full) */
+const TOAST_TURN = 0.2, TOAST_LOOK = 0.4
+// (for the probes: an action asked of a customer by id, as the shop asks them)
+/** (dev, for the probes) each customer's actions under way */
+const DEV_PLAYS = new Map<number, Play[]>()
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __motion: { ask: askMotion, MOTIONS, plays: DEV_PLAYS } })
 const ARM = 0.42
 const ARM_MOST = 0.66
 const TIP_IN = (CHOP_LEN - CHOP_GRIP) * 0.93
@@ -1198,12 +1211,15 @@ function FolkWarmImpl() {
  */
 // (item 374: drawn again only when its own props change: what it does frame by frame it reads through its callbacks)
 export const FolkFigure = memo(FolkFigureImpl)
-function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, gassho, mood = null, fade, pose, washAt, away, held, fit = 1, ground = false, seat = SEAT, plate, sip, drinkAt, heldShown, cup = false, bite, soup, soupAt, soupKey, fume, gear, gearScale = 1, reach: reachOut, reachAt, reachHand, heldAt, bow, nod, stoop, phoneOften = false, hat, pack }: {
+function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, gassho, toast, mood = null, fade, pose, washAt, away, held, fit = 1, ground = false, seat = SEAT, plate, sip, drinkAt, heldShown, cup = false, bite, soup, soupAt, soupKey, fume, gear, gearScale = 1, reach: reachOut, reachAt, reachHand, heldAt, bow, nod, stoop, phoneOften = false, hat, pack }: {
   id: number; eating: boolean; walking: boolean; still?: () => boolean; clock?: { current: number }; talk?: number; mood?: Mood | null
   /** (item 1526) the one they came with (Roasting's `partner`): they listen, turned to them, as that one says something */
   partner?: number
   /** (item 1526) when their hands go together for their food (ms, performance.now(); below 0 none): game/guests/pairTalk's GASSHO_MS of it */
   gassho?: () => number
+  /** (item 1529) how far through a toast with the one they came with they are (0 to 1; below 0, not): their first sip of their drinks
+   * together, paused as the drink's up for it (game/guests/motionCues' toastK); the one they came with `partner` */
+  toast?: () => number
   fade?: () => number; slippers?: () => boolean; pose?: string; held?: ReactNode; fit?: number
   /** (pose 'Wash', items 1131, 1142) where the basin they wash at has them hold their hands, in the world: both to it, rubbing round each
    * other there, whatever their height, as far as an arm goes; none given, out in front at their own height (item 1080's) */
@@ -1293,7 +1309,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
   // (their skeleton's picture let go as they go)
   useEffect(() => () => releaseFigure(fig.root), [fig])
   // (item 1332: their hands' business let go of with them)
-  useEffect(() => () => { HANDS_BUSY.delete(id) }, [id])
+  useEffect(() => () => { HANDS_BUSY.delete(id); TOAST_PT.delete(id); DEV_PLAYS.delete(id) }, [id])
   // (item 1431: and how far they're leant forward and what hangs low on them, for how high they stand on the door's steps, and how far up they're to hold
   // their hands there; let go of with them, if it's still theirs (one called off the bench is drawn twice a moment, sat there and setting off))
   const stance = useMemo(() => ({ tilt: 0, up: 0, hung: hungOn(spec.acc) }), [spec])
@@ -1505,6 +1521,14 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
   /** their face's life (game/faceLife, item 368), and their head's turn last frame (the eyes go first where it's turning) */
   const life = useRef<FaceLife | null>(null)
   const headYaw = useRef(0)
+  // (item 1529: the actions going on them, this frame's mix of them, what their doing leaves free (for those asked: begun the next frame), and
+  // the last of their idle ones begun (game seconds))
+  const motionPlays = useRef<Play[]>([])
+  /** (item 1529) their toast as it was last frame: how far through, how much of it showed, when, where their drink went out to (their body's) */
+  const toastLast = useRef({ k: -1, w: 0, at: 0, to: [0, 0, 0] as [number, number, number], met: false })
+  const motionMix = useRef<Mix | null>(null)
+  const motionFree = useRef<Free>({ right: false, left: false, sat: false, eating: false })
+  const idleDone = useRef({ yawn: -1, crane: -1 })
 
   useFrame(() => {
     const t = timeNow()
@@ -1522,10 +1546,53 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
     const turnTalk = !!talk && talk * Math.sin(t * 0.9 + (Math.min(id, partner ?? id) % 7)) > 0.3
     // (item 1526: their food come, their hands together for it a moment (`gk` through it), a small bow over them, before the chopsticks)
     const gs = gassho?.() ?? -1, gk = gs >= 0 ? (performance.now() - gs) / GASSHO_MS : -1
-    const bowK = gk >= 0 && gk < 1 ? Math.sin(Math.min(1, gk / 0.9) * Math.PI) : 0
     // (their phone or book put away for it, from the beat before (GASSHO_LEAD) on: a book had been held between their hands as they were put
     // together, the shop's word of their food (FED) come a moment before they were drawn eating)
     const praying = gasshoOn(gs, performance.now())
+    // (item 1529: the actions played over what they're doing (game/guests/motion, data/motions): those asked of them (MOTION_ASKS) begun as
+    // they were free for them; a toast, through their sip's pause for it; their hands together for their food, both started by the shop. The
+    // body's and the head's added below, the hands laid over theirs after what they hold, the face over theirs)
+    const nowMs = performance.now()
+    const mx = clearMix((motionMix.current ??= newMix()))
+    const plays = motionPlays.current
+    if (import.meta.env?.DEV) DEV_PLAYS.set(id, plays)
+    prune(plays, nowMs)
+    mixPlays(plays, nowMs, mx)
+    const tk = walking ? -1 : toast?.() ?? -1
+    if (tk >= 0 && tk < 1) {
+      // (their drinks out to meet between them, where both reach (toastMeet; the body's frame as it was drawn last); turned a little further
+      // round to them, and looking at them as they do)
+      const mine = TOAST_PT.get(id) ?? TOAST_PT.set(id, { at: new THREE.Vector3(), sh: new THREE.Vector3(), r: 0 }).get(id)!
+      const tw = MOTIONS.cheers.toward, w = weightAt(MOTIONS.cheers, tk)
+      fig.body.localToWorld(mine.at.set(tw[0], tw[1], tw[2]))
+      fig.body.localToWorld(mine.sh.copy(SHOULDER_R))
+      mine.r = ARM_MOST * fig.body.getWorldScale(TOAST_SCALE).x
+      const theirs = partner !== undefined ? TOAST_PT.get(partner) : undefined
+      let to: [number, number, number] | null = null
+      if (theirs) {
+        fig.body.worldToLocal(id < partner! ? toastMeet(TOAST_MID, mine, theirs) : toastMeet(TOAST_MID, theirs, mine))
+        const side = Math.sign(TOAST_MID.x)
+        clampReach(TOAST_MID, SHOULDER_R, ARM_MOST)
+        TOAST_TO[0] = TOAST_MID.x; TOAST_TO[1] = TOAST_MID.y; TOAST_TO[2] = TOAST_MID.z
+        to = TOAST_TO
+        mx.turn += side * TOAST_TURN * w
+        mx.yaw += side * TOAST_LOOK * w
+      }
+      addClip(mx, 'cheers', tk, w, false, to)
+      const tl = toastLast.current
+      tl.k = tk; tl.w = w; tl.at = nowMs; tl.met = to !== null
+      if (to) { tl.to[0] = to[0]; tl.to[1] = to[1]; tl.to[2] = to[2] }
+    } else {
+      if (TOAST_PT.has(id)) TOAST_PT.delete(id)
+      // (let go of part way, the one they came with up off their stool: out from where it stood over CUT_MS, not dropped in a frame)
+      const tl = toastLast.current
+      if (tl.w > 0) {
+        const f = 1 - (nowMs - tl.at) / CUT_MS
+        if (f > 0) addClip(mx, 'cheers', tl.k, tl.w * f * f * (3 - 2 * f), false, tl.met ? tl.to : null)
+        else tl.w = 0
+      }
+    }
+    if (gk >= 0 && gk < 1) addClip(mx, 'gassho', gk, weightAt(MOTIONS.gassho, gk))
     // (up onto the stool's seat as they sit, down off it as they stand, over SIT_T: it was put there at once, a hop of 0.8 in a frame
     // (tests/e2e/_popguest.mjs found it); then a share of what was left each frame, which at double speed did seven tenths of it in the first
     // frame (item 242): now eased in and out over its time, whatever the frames, with a bob of the body (below) as they hop up or step down;
@@ -1589,8 +1656,10 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
     // the soup back while they are: HANDS_BUSY below))
     const soupK = !walking && soup ? soup() : -1
     const soupNow = soupK >= 0 && soupK < 1
-    const showPhone = (!walking || (settled && stoodFor.current > STAND_PHONE_S && !held)) && !eating && !talk && !pose && !gazing && !soupNow && !praying && idleNow === 'phone'
-    const showRead = !!reading && (!walking || (settled && stoodFor.current > STAND_PHONE_S && !held)) && !eating && !talk && !pose && !gazing && !soupNow && !praying && idleNow === 'read'
+    // (item 1529: put by for an action of the hands asked of them, a wave or a hand up for the staff (game/guests/motion's handsWanted))
+    const handsFor = handsWanted(id, motionPlays.current, nowMs)
+    const showPhone = (!walking || (settled && stoodFor.current > STAND_PHONE_S && !held)) && !eating && !talk && !pose && !gazing && !soupNow && !praying && !handsFor && idleNow === 'phone'
+    const showRead = !!reading && (!walking || (settled && stoodFor.current > STAND_PHONE_S && !held)) && !eating && !talk && !pose && !gazing && !soupNow && !praying && !handsFor && idleNow === 'read'
     // (how tall they stand, for the dust a running child kicks up (DustPuffs' footDust: a grown-up customer never does, and it's never
     // asked of them): a child's measured once for each shape, its copies sharing it (item 374: every customer's skinned mesh was posed vertex
     // by vertex for it as they came in, three's bone sums for each vertex garbage, the most the shop made after the door's sound)
@@ -1660,18 +1729,18 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
     // (item 1356: up on their toes for a reach over the till's counter (TILL_RISE))
     tillRise.current += (tillRiseWant.current - tillRise.current) * follow(dt, 6)
     b.position.y = walk * Math.abs(Math.sin(ph)) * 0.035 + lift + hop + (pb?.beat === 'laugh' && pb.k < 0.75 ? 0.01 * Math.abs(Math.sin(t * 19 + id)) * (1 - pb.k / 0.75) : 0)
-      + TILL_RISE * tillRise.current
+      + TILL_RISE * tillRise.current + mx.rise
     // (item 1134: stood, their weight from one foot to the other now and then)
     b.rotation.z = walk * Math.sin(ph) * 0.07 + (sk > 0.01 ? weightOn(t, id) * WEIGHT_SWAY * sk : 0)
     // (leaning in to reach their plate, if it's further than the arm goes (below))
     eatLean.current += ((eating && !walking ? leanWant.current : 0) - eatLean.current) * follow(dt, 4)
     // (item 1134: and a little bow of thanks, when asked (a takeaway's bag in hand): down, a beat, up)
     const thanks = thanksLean(bow?.() ?? 0)
-    b.rotation.x = walk * 0.08 + eatLean.current + phoneLean.current + thanks + (stoop?.() ?? 0) + 0.07 * bowK
+    b.rotation.x = walk * 0.08 + eatLean.current + phoneLean.current + thanks + (stoop?.() ?? 0) + mx.lean
     stance.tilt = b.rotation.x
     // (talking to the one they came with: turned toward them)
     // (item 1526: further round while a word's said between them)
-    const turn = !walking && talk && !eating ? talk * (saying || hearing ? 0.55 : 0.35) : 0
+    const turn = (!walking && talk && !eating ? talk * (saying || hearing ? 0.55 : 0.35) : 0) + mx.turn
     b.rotation.y += (turn - b.rotation.y) * follow(dt, 4)
     b.scale.y = 1 + (walking ? sk * STAND_BREATH : 0.008) * Math.sin(t * 1.7 + id) + squash + TILL_STRETCH * tillRise.current
     b.scale.x = b.scale.z = 1 - squash * 0.5
@@ -1741,8 +1810,6 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
         if (sipping && sipK > 0.36 && sipK < 0.72) { yaw *= 0.2; pitch = sipCup ? 0.12 : 0.28 }
         if (souping && soupK > 0.36 && soupK < 0.7) { yaw *= 0.2; pitch = 0.16 }
         if (pose === 'Wipe' && wipeFrom.current !== null && performance.now() - wipeFrom.current < WIPE_REACH_MS) { yaw *= 0.2; pitch = -0.42 }
-        // (item 1526: bowed a little over their hands, together for their food)
-        if (bowK > 0) { pitch = pitch * (1 - bowK) - 0.22 * bowK; yaw *= 1 - bowK }
         // (looking at a thing in the room as they speak of it (item 348, GAZE): their head turned to it as far as a neck goes, a little up)
         const gz = GAZE.get(id)
         if (gz && gz.until > performance.now() && !eating) {
@@ -1764,7 +1831,9 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
       look.current.pitch += (pitch - look.current.pitch) * ease
       // (item 1356: and a nod with their thanks at the till, the head alone (`nod`))
       const nk = nod?.() ?? 0
-      fig.head.rotation.set(-look.current.pitch + (nk > 0 && nk < 1 ? Math.sin(Math.PI * nk) * NOD_PITCH : 0), look.current.yaw, 0, 'YXZ')
+      // (item 1529: and the actions' (their head down over their hands together, a nod, a yawn's head back), over the look as it's eased:
+      // eased with it, a nod's quick down and up was smoothed away)
+      fig.head.rotation.set(-look.current.pitch - mx.pitch + (nk > 0 && nk < 1 ? Math.sin(Math.PI * nk) * NOD_PITCH : 0), look.current.yaw + mx.yaw, 0, 'YXZ')
     }
     // (item 1134: the hat and the pack put on the head's part and the body's the first frame they're at rest (the head straight, not a step
     // taken, not breathing in yet: as they're drawn in the figure's frame), to go with them from then on)
@@ -1786,7 +1855,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
     if (L && Rh) {
       const swing = walk * Math.sin(ph) * 0.08
       const lp = HAND_AIM.L.copy(REST.L), rp = HAND_AIM.R.copy(REST.R)
-      let lr = 0, rr = 0
+      let lr = 0, rr = 0, rollL = 0, rollR = 0
       if (walking) { lp.z += swing; rp.z -= swing }
       // (item 1431: up a little over the door's steps, the one with a briefcase well up: held at their side as ever, it went 0.07 into the step ahead)
       if (walking) { lp.y += HAND_OVER * stance.up; rp.y += (spec.briefcase ? CASE_OVER : HAND_OVER) * stance.up }
@@ -1935,13 +2004,18 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
       // were at their phone, the screen never touched)
       // (item 1431: up with their bow of thanks, a takeaway's bag in it)
       if (held && !eating && !sipping && !pb && !rb) { if (heldAt) lp.copy(heldAt); else lp.set(-0.22, 0.34, 0.2); lp.y += BAG_OVER * thanks; lr = -0.3 }
-      // (item 1526: their food come, both hands together before the chest a moment (開動了), in from where they were and back to it; after the
-      // drink's place by their side (`held`, sat with one: the shop's word of their food (FED) ahead of their being drawn eating, the left hand
-      // was kept there, the right alone at their chest, 53 cm apart, tests/e2e/_gasshonum1526)
-      if (gk >= 0 && gk < 1) {
-        const w0 = Math.max(0, Math.min(1, gk / 0.2, (1 - gk) / 0.25)), w = w0 * w0 * (3 - 2 * w0)
-        lp.lerp(GASSHO_L, w); rp.lerp(GASSHO_R, w)
-        lr += (-1.45 - lr) * w; rr += (-1.45 - rr) * w
+      // (item 1529: the actions' hands (game/guests/motion's mix) over where they'd be, in from there and back to it: after the drink's place
+      // by their side (`held`: item 1526's hands together for their food, the left hand kept there, the right alone at their chest, 53 cm
+      // apart, tests/e2e/_gasshonum1526); before what's still to come over them (a reach over the till, the rain things, drawn in squeezing past)
+      {
+        let w = handOf(mx.right, MO_P)
+        if (w > 0) lp.lerp(clampReach(MO_P, SHOULDER_R, ARM_MOST), w)
+        w = handOf(mx.left, MO_P)
+        if (w > 0) rp.lerp(clampReach(MO_P, SHOULDER_L, ARM_MOST), w)
+        lr += (turnOf(mx.right) - lr) * (1 - mx.right.turnKeep)
+        rr += (turnOf(mx.left) - rr) * (1 - mx.left.turnKeep)
+        rollL = rollOf(mx.right) * (1 - mx.right.rollKeep)
+        rollR = rollOf(mx.left) * (1 - mx.left.rollKeep)
       }
       // (item 1134: their right hand out before them for what's handed to them (a takeaway's bag over the till), and back)
       const rk = reachOut?.() ?? 0
@@ -2082,6 +2156,33 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
       } else if (faceWas.current) faceWas.current.ok = false
       L.rotation.x += (lr - L.rotation.x) * kL
       Rh.rotation.x += (rr - Rh.rotation.x) * kR
+      // (item 1529: a hand rocked about its front (a wave), and back level after)
+      L.rotation.z += (rollL - L.rotation.z) * kL
+      Rh.rotation.z += (rollR - Rh.rotation.z) * kR
+      // (item 1529: what their doing leaves free for an action asked of them (begun from the next frame): a hand not at a sip, the soup, their
+      // phone or what they read, a reach, their rain things, a door; not holding what's showing in it (a drink back from the fridge, a bag);
+      // the other not with a briefcase in it as they walk; sat at the bar; eating)
+      const fr = motionFree.current
+      const both = !sipping && !praying && !pb && !rb && !showPhone && !showRead && !gearOn && !pose && !(tk >= 0)
+      fr.right = both && rk <= 0 && !(held && (heldShown ? heldShown() : true))
+      fr.left = both && !(walking && spec.briefcase)
+      fr.sat = !walking && !ground && seat === SEAT
+      fr.eating = eating
+      letGo(plays, fr, nowMs)
+      takeAsks(id, nowMs, fr, plays)
+      // (item 1529: and now and then, sat at the bar with nothing to eat: a yawn in the deep night if they're one who gets sleepy; waiting long
+      // for their food and getting cross, up for a look over the bar for it (game/guests/motionCues), each at its time in its window)
+      if (fr.sat && !eating) {
+        if (LATE.on && hash(id, 31) < 0.45) {
+          const at = idleAt(id, YAWN_SALT, YAWN_EVERY, t)
+          if (t >= at && idleDone.current.yawn !== at) { idleDone.current.yawn = at; if (t - at < 2) askMotion(id, 'yawn', nowMs, 1500) }
+        }
+        const fm = fume?.() ?? 0
+        if (fm >= CRANE_FUME[0] && fm < CRANE_FUME[1]) {
+          const at = idleAt(id, CRANE_SALT, CRANE_EVERY, t)
+          if (t >= at && idleDone.current.crane !== at) { idleDone.current.crane = at; if (t - at < 2) askMotion(id, 'crane', nowMs, 1500) }
+        }
+      }
       // (item 1332: what they read on the left hand, turned before them as the pose has it whatever the hand's own turn, its grip at the hand's
       // middle; its other half shut as far as it is, its leaf and the leaf's outer half turned, the front card over the ring)
       const th = rb && reading ? fig.read[reading] : null
@@ -2249,7 +2350,8 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
     // between a delighted one's words; a glance aside now and then while they sit at ease, the eyes first where the head's turning)
     // (item 625: laughing at something on their phone, unless they're cross)
     const phoneLaugh = pb?.beat === 'laugh' && pb.k < 0.8 && mood !== 'mad' && f < 0.55
-    const want: Expr = chewing ? 'chew' : joy ? 'happy' : phoneLaugh ? 'laugh' : mood === 'mad' || (f >= 0.7 && !eating) ? 'mad' : mood === 'sad' ? 'sad' : sleepy ? 'tired' : 'idle'
+    // (item 1529: an action's face over theirs while it's mostly in: eyes shut over their hands together, a laugh, a yawn's open mouth)
+    const want: Expr = mx.face ?? (chewing ? 'chew' : joy ? 'happy' : phoneLaugh ? 'laugh' : mood === 'mad' || (f >= 0.7 && !eating) ? 'mad' : mood === 'sad' ? 'sad' : sleepy ? 'tired' : 'idle')
     const fl = (life.current ??= newFaceLife(id * 1.618 + 0.5, want, t))
     const yawNow = look.current.yaw
     const headTurn = dt > 0 ? (yawNow - headYaw.current) / dt : 0

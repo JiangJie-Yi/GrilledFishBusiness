@@ -23,6 +23,7 @@ import { PEOPLE_SCALE, STAFF_SCALE } from './fixedSizes'
 import { FOLK_FIT } from './decorTex'
 import { type Shown } from './seats'
 import { SIP_S, SOUP_SIP_S } from './service'
+import { toastK, toastSipK } from '@/game/guests/motionCues'
 
 /** the whole line (the owner's: said a piece at a time, each piece ended in …, it looked cut short), wrapping inside the bubble, laid out
  * whole and said a character at a time at their `pace`, stopping `breath` as long after a mark (item 1088, ui/kit/Typed; item 1099: their
@@ -132,7 +133,7 @@ export const SeatDrink = memo(function SeatDrink({ s, id, at, cupAt, clock, leve
   const bottle = useRef<THREE.Group>(null)
   const cup = useRef<THREE.Group>(null)
   useFrame(() => {
-    const k = s.sipAt === undefined ? -1 : (clock.current - s.sipAt) / SIP_S
+    const k = s.sipAt === undefined ? -1 : toastSipK(clock.current - s.sipAt, SIP_S, !!s.toast)
     const up = k >= 0.2 && k < 0.86
     const sipped = cupAt ? cup.current : bottle.current
     if (sipped && sipped.visible === up) sipped.visible = !up
@@ -156,7 +157,8 @@ function PersonClockImpl({ s, eating, clock, talk, mate, mood, plateOf, drinkOf,
   // (a drink in hand: carried back from the fridge, or up off the bar for a sip (a sake's cup for it, not its bottle); at the size it stands on
   // the bar (the hand's frame is the figure's, smaller), held round its middle)
   const cup = !!s.drink && cupped(s.drink)
-  const sipK = () => (s.sipAt === undefined ? -1 : (clock.current - s.sipAt) / SIP_S)
+  // (item 1529: a toast's sip held as the drink's up for it (game/guests/motionCues))
+  const sipK = () => (s.sipAt === undefined ? -1 : toastSipK(clock.current - s.sipAt, SIP_S, !!s.toast))
   const sat = s.phase === 'sit'
   // (and the empty taken along to the fridge for the next one (item 210))
   const refill = s.phase === 'wcGo' && s.wc?.who === 'drink'
@@ -168,8 +170,9 @@ function PersonClockImpl({ s, eating, clock, talk, mate, mood, plateOf, drinkOf,
   const atFridge = s.phase === 'wcIn' && s.wc?.who === 'drink'
   // (their own boundary: a customer still loading shows nothing a moment, never blanks the shop round them)
   return <Suspense fallback={null}><FolkFigure id={s.id} eating={eating} walking={s.phase !== 'sit' && !s.wcSit} still={() => !!s.still} clock={clock} talk={talk} partner={mate} gassho={() => s.gassho ?? -1} mood={mood}
+    toast={() => (s.phase === 'sit' && s.toast && s.sipAt !== undefined ? toastK(clock.current - s.sipAt, SIP_S) : -1)}
     gear={() => s.gearAt ?? null} gearScale={1 / (FOLK_FIT * folkSpec(s.id).size * PEOPLE_SCALE)}
-    fade={() => s.fade ?? 1} slippers={() => s.slippers ?? true} pose={atFridge ? 'Fetch' : s.phase === 'wcWash' ? 'Wash' : s.phase === 'sit' && s.wipeAt ? 'Wipe' : undefined} fit={FOLK_FIT}
+    fade={() => s.fade ?? 1} slippers={() => s.slippers ?? true} pose={atFridge ? 'Fetch' : s.phase === 'wcWash' ? 'Wash' : s.phase === 'sit' && s.wipeAt && !((s.stretchAt ?? -1) >= 0) ? 'Wipe' : undefined} fit={FOLK_FIT}
     washAt={() => (s.phase === 'wcWash' && s.wc && s.wc.who !== 'drink' ? WASH_SPOT[s.wc.who] : null)}
     // (item 1138: and their first second sat again (their clock begins again as they sit down from the toilet or the fridge): their figure's
     // `walking` is told at its next drawing, a frame or two on, and what they'd left by the stool was taken up into their hand that while;

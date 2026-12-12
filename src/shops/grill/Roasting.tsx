@@ -80,6 +80,8 @@ import { EditBlock } from '@/shops/grill/editor/Movable'
 import { crowdFor, plateFor, plateSpotFor, servedBoost, servedVary, type PlateSpot } from '@/game/service/plateSize'
 import { CREW_LOAD, GAZE, ON_DUTY, SHOP, STAFF_SAY, LATE, LAST_CALL, RATING_FLOW, STAFF_TALK, MUSIC, CROWD } from '@/game/world/shopState'
 import { crewWord, echoAfter, guestBreath, guestPace } from '@/game/world/speechPace'
+import { askMotion } from '@/game/guests/motion'
+import { doesCue, nodsToEcho } from '@/game/guests/motionCues'
 import { loadOf } from '@/game/staff/crewMood'
 import { FED, CARRIED_NODES, type ReadyPlate, ON_ITS_WAY, IN_HAND, EAT_PHASE, PLATE_FACES, SAY_SEATED, BOWLS, RICE_SEATS, SIDE_SALE, FIRE_TEND, SKEWERS, CHOPS_USED, CHOPS_OFF, SEAT_LEFT, SEATS_UNCLEARED, GRIPES, gripe, meterWater, SUPPLIES, SICK, PLATING, READY_SLOTS, PLATES_OUT, PLATER_OUT, HELPER_OUT, OWNER_GRILL, FETCHER, SEAT_STICKS, SEAT_BONES, WHOLE_FISH, ALONG, drinkFor, POINTER_HINT, PLATES_SET, SEATS_TAKEN, SERVICE, PANTRY, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, COOK_NOTCH, SOUS_NOTCH, seatTurn } from './bar'
 import { freshFactor, sickChance } from '@/game/stock/freshness'
@@ -1818,7 +1820,14 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     onSay?.('guest', text, id)
     // (item 1526: their order said back once they've said it all, a beat after (game/world/speechPace's echoAfter); their verdict, answered)
     const after = echoAfter(text, guestPace(id), guestBreath(id)), said = SAY_SEATED.echo.get(id), stars = SAY_SEATED.praise.get(id)
-    if (said !== undefined) { SAY_SEATED.echo.delete(id); crewEcho(lang, said, undefined, after) }
+    if (said !== undefined) {
+      SAY_SEATED.echo.delete(id)
+      const echo = crewEcho(lang, said, undefined, after)
+      // (item 1529: a hand up for the staff as they give it, and a nod to it as it's said back, those who do (game/guests/motionCues))
+      const nowMs = performance.now()
+      if (doesCue(id, 'raise', kindOf(id).kind === 'kid')) askMotion(id, 'raise', nowMs, 500)
+      if (echo && nodsToEcho(id)) askMotion(id, 'nod', nowMs + echo.out, 1500)
+    }
     if (stars !== undefined) { SAY_SEATED.praise.delete(id); crewPraised(lang, stars, after) }
   }
   /** the customers who've said how dark it is (once each) */

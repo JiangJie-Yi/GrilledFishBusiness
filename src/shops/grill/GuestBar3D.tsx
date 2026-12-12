@@ -40,7 +40,28 @@ const speakerOf = (id: string) => SPEAKERS.get(id) ?? id
 /** (item 1526) a takeaway customer's thanks waiting for the one with their bag a little past when they're free: the word the bag's handed over
  * with, held back for the same, goes up first (ms) */
 const THANKS_AFTER = 150
+/** (item 1529) each of a pair as far as a toast goes (game/guests/motionCues' toastsNow), filled in each frame */
+const TOAST_A: ToastSide = { drink: false, toasted: false, sipping: false, busy: false }, TOAST_B: ToastSide = { ...TOAST_A }
+const toastSide = (o: ToastSide, s: Shown, nowMs: number) => {
+  o.drink = !!s.drink && (s.drunk ?? 0) < 1
+  o.toasted = !!s.toasted
+  o.sipping = s.sipAt !== undefined || s.soupSipAt !== undefined
+  // (both hands at something (soup, a page being turned): as a sip waits for it; one (their phone in the other) is no matter, the drink's hand free)
+  o.busy = (HANDS_BUSY.get(s.id) ?? 0) >= 2 || gasshoOn(s.gassho, nowMs) || !!s.wipeAt || s.phase !== 'sit'
+  return o
+}
+/** (item 1529) a toast let go of part way, one of them up off their stool: their sip on from where it stands (game/guests/motionCues'
+ * toastLetGo), not toasted again this visit */
+const endToast = (s: Shown, now: number) => {
+  if (!s.toast) return
+  if (s.sipAt !== undefined) s.sipAt += toastLetGo(now - s.sipAt, SIP_S)
+  s.toast = false
+  s.toasted = true
+}
 import { GASSHO_LEAD, GASSHO_SAY, GASSHO_WAIT, gasshoOn, saysItadaki, type PairChat } from '@/game/guests/pairTalk'
+import { askMotion } from '@/game/guests/motion'
+import { TOAST_ANSWER, TOAST_SAY, doesCue, sipLength, toastK, toastLetGo, toastsNow, type ToastSide } from '@/game/guests/motionCues'
+import { MOTIONS } from '@/data/motions'
 import { pairChatFrame } from './guestbar/pairChat'
 import { PILE_LINE, bossCleans, pileLeft, staffSink } from '@/game/service/sinkPile'
 import { HAND_WASH_LINES, SPONGE_S, beatLength, handClean, handSays, handStops, scrubbed, washBeat, washPlateS, type HandAt } from '@/game/service/handWash'
@@ -5166,6 +5187,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (item 1133: and those saying it look round at them as they say it, free and stood (StaffFigure), as at the welcome: they said it
       // to the wall, their board or the fire)
       const thankers = crewThanks(lang, by)
+      // (item 1529: and a wave goodbye back to them, a beat into it, those who do (most children: game/guests/motionCues))
+      if (doesCue(q.id, 'wave', kindOf(q.id).kind === 'kid')) askMotion(q.id, 'wave', performance.now() + 700, 2500)
       if (g && thankers.length && STAFF_THANKS_LOOK.on) {
         g.getWorldPosition(WELCOME_AT)
         const nowMs = performance.now()
@@ -5354,6 +5377,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           s.welcomed = true
           // (item 1133: and those calling it look round at them as they say it, free (StaffFigure); they called it to the wall)
           const callers = crewWelcome(lang)
+          // (item 1529: and a small bow back to it as it's called, those who do (game/guests/motionCues))
+          if (doesCue(s.id, 'bow', kindOf(s.id).kind === 'kid')) askMotion(s.id, 'bow', performance.now() + 500, 1500)
           if (g && callers.length) {
             g.getWorldPosition(WELCOME_AT)
             const nowMs = performance.now()
@@ -5446,8 +5471,40 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // stood on the way from the step to the seats, between the bench and the bar, those coming in walked through them and the staff by them. Up in turn,
         // the first done first (sitFirst), one a frame (those got up this frame in ROOM_NOW so far, not to be told how long they'll be). Nothing to pay at it, off)
         if (s.wipeAt && performance.now() - s.wipeAt > WIPE_MOUTH_MS) {
+          // (item 1529: full, a stretch sat back first, those who do (game/guests/motionCues), and up once it's over; the tissue put by for it,
+          // their wipe's pose let go of as the bar's drawn again, the customer's own drawn again for it by their `phase` (labels' `pose`: it held
+          // their hands, the stretch never began)
+          if (s.stretchAt === undefined) {
+            s.stretchAt = doesCue(s.id, 'stretch', kindOf(s.id).kind === 'kid') ? performance.now() : -1
+            if (s.stretchAt >= 0) { askMotion(s.id, 'stretch', s.stretchAt, 600); redraw() }
+          }
           const paysThere = paysAtTill(GUEST_BILLS.of(s.id))
-          if (!paysThere || (s.wipeAt <= sitFirst && roomSoon())) { s.phase = 'leave'; s.t = 0; if (paysThere) ROOM_NOW.set(s.id, Infinity); redraw() }
+          if ((s.stretchAt < 0 || performance.now() - s.stretchAt > MOTIONS.stretch.ms) && (!paysThere || (s.wipeAt <= sitFirst && roomSoon()))) { s.phase = 'leave'; s.t = 0; if (paysThere) ROOM_NOW.set(s.id, Infinity); redraw() }
+        }
+        // (item 1529: a pair's drinks both come, their first sip of them together a toast: each paused as their drink's up off the bar, the two
+        // out to meet between them, 乾杯 said by one and answered by the other, then drunk (game/guests/motionCues); once a visit. The lower of
+        // their ids sees to it for both)
+        const mate = guestsRef.current.find((x) => x.id === s.id)?.partner
+        if (mate !== undefined && s.id < mate && s.phase === 'sit' && !s.toasted && !s.toast) {
+          const o = shownRef.current.find((x) => x.id === mate), nowMs = performance.now()
+          if (o && toastsNow(toastSide(TOAST_A, s, nowMs), toastSide(TOAST_B, o, nowMs))) {
+            s.sipAt = o.sipAt = clock.current
+            s.toast = o.toast = true
+            s.toastSaid = o.toastSaid = false
+          }
+        }
+        // (one of them up off their stool meanwhile (only a sick one goes to the toilet mid-toast): let go of for both; FolkFigure eases the
+        // drink's hand back from where it was)
+        if (s.toast && mate !== undefined) {
+          const o = shownRef.current.find((x) => x.id === mate)
+          if (s.phase !== 'sit' || !o || o.phase !== 'sit') { endToast(s, clock.current); if (o) endToast(o, clock.current) }
+        }
+        if (s.toast && s.sipAt !== undefined && !s.toastSaid) {
+          const first = mate === undefined || s.id < mate
+          if (toastK(clock.current - s.sipAt, SIP_S) >= (first ? TOAST_SAY : TOAST_ANSWER)) {
+            s.toastSaid = true
+            onSay?.('guest', LINES[lang].kanpai(s.id, s.id + (first ? 0 : 1)), s.id)
+          }
         }
         // (their drink, sipped now and then as they sit (the owner's, 2026-11-10: it stood untouched, gone the moment they left): one every
         // SIP_GAP seconds or so, SIP_S long, SIPS to a drink; none while they wipe their mouth to go)
@@ -5459,13 +5516,17 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (gulp < 1 && s.sipAt === undefined && s.sipNext > now + SIP_GAP * gulp) s.sipNext = now + SIP_GAP * gulp * 0.5
           // (item 1332: a sip not begun while both their hands are busy (a page being turned, their phone or what they read being taken out or
           // put away): a moment later)
-          if (s.sipAt !== undefined && now - s.sipAt >= SIP_S) {
+          if (s.sipAt !== undefined && now - s.sipAt >= sipLength(SIP_S, !!s.toast)) {
             s.sipAt = undefined
+            if (s.toast) { s.toast = false; s.toasted = true }
             s.drunk = Math.min(1, (s.drunk ?? 0) + 1 / SIPS)
             s.sipNext = now + SIP_GAP * gulp * (0.75 + ((s.id * 7 + Math.round(now)) % 6) / 10)
             redraw()
           } else if (s.sipAt === undefined && now >= s.sipNext && (HANDS_BUSY.get(s.id) ?? 0) < 2 && !gasshoOn(s.gassho, performance.now())) s.sipAt = now
-        } else if (s.sipAt !== undefined && clock.current - s.sipAt >= SIP_S) s.sipAt = undefined
+        } else if (s.sipAt !== undefined && clock.current - s.sipAt >= sipLength(SIP_S, !!s.toast)) {
+          s.sipAt = undefined
+          if (s.toast) { s.toast = false; s.toasted = true }
+        }
         // (their miso soup, a mouthful now and then as they eat (item 345, the owner's: 「然後喝湯是怎喝?」): both hands to the bowl, up to the
         // mouth, drunk, down (FolkFigure's soup); never while a sip of their drink's under way, nor once they're wiping their mouth to go)
         const soupKey = `soup:${s.seat}`
@@ -5509,7 +5570,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           s.wc = { who: 'drink', path, len: pathLength(path), unit: fr.n, pick }
           s.phase = 'wcGo'
           s.t = 0
-        } else if (wcs && (SICK.has(s.id) || guest?.state === 'waiting' && Math.random() < wcRate() * tick(dt))
+        } else if (wcs && (SICK.has(s.id) || guest?.state === 'waiting' && !s.toast && Math.random() < wcRate() * tick(dt))
           // (one at a time: a toilet someone's on their way to, in, or coming out of is left till they're done)
           && !shown.some((x) => x !== s && x.wc?.who === (HER.has(kindOf(s.id).kind) ? 'f' : 'm') && x.phase.startsWith('wc'))
           // (nor one the stock keeper's gone to change the roll in)
@@ -12911,7 +12972,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const g = guests.find((x) => x.id === s.id)
         const walking = s.phase !== 'sit'
         return (
-          <Customer key={s.id} s={s} from={s.from ?? doorLead.start ?? wayIn} phase={s.wcSit ? 'wcSit' : s.phase === 'sit' && s.wipeAt ? 'wipe' : s.phase} drink={s.drink}
+          <Customer key={s.id} s={s} from={s.from ?? doorLead.start ?? wayIn} phase={s.wcSit ? 'wcSit' : s.phase === 'sit' && s.wipeAt ? ((s.stretchAt ?? -1) >= 0 ? 'stretch' : 'wipe') : s.phase} drink={s.drink}
             eating={s.phase === 'sit' && FED.has(s.id)} talk={talkSide(s)} mate={g?.partner} mood={g ? moodOf(g) : null} drunk={s.drunk}
             labelY={((walking ? 0 : FOLK_SEAT) + FOLK_HEIGHT * FOLK_FIT * folkSpec(s.id).size) * PEOPLE_SCALE + 0.08}
             dots={!!g && !walking && g.state === 'waiting' && g.rating === null} rating={g?.rating ?? null} angry={g?.state === 'angry'}

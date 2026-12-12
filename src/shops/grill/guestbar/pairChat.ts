@@ -1,7 +1,9 @@
 import { kindOf } from '@/data/guests'
 import type { PairLine } from '@/data/lines'
 import { newPairChat, opener, pairDue, pairOpened, pairReply, pickPair, type PairChat } from '@/game/guests/pairTalk'
-import { GUEST_SAYING, guestBreath, guestPace } from '@/game/world/speechPace'
+import { GUEST_SAYING, echoAfter, guestBreath, guestPace } from '@/game/world/speechPace'
+import { askMotion } from '@/game/guests/motion'
+import { nodsAlong } from '@/game/guests/motionCues'
 import type { GuestView } from '@/game/types'
 
 /** (the shown customer's part this needs: who, and what they're doing) */
@@ -36,7 +38,16 @@ export function pairChatFrame(chats: Map<number, PairChat>, shown: readonly Sat[
       // next word, 開動了 or a word to the staff)
       const stale = lines[c.last]?.eat === false && (g.state === 'eating' || o?.state === 'eating')
       const turn = stale ? 'drop' : pairReply(c, nowMs, by?.phase === 'sit' && !saying(c.reply.id, nowMs) && !saying(other, nowMs))
-      if (turn === 'say') say(c.reply.id, c.reply.text)
+      if (turn === 'say') {
+        say(c.reply.id, c.reply.text)
+        // (item 1529: as the answer's been said and heard, a laugh at a funny one (data/lines' pairTalk `laugh`: who), else now and then a nod
+        // along from the one who said the first)
+        const l = lines[c.last], heard = nowMs + echoAfter(c.reply.text, guestPace(c.reply.id), guestBreath(c.reply.id))
+        if (l?.laugh) {
+          if (l.laugh !== 'b') askMotion(other, 'laugh', heard, 1500)
+          if (l.laugh !== 'a') askMotion(c.reply.id, 'laugh', heard + 150, 1500)
+        } else if (nodsAlong(other, c.count)) askMotion(other, 'nod', heard - 400, 1200)
+      }
       if (turn === 'say' || turn === 'drop') c.reply = undefined
       continue
     }
