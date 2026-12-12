@@ -11,7 +11,7 @@ export type Tri = { zh: string; ja: string; en: string }
 /** what's drawn by a line: one of the staff's emotes (scene/crewEmote's stickers), the customers' anger and steam, or a glyph of the game's */
 export type GuideIcon =
   | 'alarm' | 'anger' | 'shy' | 'sparkle' | 'gloom' | 'sweat' | 'note' | 'doze'
-  | 'steam' | 'cross' | 'hop'
+  | 'steam' | 'cross' | 'hop' | 'faceSmile' | 'faceFlat' | 'faceCross'
   | 'box' | 'person' | 'notes' | 'calendar' | 'refresh' | 'coin' | 'heart' | 'fast' | 'eye' | 'gamepad' | 'thumb' | 'receipt' | 'call' | 'drop' | 'bolt' | 'people' | 'list' | 'search' | 'globe' | 'tools' | 'ban' | 'undo'
 export type GuideLine = { icon: GuideIcon; head: Tri; text: Tri }
 export type GuidePage = { id: 'start' | 'shop' | 'grill' | 'staff' | 'guests' | 'keys' | 'dev'; tab: Tri; title: Tri; lines: GuideLine[] }
@@ -92,10 +92,20 @@ export const GAME_GUIDE: GuidePage[] = [
   {
     id: 'guests', tab: t('客人', 'お客さん', 'Customers'), title: t('客人的樣子', 'お客さんの様子', 'How customers show it'),
     lines: [
+      { icon: 'faceSmile', head: t('笑臉', '笑顔', 'Smile'),
+        text: t('頭上的臉是他現在的心情，也就是他走時會給的評價。滿意是笑臉；很滿意時眼睛笑瞇、冒出愛心和星星。',
+          '頭の上の顔は今の気分、つまり帰るときの評価。満足なら笑顔、大満足なら目を細めてハートと星が飛ぶ。',
+          'The face over their head is how they feel now: the review they will leave. Pleased, a smile; delighted, eyes squeezed shut, hearts and stars.') },
+      { icon: 'faceFlat', head: t('平的臉', '真顔', 'Flat face'),
+        text: t('有點不開心：等第一道菜等到耐心過三分之一、菜跟菜之間空太久、燈關了、廁所髒、看到蟲鼠，或沒衛生紙、飲料不冰這些小事加起來。',
+          '少し不満：最初の一品を待って我慢が三分の一を過ぎた、次の料理まで間が空いた、明かりが消えた、トイレが汚い、虫やネズミを見た、ティッシュがない、飲み物がぬるいといった小さなことの積み重ね。',
+          'A bit put out: a third of their patience gone waiting for the first dish, a long gap before the next, the lights off, a dirty toilet, a bug or a rat, or little things adding up (no tissues, a warm drink).') },
+      { icon: 'faceCross', head: t('生氣的臉', '怒り顔', 'Cross face'),
+        text: t('不開心：等到耐心過七成（他自己的臉也變了）、吃壞肚子、菜很難吃，或好幾件事加起來。再下去會寫壞評價，甚至走人。',
+          '不満：我慢が七割を超えた（本人の顔つきも変わる）、お腹を壊した、料理がひどい、いくつも重なった。このままだと悪い評価、帰ってしまうことも。',
+          'Put out: past seven tenths of their patience (their own face shows it too), an upset stomach, bad food, or several things at once. Leave it and they write a bad review, or walk out.') },
       { icon: 'anger', head: t('怒氣符號', '怒りマーク', 'Anger mark'),
         text: t('等第一道菜等到耐心過半，頭旁冒出怒氣符號，一跳一跳。', '最初の一品を待って我慢が半分を過ぎると、頭の横に怒りマーク。', 'Past half their patience waiting for their first dish, an anger mark by their head, throbbing.') },
-      { icon: 'cross', head: t('生氣的臉', '怒った顔', 'Cross face'),
-        text: t('耐心過七成，臉也變了。', '我慢が七割を超えると顔つきが変わる。', 'Past seven tenths, their face shows it.') },
       { icon: 'steam', head: t('頭冒煙', '湯気', 'Steaming'),
         text: t('過八成頭頂冒煙；再等下去會抱怨、評價變差，甚至生氣走人。', '八割を超えると頭から湯気。さらに待たせると文句、悪い評価、怒って帰ることも。', 'Past eight tenths, steam off the top; any longer and they complain, review you badly, or walk out.') },
       { icon: 'hop', head: t('開心', '大喜び', 'Delighted'),
