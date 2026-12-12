@@ -410,6 +410,23 @@
 .g3-label .mood-face {
   width: 22px;
   height: 22px;
+  /* (item 1560) its pop and the cross face's anger mark drawn past its own box */
+  overflow: visible;
+}
+
+/* (item 1560, the owner's: a little bounce as the face changes) each new face pops in from its middle: up past its size, back under it,
+   settled (MoodFace's group; the label gives each face a copy of its own, so it plays as one changes) */
+.g3-label .mood-face-pop {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  animation: mood-pop 420ms cubic-bezier(0.3, 0.7, 0.4, 1) both;
+}
+
+@keyframes mood-pop {
+  0% { transform: scale(0.55); }
+  55% { transform: scale(1.16); }
+  80% { transform: scale(0.95); }
+  100% { transform: scale(1); }
 }
 
 /* (item 1221) how far a bubble's been moved aside off its own place, and its tail's length, clear of the rest over heads (StaffWords'

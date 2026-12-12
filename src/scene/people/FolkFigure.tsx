@@ -1195,6 +1195,9 @@ function FolkWarmImpl() {
     folkWarmed.add(gltf.scene)
     // (every face's strip, every design of it (item 466), sent to the GPU now, not as the first customer with that face comes in)
     for (const [k, t] of pictures) if (k.startsWith('face_')) gl.initTexture(t)
+    // (item 1541: and their phones' apps (phoneLook's picture, painted as it's first asked for), not as the first one takes their phone out)
+    const screens = phoneScreens()
+    if (screens) gl.initTexture(screens)
     const spec = folkSpec(0)
     const root = cloneFigure(template(gltf.scene, spec.hair, spec.acc, spec.briefcase).root) as THREE.Group
     const mesh = root.getObjectByName('FolkMesh') as THREE.SkinnedMesh
