@@ -50,7 +50,7 @@ export function AppCanvas({ chatCore, viewCore, moneyCore, shopCore, kitchenCore
   const { chefOf } = staffPart
   const { addVisit, guestsBy, setShopGuests } = guestsPart
   const { opened, spotOn } = ownerTillPart
-  const { sky, theme } = skyPart
+  const { menuFolded, sky, theme } = skyPart
   const { onDormDrawn } = navigationPart
   const { glLost, lostTimer, phone, reducedMotion, resumeRef, setGlLost } = devicePart
   const { addCharcoal, fire, flatGrill, frame, heat, onBattery, pacedDpr, sceneNotice, sceneOffFire, sceneOrder } = stagePart
@@ -138,7 +138,7 @@ export function AppCanvas({ chatCore, viewCore, moneyCore, shopCore, kitchenCore
           {!NO_SCENE && <Spills />}
           <FpsMeter />
           {!NO_SCENE && <Scene active={active} orders={orders} theme={theme} sky={sky} reducedMotion={reducedMotion}
-            fire={fire} heat={heat} frame={frame} onOffFire={sceneOffFire}
+            fire={fire} heat={heat} frame={frame} menuFolded={menuFolded} onOffFire={sceneOffFire}
             onEat={onEat} onNotice={sceneNotice}
             resetView={resetView} pins={viewMenu} view={view} onView={(v) => goView(v)} dorm={dorm} onDormDrawn={onDormDrawn} ai={ai} prep={prep} research={research} onOrder={sceneOrder} onAddCharcoal={addCharcoal} onSay={talk}
             lang={lang} notes={notes} spotOn={spotOn && !opened[dish.id]} chefOf={chefOf} crowdOf={(id) => (staffOf(id, 'cashier').length ? 1 : 1.8) * (blessed ? 0.65 : 1)} blessed={blessed}

@@ -599,6 +599,9 @@ const RELAIDS: [string, string[]][] = [
   // (item 1499, the owner's 「然後Reset」 over the stone lantern's panel (X 0.050, Z 0.040): where he had it made its place (entrance.tsx's
   // STONE_LANTERN_AT): what was kept for it dropped once more)
   ['jgs-edit-relaid-75', ['stonelantern']],
+  // (item 1515, the owner's 「1515鏡頭應該是這樣」: the free view's camera turned as their picture has it (app/camera's VIEWCAM_TURN): what was
+  // kept for it dropped once)
+  ['jgs-edit-relaid-76', ['viewcam-free']],
 ]
 const relaidDue = RELAIDS.filter(([k]) => { try { return !localStorage.getItem(k) } catch { return false } })
 const relaid = !relaidDue.length
@@ -808,8 +811,8 @@ export const BASES: Record<string, V3> = {
   // tablet's foot (tests/e2e/_standgeo1382.mjs); raised onto it with its feet 0.3 mm over its top (at 0.15, as the card reader is, they went
   // 1.6 mm into it); it was at the till's bell end, in the partition's opening, at [-0.2353, 0, 0.6064])
   'till-tray': [0.0098, 0.1519, 0.3516],
-  // (the free view's camera: moved X -0.45 along its own axes (object space), taken into its parent's (the world's) units; its turn of
-  // Y 15° Z 5° is App's VIEWCAM_TURN)
+  // (the free view's camera: moved X -0.45 along its own axes (object space), taken into its parent's (the world's) units; its turn is
+  // app/camera's VIEWCAM_TURN)
   'viewcam-free': [0.0478, 0, 0.4475],
   // (the waiting bench moved X 0.115 (item 302, the owner's, 2026-11-17: 「候位長凳 X: 0.115 然後Reset」), then X -0.21 (item 463, the owner's,
   // 2026-11-21: 「候位長凳第一張 位置X: -0.21 然後 Reset」, along the wall toward the second): its panel axes turned 36.1 from its parent's (the
@@ -901,7 +904,12 @@ export function settleRoomTurn(id: string, into: (r: V3) => V3 | null) {
   if (roomDone.has(id)) return
   roomDone.add(id)
   keepFeet()
-  const r = into(state.rotations[id] ?? [0, 0, 0])
+  // (item 1515: only a turn kept from before; one with none kept stands as made, its made turn (baseTurn) in the room's axes as written. The
+  // free view's camera, the one piece made tilted, had its made turn taken across as if kept, in a browser new to it: there it looked 2.4°
+  // off the way it was set, and the way the owner's own did)
+  const kept = state.rotations[id]
+  if (!kept) return
+  const r = into(kept)
   if (!r) return
   state.rotations = { ...state.rotations, [id]: r }
   save(); emit()

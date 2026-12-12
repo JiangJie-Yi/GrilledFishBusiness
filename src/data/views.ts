@@ -91,5 +91,7 @@ export const SHOP_OUTLINE: readonly (readonly [number, number, number])[] = [
   [-9.558, 2.723, -0.512],
 ]
 /** the room the free view leaves round the shop: shares of the stage's half width either side, and of its half height above (the shop's
- * sign over the top left corner) and below */
-export const FREE_ROOM = { side: 0.04, top: 0.1, bottom: 0.05 }
+ * sign over the top left corner) and below (item 1515: 6% below, as the owner's picture has it); and the shop a hair left of the middle,
+ * 2.4% of the half width (item 1515: as in the owner's picture, set by hand, 23 px at 1920; dead in the middle the two laid over each other
+ * matched 0.90, so, 0.97) */
+export const FREE_ROOM = { side: 0.04, top: 0.1, bottom: 0.06, lean: 0.024 }

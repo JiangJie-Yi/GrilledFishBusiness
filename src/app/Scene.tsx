@@ -79,6 +79,8 @@ type SceneProps = {
   heat: RefObject<number>
   /** the stage's box inside the full-window canvas: the dish is framed in it */
   frame: Frame
+  /** (item 1515) the open shop's menu folded away by its tab (with `ai`: whether the board's out at the right) */
+  menuFolded?: boolean
   onOffFire: (count: number, loose: number) => void
   /** a piece of food has been eaten (for the fullness meter) */
   onEat: (id: string, taste: number, how?: { doneness?: number; dabs?: Record<string, number>; steps?: Step[]; dip?: string[] }) => void
@@ -141,7 +143,7 @@ const STAND_STILL = { speed: 0.05, after: 0.3, rate: 3 }, STAND_AT = new THREE.V
 const HANDOVER_S = 0.35, HAND_AIM = new THREE.Vector3()
 /** (item 1492) the shop's outline as points, for the free view to have all of it in (data/views' SHOP_OUTLINE) */
 const OUTLINE = SHOP_OUTLINE.map(([x, y, z]) => new THREE.Vector3(x, y, z))
-export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, heat, frame, onOffFire, onEat, onNotice, resetView, pins = false, view, onView, ai, prep = false, research, lang, spotOn, chefOf, crowdOf, crewOf, livingOf, guestsBy, onWalkOut, onVisit, onGuests, notes, inUse, phone, entriesOf, onOrderEntry,
+export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, heat, frame, menuFolded = false, onOffFire, onEat, onNotice, resetView, pins = false, view, onView, ai, prep = false, research, lang, spotOn, chefOf, crowdOf, crewOf, livingOf, guestsBy, onWalkOut, onVisit, onGuests, notes, inUse, phone, entriesOf, onOrderEntry,
   onOrder, onAddCharcoal, onSay, blessed = false, onDrink, dorm = false, onDormDrawn }: SceneProps) {
   const groups = useRef<(THREE.Group | null)[]>([])
   const controls = useRef<OrbitControlsImpl>(null)
@@ -421,7 +423,15 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
     // orbit controls and the wheel let it stand that far off and a little further)
     if (def && lens && !editing && view === 'free') {
       const fwd = aimTarget.clone().sub(aimPos.current).normalize()
-      const off = fitAll(OUTLINE, fwd, lens, aspect, FREE_ROOM, frame.h > 0 ? frame.h / size.height : 1, aimPos.current, aimTarget)
+      // (item 1515, the owner's 「1515鏡頭應該是這樣」, their picture at 05:00, shut: the shop in the middle of the whole window with room above
+      // and below, set so by hand; the view had put it in the stage's 60% at the left and the rest of the window stood empty: the board at the
+      // right is out only while the shop's open (app/screen/AppDialogs), and folded away by its tab the stage keeps its 60% (so nothing slides
+      // as it goes). With no board out (shut, or its menu folded), fitted to the whole window: the camera still looks through the stage's
+      // middle, the shop set off to the window's. The board out, to the stage beside it, as before. As the view's chosen (1, its menu, coming
+      // back to it), not as the board comes or goes)
+      const across = (!ai || menuFolded) && frame.w > 0 && frame.h > 0 && frame.w < size.width - 1
+      const wide = across ? size.width / frame.h : aspect, shift = across ? (size.width / 2 - frame.cx) / (frame.h / 2) : 0
+      const off = fitAll(OUTLINE, fwd, lens, wide, FREE_ROOM, frame.h > 0 ? frame.h / size.height : 1, aimPos.current, aimTarget, shift)
       farLook.current = Math.max(LOOK_FAR, off * FAR_SPARE)
     } else if (def && lens && !editing) {
       // (from as far as it was ever seen from: the overview's stood further than the controls let it, and was held at their limit, 20)

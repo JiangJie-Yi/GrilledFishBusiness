@@ -5,9 +5,10 @@ import { fitAll, type FitRoom } from '@/scene/interact/frameFit'
 import { FREE_ROOM, SHOP_OUTLINE } from '@/data/views'
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
-/** the shop's outline as measured (data/views), and the way the free view looks (its camera as the owner turned it, measured in the game) */
+/** the shop's outline as measured (data/views), and the way the free view looks (its camera as the owner turned it, measured in the game;
+ * item 1515, as their picture has it) */
 const SHOP = SHOP_OUTLINE.map(([x, y, z]) => V(x, y, z))
-const FWD = V(-0.767, -0.638, 0.074).normalize()
+const FWD = V(-0.785, -0.6178, 0.0465).normalize()
 /** a box of a shop: 12 by 9 and 3.5 high, turned 36 degrees round as the room is */
 const BOX = (() => {
   const turn = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), THREE.MathUtils.degToRad(36))
@@ -29,9 +30,9 @@ const fill = (ps: THREE.Vector3[], room: FitRoom) => ({
   left: Math.max(...ps.map((p) => -p.x)) / (1 - room.side), right: Math.max(...ps.map((p) => p.x)) / (1 - room.side),
   top: Math.max(...ps.map((p) => p.y)) / (1 - room.top), bottom: Math.max(...ps.map((p) => -p.y)) / (1 - room.bottom),
 })
-const fit = (points: THREE.Vector3[], aspect: number, room = ROOM, share = 1, fwd = FWD) => {
+const fit = (points: THREE.Vector3[], aspect: number, room = ROOM, share = 1, fwd = FWD, shift = 0) => {
   const eye = new THREE.Vector3(), target = new THREE.Vector3()
-  const off = fitAll(points, fwd, 35, aspect, room, share, eye, target)
+  const off = fitAll(points, fwd, 35, aspect, room, share, eye, target, shift)
   return { eye, target, off }
 }
 
@@ -39,7 +40,7 @@ feature('自由視角看得到整間店（第 1492 項）', () => {
   scenario('店主的視窗 1920×911：店放進左邊 60% 的舞台，整間都在、四周留邊', ({ given, then, and }) => {
     let f = fit(SHOP, 1152 / 911, FREE_ROOM)
     given('舞台 1152×911、35 度的鏡頭、店主轉的方向', () => { f = fit(SHOP, 1152 / 911, FREE_ROOM) })
-    then('店的外輪廓每一點都在舞台裡，左右留 4%、上面 10%、下面 5%', () => {
+    then('店的外輪廓每一點都在舞台裡，左右留 4%、上面 10%、下面 6%', () => {
       const n = fill(seen(SHOP, f.eye, f.target, 1152 / 911), FREE_ROOM)
       for (const v of Object.values(n)) expect(v).toBeLessThanOrEqual(1 + 1e-6)
     })
@@ -51,6 +52,44 @@ feature('自由視角看得到整間店（第 1492 項）', () => {
     and('鏡頭退到 35 左右（原本 23.1，切掉了店的前面、門口的屋簷和後牆的頂）', () => {
       expect(f.off).toBeGreaterThan(33)
       expect(f.off).toBeLessThan(38)
+    })
+  })
+
+  scenario('右邊沒有菜單板時（閉店，或營業中收起來），店放在整個畫面的正中間、上下留邊，跟店主擺的那張一樣（第 1515 項）；鏡頭還是對著左邊舞台的中心，菜單板進出時畫面不會滑', ({ given, then, and }) => {
+    // (the canvas 1920x911, the stage its left 1152 (60%): the lens's middle at the stage's, x 576)
+    const SHIFT = (960 - 576) / (911 / 2)
+    let f = fit(SHOP, 1920 / 911, FREE_ROOM, 1, FWD, SHIFT)
+    const onScreen = () => {
+      const cam = new THREE.PerspectiveCamera(35, 1920 / 911, 0.1, 1000)
+      cam.setViewOffset(1920, 911, 960 - 576, 0, 1920, 911)
+      cam.updateProjectionMatrix()
+      cam.position.copy(f.eye)
+      cam.lookAt(f.target)
+      cam.updateMatrixWorld()
+      const ps = SHOP.map((p) => p.clone().project(cam))
+      return { l: Math.min(...ps.map((p) => p.x)), r: Math.max(...ps.map((p) => p.x)), b: Math.min(...ps.map((p) => p.y)), t: Math.max(...ps.map((p) => p.y)) }
+    }
+    given('畫布 1920×911、舞台是左邊的 1152、右邊沒有菜單板', () => { f = fit(SHOP, 1920 / 911, FREE_ROOM, 1, FWD, SHIFT) })
+    then('店的外輪廓整個在畫面裡，上面留 10%、下面留 6%', () => {
+      const s = onScreen()
+      expect(s.t).toBeCloseTo(1 - FREE_ROOM.top, 3)
+      expect(s.b).toBeGreaterThanOrEqual(-(1 - FREE_ROOM.bottom) - 1e-6)
+      expect(s.l).toBeGreaterThan(-1)
+      expect(s.r).toBeLessThan(1)
+    })
+    and('店在整個畫面的中間（不是擠在左邊 60%，右邊空著），跟店主那張一樣稍微偏左 2.4%', () => {
+      const s = onScreen()
+      expect((s.l + s.r) / 2).toBeCloseTo(-FREE_ROOM.lean, 2)
+    })
+    and('跟店主擺的那張差不到畫面的 1%（那張：左 -0.611、右 0.563、下 -0.940、上 0.904）', () => {
+      const s = onScreen()
+      expect(Math.abs(s.l - -0.611)).toBeLessThan(0.01)
+      expect(Math.abs(s.r - 0.563)).toBeLessThan(0.01)
+      expect(Math.abs(s.b - -0.94)).toBeLessThan(0.01)
+      expect(Math.abs(s.t - 0.904)).toBeLessThan(0.01)
+    })
+    and('站的遠近跟菜單打開時一樣（上下先貼邊），只是往旁邊移', () => {
+      expect(f.off).toBeCloseTo(fit(SHOP, 1152 / 911, FREE_ROOM).off, 1)
     })
   })
 

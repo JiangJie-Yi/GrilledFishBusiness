@@ -40,8 +40,10 @@ export const cameraDistanceScale = (aspect: number) =>
   // (a portrait phone stage needs to stand well back, so the things laid out either side of the fire fit too)
   aspect >= 1.3 ? 1 : Math.min(3.4, (1.3 / aspect) * (aspect < 1 ? 1.4 : 1))
 
-/** the turn (X, Y, Z degrees) a view's camera starts with, set by the owner in edit mode (its place is in edit.ts's BASES) */
-export const VIEWCAM_TURN: Partial<Record<ViewId, V3>> = { free: [0, 15, 5] }
+/** the turn (X, Y, Z degrees) a view's camera starts with, set by the owner in edit mode (its place is in edit.ts's BASES). (Item 1515, the
+ * owner's 「1515鏡頭應該是這樣」: the free view's looking the way their picture does, matched to it in the game at 1920x911 (2.1 degrees more
+ * round to the left and 1.4 flatter than it did). About the room's axes, as the editor's are, and taken as it is (edit.ts's settleRoomTurn)) */
+export const VIEWCAM_TURN: Partial<Record<ViewId, V3>> = { free: [-2.508, 12.228, 2.988] }
 /** whether a view's camera has been placed (moved or turned in edit mode, or set so to begin with) */
 export const viewCamPlaced = (id: ViewId) => [...positionOf(`viewcam-${id}`), ...rotationOf(`viewcam-${id}`), ...(VIEWCAM_TURN[id] ?? [])].some((x) => Math.abs(x) > 1e-6)
 
