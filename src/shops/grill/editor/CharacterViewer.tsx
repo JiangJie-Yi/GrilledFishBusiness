@@ -370,13 +370,17 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
             <Lights />
             <Stand />
             <Suspense fallback={null}>
-              <Fitted key={fit} onStats={setStats} spin={spin} look={look} normals={normals}>
+              {/* (item 1536: the figure and its warming each made anew for the figure picked, each with a key of its own: both were `fit`, two
+                  children of one key, and as the next figure was picked React took out only the old warming (it keeps the old children by key,
+                  one to a key): the old figure was left in the scene, drawn, its frames and effects still running, and every figure picked
+                  stood on the stand one inside another) */}
+              <Fitted key={`figure:${fit}`} onStats={setStats} spin={spin} look={look} normals={normals}>
                 {e.group === 'boss' && <BossModel face={face} />}
                 {e.group === 'staff' && <StaffFigure id={`viewer-${e.key}`} role={e.role!} look={{ female: !!e.female, age: 'young' }} moving={walk} face={face} />}
                 {e.group === 'guest' && <FolkFigure id={gid} eating={false} walking={walk} mood={mood} ground />}
               </Fitted>
               {/* (item 1512: after the figure, its programs and pictures made ready before it's drawn) */}
-              <WarmFirst key={fit} fit={fit} warmed={setWarmed} />
+              <WarmFirst key={`warm:${fit}`} fit={fit} warmed={setWarmed} />
             </Suspense>
             <OrbitControls makeDefault target={[0, 0.9, 0]} enablePan={false} minDistance={2} maxDistance={9} />
             {/* (the wireframe (4) here too, its hidden lines hidden) */}

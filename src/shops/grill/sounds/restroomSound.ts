@@ -1372,3 +1372,20 @@ export function binDropSound(kind: 'can' | 'pet' | 'glass' | 'pack', at: THREE.V
   const ng = a.createGain(); ng.gain.value = kind === 'pet' || kind === 'pack' ? 1 : 0.5
   n.connect(bp).connect(ng).connect(o); n.start(t)
 }
+
+/** (item 1542) a recycled thing made ready by hand at the bins out front, heard at `at`: a PET bottle's cap twisted off (its seal's three
+ * little ticks), the bottle squeezed flat (a plastic crackle), a can crushed (a tinny crunch) */
+export function sortSound(what: 'cap' | 'pet' | 'can', at: THREE.Vector3) {
+  const a = ctx()
+  const { near, pan } = heard(at)
+  if (!a || near < 0.02 || !gate('sortSound', 150)) return
+  const t = a.currentTime, o = out(a, 0.16 * near, pan)
+  if (what === 'cap') {
+    for (let i = 0; i < 3; i++) ping(a, t + i * 0.07, 3200 + Math.random() * 400, 0.12, 0.02, o, 'square')
+    return
+  }
+  const n = noise(a, what === 'can' ? 0.16 : 0.24, (x) => (1 - x) ** 1.5 * (0.3 + 0.7 * Math.max(0, Math.sin(x * 61) * Math.sin(x * 17 + 2))), 0.2, { key: 'sort-' + what, ways: 2 })
+  const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = what === 'can' ? 1300 : 2600; bp.Q.value = 0.8
+  n.connect(bp).connect(o); n.start(t)
+  if (what === 'can') { ping(a, t, 620 + Math.random() * 40, 0.25, 0.08, o, 'triangle'); ping(a, t + 0.04, 1450, 0.15, 0.06, o, 'triangle') }
+}

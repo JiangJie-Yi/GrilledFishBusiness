@@ -64,12 +64,16 @@ feature('盤上的擺法：照整張點單排好，每樣都在盤子裡（第 5
     const ids = ['Scallop', 'Eggplant', 'PorkBelly']
     given('三串（干貝、茄子、五花）', (w) => { Object.assign(w, plan(ids)) })
     then('三串都在盤子裡', (w) => { ids.forEach((id, i) => expect(over(w.kind, w.spots[i], w.feet[i]), id).toBe(0)) })
-    and('疊最多的兩串，蓋住的不到小的那串四分之一（三串並排鋪滿盤寬時是一半以上）', (w) => { expect(worst(w)).toBeLessThan(0.25) })
+    // (item 1556: a quarter before; the sizes measured again as each model's own, not one portion's random size (SERVED_FOOT), the eggplant's
+    // rounds made fuller, 4.3 → 5 cm wide served: the least they lie over each other 22 → 25%, still under the crowded plate's CROWD_LAP)
+    and('疊最多的兩串，蓋住的不到小的那串三成，原大上桌不縮小（三串並排鋪滿盤寬時是一半以上）', (w) => { expect(worst(w)).toBeLessThan(CROWD_LAP); expect(w.crowd).toBe(1) })
   })
   scenario('喉黑配鮭魚：並排會整片蓋住，改成頭尾接著放', ({ given, then, and }) => {
     given('一條喉黑（盤子一樣寬）、一片鮭魚', (w) => { Object.assign(w, plan(['Nodoguro', 'Salmon'])) })
     then('兩樣在同一排，沿盤長放', (w) => { expect(w.spots[0].across).toBeCloseTo(w.spots[1].across, 9); expect(w.spots[0].along).not.toBeCloseTo(w.spots[1].along, 2) })
-    and('只在頭尾疊一點（不到鮭魚的一成；並排是整片）', (w) => { expect(worst(w)).toBeLessThan(0.1) })
+    // (item 1556: a tenth before, when SERVED_FOOT had the nodoguro 18.7 cm from one portion's random size; as its model is, 19.9 (the one
+    // before this item 20.6), and with the fillet end to end it's 1.7 cm over the plate's room)
+    and('只在頭尾疊一點（不到鮭魚的兩成；並排是整片）', (w) => { expect(worst(w)).toBeLessThan(0.2) })
     and('都在盤子裡', (w) => { expect(over(w.kind, w.spots[0], w.feet[0])).toBe(0); expect(over(w.kind, w.spots[1], w.feet[1])).toBe(0) })
   })
   scenario('一盤太滿（一整隻魷魚配香菇串）：盤上每樣一起小一點，疊住的不超過三成', ({ given, then, and }) => {
