@@ -103,14 +103,16 @@ function curve(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Ve
   return out.set(a.x * wa + b.x * wb + c.x * wc + d.x * wd, a.y * wa + b.y * wb + c.y * wc + d.y * wd, a.z * wa + b.z * wb + c.z * wc + d.z * wd)
 }
 
-/** `k` of the way from `a` to `b` round his middle (his frame's up through it), not across: how far round, out and up each eased along
- * together (a straight way from his front to his back cut into his side, his mitt 3.7 cm into it), out a little more half way (`bulge`) */
+/** `k` of the way from `a` to `b` round his middle (his frame's up through it), not across: how far round and out eased along together
+ * (a straight way from his front to his back cut into his side, his mitt 3.7 cm into it), out a little more half way (`bulge`); kept up at
+ * the higher end's height a while and down to the lower's late, as a hand's drawn back from a table before it goes down to his waist (down
+ * with the rest of it, his hand went in under the cook table's edge before him) */
 function roundTo(a: THREE.Vector3, b: THREE.Vector3, k: number, out: THREE.Vector3, bulge = 0.03) {
   const ta = Math.atan2(a.x, a.z), ra = Math.hypot(a.x, a.z), rb = Math.hypot(b.x, b.z)
   let d = Math.atan2(b.x, b.z) - ta
   if (d > Math.PI) d -= 2 * Math.PI; else if (d < -Math.PI) d += 2 * Math.PI
-  const t = ta + d * k, r = ra + (rb - ra) * k + bulge * Math.sin(Math.PI * k)
-  return out.set(r * Math.sin(t), a.y + (b.y - a.y) * k, r * Math.cos(t))
+  const t = ta + d * k, r = ra + (rb - ra) * k + bulge * Math.sin(Math.PI * k), up = b.y < a.y ? k * k : 1 - (1 - k) * (1 - k)
+  return out.set(r * Math.sin(t), a.y + (b.y - a.y) * up, r * Math.cos(t))
 }
 
 /** the fan where it's kept or held, no move under way: its pose into `fan` */

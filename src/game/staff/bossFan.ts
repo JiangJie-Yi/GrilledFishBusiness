@@ -14,7 +14,9 @@
  * back: pressed home), held a beat, and the hand let go back to what it's doing. Out of sight, at once. Timed by how far it goes in the
  * game (staff/bossFanPose: from his waist round his right side, clear of his head, and up behind the rack over it to where he fans, 1.1 to
  * 1.3 of his own height's units; his hand out to its holder's grip 0.66): about 2.3 of those a second on the way, 4 to 5 at the quickest
- * (0.07 to 0.08 a frame), a quick hand's, not a flick that skips frames.
+ * (0.07 to 0.08 a frame), a quick hand's, not a flick that skips frames. His hand out to it and back to what it's doing after, round his
+ * side from before him (at his fire, his board: 0.85 of his units away), in 0.3 s (in 0.16 his hand went 8 of his units a second at the
+ * quickest, 0.26 a frame: it jumped).
  * Pure: Boss's frame steps it (`fanStep`) and draws the fan and his hand from it (`fanBeat`).
  */
 
@@ -40,17 +42,17 @@ export type FanMove = { from: FanPlace; to: FanPlace; s: number; beats: FanBeats
 
 /**
  * The moves: how long each takes (s) and its beats. Drawn: back to his waist first (the anticipation), out, up and over to the fire, a
- * little past (`OVER`, the follow-through) and settled into his stroke (0.8 s); tucked: down round his side and in behind the cord,
- * pressed home and a beat with his hand on it (0.85 s). From the holder and back to it, nearer his hand: 0.68 and 0.75 s; off his waist into
- * the holder, round his side and over the counter, 1.2 s. (The shop measured, item 1561: drawn in 0.42 s and tucked in 0.46, straight up
- * past his head, the fan crossed 0.2 of the shop a frame and went through the side of his head)
+ * little past (`OVER`, the follow-through) and settled into his stroke (0.95 s); tucked: down round his side and in behind the cord,
+ * pressed home and a beat with his hand on it, and his hand back (1 s). From the holder and back to it, nearer his hand: 0.68 and 0.75 s;
+ * off his waist into the holder, round his side and over the counter, 1.4 s. (The shop measured, item 1561: drawn in 0.42 s and tucked in
+ * 0.46, straight up past his head, the fan crossed 0.2 of the shop a frame and went through the side of his head)
  */
 export const FAN_MOVES: Record<FanMoveKind, FanMove> = {
-  draw: { from: 'waist', to: 'hand', s: 0.8, beats: { reach: [0, 0.2], out: [0.2, 0.3], carry: [0.3, 1] } },
+  draw: { from: 'waist', to: 'hand', s: 0.95, beats: { reach: [0, 0.32], out: [0.32, 0.4], carry: [0.4, 1] } },
   take: { from: 'holder', to: 'hand', s: 0.68, beats: { reach: [0, 0.41], out: [0.41, 0.53], carry: [0.53, 1] } },
-  tuck: { from: 'hand', to: 'waist', s: 0.85, beats: { carry: [0, 0.6], in: [0.6, 0.74], hold: [0.74, 0.8], back: [0.8, 1] } },
+  tuck: { from: 'hand', to: 'waist', s: 1, beats: { carry: [0, 0.52], in: [0.52, 0.645], hold: [0.645, 0.7], back: [0.7, 1] } },
   put: { from: 'hand', to: 'holder', s: 0.75, beats: { carry: [0, 0.43], in: [0.43, 0.6], hold: [0.6, 0.67], back: [0.67, 1] } },
-  stash: { from: 'waist', to: 'holder', s: 1.2, beats: { reach: [0, 0.13], out: [0.13, 0.2], carry: [0.2, 0.66], in: [0.66, 0.76], hold: [0.76, 0.8], back: [0.8, 1] } },
+  stash: { from: 'waist', to: 'holder', s: 1.4, beats: { reach: [0, 0.21], out: [0.21, 0.27], carry: [0.27, 0.66], in: [0.66, 0.74], hold: [0.74, 0.78], back: [0.78, 1] } },
 }
 /** how far past his hand the fan goes as it's drawn, of the way (the follow-through, settled back by the end), and past home as it's pushed
  * in at his waist, of its push (pressed down into the cord and let come back up); stood in its holder, a touch only (its handle's in a
