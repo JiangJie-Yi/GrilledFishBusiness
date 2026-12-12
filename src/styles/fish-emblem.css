@@ -10,6 +10,15 @@
 .fish-emblem .fe-hearth { animation: fe-flare 2.3s ease-in-out infinite; }
 .fish-emblem .fe-lit { animation: fe-flare 1.7s ease-in-out infinite; }
 .fish-emblem .fe-heat { animation: fe-flare 3.1s ease-in-out infinite; }
+.fish-emblem .fe-cb { fill: url(#fe-coal); stroke: #0b0908; stroke-width: 0.7px; stroke-linejoin: round; }
+.fish-emblem .fe-hot { fill: url(#fe-coalhot); }
+.fish-emblem .fe-ash { fill: none; stroke: #c9c1b6; stroke-width: 1.2px; stroke-linecap: round; stroke-linejoin: round; opacity: 0.5; }
+.fish-emblem .fe-speck { fill: #ddd5ca; opacity: 0.45; }
+.fish-emblem .fe-facet { fill: #a39b92; opacity: 0.5; }
+.fish-emblem .fe-crack { fill: none; stroke: #050403; stroke-width: 1.1px; stroke-linecap: round; stroke-linejoin: round; }
+.fish-emblem .fe-glow { fill: none; stroke: #ff9d44; stroke-width: 0.6px; stroke-linecap: round; stroke-linejoin: round; }
+.fish-emblem .fe-end { fill: #4b4641; stroke: #8a8279; stroke-width: 0.5px; }
+.fish-emblem .fe-end.fe-heat { fill: #ff8a36; stroke: #ffc27a; }
 .fish-emblem .fe-eye-raw, .fish-emblem .fe-mouth-shut { opacity: calc(1 - var(--fe-cooked)); }
 .fish-emblem .fe-eye-done, .fish-emblem .fe-mouth-open { opacity: var(--fe-cooked); }
 .fish-emblem .fe-sea { animation: fe-sea 3s linear infinite; }

@@ -257,6 +257,11 @@ BACKLIT = inset([bez((100, 66), (116, 58), (140, 54), (160, 58), t / 10) for t i
 # by itself, and lit nothing. Now a real fire's shapes (scripts/loading_fire.py's pictures, stepped through by .fe-fire, light added to the dark
 # behind it) over a bed of coals: lumps of charcoal, corners taken off, lit along their tops and ashy there, the heat showing between them and in
 # their cracks; the fire's light on the well behind it (.fe-hearth) and up under the fish (.fe-lit), both flickering)
+# (item 1537, the owner's 「這個太像咖啡豆了，修改一下」, the coals circled: sixteen ovals, dark brown going black, every corner rounded off,
+# set out in three neat rows as beans on a tray, each lit orange across its top and every other one with a glowing line along its middle, a
+# bean's crease. Now a fish grill's bed of binchotan: its sticks broken to lengths (cut flat at their ends, the cut face showing), a few
+# angular lumps of it between, laid every which way one over another; black and grey, not brown, pale ash along their tops; the heat in the
+# gaps between them (.fe-heat's glow behind them), along their undersides and in the cracks that ring a stick across, never along it)
 coal_seed = 11
 
 
@@ -266,34 +271,85 @@ def rnd():
     return coal_seed / 2147483647
 
 
-def lump(cx, cy, rx, ry, turn, n=8):
-    """a many-sided stone, each corner rounded off"""
+def poly(P):
+    return 'L'.join(f'{r1(x)} {r1(y)}' for x, y in P)
+
+
+def stick(cx, cy, ln, th, ang, hot):
+    """a length of binchotan lying at `ang` degrees (+: its right end down): its body (a little thicker at one end, its long sides rough, its
+    ends broken off slanted with a notch in them), its ash in patches along its top, its underside glowing if it's `hot` (through
+    .fe-hot), the cracks ringing it across (`hot` of them glowing), its right end's broken face (glowing, the hottest)"""
+    c, s = math.cos(math.radians(ang)), math.sin(math.radians(ang))
+    at = lambda Q: [(cx + c * u - s * v, cy + s * u + c * v) for u, v in Q]
+    L = ln / 2
+    h0, h1 = th / 2 * (0.9 + 0.2 * rnd()), th / 2 * (0.9 + 0.2 * rnd())
+    hw = lambda u: h0 + (h1 - h0) * (u + L) / ln
+    ks = (0.1, 0.3, 0.5, 0.7, 0.9)
+    top = [(-L + ln * k, -hw(-L + ln * k) + (rnd() - 0.5) * 1.1) for k in ks]
+    bot = [(-L + ln * k, hw(-L + ln * k) + (rnd() - 0.5) * 1.1) for k in reversed(ks)]
+    sr, sl = (rnd() - 0.5) * 0.6 * th, (rnd() - 0.5) * 0.6 * th
+    right = [(L + sr / 2, -h1 * 0.8), (L - 0.5 - rnd() * 0.9, -h1 * 0.15), (L + 0.2, h1 * 0.35), (L - sr / 2, h1 * 0.88)]
+    left = [(-L - sl / 2, h0 * 0.88), (-L + 0.5 + rnd() * 0.9, h0 * 0.2), (-L - 0.2, -h0 * 0.25), (-L + sl / 2, -h0 * 0.8)]
+    body = f'M{poly(at(top + right + bot + left))}Z'
+    out = f'<path class="fe-cb" d="{body}"/>'
+    if hot:
+        out += f'<path class="fe-heat fe-hot" d="{body}"/>'
+    for k0, k1 in ((0.06, 0.22 + 0.12 * rnd()), (0.4 + 0.1 * rnd(), 0.58 + 0.1 * rnd()), (0.76 + 0.06 * rnd(), 0.94)):
+        if rnd() < 0.8:
+            seg = [(-L + ln * k, -hw(-L + ln * k) + 0.75) for k in (k0, (k0 + k1) / 2, k1)]
+            out += f'<path class="fe-ash" d="M{poly(at(seg))}"/>'
+    for _ in range(1 + (rnd() < 0.5)):
+        (x, y), = at([(-L + ln * (0.1 + 0.8 * rnd()), -hw(0) * (0.25 + 0.35 * rnd()))])
+        out += f'<circle class="fe-speck" cx="{r1(x)}" cy="{r1(y)}" r="{r1(0.3 + 0.2 * rnd())}"/>'
+    # (its cracks: part way across it, crooked; a hot one up from its underside, the heat showing in it, a cold one down from its top)
+    rings = sorted(0.2 + 0.6 * rnd() for _ in range(1 + (rnd() < 0.7)))
+    for j, k in enumerate(rings):
+        u, w = -L + ln * k, hw(-L + ln * k)
+        reach = 0.45 + 0.3 * rnd()
+        Q = [(u + (rnd() - 0.5) * 0.6, w - 0.2)] + [(u + (rnd() - 0.5) * 1.6, w - 2 * w * reach * f) for f in (0.35, 0.7, 1)]
+        if j >= hot:
+            Q = [(x, -y) for x, y in Q]
+        out += f'<path class="fe-crack" d="M{poly(at(Q))}"/>'
+        if j < hot:
+            out += f'<path class="fe-heat fe-glow" d="M{poly(at(Q[:3]))}"/>'
+    (ex, ey), = at([(L - 0.6, 0.15)])
+    out += (f'<ellipse class="fe-end{" fe-heat" if hot > 1 else ""}" cx="{r1(ex)}" cy="{r1(ey)}" rx="1.3" ry="{r1(h1 * 0.68)}"'
+            f' transform="rotate({r1(ang)} {r1(ex)} {r1(ey)})"/>')
+    return out
+
+
+def chunk(cx, cy, rx, ry, turn, hot):
+    """an angular lump of it: five to seven sharp corners (none rounded off), its top facet pale with ash, its underside glowing if it's
+    `hot`, a crack down into it from its top edge (glowing if it's `hot`)"""
+    n = 5 + int(rnd() * 3)
     P = []
     for i in range(n):
-        a = (i + 0.25 * (rnd() - 0.5)) / n * math.pi * 2 + turn
-        k = 0.86 + rnd() * 0.22
+        a = (i + 0.35 * (rnd() - 0.5)) / n * math.pi * 2 + turn
+        k = 0.78 + rnd() * 0.32
         P.append((cx + math.cos(a) * rx * k, cy + math.sin(a) * ry * k))
-    along = lambda a, b, k: (a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k)
-    at = lambda p: f'{r1(p[0])} {r1(p[1])}'
-    d = 'M' + at(along(P[0], P[1], 0.22))
-    for i in range(n):
-        a, b, c = P[i], P[(i + 1) % n], P[(i + 2) % n]
-        d += f'L{at(along(a, b, 0.78))}Q{at(b)} {at(along(b, c, 0.22))}'
-    return d + 'Z'
+    body = f'M{poly(P)}Z'
+    out = f'<path class="fe-cb" d="{body}"/>'
+    if hot:
+        out += f'<path class="fe-heat fe-hot" d="{body}"/>'
+    j = min(range(n), key=lambda i: P[i][1])
+    out += f'<path class="fe-facet" d="M{poly([P[j - 1], P[j], P[(j + 1) % n], (cx + (rnd() - 0.5) * rx * 0.4, cy - ry * 0.15)])}Z"/>'
+    x0 = cx + (rnd() - 0.5) * rx
+    Q = [(x0, cy - ry * 0.7), (x0 + (rnd() - 0.5) * 2.4, cy), (x0 + (rnd() - 0.5) * 3, cy + ry * 0.55)]
+    out += f'<path class="fe-crack" d="M{poly(Q)}"/>'
+    if hot:
+        out += f'<path class="fe-heat fe-glow" d="M{poly(Q)}"/>'
+    return out
 
 
-def crack(x, y, w):
-    return 'M' + 'L'.join(f'{r1(x + dx * w)} {r1(y + (rnd() - 0.5) * j)}' for dx, j in ((-0.6, 5), (-0.1, 4), (0.15, 5), (0.55, 5)))
-
-
-COALS = [(92, 191.5, 10, 7), (108, 188.5, 11.5, 7.5), (127, 186.5, 12, 8), (148, 185.5, 12.5, 8.2), (169, 186, 12, 8), (189, 188, 11.5, 7.5), (206, 191.5, 10, 7),
-         (101, 197.5, 11, 7), (119, 196.5, 12.5, 7.8), (140, 196, 12.5, 8.2), (161, 196, 12.5, 8.2), (182, 197, 12, 7.8), (199, 198, 10.5, 7),
-         (130, 204, 12, 6.5), (152, 204.5, 12.5, 6.5), (173, 204, 11, 6)]
-LIT = COALS[:13]
-cracks = ''.join(crack(x, y, rx) for i, (x, y, rx, _) in enumerate(COALS) if i % 3 != 1)
-lumps = ''.join(f'<path d="{lump(x, y, rx, ry, rnd() * 3)}"/>' for x, y, rx, ry in COALS)
-tops = ''.join(f'<path d="M{r1(x - rx * 0.62)} {r1(y - ry * 0.62)}Q{r1(x)} {r1(y - ry * 1.02)} {r1(x + rx * 0.62)} {r1(y - ry * 0.62)}"/>' for x, y, rx, ry in LIT)
-ash = ''.join(f'<ellipse cx="{r1(x - rx * 0.1)}" cy="{r1(y - ry * 0.35)}" rx="{r1(rx * 0.5)}" ry="{r1(ry * 0.26)}"/>' for x, y, rx, ry in LIT)
+# (back to front, each over the ones before: a stick (x, y, length, thickness, degrees, how hot: how many of its cracks glow, and 2 its end
+# too) or a lump (x, y, its two half-widths, its turn, whether it's hot); close, as a bed is, the heat between them in slivers; in the
+# well's bottom, where the medallion's edge cuts them off)
+BED = [('s', 98, 188, 24, 8, -14, 1), ('k', 116, 183.5, 7, 5.5, 0.3, 0), ('s', 137, 182.2, 30, 8.6, 4, 1), ('s', 166, 182.4, 26, 8.4, -6, 1),
+       ('k', 184, 184, 7.2, 5.6, 1.9, 1), ('s', 202, 188.5, 22, 8, 16, 1), ('k', 89, 196, 7, 5.6, 1.3, 0), ('s', 111, 193.6, 28, 9.4, 11, 1),
+       ('s', 143, 191.8, 32, 9.8, -3, 2), ('s', 176, 192.8, 28, 9.4, -12, 1), ('k', 200, 197.5, 7.5, 6, 0.6, 1), ('s', 122, 202.5, 26, 9.4, -8, 1),
+       ('k', 147, 201.5, 8.5, 6.4, 2.6, 1), ('s', 172, 203, 26, 9.2, 10, 2), ('k', 103, 204, 7, 5.6, 0.9, 0), ('s', 146, 208.5, 30, 9.6, 2, 1),
+       ('k', 190, 206, 7, 5.4, 1.7, 0)]
+coals = ''.join(stick(*b[1:]) if b[0] == 's' else chunk(*b[1:]) for b in BED)
 
 # (item 1236, the owner's 「外面的圓圈可以做成圓圈造型」「做成盤子造型」: the medallion a plate seen from over it: its rim from the well (r 88)
 # out to its lip (r 106), glazed amber, darker down its slope into the well, the glaze thin and the clay pale at its lip; a fine gold line round
@@ -325,7 +381,8 @@ svg = f'''<svg class="fish-emblem fe-back" viewBox="0 0 300 220" aria-hidden="tr
 <linearGradient id="fe-pecfin" x1="114" y1="0" x2="146" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" style="stop-color:{PEC_ROOT}"/><stop offset="1" style="stop-color:{PEC_TIP}"/></linearGradient>
 <linearGradient id="fe-scale" x1="0" y1="54" x2="0" y2="134" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity="0.36"/><stop offset="0.45" stop-color="#fff" stop-opacity="0.24"/><stop offset="0.8" stop-color="#fff" stop-opacity="0"/></linearGradient>
 <radialGradient id="fe-hearth" cx="150" cy="198" r="104" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ff9a3c" stop-opacity="0.7"/><stop offset="0.4" stop-color="#f2601c" stop-opacity="0.42"/><stop offset="0.72" stop-color="#a8320c" stop-opacity="0.18"/><stop offset="1" stop-color="#7a1f06" stop-opacity="0"/></radialGradient>
-<linearGradient id="fe-coal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6b3018"/><stop offset="0.3" stop-color="#2c130b"/><stop offset="1" stop-color="#0e0705"/></linearGradient>
+<linearGradient id="fe-coalhot" x1="0" y1="0" x2="0" y2="1"><stop offset="0.45" stop-color="#ff5a14" stop-opacity="0"/><stop offset="0.82" stop-color="#ff5a14" stop-opacity="0.5"/><stop offset="1" stop-color="#ffa53c" stop-opacity="0.92"/></linearGradient>
+<linearGradient id="fe-coal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6b655f"/><stop offset="0.32" stop-color="#3b3632"/><stop offset="0.75" stop-color="#1d1a18"/><stop offset="1" stop-color="#2b1209"/></linearGradient>
 <linearGradient id="fe-heat" x1="0" y1="180" x2="0" y2="208" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffd98a"/><stop offset="0.45" stop-color="#ff8a2c"/><stop offset="1" stop-color="#c23408"/></linearGradient>
 <linearGradient id="fe-lit" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffac4a" stop-opacity="0.8"/><stop offset="0.2" stop-color="#ff8a34" stop-opacity="0.4"/><stop offset="0.5" stop-color="#ff7a2a" stop-opacity="0"/></linearGradient>
 <filter id="fe-mist" x="-60%" y="-60%" width="220%" height="220%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="18"/><feGaussianBlur stdDeviation="5"/></filter>
@@ -355,10 +412,7 @@ svg = f'''<svg class="fish-emblem fe-back" viewBox="0 0 300 220" aria-hidden="tr
 <svg class="fish-emblem fe-front" viewBox="0 0 300 220" aria-hidden="true">
 <g clip-path="url(#fe-in)">
 <path class="fe-heat" d="M80 190C98 181 126 178 150 177.5C174 178 202 181 220 190C212 204 180 210 150 210C120 210 88 204 80 190Z" fill="url(#fe-heat)"/>
-<g fill="url(#fe-coal)" stroke="#1a0b05" stroke-width="0.9">{lumps}</g>
-<g fill="none" stroke="#ff9a48" stroke-width="0.7" stroke-linecap="round" opacity="0.75">{tops}</g>
-<g fill="#b9a698" opacity="0.2">{ash}</g>
-<path class="fe-heat" d="{cracks}" fill="none" stroke="#ff9d44" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"/>
+<g class="fe-coals">{coals}</g>
 <g class="fe-sparks" fill="#ffd27a">{sparks}</g>
 </g>
 <circle cx="150" cy="110" r="97.5" fill="none" stroke="url(#fe-gold)" stroke-width="1.5" opacity="0.9"/>
@@ -456,6 +510,15 @@ CSS = """.fish-emblem { width: min(300px, 64vw); height: auto; margin-bottom: -1
 .fish-emblem .fe-hearth { animation: fe-flare 2.3s ease-in-out infinite; }
 .fish-emblem .fe-lit { animation: fe-flare 1.7s ease-in-out infinite; }
 .fish-emblem .fe-heat { animation: fe-flare 3.1s ease-in-out infinite; }
+.fish-emblem .fe-cb { fill: url(#fe-coal); stroke: #0b0908; stroke-width: 0.7px; stroke-linejoin: round; }
+.fish-emblem .fe-hot { fill: url(#fe-coalhot); }
+.fish-emblem .fe-ash { fill: none; stroke: #c9c1b6; stroke-width: 1.2px; stroke-linecap: round; stroke-linejoin: round; opacity: 0.5; }
+.fish-emblem .fe-speck { fill: #ddd5ca; opacity: 0.45; }
+.fish-emblem .fe-facet { fill: #a39b92; opacity: 0.5; }
+.fish-emblem .fe-crack { fill: none; stroke: #050403; stroke-width: 1.1px; stroke-linecap: round; stroke-linejoin: round; }
+.fish-emblem .fe-glow { fill: none; stroke: #ff9d44; stroke-width: 0.6px; stroke-linecap: round; stroke-linejoin: round; }
+.fish-emblem .fe-end { fill: #4b4641; stroke: #8a8279; stroke-width: 0.5px; }
+.fish-emblem .fe-end.fe-heat { fill: #ff8a36; stroke: #ffc27a; }
 .fish-emblem .fe-eye-raw, .fish-emblem .fe-mouth-shut { opacity: calc(1 - var(--fe-cooked)); }
 .fish-emblem .fe-eye-done, .fish-emblem .fe-mouth-open { opacity: var(--fe-cooked); }
 .fish-emblem .fe-sea { animation: fe-sea 3s linear infinite; }
