@@ -147,9 +147,10 @@ type BinWays = { toBin: THREE.Vector3[]; mouths: Record<BinKind, THREE.Vector3>;
    * last stretch the one he's let fade on, as through the door) */
   homeFrom: (at: THREE.Vector3) => THREE.Vector3[]
   /** (item 1178) the dumpster: where he stands before its lid nearer the door, the point he faces, which lid it is, (item 1585) how far he
-   * steps in to it from there (the bar's units); each recycling bin (PET, cans, glass) where he stands before it and the point he faces; how
-   * far along the front a point is from the door's (its side away from the north wall -) */
-  dump: { stand: THREE.Vector3; face: THREE.Vector3; lid: number; step: number }; recycle: { stand: THREE.Vector3; face: THREE.Vector3 }[]
+   * steps in to it from there (the bar's units); each recycling bin (PET, cans, glass) where he stands before it and the point he faces,
+   * (item 1542) how far before its front that is (the bar's units: STAND_OFF, less where he's kept in on the earth); how far along the front
+   * a point is from the door's (its side away from the north wall -) */
+  dump: { stand: THREE.Vector3; face: THREE.Vector3; lid: number; step: number }; recycle: { stand: THREE.Vector3; face: THREE.Vector3; room: number }[]
   along: (p: THREE.Vector3) => number
   /** (item 1178) how high the ground is under a point: the room's floor, the genkan and the door's steps (genkanY), out on the earth */
   ground: (p: THREE.Vector3) => number }
@@ -626,7 +627,10 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     // stood to it there)
     const dumpOut = keptOut(lidAlong, dr.front + DUMP_OFF), stepIn = DUMP_IN * STAFF_SCALE
     const dump = { stand: pt(lidAlong, dumpOut), face: pt(lidAlong, dr.front - 0.3), lid, step: Math.max(0, Math.min(stepIn, dumpOut - (dr.front + DUMP_OFF - stepIn))) }
-    const recycle = recO.map((q) => { const r = reach(q as THREE.Object3D); return { stand: pt(r.mid, keptOut(r.mid, r.front + STAND_OFF)), face: pt(r.mid, r.front - 0.25) } })
+    const recycle = recO.map((q) => {
+      const r = reach(q as THREE.Object3D), out = keptOut(r.mid, r.front + STAND_OFF)
+      return { stand: pt(r.mid, out), face: pt(r.mid, r.front - 0.25), room: out - r.front }
+    })
     // (out from the bins the way he came in to them, through the gate, along the aisle to the door, out through it and down its steps; out
     // onto the earth to his lane along the front, along it to before the one he's going to; back from there the same way)
     const inside = narrow([...[...inner].reverse(), gateIn.clone(), gate.clone(), gateOut.clone(), gateLine.clone(), doorOf(counters), ...doorOutOf(counters)])
@@ -1051,6 +1055,10 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
             if (s.sortI + 1 < s.sort.length) { K.copy(SIDE_CARRY); R.copy(K) }
             else { show = false; L.lerpVectors(POCKET_AT, REST_L, e) }
         }
+        // (bent toward the bin no further than the room before it lets him: kept in on the earth before it (item 1585's keptOut), less; stood
+        // his whole STAND_OFF off, as it was. Kept in before the glass bin nearest the door and bent 0.3 to the bag at his side, his body
+        // went 6 cm into the bin's body's bounds (tests/e2e/_sort1542.mjs))
+        lean *= Math.max(0, Math.min(1, (w.recycle[ki]?.room ?? STAND_OFF) / STAND_OFF))
         // (the thing in his hand, from its draw out of the bag till it's let go of: squashed as it's crushed and staying so; a PET bottle's
         // cap on it till it's twisted off, then in his hand to his pocket. At his hand as the figure has it this frame (handNow), not where
         // it's sent; a glass bottle set in, between his two)
