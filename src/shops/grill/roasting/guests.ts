@@ -1,5 +1,6 @@
 import { type GuestKind } from '@/data/guests'
 import type { GuestView } from '@/game/types'
+import type { Face } from '@/game/guests/guestFace'
 import { GRILL_SEATS } from '@/shops/grill/bar'
 
 export type Guest = { id: number; orders: string[]; ate: string[]; eaten: number[]; since: number; state: GuestView['state']; seat: number
@@ -19,7 +20,9 @@ export type Guest = { id: number; orders: string[]; ate: string[]; eaten: number
   /** when they last began a piece off the fire (the soup or sake don't count: item 203): waiting on the rest of their order from then */
   lastAte?: number
   /** a takeaway or a delivery (game/takeout): not sat anywhere, their food packed at the plating place, carried out to them at the till */
-  takeout?: boolean }
+  takeout?: boolean
+  /** (item 1560) the face over their head as last reckoned (game/guests/guestFace), told on as it changes */
+  face?: Face | null }
 /** at most this many AI customers seated at once; one gives up after waiting this long with nothing to eat */
 export const MAX_SEATED = GRILL_SEATS.length
 /** who can come in as a couple: him, and her */

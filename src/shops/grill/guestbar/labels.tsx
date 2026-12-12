@@ -7,6 +7,7 @@ import { useFrame } from '@react-three/fiber'
 import { Html } from '@/scene/interact/Html'
 import * as THREE from 'three'
 import { MoodFace } from '@/ui/art/MoodFace'
+import type { Face } from '@/game/guests/guestFace'
 import { Glyph, StarIcon } from '@/ui/art/GameIcons'
 import { joySound, usePanelSound } from '@/ui/kit/uiSound'
 import { FolkFigure, folkSpec } from '@/scene/people/FolkFigure'
@@ -35,20 +36,20 @@ function Say({ text, who, heart, ms, pace, breath }: { text: string; who: string
 
 export const LABEL_STYLE = { pointerEvents: 'none' } as const
 export const LABEL_Z = [20, 10]
-/** a customer's rating at or over which they loved it (MoodFace's 超滿意), and what bursts out of their face then (item 209) */
-const LOVED_AT = 80
+/** what bursts out of their face as they love it (item 209; game/guests/guestFace's 'love') */
 const JOY_BITS = ['heart', 'star', 'heart', 'star', 'heart', 'star'] as const
 /** one customer's label over their head (what they're saying, or the dots while they wait; their face once they've eaten; their number): drawn
  * again only when one of those changes. Each is a page of its own (drei's Html renders its children into a root of their own), so drawn again
- * with every redraw of the bar, several times a second, every label was laid out again each time */
-export const GuestLabel = memo(function GuestLabel({ id, y, dots, rating, angry, partner, name, onEl, lang }: { id: number; y: number
-  dots: boolean; rating: number | null; angry: boolean; partner: boolean; name: string
+ * with every redraw of the bar, several times a second, every label was laid out again each time. Their face (item 1560): how their visit's
+ * going (game/guests/guestFace), a copy of it each face, so each new one pops in */
+export const GuestLabel = memo(function GuestLabel({ id, y, dots, rating, angry, face, partner, name, onEl, lang }: { id: number; y: number
+  dots: boolean; rating: number | null; angry: boolean; face: Face | null; partner: boolean; name: string
   onEl: (id: number, el: HTMLElement | null) => void; lang: Lang }) {
   // (what they're saying, read here from ui/speechStore: only this label drawn again as it changes, not the bar, nor the page)
   const say = useSaid(id)
   const at = useMemo(() => [0, y, 0] as [number, number, number], [y])
   // (loved it (item 209): a burst of hearts and stars out of their face as it shows, and a little bell's ding heard)
-  const loved = rating !== null && rating >= LOVED_AT && !angry
+  const loved = face === 'love'
   useEffect(() => { if (loved) joySound() }, [loved])
   return (
     <Html position={at} center zIndexRange={LABEL_Z} style={LABEL_STYLE}>
@@ -58,13 +59,29 @@ export const GuestLabel = memo(function GuestLabel({ id, y, dots, rating, angry,
             yellow, no number; nothing at all over someone just sitting there, not even their name) */}
         {say ? <Say key={say.key} text={say.text} who={name} heart={partner} ms={say.ms} pace={guestPace(id)} breath={guestBreath(id)} />
           : dots && <span className="g3-bubble"><b className="say-who">{partner && <i className="say-heart"><Glyph id="heart" size="0.9em" /></i>}{name}</b>…</span>}
-        {rating !== null && <MoodFace guest={{ rating, state: angry ? 'angry' : 'done' }} />}
+        {face && <MoodFace key={face} face={face} />}
         {rating === null && !angry && <CalmButton id={id} lang={lang} />}
         {loved && (
           <span className="boss-joy guest-joy" aria-hidden="true">
             {JOY_BITS.map((c, i) => <i key={i} className={`is-${c}`} style={{ '--i': i } as CSSProperties}>{c === 'star' ? <StarIcon size={17} /> : <Glyph id="heart" size={17} />}</i>)}
           </span>
         )}
+      </div>
+    </Html>
+  )
+})
+
+/** (items 1540, 1550) one waiting on the bench: only what they say, over their head (their word as they sit down to wait, a friend's hello
+ * and their talk, a start awake), nothing at all while they say nothing (no dots, no face, no button: they've no stool yet). Their words were
+ * said into the log alone before, with no bubble over the bench */
+export const BenchSay = memo(function BenchSay({ id, y, name }: { id: number; y: number; name: string }) {
+  const say = useSaid(id)
+  const at = useMemo(() => [0, y, 0] as [number, number, number], [y])
+  if (!say) return null
+  return (
+    <Html position={at} center zIndexRange={LABEL_Z} style={LABEL_STYLE}>
+      <div className="g3-label" data-who={`g${id}`}>
+        <Say key={say.key} text={say.text} who={name} ms={say.ms} pace={guestPace(id)} breath={guestBreath(id)} />
       </div>
     </Html>
   )
