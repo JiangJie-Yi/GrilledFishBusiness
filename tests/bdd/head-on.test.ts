@@ -4,8 +4,9 @@ import { BAR_APART } from '@/game/service/barWipe'
 import { headOnStep, sideKey, type Flat, type HeadOther, type HeadRoom, type HeadState, type HeadTune } from '@/game/staff/headOn'
 
 // (item 1510) Two of the staff passing each other, each stepping aside as GuestBar3D has them (game/staff/headOn), walked a frame at a time.
-// GuestBar3D's measures as they are (12-12): a body's width between two passing 0.36; out on the floor a step aside of 0.24 at most
-const TUNE: HeadTune = { r: 0.36, barApart: BAR_APART, ahead: 1.1, back: 0.3, stoodAhead: 0.6, stoodV: 0.3, most: 0.24, followSame: 0.3, tripAcross: 0.05, pastV: 1.6, pastEnd: 0.4 }
+// GuestBar3D's measures as they are (12-12): between two passing a drawn head across, 0.5 (item 1531; a body's width, 0.36, before); out on
+// the floor a step aside of 0.24 at most
+const TUNE: HeadTune = { r: 0.5, barApart: BAR_APART, ahead: 1.1, back: 0.3, stoodAhead: 0.6, stoodV: 0.3, most: 0.24, followSame: 0.3, tripAcross: 0.05, pastV: 1.6, pastEnd: 0.4 }
 /** out on the floor, room all round */
 const FLOOR: HeadRoom = { inKitchen: () => false, roomAt: () => true, aisleRoom: () => Infinity }
 /** in the kitchen, room all round */
@@ -29,8 +30,8 @@ function along(path: Flat[], d: number): { p: Flat; dir: Flat } {
   return { p: path[path.length - 1], dir: { x: 0, z: 1 } }
 }
 /** `seconds` of them going, a frame at a time: the ways, then each stepping aside (one stood (pace 0) doesn't); the nearest the first two's
- * middles came, and how far each stepped aside at the most */
-function go(ws: Walker[], room: HeadRoom, seconds: number) {
+ * middles came, and how far each stepped aside at the most; `each` told where they are every frame */
+function go(ws: Walker[], room: HeadRoom, seconds: number, each?: (ws: Walker[]) => void) {
   const others: HeadOther[] = ws.map((w) => ({ key: w.key, x: 0, z: 0, vx: 0, vz: 0, steps: w.steps, trip: false, bar: false }))
   const st: HeadState = { tick: 0, off: new Map(), stepped: new Map(), waits: new Map(), side: new Map(), others, n: others.length }
   let nearest = Infinity
@@ -50,6 +51,7 @@ function go(ws: Walker[], room: HeadRoom, seconds: number) {
       most[i] = Math.max(most[i], Math.hypot(o.x, o.z))
     })
     nearest = Math.min(nearest, Math.hypot(ws[0].at.x - ws[1].at.x, ws[0].at.z - ws[1].at.z))
+    each?.(ws)
   }
   return { nearest, most, st }
 }
@@ -91,5 +93,51 @@ feature('員工錯身時讓到不同的兩邊，身體不疊在一起', () => {
     then('倉儲一直走在自己的路上', () => expect(r.most[1]).toBeLessThan(1e-9))
     and('服務生讓到外場最多的 0.24 公尺', () => expect(r.most[0]).toBeCloseTo(TUNE.most, 6))
     and('錯身時兩人的中心至少隔 0.22 公尺', () => expect(r.nearest).toBeGreaterThanOrEqual(0.22))
+  })
+})
+
+/** (item 1538) in the kitchen, room only where `free` says (z across the way, which runs along x) */
+const kitchenWhere = (free: (z: number) => boolean): HeadRoom => ({ inKitchen: () => true, roomAt: (_x, z) => free(z), aisleRoom: () => Infinity })
+const east = (key: number, z = 0) => walker(key, [{ x: -3, z }, { x: 3, z }])
+const west = (key: number, z = 0) => walker(key, [{ x: 3, z }, { x: -3, z }])
+
+feature('廚房裡旁邊的空間不夠整個讓開時：讓到空間允許的最遠，不跨過擋著的東西（第 1538 項）', () => {
+  scenario('兩人在廚房裡正面相遇，兩邊都只剩 0.2 的空間（例如兩排櫃子之間）：各讓到約 0.2，錯身時中心隔約 0.4', ({ when, then, and }) => {
+    let r = go([], KITCHEN, 0)
+    when('一個往東、一個往西，走在同一條線上', () => { r = go([east(0), west(1)], kitchenWhere((z) => Math.abs(z) <= 0.2), 5) })
+    then('兩人各讓了約 0.2（以前每次對半找，只讓 0.125），沒有讓出空間外', () => {
+      for (const m of r.most) { expect(m).toBeGreaterThan(0.18); expect(m).toBeLessThanOrEqual(0.2 + 1e-9) }
+    })
+    and('錯身時兩人的中心至少隔 0.36（以前只隔約 0.25）', () => expect(r.nearest).toBeGreaterThanOrEqual(0.36))
+  })
+
+  scenario('旁邊的空間從 0.05 到 0.40 每一公分：每一種都讓到該讓的量與空間較小的那個，差不到 2 公分', ({ when, then }) => {
+    const short: string[] = []
+    when('兩人在每一種寬度的廚房走道裡正面錯身', () => {
+      for (let c = 5; c <= 40; c++) {
+        const w = c / 100, r = go([east(0), west(1)], kitchenWhere((z) => Math.abs(z) <= w), 5), want = Math.min(TUNE.r / 2, w)
+        r.most.forEach((m, i) => { if (m < want - 0.02 || m > w + 1e-9) short.push(`${w.toFixed(2)}: ${i} ${m.toFixed(3)}`) })
+      }
+    })
+    then('沒有一種讓得太少或讓到空間外', () => expect(short).toEqual([]))
+  })
+
+  scenario('站著的人旁邊隔著一個擋著的東西（離他 0.15～0.35 擋住，再過去才是空的）：走過去的人讓到擋著的東西前面，不穿過它讓到另一邊', ({ when, then, and }) => {
+    let r = go([], KITCHEN, 0)
+    const into: number[] = []
+    when('服務生站著不動，二廚從他前面幾乎正對著走過來', () => {
+      r = go([walker(0, [{ x: 0, z: 0 }, { x: 0, z: 0 }], { pace: 0 }), east(1, 0.03)], kitchenWhere((z) => Math.abs(z) <= 0.15 || Math.abs(z) >= 0.35), 5,
+        (ws) => { const z = Math.abs(ws[1].at.z); if (z > 0.15 + 1e-9 && z < 0.35) into.push(z) })
+    })
+    then('二廚一格都沒有走進擋著的東西', () => expect(into).toEqual([]))
+    and('他還是讓了，讓到擋著的東西前面（從他的路線 0.03 讓出約 0.11）', () => expect(r.most[1]).toBeGreaterThan(0.1))
+  })
+
+  scenario('正對著站著的人：右邊有 0.4 的空間、左邊只有 0.15，讓到空間多的右邊（以前右邊不夠整個讓就換到左邊，只讓 0.125）', ({ when, then }) => {
+    let r = go([], KITCHEN, 0)
+    when('服務生站著不動，二廚從正前方走過來（往東走，右手邊是 -z）', () => {
+      r = go([walker(0, [{ x: 0, z: 0 }, { x: 0, z: 0 }], { pace: 0 }), east(1)], kitchenWhere((z) => z >= -0.4 && z <= 0.15), 5)
+    })
+    then('二廚往右讓了約 0.4', () => { expect(r.most[1]).toBeGreaterThan(0.38); expect(r.st.side.get(sideKey(1, 0))?.z).toBeLessThan(0) })
   })
 })
