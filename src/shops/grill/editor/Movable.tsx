@@ -61,6 +61,27 @@ const EDGE: Record<Look, THREE.LineBasicMaterial> = { idle: lineMat('#5fb4ff', 0
 // (their program made as the shop loads, not in the frame G is pressed: one box's lines handed to the prewarm)
 warmLater(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(0.1, 0.1, 0.1)), EDGE.idle))
 
+/** (item 1534) a mesh's points the editor measures it by (its box's lines, its measure, its footprint), in `mat`'s frame: every `step`th of
+ * its own, each handed to `each` (in `v`, the caller's to copy). The room's merge (scene/render/WorldBatch's, userData.worldBatch) lets its
+ * positions go once they're on the graphics card (item 1520): its box's eight corners then, worked out before they went. Read, they threw
+ * (21:43 on the owner's dev page, picking a piece in developer mode over and over: its box never drawn, its handles left where they were) */
+function meshPoints(m: THREE.Mesh, mat: THREE.Matrix4, step: number, v: THREE.Vector3, each: (v: THREE.Vector3) => void) {
+  const pos = m.geometry.getAttribute('position') as THREE.BufferAttribute | THREE.InterleavedBufferAttribute | undefined
+  if (!pos) return
+  if (pos.array) {
+    for (let i = 0; i < pos.count; i += step) each(v.fromBufferAttribute(pos, i).applyMatrix4(mat))
+    return
+  }
+  const bb = m.geometry.boundingBox
+  if (!bb) return
+  for (let i = 0; i < 8; i++) each(v.set(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).applyMatrix4(mat))
+}
+/** how many points meshPoints hands on for it, all of them (its box's corners, its positions let go) */
+const pointCount = (m: THREE.Mesh) => {
+  const pos = m.geometry.getAttribute('position') as THREE.BufferAttribute | THREE.InterleavedBufferAttribute | undefined
+  return !pos ? 0 : pos.array ? pos.count : m.geometry.boundingBox ? 8 : 0
+}
+
 /** `yaw`: the turn inside it its object axes go by (Movable's inYaw); the box is squared to it, so it sits on the piece as its handles do
  * (the owner's: a turned piece's box stood square to the room, swollen round it) */
 export function useEditBox(root: { current: THREE.Object3D | null }, on: boolean, look: Look, ready = true, yaw: number | null = null) {
@@ -83,11 +104,10 @@ export function useEditBox(root: { current: THREE.Object3D | null }, on: boolean
         const mats = Array.isArray(m.material) ? m.material : [m.material]
         if (mats.every((x) => x.side === THREE.BackSide)) return
         if (!m.userData.proxy && mats.every((x) => !x.visible || x.opacity <= 0.02 || !x.colorWrite || x.blending === THREE.AdditiveBlending || (x.transparent && !x.depthWrite))) return
-        const pos = m.geometry.getAttribute('position')
-        if (!pos) return
+        const n = pointCount(m)
+        if (!n) return
         const mat = new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)
-        const step = Math.max(1, Math.ceil(pos.count / 1500))
-        for (let i = 0; i < pos.count; i += step) pts.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(mat))
+        meshPoints(m, mat, Math.max(1, Math.ceil(n / 1500)), new THREE.Vector3(), (v) => { pts.push(v.clone()) })
       })
       if (!pts.length) return
       // (turned about the vertical to whichever angle fits it tightest: a piece set at a slant gets a box at the same slant; but square to the
@@ -941,16 +961,15 @@ export function Movable({ id, label, children, baseScale = 1, baseTurn = [0, 0, 
       // (nor the ink outlines (back faces drawn a little larger), nor decals and glows laid over a surface (clear, no depth write): they'd only fatten the box)
       // (an edit proxy's unseen box is the piece, though)
       if (!m.userData.proxy && mats.every((x) => !x.visible || x.opacity <= 0.02 || !x.colorWrite || x.blending === THREE.AdditiveBlending || x.side === THREE.BackSide || (x.transparent && !x.depthWrite))) return
-      const pos = m.geometry.getAttribute('position')
-      if (!pos) return
+      const n = pointCount(m)
+      if (!n) return
       const mat = new THREE.Matrix4().multiplyMatrices(toInner, m.matrixWorld)
-      // (the model's own vertices, not its bounding box's corners: a tilted or round piece fits snugly; a big mesh is sampled)
-      const stride = Math.max(1, Math.ceil(pos.count / 1500))
-      for (let i = 0; i < pos.count; i += stride) {
-        const v = new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(mat)
-        pts.push(v)
+      // (the model's own vertices, not its bounding box's corners: a tilted or round piece fits snugly; a big mesh is sampled; the room's
+      // merge's corners, its own let go (meshPoints))
+      meshPoints(m, mat, Math.max(1, Math.ceil(n / 1500)), new THREE.Vector3(), (v) => {
+        pts.push(v.clone())
         yMin = Math.min(yMin, v.y); yMax = Math.max(yMax, v.y)
-      }
+      })
     })
     if (!pts.length) return { c: [0, 0.3, 0] as V3, s: [0.5, 0.6, 0.5] as V3, yaw: 0, theta: 0, y0: 0, empty: true }
     // (the box is squared to the room, like the gates' and the cats' stand: turned about the vertical to the bar's own direction, whatever
@@ -1106,16 +1125,15 @@ export function Movable({ id, label, children, baseScale = 1, baseTurn = [0, 0, 
       if (!m.userData.proxy) for (let o: THREE.Object3D | null = m; o && o !== inn; o = o.parent) if (!o.visible) return
       const mats = Array.isArray(m.material) ? m.material : [m.material]
       if (!m.userData.proxy && mats.every((x) => !x.visible || x.opacity <= 0.02 || !x.colorWrite || x.blending === THREE.AdditiveBlending || x.side === THREE.BackSide || (x.transparent && !x.depthWrite))) return
-      if (m.geometry.getAttribute('position')) meshes.push(m)
+      if (pointCount(m)) meshes.push(m)
     })
-    const total = meshes.reduce((n, m) => n + m.geometry.getAttribute('position').count, 0)
+    const total = meshes.reduce((n, m) => n + pointCount(m), 0)
     if (!total) return null
     // (a few hundred of its points are enough to tell how it lies)
     const stride = Math.max(1, Math.ceil(total / 600))
     for (const m of meshes) {
-      const pos = m.geometry.getAttribute('position')
       mat.multiplyMatrices(toInner, m.matrixWorld)
-      for (let i = 0; i < pos.count; i += stride) { v.fromBufferAttribute(pos, i).applyMatrix4(mat); xs.push(v.x); zs.push(v.z) }
+      meshPoints(m, mat, stride, v, (p) => { xs.push(p.x); zs.push(p.z) })
     }
     const area = (a: number) => {
       const c = Math.cos(a), s = Math.sin(a)
