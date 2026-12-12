@@ -13,3 +13,8 @@ export const showsProgress = (m: KitchenMode) => m === 'research'
 export const showsStockFridge = (m: KitchenMode) => m === 'research'
 /** whether the view is held at camera 1: in research, unless the owner is editing the room (which needs a free view) */
 export const holdsCameraOne = (m: KitchenMode, editing: boolean) => m === 'research' && !editing
+/** (item 1563, the owner's 「火侯不建了?」 at the grill's view with the shop open) whether the fire's gauge is at the top left: at the grill's
+ * view, by hand (research) and open (service) alike (open, it's the shop's own fire, the one the crew minds); never off the grill's view */
+export const showsFireGauge = (m: KitchenMode, atGrill: boolean) => atGrill && m !== 'free'
+/** (item 1563) whether the gauge asks for the coals to be tapped (charcoal put on by hand): in research only; open, the crew puts it on */
+export const fireByHand = (m: KitchenMode) => m === 'research'

@@ -1,5 +1,5 @@
 // (item 1140: out of App.tsx) the panels: research, the hand, the fridge and its stock tab, the speed and edit mode
-import { modeOf } from '@/game/kitchen/mode'
+import { modeOf, showsFireGauge } from '@/game/kitchen/mode'
 import { DISHES } from '@/data/menu'
 import { useState, useRef, useEffect, useSyncExternalStore } from 'react'
 import type { StockTab } from '@/shops/grill/stock/StockPanel'
@@ -18,8 +18,9 @@ export function usePanels(viewCore: ViewCore, shopCore: ShopCore, kitchenCore: K
   // hand; any other view leaves it, and so does opening the shop
   const research = !ai && view === 'grill'
   const hand = modeOf(ai, research) === 'research'
-  // (what's at the top left over the buttons: the grill's fire at its own view, the owner's hunger on his; none of either, the buttons go up)
-  const showFire = research && DISHES[active].heat === 'fire'
+  // (what's at the top left over the buttons: the grill's fire at its own view (item 1563: open too, only to be read: it was by hand only, from
+  // e8e9e163), the owner's hunger on his; none of either, the buttons go up)
+  const showFire = showsFireGauge(modeOf(ai, research), view === 'grill') && DISHES[active].heat === 'fire'
   const showFull = view === 'boss'
   const hudRows = (showFire ? 1 : 0) + (showFull ? 1 : 0)
   // (the stock panel (庫存), opened and shut by the little fridge top right at any time, on one of its tabs)
