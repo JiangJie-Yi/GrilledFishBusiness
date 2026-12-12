@@ -187,6 +187,12 @@ export function nextBossLine(s: BossSituation, last: number | null, r: number, n
   return -1
 }
 
+/** (item 1580) whether one of this time's lines that has him go and do something is due just now (all its `when` so): said even from over
+ * his order book or his phone (Boss's muttering otherwise waits for them, what he reads off them being what he says then), him looking up
+ * from it. Of an afternoon with his crew in he's at his book some 24 seconds of every 29 (bossChores' shutAct), and 「等一下來洗米。」 waited
+ * the hour and a half out behind it, never said (tests/e2e/_rice1580.mjs) */
+export const doesLineDue = (s: BossSituation, now: BossNow) => BOSS_LINES[s].some((l) => !!l.does && bossLineFits(l, now))
+
 export const bossLineText = (s: BossSituation, i: number, lang: Lang) => {
   const l = BOSS_LINES[s][i]
   return lang === 'ja' ? l.ja : lang === 'en' ? l.en : l.zh

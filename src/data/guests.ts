@@ -10,6 +10,8 @@ export type GuestKind =
   | 'delinquent' | 'bosozoku' | 'foreignTourist' | 'civilServant' | 'maidCoser' | 'gyaru'
   // (item 377, the owner's 「客人的種類需要多一點」: the early evening's mothers, the night's and the dawn's working people)
   | 'housewife' | 'taxiDriver' | 'nurse' | 'constructionWorker' | 'marketWorker' | 'bandman' | 'offShiftChef'
+  // (item 1567, the owner's 「我需要有阿嬤頭髮造型的客人」: the Taiwanese grandmother, her set perm, her flowered blouse, her 茄芷袋)
+  | 'ama'
 
 /** who they are, and how often they come in (the weights against each other: the rough lot only now and then), grouped as the owner set
  * them out */
@@ -26,7 +28,10 @@ export const KINDS: { kind: GuestKind; zh: string; ja: string; en: string; weigh
   // (the neighbourhood, the elderly)
   { kind: 'uncle', zh: '中年大叔', ja: 'おじさん', en: 'Middle-aged Regular', weight: 10 },
   { kind: 'grandpa', zh: '老爺爺', ja: 'おじいちゃん', en: 'Elderly Gentleman', weight: 10 },
-  { kind: 'grandma', zh: '老奶奶', ja: 'おばあちゃん', en: 'Elderly Lady', weight: 10 },
+  // (item 1567: the Taiwanese grandmother right after her, the old lady's weight halved between them: so the old ladies come in as often as
+  // they did, and every other number's kind is as it was (kindOf walks the weights in this order): a regular's the same one they were)
+  { kind: 'grandma', zh: '老奶奶', ja: 'おばあちゃん', en: 'Elderly Lady', weight: 5 },
+  { kind: 'ama', zh: '阿嬤', ja: '台湾のおばあちゃん', en: 'Taiwanese Grandma', weight: 5 },
   // (a style of their own)
   { kind: 'yukataLady', zh: '大和撫子', ja: 'やまとなでしこ', en: 'Lady in Yukata', weight: 10 },
   { kind: 'foreignTourist', zh: '外國觀光客', ja: '外国人観光客', en: 'Foreign Tourist', weight: 6 },
@@ -113,6 +118,8 @@ export const CROWD: Record<GuestKind, readonly [number, number, number, number, 
   uncle: [0.7, 1.0, 1.5, 1.2, 0.6, 0.3],
   grandpa: [2.0, 0.8, 0.1, 0, 0, 0],
   grandma: [2.0, 0.8, 0.1, 0, 0, 0],
+  // (item 1567: in after the market, with a grandchild from school as often as not, and at dinner a little more than the old lady)
+  ama: [2.2, 1.0, 0.1, 0, 0, 0],
   yukataLady: [0.6, 1.3, 1.4, 0.4, 0, 0],
   foreignTourist: [1.0, 1.2, 1.2, 0.8, 0.3, 0.3],
   gyaru: [0.6, 0.8, 1.5, 1.8, 1.2, 0.3],
@@ -133,6 +140,7 @@ export const CROWD: Record<GuestKind, readonly [number, number, number, number, 
  * after half past nine */
 export const CURFEW: Partial<Record<GuestKind, number>> = {
   kid: 19 * 60 + 30, schoolboy: 22 * 60, schoolgirl: 22 * 60, grandpa: 21 * 60 + 30, grandma: 21 * 60 + 30, housewife: 21 * 60 + 30,
+  ama: 21 * 60 + 30,
 }
 const PART_INDEX = Object.fromEntries(CROWD_PARTS.map((p, i) => [p.part, i])) as Record<CrowdPart, number>
 const PART_MAX = CROWD_PARTS.map((_, i) => Math.max(...Object.values(CROWD).map((w) => w[i])))
@@ -156,7 +164,7 @@ export function comesAt(id: number, minute: number) {
   return (((h ^ (h >>> 13)) >>> 0) % 1000) / 1000 < w / PART_MAX[i]
 }
 /** who comes in with a child in the early evening and at dinner (a parent, a grandparent), instead of as a couple */
-export const WITH_CHILD: ReadonlySet<GuestKind> = new Set(['housewife', 'salaryman', 'officeLady', 'grandpa', 'grandma', 'uncle', 'civilServant'])
+export const WITH_CHILD: ReadonlySet<GuestKind> = new Set(['housewife', 'salaryman', 'officeLady', 'grandpa', 'grandma', 'uncle', 'civilServant', 'ama'])
 /** how many of the pairs coming in now are a grown-up and a child rather than a couple: after school 60%, at dinner 40%, later none */
 export const familyShare = (minute: number) => {
   const p = crowdPart(minute)

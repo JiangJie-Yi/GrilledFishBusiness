@@ -1,23 +1,42 @@
+import { pullOf } from '@/data/appeal'
+
 /**
  * What a customer picks off the menu (item 203: two picks at random, and with those two sold out (or the fire full) they went out with
  * "nothing to be had", one star, though the menu still had dishes to be had): each of the `n` dishes they want is one at random among those
  * not yet found unavailable to them, tried (`tryOne` orders it, true if it could be had) till one can be had or none is left; one found
  * unavailable isn't tried again for them. The same dish can be had twice.
+ * (item 1594) Each drawn by its `pull` (data/appeal: the fish more than an ordinary dish, the potatoes in between); all alike, as before,
+ * without one.
  */
-export const pickOrders = <T>(menu: readonly T[], n: number, tryOne: (t: T) => boolean, rand: () => number = Math.random): T[] => {
+export const pickOrders = <T>(menu: readonly T[], n: number, tryOne: (t: T) => boolean, rand: () => number = Math.random,
+  pull: (t: T) => number = () => 1): T[] => {
   const got: T[] = []
   const off = new Set<T>()
   for (let j = 0; j < n; j++) {
     for (;;) {
       const open = menu.filter((t) => !off.has(t))
       if (!open.length) return got
-      const t = open[Math.min(open.length - 1, Math.floor(rand() * open.length))]
+      const t = drawn(open, pull, rand())
       if (tryOne(t)) { got.push(t); break }
       off.add(t)
     }
   }
   return got
 }
+/** the one a roll `r` (0..1) lands on, each its `pull`'s share of the way (all alike: the `r`-th of them, as before) */
+const drawn = <T>(list: readonly T[], pull: (t: T) => number, r: number): T => {
+  let total = 0
+  for (const t of list) total += Math.max(0, pull(t))
+  if (!(total > 0)) return list[Math.min(list.length - 1, Math.floor(r * list.length))]
+  let x = r * total
+  for (const t of list) {
+    x -= Math.max(0, pull(t))
+    if (x < 0) return t
+  }
+  return list[list.length - 1]
+}
+/** (item 1594) how much a dish on the menu draws a pick: its food's pull, a set's its fish's (the most of its parts') */
+export const entryPull = (e: { parts: readonly { id: string }[] }) => e.parts.reduce((n, p, i) => (i ? Math.max(n, pullOf(p.id)) : pullOf(p.id)), 1)
 
 /**
  * How the price puts a customer off (item 210: whatever was asked was paid, a dish at any price ordered as often): at the dish's going price

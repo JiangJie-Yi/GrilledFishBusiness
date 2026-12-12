@@ -147,9 +147,10 @@ type BinWays = { toBin: THREE.Vector3[]; mouths: Record<BinKind, THREE.Vector3>;
    * last stretch the one he's let fade on, as through the door) */
   homeFrom: (at: THREE.Vector3) => THREE.Vector3[]
   /** (item 1178) the dumpster: where he stands before its lid nearer the door, the point he faces, which lid it is, (item 1585) how far he
-   * steps in to it from there (the bar's units); each recycling bin (PET, cans, glass) where he stands before it and the point he faces; how
-   * far along the front a point is from the door's (its side away from the north wall -) */
-  dump: { stand: THREE.Vector3; face: THREE.Vector3; lid: number; step: number }; recycle: { stand: THREE.Vector3; face: THREE.Vector3 }[]
+   * steps in to it from there (the bar's units); each recycling bin (PET, cans, glass) where he stands before it and the point he faces,
+   * (item 1542) how far before its front that is (the bar's units: STAND_OFF, less where he's kept in on the earth); how far along the front
+   * a point is from the door's (its side away from the north wall -) */
+  dump: { stand: THREE.Vector3; face: THREE.Vector3; lid: number; step: number }; recycle: { stand: THREE.Vector3; face: THREE.Vector3; room: number }[]
   along: (p: THREE.Vector3) => number
   /** (item 1178) how high the ground is under a point: the room's floor, the genkan and the door's steps (genkanY), out on the earth */
   ground: (p: THREE.Vector3) => number }
@@ -195,9 +196,12 @@ const POCKET_AT = new THREE.Vector3(-0.31, 0.3, 0.1)
  * of it GRIP off its middle): his arm clear of the rim on the way */
 const BAG_DOWN = new THREE.Vector3(0.4, 0, 0.22), LOOK_AT = new THREE.Vector3(0.05, 0.48, 0.3), FOLD_AT = new THREE.Vector3(0, 0.44, 0.3)
 const AIM_IN = 0.45, LET_OVER = 0.12, GLASS_OVER = 0.05, GRIP = 0.04
-/** (item 1542) the bag's knot as he comes up to the first bin, drawn in from before him (CARRY_AT) to his +x side: he stands STAND_OFF before
- * the bin, its front 0.4 of his measure off, and carried 0.45 out the bag and his hands were 5 cm into it; here the bag's past his round body */
-const SIDE_CARRY = new THREE.Vector3(0.28, 0.42, 0.3)
+/** (item 1542) the bag's knot as he comes up to the first bin, drawn in from before him (CARRY_AT) to his +x side, and as it's carried on
+ * from bin to bin in his +x hand: straight over where it's set down (BAG_DOWN), past his round body and short of the bins' fronts. He stands
+ * STAND_OFF before a bin, its front 0.4 of his measure off: carried 0.45 out the bag and his hands were 5 cm into it; at 0.3 (and his +x
+ * hand's ONE_AT, 0.42, from bin to bin) the bag's swell was up to 15 cm into a bin's body as he stepped along to it, took it up and set it
+ * down (tests/e2e/_sort1542.mjs, outside git, every vertex of the bag) */
+const SIDE_CARRY = new THREE.Vector3(0.4, 0.42, 0.22)
 /** (item 1542) over how much of the last of his way to the first bin (along it, as STAND_OFF) the bag's drawn in from before him to his side
  * (SIDE_CARRY): it's there as he stops. Drawn in only once he'd stopped (sortBeats' 'step'), the frame he stopped it was still 0.45 out, the
  * bag and both his hands 5.5 cm into the bin's front (tests/e2e/_sort1542.mjs, outside git) */
@@ -623,7 +627,10 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     // stood to it there)
     const dumpOut = keptOut(lidAlong, dr.front + DUMP_OFF), stepIn = DUMP_IN * STAFF_SCALE
     const dump = { stand: pt(lidAlong, dumpOut), face: pt(lidAlong, dr.front - 0.3), lid, step: Math.max(0, Math.min(stepIn, dumpOut - (dr.front + DUMP_OFF - stepIn))) }
-    const recycle = recO.map((q) => { const r = reach(q as THREE.Object3D); return { stand: pt(r.mid, keptOut(r.mid, r.front + STAND_OFF)), face: pt(r.mid, r.front - 0.25) } })
+    const recycle = recO.map((q) => {
+      const r = reach(q as THREE.Object3D), out = keptOut(r.mid, r.front + STAND_OFF)
+      return { stand: pt(r.mid, out), face: pt(r.mid, r.front - 0.25), room: out - r.front }
+    })
     // (out from the bins the way he came in to them, through the gate, along the aisle to the door, out through it and down its steps; out
     // onto the earth to his lane along the front, along it to before the one he's going to; back from there the same way)
     const inside = narrow([...[...inner].reverse(), gateIn.clone(), gate.clone(), gateOut.clone(), gateLine.clone(), doorOf(counters), ...doorOutOf(counters)])
@@ -805,11 +812,15 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       const sw = carrySwing(ud.stepPh ?? 0, ud.walkK ?? 0, B.sw)
       setV(K, sw.knot)
       turnX = sw.turnX; turnZ = sw.turnZ
+      let one = 0
       if (c.which !== 'rubbish') {
         const k = easeK(1 - (s.len - s.d) / SIDE_IN)
         K.lerp(SIDE_CARRY, k); turnX *= 1 - k; turnZ *= 1 - k
+        one = easeK(2 * k - 1)
       }
       atKnot(K)
+      // (to his side in his +x hand alone, the other let go of it: in both there, his -x arm reached across his middle)
+      if (one > 0) { L.lerp(REST_L, one); R.lerp(K, one) }
       put = true
     } else if (s.phase === 'work' && s.leg === 1 && c.which === 'rubbish') {
       // ---- into the dumpster, its lid held up over his head (game/staff/binRound's DUMP)
@@ -910,19 +921,15 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         K.copy(down)
         switch (b.name) {
           case 'step':
-            // (carried in from the sink in both hands and drawn in to his +x side over the last of the way there (SIDE_IN), clear of the bin's
-            // front (SIDE_CARRY): held there as he settles; to the next bin by its knot in his +x hand)
-            if (first) {
-              K.copy(SIDE_CARRY)
-              atKnot(K)
-            } else { setV(K, ONE_AT); R.copy(K) }
+            // (carried in from the sink in both hands and drawn in to his +x side in that hand over the last of the way there (SIDE_IN): held
+            // there as he settles; to the next bin so too, clear of the bins' fronts (SIDE_CARRY))
+            K.copy(SIDE_CARRY); R.copy(K)
             break
           case 'down':
-            // (set down on its foot at his side, bent to it)
-            if (first) K.copy(SIDE_CARRY).lerp(down, e)
-            else K.set(ONE_AT[0], ONE_AT[1], ONE_AT[2]).lerp(down, e)
-            if (first) atKnot(K)
-            else R.copy(K)
+            // (set down on its foot at his side, straight down, bent to it; at the first his other hand to its knot, to open its neck)
+            K.copy(SIDE_CARRY).lerp(down, e)
+            R.copy(K)
+            if (first) L.lerp(B.A.set(K.x - KNOT_HALF, K.y, K.z), e)
             lean = 0.3 * e
             if (came(t, dt, at(0.8))) bagRustle(o.localToWorld(B.q.copy(K)), 0.5)
             break
@@ -1019,7 +1026,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
           case 'up':
             // (bent to the bag, taken up by its knot in his +x hand to carry to the next bin)
             if (b.k < 0.35) { R.lerpVectors(REST_R, down, easeK(b.k / 0.35)); lean = 0.06 + 0.24 * easeK(b.k / 0.35) }
-            else { K.lerp(B.A.set(ONE_AT[0], ONE_AT[1], ONE_AT[2]), easeK((b.k - 0.35) / 0.65)); R.copy(K); lean = 0.3 * (1 - easeK((b.k - 0.35) / 0.65)) }
+            else { K.lerp(SIDE_CARRY, easeK((b.k - 0.35) / 0.65)); R.copy(K); lean = 0.3 * (1 - easeK((b.k - 0.35) / 0.65)) }
             overArc(L, lidL, REST_L, b.k / 0.4, false)
             break
           case 'fold': {
@@ -1045,9 +1052,13 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
           }
           default:
             // ('done': carried on to the next bin, or the bag pocketed and his hand back from his pocket)
-            if (s.sortI + 1 < s.sort.length) { setV(K, ONE_AT); R.copy(K) }
+            if (s.sortI + 1 < s.sort.length) { K.copy(SIDE_CARRY); R.copy(K) }
             else { show = false; L.lerpVectors(POCKET_AT, REST_L, e) }
         }
+        // (bent toward the bin no further than the room before it lets him: kept in on the earth before it (item 1585's keptOut), less; stood
+        // his whole STAND_OFF off, as it was. Kept in before the glass bin nearest the door and bent 0.3 to the bag at his side, his body
+        // went 6 cm into the bin's body's bounds (tests/e2e/_sort1542.mjs))
+        lean *= Math.max(0, Math.min(1, (w.recycle[ki]?.room ?? STAND_OFF) / STAND_OFF))
         // (the thing in his hand, from its draw out of the bag till it's let go of: squashed as it's crushed and staying so; a PET bottle's
         // cap on it till it's twisted off, then in his hand to his pocket. At his hand as the figure has it this frame (handNow), not where
         // it's sent; a glass bottle set in, between his two)
