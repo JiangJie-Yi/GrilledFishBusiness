@@ -26,7 +26,7 @@ import { Movable } from '@/shops/grill/editor/Movable'
 import { getEdit } from '@/shops/grill/edit'
 import { changeOf, CoinPile, CoinStack, isNote, NoteStack, type CoinKind, type Note } from '@/shops/grill/till/Cash'
 import { CHANGE_SLIP_STEPS, CHANGE_STEPS, newTrayNow, NOTE_STEPS, takeOut, trayAt, trayBeats, type Denom, type TrayNow } from '@/game/money/till'
-import { CARD_DONE, CARD_OK, CARD_TAP, cardAt, FEED_K, fedOut, invoiceOf, lastRung, newScanNow, PAY_TAP, RING_MOST, ringGo, RUNG_K, scanAt, SLIP_STEPS, takesUp, TORN_K } from '@/game/money/invoice'
+import { CARD_DONE, CARD_OK, CARD_TAP, CARRIER, cardAt, FEED_K, fedOut, invoiceOf, lastRung, newScanNow, PAY_TAP, RING_MOST, ringGo, RUNG_K, scanAt, SLIP_STEPS, takesUp, TORN_K } from '@/game/money/invoice'
 import { LATE_GRIPE, TILL_CASH, TILL_STATE, POINTER_HINT, tipOver, PAY_REACH, PAY_HANDS, TILL_COUNT, TILL_PREP } from '@/shops/grill/bar'
 import { COUNTER_REST, COUNTER_WHO, PAYING, payingTimes, slipOff, STOOL_HANDS, stoolIn } from '@/shops/grill/till/paying'
 import { bagOf, TILL_FRAME } from '@/shops/grill/till/bagOver'
@@ -1099,6 +1099,11 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
       if (sp.cut < 1) { sp.cut = Math.min(1, sp.cut + tick(delta) / SPELL_CUT); CASH_A.lerpVectors(sp.last, CASH_A, smooth(0, 1, sp.cut)) }
     } else sp.cut = 1
     if (hands.on) { root!.localToWorld(hands.right.copy(CASH_A)); root!.localToWorld(hands.left.copy(CASH_B)) }
+    // (item 1545: both her hands idle at it just now, the bill rung up (her working hand back from the keys or the screen, her other off the
+    // subtotal key) and their money not out yet (a card: before her hand goes to the screen again as it's read): a call that's rung on may be
+    // taken up meanwhile, the payment held the moment it takes (till/phoneState's busy call))
+    PAYING.still = !!tn && (card ? u > RING_BACK + 0.01 && k < CARD_TAP - 0.09
+      : u > Math.max(RUNG_K + 0.09, PAYING.carrier ? CARRIER.home + 0.01 : 0) && k < PT.payIn - 0.09)
     if (root) for (const s of COUNTER_SEATS) {
       const his = COUNTER_WHO[s] === 'owner', right = his ? HIS_REST[s].right : COUNTER[s].ready, left = his ? HIS_REST[s].left : COUNTER[s].other, to = COUNTER_REST[s]
       root.localToWorld(to.right.set(right[0], top + right[1], right[2]))

@@ -24,6 +24,8 @@ import * as THREE from 'three'
 import { glowOnly } from '@/scene/interact/hoverGlow'
 import { canCookByHand, modeOf, showsProgress } from '@/game/kitchen/mode'
 import { FLOWS, hourGap, wantOf, type FlowKind } from '@/game/guests/flow'
+import { REGULARS_DAY } from '@/game/guests/acquaint'
+import { wakeFirst } from '@/game/guests/benchDoze'
 import { businessDay, flowFor, rainAt, showerGap, weatherOf } from '@/game/world/weather'
 import { CROWD_ALL, crowdCap, crowdMask, mayComeIn, type CrowdIn } from '@/game/guests/crowdCap'
 import { setCrowdNow } from '@/ui/kit/crowdStore'
@@ -1819,6 +1821,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (by the day's weather (item 623, game/weather): a rain day's trade the rainy one, a dry day's never)
     const c = getClock()
     flow.current = flowFor(OPENINGS.n++, weatherOf(businessDay(c.day, c.minute)).sky)
+    // (item 1540: a day of regulars, more of those waiting on the bench know each other)
+    REGULARS_DAY.on = flow.current === 'regulars'
     openedAt.current = guestTime.current
     const t = window.setTimeout(() => onSay?.('chef', FLOWS[flow.current].say[lang]), 1500)
     return () => window.clearTimeout(t)
@@ -2550,7 +2554,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           if (waitedOut) onVisit?.({ id, taste: null, waited: Math.round(waited), walkedOut: true, gripes: ['wait'] })
         }
       }
-      if (seat !== undefined && BENCH.ids.length && onOrder && !SHOP.closing && !LAST_CALL.on) {
+      // (item 1550: the first in line asleep there woken first (guestbar/benchLife), and called once they're up, a round or two on)
+      if (seat !== undefined && BENCH.ids.length && onOrder && !SHOP.closing && !LAST_CALL.on && !wakeFirst(BENCH.ids[0], performance.now())) {
         const id = BENCH.ids.shift()!
         BENCH.since.delete(id)
         const want = Math.max(1, wantOf(flow.current, Math.random(), Math.random())) + (blessed && Math.random() < 0.6 ? 1 : 0) + (LATE.on && Math.random() < LATE_MORE ? 1 : 0)
