@@ -4,8 +4,8 @@
  * its edge a ragged ring of blurred blobs that looked like shadows on the ground). As round a real shop:
  *
  * - a bed of river gravel (玉砂利) before the door only (item 741, the owner's 「石子地就幫我做門前有就好，其它拿掉」: it ran GRAVEL_W 0.36 wide
- *   all round the building's foot as well), the steps' width and a little, out to the street (the stone steps standing in it; the door's
- *   bamboo's pot on the earth past the building's corner, item 1049);
+ *   all round the building's foot as well), the steps' width and a little, out to the street (the stone steps standing in it), run on
+ *   along the front to the building's corner (item 1011) and past the door's bamboo's pot at its other end (item 1548: the pot on it);
  * - a curb (縁石) of low granite stones along the bed's outer edge, each its own length, height and grey, their corners closed;
  * - stepping stones (飛び石) from the steps' foot out over the bed and the curb to the street;
  * - round the building, tamped earth from the stone plinth's foot (guestbar/floors' ShopBase, item 744) out, moss along the plinth and the
@@ -20,7 +20,7 @@ import { EARTH_Y, GRAVEL_Y } from './fixedSizes'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { curbStones, groundPlan, type PlinthPlan, type Rect, type Run } from '@/game/world/groundLayout'
+import { curbStones, earthSquare, frontBed, groundPlan, type PlinthPlan, type Rect, type Run } from '@/game/world/groundLayout'
 import { groundWet, PUDDLE_POOLS, puddleLine, puddleWater, type PuddleWater } from '@/game/world/puddles'
 import { signTexture } from '@/scene/props/signFont'
 import { getClock } from '@/ui/kit/clockStore'
@@ -45,14 +45,14 @@ const CURB_W = 0.05, CURB_LEN = 0.32, CURB_SPREAD = 0.18, CURB_JOINT = 0.004
 const APRON_OUT = 0.83, APRON_SIDE = 0.03
 /**
  * (item 1049, the owner's 「泥土地這沒分佈均勻，然後有的地方柔，有的地方硬，很怪。」, red boxes round the thin strip past the bed's curb
- * along the front and round the earth's edge beside the door's bamboo, cut hard) the door's bamboo's pot where it stands again (item 1048,
- * guestbar/entrance's DOOR_BAMBOO_AT, its first version's place: past the building's corner, its front flush with the front), measured in
- * the floor's frame (tests/e2e/_earth1049.mjs, its lowest 25 cm): across from the doorway's far side, out from the front. The earth's
- * square takes it in, POT_CLEAR to spare past its far side (its far half stood 11.5 cm out over the earth's edge, over nothing). (The bed's
- * edge went round it where it stood before (item 741's planter, 2.2 cm past the doorway's far side): no longer, that end of the bed curbed
- * as its other is)
+ * along the front and round the earth's edge beside the door's bamboo, cut hard) the door's bamboo's pot, its box in the floor's frame:
+ * across from the doorway's far side, out from the front. (Item 1548, the owner's 「這個碎石地延伸，旁邊周圍也得等距比較均勻，再調整一下。」,
+ * a red frame round the bed from the dumpster to the bamboo: item 1074 had set the bamboo where the owner put it, before the building's
+ * corner at the bed's end, and this stayed where it stood before (0.41 to 0.74 past the doorway, beside the building), the earth's far side
+ * kept 20 cm past that, 56 past the pot itself; measured again, its box's foot as drawn, tests/e2e/_pot1548b.mjs (outside git): measure
+ * it again if DOOR_BAMBOO_AT moves.) The bed runs on past it by POT_PAD, the pot on the gravel (as the dumpster at the bed's other end)
  */
-const DOOR_POT = { x: [0.41, 0.74], z: [-0.324, 0.006] }, POT_CLEAR = 0.2
+const DOOR_POT = { x: [0.118, 0.365], z: [0.051, 0.299] }, POT_PAD = 0.06
 /** the earth round the building, out from its plinth's face (item 752, the owner's 「泥土地往內縮，除了玄關」: 0.77 before, as far as the
  * gravel, the curb and the earth past them reached, items 725-726), a margin round its picture; the band past the bed's curb (the genkan's
  * front, kept as it was); its picture's pixels to a unit. Its edge square (item 765, the owner's 「泥土地必須要方的」: rounded, blurred and
@@ -72,10 +72,22 @@ const GRAVEL_TILE = 0.5
 /** the stepping stones: their half sizes across and along the way out, the gaps between them */
 const STEP_RX = 0.16, STEP_RZ = 0.12, STEP_PITCH = 0.29
 /** (item 1192) the bed's reach and its curb's width, the earth's reach past it and round its corners, the last stepping stone's half sizes and
- * top, the door's bamboo's pot and the earth kept past it: the street's lines for the cats that come by on it (guestbar/strayCat); (item
- * 1281) the curb's top and how far past the doorway the bed reaches (a cat crossing it to keep under the eave) */
+ * top: the street's lines for the cats that come by on it (guestbar/strayCat); (item 1281) the curb's top and how far past the doorway the
+ * bed reaches (a cat crossing it to keep under the eave). (Item 1548: the bed's stretch and the earth's square are streetGround's, as the
+ * ground lays them, not worked out again from these: the pot and the earth past it they had of their own went stale with it) */
 export const STREET_PLAN = { apronOut: APRON_OUT, curbW: CURB_W, earthReach: EARTH_REACH, earthRound: EARTH_ROUND,
-  step: { rx: STEP_RX, rz: STEP_RZ, top: STEP_TOP }, pot: DOOR_POT, potClear: POT_CLEAR, curbTop: CURB_TOP, apronSide: APRON_SIDE }
+  step: { rx: STEP_RX, rz: STEP_RZ, top: STEP_TOP }, curbTop: CURB_TOP, apronSide: APRON_SIDE }
+/**
+ * (item 1548) the gravel bed before the shop and the earth's square round it all, in the floor's frame, from the building's footprint, its
+ * plinth's reach, the doorway's x range and the front's z: the bed from the building's corner along the front past the doorway and on past
+ * the door's bamboo's pot (game/world/groundLayout's frontBed); the earth EARTH_REACH past the curb or the plinth, whichever's outermost, on
+ * every side (earthSquare). The ground's and the cats' street's (guestbar/floors), one way of working them out; and the pot's box
+ */
+export function streetGround(building: readonly Rect[], plinthOut: number, door: readonly [number, number], front: number) {
+  const pot: Rect = [door[1] + DOOR_POT.x[0], front + DOOR_POT.z[0], door[1] + DOOR_POT.x[1], front + DOOR_POT.z[1]]
+  const bed = frontBed(building, plinthOut, door, front, APRON_OUT, APRON_SIDE, [pot], POT_PAD)
+  return { bed, pot, sq: earthSquare(building, plinthOut, bed, CURB_W, EARTH_REACH) }
+}
 
 /**
  * A puddle (item 752): one shape, a little uneven round its edge (16 points round, closed by a ladder of quads across it, rule 2: no fan),
@@ -586,20 +598,16 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
     // (item 1011, the owner's 「門口碎石地板往橫的延伸，泥土地內縮」, a red frame along the front from the door's bed to the building's corner:
     // the bed run on along the front, as deep, to the corner on the door's far side from the bamboo's planter, its end flush with the plinth
     // round the corner; the band of earth before the door, with its last stepping stone, as it was)
-    const doorApron: Rect = [door[0] - APRON_SIDE, front, door[1] + APRON_SIDE, front + APRON_OUT]
-    const atFront = building.filter((r) => Math.abs(r[3] - front) < 0.05)
-    const corner = Math.min(...(atFront.length ? atFront : building).map((r) => r[0])) - plinthOut
-    const apron: Rect = [Math.min(doorApron[0], corner), front, doorApron[2], front + APRON_OUT]
-    // (the bed before the door only (item 741): none round the building; its edge round the plinth (its ledge); round the bamboo's planter
-    // no longer (item 1049): it stands past the building's corner again (item 1048), clear of the bed)
+    // (item 1548, the owner's 「這個碎石地延伸，旁邊周圍也得等距比較均勻」: and on past the door's bamboo's pot at its other end, round the
+    // building's corner there, the pot on the gravel; the earth's square (sq, worked out here for the tufts out over it as well) EARTH_REACH
+    // past the curb or the plinth, whichever's outermost, on every side: item 1049 had it that far past the building's footprint at the sides
+    // and back (under the plinth: 32 past it to see), 27 past the curb at the bed's end by the dumpster, 42 before the bed (the last stepping
+    // stone, 28 cm past the curb, within its full colour), and 56 past the pot at the other end (20 past where it had stood before item 1074))
+    const { bed: apron, pot, sq } = streetGround(building, plinthOut, door, front)
+    // (the bed before the door only (item 741): none round the building; its edge round the plinth (its ledge), its curb's end against the
+    // plinth's side where it's laid on past the building's corner (item 1548))
     const plan = groundPlan([...building, ...plinth.ledge], 0, apron)
-    // (item 1049: the earth's square, worked out here for the tufts out over it as well: as far round the building as before (EARTH_REACH
-    // from its footprint), its far side past the bamboo's pot (POT_CLEAR); its front as far past the bed's curb along the whole front
-    // (EARTH_REACH again: the last stepping stone, 28 cm past the curb, within its full colour))
-    const pot: Rect = [door[1] + DOOR_POT.x[0], front + DOOR_POT.z[0], door[1] + DOOR_POT.x[1], front + DOOR_POT.z[1]]
     const bx = building.flatMap((r) => [r[0], r[2]]), bz = building.flatMap((r) => [r[1], r[3]])
-    const sq: Rect = [Math.min(...bx) - EARTH_REACH, Math.min(...bz) - EARTH_REACH, Math.max(Math.max(...bx) + EARTH_REACH, pot[2] + POT_CLEAR),
-      Math.max(Math.max(...bz) + EARTH_REACH, apron[3] + CURB_W + EARTH_REACH)]
     // ---- the gravel: its cells, the picture laid on by where they are (one repeat a GRAVEL_TILE)
     const gp: number[] = [], gu: number[] = [], gn: number[] = []
     for (const [x0, z0, x1, z1] of plan.gravel) {
@@ -653,8 +661,9 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
     // ---- the edges the earth's moss, leaves and tufts keep to: the plinth's foot (its face) and the bed's curb's outer side; none in the
     // bed, on its curb or on the way out
     const edges: { r: Run; off: number }[] = [...plinth.runs.map((r) => ({ r, off: 0.004 })), ...plan.runs.map((r) => ({ r, off: CURB_W }))]
+    // (item 1548: its back's curb too, where it's laid on past the building's corner, its back to the earth along the building's side)
     const clearOfWay = (x: number, z: number) => !(z > front && Math.abs(x - mid) < STEP_RX + 0.2) &&
-      !(x > apron[0] - CURB_W - 0.04 && x < apron[2] + CURB_W + 0.04 && z > apron[1] - 0.02 && z < apron[3] + CURB_W + 0.04) &&
+      !(x > apron[0] - CURB_W - 0.04 && x < apron[2] + CURB_W + 0.04 && z > apron[1] - CURB_W - 0.04 && z < apron[3] + CURB_W + 0.04) &&
       !(keep ?? []).some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1) &&
       // (nor under the bamboo's pot, or against its sides: a tuft in its wall (item 1049))
       !(x > pot[0] - 0.06 && x < pot[2] + 0.06 && z > pot[1] - 0.06 && z < pot[3] + 0.06)
@@ -899,7 +908,7 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
     const offBuilding = (x: number, z: number) => building.every(([a0, b0, a1, b1]) => x < a0 - plinthOut - 0.03 || x > a1 + plinthOut + 0.03 || z < b0 - plinthOut - 0.03 || z > b1 + plinthOut + 0.03)
     // (item 1341) the gravel bed and its curb, the drain's basin and the bamboo's pot, as clearOfWay has them, within `pad` of them; the way out
     const onStuff = (x: number, z: number, pad: number) =>
-      (x > apron[0] - CURB_W - pad && x < apron[2] + CURB_W + pad && z > apron[1] - 0.02 && z < apron[3] + CURB_W + pad) ||
+      (x > apron[0] - CURB_W - pad && x < apron[2] + CURB_W + pad && z > apron[1] - CURB_W - pad && z < apron[3] + CURB_W + pad) ||
       (keep ?? []).some(([x0, z0, x1, z1]) => x > x0 - pad && x < x1 + pad && z > z0 - pad && z < z1 + pad) ||
       (x > pot[0] - pad && x < pot[2] + pad && z > pot[1] - pad && z < pot[3] + pad)
     const onWay = (x: number, z: number) => z > front && Math.abs(x - mid) < STEP_RX + 0.2

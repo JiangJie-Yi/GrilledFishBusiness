@@ -14,7 +14,7 @@ import { drainSpot, outlineOf, plinthPlan, runAt, type PlinthPlan, type Rect, ty
 import { normalFromHeight } from '@/scene/render/normalFromHeight'
 import type { WallFace } from '@/game/world/stoneWall'
 import { seigaiha } from '@/scene/props/edoPatterns'
-import { GROUND_WET, STREET_PLAN, ShopGround } from './ground'
+import { GROUND_WET, STREET_PLAN, ShopGround, streetGround } from './ground'
 import { EARTH_Y, GRAVEL_Y } from './fixedSizes'
 import { GUTTER, GUTTER_CLEAR, ShopGutter } from './drain'
 import { RECYCLE_CART, RecycleCart } from './recycleCart'
@@ -764,23 +764,26 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
   // 1.20). So: on the gravel before the steps' left end, sat along them (tests/e2e/_rain1281fit.mjs: 0.2 either way along them, its tail
   // and all, 0.07 either way across), 12 out from them (5 cm off their face, 4 inside the drip line), 15 in from the way's edge (6 cm off
   // the lantern, 11 short of the stepping stone; who comes and goes down the middle of the way 0.47 off it, past RUN_NEAR))
+  // (item 1548: the bed and the earth's square as the ground lays them (guestbar/ground's streetGround): the bed on past the door's bamboo's
+  // pot, the pot on the gravel; the earth as far past the curb or the plinth on every side. The side strip's line on the pot's side kept
+  // past the bed's curb at that end (it was past the pot, standing on the earth there))
   const { catStreet, catStone, catBed } = useMemo(() => {
     const P = STREET_PLAN, d = DUMPSTER
-    const bx = footprint.flatMap((r) => [r[0], r[2]])
-    const curbZ = a1 + P.apronOut + P.curbW, edgeZ = Math.max(Math.max(...footprint.map((r) => r[3])) + P.earthReach, curbZ + P.earthReach)
-    const potX1 = -l0 + P.pot.x[1]
-    const x0 = Math.min(...bx) - P.earthReach, x1 = Math.max(Math.max(...bx) + P.earthReach, potX1 + P.potClear)
+    const { bed: gravel, sq } = streetGround(footprint, PLINTH_OUT, [-gl, -l0], a1)
+    const curbZ = gravel[3] + P.curbW, edgeZ = sq[3]
+    const x0 = sq[0], x1 = sq[2]
     const dumpX0 = dumpAt[0] + d.x[0] * d.scale, dumpX1 = dumpAt[0] + d.x[1] * d.scale, dumpFront = dumpAt[2] + d.z[1] * d.scale
     // (item 1367: and the dumpster's lids, as it jumps up onto them, where its model's really drawn: the editor's Movable sizes a piece about
     // the middle of its foot (DUMPSTER.mid), not about the model's origin, so the origin lands (1 - scale) of the way from dumpAt toward it.
     // Its hinges measured (tests/e2e/_cat1367perch.mjs) 0.021 further out from the building than dumpAt with the model's own lids put them)
     const drawn = [dumpAt[0] + (1 - d.scale) * d.mid[0], dumpAt[1], dumpAt[2] + (1 - d.scale) * d.mid[1]] as const
-    const street: CatStreet = { laneZ: (curbZ + edgeZ) / 2, curbZ, sideX: [x0 + 0.13, Math.max(x1 - 0.13, potX1 + 0.07)], backZ: a1 - 1.0, round: 0.2,
+    const street: CatStreet = { laneZ: (curbZ + edgeZ) / 2, curbZ, sideX: [x0 + 0.13, Math.max(x1 - 0.13, gravel[2] + P.curbW + 0.07)], backZ: a1 - 1.0, round: 0.2,
       door: [-gl, -l0], bins: [dumpX0, dumpX1], sniffZ: Math.max(curbZ + 0.1, dumpFront + 0.19),
       shelter: { x: -gl + 0.15, z: a1 + 2 * STEP_GO + 0.12 }, lid: lidAt(d.lid, drawn, d.scale), front: a1 }
     const stone: CatStone = { x: (-gl - l0) / 2 + 0.04, z: curbZ + 0.03 + P.step.rz, rx: P.step.rx, rz: P.step.rz, turn: -0.1, top: P.step.top }
-    // (the bed: from the building's corner (the dumpster's end, 6 cm in from it) along the front to just past the way in)
-    const bed: CatBed = { x: [dumpX0 - 0.06, -l0 + P.apronSide], z0: curbZ - P.curbW, z1: curbZ, curb: P.curbTop, gravel: GRAVEL_Y }
+    // (the bed: from the building's corner (the dumpster's end, 6 cm in from it) along the front to just past the way in; item 1548: on past
+    // the bamboo's pot)
+    const bed: CatBed = { x: [gravel[0], gravel[2]], z0: curbZ - P.curbW, z1: curbZ, curb: P.curbTop, gravel: GRAVEL_Y }
     return { catStreet: street, catStone: stone, catBed: bed }
   }, [footprint, a1, gl, l0, dumpAt])
   // (the kitchen's cut out of the boards: it lies lower, KitchenPit)

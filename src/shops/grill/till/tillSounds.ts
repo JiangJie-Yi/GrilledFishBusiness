@@ -1,5 +1,6 @@
 // The counter's sounds besides the register's own (cashRegister's beep and chime), item 1409: an invoice coming out of a printer, one torn off
-// it, the scanner reading a barcode, a card gone through, the tablet's glass touched. Their noise from the shop's bank of takes (sounds/noiseBank).
+// it, the scanner reading a barcode, a card gone through, the tablet's glass touched; the stand's drawers' locks and their key (items 1399,
+// 1589). Their noise from the shop's bank of takes (sounds/noiseBank).
 import type * as THREE from 'three'
 import { gate, heard, sharedAudio } from '@/scene/interact/sfx'
 import { noiseBuffer } from '@/shops/grill/sounds/noiseBank'
@@ -128,14 +129,43 @@ export function boltSound(p: THREE.Vector3, locking: boolean) {
     tock(ac, to, 'bolt', locking ? 1900 : 2500, locking ? 230 : 300, 1, t + 0.12)
   } catch { /* (no sound to be had) */ }
 }
-/** (item 1399) a locked drawer pulled at: it knocks against its bolt, twice */
-export function heldSound(p: THREE.Vector3) {
+/** (item 1589) two keys knocking together on their ring: a tick, and a few high partials, not in tune with each other, dying fast */
+function clink(ac: AudioContext, to: AudioNode, f: number, gain: number, t: number) {
+  hiss(ac, to, 'clink', 0.012, (x) => (1 - x) ** 4, 'highpass', 5000, 0.7, 0.25 * gain, t)
+  for (const [r, g, len] of [[1, 1, 0.09], [1.53, 0.6, 0.06], [2.41, 0.35, 0.04]] as const) {
+    const o = ac.createOscillator(), v = ac.createGain()
+    o.type = 'sine'
+    o.frequency.value = f * r
+    v.gain.setValueAtTime(0.0001, t)
+    v.gain.exponentialRampToValueAtTime(0.05 * g * gain, t + 0.002)
+    v.gain.exponentialRampToValueAtTime(0.0001, t + len)
+    o.connect(v).connect(to)
+    o.start(t)
+    o.stop(t + len + 0.02)
+  }
+}
+/** (item 1589) the keys on their ring jingling, `n` knocks over `len` s, quieter as they go: the drawers' key taken off it or hung back on, the
+ * ring shaken with a click */
+export function keysSound(p: THREE.Vector3, n: number, len: number) {
   const h = ear(p)
-  if (!h || !gate('till-held', 150)) return
+  if (!h || !gate('till-keys', 120)) return
   try {
-    const ac = sharedAudio(), t = ac.currentTime + 0.005, to = out(ac, h, 0.6)
-    tock(ac, to, 'held', 1300, 170, 1, t)
-    tock(ac, to, 'held', 1150, 150, 0.7, t + 0.13)
+    const ac = sharedAudio(), t = ac.currentTime + 0.005, to = out(ac, h, 0.55)
+    for (let i = 0; i < n; i++) clink(ac, to, 3100 + Math.random() * 2600, (1 - i / n) * (0.6 + 0.4 * Math.random()), t + len * (i / n) ** 1.4 + Math.random() * 0.02)
+  } catch { /* (no sound to be had) */ }
+}
+/** (item 1589) the key slid into a lock (`into`), or drawn out of it: its steel along the keyway, the pins clicking over its teeth one by one,
+ * and as it's home the soft knock of its shoulder on the plug */
+export function keyInSound(p: THREE.Vector3, into: boolean) {
+  const h = ear(p)
+  if (!h || !gate('till-keyway', 120)) return
+  try {
+    const ac = sharedAudio(), t = ac.currentTime + 0.005, to = out(ac, h, 0.5)
+    const { bf } = hiss(ac, to, 'keyway', 0.16, (x) => Math.sin(Math.PI * Math.min(1, x * 1.2)) * (0.5 + 0.5 * Math.random()), 'bandpass', 3600, 1.4, 0.16, t)
+    bf.frequency.setValueAtTime(into ? 3200 : 4800, t)
+    bf.frequency.linearRampToValueAtTime(into ? 4800 : 3000, t + 0.15)
+    for (const [at, f] of [[0.03, 5200], [0.065, 4700], [0.1, 5600]] as const) hiss(ac, to, 'pin', 0.008, (x) => (1 - x) ** 3, 'bandpass', f, 3, 0.18, t + at)
+    if (into) tock(ac, to, 'seat', 2600, 420, 0.6, t + 0.16)
   } catch { /* (no sound to be had) */ }
 }
 

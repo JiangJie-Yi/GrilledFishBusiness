@@ -246,9 +246,10 @@ BON_FLOOR = pbr("BonFloor", lin("#4a1a12"), rough=0.35, coat=0.5)
 # (five bands round, its underside left open (never seen: it stands on the tray or the counter): 174 triangles, 188 before)
 turn("ChawanBody", [(0.0265, 0.0), (0.0495, 0.034), (0.0525, 0.0565), (0.0465, 0.0585), (0.042, 0.032), (0.018, 0.013)],
      [CHAWAN_GLAZE], [0, 0, 0, 0, 0], cap_hi=0)
-# (the rice, heaped a little over the rim when full: its base the bowl's inside at the rim's height; the game sets it down and scales it
-# as it's filled, scoop by scoop)
-turn("ChawanRice", [(0.047, 0.0), (0.043, 0.011), (0.031, 0.021), (0.013, 0.027)], [RICE], [0, 0, 0], cap_hi=0, uv_planar=0.05)
+# (the rice, heaped up over the rim when full: its base the bowl's inside at the rim's height; the game sets it down and scales it
+# as it's filled, scoop by scoop. Item 1556, the owner's 「食物看起來都太瘦小，我要在3D上看起來很飽滿好吃」: a small mountain of it,
+# 3.3 cm over the rim at its top (1.9 before, a lid of rice), its shoulders full)
+turn("ChawanRice", [(0.047, 0.0), (0.045, 0.012), (0.038, 0.026), (0.026, 0.036), (0.011, 0.041)], [RICE], [0, 0, 0, 0], cap_hi=0, uv_planar=0.05)
 # (a lump of it on the paddle's blade)
 turn("ShamojiRice", [(0.022, 0.0), (0.02, 0.007), (0.013, 0.013), (0.005, 0.016)], [RICE], [0, 0, 0], cap_hi=0, uv_planar=0.025)
 

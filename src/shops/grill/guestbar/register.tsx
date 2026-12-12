@@ -16,7 +16,7 @@ import { OrderPhone } from '@/shops/grill/till/OrderPhone'
 import { phoneHands } from '@/shops/grill/till/phoneHands'
 import { onPhone } from '@/shops/grill/till/phoneState'
 import { TillBoxes } from '@/shops/grill/till/TillBoxes'
-import { TillKeys, type TillKey } from '@/shops/grill/till/TillKeys'
+import { TillKeyRing } from '@/shops/grill/till/TillKeys'
 import { RedBook3D } from '@/shops/grill/till/RedBook3D'
 import { TillStoolModel } from '@/shops/grill/decor/BarFurnish'
 import { TillCounter } from '@/shops/grill/till/TillCounter'
@@ -26,7 +26,7 @@ import { Movable } from '@/shops/grill/editor/Movable'
 import { getEdit } from '@/shops/grill/edit'
 import { changeOf, CoinPile, CoinStack, isNote, NoteStack, type CoinKind, type Note } from '@/shops/grill/till/Cash'
 import { CHANGE_SLIP_STEPS, CHANGE_STEPS, newTrayNow, NOTE_STEPS, takeOut, trayAt, trayBeats, type Denom, type TrayNow } from '@/game/money/till'
-import { CARD_DONE, CARD_OK, CARD_TAP, cardAt, FEED_K, fedOut, invoiceOf, lastRung, newScanNow, PAY_TAP, RING_MOST, ringGo, RUNG_K, scanAt, SLIP_STEPS, takesUp, TORN_K } from '@/game/money/invoice'
+import { CARD_DONE, CARD_OK, CARD_TAP, CARRIER, cardAt, FEED_K, fedOut, invoiceOf, lastRung, newScanNow, PAY_TAP, RING_MOST, ringGo, RUNG_K, scanAt, SLIP_STEPS, takesUp, TORN_K } from '@/game/money/invoice'
 import { LATE_GRIPE, TILL_CASH, TILL_STATE, POINTER_HINT, tipOver, PAY_REACH, PAY_HANDS, TILL_COUNT, TILL_PREP } from '@/shops/grill/bar'
 import { COUNTER_REST, COUNTER_WHO, PAYING, payingTimes, slipOff, STOOL_HANDS, stoolIn } from '@/shops/grill/till/paying'
 import { bagOf, TILL_FRAME } from '@/shops/grill/till/bagOver'
@@ -46,17 +46,14 @@ import { PEOPLE_SCALE } from './fixedSizes'
 
 /** the boxes on the till's low shelf, each its own piece, and its name in the developer panel */
 const TILL_BOXES = [['bags', '紙袋'], ['napkins', '紙巾'], ['rolls', '收銀紙捲'], ['coasters', '杯墊'], ['chopsticks', '割箸']] as const
-/** where each lot of keys was left on the marble (the till's frame: along it, out toward the cashier; turned about its foot) */
 /** where the red book lies (the till's frame): on the chopsticks' box (its top 0.236 up, x 0.299 to 0.521, z -0.097 to 0.217), its foot and
  * ribbon toward the cashier, all of it on the box */
 const RED_BOOK_AT = [0.41, 0.2365, 0.03] as const
 const RED_BOOK_TURN = 0.12
-const TILL_KEY_SPOTS: readonly (readonly [TillKey, string, number, number, number])[] = [
-  ['set', '鑰匙串', -0.465, 0.31, 0.5],
-  ['door', '大門鑰匙', -0.47, 0.232, 0.15],
-  ['tag', '附名牌的鑰匙', -0.07, 0.31, -0.25],
-  ['bike', '機車鑰匙', 0.03, 0.36, 0.9],
-]
+/** (item 1589) where the key ring's hook is screwed into the walnut stand's left side, in the stand's own frame (the stand's at [-0.21, top,
+ * -0.005] in the till's): on the side's outside face (x -0.238), a centimetre under its top board, 10 cm toward its front from its middle; the
+ * keys hang clear of the marble (2.1 cm over it at their lowest) and of the stand's front corner */
+const KEY_RING_ON_STAND = [-0.238, 0.118, 0.1] as const
 
 /**
  * The till by the door (帳場): a counter of the bar's dark wood under a pale top with a rounded edge, set back on the
@@ -221,15 +218,13 @@ function RegisterImpl({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
       <Movable id="till-manual" label="收銀機操作說明書">
         <group position={at} rotation-y={yaw}><TillBoxes part="manual" lang={lang} /></group>
       </Movable>
-      {/* (item 1405, the owner's 「我有在…public\models\keys放一些key，都先幫我放在收銀台桌上」: the four lots of keys (till/TillKeys), each where it
-          was left on the marble, each its own piece) */}
-      {TILL_KEY_SPOTS.map(([k, zh, x, z, turn]) => (
-        <Movable key={k} id={`till-key-${k}`} label={zh}>
-          <group position={at} rotation-y={yaw}>
-            <group position={[x, top, z]} rotation-y={turn}><TillKeys lot={k} /></group>
-          </group>
-        </Movable>
-      ))}
+      {/* (item 1589, the owner's 「…重新拓完後都集中在側邊，像掛鑰匙圈那樣，然後統一由這支開啟或鎖這兩個抽屜」: the shop's keys on one ring (till/TillKeys),
+          hung on a little hook on the walnut stand's left side; its door key opens either drawer, sent for by a click on the drawer) */}
+      <Movable id="till-keyring" label="鑰匙圈">
+        <group position={at} rotation-y={yaw}>
+          <group position={[-0.21 + KEY_RING_ON_STAND[0], top + KEY_RING_ON_STAND[1], -0.005 + KEY_RING_ON_STAND[2]]}><TillKeyRing editing={() => getEdit().on} /></group>
+        </group>
+      </Movable>
       {/* (item 1405, the owner's 「底下紅圈放一本紅皮書，裏頭詳細記載著現場客人、外送訂單、外帶客人 的流程。」: the red book (till/RedBook3D), lying
           on the chopsticks' box on the low shelf, its title toward the cashier, a little askew; clicked, it opens) */}
       <Movable id="till-redbook" label="紅皮書">
@@ -1099,6 +1094,11 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
       if (sp.cut < 1) { sp.cut = Math.min(1, sp.cut + tick(delta) / SPELL_CUT); CASH_A.lerpVectors(sp.last, CASH_A, smooth(0, 1, sp.cut)) }
     } else sp.cut = 1
     if (hands.on) { root!.localToWorld(hands.right.copy(CASH_A)); root!.localToWorld(hands.left.copy(CASH_B)) }
+    // (item 1545: both her hands idle at it just now, the bill rung up (her working hand back from the keys or the screen, her other off the
+    // subtotal key) and their money not out yet (a card: before her hand goes to the screen again as it's read): a call that's rung on may be
+    // taken up meanwhile, the payment held the moment it takes (till/phoneState's busy call))
+    PAYING.still = !!tn && (card ? u > RING_BACK + 0.01 && k < CARD_TAP - 0.09
+      : u > Math.max(RUNG_K + 0.09, PAYING.carrier ? CARRIER.home + 0.01 : 0) && k < PT.payIn - 0.09)
     if (root) for (const s of COUNTER_SEATS) {
       const his = COUNTER_WHO[s] === 'owner', right = his ? HIS_REST[s].right : COUNTER[s].ready, left = his ? HIS_REST[s].left : COUNTER[s].other, to = COUNTER_REST[s]
       root.localToWorld(to.right.set(right[0], top + right[1], right[2]))

@@ -195,6 +195,9 @@ const POCKET_AT = new THREE.Vector3(-0.31, 0.3, 0.1)
  * of it GRIP off its middle): his arm clear of the rim on the way */
 const BAG_DOWN = new THREE.Vector3(0.4, 0, 0.22), LOOK_AT = new THREE.Vector3(0.05, 0.48, 0.3), FOLD_AT = new THREE.Vector3(0, 0.44, 0.3)
 const AIM_IN = 0.45, LET_OVER = 0.12, GLASS_OVER = 0.05, GRIP = 0.04
+/** (item 1542) the bag's knot as he comes up to the first bin, drawn in from before him (CARRY_AT) to his +x side: he stands STAND_OFF before
+ * the bin, its front 0.4 of his measure off, and carried 0.45 out the bag and his hands were 5 cm into it; here the bag's past his round body */
+const SIDE_CARRY = new THREE.Vector3(0.28, 0.42, 0.3)
 /** (item 1542) how far under a bin's rim what's let go of over it lands on what's in it, in his measure (blender/wheeliebin.py: its things
  * lie on a layer a little over its floor, about 0.6 of the model's metres under its rim; the row's 0.558 of them) */
 const FALL_IN = 0.4
@@ -322,6 +325,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     // none), from where, which kind)
     D: new THREE.Vector3(), E: new THREE.Vector3(), F: new THREE.Vector3(), G: new THREE.Vector3(), H: new THREE.Vector3(), I: new THREE.Vector3(),
     P: new THREE.Vector3(), J: new THREE.Vector3(), rimF: [0, 0, 0] as Out3, dropAt: -1, dropFrom: new THREE.Vector3(), dropKind: 0,
+    // (his hands as the figure has them (found once, and again if it's made anew), and where they are in his own frame this frame)
+    figL: null as THREE.Object3D | null, figR: null as THREE.Object3D | null, hl: new THREE.Vector3(), hr: new THREE.Vector3(),
   })
   /** (item 1542) the recycling sorted at the bins out front: the thing in his hand, a PET bottle's cap, and the last let go of, falling in */
   const shaken = useRef<(THREE.Mesh | null)[]>([null, null, null])
@@ -689,6 +694,17 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
   const came = (t: number, dt: number, at: number) => t >= at && t - dt < at
   /** where the hands go round a bin by the sink's mouth (`mouth`, his frame) at an angle from its front (+ to his +x side), into `out` */
   const roundMouth = (mouth: THREE.Vector3, a: number, r: number, out: THREE.Vector3) => out.set(mouth.x + r * Math.sin(a), mouth.y + 0.012, mouth.z - r * Math.cos(a))
+  /** (item 1542) where his hand is in his own frame as the figure has it this frame (its frame's run before this one: a child's first), for
+   * what's in it to be put there. It comes to where it's sent a frame late and no faster than the figure lets it (StaffFigure's
+   * limitHand): put where the hand was sent, a bottle being sorted was out ahead of it in a quick beat, 5 cm to 50 (tests/e2e/_sort1542.mjs).
+   * `or` if it's not to be found */
+  const handNow = (o: THREE.Object3D, right: boolean, out: THREE.Vector3, or: THREE.Vector3) => {
+    const B = bp.current
+    let h = right ? B.figR : B.figL, up = h?.parent ?? null
+    while (up && up !== o) up = up.parent
+    if (!up) { B.figL = o.getObjectByName('handL') ?? null; B.figR = o.getObjectByName('handR') ?? null; h = right ? B.figR : B.figL }
+    return h ? o.worldToLocal(h.getWorldPosition(out)) : out.copy(or)
+  }
   /**
    * (item 1381, the owner's 「記得丟垃圾或做資源回收時，要有該動作」「及垃圾袋的模型」) his hands, his bend and the bag through a bin's round
    * this frame, after where he stands is set: the beats of game/staff/binRound for what he's at, each place his hands go found where it is
@@ -881,21 +897,23 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         // (where his hands are once a thing's in: over the mouth (a glass bottle in both, one each side of it), the other at rest)
         const putR = glass ? B.G.set(into.x + GRIP, into.y, into.z) : over, putL = glass ? B.P.set(into.x - GRIP, into.y, into.z) : REST_L
         // (what he holds is at his hand, but a glass bottle taken in both hands: between them)
-        let itemAt: THREE.Vector3 = R
+        let itemAt: THREE.Vector3 = R, inBoth = false
         K.copy(down)
         switch (b.name) {
           case 'step':
-            // (carried in from the sink in both hands, swinging with his step; to the next bin by its knot in his +x hand)
+            // (carried in from the sink in both hands, swinging with his step, and drawn in to his +x side as he comes up to the bin, clear of
+            // its front (SIDE_CARRY); to the next bin by its knot in his +x hand)
             if (first) {
               const sw = carrySwing(ud.stepPh ?? 0, ud.walkK ?? 0, B.sw)
-              setV(K, sw.knot)
-              turnX = sw.turnX; turnZ = sw.turnZ
+              setV(K, sw.knot).lerp(SIDE_CARRY, e)
+              turnX = sw.turnX * (1 - e); turnZ = sw.turnZ * (1 - e)
               atKnot(K)
             } else { setV(K, ONE_AT); R.copy(K) }
             break
           case 'down':
             // (set down on its foot at his side, bent to it)
-            K.set(first ? CARRY_AT[0] : ONE_AT[0], first ? CARRY_AT[1] : ONE_AT[1], first ? CARRY_AT[2] : ONE_AT[2]).lerp(down, e)
+            if (first) K.copy(SIDE_CARRY).lerp(down, e)
+            else K.set(ONE_AT[0], ONE_AT[1], ONE_AT[2]).lerp(down, e)
             if (first) atKnot(K)
             else R.copy(K)
             lean = 0.3 * e
@@ -932,8 +950,9 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
             if (came(t, dt, at(0.85))) bagRustle(o.localToWorld(B.q.copy(neck)), 0.35)
             break
           case 'draw':
-            // (up out of it with the thing, held up before him to look at)
-            R.lerpVectors(neck, LOOK_AT, e)
+            // (up out of it with the thing, straight up out of its neck first and then in before him, held up to look at: on a line from its
+            // neck to there it went out through the bag's side)
+            overArc(R, neck, LOOK_AT, b.k, true)
             lean = 0.32 - 0.28 * e
             break
           case 'cap': {
@@ -975,6 +994,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
             // (in both hands up and over the mouth, its foot just over the rim, let go of (three quarters through): set in, not thrown)
             const mid2 = overArc(B.J, LOOK_AT, into, b.k / 0.75, true)
             itemAt = mid2
+            inBoth = true
             R.set(mid2.x + GRIP, mid2.y, mid2.z)
             L.set(mid2.x - GRIP, mid2.y, mid2.z)
             lean = 0.04 + 0.1 * easeK(b.k / 0.75)
@@ -993,13 +1013,14 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
             // (bent to the bag, taken up by its knot in his +x hand to carry to the next bin)
             if (b.k < 0.35) { R.lerpVectors(REST_R, down, easeK(b.k / 0.35)); lean = 0.06 + 0.24 * easeK(b.k / 0.35) }
             else { K.lerp(B.A.set(ONE_AT[0], ONE_AT[1], ONE_AT[2]), easeK((b.k - 0.35) / 0.65)); R.copy(K); lean = 0.3 * (1 - easeK((b.k - 0.35) / 0.65)) }
-            L.lerpVectors(lidL, REST_L, easeK(b.k / 0.4))
+            overArc(L, lidL, REST_L, b.k / 0.4, false)
             break
           case 'fold': {
             // (the emptied bag taken up in both hands, folded flat before him and put in his pocket)
             const a = easeK(b.k / 0.3), u = easeK((b.k - 0.3) / 0.3), f = easeK((b.k - 0.6) / 0.25), pk = easeK((b.k - 0.85) / 0.15)
             if (b.k < 0.3) {
-              L.lerpVectors(lidL, B.A.set(down.x - KNOT_HALF, down.y, down.z), a)
+              // (back from the lid's lip first, then down: on a line from it his hand went 2 cm through the bin's front)
+              overArc(L, lidL, B.A.set(down.x - KNOT_HALF, down.y, down.z), b.k / 0.3, false)
               R.lerpVectors(REST_R, B.J.set(down.x + KNOT_HALF, down.y, down.z), a)
               lean = 0.06 + 0.24 * a
             } else {
@@ -1021,13 +1042,16 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
             else { show = false; L.lerpVectors(POCKET_AT, REST_L, e) }
         }
         // (the thing in his hand, from its draw out of the bag till it's let go of: squashed as it's crushed and staying so; a PET bottle's
-        // cap on it till it's twisted off, then in his hand to his pocket)
+        // cap on it till it's twisted off, then in his hand to his pocket. At his hand as the figure has it this frame (handNow), not where
+        // it's sent; a glass bottle set in, between his two)
         const holding = b.item >= 0 && b.name !== 'dip' && !(b.name === 'in' && b.k >= 0.6) && !(b.name === 'lower' && b.k >= 0.75)
         const item = sh[0], cap = sh[1], fall = sh[2]
+        const heldAt = !holding || (itemAt !== R && !inBoth) ? itemAt : !inBoth ? handNow(o, true, B.hr, R)
+          : handNow(o, true, B.hr, R).add(handNow(o, false, B.hl, L)).multiplyScalar(0.5)
         if (item && holding) {
           if (item.geometry !== ITEM_GEO[ki]) { item.geometry = ITEM_GEO[ki]; item.material = ITEM_MAT[ki] }
           const c = crushOf(kind, b.name === 'crush' ? (b.k - 0.3) / 0.7 : b.name === 'in' ? 1 : 0)
-          item.position.copy(itemAt)
+          item.position.copy(heldAt)
           item.rotation.set(b.name === 'in' ? 0.35 * easeK(b.k / 0.6) : 0, 0, 0)
           item.scale.set(c.wide, c.tall, c.wide)
           item.visible = true
@@ -1035,8 +1059,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         const capOn = kind === 'pet' && b.item >= 0 && (b.name === 'draw' || (b.name === 'cap' && capOf(b.k).away < 0.95))
         if (cap && capOn) {
           const c = capOf(b.name === 'cap' ? b.k : 0)
-          if (c.away > 0) cap.position.set(L.x, L.y + 0.012, L.z)
-          else cap.position.set(R.x, R.y + h / 2 + CAP_H / 2 + 0.02 * c.off, R.z)
+          if (c.away > 0) { const l = handNow(o, false, B.hl, L); cap.position.set(l.x, l.y + 0.012, l.z) }
+          else cap.position.set(heldAt.x, heldAt.y + h / 2 + CAP_H / 2 + 0.02 * c.off, heldAt.z)
           cap.rotation.set(0, c.turn, 0)
           cap.visible = true
         }
