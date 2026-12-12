@@ -43,11 +43,74 @@ const FOLK_HALF = 0.1
 /** how finely a way's looked along for where it's out of the kitchen or at the gate (the bar's units) */
 const LOOK = 0.01
 
+/** (item 1508) through a gate that swings out only (bar's Gate `out`: the one by the drinks' fridges), his way runs on a line of its own and is left
+ * so (laid as the rest, between the plate rack and the sacks it went where they let the crew by, a step off its middle: his head 2 to 4 cm into the
+ * rack's end): its points [how far in from the doorway's middle, how far off its middle line toward the plate racks], the bar's units. From out on
+ * the floor's side past its leaf swung open, a little off the middle line through the doorway, away from the leaf's hinge; between the end of the
+ * bar's bamboo lip (0.10 to 0.16 in, 0.226 off on the hinge's side) and the plate rack's corner (0.181 in, 0.212 off), at their head's height,
+ * half way (0.438 apart: his head 0.5 across, drawn in for it, guestbar/ownerWalker's SUCK); the narrow way's middle between the plate rack and
+ * the sacks, past the root crate; and off from the racks before he turns on, not to turn with his face into them (turning in at 0.06 off, his
+ * glasses touched the rack's front) */
+const LANE_LINE: readonly (readonly [number, number])[] = [[-0.5, 0.02], [0.05, 0.02], [0.171, -0.0072], [0.3, -0.024], [0.62, -0.024], [0.85, -0.1]]
+/** the lane's ends (as LANE_LINE) and how far off its middle line a way's taken onto it */
+const LANE = { out: -LANE_LINE[0][0], in: LANE_LINE[LANE_LINE.length - 1][0], side: 0.6 } as const
+
 /** a place in the bar's frame, along the first counter and across it, as the kitchen's pieces are known; and back (its axes aren't quite a unit long) */
 const flat = (v: THREE.Vector3): P => { const c = GRILL_COUNTERS[0], x = v.x - c.at.x, z = v.z - c.at.z; return [x * c.along.x + z * c.along.z, x * c.lay.x + z * c.lay.z] }
 const unflat = ([a, l]: readonly [number, number]) => { const c = GRILL_COUNTERS[0]; return c.at.clone().addScaledVector(c.along, a / c.along.lengthSq()).addScaledVector(c.lay, l / c.lay.lengthSq()).setY(0) }
 /** whether such a place is on the kitchen's floor (bar's inKitchen) */
 const onFloorOf = () => { const k = kitchenOf(GRILL_COUNTERS); return ([a, l]: P) => a > k.along[0] && a < k.along[1] && l > k.lay[0] && l < k.lay[1] }
+
+/** (item 1508) the gates that swing out only, as their lanes lie (the first counter's frame, as `flat`): the doorway's middle, the way in across it
+ * and along it (each a unit long), how wide it is */
+const lanesOf = () => BAR_GATES.flatMap((g, gi) => {
+  const c = GRILL_COUNTERS[gi]
+  if (g.out === undefined || !c) return []
+  const mid = gateOf(c, g).mid, m = flat(mid), e = flat(mid.clone().add(c.lay)), n = Math.hypot(e[0] - m[0], e[1] - m[1]) || 1
+  const s: P = [(e[0] - m[0]) / n, (e[1] - m[1]) / n]
+  return [{ m, s, t: [-s[1], s[0]] as P, w: g.w }]
+})
+type Lane = ReturnType<typeof lanesOf>[number]
+const laneS = (L: Lane, p: P) => (p[0] - L.m[0]) * L.s[0] + (p[1] - L.m[1]) * L.s[1]
+const laneT = (L: Lane, p: P) => (p[0] - L.m[0]) * L.t[0] + (p[1] - L.m[1]) * L.t[1]
+const inLaneBox = (L: Lane, p: P) => { const s = laneS(L, p); return s >= -LANE.out - 1e-6 && s <= LANE.in + 1e-6 && Math.abs(laneT(L, p)) <= LANE.side }
+const laneAt = (L: Lane, s: number, t = 0): P => [L.m[0] + L.s[0] * s + L.t[0] * t, L.m[1] + L.s[1] * s + L.t[1] * t]
+/** how far off the doorway's middle line its lane is this far in (NaN past its ends) */
+const lineT = (s: number) => {
+  for (let k = 0; k + 1 < LANE_LINE.length; k++) {
+    const [s0, t0] = LANE_LINE[k], [s1, t1] = LANE_LINE[k + 1]
+    if (s >= s0 - 1e-6 && s <= s1 + 1e-6) return t0 + (t1 - t0) * (s - s0) / (s1 - s0)
+  }
+  return NaN
+}
+/** whether a place is on such a gate's lane */
+const onLane = (L: Lane, p: P) => Math.abs(laneT(L, p) - lineT(laneS(L, p))) < 0.005
+/**
+ * (item 1508) A way through such a gate's doorway on its lane (LANE_LINE), what it had in the lane's box taken out: from where it comes into the
+ * box to where it leaves it (from where it starts in it, to where it ends in it, on the lane's points past those). Ways through no such gate as
+ * they were
+ */
+export function throughLanes(way: readonly P[], lanes: readonly Lane[] = lanesOf()): readonly P[] {
+  let w = way
+  for (const L of lanes) {
+    let i = -1
+    for (let k = 0; k + 1 < w.length && i < 0; k++) {
+      const s0 = laneS(L, w[k]), s1 = laneS(L, w[k + 1])
+      if (s0 === s1 || s0 * s1 > 0) continue
+      const f = s0 / (s0 - s1), t = laneT(L, w[k]) + (laneT(L, w[k + 1]) - laneT(L, w[k])) * f
+      if (Math.abs(t) <= L.w / 2 + 0.1) i = k
+    }
+    if (i < 0) continue
+    let a = i, b = i + 1
+    while (a >= 0 && inLaneBox(L, w[a])) a--
+    while (b < w.length && inLaneBox(L, w[b])) b++
+    const dir = laneS(L, w[i + 1]) > laneS(L, w[i]) ? 1 : -1
+    const from = a >= 0 ? -Infinity : dir * laneS(L, w[0]), to = b < w.length ? Infinity : dir * laneS(L, w[w.length - 1])
+    const line = (dir > 0 ? LANE_LINE : [...LANE_LINE].reverse()).filter(([s]) => dir * s > from && dir * s < to).map(([s, t]) => laneAt(L, s, t))
+    w = [...(a >= 0 ? w.slice(0, a + 1) : [w[0]]), ...line, ...(b < w.length ? w.slice(b) : [w[w.length - 1]])]
+  }
+  return w
+}
 
 /**
  * His way laid for him: `path` is the crew's (the bar's frame, on the floor), from anywhere to anywhere, and comes back with what of it is across the
@@ -57,13 +120,15 @@ const onFloorOf = () => { const k = kitchenOf(GRILL_COUNTERS); return ([a, l]: P
 export function ownerWay(path: THREE.Vector3[], folk: readonly THREE.Vector3[] = [], on?: THREE.Vector3): THREE.Vector3[] {
   const { solids } = OWNER_WAY
   if (!solids.length || path.length < 2) return path
-  const way = path.map(flat), gate = flat(gateOf(GRILL_COUNTERS[0], BAR_GATES[0]).mid), inside = onFloorOf()
+  // (item 1508: straight through a gate that swings out only, and left so)
+  const lanes = lanesOf(), flatWay = path.map(flat), way = throughLanes(flatWay, lanes), gate = flat(gateOf(GRILL_COUNTERS[0], BAR_GATES[0]).mid), inside = onFloorOf()
   const fine = evenly(way, LOOK), last = fine.length - 1, apart = lengthOf(way) / last
-  const asItWas = (p: P) => Math.hypot(p[0] - gate[0], p[1] - gate[1]) < AT_GATE || !inside(p)
+  const asItWas = (p: P) => Math.hypot(p[0] - gate[0], p[1] - gate[1]) < AT_GATE || !inside(p) || lanes.some((L) => inLaneBox(L, p) && onLane(L, p))
   let i = 0, j = last
   while (i <= last && asItWas(fine[i])) i++
   while (j > i && asItWas(fine[j])) j--
-  if (i >= j) return path
+  // (item 1508: as it was, but straight through a gate that swings out only)
+  if (i >= j) return way === flatWay ? path : way.map(unflat)
   const by = folk.length ? [...solids, ...folk.map((v) => { const [a, l] = flat(v); return { x0: a - FOLK_HALF, z0: l - FOLK_HALF, x1: a + FOLK_HALF, z1: l + FOLK_HALF } })] : solids
   const laid = roomyWay(way, by, GIRTH, [i * apart, (last - j) * apart])
   OWNER_WAY.hands = handsAlong(on ? [...laid, flat(on)] : laid, gate) ?? OWNER_WAY.hands

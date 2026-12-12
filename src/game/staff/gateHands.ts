@@ -27,10 +27,11 @@ export const BESIDE = { back: 5.4, step: 0.06, reach: 0.68 } as const
 /** the bar's swing doors (roasting/barGate's GATE_OPEN, and half of its leaf's thickness): how far round they open, how thick they are there */
 const LEAF = { open: 1.4, half: 0.079 } as const
 
-/** a doorway from its middle, its way out and its way across (GateLane's), where its leaf hangs and how long it is; nothing beside it yet */
-export function gateLane(x: number, z: number, outX: number, outZ: number, offX: number, offZ: number, leaf: number, long: number): GateLane {
+/** a doorway from its middle, its way out and its way across (GateLane's), where its leaf hangs and how long it is, and how far round it opens
+ * (item 1508: the one by the drinks' fridges further, out only, bar's Gate `out`); nothing beside it yet */
+export function gateLane(x: number, z: number, outX: number, outZ: number, offX: number, offZ: number, leaf: number, long: number, open: number = LEAF.open): GateLane {
   const n = Math.ceil(BESIDE.back / BESIDE.step) + 1
-  return { x, z, outX, outZ, offX, offZ, leaf, reach: long, gap: (long * Math.cos(LEAF.open) + LEAF.half) / 2, beside: [new Uint8Array(n), new Uint8Array(n)], tight: false }
+  return { x, z, outX, outZ, offX, offZ, leaf, reach: long, gap: (long * Math.cos(open) + LEAF.half) / 2, beside: [new Uint8Array(n), new Uint8Array(n)], tight: false }
 }
 /** (item 1500) nothing felt for beside a doorway that's no gate of the bar's */
 const NONE = new Uint8Array(0)

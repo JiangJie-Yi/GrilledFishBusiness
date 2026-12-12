@@ -8,7 +8,8 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { COMMUTERS } from '@/shops/grill/staff/commuteWalk'
 import { AxisGizmo, focusCamera, useEditBox } from '@/shops/grill/editor/Movable'
 import { beginChange, commitOffsets, getEdit, moveTo, offsetOf, positionOf, registerMovable, useEditSel } from '@/shops/grill/edit'
-import { SERVICE, BAR_GATES, BOSS_BED, gateOf, type Gate, BAR_BASE_Z, type Counter } from '@/shops/grill/bar'
+import { SERVICE, BAR_GATES, BOSS_BED, GATE_PULL, gateOf, type Gate, BAR_BASE_Z, type Counter } from '@/shops/grill/bar'
+import { GATE_SWING, inLeafWay, leafTo, springShut } from '@/game/staff/gateSwing'
 import { BAR_TOP } from './barPlaces'
 import { TRAY_WOOD } from './common'
 
@@ -25,6 +26,11 @@ const GATE_PUSH = 6
 const GATE_K = 64
 const GATE_C = 8
 const GATE_AT = new THREE.Vector3()
+const DRIVEN_AT = new THREE.Vector3(), HINGE_AT = new THREE.Vector3()
+/** (item 1508) one that swings out only: called for this recently (ms), it's pulled open; the owner walked by the keys pulls it open coming at it
+ * from no further to either side of its doorway than this (the bar's units), this much nearer its line than the frame before */
+const CALL_MS = 250
+const DRIVEN_SIDE = 0.15, DRIVEN_IN = 1e-4
 /**
  * The swing door across a counter's gate: a leaf of slatted wood as high as the bar, its top capped in the bar's own
  * wood so it reads as the bar run on, hung on brass hinges on the base's end. It stands shut, flush with the bar, and
@@ -112,49 +118,82 @@ function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up, { once: true })
   }
+  // (item 1508: the owner walked by the player's keys, how far along the way in through it he was the frame before (from the floor's side, a
+  // gate that swings out only pulled open toward him as he comes in), and whether he was in front of it then)
+  const drivenWas = useRef<number | null>(null)
   useFrame((_, dt0) => {
     const dt = Math.min(dt0, 0.05)
+    const out = gate.out
+    // (its doorway's axes, a unit long: across it to the kitchen's side, and along it)
+    const ll = Math.hypot(c.lay.x, c.lay.z) || 1, al = Math.hypot(c.along.x, c.along.z) || 1
+    const lx = c.lay.x / ll, lz = c.lay.z / ll, ax = c.along.x / al, az = c.along.z / al
     // (whoever's walking by it: the servers (and the owner serving), and the staff walking out at the day's end or in at its start
-    // (commuteWalk's COMMUTERS, the world's, brought into the bar's frame); the nearest, and which side of it they're on)
+    // (commuteWalk's COMMUTERS, the world's, brought into the bar's frame); the nearest, and which side of it they're on. Item 1508: one that
+    // swings out only, for those on the kitchen's side of it as they come up; for those on the floor's only as they're coming in through it
+    // (called for, below), or it swings toward them)
     let near: THREE.Vector3 | null = null, best = GATE_NEAR
-    for (const w of SERVICE.walkers) { const d = Math.hypot(w.x - middle.x, w.z - middle.z); if (d < best) { best = d; near = w } }
+    const by = (w: THREE.Vector3) => {
+      const d = Math.hypot(w.x - middle.x, w.z - middle.z)
+      if (d >= best || (out !== undefined && (w.x - middle.x) * lx + (w.z - middle.z) * lz < 0)) return false
+      best = d
+      return true
+    }
+    for (const w of SERVICE.walkers) if (by(w)) near = w
     const par = frame.current?.parent
     if (par && COMMUTERS.size) for (const { p } of COMMUTERS.values()) {
       const w = par.worldToLocal(GATE_AT.copy(p))
-      const d = Math.hypot(w.x - middle.x, w.z - middle.z)
-      if (d < best) { best = d; near = w.clone() }
+      if (by(w)) near = w.clone()
     }
     // (and the owner walked by the player's keys (item 802, the owner's 「當我控制老闆時，過不了閘門」): it swung for the crew alone)
+    let driven: THREE.Vector3 | null = null
     if (par && BOSS_BED.drivenAt) {
-      const w = par.worldToLocal(GATE_AT.copy(BOSS_BED.drivenAt))
-      const d = Math.hypot(w.x - middle.x, w.z - middle.z)
-      if (d < best) { best = d; near = w.clone() }
+      driven = par.worldToLocal(DRIVEN_AT.copy(BOSS_BED.drivenAt))
+      if (by(driven)) near = driven.clone()
     }
     const g = swing.current
-    if (near) {
+    // (item 1508, one that swings out only: pulled open toward one coming in from the floor (GuestBar3D calls for it as they come up to it, and
+    // they stand off its swing till it's open); the owner walked by the keys as he comes at it from the floor's side, in front of it)
+    let pull = false
+    if (out !== undefined) {
+      pull = performance.now() - GATE_PULL.call[idx] < CALL_MS
+      const s = driven ? (driven.x - middle.x) * lx + (driven.z - middle.z) * lz : null
+      const before = driven && s !== null && s < 0 && s > -GATE_SWING.call && Math.abs((driven.x - middle.x) * ax + (driven.z - middle.z) * az) < gate.w / 2 + DRIVEN_SIDE
+      if (before && drivenWas.current !== null && s! > drivenWas.current + DRIVEN_IN) pull = true
+      drivenWas.current = before ? s : null
+    }
+    // (item 1508, one that swings out only: held open while anyone's still in its way back, on the side it's open to (game/staff/gateSwing):
+    // let go of as soon as they were half a metre past its middle, it sprang back shut through the owner on his way out to the fridges)
+    let held = false
+    if (out !== undefined && par && leaf.current && Math.abs(g.ang) > 0.05) {
+      const h = par.worldToLocal(leaf.current.getWorldPosition(HINGE_AT)), toFloor = g.ang * end > 0 ? -1 : 1
+      const inWay = (w: THREE.Vector3) => {
+        const dx = w.x - h.x, dz = w.z - h.z
+        return inLeafWay((dx * ax + dz * az) * end, (dx * lx + dz * lz) * toFloor, g.ang, G)
+      }
+      for (const w of SERVICE.walkers) if (!held && inWay(w)) held = true
+      if (!held && COMMUTERS.size) for (const { p } of COMMUTERS.values()) if (!held && inWay(par.worldToLocal(GATE_AT.copy(p)))) held = true
+      if (!held && driven && inWay(driven)) held = true
+    }
+    if (near || pull || held) {
       // (pushed open away from them: in toward the kitchen from the floor, out toward the floor from the kitchen; the way it was going
-      // kept while it's open (someone just behind them keeps it open))
+      // kept while it's open (someone just behind them keeps it open); item 1508: one that swings out only, out whoever it's for)
       if (g.side === 0 || Math.abs(g.ang) < 0.08) {
-        const side = (near.x - middle.x) * c.lay.x + (near.z - middle.z) * c.lay.z
+        const side = near ? (near.x - middle.x) * c.lay.x + (near.z - middle.z) * c.lay.z : -1
         if (g.side === 0 && par) gateSound(par.localToWorld(GATE_AT.copy(middle)), 'push')
         g.side = side > 0 ? -1 : 1
       }
       const was = g.ang
-      g.ang += (-end * GATE_OPEN * g.side - g.ang) * (1 - Math.exp(-dt * GAME_SPEED.value * GATE_PUSH))
+      g.ang += (leafTo(-g.side, end, GATE_OPEN, out) - g.ang) * (1 - Math.exp(-dt * GAME_SPEED.value * GATE_PUSH))
       // (how fast it's swinging, kept for the spring: let go, it goes on the way it was moving)
       g.vel = dt > 0 ? (g.ang - was) / dt : 0
       g.swinging = true
     } else if (g.swinging) {
-      // (let go: sprung back shut, past it and back, and still; a tap as it first swings through shut)
-      for (let n = 0; n < 4; n++) {
-        const h = dt / 4
-        g.vel += (-GATE_K * g.ang - GATE_C * g.vel) * h
-        const before = g.ang
-        g.ang += g.vel * h
-        if (before !== 0 && Math.sign(before) !== Math.sign(g.ang) && !g.tapped) { g.tapped = true; if (par) gateSound(par.localToWorld(GATE_AT.copy(middle)), 'tap') }
-      }
+      // (let go: sprung back shut, past it and back, and still; a tap as it first swings through shut. Item 1508: one that swings out only
+      // bounces off the stop on its kitchen's side (sprung back past shut, it went into the plate rack's end), the tap as it first hits it)
+      if (springShut(g, dt, GATE_K, GATE_C, out !== undefined ? end : 0) && !g.tapped) { g.tapped = true; if (par) gateSound(par.localToWorld(GATE_AT.copy(middle)), 'tap') }
       if (Math.abs(g.ang) < 0.002 && Math.abs(g.vel) < 0.02) { g.ang = 0; g.vel = 0; g.swinging = false; g.side = 0; g.tapped = false }
     }
+    GATE_PULL.out[idx] = Math.min(1, Math.max(0, (g.ang * end) / (out ?? GATE_OPEN)))
     open.current = Math.min(1, Math.abs(g.ang) / GATE_OPEN)
     if (leaf.current) leaf.current.rotation.y = g.ang
     // (the whole gate where it's been put, the moment it's moved)

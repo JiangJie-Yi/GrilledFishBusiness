@@ -120,7 +120,7 @@ import { BALL_SHEETS, BALLS_UP, BASKET_S, DISH_GRAB, DISH_S, PAIR_GRAB, PAIR_S, 
   pairToTake } from '@/game/service/closeUp'
 import { BASKET_TOP, TISSUE_R } from './roasting/bins'
 import { SWEEP_KIT, STORE_PASS, STORE_STATE } from './bar'
-import { bossAway, OWNER_GRILL, CARRIED_NODES, BOSS_BENCH, DRAIN_KINDS, PLATE_FACES, SEATS_SAT, DRAWER_KICK, seatTurn, GRATING, ONIGIRI_TRAY, HAND_WASH, FIGURES, CARRIED, SOY_DISH_AT, FETCHER, FIRE_TEND, SKEWERS, SEAT_PULL, STOOL_TUCK, SHOE_CELLS, aisleCornerOf, aisleOf, SHOP_PURSE, STOCKER_WC, SUPPLIES, CHOPS_UP, FED, ON_ITS_WAY, IN_HAND, BENCH, BENCH_SEATS, BENCH_EACH, BENCH_PLACE, BENCH2_ALONG, TAKEOUT_STAND, STAND_AT, cashierIn, gripe, setTissues, tissuesAt, meterWater, OWNER_OUT, OWNER_SPOT, OWNER_YAW, FIRE_SHIFT, KITCHEN_ROUTE, PATH_MAP, type PathRoute, SERVE_COUNTER, PLACE, SICK, SHRINE_FLOWERS, PLATING, READY_SLOTS, PLATE_STACK_ALONG, PLATE_STACK_ACROSS, readyAlong, PLATES_OUT, PLATER_OUT, DRYER, DRAIN, PLATE_COUNT, SINK_BIN, SEAT_STICKS, SEAT_BONES, RICE, SOUP, SOUP_SEATS, SAKE, SAKE_SEATS, SAKE_AT, SAKE_MIN, HELPER_OUT, LOW_RACK, takeDrink, KITCHEN_DROP, kitchenOf, FLOOR_FAR, FLOOR_NEAR, PLATES_SET, SINK, PILE, KITCHEN_FOLK, GENKAN, inGenkan, sauceSide, SEATS_TAKEN, SERVICE, BAR_GATES, TILL, TILL_CASH, anyInStock, batchOf, payIn, TILL_STATE, PLATE_RACK, GUEST_BILLS, DRINKS, yen, payOf, TAKEOUT, takeoutOf, tipOver, TOILETS, WC_GRUMBLE, DRINK_BACK, FRIDGE, FRIDGE_AT, FRIDGE_STATE, isCan, drinkFor, farOf, fridgesOf, storeOf, fridgeUnitOf, gateOf, toiletsOf, type DrinkId, platingOf, alongPath, doorOf, wayInOf, doorAt, doorOutOf, DOOR_LANE, pathLength, pathTo, seatsOf, singleCounter, type Counter, SPILLS, IRONS, type Spill, genkanY, soapPlate, scrubDose, SAY_SEATED, BOWLS, RICE_SEATS, sakeLeft, ownerAway, ownerFree, ownerBack, DRINK_COMING, KITCHEN, DRINK_FRIDGE_TEMP, BAG_HANDS, PAY_HANDS, PAY_REACH, SHIKI, SHIKI_MID, bathAfterWork, FRIDGE_STOCK, FRIDGE_UNITS, STRAY, placesOf, putBack as putDrinkBack, stowBack } from './bar'
+import { bossAway, GATE_PULL, OWNER_GRILL, CARRIED_NODES, BOSS_BENCH, DRAIN_KINDS, PLATE_FACES, SEATS_SAT, DRAWER_KICK, seatTurn, GRATING, ONIGIRI_TRAY, HAND_WASH, FIGURES, CARRIED, SOY_DISH_AT, FETCHER, FIRE_TEND, SKEWERS, SEAT_PULL, STOOL_TUCK, SHOE_CELLS, aisleCornerOf, aisleOf, SHOP_PURSE, STOCKER_WC, SUPPLIES, CHOPS_UP, FED, ON_ITS_WAY, IN_HAND, BENCH, BENCH_SEATS, BENCH_EACH, BENCH_PLACE, BENCH2_ALONG, TAKEOUT_STAND, STAND_AT, cashierIn, gripe, setTissues, tissuesAt, meterWater, OWNER_OUT, OWNER_SPOT, OWNER_YAW, FIRE_SHIFT, KITCHEN_ROUTE, PATH_MAP, type PathRoute, SERVE_COUNTER, PLACE, SICK, SHRINE_FLOWERS, PLATING, READY_SLOTS, PLATE_STACK_ALONG, PLATE_STACK_ACROSS, readyAlong, PLATES_OUT, PLATER_OUT, DRYER, DRAIN, PLATE_COUNT, SINK_BIN, SEAT_STICKS, SEAT_BONES, RICE, SOUP, SOUP_SEATS, SAKE, SAKE_SEATS, SAKE_AT, SAKE_MIN, HELPER_OUT, LOW_RACK, takeDrink, KITCHEN_DROP, kitchenOf, FLOOR_FAR, FLOOR_NEAR, PLATES_SET, SINK, PILE, KITCHEN_FOLK, GENKAN, inGenkan, sauceSide, SEATS_TAKEN, SERVICE, BAR_GATES, TILL, TILL_CASH, anyInStock, batchOf, payIn, TILL_STATE, PLATE_RACK, GUEST_BILLS, DRINKS, yen, payOf, TAKEOUT, takeoutOf, tipOver, TOILETS, WC_GRUMBLE, DRINK_BACK, FRIDGE, FRIDGE_AT, FRIDGE_STATE, isCan, drinkFor, farOf, fridgesOf, storeOf, fridgeUnitOf, gateOf, toiletsOf, type DrinkId, platingOf, alongPath, doorOf, wayInOf, doorAt, doorOutOf, DOOR_LANE, pathLength, pathTo, seatsOf, singleCounter, type Counter, SPILLS, IRONS, type Spill, genkanY, soapPlate, scrubDose, SAY_SEATED, BOWLS, RICE_SEATS, sakeLeft, ownerAway, ownerFree, ownerBack, DRINK_COMING, KITCHEN, DRINK_FRIDGE_TEMP, BAG_HANDS, PAY_HANDS, PAY_REACH, SHIKI, SHIKI_MID, bathAfterWork, FRIDGE_STOCK, FRIDGE_UNITS, STRAY, placesOf, putBack as putDrinkBack, stowBack } from './bar'
 import { CAT_FEED, SELF_DRINK, drinkGone, emptyOf, pullOut } from './bar'
 import { CALM_ASK, kidTreat } from './bar'
 import { TREAT_GULP } from '@/game/guests/calm'
@@ -159,7 +159,8 @@ import { GuestLabel, CUP_AHEAD, CUP_SIDE, SeatDrink, PersonClock } from './guest
 // (item 1381: a server at the bins by the sink with what they've cleared: the rubbish lid lifted by hand, the plates scraped into it, the
 // empties pushed in through the recycling's hole)
 import { tossLid, tossPlan, beatAt as tossBeatAt, endOf as tossEnd } from '@/game/staff/binRound'
-import { GATE_LINES, GATE_SWITCH, GATE_TURN, GATE_TURNS, gatesGo, type GateLine } from '@/game/staff/gateTurn'
+import { GATE_LINES, GATE_SWITCH, GATE_TURN, GATE_TURNS, crossingAhead, gatesGo, type Crossing, type GateLine } from '@/game/staff/gateTurn'
+import { GATE_SWING, squeezeAt } from '@/game/staff/gateSwing'
 import { binLidTurn } from '@/shops/grill/kitchen/Sink'
 import { lipOf } from '@/scene/kit/lidLip'
 import { BIN_LIFT_IN, BIN_LIFT_OUT, EMPTY_IN, EMPTY_TAKE, HOLE_IN, HOLE_OVER, HOLE_Y, HOLE_Z, SCRAPE_FALL, SCRAPE_TAKE, TOSS_ALONG, TOSS_BIN_HALF, TOSS_OUT, TOSS_OVER, TOSS_TURN,
@@ -3515,12 +3516,30 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     if (!gateLines.length) return 0
     const ease = gateEase.current
     if (!gatesGo(GATE_TURNS, crewAt(wi)?.id ?? WAITER_KEYS[wi] ?? 'waiter', path, null, gateLines, d, scale, performance.now() / 1000, step, back)) { ease.set(wi, GATE_TURN.ease); return 1 }
+    // (item 1508: coming in from the floor through a gate that swings out only (the one by the drinks' fridges): it's pulled open toward them
+    // as they come up to it (roasting/barGate), and they stand off its swing (GATE_SWING.stand short of its line) till it's out of their way)
+    if (crossingAhead(path, null, gateLines, d, 1, PULL_CROSS, back) && PULL_CROSS.side < 0 && BAR_GATES[PULL_CROSS.gate]?.out !== undefined) {
+      const gi = PULL_CROSS.gate, to = PULL_CROSS.to
+      if (to > 0 && to < GATE_SWING.call) GATE_PULL.call[gi] = performance.now()
+      if (Math.abs(to - GATE_SWING.stand) < PULL_AT && GATE_PULL.out[gi] < GATE_SWING.open) { ease.set(wi, GATE_TURN.ease); return 1 }
+    }
     // (let on after waiting: up to their pace again over a fifth of a second)
     const e = ease.get(wi) ?? 0
     if (e <= 0) return 0
     const left = Math.max(0, e - step)
     ease.set(wi, left)
     return left / GATE_TURN.ease
+  }
+  /** (item 1508) how far the owner's drawn in (0 to 1) at `p` (the bar's frame) for the narrow way in through a gate that swings out only
+   * (game/staff/gateSwing's squeezeAt: through its doorway and on between the plate rack and the root sacks inside it) */
+  const ownerSqueeze = (p: THREE.Vector3) => {
+    let k = 0
+    for (let gi = 0; gi < gateLines.length; gi++) {
+      if (BAR_GATES[gi]?.out === undefined) continue
+      const L = gateLines[gi], dx = p.x - L.x, dz = p.z - L.z
+      k = Math.max(k, squeezeAt(dx * L.lx + dz * L.lz, dx * L.ax + dz * L.az))
+    }
+    return k
   }
   /** (item 1459) how much of a fifth of a second's getting going again each server has left after waiting at a gate */
   const gateEase = useRef(new Map<number, number>())
@@ -8233,7 +8252,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         let { p, dir } = alongPath(w.path, d)
         // (item 1406: slowing down over the last of the way up to the bar, getting going over the first of it from it with their tray coming up
         // off it, and slower sideways along it (barWipe): that much of their time taken back)
+        // (item 1508: the owner through the narrow way in by the fridges, sidling through it)
         const pace = (w.side ? sidePace(w.len - d) : INTO_SQUARE.has(w.phase) ? slowIn(w.len - d) : 1) * (w.put && w.offBar && !w.side ? slowOut(d) : 1)
+          * (ownerServes && wi !== H ? 1 - SQUEEZE_SLOW * ownerSqueeze(p) : 1)
         const mine = adv * pace
         if (pace < 1) { w.t = Math.max(0, w.t - (adv - mine)); d = rampedAlong(w.t, w.len); ({ p, dir } = alongPath(w.path, d)) }
         // (item 1406: and not in to a place whose stool's still out, its customer just up off it: on the aisle behind it till it's in)
@@ -10849,6 +10870,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         o.userData.face = ownerServes && (w.phase === 'sweepLook' || (w.phase === 'sweep' && w.t < 1.2)) ? 'mad'
           : beat?.beat === 'hold' ? 'drink' : beat?.beat === 'rest' && beat.k * (beat.last ? SIP_LAST_REST_S : 2.2) < 0.9 ? 'happy' : undefined
         o.userData.huff = ownerServes && w.phase === 'sweepLook' ? w.t : undefined
+        // (item 1508: through the gate by the fridges and the narrow way inside it, drawn in for it (guestbar/ownerWalker); its own key: the
+        // aisle's squeezing past (userData.squeeze, below) is set after this each frame)
+        o.userData.suckIn = ownerServes && wi !== H ? ownerSqueeze(w.pos) : 0
       }
       // (their tray down for an errand, and on the way back from one; up again for what's carried on it and at their place)
       // (item 1392: up again for what's washed, over the sink's top)
@@ -12942,6 +12966,10 @@ const STAFF_FOLLOW = { on: true }
 /** (item 1459) a hand's breadth more than a gate's doorway's half width counted in it (the bar's measure); the servers' names in the gates' turns
  * when they've none of their own (the owner serving) */
 const GATE_HALF_MORE = 0.05
+/** (item 1508) where a way crosses a gate that swings out only (crossingAhead's); how near GATE_SWING.stand short of its line one coming in from
+ * the floor counts as there to stand (the bar's measure); how much of the owner's pace he keeps, squeezed through the narrow way in by it */
+const PULL_CROSS: Crossing = { gate: -1, to: 0, side: 0 }
+const PULL_AT = 0.2, SQUEEZE_SLOW = 0.45
 const WAITER_KEYS = Array.from({ length: 16 }, (_, i) => `waiter ${i}`)
 const GL_P = new THREE.Vector3(), GL_D = new THREE.Vector3()
 /** (item 1459) the bar's gates' lines (its frame's) put into GATE_LINES as they are in the world (`m` the frame's world matrix); nothing made */
