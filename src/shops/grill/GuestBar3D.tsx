@@ -5128,6 +5128,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (done: first down to their drawer for a tissue, then it to their mouth (item 269))
       // (item 1565: once their chopsticks are back on their rest: FolkFigure lays them down as they've done, the frame's 'sit' begins it then)
       else if (s.phase === 'sit' && g.state === 'done') { if (chopsOut(CHOP_HOLDS.get(s.id))) continue; s.wipeAt = performance.now(); DRAWER_KICK.set(s.seat, s.wipeAt) }
+      // (item 1565: in a huff with their chopsticks in hand (their rice before them), up once they're laid down: the frame's 'sit' sees to it)
+      else if (s.phase === 'sit' && chopsOut(CHOP_HOLDS.get(s.id))) { s.upFor = 'leave'; continue }
       else { s.phase = 'leave'; s.t = 0 }
       marked = true
     }
@@ -5634,42 +5636,60 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // choose, else another of the children's there is (kidTreat); none left by now, the promise let go)
         const treat = CALM_ASK.treats.has(s.id) && !s.wipeAt && s.sipAt === undefined && (!s.drink || (s.drunk ?? 0) >= 1)
           && (guest?.state === 'waiting' || guest?.state === 'eating')
-        if (treat && fridges) {
-          CALM_ASK.treats.delete(s.id)
-          const pick = kidTreat(s.id)
-          if (pick) {
+        // (item 1565: up off their stool (for the fridge, the toilet, or away in a huff) only with their chopsticks down on the rest: in hand,
+        // laid down first (FolkFigure, told by DRINK_DUE, as for a sip) and up once they're down, their mind made up meanwhile (`upFor`). Up
+        // with them in hand, the pair had gone back onto the rest at once as they stood (FolkFigure's chopsDown, walking))
+        const handFull = chopsOut(CHOP_HOLDS.get(s.id))
+        if (s.upFor === 'leave') {
+          if (handFull) DRINK_DUE.add(s.id)
+          else { s.upFor = undefined; s.phase = 'leave'; s.t = 0; redraw() }
+        } else if (treat && fridges) {
+          if (handFull) DRINK_DUE.add(s.id)
+          else {
+            CALM_ASK.treats.delete(s.id)
+            const pick = kidTreat(s.id)
+            if (pick) {
+              const fr = fridges[fridgeUnitOf(pick)]
+              const turn = st.counter === 1 ? [] : [aisleCorner(counters[1])]
+              const path = [st.stool.clone(), st.aisle.clone(), ...turn, fr.aisle.clone(), fr.front.clone()]
+              s.wc = { who: 'drink', path, len: pathLength(path), unit: fr.n, pick, treat: true }
+              s.phase = 'wcGo'
+              s.t = 0
+            }
+          }
+        } else if (fridges && !SHOP.closing && (guest?.state === 'waiting' || guest?.state === 'eating') && thirsty > 0
+          && (s.upFor === 'fridge' || Math.random() < thirsty * flowerBuffs(SHRINE_FLOWERS).drinks * tick(dt))) {
+          if (handFull) { s.upFor = 'fridge'; DRINK_DUE.add(s.id) }
+          else {
+            s.upFor = undefined
+            // (they choose what they want, and go to the fridge it's in)
+            const pick = drinkFor(kindOf(s.id).kind, s.id)
             const fr = fridges[fridgeUnitOf(pick)]
             const turn = st.counter === 1 ? [] : [aisleCorner(counters[1])]
             const path = [st.stool.clone(), st.aisle.clone(), ...turn, fr.aisle.clone(), fr.front.clone()]
-            s.wc = { who: 'drink', path, len: pathLength(path), unit: fr.n, pick, treat: true }
+            s.wc = { who: 'drink', path, len: pathLength(path), unit: fr.n, pick }
             s.phase = 'wcGo'
             s.t = 0
           }
-        } else if (fridges && !SHOP.closing && (guest?.state === 'waiting' || guest?.state === 'eating') && thirsty > 0
-          && Math.random() < thirsty * flowerBuffs(SHRINE_FLOWERS).drinks * tick(dt)) {
-          // (they choose what they want, and go to the fridge it's in)
-          const pick = drinkFor(kindOf(s.id).kind, s.id)
-          const fr = fridges[fridgeUnitOf(pick)]
-          const turn = st.counter === 1 ? [] : [aisleCorner(counters[1])]
-          const path = [st.stool.clone(), st.aisle.clone(), ...turn, fr.aisle.clone(), fr.front.clone()]
-          s.wc = { who: 'drink', path, len: pathLength(path), unit: fr.n, pick }
-          s.phase = 'wcGo'
-          s.t = 0
-        } else if (wcs && (SICK.has(s.id) || guest?.state === 'waiting' && !s.toast && Math.random() < wcRate() * tick(dt))
+        } else if (wcs && (SICK.has(s.id) || s.upFor === 'wc' || guest?.state === 'waiting' && !s.toast && Math.random() < wcRate() * tick(dt))
           // (one at a time: a toilet someone's on their way to, in, or coming out of is left till they're done)
           && !shown.some((x) => x !== s && x.wc?.who === (HER.has(kindOf(s.id).kind) ? 'f' : 'm') && x.phase.startsWith('wc'))
           // (nor one the stock keeper's gone to change the roll in)
           && STOCKER_WC.who !== (HER.has(kindOf(s.id).kind) ? 'f' : 'm')) {
-          const who = HER.has(kindOf(s.id).kind) ? 'f' : 'm'
-          const w = wcs[who]
-          const turn = st.counter === 1 ? [] : [aisleCorner(counters[1])]
-          // (in at the door, past the washstand, round the corner to the toilet)
-          const path = [st.stool.clone(), st.aisle.clone(), ...turn, w.aisle.clone(), w.front.clone(), w.inside.clone(), w.turn.clone(), w.stall.clone()]
-          s.wc = { who, path, len: pathLength(path) }
-          s.phase = 'wcGo'
-          s.t = 0
-          // (a word as they get up (the owner's): off to the restroom a moment)
-          if (!SICK.has(s.id)) onSay?.('guest', LINES[lang].wcGo(s.id, s.id + Math.floor(performance.now() / 7000)), s.id)
+          if (handFull) { s.upFor = 'wc'; DRINK_DUE.add(s.id) }
+          else {
+            s.upFor = undefined
+            const who = HER.has(kindOf(s.id).kind) ? 'f' : 'm'
+            const w = wcs[who]
+            const turn = st.counter === 1 ? [] : [aisleCorner(counters[1])]
+            // (in at the door, past the washstand, round the corner to the toilet)
+            const path = [st.stool.clone(), st.aisle.clone(), ...turn, w.aisle.clone(), w.front.clone(), w.inside.clone(), w.turn.clone(), w.stall.clone()]
+            s.wc = { who, path, len: pathLength(path) }
+            s.phase = 'wcGo'
+            s.t = 0
+            // (a word as they get up (the owner's): off to the restroom a moment)
+            if (!SICK.has(s.id)) onSay?.('guest', LINES[lang].wcGo(s.id, s.id + Math.floor(performance.now() / 7000)), s.id)
+          }
         }
       } else if (s.phase === 'wcGo' || s.phase === 'wcBack') {
         // to the door, which slides open as they come up to it, in, and later back out to their stool

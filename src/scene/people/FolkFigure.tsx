@@ -225,8 +225,9 @@ const LEAN_MAX = 0.32
  * them past ARM_MOST for the moment it's there */
 const LEAN_CHOP = 0.5
 /** (item 1565) how far into its way out to the pair (a take's, a put's) the hand's there over it, to settle a moment before it closes on it or
- * lets it go: arriving only just as it did, the hand (after its place at 24 a second) was still 5 to 9 cm higher than its place over the
- * sticks as it closed on them or let them go (some 4.5 in a child's), and they rose up into it from the rest or dropped down out of it */
+ * lets it go: arriving only just as it did, the hand (after its place at 24 a second) was still some 6 cm short of its place over the
+ * sticks as it closed on them and 4 as it let them go (on their own side of it, and a little above), and the pair slid that far into the
+ * hand or out of it; 2.7 and 1.5 now (tests/e2e/_people1566lay, outside git: the medians, a busy evening's every take and put) */
 const CH_SETTLE = 0.82
 /**
  * (item 1356) a reach over the till's counter to a place on it (reachAt: their note onto the change tray and their change up off it, their
