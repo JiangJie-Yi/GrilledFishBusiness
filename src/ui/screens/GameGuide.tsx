@@ -17,7 +17,7 @@ import { usePanelSound } from '@/ui/kit/uiSound'
  * game's are. The first page offers the first day's guide again. Shut with Esc, its own button, or a click outside; the arrow keys turn the
  * tabs; its sound as every panel's (usePanelSound).
  */
-const EMOTES = new Set<GuideIcon>(['alarm', 'anger', 'shy', 'sparkle', 'gloom', 'sweat', 'note'])
+const EMOTES = new Set<GuideIcon>(['alarm', 'anger', 'shy', 'sparkle', 'gloom', 'sweat', 'note', 'doze'])
 /** the customers' marks and the rest, as the game's glyphs */
 const GLYPH_OF: Partial<Record<GuideIcon, GlyphId>> = { steam: 'steam', cross: 'crossFace', hop: 'gladFace' }
 

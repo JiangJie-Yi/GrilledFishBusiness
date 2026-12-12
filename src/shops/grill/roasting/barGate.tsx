@@ -10,6 +10,7 @@ import { AxisGizmo, focusCamera, useEditBox } from '@/shops/grill/editor/Movable
 import { beginChange, commitOffsets, getEdit, moveTo, offsetOf, positionOf, registerMovable, useEditSel } from '@/shops/grill/edit'
 import { SERVICE, BAR_GATES, BOSS_BED, GATE_PULL, gateOf, type Gate, BAR_BASE_Z, type Counter } from '@/shops/grill/bar'
 import { GATE_SWING, inLeafWay, leafTo, springShut } from '@/game/staff/gateSwing'
+import { openFor } from '@/game/staff/firstGate'
 import { BAR_TOP } from './barPlaces'
 import { TRAY_WOOD } from './common'
 
@@ -162,9 +163,10 @@ function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
       drivenWas.current = before ? s : null
     }
     // (item 1508, one that swings out only: held open while anyone's still in its way back, on the side it's open to (game/staff/gateSwing):
-    // let go of as soon as they were half a metre past its middle, it sprang back shut through the owner on his way out to the fridges)
+    // let go of as soon as they were half a metre past its middle, it sprang back shut through the owner on his way out to the fridges.
+    // Item 1493: the first gate too, whichever way it's open: the owner drawn in past the till counter beside its leaf, it sprang back into him)
     let held = false
-    if (out !== undefined && par && leaf.current && Math.abs(g.ang) > 0.05) {
+    if (par && leaf.current && Math.abs(g.ang) > 0.05) {
       const h = par.worldToLocal(leaf.current.getWorldPosition(HINGE_AT)), toFloor = g.ang * end > 0 ? -1 : 1
       const inWay = (w: THREE.Vector3) => {
         const dx = w.x - h.x, dz = w.z - h.z
@@ -174,16 +176,20 @@ function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
       if (!held && COMMUTERS.size) for (const { p } of COMMUTERS.values()) if (!held && inWay(par.worldToLocal(GATE_AT.copy(p)))) held = true
       if (!held && driven && inWay(driven)) held = true
     }
+    // (item 1493: the first gate swung the wider (game/staff/firstGate's openFor), the owner drawn in through it: at 1.4 its tip was 3.4 cm into
+    // his belly)
+    const opens = openFor(GATE_OPEN, idx === 0)
     if (near || pull || held) {
       // (pushed open away from them: in toward the kitchen from the floor, out toward the floor from the kitchen; the way it was going
-      // kept while it's open (someone just behind them keeps it open); item 1508: one that swings out only, out whoever it's for)
-      if (g.side === 0 || Math.abs(g.ang) < 0.08) {
+      // kept while it's open (someone just behind them keeps it open); item 1508: one that swings out only, out whoever it's for; item 1493:
+      // held open both ways (the first gate), with nobody coming up to it, the way it was going)
+      if ((g.side === 0 || Math.abs(g.ang) < 0.08) && (near || out !== undefined)) {
         const side = near ? (near.x - middle.x) * c.lay.x + (near.z - middle.z) * c.lay.z : -1
         if (g.side === 0 && par) gateSound(par.localToWorld(GATE_AT.copy(middle)), 'push')
         g.side = side > 0 ? -1 : 1
       }
       const was = g.ang
-      g.ang += (leafTo(-g.side, end, GATE_OPEN, out) - g.ang) * (1 - Math.exp(-dt * GAME_SPEED.value * GATE_PUSH))
+      g.ang += (leafTo(-g.side, end, opens, out) - g.ang) * (1 - Math.exp(-dt * GAME_SPEED.value * GATE_PUSH))
       // (how fast it's swinging, kept for the spring: let go, it goes on the way it was moving)
       g.vel = dt > 0 ? (g.ang - was) / dt : 0
       g.swinging = true

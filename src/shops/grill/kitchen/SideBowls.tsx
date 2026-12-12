@@ -303,7 +303,8 @@ export function riceFillPose(W: FillAt, t: number): FillPose {
     right = held.grip.clone()
   }
   const hold = (blade: THREE.Vector3, dir: THREE.Vector3, face: THREE.Vector3, roll = 0) => holdQ(blade, along(dir, face, roll))
-  const inPot = at(0.005, 0.0, -0.025), outPot = at(0.0, -0.02, 0.1), overBowl = B.clone().addScaledVector(UP, 0.1)
+  // (item 1556: over the bowl, and patting the heap, 1.4 cm higher than before: the rice heaped that much higher (blender/sidebowls.py))
+  const inPot = at(0.005, 0.0, -0.025), outPot = at(0.0, -0.02, 0.1), overBowl = B.clone().addScaledVector(UP, 0.114)
   const down = UP.clone().negate().addScaledVector(f, 0.45), level = f.clone().multiplyScalar(0.6).addScaledVector(r, -0.55).addScaledVector(UP, 0.15)
   switch (beat) {
     case 'lid': {
@@ -368,8 +369,8 @@ export function riceFillPose(W: FillAt, t: number): FillPose {
       // (eased down from over the bowl into the pats and up again to where it's taken back from (item 242: it jumped to the pats' tilt and
       // back, half a radian each way in a frame))
       const e = sm(k / 0.2) * (1 - sm((k - 0.8) / 0.2))
-      const pat = B.clone().addScaledVector(UP, 0.066 + 0.014 * Math.abs(Math.sin(k * Math.PI * 2)))
-      const from = B.clone().addScaledVector(UP, k < 0.5 ? 0.1 : 0.09)
+      const pat = B.clone().addScaledVector(UP, 0.08 + 0.014 * Math.abs(Math.sin(k * Math.PI * 2)))
+      const from = B.clone().addScaledVector(UP, k < 0.5 ? 0.114 : 0.104)
       hold(from.lerp(pat, e), level.clone().lerp(level.clone().addScaledVector(UP, -0.5), e), UP, 0)
       break
     }
@@ -378,7 +379,7 @@ export function riceFillPose(W: FillAt, t: number): FillPose {
       // (over the holder, stood up as it goes, and down into it)
       if (k < 0.75) {
         const kk = k / 0.75, e = sm(kk / 0.7)
-        holdQ(keyed(kk, [[0, B.clone().addScaledVector(UP, 0.09)], [0.7, outOfHolder], [1, hang.blade]]), along(level, UP, 0).slerp(hang.q, e))
+        holdQ(keyed(kk, [[0, B.clone().addScaledVector(UP, 0.104)], [0.7, outOfHolder], [1, hang.blade]]), along(level, UP, 0).slerp(hang.q, e))
       } else right = hang.grip.clone()
       break
     case 'lidOn':
@@ -483,19 +484,39 @@ export function holdBowls(seat: number, dt: number, speed: number) {
   }
 }
 
+/** the rice's heap in its bowl, `fill` full (0..1): how high its base stands (returned), `scale` set to its size there */
+export function riceFace(fill: number, scale: THREE.Vector3) {
+  const s = Math.max(0.02, fill)
+  scale.set(0.55 + 0.45 * s, s, 0.55 + 0.45 * s)
+  return 0.014 + 0.036 * s
+}
 /** the rice heap and the soup's face in their bowls as full as `fill` (0..1): the heap down into the bowl and narrower as it goes, the
  * soup's face lower; at the places, and in the hands as they're filled */
 export function fillRice(rice: THREE.Object3D, fill: number) {
   rice.visible = fill > 0.02
-  const s = Math.max(0.02, fill)
-  rice.scale.set(0.55 + 0.45 * s, s, 0.55 + 0.45 * s)
-  rice.position.y = 0.014 + 0.036 * s
+  rice.position.y = riceFace(fill, rice.scale)
+}
+/** (item 1556) the soup bowl's inside, from its floor up to the rim's inner edge (blender/sidebowls.py's WanBody: radius, height), and the
+ * soup's face as made (WanSoup's radius) */
+const WAN_IN: [number, number][] = [[0.019, 0.012], [0.0395, 0.03], [0.0445, 0.0525]]
+const SOUP_R = 0.043
+/** (item 1556, the owner's 「食物看起來都太瘦小，我要在3D上看起來很飽滿好吃」) the soup's face: full, eight tenths and more up its bowl, 6.5 mm
+ * under the rim (1 cm before, and from the seat it looked half empty); as it's drunk down, as wide as the bowl's inside where it is (and a
+ * hair more, its edge into the lacquer), never a ring of bare bowl round it. Returns how high it stands, `scale` set to its size there */
+export function soupFace(fill: number, scale: THREE.Vector3) {
+  const y = 0.014 + 0.032 * Math.max(0.02, fill)
+  let r = WAN_IN[0][0]
+  for (let i = 1; i < WAN_IN.length; i++) {
+    const [r0, y0] = WAN_IN[i - 1], [r1, y1] = WAN_IN[i]
+    if (y >= y0) r = r0 + (r1 - r0) * Math.min(1, (y - y0) / (y1 - y0))
+  }
+  const k = (r * 1.012) / SOUP_R
+  scale.set(k, 1, k)
+  return y
 }
 export function fillSoup(soup: THREE.Object3D, fill: number) {
   soup.visible = fill > 0.02
-  const s = Math.max(0.02, fill)
-  soup.scale.set(0.62 + 0.38 * s, 1, 0.62 + 0.38 * s)
-  soup.position.y = 0.014 + 0.028 * s
+  soup.position.y = soupFace(fill, soup.scale)
 }
 
 // (the places' (8 seats' rice and soup) and those on the move (item 600: on the counter, the trays, cleared, in the sink) besides)
@@ -549,9 +570,8 @@ function SeatBowlsImpl({ rice, soup, renge }: { rice: WareAt[]; soup: WareAt[]; 
             M.lq.copy(m.getWorldQuaternion(M.wq).invert()).multiply(lift.q)
             if (pt.kind === 'body') M.m.compose(M.lp, M.lq, M.s.set(1, 1, 1))
             else {
-              const s = Math.max(0.02, left)
-              const up = pt.kind === 'rice' ? 0.014 + 0.036 * s : 0.014 + 0.028 * s
-              M.m.compose(M.p.set(0, up, 0).applyQuaternion(M.lq).add(M.lp), M.lq, pt.kind === 'rice' ? M.s.set(0.55 + 0.45 * s, s, 0.55 + 0.45 * s) : M.s.set(0.62 + 0.38 * s, 1, 0.62 + 0.38 * s))
+              const up = pt.kind === 'rice' ? riceFace(left, M.s) : soupFace(left, M.s)
+              M.m.compose(M.p.set(0, up, 0).applyQuaternion(M.lq).add(M.lp), M.lq, M.s)
             }
             m.setMatrixAt(j, M.m)
             continue
@@ -561,13 +581,8 @@ function SeatBowlsImpl({ rice, soup, renge }: { rice: WareAt[]; soup: WareAt[]; 
           if (pt.kind === 'body' || pt.kind === 'renge') M.m.compose(b.at, M.q, M.s.set(1, 1, 1))
           // (what's in it: none in one emptied (washed, or stood upside down))
           else if (left <= 0.001) M.m.copy(GONE)
-          else if (pt.kind === 'rice') {
-            const s = Math.max(0.02, left)
-            M.m.compose(M.p.set(0, 0.014 + 0.036 * s, 0).applyQuaternion(M.q).add(b.at), M.q, M.s.set(0.55 + 0.45 * s, s, 0.55 + 0.45 * s))
-          } else {
-            const s = Math.max(0.02, left)
-            M.m.compose(M.p.set(0, 0.014 + 0.028 * s, 0).applyQuaternion(M.q).add(b.at), M.q, M.s.set(0.62 + 0.38 * s, 1, 0.62 + 0.38 * s))
-          }
+          else if (pt.kind === 'rice') M.m.compose(M.p.set(0, riceFace(left, M.s), 0).applyQuaternion(M.q).add(b.at), M.q, M.s)
+          else M.m.compose(M.p.set(0, soupFace(left, M.s), 0).applyQuaternion(M.q).add(b.at), M.q, M.s)
           m.setMatrixAt(j, M.m)
         }
         m.count = n
