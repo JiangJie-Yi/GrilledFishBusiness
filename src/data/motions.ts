@@ -15,8 +15,8 @@ export type Vec3 = readonly [number, number, number]
 /** a hand to the place the action's asked toward (a toast: between the two of them, the figure's frame), this far off it */
 export type Toward = { readonly to: Vec3 }
 /** the faces an action puts on (scene/people/faceSheet's GUEST_FACES): eyes shut in arcs (happy), that and the mouth open (laugh), half
- * shut (half), drooping (tired), the mouth wide (talkWide) */
-export type MotionFace = 'happy' | 'laugh' | 'surprised' | 'tired' | 'talkWide' | 'half' | 'shy'
+ * shut (half), drooping (tired), the mouth wide (talkWide), shut (blink: asleep, item 1550) */
+export type MotionFace = 'happy' | 'laugh' | 'surprised' | 'tired' | 'talkWide' | 'half' | 'shy' | 'blink'
 
 export type MotionKey = {
   /** where in the action (0 to 1) */
@@ -58,6 +58,9 @@ export type Motion = {
 /** the hands at rest (FolkFigure's REST), where an action keyed from them comes out of and goes back to */
 const R0: Vec3 = [-0.31, 0.26, 0.05]
 const L0: Vec3 = [0.31, 0.26, 0.05]
+/** (item 1550) the hands gone limp, dozing: down by their sides a little before them */
+const LIMP_R: Vec3 = [-0.3, 0.2, 0.09]
+const LIMP_L: Vec3 = [0.3, 0.2, 0.09]
 /** (item 1526) palm to palm before the chest for their food */
 const PRAY_R: Vec3 = [-0.02, 0.53, 0.3]
 const PRAY_L: Vec3 = [0.02, 0.53, 0.3]
@@ -209,6 +212,98 @@ export const MOTIONS = {
       { at: 0.72, right: [-0.2, 0.42, 0.24], rightTurn: -0.5, pitch: 0.04, lean: 0.03, rise: 0 },
       { at: 0.86, pitch: -0.07, lean: 0.04 },
       { at: 1, right: R0, rightTurn: 0, pitch: 0, lean: 0 },
+    ],
+  },
+  /** (item 1550, the owner's 「候位長凳有些客人等太久會打瞌睡。」) nodding off (舟を漕ぐ) waiting on the bench: the eyes heavy, the head sinking
+   * slowly and the body with it, the eyes shut, and the head jerking up as they catch themselves, half awake a moment; the hands gone limp
+   * (their phone or book put away for it); asked again and again (guestbar/benchLife), a nod each */
+  nodOff: {
+    ms: 5200, prio: 2, in: 0.06, out: 0.1, where: 'any',
+    faces: [[0.06, 0.42, 'half'], [0.42, 0.85, 'blink'], [0.85, 1, 'half']],
+    keys: [
+      { at: 0, pitch: 0, lean: 0, rise: 0, right: R0, left: L0 },
+      { at: 0.14, pitch: -0.05, lean: 0.015, right: LIMP_R, left: LIMP_L },
+      { at: 0.45, pitch: -0.2, lean: 0.05, rise: -0.004 },
+      { at: 0.72, pitch: -0.38, lean: 0.09, rise: -0.009 },
+      { at: 0.82, pitch: -0.43, lean: 0.1, rise: -0.01 },
+      // (the jerk up: quick, a little past where they were)
+      { at: 0.87, pitch: 0.08, lean: -0.025, rise: 0.012 },
+      { at: 0.93, pitch: -0.03, lean: 0.01, rise: 0 },
+      { at: 1, pitch: -0.06, lean: 0.015, rise: 0, right: LIMP_R, left: LIMP_L },
+    ],
+  },
+  /** (item 1550) asleep deeper: the head right down and the body slumped, rising and falling a little with their breath, and at its end a
+   * nod up as they half wake, and down again with the next */
+  nodDeep: {
+    ms: 8600, prio: 2, in: 0.05, out: 0.08, where: 'any',
+    faces: [[0.04, 0.9, 'blink'], [0.9, 1, 'half']],
+    keys: [
+      { at: 0, pitch: 0, lean: 0, rise: 0, right: LIMP_R, left: LIMP_L },
+      { at: 0.16, pitch: -0.38, lean: 0.1, rise: -0.01 },
+      { at: 0.3, pitch: -0.45, lean: 0.12, rise: -0.013 },
+      { at: 0.45, pitch: -0.41, lean: 0.11, rise: -0.008 },
+      { at: 0.6, pitch: -0.46, lean: 0.12, rise: -0.013 },
+      { at: 0.75, pitch: -0.42, lean: 0.11, rise: -0.009 },
+      { at: 0.87, pitch: -0.47, lean: 0.125, rise: -0.013 },
+      { at: 0.93, pitch: 0.04, lean: -0.01, rise: 0.008 },
+      { at: 1, pitch: -0.05, lean: 0.01, rise: 0, right: LIMP_R, left: LIMP_L },
+    ],
+  },
+  /** (item 1550) woken with a start (called to a stool, nudged, a noise): jolted upright, a look round to the one side and the other (where
+   * am I, was that me?), and a sheepish settle; the body and head only (the nap's hands let go as it cuts in) */
+  startle: {
+    ms: 1700, prio: 6, in: 0.06, out: 0.2, where: 'any',
+    faces: [[0.03, 0.42, 'surprised'], [0.42, 0.92, 'shy']],
+    keys: [
+      { at: 0, pitch: 0, lean: 0, rise: 0, yaw: 0 },
+      { at: 0.1, pitch: 0.26, lean: -0.12, rise: 0.032 },
+      { at: 0.2, pitch: 0.18, lean: -0.08, rise: 0.014, yaw: 0 },
+      { at: 0.36, pitch: 0.1, yaw: -0.45 },
+      { at: 0.58, pitch: 0.08, yaw: 0.35 },
+      { at: 0.76, pitch: -0.04, lean: 0.02, rise: 0, yaw: 0 },
+      { at: 1, pitch: 0, lean: 0, rise: 0, yaw: 0 },
+    ],
+  },
+  /** (item 1550) come to of themselves on the bench: the head up slowly out of the nap, an eye rubbed with the back of the hand, a blink
+   * round (no start: no one woke them) */
+  comeTo: {
+    ms: 2400, prio: 3, in: 0.08, out: 0.2, where: 'any', either: true,
+    faces: [[0.05, 0.3, 'blink'], [0.3, 0.75, 'half'], [0.75, 0.9, 'blink']],
+    keys: [
+      { at: 0, pitch: -0.3, lean: 0.08, rise: -0.008, right: R0, rightTurn: 0 },
+      { at: 0.24, pitch: -0.05, lean: 0.02, rise: 0, right: [-0.16, 0.6, 0.3], rightTurn: -1.0 },
+      { at: 0.34, right: [-0.09, 0.77, 0.3], rightTurn: -1.3, pitch: 0.15 },
+      { at: 0.44, right: [-0.13, 0.75, 0.29] },
+      { at: 0.54, right: [-0.09, 0.77, 0.3] },
+      { at: 0.64, right: [-0.13, 0.75, 0.29], pitch: 0.15 },
+      { at: 0.8, right: [-0.28, 0.4, 0.16], rightTurn: -0.3, pitch: 0.02, yaw: 0.12 },
+      { at: 1, right: R0, rightTurn: 0, pitch: 0, lean: 0, yaw: 0 },
+    ],
+  },
+  /** (item 1540) a nudge to the one sat on their right (asleep there): turned to them, the hand to their shoulder, two pokes, back */
+  nudgeR: {
+    ms: 1300, prio: 4, in: 0.12, out: 0.25, where: 'any',
+    keys: [
+      { at: 0, right: R0, rightTurn: 0, turn: 0, lean: 0, pitch: 0 },
+      { at: 0.22, right: [-0.44, 0.47, 0.17], rightTurn: -0.6, turn: -0.22, lean: 0.04, pitch: -0.05 },
+      { at: 0.38, right: [-0.55, 0.5, 0.12] },
+      { at: 0.5, right: [-0.46, 0.5, 0.15] },
+      { at: 0.64, right: [-0.56, 0.5, 0.12] },
+      { at: 0.82, right: [-0.38, 0.4, 0.13], turn: -0.1, lean: 0.02, pitch: 0 },
+      { at: 1, right: R0, rightTurn: 0, turn: 0, lean: 0 },
+    ],
+  },
+  /** (item 1540) the same to the one sat on their left */
+  nudgeL: {
+    ms: 1300, prio: 4, in: 0.12, out: 0.25, where: 'any',
+    keys: [
+      { at: 0, left: L0, leftTurn: 0, turn: 0, lean: 0, pitch: 0 },
+      { at: 0.22, left: [0.44, 0.47, 0.17], leftTurn: -0.6, turn: 0.22, lean: 0.04, pitch: -0.05 },
+      { at: 0.38, left: [0.55, 0.5, 0.12] },
+      { at: 0.5, left: [0.46, 0.5, 0.15] },
+      { at: 0.64, left: [0.56, 0.5, 0.12] },
+      { at: 0.82, left: [0.38, 0.4, 0.13], turn: 0.1, lean: 0.02, pitch: 0 },
+      { at: 1, left: L0, leftTurn: 0, turn: 0, lean: 0 },
     ],
   },
 } as const satisfies Record<string, Motion>

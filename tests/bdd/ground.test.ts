@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { curbStones, drainSpot, groundPlan, outlineOf, plinthPlan, runAt, type Rect } from '@/game/world/groundLayout'
+import { curbStones, drainSpot, earthSquare, frontBed, groundPlan, outlineOf, plinthPlan, runAt, type Rect } from '@/game/world/groundLayout'
 
 // (a shop like ours, in the floor's plane: the room, a narrower strip out behind it, a deeper bump out of that, and the genkan's corner
 // at the front by the door; the door's apron out before it)
@@ -219,6 +219,111 @@ feature('店後的排水溝：沿著廁所後面那段石台的腳，從倉庫�
       expect(run!.convexA).toBe(false)
       expect(run!.b[0]).toBeCloseTo(BACK[2] + P, 6)
       expect(run!.convexB).toBe(true)
+    })
+  })
+})
+
+feature('門前的碎石帶延伸到竹子盆栽那頭，泥土地在緣石、石台外四周一樣寬（第 1548 項）', () => {
+  // (as the shop lays it: the plinth 10 cm proud, broken at the door's steps; the bed 0.83 out from the front, 3 cm past the doorway; its curb
+  // 5 cm; the earth 0.42 past what's outermost; the door's bamboo's pot at the doorway's far side, out before the front (measured in the
+  // game, item 1548: its box 0.118 to 0.365 past the doorway, 0.051 to 0.299 out), the bed 6 cm past it)
+  const P = 0.1, OUT = 0.83, SIDE = 0.03, CW = 0.05, REACH = 0.42, PAD = 0.06, JOINT = 0.004
+  const DOOR: [number, number] = [GENKAN[0], GENKAN[2]], FRONT = GENKAN[3]
+  const POT: Rect = [DOOR[1] + 0.118, FRONT + 0.051, DOOR[1] + 0.365, FRONT + 0.299]
+  const STEPS: Rect = [GENKAN[0], FRONT - 0.05, GENKAN[2], FRONT + 0.43]
+  const plinth = plinthPlan(BUILDING, P, [STEPS])
+  const solid = [...BUILDING, ...plinth.ledge]
+  const bx0 = Math.min(...BUILDING.map((r) => r[0])), bx1 = Math.max(...BUILDING.map((r) => r[2]))
+  const bz0 = Math.min(...BUILDING.map((r) => r[1])), bz1 = Math.max(...BUILDING.map((r) => r[3]))
+  const overlap = (a: Rect, b: Rect) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 1e-6 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 1e-6
+
+  scenario('碎石帶從店角一路鋪過門口，把竹子盆栽整個包進去，盆栽四周都還有碎石', ({ given, then, and }) => {
+    let bed: Rect, plan: ReturnType<typeof groundPlan>
+    given('店角、門口、門口那頭的竹子盆栽', () => {
+      bed = frontBed(BUILDING, P, DOOR, FRONT, OUT, SIDE, [POT], PAD)
+      plan = groundPlan(solid, 0, bed)
+    })
+    then('碎石帶一頭還在店角（石台的面），深度照舊，另一頭鋪過盆栽 6 公分', () => {
+      expect(bed[0]).toBeCloseTo(bx0 - P, 9)
+      expect(bed[1]).toBeCloseTo(FRONT, 9)
+      expect(bed[3]).toBeCloseTo(FRONT + OUT, 9)
+      expect(bed[2]).toBeCloseTo(POT[2] + PAD, 9)
+    })
+    and('盆栽底下每一點都是碎石，盆栽碰不到碎石帶的邊', () => {
+      for (let x = POT[0] + 0.005; x < POT[2]; x += 0.01) for (let z = POT[1] + 0.005; z < POT[3]; z += 0.01) expect(inRects(plan.gravel, x, z)).toBe(true)
+      expect(POT[1] - bed[1]).toBeGreaterThan(0.04)
+      expect(bed[3] - POT[3]).toBeGreaterThan(0.04)
+      expect(bed[2] - POT[2]).toBeGreaterThan(0.04)
+    })
+    and('碎石不鋪進店裡、也不鋪上石台', () => {
+      for (const g of plan.gravel) for (const s of solid) expect(overlap(g, s)).toBe(false)
+    })
+    and('門口那頭沒有東西擋著時，碎石帶照舊只鋪到門口過去 3 公分', () => {
+      expect(frontBed(BUILDING, P, DOOR, FRONT, OUT, SIDE)[2]).toBeCloseTo(DOOR[1] + SIDE, 9)
+    })
+  })
+
+  scenario('泥土地在最外面的緣石或石台外，左、右、前、後一樣寬', ({ given, then, and }) => {
+    let bed: Rect, sq: Rect
+    given('延伸過盆栽的碎石帶與它的緣石、店的石台', () => {
+      bed = frontBed(BUILDING, P, DOOR, FRONT, OUT, SIDE, [POT], PAD)
+      sq = earthSquare(BUILDING, P, bed, CW, REACH)
+    })
+    then('每一邊的泥土都在那一邊最外面的東西（緣石或石台）外 42 公分', () => {
+      expect(Math.min(bed[0] - CW, bx0 - P) - sq[0]).toBeCloseTo(REACH, 9)
+      expect(sq[2] - Math.max(bed[2] + CW, bx1 + P)).toBeCloseTo(REACH, 9)
+      expect(sq[3] - Math.max(bed[3] + CW, bz1 + P)).toBeCloseTo(REACH, 9)
+      expect(bz0 - P - sq[1]).toBeCloseTo(REACH, 9)
+    })
+    and('碎石帶左端、前面、右端（過了盆栽）外的泥土一樣寬', () => {
+      const left = bed[0] - CW - sq[0], front = sq[3] - (bed[3] + CW), right = sq[2] - (bed[2] + CW)
+      expect(left).toBeCloseTo(front, 9)
+      expect(right).toBeCloseTo(front, 9)
+    })
+    and('盆栽、緣石、石台都在泥土地裡面', () => {
+      const inSq = (r: Rect) => r[0] > sq[0] && r[1] > sq[1] && r[2] < sq[2] && r[3] < sq[3]
+      expect(inSq(POT)).toBe(true)
+      expect(inSq([bed[0] - CW, bed[1], bed[2] + CW, bed[3] + CW])).toBe(true)
+      for (const l of plinth.ledge) expect(inSq(l)).toBe(true)
+    })
+  })
+
+  scenario('緣石跟著碎石帶轉過店角，碰到石台的那一頭停在石台側面', ({ given, then, and }) => {
+    let plan: ReturnType<typeof groundPlan>, stones: ReturnType<typeof curbStones>
+    const box = (s: (typeof stones)[number]): Rect => (s.along === 'x' ? [s.x - s.len / 2, s.z - CW / 2, s.x + s.len / 2, s.z + CW / 2] : [s.x - CW / 2, s.z - s.len / 2, s.x + CW / 2, s.z + s.len / 2])
+    given('延伸過盆栽的碎石帶（它在店角外的那一段，後緣貼著店面那條線、一頭碰到石台側面），照外緣排緣石', () => {
+      plan = groundPlan(solid, 0, frontBed(BUILDING, P, DOOR, FRONT, OUT, SIDE, [POT], PAD))
+      stones = curbStones(plan.runs, CW, 0.32, 0.18, JOINT, [], 725)
+    })
+    then('那一段後緣有一排緣石，碰到石台的那一頭不轉角、不往石台裡伸', () => {
+      const back = plan.runs.find((r) => r.out[1] === -1 && Math.abs(r.a[1] - FRONT) < 1e-6)
+      expect(back).toBeDefined()
+      expect(back!.a[0]).toBeCloseTo(bx1 + P, 9)
+      expect(back!.convexA).toBe(false)
+      expect(back!.wallA).toBe(true)
+    })
+    and('沒有一塊緣石壓在石台或店上，碰到石台的那塊跟石台側面留一道接縫', () => {
+      const bs = stones.map(box)
+      for (const b of bs) for (const s of solid) expect(overlap(b, s)).toBe(false)
+      const atWall = bs.filter((b) => b[1] < FRONT && b[3] <= FRONT + 1e-6 && b[0] < bx1 + P + 0.05)
+      expect(atWall.length).toBe(1)
+      expect(atWall[0][0] - (bx1 + P)).toBeGreaterThan(JOINT - 1e-6)
+      expect(atWall[0][0] - (bx1 + P)).toBeLessThan(0.01)
+    })
+    and('沿著碎石帶外緣走一圈，除了接縫，處處都有緣石（轉角也是）', () => {
+      const bs = stones.map(box)
+      for (const r of plan.runs) {
+        // (a corner's square is the run along x's: walked past its ends where they're the bed's own corners; a run along z only its own
+        // stretch (the bed's end by the dumpster starts at the plinth's corner, the earth beside the plinth before it))
+        const alongX = r.out[0] === 0, k = alongX ? CW : 0
+        const s0 = (alongX ? r.a[0] : r.a[1]) - (r.convexA ? k : 0), s1 = (alongX ? r.b[0] : r.b[1]) + (r.convexB ? k : 0)
+        let gap = 0
+        for (let s = s0 + 0.0005; s < s1; s += 0.001) {
+          const x = alongX ? s : r.a[0] + r.out[0] * CW / 2, z = alongX ? r.a[1] + r.out[1] * CW / 2 : s
+          if (inRects(bs, x, z)) gap = 0
+          else { gap += 0.001; expect(gap).toBeLessThan(JOINT + 0.0021) }
+        }
+      }
     })
   })
 })
