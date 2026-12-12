@@ -19,6 +19,7 @@ import { glowLeave, glowOnly, HOVER } from '@/scene/interact/hoverGlow'
 import { aimTip, figureCursorOn, setTip } from '@/scene/interact/hoverTip'
 import { openingFloat, payCash, topUp, type DrawerCash, type Tab } from '@/game/money/till'
 import { treatOf, type CalmKind } from '@/game/guests/calm'
+import type { CalmSide } from '@/game/guests/calmSide'
 import { LOW_FULL, RACK_FULL, type Dryer, type Drain } from '@/game/service/plates'
 import { cabinetAtStart, noWares, type Wares } from '@/game/service/ware'
 import { PILE_START } from '@/game/service/sinkPile'
@@ -1257,12 +1258,15 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
 export const TILL_PREP = keep(import.meta.hot, 'TILL_PREP', { on: false, t: 0, day: -1, at: -1, left: new THREE.Vector3(), right: new THREE.Vector3(), lean: 0, seen: -1 })
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __tillPrep?: typeof TILL_PREP }).__tillPrep = TILL_PREP
 /** the owner seeing to customers kept waiting (item 348, game/calm): asked from their label (GuestBar3D's CalmButton), done on the kitchen's
- * next beat (Roasting: their wait's start moved on, the owner's word and theirs); what each's been given; `onDone` (App's) books a dish's
- * cost */
+ * next beat (Roasting: their wait's start moved on, the owner's word and theirs); what each's been given */
 // (item 1293: `treats`, the children told to take a drink from the fridge on the house, not yet gone for it (Roasting puts them in, GuestBar3D
 // sends them off for it); `onTreat`, App's, as one's taken: its cost the shop's, the log told)
+// (item 1582: the small dish on the house one off tonight's menu (game/calmSide), App's both: `sideNow` the one that'd be given as the menu and
+// the stock stand (the button says which, what it's on the menu for and what it costs; none, greyed), `giveSide` given (a portion out of
+// stock, its cost the shop's, the log told; null: none to be had by now, nothing given). It was edamame at a flat NT$30, booked by `onDone`)
 export const CALM_ASK = keep(import.meta.hot, 'CALM_ASK', { q: [] as { id: number; kind: CalmKind }[], used: new Map<number, CalmKind[]>(),
-  onDone: null as ((id: number, kind: CalmKind) => void) | null, treats: new Set<number>(), onTreat: null as ((guest: number, id: DrinkId) => void) | null })
+  sideNow: null as (() => CalmSide | null) | null, giveSide: null as ((guest: number) => CalmSide | null) | null,
+  treats: new Set<number>(), onTreat: null as ((guest: number, id: DrinkId) => void) | null })
 /** a customer's bill paid at the till, once: cash into the drawer, and the shop's books told (GuestBar3D: as the cash key's pressed, or
  * as they're by the till if a frame went past that moment; item 195: the register put it in the drawer only on the frame the key went
  * down) */

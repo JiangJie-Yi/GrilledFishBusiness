@@ -9,7 +9,7 @@ import { GRILL_MOST, grillDue, grillFish, grillHad, grillOffAt, grillPlanAt, typ
 import { tasteVerdict, type TasteVerdict } from '@/data/bossLines'
 import { calmedSince } from '@/game/guests/calm'
 import { musicBuffs } from '@/game/world/music'
-import { CALM_GUEST, CALM_OWNER, PROP_TALK } from '@/data/calmLines'
+import { CALM_GUEST, CALM_OWNER, PROP_TALK, calmSideLines } from '@/data/calmLines'
 import { SkewerStore } from '@/shops/grill/kitchen/SkewerStore'
 import { clinkSound, pierceSound } from '@/shops/grill/sounds/skewerSound'
 import { sizzleBurst } from '@/shops/grill/sounds/restroomSound'
@@ -2759,12 +2759,16 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         const g = seated.find((x) => x.id === a.id)
         const used = CALM_ASK.used.get(a.id) ?? []
         if (!g || g.lastAte !== undefined || used.includes(a.kind)) continue
+        // (item 1582: the small dish one off tonight's menu, given from its stock (App's giveSide: a portion out, its cost the shop's), named as
+        // it's put down; none of the menu's in stock by now, nothing given, the way still there)
+        const side = a.kind === 'side' ? CALM_ASK.giveSide?.(a.id) ?? null : null
+        const said = a.kind === 'side' ? side && calmSideLines(side.names) : CALM_OWNER[a.kind]
+        if (!said) continue
         g.since = calmedSince(g.since, now, limit, a.kind)
         CALM_ASK.used.set(a.id, [...used, a.kind])
-        CALM_ASK.onDone?.(a.id, a.kind)
         // (item 1293: a child told to take a drink from the fridge: GuestBar3D sends them for it)
         if (a.kind === 'drink') CALM_ASK.treats.add(a.id)
-        STAFF_SAY.say('owner', CALM_OWNER[a.kind])
+        STAFF_SAY.say('owner', said)
         const back = CALM_GUEST[a.kind][lang]
         window.setTimeout(() => onSay?.('guest', back[Math.floor(Math.random() * back.length)], a.id), 1500)
       }
