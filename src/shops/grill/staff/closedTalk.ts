@@ -34,7 +34,7 @@ import { crewBreath, crewPace, typedMs } from '@/game/world/speechPace'
 import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
 import { replaces } from '@/scene/kit/hot'
 import { getClock } from '@/ui/kit/clockStore'
-import { GRILL_SEATS, PLATE_RACK, PLATING, PREP_JOB, SHIKI } from '@/shops/grill/bar'
+import { GRILL_SEATS, OWNER_OUT, PLATE_RACK, PLATING, PREP_JOB, SHIKI } from '@/shops/grill/bar'
 import { sayOver } from './crewTalk'
 import { anyGone, figuresOf, shownOf } from './staffFigures'
 
@@ -179,6 +179,9 @@ export function closedTick(ctx: ClosedCtx, prep: boolean, day: number, crew: num
     S.askAt = now + gapMs(ASK_GAP, Math.random()); S.chatAt = now + gapMs(CHAT_GAP, Math.random())
   }
   const here = ownerHere(now)
+  // (item 1580: out a minute on one of the plater's jobs (his rice of an afternoon, GuestBar3D's walker drawn as him), all of it kept till
+  // he's back: the plates he'd asked the third cook for, answered 「好」, were let go as he went out to the rice sack, and never fetched)
+  if (!here && OWNER_OUT.on) return
   if (!here) { S.pending.length = 0; S.done.clear(); S.ready = barLaid(); dropJob(); return }
   // (his answer to those come in, once what they said as they came in is out, a breath after it; those in together all at once)
   // (nothing else begun while it's owed: he asked one of them something, and had a word with another, as one come in was still saying

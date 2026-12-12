@@ -70,7 +70,9 @@ function FacadeModel() {
       let t = made.get(src)
       if (!t) {
         // (the lattice's gaps cut out (tested, not blended), seen from either side, as the other lattices are)
-        // (the lanterns' paper lit as the door's lanterns are (item 349); the tiles' painted relief given its normal map too (item 357))
+        // (the lanterns' paper lit as the door's lanterns are (item 349); the tiles' painted relief given its normal map too (item 357), and its
+        // scale with it (item 1591: the loader turns its y over for a mesh with no tangents; left at 1, 1 the relief was lit from under, the
+        // round end tiles' commas and the ornaments' raised rims as if cut in)
         if (/LanternPaper/.test(src.name)) {
           LANTERN_PAPER.map = src.map ?? null
           LANTERN_PAPER.needsUpdate = true
@@ -80,7 +82,8 @@ function FacadeModel() {
           LANTERN_GLOW.needsUpdate = true
           t = LANTERN_GLOW
         } else t = /Lattice/.test(src.name) ? new THREE.MeshToonMaterial({ color: '#ffffff', map: src.map ?? null, alphaTest: 0.5, side: THREE.DoubleSide })
-          : new THREE.MeshToonMaterial({ color: src.map ? '#ffffff' : src.color.clone(), map: src.map ?? null, normalMap: src.normalMap ?? null })
+          : new THREE.MeshToonMaterial({ color: src.map ? '#ffffff' : src.color.clone(), map: src.map ?? null, normalMap: src.normalMap ?? null,
+            ...(src.normalMap && { normalScale: src.normalScale.clone() }) })
         t.name = src.name
         made.set(src, t)
       }
