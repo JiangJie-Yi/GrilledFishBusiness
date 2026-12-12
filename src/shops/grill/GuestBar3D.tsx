@@ -11569,14 +11569,17 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const toPass = w.phase === 'toBowlPass' ? w.len - rampedAlong(w.t, w.len) : Infinity
         if (toPass >= BOWL_AHEAD && w.phase !== 'bowlUp' && w.phase !== 'bowlGo' && w.phase !== 'bowlSet') return false
         const yaw = w.look ?? w.yaw, H2 = HAND_BOWL_HANDS[wi], at = handBowlAt(b, handAt(), HAND_BOWL_AT)
-        // (their own +x: the hand StaffFigure puts on that side's at its side, the other under it, a little the other way; at a counter, coming
-        // up to it on the counter, taken up off it till it's clear (HAND_CLEAR of the lift) and set down at the place from as far, both at its
-        // sides up its walls (HAND_GRIP_UP), the left sliding under it as it's lifted clear and out again as it comes down: flat under a bowl
-        // on the counter, the hand was in the counter's top)
+        // (their own +x: the hand StaffFigure puts on that side's at its side, the other under it, a little the other way. At a counter, coming
+        // up to it, taking it up and setting it down at the place, both at its sides up its walls (HAND_GRIP_UP: the hands' bottoms over the
+        // counter's top it stands on), set down with both hands; the left under it only as they walk with it, slid under in the way's first
+        // HAND_IN (down its side, then in under it) and out again in its last: the hands are as big as the bowl, and one under it as it was
+        // taken up or set down was in the counter's top. Filled in their own hands (b.from): under it from the first)
         HAND_RT.set(Math.cos(yaw), 0, -Math.sin(yaw))
-        const held = w.phase === 'toBowlPass' ? 0 : w.phase === 'bowlUp' && !b.from ? THREE.MathUtils.smoothstep(b.up, 0, HAND_CLEAR)
-          : w.phase === 'bowlSet' ? 1 - THREE.MathUtils.smoothstep(b.down, 1 - HAND_CLEAR, 1) : 1
-        f.localToWorld(H2.left.copy(at).addScaledVector(HAND_RT, -HAND_SIDE + (HAND_SIDE - 0.006) * held).setY(at.y + HAND_GRIP_UP - (HAND_GRIP_UP + HAND_UNDER) * held))
+        const walked = w.phase === 'bowlGo' ? rampedAlong(w.t, w.len) : 0
+        const held = w.phase === 'bowlGo' ? Math.min(b.from ? 1 : THREE.MathUtils.smoothstep(walked, 0, HAND_IN), THREE.MathUtils.smoothstep(w.len - walked, 0, HAND_IN))
+          : w.phase === 'bowlUp' && b.from ? 1 : 0
+        const down = THREE.MathUtils.smoothstep(held, 0, 0.5), under = THREE.MathUtils.smoothstep(held, 0.5, 1)
+        f.localToWorld(H2.left.copy(at).addScaledVector(HAND_RT, -HAND_SIDE + (HAND_SIDE - 0.006) * under).setY(at.y + HAND_GRIP_UP - (HAND_GRIP_UP + HAND_UNDER) * down))
         f.localToWorld(H2.right.copy(at).addScaledVector(HAND_RT, HAND_SIDE).setY(at.y + HAND_GRIP_UP + (HAND_SIDE_UP - HAND_GRIP_UP) * held))
         const up = b.up * b.up * (3 - 2 * b.up)
         if (b.from && b.up < 1) { H2.left.lerpVectors(HAND_BOWL_FROM[wi].left, H2.left, up); H2.right.lerpVectors(HAND_BOWL_FROM[wi].right, H2.right, up) }
@@ -13329,12 +13332,15 @@ const PICK_NEAR = 0.4, PICK_FAR = 0.55, PICK_LEAN_FAR = 0.25
 const BOWL_AHEAD = 0.5, BOWL_RIM = 0.035, BOWL_GRIP_UP = 0.03, BOWL_LEAN = 0.08
 /** (item 1595, the owner's 「…外場還用托盤端過去」) a single bowl taken out in the hands (game/service/obon's carriedBy), the tray put by: its
  * foot HAND_BOWL_FW out before the server's middle (their body's front, a little air, half the rice bowl across; the bar's units) at the
- * tray's floor's height; the left hand flat under its foot (HAND_UNDER under it), the right at its right side, a palm out from its wall
- * (HAND_SIDE from its middle) and HAND_SIDE_UP up it, steadying it; each server's hands at it this frame (the world's) */
-const HAND_BOWL_FW = (CARRY_FRONT + HOLD_AIR) * STAFF_SCALE + BOWL_ACROSS.rice / 2, HAND_UNDER = 0.016, HAND_SIDE = 0.066, HAND_SIDE_UP = 0.024
-/** (item 1595) at a counter both hands at the bowl's sides, HAND_GRIP_UP up its walls; the left under it once it's HAND_CLEAR of the way up
- * (and from as far down as it's set at the place) */
-const HAND_GRIP_UP = 0.035, HAND_CLEAR = 0.5
+ * tray's floor's height; the left hand flat under its foot (HAND_UNDER under it: the hand's own top, 0.052 over where it's put as
+ * StaffFigure holds it out, under the foot), the right at its right side steadying it (HAND_SIDE from its middle: the thumb's side, 0.059 in
+ * from where it's put, clear of the rim's 0.0525) and HAND_SIDE_UP up it; each server's hands at it this frame (the world's). The hands are as
+ * big as the bowl (HAND_BIG): at 0.016 and 0.066 both were in it, 0.033 and 0.041 in (the bowls' outlines, sideBowls.glb, against the hands'
+ * surfaces as drawn) */
+const HAND_BOWL_FW = (CARRY_FRONT + HOLD_AIR) * STAFF_SCALE + BOWL_ACROSS.rice / 2, HAND_UNDER = 0.055, HAND_SIDE = 0.112, HAND_SIDE_UP = 0.024
+/** (item 1595) at a counter both hands at the bowl's sides, HAND_GRIP_UP up its walls (their bottoms 3 mm over the top it stands on: at
+ * 0.035 the left was a centimetre in it); the left under it only as they walk with it, in the way's first HAND_IN and out in its last */
+const HAND_GRIP_UP = 0.048, HAND_IN = 0.5
 const HAND_BOWL_HANDS = [0, 1, 2, 3].map(() => ({ left: new THREE.Vector3(), right: new THREE.Vector3() }))
 /** (item 1595) where the hands were at the cooker or the pot (the world's) as the one who filled it took it up from there: eased from */
 const HAND_BOWL_FROM = [0, 1, 2, 3].map(() => ({ left: new THREE.Vector3(), right: new THREE.Vector3() }))
