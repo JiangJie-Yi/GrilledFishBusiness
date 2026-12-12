@@ -1,4 +1,5 @@
 import type { PairLine } from '@/data/lines'
+import { MOTIONS } from '@/data/motions'
 import { echoAfter } from '@/game/world/speechPace'
 
 /**
@@ -63,8 +64,8 @@ export function pairReply(c: PairChat, nowMs: number, free: boolean): 'say' | 'w
  * child nearly always, others about half the time, each the same way every time (by their id) */
 export const ITADAKI = { kid: 0.85, grown: 0.5 } as const
 export const saysItadaki = (id: number, kid: boolean) => ((Math.imul(id + 7, 2654435761) >>> 0) % 1000) / 1000 < (kid ? ITADAKI.kid : ITADAKI.grown)
-/** how long the hands are together (ms), from GuestBar3D's `gassho` (put a beat after the food's come, its hop first) */
-export const GASSHO_MS = 1600
+/** how long the hands are together (ms), from GuestBar3D's `gassho` (put a beat after the food's come, its hop first): item 1529's action */
+export const GASSHO_MS = MOTIONS.gassho.ms
 export const GASSHO_LEAD = 600
 /** the word said as their hands meet (ms after GASSHO_LEAD), not before them */
 export const GASSHO_SAY = 300

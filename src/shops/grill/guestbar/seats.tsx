@@ -68,6 +68,9 @@ export type Shown = { payK?: number;
   /** their drink, sipped now and then as they sit (the bar's clock): when this sip began (none under way: undefined), when the next is
    * due; how much of it's gone (0 to 1) */
   sipAt?: number; sipNext?: number; drunk?: number
+  /** (item 1529) this sip a toast with the one they came with (paused for it as the drink's up: game/guests/motionCues), toasted already this
+   * visit, its word said; when they began a stretch before getting up, done eating (-1: they don't) */
+  toast?: boolean; toasted?: boolean; toastSaid?: boolean; stretchAt?: number
   /** (a mouthful of their miso soup under way since (the bar's clock), and when the next is due (item 345)) */
   soupSipAt?: number; soupNext?: number
   /** how many drinks they've had from the fridge (item 210: another when one's drunk, up to DRINKS_MAX) */

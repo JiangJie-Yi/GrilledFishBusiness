@@ -30,7 +30,9 @@ export function echoOf(lang: Lang, said: readonly string[]): { dish: string; one
 }
 /** (item 1526) an exchange between two who came in together: a couple, or a grown-up with a child (Roasting's `partner`, `family`); who
  * opens it (`by`: the child, the grown-up, or either), `eat` once their food's come (else waiting for it), the line and the answer */
-export type PairLine = { kind: 'couple' | 'family'; eat: boolean; by: 'kid' | 'grown' | 'either'; a: string; b: string }
+export type PairLine = { kind: 'couple' | 'family'; eat: boolean; by: 'kid' | 'grown' | 'either'; a: string; b: string
+  /** (item 1529) a funny one: who laughs as the answer's said (the one who said the first, the one answering, both) */
+  laugh?: 'a' | 'b' | 'both' }
 
 const ZH = {
   // 炭火與料理動作
@@ -186,9 +188,14 @@ const ZH = {
     { kind: 'family', eat: true, by: 'kid', a: '魚好好吃！', b: '小心魚刺喔。' },
     { kind: 'family', eat: true, by: 'kid', a: '我還要吃！', b: '先把飯吃完。' },
     { kind: 'family', eat: true, by: 'grown', a: '好吃嗎？', b: '超好吃的！' },
+    { kind: 'couple', eat: false, by: 'either', a: '我減肥從明天開始。', b: '你昨天也是這樣說的。', laugh: 'both' },
+    { kind: 'couple', eat: true, by: 'either', a: '這條魚好像在看我。', b: '牠在問你要不要配一杯。', laugh: 'both' },
+    { kind: 'family', eat: true, by: 'kid', a: '你臉上有飯粒！', b: '這是留著等一下吃的。', laugh: 'a' },
   ] as readonly PairLine[],
   /** (item 1526) their food come: hands together, a word before the chopsticks */
   itadaki: (_id: number, k: number) => pick(k, ['開動了！', '我要開動囉！', '看起來好好吃，開動！']),
+  /** (item 1529) a toast with the one they came with, their first sip of their drinks together */
+  kanpai: (_id: number, k: number) => pick(k, ['乾杯！', '乾啦！', '來，乾杯～！']),
   // (by the game's hour (the owner's: "late at night, mind the road" at half past eight in the morning; item 372: and at six in the evening):
   // data/lines' partOfDay)
   // (item 1409: what it comes to is said once they've answered about their carrier; this, as they're off)
@@ -356,8 +363,12 @@ const JA: typeof ZH = {
     { kind: 'family', eat: true, by: 'kid', a: 'お魚おいしい！', b: '骨に気をつけてね。' },
     { kind: 'family', eat: true, by: 'kid', a: 'もっと食べたい！', b: 'ご飯も食べてね。' },
     { kind: 'family', eat: true, by: 'grown', a: 'おいしい？', b: 'すっごくおいしい！' },
+    { kind: 'couple', eat: false, by: 'either', a: 'ダイエットは明日から。', b: 'それ、昨日も聞いた。', laugh: 'both' },
+    { kind: 'couple', eat: true, by: 'either', a: 'この魚、こっち見てる。', b: '一杯どう？って言ってるんだよ。', laugh: 'both' },
+    { kind: 'family', eat: true, by: 'kid', a: 'ほっぺにご飯粒ついてる！', b: 'あとで食べる用だよ。', laugh: 'a' },
   ] as readonly PairLine[],
   itadaki: (_id: number, k: number) => pick(k, ['いただきます！', 'いただきまーす！', 'おいしそう、いただきます！']),
+  kanpai: (_id: number, k: number) => pick(k, ['乾杯！', 'かんぱーい！', 'お疲れさま、乾杯！']),
   cashierThanks: (hour = 20) => `ありがとうございました。${({ morning: '良い一日を！', afternoon: 'お気をつけて！', evening: 'またお越しください！', late: '夜道、お気をつけて！' } as const)[partOfDay(hour)]}`,
   askCarrier: (_id, k) => pick(k, ['電子レシートはお使いですか？', 'レシートのバーコードはお持ちですか？', 'レシートはスマホに入れますか？']),
   carrierYes: (_id, k) => pick(k, ['はい、これで。', 'はい、お願いします。', 'スマホに入れてください。', 'バーコード、ここです。']),
@@ -520,8 +531,12 @@ const EN: typeof ZH = {
     { kind: 'family', eat: true, by: 'kid', a: 'The fish is yummy!', b: 'Watch the bones.' },
     { kind: 'family', eat: true, by: 'kid', a: 'I want more!', b: 'Eat your rice too.' },
     { kind: 'family', eat: true, by: 'grown', a: 'Is it good?', b: 'Super good!' },
+    { kind: 'couple', eat: false, by: 'either', a: 'My diet starts tomorrow.', b: 'You said that yesterday.', laugh: 'both' },
+    { kind: 'couple', eat: true, by: 'either', a: 'This fish is looking at me.', b: "It's asking if you want a drink.", laugh: 'both' },
+    { kind: 'family', eat: true, by: 'kid', a: "There's rice on your cheek!", b: 'Saving it for later.', laugh: 'a' },
   ] as readonly PairLine[],
   itadaki: (_id: number, k: number) => pick(k, ["Let's eat!", 'Looks great, digging in!', 'Thanks for the food!']),
+  kanpai: (_id: number, k: number) => pick(k, ['Cheers!', 'Kanpai!', 'Bottoms up!']),
   cashierThanks: (hour = 20) => `Thank you for coming. ${({ morning: 'Have a good day!', afternoon: 'Take care!', evening: 'Enjoy your evening!', late: 'Safe home tonight!' } as const)[partOfDay(hour)]}`,
   askCarrier: (_id, k) => pick(k, ['Do you have an e-invoice barcode?', 'Invoice to your phone?', 'Is the invoice going on your phone?']),
   carrierYes: (_id, k) => pick(k, ['Yes, here.', 'Yes, please.', 'On my phone, thanks.', 'Here’s my barcode.']),

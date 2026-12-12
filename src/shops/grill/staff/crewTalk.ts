@@ -18,7 +18,7 @@ import type { Role } from '@/data/staff'
 import { pairKey } from '@/game/staff/affinity'
 import { ATMOS, CREW_ROLES, HEARING, moodFor, ON_DUTY, SPEAKERS, STAFF_TALK, TILL_TALK } from '@/game/world/shopState'
 import { busyUntil, WORD_LATE } from '@/game/money/payTalk'
-import { crewBreath, crewPace, crewWord, holdFor } from '@/game/world/speechPace'
+import { crewBreath, crewPace, crewWord, echoAfter, holdFor } from '@/game/world/speechPace'
 import { talkPart } from '@/game/staff/talkTime'
 import { replaces } from '@/scene/kit/hot'
 
@@ -109,10 +109,12 @@ export function crewThanks(lang: Lang, except?: string): { id: string; after: nu
 }
 /** an order taken, said back by the kitchen: the second cook, who takes its makings out, six times in ten when there's one in; else the
  * owner at the grill (or `by`); not oftener than every 2.5 s (two orders a second apart, both said back, was the owner never quiet) */
-export function crewEcho(lang: Lang, said: readonly string[], by?: string, after = 350) {
+export function crewEcho(lang: Lang, said: readonly string[], by?: string, after = 350): { out: number } | undefined {
   if (!said.length || !due('echo', 2500)) return
   const cook = shuffled(inShop().filter((id) => roleOf(id) === 'chef'))[0], { dish, one } = echoOf(lang, said)
-  sayOver(by ?? (cook && Math.random() < 0.6 ? cook : 'owner'), pick('echo', CREW_ECHO[lang])(dish, one), after, 2400)
+  const who = by ?? (cook && Math.random() < 0.6 ? cook : 'owner'), text = pick('echo', CREW_ECHO[lang])(dish, one)
+  // (item 1529: and when it's been said and heard (ms from now): the customer nods to it)
+  return { out: sayOver(who, text, after, 2400).after + echoAfter(text, crewPace(who), crewBreath(who)) }
 }
 /** (item 1526, the owner's 「客人的互動要更真實一點」) a customer's verdict on their dish (`stars`), answered once it's been said and heard
  * (`after`, ms): thanks for 4 stars or more, sorry for 2 or less, nothing between; by the owner, or a cook now and then; not oftener than
