@@ -12,7 +12,8 @@ import { FULL_KCAL } from '@/app/dishes'
 import { tl, UI, nameIn } from '@/data/i18n'
 import { CashChip } from '@/ui/hud/CashChip'
 import { drawerTotal } from '@/game/money/till'
-import { StarIcon } from '@/ui/art/GameIcons'
+import { Glyph, StarIcon } from '@/ui/art/GameIcons'
+import { askStartOver } from '@/ui/panels/StartOver'
 import { Notebook } from '@/ui/panels/Notebook'
 import { RecipeBook } from '@/ui/panels/RecipeBook'
 import { partCost, SHOP_COST } from '@/game/money/economy'
@@ -48,16 +49,15 @@ import type { ChefPart } from '@/app/domains/chef'
 import type { ChatLogPart } from '@/app/domains/chatLog'
 import type { SkyPart } from '@/app/domains/sky'
 import type { StagePart } from '@/app/domains/stage'
-import type { OrdersPart } from '@/app/domains/orders'
 
-export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore, tastingPart, panelsPart, guidePart, dayLogPart, shopDayPart, staffPart, guestsPart, ownerTillPart, menuPart, chefPart, chatLogPart, skyPart, stagePart, ordersPart }: { chatCore: ChatCore; viewCore: ViewCore; moneyCore: MoneyCore; shopCore: ShopCore; kitchenCore: KitchenCore; tastingPart: TastingPart; panelsPart: PanelsPart; guidePart: GuidePart; dayLogPart: DayLogPart; shopDayPart: ShopDayPart; staffPart: StaffPart; guestsPart: GuestsPart; ownerTillPart: OwnerTillPart; menuPart: MenuPart; chefPart: ChefPart; chatLogPart: ChatLogPart; skyPart: SkyPart; stagePart: StagePart; ordersPart: OrdersPart }) {
+export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore, tastingPart, panelsPart, guidePart, dayLogPart, shopDayPart, staffPart, guestsPart, ownerTillPart, menuPart, chefPart, chatLogPart, skyPart, stagePart }: { chatCore: ChatCore; viewCore: ViewCore; moneyCore: MoneyCore; shopCore: ShopCore; kitchenCore: KitchenCore; tastingPart: TastingPart; panelsPart: PanelsPart; guidePart: GuidePart; dayLogPart: DayLogPart; shopDayPart: ShopDayPart; staffPart: StaffPart; guestsPart: GuestsPart; ownerTillPart: OwnerTillPart; menuPart: MenuPart; chefPart: ChefPart; chatLogPart: ChatLogPart; skyPart: SkyPart; stagePart: StagePart }) {
   const { chat, lang, notice, say } = chatCore
   const { goView, office, setOffice, setViewMenu, showRating, tillOpen, view, viewMenu } = viewCore
   const { cash, entriesOf, ledger, menuBy, setMenuBy } = moneyCore
   const { ai, auto, hired, hoursToday, setAuto, setHired, shopRating, shopReviews, staffOf } = shopCore
   const { active, dish, setActive } = kitchenCore
   const { kcal, lastTry, notes, rating } = tastingPart
-  const { editOn, showFire, showFull } = panelsPart
+  const { editOn, hand, showFire, showFull } = panelsPart
   const { replayGuide } = guidePart
   const { dayLog } = dayLogPart
   const { clockDay, lateNow } = shopDayPart
@@ -74,7 +74,6 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
   const mine = hired[dish.id]
   const askLinked = useCallback((l: AskLink) => { if (office) tabSound(); setOffice(askTab(l.ask)); focusOffice(l) }, [office, setOffice])
   const askWaiting = useCallback((l: AskLink) => askOpen(l, mine?.[l.staff]), [mine])
-  const { startOver } = ordersPart
   // (the menu's own changes, from the kitchen's menu (its sets, a price, 下架) and the recipe book's cards (上架, a price, 下架: item 1166))
   const menuOps = {
     onPublish: (e: Entry) => {
@@ -95,13 +94,21 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
 <div className="stage" ref={stageRef}>
         <Brand night={theme === 'dark'} late={lateNow} lang={lang} shop={dish.id} dark={!opened[dish.id]} ignite={ignite}
           onClick={editOn ? undefined : toggleRating} />
+        {/* (item 1588, the owner's 「沒有另起爐灶的Button?」: starting the game over, beside the sign where it's seen, always there once the shop's
+            open (put away before, opening.css); the game's own card asks first (ui/panels/StartOver)) */}
+        {!editOn && (
+          <button type="button" className="start-over-chip" onClick={askStartOver}
+            title={tl(lang, '資金、庫存與飲料櫃、員工、菜單、評價與試吃筆記都清空，從第 1 天重新開店', '資金・在庫と飲料ケース・スタッフ・メニュー・評価・試食ノートを消して 1 日目から', 'Money, stock and drink fridges, staff, menu, reviews and tasting notes cleared: open again from day 1')}>
+            <Glyph id="undo" size={15} /><span>{tl(lang, '另起爐灶', '一からやり直す', 'Start over')}</span>
+          </button>
+        )}
         {/* (the shop's rating, from its sign (the owner's): every customer's satisfaction made into its stars; a drawer out from the left, kept
             drawn so it slides back in as it slid out) */}
-        {!editOn && <Suspense fallback={null}><Reputation open={showRating} lang={lang} rating={shopRating} visits={shopReviews} today={clockDay} cash={cash} onBuy={onBuyReviews} onClose={closeRating} onRestart={startOver} /></Suspense>}
+        {!editOn && <Suspense fallback={null}><Reputation open={showRating} lang={lang} rating={shopRating} visits={shopReviews} today={clockDay} cash={cash} onBuy={onBuyReviews} onClose={closeRating} /></Suspense>}
         {!editOn && !showRating && <ReviewPop pop={reviewPop} lang={lang} onOpen={openRating} />}
         {/* (the fire is the grill's own (research, at the grill's view); how full is the owner's own, on his view: the rest of the time they're
             out of the way, and the buttons under them move up into the room left) */}
-        {showFire && <FireControl onAdd={() => addCharcoal(COAL_BRIDGE.place ? COAL_BRIDGE.place() : undefined)} lang={lang} />}
+        {showFire && <FireControl onAdd={() => addCharcoal(COAL_BRIDGE.place ? COAL_BRIDGE.place() : undefined)} lang={lang} byHand={hand} />}
         {showFull && <Fullness kcal={kcal} full={FULL_KCAL} lang={lang} rating={rating.n ? rating.sum / rating.n : null} lastTry={lastTry} />}
         {/* (item 748: in his eyes, how to walk him: the keys) */}
         {showFull && !editOn && (
@@ -233,10 +240,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
                 chef={(() => { const c = staffOf(dish.id, 'chef')[0]; return c ? personName(c, lang) : null })()}
                 talk={talkBy[dish.id] ?? []} onTalk={(text) => chefChat(dish, text)} {...menuOps} />
             )}
-            onReset={() => {
-              if (!window.confirm(tl(lang, '確定要重新開始？資金、庫存、員工和試吃筆記都會清空。', '資金・在庫・スタッフ・ノートを全部リセットしますか？', 'Start over? Money, stock, staff and tasting notes will all be cleared.'))) return
-              startOver()
-            }}
+            onReset={askStartOver}
             hired={hired[dish.id] ?? {}}
             rollsLeft={rolls.left} onRoll={rollApplicants}
             onHire={(w) => hire(dish.id, [w])}

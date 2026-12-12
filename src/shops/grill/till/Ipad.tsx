@@ -8,11 +8,10 @@ import { CARD_OK, CARD_TAP, carrierCode, CARRIER, PAY_TAP, rungLines } from '@/g
 import { TILL_STATE, tipOver } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
 import type { Lang } from '@/data/i18n'
-import { drawGlyph } from '@/ui/art/glyphs'
 import { sharedAudio } from '@/scene/interact/sfx'
-import { dateAt, hhmm } from '@/game/world/clock'
 import { getClock } from '@/ui/kit/clockStore'
 import { PAYING } from './paying'
+import { drawCardSale, drawLock, drawLockTime, drawPos, drawStatus, H, minuteRows, orderTotal, posHit, rowsOnTexture, TILL_APP, W, type CardStep } from './posArt'
 import { glassSound } from './tillSounds'
 
 /**
@@ -73,214 +72,14 @@ const GLARE = (() => {
 })()
 
 /**
- * The till app on the screen, landscape, as the tablet's OS draws its apps: the status bar (time, date, Wi-Fi, battery), the app's nav bar,
- * category tabs as a segmented control, the menu as rounded cards, the order on the right with the subtotal, tax, total and a big blue pay
- * button, and the home indicator at the foot. System fonts, its greys and its blue.
+ * The tablet as the owner works it, by touching its screen (the app itself, how it looks and where each thing on it is, in till/posArt): asleep
+ * it wakes at a touch; awake, the category tabs choose what's shown, a menu card adds one of it to the order, a line of the order takes one off
+ * (its stepper's + one more), the payment's segments choose how it's paid, 会計する settles it (a sheet with the total, then a fresh order),
+ * and a touch on the home bar (or a minute untouched) puts it back to sleep
  */
-// (the screen's own proportions: 2752 x 2064, 4:3)
-const W = 1024, H = 768
-const SANS = '-apple-system, "SF Pro Text", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", "Segoe UI", sans-serif'
-const BLUE = '#007aff'
-/** the menu: name, price, the picture's colour, and its tab (1 焼き物, 2 飲み物, 3 定食, 4 小鉢; tab 0 shows all) */
-const ITEMS: [string, number, string, number][] = [
-  ['鮎の塩焼き', 420, '#f2c38b', 1], ['秋刀魚', 380, '#9fb7d9', 1], ['鯖の塩焼き', 400, '#a9c8a0', 1], ['焼きおにぎり', 160, '#e9d79c', 1],
-  ['ししとう', 120, '#b9d79a', 1], ['エリンギ', 140, '#d9c4a6', 1], ['生ビール', 180, '#f4d36b', 2], ['烏龍茶', 120, '#c9a27a', 2],
-  ['鮎定食', 1200, '#e8b98a', 3], ['秋刀魚定食', 1100, '#a8bfe0', 3], ['味噌汁', 150, '#d6b48a', 4], ['枝豆', 300, '#9fcf8a', 4],
-]
-const TABS = ['すべて', '焼き物', '飲み物', '定食', '小鉢']
-/**
- * The tablet as the owner works it, by touching its screen: asleep it wakes at a touch; awake, the category tabs choose what's shown, a menu
- * card adds one of it to the order, a line of the order takes one off, 会計する settles it (a sheet with the total, then a fresh order), and a
- * touch on the home bar (or a minute untouched) puts it back to sleep
- */
-const POS = { awakeUntil: 0, tab: 0, order: new Map<string, number>(), paid: 0, paidAt: -1e9, seq: 42, rev: 0 }
-const shown = () => ITEMS.filter((it) => POS.tab === 0 || it[3] === POS.tab)
-const orderLines = () => [...POS.order].filter(([, n]) => n > 0).map(([name, n]) => [name, n, n * (ITEMS.find((i) => i[0] === name)?.[1] ?? 0)] as [string, number, number])
-/** the layout's measures, shared by the drawing and the touches */
-const TAB = { x: 24, y: 96, w: 644, h: 32 }, CARD = { x: 24, y: 142, w: 152, h: 168, gx: 12, gy: 10 }
-const PANEL = { x: 692, w: W - 692 - 20 }
-const PAY = { x: PANEL.x + 16, y: H - 104, w: PANEL.w - 32, h: 52 }
-const yen = (n: number) => '¥' + n.toLocaleString('ja-JP')
-const rr = (g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) => { g.beginPath(); g.roundRect(x, y, w, h, r) }
-/** the status bar's strip down from the top: all of it above this (the queue's badge starts under it) */
-const STATUS_H = 29
-/** the days of the week as the app's Japanese shows them, from Sunday */
-const WEEK = '日月火水木金土'
-/** (item 1474, the owner's 「時間記得同步」: it read 9:41 on the 26th of October whatever the clock said) the status bar: the game's time and the
- * shop's date at the left (game/world/clock's hhmm and dateAt, the time as the phone by it shows it), Wi-Fi and the battery at the right; its strip
- * painted over first, so it's drawn again alone as the minute turns */
-function drawStatus(g: CanvasRenderingContext2D) {
-  const c = getClock(), d = dateAt(c), time = hhmm(c.minute)
-  g.textBaseline = 'middle'
-  g.textAlign = 'left'
-  g.fillStyle = '#f2f2f7'
-  g.fillRect(0, 0, W, STATUS_H)
-  g.fillStyle = '#000'
-  g.font = `600 17px ${SANS}`
-  g.fillText(time, 22, 16)
-  const w = g.measureText(time).width
-  g.font = `500 17px ${SANS}`
-  g.fillText(`${d.getMonth() + 1}月${d.getDate()}日(${WEEK[d.getDay()]})`, 22 + w + 10, 16)
-  g.textAlign = 'right'
-  g.fillText('100%', W - 54, 16)
-  g.textAlign = 'left'
-  rr(g, W - 46, 9, 26, 13, 4); g.lineWidth = 1.3; g.strokeStyle = '#000'; g.stroke()
-  rr(g, W - 44, 11, 22, 9, 2.5); g.fill()
-  g.fillRect(W - 19, 13, 2, 5)
-  for (let k = 0; k < 3; k++) {
-    g.beginPath(); g.arc(W - 112, 22, 4 + k * 4, -Math.PI * 0.75, -Math.PI * 0.25); g.lineWidth = 2.2; g.stroke()
-  }
-}
-/** the till app as it stands (POS's tab and order) */
-function drawPos(g: CanvasRenderingContext2D) {
-  g.textBaseline = 'middle'
-  // the app's background, the system's grouped grey
-  g.fillStyle = '#f2f2f7'
-  g.fillRect(0, 0, W, H)
-  // the status bar: the time and the date at the left, Wi-Fi and the battery at the right
-  drawStatus(g)
-  // the nav bar: a large title, a search field, the buttons in the system blue
-  g.font = `700 34px ${SANS}`
-  g.fillText('お会計', 24, 64)
-  rr(g, 170, 48, 300, 34, 10); g.fillStyle = '#e3e3e8'; g.fill()
-  g.fillStyle = '#8e8e93'; g.font = `400 16px ${SANS}`; g.fillText('メニューを検索', 206, 66)
-  drawGlyph(g, 'search', 183, 58, 16, '#8e8e93')
-  g.fillStyle = BLUE; g.font = `500 17px ${SANS}`; g.textAlign = 'right'; g.fillText('履歴', 668, 65); g.textAlign = 'left'
-  // the category tabs, a segmented control
-  rr(g, TAB.x, TAB.y, TAB.w, TAB.h, 9); g.fillStyle = '#e3e3e8'; g.fill()
-  const tw = TAB.w / TABS.length
-  rr(g, TAB.x + 2 + tw * POS.tab, TAB.y + 2, tw - 4, 28, 7); g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,0.12)'; g.shadowBlur = 4; g.fill(); g.shadowBlur = 0
-  g.font = `700 17px ${SANS}`; g.fillStyle = '#000'; g.textAlign = 'center'
-  TABS.forEach((t, i) => g.fillText(t, TAB.x + tw * (i + 0.5), TAB.y + 17))
-  g.textAlign = 'left'
-  // the menu as cards: a picture swatch, the name, the price
-  const cw = CARD.w, ch = CARD.h
-  shown().forEach(([name, price, col], i) => {
-    const x = CARD.x + (i % 4) * (cw + CARD.gx), y = CARD.y + Math.floor(i / 4) * (ch + CARD.gy)
-    rr(g, x, y, cw, ch, 14); g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,0.08)'; g.shadowBlur = 8; g.shadowOffsetY = 2; g.fill()
-    g.shadowBlur = 0; g.shadowOffsetY = 0
-    g.save(); rr(g, x, y, cw, 92, 14); g.clip(); g.fillStyle = col; g.fillRect(x, y, cw, 92)
-    g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.ellipse(x + cw / 2, y + 48, 40, 24, -0.3, 0, Math.PI * 2); g.fill(); g.restore()
-    g.fillStyle = '#000'; g.font = `700 21px ${SANS}`; g.fillText(name, x + 12, y + 118, cw - 20)
-    g.fillStyle = '#6c6c70'; g.font = `600 19px ${SANS}`; g.fillText(yen(price), x + 12, y + 146)
-    const n = POS.order.get(name) ?? 0
-    if (n > 0) { g.beginPath(); g.arc(x + cw - 18, y + 18, 11, 0, Math.PI * 2); g.fillStyle = BLUE; g.fill(); g.fillStyle = '#fff'; g.font = `700 13px ${SANS}`; g.textAlign = 'center'; g.fillText(String(n), x + cw - 18, y + 18); g.textAlign = 'left' }
-  })
-  // the order, a panel down the right: its lines, the sums, the pay button
-  const px = PANEL.x, pw = PANEL.w
-  rr(g, px, 48, pw, H - 74, 16); g.fillStyle = '#fff'; g.fill()
-  g.fillStyle = '#000'; g.font = `700 24px ${SANS}`; g.fillText('ご注文', px + 18, 76)
-  g.fillStyle = '#8e8e93'; g.font = `500 14px ${SANS}`; g.textAlign = 'right'; g.fillText(`#${String(POS.seq).padStart(4, '0')}`, px + pw - 16, 77); g.textAlign = 'left'
-  let y = 112
-  const lines = orderLines()
-  if (!lines.length) { g.fillStyle = '#8e8e93'; g.font = `500 18px ${SANS}`; g.fillText('メニューをタップして追加', px + 18, y + 10) }
-  for (const [name, n, sum] of lines.slice(0, 6)) {
-    g.fillStyle = '#000'; g.font = `600 20px ${SANS}`; g.fillText(name, px + 18, y)
-    g.fillStyle = '#8e8e93'; g.font = `500 16px ${SANS}`; g.fillText(`× ${n}`, px + 18, y + 24)
-    g.fillStyle = '#000'; g.font = `600 20px ${SANS}`; g.textAlign = 'right'; g.fillText(yen(sum), px + pw - 18, y + 6); g.textAlign = 'left'
-    g.fillStyle = '#e5e5ea'; g.fillRect(px + 18, y + 40, pw - 36, 1)
-    y += 60
-  }
-  const total = lines.reduce((a, o) => a + o[2], 0)
-  const row = (a: string, b: string, yy: number, big = false) => {
-    g.fillStyle = big ? '#000' : '#6c6c70'; g.font = `${big ? 700 : 600} ${big ? 28 : 18}px ${SANS}`
-    g.fillText(a, px + 18, yy); g.textAlign = 'right'; g.fillText(b, px + pw - 18, yy); g.textAlign = 'left'
-  }
-  row('小計', yen(total), H - 200)
-  row('内消費税 (10%)', yen(Math.round(total / 11)), H - 174)
-  row('合計', yen(total), H - 136, true)
-  rr(g, PAY.x, PAY.y, PAY.w, PAY.h, 14); g.fillStyle = lines.length ? BLUE : '#b8c9e0'; g.fill()
-  g.fillStyle = '#fff'; g.font = `700 24px ${SANS}`; g.textAlign = 'center'; g.fillText('会計する', px + pw / 2, H - 78); g.textAlign = 'left'
-  // the home indicator
-  rr(g, W / 2 - 70, H - 12, 140, 5, 3); g.fillStyle = '#1c1c1e'; g.fill()
-  // (settled just now: a sheet with what was paid, for a moment)
-  if (performance.now() - POS.paidAt < 2200) {
-    g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(0, 0, W, H)
-    rr(g, W / 2 - 220, H / 2 - 130, 440, 260, 26); g.fillStyle = '#fff'; g.fill()
-    g.textAlign = 'center'
-    g.beginPath(); g.arc(W / 2, H / 2 - 60, 30, 0, Math.PI * 2); g.fillStyle = '#34c759'; g.fill()
-    g.strokeStyle = '#fff'; g.lineWidth = 6; g.beginPath(); g.moveTo(W / 2 - 13, H / 2 - 60); g.lineTo(W / 2 - 3, H / 2 - 49); g.lineTo(W / 2 + 15, H / 2 - 72); g.stroke()
-    g.fillStyle = '#000'; g.font = `700 30px ${SANS}`; g.fillText('お会計完了', W / 2, H / 2 + 5)
-    g.font = `700 44px ${SANS}`; g.fillText(yen(POS.paid), W / 2, H / 2 + 60)
-    g.textAlign = 'left'
-  }
-}
-/** the till app drawn once as it starts (for anything that wants a picture of it: item 1409, a card's sale is drawn over it) */
-export const TILL_APP = (() => {
-  if (typeof document === 'undefined') return null
-  const c = document.createElement('canvas')
-  c.width = W
-  c.height = H
-  drawPos(c.getContext('2d')!)
-  return c
-})()
-
-/**
- * A card's sale on the tablet (item 1409, the owner's 「收銀機跟平板是不同的」「如果是刷卡是僅有平版區」: rung up, paid and its invoice printed here, none of
- * it on the register), as far on as it is (till/paying, game/money/invoice): its dishes onto the order one after another as they're touched; what
- * it comes to on a sheet over it, where their invoice goes and their card wanted; gone through; its invoice printed, or onto their phone. The
- * sheet's words in the page's language. Drawn over TILL_APP's picture: the cards' shadows alone are most of what drawPos takes
- */
-const CARD_WORDS: Record<Lang, { dish: string; drink: string; title: string; tap: string; ok: string; print: string; saved: string; none: string; carrier: string; paper: string }> = {
-  zh: { dish: '料理', drink: '飲料', title: '刷卡結帳', tap: '請感應或插入卡片', ok: '刷卡成功', print: '發票列印中', saved: '發票已存入載具', none: '發票紙用完了', carrier: '載具', paper: '紙本發票' },
-  ja: { dish: '料理', drink: 'お飲み物', title: 'カード決済', tap: 'カードをかざしてください', ok: '決済完了', print: 'レシート印刷中', saved: '電子レシートに保存しました', none: '用紙切れです', carrier: '電子レシート', paper: '紙のレシート' },
-  en: { dish: 'Dish', drink: 'Drink', title: 'Card payment', tap: 'Tap or insert the card', ok: 'Approved', print: 'Printing the invoice', saved: 'Invoice saved to the phone', none: 'Out of paper', carrier: 'E-invoice', paper: 'Paper invoice' },
-}
-type CardStep = 'ring' | 'card' | 'ok' | 'print' | 'saved' | 'none'
+const POS = { awakeUntil: 0, tab: 0, order: new Map<string, number>(), method: 0, paid: 0, paidAt: -1e9, seq: 42, rev: 0 }
+/** how far on a card's sale is (item 1409, till/paying, game/money/invoice): its dishes rung up, the card wanted, gone through, its invoice */
 const cardStep = (): CardStep => (PAYING.u < PAY_TAP ? 'ring' : TILL_STATE.k < CARD_OK ? 'card' : TILL_STATE.k < CARD_TAP ? 'ok' : PAYING.carrier ? 'saved' : PAYING.paper ? 'print' : 'none')
-function drawCardSale(g: CanvasRenderingContext2D, lang: Lang, step: CardStep, rung: number, read: boolean) {
-  const t = CARD_WORDS[lang], { parts, items, bill, payer } = TILL_STATE, px = PANEL.x, pw = PANEL.w
-  g.drawImage(TILL_APP!, 0, 0)
-  // (item 1474: its status bar as the time is now, not as it was when the app was first drawn)
-  drawStatus(g)
-  g.textBaseline = 'middle'
-  // (the order: the last six touched, and what they come to so far)
-  rr(g, px, 48, pw, H - 74, 16); g.fillStyle = '#fff'; g.fill()
-  g.textAlign = 'left'
-  g.fillStyle = '#000'; g.font = `700 24px ${SANS}`; g.fillText('ご注文', px + 18, 76)
-  let sum = 0
-  for (let i = 0; i < rung; i++) sum += parts[i]
-  for (let i = Math.max(0, rung - 6), y = 112; i < rung; i++, y += 60) {
-    g.fillStyle = '#000'; g.font = `600 20px ${SANS}`; g.fillText(i < items ? t.dish : t.drink, px + 18, y)
-    g.fillStyle = '#8e8e93'; g.font = `500 16px ${SANS}`; g.fillText('× 1', px + 18, y + 24)
-    g.fillStyle = '#000'; g.font = `600 20px ${SANS}`; g.textAlign = 'right'; g.fillText(yen(parts[i]), px + pw - 18, y + 6); g.textAlign = 'left'
-    g.fillStyle = '#e5e5ea'; g.fillRect(px + 18, y + 40, pw - 36, 1)
-  }
-  for (const [a, b, yy, big] of [['小計', yen(sum), H - 200, false], ['内消費税 (10%)', yen(Math.round(sum / 11)), H - 174, false], ['合計', yen(sum), H - 136, true]] as const) {
-    g.fillStyle = big ? '#000' : '#6c6c70'; g.font = `${big ? 700 : 600} ${big ? 28 : 18}px ${SANS}`
-    g.fillText(a, px + 18, yy); g.textAlign = 'right'; g.fillText(b, px + pw - 18, yy); g.textAlign = 'left'
-  }
-  rr(g, PAY.x, PAY.y, PAY.w, PAY.h, 14); g.fillStyle = rung ? BLUE : '#b8c9e0'; g.fill()
-  g.textAlign = 'center'
-  g.fillStyle = '#fff'; g.font = `700 24px ${SANS}`; g.fillText('会計する', px + pw / 2, H - 78)
-  if (step === 'ring') return
-  // (the sheet: dimmed behind, a white card in the middle)
-  const mx = W / 2, my = H / 2, line = (text: string, y: number, font: string, colour: string) => { g.fillStyle = colour; g.font = `${font} ${SANS}`; g.fillText(text, mx, y, 460) }
-  g.fillStyle = 'rgba(0,0,0,0.38)'
-  g.fillRect(0, 0, W, H)
-  rr(g, mx - 260, my - 215, 520, 430, 28); g.fillStyle = '#fff'; g.fill()
-  line(t.title, my - 168, '600 26px', '#8e8e93')
-  line(yen(bill), my - 88, '700 82px', '#000')
-  // (where the invoice goes: onto their phone once it's read, or on paper)
-  line(read ? `${t.carrier} ${carrierCode(payer)}` : t.paper, my - 20, '600 26px', read ? '#2b7a78' : '#6c6c70')
-  if (step === 'card') {
-    // (a card held to a reader, its waves)
-    rr(g, mx - 92, my + 28, 120, 76, 10); g.fillStyle = '#2f7fd0'; g.fill()
-    g.fillStyle = '#e8c56a'; g.fillRect(mx - 74, my + 50, 26, 20)
-    g.strokeStyle = BLUE; g.lineWidth = 7; g.lineCap = 'round'
-    for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(mx + 30, my + 66, 22 + i * 18, -0.75, 0.75); g.stroke() }
-    g.lineCap = 'butt'
-    line(t.tap, my + 158, '700 32px', '#000')
-  } else {
-    const bad = step === 'none'
-    g.beginPath(); g.arc(mx, my + 68, 38, 0, Math.PI * 2); g.fillStyle = bad ? '#ff9500' : '#34c759'; g.fill()
-    g.strokeStyle = '#fff'; g.lineWidth = 7; g.beginPath()
-    if (bad) { g.moveTo(mx, my + 48); g.lineTo(mx, my + 72); g.moveTo(mx, my + 82); g.lineTo(mx, my + 88) }
-    else { g.moveTo(mx - 17, my + 68); g.lineTo(mx - 4, my + 82); g.lineTo(mx + 19, my + 53) }
-    g.stroke()
-    line(step === 'ok' ? t.ok : step === 'print' ? t.print : bad ? t.none : t.saved, my + 158, '700 32px', '#000')
-  }
-}
 
 /**
  * What the tablet shows, by what's going on at the till (TILL_STATE.tablet, from game/till): at rest, the lock screen (dark, the time and the
@@ -298,35 +97,35 @@ const SCREEN = (() => {
   // (`mode`: what the picture shows as last drawn; `day`, `minute`: the game's time on it (item 1474))
   return { c, g: c.getContext('2d')!, t, key: '', mode: '', day: -1, minute: -1 }
 })()
-/** the lock screen's dark ground, top to bottom */
-let LOCK_GROUND: CanvasGradient | null = null
-const lockGround = (g: CanvasRenderingContext2D) => {
-  if (!LOCK_GROUND) {
-    LOCK_GROUND = g.createLinearGradient(0, 0, 0, H)
-    LOCK_GROUND.addColorStop(0, '#1b1d27'); LOCK_GROUND.addColorStop(1, '#0c0d12')
-  }
-  return LOCK_GROUND
+/**
+ * (item 1571) the rows the minute's turn drew again, copied out of the picture into a canvas of their own and sent onto the card's copy of it
+ * alone (WebGLRenderer.copyTextureToTexture: from a texture never drawn with, so it's sent from the canvas). Seen near (zoomed in by the
+ * till), the whole picture, 1024 by 768, was sent again as each game minute turned, twice a second at x2: seven times in a second and a half
+ * in one view, where the longest uploads took 8 to 13 ms (tests/e2e/_zoom1571.mjs's CPU profile); the status bar's 29 rows are 4% of it, the
+ * lock screen's band 42%
+ */
+const ROWS = (() => {
+  if (!SCREEN) return null
+  const c = document.createElement('canvas')
+  c.width = W
+  c.height = 1
+  return { c, g: c.getContext('2d')!, t: new THREE.Texture(c), at: new THREE.Vector2() }
+})()
+/** the picture's rows from `y`, `h` of them, as it's drawn now, onto the card's copy of it */
+function sendRows(gl: THREE.WebGLRenderer, y: number, h: number) {
+  if (!SCREEN || !ROWS) return
+  // (made another height, the canvas is cleared: it's drawn into whole each time)
+  if (ROWS.c.height !== h) ROWS.c.height = h
+  ROWS.g.drawImage(SCREEN.c, 0, y, W, h, 0, 0, W, h)
+  ROWS.at.set(0, rowsOnTexture(y, h, H, SCREEN.t.flipY))
+  gl.copyTextureToTexture(ROWS.t, SCREEN.t, null, ROWS.at)
 }
-/** the band of the lock screen its date and its time are in (nothing else is) */
-const LOCK_BAND = [100, 420] as const
-/** (item 1474) the lock screen's date and time, the game's (as the phone by it shows it; 9:41 on the 26th of October before): their band of its dark
- * ground painted over first, so they're drawn again alone as the minute turns */
-function drawLockTime(g: CanvasRenderingContext2D) {
-  const c = getClock(), d = dateAt(c)
-  g.fillStyle = lockGround(g)
-  g.fillRect(0, LOCK_BAND[0], W, LOCK_BAND[1] - LOCK_BAND[0])
-  g.textBaseline = 'middle'
-  g.textAlign = 'center'
-  g.fillStyle = 'rgba(255,255,255,0.92)'
-  g.font = `200 150px ${SANS}`
-  g.fillText(hhmm(c.minute), W / 2, H * 0.36)
-  g.font = `500 28px ${SANS}`
-  g.fillText(`${d.getMonth() + 1}月${d.getDate()}日 ${WEEK[d.getDay()]}曜日`, W / 2, H * 0.17)
-}
-function drawScreen(mode: 'idle' | 'queue' | 'card', bill: number, queue: number, lang: Lang = 'zh') {
+function drawScreen(mode: 'idle' | 'queue' | 'card', bill: number, queue: number, lang: Lang = 'zh', gl?: THREE.WebGLRenderer) {
   if (!SCREEN || !TILL_APP) return
   const step = mode === 'card' ? cardStep() : '', rung = step === 'ring' ? rungLines(PAYING.u, TILL_STATE.parts.length) : TILL_STATE.parts.length, read = PAYING.carrier && PAYING.u >= CARRIER.read
-  const key = step ? `card|${bill}|${TILL_STATE.payer}|${step}|${rung}|${read}|${lang}` : `${mode}|${bill}|${queue}|${POS.rev}|${performance.now() - POS.paidAt < 2200}`
+  // (settled just now: the sheet with what was paid, for a moment)
+  const paid = performance.now() - POS.paidAt < 2200
+  const key = step ? `card|${bill}|${TILL_STATE.payer}|${step}|${rung}|${read}|${lang}` : `${mode}|${bill}|${queue}|${POS.rev}|${paid}`
   // (item 1474: and the game's minute on it)
   const c = getClock(), minute = Math.floor(c.minute), day = Math.floor(c.day)
   if (SCREEN.key === key && SCREEN.minute === minute && SCREEN.day === day) return
@@ -334,69 +133,47 @@ function drawScreen(mode: 'idle' | 'queue' | 'card', bill: number, queue: number
   SCREEN.day = day
   const g = SCREEN.g
   if (SCREEN.key === key) {
-    // (only the minute's turned: the time and the date drawn again alone, not the whole picture)
-    if (mode === 'idle') drawLockTime(g)
-    else drawStatus(g)
-    g.textAlign = 'left'
-    SCREEN.t.needsUpdate = true
+    // (only the minute's turned: the time and the date drawn again alone, not the whole picture; dimmed if a sheet's up)
+    if (mode === 'idle') drawLockTime(g, c)
+    else drawStatus(g, c, step ? step !== 'ring' : paid)
+    // (item 1571: and those rows alone sent; with no renderer to hand, the whole picture)
+    if (gl) sendRows(gl, ...minuteRows(mode === 'idle'))
+    else SCREEN.t.needsUpdate = true
     return
   }
   SCREEN.key = key
   SCREEN.mode = mode
-  g.textBaseline = 'middle'
-  g.textAlign = 'center'
-  if (mode === 'idle') {
-    // (asleep: a dark lock screen, the time large, the shop and the app's name under it)
-    g.fillStyle = lockGround(g)
-    g.fillRect(0, 0, W, H)
-    drawLockTime(g)
-    g.fillStyle = 'rgba(255,255,255,0.7)'
-    g.font = `600 30px ${SANS}`
-    g.fillText('火鉢 POS ・ 待機中', W / 2, H * 0.62)
-    g.font = `400 22px ${SANS}`
-    g.fillText('混雑時・カード決済時に起動', W / 2, H * 0.68)
-    rr(g, W / 2 - 70, H - 12, 140, 5, 3); g.fillStyle = 'rgba(255,255,255,0.8)'; g.fill()
-  } else if (step) drawCardSale(g, lang, step, rung, read)
-  else {
-    drawPos(g)
-    // (the queue's count on the order screen, a red badge at its top)
-    if (queue > 0) {
-      g.textAlign = 'center'
-      rr(g, W / 2 - 110, 30, 220, 40, 20); g.fillStyle = '#ff3b30'; g.fill()
-      g.fillStyle = '#fff'; g.font = `700 22px ${SANS}`
-      g.fillText(`会計待ち ${queue} 組`, W / 2, 50)
-    }
-  }
-  g.textAlign = 'left'
+  // (asleep: the lock screen; a card being taken: its sale; else the order screen, the queue's count on its header)
+  if (mode === 'idle') drawLock(g, c)
+  else if (step) {
+    const { parts, items, payer } = TILL_STATE
+    drawCardSale(g, c, lang, step, { parts, items, bill, payer, rung, read, carrier: read ? carrierCode(payer) : '' })
+  } else drawPos(g, POS, c, queue, paid)
   SCREEN.t.needsUpdate = true
 }
 drawScreen('idle', 0, 0)
 
-/** a touch on the screen, at (x, y) in the screen's pixels */
+/** a touch on the screen, at (x, y) in the screen's pixels: what's under it (till/posArt's posHit, the same measures it's drawn with) */
 function touch(x: number, y: number) {
   const now = performance.now()
   const awake = now < POS.awakeUntil || TILL_STATE.tablet
   POS.awakeUntil = now + 60000
   POS.rev++
   if (!awake || now - POS.paidAt < 2200) return
-  // (the home bar: back to sleep)
-  if (y > H - 34 && Math.abs(x - W / 2) < 120) { POS.awakeUntil = 0; return }
-  if (y >= TAB.y && y <= TAB.y + TAB.h && x >= TAB.x && x <= TAB.x + TAB.w) { POS.tab = Math.min(TABS.length - 1, Math.floor((x - TAB.x) / (TAB.w / TABS.length))); return }
-  if (x < PANEL.x - 10) {
-    const col = Math.floor((x - CARD.x) / (CARD.w + CARD.gx)), row = Math.floor((y - CARD.y) / (CARD.h + CARD.gy))
-    const inCard = x - CARD.x - col * (CARD.w + CARD.gx) <= CARD.w && y - CARD.y - row * (CARD.h + CARD.gy) <= CARD.h
-    const it = col >= 0 && col < 4 && row >= 0 && inCard ? shown()[row * 4 + col] : undefined
-    if (it) POS.order.set(it[0], (POS.order.get(it[0]) ?? 0) + 1)
-    return
-  }
-  if (x >= PAY.x && x <= PAY.x + PAY.w && y >= PAY.y && y <= PAY.y + PAY.h) {
-    const total = orderLines().reduce((a, o) => a + o[2], 0)
+  const t = posHit(x, y, POS)
+  if (!t) return
+  if (t.to === 'home') POS.awakeUntil = 0
+  else if (t.to === 'tab') POS.tab = t.tab
+  else if (t.to === 'method') POS.method = t.method
+  else if (t.to === 'add') POS.order.set(t.name, (POS.order.get(t.name) ?? 0) + 1)
+  else if (t.to === 'less') {
+    const n = (POS.order.get(t.name) ?? 0) - 1
+    if (n > 0) POS.order.set(t.name, n)
+    else POS.order.delete(t.name)
+  } else {
+    const total = orderTotal(POS.order)
     if (total > 0) { POS.paid = total; POS.paidAt = now; POS.order.clear(); POS.seq++ }
-    return
   }
-  // (a line of the order: one fewer of it)
-  const line = orderLines()[Math.floor((y - 112 + 24) / 60)]
-  if (line && y > 88) { const n = (POS.order.get(line[0]) ?? 0) - 1; if (n > 0) POS.order.set(line[0], n); else POS.order.delete(line[0]) }
 }
 
 /** the screen at least this many pixels across on the page: drawn again as the till changes; smaller, only as what it's showing changes (asleep,
@@ -457,7 +234,7 @@ export function IpadModel({ lang = 'zh' }: { lang?: Lang }) {
   // (and the owner's touches: awake while it's being worked, or while the till has it in use)
   const screen = useMemo(() => (root.getObjectByName('IpadScreen') as THREE.Mesh | undefined) ?? null, [root])
   const touches = useRef(0)
-  useFrame(({ camera, size }) => {
+  useFrame(({ camera, size, gl }) => {
     const awake = performance.now() < POS.awakeUntil
     const mode = TILL_STATE.tablet ? (TILL_STATE.k >= 0 && TILL_STATE.card ? 'card' : 'queue') : awake ? 'queue' : 'idle'
     // (item 1409: each touch of whoever's taking a card heard: the dishes, the button to settle them, and the one for the invoice)
@@ -468,7 +245,7 @@ export function IpadModel({ lang = 'zh' }: { lang?: Lang }) {
       const s = sight(screen, camera, size.height)
       if (s === 0 || (s === 1 && mode === SCREEN.mode)) return
     }
-    drawScreen(mode, TILL_STATE.bill, TILL_STATE.tablet ? TILL_STATE.queue : 0, lang)
+    drawScreen(mode, TILL_STATE.bill, TILL_STATE.tablet ? TILL_STATE.queue : 0, lang, gl)
   })
   const tip = lang === 'ja' ? tipOver('タブレット', '画面をタップして操作') : tipOver('平板', '點螢幕操作：點單、分類、結帳')
   return (

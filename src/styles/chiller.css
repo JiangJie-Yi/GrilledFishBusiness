@@ -258,7 +258,9 @@
   pointer-events: none;
 }
 
-/* at the grill, researching: a little fridge, top right beside the edit button, no ring round it; it opens and shuts the ingredients' panel */
+/* at the grill, researching: a little fridge, top right beside the edit button, in a round chip like the buttons beside it; it opens and
+   shuts the ingredients' panel. Its picture (ui/art/FridgeIcon, item 1586) is drawn on the button's own 44 px grid and takes the whole box,
+   the chip's ring in it: so no border, and nothing that moves it off whole pixels (the hover lifts the fridge a whole pixel, never scales) */
 .fridge-toggle {
   position: fixed;
   z-index: 10;
@@ -266,28 +268,24 @@
   right: 332px;
   width: 44px;
   height: 44px;
-  display: grid;
-  place-items: center;
+  display: block;
   padding: 0;
   border: 0;
+  border-radius: 50%;
   background: none;
   color: var(--text);
   cursor: pointer;
-  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.35));
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
 }
-.fridge-toggle svg {
-  width: 30px;
-  height: 30px;
-  fill: #e8f1f7;
-  stroke: #3a4858;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: transform 160ms ease;
-}
-.fridge-toggle:hover svg { transform: translateY(-1px) scale(1.06); }
-.fridge-toggle.is-on svg { fill: #bfe6ff; stroke: #1d5e8a; }
-.fridge-toggle:focus-visible { outline: 3px solid var(--moss); outline-offset: 3px; border-radius: 8px; }
+.fridge-toggle svg { display: block; width: 44px; height: 44px; }
+.fridge-toggle .fr-ring { stroke: var(--text-soft); }
+.fridge-toggle .fr-unit { transition: transform 160ms ease; }
+.fridge-toggle:hover .fr-unit { transform: translateY(-1px); }
+.fridge-toggle .fr-cold { opacity: 0; transition: opacity 0.25s ease; }
+.fridge-toggle.is-on { box-shadow: 0 0 12px rgb(61 143 208 / 0.6); }
+.fridge-toggle.is-on .fr-ring { stroke: #3d8fd0; }
+.fridge-toggle.is-on .fr-cold { opacity: 1; }
+.fridge-toggle:focus-visible { outline: 3px solid var(--moss); outline-offset: 3px; }
 
 /* the ingredients' panel while researching: further right (no board title beside it), in three zones: frozen, chilled, room temperature */
 .menu.is-research { padding-right: 14px; justify-content: end; }
@@ -364,6 +362,28 @@
   pointer-events: none;
 }
 body.be-tool .axis-widget { left: calc(var(--bt-left) + 12px); bottom: calc(var(--bt-foot) + 12px); }
+
+/* (item 1552) the game paused while editing (G): a tag at the top, over the middle */
+.pause-tag {
+  position: fixed;
+  z-index: 12;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 16px 6px 12px;
+  border-radius: 999px;
+  background: rgb(30 32 36 / 0.66);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.25);
+  color: #fff3df;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  pointer-events: none;
+}
 
 /* the music button is the speaker on the wall now: it only shows while the speaker is out of the picture (or on a narrow screen) */
 

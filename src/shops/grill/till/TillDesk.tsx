@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
@@ -9,14 +9,14 @@ import { CARD_OK, PAY_TAP } from '@/game/money/invoice'
 import { TILL_STATE, tipOver, yen } from '@/shops/grill/bar'
 import { sharedAudio } from '@/scene/interact/sfx'
 import { setTip } from '@/scene/interact/hoverTip'
-import { DRAWER_SHUT, pullDrawer, turnLock, type StandDrawer } from '@/game/money/spareDrawer'
+import { KEY_STEP_S, runKeys, type KeyStep, type StandBox } from '@/game/money/spareDrawer'
 import { hhmm } from '@/game/world/clock'
 import { getClock } from '@/ui/kit/clockStore'
 import { PAYING } from './paying'
 import { jingleSound } from '@/shops/grill/sounds/coinSound'
-import { keep } from '@/game/system/hotKeep'
 import { spareCoins, spareNotesMat } from './spareCash'
-import { boltSound, heldSound } from './tillSounds'
+import { boltSound } from './tillSounds'
+import { askDrawer, drawerWords, KEY_RUN, plugTurn, STAND, wantDrawer } from './standKey'
 
 /**
  * The small things on the till's counter, from blender/tilldesk.py: the pen cup, the tablet's invoice printer, the card reader, the service
@@ -281,31 +281,24 @@ export function slide(closing: boolean) {
   } catch { /* (no sound to be had) */ }
 }
 
-/** (item 1399) the stand's drawers as they are (game/money/spareDrawer): kept through the till's being made again */
-const DRAWERS: StandDrawer[] = keep(import.meta.hot, 'standDrawers', [DRAWER_SHUT, DRAWER_SHUT])
-/** (item 1403) either pushed in that's out: the shop's phone lies on the marble under them, and it's ringing */
-export function shutDrawers() {
-  let shut = false
-  for (let k = 0; k < 2; k++) if (DRAWERS[k].out) { DRAWERS[k] = { ...DRAWERS[k], out: false }; shut = true }
-  if (shut) slide(true)
-}
-/** how long a lock's plug takes to turn its quarter, and how long a locked drawer knocks against it, how far it comes (the till's metres) */
-const LOCK_S = 0.16, HELD_S = 0.34, HELD_OUT = 0.0055
-/** what's said of a drawer (0 the left one, the notes; 1 the coins), and of its lock */
-const DRAWER_TITLE = ['備用金（鈔票）', '備用金（零錢）'] as const
-const tipWords = (k: number, lock: boolean) => {
-  const { out, locked } = DRAWERS[k]
-  return lock ? { title: '抽屜的鎖孔', hint: locked ? '點一下開鎖' : '點一下上鎖' } : { title: DRAWER_TITLE[k], hint: locked ? '上鎖了・點鎖孔打開' : out ? '點一下關上' : '點一下拉開' }
-}
+/** (items 1403, 1589) the phone's ringing on the marble under the drawers: whichever's out pushed in (and locked, its key hung on its ring
+ * again); asked every frame it rings, nothing done once it's so */
+export function shutDrawers() { wantDrawer(null) }
+/** how far a drawer comes out at its fullest (the till's metres, along its own +z), and how near in it's taken as home for its bolt to go across */
+const DRAWER_OUT = 0.2, HOME_AT = 0.02
+/** the plug's turn locked: a quarter, lying (the model's made upright, open) */
+const LYING = -Math.PI / 2
 const LOCK_HIT = new THREE.BoxGeometry(0.026, 0.028, 0.006), LOCK_HIT_MAT = new THREE.MeshBasicMaterial()
 const AT = new THREE.Vector3()
 
 /**
- * The walnut stand, live: its two drawers each slide out toward the cashier when clicked, and back in with another click (with the runners'
- * sound); named by the pointer. Not batched (the drawers move); nothing works in edit mode. Both are full of the shop's spare money (item 1399,
- * till/spareCash: the left one notes in bundles, the right one coins), drawn only while its drawer's out at all; over each pull a keyhole: clicked,
- * its plug turns a quarter and the drawer's locked (pushed in first), clicked again unlocked (upright unlocked, lying locked: as the register's key);
- * locked, it only knocks against its bolt
+ * The walnut stand, live: its two drawers, both full of the shop's spare money (item 1399, till/spareCash: the left one notes in bundles, the
+ * right one coins, each drawn only while its drawer's out at all), and both locked as the shop's left (item 1589). Clicked, a drawer (or its
+ * lock) sends for the one key that opens them both: it comes off its ring on the stand's side (till/TillKeys), goes into the lock and turns
+ * it (the plug upright: open), and the drawer slides out toward the cashier; clicked again, it slides back in, the key turns it locked (the
+ * plug lying) and goes back to its ring. One key, one drawer open at a time: the other asked for, this one's shut and locked first and the key
+ * taken across. The steps and their timing are game/money/spareDrawer's, the run shared (./standKey) with whoever else opens them (the
+ * cashier, item 1503). Named by the pointer; not batched (the drawers move); no clicks in edit mode.
  */
 export function TillMatLive({ editing }: { editing: () => boolean }) {
   const gltf = useGLTF(URL) as unknown as { scene: THREE.Group }
@@ -327,6 +320,8 @@ export function TillMatLive({ editing }: { editing: () => boolean }) {
         hit.visible = false
         hit.position.z = 0.003
         lock.add(hit)
+        // (its plug lying: locked, as the drawers rest)
+        m.getObjectByName(`DeskMatPlug${k}`)!.rotation.z = LYING
       }
       m.userData.folded = true
     }
@@ -336,33 +331,75 @@ export function TillMatLive({ editing }: { editing: () => boolean }) {
   const locks = useMemo(() => [0, 1].map((k) => mat.getObjectByName(`DeskMatLock${k}`)!), [mat])
   const plugs = useMemo(() => [0, 1].map((k) => mat.getObjectByName(`DeskMatPlug${k}`)!), [mat])
   const cash = useMemo(() => [0, 1].map((k) => mat.getObjectByName(`DeskCash${k}`)!), [mat])
-  // (both shut and not pointed at, drawn as one: a draw a material, not six a drawer; pointed at, each its own, its glow on it)
+  // (both shut and locked and not pointed at, drawn as one: a draw a material, not six a drawer; pointed at, each its own, its glow on it)
   const home = useMemo(() => (mat.userData.home ??= homeCopy(mat, drawers.filter(Boolean))) as ReturnType<typeof homeCopy>, [mat, drawers])
-  /** how far out each is, how far its plug's turned (0 to 1), and how much longer it's knocking against its bolt (s) */
-  const at = useRef([0, 0]), turn = useRef([0, 0]), held = useRef([0, 0])
+  // (item 1589) the stand's box in its own frame, its drawers in (their pulls are its front): what the key's way goes round
+  const box = useMemo<StandBox>(() => {
+    mat.updateWorldMatrix(true, true)
+    const inv = new THREE.Matrix4().copy(mat.matrixWorld).invert(), b = new THREE.Box3(), one = new THREE.Box3(), rel = new THREE.Matrix4()
+    mat.traverse((o) => {
+      const m = o as THREE.Mesh
+      if (!m.isMesh || m.geometry === LOCK_HIT) return
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox()
+      b.union(one.copy(m.geometry.boundingBox!).applyMatrix4(rel.multiplyMatrices(inv, m.matrixWorld)))
+    })
+    return { x0: b.min.x, x1: b.max.x, y1: b.max.y, z0: b.min.z, z1: b.max.z }
+  }, [mat])
+  // (the key ring finds them here, as they are while the stand's in the room)
+  useEffect(() => {
+    STAND.mat = mat
+    STAND.box = box
+    STAND.plugs = plugs
+    return () => { if (STAND.mat === mat) { STAND.mat = null; STAND.box = null; STAND.plugs = [null, null] } }
+  }, [mat, box, plugs])
+  /** how far out each is (0 to 1), and how far its plug's turned (1 lying, locked; 0 upright, open) */
+  const at = useRef([0, 0]), turn = useRef([1, 1])
   /** what of it the pointer's on: 0 or 1 a drawer, 2 or 3 its lock, -1 neither (a ref, not state: one pointer move reaches the group once per mesh it
-   * crosses, and each must see the last one's change) */
-  const hover = useRef(-1)
-  /** (item 1167) whether a drawer's home for the copy: in, shut, not pointed at (made once, asked every frame); locked, it isn't: its plug's turned */
-  const drawerHome = useMemo(() => (k: number) => hover.current % 2 !== k && at.current[k] === 0 && !DRAWERS[k].out && turn.current[k] === 0 && !DRAWERS[k].locked, [])
+   * crosses, and each must see the last one's change); and the words last put up for it */
+  const hover = useRef(-1), said = useRef<object | null>(null)
+  /** the step being done when last seen (its turn's sound once, as it's begun) */
+  const last = useRef<KeyStep | null>(null)
+  /** (item 1167) whether a drawer's home for the copy: in, locked, its plug at rest, not pointed at (made once, asked every frame) */
+  const drawerHome = useMemo(() => (k: number) => hover.current % 2 !== k && at.current[k] === 0 && turn.current[k] === 1, [])
+  /** whether drawer k's in far enough for its bolt to go across (the run waits for it to lock) */
+  const homeOf = useMemo(() => (k: 0 | 1) => at.current[k] < HOME_AT, [])
   useFrame((_, dt) => {
-    // (item 1167: each drawer on its own, the one pulled or pointed at by itself, the other still in the copy)
-    home.homeEach(drawerHome)
+    const r = KEY_RUN
+    const began = runKeys(r, dt, homeOf)
+    // (a drawer pulled or pushed: its runners, and its coins heard shifting)
+    if (began && (began.do === 'pull' || began.do === 'push')) {
+      const k = began.drawer, p = drawers[k].getWorldPosition(AT)
+      slide(began.do === 'push')
+      if (k === 1) jingleSound(p, began.do === 'pull' ? 7 : 4, 0.34, 0.4, 3700)
+    }
+    // (a turn begun: the plug's click, and the bolt going back or across)
+    const s = r.step
+    if (s !== last.current) {
+      last.current = s
+      if (s && (s.do === 'unlock' || s.do === 'lock')) boltSound(plugs[s.drawer].getWorldPosition(AT), s.do === 'lock')
+    }
     for (let k = 0; k < 2; k++) {
-      const want = DRAWERS[k].out ? 1 : 0
+      const d = r.now.drawers[k], want = d.out ? 1 : 0
       at.current[k] += (want - at.current[k]) * Math.min(1, dt * 7)
       if (!want && at.current[k] < 1e-4) at.current[k] = 0
-      // (its bolt goes across only once it's in)
-      const bolt = DRAWERS[k].locked && at.current[k] < 0.006 ? 1 : 0, was = turn.current[k]
-      turn.current[k] = bolt ? Math.min(1, was + dt / LOCK_S) : Math.max(0, was - dt / LOCK_S)
-      if (bolt && was === 0) boltSound(plugs[k].getWorldPosition(AT), true)
-      plugs[k].rotation.z = -turn.current[k] * (Math.PI / 2)
-      held.current[k] = Math.max(0, held.current[k] - dt)
-      const knock = held.current[k] / HELD_S
-      // (out along the drawer's own +z, toward the cashier, about two thirds of its depth; locked, it comes as far as its bolt lets it, twice)
-      drawers[k].position.z = at.current[k] * 0.2 + HELD_OUT * knock * Math.abs(Math.sin(knock * Math.PI * 2))
+      // (turned as its step has it, with its key in it; otherwise as it's left)
+      turn.current[k] = s && s.drawer === k && (s.do === 'unlock' || s.do === 'lock')
+        ? (s.do === 'unlock' ? plugTurn(1, 0, r.t / KEY_STEP_S.unlock) : plugTurn(0, 1, r.t / KEY_STEP_S.lock))
+        : d.locked ? 1 : 0
+      plugs[k].rotation.z = turn.current[k] * LYING
+      // (out along the drawer's own +z, toward the cashier, about two thirds of its depth)
+      drawers[k].position.z = at.current[k] * DRAWER_OUT
       cash[k].position.z = drawers[k].position.z
       if (cash[k].visible !== at.current[k] > 0.002) cash[k].visible = at.current[k] > 0.002
+    }
+    // (item 1167: each drawer on its own, the one pulled or pointed at by itself, the other still in the copy)
+    home.homeEach(drawerHome)
+    // (the key, where its step has it, now the drawers and the plugs are where they are this frame)
+    STAND.pose?.(dt)
+    // (pointed at: what's said of it as things now are, put up again only as that changes)
+    if (hover.current >= 0) {
+      const w = drawerWords((hover.current % 2) as 0 | 1, hover.current > 1 ? 'lock' : 'drawer')
+      if (w !== said.current) { said.current = w; setTip(w) }
     }
   })
   // (which drawer, or which one's lock, if any, the pointer's on: the hit mesh's ancestors)
@@ -382,7 +419,8 @@ export function TillMatLive({ editing }: { editing: () => boolean }) {
   // (the glow and the name go to the drawer itself, or its lock, not the whole stand: the event passed on as if it were its own)
   const asPart = (e: Ev, h: number) => ({ ...e, eventObject: h > 1 ? locks[h - 2] : drawers[h], stopPropagation: () => e.stopPropagation() }) as unknown as Ev
   const say = (e: Ev, h: number, over: boolean) => {
-    const { title, hint } = tipWords(h % 2, h > 1), t = tipOver(title, hint) as unknown as Tip
+    const w = drawerWords((h % 2) as 0 | 1, h > 1 ? 'lock' : 'drawer'), t = tipOver(w.title, w.hint) as unknown as Tip
+    said.current = over ? w : null
     ;(over ? t.onPointerOver : t.onPointerOut)(asPart(e, h))
   }
   return (
@@ -402,15 +440,12 @@ export function TillMatLive({ editing }: { editing: () => boolean }) {
         const h = nearest(e)
         if (h < 0 || editing()) return
         e.stopPropagation()
-        const k = h % 2, { drawer, did } = h > 1 ? turnLock(DRAWERS[k]) : pullDrawer(DRAWERS[k])
-        const wasOut = DRAWERS[k].out
-        DRAWERS[k] = drawer
-        if (did === 'held') { held.current[k] = HELD_S; heldSound(e.point) }
-        else if (did === 'unlocked') boltSound(e.point, false)
-        else if (did === 'out' || wasOut) slide(did !== 'out')
-        // (the coins heard shifting as theirs is pulled out or pushed in)
-        if (k === 1 && (did === 'out' || wasOut)) jingleSound(e.point, did === 'out' ? 7 : 4, 0.34, 0.4, 3700)
-        setTip(tipWords(k, h > 1))
+        // (item 1589) the drawer wanted open, or shut and locked again: the key goes and does it, a step at a time (useFrame above)
+        const k = (h % 2) as 0 | 1
+        askDrawer(k)
+        const w = drawerWords(k, h > 1 ? 'lock' : 'drawer')
+        said.current = w
+        setTip(w)
       }}>
       <primitive object={mat} />
     </group>
