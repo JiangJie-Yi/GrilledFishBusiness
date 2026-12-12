@@ -186,7 +186,9 @@ import { STOOL_STAND, STOOL_OUT, STOOL_LEAVE, STOOL_TOP, STOOL_TRAY_NEAR, STOOL_
 import { HER, DOOR_PULL_BACK, WC_TO_SEAT, WC_SIT_LIFT, wcStayOf, HAND_S, HAND_DRY_S, REFILL_RATE, DRINKS_MAX, drinkRate, wcRate, DRINK_STAY, type PlateRun, STACK_GAP, NEST_GAP, SURFACE_RAY, SURFACE_HITS, TOP_FROM, DOWN_Y, UP_Y, binThrow, SERVE_S, CLEAR_S, CLEAR_DELAY, FLY_PER, HOME_S, READY_S, ON_TABLE, X_AXIS, COAL_STICK_GEO, COAL_STICK_MAT, DIPPER_CUP_GEO, DIPPER_HANDLE_GEO, DIPPER_MAT, DIPPER_WATER_GEO, DIPPER_WATER_MAT, SOUP_EVERY, STIR_S, GRATE_EVERY, GRATE_S, DIP_NEAR, DIP_REACH, RICE_BOWL_GEO, BOWL_HOLD, RICE_WASH_PHASES, WASH_BOWL_HANDS, WASH_BOWL_ON, riceBowlHands, RICE_IN_GEO, PAPER_HANDS, STACK_ON, WIPE_IN, PAPER_LEAN, LEAN_FROM, LEAN_FULL, STACK_EACH, PAPER_LIFT, CLOTH_UNDER, RAG_UP, ROUND_SHOW, CHOP_ON, WARE_LEFT, WARE_RINSE, SINK_BOWLS_SHOWN, POT_PAIRS_SHOWN, POT_RENGE_SHOWN, BOWL_NEST, CLEAR_HANDS, SINK_HANDS, CLEAR_SIDE, HAND_DOWN, PASS_STACK_SHOWN, IN_SINK, SINK_SHOWN, IN_DRAIN, WASH_EACH, frontOf, KITCHEN_BLOCKS, PASS_ROOM, HEAD_HIGH, NAMED_BLOCKS, HEAD_ROOM, BELLY_ROOM, HOME_ROOM, NARROW_SOLIDS, TRAY_REACH, SINK_BACK, TILL_WAIT_MAX, TILL_BY_PLATER, TAKEOUT_WAIT, TAKEOUT_OUT_Z, TAKEOUT_OUT_X, TAKE_REACH_S, THANK_S, WAIT_TURN_S, WAIT_LEANS, SHOE_OFF_S, SHOES_BACK, STOOL_HALF, STOOL_STEP, STOOL_CLIMB, PLATE_R, PLATE_GEO, DISH_ALONG, DISH_STEP, DISH_LAY, DISH_HALF_ROUND, DISH_HALF, DISH_TRAY_TURN, turnBy, PASS_YAW, FOAM_AT, FOAM_GEO, FOAM_MAT, DRIP_GEO, DRIP_MAT, WASH_SHIFT, WORK_IN, WORK_UP, WORK_BELOW, WASH_FWD, SPOUT_AT, STREAM_W, HAND_TO, HAND_TO_BASKET_S, STATION_POUR_AT, HAND_STREAM, HAND_NDC, HAND_PLANE, HAND_HIT, HAND_TOP, HAND_W, HAND_BOX, UNDER_MAX, PILE_STEP, PILE_AT, SPONGE_BACK_S, RUB_BOX, RUB_C, CARRY_UP, CARRY_CLEAR, CARRY_RAY, CARRY_FROM, CARRY_DOWN, DRIP_LOW, smearOpacity, GLASS_ON, TISSUE_ON, WIPE_MOUTH_MS, SIP_S, SOUP_SIP_S, SIP_GAP, SIPS, PHONE_CALL } from './guestbar/service'
 import { LONG_GEO, ROUND_GEO, Plate, PlateKinds, showKind, smearsOf, pickupReady } from './guestbar/plates'
 import { WaitingBench, KraftBag, TakeoutStandModel, STAND_TOP, STAND_SLOTS, WARM_TUB_Z, WarmTub, HeldKraftBag, RiderHelmet, RiderPack, heldBagTurn } from './guestbar/takeoutStand'
-import { GuestLabel, CUP_AHEAD, CUP_SIDE, SeatDrink, PersonClock } from './guestbar/labels'
+import { GuestLabel, BenchSay, CUP_AHEAD, CUP_SIDE, SeatDrink, PersonClock } from './guestbar/labels'
+import { benchLife } from './guestbar/benchLife'
+import { dozeSignals } from './staff/dozeWake'
 // (item 1381: a server at the bins by the sink with what they've cleared: the rubbish lid lifted by hand, the plates scraped into it, the
 // empties pushed in through the recycling's hole)
 import { tossLid, tossPlan, beatAt as tossBeatAt, endOf as tossEnd } from '@/game/staff/binRound'
@@ -8060,6 +8062,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           standGuest(counters, g, v.id, step, 0, v.phase === 'sit')
         }
       }
+      // (items 1540, 1550: those who know each other talking, the long-waiting nodding off, woken as they're called; item 1551: what wakes
+      // the staff nodding off at their posts (the till's, a crash))
+      benchLife(sitters.current, sitterObjs.current, step, performance.now(), langNow.current, pairSay)
+      dozeSignals(performance.now())
       if (benchChanged) {
         // (the places taken, for the owner let down over the bench (item 1056))
         BOSS_BENCH.taken.clear()
@@ -13067,7 +13073,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       {benchPieces}
       {/* (gone from the bench's list, faded out: drawn so until React takes them away, never back at full (it was ?? 1: a blink of them whole in the
           doorway as they went, the last frame)) */}
-      {people && sitterList.map((v) => <BenchSitter key={`bench${v.id}`} id={v.id} sat={v.sat} clock={clock} fade={benchFadeOf(v.id)} stoop={benchStoopOf(v.id)} objs={sitterObjs} />)}
+      {people && sitterList.map((v) => <BenchSitter key={`bench${v.id}`} id={v.id} sat={v.sat} clock={clock} fade={benchFadeOf(v.id)} stoop={benchStoopOf(v.id)} objs={sitterObjs} name={guestLabel(v.id, lang)} />)}
       {/* (the shoes of those waiting on the bench, left on the genkan's stone at the step, toes out (item 203)) */}
       {people && given && <BenchShoes sitters={sitters} />}
       {/* takeaway customers and riders waiting in the genkan, and the boxes the servers carry out to them */}
@@ -13117,8 +13123,8 @@ const Customer = memo(function Customer({ s, from, phase, drink, eating, talk, m
   )
 })
 /** (item 767) one waiting on the bench in the genkan for a stool */
-const BenchSitter = memo(function BenchSitter({ id, sat, clock, fade, stoop, objs }: { id: number; sat: boolean; clock: { current: number }; fade: () => number
-  stoop: () => number; objs: Held }) {
+const BenchSitter = memo(function BenchSitter({ id, sat, clock, fade, stoop, objs, name }: { id: number; sat: boolean; clock: { current: number }; fade: () => number
+  stoop: () => number; objs: Held; name: string }) {
   // (item 1494: which of their hands to draw in said on it from the first (FolkFigure finds where once): let up to the shoe cupboard, both)
   const ref = useCallback((o: THREE.Group | null) => { if (o) { if (!placedOnce.has(o)) o.visible = false; o.userData.tuckL = o.userData.tuckR = 0; objs.current.set(id, o); FIGURES.set(o, 'other') } else objs.current.delete(id) }, [objs, id])
   return (
@@ -13129,6 +13135,8 @@ const BenchSitter = memo(function BenchSitter({ id, sat, clock, fade, stoop, obj
           <FolkFigure id={id} eating={false} walking={!sat} clock={clock} fade={fade} fit={FOLK_FIT} seat={BENCH_SEAT} stoop={stoop} />
         </Suspense>
       </group>
+      {/* (items 1540, 1550: what they say over their head, sat or on their way to sit) */}
+      <BenchSay id={id} y={((sat ? BENCH_SEAT : 0) + FOLK_HEIGHT * FOLK_FIT * folkSpec(id).size) * PEOPLE_SCALE + 0.08} name={name} />
     </group>
   )
 })

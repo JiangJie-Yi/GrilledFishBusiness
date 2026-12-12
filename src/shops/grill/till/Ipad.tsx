@@ -11,7 +11,7 @@ import type { Lang } from '@/data/i18n'
 import { sharedAudio } from '@/scene/interact/sfx'
 import { getClock } from '@/ui/kit/clockStore'
 import { PAYING } from './paying'
-import { drawCardSale, drawLock, drawLockTime, drawPos, drawStatus, H, orderTotal, posHit, TILL_APP, W, type CardStep } from './posArt'
+import { drawCardSale, drawLock, drawLockTime, drawPos, drawStatus, H, minuteRows, orderTotal, posHit, rowsOnTexture, TILL_APP, W, type CardStep } from './posArt'
 import { glassSound } from './tillSounds'
 
 /**
@@ -97,7 +97,30 @@ const SCREEN = (() => {
   // (`mode`: what the picture shows as last drawn; `day`, `minute`: the game's time on it (item 1474))
   return { c, g: c.getContext('2d')!, t, key: '', mode: '', day: -1, minute: -1 }
 })()
-function drawScreen(mode: 'idle' | 'queue' | 'card', bill: number, queue: number, lang: Lang = 'zh') {
+/**
+ * (item 1571) the rows the minute's turn drew again, copied out of the picture into a canvas of their own and sent onto the card's copy of it
+ * alone (WebGLRenderer.copyTextureToTexture: from a texture never drawn with, so it's sent from the canvas). Seen near (zoomed in by the
+ * till), the whole picture, 1024 by 768, was sent again as each game minute turned, twice a second at x2: seven times in a second and a half
+ * in one view, where the longest uploads took 8 to 13 ms (tests/e2e/_zoom1571.mjs's CPU profile); the status bar's 29 rows are 4% of it, the
+ * lock screen's band 42%
+ */
+const ROWS = (() => {
+  if (!SCREEN) return null
+  const c = document.createElement('canvas')
+  c.width = W
+  c.height = 1
+  return { c, g: c.getContext('2d')!, t: new THREE.Texture(c), at: new THREE.Vector2() }
+})()
+/** the picture's rows from `y`, `h` of them, as it's drawn now, onto the card's copy of it */
+function sendRows(gl: THREE.WebGLRenderer, y: number, h: number) {
+  if (!SCREEN || !ROWS) return
+  // (made another height, the canvas is cleared: it's drawn into whole each time)
+  if (ROWS.c.height !== h) ROWS.c.height = h
+  ROWS.g.drawImage(SCREEN.c, 0, y, W, h, 0, 0, W, h)
+  ROWS.at.set(0, rowsOnTexture(y, h, H, SCREEN.t.flipY))
+  gl.copyTextureToTexture(ROWS.t, SCREEN.t, null, ROWS.at)
+}
+function drawScreen(mode: 'idle' | 'queue' | 'card', bill: number, queue: number, lang: Lang = 'zh', gl?: THREE.WebGLRenderer) {
   if (!SCREEN || !TILL_APP) return
   const step = mode === 'card' ? cardStep() : '', rung = step === 'ring' ? rungLines(PAYING.u, TILL_STATE.parts.length) : TILL_STATE.parts.length, read = PAYING.carrier && PAYING.u >= CARRIER.read
   // (settled just now: the sheet with what was paid, for a moment)
@@ -113,7 +136,9 @@ function drawScreen(mode: 'idle' | 'queue' | 'card', bill: number, queue: number
     // (only the minute's turned: the time and the date drawn again alone, not the whole picture; dimmed if a sheet's up)
     if (mode === 'idle') drawLockTime(g, c)
     else drawStatus(g, c, step ? step !== 'ring' : paid)
-    SCREEN.t.needsUpdate = true
+    // (item 1571: and those rows alone sent; with no renderer to hand, the whole picture)
+    if (gl) sendRows(gl, ...minuteRows(mode === 'idle'))
+    else SCREEN.t.needsUpdate = true
     return
   }
   SCREEN.key = key
@@ -209,7 +234,7 @@ export function IpadModel({ lang = 'zh' }: { lang?: Lang }) {
   // (and the owner's touches: awake while it's being worked, or while the till has it in use)
   const screen = useMemo(() => (root.getObjectByName('IpadScreen') as THREE.Mesh | undefined) ?? null, [root])
   const touches = useRef(0)
-  useFrame(({ camera, size }) => {
+  useFrame(({ camera, size, gl }) => {
     const awake = performance.now() < POS.awakeUntil
     const mode = TILL_STATE.tablet ? (TILL_STATE.k >= 0 && TILL_STATE.card ? 'card' : 'queue') : awake ? 'queue' : 'idle'
     // (item 1409: each touch of whoever's taking a card heard: the dishes, the button to settle them, and the one for the invoice)
@@ -220,7 +245,7 @@ export function IpadModel({ lang = 'zh' }: { lang?: Lang }) {
       const s = sight(screen, camera, size.height)
       if (s === 0 || (s === 1 && mode === SCREEN.mode)) return
     }
-    drawScreen(mode, TILL_STATE.bill, TILL_STATE.tablet ? TILL_STATE.queue : 0, lang)
+    drawScreen(mode, TILL_STATE.bill, TILL_STATE.tablet ? TILL_STATE.queue : 0, lang, gl)
   })
   const tip = lang === 'ja' ? tipOver('タブレット', '画面をタップして操作') : tipOver('平板', '點螢幕操作：點單、分類、結帳')
   return (
