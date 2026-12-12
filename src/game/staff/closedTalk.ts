@@ -104,3 +104,13 @@ export function cameTogether<T extends { at: number }>(pending: readonly T[]): T
 }
 /** a time `range` seconds on (as ms), `roll` 0..1 along it */
 export const gapMs = (range: readonly [number, number], roll: number) => (range[0] + (range[1] - range[0]) * roll) * 1000
+
+/**
+ * (item 1580, the owner's 「就是說的話得對上行動」) the asks before the doors open that have them go and do a job, by the ask's place in
+ * data/closedTalk's PREP_ASK list: the third cook's, plates out to the pass off the racks (GuestBar3D's plater walker, the run they make for
+ * it with the shop open), reported done once they're back with it (PREP_DONE's, not on a timer). The rest are their getting-ready work where
+ * they stand (item 1117: the board, the till, the stock counted, the floor's wiping and laying), done as asked: none
+ */
+export type PrepJob = 'plates'
+export const PREP_JOBS: Partial<Record<Role, readonly PrepJob[]>> = { sous: ['plates', 'plates'] }
+export const prepJobOf = (role: Role, k: number): PrepJob | null => PREP_JOBS[role]?.[k] ?? null

@@ -83,6 +83,8 @@ export type Hung = { x: number; z: number; w: number; l: number; up: number }
 const HUNG: Record<string, Hung> = {
   guitar: { x: -0.02, z: -0.253, w: 0.12, l: 0.054, up: 0.069 },
   ecobag: { x: 0.21, z: -0.165, w: 0.04, l: 0.086, up: 0.109 },
+  // (item 1567: the Taiwanese grandmother's 茄芷袋, made just where the shopping bag is and as big (blender/folk.py))
+  kachibag: { x: 0.21, z: -0.165, w: 0.04, l: 0.086, up: 0.109 },
   randoseru: { x: 0, z: -0.285, w: 0.11, l: 0.085, up: 0.151 },
   backpack: { x: 0, z: -0.26, w: 0.13, l: 0.07, up: 0.157 },
 }

@@ -43,15 +43,15 @@ feature('晝夜的客群明顯不同（第 377 項：「晝夜變換時也得很
       expect(pastHour(kid, at('19:35'))).toBe(true)
       expect(pastHour(kid, at('02:00'))).toBe(true)
     })
-    and('老爺爺、老奶奶、主婦九點半以後不來', () => {
-      for (const t of ['21:30', '23:00', '02:00', '04:00']) { const n = crowd(at(t)); expect((n.grandpa ?? 0) + (n.grandma ?? 0) + (n.housewife ?? 0)).toBe(0) }
+    and('老爺爺、老奶奶、阿嬤、主婦九點半以後不來', () => {
+      for (const t of ['21:30', '23:00', '02:00', '04:00']) { const n = crowd(at(t)); expect((n.grandpa ?? 0) + (n.grandma ?? 0) + (n.ama ?? 0) + (n.housewife ?? 0)).toBe(0) }
     })
   })
 
   scenario('每一段最多的人都不一樣', ({ when, then, and }) => {
     when('看每一段中間的時候誰會進來', (w) => { w.parts = Object.fromEntries(Object.entries(MIDDLES).map(([p, m]) => [p, crowd(m)])) })
     then('放學後最多的是學生、小孩、主婦、老人家', (w) => {
-      for (const k of top(w.parts.afterSchool)) expect(['kid', 'schoolboy', 'schoolgirl', 'housewife', 'grandpa', 'grandma']).toContain(k)
+      for (const k of top(w.parts.afterSchool)) expect(['kid', 'schoolboy', 'schoolgirl', 'housewife', 'grandpa', 'grandma', 'ama']).toContain(k)
     })
     and('午夜最多的是下班的、收工的、樂團與夜裡的常客，沒有學生與老人家', (w) => {
       for (const k of top(w.parts.midnight)) expect(['salaryman', 'collegeStudent', 'gyaru', 'delinquent', 'bosozoku', 'bandman', 'offShiftChef', 'uncle']).toContain(k)
@@ -72,10 +72,10 @@ feature('晝夜的客群明顯不同（第 377 項：「晝夜變換時也得很
   })
 
   scenario('每一種客人一晚之中都至少有一段會來', ({ then }) => {
-    then('二十三種都會出現', () => {
+    then('二十四種都會出現', () => {
       const seen = new Set<GuestKind>()
       for (const m of Object.values(MIDDLES)) for (const k of Object.keys(crowd(m))) seen.add(k as GuestKind)
-      expect(KINDS.length).toBe(23)
+      expect(KINDS.length).toBe(24)
       for (const k of KINDS) expect(seen.has(k.kind)).toBe(true)
     })
   })

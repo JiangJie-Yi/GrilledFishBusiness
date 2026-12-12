@@ -12,7 +12,9 @@
  *   set off, and he answers each: by his word to all, by name, or two or more by name together.
  * One word at a time between them; he turns to whoever he's talking to when he's free to (his book, looking about: not at the fire, Boss's
  * ownerLook), they to him when they're stood free (StaffFigure's STAFF_GAZE); only with him in the shop and his own (OWNER_AT). No work
- * waits for any of it: words and a turn of the head only
+ * waits for any of it: words and a turn of the head only. (Item 1580, the owner's 「就是說的話得對上行動」: what he asks of the third cook,
+ * plates out to the pass, they go and do (bar's PREP_JOB, GuestBar3D's plater walker), and report once they're back with it, not on a timer;
+ * what the others are asked is the getting-ready work they're seen at where they stand)
  */
 import * as THREE from 'three'
 import { DONE_THANKS, IDLE_CHAT, IN_COOL, IN_GROUP, IN_REPLY, IN_SAY, OK_COOL, OUT_BOTH, OUT_COOL, OUT_REPLY, OUT_SAY, PREP_ASK, PREP_DONE, PREP_OK, READY_SAY, READY_THANKS,
@@ -21,7 +23,8 @@ import type { Lang } from '@/data/i18n'
 import { HOUSE_STAFF, personName } from '@/data/people'
 import type { Role } from '@/data/staff'
 import { barReady } from '@/game/service/barPrep'
-import { ASK_GAP, callName, cameTogether, CHAT_GAP, chatTopic, COOL_BOND, DONE_AFTER, gapMs, joinNames, LEAVE_MOST, leaveTimes, named, nextAsk, replyKindIn,
+import { platesToBring } from '@/game/service/plates'
+import { ASK_GAP, callName, cameTogether, CHAT_GAP, chatTopic, COOL_BOND, DONE_AFTER, gapMs, joinNames, LEAVE_MOST, leaveTimes, named, nextAsk, prepJobOf, replyKindIn,
   replyKindOut } from '@/game/staff/closedTalk'
 import { delayOf } from '@/game/staff/commute'
 import { CANDIDATES } from '@/game/staff/hiring'
@@ -31,7 +34,7 @@ import { crewBreath, crewPace, typedMs } from '@/game/world/speechPace'
 import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
 import { replaces } from '@/scene/kit/hot'
 import { getClock } from '@/ui/kit/clockStore'
-import { GRILL_SEATS, SHIKI } from '@/shops/grill/bar'
+import { GRILL_SEATS, OWNER_OUT, PLATE_RACK, PLATING, PREP_JOB, SHIKI } from '@/shops/grill/bar'
 import { sayOver } from './crewTalk'
 import { anyGone, figuresOf, shownOf } from './staffFigures'
 
@@ -52,6 +55,16 @@ const S = { off: false, day: -1, pending: [] as { id: string; at: number }[], as
 const timers = new Set<number>()
 replaces(import.meta.hot, () => { for (const t of timers) window.clearTimeout(t); timers.clear() })
 const later = (ms: number, f: () => void) => { const t = window.setTimeout(() => { timers.delete(t); f() }, ms); timers.add(t) }
+/** (item 1580) a job of theirs gone and done (PREP_JOB): reported a breath after they're back with it */
+const JOB_REPORT_MS = 1200
+/** (item 1580) the job asked of the third cook let go: the getting ready over or him gone (one under way is finished, not reported), or all
+ * of it (`all`: a new day; reported) */
+const dropJob = (all = false) => {
+  if (all || !PREP_JOB.on) { PREP_JOB.id = null; PREP_JOB.want = null; PREP_JOB.on = false }
+  PREP_JOB.doneAt = 0
+}
+/** (item 1580) the pass short of plates and some on the racks to bring it: the plates' job there to be done */
+const platesCan = () => platesToBring(PLATING.stock + PLATING.coming, PLATE_RACK.n) > 0
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __closedTalk: S })
 
 const lastPick = new Map<string, number>()
@@ -159,13 +172,17 @@ export function closedArrive(id: string, said: boolean, ctx: ClosedCtx) {
  */
 export function closedTick(ctx: ClosedCtx, prep: boolean, day: number, crew: number, came: number) {
   const now = performance.now()
-  if (!prep || S.off) { S.day = -1; S.pending.length = 0; S.done.clear(); return }
+  if (!prep || S.off) { S.day = -1; S.pending.length = 0; S.done.clear(); dropJob(); return }
   if (S.day !== day) {
     S.day = day; S.pending.length = 0; S.asked.clear(); S.done.clear(); S.ready = barLaid(); S.busyUntil = 0
+    dropJob(true)
     S.askAt = now + gapMs(ASK_GAP, Math.random()); S.chatAt = now + gapMs(CHAT_GAP, Math.random())
   }
   const here = ownerHere(now)
-  if (!here) { S.pending.length = 0; S.done.clear(); S.ready = barLaid(); return }
+  // (item 1580: out a minute on one of the plater's jobs (his rice of an afternoon, GuestBar3D's walker drawn as him), all of it kept till
+  // he's back: the plates he'd asked the third cook for, answered 「好」, were let go as he went out to the rice sack, and never fetched)
+  if (!here && OWNER_OUT.on) return
+  if (!here) { S.pending.length = 0; S.done.clear(); S.ready = barLaid(); dropJob(); return }
   // (his answer to those come in, once what they said as they came in is out, a breath after it; those in together all at once)
   // (nothing else begun while it's owed: he asked one of them something, and had a word with another, as one come in was still saying
   // what they'd see to first, and answered them after)
@@ -200,6 +217,11 @@ export function closedTick(ctx: ClosedCtx, prep: boolean, day: number, crew: num
   if (now < S.busyUntil) return
   // (what he asked of one of them, done: back to him with it, he thanks them)
   for (const [id, d] of S.done) {
+    // (item 1580: a job they've gone and done (PREP_JOB): reported once they're back with it, a breath after)
+    if (d.at === Infinity) {
+      if (PREP_JOB.id === id && PREP_JOB.doneAt > 0) { d.at = PREP_JOB.doneAt + JOB_REPORT_MS; dropJob(true) }
+      continue
+    }
     if (now < d.at) continue
     S.done.delete(id)
     const role = CREW_ROLES.get(id)
@@ -213,14 +235,22 @@ export function closedTick(ctx: ClosedCtx, prep: boolean, day: number, crew: num
   // (half of them in, what he asks of them, one of each job in turn)
   if (now >= S.askAt && came * 2 >= crew) {
     const present: { id: string; role: Role }[] = []
-    for (const id of near) { const role = CREW_ROLES.get(id); if (role) present.push({ id, role }) }
+    for (const id of near) {
+      const role = CREW_ROLES.get(id)
+      // (item 1580: one whose asks are a job to go and do (the third cook's plates), asked only with it there to be done and no job of
+      // theirs still to come)
+      if (role && (!prepJobOf(role, 0) || (PREP_JOB.want === null && platesCan()))) present.push({ id, role })
+    }
     const id = nextAsk(present, S.asked, ready)
     const role = id ? CREW_ROLES.get(id) : undefined
     if (id && role) {
       S.asked.add(id)
       const asks = PREP_ASK[role][ctx.lang], k = Math.floor(Math.random() * asks.length)
       const end = exchange('owner', named(asks[k], callOf(id, ctx)), id, pick('ok', (bondOf(id) <= COOL_BOND ? OK_COOL : PREP_OK)[ctx.lang]))
-      if (role !== 'server') S.done.set(id, { k, at: now + end + gapMs(DONE_AFTER, Math.random()) })
+      // (item 1580: a job to go and do, off once they've answered him; reported once they're back with it)
+      const job = prepJobOf(role, k)
+      if (job) { PREP_JOB.id = id; PREP_JOB.want = job; PREP_JOB.from = now + end; PREP_JOB.on = false; PREP_JOB.doneAt = 0; S.done.set(id, { k, at: Infinity }) }
+      else if (role !== 'server') S.done.set(id, { k, at: now + end + gapMs(DONE_AFTER, Math.random()) })
       S.busyUntil = now + end + 600
       S.askAt = S.busyUntil + gapMs(ASK_GAP, Math.random())
       S.chatAt = Math.max(S.chatAt, S.busyUntil + 4000)
