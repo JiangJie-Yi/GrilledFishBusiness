@@ -25,7 +25,7 @@ import { CamFlight, STEP_MAX } from '@/scene/interact/camFlight'
 import { fitAll } from '@/scene/interact/frameFit'
 import { indoorTone } from '@/game/world/indoorTone'
 import { FIRE_SHIFT, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, type DrinkId } from '@/shops/grill/bar'
-import { HEARTH_LAMP, HEARTH_LAMP_CONE, HEARTH_LAMP_K, HEARTH_LAMP_REACH, HEARTH_LAMP_SOFT } from '@/shops/grill/decor/hearthLamp'
+import { HEARTH_HOOD, HEARTH_LAMP, HEARTH_LAMP_CONE, HEARTH_LAMP_K, HEARTH_LAMP_REACH, HEARTH_LAMP_SOFT } from '@/shops/grill/decor/hearthLamp'
 import { deselectAll, offsetOf, rotationOf, setViewCams, useEditSel } from '@/shops/grill/edit'
 import { EditBlock, GroupGizmo, SelectionDim, ShadeView, WireView } from '@/shops/grill/editor/Movable'
 import { type ViewCam } from '@/game/system/editGroups'
@@ -878,14 +878,16 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
               {dish.smoke && (
                 // same white puffs as the soup steam, just taller and slower
                 // (more, fainter sheets crossed at more angles, so from above it's a soft haze and not a few bright blades)
+                // (item 1564: drawn up into the exhaust duct's hood over the fire, narrowing into its mouth and gone inside it)
                 <Steam position={[0, dish.smoke.y, 0]} width={dish.smoke.width} height={dish.smoke.height} layers={7}
                   opacity={theme === 'dark' ? 0.3 : 0.4} speed={0.05}
-                  level={dish.heat === 'fire' ? grillSmoke : undefined} face />
+                  level={dish.heat === 'fire' ? grillSmoke : undefined} face hood={dish.roast ? HEARTH_HOOD : undefined} />
               )}
               {dish.smoke && dish.heat === 'fire' && (
                 // burning food: thick dark smoke that boils up faster and rolls about more than the pale smoke
                 <Steam position={[0, dish.smoke.y, 0]} width={dish.smoke.width * 1.25} height={dish.smoke.height * 1.2}
-                  layers={5} opacity={0.75} speed={0.11} color="#3a3430" shade="#1c1916" level={grillBlackSmoke} face />
+                  layers={5} opacity={0.75} speed={0.11} color="#3a3430" shade="#1c1916" level={grillBlackSmoke} face
+                  hood={dish.roast ? HEARTH_HOOD : undefined} />
               )}
               </group>
             </Suspense>}

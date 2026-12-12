@@ -5,6 +5,7 @@ import { BOSS_BODY } from '@/game/staff/bossStamina'
 import { SAVED } from '@/app/saved'
 import { type Rota, onShift, type Shift } from '@/game/staff/shifts'
 import { CANDIDATES, ROLLS_PER_DAY, refreshApplicants } from '@/game/staff/hiring'
+import { atCounter, counterShift } from '@/game/staff/counterCrew'
 import { dutyDay, STAFF_BOND, CREW_BONDS, ATMOS, moodFor, URGED, SHOP, LODGERS, COMPANION, LATE } from '@/game/world/shopState'
 import { bondOf, pairKey, atmosphere, bondPace, moodPace, canPraise, bondAfter, bondLogged, CUT_MAX, RAISE_MAX, RAISE_STEP, raiseBond, CUT_BOND, MEAL_COST } from '@/game/staff/affinity'
 import { getClock } from '@/ui/kit/clockStore'
@@ -317,11 +318,15 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
       `スタッフの食事会、店長のおごり：ご飯、味噌汁、焼き魚を今日のみんなで囲む（${on.length}人、NT$${cost.toLocaleString('en-US')}）`,
       `A staff dinner, on the boss: rice, miso soup and grilled fish, today's crew round one table (${on.length}, NT$${cost.toLocaleString('en-US')})`))
   }
-  /** a new hand's shift: the one of the two short of this job (A first) */
+  /** a new hand's shift: the one of the two short of this job (A first); (item 1549) at the counter, as its two places go (its cashiers' and the
+   * manager's together, game/staff/counterCrew's counterShift): the manager on both where there's room on both */
   const shiftFor = (dishId: string, role: Role, h: typeof hired): Shift => {
     const of = (CANDIDATES[dishId] ?? []).filter((x) => x.role === role && h[dishId]?.[x.id])
     const on = (k: 'A' | 'B') => of.filter((x) => { const s = h[dishId][x.id].shift ?? 'A'; return s === k || s === 'both' }).length
-    return on('B') < on('A') ? 'B' : 'A'
+    const short = on('B') < on('A') ? 'B' : 'A'
+    if (!atCounter(role)) return short
+    const hands = (CANDIDATES[dishId] ?? []).filter((x) => atCounter(x.role) && h[dishId]?.[x.id]).map((x) => ({ role: x.role, shift: h[dishId][x.id].shift }))
+    return counterShift(role, hands, short) ?? short
   }
   const hire = (dishId: string, ws: Hand[]) => setHired((h) => {
     const next = { ...h, [dishId]: { ...(h[dishId] ?? {}) } }

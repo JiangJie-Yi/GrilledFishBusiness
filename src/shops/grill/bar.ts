@@ -6,6 +6,7 @@ import { startSkewers, type Skewers } from '@/game/kitchen/skewers'
 import { RUSH } from '@/game/world/shopState'
 import { keep } from '@/game/system/hotKeep'
 import { emptyKama, type Kama } from '@/game/kitchen/rice'
+import type { PrepJob } from '@/game/staff/closedTalk'
 import { emptyPot, type Heat, type SoupPot } from '@/game/kitchen/soup'
 import { fullStand } from '@/game/kitchen/sakeStand'
 import { readTasted, taste } from '@/game/kitchen/sakeTasting'
@@ -126,6 +127,10 @@ export const CHOPS_UP = keep(import.meta.hot, 'CHOPS_UP', new Set<number>())
 /** the customers with food before them just now, on their own plate at the bar (Roasting keeps it): only they're drawn eating, chopsticks in
  * hand (the owner's: waiting for the next dish, they went on picking at an empty plate) */
 export const FED = keep(import.meta.hot, 'FED', new Set<number>())
+/** (item 1565) the customers eating what's been set at their place besides (their rice, their soup, a dish from the stove: Roasting's
+ * sideUntil, which keeps them till it's eaten): drawn eating it, the rice or the dish with their chopsticks, and up to wipe their mouth only
+ * once it's done (they wiped it and got up the moment their last order was set down, uneaten, as the owner saw: 「筷子也沒拿」) */
+export const SIDE_EATING = keep(import.meta.hot, 'SIDE_EATING', new Set<number>())
 /** (item 838) the customers whose food's done and on its way to them (GuestBar3D: at the serving counter, at the plating place, in a server's
  * hands): not hurried out at closing (Roasting's SHOP.hurry) */
 export const ON_ITS_WAY = keep(import.meta.hot, 'ON_ITS_WAY', new Set<number>())
@@ -149,7 +154,7 @@ export const PLATE_FACES = keep(import.meta.hot, 'PLATE_FACES', new Set<THREE.Ob
 // answered, as they're sat again; `away`, GuestBar3D's: whether they're off their stool just now)
 export const SAY_SEATED: { lines: Map<number, string>; echo: Map<number, readonly string[]>; praise: Map<number, number>; say: (id: number, text: string) => void; away: (id: number) => boolean } = {
   lines: new Map(), echo: new Map(), praise: new Map(), say: () => {}, away: () => false }
-if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __fed: FED })
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __fed: FED, __sideEating: SIDE_EATING })
 /** the customers whose stomachs something spoiled has upset (game/freshness sickChance): off to the toilet as soon as they can be */
 export const SICK = keep(import.meta.hot, 'SICK', new Set<number>())
 /**
@@ -1115,7 +1120,7 @@ export const KID_DRINKS: readonly DrinkId[] = ['ramune', 'yakult', 'cola', 'yuzu
 export const drinkFor = (kind: string, id: number): DrinkId => {
   const of = (l: readonly DrinkId[]) => l[id % l.length]
   if (kind === 'kid') return of(KID_DRINKS)
-  if (kind === 'grandma' || kind === 'grandpa') return of(['oolong', 'greenTea', 'yakult', 'sake', 'umeshu', 'yogurt', 'barleyTea'])
+  if (kind === 'grandma' || kind === 'grandpa' || kind === 'ama') return of(['oolong', 'greenTea', 'yakult', 'sake', 'umeshu', 'yogurt', 'barleyTea'])
   if (kind === 'schoolgirl' || kind === 'schoolboy') return of(['cola', 'ramune', 'greenTea', 'coffee', 'yakult', 'cafeAuLait', 'yuzuSoda', 'lacticSoda', 'yogurt', 'appleJuice', 'vegJuice'])
   if (kind === 'salaryman' || kind === 'civilServant') return of(['beerCan', 'coffee', 'highball', 'beer', 'blackCoffee', 'darkBeer', 'shochu'])
   if (kind === 'uncle') return of(['beer', 'sake', 'highball', 'beerCan', 'shochu', 'darkBeer'])
@@ -1700,6 +1705,19 @@ export const SEAT_BONES = keep(import.meta.hot, 'SEAT_BONES', new Map<number, nu
 export const RICE: { rice: number; kama: Kama; washing: boolean; batch: number
   /** how far its lid's lifted off by the one scooping a bowl of rice from it (0..1, item 206: GuestBar3D's scoop; Decor draws it) */
   lid: number } = keep(import.meta.hot, 'RICE', { rice: 0, kama: emptyKama(), washing: false, batch: 20, lid: 0 })
+/**
+ * (item 1580) the owner's own rice of an afternoon, said and done: `saidAt` when he said he'd wash it (performance.now(); 0, nothing said:
+ * staff/Boss as the line goes up), `day` the business day he last put a pot on himself (kept on through the shop's opening, the third
+ * cook's first pot that day not wanted), `ableAt` the last frame the plater's walker was free to take him out on it (GuestBar3D, the shop
+ * shut: staff/Boss says the line only then), `on` while he's out on it
+ */
+export const RICE_ERRAND = keep(import.meta.hot, 'RICE_ERRAND', { saidAt: 0, day: -1, ableAt: -1e9, on: false })
+/**
+ * (item 1580) what the owner's asked of the third cook before the doors open that they go and do (staff/closedTalk, game/staff/closedTalk's
+ * PREP_JOBS): `id` whose, `want` what, `from` when they've said they will (performance.now(): off then, not over his word), `on` while
+ * they're out on it (GuestBar3D's plater walker), `doneAt` when they're back with it done (0 not yet), their report of it said then
+ */
+export const PREP_JOB = keep(import.meta.hot, 'PREP_JOB', { id: null as string | null, want: null as PrepJob | null, from: 0, on: false, doneAt: 0 })
 /**
  * The rice and the miso soup had with the dishes (items 205, 206, the owner's, 2026-11-16: 「我看客人都沒叫白飯跟味噌湯」「打飯的動畫？我
  * 要看到好的動畫品質」): Roasting asks for a customer's bowls once they've ordered them (`want`); the third cook (with none, a server)
