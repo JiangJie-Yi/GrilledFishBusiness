@@ -24,6 +24,7 @@
 @import './styles/hud.css';              /* the pantry's pictures, the fridge button, the top left rows, the backdrop, 經營 and 自動營運 */
 @import './styles/till.css';             /* the till's panel */
 @import './styles/order-phone.css';      /* the shop's phone: the tag over it ringing, the day's orders on it (item 1403) */
+@import './styles/kitchen-tickets.css';  /* the kitchen's tickets, as they hang on its rail (item 1539) */
 @import './styles/outfit.css';           /* the owner's clothes */
 @import './styles/drink-stock.css';      /* the drinks' stock */
 @import './styles/docked-panels.css';    /* the panels docked at the right; the cash on a wide screen */
