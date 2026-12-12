@@ -8,7 +8,7 @@ import { idealSteps, trialIdeas } from '@/game/kitchen/research'
 import { effective } from '@/data/staff'
 import { LATE } from '@/game/world/shopState'
 import { KITCHEN_IDS, entriesBySection } from '@/data/kitchenDishes'
-import { mixFirst } from '@/game/kitchen/menuMix'
+import { mixFirst, standardsFirst } from '@/game/kitchen/menuMix'
 import { CHEF_TALK } from '@/data/chefTalk'
 import { personName } from '@/data/people'
 import { useState, useRef } from 'react'
@@ -112,7 +112,9 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
     const made: { id: string; dabs: Seasoning[]; taste: number; name: string }[] = []
     // (they take turns, dish by dish)
     // (item 617, the owner's 「要平均分類」: the kinds short of their share of the menu taken first, the rest after, each kind's best first)
-    made.push(...chefCook(d, mixFirst(chosen, entriesOf(d.id), MENU_MIN[d.id] ?? 1), n, cooks.map((ck) => ck.skill)))
+    // (item 1594, the owner's 「我發現都沒人點烤地瓜跟馬鈴薯?」: the standards first, a dish of each the menu hasn't (game/kitchen/menuMix's
+    // standardsFirst): by taste alone the potatoes were on 15% of the menus made, outranked by the aubergine, the daikon, the leek)
+    made.push(...chefCook(d, mixFirst(standardsFirst(chosen, entriesOf(d.id)), entriesOf(d.id), MENU_MIN[d.id] ?? 1), n, cooks.map((ck) => ck.skill)))
     const room = MENU_MAX - entriesOf(d.id).length
     const up = made.slice(0, Math.max(0, room))
     if (up.length) setMenuBy((m) => {

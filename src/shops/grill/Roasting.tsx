@@ -37,7 +37,8 @@ import { StaffFigure, StaffWarm } from '@/scene/people/StaffFigure'
 import { fireCall, fireLow, HOT_AT, roastRate } from '@/game/kitchen/fireTend'
 import { nextTrip, TEND_AT, tendOf } from '@/game/kitchen/chefFlow'
 import { boardRoom, freeRingSlot } from '@/game/kitchen/fireSlots'
-import { pickOrders, takesAt } from '@/game/kitchen/orderPick'
+import { entryPull, pickOrders, takesAt } from '@/game/kitchen/orderPick'
+import { pullOf as foodPull } from '@/data/appeal'
 import { addWares, leftBehind, noWares, wareCount } from '@/game/service/ware'
 import { fairPrice } from '@/game/money/economy'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
@@ -2427,6 +2428,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       let dear = 0
       // (each dish they want picked among what can still be had (game/orderPick, item 203: two picks at random, two sold out, and they went
       // out with "nothing to be had", one star, the menu still with dishes to be had): one that can't be had now tried once, another picked)
+      // (item 1594: each drawn by its pull (data/appeal): the fish the most, the sweet potato and the potato more than an ordinary dish)
       if (entries) pickOrders(entries, Math.min(want, blessed ? 3 : 2), (e) => {
         // a dish (or a set) off the menu, made the way it's listed
         // (the miso soup too, ladled from the pot (the owner's, 2026-11-11): it was left off, not grilled, and every set with it never ordered)
@@ -2470,7 +2472,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         }
         wants.current.splice(wants.current.length - e.parts.length, e.parts.length)
         return false
-      })
+      }, Math.random, entryPull)
       else pickOrders(itemIds.filter((x) => x in roast.times || x === 'MisoSoup' || (seated && KITCHEN_IDS.has(x))), want, (pick) => {
         if (!sideAllowed(orders, [pick], seated)) return false
         const warm = warmFor(pick, new Set())
@@ -2482,7 +2484,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         said.push(nameOf(pick))
         if (by) { called.push(named(pick)); mins.push(...cookMin([{ id: pick }])) }
         return true
-      })
+      }, Math.random, foodPull)
       // (a bowl of miso soup alongside, as many have (the owner's, 2026-11-11: the soup ordered): charged and taken from the stock as any
       // order is, ladled from the pot; sat at the bar, most of those having fish (item 205: one in three, whatever they had, and it was
       // never seen ladled or carried, so the owner never saw it ordered))
