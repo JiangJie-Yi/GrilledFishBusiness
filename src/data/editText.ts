@@ -266,6 +266,7 @@ export const EDIT_TEXT = {
 
 /** each piece's name in Japanese, by its Chinese name */
 const PIECES_JA: Record<string, string> = {
+  出單機與單架: 'キッチンプリンターと伝票レール',
   油炸台: 'フライヤー台',
   掃地用具: '掃除道具',
   抹布掛勾: '布巾掛け',
@@ -293,6 +294,7 @@ const PIECES_JA: Record<string, string> = {
 }
 /** each piece's name in English, by its Chinese name (the rest, numbered as they're placed, keep theirs) */
 const PIECES_EN: Record<string, string> = {
+  出單機與單架: 'Order printer and ticket rail',
   油炸台: 'Frying station',
   掃地用具: 'Sweeping kit',
   抹布掛勾: 'Cloth hooks',
@@ -366,6 +368,9 @@ PIECES_EN['垃圾區照明燈'] = 'Bin-area floodlight'
 // (item 1395: the wall TV in the stock room, the front door's camera's picture on it)
 PIECES_JA['倉庫電視'] = '倉庫のテレビ'
 PIECES_EN['倉庫電視'] = 'Stock room TV'
+// (item 1598: the TV over the way in, inside)
+PIECES_JA['電視'] = 'テレビ'
+PIECES_EN['電視'] = 'TV'
 export const NAMED_PIECES: Record<string, string> = { 'skewer-tray': '回收燒烤串木桶', 'skewer-holder': '燒烤串木桶' }
 PIECES_JA['回收燒烤串木桶'] = '使用済み焼き串の木桶'
 PIECES_JA['燒烤串木桶'] = '焼き串の木桶'

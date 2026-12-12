@@ -840,6 +840,9 @@ export const BASES: Record<string, V3> = {
   shoecab: [0, 0, 0.15],
   // (item 1235, the owner's 「調整位置後 Reset」, the panel on 倉庫門簾 at Y -0.04: the stock room's noren, its rod with it, 4 cm lower)
   storenoren: [0, -0.04, 0],
+  // (item 1598, the owner's 「這邊塞一台電視」: the TV's bracket on the shop front's board inside (its face at z 0.215 in the way in's frame), over
+  // the middle of the noren; its middle 2.12 up, its foot 11 cm over the beam's top, its top under the frame's top rail (tests/e2e/_tv1598box.mjs))
+  doortv: [-0.12, 2.16, 0.215],
 }
 export const isGroup = (id: string | null) => !!id && id in state.groups
 /** the group a piece (or a group) is in, if any: the one holding it directly (that one may be in a view's area in its turn) */
@@ -867,7 +870,7 @@ export const pivotOf = (id: string): V3 => state.pivots[id] ?? [0, 0, 0]
  * sat half way up each piece; a chair's, a counter's, a fridge's, a vase's, a sack's at the middle of its base, as Maya's are set): turned
  * about it, it turns where it stands; sized about it, it grows up from where it stands and doesn't sink into it. A new piece that hangs goes on here.
  */
-export const HANGS = /^(barlamp|sidelamp|hearthlamp$|chochin|fishlantern|noren$|storenoren$|facade$|menutags$|outingphoto$|wallsigns$|catclock$|speaker$|exitsign$|lightswitch|wcswitch$|art-|knives$|altar$|viewcam-|sign-|poster-|doorcam$|binflood$|storetv$|clothhooks$|till-keyring$)|^wc2-[mf]-(lamp|noren|doornoren|dryer|towelbox|remote|paper|oto|pads)/
+export const HANGS = /^(barlamp|sidelamp|hearthlamp$|chochin|fishlantern|noren$|storenoren$|facade$|menutags$|outingphoto$|wallsigns$|catclock$|speaker$|exitsign$|lightswitch|wcswitch$|art-|knives$|altar$|viewcam-|sign-|poster-|doorcam$|binflood$|storetv$|doortv$|clothhooks$|till-keyring$)|^wc2-[mf]-(lamp|noren|doornoren|dryer|towelbox|remote|paper|oto|pads)/
 // (each piece and each group whose pivot has been brought down to its foot, once: what was saved for it made up for then, so nothing moved)
 const KEY_FOOT = 'jgs-edit-foot-1'
 const KEY_GFOOT = 'jgs-edit-group-foot-2'
@@ -1569,7 +1572,7 @@ const known = (): Set<string> => { try { return new Set([...JSON.parse(localStor
  * the room, so its lanterns, its noren, the shoe rack (and the helmet on it) and the lucky cats' stand by the door are at the edge of its frame or
  * out of it, and nearer what the till's or the shrine's camera looks at */
 const AREA_OF: Record<string, string> = { noren: 'genkan', chochin: 'genkan', chochin2: 'genkan', fishlantern: 'genkan', shoecab: 'genkan',
-  facade: 'genkan', 'chochin-big': 'genkan', doorcam: 'genkan', binflood: 'genkan',
+  facade: 'genkan', 'chochin-big': 'genkan', doorcam: 'genkan', binflood: 'genkan', doortv: 'genkan',
   // (the door's cat stand by the round window since it was moved along the wall (item 218, the owner's 「招財貓台應該在圓窗?」))
   'grp-doorcats': 'window', koban: 'window', catclock: 'window', bench: 'genkan', bench2: 'genkan', takeoutstand: 'till', lowrack: 'back', produce: 'back', vegcrate: 'back', vegcrate2: 'back', vegbasket: 'back', coalsack: 'back',
   // (the kitchen's back: the rice station between the cook table and the till was nearer the till's camera; the rice corner and the sake

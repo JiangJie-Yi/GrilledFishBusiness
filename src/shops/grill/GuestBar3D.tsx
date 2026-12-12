@@ -10,6 +10,7 @@ import { crossesStep, newCupboard, shoesOutAt, waitsForCupboard } from '@/game/g
 import { type Folk, type Going, WALK_MOST, addFolk, crowdFrame, newCrowd, stepAside } from '@/game/guests/stepAside'
 import { rattleSound } from '@/shops/grill/sounds/skewerSound'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
+import { ticketSend } from '@/ui/kit/ticketStore'
 import { crewBehind, crewCall, crewHandOff, crewPayGo, crewThanks, crewWelcome, sayOver as crewSay } from '@/shops/grill/staff/crewTalk'
 import { joinAt, leaveAt } from '@/game/staff/aisleCut'
 import { CROSS_S, LOOK_S, nextClean, sweeps, sweepStand, SWEEP_S, WIPE_S as FLOOR_WIPE_S, type FloorPt, type StoolAt, type SweepPart } from '@/game/service/spills'
@@ -7778,6 +7779,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (v.hi === 1 && v.t > 0.9) {
             v.hi = 2
             if (bagsIn()) crewSay(COUNTER_WHO[bagSeat()] || 'role:cashier', LINES[lang].takeoutHiBack(v.rider), 0, 2600)
+            // (item 1539: a takeaway asked for at the till into the kitchen as it's answered: its ticket printed there)
+            if (v.order.by === 'walk') ticketSend(v.id)
           }
           // (no one to bring it (no server, the owner busy with nothing to walk), the box is at the till for them a moment after it's packed)
           if (!waiters.current.length && v.order.ready && v.t > 1.5) { v.order.taken = true; v.order.handed = true }

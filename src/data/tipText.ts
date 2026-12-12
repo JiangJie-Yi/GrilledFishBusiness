@@ -398,6 +398,16 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   新聞: ['ニュース', 'News'],
   天氣預報: ['天気予報', 'Weather'],
   棒球轉播: ['野球中継', 'Baseball'],
+  // (item 1598: the TV over the way in: what's on, and that it's the shop's own doing)
+  賽前直擊: ['試合前中継', 'Pre-game show'],
+  職棒轉播: ['プロ野球中継', 'Pro baseball, live'],
+  體育新聞: ['スポーツニュース', 'Sports news'],
+  深夜新聞: ['深夜ニュース', 'Late news'],
+  晨間新聞: ['朝のニュース', 'Morning news'],
+  午間新聞: ['昼のニュース', 'Midday news'],
+  '營業時自己開著，整點插播明天的天氣': ['営業中はつけたまま、毎正時に明日の天気', 'On while open; weather on the hour'],
+  營業時自己會打開: ['営業中は自動でつく', "Comes on by itself while the shop's open"],
+  左鍵打開: ['左クリックでつける', 'Left-click to turn it on'],
   料理節目: ['料理番組', 'Cooking show'],
   海洋紀錄片: ['海のドキュメンタリー', 'Ocean documentary'],
   // (the sink and its washer (item 1059, the owner's 「沒翻譯好，且文字太長」: its tag in the English game was six lines of Chinese))
