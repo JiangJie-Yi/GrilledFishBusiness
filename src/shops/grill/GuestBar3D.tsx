@@ -95,7 +95,7 @@ import { CRATE, CRATE_FULL } from '@/shops/grill/decor/Decor'
 import { COAL_PER_ADD } from '@/game/kitchen/coalPile'
 import { moodOf, walkSpeedOf } from '@/scene/people/people'
 import { hash as hashOf } from '@/scene/people/Person3D'
-import { BlobShadow } from '@/scene/effects/BlobShadow'
+import { BlobShadow, blobOf } from '@/scene/effects/BlobShadow'
 import { type Look as StaffLook } from '@/data/staff'
 import type { Lang } from '@/data/i18n'
 import { sayTip, setTip, shownOver } from '@/scene/interact/hoverTip'
@@ -173,6 +173,8 @@ import { DOOR_BOUND, DOOR_INV, DOOR_OPEN, DOOR_PULL, DOOR_PULLERS, RAIN_NOW } fr
 import { DOOR_PULL_S, doorPullBeat } from '@/game/world/slideDoor'
 import { DOOR_STOPS, SHOE_ROW, thanksLean } from '@/game/world/doorGround'
 import { offTill, seatGuest, shadeUnder, staffStand, standAt, standGuest, standOf, standStaff } from './guestbar/doorStand'
+import { GROUND_FADE, groundShow } from '@/game/world/groundEdge'
+import { groundShowOf, inwardAt } from './guestbar/onGround'
 import { CompanionAtBar } from './staff/CompanionAtBar'
 import { OWNER_WAY, ownerSolids, ownerWay } from './staff/ownerWay'
 import { Entrance } from './guestbar/entrance'
@@ -6085,8 +6087,19 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       }
       // (the name tag goes with the body: gone a little before they are, so none is left hanging in the doorway)
       const tag = labels.current.get(s.id)
+      // (item 1585, the owner's 「嚴禁角色在區域外還顯示」: none drawn off the earth round the shop, faded out to nothing at its edge going
+      // home and in from it coming (guestbar/onGround), their name, words and soft shadow with them: they walked in from 39 cm out past it
+      // and were whole before they set foot on it, and stood out there fading going. Their own fade's worked out afresh each frame they come
+      // and go, kept to the ground here. Where they're drawn: their step aside for whoever's passing (the crowd's, put on below) taken as
+      // far as it had them the frame before; by their way alone, one stepped in toward the door for a server walking out beside them was
+      // gone 16 cm short of the edge)
+      const aside = g && crowd.current.off.get(s.id)
+      const onGround = g ? groundShow(inwardAt(g.parent, g.position.x + (aside ? aside.x : 0), g.position.y, g.position.z + (aside ? aside.z : 0)), GROUND_FADE.walk) : 1
+      if (onGround < 1) s.fade = Math.min(s.fade ?? 1, onGround)
+      const shade = g && blobOf(g)
+      if (shade) shade.userData.k = onGround
       // (seen in the toilet now, sat on it (the owner's, 2026-11-12): hidden only if faded right out)
-      const hidden = s.phase === 'wcIn' && s.wc?.who !== 'drink' && s.fade !== undefined && s.fade <= 0
+      const hidden = (s.phase === 'wcIn' && s.wc?.who !== 'drink' && s.fade !== undefined && s.fade <= 0) || onGround <= 0
       if (g) g.visible = !hidden
       // (drei's Html draws its page bit whether its group's shown or not: inside the stall, their words hung on the toilet's wall with no
       // one under them, the owner's ghost bubble; hidden here with the body)
@@ -6364,6 +6377,19 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (sat on a toilet: lowered so the seat they're lifted onto is its seat's height (FolkFigure's SEAT, a stool's))
       if (s.wcSit) seatGuest(g, s.id, WC_SIT_LIFT, tick(dt))
       else standGuest(counters, g, s.id, tick(dt))
+      // (item 1585: and kept to the ground where they're drawn now, their step aside for whoever's passing taken (above, after their name
+      // tag's: a step out toward its edge as they went had one drawn 6 cm past it for a frame))
+      const onGround = groundShowOf(g, GROUND_FADE.walk)
+      if (onGround < 1) {
+        s.fade = Math.min(s.fade ?? 1, onGround)
+        const shade = blobOf(g)
+        if (shade) shade.userData.k = Math.min((shade.userData.k as number | undefined) ?? 1, onGround)
+        if (onGround <= 0) {
+          g.visible = false
+          const tag = labels.current.get(s.id)
+          if (tag && tag.style.visibility !== 'hidden') tag.style.visibility = 'hidden'
+        }
+      }
     }
     // the fridge's door opens for whoever's at it (as they come up to it, while they take their drink, as they leave it)
     if (fridges) for (const fr of fridges) {
@@ -7802,6 +7828,15 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (up and down the sliding door's steps as the seated ones (item 832: they walk them now); item 1431: and by the till drawn off the genkan's edge,
           // which was up to 0.08 in them all the while they waited there, and as they bowed)
           standGuest(counters, g, v.id, step, thanksLean(v.bow ?? 0))
+          // (item 1585: none drawn off the earth round the shop, as the seated ones: faded out to nothing at its edge going and in from it
+          // coming, their soft shadow with them (guestbar/onGround); their fade's worked out afresh each frame of those two, kept to it here.
+          // Gone, not drawn out there either: their shadow had stayed on the street till their figure was taken down. Over the customers' span;
+          // one coming to wait outside to the side of the lane (`via`) whole by their place there, 28 cm in)
+          const onGround = v.phase === 'in' || v.phase === 'out' ? groundShowOf(g, v.phase === 'in' && v.via ? GROUND_FADE.outside : GROUND_FADE.walk) : 1
+          if (onGround < 1) v.fade = Math.min(v.fade, onGround)
+          if (g.visible !== onGround > 0) g.visible = onGround > 0
+          const shade = blobOf(g)
+          if (shade) shade.userData.k = onGround
         }
       }
       // (the stand: with someone at the counter, the first bag on it whose customer's waiting turned round for, taken up and brought round, and (its
