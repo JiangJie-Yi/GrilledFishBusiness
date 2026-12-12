@@ -32,8 +32,8 @@ export const CREDITS: { kind: CreditKind; what: Words; title: string; author: st
   // (items 1390, 1408) the cockroaches of a dirty shop: the owner's model of one, made again as 96 triangles (blender/roach.py)
   { kind: 'model', what: { zh: '蟑螂模型', ja: 'ゴキブリのモデル', en: 'Cockroach model' }, title: 'Cockroach', author: 'CK (@xcellf)', licence: 'CC BY 4.0', from: 'Sketchfab',
     changed: { zh: '重做成低面數、貼圖重烘、不用骨架', ja: 'ローポリで作り直し、テクスチャ再焼き込み、リグなし', en: 'remade low-poly, textures rebaked, no rig' } },
-  // (item 1405) the keys left on the till's marble: the owner's four models, each made again with few faces, their looks baked into one
-  // picture they share (blender/tillkeys.py)
+  // (item 1405) the till's keys: the owner's four models, each made again with few faces, their looks baked into one picture they share
+  // (blender/tillkeys.py); all on one ring on the side of the till's walnut stand since item 1589
   { kind: 'model', what: KEY, title: 'Door Key', author: 'GUIBEL', licence: 'CC BY 4.0', from: 'Sketchfab', changed: KEYS_MADE },
   { kind: 'model', what: KEY, title: 'Key with Tag', author: 'AxonFXDesigns', licence: 'CC BY 4.0', from: 'Sketchfab', changed: KEYS_MADE },
   { kind: 'model', what: KEY, title: 'Keys', author: 'stfuaahil', licence: 'CC BY 4.0', from: 'Sketchfab', changed: KEYS_MADE },

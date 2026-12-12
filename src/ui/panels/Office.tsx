@@ -430,8 +430,8 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
               </div>
             )
           })}
-          {/* (starting the whole business over, out of the way at the foot) */}
-          <p className="ofc-foot"><button type="button" className="ofc-restart" onClick={onReset}>{t('重新開始遊戲', '最初からやり直す')}</button></p>
+          {/* (starting the whole business over, out of the way at the foot; the game's own card asks first, item 1588) */}
+          <p className="ofc-foot"><button type="button" className="ofc-restart" onClick={onReset}>{t3('另起爐灶', '一からやり直す', 'Start over')}</button></p>
         </div>
       )}
     </section>
