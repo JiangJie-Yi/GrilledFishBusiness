@@ -4,7 +4,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { StaticBatch } from '@/scene/render/StaticBatch'
 import { RegionAtlas } from '@/scene/render/RegionAtlas'
-import { GENKAN, fridgesOf, farOf, storeOf, STORE, FRIDGE, WC_W, WC_ROOM, WALL_OUT, lampsAlong, RICE_MAT, type Counter } from './bar'
+import { ALONG, GENKAN, doorOf, fridgesOf, farOf, storeOf, STORE, FRIDGE, WC_W, WC_ROOM, WALL_OUT, lampsAlong, RICE_MAT, type Counter } from './bar'
 import { EditBlock, Movable } from '@/shops/grill/editor/Movable'
 import { CatClock } from '@/shops/grill/decor/CatClock'
 import { SIGNS_REACH } from '@/shops/grill/decor/wallPhotos'
@@ -27,6 +27,7 @@ import { WallSpeaker } from './dining/speaker'
 import { ExitSign } from './dining/exitSign'
 import { GENKAN_SWITCH, SWITCH_STEP, WC_POST_FACE, LightSwitch, DoubleSwitch } from './dining/switches'
 import { RiceSacks } from './dining/riceSacks'
+import { DoorTv } from './dining/doorTv'
 
 /** (item 1126) the dark rail's foot under the frieze, in ROOM_K's measure (the wall's 2.3 less the beam's 0.1, the frieze, and the rail's
  * 0.01 down from its foot and half its 2.5 cm): what the round window, the cat clock and the scrolls hang under */
@@ -401,8 +402,11 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
     </group>
   )
 }
+/** the way in's own frame (guestbar/entrance's look-door: x along the shop front, y up, z out to the street) */
+const DOOR_YAW = Math.atan2(ALONG.x, ALONG.z)
 function ShopPropsImpl({ counters }: { counters: Counter[] }) {
   const c0 = counters[0]
+  const door = useMemo(() => doorOf(counters), [counters])
   const at = (along: number, lay: number) => c0.at.clone().addScaledVector(c0.along, along).addScaledVector(c0.lay, lay)
   // (their fronts toward the room's open side, where the camera is)
   const face = Math.atan2(-c0.lay.x, -c0.lay.z)
@@ -452,6 +456,8 @@ function ShopPropsImpl({ counters }: { counters: Counter[] }) {
     <>
       {/* (item 1108: its own size, not ROOM_K's: a speaker's as big beside the people whatever the walls (0.615, the owner saw it smaller)) */}
       <Movable id="speaker" label="音箱" baseTurn={[0, 45, 0]} baseScale={0.82}><group position={speaker.p} rotation-y={speaker.yaw}><WallSpeaker /></group></Movable>
+      {/* (item 1598, the owner's 「這邊塞一台電視」: the TV on the shop front's board over the noren, inside, in the way in's frame (edit's BASES)) */}
+      <group position={door} rotation-y={DOOR_YAW}><Movable id="doortv" label="電視"><DoorTv /></Movable></group>
       {/* (one stack, standing where the two used to) */}
       {/* (on the rush mat (item 717): stood its thickness up, not sunk into it) */}
       <Movable id="sake" label="酒樽"><group ref={sake} position-y={RICE_MAT.t}><StaticBatch plain>

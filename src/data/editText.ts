@@ -368,6 +368,9 @@ PIECES_EN['垃圾區照明燈'] = 'Bin-area floodlight'
 // (item 1395: the wall TV in the stock room, the front door's camera's picture on it)
 PIECES_JA['倉庫電視'] = '倉庫のテレビ'
 PIECES_EN['倉庫電視'] = 'Stock room TV'
+// (item 1598: the TV over the way in, inside)
+PIECES_JA['電視'] = 'テレビ'
+PIECES_EN['電視'] = 'TV'
 export const NAMED_PIECES: Record<string, string> = { 'skewer-tray': '回收燒烤串木桶', 'skewer-holder': '燒烤串木桶' }
 PIECES_JA['回收燒烤串木桶'] = '使用済み焼き串の木桶'
 PIECES_JA['燒烤串木桶'] = '焼き串の木桶'
