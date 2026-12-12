@@ -46,9 +46,11 @@ const AURA = canvasTex(128, 128, (g) => {
   g.putImageData(img, 0, 0)
 })
 /** the cups and their stand set out from where they were worked out: where the owner put them in the edit panel (X −0.015), and back 0.02
- * toward the shrine's steps with the shallower table (TABLE_DEEP); and forward 0.018 again (item 1518, the owner's 「深度調整一下，塞一下」) to
- * make room for the mirror before the shrine's doors at the steps' foot, the stand's back 3 mm before its base */
-const CUPS_SHIFT = 0.005 + 0.025 - 0.018
+ * toward the shrine's steps with the shallower table (TABLE_DEEP). Item 1518 set them forward 0.018 again to make room for the mirror before
+ * the shrine's doors at the steps' foot (3 mm either side of its base); item 1554 (the owner's 「樓梯深度做窄一些，讓八呎鏡比較有地方放」)
+ * made the steps half as deep instead (blender/kamidana.py's SD), the mirror back with them, and the stand back here: its back 5.6 mm
+ * before the mirror's base, the base 5.6 mm before the bottom step */
+const CUPS_SHIFT = 0.005 + 0.025
 /** the two 三方 stands (the shrine's little tables) and what's on them a size smaller (item 111, the owner's, 2026-11-14: "the shrine's little
  * table smaller"), from their feet */
 const SANBO_SIZE = 0.8
@@ -61,8 +63,8 @@ const CUPS_FX = 0.29 - 0.375 + CUPS_SHIFT
 export const ALTAR_SCALE = 1.2 * ROOM_K
 export const ALTAR_D = 0.58
 /** (item 1518) the mirror before the shrine's middle doors, at the steps' foot, in the shrine model's frame: its middle (blender/kamidana.py's
- * MS_X and MS_Y, as it prints them), its stand's foot on the shelf */
-const MIRROR_AT = { x: -0.06626, y: 0.0495 }
+ * MS_X and MS_Y, as it prints them), its stand's foot on the shelf (item 1554: 1.68 cm further back, with the steps made shallower) */
+const MIRROR_AT = { x: -0.04942, y: 0.0495 }
 /** where the mirror stands, in the altar's frame (the shrine at the wall, scaled up): its halo, its aura and the rings of light thrown out
  * round it there */
 const SHINKYO_AT: [number, number, number] = [ALTAR_D / 2 + SHRINE_BACK + KAMI_SC * (-0.14 + MIRROR_AT.x), KAMI_SC * (SHRINE_LIFT + MIRROR_AT.y), 0]
