@@ -1,5 +1,6 @@
 // Shapes of game state shared between the shops, the screens and App.
 import type { PlateKind } from '@/game/service/plateSize'
+import type { Face } from '@/game/guests/guestFace'
 
 /** an AI customer as App shows them: seated and waiting, eating, or gone (with their rating) */
 export type GuestView = { id: number; state: 'waiting' | 'eating' | 'done' | 'angry'; rating: number | null; items: number;
@@ -12,7 +13,9 @@ export type GuestView = { id: number; state: 'waiting' | 'eating' | 'done' | 'an
   /** that one a grown-up and their child, not a couple (item 377: the early evening's pairs) */
   family?: boolean
   /** the plate their order's served on (game/plateSize, item 228): the long one, a round one or a little one */
-  plate?: PlateKind }
+  plate?: PlateKind
+  /** (item 1560) the face over their head, how their visit's going (game/guests/guestFace); null, none yet */
+  face?: Face | null }
 
 /** how one try at a food went: how good, how far cooked, what went on it */
 /** one try at a dish: how good it was, how done, what went on it — and, at the grill, when each went on — and when */

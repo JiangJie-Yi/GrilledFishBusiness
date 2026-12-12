@@ -505,3 +505,16 @@ export function lift(m: THREE.Mesh, on: boolean) {
   if (on) { HIDDEN.delete(m); unroot(m) } else { if (!legacy(m)) HIDDEN.add(m); dueAbove(m) }
   collapse(st.span, on)
 }
+
+/** (item 1570) how many merges added to the room's merge since it was made see it made again whole while the game stands still (or a fifth of
+ * what it was made with, if that's fewer): remakeWhole */
+export const STILL_ADDED = 12
+/**
+ * (items 598, 1570) whether the room's merge is to be made again whole: what's been added to it since it was made (merges of their own, each
+ * drawn by itself) come to half of what it was made with; or, while the game stands still (the day's summary up, the game paused: the hitch
+ * of it unseen), STILL_ADDED of them or a fifth, whichever is fewer, or a quarter of what it watches taken out. With a fifth alone, a day's
+ * business (x2, the shop full) added 37 to the 188 it was made with, a fifth being 38: it wasn't made again at the summary, and the closed
+ * room was drawn with 34 more than a fresh page's (tests/e2e/_close1570.mjs)
+ */
+export const remakeWhole = (added: number, base: number, out: number, watched: number, still: boolean) =>
+  added >= base * 0.5 || (still && (added >= Math.min(base * 0.2, STILL_ADDED) || out >= watched * 0.25))

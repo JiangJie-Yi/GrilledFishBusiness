@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { bakeable, colourVertices, keepAttrsOf, keptExtras, keyOf, letGoOf, plainShared } from './StaticBatch'
 import { laterPending, laterSeen, sceneDrawn } from './Later'
 import { HOVER, anyLit } from '@/scene/interact/hoverGlow'
-import { HOME_LOOKS, WORLD, asDrawn, clearRoots, findRoots, giveBack, inRoom, inRoomOf, mergeAway, mergeState, positionsOnGpu, putBack, rootsToFind, takeOut, watchDrawing, type MergeState, type WorldSpan } from './worldMerge'
+import { HOME_LOOKS, WORLD, asDrawn, clearRoots, findRoots, giveBack, inRoom, inRoomOf, mergeAway, mergeState, positionsOnGpu, putBack, remakeWhole, rootsToFind, takeOut, watchDrawing, type MergeState, type WorldSpan } from './worldMerge'
 import { CELLS } from './cellRuns'
 import { STILL, markRecord, worldMark } from './hiddenMatrices'
 import { paused } from '@/scene/kit/speed'
@@ -506,10 +506,11 @@ export const WorldBatch = memo(function WorldBatch() {
     // "made again whole once what's added has come to half", but nothing did). Made again once what's added is a fifth of what it was made
     // with while the game stands still (the day's summary: the hitch of making it unseen), or half of it whatever; or a quarter taken out,
     // only while it stands still (taken out goes on all the time while the shop runs: a first try made it again five times in four minutes,
-    // the room unmerged meanwhile, 1,800 draws)
+    // the room unmerged meanwhile, 1,800 draws). (item 1570: standing still, a dozen added or a fifth, whichever's fewer: a day's business
+    // added 37 to 188, short of a fifth, and the closed room kept them: worldMerge's remakeWhole)
     if (b && !WORLD.dirty) {
       const added = b.meshes.length - b.base
-      if (added >= b.base * 0.5 || (paused() && (added >= b.base * 0.2 || WORLD.out >= b.watch.length * 0.25))) { WORLD.dirty = true; WORLD.changedAt = now }
+      if (remakeWhole(added, b.base, WORLD.out, b.watch.length, paused())) { WORLD.dirty = true; WORLD.changedAt = now }
     }
     // ---- to be made again (a quarter taken out, much new, the editor left): given back first, and made again once what's given back has kept
     // still through two looks (looked at while merged, it was hidden, and none of it counted as still)
