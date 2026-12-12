@@ -65,6 +65,9 @@ export type Shown = { payK?: number;
   wcPast?: boolean
   /** done eating, a tissue to their mouth a moment before they get up (the owner's): since when */
   wipeAt?: number
+  /** (item 1565) minded to get up (for the fridge, the toilet, or away in a huff) and waiting for their chopsticks to be laid down on the rest
+   * first: up with them in hand, the pair had gone back onto the rest at once as they stood */
+  upFor?: 'fridge' | 'wc' | 'leave'
   /** their drink, sipped now and then as they sit (the bar's clock): when this sip began (none under way: undefined), when the next is
    * due; how much of it's gone (0 to 1) */
   sipAt?: number; sipNext?: number; drunk?: number

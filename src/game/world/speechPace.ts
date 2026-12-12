@@ -121,6 +121,8 @@ export const GUEST_VOICE: Readonly<Record<GuestKind, { years: number; temper: Te
   uncle: { years: 52, temper: 'easy' },
   taxiDriver: { years: 56, temper: 'chatty' },
   grandma: { years: 73, temper: 'easy' },
+  // (item 1567: the Taiwanese grandmother: older, and she talks)
+  ama: { years: 76, temper: 'chatty' },
   grandpa: { years: 77, temper: 'steady' },
 }
 /** a number's own fraction (0..1) for `salt`: the same each time */
