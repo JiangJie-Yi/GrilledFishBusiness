@@ -3,7 +3,7 @@
 // comes and goes waiting twice as long each time before it's put back
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { HOME_LOOKS, asDrawn, mergeAway, mergeState, putBack, takeOut, type WorldSpan } from '@/scene/render/worldMerge'
+import { HOME_LOOKS, asDrawn, mergeAway, mergeState, positionsOnGpu, putBack, takeOut, type WorldSpan } from '@/scene/render/worldMerge'
 
 /** a triangle at x 2, merged away into a merge of its own (its stretch the merge's three points) */
 function merged() {
@@ -17,7 +17,29 @@ function merged() {
   const merge = new THREE.Mesh(mg, m.material)
   const span: WorldSpan = { mesh: merge, from: 0, n: 3, src: m, toRoot: null, push: 0 }
   mergeAway(m, span)
-  return { m, pos: () => Array.from(mg.attributes.position.array as Float32Array) }
+  return { m, mg, pos: () => Array.from(mg.attributes.position.array as Float32Array) }
+}
+/** (item 1520) a graphics card keeping what's sent to it, as three sends an attribute (WebGLAttributes' createBuffer: a buffer bound, filled,
+ * then the attribute's onUpload) and as it's written into after; `send` gives back what its buffer holds */
+function card() {
+  const held = new Map<object, Float32Array>()
+  let bound: object | null = null
+  const gl = {
+    ARRAY_BUFFER: 0x8892,
+    ARRAY_BUFFER_BINDING: 0x8894,
+    bindBuffer: (_t: number, b: object) => { bound = b },
+    getParameter: (p: number) => (p === 0x8894 ? bound : null),
+    bufferSubData: (_t: number, byteAt: number, src: Float32Array, from = 0, n = src.length - from) => { held.get(bound!)!.set(src.subarray(from, from + n), byteAt / 4) },
+  }
+  const send = (a: THREE.BufferAttribute) => {
+    const b = {}
+    held.set(b, Float32Array.from(a.array as Float32Array))
+    gl.bindBuffer(gl.ARRAY_BUFFER, b)
+    a.onUploadCallback()
+    bound = null
+    return () => Array.from(held.get(b)!)
+  }
+  return { gl: gl as unknown as WebGL2RenderingContext, send }
 }
 
 describe('the room merge', () => {
@@ -83,6 +105,26 @@ describe('the room merge', () => {
     putBack(m)
     takeOut(m, 'moved')
     expect(mergeState(m)?.wait).toBe(HOME_LOOKS * 4)
+  })
+  it('writes a stretch straight to the graphics card once the merge\'s positions are let go of in memory (item 1520)', () => {
+    const { m, mg } = merged()
+    const pos = mg.attributes.position as THREE.BufferAttribute
+    mg.computeBoundingSphere()
+    const { gl, send } = card()
+    pos.onUpload(positionsOnGpu(gl))
+    const onCard = send(pos)
+    expect(pos.array).toBeNull()
+    const ver = pos.version
+    // (taken out: drawn in to one point, no triangle of it left with any area)
+    takeOut(m, 'moved')
+    const p = onCard()
+    expect(p.slice(3, 6)).toEqual(p.slice(0, 3))
+    expect(p.slice(6, 9)).toEqual(p.slice(0, 3))
+    // (put back: its stretch written again as it was merged)
+    putBack(m)
+    expect(onCard()).toEqual([2, 0, 0, 3, 0, 0, 2, 1, 0])
+    // (three never asked to send it again: it would look for the array it was sent from)
+    expect(pos.version).toBe(ver)
   })
   it('doesn\'t put back one its code has hidden', () => {
     const { m } = merged()

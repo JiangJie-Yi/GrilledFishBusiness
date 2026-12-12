@@ -290,8 +290,9 @@ const M = new THREE.Matrix4()
 const V = new THREE.Vector3()
 const N = new THREE.Vector3()
 /** its stretch's positions as they were merged (StaticBatch's bakeable: its triangles one by one in their order, a mirrored one wound back),
- * from its own mesh where it is (it hasn't moved: moved, it's taken out) */
-function bakeInto(s: WorldSpan, arr: Float32Array) {
+ * from its own mesh where it is (it hasn't moved: moved, it's taken out); into `arr` from its point `base` on (the merge's own array: where
+ * the stretch starts in it) */
+function bakeInto(s: WorldSpan, arr: Float32Array, base = s.from) {
   const g = s.src.geometry, pos = g.attributes.position as THREE.BufferAttribute, idx = g.index
   const nrm = s.push ? (g.attributes.normal as THREE.BufferAttribute | undefined) : undefined
   M.copy(s.src.matrixWorld)
@@ -305,15 +306,16 @@ function bakeInto(s: WorldSpan, arr: Float32Array) {
     // (an ink hull's pushed out along its normal as it was merged)
     if (nrm) { N.fromBufferAttribute(nrm, i); const l = N.length() || 1; V.addScaledVector(N, s.push / l) }
     V.applyMatrix4(M)
-    const o = (s.from + k) * 3
+    const o = (base + k) * 3
     arr[o] = V.x
     arr[o + 1] = V.y
     arr[o + 2] = V.z
   }
 }
 const S = new THREE.Sphere()
-/** (item 767) the merge's bounds (its sphere, what the renderer culls it by) grown to take in a piece where it stands now, moved along since it
- * was merged; not worked out yet, they will be from its positions as they are then */
+const B = new THREE.Box3()
+/** (item 767) the merge's bounds (its sphere, what the renderer culls it by, and (item 1520) its box) grown to take in a piece where it stands
+ * now, moved along since it was merged; not worked out yet, they will be from its positions as they are then */
 function growTo(s: WorldSpan) {
   const b = s.mesh.geometry.boundingSphere, g = s.src.geometry
   if (!b) return
@@ -324,6 +326,7 @@ function growTo(s: WorldSpan) {
   // (an ink hull's pushed out along its normals, in its own units)
   S.radius += s.push
   b.union(S.applyMatrix4(M))
+  s.mesh.geometry.boundingBox?.union(S.getBoundingBox(B))
   // (and its stretch's box, which the drawing leaves the stretch out by)
   const runs = CELLS.get(s.mesh)
   if (runs && s.cell !== undefined && s.cell >= 0) growCell(runs, s.cell, S)
@@ -331,13 +334,62 @@ function growTo(s: WorldSpan) {
 /** its stretch of the room's mesh drawn in to one point, its first (covering nothing, casting nothing), or put back */
 function collapse(s: WorldSpan, on: boolean) {
   const pos = s.mesh.geometry.attributes.position as THREE.BufferAttribute
-  const arr = pos.array as Float32Array
+  const arr = pos.array as Float32Array | null
+  if (!arr) { sendStretch(s, pos, on); return }
   if (on) {
     const o = s.from * 3, x = arr[o], y = arr[o + 1], z = arr[o + 2]
     for (let i = o; i < (s.from + s.n) * 3; i += 3) { arr[i] = x; arr[i + 1] = y; arr[i + 2] = z }
   } else bakeInto(s, arr)
   pos.addUpdateRange(s.from * 3, s.n * 3)
   pos.needsUpdate = true
+}
+
+/**
+ * (item 1520) The room's merge's positions on the graphics card only: let go of in memory once three has sent them (WorldBatch asks it of
+ * each look's mesh as it's made), the buffer they're in noted, so a stretch drawn in or put back is written straight into it (sendStretch).
+ * Its normals, UVs and colours were let go of so already (item 1483); its positions were kept for these writes alone, a copy of every
+ * merged triangle's corners. Never sent again by three (their version's left as it was): it would look for the array to send from.
+ */
+type OnGpu = { gl: WebGL2RenderingContext; buf: WebGLBuffer }
+// (kept through a hot update of this file, as STATE is)
+const ON_GPU: WeakMap<THREE.BufferAttribute, OnGpu> = (import.meta.hot?.data.onGpu as WeakMap<THREE.BufferAttribute, OnGpu> | undefined) ?? new WeakMap()
+if (import.meta.hot) import.meta.hot.data.onGpu = ON_GPU
+const LET_GO = new WeakMap<WebGL2RenderingContext, (this: THREE.BufferAttribute) => void>()
+/** what three's to call as it sends a look's positions to the graphics card (BufferAttribute's onUpload): one for each context, made once
+ * (one made in the merge's loop kept the loop's scope alive with the mesh, every piece's baked copy in it: item 1483) */
+export function positionsOnGpu(gl: WebGL2RenderingContext) {
+  let fn = LET_GO.get(gl)
+  if (!fn) {
+    // (called just after they're sent, their buffer still bound: three's WebGLAttributes' createBuffer)
+    fn = function (this: THREE.BufferAttribute) {
+      const buf = gl.getParameter(gl.ARRAY_BUFFER_BINDING) as WebGLBuffer | null
+      if (!buf) return
+      ON_GPU.set(this, { gl, buf })
+      this.clearUpdateRanges()
+      ;(this as unknown as { array: unknown }).array = null
+    }
+    LET_GO.set(gl, fn)
+  }
+  return fn
+}
+/** (item 1520) the most numbers a stretch is worked out in without a list of its own (a stool's, a door's, a bottle's: a few thousand) */
+const SCRATCH_MAX = 1 << 16
+let scratch = new Float32Array(0)
+/** (item 1520) a stretch drawn in or put back, the merge's positions on the graphics card only: worked out into a list and written into its
+ * buffer there; drawn in to the middle of the merge's bounds (its first point, as before, is in memory no more) */
+function sendStretch(s: WorldSpan, pos: THREE.BufferAttribute, on: boolean) {
+  const at = ON_GPU.get(pos)
+  if (!at) return
+  const len = s.n * 3
+  if (len > scratch.length && len <= SCRATCH_MAX) scratch = new Float32Array(Math.min(SCRATCH_MAX, Math.max(len, scratch.length * 2)))
+  const out = len <= scratch.length ? scratch : new Float32Array(len)
+  if (on) {
+    const c = s.mesh.geometry.boundingSphere?.center
+    const x = c?.x ?? 0, y = c?.y ?? 0, z = c?.z ?? 0
+    for (let i = 0; i < len; i += 3) { out[i] = x; out[i + 1] = y; out[i + 2] = z }
+  } else bakeInto(s, out, 0)
+  at.gl.bindBuffer(at.gl.ARRAY_BUFFER, at.buf)
+  at.gl.bufferSubData(at.gl.ARRAY_BUFFER, s.from * 3 * Float32Array.BYTES_PER_ELEMENT, out, 0, len)
 }
 
 /** a merged-away mesh's part in the merge (beside it, not in its userData, which a clone copies as JSON): its span; whether it's drawn by
