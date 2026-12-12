@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { BOSS_LINES, nextBossLine, type BossNow } from '@/data/bossLines'
+import { BOSS_LINES, doesLineDue, nextBossLine, type BossNow } from '@/data/bossLines'
 import { RICE_SAY_FROM, emptyKama, riceErrandDue, riceKeptAtOpen, riceSayNow, setOn, warmKama } from '@/game/kitchen/rice'
 import { OPEN_AT } from '@/game/world/hours'
 
@@ -64,6 +64,20 @@ feature('老闆說了要洗米，就真的去洗（第 1580 項，店主說的�
     })
     but('剛說過的那句不會馬上又說一次', (w) => {
       expect(nextBossLine('closedPrep', w.k as number, 0.5, { riceDue: true })).not.toBe(w.k)
+    })
+  })
+
+  scenario('他在翻帳本、滑手機時，輪到洗米也會抬頭說，不等看完（瀏覽器實測：有員工在時他 29 秒裡約 24 秒在翻帳本，那句一直沒輪到）', ({ given, then, and, but }) => {
+    given('下午備料時段，輪到他洗米', (w) => { w.now = { riceDue: true, crew: true } as BossNow })
+    then('有一句說完要去做事的話等著說：帳本、手機擋不住它', (w) => { expect(doesLineDue('closedPrep', w.now as BossNow)).toBe(true) })
+    and('說的就是「等一下來洗米。」', (w) => {
+      const i = nextBossLine('closedPrep', null, 0.99, w.now as BossNow)
+      expect(BOSS_LINES.closedPrep[i].zh).toBe('等一下來洗米。')
+    })
+    but('還沒輪到他、或不在備料時段：沒有這種話，照舊等他翻完帳本、放下手機才念', () => {
+      expect(doesLineDue('closedPrep', { crew: true })).toBe(false)
+      expect(doesLineDue('closedMorning', { riceDue: true })).toBe(false)
+      expect(doesLineDue('openEarly', { riceDue: true })).toBe(false)
     })
   })
 
