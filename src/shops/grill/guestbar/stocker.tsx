@@ -206,6 +206,10 @@ const AIM_IN = 0.45, LET_OVER = 0.12, GLASS_OVER = 0.05, GRIP = 0.04
 /** (item 1542) the bag's knot as he comes up to the first bin, drawn in from before him (CARRY_AT) to his +x side: he stands STAND_OFF before
  * the bin, its front 0.4 of his measure off, and carried 0.45 out the bag and his hands were 5 cm into it; here the bag's past his round body */
 const SIDE_CARRY = new THREE.Vector3(0.28, 0.42, 0.3)
+/** (item 1542) over how much of the last of his way to the first bin (along it, as STAND_OFF) the bag's drawn in from before him to his side
+ * (SIDE_CARRY): it's there as he stops. Drawn in only once he'd stopped (sortBeats' 'step'), the frame he stopped it was still 0.45 out, the
+ * bag and both his hands 5.5 cm into the bin's front (tests/e2e/_sort1542.mjs, outside git) */
+const SIDE_IN = 0.5
 /** (item 1542) how far under a bin's rim what's let go of over it lands on what's in it, in his measure (blender/wheeliebin.py: its things
  * lie on a layer a little over its floor, about 0.6 of the model's metres under its rim; the row's 0.558 of them) */
 const FALL_IN = 0.4
@@ -844,17 +848,22 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         if (show && Math.hypot(K.x - mouth.x, K.z - mouth.z) < inR(c.which) * w.scale) sqz = bagSqueeze(Math.max(0, Math.min(1, (mouth.y - (K.y - below)) / below)))
       }
     } else if (s.phase === 'go' && s.leg === 1) {
-      // ---- carried out before him in both hands, swinging with his step
+      // ---- carried out before him in both hands, swinging with his step; (item 1542) to the recycling's first bin, drawn in to his +x side
+      // over the last of the way (SIDE_IN), the swing let go of as it comes
       const sw = carrySwing(ud.stepPh ?? 0, ud.walkK ?? 0, B.sw)
       setV(K, sw.knot)
       turnX = sw.turnX; turnZ = sw.turnZ
+      if (c.which !== 'rubbish') {
+        const k = easeK(1 - (s.len - s.d) / SIDE_IN)
+        K.lerp(SIDE_CARRY, k); turnX *= 1 - k; turnZ *= 1 - k
+      }
       atKnot(K)
       // (item 1553: the food bin's small bag carried in his right hand at his side, swinging half as much with his step, his left hand free:
       // carried before him in both, it went into the food bin as he took it up (the bin close before him) and 16 cm into the drum's front as
-      // he came up to it)
+      // he came up to it. From the swing itself: it's at his side all the way, not drawn in as the recycling's is (SIDE_IN))
       if (c.which === 'food') {
-        K.set(SIDE_AT[0] + 0.5 * (K.x - CARRY_AT[0]), SIDE_AT[1] + 0.5 * (K.y - CARRY_AT[1]), SIDE_AT[2] + 0.5 * (K.z - CARRY_AT[2]))
-        turnX *= 0.5; turnZ *= 0.5
+        K.set(SIDE_AT[0] + 0.5 * (sw.knot[0] - CARRY_AT[0]), SIDE_AT[1] + 0.5 * (sw.knot[1] - CARRY_AT[1]), SIDE_AT[2] + 0.5 * (sw.knot[2] - CARRY_AT[2]))
+        turnX = sw.turnX * 0.5; turnZ = sw.turnZ * 0.5
         R.copy(K); L.copy(REST_L)
       }
       put = true
@@ -1056,12 +1065,10 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         K.copy(down)
         switch (b.name) {
           case 'step':
-            // (carried in from the sink in both hands, swinging with his step, and drawn in to his +x side as he comes up to the bin, clear of
-            // its front (SIDE_CARRY); to the next bin by its knot in his +x hand)
+            // (carried in from the sink in both hands and drawn in to his +x side over the last of the way there (SIDE_IN), clear of the bin's
+            // front (SIDE_CARRY): held there as he settles; to the next bin by its knot in his +x hand)
             if (first) {
-              const sw = carrySwing(ud.stepPh ?? 0, ud.walkK ?? 0, B.sw)
-              setV(K, sw.knot).lerp(SIDE_CARRY, e)
-              turnX = sw.turnX * (1 - e); turnZ = sw.turnZ * (1 - e)
+              K.copy(SIDE_CARRY)
               atKnot(K)
             } else { setV(K, ONE_AT); R.copy(K) }
             break

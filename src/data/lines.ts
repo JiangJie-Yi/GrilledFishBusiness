@@ -577,6 +577,18 @@ const EN: typeof ZH = {
 
 export const LINES: Record<Lang, typeof ZH> = { zh: ZH, ja: JA, en: EN }
 
+/** (item 1539, the owner's 「接單的時候也得有鈴聲、互動」) the kitchen answering an order's call as its ticket prints, one of the cooks, each
+ * their own way of it; by how the order came: sat at the bar (said back to them already: the rest of the kitchen's answer), a takeaway at the
+ * till, one rung in, a delivery's */
+export const TICKET_HEARD: Record<Lang, Record<'seat' | 'walk' | 'call' | 'app', readonly string[]>> = {
+  zh: { seat: ['好～！', '收到！', '來了來了！', '馬上做！'], walk: ['外帶收到！', '外帶一張，好！'], call: ['電話單收到！', '電話外帶，好！'], app: ['外送單收到！', '外送一張，好！'] },
+  ja: {
+    seat: ['はい、喜んでー！', 'はいよー！', 'ありがとうございまーす！', '入りまーす！'], walk: ['お持ち帰り、はいよー！', 'テイクアウト入りまーす！'],
+    call: ['電話のお持ち帰り、はいよー！', 'お電話のご注文、入りまーす！'], app: ['デリバリー入りまーす！', 'デリバリー、はいよー！'],
+  },
+  en: { seat: ['Heard!', 'Yes, chef!', 'Got it!', 'On it!'], walk: ['Takeaway, heard!', 'One to go, got it!'], call: ['Phone order, heard!', 'Phone takeaway, got it!'], app: ['Delivery, heard!', 'Delivery order, got it!'] },
+}
+
 // (item 1553, the owner's 「增加一個廚餘桶，如果有客人沒吃完」) what a customer says now and then putting down what they won't finish, by why
 // (game/guests/leftovers' LeftWhy; not the sick: what they say is their own): two of each, which by who's saying it
 export type LeftSays = 'full' | 'drunk' | 'hurry' | 'cross' | 'taste'
