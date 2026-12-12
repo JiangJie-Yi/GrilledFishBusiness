@@ -27,8 +27,8 @@ import { replaces } from '@/scene/kit/hot'
 export const inShop = () => ['owner', ...[...ON_DUTY.in.keys()].filter((id) => !ON_DUTY.out.has(id))]
 /** each one's job (App's CREW_ROLES), the owner his own */
 const roleOf = (id: string): Role | 'owner' | undefined => (id === 'owner' ? 'owner' : CREW_ROLES.get(id))
-/** who's out on the floor and sees the door, who's in the kitchen */
-const onFloor = (id: string) => { const r = roleOf(id); return r === 'server' || r === 'cashier' }
+/** who's out on the floor and sees the door (item 1549: the manager at the counter too), who's in the kitchen */
+const onFloor = (id: string) => { const r = roleOf(id); return r === 'server' || r === 'cashier' || r === 'manager' }
 /** the person an id speaks as (the till's words go by its role, or the owner's with no cashier: StaffWords' `who`) */
 const speaker = (id: string) => SPEAKERS.get(id) ?? id
 const aCook = (id: string) => { const r = roleOf(id); return r === 'chef' || r === 'sous' }
@@ -131,7 +131,7 @@ export function crewPayGo(lang: Lang, after: number) {
   if (!due('paygo', 2500)) return
   // (not the one at the till in the middle of someone else's payment: they'd have answered over it)
   const busy = TILL_TALK.until > performance.now() ? speaker(TILL_TALK.by) : null, free = (id: string) => speaker(id) !== busy
-  const all = inShop(), by = all.find((id) => roleOf(id) === 'cashier' && free(id)) ?? shuffled(all.filter((id) => onFloor(id) && free(id)))[0] ?? 'owner'
+  const all = inShop(), by = all.find((id) => roleOf(id) === 'cashier' && free(id)) ?? all.find((id) => roleOf(id) === 'manager' && free(id)) ?? shuffled(all.filter((id) => onFloor(id) && free(id)))[0] ?? 'owner'
   sayOver(by, pick('paygo', CREW_PAYGO[lang]), after, 2200)
 }
 /** a dish called ready at the grill (the owner's call: Roasting): one on the floor answers it, half the time, not oftener than every 3 s */
