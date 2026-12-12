@@ -52,13 +52,15 @@ uniform vec3 uColor;
 uniform vec3 uShade;
 uniform float uSpeed;
 uniform vec2 uFade;
+uniform float uStretch;
 varying vec2 vUv;
 varying float vSeed;
 varying float vDraw;
 ${noise}
 void main() {
-  // (drawn into a hood, its puffs stretched up and hurried as the draught takes them)
-  vec2 uv = vec2(vUv.x * 0.6, vUv.y * 0.35 * (1.0 - 0.3 * vDraw) - uTime * uSpeed);
+  // (drawn into a hood: its sheets its height to the hood, not their own, their puffs as big and rising as fast as the free steam's at its
+  // fullest (uStretch: that height of its own), and stretched up and hurried as the draught takes them)
+  vec2 uv = vec2(vUv.x * 0.6, vUv.y * 0.35 * uStretch * (1.0 - 0.3 * vDraw) - uTime * uSpeed);
   float n = (snoise(uv * 3.0 + vSeed) * 0.5 + 0.5)
           + (snoise(uv * 7.0 - vSeed) * 0.5 + 0.5) * 0.5;
   n /= 1.5;
@@ -137,6 +139,7 @@ function steamMaterial() {
       uSpeed: { value: 0 },
       uHood: { value: new THREE.Vector4() },
       uFade: { value: new THREE.Vector2(0.4, 1) },
+      uStretch: { value: 1 },
     },
     transparent: true,
     depthWrite: false,
@@ -145,6 +148,7 @@ function steamMaterial() {
   m.uniforms.uOpacity.value = 0
   m.uniforms.uHood.value.set(0, 0, 0, 0)
   m.uniforms.uFade.value.set(0.4, 1)
+  m.uniforms.uStretch.value = 1
   return m
 }
 
@@ -195,9 +199,11 @@ function SteamImpl({ layers = 4, width = 1.1, height = 1.6, opacity = 0.55, colo
         const y = Math.max(0.05, HOOD_AT.y)
         u.uHood.value.set(HOOD_AT.x, y, HOOD_AT.z, Math.min(1, (hood.r * 0.9) / (width / 2)))
         u.uFade.value.set(y / (y + HOOD_IN) - 0.03, 1)
+        u.uStretch.value = (y + HOOD_IN) / height
       } else if (u.uHood.value.w !== 0) {
         u.uHood.value.w = 0
         u.uFade.value.set(0.4, 1)
+        u.uStretch.value = 1
       }
     }
   })
