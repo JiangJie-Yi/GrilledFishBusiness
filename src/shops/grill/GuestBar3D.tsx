@@ -346,9 +346,18 @@ const KITCHEN_THROUGH = { n: 0 }
 /** (item 1525) how lately the third cook's own round must have found nothing wanting him (ms) for him to go out for the floor: it looks every
  * half second */
 const SPARE_FRESH_MS = 1000
+/** (item 1525) how long the odd jobs of the third cook's spare time wait for a carry he's wanted for (ms): the helper's round looks every
+ * quarter second, and what's wanted may be none he can take (the bowls gone from the counter, none to fill), so not for ever */
+const RUNNER_HOLD_MS = 2000
 /** (item 1525) the third cook's own round come to the odd jobs of his spare time, nothing of his own wanting him: noted (HELPER_OUT.spareAt,
- * for the helper's round to send him out by); whether there's something to carry out he's to keep himself free for */
-const runnerHolds = () => { HELPER_OUT.spareAt = performance.now(); return HELPER_OUT.wanted }
+ * for the helper's round to send him out by); whether there's something to carry out he's to keep himself free for (a little while) */
+const runnerHolds = () => {
+  const now = performance.now()
+  HELPER_OUT.spareAt = now
+  if (!HELPER_OUT.wanted) { HELPER_OUT.heldFrom = -1; return false }
+  if (HELPER_OUT.heldFrom < 0) HELPER_OUT.heldFrom = now
+  return now - HELPER_OUT.heldFrom < RUNNER_HOLD_MS
+}
 /** (item 1525) a dish left at its station to cook by itself come to its end (item 1006), for him to see to (no new function each frame) */
 const atItsEnd = (l: { t: number; of: number }) => l.t >= l.of - FINISH_S
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __kitchenThrough: KITCHEN_THROUGH })
@@ -9157,7 +9166,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (item 1525: what he'd take were he free, for his round to hold the odd jobs of his spare time for it)
           HELPER_OUT.wanted = open && !SHOP.leaving && helper?.id === aide.id && runnerJobs(serversBusy).length > 0
           if (free) {
-            const out = (path: THREE.Vector3[], phase: WaiterPhase) => { HELPER_OUT.id = aide.id; go(path, phase) }
+            const out = (path: THREE.Vector3[], phase: WaiterPhase) => { HELPER_OUT.id = aide.id; HELPER_OUT.heldFrom = -1; go(path, phase) }
             const ready = readySlot()
             const box = runnerBox()
             const jobs = runnerJobs(serversBusy)
@@ -9178,7 +9187,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
                 return
               }
               // (a customer's bowls filled and waiting at the counter as long)
-              if (job === 'bowls' && takeBowls()) { HELPER_OUT.id = aide.id; return }
+              if (job === 'bowls' && takeBowls()) { HELPER_OUT.id = aide.id; HELPER_OUT.heldFrom = -1; return }
               // (the third cook swamped: a customer's rice and soup filled by him, at the cooker and the pot, and taken straight out)
               if (job === 'fill') {
                 const b = nextBowls()
