@@ -22,7 +22,7 @@ export const LOADS: Load[] = [
   { id: 'washlet', zh: '免治馬桶 ×2（座溫）', ja: '温水便座 ×2（保温）', en: 'Washlets ×2 (seat warmers)', watts: 50, when: 'always' },
   { id: 'exit', zh: '逃生出口燈', ja: '非常口灯', en: 'Exit sign', watts: 4, when: 'always' },
   { id: 'lights', zh: '吊燈・槽燈', ja: '照明', en: 'Room lights', watts: 210, when: 'lights' },
-  { id: 'lanterns', zh: '門口燈籠 ×2・魚燈', ja: '入口の提灯 ×2・魚灯', en: 'Door lanterns ×2, fish lantern', watts: 30, when: 'door' },
+  { id: 'lanterns', zh: '門口魚燈 ×3', ja: '入口の魚の提灯 ×3', en: 'Door fish lanterns ×3', watts: 30, when: 'door' },
   { id: 'wcM', zh: '男廁電燈', ja: '男性トイレの照明', en: "Men's toilet lights", watts: 14, when: 'wcM' },
   { id: 'wcF', zh: '女廁電燈', ja: '女性トイレの照明', en: "Women's toilet lights", watts: 14, when: 'wcF' },
   { id: 'hood', zh: '排煙機', ja: '排煙機', en: 'Smoke extractor', watts: 420, when: 'fire' },

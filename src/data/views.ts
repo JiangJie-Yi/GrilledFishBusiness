@@ -51,7 +51,7 @@ export const VIEW_SPOTS: ViewSpot[] = [
   { id: 'till', zh: '櫃檯', ja: 'レジ', en: 'Till', anchor: 'TillMarble', back: 4.8, up: 2.6, from: [0.99, -0.14], shift: [0, 0.7], fov: 40,
     about: { zh: '收銀櫃檯：收銀機、平板、刷卡機、服務鈴', ja: 'レジカウンター：レジ、タブレット、カード端末、呼び鈴', en: 'The till counter: register, tablet, card reader, bell' } },
   { id: 'genkan', zh: '玄關', ja: '玄関', en: 'Entrance', anchor: 'look-door', back: 4.4, up: 3.2, shift: [-1.5, 0], from: [0.4, 0.92], fov: 45,
-    about: { zh: '入口：門簾、紅燈籠、鞋櫃、招財貓台', ja: '入口：暖簾、赤提灯、下駄箱、招き猫の台', en: 'The entrance: noren, red lantern, shoe rack, lucky cats' } },
+    about: { zh: '入口：門簾、魚燈、鞋櫃、招財貓台', ja: '入口：暖簾、魚の提灯、下駄箱、招き猫の台', en: 'The entrance: noren, fish lanterns, shoe rack, lucky cats' } },
   { id: 'altar', zh: '小神龕', ja: '神棚', en: 'Shrine', anchor: 'look-altar', back: 2.3, up: -0.3, aimUp: 0.4, shift: [0, 0.5], fov: 33,
     about: { zh: '神棚與供桌：點御神酒供酒，可招來更多客人', ja: '神棚と供え台：御神酒を供えると客が増える', en: 'The household shrine: offer sake to bring more customers' } },
   { id: 'window', zh: '窗口', ja: '丸窓', en: 'Window', anchor: 'look-window', back: 3.0, up: 0.5, shift: [-0.73, 0.53], faceOn: true, fov: 40,
