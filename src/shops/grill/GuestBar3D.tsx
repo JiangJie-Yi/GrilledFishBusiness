@@ -168,8 +168,9 @@ import { GuestLabel, CUP_AHEAD, CUP_SIDE, SeatDrink, PersonClock } from './guest
 // (item 1381: a server at the bins by the sink with what they've cleared: the rubbish lid lifted by hand, the plates scraped into it, the
 // empties pushed in through the recycling's hole)
 import { tossLid, tossPlan, beatAt as tossBeatAt, endOf as tossEnd } from '@/game/staff/binRound'
-import { GATE_LINES, GATE_SWITCH, GATE_TURN, GATE_TURNS, crossingAhead, gatesGo, type Crossing, type GateLine } from '@/game/staff/gateTurn'
+import { GATE_LINES, GATE_SWITCH, GATE_TURN, GATE_TURNS, crossingAhead, gatesGo, gatesLeft, type Crossing, type GateLine } from '@/game/staff/gateTurn'
 import { headOnStep as stepHeadOn, type HeadRoom, type HeadState, type HeadTune } from '@/game/staff/headOn'
+import { NARROW, NARROW_SWITCH, NARROW_TURNS, narrowGo, narrowStretches, type AisleFrame, type Stretch } from '@/game/staff/narrowTurn'
 import { GATE_SWING, squeezeAt } from '@/game/staff/gateSwing'
 import { binLidTurn } from '@/shops/grill/kitchen/Sink'
 import { lipOf } from '@/scene/kit/lidLip'
@@ -3560,6 +3561,43 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   }
   /** (item 1459) how much of a fifth of a second's getting going again each server has left after waiting at a gate */
   const gateEase = useRef(new Map<number, number>())
+  /** (item 1528) the first counter's aisle's narrow stretches (game/staff/narrowTurn: by the waiting benches and the cats' stand room for one
+   * body), made again as what stands against its wall is measured again (wallKeep's `full`); the counter's frame they're in */
+  const narrowKeep = useRef<{ full: number; boxes: number; list: Stretch[]; f: AisleFrame }>({ full: -1, boxes: -1, list: [], f: { x: 0, z: 0, ax: 1, az: 0, lx: 0, lz: 1 } })
+  const narrowNow = () => {
+    const k = narrowKeep.current, keep = wallKeep.current, c0 = counters[0]
+    if (!c0 || !stoolLine || !keep.boxes.length) { k.list.length = 0; k.full = -1; return k }
+    if (k.full !== keep.full || k.boxes !== keep.boxes.length) {
+      k.full = keep.full; k.boxes = keep.boxes.length
+      k.list = narrowStretches(keep.boxes.map((b) => ({ a0: b.a0, a1: b.a1, front: b.front, clear: wallClear(b, CROWD_R / 2) })), stoolLine, CROWD_R / 2)
+    }
+    k.f.x = c0.at.x; k.f.z = c0.at.z; k.f.ax = c0.along.x; k.f.az = c0.along.z; k.f.lx = c0.lay.x; k.f.lz = c0.lay.z
+    return k
+  }
+  /** (item 1528) how much of a fifth of a second's getting going again each server has left after waiting short of a narrow stretch */
+  const narrowEase = useRef(new Map<number, number>())
+  /** (item 1528) server `wi` (the second cook out helping, the owner serving) on their way `path`, `d` along it (from its end, `back`: their
+   * way back): 1 to stand a step short of one of the first counter's aisle's narrow stretches while someone's coming through it the other way,
+   * or just ahead in it the same way (game/staff/narrowTurn: two met in it head on, 0.10 between them to step aside in, and went by each
+   * other a body less 26 cm apart); else 0, let on after waiting as gateHold. Waiting, in line for it as for a place (followHold: the next a
+   * body's length behind them), and holding none of the bar's gates: just out through one on their way into the aisle (gateTurn's `clear`
+   * reaches 1.85 m past its line), they'd keep the one coming out of the stretch toward it waiting for it, and so for them */
+  const narrowHold = (wi: number, path: THREE.Vector3[], d: number, step: number, back = false) => {
+    const k = narrowNow(), ease = narrowEase.current, id = crewAt(wi)?.id ?? WAITER_KEYS[wi] ?? 'waiter'
+    if (!narrowGo(NARROW_TURNS, id, path, k.f, k.list, d, performance.now() / 1000, step, back)) {
+      ease.set(wi, NARROW.ease)
+      gatesLeft(GATE_TURNS, id)
+      const g = staffGoing.current.get(wi)
+      if (g) g.waitedAt = performance.now()
+      return 1
+    }
+    const e = ease.get(wi) ?? 0
+    if (e <= 0) return 0
+    const left = Math.max(0, e - step)
+    ease.set(wi, left)
+    return left / NARROW.ease
+  }
+  if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __narrowTurn: { turns: NARROW_TURNS, sw: NARROW_SWITCH, keep: narrowKeep } })
   /** (item 1133, its fifth batch) the cooks stood at their work in the kitchen this frame (the bar's frame; the first `standingN`), where
    * each of the kitchen's people was the frame before, and each server's step aside past them as it is now */
   const standingCooks = useRef<{ x: number; z: number; o?: THREE.Object3D }[]>([])
@@ -8335,7 +8373,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1406: and a step short of another at the bar with no room to go by behind them)
         // (item 1459: and a step outside one of the bar's gates while someone's coming through it the other way, or just ahead the same way)
         const gateWait = w.side ? 0 : gateHold(wi, w.path, d, step)
-        const hold = Math.max(BOSS_BED.passing && !ownerServes ? serverHold(p, dir, wi, adv) : 0, followHold(p, dir, wi), w.side ? 0 : holdAtBar(-1 - wi, p, Math.atan2(dir.x, dir.z), adv), gateWait)
+        // (item 1528: and a step short of the first counter's aisle's narrow stretch while someone's coming through it the other way)
+        const narrowWait = w.side ? 0 : narrowHold(wi, w.path, d, step)
+        const hold = Math.max(BOSS_BED.passing && !ownerServes ? serverHold(p, dir, wi, adv) : 0, followHold(p, dir, wi), w.side ? 0 : holdAtBar(-1 - wi, p, Math.atan2(dir.x, dir.z), adv), gateWait,
+          narrowWait)
         if (hold > 0) { w.t = Math.max(0, w.t - mine * hold); d = rampedAlong(w.t, w.len); ({ p, dir } = alongPath(w.path, d)) }
         // (item 1133: another server stood where this way ends, or nearer it on their own way there (two sent to the one place: the pass, the
         // rice, the sink): they stop a body's length short of it and wait for them to step off it (they stood in each other there); a while
@@ -8353,7 +8394,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const po = pastStep(p, dir, d, w.len, wi, step)
           p.x += po.x; p.z += po.z
           // (item 1133, its seventh batch: one of the staff coming at them on their line: each to their own side)
-          const ho = headOnStep(p, dir, d, w.len, wi, step, gateWait >= 1 && GATE_SWITCH.wait)
+          // (item 1528: stood waiting short of a narrow stretch, the whole of it, as at a gate)
+          const ho = headOnStep(p, dir, d, w.len, wi, step, (gateWait >= 1 && GATE_SWITCH.wait) || narrowWait >= 1)
           p.x += ho.x; p.z += ho.z
         }
         w.pos.copy(p)
@@ -10064,7 +10106,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1459: and a step outside their gate while someone's coming out through it, or just ahead going in; walked from its end (12-11:
         // left out, those on their way back in never waited for it: the second cook on his way back met a server coming out, 9 cm apart))
         const gateWait = gateHold(wi, w.path, rampedAlong(w.t, w.len), step, true)
-        const held = Math.max(holdAtBar(-1 - wi, w.pos, w.yaw, adv), gateWait)
+        // (item 1528: and a step short of the first counter's aisle's narrow stretch while someone's coming through it the other way)
+        const narrowWait = narrowHold(wi, w.path, rampedAlong(w.t, w.len), step, true)
+        const held = Math.max(holdAtBar(-1 - wi, w.pos, w.yaw, adv), gateWait, narrowWait)
         if (held > 0) w.t = Math.max(0, w.t - adv * held)
         // (picking up their pace on the way back too (item 183))
         const d = rampedAlong(w.t, w.len)
@@ -10078,7 +10122,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           BACK_DIR.set(-dir.x, 0, -dir.z)
           const po = pastStep(p, BACK_DIR, d, w.len, wi, step)
           p.x += po.x; p.z += po.z
-          const ho = headOnStep(p, BACK_DIR, d, w.len, wi, step, gateWait >= 1 && GATE_SWITCH.wait)
+          const ho = headOnStep(p, BACK_DIR, d, w.len, wi, step, (gateWait >= 1 && GATE_SWITCH.wait) || narrowWait >= 1)
           p.x += ho.x; p.z += ho.z
         }
         w.pos.copy(p)

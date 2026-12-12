@@ -40,6 +40,10 @@ export const GATE_TURN = {
   ease: 0.2,
 } as const
 
+/** (item 1528) the measures a turn's taken by (gateGo's): GATE_TURN's for the bar's gates; game/staff/narrowTurn's NARROW for the narrow
+ * stretches of the first counter's aisle */
+export type TurnMeasures = { readonly wait: number; readonly clear: number; readonly gap: number; readonly most: number; readonly stale: number }
+
 /** a gate's line where it's walked through: its middle (x, z), the way to the kitchen's side across it (lx, lz) and along it (ax, az), each
  * a unit long, and its half width; all in the measure of the ways it's tried against */
 export type GateLine = { x: number; z: number; lx: number; lz: number; ax: number; az: number; half: number }
@@ -66,14 +70,16 @@ export const GATE_SWITCH = { on: true, wait: true }
  * Whether one of the staff (`id`) on a way through the gate goes on this frame: `to` how far short of its line they are (less than nothing:
  * past it), `side` the side they come from (+1 the kitchen's, -1 the floor's), `now` a clock that goes on (seconds), `dt` the game's seconds
  * since they last asked. No only for one within GATE_TURN.wait of it while it's someone else's (going the other way, or the same way too
- * close ahead, or with someone waiting to come the other way), and no longer than GATE_TURN.most.
+ * close ahead, or with someone waiting to come the other way), and no longer than GATE_TURN.most. (Item 1528) `m` the measures (the aisle's
+ * narrow stretches have their own: narrowTurn's NARROW), `past` how far short of its far side they are (a stretch's other end; a gate's its
+ * line, `to`): held till they're `m.clear` past that.
  */
-export function gateGo(t: GateTurn, id: string, to: number, side: number, now: number, dt: number): boolean {
+export function gateGo(t: GateTurn, id: string, to: number, side: number, now: number, dt: number, m: TurnMeasures = GATE_TURN, past = to): boolean {
   // (those not heard of for a while: gone off some other way, or out of sight)
-  for (const [k, b] of t.by) if (k !== id && now - b.heard > GATE_TURN.stale) t.by.delete(k)
-  for (const [k, w] of t.waits) if (k !== id && now - w.heard > GATE_TURN.stale) t.waits.delete(k)
+  for (const [k, b] of t.by) if (k !== id && now - b.heard > m.stale) t.by.delete(k)
+  for (const [k, w] of t.waits) if (k !== id && now - w.heard > m.stale) t.waits.delete(k)
   if (!t.by.size) t.dir = 0
-  const at = to <= GATE_TURN.wait && to >= -GATE_TURN.clear
+  const at = to <= m.wait && past >= -m.clear
   const mine = t.by.get(id)
   if (mine) {
     // (through it and clear, or turned back from it: let go)
@@ -86,7 +92,7 @@ export function gateGo(t: GateTurn, id: string, to: number, side: number, now: n
   if (!at) { t.waits.delete(id); return true }
   let w = t.waits.get(id)
   // (free, and no one's waited for it longer: theirs; or on behind those going their way)
-  if (t.by.size ? t.dir === side && sameWayOn(t, to, side) : !waitedLonger(t, id, w ? w.s : -1)) {
+  if (t.by.size ? t.dir === side && sameWayOn(t, to, side, m) : !waitedLonger(t, id, w ? w.s : -1)) {
     t.by.set(id, { to, heard: now })
     t.dir = side
     t.waits.delete(id)
@@ -96,14 +102,14 @@ export function gateGo(t: GateTurn, id: string, to: number, side: number, now: n
   w.side = side
   w.s += dt
   w.heard = now
-  return w.s >= GATE_TURN.most
+  return w.s >= m.most
 }
 
 /** whether one coming to the gate the way those in it are going may go on behind them: each of them a body's length ahead at least, and no
  * one waiting to come the other way */
-function sameWayOn(t: GateTurn, to: number, side: number) {
-  for (const b of t.by.values()) if (b.to > to - GATE_TURN.gap) return false
-  for (const w of t.waits.values()) if (w.side !== side && w.s < GATE_TURN.most) return false
+function sameWayOn(t: GateTurn, to: number, side: number, m: TurnMeasures) {
+  for (const b of t.by.values()) if (b.to > to - m.gap) return false
+  for (const w of t.waits.values()) if (w.side !== side && w.s < m.most) return false
   return true
 }
 
@@ -124,9 +130,9 @@ export function gatesLeft(turns: readonly GateTurn[], id: string, keep = -1) {
 }
 
 /** whether `id` is waiting for the gate just now (held back, not yet let on) */
-export const waitingAt = (t: GateTurn, id: string) => {
+export const waitingAt = (t: GateTurn, id: string, m: TurnMeasures = GATE_TURN) => {
   const w = t.waits.get(id)
-  return !!w && w.s < GATE_TURN.most && !t.by.has(id)
+  return !!w && w.s < m.most && !t.by.has(id)
 }
 
 /** where a way crosses a gate's line ahead of one on it (crossingAhead's): the gate's index, how far short of it they are (metres; less than
