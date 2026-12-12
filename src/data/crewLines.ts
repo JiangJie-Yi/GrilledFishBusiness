@@ -75,9 +75,9 @@ export const CREW_TAKE: Pool = {
 }
 /** busy: the plates running short, the fire wanting coal */
 export const CREW_PLATES: Pool = {
-  zh: ['盤子快不夠了，我去拿！', '補盤子！', '碗盤不夠，先洗一輪！'],
-  ja: ['お皿足りないです、取ってきます！', 'お皿補充しまーす！', '器が足りない、先に洗います！'],
-  en: ['Plates are low, getting more!', 'Topping up the plates!', 'Short of plates, washing a round!'],
+  zh: ['盤子快不夠了，我去拿！', '補盤子！', '碗盤不夠，去櫃子拿一疊！'],
+  ja: ['お皿足りないです、取ってきます！', 'お皿補充しまーす！', '器が足りない、棚から取ってきます！'],
+  en: ['Plates are low, getting more!', 'Topping up the plates!', 'Short of plates, fetching a stack!'],
 }
 export const CREW_COAL: Pool = {
   zh: ['炭快沒了，補一把！', '火變弱了，加炭！', '炭來了！'],

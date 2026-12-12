@@ -131,7 +131,8 @@ import { paysAtTill } from '@/game/money/till'
 import { dryerPhase, DRY_S, DRYER_CAP, LOW_FULL, PLATES_ALL, STACK_CAP, dryerTick, dutyOf, lowGoes, lowToBring, nextChore, nextToTake, onTheWay, plateSource, platerGoes, platesToBring, playerLoad, putBack, rackAtStart, START_DIRTY, START_DRAIN, unload, washOne, DRAIN_CAP, drainTick, handOne, unbasket, CLEAN_AT, DIRT_BASE, handTime, plateDirt, soakStep, washerCalls } from '@/game/service/plates'
 import { kitchenPath, kitchenPathThrough, midNarrowsAt, outOfPieces, reachSpot, reachableNear, standClear, type Rect } from '@/game/kitchen/kitchenPath'
 import { PER_RACK } from '@/shops/grill/kitchen/PlateRack'
-import { RICE_FULL, SCOOP_S, SHAPE_EACH, TRAY_MAX, WASH_S, emptyKama, kamaTick, riceGoes, setOn, takeRice, trayWants } from '@/game/kitchen/rice'
+import { RICE_FULL, RICE_GO_AFTER_MS, SCOOP_S, SHAPE_EACH, TRAY_MAX, WASH_S, emptyKama, kamaTick, riceErrandDue, riceGoes, riceKeptAtOpen, setOn, takeRice, trayWants } from '@/game/kitchen/rice'
+import { businessDay } from '@/game/world/weather'
 import { MAKE_S, SOUP_BOWLS, emptyPot, heatNow, heatRate, potTick, setSoup, soupGoes, soupReady, takeBowl, topUpGoes } from '@/game/kitchen/soup'
 import { SeatBowls, fillRice, fillSoup, holdBowls, ladleRest, leftOf, riceFillPose, soupFillPose, useSideProps, type FillAt, type FillPose, type WareAt } from '@/shops/grill/kitchen/SideBowls'
 import { addWares, canFill, layPlace, leftAdded, noWares, takeForFill, wareCount, wareIntoWasher, wareOut, wareTrip, wareUrgent, wareWashNow, type Wares } from '@/game/service/ware'
@@ -153,7 +154,7 @@ import { BASKET_TOP, TISSUE_R } from './roasting/bins'
 import { SWEEP_KIT, STORE_PASS, STORE_STATE } from './bar'
 import { bossAway, GATE_PULL, OWNER_GRILL, CARRIED_NODES, BOSS_BENCH, DRAIN_KINDS, PLATE_FACES, SEATS_SAT, DRAWER_KICK, seatTurn, GRATING, ONIGIRI_TRAY, HAND_WASH, FIGURES, CARRIED, SOY_DISH_AT, FETCHER, FIRE_TEND, SKEWERS, SEAT_PULL, STOOL_TUCK, SHOE_CELLS, aisleCornerOf, aisleOf, SHOP_PURSE, STOCKER_WC, SUPPLIES, CHOPS_UP, FED, ON_ITS_WAY, IN_HAND, BENCH, BENCH_SEATS, BENCH_EACH, BENCH_PLACE, BENCH2_ALONG, TAKEOUT_STAND, STAND_AT, cashierIn, gripe, setTissues, tissuesAt, meterWater, OWNER_OUT, OWNER_SPOT, OWNER_YAW, FIRE_SHIFT, KITCHEN_ROUTE, PATH_MAP, type PathRoute, SERVE_COUNTER, PLACE, SICK, SHRINE_FLOWERS, PLATING, READY_SLOTS, PLATE_STACK_ALONG, PLATE_STACK_ACROSS, readyAlong, PLATES_OUT, PLATER_OUT, DRYER, DRAIN, PLATE_COUNT, SINK_BIN, SEAT_STICKS, SEAT_BONES, RICE, SOUP, SOUP_SEATS, SAKE, SAKE_SEATS, SAKE_AT, SAKE_MIN, HELPER_OUT, LOW_RACK, takeDrink, KITCHEN_DROP, kitchenOf, FLOOR_FAR, FLOOR_NEAR, PLATES_SET, SINK, PILE, KITCHEN_FOLK, GENKAN, inGenkan, sauceSide, SEATS_TAKEN, SERVICE, BAR_GATES, TILL, TILL_CASH, anyInStock, batchOf, payIn, TILL_STATE, PLATE_RACK, GUEST_BILLS, DRINKS, yen, payOf, TAKEOUT, takeoutOf, tipOver, TOILETS, WC_GRUMBLE, DRINK_BACK, FRIDGE, FRIDGE_AT, FRIDGE_STATE, isCan, drinkFor, farOf, fridgesOf, storeOf, fridgeUnitOf, gateOf, toiletsOf, type DrinkId, platingOf, alongPath, doorOf, wayInOf, doorAt, doorOutOf, DOOR_LANE, pathLength, pathTo, seatsOf, singleCounter, type Counter, SPILLS, IRONS, type Spill, genkanY, soapPlate, scrubDose, SAY_SEATED, BOWLS, RICE_SEATS, sakeLeft, ownerAway, ownerFree, ownerBack, DRINK_COMING, KITCHEN, DRINK_FRIDGE_TEMP, BAG_HANDS, PAY_HANDS, PAY_REACH, SHIKI, SHIKI_MID, bathAfterWork, FRIDGE_STOCK, FRIDGE_UNITS, STRAY, placesOf, putBack as putDrinkBack, stowBack } from './bar'
 import { CAT_FEED, SELF_DRINK, drinkGone, emptyOf, pullOut } from './bar'
-import { CALM_ASK, kidTreat } from './bar'
+import { CALM_ASK, PREP_JOB, RICE_ERRAND, kidTreat } from './bar'
 import { TREAT_GULP } from '@/game/guests/calm'
 import { HANDS_BUSY } from '@/game/guests/pastime'
 import { servedWarm } from '@/game/stock/fridgeTemp'
@@ -2027,12 +2028,17 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
      * them each a few world matrices and new vectors) the pot's places as they were when the stir began, for its frames */
     stirAt?: FillAt
     /** (item 1133, its third batch) how long they've waited short of where their way ends for a server stood there (their pace's seconds) */
-    queued?: number }>({ phase: 'idle', t: 0, path: [], len: 0, pos: new THREE.Vector3(), yaw: 0, n: 0 })
+    queued?: number
+    /** (item 1580) the owner out on it, not the plater: his own rice of an afternoon, said and gone to (bar's RICE_ERRAND) */
+    owner?: boolean }>({ phase: 'idle', t: 0, path: [], len: 0, pos: new THREE.Vector3(), yaw: 0, n: 0 })
   /** (item 1393) who plates: another come to it (a third cook hired with the second at it) once what's under way is done and put down, not in the
    * middle of it, the run going on as theirs from where the other stood */
   const platerKept = useRef(platerNow)
   if (!platerNow || platerNow.id === platerKept.current?.id || platerRun.current.phase === 'idle') platerKept.current = platerNow
   const plater = platerKept.current
+  /** (item 1580) the plater's walker drawn as the owner, out on his own rice (the plater left at their place): made so a frame before he
+   * sets off, and back once he's home */
+  const [ownerRice, setOwnerRice] = useState(false)
   /**
    * A customer's tokkuri of sake (item 177, the owner's, 2026-11-15: "that sake stand: the way it goes looks odd, and not professional"): taken
    * off SAKE.want by the plater (the third cook; with no plater, a server), poured by hand at the sake station on the serving counter
@@ -4936,9 +4942,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const dayPrep = useRef({ rice: false, soup: false })
   useEffect(() => {
     if (!open) return
-    dayPrep.current = { rice: false, soup: false }
-    RICE.rice = 0
-    RICE.kama = emptyKama()
+    // (item 1580: the pot the owner washed and put on himself this afternoon, having said so, kept on: the day's first pot that, the third
+    // cook not to make another; what he'd said and not gone to yet let go, the third cook to see to it)
+    const ck = getClock(), kept = riceKeptAtOpen(RICE_ERRAND.day, businessDay(ck.day, ck.minute))
+    dayPrep.current = { rice: kept, soup: false }
+    RICE_ERRAND.saidAt = 0
+    if (!kept) { RICE.rice = 0; RICE.kama = emptyKama() }
     SOUP.pot = emptyPot()
     SOUP.left = 0
     SOUP_SEATS.clear()
@@ -6608,11 +6617,15 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // the kitchen's plater (the third cook, or with none the second, between his rounds of the orders; the owner's at the fire): when the plating place's stack of clean plates runs low, across the
     // kitchen to the racks for a few and back with them to the plating place, set down there for plating on, and back to their place
     {
-      const pl = platerRun.current
-      // (the third cook at their place with nothing to do (the second cook doing it is Roasting's to tell: he may be off fetching))
-      if (plater?.role === 'sous') idleTick(plater.id, pl.phase === 'idle' && FIRE_TEND.want === null && !SHOP.leaving, dt)
+      const pl = platerRun.current, crew = platerKept.current
+      // (the third cook at their place with nothing to do (the second cook doing it is Roasting's to tell: he may be off fetching); item
+      // 1580: as much so with the owner out on his rice)
+      if (crew?.role === 'sous') idleTick(crew.id, (pl.phase === 'idle' || !!pl.owner) && FIRE_TEND.want === null && !SHOP.leaving, dt)
       // (item 1393: theirs who's come to it, this one's run done)
-      if (pl.phase === 'idle' && platerNow?.id !== plater?.id) redraw()
+      if (pl.phase === 'idle' && platerNow?.id !== crew?.id) redraw()
+      // (item 1580: out on his own rice the walker's the owner's, as it is with no third cook: all of it below his, from his fire and back to
+      // it, his figure there hidden meanwhile (ownerAway), the third cook left at theirs)
+      const plater = pl.owner ? null : crew
       // (someone to keep the fire: the grill asks them rather than dropping the coals in itself)
       FIRE_TEND.tender = !!given && !ownerServes && open
       CRATE.tended = FIRE_TEND.tender
@@ -6838,6 +6851,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             pl.t = 0
             away(true)
       }
+      /** (item 1580) the owner's rice over, or let go: the walker the plater's again */
+      const endOwnerRice = () => { pl.owner = false; RICE_ERRAND.on = false; RICE_ERRAND.saidAt = 0; setOwnerRice(false) }
       /** (item 835) off to make the soup, or top up a pot run low */
       const soupRun = () => {
         dayPrep.current.soup = true
@@ -6850,9 +6865,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       }
       /** off for plates for the plating place's stack: off the low rack by the table while it has any (a few steps), else across the kitchen
        * to the racks */
-      const goPlates = () => {
-        // (called out as they go: the plates short (item 324))
-        if (plater) crewCall(lang, 'plates', plater.id)
+      const goPlates = (asked = false) => {
+        // (called out as they go: the plates short (item 324); not when it's the owner's own ask before the doors open, item 1580: they've
+        // just answered him)
+        if (plater && !asked) crewCall(lang, 'plates', plater.id)
         pl.pos.copy(home())
         pl.src = plateSource(LOW_RACK.n)
         pl.path = kitchenRoute(pl.pos, pl.src === 'low' ? lowFront() : rackFront(rackNow()))
@@ -6873,12 +6889,40 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (open && soupGoes(SOUP.pot) && anyInStock(['MisoSoup'])) { SOUP.pot = setSoup(); SOUP.batch = batchOf('MisoSoup', SOUP_BOWLS) }
         if (open && washGoes(SKEWERS.s)) SKEWERS.s = washAll(SKEWERS.s)
       } else if (pl.phase === 'idle') {
+        // ---- (item 1580, the owner's 「那老闆真的要去洗」「就是說的話得對上行動」: his 「等一下來洗米。」 said and nobody went to the rice)
+        // Said (staff/Boss: only with the shop shut, the afternoon's rice not put on yet, him free at his fire, and this walker free for him:
+        // RICE_ERRAND.ableAt, kept fresh here), he's off on it as the line's read out, on the rice run the third cook makes as the shop opens:
+        // this walker made his first (its figure him: ownerRice), then from his fire to the sack, the sink and the cooker, the night before's
+        // pot tipped out as his goes on, and back. Gone from him meanwhile (the shop opened, the rice run out, someone at it): let go, the
+        // third cook's at it as the shop opens
+        const ow = RICE_ERRAND
+        if (!open && !pl.owner && platerObj.current) ow.ableAt = performance.now()
+        if (pl.owner || ow.saidAt > 0) {
+          const ck = getClock(), due = riceErrandDue({ open, kama: RICE.kama, washing: RICE.washing, inStock: anyInStock(['Onigiri']),
+            doneDay: ow.day, today: businessDay(ck.day, ck.minute), said: false })
+          if (!due) endOwnerRice()
+          // (the walker drawn as him by now (ownerRice's render, its figure told as his): off; till then held here, no job of the plater's
+          // taken up meanwhile (pl.owner))
+          else if (pl.owner) { if (platerObj.current && FIGURES.get(platerObj.current) === 'owner') { ow.on = true; riceRun() } }
+          else if (performance.now() - ow.saidAt > RICE_GO_AFTER_MS && ownerFree('plate') && !bossAway() && CAT_FEED.free) {
+            pl.owner = true
+            setOwnerRice(true)
+          }
+        } else if (ownerRice) setOwnerRice(false)
+        // (item 1580: what the owner asked of the third cook before the doors open, gone and done once they've answered him (staff/closedTalk's
+        // PREP_JOB): plates out to the pass off the racks, the run they make for it with the shop open; reported once they're back)
+        if (!open && !pl.owner && !ownerRice && ow.saidAt === 0 && pl.t > 0.5 && crew && PREP_JOB.want === 'plates' && !PREP_JOB.on
+          && PREP_JOB.id === crew.id && performance.now() >= PREP_JOB.from && ON_DUTY.in.has(crew.id) && !ON_DUTY.out.has(crew.id) && !crew.off) {
+          PREP_JOB.on = true
+          pl.t = 0
+          goPlates(true)
+        }
         // (the second cook, plating with no third cook to: not while he's fetching an order or skewering it at the board)
         // (the owner doing it, with no third cook: not while he's off on another job, the washing up (item 216: two of him at once))
         // (and not with the shop open till the third cook's in at his place (game/shopState's ON_DUTY: his walk in from the door done): sent off
         // from his place while he was still out at the door or on his way, which was where his mark was, and home to it, he went out to the
         // steps and jumped back (item 411))
-        if (pl.t > 0.5 && (!!plater || (ownerFree('plate') && !bossAway())) && platerFree(!!plater && FETCHER.id === plater.id, FETCHER.busy) && !(plater && open && !ON_DUTY.in.has(plater.id)) && !plater?.off) {
+        if (!pl.owner && !ownerRice && pl.t > 0.5 && (!!plater || (ownerFree('plate') && !bossAway())) && platerFree(!!plater && FETCHER.id === plater.id, FETCHER.busy) && !(plater && open && !ON_DUTY.in.has(plater.id)) && !plater?.off) {
           pl.t = 0
           // (item 835: how long the oldest of each of his three jobs for those sat at the bar has been waited on (ms), -1 none he can take now)
           const tq = performance.now(), atBar = open && !SHOP.leaving && !!STATION_OBJ.group
@@ -7252,6 +7296,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (want !== null) pl.yaw = pl.yawTo = want
           pl.phase = 'idle'
           away(false)
+          // (item 1580: home from his rice; or the third cook's job before the doors open done, to be reported (staff/closedTalk))
+          if (pl.owner) endOwnerRice()
+          else if (PREP_JOB.on && crew && PREP_JOB.id === crew.id) { PREP_JOB.on = false; PREP_JOB.doneAt = performance.now() }
         }
       }
       else if (pl.phase === 'toSack') walk(() => { pl.phase = 'scoopRaw'; faceTo(sackSpots().at) })
@@ -7299,6 +7346,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         setOff(kamaSpot(), 'toKama')
       } else if (pl.phase === 'toKama') walk(() => { pl.phase = 'load'; faceTo(kamaTop()) })
       else if (pl.phase === 'load' && pl.t > 0.8) {
+        // (item 1580: the owner's of an afternoon: the night before's pot tipped out for it, and today's, kept on as the shop opens)
+        if (pl.owner) { const ck = getClock(); RICE.rice = 0; RICE_ERRAND.day = businessDay(ck.day, ck.minute) }
         // (into the pot, its lid on, the fire under it: cooking, as much as was in stock)
         RICE.kama = setOn()
         RICE.batch = batchOf('Onigiri', RICE_FULL)
@@ -12947,10 +12996,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (was && was !== o) { KITCHEN_FOLK.delete(was); FIGURES.delete(was) }
           platerObj.current = o
           // (out from his place and back to it: the third cook's is his bay, the second cook's his board; none, the owner)
-          if (o) { KITCHEN_FOLK.add(o); FIGURES.set(o, !plater ? 'owner' : plater.role === 'sous' ? 'sous' : 'other') }
+          // (item 1580: the owner's, out on his own rice of an afternoon (ownerRice), the third cook left at theirs)
+          if (o) { KITCHEN_FOLK.add(o); FIGURES.set(o, !plater || ownerRice ? 'owner' : plater.role === 'sous' ? 'sous' : 'other') }
         }} name="plater-walker" scale={STAFF_SCALE} visible={false}>
           <BlobShadow r={0.17} />
-          {plater ? <StaffFigure id={plater.id} role={plater.role} look={plater.look} /> : <OwnerWalker />}
+          {plater && !ownerRice ? <StaffFigure id={plater.id} role={plater.role} look={plater.look} /> : <OwnerWalker />}
         </group>
       )}
       {carryKit}
