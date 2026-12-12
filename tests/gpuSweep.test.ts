@@ -8,7 +8,7 @@ import { afterAll, expect, it, vi } from 'vitest'
 // (a page whose looks run when the test says: the sweep's interval kept, its idle moments run at once)
 let look: (() => void) | null = null
 vi.stubGlobal('window', { setInterval: (f: () => void) => { look = f; return 1 }, clearInterval: () => {}, requestIdleCallback: (f: () => void) => f() })
-const { IDLE_RELEASED, idleRelease } = await import('@/scene/render/gpuSweep')
+const { IDLE_RELEASED, idleRelease, gpuSweep } = await import('@/scene/render/gpuSweep')
 afterAll(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 /** a shop of one hidden mesh, swept: its shape, how many times it's been let go of, the sweep's next look and its stop */
@@ -78,4 +78,27 @@ it('lets go of again one back only later than the next look (a look a customer w
   next(); next()
   expect(gone).toHaveBeenCalledTimes(2)
   stop()
+})
+
+// (item 1533) A hot update's sweep (gpuSweep, in development) lets go of what three put on the GPU that the scene no longer draws: noted by
+// three's own dispose listener as it uploads it. Not one only the shop listens on (signFont's listener on every sign as it's made): noted so,
+// a sign made in a render React threw away was kept by the sweep's list for good, never drawn
+it('notes for the sweep only what three put on the GPU, not a picture only the shop listens on', () => {
+  const up = new THREE.Texture({ width: 4, height: 4 }), shops = new THREE.Texture({ width: 4, height: 4 })
+  // (three's own, as WebGLTextures' initTexture hangs it: its name is what's looked for)
+  function onTextureDispose() {}
+  up.addEventListener('dispose', onTextureDispose)
+  shops.addEventListener('dispose', () => {})
+  const upGone = vi.spyOn(up, 'dispose'), shopsGone = vi.spyOn(shops, 'dispose')
+  gpuSweep(new THREE.Scene())
+  expect(upGone).toHaveBeenCalledTimes(1)
+  expect(shopsGone).not.toHaveBeenCalled()
+  // (and one the scene still draws is kept, though three put it up)
+  const drawn = new THREE.Texture({ width: 4, height: 4 })
+  drawn.addEventListener('dispose', onTextureDispose)
+  const scene = new THREE.Scene()
+  scene.add(new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshBasicMaterial({ map: drawn })))
+  const drawnGone = vi.spyOn(drawn, 'dispose')
+  gpuSweep(scene)
+  expect(drawnGone).not.toHaveBeenCalled()
 })

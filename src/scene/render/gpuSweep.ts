@@ -13,16 +13,22 @@ import { asDrawn } from './worldMerge'
  */
 
 const made = new Set<THREE.Texture | THREE.BufferGeometry>()
+/** (item 1533) the names of three's own 'dispose' listeners, hung on a texture or a geometry as it puts it (or what's made of it) on the GPU:
+ * WebGLTextures' (initTexture), WebGLCubeMaps' and WebGLCubeUVMaps' (a cube map, a PMREM made of it), WebGLGeometries' (get) and
+ * WebGLMorphtargets' (its morphs' texture); three r186 */
+const UPLOADED_BY = new Set(['onTextureDispose', 'onCubemapDispose', 'onPMREMDispose', 'onGeometryDispose', 'disposeTexture'])
 
 if (import.meta.env.DEV) {
   // (noted by the 'dispose' listener three hangs on it as it first puts it on the GPU (WebGLTextures' initTexture, WebGLGeometries' get),
   // not as it's made (a texture's `needsUpdate`, a geometry's `setAttribute`, till item 1487): one made and never drawn (a merge's parts, a
   // copy to read points from, `toNonIndexed`'s) has nothing on the GPU to let go of, and noted, it was kept by this set for good: with the
-  // shop shut, 22 MB of the dev page's array buffers held by nothing else, 116 shapes and a 3 MB DataTexture. (A listener of the shop's own:
-  // signFont's and the drinks fridge's, on pictures that are drawn.))
+  // shop shut, 22 MB of the dev page's array buffers held by nothing else, 116 shapes and a 3 MB DataTexture. (Item 1533: three's own
+  // listeners only, by their names (UPLOADED_BY). The shop's own counted too: signFont's, hung on every sign as it's made, so each sign made
+  // in a render React threw away and made again was kept here for good, though never drawn: the door's three lanterns 18 canvases for 3, the
+  // pictures 9 for 3, after a GC (tests/e2e/_heap1533.mjs, 12-12); the drinks fridge's the other.)
   const listen = THREE.EventDispatcher.prototype.addEventListener as unknown as (this: object, type: string, fn: unknown) => void
   const noteOnUpload = function (this: THREE.Texture | THREE.BufferGeometry, type: string, fn: unknown) {
-    if (type === 'dispose' && !(this as { isRenderTargetTexture?: boolean }).isRenderTargetTexture) made.add(this)
+    if (type === 'dispose' && UPLOADED_BY.has((fn as { name?: string } | null)?.name ?? '') && !(this as { isRenderTargetTexture?: boolean }).isRenderTargetTexture) made.add(this)
     return listen.call(this, type, fn)
   }
   const tp = THREE.Texture.prototype, gp = THREE.BufferGeometry.prototype
