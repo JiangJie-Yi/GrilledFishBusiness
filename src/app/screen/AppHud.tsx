@@ -11,6 +11,8 @@ import { GameClock, NextDayButton } from '@/ui/hud/GameClock'
 import { DayGoal } from '@/ui/hud/DayGoal'
 import { CrowdChip } from '@/ui/hud/CrowdChip'
 import { PREP_AT } from '@/app/timing'
+import { pauseTagShown } from '@/game/world/pause'
+import { TOOL_PAGE } from '@/scene/interact/toolPage'
 import type { ChatCore } from '@/app/core/chat'
 import type { ViewCore } from '@/app/core/view'
 import type { MoneyCore } from '@/app/core/money'
@@ -148,6 +150,10 @@ export function AppHud({ chatCore, viewCore, moneyCore, shopCore, kitchenCore, p
             </g>
           ))}
         </svg>
+      )}
+      {/* (item 1552, the owner's 「按下G會跑出"遊戲暫停"字樣。」: the editor stands the game still (app/domains/dayLog), and says so at the top) */}
+      {pauseTagShown(editOn, TOOL_PAGE) && (
+        <div className="pause-tag" role="status"><Glyph id="pause" size="1.05em" /><span>{tl(lang, '遊戲暫停', 'ゲーム一時停止', 'Game paused')}</span></div>
       )}
       <button type="button" className={`speed-toggle${speed > 1 ? ' is-on' : ''}`} onClick={() => setSpeed((v) => (v > 1 ? 1 : 2))}
         aria-pressed={speed > 1} title={tl(lang, '快速 ×2', '早送り ×2', 'Fast ×2')}>
