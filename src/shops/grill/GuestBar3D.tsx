@@ -152,7 +152,7 @@ import { BASKET_TOP, TISSUE_R } from './roasting/bins'
 import { SWEEP_KIT, STORE_PASS, STORE_STATE } from './bar'
 import { bossAway, GATE_PULL, OWNER_GRILL, CARRIED_NODES, BOSS_BENCH, DRAIN_KINDS, PLATE_FACES, SEATS_SAT, DRAWER_KICK, seatTurn, GRATING, ONIGIRI_TRAY, HAND_WASH, FIGURES, CARRIED, SOY_DISH_AT, FETCHER, FIRE_TEND, SKEWERS, SEAT_PULL, STOOL_TUCK, SHOE_CELLS, aisleCornerOf, aisleOf, SHOP_PURSE, STOCKER_WC, SUPPLIES, CHOPS_UP, FED, ON_ITS_WAY, IN_HAND, BENCH, BENCH_SEATS, BENCH_EACH, BENCH_PLACE, BENCH2_ALONG, TAKEOUT_STAND, STAND_AT, cashierIn, gripe, setTissues, tissuesAt, meterWater, OWNER_OUT, OWNER_SPOT, OWNER_YAW, FIRE_SHIFT, KITCHEN_ROUTE, PATH_MAP, type PathRoute, SERVE_COUNTER, PLACE, SICK, SHRINE_FLOWERS, PLATING, READY_SLOTS, PLATE_STACK_ALONG, PLATE_STACK_ACROSS, readyAlong, PLATES_OUT, PLATER_OUT, DRYER, DRAIN, PLATE_COUNT, SINK_BIN, SEAT_STICKS, SEAT_BONES, RICE, SOUP, SOUP_SEATS, SAKE, SAKE_SEATS, SAKE_AT, SAKE_MIN, HELPER_OUT, LOW_RACK, takeDrink, KITCHEN_DROP, kitchenOf, FLOOR_FAR, FLOOR_NEAR, PLATES_SET, SINK, PILE, KITCHEN_FOLK, GENKAN, inGenkan, sauceSide, SEATS_TAKEN, SERVICE, BAR_GATES, TILL, TILL_CASH, anyInStock, batchOf, payIn, TILL_STATE, PLATE_RACK, GUEST_BILLS, DRINKS, yen, payOf, TAKEOUT, takeoutOf, tipOver, TOILETS, WC_GRUMBLE, DRINK_BACK, FRIDGE, FRIDGE_AT, FRIDGE_STATE, isCan, drinkFor, farOf, fridgesOf, storeOf, fridgeUnitOf, gateOf, toiletsOf, type DrinkId, platingOf, alongPath, doorOf, wayInOf, doorAt, doorOutOf, DOOR_LANE, pathLength, pathTo, seatsOf, singleCounter, type Counter, SPILLS, IRONS, type Spill, genkanY, soapPlate, scrubDose, SAY_SEATED, BOWLS, RICE_SEATS, sakeLeft, ownerAway, ownerFree, ownerBack, DRINK_COMING, KITCHEN, DRINK_FRIDGE_TEMP, BAG_HANDS, PAY_HANDS, PAY_REACH, SHIKI, SHIKI_MID, bathAfterWork, FRIDGE_STOCK, FRIDGE_UNITS, STRAY, placesOf, putBack as putDrinkBack, stowBack } from './bar'
 import { CAT_FEED, SELF_DRINK, drinkGone, emptyOf, pullOut } from './bar'
-import { CALM_ASK, RICE_ERRAND, kidTreat } from './bar'
+import { CALM_ASK, PREP_JOB, RICE_ERRAND, kidTreat } from './bar'
 import { TREAT_GULP } from '@/game/guests/calm'
 import { HANDS_BUSY } from '@/game/guests/pastime'
 import { servedWarm } from '@/game/stock/fridgeTemp'
@@ -6832,9 +6832,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       }
       /** off for plates for the plating place's stack: off the low rack by the table while it has any (a few steps), else across the kitchen
        * to the racks */
-      const goPlates = () => {
-        // (called out as they go: the plates short (item 324))
-        if (plater) crewCall(lang, 'plates', plater.id)
+      const goPlates = (asked = false) => {
+        // (called out as they go: the plates short (item 324); not when it's the owner's own ask before the doors open, item 1580: they've
+        // just answered him)
+        if (plater && !asked) crewCall(lang, 'plates', plater.id)
         pl.pos.copy(home())
         pl.src = plateSource(LOW_RACK.n)
         pl.path = kitchenRoute(pl.pos, pl.src === 'low' ? lowFront() : rackFront(rackNow()))
@@ -6875,6 +6876,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             setOwnerRice(true)
           }
         } else if (ownerRice) setOwnerRice(false)
+        // (item 1580: what the owner asked of the third cook before the doors open, gone and done once they've answered him (staff/closedTalk's
+        // PREP_JOB): plates out to the pass off the racks, the run they make for it with the shop open; reported once they're back)
+        if (!open && !pl.owner && !ownerRice && ow.saidAt === 0 && pl.t > 0.5 && crew && PREP_JOB.want === 'plates' && !PREP_JOB.on
+          && PREP_JOB.id === crew.id && performance.now() >= PREP_JOB.from && ON_DUTY.in.has(crew.id) && !ON_DUTY.out.has(crew.id) && !crew.off) {
+          PREP_JOB.on = true
+          pl.t = 0
+          goPlates(true)
+        }
         // (the second cook, plating with no third cook to: not while he's fetching an order or skewering it at the board)
         // (the owner doing it, with no third cook: not while he's off on another job, the washing up (item 216: two of him at once))
         // (and not with the shop open till the third cook's in at his place (game/shopState's ON_DUTY: his walk in from the door done): sent off
@@ -7254,8 +7263,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (want !== null) pl.yaw = pl.yawTo = want
           pl.phase = 'idle'
           away(false)
-          // (item 1580: home from his rice)
+          // (item 1580: home from his rice; or the third cook's job before the doors open done, to be reported (staff/closedTalk))
           if (pl.owner) endOwnerRice()
+          else if (PREP_JOB.on && crew && PREP_JOB.id === crew.id) { PREP_JOB.on = false; PREP_JOB.doneAt = performance.now() }
         }
       }
       else if (pl.phase === 'toSack') walk(() => { pl.phase = 'scoopRaw'; faceTo(sackSpots().at) })
