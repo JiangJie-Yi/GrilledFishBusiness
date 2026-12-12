@@ -303,17 +303,21 @@ export const drinkLineText = (r: number, lang: Lang) => {
   const l = DRINK_LINES[Math.floor(r * DRINK_LINES.length) % DRINK_LINES.length]
   return lang === 'ja' ? l.ja : lang === 'en' ? l.en : l.zh
 }
+/** (item 1541) the app on his phone as he reads it: the port's prices, a video, the shop's own page on the map app with its reviews, the weather,
+ * the news (shops/grill/staff/bossPhone paints it) */
+export type BossPhoneApp = 'market' | 'video' | 'reviews' | 'weather' | 'news'
 /** what he reads off his phone, the shop shut, a moment into it (item 475, the owner's 「老闆也會滑手機，有生活感」), and the face he makes at it.
  * (Item 1516: what it tells of the shop or of tomorrow only while it's so: a guest's word on the fish once there've been guests; tomorrow's
- * rain when tomorrow's a rain day, its fine weather when it's fine (`when`, Boss's bossNow); the port's prices and the charcoal's, news) */
-export const PHONE_LINES: (BossLine & { face: 'surprised' | 'happy' | 'proud' | 'half' | 'mad' })[] = [
-  { zh: '哦，今天漁港的香魚很便宜。', ja: 'お、今日は港の鮎が安いな。', en: 'Oh, sweetfish is cheap at the port today.', face: 'surprised' },
+ * rain when tomorrow's a rain day, its fine weather when it's fine (`when`, Boss's bossNow); the port's prices and the charcoal's, news.)
+ * (Item 1541, the owner's 「老闆及客人的手機也應該跟著優化」: and the app it's read off, on his phone's screen as he reads it (`app`)) */
+export const PHONE_LINES: (BossLine & { face: 'surprised' | 'happy' | 'proud' | 'half' | 'mad'; app: BossPhoneApp })[] = [
+  { zh: '哦，今天漁港的香魚很便宜。', ja: 'お、今日は港の鮎が安いな。', en: 'Oh, sweetfish is cheap at the port today.', face: 'surprised', app: 'market' },
   // (item 1354, the owner's 「這句話要等老闆有外出餵食或看到貓咪時才說。」: the cat's line only with a cat there (CAT_FEED_LINES, CAT_SEEN_LINES))
-  { zh: '哈哈，這部影片也太好笑了。', ja: 'はは、この動画おもしろすぎる。', en: 'Ha, this video is too funny.', face: 'happy' },
-  { zh: '有客人說我們的烤魚好吃耶！', ja: 'うちの焼き魚がうまいってさ！', en: 'Someone says our grilled fish is great!', face: 'proud', when: ['soldLast'] },
-  { zh: '明天會下雨啊……', ja: '明日は雨か……', en: 'Rain tomorrow, huh...', face: 'half', when: ['rainTomorrow'] },
-  { zh: '明天是好天氣呢。', ja: '明日は晴れか、いいね。', en: 'Fine weather tomorrow. Nice.', face: 'happy', when: ['fineTomorrow'] },
-  { zh: '什麼？炭又要漲價了？', ja: 'なに、炭がまた値上がり？', en: "What? Charcoal's going up again?", face: 'mad' },
+  { zh: '哈哈，這部影片也太好笑了。', ja: 'はは、この動画おもしろすぎる。', en: 'Ha, this video is too funny.', face: 'happy', app: 'video' },
+  { zh: '有客人說我們的烤魚好吃耶！', ja: 'うちの焼き魚がうまいってさ！', en: 'Someone says our grilled fish is great!', face: 'proud', when: ['soldLast'], app: 'reviews' },
+  { zh: '明天會下雨啊……', ja: '明日は雨か……', en: 'Rain tomorrow, huh...', face: 'half', when: ['rainTomorrow'], app: 'weather' },
+  { zh: '明天是好天氣呢。', ja: '明日は晴れか、いいね。', en: 'Fine weather tomorrow. Nice.', face: 'happy', when: ['fineTomorrow'], app: 'weather' },
+  { zh: '什麼？炭又要漲價了？', ja: 'なに、炭がまた値上がり？', en: "What? Charcoal's going up again?", face: 'mad', app: 'news' },
 ]
 /** (item 1516) one of `ls` that fits things as they are (`now`; any with none), `r` in 0..1: failing that, one that's said whatever's so */
 export function pickFit<T extends BossLine>(ls: readonly T[], r: number, now?: BossNow, not?: string): T {
