@@ -97,3 +97,20 @@ export function obonDown(side: 1 | -1, pitch: number | null, edge: number, paper
   const lay = fits ? edge + PUT_EDGE_IN + OBON_OUT.d / 2 : paperNear - PUT_CLEAR - OBON_OUT.d / 2
   return { along: side * along, lay, over: Math.max(0, edge - (lay - OBON_OUT.d / 2)) }
 }
+
+/** what a server's taking out to the bar at once: each customer's set of bowls (their rice, their soup), a dish from the stove or the fryer,
+ * whether it goes with their food's plate */
+export type Load = { rice: boolean; soup: boolean; dish?: string; with?: boolean }
+/**
+ * (item 1595, the owner's 「我發現有人單點白飯，外場還用托盤端過去」) how a server takes it out: a single bowl and nothing else (one customer's
+ * rice, or their soup) in their hands, as a real server does, one hand under its foot and the other steadying it at its side; two things
+ * or more (both a customer's bowls, two customers', a dish, the plate they go out with) on the tray.
+ */
+export function carriedBy(load: readonly Load[]): 'hand' | 'tray' {
+  let n = 0
+  for (const b of load) {
+    if (b.dish || b.with) return 'tray'
+    n += (b.rice ? 1 : 0) + (b.soup ? 1 : 0)
+  }
+  return n === 1 ? 'hand' : 'tray'
+}

@@ -1,6 +1,6 @@
 // (item 1140: out of App.tsx) running the shop on its own, and going bust
 import { useState, useRef, useEffect } from 'react'
-import { warningsDue, bankrupt, restockOrder, autoOpeningOrder } from '@/game/money/economy'
+import { warningsDue, bankrupt, restockOrder, autoOpeningOrder, hasFood } from '@/game/money/economy'
 import { tl, UI } from '@/data/i18n'
 import { SHOP, ON_DUTY, PAID } from '@/game/world/shopState'
 import { usePanelSound, boxesSound } from '@/ui/kit/uiSound'
@@ -27,8 +27,8 @@ import { inHours, lateBy, CLOSE_AT, buyingNow, paidSheet } from '@/game/world/ho
 import { DAYS_KEY } from '@/app/keys'
 import { REGISTER } from '@/shops/grill/till/cashRegister'
 import { keeperIn } from '@/game/stock/stocker'
-import { menuMix } from '@/game/kitchen/menuMix'
-import { MENU_MIN } from '@/data/recipes'
+import { menuMix, standardsDue } from '@/game/kitchen/menuMix'
+import { MENU_MIN, MENU_MAX } from '@/data/recipes'
 import { CHEF_TALK } from '@/data/chefTalk'
 import { closedLeave } from '@/shops/grill/staff/closedTalk'
 import { paused } from '@/scene/kit/speed'
@@ -389,6 +389,16 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
       const { up, who } = makeMenu(d, Math.max(mix.min - mix.n, mix.short.reduce((s, x) => s + x.need - x.have, 0), 1))
       if (up.length) addTalk(d.id, 'chef', CHEF_TALK[lang].menuMade(up.map((m) => m.name), who))
       return
+    }
+    // (item 1594, the owner's 「我發現都沒人點烤地瓜跟馬鈴薯?」: a menu made without them was kept so for good) the standards it hasn't a dish of
+    // (game/kitchen/menuMix's standardsDue) put up by the cooks before opening, those there's the food for, while the menu has room
+    const due = mix.ok ? standardsDue(entriesOf(d.id)).filter((id) => hasFood(d, stock, id)).slice(0, Math.max(0, MENU_MAX - entriesOf(d.id).length)) : []
+    if (due.length && cooksNow(d).length) {
+      const { up, who } = makeMenu(d, due.length)
+      if (up.length) {
+        addTalk(d.id, 'chef', CHEF_TALK[lang].menuMade(up.map((m) => m.name), who))
+        return
+      }
     }
     // (opened only in the shop's hours (16:30 to 04:30, the owner's): ready before, it waits for them)
     if (mix.ok && sellable(d) && inHours(getClock().minute)) {
