@@ -20,7 +20,7 @@ export const CIRCLE_OF: Record<GuestKind, Circle | null> = {
   // (the university's, the maid café's part-timers among them)
   collegeStudent: 'campus', maidCoser: 'campus',
   // (the street's own: the regular uncle, the old folk, the mothers, the lady in yukata from round the corner)
-  uncle: 'neighbours', grandpa: 'neighbours', grandma: 'neighbours', housewife: 'neighbours', yukataLady: 'neighbours',
+  uncle: 'neighbours', grandpa: 'neighbours', grandma: 'neighbours', ama: 'neighbours', housewife: 'neighbours', yukataLady: 'neighbours',
   // (the night's trades, who meet at the same late hours: off a shift, on a break, off the stage)
   nurse: 'night', taxiDriver: 'night', constructionWorker: 'night', marketWorker: 'night', offShiftChef: 'night', bandman: 'night',
   // (the rough lot and the gyaru they hang about with)
