@@ -77,6 +77,10 @@ export function addCharring(mat: THREE.MeshToonMaterial, looks: Looks, bites: Bi
         float blotch = uHasMap > 0.5 ? charNoise(vMapUv * 6.0 + 2.7) * 0.6 + charNoise(vMapUv * 17.0 + 5.1) * 0.4 : 0.5;
         float brown = smoothstep(0.3, 1.0, cook) * mix(smoothstep(0.35, 0.7, blotch), 1.0, smoothstep(0.55, 1.0, cook));
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.95, 0.7, 0.42) + vec3(0.05, 0.025, 0.0), brown * 0.62);
+        // (item 1556, the owner's 「食物看起來都太瘦小，我要在3D上看起來很飽滿好吃」) its edges toasted deeper than its middle: a rounded piece's
+        // flank darkening off toward its outline as it browns, what reads at a glance as plump and crisp-edged (raw, as it was)
+        float rimT = 1.0 - abs(normalize(vNormal).z);
+        diffuseColor.rgb *= mix(vec3(1.0), vec3(0.8, 0.67, 0.55), smoothstep(0.35, 1.0, rimT) * brown * 0.75);
         // its skin's little blisters, darker, from three quarters done
         if (uHasMap > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.26, 0.14, 0.07),
           smoothstep(0.74, 0.82, charNoise(vMapUv * 34.0 + 9.0)) * smoothstep(0.7, 1.15, cook) * 0.5);
@@ -115,9 +119,13 @@ export function addCharring(mat: THREE.MeshToonMaterial, looks: Looks, bites: Bi
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.99, 0.95, 0.84), milk * min(1.0, uMilk * 2.0));
         }`)
       .replace('#include <opaque_fragment>', /* glsl */ `{
-          // (item 473) its fat's shine as it cooks: a soft light on it from over the cook's shoulder, gone as it dries and chars
-          float gl = pow(max(dot(normalize(vNormal), normalize(vec3(0.3, 0.75, 0.6))), 0.0), 26.0);
-          outgoingLight += vec3(1.0, 0.94, 0.82) * gl * uOil * 0.5;
+          // (item 473) its fat's shine as it cooks: a soft light on it from over the cook's shoulder, gone as it dries and chars. (Item 1556)
+          // a glaze of tare or miso shines as well; the shine tighter and brighter at its middle (pow 26 → 40, 0.5 → up to 0.95), broken
+          // up along the blistered skin's own patches (charN), so it glints off a glaze rather than lighting a flat face pale (a wide glow
+          // round it was tried: a cube's whole top face went pale)
+          float nl = max(dot(normalize(vNormal), normalize(vec3(0.3, 0.75, 0.6))), 0.0);
+          float wet = min(1.0, uOil + 0.6 * uSoy + 0.4 * uMiso);
+          outgoingLight += vec3(1.0, 0.94, 0.82) * pow(nl, 40.0) * (0.45 + 0.5 * smoothstep(0.4, 0.75, charN)) * wet;
         }
         #include <opaque_fragment>`))
   }

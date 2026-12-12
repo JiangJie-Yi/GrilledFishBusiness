@@ -1,5 +1,7 @@
 // (first of all, in development: every texture and shape noted as it's made, to let go of what a hot update leaves behind)
 import '@/scene/render/gpuSweep'
+// (in development: the React roots drei's <Html> makes and takes down unseen under StrictMode, not kept for good by React Refresh: item 1570)
+import '@/app/refreshRoots'
 // (the site's models and pictures fetched anew as they change: each one's address with its content's hash, item 478)
 import '@/scene/render/assetVersions'
 // (and a phone fetches none of the 3D shop: it draws it flat)
