@@ -2153,7 +2153,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     }
     const pass = b.row >= 0 ? passAt(b.row, b.rice ? 'rice' : 'soup') : b.from
     if (pass && b.up < 1) {
-      const k = b.up * b.up * (3 - 2 * b.up)
+      // (item 1603: one filled in their own hands left where it was filled till their hands are on it (GRAB), then up with them)
+      const u = b.from ? bowlLift(b.up) : b.up, k = u * u * (3 - 2 * u)
       out.lerpVectors(pass, out, k)
       out.y += Math.sin(Math.PI * k) * (b.from ? 0.015 : 0.04)
     }
@@ -10277,8 +10278,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const mine = passQ.current.filter((b) => b.server === wi)
         if (!mine.length) go(kitchenRoute(homeOf(wi).at, w.pos), 'back')
         else {
-          for (const b of mine) b.up = Math.min(1, w.t / BOWL_UP_S)
-          if (w.t >= BOWL_UP_S) {
+          // (item 1603: one filled in their own hands: their hands onto it first (GRAB_S), then up with it over BOWL_UP_S)
+          const len = mine.some((b) => b.from) ? GRAB_S + BOWL_UP_S : BOWL_UP_S
+          for (const b of mine) b.up = Math.min(1, w.t / len)
+          if (w.t >= len) {
             // (on the tray: back across the kitchen to their place, out through their gate, along the aisle and in beside the first customer)
             go(outWay(wi, w.pos, mine[0].seat), 'bowlGo')
           }
@@ -11743,16 +11746,21 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // up to it, taking it up and setting it down at the place, both at its sides up its walls (HAND_GRIP_UP: the hands' bottoms over the
         // counter's top it stands on), set down with both hands; the left under it only as they walk with it, slid under in the way's first
         // HAND_IN (down its side, then in under it) and out again in its last: the hands are as big as the bowl, and one under it as it was
-        // taken up or set down was in the counter's top. Filled in their own hands (b.from): under it from the first)
+        // taken up or set down was in the counter's top. Filled in their own hands (b.from): the same, their hands onto it first (item 1603))
         HAND_RT.set(Math.cos(yaw), 0, -Math.sin(yaw))
         const walked = w.phase === 'bowlGo' ? rampedAlong(w.t, w.len) : 0
-        const held = w.phase === 'bowlGo' ? Math.min(b.from ? 1 : THREE.MathUtils.smoothstep(walked, 0, HAND_IN), THREE.MathUtils.smoothstep(w.len - walked, 0, HAND_IN))
-          : w.phase === 'bowlUp' && b.from ? 1 : 0
+        const held = w.phase === 'bowlGo' ? Math.min(THREE.MathUtils.smoothstep(walked, 0, HAND_IN), THREE.MathUtils.smoothstep(w.len - walked, 0, HAND_IN)) : 0
         const down = THREE.MathUtils.smoothstep(held, 0, 0.5), under = THREE.MathUtils.smoothstep(held, 0.5, 1)
         f.localToWorld(H2.left.copy(at).addScaledVector(HAND_RT, -HAND_SIDE + (HAND_SIDE - 0.006) * under).setY(at.y + HAND_GRIP_UP - (HAND_GRIP_UP + HAND_UNDER) * down))
         f.localToWorld(H2.right.copy(at).addScaledVector(HAND_RT, HAND_SIDE).setY(at.y + HAND_GRIP_UP + (HAND_SIDE_UP - HAND_GRIP_UP) * held))
         const up = b.up * b.up * (3 - 2 * b.up)
-        if (b.from && b.up < 1) { H2.left.lerpVectors(HAND_BOWL_FROM[wi].left, H2.left, up); H2.right.lerpVectors(HAND_BOWL_FROM[wi].right, H2.right, up) }
+        // (item 1603: from where they were as they filled it (the left steadying it at its rim, the right on the cooker's lid or the ladle)
+        // onto its sides where it stands, before it's taken up: the left was eased from the rim to under it as it rose, the bowl coming up out
+        // of their hands, the left 5 cm over its rim a third of the way)
+        if (b.from && b.up < GRAB) {
+          const g = THREE.MathUtils.smoothstep(b.up, 0, GRAB)
+          H2.left.lerpVectors(HAND_BOWL_FROM[wi].left, H2.left, g); H2.right.lerpVectors(HAND_BOWL_FROM[wi].right, H2.right, g)
+        }
         handLean = w.phase === 'bowlSet' ? BOWL_LEAN * Math.sin(Math.PI * b.down) : w.phase === 'bowlUp' ? (b.from ? 0 : BOWL_LEAN * (1 - up))
           : w.phase === 'toBowlPass' ? BOWL_LEAN * Math.min(1, Math.max(0, 1 - toPass / BOWL_AHEAD)) : 0
         return true
@@ -13524,6 +13532,11 @@ const HAND_GRIP_UP = 0.048, HAND_IN = 0.5
 const HAND_BOWL_HANDS = [0, 1, 2, 3].map(() => ({ left: new THREE.Vector3(), right: new THREE.Vector3() }))
 /** (item 1595) where the hands were at the cooker or the pot (the world's) as the one who filled it took it up from there: eased from */
 const HAND_BOWL_FROM = [0, 1, 2, 3].map(() => ({ left: new THREE.Vector3(), right: new THREE.Vector3() }))
+/** (item 1603) a bowl filled in their own hands: how long their hands take to come onto its sides where it was filled (game seconds), before
+ * it's taken up over BOWL_UP_S; the share of the whole of its taking up that is (its `up`); and how far up it is at an `up` */
+const GRAB_S = 0.2
+const GRAB = GRAB_S / (GRAB_S + BOWL_UP_S)
+const bowlLift = (up: number) => Math.max(0, (up - GRAB) / (1 - GRAB))
 /** (item 1595) the phases a server taking a single bowl out is going for it or has it in their hands, the tray put by; and scratch */
 const HAND_BOWL_PHASES = new Set(['toBowlPass', 'bowlUp', 'bowlGo', 'bowlSet'])
 const HAND_RT = new THREE.Vector3(), HAND_BOWL_AT = new THREE.Vector3()
