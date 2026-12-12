@@ -25,6 +25,8 @@ const CAP = 64
 const BLOB_UP = 0.008
 /** where each shadow is: an unseen group in its place, as its quad was (its own frame: lying flat, just off the floor, its size) */
 const ANCHORS = new Set<THREE.Object3D>()
+/** (item 1585) a shadow drawn smaller than its place has it: its `userData.k` (scratch for it) */
+const SHRUNK = new THREE.Matrix4(), SHRINK = new THREE.Vector3()
 // (their program made with the page's, not as the first is drawn: one drawn as instances is a program of its own)
 if (typeof document !== 'undefined') warmLater(new THREE.InstancedMesh(GEO, MAT, 1))
 
@@ -104,9 +106,14 @@ export const BlobShadows = memo(function BlobShadows() {
       for (const m of meshes.values()) m.count = 0
       for (const g of ANCHORS) {
         if (!shownIn(g, scene)) continue
+        // (item 1585: one fading out at the ground's edge, or in from it, smaller with them (its `k`, set by their walk: 1 whole); none at
+        // nothing, so no shadow's left on the ground's edge under nobody)
+        const k = (g.userData.k as number | undefined) ?? 1
+        if (k <= 0) continue
         const m = meshFor(g.layers.mask)
         if (m.count >= CAP) continue
-        m.setMatrixAt(m.count++, g.matrixWorld)
+        if (k < 1) m.setMatrixAt(m.count++, SHRUNK.copy(g.matrixWorld).scale(SHRINK.set(k, k, 1)))
+        else m.setMatrixAt(m.count++, g.matrixWorld)
       }
       for (const m of meshes.values()) m.instanceMatrix.needsUpdate = true
     }

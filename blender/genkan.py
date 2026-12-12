@@ -1,11 +1,11 @@
-"""The entrance's lantern and curtain, in finer shape (their pictures, the shop's name and crest, are still painted by the game):
+"""The entrance's curtain, in finer shape (its picture, the shop's name and crest, is still painted by the game):
 
-- chochin.glb, node "Chochin": a long paper lantern (長提灯) 62 cm tall, nearly a cylinder (ChochinSkin, UVs once round it, bottom to top;
-  its ribs painted by the game), black lacquered caps top and bottom each with a gold band, a cord loop to hang it by. Its middle at the
-  origin.
 - noren.glb, node "Noren": the curtain's lacquered rod with brass end caps (NorenRod), and three cloth panels (NorenPanel0..2), each hung from its
   top edge at its own origin (the game swings them about it), soft folds running down it and growing toward the hem, a turned hem, and the cloth
   tabs (乳) looping over the rod. Each panel's UVs 0..1 over it.
+
+(The long paper lanterns (長提灯, chochin.glb) it made too were taken away with the door's other lanterns, item 1590: the owner's
+「燈籠都拿掉，除了魚燈改放中間」.)
 
 Run:
     blender -b --factory-startup --python blender/genkan.py -- <project path>
@@ -66,47 +66,6 @@ def grid_mesh(name, nu, nv, at):
     o = bpy.data.objects.new(name, me)
     bpy.context.collection.objects.link(o)
     return o
-
-
-def lantern():
-    """a long lantern (長提灯): a tall paper cylinder barely swelling at its middle, 62 cm tall and 23 across, black lacquered caps top and
-    bottom each with a gold band, a cord loop over the top. Its ribs and their shading are painted (the game's picture), not modelled: a
-    smooth body of few faces"""
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    M = {"paper": pbr("ChochinPaper", lin("#e03a2c"), rough=0.8), "lacquer": pbr("ChochinLacquer", lin("#140a06"), rough=0.3, coat=0.5),
-         "gold": pbr("ChochinGold", lin("#d6a84a"), rough=0.3, metal=1.0), "red": pbr("ChochinTassel", lin("#b8241a"), rough=0.7)}
-    parts = []
-    H, R = 0.62, 0.115
-
-    def skin(u, v):
-        # (its rows drawn closer toward the caps, where it curves, and wider across its straight middle)
-        v = 0.5 - 0.5 * math.cos(math.pi * v)
-        y = v * H - H / 2
-        # (nearly straight, swelling a little at its middle, drawn in a touch toward each cap)
-        r = R * (0.84 + 0.16 * math.sin(math.pi * v) ** 0.45)
-        a = 2 * math.pi * u
-        # (the picture turned to read upright from outside: glTF's textures run top-down)
-        return P(r * math.cos(a), y, r * math.sin(a)), (1 - u, 1 - v)
-    # (16 round and 8 down: smooth shading carries the curve; 24 by 10 before, 32 by 16 before that)
-    fin(grid_mesh("ChochinSkin", 16, 8, skin), "ChochinSkin", M["paper"], parts)
-    for sd, y in ((1, H / 2 + 0.006), (-1, -H / 2 - 0.006)):
-        bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=R * 0.86, depth=0.045, location=P(0, y, 0))
-        c = active()
-        bv = c.modifiers.new("b", "BEVEL"); bv.width = 0.005; bv.segments = 1
-        bpy.ops.object.modifier_apply(modifier="b")
-        fin(c, f"ChochinCap{'Top' if sd > 0 else 'Bottom'}", M["lacquer"], parts)
-        bpy.ops.mesh.primitive_torus_add(major_radius=R * 0.87, minor_radius=0.003, major_segments=16, minor_segments=3, location=P(0, y - sd * 0.014, 0))
-        fin(active(), f"ChochinBand{'Top' if sd > 0 else 'Bottom'}", M["gold"], parts)
-    # (the cord loop over the top cap)
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.026, minor_radius=0.0025, major_segments=8, minor_segments=4, location=P(0, H / 2 + 0.05, 0),
-                                     rotation=(math.pi / 2, 0, 0))
-    fin(active(), "ChochinBail", M["gold"], parts)
-    root = bpy.data.objects.new("Chochin", None)
-    bpy.context.collection.objects.link(root)
-    for o in parts:
-        o.parent = root
-    export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "chochin.glb"), os.path.join(PROJECT, "blender", "chochin.blend"), None)
-    print("CHOCHIN_DONE", sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in parts))
 
 
 def noren():
@@ -172,9 +131,4 @@ def noren():
     print("NOREN_DONE", sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in parts))
 
 
-# (each made on its own when asked: GENKAN_ONLY=lantern makes the lanterns alone, leaving the noren's file as it is)
-ONLY = os.environ.get("GENKAN_ONLY", "lantern,noren")
-if "lantern" in ONLY:
-    lantern()
-if "noren" in ONLY:
-    noren()
+noren()

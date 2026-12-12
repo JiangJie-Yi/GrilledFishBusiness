@@ -2,6 +2,7 @@
 import { useState, useRef, useCallback, useEffect, useMemo } from 'react'
 import { useClock, getClock, setClock } from '@/ui/kit/clockStore'
 import { phoneClear } from '@/ui/kit/phoneStore'
+import { ticketsClear } from '@/ui/kit/ticketStore'
 import { isLate, hoursText } from '@/game/world/hours'
 import { PREP_AT, gameMinutes } from '@/app/timing'
 import { restPerHour, type Role } from '@/data/staff'
@@ -143,8 +144,9 @@ export function useShopDay(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
       rentPaid.current = Math.max(rentPaid.current, getClock().day)
     }
     SHOP.day++
-    // (item 1403: and the shop's phone's list of orders)
+    // (item 1403: and the shop's phone's list of orders; item 1539: the kitchen's tickets, yesterday's left on its rail)
     phoneClear()
+    ticketsClear()
     // (the day's log begun afresh (the owner's: a day's worth of it))
     setChat([])
     chatPinned.current = true

@@ -27,6 +27,7 @@ import { getClock } from '@/ui/kit/clockStore'
 import { RAIN_NOW } from './shopFront'
 import { GRANITE_TILE, graniteDetail } from './castleWall'
 import { skyNow } from '@/shops/grill/dining/ambient'
+import { GROUND_AREA } from './onGround'
 
 // (item 1524: the earth's and the gravel's levels are in fixedSizes, which imports nothing; handed on from here as they were)
 export { EARTH_Y, GRAVEL_Y }
@@ -977,10 +978,18 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
     const area = puddles.reduce((t, q) => t + q.r * q.r * q.long, 0)
     // (item 1341: each one's water where it stands as full as it's laid (WATER_GROUND), one kept for each)
     const water: PuddleWater[] = puddles.map(() => ({ x: 0, z: 0, hx: 0, hz: 0, turn: 0 }))
-    return { gravel, stones, tufts, tex, earthMat, earth, side, ex: (X0 + X1) / 2, ez: (Z0 + Z1) / 2, puddles, area, water, walkable }
+    return { gravel, stones, tufts, tex, earthMat, earth, side, ex: (X0 + X1) / 2, ez: (Z0 + Z1) / 2, puddles, area, water, walkable, sq }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
   useEffect(() => () => { if (!made) return; made.gravel.dispose(); made.stones.dispose(); made.tex.dispose(); made.earthMat.dispose(); made.earth.dispose(); made.side.dispose() }, [made])
+  // (item 1585) the earth's square as it's laid and the group it's laid in, for those walking on it to be kept to it (guestbar/onGround:
+  // nobody drawn off it)
+  const laid = useRef<THREE.Group>(null)
+  useEffect(() => {
+    const frame = laid.current
+    GROUND_AREA.sq = made?.sq ?? null; GROUND_AREA.round = EARTH_ROUND; GROUND_AREA.frame = frame
+    return () => { if (GROUND_AREA.frame === frame) { GROUND_AREA.sq = null; GROUND_AREA.frame = null } }
+  }, [made])
   // (item 1292) where its tufts stand, for the plate put down out there to keep clear of them
   useEffect(() => {
     TUFT_ROOTS.length = 0
@@ -1120,7 +1129,7 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
   })
   if (!made) return null
   return (
-    <group name="shop-ground-all">
+    <group name="shop-ground-all" ref={laid}>
       <mesh name="shop-ground" geometry={made.earth} material={made.earthMat} position={[made.ex, EARTH_Y, made.ez]} rotation-x={-Math.PI / 2}
         renderOrder={-2} receiveShadow raycast={() => null} />
       <mesh name="shop-gravel" geometry={made.gravel} material={GRAVEL_MAT} receiveShadow raycast={() => null} />

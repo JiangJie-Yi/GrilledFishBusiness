@@ -16,6 +16,8 @@ export type Visit = { id: number; taste: number | null; waited: number; walkedOu
 export const GRIPE_COST: Record<Gripe, number> = { wait: 12, tissue: 8, toilet: 10, dark: 18, sick: 35, nothing: 25, receipt: 6, dear: 20, warm: 7, pest: 30 }
 /** how long a wait for the first piece is taken in good part (seconds); after that, a point off every six seconds, up to twenty */
 export const WAIT_OK = 90
+/** waited longer than this for their first piece, it's a gripe of its own as well (Roasting adds it as they go; item 1560's faces too) */
+export const WAIT_GRIPE_AT = 180
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
 /** how satisfied a visit left them (0..100): the food (or, with none eaten, little), less the wait and each upset once; walked out, a

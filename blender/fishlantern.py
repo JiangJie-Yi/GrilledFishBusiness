@@ -1,9 +1,10 @@
-"""The fish lantern by the door (the owner's, after their photograph of one: a round paper lantern with a fish lantern hung under it on a
-short chain): one model, hung from the ring on its top (the origin, the ring's top; everything hangs below it, y down).
+"""The fish lantern (the owner's, after their photograph of one; item 1590, the owner's 「燈籠都拿掉，除了魚燈改放中間，然後另外把魚加到門兩
+旁」: the round paper lantern it hung under taken away with the door's other lanterns, the fish alone, three of them: one under the swept-up
+eave over the door, one either side of it under a little roof of its own, blender/fishroof.py): one model, hung from the ring on its top
+(the origin, the ring's top; everything hangs below it, y down).
 
-- "FishLanternTop": the round paper lantern (丸提灯), a little squat, its paper ("FishLanternTopPaper", lettered and lit by the game: u
-  round it, reading left to right from the front, v from its top down) between two black-lacquered caps ("FishLanternLacquer"), an iron ring on top and a loop under it.
-- "FishLanternChain": four iron links from that loop down to the fish's head.
+- "FishLanternChain": the iron eye it hangs by (screwed up into what it hangs from), a link from it down to the loop on the fish's head;
+  some 3 px on the screen, so as few faces as hold its shape (92 tris: scripts/mesh-audit.mjs's 100 for a small mesh).
 - "FishLanternBody": the fish, hung head up: turned along its length, blunt-headed and full in the shoulder, narrowing to the root of its
   tail, a little flattened front to back. Its paper ("FishLanternPaper", painted and lit by the game: u round it, 0 at its right side,
   0.75 the middle of its front (+z), v from its head (0) to its tail (1)).
@@ -93,12 +94,13 @@ def lathe(name, prof, segs, mat, flat=1.0, u0=0.0):
     return o
 
 
-def torus(name, at, R, r, mat, turn=0.0, stretch=1.0, segs=12, sides=6):
-    """a ring (a chain's link if stretched): its middle at `at`, upright, facing z, turned `turn` round the vertical"""
+def torus(name, at, R, r, mat, turn=0.0, stretch=1.0, segs=12, sides=6, phase=0.0):
+    """a ring (a chain's link if stretched): its middle at `at`, upright, facing z, turned `turn` round the vertical; `phase` turns its
+    corners round it (pi/2: a corner at its top and its foot, where what it hangs from or holds bears on it)"""
     bm = bmesh.new()
     vs = []
     for i in range(segs):
-        a = 2 * math.pi * i / segs
+        a = 2 * math.pi * i / segs + phase
         row = []
         for j in range(sides):
             b = 2 * math.pi * j / sides
@@ -117,65 +119,46 @@ def torus(name, at, R, r, mat, turn=0.0, stretch=1.0, segs=12, sides=6):
     return o
 
 
-def cap(name, y0, y1, r, mat, segs=16):
-    """a short lacquered cylinder between heights y0 and y1, closed"""
-    bm = bmesh.new()
-    bot = [bm.verts.new(P(r * math.cos(2 * math.pi * k / segs), y0, r * math.sin(2 * math.pi * k / segs))) for k in range(segs)]
-    top = [bm.verts.new(P(r * math.cos(2 * math.pi * k / segs), y1, r * math.sin(2 * math.pi * k / segs))) for k in range(segs)]
-    for k in range(segs):
-        bm.faces.new((bot[k], bot[(k + 1) % segs], top[(k + 1) % segs], top[k]))
-    bm.faces.new(list(reversed(bot)))
-    bm.faces.new(top)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    # (its edges eased a touch)
-    o = mesh_obj(name, bm)
-    o.data.materials.append(mat)
-    bev = o.modifiers.new("ease", "BEVEL")
-    bev.width = 0.003
-    bev.segments = 2
-    bev.limit_method = "ANGLE"
-    return o
-
-
 M = {
-    "top": pbr("FishLanternTopPaper", (0.98, 0.95, 0.88), rough=0.8),
     "body": pbr("FishLanternPaper", (0.25, 0.32, 0.58), rough=0.8),
     "fin": pbr("FishLanternFinPaper", (0.3, 0.38, 0.62), rough=0.8),
-    "lacquer": pbr("FishLanternLacquer", (0.05, 0.04, 0.035), rough=0.35, coat=0.6),
     "iron": pbr("FishLanternIron", (0.12, 0.11, 0.1), rough=0.5, metal=0.8),
 }
 parts = []
 
 # =====================================================================
-# The round lantern
+# The ring it hangs by, and the chain
 # =====================================================================
-A, B = 0.135, 0.125                     # (its belly's radius, its half height were it whole)
-PHI = math.acos(0.062 / A)              # (where the caps take it)
-YC = -0.05 - B * math.sin(PHI)          # (its middle: its paper's top just inside the top cap)
-prof = []
-N = 8
-for i in range(N + 1):
-    f = -PHI + 2 * PHI * i / N
-    prof.append((A * math.cos(f), YC + B * math.sin(f), 1 - i / N))
-# (eight bands and fourteen round, smooth shaded: its letters are the game's picture; 12 x 20 before)
-parts.append(lathe("FishLanternTopPaper", prof, 14, M["top"]))
-TOP_Y = YC + B * math.sin(PHI)
-BOT_Y = YC - B * math.sin(PHI)
-parts.append(cap("FishLanternCapTop", TOP_Y - 0.008, TOP_Y + 0.018, 0.066, M["lacquer"], segs=12))
-parts.append(cap("FishLanternCapFoot", BOT_Y - 0.018, BOT_Y + 0.008, 0.066, M["lacquer"], segs=12))
-parts.append(torus("FishLanternRing", (0, -0.016, 0), 0.013, 0.003, M["iron"], segs=8, sides=4))
-LOOP_Y = BOT_Y - 0.018 - 0.012
-parts.append(torus("FishLanternLoop", (0, LOOP_Y, 0), 0.009, 0.0025, M["iron"], segs=8, sides=4))
+# (item 1590: the round lantern it hung under gone, the chain hangs straight from the ring at the top: an eye screwed up into whatever it
+# hangs from (a rafter, an arm), its shank going up 1.2 cm into the wood from the origin, the ring's top (its ends inside the wood and the
+# ring: left open); the ring turned a quarter (it faces the fish's side, the street's way as the game turns it), a corner at its top on the
+# shank; then one link through it, square to it, its foot through the loop on the fish's head. A chain's some 3 px on the screen: three
+# links and rounder rings were 368 tris, mesh-audit's small mesh over its 100)
+shank = bmesh.new()
+bmesh.ops.create_cone(shank, cap_ends=False, segments=4, radius1=0.0026, radius2=0.0026, depth=0.016)
+for v in shank.verts:
+    v.co.z += 0.016 / 2 - 0.004
+mesh_shank = mesh_obj("FishLanternShank", shank, smooth=False)
+mesh_shank.data.materials.append(M["iron"])
+parts.append(mesh_shank)
+RING_R, RING_W = 0.013, 0.003
+LR, LW, LS = 0.0075, 0.0022, 1.8
+LOOP_R, LOOP_W = 0.006, 0.002
 
-# =====================================================================
-# The chain
-# =====================================================================
-LINK = 0.022
-y = LOOP_Y - 0.009 - LINK / 2 + 0.004
-for k in range(4):
-    parts.append(torus(f"FishLanternLink{k}", (0, y, 0), 0.0075, 0.0022, M["iron"], turn=(math.pi / 2) * ((k + 1) % 2), stretch=1.5, segs=8, sides=4))
-    y -= LINK - 0.004
-HEAD_Y = y + LINK / 2 - 0.002
+
+def inside(R, r, stretch=1.0):
+    """how far a three-sided ring's inside is from its middle at its top and foot (its wire's inner face, R - r/2 out)"""
+    return stretch * (R - r / 2)
+
+
+# (each hangs on the one above: its inside top on the inside of the other's foot)
+ring_y = -RING_R - RING_W
+parts.append(torus("FishLanternRing", (0, ring_y, 0), RING_R, RING_W, M["iron"], turn=math.pi / 2, segs=6, sides=3, phase=math.pi / 2))
+link_y = ring_y - inside(RING_R, RING_W) - inside(LR, LW, LS)
+parts.append(torus("FishLanternLink", (0, link_y, 0), LR, LW, M["iron"], stretch=LS, segs=4, sides=3, phase=math.pi / 2))
+loop_y = link_y - inside(LR, LW, LS) - inside(LOOP_R, LOOP_W)
+# (the loop's middle 4 mm over the fish's head)
+HEAD_Y = loop_y - 0.004
 
 # =====================================================================
 # The fish
@@ -200,8 +183,8 @@ def y_at(t):
 
 prof = [(r, y_at(t), t) for t, r in RT]
 parts.append(lathe("FishLanternBody", prof, 16, M["body"], flat=FLAT))
-# (a little loop on its head the chain's last link holds)
-parts.append(torus("FishLanternHeadLoop", (0, HEAD_Y + 0.004, 0), 0.006, 0.002, M["iron"], turn=math.pi / 2, segs=10, sides=5))
+# (a little loop on its head the chain's link holds)
+parts.append(torus("FishLanternHeadLoop", (0, loop_y, 0), LOOP_R, LOOP_W, M["iron"], turn=math.pi / 2, segs=4, sides=3, phase=math.pi / 2))
 
 
 def fin(name_parts, t0, t1, reach, droop, spread, side, cup=0.012, nu=4, nv=5, scallop=0.0):
@@ -283,7 +266,7 @@ fins_obj = bpy.context.view_layer.objects.active
 fins_obj.name = "FishLanternFins"
 parts.append(fins_obj)
 
-# (the links, rings and loops one iron mesh; the caps one lacquer one)
+# (the eye, the link and the loop on its head one iron mesh)
 def joined(name, objs):
     bpy.ops.object.select_all(action="DESELECT")
     for o in objs:
@@ -296,14 +279,8 @@ def joined(name, objs):
 
 
 iron = [o for o in parts if o.data.materials[0] is M["iron"]]
-lac = [o for o in parts if o.data.materials[0] is M["lacquer"]]
-for o in lac:
-    bpy.context.view_layer.objects.active = o
-    bpy.ops.object.select_all(action="DESELECT")
-    o.select_set(True)
-    bpy.ops.object.modifier_apply(modifier="ease")
-rest = [o for o in parts if o not in iron and o not in lac]
-parts = rest + [joined("FishLanternChain", iron), joined("FishLanternCaps", lac)]
+rest = [o for o in parts if o not in iron]
+parts = rest + [joined("FishLanternChain", iron)]
 
 root = bpy.data.objects.new("FishLantern", None)
 bpy.context.collection.objects.link(root)
@@ -316,7 +293,7 @@ if PREVIEW:
     cam = bpy.data.objects.new("PreviewCam", bpy.data.cameras.new("PreviewCam"))
     bpy.context.collection.objects.link(cam)
     cam.location = P(0.45, -0.55, 2.3)
-    d = P(0, -0.56, 0) - cam.location
+    d = P(0, -0.4, 0) - cam.location
     world = bpy.data.worlds.new("W")
     world.color = (0.5, 0.5, 0.52)
     bpy.context.scene.world = world
