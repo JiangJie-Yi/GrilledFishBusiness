@@ -44,6 +44,7 @@ import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { crewAnswer, crewEcho, crewPraised } from '@/shops/grill/staff/crewTalk'
 import { sideChance } from '@/game/kitchen/sides'
 import { ateAll, eatenAfter, gaveUpOnNext, holdsOn, overstayed, seenState } from '@/game/guests/stay'
+import { CHOP_HOLDS, chopsMoving } from '@/game/guests/chopHold'
 import { RICE_SIDE, riceName } from '@/data/sides'
 import { SOUP_SERVE_S, SOUP_SIDE, soupReady, takeBowl } from '@/game/kitchen/soup'
 import { SAKE_SERVE_S, SAKE_SIDE, SAKE_WAIT_S } from '@/game/kitchen/sakeStand'
@@ -83,7 +84,7 @@ import { crewWord, echoAfter, guestBreath, guestPace } from '@/game/world/speech
 import { askMotion } from '@/game/guests/motion'
 import { doesCue, nodsToEcho } from '@/game/guests/motionCues'
 import { loadOf } from '@/game/staff/crewMood'
-import { FED, CARRIED_NODES, type ReadyPlate, ON_ITS_WAY, IN_HAND, EAT_PHASE, PLATE_FACES, SAY_SEATED, BOWLS, RICE_SEATS, SIDE_SALE, FIRE_TEND, SKEWERS, CHOPS_USED, CHOPS_OFF, SEAT_LEFT, SEATS_UNCLEARED, GRIPES, gripe, meterWater, SUPPLIES, SICK, PLATING, READY_SLOTS, PLATES_OUT, PLATER_OUT, HELPER_OUT, OWNER_GRILL, FETCHER, SEAT_STICKS, SEAT_BONES, WHOLE_FISH, ALONG, drinkFor, POINTER_HINT, PLATES_SET, SEATS_TAKEN, SERVICE, PANTRY, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, COOK_NOTCH, SOUS_NOTCH, seatTurn } from './bar'
+import { FED, SIDE_EATING, CARRIED_NODES, type ReadyPlate, ON_ITS_WAY, IN_HAND, EAT_PHASE, PLATE_FACES, SAY_SEATED, BOWLS, RICE_SEATS, SIDE_SALE, FIRE_TEND, SKEWERS, CHOPS_USED, CHOPS_OFF, SEAT_LEFT, SEATS_UNCLEARED, GRIPES, gripe, meterWater, SUPPLIES, SICK, PLATING, READY_SLOTS, PLATES_OUT, PLATER_OUT, HELPER_OUT, OWNER_GRILL, FETCHER, SEAT_STICKS, SEAT_BONES, WHOLE_FISH, ALONG, drinkFor, POINTER_HINT, PLATES_SET, SEATS_TAKEN, SERVICE, PANTRY, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, COOK_NOTCH, SOUS_NOTCH, seatTurn } from './bar'
 import { freshFactor, sickChance } from '@/game/stock/freshness'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { GAZE_AT, baseName, SIDE_LEAD, TURN_AT, TURN_S, STICK_AXIS, FIRE_SIDE, FIRE_INV, STICK_TURN, DONE_TINT, BURNT_TINT, CHAR_START, CHAR_FULL, FACE_CAMERA, SIPS, SOUP_TASTE, DISH_TASTE, FAN_GAIN, FAN_MAX, FAN_FADE, FAN_RISE, FAN_BURN, FIRE_FANNED_MAX, FAN_OVER_BURN, SIDE_EAT_S, FLIGHT_SECONDS, PIERCE_MS, LAY_DIR, STACK_DIR, ON_BOARD, ONE, PLATE_R, SLOT_GAP, PER_LAYER, PER_PLATE, ASH_GAIN, ASH_TINT, PLATE_STEP, DISH_TOP, BASKET_TOP, CONTAINER_TIP, BOWL_TOP, BOWL_R, FATTY, TRAY_REST, TRAY_SIDE, TRAY_OFF, TONG_LEN, TONG_REST_OUT, TONG_LIE, TONG_LIFT_S, TONG_BACK_S, TONG_WAIT_MS, type TongPhase, TONG_X, TONG_Y, TONG_Z, TONG_M, TONG_QR, TONG_QU, TONG_AT, TONG_REST_TIP, BONE_SCALE, BONES_TIP, BOWL_PUSH, BOWL_RIM, EDIT_PIECES, DRAG_PIECES, PLATE_TOP, EAT_SECONDS, GUEST_EAT_SECONDS, BITES_PER_PIECE, UP, ZERO, SIZZLE_AT, HAND_OFFSET, BUCKET_SCALE, BIN_R, ROD_WS, TRASH_R, TRASH_H, FLOOR_BUCKET, FLOOR_TRASH } from './roasting/tuning'
@@ -2861,6 +2862,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       const g = guests.current.find((x) => x.id === p.guest)
       if (g && g.orders.filter((o) => o === p.id).length > g.ate.filter((a) => a === p.id).length) FED.add(p.guest)
     }
+    // (item 1565: and those eating what was set at their place besides, for as long as it lasts them (sideUntil): drawn eating it; up to wipe
+    // their mouth once it's done, as they're kept here till then (ateAll))
+    SIDE_EATING.clear()
+    for (const g of guests.current) if (!g.takeout && g.seat >= 0 && (g.state === 'eating' || g.state === 'done') && !g.cleared && (g.sideUntil ?? 0) > now) SIDE_EATING.add(g.id)
     /** a customer's tokkuri: asked for the first time (SAKE.want: poured by hand at the sake station on the serving counter and carried out to
      * them on a server's tray, GuestBar3D, item 177); whether it's been set at their place now (SAKE.ready); with no station or nobody to pour
      * at it (SAKE.station false: a bar on its own), set at their place after SAKE_WAIT_S as it was */
@@ -5010,7 +5015,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         // (item 1530: a customer's at the bar not while they're off their stool, at the fridge or the toilet: it lies as it is till they're
         // back (it went on being bitten, a bite at a time, with nobody at it; game/guests/stay))
         const atBar = p.container === 'bar' && !p.byBoss
-        p.eat = eatenAfter(p.eat, dt, atBar ? GUEST_EAT_SECONDS / (SHOP.hurry ? 4 : 1) : EAT_SECONDS, atBar && p.guest >= 0 && SAY_SEATED.away(p.guest))
+        // (item 1565: nor while they're taking their chopsticks up off the rest or laying them down (game/guests/chopHold): a moment, the bite
+        // taken once they're in the hand)
+        p.eat = eatenAfter(p.eat, dt, atBar ? GUEST_EAT_SECONDS / (SHOP.hurry ? 4 : 1) : EAT_SECONDS, atBar && p.guest >= 0 && (SAY_SEATED.away(p.guest) || chopsMoving(CHOP_HOLDS.get(p.guest))))
         const phase = p.eat * BITES_PER_PIECE
         if (p.container === 'bar' && p.guest >= 0 && !p.byBoss) EAT_PHASE.set(p.guest, Math.max(EAT_PHASE.get(p.guest) ?? 0, phase))
         const wanted = Math.min(BITES_PER_PIECE, Math.floor(phase + 0.35))
