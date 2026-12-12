@@ -10,7 +10,7 @@
 export type Tri = { zh: string; ja: string; en: string }
 /** what's drawn by a line: one of the staff's emotes (scene/crewEmote's stickers), the customers' anger and steam, or a glyph of the game's */
 export type GuideIcon =
-  | 'alarm' | 'anger' | 'shy' | 'sparkle' | 'gloom' | 'sweat' | 'note'
+  | 'alarm' | 'anger' | 'shy' | 'sparkle' | 'gloom' | 'sweat' | 'note' | 'doze'
   | 'steam' | 'cross' | 'hop'
   | 'box' | 'person' | 'notes' | 'calendar' | 'refresh' | 'coin' | 'heart' | 'fast' | 'eye' | 'gamepad' | 'thumb' | 'receipt' | 'call' | 'drop' | 'bolt' | 'people' | 'list' | 'search' | 'globe' | 'tools' | 'ban' | 'undo'
 export type GuideLine = { icon: GuideIcon; head: Tri; text: Tri }
@@ -79,6 +79,8 @@ export const GAME_GUIDE: GuidePage[] = [
         text: t('加薪、員工聚餐，或跟朋友聊得開心，走路都輕快起來。', '昇給、食事会、仲間との楽しい会話。足取りも軽い。', 'A raise, a staff dinner, a good chat with a friend: a spring in their step.') },
       { icon: 'gloom', head: t('烏雲', 'どんより', 'Worn out'),
         text: t('累壞了，肩膀垂下、動作變慢。讓他休息，排班別超過 10 小時。', '疲れ切って肩が落ち、動きが遅い。休ませて、10時間を超えないシフトに。', 'Worn out: shoulders down, slower. Let them rest; keep shifts under 10 hours.') },
+      { icon: 'doze', head: t('打瞌睡', '居眠り', 'Dozing'),
+        text: t('累壞了又沒人看著（老闆不在附近、旁邊沒同事），站著或坐著就睡著，手上的工作也停了。老闆走近、點他、客人叫他或很大的聲響會把他嚇醒。', '疲れ切って誰も見ていない（店主も同僚も近くにいない）と、立ったまま、座ったまま居眠りして手が止まる。店主が近づく、クリック、客の呼び声、大きな物音で飛び起きる。', 'Worn out with no one watching (the boss and the others not near), they nod off where they stand or sit and their work stops. The boss coming, a click, a customer calling or a crash wakes them with a start.') },
       { icon: 'sweat', head: t('汗滴', '汗', 'Pressed'),
         text: t('店裡很忙，或剛被催促：身體往前傾、動作變快。', '店が忙しい、または急かされた。前のめりで手早くなる。', 'The shop\'s busy, or you just hurried them: leaning in, quicker.') },
       { icon: 'note', head: t('音符', '鼻歌', 'Humming'),
@@ -99,7 +101,9 @@ export const GAME_GUIDE: GuidePage[] = [
       { icon: 'hop', head: t('開心', '大喜び', 'Delighted'),
         text: t('菜一來，開心得跳一下。', '料理が来ると、うれしくて小さく跳ねる。', 'Their food comes: a little hop of delight.') },
       { icon: 'people', head: t('長凳等位', '長椅子で待つ', 'The bench'),
-        text: t('客滿時在玄關的長凳等，有空位會被叫去坐；等太久就走了。', '満席なら玄関の長椅子で待ち、空けば呼ばれる。待ちすぎると帰る。', 'Full, they wait on the entrance bench and are called to a free stool; too long, and they leave.') },
+        text: t('客滿時在玄關的長凳等，有空位會被叫去坐；等太久就走了。認識的人坐在一起會打招呼、聊天。', '満席なら玄関の長椅子で待ち、空けば呼ばれる。待ちすぎると帰る。知り合い同士なら挨拶しておしゃべり。', 'Full, they wait on the entrance bench and are called to a free stool; too long, and they leave. Two who know each other greet and chat.') },
+      { icon: 'doze', head: t('打瞌睡', '居眠り', 'Dozing'),
+        text: t('在長凳等太久，有些人會打瞌睡（深夜、喝過酒、累壞的上班族更容易）。叫到位子時會嚇一跳醒來；旁邊認識的人會推他一下。', '長椅子で待ちくたびれて居眠りする人も（深夜、飲んできた人、疲れた会社員ほど）。呼ばれると飛び起きる。隣の知り合いが起こしてくれることも。', 'Kept long on the bench, some nod off (late at night, after a drink, a worn-out office worker the likeliest). Called, they wake with a start; a friend beside them nudges them.') },
       { icon: 'drop', head: t('飲料與廁所', '飲み物とトイレ', 'Drinks, toilets'),
         text: t('會自己去冰箱拿飲料、去廁所、從抽屜拿衛生紙；記得補貨、補衛生紙。', '自分で冷蔵庫から飲み物、トイレへ、引き出しのティッシュも。補充を忘れずに。', 'They fetch drinks from the fridge, go to the toilet, take tissues from the drawer: keep them stocked.') },
     ],
