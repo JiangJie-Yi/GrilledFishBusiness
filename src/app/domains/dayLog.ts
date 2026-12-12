@@ -3,6 +3,7 @@ import { useState, useRef, useEffect } from 'react'
 import type { DaySummary as DaySum, DayRecord } from '@/game/money/daySummary'
 import { DAYS_KEY } from '@/app/keys'
 import { GAME_SPEED } from '@/scene/kit/speed'
+import { gameSpeed } from '@/game/world/pause'
 import { holdPacer } from '@/scene/render/FramePacer'
 import { setTip } from '@/scene/interact/hoverTip'
 import type { PanelsPart } from './panels'
@@ -27,7 +28,8 @@ export function useDayLog(viewCore: ViewCore, shopCore: ShopCore, panelsPart: Pa
   dayLogNow.current = dayLog
   // (dev: the books' days, to look at and to set (item 650's check: days running met, before the shop opens))
   useEffect(() => { if (import.meta.env.DEV) Object.assign(window, { __dayLog: { get: () => dayLogNow.current, set: (d: DayRecord[]) => setDayLog(d) } }) }, [])
-  useEffect(() => { GAME_SPEED.value = (editOn && ai) || daySum ? 0 : speed }, [speed, editOn, ai, daySum])
+  // (item 1552: the editor (G) stands the game still whether the shop's open or shut, game/world/pause)
+  useEffect(() => { GAME_SPEED.value = gameSpeed(speed, editOn, !!daySum) }, [speed, editOn, daySum])
   // (and the frame pacer doesn't judge for a while after any of these, or the view flown elsewhere: a moment of slow frames, figures built
   // and shaders compiled, no measure of the machine; it took the shop opening for a slow machine and drew the rest of the session coarse)
   useEffect(() => { holdPacer() }, [speed, editOn, ai, view])

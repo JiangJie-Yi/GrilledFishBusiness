@@ -7,6 +7,8 @@
 // Beat by beat (each one's start and end, s) and the shapes the hands and the bag go through, in the figure's own frame (x across it, y up
 // from its feet, z out before it). Pure rules: guestbar/stocker and GuestBar3D draw them.
 
+import type { Recyclable } from '@/game/service/bins'
+
 export type V3 = readonly [number, number, number]
 /** a point worked out into one given (each frame's own, made once by whoever draws it: nothing new made a frame) */
 export type Out3 = [number, number, number]
@@ -167,17 +169,88 @@ export function dropBag(from: V3, to: V3, k: number, out: Out3 = [0, 0, 0]): Out
 export const dropTime = (h: number) => Math.max(0.2, Math.min(0.45, Math.sqrt((2 * Math.max(0, h)) / 8)))
 
 // ---------------------------------------------------------------------------------------------------- the recycling sorted into its bins
-/** at each bin its things go in: stepped over from the last; his free hand to its lid's lip; the lid lifted with it; the bag tipped over
- * its mouth (that kind shaken out of it, each in turn, falling in); the lid let down; done */
-export const SORT = [['step', 0, 0.4], ['reach', 0.4, 0.65], ['lift', 0.65, 1.0], ['tip', 1.0, 1.75], ['shut', 1.75, 2.15], ['done', 2.15, 2.3]] as const satisfies Beats<string>
-export type SortBeat = (typeof SORT)[number][0]
-/** how far the bag's tipped through the tip (0 hanging .. 1 its neck down over the mouth): up over the first quarter, held while what's in it
- * falls out, back down over the last */
-export const tipOf = (k: number) => (k < 0.25 ? ease(k / 0.25) : k < 0.75 ? 1 : 1 - ease((k - 0.75) / 0.25))
-/** when the `i`th of `n` things shaken out (of the most shown, SHAKE_MAX) leaves the bag's neck, into the tip (k) */
-export const SHAKE_MAX = 3
-export const shakeAt = (i: number, n: number) => 0.3 + (0.4 * (i + 0.5)) / Math.max(1, Math.min(SHAKE_MAX, n))
-/** how long one takes to fall from the bag's neck into the bin (s) */
+/**
+ * (Item 1542, the owner's 「倒垃圾的細節分類動畫要做到」, again after items 1178 and 1381: the whole bag was tipped over each bin and that
+ * kind fell out of its neck, three at the most, 2.3 s a bin, so from above he only stood at the bins.) Sorted by hand, as it's done: at each
+ * bin the bag set down before him (its neck opened at the first), the bin's lid lifted, then one thing after another of what goes in it
+ * taken out of the bag and looked at, made ready (a PET bottle's cap twisted off and pocketed, the bottle squeezed flat; a can crushed; a
+ * glass bottle taken in both hands) and put in (the bottle and the can let go of over the mouth, the glass lowered in, never dropped); the
+ * lid let down; the bag taken up to the next bin, or after the last, the empty bag folded up and pocketed. A beat: its name, when it starts
+ * and ends (s, from the bin's own start), and which of the things it's for (0 on).
+ */
+export type SortBeat = 'step' | 'down' | 'open' | 'reach' | 'lift' | 'dip' | 'draw' | 'cap' | 'crush' | 'hold' | 'in' | 'lower' | 'shut' | 'up' | 'fold' | 'done'
+/** how long each beat takes at an easy pace (s): `can` a can's crush, `lower` a glass bottle's lowering in (longer than a let go `in`) */
+export const SORT_S = { step: 0.4, down: 0.45, open: 0.55, reach: 0.25, lift: 0.35, dip: 0.35, draw: 0.4, cap: 0.6, crush: 0.35, can: 0.4, hold: 0.25,
+  in: 0.35, lower: 0.55, shut: 0.4, up: 0.4, fold: 0.75, done: 0.15 } as const
+/** a thing's beats from drawn out of the bag to put in, by what it is */
+export const READY: Record<Recyclable, readonly (readonly [SortBeat, number])[]> = {
+  pet: [['cap', SORT_S.cap], ['crush', SORT_S.crush], ['in', SORT_S.in]],
+  can: [['crush', SORT_S.can], ['in', SORT_S.in]],
+  glass: [['hold', SORT_S.hold], ['lower', SORT_S.lower]],
+}
+/** a whole bag sorted takes about this at the most (s): more in it, its things handled quicker, but never quicker than SORT_QUICK of their easy
+ * pace (a full bag, 0.85 of it, a mix of the three: about 38 s at an easy pace; all cans, 31 of them heaped: 40 s, 0.79 of it) */
+export const SORT_LONG = 40, SORT_QUICK = 0.65
+/** one thing from its dip into the bag to in its bin at an easy pace (s) */
+export const oneOf = (k: Recyclable) => SORT_S.dip + SORT_S.draw + READY[k].reduce((a, [, d]) => a + d, 0)
+/** a bin's own beats round its things (s): stepped to, the bag set down (its neck opened at the first), the lid up and down, the bag up again
+ * (or folded, at the last) */
+const roundOf = (first: boolean, last: boolean) =>
+  SORT_S.step + SORT_S.down + (first ? SORT_S.open : 0) + SORT_S.reach + SORT_S.lift + SORT_S.shut + (last ? SORT_S.fold : SORT_S.up) + SORT_S.done
+/** how quick a bag's things are handled (of their easy pace): 1 if it's all sorted within SORT_LONG, else as quick as that takes, SORT_QUICK
+ * at the most; `things` by bin in the order he goes to them (bins' sortOut) */
+export function sortPace(things: readonly { into: Recyclable; n: number }[]): number {
+  let round = 0, items = 0
+  things.forEach((x, i) => { round += roundOf(i === 0, i === things.length - 1); items += x.n * oneOf(x.into) })
+  if (round + items <= SORT_LONG || items <= 0) return 1
+  return Math.max(SORT_QUICK, (SORT_LONG - round) / items)
+}
+/** one bin's beats: what goes in it, how many, whether it's the bag's first bin and its last, the things' pace (sortPace) */
+export function sortBeats(into: Recyclable, n: number, first: boolean, last: boolean, pace = 1): Beats<SortBeat> {
+  const out: Beat<SortBeat>[] = []
+  let t = 0
+  const add = (name: SortBeat, d: number, item?: number) => { out.push(item === undefined ? [name, t, t + d] : [name, t, t + d, item]); t += d }
+  add('step', SORT_S.step)
+  add('down', SORT_S.down)
+  if (first) add('open', SORT_S.open)
+  add('reach', SORT_S.reach)
+  add('lift', SORT_S.lift)
+  for (let i = 0; i < n; i++) {
+    add('dip', SORT_S.dip * pace, i)
+    add('draw', SORT_S.draw * pace, i)
+    for (const [name, d] of READY[into]) add(name, d * pace, i)
+  }
+  add('shut', SORT_S.shut)
+  if (last) add('fold', SORT_S.fold)
+  else add('up', SORT_S.up)
+  add('done', SORT_S.done)
+  return out
+}
+/** where a bin's sorting is at: the beat, how far through it, which thing it's for (-1 none), when it starts and ends */
+export type SortNow = { name: SortBeat; k: number; item: number; from: number; to: number }
+/** the beat under way at `t` (the last once it's past), into `out` (a frame's own, not a new one each frame) */
+export function sortAt(beats: Beats<SortBeat>, t: number, out: SortNow = { name: 'done', k: 1, item: -1, from: 0, to: 0 }): SortNow {
+  let b = beats[beats.length - 1]
+  for (const x of beats) if (t < x[2]) { b = x; break }
+  if (!b) { out.name = 'done'; out.k = 1; out.item = -1; out.from = 0; out.to = 0; return out }
+  out.name = b[0]; out.item = b[3] ?? -1; out.from = b[1]; out.to = b[2]
+  out.k = b[2] > b[1] ? Math.max(0, Math.min(1, (t - b[1]) / (b[2] - b[1]))) : 1
+  return out
+}
+/** how squashed a thing is through its crush (k): its height and its width (of its own), flattened as it's pressed and staying so: a PET
+ * bottle to about half its height, bulging a little; a can to under half, its sides pushed out; a glass bottle never */
+export function crushOf(k: Recyclable, at: number): { tall: number; wide: number } {
+  const e = ease(at)
+  if (k === 'pet') return { tall: 1 - 0.48 * e, wide: 1 + 0.14 * e }
+  if (k === 'can') return { tall: 1 - 0.6 * e, wide: 1 + 0.2 * e }
+  return { tall: 1, wide: 1 }
+}
+/** a PET bottle's cap through its beat (k): his other hand coming to it over the first fifth; turned off two and a half turns (radians, as a
+ * cap unscrews); lifted off its neck over the next tenth; then taken away to his pocket (`away` 0..1) */
+export function capOf(k: number): { turn: number; off: number; away: number } {
+  return { turn: 5 * Math.PI * ease((k - 0.2) / 0.5), off: ease((k - 0.7) / 0.1), away: ease((k - 0.8) / 0.2) }
+}
+/** how long something let go of above a bin's mouth takes to fall in (s), `h` its height over where it lands (his measure) */
 export const FALL_S = 0.32
 
 // ---------------------------------------------------------------------------------------------------- a new bag in
