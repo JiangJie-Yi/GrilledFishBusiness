@@ -222,6 +222,11 @@ const binFacing = (w: BinWays, which: BinKind): [number, number] => {
 }
 /** the stock keeper's figure (in the bar's frame, as the customers' are): they step round him as they do the servers (the owner's item 45) */
 export const STOCKER_FIG: { o: THREE.Object3D | null } = { o: null }
+/** (item 1510) his step aside, in the kitchen, for those of the staff coming at him or stood on his way (GuestBar3D's headOnStep, handed to
+ * him as the bar's drawn): the offset from where his way has him (`p`, the bar's frame) going `dir`, `d` along a way `len` long, `step`
+ * seconds of his walk since the frame before; null without the bar. BACK_GO the way he's going on his way back */
+export const STOCKER_STEP: { at: ((p: THREE.Vector3, dir: THREE.Vector3, d: number, len: number, step: number) => { readonly x: number; readonly z: number }) | null } = { at: null }
+const BACK_GO = new THREE.Vector3()
 // (he walks by his own frame loop: drawn again only if he or the room changes, not with every redraw of the bar)
 /** a washroom's paper towels or soap down to where they're topped up, with a spare in stock for it: the stock keeper goes round to it */
 const wcLow = (w: 'm' | 'f') => {
@@ -1011,11 +1016,16 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     /** along his way, out or back (back: the same way, walked from its end) */
     const walk = () => {
       s.d = Math.min(s.len, s.d + dt * 1.0)
-      const { p, dir } = alongPath(s.path, s.phase === 'back' ? s.len - s.d : s.d)
+      const back = s.phase === 'back'
+      const { p, dir } = alongPath(s.path, back ? s.len - s.d : s.d)
       // (item 1462: those stepping aside for him see him on round its corners)
-      onWay(g.current, s.path, s.phase === 'back' ? s.len - s.d : s.d, s.phase === 'back')
+      onWay(g.current, s.path, back ? s.len - s.d : s.d, back)
       s.pos.copy(p)
-      if (dir.x || dir.z) s.yaw = s.phase === 'back' ? Math.atan2(-dir.x, -dir.z) : Math.atan2(dir.x, dir.z)
+      // (item 1510: in the kitchen, stepped aside for the staff coming at him or stood on his way, as they do for one another: stepping
+      // aside for no one, he walked through a server stood at their place there)
+      const ho = STOCKER_STEP.at?.(p, back ? BACK_GO.copy(dir).negate() : dir, s.d, s.len, dt)
+      if (ho) { s.pos.x += ho.x; s.pos.z += ho.z }
+      if (dir.x || dir.z) s.yaw = back ? Math.atan2(-dir.x, -dir.z) : Math.atan2(dir.x, dir.z)
       return s.d >= s.len
     }
     const set = (path: THREE.Vector3[]) => { s.path = squeezed(path); s.len = pathLength(s.path); s.d = 0 }

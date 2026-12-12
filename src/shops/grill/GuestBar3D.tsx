@@ -136,7 +136,7 @@ import { Part } from './guestbar/part'
 import { PEOPLE_SCALE, STAFF_SCALE, BALL_GEO, BALL_NORI_GEO, STATION_POSE, SAKE_HANDS, SAKE_HANDS_ON, BOWL_HANDS, BOWL_HANDS_ON, STIR_HANDS, STIR_HANDS_ON, COOK_HANDS, COOK_HANDS_ON, GRATE_HANDS, GRATE_ON, BOWL_PASS, RICE_LEN, SOUP_LEN, BOWL_PUT_S, BOWL_UP_S, BOWL_SET_S, PASS_MAX, PASS_Z, TRAY_SETS, SAKE_TRAY, SAKE_TRAY_YAW } from './guestbar/staffPoses'
 import { OwnerWalker } from './guestbar/ownerWalker'
 import { STAFF_DOOR_AT, koiHang, FOLK_FIT } from './guestbar/decorTex'
-import { STOCKER_FIG, Stocker } from './guestbar/stocker'
+import { STOCKER_FIG, STOCKER_STEP, Stocker } from './guestbar/stocker'
 import { PESTS, Pests } from './guestbar/pests'
 import { SEEN_WITHIN } from '@/game/world/pests'
 import { DOOR_BOUND, DOOR_INV, DOOR_OPEN, DOOR_PULL, DOOR_PULLERS, RAIN_NOW } from './guestbar/shopFront'
@@ -160,6 +160,7 @@ import { GuestLabel, CUP_AHEAD, CUP_SIDE, SeatDrink, PersonClock } from './guest
 // empties pushed in through the recycling's hole)
 import { tossLid, tossPlan, beatAt as tossBeatAt, endOf as tossEnd } from '@/game/staff/binRound'
 import { GATE_LINES, GATE_SWITCH, GATE_TURN, GATE_TURNS, crossingAhead, gatesGo, type Crossing, type GateLine } from '@/game/staff/gateTurn'
+import { headOnStep as stepHeadOn, type HeadRoom, type HeadState, type HeadTune } from '@/game/staff/headOn'
 import { GATE_SWING, squeezeAt } from '@/game/staff/gateSwing'
 import { binLidTurn } from '@/shops/grill/kitchen/Sink'
 import { lipOf } from '@/scene/kit/lidLip'
@@ -3676,72 +3677,28 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     return h
   }
   const stockerWas = useRef({ x: 0, z: 0, seen: false })
-  /** (item 1133, its seventh batch) the step aside of `me` (a server's index, or PLATER_KEY) at `p` (where their way has them) going `dir`,
-   * `d` along a way `len` long, for the others of the staff (headOthers: where their ways have them): one walking at them on their line, or
-   * stood on it ahead, from as they come up till they're HEAD_BACK by; to the side they'll pass on as they first met (away from them; dead
-   * on, their own right, or for one who won't step aside, whichever side there's room), as far as a body's width between the two needs
-   * (HEAD_R; barWipe's BAR_APART by one at the bar), half of it if the other steps aside too; as far as there's room (in the kitchen, roomAt; in the first counter's aisle,
-   * aisleRoom; else HEAD_MOST); less near either end of their way; eased at PAST_V. `waiting`: stood waiting at one of the bar's gates
-   * (gateHold) for those coming through it: the whole of it, however near either end of their way, and not half (item 1491); and with one of
-   * the two waiting so, to the other side from the one the other's taken already, if it has */
-  const headOnStep = (p: THREE.Vector3, dir: THREE.Vector3, d: number, len: number, me: number, step: number, waiting = false) => {
-    let off = headOff.current.get(me)
-    if (!off) { off = { x: 0, z: 0 }; headOff.current.set(me, off) }
-    if (d >= len) { off.x = 0; off.z = 0; return PAST_NONE }
-    const ht = headTick.current
-    headStepped.current.set(me, ht)
-    if (waiting) headWaits.current.set(me, ht)
-    let wx = 0, wz = 0, want = 0
-    // (item 1491: stood waiting at one of the bar's gates, the whole of their step aside however near where they set off (by the first gate
-    // the server's place is 1.71 in from its line, a step behind where they wait, 1.5) and not halved for one coming who'd step aside too
-    // (who may be near the end of their own way, stepping little): the second cook in from a round of the floor went through a server
-    // waiting there to go out, 8 cm between their middles; waiting to go out himself, he stood 32 cm from the server stood at his place)
-    const fade = waiting ? 1 : Math.min(1, Math.max(0, (len - d - 0.05) / PAST_END), Math.max(0, d / PAST_END))
-    if (STAFF_PASS.on && fade > 0) {
-      const nx = dir.z, nz = -dir.x, inK = inKitchenArea(p)
-      const hos = headOthers.current
-      for (let i = 0; i < headOthersN.current; i++) {
-        const o = hos[i], k = o.key
-        if (k === me) continue
-        const rx = o.x - p.x, rz = o.z - p.z, along = rx * dir.x + rz * dir.z, across = rx * nx + rz * nz, apart = o.bar ? BAR_APART : HEAD_R
-        if (Math.abs(across) >= apart || along <= -HEAD_BACK) continue
-        // (walking at them, or stood (a server at a seat, the plater at their station): not one going the same way (the one behind keeps
-        // back: followHold), nor across and off)
-        const stood = o.bar || o.vx * o.vx + o.vz * o.vz < HEAD_STOOD_V * HEAD_STOOD_V
-        if (!stood && o.vx * dir.x + o.vz * dir.z > -FOLLOW_SAME) continue
-        if (along > (stood ? HEAD_STOOD_AHEAD : HEAD_AHEAD)) continue
-        // (half of it each when they step aside too: walking at them, and stepping aside so this frame or the last)
-        const both = !waiting && o.steps && !stood && (headStepped.current.get(k) ?? -9) >= ht - 1
-        const need = (apart - Math.abs(across)) * (both ? 0.5 : 1) * fade
-        const key = (me + 2) * 1e9 + k + 2
-        let side = headSide.current.get(key)
-        if (!side || side.at < ht - 2) {
-          // (away from them; dead on, their own right (-n: they face +dir), or by one who won't step aside, whichever side has the room)
-          let sg = across > 0.02 ? -1 : across < -0.02 ? 1 : -1
-          if (!both && Math.abs(across) <= 0.02 && inK && !roomAt(p.x + nx * sg * need, p.z + nz * sg * need)) sg = -sg
-          // (item 1491: one of the two stood waiting at a gate, and the other's taken its side for this one already: the other way round from
-          // that. They took them at different moments: the one waiting saw the other coming while still a little to one side and stepped away
-          // from that, the other, dead on by the time it was near enough to the one stood there, to its own right, the same way, and walked
-          // into the one waiting there, 1.5 cm between their middles (tests/e2e/_gatewait1491.mjs outside git))
-          const theirs = GATE_SWITCH.wait && (waiting || (headWaits.current.get(k) ?? -9) >= ht - 1) ? headSide.current.get((k + 2) * 1e9 + me + 2) : undefined
-          if (theirs && theirs.at >= ht - 1) sg = nx * theirs.x + nz * theirs.z > 0 ? -1 : 1
-          side = { x: nx * sg, z: nz * sg, at: ht }
-          headSide.current.set(key, side)
-        }
-        side.at = ht
-        // (item 1393: past one of them on their way in or out, who steps aside too: on the side they're on as the two are now)
-        if (o.trip && Math.abs(across) > TRIP_ACROSS) { const sg = across > 0 ? -1 : 1; side.x = nx * sg; side.z = nz * sg }
-        let k2 = need
-        if (inK) { while (k2 > 0.02 && !roomAt(p.x + side.x * k2, p.z + side.z * k2)) k2 *= 0.5; if (k2 <= 0.02) k2 = 0 }
-        else k2 = Math.min(k2, aisleRoom(p, side.x, side.z), HEAD_MOST)
-        if (k2 <= want) continue
-        want = k2; wx = side.x * k2; wz = side.z * k2
-      }
-    }
-    const most = PAST_V * step, tx = wx - off.x, tz = wz - off.z, t = Math.hypot(tx, tz), f = t > most ? most / t : 1
-    off.x += tx * f; off.z += tz * f
-    return off
+  /** (item 1133, its seventh batch) the step aside of `me` (a server's index, PLATER_KEY or STOCKER_KEY) at `p` (where their way has them)
+   * going `dir`, `d` along a way `len` long, for the others of the staff (headOthers: where their ways have them): game/staff/headOn's (item
+   * 1510, lifted out of here), with the room there is in the kitchen (roomAt), in the first counter's aisle (aisleRoom), else HEAD_MOST.
+   * `waiting`: stood waiting at one of the bar's gates (gateHold) for those coming through it (item 1491); `kitchenOnly`: stepping aside only
+   * in the kitchen (the stock keeper, item 1510) */
+  const headState = useRef<HeadState | null>(null)
+  const headRoom: HeadRoom = {
+    inKitchen: (x, z) => inKitchenArea(HEAD_P.set(x, 0, z)),
+    roomAt: (x, z) => roomAt(x, z),
+    aisleRoom: (x, z, sx, sz) => aisleRoom(HEAD_P.set(x, 0, z), sx, sz),
   }
+  const headOnStep = (p: THREE.Vector3, dir: THREE.Vector3, d: number, len: number, me: number, step: number, waiting = false, kitchenOnly = false) => {
+    const st = headState.current ?? (headState.current = { tick: 0, off: headOff.current, stepped: headStepped.current, waits: headWaits.current, side: headSide.current, others: headOthers.current, n: 0 })
+    st.tick = headTick.current; st.others = headOthers.current; st.n = headOthersN.current
+    return stepHeadOn(st, headRoom, HEAD_TUNE, STAFF_PASS.on, p, dir, d, len, me, step, waiting, GATE_SWITCH.wait, kitchenOnly)
+  }
+  // (item 1510: and the stock keeper's, handed to him (guestbar/stocker): stepping aside for no one, he walked through a server stood at
+  // their place in the kitchen, 1.8 cm between their middles (tests/e2e/_gatewait1491.mjs outside git))
+  useEffect(() => {
+    STOCKER_STEP.at = (p, dir, d, len, step) => headOnStep(p, dir, d, len, STOCKER_KEY, step, false, true)
+    return () => { STOCKER_STEP.at = null }
+  })
   const roomAt = (x: number, z: number) => {
     const [a, l] = flat(PAST_W.set(x, 0, z))
     if (a < kitchen.along[0] || a > kitchen.along[1] || l < kitchen.lay[0] || l > kitchen.lay[1]) return false
@@ -8082,9 +8039,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const so = STOCKER_FIG.o, sw = stockerWas.current
       if (fb && so?.visible && so.parent) {
         fb.worldToLocal(so.getWorldPosition(PAST_AT))
-        const vx = sw.seen && step > 0 ? (PAST_AT.x - sw.x) / step : 0, vz = sw.seen && step > 0 ? (PAST_AT.z - sw.z) / step : 0
-        sw.x = PAST_AT.x; sw.z = PAST_AT.z; sw.seen = true
-        if (STAFF_PASS.on && vx * vx + vz * vz < WALK_MOST * WALK_MOST) other(STOCKER_KEY, PAST_AT.x, PAST_AT.z, vx, vz, false, stocker?.id)
+        // (item 1510: where his way has him, less his own step aside, as the servers' are; stepping aside too, in the kitchen)
+        const ho = headOff.current.get(STOCKER_KEY), hx = PAST_AT.x - (ho?.x ?? 0), hz = PAST_AT.z - (ho?.z ?? 0)
+        const vx = sw.seen && step > 0 ? (hx - sw.x) / step : 0, vz = sw.seen && step > 0 ? (hz - sw.z) / step : 0
+        sw.x = hx; sw.z = hz; sw.seen = true
+        if (STAFF_PASS.on && vx * vx + vz * vz < WALK_MOST * WALK_MOST) other(STOCKER_KEY, hx, hz, vx, vz, true, stocker?.id)
       } else sw.seen = false
       headOthersN.current = h
     }
@@ -13013,6 +12972,10 @@ const CROWD_AT = new THREE.Vector3()
 const COOK_KEY = 100000
 /** (item 1393) how far to one side of one of the staff on their way in or out (the bar's) one has to be to go by on that side */
 const TRIP_ACROSS = 0.05
+/** (item 1510) the step aside's measures, for game/staff/headOn; HEAD_P a point on the floor handed to the room's measures */
+const HEAD_TUNE: HeadTune = { r: HEAD_R, barApart: BAR_APART, ahead: HEAD_AHEAD, back: HEAD_BACK, stoodAhead: HEAD_STOOD_AHEAD, stoodV: HEAD_STOOD_V, most: HEAD_MOST,
+  followSame: FOLLOW_SAME, tripAcross: TRIP_ACROSS, pastV: PAST_V, pastEnd: PAST_END }
+const HEAD_P = new THREE.Vector3()
 /** (item 1133, its eighth batch, the owner's 「外場與內場交接」) a server taking their plate up off the plating place: the right hand out to it
  * (PICK_REACH, their pace's seconds: StaffFigure's reach takes 0.3), then lifted in an arc PICK_ARC high onto the tray on the left
  * (PICK_LIFT), leaning in to it PICK_LEAN at the most; it was on the tray in a frame, a size bigger. PICK_HANDS where each one's right hand

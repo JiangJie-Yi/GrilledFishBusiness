@@ -1,0 +1,95 @@
+import { expect } from 'vitest'
+import { feature, scenario } from './bdd'
+import { BAR_APART } from '@/game/service/barWipe'
+import { headOnStep, sideKey, type Flat, type HeadOther, type HeadRoom, type HeadState, type HeadTune } from '@/game/staff/headOn'
+
+// (item 1510) Two of the staff passing each other, each stepping aside as GuestBar3D has them (game/staff/headOn), walked a frame at a time.
+// GuestBar3D's measures as they are (12-12): a body's width between two passing 0.36; out on the floor a step aside of 0.24 at most
+const TUNE: HeadTune = { r: 0.36, barApart: BAR_APART, ahead: 1.1, back: 0.3, stoodAhead: 0.6, stoodV: 0.3, most: 0.24, followSame: 0.3, tripAcross: 0.05, pastV: 1.6, pastEnd: 0.4 }
+/** out on the floor, room all round */
+const FLOOR: HeadRoom = { inKitchen: () => false, roomAt: () => true, aisleRoom: () => Infinity }
+/** in the kitchen, room all round */
+const KITCHEN: HeadRoom = { inKitchen: () => true, roomAt: () => true, aisleRoom: () => Infinity }
+const DT = 1 / 60, PACE = 1.2
+
+interface Walker { key: number; path: Flat[]; pace: number; steps: boolean; kitchenOnly: boolean; d: number; len: number; way: Flat; was: Flat | null; dir: Flat; at: Flat }
+const lengthOf = (path: Flat[]) => path.reduce((s, p, i) => (i ? s + Math.hypot(p.x - path[i - 1].x, p.z - path[i - 1].z) : 0), 0)
+const walker = (key: number, path: Flat[], o: { pace?: number; steps?: boolean; kitchenOnly?: boolean } = {}): Walker =>
+  ({ key, path, pace: o.pace ?? PACE, steps: o.steps ?? true, kitchenOnly: !!o.kitchenOnly, d: 0, len: lengthOf(path), way: path[0], was: null, dir: { x: 0, z: 1 }, at: path[0] })
+/** where a way has one that far along it, and which way it's going there */
+function along(path: Flat[], d: number): { p: Flat; dir: Flat } {
+  for (let i = 1; i < path.length; i++) {
+    const a = path[i - 1], b = path[i], len = Math.hypot(b.x - a.x, b.z - a.z)
+    if (d <= len || i === path.length - 1) {
+      const k = len ? Math.min(1, Math.max(0, d / len)) : 1
+      return { p: { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k }, dir: len ? { x: (b.x - a.x) / len, z: (b.z - a.z) / len } : { x: 0, z: 1 } }
+    }
+    d -= len
+  }
+  return { p: path[path.length - 1], dir: { x: 0, z: 1 } }
+}
+/** `seconds` of them going, a frame at a time: the ways, then each stepping aside (one stood (pace 0) doesn't); the nearest the first two's
+ * middles came, and how far each stepped aside at the most */
+function go(ws: Walker[], room: HeadRoom, seconds: number) {
+  const others: HeadOther[] = ws.map((w) => ({ key: w.key, x: 0, z: 0, vx: 0, vz: 0, steps: w.steps, trip: false, bar: false }))
+  const st: HeadState = { tick: 0, off: new Map(), stepped: new Map(), waits: new Map(), side: new Map(), others, n: others.length }
+  let nearest = Infinity
+  const most = ws.map(() => 0)
+  for (let f = 0; f * DT < seconds; f++) {
+    st.tick++
+    ws.forEach((w, i) => {
+      w.d = Math.min(w.len, w.d + w.pace * DT)
+      const { p, dir } = along(w.path, w.d)
+      const o = others[i]
+      o.vx = w.was ? (p.x - w.was.x) / DT : 0; o.vz = w.was ? (p.z - w.was.z) / DT : 0; o.x = p.x; o.z = p.z
+      w.was = p; w.way = p; w.dir = dir
+    })
+    ws.forEach((w, i) => {
+      const o = w.pace > 0 ? headOnStep(st, room, TUNE, true, w.way, w.dir, w.d, w.len, w.key, DT, false, false, w.kitchenOnly) : { x: 0, z: 0 }
+      w.at = { x: w.way.x + o.x, z: w.way.z + o.z }
+      most[i] = Math.max(most[i], Math.hypot(o.x, o.z))
+    })
+    nearest = Math.min(nearest, Math.hypot(ws[0].at.x - ws[1].at.x, ws[0].at.z - ws[1].at.z))
+  }
+  return { nearest, most, st }
+}
+
+feature('員工錯身時讓到不同的兩邊，身體不疊在一起', () => {
+  scenario('兩人在外場正面走向對方：各讓一半，錯身時中間隔著約一個身寬', ({ when, then }) => {
+    let r = go([], FLOOR, 0)
+    when('一個往東、一個往西，走在同一條線上', () => { r = go([walker(0, [{ x: -3, z: 0 }, { x: 3, z: 0 }]), walker(1, [{ x: 3, z: 0 }, { x: -3, z: 0 }])], FLOOR, 5) })
+    then('錯身時兩人的中心至少隔 0.3 公尺', () => expect(r.nearest).toBeGreaterThanOrEqual(0.3))
+  })
+
+  scenario('一個從轉角斜著走進另一個的路線（第 1510 項：外場閘門外 2.5 公尺，兩人只隔 2.3 公分）：兩人讓向不同的兩邊', ({ given, when, then, and }) => {
+    let ws: Walker[] = [], r = go([], FLOOR, 0)
+    given('服務生往東走；二廚從東北斜著走過來，到他前面的路線上轉向西，跟他正面相對', () => {
+      ws = [walker(0, [{ x: -2.78, z: 0 }, { x: 3, z: 0 }]), walker(1, [{ x: 1.697, z: 1.697 }, { x: 0, z: 0 }, { x: -3, z: 0 }])]
+    })
+    when('兩人一路走到錯身而過', () => { r = go(ws, FLOOR, 4) })
+    then('兩人讓開的方向相反', () => {
+      const a = r.st.side.get(sideKey(0, 1)), b = r.st.side.get(sideKey(1, 0))
+      expect(a && b && a.x * b.x + a.z * b.z).toBeLessThan(0)
+    })
+    and('錯身時兩人的中心至少隔 0.25 公尺', () => expect(r.nearest).toBeGreaterThanOrEqual(0.25))
+  })
+
+  scenario('廚房裡，服務生站在自己的位置上，倉儲走過來（第 1510 項：閘門內 1.71 公尺，兩人只隔 1.8 公分）：倉儲整個讓開', ({ given, when, then }) => {
+    let ws: Walker[] = [], r = go([], KITCHEN, 0)
+    given('服務生站著不動；倉儲從他前面幾乎正對著走過來，只在廚房裡讓路', () => {
+      ws = [walker(0, [{ x: 0, z: 0 }, { x: 0, z: 0 }], { pace: 0 }), walker(1, [{ x: -2, z: 0.03 }, { x: 2, z: 0.03 }], { kitchenOnly: true, steps: false })]
+    })
+    when('倉儲走過去', () => { r = go(ws, KITCHEN, 4) })
+    then('倉儲從他旁邊過去，兩人的中心至少隔 0.3 公尺', () => expect(r.nearest).toBeGreaterThanOrEqual(0.3))
+  })
+
+  scenario('倉儲在廚房外不讓路，也不算在讓：走向他的服務生照整個讓，不是只讓一半', ({ when, then, and }) => {
+    let r = go([], FLOOR, 0)
+    when('在外場，服務生往東、倉儲往西，走在同一條線上', () => {
+      r = go([walker(0, [{ x: -3, z: 0 }, { x: 3, z: 0 }]), walker(1, [{ x: 3, z: 0 }, { x: -3, z: 0 }], { kitchenOnly: true, steps: false })], FLOOR, 5)
+    })
+    then('倉儲一直走在自己的路上', () => expect(r.most[1]).toBeLessThan(1e-9))
+    and('服務生讓到外場最多的 0.24 公尺', () => expect(r.most[0]).toBeCloseTo(TUNE.most, 6))
+    and('錯身時兩人的中心至少隔 0.22 公尺', () => expect(r.nearest).toBeGreaterThanOrEqual(0.22))
+  })
+})

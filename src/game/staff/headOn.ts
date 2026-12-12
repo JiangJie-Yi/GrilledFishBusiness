@@ -1,0 +1,124 @@
+/**
+ * (item 1510) Two of the staff stepping aside for each other as they pass: GuestBar3D's headOnStep (item 1133, its seventh batch; items 1393
+ * and 1491) lifted out, to be shared with the stock keeper (guestbar/stocker) and tested (tests/bdd/head-on.test.ts).
+ *
+ * One walking at another on their line (within `r` across, the other `ahead` ahead at most, going the other way), or one stood on their way
+ * (`stoodAhead` ahead at most, moving under `stoodV` a second), steps aside from them till they're `back` by: a body's width between the two
+ * (`r`; `barApart` by one at the bar), half of it if the other steps aside too; to the side they'll pass on as they first met (away from
+ * them; dead on, their own right; for one who won't step aside, whichever side has the room), as far as there's room (in the kitchen,
+ * roomAt; out on the floor, aisleRoom and `most`); less near either end of their way; eased at `pastV`.
+ *
+ * Pure: the caller keeps the state (HeadState: its maps kept from frame to frame) and says where there's room (HeadRoom). Nothing made as
+ * they walk but a side's note as two first meet. The bar's frame (metres, seconds), on the floor (x, z).
+ */
+
+/** a point or a direction on the floor */
+export interface Flat { x: number; z: number }
+/** one of those a walker steps aside for this frame: where their way has them, how they're going, whether they step aside too, whether
+ * they're on their way in or out (item 1393: passBy's, stepping aside as it sees fit), whether stood at the bar */
+export interface HeadOther { key: number; x: number; z: number; vx: number; vz: number; steps: boolean; trip: boolean; bar: boolean }
+/** the side one took for another (a direction on the floor) and the frame it was last kept */
+export interface HeadSide { x: number; z: number; at: number }
+export interface HeadState {
+  /** this frame's count */
+  tick: number
+  /** each one's step aside as it is (eased), by their key */
+  off: Map<number, Flat>
+  /** the frame each last stepped aside (or was ready to) for those coming at them */
+  stepped: Map<number, number>
+  /** the frame each last stood waiting at one of the bar's gates (item 1491) */
+  waits: Map<number, number>
+  /** the side each took for whom (sideKey) */
+  side: Map<number, HeadSide>
+  /** those to step aside for this frame: the first `n` */
+  others: readonly HeadOther[]
+  n: number
+}
+/** where there's room to step to */
+export interface HeadRoom {
+  /** whether (x, z) is in the kitchen (stepping there as far as roomAt lets them) */
+  inKitchen(x: number, z: number): boolean
+  /** whether one can stand at (x, z) in the kitchen, clear of what stands on its floor */
+  roomAt(x: number, z: number): boolean
+  /** how far one can step that way (sx, sz) from (x, z) out on the floor (Infinity: nothing that way) */
+  aisleRoom(x: number, z: number, sx: number, sz: number): number
+}
+/** the measures (GuestBar3D's HEAD_..., PAST_V, PAST_END, FOLLOW_SAME, TRIP_ACROSS; barWipe's BAR_APART) */
+export interface HeadTune { r: number; barApart: number; ahead: number; back: number; stoodAhead: number; stoodV: number; most: number; followSame: number; tripAcross: number; pastV: number; pastEnd: number }
+
+/** the key a side's kept under: `me`'s for `them` */
+export const sideKey = (me: number, them: number) => (me + 2) * 1e9 + them + 2
+/** no step aside (read only) */
+export const HEAD_NONE: Readonly<Flat> = Object.freeze({ x: 0, z: 0 })
+
+/**
+ * `me`'s step aside at `p` (where their way has them) going `dir` (a unit direction), `d` along a way `len` long, `step` seconds since the
+ * frame before: eased, the offset to add to `p` (kept in st.off; HEAD_NONE at the end of their way). `on`: the dev switch (STAFF_PASS).
+ * `waiting`: stood waiting at one of the bar's gates for those coming through it (gateHold): the whole of it, however near either end of
+ * their way, and not half (item 1491); with `gateWait` (GATE_SWITCH.wait), one of the two waiting so: to the other side from the one the
+ * other's taken already, if it has. `kitchenOnly` (item 1510, the stock keeper): stepping aside only in the kitchen, where roomAt knows what
+ * stands on its floor (nothing says where there's room about the stock room and the shop's other rooms); elsewhere easing back onto their
+ * way, and not marked as stepping aside, so the others there step aside for them in full
+ */
+export function headOnStep(st: HeadState, room: HeadRoom, t: HeadTune, on: boolean, p: Flat, dir: Flat, d: number, len: number, me: number, step: number,
+  waiting = false, gateWait = false, kitchenOnly = false): Readonly<Flat> {
+  let off = st.off.get(me)
+  if (!off) { off = { x: 0, z: 0 }; st.off.set(me, off) }
+  if (d >= len) { off.x = 0; off.z = 0; return HEAD_NONE }
+  const ht = st.tick, inK = room.inKitchen(p.x, p.z), may = !kitchenOnly || inK
+  if (may) st.stepped.set(me, ht)
+  if (waiting) st.waits.set(me, ht)
+  let wx = 0, wz = 0, want = 0
+  // (item 1491: stood waiting at one of the bar's gates, the whole of their step aside however near where they set off (by the first gate
+  // the server's place is 1.71 in from its line, a step behind where they wait, 1.5) and not halved for one coming who'd step aside too
+  // (who may be near the end of their own way, stepping little): the second cook in from a round of the floor went through a server
+  // waiting there to go out, 8 cm between their middles; waiting to go out himself, he stood 32 cm from the server stood at his place)
+  const fade = waiting ? 1 : Math.min(1, Math.max(0, (len - d - 0.05) / t.pastEnd), Math.max(0, d / t.pastEnd))
+  if (on && may && fade > 0) {
+    const nx = dir.z, nz = -dir.x
+    for (let i = 0; i < st.n; i++) {
+      const o = st.others[i], k = o.key
+      if (k === me) continue
+      const rx = o.x - p.x, rz = o.z - p.z, along = rx * dir.x + rz * dir.z, across = rx * nx + rz * nz, apart = o.bar ? t.barApart : t.r
+      if (Math.abs(across) >= apart || along <= -t.back) continue
+      // (walking at them, or stood (a server at a seat, the plater at their station): not one going the same way (the one behind keeps
+      // back: followHold), nor across and off)
+      const stood = o.bar || o.vx * o.vx + o.vz * o.vz < t.stoodV * t.stoodV
+      if (!stood && o.vx * dir.x + o.vz * dir.z > -t.followSame) continue
+      if (along > (stood ? t.stoodAhead : t.ahead)) continue
+      // (half of it each when they step aside too: walking at them, and stepping aside so this frame or the last)
+      const both = !waiting && o.steps && !stood && (st.stepped.get(k) ?? -9) >= ht - 1
+      const need = (apart - Math.abs(across)) * (both ? 0.5 : 1) * fade
+      const key = sideKey(me, k)
+      let side = st.side.get(key)
+      if (!side || side.at < ht - 2) {
+        // (away from them; dead on, their own right (-n: they face +dir), or by one who won't step aside, whichever side has the room)
+        let sg = across > 0.02 ? -1 : across < -0.02 ? 1 : -1
+        if (!both && Math.abs(across) <= 0.02 && inK && !room.roomAt(p.x + nx * sg * need, p.z + nz * sg * need)) sg = -sg
+        // (item 1491: one of the two stood waiting at a gate, and the other's taken its side for this one already: the other way round from
+        // that. They took them at different moments: the one waiting saw the other coming while still a little to one side and stepped away
+        // from that, the other, dead on by the time it was near enough to the one stood there, to its own right, the same way, and walked
+        // into the one waiting there, 1.5 cm between their middles (tests/e2e/_gatewait1491.mjs outside git))
+        // (item 1510: and the two of them stepping aside for each other, the same: each takes its side as it first sees the other, and one
+        // coming round a corner at the other, still turned off their line, saw them first on the side away from which the other had stepped
+        // already: away from each other was the same way for the two, and they met on it, the server and the second cook out on the floor
+        // 2.3 cm between their middles, 2.5 m out from the first gate (tests/e2e/_gatewait1491.mjs); tests/bdd/head-on's corner, 5.4 cm)
+        const theirs = both || (gateWait && (waiting || (st.waits.get(k) ?? -9) >= ht - 1)) ? st.side.get(sideKey(k, me)) : undefined
+        if (theirs && theirs.at >= ht - 1) sg = nx * theirs.x + nz * theirs.z > 0 ? -1 : 1
+        side = { x: nx * sg, z: nz * sg, at: ht }
+        st.side.set(key, side)
+      }
+      side.at = ht
+      // (item 1393: past one of them on their way in or out, who steps aside too: on the side they're on as the two are now)
+      if (o.trip && Math.abs(across) > t.tripAcross) { const sg = across > 0 ? -1 : 1; side.x = nx * sg; side.z = nz * sg }
+      let k2 = need
+      if (inK) { while (k2 > 0.02 && !room.roomAt(p.x + side.x * k2, p.z + side.z * k2)) k2 *= 0.5; if (k2 <= 0.02) k2 = 0 }
+      else k2 = Math.min(k2, room.aisleRoom(p.x, p.z, side.x, side.z), t.most)
+      if (k2 <= want) continue
+      want = k2; wx = side.x * k2; wz = side.z * k2
+    }
+  }
+  const most = t.pastV * step, tx = wx - off.x, tz = wz - off.z, tt = Math.hypot(tx, tz), f = tt > most ? most / tt : 1
+  off.x += tx * f; off.z += tz * f
+  return off
+}
