@@ -8,6 +8,7 @@ import { memo, useEffect, useMemo, useRef } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
+import { DRUM_LID, DRUM_LIFT, DRUM_PUSH, lidLetGo } from '@/game/service/lidSwing'
 import { inkModel } from '@/scene/render/inkHull'
 import { lipOf, shutMid } from '@/scene/kit/lidLip'
 import { setTip } from '@/scene/interact/hoverTip'
@@ -28,13 +29,8 @@ export const FOOD_DRUM = { x: [-0.276, 0.276] as const, z: [-0.296, 0.29] as con
 const BESIDE = 0.06
 /** where its heap lies (the model's metres, its foot over the drum's floor): none in it, its foot on the floor (hidden); full, 18 cm up */
 const HEAP_Y = { empty: 0.38, full: 0.56 }
-/** its lid's swing, in radians up from shut (turned the other way about x as it's drawn): where it rests open (on its stop just past upright:
- * the building's plinth and wall behind it clear of its far edge), where the hand lets it go as it lifts it (on over by itself), where it lets
- * it go as it pushes it shut (back over upright: it falls), the pull of its weight; a light plastic lid */
-const LID = { stop: 1.62, lifted: 1.2, pushed: 1.38, fall: 16 }
-/** the hand's moves: how long it takes to lift the lid from shut to where it lets it go, and how fast it's turning then; the same for pushing
- * it from open to where it falls */
-const LIFT = { t: 0.4, v: 2.4 }, PUSH = { t: 0.3, v: 0.9 }
+/** its lid's swing, in radians up from shut (turned the other way about x as it's drawn), and the hand's moves on it (game/service/lidSwing) */
+const LID = DRUM_LID, LIFT = DRUM_LIFT, PUSH = DRUM_PUSH
 const NAME = '廚餘回收桶'
 const WHAT = '客人吃剩的菜倒這裡，袋子另丟一般垃圾｜回收業者每晚收走'
 
@@ -153,25 +149,10 @@ function FoodDrumImpl() {
       s.v = (d * (6 * u - 6 * u2) + h.v0 * h.T * (3 * u2 - 4 * u + 1) + h.v1 * h.T * (3 * u2 - 2 * u)) / h.T
       if (u >= 1) { s.hand = null; s.v = h.v1 }
     } else {
-      // (let go: its weight turns it toward where it falls, shut short of upright, onto its stop past it)
-      s.v += LID.fall * Math.cos(s.a) * dt
-      s.a += s.v * dt
-      if (s.a <= -LID.stop) {
-        s.a = -LID.stop
-        if (s.v < 0) {
-          if (!s.hit && s.v < -0.8) binLidSound('stop', where(), -s.v / 4)
-          s.hit = true
-          s.v = s.v < -0.35 ? -s.v * 0.15 : 0
-        }
-      } else if (s.a >= 0) {
-        // (down on the rim: a hollow plastic knock, a little bounce up off it, and down again)
-        s.a = 0
-        if (s.v > 0) {
-          if (!s.hit) binLidSound('shut', where(), s.v / 6)
-          s.hit = true
-          s.v = s.v > 0.6 ? -s.v * 0.22 : 0
-        }
-      }
+      // (let go: its weight turns it toward where it falls, shut short of upright, onto its stop past it, never back off it over upright
+      // (game/service/lidSwing); the first knock heard: onto its stop if it came hard, down on the rim always)
+      const k = lidLetGo(s, dt, LID)
+      if (k?.first && (k.on === 'shut' || k.v > 0.8)) binLidSound(k.on, where(), k.on === 'stop' ? k.v / 4 : k.v / 6)
       if (s.v === 0 && (s.a === 0 || s.a === -LID.stop)) { s.moving = false; s.open = s.a !== 0 }
     }
     lid.rotation.x = s.a
