@@ -257,6 +257,47 @@ function Lights() {
   )
 }
 
+/** the pictures a scene's materials draw with (their maps, and a shader's own) */
+function picturesOf(scene: THREE.Object3D) {
+  const out = new Set<THREE.Texture>()
+  scene.traverse((o) => {
+    for (const m of ([] as THREE.Material[]).concat((o as THREE.Mesh).material ?? [])) {
+      for (const v of Object.values(m)) if ((v as THREE.Texture | null)?.isTexture) out.add(v as THREE.Texture)
+      const u = (m as THREE.ShaderMaterial).uniforms
+      if (u) for (const k in u) { const v = u[k]?.value as THREE.Texture | null; if (v?.isTexture) out.add(v) }
+    }
+  })
+  return [...out]
+}
+/**
+ * (item 1512) The figure's programs linked and its pictures sent up before its first frame is drawn, not in it: this little canvas is a WebGL
+ * context of its own, made as developer mode opens on the game page, with nothing of the shop's in it; its first frame linked its three
+ * programs there and then (the page stood 0.26 s waiting for them) and sent its five pictures up (8 MB) in the same frame
+ * (tests/e2e/_burst1506.mjs outside git, DEV=1). Here compileAsync links them off the page's own thread, a picture's sent each frame after,
+ * and the canvas draws (`warmed`) once they're all in; the same for each figure picked after (a shading or the normals tried is made as
+ * it's first drawn, as before).
+ */
+function WarmFirst({ fit, warmed }: { fit: string; warmed: (fit: string) => void }) {
+  const gl = useThree((st) => st.gl), scene = useThree((st) => st.scene), camera = useThree((st) => st.camera)
+  useEffect(() => {
+    let gone = false, raf = 0
+    gl.compileAsync(scene, camera).catch(() => undefined).then(() => {
+      if (gone) return
+      const pics = picturesOf(scene).filter((t) => !t.isRenderTargetTexture && t.version > 0 && (t.image as { complete?: boolean } | null)?.complete !== false)
+      const next = () => {
+        if (gone) return
+        const t = pics.pop()
+        if (!t) { warmed(fit); return }
+        gl.initTexture(t)
+        raf = requestAnimationFrame(next)
+      }
+      next()
+    })
+    return () => { gone = true; cancelAnimationFrame(raf) }
+  }, [gl, scene, camera, fit, warmed])
+  return null
+}
+
 export function CharacterViewer({ lang }: { lang: Lang }) {
   const [pick, setPick] = useState<{ key: string; n: number }>(() => {
     try { const v = JSON.parse(localStorage.getItem(KEY_PICK) ?? 'null'); if (v && ENTRIES.some((e) => e.key === v.key)) return v } catch { /* (none kept) */ }
@@ -268,6 +309,8 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
   // (minimised into the dock at the bottom left, its pill there to bring it back (edit.ts holds it; the owner's: − and × on its title bar
   // as the dev panel's, no side handle); its little canvas resting meanwhile)
   const tucked = useSyncExternalStore(onCharHidden, getCharHidden)
+  // (item 1512: which figure's programs and pictures are in its canvas by now (WarmFirst): drawn only once the one shown is)
+  const [warmed, setWarmed] = useState('')
   usePanelSound(!tucked)
   // (its height dragged at its foot, kept; the list inside scrolls)
   const [height, setHeight] = useState(() => { try { return Number(localStorage.getItem(KEY_H)) || 0 } catch { return 0 } })
@@ -296,6 +339,7 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
   })
   const ids = e.kind ? IDS.get(e.kind) ?? [1] : []
   const gid = ids.length ? ids[pick.n % ids.length] : 0
+  const fit = `${e.key}-${gid}`
   const name = tl(lang, e.zh, e.ja, e.en)
   const group = (g: Entry['group']) => tl(lang, g === 'boss' ? '老闆' : g === 'staff' ? '店員' : '客人', g === 'boss' ? '店主' : g === 'staff' ? 'スタッフ' : 'お客さん', g === 'boss' ? 'Owner' : g === 'staff' ? 'Staff' : 'Customers')
   const moods: [Mood | null, string][] = [[null, tl(lang, '平常', 'ふつう', 'Calm')], ['joy', tl(lang, '開心', 'うれしい', 'Happy')], ['mad', tl(lang, '生氣', '怒り', 'Cross')], ['sad', tl(lang, '難過', 'かなしい', 'Sad')]]
@@ -319,18 +363,20 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
       </header>
       {open && (<>
         <div className="char-view-stage">
-          <Canvas dpr={[1, 1.5]} camera={{ fov: 28, position: [0, 1.25, 5.2] }} gl={{ antialias: true, alpha: true }} frameloop={tucked ? 'never' : 'always'}
+          <Canvas dpr={[1, 1.5]} camera={{ fov: 28, position: [0, 1.25, 5.2] }} gl={{ antialias: true, alpha: true }} frameloop={tucked || warmed !== fit ? 'never' : 'always'}
             // (lit by its own lights: the shop's indoor boxes (item 721, the sun's taken off inside them) off while it draws, its figures stood
             // at the world's middle, in the shop's)
             onCreated={({ scene }) => { scene.onBeforeRender = () => indoorSunPaused(true); scene.onAfterRender = () => indoorSunPaused(false) }}>
             <Lights />
             <Stand />
             <Suspense fallback={null}>
-              <Fitted key={`${e.key}-${gid}`} onStats={setStats} spin={spin} look={look} normals={normals}>
+              <Fitted key={fit} onStats={setStats} spin={spin} look={look} normals={normals}>
                 {e.group === 'boss' && <BossModel face={face} />}
                 {e.group === 'staff' && <StaffFigure id={`viewer-${e.key}`} role={e.role!} look={{ female: !!e.female, age: 'young' }} moving={walk} face={face} />}
                 {e.group === 'guest' && <FolkFigure id={gid} eating={false} walking={walk} mood={mood} ground />}
               </Fitted>
+              {/* (item 1512: after the figure, its programs and pictures made ready before it's drawn) */}
+              <WarmFirst key={fit} fit={fit} warmed={setWarmed} />
             </Suspense>
             <OrbitControls makeDefault target={[0, 0.9, 0]} enablePan={false} minDistance={2} maxDistance={9} />
             {/* (the wireframe (4) here too, its hidden lines hidden) */}
