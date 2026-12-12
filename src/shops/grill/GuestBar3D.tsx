@@ -4038,6 +4038,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   }
   /** (item 1565) the tissue each sat customer's to leave by their plate, till their hand's put it there */
   const tissueDue = useRef(new Map<number, { r: PlateRun; at: [number, number, number] }>())
+  /** (item 1566) those whose tissues have been taken from their place's box: once each (let go as they leave) */
+  const tissued = useRef(new Set<number>())
   /** this customer's plate is cleared away (after a moment); one still waiting for a plate needn't get one */
   const clear = (guest: number) => {
     waiting.current = waiting.current.filter((w) => w.guest !== guest)
@@ -4045,7 +4047,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     if (r) leftDirty(r)
     // (done eating: a few tissues from their place's box (game/tissues); none left, they mind it (the shop's rating) and say so)
     const at = shownRef.current.find((x) => x.id === guest)?.seat ?? r?.seat
-    if (at !== undefined && at >= 0) {
+    // (item 1566: their few sheets taken the once: this is called again each time the guests change while they're still sat (wiping, away
+    // at the toilet), and each call took their sheets again and threw another ball in the basket)
+    if (at !== undefined && at >= 0 && !tissued.current.has(guest)) {
+      tissued.current.add(guest)
       const t = takeSheets(tissuesAt(at), sheetsFor(guest))
       setTissues(at, t.box)
       if (t.short) { gripe(guest, 'tissue'); onSay?.('guest', LINES[lang].noTissue(guest), guest) }
@@ -5101,6 +5106,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   }, [open])
   useEffect(() => {
     // (the plates are seen to here, not in the state update below, which must stay free of side effects)
+    for (const id of tissued.current) if (!shownRef.current.some((x) => x.id === id)) tissued.current.delete(id)
     for (const g of guests) {
       const s = shownRef.current.find((x) => x.id === g.id)
       if (s && g.state !== 'waiting' && g.state !== 'eating' && s.phase !== 'leave') clear(g.id)
