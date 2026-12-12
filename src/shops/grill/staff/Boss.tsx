@@ -11,7 +11,7 @@ import { airbrush, gradientMap } from '@/scene/people/Person3D'
 import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, type SkinPiece } from '@/scene/people/rigidSkin'
 import { getEdit } from '@/shops/grill/edit'
 import type { Lang } from '@/data/i18n'
-import { bedLineText, bossLineText, cashLineText, grillLineText, catFightLineText, catGoLineText, catSeenText, catTalkText, drinkLineText, lineIn, PRAYERS, munchLineText, phoneLine, nextBossLine, tasteLineText, tasteVerdict, verdictLineText, type BossNow, type BossSituation } from '@/data/bossLines'
+import { BOSS_LINES, bedLineText, doesLineDue, bossLineText, cashLineText, grillLineText, catFightLineText, catGoLineText, catSeenText, catTalkText, drinkLineText, lineIn, PRAYERS, munchLineText, phoneLine, nextBossLine, tasteLineText, tasteVerdict, verdictLineText, type BossNow, type BossSituation } from '@/data/bossLines'
 import { bossSituation } from '@/game/staff/talkTime'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { OWNER_BATH, bathOf, bathedTonight, bookBath, rebookBath } from '@/game/staff/dormBath'
@@ -28,7 +28,7 @@ import { OWN_EYES, firstDt, ownPace, ownTurn, spinOf } from '@/game/staff/setOff
 import { RUN_FROM, bobOf, footLift, gaitStep, newGait, rockOf, squashOf } from '@/game/staff/bossGait'
 import { QUILT_UNDER, stirCover } from '@/game/staff/sleepQuilt'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
-import { BAR_GATES, BOSS_BED, CAT_FEED, CAT_FIGHT, SELF_GRILL, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, OWNER_GRILL, OWNER_OUT, SEATS_SAT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
+import { BAR_GATES, BOSS_BED, CAT_FEED, RICE, RICE_ERRAND, anyInStock, CAT_FIGHT, SELF_GRILL, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, OWNER_GRILL, OWNER_OUT, SEATS_SAT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
   inKitchen, kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, SEATS_TAKEN, SHOP_MENU, SHOP_STOCK, TAKEOUT_STAND, BAG_HANDS, PAY_HANDS, TILL, TILL_STATE, TILL_CASH, TILL_COUNT, cashierIn, BATH_NIGHT, BOSS_BATH, doorAt as wayInAt, type BossBedWay, type DrinkId } from '@/shops/grill/bar'
 import { BENCH_MARKS } from '@/shops/grill/guestbar/seats'
 import { RAIN_NOW } from '@/shops/grill/guestbar/shopFront'
@@ -40,6 +40,7 @@ import { sideOver, sideUp, type CounterSeat } from '@/game/staff/counterCrew'
 import { PEOPLE_SCALE } from '@/shops/grill/guestbar/fixedSizes'
 import { dormDoing } from '@/game/staff/dormLife'
 import { businessDay } from '@/game/world/weather'
+import { RICE_GO_AFTER_MS, riceErrandDue, riceSayNow } from '@/game/kitchen/rice'
 import { SAURY_MONTHS, skyTomorrow } from '@/game/staff/bossPhone'
 import { BOSS_BODY, bossWorn, layBeat, riseBeat, sleepsDown, wakesUp, shaken, shakenAwake, sleepsAgain, relieBeat, RISE_S, changeS, nightwearAt, tieBeat, tieS,
   behindDoorS, liftPose, LAY_S, type MorningBeat } from '@/game/staff/bossStamina'
@@ -1410,6 +1411,9 @@ const RICE_BALL = 'Onigiri', DRY_BELOW = 0.1
  * night's takings (through the next day, not a night skipped). (The saury's months, and the tomorrow he speaks of: game/staff/bossPhone's,
  * the same his phone's apps show (item 1541)) */
 const MACKEREL = 'Mackerel', SOLD_LAST_M = DAY_M + 6 * 60
+/** (item 1580) how lately the plater's walker must have been free to take him out on his rice (GuestBar3D's RICE_ERRAND.ableAt), ms; and
+ * how long past RICE_GO_AFTER_MS he stands looking round having said he'll go (his book or phone put away), ms */
+const RICE_ABLE_MS = 1000, RICE_LOOK_OVER_MS = 1500
 function bossNow(open: boolean, tw: TalkWas): BossNow {
   const ck = getClock(), sky = skyAt(ck.minute), abs = ck.day * DAY_M + ck.minute, guests = SEATS_TAKEN.size > 0, door = getLights().door
   const worked = abs - tw.lastOpen < WORKED_M
@@ -1424,6 +1428,12 @@ function bossNow(open: boolean, tw: TalkWas): BossNow {
     dry: RAIN_NOW.k < DRY_BELOW, company: SEATS_TAKEN.size >= 2, busy: SEATS_TAKEN.size >= 3, crew,
     soldLast: abs - tw.soldAt < SOLD_LAST_M, mackerelOn: SHOP_MENU.dishes.some((d) => d.id === MACKEREL), sauryTime: SAURY_MONTHS.includes(month),
     rainTomorrow: next === 'rain', fineTomorrow: next === 'clear',
+    // (item 1580: the afternoon's rice his to wash and put on, within the hour and a half before the shop's hour (riceSayNow), him free to
+    // go and do it (as to a cat at the door: CAT_FEED.free), the plater's walker there to take him out on it (GuestBar3D: RICE_ERRAND.ableAt,
+    // kept fresh while it's free with the shop shut))
+    riceDue: riceErrandDue({ open, kama: RICE.kama, washing: RICE.washing, inStock: anyInStock([RICE_BALL]), doneDay: RICE_ERRAND.day,
+      today: businessDay(ck.day, ck.minute), said: RICE_ERRAND.saidAt > 0 }) && CAT_FEED.free && !CAT_FEED.call
+      && riceSayNow(ck.minute) && performance.now() - RICE_ERRAND.ableAt < RICE_ABLE_MS,
   }
 }
 /** the drink in his hand: its foot a little under his fist, a touch forward of it (the body's frame); and a scratch vector for the hand */
@@ -1849,26 +1859,35 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       if (performance.now() < OWNER_CHAT.until) { h = window.setTimeout(next, 800); return }
       // (nothing muttered from under his quilt, or as he lays it down or folds it up (item 444))
       if (BOSS_BODY.bed !== 'off') { h = window.setTimeout(next, 1500); return }
+      // (item 1580: a line that has him go and do something (the afternoon's rice, data/bossLines' doesLineDue) isn't held for his phone or
+      // his book: he looks up from it and says it (put away as it's said, below); at his book some 24 seconds of every 29 of an afternoon
+      // with his crew in, 「等一下來洗米。」 waited the hour and a half out behind it and was never said)
+      const s = bossSituation(getClock().minute, open), bn = bossNow(open, talkWas.current), doing = doesLineDue(s, bn)
       // (nor over his phone (item 475): what he reads off it is what he says then)
-      if (feed.current.on) { h = window.setTimeout(next, 1500); return }
+      if (feed.current.on && !doing) { h = window.setTimeout(next, 1500); return }
       // (nor over his order book (item 1238): what he reads off it is what he says then)
-      if (bookNow.current.on) { h = window.setTimeout(next, 1500); return }
+      if (bookNow.current.on && !doing) { h = window.setTimeout(next, 1500); return }
       // (nor out to the cat at the door and back (item 1204): what he says to it is what he says then)
       if (catTrip.current) { h = window.setTimeout(next, 1500); return }
       // (nor with two cats yowling at each other out front (item 1208): not "how quiet it is out there" over it)
       if (CAT_FIGHT.on) { h = window.setTimeout(next, 1500); return }
+      // (item 1580: nor while he's out on one of the plater's jobs (his rice of an afternoon; the plates with no third cook): drawn out
+      // there by GuestBar3D's walker, his figure here hidden, the bubble hung over his empty place)
+      if (OWNER_OUT.on) { h = window.setTimeout(next, 1500); return }
       // (nor at the shrine of a morning (item 1243): what he says there is his prayer)
       // (item 1343: nor up off his futon to change behind the staff's door, behind it unseen, or tying his tenugui out before it: his word as
       // he set off (「先去換個衣服。」) was gone again a tenth of a second after, under 「哼～哼哼～」, and 「鹽……鹽放哪去了？」 came from
       // behind the shut door; item 1352: nor on his way there to change for the night, or behind it)
       const ph = bed.current.phase
       if (ph === 'toPray' || ph === 'pray' || ph === 'toDress' || ph === 'dressing' || ph === 'fromDress' || ph === 'tie' || ph === 'toUndress' || ph === 'undressing') { h = window.setTimeout(next, 1500); return }
-      const s = bossSituation(getClock().minute, open)
       // (item 1234, the owner's 「然後老闆有時會講一些話跟自己做的事情不符的狀況。」: of this time's lines, one that fits what's so just now
       // (bossNow); none (all said, or none fits): quiet a little longer)
-      const i = nextBossLine(s, last?.s === s ? last.i : null, Math.random(), bossNow(open, talkWas.current))
+      const i = nextBossLine(s, last?.s === s ? last.i : null, Math.random(), bn)
       if (i < 0) { h = window.setTimeout(next, 2500); return }
       last = { s, i }
+      // (item 1580: a line that says he'll go and do something has him do it: the rice, GuestBar3D's walker taking him out on it as it's
+      // read out (RICE_GO_AFTER_MS on))
+      if (BOSS_LINES[s][i].does === 'rice') RICE_ERRAND.saidAt = performance.now()
       const text = bossLineText(s, i, lang)
       setSay({ text, key: ++n })
       OWNER_CHAT.selfAt = performance.now()
@@ -4131,6 +4150,10 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     } else if (!edit && (act === 'tongs' || act === 'fan')) act = fireAct(act, open, OWNER_GRILL.lit, OWNER_GRILL.over, false)
     // (item 1360: his phone's had him, his own fish left on the fire (Roasting's runSelfGrill, now and then): turned from it, on his phone)
     if (!edit && SELF_GRILL.phone) act = 'phone'
+    // (item 1580: said he'll go and wash the rice (from over his book or his phone, as the line's read out): put away, looking round, as
+    // GuestBar3D's walker comes to take him out on it (RICE_GO_AFTER_MS on, a moment over); held up there longer, back to it meanwhile)
+    if (!edit && RICE_ERRAND.saidAt > 0 && !RICE_ERRAND.on && performance.now() - RICE_ERRAND.saidAt < RICE_GO_AFTER_MS + RICE_LOOK_OVER_MS
+      && (act === 'book' || act === 'phone')) act = 'look'
     // (round and round from where his cloth was left last time: it doesn't jump to start)
     if (act === 'wipe') wipeCloth.current.a = (wipeCloth.current.a + (dt / WIPE_LOOP) * Math.PI * 2) % (Math.PI * 2)
     const wipeA = wipeCloth.current.a

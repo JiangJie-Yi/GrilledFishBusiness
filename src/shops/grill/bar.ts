@@ -6,6 +6,7 @@ import { startSkewers, type Skewers } from '@/game/kitchen/skewers'
 import { RUSH } from '@/game/world/shopState'
 import { keep } from '@/game/system/hotKeep'
 import { emptyKama, type Kama } from '@/game/kitchen/rice'
+import type { PrepJob } from '@/game/staff/closedTalk'
 import { emptyPot, type Heat, type SoupPot } from '@/game/kitchen/soup'
 import { fullStand } from '@/game/kitchen/sakeStand'
 import { readTasted, taste } from '@/game/kitchen/sakeTasting'
@@ -1709,6 +1710,19 @@ export const GUEST_DRANK = keep(import.meta.hot, 'GUEST_DRANK', new Map<number, 
 export const RICE: { rice: number; kama: Kama; washing: boolean; batch: number
   /** how far its lid's lifted off by the one scooping a bowl of rice from it (0..1, item 206: GuestBar3D's scoop; Decor draws it) */
   lid: number } = keep(import.meta.hot, 'RICE', { rice: 0, kama: emptyKama(), washing: false, batch: 20, lid: 0 })
+/**
+ * (item 1580) the owner's own rice of an afternoon, said and done: `saidAt` when he said he'd wash it (performance.now(); 0, nothing said:
+ * staff/Boss as the line goes up), `day` the business day he last put a pot on himself (kept on through the shop's opening, the third
+ * cook's first pot that day not wanted), `ableAt` the last frame the plater's walker was free to take him out on it (GuestBar3D, the shop
+ * shut: staff/Boss says the line only then), `on` while he's out on it
+ */
+export const RICE_ERRAND = keep(import.meta.hot, 'RICE_ERRAND', { saidAt: 0, day: -1, ableAt: -1e9, on: false })
+/**
+ * (item 1580) what the owner's asked of the third cook before the doors open that they go and do (staff/closedTalk, game/staff/closedTalk's
+ * PREP_JOBS): `id` whose, `want` what, `from` when they've said they will (performance.now(): off then, not over his word), `on` while
+ * they're out on it (GuestBar3D's plater walker), `doneAt` when they're back with it done (0 not yet), their report of it said then
+ */
+export const PREP_JOB = keep(import.meta.hot, 'PREP_JOB', { id: null as string | null, want: null as PrepJob | null, from: 0, on: false, doneAt: 0 })
 /**
  * The rice and the miso soup had with the dishes (items 205, 206, the owner's, 2026-11-16: 「我看客人都沒叫白飯跟味噌湯」「打飯的動畫？我
  * 要看到好的動畫品質」): Roasting asks for a customer's bowls once they've ordered them (`want`); the third cook (with none, a server)
