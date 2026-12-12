@@ -31,7 +31,7 @@ import { bedStick, COAL_MAX, COAL_PER_ADD, crumble, glowingFor, roomFor, surface
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { GAME_SPEED, tick } from '@/scene/kit/speed'
 import { CHEFS } from '@/data/chefs'
-import { LINES } from '@/data/lines'
+import { LINES, leftLine } from '@/data/lines'
 import { steady } from '@/scene/kit/steadyProps'
 import { StaffFigure, StaffWarm } from '@/scene/people/StaffFigure'
 import { fireCall, fireLow, HOT_AT, roastRate } from '@/game/kitchen/fireTend'
@@ -44,6 +44,7 @@ import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { crewAnswer, crewEcho, crewPraised } from '@/shops/grill/staff/crewTalk'
 import { sideChance } from '@/game/kitchen/sides'
 import { ateAll, eatenAfter, gaveUpOnNext, holdsOn, overstayed, seenState } from '@/game/guests/stay'
+import { leftOf, quartersOf, saysLeft } from '@/game/guests/leftovers'
 import { RICE_SIDE, riceName } from '@/data/sides'
 import { SOUP_SERVE_S, SOUP_SIDE, soupReady, takeBowl } from '@/game/kitchen/soup'
 import { SAKE_SERVE_S, SAKE_SIDE, SAKE_WAIT_S } from '@/game/kitchen/sakeStand'
@@ -83,7 +84,7 @@ import { crewWord, echoAfter, guestBreath, guestPace } from '@/game/world/speech
 import { askMotion } from '@/game/guests/motion'
 import { doesCue, nodsToEcho } from '@/game/guests/motionCues'
 import { loadOf } from '@/game/staff/crewMood'
-import { FED, CARRIED_NODES, type ReadyPlate, ON_ITS_WAY, IN_HAND, EAT_PHASE, PLATE_FACES, SAY_SEATED, BOWLS, RICE_SEATS, SIDE_SALE, FIRE_TEND, SKEWERS, CHOPS_USED, CHOPS_OFF, SEAT_LEFT, SEATS_UNCLEARED, GRIPES, gripe, meterWater, SUPPLIES, SICK, PLATING, READY_SLOTS, PLATES_OUT, PLATER_OUT, HELPER_OUT, OWNER_GRILL, FETCHER, SEAT_STICKS, SEAT_BONES, WHOLE_FISH, ALONG, drinkFor, POINTER_HINT, PLATES_SET, SEATS_TAKEN, SERVICE, PANTRY, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, COOK_NOTCH, SOUS_NOTCH, seatTurn } from './bar'
+import { FED, CARRIED_NODES, type ReadyPlate, ON_ITS_WAY, IN_HAND, EAT_PHASE, PLATE_FACES, SAY_SEATED, BOWLS, RICE_SEATS, SIDE_SALE, FIRE_TEND, SKEWERS, CHOPS_USED, CHOPS_OFF, SEAT_LEFT, SEATS_UNCLEARED, GRIPES, gripe, meterWater, SUPPLIES, SICK, PLATING, READY_SLOTS, PLATES_OUT, PLATER_OUT, HELPER_OUT, OWNER_GRILL, FETCHER, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, WHOLE_FISH, ALONG, drinkFor, POINTER_HINT, PLATES_SET, SEATS_TAKEN, SERVICE, PANTRY, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, COOK_NOTCH, SOUS_NOTCH, seatTurn } from './bar'
 import { freshFactor, sickChance } from '@/game/stock/freshness'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { GAZE_AT, baseName, SIDE_LEAD, TURN_AT, TURN_S, STICK_AXIS, FIRE_SIDE, FIRE_INV, STICK_TURN, DONE_TINT, BURNT_TINT, CHAR_START, CHAR_FULL, FACE_CAMERA, SIPS, SOUP_TASTE, DISH_TASTE, FAN_GAIN, FAN_MAX, FAN_FADE, FAN_RISE, FAN_BURN, FIRE_FANNED_MAX, FAN_OVER_BURN, SIDE_EAT_S, FLIGHT_SECONDS, PIERCE_MS, LAY_DIR, STACK_DIR, ON_BOARD, ONE, PLATE_R, SLOT_GAP, PER_LAYER, PER_PLATE, ASH_GAIN, ASH_TINT, PLATE_STEP, DISH_TOP, BASKET_TOP, CONTAINER_TIP, BOWL_TOP, BOWL_R, FATTY, TRAY_REST, TRAY_SIDE, TRAY_OFF, TONG_LEN, TONG_REST_OUT, TONG_LIE, TONG_LIFT_S, TONG_BACK_S, TONG_WAIT_MS, type TongPhase, TONG_X, TONG_Y, TONG_Z, TONG_M, TONG_QR, TONG_QU, TONG_AT, TONG_REST_TIP, BONE_SCALE, BONES_TIP, BOWL_PUSH, BOWL_RIM, EDIT_PIECES, DRAG_PIECES, PLATE_TOP, EAT_SECONDS, GUEST_EAT_SECONDS, BITES_PER_PIECE, UP, ZERO, SIZZLE_AT, HAND_OFFSET, BUCKET_SCALE, BIN_R, ROD_WS, TRASH_R, TRASH_H, FLOOR_BUCKET, FLOOR_TRASH } from './roasting/tuning'
@@ -1636,7 +1637,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   // coals (the owner's, 2026-11-10), and what had been skewered by hand on the board had to be skewered again)
   const SCALARS = ['progress', 'collected', 'flight', 'stickOnly', 'netSpot', 'container', 'staged', 'stagedAt', 'wasPresent',
     'homeFlight', 'unwrapped', 'unwrapT', 'chefSeasoned', 'trash', 'landed', 'slot', 'eat', 'eaten', 'guest', 'seat', 'skewerAt', 'pullAt', 'trayAt', 'tonged',
-    'tong', 'lead', 'turned', 'turnT', 'sideSet', 'wasDone'] as const
+    'tong', 'lead', 'turned', 'turnT', 'sideSet', 'wasDone', 'stopAt', 'leftWhy', 'quit'] as const
   const VECS = ['fromP', 'fromQ', 'toP', 'toQ', 'local', 'trashFrom'] as const
   const save = (): Snap => {
     const out = new Map<string, Record<string, unknown>>()
@@ -1695,6 +1696,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     p.slot = null
     p.eat = 0
     p.eaten = false
+    p.stopAt = undefined
+    p.leftWhy = undefined
+    p.quit = false
     p.guest = -1
     p.seat = -1
     p.want = null
@@ -2802,7 +2806,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // the bare sticks on it go with it
     for (const g of guests.current) {
       if (g.state === 'waiting' || g.state === 'eating' || g.cleared) continue
-      if (!ateAll({ biting: pieces.current.some((p) => p.guest === g.id && p.eat > 0 && !p.stickOnly && !p.eaten), sideUntil: g.state === 'done' ? g.sideUntil : 0 }, now)) continue
+      if (!ateAll({ biting: pieces.current.some((p) => p.guest === g.id && p.eat > 0 && !p.stickOnly && !p.eaten && !p.quit), sideUntil: g.state === 'done' ? g.sideUntil : 0 }, now)) continue
       if (g.leftAt === undefined) { g.leftAt = now; report() }
       if (now - g.leftAt < 1.6) continue
       g.cleared = true
@@ -2844,6 +2848,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (waited > 180) gr.add('wait')
       onVisit?.({ id: g.id, taste: g.eaten.length ? g.eaten.reduce((a, b) => a + b, 0) / g.eaten.length : null, waited, walkedOut: g.state === 'angry', gripes: [...gr] })
       GRIPES.delete(g.id)
+      GUEST_DRANK.delete(g.id)
       for (const p of pieces.current) {
         if (p.guest !== g.id || p.container !== 'bar') continue
         p.eaten = true
@@ -2856,7 +2861,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     if (SAKE.unpoured.size) for (const id of SAKE.unpoured) if (!guests.current.some((g) => g.id === id)) SAKE.unpoured.delete(id)
     // (item 841, the Tester window's: only what they'll eat: theirs still owed, and done. A piece taken off half cooked and set before them,
     // or one more of a dish they'd had, counted as food before them, and they never gave up or went: kept there 166 to 464 minutes)
-    for (const p of pieces.current) if (p.container === 'bar' && p.guest >= 0 && p.collected && p.flight >= 1 && !p.eaten && !p.stickOnly && p.via !== 'plated' && present(p)
+    for (const p of pieces.current) if (p.container === 'bar' && p.guest >= 0 && p.collected && p.flight >= 1 && !p.eaten && !p.stickOnly && !p.quit && p.via !== 'plated' && present(p)
       && stageOf(p.progress / roast.times[p.id]).key === 'done') {
       const g = guests.current.find((x) => x.id === p.guest)
       if (g && g.orders.filter((o) => o === p.id).length > g.ate.filter((a) => a === p.id).length) FED.add(p.guest)
@@ -2881,7 +2886,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (g.state !== 'waiting' && g.state !== 'eating') continue
       // (a takeaway's eaten at home)
       if (g.takeout) continue
-      if (pieces.current.some((p) => p.guest === g.id && p.eat > 0 && !p.eaten && !p.stickOnly)) continue
+      if (pieces.current.some((p) => p.guest === g.id && p.eat > 0 && !p.eaten && !p.stickOnly && !p.quit)) continue
       // (eaten some, and the rest long in coming (lost, or the kitchen swamped): up to pay for what they've had, the rest let go, not sat
       // at an empty plate for ever)
       // (or hurried out half an hour past closing (SHOP.hurry), nothing before them: up to pay for what they've had, the rest refunded)
@@ -3040,6 +3045,17 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       const sick = Math.random() < sickChance(fresh)
       dish.node.userData.byGuest = true
       eat(dish)
+      // (item 1553, the owner's 「增加一個廚餘桶，如果有客人沒吃完」: not everyone finishes: how much of it they'll leave, decided as they begin it
+      // (game/guests/leftovers: their appetite and how many dishes they've had, their drinks, the shop hurrying them, what's put them out, how
+      // it tastes, their stomach); they put it down there, what's left lying on the plate till it's cleared, scraped into the food bin then)
+      if (space === 'open' && bar && g.seat >= 0 && !g.takeout) {
+        const nth = g.ate.filter((a) => a !== 'MisoSoup' && a !== 'Sake').length
+        const drinks = (GUEST_DRANK.get(g.id) ?? 0) + g.ate.filter((a) => a === 'Sake').length
+        const gripes = (GRIPES.get(g.id)?.size ?? 0) + (WC_GRUMBLE.has(g.id) ? 1 : 0)
+        const lo = leftOf({ kind: kindOf(g.id).kind, nth, drinks, hurry: !!SHOP.hurry, gripes, taste, sick }, Math.random())
+        if (lo.left > 0) { dish.stopAt = 1 - lo.left; dish.leftWhy = lo.why ?? undefined }
+        else { dish.stopAt = undefined; dish.leftWhy = undefined }
+      }
       g.firstAte ??= now
       g.lastAte = now
       g.eaten.push(taste)
@@ -4602,6 +4618,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         p.slot = null
         p.eat = 0
         p.eaten = false
+        p.stopAt = undefined
+        p.leftWhy = undefined
+        p.quit = false
         p.want = null
         p.node.userData.onPlate = false
         p.node.userData.follow = undefined
@@ -5006,11 +5025,15 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         p.awaitBoss = 0
         p.eat = 0.0001
       }
-      if (p.eat > 0 && !p.eaten && !p.stickOnly) {
+      if (p.eat > 0 && !p.eaten && !p.stickOnly && !p.quit) {
         // (item 1530: a customer's at the bar not while they're off their stool, at the fridge or the toilet: it lies as it is till they're
         // back (it went on being bitten, a bite at a time, with nobody at it; game/guests/stay))
         const atBar = p.container === 'bar' && !p.byBoss
         p.eat = eatenAfter(p.eat, dt, atBar ? GUEST_EAT_SECONDS / (SHOP.hurry ? 4 : 1) : EAT_SECONDS, atBar && p.guest >= 0 && SAY_SEATED.away(p.guest))
+        // (item 1553) a customer who won't finish it: put down at the bite they stop at, what's left of it on the plate (game/guests/leftovers);
+        // counted for their place, in quarters, for the plate to show it cleared and the food bin to take it
+        const quits = atBar && p.stopAt !== undefined && p.eat >= p.stopAt
+        if (quits) p.eat = p.stopAt!
         const phase = p.eat * BITES_PER_PIECE
         if (p.container === 'bar' && p.guest >= 0 && !p.byBoss) EAT_PHASE.set(p.guest, Math.max(EAT_PHASE.get(p.guest) ?? 0, phase))
         const wanted = Math.min(BITES_PER_PIECE, Math.floor(phase + 0.35))
@@ -5038,7 +5061,13 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           const to = p.node.parent.worldToLocal(BOSS_TASTE.tipOn ? BOSS_TASTE.tip.clone() : hand!.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.08, 0)))
           p.node.position.lerp(to, THREE.MathUtils.smoothstep(p.eat, 0, 0.15))
         }
-        if (p.eat >= 1) {
+        if (quits) {
+          p.quit = true
+          if (p.seat >= 0) SEAT_SCRAPS.set(p.seat, (SEAT_SCRAPS.get(p.seat) ?? 0) + quartersOf(1 - p.stopAt!))
+          // (and now and then why, as they put it down (data/lines' LEFT_LINES); not while they're off their stool)
+          const why = p.leftWhy ?? null
+          if (p.guest >= 0 && !SAY_SEATED.away(p.guest) && saysLeft(why, Math.random())) onSay?.('guest', leftLine(lang, p.guest, why), p.guest)
+        } else if (p.eat >= 1) {
           // (he's had it: what he thinks of it, then off back to his round)
           if (p.byBoss) { BOSS_TASTE.verdict = tasteOf(p); BOSS_TASTE.chewing = false }
           // (a whole fish eaten off its bones: they're left in the bowl, a few lying about it one over another)

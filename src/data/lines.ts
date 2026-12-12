@@ -569,3 +569,31 @@ const EN: typeof ZH = {
 }
 
 export const LINES: Record<Lang, typeof ZH> = { zh: ZH, ja: JA, en: EN }
+
+// (item 1553, the owner's 「增加一個廚餘桶，如果有客人沒吃完」) what a customer says now and then putting down what they won't finish, by why
+// (game/guests/leftovers' LeftWhy; not the sick: what they say is their own): two of each, which by who's saying it
+export type LeftSays = 'full' | 'drunk' | 'hurry' | 'cross' | 'taste'
+export const LEFT_LINES: Record<Lang, Record<LeftSays, readonly [string, string]>> = {
+  zh: {
+    full: ['好飽……吃不下了。', '點太多了，剩下的就不吃了。'],
+    drunk: ['喝太多了，吃不太下……', '酒喝飽了，菜吃不完了。'],
+    hurry: ['要打烊了，先這樣吧。', '時間差不多了，不吃了。'],
+    cross: ['……算了，不吃了。', '沒胃口了。'],
+    taste: ['這個……不太合我胃口。', '味道不太對，不吃了。'],
+  },
+  ja: {
+    full: ['お腹いっぱい……もう食べられない。', '頼みすぎたな、残りはもういいや。'],
+    drunk: ['飲みすぎて箸が進まない……', 'お酒でお腹いっぱいだ。'],
+    hurry: ['もう閉店か、ここまでにしよう。', 'そろそろ時間だ、ごちそうさま。'],
+    cross: ['……もういいや。', '食欲なくなった。'],
+    taste: ['これは……ちょっと口に合わないな。', 'なんか味が違う、やめとこう。'],
+  },
+  en: {
+    full: ['So full... I can’t finish this.', 'Ordered too much. I’ll leave the rest.'],
+    drunk: ['Drank too much to eat...', 'Too much to drink, no room left.'],
+    hurry: ['Closing time, I’ll stop here.', 'Time’s up, I’ll leave it.'],
+    cross: ['...Forget it, I’m done.', 'Lost my appetite.'],
+    taste: ['This one’s... not for me.', 'Doesn’t taste right. I’ll pass.'],
+  },
+}
+export const leftLine = (lang: Lang, id: number, why: LeftSays) => LEFT_LINES[lang][why][Math.abs(id) % 2]

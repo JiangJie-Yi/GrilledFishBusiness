@@ -149,7 +149,7 @@ import { BALL_SHEETS, BALLS_UP, BASKET_S, DISH_GRAB, DISH_S, PAIR_GRAB, PAIR_S, 
   pairToTake } from '@/game/service/closeUp'
 import { BASKET_TOP, TISSUE_R } from './roasting/bins'
 import { SWEEP_KIT, STORE_PASS, STORE_STATE } from './bar'
-import { bossAway, GATE_PULL, OWNER_GRILL, CARRIED_NODES, BOSS_BENCH, DRAIN_KINDS, PLATE_FACES, SEATS_SAT, DRAWER_KICK, seatTurn, GRATING, ONIGIRI_TRAY, HAND_WASH, FIGURES, CARRIED, SOY_DISH_AT, FETCHER, FIRE_TEND, SKEWERS, SEAT_PULL, STOOL_TUCK, SHOE_CELLS, aisleCornerOf, aisleOf, SHOP_PURSE, STOCKER_WC, SUPPLIES, CHOPS_UP, FED, ON_ITS_WAY, IN_HAND, BENCH, BENCH_SEATS, BENCH_EACH, BENCH_PLACE, BENCH2_ALONG, TAKEOUT_STAND, STAND_AT, cashierIn, gripe, setTissues, tissuesAt, meterWater, OWNER_OUT, OWNER_SPOT, OWNER_YAW, FIRE_SHIFT, KITCHEN_ROUTE, PATH_MAP, type PathRoute, SERVE_COUNTER, PLACE, SICK, SHRINE_FLOWERS, PLATING, READY_SLOTS, PLATE_STACK_ALONG, PLATE_STACK_ACROSS, readyAlong, PLATES_OUT, PLATER_OUT, DRYER, DRAIN, PLATE_COUNT, SINK_BIN, SEAT_STICKS, SEAT_BONES, RICE, SOUP, SOUP_SEATS, SAKE, SAKE_SEATS, SAKE_AT, SAKE_MIN, HELPER_OUT, LOW_RACK, takeDrink, KITCHEN_DROP, kitchenOf, FLOOR_FAR, FLOOR_NEAR, PLATES_SET, SINK, PILE, KITCHEN_FOLK, GENKAN, inGenkan, sauceSide, SEATS_TAKEN, SERVICE, BAR_GATES, TILL, TILL_CASH, anyInStock, batchOf, payIn, TILL_STATE, PLATE_RACK, GUEST_BILLS, DRINKS, yen, payOf, TAKEOUT, takeoutOf, tipOver, TOILETS, WC_GRUMBLE, DRINK_BACK, FRIDGE, FRIDGE_AT, FRIDGE_STATE, isCan, drinkFor, farOf, fridgesOf, storeOf, fridgeUnitOf, gateOf, toiletsOf, type DrinkId, platingOf, alongPath, doorOf, wayInOf, doorAt, doorOutOf, DOOR_LANE, pathLength, pathTo, seatsOf, singleCounter, type Counter, SPILLS, IRONS, type Spill, genkanY, soapPlate, scrubDose, SAY_SEATED, BOWLS, RICE_SEATS, sakeLeft, ownerAway, ownerFree, ownerBack, DRINK_COMING, KITCHEN, DRINK_FRIDGE_TEMP, BAG_HANDS, PAY_HANDS, PAY_REACH, SHIKI, SHIKI_MID, bathAfterWork, FRIDGE_STOCK, FRIDGE_UNITS, STRAY, placesOf, putBack as putDrinkBack, stowBack } from './bar'
+import { bossAway, GATE_PULL, OWNER_GRILL, CARRIED_NODES, BOSS_BENCH, DRAIN_KINDS, PLATE_FACES, SEATS_SAT, DRAWER_KICK, seatTurn, GRATING, ONIGIRI_TRAY, HAND_WASH, FIGURES, CARRIED, SOY_DISH_AT, FETCHER, FIRE_TEND, SKEWERS, SEAT_PULL, STOOL_TUCK, SHOE_CELLS, aisleCornerOf, aisleOf, SHOP_PURSE, STOCKER_WC, SUPPLIES, CHOPS_UP, FED, ON_ITS_WAY, IN_HAND, BENCH, BENCH_SEATS, BENCH_EACH, BENCH_PLACE, BENCH2_ALONG, TAKEOUT_STAND, STAND_AT, cashierIn, gripe, setTissues, tissuesAt, meterWater, OWNER_OUT, OWNER_SPOT, OWNER_YAW, FIRE_SHIFT, KITCHEN_ROUTE, PATH_MAP, type PathRoute, SERVE_COUNTER, PLACE, SICK, SHRINE_FLOWERS, PLATING, READY_SLOTS, PLATE_STACK_ALONG, PLATE_STACK_ACROSS, readyAlong, PLATES_OUT, PLATER_OUT, DRYER, DRAIN, PLATE_COUNT, SINK_BIN, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, RICE, SOUP, SOUP_SEATS, SAKE, SAKE_SEATS, SAKE_AT, SAKE_MIN, HELPER_OUT, LOW_RACK, takeDrink, KITCHEN_DROP, kitchenOf, FLOOR_FAR, FLOOR_NEAR, PLATES_SET, SINK, PILE, KITCHEN_FOLK, GENKAN, inGenkan, sauceSide, SEATS_TAKEN, SERVICE, BAR_GATES, TILL, TILL_CASH, anyInStock, batchOf, payIn, TILL_STATE, PLATE_RACK, GUEST_BILLS, DRINKS, yen, payOf, TAKEOUT, takeoutOf, tipOver, TOILETS, WC_GRUMBLE, DRINK_BACK, FRIDGE, FRIDGE_AT, FRIDGE_STATE, isCan, drinkFor, farOf, fridgesOf, storeOf, fridgeUnitOf, gateOf, toiletsOf, type DrinkId, platingOf, alongPath, doorOf, wayInOf, doorAt, doorOutOf, DOOR_LANE, pathLength, pathTo, seatsOf, singleCounter, type Counter, SPILLS, IRONS, type Spill, genkanY, soapPlate, scrubDose, SAY_SEATED, BOWLS, RICE_SEATS, sakeLeft, ownerAway, ownerFree, ownerBack, DRINK_COMING, KITCHEN, DRINK_FRIDGE_TEMP, BAG_HANDS, PAY_HANDS, PAY_REACH, SHIKI, SHIKI_MID, bathAfterWork, FRIDGE_STOCK, FRIDGE_UNITS, STRAY, placesOf, putBack as putDrinkBack, stowBack } from './bar'
 import { CAT_FEED, SELF_DRINK, drinkGone, emptyOf, pullOut } from './bar'
 import { CALM_ASK, kidTreat } from './bar'
 import { TREAT_GULP } from '@/game/guests/calm'
@@ -181,6 +181,7 @@ import { shoeKey } from '@/game/guests/shoes'
 import { holdsStool } from '@/game/guests/stoolHold'
 import { STOOLS_HELD } from './guestbar/stoolsHeld'
 import { GENKAN_SUNK, DiningFloor, RoomFloor } from './guestbar/floors'
+import { FoodDrumYard } from './guestbar/foodDrum'
 import { STOOL_STAND, STOOL_OUT, STOOL_LEAVE, STOOL_TOP, STOOL_TRAY_NEAR, STOOL_TRAY_EASE, SEAT_MARKS, BENCH_MARKS, SEAT_SHIFT, BENCH_AT, BENCH_A, BENCH_B, STOOL_PULL_S, STOOL_STEP_S, STOOL_SLIDE_S, STOOL_HOME_AT, backOf, type Shown, shoesS, shoesOutS, DOOR_STEP_IN_S, DOOR_SLIDE_S, NO_SHOES, PayFloat, PAY_S, PAY_HURRY, QUEUE_GAP, STEP_TURN, billFor, TRAY_ERRANDS, placedOnce, withPause, UMB_STAND, standGrip, gearFor, gearAtOf, COAT_POSE, GEAR_P, GEAR_Q, shoeStep, SeatBits, Fridges, Stools, shoeStandFor } from './guestbar/seats'
 import { HER, DOOR_PULL_BACK, WC_TO_SEAT, WC_SIT_LIFT, wcStayOf, HAND_S, HAND_DRY_S, REFILL_RATE, DRINKS_MAX, drinkRate, wcRate, DRINK_STAY, type PlateRun, STACK_GAP, NEST_GAP, SURFACE_RAY, SURFACE_HITS, TOP_FROM, DOWN_Y, UP_Y, binThrow, SERVE_S, CLEAR_S, CLEAR_DELAY, FLY_PER, HOME_S, READY_S, ON_TABLE, X_AXIS, COAL_STICK_GEO, COAL_STICK_MAT, DIPPER_CUP_GEO, DIPPER_HANDLE_GEO, DIPPER_MAT, DIPPER_WATER_GEO, DIPPER_WATER_MAT, SOUP_EVERY, STIR_S, GRATE_EVERY, GRATE_S, DIP_NEAR, DIP_REACH, RICE_BOWL_GEO, BOWL_HOLD, RICE_WASH_PHASES, WASH_BOWL_HANDS, WASH_BOWL_ON, riceBowlHands, RICE_IN_GEO, PAPER_HANDS, STACK_ON, WIPE_IN, PAPER_LEAN, LEAN_FROM, LEAN_FULL, STACK_EACH, PAPER_LIFT, CLOTH_UNDER, RAG_UP, ROUND_SHOW, CHOP_ON, WARE_LEFT, WARE_RINSE, SINK_BOWLS_SHOWN, POT_PAIRS_SHOWN, POT_RENGE_SHOWN, BOWL_NEST, CLEAR_HANDS, SINK_HANDS, CLEAR_SIDE, HAND_DOWN, PASS_STACK_SHOWN, IN_SINK, SINK_SHOWN, IN_DRAIN, WASH_EACH, frontOf, KITCHEN_BLOCKS, PASS_ROOM, HEAD_HIGH, NAMED_BLOCKS, HEAD_ROOM, BELLY_ROOM, HOME_ROOM, NARROW_SOLIDS, TRAY_REACH, SINK_BACK, TILL_WAIT_MAX, TILL_BY_PLATER, TAKEOUT_WAIT, TAKEOUT_OUT_Z, TAKEOUT_OUT_X, TAKE_REACH_S, THANK_S, WAIT_TURN_S, WAIT_LEANS, SHOE_OFF_S, SHOES_BACK, STOOL_HALF, STOOL_STEP, STOOL_CLIMB, PLATE_R, PLATE_GEO, DISH_ALONG, DISH_STEP, DISH_LAY, DISH_HALF_ROUND, DISH_HALF, DISH_TRAY_TURN, turnBy, PASS_YAW, FOAM_AT, FOAM_GEO, FOAM_MAT, DRIP_GEO, DRIP_MAT, WASH_SHIFT, WORK_IN, WORK_UP, WORK_BELOW, WASH_FWD, SPOUT_AT, STREAM_W, HAND_TO, HAND_TO_BASKET_S, STATION_POUR_AT, HAND_STREAM, HAND_NDC, HAND_PLANE, HAND_HIT, HAND_TOP, HAND_W, HAND_BOX, UNDER_MAX, PILE_STEP, PILE_AT, SPONGE_BACK_S, RUB_BOX, RUB_C, CARRY_UP, CARRY_CLEAR, CARRY_RAY, CARRY_FROM, CARRY_DOWN, DRIP_LOW, smearOpacity, GLASS_ON, TISSUE_ON, WIPE_MOUTH_MS, SIP_S, SOUP_SIP_S, SIP_GAP, SIPS, PHONE_CALL } from './guestbar/service'
 import { LONG_GEO, ROUND_GEO, Plate, PlateKinds, showKind, smearsOf, pickupReady } from './guestbar/plates'
@@ -196,8 +197,9 @@ import { GATE_SWING, squeezeAt } from '@/game/staff/gateSwing'
 import { binLidTurn } from '@/shops/grill/kitchen/Sink'
 import { lipOf } from '@/scene/kit/lidLip'
 import { BIN_LIFT_IN, BIN_LIFT_OUT, EMPTY_IN, EMPTY_TAKE, HOLE_IN, HOLE_OVER, HOLE_Y, HOLE_Z, SCRAPE_FALL, SCRAPE_TAKE, TOSS_ALONG, TOSS_BIN_HALF, TOSS_OUT, TOSS_OVER, TOSS_TURN,
-  TOSS_TURN_FIRST, TOSS_WAIT_MOST, TOSS_WAIT_OUT, bottleOf, carryTo as tossCarry, emptyK, goneIn, holdOf, putBack as tossPutBack, scrapeK, scrapsOf,
+  TOSS_TURN_FIRST, TOSS_WAIT_MOST, TOSS_WAIT_OUT, bottleOf, carryTo as tossCarry, emptyK, foodOf, goneIn, holdOf, putBack as tossPutBack, scrapeK, scrapsOf,
   tossHand, type TossAt, type TossJob } from './guestbar/binToss'
+import { isStrong } from '@/game/guests/leftovers'
 import { atSinkBins, sinkBinsBusy } from './bar'
 
 /** (item 676, the owner's 「客人會穿越」) whether each hand of a customer, where it hangs at their side, has something standing there on the
@@ -4043,6 +4045,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     SEAT_STICKS.delete(r.seat)
     r.bones = SEAT_BONES.get(r.seat) ?? 0
     SEAT_BONES.delete(r.seat)
+    // (item 1553: what the customer left of their food on it, in quarters of a dish (Roasting counts it as they put it down), for the plate to
+    // show it and the food bin by the sink to take it)
+    r.scraps = SEAT_SCRAPS.get(r.seat) ?? 0
+    SEAT_SCRAPS.delete(r.seat)
     // (dirty by what was eaten off it: a skewer's stick or a fish's bones for each, at least the one dish)
     r.dirt = plateDirt(Math.max(1, r.sticks + r.bones))
     // (where their drink stood, from the plate: the glass is left there till the plate's taken, then rides on it)
@@ -5005,12 +5011,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     PLATES_OUT.clear()
     SEAT_STICKS.clear()
     SEAT_BONES.clear()
+    SEAT_SCRAPS.clear()
+    GUEST_DRANK.clear()
     Object.assign(DRYER, { n: 0, left: null, open: 0 })
     // (the basket with the day's first washed plates in it, dry already: taken back to the racks as any dry ones are)
     Object.assign(DRAIN, { n: START_DRAIN, left: START_DRAIN ? 0 : null })
     SINK_BIN.sticks = 0
     // (what's in them at the night's end put out after closing (game/bins))
-    SINK_BIN.b = { rubbish: 0, recycle: 0, cans: 0, pet: 0, glass: 0 }
+    SINK_BIN.b = { rubbish: 0, recycle: 0, food: 0, cans: 0, pet: 0, glass: 0 }
     SINK_BIN.out = null
     // (item 1157: every place's paper new for the next day)
     SHIKI.used.clear()
@@ -5720,6 +5728,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (s.wc?.who === 'drink' && (!s.drink || (s.drunk ?? 0) >= 1)) {
             // (item 1178: the empty kept count of, by what it was, for the bins when their place is cleared)
             if (s.drink) (s.empties ??= []).push(s.drink as DrinkId)
+            // (item 1553: and how many with alcohol in them they've had, for Roasting: the more, the more they leave of their food)
+            if (s.drink && isStrong(s.drink)) GUEST_DRANK.set(s.id, (GUEST_DRANK.get(s.id) ?? 0) + 1)
             s.drink = s.wc.pick ?? drinkFor(kindOf(s.id).kind, s.id)
             s.drunk = 0
             s.sipAt = undefined
@@ -8841,23 +8851,26 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const keys = new Set(w.carry ?? [])
         const taken = runs.current.filter((x) => keys.has(x.key) && x.phase === 'taken' && !x.binned)
         // (a bin's bag out with the stocker (to the front with it, a new one not yet in): its part left on the plates for the sink)
-        const rubbish = SINK_BIN.out !== 'rubbish', recycle = SINK_BIN.out !== 'recycle'
+        const rubbish = SINK_BIN.out !== 'rubbish', recycle = SINK_BIN.out !== 'recycle', food = SINK_BIN.out !== 'food' && !!markOf('SinkFoodLid')
         const plan = tossPlan(taken.map((r) => {
           const shown = !r.bare && !!r.glass && !!r.drink
           return { key: r.key, scraps: rubbish && !r.bare && ((r.sticks ?? 1) > 0 || (r.bones ?? 0) > 0 || !!r.tissue || !!r.balled || (shown && emptyOf(r.drink!) === 'pack')),
-            empty: recycle && shown && emptyOf(r.drink!) !== 'pack' }
+            empty: recycle && shown && emptyOf(r.drink!) !== 'pack',
+            // (item 1553: what the customer left of it and its garnish, into the food bin first: Taiwan's 廚餘, the food itself)
+            food: food && !r.bare && ((r.scraps ?? 0) > 0 || r.kind !== 'mame') }
         }))
         const spot = plan ? tossSpot() : null
         if (!plan || !spot) return null
-        return { ...plan, ...spot, scraped: 0, landed: 0, lifted: false, shut: false, held: [], heldOf: -1, bottle: [], emptyOf: -1 }
+        return { ...plan, ...spot, scraped: 0, landed: 0, lifted: false, shut: false, held: [], heldOf: -1, bottle: [], emptyOf: -1,
+          fed: 0, fheld: [], fheldOf: -1, flifted: false, fshut: false }
       }
       /** (item 1381) their hold on the bins let go: the lid theirs no longer (it's its own again from where it is), what's half taken up put
        * back where it lay */
       const tossLet = () => {
         const tj = w.toss
         w.toss = undefined
-        if (tj) { tossPutBack(tj.held); tossPutBack(tj.bottle); tj.held.length = 0; tj.bottle.length = 0 }
-        if (SINK_BIN.at?.who === tossWho) { SINK_BIN.at = null; SINK_BIN.lids.rubbish.held = null }
+        if (tj) { tossPutBack(tj.held); tossPutBack(tj.bottle); tossPutBack(tj.fheld); tj.held.length = 0; tj.bottle.length = 0; tj.fheld.length = 0 }
+        if (SINK_BIN.at?.who === tossWho) { SINK_BIN.at = null; SINK_BIN.lids.rubbish.held = null; SINK_BIN.lids.food.held = null }
       }
       /** (item 1381) done at the bins, or not going in to them after all: on to the sink with the plates, out by the step before them */
       const tossOff = () => {
@@ -8902,6 +8915,31 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const b = tossBeatAt(tj.beats, w.t), lid = markOf('SinkBinLid'), mouth = markOf('SinkBinTop'), rec = markOf('SinkBinRecLid')
         if (!tj.lifted && b.name === 'lift') { tj.lifted = true; if (lid) binLidSound('lift', lid.getWorldPosition(SOUND_AT)) }
         if (tj.lifted && !tj.shut && (b.name === 'empty' || b.name === 'done')) { tj.shut = true; if (lid) binLidSound('shut', lid.getWorldPosition(SOUND_AT), 0.6) }
+        // (item 1553: the food bin first, the same way: its half lid where the hand has it, what's left of the food taken up off the plates a
+        // stroke at a time and let fall in, heard as a soft fall into its bag)
+        const FL = SINK_BIN.lids.food, fk = tossLid(tj.beats, w.t, 'food'), flid = markOf('SinkFoodLid'), fmouth = markOf('SinkFoodTop')
+        if (fk !== null) { FL.held = fk; FL.heldUntil = now + 300 } else if (tj.flifted) FL.held = null
+        if (!tj.flifted && b.name === 'flift') { tj.flifted = true; if (flid) binLidSound('lift', flid.getWorldPosition(SOUND_AT)) }
+        if (tj.flifted && !tj.fshut && b.name !== 'freach' && b.name !== 'flift' && b.name !== 'fscrape' && b.name !== 'fshut') {
+          tj.fshut = true
+          if (flid) binLidSound('shut', flid.getWorldPosition(SOUND_AT), 0.5)
+        }
+        for (let n = tj.fed; n < tj.food.length; n++) {
+          const sk = scrapeK(tj.beats, w.t, n, 'fscrape')
+          if (sk < SCRAPE_TAKE) break
+          if (tj.fheldOf !== n) {
+            const objs: THREE.Object3D[] = []
+            for (const key of tj.food[n]) { const g = runObjs.current.get(key); if (g) objs.push(...foodOf(g, [])) }
+            holdOf(objs, tj.fheld)
+            tj.fheldOf = n
+          }
+          if (sk < 1) break
+          goneIn(tj.fheld)
+          tj.fheld.length = 0
+          tj.fheldOf = -1
+          tj.fed = n + 1
+          if (fmouth) binDropSound('pack', fmouth.getWorldPosition(SOUND_AT))
+        }
         // (each scrape's lot in hand as it's lifted off the plates; in the bin at its stroke's end, gone)
         for (let n = tj.scraped; n < tj.scrape.length; n++) {
           const sk = scrapeK(tj.beats, w.t, n)
@@ -11293,6 +11331,17 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (the rubbish lid turned where the hand has it this frame (the sink turns it so too), the hand at its lip's edge, under its top)
         const k = tossLid(tj.beats, w.t)
         if (k !== null) lid.rotation.x = binLidTurn(k)
+        // (item 1553: the food bin's half lid the same, the hand at its knob's edge; its mouth over the front half's opening)
+        const flid = markOf('SinkFoodLid'), ftop = markOf('SinkFoodTop')
+        if (flid && ftop) {
+          const fk = tossLid(tj.beats, w.t, 'food')
+          if (fk !== null) flid.rotation.x = binLidTurn(fk)
+          let fl = LID_LIPS.get(flid)
+          if (!fl) { fl = lipOf(flid); LID_LIPS.set(flid, fl) }
+          flid.updateWorldMatrix(true, false)
+          flid.localToWorld(A.foodLip.set(fl.x, fl.y * 0.3, fl.z + 0.008))
+          ftop.getWorldPosition(A.foodMouth).y += TOSS_OVER * ws
+        } else { A.foodLip.copy(A.lip); A.foodMouth.copy(A.mouth) }
         let lip = LID_LIPS.get(lid)
         if (!lip) { lip = lipOf(lid); LID_LIPS.set(lid, lip) }
         lid.updateWorldMatrix(true, false)
@@ -11307,7 +11356,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (over the plates on the tray, a hand's height over the top one; each empty by its neck)
         const n = (w.carry ?? []).filter((key) => runObjs.current.has(key)).length
         f.localToWorld(CH_V.a.copy(tr).setY(tr.y + 0.006 + Math.max(0, n - 1) * STACK_GAP + 0.04))
-        for (let i = 0; i < tj.scrape.length; i++) (A.pick[i] ??= new THREE.Vector3()).copy(CH_V.a)
+        for (let i = 0; i < Math.max(tj.scrape.length, tj.food.length); i++) (A.pick[i] ??= new THREE.Vector3()).copy(CH_V.a)
         for (let j = 0; j < tj.empty.length; j++) {
           const at = (A.bottle[j] ??= new THREE.Vector3()), g = runObjs.current.get(tj.empty[j]), bt = j === tj.emptyOf && tj.bottle[0] ? null : g ? bottleOf(g) : null
           if (bt) { TOSS_BOX.setFromObject(bt); TOSS_BOX.getCenter(at).y = TOSS_BOX.min.y + (TOSS_BOX.max.y - TOSS_BOX.min.y) * TOSS_NECK }
@@ -11319,6 +11368,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (tj.heldOf >= 0) {
           const sk = scrapeK(tj.beats, w.t, tj.heldOf), fall = sk > SCRAPE_FALL ? (sk - SCRAPE_FALL) / (1 - SCRAPE_FALL) : 0
           tossCarry(tj.held, work, Math.min(1, Math.max(0, (sk - SCRAPE_TAKE) / 0.12)), (0.015 + 0.1 * fall * fall) * ws, 1 - 0.5 * fall)
+        }
+        if (tj.fheldOf >= 0) {
+          const sk = scrapeK(tj.beats, w.t, tj.fheldOf, 'fscrape'), fall = sk > SCRAPE_FALL ? (sk - SCRAPE_FALL) / (1 - SCRAPE_FALL) : 0
+          tossCarry(tj.fheld, work, Math.min(1, Math.max(0, (sk - SCRAPE_TAKE) / 0.12)), (0.015 + 0.1 * fall * fall) * ws, 1 - 0.5 * fall)
         }
         if (tj.emptyOf >= 0 && tj.bottle[0]) {
           const ek = emptyK(tj.beats, w.t, tj.emptyOf), fall = ek > EMPTY_IN ? (ek - EMPTY_IN) / (1 - EMPTY_IN) : 0, b0 = tj.bottle[0]
@@ -12822,6 +12875,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
               {/* (and past the bar's end, a strip more behind the till for the cashier to stand on; a shop laid out
                   in full has one floor under all of it instead) */}
               {given && <RoomFloor counters={counters} drop={KITCHEN_DROP / scale} />}
+              {/* (item 1553: the food waste drum out front, beside the recycling bins) */}
+              {given && <FoodDrumYard counters={counters} />}
               {given && shopPropsLater}
               {given && <DiningWall c={c} from={back} to={c.length / 2 + 1.45} far={FLOOR_FAR} lampId="barlamp" lampName="長吧台" top={top} altar={omiki ?? true} corner={wallBack}
                 staffDoor={STAFF_DOOR_AT} genkanDrop={GENKAN.depth + GENKAN_SUNK} />}
@@ -12926,7 +12981,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           }
         }}>
           {!r.bare && <Plate kind={r.kind ?? 'round'} dirty={r.phase === 'clear' || r.phase === 'dirty' || r.phase === 'taken'} dirt={r.dirt ?? 1} design={designOf(r.key)} sticks={r.sticks ?? 1} bones={r.bones ?? 0} glass={r.glass && (r.phase === 'taken' ? GLASS_ON : r.glass)} drink={r.drink} level={r.level}
-            garnish={r.phase === 'home' ? undefined : r.phase === 'clear' || r.phase === 'dirty' || r.phase === 'taken' ? 'left' : 'full'}
+            garnish={r.phase === 'home' ? undefined : r.phase === 'clear' || r.phase === 'dirty' || r.phase === 'taken' ? 'left' : 'full'} scraps={r.scraps ?? 0}
             tissue={r.tissue && (r.phase === 'taken' ? TISSUE_ON : r.tissue)} />}
         </group>
       ))}
@@ -13669,7 +13724,7 @@ const CHOP_MID = 0.11
 /** (item 1381) a toss's hand's points (guestbar/binToss's TossAt), filled in each frame; the sink bins' lids' lips (their own frames), found
  * once each; a box for an empty in hand; how far up a bottle or a can it's held (its neck) */
 const TOSS_AT: TossAt = { rest: new THREE.Vector3(), lip: new THREE.Vector3(), mouth: new THREE.Vector3(), hole: new THREE.Vector3(),
-  holeIn: new THREE.Vector3(), pick: [], bottle: [], arc: 0 }
+  holeIn: new THREE.Vector3(), pick: [], bottle: [], foodLip: new THREE.Vector3(), foodMouth: new THREE.Vector3(), arc: 0 }
 const LID_LIPS = new WeakMap<THREE.Object3D, THREE.Vector3>()
 const TOSS_BOX = new THREE.Box3()
 const TOSS_NECK = 0.72

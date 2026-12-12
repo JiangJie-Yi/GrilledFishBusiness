@@ -366,6 +366,13 @@ PIECES_EN['垃圾區照明燈'] = 'Bin-area floodlight'
 // (item 1395: the wall TV in the stock room, the front door's camera's picture on it)
 PIECES_JA['倉庫電視'] = '倉庫のテレビ'
 PIECES_EN['倉庫電視'] = 'Stock room TV'
+// (item 1553: the food bin before the recycling bin by the sink, for what the customers leave on their plates; named apart from the hearth's
+// 廚餘桶 (生ごみ入れ, Scraps bin))
+PIECES_JA['剩菜廚餘桶'] = '残飯入れ'
+PIECES_EN['剩菜廚餘桶'] = 'Leftovers bin'
+// (and the food waste drum out front its bag's poured out into, beside the recycling bins: guestbar/foodDrum)
+PIECES_JA['廚餘回收桶'] = '生ごみ回収容器'
+PIECES_EN['廚餘回收桶'] = 'Food waste drum'
 export const NAMED_PIECES: Record<string, string> = { 'skewer-tray': '回收燒烤串木桶', 'skewer-holder': '燒烤串木桶' }
 PIECES_JA['回收燒烤串木桶'] = '使用済み焼き串の木桶'
 PIECES_JA['燒烤串木桶'] = '焼き串の木桶'

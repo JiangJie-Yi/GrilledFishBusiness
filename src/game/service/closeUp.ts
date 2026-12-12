@@ -79,5 +79,6 @@ export const CLOSE_MIN = 0.1
 /** (the stock keeper, as the shop shuts) the bag he takes out with him as he goes home: the rubbish bin's, with the night's food waste and the
  * customers' tissues in it, if there's more than a little; the recycling's bottles and cans keep (its bag goes out once it's full, as by day,
  * and what's left in it is put out overnight): one trip out, not two (both, there and back again for each, held the night's shutting 2.5
- * minutes, tests/e2e/_close1349.mjs); none */
-export const binAtClose = (b: Readonly<Bins>): BinKind | null => (b.rubbish >= CLOSE_MIN ? 'rubbish' : null)
+ * minutes, tests/e2e/_close1349.mjs); none. (Item 1553) the food bin's first, if there's more than a little in it: what's left of the
+ * night's plates isn't left in the kitchen overnight (it smells, and draws the pests); the rubbish keeps (sticks, tissues, bones) */
+export const binAtClose = (b: Readonly<Bins>): BinKind | null => ((b.food ?? 0) >= CLOSE_MIN ? 'food' : b.rubbish >= CLOSE_MIN ? 'rubbish' : null)

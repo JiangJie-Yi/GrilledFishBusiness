@@ -57,6 +57,9 @@ export type PlateRun = { key: number; seat: number; guest: number; phase: 'ready
   tissue?: [number, number, number]
   /** (done with) the sticks left on it, of what was eaten off it: into the bin by the sink with them */
   sticks?: number
+  /** (done with, item 1553) what the customer left of their food on it, in quarters of a dish (game/guests/leftovers): drawn on it, scraped
+   * into the food bin by the sink with its garnish */
+  scraps?: number
   /** (done with) the whole fish eaten off it, their bones left on it; and the customer's emptied glass beside it, cleared with it */
   bones?: number; glass?: [number, number, number]
   /** (done with) what they drank, its bottle or can left where it stood (and a sake's cup), and how much was left in it */
@@ -101,6 +104,9 @@ export function binThrow(plates: readonly PlateRun[], lids = true) {
     b = toss(b, 'bone', x.bones ?? 0)
     if (x.tissue) b = toss(b, 'tissue')
     if (x.paper) b = toss(b, 'paper')
+    // (item 1553: what was left of the food on it and its garnish into the food bin (Taiwan's 廚餘), the rest as before)
+    if (x.scraps) b = toss(b, 'scrap', x.scraps)
+    if (!x.bare && x.kind !== 'mame') b = toss(b, 'garnish')
     for (const id of x.empties ?? []) b = toss(b, emptyOf(id) as Waste)
     if (x.drink) b = toss(b, emptyOf(x.drink) as Waste)
   }
@@ -109,6 +115,7 @@ export function binThrow(plates: readonly PlateRun[], lids = true) {
   const now = performance.now()
   if (b.rubbish > was.rubbish) SINK_BIN.lids.rubbish.until = now + 1400
   if (b.recycle > was.recycle) SINK_BIN.lids.recycle.until = now + 1400
+  if (b.food > was.food) SINK_BIN.lids.food.until = now + 1400
 }
 export const SERVE_S = 0.55
 export const CLEAR_S = 0.6
@@ -242,7 +249,7 @@ export function frontOf(at: THREE.Vector3, stand: THREE.Vector3, thing: THREE.Ve
   return at.clone().setY(0).addScaledVector(into, -at.clone().sub(stand).setY(0).dot(into))
 }
 /** what stands on the kitchen's floor that a server crossing it to the racks goes round (with the cook's table) */
-export const KITCHEN_BLOCKS = new Set(['warmer', 'prepcounter', 'ricetub', 'misopot', 'denkinabe', 'fryer', 'freezer', 'platerack', 'platerack2', 'lowrack', 'sink', 'sink-bin', 'produce', 'vegcrate', 'vegcrate2', 'vegbasket', 'coalsack', 'servecounter'])
+export const KITCHEN_BLOCKS = new Set(['warmer', 'prepcounter', 'ricetub', 'misopot', 'denkinabe', 'fryer', 'freezer', 'platerack', 'platerack2', 'lowrack', 'sink', 'sink-bin', 'sink-food-bin', 'produce', 'vegcrate', 'vegcrate2', 'vegbasket', 'coalsack', 'servecounter'])
 /** how much room is left round each of them for a server to pass (the bar's units) */
 export const PASS_ROOM = 0.13
 /** what stands up off one of them as high as a head (by its name), and how much room is left round it (item 591): PASS_ROOM is room for a
@@ -509,3 +516,34 @@ export const GARNISHES = (() => {
 })()
 // (made with the rest at load: shown only once there's food out)
 if (GARNISHES) { const g = new THREE.Group(); g.add(new THREE.Mesh(GARNISHES.long.full, GARNISH_MAT)); warmLater(g) }
+/** (item 1553) a lump of food left on a plate: twenty faces, flat under, squashed and drawn out along x by `sx`, a little uneven, one colour */
+function lump(r: number, sx: number, seed: number, hex: string) {
+  const g = new THREE.IcosahedronGeometry(r, 0)
+  const p = g.attributes.position
+  let k = seed
+  for (let i = 0; i < p.count; i++) {
+    k = (k * 16807) % 2147483647
+    const j = 0.85 + 0.3 * (k / 2147483647)
+    p.setXYZ(i, p.getX(i) * sx * j, Math.max(0, p.getY(i)) * 0.55 * j, p.getZ(i) * j)
+  }
+  g.computeVertexNormals()
+  return tint(g, hex)
+}
+/**
+ * (item 1553, the owner's 「增加一個廚餘桶，如果有客人沒吃完」) what a customer left of their food on a plate cleared from them, by how much (a
+ * quarter of a dish to three: SCRAPS[kind][quarters]): grilled pieces broken off, their browned skin and their pale flesh, a flake or two
+ * by them; in the plate's own units on its floor, at the customer's left front (the garnish is at their right: game/guests/leftovers), clear
+ * of the sticks and the bones. One mesh a plate in the garnish's own material (vertex colours: no shader of its own), 40 to 120 faces
+ */
+export const SCRAPS = (() => {
+  if (typeof document === 'undefined') return null
+  const of = (x0: number, z0: number, floor: number, q: number) => {
+    const y = floor + 0.0015
+    const bits = [lump(0.011, 1.5, 3, '#b8834f').rotateY(0.4).translate(x0, y, z0), lump(0.006, 1.2, 5, '#efe2c6').rotateY(-0.7).translate(x0 + 0.012, y, z0 + 0.008)]
+    if (q >= 2) bits.push(lump(0.01, 1.4, 7, '#a8713f').rotateY(-0.9).translate(x0 - 0.011, y, z0 - 0.011), lump(0.005, 1, 9, '#f4f0e6').translate(x0 + 0.006, y, z0 - 0.016))
+    if (q >= 3) bits.push(lump(0.012, 1.6, 11, '#9c6a3c').rotateY(1.2).translate(x0 + 0.004, y, z0 + 0.017), lump(0.006, 1, 13, '#e9dcc0').translate(x0 - 0.017, y, z0 + 0.008))
+    return mergeGeometries(bits)!
+  }
+  const levels = (x0: number, z0: number, floor: number) => [null, of(x0, z0, floor, 1), of(x0, z0, floor, 2), of(x0, z0, floor, 3)] as const
+  return { long: levels(0.06, -0.004, FLOOR_LONG), round: levels(0.032, -0.03, FLOOR_ROUND) }
+})()

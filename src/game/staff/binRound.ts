@@ -272,14 +272,25 @@ export function fitRound(k: number): { left: number; right: number } {
 // ---------------------------------------------------------------------------------------------------- a server at the bins
 /** a server at the bins with a tray of cleared plates: their hand to the rubbish bin's lid's lip; the lid lifted; what's left on the plates
  * scraped off into it, a stroke for each (`scrapes`, one or two); the lid let down; each empty (`empties`, the most shown EMPTY_MAX) taken
- * off the tray and pushed in through the recycling's hole; done. Nothing for the rubbish: straight to the empties */
+ * off the tray and pushed in through the recycling's hole; done. Nothing for the rubbish: straight to the empties. (Item 1553) and before
+ * the rubbish, the food left on the plates and their garnish into the food bin the same way (`food`, one stroke or two: its lid's lip, up,
+ * scraped, down: freach, flift, fscrape, fshut), as a kitchen does it: the food off first, what can't be eaten after */
 export const SCRAPE_S = 0.45, EMPTY_S = 0.5, EMPTY_MAX = 3
-export type TossBeat = 'reach' | 'lift' | 'scrape' | 'shut' | 'empty' | 'done'
-export function tossBeats(scrapes: number, empties: number): Beats<TossBeat> {
+/** (item 1553) a stroke into the food bin: what's left slides off the plate (its lid's a little lower, nearer the tray) */
+export const FOOD_SCRAPE_S = 0.4
+export type TossBeat = 'reach' | 'lift' | 'scrape' | 'shut' | 'freach' | 'flift' | 'fscrape' | 'fshut' | 'empty' | 'done'
+export function tossBeats(scrapes: number, empties: number, food = 0): Beats<TossBeat> {
   const out: Beat<TossBeat>[] = []
   let t = 0
   const add = (name: TossBeat, s: number, n = 0) => { out.push([name, t, t + s, n]); t += s }
   const sc = Math.max(0, Math.min(2, Math.round(scrapes))), em = Math.max(0, Math.min(EMPTY_MAX, Math.round(empties)))
+  const fd = Math.max(0, Math.min(2, Math.round(food)))
+  if (fd > 0) {
+    add('freach', 0.25)
+    add('flift', 0.25)
+    for (let i = 0; i < fd; i++) add('fscrape', FOOD_SCRAPE_S, i)
+    add('fshut', 0.3)
+  }
   if (sc > 0) {
     add('reach', 0.3)
     add('lift', 0.3)
@@ -295,31 +306,75 @@ export function tossBeats(scrapes: number, empties: number): Beats<TossBeat> {
 export const scrapeTo = (k: number): { toTray: number; toBin: number } => ({ toTray: ease(k / 0.4), toBin: ease((k - 0.4) / 0.6) })
 /** an empty's stroke (k 0..1): to the tray (0 .. 0.35), to over the hole (0.35 .. 0.7), down in through it, let go (0.7 .. 1) */
 export const emptyTo = (k: number): { toTray: number; toHole: number; down: number } => ({ toTray: ease(k / 0.35), toHole: ease((k - 0.35) / 0.35), down: ease((k - 0.7) / 0.3) })
-/** whether the lid's up at `t` into a server's toss */
-export function tossLidUp(beats: Beats<TossBeat>, t: number): boolean {
-  const b = beatAt(beats, t)
-  return b.name === 'lift' || b.name === 'scrape' || (b.name === 'shut' && b.k < 0.35)
+/** (item 1553) each bin's beats at the bins: the rubbish bin's, and the food bin's */
+const LID_BEATS = { rubbish: ['reach', 'lift', 'scrape', 'shut'], food: ['freach', 'flift', 'fscrape', 'fshut'] } as const satisfies Record<string, readonly TossBeat[]>
+/** whether the lid's up at `t` into a server's toss (the rubbish bin's, or (item 1553) the food bin's) */
+export function tossLidUp(beats: Beats<TossBeat>, t: number, bin: 'rubbish' | 'food' = 'rubbish'): boolean {
+  const b = beatAt(beats, t), [, lift, scrape, shut] = LID_BEATS[bin]
+  return b.name === lift || b.name === scrape || (b.name === shut && b.k < 0.35)
 }
 /** how far the rubbish bin's lid is open at `t` into a server's toss (0 shut .. 1 stood open), their hand on its lip carrying it: shut as the
  * hand goes out to it; up with the hand as it's lifted; stood open through the scraping; held up a moment as the hand comes back to its lip,
- * then down with it. Null once it's down (the empties: the lid's own) */
-export function tossLid(beats: Beats<TossBeat>, t: number): number | null {
-  const b = beatAt(beats, t)
-  if (b.name === 'reach') return 0
-  if (b.name === 'lift') return ease(b.k)
-  if (b.name === 'scrape') return 1
-  if (b.name === 'shut') return b.k < SHUT_TAKE ? 1 : 1 - ease((b.k - SHUT_TAKE) / (1 - SHUT_TAKE))
+ * then down with it. Null once it's down (the empties: the lid's own), or not yet begun. (Item 1553) the food bin's the same by its beats */
+export function tossLid(beats: Beats<TossBeat>, t: number, bin: 'rubbish' | 'food' = 'rubbish'): number | null {
+  const b = beatAt(beats, t), [reach, lift, scrape, shut] = LID_BEATS[bin]
+  if (b.name === reach) return 0
+  if (b.name === lift) return ease(b.k)
+  if (b.name === scrape) return 1
+  if (b.name === shut) return b.k < SHUT_TAKE ? 1 : 1 - ease((b.k - SHUT_TAKE) / (1 - SHUT_TAKE))
   return null
 }
 /** the part of the lid's letting down its hand takes to come back to its lip, stood open */
 export const SHUT_TAKE = 0.35
 /** (item 1381) what a server does at the bins with the plates they've cleared: each with anything left on it (`scraps`) scraped, one stroke
  * or two between them (the plates dealt out to the strokes in turn); each with an empty on the tray (`empty`) pushed in through the hole,
- * EMPTY_MAX of them at most (the rest counted in with them). Null: nothing for the bins, straight to the sink */
-export function tossPlan<K>(plates: readonly { key: K; scraps: boolean; empty: boolean }[]): { beats: Beats<TossBeat>; scrape: K[][]; empty: K[] } | null {
-  const sc = plates.filter((p) => p.scraps), em = plates.filter((p) => p.empty).slice(0, EMPTY_MAX).map((p) => p.key)
-  if (!sc.length && !em.length) return null
-  const n = Math.min(2, sc.length)
-  const scrape = Array.from({ length: n }, (_, i) => sc.filter((_, j) => j % n === i).map((p) => p.key))
-  return { beats: tossBeats(n, em.length), scrape, empty: em }
+ * EMPTY_MAX of them at most (the rest counted in with them). Null: nothing for the bins, straight to the sink. (Item 1553) each with food on
+ * it (`food`: what the customer left, the garnish) scraped into the food bin first, one stroke or two between them the same way */
+export function tossPlan<K>(plates: readonly { key: K; scraps: boolean; empty: boolean; food?: boolean }[]): { beats: Beats<TossBeat>; scrape: K[][]; empty: K[]; food: K[][] } | null {
+  const sc = plates.filter((p) => p.scraps), em = plates.filter((p) => p.empty).slice(0, EMPTY_MAX).map((p) => p.key), fd = plates.filter((p) => p.food)
+  if (!sc.length && !em.length && !fd.length) return null
+  const deal = (list: typeof plates) => { const n = Math.min(2, list.length); return Array.from({ length: n }, (_, i) => list.filter((_, j) => j % n === i).map((p) => p.key)) }
+  const scrape = deal(sc), food = deal(fd)
+  return { beats: tossBeats(scrape.length, em.length, food.length), scrape, empty: em, food }
+}
+
+// ---------------------------------------------------------------------------------------------------- (item 1553) the food waste poured out
+/**
+ * (Item 1553, the owner's 「增加一個廚餘桶，如果有客人沒吃完」) the food bin's bag at the food waste drum out front (guestbar/foodDrum), as
+ * Taiwan's collectors take it (the food in, never its plastic bag): the bag to his side and his hand to the drum's lid's lip, the lid lifted
+ * (on over onto its stop by itself); the bag up over its mouth in both hands, its knot undone, turned over and the food let slide out of it,
+ * the last shaken out; the lid let down; the empty bag folded up and pocketed, for the rubbish. Item 1542's sorting's own measures where
+ * the moves are its (the lid lifted and let down, the bag's neck opened, the empty bag folded, the end).
+ */
+export type PourBeat = 'reach' | 'lift' | 'over' | 'open' | 'tip' | 'shake' | 'shut' | 'fold' | 'done'
+export const POUR: Beats<PourBeat> = (() => {
+  const out: Beat<PourBeat>[] = []
+  let t = 0
+  for (const [name, d] of [['reach', 0.3], ['lift', SORT_S.lift], ['over', 0.4], ['open', SORT_S.open], ['tip', 0.6], ['shake', 0.5], ['shut', SORT_S.shut],
+    ['fold', SORT_S.fold], ['done', SORT_S.done]] as const) { out.push([name, t, t + d]); t += d }
+  return out
+})()
+/** whether the drum's lid's to be up at `t` into the pour: from its lifting till it's let down */
+export const pourLidUp = (t: number) => t >= startOf(POUR, 'lift') && t < startOf(POUR, 'shut') + 0.3 * SORT_S.shut
+/** how far over the bag's turned at `t` (radians about his left and right: 0 hanging from its knot, POUR_OVER its foot up over its neck) */
+export const POUR_OVER = 2.6
+export function pourTurn(t: number): number {
+  const b = beatAt(POUR, t)
+  if (b.name === 'tip') return POUR_OVER * ease(b.k)
+  if (b.name === 'shake') return POUR_OVER
+  if (b.name === 'shut') return POUR_OVER * (1 - ease(b.k / 0.5))
+  return 0
+}
+/** how much of the food's still in the bag at `t` (1 .. 0): none out till it's turned half over, then sliding out, the last of it shaken out */
+export function pourLeft(t: number): number {
+  const b = beatAt(POUR, t)
+  if (t < startOf(POUR, 'tip')) return 1
+  if (b.name === 'tip') return 1 - 0.8 * ease((b.k - 0.4) / 0.6)
+  if (b.name === 'shake') return 0.2 * (1 - ease(b.k))
+  return 0
+}
+/** the shake's bob at `t` (his units, up +): two quick jerks down and up through the shake, none else */
+export function pourShake(t: number): number {
+  const b = beatAt(POUR, t)
+  return b.name === 'shake' ? -0.035 * Math.abs(Math.sin(b.k * 2 * Math.PI)) : 0
 }
