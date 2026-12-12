@@ -1,6 +1,7 @@
 import { paceBoost, paceOf, SLACK_AFTER, TIRED_AT, type Role, type SkillId } from '@/data/staff'
 import { keep } from '@/game/system/hotKeep'
 import { urgePace } from '@/game/staff/urge'
+import { dozePace } from '@/game/staff/doze'
 import { musicBuffs } from '@/game/world/music'
 
 /**
@@ -127,6 +128,8 @@ export const paceOfStaff = (id: string | null | undefined) =>
   !id ? 1 : paceOf(STAFF_TIRED.has(id) ? TIRED_AT : 0, paceBoost({ skills: STAFF_SKILLS.get(id) }, LATE.on)) * (STAFF_BOND.get(id) ?? 1) * ATMOS.pace
     * musicBuffs(MUSIC.on).pace
     * urgePace(URGED.get(id), typeof performance === 'undefined' ? 0 : performance.now())
+    // (item 1551: asleep at their post, their work waits; coming to, slow; caught at it, a little quick)
+    * dozePace(id)
 /** a customer looking at something in the room a while (item 348: the shrine, the round window, the fridge, the lucky cat, as they say a word
  * of it): where (the world's x, z), till when (performance.now()); FolkFigure turns their head to it */
 // (item 1133: `from` when it began and `nod`: a little nod of thanks half way through it (to a server setting their food down before them))

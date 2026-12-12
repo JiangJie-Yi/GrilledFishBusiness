@@ -70,6 +70,22 @@ export const GuestLabel = memo(function GuestLabel({ id, y, dots, rating, angry,
   )
 })
 
+/** (items 1540, 1550) one waiting on the bench: only what they say, over their head (their word as they sit down to wait, a friend's hello
+ * and their talk, a start awake), nothing at all while they say nothing (no dots, no face, no button: they've no stool yet). Their words were
+ * said into the log alone before, with no bubble over the bench */
+export const BenchSay = memo(function BenchSay({ id, y, name }: { id: number; y: number; name: string }) {
+  const say = useSaid(id)
+  const at = useMemo(() => [0, y, 0] as [number, number, number], [y])
+  if (!say) return null
+  return (
+    <Html position={at} center zIndexRange={LABEL_Z} style={LABEL_STYLE}>
+      <div className="g3-label" data-who={`g${id}`}>
+        <Say key={say.key} text={say.text} who={name} ms={say.ms} pace={guestPace(id)} breath={guestBreath(id)} />
+      </div>
+    </Html>
+  )
+})
+
 /**
  * (item 348) a customer kept waiting, getting cross (game/calm's canCalm: a third and more of their patience gone): a button by their label
  * to see to them, opening its ways (a word, an apology, a dish on the house), each once; asked of the kitchen (bar's CALM_ASK), done there.
