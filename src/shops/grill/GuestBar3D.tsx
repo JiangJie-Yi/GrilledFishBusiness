@@ -118,7 +118,7 @@ import { payPace, seatFor, type CounterSeat } from '@/game/staff/counterCrew'
 import { BAG_GRIP, BAG_S, TAKE_AT, TAKE_S, alongWay, bagFrom, bagPose, bagReady, bagStep, carriedAt, ease as eased, newBagClock, newBagPose, reaches, takeWay, type BagClock, type BagFrom, type Giver, type Pt } from '@/game/guests/bagGive'
 import { BAG_OVER, TILL_FRAME, bagDone, bagSeat, bagsIn, seatIn } from '@/shops/grill/till/bagOver'
 import { COUNTER_WHO, payAt as payingAt, PAYING, stepUp, stoolIn, takesPay } from '@/shops/grill/till/paying'
-import { PHONE, phoneFirst, phoneSeat, phoneStep, phoneStop } from '@/shops/grill/till/phoneState'
+import { PHONE, phoneFirst, phoneHoldsPay, phoneSeat, phoneStep, phoneStop } from '@/shops/grill/till/phoneState'
 import { platformOf } from '@/data/platforms'
 import { ANSWER_S, hasCome, phoneEnd } from '@/game/guests/phoneOrders'
 import type { TakeoutOrder } from '@/game/guests/takeout'
@@ -5844,6 +5844,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             if (tc.who === s.id && !tc.there && clock.current - tc.since < TILL_WAIT_MAX) s.held = true
           } else if (tc.who === s.id) { tc.who = -1; tc.there = false }
         }
+        // (item 1545: the cashier taking up a call that's rung on, at a still moment in their payment: it's held while her hand's at the phone)
+        if (payD && raw >= payRaw && raw < payRaw + payHold && phoneHoldsPay()) s.held = true
         if (payD && pu >= payU(PT.payIn, carrier) && !TILL_CASH.paid.has(s.id)) payIn(s.id, billFor(s).bill, byCard, tenderOf(billFor(s).bill, s.id))
         // (in the queue for the till (the owner's): someone else at it paying, they wait a body's length back till it's free)
         // (or the cashier handing a takeaway's bag over it, item 203)
@@ -6147,7 +6149,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (q.u < 0) {
         stepUp(q.carrier, q.card)
         Object.assign(q, { u: 0, paper: PAYING.paper, span: paySpan(q.card, q.carrier, PAYING.paper), pace: (SHOP.hurry ? PAY_HURRY : 1) * payPace(PAYING.crew) })
-      } else if (!q.talkHold) q.u += tick(dt) / (PAY_S * q.pace)
+      } else if (!q.talkHold && !phoneHoldsPay()) q.u += tick(dt) / (PAY_S * q.pace)
       if (q.u >= q.span) { q.done = true; settle(q); continue }
       if (q.u >= payU(invoiceTimes(q.card, q.paper).payIn, q.carrier)) settle(q)
       paying = { s: q, u: q.u }
