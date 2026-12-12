@@ -18,6 +18,8 @@ type FireControlProps = {
   /** (the coals are clicked to add charcoal: see Roasting) */
   onAdd?: () => void
   lang: Lang
+  /** (item 1563) the coals tapped by hand (research): the tip to tap them shown; open, the gauge's only to be read (the crew minds the fire) */
+  byHand?: boolean
 }
 
 function fireWord(level: number, lang: Lang) {
@@ -30,7 +32,7 @@ function fireWord(level: number, lang: Lang) {
 }
 
 /** 火力 gauge for the charcoal grill: the fire burns down on its own; a click on the coals builds it back up. */
-export function FireControl({ lang }: FireControlProps) {
+export function FireControl({ lang, byHand = true }: FireControlProps) {
   const g = useGauge()
   // (0..120: the heat; and what's on the bed, the heat rising to it as it catches: shown faint past the heat)
   const level = Math.round(g.heat * 100), bed = Math.max(level, Math.round(g.bed * 100))
@@ -42,7 +44,7 @@ export function FireControl({ lang }: FireControlProps) {
         style={{ '--heat': `${Math.min(100, level)}%`, '--bed': `${Math.min(100, bed)}%` } as CSSProperties} />
       <div className="fire-row">
         <span className="heat-value"><span className="heat-word">{fireWord(level, lang)}</span> {Math.round(level)}%</span>
-        <span className="fire-tip">{UI[lang].tapCoals}</span>
+        {byHand && <span className="fire-tip">{UI[lang].tapCoals}</span>}
       </div>
     </div>
   )
