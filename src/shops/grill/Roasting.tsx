@@ -43,7 +43,7 @@ import { addWares, leftBehind, noWares, wareCount } from '@/game/service/ware'
 import { fairPrice } from '@/game/money/economy'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { crewAnswer, crewEcho, crewPraised } from '@/shops/grill/staff/crewTalk'
-import { sideChance } from '@/game/kitchen/sides'
+import { hasDish, sideChance } from '@/game/kitchen/sides'
 import { ateAll, eatenAfter, gaveUpOnNext, holdsOn, overstayed, seenState } from '@/game/guests/stay'
 import { RICE_SIDE, riceName } from '@/data/sides'
 import { SOUP_SERVE_S, SOUP_SIDE, soupReady, takeBowl } from '@/game/kitchen/soup'
@@ -2433,6 +2433,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         // a dish (or a set) off the menu, made the way it's listed
         // (the miso soup too, ladled from the pot (the owner's, 2026-11-11): it was left off, not grilled, and every set with it never ordered)
         if (!e.parts.every((pt) => pt.id in roast.times || pt.id === 'MisoSoup' || KITCHEN_IDS.has(pt.id))) return false
+        // (item 1595: the miso soup on the menu on its own only after a dish, as the rice and the soup alongside are)
+        if (e.parts.every((pt) => pt.id === 'MisoSoup') && !hasDish(orders)) return false
         // (a dish off the stove, the fryer or the board: not to take away, and one a customer (game/station's sideAllowed, item 461's evening:
         // a takeaway with one was never ready, 'cooking' 228 shop minutes; with one or two each, those who'd ordered them sat hours))
         if (!sideAllowed(orders, e.parts.map((pt) => pt.id), seated)) return false
@@ -2475,6 +2477,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       }, Math.random, entryPull)
       else pickOrders(itemIds.filter((x) => x in roast.times || x === 'MisoSoup' || (seated && KITCHEN_IDS.has(x))), want, (pick) => {
         if (!sideAllowed(orders, [pick], seated)) return false
+        if (pick === 'MisoSoup' && !hasDish(orders)) return false
         const warm = warmFor(pick, new Set())
         const again = !warm ? recyclable(pick, new Set()) : undefined
         if (!onOrder?.(pick, id, !!(again || warm))) return false
@@ -2489,7 +2492,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // order is, ladled from the pot; sat at the bar, most of those having fish (item 205: one in three, whatever they had, and it was
       // never seen ladled or carried, so the owner never saw it ordered))
       const fishy = seated && bar
-      if (orders.length && !orders.includes('MisoSoup') && Math.random() < (fishy ? sideChance('soup', orders) : SOUP_SIDE)) {
+      // (item 1595: and only with a dish to have it with, as the rice)
+      if (hasDish(orders) && !orders.includes('MisoSoup') && Math.random() < (fishy ? sideChance('soup', orders) : SOUP_SIDE)) {
         if (onOrder?.('MisoSoup', id, false)) {
           orders.push('MisoSoup')
           said.push(nameOf('MisoSoup'))
@@ -2497,7 +2501,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         } else if (SUPPLIES.has('MisoSoup') === 0) missedSide('soup')
       }
       // (and a bowl of rice, sat at the bar (item 205: there was none to be had): scooped from the cooker and carried out as the soup is)
-      if (fishy && orders.length && Math.random() < sideChance('rice', orders)) {
+      // (item 1595, the owner's 「我發現有人單點白飯」: never with no dish to have it with: one in a hundred had one with only a hand roll, an
+      // egg-drop soup or an omurice)
+      if (fishy && hasDish(orders) && Math.random() < sideChance('rice', orders)) {
         if (SIDE_SALE.sell(RICE_SIDE.id, id)) {
           orders.push(RICE_SIDE.id)
           said.push(riceName(lang))
