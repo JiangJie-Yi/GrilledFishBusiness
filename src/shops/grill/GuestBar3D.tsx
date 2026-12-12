@@ -2122,6 +2122,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const bowlTrays = useRef(new Map<number, { at: THREE.Vector3; yaw: number }>())
   /** (item 1595) each server's single bowl in their hands, no tray (game/service/obon's carriedBy): where its foot is */
   const handBowls = useRef(new Map<number, THREE.Vector3>())
+  if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __handBowls: handBowls })
   /** the bowls on the move, drawn as the seats' are (SeatBowls): those at the counter and on the trays, laid out afresh every frame */
   const movingBowls = useRef<{ rice: WareAt[]; soup: WareAt[]; renge: WareAt[] }>({ rice: [], soup: [], renge: [] })
   /** (item 600) each server's tray as it is this frame (the bar's frame; which way they face), for what's cleared onto it and carried back */
@@ -3717,6 +3718,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
    * steps aside too, half of it theirs); which way each steps for whom as they first met (the bar's frame), kept till they're by */
   const headOff = useRef(new Map<number, { x: number; z: number }>())
   const headTick = useRef(0)
+  if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __bowlHand: bowlHand, __bowlHandTick: bowlHandTick, __headTick: headTick })
   const headStepped = useRef(new Map<number, number>())
   const headSide = useRef(new Map<number, { x: number; z: number; at: number }>())
   /** (item 1491) when each last stood waiting at one of the bar's gates for those coming through it (gateHold) as it stepped aside: the frame's count */
