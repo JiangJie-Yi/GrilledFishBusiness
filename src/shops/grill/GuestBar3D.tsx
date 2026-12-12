@@ -9027,7 +9027,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (w.thenFood) { w.thenFood = false; w.slot = undefined; w.seat = -1 }
         // (item 1595: a single bowl in their hands, not on the tray: taken up into them from where it was filled (eased from there, the hands
         // with it from the cooker's or the pot's), the tray put by; else on the tray at once, as before)
-        w.byHand = carriedBy(passQ.current.filter((x) => x.server === wi)) === 'hand'
+        w.byHand = HAND_CARRY.on && carriedBy(passQ.current.filter((x) => x.server === wi)) === 'hand'
         const b = w.byHand && j.W ? passQ.current.find((x) => x.server === wi && x.guest === j.guest) : undefined
         if (b && j.W) {
           b.up = 0
@@ -9071,7 +9071,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const more = waiting.filter((b) => b !== first && seats[b.seat]?.counter === c).slice(0, TRAY_SETS - 1)
         for (const b of [first, ...more]) b.server = wi
         // (item 1595: a single bowl, taken up off the counter into their hands, the tray put by for it)
-        w.byHand = carriedBy([first, ...more]) === 'hand'
+        w.byHand = HAND_CARRY.on && carriedBy([first, ...more]) === 'hand'
         const to = passSpot(), path = kitchenRoute(w.pos, to)
         if (!path.length || path[path.length - 1].distanceTo(to) > 0.02) path.push(to.clone())
         go(path, 'toBowlPass')
@@ -13310,6 +13310,9 @@ const HAND_BOWL_FROM = [0, 1, 2, 3].map(() => ({ left: new THREE.Vector3(), righ
 /** (item 1595) the phases a server taking a single bowl out is going for it or has it in their hands, the tray put by; and scratch */
 const HAND_BOWL_PHASES = new Set(['toBowlPass', 'bowlUp', 'bowlGo', 'bowlSet'])
 const HAND_RT = new THREE.Vector3()
+/** (item 1595) dev `__handCarry.on = false`: a single bowl on the tray, as before (for pictures before and after) */
+const HAND_CARRY = { on: true }
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __handCarry: HAND_CARRY })
 /** (item 1145) a path's first leg as short as this or shorter, turning sharper than STEP_OUT_TURN into the next (stepping back out from beside
  * a customer to the aisle, 0.14 to 0.15), is walked facing the next leg's way: a pivot, as one steps back from a counter turning to go on.
  * Walked facing that short leg's own way, they turned right round on it and backed out to the aisle with their back to the wall, 0.25 of
