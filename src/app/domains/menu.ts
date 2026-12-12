@@ -4,7 +4,7 @@ import { DISHES } from '@/data/menu'
 import { dutyDay, CROWD } from '@/game/world/shopState'
 import { CANDIDATES } from '@/game/staff/hiring'
 import { onShift } from '@/game/staff/shifts'
-import { CREW_JOBS } from '@/game/guests/crowdCap'
+import { crewFull } from '@/game/guests/crowdCap'
 import { SHOP_MENU, GUEST_BILLS } from '@/shops/grill/bar'
 import type { ShopCore } from '@/app/core/shop'
 import type { MoneyCore } from '@/app/core/money'
@@ -22,7 +22,7 @@ export function useMenuEntries(moneyCore: MoneyCore, shopCore: ShopCore, kitchen
     const id = DISHES[0]?.id
     if (!id) return
     const day = dutyDay(ai), on = (CANDIDATES[id] ?? []).filter((w) => hired[id]?.[w.id] && onShift(hired[id][w.id].shift, day))
-    CROWD.crewFull = CREW_JOBS.every((r) => on.some((w) => w.role === r))
+    CROWD.crewFull = crewFull(on)
     CROWD.menu = menuBy[id]?.length ?? 0
   }, [hired, ai, menuBy])
   const menuByRef = useRef(menuBy)

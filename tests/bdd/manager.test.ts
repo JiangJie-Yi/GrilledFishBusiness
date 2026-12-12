@@ -3,16 +3,16 @@ import { feature, scenario } from './bdd'
 import { fair, hireCap, hireWant, ROLES, type Role } from '@/data/staff'
 import { UI } from '@/data/i18n'
 import { APPLICANTS, makeCandidates, pickHires, seeded, withRoles } from '@/game/staff/hiring'
-import { atCounter, COUNTER_MAX, COUNTER_SEATS, counterCap, counterFits, counterOrder, counterPlaceFor, counterShift, seatFor } from '@/game/staff/counterCrew'
+import { atCounter, COUNTER_MAX, COUNTER_SEATS, counterFits, counterOrder, counterPlaceFor, counterRoom, counterShift, seatFor, shiftRoom } from '@/game/staff/counterCrew'
 import { crewChange, seatCrew, type Where } from '@/game/staff/handover'
-import { AUTO_SHIFT, SHIFT_LEN, autoWants, type Shift } from '@/game/staff/shifts'
+import { AUTO_SHIFT, SHIFT_LEN, arrange, autoWants, perShift, type Shift } from '@/game/staff/shifts'
 import { buyerIn, keeperIn, managerIn } from '@/game/stock/stocker'
 
 // (item 1549, the owner's 「我看都有個"掌櫃"在處理進貨事宜，也算個職位是老闆的副手，上班時會在在收銀檯副位幫忙。」)
 const manager = ROLES.grilledfish.find((r) => r.role === 'manager')!
 const cashier = ROLES.grilledfish.find((r) => r.role === 'cashier')!
 const seats = (crew: readonly { m: { id: string }; place: number }[]) => Object.fromEntries(crew.map((p) => [p.m.id, COUNTER_SEATS[p.place]]))
-const M = { id: 'm', role: 'manager' as Role }, A = { id: 'a', role: 'cashier' as Role }, B = { id: 'b', role: 'cashier' as Role }
+const M = { id: 'm', role: 'manager' as Role }, A = { id: 'a', role: 'cashier' as Role }
 
 feature('掌櫃是老闆的副手：一間店一位，店主自己請（第 1549 項）', () => {
   scenario('掌櫃是一個真的職位', ({ then, and }) => {
@@ -95,11 +95,11 @@ feature('櫃台兩個位子是收銀與掌櫃合用的：掌櫃坐副位（平�
       expect(counterShift('cashier', hands, 'A')).toBe('B')
       expect(counterShift('cashier', [...hands, { role: 'cashier', shift: 'B' as Shift }], 'A')).toBeNull()
     })
-    and('能請幾位：有掌櫃時收銀最多兩位；收銀已有三位以上就不能再請掌櫃', () => {
-      expect(counterCap('cashier', 0)).toBe(COUNTER_MAX * 2)
-      expect(counterCap('cashier', 1)).toBe(2)
-      expect(counterCap('manager', 2)).toBe(1)
-      expect(counterCap('manager', 3)).toBe(0)
+    and('兩班的櫃台都滿了，就不能再請收銀或掌櫃', () => {
+      const full = [{ role: 'cashier', shift: 'both' as Shift }, { role: 'cashier', shift: 'both' as Shift }]
+      expect(counterRoom('manager', full)).toBe(false)
+      expect(counterRoom('cashier', [{ role: 'manager', shift: 'both' }, { role: 'cashier', shift: 'A' }, { role: 'cashier', shift: 'B' }])).toBe(false)
+      expect(counterRoom('manager', [{ role: 'cashier', shift: 'A' }, { role: 'cashier', shift: 'B' }])).toBe(true)
     })
   })
 })
@@ -134,6 +134,19 @@ feature('進貨歸掌櫃：缺貨時他叫貨，貨到了他點貨，倉儲搬�
       expect(UI.zh.autoShifts('17:30', '19:30', '王大明', true)).toContain('櫃台 17:30')
       expect(UI.zh.autoShifts('17:30', '19:30')).toContain('收銀 17:30')
     })
+  })
+  scenario('自動排班：掌櫃兩班都上，收銀每班一位', ({ given, then, and }) => {
+    given('掌櫃一位、收銀兩位', (w) => {
+      const rota = (role: string, n: number, mgrs: number) => {
+        const r = ROLES.grilledfish.find((x) => x.role === role)!, max = shiftRoom(role, r.max, mgrs)
+        return arrange(Array.from({ length: n }, (_, i) => ({ id: `${role}${i}` })), perShift(n, max, Math.min(max, r.want ?? max)))
+      }
+      w.rota = { ...rota('manager', 1, 1), ...rota('cashier', 2, 1) }
+      w.alone = rota('cashier', 1, 1)
+    })
+    then('掌櫃天天在，兩位收銀 A、B 各一班', (w) => { expect(w.rota).toEqual({ manager0: 'both', cashier0: 'A', cashier1: 'B' }) })
+    and('收銀只有一位時兩班都上，櫃台每天兩位', (w) => { expect(w.alone).toEqual({ cashier0: 'both' }) })
+    and('沒有掌櫃時照舊：收銀每班最多兩位', () => { expect(shiftRoom('cashier', COUNTER_MAX, 0)).toBe(COUNTER_MAX); expect(shiftRoom('server', 2, 1)).toBe(2) })
   })
   scenario('自動經營下掌櫃與收銀同時進來，各做八小時', ({ then, and }) => {
     then('17:30 進來', () => { expect(AUTO_SHIFT.manager).toBe(AUTO_SHIFT.cashier) })

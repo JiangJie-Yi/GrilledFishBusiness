@@ -349,10 +349,10 @@ const Word = memo(function Word({ word }: { word: StaffWord }) {
         // broke the glass, never showed, his own at his place hidden meanwhile)
         scene.traverse((q) => { if (q.name === 'owner-floor') all.current.push(q) })
       }
-      // (whoever's at the till: the cashier, the owner where there's none)
+      // (whoever's at the till: the cashier, (item 1549) the manager where there's none, the owner where there's neither)
       else if (word.id === 'role:cashier') {
         let at: THREE.Object3D | null = null, who = 'owner'
-        scene.traverse((q) => { if (!at && q.userData.staffRole === 'cashier') { at = q.parent; who = q.userData.staffId ?? who } })
+        for (const role of ['cashier', 'manager']) if (!at) scene.traverse((q) => { if (!at && q.userData.staffRole === role) { at = q.parent; who = q.userData.staffId ?? who } })
         at ??= scene.getObjectByName('BossFollow') ?? null
         if (at) all.current.push(at)
         // (item 1221: the bubble's theirs, the one at the till's: their badge and emote are what its tail ends on)

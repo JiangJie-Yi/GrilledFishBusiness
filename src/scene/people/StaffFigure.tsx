@@ -1389,7 +1389,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // whoever moves him puts them down (`handsDown`, item 854: held out holding nothing, they went into the stock room's cartons as he came
     // up to them))
     const carrying = !offDuty && (trays || (role === 'stock' && !job?.handsDown) || !!job?.carry)
-    const holdWant = carrying ? (trays && job?.trayDown && !job?.holding ? 0 : 1) : role === 'cashier' && !offDuty ? 0.6 : 0
+    const holdWant = carrying ? (trays && job?.trayDown && !job?.holding ? 0 : 1) : (role === 'cashier' || role === 'manager') && !offDuty ? 0.6 : 0
     // (eased back from what they held as it was held: a cook's hands, done carrying, went by the cashier's place on their way down)
     if (holdWant > 0) heldAs.current = carrying
     const holder = heldAs.current

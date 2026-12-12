@@ -9,7 +9,7 @@ import { gameMinutes, CLOSE_HURRY, CLOSE_HARD, CLOSE_LAST } from '@/app/timing'
 import { DISHES } from '@/data/menu'
 import { talkersOf, delayOf, lineOf } from '@/game/staff/commute'
 import { minutesNow, getClock } from '@/ui/kit/clockStore'
-import { type Worker as Hand, ROLES } from '@/data/staff'
+import { type Worker as Hand, hireWant, ROLES } from '@/data/staff'
 import { dayBond, payBond, WORN_AT, givesNotice, QUIT_AFTER, bondLogged, bondOf, dayPairs, LOW_BOND } from '@/game/staff/affinity'
 import { CANDIDATES, wageOf, pickHires, valueOf } from '@/game/staff/hiring'
 import { lodgeDayBond, movesOut, asksToday, hasRoom, lodgeWhy } from '@/game/staff/lodging'
@@ -26,7 +26,8 @@ import { hhmm } from '@/game/world/clock'
 import { inHours, lateBy, CLOSE_AT, buyingNow, paidSheet } from '@/game/world/hours'
 import { DAYS_KEY } from '@/app/keys'
 import { REGISTER } from '@/shops/grill/till/cashRegister'
-import { keeperIn } from '@/game/stock/stocker'
+import { buyerIn } from '@/game/stock/stocker'
+import { shiftRoom } from '@/game/staff/counterCrew'
 import { menuMix } from '@/game/kitchen/menuMix'
 import { MENU_MIN } from '@/data/recipes'
 import { CHEF_TALK } from '@/data/chefTalk'
@@ -313,6 +314,8 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
     const d = DISHES[active]
     const T = UI[lang]
     const mine = hired[d.id] ?? {}
+    // (item 1549: what it says, said by the manager by name, one taken on and on today's shift: the shop's run by him then; else the auto-run's own voice)
+    const mgr = staffOf(d.id, 'manager')[0], who = mgr ? personName(mgr, lang) : undefined
     // (item 822: the takings in the register's drawer into the cash in hand, the float left for change (game/money/till's autoSweep): while
     // it's open once the cash runs short; not while the cashier has the drawer. Left there, on its seventh day the auto-run had no cash to buy
     // in with, sold out and stopped, NT$68,000 in the drawer. Item 1213: no longer after the night's close: the owner takes it up himself
@@ -322,17 +325,17 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
       if (autoSweep(ai, cash, r.amount)) { fromTill(r); return }
     }
     if (ai) {
-      // no stock keeper in the shop (one hired but not in yet, or on the other shift: item 1100's keeperIn): order in what the menu's
-      // running low on, as one would
-      const keeper = keeperIn(CANDIDATES[d.id] ?? [], mine, ON_DUTY, ai)
-      if (!keeper) {
+      // no stock keeper in the shop (one hired but not in yet, or on the other shift: item 1100's keeperIn), (item 1549) nor the manager (the buying
+      // his while he's in: stocker's buyerIn): order in what the menu's running low on, as one would
+      const buyer = buyerIn(CANDIDATES[d.id] ?? [], mine, ON_DUTY, ai)
+      if (!buyer) {
         const { buy, cost, fuel } = restockOrder(d, entriesOf(d.id), stock, cash, 60)
         if (cost || fuel) {
           book('bought', cost)
           if (fuel) book('fuel', fuel)
           if (auto && cost + fuel >= 300 && performance.now() - autoSaid.current.bought > 60000) {
             autoSaid.current.bought = performance.now()
-            say(T.autoRestock(cost + fuel, autoK()))
+            say(T.autoRestock(cost + fuel, autoK(), who))
           }
           setStock((st) => {
             const next = { ...st }
@@ -343,11 +346,12 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
       }
       return
     }
-    // (two shifts' worth taken on (the owner's: two lots, turn about); item 1409: one a shift at the counter, a second the player's to take on)
-    const hires = pickHires(CANDIDATES[d.id] ?? [], (ROLES[d.id] ?? []).map((r) => ({ ...r, max: (r.want ?? r.max) * 2 })), mine)
+    // (two shifts' worth taken on (the owner's: two lots, turn about); item 1409: one a shift at the counter, a second the player's to take on;
+    // item 1549: the manager the player's to take on, none taken on by it)
+    const hires = pickHires(CANDIDATES[d.id] ?? [], (ROLES[d.id] ?? []).map((r) => ({ ...r, max: hireWant(r) })), mine)
     if (hires.length) {
       hire(d.id, hires)
-      say(T.autoHired(hires.length, autoK()))
+      say(T.autoHired(hires.length, autoK(), who))
       return
     }
     // (and the rota made out by itself (game/shifts' arrange): A, then B, the best on both where a shift's short of hands. Item 1393: not with
@@ -355,13 +359,17 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
     // is on the shift that's short already (staff's shiftFor), and it's made out once the day's over)
     if (!ON_DUTY.coming.size && ![...ON_DUTY.in.keys()].some((id) => !ON_DUTY.out.has(id))) {
       const want: Record<string, Shift> = {}
+      // (item 1549: the manager on both (he's one, and arrange puts the one of a job short of hands on both), the counter's cashiers one a shift
+      // beside him: its two places theirs together)
+      const mgrs = (CANDIDATES[d.id] ?? []).filter((w) => w.role === 'manager' && mine[w.id]).length
       for (const r of ROLES[d.id] ?? []) {
         const of = (CANDIDATES[d.id] ?? []).filter((w) => w.role === r.role && mine[w.id]).sort((a, b) => valueOf(b) - valueOf(a))
-        Object.assign(want, arrange(of, perShift(of.length, r.max, r.want)))
+        const max = shiftRoom(r.role, r.max, mgrs)
+        Object.assign(want, arrange(of, perShift(of.length, max, Math.min(max, r.want ?? max))))
       }
       if (Object.entries(want).some(([id, k]) => (mine[id]?.shift ?? 'A') !== k)) {
         setHired((h) => ({ ...h, [d.id]: Object.fromEntries(Object.entries(h[d.id] ?? {}).map(([id, r]) => [id, want[id] ? { ...r, shift: want[id] } : r])) }))
-        say(T.autoRota(autoK()))
+        say(T.autoRota(autoK(), who))
         return
       }
     }
@@ -382,7 +390,7 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
         for (const [k, q] of Object.entries(order.buy)) next[k] = (next[k] ?? 0) + q
         return next
       })
-      say(T.autoRestock(order.cost + order.fuel, autoK()))
+      say(T.autoRestock(order.cost + order.fuel, autoK(), who))
       return
     }
     if (!mix.ok && cooksNow(d).length) {
@@ -395,12 +403,13 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
       // (item 1187: with the customers' order table empty, as by hand)
       openFresh()
       setAi(true)
-      say(T.autoOpen(autoK()))
+      say(T.autoOpen(autoK(), who))
       // (item 1469: and the day's shifts, where there's a counter or a stock keeper on it (game/staff/shifts' autoWants): the till empty till
       // 17:30 isn't someone not come in)
+      // (item 1549: the counter's the cashier's and the manager's, in together)
       const today = staffOf(d.id), on = (role: string) => (today.some((w) => w.role === role) ? hhmm(AUTO_SHIFT[role]) : null)
-      const till = on('cashier'), keep = on('stock')
-      if (till || keep) say(T.autoShifts(till, keep))
+      const till = on('cashier') ?? on('manager'), keep = on('stock')
+      if (till || keep) say(T.autoShifts(till, keep, who, !!mgr))
     }
   }
   useEffect(() => {

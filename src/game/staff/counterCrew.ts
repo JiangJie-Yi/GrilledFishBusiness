@@ -44,10 +44,11 @@ export function counterShift(role: string, hands: readonly { role: string; shift
   const tries: Shift[] = role === 'manager' ? ['both', short, other] : [short, other]
   return tries.find((s) => counterFits(hands, s)) ?? null
 }
-/** how many of a job at the counter can be on the books, `others` of the other taken on (the managers, for the cashiers; the cashiers, for the manager): the
- * cashiers two a shift, one a shift beside the manager; the manager one, none once there are three cashiers or more (two a shift would be over) */
-export const counterCap = (role: 'cashier' | 'manager', others: number) =>
-  role === 'cashier' ? (COUNTER_MAX - Math.min(1, others)) * 2 : others <= (COUNTER_MAX - 1) * 2 ? 1 : 0
+/** (item 1549) how many a shift the rota's made out for of a job (`max` its places a shift), `managers` the managers taken on: the cashiers one fewer
+ * beside the manager (he's on both, the one of his job: shifts' arrange), the rest as they were */
+export const shiftRoom = (role: string, max: number, managers: number) => (role === 'cashier' ? Math.max(0, max - Math.min(1, managers)) : max)
+/** whether one more of a job at the counter can be taken on, those hired (`hands`): there's room for them on a shift (counterShift) */
+export const counterRoom = (role: string, hands: readonly { role: string; shift?: Shift }[]) => counterShift(role, hands, 'A') !== null
 /** the counter's two places, as they're filled: the chair behind the register, and the low stool along from it behind the tablet */
 export type CounterSeat = 'chair' | 'stool'
 export const COUNTER_SEATS: readonly CounterSeat[] = ['chair', 'stool']
