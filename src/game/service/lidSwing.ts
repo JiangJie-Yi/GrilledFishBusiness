@@ -16,8 +16,9 @@ export type LidSwing = { a: number; v: number; hit: boolean }
 export type LidKnock = { on: 'stop' | 'shut'; v: number; first: boolean }
 
 /** the fastest it comes back off its stop: half of what would carry it back over upright, past which its weight has it fall shut. The
- * drum's stop is only 3 degrees past upright: lifted by the stock keeper, the lid hit it at 1.9 rad/s and came back off it at 0.29 (its
- * bounce, 0.15 of it), over upright, and fell shut on its own a second later, onto the bag he was pouring out (tests/e2e/_foodlid1553.mjs) */
+ * drum's stop is only 3 degrees past upright: lifted by the stock keeper, the lid hit it at 1.7 to 1.8 rad/s and came back off it at 0.26
+ * to 0.28 (its bounce, 0.15 of it), over upright, and fell shut on its own a second and a half later, onto the bag he was pouring out
+ * (tests/e2e/_foodlid1553.mjs) */
 export const reboundOf = (L: LidSpec) => 0.5 * Math.sqrt(2 * L.fall * (1 - Math.sin(L.stop)))
 
 /** one step (`dt` seconds) of the lid let go, `s` moved on: what it knocked on, if it did */
