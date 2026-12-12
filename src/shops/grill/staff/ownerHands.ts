@@ -23,7 +23,7 @@ function lanesIn(f: THREE.Object3D) {
     const c = GRILL_COUNTERS[k], mid = gateOf(c, gate).mid.setY(0)
     const m = world(mid), out = world(mid.clone().sub(c.lay)).sub(m), off = world(mid.clone().addScaledVector(c.along, gate.end)).sub(m)
     const o = out.length(), a = off.length()
-    return gateLane(m.x, m.z, out.x / o, out.z / o, off.x / a, off.z / a, leafOut(k) * o, gate.leaf * a)
+    return gateLane(m.x, m.z, out.x / o, out.z / o, off.x / a, off.z / a, leafOut(k) * o, gate.leaf * a, gate.out)
   })
   // (item 1500: and the way in's sliding door, its open way's middle, after the gates)
   const cs = GRILL_COUNTERS, m = world(doorAt(cs, DOOR_LANE.x, DOOR_LANE.line))

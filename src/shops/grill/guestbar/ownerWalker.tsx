@@ -56,6 +56,15 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
  * he swells up with it */
 const HUFF_S = 0.5, HUFF = 0.05, HUFF_UP = 0.06
 /**
+ * (item 1508) Squeezing through the narrow way in by the drinks' fridges (GuestBar3D's userData.suckIn, game/staff/gateSwing's squeezeAt: its
+ * doorway, its leaf swung open beside it, and the plate rack and the root sacks inside it, no wider than he is; at his head's height the bar's
+ * bamboo lip's end and the plate rack's corner 0.876 apart, the world's, his head 1.0 across): a breath held in, all of him drawn in (`wide` of
+ * it, his head too, as a cartoon's squeezed through) and up (`tall`), his waddle held still and both hands before his belly; let out as he's
+ * through, a little wider than he is for a moment and settling (a spring: `k`, `c`, a little under half damped). From `hands` of the way in,
+ * both hands
+ */
+const SUCK = { wide: 0.16, tall: 0.07, k: 90, c: 9, hands: 0.15 } as const
+/**
  * (item 1328) his head bowed `a` about his neck's top (Boss's nodHead, by the numbers styledBoss put on his head's bone, `nod`), his
  * moustache (a bone of its own beside it) with it: its height kept as where BossModel bobs it from (its userData.rest), so the two agree
  * whichever of them goes first in a frame. 0: as he stands. Nothing made
@@ -112,6 +121,8 @@ function OwnerWalkerImpl() {
   const hands = useRef<{ node: THREE.Object3D; at: THREE.Vector3; q: THREE.Quaternion; upper: boolean }[] | null>(null)
   /** (item 1452) how far his hands are drawn in through the bar's gates */
   const gateHold = useRef(gateHands())
+  /** (item 1508) how far he's drawn in for the narrow way in by the fridges, as drawn (sprung after how far the way has it), and how fast */
+  const suck = useRef({ at: 0, vel: 0 })
   /** (items 1299, 1303) how far his right hand's out at what it holds (eased, 0 to 1), and where that is (his hand's bone's parent's frame:
    * kept as it was let go, to ease back from) */
   const holdLin = useRef(0)
@@ -175,8 +186,17 @@ function OwnerWalkerImpl() {
       }
       if (tall.current) steps.current += moved / (STEP_OF * tall.current.world)
     }
-    // (item 1458: less of his waddle in the narrow places on his way to the bar's first gate)
-    const k = pace.current, waddle = k * waddleLeft(gateHold.current)
+    // (item 1508: drawn in through the narrow way in by the fridges, sprung: settling as it's let out)
+    const sqTo = o.parent?.visible ? ((o.parent.userData.suckIn as number | undefined) ?? 0) : 0, sk = suck.current
+    if (!o.parent?.visible) { sk.at = 0; sk.vel = 0 }
+    else {
+      const h = Math.min(dt, 0.05)
+      sk.vel += (SUCK.k * (sqTo - sk.at) - SUCK.c * sk.vel) * h
+      sk.at += sk.vel * h
+    }
+    const held = Math.min(1, Math.max(0, sk.at))
+    // (item 1458: less of his waddle in the narrow places on his way to the bar's first gate; item 1508: none of it squeezed through)
+    const k = pace.current, waddle = k * waddleLeft(gateHold.current) * (1 - held * held * (3 - 2 * held))
     // (item 1055: a step at a time, as at his fire)
     const ph = steps.current * Math.PI
     o.rotation.z = Math.sin(ph) * ROCK * waddle
@@ -201,7 +221,8 @@ function OwnerWalkerImpl() {
     o.position.y = Math.abs(Math.sin(ph)) * BOB_OF * (tall.current?.own ?? 0) * k * (1 - (1 - STEPS_BOB) * onSteps)
     if (body.current) {
       const q = 1 - Math.abs(Math.cos(ph)) * SQUASH * waddle
-      body.current.scale.set(OWNER_IN_STAFF * (2 - q) * (1 - HUFF_UP * 0.5 * puff), OWNER_IN_STAFF * q * (1 + HUFF_UP * puff), OWNER_IN_STAFF * (2 - q) * (1 - HUFF_UP * 0.5 * puff))
+      const wide = (1 - HUFF_UP * 0.5 * puff) * (1 - SUCK.wide * sk.at)
+      body.current.scale.set(OWNER_IN_STAFF * (2 - q) * wide, OWNER_IN_STAFF * q * (1 + HUFF_UP * puff) * (1 + SUCK.tall * sk.at), OWNER_IN_STAFF * (2 - q) * wide)
     }
     // (sweeping up broken glass, or the broom carried: the tray put by)
     // (nor while he's down sweeping or wiping the floor (item 116: the tray showed in his hands as he wiped, a black disc on the floor))
@@ -299,7 +320,7 @@ function OwnerWalkerImpl() {
     const gh = gateHold.current
     if (last.current) {
       const e = o.matrixWorld.elements, l = Math.hypot(e[0], e[2]) || 1
-      atGates(gh, last.current.x, last.current.z, e[0] / l, e[2] / l, free, dt)
+      atGates(gh, last.current.x, last.current.z, e[0] / l, e[2] / l, free, dt, true, false, sqTo > SUCK.hands)
     }
     if (hands.current) for (const h of hands.current) {
       if ((!posing && !holds) || !h.node.parent) {

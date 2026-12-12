@@ -526,8 +526,17 @@ export const CARRIED_NODES = keep(import.meta.hot, 'CARRIED_NODES', new Map<stri
 export type Gate = { end: 1 | -1; w: number; leaf: number
   /** the whole gate (post, doorway and door) slid this far along its counter toward the counter's end, its width as it was: the base and top then run on
    * that much further, up to the post */
-  shift?: number }
-export const BAR_GATES: Gate[] = [{ end: 1, w: 0.43, leaf: 0.47 }, { end: -1, w: 0.56, leaf: 0.55 }]
+  shift?: number
+  /** (item 1508) it swings out to the floor only, this far round (rad): a stop on its kitchen's side (game/staff/gateSwing) */
+  out?: number }
+// (item 1508: the one by the drinks' fridges out only, and wide open: the plate rack's end and the root sacks are right inside it (swung in, its
+// leaf went through the rack's end and lay along the sacks, the way in narrower than the owner); a little past square to its doorway, its leaf's
+// side clear of one walking its way's middle as they come up to it)
+export const BAR_GATES: Gate[] = [{ end: 1, w: 0.43, leaf: 0.47 }, { end: -1, w: 0.56, leaf: 0.55, out: 1.65 }]
+/** (item 1508) how far each gate's leaf is swung out toward the floor just now, 0 (shut, or in toward the kitchen) to 1 (as far as it goes:
+ * roasting/barGate); and when (performance.now()) someone coming in from the floor last called for one that swings out only (GuestBar3D walks
+ * them up to it: they stand off its swing till it's open) */
+export const GATE_PULL = keep(import.meta.hot, 'GATE_PULL', { out: [0, 0], call: [-1e9, -1e9] })
 /** how far the counter's base and top stop short of its end for a gate: its width, less however far the gate's been slid toward the end */
 export const gateCut = (g: { w: number; shift?: number }) => g.w - (g.shift ?? 0)
 /** a gate's hinge (along its counter, from the middle), and the middle of its doorway, in the bar's frame */
