@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { tl, type Lang } from '@/data/i18n'
 import { LINES } from '@/data/lines'
 import { platformOf } from '@/data/platforms'
+import { BUSY_BACK_AT, BUSY_HELLO_AT, BUSY_SORRY_AT } from '@/game/guests/busyCall'
 import { BACK_AT, CALL, dishCount, HELLO_AT, TAKEN_AT, type PhoneOrder } from '@/game/guests/phoneOrders'
 import { hhmm } from '@/game/world/clock'
 import { SHOP, STAFF_TALK } from '@/game/world/shopState'
@@ -148,7 +149,16 @@ export function OrderPhone({ lang }: { lang: Lang }) {
     if (r && a?.seat && a.who) {
       const say = (text: string, ms: number) => STAFF_TALK.push(crewWord(now + r.id * 0.001, a.who, text, ms)), got = PHONE.got?.id === r.id ? PHONE.got : null, L = LINES[lang]
       if (r.by === 'app') { if (!a.said && got) { a.said = 1; if (got.dishes.length) say(L.phoneTaken(platformOf(r.id).name, dishCount(got.dishes)), 2200) } }
-      else if (a.said < 1 && a.t >= HELLO_AT) { a.said = 1; say(L.phoneHello, 1500) }
+      else if (a.busy) {
+        // (item 1545: taken up in the middle of a payment: a moment asked for as it's wedged at the shoulder, sorry to have kept them once it's at the
+        // ear after, then what they'd like said back as any call's)
+        if (a.said < 1 && a.t >= BUSY_HELLO_AT) { a.said = 1; say(L.phoneHold, 1700) }
+        else if (a.said < 2 && a.t >= BUSY_SORRY_AT) { a.said = 2; say(L.phoneResume, 1200) }
+        else if (a.said < 3 && a.t >= BUSY_BACK_AT && (got || a.t > BUSY_BACK_AT + 1)) {
+          a.said = 3
+          say(got?.dishes.length ? L.phoneBack(dishCount(got.dishes), hhmm(got.told)) : L.phoneSorry, 2500)
+        }
+      } else if (a.said < 1 && a.t >= HELLO_AT) { a.said = 1; say(L.phoneHello, 1500) }
       else if (a.said < 2 && a.t >= BACK_AT && (got || a.t > BACK_AT + 1)) { a.said = 2; say(got?.dishes.length ? L.phoneBack(dishCount(got.dishes), hhmm(got.told)) : L.phoneSorry, 2500) }
     }
     // (its button pressed, the order gone through, the phone laid down again, nobody come to it)
