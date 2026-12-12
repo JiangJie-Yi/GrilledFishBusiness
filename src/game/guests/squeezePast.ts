@@ -21,16 +21,19 @@ export const SQUEEZE = {
   comfort: BODY + 0.12,
   /** and nearer than this, all of it (as near as two side on go by) */
   snug: BODY - 0.04,
-  /** going by each other slower than this (a second), it's not passing (stood, or walking along together); all of it from `quick` */
-  slow: 0.22, quick: 0.55,
+  /** going by each other slower than this (a second), it's not passing (stood, or walking along together, or shuffling up in a queue: seen in the
+   * shop at x2, two stood side by side in the genkan's queue turned side on and back as one shuffled on); all of it from `quick` (a customer walks
+   * 1.32 a second, a server 2.1: walking by anyone, all of it) */
+  slow: 0.35, quick: 0.8,
   /** how soon before they're abreast it's begun (s): the turn well under way by then; where the room across is under `narrow`, `early` sooner */
   lead: 0.5, narrow: 0.9, early: 0.25,
   /** further apart across than the room there is across where they meet, by more than this: something stands between them (a counter), not passing */
   between: 0.05,
   /** kept on past abreast till they're this far by along the way they're going by each other (their bodies clear of each other) */
   after: BODY * 0.7,
-  /** each more one about where they meet (the cells round it) has it felt this much further off, up to so many */
-  crowd: 0.03, crowdMost: 3,
+  /** each more one about where they meet (the cells round it) has it felt this much further off, up to so many (more, and in a crowded queue two
+   * stood half a metre apart counted as passing) */
+  crowd: 0.02, crowdMost: 2,
   /** one of the two stood: the other this far across from their way at least (one walking up behind someone to stop there isn't going by) */
   besideStood: 0.1,
   /** how much it has to come to before it's begun (0..1), and how little before it's let go */

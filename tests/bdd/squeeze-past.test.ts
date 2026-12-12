@@ -75,6 +75,10 @@ feature('窄的地方兩人錯身會擠過去（第 1555 項）', () => {
       const m = meetOf(3, 0.1, -1, 0, { along: 0, across: 0, rel: 0 })
       expect(squeezeWant(m.along, m.across, m.rel, Infinity, 0)).toBe(0)
     })
+    and('排隊時旁邊的人往前挪一小步（很慢），站在旁邊的人不必側身，人再多也一樣', () => {
+      const m = meetOf(0.05, BODY + 0.12, -0.3, 0, { along: 0, across: 0, rel: 0 })
+      expect(squeezeWant(m.along, m.across, m.rel, Infinity, 5, true)).toBe(0)
+    })
   })
 
   scenario('走道越窄越早開始、隔得越近擠得越多', ({ then, and }) => {

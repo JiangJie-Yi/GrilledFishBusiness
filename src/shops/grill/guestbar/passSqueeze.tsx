@@ -46,8 +46,8 @@ const STOOD = 0.12, FAR = 2.2, LEVEL = 0.6, FLOOR_LO = -1, FLOOR_HI = 1
 const MOST = 96
 
 type Mover = { o: THREE.Object3D; pose: PassPose; sq: Squeezing; x: number; y: number; z: number; vx: number; vz: number; fx: number; fz: number
-  /** the frame they were last seen in; stood; the most any pair wants of them this frame, its turn and side */
-  f: number; stood: boolean; want: number; turn: number; side: number }
+  /** the frame they were last seen in; stood; the most any pair wants of them this frame, its turn and side, and who with (for the probes) */
+  f: number; stood: boolean; want: number; turn: number; side: number; with: Mover | null }
 const MOVERS = new Map<THREE.Object3D, Mover>()
 const LIST: Mover[] = []
 let n = 0, frameNo = 0, step = 0
@@ -69,14 +69,19 @@ function collect(_role: unknown, o: THREE.Object3D) {
   if (!m) {
     const pose = newPassPose()
     PASS_POSES.set(o, pose)
-    MOVERS.set(o, (m = { o, pose, sq: newSqueezing(), x: V.x, y: V.y, z: V.z, vx: 0, vz: 0, fx: 0, fz: 1, f: frameNo, stood: true, want: 0, turn: 0, side: 1 }))
+    MOVERS.set(o, (m = { o, pose, sq: newSqueezing(), x: V.x, y: V.y, z: V.z, vx: 0, vz: 0, fx: 0, fz: 1, f: frameNo, stood: true, want: 0, turn: 0, side: 1, with: null }))
   }
   if (step > 0) {
     if (m.f === frameNo - 1) {
       const vx = (V.x - m.x) / step, vz = (V.z - m.z) / step
       if (vx * vx + vz * vz > WALK_MOST * WALK_MOST) m.vx = m.vz = 0
       else { const k = Math.min(1, step / GOING_S); m.vx += (vx - m.vx) * k; m.vz += (vz - m.vz) * k }
-    } else m.vx = m.vz = 0
+    } else {
+      // (seen again after a while unseen (a figure hidden and shown again: the owner out serving, a helper): from nothing, not from where its
+      // squeeze was left as it went)
+      m.vx = m.vz = 0
+      unsqueeze(m)
+    }
     m.f = frameNo
   }
   m.x = V.x; m.y = V.y; m.z = V.z
@@ -87,7 +92,14 @@ function collect(_role: unknown, o: THREE.Object3D) {
   if (fl > 1e-6) { m.fx = D.x / fl; m.fz = D.z / fl }
   m.stood = m.vx * m.vx + m.vz * m.vz < STOOD * STOOD
   m.want = 0
+  m.with = null
   LIST[n++] = m
+}
+/** a squeeze let go of at once (nothing of it on their figure) */
+function unsqueeze(m: Mover) {
+  const s = m.sq, p = m.pose
+  s.phase = 0; s.t = 0; s.k = 0; s.from = 0; s.amt = 0
+  p.k = p.turn = p.lean = p.shrink = p.tuck = p.up = 0
 }
 
 // (item 374: drawn again only as its own props change)
@@ -139,8 +151,8 @@ export const PassSqueeze = memo(function PassSqueeze({ counters }: { counters: C
         if (want <= 0) continue
         // (the side each will pass the other on: where the other's going to be from them as they're abreast, as they're going now)
         const sx = px + vx * tm, sz = pz + vz * tm
-        if (want > a.want) { a.want = want; a.turn = sideOnTurn(a.fx, a.fz, ux, uz, px, pz, a.stood); a.side = sideOf(a.fx, a.fz, sx, sz) }
-        if (want > b.want) { b.want = want; b.turn = sideOnTurn(b.fx, b.fz, -ux, -uz, -px, -pz, b.stood); b.side = sideOf(b.fx, b.fz, -sx, -sz) }
+        if (want > a.want) { a.want = want; a.with = b; a.turn = sideOnTurn(a.fx, a.fz, ux, uz, px, pz, a.stood); a.side = sideOf(a.fx, a.fz, sx, sz) }
+        if (want > b.want) { b.want = want; b.with = a; b.turn = sideOnTurn(b.fx, b.fz, -ux, -uz, -px, -pz, b.stood); b.side = sideOf(b.fx, b.fz, -sx, -sz) }
       }
     }
     for (let i = 0; i < n; i++) {
