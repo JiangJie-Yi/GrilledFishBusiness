@@ -1,8 +1,53 @@
 // Who at the counter does what (item 1409, the owner's 「櫃台總共可以雇用兩位。」「收銀員還有任務就是接電話外帶及外送平台的訂單。」): one there does it
 // all; with two, one's on the register and one on the tablet. Rules kept out of the 3D so they can be tested.
+import type { Shift } from './shifts'
 
 /** the most at the counter on a shift, and how many the one-click hiring and the auto-run take on (the second's the player's to take on) */
 export const COUNTER_MAX = 2, COUNTER_WANT = 1
+
+// (Item 1549, the owner's 「我看都有個"掌櫃"在處理進貨事宜，也算個職位是老闆的副手，上班時會在在收銀檯副位幫忙。」) The counter's two places are its cashiers'
+// and the manager's (掌櫃) together: two a shift in all, as the owner had it (「櫃台總共可以雇用兩位。」). Beside a cashier he's on the stool, its jobs his (the
+// cards, the phone, the bags, the tablet); alone at the counter, in the chair, all of it his (a server called round to the register with him sat by it
+// would be no shop's way).
+/** whether a job's at the counter */
+export const atCounter = (role: string) => role === 'cashier' || role === 'manager'
+/** the place one new to the counter takes (0 the chair, 1 the stool), those taken (`taken`) and whether a cashier's on the day's list: the manager the
+ * stool beside a cashier, else the chair; a cashier the chair, else the stool; null, none free */
+export function counterPlaceFor(role: string, taken: ReadonlySet<number>, cashierOn: boolean): number | null {
+  for (const p of role === 'manager' && cashierOn ? [1, 0] : [0, 1]) if (p < COUNTER_MAX && !taken.has(p)) return p
+  return null
+}
+/** the counter's places for those on it today from the start (any others among `ms` passed over): the first cashier, the manager, any other cashier, each
+ * as counterPlaceFor has it; one with no place left (a second cashier on the manager's shift: the rota won't have it, counterFits) has none */
+export function counterPlaces(ms: readonly { id: string; role: string }[]): Map<string, number> {
+  const cs = ms.filter((m) => m.role === 'cashier'), out = new Map<string, number>(), taken = new Set<number>()
+  for (const m of [...cs.slice(0, 1), ...ms.filter((x) => x.role === 'manager'), ...cs.slice(1)]) {
+    const p = counterPlaceFor(m.role, taken, cs.length > 0)
+    if (p === null) continue
+    out.set(m.id, p)
+    taken.add(p)
+  }
+  return out
+}
+/** those of them at the counter (ids) in the order they're given their places, the chair's first (chairFirst's `ids`) */
+export const counterOrder = (ms: readonly { id: string; role: string }[]) => [...counterPlaces(ms)].sort((a, b) => a[1] - b[1]).map(([id]) => id)
+/** how many of those hired (`hands`, with their shifts) work at the counter on shift `k` */
+export const counterOn = (hands: readonly { role: string; shift?: Shift }[], k: 'A' | 'B') =>
+  hands.filter((h) => atCounter(h.role) && ((h.shift ?? 'A') === k || h.shift === 'both')).length
+/** whether one more at the counter fits on `shift` (on each of the two, both), those hired already (`hands`, not them themselves) */
+export const counterFits = (hands: readonly { role: string; shift?: Shift }[], shift: Shift) =>
+  (shift === 'both' ? (['A', 'B'] as const) : [shift]).every((k) => counterOn(hands, k) < COUNTER_MAX)
+/** the shift one new at the counter goes on, those hired already (`hands`) and the one of A, B short of their own job (`short`): the manager on both (the
+ * owner's deputy, in every day) where there's room on both, else `short`, else the other; null, there's room on neither */
+export function counterShift(role: string, hands: readonly { role: string; shift?: Shift }[], short: 'A' | 'B'): Shift | null {
+  const other: Shift = short === 'A' ? 'B' : 'A'
+  const tries: Shift[] = role === 'manager' ? ['both', short, other] : [short, other]
+  return tries.find((s) => counterFits(hands, s)) ?? null
+}
+/** how many of a job at the counter can be on the books, `others` of the other taken on (the managers, for the cashiers; the cashiers, for the manager): the
+ * cashiers two a shift, one a shift beside the manager; the manager one, none once there are three cashiers or more (two a shift would be over) */
+export const counterCap = (role: 'cashier' | 'manager', others: number) =>
+  role === 'cashier' ? (COUNTER_MAX - Math.min(1, others)) * 2 : others <= (COUNTER_MAX - 1) * 2 ? 1 : 0
 /** the counter's two places, as they're filled: the chair behind the register, and the low stool along from it behind the tablet */
 export type CounterSeat = 'chair' | 'stool'
 export const COUNTER_SEATS: readonly CounterSeat[] = ['chair', 'stool']

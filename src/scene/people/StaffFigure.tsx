@@ -61,7 +61,7 @@ const CREW_LOOK: Record<CrewVariant, [FaceKind, number]> = { chef: ['male', 0], 
 /** the head and what's on it, which take no shadow (as the customers' don't): the face's and the glasses' patches are see-through
  * rectangles off the face, and the shadow pass (no alphaTest: they're hashed) cast them whole, black blocks over the eyes (the owner saw) */
 const HEAD = /^Boss(Head|Face|Glass|Nose|Moustache|Ear|Hair|Tenugui|Knot|Sideburn|Comb|Cap|Pencil)/
-const ROLE_TAG: Record<Role, string> = { chef: '二廚', sous: '三廚', server: '外場', cashier: '收銀', stock: '倉儲' }
+const ROLE_TAG: Record<Role, string> = { chef: '二廚', sous: '三廚', server: '外場', cashier: '收銀', stock: '倉儲', manager: '掌櫃' }
 const UNINKED = /(Eye|Shine|Brow|Cheek|Mouth|Tongue|Print|Collar|Knot|Cord|Nose|Thumb|Glass|Hem|Fan|Comb|Towel|Sideburn)/
 /**
  * The broom a floor server sweeps up broken glass with (blender/broom.py, 1.2 m made; game/spills, GuestBar3D): how long it's drawn in a

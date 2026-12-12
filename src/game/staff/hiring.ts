@@ -11,9 +11,10 @@ export type Rand = () => number
 
 /** how many come for each job at each shop: a good few to choose from for each place (the owner's: there were too few, four cooks for
  * the grill and three of the rest), the most for the grill (the cook in charge of it, the shop's own 師傅) and the floor (two places) */
-export const APPLICANTS: Record<Role, number> = { chef: 8, sous: 6, cashier: 8, server: 8, stock: 5 }
+// (item 1549: the manager, one to a shop, last: drawn after the rest, the others of a game made from the same numbers are as they were)
+export const APPLICANTS: Record<Role, number> = { chef: 8, sous: 6, cashier: 8, server: 8, stock: 5, manager: 5 }
 /** how likely each job's applicants are women */
-const WOMEN: Record<Role, number> = { chef: 0.3, sous: 0.4, cashier: 0.7, server: 0.55, stock: 0.35 }
+const WOMEN: Record<Role, number> = { chef: 0.3, sous: 0.4, cashier: 0.7, server: 0.55, stock: 0.35, manager: 0.4 }
 const AGES: Look['age'][] = ['young', 'middle', 'old']
 /** a special skill now and then (data/staff's SKILLS, the owner's): its quality drawn by TIER_ODDS (most have none), then one of that quality */
 export function skillDraw(rand: Rand): SkillId[] {
@@ -95,9 +96,9 @@ export const wageOf = (role: Role, w: { skill: number; speed: number; stamina: n
 /** how many times a day the applicants can be drawn again by hand (the dice, the owner's), on top of the new lot each day brings */
 export const ROLLS_PER_DAY = 2
 
-export function makeCandidates(shop: string, rand: Rand = Math.random, taken = new Set<string>(), prefix = `${shop}-`): Worker[] {
+export function makeCandidates(shop: string, rand: Rand = Math.random, taken = new Set<string>(), prefix = `${shop}-`, roles = Object.keys(APPLICANTS) as Role[]): Worker[] {
   const out: Worker[] = []
-  for (const role of Object.keys(APPLICANTS) as Role[]) {
+  for (const role of roles) {
     const off = Math.floor(rand() * 3)
     for (let k = 0; k < APPLICANTS[role]; k++) {
       // (a shop's applicants for a job cover the ages: one of each first, then any)
@@ -131,6 +132,17 @@ export function refreshApplicants(shop: string, keep: (id: string) => boolean, t
   const kept = (CANDIDATES[shop] ?? []).filter((w) => keep(w.id))
   const taken = new Set(kept.map((w) => w.zh))
   CANDIDATES[shop] = [...kept, ...makeCandidates(shop, rand, taken, `${shop}-${tag}-`)]
+}
+
+/**
+ * (item 1549) A game kept from before a job was made (the manager, 掌櫃): its applicants, as kept, with that job's come in too (none of them before; they'd
+ * have come with the next day's lot): those kept all there, as they were and first (the staff taken on are some of them), the new ones named apart from
+ * them, their ids their own (`tag`). The same list back if every job has some
+ */
+export function withRoles(shop: string, list: readonly Worker[], tag: string, rand: Rand = Math.random): Worker[] {
+  const missing = (Object.keys(APPLICANTS) as Role[]).filter((r) => !list.some((w) => w.role === r))
+  if (!missing.length) return list as Worker[]
+  return [...list, ...makeCandidates(shop, rand, new Set(list.map((w) => w.zh)), `${shop}-${tag}-`, missing)]
 }
 
 /** this game's applicants at every shop (made once, when the page loads: a new game, a new lot; a new lot each day after, refreshApplicants) */

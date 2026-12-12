@@ -78,8 +78,8 @@ export function chatTopic(o: { late: boolean; rain: number; tired: boolean; bond
   return o.bond >= FOND_BOND ? 'fond' : o.bond <= COOL_BOND ? 'cool' : 'plain'
 }
 
-/** the order he asks of them in: the floor while the bar's to be got ready, the cooks, the store, the till */
-const ASK_ORDER: readonly Role[] = ['server', 'chef', 'sous', 'stock', 'cashier']
+/** the order he asks of them in: the floor while the bar's to be got ready, the cooks, the store, the till, (item 1549) his manager */
+const ASK_ORDER: readonly Role[] = ['server', 'chef', 'sous', 'stock', 'cashier', 'manager']
 /**
  * Whom he asks something of next before the doors open, of those in at their places (`present`): one of each job, none asked already
  * this getting ready (`asked`, by id), the floor only while the bar's still to be wiped and laid (`barReady` false), no more than ASK_MOST
