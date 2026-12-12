@@ -27,7 +27,7 @@ import { PHONE, PHONE_APPS, PHONE_CASES, appOffset, phoneApp, phonePieces, phone
 import { BOOK, CARDS, PAPER, cardHole, cardRing, coverOffset, leafHinge, printAtlas, readPieces, tipHinge, type ReadPart } from './readLook'
 import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, thinWithFade, type SkinPiece } from './rigidSkin'
 import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
-import { cloth } from './patterns'
+import { cloth, curls } from './patterns'
 import type { Mood } from './people'
 import { warmLater } from '@/scene/render/Prewarm'
 import { crownOf, puffBurst } from './angerPuffs'
@@ -70,6 +70,8 @@ const HAIR: Record<GuestKind, string[]> = {
   // (item 377: those in a hat with their hair cropped under it)
   housewife: ['bob', 'bunLow', 'pony'], taxiDriver: ['crop'], nurse: ['bunLow', 'bob', 'pony'], constructionWorker: ['crop'], marketWorker: ['crop', 'bald'],
   bandman: ['long', 'spiky'], offShiftChef: ['crop'],
+  // (item 1567: the Taiwanese grandmother's set perm)
+  ama: ['amaPerm'],
 }
 const ACC: Partial<Record<GuestKind, string[]>> = {
   kid: ['schoolhat', 'randoseru'], uncle: ['moustache', 'towel'], grandpa: ['moustache'], grandma: ['shawl'], collegeStudent: ['backpack'],
@@ -78,6 +80,8 @@ const ACC: Partial<Record<GuestKind, string[]>> = {
   // (item 377: the mother's shopping bag and its leek, the taxi driver's cap, the hard hat, the market hand's cap, the guitar, the cook's band)
   housewife: ['ecobag'], taxiDriver: ['drivercap'], constructionWorker: ['hardhat', 'towel'], marketWorker: ['cap', 'towel'], bandman: ['guitar'],
   offShiftChef: ['chefband'],
+  // (item 1567: her 茄芷袋, the market's red, white and blue woven tote, over her shoulder)
+  ama: ['kachibag'],
 }
 const FEMALE = new Set<GuestKind>(['officeLady', 'schoolgirl', 'yukataLady', 'maidCoser', 'gyaru', 'housewife', 'nurse'])
 /** what's worn on the head (turns with it) */
@@ -405,6 +409,9 @@ const FORCE_HAIR = import.meta.env.DEV && typeof location !== 'undefined' ? new 
 const FORCE_READ = import.meta.env.DEV && typeof location !== 'undefined' ? new URLSearchParams(location.search).get('read') : null
 /** (item 1332) in development, ?acc=camera puts that on every customer too (a camera on the chest: to see what they hold kept clear of it) */
 const FORCE_ACC = import.meta.env.DEV && typeof location !== 'undefined' ? new URLSearchParams(location.search).get('acc') : null
+/** (item 1567) in development, ?kind=<kind> dresses every customer as that kind (data/guests' KINDS), to look at it at the bar: their look
+ * only, who they are and what they do stay their own */
+const FORCE_KIND = ((k) => (GUEST_KINDS.some((x) => x.kind === k) ? (k as GuestKind) : null))(import.meta.env.DEV && typeof location !== 'undefined' ? new URLSearchParams(location.search).get('kind') : null)
 
 export type FolkSpec = { kind: GuestKind; hair: string; acc: string[]; face: FaceType; outfit: string; size: number; skin: string; hairColor: string
   top: string; briefcase: boolean
@@ -416,7 +423,7 @@ export type FolkSpec = { kind: GuestKind; hair: string; acc: string[]; face: Fac
 export const faceKey = (s: Pick<FolkSpec, 'face' | 'faceLook'>) => `face_${s.face}${s.faceLook ? `_${s.faceLook}` : ''}`
 /** how this customer looks: their kind's hair and things, their colours */
 export function folkSpec(id: number): FolkSpec {
-  const kind = kindOf(id).kind
+  const kind = FORCE_KIND ?? kindOf(id).kind
   const l = lookOf(id, kind)
   const hairs = HAIR[kind]
   const hair = FORCE_HAIR ?? hairs[Math.floor(hash(id, 31) * hairs.length) % hairs.length]
@@ -424,9 +431,10 @@ export function folkSpec(id: number): FolkSpec {
   if (FORCE_ACC && !acc.includes(FORCE_ACC)) acc.push(FORCE_ACC)
   // (glasses and headphones as the old figures had them)
   if (kind === 'grandpa' || (kind === 'salaryman' && id % 3 === 0) || (kind === 'collegeStudent' && id % 2 === 0) || (kind === 'civilServant' && id % 2 === 1)
-    || (kind === 'taxiDriver' && id % 3 === 0) || (kind === 'nurse' && id % 4 === 1) || (kind === 'offShiftChef' && id % 4 === 2)) acc.push('glasses')
+    || (kind === 'taxiDriver' && id % 3 === 0) || (kind === 'nurse' && id % 4 === 1) || (kind === 'offShiftChef' && id % 4 === 2)
+    || (kind === 'ama' && id % 3 === 0)) acc.push('glasses')
   if (kind === 'collegeStudent' && hash(id, 23) < 0.34) acc.push('phones')
-  const face: FaceType = kind === 'kid' ? 'kid' : kind === 'grandma' || kind === 'grandpa' ? 'elder'
+  const face: FaceType = kind === 'kid' ? 'kid' : kind === 'grandma' || kind === 'grandpa' || kind === 'ama' ? 'elder'
     : FEMALE.has(kind) || (kind === 'foreignTourist' && hair === 'pony') ? 'female' : 'male'
   // (item 377, the owner's 「服裝樣式也多變些」: each kind two ways of dressing (its pictures 0 and 1, 2 and 3), each in two colours)
   const style = hash(id, 41) < 0.5 ? 0 : 2
@@ -1158,8 +1166,9 @@ function template(scene: THREE.Group, hair: string, acc: string[], briefcase: bo
     const part = partOf(n)
     const src = mesh.material as THREE.MeshStandardMaterial
     const geo = bakeable(mesh.geometry, new THREE.Matrix4().multiplyMatrices(inv, mesh.matrixWorld))
-    const tint = src.name === 'FolkSkin' || src.name === 'FolkFace' ? 'skin' : src.name === 'FolkHair' ? 'hair' : undefined
-    const pic = src.name === 'FolkBody' ? PIC.outfit : src.name === 'FolkFace' ? PIC.face : src.name === 'FolkKnit' ? PIC.knit : PIC.none
+    // (item 1567: the Taiwanese grandmother's perm in her hair's colour, its curls a picture over it as the shawl's knit is (patterns' curls))
+    const tint = src.name === 'FolkSkin' || src.name === 'FolkFace' ? 'skin' : src.name === 'FolkHair' || src.name === 'FolkCurl' ? 'hair' : undefined
+    const pic = src.name === 'FolkBody' ? PIC.outfit : src.name === 'FolkFace' ? PIC.face : src.name === 'FolkKnit' || src.name === 'FolkCurl' ? PIC.knit : PIC.none
     // (the clothes' picture white under it; the knit over its own colour, as its material had it; the plain ones' colours, the gold's too, in
     // their vertices)
     colourVertices(geo, pic === PIC.outfit ? new THREE.Color('#ffffff') : src.name === 'FolkGold' ? new THREE.Color('#e0b040') : src.color)
@@ -1349,7 +1358,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
     const m = fig.mesh
     const was = m.material
     const { material, face, screen, caseTint, cover } = folkMaterial(pictures.get(spec.outfit) ?? null, pictures.get(faceKey(spec)) ?? null,
-      spec.acc.includes('shawl') ? cloth('knit', '#8a6a9a', [6, 2]) : null)
+      spec.hair === 'amaPerm' ? curls() : spec.acc.includes('shawl') ? cloth('knit', '#8a6a9a', [6, 2]) : null)
     m.material = material
     clothes.current = { mat: material, outfit: pictures.get(spec.outfit) ?? null }
     fig.face = face
