@@ -283,7 +283,9 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, off = f
     const pierced = performance.now() - T.pierceAt
     o.userData.pierce = T.phase === 'prepping' && pierced < 600 ? pierced / 600 : undefined
     o.userData.fanNow = false
-    // (item 1562: at the torch, or on his way to it or back)
+    // (item 1562: at the torch, or on his way to it or back; let into the owner's notch by the hearth's guard meanwhile, as the owner is (as
+    // one of the rest he was put back out of it, past the table's end))
+    FIGURES.set(o, TORCH.who === 'second' ? 'owner' : role === 'sous' ? 'sous' : 'other')
     if (TORCH.who === 'second') { FETCHER.busy = true; if (torchTrip(o, dt)) return true }
     else torchWay.current = null
     // (what he carries where his hands hold it: before him as carried, or, lifting it out of a sack, between his hands (sackLift))

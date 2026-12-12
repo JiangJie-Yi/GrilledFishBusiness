@@ -4131,8 +4131,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         if (c.dying && burnt >= 1) { c.gone = true; c.g.visible = false; restack(); continue }
         // (burnt through near the end of its life, it gives way and breaks, the pieces falling)
         if (!c.dying && c.age / COAL_LAST_S >= 0.95) { breakStick(c); continue }
-        // (item 1562: faster under the kitchen's torch's flame)
-        c.heat = Math.min(1, c.heat + (delta * GAME_SPEED.value / COAL_KINDLE_S) * torchKindle(c.g))
+        // (item 1562: faster under the kitchen's torch's flame, by where it lies on the bed (this frame's: the coals' own))
+        c.heat = Math.min(1, c.heat + (delta * GAME_SPEED.value / COAL_KINDLE_S) * torchKindle(c.x, c.z))
         // (the last third of its life: the glow dies back and the ash coat takes over)
         const ashed = Math.max(0, Math.min(1, (Math.min(1, c.age / COAL_LAST_S) - 0.72) / 0.28))
         const h = c.heat * (1 - ashed * ashed * (3 - 2 * ashed)) * (c.dying ? Math.max(0, 1 - burnt) : 1)
@@ -5242,8 +5242,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       KAKUBAT.n = n
     }
 
-    // (item 1562: the skewers on the fire or waiting for it, as runChef's fire tending counts them: 單多, for the torch)
+    // (item 1562: the skewers on the fire or waiting for it, as runChef's fire tending counts them: 單多, for the torch; and the sticks on
+    // the bed, for where it's played: the list itself, never copied)
     {
+      TORCH.coals = coals.current
       let n = 0
       if (space === 'open') for (let qi = 0, all = pieces.current; qi < all.length; qi++) { const q = all[qi]; if (present(q) && !q.loose && !q.eaten && q.trash < 0 && !q.collected) n++ }
       TORCH.load = n

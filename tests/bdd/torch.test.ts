@@ -1,7 +1,8 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { CLICK_AT, KINDLE_R, TORCH_BEATS, TORCH_CATCH, TORCH_COOL_S, TORCH_CROWD, TORCH_GAP, TORCH_KINDLE, TORCH_LOAD, TORCH_SPRAY_S, TORCH_USE_S, TORCH_WANT, beatAt,
-  flameOf, kindleBoost, torchBeat, torchBody, torchCall, torchHeatStep, torchHeats, torchPose, torchSweep, type TorchNow } from '@/game/kitchen/torch'
+import { STICK_R } from '@/game/kitchen/coalPile'
+import { CLICK_AT, KINDLE_R, TORCH_BEATS, TORCH_CATCH, TORCH_COLD, TORCH_COOL_S, TORCH_CROWD, TORCH_GAP, TORCH_KINDLE, TORCH_LOAD, TORCH_SPRAY_S, TORCH_USE_S, TORCH_WANT, beatAt,
+  coldSpot, flameOf, kindleBoost, torchBeat, torchBody, torchCall, torchHeatStep, torchHeats, torchPose, torchSweep, type TorchNow } from '@/game/kitchen/torch'
 import { FIRE_CATCH, heatStep } from '@/game/money/economy'
 
 /** a busy opening: the crowd in, the hearth cold, a few handfuls just put on (the bed at 0.54, the heat still at 0.2), the owner free at his fire */
@@ -91,6 +92,34 @@ feature('噴燈：人多、炭火起得太慢時，老闆或二廚拿噴燈加�
     })
   })
 
+  scenario('噴燈對準還沒紅的炭：噴在炭上，不噴在旁邊的鹽上，搆不到的不算', ({ given, then, and, but }) => {
+    const at = { x: 0, y: 0, z: 0 }
+    given('炭床上兩根已經紅了，剛放上去的三根還是黑的（靠在一起），另一根黑的在爐子的另一頭', (w) => {
+      w.bed = [
+        { x: 0.1, y: 0.24, z: 0.05, heat: 0.95, settled: true },
+        { x: -0.05, y: 0.24, z: 0.1, heat: 0.9, settled: true },
+        { x: 0.36, y: 0.25, z: 0.04, heat: 0, settled: true },
+        { x: 0.47, y: 0.26, z: 0.1, heat: 0.1, settled: true },
+        { x: 0.26, y: 0.25, z: -0.03, heat: 0.2, settled: true },
+        { x: -0.1, y: 0.25, z: -0.95, heat: 0, settled: true },
+      ]
+      w.hands = { x: 0.3, z: 0.95 }
+    })
+    then('對準黑的那三根中間的那一根（不是紅的，也不是三根中間空著的鹽）', (w) => {
+      expect(coldSpot(w.bed, w.hands, 1.1, at)).toBe(true)
+      expect(at.x).toBe(0.36)
+      expect(at.z).toBe(0.04)
+    })
+    and(`噴的是炭的表面（炭心再加一個炭的半徑 ${STICK_R}）`, () => { expect(at.y).toBeCloseTo(0.25 + STICK_R, 6) })
+    and('爐子另一頭那根太遠，噴不到，不算', (w) => {
+      expect(coldSpot([w.bed[5]], w.hands, 1.1, at)).toBe(false)
+    })
+    but(`炭都紅了（${TORCH_COLD} 以上）、還在空中、燒掉了或正在碎：沒有要噴的`, (w) => {
+      expect(coldSpot([w.bed[0], w.bed[1]], w.hands, 1.1, at)).toBe(false)
+      expect(coldSpot([{ ...w.bed[2], settled: false }, { ...w.bed[3], gone: true }, { ...w.bed[4], dying: true }, null], w.hands, 1.1, at)).toBe(false)
+    })
+  })
+
   scenario('動作：伸手、拿起、舉到炭上方對準、按點火（喀）、噴幾秒、關火、放下、放回原位', ({ then, and }) => {
     then('一次的步驟照順序', () => {
       expect(TORCH_BEATS.map((b) => b.phase)).toEqual(['reach', 'lift', 'aim', 'click', 'spray', 'off', 'lower', 'set'])
@@ -114,6 +143,42 @@ feature('噴燈：人多、炭火起得太慢時，老闆或二廚拿噴燈加�
       for (let t = beatAt('set'); t < TORCH_USE_S; t += 0.01) settle = Math.max(settle, torchPose(t).settle)
       expect(settle).toBeGreaterThan(0.5)
       expect(torchPose(TORCH_USE_S - 1e-6).settle).toBeLessThan(0.05)
+    })
+  })
+
+  scenario('拿起來先收回身前、火口朝上，舉過調味架才轉過去對準炭；放回也一樣倒過來（火管不從架子裡掃過去）', ({ then, and }) => {
+    then('拿起的時候：火管還是躺著時的方向、人還看著它，往後退一步、火口朝上', () => {
+      for (let t = beatAt('lift'); t < beatAt('aim'); t += 0.02) {
+        const p = torchPose(t)
+        expect(p.yaw).toBe(0)
+        expect(p.face).toBe(0)
+        expect(p.aim).toBe(0)
+      }
+      const end = torchPose(beatAt('aim') - 1e-6)
+      expect(end.step).toBeCloseTo(1, 3)
+      expect(end.up).toBeCloseTo(1, 3)
+      expect(end.held).toBe(1)
+    })
+    and('對準的時候：手先舉高，人跟著往前一步（不會人先過去、手還低低的）', () => {
+      for (let t = beatAt('aim'); t < beatAt('click'); t += 0.01) {
+        const p = torchPose(t)
+        expect(p.step - 1).toBeLessThanOrEqual(p.high + 1e-9)
+      }
+      const at = torchPose(beatAt('click'))
+      expect([at.step, at.face, at.yaw, at.high, at.aim]).toEqual([2, 1, 1, 1, 1])
+    })
+    and('放回去：先退一步、手才放低，火管轉回原本的方向，放平了才鬆手', () => {
+      for (let t = beatAt('lower'); t < beatAt('set'); t += 0.01) {
+        const p = torchPose(t)
+        expect(p.step - 1).toBeLessThanOrEqual(p.high + 1e-9)
+      }
+      const end = torchPose(beatAt('set') - 1e-6)
+      expect(end.step).toBeCloseTo(1, 3)
+      expect(end.yaw).toBeCloseTo(0, 3)
+      for (let t = beatAt('set'); t < TORCH_USE_S; t += 0.01) {
+        const p = torchPose(t)
+        if (p.held < 1) { expect(p.up).toBeLessThan(0.05); expect(p.step).toBeLessThan(0.05); expect(p.rise).toBeLessThan(0.05) }
+      }
     })
   })
 

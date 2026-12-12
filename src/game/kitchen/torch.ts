@@ -9,10 +9,12 @@
  * the fire (only that place and the third cook's bay are near enough the coals, and the notch has room for one). What's on the bed catches
  * TORCH_CATCH times as fast under its flame; it's put back, and not taken up again for TORCH_COOL_S.
  *
- * Pure: when it's wanted and by whom (torchCall), how much faster the bed catches under it (torchHeatStep), and the beats of one use, each
+ * Pure: when it's wanted and by whom (torchCall), how much faster the bed catches under it (torchHeatStep) and the sticks it's played on
+ * (kindleBoost), which of them it's played on (coldSpot: the still-black ones, not the salt beside them), and the beats of one use, each
  * its own easing (torchBeat and the curves after it: the hands, the body's lean, the flame), for the scene to draw (shops/grill/kitchen/torch).
  */
 import { heatStep } from '@/game/money/economy'
+import { STICK_R } from './coalPile'
 import { BUSY_AT, BUSY_LOW } from './fireTend'
 
 /** 人多: this many customers at the bar make the shop busy, whatever's ordered yet (they're about to) */
@@ -77,19 +79,56 @@ export const TORCH_KINDLE = 6, KINDLE_R = 0.17
 /** how much faster a stick `d` from where the flame meets the bed kindles (1: as ever) */
 export const kindleBoost = (d: number) => (d >= KINDLE_R ? 1 : 1 + (TORCH_KINDLE - 1) * (1 - Math.max(0, d) / KINDLE_R))
 
+/** a stick of charcoal on the bed as the torch's aim sees it (the hearth's own frame: x, z across the bed, y its middle's height; `wide`
+ * its girth to a stick's, STICK_R; landed on the bed or still in the air, burnt away or crumbling) */
+export type BedStick = { x: number; y: number; z: number; heat: number; wide?: number; settled?: boolean; gone?: boolean; dying?: boolean }
+/** a stick under this heat is still catching (black, a dull red in its cracks): what the torch is played on */
+export const TORCH_COLD = 0.8
+/**
+ * Where on the bed the torch's flame is played (`out`: the top of a stick): among the sticks lying on the bed still catching (TORCH_COLD),
+ * those within `reach` (flat) of `from` (the user's hands as it's played: as far as its wand and flame go), their middle, each weighed by
+ * how far it's still to go (the blacker, the more); then the one of them lying nearest that middle (the flame on a stick, never on the salt
+ * between two). Whether there's one.
+ */
+export function coldSpot(sticks: readonly (BedStick | null | undefined)[], from: { x: number; z: number }, reach: number, out: { x: number; y: number; z: number }) {
+  const ok = (s: BedStick | null | undefined): s is BedStick => !!s && !s.gone && !s.dying && s.settled !== false && s.heat < TORCH_COLD
+    && Math.hypot(s.x - from.x, s.z - from.z) <= reach
+  let w = 0, x = 0, z = 0
+  for (let i = 0; i < sticks.length; i++) {
+    const s = sticks[i]
+    if (!ok(s)) continue
+    const k = 1 - s.heat / TORCH_COLD
+    w += k; x += k * s.x; z += k * s.z
+  }
+  if (w <= 0) return false
+  x /= w; z /= w
+  let best: BedStick | null = null, bd = Infinity
+  for (let i = 0; i < sticks.length; i++) {
+    const s = sticks[i]
+    if (!ok(s)) continue
+    const d = Math.hypot(s.x - x, s.z - z)
+    if (d < bd) { bd = d; best = s }
+  }
+  if (!best) return false
+  out.x = best.x; out.z = best.z; out.y = best.y + (best.wide ?? 1) * STICK_R
+  return true
+}
+
 /**
  * One use's beats, in order, and their seconds (the shop's): `reach` the hands out to it where it lies on the table (leant in to it); `lift`
- * it up off the table into both hands before the chest, turned to the fire; `aim` up over the seasonings' ledge and pointed down at the near
- * coals, a touch past and back; `click` the trigger squeezed (a hair's dip before it, the piezo's click, the flame popping on, a little big
- * at first, and the hands jolted back a centimetre); `spray` the flame held on the coals, the hands steady and the body leant a little back
- * from the heat, the nozzle drawn slowly over the bed; `off` the trigger let go, the flame dying, the hands lifting as its push goes;
- * `lower` back down toward the table, the nozzle turned away; `set` laid in its place, settling, the hands back.
+ * it up off the table and back toward the body, a step back from the table with it, its nozzle tipped up (still the way it lay: it's behind
+ * the seasonings' rack, its wand never swept through what stands on that); `aim` turned to the fire, a step in, the hands up over the rack,
+ * the nozzle swung over and down at the coals, a touch past and back; `click` the trigger squeezed (a hair's dip before it, the piezo's
+ * click, the flame popping on, a little big at first, and the hands jolted back a centimetre); `spray` the flame held on the coals, the
+ * hands steady and the body leant a little back from the heat, the nozzle drawn slowly over the bed; `off` the trigger let go, the flame
+ * dying, the hands lifting as its push goes; `lower` the nozzle up again, a step back, turned back to where it lies; `set` a step over to
+ * its place, down level, laid there, settling, the hands back.
  */
 export type TorchPhase = 'reach' | 'lift' | 'aim' | 'click' | 'spray' | 'off' | 'lower' | 'set'
 export const TORCH_SPRAY_S = 2.6
 export const TORCH_BEATS: readonly { phase: TorchPhase; s: number }[] = [
-  { phase: 'reach', s: 0.45 }, { phase: 'lift', s: 0.45 }, { phase: 'aim', s: 0.4 }, { phase: 'click', s: 0.3 },
-  { phase: 'spray', s: TORCH_SPRAY_S }, { phase: 'off', s: 0.3 }, { phase: 'lower', s: 0.45 }, { phase: 'set', s: 0.4 },
+  { phase: 'reach', s: 0.45 }, { phase: 'lift', s: 0.6 }, { phase: 'aim', s: 0.55 }, { phase: 'click', s: 0.3 },
+  { phase: 'spray', s: TORCH_SPRAY_S }, { phase: 'off', s: 0.3 }, { phase: 'lower', s: 0.55 }, { phase: 'set', s: 0.6 },
 ]
 /** a whole use (seconds) */
 export const TORCH_USE_S = TORCH_BEATS.reduce((a, b) => a + b.s, 0)
@@ -115,28 +154,52 @@ export const beatAt = (phase: TorchPhase) => {
 
 /** eased in and out (cubic) */
 export const easeInOut = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2)
+/** the same, held at 0 before its span and at 1 after */
+const ease01 = (k: number) => easeInOut(k < 0 ? 0 : k > 1 ? 1 : k)
 /** eased out, a little past and back (an overshoot of `o`) */
 export const easeOutBack = (k: number, o = 1.70158) => 1 + (o + 1) * (k - 1) ** 3 + o * (k - 1) ** 2
 
 /**
- * How far the torch is from its place on the table to the user's hands (0 lying there .. 1 held), and from held before the chest to
- * aimed over the coals (0 .. 1): reached for (still lying), lifted (eased, a little anticipation as it leaves the table: a hair's slide back
- * before it rises, `slide`), aimed (past and back), held through the click, the spray and the off; lowered back to the chest pose, then set
- * down in its place, settling (a little below it and back, `settle`: the table's give, read as its weight).
+ * Where a use is, as the scene draws it (each 0 .. 1 unless said): `held` the torch from its place on the table to its user's hands;
+ * `rise` the hands from down at the table up before the chest, `high` on up over the seasonings' rack; `step` where its user stands: by it
+ * (0), a step back from the table with it (1), a step in to play it (2); `face` turned to it where it lies .. to the coals; its length's
+ * way `yaw` as it lay .. toward the coals (the short way round), `up` level .. its nozzle tipped up, `aim` .. pointed down at the coals
+ * (past it a moment as it's swung in: over 1); `slide` a hair's slide back on the table before it's taken up (the anticipation), `settle`
+ * its rock as it's laid down (the table's give, read as its weight). Each eased, the hands up and the nozzle up before it's turned over the
+ * rack, the step in only as they go over it, and the same back the other way. Into `out` (made if not given: the scene's own, each frame).
  */
-export function torchPose(t: number): { held: number; aim: number; slide: number; settle: number } {
+export type TorchPose = { held: number; rise: number; high: number; step: number; face: number; yaw: number; up: number; aim: number; slide: number; settle: number }
+export function torchPose(t: number, out: TorchPose = { held: 0, rise: 0, high: 0, step: 0, face: 0, yaw: 0, up: 0, aim: 0, slide: 0, settle: 0 }): TorchPose {
   const { phase, k } = torchBeat(t)
+  out.slide = 0
+  out.settle = 0
   switch (phase) {
-    case 'reach': return { held: 0, aim: 0, slide: 0.6 * Math.sin(Math.PI * Math.max(0, (k - 0.55) / 0.45)), settle: 0 }
-    case 'lift': return { held: easeInOut(k), aim: 0, slide: 0, settle: 0 }
-    case 'aim': return { held: 1, aim: easeOutBack(k, 1.2), slide: 0, settle: 0 }
-    case 'click': case 'spray': case 'off': return { held: 1, aim: 1, slide: 0, settle: 0 }
-    case 'lower': return { held: 1, aim: 1 - easeInOut(k), slide: 0, settle: 0 }
-    case 'set': {
-      const down = easeInOut(Math.min(1, k / 0.7))
-      return { held: 1 - down, aim: 0, slide: 0, settle: k < 0.7 ? 0 : Math.sin(Math.PI * (k - 0.7) / 0.3) }
-    }
+    case 'reach':
+      out.held = 0; out.rise = 0; out.high = 0; out.step = 0; out.face = 0; out.yaw = 0; out.up = 0; out.aim = 0
+      out.slide = 0.6 * Math.sin(Math.PI * Math.max(0, (k - 0.55) / 0.45))
+      break
+    case 'lift':
+      out.held = ease01(k / 0.35); out.rise = ease01(k / 0.6); out.high = 0; out.step = ease01((k - 0.2) / 0.65); out.face = 0; out.yaw = 0
+      out.up = ease01((k - 0.25) / 0.75); out.aim = 0
+      break
+    case 'aim':
+      out.held = 1; out.rise = 1; out.high = ease01((k - 0.05) / 0.85); out.step = 1 + ease01((k - 0.2) / 0.8); out.face = ease01(k / 0.55)
+      out.yaw = ease01(k / 0.6); out.up = 1; out.aim = k < 0.3 ? 0 : easeOutBack((k - 0.3) / 0.7, 1.2)
+      break
+    case 'click': case 'spray': case 'off':
+      out.held = 1; out.rise = 1; out.high = 1; out.step = 2; out.face = 1; out.yaw = 1; out.up = 1; out.aim = 1
+      break
+    case 'lower':
+      out.held = 1; out.rise = 1; out.high = 1 - ease01((k - 0.15) / 0.85); out.step = 2 - ease01(k / 0.7); out.face = 1 - ease01((k - 0.35) / 0.65)
+      out.yaw = 1 - ease01((k - 0.3) / 0.7); out.up = 1; out.aim = 1 - ease01(k / 0.5)
+      break
+    case 'set':
+      out.held = 1 - ease01((k - 0.5) / 0.25); out.rise = 1 - ease01((k - 0.1) / 0.4); out.high = 0; out.step = 1 - ease01(k / 0.45); out.face = 0
+      out.yaw = 0; out.up = 1 - ease01((k - 0.1) / 0.45); out.aim = 0
+      out.settle = k < 0.75 ? 0 : Math.sin(Math.PI * (k - 0.75) / 0.25)
+      break
   }
+  return out
 }
 
 /** how far (0 none .. 1 a full flame; a little over as it pops on) the flame's out of the nozzle `t` seconds into a use: none till the
@@ -152,26 +215,32 @@ export function flameOf(t: number): number {
 export const torchHeats = (t: number) => flameOf(t) >= 0.5
 
 /**
- * The user's body as the beats go: leant in reaching for it and setting it down, upright as it's lifted, leant a little back from the heat
- * through the spray (radians, + forward); and the hands' jolt (metres back toward the body, + back): a hair forward as the trigger's
- * squeezed (the anticipation), back a centimetre as the flame pops on (the recoil), and their tremble through the spray (`tremble`, 0 .. 1)
+ * The user's body as the beats go: leant in reaching for it, upright as it's taken back, in a little as he steps in over the rack, leant a
+ * little back from the heat through the spray, upright stepping back, in again laying it down (radians, + forward); and the hands' jolt
+ * (metres back toward the body, + back): a hair forward as the trigger's squeezed (the anticipation), back a centimetre as the flame pops on
+ * (the recoil), and their tremble through the spray (`tremble`, 0 .. 1). Into `out` (made if not given)
  */
-export function torchBody(t: number): { lean: number; jolt: number; tremble: number } {
+export type TorchBodyNow = { lean: number; jolt: number; tremble: number }
+export function torchBody(t: number, out: TorchBodyNow = { lean: 0, jolt: 0, tremble: 0 }): TorchBodyNow {
   const { phase, k } = torchBeat(t)
+  out.jolt = 0
+  out.tremble = 0
   switch (phase) {
-    case 'reach': return { lean: 0.16 * easeInOut(k), jolt: 0, tremble: 0 }
-    case 'lift': return { lean: 0.16 * (1 - easeInOut(k)), jolt: 0, tremble: 0 }
-    case 'aim': return { lean: -0.02 * easeInOut(k), jolt: 0, tremble: 0 }
+    case 'reach': out.lean = 0.16 * easeInOut(k); break
+    case 'lift': out.lean = 0.16 * (1 - ease01(k / 0.7)); break
+    case 'aim': out.lean = 0.06 * Math.sin(Math.PI * k) - 0.02 * easeInOut(k); break
     case 'click': {
       const pre = k < CLICK_AT ? -0.004 * Math.sin(Math.PI * k / CLICK_AT) : 0
       const kick = k >= CLICK_AT ? 0.012 * Math.sin(Math.PI * Math.min(1, (k - CLICK_AT) / (1 - CLICK_AT))) : 0
-      return { lean: -0.02 - 0.05 * easeInOut(k), jolt: pre + kick, tremble: 0 }
+      out.lean = -0.02 - 0.05 * easeInOut(k); out.jolt = pre + kick
+      break
     }
-    case 'spray': return { lean: -0.07, jolt: 0, tremble: 1 }
-    case 'off': return { lean: -0.07 + 0.05 * easeInOut(k), jolt: -0.006 * Math.sin(Math.PI * k), tremble: 1 - k }
-    case 'lower': return { lean: -0.02 + 0.1 * easeInOut(k), jolt: 0, tremble: 0 }
-    case 'set': return { lean: 0.08 + 0.06 * Math.sin(Math.PI * Math.min(1, k / 0.8)) - 0.08 * easeInOut(k), jolt: 0, tremble: 0 }
+    case 'spray': out.lean = -0.07; out.tremble = 1; break
+    case 'off': out.lean = -0.07 + 0.05 * easeInOut(k); out.jolt = -0.006 * Math.sin(Math.PI * k); out.tremble = 1 - k; break
+    case 'lower': out.lean = -0.02 + 0.02 * easeInOut(k); break
+    case 'set': out.lean = 0.14 * Math.sin(Math.PI * k); break
   }
+  return out
 }
 /** the nozzle drawn slowly to and fro over the bed through the spray (radians about the up axis), eased in and out of it */
 export function torchSweep(t: number): number {

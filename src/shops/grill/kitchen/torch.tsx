@@ -1,15 +1,17 @@
 /**
  * The kitchen's cassette torch (item 1562, the owner's 「然後烤台桌上增加噴燈，如果人多炭火生太慢，老闆或二廚會用噴燈加熱。」): lying on the cook
- * table by the owner's notch (blender/torch.py: a charcoal lighter's long wand on a cassette can, as yakitori kitchens light their binchotan
- * with), taken up with the shop busy and the fire catching too slowly for it (game/kitchen/torch's
- * torchCall: 人多 or 單多, the heat under what a busy kitchen wants, fresh charcoal on the bed still to catch), by whoever's free: the owner
- * at his fire with his hands empty, or with him away from it, the second cook from his board (roasting/crewWalk walks him over to the
- * owner's place and back). Reached for, lifted, raised over the seasonings' rack (chin-high, between the cook and the coals: its wand over
- * the rack's two low dishes, the wasabi's and the shichimi's, TORCH_ALONG) and pointed down into the bed; the trigger squeezed
- * (its click, the gas catching), the flame held on them a few seconds, the nozzle drawn slowly over them, the body leant a little back from
- * the heat; let go, lowered, laid back in its place, rocking a moment on its round can. Under its flame the bed catches TORCH_CATCH times
- * as fast (app/domains/stage) and the coals glow up as fast (Roasting's fuel), where it plays a red-hot spot with a few sparks off it, the
- * hearth's own flames up a little (FIRE_FLARE) and its firelight with them: no light of its own.
+ * table's top to the left of the owner's notch, in the strip between the seasonings' rack and the big cutting board (blender/torch.py: a
+ * charcoal lighter's long wand on a cassette can, as yakitori kitchens light their binchotan with), taken up with the shop busy and the fire
+ * catching too slowly for it (game/kitchen/torch's torchCall: 人多 or 單多, the heat under what a busy kitchen wants, fresh charcoal on the
+ * bed still to catch), by whoever's free: the owner at his fire with his hands empty, or with him away from it, the second cook from his
+ * board (roasting/crewWalk walks him over to the owner's place and back). Reached for (a step to the notch's side), lifted, carried a step
+ * back over, raised over the seasonings' rack (between the cook and the coals: his hands over the rack's two low dishes, the wasabi's and
+ * the shichimi's, TORCH_ALONG) and pointed down at the sticks still black (game/kitchen/torch's coldSpot: on a stick, not the salt beside
+ * it), his body turned a little off it (the can at his right shoulder, not before his face); the trigger squeezed (its click, the gas
+ * catching), the flame held on them a few seconds, the nozzle drawn slowly over them, the body leant a little back from the heat; let go,
+ * lowered, laid back in its place, rocking a moment on its round can. Under its flame the bed catches TORCH_CATCH times as fast
+ * (app/domains/stage) and the sticks it's on glow up faster (Roasting's torchKindle, the nearer the faster), where it plays a red-hot spot
+ * with a few sparks off it, the hearth's own flames up a little (FIRE_FLARE) and its firelight with them: no light of its own.
  *
  * Its flame (a blue cone in an orange tongue, one geometry, its colours and their fading in its points; drawn over what's behind it, not
  * added to it: over the white salt an added flame was white on white) as long as it takes to meet the bed (FLAME_MAX at the most), and the
@@ -22,7 +24,8 @@ import { useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { tl, type Lang } from '@/data/i18n'
-import { CLICK_AT, TORCH_COOL_S, TORCH_USE_S, beatAt, flameOf, torchBeat, torchBody, torchCall, torchHeats, torchPose, torchSweep, type TorchNow, easeInOut } from '@/game/kitchen/torch'
+import { CLICK_AT, TORCH_COOL_S, TORCH_USE_S, beatAt, coldSpot, flameOf, torchBeat, torchBody, torchCall, torchHeats, torchPose, torchSweep, type TorchBodyNow, type TorchNow,
+  type TorchPose } from '@/game/kitchen/torch'
 import { ON_DUTY, SHOP } from '@/game/world/shopState'
 import { SOFT_DOT } from '@/scene/effects/softDot'
 import { inkModel } from '@/scene/render/inkHull'
@@ -31,31 +34,44 @@ import { tick } from '@/scene/kit/speed'
 import { ALONG, COOK_NOTCH, FETCHER, FIRE_FLARE, FIRE_SHIFT, HELPER_OUT, LAY, OWNER_GRILL, PLATER_OUT, SEATS_TAKEN, tipOver } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
 import { Movable } from '@/shops/grill/editor/Movable'
-import { CARRY_STEP, CHEF_CARRY, CHEF_TRIP } from '@/shops/grill/roasting/crew'
+import { CHEF_CARRY, CHEF_TRIP } from '@/shops/grill/roasting/crew'
 import { CHEF_AT, NOTCH_STEP } from '@/shops/grill/roasting/kitchen'
 import { torchClick, torchRoar } from '@/shops/grill/sounds/torchSound'
 import { TORCH, TORCH_ALONG, TORCH_KEY } from './torchJob'
 
 const URL = import.meta.env.BASE_URL + 'models/torch.glb'
-/** drawn K times its real size, as the cook table's things are (the fan's twice, the order printer 1.5): its wand's long already */
-export const TORCH_K = 1.4
-/** how it lies (the Roasting frame's turn about the upright): along the notch's side, its nozzle toward the hearth (-LAY; +x turned by y
- * is (cos, 0, -sin)) */
-const REST_YAW = Math.atan2(LAY.z, -LAY.x)
+/** drawn K times its real size, as the cook table's things are (the fan's twice, the order printer 1.5): its wand's long already, and the
+ * strip it lies in (0.665 between the notch's edge and the basket's rim) takes it 0.61 long with 2.7 cm either end */
+export const TORCH_K = 1.15
+/** how it lies (the Roasting frame's turn about the upright): along the table, its nozzle away from the notch (-ALONG; +x turned by y is
+ * (cos, 0, -sin)) */
+const REST_YAW = Math.atan2(ALONG.z, -ALONG.x)
 /** (the Roasting frame) its user's place: the owner's in the notch, on its step (as Roasting's carry has it) */
 const HOME = CHEF_AT.clone().setY(CHEF_AT.y + NOTCH_STEP.h)
-/** (the Roasting frame) where its flame's played: the bed's near half, over the two low dishes on the rack (TORCH_ALONG), the coals' top
- * there (game/coalPile's salt, 0.2 at 0.32 out from the middle, and a stick on it) */
-const AIM = new THREE.Vector3().addScaledVector(LAY, 0.32).addScaledVector(ALONG, TORCH_ALONG).setY(0.235)
-/** his hands' height over the table's top as he holds it before him, and as he plays it into the bed: up over the rack (its dishes 0.25 to
- * 0.3 up, their spoons to 0.4, the tall brushes to 0.5), as his fan goes (Boss's BOSS_FAN_UP, 0.72) */
-const HOLD_UP = 0.34, AIM_UP = 0.66
-/** how near the notch's sides he steps along it to reach it or put it back, and to play it square on to where it's played (Roasting's
- * carry's: no nearer them than this; his hands out 0.5 to 0.6 before him as he reaches, it lying 0.55 from there) */
-const NOTCH_IN = 0.32
+/** (the Roasting frame) where its flame's played with no stick still black in its reach (game/kitchen/torch's coldSpot finds none): the
+ * bed's near half before the hands, a stick's top there (game/coalPile's salt, 0.22 at the middle, and a stick on it) */
+const AIM = new THREE.Vector3().addScaledVector(LAY, 0.15).addScaledVector(ALONG, TORCH_ALONG).setY(0.26)
+/** (the Roasting frame) where its user's hands are as it's played: over the seasonings' rack's back edge (0.97 out), over its two low dishes
+ * (TORCH_ALONG): the can behind the rack, the wand over the dishes; and how far from there (flat) a stick's still in its flame's reach (the
+ * wand 0.47 on, the flame FLAME_MAX) */
+const HANDS_AT = new THREE.Vector3().addScaledVector(ALONG, TORCH_ALONG).addScaledVector(LAY, 0.95)
+const HANDS_FLAT = { x: HANDS_AT.x, z: HANDS_AT.z }
+const COLD_REACH = 1.1
+/** his hands' height over the table's top as he holds it before him, and as he plays it into the bed: up over the rack's low dishes there
+ * (0.25 to 0.3 up, their spoons to 0.4: the can's underside 4 cm over them), below his chin (his mouth 0.62 up, his eyes 0.7) */
+const HOLD_UP = 0.3, AIM_UP = 0.52
+/** how far from its user's feet his hands are, the owner's (Boss's hold act: reaching 0.66 out, holding 0.6) and the second cook's (his
+ * arms' reach as StaffFigure bends them: 0.5, 0.49; at his chest 0.36) */
+const OWNER_OUT = { reach: 0.66, hold: 0.6 }, SECOND_OUT = { reach: 0.5, hold: 0.49 }, SECOND_CHEST = 0.36
+/** how far (radians) its user's turned right of the way it's pointed as he plays it: his hands' middle left of his own, the can past his
+ * right shoulder and his face clear of it, seen from across the hearth (square on, the can was before his nose: tests/e2e/_torch1562b) */
+const SIDE_TURN = 0.38
+/** how near the notch's sides he stands (his shoulders clear of its edges, the hearth's guard's own room 0.12 inside that), and no nearer
+ * its back than LAY_IN (his belly clear of the rack; the guard's 1.17) */
+const NOTCH_IN = 0.26, LAY_IN = 1.3
 /** the flame's longest (the world's units, from the nozzle's mouth: it's drawn as far as the bed, no further) and its tongue's girth (its
  * model's units, before TORCH_K) */
-const FLAME_MAX = 0.62, FLAME_R = 0.022
+const FLAME_MAX = 0.75, FLAME_R = 0.022
 /** the hot spot on the coals (the world's units across) and how fast it glows up under the flame and fades after it (per second) */
 const SPOT_W = 0.34, SPOT_UP = 3, SPOT_DOWN = 0.45
 /** sparks off the hot spot: how many at most in the air, how many a second while it's played on them */
@@ -127,6 +143,23 @@ function toon(made: THREE.Material) {
 // (scratch, never made in a frame)
 const V = [0, 1, 2, 3, 4].map(() => new THREE.Vector3())
 const HELD = new THREE.Vector3(), AIMED = new THREE.Vector3(), SIDE = new THREE.Vector3()
+const GRIP_L = new THREE.Vector3(), REACH_S = new THREE.Vector3(), LIFT_S = new THREE.Vector3(), AIM_S = new THREE.Vector3(), FACE_L = new THREE.Vector3()
+const PHI = new THREE.Vector3(), FLAT0 = new THREE.Vector3()
+const POSE: TorchPose = { held: 0, rise: 0, high: 0, step: 0, face: 0, yaw: 0, up: 0, aim: 0, slide: 0, settle: 0 }
+const BODY: TorchBodyNow = { lean: 0, jolt: 0, tremble: 0 }
+/** (the Roasting frame) a place on the notch's step, `a` along and `l` out, brought into where its user can stand there (NOTCH_IN off its
+ * sides, no nearer the fire than LAY_IN, no further back than his own place) */
+function notchAt(out: THREE.Vector3, a: number, l: number) {
+  const fs = FIRE_SHIFT.dot(ALONG)
+  const al = THREE.MathUtils.clamp(a, COOK_NOTCH.along[0] + NOTCH_IN - fs, COOK_NOTCH.along[1] - NOTCH_IN - fs)
+  return out.set(0, HOME.y, 0).addScaledVector(ALONG, al).addScaledVector(LAY, THREE.MathUtils.clamp(l, LAY_IN, HOME.dot(LAY)))
+}
+const inNotch = (out: THREE.Vector3, x: number, z: number) => notchAt(out, x * ALONG.x + z * ALONG.z, x * LAY.x + z * LAY.z)
+/** how far back from the table its user steps with it as he takes it up, and as he brings it back down to lay it there (from his own place:
+ * his hands, as far out before him, behind the rack's back) */
+const BACK_FROM_HOME = 0.05
+/** its nozzle's tilt (radians, up +) as it's held up ready: its wand turned over the rack that way, clear of what stands on it */
+const READY_PITCH = 0.8
 const Q0 = new THREE.Quaternion(), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion()
 const M = new THREE.Matrix4()
 const UP = new THREE.Vector3(0, 1, 0)
@@ -144,8 +177,6 @@ function aimQuat(out: THREE.Quaternion, axis: THREE.Vector3, up: THREE.Vector3) 
   M.makeBasis(x, y, z)
   return out.setFromRotationMatrix(M)
 }
-/** how far down it's held before them, not yet pointed (radians) */
-const HOLD_PITCH = -0.18
 /**
  * The can's pitch (radians, up +) held by its grip at `g` for the flame out of its wand's mouth to go through `a`, `h` the flat way to it:
  * the mouth (nx along the can from the grip, ny over it, the world's units) and the flame's way (`rise` over the can's) turn together, so
@@ -200,6 +231,8 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
   const clicked = useRef(false)
   const heardAt = useRef(0)
   useEffect(() => () => { roar.current?.stop(); roar.current = null; if (CHEF_CARRY.key === TORCH_KEY) CHEF_CARRY.key = null; TORCH.who = null; TORCH.heating = false }, [])
+  // (where it's played till a use picks its stick: the bed's near half)
+  useEffect(() => { TORCH.target.copy(AIM) }, [])
 
   /** done with it (or broken off): put back at once if it isn't, the owner's hands let go, the roar out */
   const end = () => {
@@ -225,7 +258,6 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
     TORCH.rest.copy(restGrip).applyMatrix4(pl.matrixWorld)
     TORCH.restAxis.set(1, 0, 0).transformDirection(pl.matrixWorld)
     TORCH.restUp.set(0, 1, 0).transformDirection(pl.matrixWorld)
-    TORCH.aim.copy(AIM).applyMatrix4(fr.matrixWorld)
     const top = V[0].set(0, 0, 0).applyMatrix4(fr.matrixWorld).y
 
     // ---- who's sent for it (game/kitchen/torch): the shop open and busy, the fire slow to catch, the torch in its place and rested
@@ -249,6 +281,7 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
         if (who) {
           TORCH.who = who
           TORCH.t = 0
+          if (!coldSpot(TORCH.coals, HANDS_FLAT, COLD_REACH, TORCH.target)) TORCH.target.copy(AIM)
           TORCH.cut = false
           TORCH.uses[who]++
           clicked.current = false
@@ -287,22 +320,36 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
     }
     const t = TORCH.t
     const beat = using ? torchBeat(t) : null
-    const pose = using ? torchPose(t) : null
-    const bodyNow = using ? torchBody(t) : null
-    // (turned to it where it lies as it's reached for and taken up, and as it's put down; to the coals between)
-    const toIt = !!beat && (beat.phase === 'reach' || beat.phase === 'lift' || beat.phase === 'set' || (beat.phase === 'lower' && beat.k > 0.5))
-    TORCH.face.copy(toIt ? TORCH.rest : TORCH.aim)
-    // (and where its user stands just now: in the notch's side by it as it's reached for, taken up and put back (and for the next to come
-    // to); square on to where it's played, a step in toward it, as it's played (Roasting's carry's `toward`: along the notch as far as it's
-    // wide, hardly forward))
+    const pose = using ? torchPose(t, POSE) : null
+    const bodyNow = using ? torchBody(t, BODY) : null
+    // ---- the stick it's played on (game/kitchen/torch's coldSpot: the still-black sticks' nearest one, in the flame's reach), looked for
+    // again as it's reached for and taken up (the bed as it is then); from the aim on, kept: the flame held on it
+    if (beat && beat.i <= 1 && !coldSpot(TORCH.coals, HANDS_FLAT, COLD_REACH, TORCH.target)) TORCH.target.copy(AIM)
+    TORCH.aim.copy(TORCH.target).applyMatrix4(fr.matrixWorld)
+    // ---- where its user stands and what he's turned to (the Roasting frame, then the world's): by it as it's reached for and put back (his
+    // reach off its grip, back toward his own place; and for the next to come to); stepped back over to play it, his hands over the rack
+    // (HANDS_AT), it pointed from them at its stick and his body turned SIDE_TURN right of that; from one to the other as it's lifted clear
+    // of the table and as it's lowered, eased (Boss and crewWalk step them over at a step's pace)
+    const out = TORCH.who === 'second' ? SECOND_OUT : OWNER_OUT
     {
-      const byIt = toIt || !beat
-      const fs = FIRE_SHIFT.dot(ALONG)
-      const goal = fr.worldToLocal(V[1].copy(byIt ? TORCH.rest : TORCH.aim))
-      const a = THREE.MathUtils.clamp(goal.dot(ALONG), COOK_NOTCH.along[0] + NOTCH_IN - fs, COOK_NOTCH.along[1] - NOTCH_IN - fs)
-      const l = byIt ? THREE.MathUtils.clamp(goal.dot(LAY), HOME.dot(LAY) - CARRY_STEP, HOME.dot(LAY)) : HOME.dot(LAY) - CARRY_STEP * Math.min(1, Math.max(0, pose?.aim ?? 0))
-      fr.localToWorld(TORCH.stand.copy(V[2].set(0, HOME.y, 0).addScaledVector(ALONG, a).addScaledVector(LAY, l)))
+      const g = fr.worldToLocal(GRIP_L.copy(TORCH.rest))
+      const dx = g.x - HOME.x, dz = g.z - HOME.z, d = Math.hypot(dx, dz) || 1
+      inNotch(REACH_S, g.x - (dx / d) * out.reach, g.z - (dz / d) * out.reach)
+      PHI.set(TORCH.target.x - HANDS_AT.x, 0, TORCH.target.z - HANDS_AT.z)
+      if (PHI.lengthSq() < 1e-6) PHI.copy(LAY).negate()
+      PHI.normalize().applyAxisAngle(UP, -SIDE_TURN)
+      inNotch(AIM_S, HANDS_AT.x - PHI.x * out.hold, HANDS_AT.z - PHI.z * out.hold)
+      notchAt(LIFT_S, AIM_S.dot(ALONG), HOME.dot(LAY) - BACK_FROM_HOME)
+      FACE_L.copy(HANDS_AT).add(PHI)
     }
+    // (by it (step 0), back from the table with it (1), in over the rack (2): game/kitchen/torch's torchPose)
+    const step = pose?.step ?? 0
+    if (step <= 1) TORCH.stand.lerpVectors(REACH_S, LIFT_S, step)
+    else TORCH.stand.lerpVectors(LIFT_S, AIM_S, step - 1)
+    fr.localToWorld(TORCH.stand)
+    // (turned to it where it lies (its grip) .. off the coals: eased between the two)
+    fr.localToWorld(TORCH.face.copy(FACE_L))
+    TORCH.face.lerpVectors(TORCH.rest, TORCH.face, pose?.face ?? 0)
 
     // ---- the owner, his hands and his feet as the beats have them (Boss stands and turns him; Roasting leaves him be meanwhile)
     let hands: THREE.Vector3 | null = null
@@ -311,10 +358,9 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
       OWNER_GRILL.face.copy(TORCH.face)
       OWNER_GRILL.lean = bodyNow.lean
       OWNER_GRILL.hold = pose.held > 0.3
+      // (down at it on the table, up before his chest, on up over the rack)
       const restY = THREE.MathUtils.clamp(TORCH.rest.y + 0.04, top + 0.1, top + 0.4)
-      const upY = top + HOLD_UP + (AIM_UP - HOLD_UP) * Math.min(1, pose.aim)
-      OWNER_GRILL.handY = beat.phase === 'reach' ? restY : beat.phase === 'lift' ? restY + (upY - restY) * easeInOut(beat.k)
-        : beat.phase === 'set' ? restY : beat.phase === 'lower' ? upY + (restY - upY) * easeInOut(beat.k) : upY
+      OWNER_GRILL.handY = restY + (top + HOLD_UP - restY) * pose.rise + (AIM_UP - HOLD_UP) * pose.high
       OWNER_GRILL.on = true
       hands = OWNER_GRILL.hand
     }
@@ -327,27 +373,28 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
       const fwd = V[1].set(e[8], 0, e[10]).normalize()
       const feet = V[3].setFromMatrixPosition(fig.matrixWorld)
       const restY = THREE.MathUtils.clamp(TORCH.rest.y + 0.04, top + 0.1, top + 0.4)
-      const upY = top + HOLD_UP + (AIM_UP - HOLD_UP) * Math.min(1, pose.aim)
-      const y = beat.phase === 'lift' ? restY + (upY - restY) * easeInOut(beat.k) : beat.phase === 'lower' ? upY + (restY - upY) * easeInOut(beat.k)
-        : beat.phase === 'reach' || beat.phase === 'set' ? restY : upY
-      // (before him at his chest's reach, out further as he raises it over the rack (as far as the owner's are: 0.5))
-      const out = 0.36 + 0.13 * Math.min(1, pose.aim)
-      hands = V[0].copy(feet).addScaledVector(fwd, out).setY(y)
+      const y = restY + (top + HOLD_UP - restY) * pose.rise + (AIM_UP - HOLD_UP) * pose.high
+      // (out to it where it lies, in to his chest as he takes it up, out over the rack as he raises it (his stand's HANDS_AT); and back)
+      const outNow = out.reach + (SECOND_CHEST - out.reach) * pose.rise + (out.hold - SECOND_CHEST) * pose.high
+      hands = V[0].copy(feet).addScaledVector(fwd, outNow).setY(y)
       TORCH.lean = bodyNow.lean
     }
 
     // ---- the torch: in its place, or in their hands (eased from one to the other as it's lifted and put down), pointed at the coals
     if (using && hands && pose) {
       const k = pose.held
-      // (held: its can's way flat toward where it's played (turned with the sweep), tipped down so the flame out of its wand's mouth goes
-      // there (aim 1: pitchTo), or a little down before them (aim 0), past it a moment as it's swung in (the aim's overshoot); its can's top up)
+      // (held: its can's way flat from the way it lay (yaw 0) round the short way to toward where it's played (yaw 1; turned with the sweep
+      // through the spray); tipped from level (as it lay) up to ready (its nozzle up, as it's turned over the rack) and down so the flame out
+      // of its wand's mouth goes there (aim 1: pitchTo), past it a moment as it's swung in (the aim's overshoot); its can's top up)
       const flat = V[2].set(TORCH.aim.x - hands.x, 0, TORCH.aim.z - hands.z)
-      if (flat.lengthSq() < 1e-6) flat.set(TORCH.restAxis.x, 0, TORCH.restAxis.z)
+      const lay0 = FLAT0.set(TORCH.restAxis.x, 0, TORCH.restAxis.z).normalize()
+      if (flat.lengthSq() < 1e-6) flat.copy(lay0)
       flat.normalize()
       const pitch = pitchTo(hands, TORCH.aim, flat, nx, ny, rise)
-      const sweep = torchSweep(t)
-      if (sweep) flat.applyAxisAngle(UP, sweep)
-      const pa = HOLD_PITCH + (pitch - HOLD_PITCH) * Math.max(0, pose.aim)
+      const turn = Math.atan2(lay0.z * flat.x - lay0.x * flat.z, lay0.x * flat.x + lay0.z * flat.z)
+      flat.copy(lay0).applyAxisAngle(UP, turn * pose.yaw + torchSweep(t))
+      const ready = READY_PITCH * pose.up
+      const pa = ready + (pitch - ready) * pose.aim
       const axis = AIMED.copy(flat).multiplyScalar(Math.cos(pa)).addScaledVector(UP, Math.sin(pa))
       aimQuat(Q1, axis, UP)
       // (the recoil: back along its length a hair as the flame pops on)
@@ -378,7 +425,6 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
 
     // ---- the flame, the hot spot, the sparks, its sounds
     const f = using ? flameOf(t) : 0
-    TORCH.heating = using && torchHeats(t)
     // (where its wand's mouth is and which way the flame goes out of it, how far that is to the bed (the height it's played at), and whether
     // it gets there: the flame drawn that long and no longer, FLAME_MAX at the most)
     b.updateWorldMatrix(true, false)
@@ -388,7 +434,9 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
     const hits = f > 0.3 && reach > 0 && reach <= FLAME_MAX
     const hitW = V[3].copy(tipW).addScaledVector(dirW, hits ? reach : 0)
     TORCH.tip.copy(tipW); TORCH.hits = hits
-    if (hits) TORCH.hit.copy(hitW)
+    if (hits) fr.worldToLocal(TORCH.hitL.copy(TORCH.hit.copy(hitW)))
+    // (the bed under its flame, from half a flame on: only where it reaches it)
+    TORCH.heating = using && hits && torchHeats(t)
     const fl = flame.current
     if (fl) {
       fl.visible = f > 0.01

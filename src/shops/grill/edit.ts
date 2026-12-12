@@ -683,10 +683,11 @@ export const BASES: Record<string, V3> = {
   // (item 1051, the owner's 「紅方框位移」, an arrow from the palm scrubber at the counter's far corner to between the dish basket's corner
   // and the soap dish: there, on the counter strip before the basin (picked on the counter from over the sink, tests/e2e/_sinkpick1051.mjs))
   'sink-scrub': [0.5197, 0, 0.5108],
-  // (item 1562: the cassette torch, lying on the cook table's top by the owner's notch, its wand to the fire (kitchen/torch; the fire's frame:
-  // 0.9 along to his left, 1.5 out, its wand's mouth 7.5 cm short of the seasonings' rack's back, its grip 0.55 from where he reaches for it),
-  // its foot 1.5 mm over the top)
-  torch: [0.156, 0.0015, 1.746],
+  // (item 1562: the cassette torch, lying on the cook table's top to the left of the owner's notch, in the strip between the seasonings'
+  // rack's back and the big cutting board's front, along the table, its can by the notch and its wand's mouth toward the basket (kitchen/torch;
+  // the fire's frame: its middle 0.953 along to his left, 1.0385 out: 2.7 cm clear of the notch's edge, the basket's rim, the rack and the
+  // board, tests/e2e/_torch1562c.mjs outside git); its foot 1.5 mm over the top)
+  torch: [-0.1589, 0.0015, 1.4005],
   // (every place's chopsticks and their rest along the bar together (item 157, the owner's, 2026-11-15: Z 0.3125 in the chopsticks' own frame,
   // the rest going with them): along the bar at both bars, each set 0.40 beside its place and away from the corner, the long bar's toward
   // its door, the side bar's toward its gate (item 198, the owner's: 「客人桌檯的規畫有夠隨便」: the side bar's were put along its z, which there
