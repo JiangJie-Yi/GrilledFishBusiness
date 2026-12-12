@@ -185,9 +185,10 @@ export const FISH_MID: [number, number, number] = [-0.12, 1.861, 0.64]
 const FISH_SIDE = { out: 1.016, z: 0.55 }
 export const FISH_K = 0.85 * 0.75 * 1.15
 /** the side ones' arms (as the north one's was, item 1311): level, their tops 1.762 (their feet just over the north wall's top, 1.725, as
- * it was), out of the head beam's end (blender/facade.py's beam: x -0.87 to 0.712, z 0.2 to 0.34, 1.704 to 1.819 up) at the middle of its
+ * it was), out of the head beam's end (blender/facade.py's beam: x -0.964 to 0.73, z 0.2 to 0.34, 1.704 to 1.819 up; item 1592: out to the
+ * front's two ends, flush with its end boards' faces, where its south end had stopped 5 cm past the post, -0.87) at the middle of its
  * depth, slantwise to over the ring, 2.2 cm on past it and 4.8 cm on into the beam; 3.3 high, 3.7 wide */
-const ARM = { top: 1.762, h: 0.033, w: 0.0367, tip: 0.022, into: 0.048, beamZ: 0.27, beamEnd: { [-1]: -0.87, 1: 0.712 } as Record<number, number> }
+const ARM = { top: 1.762, h: 0.033, w: 0.0367, tip: 0.022, into: 0.048, beamZ: 0.27, beamEnd: { [-1]: -0.964, 1: 0.73 } as Record<number, number> }
 const FISH_LANTERN_URL = import.meta.env.BASE_URL + 'models/fishLantern.glb'
 useGLTF.preload(FISH_LANTERN_URL)
 

@@ -11,12 +11,14 @@ three fish lanterns, the game's: one hung from the middle rafter's underside und
 side of the doorway past the eave's ends (x -1.136 and 0.896, z 0.55), each on an arm out of the head beam's end, under a little roof of
 its own (blender/fishroof.py) clear of the eave's end boards.
 
-- "FacadePost": a square post on the doorway's south side, the head beam's south end on it (the left fish lantern's arm into that end).
-- "FacadeBeam": the head beam (差鴨居) along the front, its foot just over the north wall's top and the noren's rod.
-- "FacadeBack": the front's upper wall, a dark board from the beam up to the band's top.
+- "FacadePost": a square post on the doorway's south side, the head beam on it.
+- "FacadeBeam": the head beam (差鴨居) along the front, its foot just over the north wall's top and the noren's rod; from one end of the front
+  to the other (the end boards' outer faces), out past the post at its south end (the fish lanterns' arms into its two ends).
+- "FacadeBack": the front's upper wall, a dark board from the beam up: under the eave out to the front's ends, the end boards' back ends
+  against it; in the band between its end stiles, its top in the top rail.
 - "FacadeLattice": the wooden lattice (木格子): a strip of it along the wall between the beam and the eave, and the band's middle bay (over the
   doorway's middle): squares, the slats in their picture, the gaps cut out.
-- "FacadeRafters": the rafters (垂木), out from the wall, down to the eave's edge.
+- "FacadeRafters": the rafters (垂木), out from the wall (their tails into it), down to the eave's edge.
 - "FacadeRoof": the eave's boards (野地板), sloping down to the street (item 341: the tiles were painted on this one slab, and the owner:
   「屋頂不像阿」).
 - "FacadeTileRoof": the tiles (いぶし瓦), in their own shapes: pan tiles side by side across it, a trough and a roll each, in six courses down
@@ -32,8 +34,8 @@ its own (blender/fishroof.py) clear of the eave's end boards.
 - "FacadeVerge": the eave's two ends, a board down each over the boards' cut ends (破風板), its top under the tiles. "FacadeRoofSleeves": the
   verge tiles (袖瓦) the tiles' rows end in either side, a course each, a bead along the end as high as the rolls, its sleeve turned down
   over the end board's top (item 1593).
-- "FacadeFrame": the band of the menu boards on the wall over the eave: its foot rail over the roof's back (雨押さえ), the stiles between the
-  boards' bays, its top rail and the coping (笠木) on it.
+- "FacadeFrame": the band of the menu boards on the wall over the eave: its foot rail over the roof's back (雨押さえ, on out over the end
+  boards' and the verge tiles' back ends), the stiles between the boards' bays, its top rail and the coping (笠木) on it.
 
 Why the boards are over the eave and not under it, as the picture's are: this game's camera never looks up (it keeps 9 degrees and more over
 what it looks at), and from over it an eave hides what's under it; over the eave they're seen from wherever the front is.
@@ -91,7 +93,11 @@ LATTICE_X = (-0.3625, 0.1225)
 # wanted, nothing on past it); all along it with it: the band and its lanterns, the lattice strip, the tiles (as wide as they were, fewer),
 # the rafters (as far apart), the end boards; its height, depth and the swept-up middle as they were)
 EAVE_X = (-0.95, 0.716)
-XL = EAVE_X[0] + 0.08           # the beam's south end, on the post (its outer face -0.8225)
+# (item 1592, the owner's 「木板接縫處也有點東拼西湊的，考究一下木工怎拼接」 over the front's south end: the beam stopped on the post, 8 cm
+# short of the eave's end, and the wall over it went on past it with nothing under it; now the beam runs out to the end board's outer face as
+# its north end does (a beam's end out past its post, 出桁), the wall's foot on it there too)
+END_X = (EAVE_X[0] - 0.014, EAVE_X[1] + 0.014)    # the end boards' outer faces: the front's two ends
+XL = END_X[0]                   # the beam's south end, out past the post (its outer face -0.8225)
 EAVE_Z = (0.237, 1.06)
 
 
@@ -611,8 +617,9 @@ def keep(o, mat):
 keep(box_obj("FacadePost", [((POST_X[0], 0.002, POST_Z[0]), (POST_X[1], BEAM[0] - 0.003, POST_Z[1]), "y")]), M["wood"])
 # (item 790, the owner's 「有缺角」: the beam stopped at the north wall's outer face (XR), the eave, the band over it and the wall behind it went
 # on 45 cm past it to the eave's end, and under that stretch the corner stood open to the sky, a notch out of the front's lower edge; now
-# the beam runs on out to the eave's end board (a beam's end out past the wall, 出桁), the lattice strip over it with it)
-XE = EAVE_X[1] - 0.004
+# the beam runs on out to the eave's end board (a beam's end out past the wall, 出桁), the lattice strip over it with it; item 1592: to the end
+# board's outer face, its end, the wall's and the end board's side in one plane, the corner's)
+XE = END_X[1]
 keep(box_obj("FacadeBeam", [((XL, BEAM[0], Z0), (XE, BEAM[1], Z1))]), M["wood"])
 
 # the band over the eave (item 349, the owner's, 2026-11-18: 「有缺口、牌子換成一排排的燈籠」): from the eave's one end to the other (it stopped
@@ -620,13 +627,20 @@ keep(box_obj("FacadeBeam", [((XL, BEAM[0], Z0), (XE, BEAM[1], Z1))]), M["wood"])
 # stile at each end and either side of the lattice bay; the wall behind it from the beam up; and in it, for the menu's boards, two rows of
 # little lanterns hung from a rail each, red and white by turns, either side of the lattice bay over the big lantern
 XB0, XB1 = EAVE_X[0] + 0.004, EAVE_X[1] - 0.004
-frame = [((XB0, RAIL[0], Z0), (XB1, RAIL[1], Z1)), ((XB0, FOOT[0], Z0), (XB1, FOOT[1], Z1 + 0.02)),
+# (item 1592: the foot rail is the flashing over the roof's back (雨押さえ); it stopped at the band's sides, the verge tiles' back ends and the end
+# boards' going on 2.2 cm past it, their tops up beside its end; now on out over them, 2 mm past the verge tiles, as a flashing's end is)
+FOOT_X = (EAVE_X[0] - 0.020, EAVE_X[1] + 0.020)
+frame = [((XB0, RAIL[0], Z0), (XB1, RAIL[1], Z1)), ((FOOT_X[0], FOOT[0], Z0), (FOOT_X[1], FOOT[1], Z1 + 0.02)),
          ((XB0 - 0.02, COPING["y"][0], COPING["z"][0]), (XB1 + 0.02, COPING["y"][1], COPING["z"][1])),
          ((XB0, BAY[0], Z0), (XB0 + 0.026, BAY[1], Z1), "y"), ((XB1 - 0.026, BAY[0], Z0), (XB1, BAY[1], Z1), "y")]
 for sx in LATTICE_X:
     frame.append(((sx - STILE_W / 2, BAY[0], BACK_Z[1]), (sx + STILE_W / 2, BAY[1], Z1 - 0.01), "y"))
 keep(box_obj("FacadeFrame", frame), M["wood"])
-keep(box_obj("FacadeBack", [((XB0 + 0.004, BEAM[1], BACK_Z[0]), (XB1 - 0.004, RAIL[0], BACK_Z[1]))]), M["back"])
+# (item 1592: under the roof the wall's two ends stood 2.2 cm in from the end boards, their back ends beside it on nothing; now the wall runs out to
+# the end boards' outer faces from the beam up into the foot rail, the end boards' back ends butted against its face; over the roof, in the
+# band, as it was, its top in the top rail's groove (it stopped in the plane of the end stiles' tops: scripts/coplanar-audit.mjs))
+keep(box_obj("FacadeBack", [((END_X[0], BEAM[1], BACK_Z[0]), (END_X[1], FOOT[0] + 0.005, BACK_Z[1])),
+                            ((XB0 + 0.004, FOOT[0] + 0.005, BACK_Z[0]), (XB1 - 0.004, RAIL[0] + 0.01, BACK_Z[1]))]), M["back"])
 
 LZ = 0.295                                   # the lanterns' middles, out from the wall
 LANT_ROWS = [(3.03, 2.862), (2.846, 2.676)]  # each row: its rail's top, its lanterns' feet
@@ -733,7 +747,8 @@ rafters = []
 n_r = 7
 for k in range(n_r):
     x = EAVE_X[0] + 0.05 + k * (EAVE_X[1] - EAVE_X[0] - 0.1) / (n_r - 1)
-    za, zb = BACK_Z[1] + 0.01, EAVE_Z[1] - 0.03
+    # (item 1592: their tails stood 1 cm off the wall, in the air over the lattice; now into it, as fixed to the wall's plate inside it)
+    za, zb = BACK_Z[1] - 0.002, EAVE_Z[1] - 0.03
     # (in five lengths, each under the boards as they curve up into the sweep: one straight from end to end stood up through the tiles
     # where the sweep's lift curves, the higher sweep's more (item 349: a red sliver of rafter over the tiles))
     NS_ = 5
@@ -1038,12 +1053,13 @@ keep(mesh_obj("FacadeGegyo", bm), M["roundend"])
 # (item 1593, the owner's 「兩側不用木頭包住瓦楞」 over its end: the board stood 5 cm over the boards, the tiles' rows' ends behind it, wood
 # where a roof has tile. Now it's the end board a roof has there (破風板), over the boards' cut ends, its top 8 mm under them; the tiles'
 # rows end in verge tiles (袖瓦), each course's sleeve turned down over the board's top as a roof's are)
-# (its back from 1 mm behind the boards' back end: it was in the plane of it, scripts/coplanar-audit.mjs)
+# (its back from 1 mm behind the boards' back end: it was in the plane of it, scripts/coplanar-audit.mjs; item 1592: butted against the wall's
+# face there, the wall now under it)
 VERGE_TOP = -0.008
 ends = []
 for x0_, x1_ in ((EAVE_X[0] - 0.014, EAVE_X[0] + 0.004), (EAVE_X[1] - 0.004, EAVE_X[1] + 0.014)):
     corners = []
-    for zz in (z0 - 0.0015, z1 + 0.024):
+    for zz in (BACK_Z[1], z1 + 0.024):
         for lohi in ("lo", "hi"):
             for xx in (x0_, x1_):
                 yy = (board_top(xx, min(zz, z1)) - ROOF_T - 0.02) if lohi == "lo" else (board_top(xx, min(zz, z1)) + VERGE_TOP)
