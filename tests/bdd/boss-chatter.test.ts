@@ -80,14 +80,14 @@ feature('老闆說的話跟他當下的情況對得上（店主說的：「然�
   const said = (s: BossSituation, now: BossNow) => new Set(Array.from({ length: 400 }, (_, i) => nextBossLine(s, null, i / 400, now))
     .filter((i) => i >= 0).map((i) => BOSS_LINES[s][i].zh))
 
-  scenario('冷灶、網上空的時候，不說燒炭、試烤、熬醬', ({ given, then, and }) => {
+  scenario('冷灶、網上空的時候，不說燒炭、網上的串、炭火的聲音', ({ given, then, and }) => {
     given('下午備料時段，炭沒生、網上什麼都沒有', (w) => { w.said = said('closedPrep', { lit: false, food: false }) })
-    then('不說「炭要先燒透」「先試烤一串看看」「醬汁再熬一下」', (w) => {
-      for (const z of ['炭要先燒透，急不得……', '嗯～先試烤一串看看。', '醬汁再熬一下。']) expect((w.said as Set<string>).has(z)).toBe(false)
+    then('不說「炭要先燒透」「網上的這串，烤得怎麼樣了」「炭火的聲音真好聽」', (w) => {
+      for (const z of ['炭要先燒透，急不得……', '網上的這串，烤得怎麼樣了……', '炭火的聲音真好聽。']) expect((w.said as Set<string>).has(z)).toBe(false)
     })
-    and('炭生了、網上有東西，「先試烤一串看看」才說得出口', () => {
-      expect(said('closedPrep', { lit: true, food: true }).has('嗯～先試烤一串看看。')).toBe(true)
-      expect(said('closedPrep', { lit: true, food: false }).has('嗯～先試烤一串看看。')).toBe(false)
+    and('炭生了、網上有東西，「網上的這串，烤得怎麼樣了」才說得出口', () => {
+      expect(said('closedPrep', { lit: true, food: true }).has('網上的這串，烤得怎麼樣了……')).toBe(true)
+      expect(said('closedPrep', { lit: true, food: false }).has('網上的這串，烤得怎麼樣了……')).toBe(false)
     })
   })
 
@@ -102,28 +102,28 @@ feature('老闆說的話跟他當下的情況對得上（店主說的：「然�
     })
   })
 
-  scenario('燈籠點著時不說「燈籠還沒點」；熄著時不說「燈籠記得關」', ({ then }) => {
-    then('看門口燈籠的開關', () => {
-      expect(said('closedEvening', { lanterns: true }).has('門口的紅燈籠還沒點……')).toBe(false)
-      expect(said('closedEvening', { unlit: true }).has('門口的紅燈籠還沒點……')).toBe(true)
-      expect(said('closedLate', { unlit: true }).has('門口的紅燈籠記得關。')).toBe(false)
-      expect(said('closedLate', { lanterns: true }).has('門口的紅燈籠記得關。')).toBe(true)
+  scenario('魚燈亮著時不說「魚燈還沒點」；熄著時不說「魚燈還亮著」', ({ then }) => {
+    then('看門口那條線路的開關', () => {
+      expect(said('closedEvening', { lanterns: true }).has('門口的魚燈還沒點……')).toBe(false)
+      expect(said('closedEvening', { unlit: true }).has('門口的魚燈還沒點……')).toBe(true)
+      expect(said('closedLate', { unlit: true }).has('門口的魚燈還亮著。')).toBe(false)
+      expect(said('closedLate', { lanterns: true }).has('門口的魚燈還亮著。')).toBe(true)
     })
   })
 
-  scenario('說燈籠還沒點、記得關、已經收了，都點名門口的紅燈籠：傍晚老闆親手點的石燈籠不會被當成那幾盞（店主說的：「但燈籠已經點著了」）', ({ given, then, and }) => {
-    given('老闆念的話與打烊時說的話裡，講燈籠沒點、要關、收了的句子', (w) => {
+  scenario('說門口的燈還沒點、還亮著、已經熄了，都點名門口的魚燈：傍晚老闆親手點的石燈籠不會被當成那幾盞（店主說的：「但燈籠已經點著了」；第 1580 項：紅燈籠拿掉後門口那條線路是魚燈）', ({ given, then, and }) => {
+    given('老闆念的話與打烊時說的話裡，講門口的燈沒點、還亮著、熄了的句子', (w) => {
       const closing = LAST_ORDER.zh.map((zh, i) => ({ zh, ja: LAST_ORDER.ja[i], en: LAST_ORDER.en[i] }))
-      w.lines = [...Object.values(BOSS_LINES).flat(), ...closing].filter((l) => /燈籠/.test(l.zh) && /還沒點|記得關|收了/.test(l.zh))
+      w.lines = [...Object.values(BOSS_LINES).flat(), ...closing].filter((l) => /燈籠|魚燈/.test(l.zh) && /還沒點|還亮著|記得關|收了|熄了/.test(l.zh))
     })
-    then('有三句：傍晚該開沒開時的「還沒點」、太晚時的「記得關」、打烊時的「已經收了」', (w) => {
+    then('有三句：傍晚該開沒開時的「還沒點」、太晚時的「還亮著」、打烊時的「已經熄了」', (w) => {
       expect((w.lines as unknown[]).length).toBe(3)
     })
-    and('中文說「門口的紅燈籠」、日文說「表の赤提灯」、英文說 the red lanterns out front；沒有一句叫它石燈籠', (w) => {
+    and('中文說「門口的魚燈」、日文說「表の魚の提灯」、英文說 the fish lanterns out front；沒有一句叫它石燈籠', (w) => {
       for (const l of w.lines as { zh: string; ja: string; en: string }[]) {
-        expect(l.zh).toContain('門口的紅燈籠')
-        expect(l.ja).toContain('表の赤提灯')
-        expect(l.en).toMatch(/red lanterns out front/)
+        expect(l.zh).toContain('門口的魚燈')
+        expect(l.ja).toContain('表の魚の提灯')
+        expect(l.en).toMatch(/fish lanterns out front/)
         expect(l.zh + l.ja + l.en).not.toMatch(/石燈籠|石灯籠|stone/i)
       }
     })
