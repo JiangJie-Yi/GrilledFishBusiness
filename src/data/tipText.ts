@@ -107,7 +107,7 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   鐵鋁罐回收桶: ['缶用ごみ箱', 'Can bin'],
   玻璃瓶回收桶: ['びん用ごみ箱', 'Glass bottle bin'],
   御神酒: ['御神酒', 'Sacred sake'],
-  惠比壽石像: ['恵比寿像', 'Ebisu figure'],
+  御札與八咫鏡: ['御札と八咫鏡', 'Ofuda and sacred mirror'],
   抽屜: ['引き出し', 'Drawer'],
   收納櫃: ['収納棚', 'Cupboard'],
   收銀抽屜: ['レジの引き出し', 'Till drawer'],
@@ -210,7 +210,7 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   拖到食物上: ['食材へドラッグ', 'Drag onto the food'],
   // ---- what they're for, and what a click does
   '一直保溫著的味噌湯（豆腐、海帶芽、蔥）': ['いつも温かい味噌汁（豆腐・わかめ・ねぎ）', 'Miso soup kept hot (tofu, wakame, spring onion)'],
-  '七福神之一，保佑生意興隆、漁獲豐收': ['七福神の一柱、商売繁盛と大漁の神', 'One of the seven lucky gods: good trade and good catches'],
+  '惠比壽大神的御札，前面供著神鏡（八咫鏡）': ['恵比寿大神の御札、その前に神鏡（八咫鏡）', 'Ebisu’s talisman, the sacred mirror (Yata no Kagami) before it'],
   '使用中：裡面有人': ['使用中：中に人がいます', 'Occupied'],
   '使用中：點一下敲門': ['使用中：クリックでノック', 'Occupied: click to knock'],
   '供品，圓滿吉祥': ['お供え、円満吉祥', 'An offering, for good fortune'],

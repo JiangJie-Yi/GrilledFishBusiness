@@ -41,7 +41,7 @@ jit = np.random.default_rng(5)
 # whole group (shrine.tsx's SHRINE_WIDE and SHRINE_DEEP, the owner's 1.1 and 0.72), which drew its round parts oval: the railing posts'
 # onion caps, the ridge logs and their caps, the masakaki's mirror, its rods, the rope. Built so here, a round part keeps its round: its place
 # and its length along x or z go with the rest (P, S, and the lengths that use KX, KZ), its radius doesn't. Only while `_K[0]` is on: from
-# the base to the rope, less the Ebisu (the game sets him in his bay unsquashed, his own piece))
+# the base to the rope, less the god's things in the middle bay (the game sets them in it, a piece of their own))
 SHRINE_WIDE, SHRINE_DEEP, SHRINE_PIVOT = 1.1, 0.72, 0.14
 _K = [False]
 
@@ -76,6 +76,11 @@ def S(w, h, d):
 def lin(hexs):
     c = [int(hexs[i:i + 2], 16) / 255 for i in (1, 3, 5)]
     return tuple(x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c)
+
+
+def srgb(hexs):
+    """a colour as a picture's (sRGB) values"""
+    return tuple(int(hexs[i:i + 2], 16) / 255 for i in (1, 3, 5))
 
 
 # =====================================================================
@@ -849,349 +854,151 @@ for sz in (-1, 1):
 
 _K[0] = False
 # =====================================================================
-# Inside: in the middle bay a little stone Ebisu (恵比寿), seated, round and smiling under his folded eboshi, a sea bream under his left arm
-# and his fishing rod over his right shoulder, carved from one grey granite; in each side bay a talisman (御札) in its paper wrapper,
-# stood against the back wall
+# Inside: in the middle bay the god's own talisman (御札; item 1517, the owner's 「石像拿掉，換成紙製「御札」（おふだ / 神符），然後前面要放一個
+# 八咫鏡。」: a little stone Ebisu sat there), a board in its paper wrapper folded to a point at its top (剣先), 惠比壽大神 written down it
+# and the shrine's seal stamped over its foot, stood in a slot along a block of hinoki against the gilt back; before it the mirror (神鏡,
+# after the 八咫鏡), polished white bronze in a gilt rim, upright in the cradle of a cloud-cut stand (雲形台) on a dark base, facing the room.
+# Where the shrine's built (item 1131's frame: these measured off its bay as built), a piece of their own that the game sets in the bay and
+# shows while its doors are open (item 567); in each side bay a talisman in its paper wrapper, stood against the back wall
 # =====================================================================
-_gu, _gv = grid01(512)
-# (granite: grey with black and white grains, weathered: paler where it's been rubbed smooth, a little lichen green-grey low down, its face
-# pitted (the relief a normal map))
-_gr = fbm(512, 14, 14, 5)
-granite = mix((0.62, 0.61, 0.58), (0.5, 0.49, 0.47), _gr)
-granite = mix(granite, (0.22, 0.21, 0.2), (fbm(512, 110, 110, 2) > 0.66).astype(np.float32) * 0.65)
-granite = mix(granite, (0.86, 0.84, 0.8), (fbm(512, 130, 130, 2) > 0.73).astype(np.float32) * 0.55)
-granite = mix(granite, (0.52, 0.55, 0.47), smooth(0.62, 0.85, fbm(512, 5, 5, 4)) * 0.3)
-pits = fbm(512, 90, 90, 3)
-M["stone"] = pbr("KamiStone", (1, 1, 1), tex=image("granite", granite), nrm=image("graniteN", to_normal((pits * 0.6 + _gr * 0.4).astype(np.float32), 5.0), data=True),
-                 nrm_strength=0.9, rough=0.82)
-M["stoneDark"] = pbr("KamiStoneDark", lin("#34312d"), rough=0.9)
-eb = []
-carve = []
+_K[0] = True
+# (the middle bay's inside, as the shrine's built: the gilt back's face, the front wall's inside, the floor's top; the gohei's paper nearest
+# the middle, either side)
+SH_BACK = T(BX + 0.005 + 0.13 / 2 - 0.005 - 0.0012 - 0.0005, 0)[0]
+SH_FRONT = T(BX + 0.005 - 0.13 / 2 + 0.005, 0)[0]
+SH_FLOOR = DY + 0.005
+SH_GOHEI = T(0, 0.052 - 0.006 - 0.00275)[1]
+_K[0] = False
+SH_LIFT = 0.0003            # (what stands on the bay's floor a hair over it: no two faces in one plane)
+sh = []
+# (what these draw from the shared noise (common's rng, seed(31)'s: not the `rng` imported before it) and the boards' offsets (jit) is put
+# back after them, and the noise then put on as far as the stone Ebisu that stood here took it (384,061 values, for his granite; none of
+# the offsets): every picture and board made after here comes out as it did, to the byte)
+import common as _cm  # noqa: E402
+EBISU_DRAWS = 384061
+_rng_was = (_cm.rng.bit_generator.state, jit.bit_generator.state)
 
 
-def blob(name, at, r, rot=(0, 0, 0), seg=32, rings=20, into=None):
-    """an ellipsoid of the stone, at (game frame), radii (x, y, z), turned (Blender euler)"""
-    bpy.ops.mesh.primitive_uv_sphere_add(radius=1, segments=seg, ring_count=rings, location=P(*at), rotation=rot)
-    o = active()
-    o.scale = S(*r)
-    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    (carve if into is None else into).append(o)
+def _faced(o):
+    """its faces turned out, whichever way round they were listed"""
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(o.data)
+    bm.free()
+    o.data.update()
     return o
 
 
-def ebtube(name, pts, r, mat_, ring=8):
-    """a thin rod through pts (game frame), r thick: one smooth sweep along a curve through them, its ends rounded off"""
-    cu = bpy.data.curves.new(name, "CURVE")
-    cu.dimensions = "3D"
-    sp = cu.splines.new("NURBS")
-    sp.points.add(len(pts) - 1)
-    for i, q in enumerate(pts):
-        sp.points[i].co = (*P(*q), 1)
-    sp.use_endpoint_u = True
-    sp.order_u = min(3, len(pts))
-    cu.bevel_depth = r
-    # (eight round and two steps a span: a crescent a few millimetres long was 764 triangles at twelve and six)
-    cu.bevel_resolution = 1
-    cu.resolution_u = 2
-    cu.use_fill_caps = True
-    o = bpy.data.objects.new(name, cu)
-    bpy.context.collection.objects.link(o)
-    bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.context.view_layer.objects.active = o
-    bpy.ops.object.convert(target="MESH")
-    return finish(active(), name, mat_)
-
-
-# ---- the figure, modelled in rounded parts, then fused and smoothed into one carving (as cut from one stone, no seams)
-# (the rock he sits on: low, rough, wider than him)
-bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=1, location=P(0, 0.006, 0))
-rk = active()
-rk.scale = S(0.036, 0.009, 0.034)
-bpy.ops.object.transform_apply(scale=True)
-_rr = np.random.default_rng(8)
-for vt in rk.data.vertices:
-    vt.co += vt.co.normalized() * float(_rr.normal(0, 0.0012))
-    vt.co.z = max(vt.co.z, -0.0055 + 0.006)
-carve.append(rk)
-# (his legs under the robe: the left folded flat across, the right knee raised in front, its bare foot planted on the rock, toes and all)
-blob("LegL", (-0.008, 0.016, 0.006), (0.024, 0.009, 0.022))
-blob("KneeR", (-0.019, 0.03, -0.013), (0.011, 0.012, 0.01))
-blob("ShinR", (-0.026, 0.02, -0.015), (0.007, 0.012, 0.0075))
-blob("FootR", (-0.031, 0.012, -0.015), (0.009, 0.0045, 0.008))
-for _k in range(5):
-    blob(f"Toe{_k}", (-0.0395, 0.0125, -0.0195 + _k * 0.0022), (0.0016, 0.0016, 0.0013))
-# (the round belly and chest under the robe, its hem flaring over the legs)
-blob("Belly", (-0.004, 0.034, 0), (0.021, 0.02, 0.024))
-blob("Chest", (0.002, 0.046, 0), (0.018, 0.014, 0.021))
-# (wide sleeves hanging at his sides)
-blob("SleeveL", (-0.002, 0.034, 0.022), (0.012, 0.016, 0.009), rot=(0.25, 0, 0))
-blob("SleeveR", (-0.004, 0.04, -0.022), (0.012, 0.014, 0.009), rot=(-0.3, 0, 0))
-# (his hands: the left under the fish, holding it up at his chest; the right at his side gripping the rod)
-blob("HandL", (-0.02, 0.04, 0.014), (0.005, 0.0045, 0.005))
-blob("HandR", (-0.019, 0.04, -0.024), (0.0048, 0.0052, 0.0048))
-# (the head: round and full, heavy cheeks, a little nose, long earlobes (福耳), a hint of chin)
-blob("Head", (-0.002, 0.066, 0), (0.0145, 0.0148, 0.0155))
-# (as the stone Ebisu by a shrine's gate: big round cheeks pushed up by his laugh, puffed under the eyes, a round nose, a full jowl; no
-# beard)
-blob("CheekL", (-0.0118, 0.0605, 0.0079), (0.0074, 0.0068, 0.0069))
-blob("CheekR", (-0.0118, 0.0605, -0.0079), (0.0074, 0.0068, 0.0069))
-for sz_ in (-1, 1):
-    blob(f"UnderEye{sz_}", (-0.0148, 0.0655, sz_ * 0.0058), (0.0026, 0.0016, 0.0034))
-blob("Nose", (-0.0162, 0.0637, 0), (0.0031, 0.0029, 0.0033))
-blob("Chin", (-0.0105, 0.0525, 0), (0.0078, 0.0045, 0.0095))
-for sz in (-1, 1):
-    blob(f"Ear{sz}", (0.0, 0.064, sz * 0.0155), (0.0032, 0.0075, 0.0022))
-    blob(f"Lobe{sz}", (-0.001, 0.057, sz * 0.0158), (0.0034, 0.0034, 0.0026))
-# (the eboshi: tall, folded, leaning back off the crown, its crease and its tip turned forward)
-blob("Hat", (0.006, 0.082, 0), (0.015, 0.012, 0.0115), rot=(0, -0.35, 0))
-blob("HatTop", (0.008, 0.093, 0), (0.009, 0.007, 0.0095), rot=(0, -0.5, 0))
-blob("HatTip", (-0.004, 0.097, 0), (0.006, 0.0045, 0.0075))
-# (the sea bream held up at his chest in his left hand, head up and out: plump, its back fin, its tail fanned below)
-tai_parts = []
-blob("Tai", (-0.022, 0.052, 0.015), (0.0048, 0.017, 0.0095), rot=(0.25, 0, 0), into=tai_parts)
-blob("TaiFin", (-0.022, 0.054, 0.0255), (0.0016, 0.011, 0.003), rot=(0.25, 0, 0), into=tai_parts)
-blob("TaiTail", (-0.021, 0.035, 0.0105), (0.0018, 0.0045, 0.0085), rot=(0.25, 0, 0), into=tai_parts)
-carve += tai_parts
-# (fused: a mesh by voxels round all of it, smoothed, then thinned to a sensible count)
-for o in carve:
-    finish(o, o.name, M["stone"])
-fig = join(carve, "KamiEbisuFigure")
-# ---- the carving made twice: a fine one, every detail cut into it (the eyes, brows and smile, the collar, the beard's strands, the robe's
-# folds, the hat's crease, the fish's scales and gill, the toes), and a light one for the game; the fine one's relief and its shadowed hollows
-# are baked into the light one's pictures (a normal map, and its colour darkened in the cuts), so it looks carved but costs little
-fig.data.remesh_voxel_size = 0.00045
-bpy.ops.object.select_all(action="DESELECT"); fig.select_set(True); bpy.context.view_layer.objects.active = fig
-bpy.ops.object.voxel_remesh()
-sm = fig.modifiers.new("s", "SMOOTH"); sm.factor = 0.6; sm.iterations = 8
-apply_mods(fig)
-FX = -0.0163
-
-
-def arcpts(cz, cy, w, h, n=9, up=True, x=FX):
-    return [(x - 0.0006 * (1 - u * u), cy + (h * (1 - u * u) if up else -h * (1 - u * u)), cz + u * w / 2) for u in [-1 + 2 * i / (n - 1) for i in range(n)]]
-
-
-# (each cut: a line through the game frame, how wide and how deep)
-CUTS = []
-for sz in (-1, 1):
-    CUTS.append((arcpts(sz * 0.006, 0.0675, 0.0072, 0.0024), 0.0009, 0.0015))       # (closed, laughing eyes: deep crescents)
-    CUTS.append((arcpts(sz * 0.006, 0.0668, 0.0068, -0.0008), 0.0004, 0.0005))      # (the lower lid's crease under each)
-    CUTS.append((arcpts(sz * 0.0062, 0.0728, 0.0074, 0.0021, x=FX + 0.0012), 0.0009, 0.0011))   # (high arched brows)
-    # (the laugh lines: from beside the nose round the cheeks to the corners of the mouth)
-    CUTS.append(([(-0.0162, 0.0632, sz * 0.0035), (-0.0158, 0.0598, sz * 0.0072), (-0.0148, 0.0565, sz * 0.0082)], 0.0005, 0.0006))
-    CUTS.append(([(-0.0168, 0.0515, sz * 0.0085), (-0.0205, 0.0435, sz * 0.0025), (-0.0238, 0.0365, -sz * 0.0035)], 0.0006, 0.0006))  # (the collar)
-# (the wide open laugh: its upper lip a broad curve, the lower a deeper one, the mouth cut in between them)
-CUTS.append((arcpts(0.0, 0.0592, 0.0148, 0.0018, up=False, x=FX + 0.0006), 0.0008, 0.0012))
-CUTS.append((arcpts(0.0, 0.0576, 0.0118, 0.0034, up=False, x=FX + 0.0008), 0.0011, 0.0016))
-CUTS.append(([(-0.004, 0.088, 0.0), (0.006, 0.096, 0.0), (0.012, 0.093, 0.0)], 0.0008, 0.00035))   # (the eboshi's crease, shallow)
-for k in range(4):                                       # (folds of the robe over the knee and the lap, curving down)
-    z0 = -0.004 + k * 0.006
-    CUTS.append(([(-0.012, 0.03 - k * 0.002, z0), (-0.021, 0.022 - k * 0.002, z0 - 0.004), (-0.028, 0.017 - k * 0.001, z0 - 0.006)], 0.0005, 0.0006))
-for sd in (-1, 1):                                       # (and down the sleeves)
-    for k in range(3):
-        CUTS.append(([(-0.004 + k * 0.004, 0.044, sd * 0.024), (-0.006 + k * 0.004, 0.034, sd * 0.027), (-0.008 + k * 0.004, 0.026, sd * 0.026)], 0.0005, 0.0005))
-CUTS.append(([(-0.0272, 0.06, 0.0125), (-0.0276, 0.058, 0.0165), (-0.0272, 0.0585, 0.021)], 0.00035, 0.0005))   # (the fish's gill)
-for k in range(4):                                       # (between the toes)
-    zz = -0.0184 + k * 0.0022
-    CUTS.append(([(-0.0405, 0.0135, zz), (-0.036, 0.0125, zz)], 0.00025, 0.00035))
-
-
-def seg_dist(p, a, b):
-    ab = b - a
-    t = max(0.0, min(1.0, (p - a).dot(ab) / max(ab.length_squared, 1e-12)))
-    return (p - (a + ab * t)).length
-
-
-cut_segs = []
-for pts, w, d in CUTS:
-    vv = [Vector(P(*q)) for q in pts]
-    for i in range(len(vv) - 1):
-        cut_segs.append((vv[i], vv[i + 1], w, d))
-fig.data.update()
-me_ = fig.data
-nv = len(me_.vertices)
-co_ = np.empty(nv * 3, np.float32); me_.vertices.foreach_get("co", co_); co_ = co_.reshape(nv, 3)
-nr_ = np.empty(nv * 3, np.float32); me_.vertices.foreach_get("normal", nr_); nr_ = nr_.reshape(nv, 3)
-push = np.zeros(nv, np.float32)
-for a_, b_, w, d in cut_segs:
-    A = np.array(a_, np.float32); B = np.array(b_, np.float32); AB = B - A
-    t_ = np.clip(((co_ - A) @ AB) / max(float(AB @ AB), 1e-12), 0, 1)
-    dd = np.linalg.norm(co_ - (A + t_[:, None] * AB), axis=1)
-    push = np.maximum(push, np.where(dd < w, d * (1 - (dd / w) ** 2), 0))
-# (the fish's scales: a lattice of little round bumps over its side)
-gx, gy, gz = co_[:, 0], co_[:, 2], -co_[:, 1]
-on = (gx > -0.03) & (gx < -0.016) & (gy > 0.04) & (gy < 0.068) & (gz > 0.006) & (gz < 0.027)
-u_ = gy / 0.0024
-v_ = gz / 0.0024 + np.where(np.floor(u_).astype(int) % 2 == 1, 0.5, 0.0)
-push = push - np.where(on, 0.00018 * (np.cos(2 * np.pi * u_) * 0.5 + 0.5) * (np.cos(2 * np.pi * v_) * 0.5 + 0.5), 0)
-co_ = co_ - nr_ * push[:, None]
-me_.vertices.foreach_set("co", co_.ravel())
-me_.update()
-hi = fig
-hi.name = "KamiEbisuHigh"
-# (the light one: the same carving thinned to a few thousand triangles, unwrapped flat for its own pictures (item 584, the owner's, 2026-11-22:
-# 「惠比壽石像幫我回到前一版本」: as it was before item 552, which thinned it from a copy remade by voxels first, his back whole: it came out
-# rounder and duller, his outline broken up round the fish and his arm)
-lo = hi.copy(); lo.data = hi.data.copy(); bpy.context.collection.objects.link(lo)
-# (item 610, the owner's, 2026-11-23: 「惠比壽的模型還沒修，能否回到一開始的版本，高模版本」: the fine carving itself, thinned only as far as
-# its look holds (EBISU_TRIS triangles), his back whole. Thinned to 1,800 (item 59) it came out with points and holes where the carving's folded
-# faces collapsed, and with his back taken off the ink's shell showed through it in black shards from the side (items 552, 584 tried other
-# ways round that and the owner said it still wasn't right). He's drawn only with the shrine's doors open (item 567), so his cost is paid
-# only then; the colour, the relief and the hollows' shadow still baked from the fine one, so his stone and his cuts read as before)
-EBISU_TRIS = 24000
-dc = lo.modifiers.new("d", "DECIMATE"); dc.ratio = EBISU_TRIS / max(1, sum(len(p.vertices) - 2 for p in hi.data.polygons))
-apply_mods(lo)
-lo.data.update()
-print("EBISU_LOW", len(lo.data.polygons), "faces", sum(len(p.vertices) - 2 for p in lo.data.polygons), "tris")
-bpy.ops.object.select_all(action="DESELECT"); lo.select_set(True); bpy.context.view_layer.objects.active = lo
-bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
-bpy.ops.uv.smart_project(angle_limit=math.radians(55), island_margin=0.012)
-bpy.ops.object.mode_set(mode="OBJECT")
-for pl in lo.data.polygons:
-    pl.use_smooth = True
-# (the fine one wears the granite as it would (cube-projected), so its colour can be baked across too)
-bpy.ops.object.select_all(action="DESELECT"); hi.select_set(True); bpy.context.view_layer.objects.active = hi
-bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.cube_project(cube_size=0.06); bpy.ops.object.mode_set(mode="OBJECT")
-# (only the granite's colour, not its pitting: the normal map is to carry the carving, the stone's grain is left to the colour)
-_hm = pbr("EbisuHiBake", (1, 1, 1), tex=bpy.data.images["granite"], rough=0.85)
-# (laid on by a blended box projection from the object's own coordinates: no seam where one face of the box gives way to the next)
-for _n in _hm.node_tree.nodes:
-    if _n.type == "TEX_IMAGE":
-        _n.projection = "BOX"; _n.projection_blend = 0.35
-        _tc = _hm.node_tree.nodes.new("ShaderNodeTexCoord"); _mp = _hm.node_tree.nodes.new("ShaderNodeMapping")
-        _mp.inputs["Scale"].default_value = (1 / 0.06, 1 / 0.06, 1 / 0.06)
-        _hm.node_tree.links.new(_tc.outputs["Object"], _mp.inputs["Vector"]); _hm.node_tree.links.new(_mp.outputs["Vector"], _n.inputs["Vector"])
-hi.data.materials.clear(); hi.data.materials.append(_hm)
-BK = 2048
-img_n = bpy.data.images.new("EbisuNormal", BK, BK, float_buffer=False); img_n.colorspace_settings.name = "Non-Color"
-img_c = bpy.data.images.new("EbisuColor", BK, BK)
-img_a = bpy.data.images.new("EbisuAO", BK, BK); img_a.colorspace_settings.name = "Non-Color"
-bake_mat = bpy.data.materials.new("EbisuBake"); bake_mat.use_nodes = True
-tn = bake_mat.node_tree.nodes.new("ShaderNodeTexImage")
-lo.data.materials.clear(); lo.data.materials.append(bake_mat)
-sc_ = bpy.context.scene
-sc_.render.engine = "CYCLES"; sc_.cycles.device = "CPU"; sc_.cycles.samples = 24
-# (the shadow in the hollows from the carving alone, within a few millimetres: not the whole shrine darkening it from round about)
-if sc_.world is None:
-    sc_.world = bpy.data.worlds.new("EbisuBakeWorld")
-sc_.world.light_settings.distance = 0.006
-bpy.ops.object.select_all(action="DESELECT"); hi.select_set(True); lo.select_set(True); bpy.context.view_layer.objects.active = lo
-
-
-def bake(kind, img, **kw):
-    tn.image = img
-    bake_mat.node_tree.nodes.active = tn
-    bpy.ops.object.bake(type=kind, use_selected_to_active=True, cage_extrusion=0.003, max_ray_distance=0.012, margin=8, **kw)
-
-
-bake("NORMAL", img_n, normal_space="TANGENT")
-sc_.render.bake.use_pass_direct = False; sc_.render.bake.use_pass_indirect = False; sc_.render.bake.use_pass_color = True
-# (the face drawn in dark lines over the carving, so it reads from across the room and not only up close in the relief: closed smiling eyes,
-# brows, the wide smile; and the fish's eye. Item 610 (the owner's: 「回到一開始的版本，高模版本」): tubes over the carving again, as he was
-# first made, with their ink round them: item 59 had painted them into his colour from tubes made only to be baked from, and on the fine
-# carving (its eyes and smile cut deep) the tubes stood in front of the cuts and baked faint)
-_lines = []
-_lm = pbr("KamiEbisuLine", lin("#161412"), rough=0.9)
-for sz in (-1, 1):
-    _lines.append(ebtube(f"KamiEbisuEye{sz}", arcpts(sz * 0.006, 0.0675, 0.0072, 0.0024, x=FX - 0.0004), 0.0006, _lm, ring=6))
-    _lines.append(ebtube(f"KamiEbisuBrow{sz}", arcpts(sz * 0.0062, 0.0728, 0.0074, 0.0021, x=FX + 0.0008), 0.0005, _lm, ring=6))
-_lines.append(ebtube("KamiEbisuSmile", arcpts(0.0, 0.0576, 0.0118, 0.0034, up=False, x=FX + 0.0003), 0.0008, _lm, ring=6))
-_lines.append(cyl("KamiEbisuTaiEye", 0.0016, 0.001, P(-0.027, 0.064, 0.018), _lm, rot=(0, math.pi / 2, 0), verts=10))
-bpy.ops.object.select_all(action="DESELECT")
-hi.select_set(True)
-lo.select_set(True); bpy.context.view_layer.objects.active = lo
-bake("DIFFUSE", img_c, pass_filter={"COLOR"})
-bpy.ops.object.select_all(action="DESELECT"); hi.select_set(True); lo.select_set(True); bpy.context.view_layer.objects.active = lo
-
-
-def _shrine_as_modelled(back):
-    """(item 1131) the shrine built so far (its every mesh, in the world) taken back to the size it was modelled at before it was built as wide
-    as the game draws it (back=True), or out to that again (back=False): his hollows' shadow (the AO bake, the one bake that sees what's
-    round him) is baked with the shrine about him as it always was, so his colour comes out as it was (built wide, the bay's front wall stood
-    where he's baked, and darkened 6% of his picture by up to a third)"""
-    for o in parts:
-        if o.type != "MESH":
-            continue
-        mw = o.matrix_world.copy()
-        inv = mw.inverted()
-        for vt in o.data.vertices:
-            w = mw @ vt.co
-            if back:
-                w.x, w.y = SHRINE_PIVOT + (w.x - SHRINE_PIVOT) / SHRINE_DEEP, w.y / SHRINE_WIDE
-            else:
-                w.x, w.y = SHRINE_PIVOT + (w.x - SHRINE_PIVOT) * SHRINE_DEEP, w.y * SHRINE_WIDE
-            vt.co = inv @ w
-        o.data.update()
-
-
-_shrine_as_modelled(True)
-bake("AO", img_a)
-_shrine_as_modelled(False)
-# (the colour darkened where the shadows gather in the cuts and hollows, so they read as carved even under flat light)
-col = np.array(img_c.pixels[:], np.float32).reshape(BK, BK, 4)
-ao = np.array(img_a.pixels[:], np.float32).reshape(BK, BK, 4)[..., :1]
-# (no darker than 60% (item 60, 2026-11-14): down to 35% the groove where the chest's ball meets the belly's baked into a dark band across
-# him, the owner saw it; the carved hollows still read at 60%)
-col[..., :3] *= 0.6 + 0.4 * np.clip(ao, 0, 1) ** 1.4
-# (item 799: baked at BK, kept at EB_OUT, each four pixels averaged into one (the normals' directions averaged and made whole again): he's
-# some 60 to 160 pixels tall where the shrine's view shows him, half behind a door leaf, and two pictures of 2048 were 42 MB on the card
-# as they're drawn in dev, two of 1024 are a quarter of it; up close (the editor's camera) he reads as before)
-EB_OUT = 1024
-_f = BK // EB_OUT
-col = col.reshape(EB_OUT, _f, EB_OUT, _f, 4).mean(axis=(1, 3))
-nrm = np.array(img_n.pixels[:], np.float32).reshape(EB_OUT, _f, EB_OUT, _f, 4)
-nv = (nrm[..., :3] * 2 - 1).mean(axis=(1, 3))
-nv /= np.maximum(np.linalg.norm(nv, axis=-1, keepdims=True), 1e-6)
-nrm = np.concatenate([nv * 0.5 + 0.5, np.ones((EB_OUT, EB_OUT, 1), np.float32)], axis=-1)
-img_c.scale(EB_OUT, EB_OUT); img_n.scale(EB_OUT, EB_OUT)
-img_c.pixels.foreach_set(col.ravel())
-img_n.pixels.foreach_set(nrm.ravel())
-img_c.pack(); img_n.pack()
-M["ebisuStone"] = pbr("KamiEbisuStone", (1, 1, 1), tex=img_c, nrm=img_n, nrm_strength=1.0, rough=0.85)
-lo.data.materials.clear(); lo.data.materials.append(M["ebisuStone"])
-sc_.render.engine = "BLENDER_EEVEE"
-bpy.data.objects.remove(hi)
-fig = lo
-fig.name = "KamiEbisuFigure"
-eb.append(fig)
-# (the face's lines and the fish's eye: tubes over the carving (item 610), made above)
-eb.extend(_lines)
-# (the rod: from his raised hand up past his shoulder, bending a little, its line hanging from the tip)
-# (the rod: upright in his right hand, from the rock up past his hat, a little bent; its line hanging from the tip)
-eb.append(ebtube("KamiEbisuRod", [(-0.019, 0.008, -0.025), (-0.019, 0.04, -0.025), (-0.017, 0.08, -0.026), (-0.012, 0.112, -0.027)], 0.0011, M["stone"], ring=7))
-eb.append(ebtube("KamiEbisuLine", [(-0.012, 0.112, -0.027), (-0.016, 0.09, -0.03), (-0.018, 0.07, -0.031)], 0.00025, M["stoneDark"], ring=4))
-# (a straw rope tied round his waist, its ends and a paper streamer hanging at the front, as at a shrine)
-eb.append(ebtube("KamiEbisuRope", [(-0.022 * math.cos(a_), 0.03 + 0.002 * math.sin(a_ * 2), 0.0245 * math.sin(a_)) for a_ in [i * 2 * math.pi / 16 for i in range(17)]], 0.0012, M["straw"], ring=6))
-eb.append(ebtube("KamiEbisuRopeEnd", [(-0.022, 0.03, 0.002), (-0.0235, 0.022, 0.003), (-0.0245, 0.016, 0.004)], 0.0008, M["straw"], ring=5))
-for _j in range(3):
-    eb.append(box(f"KamiEbisuShide{_j}", S(0.0004, 0.0048, 0.0036), P(-0.0236, 0.025 - _j * 0.0042, 0.006 + (0.0016 if _j % 2 else -0.0016)), M["shide"], uv=0))
-# ---- the pedestal: a round drum of the same granite under him, its rim softened, its base flat on the floor of the bay
-PED = 0.016
-bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.036, depth=PED, location=P(0, -PED / 2, 0))
-_ped = bpy.context.view_layer.objects.active
-_bv = _ped.modifiers.new("b", "BEVEL"); _bv.width = 0.0014; _bv.segments = 2
-bpy.ops.object.modifier_apply(modifier="b")
-bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
-bpy.ops.uv.cylinder_project(direction="ALIGN_TO_OBJECT", scale_to_bounds=True)
-bpy.ops.object.mode_set(mode="OBJECT")
-_ped.name = "KamiEbisuPedestal"
-# (its back half against the bay's back wall, unseen, taken off as his back is (item 59; whole round in item 552, back as it was in item 584))
-_bk = bmesh.new(); _bk.from_mesh(_ped.data)
-bmesh.ops.delete(_bk, geom=[f for f in _bk.faces if f.normal.dot(Vector(P(-1, 0, 0))) < -0.6], context="FACES")
-_bk.to_mesh(_ped.data); _bk.free()
-_ped.data.materials.append(M["stone"])
-for _p in _ped.data.polygons:
-    _p.use_smooth = True
-eb.append(_ped)
-ebisu = bpy.data.objects.new("KamiEbisu", None)
-bpy.context.collection.objects.link(ebisu)
-for o in eb:
+# ---- the talisman's stand (札立て): a block of hinoki along the back, 1.5 mm off the gilt, the talisman stood in a slot along it. (Its
+# hinoki and the mirror's cloud board's the same board, taken by hand rather than in turn (wood()): one draw for the two, and every piece
+# made after them keeps the board it had; the block's edges left square, the two 96 triangles as one, a small thing's hundred)
+SH_WOOD = M["wood"][2]
+FS_D, FS_H, FS_W = 0.012, 0.006, 0.054
+FS_X = SH_BACK - 0.0015 - FS_D / 2
+sh.append(box("KamiOfudaBase", (FS_D, FS_W, FS_H), P0(FS_X, SH_FLOOR + SH_LIFT + FS_H / 2, 0), SH_WOOD))
+# ---- the talisman: 4.4 cm across, 10.4 cm to its shoulders and its point 1.4 cm above them, its foot 2 mm down in the slot, its back 1 mm
+# before the stand's (2.5 mm off the gilt); its face toward the room the written picture (made with the shrine's writing, below: u across
+# it as seen from the room (+z), v up it), its back and edges a plain point of the paper
+OF_T, OF_W, OF_H, OF_TIP = 0.004, 0.044, 0.104, 0.014
+OF_XB = SH_BACK - 0.0025
+OF_XF = OF_XB - OF_T
+OF_Y0 = SH_FLOOR + SH_LIFT + FS_H - 0.002
+_of = [(-OF_W / 2, 0.0), (OF_W / 2, 0.0), (OF_W / 2, OF_H), (0.0, OF_H + OF_TIP), (-OF_W / 2, OF_H)]
+_ov = [P0(OF_XF, OF_Y0 + y, z) for z, y in _of] + [P0(OF_XB, OF_Y0 + y, z) for z, y in _of]
+_ofaces = [(0, 1, 2, 4), (4, 2, 3), (5, 9, 7, 6), (9, 8, 7)] + [(k, (k + 1) % 5, (k + 1) % 5 + 5, k + 5) for k in range(5)]
+# (its own material now; its picture, blank till the shrine's writing's made below (print_glyphs), filled in there)
+OF_PX = (384, 1024)
+ofuda_face = bpy.data.images.new("KamiFudaMainFace", *OF_PX)
+M["fudaMain"] = pbr("KamiFudaMain", (1, 1, 1), tex=ofuda_face, rough=0.8)
+ofuda_ = _faced(mesh_obj("KamiFudaMain", _ov, _ofaces, M["fudaMain"]))
+ofuda_.data.uv_layers.new()
+_uvl = ofuda_.data.uv_layers.active.data
+for _p in ofuda_.data.polygons:
+    _front = all(_i < 5 for _i in _p.vertices)
+    for _li in _p.loop_indices:
+        _z, _y = _of[ofuda_.data.loops[_li].vertex_index % 5]
+        _uvl[_li].uv = ((_z + OF_W / 2) / OF_W, _y / (OF_H + OF_TIP)) if _front else (0.08, 0.03)
+sh.append(ofuda_)
+# ---- the mirror's stand: a base of dark hinoki, and on it a board cut to clouds (雲形), the mirror's foot sat in the hollow at its middle
+MS_X = SH_FRONT + 0.040                       # (the mirror's middle, front to back: 4 cm in from the doorway, 3.9 cm before the talisman)
+MB_D, MB_H, MB_W = 0.026, 0.005, 0.056
+MB_TOP = SH_FLOOR + SH_LIFT + MB_H
+sh.append(box("KamiShinkyoBase", (MB_D, MB_W, MB_H), P0(MS_X + 0.002, SH_FLOOR + SH_LIFT + MB_H / 2, 0), M["woodDark"], bev=0.0006))
+MR_R, MR_T = 0.021, 0.003                     # (the mirror: 4.2 cm across, 3 mm thick)
+CL_R = MR_R - 0.001                           # (the hollow it sits in, a millimetre inside its rim: its foot down in the board's groove)
+MS_Y = MB_TOP + 0.003 + CL_R                  # (its middle: 3 mm of the board under the hollow)
+CL_T = 0.005
+# (the board's top across it (z) as a run of heights: the hollow round the mirror's foot, a cloud's two tufts either side, rounded down
+# at its ends; a strip of quads front and back, the top, the foot and the ends: no fan anywhere)
+_cz = [0.0, 0.007, 0.012, 0.017, 0.023, 0.026]
+_cy = [MS_Y - math.sqrt(CL_R ** 2 - z * z) for z in _cz[:3]] + [MB_TOP + h for h in (0.011, 0.0075, 0.004)]
+_cols = [(-z, y) for z, y in zip(_cz[:0:-1], _cy[:0:-1])] + list(zip(_cz, _cy))
+_cn = len(_cols)
+_cv = []
+for _x in (MS_X - CL_T / 2, MS_X + CL_T / 2):
+    for _z, _y in _cols:
+        _cv += [P0(_x, MB_TOP - 0.0005, _z), P0(_x, _y, _z)]
+_f, _b = 0, 2 * _cn
+_cf = []
+for _i in range(_cn - 1):
+    a, b = 2 * _i, 2 * (_i + 1)
+    _cf += [(_f + a, _f + b, _f + b + 1, _f + a + 1), (_b + a, _b + a + 1, _b + b + 1, _b + b),
+            (_f + a + 1, _f + b + 1, _b + b + 1, _b + a + 1), (_f + a, _b + a, _b + b, _f + b)]
+_cf += [(_f, _f + 1, _b + 1, _b), (_f + 2 * (_cn - 1), _b + 2 * (_cn - 1), _b + 2 * (_cn - 1) + 1, _f + 2 * (_cn - 1) + 1)]
+cloud_ = _faced(mesh_obj("KamiShinkyoCloud", _cv, _cf, SH_WOOD))
+uv_grain(cloud_, 0.2)
+# (its cut top rounded in the light (every fourth face, as they're listed), its faces, foot and ends flat)
+for _k, _p in enumerate(cloud_.data.polygons):
+    _p.use_smooth = _k < 4 * (_cn - 1) and _k % 4 == 2
+sh.append(cloud_)
+# ---- the mirror: a disc on its edge, its face toward the room (-x) the polished bronze, its rim and back gilt; 24 round, its faces cut in
+# ladders as it's exported, its rim smooth and its faces flat
+mirror_ = cyl("KamiShinkyoPlate", MR_R, MR_T, P0(MS_X, MS_Y, 0), M["gold"], rot=(0, math.pi / 2, 0), verts=24)
+# (its face's picture (u across it as seen from the room, v up it): white bronze as a mirror's seen in a shrine's half-light, bright at its
+# middle and greying to its edge, lighter at its top where it takes the room's light, two streaks of shine across it; inside its edge a
+# fine dark line and then the gilt of its rim, catching the light along its top. A polished disc's own reflection drawn white from every
+# side (the studio's room in it), a plate rather than a mirror; a picture reads as one wherever it's seen from)
+_m = 256
+_mu, _mv = np.meshgrid((np.arange(_m) + 0.5) / _m * 2 - 1, (np.arange(_m) + 0.5) / _m * 2 - 1)
+_mr = np.sqrt(_mu ** 2 + _mv ** 2)
+_mface = mix(srgb("#eef1f2"), srgb("#8e979e"), np.clip(_mr * 0.85 - _mv * 0.25, 0, 1) ** 1.6)
+_sl = _mv - _mu
+for _sc, _sw, _sk in ((0.5, 0.17, 0.55), (0.86, 0.07, 0.45)):
+    _mface = mix(_mface, srgb("#ffffff"), (np.clip(1 - np.abs(_sl - _sc) / _sw, 0, 1) ** 1.5 * _sk * np.clip((0.88 - _mr) / 0.12, 0, 1)).astype(np.float32))
+_mface = mix(_mface, srgb("#4a443a"), np.clip(1 - np.abs(_mr - 0.875) / 0.012, 0, 1).astype(np.float32))
+_mface = mix(_mface, mix(srgb("#b8913f"), srgb("#f4dc94"), np.clip(_mv * 0.5 + 0.5, 0, 1).astype(np.float32)), np.clip((_mr - 0.885) / 0.01, 0, 1).astype(np.float32))
+M["mirror"] = pbr("KamiMirror", (1, 1, 1), tex=image("KamiMirrorFace", _mface.astype(np.float32)), rough=0.3, metal=0.3)
+mirror_.data.materials.append(M["mirror"])
+bpy.context.view_layer.update()
+_rot = mirror_.matrix_world.to_3x3()
+for _p in mirror_.data.polygons:
+    _wn = _rot @ _p.normal
+    _p.use_smooth = abs(_wn.x) < 0.5
+    if _wn.x < -0.9:
+        _p.material_index = 1
+if not mirror_.data.uv_layers:
+    mirror_.data.uv_layers.new()
+_uvm = mirror_.data.uv_layers.active.data
+for _p in mirror_.data.polygons:
+    if _p.material_index != 1:
+        continue
+    for _li in _p.loop_indices:
+        _wv = mirror_.matrix_world @ mirror_.data.vertices[mirror_.data.loops[_li].vertex_index].co
+        # (Blender's -y the game's z, across it to the right as seen from the room; its z the game's y)
+        _uvm[_li].uv = (0.5 - _wv.y / (2 * MR_R), 0.5 + (_wv.z - MS_Y) / (2 * MR_R))
+sh.append(mirror_)
+print("SHINTAI", "mirror middle", round(MS_X, 5), round(MS_Y, 5), "base top", round(MB_TOP, 5), "talisman face", round(OF_XF, 5),
+      "gilt", round(SH_BACK, 5), "front", round(SH_FRONT, 5), "gohei", round(SH_GOHEI, 5))
+shintai = bpy.data.objects.new("KamiShintai", None)
+bpy.context.collection.objects.link(shintai)
+for o in sh:
     mw = o.matrix_world.copy()
-    o.parent = ebisu
+    o.parent = shintai
     o.matrix_world = mw
-# (item 1131: where the game had him, in the shrine it drew shallower: it took his place back with the shrine about its pivot and then
-# undid that for him alone, so he stood SHRINE_PIVOT * (1 - SHRINE_DEEP) further back than the bay's floor's own shift)
-ebisu.location = P(BX + 0.012 + SHRINE_PIVOT * (1 - SHRINE_DEEP), DY + 0.005 + 0.016, 0)
-parts += eb + [ebisu]
+parts += sh + [shintai]
+_cm.rng.bit_generator.state, jit.bit_generator.state = _rng_was
+_cm.rng.bit_generator.advance(EBISU_DRAWS)
 _K[0] = True
 # (the talismans in the side bays, against their back walls; before each a masakaki (真榊), the pair of them flanking the god (the owner's: the
 # bays had held two little vases of sakaki and a stand of rice cakes with an orange). Each a black-lacquered stand, a wooden pole with a
@@ -1769,11 +1576,6 @@ GLYPH_MID = (0.5, 0.301)
 _glyph_cov = {}
 
 
-def srgb(hexs):
-    """a colour as a picture's (sRGB) values"""
-    return tuple(int(hexs[i:i + 2], 16) / 255 for i in (1, 3, 5))
-
-
 def glyph_cover(ch):
     """a character as FONT draws it: how much of each pixel it covers (rows up), GLYPH_EM pixels to its em, in a picture two ems square,
     its pen (on its baseline, at its left) at (GLYPH_EM / 2, GLYPH_EM / 2); None without the font"""
@@ -1897,6 +1699,43 @@ for poly in me_.polygons:
         co = me_.vertices[me_.loops[li].vertex_index].co
         uvl[li].uv = (co.x / SLW + 0.5, co.y / SLL + 0.5) if poly.normal.z > 0.5 else (0.5, 0.06)
 sx_.append(slip)
+# (item 1517: the middle bay's talisman's face (made above with the god's things): 惠比壽大神 written down its middle in the same hand, an
+# em 8.2 mm, 8.8 mm apart, in the band of it seen between the rope's middle tassel (its foot 14.8 cm up the shrine, 9.7 cm in front of
+# the writing) and the mirror's top (9.4 cm): from the shrine's own view 8.8 to 13.8 cm up it, level with it 9.3 to 15.6; the column's
+# middle 11.4 cm up (at 12.3 the tassel hid 惠 from the shrine's view); the shrine's seal stamped in vermilion
+# over the middle of the writing (as a talisman's is), the writing black through it, its four characters cut
+# out white in it (白文), the stamp a little uneven; the paper warm and a little uneven, the flap folded down to the point a shade darker
+# behind a faint crease at the shoulders)
+_rng_was = (_cm.rng.bit_generator.state, jit.bit_generator.state)
+_ow, _oh = OF_PX
+_OH = OF_H + OF_TIP
+_ou, _ovv = np.meshgrid(np.arange(_ow) + 0.5, np.arange(_oh) + 0.5)
+_face = mix(srgb("#f6f1e3"), srgb("#e6dcc4"), fbm(1024, 6, 6, 4)[:_oh, :_ow] * 0.4)
+_sh_row = OF_H / _OH * _oh
+_face = mix(_face, _face * 0.93, (_ovv > _sh_row).astype(np.float32))
+_face = mix(_face, srgb("#cfc4a8"), np.clip(1.6 - np.abs(_ovv - _sh_row), 0, 1) * 0.7)
+OF_TEXT, OF_EM, OF_STEP = "惠比壽大神", 0.0082, 0.0088
+OF_TOP = 0.114 - OF_Y0 + 2 * OF_STEP
+_em = (OF_EM / OF_W * _ow, OF_EM / _OH * _oh)
+_text = print_glyphs(_oh, _ow, OF_TEXT, [(_ow / 2, (OF_TOP - k * OF_STEP) / _OH * _oh) for k in range(len(OF_TEXT))], _em)
+_face = mix(_face, srgb(INK), _text)
+# (the seal: 1.1 cm square over 壽 and 大, a line of the paper inside its edge, 神社之印 in a square of four, read down the right then the
+# left; stamped over the writing, the vermilion multiplying the paper's colour: the black stays black)
+SEAL, SEAL_W = "神社之印", 0.011
+SEAL_AT = OF_TOP - 2.6 * OF_STEP
+_sw2, _sc = SEAL_W / OF_W * _ow / 2, (_ow / 2, SEAL_AT / _OH * _oh)
+_dx, _dy = np.abs(_ou - _sc[0]), np.abs(_ovv - _sc[1])
+_box = ((_dx < _sw2) & (_dy < _sw2)).astype(np.float32)
+_frame = ((np.maximum(_dx, _dy) > _sw2 - 7) & (np.maximum(_dx, _dy) < _sw2 - 4.5)).astype(np.float32)
+_q = _sw2 / 2
+_cut = print_glyphs(_oh, _ow, SEAL, [(_sc[0] + _q * sx, _sc[1] + _q * sy) for sx, sy in ((1, 1), (1, -1), (-1, 1), (-1, -1))], (_sw2 * 0.78, _sw2 * 0.78))
+_ink = _box * (1 - _frame) * (1 - np.clip(_cut * 1.2, 0, 1)) * (0.78 + 0.22 * fbm(1024, 40, 40, 3)[:_oh, :_ow])
+_face = _face * mix(np.ones(3, np.float32), srgb("#c0301e"), (_ink * 0.9).astype(np.float32))
+ofuda_face.pixels.foreach_set(np.concatenate([np.clip(_face, 0, 1), np.ones((_oh, _ow, 1), np.float32)], -1).astype(np.float32).ravel())
+ofuda_face.file_format = "PNG"
+ofuda_face.pack()
+# (its noise put back, as the god's things' above: the pictures after it as they were)
+_cm.rng.bit_generator.state, jit.bit_generator.state = _rng_was
 # (the cord round its middle, a bow on top)
 CZ = 0.07
 # (item 574, batch 5: the cord, its bow, its ends and the tassel as lean as they're seen, the book some 60 pixels across in the shrine's
@@ -2447,10 +2286,11 @@ if PREVIEW:
 # try): the hinoki, dark hinoki, bark, keyaki, straw, silk and plain colours, on two pages (2048 by 1024, 1024 by 512); the game merges
 # what shares a material, a page a draw. Left as they were: the brocade (its weave, a pixel fine, blurs shrunk by any amount), the gold
 # (metal, reflecting the studio), the cut-out cards (drawn both sides), the lanterns' paper (lit from inside), the gables (their relief in
-# a normal map of their own), the glazes, and all that moves or is picked up (the doors, the Ebisu, the flask, the oranges, the cups' stand)
+# a normal map of their own), the glazes, and all that moves or is picked up (the doors, the talisman and the mirror in the middle bay, the
+# flask, the oranges, the cups' stand)
 # =====================================================================
 import re as _re
-ATLAS_KEEP = _re.compile(r"^(KamiGold|KamiRuri|KamiEbisu.*|KamiLanternPaper|KamiPeel|KamiLeaf|KamiDish|KamiCobalt|KamiFlaskGlaze|KamiFlaskPaper|KamiGoldLeaf|KamiRoofGable|KamiPlaque|KamiBrocade)$|Cutout")
+ATLAS_KEEP = _re.compile(r"^(KamiGold|KamiRuri|KamiMirror|KamiFudaMain|KamiLanternPaper|KamiPeel|KamiLeaf|KamiDish|KamiCobalt|KamiFlaskGlaze|KamiFlaskPaper|KamiGoldLeaf|KamiRoofGable|KamiPlaque|KamiBrocade)$|Cutout")
 
 
 def _still_of(*nodes):

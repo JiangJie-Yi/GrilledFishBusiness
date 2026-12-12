@@ -121,7 +121,7 @@ function BouquetPick({ slot }: { slot: number }) {
 export const KAMIDANA_URL = import.meta.env.BASE_URL + 'models/kamidana.glb'
 /** the shrine's model (and the oranges and the sutra, nodes of their own in it): its wood toon like the room, its gold real metal reflecting the
  * studio, an ink line round the bigger parts; made once, each piece taken out of it to be shown where it stands */
-type KamiPart = 'shrine' | 'oranges' | 'sutra' | 'table' | 'flask' | 'cupstand' | 'doors' | 'ebisu' | 'bracket' | 'lantern'
+type KamiPart = 'shrine' | 'oranges' | 'sutra' | 'table' | 'flask' | 'cupstand' | 'doors' | 'shintai' | 'bracket' | 'lantern'
 let kamidanaParts: Record<KamiPart, THREE.Object3D> | null = null
 export function kamidanaOf(scene: THREE.Group) {
   if (kamidanaParts) return kamidanaParts
@@ -147,10 +147,12 @@ export function kamidanaOf(scene: THREE.Group) {
         reflectStudio(g)
         g.envMapIntensity = 0.7
         t = g
-      } else if (src.name === 'KamiEbisuStone') {
-        // (the Ebisu: a light carving wearing the fine one's relief (a normal map baked from it) and its hollows' shadow in the colour; lit, not
-        // toon-flat, so the carving shows)
-        t = new THREE.MeshStandardMaterial({ map: src.map, normalMap: src.normalMap, roughness: 0.85 })
+      } else if (src.name === 'KamiMirror') {
+        // (the mirror in the middle bay (神鏡, item 1517): its face's picture, white bronze with its shine and its gilt rim (blender/kamidana.py),
+        // a little of the studio's light sliding over it as over the gilt: polished all over, it had shone white from every side, a plate)
+        const g = new THREE.MeshStandardMaterial({ map: src.map, metalness: 0.3, roughness: 0.3 })
+        reflectStudio(g)
+        t = g
       } else if (src.name === 'KamiLanternPaper') {
         // (the little lanterns' paper, lit from inside: drawn as it glows, its lattice dark across it, by day and by night)
         t = new THREE.MeshBasicMaterial({ color: '#ffe3b8', map: src.map })
@@ -191,21 +193,17 @@ export function kamidanaOf(scene: THREE.Group) {
     m.castShadow = true
     m.receiveShadow = true
   })
-  inkModel(r, (m) => /Gold|Cap|Plate|Crest|Seam|Bal|Katsuogi|Fold|Char|Slip|Calyx|Stem|Bow|Cord|Tail|Tassel|Fringe|Line|Inlay|Nail|Core|Pillar|Beam|Shide|Label|Knot|Edge|Jamb|Sill|Inside|Fuda|Eye|Smile|Ear|Cheek|Rod/.test(m.name) || /^KamiEbisu(Line|Stone)$/.test(m.userData.mat), { width: 0.0012, weld: true })
-  // (the Ebisu's face's lines bare (his brows' mesh, exported as KamiJ32Part, wore the shrine's line, a band of black round them, heavy and
-  // cross from across the room; his eyes' did not), and his own line finer (item 644, the Tester's: at the shrine's 0.0012 his nose was
-  // ringed in black, and wider than the narrow cuts of his moustache and the corners of his smile it showed through them, black notches in
-  // his face): narrower than the cuts, it keeps out of them)
-  inkModel(r, (m) => m.userData.mat !== 'KamiEbisuStone', { width: 0.0005, weld: true })
+  inkModel(r, (m) => /Gold|Cap|Plate|Crest|Seam|Bal|Katsuogi|Fold|Char|Slip|Calyx|Stem|Bow|Cord|Tail|Tassel|Fringe|Line|Inlay|Nail|Core|Pillar|Beam|Shide|Label|Knot|Edge|Jamb|Sill|Inside|Fuda|Eye|Smile|Ear|Cheek|Rod/.test(m.name), { width: 0.0012, weld: true })
   const take = (n: string) => { const o = r.getObjectByName(n)!; o.removeFromParent(); o.position.set(0, 0, 0); return o }
-  // (the doors' leaves, each hung from its hinge, apart from the rest (they swing open); the Ebisu inside, a piece of its own)
+  // (the doors' leaves, each hung from its hinge, apart from the rest (they swing open); the talisman and the mirror inside, a piece of their
+  // own)
   const doors = new THREE.Group()
   const shrineNode = r.getObjectByName('Kamidana') ?? r
   doors.position.copy(shrineNode.position); doors.quaternion.copy(shrineNode.quaternion); doors.scale.copy(shrineNode.scale)
   for (const leaf of [...shrineNode.children].filter((o) => /DoorLeaf/.test(o.name))) { leaf.removeFromParent(); doors.add(leaf) }
   kamidanaParts = { oranges: take('KamiOranges'), sutra: take('KamiSutra'), table: take('KamiTable'), flask: take('KamiFlask'), cupstand: take('KamiCupStand'),
     bracket: take('KamiBracket'), lantern: take('KamiLantern'),
-    ebisu: (() => { const o = r.getObjectByName('KamiEbisu')!; o.removeFromParent(); return o })(), doors, shrine: r }
+    shintai: (() => { const o = r.getObjectByName('KamiShintai')!; o.removeFromParent(); return o })(), doors, shrine: r }
   // (what's left, the shrine itself, never moves: its hundred parts folded into a mesh per material)
   plainColours(r)
   mergeByMaterial(r)
@@ -308,9 +306,10 @@ export function ContactShadow({ r, y = 0.0008 }: { r: number; y?: number }) {
   )
 }
 
-/** whether an offering of sake stands just now (Altar sets it): the shrine's doors open of themselves, the Ebisu glows */
+/** whether an offering of sake stands just now (Altar sets it): the shrine's doors open of themselves, the mirror and the talisman glow */
 export const BLESSING = { on: false, k: 0 }
-/** how far the shrine's doors stand open (ShrineDoors keeps it, 0 shut): the Ebisu behind them and his halo drawn only while they're open
+/** how far the shrine's doors stand open (ShrineDoors keeps it, 0 shut): the talisman and the mirror behind them and the halo drawn only
+ * while they're open
  * (item 567) */
 export const SHRINE_OPEN = { k: 0 }
 /** a ring of light, feathered both sides, a little brighter and broken with sparkle along its band (the ripple when the sake's offered) */
@@ -379,8 +378,7 @@ export const easeOut = (q: number) => 1 - (1 - q) ** 3
 /** the shrine's doors: each pair swings open about its hinges when clicked, and shut again */
 /** how much shallower front to back the shrine is than it was first modelled, its back still to the wall (the owner's 0.72, 2026-11-11; and
  * 1.1 wider across its front, blender/kamidana.py's SHRINE_WIDE). Since item 1131 built so in the model, its round parts round: the game had
- * drawn it so with a scale on its group, and its onion caps, ridge logs, the masakaki's mirror and the rope came out oval. Kept for where the
- * Ebisu's feet are (altar.tsx's EBISU_FEET) */
+ * drawn it so with a scale on its group, and its onion caps, ridge logs, the masakaki's mirror and the rope came out oval */
 export const SHRINE_DEEP = 0.72
 /** how far the doors swing open (radians): wide, square to the front and a little past (the owner's: the railing round the outside, nothing
  * across the front; it ran before the side bays' doors and beside the steps, and stopped them at 57° and 70°) */
@@ -407,7 +405,7 @@ export function ShrineDoors() {
       // (item 578, the Tester's: a click on the doors, and every move of the pointer over them, had three test its ray against each of the
       // leaves' triangles, their crests', and the shut copy's, one by one (12 ms of the click's frame, against 4 for a bare wall). Now none of
       // those take a ray: each leaf carries a plain box as big as it, drawn as nothing, that swings with it (open, the doorway's clear to the
-      // Ebisu inside, and the swung leaves still take their clicks to shut))
+      // talisman and the mirror inside, and the swung leaves still take their clicks to shut))
       d.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.raycast = NO_RAY })
       const lb = new THREE.Box3(), inv = new THREE.Matrix4(), size = new THREE.Vector3(), mid = new THREE.Vector3(), rel = new THREE.Matrix4()
       for (const leaf of d.children) {
@@ -444,9 +442,10 @@ export function ShrineDoors() {
     // (item 567, the owner's 「有沒有辦法把惠比夀的石像做，在關閉時不渲染，打開的瞬間才做渲染呢？」: the Ebisu in the middle bay drawn only
     // while its doors are open, from the frame they start to swing until they're home again: shut, nothing of him shows, and he was drawn
     // every frame all the same (6 draws, 3,656 triangles, and his shadow), the whole evening. In edit mode he's always there, to be picked.
-    // His programs are linked as the page loads with the rest (Prewarm compiles the hidden too): nothing's made the moment they open)
+    // His programs are linked as the page loads with the rest (Prewarm compiles the hidden too): nothing's made the moment they open. Since
+    // item 1517 the talisman and the mirror in his place, the same)
     SHRINE_OPEN.k = k.current
-    kamidanaOf(gltf.scene).ebisu.visible = k.current > 0 || getEdit().on
+    kamidanaOf(gltf.scene).shintai.visible = k.current > 0 || getEdit().on
     for (const leaf of doors.children) {
       if (leaf.name === 'home-copy') continue
       // (each leaf swings out to the front, the left one one way and the right the other, as far as it can without meeting the railing round
