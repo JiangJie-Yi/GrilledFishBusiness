@@ -42,6 +42,8 @@ const KEY_G = 'jgs-edit-groups-2'
 const KEY_P = 'jgs-edit-pivots-2'
 /** the paths' map shown (item 168) */
 const KEY_PATHS = 'jgs-edit-paths-1'
+/** the floor's grid shown (item 1555) */
+const KEY_GRID = 'jgs-edit-grid-1'
 /** the keep-clear patches (item 168) */
 const KEY_ZONES = 'jgs-edit-zones-1'
 const KEY_VIAS = 'jgs-edit-vias-1'
@@ -427,6 +429,8 @@ type State = { on: boolean; locked: boolean; tool: Tool; offsets: Record<string,
   /** the walking paths' map drawn on the floor (item 168, the owner's, 2026-11-15: "can you draw the paths, to see in edit mode, and edit
    * and manage them?"): what stands in the way on the kitchen's floor, the ways the staff go and are going (PathMap) */
   paths: boolean
+  /** (item 1555, the owner's 「在開發模式下會看的到地板格子」) the floor's grid drawn in edit mode (FloorGrid): cells one body wide, how many stand in each now */
+  grid: boolean
   /** the keep-clear patches of the kitchen's floor (PathZone), by their ids (pathzone-<n>): the staff's ways go round them */
   zones: string[]
   /** the waypoints set by hand on the staff's usual ways (item 189), by the way's key (`<from>><to>`, bar's PathRoute): each a piece of its own
@@ -642,6 +646,7 @@ if (!relaid) try {
 } catch { /* private window */ }
 let state: State = { on: false, locked: false, tool: 'move', offsets: loadOffsets(), rotations: loadRotations(), scales: loadScales(), selected: null, groups: loadGroups(), picked: [],
   pivots: dropRelaid(load(KEY_P)), pivotMode: false, space: 'local', shade: 'lit', hidden: [], paths: (() => { try { return localStorage.getItem(KEY_PATHS) === '1' } catch { return false } })(),
+  grid: (() => { try { return localStorage.getItem(KEY_GRID) !== '0' } catch { return true } })(),
   zones: (() => { try { const z = JSON.parse(localStorage.getItem(KEY_ZONES) ?? '[]'); return Array.isArray(z) ? z.filter((x) => typeof x === 'string' && x.startsWith('pathzone-')) : [] } catch { return [] } })(),
   vias: (() => { try { const v = JSON.parse(localStorage.getItem(KEY_VIAS) ?? '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([, ids]) => Array.isArray(ids)).map(([k, ids]) => [k, (ids as unknown[]).filter((x): x is string => typeof x === 'string' && x.startsWith('pathvia-'))]).filter(([, ids]) => ids.length)) : {} } catch { return {} } })() }
 const subs = new Set<() => void>()
@@ -1914,6 +1919,14 @@ export function setPaths(on: boolean) {
   emit()
   toast(on ? T().pathsOn : T().pathsOff, 'edit')
 }
+/** the floor's grid shown or put away (item 1555), kept for the next time */
+export function setGrid(on: boolean) {
+  if (state.grid === on) return
+  state.grid = on
+  try { localStorage.setItem(KEY_GRID, on ? '1' : '0') } catch { /* (not kept) */ }
+  emit()
+  toast(on ? T().gridOn : T().gridOff, 'edit')
+}
 /** what a piece is made of (its triangles, vertices and meshes), told by the piece once edit mode opens: for the panel */
 const stats = new Map<string, { tris: number; verts: number; meshes: number }>()
 export const setStats = (id: string, st: { tris: number; verts: number; meshes: number }) => { stats.set(id, st); panel() }
@@ -1987,6 +2000,7 @@ let toolButtons: HTMLButtonElement[] = []
 /** the editor's buttons for the five ways the scene's drawn (item 191) */
 let shadeButtons: HTMLButtonElement[] = []
 let spaceButton: HTMLButtonElement | null = null, pivotButton: HTMLButtonElement | null = null, pathsButton: HTMLButtonElement | null = null, zoneButton: HTMLButtonElement | null = null
+let gridButton: HTMLButtonElement | null = null
 let rows = new Map<string, HTMLDivElement>()
 /** the piece whose row is being dragged in the scene list (item 69), while it is */
 let dragging: string | null = null
@@ -2208,7 +2222,11 @@ function panel() {
     zoneButton = h('button', 'be-tool be-tool-text', '＋') as HTMLButtonElement
     zoneButton.title = T().zoneAdd
     zoneButton.onclick = () => addZone()
-    bar.append(spaceButton, pivotButton, aabbButton, obbButton, pathsButton, zoneButton)
+    // (and the floor's grid, how many stand in each cell (item 1555))
+    gridButton = h('button', 'be-tool be-tool-text', '格') as HTMLButtonElement
+    gridButton.title = T().grid
+    gridButton.onclick = () => setGrid(!state.grid)
+    bar.append(spaceButton, pivotButton, aabbButton, obbButton, pathsButton, zoneButton, gridButton)
     // (the editor: the five ways the scene's drawn along the top bar after the tools (item 191), as the editors' view-mode buttons; in the
     // game's own panel the keys 1 to 5 alone, its tools a column down its side)
     shadeButtons = []
@@ -2548,6 +2566,7 @@ function panel() {
   if (pivotButton) { pivotButton.textContent = 'D'; pivotButton.title = T().pivot; pivotButton.classList.toggle('on', state.pivotMode) }
   if (pathsButton) { pathsButton.title = T().paths; pathsButton.classList.toggle('on', state.paths) }
   if (zoneButton) { zoneButton.title = T().zoneAdd; zoneButton.style.display = state.paths ? '' : 'none' }
+  if (gridButton) { gridButton.title = T().grid; gridButton.classList.toggle('on', state.grid) }
   shadeButtons.forEach((b, k) => { const s = SHADES[k]; b.classList.toggle('on', state.shade === s); b.title = T().shadeKey(T().shades[s], k + 1) })
   for (const [id, row] of rows) { row.classList.toggle('on', state.selected === id); row.classList.toggle('multi', state.picked.includes(id)); row.classList.toggle('off', state.hidden.includes(id)) }
   // (a new pick shows its own tab: a camera picked in the scene brings up the cameras)
@@ -2651,5 +2670,5 @@ if (typeof window !== 'undefined') {
   // (a hot update swaps this module for a new copy: the old one's key let go of (or G was heard by every copy left behind, each with its own
   // developer mode, one more with every edit), its panel and notice taken away)
   replaces(import.meta.hot, () => { window.removeEventListener('keydown', onKey); offRenderPrefs(); el?.remove(); toastEl?.remove() })
-  if (import.meta.env?.DEV) (window as unknown as { __edit?: unknown }).__edit = { groupFrame, framesOf: (id: string) => [frames.get(id), framesObj.get(id)], get: getEdit, moveTo, turnTo, setPivot, resetPivot, resetAllPivots, select, toggle: toggleEdit, resetAll, areaCheck, confirm: confirmEdit, cancel: cancelEdit, setLocked, undo, redo, setTool, setPaths, frame: (id: string) => frames.get(id), cams: () => viewCams?.() }
+  if (import.meta.env?.DEV) (window as unknown as { __edit?: unknown }).__edit = { groupFrame, framesOf: (id: string) => [frames.get(id), framesObj.get(id)], get: getEdit, moveTo, turnTo, setPivot, resetPivot, resetAllPivots, select, toggle: toggleEdit, resetAll, areaCheck, confirm: confirmEdit, cancel: cancelEdit, setLocked, undo, redo, setTool, setPaths, setGrid, frame: (id: string) => frames.get(id), cams: () => viewCams?.() }
 }

@@ -19,6 +19,7 @@ import { useFrame, useLoader, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { BOWL_LIFT } from './bowlLift'
+import { applyPassPose, passPoseOf } from './passPose'
 import { footDust, newSteps } from '@/scene/effects/DustPuffs'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { KINDS as GUEST_KINDS, kindOf, type GuestKind } from '@/data/guests'
@@ -1455,6 +1456,8 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
   const eatLean = useRef(0)
   /** (item 687) how far each hand's drawn in (left, right), eased in time to what whoever moves them says */
   const tuckEase = useRef([0, 0])
+  /** (item 1555) how much of squeezing past they can take now, eased: turned, leant and the hands in; drawn in */
+  const passGate = useRef(new Float32Array(2))
   /** (item 1502) where each hand was in the world last frame (left, right), before the shoe cupboard's doors: the side of their middle it's on */
   const faceWas = useRef<{ ok: boolean; L: THREE.Vector3; R: THREE.Vector3 } | null>(null)
   const leanWant = useRef(0)
@@ -2121,9 +2124,18 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
       // side on the shop's map, their hand out over the counter to the change tray was drawn back to their belly, 0.6 short of it)
       {
         const ud = walking && !gearOn ? tuckSays(o)?.userData as { tuckL?: number; tuckR?: number } | undefined : undefined
+        // (item 1555: squeezing past someone where it's tight (scene/people/passPose): side on, leant off them, drawn in, both hands in. Sat, none of it;
+        // a hand on something (their rain things, a door's pull or the shoe cupboard's, the till's tray), their hands together praying: drawn in only)
+        const pp = passPoseOf(o), free = walking && !gearOn && !tillHand && !praying
+        if (pp) pp.sat = !walking
+        const pg = passGate.current, pe = 1 - Math.exp(-8 * dt)
+        pg[0] += ((free ? 1 : 0) - pg[0]) * pe
+        pg[1] += ((walking ? 1 : 0) - pg[1]) * pe
+        applyPassPose(o, pp, pg[0], pg[0], pg[1])
+        const passTuck = pp && free ? pp.tuck : 0
         const te = tuckEase.current, r = dt / TUCK_EASE_S
-        te[0] = Math.min(1, Math.max(0, te[0] + ((ud?.tuckL ?? 0) > 0 ? r : -r)))
-        te[1] = Math.min(1, Math.max(0, te[1] + ((ud?.tuckR ?? 0) > 0 ? r : -r)))
+        te[0] = Math.min(1, Math.max(0, te[0] + ((ud?.tuckL ?? 0) > 0 || passTuck > 0.5 ? r : -r)))
+        te[1] = Math.min(1, Math.max(0, te[1] + ((ud?.tuckR ?? 0) > 0 || passTuck > 0.5 ? r : -r)))
         if (te[0] > 0) { const k = te[0] * te[0] * (3 - 2 * te[0]) * (1 - rk); lp.x += (-TUCK_X - lp.x) * k; lp.z += (TUCK_Z - lp.z) * k }
         if (te[1] > 0) { const k = te[1] * te[1] * (3 - 2 * te[1]); rp.x += (TUCK_X - rp.x) * k; rp.z += (TUCK_Z - rp.z) * k }
       }
