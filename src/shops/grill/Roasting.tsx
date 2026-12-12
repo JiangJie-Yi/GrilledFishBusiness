@@ -41,7 +41,7 @@ import { pickOrders, takesAt } from '@/game/kitchen/orderPick'
 import { addWares, leftBehind, noWares, wareCount } from '@/game/service/ware'
 import { fairPrice } from '@/game/money/economy'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
-import { crewAnswer, crewEcho } from '@/shops/grill/staff/crewTalk'
+import { crewAnswer, crewEcho, crewPraised } from '@/shops/grill/staff/crewTalk'
 import { sideChance } from '@/game/kitchen/sides'
 import { ateAll, gaveUpOnNext, holdsOn, overstayed, seenState } from '@/game/guests/stay'
 import { RICE_SIDE, riceName } from '@/data/sides'
@@ -79,7 +79,7 @@ import { figureCursorOn, setTip } from '@/scene/interact/hoverTip'
 import { EditBlock } from '@/shops/grill/editor/Movable'
 import { crowdFor, plateFor, plateSpotFor, servedBoost, servedVary, type PlateSpot } from '@/game/service/plateSize'
 import { CREW_LOAD, GAZE, ON_DUTY, SHOP, STAFF_SAY, LATE, LAST_CALL, RATING_FLOW, STAFF_TALK, MUSIC, CROWD } from '@/game/world/shopState'
-import { crewWord } from '@/game/world/speechPace'
+import { crewWord, echoAfter, guestBreath, guestPace } from '@/game/world/speechPace'
 import { loadOf } from '@/game/staff/crewMood'
 import { FED, CARRIED_NODES, type ReadyPlate, ON_ITS_WAY, IN_HAND, EAT_PHASE, PLATE_FACES, SAY_SEATED, BOWLS, RICE_SEATS, SIDE_SALE, FIRE_TEND, SKEWERS, CHOPS_USED, CHOPS_OFF, SEAT_LEFT, SEATS_UNCLEARED, GRIPES, gripe, meterWater, SUPPLIES, SICK, PLATING, READY_SLOTS, PLATES_OUT, PLATER_OUT, HELPER_OUT, OWNER_GRILL, FETCHER, SEAT_STICKS, SEAT_BONES, WHOLE_FISH, ALONG, drinkFor, POINTER_HINT, PLATES_SET, SEATS_TAKEN, SERVICE, PANTRY, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, COOK_NOTCH, SOUS_NOTCH, seatTurn } from './bar'
 import { freshFactor, sickChance } from '@/game/stock/freshness'
@@ -1814,7 +1814,13 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   /** the shop's seconds since the last takeaway order (game/takeout) */
   const takeoutClock = useRef(0)
   if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __roastGuests: guests })
-  SAY_SEATED.say = (id, text) => onSay?.('guest', text, id)
+  SAY_SEATED.say = (id, text) => {
+    onSay?.('guest', text, id)
+    // (item 1526: their order said back once they've said it all, a beat after (game/world/speechPace's echoAfter); their verdict, answered)
+    const after = echoAfter(text, guestPace(id), guestBreath(id)), said = SAY_SEATED.echo.get(id), stars = SAY_SEATED.praise.get(id)
+    if (said !== undefined) { SAY_SEATED.echo.delete(id); crewEcho(lang, said, undefined, after) }
+    if (stars !== undefined) { SAY_SEATED.praise.delete(id); crewPraised(lang, stars, after) }
+  }
   /** the customers who've said how dark it is (once each) */
   const darkSaid = useRef(new Set<number>())
   /** what's been ordered off the menu and not yet brought out: each food, as which dish */
@@ -2530,10 +2536,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         if (orders.length) {
           BENCH.up.add(id)
           guests.current.push({ id, orders, ate: [], eaten: [], since: now, state: 'waiting', seat })
-          if (bar) SAY_SEATED.lines.set(id, L().order(id, said))
-          else onSay?.('guest', L().order(id, said), id)
-          // (said back as it's taken, by the owner (crewTalk, item 324))
-          crewEcho(lang, said.slice(0, 2).join(lang === 'en' ? ', ' : '、'))
+          // (said back by the owner (crewTalk, item 324); item 1526: once they've sat and said it (SAY_SEATED), not as it's placed, as they walk in)
+          if (bar) { SAY_SEATED.lines.set(id, L().order(id, said)); SAY_SEATED.echo.set(id, said) }
+          else { onSay?.('guest', L().order(id, said), id); crewEcho(lang, said) }
         } else {
           BENCH.gone.add(id)
           onSay?.('guest', dear ? L().dear(id) : L().nothing(id), id)
@@ -2612,10 +2617,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           const seat = seatFor
           used.add(seat)
           guests.current.push({ id, orders, ate: [], eaten: [], since: now, state: 'waiting', seat, partner: couple ? ids[1 - k] : undefined, family: family || undefined })
-          if (bar) SAY_SEATED.lines.set(id, L().order(id, said))
-          else onSay?.('guest', L().order(id, said), id)
-          // (said back as it's taken, by the owner (crewTalk, item 324))
-          crewEcho(lang, said.slice(0, 2).join(lang === 'en' ? ', ' : '、'))
+          // (said back by the owner (crewTalk, item 324); item 1526: once they've sat and said it (SAY_SEATED), not as it's placed, as they walk in)
+          if (bar) { SAY_SEATED.lines.set(id, L().order(id, said)); SAY_SEATED.echo.set(id, said) }
+          else { onSay?.('guest', L().order(id, said), id); crewEcho(lang, said) }
         } else {
           onSay?.('guest', dear ? L().dear(id) : L().nothing(id), id)
           // (came in and found nothing they could have: a visit of its own, and not a happy one)
@@ -3032,7 +3036,14 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       const stars = taste >= 80 ? 5 : taste >= 65 ? 4 : taste >= 45 ? 3 : taste >= 25 ? 2 : 1
       window.setTimeout(() => {
         if (sick) SICK.add(g.id)
-        onSay?.('guest', sick ? L().sick(g.id, nameOfP(dish)) : L().verdict(g.id, nameOfP(dish), stars), g.id)
+        // (item 1526: off their stool just now (at the fridge, the toilet), what they think of it said as they're sat again, not from the toilet;
+        // and answered from the fire)
+        const line = sick ? L().sick(g.id, nameOfP(dish)) : L().verdict(g.id, nameOfP(dish), stars)
+        if (bar && !sick && SAY_SEATED.away(g.id) && !SAY_SEATED.lines.has(g.id)) { SAY_SEATED.lines.set(g.id, line); SAY_SEATED.praise.set(g.id, stars) }
+        else {
+          onSay?.('guest', line, g.id)
+          if (!sick) crewPraised(lang, stars, echoAfter(line, guestPace(g.id), guestBreath(g.id)))
+        }
         report()
       }, EAT_SECONDS * 1000)
       return

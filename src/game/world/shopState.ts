@@ -163,6 +163,13 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 /** each speaker's tag over their words (the owner's: every bubble says who): a staff member's id, 'owner', 'role:cashier' (whoever's at the
  * till) to their role and name (老闆 江老闆, 外場 小美…); App keeps it up to date with who's hired and the owner's name */
 export const SPEAKERS = keep(import.meta.hot, 'SPEAKERS', new Map<string, string>())
+/** (item 1526) who's at the till taking a payment (GuestBar3D's payWords, every frame of it: `until` a moment on): a customer up from their
+ * seat calling for the bill is answered by someone else */
+export const TILL_TALK = keep(import.meta.hot, 'TILL_TALK', { by: '', until: 0 })
+/** (item 1526) a customer saying something to one of the staff (the one paying, to the cashier; one come for their takeaway, to whoever has
+ * it): till when, by who they're saying it to (SPEAKERS' name, or their id); that one says nothing of their own meanwhile (game/money/payTalk's
+ * busyUntil) */
+export const HEARING = keep(import.meta.hot, 'HEARING', new Map<string, number>())
 /** each of the staff's job, by id (the shop's own server 'house-server' a server): who calls the welcome, who answers an order, who asks the
  * kitchen (shops/grill/crewTalk, item 372). App keeps it with SPEAKERS */
 export const CREW_ROLES = keep(import.meta.hot, 'CREW_ROLES', new Map<string, Role>())

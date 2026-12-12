@@ -22,6 +22,16 @@ const countOf = (names: string[]) => { const m = new Map<string, number>(); for 
 const spokenZh = (names: string[]) => countOf(names).map(([n, k]) => (k > 1 ? `${n}${'零一兩三四五六七八九'[k] ?? k}份` : n)).join('、')
 const spokenJa = (names: string[]) => countOf(names).map(([n, k]) => (k > 1 ? `${n}${k}つ` : n)).join('、')
 const spokenEn = (names: string[]) => countOf(names).map(([n, k]) => (k > 1 ? `${k} ${n}` : n)).join(', ')
+/** (item 1526) what the staff say back of an order (data/crewLines' CREW_ECHO): its first two dishes, each once, with how many when more
+ * than one, as the customer said it (two of the same had been said back 「X、X一份」); `one` the order one dish, one of it */
+export function echoOf(lang: Lang, said: readonly string[]): { dish: string; one: boolean } {
+  const keep = new Set(countOf([...said]).slice(0, 2).map(([n]) => n)), names = said.filter((n) => keep.has(n))
+  return { dish: (lang === 'zh' ? spokenZh : lang === 'ja' ? spokenJa : spokenEn)(names), one: said.length === 1 }
+}
+/** (item 1526) an exchange between two who came in together: a couple, or a grown-up with a child (Roasting's `partner`, `family`); who
+ * opens it (`by`: the child, the grown-up, or either), `eat` once their food's come (else waiting for it), the line and the answer */
+export type PairLine = { kind: 'couple' | 'family'; eat: boolean; by: 'kid' | 'grown' | 'either'; a: string; b: string }
+
 const ZH = {
   // 炭火與料理動作
   addCharcoal: '炭火有點弱了，補兩塊備長炭！',
@@ -158,7 +168,27 @@ const ZH = {
     '最後一口收工！差不多該結帳了。',
     '撐死我了……老闆，麻煩算一下！',
   ]),
-  payThanks: (_id: number, k: number) => pick(k, ['謝謝招待，很好吃！', 'ごちそうさまでした！', '吃得好飽，謝謝老闆！', '下次再來！']),
+  // (item 1526: the shop's in Taiwan: those here say their thanks in Chinese; ごちそうさまでした is the Japanese page's)
+  payThanks: (_id: number, k: number) => pick(k, ['謝謝招待，很好吃！', '老闆，今天也很好吃！', '吃得好飽，謝謝老闆！', '下次再來！']),
+  // (item 1526, the owner's 「客人的互動要更真實一點」: two who came in together, talking between themselves, one then the other)
+  pairTalk: [
+    { kind: 'couple', eat: false, by: 'either', a: '今天好累喔。', b: '那就多吃一點吧。' },
+    { kind: 'couple', eat: false, by: 'either', a: '這裡聞起來好香。', b: '聞得我更餓了。' },
+    { kind: 'couple', eat: false, by: 'either', a: '下次再一起來吧。', b: '好啊，說定了。' },
+    { kind: 'couple', eat: false, by: 'either', a: '你想喝什麼？', b: '先來杯啤酒吧。' },
+    { kind: 'couple', eat: false, by: 'either', a: '週末要去哪裡？', b: '去海邊走走吧。' },
+    { kind: 'couple', eat: true, by: 'either', a: '這個好好吃！', b: '真的，皮好脆。' },
+    { kind: 'couple', eat: true, by: 'either', a: '你吃吃看這個。', b: '嗯，好香！' },
+    { kind: 'couple', eat: true, by: 'either', a: '魚烤得剛剛好。', b: '師傅真厲害。' },
+    { kind: 'family', eat: false, by: 'kid', a: '好香喔，我好餓！', b: '再等一下就來了。' },
+    { kind: 'family', eat: false, by: 'kid', a: '我可以喝果汁嗎？', b: '吃完飯再說。' },
+    { kind: 'family', eat: false, by: 'kid', a: '那隻貓咪在動！', b: '那是招財貓喔。' },
+    { kind: 'family', eat: true, by: 'kid', a: '魚好好吃！', b: '小心魚刺喔。' },
+    { kind: 'family', eat: true, by: 'kid', a: '我還要吃！', b: '先把飯吃完。' },
+    { kind: 'family', eat: true, by: 'grown', a: '好吃嗎？', b: '超好吃的！' },
+  ] as readonly PairLine[],
+  /** (item 1526) their food come: hands together, a word before the chopsticks */
+  itadaki: (_id: number, k: number) => pick(k, ['開動了！', '我要開動囉！', '看起來好好吃，開動！']),
   // (by the game's hour (the owner's: "late at night, mind the road" at half past eight in the morning; item 372: and at six in the evening):
   // data/lines' partOfDay)
   // (item 1409: what it comes to is said once they've answered about their carrier; this, as they're off)
@@ -311,6 +341,23 @@ const JA: typeof ZH = {
     'もう食べられない……大将、お勘定！',
   ]),
   payThanks: (_id: number, k: number) => pick(k, ['ごちそうさまでした！', 'おいしかったです！', 'お腹いっぱい、ありがとう！', 'また来ます！']),
+  pairTalk: [
+    { kind: 'couple', eat: false, by: 'either', a: '今日は疲れたね。', b: 'じゃあ、たくさん食べよう。' },
+    { kind: 'couple', eat: false, by: 'either', a: 'いい匂いがするね。', b: 'お腹すいてきた。' },
+    { kind: 'couple', eat: false, by: 'either', a: 'また一緒に来ようね。', b: 'うん、約束ね。' },
+    { kind: 'couple', eat: false, by: 'either', a: '何飲む？', b: 'とりあえずビールかな。' },
+    { kind: 'couple', eat: false, by: 'either', a: '週末どこ行く？', b: '海でも行こうか。' },
+    { kind: 'couple', eat: true, by: 'either', a: 'これ、おいしい！', b: 'ほんと、皮がパリパリ。' },
+    { kind: 'couple', eat: true, by: 'either', a: 'これ食べてみて。', b: 'うん、いい香り！' },
+    { kind: 'couple', eat: true, by: 'either', a: '焼き加減ちょうどいいね。', b: '大将、さすがだね。' },
+    { kind: 'family', eat: false, by: 'kid', a: 'いい匂い、お腹すいた！', b: 'もうすぐ来るよ。' },
+    { kind: 'family', eat: false, by: 'kid', a: 'ジュース頼んでいい？', b: 'ご飯食べてからね。' },
+    { kind: 'family', eat: false, by: 'kid', a: 'あの猫、動いてる！', b: '招き猫だよ。' },
+    { kind: 'family', eat: true, by: 'kid', a: 'お魚おいしい！', b: '骨に気をつけてね。' },
+    { kind: 'family', eat: true, by: 'kid', a: 'もっと食べたい！', b: 'ご飯も食べてね。' },
+    { kind: 'family', eat: true, by: 'grown', a: 'おいしい？', b: 'すっごくおいしい！' },
+  ] as readonly PairLine[],
+  itadaki: (_id: number, k: number) => pick(k, ['いただきます！', 'いただきまーす！', 'おいしそう、いただきます！']),
   cashierThanks: (hour = 20) => `ありがとうございました。${({ morning: '良い一日を！', afternoon: 'お気をつけて！', evening: 'またお越しください！', late: '夜道、お気をつけて！' } as const)[partOfDay(hour)]}`,
   askCarrier: (_id, k) => pick(k, ['電子レシートはお使いですか？', 'レシートのバーコードはお持ちですか？', 'レシートはスマホに入れますか？']),
   carrierYes: (_id, k) => pick(k, ['はい、これで。', 'はい、お願いします。', 'スマホに入れてください。', 'バーコード、ここです。']),
@@ -458,6 +505,23 @@ const EN: typeof ZH = {
     'I can’t eat another thing… check, please!',
   ]),
   payThanks: (_id: number, k: number) => pick(k, ['Thanks, that was great!', 'Gochisousama!', 'So full, thank you!', 'We will be back!']),
+  pairTalk: [
+    { kind: 'couple', eat: false, by: 'either', a: "I'm so tired today.", b: "Then let's eat well." },
+    { kind: 'couple', eat: false, by: 'either', a: 'It smells so good in here.', b: "Now I'm starving." },
+    { kind: 'couple', eat: false, by: 'either', a: "Let's come here again.", b: "Deal, it's a promise." },
+    { kind: 'couple', eat: false, by: 'either', a: 'What are you drinking?', b: 'A beer to start.' },
+    { kind: 'couple', eat: false, by: 'either', a: 'Where to this weekend?', b: 'Maybe the beach.' },
+    { kind: 'couple', eat: true, by: 'either', a: 'This is so good!', b: "The skin's so crispy." },
+    { kind: 'couple', eat: true, by: 'either', a: 'Here, try this.', b: 'Mm, smells great!' },
+    { kind: 'couple', eat: true, by: 'either', a: 'Grilled just right.', b: "The chef's good." },
+    { kind: 'family', eat: false, by: 'kid', a: "It smells good, I'm hungry!", b: "It's coming soon." },
+    { kind: 'family', eat: false, by: 'kid', a: 'Can I get a juice?', b: 'After your rice.' },
+    { kind: 'family', eat: false, by: 'kid', a: "That cat's moving!", b: "It's a lucky cat." },
+    { kind: 'family', eat: true, by: 'kid', a: 'The fish is yummy!', b: 'Watch the bones.' },
+    { kind: 'family', eat: true, by: 'kid', a: 'I want more!', b: 'Eat your rice too.' },
+    { kind: 'family', eat: true, by: 'grown', a: 'Is it good?', b: 'Super good!' },
+  ] as readonly PairLine[],
+  itadaki: (_id: number, k: number) => pick(k, ["Let's eat!", 'Looks great, digging in!', 'Thanks for the food!']),
   cashierThanks: (hour = 20) => `Thank you for coming. ${({ morning: 'Have a good day!', afternoon: 'Take care!', evening: 'Enjoy your evening!', late: 'Safe home tonight!' } as const)[partOfDay(hour)]}`,
   askCarrier: (_id, k) => pick(k, ['Do you have an e-invoice barcode?', 'Invoice to your phone?', 'Is the invoice going on your phone?']),
   carrierYes: (_id, k) => pick(k, ['Yes, here.', 'Yes, please.', 'On my phone, thanks.', 'Here’s my barcode.']),

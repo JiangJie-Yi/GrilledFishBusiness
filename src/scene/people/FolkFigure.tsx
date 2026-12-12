@@ -6,6 +6,7 @@ import { HANDS_BUSY, coverOf, handsBusy, pastimeOf, readBeat, readingOf, READ_OU
 import { faceNow, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
 import { GAZE, LATE } from '@/game/world/shopState'
 import { GUEST_SAYING } from '@/game/world/speechPace'
+import { GASSHO_MS, gasshoOn } from '@/game/guests/pairTalk'
 /** (where one's looking at a thing in the room, worked out) */
 const GZ_P = new THREE.Vector3()
 /** how tall each shape stands in its own units, its copies sharing its position data (the key); and a vector for the world's scale on one */
@@ -192,6 +193,8 @@ const SHOULDER_R = new THREE.Vector3(-0.2, 0.6, 0.08)
 /** (items 1131, 1142) the left shoulder, for the left hand's reach as the right's; and where a basin has them wash, in the body's frame */
 const SHOULDER_L = new THREE.Vector3(0.2, 0.6, 0.08)
 const WASH_HANDS = new THREE.Vector3()
+/** (item 1526) the hands together before the chest for their food (開動了), palm to palm */
+const GASSHO_L = new THREE.Vector3(-0.02, 0.53, 0.3), GASSHO_R = new THREE.Vector3(0.02, 0.53, 0.3)
 const ARM = 0.42
 const ARM_MOST = 0.66
 const TIP_IN = (CHOP_LEN - CHOP_GRIP) * 0.93
@@ -1195,8 +1198,12 @@ function FolkWarmImpl() {
  */
 // (item 374: drawn again only when its own props change: what it does frame by frame it reads through its callbacks)
 export const FolkFigure = memo(FolkFigureImpl)
-function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = null, fade, pose, washAt, away, held, fit = 1, ground = false, seat = SEAT, plate, sip, drinkAt, heldShown, cup = false, bite, soup, soupAt, soupKey, fume, gear, gearScale = 1, reach: reachOut, reachAt, reachHand, heldAt, bow, nod, stoop, phoneOften = false, hat, pack }: {
+function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, gassho, mood = null, fade, pose, washAt, away, held, fit = 1, ground = false, seat = SEAT, plate, sip, drinkAt, heldShown, cup = false, bite, soup, soupAt, soupKey, fume, gear, gearScale = 1, reach: reachOut, reachAt, reachHand, heldAt, bow, nod, stoop, phoneOften = false, hat, pack }: {
   id: number; eating: boolean; walking: boolean; still?: () => boolean; clock?: { current: number }; talk?: number; mood?: Mood | null
+  /** (item 1526) the one they came with (Roasting's `partner`): they listen, turned to them, as that one says something */
+  partner?: number
+  /** (item 1526) when their hands go together for their food (ms, performance.now(); below 0 none): game/guests/pairTalk's GASSHO_MS of it */
+  gassho?: () => number
   fade?: () => number; slippers?: () => boolean; pose?: string; held?: ReactNode; fit?: number
   /** (pose 'Wash', items 1131, 1142) where the basin they wash at has them hold their hands, in the world: both to it, rubbing round each
    * other there, whatever their height, as far as an arm goes; none given, out in front at their own height (item 1080's) */
@@ -1507,6 +1514,18 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
     applyFade(fade?.() ?? 1)
     const o = outer.current
     if (!o) return
+    // (their own line being said just now (item 1099); item 1526: or the one they came with saying one to them, and they listen. Sat
+    // together, the two talk by turns (`turnTalk`: their sides are opposite, so one's quiet while the other's going), never both at once:
+    // their mouths had gone together all evening, nothing said)
+    const own = GUEST_SAYING.get(id), saying = !!own && own.until > performance.now()
+    const theirs = partner !== undefined ? GUEST_SAYING.get(partner) : undefined, hearing = !saying && !!theirs && theirs.until > performance.now()
+    const turnTalk = !!talk && talk * Math.sin(t * 0.9 + (Math.min(id, partner ?? id) % 7)) > 0.3
+    // (item 1526: their food come, their hands together for it a moment (`gk` through it), a small bow over them, before the chopsticks)
+    const gs = gassho?.() ?? -1, gk = gs >= 0 ? (performance.now() - gs) / GASSHO_MS : -1
+    const bowK = gk >= 0 && gk < 1 ? Math.sin(Math.min(1, gk / 0.9) * Math.PI) : 0
+    // (their phone or book put away for it, from the beat before (GASSHO_LEAD) on: a book had been held between their hands as they were put
+    // together, the shop's word of their food (FED) come a moment before they were drawn eating)
+    const praying = gasshoOn(gs, performance.now())
     // (up onto the stool's seat as they sit, down off it as they stand, over SIT_T: it was put there at once, a hop of 0.8 in a frame
     // (tests/e2e/_popguest.mjs found it); then a share of what was left each frame, which at double speed did seven tenths of it in the first
     // frame (item 242): now eased in and out over its time, whatever the frames, with a bob of the body (below) as they hop up or step down;
@@ -1570,8 +1589,8 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
     // the soup back while they are: HANDS_BUSY below))
     const soupK = !walking && soup ? soup() : -1
     const soupNow = soupK >= 0 && soupK < 1
-    const showPhone = (!walking || (settled && stoodFor.current > STAND_PHONE_S && !held)) && !eating && !talk && !pose && !gazing && !soupNow && idleNow === 'phone'
-    const showRead = !!reading && (!walking || (settled && stoodFor.current > STAND_PHONE_S && !held)) && !eating && !talk && !pose && !gazing && !soupNow && idleNow === 'read'
+    const showPhone = (!walking || (settled && stoodFor.current > STAND_PHONE_S && !held)) && !eating && !talk && !pose && !gazing && !soupNow && !praying && idleNow === 'phone'
+    const showRead = !!reading && (!walking || (settled && stoodFor.current > STAND_PHONE_S && !held)) && !eating && !talk && !pose && !gazing && !soupNow && !praying && idleNow === 'read'
     // (how tall they stand, for the dust a running child kicks up (DustPuffs' footDust: a grown-up customer never does, and it's never
     // asked of them): a child's measured once for each shape, its copies sharing it (item 374: every customer's skinned mesh was posed vertex
     // by vertex for it as they came in, three's bone sums for each vertex garbage, the most the shop made after the door's sound)
@@ -1648,10 +1667,11 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
     eatLean.current += ((eating && !walking ? leanWant.current : 0) - eatLean.current) * follow(dt, 4)
     // (item 1134: and a little bow of thanks, when asked (a takeaway's bag in hand): down, a beat, up)
     const thanks = thanksLean(bow?.() ?? 0)
-    b.rotation.x = walk * 0.08 + eatLean.current + phoneLean.current + thanks + (stoop?.() ?? 0)
+    b.rotation.x = walk * 0.08 + eatLean.current + phoneLean.current + thanks + (stoop?.() ?? 0) + 0.07 * bowK
     stance.tilt = b.rotation.x
     // (talking to the one they came with: turned toward them)
-    const turn = !walking && talk && !eating ? talk * 0.35 : 0
+    // (item 1526: further round while a word's said between them)
+    const turn = !walking && talk && !eating ? talk * (saying || hearing ? 0.55 : 0.35) : 0
     b.rotation.y += (turn - b.rotation.y) * follow(dt, 4)
     b.scale.y = 1 + (walking ? sk * STAND_BREATH : 0.008) * Math.sin(t * 1.7 + id) + squash + TILL_STRETCH * tillRise.current
     b.scale.x = b.scale.z = 1 - squash * 0.5
@@ -1712,10 +1732,17 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
           if (chewing) pitch += Math.sin(t * 11 + id) * 0.012
         }
         if (idleNow === 'chin' && !eating && !talk) { yaw *= 0.4; pitch = 0.06 }
-        if (talk && !eating) { yaw = talk * 0.25; pitch = 0.05 + Math.sin(t * 7 + id) * 0.05 * (Math.sin(t * 1.3 + id) > 0 ? 1 : 0) }
+        // (item 1526: turned further to them as a word's said between them; listening, a nod now and then; talking, the head going with it.
+        // Eating, a look round at them only)
+        if (talk && !eating) {
+          yaw = talk * (saying || hearing ? 0.4 : 0.25)
+          pitch = hearing ? 0.04 - 0.08 * Math.max(0, Math.sin(t * 3.4 + id)) ** 3 : 0.05 + Math.sin(t * 7 + id) * 0.05 * (saying || turnTalk ? 1 : 0)
+        } else if (talk && (saying || hearing)) yaw = talk * 0.3
         if (sipping && sipK > 0.36 && sipK < 0.72) { yaw *= 0.2; pitch = sipCup ? 0.12 : 0.28 }
         if (souping && soupK > 0.36 && soupK < 0.7) { yaw *= 0.2; pitch = 0.16 }
         if (pose === 'Wipe' && wipeFrom.current !== null && performance.now() - wipeFrom.current < WIPE_REACH_MS) { yaw *= 0.2; pitch = -0.42 }
+        // (item 1526: bowed a little over their hands, together for their food)
+        if (bowK > 0) { pitch = pitch * (1 - bowK) - 0.22 * bowK; yaw *= 1 - bowK }
         // (looking at a thing in the room as they speak of it (item 348, GAZE): their head turned to it as far as a neck goes, a little up)
         const gz = GAZE.get(id)
         if (gz && gz.until > performance.now() && !eating) {
@@ -1908,6 +1935,14 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
       // were at their phone, the screen never touched)
       // (item 1431: up with their bow of thanks, a takeaway's bag in it)
       if (held && !eating && !sipping && !pb && !rb) { if (heldAt) lp.copy(heldAt); else lp.set(-0.22, 0.34, 0.2); lp.y += BAG_OVER * thanks; lr = -0.3 }
+      // (item 1526: their food come, both hands together before the chest a moment (開動了), in from where they were and back to it; after the
+      // drink's place by their side (`held`, sat with one: the shop's word of their food (FED) ahead of their being drawn eating, the left hand
+      // was kept there, the right alone at their chest, 53 cm apart, tests/e2e/_gasshonum1526)
+      if (gk >= 0 && gk < 1) {
+        const w0 = Math.max(0, Math.min(1, gk / 0.2, (1 - gk) / 0.25)), w = w0 * w0 * (3 - 2 * w0)
+        lp.lerp(GASSHO_L, w); rp.lerp(GASSHO_R, w)
+        lr += (-1.45 - lr) * w; rr += (-1.45 - rr) * w
+      }
       // (item 1134: their right hand out before them for what's handed to them (a takeaway's bag over the till), and back)
       const rk = reachOut?.() ?? 0
       tillRiseWant.current = 0
@@ -2193,10 +2228,9 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
     const joy = mood === 'joy' || delighted
     // (a word of theirs up: said in phrases, a breath between (the mouth's syllables are the face's life's); and (item 1099) their own line
     // over their head as it's said, at their pace, the mouth still once it's out, as the staff's go with their words)
-    const own = GUEST_SAYING.get(id), saying = !!own && own.until > performance.now()
     // (item 1332: going over their word cards, mouthing the word to themselves as they look at it and as they look up from it to recall it)
     const murmur = !!rb && reading === 'cards' && ((rb.beat === 'read' && rb.k > 0.35) || rb.beat === 'up')
-    const talking = !eating && (saying || murmur || (!!talk && Math.sin(t * 1.3 + id) > -0.2))
+    const talking = !eating && (saying || murmur || (!!talk && !hearing && turnTalk))
     // (the deep night: some, sat with nothing to do, sleepy (item 368))
     const sleepy = calm && !eating && LATE.on && hash(id, 31) < 0.45
     // (getting cross, sat waiting: the mark by the head, the face, the steam (item 347); walked out angry, all of it)

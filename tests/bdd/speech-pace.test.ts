@@ -1,7 +1,9 @@
 import { expect } from 'vitest'
+import { echoOf } from '@/data/lines'
+import { CREW_ECHO } from '@/data/crewLines'
 import { feature, scenario } from './bdd'
 import {
-  CJK_PER_S, GUEST_SAYING, GUEST_VOICE, LATIN_PER_S, OWNER_PACE, PAUSE, READ_MS, START_MS, VOICES, WORN_PACE, crewBreath, crewPace, crewWord,
+  CJK_PER_S, ECHO_BEAT, GUEST_SAYING, GUEST_VOICE, LATIN_PER_S, OWNER_PACE, PAUSE, READ_MS, START_MS, VOICES, WORN_PACE, crewBreath, crewPace, crewWord, echoAfter,
   guestBreath, guestDone, guestPace, guestSays, holdFor, setVoices, staffVoice, typeTimes, typedMs, type Speaker,
 } from '@/game/world/speechPace'
 import { STAFF_TIRED } from '@/game/world/shopState'
@@ -215,5 +217,35 @@ feature('每個人說話的快慢照年齡與性格（第 1099 項）', () => {
       const v = (age: 'young' | 'old') => staffVoice({ id: 'bdd-1099-s', speed: 70, look: { female: false, age } })
       expect(v('young').rate).toBeGreaterThan(v('old').rate * 1.3)
     })
+  })
+})
+
+feature('老闆複誦點單要在客人說完之後（第 1526 項）', () => {
+  scenario('客人把點單說完、停一拍，老闆才複誦', ({ given, then, and }) => {
+    const line = '麻煩給我天婦羅、醬烤花生米血。'
+    let slow = 0, quick = 0
+    given(`客人說「${line}」，一位說得慢、一位說得快`, () => {
+      slow = echoAfter(line, 0.8, 1.3)
+      quick = echoAfter(line, 1.2, 0.8)
+    })
+    then('複誦在最後一個字說出來之後', () => {
+      expect(slow).toBeGreaterThan(typeTimes(line, 0.8, 1.3).at.at(-1)!)
+      expect(quick).toBeGreaterThan(typeTimes(line, 1.2, 0.8).at.at(-1)!)
+    })
+    and('說完之後再停一拍才複誦，不搶話', () => {
+      expect(slow - typedMs(line, 0.8, 1.3)).toBe(ECHO_BEAT)
+      expect(ECHO_BEAT).toBeGreaterThanOrEqual(300)
+    })
+    and('說得慢的人，老闆等得久一點', () => { expect(slow).toBeGreaterThan(quick) })
+  })
+  scenario('同一道菜點兩份，複誦說「兩份」，不會把菜名說兩次', ({ given, then, and }) => {
+    given('客人點了兩份烤雞肉串和一份味噌湯', () => {})
+    then('中文複誦「烤雞肉串兩份、味噌湯」', () => { expect(echoOf('zh', ['烤雞肉串', '烤雞肉串', '味噌湯'])).toEqual({ dish: '烤雞肉串兩份、味噌湯', one: false }) })
+    and('只點一道一份，才說「一份」', () => {
+      expect(echoOf('zh', ['玉子燒']).one).toBe(true)
+      expect(CREW_ECHO.zh[0](echoOf('zh', ['玉子燒']).dish, true)).toBe('玉子燒一份，好的！')
+      expect(CREW_ECHO.zh[0]('玉子燒、味噌湯', false)).toBe('玉子燒、味噌湯，好的！')
+    })
+    and('最多複誦兩道菜', () => { expect(echoOf('en', ['a', 'b', 'c', 'a']).dish).toBe('2 a, b') })
   })
 })

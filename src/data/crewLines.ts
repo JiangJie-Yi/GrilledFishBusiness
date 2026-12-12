@@ -22,10 +22,28 @@ export const CREW_THANKS: Pool = {
   en: ['Thank you!', 'Come again!', 'Thanks, take care!', 'Thank you, good night!'],
 }
 /** an order said back as it's taken (the dish's name put in) */
-export const CREW_ECHO: Record<Lang, readonly ((dish: string) => string)[]> = {
-  zh: [(d) => `${d}一份，好的！`, (d) => `好的～${d}！`, (d) => `${d}，馬上來！`],
-  ja: [(d) => `${d}一丁、はいよー！`, (d) => `${d}、喜んでー！`, (d) => `${d}入りまーす！`],
-  en: [(d) => `One ${d}, coming up!`, (d) => `${d}, you got it!`, (d) => `${d}, on its way!`],
+export const CREW_ECHO: Record<Lang, readonly ((dish: string, one: boolean) => string)[]> = {
+  // (item 1526: 「一份」 only for a single dish, one of it (data/lines' echoOf); two of them had been 「A、B一份」, two of one 「A、A一份」)
+  zh: [(d, one) => (one ? `${d}一份，好的！` : `${d}，好的！`), (d) => `好的～${d}！`, (d) => `${d}，馬上來！`],
+  ja: [(d, one) => (one ? `${d}一丁、はいよー！` : `${d}、はいよー！`), (d) => `${d}、喜んでー！`, (d) => `${d}入りまーす！`],
+  en: [(d, one) => (one ? `One ${d}, coming up!` : `${d}, coming up!`), (d) => `${d}, you got it!`, (d) => `${d}, on its way!`],
+}
+/** (item 1526, the owner's 「客人的互動要更真實一點」) a customer's word of praise for their dish, answered from the fire; one who didn't
+ * like it, sorry; one up to pay, answered from the till. Nobody had ever answered anything a customer said */
+export const CREW_PRAISED: Pool = {
+  zh: ['謝謝！', '謝謝您～', '太好了，謝謝！', '喜歡就好！'],
+  ja: ['ありがとうございます！', 'どうもー！', 'うれしいです！', 'ありがとうございまーす！'],
+  en: ['Thank you!', 'Glad you like it!', 'Thanks so much!', 'Happy to hear it!'],
+}
+export const CREW_SORRY: Pool = {
+  zh: ['不好意思！', '抱歉，下次會更好！'],
+  ja: ['申し訳ありません！', '失礼しました、次はもっと！'],
+  en: ['Sorry about that!', "Sorry, we'll do better!"],
+}
+export const CREW_PAYGO: Pool = {
+  zh: ['好的，這邊結帳～', '好的，請到櫃檯～', '來了，這邊請！'],
+  ja: ['はーい、お会計こちらへどうぞ！', 'お会計ですね、こちらへ！', 'はい、ただいま！'],
+  en: ['Sure, over here please!', 'Right this way to pay!', "Coming, I'll ring you up!"],
 }
 /** a dish called ready at the grill, answered from the floor (item 372) */
 export const CREW_ANSWER: Pool = {

@@ -44,6 +44,11 @@ export function typeTimes(text: string, pace = 1, breath = 1): { at: number[]; e
 }
 /** how long `text` takes to say at `pace`, breathing `breath` (ms from its going up) */
 export const typedMs = (text: string, pace = 1, breath = 1) => typeTimes(text, pace, breath).end
+/** (item 1526, the owner's 「客人的互動要更真實一點」) how long after a customer's order goes up over them it's said back by the one taking it (ms):
+ * once they've said it all, and a beat to have heard it. It was said back as it was placed, as they walked in from the door or the bench, seconds
+ * before they sat and said it (tests/e2e/_guest1526.mjs: the owner's echo 4.3 s ahead of the customer's own order) */
+export const ECHO_BEAT = 450
+export const echoAfter = (text: string, pace = 1, breath = 1) => typedMs(text, pace, breath) + ECHO_BEAT
 /** how long a line's up: `hold`, as it was asked for, or longer, till it's said and read */
 export const holdFor = (text: string, hold: number, pace = 1, breath = 1) => Math.max(hold, typedMs(text, pace, breath) + READ_MS)
 

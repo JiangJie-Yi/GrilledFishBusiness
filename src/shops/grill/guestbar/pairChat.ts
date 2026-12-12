@@ -1,0 +1,56 @@
+import { kindOf } from '@/data/guests'
+import type { PairLine } from '@/data/lines'
+import { newPairChat, opener, pairDue, pairOpened, pairReply, pickPair, type PairChat } from '@/game/guests/pairTalk'
+import { GUEST_SAYING, guestBreath, guestPace } from '@/game/world/speechPace'
+import type { GuestView } from '@/game/types'
+
+/** (the shown customer's part this needs: who, and what they're doing) */
+type Sat = { id: number; phase: string }
+
+/** (item 1526) whether `id` is saying something just now (a line over them) */
+const saying = (id: number, nowMs: number) => (GUEST_SAYING.get(id)?.until ?? 0) > nowMs
+const find = <T extends { id: number }>(l: readonly T[], id: number) => { for (let i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return undefined }
+
+/**
+ * (item 1526, the owner's 「客人的互動要更真實一點」) each pair who came in together, this frame (game/guests/pairTalk): sat side by side, one
+ * of them opens an exchange when it's due, neither saying anything else; the other answers once it's been said and heard, if they're still
+ * sat. `chats` keeps each pair's, by the lower of their ids, let go as they leave. `clockS` the shop's game seconds, `nowMs` performance.now()
+ */
+export function pairChatFrame(chats: Map<number, PairChat>, shown: readonly Sat[], guests: readonly GuestView[], lines: readonly PairLine[],
+  clockS: number, nowMs: number, say: (id: number, text: string) => void) {
+  for (let i = 0; i < guests.length; i++) {
+    const g = guests[i]
+    if (g.partner === undefined || g.id > g.partner) continue
+    const o = find(guests, g.partner), a = find(shown, g.id), b = find(shown, g.partner)
+    const bothSat = !!o && a?.phase === 'sit' && b?.phase === 'sit'
+    let c = chats.get(g.id)
+    if (!c) {
+      if (!bothSat) continue
+      c = newPairChat(clockS, Math.random())
+      chats.set(g.id, c)
+    }
+    // (the answer: once it's been said and heard, from them still sat and saying nothing else; let go if it can't be said for a while)
+    if (c.reply) {
+      const by = c.reply.id === g.id ? a : b, other = c.reply.id === g.id ? g.partner : g.id
+      // (one about waiting for their food let go once it's come: 「再等一下就來了」 had come as the child said 開動了; nor said over the other's
+      // next word, 開動了 or a word to the staff)
+      const stale = lines[c.last]?.eat === false && (g.state === 'eating' || o?.state === 'eating')
+      const turn = stale ? 'drop' : pairReply(c, nowMs, by?.phase === 'sit' && !saying(c.reply.id, nowMs) && !saying(other, nowMs))
+      if (turn === 'say') say(c.reply.id, c.reply.text)
+      if (turn === 'say' || turn === 'drop') c.reply = undefined
+      continue
+    }
+    if (!bothSat || !o || !pairDue(c, clockS) || saying(g.id, nowMs) || saying(o.id, nowMs)) continue
+    if (g.state === 'angry' || o.state === 'angry' || g.state === 'done' || o.state === 'done') continue
+    // (about their food once either has had theirs come; a child's the kind 'kid')
+    const eat = g.state === 'eating' || o.state === 'eating'
+    const k = pickPair(lines, !!(g.family || o.family), eat, c.last, Math.random())
+    if (k < 0) continue
+    const l = lines[k]
+    const by = opener(l.by, g.id, o.id, kindOf(g.id).kind === 'kid', kindOf(o.id).kind === 'kid', Math.random()), other = by === g.id ? o.id : g.id
+    say(by, l.a)
+    pairOpened(c, k, l.a, other, l.b, clockS, nowMs, Math.random(), guestPace(by), guestBreath(by))
+  }
+  // (pairs gone from the bar: theirs let go)
+  if (chats.size) for (const id of chats.keys()) if (!find(shown, id)) chats.delete(id)
+}

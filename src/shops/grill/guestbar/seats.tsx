@@ -88,6 +88,13 @@ export type Shown = { payK?: number;
   /** (leaving) how long they've stood in the queue for the till, or for the genkan's step; what's been said on the way out (getting up,
    * paying, thanks) */
   hold?: number; said?: number
+  /** (item 1526) when what was last said at the till for them is out and heard (ms): the next line waits for it (game/money/payTalk) */
+  talkFree?: number
+  /** (item 1526) their food come, when their hands go together for it (ms, performance.now(): game/guests/pairTalk's saysItadaki); -1 they
+   * don't; unset, not yet come */
+  gassho?: number
+  /** (item 1526) when their food was first seen come (ms), and whether their 開動了 has been said */
+  fedAt?: number; gasshoSaid?: boolean
   /** (coming in) how long they've waited for the genkan's step, someone else on it (item 414) */
   stepHold?: number
   /** (item 1431) held where they are this frame, in line or at the door: the next one's time goes into those (game/guests/genkanStep's holdOn) */
