@@ -6,8 +6,8 @@ import { puffBurst } from './angerPuffs'
 /**
  * What the staff feel, over their heads (item 381, the owner's 「員工也得有情緒」; game/crewMood says what): drawn emotes, each a sticker, bold
  * and simple to read from across the room (item 379: chunky, a thick white edge, a dark line, a strong colour): a "!" startled, the anger
- * mark (four veins), blush lines shy, a sparkle glad, the gloom lines worn out, a sweat drop pressed, a note humming. Not characters (the
- * owner's rule 13): shapes. Sprites facing the camera, over everything as an emote is (depthTest off, as the customers' anger mark, item
+ * mark (four veins), blush lines shy, a sparkle glad, the gloom lines worn out, a sweat drop pressed, a note humming, a Z and a z dozing
+ * (item 1551). Not characters (the owner's rule 13): shapes (the Zs drawn as outlines, as the rest). Sprites facing the camera, over everything as an emote is (depthTest off, as the customers' anger mark, item
  * 347); one material each for the shop, made at load, their one program with them (warmLater).
  */
 type Kind = Exclude<CrewEmote, 'none'>
@@ -49,6 +49,13 @@ function lines(paths: (g: CanvasRenderingContext2D) => void, col: string, w: num
   }
   return g
 }
+/** (item 1551) a Z's outline in an 80 by 90 box, at (x, y), `k` times its size: the bars and the stroke between them as one shape */
+const Z_PTS = [[0, 0], [80, 0], [80, 17], [27, 73], [80, 73], [80, 90], [0, 90], [0, 73], [53, 17], [0, 17]] as const
+const zAt = (g: CanvasRenderingContext2D, x: number, y: number, k: number) => {
+  Z_PTS.forEach(([px, py], i) => (i ? g.lineTo(x + px * k, y + py * k) : g.moveTo(x + px * k, y + py * k)))
+  g.closePath()
+}
+const DOZE_BLUE = '#5b8def'
 const TEX: Record<Kind, THREE.Texture | null> = {
   // (startled: a tapering bar and its dot)
   alarm: done(sticker((g) => {
@@ -101,6 +108,8 @@ const TEX: Record<Kind, THREE.Texture | null> = {
     g.moveTo(67, 92); g.lineTo(67, 18); g.lineTo(77, 18)
     g.quadraticCurveTo(80, 40, 102, 50); g.quadraticCurveTo(84, 48, 77, 36); g.lineTo(77, 92); g.closePath()
   }, '#7a3fb0')),
+  // (dozing, item 1551: a big Z and a small z by it, a sleepy blue)
+  doze: done(sticker((g) => { zAt(g, 12, 42, 0.85); zAt(g, 82, 10, 0.45) }, DOZE_BLUE)),
 }
 const MAT = Object.fromEntries((Object.keys(TEX) as Kind[]).map((k) => [k, new THREE.SpriteMaterial({ map: TEX[k], transparent: true, depthWrite: false, depthTest: false })])) as Record<Kind, THREE.SpriteMaterial>
 /**
@@ -120,6 +129,8 @@ const GLOOM_MAT = Array.from({ length: GLOOM_FRAMES }, (_, i) => new THREE.Sprit
   }, '#6a62a8', 9)),
   transparent: true, depthWrite: false, depthTest: false,
 }))
+/** (item 1551) the little z's rising off one dozing, one after another (a single z, its own sticker) */
+const ZZ_MAT = new THREE.SpriteMaterial({ map: done(sticker((g) => zAt(g, 16, 10, 1.2), DOZE_BLUE)), transparent: true, depthWrite: false, depthTest: false })
 // (steam off the top when cross: bursts of cartoon puffs, a customer's alike (scene/angerPuffs, item 534); they were soft white dots)
 if (typeof document !== 'undefined') { const g = new THREE.Group(); g.add(new THREE.Sprite(MAT.alarm)); warmLater(g) }
 
@@ -141,13 +152,12 @@ export function emotePicture(kind: Exclude<CrewEmote, 'none'>): string {
  * showing now and its little bits (the sweat flying off, the sparkles round, the steam). `update` each frame: what shows (game/crewMood's
  * emote), how strongly (0..1), the time (s)
  */
-export function makeEmote(top: number, side: number): Emote {
+export function makeEmote(top: number, side: number, size = top * 0.24): Emote {
   const g = new THREE.Group()
   g.name = 'crew-emote'
   const main = new THREE.Sprite(MAT.alarm)
   main.renderOrder = 21
   const bits = [0, 1, 2].map(() => { const s = new THREE.Sprite(MAT.sweat); s.renderOrder = 21; return s })
-  const size = top * 0.24
   // (the steam's puffs, from just over the head's top, as big and as far as a customer's for an emote this size)
   const steam = puffBurst(7, top + 0.02, size / 0.3, size / 0.3)
   g.add(main, ...bits, ...steam.sprites)
@@ -229,6 +239,18 @@ export function makeEmote(top: number, side: number): Emote {
         main.scale.setScalar(s * Math.min(1, 4 * (1 - q)) * Math.min(1, q * 6 + 0.2))
         break
       }
+      case 'doze':
+        // (item 1551: the Zz by the head's top, breathing slowly with them; two little z's rising off it in turn, drifting out and fading)
+        main.position.set(side * 0.6, top + size * 0.35 + 0.012 * Math.sin(t * 1.6), 0)
+        main.scale.setScalar(s * (1 + 0.07 * Math.sin(t * 1.6)))
+        bits.slice(0, 2).forEach((b, i) => {
+          b.material = ZZ_MAT
+          const q = (t * 0.45 + i * 0.5) % 1
+          b.visible = k >= 1
+          b.position.set(side * (0.9 + 0.5 * q) + 0.03 * Math.sin(q * 7), top + size * (0.7 + 1.1 * q), 0)
+          b.scale.setScalar(size * 0.42 * (0.7 + 0.5 * q) * Math.min(1, q * 5) * Math.min(1, (1 - q) * 3))
+        })
+        break
     }
   }
   return { g, main, update }

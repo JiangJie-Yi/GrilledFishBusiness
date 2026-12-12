@@ -18,6 +18,8 @@
  *   another now and then while it lasts, between them only their hurry
  * - note (getting on well and not pressed): now and then humming, a note over them
  * - a sigh (cold with the owner, not pressed): now and then the gloom lines, a moment
+ * - (item 1551) nodding off where they stand (worn out and left to themselves: game/staff/doze): the doze mark (a Z and a z, more rising
+ *   off them) over all the rest; woken, the "!" as they start, then (caught at it) the blush lines, a moment, as they hurry back to it
  *
  * Each at something (item 1118, the owner's 「同時會有很多員工都有表情冒出是什時候? 通常應該會有針對的人、事、物。」, a shot of five of
  * the staff sweating at once): the shop's load came over them all the same frame, a burst of sweat over every head together, the cashier's
@@ -28,7 +30,7 @@
  */
 import type { Role } from '@/data/staff'
 
-export type CrewEmote = 'none' | 'alarm' | 'anger' | 'shy' | 'sparkle' | 'gloom' | 'sweat' | 'note'
+export type CrewEmote = 'none' | 'alarm' | 'anger' | 'shy' | 'sparkle' | 'gloom' | 'sweat' | 'note' | 'doze'
 
 export type CrewFeel = 'shy' | 'happy' | 'mad' | 'proud' | 'surprised'
 
@@ -50,6 +52,9 @@ export type CrewMoodIn = {
   feel?: { face: CrewFeel; until: number }
   /** (item 1118) how many of the others are sweating just now, for whatever (StaffFigure keeps them) */
   crowd?: number
+  /** (item 1551) asleep on their feet, starting awake, or caught at it a moment after (game/staff/doze's phase; one come to of themselves
+   * not caught: none) */
+  doze?: 'doze' | 'startle' | 'sheepish'
 }
 
 /** what they carry from one frame to the next: whether they're feeling pressed (and since when the load's been up), their next hum or sigh;
@@ -153,6 +158,10 @@ export function crewMood(s: CrewMoodState, i: CrewMoodIn, seed: number): CrewMoo
   if (s.pressed || i.tired || urged) s.spell = 'none'
 
   const out: CrewMoodOut = { emote: 'none', level: 0, slump: i.tired ? 1 : 0, bounce: 0, hurry: s.pressed || urged ? 1 : 0 }
+  // (item 1551: a nap over everything else; the start and the blush after it over everything but a complaint just heard)
+  if (i.doze === 'doze') return { emote: 'doze', level: 1, slump: 1, bounce: 0, hurry: 0 }
+  if (i.doze === 'startle') return { ...out, emote: 'alarm', level: 1, slump: 0 }
+  if (i.doze === 'sheepish' && !(sinceRush >= 0 && sinceRush < ALARM_MS)) return { ...out, emote: 'shy', level: 0.8, slump: 0, hurry: 1 }
   if ((sinceRush >= 0 && sinceRush < ALARM_MS) || feel?.face === 'surprised') return { ...out, emote: 'alarm', level: 1 }
   if (feel?.face === 'mad') return { ...out, emote: 'anger', level: Math.max(0.6, left) }
   // (cold with the owner and pressed hard: cross with it, the anger mark, a little)
