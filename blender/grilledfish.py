@@ -1344,23 +1344,24 @@ def forked_tail(length, height, peduncle):
     return pts
 
 
-# body proportions per species: half-length, half-width, half-depth, how pointed the snout is, tail size
+# body proportions per species: half-length, half-width, half-depth, how pointed the snout is, tail size; `plump`: how much thicker through
+# (its width) and deeper (its depth) it's drawn than that (item 1556, below)
 SPECIES = {
-    "ayu": dict(length=0.3, width=0.055, depth=0.085, snout=0.6, tail=(0.12, 0.085), body="fish", fin="salt"),
-    "saury": dict(length=0.42, width=0.032, depth=0.05, snout=1.2, tail=(0.09, 0.06), body="saury", fin="salt"),
-    "mackerel": dict(length=0.34, width=0.06, depth=0.08, snout=0.8, tail=(0.12, 0.09), body="mackerel", fin="salt"),
+    "ayu": dict(length=0.3, width=0.055, depth=0.085, snout=0.6, tail=(0.12, 0.085), body="fish", fin="salt", plump=(1.55, 1.08)),
+    "saury": dict(length=0.42, width=0.032, depth=0.05, snout=1.2, tail=(0.09, 0.06), body="saury", fin="salt", plump=(1.75, 1.15)),
+    "mackerel": dict(length=0.34, width=0.06, depth=0.08, snout=0.8, tail=(0.12, 0.09), body="mackerel", fin="salt", plump=(1.45, 1.08)),
     # horse mackerel: a torpedo with big eyes and the bony scutes (ぜいご) along the rear of its lateral line
     "aji": dict(length=0.27, width=0.045, depth=0.07, snout=0.75, tail=(0.11, 0.085), body="aji", fin="salt", eye=1.35,
-                scutes=True),
+                scutes=True, plump=(1.5, 1.08)),
     # sardine: small and slim, grilled whole without being opened
     "iwashi": dict(length=0.2, width=0.032, depth=0.048, snout=0.75, tail=(0.075, 0.055), body="iwashi", fin="salt",
-                   eye=1.2, opened=False),
+                   eye=1.2, opened=False, plump=(1.6, 1.1)),
     # shishamo: little, straight, its belly round with roe
     "shishamo": dict(length=0.085, width=0.018, depth=0.026, snout=0.6, tail=(0.03, 0.024), body="shishamo", fin="salt",
-                     eye=0.9, opened=False, belly=0.4, wave=0.25),
-    # blackthroat seaperch: deep-bodied, blunt-headed, its eyes very large
+                     eye=0.9, opened=False, belly=0.4, wave=0.25, plump=(1.75, 1.12)),
+    # blackthroat seaperch: deep-bodied, blunt-headed, its eyes very large (no deeper: its fins spread are the long plate's width already)
     "nodoguro": dict(length=0.25, width=0.06, depth=0.11, snout=0.35, tail=(0.1, 0.095), body="nodoguro", fin="salt",
-                     eye=1.7),
+                     eye=1.7, plump=(1.45, 1.0)),
 }
 
 
@@ -1421,6 +1422,12 @@ def fish(species="ayu"):
     dorsal standing in a ragged crest of spines, the pectorals fanned out behind the gills, a small pelvic and anal fin, the tail spread."""
     sp = SPECIES[species]
     L, W, D = sp["length"], sp["width"], sp["depth"]
+    # (item 1556, the owner's 「食物看起來都太瘦小，我要在3D上看起來很飽滿好吃」: a fish true to life is flat-sided, two thirds as thick
+    # through as it is deep, and lying served on its side it was 2 cm high on its plate (a saury 28 by 4.8 by 2.0 cm, tests/e2e/_food1556.mjs):
+    # a sliver from the customer's seat. Drawn as a cartoon draws a grilled fish, fat in the body, its section nearly round; as long as it
+    # was, so its plate's room (game/service/plateSize's SERVED_LEN) is as it was; its fins, eyes, gills and scutes follow its new size)
+    W *= sp.get("plump", (1.0, 1.0))[0]
+    D *= sp.get("plump", (1.0, 1.0))[1]
     bend = lambda x: 0.006 * math.sin(x * math.pi / L)        # noqa: E731  a little sideways sway
     sway = sp.get("wave", 1.0) * 0.32
     wave = lambda x: 0.95 * D * sway * math.sin(x * math.pi / L)      # noqa: E731  the gentle curve, seen from the side
@@ -1572,7 +1579,9 @@ def fillet(name, length, height, thick, flesh, skin, skin_w=0.012):
         x, y, z = v.co
         zn = (z + 1) / 2                               # 0 belly .. 1 back
         v.co.x = x * length * (0.86 + 0.14 * zn) + 0.02 * length * math.sin(z * 1.4)
-        v.co.y = y * thick * (0.6 + 0.4 * zn) * (1 - 0.18 * x * x)
+        # (item 1556: plump, not a slab: the belly edge three quarters as thick as the back (three fifths before), and each broad face
+        # swelling out in its middle, a cushion of flesh, as a thick cut does once it's grilled)
+        v.co.y = y * thick * (0.75 + 0.25 * zn) * (1 - 0.18 * x * x) * (1 + 0.16 * (1 - x * x) * (1 - z * z))
         v.co.z = z * height + 0.04 * height * math.cos(x * 1.6)
     bm.to_mesh(o.data)
     bm.free()
@@ -1619,7 +1628,8 @@ def hokke_open():
     finish(o, "HokkeOpen", M["hokke"])
     o.data.materials.append(M["hokke_skin"])
     sm = o.modifiers.new("Solidify", "SOLIDIFY")
-    sm.thickness = 0.022
+    # (item 1556: half again as thick, the flesh a plump opened fish's, not a board: 2.2 cm before, a cm high on its plate)
+    sm.thickness = 0.034
     sm.offset = -1                       # (the flesh face stays outermost; the thickness goes in)
     sm.material_offset = 1
     sm.material_offset_rim = 1
@@ -1692,7 +1702,8 @@ def shiitake_halves():
         # threaded on alternately, so a cut face shows from either side of the fire
         face = -1 if n % 2 == 0 else 1
         x += rx
-        hc = rx * random.uniform(0.62, 0.75)          # cap height
+        # (cap height; item 1556: a fat domed cap, a quarter again as tall (0.62 to 0.75 of its radius before))
+        hc = rx * random.uniform(0.62, 0.75) * 1.25
         zc = -hc * 0.35                                # the stick crosses through the lower cap
         sw = rx * random.uniform(0.3, 0.38)            # stem half-width
         sl = rx * random.uniform(0.8, 1.0)             # stem length below the cap
@@ -1824,7 +1835,8 @@ def scallops():
     parts = []
     for x in (-0.12, 0.0, 0.12):
         rr = random.uniform(0.046, 0.054)
-        bpy.ops.mesh.primitive_cylinder_add(vertices=14, radius=rr, depth=rr * 1.25, location=(x, 0, 0),
+        # (item 1556: a plump scallop stands tall (1.25 its radius before), its top rounded off more)
+        bpy.ops.mesh.primitive_cylinder_add(vertices=14, radius=rr, depth=rr * 1.45, location=(x, 0, 0),
                                             rotation=(math.radians(90), 0, 0))
         o = active()
         bm = bmesh.new()
@@ -1835,7 +1847,7 @@ def scallops():
         bm.to_mesh(o.data)
         bm.free()
         cyl_uv(o)
-        bevel(o, rr * 0.28, 2, angle=False)
+        bevel(o, rr * 0.33, 2, angle=False)
         parts.append(finish(o, "Scallop", M["scallop"]))
     return parts
 
@@ -1846,9 +1858,10 @@ def asparagus():
     each like the real thing: a slightly bowed stalk, thicker and paler toward its cut end, small pointed bracts
     up its length, and a tight bud of overlapping scales at the tip."""
     parts = []
-    for i in range(5):
-        x = (i - 2) * 0.038
-        r = random.uniform(0.011, 0.014)
+    # (item 1556, 「食物看起來都太瘦小」: four fat spears, as wide a raft as the five thin ones were (0.011 to 0.014 round, 3.8 cm apart))
+    for i in range(4):
+        x = (i - 1.5) * 0.047
+        r = random.uniform(0.0155, 0.0185)
         length = random.uniform(0.23, 0.28)
         y0 = -0.11 + random.uniform(-0.015, 0.015)
         bow = random.uniform(-0.01, 0.01)
@@ -1897,8 +1910,10 @@ def onigiri():
         a = 2 * math.pi * i / OG
         r = 0.1 * (1 + 0.16 * math.cos(3 * a))      # soft triangle
         pts.append((r * math.cos(a), r * math.sin(a)))
-    ring_f = [bm.verts.new((x, -0.035, z)) for x, z in pts]
-    ring_b = [bm.verts.new((x, 0.035, z)) for x, z in pts]
+    # (item 1556: 9 cm thick (7): a plump rice ball, not a biscuit; its edges rounded 2 cm as they were: the bevel's every edge, the ring's
+    # sides too, 1.8 to 2.4 cm apart round it, so a wider one is clamped short and folds a dozen triangles flat)
+    ring_f = [bm.verts.new((x, -0.045, z)) for x, z in pts]
+    ring_b = [bm.verts.new((x, 0.045, z)) for x, z in pts]
     for i in range(OG):
         j = (i + 1) % OG
         bm.faces.new((ring_f[i], ring_f[j], ring_b[j], ring_b[i]))
@@ -1927,7 +1942,7 @@ def onigiri():
     # x ≈ -0.084, so the nori band wraps across that bottom edge, square to it and centred on the rice
     bpy.ops.mesh.primitive_cube_add(size=1, location=(-0.062, 0, 0))
     n = active()
-    n.scale = (0.05, 0.084, 0.15)
+    n.scale = (0.05, 0.104, 0.15)
     return [rice, finish(n, "Nori", M["nori"], smooth_shade=False)]
 
 
@@ -2197,9 +2212,10 @@ def yakitori():
     parts = []
     for i, x in enumerate((-0.14, -0.07, 0.0, 0.07, 0.14)):
         if i % 2 == 0:
-            parts.append(rounded_box("Chicken", (0.06, 0.055, 0.05), M["chicken"], (x, 0, 0), 0.018))
+            # (item 1556: plump chunks, rounder (6 by 5.5 by 5 cm and a 1.8 cm round before), the leek between them fuller)
+            parts.append(rounded_box("Chicken", (0.066, 0.065, 0.062), M["chicken"], (x, 0, 0), 0.024))
         else:
-            bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=0.02, depth=0.04, location=(x, 0, 0),
+            bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=0.025, depth=0.05, location=(x, 0, 0),
                                                 rotation=(math.radians(90), 0, 0))
             parts.append(finish(active(), "Leek", M["leek"]))
     return parts
@@ -2209,7 +2225,8 @@ def pork_belly():
     """Three folded slices of pork belly, fat and meat in layers."""
     parts = []
     for x in (-0.11, 0.0, 0.11):
-        parts.append(rounded_box("Pork", (0.07, 0.09, 0.025), M["pork"], (x, 0, 0), 0.01))
+        # (item 1556: folded thick as a butabara skewer's are, a chunk, not a slice seen edge on (2.5 cm across the row before))
+        parts.append(rounded_box("Pork", (0.07, 0.085, 0.052), M["pork"], (x, 0, 0), 0.017))
     return parts
 
 
@@ -2261,8 +2278,9 @@ def squid():
         vtx.co = Vector((oz, oy, -ox))                    # poles along the stick, like the fish
         t = (vtx.co.x + 1) / 2                            # 0 head end .. 1 tip
         k = math.sin(math.pi * min(1.0, t * 1.6 + 0.12) / 2) ** 0.4 * (1 - 0.82 * t ** 2.2)
-        vtx.co.y *= 0.032 * k                             # a flattened tube
-        vtx.co.z *= 0.046 * k
+        # (a flattened tube; item 1556: fuller, a plump grilled squid's mantle, 0.032 by 0.046 before)
+        vtx.co.y *= 0.043 * k
+        vtx.co.z *= 0.05 * k
         vtx.co.x = vtx.co.x * 0.16 + 0.06
     me = bpy.data.meshes.new("SquidBody")
     bm.to_mesh(me)
@@ -2276,10 +2294,11 @@ def squid():
     # the head, a little narrower than the mantle's open end, with an eye on each side
     bpy.ops.mesh.primitive_uv_sphere_add(radius=1, segments=8, ring_count=5, location=(-0.115, 0, 0))
     head = active()
-    head.scale = (0.03, 0.026, 0.032)
+    # (item 1556: fuller with the mantle, its eyes out with its sides; (0.03, 0.026, 0.032) and 0.024 before)
+    head.scale = (0.03, 0.031, 0.034)
     parts.append(finish(head, "SquidHead", M["squid"]))
     for side in (-1, 1):
-        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.008, segments=6, ring_count=4, location=(-0.11, side * 0.024, 0.008))
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.008, segments=6, ring_count=4, location=(-0.11, side * 0.0285, 0.008))
         parts.append(finish(active(), "SquidEye", M["pupil"]))
     # arms fanning down from the head, curling at the ends; the two long feeding tentacles reach further
     for i in range(10):
@@ -2307,7 +2326,8 @@ M["pepper_in"] = pbr("PepperInside", (0.74, 0.86, 0.52), rough=0.5)
 def pepper_chunk(x, w, h, R, turn, tilt):
     """A cut square of green pepper wall: curved like the pepper it came from, glossy green outside and pale
     inside, with the cut edges showing its thickness. The skewer goes straight through the wall (local X)."""
-    th = 0.007
+    # (item 1556: a pepper's wall drawn thick, 1.2 cm: at 7 mm the chunks read as paper, 「食物看起來都太瘦小」)
+    th = 0.012
     span = w / R / 2
     nu, nv = 5, 3                                      # (8 by 5 before (item 536))
     bm = bmesh.new()
@@ -2353,15 +2373,59 @@ def pepper_chunk(x, w, h, R, turn, tilt):
 
 @keeps_draws(1150)
 def shishito():
-    """Green pepper cut into chunks, threaded on one after another, each a different size and set at its own
-    angle on the stick."""
+    """(item 1556) Whole shishito, the way they're grilled: four plump little peppers across the stick, threaded through their middles and
+    pointing down and up by turns; each creased along its length, fullest just below its shoulder and easing to a blunt rounded tip that
+    bends a little to one side, its dark green cap and its stalk cut short at the top (each one mesh, two materials). (Cut chunks of pepper
+    wall before: seen on the plate, curls of paper, 「食物看起來都太瘦小」; whole is how they're grilled, and how its picture draws it.)"""
     parts = []
-    x = -0.16
-    while x < 0.16:
-        w = random.uniform(0.07, 0.1)
-        parts.append(pepper_chunk(x, w, random.uniform(0.065, 0.09), random.uniform(0.05, 0.075),
-                                  random.choice((-1, 1)) * random.uniform(1.0, 1.3), random.uniform(-0.5, 0.5)))
-        x += random.uniform(0.06, 0.08)
+    seg = 8
+    for i, x in enumerate((-0.18, -0.06, 0.06, 0.18)):
+        # (chubby, 19 to 22 cm long here (the okra's 25 to 30); at 25 to 29 the four of them were wider than the long plate, and served smaller)
+        L = random.uniform(0.19, 0.22)
+        r0 = random.uniform(0.042, 0.048)
+        curl = random.choice((-1, 1)) * random.uniform(0.02, 0.04)
+        ph = random.uniform(0.0, 2 * math.pi)
+        z0 = -L / 2
+        # (its rings from the stalk's cut end down to the tip: radius, height, its band's material from the ring before (1 the cap and
+        # stalk), how far along the pod (None: not the pod), how far its stalk bends)
+        rows = [(0.007, z0 - 0.05, 1, None, 0.008), (0.0105, z0 - 0.012, 1, None, 0.0), (0.52 * r0, z0 - 0.007, 1, None, 0.0)]
+        for t in (0.0, 0.1, 0.27, 0.46, 0.65, 0.82, 0.94, 1.0):
+            r = r0 * (0.74 + 0.26 * math.sin(math.pi / 2 * t / 0.12)) if t <= 0.12 else r0 * (1 - 0.58 * ((t - 0.12) / 0.88) ** 1.8)
+            rows.append((r * (0.6 if t == 1.0 else 1.0), z0 + t * L, 1 if t <= 0.1 else 0, t, 0.0))
+        bm = bmesh.new()
+        uvl = bm.loops.layers.uv.new()
+        grid = []
+        for r, z, _m, t, bend in rows:
+            ring = []
+            for j in range(seg):
+                a = 2 * math.pi * j / seg
+                rr = r if t is None else r * (1 + 0.08 * math.cos(3 * a + ph + 2.5 * t) * math.sin(math.pi * min(1.0, t * 1.1)))
+                xo = bend if t is None else curl * t * t
+                ring.append(bm.verts.new((rr * math.cos(a) + xo, rr * math.sin(a), z)))
+            grid.append(ring)
+        for k in range(len(rows) - 1):
+            for j in range(seg):
+                jn = (j + 1) % seg
+                f = bm.faces.new((grid[k][j], grid[k][jn], grid[k + 1][jn], grid[k + 1][j]))
+                f.material_index = rows[k + 1][2]
+                for l, (uu, vv) in zip(f.loops, ((j, k), (j + 1, k), (j + 1, k + 1), (j, k + 1))):
+                    l[uvl].uv = (uu / seg, vv / (len(rows) - 1))
+        bm.faces.new(grid[0][::-1]).material_index = 1
+        bm.faces.new(grid[-1])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        me = bpy.data.meshes.new("Shishito")
+        bm.to_mesh(me)
+        bm.free()
+        o = bpy.data.objects.new("Shishito", me)
+        bpy.context.collection.objects.link(o)
+        o.data.materials.append(M["shishito"])
+        o.data.materials.append(M["leek_green"])
+        for p in o.data.polygons:
+            p.use_smooth = True
+        down = i % 2 == 0
+        o.location = (x, 0, 0)
+        o.rotation_euler = ((math.pi if down else 0) + random.uniform(-0.15, 0.15), random.uniform(-0.12, 0.12), 0)
+        parts.append(o)
     return parts
 
 
@@ -2392,7 +2456,8 @@ def eryngii():
         outline += [(cw * math.cos(a), z0 + h + ch * math.sin(a)) for a in (math.pi * k / 5 for k in range(6))]
         outline += [(-w * (1.05 - 0.1 * t), z0 + t * h) for t in (1.0, 0.7, 0.3)]
         bm = bmesh.new()
-        th = 0.032
+        # (item 1556: thick slabs, the way a king oyster's cut to grill, juicy (3.2 cm before: a cm and a bit on its plate, a cracker))
+        th = 0.052
         front = [bm.verts.new((px, -th / 2, pz)) for px, pz in outline]
         back = [bm.verts.new((px, th / 2, pz)) for px, pz in outline]
         ff = bm.faces.new(front[::-1])
@@ -2416,7 +2481,7 @@ def eryngii():
         o.data.materials.append(M["eryngii_cap"])
         o.location = (x, 0, 0)
         o.rotation_euler = (0, random.uniform(-0.12, 0.12), 0)
-        bevel(o, 0.005, 2)
+        bevel(o, 0.009, 2)
         parts.append(o)
     return parts
 
@@ -2444,7 +2509,8 @@ def blood_cake():
     TEX["blood_cake"] = image("T_BloodCake", cake)
     TEX["blood_cake_n"] = image("T_BloodCake_N", to_normal(grain, 3.0), data=True)
     M["blood_cake"] = pbr("BloodCake", tex=TEX["blood_cake"], nrm=TEX["blood_cake_n"], rough=0.55, coat=0.2)
-    return [rounded_box("BloodCake", (0.16, 0.035, 0.07), M["blood_cake"], (0.0, 0, 0), 0.012)]
+    # (item 1556: a thick block, 5.5 by 7.5 (3.5 by 7), the way it's cut at a night market stall, its edges well rounded)
+    return [rounded_box("BloodCake", (0.16, 0.055, 0.075), M["blood_cake"], (0.0, 0, 0), 0.018)]
 
 
 place(blood_cake(), 224, 0.6, "BloodCake")
@@ -2520,31 +2586,36 @@ M.update({k: pbr(k.capitalize(), tex=TEX[k], rough=0.45, coat=0.2) for k in ("on
 
 def onion_rounds(at):
     """Two thick rounds of onion, cut across so their rings show, lying on the grill net side by side (too wide for the ring of skewers)."""
-    return [cut_piece("Onion", M["onion"], random.uniform(0.05, 0.055), 0.03, (at[0] + dx, at[1] + dy, NET_Z + 0.019), (0, 0, random.uniform(0, 3)))
+    # (item 1556: 4.2 cm thick (3), resting on the wires as before)
+    return [cut_piece("Onion", M["onion"], random.uniform(0.05, 0.055), 0.042, (at[0] + dx, at[1] + dy, NET_Z + 0.025), (0, 0, random.uniform(0, 3)))
             for dx, dy in ((-0.055, 0.0), (0.055, 0.0))]
 
 
 def negi_lengths():
     """Four lengths of Japanese leek across the stick (the way they're threaded for negima), each a little tilted."""
-    return [cut_piece("Negi", M["negi"], random.uniform(0.015, 0.018), 0.085, (x, 0, 0), (random.uniform(-0.12, 0.12), random.uniform(-0.1, 0.1), 0), seg=12)
+    # (item 1556: half again as fat (a thick white leek, the kind grilled for negima))
+    return [cut_piece("Negi", M["negi"], random.uniform(0.015, 0.018) * 1.5, 0.085, (x, 0, 0), (random.uniform(-0.12, 0.12), random.uniform(-0.1, 0.1), 0), seg=12)
             for x in (-0.15, -0.05, 0.05, 0.15)]
 
 
 def carrot_rounds():
     """Four thick rounds of carrot, faces out."""
-    return [cut_piece("Carrot", M["carrot"], random.uniform(0.026, 0.032), 0.028, (x, 0, 0), (math.radians(90), 0, 0), seg=14)
+    # (item 1556: thick-cut, 4 cm (2.8), and fuller round (×1.12))
+    return [cut_piece("Carrot", M["carrot"], random.uniform(0.026, 0.032) * 1.12, 0.04, (x, 0, 0), (math.radians(90), 0, 0), seg=14)
             for x in (-0.14, -0.047, 0.047, 0.14)]
 
 
 def gobo_sticks():
     """Three lengths of burdock root across the stick, cut on the slant, earthy brown."""
-    return [cut_piece("Gobo", M["gobo"], 0.012, 0.16, (x, 0, 0), (random.uniform(-0.25, 0.25), 0.35 * (1 if i % 2 else -1), 0), seg=10)
-            for i, x in enumerate((-0.07, 0.0, 0.07))]
+    # (item 1556: 3.3 cm across (2.4), and 9 cm apart (7) to keep their ends clear of each other)
+    return [cut_piece("Gobo", M["gobo"], 0.0165, 0.16, (x, 0, 0), (random.uniform(-0.25, 0.25), 0.35 * (1 if i % 2 else -1), 0), seg=10)
+            for i, x in enumerate((-0.09, 0.0, 0.09))]
 
 
 def daikon_steak(at):
     """A daikon steak: one thick round, scored and glazed, lying on the grill net."""
-    return [cut_piece("Daikon", M["daikon"], 0.065, 0.038, (at[0], at[1], NET_Z + 0.023), (0, 0, random.uniform(0, 3)), seg=20)]
+    # (item 1556: a thick steak, 5 cm (3.8), resting on the wires as before)
+    return [cut_piece("Daikon", M["daikon"], 0.065, 0.05, (at[0], at[1], NET_Z + 0.029), (0, 0, random.uniform(0, 3)), seg=20)]
 
 
 place(negi_lengths(), 300, 0.6, "Negi")
@@ -2576,11 +2647,14 @@ def cherry_tomatoes():
     """Three cherry tomatoes through their middles, each a little squashed round, its green calyx a small star of two crossed slips on top
     (an icosphere: no pole fanning into a point; 80 faces)."""
     parts = []
+    # (item 1556: a tenth fuller and round (subdivisions 1 is the icosahedron's 20 faces, seen faceted), as close together as before and pressed
+    # a little flat against each other along the stick, so the skewer's as long and each is served a tenth bigger (spaced out to keep clear, the
+    # skewer came out longer and was served smaller: each the same size on its plate as before))
     for i, x in enumerate((-0.085, 0.0, 0.085)):
-        r = random.uniform(0.036, 0.041)
-        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=r, location=(x, 0, 0))
+        r = random.uniform(0.036, 0.041) * 1.1
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=r, location=(x, 0, 0))
         o = active()
-        o.scale = (1.0, 1.0, 0.88)
+        o.scale = (0.92, 1.0, 0.88)
         apply_scale(o)
         parts.append(finish(o, "Tomato", M["tomato"]))
         for k in range(2):
@@ -2594,13 +2668,15 @@ def cherry_tomatoes():
 
 def cucumber_rounds():
     """Four thick rounds of cucumber cut on the slant, faces out, their seeds showing."""
-    return [cut_piece("Cucumber", M["cucumber"], random.uniform(0.022, 0.025), 0.032, (x, 0, 0), (math.radians(90), random.uniform(-0.3, 0.3), 0), seg=14)
+    # (item 1556: thick-cut, 4.5 cm (3.2), and fuller round (×1.15))
+    return [cut_piece("Cucumber", M["cucumber"], random.uniform(0.022, 0.025) * 1.15, 0.045, (x, 0, 0), (math.radians(90), random.uniform(-0.3, 0.3), 0), seg=14)
             for x in (-0.14, -0.047, 0.047, 0.14)]
 
 
 def eggplant_rounds():
     """Three thick rounds of eggplant, faces out, cream and purple."""
-    return [cut_piece("Eggplant", M["eggplant"], random.uniform(0.034, 0.038), 0.03, (x, 0, 0), (math.radians(90), 0, 0), seg=16)
+    # (item 1556: thick-cut, 4.5 cm (3), and fuller round (×1.1))
+    return [cut_piece("Eggplant", M["eggplant"], random.uniform(0.034, 0.038) * 1.1, 0.045, (x, 0, 0), (math.radians(90), 0, 0), seg=16)
             for x in (-0.11, 0.0, 0.11)]
 
 
@@ -2611,7 +2687,8 @@ def pepper_skewer(mats, n, size):
     parts = []
     xs = [(-0.13 + 0.26 * k / max(1, n - 1)) for k in range(n)]
     for k, x in enumerate(xs):
-        o = pepper_chunk(x, random.uniform(*size[0]), random.uniform(*size[1]), random.uniform(0.06, 0.08),
+        # (item 1556: cut from a rounder pepper (5 to 6.2 cm round its wall, 6 to 8 before), each piece a deeper cup, a piece of something)
+        o = pepper_chunk(x, random.uniform(*size[0]), random.uniform(*size[1]), random.uniform(0.05, 0.062),
                          random.choice((-1, 1)) * random.uniform(1.0, 1.3), random.uniform(-0.4, 0.4))
         o.data.materials[0] = M[mats[k % len(mats)]]
         parts.append(o)
@@ -2633,8 +2710,9 @@ place(fish("aji"), 8, 0.62, "Aji")
 place(fish("iwashi"), 17, 0.62, "Iwashi")
 place(shishamo_trio(), 189, 0.6, "Shishamo")
 place(fish("nodoguro"), 217, 0.62, "Nodoguro")
-# (the fillets longer and bigger (the owner's, 2026-11-11: the chunks all too small): 1.3 times as long, 1.2 as tall, 1.15 as thick)
-FK = (1.3, 1.2, 1.15)
+# (the fillets longer and bigger (the owner's, 2026-11-11: the chunks all too small): 1.3 times as long, 1.2 as tall, 1.15 as thick; item
+# 1556, 「食物看起來都太瘦小」: 1.45 as thick, a thick cut (3 to 3.8 cm high on its plate before, now 3.8 to 4.8))
+FK = (1.3, 1.2, 1.45)
 place(fillet("Salmon", 0.1 * FK[0], 0.055 * FK[1], 0.03 * FK[2], "salmon", "salmon_skin"), 250, 0.6, "Salmon")
 place(hokke_open(), 275, 0.62, "Hokke")
 place(fillet("Buri", 0.1 * FK[0], 0.06 * FK[1], 0.032 * FK[2], "buri", "buri_skin"), 336, 0.6, "Buri")
@@ -3734,7 +3812,7 @@ finish(mochi_o, "NetMochi", M["netmochi"])
 # the yaki onigiri lies flat on the net beside it, a nori band round its base
 oni = join(onigiri(), "Onigiri")
 oni.rotation_euler = (math.radians(90), 0, random.uniform(0, math.pi))
-oni.location = (0.1, -0.07, NET_Z + 0.052)          # (resting on the wires, not sunk through them)
+oni.location = (0.1, -0.07, NET_Z + 0.062)          # (resting on the wires, not sunk through them; 0.052 before it was thicker (item 1556))
 # (and the onion rounds and the daikon steak, toasted on the net too: the ring of skewers was full; where the model has them is only where
 # they start, the web app moves each between the net's three spots)
 join(onion_rounds((0.0, 0.13)), "Onion")
@@ -3811,9 +3889,10 @@ def miso_soup(x0, y0):
         p.use_smooth = True
     # its origin at its own foot, so the web app turns it where it stands (not round the fire)
     centre_origin(bowl, at=(x0, y0, 0.0))
-    # the soup: a disc just under the rim, mapped flat for its swirl of miso
-    level = 0.112
-    rs = 0.148
+    # the soup: a disc just under the rim, mapped flat for its swirl of miso (item 1556: eight tenths and more up the bowl, 1.8 cm under the
+    # rim (3 before, three quarters full), as wide as the bowl's inside there)
+    level = 0.124
+    rs = 0.155
     bpy.ops.mesh.primitive_circle_add(vertices=24, radius=rs, fill_type="NGON", location=(x0, y0, level))
     soup = active()
     bm = bmesh.new()
