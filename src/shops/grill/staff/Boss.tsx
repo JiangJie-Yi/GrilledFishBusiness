@@ -1038,6 +1038,8 @@ const catSide = (restR: THREE.Vector3, restL: THREE.Vector3, f: THREE.Vector3, o
 /** (items 1103, 1104) where he's held while he's carried (the world's), looked at each frame for where he'd be put down; how long where he's
  * let down onto stays lit as he lands (ms: the press's own flash is a fifth of a second, hoverGlow's) */
 const DROP_W = new THREE.Vector3(), DROP_LINGER = 450
+/** (item 1547) when the editor opened on him (performance.now(); -1 not in it) and where his place stood then (his parent's world matrix) */
+const EDIT_FROM = { at: -1, place: new THREE.Matrix4() }
 /** (items 1103, 1104) a piece's group (editor/Movable's, by its id): what's lit as where he'd be put down */
 const pieceRoot = (id: string) => PIECE_GROUPS.get(id)?.values().next().value ?? null
 /** (items 1103, 1104) what the tag by the pointer says over where he'd be put down, in the page's language */
@@ -2754,8 +2756,30 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     if (import.meta.env.DEV) { root.userData.st = s; root.userData.gait = waddle.current }
     const m = mover.current, b = body.current
     if (!m || !b) return
+    // (item 1547, the owner's 「然後它剛剛才上去我按下G(編輯模式)，他又回到原本的碳烤爐前。」, after item 1358's 「我發現老闆在睡覺時，我按G
+    // 編輯模式回來後，他人就瞬間在固定的點上了」 (his night alone was kept then, and he was still drawn at his fire in the editor): the editor's
+    // a pause (item 1552: the game's speed 0 in it, open or shut), and he's left in it as he is, where he is: sat at the till or on the
+    // waiting bench, in his futon, on his way anywhere. Out of it, on from there, his while where he was put down (away's stay) as long
+    // again as it was open; only with his place moved in it (his Movable, whose group is his parent) is he at his new place after it, as he
+    // was before (`edit` true that one frame: the old way below)
+    let edit = getEdit().on
+    if (edit) {
+      if (EDIT_FROM.at < 0) {
+        EDIT_FROM.at = performance.now()
+        if (m.parent) { m.parent.updateWorldMatrix(true, false); EDIT_FROM.place.copy(m.parent.matrixWorld) }
+      }
+      return
+    }
+    if (EDIT_FROM.at >= 0) {
+      if (away.current) away.current.since += performance.now() - EDIT_FROM.at
+      EDIT_FROM.at = -1
+      if (m.parent) {
+        m.parent.updateWorldMatrix(true, false)
+        const was = EDIT_FROM.place.elements, now = m.parent.matrixWorld.elements
+        for (let i = 0; i < 16; i++) if (Math.abs(was[i] - now[i]) > 1e-5) { edit = true; break }
+      }
+    }
     DAIS_ON.on = false
-    const edit = getEdit().on
     // (the shop opening or shutting: he starts his round over, from his place)
     const shutting = SHOP_WAS.open && !open
     SHOP_WAS.open = open
@@ -2769,6 +2793,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       if (toBed) away.current = null
       if (bed.current.phase === 'off' && !away.current && !carry.current && !toBed) { s.x = 0; s.z = 0 }
     }
+    // (item 1547: `edit` is only true here the frame the editor's shut with his place moved in it: he's at his new place after it, off where
+    // he was put down or sat)
     if (edit) { away.current = null; if (sit.current) { sit.current = null; BOSS_BENCH.k = -1 } }
     // (item 1057: out serving the floor or plating in someone's stead (GuestBar3D's figure of him for it, set off from where he stood, back to
     // his place at the end): at his place when he's shown again, not where he was let down before he went)
@@ -2794,6 +2820,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // Movable's), his night kept (editSlept); out of it, back in his futon asleep where he lay, the quilt up over him, in his nightwear if he
     // was, and on from there (rested, wanted or called, up he gets as he would have; else asleep on). Up off it already, or on his way
     // anywhere, he's at his place after it, as before)
+    // (item 1547: all this now only as his place was moved in the editor; else he's left in his futon as he lay, and on from there)
     if (edit && bd.phase !== 'off') {
       const lying = bd.phase === 'lay' || bd.phase === 'sleep' || bd.phase === 'awake' || bd.phase === 'relie' || (bd.phase === 'rise' && !!bd.sitOnly)
       editSlept.current = lying && ff.on ? { since: BOSS_BODY.since, nightwear: DRESS.yukata } : null
