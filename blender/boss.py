@@ -441,6 +441,21 @@ if WEAR in ("band", "bun", "hair"):
                            plane_no=Vector(P(0, -1, 0.47 if FEMALE else 0.4)).normalized(), clear_outer=True)
     bm.to_mesh(top.data); bm.free()
     fin(top, "BossHairTop", M["hair"])
+#: (item 1568) the owner's hair over his crown, under his tenugui: its edge (y over the head's middle, along its front z) at NIGHT_EDGE[0]
+#: + NIGHT_EDGE[1] z: his hairline 1.9 cm over the tenugui's edge in front (the forehead between, as it is under the tenugui), 2.1 at his
+#: sides, 6 at the back (where the tenugui comes lower)
+NIGHT_EDGE = (0.15, 0.08)
+if CREW is None:
+    # (item 1568, the owner's 「睡覺如果有更衣，頭巾要拆下」: his tenugui comes off of a night with his clothes (the game hides it then, and shows
+    # this); short, a little fuller than the shell round his sides as the crew's crowns are, the same 16 by 8 as the tenugui (each of its
+    # flats parallel to the tenugui's, 6 mm inside it: never through it, nor in its plane))
+    ring_ball(radius=R + HT * 1.3, segs=16, rings=8, location=P(*C))
+    night = active()
+    bm = bmesh.new(); bm.from_mesh(night.data)
+    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=Vector(P(0, NIGHT_EDGE[0], 0)),
+                           plane_no=Vector(P(0, -1, NIGHT_EDGE[1])).normalized(), clear_outer=True)
+    bm.to_mesh(night.data); bm.free()
+    fin(night, "BossHairNight", M["hair"])
 def tuft(name, at, d, r, ln, flat=1.0):
     """a lock of hair: a soft cone from `at` out along `d`, `r` across at its root, `ln` long, flattened across by `flat`"""
     d = d.normalized()
@@ -1226,10 +1241,13 @@ def cull_hidden(o, covers, reach=0.07):
 bpy.context.view_layer.update()
 _by = {o.name: o for o in parts}
 _cut = {}
-_cut["BossHead"] = cull_hidden(_by.get("BossHead"), [_by.get(n) for n in ("BossTenugui", "BossHair", "BossHairTop", "BossHairBun",
-                                                                         "BossBody", "BossEar1", "BossEar-1", "BossKnot")])
+# (item 1568: the owner's tenugui off of a night, his hair over his crown then: his head and the hair round his sides cut away under that
+# hair, not under the tenugui (they showed through it, a hole over his brow and his sides); his tenugui covers that hair and more by day)
+_UNDER = ("BossHairNight",) if CREW is None else ("BossTenugui", "BossKnot")
+_cut["BossHead"] = cull_hidden(_by.get("BossHead"), [_by.get(n) for n in _UNDER + ("BossHair", "BossHairTop", "BossHairBun", "BossBody", "BossEar1",
+                                                                                   "BossEar-1")])
 _cut["BossBody"] = cull_hidden(_by.get("BossBody"), [_by.get(n) for n in ("BossHead", "BossFace")])
-_cut["BossHair"] = cull_hidden(_by.get("BossHair"), [_by.get(n) for n in ("BossTenugui", "BossHairTop", "BossEar1", "BossEar-1")])
+_cut["BossHair"] = cull_hidden(_by.get("BossHair"), [_by.get(n) for n in _UNDER[:1] + ("BossHairTop", "BossEar1", "BossEar-1")])
 print("CULLED", _cut)
 root = bpy.data.objects.new("Crew" if CREW else "Boss", None)
 bpy.context.collection.objects.link(root)

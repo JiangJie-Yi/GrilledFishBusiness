@@ -5,7 +5,9 @@ import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import type { Look, Role } from '@/data/staff'
 import { commuteOf } from '@/game/staff/commute'
-import { CLIMB_S, downBeat, downLength, dormDoing, upBeat, upstairs } from '@/game/staff/dormLife'
+import { CLIMB_S, WALK_MPS, downBeat, downLength, dormDoing, upBeat, upstairs } from '@/game/staff/dormLife'
+import { UP_FUTONS } from '@/game/staff/bossBedUp'
+import { QUILT_OVER, overAcross, overLift } from '@/game/staff/sleepQuilt'
 import { bedFit } from '@/game/staff/nightTogether'
 import { TV_FREE, nextChannel, pastimeOf, tvNow, tvSwitched, upstairsDoing, type DormDoing, type TvHold } from '@/game/staff/dormTv'
 import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
@@ -23,8 +25,15 @@ import { SIGN_FONT, signTexture } from '@/scene/props/signFont'
 import { StaffFigure, YUKATA_URLS } from '@/scene/people/StaffFigure'
 import { isFigureHit } from '@/scene/people/FigureHit'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
-import { BATH_NIGHT, BOSS_BATH, DORM_LIFE, GRILL_OFFSET, NIGHT_WITH, UP_WITH, nameOver } from '@/shops/grill/bar'
-import { BossModel, setBossYukata } from '@/shops/grill/staff/Boss'
+import { BATH_NIGHT, BOSS_BATH, DORM_FUTONS, DORM_LIFE, GRILL_OFFSET, NIGHT_WITH, TOSS_DEV, UP_WITH, nameOver } from '@/shops/grill/bar'
+import { BossModel, HAND_HANG_L, HAND_HANG_R, HAND_LIE, counterRoll, langNow, nodHead, setBossYukata } from '@/shops/grill/staff/Boss'
+import { Html } from '@/scene/interact/Html'
+import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
+import type { CrewFace } from '@/scene/people/faceSheet'
+import { Typed } from '@/ui/kit/Typed'
+import { WAKE_SIT, gather as wakeGather, quiltBack, sitUp, stretchUp as wakeStretchUp, wakeBeat, wakeFace, wakeTotal } from '@/game/staff/bossWake'
+import { SLEEP_TALK, TOSS, faceTurn, heaveAt, rollAt, talkOn, tossOn, tossStart, type TossNow } from '@/game/staff/sleepTurn'
+import { typeTimes } from '@/game/world/speechPace'
 import { knockSound, plipSound, slideDoorSound, tvChannelSound, tvMurmur, tvSwitchSound, washSplash } from '@/shops/grill/sounds/restroomSound'
 import { TV_H, TV_SHOWS, TV_W, drawTv, tvBusy, type TvPicture } from './dormTvShows'
 import { doorAlong } from '@/shops/grill/kitchen/ServeCounter'
@@ -369,8 +378,10 @@ const QUILT_W = 1.04, QUILT_L = 1.25
  * all along, but where it showed past its rounded edge, the print down beside the mattress (the points on the line its edge was drawn on)
  */
 const QUILT_TILE = 0.8
-const QUILT_GEO = (() => {
-  const NX = 12, NZ = 14, pos: number[] = [], uv: number[] = [], idx: number[] = [], white: number[] = []
+/** (item 1557) its rows (0 its head's end .. 1 its feet; the first row its collar) and what's added to its height across and along it (the
+ * owner's over his face) */
+function quiltGeoOf(vs: readonly number[], raise: ((u: number, v: number) => number) | null) {
+  const NX = 12, NZ = vs.length - 1, pos: number[] = [], uv: number[] = [], idx: number[] = [], white: number[] = []
   const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
   const height = (u: number, v: number) => {
     // (across: full over the middle, down over the sides; along: the chest, the legs a little lower, the feet; down at both ends)
@@ -385,8 +396,8 @@ const QUILT_GEO = (() => {
   // on white (the print met that one's top at a slant, its edge in teeth); where the row's lower than that all its last quad's the hem)
   const IN = 1 - 2 / NX, EDGE = QUILT_ON.top - 0.02 + 0.005, NC = NX + 3
   for (let j = 0; j <= NZ; j++) {
-    const v = j / NZ, row: number[][] = [], hi = height(IN, v), lo = height(1, v)
-    for (let i = 0; i <= NX; i++) { const u = (i / NX) * 2 - 1; row.push([u * (QUILT_W / 2), height(u, v)]) }
+    const v = vs[j], row: number[][] = [], hi = height(IN, v), lo = height(1, v)
+    for (let i = 0; i <= NX; i++) { const u = (i / NX) * 2 - 1; row.push([u * (QUILT_W / 2), height(u, v) + (raise ? raise(u, v) : 0)]) }
     const cut = THREE.MathUtils.clamp((hi - EDGE) / (hi - lo), 0.01, 0.99)
     const on = (a: number[], b: number[]) => [a[0] + (b[0] - a[0]) * cut, a[1] + (b[1] - a[1]) * cut]
     for (const [x, y] of [row[0], on(row[1], row[0]), ...row.slice(1, NX), on(row[NX - 1], row[NX]), row[NX]]) pos.push(x, y, -QUILT_L + v * QUILT_L)
@@ -417,7 +428,17 @@ const QUILT_GEO = (() => {
   g.addGroup(idx.length, white.length, 1)
   g.computeVertexNormals()
   return g
-})()
+}
+const QUILT_GEO = quiltGeoOf(Array.from({ length: 15 }, (_, j) => j / 14), null)
+/**
+ * (item 1557, the owner's 「棉被要蓋住嘴巴」) the owner's up here alone (OwnerAlone): the same, its head's end raised over his chin and his mouth,
+ * his nose and his eyes out (game/staff/sleepQuilt's QUILT_OVER's shape: `lift` along it from its feet (0..1 of its length), in the room's
+ * units; all of it across its middle out to `flat` of its half width, none from `edge`), and a row every 4.5 cm from its collar on over
+ * his face to bend over it (the residents' a row every 8.9); measured from him lying under it, tests/e2e/_up1557.mjs's DESIGN
+ */
+const ALONE_OVER = { ...QUILT_OVER, lift: [[0.6, 0], [0.8, 0.04], [0.9, 0.12], [1, 0.2]] as [number, number][], flat: 0.45, edge: 0.8 }
+const BOSS_QUILT_GEO = quiltGeoOf([0, 1 / 14, ...Array.from({ length: 8 }, (_, j) => 1 / 14 + ((j + 1) * 0.36) / 8), ...Array.from({ length: 10 }, (_, j) => 1 / 14 + 0.36 + ((j + 1) * (1 - 1 / 14 - 0.36)) / 10)],
+  (u, v) => overLift(1 - v, ALONE_OVER) * overAcross(Math.abs(u), ALONE_OVER))
 /** (item 1373) the quilts over those asleep, the blue and the pink: each its print and its collar's white (QUILT_GEO's two groups) */
 const quiltsOf = (byName: (n: string) => THREE.Material | null) => ['DormFutonBlue', 'DormFutonPink'].map((n) => {
   const print = byName(n), white = byName('DormSheet')
@@ -857,7 +878,8 @@ const OwnerBath = memo(function OwnerBath({ living, marks, wallX }: { living: re
     if (slot && nowS < slot.to) {
       // (his turn: from his foot on the stair to its end)
       const from = Math.min(BOSS_BATH.upMin, nowS)
-      const beat = bathBeat(nowS - from, slot.to - from, BOSS_BATH.then === 'her' ? ways.her : ways.bed, bt.b)
+      // (item 1557: to a futon up here after it, hers or the free one (OwnerAlone's): out of its door as to hers, not back to the stair)
+      const beat = bathBeat(nowS - from, slot.to - from, BOSS_BATH.then === 'bed' ? ways.bed : ways.her, bt.b)
       bathPlace(beat, ways.there, WATER_Y + CHIN_OVER - BOSS_CHIN * BOSS_FIG, AT, DIR, SIDE_ON, ways.stair)
       o.position.copy(AT)
       yaw = Number.isNaN(BEAT.yaw) ? 0 : BEAT.yaw
@@ -867,16 +889,18 @@ const OwnerBath = memo(function OwnerBath({ living, marks, wallX }: { living: re
       // (in his own yukata from out of the tub on: the room's figure of him and the shop's dressed as one)
       setBossYukata(inYukata(beat))
       if (import.meta.env.DEV) DORM_SEEN[2] = { id: 'owner', bath: beat.phase, k: +beat.k.toFixed(2), x: +AT.x.toFixed(3), y: +AT.y.toFixed(3), z: +AT.z.toFixed(3), shown }
-    } else if (slot && BOSS_BATH.then === 'her' && NIGHT_WITH.up && NIGHT_WITH.id) {
-      const k = living.findIndex((m) => m.id === NIGHT_WITH.id)
+    } else if (slot && ((BOSS_BATH.then === 'her' && NIGHT_WITH.up && NIGHT_WITH.id) || (BOSS_BATH.then === 'up' && DORM_FUTONS.on && DORM_FUTONS.k >= 0))) {
+      // (item 1557: or to the room's free futon, alone (OwnerAlone lays him down on it): to its foot's middle)
+      const alone = BOSS_BATH.then === 'up'
+      const k = alone ? DORM_FUTONS.k : living.findIndex((m) => m.id === NIGHT_WITH.id)
       if (k >= 0) {
-        const s = st.current, key = `${NIGHT_WITH.day}:${k}`, spot = marks.beds[k]
+        const s = st.current, key = alone ? `up:${DORM_FUTONS.at}:${k}` : `${NIGHT_WITH.day}:${k}`, spot = marks.beds[k]
         if (s.key !== key) {
           // (his side of her futon as OwnerBeside will have it, worked out once as he sets off: round past the stair's head, along past the
           // futons' feet, and up to its foot)
-          const fit = bedFit(spot.x, QUILT_W / 2, wallX, STAIR.x - STAIR.w / 2, marks.beds.filter((_, j) => j !== k).map((bd, j) => ({ x: bd.x, laid: BEDS_LAID[j >= k ? j + 1 : j] })),
+          const fit = alone ? null : bedFit(spot.x, QUILT_W / 2, wallX, STAIR.x - STAIR.w / 2, marks.beds.filter((_, j) => j !== k).map((bd, j) => ({ x: bd.x, laid: BEDS_LAID[j >= k ? j + 1 : j] })),
             { most: TWO_EXTRA, her: TWO_EXTRA_HER, side: TWO_SIDE })
-          const x = spot.x + fit.sd * fit.side, y = marks.top.y
+          const x = fit ? spot.x + fit.sd * fit.side : spot.x, y = marks.top.y
           s.way = [BATH_AT.front, ...toFutons(marks.top), new THREE.Vector3(x, y, spot.z + TWO_STAND)]
           s.len = lengthOf(s.way); s.key = key
           // (the way he faces as he comes to it, turned round from that)
@@ -891,7 +915,8 @@ const OwnerBath = memo(function OwnerBath({ living, marks, wallX }: { living: re
         AT.y = marks.top.y + overFutons(marks.beds, marks.top.y, AT.x, AT.z)
         o.position.copy(AT)
         setBossYukata(true)
-        // (OwnerBeside's from there, once she's lain down)
+        // (OwnerBeside's from there, once she's lain down; item 1557: OwnerAlone's, his own laid as he comes within 30 cm of it)
+        if (alone) BEDS_LAID[k] = a.phase === 'there' || Math.max(intoQuilt(spot, AT.x, AT.z), intoMattress(spot, AT.x, AT.z)) > -0.3
         OWNER_UP.walking = a.phase !== 'there' || !BEDS_LAID[k]
         shown = OWNER_UP.walking
         if (import.meta.env.DEV) DORM_SEEN[2] = { id: 'owner', toHer: a.phase, k: +a.k.toFixed(2), x: +AT.x.toFixed(3), y: +AT.y.toFixed(3), z: +AT.z.toFixed(3), shown }
@@ -913,6 +938,247 @@ const OwnerBath = memo(function OwnerBath({ living, marks, wallX }: { living: re
         <group ref={body}><BossModel face={soak ? 'half' : 'idle'} /></group>
       </group>
     </group>
+  )
+})
+/**
+ * (item 1557, the owner's, 2026-12-13: 「如果二樓有睡滿兩人，老闆才會下樓睡，不然老闆也會在樓上睡。」) the owner up here for the night alone, on
+ * the room's free futon (bar's DORM_FUTONS: Boss sends him up the stair for it, game/staff/bossBedUp): from the stair's head (straight up, or
+ * changed behind the staff's door) along by the futons' feet to its foot, the futon laid as he comes to it, turned round there (from his
+ * bath, OwnerBath walks him there); back onto it, his head to its pillow, the quilt drawn up over him from his feet (the owner's 「棉被要蓋住
+ * 嘴巴」: over his mouth, his nose and eyes out: ALONE_QUILT_UP); asleep, his breath under it, till Boss has him up and off down the stair.
+ */
+const ALONE = { turn: 0.5, lie: 1.1, cover: 0.9 }
+/** how much further up him its quilt comes than a resident's (theirs to the shoulders): over his mouth, short of his nose */
+const ALONE_QUILT_UP = 1.12
+const ALONE_AT = new THREE.Vector3(), ALONE_DIR = new THREE.Vector3()
+/**
+ * (item 1568, the owner's 「起床瞬間要有合適的動畫」) the owner getting up off it as he wakes up here (Boss's DORM_FUTONS.wake): his eyes
+ * opening, the quilt pushed back to his lap (`lap`, of drawn up over him) as he sits up, a stretch (game/staff/bossWake); from sitting up stood
+ * off its foot (`stand` s, a little hop up off it: `hop`, his legs under him again), the quilt left gathered at its foot (`foot`), turned and
+ * back the way he came to the stair. Sat up as he sits up downstairs (Boss's, items 1110, 1111, the owner's 「起來的樣子也很像不倒翁」: not
+ * turned up whole like a daruma): his body turned up about his waist (its bone BossHips), his hips' part turned forward again by as much, lying
+ * along it where it lay, his legs out under the quilt. His hands up over his head as he stretches (Boss's STRETCH's, sat straight up)
+ */
+const ALONE_UP = { stand: 0.8, lap: 0.35, foot: 0.05, hop: 0.05, stretch: { inX: 0.03, upY: 0.86, back: -0.05 } }
+/** (item 1568) a hand's offset from where it hangs, this frame's (the owner upstairs's) */
+const ALONE_HR = new THREE.Vector3(), ALONE_HL = new THREE.Vector3()
+/** (item 1569) his face's turn on its pillow on his back up here (straight up); his breath's rise up here, of Boss's (0.012 of 0.02) */
+const ALONE_FACE = 0, ALONE_BREATH = 0.6
+const OwnerAlone = memo(function OwnerAlone({ living, marks, quilts }: { living: readonly Living[]; marks: Marks; quilts: (THREE.Material[] | null)[] }) {
+  const g = useRef<THREE.Group>(null), cover = useRef<THREE.Group>(null), body = useRef<THREE.Group>(null), over = useRef<THREE.Group>(null)
+  const st = useRef({ key: '', way: [] as THREE.Vector3[], back: [] as THREE.Vector3[], len: 0, endYaw: 0, t: 0, ph: 0, bath: false, first: false,
+    toss: null as TossNow | null, wakeRoll: 0, face: 'idle' as CrewFace, sayUntil: 0, breathK: 0,
+    parts: null as { head?: THREE.Object3D; tache?: THREE.Object3D; hr?: THREE.Object3D; hl?: THREE.Object3D; hips?: THREE.Object3D; hipJ: THREE.Vector3; hr0: THREE.Vector3; hl0: THREE.Vector3 } | null })
+  const [k, setK] = useState(-1)
+  const [asleep, setAsleep] = useState(false)
+  // (item 1569: his words asleep, where his Zz rise (none meanwhile))
+  const [say, setSay] = useState<{ text: string; key: number } | null>(null)
+  const faceOf = useMemo(() => () => st.current.face, [])
+  useFrame((_, dt) => {
+    const o = g.current, b = body.current, q = cover.current
+    if (!o || !b) return
+    const on = DORM_FUTONS.on && DORM_FUTONS.k >= living.length && DORM_FUTONS.k < UP_FUTONS ? DORM_FUTONS.k : -1
+    // (the free futons up here: none of them laid but the one he's on or coming onto)
+    for (let j = living.length; j < UP_FUTONS; j++) if (j !== on) BEDS_LAID[j] = false
+    if (on !== k) setK(on)
+    const s = st.current
+    if (s.sayUntil && performance.now() > s.sayUntil) { s.sayUntil = 0; setSay(null) }
+    if (on < 0) {
+      if (o.visible) o.visible = false
+      if (q?.visible) q.visible = false
+      s.key = ''
+      if (asleep) setAsleep(false)
+      return
+    }
+    // (item 1568: drawn (Boss's: as long as it is, he's had up and to the stair by the room; unseen, by the clock))
+    DORM_FUTONS.seen = performance.now()
+    const spot = marks.beds[on], key = `${DORM_FUTONS.at}:${on}`
+    if (s.key !== key) {
+      // (the room's in the scene only while it's looked at (item 350): looked at with him up here a while already, as far along as he is by
+      // now, not up the stair again)
+      s.key = key; s.t = (performance.now() - DORM_FUTONS.at) / 1000; s.first = true
+      s.bath = BOSS_BATH.up && BOSS_BATH.then === 'up'
+      s.way = [marks.top.clone(), ...toFutons(marks.top), new THREE.Vector3(spot.x, marks.top.y, spot.z + TWO_STAND)]
+      s.len = lengthOf(s.way)
+      s.back = [...s.way].reverse()
+      const n = s.way.length
+      s.endYaw = Math.atan2(s.way[n - 1].x - s.way[n - 2].x, s.way[n - 1].z - s.way[n - 2].z)
+      s.toss = null; s.wakeRoll = 0
+    }
+    // (from his bath, OwnerBath has him till he's at its foot, turned round, the futon laid; from there on, lying down onto it (or lain down
+    // already, the room looked at once he was))
+    if (s.bath && OWNER_UP.walking) {
+      if (o.visible) o.visible = false
+      if (q?.visible) q.visible = false
+      s.t = 0; s.first = false
+      return
+    }
+    if (s.first && s.bath) s.t = s.t > 5 ? 99 : 0
+    s.first = false
+    s.t += dt
+    const walkT = s.bath ? 0 : s.len / WALK_MPS
+    let lie = 0, f = 0, moving = false, yaw = 0
+    if (s.t < walkT) {
+      along(s.way, s.t / walkT, ALONE_AT, ALONE_DIR)
+      ALONE_AT.y = marks.top.y + overFutons(marks.beds, marks.top.y, ALONE_AT.x, ALONE_AT.z)
+      yaw = Math.atan2(ALONE_DIR.x, ALONE_DIR.z); moving = true
+    } else {
+      // (there: turned round, his back to its pillow; back onto it; the quilt drawn up over him as he settles)
+      const u = s.t - walkT
+      ALONE_AT.copy(s.way[s.way.length - 1])
+      yaw = s.bath ? 0 : turnFrom(s.endYaw, 0, u / ALONE.turn)
+      lie = THREE.MathUtils.smoothstep(u, s.bath ? 0 : ALONE.turn, (s.bath ? 0 : ALONE.turn) + ALONE.lie)
+      f = THREE.MathUtils.smoothstep(u, (s.bath ? 0 : ALONE.turn) + ALONE.lie * 0.7, (s.bath ? 0 : ALONE.turn) + ALONE.lie + ALONE.cover)
+    }
+    // (item 1568, the owner's 「起床瞬間要有合適的動畫」: woken (Boss's), as far along getting up as he is by now: his eyes, sat up, a stretch;
+    // stood off its foot, turned and back across to the stair; there, Boss has him down it)
+    const woke = DORM_FUTONS.wake > DORM_FUTONS.at ? (performance.now() - DORM_FUTONS.wake) / 1000 : -1
+    let sat = -1, standK = -1, squash = 0, reach = 0, push = 0, face: CrewFace = 'idle'
+    if (woke >= 0) {
+      // (on his side as he woke: eased back onto his back as his eyes open)
+      if (s.toss) { s.wakeRoll = rollAt(s.toss.from, s.toss.to, s.toss.t); s.toss = null }
+      const rush = DORM_FUTONS.rush, W = wakeTotal(rush)
+      if (woke < W) {
+        const wb = wakeBeat(woke, rush)
+        lie = 1; face = wb.phase === 'done' ? 'tired' : wakeFace(wb.phase, wb.k)
+        if (wb.phase === 'open') { sat = 0; f = 1 }
+        else if (wb.phase === 'sit') {
+          sat = sitUp(wb.k); f = 1 - (1 - ALONE_UP.lap) * quiltBack(wb.k); squash = wakeGather(wb.k)
+          push = Math.sin(Math.PI * THREE.MathUtils.clamp((wb.k - WAKE_SIT.quilt) / (1 - WAKE_SIT.quilt), 0, 1))
+        }
+        else { sat = 1; f = ALONE_UP.lap; reach = wb.phase === 'stretch' ? wakeStretchUp(wb.k) : 0 }
+      } else {
+        const u = woke - W, backT = s.len / WALK_MPS
+        face = 'tired'
+        if (u < ALONE_UP.stand) { standK = u / ALONE_UP.stand; f = ALONE_UP.lap + (ALONE_UP.foot - ALONE_UP.lap) * THREE.MathUtils.smoothstep(standK, 0, 0.6) }
+        else if (u < ALONE_UP.stand + ALONE.turn + backT) {
+          const v = u - ALONE_UP.stand
+          lie = 0; f = ALONE_UP.foot; face = 'idle'
+          if (v < ALONE.turn) {
+            ALONE_AT.copy(s.back[0]); ALONE_AT.y = marks.top.y + overFutons(marks.beds, marks.top.y, ALONE_AT.x, ALONE_AT.z)
+            yaw = turnFrom(0, Math.atan2(s.back[1].x - s.back[0].x, s.back[1].z - s.back[0].z), v / ALONE.turn)
+          }
+          else {
+            along(s.back, (v - ALONE.turn) / backT, ALONE_AT, ALONE_DIR)
+            ALONE_AT.y = marks.top.y + overFutons(marks.beds, marks.top.y, ALONE_AT.x, ALONE_AT.z)
+            yaw = Math.atan2(ALONE_DIR.x, ALONE_DIR.z); moving = true
+          }
+        } else {
+          // (at the stair: Boss's from here, down it)
+          DORM_FUTONS.left = DORM_FUTONS.wake
+          if (o.visible) o.visible = false
+          if (asleep) setAsleep(false)
+          return
+        }
+      }
+    }
+    // (the futon laid as he comes within 30 cm of it, and as long as he's up here after he's off it)
+    BEDS_LAID[on] = woke >= 0 || !moving || Math.max(intoQuilt(spot, ALONE_AT.x, ALONE_AT.z), intoMattress(spot, ALONE_AT.x, ALONE_AT.z)) > -0.3
+    // (item 1569, the owner's 「然後老闆睡眠時，會翻身說夢話。」: asleep under it, now and then over onto his side and back (his round body
+    // rolled about its length, his face round on its pillow), heaved up a little as he goes over, the quilt with him; a few words in his
+    // sleep where his Zz rise (game/staff/sleepTurn))
+    let roll = 0, heave = 0
+    if (woke < 0 && lie >= 1 && f > 0.99) {
+      const ts = s.toss ??= tossStart(Math.random(), Math.random(), Math.random())
+      if (TOSS_DEV.talk) { TOSS_DEV.talk = 0; ts.talk = 0; ts.t = Math.max(ts.t, TOSS.move) }
+      tossOn(ts, dt, !TOSS_DEV.off, Math.random())
+      const words = talkOn(ts, dt, !TOSS_DEV.off && ts.t >= TOSS.move, Math.random(), Math.random(), langNow())
+      if (words) { setSay({ text: words, key: Date.now() }); s.sayUntil = performance.now() + typeTimes(words, 0.6, 1.6).end + SLEEP_TALK.up * 1000 }
+      roll = TOSS_DEV.force ?? rollAt(ts.from, ts.to, ts.t); heave = heaveAt(ts.t)
+    } else if (woke >= 0 && s.wakeRoll) roll = s.wakeRoll * (1 - THREE.MathUtils.smoothstep(woke, 0, 0.6))
+    const len = 0.95 * BOSS_FIG / 0.823, yL = spot.y + 0.04, zL = spot.z + len
+    // (his parts: his head (round on its pillow as he's turned over, his chin tucked as he gathers himself to sit up), his hands, his hips and
+    // where they bend (his figure's frame, as his figure's put in this group: BOSS_FIG of it)
+    const pr = s.parts ??= (() => {
+      const hr = b.getObjectByName('BossHandR'), hl = b.getObjectByName('BossHandL'), hips = b.getObjectByName('BossHips')
+      const hipJ = new THREE.Vector3()
+      if (hips?.parent) { hips.parent.updateMatrix(); hipJ.copy(hips.position).applyMatrix4(hips.parent.matrix).multiplyScalar(BOSS_FIG) }
+      return { head: b.getObjectByName('BossHeadBone'), tache: b.getObjectByName('BossMoustache'), hr, hl, hips, hipJ,
+        hr0: hr ? hr.position.clone() : new THREE.Vector3(), hl0: hl ? hl.position.clone() : new THREE.Vector3() }
+    })()
+    // (sat up about his waist, his hips where they lay (from lying, `sat` 0, to sat up, 1, a touch past it and back as he comes up): his
+    // body turned back `th` from upright and his hips forward by what's left of a right angle, along the futon)
+    const hy = pr.hipJ.y, hz = pr.hipJ.z
+    let hipBend = 0
+    if (sat >= 0) {
+      const th = (Math.PI / 2) * (1 - sat), c = Math.cos(th), sn = Math.sin(th)
+      o.position.set(spot.x, yL + hz - (hy * c + hz * sn), zL - hy - (-hy * sn + hz * c))
+      o.rotation.set(-th, roll * TOSS.roll, 0)
+      hipBend = -(Math.PI / 2 - th)
+    } else if (standK >= 0) {
+      // (from sat up on it to stood off its foot where he lay down from, a little hop up off it, his legs swung under him as he goes)
+      const e = THREE.MathUtils.smoothstep(standK, 0, 1), to = s.back[0], ty = marks.top.y + overFutons(marks.beds, marks.top.y, to.x, to.z)
+      const sy = yL + hz - hy, sz = zL - hy - hz
+      o.position.set(spot.x + (to.x - spot.x) * e, sy + (ty - sy) * e + ALONE_UP.hop * Math.sin(Math.PI * standK), sz + (to.z - sz) * e)
+      o.rotation.set(0, 0, 0)
+      hipBend = -(Math.PI / 2) * (1 - THREE.MathUtils.smoothstep(standK, 0, 0.6))
+    } else if (lie > 0) {
+      o.position.set(spot.x, spot.y + 0.04 + QUILT_ON.top * (1 - lie), spot.z + len + (TWO_STAND - len) * (1 - lie))
+      o.rotation.set(-Math.PI / 2 * lie, roll * TOSS.roll, 0)
+    } else {
+      o.position.copy(ALONE_AT)
+      o.rotation.set(0, yaw, 0)
+    }
+    if (!o.visible) o.visible = true
+    // (his waddle as he walks, as OwnerBath's; asleep, his breath)
+    if (moving) s.ph += dt * STEPS_S
+    const t = performance.now() / 1000
+    b.position.y = moving ? Math.abs(Math.sin(s.ph * Math.PI)) * 0.035 : 0
+    b.rotation.set(moving ? 0.09 : 0, 0, moving ? Math.sin(s.ph * Math.PI) * 0.09 : 0)
+    // (his breath eased in as he's under it asleep and out as he wakes, as downstairs (item 1475): put straight in and out it popped)
+    s.breathK += ((woke < 0 && f > 0.99 ? 1 : 0) - s.breathK) * Math.min(1, dt * 3)
+    const br = Math.sin(t * 1.4) * 0.012 * s.breathK + TOSS.heave * ALONE_BREATH * heave
+    // (item 1568: a breath drawn in before he sits up, squashed a little; stretched up as he stretches)
+    b.scale.set((1 + br * 0.5) * (1 + WAKE_SIT.squash * 0.5 * squash), 1 - WAKE_SIT.squash * squash + 0.03 * reach, (1 + br) * (1 + WAKE_SIT.squash * 0.5 * squash))
+    if (pr.hips) pr.hips.rotation.x = hipBend
+    nodHead(pr.head, pr.tache, WAKE_SIT.tuck * squash, faceTurn(roll, ALONE_FACE) - roll * TOSS.roll)
+    // (his hands as they are downstairs (Boss's): lying, out a little and back under the quilt (HAND_LIE: as they hang, its slope over them,
+    // they came up through it); pressed down by his hips as he comes up; up over his head as he stretches, swayed at the top; kept where they
+    // lay as he turns over)
+    const R = ALONE_HR.set(0, 0, 0), L = ALONE_HL.set(0, 0, 0)
+    const flatK = sat >= 0 ? 1 - sat : standK >= 0 || lie <= 0 ? 0 : lie
+    const out = HAND_LIE.out * THREE.MathUtils.smoothstep(flatK, 0, 0.5), back = HAND_LIE.back * flatK
+    R.x += out; L.x -= out; R.z -= back; L.z -= back
+    if (push > 0) { R.x += 0.03 * push; L.x -= 0.03 * push; R.y -= 0.05 * push; L.y -= 0.05 * push }
+    const sway = Math.sin(t * 2.4) * 0.03 * reach, S = ALONE_UP.stretch
+    R.x += -S.inX * reach + sway; R.y += S.upY * reach; R.z += S.back * reach
+    L.x += S.inX * reach + sway; L.y += S.upY * reach; L.z += S.back * reach
+    if (roll) { counterRoll(R, HAND_HANG_R, roll * TOSS.roll); counterRoll(L, HAND_HANG_L, roll * TOSS.roll) }
+    pr.hr?.position.copy(pr.hr0).add(R)
+    pr.hl?.position.copy(pr.hl0).add(L)
+    if (q) {
+      q.visible = f > 0.01
+      if (q.visible) {
+        quiltAt(q, spot, f)
+        q.scale.z *= 1 + (ALONE_QUILT_UP - 1) * f
+        q.scale.y *= 1 + br * 2
+      }
+    }
+    // (his Zz and his words asleep over his head, wherever it is: up off his figure's feet along it as it lies)
+    const hd = 0.8 * BOSS_FIG
+    over.current?.position.set(o.position.x, o.position.y + hd * Math.cos(o.rotation.x) + 0.3, o.position.z + hd * Math.sin(o.rotation.x))
+    s.face = lie > 0.6 && woke < 0 ? 'blink' : face
+    const zz = lie > 0.6 && woke < 0
+    if (zz !== asleep) setAsleep(zz)
+    if (import.meta.env.DEV) DORM_SEEN[3] = { id: 'owner-alone', k: on, t: +s.t.toFixed(2), lie: +lie.toFixed(2), f: +f.toFixed(2), bath: s.bath, x: +o.position.x.toFixed(3), z: +o.position.z.toFixed(3), woke: +woke.toFixed(2), sat: +sat.toFixed(2), roll: +roll.toFixed(2) }
+  })
+  const quilt = k >= 0 ? quilts[k % 2] : null
+  return (
+    <>
+      <group ref={g} name="owner-alone-upstairs" visible={false}>
+        <group scale={BOSS_FIG}><group ref={body}><BossModel faceOf={faceOf} /></group></group>
+      </group>
+      {quilt && <group ref={cover} name="owner-alone-quilt" visible={false}><mesh geometry={BOSS_QUILT_GEO} material={quilt} raycast={() => {}} /></group>}
+      <group ref={over} name="owner-alone-over">
+        {asleep && !getEdit().on && (
+          <Html center zIndexRange={zr(20, 10)} style={NO_POINTER}>
+            {say
+              ? <div className="g3-label"><span key={say.key} className="g3-bubble g3-say boss-say"><b className="say-who">{SPEAKERS.get('owner') ?? '老闆'}</b><Typed text={say.text} pace={0.6} breath={1.6} /></span></div>
+              : <span className="boss-zz" aria-hidden="true"><i>Z</i><i>z</i><i>z</i></span>}
+          </Html>
+        )}
+      </group>
+    </>
   )
 })
 /** (item 1244) where the bath is heard from: its door's middle and the tub's water, in the world (the room's frame's, each frame) */
@@ -1155,7 +1421,12 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
       if (bed) bed.visible = laid
       anyone ||= laid
     })
-    for (const k of [living.length, 2]) { const bed = pieces[`DormBedding${k}`]; if (bed && k >= living.length) bed.visible = false }
+    // (item 1557: the free ones put away, but the owner's while he's up here on it (OwnerAlone lays it))
+    for (let k = living.length; k <= UP_FUTONS; k++) {
+      const bed = pieces[`DormBedding${k}`], his = DORM_FUTONS.on && DORM_FUTONS.k === k && BEDS_LAID[k]
+      if (bed) bed.visible = his
+      anyone ||= his
+    }
     if (pieces.DormTable) pieces.DormTable.visible = !anyone
     if (pieces.DormTableAway) pieces.DormTableAway.visible = anyone
     // (the television (items 612, 613): on while one of them wants to watch it, unless the player's switch holds; what's on drawn a dozen
@@ -1208,6 +1479,8 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
       <OwnerBath living={living} marks={marks} wallX={leftX} />
       {/* (the night the owner's up here with one of them (item 637)) */}
       <OwnerBeside living={living} marks={marks} mats={mats} wallX={leftX} />
+      {/* (item 1557: the owner up here alone, on the free futon) */}
+      <OwnerAlone living={living} marks={marks} quilts={quilts} />
       {/* (item 1244: the bath's steam: off the tub's water while its lid's off; a puff on the mat as one goes in and comes out; rolling out of
           its doorway after one coming out) */}
       <Steam position={[BATH_AT.tub.x, WATER_Y, -2.78]} width={0.6} height={0.9} layers={3} opacity={0.3} speed={0.05} level={steamTub} face />
