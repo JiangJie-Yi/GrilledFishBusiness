@@ -13,6 +13,10 @@ const HOOD_IN = 0.1
 // (item 1564: drawn up into a hood (uHood: its mouth's middle in the steam's own frame, and how narrow the sheets are to be there, of their
 // width; w 0, none): the sheets from their foot to a little inside its mouth whatever height they were made, narrowing into it and over to
 // its middle as they near it (the most just under it: the draught's pull), their drift settling as it takes them; vDraw how far it has them)
+// (item 1605: narrowed from a fifth of the way up, its puffs squeezed across into thin upright streaks and stretched up, it was a beam of
+// light under the lit mouth, not smoke drawn in. Now the draught takes it only in the last of the way, a funnel under the mouth; its puffs
+// keep their width as the sheet narrows (vNarrow: the fragment shader reads across it at the sheet's width there, about its middle), stretch
+// less, and swirl about as they go in, each sheet its own way; its drift settles only by half, the narrowing doing the rest)
 const vertexShader = /* glsl */ `
 uniform float uTime;
 uniform vec4 uHood;
@@ -21,6 +25,7 @@ attribute vec2 aTurn;
 varying vec2 vUv;
 varying float vSeed;
 varying float vDraw;
+varying float vNarrow;
 ${noise}
 void main() {
   vUv = uv;
@@ -30,17 +35,18 @@ void main() {
   float draw = 0.0;
   if (uHood.w > 0.0) {
     p.y = h * (uHood.y + ${HOOD_IN.toFixed(3)});
-    draw = smoothstep(0.2, 1.0, p.y / uHood.y);
+    draw = smoothstep(0.45, 1.0, p.y / uHood.y);
   }
   vDraw = draw;
-  // twist and drift more the higher the steam rises
-  float twist = snoise(vec2(h * 0.6 - uTime * 0.05, aSeed)) * 2.5 * h;
+  vNarrow = uHood.w > 0.0 ? mix(1.0, uHood.w, draw) : 1.0;
+  // twist and drift more the higher the steam rises (and, drawn into a hood, swirled about as it's taken)
+  float twist = snoise(vec2(h * 0.6 - uTime * 0.05, aSeed)) * 2.5 * h + draw * draw * 0.6 * sin(uTime * 0.9 + aSeed * 1.7 + h * 4.0);
   float s = sin(twist);
   float c = cos(twist);
   p.xz = mat2(c, -s, s, c) * p.xz;
-  vec2 drift = vec2(snoise(vec2(h * 0.8 - uTime * 0.12, aSeed + 10.0)), snoise(vec2(h * 0.8 - uTime * 0.12, aSeed + 20.0))) * 0.3 * h * h * (1.0 - draw);
+  vec2 drift = vec2(snoise(vec2(h * 0.8 - uTime * 0.12, aSeed + 10.0)), snoise(vec2(h * 0.8 - uTime * 0.12, aSeed + 20.0))) * 0.3 * h * h * (1.0 - 0.5 * draw);
   p.xz += mat2(aTurn.x, -aTurn.y, aTurn.y, aTurn.x) * drift;
-  if (uHood.w > 0.0) p.xz = p.xz * mix(1.0, uHood.w, draw) + uHood.xz * draw;
+  if (uHood.w > 0.0) p.xz = p.xz * vNarrow + uHood.xz * draw;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
 }
 `
@@ -56,11 +62,13 @@ uniform float uStretch;
 varying vec2 vUv;
 varying float vSeed;
 varying float vDraw;
+varying float vNarrow;
 ${noise}
 void main() {
   // (drawn into a hood: its sheets its height to the hood, not their own, their puffs as big and rising as fast as the free steam's at its
-  // fullest (uStretch: that height of its own), and stretched up and hurried as the draught takes them)
-  vec2 uv = vec2(vUv.x * 0.6, vUv.y * 0.35 * uStretch * (1.0 - 0.3 * vDraw) - uTime * uSpeed);
+  // fullest (uStretch: that height of its own), a little stretched up and hurried as the draught takes them, and as wide as they were as
+  // the sheet narrows (vNarrow, item 1605: read across about its middle at its width there, not squeezed into streaks))
+  vec2 uv = vec2(((vUv.x - 0.5) * vNarrow + 0.5) * 0.6, vUv.y * 0.35 * uStretch * (1.0 - 0.15 * vDraw) - uTime * uSpeed);
   float n = (snoise(uv * 3.0 + vSeed) * 0.5 + 0.5)
           + (snoise(uv * 7.0 - vSeed) * 0.5 + 0.5) * 0.5;
   n /= 1.5;
@@ -198,7 +206,8 @@ function SteamImpl({ layers = 4, width = 1.1, height = 1.6, opacity = 0.55, colo
         g.worldToLocal(HOOD_AT.copy(hood.mouth))
         const y = Math.max(0.05, HOOD_AT.y)
         u.uHood.value.set(HOOD_AT.x, y, HOOD_AT.z, Math.min(1, (hood.r * 0.9) / (width / 2)))
-        u.uFade.value.set(y / (y + HOOD_IN) - 0.03, 1)
+        // (item 1605: thinning from a little under the mouth, as it's taken, not a bright column right up to it)
+        u.uFade.value.set((y * 0.9) / (y + HOOD_IN), 1)
         u.uStretch.value = (y + HOOD_IN) / height
       } else if (u.uHood.value.w !== 0) {
         u.uHood.value.w = 0
