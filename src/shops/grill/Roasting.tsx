@@ -27,7 +27,7 @@ import { FLOWS, hourGap, wantOf, type FlowKind } from '@/game/guests/flow'
 import { businessDay, flowFor, rainAt, showerGap, weatherOf } from '@/game/world/weather'
 import { CROWD_ALL, crowdCap, crowdMask, mayComeIn, type CrowdIn } from '@/game/guests/crowdCap'
 import { setCrowdNow } from '@/ui/kit/crowdStore'
-import { bedStick, COAL_MAX, COAL_PER_ADD, crumble, glowingFor, roomFor, surfaceY, type Lay, throwForce } from '@/game/kitchen/coalPile'
+import { bedStick, COAL_MAX, COAL_PER_ADD, crateStick, crumble, glowingFor, roomFor, settleBed, surfaceY, type Lay, throwForce } from '@/game/kitchen/coalPile'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { GAME_SPEED, tick } from '@/scene/kit/speed'
 import { CHEFS } from '@/data/chefs'
@@ -724,14 +724,19 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     /** where it lies in plan (its landing), the way it points, how steeply it tips, and the pose it settles to */
     tx: number; tz: number; yaw: number; slope: number; lx: number; lz: number; ly: number; qEnd: THREE.Quaternion
     /** which of the six sticks it is, and its size against the model's (its pose is `g`: the fire's drawn instanced, coalLayer) */
-    shape: number; wide: number; long: number }
+    shape: number; wide: number; long: number
+    /** its place in the bed (game/coalPile's bedStick: the cribs it's laid in, item 1544) */
+    slot?: number }
   const coals = useRef<Coal[]>([])
   /** whether the bed has been laid with its first sticks */
   const bedSeeded = useRef(false)
   // (the same sticks as the crate's, from Blender (blender/binchotan.py): each thrown one its own of the six, its own length and thickness)
   const bin = useBinchotan()
-  /** a stick from the crate: one of the six, its own length and thickness */
-  const stickSize = () => ({ shape: Math.floor(Math.random() * 6), wide: (0.03 + Math.random() * 0.006) / MODEL_R, long: (0.28 + Math.random() * 0.12) / MODEL_LEN })
+  /** a stick from the crate: one of the six, its own length and thickness (game/coalPile's crateStick: none longer than the bed's cells
+   * take, item 1544) */
+  const stickSize = (s = crateStick()) => ({ shape: Math.floor(Math.random() * 6), wide: s.r / MODEL_R, long: (2 * s.half) / MODEL_LEN })
+  /** a stick as it lies in the bed, for game/coalPile: where, its pose, its own size and its place */
+  const layOf = (c: Coal): Lay => ({ x: c.tx, z: c.tz, yaw: c.yaw, y: c.top, slope: c.slope, half: (c.long * MODEL_LEN) / 2, r: c.wide * MODEL_R, slot: c.slot })
   // (the sticks on the fire and the crumbs they break into, all drawn by a few instanced meshes: their poses and looks written in each frame)
   const coalDraw = useMemo(() => coalLayer(bin), [bin])
   useEffect(() => () => coalDraw.dispose(), [coalDraw])
@@ -744,8 +749,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     c.gone = true
     if (c.g) c.g.visible = false
     const below: Lay[] = []
-    for (const o of coals.current) if (o && o !== c && !o.gone && !o.dying && o.top < c.top + 0.01) below.push({ x: o.tx, z: o.tz, yaw: o.yaw, y: o.top, slope: o.slope })
-    const parts = crumble({ x: c.tx, z: c.tz, yaw: c.yaw, y: c.top, slope: c.slope }, below, Math.random, PIT_LIFT)
+    for (const o of coals.current) if (o && o !== c && !o.gone && !o.dying && o.top < c.top + 0.01) below.push(layOf(o))
+    const parts = crumble(layOf(c), below, Math.random, PIT_LIFT)
     const made = parts.map((p) => {
       // (burnt through: grey ash, granular, the pieces' shapes but the ash's own face)
       const mat = coalLook()
@@ -776,12 +781,18 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     }
     if (sparkPts.current.length > SPARKS * 2) sparkPts.current.splice(0, sparkPts.current.length - SPARKS * 2)
   }
-  /** each stick's pose as it lies in the bed (game/coalPile's bedStick: flat, side by side, the next layer across) */
+  /** each stick's pose as it lies in the bed (game/coalPile's settleBed: in cribs, each on what's under it; one gone, those it held come
+   * down onto what's left, and one put back under them, they're up on it again (item 1544: they stayed up where they'd been)). Only when
+   * the bed changes: a stick on it, or one gone */
   const restack = () => {
-    for (const c of coals.current) {
-      if (!c || c.gone || c.dying) continue
-      c.qEnd.setFromUnitVectors(UP_AXIS, new THREE.Vector3(Math.cos(c.yaw), c.slope, Math.sin(c.yaw)).normalize())
-    }
+    const live: Coal[] = []
+    for (const c of coals.current) if (c && !c.gone && !c.dying) live.push(c)
+    const bed = settleBed(live.map(layOf), PIT_LIFT), way = new THREE.Vector3()
+    live.forEach((c, i) => {
+      c.top = bed[i].y
+      c.slope = bed[i].slope
+      c.qEnd.setFromUnitVectors(UP_AXIS, way.set(Math.cos(c.yaw), c.slope, Math.sin(c.yaw)).normalize())
+    })
   }
   /** a stick that has burnt down to ash: the only kind that's cleared to make room (a burning one isn't pushed out by new charcoal) */
   const ashedOut = (c: Coal) => c.age / COAL_LAST_S > 0.72
@@ -804,7 +815,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   const canPlaceCoal = () => {
     if (!roomForCoal()) return false
     const lying: Lay[] = []
-    for (const c of coals.current) if (c && !c.gone && !c.dying) lying.push({ x: c.tx, z: c.tz, yaw: c.yaw, y: c.top, slope: c.slope })
+    for (const c of coals.current) if (c && !c.gone && !c.dying) lying.push(layOf(c))
     return !!bedStick(lying, Math.random, PIT_LIFT, BED_TURN) || coals.current.some((c) => c && !c.gone && !c.dying && ashedOut(c))
   }
   /** charcoal onto the fire: a load (the chef, the button), or `count` sticks (one, dragged from the crate by hand) */
@@ -822,34 +833,36 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (always out of the crate of binchotan, whether it's clicked or a stick let go over the fire: thrown from there across the table)
     const crateAt = positionOf('crate')
     const start = from ?? { x: DECOR.crate.at[0] + crateAt[0], y: 0.34 + crateAt[1], z: DECOR.crate.at[1] + crateAt[2] }
-    const lying: Lay[] = []
-    for (const c of coals.current) if (c && !c.gone && !c.dying) lying.push({ x: c.tx, z: c.tz, yaw: c.yaw, y: c.top, slope: c.slope })
+    let lying: Lay[] = []
+    for (const c of coals.current) if (c && !c.gone && !c.dying) lying.push(layOf(c))
     let placed = 0
     for (let k = 0; k < n; k++) {
       // (each laid in its own place in the bed, one after another, from the middle out, as a robatayaki's binchotan is laid (item 211: they
-      // were stood up in rings, a campfire under the net); when every place is taken, the oldest stick that's burnt to ash is cleared to make
-      // one, and when even that leaves none, the rest stay in the crate)
-      let spot = bedStick(lying, Math.random, PIT_LIFT, BED_TURN)
+      // were stood up in rings, a campfire under the net; item 1544: in cribs, air under them); when every place is taken, the oldest stick
+      // that's burnt to ash is cleared to make one, and when even that leaves none, the rest stay in the crate)
+      const size = crateStick()
+      let spot = bedStick(lying, Math.random, PIT_LIFT, BED_TURN, size)
       for (let tries = 0; !spot && tries < 3; tries++) {
         const oldest = coals.current.find((c) => c && !c.gone && !c.dying && ashedOut(c))
         if (!oldest) break
         oldest.dying = true
         const at = lying.findIndex((l) => l.x === oldest.tx && l.z === oldest.tz)
         if (at >= 0) lying.splice(at, 1)
-        spot = bedStick(lying, Math.random, PIT_LIFT, BED_TURN)
+        spot = bedStick(lying, Math.random, PIT_LIFT, BED_TURN, size)
       }
       if (!spot) break
       const { x: tx, z: tz, yaw, rest } = spot
-      // (laid straight into its place in the bed)
+      // (laid straight into its place in the bed; laid in under some, they're lifted onto it)
       const ly = rest.y
-      lying.push({ x: tx, z: tz, yaw, y: rest.y, slope: rest.slope })
+      lying.push({ x: tx, z: tz, yaw, y: rest.y, slope: rest.slope, half: size.half, r: size.r, slot: spot.slot })
+      if (spot.lifts) lying = settleBed(lying, PIT_LIFT)
       // (the charcoal as it came from the crate; the cracks light up only as it heats (the emissive map))
       const mat = coalLook(), g = new THREE.Object3D()
       g.visible = false
       coals.current[base + k] = { g, mat, x: start.x + (Math.random() - 0.5) * 0.06, y: start.y, z: start.z + (Math.random() - 0.5) * 0.06, vx: 0, vz: 0, vy: 0,
         rx: Math.random() * 3, rz: Math.random() * 3, ry: Math.random() * 6, sx: (Math.random() - 0.5) * 14 * (1 + 1.5 * force), sz: (Math.random() - 0.5) * 14 * (1 + 1.5 * force), force,
         settled: false, top: rest.y, delay: k * 0.11 + Math.random() * 0.05, heat: 0, bounced: false, age: 0, gone: false, dying: false, dyT: 0,
-        tx, tz, yaw, slope: rest.slope, lx: spot.from.x, lz: spot.from.z, ly, qEnd: new THREE.Quaternion(), ...stickSize() }
+        tx, tz, yaw, slope: rest.slope, lx: spot.from.x, lz: spot.from.z, ly, qEnd: new THREE.Quaternion(), ...stickSize(size), slot: spot.slot }
       placed++
     }
     if (!placed) return 0

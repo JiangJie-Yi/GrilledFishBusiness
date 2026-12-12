@@ -1,6 +1,6 @@
 /* ---- fish emblem (scripts/fish-emblem.py) ---- */
 .fish-emblem { width: min(300px, 64vw); height: auto; margin-bottom: -10px; overflow: visible;
-  --fe-cooked: clamp(0, calc((var(--done, 0) - 0.85) * 10000), 1); }
+  --fe-x: clamp(0, calc((var(--done, 0) - 0.5) * 10000), 1); --fe-cooked: clamp(0, calc((var(--done, 0) - 0.85) * 10000), 1); }
 .fish-emblem.fe-back { position: absolute; left: 0; top: 0; filter: drop-shadow(0 12px 22px rgb(0 0 0 / 0.5)); }
 .fish-emblem.fe-front { position: relative; }
 .fe-fire { position: absolute; left: 17.667%; top: 6.190%; width: 64.667%; aspect-ratio: 1; border-radius: 50%; overflow: hidden; pointer-events: none;
@@ -19,8 +19,10 @@
 .fish-emblem .fe-glow { fill: none; stroke: #ff9d44; stroke-width: 0.6px; stroke-linecap: round; stroke-linejoin: round; }
 .fish-emblem .fe-end { fill: #4b4641; stroke: #8a8279; stroke-width: 0.5px; }
 .fish-emblem .fe-end.fe-heat { fill: #ff8a36; stroke: #ffc27a; }
-.fish-emblem .fe-eye-raw, .fish-emblem .fe-mouth-shut { opacity: calc(1 - var(--fe-cooked)); }
-.fish-emblem .fe-eye-done, .fish-emblem .fe-mouth-open { opacity: var(--fe-cooked); }
+.fish-emblem .fe-eye-raw { opacity: calc(1 - var(--fe-x)); }
+.fish-emblem .fe-eye-done { opacity: var(--fe-x); }
+.fish-emblem .fe-mouth-shut { opacity: calc(1 - var(--fe-cooked)); }
+.fish-emblem .fe-mouth-open { opacity: var(--fe-cooked); }
 .fish-emblem .fe-sea { animation: fe-sea 3s linear infinite; }
 .fish-emblem .fe-row { animation: fe-roll 3.6s ease-in-out infinite; }
 .fish-emblem .fe-sparks circle { opacity: 0; animation: fe-spark 2.4s ease-out infinite; }

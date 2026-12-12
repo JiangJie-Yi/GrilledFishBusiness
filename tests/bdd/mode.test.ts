@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { canCookByHand, holdsCameraOne, modeOf, showsProgress, showsStockFridge } from '@/game/kitchen/mode'
+import { canCookByHand, fireByHand, holdsCameraOne, modeOf, showsFireGauge, showsProgress, showsStockFridge } from '@/game/kitchen/mode'
 
 feature('閉店、研製料理與營業', () => {
   scenario('店關著、沒切研製：自由視角，不能手動烤魚，也沒有食材冷藏櫃', ({ given, then, and }) => {
@@ -29,5 +29,11 @@ feature('閉店、研製料理與營業', () => {
     then('研製且沒在編輯：固定', () => { expect(holdsCameraOne('research', false)).toBe(true) })
     then('研製但在編輯房間：自由', () => { expect(holdsCameraOne('research', true)).toBe(false) })
     then('營業中：自由', () => { expect(holdsCameraOne('service', false)).toBe(false) })
+  })
+
+  scenario('火候表：灶台視角研製時看得到、可以點炭；營業中也看得到，只能看（第 1563 項）', ({ then, and }) => {
+    then('研製時在灶台視角看得到，也提示點炭加火', () => { expect(showsFireGauge(modeOf(false, true), true)).toBe(true); expect(fireByHand(modeOf(false, true))).toBe(true) })
+    and('營業中在灶台視角也看得到，但不提示點炭（員工顧火）', () => { expect(showsFireGauge(modeOf(true, false), true)).toBe(true); expect(fireByHand(modeOf(true, false))).toBe(false) })
+    and('不在灶台視角就不顯示', () => { expect(showsFireGauge(modeOf(true, false), false)).toBe(false); expect(showsFireGauge(modeOf(false, false), false)).toBe(false) })
   })
 })

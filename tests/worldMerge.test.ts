@@ -1,9 +1,9 @@
 // The room's merge's own book-keeping (scene/render/worldMerge, item 804): a merged-away mesh hidden from the renderer only (asDrawn), the
 // game reading it as its code set it; hidden by its code, taken out before it's next drawn; taken out and put back where it was, its stretch written back; one that
-// comes and goes waiting twice as long each time before it's put back
+// comes and goes waiting twice as long each time before it's put back; and when it's all made again whole (items 598, 1570)
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { HOME_LOOKS, asDrawn, mergeAway, mergeState, positionsOnGpu, putBack, takeOut, type WorldSpan } from '@/scene/render/worldMerge'
+import { HOME_LOOKS, STILL_ADDED, asDrawn, mergeAway, mergeState, positionsOnGpu, putBack, remakeWhole, takeOut, type WorldSpan } from '@/scene/render/worldMerge'
 
 /** a triangle at x 2, merged away into a merge of its own (its stretch the merge's three points) */
 function merged() {
@@ -132,5 +132,22 @@ describe('the room merge', () => {
     asDrawn(() => {})
     putBack(m)
     expect(mergeState(m)?.hidden).toBe(false)
+  })
+})
+
+describe("the room's merge made again whole", () => {
+  it('running, only once what was added since is half of what it was made with', () => {
+    expect(remakeWhole(93, 188, 0, 1000, false)).toBe(false)
+    expect(remakeWhole(94, 188, 0, 1000, false)).toBe(true)
+    // (a quarter taken out counts only standing still: taking out goes on all the time the shop runs)
+    expect(remakeWhole(0, 188, 300, 1000, false)).toBe(false)
+  })
+  it("standing still (the day's summary), once a dozen merges have been added, or a fifth if that's fewer", () => {
+    // (a day at x2 with the shop full added 37 to the 188 it was made with; a fifth is 38)
+    expect(remakeWhole(37, 188, 0, 1000, true)).toBe(true)
+    expect(remakeWhole(STILL_ADDED - 1, 188, 0, 1000, true)).toBe(false)
+    expect(remakeWhole(STILL_ADDED, 188, 0, 1000, true)).toBe(true)
+    expect(remakeWhole(4, 20, 0, 100, true)).toBe(true)
+    expect(remakeWhole(0, 188, 250, 1000, true)).toBe(true)
   })
 })
