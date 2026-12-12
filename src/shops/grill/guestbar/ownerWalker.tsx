@@ -5,7 +5,8 @@ import { TRAY_AT as HELD_AT, TRAY_FOOT, OBON_AT, OBON_HAND_X, SweepBroom, ownerS
 import { STEPS_BOB } from '@/game/staff/doorSteps'
 import { gateHands, waddleLeft } from '@/game/staff/gateHands'
 import { BossModel, drawnCentre, eyeFold } from '@/shops/grill/staff/Boss'
-import { atGates, drawIn } from '@/shops/grill/staff/ownerHands'
+import { atGates, drawIn, firstGateLane } from '@/shops/grill/staff/ownerHands'
+import { alongWay, drawnIn, firstGateIn, keptOn, suckStep } from '@/game/staff/firstGate'
 import { OWNER_OUT } from '@/shops/grill/bar'
 import { FOLLOW_STAND_IN } from '@/scene/kit/viewNow'
 import { tick } from '@/scene/kit/speed'
@@ -95,7 +96,7 @@ const TRAY_M = new THREE.Matrix4()
  * rests to there (its bone's parent's frame); up */
 const TRAY_TURN_M = new THREE.Matrix4(), HOLD_P = new THREE.Vector3(), HOLD_BASE = [new THREE.Vector3(), new THREE.Vector3()]
 const UP = new THREE.Vector3(0, 1, 0)
-const WAS_AT = new THREE.Vector3(), TALL_BOX = new THREE.Box3(), TALL_SIZE = new THREE.Vector3()
+const WAS_AT = new THREE.Vector3(), TALL_BOX = new THREE.Box3(), TALL_SIZE = new THREE.Vector3(), FIRST_AT = new THREE.Vector3()
 /** (item 1298) his head's top in his own frame, for the mark over it: his drawn body's own box as he stands, its skin's bones put on it (the
  * box round all of his figure, what he carries hidden too, came out two thirds again as tall: the mark and its steam hung half his height
  * over his head) */
@@ -124,6 +125,8 @@ function OwnerWalkerImpl() {
   const gateHold = useRef(gateHands())
   /** (item 1508) how far he's drawn in for the narrow way in by the fridges, as drawn (sprung after how far the way has it), and how fast */
   const suck = useRef({ at: 0, vel: 0 })
+  /** (item 1493) and through the first gate and along the till counter (game/staff/firstGate), so */
+  const first = useRef({ at: 0, vel: 0 })
   /** (items 1299, 1303) how far his right hand's out at what it holds (eased, 0 to 1), and where that is (his hand's bone's parent's frame:
    * kept as it was let go, to ease back from) */
   const holdLin = useRef(0)
@@ -195,7 +198,26 @@ function OwnerWalkerImpl() {
       sk.vel += (SUCK.k * (sqTo - sk.at) - SUCK.c * sk.vel) * h
       sk.at += sk.vel * h
     }
-    const held = Math.min(1, Math.max(0, sk.at))
+    // (item 1493: through the first gate and along the till counter, drawn in as his own figure is there (game/staff/firstGate), as far as
+    // where his group's put has it (not where he's moved to in it, below), kept to the line through it and turned along it: his way through it
+    // as it was laid had his head in the bamboo lip's end or the till counter's marble, drawn in or not (lighting the stone lantern, 6 cm
+    // toward the lip))
+    const fk = first.current, lane = o.parent?.visible ? firstGateLane() : null
+    let fTo = 0
+    o.position.x = 0; o.position.z = 0; o.rotation.y = 0
+    if (lane && o.parent) {
+      const at = o.parent.getWorldPosition(FIRST_AT)
+      const ox = at.x - lane.x, oz = at.z - lane.z, off = ox * lane.offX + oz * lane.offZ
+      fTo = firstGateIn(ox * lane.outX + oz * lane.outZ, off)
+      if (fTo > 0) {
+        const by = keptOn(off, fTo) - off, e = o.parent.matrixWorld.elements
+        o.parent.worldToLocal(at.set(at.x + lane.offX * by, at.y, at.z + lane.offZ * by))
+        o.position.x = at.x; o.position.z = at.z
+        o.rotation.y = alongWay(Math.atan2(e[8], e[10]), Math.atan2(lane.outX, lane.outZ)) * fTo
+      }
+    }
+    if (!o.parent?.visible) { fk.at = 0; fk.vel = 0 } else suckStep(fk, fTo, dt)
+    const held = Math.max(Math.min(1, Math.max(0, sk.at)), Math.min(1, Math.max(0, fk.at)))
     // (item 1458: less of his waddle in the narrow places on his way to the bar's first gate; item 1508: none of it squeezed through)
     const k = pace.current, waddle = k * waddleLeft(gateHold.current) * (1 - held * held * (3 - 2 * held))
     // (item 1055: a step at a time, as at his fire)
@@ -222,8 +244,8 @@ function OwnerWalkerImpl() {
     o.position.y = Math.abs(Math.sin(ph)) * BOB_OF * (tall.current?.own ?? 0) * k * (1 - (1 - STEPS_BOB) * onSteps)
     if (body.current) {
       const q = 1 - Math.abs(Math.cos(ph)) * SQUASH * waddle
-      const wide = (1 - HUFF_UP * 0.5 * puff) * (1 - SUCK.wide * sk.at)
-      body.current.scale.set(OWNER_IN_STAFF * (2 - q) * wide, OWNER_IN_STAFF * q * (1 + HUFF_UP * puff) * (1 + SUCK.tall * sk.at), OWNER_IN_STAFF * (2 - q) * wide)
+      const wide = (1 - HUFF_UP * 0.5 * puff) * (1 - SUCK.wide * sk.at), [fx, fy, fz] = drawnIn(fk.at)
+      body.current.scale.set(OWNER_IN_STAFF * (2 - q) * wide * fx, OWNER_IN_STAFF * q * (1 + HUFF_UP * puff) * (1 + SUCK.tall * sk.at) * fy, OWNER_IN_STAFF * (2 - q) * wide * fz)
     }
     // (sweeping up broken glass, or the broom carried: the tray put by)
     // (nor while he's down sweeping or wiping the floor (item 116: the tray showed in his hands as he wiped, a black disc on the floor))
@@ -321,7 +343,7 @@ function OwnerWalkerImpl() {
     const gh = gateHold.current
     if (last.current) {
       const e = o.matrixWorld.elements, l = Math.hypot(e[0], e[2]) || 1
-      atGates(gh, last.current.x, last.current.z, e[0] / l, e[2] / l, free, dt, true, false, sqTo > SUCK.hands)
+      atGates(gh, last.current.x, last.current.z, e[0] / l, e[2] / l, free, dt, true, false, sqTo > SUCK.hands || fk.at > SUCK.hands)
     }
     if (hands.current) for (const h of hands.current) {
       if ((!posing && !holds) || !h.node.parent) {
