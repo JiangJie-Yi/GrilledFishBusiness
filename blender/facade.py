@@ -4,35 +4,44 @@ wooden lattice). In the doorway's own frame (GuestBar3D's `look-door` group): x 
 doorway's middle at x = -0.12), y up (the room's floor at 0, the genkan's stones at -0.11), z out to the street (the front's line at 0.46,
 the noren hung at 0.27).
 
-What's there to keep clear of (measured in the game): the noren x -0.68..0.44, y 1.34..2.29, z 0.22..0.31; the red and the grill's lanterns
-hung at x -0.765 and -1.085, z 0.47, their tops at y 2.31, their papers 1.50..2.12, x -1.19..-0.64, z 0.35..0.59; the fish lantern beyond
-the north wall's end, x 0.74..1.01, y 0.95..2.19; the till's counter x -1.88..-0.96, z up to 0.40, y up to 1.22; the north wall's end
-x 0.43..0.71, its top at y 2.30, z up to 0.44.
+What's there to keep clear of (measured in the game): the noren x -0.68..0.44, y 1.34..2.29, z 0.22..0.31; the till's counter
+x -1.88..-0.96, z up to 0.40, y up to 1.22; the north wall's end x 0.43..0.71, its top at y 2.30, z up to 0.44. And (item 1590, the owner's
+「燈籠都拿掉，除了魚燈改放中間，然後另外把魚加到門兩旁」: the red, the grill's and the big lanterns gone, and the bar the first two hung from) the
+three fish lanterns, the game's: one hung from the middle rafter's underside under the swept-up eave (x -0.12, z 0.64), and one either
+side of the doorway past the eave's ends (x -1.136 and 0.896, z 0.55), each on an arm out of the head beam's end, under a little roof of
+its own (blender/fishroof.py) clear of the eave's end boards.
 
-- "FacadePost": a square post on the doorway's south side, between the noren and the red lantern (behind it, the lantern 2 cm in front).
-- "FacadeBeam": the head beam (差鴨居) along the front, its foot just over the north wall's top and the noren's rod.
-- "FacadeBack": the front's upper wall, a dark board from the beam up to the band's top.
+- "FacadePost": a square post on the doorway's south side, the head beam on it.
+- "FacadeBeam": the head beam (差鴨居) along the front, its foot just over the north wall's top and the noren's rod; from one end of the front
+  to the other (the end boards' outer faces), out past the post at its south end (the fish lanterns' arms into its two ends).
+- "FacadeBack": the front's upper wall, a dark board from the beam up: under the eave out to the front's ends, the end boards' back ends
+  against it; in the band between its end stiles, its top in the top rail.
 - "FacadeLattice": the wooden lattice (木格子): a strip of it along the wall between the beam and the eave, and the band's middle bay (over the
-  big lantern): squares, the slats in their picture, the gaps cut out.
-- "FacadeRafters": the rafters (垂木), out from the wall, down to the eave's edge.
+  doorway's middle): squares, the slats in their picture, the gaps cut out.
+- "FacadeRafters": the rafters (垂木), out from the wall (their tails into it), down to the eave's edge.
 - "FacadeRoof": the eave's boards (野地板), sloping down to the street (item 341: the tiles were painted on this one slab, and the owner:
   「屋頂不像阿」).
 - "FacadeTileRoof": the tiles (いぶし瓦), in their own shapes: pan tiles side by side across it, a trough and a roll each, in six courses down
-  the slope, each course's lower edge lapped up over the next (the lap a step in the shape, not a line in a picture); over the big lantern
-  the eave swept up in a bell (軒唐破風), the tiles and the boards and the rafters with it.
+  the slope, each course's lower edge lapped up over the next (the lap a step in the shape, not a line in a picture); over the doorway's
+  middle the eave swept up in a bell (軒唐破風), the tiles and the boards and the rafters with it.
 - "FacadeEaveTiles", "FacadeRoundEnds": along the edge, the flat end tiles (軒平瓦) in a band with their scroll, and a round end tile (軒丸瓦)
-  at every roll.
-- "FacadeGable", "FacadeGableTrim", "FacadeGegyo": the swept-up eave's front: its curved bargeboard (唐破風板) with a pale trim along its top, a
-  little ridge plate (鬼板) on its crown and the hanging ornament (懸魚) under it. "FacadeVerge": the eave's two ends, a board down each.
-- "FacadeFrame": the band of the menu boards on the wall over the eave: its foot rail over the roof's back (雨押さえ), the stiles between the
-  boards' bays, its top rail and the coping (笠木) on it.
-- "FacadeBar": the bar the red and the grill's lanterns hang from (提灯掛け), on two short arms out from the beam.
+  at every roll, three commas (三つ巴) in a ring of beads on its face. The tiles' columns set out from the crown (a trough's middle on it), the
+  rolls either side of it alike; over the swept-up eave's sides the tiles and the end tiles stand square to it, as laid on it (item 1591).
+- "FacadeGable", "FacadeOnita", "FacadeGegyo": the swept-up eave's front: its curved bargeboard (唐破風板), as wide all along it, the ridge
+  plate (鬼板) on its crown (its outline arched over shoulders, a raised rim round it, the commas in a ring for its crest, on a plinth) and
+  under the crown, nailed to the board, a six-leaved fitting (六葉金具: a gilt hexagon, six leaves on a punched ground, a chrysanthemum
+  washer and the nail's head). Their relief in one picture (FacadeRoundEnds's: its colour and a normal map), the shapes few faces.
+- "FacadeVerge": the eave's two ends, a board down each over the boards' cut ends (破風板), its top under the tiles. "FacadeRoofSleeves": the
+  verge tiles (袖瓦) the tiles' rows end in either side, a course each, a bead along the end as high as the rolls, its sleeve turned down
+  over the end board's top (item 1593).
+- "FacadeFrame": the band of the menu boards on the wall over the eave: its foot rail over the roof's back (雨押さえ, on out over the end
+  boards' and the verge tiles' back ends), the stiles between the boards' bays, its top rail and the coping (笠木) on it.
 
 Why the boards are over the eave and not under it, as the picture's are: this game's camera never looks up (it keeps 9 degrees and more over
 what it looks at), and from over it an eave hides what's under it; over the eave they're seen from wherever the front is.
 
-The menu boards themselves, lit, and the big lantern are the game's (GuestBar3D: the boards from the menu as it stands, the lantern the
-door lanterns' own model). Low: boxes and a few squares, the detail in the pictures.
+The band's lanterns are lit by the game, and the fish lanterns are the game's (GuestBar3D's way in: blender/fishlantern.py, fishroof.py).
+Low: boxes and a few squares, the detail in the pictures.
 
 Run:
     blender -b --factory-startup --python blender/facade.py -- <project path> [preview.png]
@@ -84,7 +93,11 @@ LATTICE_X = (-0.3625, 0.1225)
 # wanted, nothing on past it); all along it with it: the band and its lanterns, the lattice strip, the tiles (as wide as they were, fewer),
 # the rafters (as far apart), the end boards; its height, depth and the swept-up middle as they were)
 EAVE_X = (-0.95, 0.716)
-XL = EAVE_X[0] + 0.08           # the beam's south end, on the post (its outer face -0.8225)
+# (item 1592, the owner's 「木板接縫處也有點東拼西湊的，考究一下木工怎拼接」 over the front's south end: the beam stopped on the post, 8 cm
+# short of the eave's end, and the wall over it went on past it with nothing under it; now the beam runs out to the end board's outer face as
+# its north end does (a beam's end out past its post, 出桁), the wall's foot on it there too)
+END_X = (EAVE_X[0] - 0.014, EAVE_X[1] + 0.014)    # the end boards' outer faces: the front's two ends
+XL = END_X[0]                   # the beam's south end, out past the post (its outer face -0.8225)
 EAVE_Z = (0.237, 1.06)
 
 
@@ -122,10 +135,6 @@ def lift(x, z):
 
 RAFTER_W, RAFTER_H = 0.035, 0.045
 ROOF_T = 0.05
-BAR = dict(x=(-1.19, -0.66), y=(2.31, 2.335), z=(0.457, 0.483))
-# (item 1297: its outer arm was out at -1.14, past where the beam ends now; on the beam's end, just past the post, the bar out from it to
-# the grill's lantern as a lantern pole is)
-BAR_ARM_X = [-0.85, -0.71]
 
 
 def mesh_obj(name, bm, smooth_shade=False):
@@ -317,26 +326,200 @@ def hongawara_picture(W=1024, H=512, COLS=8, ROWS=6):
     return np.clip(col, 0, 1).astype(np.float32), h.astype(np.float32)
 
 
-def tomoe_picture(N=128):
-    """an eave's round end tile from the front (軒丸瓦) and the ridge plate's crest: a ring of beads round a swirl of three commas (巴), all in
-    the tile's smoked grey, its raised parts lit"""
-    yy, xx = np.mgrid[0:N, 0:N].astype(np.float32)
-    x, y = (xx + 0.5) / N * 2 - 1, (yy + 0.5) / N * 2 - 1
+# (item 1591, the owner's 「金屬樣式要清晰細緻」「瓦楞也是」: the round ends' commas were a 128 px picture with no relief, the ridge plate a box
+# with that picture on its front, the six-sided ornament a plain gold board; now one picture for all of them, its relief a normal map too)
+ORN_N = 512               # (the ornaments' picture: its side, and a quarter's)
+ORN_H2 = ORN_N // 2
+# (the ridge plate's outline, its right half from its foot up (x, y in metres; its left the mirror), and the six-leaved fitting's size)
+# (as big as the box it takes the place of: 10 cm across at its shoulders, 7.3 cm tall)
+ONI_R = [(0.044, 0.0), (0.044, 0.032), (0.050, 0.040), (0.042, 0.046), (0.036, 0.055), (0.025, 0.064), (0.011, 0.071), (0.0, 0.073)]
+ONI_SPAN = 0.104           # the square of the picture it's drawn in, a side (x -0.052..0.052, y -0.0155..0.0885)
+ONI_Y0 = -0.0155
+ROKU_R = 0.056             # the hexagon's corners from its middle
+ROKU_SPAN = 0.12           # (x, y -0.06..0.06)
+WASHER_R, NAIL_R = 0.0155, 0.0075
+
+
+def oni_outline():
+    right = ONI_R
+    left = [(-x, y) for x, y in reversed(right[:-1])]
+    return right + left   # (counter-clockwise from the foot's right corner: up the right, over the top, down the left)
+
+
+def poly_sdf(px, py, poly):
+    """signed distance to a closed polygon (negative inside), per point"""
+    d = np.full(px.shape, np.inf)
+    inside = np.zeros(px.shape, bool)
+    n = len(poly)
+    for i in range(n):
+        ax, ay = poly[i]
+        bx, by = poly[(i + 1) % n]
+        ex, ey = bx - ax, by - ay
+        wx, wy = px - ax, py - ay
+        t = np.clip((wx * ex + wy * ey) / (ex * ex + ey * ey), 0, 1)
+        dx, dy = wx - ex * t, wy - ey * t
+        d = np.minimum(d, np.hypot(dx, dy))
+        c1 = (ay <= py) & (by > py)
+        c2 = (by <= py) & (ay > py)
+        xint = ax + (py - ay) * ex / np.where(ey == 0, 1e-9, ey)
+        inside ^= (c1 | c2) & (px < xint)
+    return np.where(inside, -d, d)
+
+
+def tomoe_height(x, y, px):
+    """a round end's face in its unit disc (x, y -1..1): its rim, the ring of sixteen beads, the three commas swirling (三つ巴); `px` one pixel
+    in these units (for soft edges)"""
     r = np.hypot(x, y)
     a = np.arctan2(y, x)
-    base = np.array((0.34, 0.35, 0.38), np.float32)
-    k = np.ones((N, N), np.float32) * 0.82
-    k = np.where(r > 0.9, 0.62, k)                                         # (its rim, a step back)
-    k = np.where((r > 0.78) & (r < 0.9), 1.02, k)                           # (the ring the beads sit on)
+    h = np.full(x.shape, 0.30)
+    # (the rim, a step up, its inner edge rounded)
+    h = np.where(r > 0.86, 0.62 - 0.25 * smooth(0.97, 1.0, r), h)
+    h = h - 0.10 * np.exp(-((r - 0.84) / 0.02) ** 2)
+    # (the beads, domes)
     for j in range(16):
-        b = j * 2 * math.pi / 16
-        d = np.hypot(x - 0.69 * math.cos(b), y - 0.69 * math.sin(b))
-        k = np.where(d < 0.055, 1.25 - d * 3, k)
-    sw = ((a + 3.2 * r) % (2 * math.pi / 3)) / (2 * math.pi / 3)
-    tom = (sw < 0.42 - 0.3 * r) & (r < 0.6)
-    k = np.where(tom, 1.22 - 0.25 * sw, k)
-    col = base[None, None, :] * k[..., None]
-    return np.clip(col, 0, 1).astype(np.float32)
+        b = j * 2 * math.pi / 16 + math.pi / 16
+        d = np.hypot(x - 0.72 * math.cos(b), y - 0.72 * math.sin(b))
+        h = np.maximum(h, np.where(d < 0.065, 0.30 + 0.42 * np.sqrt(np.clip(1 - (d / 0.065) ** 2, 0, 1)), 0))
+    # (the three commas (三つ巴): each a round head a third of the way out, its tail leaving the head's outer side and sweeping round
+    # outside the next one's head, thinning to a point; apart from one another, the field between them flat)
+    tom = np.zeros(x.shape)
+    for k in range(3):
+        ph = k * 2 * math.pi / 3
+        best = np.full(x.shape, np.inf)
+        for t in np.linspace(0, 1, 64):
+            rc, ac = 0.27 + 0.33 * t ** 0.9, ph - 2.3 * t
+            w = 0.165 * (1 - t) ** 1.1 + 0.008
+            dd = np.hypot(x - rc * math.cos(ac), y - rc * math.sin(ac)) - w
+            best = np.minimum(best, dd)
+        tom = np.maximum(tom, smooth(px, -px, best))
+    # (their tops rounded, a little higher at the heads)
+    h = np.where(tom > 0, h * (1 - tom) + tom * (0.74 + 0.10 * (1 - np.clip(r / 0.6, 0, 1))), h)
+    return h, r
+
+
+def ornament_atlas():
+    col = np.zeros((ORN_N, ORN_N, 3), np.float32)
+    hgt = np.zeros((ORN_N, ORN_N), np.float32)
+    yy, xx = np.mgrid[0:ORN_N, 0:ORN_N].astype(np.float32)
+    U, V = (xx + 0.5) / ORN_N, (yy + 0.5) / ORN_N
+    rng_ = np.random.default_rng(1591)
+    grey = np.array((0.30, 0.31, 0.34), np.float32)
+    gold = np.array((0.70, 0.53, 0.21), np.float32)
+    mottle = 0.95 + 0.06 * rng_.random((ORN_N, ORN_N)).astype(np.float32)
+
+    def lit(h, strength, base, lo, hi, light=(-0.5, 0.6, 0.62)):
+        """colour by a light from the upper left over the relief, between lo and hi of base"""
+        gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * strength
+        gy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * strength
+        n = np.stack([-gx, -gy, np.ones_like(h)], -1)
+        n /= np.linalg.norm(n, axis=-1, keepdims=True)
+        L = np.array(light, np.float32)
+        L /= np.linalg.norm(L)
+        dif = np.clip((n * L).sum(-1), 0, 1)
+        return base[None, None, :] * (lo + (hi - lo) * dif)[..., None], dif
+
+    # ---- the round end's face: top left
+    q = (U < 0.5) & (V >= 0.5)
+    x, y = (U - 0.25) / 0.24, (V - 0.75) / 0.24
+    h, r = tomoe_height(x, y, 1 / (0.24 * ORN_N))
+    h = np.where(r <= 1.0, h, 0.30)
+    hgt[q] = h[q]
+    c, dif = lit(np.where(q, h, 0), 30.0, grey, 0.62, 1.38)
+    # (smoked silver: what stands up worn a little lighter, the field and the hollows darker)
+    c = c * mottle[..., None] * (0.86 + 0.42 * np.clip((h - 0.3) / 0.5, -0.3, 1))[..., None]
+    c = np.where((r > 1.0)[..., None], grey[None, None, :] * mottle[..., None], c)
+    col[q] = c[q]
+
+    # ---- the ridge plate's face: top right
+    q = (U >= 0.5) & (V >= 0.5)
+    mx = (U - 0.75) * 2 * ONI_SPAN          # metres
+    my = (V - 0.5) * 2 * ONI_SPAN + ONI_Y0
+    sd = poly_sdf(mx, my, oni_outline())
+    px_m = ONI_SPAN / ORN_H2
+    h = np.full(mx.shape, 0.30, np.float32)
+    # (its rim (緑): a raised band round its edge, its outer edge rounded off, a groove inside it)
+    rim = smooth(-0.0060, -0.0047, sd) * (1 - smooth(-0.0012, 0.0, sd))
+    h = h + 0.28 * rim * (1 - smooth(-0.0018, 0.0, sd) * 0.5)
+    h = h - 0.10 * np.exp(-((sd + 0.0066) / 0.0009) ** 2)
+    # (two cloud bands (雲) across its foot)
+    for yb in (0.008, 0.016):
+        band = np.exp(-((my - yb) / 0.0014) ** 2) * (np.abs(mx) < 0.030)
+        h = h + 0.18 * band
+    # (the crest: a ring and the three commas in it, as the round ends')
+    cx, cy, cr = 0.0, 0.042, 0.0185
+    th, tr = tomoe_height((mx - cx) / cr, (my - cy) / cr, px_m / cr)
+    h = np.where(tr <= 1.0, np.maximum(h, th + 0.05), h)
+    h = np.where(sd > 0, 0.30, h)
+    hgt[q] = h[q]
+    c, dif = lit(np.where(q, h, 0), 30.0, grey, 0.58, 1.42)
+    c = c * mottle[..., None] * (0.86 + 0.42 * np.clip((h - 0.3) / 0.5, -0.3, 1))[..., None]
+    # (the dark of the recesses: the groove inside the rim)
+    c = c * (1 - 0.35 * np.exp(-((sd + 0.0066) / 0.0011) ** 2))[..., None]
+    col[q] = c[q]
+
+    # ---- the six-leaved fitting's face: bottom left
+    q = (U < 0.5) & (V < 0.5)
+    mx = (U - 0.25) * 2 * ROKU_SPAN
+    my = (V - 0.25) * 2 * ROKU_SPAN
+    hexa = [(ROKU_R * math.cos(k * math.pi / 3), ROKU_R * math.sin(k * math.pi / 3)) for k in range(6)]
+    sd = poly_sdf(mx, my, hexa)
+    rr = np.hypot(mx, my)
+    aa = np.arctan2(my, mx)
+    h = np.full(mx.shape, 0.30, np.float32)
+    # (its edge bevelled, a raised border inside it)
+    h = h + 0.22 * smooth(-0.0060, -0.0045, sd) * (1 - smooth(-0.0016, 0.0, sd)) - 0.12 * smooth(-0.0012, 0.0, sd)
+    # (the ground between the leaves punched with little rings (魚々子), 2 mm apart)
+    g = 0.0021
+    gx_, gy_ = (mx / g) % 1.0 - 0.5, (my / g) % 1.0 - 0.5
+    ring = np.exp(-((np.hypot(gx_, gy_) - 0.28) / 0.09) ** 2)
+    ground = (sd < -0.0065) & (rr > WASHER_R + 0.002)
+    h = h - 0.06 * ring * ground
+    # (six leaves from the washer out toward the corners, each an almond, domed, a groove down its middle)
+    leaf = np.zeros(mx.shape, np.float32)
+    for k in range(6):
+        b = k * math.pi / 3
+        s = mx * math.cos(b) + my * math.sin(b)
+        t = -mx * math.sin(b) + my * math.cos(b)
+        s0, s1 = WASHER_R - 0.002, ROKU_R - 0.011
+        f = np.clip((s - s0) / (s1 - s0), 0, 1)
+        w = 0.0105 * np.clip(np.sin(math.pi * f), 0, 1) ** 0.8 + 1e-6
+        inside = (s > s0) & (s < s1) & (np.abs(t) < w)
+        dome = np.sqrt(np.clip(1 - (t / w) ** 2, 0, 1)) * (0.75 + 0.25 * np.sin(math.pi * f))
+        groove = 1 - 0.45 * np.exp(-(t / 0.0009) ** 2)
+        leaf = np.maximum(leaf, np.where(inside, dome * groove, 0))
+    h = h + 0.42 * leaf
+    # (the washer under the nail: a chrysanthemum, sixteen petals round it, raised)
+    petal = 0.5 + 0.5 * np.cos(aa * 16)
+    wash = (rr < WASHER_R)
+    h = np.where(wash, 0.62 + 0.12 * petal * smooth(NAIL_R, WASHER_R * 0.85, rr) - 0.15 * smooth(WASHER_R * 0.9, WASHER_R, rr), h)
+    h = np.where(sd > 0, 0.30, h)
+    hgt[q] = h[q]
+    c, dif = lit(np.where(q, h, 0), 34.0, gold, 0.45, 1.55)
+    # (the punched ground darker, as the gilt wears off the raised parts last)
+    c = c * np.where(ground & (leaf <= 0), 0.72, 1.0)[..., None]
+    c = np.where((dif > 0.93)[..., None], np.clip(c * 1.18, 0, 1), c)
+    col[q] = c[q]
+
+    # ---- plain patches: bottom right (grey to the left, gold to the right)
+    q = (U >= 0.5) & (V < 0.5)
+    pg = np.where((U < 0.75)[..., None], grey[None, None, :] * mottle[..., None], gold[None, None, :] * (0.97 + 0.03 * mottle[..., None]))
+    col[q] = pg[q]
+    hgt[q] = 0.30
+    return np.clip(col, 0, 1), hgt
+
+
+# (where each is in it: the round end's middle and radius, the plate's and the fitting's squares, the plain patches)
+TOMOE_UV = ((0.25, 0.75), 0.24)
+GREY_UV = (0.625, 0.25)
+GOLD_UV = (0.875, 0.25)
+
+
+def oni_uv(x, y):
+    return 0.75 + x / (2 * ONI_SPAN), 0.5 + (y - ONI_Y0) / (2 * ONI_SPAN)
+
+
+def roku_uv(x, y):
+    return 0.25 + x / (2 * ROKU_SPAN), 0.25 + y / (2 * ROKU_SPAN)
 
 
 def lantern_picture(W=256, H=128):
@@ -401,6 +584,7 @@ def lattice_picture(N=128):
 # =====================================================================
 bpy.ops.wm.read_factory_settings(use_empty=True)
 _hg = hongawara_picture()
+_orn = ornament_atlas()
 M = {
     "wood": pbr("FacadeWood", (1, 1, 1), tex=image("facadewood", wood_picture()), rough=0.75),
     "rafter": pbr("FacadeRafter", (1, 1, 1), tex=image("facaderafter", wood_picture(base=(0.30, 0.19, 0.11), seed=5)), rough=0.75),
@@ -409,12 +593,12 @@ M = {
     "eavetiles": pbr("FacadeEaveTiles", (1, 1, 1), tex=image("facadeeavetiles", eave_tile_picture()), rough=0.55),
     "tileshape": pbr("FacadeTileFaces", (1, 1, 1), tex=image("facadetilefaces", _hg[0]),
                      nrm=image("facadetilenormal", to_normal(_hg[1], 3.0), data=True), nrm_strength=1.0, rough=0.45),
-    "roundend": pbr("FacadeRoundEnds", (1, 1, 1), tex=image("facaderoundends", tomoe_picture()), rough=0.45),
+    "roundend": pbr("FacadeRoundEnds", (1, 1, 1), tex=image("facaderoundends", _orn[0]),
+                    nrm=image("facaderoundendsnormal", to_normal(_orn[1], 3.0), data=True), nrm_strength=1.0, rough=0.45),
     "lanternpaper": pbr("FacadeLanternPaper", (1, 1, 1), tex=image("facadelanternpaper", lantern_picture()), rough=0.8),
     "lanterncap": pbr("FacadeLanternCap", (0.06, 0.05, 0.05), rough=0.4),
     "lanternglow": pbr("FacadeLanternGlow", (1, 1, 1), tex=image("facadelanternglow", glow_picture()), rough=1.0),
     "trim": pbr("FacadeTrim", (0.86, 0.8, 0.66), rough=0.6),
-    "gold": pbr("FacadeGegyo", (0.62, 0.48, 0.22), rough=0.4, metal=0.5),
     "back": pbr("FacadeBack", (0.11, 0.075, 0.05), rough=0.9),
 }
 lat_rgb, lat_a = lattice_picture()
@@ -433,8 +617,9 @@ def keep(o, mat):
 keep(box_obj("FacadePost", [((POST_X[0], 0.002, POST_Z[0]), (POST_X[1], BEAM[0] - 0.003, POST_Z[1]), "y")]), M["wood"])
 # (item 790, the owner's 「有缺角」: the beam stopped at the north wall's outer face (XR), the eave, the band over it and the wall behind it went
 # on 45 cm past it to the eave's end, and under that stretch the corner stood open to the sky, a notch out of the front's lower edge; now
-# the beam runs on out to the eave's end board (a beam's end out past the wall, 出桁), the lattice strip over it with it)
-XE = EAVE_X[1] - 0.004
+# the beam runs on out to the eave's end board (a beam's end out past the wall, 出桁), the lattice strip over it with it; item 1592: to the end
+# board's outer face, its end, the wall's and the end board's side in one plane, the corner's)
+XE = END_X[1]
 keep(box_obj("FacadeBeam", [((XL, BEAM[0], Z0), (XE, BEAM[1], Z1))]), M["wood"])
 
 # the band over the eave (item 349, the owner's, 2026-11-18: 「有缺口、牌子換成一排排的燈籠」): from the eave's one end to the other (it stopped
@@ -442,13 +627,20 @@ keep(box_obj("FacadeBeam", [((XL, BEAM[0], Z0), (XE, BEAM[1], Z1))]), M["wood"])
 # stile at each end and either side of the lattice bay; the wall behind it from the beam up; and in it, for the menu's boards, two rows of
 # little lanterns hung from a rail each, red and white by turns, either side of the lattice bay over the big lantern
 XB0, XB1 = EAVE_X[0] + 0.004, EAVE_X[1] - 0.004
-frame = [((XB0, RAIL[0], Z0), (XB1, RAIL[1], Z1)), ((XB0, FOOT[0], Z0), (XB1, FOOT[1], Z1 + 0.02)),
+# (item 1592: the foot rail is the flashing over the roof's back (雨押さえ); it stopped at the band's sides, the verge tiles' back ends and the end
+# boards' going on 2.2 cm past it, their tops up beside its end; now on out over them, 2 mm past the verge tiles, as a flashing's end is)
+FOOT_X = (EAVE_X[0] - 0.020, EAVE_X[1] + 0.020)
+frame = [((XB0, RAIL[0], Z0), (XB1, RAIL[1], Z1)), ((FOOT_X[0], FOOT[0], Z0), (FOOT_X[1], FOOT[1], Z1 + 0.02)),
          ((XB0 - 0.02, COPING["y"][0], COPING["z"][0]), (XB1 + 0.02, COPING["y"][1], COPING["z"][1])),
          ((XB0, BAY[0], Z0), (XB0 + 0.026, BAY[1], Z1), "y"), ((XB1 - 0.026, BAY[0], Z0), (XB1, BAY[1], Z1), "y")]
 for sx in LATTICE_X:
     frame.append(((sx - STILE_W / 2, BAY[0], BACK_Z[1]), (sx + STILE_W / 2, BAY[1], Z1 - 0.01), "y"))
 keep(box_obj("FacadeFrame", frame), M["wood"])
-keep(box_obj("FacadeBack", [((XB0 + 0.004, BEAM[1], BACK_Z[0]), (XB1 - 0.004, RAIL[0], BACK_Z[1]))]), M["back"])
+# (item 1592: under the roof the wall's two ends stood 2.2 cm in from the end boards, their back ends beside it on nothing; now the wall runs out to
+# the end boards' outer faces from the beam up into the foot rail, the end boards' back ends butted against its face; over the roof, in the
+# band, as it was, its top in the top rail's groove (it stopped in the plane of the end stiles' tops: scripts/coplanar-audit.mjs))
+keep(box_obj("FacadeBack", [((END_X[0], BEAM[1], BACK_Z[0]), (END_X[1], FOOT[0] + 0.005, BACK_Z[1])),
+                            ((XB0 + 0.004, FOOT[0] + 0.005, BACK_Z[0]), (XB1 - 0.004, RAIL[0] + 0.01, BACK_Z[1]))]), M["back"])
 
 LZ = 0.295                                   # the lanterns' middles, out from the wall
 LANT_ROWS = [(3.03, 2.862), (2.846, 2.676)]  # each row: its rail's top, its lanterns' feet
@@ -550,11 +742,13 @@ keep(mesh_obj("FacadeLattice", bm), M["lattice"])
 rafters = []
 # (item 1297: seven over the narrower eave, about as far apart as the ten were over the wide one (0.26; they were 0.27); an odd number, the
 # eave's middle the swept-up eave's crown (-0.117, KARA_X -0.12): the middle one over the big lantern, its cord's top on its underside (it
-# hung 4 cm under the boards, nothing there, the nearest rafters 0.14 either side))
+# hung 4 cm under the boards, nothing there, the nearest rafters 0.14 either side); item 1590: the middle fish lantern's ring screwed up
+# into its underside there now)
 n_r = 7
 for k in range(n_r):
     x = EAVE_X[0] + 0.05 + k * (EAVE_X[1] - EAVE_X[0] - 0.1) / (n_r - 1)
-    za, zb = BACK_Z[1] + 0.01, EAVE_Z[1] - 0.03
+    # (item 1592: their tails stood 1 cm off the wall, in the air over the lattice; now into it, as fixed to the wall's plate inside it)
+    za, zb = BACK_Z[1] - 0.002, EAVE_Z[1] - 0.03
     # (in five lengths, each under the boards as they curve up into the sweep: one straight from end to end stood up through the tiles
     # where the sweep's lift curves, the higher sweep's more (item 349: a red sliver of rafter over the tiles))
     NS_ = 5
@@ -578,13 +772,41 @@ NC = 6                                              # six courses down the slope
 PROF_U = [0.0, 0.34, 0.68, 0.84]                    # across a tile: its trough's two sides and its hollow, the roll's crest
 PROF_H = [0.024, 0.010, 0.024, 0.042]               # how high each stands over the boards
 LAP = 0.012                                         # each course's lower edge lapped up over the next
-xs = [EAVE_X[0] + (i + PROF_U[j]) * TW for i in range(NT) for j in range(4)] + [EAVE_X[1]]
-hs = [PROF_H[j] for i in range(NT) for j in range(4)] + [PROF_H[0]]
+# (item 1591, the owner's 「中間有點歪七扭八」 over the crown: the columns were set out from the eave's south end, a roll 4.6 cm right of the
+# crown and the next 8.2 cm left of it, the ridge plate's base between them 1.4 cm off its middle. Now set out from the crown, a trough's
+# middle on it, the rolls either side alike; at the ends part-tiles, under the verge tiles (no corner nearer an end than 8 mm: thin faces))
+X0 = KARA_X - 0.34 * TW - math.ceil((KARA_X - 0.34 * TW - EAVE_X[0]) / TW) * TW
+
+
+def prof_h(x):
+    """the tiles' height over the boards at x across the front"""
+    u = ((x - X0) / TW) % 1.0
+    us, hh = PROF_U + [1.0], PROF_H + [PROF_H[0]]
+    for j in range(4):
+        if us[j] <= u <= us[j + 1]:
+            return hh[j] + (hh[j + 1] - hh[j]) * (u - us[j]) / (us[j + 1] - us[j])
+    return PROF_H[0]
+
+
+xs = [EAVE_X[0]] + [X0 + (i + PROF_U[j]) * TW for i in range(NT + 3) for j in range(4)
+                    if EAVE_X[0] + 0.008 < X0 + (i + PROF_U[j]) * TW < EAVE_X[1] - 0.008] + [EAVE_X[1]]
+hs = [prof_h(x) for x in xs]
+ROLLS_X = [X0 + (i + 0.84) * TW for i in range(NT + 3) if EAVE_X[0] < X0 + (i + 0.84) * TW < EAVE_X[1]]
 zs = [z0 + (z1 - z0) * c / NC for c in range(NC + 1)]
 
 
 def board_top(x, z):
     return under(z) + ROOF_T + lift(x, z)
+
+
+def surf(x, z, h):
+    """the point h over the boards' top at (x, z), out along its normal across the front: over the swept-up eave's sides the tiles stand
+    square to it, as laid on it (item 1591, 「瓦楞也是」: lifted straight up, the rolls' crests leaned 2.5 cm off their feet where the sweep is
+    steepest, 37 degrees, and the troughs were pinched)"""
+    d = 1e-4
+    k = (board_top(x + d, z) - board_top(x - d, z)) / (2 * d)
+    n = math.hypot(1.0, k)
+    return x - h * k / n, board_top(x, z) + h / n
 
 
 # (the boards: a grid along the tiles' columns and the courses' edges, its top and underside lifted alike; its front, back and ends closed)
@@ -620,25 +842,26 @@ bm = bmesh.new()
 uvl = bm.loops.layers.uv.new()
 
 
-def tile_y(i, z, raised):
-    return board_top(xs[i], z) + hs[i] + (LAP if raised else 0.0)
+def tile_at(i, z, rise):
+    x, y = surf(xs[i], z, hs[i] + rise)
+    return P(x, y, z)
 
 
 for c in range(NC):
     za, zb = zs[c], zs[c + 1]
-    ra = [bm.verts.new(P(xs[i], tile_y(i, za, False), za)) for i in range(len(xs))]
-    rb = [bm.verts.new(P(xs[i], tile_y(i, zb, True), zb)) for i in range(len(xs))]
+    ra = [bm.verts.new(tile_at(i, za, 0.0)) for i in range(len(xs))]
+    rb = [bm.verts.new(tile_at(i, zb, LAP)) for i in range(len(xs))]
     for i in range(len(xs) - 1):
         f = bm.faces.new((ra[i], rb[i], rb[i + 1], ra[i + 1]))
         for lp, (xx, zz) in zip(f.loops, ((xs[i], za), (xs[i], zb), (xs[i + 1], zb), (xs[i + 1], za))):
-            lp[uvl].uv = ((xx - EAVE_X[0]) / (TW * 8), 1 - (zz - z0) / (z1 - z0))
+            lp[uvl].uv = ((xx - X0) / (TW * 8), 1 - (zz - z0) / (z1 - z0))
     if c < NC - 1:
         # (the lap's face: down from this course's lifted edge to the next one's top, facing the street)
-        nb = [bm.verts.new(P(xs[i], tile_y(i, zb, False) + 0.0005, zb + 0.0005)) for i in range(len(xs))]
+        nb = [bm.verts.new(tile_at(i, zb, 0.0005) + Vector((0, -0.0005, 0))) for i in range(len(xs))]
         for i in range(len(xs) - 1):
             f = bm.faces.new((rb[i], nb[i], nb[i + 1], rb[i + 1]))
-            for lp in f.loops:
-                lp[uvl].uv = ((lp.vert.co.x - EAVE_X[0]) / (TW * 8), 1 - (c + 0.98) / NC)
+            for lp, xx in zip(f.loops, (xs[i], xs[i], xs[i + 1], xs[i + 1])):
+                lp[uvl].uv = ((xx - X0) / (TW * 8), 1 - (c + 0.98) / NC)
 # (all facing up and out toward the street: an open strip could come out either way)
 for f in bm.faces:
     f.normal_update()
@@ -650,12 +873,13 @@ keep(mesh_obj("FacadeTileRoof", bm), M["tileshape"])
 bm = bmesh.new()
 uvl = bm.loops.layers.uv.new()
 ex = [EAVE_X[0] + k * TW / 2 for k in range(2 * NT + 1)]
+# (its ends 2 mm in from the boards' ends, under the verge tiles (item 1593): they were in the plane of the boards' ends, coplanar-audit)
+ex[0], ex[-1] = EAVE_X[0] + 0.002, EAVE_X[1] - 0.002
 zf0, zf1 = z1 - 0.004, z1 + 0.022
 band = []
 for x in ex:
-    yb_ = board_top(x, z1) - 0.012
-    yt_ = board_top(x, z1) + 0.03
-    band.append([bm.verts.new(P(x, yb_, zf1)), bm.verts.new(P(x, yt_, zf1)), bm.verts.new(P(x, yt_, zf0)), bm.verts.new(P(x, yb_, zf0))])
+    (xb_, yb_), (xt_, yt_) = surf(x, z1, -0.012), surf(x, z1, 0.03)
+    band.append([bm.verts.new(P(xb_, yb_, zf1)), bm.verts.new(P(xt_, yt_, zf1)), bm.verts.new(P(xt_, yt_, zf0)), bm.verts.new(P(xb_, yb_, zf0))])
 for k in range(2 * NT):
     a, b_ = band[k], band[k + 1]
     for j in range(4):
@@ -670,20 +894,32 @@ keep(mesh_obj("FacadeEaveTiles", bm), M["eavetiles"])
 bm = bmesh.new()
 uvl = bm.loops.layers.uv.new()
 RR, SEG = 0.024, 12
-for i in range(NT):
-    x = EAVE_X[0] + (i + 0.84) * TW
-    cy = board_top(x, z1) + 0.026
-    rings = [[bm.verts.new(P(x + RR * math.cos(2 * math.pi * k / SEG), cy + RR * math.sin(2 * math.pi * k / SEG), zz)) for k in range(SEG)]
-             for zz in (z1 - 0.05, z1 + 0.03)]
+# (the verge tiles either side (item 1593, below): their bead's outside, its half width; a roll whose crest is under one (nearer an end than
+# that) has no round end of its own, as a sleeve tile's roll is its own)
+SLEEVE_R = 0.018
+# (item 1591, 「瓦楞也是」: their middles were 0.026 over the boards and their bodies ran 5 cm back into the roof; the roll's crest, lapped up
+# to 0.054 at the edge, came up through the body's top over its last 5 cm, from over it a ridge through a pipe, its open end over the face.
+# Now the face's top 2 mm over the roll's lapped end, the body only 1 cm behind the edge: the roll ends in the round end, as it does)
+RE_H = PROF_H[3] + LAP + 0.002 - RR
+(TC_U, TC_V), TC_R = TOMOE_UV
+for x in ROLLS_X:
+    if min(abs(x - EAVE_X[0]), abs(x - EAVE_X[1])) < SLEEVE_R:
+        continue
+    cx, cy = surf(x, z1, RE_H)
+    # (its commas upright to the sweep: turned as the boards' top is there)
+    tilt = math.atan((board_top(x + 1e-4, z1) - board_top(x - 1e-4, z1)) / 2e-4)
+    rings = [[bm.verts.new(P(cx + RR * math.cos(2 * math.pi * k / SEG), cy + RR * math.sin(2 * math.pi * k / SEG), zz)) for k in range(SEG)]
+             for zz in (z1 - 0.01, z1 + 0.03)]
     for k in range(SEG):
         k2 = (k + 1) % SEG
         f = bm.faces.new((rings[0][k], rings[0][k2], rings[1][k2], rings[1][k]))
         for lp in f.loops:
-            lp[uvl].uv = (0.97, 0.5)
+            lp[uvl].uv = GREY_UV
     f = bm.faces.new(rings[1])
     for lp in f.loops:
         k = rings[1].index(lp.vert)
-        lp[uvl].uv = (0.5 + 0.5 * math.cos(2 * math.pi * k / SEG), 0.5 + 0.5 * math.sin(2 * math.pi * k / SEG))
+        a_ = 2 * math.pi * k / SEG - tilt
+        lp[uvl].uv = (TC_U + TC_R * math.cos(a_), TC_V + TC_R * math.sin(a_))
 bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 keep(mesh_obj("FacadeRoundEnds", bm), M["roundend"])
 
@@ -708,9 +944,9 @@ def swept_band(name, y_lo, y_hi, za_, zb_, mat):
     uvl_ = bm_.loops.layers.uv.new()
     ring = []
     for x in gx:
-        yt_ = gable_edge(x)
-        ring.append([bm_.verts.new(P(x, yt_ + y_lo, zb_)), bm_.verts.new(P(x, yt_ + y_hi, zb_)), bm_.verts.new(P(x, yt_ + y_hi, za_)),
-                     bm_.verts.new(P(x, yt_ + y_lo, za_))])
+        # (item 1591: square to the sweep, as wide all along it; lifted straight up it was a fifth narrower where the sweep is steepest, 37 degrees)
+        (xl, yl), (xh, yh) = surf(x, z1, 0.034 + y_lo), surf(x, z1, 0.034 + y_hi)
+        ring.append([bm_.verts.new(P(xl, yl, zb_)), bm_.verts.new(P(xh, yh, zb_)), bm_.verts.new(P(xh, yh, za_)), bm_.verts.new(P(xl, yl, za_))])
     for k in range(len(gx) - 1):
         a, b_ = ring[k], ring[k + 1]
         for j in range(4):
@@ -726,63 +962,196 @@ def swept_band(name, y_lo, y_hi, za_, zb_, mat):
 
 swept_band("FacadeGable", -0.075 - GABLE_DROP, -GABLE_DROP, gz0, gz1, "rafter")
 crown = gable_edge(KARA_X)
-# (the ridge plate on the crown: tile-grey, as the end tiles are)
+# (the ridge plate on the crown (鬼板): item 1591, the owner's 「中間有點歪七扭八，金屬樣式要清晰細緻」 over it: a box 10 cm across with the
+# commas' picture on its front, on a base 1.4 cm off its middle. Now a plate, its outline arched over shoulders (ONI_R), its relief in the
+# picture (a rim round it, the commas in a ring, two cloud bands at its foot), 1.6 cm thick, its front 6 mm proud of the bargeboard's; on a
+# plinth from the tiles back of it to the board's top, as wide as between the rolls either side of the crown, alike both sides)
 bm = bmesh.new()
 uvl = bm.loops.layers.uv.new()
-onita = add_box(bm, uvl, (KARA_X - 0.05, crown + 0.012, gz0 - 0.03), (KARA_X + 0.05, crown + 0.085, gz1 + 0.006), "x")
-# (item 1327: it had stood on the pale trim; with that gone and the band down, nothing under it, its front 4.8 to 5.4 cm over the band and
-# its back 1.6 to 2.2 over the flat end tiles. A base under it, tile-grey as it is, in the end tiles' row: from just in front of the tiles'
-# boards back (z1) to 2 mm proud of the round ends' faces, its foot set into the flat end tiles and on the band's top behind its face, its
-# top 2 mm into the plate; either side 2 mm short of the round end tiles beside it (their faces left whole), and of the plate's own sides)
-re_x = [EAVE_X[0] + (i + 0.84) * TW for i in range(NT)]
-bx0 = max([KARA_X - 0.048] + [x + RR + 0.002 for x in re_x if x < KARA_X])
-bx1 = min([KARA_X + 0.048] + [x - RR - 0.002 for x in re_x if x > KARA_X])
+ONI_Z = (gz1 - 0.010, gz1 + 0.006)
+oy = crown + 0.012
+oni = oni_outline()
+front_, back_ = [[bm.verts.new(P(KARA_X + x, oy + y, z_)) for x, y in oni] for z_ in (ONI_Z[1], ONI_Z[0])]
+n_ = len(ONI_R)
+# (its faces a ladder across, the shoulders' pairs at one height each: no point the triangles all meet at)
+# (the right side's points 0.. up to the apex, the left's their mirrors: the k-th from the foot on the left is len - 1 - k round the outline)
+right_ = list(range(n_))
+left_ = [len(oni) - 1 - k for k in range(n_)]
+for ring_, facing in ((front_, 1), (back_, -1)):
+    for k in range(n_ - 1):
+        a0, b0, b1, a1 = ring_[left_[k]], ring_[right_[k]], ring_[right_[k + 1]], ring_[left_[k + 1]]
+        quad = [a0, b0, b1, a1] if facing > 0 else [a1, b1, b0, a0]
+        if b1 is a1:
+            quad = quad[:3] if facing > 0 else quad[1:]
+        f = bm.faces.new(quad)
+        for lp in f.loops:
+            co = lp.vert.co
+            lp[uvl].uv = oni_uv(co.x - KARA_X, co.z - oy) if facing > 0 else GREY_UV
+for k in range(len(oni)):
+    k2 = (k + 1) % len(oni)
+    f = bm.faces.new((front_[k], back_[k], back_[k2], front_[k2]))
+    for lp in f.loops:
+        lp[uvl].uv = GREY_UV
+# (the plinth: from the tiles behind it to 4 mm short of the bargeboard's face, its top 2 mm into the plate's foot, its foot set into the
+# end tiles and the board's top; either side 2 mm short of the round ends beside it)
+bx0 = max([KARA_X - 0.048] + [x + RR + 0.002 for x in ROLLS_X if x < KARA_X])
+bx1 = min([KARA_X + 0.048] + [x - RR - 0.002 for x in ROLLS_X if x > KARA_X])
 band_lo = min(gable_edge(bx0 + (bx1 - bx0) * k / 8) for k in range(9)) - GABLE_DROP - 0.004
 assert bx1 - bx0 > 0.05, (bx0, bx1)
-base = add_box(bm, uvl, (bx0, band_lo, z1 + 0.002), (bx1, crown + 0.014, z1 + 0.032), "x")
+assert abs((bx0 + bx1) / 2 - KARA_X) < 1e-6, (bx0, bx1)
+base = add_box(bm, uvl, (bx0, band_lo, z1 - 0.03), (bx1, oy + 0.002, gz1 - 0.004), "x")
 for f in base:
     for lp in f.loops:
-        lp[uvl].uv = (0.97, 0.5)
+        lp[uvl].uv = GREY_UV
 bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-# (its face to the street the crest, its sides the rim's grey)
-for f in onita:
-    f.normal_update()
-    front_ = f.normal.y < -0.9
-    for lp in f.loops:
-        co = lp.vert.co
-        lp[uvl].uv = ((co.x - (KARA_X - 0.05)) / 0.1, (co.z - (crown + 0.012)) / 0.073) if front_ else (0.97, 0.5)
 keep(mesh_obj("FacadeOnita", bm), M["roundend"])
+# (under the crown, nailed to the bargeboard's face: the six-leaved fitting (六葉金具, item 1591; a plain gold six-sided board before): a
+# hexagon its corners to either side, 11.2 cm across, 8 mm thick (its back 2 mm into the board, its face 6 mm proud), its top 1 cm onto
+# the board's face (item 1327's), the leaves, the punched ground and the bevel in the picture; on it the washer and the nail's head)
 bm = bmesh.new()
-# (the ornament under the crown: a six-sided board, wider than tall, its point down)
-hx = [(-0.06, 0.0), (-0.04, 0.035), (0.04, 0.035), (0.06, 0.0), (0.03, -0.055), (-0.03, -0.055)]
-# (item 1327: its top 1.2 cm up, 7 mm onto the band's face (its back 2 mm into it), nailed on there as a 懸魚 is: it had hung 5 mm under the
-# band's foot, on nothing)
-gy = crown - 0.075 - 0.028 - GABLE_DROP
-front = [bm.verts.new(P(KARA_X + a, gy + b, gz1 + 0.012)) for a, b in hx]
-back_ = [bm.verts.new(P(KARA_X + a, gy + b, gz1 - 0.002)) for a, b in hx]
-bm.faces.new(front)
-bm.faces.new(tuple(reversed(back_)))
+uvl = bm.loops.layers.uv.new()
+gy = crown - 0.075 - 0.028 - GABLE_DROP - 0.01
+GZ = (gz1 - 0.002, gz1 + 0.006)
+hexa = [(ROKU_R * math.cos(k * math.pi / 3), ROKU_R * math.sin(k * math.pi / 3)) for k in range(6)]
+fr = [bm.verts.new(P(KARA_X + x, gy + y, GZ[1])) for x, y in hexa]
+bk = [bm.verts.new(P(KARA_X + x, gy + y, GZ[0])) for x, y in hexa]
+# (its face: a ladder of two quads across the hexagon, corners 0 and 3 its sides)
+for ring_, facing in ((fr, 1), (bk, -1)):
+    for quad in ((ring_[0], ring_[1], ring_[2], ring_[3]), (ring_[3], ring_[4], ring_[5], ring_[0])):
+        f = bm.faces.new(quad if facing > 0 else tuple(reversed(quad)))
+        for lp in f.loops:
+            co = lp.vert.co
+            lp[uvl].uv = roku_uv(co.x - KARA_X, co.z - gy) if facing > 0 else GOLD_UV
 for k in range(6):
     k2 = (k + 1) % 6
-    bm.faces.new((back_[k], back_[k2], front[k2], front[k]))
+    f = bm.faces.new((fr[k], bk[k], bk[k2], fr[k2]))
+    for lp in f.loops:
+        lp[uvl].uv = GOLD_UV
+
+
+def disc(r_, z_a, z_b, segs, top_uv):
+    """a round of the fitting standing out of its face from z_a to z_b: its side gold, its face from the picture (top_uv) or plain gold"""
+    ra_ = [bm.verts.new(P(KARA_X + r_ * math.cos(2 * math.pi * k / segs), gy + r_ * math.sin(2 * math.pi * k / segs), z_a)) for k in range(segs)]
+    rb_ = [bm.verts.new(P(KARA_X + r_ * math.cos(2 * math.pi * k / segs), gy + r_ * math.sin(2 * math.pi * k / segs), z_b)) for k in range(segs)]
+    for k in range(segs):
+        k2 = (k + 1) % segs
+        f = bm.faces.new((ra_[k], ra_[k2], rb_[k2], rb_[k]))
+        for lp in f.loops:
+            lp[uvl].uv = GOLD_UV
+    f = bm.faces.new(rb_)
+    for lp in f.loops:
+        co = lp.vert.co
+        lp[uvl].uv = roku_uv(co.x - KARA_X, co.z - gy) if top_uv else GOLD_UV
+
+
+# (the washer (菊座) 3 mm proud of the face, its chrysanthemum in the picture; the nail's head (樽の口) 5 mm on out of it)
+disc(WASHER_R, GZ[1] - 0.001, GZ[1] + 0.003, 12, True)
+disc(NAIL_R, GZ[1] + 0.002, GZ[1] + 0.008, 8, False)
 bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-keep(mesh_obj("FacadeGegyo", bm), M["gold"])
+keep(mesh_obj("FacadeGegyo", bm), M["roundend"])
 # (the eave's two ends: a board down each (けらば), so it's seen to have a thickness from the side)
+# (item 1593, the owner's 「兩側不用木頭包住瓦楞」 over its end: the board stood 5 cm over the boards, the tiles' rows' ends behind it, wood
+# where a roof has tile. Now it's the end board a roof has there (破風板), over the boards' cut ends, its top 8 mm under them; the tiles'
+# rows end in verge tiles (袖瓦), each course's sleeve turned down over the board's top as a roof's are)
+# (its back from 1 mm behind the boards' back end: it was in the plane of it, scripts/coplanar-audit.mjs; item 1592: butted against the wall's
+# face there, the wall now under it)
+VERGE_TOP = -0.008
 ends = []
 for x0_, x1_ in ((EAVE_X[0] - 0.014, EAVE_X[0] + 0.004), (EAVE_X[1] - 0.004, EAVE_X[1] + 0.014)):
     corners = []
-    for zz in (z0, z1 + 0.024):
+    for zz in (BACK_Z[1], z1 + 0.024):
         for lohi in ("lo", "hi"):
             for xx in (x0_, x1_):
-                yy = (board_top(xx, min(zz, z1)) - ROOF_T - 0.02) if lohi == "lo" else (board_top(xx, min(zz, z1)) + 0.05)
+                yy = (board_top(xx, min(zz, z1)) - ROOF_T - 0.02) if lohi == "lo" else (board_top(xx, min(zz, z1)) + VERGE_TOP)
                 corners.append((xx, yy, zz))
     ends.append({"corners": corners, "grain": "z"})
 keep(box_obj("FacadeVerge", ends, "z"), M["rafter"])
 
-# the lanterns' bar, on two short arms out from the beam
-bx, by, bz = BAR["x"], BAR["y"], BAR["z"]
-keep(box_obj("FacadeBar", [((bx[0], by[0], bz[0]), (bx[1], by[1], bz[1]))]
-             + [((ax - 0.012, by[0] + 0.003, Z1 - 0.004), (ax + 0.012, by[1] - 0.003, bz[0] + 0.004), "z") for ax in BAR_ARM_X]), M["wood"])
+# (the verge tiles (袖瓦, item 1593): along each end a course of them to each of the tiles' courses, lapped as they are, the last on out to
+# the end tiles' faces. Each a rounded bead along the end as high as the rolls (2 mm over their crests), as wide as one, in the rolls' part
+# of the tiles' picture (smooth), its outside turned down outside the end board (its sleeve, 垂れ), 4 mm proud of it and 11 mm down over
+# its top; its inside seated on the tiles, down into the boards. Where a roll's crest is under it (nearer the end than its half width) it
+# takes in that roll to its foot: no roll's open end at the eave. Each its own closed block, the boards' and the end board's ends inside it:
+# nothing hollow seen from the side or the street. (Not a flat block over the rows' ends: one 4.6 cm over the boards and 5.8 cm in over the
+# tiles, plain grey, read as a dark kerb along each end, the board taken away put back)
+SLEEVE_T, SLEEVE_BACK, SLEEVE_FOOT, SLEEVE_SEAT = 0.002, 0.003, -0.019, -0.003
+SLEEVE_CREST = PROF_H[3] + SLEEVE_T
+for e_ in EAVE_X:
+    # (the sleeves stand straight up off the boards as the tiles do there: the swept-up eave's sides don't reach the ends)
+    assert abs(board_top(e_ + 1e-4, z1) - board_top(e_ - 1e-4, z1)) < 1e-9, e_
+bm = bmesh.new()
+uvl = bm.loops.layers.uv.new()
+sleeve_smooth = []
+
+
+def sleeve_reach(side):
+    """how far in from the end the bead reaches: its half width, or to the foot of a roll whose crest is under it"""
+    e = EAVE_X[0] if side < 0 else EAVE_X[1]
+    i = round((e - X0) / TW - PROF_U[3])
+    crest = X0 + (i + PROF_U[3]) * TW
+    if abs(crest - e) >= SLEEVE_R:
+        return SLEEVE_R
+    foot = X0 + (i + (PROF_U[2] if side > 0 else 1.0)) * TW
+    return max(SLEEVE_R, abs(e - foot))
+
+
+def sleeve_course(side, c, za, zb, rise_a, rise_b):
+    """course c's verge tile from za down to zb, its top risen rise_a and rise_b over the boards there (the tiles' courses' rise, each
+    lower edge lapped up over the next); `side` -1 the south end, 1 the north"""
+    e = EAVE_X[0] if side < 0 else EAVE_X[1]
+    reach = sleeve_reach(side)
+    # (its cross-section, (out from the end, over the boards' top, on the bead?): the seat out from the bead's inside, the inside down into
+    # the boards' end, the sleeve's foot, its outside up, the bead over (a quarter round out, a quarter ellipse in) to its inside's foot)
+    prof = [(-reach, SLEEVE_SEAT, False), (-SLEEVE_BACK, SLEEVE_SEAT, False), (-SLEEVE_BACK, SLEEVE_FOOT, False), (SLEEVE_R, SLEEVE_FOOT, False)]
+    for k in range(7):
+        a_ = math.pi / 2 * k / 3
+        prof.append(((SLEEVE_R if k <= 3 else reach) * math.cos(a_), SLEEVE_CREST - SLEEVE_R * (1 - math.sin(a_)), True))
+    col = math.floor((e - X0) / TW)
+
+    def cu(d):
+        """across the picture's roll (crest 0.84, feet 0.70 and 0.98) for a point d out from the end on the bead"""
+        return PROF_U[3] + side * 0.14 * d / (SLEEVE_R if d >= 0 else reach)
+    ring = []
+    for zz, rise in ((za, rise_a), (zb, rise_b)):
+        ring.append([bm.verts.new(P(e + side * d, board_top(e, zz) + y + (rise if up else 0.0), zz)) for d, y, up in prof])
+    ra, rb = ring
+    n = len(prof)
+    for k in range(n):
+        k2 = (k + 1) % n
+        f = bm.faces.new((ra[k], ra[k2], rb[k2], rb[k]))
+        for lp, j in zip(f.loops, (k, k2, k2, k)):
+            d, y, up = prof[j]
+            # (on the bead the roll's part of the picture; the outside down, the hidden faces, the troughs' plain grey)
+            uu = cu(d) if 4 <= k <= 9 else (0.30 + (0.1 if up else 0.0))
+            lp[uvl].uv = ((col + uu) / 8, 1 - (-lp.vert.co.y - z0) / (z1 - z0))
+        if 4 <= k <= 9:
+            sleeve_smooth.append(f)
+    # (its ends, each in three: the bead's inside with the seat, the sleeve, the bead's outside; none a fan)
+    for r in (ra, rb):
+        for idx in ((0, 1, 7, 8, 9, 10), (1, 2, 3, 4), (1, 4, 5, 6, 7)):
+            f = bm.faces.new([r[j] for j in idx])
+            for lp, j in zip(f.loops, idx):
+                d, y, up = prof[j]
+                lp[uvl].uv = ((col + (cu(d) if up else 0.35)) / 8, 1 - (c + 0.98) / NC)
+
+
+# (each course from 1.5 mm past the tiles' course's top to 1 mm past its lower edge, its end before the tiles' lap there, not in its plane;
+# the first from 1 mm behind the boards' back end, not in the plane of their end, the end board's or the wall's: scripts/coplanar-audit.mjs;
+# its top rising as the tiles' do over their course, the last on at that slope out over the end tiles)
+for side in (-1, 1):
+    for c in range(NC):
+        za = z0 - 0.001 if c == 0 else zs[c] + 0.0015
+        zb = z1 + 0.026 if c == NC - 1 else zs[c + 1] + 0.001
+        sleeve_course(side, c, za, zb, *(LAP * (zz - zs[c]) / (zs[c + 1] - zs[c]) for zz in (za, zb)))
+bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+bm.faces.index_update()
+sleeve_smooth = [f.index for f in sleeve_smooth]
+sleeves_o = keep(mesh_obj("FacadeRoofSleeves", bm), M["tileshape"])
+for i in sleeve_smooth:
+    sleeves_o.data.polygons[i].use_smooth = True
+
+# (item 1590: the lanterns' bar (FacadeBar), on two short arms out from the beam, taken away with the red and the grill's lanterns that hung
+# from it: the fish lantern either side of the doorway has its own arm, the game's)
 
 root = bpy.data.objects.new("Facade", None)
 bpy.context.collection.objects.link(root)
