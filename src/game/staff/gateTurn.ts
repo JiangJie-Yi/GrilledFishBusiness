@@ -40,8 +40,8 @@ export const GATE_TURN = {
   ease: 0.2,
 } as const
 
-/** (item 1528) the measures a turn's taken by (gateGo's): GATE_TURN's for the bar's gates; game/staff/narrowTurn's NARROW for the narrow
- * stretches of the first counter's aisle */
+/** (item 1528) the measures a turn's taken by (gateGo's): GATE_TURN's for the bar's gates; game/staff/narrowTurn's NARROW were for the
+ * narrow stretches of the first counter's aisle, till item 1531 gave those turns of their own (narrowGo: those stood at the bar along them) */
 export type TurnMeasures = { readonly wait: number; readonly clear: number; readonly gap: number; readonly most: number; readonly stale: number }
 
 /** a gate's line where it's walked through: its middle (x, z), the way to the kitchen's side across it (lx, lz) and along it (ax, az), each
@@ -71,7 +71,7 @@ export const GATE_SWITCH = { on: true, wait: true }
  * past it), `side` the side they come from (+1 the kitchen's, -1 the floor's), `now` a clock that goes on (seconds), `dt` the game's seconds
  * since they last asked. No only for one within GATE_TURN.wait of it while it's someone else's (going the other way, or the same way too
  * close ahead, or with someone waiting to come the other way), and no longer than GATE_TURN.most. (Item 1528) `m` the measures (the aisle's
- * narrow stretches have their own: narrowTurn's NARROW), `past` how far short of its far side they are (a stretch's other end; a gate's its
+ * narrow stretches had their own: narrowTurn's NARROW), `past` how far short of its far side they are (a stretch's other end; a gate's its
  * line, `to`): held till they're `m.clear` past that.
  */
 export function gateGo(t: GateTurn, id: string, to: number, side: number, now: number, dt: number, m: TurnMeasures = GATE_TURN, past = to): boolean {

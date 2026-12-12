@@ -191,7 +191,7 @@ import { GuestLabel, CUP_AHEAD, CUP_SIDE, SeatDrink, PersonClock } from './guest
 import { tossLid, tossPlan, beatAt as tossBeatAt, endOf as tossEnd } from '@/game/staff/binRound'
 import { GATE_LINES, GATE_SWITCH, GATE_TURN, GATE_TURNS, crossingAhead, gatesGo, gatesLeft, type Crossing, type GateLine } from '@/game/staff/gateTurn'
 import { headOnStep as stepHeadOn, type HeadRoom, type HeadState, type HeadTune } from '@/game/staff/headOn'
-import { NARROW, NARROW_SWITCH, NARROW_TURNS, narrowGo, narrowStretches, type AisleFrame, type Stretch } from '@/game/staff/narrowTurn'
+import { NARROW, NARROW_SWITCH, NARROW_TURNS, narrowGo, narrowStand, narrowStretches, narrowWaiting, type AisleFrame, type Stretch } from '@/game/staff/narrowTurn'
 import { GATE_SWING, squeezeAt } from '@/game/staff/gateSwing'
 import { binLidTurn } from '@/shops/grill/kitchen/Sink'
 import { lipOf } from '@/scene/kit/lidLip'
@@ -3618,6 +3618,16 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     ease.set(wi, left)
     return left / NARROW.ease
   }
+  /** (item 1531) server `wi` stood at a place of the first counter (putting a dish down at it, clearing it, wiping it or laying its paper, or
+   * going sideways along the bar from one to the next): holding the aisle's narrow stretch by them while they're there, for those whose ways
+   * through it go past them (game/staff/narrowTurn's narrowStand: out over the stools' backs into it, they were walked past and stepped out
+   * into those coming, 5 to 13 cm apart); their way out of it after waits at the bar for those walking in it (narrowHold) */
+  const narrowStood = (wi: number) => {
+    const w = waiters.current[wi]
+    if (!w || !(w.phase === 'set' || AT_SQUARE.has(w.phase) || w.side) || w.seat < 0 || seats[w.seat]?.counter !== 0) return
+    const k = narrowNow()
+    narrowStand(NARROW_TURNS, crewAt(wi)?.id ?? WAITER_KEYS[wi] ?? 'waiter', w.pos, k.f, k.list, performance.now() / 1000)
+  }
   if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __narrowTurn: { turns: NARROW_TURNS, sw: NARROW_SWITCH, keep: narrowKeep } })
   /** (item 1133, its fifth batch) the cooks stood at their work in the kitchen this frame (the bar's frame; the first `standingN`), where
    * each of the kitchen's people was the frame before, and each server's step aside past them as it is now */
@@ -3717,8 +3727,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
    * server): how far along it they are, which way they're going, how long they've waited (s of the shop's), on which frame (headTick's) */
   const barLine = useRef(new Map<number, { al: number; sg: number; t: number; f: number }>())
   /** (item 1406) how much of their walk one at `p` (the bar's frame), going the way they face (`yaw`), holds back for a server at the bar ahead of them,
-   * with no room to go by behind them there (barWipe's holdBehind; aisle's aisleShort): 0 none, 1 stood */
-  const holdAtBar = (key: number, p: THREE.Vector3, yaw: number, step: number) => {
+   * with no room to go by behind them there (barWipe's holdBehind; aisle's aisleShort): 0 none, 1 stood. (Item 1531) `staff`: one of the staff,
+   * who doesn't wait so for a server there waiting to step out into the first counter's aisle's narrow stretch (game/staff/narrowTurn's
+   * narrowWaiting): that one's waiting for those walking in it to go by them first, them among them (each waited on the other, 8 s) */
+  const holdAtBar = (key: number, p: THREE.Vector3, yaw: number, step: number, staff = false) => {
     const c = counters[0], boxes = wallKeep.current.boxes, line = barLine.current, ht = headTick.current, had = line.get(key)
     // (not asked about the frame before, gone on to something else meanwhile: not waiting since then)
     const was = had && had.f >= ht - 1 ? had : undefined
@@ -3732,6 +3744,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const x = ws[i], n = AT_SQUARE.has(x.phase) || INTO_SQUARE.has(x.phase) ? x.seat : x.put ? x.put.seat : -1
           // (at the bar, or a step from it on their way in to it or out)
           if (key === -1 - i || n < 0 || seats[n]?.counter !== 0 || (!AT_SQUARE.has(x.phase) && offSquare(x.pos, n) > BAR_STEP)) continue
+          if (staff && narrowWaiting(NARROW_TURNS, crewAt(i)?.id ?? WAITER_KEYS[i] ?? 'waiter')) continue
           const a = (x.pos.x - c.at.x) * c.along.x + (x.pos.z - c.at.z) * c.along.z, to = (a - al) * sg
           if (to > 0 && to < ahead && aisleShort(boxes, -SQUARE_BACK - BAR_BACK, stoolLine.a0, stoolLine.a1, CROWD_R / 2, 0, a) > BAR_SHORT) { ahead = to; at = a }
         }
@@ -8322,6 +8335,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           w.yaw = home.yaw
         }
       }
+      // (item 1531: stood at a place of the first counter, holding the aisle's narrow stretch by it for those whose ways go past them)
+      narrowStood(wi)
       // (nothing to do just now, or at something: for how they tire (game/shopState's STAFF_IDLE, data/staff's activityOf))
       if (!ownerServes && wi !== H) idleTick(servers[wi]?.id, (w.phase === 'idle' || w.phase === 'toWait') && w.run === null && !SHOP.leaving, dt)
       // (item 845: the second cook busy while he's out; at the board his own figure's (CrewWalk) is the one that tells)
@@ -8445,7 +8460,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const gateWait = w.side ? 0 : gateHold(wi, w.path, d, step)
         // (item 1528: and a step short of the first counter's aisle's narrow stretch while someone's coming through it the other way)
         const narrowWait = w.side ? 0 : narrowHold(wi, w.path, d, step)
-        const hold = Math.max(BOSS_BED.passing && !ownerServes ? serverHold(p, dir, wi, adv) : 0, followHold(p, dir, wi), w.side ? 0 : holdAtBar(-1 - wi, p, Math.atan2(dir.x, dir.z), adv), gateWait,
+        const hold = Math.max(BOSS_BED.passing && !ownerServes ? serverHold(p, dir, wi, adv) : 0, followHold(p, dir, wi), w.side ? 0 : holdAtBar(-1 - wi, p, Math.atan2(dir.x, dir.z), adv, true), gateWait,
           narrowWait)
         if (hold > 0) { w.t = Math.max(0, w.t - mine * hold); d = rampedAlong(w.t, w.len); ({ p, dir } = alongPath(w.path, d)) }
         // (item 1133: another server stood where this way ends, or nearer it on their own way there (two sent to the one place: the pass, the
@@ -10178,7 +10193,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const gateWait = gateHold(wi, w.path, rampedAlong(w.t, w.len), step, true)
         // (item 1528: and a step short of the first counter's aisle's narrow stretch while someone's coming through it the other way)
         const narrowWait = narrowHold(wi, w.path, rampedAlong(w.t, w.len), step, true)
-        const held = Math.max(holdAtBar(-1 - wi, w.pos, w.yaw, adv), gateWait, narrowWait)
+        const held = Math.max(holdAtBar(-1 - wi, w.pos, w.yaw, adv, true), gateWait, narrowWait)
         if (held > 0) w.t = Math.max(0, w.t - adv * held)
         // (picking up their pace on the way back too (item 183))
         const d = rampedAlong(w.t, w.len)
@@ -13186,8 +13201,11 @@ const PAST_AT = new THREE.Vector3(), PAST_W = new THREE.Vector3(), PAST_NONE = {
  * aside so, as far as there's room (HEAD_MOST outside the kitchen and the first counter's aisle); the crowd's body width (aisleRoom's).
  * Two servers met head on walked through each other, trays and all (1.0 to 1.3% of a busy evening's frames, tests/e2e/_whostands1133): one
  * on their way back (walked from its end, stepping aside for no one), or the other back on their way as soon as they were level, or the
- * plater, who stepped aside for no one. Dev `__staffPass.on = false`: as before; BACK_DIR the way back's going */
-const HEAD_R = 0.36, HEAD_AHEAD = 1.1, HEAD_BACK = 0.3, HEAD_STOOD_AHEAD = 0.6, HEAD_STOOD_V = 0.3, HEAD_MOST = 0.24, CROWD_R = 0.38
+ * plater, who stepped aside for no one. Dev `__staffPass.on = false`: as before; BACK_DIR the way back's going.
+ * (Item 1531) HEAD_R a drawn head across, 0.5 (a body's width, 0.36, before): the staff are drawn 0.48 to 0.54 across the head and 0.50 to
+ * 0.57 front to back, the body with its arms 0.48 (tests/e2e/_canvas1533.mjs, the most of ten looks over a busy evening), so two stepped aside
+ * a body's width apart still went by head in head, 0.12 to 0.18 of it; still as far as there's room */
+const HEAD_R = 0.5, HEAD_AHEAD = 1.1, HEAD_BACK = 0.3, HEAD_STOOD_AHEAD = 0.6, HEAD_STOOD_V = 0.3, HEAD_MOST = 0.24, CROWD_R = 0.38
 /** where one of the staff on their way in or out is, the bar's frame (the crowd's) */
 const CROWD_AT = new THREE.Vector3()
 /** (item 1133, its seventh batch) a cook walking in the kitchen among those a walker steps aside for: keyed by their figure's id past this */

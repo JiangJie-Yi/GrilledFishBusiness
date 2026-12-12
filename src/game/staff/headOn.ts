@@ -8,6 +8,12 @@
  * them; dead on, their own right; for one who won't step aside, whichever side has the room), as far as there's room (in the kitchen,
  * roomAt; out on the floor, aisleRoom and `most`); less near either end of their way; eased at `pastV`.
  *
+ * (Item 1538) In the kitchen, as far as there's room found out from where they are (roomTo), not the step halved till there's room at it:
+ * with `r` a drawn head across (0.5, GuestBar3D's HEAD_R since item 1531), halving it gave less room than the body's width had (0.36: 0.18)
+ * by some of what stands there (0.18 to 0.25 of room, 0.125; 0.09 to 0.125, 0.0625), and could step them across what stood in the way to
+ * the room past it; and dead on, by one who won't step aside, the side with the more room (the first side wanting the whole of it, they
+ * took the other, with less).
+ *
  * Pure: the caller keeps the state (HeadState: its maps kept from frame to frame) and says where there's room (HeadRoom). Nothing made as
  * they walk but a side's note as two first meet. The bar's frame (metres, seconds), on the floor (x, z).
  */
@@ -45,6 +51,34 @@ export interface HeadRoom {
 }
 /** the measures (GuestBar3D's HEAD_..., PAST_V, PAST_END, FOLLOW_SAME, TRIP_ACROSS; barWipe's BAR_APART) */
 export interface HeadTune { r: number; barApart: number; ahead: number; back: number; stoodAhead: number; stoodV: number; most: number; followSame: number; tripAcross: number; pastV: number; pastEnd: number }
+
+/** (item 1538) a step out from where they are, looking for room in the kitchen */
+const ROOM_STEP = 0.05
+/**
+ * (item 1538) How far one at (px, pz) in the kitchen can step that way (sx, sz, a unit direction), `need` at the most: out from where they
+ * are a ROOM_STEP at a time to the first spot without room (not across what stands in the way), then twice halfway back toward the last
+ * with room. Stood where there's no room already (their way that near something), as before: `need` halved till there's room at it. Under
+ * 2 cm, none.
+ */
+export function roomTo(room: HeadRoom, px: number, pz: number, sx: number, sz: number, need: number) {
+  if (!(need > 0)) return 0
+  if (!room.roomAt(px, pz)) {
+    let k = need
+    while (k > 0.02 && !room.roomAt(px + sx * k, pz + sz * k)) k *= 0.5
+    return k <= 0.02 ? 0 : k
+  }
+  let ok = 0
+  for (let s = Math.min(ROOM_STEP, need); ; s = Math.min(s + ROOM_STEP, need)) {
+    if (!room.roomAt(px + sx * s, pz + sz * s)) {
+      let hi = s
+      for (let i = 0; i < 2; i++) { const m = (ok + hi) / 2; if (room.roomAt(px + sx * m, pz + sz * m)) ok = m; else hi = m }
+      break
+    }
+    ok = s
+    if (s >= need) break
+  }
+  return ok <= 0.02 ? 0 : ok
+}
 
 /** the key a side's kept under: `me`'s for `them` */
 export const sideKey = (me: number, them: number) => (me + 2) * 1e9 + them + 2
@@ -94,7 +128,8 @@ export function headOnStep(st: HeadState, room: HeadRoom, t: HeadTune, on: boole
       if (!side || side.at < ht - 2) {
         // (away from them; dead on, their own right (-n: they face +dir), or by one who won't step aside, whichever side has the room)
         let sg = across > 0.02 ? -1 : across < -0.02 ? 1 : -1
-        if (!both && Math.abs(across) <= 0.02 && inK && !room.roomAt(p.x + nx * sg * need, p.z + nz * sg * need)) sg = -sg
+        // (item 1538: the side with the more room, the first side as it is if no less)
+        if (!both && Math.abs(across) <= 0.02 && inK && roomTo(room, p.x, p.z, -nx * sg, -nz * sg, need) > roomTo(room, p.x, p.z, nx * sg, nz * sg, need)) sg = -sg
         // (item 1491: one of the two stood waiting at a gate, and the other's taken its side for this one already: the other way round from
         // that. They took them at different moments: the one waiting saw the other coming while still a little to one side and stepped away
         // from that, the other, dead on by the time it was near enough to the one stood there, to its own right, the same way, and walked
@@ -112,7 +147,7 @@ export function headOnStep(st: HeadState, room: HeadRoom, t: HeadTune, on: boole
       // (item 1393: past one of them on their way in or out, who steps aside too: on the side they're on as the two are now)
       if (o.trip && Math.abs(across) > t.tripAcross) { const sg = across > 0 ? -1 : 1; side.x = nx * sg; side.z = nz * sg }
       let k2 = need
-      if (inK) { while (k2 > 0.02 && !room.roomAt(p.x + side.x * k2, p.z + side.z * k2)) k2 *= 0.5; if (k2 <= 0.02) k2 = 0 }
+      if (inK) k2 = roomTo(room, p.x, p.z, side.x, side.z, need)
       else k2 = Math.min(k2, room.aisleRoom(p.x, p.z, side.x, side.z), t.most)
       if (k2 <= want) continue
       want = k2; wx = side.x * k2; wz = side.z * k2
