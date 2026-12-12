@@ -9,7 +9,7 @@ import { tick } from '@/scene/kit/speed'
 import { drainTick, DRAIN_MAX } from '@/game/world/drain'
 import { DRAIN_FLOW } from '@/shops/grill/bar'
 import { skyNow } from '@/shops/grill/dining/ambient'
-import { EARTH_Y } from './ground'
+import { EARTH_Y } from './fixedSizes'
 
 /**
  * The gutter along the back (雨落ち溝, item 959, the owner's 「排水孔要拿掉，要做得像是日式格局那樣長長的一條。」: a red cross on the drain there

@@ -8,10 +8,11 @@ import { PLATE_DIMS, type PlateKind } from '@/game/service/plateSize'
 import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
 import { rimmedOblong, rimmedTray } from '@/scene/people/trayGeometry'
+import { STAFF_SCALE } from '@/shops/grill/guestbar/fixedSizes'
 
-// (staffPoses' STAFF_SCALE and TRAY_SETS, read off its source: importing it brings in the shop's rooms, which need a page)
+// (staffPoses' TRAY_SETS, read off its source: importing it brings in the shop's rooms, which need a page; STAFF_SCALE from fixedSizes, which
+// imports nothing (item 1524))
 const POSES = readFileSync('src/shops/grill/guestbar/staffPoses.ts', 'utf8')
-const STAFF_SCALE = Number(new Function(`return ${/export const STAFF_SCALE = ([^\n]+)/.exec(POSES)![1]}`)())
 const TRAY_SETS = Number(/export const TRAY_SETS = (\d+)/.exec(POSES)![1])
 
 // (item 1420: the servers' tray an oblong お盆; what's carried on it lies on its floor, inside its rim, nothing over anything else)

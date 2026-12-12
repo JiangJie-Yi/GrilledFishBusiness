@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { StaticBatch } from '@/scene/render/StaticBatch'
 import { NO_RAY } from '@/scene/interact/pickable'
 import { BROOM_HELD, BROOM_ON_PAN, PAN_GRIP_END, sweepSetGeometry } from '@/scene/people/StaffFigure'
-import { STAFF_SCALE } from '@/shops/grill/guestbar/staffPoses'
+import { STAFF_SCALE } from '@/shops/grill/guestbar/fixedSizes'
 import { KIT, SWEEP_KIT } from '@/shops/grill/bar'
 import { canvasTex } from './base'
 

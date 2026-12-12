@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { brushText, followSign, signTexture } from '@/scene/props/signFont'
 import { WC_W, ROOM_K } from '@/shops/grill/bar'
-import { PEOPLE_SCALE, STAFF_SCALE } from './staffPoses'
+import { PEOPLE_SCALE, STAFF_SCALE } from './fixedSizes'
 
 /** the staff's door, along the first counter's wall: where the koi print hung, a little along from the bamboo in the corner (the owner's) */
 export const STAFF_DOOR_AT = -3.55

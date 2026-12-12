@@ -19,7 +19,7 @@ import { CALM_ASK, DRINKS, FUMING, EAT_PHASE, PAY_REACH, WASH_SPOT, kidTreat, ty
 import { kindOf } from '@/data/guests'
 import { unitCost } from '@/game/stock/drinkStock'
 import { tl } from '@/data/i18n'
-import { PEOPLE_SCALE, STAFF_SCALE } from './staffPoses'
+import { PEOPLE_SCALE, STAFF_SCALE } from './fixedSizes'
 import { FOLK_FIT } from './decorTex'
 import { type Shown } from './seats'
 import { SIP_S, SOUP_SIP_S } from './service'

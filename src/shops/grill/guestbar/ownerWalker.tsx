@@ -13,7 +13,8 @@ import type { CrewFace } from '@/scene/people/faceSheet'
 import type { HeldCloth } from '@/scene/props/clothShapes'
 import { makeEmote, type Emote } from '@/scene/people/crewEmote'
 import { OVERHEAD_MARKS } from '@/scene/people/overheadMarks'
-import { OWNER_IN_STAFF, OWNER_HAND, OWNER_BONE, OWNER_TRAY_GEO } from './staffPoses'
+import { OWNER_HAND, OWNER_BONE, OWNER_TRAY_GEO } from './staffPoses'
+import { OWNER_IN_STAFF } from './fixedSizes'
 import type { OwnerPose } from './doorStand'
 
 /** the owner out serving (no server hired): his figure with a rock and a bob as he walks, and a lacquered tray held in front */

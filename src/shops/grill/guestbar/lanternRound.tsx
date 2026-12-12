@@ -35,7 +35,7 @@ import { lanternDoorSound, matchStrikeSound } from '@/shops/grill/sounds/candleS
 import { FLAME_CORE_MAT, FLAME_GEO, FLAME_MAT, HEAD_GEO, HEAD_MAT, MATCH_LEN, STICK_GEO, STICK_MAT, STONE_CANDLE, flicker, setCandle } from './candleParts'
 import { type OwnerPose, ownerOverDais } from './doorStand'
 import { OwnerWalker } from './ownerWalker'
-import { STAFF_SCALE } from './staffPoses'
+import { STAFF_SCALE } from './fixedSizes'
 import { SPEED } from './walking'
 
 /** (the world's) where he stands at its street window: out from the paper, and along it toward the door's free edge (the steps' side): on

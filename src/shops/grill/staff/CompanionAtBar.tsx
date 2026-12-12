@@ -23,7 +23,7 @@ import { CANDIDATES } from '@/game/staff/hiring'
 import { alongPath, BOSS_BED, FIGURES, pathLength, SEAT_PULL, STOOL_TUCK, UP_WITH, type Seat } from '@/shops/grill/bar'
 import { HourOnBar, HourWarm } from './hourTogether'
 import { SEAT_MARKS, STOOL_OUT, STOOL_STAND, backOf } from '@/shops/grill/guestbar/seats'
-import { STAFF_SCALE } from '@/shops/grill/guestbar/staffPoses'
+import { STAFF_SCALE } from '@/shops/grill/guestbar/fixedSizes'
 import { SPEED } from '@/shops/grill/guestbar/walking'
 import type { CrewFace } from '@/scene/people/faceSheet'
 

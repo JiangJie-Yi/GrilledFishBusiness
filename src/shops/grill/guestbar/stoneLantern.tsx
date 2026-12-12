@@ -37,7 +37,7 @@ import { NO_RAY } from '@/scene/interact/pickable'
 import { setTip } from '@/scene/interact/hoverTip'
 import { glowLeave, glowOnly } from '@/scene/interact/hoverGlow'
 import { lanternDoorSound, matchStrikeSound, snuffSound } from '@/shops/grill/sounds/candleSound'
-import { EARTH_Y, GRAVEL_Y } from './ground'
+import { EARTH_Y, GRAVEL_Y } from './fixedSizes'
 import {
   FLAME_CORE_MAT, FLAME_GEO, FLAME_MAT, HEAD_GEO, HEAD_MAT, MATCH_LEN, STICK_GEO, STICK_MAT, STONE_CANDLE, WISP_MAT, flicker, setCandle,
 } from './candleParts'

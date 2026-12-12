@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { keep } from '@/game/system/hotKeep'
 import { CLOTH_PEGS, clothWet, newCloths, type ClothKind } from '@/game/service/barCloth'
 import { makeRack, newHeld, setPeg, type HeldCloth, type Peg } from '@/scene/props/clothShapes'
-import { STAFF_SCALE } from './staffPoses'
+import { STAFF_SCALE } from './fixedSizes'
 
 /** every cloth, its place in the list its hook: the one record of where each is (on its hook, or someone's) */
 export const CLOTHS = keep(import.meta.hot, 'CLOTHS', { list: newCloths() })

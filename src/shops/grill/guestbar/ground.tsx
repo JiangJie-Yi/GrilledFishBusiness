@@ -16,6 +16,7 @@
  * groundPlan and curbStones, BDD ground). Four draws (the gravel, the stones, the tufts, the earth), none casting a shadow, all taking the
  * sun's (out of doors); made once, at load.
  */
+import { EARTH_Y, GRAVEL_Y } from './fixedSizes'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -27,14 +28,12 @@ import { RAIN_NOW } from './shopFront'
 import { GRANITE_TILE, graniteDetail } from './castleWall'
 import { skyNow } from '@/shops/grill/dining/ambient'
 
-/** heights in the floor's frame: the earth's sheet (2 mm under the street's level, -0.46); the gravel's top, just under the stone steps'
- * foot (-0.453: they stand in it, as the building's base and the door's bamboo do); the curb's top, 3.5 cm over the gravel; the stepping
- * stones' top, 1.2 cm over it */
-export const EARTH_Y = -0.462
+// (item 1524: the earth's and the gravel's levels are in fixedSizes, which imports nothing; handed on from here as they were)
+export { EARTH_Y, GRAVEL_Y }
 /** (item 834) how wet the ground out front is now (0 dry .. 1 soaked, game/world/puddles' groundWet, eased): the way in's stone steps and
  * the stone plinth darken with it as the earth and the gravel do (floors.tsx) */
 export const GROUND_WET = { k: 0 }
-export const GRAVEL_Y = -0.4535
+/** the curb's top, 3.5 cm over the gravel; the stepping stones' top, 1.2 cm over it */
 const CURB_TOP = GRAVEL_Y + 0.035, STEP_TOP = GRAVEL_Y + 0.012
 /** the curb's width, its stones' length (each up to CURB_SPREAD of it longer or shorter), their joint */
 const CURB_W = 0.05, CURB_LEN = 0.32, CURB_SPREAD = 0.18, CURB_JOINT = 0.004

@@ -1,19 +1,15 @@
 import * as THREE from 'three'
+import { OWNER_IN_STAFF, PEOPLE_SCALE, STAFF_SCALE } from './fixedSizes'
 import { rimmedOblong } from '@/scene/people/trayGeometry'
 import { OBON_FIG } from '@/game/service/obon'
 import { SERVE_TOP, newStationPose } from '@/shops/grill/kitchen/SakeStation'
 import { RICE_BEATS, SOUP_BEATS, beatsLength } from '@/game/kitchen/sides'
 
-/** the customers (and their stools) at life size beside the bar, which is drawn to match them */
-export const PEOPLE_SCALE = 1.3
-/** the staff (the servers) drawn the boss's height, a head shorter than the customers: the boss (Roasting's BOSS_SCALE) is 0.95 tall at 1.68,
- * a figure here 0.97 tall at this and the shop's own scale of 2 */
-export const STAFF_SCALE = (1.05 * 0.8 * 2 * 0.95) / (0.97 * 2)
+// (item 1524: the people's and the staff's scales are in fixedSizes, which imports nothing; handed on from here as they were)
+export { OWNER_IN_STAFF, PEOPLE_SCALE, STAFF_SCALE }
 /** the rice ball in the third cook's hands (item 129): a squashed icosphere (no pole), and a band of nori round its foot */
 export const BALL_GEO = new THREE.IcosahedronGeometry(0.03, 1).scale(1, 0.95, 0.68)
 export const BALL_NORI_GEO = new THREE.BoxGeometry(0.034, 0.022, 0.044)
-/** the owner's figure out serving, inside a server's frame (STAFF_SCALE): his own height (Roasting's BOSS_SCALE in the shop's frame) */
-export const OWNER_IN_STAFF = (1.05 * 0.8) / STAFF_SCALE
 export const OWNER_HAND = new THREE.Vector3()
 /** the sake station's pour as it's drawn this frame (item 177): the bottle and the tokkuri's poses, and the pourer's hands in the world (on
  * while the pour's on); where the tokkuri's server holds their tray, and the way they face */

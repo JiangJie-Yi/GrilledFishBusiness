@@ -42,7 +42,7 @@ import { getClock } from '@/ui/kit/clockStore'
 import { dateAt } from '@/game/world/clock'
 import { tl } from '@/data/i18n'
 import { FOLK_FIT } from './decorTex'
-import { PEOPLE_SCALE } from './staffPoses'
+import { PEOPLE_SCALE } from './fixedSizes'
 
 /** the boxes on the till's low shelf, each its own piece, and its name in the developer panel */
 const TILL_BOXES = [['bags', '紙袋'], ['napkins', '紙巾'], ['rolls', '收銀紙捲'], ['coasters', '杯墊'], ['chopsticks', '割箸']] as const

@@ -11,9 +11,8 @@ import { type Wares } from '@/game/service/ware'
 import { DOOR_STOPS } from '@/game/world/doorGround'
 import { TISSUE_REACH_MS, SINK_BIN, emptyOf, type DrinkId, platingOf } from '@/shops/grill/bar'
 import { SEAT } from '@/scene/people/FolkFigure'
-import { PEOPLE_SCALE } from './staffPoses'
+import { PEOPLE_SCALE, STAFF_SCALE } from './fixedSizes'
 import { BONES_GEO } from '@/shops/grill/kitchen/fishBones'
-import { STAFF_SCALE } from './staffPoses'
 
 /** the women's kinds, who use the women's toilet */
 export const HER = new Set(['officeLady', 'schoolgirl', 'yukataLady', 'grandma', 'maidCoser', 'gyaru', 'housewife', 'nurse'])
