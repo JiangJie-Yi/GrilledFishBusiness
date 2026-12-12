@@ -249,7 +249,13 @@ parts.append(box("KamiDeck", S(0.18, 0.02, 0.33), P(BX, 0.03, 0), wood(), bev=0.
 # (the steps up to the deck between the front posts: three solid blocks standing on the table, each a tread lower and further out, a brass
 # nosing along the whole top edge of each riser, flush on its face)
 SW = 0.096            # (their width: from one front post to the other)
-SD = 0.018            # (each tread's depth)
+# (each tread's depth: half what it was (item 1554, the owner's 「樓梯深度做窄一些，讓八呎鏡比較有地方放」, item 1518's 「深度調整一下，塞一下」
+# asked again): 6.5 mm a tread as the shrine's built, each step 1 cm up, a steep little stair as a kamidana's are, its foot 1.9 cm further
+# back; the mirror at its foot goes back with it (STEP_FRONT, below), and the cups' stand before the mirror back where it stood before item
+# 1518 (altar.tsx's CUPS_SHIFT). The top step's riser (DF - SD) now stands 0.7 mm (as built) behind the plinth's front: the plinth's front
+# and its bevelled top edge are inside the middle step there, its flat top (from 2 mm back) inside the top step, so none of it meets a tread
+# or a riser in one plane)
+SD = 0.009
 DF = BX - 0.09        # (the deck's front face)
 for k in range(3):
     top = 0.03 - k * 0.01
@@ -863,8 +869,9 @@ _K[0] = False
 # talisman, behind the doors), the mirror (神鏡, after the 八咫鏡), polished white bronze in a gilt rim, upright in the cradle of a cloud-cut
 # stand (雲形台) on a post and a base of dark hinoki, facing the room: on the shelf at the foot of the steps, as a shrine's mirror stands
 # before its middle doors. Not on the deck or the steps: the middle doors swing out over them (their leaves 5.4 cm, a quarter round of the
-# deck and the top two steps swept by each), and the cups' stand stood 7 mm before the steps' foot (the game sets it forward to make room,
-# altar.tsx's CUPS_SHIFT). A piece of its own the game sets there, shown shut or open
+# deck and the steps swept by each). Item 1518 made room for it by setting the cups' stand forward (it stood 7 mm before the steps' foot);
+# item 1554 (the owner's 「樓梯深度做窄一些，讓八呎鏡比較有地方放」) made the steps half as deep instead, and the stand's back where it was
+# (altar.tsx's CUPS_SHIFT). A piece of its own the game sets there, shown shut or open
 # =====================================================================
 _K[0] = True
 # (the middle bay's inside, as the shrine's built: the gilt back's face, the front wall's inside, the floor's top; the gohei's paper nearest
@@ -925,16 +932,21 @@ for _p in ofuda_.data.polygons:
         _uvl[_li].uv = ((_z + OF_W / 2) / OF_W, _y / (OF_H + OF_TIP)) if _front else (0.08, 0.03)
 sh.append(ofuda_)
 # ---- the mirror's stand (item 1518), before the doors at the steps' foot: a base of dark hinoki on the shelf, a post standing on it and on
-# that a board cut to clouds (雲形), the mirror's foot sat in the hollow at its middle; all three the one dark hinoki (one draw). Its back 3 mm
-# before the bottom step's brass nosing (the steps 10.6 cm across, the base 5.6 within them; their side boards' fronts 2.4 mm further out,
-# 2.5 cm aside of it), its foot 0.3 mm down in the shelf as the shrine's is (shrine.tsx's SHRINE_LIFT: the shelf's top at 0.0003 here); the
-# mirror's middle 5 cm up, over the cups before it (4.4 cm high) as they're seen from the room
+# that a board cut to clouds (雲形), the mirror's foot sat in the hollow at its middle; all three the one dark hinoki (one draw). Its back
+# MS_GAP before the bottom step's brass nosing (the steps 10.6 cm across, the base 5.6 within them; their side boards' fronts 2.4 mm further
+# out, 2.5 cm aside of it), its foot 0.3 mm down in the shelf as the shrine's is (shrine.tsx's SHRINE_LIFT: the shelf's top at 0.0003 here);
+# the mirror's middle 5 cm up, over the cups before it (4.4 cm high) as they're seen from the room
 sk = []
 _K[0] = True
 STEP_FRONT = T(FB - 0.0004, 0)[0] - 0.0008 * KX() / 2   # (the bottom step's nosing's face, as built)
 _K[0] = False
 MB_D, MB_H, MB_W = 0.018, 0.005, 0.056
-MS_X = STEP_FRONT - 0.003 - MB_D / 2          # (the mirror's middle, front to back: the base's)
+# (item 1554: the steps half as deep, their foot 1.9 cm back, and the cups' stand back where it stood before item 1518 (altar.tsx's
+# CUPS_SHIFT: its back 2.91 cm before the nosing now, here): the base halfway between them, 5.6 mm clear of each, where it was 3 mm from the
+# nosing and 3.1 from the stand; the middle doors' leaves, swung, 7.7 mm off the mirror's top at their nearest (2.2 cm before; as the game
+# measured it, tests/e2e/_shrine1554.mjs outside git))
+MS_GAP = 0.0056
+MS_X = STEP_FRONT - MS_GAP - MB_D / 2         # (the mirror's middle, front to back: the base's)
 MB_TOP = MB_H
 sk.append(box("KamiShinkyoBase", (MB_D, MB_W, MB_H), P0(MS_X, MB_H / 2, 0), M["woodDark"], bev=0.0006))
 NK_D, NK_W, NK_H = 0.010, 0.030, 0.0215        # (the post: 1 cm deep, 3 cm across, its foot half a millimetre down in the base; its edges square)
@@ -1639,16 +1651,40 @@ def box_mean(cov, xa, xb, ya, yb):
     return (F(xb, yb) - F(xa, yb) - F(xb, ya) + F(xa, ya)) / np.maximum(1e-12, (xb - xa) * (yb - ya))
 
 
-def print_glyphs(h, w, chars, at, em):
+def glyph_bold(ch, bx, by):
+    """(item 1554) FONT's character written with a fuller brush: each stroke grown `bx` of an em to either side across and `by` of one up
+    and down (an octagon drawn out sideways, so the uprights come out fuller than the bars, as a brush lays them), its edge's antialiasing
+    kept (each pixel the most of its neighbours'); None without the font"""
+    key = (ch, bx, by)
+    if key not in _glyph_cov:
+        g = glyph_cover(ch)
+        if g is not None:
+            g = g.copy()
+            ry, rx = int(round(by * GLYPH_EM)), int(round(bx * GLYPH_EM))
+            for i in range(ry):
+                s = np.maximum(np.maximum(np.roll(g, 1, 0), np.roll(g, -1, 0)), np.maximum(np.roll(g, 1, 1), np.roll(g, -1, 1)))
+                if i % 2:
+                    # (the diagonals every other step: an octagon, not a diamond)
+                    for dy_, dx_ in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+                        s = np.maximum(s, np.roll(np.roll(g, dy_, 0), dx_, 1))
+                g = np.maximum(g, s)
+            for _ in range(max(0, rx - ry)):
+                g = np.maximum(g, np.maximum(np.roll(g, 1, 1), np.roll(g, -1, 1)))
+        _glyph_cov[key] = g
+    return _glyph_cov[key]
+
+
+def print_glyphs(h, w, chars, at, em, bold=None):
     """how much of each pixel of an h by w picture (rows up) the characters cover: `chars[i]` upright in it, the middle of its em at
-    `at[i]` (pixels across and up from the picture's corner), `em` its em's (pixels across, up)"""
+    `at[i]` (pixels across and up from the picture's corner), `em` its em's (pixels across, up); `bold` (across, up, in ems) the
+    characters written fuller (glyph_bold)"""
     cov = np.zeros((h, w), np.float32)
     E = GLYPH_EM
     gx, gy = E / 2 + GLYPH_MID[0] * E, E / 2 + GLYPH_MID[1] * E
     xs, ys = np.arange(w, dtype=np.float64), np.arange(h, dtype=np.float64)
     kx, ky = E / em[0], E / em[1]
     for ch, (cx, cy) in zip(chars, at):
-        g = glyph_cover(ch)
+        g = glyph_bold(ch, *bold) if bold else glyph_cover(ch)
         if g is None:
             continue
         xa, xb = gx + (xs - cx) * kx, gx + (xs + 1 - cx) * kx
@@ -1719,38 +1755,44 @@ for poly in me_.polygons:
         co = me_.vertices[me_.loops[li].vertex_index].co
         uvl[li].uv = (co.x / SLW + 0.5, co.y / SLL + 0.5) if poly.normal.z > 0.5 else (0.5, 0.06)
 sx_.append(slip)
-# (item 1517: the middle bay's talisman's face (made above with the god's things): 惠比壽大神 written down its middle in the same hand, an
-# em 8.2 mm, 8.8 mm apart, in the band of it seen between the rope's middle tassel (its foot 14.8 cm up the shrine, 9.7 cm in front of
-# the writing) and the mirror's top (9.4 cm): from the shrine's own view 8.8 to 13.8 cm up it, level with it 9.3 to 15.6; the column's
-# middle 11.4 cm up (at 12.3 the tassel hid 惠 from the shrine's view); the shrine's seal stamped in vermilion
-# over the middle of the writing (as a talisman's is), the writing black through it, its four characters cut
-# out white in it (白文), the stamp a little uneven; the paper warm and a little uneven, the flap folded down to the point a shade darker
-# behind a faint crease at the shoulders)
+# (item 1517: the middle bay's talisman's face (made above with the god's things): 惠比壽大神 written down its middle in the same hand; the
+# shrine's seal stamped in vermilion over the middle of the writing (as a talisman's is), the writing black through it, its four characters
+# cut out white in it (白文), the stamp a little uneven; the paper warm and a little uneven, the flap folded down to the point a shade
+# darker behind a faint crease at the shoulders.
+# Item 1554 (the owner's 「字體不明顯要放大」): the name had an em of 8.2 mm, 8.8 apart, high on it (9.3 to 13.6 cm up the shrine, its lower
+# half bare), kaiu's strokes some 0.4 mm: a pixel or less in the smaller levels of the picture the room draws it from, a grey thread. Now an
+# em of 15 mm (a third of the talisman's width), 15.8 mm apart, the strokes written fuller (glyph_bold: 2 % of an em to either side across,
+# 1.3 % up and down), the paper a shade brighter: the column's middle 9.5 cm up, the five from 5.6 to 13.4 cm, over the talisman's stand
+# (5.1) and under the rope's middle tassel as the room sees it (in the owner's picture 惠's top had just cleared it, at 13.6). The seal with
+# it, 1.6 cm square (1.1), its inner line as far in and as wide for its size, stamped a little lighter (0.85 of the vermilion, 0.9): the
+# black reads through it)
 _rng_was = (_cm.rng.bit_generator.state, jit.bit_generator.state)
 _ow, _oh = OF_PX
 _OH = OF_H + OF_TIP
 _ou, _ovv = np.meshgrid(np.arange(_ow) + 0.5, np.arange(_oh) + 0.5)
-_face = mix(srgb("#f6f1e3"), srgb("#e6dcc4"), fbm(1024, 6, 6, 4)[:_oh, :_ow] * 0.4)
+_face = mix(srgb("#f9f5ea"), srgb("#ebe3cd"), fbm(1024, 6, 6, 4)[:_oh, :_ow] * 0.4)
 _sh_row = OF_H / _OH * _oh
 _face = mix(_face, _face * 0.93, (_ovv > _sh_row).astype(np.float32))
 _face = mix(_face, srgb("#cfc4a8"), np.clip(1.6 - np.abs(_ovv - _sh_row), 0, 1) * 0.7)
-OF_TEXT, OF_EM, OF_STEP = "惠比壽大神", 0.0082, 0.0088
-OF_TOP = 0.114 - OF_Y0 + 2 * OF_STEP
+OF_TEXT, OF_EM, OF_STEP, OF_BOLD = "惠比壽大神", 0.015, 0.0158, (0.02, 0.013)
+OF_MID = 0.095
+OF_TOP = OF_MID - OF_Y0 + 2 * OF_STEP
 _em = (OF_EM / OF_W * _ow, OF_EM / _OH * _oh)
-_text = print_glyphs(_oh, _ow, OF_TEXT, [(_ow / 2, (OF_TOP - k * OF_STEP) / _OH * _oh) for k in range(len(OF_TEXT))], _em)
+_text = print_glyphs(_oh, _ow, OF_TEXT, [(_ow / 2, (OF_TOP - k * OF_STEP) / _OH * _oh) for k in range(len(OF_TEXT))], _em, bold=OF_BOLD)
 _face = mix(_face, srgb(INK), _text)
-# (the seal: 1.1 cm square over 壽 and 大, a line of the paper inside its edge, 神社之印 in a square of four, read down the right then the
-# left; stamped over the writing, the vermilion multiplying the paper's colour: the black stays black)
-SEAL, SEAL_W = "神社之印", 0.011
+# (the seal: square over 壽 and 大, a line of the paper inside its edge, 神社之印 in a square of four, read down the right then the left;
+# stamped over the writing, the vermilion multiplying the paper's colour: the black stays black)
+SEAL, SEAL_W = "神社之印", 0.016
 SEAL_AT = OF_TOP - 2.6 * OF_STEP
 _sw2, _sc = SEAL_W / OF_W * _ow / 2, (_ow / 2, SEAL_AT / _OH * _oh)
 _dx, _dy = np.abs(_ou - _sc[0]), np.abs(_ovv - _sc[1])
 _box = ((_dx < _sw2) & (_dy < _sw2)).astype(np.float32)
-_frame = ((np.maximum(_dx, _dy) > _sw2 - 7) & (np.maximum(_dx, _dy) < _sw2 - 4.5)).astype(np.float32)
+_fk = SEAL_W / 0.011
+_frame = ((np.maximum(_dx, _dy) > _sw2 - 7 * _fk) & (np.maximum(_dx, _dy) < _sw2 - 4.5 * _fk)).astype(np.float32)
 _q = _sw2 / 2
 _cut = print_glyphs(_oh, _ow, SEAL, [(_sc[0] + _q * sx, _sc[1] + _q * sy) for sx, sy in ((1, 1), (1, -1), (-1, 1), (-1, -1))], (_sw2 * 0.78, _sw2 * 0.78))
 _ink = _box * (1 - _frame) * (1 - np.clip(_cut * 1.2, 0, 1)) * (0.78 + 0.22 * fbm(1024, 40, 40, 3)[:_oh, :_ow])
-_face = _face * mix(np.ones(3, np.float32), srgb("#c0301e"), (_ink * 0.9).astype(np.float32))
+_face = _face * mix(np.ones(3, np.float32), srgb("#c0301e"), (_ink * 0.85).astype(np.float32))
 ofuda_face.pixels.foreach_set(np.concatenate([np.clip(_face, 0, 1), np.ones((_oh, _ow, 1), np.float32)], -1).astype(np.float32).ravel())
 ofuda_face.file_format = "PNG"
 ofuda_face.pack()
