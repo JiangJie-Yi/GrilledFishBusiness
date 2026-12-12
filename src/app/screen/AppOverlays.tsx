@@ -13,6 +13,7 @@ import { PhoneOrders } from '@/ui/panels/PhoneOrders'
 import { KitchenTickets } from '@/ui/panels/KitchenTickets'
 import { RegisterManual } from '@/ui/panels/RegisterManual'
 import { RedBook } from '@/ui/panels/RedBook'
+import { StartOver } from '@/ui/panels/StartOver'
 import { dutyDay, ON_DUTY, SPEAKERS, URGED } from '@/game/world/shopState'
 import { canPraise, bondOf, PRAISE_AFTER_H } from '@/game/staff/affinity'
 import { getClock } from '@/ui/kit/clockStore'
@@ -91,6 +92,8 @@ export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCo
       })()}
       <RegisterManual lang={lang} />
       <RedBook lang={lang} />
+      {/* (另起爐灶's card, asked from beside the sign, the rating drawer's foot and the office's (item 1588)) */}
+      <StartOver lang={lang} onConfirm={startOver} />
       <PhoneOrders lang={lang} />
       {/* (the kitchen's tickets, opened by a click on its order printer or a ticket on the rail (item 1539)) */}
       <KitchenTickets lang={lang} />

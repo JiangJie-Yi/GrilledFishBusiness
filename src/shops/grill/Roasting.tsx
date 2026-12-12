@@ -15,7 +15,8 @@ import { OrderRail } from '@/shops/grill/kitchen/orderRail'
 import { clinkSound, pierceSound } from '@/shops/grill/sounds/skewerSound'
 import { sizzleBurst } from '@/shops/grill/sounds/restroomSound'
 import { BONES_GEO, HEAD_GEO, BONE_MAT, BONE_HEAD_MAT } from '@/shops/grill/kitchen/fishBones'
-import type { Gripe } from '@/game/guests/reputation'
+import { WAIT_GRIPE_AT, type Gripe } from '@/game/guests/reputation'
+import { faceOf, nextWaitShare, type FaceIn } from '@/game/guests/guestFace'
 import { BASE_MATERIAL } from '@/scene/render/baseMaterial'
 import { SOFT_DOT } from '@/scene/effects/softDot'
 import { useGLTF } from '@react-three/drei'
@@ -153,6 +154,8 @@ export const Roasting = steady(RoastingImpl)
 const FIRE_ROOT_AT = new THREE.Vector3()
 /** (item 1118) a customer's seat as they complain of the wait, where the staff near it hear it */
 const GRIPE_AT = new THREE.Vector3()
+/** (item 1560) one customer's visit as it stands, for their face (game/guests/guestFace), filled in turn for each */
+const FACE_IN: FaceIn = { walkedOut: false, taste: null, waited: 0, fuming: 0, nextWait: 0 }
 /** (item 1333, the owner's 「食物比例真的太小了」, item 272 again) how much bigger than the plates' old size (BAR_FOOD_SCALE) each piece is
  * served: game/plateSize's servedBoost for its size there (its length, width and thickness), its own length (servedVary: each portion a
  * little different), measured once for each piece from what's drawn of it (its food, not its stick) in its own frame (not as it's turned or
@@ -1882,7 +1885,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   const report = () => {
     keepTickets()
     return onGuests?.(guests.current.filter((g) => !g.takeout).map((g) => ({ id: g.id, state: seenState(g.state, g.leftAt !== undefined), items: g.orders.length, ate: [...g.ate],
-      rating: g.eaten.length ? g.eaten.reduce((a, b) => a + b, 0) / g.eaten.length : null, seat: g.seat, partner: g.partner, family: g.family, plate: plateFor(g.orders) })))
+      rating: g.eaten.length ? g.eaten.reduce((a, b) => a + b, 0) / g.eaten.length : null, seat: g.seat, partner: g.partner, family: g.family, plate: plateFor(g.orders), face: g.face ?? null })))
   }
   /** (item 1539) the bar's tickets kept with those sat at it: each one's lines crossed off as it's set before them; taken down once all's
    * out (a moment after: orderTickets' OUT_HOLD_MS), or once they're up to go, off without it, or out of the shop */
@@ -2867,6 +2870,26 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       onVisit?.({ id: g.id, taste: null, waited: now - g.since, walkedOut: true, gripes: ['wait'] })
       report()
     }
+    // (item 1560: the face over each one's head (game/guests/guestFace): how their visit's going, as they'd score it if they went now (what
+    // they've eaten, their wait for it, what's put them out), and their wait for their first dish or, nothing before them, for the next;
+    // told on as one changes)
+    let faced = false
+    for (const g of guests.current) {
+      if (g.takeout || g.cleared) continue
+      let sum = 0
+      for (const x of g.eaten) sum += x
+      FACE_IN.walkedOut = g.state === 'angry'
+      FACE_IN.taste = g.eaten.length ? sum / g.eaten.length : null
+      FACE_IN.waited = (g.firstAte ?? now) - g.since
+      FACE_IN.fuming = FUMING.get(g.id) ?? 0
+      FACE_IN.nextWait = g.state === 'eating' && g.lastAte !== undefined && !FED.has(g.id) ? nextWaitShare(g.lastAte, now) : 0
+      FACE_IN.gripes = GRIPES.get(g.id)
+      FACE_IN.sick = SICK.has(g.id)
+      FACE_IN.toilet = WC_GRUMBLE.has(g.id)
+      const f = faceOf(FACE_IN)
+      if (f !== (g.face ?? null)) { g.face = f; faced = true }
+    }
+    if (faced) report()
     // someone who's finished (or walked out): once the last piece is eaten they get up and their plate is taken away
     // (GuestBar3D: it's told when they're done, after that last piece, and clears the plate a moment later), and
     // the bare sticks on it go with it
@@ -2911,7 +2934,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (SICK.has(g.id)) gr.add('sick')
       if (WC_GRUMBLE.has(g.id)) gr.add('toilet')
       const waited = (g.firstAte ?? now) - g.since
-      if (waited > 180) gr.add('wait')
+      if (waited > WAIT_GRIPE_AT) gr.add('wait')
       onVisit?.({ id: g.id, taste: g.eaten.length ? g.eaten.reduce((a, b) => a + b, 0) / g.eaten.length : null, waited, walkedOut: g.state === 'angry', gripes: [...gr] })
       GRIPES.delete(g.id)
       for (const p of pieces.current) {
