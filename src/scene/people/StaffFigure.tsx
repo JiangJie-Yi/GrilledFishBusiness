@@ -14,7 +14,9 @@ import { warmLater } from '@/scene/render/Prewarm'
 import { holdVeil } from '@/scene/render/Later'
 import { crewFaceSheet, crewFrame, faceRange, markFace, ownShape, setFace, squash as jelly, type CrewFace, type FaceKind } from './faceSheet'
 import { faceNow, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
-import { ATMOS, CREW_BONDS, CREW_LOAD, CREW_MOOD, ON_DUTY, RUSH, SPEAKERS, STAFF_GAZE, STAFF_IDLE, STAFF_SAY, STAFF_TALK, STAFF_TIRED, URGED } from '@/game/world/shopState'
+import { ATMOS, CREW_BONDS, CREW_LOAD, CREW_MOOD, LATE, ON_DUTY, OWNER_AT, RUSH, SHOP, SPEAKERS, STAFF_GAZE, STAFF_IDLE, STAFF_SAY, STAFF_TALK, STAFF_TIRED, URGED } from '@/game/world/shopState'
+import { CALL_MS, crashNear, dozeStep, dozing, freshDoze, nodDroop, STAFF_DOZE, tillCalls, wakeOf, type DozeIn, type DozePhase, type DozeState, type Watch } from '@/game/staff/doze'
+import { STAFF_NUDGE, STAFF_WOKE } from '@/data/dozeLines'
 import { crewMood, heardAt, loadFor, newCrewMood, type CrewEmote, type CrewMoodState } from '@/game/staff/crewMood'
 import { CREW_BUSY, CREW_TIRED } from '@/data/crewMoodLines'
 import { makeEmote, type Emote } from './crewEmote'
@@ -750,6 +752,20 @@ const MOOD_SAID = { busy: -1e9, tired: -1e9, by: new Map<string, number>() }
  * (BURST_CROWD) */
 const CREW_SPOTS = new Map<string, { x: number; z: number; sweat: boolean; seen: number }>()
 const SPOT_STALE = 500
+// (item 1551) who's watching one of the staff and what they're at, as game/staff/doze weighs it: one of each, filled in for each figure in turn
+const WATCH: Watch = { boss: Infinity, mate: Infinity, cam: Infinity }
+const DOZE_IN: DozeIn = { now: 0, dt: 0, tired: false, can: false, still: false, late: false, watch: WATCH, wake: null }
+/** (item 1551) how far a nap bends them at the waist (radians, the head at its lowest), and back as they start awake: the figure has no neck
+ * of its own, the big head goes down with the shoulders */
+const DOZE_BEND = 0.2, STARTLE_BACK = -0.12
+/** (item 1551) drawn in the room: it and every group it's in shown. The third cook and the second have a second figure each (GuestBar3D's
+ * plater-walker and helper), kept hidden at a stand while the one at their board is drawn and the other way round: the hidden one, stood
+ * still, would nod off unseen and stop the work of the one seen (their pace is by id), under its gloom (_doze1550d: the third cook frozen at
+ * his bay, the Zz on the copy behind the wall) */
+function shownInRoom(o: THREE.Object3D) {
+  for (let p: THREE.Object3D | null = o; p; p = p.parent) if (!p.visible) return false
+  return true
+}
 /** (in development, `__crewFeel`: each one's mood as last reckoned, for the checks) */
 const CREW_FEEL = new Map<string, unknown>()
 /** (item 1087, the owner's 「臉要有點黑」) what a worn-out head's skin is mixed toward, and how far at most (over the brow, about a third of
@@ -876,6 +892,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   const staffHint = useMemo(() => () => {
     const l = document.documentElement.lang
     if (asleep) return l.startsWith('ja') ? 'ぐっすり眠っている' : l.startsWith('en') ? 'Fast asleep' : '睡著了'
+    // (item 1551: nodding off at their post: a click wakes them)
+    if (dozing(id)) return l.startsWith('ja') ? 'うとうと中・クリック：起こす' : l.startsWith('en') ? 'Dozing · Click: wake them' : '打瞌睡中・點一下：叫醒'
     // (item 1026: those walking in to work not taken as off, their hint the working one from the door)
     const off = offDuty || (CREW_BONDS.has(id) && ((!ON_DUTY.in.has(id) && !ON_DUTY.coming.has(id)) || ON_DUTY.out.has(id)))
     // (item 1164: one not of the hired (the shop's own second cook upstairs when nobody lives in, its own server when none's hired): nothing
@@ -958,7 +976,13 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   // (item 1118: the last customer's complaint they've weighed (RUSH.at), and when they heard it (long ago: they didn't); their place among the
   // staff's let go as they go)
   const heard = useRef({ at: -1, t: -1e9 })
-  useEffect(() => () => { CREW_SPOTS.delete(id) }, [id])
+  // (item 1551: their nap at their post (game/staff/doze), its phase last frame (what they say as it changes), a click on them since the last
+  // frame (it wakes them), how far their head's down (eased))
+  const dozeS = useRef<DozeState | null>(null)
+  const dozeWas = useRef<DozePhase>('awake')
+  const clicked = useRef(false)
+  const droopK = useRef(0)
+  useEffect(() => () => { CREW_SPOTS.delete(id); STAFF_DOZE.delete(id) }, [id])
   const emoteRef = useRef<Emote | null>(null)
   /** (item 1087, the owner's 「臉要有點黑」 for the worn out) their head's own colours (its skin's and nose's runs in their colour attribute,
    * each one's colour, and each point's share of the shade by its height): shaded toward GLOOM_FACE as they're worn out, and how far now
@@ -985,7 +1009,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     fig.root.add(table.mesh, floor.mesh)
     return () => { fig.root.remove(table.mesh, floor.mesh); table.mesh.geometry.dispose(); floor.mesh.geometry.dispose() }
   }, [fig, cloths])
-  useFrame((_, delta) => {
+  useFrame((st, delta) => {
     const dt = tick(delta)
     const t = (clock.current += dt)
     const o = outer.current
@@ -1014,6 +1038,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (how they feel (item 381): not the character viewer's turntable, nor while they come and go through the door (faded))
     const nowMs = performance.now()
     const viewer = id.startsWith('viewer-')
+    // (item 1551: the figure seen, not the copy kept hidden at its stand meanwhile: only it nods off, only it is where the others see it)
+    const inRoom = !viewer && o.visible && shownInRoom(o.parent ?? o)
     // (item 1118: the shop's load on those the customers wait on, at their work, no more than two of them in a burst of its sweat at once;
     // a customer's complaint heard by those near it)
     let crowd = 0
@@ -1027,9 +1053,56 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         heard.current = { at: RUSH.at, t: heardAt(RUSH, at.x, at.z, closer) }
       }
     }
+    // (item 1551: worn out and left to themselves, they may nod off where they stand (game/staff/doze): their work waits (shopState's
+    // paceOfStaff), their head drops and jerks up, the Zz over it; woken by the boss come near, a click, a customer wanting them, a crash
+    // near, a colleague coming by)
+    let nap: DozePhase = 'awake'
+    if (!viewer) {
+      const ds = (dozeS.current ??= freshDoze())
+      WATCH.boss = nowMs - OWNER_AT.hereAt < 1500 ? Math.hypot(at.x - OWNER_AT.x, at.z - OWNER_AT.z) : Infinity
+      WATCH.mate = Infinity
+      let mateId = ''
+      for (const [k, c] of CREW_SPOTS) {
+        if (k === id || nowMs - c.seen >= SPOT_STALE || dozing(k)) continue
+        const d = Math.hypot(c.x - at.x, c.z - at.z)
+        if (d < WATCH.mate) { WATCH.mate = d; mateId = k }
+      }
+      WATCH.cam = st.camera.position.distanceTo(at)
+      const jb = o.parent?.userData as { carry?: boolean; prep?: boolean; fanNow?: boolean; wipe?: number; sweep?: number; floorWipe?: number; broom?: boolean
+        stoop?: boolean; handsAt?: unknown; reachR?: unknown; stretch?: boolean; walking?: boolean } | undefined
+      DOZE_IN.now = t
+      DOZE_IN.dt = dt
+      DOZE_IN.tired = STAFF_TIRED.has(id)
+      DOZE_IN.can = SHOP.open && !offDuty && !asleep && !upstairs && !playing && ON_DUTY.in.has(id) && !ON_DUTY.out.has(id) && !job0?.onStair && inRoom
+      // (at their post with nothing in hand, stood or sat (the cashier on the till's chair: the likeliest of them all to nod off over a quiet
+      // till, and _doze1551h found none of them could while sat): not walking, carrying, or at a job with their hands)
+      DOZE_IN.still = walk < 0.12 && !moving && !jb?.walking && !jb?.carry && !jb?.prep && !jb?.fanNow && jb?.wipe === undefined && jb?.sweep === undefined
+        && jb?.floorWipe === undefined && !jb?.broom && !jb?.stoop && !jb?.handsAt && !jb?.reachR && !jb?.stretch
+      DOZE_IN.late = LATE.on
+      const heardAgo = nowMs - heard.current.t
+      // (looked at awake too: a customer stood at the till for them keeps the cashier from nodding off, not woken the next moment)
+      DOZE_IN.wake = wakeOf(WATCH, clicked.current, tillCalls(role, nowMs) || (heardAgo >= 0 && heardAgo < CALL_MS), crashNear(at.x, at.z, nowMs))
+      clicked.current = false
+      dozeStep(ds, DOZE_IN, seed)
+      nap = ds.phase
+      if (nap !== dozeWas.current) {
+        const was = dozeWas.current, by = ds.by
+        dozeWas.current = nap
+        const kept = STAFF_DOZE.get(id)
+        if (nap === 'awake') STAFF_DOZE.delete(id)
+        else if (kept) { kept.phase = nap; kept.by = by } else STAFF_DOZE.set(id, { phase: nap, by })
+        // (a word as they come to: caught by the boss or the player, a customer wanting them, the crash, a colleague's nudge (theirs first),
+        // of themselves now and then)
+        if (was === 'doze' && by) {
+          if (by === 'mate' && mateId) STAFF_SAY.say(mateId, STAFF_NUDGE)
+          if (by !== 'self' || Math.random() < 0.5) window.setTimeout(() => STAFF_SAY.say(id, STAFF_WOKE[by]), by === 'mate' ? 900 : 250)
+        }
+      }
+    }
     const feeling = viewer ? null : crewMood((moodS.current ??= newCrewMood(nowMs, seed)), { now: nowMs, tired: STAFF_TIRED.has(id),
       load: loadFor(role, offDuty || STAFF_IDLE.has(id), CREW_LOAD.value), bond: CREW_BONDS.get(id) ?? 50, atmos: ATMOS.value,
-      rushAt: heard.current.t, urgedAt: URGED.get(id), feel: CREW_MOOD.get(id), crowd }, seed)
+      rushAt: heard.current.t, urgedAt: URGED.get(id), feel: CREW_MOOD.get(id), crowd,
+      doze: nap === 'awake' || (nap === 'sheepish' && dozeS.current?.by === 'self') ? undefined : nap }, seed)
     const B = bearing.current, ease = Math.min(1, dt * 4)
     B.slump += ((feeling?.slump ?? 0) - B.slump) * ease
     B.bounce += ((feeling?.bounce ?? 0) - B.bounce) * ease
@@ -1046,11 +1119,11 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     }
     // (item 1391: nor wholly through the staff's door on the stair behind it: up behind the wall over the door, mostly)
     const shows: CrewEmote = feeling && ((o.parent?.userData as { fade?: number } | undefined)?.fade ?? 1) > 0.5 && o.visible && !job0?.stairDeep ? feeling.emote : 'none'
-    if (!viewer && o.visible) {
+    if (inRoom) {
       const c = CREW_SPOTS.get(id)
       if (c) { c.x = at.x; c.z = at.z; c.sweat = shows === 'sweat'; c.seen = nowMs } else CREW_SPOTS.set(id, { x: at.x, z: at.z, sweat: shows === 'sweat', seen: nowMs })
     }
-    if (import.meta.env.DEV && feeling) CREW_FEEL.set(id, { ...feeling, shows, state: moodS.current })
+    if (import.meta.env.DEV && feeling && inRoom) CREW_FEEL.set(id, { ...feeling, shows, state: moodS.current })
     emoteRef.current?.update(t, shows, feeling?.level ?? 0)
     // (and now and then a word of it: swamped as the shop gets on top of them, worn out as it comes over them; one of the staff at a time, each
     // not again for a good while)
@@ -1205,9 +1278,11 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const now = performance.now()
     // (slacking, a good while with nothing to do (data/staff's activityOf): their handheld game out before their chest, head down over it,
     // thumbs going, the face of one deep in a game; not as they walk)
-    const slack = (playing || (!id.startsWith('viewer-') && walk < 0.2 && activityOf(STAFF_IDLE.get(id)) === 'slack')) && job?.sweep === undefined && !job?.broom
+    // (item 1551: not nodding off: the game put away)
+    const slack = (playing || (!id.startsWith('viewer-') && walk < 0.2 && activityOf(STAFF_IDLE.get(id)) === 'slack')) && job?.sweep === undefined && !job?.broom && nap !== 'doze'
     const word = talkOf(id)
-    const tapping = seated === true && satK >= 1 && (t + seed) % 7 < 2.2
+    // (item 1551: not asleep over the keys, nor as they start awake)
+    const tapping = seated === true && satK >= 1 && (t + seed) % 7 < 2.2 && nap !== 'doze' && nap !== 'startle'
     const asked = faceAsked ?? job?.face
     let face: CrewFace = asked ?? (now - RUSH.at < 2500 ? 'panic' : job?.prep || job?.fanNow || (cook && fanning.current) || tapping || job?.wipe !== undefined || job?.sweep !== undefined || job?.floorWipe !== undefined || slack ? 'focused'
       : job?.carry || job?.stretch || (job?.nod ?? 0) > 0.2 ? 'happy' : 'idle')
@@ -1220,6 +1295,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     else if (!asked && face === 'idle' && feeling) face = feeling.emote === 'sweat' ? 'panic' : feeling.emote === 'note' ? 'happy' : feeling.emote === 'gloom' ? 'tired' : feeling.emote === 'anger' ? 'mad' : face
     // (a burst of cold sweat at their work too: the panic's face, its beads on the brow, for the burst's few seconds (item 510))
     else if (!asked && face === 'focused' && feeling?.emote === 'sweat') face = 'panic'
+    // (item 1551: asleep on their feet, the eyes shut (half open at the top of a jerk); starting awake, wide; caught at it, a blush)
+    if (!asked && nap === 'doze') face = droopK.current < 0.35 ? 'half' : 'blink'
+    else if (!asked && nap === 'startle') face = 'surprised'
+    else if (!asked && nap === 'sheepish' && dozeS.current?.by !== 'self') face = 'shy'
     // (and the face's life over it (game/faceLife): a blink at no fixed beat that closes and opens, a new face through a blink, the mouth in
     // syllables while a word's up, a glance aside now and then while they're free, the eyes first where the head's turning)
     const fl = (life.current ??= newFaceLife(seed * 7.31 + 1, face, t))
@@ -1296,7 +1375,12 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     fig.body.rotation.z *= 1 - down
     if (job) job.rock = fig.body.rotation.z
     fig.body.position.y *= 1 - down
-    if (fig.waist) fig.waist.rotation.x = bend.current + tip * down
+    // (item 1551: their head down as they nod off, up with a jerk and down again (game/staff/doze's nodDroop), bent at the waist; jolted
+    // back a moment as they start awake)
+    const dz = dozeS.current
+    const droopTo = !dz ? 0 : dz.phase === 'doze' ? nodDroop(t - dz.at, seed) : dz.phase === 'startle' && t - dz.at < 0.35 ? STARTLE_BACK / DOZE_BEND : 0
+    droopK.current += (droopTo - droopK.current) * Math.min(1, dt * (dz?.phase === 'doze' ? 9 : 14))
+    if (fig.waist) fig.waist.rotation.x = bend.current + tip * down + DOZE_BEND * droopK.current
     // (item 675: a server's tray put by for an errand, their hands down at their sides, swinging as they walk (held out before them still,
     // at the tray's height, holding nothing, they went into the sink's cabinet as they stood at it); out to hold it and back eased, a
     // quarter second, not at once)
@@ -1599,6 +1683,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     e.stopPropagation()
     // (asleep: let be, item 1043)
     if (asleep) return
+    // (item 1551: nodding off at their post, woken by it (and the owner's ways with them open as ever))
+    clicked.current = true
     window.dispatchEvent(new CustomEvent('jgs-staff', { detail: { id, x: e.nativeEvent.clientX, y: e.nativeEvent.clientY } }))
   }, [id, asleep])
   return (

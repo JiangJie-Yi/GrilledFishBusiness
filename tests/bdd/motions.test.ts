@@ -18,7 +18,7 @@ const dist = (a: { x: number; y: number; z: number }, b: { x: number; y: number;
 
 feature('角色套動作：每個動作有起手、主體、收尾（第 1529 項）', () => {
   scenario('動作一開始與最後不影響原本的姿勢，中間整個照動作', ({ given, then, and }) => {
-    given('十個動作', () => expect(MOTION_IDS.length).toBe(10))
+    given('十六個動作（第 1540、1550 項加了打盹、睡沉、嚇醒、醒來揉眼睛、推左右兩邊的人）', () => expect(MOTION_IDS.length).toBe(16))
     then('每個動作在開始與結束的那一刻份量都是 0', () => {
       for (const id of MOTION_IDS) { expect(weightAt(motion(id), 0), id).toBe(0); expect(weightAt(motion(id), 1), id).toBe(0) }
     })
