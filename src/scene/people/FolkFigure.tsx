@@ -109,8 +109,6 @@ const STAND_SETTLE_S = 0.5, STAND_PHONE_S = 2.5, TURN_STEP = 0.7
 const REACH_OUT = new THREE.Vector3(-0.12, 0.7, 0.44)
 /** (item 1133) a hand's place out in the world, in the body's frame (reachAt's) */
 const REACH_AT = new THREE.Vector3(), REACH_HAND = new THREE.Vector3()
-/** (item 1134) stood waiting, their hands together before their belly (just clear of it: its front some 0.25 out there) */
-const CLASP_L = new THREE.Vector3(-0.06, 0.24, 0.31), CLASP_R = new THREE.Vector3(0.06, 0.24, 0.31)
 const STAND_BREATH = 0.011, WEIGHT_SWAY = 0.035, WEIGHT_MOVE_S = 0.6
 /** (item 1134) where a stood figure's weight is, -1 on one foot to 1 on the other: held 3 to 6 s (their own), moved across over WEIGHT_MOVE_S,
  * each hold the other foot */
@@ -1810,11 +1808,10 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, mood = nu
       } else if (!walking && idleNow === 'chin' && !talk && !pose) {
         rp.copy(chestCam ? CHIN_CAM : CHIN_AT)
         rr = -1.4
-      } else if (settled && idleNow === 'chin' && !talk && !pose && !held) {
-        // (item 1134: stood, with no bar to lean on: their hands together before them, as one waits politely)
-        lp.copy(REST.L).lerp(CLASP_L, sk); rp.copy(REST.R).lerp(CLASP_R, sk)
-        lr = rr = -0.35 * sk
       }
+      // (item 1521, the owner's 「這手是在幹嘛?」: stood, with no bar to lean on, their hands were held together before them (item 1134's polite
+      // wait): two round fists out before their middle, and from the overview a paper lamp over the bar hung just there for those in the till's
+      // line behind the stools, a glowing ball held in both hands. Their hands at their sides now, as one stands in a queue)
       // (item 1431: and no lower than that whatever the hand's at: into their pocket for their phone, the briefcase in it went 0.04 into the edge by the till)
       if (walking && spec.briefcase) rp.y = Math.max(rp.y, REST.R.y + CASE_OVER * stance.up)
       if (pose === 'Fetch') { rp.set(0.16, 0.52, 0.38); rr = -1.2 }

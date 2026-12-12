@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { tillWait, upAhead } from '@/game/guests/tillQueue'
+import { mayGetUp, tillWait, upAhead } from '@/game/guests/tillQueue'
 
 // (item 1495: the first in line for the till stood down in the genkan with their shoes on, 0.17 from the step and 0.14 from where one stands at the
 // cubbies nearest it, the one at their cubby and the one paying either side not giving way: those waiting for it now wait up in the room)
@@ -125,5 +125,67 @@ feature('結帳排隊在屋內等，不站在玄關裡', () => {
     const w = wait(SHOE - GAP, { freeIn: Infinity })
     then('他停在屋內等', () => { expect(w.held).toBe(true); expect(w.stop).toBeCloseTo(SHOE - GAP, 9) })
     and('沒有出發下去', () => expect(w.going).toBe(false))
+  })
+})
+
+// (item 1522, the owner's 「然後店裡爆了」, 03:30 on a busy night: those done stood two deep behind those still sat at the long bar. Each one on
+// their way to a free till with nobody in its line yet was told it'd be free as they got there, about to go down for their shoes: each one up
+// let the next one up, a frame or two apart, the whole backlog of those sat on while the till was slow. The shop's ROOM_UP_S: 4 s)
+const SOON = 4
+/** six done, sat on, the till free and nobody in its line: each one up walks 90 frames (3 s at 30 a second) to the step, told all the way it'll
+ * be free as they get there (0 s); the frame they get up, not to be told (Infinity). How many were up at once at the most, how many never got up */
+const sixDone = (most?: number) => {
+  const seated = [1, 2, 3, 4, 5, 6], walking = new Map<number, number>()
+  let up = new Map<number, number>(), atOnce = 0
+  for (let f = 0; f < 30 * 30 && (seated.length || walking.size); f++) {
+    const now = new Map<number, number>()
+    for (const [id, age] of walking) {
+      if (age >= 90) { walking.delete(id); continue }
+      walking.set(id, age + 1)
+      now.set(id, 0)
+    }
+    if (seated.length && (most === undefined ? mayGetUp(up, now, SOON) : mayGetUp(up, now, SOON, most))) {
+      const id = seated.shift()!
+      now.set(id, Infinity)
+      walking.set(id, 0)
+    }
+    atOnce = Math.max(atOnce, walking.size)
+    up = now
+  }
+  return { atOnce, left: seated.length }
+}
+
+feature('吃完要結帳的人：屋內同時最多兩位站著等，其他人坐在位子上等到快輪到', () => {
+  scenario('屋內沒有人在等結帳：吃完的人起身', ({ then }) => {
+    then('他起身', () => expect(mayGetUp(new Map(), new Map(), SOON)).toBe(true))
+  })
+
+  scenario('屋內有一位、四秒內就要下去穿鞋：下一位起身，走過去剛好接上', ({ then }) => {
+    then('他起身', () => expect(mayGetUp(new Map([[1, 2]]), new Map(), SOON)).toBe(true))
+  })
+
+  scenario('屋內有一位、還要等很久：吃完的人繼續坐著', ({ then }) => {
+    then('他坐著等', () => expect(mayGetUp(new Map([[1, 10]]), new Map(), SOON)).toBe(false))
+  })
+
+  scenario('屋內已經有兩位（都以為自己快輪到，像一起走向空著的收銀台）：第三位繼續坐著', ({ then }) => {
+    then('他坐著等', () => expect(mayGetUp(new Map([[1, 0], [2, 0]]), new Map(), SOON)).toBe(false))
+  })
+
+  scenario('這一格剛有人起身（還不知道他要等多久）：同一格的其他人坐著', ({ then }) => {
+    then('他坐著等', () => expect(mayGetUp(new Map(), new Map([[3, Infinity]]), SOON)).toBe(false))
+  })
+
+  scenario('同一位上一格和這一格都算到，只算一位', ({ then }) => {
+    then('下一位起身', () => expect(mayGetUp(new Map([[1, 0]]), new Map([[1, 0]]), SOON)).toBe(true))
+  })
+
+  scenario('收銀台空著、隊伍裡還沒有人時，坐著等的六位不會一口氣全站起來', ({ given, when, then, and }) => {
+    let before = { atOnce: 0, left: 0 }, after = { atOnce: 0, left: 0 }
+    given('六位吃完的人坐著等；起身後走三秒到台階，路上都算「快輪到了」', () => { before = sixDone(Infinity) })
+    when('一格一格過去', () => { after = sixDone() })
+    then('不限人數的話（改前），六位全站在屋內', () => expect(before.atOnce).toBe(6))
+    and('現在屋內同時最多兩位', () => expect(after.atOnce).toBe(2))
+    and('六位最後都起身結帳，沒有人一直坐著', () => expect(after.left).toBe(0))
   })
 })
