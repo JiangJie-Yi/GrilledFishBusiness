@@ -602,6 +602,9 @@ const RELAIDS: [string, string[]][] = [
   // (item 1515, the owner's 「1515鏡頭應該是這樣」: the free view's camera turned as their picture has it (app/camera's VIEWCAM_TURN): what was
   // kept for it dropped once)
   ['jgs-edit-relaid-76', ['viewcam-free']],
+  // (item 1518, the owner's 「圓鏡應該是放在門外」「深度調整一下，塞一下」: the sake cups' glass stand 1.8 cm forward, the mirror stood between it and
+  // the shrine's steps (altar.tsx's CUPS_SHIFT): what was kept for it dropped once, so it stands clear of the mirror)
+  ['jgs-edit-relaid-77', ['shrinecups']],
 ]
 const relaidDue = RELAIDS.filter(([k]) => { try { return !localStorage.getItem(k) } catch { return false } })
 const relaid = !relaidDue.length

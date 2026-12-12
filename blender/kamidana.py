@@ -856,10 +856,15 @@ _K[0] = False
 # =====================================================================
 # Inside: in the middle bay the god's own talisman (御札; item 1517, the owner's 「石像拿掉，換成紙製「御札」（おふだ / 神符），然後前面要放一個
 # 八咫鏡。」: a little stone Ebisu sat there), a board in its paper wrapper folded to a point at its top (剣先), 惠比壽大神 written down it
-# and the shrine's seal stamped over its foot, stood in a slot along a block of hinoki against the gilt back; before it the mirror (神鏡,
-# after the 八咫鏡), polished white bronze in a gilt rim, upright in the cradle of a cloud-cut stand (雲形台) on a dark base, facing the room.
-# Where the shrine's built (item 1131's frame: these measured off its bay as built), a piece of their own that the game sets in the bay and
-# shows while its doors are open (item 567); in each side bay a talisman in its paper wrapper, stood against the back wall
+# and the shrine's seal stamped over its foot, stood in a slot along a block of hinoki against the gilt back. Where the shrine's built (item
+# 1131's frame: these measured off its bay as built), a piece of its own that the game sets in the bay and shows while its doors are open
+# (item 567); in each side bay a talisman in its paper wrapper, stood against the back wall.
+# Outside, before the doors (item 1518, the owner's 「圓鏡應該是放在門外」「深度調整一下，塞一下」: item 1517 had stood it in the bay before the
+# talisman, behind the doors), the mirror (神鏡, after the 八咫鏡), polished white bronze in a gilt rim, upright in the cradle of a cloud-cut
+# stand (雲形台) on a post and a base of dark hinoki, facing the room: on the shelf at the foot of the steps, as a shrine's mirror stands
+# before its middle doors. Not on the deck or the steps: the middle doors swing out over them (their leaves 5.4 cm, a quarter round of the
+# deck and the top two steps swept by each), and the cups' stand stood 7 mm before the steps' foot (the game sets it forward to make room,
+# altar.tsx's CUPS_SHIFT). A piece of its own the game sets there, shown shut or open
 # =====================================================================
 _K[0] = True
 # (the middle bay's inside, as the shrine's built: the gilt back's face, the front wall's inside, the floor's top; the gohei's paper nearest
@@ -891,8 +896,7 @@ def _faced(o):
 
 
 # ---- the talisman's stand (札立て): a block of hinoki along the back, 1.5 mm off the gilt, the talisman stood in a slot along it. (Its
-# hinoki and the mirror's cloud board's the same board, taken by hand rather than in turn (wood()): one draw for the two, and every piece
-# made after them keeps the board it had; the block's edges left square, the two 96 triangles as one, a small thing's hundred)
+# hinoki taken by hand rather than in turn (wood()): every piece made after it keeps the board it had; the block's edges left square)
 SH_WOOD = M["wood"][2]
 FS_D, FS_H, FS_W = 0.012, 0.006, 0.054
 FS_X = SH_BACK - 0.0015 - FS_D / 2
@@ -920,25 +924,36 @@ for _p in ofuda_.data.polygons:
         _z, _y = _of[ofuda_.data.loops[_li].vertex_index % 5]
         _uvl[_li].uv = ((_z + OF_W / 2) / OF_W, _y / (OF_H + OF_TIP)) if _front else (0.08, 0.03)
 sh.append(ofuda_)
-# ---- the mirror's stand: a base of dark hinoki, and on it a board cut to clouds (雲形), the mirror's foot sat in the hollow at its middle
-MS_X = SH_FRONT + 0.040                       # (the mirror's middle, front to back: 4 cm in from the doorway, 3.9 cm before the talisman)
-MB_D, MB_H, MB_W = 0.026, 0.005, 0.056
-MB_TOP = SH_FLOOR + SH_LIFT + MB_H
-sh.append(box("KamiShinkyoBase", (MB_D, MB_W, MB_H), P0(MS_X + 0.002, SH_FLOOR + SH_LIFT + MB_H / 2, 0), M["woodDark"], bev=0.0006))
+# ---- the mirror's stand (item 1518), before the doors at the steps' foot: a base of dark hinoki on the shelf, a post standing on it and on
+# that a board cut to clouds (雲形), the mirror's foot sat in the hollow at its middle; all three the one dark hinoki (one draw). Its back 3 mm
+# before the bottom step's brass nosing (the steps 10.6 cm across, the base 5.6 within them; their side boards' fronts 2.4 mm further out,
+# 2.5 cm aside of it), its foot 0.3 mm down in the shelf as the shrine's is (shrine.tsx's SHRINE_LIFT: the shelf's top at 0.0003 here); the
+# mirror's middle 5 cm up, over the cups before it (4.4 cm high) as they're seen from the room
+sk = []
+_K[0] = True
+STEP_FRONT = T(FB - 0.0004, 0)[0] - 0.0008 * KX() / 2   # (the bottom step's nosing's face, as built)
+_K[0] = False
+MB_D, MB_H, MB_W = 0.018, 0.005, 0.056
+MS_X = STEP_FRONT - 0.003 - MB_D / 2          # (the mirror's middle, front to back: the base's)
+MB_TOP = MB_H
+sk.append(box("KamiShinkyoBase", (MB_D, MB_W, MB_H), P0(MS_X, MB_H / 2, 0), M["woodDark"], bev=0.0006))
+NK_D, NK_W, NK_H = 0.010, 0.030, 0.0215        # (the post: 1 cm deep, 3 cm across, its foot half a millimetre down in the base; its edges square)
+NECK_TOP = MB_TOP + NK_H
+sk.append(box("KamiShinkyoNeck", (NK_D, NK_W, NK_H + 0.0005), P0(MS_X, MB_TOP + (NK_H - 0.0005) / 2, 0), M["woodDark"]))
 MR_R, MR_T = 0.021, 0.003                     # (the mirror: 4.2 cm across, 3 mm thick)
 CL_R = MR_R - 0.001                           # (the hollow it sits in, a millimetre inside its rim: its foot down in the board's groove)
-MS_Y = MB_TOP + 0.003 + CL_R                  # (its middle: 3 mm of the board under the hollow)
+MS_Y = NECK_TOP + 0.003 + CL_R                # (its middle: 3 mm of the board under the hollow)
 CL_T = 0.005
 # (the board's top across it (z) as a run of heights: the hollow round the mirror's foot, a cloud's two tufts either side, rounded down
 # at its ends; a strip of quads front and back, the top, the foot and the ends: no fan anywhere)
 _cz = [0.0, 0.007, 0.012, 0.017, 0.023, 0.026]
-_cy = [MS_Y - math.sqrt(CL_R ** 2 - z * z) for z in _cz[:3]] + [MB_TOP + h for h in (0.011, 0.0075, 0.004)]
+_cy = [MS_Y - math.sqrt(CL_R ** 2 - z * z) for z in _cz[:3]] + [NECK_TOP + h for h in (0.011, 0.0075, 0.004)]
 _cols = [(-z, y) for z, y in zip(_cz[:0:-1], _cy[:0:-1])] + list(zip(_cz, _cy))
 _cn = len(_cols)
 _cv = []
 for _x in (MS_X - CL_T / 2, MS_X + CL_T / 2):
     for _z, _y in _cols:
-        _cv += [P0(_x, MB_TOP - 0.0005, _z), P0(_x, _y, _z)]
+        _cv += [P0(_x, NECK_TOP - 0.0005, _z), P0(_x, _y, _z)]
 _f, _b = 0, 2 * _cn
 _cf = []
 for _i in range(_cn - 1):
@@ -946,12 +961,12 @@ for _i in range(_cn - 1):
     _cf += [(_f + a, _f + b, _f + b + 1, _f + a + 1), (_b + a, _b + a + 1, _b + b + 1, _b + b),
             (_f + a + 1, _f + b + 1, _b + b + 1, _b + a + 1), (_f + a, _b + a, _b + b, _f + b)]
 _cf += [(_f, _f + 1, _b + 1, _b), (_f + 2 * (_cn - 1), _b + 2 * (_cn - 1), _b + 2 * (_cn - 1) + 1, _f + 2 * (_cn - 1) + 1)]
-cloud_ = _faced(mesh_obj("KamiShinkyoCloud", _cv, _cf, SH_WOOD))
+cloud_ = _faced(mesh_obj("KamiShinkyoCloud", _cv, _cf, M["woodDark"]))
 uv_grain(cloud_, 0.2)
 # (its cut top rounded in the light (every fourth face, as they're listed), its faces, foot and ends flat)
 for _k, _p in enumerate(cloud_.data.polygons):
     _p.use_smooth = _k < 4 * (_cn - 1) and _k % 4 == 2
-sh.append(cloud_)
+sk.append(cloud_)
 # ---- the mirror: a disc on its edge, its face toward the room (-x) the polished bronze, its rim and back gilt; 24 round, its faces cut in
 # ladders as it's exported, its rim smooth and its faces flat
 mirror_ = cyl("KamiShinkyoPlate", MR_R, MR_T, P0(MS_X, MS_Y, 0), M["gold"], rot=(0, math.pi / 2, 0), verts=24)
@@ -987,16 +1002,21 @@ for _p in mirror_.data.polygons:
         _wv = mirror_.matrix_world @ mirror_.data.vertices[mirror_.data.loops[_li].vertex_index].co
         # (Blender's -y the game's z, across it to the right as seen from the room; its z the game's y)
         _uvm[_li].uv = (0.5 - _wv.y / (2 * MR_R), 0.5 + (_wv.z - MS_Y) / (2 * MR_R))
-sh.append(mirror_)
-print("SHINTAI", "mirror middle", round(MS_X, 5), round(MS_Y, 5), "base top", round(MB_TOP, 5), "talisman face", round(OF_XF, 5),
-      "gilt", round(SH_BACK, 5), "front", round(SH_FRONT, 5), "gohei", round(SH_GOHEI, 5))
+sk.append(mirror_)
+print("SHINTAI", "talisman face", round(OF_XF, 5), "foot", round(OF_Y0, 5), "top", round(OF_Y0 + OF_H + OF_TIP, 5), "gilt", round(SH_BACK, 5),
+      "front", round(SH_FRONT, 5), "gohei", round(SH_GOHEI, 5))
+print("SHINKYO", "mirror middle", round(MS_X, 5), round(MS_Y, 5), "base", round(MS_X - MB_D / 2, 5), round(MS_X + MB_D / 2, 5), "step front",
+      round(STEP_FRONT, 5), "post top", round(NECK_TOP, 5), "mirror top", round(MS_Y + MR_R, 5))
 shintai = bpy.data.objects.new("KamiShintai", None)
 bpy.context.collection.objects.link(shintai)
-for o in sh:
-    mw = o.matrix_world.copy()
-    o.parent = shintai
-    o.matrix_world = mw
-parts += sh + [shintai]
+shinkyo = bpy.data.objects.new("KamiShinkyo", None)
+bpy.context.collection.objects.link(shinkyo)
+for kids, node in ((sh, shintai), (sk, shinkyo)):
+    for o in kids:
+        mw = o.matrix_world.copy()
+        o.parent = node
+        o.matrix_world = mw
+parts += sh + [shintai] + sk + [shinkyo]
 _cm.rng.bit_generator.state, jit.bit_generator.state = _rng_was
 _cm.rng.bit_generator.advance(EBISU_DRAWS)
 _K[0] = True
@@ -2286,8 +2306,8 @@ if PREVIEW:
 # try): the hinoki, dark hinoki, bark, keyaki, straw, silk and plain colours, on two pages (2048 by 1024, 1024 by 512); the game merges
 # what shares a material, a page a draw. Left as they were: the brocade (its weave, a pixel fine, blurs shrunk by any amount), the gold
 # (metal, reflecting the studio), the cut-out cards (drawn both sides), the lanterns' paper (lit from inside), the gables (their relief in
-# a normal map of their own), the glazes, and all that moves or is picked up (the doors, the talisman and the mirror in the middle bay, the
-# flask, the oranges, the cups' stand)
+# a normal map of their own), the glazes, and all that moves or is picked up (the doors, the talisman in the middle bay and the mirror before
+# the doors (item 1518), the flask, the oranges, the cups' stand)
 # =====================================================================
 import re as _re
 ATLAS_KEEP = _re.compile(r"^(KamiGold|KamiRuri|KamiMirror|KamiFudaMain|KamiLanternPaper|KamiPeel|KamiLeaf|KamiDish|KamiCobalt|KamiFlaskGlaze|KamiFlaskPaper|KamiGoldLeaf|KamiRoofGable|KamiPlaque|KamiBrocade)$|Cutout")

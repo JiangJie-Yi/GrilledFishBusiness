@@ -46,8 +46,9 @@ const AURA = canvasTex(128, 128, (g) => {
   g.putImageData(img, 0, 0)
 })
 /** the cups and their stand set out from where they were worked out: where the owner put them in the edit panel (X −0.015), and back 0.02
- * toward the shrine's steps with the shallower table (TABLE_DEEP) */
-const CUPS_SHIFT = 0.005 + 0.025
+ * toward the shrine's steps with the shallower table (TABLE_DEEP); and forward 0.018 again (item 1518, the owner's 「深度調整一下，塞一下」) to
+ * make room for the mirror before the shrine's doors at the steps' foot, the stand's back 3 mm before its base */
+const CUPS_SHIFT = 0.005 + 0.025 - 0.018
 /** the two 三方 stands (the shrine's little tables) and what's on them a size smaller (item 111, the owner's, 2026-11-14: "the shrine's little
  * table smaller"), from their feet */
 const SANBO_SIZE = 0.8
@@ -59,13 +60,15 @@ const CUPS_FX = 0.29 - 0.375 + CUPS_SHIFT
 /** the whole shrine area drawn a size larger, its back still against the wall (item 1096: and ROOM_K of that, with the room's walls) */
 export const ALTAR_SCALE = 1.2 * ROOM_K
 export const ALTAR_D = 0.58
-/** (item 1517) the mirror in the middle bay, in the shrine model's frame: its middle, and the top of its stand's base (blender/kamidana.py's
- * MS_X, MS_Y and MB_TOP, as it prints them) */
-const MIRROR_IN = { x: 0.0504, y: 0.0733, foot: 0.0503 }
-/** where the mirror stands, in the altar's frame (the shrine at the wall, scaled up): its halo, its aura and the light on it there */
-const SHINTAI_AT: [number, number, number] = [ALTAR_D / 2 + SHRINE_BACK + KAMI_SC * (-0.14 + MIRROR_IN.x), KAMI_SC * (SHRINE_LIFT + MIRROR_IN.y), 0]
-/** where the mirror's stand stands, on the bay's floor (the ring of light spreads out from there) */
-const SHINTAI_FEET: [number, number, number] = [SHINTAI_AT[0], KAMI_SC * (SHRINE_LIFT + MIRROR_IN.foot) + 0.0005, 0]
+/** (item 1518) the mirror before the shrine's middle doors, at the steps' foot, in the shrine model's frame: its middle (blender/kamidana.py's
+ * MS_X and MS_Y, as it prints them), its stand's foot on the shelf */
+const MIRROR_AT = { x: -0.06626, y: 0.0495 }
+/** where the mirror stands, in the altar's frame (the shrine at the wall, scaled up): its halo, its aura and the rings of light thrown out
+ * round it there */
+const SHINKYO_AT: [number, number, number] = [ALTAR_D / 2 + SHRINE_BACK + KAMI_SC * (-0.14 + MIRROR_AT.x), KAMI_SC * (SHRINE_LIFT + MIRROR_AT.y), 0]
+/** the light thrown out of the open doors while blessed, in the altar's frame: just before the middle doors, from the bay's middle (in the
+ * model's frame 0.0504 in, 0.0733 up: where item 1517 stood the mirror, the light where it was then) */
+const BAY_LIGHT: [number, number, number] = [ALTAR_D / 2 + SHRINE_BACK + KAMI_SC * (-0.14 + 0.0504) - 0.06, KAMI_SC * (SHRINE_LIFT + 0.0733) + 0.02, 0]
 /** the offering table drawn shallower than it was modelled (ALTAR_D), its back still to the wall: the owner's, a little less deep (0.53);
  * what's on it brought back to fit, the cups, the flask, the oranges (a little smaller) and the sutra */
 // (its front cut back again (the owner's, 2026-11-11: the table too big), to just before what stands on it: 0.47)
@@ -135,12 +138,13 @@ export function Altar({ omiki }: { omiki?: { pouredAt: number | null; onPour: ()
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
     return Array.from({ length: SPARKS }, () => ({ a: rnd() * Math.PI * 2, out: 0.12 + rnd() * 0.3, up: 0.05 + rnd() * 0.22, life: 0.9 + rnd() * 1.1, size: 0.5 + rnd() }))
   }, [])
-  // (the talisman and the mirror in the middle bay, glowing, a soft halo and a faint rainbow aura round the mirror while the offering stands
-  // (item 1517: the stone Ebisu's, before, glowing in his stone))
+  // (the talisman in the middle bay and the mirror before its doors, glowing, a soft halo and a faint rainbow aura round the mirror while the
+  // offering stands (item 1517: the stone Ebisu's, before, glowing in his stone))
   const gltfK = useGLTF(KAMIDANA_URL) as unknown as { scene: THREE.Group }
   const shintaiMats = useMemo(() => {
     const out = new Set<THREE.MeshStandardMaterial | THREE.MeshToonMaterial>()
-    kamidanaOf(gltfK.scene).shintai.traverse((o) => {
+    const kp = kamidanaOf(gltfK.scene)
+    for (const part of [kp.shintai, kp.shinkyo]) part.traverse((o) => {
       const m = o as THREE.Mesh
       if (!m.isMesh) return
       // (the paper and the polished bronze catch the light: materials of their own, nothing else in the shrine glows with them (the stands'
@@ -153,8 +157,8 @@ export function Altar({ omiki }: { omiki?: { pouredAt: number | null; onPour: ()
   }, [gltfK])
   const halo = useRef<THREE.Sprite>(null)
   const aura = useRef<THREE.Sprite>(null)
-  const ring = useRef<THREE.Mesh>(null)
-  const ring2 = useRef<THREE.Mesh>(null)
+  const ring = useRef<THREE.Sprite>(null)
+  const ring2 = useRef<THREE.Sprite>(null)
   const flash = useRef<THREE.Sprite>(null)
   const lamp = useRef<THREE.PointLight>(null)
   const moteGeo = useMemo(() => {
@@ -222,7 +226,8 @@ export function Altar({ omiki }: { omiki?: { pouredAt: number | null; onPour: ()
       // (at rest a breath of it, the mirror's own face (its shine, its rim) showing through: the stone's 0.1 washed it white (item 1517))
       hm.opacity = 0.05 + 0.28 * BLESSING.k * pulse
       halo.current.scale.setScalar(0.1 + 0.05 * BLESSING.k * pulse)
-      // (and its halo with it: behind the shut doors it's drawn for nothing (item 567))
+      // (drawn while the doors stand open, the god shown: shut and at rest there's nothing for it to show (item 567), the mirror before them
+      // its own faint glow (item 1518))
       halo.current.visible = SHRINE_OPEN.k > 0
     }
     // (round the mirror a faint rainbow aura, its colours turning slowly, breathing)
@@ -234,7 +239,9 @@ export function Altar({ omiki }: { omiki?: { pouredAt: number | null; onPour: ()
       aura.current.visible = BLESSING.k > 0.01
     }
     // (the moment the offering's taken: a flash of light up from the cups, sparks thrown out from it in arcs, and two soft rings of light, one
-    // after the other, rippling out across the shelf, easing as they spread, turning a little, fading as they go)
+    // after the other, thrown out round the mirror, easing as they spread, turning a little, fading as they go (item 1518: the mirror before the
+    // doors now, they spread from it; laid on the shelf at its foot they were hidden under the cups' stand and the offerings, and where they were,
+    // over the bay's floor, they'd have cut through it)
     const since0 = on ? (performance.now() - (at ?? 0)) / 1000 - 3.6 : -1
     for (const [r, delay, dur, size, peak] of [[ring.current, 0, 1.8, 0.34, 0.95], [ring2.current, 0.3, 2.2, 0.26, 0.7]] as const) {
       if (!r) continue
@@ -242,8 +249,9 @@ export function Altar({ omiki }: { omiki?: { pouredAt: number | null; onPour: ()
       r.visible = q > 0 && q < 1
       if (r.visible) {
         r.scale.setScalar(0.08 + easeOut(q) * size)
-        r.rotation.z = q * 0.6 * (delay ? -1 : 1)
-        ;(r.material as THREE.MeshBasicMaterial).opacity = peak * Math.min(1, q * 8) * (1 - q) ** 1.6
+        const rm = r.material as THREE.SpriteMaterial
+        rm.rotation = q * 0.6 * (delay ? -1 : 1)
+        rm.opacity = peak * Math.min(1, q * 8) * (1 - q) ** 1.6
       }
     }
     if (flash.current) {
@@ -379,11 +387,13 @@ export function Altar({ omiki }: { omiki?: { pouredAt: number | null; onPour: ()
           {/* (as wide and as shallow as the model builds it: it was drawn so with a scale here, its round parts oval, item 1131) */}
           <StaticBatch plain><Kamidana part="shrine" /></StaticBatch>
         </group>
-        {/* (its doors, which open; the talisman and the mirror inside, a piece of their own: where the model has them, built as the shrine's
-            drawn (item 1131); its id the stone Ebisu's it took the place of (item 1517), so the owner's groups and what they set for it carry over) */}
+        {/* (its doors, which open; the talisman inside, a piece of its own: where the model has it, built as the shrine's drawn (item 1131);
+            its id the stone Ebisu's it took the place of (item 1517), so the owner's groups and what they set for it carry over. And the mirror
+            before the middle doors at the steps' foot, a piece of its own, shown shut or open (item 1518, the owner's 「圓鏡應該是放在門外」)) */}
         <group position={[-0.14, SHRINE_LIFT, 0]}>
           <ShrineDoors />
-          <Movable id="ebisu" label="御札與八咫鏡"><group {...nameOver('御札與八咫鏡', '惠比壽大神的御札，前面供著神鏡（八咫鏡）')}><KamidanaModel part="shintai" /></group></Movable>
+          <Movable id="ebisu" label="御札"><group {...nameOver('御札', '惠比壽大神的御札，供在中間那扇門裡')}><KamidanaModel part="shintai" /></group></Movable>
+          <Movable id="shinkyo" label="八咫鏡"><group {...nameOver('八咫鏡', '神鏡，供在神棚中間那扇門前')}><KamidanaModel part="shinkyo" /></group></Movable>
         </group>
       </group></Movable>
       {/* (the vases and the cups beside it, each its own piece: not part of what's pointed at, they don't light with it; the vases not batched,
@@ -411,27 +421,24 @@ export function Altar({ omiki }: { omiki?: { pouredAt: number | null; onPour: ()
         <spriteMaterial map={GLOW} color="#ffe39a" transparent opacity={0} depthWrite={false} toneMapped={false} />
       </sprite>
       {/* (the mirror's halo, a faint glow while the doors are open (not drawn while they're shut, item 567), bright while blessed) */}
-      <sprite ref={halo} position={[SHINTAI_AT[0] - 0.01, SHINTAI_AT[1], SHINTAI_AT[2]]} scale={0.1} renderOrder={4} raycast={NO_RAY}>
+      <sprite ref={halo} position={[SHINKYO_AT[0] - 0.01, SHINKYO_AT[1], SHINKYO_AT[2]]} scale={0.1} renderOrder={4} raycast={NO_RAY}>
         <spriteMaterial map={GLOW} color="#ffd27a" transparent opacity={0.18} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
       </sprite>
       {/* (a faint rainbow aura round it while blessed, its colours slowly turning) */}
-      <sprite ref={aura} position={[SHINTAI_AT[0] - 0.012, SHINTAI_AT[1], SHINTAI_AT[2]]} scale={0.14} visible={false} renderOrder={5} raycast={NO_RAY}>
+      <sprite ref={aura} position={[SHINKYO_AT[0] - 0.012, SHINKYO_AT[1], SHINKYO_AT[2]]} scale={0.14} visible={false} renderOrder={5} raycast={NO_RAY}>
         <spriteMaterial map={AURA} transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
       </sprite>
-      {/* (the ripple of light spreading once from the cups as the offering's poured) */}
-      {/* (and a ring of light spreading out across the table once from the shrine, as the offering's taken: as it first was) */}
-      {/* (just over the shelf's top, so all of it shows on the shelf; gold drawn over, not only added, so it shows by day as well as by night) */}
-      <mesh ref={ring} position={SHINTAI_FEET} rotation-x={-Math.PI / 2} visible={false} renderOrder={4}>
-        <planeGeometry args={[1, 1]} />
-        <meshBasicMaterial map={RIPPLE} color="#ffc95a" transparent opacity={0} depthWrite={false} toneMapped={false} />
-      </mesh>
-      <mesh ref={ring2} position={[SHINTAI_FEET[0], SHINTAI_FEET[1] + 0.001, SHINTAI_FEET[2]]} rotation-x={-Math.PI / 2} visible={false} renderOrder={4}>
-        <planeGeometry args={[1, 1]} />
-        <meshBasicMaterial map={RIPPLE} color="#fff0c0" transparent opacity={0} depthWrite={false} toneMapped={false} />
-      </mesh>
+      {/* (and as the offering's taken, two soft rings of light thrown out round the mirror, one after the other, just before its face (item
+          1518); gold drawn over, not only added, so they show by day as well as by night) */}
+      <sprite ref={ring} position={[SHINKYO_AT[0] - 0.008, SHINKYO_AT[1], SHINKYO_AT[2]]} visible={false} renderOrder={4} raycast={NO_RAY}>
+        <spriteMaterial map={RIPPLE} color="#ffc95a" transparent opacity={0} depthWrite={false} toneMapped={false} />
+      </sprite>
+      <sprite ref={ring2} position={[SHINKYO_AT[0] - 0.009, SHINKYO_AT[1], SHINKYO_AT[2]]} visible={false} renderOrder={4} raycast={NO_RAY}>
+        <spriteMaterial map={RIPPLE} color="#fff0c0" transparent opacity={0} depthWrite={false} toneMapped={false} />
+      </sprite>
       {/* (item 1451: in the scene itself, following its place here: hidden with the wall as the camera went behind it, it had every lit material
           linked again) */}
-      <AnchoredLight light={lamp} position={[SHINTAI_AT[0] - 0.06, SHINTAI_AT[1] + 0.02, SHINTAI_AT[2]]} color="#ffc070" intensity={0} distance={0.9} decay={2} />
+      <AnchoredLight light={lamp} position={BAY_LIGHT} color="#ffc070" intensity={0} distance={0.9} decay={2} />
       {/* the offering of sake (御神酒): a pair of white flasks either side of the oranges, and a flat cup before them that the
           sake's poured into: only the shrine itself is clicked, to make the offering */}
       {/* (item 1137: the book the model makes is the 大祓詞, the Shinto great purification's prayer, as fits the god's shelf; it was named a

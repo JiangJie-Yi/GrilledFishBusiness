@@ -313,7 +313,7 @@ const PIECES_EN: Record<string, string> = {
   '紙箱（紙袋）': 'Box (paper bags)', '紙箱（收銀紙捲）': 'Box (till rolls)', '紙箱（紙巾）': 'Box (napkins)', '紙箱（杯墊）': 'Box (coasters)',
   '紙箱（割箸）': 'Box (chopsticks)', 收銀機操作說明書: 'Register manual',
   紅皮書: 'Red book (the shop playbook)', 鑰匙串: 'Bunch of keys', 大門鑰匙: 'Front door key', 附名牌的鑰匙: 'Key with a name tag', 機車鑰匙: 'Motorbike key',
-  老闆: 'Owner', 御札與八咫鏡: 'Ofuda and sacred mirror', 武士頭盔: 'Samurai helmet', 門口招財貓組: 'Lucky cats (group)', 小神龕組: 'Shrine (group)',
+  老闆: 'Owner', 御札: 'Ofuda', 八咫鏡: 'Sacred mirror', 武士頭盔: 'Samurai helmet', 門口招財貓組: 'Lucky cats (group)', 小神龕組: 'Shrine (group)',
   收銀櫃組: 'Till (group)', 吧台座椅: 'Bar stools',
   料理台組: 'Cook counters (group)', 流理台組: 'Sink (group)', 碗盤架組: 'Dish racks (group)', 米袋: 'Rice sacks (group)',
   男廁組: "Men's washroom (group)", 女廁組: "Women's washroom (group)",
@@ -393,7 +393,8 @@ PIECES_EN['大吉籤'] = 'Fortune slip (great luck)'
 PIECES_EN['徵人啟事（限貓）'] = 'Wanted: taster (cats only)'
 // (item 1260: the stone lantern on the gravel left of the way in's steps)
 PIECES_JA['石燈籠'] = '石灯籠'
-PIECES_JA['御札與八咫鏡'] = '御札と八咫鏡'
+PIECES_JA['御札'] = '御札'
+PIECES_JA['八咫鏡'] = '八咫鏡'
 PIECES_EN['石燈籠'] = 'Stone lantern'
 // (item 1498: the menu board out before the door, a roofed A-frame chalkboard)
 PIECES_JA['門口菜單看板'] = '店先のメニュー看板'

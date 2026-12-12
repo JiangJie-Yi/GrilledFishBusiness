@@ -121,7 +121,7 @@ function BouquetPick({ slot }: { slot: number }) {
 export const KAMIDANA_URL = import.meta.env.BASE_URL + 'models/kamidana.glb'
 /** the shrine's model (and the oranges and the sutra, nodes of their own in it): its wood toon like the room, its gold real metal reflecting the
  * studio, an ink line round the bigger parts; made once, each piece taken out of it to be shown where it stands */
-type KamiPart = 'shrine' | 'oranges' | 'sutra' | 'table' | 'flask' | 'cupstand' | 'doors' | 'shintai' | 'bracket' | 'lantern'
+type KamiPart = 'shrine' | 'oranges' | 'sutra' | 'table' | 'flask' | 'cupstand' | 'doors' | 'shintai' | 'shinkyo' | 'bracket' | 'lantern'
 let kamidanaParts: Record<KamiPart, THREE.Object3D> | null = null
 export function kamidanaOf(scene: THREE.Group) {
   if (kamidanaParts) return kamidanaParts
@@ -148,7 +148,7 @@ export function kamidanaOf(scene: THREE.Group) {
         g.envMapIntensity = 0.7
         t = g
       } else if (src.name === 'KamiMirror') {
-        // (the mirror in the middle bay (神鏡, item 1517): its face's picture, white bronze with its shine and its gilt rim (blender/kamidana.py),
+        // (the mirror before the middle doors (神鏡, item 1517; out before them since item 1518): its face's picture, white bronze with its shine and its gilt rim (blender/kamidana.py),
         // a little of the studio's light sliding over it as over the gilt: polished all over, it had shone white from every side, a plate)
         const g = new THREE.MeshStandardMaterial({ map: src.map, metalness: 0.3, roughness: 0.3 })
         reflectStudio(g)
@@ -195,8 +195,8 @@ export function kamidanaOf(scene: THREE.Group) {
   })
   inkModel(r, (m) => /Gold|Cap|Plate|Crest|Seam|Bal|Katsuogi|Fold|Char|Slip|Calyx|Stem|Bow|Cord|Tail|Tassel|Fringe|Line|Inlay|Nail|Core|Pillar|Beam|Shide|Label|Knot|Edge|Jamb|Sill|Inside|Fuda|Eye|Smile|Ear|Cheek|Rod/.test(m.name), { width: 0.0012, weld: true })
   const take = (n: string) => { const o = r.getObjectByName(n)!; o.removeFromParent(); o.position.set(0, 0, 0); return o }
-  // (the doors' leaves, each hung from its hinge, apart from the rest (they swing open); the talisman and the mirror inside, a piece of their
-  // own)
+  // (the doors' leaves, each hung from its hinge, apart from the rest (they swing open); the talisman inside, a piece of its own, and the
+  // mirror before the doors another (item 1518))
   const doors = new THREE.Group()
   const shrineNode = r.getObjectByName('Kamidana') ?? r
   doors.position.copy(shrineNode.position); doors.quaternion.copy(shrineNode.quaternion); doors.scale.copy(shrineNode.scale)
@@ -205,7 +205,9 @@ export function kamidanaOf(scene: THREE.Group) {
     bracket: take('KamiBracket'), lantern: take('KamiLantern'),
     // (a model made before item 1517 has none, as a page keeps the model it loaded while this code's swapped in under it: nothing there
     // till the page loads the new one, rather than the shop failing)
-    shintai: (() => { const o = r.getObjectByName('KamiShintai') ?? new THREE.Group(); o.removeFromParent(); return o })(), doors, shrine: r }
+    shintai: (() => { const o = r.getObjectByName('KamiShintai') ?? new THREE.Group(); o.removeFromParent(); return o })(),
+    // (and one made before item 1518 has the mirror in the bay with the talisman: none out here till the new one's loaded)
+    shinkyo: (() => { const o = r.getObjectByName('KamiShinkyo') ?? new THREE.Group(); o.removeFromParent(); return o })(), doors, shrine: r }
   // (what's left, the shrine itself, never moves: its hundred parts folded into a mesh per material)
   plainColours(r)
   mergeByMaterial(r)
@@ -310,8 +312,8 @@ export function ContactShadow({ r, y = 0.0008 }: { r: number; y?: number }) {
 
 /** whether an offering of sake stands just now (Altar sets it): the shrine's doors open of themselves, the mirror and the talisman glow */
 export const BLESSING = { on: false, k: 0 }
-/** how far the shrine's doors stand open (ShrineDoors keeps it, 0 shut): the talisman and the mirror behind them and the halo drawn only
- * while they're open
+/** how far the shrine's doors stand open (ShrineDoors keeps it, 0 shut): the talisman behind them and the mirror's halo drawn only while
+ * they're open (the mirror itself before them, item 1518)
  * (item 567) */
 export const SHRINE_OPEN = { k: 0 }
 /** a ring of light, feathered both sides, a little brighter and broken with sparkle along its band (the ripple when the sake's offered) */
