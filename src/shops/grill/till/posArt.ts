@@ -972,6 +972,12 @@ const lockGround = (g: G) => {
 }
 /** the band of the lock screen its date and its time are in (nothing else is) */
 const LOCK_BAND = [100, 420] as const
+/** (item 1571) the rows drawn again as the minute turns, [the first, how many]: asleep, the lock screen's band of its date and time
+ * (drawLockTime's); awake, the status bar (drawStatus's) */
+export const minuteRows = (asleep: boolean): readonly [number, number] => (asleep ? [LOCK_BAND[0], LOCK_BAND[1] - LOCK_BAND[0]] : [0, STATUS_H])
+/** (item 1571) where the rows from `y`, `h` of them, of a picture `height` high are on a texture made from it: counted from its bottom if
+ * it's flipped as it's sent (three's way with a canvas, flipY), from its top if not */
+export const rowsOnTexture = (y: number, h: number, height: number, flipY: boolean) => (flipY ? height - y - h : y)
 /** (item 1474) the lock screen's date and time, the game's: their band of its dark ground painted over first, so they're drawn again alone as the
  * minute turns */
 export function drawLockTime(g: G, clock: Clock) {
