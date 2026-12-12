@@ -36,7 +36,7 @@ import { PIECE_GROUPS } from '@/shops/grill/editor/Movable'
 import { dropGlow, HOVER } from '@/scene/interact/hoverGlow'
 import { dropTip, FIGURE_CURSOR, type Tip } from '@/scene/interact/hoverTip'
 import { TILL_MIND, counterSeat, overTill, seatTaken, tillMindOver, tillSeatFor, type TillSeat } from '@/game/money/ownerTill'
-import { sideOver, sideUp, type CounterSeat } from '@/game/staff/counterCrew'
+import { CHAIR_ON, chairHop, chairOn, sideOver, sideUp, STOOL_PULL_S, STOOL_TUCK, stoolPullK, type CounterSeat } from '@/game/staff/counterCrew'
 import { PEOPLE_SCALE } from '@/shops/grill/guestbar/fixedSizes'
 import { dormDoing } from '@/game/staff/dormLife'
 import { businessDay } from '@/game/world/weather'
@@ -69,7 +69,7 @@ const heardRush = (now: number, m: THREE.Object3D | null) => {
   return t >= 0 && t < 2500
 }
 import { ON_DUTY, OWNER_AT, OWNER_CHAT, RUSH, SHOP, SPEAKERS, STAFF_TALK } from '@/game/world/shopState'
-import { askedBy, COUNTER_CREW, COUNTER_REST, COUNTER_WHO, PAYING, STOOL_HANDS } from '@/shops/grill/till/paying'
+import { askedBy, COUNTER_CREW, COUNTER_REST, COUNTER_WHO, PAYING, STOOL_HANDS, TILL_STOOL_OUT } from '@/shops/grill/till/paying'
 import { BAG_OVER, bagOf } from '@/shops/grill/till/bagOver'
 import { onPhone } from '@/shops/grill/till/phoneState'
 import { ownerLook } from './closedTalk'
@@ -761,6 +761,12 @@ const TILL_RETRY_MS = 60000
  * drawer's far side, by how far out his hand is from his middle (the world's: none at TILL_REACH_FROM, all of it at TILL_REACH_FULL; none
  * for the notes counted before him, 0.6 out: leant in for them, his belly came into his own hands; the far compartments are 1 out) */
 const TILL_SIT_S = 0.9, TILL_HOP = 0.1, TILL_FWD = -0.025, TILL_LEAN = 0.24, TILL_REACH_FROM = 0.71, TILL_REACH_FULL = 1.04
+/** (item 1546, the owner's 「老闆上椅子的時候有點怪」) up onto the chair from beside it on its left (game/staff/counterCrew's chairOn): how long it takes him (s:
+ * a little slower than the cashier, the heavier); his hands on the low stool's seat's edge as he pulls it out or pushes it in (each side of its hold along its
+ * edge, the world's), and how much slower he is at it than the cashiers (counterCrew's stoolPullK); the getting on as it is this frame */
+const TILL_CHAIR_S = 1.3, STOOL_HOLD = 0.07, STOOL_SLOW = 1.4
+const TILL_ON = { up: 0, fwd: 0, side: 0, over: 0, lift: 0, turn: 0 }
+const GRIP_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3() }, GRIP_AT = new THREE.Vector3(), GRIP_AX = new THREE.Vector3(), GRIP_FACE = new THREE.Vector3()
 /** (item 1213) his bank bag: a flat zipped pouch of navy canvas, a brass zip along its top toward its far edge, a white label toward him;
  * in the till's own units (its money's: the world's twice), longer than a ten-thousand note. Out of his breast at the till, the night's
  * money into it, back into his breast. Made with the rest of him (warmLater): nothing for the renderer to make as it comes out */
@@ -805,12 +811,40 @@ const TD_R = new THREE.Vector3(), TD_L = new THREE.Vector3(), TK = new THREE.Vec
  * counted; where his palms were as he started on what he's at (the world's: each move begins from there) and on which; `minded` (item 1409): only up off
  * that seat of its and home, his while there over (put there by the player) */
 type TillTrip = { since: number; seat: THREE.Vector3; stand: THREE.Vector3; yaw: number; yaw0: number; faceW: THREE.Vector3
-  stage: 'sit' | 'pre' | 'step' | 'post' | 'rise'; t: number; steps: TillStep[]; at: number; moved: boolean; took: number; saidAt: number
-  said: boolean; drawer: boolean; flicks: number; fromKey: string; fromR: THREE.Vector3; fromL: THREE.Vector3; minded?: CounterSeat }
+  stage: 'pull' | 'sit' | 'pre' | 'step' | 'post' | 'rise' | 'push'; t: number; steps: TillStep[]; at: number; moved: boolean; took: number; saidAt: number
+  said: boolean; drawer: boolean; flicks: number; fromKey: string; fromR: THREE.Vector3; fromL: THREE.Vector3; minded?: CounterSeat
+  /** (item 1546) last frame's way onto his seat (0 stood by it .. 1 sat), for his squash and stretch as he springs and lands (counterCrew's chairHop); how far out
+   * the low stool was as he took hold of it */
+  lastK?: number; fromK?: number }
 /** (item 1213) eased from `a` to `b` as `k` goes 0..1, lifted `lift` over the way between (the world's), into `out` */
 const arcTo = (out: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3, k: number, lift: number) => {
   const x = Math.min(1, Math.max(0, k))
   return out.copy(a).lerp(b, x * x * (3 - 2 * x)).addScaledVector(UP, lift * Math.sin(Math.PI * x))
+}
+/** (item 1546) down off the till's seat at (x, y, z) (`par`'s frame, his parent's): home the way the cashier comes (BOSS_BED.till, the other way round), those
+ * on it standing aside */
+/** (item 1546) of the way from where he stands by the till's chair to its seat, how near that he's in the narrow way in to it behind the low stool (the
+ * way's CHAIR_SIDE.lane of the 0.55 of it) */
+const TILL_TIGHT = 0.8
+/** (item 1546) whether he's in along behind the low stool to the till's chair, up onto it or down off it, or out again (`phase` his bed trip's, at `x`, `z`
+ * in his frame): his hands drawn in before him (staff/ownerHands' squeeze). Hanging at his sides, the one went into the stool's legs and the other the
+ * takeaways' bags on the barrel as he turned to the counter, and into the chair's legs as he got up; and up onto the stool and down off it, the one on its
+ * side 2 cm into its seat (its way in's his own, beside it on the kitchen's floor) */
+function tillTight(tr: TillTrip, phase: string, x: number, z: number) {
+  if (phase === 'till') return tr.stage === 'sit' || tr.stage === 'rise'
+  if (tr.minded === 'stool') return false
+  return (phase === 'toTill' || phase === 'back') && Math.hypot(x - tr.stand.x, z - tr.stand.z) < TILL_TIGHT * Math.hypot(tr.seat.x - tr.stand.x, tr.seat.z - tr.stand.z)
+}
+function tillHome(par: THREE.Object3D | null, x: number, y: number, z: number, bd: BedTrip) {
+  const frame = BOSS_BED.frame
+  const w = frame && par && BOSS_BED.till ? BOSS_BED.till(frame.worldToLocal(par.localToWorld(new THREE.Vector3()))) : null
+  if (w && frame && par) {
+    const way = w.path.slice().reverse()
+    bd.pts = [new THREE.Vector3(x, y, z), ...way.slice(1).map((p) => par.worldToLocal(frame.localToWorld(p.clone())))]
+    BOSS_BED.wayW = way.map((p) => frame.localToWorld(p.clone()))
+  } else bd.pts = [new THREE.Vector3(x, y, z), new THREE.Vector3()]
+  bd.len = lengthOf(bd.pts); bd.d = 0; bd.t = 0
+  bd.phase = 'back'; bd.home = true
 }
 /**
  * (item 1204, the owner's 「然後新增觸發事件，會有貓咪在門口喵喵叫，老闆都會拿魚去餵食。」) his going out to a cat calling at the door (bar's
@@ -2169,6 +2203,13 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   /** (item 1056) the waiting bench's place he sits on, let down over it: its number, the seat's top (his parent's frame), which way it faces;
    * (item 1103) or the till's seat, `till` which (`k` -1: no place of the bench's) */
   const sit = useRef<{ k: number; x: number; z: number; y: number; yaw: number; till?: TillSeat } | null>(null)
+  /** (item 1546) let down by the till's seat (`sit`'s), to get up onto it once he's down on the floor beside it */
+  const tillDown = useRef<{ k: number; x: number; z: number; y: number; yaw: number; till?: TillSeat } | null>(null)
+  /** (item 1546) taken up off the low stool by the player: it pushed back in under the counter's top by his foot as he goes up (performance.now(), and how far
+   * out it was), nobody on it to push it in once they're down off it, and the chair's way down and out beside it and behind it */
+  const stoolNudge = useRef<{ at: number; from: number } | null>(null)
+  /** (item 1546) off the low stool other than down off it by himself (taken up, sent home from it, the editor): it pushed back in by his foot (stoolNudge) */
+  const offStool = () => { if (sit.current?.till === 'helper') stoolNudge.current = { at: performance.now(), from: TILL_STOOL_OUT.k } }
   /** (items 1103, 1104) where he'd be put down just now as he's carried, lit (a bench, the till with the seat he'd take): its key, lit afresh
    * only as it changes */
   const dropKey = useRef('')
@@ -2182,6 +2223,18 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     const o = scene.getObjectByName(name) ?? null
     tillMarks.current.set(name, { o, at: performance.now() })
     return o
+  }
+  /** (item 1546) where his hands take hold of the low stool, the world's (GRIP_HANDS: each side of its hold along its seat's edge, his left the counter's
+   * side), and its hold (GRIP_AT); false with no stool in the room */
+  const gripHands = () => {
+    const gp = tillMark('till-stool-grip')
+    if (!gp) return false
+    gp.updateWorldMatrix(true, false)
+    gp.getWorldPosition(GRIP_AT)
+    GRIP_AX.set(0, 0, 1).transformDirection(gp.matrixWorld).setY(0).normalize()
+    GRIP_HANDS.left.copy(GRIP_AT).addScaledVector(GRIP_AX, -STOOL_HOLD)
+    GRIP_HANDS.right.copy(GRIP_AT).addScaledVector(GRIP_AX, STOOL_HOLD)
+    return true
   }
   /** (item 1103) the till's seat he'd sit on, let go where he's held (the world's): over its counter or near its seats (game/money/ownerTill's
    * overTill, in the till's own frame, the cashier's chair's mark's); the cashier's chair with no cashier on tonight, else the helper's stool
@@ -2799,7 +2852,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     }
     // (item 1547: `edit` is only true here the frame the editor's shut with his place moved in it: he's at his new place after it, off where
     // he was put down or sat)
-    if (edit) { away.current = null; if (sit.current) { sit.current = null; BOSS_BENCH.k = -1 } }
+    if (edit) { away.current = null; if (sit.current) { offStool(); sit.current = null; BOSS_BENCH.k = -1 } }
     // (item 1057: out serving the floor or plating in someone's stead (GuestBar3D's figure of him for it, set off from where he stood, back to
     // his place at the end): at his place when he's shown again, not where he was let down before he went)
     if ((OWNER_OUT.by === 'serve' || OWNER_OUT.by === 'plate') && !carry.current && bed.current.phase === 'off' && !edit) { s.x = 0; s.z = 0; away.current = null }
@@ -3208,8 +3261,18 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       const tillOver = !!aw.till && tillMindOver((performance.now() - aw.since) / 1000, aw.stay, aw.till, TILL_STATE.queue,
         (TILL_STATE.k >= 0 && PAYING.seat === counterSeat(aw.till)) || bagOf(counterSeat(aw.till)) || onPhone(counterSeat(aw.till)), seatTaken(aw.till, COUNTER_CREW.size) || (aw.till === 'helper' && askedBy()))
       if (tillOver) setSay({ text: pick3('好，回去顧火了。', 'さて、火の番に戻るか。', 'Right, back to the fire.'), key: Date.now() })
+      const down = tillDown.current
       if (aw.round && !wanted && performance.now() - aw.since > aw.stay * 1000 && onRound(s.x, s.z)) away.current = null
-      else if (tillOver && aw.till && sit.current && BOSS_BED.till) {
+      // (item 1546: let down by the till's seat, up onto it from there (the low stool pulled out first), as its cashiers get onto theirs; sat, he's there a while
+      // from then (`sit`, below))
+      else if (aw.till && down && !sit.current && !tillOver) {
+        tillDown.current = null
+        const minded = counterSeat(aw.till)
+        tillTrip.current = { since: performance.now(), seat: new THREE.Vector3(down.x, down.y, down.z), stand: new THREE.Vector3(s.x, s.ground, s.z), yaw: down.yaw, yaw0: s.yaw,
+          faceW: new THREE.Vector3(), stage: minded === 'stool' ? 'pull' : 'sit', t: 0, steps: [], at: 0, moved: false, took: 0, saidAt: -1e9, said: false, drawer: false,
+          flicks: 0, fromKey: '', fromR: new THREE.Vector3(), fromL: new THREE.Vector3(), minded, lastK: 0 }
+        bd.phase = 'till'; bd.t = 0; bd.home = false; bd.lie = 0; bd.legs = 0; bd.lean = 0
+      } else if (tillOver && aw.till && sit.current && BOSS_BED.till) {
         // (item 1409: down off its seat by it and home the way the cashiers go, as once he's taken the night's money (below, 'rise'). By the room's way
         // (homeWay) he set off straight out through the counter and round in again by the gate)
         const { x, y, z, yaw } = sit.current, frame = BOSS_BED.frame
@@ -3220,7 +3283,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         sit.current = null
         away.current = null
       } else if (giveUp || tillOver || (!aw.till && performance.now() - aw.since > (wanted && !aw.bench ? (aw.keys ? DRIVE_WANTED * 1000 : 1500) : aw.stay * 1000))) {
-        if (sit.current) { sit.current = null; BOSS_BENCH.k = -1 }
+        if (sit.current) { offStool(); sit.current = null; BOSS_BENCH.k = -1 }
+        tillDown.current = null
         // (item 1404: right into his place, as from the shrine (homeWay): BOSS_BED.home's way stops short of it, and he was put there from its end
         // in a frame, 0.38)
         const par = m.parent, here = m.getWorldPosition(new THREE.Vector3())
@@ -3660,26 +3724,56 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         // shop opening, the player at his fire): on with what's in his hand, then the same)
         tr.t += TILL_DUE.hold ? 0 : dt
         const called = BOSS_BED.wanted || BOSS_BED.callAt > tr.since
-        if (tr.stage === 'sit' || tr.stage === 'rise') {
-          const k = Math.min(1, tr.t / TILL_SIT_S), e = easeIO(tr.stage === 'sit' ? k : 1 - k)
-          // (item 1409: the stool's got off by its side: over first, then down, not through its edge)
-          const side = tr.minded === 'stool', over = side ? sideOver(tr.stage === 'sit' ? k : 1 - k) : e, up = side ? sideUp(tr.stage === 'sit' ? k : 1 - k) : e
-          s.x = tr.stand.x + (tr.seat.x - tr.stand.x) * over; s.z = tr.stand.z + (tr.seat.z - tr.stand.z) * over
-          s.y = tr.stand.y + (tr.seat.y - tr.stand.y) * up + Math.sin(e * Math.PI) * TILL_HOP
-          s.yaw = tr.stage === 'sit' ? tr.yaw0 + Math.atan2(Math.sin(tr.yaw - tr.yaw0), Math.cos(tr.yaw - tr.yaw0)) * e : tr.yaw
-          if (k >= 1 && tr.stage === 'sit') { tr.stage = called ? 'rise' : 'pre'; tr.t = 0; tr.steps = tillSteps(TILL_CASH.drawer); tr.at = 0; tr.moved = false }
-          else if (k >= 1) {
-            // (down: home the way the cashier comes (BOSS_BED.till, the other way round), those on it standing aside)
-            const frame = BOSS_BED.frame, par = m.parent
-            const w = frame && par && BOSS_BED.till ? BOSS_BED.till(frame.worldToLocal(par.localToWorld(new THREE.Vector3()))) : null
-            if (w && frame && par) {
-              const way = w.path.slice().reverse()
-              bd.pts = [new THREE.Vector3(s.x, s.y, s.z), ...way.slice(1).map((p) => par.worldToLocal(frame.localToWorld(p.clone())))]
-              BOSS_BED.wayW = way.map((p) => frame.localToWorld(p.clone()))
-            } else bd.pts = [new THREE.Vector3(s.x, s.y, s.z), new THREE.Vector3()]
-            bd.len = lengthOf(bd.pts); bd.d = 0; bd.t = 0
-            bd.phase = 'back'; bd.home = true
+        if (tr.stage === 'pull' || tr.stage === 'push') {
+          // (item 1546; item 1413: the low stool, in under the counter's top with nobody on it, pulled out by him stood beside it before he gets up onto it, and
+          // pushed back in once he's down off it, his hands on its seat's edge (`atCounter`, below), turned to the counter as he'll sit; out already (left so),
+          // straight on)
+          const out = tr.stage === 'pull', S = TILL_STOOL_OUT, bt = tr.t / STOOL_SLOW
+          if (tr.t <= dt) tr.fromK = S.k
+          const k = stoolPullK(bt), from = tr.fromK ?? S.k
+          S.k = out ? from + (1 - from) * k : from * (1 - k)
+          S.at = performance.now()
+          s.x = tr.stand.x; s.z = tr.stand.z; s.y = tr.stand.y
+          // (turned to where he takes hold of it over the first of it, from how he stood)
+          const to = m.parent && gripHands() ? m.parent.worldToLocal(GRIP_FACE.copy(GRIP_AT)) : null, aim = to ? Math.atan2(to.x - s.x, to.z - s.z) : tr.yaw
+          s.yaw = tr.yaw0 + Math.atan2(Math.sin(aim - tr.yaw0), Math.cos(aim - tr.yaw0)) * easeIO(Math.min(1, bt / STOOL_TUCK.reach))
+          if (bt >= STOOL_PULL_S || (out ? from >= 1 : from <= 0)) {
+            S.k = out ? 1 : 0
+            if (out) { tr.stage = 'sit'; tr.t = 0; tr.yaw0 = s.yaw; tr.lastK = 0 } else tillHome(m.parent, s.x, s.y, s.z, bd)
           }
+        } else if (tr.stage === 'sit' || tr.stage === 'rise') {
+          // (item 1546, the owner's 「老闆上椅子的時候有點怪」; item 1413: the chair got onto from beside it on its left, as the stool is (game/staff/counterCrew's
+          // chairOn): turned to the counter where he stands, up to its seat's height, over onto it once up, a little over its edge; down off it the other way
+          // round. From behind it, as he was (bossBed's TILL_BEHIND), he stood in its back and went up through it; a squash and stretch as he springs off the
+          // floor and lands on it, pushes off it and lands on his feet (BOSS_FACE.at: his jelly))
+          const side = tr.minded === 'stool', k = Math.min(1, tr.t / (side ? TILL_SIT_S : TILL_CHAIR_S)), dir = tr.stage === 'sit' ? k : 1 - k, e = easeIO(dir)
+          if (chairHop(tr.lastK ?? (tr.stage === 'sit' ? 0 : 1), dir)) BOSS_FACE.at = performance.now()
+          tr.lastK = dir
+          let turn = e
+          if (side) {
+            // (item 1409: the stool's got off by its side: over first, then down, not through its edge)
+            const over = sideOver(dir), up = sideUp(dir)
+            s.x = tr.stand.x + (tr.seat.x - tr.stand.x) * over; s.z = tr.stand.z + (tr.seat.z - tr.stand.z) * over
+            s.y = tr.stand.y + (tr.seat.y - tr.stand.y) * up + Math.sin(e * Math.PI) * TILL_HOP
+          } else {
+            // (forward over the stool's corner to the seat's depth first, then across onto it: past the chair's back post before he's in front of it)
+            const c = chairOn(dir, TILL_ON), fx = Math.sin(tr.yaw), fz = Math.cos(tr.yaw), dx = tr.seat.x - tr.stand.x, dz = tr.seat.z - tr.stand.z, f = dx * fx + dz * fz
+            s.x = tr.stand.x + fx * f * c.fwd + (dx - fx * f) * c.side; s.z = tr.stand.z + fz * f * c.fwd + (dz - fz * f) * c.side
+            s.y = tr.stand.y + (tr.seat.y - tr.stand.y) * (c.up + c.lift * CHAIR_ON.lift)
+            turn = c.turn
+          }
+          s.yaw = tr.stage === 'sit' ? tr.yaw0 + Math.atan2(Math.sin(tr.yaw - tr.yaw0), Math.cos(tr.yaw - tr.yaw0)) * turn : tr.yaw
+          if (k >= 1 && tr.stage === 'sit' && tr.minded) {
+            // (item 1546: put at the till by the player, up on its seat now: sat there a while from now, as let down onto it before (`sit`, below))
+            s.x = tr.seat.x; s.z = tr.seat.z; s.y = s.ground = tr.seat.y; s.vy = 0; s.yaw = tr.yaw
+            sit.current = { k: -1, x: tr.seat.x, z: tr.seat.z, y: tr.seat.y, yaw: tr.yaw, till: tr.minded === 'stool' ? 'helper' : 'cashier' }
+            if (away.current?.till) away.current.since = performance.now()
+            tillTrip.current = null
+            bd.phase = 'off'; bd.t = 0
+          } else if (k >= 1 && tr.stage === 'sit') { tr.stage = called ? 'rise' : 'pre'; tr.t = 0; tr.steps = tillSteps(TILL_CASH.drawer); tr.at = 0; tr.moved = false }
+          else if (k >= 1 && side) { tr.stage = 'push'; tr.t = 0; tr.yaw0 = s.yaw }
+          // (down: home the way the cashier comes (tillHome))
+          else if (k >= 1) tillHome(m.parent, s.x, s.y, s.z, bd)
         } else {
           s.x = tr.seat.x; s.z = tr.seat.z; s.y = tr.seat.y; s.yaw = tr.yaw
           if (tr.stage === 'pre') {
@@ -4435,9 +4529,17 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       const g = groundBelow(m, s.x, s.z)
       if (edit || g <= s.y + STEP_UP) s.ground = g
     }
+    // (item 1546: taken up off the low stool, it pushed back in by his foot as he goes up (stoolNudge))
+    const nudge = stoolNudge.current
+    if (nudge) {
+      const t = (performance.now() - nudge.at) / 1000
+      TILL_STOOL_OUT.k = nudge.from * (1 - stoolPullK(STOOL_TUCK.reach + t))
+      TILL_STOOL_OUT.at = performance.now()
+      if (t >= STOOL_TUCK.s) stoolNudge.current = null
+    }
     // (item 1056: off the bench once he's no longer put there (taken up, off to bed from it at closing, sent back): not turned to it on his way)
     // (item 1103: and off the till's seat likewise)
-    if (sit.current && (!(away.current?.bench || away.current?.till) || bd.phase !== 'off')) { sit.current = null; BOSS_BENCH.k = -1 }
+    if (sit.current && (!(away.current?.bench || away.current?.till) || bd.phase !== 'off')) { offStool(); sit.current = null; BOSS_BENCH.k = -1 }
     // (item 1056: let down onto the bench, its seat's what's under him (its boards are in a batch: not found by a ray), turned to face the room)
     const sat = sit.current
     /** (item 1409) where his hands are sent, sat at the counter: a bag of his, a payment, or at rest on it */
@@ -4457,6 +4559,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         s.yaw += (bag ? BAG_OVER.turn : 0) + payTurn.current
       }
     }
+    // (item 1546: his hands on the low stool's seat's edge, each side of where it's taken hold of (guestbar/register's till-stool-grip), as he pulls it out or
+    // pushes it back in: turned to it (above), his left the counter's side of it)
+    else if (bedOn && bd.phase === 'till' && (tr?.stage === 'pull' || tr?.stage === 'push') && gripHands()) atCounter = GRIP_HANDS
     // (up off it and down by it: his hands still over the counter's top as they rested, along with him; at his sides, one went through the marble's end and the
     // other the stool's leg)
     else if (bedOn && bd.phase === 'till' && tr?.minded && tr.stage === 'rise' && COUNTER_REST[tr.minded].on && m.parent) {
@@ -4867,7 +4972,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       const before = !!parts.handR && !!parts.handL && Math.min(parts.handR.position.z, parts.handL.position.z) > HANDS_BEFORE
       // (item 1476: stepped aside for one coming by, or stepping aside or back: both drawn in before him; item 1493: and drawn in through the
       // first gate and along the till counter)
+      // (item 1546: and in along behind the low stool to the till's chair, up onto it, down off it and out again (tillTight))
       const gvH = giving.current, squeeze = Math.hypot(gvH.x, gvH.z) > GIVE_SQUEEZE || Math.hypot(gvH.wantX, gvH.wantZ) > GIVE_SQUEEZE || suck.current.at > SUCK_HANDS
+        || (!sat && !!tr && tillTight(tr, bd.phase, s.x, s.z))
       atGates(gh, pw[0] * s.x + pw[4] * s.y + pw[8] * s.z + pw[12], pw[2] * s.x + pw[6] * s.y + pw[10] * s.z + pw[14], rx / rl, rz / rl, hang, dt, going, before, squeeze)
       if (hang) { drawIn(gh, true, R); drawIn(gh, false, L) }
     }
@@ -5159,7 +5266,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     if (bd0.phase === 'back' && bd0.home) { bd0.phase = 'off'; bd0.home = false }
     away.current = null
     // (taken up off the bench, item 1056, or the till's seat, item 1103)
+    offStool()
     if (sit.current) { sit.current = null; BOSS_BENCH.k = -1 }
+    tillDown.current = null
     dropStop.current?.()
     dropStop.current = null
     carry.current = { on: true, px: x, py: y, from: [s.x, s.z], to: [s.x, s.z], until: 0 }
@@ -5231,8 +5340,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         dropStop.current?.()
         dropStop.current = null
         ++dropToken.current
-        sit.current = tillAt
-        c.to = [tillAt.x, tillAt.z]
+        // (item 1546, the owner's 「老闆上椅子的時候有點怪」: down on the floor beside its seat first, where it's got onto from (as its cashiers do: roasting/crew's
+        // counterStand), and up onto it from there once he's landed (below, his till trip's 'pull' and 'sit'). Let down onto it straight from being carried, he
+        // was put up onto its seat, 43 cm, in a frame, turned to the counter at a stroke, and slid over to it through its back)
+        const stand = fr && mv?.parent ? mv.parent.worldToLocal(fr.localToWorld(counterStand(counterSeat(tillAt.till)))) : null
+        if (stand) { tillDown.current = tillAt; c.to = [stand.x, stand.z] } else { sit.current = tillAt; c.to = [tillAt.x, tillAt.z] }
         const [least, more] = openRef.current ? TILL_MIND.open : TILL_MIND.shut
         away.current = { since: performance.now(), stay: least + Math.random() * more, till: tillAt.till }
         const r = Math.floor(Math.random() * 3)

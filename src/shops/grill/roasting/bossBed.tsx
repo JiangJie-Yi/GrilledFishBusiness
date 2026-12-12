@@ -21,7 +21,7 @@ import { roundClear } from '@/game/staff/roundClear'
 import { BED, doorStepY, soleUp } from '@/game/staff/doorSteps'
 import { FOLD_BACK } from '@/game/staff/futonBow'
 import { QUILT_RISE, QUILT_UNDER, quiltLength, quiltRiseBy } from '@/game/staff/sleepQuilt'
-import { CASHIER_TURN } from './crew'
+import { CASHIER_TURN, counterStand } from './crew'
 
 /**
  * Where the owner lays his futon down, the nights he's too tired for the stair (item 444, the owner's, 2026-11-21: 「老闆也有體力值，累了也會
@@ -302,9 +302,6 @@ function bedFinds(scene: THREE.Object3D): BedFinds {
   })
   return f
 }
-/** (item 1213) how far behind the till chair's seat the cashier's place is (crew's crewPlaces: half the till's depth and 0.5 back from its
- * middle, the chair 0.7 back; the till's frame, measured 0.42 m behind it in the world, tests/e2e/_till1213cashier.mjs) */
-const TILL_BEHIND = 0.21
 /** (item 1476) the band his hands are in, over the room's floor (the world's): the shop's floor map again of only what's there, for what
  * they'd sweep through as he turns where he stands, not the kitchen's floor (a step up, its edge the kitchen's whole length on the map from
  * the floor up: past the till counter's end there was nowhere to turn) nor a mat on it. His hands' middles were 0.58 to 1.03 over the room's
@@ -919,11 +916,12 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
       if (!g || !route || !cm) return null
       g.updateWorldMatrix(true, false)
       cm.updateWorldMatrix(true, false)
-      // (the cashier's turn-off on the kitchen's floor, and their place behind the chair (crew's crewPlaces: the drawer run all the way out stops
-      // short of them), on the floor there)
+      // (the cashier's turn-off on the kitchen's floor, and their place by the chair, on the floor there: item 1546, the owner's 「老闆上椅子的時候有點怪」,
+      // beside it on its left, behind the low stool's corner, where its cashiers get onto it from (crew's counterStand). Behind it (0.21 back from its seat),
+      // he stood in its kumiko back and got up onto it through it)
       const turn = new THREE.Vector3().addScaledVector(ALONG, CASHIER_TURN[0]).addScaledVector(LAY, CASHIER_TURN[1])
       turn.y = floorAt(turn)
-      const place = g.worldToLocal(cm.localToWorld(new THREE.Vector3(0, 0, TILL_BEHIND)))
+      const place = counterStand('chair')
       place.y = floorAt(place)
       const mid = ownerWay(route(toBar(fromGrill), toBar(turn))).slice(1, -1).map(fromBar).map((v) => v.setY(floorAt(v)))
       const seat = g.worldToLocal(cm.getWorldPosition(new THREE.Vector3()))

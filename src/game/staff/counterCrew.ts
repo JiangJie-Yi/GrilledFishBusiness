@@ -22,6 +22,65 @@ export const payPace = (crew: number) => (crew >= COUNTER_MAX ? PAY_TWO : 1)
 /** getting onto the stool from beside it (`k`, 0 stood by it .. 1 sat; off it the other way round): how far up, then how far over onto it */
 export const sideUp = (k: number) => ease(0, 0.62, k)
 export const sideOver = (k: number) => ease(0.36, 1, k)
+
+/**
+ * (item 1546, the owner's 「老闆上椅子的時候有點怪」; item 1413) up onto the till's high chair from beside it on its left, and down off it the other way
+ * round; `k` 0 stood beside it .. 1 sat (getting down, 1 .. 0), over CHAIR_ON.s (the game's seconds). Stood behind it, as they were, they were in its
+ * kumiko back; and its left's the low stool, 6.5 cm off it tucked in: they stand behind the stool's corner, by the chair's back leg (CHAIR_SIDE), spring up
+ * to the seat's height, quick off the floor and slowing at the top (`up`, of the way up), turning to the counter once their feet are off the floor (`turn`,
+ * of the way round from how they stood: turned on the floor, their front went round into the stool's seat's back edge and their hand into the takeaways'
+ * bags), then, up over the stool's corner, forward to the seat's depth (`fwd`, of the way toward the counter: past the chair's back post before they're
+ * in front of it; a little past it as they go across, CHAIR_ON.ahead of it at the most, and back onto its middle as they land: their back off its posts)
+ * and across onto it (`side`, of the way along), lifted a little over its edge on the way (`lift`, 1 halfway over, times CHAIR_ON.lift of the seat's
+ * height) and down onto it. Their squash and stretch is the caller's at `springAt` (the spring) and `seatAt` (down onto it), and getting down at `pushAt`
+ * (off it) and `feetAt` (down on their feet)
+ */
+export const CHAIR_ON = { s: 1.15, up: [0.1, 0.42], fwd: [0.36, 0.6], side: [0.56, 0.92], turn: [0.16, 0.36], lift: 0.08, ahead: 0.12, springAt: 0.02,
+  seatAt: 0.9, pushAt: 0.93, feetAt: 0.12 } as const
+/** (item 1546) where they stand to get onto the chair, from its seat's mark (guestbar/register's cashier-seat: the till's frame, x along the counter, + the
+ * stool's other way; z back from it): behind the low stool's back corner, tucked in, and clear of the chair's back leg; on the floor. `lane`: how far along
+ * from there toward the kitchen the way in behind the stool begins, at the kitchen's edge level with it (a server called round to ring up comes in by it:
+ * straight from the takeaway stand's side of the kitchen, they went through the takeaways' barrel and the bags on it). Midway between the stool's back
+ * edge and the bags on the barrel (a body's about as wide as the way between them); come up to it facing the chair, the boss's glasses were 1.5 cm in its
+ * back post at 4 cm nearer */
+export const CHAIR_SIDE = { x: -0.51, z: 0.21, lane: -0.34 } as const
+export type ChairOn = { up: number; fwd: number; side: number; over: number; lift: number; turn: number }
+export function chairOn(k: number, out: ChairOn): ChairOn {
+  const x = Math.min(1, Math.max(0, k)), u = Math.min(1, Math.max(0, (x - CHAIR_ON.up[0]) / (CHAIR_ON.up[1] - CHAIR_ON.up[0])))
+  // (as a jump is: quick off the floor, slowing at the top; and down off it, slow off the seat and quicker to the floor)
+  out.up = 1 - (1 - u) * (1 - u)
+  // (and a little past the seat's depth as they go across onto it, back onto its middle as they land: leant on over it, as one scoots onto a high seat)
+  out.fwd = ease(CHAIR_ON.fwd[0], CHAIR_ON.fwd[1], x) + CHAIR_ON.ahead * Math.sin(Math.PI * Math.min(1, Math.max(0, (x - CHAIR_ON.side[0]) / (1 - CHAIR_ON.side[0]))))
+  out.side = ease(CHAIR_ON.side[0], CHAIR_ON.side[1], x)
+  out.over = ease(CHAIR_ON.fwd[0], CHAIR_ON.side[1], x)
+  out.lift = Math.sin(Math.PI * out.over)
+  // (turned to face as the seat does before they're over it: of the way round from how they stood)
+  out.turn = ease(CHAIR_ON.turn[0], CHAIR_ON.turn[1], x)
+  return out
+}
+/** whether last frame's `a` to this frame's `b` passes a moment their squash and stretch is set off: getting on (`b` more) the spring off the floor
+ * and down onto the seat; getting off (`b` less) the push off the seat and down on their feet beside it */
+const past = (a: number, b: number, at: number) => (a < at) !== (b < at)
+export const chairHop = (a: number, b: number) =>
+  b > a ? past(a, b, CHAIR_ON.springAt) || past(a, b, CHAIR_ON.seatAt) : b < a && (past(a, b, CHAIR_ON.pushAt) || past(a, b, CHAIR_ON.feetAt))
+
+/**
+ * (item 1546; item 1413) the low stool in under the counter's top while nobody's on it: the way to the chair is behind it (the takeaways' barrel 16 cm
+ * off it as it stood, and one of them 37 cm across). Squared to the counter (`turn`, its own turn undone, radians) and in toward it (`in`, the till's units):
+ * its front legs to 0.8 cm off the counter's low shelf (its rails and its seat go in over the shelf and under the top), 30 to 40 cm behind it then. Pulled out by whoever's to sit on it, and pushed back in by them once they're down off it: their hand
+ * out to it (`reach`, the game's seconds), then it (`s`); their hand back as they go on. Never by itself
+ */
+export const STOOL_TUCK = { in: 0.12, turn: 0.28, reach: 0.22, s: 0.45 } as const
+/** how far out it is `t` (s) into their pulling it out (0 in .. 1 out; pushing it in, 1 less it), and when they're done with it */
+export const stoolPullK = (t: number) => ease(STOOL_TUCK.reach, STOOL_TUCK.reach + STOOL_TUCK.s, t)
+export const STOOL_PULL_S = STOOL_TUCK.reach + STOOL_TUCK.s
+/** where it is `k` out (0 in .. 1 out): how far in toward the counter, and how far turned square to it, from where it's sat on */
+export function stoolTuck(k: number, out: { inward: number; turn: number }) {
+  const left = 1 - Math.min(1, Math.max(0, k))
+  out.inward = STOOL_TUCK.in * left
+  out.turn = STOOL_TUCK.turn * left
+  return out
+}
 /** the chair's in before the stool's (its way's behind the stool, no wider than one): of the day's times to come in (`at`), those of the counter's
  * (`ids`, as they're given their places) in that order */
 export function chairFirst(at: Map<string, number>, ids: readonly string[]) {

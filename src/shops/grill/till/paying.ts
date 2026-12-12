@@ -77,5 +77,11 @@ export const stoolIn = () => performance.now() - COUNTER_WHO.stoolAt < 800
  * no wider than one): whoever's on the stool gets down off it, done with what they're at (roasting/crewWalk, staff/Boss) */
 export const COUNTER_BY = { askedAt: -1e9 }
 export const askedBy = () => performance.now() - COUNTER_BY.askedAt < 300
+/** (item 1546; item 1413) how far out the low stool is (game/staff/counterCrew's stoolTuck: 0 in under the counter's top, as it's left with nobody on it .. 1
+ * out where it's sat on), and when someone's hand was last on it (performance.now()): whoever's to sit on it pulls it out and pushes it back in once they're off
+ * it (roasting/crewWalk, staff/Boss); guestbar/register draws it so. The chair's way off is beside it, so the one in the chair waits while it's being moved */
+export const TILL_STOOL_OUT = keep(import.meta.hot, 'TILL_STOOL_OUT', { k: 0, at: -1e9 })
+export const stoolBusy = () => performance.now() - TILL_STOOL_OUT.at < 300
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __tillStool: TILL_STOOL_OUT })
 /** whether someone's sat who takes a payment by card, or one by cash (game/staff/counterCrew) */
 export const takesPay = (card: boolean) => manned(card ? 'card' : 'cash', cashierIn(), stoolIn())

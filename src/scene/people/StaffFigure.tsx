@@ -455,6 +455,9 @@ const HUG_C = new THREE.Vector3(), HUG_P = new THREE.Vector3(), HUG_HAND = new T
 const STEADY_M = new THREE.Matrix4(), STEADY_L = new THREE.Matrix4(), STEADY_P = new THREE.Vector3(), STEADY_S = new THREE.Vector3(), TURN_M = new THREE.Matrix4()
 const HUG_ONE = new THREE.Vector3(1, 1, 1)
 const REST = { L: new THREE.Vector3(-0.31, 0.26, 0.05), R: new THREE.Vector3(0.31, 0.26, 0.05) }
+/** (item 1546) where their hands are as they get up onto a seat at the till and down off it (their frame, the +x hand's; the other's mirrored): low before
+ * them, as a cashier carries them walking (HAND_OUT's), not out at their sides */
+const CLIMB_HAND = [0.12, 0.22, 0.26] as const, CLIMB_AT = new THREE.Vector3()
 /** (item 1304) the owner's hands for his broom and pan (SweepBroom), in its frame */
 const OWNER_HAND_L = new THREE.Vector3(), OWNER_HAND_R = new THREE.Vector3()
 /** (item 676) a hand drawn in to their side as they squeeze past something: across from their middle, and before them (their own frame);
@@ -907,7 +910,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     return l.startsWith('ja') ? 'クリック：褒める・急かす' : l.startsWith('en') ? 'Click: praise or hurry them' : '點一下：稱讚或催促'
   }, [id, offDuty, asleep, upstairs])
   // (their face (setExpression): what they're doing says it; a squash and stretch as it changes, or as they start to say something)
-  const faceWas = useRef<{ face: CrewFace; at: number; said: number; saidAt: number; carry: boolean; wipe: boolean }>({ face: 'idle', at: -1e9, said: 0, saidAt: -1e9, carry: false, wipe: false })
+  const faceWas = useRef<{ face: CrewFace; at: number; said: number; saidAt: number; carry: boolean; wipe: boolean; hop?: number }>({ face: 'idle', at: -1e9, said: 0, saidAt: -1e9, carry: false, wipe: false })
   // (a cook fans the fire only now and then: a spell of it, the fan in hand, then put down; each to their own times. Kept by the frame,
   // not in their state (item 374: the figure was drawn again each time a cook took the fan up or put it down))
   const fanning = useRef(false)
@@ -1175,6 +1178,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       tight?: boolean
       /** (item 1409) how far up on their seat they are, 0 stood by it or walking .. 1 sat, said by whoever gets them onto it and off it; `seated` alone, sat */
       sat?: number
+      /** (item 1546) when they last sprang up onto a seat or came down onto it, pushed off it or landed on their feet (performance.now(), roasting/crewWalk):
+       * a squash and stretch set off then, as a new face sets one off */
+      hopAt?: number
       /** (item 1133) the right hand alone out to this (the world), the tray held on the left under its middle: a plate taken up off the
        * plating place onto it */
       reachR?: THREE.Vector3
@@ -1313,7 +1319,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (not as they set to wiping the bar down or leave off it: the squash took their head a fifth of a metre down, and the bar's top is
     // at their shoulders, their face went under it (the owner saw a server's face in the bar))
     const wiping = job?.wipe !== undefined
-    if ((settled(face) !== settled(fw.face) && wiping === fw.wipe) || (word && word.key !== fw.said) || (!!job?.carry && !fw.carry)) fw.at = t
+    if ((settled(face) !== settled(fw.face) && wiping === fw.wipe) || (word && word.key !== fw.said) || (!!job?.carry && !fw.carry) || (job?.hopAt !== undefined && job.hopAt !== fw.hop && now - job.hopAt < 250)) fw.at = t
+    fw.hop = job?.hopAt
     if (word && word.key !== fw.said) fw.saidAt = t
     if (wiping) fw.at = Math.min(fw.at, t - 1)
     fw.wipe = wiping
@@ -1504,10 +1511,12 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         if (tkh > 0.002) { hand.position.x += (sd * TUCK_X - hand.position.x) * tkh; hand.position.z += (TUCK_Z - hand.position.z) * tkh }
       }
       // (item 1409: getting up onto their seat: their hands at their sides, then up, then out over the counter, and back the other way round as they get
-      // down. Out before them all the way, and as they walked in and home, a cashier's went down through the counter's top and its end)
+      // down. Out before them all the way, and as they walked in and home, a cashier's went down through the counter's top and its end. Item 1546: low and
+      // close before them as they go up (CLIMB_HAND), not out at their sides: got up onto the till's chair from beside it, as they turned to the counter
+      // one hand went into the low stool's legs and the other the takeaways' bags on the barrel)
       if (satK > 0) {
         const up = THREE.MathUtils.smoothstep(satK, 0.5, 0.84), out = THREE.MathUtils.smoothstep(satK, 0.7, 1)
-        hand.position.lerp(rest, THREE.MathUtils.smoothstep(satK, 0, 0.3))
+        hand.position.lerp(CLIMB_AT.set(sd * CLIMB_HAND[0], CLIMB_HAND[1], CLIMB_HAND[2]), THREE.MathUtils.smoothstep(satK, 0, 0.3))
         hand.position.x += (sd * 0.15 - hand.position.x) * out
         hand.position.y += (0.45 + HAND_LIFT - hand.position.y) * up
         hand.position.z += (0.34 - hand.position.z) * out
