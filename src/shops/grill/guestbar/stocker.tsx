@@ -297,6 +297,11 @@ const binFacing = (w: BinWays, which: BinKind): [number, number] => {
  * his round body a few centimetres off its lip, its mouth (0.16 in behind the lip) within his arms' reach before him; the food bin's bag a
  * smaller one than the rubbish's (blender/sink.py's FOOD_BAG_K) */
 const FOOD_OFF = 0.24, FOOD_BAG_K = 0.72
+/** (item 1553) where the food bin's empty bag's folded up after the pour (his own measure), and the pocket it goes into: before his right
+ * side and into his right pocket, the hand it's been in. Folded where the recycling's bags are (FOLD_AT, before him at his middle's
+ * height) it was over the drum's front, under its lid's lip as the lid came down shut (tests/e2e/_foodlid1553.mjs: 4 frames, 19.5 cm into
+ * the lid's reach) */
+const FOOD_FOLD_AT = new THREE.Vector3(0.24, 0.44, 0.18), FOOD_POCKET_AT = new THREE.Vector3(0.31, 0.3, 0.1)
 /** (item 1553) how far the clump of food poured out falls (his measure a second, a second), and a clump's size (of the plates' leftovers' own,
  * service's SCRAPS: the bag's worth comes out in two) */
 const POUR_G = 8, CLUMP_K = 1.8
@@ -1014,10 +1019,10 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
           L.lerpVectors(reachable(P.r.copy(lip), -1), REST_L, easeK((b.k - 0.55) / 0.45))
           lean = 0.12 * (1 - e)
         } else if (b.name === 'fold') {
-          // (folded up before him, smaller and smaller, then into his pocket)
+          // (folded up before his right side, clear of the lid as it falls shut, smaller and smaller, then into his right pocket)
           const fk = easeK(b.k / 0.7)
-          K.lerpVectors(B.B.set(SIDE_AT[0], SIDE_AT[1], SIDE_AT[2]), FOLD_AT, easeK(b.k / 0.3))
-          if (b.k > 0.7) K.lerp(POCKET_AT, easeK((b.k - 0.7) / 0.3))
+          K.lerpVectors(B.B.set(SIDE_AT[0], SIDE_AT[1], SIDE_AT[2]), FOOD_FOLD_AT, easeK(b.k / 0.3))
+          if (b.k > 0.7) K.lerp(FOOD_POCKET_AT, easeK((b.k - 0.7) / 0.3))
           L.set(K.x - KNOT_HALF * (1 - 0.5 * fk), K.y, K.z)
           R.set(K.x + KNOT_HALF * (1 - 0.5 * fk), K.y, K.z)
           sqz = 0.55 * (1 - 0.6 * fk); tall = 0.55 * (1 - 0.75 * fk)
