@@ -1828,6 +1828,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   const bookRef = useRef<THREE.Group>(null)
   const penRef = useRef<THREE.Mesh>(null)
   const bookNow = useRef({ on: false, saidAt: -1e9 })
+  // (what he said last off his phone and over his book: not the same again next time (item 1516))
+  const saidLast = useRef({ phone: '', book: '' })
   const crewSeen = useRef({ at: -1e9, in: false })
   const bowlRef = useRef<THREE.Group>(null)
   const chopsRef = useRef<THREE.Group>(null)
@@ -4301,7 +4303,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       // (not while two cats fight outside (item 1208): his ear on them, not what's on it; item 1264: nor while he's having a word with one of
       // his staff)
       if (onPhone && s.t > 3.2 && s.t - dt <= 3.2 && !CAT_FIGHT.on && performance.now() > OWNER_CHAT.until) {
-        const l = phoneLine(Math.random(), bossNow(false, talkWas.current))
+        const l = phoneLine(Math.random(), bossNow(false, talkWas.current), saidLast.current.phone)
+        saidLast.current.phone = l.zh
         OWNER_CHAT.selfAt = performance.now()
         setSay({ text: lineIn(l, lang), key: Date.now() })
         feed.current.face = l.face; feed.current.faceTill = T + 2.2
@@ -4311,7 +4314,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       if (act === 'book' && !kept && s.t > 2.6 && s.t - dt <= 2.6 && !CAT_FIGHT.on && T - bookNow.current.saidAt > BOOK_SAY && performance.now() > OWNER_CHAT.until) {
         bookNow.current.saidAt = T
         OWNER_CHAT.selfAt = performance.now()
-        const l = bookSay(Math.random(), bossNow(false, talkWas.current), SHOP_STOCK.count, SHOP_MENU.dishes.map((d) => d.id))
+        const l = bookSay(Math.random(), bossNow(false, talkWas.current), SHOP_STOCK.count, SHOP_MENU.dishes.map((d) => d.id), saidLast.current.book)
+        saidLast.current.book = l.zh
         setSay({ text: lineIn(l, lang), key: Date.now() })
         feed.current.face = l.face; feed.current.faceTill = T + 2.2
       }

@@ -212,6 +212,22 @@ feature('老闆說的話跟他當下的情況對得上（店主說的：「然�
     })
   })
 
+  scenario('看手機、看進貨簿說的話，不會連著兩次一樣（第 1516 項：瀏覽器裡四分鐘內看手機說了兩次「今天漁港的香魚很便宜」）', ({ then, and }) => {
+    const stock = { Aji: 3, [CHARCOAL]: 2 * SACK_STICKS }
+    then('看手機時，上一句說過的這一句不會再說', () => {
+      for (let i = 0; i < 200; i++) {
+        const r = (i + 0.5) / 200, last = phoneLine(r, { rainTomorrow: true }).zh
+        for (let j = 0; j < 50; j++) expect(phoneLine((j + 0.5) / 50, { rainTomorrow: true }, last).zh).not.toBe(last)
+      }
+    })
+    and('看進貨簿時也一樣', () => {
+      for (let i = 0; i < 200; i++) {
+        const r = (i + 0.5) / 200, last = bookSay(r, {}, stock, ['Aji']).zh
+        for (let j = 0; j < 50; j++) expect(bookSay((j + 0.5) / 50, {}, stock, ['Aji'], last).zh).not.toBe(last)
+      }
+    })
+  })
+
   scenario('每個時段都留著不看情況也能說的話，他不會因為情況不合就整天不說話', ({ then }) => {
     then('十個時段，各至少 3 句不需要任何條件', () => {
       for (const ls of Object.values(BOSS_LINES)) expect(ls.filter((l) => !l.when).length).toBeGreaterThanOrEqual(3)

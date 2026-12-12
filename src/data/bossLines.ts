@@ -316,12 +316,15 @@ export const PHONE_LINES: (BossLine & { face: 'surprised' | 'happy' | 'proud' | 
   { zh: '什麼？炭又要漲價了？', ja: 'なに、炭がまた値上がり？', en: "What? Charcoal's going up again?", face: 'mad' },
 ]
 /** (item 1516) one of `ls` that fits things as they are (`now`; any with none), `r` in 0..1: failing that, one that's said whatever's so */
-export function pickFit<T extends BossLine>(ls: readonly T[], r: number, now?: BossNow): T {
+export function pickFit<T extends BossLine>(ls: readonly T[], r: number, now?: BossNow, not?: string): T {
   const fit = ls.filter((l) => bossLineFits(l, now))
-  const from = fit.length ? fit : ls.filter((l) => !l.when)
+  const all = fit.length ? fit : ls.filter((l) => !l.when)
+  // (not the one he said last (`not`, its Chinese), if there's another: the same news off his phone twice running, four minutes apart, read
+  // as a loop (item 1516's check))
+  const from = not && all.length > 1 ? all.filter((l) => l.zh !== not) : all
   return from[Math.floor(r * from.length) % from.length]
 }
-export const phoneLine = (r: number, now?: BossNow) => pickFit(PHONE_LINES, r, now)
+export const phoneLine = (r: number, now?: BossNow, not?: string) => pickFit(PHONE_LINES, r, now, not)
 /** (item 1238, the owner's 「閉店時，有人物在店內時，應該要找事做。」) what he says over his order book, the shop shut (the day's buying and the
  * night's takings gone over, a pen in his hand), a moment into it, and the face he makes at it.
  * (Item 1516, the owner's 「老闆說的話要能對的上」: it had 「竹莢魚還有三尾」「備長炭還剩兩箱」「米快沒了」 whatever there was. What he tells of

@@ -9,8 +9,9 @@ const FISH = DISHES.flatMap((d) => d.items).filter((i) => COUNTED_FISH.includes(
 
 /** what he says over his order book, `r` in 0..1: one of his book's lines that fits things as they are (`now`), or a count of what's in
  * stock (`stock`, by the portion, the charcoal by the stick): the charcoal, and a fish, one on tonight's menu (`onMenu`, its foods' ids) or,
- * none there, one he has any of; no fish counted with none on the menu and none in */
-export function bookSay(r: number, now: BossNow, stock: Readonly<Record<string, number>>, onMenu: readonly (string | undefined)[]) {
+ * none there, one he has any of; no fish counted with none on the menu and none in; not what he said last (`not`, its Chinese) if there's
+ * another to say */
+export function bookSay(r: number, now: BossNow, stock: Readonly<Record<string, number>>, onMenu: readonly (string | undefined)[], not?: string) {
   const said = BOOK_LINES.filter((l) => bossLineFits(l, now)) as ReturnType<typeof charcoalLine>[]
   said.push(charcoalLine(stock[CHARCOAL] ?? 0, SACK_STICKS))
   const menuFish = FISH.filter((f) => onMenu.includes(f.id))
@@ -19,5 +20,6 @@ export function bookSay(r: number, now: BossNow, stock: Readonly<Record<string, 
     const f = pool[Math.floor(((r * 7919) % 1) * pool.length) % pool.length]
     said.push(fishCountLine({ zh: f.name, ja: f.ja ?? f.name, en: f.en ?? f.name }, stock[f.id] ?? 0))
   }
-  return said[Math.floor(r * said.length) % said.length]
+  const from = not && said.length > 1 ? said.filter((l) => l.zh !== not) : said
+  return from[Math.floor(r * from.length) % from.length]
 }
