@@ -357,7 +357,11 @@ const runnerHolds = () => {
   HELPER_OUT.spareAt = now
   if (!HELPER_OUT.wanted) { HELPER_OUT.heldFrom = -1; return false }
   if (HELPER_OUT.heldFrom < 0) HELPER_OUT.heldFrom = now
-  return now - HELPER_OUT.heldFrom < RUNNER_HOLD_MS
+  if (now - HELPER_OUT.heldFrom < RUNNER_HOLD_MS) return true
+  // (held that long and not sent: an odd job now, and held afresh the next time he's at a loose end (what's come since may be one he can
+  // take), not let go of for the rest of the rush)
+  HELPER_OUT.heldFrom = -1
+  return false
 }
 /** (item 1525) a dish left at its station to cook by itself come to its end (item 1006), for him to see to (no new function each frame) */
 const atItsEnd = (l: { t: number; of: number }) => l.t >= l.of - FINISH_S
@@ -584,7 +588,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   // with what they carried; whether he may go out is the crew's as it is now, `helper`)
   const helperKept = useRef<typeof helper>(null)
   if (!open) helperKept.current = null
-  else if (helper && helper.id !== helperKept.current?.id) helperKept.current = helper
+  // (item 1525: and not changed for the next one while he's out (another third cook come on as he carried a dish: his figure gone mid-way,
+  // what he carried with it): back first, handed back, then the new one)
+  else if (helper && helper.id !== helperKept.current?.id && !(helperKept.current && HELPER_OUT.id === helperKept.current.id)) helperKept.current = helper
   const aide = helperKept.current
   const H = !ownerServes && !!given && !!aide ? Math.min(homes.length, servers.length) : -1
   /** (item 845) where he goes out by for a seat: the inner side of its counter's gate (the server's own place beside it is theirs), and the way
@@ -9146,7 +9152,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       }
       const platerSwamped = (kind: 'bowls' | 'sake', second = false) => {
         if (!plater || !open || SHOP.leaving) return false
-        const busy = platerRun.current.phase !== 'idle' || !!kitchenJob.current || !!sakeJob.current || !!bowlJob.current
+        // (item 1525: and out carrying for the floor, his own round held meanwhile)
+        const busy = platerRun.current.phase !== 'idle' || !!kitchenJob.current || !!sakeJob.current || !!bowlJob.current || HELPER_OUT.id === plater.id
         if (!busy) return false
         // (only a server with nothing of their own to do (the Tester window's 872: from 18:00 they were idle 0 to 10% of each hour, so a
         // bowl filled by them was food left longer at the plating place and dirty plates longer at their seats): nothing ready to carry out,
@@ -9200,7 +9207,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             return helperJobs({ free: true, serversBusy, foodWait: ready >= 0 ? firstFor.current[ready] : -1, bowlsWait,
               boxWait: box ? mNow - (box.readyMin ?? mNow) : -1,
               // (item 1098: the servers' with both busy)
-              swampedBowls: !!STATION_OBJ.group && !bowlJob.current && BOWLS.want.length > 0 && bowlsToServers() && serversBusy && oldestWait('bowls') >= HELP_AFTER,
+              // (only bowls that can be filled now (nextBowls would give one): a rice not cooked or no clean bowl held him from his odd jobs for
+              // nothing he could take)
+              swampedBowls: !!STATION_OBJ.group && !bowlJob.current && bowlsNow() && bowlsToServers() && serversBusy && oldestWait('bowls') >= HELP_AFTER,
               swampedSake: false,
               pouredWait: poured ? mNow - (SAKE_MIN.get(sj.guest) ?? mNow) : -1,
               // (item 1029: how long they've waited, for which goes first)
@@ -9209,8 +9218,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (only from his board, no round of his own on and none waiting for him, the shop open and him on duty)
           // (item 1525: the third cook, from his place at the plating, nothing of his own wanting him (his round last found none, just now)
           // and none begun)
+          // (nor with the fire calling for him or a dish left to cook at its station come to its end since his round last looked: it looks every
+          // half second, and the trips he's turned back from (the 'fetch') are only the walk to the plating place)
           const free = open && !SHOP.leaving && !!board && helper?.id === aide.id && HELPER_OUT.atBoard && platerRun.current.phase === 'idle'
             && performance.now() - HELPER_OUT.spareAt < SPARE_FRESH_MS && ON_DUTY.in.has(aide.id) && !ON_DUTY.out.has(aide.id)
+            && !(FIRE_TEND.want && !FIRE_TEND.done) && !KITCHEN.left.some(atItsEnd)
           const serversBusy = waiters.current.every((x, i) => i === H || !servers[i] || offToday(i) || (x.phase !== 'idle' && x.phase !== 'toWait'))
           // (item 1525: what he'd take were he free, for his round to hold the odd jobs of his spare time for it)
           HELPER_OUT.wanted = open && !SHOP.leaving && helper?.id === aide.id && runnerJobs(serversBusy).length > 0
@@ -13115,13 +13127,15 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           <StaffFigure id={w.id} role="server" look={w.look} />
         </group>
       ))}
-      {/* (item 845) the second cook out carrying for the floor (his own figure at the board, Roasting's, hidden meanwhile) */}
+      {/* (item 845) the one lending the floor a hand out carrying for it (his own figure at his place, Roasting's, hidden meanwhile); item 1525:
+          the third cook, kept out of the cook table as his own figure is, his bay at its end his (the hearth's guard pushed him out of it,
+          his place at the plating, as he set off and came back, and the two of him stood apart the frames he's handed back) */}
       {H >= 0 && aide && (
         <group key={`helper-${aide.id}`} ref={(o) => {
           const was = waiterObjs.current[H]
           if (was && was !== o) { KITCHEN_FOLK.delete(was); FIGURES.delete(was) }
           waiterObjs.current[H] = o
-          if (o) { KITCHEN_FOLK.add(o); FIGURES.set(o, 'other'); o.userData.staffId = aide.id }
+          if (o) { KITCHEN_FOLK.add(o); FIGURES.set(o, aide.role === 'sous' ? 'sous' : 'other'); o.userData.staffId = aide.id }
         }} scale={STAFF_SCALE} visible={false}>
           <BlobShadow r={0.17} />
           <StaffFigure id={aide.id} role={aide.role} look={aide.look} tray />
