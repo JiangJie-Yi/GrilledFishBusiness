@@ -1,6 +1,7 @@
 // The shop's phone on the counter (item 1403, the owner's 「新增手機，用來接外送訂單+外帶」「收銀員還有任務就是接電話外帶及外送平台的訂單。」): what's ringing on
 // it and who's at it. Roasting rings it and puts what's taken on it through to the kitchen; GuestBar3D moves it on (phoneStep), those at the counter going to
 // it between one payment or bag and the next, a stand-in called round if there's nobody there; till/OrderPhone draws it and puts their hands to it.
+import { BUSY_END, BUSY_TAKEN_AT, busyStep, holdsPay, takesBusy } from '@/game/guests/busyCall'
 import { keep } from '@/game/system/hotKeep'
 import { answers, phoneEnd, RING_S, TAKEN_AT, type Names } from '@/game/guests/phoneOrders'
 import { seatFor, type CounterSeat } from '@/game/staff/counterCrew'
@@ -14,9 +15,10 @@ export type Ring = { id: number; by: 'call' | 'app'; want: number; t: number }
 /**
  * Whoever's at it: where their hands are (the chair's or the stool's; null, the player's own press, no one's hand to it), who they are (a figure's id; `stand`:
  * come round to stand in at the till, not sat there), how long since their hand set out (the shop's seconds: game/guests/phoneOrders' TAP and CALL), whether
- * it's taken yet, and how much of what they say they've said
+ * it's taken yet, and how much of what they say they've said. `busy` (item 1545): taken up in the middle of a payment, wedged at the shoulder while it goes on
+ * (game/guests/busyCall's clock, not CALL's)
  */
-export type AtPhone = { seat: CounterSeat | null; who: string; stand: boolean; t: number; taken: boolean; said: number }
+export type AtPhone = { seat: CounterSeat | null; who: string; stand: boolean; t: number; taken: boolean; said: number; busy: boolean }
 export const PHONE = keep(import.meta.hot, 'ORDER_PHONE', {
   ring: null as Ring | null,
   at: null as AtPhone | null,
@@ -37,8 +39,13 @@ export const phoneSeat = (): CounterSeat | null => { const s = seatFor('phone', 
 export const onPhone = (seat: CounterSeat) => PHONE.at?.seat === seat
 /** whether they're on it, or it's ringing for them (they go to it once they're done with what they're at: no one's called up to them before it) */
 export const phoneFirst = (seat: CounterSeat) => onPhone(seat) || (!!PHONE.ring && !PHONE.at && (phoneSeat() ?? 'chair') === seat)
+/** at a payment now */
+const paying = (seat: CounterSeat) => TILL_STATE.k >= 0 && PAYING.seat === seat
 /** not at a payment or a bag */
-const free = (seat: CounterSeat) => !(TILL_STATE.k >= 0 && PAYING.seat === seat) && !bagOf(seat)
+const free = (seat: CounterSeat) => !paying(seat) && !bagOf(seat)
+/** (item 1545) the payment's held for whoever's at it taking up a call in the middle of it: their hand's at the phone, not back at the payment yet
+ * (GuestBar3D's payment's clock) */
+export const phoneHoldsPay = () => !!PHONE.at?.busy && holdsPay(PHONE.at.t)
 
 /**
  * The phone moved on by `dt` (the shop's seconds). `clear`: nobody's on their last steps up to the till. `stand`: who's come round to stand in at the till and is
@@ -51,20 +58,27 @@ export function phoneStep(dt: number, clear: boolean, stand: string): 'rings' | 
     const a = P.at
     // (gone from their seat: not taken yet, it rings on for someone else; taken, it's done with)
     if (a.seat && !(a.stand ? stand : seatIn(a.seat))) { P.at = null; if (a.taken) P.ring = null; return null }
-    a.t += dt
-    if (!a.taken && a.t >= TAKEN_AT[r.by]) { a.taken = true; P.take = r }
-    if (a.t >= phoneEnd(r.by)) { P.at = null; P.ring = null }
+    // (item 1545: one taken up in the middle of a payment waits at the shoulder till it's done)
+    a.t = a.busy ? busyStep(a.t, dt, !!a.seat && paying(a.seat)) : a.t + dt
+    if (!a.taken && a.t >= (a.busy ? BUSY_TAKEN_AT : TAKEN_AT[r.by])) { a.taken = true; P.take = r }
+    if (a.t >= (a.busy ? BUSY_END : phoneEnd(r.by))) { P.at = null; P.ring = null }
     P.asked = false
     return null
   }
   r.t += dt
   const seat = phoneSeat(), mine = seat ?? (stand ? 'chair' : null)
   if (mine && clear && free(mine) && (P.asked || answers(r.t, true))) {
-    P.at = { seat: mine, who: seat ? COUNTER_WHO[seat] : stand, stand: !seat, t: 0, taken: false, said: 0 }
+    P.at = { seat: mine, who: seat ? COUNTER_WHO[seat] : stand, stand: !seat, t: 0, taken: false, said: 0, busy: false }
     return null
   }
   // (clicked on with everyone at something, or nobody there: the player's own hand to it)
-  if (P.asked) { P.at = { seat: null, who: '', stand: false, t: 0, taken: false, said: 0 }; P.asked = false; return null }
+  if (P.asked) { P.at = { seat: null, who: '', stand: false, t: 0, taken: false, said: 0, busy: false }; P.asked = false; return null }
+  // (item 1545: rung on while whoever's sat there is at a payment: a call's taken up anyway, at a still moment in it (guestbar/register's
+  // PAYING.still: the bill rung up, their money not out yet), and talked on as they go on with it)
+  if (seat && paying(seat) && takesBusy(r.by, r.t, PAYING.still, !!bagOf(seat))) {
+    P.at = { seat, who: COUNTER_WHO[seat], stand: false, t: 0, taken: false, said: 0, busy: true }
+    return null
+  }
   if (r.t >= RING_S) {
     P.ring = null
     P.missed = { id: r.id, by: r.by, at: performance.now() }
