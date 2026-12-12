@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { NO_RAY } from '@/scene/interact/pickable'
 
 /** the shop's ink: a dark line round every object, drawn as its back faces pushed out a little along their normals */
 const HULL = new THREE.ShaderMaterial({
@@ -74,7 +75,7 @@ export function inkTogether(meshes: THREE.Mesh[], { width = 0.012, weld = false 
   if (!all) return null
   const geo = weld ? welded(all) : all
   const hull = new THREE.Mesh(geo, hullOf(width))
-  hull.raycast = () => {}
+  hull.raycast = NO_RAY
   hull.userData.inked = true
   for (const m of meshes) m.userData.inked = true
   return hull
@@ -101,7 +102,10 @@ export function inkModel(root: THREE.Object3D, skip: (m: THREE.Mesh) => boolean 
     const hull = new THREE.Mesh(weld ? welded(m.geometry) : m.geometry, hullMat)
     // (a shape that bends: its line takes the same weights, the very same list, so it bends as one with it)
     if (m.morphTargetInfluences) { hull.morphTargetInfluences = m.morphTargetInfluences; hull.morphTargetDictionary = m.morphTargetDictionary }
-    hull.raycast = () => {}
+    // (item 1523) the shared no-op, not one made here: one made here kept this call's own (its `skip`, and so whatever the caller's
+    // function held as it made that: BarPiece's place settings, kept by their module for every place, held so the very first render's
+    // piece, and through it that whole render, thrown away by React as the models came in: 11 MiB of buffers drawn by nothing)
+    hull.raycast = NO_RAY
     hull.userData.inked = true
     m.add(hull)
   }

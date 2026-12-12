@@ -371,9 +371,25 @@ const FLUSH_ART = (() => {
   return t
 })()
 
-/** a node of wcBits.glb, drawn in the room's toon light (each room its own copy) */
-function useBits() {
+/** wcBits.glb's nodes, by the names the fittings use them by */
+const BIT_NODES = {
+  remote: 'WcRemote', flush: 'WcFlushKey', oto: 'WcOtohime', led: 'WcOtoLed', holder: 'WcHolder', roll: 'WcRoll', core: 'WcCore', fold: 'WcFold',
+  pot: 'WcBrushPot', brush: 'WcBrush', bin: 'WcBin', pads: 'WcPads', dryer: 'WcHandDryer', towel: 'WcTowelBox',
+} as const
+type Bit = keyof typeof BIT_NODES
+/** what a fitting can ask useBits for: its nodes, and what's made with three of them (the Otohime's lit LED, the dryer's lamp, the towel box's
+ * window) */
+type Bits = Record<Bit, THREE.Object3D> & { ledMat: THREE.MeshBasicMaterial | null; jetLamp: THREE.MeshBasicMaterial; towelWin: ReturnType<typeof towelWindow> }
+
+/**
+ * The nodes of wcBits.glb a fitting is made of (`want`, and what's made with them), drawn in the room's toon light (each fitting its own copy).
+ * (item 1523) Only those asked for: each of the eight fittings, in each of the two washrooms, made all fourteen (the remote's and the
+ * Otohime's buttons merged, the towel box's window drawn) to show one to four of them, and kept the rest (a heap snapshot of the shut shop,
+ * item 1520: the fittings' buffers some 11 MiB, most of them in pieces no one showed)
+ */
+function useBits<K extends keyof Bits>(...want: K[]): Pick<Bits, K> {
   const gltf = useGLTF(BITS_URL) as unknown as { scene: THREE.Group }
+  const key = want.join()
   return useMemo(() => {
     const root = toonOf(BITS_URL, gltf.scene)
     const of = (n: string) => {
@@ -382,37 +398,43 @@ function useBits() {
       o.position.set(0, 0, 0)
       return o
     }
-    const r = {
-      remote: of('WcRemote'), flush: of('WcFlushKey'), oto: of('WcOtohime'), led: of('WcOtoLed'), holder: of('WcHolder'), roll: of('WcRoll'),
-      core: of('WcCore'), fold: of('WcFold'), pot: of('WcBrushPot'), brush: of('WcBrush'), bin: of('WcBin'), pads: of('WcPads'),
-      dryer: of('WcHandDryer'), towel: of('WcTowelBox'),
-    }
+    const r: Partial<Bits> = {}
+    for (const k of want) if (k in BIT_NODES) r[k as Bit] = of(BIT_NODES[k as Bit])
     // (the paper holder and its roll in the shadows (item 730): taking none, the stock room's bulb lit the men's roll through the end wall
     // that stops it on the walls (the roll on that wall, in its cone); from load, so no program's made for it later)
-    for (const o of [r.holder, r.roll, r.core, r.fold]) o.traverse((m) => { if ((m as THREE.Mesh).isMesh) m.receiveShadow = true })
+    for (const o of [r.holder, r.roll, r.core, r.fold]) o?.traverse((m) => { if ((m as THREE.Mesh).isMesh) m.receiveShadow = true })
     // (the dryer's lamp its own, lit as it blows)
-    const jetLamp = new THREE.MeshBasicMaterial({ color: '#3a4048' })
-    const lampMesh = r.dryer.getObjectByName('DryerLamp') as THREE.Mesh | undefined
-    if (lampMesh) lampMesh.material = jetLamp
+    if (r.dryer) {
+      const jetLamp = new THREE.MeshBasicMaterial({ color: '#3a4048' })
+      const lampMesh = r.dryer.getObjectByName('DryerLamp') as THREE.Mesh | undefined
+      if (lampMesh) lampMesh.material = jetLamp
+      r.jetLamp = jetLamp
+    }
     // (the towel box's window: smoked acrylic, the stack of white sheets behind it, glossy)
-    const win = r.towel.getObjectByName('TowelWindow') as THREE.Mesh | undefined
-    const towelWin = towelWindow()
-    if (win && towelWin) win.material = new THREE.MeshStandardMaterial({ map: towelWin.tex, roughness: 0.2, metalness: 0 })
-    const lcd = r.remote.getObjectByName('RemLcd') as THREE.Mesh | undefined
-    lit(lcd, '#7fe2ee')
+    if (r.towel) {
+      const win = r.towel.getObjectByName('TowelWindow') as THREE.Mesh | undefined
+      const towelWin = towelWindow()
+      if (win && towelWin) win.material = new THREE.MeshStandardMaterial({ map: towelWin.tex, roughness: 0.2, metalness: 0 })
+      r.towelWin = towelWin
+    }
+    if (r.remote) lit(r.remote.getObjectByName('RemLcd') as THREE.Mesh | undefined, '#7fe2ee')
     // (the faces' keys, frame and words: painted, not modelled (the owner's: the pair 30 triangles))
     for (const [n, tex] of [['RemFace', REMOTE_ART], ['FlushFace', FLUSH_ART]] as const) {
-      const m = r.remote.getObjectByName(n) ?? r.flush.getObjectByName(n)
+      const m = r.remote?.getObjectByName(n) ?? r.flush?.getObjectByName(n)
       if (m && (m as THREE.Mesh).isMesh) (m as THREE.Mesh).material = new THREE.MeshToonMaterial({ color: '#ffffff', map: tex })
     }
-    const ledMat = lit(r.led.getObjectByName('OtoLed') as THREE.Mesh, '#5ab4ff')
+    if (r.led) r.ledMat = lit(r.led.getObjectByName('OtoLed') as THREE.Mesh, '#5ab4ff')
     // (the parts that never move on their own, their buttons and ink lines, folded into a mesh or two per material: the remote and the
     // Otohime were near thirty draws apiece, in each of the two toilets; the lit screen keeps its own)
-    for (const o of [r.remote, r.oto, r.holder, r.pot, r.bin, r.pads, r.towel]) { plainColours(o); mergeByMaterial(o) }
-    plainColours(r.dryer)
-    mergeByMaterial(r.dryer, (o) => o.name === 'DryerLamp')
-    return { ...r, ledMat, jetLamp, towelWin }
-  }, [gltf])
+    for (const o of [r.remote, r.oto, r.holder, r.pot, r.bin, r.pads, r.towel]) if (o) { plainColours(o); mergeByMaterial(o) }
+    if (r.dryer) {
+      plainColours(r.dryer)
+      mergeByMaterial(r.dryer, (o) => o.name === 'DryerLamp')
+    }
+    return r as Pick<Bits, K>
+    // (`want` the same at each of its calls, written out there: `key` stands for it)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gltf, key])
 }
 
 /** what the washroom's paper, towels and soap say pointed at: how much is left, and when they're out, whether there's a spare in stock to
@@ -440,7 +462,7 @@ const hover = (title: string, hint: () => string) => ({
 
 /** the washlet's remote and flush keys, on the side wall by the toilet (their own frame: the wall at z=0, the room toward +z) */
 export function WcRemote({ who, flushAt = 0.14 }: { who: Who; flushAt?: number }) {
-  const b = useBits()
+  const b = useBits('remote', 'flush')
   const key = useRef<THREE.Group>(null)
   useFrame(() => {
     const k = (now() - TOILETS[who].flushAt) / 1000
@@ -505,7 +527,7 @@ function towelWindow() {
  * keeper does it on his round, and they're topped up before each day's opening)
  */
 export function WcTowelBox({ who }: { who: Who }) {
-  const b = useBits()
+  const b = useBits('towel', 'towelWin')
   const g = useRef<THREE.Group>(null)
   const sheet = useRef<THREE.Mesh>(null)
   const edge = useRef<THREE.Mesh>(null)
@@ -563,7 +585,7 @@ const AIR_AT = new THREE.Object3D()
  * warm wind heard, a fine stream of air seen coming down out of its nozzle, a tremble
  */
 export function WcDryer({ who }: { who: 'm' | 'f' }) {
-  const b = useBits()
+  const b = useBits('dryer', 'jetLamp')
   const g = useRef<THREE.Group>(null)
   const air = useRef<THREE.InstancedMesh>(null)
   const was = useRef(-1e9)
@@ -598,7 +620,7 @@ export function WcDryer({ who }: { who: 'm' | 'f' }) {
 
 /** the Otohime on the wall (the wall at z=0, facing +z): a stream and birdsong at a click, and by itself while a woman's in */
 export function WcOtohime({ who }: { who: Who }) {
-  const b = useBits()
+  const b = useBits('oto', 'led', 'ledMat')
   const g = useRef<THREE.Group>(null)
   const st = useRef({ inside: 0 })
   useFrame(({ camera, clock }) => {
@@ -624,7 +646,7 @@ export function WcOtohime({ who }: { who: Who }) {
  * perforation showing; the roll's ends its layers round a cardboard core and the hole the bar runs through; the whole of it, sheet and all,
  * one thing to click (an unseen box round it) */
 export function WcPaper({ who }: { who: Who }) {
-  const b = useBits()
+  const b = useBits('holder', 'roll', 'core', 'fold')
   const roll = useRef<THREE.Group>(null)
   const tail = useRef<THREE.Mesh>(null)
   const ends = useRef<(THREE.Mesh | null)[]>([])
@@ -776,7 +798,7 @@ const CORE_HOLE_MAT = new THREE.MeshBasicMaterial({ color: '#2a2622' })
 
 /** the brush in its pot on the floor at `at`; scrubbing, it goes over into the bowl (at `bowl`, in the room) and round, and back */
 export function WcBrush({ who, at, bowl }: { who: Who; at: [number, number, number]; bowl: [number, number, number] }) {
-  const b = useBits()
+  const b = useBits('pot', 'brush')
   const brush = useRef<THREE.Group>(null)
   useFrame(() => {
     const k = (now() - TOILETS[who].scrubAt) / 1000
@@ -808,14 +830,14 @@ export function WcBrush({ who, at, bowl }: { who: Who; at: [number, number, numb
 
 /** the sanitary bin (the women's), on the floor */
 export function WcBin() {
-  const b = useBits()
+  const b = useBits('bin')
   return <primitive object={b.bin} />
 }
 
 /** the sanitary pads (the women's; the owner's: 女廁有提供衛生棉): a basket of them on a little shelf on the wall (z=0, facing +z), free to take;
  * pointed at, only named (nothing to click: no glow, the cursor as it is) */
 export function WcPads() {
-  const b = useBits()
+  const b = useBits('pads')
   return (
     <group onPointerOver={(e) => { e.stopPropagation(); if (getEdit().on) return; setTip({ title: '衛生棉', hint: '免費提供・歡迎取用' }) }}
       onPointerOut={() => setTip(null)}>

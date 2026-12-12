@@ -56,13 +56,19 @@ function texturesOf(root: THREE.Object3D, into: Set<THREE.Texture>) {
 
 /** starts sending what's not on the card yet, from `scene` and `extra` (templates not in it); returns the stop */
 export function preUpload(gl: THREE.WebGLRenderer, scene: THREE.Object3D, extra: THREE.Object3D[] = []): () => void {
+  // (item 1523) the templates held weakly, looked over as long as what made them keeps them: warmLater is given some while the page's models
+  // are still coming in, from renders React then threw away and made again (a model not loaded yet further on), and one of those, its
+  // three object tied to the rest of that render (r3f's __r3f, the parent instances, a component's state setter, its fibers), kept every
+  // piece's copy made in it: held here, for this look every ten seconds, the shut shop kept 26 MiB of buffers it drew none of (a heap
+  // snapshot, item 1520: the produce sacks, the prep counter, the washrooms' fittings, the figures' bodies...)
+  const templates = extra.map((o) => new WeakRef(o))
   let queue: THREE.Texture[] = []
   let idle = 0
   let stopped = false
   const look = () => {
     const all = new Set<THREE.Texture>()
     texturesOf(scene, all)
-    for (const o of extra) texturesOf(o, all)
+    for (const r of templates) { const o = r.deref(); if (o) texturesOf(o, all) }
     // (the small ones first: more of them up in each idle stretch)
     queue = [...all].filter((t) => waiting(gl, t)).sort((a, b) => area(a) - area(b))
     PRE_UPLOADED.waiting = queue.length
