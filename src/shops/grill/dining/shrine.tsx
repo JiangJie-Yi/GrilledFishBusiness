@@ -203,7 +203,9 @@ export function kamidanaOf(scene: THREE.Group) {
   for (const leaf of [...shrineNode.children].filter((o) => /DoorLeaf/.test(o.name))) { leaf.removeFromParent(); doors.add(leaf) }
   kamidanaParts = { oranges: take('KamiOranges'), sutra: take('KamiSutra'), table: take('KamiTable'), flask: take('KamiFlask'), cupstand: take('KamiCupStand'),
     bracket: take('KamiBracket'), lantern: take('KamiLantern'),
-    shintai: (() => { const o = r.getObjectByName('KamiShintai')!; o.removeFromParent(); return o })(), doors, shrine: r }
+    // (a model made before item 1517 has none, as a page keeps the model it loaded while this code's swapped in under it: nothing there
+    // till the page loads the new one, rather than the shop failing)
+    shintai: (() => { const o = r.getObjectByName('KamiShintai') ?? new THREE.Group(); o.removeFromParent(); return o })(), doors, shrine: r }
   // (what's left, the shrine itself, never moves: its hundred parts folded into a mesh per material)
   plainColours(r)
   mergeByMaterial(r)
