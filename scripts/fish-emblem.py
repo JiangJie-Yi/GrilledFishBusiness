@@ -1,5 +1,5 @@
 """Writes the loading screens' emblem (a salt-grilled black sea bream over a charcoal fire, in a gold-ringed medallion; cooked, its
-eye an X and its mouth open, item 1230, changed at once, item 1289; item 1228,
+eye an X and its mouth open, item 1230, changed at once, item 1289; its eye an X from halfway, item 1558; item 1228,
 the owner's 「魚的樣子可參考」 a black seabream model: it was an ayu): src/ui/art/fishEmblem.ts
 and its rules, src/styles/fish-emblem.css. Both loading screens show it from there: the app's veil (ui/screens/LoadingScreen, cooked by
 --done) and index.html's first placeholder (raw), which vite.config.ts's bootLook writes into the page (item 798; this wrote it into
@@ -486,6 +486,8 @@ svg = f'''<svg class="fish-emblem fe-back" viewBox="0 0 300 220" aria-hidden="tr
 </svg>'''
 svg = re.sub(r'\n', '', svg)
 
+# (item 1558, the owner's 「基本上考一半，魚的眼睛就應該要X」: the eye gives way to the X at 50% (--fe-x), still at once as below; the mouth
+# opens at 85% as it did (--fe-cooked), so the loading has two changes to show: halfway the X, nearly done the open mouth)
 # (item 1289, the owner's 「淡入淡出效果拿掉，就直接變化，然後白圈也拿掉」: the raw eye and the shut mouth give way to the cooked X and the open
 # mouth at once at 85% (they were faded one into the other from 72% to 92%, the two eyes seen through each other on the way, a pale ring round
 # a dark pupil); the cooked one its X alone (a pale disc was under it); the raw eye still white round its dark pupil, as a fresh fish's is
@@ -500,7 +502,7 @@ def pc(a, b):
 
 steps = ' '.join(f'{k / FRAMES * 100:.4g}% {{ transform: translate({-(k % COLS) * 100 / COLS:.4g}%, {-(k // COLS) * 100 / ROWS:.4g}%); }}' for k in range(FRAMES)).replace('(-0%', '(0%').replace(' -0%', ' 0%')
 CSS = """.fish-emblem { width: min(300px, 64vw); height: auto; margin-bottom: -10px; overflow: visible;
-  --fe-cooked: clamp(0, calc((var(--done, 0) - 0.85) * 10000), 1); }
+  --fe-x: clamp(0, calc((var(--done, 0) - 0.5) * 10000), 1); --fe-cooked: clamp(0, calc((var(--done, 0) - 0.85) * 10000), 1); }
 .fish-emblem.fe-back { position: absolute; left: 0; top: 0; filter: drop-shadow(0 12px 22px rgb(0 0 0 / 0.5)); }
 .fish-emblem.fe-front { position: relative; }
 .fe-fire { position: absolute; left: FIRE_L; top: FIRE_T; width: FIRE_W; aspect-ratio: 1; border-radius: 50%; overflow: hidden; pointer-events: none;
@@ -519,8 +521,10 @@ CSS = """.fish-emblem { width: min(300px, 64vw); height: auto; margin-bottom: -1
 .fish-emblem .fe-glow { fill: none; stroke: #ff9d44; stroke-width: 0.6px; stroke-linecap: round; stroke-linejoin: round; }
 .fish-emblem .fe-end { fill: #4b4641; stroke: #8a8279; stroke-width: 0.5px; }
 .fish-emblem .fe-end.fe-heat { fill: #ff8a36; stroke: #ffc27a; }
-.fish-emblem .fe-eye-raw, .fish-emblem .fe-mouth-shut { opacity: calc(1 - var(--fe-cooked)); }
-.fish-emblem .fe-eye-done, .fish-emblem .fe-mouth-open { opacity: var(--fe-cooked); }
+.fish-emblem .fe-eye-raw { opacity: calc(1 - var(--fe-x)); }
+.fish-emblem .fe-eye-done { opacity: var(--fe-x); }
+.fish-emblem .fe-mouth-shut { opacity: calc(1 - var(--fe-cooked)); }
+.fish-emblem .fe-mouth-open { opacity: var(--fe-cooked); }
 .fish-emblem .fe-sea { animation: fe-sea 3s linear infinite; }
 .fish-emblem .fe-row { animation: fe-roll 3.6s ease-in-out infinite; }
 .fish-emblem .fe-sparks circle { opacity: 0; animation: fe-spark 2.4s ease-out infinite; }
