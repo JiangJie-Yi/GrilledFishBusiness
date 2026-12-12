@@ -1,0 +1,157 @@
+import { expect } from 'vitest'
+import { feature, scenario } from './bdd'
+import { FAN_MOVES, canFan, fanBeat, fanHome, fanStart, fanStep, type FanMoveKind, type FanNow, type FanState } from '@/game/staff/bossFan'
+
+/** at his place at the fire through business, nothing in his hands */
+const atFire: FanNow = { fanning: false, business: true, bothHands: false, atHolder: true, free: true, dressed: true, seen: true }
+/** a frame at 60 a second, `secs` of them */
+const run = (s: FanState, n: FanNow, secs: number) => { for (let i = 0; i < Math.round(secs * 60); i++) fanStep(s, n, 1 / 60); return s }
+/** till the move under way is done (and what's so starts no other) */
+const finish = (s: FanState, n: FanNow) => run(s, n, (s.move ? FAN_MOVES[s.move].s : 0) + 0.05)
+
+feature('老闆的扇子插在腰間，有時放在桌上（第 1561 項）', () => {
+  scenario('營業中第一次搧火：從桌上的扇架拿起來，搧完插回腰間', ({ given, when, then, and }) => {
+    let s = fanStart()
+    given('開店時扇子在扇架上', () => { expect(fanHome(s)).toBe(true) })
+    when('他開始搧火', () => { fanStep(s, { ...atFire, fanning: true }, 1 / 60) })
+    then('伸手到扇架拿起扇子', () => { expect(s.move).toBe('take') })
+    and('拿到手上', () => { s = finish(s, { ...atFire, fanning: true }); expect(s.at).toBe('hand'); expect(s.move).toBe(null) })
+    and('搧完插回腰間', () => {
+      fanStep(s, atFire, 1 / 60)
+      expect(s.move).toBe('tuck')
+      s = finish(s, atFire)
+      expect(s.at).toBe('waist')
+    })
+  })
+
+  scenario('之後每次搧火都從腰間抽出來，抽出不到半秒', ({ given, when, then, and }) => {
+    const s: FanState = { at: 'waist', move: null, t: 0 }
+    given('扇子插在腰間', () => {})
+    when('又要搧火', () => { fanStep(s, { ...atFire, fanning: true }, 1 / 60) })
+    then('從腰間抽出來', () => { expect(s.move).toBe('draw') })
+    and('抽出來不到 0.7 秒', () => { expect(FAN_MOVES.draw.s).toBeLessThanOrEqual(0.7) })
+    and('抽完在手上搧', () => { finish(s, { ...atFire, fanning: true }); expect(s.at).toBe('hand') })
+  })
+
+  scenario('搧到一半要用兩手（端火上的東西、穿串）時，扇子放回桌上；下一次搧火從桌上拿，搧完又插回腰間', ({ given, when, then, and }) => {
+    const s: FanState = { at: 'hand', move: null, t: 0 }
+    given('他正拿著扇子搧火', () => {})
+    when('要用兩手端東西', () => { fanStep(s, { ...atFire, bothHands: true }, 1 / 60) })
+    then('扇子放回扇架', () => { expect(s.move).toBe('put'); finish(s, { ...atFire, bothHands: true }); expect(fanHome(s)).toBe(true) })
+    and('放在桌上時不會自己跑回腰間', () => { run(s, atFire, 5); expect(fanHome(s)).toBe(true) })
+    and('下一次搧火從扇架拿起來', () => { fanStep(s, { ...atFire, fanning: true }, 1 / 60); expect(s.move).toBe('take'); finish(s, { ...atFire, fanning: true }) })
+    and('搧完插回腰間', () => { fanStep(s, atFire, 1 / 60); expect(s.move).toBe('tuck'); finish(s, atFire); expect(s.at).toBe('waist') })
+  })
+
+  scenario('插在腰間時用兩手做事，扇子留在腰間', ({ then }) => {
+    then('不動', () => { const s: FanState = { at: 'waist', move: null, t: 0 }; run(s, { ...atFire, bothHands: true }, 3); expect(s.at).toBe('waist'); expect(s.move).toBe(null) })
+  })
+
+  scenario('收店時，扇子放回桌上的扇架；晚上離開位子前一定在扇架上', ({ given, when, then, and }) => {
+    const s: FanState = { at: 'waist', move: null, t: 0 }
+    const shut: FanNow = { ...atFire, business: false }
+    given('營業時扇子插在腰間', () => {})
+    when('收店（客人走了、關店）時他不在位子上', () => { run(s, { ...shut, atHolder: false }, 2) })
+    then('先帶在身上', () => { expect(s.at).toBe('waist') })
+    and('回到位子上就從腰間抽出來、放回扇架', () => {
+      fanStep(s, shut, 1 / 60)
+      expect(s.move).toBe('stash')
+      finish(s, shut)
+      expect(fanHome(s)).toBe(true)
+    })
+    and('關店後搧火：從扇架拿起，搧完放回扇架，不插在腰間', () => {
+      fanStep(s, { ...shut, fanning: true }, 1 / 60)
+      expect(s.move).toBe('take')
+      finish(s, { ...shut, fanning: true })
+      fanStep(s, shut, 1 / 60)
+      expect(s.move).toBe('put')
+      finish(s, shut)
+      expect(fanHome(s)).toBe(true)
+    })
+  })
+
+  scenario('換上睡衣時，扇子不在身上', ({ then }) => {
+    then('在扇架上', () => {
+      for (const at of ['waist', 'hand'] as const) {
+        const s: FanState = { at, move: null, t: 0 }
+        fanStep(s, { ...atFire, dressed: false }, 1 / 60)
+        expect(fanHome(s)).toBe(true)
+      }
+    })
+  })
+
+  scenario('看不到他時（在外場、上樓、在門後），動作一下子做完', ({ then, and }) => {
+    then('搧到一半被叫出去：扇子直接在腰間', () => {
+      const s: FanState = { at: 'hand', move: null, t: 0 }
+      fanStep(s, { ...atFire, seen: false }, 1 / 60)
+      expect(s.at).toBe('waist'); expect(s.move).toBe(null)
+    })
+    and('插回腰間做到一半：直接插好', () => {
+      const s: FanState = { at: 'hand', move: 'tuck', t: 0.1 }
+      fanStep(s, { ...atFire, seen: false }, 1 / 60)
+      expect(s.at).toBe('waist'); expect(s.move).toBe(null)
+    })
+  })
+
+  scenario('扇子在玩家手上時，老闆拿不到，不搧', ({ then, and }) => {
+    then('扇架上沒有扇子時不能搧', () => { expect(canFan(fanStart(), { atHolder: true, free: false, dressed: true })).toBe(false) })
+    and('也不會伸手去拿', () => { const s = fanStart(); fanStep(s, { ...atFire, fanning: true, free: false }, 1 / 60); expect(s.move).toBe(null) })
+    and('插在腰間時照樣能搧', () => { expect(canFan({ at: 'waist', move: null, t: 0 }, { atHolder: false, free: false, dressed: true })).toBe(true) })
+  })
+
+  scenario('抽出、插回、拿起、放下都有預備動作與餘勢，中間不跳', ({ then, and }) => {
+    // (240 a second, its last at its end)
+    const beats = (k: FanMoveKind) => { const n = Math.round(FAN_MOVES[k].s * 240); return Array.from({ length: n + 1 }, (_, i) => fanBeat(k, (i / n) * FAN_MOVES[k].s)) }
+    then('抽出時手先回到腰間，碰到扇子才拿起來', () => {
+      for (const b of beats('draw')) if (b.reach < 1) { expect(b.held).toBe(false); expect(b.out).toBe(0) }
+      expect(beats('draw').some((b) => b.held)).toBe(true)
+    })
+    and('抽出後揮過頭一點再回到搧火的位置（餘勢）', () => {
+      const bs = beats('draw')
+      expect(Math.max(...bs.map((b) => b.carry))).toBeGreaterThan(1.03)
+      expect(bs[bs.length - 1].carry).toBeCloseTo(1, 6)
+    })
+    and('插回腰間時往下壓一點再回來，手按一下才放開', () => {
+      const bs = beats('tuck')
+      expect(Math.max(...bs.map((b) => b.in))).toBeGreaterThan(1.03)
+      const held = bs.filter((b) => !b.held && b.in >= 0.999 && b.back === 0)
+      expect(held.length / 240).toBeGreaterThanOrEqual(0.05)
+      expect(bs[bs.length - 1].back).toBeCloseTo(1, 6)
+    })
+    and('放回扇架：放好了才放手', () => {
+      for (const b of beats('put')) if (b.held) expect(b.back).toBe(0)
+      for (const b of beats('put')) if (b.back > 0) expect(b.in).toBeGreaterThanOrEqual(0.999)
+    })
+    and('扇子不是在扇架上就是在他身上，不會兩邊都有或都沒有', () => {
+      for (const k of ['take', 'put', 'stash'] as const) {
+        for (const b of beats(k)) expect(b.inHolder && b.held, `${k}`).toBe(false)
+        // (taken: in its holder till his hand's on it; put: in his hand till it's in)
+        if (k === 'take') for (const b of beats(k)) expect(b.inHolder).toBe(b.reach < 1)
+        if (k !== 'take') { const bs = beats(k); expect(bs[0].inHolder).toBe(false); expect(bs[bs.length - 1].inHolder).toBe(true) }
+      }
+    })
+    and('每一格的變化都不大（不跳），每一段都是慢慢開始、慢慢停（沒有突然起步）', () => {
+      for (const k of Object.keys(FAN_MOVES) as FanMoveKind[]) {
+        const s = FAN_MOVES[k].s, n = Math.round(s * 60)
+        // (each beat that moves something four frames at least)
+        for (const [key, b] of Object.entries(FAN_MOVES[k].beats)) if (key !== 'hold') expect((b[1] - b[0]) * s * 60, `${k} ${key}`).toBeGreaterThanOrEqual(4)
+        let was = fanBeat(k, 0)
+        for (let i = 1; i <= n; i++) {
+          const b = fanBeat(k, (i / n) * s)
+          for (const key of ['reach', 'out', 'carry', 'in', 'back'] as const) {
+            const d = Math.abs(b[key] - was[key])
+            expect(d, `${k} ${key} @${i}`).toBeLessThan(0.45)
+          }
+          was = b
+        }
+        // (the frame a beat starts in: barely moved yet)
+        const beats = FAN_MOVES[k].beats
+        for (const [key, b] of [['reach', beats.reach], ['out', beats.out], ['carry', beats.carry], ['in', beats.in], ['back', beats.back]] as const) {
+          if (!b) continue
+          const a = fanBeat(k, b[0] * s), z = fanBeat(k, b[0] * s + 1 / 60)
+          expect(Math.abs(z[key] - a[key]), `${k} ${key} start`).toBeLessThan(0.15)
+        }
+      }
+    })
+  })
+})

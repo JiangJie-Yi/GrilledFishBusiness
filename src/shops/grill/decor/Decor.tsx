@@ -241,7 +241,8 @@ function Crate() {
 
 /** A round paper fan (団扇) lying by the seasoning boxes; picked up, it's held upright and swings as it's waved. The shop's uchiwa (scene/uchiwa,
  * item 511: its own model, its face the shop's sea bream in a red crest with clouds over a sea of waves, its back a sea of clouds with a shoal
- * of fish; no 聞 on it now), the same one the owner fans his fire with (not drawn here while it's in his hand). */
+ * of fish; no 聞 on it now), the same one the owner fans his fire with (not drawn here while he has it: at his waist or in his hand, item
+ * 1561). */
 /** the fan stood in its holder (団扇立て, on the seasonings' ledge's left end; the owner's: hung from a hook on a post, it looked odd): handle
  * down, its paper toward the cook (turned up off the table the other way, and round half a turn to face along the table's lay again) */
 const FAN_HUNG = new THREE.Euler(Math.PI / 2, Math.atan2(-LAY.x, -LAY.z) + Math.PI, 0, 'YXZ')
@@ -277,10 +278,10 @@ function Fan({ held, at }: { held: RefObject<Held>; at: [number, number, number]
       // face to the camera's side, handle down, rocking side to side as it fans
       o.rotation.set(1.45 + Math.sin(phase.current) * 0.35 * beat.current, -0.6, swing.current, 'XYZ')
     } else {
-      // (back in its holder; not there while the owner has it in his hand, fanning (Boss, item 203); he shows and hides it himself as he
-      // takes it up and puts it back, the same frame (item 522))
+      // (back in its holder; not there while the owner has it out of it, at his waist or in his hand (Boss, items 203, 1561); he shows and
+      // hides it himself as he takes it up and puts it back, the same frame (item 522))
       OWNER_GRILL.stood = o
-      o.visible = !OWNER_GRILL.fanning
+      o.visible = !OWNER_GRILL.fanOut
       let k = hook.current
       if (!k || !k.mesh.parent) {
         const mesh = scene.getObjectByName('FanHolder') as THREE.Mesh | undefined
