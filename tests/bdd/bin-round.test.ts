@@ -3,7 +3,7 @@ import { feature, scenario } from './bdd'
 import { BAG_HELD_IN, DUMP, DUMP_IN, dumpStep, dropBag, dropTime, HOLD_Y, holdAngle, hoistKnot, LET_DOWN, lidAngle, lipAt, sideKnot, TAKE_BACK, pullKnot, takeStep, EMPTY_MAX,
   LET_GO, PUT_IN, TAKE_OUT, bagSqueeze, beatAt, carrySwing, endOf, fitRound, ONE_AT, putBagIn, putLidUp, startOf, takeBagOut, takeLidUp, tieHands, tossBeats,
   tossLidUp, tossLid, tossPlan, SHUT_TAKE, READY, SORT_LONG, SORT_QUICK, SORT_S, capOf, crushOf, oneOf, sortAt, sortBeats, sortPace, type Beats, type SortBeat,
-  POUR, POUR_OVER, pourLeft, pourLidUp, pourTurn } from '@/game/staff/binRound'
+  POUR, POUR_OVER, pourBack, pourLeft, pourLidUp, pourTurn } from '@/game/staff/binRound'
 import type { Recyclable } from '@/game/service/bins'
 
 // (item 1381, the owner's, 2026-12-09: 「記得丟垃圾或做資源回收時，要有該動作」「及垃圾袋的模型」)
@@ -372,8 +372,8 @@ feature('資源回收一件一件分：拿出來、看一眼、準備好才放�
 feature('廚餘倒進門外的廚餘回收桶（第 1553 項）', () => {
   scenario('倉儲把廚餘袋倒空再把袋子折好收起來，桶子不吃塑膠袋', ({ given, when, then, and }) => {
     given('倒廚餘的節拍', (w) => { w.beats = POUR })
-    then('依序：手到蓋子、掀蓋、袋子提到桶口、解開袋口、翻過來倒、甩乾淨、蓋上、折袋收進口袋', (w) => {
-      expect((w.beats as typeof POUR).map((b) => b[0])).toEqual(['reach', 'lift', 'over', 'open', 'tip', 'shake', 'shut', 'fold', 'done'])
+    then('依序：手到蓋子、掀蓋、袋子提到桶口、解開袋口、翻過來倒、甩乾淨、轉正收回身側、蓋上、折袋收進口袋', (w) => {
+      expect((w.beats as typeof POUR).map((b) => b[0])).toEqual(['reach', 'lift', 'over', 'open', 'tip', 'shake', 'back', 'shut', 'fold', 'done'])
     })
     and('掀蓋、蓋上、解袋口、折袋跟資源回收分類（第 1542 項）一樣快', () => {
       const len = (n: string) => { const b = POUR.find((x) => x[0] === n)!; return +(b[2] - b[1]).toFixed(3) }
@@ -390,7 +390,7 @@ feature('廚餘倒進門外的廚餘回收桶（第 1553 項）', () => {
       expect(pourLeft(startOf(POUR, 'shut'))).toBe(0)
     })
     and('倒的時候蓋子一直開著，蓋上之後才折袋子', () => {
-      for (const n of ['over', 'open', 'tip', 'shake'] as const) expect(pourLidUp(startOf(POUR, n) + 0.05)).toBe(true)
+      for (const n of ['over', 'open', 'tip', 'shake', 'back'] as const) expect(pourLidUp(startOf(POUR, n) + 0.05)).toBe(true)
       expect(pourLidUp(startOf(POUR, 'reach'))).toBe(false)
       expect(pourLidUp(startOf(POUR, 'fold'))).toBe(false)
     })
@@ -398,6 +398,15 @@ feature('廚餘倒進門外的廚餘回收桶（第 1553 項）', () => {
       expect(pourTurn(startOf(POUR, 'shake') + 0.1)).toBe(POUR_OVER)
       expect(pourTurn(startOf(POUR, 'fold'))).toBe(0)
       expect(POUR_OVER).toBeGreaterThan(Math.PI / 2)
+    })
+    and('蓋子放下時袋子已經轉正、收回身側，蓋子不會壓過袋子', () => {
+      // (the first moment after it's lifted that the lid's let down: the side pour shots had it shut through the bag still turned over the mouth)
+      let down = startOf(POUR, 'lift')
+      while (pourLidUp(down + 0.001) || down < startOf(POUR, 'over')) down += 0.001
+      expect(down).toBeGreaterThan(startOf(POUR, 'back'))
+      expect(pourTurn(down)).toBe(0)
+      expect(pourBack(down)).toBe(1)
+      expect(pourBack(startOf(POUR, 'shake') + 0.1)).toBe(0)
     })
     and('整趟倒完不超過 4.5 秒', () => { expect(endOf(POUR)).toBeLessThanOrEqual(4.5) })
   })

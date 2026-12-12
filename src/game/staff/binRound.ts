@@ -343,14 +343,16 @@ export function tossPlan<K>(plates: readonly { key: K; scraps: boolean; empty: b
  * (Item 1553, the owner's 「增加一個廚餘桶，如果有客人沒吃完」) the food bin's bag at the food waste drum out front (guestbar/foodDrum), as
  * Taiwan's collectors take it (the food in, never its plastic bag): the bag to his side and his hand to the drum's lid's lip, the lid lifted
  * (on over onto its stop by itself); the bag up over its mouth in both hands, its knot undone, turned over and the food let slide out of it,
- * the last shaken out; the lid let down; the empty bag folded up and pocketed, for the rubbish. Item 1542's sorting's own measures where
- * the moves are its (the lid lifted and let down, the bag's neck opened, the empty bag folded, the end).
+ * the last shaken out; turned back up and drawn back to his side, clear of the mouth (`back`); the lid let down; the empty bag folded up and
+ * pocketed, for the rubbish. Item 1542's sorting's own measures where the moves are its (the lid lifted and let down, the bag's neck opened,
+ * the empty bag folded, the end). The side pour shots had the lid let down as the bag was being drawn back, turned over still: shut
+ * through it (`back` came in then)
  */
-export type PourBeat = 'reach' | 'lift' | 'over' | 'open' | 'tip' | 'shake' | 'shut' | 'fold' | 'done'
+export type PourBeat = 'reach' | 'lift' | 'over' | 'open' | 'tip' | 'shake' | 'back' | 'shut' | 'fold' | 'done'
 export const POUR: Beats<PourBeat> = (() => {
   const out: Beat<PourBeat>[] = []
   let t = 0
-  for (const [name, d] of [['reach', 0.3], ['lift', SORT_S.lift], ['over', 0.4], ['open', SORT_S.open], ['tip', 0.6], ['shake', 0.5], ['shut', SORT_S.shut],
+  for (const [name, d] of [['reach', 0.3], ['lift', SORT_S.lift], ['over', 0.4], ['open', SORT_S.open], ['tip', 0.6], ['shake', 0.5], ['back', 0.45], ['shut', SORT_S.shut],
     ['fold', SORT_S.fold], ['done', SORT_S.done]] as const) { out.push([name, t, t + d]); t += d }
   return out
 })()
@@ -362,8 +364,14 @@ export function pourTurn(t: number): number {
   const b = beatAt(POUR, t)
   if (b.name === 'tip') return POUR_OVER * ease(b.k)
   if (b.name === 'shake') return POUR_OVER
-  if (b.name === 'shut') return POUR_OVER * (1 - ease(b.k / 0.5))
+  if (b.name === 'back') return POUR_OVER * (1 - ease(b.k / 0.6))
   return 0
+}
+/** how far the bag's come back at `t` from over the drum's mouth to his side (0 .. 1): all of it before the lid's let down */
+export function pourBack(t: number): number {
+  if (t < startOf(POUR, 'back')) return 0
+  const b = beatAt(POUR, t)
+  return b.name === 'back' ? b.k : 1
 }
 /** how much of the food's still in the bag at `t` (1 .. 0): none out till it's turned half over, then sliding out, the last of it shaken out */
 export function pourLeft(t: number): number {

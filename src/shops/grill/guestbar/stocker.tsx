@@ -43,7 +43,7 @@ import { lipOf } from '@/scene/kit/lidLip'
 import { CARRY_AT, DUMP, DUMP_IN, LET_DOWN, LET_GO, ONE_AT, OUT_AT, PUT_IN, SIDE_AT, TAKE_BACK, TAKE_OUT, bagSqueeze, beatAt, capOf, carrySwing, crushOf,
   dropTime, dumpStep, ease as easeK, endOf, fitRound, holdAngle, hoistKnot, lidAngle, pullKnot, putBagIn, putLidUp, sideKnot, sortAt, sortBeats, sortPace, startOf,
   takeBagOut, takeLidUp, takeStep, tieHands, type Beats, type Out3, type SortBeat, type SortNow, type V3,
-  POUR, pourLeft, pourLidUp, pourShake, pourTurn } from '@/game/staff/binRound'
+  POUR, pourBack, pourLeft, pourLidUp, pourShake, pourTurn } from '@/game/staff/binRound'
 import { bagRustle, bagThud, binDropSound, sortSound } from '@/shops/grill/sounds/restroomSound'
 
 /**
@@ -933,7 +933,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       // down by the round, guestbar/foodDrum's own swing): the bag to his right side, his left hand to the lid's lip and with it as it's
       // lifted; the bag up over the mouth in both hands, hanging into it, its knot undone; turned over, its neck in his right hand down at the
       // mouth, its foot up in his left, the food sliding out and falling in, a clump and then the rest shaken out; turned back and to his
-      // side, his left hand to the lid to let it down; the empty bag folded up before him and pocketed, for the rubbish
+      // side, clear of the mouth, his left hand then to the lid to let it down; the empty bag folded up before him and pocketed, for the rubbish
       const P = pour.current, b = beatAt(POUR, t), e = easeK(b.k)
       const lipW = FOOD_DRUM_LID.lip?.(B.H), midW = FOOD_DRUM_LID.mid?.(B.I)
       if (lipW && midW) {
@@ -977,14 +977,21 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
           R.set(K.x + 0.02, K.y + 0.01, K.z)
           L.copy(reachable(footAt(K, turnX), -1))
           lean = 0.18
-        } else if (b.name === 'shut') {
-          // (turned back, to his right side; his left hand to the lid stood open, and with it as it's pushed over to fall shut)
+        } else if (b.name === 'back') {
+          // (turned back up and drawn back to his right side, clear of the mouth before the lid's let down (let down as it came back, it shut
+          // through the bag turned over still: the side pour shots); his left hand with its foot as it comes up, then up to the lid stood open)
           turnX = pourTurn(t)
           // (back first, then down: straight down to his side its foot went through the drum's front rim)
-          overArc(K, neck, B.B.set(SIDE_AT[0], SIDE_AT[1], SIDE_AT[2]), b.k, false)
+          overArc(K, neck, B.B.set(SIDE_AT[0], SIDE_AT[1], SIDE_AT[2]), pourBack(t), false)
           R.copy(K)
-          if (b.k < 0.25) L.lerpVectors(footAt(K, turnX), reachable(P.r.copy(lip), -1), easeK(b.k / 0.25))
-          else L.lerpVectors(reachable(P.r.copy(lip), -1), REST_L, easeK((b.k - 0.55) / 0.45))
+          if (b.k < 0.6) L.copy(reachable(footAt(K, turnX), -1))
+          else L.lerpVectors(reachable(footAt(K, turnX), -1), reachable(P.r.copy(lip), -1), easeK((b.k - 0.6) / 0.4))
+          lean = 0.18 - 0.06 * e
+        } else if (b.name === 'shut') {
+          // (the bag at his right side; his left hand at the lid stood open, and with it as it's pushed over to fall shut, then back)
+          setV(K, SIDE_AT)
+          R.copy(K)
+          L.lerpVectors(reachable(P.r.copy(lip), -1), REST_L, easeK((b.k - 0.55) / 0.45))
           lean = 0.12 * (1 - e)
         } else if (b.name === 'fold') {
           // (folded up before him, smaller and smaller, then into his pocket)
