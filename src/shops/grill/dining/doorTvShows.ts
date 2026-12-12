@@ -373,13 +373,17 @@ function paintStadium(g: G) {
     box(g, x - 12, y - 12, 24, 10, 2, '#fffbe6')
   }
 }
+/** where the two playing catch stand (their feet): on the grass between the stands' foot (158) and the card's top (188), their caps clear
+ * of the dark stands */
+const CATCH: readonly (readonly [number, number])[] = [[150, 182], [206, 179]]
 function drawPregame(g: G, day: number, t: number, lang: Lang) {
   const game = ballGame(day), w = TV_WORDS[lang]
   g.drawImage(painted('stadium', paintStadium), 0, 0)
-  // (two of them playing catch along the line: the ball looping from one to the other)
-  const f = Math.floor(t * 4) % 12, u = f < 6 ? f / 6 : (12 - f) / 6
-  for (const [x, y] of [[176, 252], [214, 236]]) { limb(g, x, y - 4, x, y + 6, 4, PANTS); box(g, x - 4, y - 16, 8, 12, 3, TV_TEAMS[game.home].colour); dot(g, x, y - 20, 3.4, TV_TEAMS[game.home].colour) }
-  dot(g, 180 + 30 * u, 236 - 6 - 22 * Math.sin(Math.PI * u) + (1 - u) * 10, 2, '#ffffff')
+  // (two of them playing catch on the grass in front of the stands, over the night's card: the ball looping from one's hand to the other's)
+  const f = Math.floor(t * 4) % 12, u = f < 6 ? f / 6 : (12 - f) / 6, c = TV_TEAMS[game.home].colour
+  for (const [x, y] of CATCH) { limb(g, x, y - 4, x, y + 6, 4, PANTS); box(g, x - 4, y - 16, 8, 12, 3, c); dot(g, x, y - 20, 3.4, c) }
+  const [a, b] = CATCH, x0 = a[0] + 6, y0 = a[1] - 13, x1 = b[0] - 6, y1 = b[1] - 13
+  dot(g, x0 + (x1 - x0) * u, y0 + (y1 - y0) * u - 18 * Math.sin(Math.PI * u), 2, '#ffffff')
   // (the night's game: the two sides in their colours, where and when)
   box(g, 34, 188, 444, 76, 8, 'rgba(8,12,22,0.86)')
   for (const [t2, x] of [[game.away, 44], [game.home, 298]] as const) {
@@ -417,12 +421,16 @@ function paintStudio(g: G, k: Studio) {
   }
   g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(0, 236, W, 16)
 }
-/** the one reading the news: their shoulders, face and hair; the mouth open or shut as they speak, a blink now and then */
+/** the one reading the news: their shoulders, face and hair; the mouth open or shut as they speak, a blink now and then. Sat high enough
+ * that their shoulders and chest show over the lower third (`RISE` dots up from where the face was first drawn: only the head showed over it) */
+const RISE = 24
 function anchor(g: G, k: Studio, f: number) {
   const s = STUDIO[k], x = 140
+  g.save()
+  g.translate(0, -RISE)
   if (s.long) { g.fillStyle = s.hair; rr(g, x - 27, 122, 54, 84, 18); g.fill() }
   g.fillStyle = s.suit
-  g.beginPath(); g.moveTo(x - 72, H); g.lineTo(x - 58, 206); g.quadraticCurveTo(x, 186, x + 58, 206); g.lineTo(x + 72, H); g.closePath(); g.fill()
+  g.beginPath(); g.moveTo(x - 72, H + RISE); g.lineTo(x - 58, 206); g.quadraticCurveTo(x, 186, x + 58, 206); g.lineTo(x + 72, H + RISE); g.closePath(); g.fill()
   poly(g, [x - 12, 196, x + 12, 196, x, 222], '#f4f2ee')
   if (!s.long) poly(g, [x - 3, 200, x + 3, 200, x + 4, 222, x, 228, x - 4, 222], k === 'sports' ? '#f2c230' : '#a8282e')
   g.fillStyle = SKIN; g.fillRect(x - 8, 172, 16, 26)
@@ -436,6 +444,7 @@ function anchor(g: G, k: Studio, f: number) {
   limb(g, x - 12, 145, x - 5, 144, 2, s.hair); limb(g, x + 5, 144, x + 12, 145, 2, s.hair)
   if (unit2(f, 5) < 0.55) oval(g, x, 167, 4.5, 2.8, '#7a3a34')
   else limb(g, x - 5, 167, x + 5, 167, 2, '#7a3a34')
+  g.restore()
 }
 
 const PIC = { w: 224, h: 126 }
