@@ -2867,11 +2867,17 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       onVisit?.({ id: g.id, taste: g.eaten.length ? g.eaten.reduce((a, b) => a + b, 0) / g.eaten.length : null, waited, walkedOut: g.state === 'angry', gripes: [...gr] })
       GRIPES.delete(g.id)
       GUEST_DRANK.delete(g.id)
+      // (item 1553) what they left of what they put down, counted for their place in quarters of a dish as they get up from it: their bitten
+      // pieces go from their plate now, GuestBar3D drawing what's left on it in their place (scraped into the food bin by the sink). Counted
+      // as they put it down, it was drawn on the plate as the plate was let go, the half-eaten piece still lying on it beside it
+      let left = 0
       for (const p of pieces.current) {
         if (p.guest !== g.id || p.container !== 'bar') continue
+        if (p.quit && p.stopAt !== undefined) left += quartersOf(1 - p.stopAt)
         p.eaten = true
         p.slot = null
       }
+      if (left > 0 && g.seat >= 0) SEAT_SCRAPS.set(g.seat, (SEAT_SCRAPS.get(g.seat) ?? 0) + left)
     }
     // (who has food before them: drawn eating only then (bar.ts's FED))
     FED.clear()
@@ -3038,7 +3044,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         report()
         return
       }
-      const dish = pieces.current.find((p) => present(p) && p.collected && p.flight >= 1 && !p.eaten && !p.stickOnly &&
+      // (item 1553: nor one they've put down unfinished (quit): of two of the same dish, the first left half eaten was taken for the second
+      // as it lay there, the second never begun and gone with them)
+      const dish = pieces.current.find((p) => present(p) && p.collected && p.flight >= 1 && !p.eaten && !p.stickOnly && !p.quit &&
         // (with the shop open only their own, and only once it's set before them (via 'plated': still on the plating place, the server not
         // there yet): one nobody's in the kitchen's bowl, or their own on the plating place, was eaten where it lay, from the bar, and what was
         // cooked after came off the fire for nobody, into the bowl: the bowl filled with twenty and more an hour in; the bowl's go to the next
@@ -5048,8 +5056,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         // back (it went on being bitten, a bite at a time, with nobody at it; game/guests/stay))
         const atBar = p.container === 'bar' && !p.byBoss
         p.eat = eatenAfter(p.eat, dt, atBar ? GUEST_EAT_SECONDS / (SHOP.hurry ? 4 : 1) : EAT_SECONDS, atBar && p.guest >= 0 && SAY_SEATED.away(p.guest))
-        // (item 1553) a customer who won't finish it: put down at the bite they stop at, what's left of it on the plate (game/guests/leftovers);
-        // counted for their place, in quarters, for the plate to show it cleared and the food bin to take it
+        // (item 1553) a customer who won't finish it: put down at the bite they stop at, what's left of it lying on the plate (game/guests/
+        // leftovers) till they're up from their place (counted for it then, below)
         const quits = atBar && p.stopAt !== undefined && p.eat >= p.stopAt
         if (quits) p.eat = p.stopAt!
         const phase = p.eat * BITES_PER_PIECE
@@ -5081,7 +5089,6 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         }
         if (quits) {
           p.quit = true
-          if (p.seat >= 0) SEAT_SCRAPS.set(p.seat, (SEAT_SCRAPS.get(p.seat) ?? 0) + quartersOf(1 - p.stopAt!))
           // (and now and then why, as they put it down (data/lines' LEFT_LINES); not while they're off their stool)
           const why = p.leftWhy ?? null
           if (p.guest >= 0 && !SAY_SEATED.away(p.guest) && saysLeft(why, Math.random())) onSay?.('guest', leftLine(lang, p.guest, why), p.guest)

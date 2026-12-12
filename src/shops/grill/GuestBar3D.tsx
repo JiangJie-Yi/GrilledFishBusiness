@@ -6446,6 +6446,21 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       WARE.ver++
       redraw()
     }
+    // (item 1553) what a customer left of their food, counted for their place as they get up from it (Roasting's: their bitten pieces gone
+    // from their plate that frame): onto their plate there, the place's newest (one plate a visit, its first food's), done with (at the place
+    // still, or on its way to the sink): drawn on it from now in the pieces' place, and scraped into the food bin with it; not yet let go (it
+    // reached them as they finished), it takes it as it's let go (leftDirty); none, let go
+    if (SEAT_SCRAPS.size) {
+      let moved = false
+      for (const [seat, q] of SEAT_SCRAPS) {
+        let last: PlateRun | undefined
+        for (let i = runs.current.length - 1; i >= 0 && !last; i--) if (runs.current[i].seat === seat && !runs.current[i].bare) last = runs.current[i]
+        if (last && (last.phase === 'set' || last.phase === 'serve' || last.phase === 'carry')) continue
+        if (last && (last.phase === 'dirty' || last.phase === 'clear' || last.phase === 'taken')) { last.scraps = (last.scraps ?? 0) + q; moved = true }
+        SEAT_SCRAPS.delete(seat)
+      }
+      if (moved) redraw()
+    }
     // the plates on the move: lifted off the stack in an arc to the seat, and cleared away to the dirty stack
     const step = tick(dt)
     sweep.current += step
