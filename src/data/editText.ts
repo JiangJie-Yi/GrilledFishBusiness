@@ -266,6 +266,7 @@ export const EDIT_TEXT = {
 
 /** each piece's name in Japanese, by its Chinese name */
 const PIECES_JA: Record<string, string> = {
+  出單機與單架: 'キッチンプリンターと伝票レール',
   油炸台: 'フライヤー台',
   掃地用具: '掃除道具',
   抹布掛勾: '布巾掛け',
@@ -293,6 +294,7 @@ const PIECES_JA: Record<string, string> = {
 }
 /** each piece's name in English, by its Chinese name (the rest, numbered as they're placed, keep theirs) */
 const PIECES_EN: Record<string, string> = {
+  出單機與單架: 'Order printer and ticket rail',
   油炸台: 'Frying station',
   掃地用具: 'Sweeping kit',
   抹布掛勾: 'Cloth hooks',
