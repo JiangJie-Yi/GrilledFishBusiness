@@ -203,7 +203,7 @@ import { NARROW, NARROW_SWITCH, NARROW_TURNS, narrowGo, narrowStand, narrowStret
 import { GATE_SWING, squeezeAt } from '@/game/staff/gateSwing'
 import { binLidTurn } from '@/shops/grill/kitchen/Sink'
 import { lipOf } from '@/scene/kit/lidLip'
-import { BIN_LIFT_IN, BIN_LIFT_OUT, EMPTY_IN, EMPTY_TAKE, HOLE_IN, HOLE_OVER, HOLE_Y, HOLE_Z, SCRAPE_FALL, SCRAPE_TAKE, TOSS_ALONG, TOSS_BIN_HALF, TOSS_OUT, TOSS_OVER, TOSS_TURN,
+import { BIN_LIFT_IN, BIN_LIFT_OUT, EMPTY_IN, EMPTY_TAKE, HOLE_IN, HOLE_OVER, HOLE_Y, HOLE_Z, SCRAPE_FALL, SCRAPE_TAKE, TOSS_ALONG, TOSS_BIN_HALF, TOSS_BODY_R, TOSS_FOOD_GAP, TOSS_FOOD_R, TOSS_OUT, TOSS_OVER, TOSS_TURN,
   TOSS_TURN_FIRST, TOSS_WAIT_MOST, TOSS_WAIT_OUT, bottleOf, carryTo as tossCarry, emptyK, foodOf, goneIn, holdOf, putBack as tossPutBack, scrapeK, scrapsOf,
   tossHand, type TossAt, type TossJob } from './guestbar/binToss'
 import { isStrong } from '@/game/guests/leftovers'
@@ -1479,6 +1479,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const c0 = Math.cos(TOSS_TURN), s0 = Math.sin(TOSS_TURN)
     const fx = -out.x * c0 + along.x * s0, fz = -out.z * c0 + along.z * s0
     const stand = r.clone().addScaledVector(out, TOSS_BIN_HALF * m0 + TOSS_OUT * STAFF_SCALE).addScaledVector(along, TOSS_ALONG * STAFF_SCALE)
+    // (item 1553: out from the food bin before the recycling bin's outer corner as far as keeps their round body TOSS_FOOD_GAP off its round,
+    // from where it stands now (a piece of its own in the editor): stood where they did, their body was 9 cm into its middle as they tossed)
+    const fm = markOf('SinkFoodTop')
+    if (fm) {
+      const fc = at(fm), need = TOSS_FOOD_R * fm.getWorldScale(OWN_V).x / Math.max(1e-6, f.getWorldScale(OWN_V2).x) + (TOSS_BODY_R + TOSS_FOOD_GAP) * STAFF_SCALE
+      const dx = stand.x - fc.x, dz = stand.z - fc.z, o = dx * out.x + dz * out.z, side = dx * dx + dz * dz - o * o
+      if (dx * dx + dz * dz < need * need && side < need * need) stand.addScaledVector(out, Math.sqrt(need * need - side) - o)
+    }
     // (the hand on the bins' side works, the other holds the tray: their +x (StaffFigure's handR side, (cos yaw, -sin yaw) for yaw =
     // atan2(fx, fz)) toward the bins or not (the bins are -out from them) (first try, the tray always in the left: this sink has the bins on
     // their left as they stand, the working hand crossed over the tray's to them and the figure swapped the two over at every stroke,

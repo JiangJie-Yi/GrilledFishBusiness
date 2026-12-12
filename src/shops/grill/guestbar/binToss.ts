@@ -34,10 +34,16 @@ export type TossJob = {
  * clear of its front (4 cm; under the lids' height it can't be over them); their body 0.12 clear of the sink cabinet's corner and its
  * counter's overhang, the bins' fronts 0.01. (In before the rubbish bin (0.075 along, 0.365 out) and turned 1.05 toward the recycling, the
  * cabinet's front corner was at their back: their back 0.13 into it (15 cm at the sink's own size) through the whole toss, tests/e2e/sinkin.mjs; worked out in the bins'
- * plan from the body's own box as tests/e2e/_toss1381.mjs measures it: none of it in the cabinet now, at any beat). (Item 1553: 0.3 out
- * before the food bin came; it stands before the recycling bin's outer corner, and at 0.3 their round body's front was 3.4 cm into it: 0.34
- * out, 1.2 cm clear of it, the food bin's mouth then just before them and the rubbish bin's lid 0.24 before them) */
-export const TOSS_OUT = 0.34, TOSS_ALONG = 0.37, TOSS_TURN = 0.25
+ * plan from the body's own box as tests/e2e/_toss1381.mjs measures it: none of it in the cabinet now, at any beat). (Item 1553: the food bin
+ * before the recycling bin's outer corner is kept clear of by TOSS_FOOD_R, TOSS_BODY_R below: out as far as it takes, from here) */
+export const TOSS_OUT = 0.3, TOSS_ALONG = 0.37, TOSS_TURN = 0.25
+/** (item 1553) the food bin before the recycling bin's outer corner (blender/sink.py's SinkFood*), stood straight before them as they toss:
+ * how far it reaches across from its mouth's middle (the sink's own size: its staves at the top hoop and the bag turned over its rim), how
+ * far their round body reaches out from their middle at its height (their own size) and what's kept between the two (their own size). The
+ * stand's put out from the bins as far as keeps them so (GuestBar3D's tossSpot; the food bin a piece of its own, moved in the editor, kept
+ * from where it is). Stood 0.34 out (5 cm further than before it came) their round body was 9 cm into its middle through the whole toss
+ * (tests/e2e/sinkin.mjs: 18 looks, a server's body in SinkFoodTub, SinkFoodTub_1 and SinkFoodLiner; tests/e2e/_foodclip1553.mjs) */
+export const TOSS_FOOD_R = 0.088, TOSS_BODY_R = 0.26, TOSS_FOOD_GAP = 0.012
 /** the bins' half across (their lids', the sink's own size: blender/sink.py's LID_R), from a mouth's middle to its front */
 export const TOSS_BIN_HALF = 0.128
 /** the step out before the stand they wait at for whoever's at the bins (their own size, out from the stand) */
