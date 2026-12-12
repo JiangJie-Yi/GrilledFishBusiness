@@ -2122,10 +2122,6 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       C.from.copy(p.node.position); C.fromQ.copy(p.node.quaternion)
       footOf(p, C.foot)
     }
-    // (item 845: how many of the orders wait in their stores for him: he goes out to lend the floor a hand (GuestBar3D) only with none)
-    let queued = 0
-    for (const p of pieces.current) if (p.fetching && present(p)) queued++
-    HELPER_OUT.queued = queued
     // (not while he's off plating or at the charcoal, or out carrying for the floor: the orders wait till he's back at the board)
     // (item 1393: nor one off today, finishing up to go home, nor one not in at the board yet: they wait for him)
     if (T.phase === 'idle' && chefLive && PLATER_OUT.id !== FETCHER.id && HELPER_OUT.id !== FETCHER.id && ON_DUTY.in.has(FETCHER.id ?? '') && !crew.some((m) => m.id === FETCHER.id && m.off)) {
@@ -5424,7 +5420,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   // off today finishes what they're at and walks out)
   const crewWalks = useMemo(() => crewPlaces(crew).map(({ m, at, yaw, way, seat }, i, all) => (
     <CrewWalk key={m.id} id={m.id} role={m.role} at={at} yaw={yaw} way={way} seat={seat} round={m.role === 'chef' || m.role === 'sous'} off={!!m.off}
-      fetcher={m.role === 'chef' && !m.going && all.findIndex((x) => x.m.role === 'chef' && !x.m.going) === i}>
+      fetcher={m.role === 'chef' && !m.going && all.findIndex((x) => x.m.role === 'chef' && !x.m.going) === i}
+      helper={m.role === 'sous' && !m.going && all.findIndex((x) => x.m.role === 'sous' && !x.m.going) === i}>
       <BlobShadow r={0.17} /><StaffFigure id={m.id} role={m.role} look={m.look} seated={!!seat} />
     </CrewWalk>
   )), [crew])

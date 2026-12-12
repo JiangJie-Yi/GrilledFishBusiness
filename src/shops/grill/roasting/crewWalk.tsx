@@ -124,8 +124,9 @@ const OFF_SEAT_S = 0.15
 const STOOL_AFTER = 3.5
 
 /** `off` (item 1393): no longer wanted today, someone else on the list in their place (game/staff/handover): what they're at finished, then home */
-export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, off = false, children }: { id: string; role: Role; at: THREE.Vector3; yaw: number; way: THREE.Vector3[]; seat?: string; round?: boolean
-  fetcher?: boolean; off?: boolean; children: React.ReactNode }) {
+export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper, off = false, children }: { id: string; role: Role; at: THREE.Vector3; yaw: number; way: THREE.Vector3[]; seat?: string; round?: boolean
+  /** (item 1525) the one who lends the floor a hand (kitchenCrew's helperOf: the third cook): his place kept in HELPER_OUT */
+  fetcher?: boolean; helper?: boolean; off?: boolean; children: React.ReactNode }) {
   const g = useRef<THREE.Group>(null)
   const trip = useRef<{ way: THREE.Vector3[]; len: number; gone: number } | null>(null)
   /** (item 1409) the shadow under one with a seat, there only while they're on the floor */
@@ -528,7 +529,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, off = f
       path.current = null
       // (off fetching plates for the plating place: GuestBar3D walks them meanwhile; or out carrying for the floor, item 845)
       o.visible = PLATER_OUT.id !== id && HELPER_OUT.id !== id
-      if (fetcher) HELPER_OUT.atBoard = false
+      if (helper) HELPER_OUT.atBoard = false
       // (coming in as the shop opens: in at the front door, or down the stair through the staff door, each at their own moment; unseen
       // before it. Item 1117: each at their own time of the day's getting ready before it opens (game/shopState's comeInNow), unseen till
       // then (at home, or upstairs still); come while the time was skipped over, there at their place)
@@ -651,12 +652,13 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, off = f
       // (turned back to their work a frame at a time: home from the stores, they snapped round to it)
       o.rotation.y = turnToward(o.rotation.y, yaw, tick(dt))
       // (item 845: the second cook's place at the board and the way he faces it, in the world, for GuestBar3D to walk him out from and back
-      // to when he lends the floor a hand; and whether he's stood there now with no round on)
-      if (fetcher && o.parent) {
+      // to when he lends the floor a hand; and whether he's stood there now with no round on. Item 1525: the third cook's at the plating, he
+      // the one now; stood there, not out for plates, the rice or the coal (PLATER_OUT: hidden then))
+      if (helper && o.parent) {
         o.parent.localToWorld(HELPER_OUT.home.copy(placeOf()))
         HELPER_OUT.face.set(Math.sin(yaw), 0, Math.cos(yaw)).transformDirection(o.parent.matrixWorld)
         HELPER_OUT.homeSet = true
-        HELPER_OUT.atBoard = o.visible && CHEF_TRIP.phase === 'idle'
+        HELPER_OUT.atBoard = o.visible
       }
       return
     }

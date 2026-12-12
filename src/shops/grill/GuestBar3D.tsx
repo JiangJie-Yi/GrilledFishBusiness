@@ -144,7 +144,7 @@ import { murmur } from '@/game/kitchen/fireSound'
 import { crowdAmbience } from '@/shops/grill/sounds/fireAmbience'
 import { LINES } from '@/data/lines'
 import { looksOf, openRoom, penaltyOf, visitRoom } from '@/game/guests/restroom'
-import { HELP_AFTER, HELP_FILL, bowlRunGoes, bowlsBeforeFood, bowlsByServers, helperJobs, platerFree, sakeOverdue } from '@/game/kitchen/kitchenCrew'
+import { HELP_AFTER, HELP_FILL, RUNNER_AFTER, bowlRunGoes, bowlsBeforeFood, bowlsByServers, helperJobs, platerFree, sakeOverdue } from '@/game/kitchen/kitchenCrew'
 import { WARE, SEAT_LEFT, CHOPS_USED, CHOPS_OFF, CHOPS_LOOSE, SETTING_OFF, SEATS_UNCLEARED, FLOOR_CHECK, type PathCross, BOSS_BED, BASKETS } from './bar'
 import { drawCarried } from './guestbar/carried'
 import { BALL_SHEETS, BALLS_UP, BASKET_S, DISH_GRAB, DISH_S, PAIR_GRAB, PAIR_S, REST_GRAB, REST_S, ballsFor, basketOf, cabinetOvernight, chopsPlace, chopsWashS, onPlace,
@@ -343,6 +343,14 @@ const SACK_BOX = new THREE.Box3(), SACK_C = new THREE.Vector3(), SACK_P = new TH
 const WASH_DIP_S = 0.35
 /** (dev, item 670) how many of the kitchen's ways had no way round what's there, even squeezed past it, and went through the least of it */
 const KITCHEN_THROUGH = { n: 0 }
+/** (item 1525) how lately the third cook's own round must have found nothing wanting him (ms) for him to go out for the floor: it looks every
+ * half second */
+const SPARE_FRESH_MS = 1000
+/** (item 1525) the third cook's own round come to the odd jobs of his spare time, nothing of his own wanting him: noted (HELPER_OUT.spareAt,
+ * for the helper's round to send him out by); whether there's something to carry out he's to keep himself free for */
+const runnerHolds = () => { HELPER_OUT.spareAt = performance.now(); return HELPER_OUT.wanted }
+/** (item 1525) a dish left at its station to cook by itself come to its end (item 1006), for him to see to (no new function each frame) */
+const atItsEnd = (l: { t: number; of: number }) => l.t >= l.of - FINISH_S
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __kitchenThrough: KITCHEN_THROUGH })
 
 /** the counter itself (for the shops that don't draw their own): hinoki top, panelled dark front, a lip */
@@ -400,8 +408,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     /** the stocker, once one's hired (none: no one by the crates, and the fridges aren't filled from the back) */
     stocker?: { id: string; look: StaffLook; off?: boolean } | null
     /** (item 845) the second cook, with a third cook at the plating: out from his board to lend the floor a hand when what's plated, or a
-     * customer's bowls or tokkuri, have waited with both servers busy (none: no third cook, so he plates himself; or no servers) */
-    helper?: { id: string; look: StaffLook } | null
+     * customer's bowls or tokkuri, have waited with both servers busy (none: no third cook, so he plates himself; or no servers). Item 1525:
+     * the third cook, from his place at the plating when he's nothing of his own to do (kitchenCrew's helperOf); `role` his, for his figure */
+    helper?: { id: string; role: 'chef' | 'sous'; look: StaffLook } | null
     /** drawn this much bigger, all of it */
     scale?: number
     /** and moved by this (after scaling) */
@@ -6607,7 +6616,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     {
       const pl = platerRun.current
       // (the third cook at their place with nothing to do (the second cook doing it is Roasting's to tell: he may be off fetching))
-      if (plater?.role === 'sous') idleTick(plater.id, pl.phase === 'idle' && FIRE_TEND.want === null && !SHOP.leaving, dt)
+      if (plater?.role === 'sous') idleTick(plater.id, pl.phase === 'idle' && FIRE_TEND.want === null && !SHOP.leaving && HELPER_OUT.id !== plater.id, dt)
       // (item 1393: theirs who's come to it, this one's run done)
       if (pl.phase === 'idle' && platerNow?.id !== plater?.id) redraw()
       // (someone to keep the fire: the grill asks them rather than dropping the coals in itself)
@@ -6875,7 +6884,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (and not with the shop open till the third cook's in at his place (game/shopState's ON_DUTY: his walk in from the door done): sent off
         // from his place while he was still out at the door or on his way, which was where his mark was, and home to it, he went out to the
         // steps and jumped back (item 411))
-        if (pl.t > 0.5 && (!!plater || (ownerFree('plate') && !bossAway())) && platerFree(!!plater && FETCHER.id === plater.id, FETCHER.busy) && !(plater && open && !ON_DUTY.in.has(plater.id)) && !plater?.off) {
+        // (item 1525: nor while he's out carrying for the floor (GuestBar3D walks him as the helper): what's wanting him waits till he's back)
+        if (pl.t > 0.5 && (!!plater || (ownerFree('plate') && !bossAway())) && platerFree(!!plater && FETCHER.id === plater.id, FETCHER.busy) && !(plater && open && !ON_DUTY.in.has(plater.id)) && !plater?.off
+          && !(plater && HELPER_OUT.id === plater.id)) {
           pl.t = 0
           // (item 835: how long the oldest of each of his three jobs for those sat at the bar has been waited on (ms), -1 none he can take now)
           const tq = performance.now(), atBar = open && !SHOP.leaving && !!STATION_OBJ.group
@@ -7020,6 +7031,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             pl.phase = 'toRackLow'
             pl.t = 0
             away(true)
+          } else if (plater && aide?.id === plater.id && runnerHolds()) {
+            // (item 1525: nothing of his own wanting him, and something plated (or the bowls, a takeaway) waiting with the servers busy: he's
+            // the one to carry it out (the helper's round below sends him), the odd jobs of his spare time after)
           } else if (open && !SHOP.leaving && trayWants(ONIGIRI_TRAY.n, RICE.rice, RICE.kama)) {
             // (nothing else wanting and the rice cooked: to the rice-ball counter to shape rice balls onto its tray, up to its three (item
             // 129, the owner's, 2026-11-15: the third cook shaping them, seen))
@@ -9108,30 +9122,45 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         } else if (w.t >= 0.25) {
           w.t = 0
           if (board) { w.pos.copy(board); w.yaw = w.look = boardYaw() }
-          // (only from his board, no round of his own on and none waiting for him, the shop open and him on duty)
-          const free = open && !SHOP.leaving && !!board && helper?.id === aide.id && HELPER_OUT.atBoard && !FETCHER.busy && HELPER_OUT.queued === 0
-            && ON_DUTY.in.has(aide.id) && !ON_DUTY.out.has(aide.id)
-          const serversBusy = waiters.current.every((x, i) => i === H || !servers[i] || offToday(i) || (x.phase !== 'idle' && x.phase !== 'toWait'))
-          if (free) {
-            const out = (path: THREE.Vector3[], phase: WaiterPhase) => { HELPER_OUT.id = aide.id; go(path, phase) }
+          /** (item 1004: a takeaway packed, its customer waiting in the genkan for it, no one on the way with it, from the serving counter's
+           * front, as the servers take it: the oldest) */
+          const runnerBox = () => {
+            const mNow = minutesNow()
+            return takeoutWay && SERVE_COUNTER.out ? TAKEOUT.orders.filter(boxDue).sort((a, b) => (a.readyMin ?? mNow) - (b.readyMin ?? mNow))[0] : undefined
+          }
+          /** (item 845) what the helper goes out for, were he free (kitchenCrew's helperJobs). Item 1525: the third cook's, after his own wait
+           * (RUNNER_AFTER); the bowls filled only when they're the servers' (item 1098) and both are swamped; a tokkuri to pour, or the bowls
+           * with no server in, are his own round's */
+          const runnerJobs = (serversBusy: boolean) => {
             const ready = readySlot()
             const bowlsWait = !STATION_OBJ.group ? -1
               : passQ.current.reduce((m, b) => (b.server === undefined && guestSits(b.guest, b.seat) ? Math.max(m, b.wait) : m), -1)
             const sj = sakeJob.current
             const poured = sj && sj.server === undefined && sj.t >= POUR_TOTAL && guestSits(sj.guest, sj.seat)
-            // (item 1004: a takeaway packed, its customer waiting in the genkan for it, no one on the way with it, from the serving counter's
-            // front, as the servers take it: the oldest)
             const mNow = minutesNow()
-            const box = takeoutWay && SERVE_COUNTER.out ? TAKEOUT.orders.filter(boxDue).sort((a, b) => (a.readyMin ?? mNow) - (b.readyMin ?? mNow))[0] : undefined
-            const jobs = helperJobs({ free, serversBusy, foodWait: ready >= 0 ? firstFor.current[ready] : -1, bowlsWait,
+            const box = runnerBox()
+            return helperJobs({ free: true, serversBusy, foodWait: ready >= 0 ? firstFor.current[ready] : -1, bowlsWait,
               boxWait: box ? mNow - (box.readyMin ?? mNow) : -1,
-              // (item 1098: the servers' with both busy, as the third cook's were with him at a job of his own)
-              swampedBowls: !!STATION_OBJ.group && !bowlJob.current && BOWLS.want.length > 0
-                && (bowlsToServers() ? serversBusy && oldestWait('bowls') >= HELP_AFTER : platerSwamped('bowls', true)),
-              swampedSake: !!STATION_OBJ.group && !sj && SAKE.want.length > 0 && platerSwamped('sake', true),
-              pouredWait: poured ? minutesNow() - (SAKE_MIN.get(sj.guest) ?? minutesNow()) : -1,
+              // (item 1098: the servers' with both busy)
+              swampedBowls: !!STATION_OBJ.group && !bowlJob.current && BOWLS.want.length > 0 && bowlsToServers() && serversBusy && oldestWait('bowls') >= HELP_AFTER,
+              swampedSake: false,
+              pouredWait: poured ? mNow - (SAKE_MIN.get(sj.guest) ?? mNow) : -1,
               // (item 1029: how long they've waited, for which goes first)
-              fillWait: oldestWait('bowls'), pourWait: oldestWait('sake') })
+              fillWait: oldestWait('bowls'), pourWait: oldestWait('sake'), after: RUNNER_AFTER })
+          }
+          // (only from his board, no round of his own on and none waiting for him, the shop open and him on duty)
+          // (item 1525: the third cook, from his place at the plating, nothing of his own wanting him (his round last found none, just now)
+          // and none begun)
+          const free = open && !SHOP.leaving && !!board && helper?.id === aide.id && HELPER_OUT.atBoard && platerRun.current.phase === 'idle'
+            && performance.now() - HELPER_OUT.spareAt < SPARE_FRESH_MS && ON_DUTY.in.has(aide.id) && !ON_DUTY.out.has(aide.id)
+          const serversBusy = waiters.current.every((x, i) => i === H || !servers[i] || offToday(i) || (x.phase !== 'idle' && x.phase !== 'toWait'))
+          // (item 1525: what he'd take were he free, for his round to hold the odd jobs of his spare time for it)
+          HELPER_OUT.wanted = open && !SHOP.leaving && helper?.id === aide.id && runnerJobs(serversBusy).length > 0
+          if (free) {
+            const out = (path: THREE.Vector3[], phase: WaiterPhase) => { HELPER_OUT.id = aide.id; go(path, phase) }
+            const ready = readySlot()
+            const box = runnerBox()
+            const jobs = runnerJobs(serversBusy)
             for (const job of jobs) {
               // (a takeaway: out by the gate nearest the till (the first), as a server takes one, and handed over or set on the stand)
               if (job === 'box' && box && SERVE_COUNTER.out) {
@@ -9481,9 +9510,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             }
           }
         }
-      } else if (w.phase === 'fetch' && wi === H && HELPER_OUT.queued > 0) {
+      } else if (w.phase === 'fetch' && wi === H && ((FIRE_TEND.want && !FIRE_TEND.done) || KITCHEN.left.some(atItsEnd))) {
         // (item 845: an order come in for the second cook on his way over for a plate, his hands still empty: back to his board for it, the
-        // plate left for the servers (his own orders waited on him for nearly half his time out, tests/e2e/_helper845.mjs))
+        // plate left for the servers (his own orders waited on him for nearly half his time out, tests/e2e/_helper845.mjs). Item 1525: the
+        // third cook's, the fire calling or a dish at its station at its end, what won't wait)
         w.slot = undefined
         w.seat = -1
         go(kitchenRoute(homeOf(wi).at, w.pos), 'back')
@@ -13035,7 +13065,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (o) { KITCHEN_FOLK.add(o); FIGURES.set(o, 'other'); o.userData.staffId = aide.id }
         }} scale={STAFF_SCALE} visible={false}>
           <BlobShadow r={0.17} />
-          <StaffFigure id={aide.id} role="chef" look={aide.look} tray />
+          <StaffFigure id={aide.id} role={aide.role} look={aide.look} tray />
         </group>
       )}
       {/* (item 767: each one a component of its own (Customer), given what it shows, drawn again only as that changes) */}
