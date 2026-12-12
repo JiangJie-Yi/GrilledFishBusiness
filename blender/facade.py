@@ -25,7 +25,9 @@ its own (blender/fishroof.py) clear of the eave's end boards.
 - "FacadeEaveTiles", "FacadeRoundEnds": along the edge, the flat end tiles (軒平瓦) in a band with their scroll, and a round end tile (軒丸瓦)
   at every roll.
 - "FacadeGable", "FacadeGableTrim", "FacadeGegyo": the swept-up eave's front: its curved bargeboard (唐破風板) with a pale trim along its top, a
-  little ridge plate (鬼板) on its crown and the hanging ornament (懸魚) under it. "FacadeVerge": the eave's two ends, a board down each.
+  little ridge plate (鬼板) on its crown and the hanging ornament (懸魚) under it. "FacadeVerge": the eave's two ends, a board down each
+  over the boards' cut ends (破風板), its top under the tiles. "FacadeRoofSleeves": the verge tiles (袖瓦) the tiles' rows end in either side,
+  a course each, a bead along the end as high as the rolls, its sleeve turned down over the end board's top (item 1593).
 - "FacadeFrame": the band of the menu boards on the wall over the eave: its foot rail over the roof's back (雨押さえ), the stiles between the
   boards' bays, its top rail and the coping (笠木) on it.
 
@@ -579,6 +581,7 @@ LAP = 0.012                                         # each course's lower edge l
 xs = [EAVE_X[0] + (i + PROF_U[j]) * TW for i in range(NT) for j in range(4)] + [EAVE_X[1]]
 hs = [PROF_H[j] for i in range(NT) for j in range(4)] + [PROF_H[0]]
 zs = [z0 + (z1 - z0) * c / NC for c in range(NC + 1)]
+X0 = EAVE_X[0]                                      # where the columns are set out from: a tile's trough's side on the eave's south end
 
 
 def board_top(x, z):
@@ -648,6 +651,8 @@ keep(mesh_obj("FacadeTileRoof", bm), M["tileshape"])
 bm = bmesh.new()
 uvl = bm.loops.layers.uv.new()
 ex = [EAVE_X[0] + k * TW / 2 for k in range(2 * NT + 1)]
+# (its ends 2 mm in from the boards' ends, under the verge tiles (item 1593): they were in the plane of the boards' ends, coplanar-audit)
+ex[0], ex[-1] = EAVE_X[0] + 0.002, EAVE_X[1] - 0.002
 zf0, zf1 = z1 - 0.004, z1 + 0.022
 band = []
 for x in ex:
@@ -668,8 +673,13 @@ keep(mesh_obj("FacadeEaveTiles", bm), M["eavetiles"])
 bm = bmesh.new()
 uvl = bm.loops.layers.uv.new()
 RR, SEG = 0.024, 12
+# (the verge tiles either side (item 1593, below): their bead's outside, its half width; a roll whose crest is under one (nearer an end than
+# that) has no round end of its own, as a sleeve tile's roll is its own)
+SLEEVE_R = 0.018
 for i in range(NT):
     x = EAVE_X[0] + (i + 0.84) * TW
+    if min(abs(x - EAVE_X[0]), abs(x - EAVE_X[1])) < SLEEVE_R:
+        continue
     cy = board_top(x, z1) + 0.026
     rings = [[bm.verts.new(P(x + RR * math.cos(2 * math.pi * k / SEG), cy + RR * math.sin(2 * math.pi * k / SEG), zz)) for k in range(SEG)]
              for zz in (z1 - 0.05, z1 + 0.03)]
@@ -766,16 +776,104 @@ for k in range(6):
 bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 keep(mesh_obj("FacadeGegyo", bm), M["gold"])
 # (the eave's two ends: a board down each (けらば), so it's seen to have a thickness from the side)
+# (item 1593, the owner's 「兩側不用木頭包住瓦楞」 over its end: the board stood 5 cm over the boards, the tiles' rows' ends behind it, wood
+# where a roof has tile. Now it's the end board a roof has there (破風板), over the boards' cut ends, its top 8 mm under them; the tiles'
+# rows end in verge tiles (袖瓦), each course's sleeve turned down over the board's top as a roof's are)
+# (its back from 1 mm behind the boards' back end: it was in the plane of it, scripts/coplanar-audit.mjs)
+VERGE_TOP = -0.008
 ends = []
 for x0_, x1_ in ((EAVE_X[0] - 0.014, EAVE_X[0] + 0.004), (EAVE_X[1] - 0.004, EAVE_X[1] + 0.014)):
     corners = []
-    for zz in (z0, z1 + 0.024):
+    for zz in (z0 - 0.0015, z1 + 0.024):
         for lohi in ("lo", "hi"):
             for xx in (x0_, x1_):
-                yy = (board_top(xx, min(zz, z1)) - ROOF_T - 0.02) if lohi == "lo" else (board_top(xx, min(zz, z1)) + 0.05)
+                yy = (board_top(xx, min(zz, z1)) - ROOF_T - 0.02) if lohi == "lo" else (board_top(xx, min(zz, z1)) + VERGE_TOP)
                 corners.append((xx, yy, zz))
     ends.append({"corners": corners, "grain": "z"})
 keep(box_obj("FacadeVerge", ends, "z"), M["rafter"])
+
+# (the verge tiles (袖瓦, item 1593): along each end a course of them to each of the tiles' courses, lapped as they are, the last on out to
+# the end tiles' faces. Each a rounded bead along the end as high as the rolls (2 mm over their crests), as wide as one, in the rolls' part
+# of the tiles' picture (smooth), its outside turned down outside the end board (its sleeve, 垂れ), 4 mm proud of it and 11 mm down over
+# its top; its inside seated on the tiles, down into the boards. Where a roll's crest is under it (nearer the end than its half width) it
+# takes in that roll to its foot: no roll's open end at the eave. Each its own closed block, the boards' and the end board's ends inside it:
+# nothing hollow seen from the side or the street. (Not a flat block over the rows' ends: one 4.6 cm over the boards and 5.8 cm in over the
+# tiles, plain grey, read as a dark kerb along each end, the board taken away put back)
+SLEEVE_T, SLEEVE_BACK, SLEEVE_FOOT, SLEEVE_SEAT = 0.002, 0.003, -0.019, -0.003
+SLEEVE_CREST = PROF_H[3] + SLEEVE_T
+for e_ in EAVE_X:
+    # (the sleeves stand straight up off the boards as the tiles do there: the swept-up eave's sides don't reach the ends)
+    assert abs(board_top(e_ + 1e-4, z1) - board_top(e_ - 1e-4, z1)) < 1e-9, e_
+bm = bmesh.new()
+uvl = bm.loops.layers.uv.new()
+sleeve_smooth = []
+
+
+def sleeve_reach(side):
+    """how far in from the end the bead reaches: its half width, or to the foot of a roll whose crest is under it"""
+    e = EAVE_X[0] if side < 0 else EAVE_X[1]
+    i = round((e - X0) / TW - PROF_U[3])
+    crest = X0 + (i + PROF_U[3]) * TW
+    if abs(crest - e) >= SLEEVE_R:
+        return SLEEVE_R
+    foot = X0 + (i + (PROF_U[2] if side > 0 else 1.0)) * TW
+    return max(SLEEVE_R, abs(e - foot))
+
+
+def sleeve_course(side, c, za, zb, rise_a, rise_b):
+    """course c's verge tile from za down to zb, its top risen rise_a and rise_b over the boards there (the tiles' courses' rise, each
+    lower edge lapped up over the next); `side` -1 the south end, 1 the north"""
+    e = EAVE_X[0] if side < 0 else EAVE_X[1]
+    reach = sleeve_reach(side)
+    # (its cross-section, (out from the end, over the boards' top, on the bead?): the seat out from the bead's inside, the inside down into
+    # the boards' end, the sleeve's foot, its outside up, the bead over (a quarter round out, a quarter ellipse in) to its inside's foot)
+    prof = [(-reach, SLEEVE_SEAT, False), (-SLEEVE_BACK, SLEEVE_SEAT, False), (-SLEEVE_BACK, SLEEVE_FOOT, False), (SLEEVE_R, SLEEVE_FOOT, False)]
+    for k in range(7):
+        a_ = math.pi / 2 * k / 3
+        prof.append(((SLEEVE_R if k <= 3 else reach) * math.cos(a_), SLEEVE_CREST - SLEEVE_R * (1 - math.sin(a_)), True))
+    col = math.floor((e - X0) / TW)
+
+    def cu(d):
+        """across the picture's roll (crest 0.84, feet 0.70 and 0.98) for a point d out from the end on the bead"""
+        return PROF_U[3] + side * 0.14 * d / (SLEEVE_R if d >= 0 else reach)
+    ring = []
+    for zz, rise in ((za, rise_a), (zb, rise_b)):
+        ring.append([bm.verts.new(P(e + side * d, board_top(e, zz) + y + (rise if up else 0.0), zz)) for d, y, up in prof])
+    ra, rb = ring
+    n = len(prof)
+    for k in range(n):
+        k2 = (k + 1) % n
+        f = bm.faces.new((ra[k], ra[k2], rb[k2], rb[k]))
+        for lp, j in zip(f.loops, (k, k2, k2, k)):
+            d, y, up = prof[j]
+            # (on the bead the roll's part of the picture; the outside down, the hidden faces, the troughs' plain grey)
+            uu = cu(d) if 4 <= k <= 9 else (0.30 + (0.1 if up else 0.0))
+            lp[uvl].uv = ((col + uu) / 8, 1 - (-lp.vert.co.y - z0) / (z1 - z0))
+        if 4 <= k <= 9:
+            sleeve_smooth.append(f)
+    # (its ends, each in three: the bead's inside with the seat, the sleeve, the bead's outside; none a fan)
+    for r in (ra, rb):
+        for idx in ((0, 1, 7, 8, 9, 10), (1, 2, 3, 4), (1, 4, 5, 6, 7)):
+            f = bm.faces.new([r[j] for j in idx])
+            for lp, j in zip(f.loops, idx):
+                d, y, up = prof[j]
+                lp[uvl].uv = ((col + (cu(d) if up else 0.35)) / 8, 1 - (c + 0.98) / NC)
+
+
+# (each course from 1.5 mm past the tiles' course's top to 1 mm past its lower edge, its end before the tiles' lap there, not in its plane;
+# the first from 1 mm behind the boards' back end, not in the plane of their end, the end board's or the wall's: scripts/coplanar-audit.mjs;
+# its top rising as the tiles' do over their course, the last on at that slope out over the end tiles)
+for side in (-1, 1):
+    for c in range(NC):
+        za = z0 - 0.001 if c == 0 else zs[c] + 0.0015
+        zb = z1 + 0.026 if c == NC - 1 else zs[c + 1] + 0.001
+        sleeve_course(side, c, za, zb, *(LAP * (zz - zs[c]) / (zs[c + 1] - zs[c]) for zz in (za, zb)))
+bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+bm.faces.index_update()
+sleeve_smooth = [f.index for f in sleeve_smooth]
+sleeves_o = keep(mesh_obj("FacadeRoofSleeves", bm), M["tileshape"])
+for i in sleeve_smooth:
+    sleeves_o.data.polygons[i].use_smooth = True
 
 # (item 1590: the lanterns' bar (FacadeBar), on two short arms out from the beam, taken away with the red and the grill's lanterns that hung
 # from it: the fish lantern either side of the doorway has its own arm, the game's)
