@@ -218,6 +218,16 @@ const ARM = 0.42
 const ARM_MOST = 0.66
 const TIP_IN = (CHOP_LEN - CHOP_GRIP) * 0.93
 const LEAN_MAX = 0.32
+/** (item 1565) as far as they lean in for their chopsticks on the rest, taking them up or laying them down. The rest lies further from them
+ * than ARM_MOST, and no length of stick helps the hand there as it does a bite: stopped at ARM_MOST (and LEAN_MAX, only while there was food
+ * before them), a hand closed on the pair some 22 cm off it (47 at most) and let go of it 16 cm off (50 when they'd done eating and didn't lean
+ * at all, 59 at most), and the pair flew the rest of the way between the hand and the rest. Leaning in further, and the hand all the way to
+ * them past ARM_MOST for the moment it's there */
+const LEAN_CHOP = 0.5
+/** (item 1565) how far into its way out to the pair (a take's, a put's) the hand's there over it, to settle a moment before it closes on it or
+ * lets it go: arriving only just as it did, the hand (after its place at 24 a second) was still 5 to 9 cm higher than its place over the
+ * sticks as it closed on them or let them go (some 4.5 in a child's), and they rose up into it from the rest or dropped down out of it */
+const CH_SETTLE = 0.82
 /**
  * (item 1356) a reach over the till's counter to a place on it (reachAt: their note onto the change tray and their change up off it, their
  * card to the reader): the hand up first and then in over the counter's edge (down: out first, then down), as far as the place is, up to
@@ -1793,8 +1803,10 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
       + TILL_RISE * tillRise.current + mx.rise
     // (item 1134: stood, their weight from one foot to the other now and then)
     b.rotation.z = walk * Math.sin(ph) * 0.07 + (sk > 0.01 ? weightOn(t, id) * WEIGHT_SWAY * sk : 0)
-    // (leaning in to reach their plate, if it's further than the arm goes (below))
-    eatLean.current += ((eating && !walking ? leanWant.current : 0) - eatLean.current) * follow(dt, 4)
+    // (leaning in to reach their plate, if it's further than the arm goes (below); item 1565: and in for their chopsticks on the rest as they
+    // take them up or lay them down, done eating or not (laid down when they'd done, they'd not leaned at all), and quicker: in over them by
+    // the time the hand's there)
+    eatLean.current += (((eating || chopMove) && !walking ? leanWant.current : 0) - eatLean.current) * follow(dt, chopMove ? 9 : 4)
     // (item 1134: and a little bow of thanks, when asked (a takeaway's bag in hand): down, a beat, up)
     const thanks = thanksLean(bow?.() ?? 0)
     b.rotation.x = walk * 0.08 + eatLean.current + phoneLean.current + thanks + (stoop?.() ?? 0) + mx.lean
@@ -1979,15 +1991,18 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
       // to wherever it's going next (a put); the left on the bar's edge meanwhile while there's food, as it is while they eat)
       if (chopMove && pm) {
         const p = chopPart(hold, CH_PART)
+        // (there a moment before it closes on them or lets them go (CH_SETTLE), turned to them by then)
+        if (p.part === 'reach') p.e = Math.min(1, p.e / CH_SETTLE)
         // (setting out: from where the hand was as the take or the put began, as it was turned)
         if (chopSet.beat !== hold.beat) { chopSet.beat = hold.beat; chopSet.from.copy(L.position); chopSet.turn = L.rotation.x; chopSet.lie = false }
         fig.body.updateWorldMatrix(true, false)
         fig.body.worldToLocal(gripOf(pm, CH_OVER))
         CH_OVER.y += GRASP_OVER
-        // (as far as the arm goes; past that they lean in for them, as for a bite, while the hand's out there)
+        // (past where the arm goes they lean in for them, as for a bite, but further (LEAN_CHOP), while the hand's out there, and back up as it
+        // comes away (done eating too: they'd stayed leaned in till the put was over); and the hand on them however far that leaves them: not
+        // stopped short at ARM_MOST, with the pair put into it or taken out of it from there)
         const d = CH_OVER.distanceTo(SHOULDER_R)
-        if (p.part === 'reach' || p.e < 0.5) leanWant.current = Math.min(LEAN_MAX, Math.max(0, (d - ARM) * 1.2))
-        if (d > ARM_MOST) CH_OVER.sub(SHOULDER_R).setLength(ARM_MOST).add(SHOULDER_R)
+        leanWant.current = p.part === 'reach' || p.e < 0.5 ? Math.min(LEAN_CHOP, Math.max(0, (d - ARM) * 1.2)) : 0
         // (out over the bar's front edge, not in under it, as a sip's hand goes: the bar's top in their frame)
         const clear = walking || ground || seat !== SEAT ? -9 : (BAR_TOP - (lifted.current ?? seat)) / (fit * spec.size) + SIP_CLEAR
         const taking = hold.beat === 'take'
