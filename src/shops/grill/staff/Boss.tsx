@@ -39,7 +39,8 @@ import { TILL_MIND, counterSeat, overTill, seatTaken, tillMindOver, tillSeatFor,
 import { sideOver, sideUp, type CounterSeat } from '@/game/staff/counterCrew'
 import { PEOPLE_SCALE } from '@/shops/grill/guestbar/fixedSizes'
 import { dormDoing } from '@/game/staff/dormLife'
-import { businessDay, weatherOf } from '@/game/world/weather'
+import { businessDay } from '@/game/world/weather'
+import { SAURY_MONTHS, skyTomorrow } from '@/game/staff/bossPhone'
 import { riceErrandDue, riceSayNow } from '@/game/kitchen/rice'
 import { livingUpstairs, upFutonOf } from '@/game/staff/bossBedUp'
 import { BOSS_BODY, bossWorn, layBeat, riseBeat, sleepsDown, wakesUp, shaken, shakenAwake, sleepsAgain, relieBeat, RISE_S, changeS, nightwearAt, tieBeat, tieS,
@@ -78,6 +79,7 @@ import { askedBy, COUNTER_CREW, COUNTER_REST, COUNTER_WHO, PAYING, STOOL_HANDS }
 import { BAG_OVER, bagOf } from '@/shops/grill/till/bagOver'
 import { onPhone } from '@/shops/grill/till/phoneState'
 import { ownerLook } from './closedTalk'
+import { easeBossPhone, flickBossPhone, makeBossPhone, openBossPhone, paintBossPhone } from './bossPhone'
 import { heardAt } from '@/game/staff/crewMood'
 import { crewPace, holdFor, typedMs } from '@/game/world/speechPace'
 import { Typed } from '@/ui/kit/Typed'
@@ -1461,14 +1463,15 @@ const DAY_M = 24 * 60, WORKED_M = 6 * 60, JUST_OPENED_M = 45
  * "quiet out there" (RAIN_NOW.k, 0 to 1: under a tenth, no more than the last few drops) */
 const RICE_BALL = 'Onigiri', DRY_BELOW = 0.1
 /** (item 1516) the mackerel's food (its special said only with it on the menu); how long after customers were last in he'll speak of the
- * night's takings (through the next day, not a night skipped); the saury's months */
-const MACKEREL = 'Mackerel', SOLD_LAST_M = DAY_M + 6 * 60, SAURY_MONTHS = [8, 9, 10]
+ * night's takings (through the next day, not a night skipped). (The saury's months, and the tomorrow he speaks of: game/staff/bossPhone's,
+ * the same his phone's apps show (item 1541)) */
+const MACKEREL = 'Mackerel', SOLD_LAST_M = DAY_M + 6 * 60
 /** (item 1580) how lately the plater's walker must have been free to take him out on his rice (GuestBar3D's RICE_ERRAND.ableAt), ms */
 const RICE_ABLE_MS = 1000
 function bossNow(open: boolean, tw: TalkWas): BossNow {
   const ck = getClock(), sky = skyAt(ck.minute), abs = ck.day * DAY_M + ck.minute, guests = SEATS_TAKEN.size > 0, door = getLights().door
   const worked = abs - tw.lastOpen < WORKED_M
-  const next = weatherOf(businessDay(ck.day, ck.minute) + 1).sky, month = dateAt(ck).getMonth() + 1
+  const next = skyTomorrow(ck), month = dateAt(ck).getMonth() + 1
   let crew = false
   for (const r of FIGURES.values()) if (r !== 'owner') { crew = true; break }
   return {
@@ -1490,44 +1493,20 @@ function bossNow(open: boolean, tw: TalkWas): BossNow {
 /** the drink in his hand: its foot a little under his fist, a touch forward of it (the body's frame); and a scratch vector for the hand */
 const DRINK_IN_PALM = new THREE.Vector3(0, -0.05, 0.015)
 /**
- * His phone (item 475, the owner's 「老闆也會滑手機，有生活感」): a dark slab in his right hand before his chest, its screen tipped up to his eyes,
- * lit (unlit: no lamp added); on it a feed of posts that goes up a post at each flick of his thumb. In the scene from the first, hidden: its
- * programs made with the rest at loading (warmLater), so put away it isn't drawn. In the body's units, as the bowl is
+ * His phone (item 475, the owner's 「老闆也會滑手機，有生活感」): in his right hand before his chest, its screen tipped up to his eyes, lit of
+ * itself. (Item 1541: the customers' phone, its case red, the app he reads out from on its screen: ./bossPhone.) In the scene from the first,
+ * hidden: its programs made with the rest at loading (bossPhone's warmLater), so put away it isn't drawn. In the body's units, as the bowl is
  */
-const PHONE_W = 0.08, PHONE_H = 0.15, PHONE_D = 0.012
-const PHONE_BODY_GEO = new THREE.BoxGeometry(PHONE_W, PHONE_H, PHONE_D)
-const PHONE_SCREEN_GEO = new THREE.PlaneGeometry(PHONE_W * 0.86, PHONE_H * 0.86)
-// (its case the shop's stamp red, so from before him (its back's what's seen) it reads as a phone against his white coat; the camera's square
-// up in a back corner, dark)
-const PHONE_BODY_MAT = new THREE.MeshToonMaterial({ color: '#c8432b' })
-const PHONE_LENS_GEO = new THREE.BoxGeometry(0.022, 0.022, 0.003)
-const PHONE_LENS_MAT = new THREE.MeshToonMaterial({ color: '#26262b' })
-/** the feed: rounded posts down a tall picture, each a picture's block and two lines of text under it, in the app's own colours; shown a
- * screen's height of it at a time, moved up as he flicks */
-const PHONE_FEED = (() => {
-  if (typeof document === 'undefined') return null
-  const W = 64, H = 512, c = document.createElement('canvas')
-  c.width = W; c.height = H
-  const g = c.getContext('2d')!
-  g.fillStyle = '#f4f1ea'; g.fillRect(0, 0, W, H)
-  const tones = ['#e8a87c', '#7fb3d5', '#a3d39c', '#f6c85f', '#c39bd3', '#f28b82', '#9ad0c2', '#f7b267']
-  for (let y = 4, k = 0; y < H - 4; y += 64, k++) {
-    g.fillStyle = '#ffffff'; g.fillRect(3, y, W - 6, 58)
-    g.fillStyle = tones[k % tones.length]; g.fillRect(6, y + 3, W - 12, 34)
-    g.fillStyle = '#b9b3a6'; g.fillRect(6, y + 41, W - 20, 4); g.fillRect(6, y + 49, W - 32, 4)
-  }
-  const t = new THREE.CanvasTexture(c)
-  t.colorSpace = THREE.SRGBColorSpace
-  t.wrapT = THREE.RepeatWrapping
-  t.repeat.set(1, 0.25)
-  return t
-})()
-const PHONE_SCREEN_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', map: PHONE_FEED })
-if (typeof document !== 'undefined') { const g = new THREE.Group(); g.add(new THREE.Mesh(PHONE_BODY_GEO, PHONE_BODY_MAT), new THREE.Mesh(PHONE_SCREEN_GEO, PHONE_SCREEN_MAT), new THREE.Mesh(PHONE_LENS_GEO, PHONE_LENS_MAT)); warmLater(g) }
-/** where it sits in his palm (lifted off it along the screen's face toward him: the hand behind it, not through the screen), and how far it's
- * tipped back to face him (turned half round first: he faces the body's +z, the screen its own +z) */
-const PHONE_IN_PALM = new THREE.Vector3(0, 0.06, -0.04)
-const PHONE_TIP = -0.55
+/** his one phone (shared by whatever draws him: one of him) */
+let BOSS_PHONE: THREE.Group | null = null
+const bossPhone = () => (BOSS_PHONE ??= makeBossPhone())
+/** where its middle sits from his palm (lifted off it toward him along the screen's face: the hand behind it, not through the screen), and how
+ * far it's tipped back to face him (he faces the body's +z, the screen its own -z: item 1541's phone, its back where the old one's was, its foot
+ * at the old one's, its top up a little past where that one's was) */
+const PHONE_IN_PALM = new THREE.Vector3(0, 0.0656, -0.0348)
+const PHONE_TIP = 0.55
+/** (item 1541) how long he looks at the top of the page before he flicks on down it, seconds: past the moment he reads it out (3.2 s in) */
+const PHONE_READ = 3.6
 /**
  * (item 1238, the owner's 「閉店時，有人物在店內時，應該要找事做。」) his order book: the shop shut, the day's buying and the night's takings gone
  * over in it (game/staff/bossChores' shutAct), held open in his left hand before his chest, its page tipped up to his eyes, a pen in his right
@@ -1923,9 +1902,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   // (a drink he's been handed, in his hand while he drinks it)
   const [drinkId, setDrinkId] = useState<DrinkId | null>(null)
   const drinkRef = useRef<THREE.Group>(null)
-  // (his phone (item 475): where its feed's got to, and when he last flicked it)
+  // (his phone (item 475): when he last flicked it; item 1541: what he'll read out off it this time he has it out, chosen as he takes it out
+  // (its app up on it from then), and when he took it out)
   const phoneRef = useRef<THREE.Group>(null)
-  const feed = useRef<{ at: number; flick: number; face: CrewFace; faceTill: number; on: boolean }>({ at: 0, flick: 0, face: 'happy', faceTill: 0, on: false })
+  const feed = useRef<{ flick: number; face: CrewFace; faceTill: number; on: boolean; line: ReturnType<typeof phoneLine> | null; from: number }>({
+    flick: 0, face: 'happy', faceTill: 0, on: false, line: null, from: 0 })
   // (his order book (item 1238): it and his pen; whether it's out, when he last said something off it; whether his staff are in, looked at
   // twice a second)
   const bookRef = useRef<THREE.Group>(null)
@@ -4622,8 +4603,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       if (!kept) turnTo(s, chatTo ?? turnFor, dt, chatTo !== null ? 4 : onPhone || act === 'look' ? 3.5 : 5)
       // (not while two cats fight outside (item 1208): his ear on them, not what's on it; item 1264: nor while he's having a word with one of
       // his staff)
+      // (item 1541: the line chosen as he took it out, its app on the screen since)
       if (onPhone && s.t > 3.2 && s.t - dt <= 3.2 && !CAT_FIGHT.on && performance.now() > OWNER_CHAT.until) {
-        const l = phoneLine(Math.random(), bossNow(false, talkWas.current), saidLast.current.phone)
+        const l = (feed.current.line ??= phoneLine(Math.random(), bossNow(false, talkWas.current), saidLast.current.phone))
         saidLast.current.phone = l.zh
         OWNER_CHAT.selfAt = performance.now()
         setSay({ text: lineIn(l, lang), key: Date.now() })
@@ -5322,20 +5304,28 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         dr.rotation.x = -up * 0.95
       }
     }
-    // (his phone in his right palm, tipped up to his eyes; a flick every second or so, the feed up a post, eased (item 475))
+    // (his phone in his right palm, tipped up to his eyes; a flick every second or so, the page on down it, eased (item 475). Item 1541: as he
+    // takes it out, what he'll read out off it chosen (bossNow as it is then), its app painted on it (again only as its clock's minute turns,
+    // the day or the language changes), at its top (what he reads out is there); his thumb still till he's read it out (a moment into it), then
+    // on down the page; put away, chosen afresh next time)
     if (phoneRef.current) {
-      const ph = phoneRef.current
-      ph.visible = feed.current.on = act === 'phone'
-      if (act === 'phone') {
-        if (T - feed.current.flick > 1.1 + (Math.sin(T * 3.7) + 1) * 0.6) { feed.current.flick = T; feed.current.at += 0.125 }
-        if (PHONE_FEED && feed.current.at > 1 && PHONE_FEED.offset.y > 1) { feed.current.at -= 1; PHONE_FEED.offset.y -= 1 }
-        if (PHONE_FEED) PHONE_FEED.offset.y += (feed.current.at - PHONE_FEED.offset.y) * Math.min(1, dt * 9)
+      const ph = phoneRef.current, on = act === 'phone'
+      if (on && !feed.current.on) {
+        feed.current.line ??= phoneLine(Math.random(), bossNow(false, talkWas.current), saidLast.current.phone)
+        feed.current.from = T
+        openBossPhone()
+      } else if (!on) feed.current.line = null
+      ph.visible = feed.current.on = on
+      if (on) {
+        if (feed.current.line) paintBossPhone(feed.current.line.app, getClock(), lang)
+        if (T - feed.current.from > PHONE_READ && T - feed.current.flick > 1.1 + (Math.sin(T * 3.7) + 1) * 0.6) { feed.current.flick = T; flickBossPhone() }
+        easeBossPhone(dt)
         if (parts.handR && ph.parent) {
           parts.handR.updateWorldMatrix(true, false)
           palm.current ??= drawnCentre(root, parts.handR)
           ph.position.copy(ph.parent.worldToLocal(parts.handR.localToWorld(HAND_AT.copy(palm.current)))).add(PHONE_IN_PALM)
         } else ph.position.copy(hand).add(PHONE_IN_PALM)
-        ph.rotation.set(PHONE_TIP, Math.PI, 0, 'YXZ')
+        ph.rotation.set(PHONE_TIP, 0, 0)
       }
     }
     // (item 1238: his order book on his left palm, its page tipped up to his eyes; the pen in his right, its tip down at the page)
@@ -5702,9 +5692,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         )}
         <group ref={drinkRef} name="boss-drink-held" visible={false}>{drinkId && <DrinkBottle id={drinkId} wet />}</group>
         <group ref={phoneRef} name="boss-phone" visible={false}>
-          <mesh geometry={PHONE_BODY_GEO} material={PHONE_BODY_MAT} />
-          <mesh geometry={PHONE_SCREEN_GEO} material={PHONE_SCREEN_MAT} position-z={PHONE_D / 2 + 0.0008} />
-          <mesh geometry={PHONE_LENS_GEO} material={PHONE_LENS_MAT} position={[PHONE_W / 2 - 0.02, PHONE_H / 2 - 0.02, -PHONE_D / 2 - 0.0015]} />
+          <primitive object={bossPhone()} />
         </group>
         <group ref={bookRef} name="boss-book" visible={false}>
           <mesh geometry={BOOK_COVER_GEO} material={BOOK_COVER_MAT} raycast={NO_RAY} />

@@ -1,0 +1,97 @@
+/* The kitchen's tickets (item 1539), opened by a click on the order printer or a ticket on its rail (ui/panels/KitchenTickets): each as its
+   paper reads, hung from the rail's lip, its foot torn off the roll; the one clicked on lifted, those all out struck through */
+.kitchen-tickets-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  background: rgb(20 12 6 / 0.35);
+}
+.kitchen-tickets {
+  --slip: 164px;
+  display: flex;
+  flex-direction: column;
+  width: min(940px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  overflow: hidden;
+  background: rgb(251 246 234 / 0.97);
+  border: 3px solid #5a3d28;
+  border-radius: 10px;
+  color: #2a1a10;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+  font-size: 15px;
+  white-space: nowrap;
+}
+/* (English dish names run long: wider paper) */
+html[lang='en'] .kitchen-tickets { --slip: 232px; }
+.kitchen-tickets > header {
+  --icon-cut: #5a3d28;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  background: var(--wood-bar);
+  color: #f6e8cc;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.kitchen-tickets > header > span:first-child { display: inline-flex; align-items: center; gap: 8px; }
+.kitchen-tickets > header .kt-count { margin-right: auto; padding: 1px 9px; border-radius: 999px; background: rgb(0 0 0 / 0.25); font-size: 13px; letter-spacing: 0.02em; }
+/* the rail: a steel lip the tickets hang from, the oldest at the left */
+.kitchen-tickets .kt-rail {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, var(--slip));
+  justify-content: center;
+  gap: 18px 14px;
+  margin: 0;
+  padding: 18px 16px 14px;
+  list-style: none;
+  overflow-y: auto;
+  min-height: 150px;
+}
+.kitchen-tickets .kt-slip { position: relative; padding-top: 7px; filter: drop-shadow(0 2px 2px rgb(40 24 10 / 0.28)); }
+.kitchen-tickets .kt-slip::before {
+  content: '';
+  position: absolute;
+  inset: 0 -7px auto;
+  height: 11px;
+  border-radius: 3px;
+  background: linear-gradient(#e8ebee, #a9b0b6 55%, #7d858c);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.4) inset;
+  z-index: 1;
+}
+.kitchen-tickets .kt-slip.is-focus { transform: translateY(-4px); filter: drop-shadow(0 6px 6px rgb(40 24 10 / 0.35)); }
+/* the paper: thermal roll, its foot a torn zig-zag */
+.kitchen-tickets .kt-paper {
+  --tear: 7px;
+  padding: 10px 11px calc(var(--tear) + 8px);
+  background: #fdfbf4;
+  color: #26201a;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 10px 100%;
+}
+.kitchen-tickets .kt-slip.is-focus .kt-paper { background: #fff8e2; box-shadow: 0 0 0 2px #d98a2b inset; }
+.kitchen-tickets .kt-paper > header { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); align-items: end; gap: 8px; }
+.kitchen-tickets .kt-paper > header b { min-width: 0; font-size: 30px; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+.kitchen-tickets .kt-who { min-width: 0; padding-bottom: 3px; font-size: 13px; font-weight: 700; color: #5e4a36; text-align: right; }
+.kitchen-tickets .kt-who.is-app { padding: 2px 7px; border-radius: 5px; background: var(--app, #1f8a55); color: var(--app-ink, #fff); text-align: center; }
+.kitchen-tickets .kt-meta {
+  display: flex;
+  justify-content: space-between;
+  margin: 6px 0 0;
+  padding-bottom: 6px;
+  border-bottom: 2px dashed #b9ab96;
+  font-size: 12px;
+  color: #6d5c4a;
+  font-variant-numeric: tabular-nums;
+}
+.kitchen-tickets .kt-paper > ol { margin: 6px 0 0; padding: 0; list-style: none; }
+.kitchen-tickets .kt-paper > ol > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; padding: 2px 0; font-size: 14px; font-weight: 700; }
+.kitchen-tickets .kt-paper > ol > li.is-out { color: #9a8b78; font-weight: 400; }
+.kitchen-tickets .kt-paper > ol > li.is-out .fit-line { text-decoration: line-through 2px #b3261e; }
+.kitchen-tickets .kt-paper > ol > li svg { width: 13px; height: 13px; color: #1b7a45; }
+.kitchen-tickets .kt-paper > footer { margin-top: 7px; padding-top: 5px; border-top: 1px solid #d9cdb9; font-size: 12.5px; font-weight: 700; color: #8a5a12; text-align: right; }
+.kitchen-tickets .kt-slip.is-done .kt-paper > footer { color: #1b7a45; }
+.kitchen-tickets > p { margin: 22px 20px 26px; color: #7a6450; text-align: center; }
+.kitchen-tickets > footer { padding: 8px 16px; border-top: 2px solid #dcc59c; font-size: 13px; color: #7a6450; }

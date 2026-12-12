@@ -16,6 +16,7 @@ import { CAPITAL, SHOP_COST } from '@/game/money/economy'
 import { agoOf, pageButtons, pageOf, pagesOf, remarkOf, REVIEW_PACKS, sortReviews, starCounts, visitSides, visitStars, type Rating, type Remark, type ReviewOrder, type Visit } from '@/game/guests/reputation'
 import { FitLine } from '@/ui/kit/FitLine'
 import { tabSound } from '@/ui/kit/uiSound'
+import { askStartOver } from './StartOver'
 
 /** (item 1282, the owner's 「這邊做成頁籤，如果有使用到貼圖也算」) the work used, a tab for each kind there's any of: the 3D models and the
  * textures; and (item 1242) a tab's licence and where its work is from, when it's the same for every one in it: said once, under them all */
@@ -167,32 +168,21 @@ function sidesText(s: ReturnType<typeof visitSides>, lang: Lang) {
   return parts.filter(([, , , v]) => v !== null).map(([zh, ja, en, v]) => `${tl(lang, zh, ja, en)}：${v}/5`).join('｜')
 }
 
-/** (item 1480, the owner's 「增加一個Button為重起爐灶，加到左上介面內」) the drawer's foot, under either tab: the game started over from day 1,
- * asked there in place first (nothing cleared on the one press); shown again as the button each time the drawer's opened (keyed by it) */
-function RestartFoot({ lang, onRestart }: { lang: Lang; onRestart: () => void }) {
-  const [sure, setSure] = useState(false)
-  const ask = (v: boolean) => { setSure(v); tabSound() }
+/** (item 1480, the owner's 「增加一個Button為重起爐灶，加到左上介面內」) the drawer's foot, under either tab: the game started over from day 1;
+ * item 1588: asked first in the game's own card, the same as the button beside the sign (ui/panels/StartOver), not here in place */
+function RestartFoot({ lang }: { lang: Lang }) {
   return (
     <footer className="rep-foot">
-      {sure ? (
-        <>
-          <span className="rep-foot-ask">{tl(lang, '全部清空，從第 1 天開始？', 'すべて消して 1 日目から？', 'Clear it all, from day 1?')}</span>
-          <button type="button" className="rep-foot-yes" onClick={onRestart}>{tl(lang, '確定', 'はい', 'Yes')}</button>
-          <button type="button" className="rep-foot-no" onClick={() => ask(false)}>{tl(lang, '取消', 'やめる', 'No')}</button>
-        </>
-      ) : (
-        <button type="button" className="rep-restart" onClick={() => ask(true)}
-          title={tl(lang, '資金、庫存、員工、菜單與評價都清空，從第 1 天重新開店', '資金・在庫・スタッフ・メニュー・評価を消して 1 日目から', 'Money, stock, staff, menu and reviews cleared: open again from day 1')}>
-          {tl(lang, '重起爐灶', '一からやり直す', 'Start over')}
-        </button>
-      )}
+      <button type="button" className="rep-restart" onClick={askStartOver}
+        title={tl(lang, '資金、庫存與飲料櫃、員工、菜單、評價與試吃筆記都清空，從第 1 天重新開店', '資金・在庫と飲料ケース・スタッフ・メニュー・評価・試食ノートを消して 1 日目から', 'Money, stock and drink fridges, staff, menu, reviews and tasting notes cleared: open again from day 1')}>
+        {tl(lang, '另起爐灶', '一からやり直す', 'Start over')}
+      </button>
     </footer>
   )
 }
 
-export const Reputation = memo(function Reputation({ open, lang, rating, visits, today, cash, onBuy, onClose, onRestart }:
-  { open: boolean; lang: Lang; rating: Rating; visits: Visit[]; today: number; cash: number; onBuy: (pack: number) => void; onClose: () => void
-    onRestart: () => void }) {
+export const Reputation = memo(function Reputation({ open, lang, rating, visits, today, cash, onBuy, onClose }:
+  { open: boolean; lang: Lang; rating: Rating; visits: Visit[]; today: number; cash: number; onBuy: (pack: number) => void; onClose: () => void }) {
   useEffect(() => {
     if (!open) return
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
@@ -400,7 +390,7 @@ export const Reputation = memo(function Reputation({ open, lang, rating, visits,
           </>
         )}
       </div>
-      <RestartFoot key={open ? 'open' : 'shut'} lang={lang} onRestart={onRestart} />
+      <RestartFoot lang={lang} />
     </section>
   )
 })

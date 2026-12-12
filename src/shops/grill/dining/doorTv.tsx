@@ -1,0 +1,205 @@
+// The TV over the way in (item 1598, the owner's 「這邊塞一台電視」, his red box round the dark board over the noren, inside, between the exit sign
+// and the lanterns): blender/doortv.py's set on its tilting bracket, on the shop front's board, looking down the room at the seats. What's on it
+// (doorTvShows) by the game's clock (game/world/doorTv): the warm-up, the evening's ball game, the sports news, the late news with its ticker,
+// the next business day's weather at the top of every hour. On as the shop opens, off as its staff leave; a left click switches it the other
+// way (that holds till the shop's own wish for it turns), with its sound.
+// Its picture drawn four times a second at the most, and only while it's on and seen; unlit (the drink fridges' displays' one program, nothing
+// compiled for it), its ticker's words slid along their own strip every frame, not drawn.
+import { memo, useEffect, useMemo, useRef } from 'react'
+import { useFrame, type ThreeEvent } from '@react-three/fiber'
+import { useGLTF } from '@react-three/drei'
+import * as THREE from 'three'
+import type { Lang } from '@/data/i18n'
+import { NO_RAY } from '@/scene/interact/pickable'
+import { setTip } from '@/scene/interact/hoverTip'
+import { inkModel } from '@/scene/render/inkHull'
+import { StaticBatch } from '@/scene/render/StaticBatch'
+import { getClock } from '@/ui/kit/clockStore'
+import { SHOP } from '@/game/world/shopState'
+import { showName, tvClicked, tvRedraws, tvSet, tvShowAt, tvTick, tvWish, type TvHold } from '@/game/world/doorTv'
+import { handOver } from '@/shops/grill/bar'
+import { getEdit } from '@/shops/grill/edit'
+import { tvSwitchSound } from '@/shops/grill/sounds/restroomSound'
+import { PIC_H, PIC_W, TICK_LABEL, TICK_SPEED, TICK_W, drawDoorTv, drawOff, makeTicker, tickerOn, tickerSay } from './doorTvShows'
+
+const TV_URL = import.meta.env.BASE_URL + 'models/doorTv.glb'
+useGLTF.preload(TV_URL)
+
+/** the set: on or off, and the player's switch holding against the shop's wish (game/staff/dormTv's hold) */
+const TV = { on: false, hold: { manual: null, wish: false } as TvHold }
+/** (in development: how many times its picture's been drawn, and how long the last took (ms)) */
+const DRAWN = { n: 0, ms: 0 }
+/** how fast its picture comes up as it's switched on (the light behind it first), and goes to black (a second's worth) */
+const UP = 3, DOWN = 9
+/** its picture's height and the round that holds it, in the set's frame (doortv.py's PIC_H; half its diagonal) */
+const SCREEN_H = 0.36, SCREEN_R = 0.37
+/** half its picture's width (doortv.py's PIC_W / 2): the ticker's strip drawn in from the left by its label's share */
+const HALF_W = 0.32
+
+/** the model's plain colours as the room's toon ones (one each, for as long as the page is open) */
+const TOONS = new Map<string, THREE.MeshToonMaterial>()
+const toonOf = (src: THREE.MeshStandardMaterial) => {
+  let t = TOONS.get(src.name)
+  if (!t) {
+    t = new THREE.MeshToonMaterial({ color: src.color })
+    t.name = src.name
+    TOONS.set(src.name, t)
+  }
+  return t
+}
+/** the pointer's box round it: not drawn */
+const HIT_MAT = new THREE.MeshBasicMaterial({ visible: false })
+const langNow = (): Lang => { const l = document.documentElement.lang; return l.startsWith('ja') ? 'ja' : l.startsWith('en') ? 'en' : 'zh' }
+const wishNow = () => tvWish(SHOP.open, SHOP.leaving)
+const says = () => {
+  const m = getClock().minute
+  return { title: '電視', hint: TV.on ? `${showName(tvShowAt(m), m, 'zh')}｜營業時自己開著，整點插播明天的天氣｜左鍵關掉` : '關著｜營業時自己會打開｜左鍵打開' }
+}
+/** the player's switch: the other way from how it is, held against the shop's wish as it stands */
+function toggle() {
+  const wish = wishNow()
+  const set = tvSet(tvClicked(TV.on, wish), wish)
+  TV.hold = set.hold
+  TV.on = set.on
+  tvSwitchSound(TV.on)
+}
+
+/** hung by its bracket's back (on the board's face at the origin), looking out along -z */
+export const DoorTv = memo(function DoorTv() {
+  const gltf = useGLTF(TV_URL) as unknown as { scene: THREE.Group }
+  const { body, screen, strip, hit } = useMemo(() => {
+    const r = gltf.scene.getObjectByName('DoorTv')!.clone(true)
+    r.position.set(0, 0, 0)
+    const screen = (r.getObjectByName('TvScreen') as THREE.Mesh).geometry, strip = (r.getObjectByName('TvTicker') as THREE.Mesh).geometry
+    for (const n of ['TvScreen', 'TvTicker']) r.getObjectByName(n)!.removeFromParent()
+    r.traverse((o) => {
+      const m = o as THREE.Mesh
+      if (!m.isMesh) return
+      m.material = toonOf(m.material as THREE.MeshStandardMaterial)
+      m.castShadow = false
+      m.receiveShadow = true
+    })
+    // (the pointer's box: round the panel as it hangs, tipped, and its bracket)
+    const hit = new THREE.Box3().setFromObject(r)
+    inkModel(r, (m) => /^Tv(Chin|Mount)$/.test(m.name), { width: 0.004, weld: true })
+    return { body: r, screen, strip, hit }
+  }, [gltf])
+  useEffect(() => () => {
+    const shared = new Set<THREE.BufferGeometry>()
+    gltf.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) shared.add((o as THREE.Mesh).geometry) })
+    body.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !shared.has(m.geometry)) m.geometry.dispose() })
+  }, [gltf, body])
+  // (its two pictures: the screen's, the ticker's strip's; laid on as the model's pictures are, from their top down)
+  const pic = useMemo(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = PIC_W; canvas.height = PIC_H
+    const g = canvas.getContext('2d')!
+    drawOff(g)
+    const tex = new THREE.CanvasTexture(canvas)
+    tex.colorSpace = THREE.SRGBColorSpace
+    tex.flipY = false
+    const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })
+    const tk = makeTicker()
+    const tickTex = new THREE.CanvasTexture(tk.canvas)
+    tickTex.colorSpace = THREE.SRGBColorSpace
+    tickTex.flipY = false
+    tickTex.wrapS = THREE.RepeatWrapping
+    tickTex.repeat.x = ((1 - TICK_LABEL) * PIC_W) / TICK_W
+    // (its words as sharp as the screen's where pictures are held at half (a Mac): 1024 across, small)
+    tickTex.userData.capScale = 2
+    const tickMat = new THREE.MeshBasicMaterial({ map: tickTex, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })
+    return { g, tex, mat, tk, tickTex, tickMat }
+  }, [])
+  useEffect(() => {
+    if (import.meta.env.DEV) Object.assign(window, { __doorTv: { TV, DRAWN, pic, toggle } })
+    return () => { pic.tex.dispose(); pic.mat.dispose(); pic.tickTex.dispose(); pic.tickMat.dispose() }
+  }, [pic])
+  const glass = useRef<THREE.Mesh>(null), tape = useRef<THREE.Mesh>(null), hover = useRef(false)
+  const w = useMemo(() => {
+    if (!screen.boundingSphere) screen.computeBoundingSphere()
+    const nrm = screen.getAttribute('normal')
+    return {
+      was: false, k: 0, tick: -1, ticking: false, wish: false, held: null as TvHold | null,
+      // (what's asked of tvRedraws each frame, kept: nothing made a frame)
+      ask: { on: false, seen: false, tall: 0, tick: 0, last: -1 },
+      at: screen.boundingSphere!.center.clone(), up: new THREE.Vector3(nrm.getX(0), nrm.getY(0), nrm.getZ(0)),
+      p: new THREE.Vector3(), n: new THREE.Vector3(), s: new THREE.Vector3(), eye: new THREE.Vector3(), sphere: new THREE.Sphere(), m: new THREE.Matrix4(), f: new THREE.Frustum(),
+    }
+  }, [screen])
+  useFrame(({ camera, size, clock }, dt) => {
+    const o = glass.current, st = tape.current
+    if (!o || !st) return
+    // ---- on or off: the shop's wish, the player's switch holding against it (worked out again only as either changes)
+    const wish = wishNow()
+    if (wish !== w.wish || TV.hold !== w.held) {
+      const set = tvSet(TV.hold, wish)
+      TV.hold = set.hold
+      TV.on = set.on
+      w.wish = wish
+      w.held = TV.hold
+    }
+    if (TV.on !== w.was) {
+      w.was = TV.on
+      // (its first picture as soon as it's seen; switched off, its ticker gone with it)
+      w.tick = -1
+      if (!TV.on) { st.visible = false; w.ticking = false }
+    }
+    // ---- its picture coming up (eased), or going to black and then the dark glass
+    const want = TV.on ? 1 : 0
+    if (w.k !== want) {
+      w.k = want > w.k ? Math.min(1, w.k + dt * UP) : Math.max(0, w.k - dt * DOWN)
+      if (!TV.on && w.k === 0) { drawOff(pic.g); pic.tex.needsUpdate = true; pic.mat.color.setScalar(1) }
+      else pic.mat.color.setScalar(TV.on ? w.k * w.k * (3 - 2 * w.k) : w.k)
+    }
+    if (!TV.on) return
+    // ---- whether it's seen: its face to the eye, in the view, and how tall it is on the page
+    const cam = camera as THREE.PerspectiveCamera
+    w.p.copy(w.at).applyMatrix4(o.matrixWorld)
+    w.n.copy(w.up).transformDirection(o.matrixWorld)
+    w.eye.setFromMatrixPosition(cam.matrixWorld)
+    const far = w.eye.distanceTo(w.p), facing = w.eye.sub(w.p).dot(w.n) > 0.02 * far
+    let seen = facing, tall = 0
+    if (facing) {
+      o.getWorldScale(w.s)
+      w.sphere.set(w.p, SCREEN_R * w.s.x)
+      w.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
+      seen = w.f.setFromProjectionMatrix(w.m).intersectsSphere(w.sphere)
+      tall = cam.isPerspectiveCamera ? ((SCREEN_H * w.s.y * size.height) / (2 * far * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2))) * cam.zoom : size.height
+    }
+    if (!seen) return
+    // ---- the ticker's words going by: its picture slid along, a screen's worth written in behind as one goes
+    if (w.ticking) {
+      const t = pic.tickTex
+      t.offset.x += (dt * TICK_SPEED) / TICK_W
+      if (t.offset.x >= 0.5) { tickerOn(pic.tk); t.offset.x -= 0.5; t.needsUpdate = true }
+    }
+    // ---- its next frame
+    const ask = w.ask
+    ask.on = TV.on; ask.seen = seen; ask.tall = tall; ask.tick = tvTick(clock.elapsedTime); ask.last = w.tick
+    if (!tvRedraws(ask)) return
+    w.tick = ask.tick
+    const c = getClock(), lang = langNow()
+    const t0 = import.meta.env.DEV ? performance.now() : 0
+    const air = drawDoorTv(pic.g, c.day, c.minute, clock.elapsedTime, lang)
+    pic.tex.needsUpdate = true
+    if (air.ticker && air.list && tickerSay(pic.tk, air.list, lang)) { pic.tickTex.offset.x = 0; pic.tickTex.needsUpdate = true }
+    if (air.ticker !== w.ticking) { w.ticking = air.ticker; st.visible = air.ticker }
+    if (import.meta.env.DEV) { DRAWN.n++; DRAWN.ms = performance.now() - t0 }
+  })
+  const click = (e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); if (getEdit().on) return; toggle(); if (hover.current) setTip(says()) }
+  const mid = useMemo(() => hit.getCenter(new THREE.Vector3()), [hit]), span = useMemo(() => hit.getSize(new THREE.Vector3()), [hit])
+  return (
+    <group rotation-y={Math.PI}>
+      <group onClick={click}
+        onPointerOver={(e: ThreeEvent<PointerEvent>) => { e.stopPropagation(); if (getEdit().on) return; hover.current = true; handOver.onPointerOver(e as never); setTip(says()) }}
+        onPointerOut={(e: ThreeEvent<PointerEvent>) => { hover.current = false; handOver.onPointerOut(e as never); setTip(null) }}>
+        <StaticBatch plain><primitive object={body} /></StaticBatch>
+        <mesh material={HIT_MAT} position={mid}><boxGeometry args={[span.x, span.y, span.z]} /></mesh>
+      </group>
+      {/* (not lit by the pointer with the set: its picture's its own, and a glowing copy of it would lose it) */}
+      <mesh ref={glass} geometry={screen} material={pic.mat} raycast={NO_RAY} />
+      {/* (the ticker's strip: from right of its label, which is on the picture, to the picture's right) */}
+      <mesh ref={tape} geometry={strip} material={pic.tickMat} raycast={NO_RAY} visible={false} scale-x={1 - TICK_LABEL} position-x={HALF_W * TICK_LABEL} />
+    </group>
+  )
+})
