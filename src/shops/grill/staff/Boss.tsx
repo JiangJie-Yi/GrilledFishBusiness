@@ -184,7 +184,7 @@ import { worldMark } from '@/scene/render/hiddenMatrices'
 import { treeLater, treeRaycast } from '@/scene/render/rayTree'
 import { NO_RAY } from '@/scene/interact/pickable'
 import { FAN_FLICK, UCHIWA_URL, fanStroke, uchiwaInHand } from '@/scene/people/uchiwa'
-import { FAN_MOVES, canFan, fanBeat, fanBeatOf, fanHome, fanStart, fanStep, type FanNow } from '@/game/staff/bossFan'
+import { FAN_MOVES, canFan, fanBeat, fanBeatOf, fanHome, fanStart, fanStep, type FanMoveKind, type FanNow } from '@/game/staff/bossFan'
 import { WAIST_P, WAIST_Q, fanMoving, fanPoseOf, fanRest, holderPose, type FanFrom } from './bossFanPose'
 import { GIVE, backOn2, follow, giveWay, type Floor, type GiveWay } from '@/game/staff/giveWay'
 import { turnRoom, type TakenAt } from '@/game/staff/turnRoom'
@@ -398,7 +398,7 @@ const FAN_WAITS = new Set<string>(['phone', 'book', 'drink', 'taste', 'wipe', 's
 /** (item 1561) scratch for his fan's frame */
 const FAN_IS: FanNow = { fanning: false, business: false, bothHands: false, atHolder: false, free: false, dressed: true, seen: true }
 const FAN_BEAT = fanBeatOf()
-const FAN_FROM: FanFrom = { hand: fanPoseOf(), holder: fanPoseOf(), own: new THREE.Vector3(), me: new THREE.Vector3() }
+const FAN_FROM: FanFrom = { hand: fanPoseOf(), holder: fanPoseOf(), own: new THREE.Vector3(), start: new THREE.Vector3(), me: new THREE.Vector3() }
 const FAN_POSE = fanPoseOf(), FAN_HAND = new THREE.Vector3(), FAN_EUL = new THREE.Euler(), FAN_W = new THREE.Vector3(), FAN_W2 = new THREE.Vector3()
 /** (item 1561, development) his fan's state (`st`, his frame's) and a move of it held where it is (`on`: the probes' shots of it a beat at a
  * time set `st.t` themselves): `__bossFan` */
@@ -2074,9 +2074,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   /** (item 1561) where his fan is and its move under way (game/staff/bossFan); his right hand's bone where his act has it while the fan has
    * it elsewhere (`own`) and whether it does (`on`); whether where its holder has it is known yet (`known`); since when he's been shut
    * with it still on him (`shutAt`, -1 none); where it was in his hand last as he fanned (`held`: put away from there, not from where his
-   * next act's hand has jumped to) */
+   * next act's hand has jumped to); where his right hand was drawn last frame (`shown`), and so where it was as the move under way began
+   * (`start`: out to the fan from there), and that move and how far into it last frame (`mv`, `mt`: a move begun told by them) */
   const fanSt = useRef(fanStart())
-  const fanHand = useRef({ on: false, own: new THREE.Vector3(), known: false, shutAt: -1, held: fanPoseOf() })
+  const fanHand = useRef({ on: false, own: new THREE.Vector3(), known: false, shutAt: -1, held: fanPoseOf(), shown: new THREE.Vector3(),
+    start: new THREE.Vector3(), mv: null as FanMoveKind | null, mt: 0 })
   /** (item 1225) how much of his idle sway he has (eased out at his cook table for the plate, and back in after) */
   const swayK = useRef(1)
   const st = useRef({ last: 0, phase: 0, rounds: 0, t: 0, x: 0, z: 0, yaw: 0, stride: 0, blinkAt: 2, blinks: 0, y: 0, vy: 0, ground: 0, probeAt: -1, probeX: 0, probeZ: 0, probeEdit: false, daisWas: false })
@@ -5242,6 +5244,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       // (in his hand at the fire as his act has it: its paper out past the seasonings' rack and down at the coals, flicked down at them and
       // lifted back three times a second (item 1135, scene/uchiwa's fanStroke))
       FAN_FROM.own.copy(REST.R).add(fh.own)
+      // (a move just begun: his hand out to the fan from where it was drawn last frame, not from where his act now has it (at his fire, over
+      // the rack at once: his hand dived from above his head to his waist in a sixth of a second))
+      if (fs.move && (fs.move !== fh.mv || (!FAN_PIN.on && fs.t < fh.mt))) fh.start.copy(fh.shown)
+      fh.mv = fs.move; fh.mt = fs.t
+      FAN_FROM.start.copy(fh.start)
       // (put away from where it last was in his hand as he fanned: his next act's hand can be where it's wanted in a frame (at the counter),
       // and the fan went with it, 0.25 of the shop)
       if (fs.move && FAN_MOVES[fs.move].from === 'hand') { FAN_FROM.hand.p.copy(fh.held.p); FAN_FROM.hand.q.copy(fh.held.q) }
@@ -5268,6 +5275,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       OWNER_GRILL.fanOut = onHim
       if (OWNER_GRILL.stood) OWNER_GRILL.stood.visible = !onHim
       FAN_WORN.on = fs.at === 'waist' && !fs.move
+      fh.shown.copy(REST.R).add(parts.handR.position)
     }
     // ---- what's in his hand: the tongs at the fire, the fan down the aisle; held at the right hand, swinging with it
     const hand = REST.R.clone().add(parts.handR?.position ?? new THREE.Vector3())

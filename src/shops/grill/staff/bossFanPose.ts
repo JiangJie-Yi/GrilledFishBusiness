@@ -40,25 +40,35 @@ export const WAIST_P = new THREE.Vector3(), WAIST_Q = new THREE.Quaternion()
  */
 export const HAND_ON = { hand: new THREE.Vector3(0, 0, -0.02), waist: new THREE.Vector3(0, -0.012, 0.058), holder: new THREE.Vector3(0, 0.07, 0.05) }
 /** how far it's drawn out along its handle (its own +y, his frame's units) before it's carried, and pushed in along it at the end: out of his
- * cord (its handle hangs 0.17 below where the paper starts; drawn out this far, the rest comes out as it's swung up) and out of its holder's
- * tube (its handle 8 cm down it: 0.05 in his units) */
-export const FAN_OUT = { waist: 0.1, holder: 0.09 }
-/** the way it's carried between two places bowed out: round his right side, between his waist and anywhere (`side`, out to his right; a
- * little up, `lift`), over what's between, between its holder and his hand (`over`) */
-const BOW = { side: 0.3, lift: 0.08, over: 0.12 }
+ * cord (its handle hangs 0.17 below where the paper starts; drawn out this far, the rest comes out as it's swung out), and away from his
+ * side as it comes (`side`, flat, out from his middle: drawn straight up, its paper's top came to 0.657 up behind him, the back of his hair
+ * from 0.662); out of its holder's tube (its handle 8 cm down it: 0.05 in his units) */
+export const FAN_OUT = { waist: 0.06, holder: 0.09, side: 0.06 }
+/**
+ * The way it's carried. Between his waist and anywhere, round his right side low and up in front of him, clear of his head (his frame's
+ * widest thing: 0.285 to either side, from 0.55 up) and of the seasonings' rack before him: out from where it's drawn to beside his right
+ * hip (`side`: this far out, a little up and forward of it), and into where it's going from `toHand` (beside and behind the fan as he fans:
+ * up behind the rack, then over it) or `toHolder` (above and behind its holder's tube: into it from above). Its paper turned flat to his
+ * side on the way round (`SIDE_Q`: its face out to his right, its top up), and from there to how it's held where it's going.
+ * Between its holder and his hand, over the rack in a bow (`over` up).
+ */
+const PATH = { side: new THREE.Vector3(0.62, 0.05, 0.22), toHand: new THREE.Vector3(0.25, 0.05, -0.15), toHolder: new THREE.Vector3(0.05, 0.18, -0.08), over: 0.12 }
+const SIDE_Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0))
 
 /** a pose of the fan's node: where, turned how, how big */
 export type FanPose = { p: THREE.Vector3; q: THREE.Quaternion; s: number }
 export const fanPoseOf = (): FanPose => ({ p: new THREE.Vector3(), q: new THREE.Quaternion(), s: 1 })
 /** what a frame's moves are drawn from: the fan at the fire in his hand as his act has it (`hand`), its holder's pose (his frame, `holder`),
- * his hand's middle as his act has it (`own`, his frame), and his middle (`me`), for which side of the holder he takes it from */
-export type FanFrom = { hand: FanPose; holder: FanPose; own: THREE.Vector3; me: THREE.Vector3 }
+ * his hand's middle as his act has it (`own`, his frame: back to it after), where it was drawn as the move began (`start`: out to the fan
+ * from there, not from where his next act's hand has jumped to (at his fire, over the rack, at once)), and his middle (`me`), for which
+ * side of the holder he takes it from */
+export type FanFrom = { hand: FanPose; holder: FanPose; own: THREE.Vector3; start: THREE.Vector3; me: THREE.Vector3 }
 
 /** scratch */
 const S = fanPoseOf(), E = fanPoseOf(), SO = fanPoseOf(), EO = fanPoseOf(), V = new THREE.Vector3(), W = new THREE.Vector3(), C = new THREE.Vector3()
-const GS = new THREE.Vector3(), GE = new THREE.Vector3()
+const GS = new THREE.Vector3(), GE = new THREE.Vector3(), C2 = new THREE.Vector3()
 /** gripOf's own scratch (its answer often goes into the others) */
-const GV = new THREE.Vector3(), GW = new THREE.Vector3()
+const GV = new THREE.Vector3(), GW = new THREE.Vector3(), GQ = new THREE.Quaternion()
 const place = (at: FanPlace, f: FanFrom, out: FanPose) => {
   if (at === 'hand') { out.p.copy(f.hand.p); out.q.copy(f.hand.q); out.s = f.hand.s }
   else if (at === 'waist') { out.p.copy(WAIST_P); out.q.copy(WAIST_Q); out.s = 1 }
@@ -70,15 +80,37 @@ const outOf = (at: FanPlace, base: FanPose, out: FanPose) => {
   out.q.copy(base.q); out.s = base.s
   out.p.copy(base.p)
   if (at !== 'hand') out.p.add(V.set(0, FAN_OUT[at] * base.s, 0).applyQuaternion(base.q))
+  if (at === 'waist') out.p.add(V.set(base.p.x, 0, base.p.z).normalize().multiplyScalar(FAN_OUT.side))
   return out
 }
-/** his hand's middle from the grip, held at `at` with the fan as `pose` is (his frame) */
-const gripOf = (at: FanPlace, pose: FanPose, f: FanFrom, out: THREE.Vector3) => {
-  if (at === 'hand') return out.copy(HAND_ON.hand)
-  if (at === 'waist') return out.copy(HAND_ON.waist).applyQuaternion(pose.q)
+/** his hand's middle from the grip in the fan's own frame (turned with it), held at `at` with the fan as `pose` is */
+const gripLocal = (at: FanPlace, pose: FanPose, f: FanFrom, out: THREE.Vector3) => {
+  if (at === 'hand') return out.copy(HAND_ON.hand).applyQuaternion(GQ.copy(pose.q).invert())
+  if (at === 'waist') return out.copy(HAND_ON.waist)
   // (from his side of it: across it toward his middle)
   const z = GW.set(0, 0, 1).applyQuaternion(pose.q).dot(GV.copy(f.me).sub(pose.p)) >= 0 ? 1 : -1
-  return out.set(HAND_ON.holder.x, HAND_ON.holder.y, HAND_ON.holder.z * z).multiplyScalar(pose.s).applyQuaternion(pose.q)
+  return out.set(HAND_ON.holder.x, HAND_ON.holder.y, HAND_ON.holder.z * z).multiplyScalar(pose.s)
+}
+/** the same in his frame */
+const gripOf = (at: FanPlace, pose: FanPose, f: FanFrom, out: THREE.Vector3) => gripLocal(at, pose, f, out).applyQuaternion(pose.q)
+
+/** eased both ways (bossFan's) */
+const smooth = (k: number) => k * k * (3 - 2 * k)
+/** a point `k` of the way along a curve from `a` to `d` drawn toward `b` and then `c`, into `out` (past its end a little, k over 1, along
+ * its way in) */
+function curve(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3, k: number, out: THREE.Vector3) {
+  const j = 1 - k, wa = j * j * j, wb = 3 * j * j * k, wc = 3 * j * k * k, wd = k * k * k
+  return out.set(a.x * wa + b.x * wb + c.x * wc + d.x * wd, a.y * wa + b.y * wb + c.y * wc + d.y * wd, a.z * wa + b.z * wb + c.z * wc + d.z * wd)
+}
+
+/** `k` of the way from `a` to `b` round his middle (his frame's up through it), not across: how far round, out and up each eased along
+ * together (a straight way from his front to his back cut into his side, his mitt 3.7 cm into it), out a little more half way (`bulge`) */
+function roundTo(a: THREE.Vector3, b: THREE.Vector3, k: number, out: THREE.Vector3, bulge = 0.03) {
+  const ta = Math.atan2(a.x, a.z), ra = Math.hypot(a.x, a.z), rb = Math.hypot(b.x, b.z)
+  let d = Math.atan2(b.x, b.z) - ta
+  if (d > Math.PI) d -= 2 * Math.PI; else if (d < -Math.PI) d += 2 * Math.PI
+  const t = ta + d * k, r = ra + (rb - ra) * k + bulge * Math.sin(Math.PI * k)
+  return out.set(r * Math.sin(t), a.y + (b.y - a.y) * k, r * Math.cos(t))
 }
 
 /** the fan where it's kept or held, no move under way: its pose into `fan` */
@@ -87,29 +119,41 @@ export function fanRest(at: FanPlace, f: FanFrom, fan: FanPose) {
 }
 
 /**
- * Mid-move (`beat`, game/staff/bossFan's fanBeat): the fan's pose into `fan`, his hand's middle into `hand` (his frame): out to it from his
- * own pose, taken, drawn out along its handle, carried bowed round his side or over the table (past his hand a moment as it's drawn), in
- * along its handle (past home and back), a beat on it, and back to his own pose
+ * Mid-move (`beat`, game/staff/bossFan's fanBeat): the fan's pose into `fan`, his hand's middle into `hand` (his frame): out to it from
+ * where his hand was as the move began, taken, drawn out along its handle, carried round his side or over the rack (PATH; past his hand a
+ * moment as it's drawn), in along its handle (past home and back), a beat on it, and back to his own pose
  */
 export function fanMoving(kind: FanMoveKind, beat: FanBeat, f: FanFrom, fan: FanPose, hand: THREE.Vector3) {
   const mv = FAN_MOVES[kind]
   place(mv.from, f, S); place(mv.to, f, E)
   outOf(mv.from, S, SO); outOf(mv.to, E, EO)
-  gripOf(mv.from, SO, f, GS); gripOf(mv.to, EO, f, GE)
+  gripLocal(mv.from, SO, f, GS); gripLocal(mv.to, EO, f, GE)
   const c = Math.min(1, Math.max(0, beat.carry))
   if (beat.in > 0) {
-    // (in along its handle where it's going: past home a moment (beat.in over 1) and back)
+    // (in along its handle where it's going: past home a moment (beat.in over 1) and back, pressed down along its handle only, not on into
+    // his side)
     fan.q.copy(E.q); fan.s = E.s
-    fan.p.lerpVectors(EO.p, E.p, beat.in)
+    fan.p.lerpVectors(EO.p, E.p, Math.min(1, beat.in))
+    if (beat.in > 1 && mv.to !== 'hand') fan.p.add(V.set(0, -(beat.in - 1) * FAN_OUT[mv.to] * E.s, 0).applyQuaternion(E.q))
   } else if (beat.carry > 0 || mv.from === 'hand') {
-    // (bowed round his right side between his waist and anywhere, over the table between its holder and his hand: a curve through a
-    // point out from the straight way's middle; past its end a moment (carry over 1) as it's drawn into his hand)
-    C.lerpVectors(SO.p, EO.p, 0.5)
-    if (mv.from === 'waist' || mv.to === 'waist') C.set(Math.max(SO.p.x, EO.p.x) + BOW.side, C.y + BOW.lift, C.z)
-    else C.y += BOW.over
-    const k = beat.carry, a = (1 - k) * (1 - k), b = 2 * k * (1 - k), d = k * k
-    fan.p.set(SO.p.x * a + C.x * b + EO.p.x * d, SO.p.y * a + C.y * b + EO.p.y * d, SO.p.z * a + C.z * b + EO.p.z * d)
-    fan.q.slerpQuaternions(SO.q, EO.q, c)
+    // (past its end a moment (carry over 1) as it's drawn into his hand)
+    const k = beat.carry
+    if (mv.from === 'waist' || mv.to === 'waist') {
+      // (round his right side (PATH): beside his hip at the waist's end, the other end's own way in at the other; its paper turned flat to his
+      // side half way, and on to how it's held where it's going)
+      const w = mv.from === 'waist' ? SO : EO, o = mv.from === 'waist' ? EO : SO, other = mv.from === 'waist' ? mv.to : mv.from
+      C.set(PATH.side.x, w.p.y + PATH.side.y, w.p.z + PATH.side.z)
+      C2.copy(o.p).add(other === 'hand' ? PATH.toHand : PATH.toHolder)
+      if (mv.from === 'waist') curve(SO.p, C, C2, EO.p, k, fan.p); else curve(SO.p, C2, C, EO.p, k, fan.p)
+      if (c < 0.5) fan.q.slerpQuaternions(SO.q, SIDE_Q, smooth(c * 2)); else fan.q.slerpQuaternions(SIDE_Q, EO.q, smooth(c * 2 - 1))
+    } else {
+      // (over the rack in a bow, between its holder and his hand)
+      C.lerpVectors(SO.p, EO.p, 0.5)
+      C.y += PATH.over
+      const a = (1 - k) * (1 - k), b = 2 * k * (1 - k), d = k * k
+      fan.p.set(SO.p.x * a + C.x * b + EO.p.x * d, SO.p.y * a + C.y * b + EO.p.y * d, SO.p.z * a + C.z * b + EO.p.z * d)
+      fan.q.slerpQuaternions(SO.q, EO.q, c)
+    }
     fan.s = SO.s + (EO.s - SO.s) * c
   } else {
     // (out along its handle, or still where it was as his hand comes to it)
@@ -117,11 +161,12 @@ export function fanMoving(kind: FanMoveKind, beat: FanBeat, f: FanFrom, fan: Fan
     fan.p.lerpVectors(S.p, SO.p, beat.out)
   }
   // ---- his hand: out to it, on it while it's held, a beat on it where it's put, back
-  if (beat.reach < 1) hand.copy(f.own).lerp(V.copy(S.p).add(gripOf(mv.from, S, f, W)), beat.reach)
-  else if (beat.held) hand.copy(fan.p).add(V.lerpVectors(GS, GE, c))
+  if (beat.reach < 1) roundTo(f.start, V.copy(S.p).add(gripOf(mv.from, S, f, W)), beat.reach, hand)
+  // (held: on its handle as it's turned on its way, from where it was taken to where it's held there)
+  else if (beat.held) hand.copy(fan.p).add(V.lerpVectors(GS, GE, c).applyQuaternion(fan.q))
   else {
     hand.copy(E.p).add(gripOf(mv.to, E, f, W))
-    if (beat.back > 0) hand.lerp(f.own, beat.back)
+    if (beat.back > 0) roundTo(V.copy(hand), f.own, beat.back, hand)
   }
   return fan
 }

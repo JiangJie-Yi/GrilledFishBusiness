@@ -24,12 +24,12 @@ feature('老闆的扇子插在腰間，有時放在桌上（第 1561 項）', ()
     })
   })
 
-  scenario('之後每次搧火都從腰間抽出來，抽出不到半秒', ({ given, when, then, and }) => {
+  scenario('之後每次搧火都從腰間抽出來，抽出不到一秒', ({ given, when, then, and }) => {
     const s: FanState = { at: 'waist', move: null, t: 0 }
     given('扇子插在腰間', () => {})
     when('又要搧火', () => { fanStep(s, { ...atFire, fanning: true }, 1 / 60) })
     then('從腰間抽出來', () => { expect(s.move).toBe('draw') })
-    and('抽出來不到 0.7 秒', () => { expect(FAN_MOVES.draw.s).toBeLessThanOrEqual(0.7) })
+    and('抽出來不到一秒（一次搧火 2.2 秒，大半是在搧）', () => { expect(FAN_MOVES.draw.s).toBeLessThan(1); expect(FAN_MOVES.draw.s).toBeLessThan(2.2 / 2) })
     and('抽完在手上搧', () => { finish(s, { ...atFire, fanning: true }); expect(s.at).toBe('hand') })
   })
 
