@@ -15,7 +15,7 @@ import { PEOPLE_SCALE, STAFF_SCALE } from './fixedSizes'
 import { BONES_GEO } from '@/shops/grill/kitchen/fishBones'
 
 /** the women's kinds, who use the women's toilet */
-export const HER = new Set(['officeLady', 'schoolgirl', 'yukataLady', 'grandma', 'maidCoser', 'gyaru', 'housewife', 'nurse'])
+export const HER = new Set(['officeLady', 'schoolgirl', 'yukataLady', 'grandma', 'maidCoser', 'gyaru', 'housewife', 'nurse', 'ama'])
 /** how often one sat waiting gets up to go to the toilet (per second), and how long they're in there */
 const WC_RATE = 1 / 240
 const WC_STAY = 6
@@ -430,8 +430,9 @@ export const CRUMPLE_GEO = (() => {
 export const CRUMPLE_MAT = new THREE.MeshToonMaterial({ color: '#f7f5ef' })
 export const TISSUE_ON: [number, number, number] = [-0.035, 0.006, 0.025]
 /** how long a customer wipes their mouth with a tissue before getting up */
-// (the reach down to their drawer for the tissue first (item 269), then the wipe)
-export const WIPE_MOUTH_MS = 900 + TISSUE_REACH_MS
+// (the reach down to their drawer for the tissue first (item 269), then the wipe; item 1565: then it crumpled and put down by their plate
+// (600), their hands their own again after it while they wait to go: FolkFigure's wipe, its parts the same)
+export const WIPE_MOUTH_MS = 900 + 600 + TISSUE_REACH_MS
 /** a sip of their drink: how long (the bar's clock), about how long between sips, how many to a drink */
 export const SIP_S = 2.4
 /** how long a mouthful of miso soup takes, the bowl taken up in both hands and put down again (item 345) */

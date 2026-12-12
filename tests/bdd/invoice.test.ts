@@ -95,7 +95,7 @@ feature('收銀機與平板是兩台：各自印發票，現金只進收銀機�
   scenario('誰有載具：小學生和外國觀光客沒有，老人家少，其他人大約一半；同一位客人每次都一樣', ({ then, and }) => {
     then('小學生、外國觀光客都沒有', () => { for (const id of IDS) if (['kid', 'foreignTourist'].includes(kindOf(id).kind)) expect(hasCarrier(id)).toBe(false) })
     and('老人家五個裡大約一個', () => {
-      const old = IDS.filter((id) => ['grandpa', 'grandma'].includes(kindOf(id).kind)), n = old.filter(hasCarrier).length / old.length
+      const old = IDS.filter((id) => ['grandpa', 'grandma', 'ama'].includes(kindOf(id).kind)), n = old.filter(hasCarrier).length / old.length
       expect(n).toBeGreaterThan(0.12); expect(n).toBeLessThan(0.28)
     })
     and('全部的客人裡四成到五成', () => { const n = IDS.filter(hasCarrier).length / IDS.length; expect(n).toBeGreaterThan(0.4); expect(n).toBeLessThan(0.5) })
