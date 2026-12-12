@@ -90,6 +90,9 @@ const ZH = {
   phoneHello: '您好，火鉢居酒屋！' as string,
   phoneBack: (n: number, at: string): string => `好的，${n} 道，${at} 可以來拿！`,
   phoneSorry: '不好意思，現在能做的都賣完了…' as string,
+  // (item 1545: taken up in the middle of a payment, the phone at the shoulder: a moment asked for; back to it once the payment's done)
+  phoneHold: '您好，火鉢居酒屋！不好意思，請稍等一下喔～' as string,
+  phoneResume: '讓您久等了！請說～' as string,
   takeoutHand: (rider: boolean): string => rider ? '外送的餐好了，路上小心！' : '久等了！您的外帶，請慢用～',
   // (item 1134: the takeaway's customer, or the rider, as they come up to the till, and the cashier's answer; their thanks with the bag in hand
   // (they said they'd eaten well, the diners' word as they pay))
@@ -282,6 +285,8 @@ const JA: typeof ZH = {
   phoneHello: 'はい、火鉢居酒屋です！',
   phoneBack: (n, at) => `${n}品ですね、${at}にお越しください！`,
   phoneSorry: '申し訳ありません、今日はもう売り切れで…',
+  phoneHold: 'はい、火鉢居酒屋です！少々お待ちください！',
+  phoneResume: 'お待たせいたしました！ご注文どうぞ！',
   takeoutHand: (rider: boolean) => rider ? 'お待たせしました、配達お気をつけて！' : 'お待たせしました！お持ち帰りです、どうぞ～',
   takeoutHi: (id: number, rider: boolean, rang = false) => rider ? pick(id, ['こんばんは、デリバリーの受け取りです！', '配達の受け取りに来ました！', 'お届けの品、受け取りに来ました～'])
     : rang ? pick(id, ['こんばんは、持ち帰りを取りに来ました～', 'さっき電話した持ち帰りです～', '電話で頼んだ持ち帰り、受け取りに来ました！']) : pick(id, ['こんばんは、持ち帰りをお願いします～', 'お持ち帰りの者です、お願いします！', '持ち帰りでいくつか頼みたいです～']),
@@ -450,6 +455,8 @@ const EN: typeof ZH = {
   phoneHello: 'Hello, Hibachi Izakaya!',
   phoneBack: (n, at) => `${n} ${n === 1 ? 'dish' : 'dishes'}, ready at ${at}!`,
   phoneSorry: 'So sorry, we have sold out...',
+  phoneHold: 'Hibachi Izakaya! Could you hold a moment, please?',
+  phoneResume: 'Sorry to keep you waiting! Go ahead.',
   takeoutHand: (rider: boolean) => rider ? 'Here you go. Ride safe!' : 'Thanks for waiting! Your takeaway, enjoy~',
   takeoutHi: (id: number, rider: boolean, rang = false) => rider ? pick(id, ['Hi, delivery pickup!', 'Here to pick up a delivery!', 'Pickup for a delivery, please~'])
     : rang ? pick(id, ['Hi, I am here for my takeaway~', 'I rang about a takeaway~', 'Here for the takeaway I rang in!']) : pick(id, ['Hi, a takeaway please~', 'Takeaway, please!', 'I would like a takeaway~']),
@@ -569,3 +576,15 @@ const EN: typeof ZH = {
 }
 
 export const LINES: Record<Lang, typeof ZH> = { zh: ZH, ja: JA, en: EN }
+
+/** (item 1539, the owner's 「接單的時候也得有鈴聲、互動」) the kitchen answering an order's call as its ticket prints, one of the cooks, each
+ * their own way of it; by how the order came: sat at the bar (said back to them already: the rest of the kitchen's answer), a takeaway at the
+ * till, one rung in, a delivery's */
+export const TICKET_HEARD: Record<Lang, Record<'seat' | 'walk' | 'call' | 'app', readonly string[]>> = {
+  zh: { seat: ['好～！', '收到！', '來了來了！', '馬上做！'], walk: ['外帶收到！', '外帶一張，好！'], call: ['電話單收到！', '電話外帶，好！'], app: ['外送單收到！', '外送一張，好！'] },
+  ja: {
+    seat: ['はい、喜んでー！', 'はいよー！', 'ありがとうございまーす！', '入りまーす！'], walk: ['お持ち帰り、はいよー！', 'テイクアウト入りまーす！'],
+    call: ['電話のお持ち帰り、はいよー！', 'お電話のご注文、入りまーす！'], app: ['デリバリー入りまーす！', 'デリバリー、はいよー！'],
+  },
+  en: { seat: ['Heard!', 'Yes, chef!', 'Got it!', 'On it!'], walk: ['Takeaway, heard!', 'One to go, got it!'], call: ['Phone order, heard!', 'Phone takeaway, got it!'], app: ['Delivery, heard!', 'Delivery order, got it!'] },
+}

@@ -294,8 +294,9 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
             each frame: not in a still batch) */}
         {/* (item 1096: ROOM_K the size from its box's foot, under the eave let down with the room's walls: it stood up through it) */}
         <group position={DOOR_BAMBOO_AT} scale={ROOM_K}><DoorBambooSway /></group>
-        {/* (and its soft shadow on the ground round its foot (item 707): the box and the clump over it standing on the street, not floating) */}
-        <group position={DOOR_BAMBOO_AT} scale={ROOM_K}><BlobShadow r={0.27} /></group>
+        {/* (and its soft shadow on the ground round its foot (item 707): the box and the clump over it standing on the street, not floating;
+            item 1548: on the gravel's top now, the bed laid on past it, as the stone lantern's (at its foot it lay under the gravel)) */}
+        <group position={[DOOR_BAMBOO_AT[0], GRAVEL_Y, DOOR_BAMBOO_AT[2]]} scale={ROOM_K}><BlobShadow r={0.27} /></group>
         <group position={DOOR_BAMBOO_AT} scale={ROOM_K}><DoorBambooHit {...DOOR_BAMBOO_SAYS} /></group>
       </Movable>
       {/* (item 1260: the stone lantern on the gravel left of the steps (stoneLantern.tsx), its paper lit by the candle the owner lights in it

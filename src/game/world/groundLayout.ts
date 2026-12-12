@@ -9,9 +9,11 @@
 export type Rect = readonly [number, number, number, number]
 /**
  * A straight run of the bed's outer edge, from `a` to `b` (along x or along z, `a` the lesser), `out` the way out of the bed (a unit
- * vector across it); whether the corner at each end turns out (convex: the bed's own corner) or in (concave: where it steps out further)
+ * vector across it); whether the corner at each end turns out (convex: the bed's own corner) or in (concave: where it steps out further);
+ * (item 1548) whether an end stops against the building (`wallA`, `wallB`: the bed run on past the building's corner, its edge there
+ * meeting the plinth's side; neither convex nor concave)
  */
-export interface Run { a: [number, number]; b: [number, number]; out: [number, number]; convexA: boolean; convexB: boolean }
+export interface Run { a: [number, number]; b: [number, number]; out: [number, number]; convexA: boolean; convexB: boolean; wallA?: boolean; wallB?: boolean }
 export interface GroundPlan {
   /** the bed's cells: whole rects, none over the building */
   gravel: Rect[]
@@ -85,12 +87,48 @@ export function groundPlan(building: readonly Rect[], width: number, apron: Rect
     return i >= 0 && j >= 0 && at(i, j) === 2
   }
   const e = 1e-3
+  // (item 1548: and just past the end, a hair out from the edge, is it the building? Then the edge runs into its side there: the bed laid on
+  // past the building's corner, its back edge in line with the building's front meeting the plinth's side face. That end isn't the bed's
+  // own corner (its curb laid on past it would stand on the plinth))
+  const solid = (x: number, z: number) => {
+    const i = xs.findIndex((v, n) => n < nx && x > v && x < xs[n + 1]), j = zs.findIndex((v, n) => n < nz && z > v && z < zs[n + 1])
+    return i >= 0 && j >= 0 && at(i, j) === 1
+  }
   const runs: Run[] = lines.map(({ a, b, out }) => {
     const along: [number, number] = out[0] === 0 ? [1, 0] : [0, 1]
     const probe = (p: [number, number], dir: number) => bed(p[0] + along[0] * e * dir - out[0] * e, p[1] + along[1] * e * dir - out[1] * e)
-    return { a, b, out, convexA: !probe(a, -1), convexB: !probe(b, 1) }
+    const wall = (p: [number, number], dir: number) => solid(p[0] + along[0] * e * dir + out[0] * e, p[1] + along[1] * e * dir + out[1] * e)
+    const wallA = wall(a, -1), wallB = wall(b, 1)
+    return { a, b, out, convexA: !probe(a, -1) && !wallA, convexB: !probe(b, 1) && !wallB, ...(wallA ? { wallA } : {}), ...(wallB ? { wallB } : {}) }
   })
   return { gravel, runs }
+}
+
+/**
+ * (items 1011, 1548) The gravel bed before the shop: `out` deep from the front (`front`, the building's front's z), from the building's
+ * front corner on the door's near side (its plinth's face, `plinthOut` past its footprint; item 1011, the owner's 「門口碎石地板往橫的
+ * 延伸」) along the front to `side` past the doorway's far side (`door`, its x range), or (item 1548, the owner's 「這個碎石地延伸，旁邊周圍
+ * 也得等距比較均勻」) on past what stands at that end (`stands`: the door's bamboo's pot) by `pad`, so it stands on the gravel and not on the
+ * earth beside its end
+ */
+export function frontBed(building: readonly Rect[], plinthOut: number, door: readonly [number, number], front: number, out: number, side: number,
+  stands: readonly Rect[] = [], pad = 0): Rect {
+  const atFront = building.filter((r) => Math.abs(r[3] - front) < 0.05)
+  const corner = Math.min(...(atFront.length ? atFront : building).map((r) => r[0])) - plinthOut
+  return [Math.min(door[0] - side, corner), front, Math.max(door[1] + side, ...stands.map((s) => s[2] + pad)), front + out]
+}
+
+/**
+ * (item 1548, the owner's 「旁邊周圍也得等距比較均勻」) The earth round the shop: one square (item 828, the owner's 「泥土地要正方形」), `reach`
+ * past what's outermost on each side: the bed's curb (`curbW` past the bed) at the bed's ends and before it, the building's plinth
+ * (`plinthOut` past its footprint) along its sides and back. (Item 1049 had it `reach` past the building's footprint at the sides and back,
+ * under its plinth, and past the curb before it: 32 past the plinth, 27 past the curb at the bed's end, 42 before it; and its far side past
+ * where the door's bamboo's pot stood before item 1074 moved it)
+ */
+export function earthSquare(building: readonly Rect[], plinthOut: number, bed: Rect, curbW: number, reach: number): Rect {
+  const all: Rect[] = [...building.map((r) => grow(r, plinthOut)), grow(bed, curbW)]
+  return [Math.min(...all.map((r) => r[0])) - reach, Math.min(...all.map((r) => r[1])) - reach,
+    Math.max(...all.map((r) => r[2])) + reach, Math.max(...all.map((r) => r[3])) + reach]
 }
 
 /**
@@ -201,7 +239,8 @@ export interface CurbStone { x: number; z: number; along: 'x' | 'z'; len: number
  * The curb's stones along the runs: `w` wide, laid just outside the bed's edge, about `len` each (one in `spread` longer or shorter, by
  * `seed`), `joint` between them. Where two runs meet at a corner, the one along x takes the corner's square: at a convex corner it runs on
  * past its end by `w` (the corner closed), at a concave one the run along z stops `w` short (not laid over its neighbour); and the run
- * along z a joint short of it as well, at either (their faces not meeting in one plane). None over a `gap` (a rect).
+ * along z a joint short of it as well, at either (their faces not meeting in one plane). (Item 1548) An end against the building (wallA,
+ * wallB) stops a joint short of its side, either way the run goes. None over a `gap` (a rect).
  */
 export function curbStones(runs: readonly Run[], w: number, len: number, spread: number, joint: number, gaps: readonly Rect[] = [], seed = 1): CurbStone[] {
   let s = seed >>> 0 || 1
@@ -210,8 +249,12 @@ export function curbStones(runs: readonly Run[], w: number, len: number, spread:
   for (const r of runs) {
     const alongX = r.out[0] === 0
     let s0 = alongX ? r.a[0] : r.a[1], s1 = alongX ? r.b[0] : r.b[1]
-    if (alongX) { if (r.convexA) s0 -= w; if (r.convexB) s1 += w }
-    else { s0 += (r.convexA ? 0 : w) + joint; s1 -= (r.convexB ? 0 : w) + joint }
+    if (r.wallA) s0 += joint
+    else if (alongX) { if (r.convexA) s0 -= w }
+    else s0 += (r.convexA ? 0 : w) + joint
+    if (r.wallB) s1 -= joint
+    else if (alongX) { if (r.convexB) s1 += w }
+    else s1 -= (r.convexB ? 0 : w) + joint
     const L = s1 - s0
     if (L < joint * 2) continue
     // (how many: the nearest whole number of `len` with its joint, at least one; their lengths each a little off it, then all scaled to fit)
