@@ -29,6 +29,9 @@ import { getClock } from '@/ui/kit/clockStore'
 import { BOSS_BED, CAT_FEED, FIGURES, KITCHEN_FOLK, OWNER_GRILL, OWNER_OUT, bossAway, ownerAway, ownerFree } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
 import { COMMUTERS } from '@/shops/grill/staff/commuteWalk'
+import { FIRST_LINE, firstLineIn } from '@/shops/grill/staff/ownerHands'
+import { BOSS_TURN, FIRST_GATE, turnPace } from '@/game/staff/firstGate'
+import { GATE_TURNS, crossingAhead, gateGo, gatesLeft, type Crossing } from '@/game/staff/gateTurn'
 import { BOSS_DRINK, BOSS_TASTE, drawnCentre } from '@/shops/grill/staff/Boss'
 import { DAIS_BOARDS, DAIS_FLOOR, DAIS_PTS, DAIS_STAND, daisIn, floorWay } from '@/shops/grill/staff/daisFrame'
 import { lanternDoorSound, matchStrikeSound } from '@/shops/grill/sounds/candleSound'
@@ -71,6 +74,8 @@ const MATCH = { len: MATCH_LEN, up: 0, pull: 0.21, boxIn: 0.08 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __candleTune: { STAND, HAND, MATCH } })
 /** his id among those walking (the bar's gate swings for him) */
 const WALKER_ID = 'owner-lantern'
+/** (item 1493) where his way crosses the first gate's line ahead of him (game/staff/gateTurn's crossingAhead); his frame's scale */
+const TURN_CROSS: Crossing = { gate: -1, to: 0, side: 0 }, TURN_WS = new THREE.Vector3()
 
 type Round = {
   phase: 'go' | 'light' | 'back'
@@ -193,6 +198,7 @@ export const LanternRound = memo(function LanternRound() {
   useEffect(() => () => {
     if (round.current) { ownerAway('lantern', false); STONE_CANDLE.beatT = -1; STONE_CANDLE.fresh = false }
     COMMUTERS.delete(WALKER_ID)
+    gatesLeft(GATE_TURNS, WALKER_ID)
     round.current = null
     STONE_CANDLE.holdFire = false
   }, [])
@@ -273,7 +279,16 @@ export const LanternRound = memo(function LanternRound() {
     if (r.phase === 'go' || r.phase === 'back') {
       // (walking: an unhurried walk, the gate and the door kept for him)
       const len = r.cum[r.cum.length - 1]
-      r.d = Math.min(len, r.d + SPEED * dt)
+      // (item 1493: his turn at the first gate, as the boss's own (staff/Boss): while someone else is going through it he's stood
+      // FIRST_GATE.hold short of its line till they're by, out of the swing of the leaf they push open toward him; they wait for him)
+      const wsc = par.getWorldScale(TURN_WS).x || 1
+      let pace = 1, hold = Infinity
+      if (firstLineIn(par, wsc) && crossingAhead(r.pts, r.cum, FIRST_LINE, r.d, wsc, TURN_CROSS)) {
+        if (!gateGo(GATE_TURNS[0], WALKER_ID, TURN_CROSS.to, TURN_CROSS.side, now / 1000, dt, BOSS_TURN)) { pace = turnPace(TURN_CROSS.to); hold = r.d + (TURN_CROSS.to - FIRST_GATE.hold) / wsc }
+      } else gatesLeft(GATE_TURNS, WALKER_ID)
+      const d0 = r.d
+      r.d = Math.min(len, r.d + SPEED * dt * pace)
+      if (d0 <= hold) r.d = Math.min(r.d, hold)
       along(r.pts, r.cum, r.d, o.position, W_GO)
       // (item 1430: upright over the genkan's step and the door's, from the aisle on)
       ud.onSteps = ease((o.position.z - STEPS.from) / STEPS.over)
@@ -293,7 +308,7 @@ export const LanternRound = memo(function LanternRound() {
       if (c) { c.go.copy(W_GO).transformDirection(par.matrixWorld).setY(0); c.p.copy(me) } else COMMUTERS.set(WALKER_ID, { p: me.clone(), go: new THREE.Vector3() })
       if (there) {
         if (r.phase === 'go') {
-          r.phase = 'light'; r.t = 0; COMMUTERS.delete(WALKER_ID)
+          r.phase = 'light'; r.t = 0; COMMUTERS.delete(WALKER_ID); gatesLeft(GATE_TURNS, WALKER_ID)
           // (where he stands at it and which way he'll face, the world's: his hands' own places are from these)
           r.feet.copy(me)
           r.fwd.set(Math.sin(r.winYaw), 0, Math.cos(r.winYaw)).transformDirection(par.matrixWorld).setY(0).normalize()
@@ -306,6 +321,7 @@ export const LanternRound = memo(function LanternRound() {
           if (Math.abs(Math.atan2(Math.sin(r.homeYaw - r.yaw), Math.cos(r.homeYaw - r.yaw))) < 0.05) {
             round.current = null
             COMMUTERS.delete(WALKER_ID)
+            gatesLeft(GATE_TURNS, WALKER_ID)
             ownerAway('lantern', false)
             STONE_CANDLE.holdFire = false
             o.visible = false
