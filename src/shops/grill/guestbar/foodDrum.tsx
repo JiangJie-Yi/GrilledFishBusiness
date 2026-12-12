@@ -184,20 +184,33 @@ const FoodDrum = memo(FoodDrumImpl)
  * Where it stands: in the floor's own frame (the room's floor's, guestbar/floors' RoomFloor: the first counter's, x across the room, z along
  * it), on the front gravel beside the recycling bins' end toward the door, its back on their back's line (2 cm off the plinth's foot, as
  * theirs and the dumpster's are). Found from the bins as they stand once they're in (their place is the room's shape's, worked out in
- * floors): till then it isn't shown. A piece of its own in the editor.
+ * floors): till then it isn't shown. Found again whenever they or this frame have moved since (their own piece sized about its foot by the
+ * editor after they first stand, the room's shape laid out again, either moved by hand): placed once, by the bins as they first stood, it
+ * stood 2.2 off along the front from where they ended up (4.4 in the world), in the building's footprint, sunk under the room's floor, and
+ * the stock keeper poured into it from the boards (tests/e2e/_foodbin1553.mjs). A piece of its own in the editor.
  */
 const YARD = { box: new THREE.Box3(), inv: new THREE.Matrix4(), p: new THREE.Vector3() }
+/** whether two matrices are the same (to a hair) */
+const sameM = (a: THREE.Matrix4, b: THREE.Matrix4) => {
+  for (let i = 0; i < 16; i++) if (Math.abs(a.elements[i] - b.elements[i]) > 1e-6) return false
+  return true
+}
 function FoodDrumYardImpl({ counters }: { counters: Counter[] }) {
   const c = counters[0]
   const spot = useRef<THREE.Group>(null)
-  const placed = useRef(false)
+  // (the bin it stands by, and its and this frame's world matrices when it was last placed by them)
+  const by = useRef<{ bin: THREE.Object3D | null; bin0: THREE.Matrix4; frame0: THREE.Matrix4; placed: boolean }>({ bin: null, bin0: new THREE.Matrix4(), frame0: new THREE.Matrix4(), placed: false })
   useFrame(({ scene }) => {
     const g = spot.current
-    if (placed.current || !g?.parent) return
-    const bin = scene.getObjectByName('RecycleBin2')
+    if (!g?.parent) return
+    const B = by.current
+    if (!B.bin?.parent) B.bin = scene.getObjectByName('RecycleBin2') ?? null
+    const bin = B.bin
     if (!bin) return
-    // (the door's end of the recycling bins in this frame: their box, its corners each into it)
+    // (nothing's moved since it was placed (their matrices as last drawn): where it is)
     const frame = g.parent
+    if (B.placed && sameM(bin.matrixWorld, B.bin0) && sameM(frame.matrixWorld, B.frame0)) return
+    // (the door's end of the recycling bins in this frame: their box, its corners each into it)
     frame.updateWorldMatrix(true, false)
     bin.updateWorldMatrix(true, true)
     const { box, inv, p } = YARD
@@ -215,16 +228,19 @@ function FoodDrumYardImpl({ counters }: { counters: Counter[] }) {
     })
     if (box.isEmpty()) return
     const s = FOOD_DRUM.scale
-    g.position.set(box.max.x + BESIDE - FOOD_DRUM.x[0] * s, GRAVEL_Y, box.min.z - FOOD_DRUM.z[0] * s)
+    g.position.set(box.max.x + BESIDE - FOOD_DRUM.x[0] * s, 0, box.min.z - FOOD_DRUM.z[0] * s)
     g.visible = true
-    placed.current = true
+    B.bin0.copy(bin.matrixWorld); B.frame0.copy(frame.matrixWorld); B.placed = true
   })
   return (
     <group position={c.at} rotation-y={Math.atan2(c.along.x, c.along.z)}>
-      {/* (its size given inside, not as the editor's baseScale: that's about its foot's middle as first measured, and it's placed after) */}
-      <Movable id="fooddrum" label="廚餘回收桶" ground={GRAVEL_Y}>
-        <group ref={spot} visible={false}><group scale={FOOD_DRUM.scale}><FoodDrum /></group></group>
-      </Movable>
+      {/* (where it's placed by the bins outside the editor's piece: moved by hand, it stays where it's put from there, not put back by them;
+          its size given inside, not as the editor's baseScale: that's about its foot's middle as first measured, and it's placed after) */}
+      <group ref={spot} visible={false}>
+        <Movable id="fooddrum" label="廚餘回收桶" ground={GRAVEL_Y}>
+          <group position-y={GRAVEL_Y} scale={FOOD_DRUM.scale}><FoodDrum /></group>
+        </Movable>
+      </group>
     </group>
   )
 }

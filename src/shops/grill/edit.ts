@@ -232,6 +232,15 @@ const loadGroups = (): Record<string, Group> => {
       g['grp-corkboard'] = { ...g['grp-corkboard'], members: [...k.members, ...missing] }
     }
   }
+  // (item 1553: the food bin by the sink, made after a browser kept the sink's group: into it on every load, as the corkboard's notes above;
+  // left out of it, it'd stay where the sink was made as the sink's group moved)
+  {
+    const k = g['grp-sink']
+    if (k && !k.members.includes('sink-food-bin')) {
+      for (const [n, x] of Object.entries(g)) if (n !== 'grp-sink' && x.members.includes('sink-food-bin')) g[n] = { ...x, members: x.members.filter((m) => m !== 'sink-food-bin') }
+      g['grp-sink'] = { ...g['grp-sink'], members: [...k.members, 'sink-food-bin'] }
+    }
+  }
   // (groups a browser kept from before their default place was moved: moved on by as much, once (its key marks it done))
   for (const [key, id] of GENKAN_SHIFT) {
     try { if (localStorage.getItem(key)) continue } catch { continue }
