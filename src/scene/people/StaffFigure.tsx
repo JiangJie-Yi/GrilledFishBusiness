@@ -1080,7 +1080,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         && jb?.floorWipe === undefined && !jb?.broom && !jb?.stoop && !jb?.handsAt && !jb?.reachR && !jb?.stretch
       DOZE_IN.late = LATE.on
       const heardAgo = nowMs - heard.current.t
-      DOZE_IN.wake = ds.phase === 'doze' ? wakeOf(WATCH, clicked.current, tillCalls(role, nowMs) || (heardAgo >= 0 && heardAgo < CALL_MS), crashNear(at.x, at.z, nowMs)) : null
+      // (looked at awake too: a customer stood at the till for them keeps the cashier from nodding off, not woken the next moment)
+      DOZE_IN.wake = wakeOf(WATCH, clicked.current, tillCalls(role, nowMs) || (heardAgo >= 0 && heardAgo < CALL_MS), crashNear(at.x, at.z, nowMs))
       clicked.current = false
       dozeStep(ds, DOZE_IN, seed)
       nap = ds.phase

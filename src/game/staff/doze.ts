@@ -7,7 +7,9 @@ import { keep } from '@/game/system/hotKeep'
  *
  * Left to themselves (`unwatched`): the boss not about (out, asleep, or further off than BOSS_SEES: he'd see), no colleague awake within
  * MATE_NEAR (they'd chat, or catch them), and the player not looking close at them (the camera further off than CAM_WATCH). And still a while
- * (STILL_S: waiting at their post, stood or sat (the cashier on the till's chair), not walking or carrying), on duty in the shop. Then now and then (ROLL_S) a roll: they go, more
+ * (STILL_S: waiting at their post, stood or sat (the cashier on the till's chair), not walking or carrying), on duty in the shop, and nothing
+ * there that would wake them (a customer waiting on them at the till, a crash by them: no one drops off with one stood before them, to be
+ * jolted awake the next moment). Then now and then (ROLL_S) a roll: they go, more
  * readily in the deep night (P_LATE); not again too soon after a nap (AGAIN_S, the longer if they were caught).
  *
  * Woken (`wakeOf`): the boss come near (BOSS_WAKES), the player clicking them (to praise or urge: they wake and the pop opens), a customer
@@ -94,7 +96,7 @@ export type DozeIn = {
   still: boolean
   late: boolean
   watch: Watch
-  /** what wakes them this frame (wakeOf), if anything */
+  /** what would wake them this frame (wakeOf), if anything, asleep or not: asleep, it wakes them; awake, it keeps them from nodding off */
   wake: DozeWake | null
 }
 /** one frame of `s` (changed in place, and returned) */
@@ -102,7 +104,7 @@ export function dozeStep(s: DozeState, i: DozeIn, seed: number): DozeState {
   const { now } = i
   switch (s.phase) {
     case 'awake': {
-      s.still = i.can && i.still && i.tired && unwatched(i.watch) ? s.still + i.dt : 0
+      s.still = i.can && i.still && i.tired && !i.wake && unwatched(i.watch) ? s.still + i.dt : 0
       if (s.still < STILL_S || now < s.again) break
       if (now < s.roll) break
       s.roll = now + ROLL_S

@@ -21,7 +21,7 @@ const until = (s: DozeState, from: number, secs: number, more: Partial<DozeIn> =
 }
 const calm = (now: number, more: Partial<CrewMoodIn> = {}): CrewMoodIn => ({ now, tired: true, load: 0, bond: 50, atmos: 50, rushAt: -1e9, ...more })
 
-feature('員工很累又沒人看著時，會站著打瞌睡（第 1551 項：「增加狀態打瞌睡，不僅是客人，員工在很疲勞且沒人監督的狀況下也有可能會。」）', () => {
+feature('員工很累又沒人看著時，會在崗位上打瞌睡（第 1551 項：「增加狀態打瞌睡，不僅是客人，員工在很疲勞且沒人監督的狀況下也有可能會。」）', () => {
   scenario('不累的員工不會打瞌睡', ({ given, then }) => {
     const s = freshDoze()
     given('精神還好的員工一個人站了十分鐘', () => {})
@@ -48,6 +48,16 @@ feature('員工很累又沒人看著時，會站著打瞌睡（第 1551 項：�
   scenario('走動、端東西、手上有工作、下班了都不會睡', ({ then, and }) => {
     then('在忙', () => { expect(until(freshDoze(), 0, 600, { still: false })).toBe(-1) })
     and('下班、在樓上', () => { expect(until(freshDoze(), 0, 600, { can: false })).toBe(-1) })
+  })
+
+  scenario('有客人站在收銀台前等著結帳，收銀員不會睡著；客人走了才可能', ({ given, when, then, and }) => {
+    const s = freshDoze()
+    const w = { at: -1 }
+    given('頭上烏雲的收銀員一個人坐在收銀台', () => {})
+    then('客人在等的十分鐘裡一次都沒睡（不會睡著了又馬上被叫醒）', () => { expect(until(s, 0, 600, { wake: 'call' })).toBe(-1) })
+    and('旁邊剛摔破東西時也不會', () => { expect(until(freshDoze(), 0, 600, { wake: 'noise' })).toBe(-1) })
+    when('客人結完帳走了', () => { w.at = until(s, 600, 600) })
+    then('過一陣子又可能打起瞌睡', () => { expect(w.at).toBeGreaterThan(600) })
   })
 
   scenario('深夜比較容易睡著', ({ given, then }) => {
