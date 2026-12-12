@@ -141,6 +141,17 @@ function printSack(map: THREE.Texture, p: (typeof SACK_PRINT)[string]) {
   t.name = map.name
   return t
 }
+/** (item 1533) a picture made from another (dyed, printed) once for each way it's made (`key`), not again at each making of the stores'
+ * pieces: each of them (and those in renders React threw away and made again) printed a 1024 by 1024 sack of its own, 21 canvases for the
+ * three sacks with 1 to 3 of them drawn (tests/e2e/_canvas1533.mjs); one each now, shared by every copy (nothing here disposes a picture) */
+const madeFrom = new WeakMap<THREE.Texture, Map<string, THREE.Texture>>()
+function fromOnce(map: THREE.Texture, key: string, make: (map: THREE.Texture) => THREE.Texture) {
+  let made = madeFrom.get(map)
+  if (!made) { made = new Map(); madeFrom.set(map, made) }
+  let t = made.get(key)
+  if (!t) { t = make(map); made.set(key, t) }
+  return t
+}
 /** too small or too fine for an ink line (the skewers, their ties, the labels and the marks on things) */
 const UNINKED = /Skewer|Label|Mark|Spice\d|SpiceCap|FoilRoll|Lemon\d|ProduceSack\dInside|Lattice/
 /** a card whose picture is its shape (the basket's lattice band, item 555): cut by its alpha, both its sides drawn */
@@ -173,9 +184,9 @@ function partOf(scene: THREE.Group, node: string, width: number, keep?: (o: THRE
           const lift = BURLAP_LIFT[sm.name]
           if (lift) toon.color.multiplyScalar(lift)
           const dye = BURLAP_DYE[sm.name]
-          if (dye && sm.map?.image) toon.map = dyeBurlap(sm.map, dye)
+          if (dye && sm.map?.image) toon.map = fromOnce(sm.map, `dye ${dye}`, (m) => dyeBurlap(m, dye))
           const print = SACK_PRINT[sm.name]
-          if (print && toon.map?.image) toon.map = printSack(toon.map, print)
+          if (print && toon.map?.image) toon.map = fromOnce(toon.map, `print ${sm.name}`, (m) => printSack(m, print))
           t = toon
           if ((BAKED.test(sm.name) || WOVEN.test(sm.name)) && sm.normalMap) Object.assign(t, { normalMap: sm.normalMap, normalScale: sm.normalScale.clone() })
         }
