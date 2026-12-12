@@ -41,6 +41,7 @@ export const RED_BOOK: BookPart[] = [
       {
         title: { zh: '點菜到上菜', ja: '注文から提供まで', en: 'From the order to the table' },
         steps: [
+          { who: 'kitchen', text: { zh: '客人說出點的菜、廚師複誦時，單從砧板前的出單機印出來（響一聲鈴；一陣子同時進來幾張，只響第一張）；印好撕下、夾上單架，另一位廚師應一聲「好～！」。上一道劃掉一道，全部上完就從單架取下。滑鼠指著單看寫了什麼，點一下列出廚房所有的單。', ja: '注文を復唱すると、まな板の先のキッチンプリンターから伝票が出る（ベルが一度。続けて入っても鳴るのは最初の一枚だけ）。切って伝票レールに挟み、別の料理人が「はい、喜んでー！」。出した品から線で消し、全部出たらレールから外す。伝票にポインターを合わせると中身、クリックで厨房の伝票一覧。', en: 'As the order\'s read back, its ticket prints on the printer past the board (its bell rings once; several coming at once, only the first rings); torn off and slid into the rail, another cook calls "Heard!". Each dish struck off as it goes out, the ticket taken down once all\'s out. Point at a ticket to read it; click for all the kitchen\'s tickets.' } },
           { who: 'sous', text: { zh: '照點單到食材櫃取料，在砧板上穿串，放到爐前等上火。', ja: '注文どおり食材を取り、まな板で串を打ち、炉の前へ。', en: 'Fetches each order from the stores, skewers it at the board, sets it by the hearth.' } },
           { who: 'owner', text: { zh: '掌爐：上火、翻面、刷醬調味、看火候；烤好取下放到裝盤處，喊「○○好了！」。', ja: '炉の番：串を火に、返して、タレを塗り、火加減を見る。焼けたら盛り場へ置き「○○上がり！」。', en: 'At the fire: puts it on, turns it, brushes it, watches the heat; off when done, onto the plating place: "Order up!"' } },
           { who: 'third', text: { zh: '裝盤處的盤子少於 4 個就先補；火弱了加炭；盛白飯、味噌湯放上出餐口；倒清酒。', ja: '盛り場の皿が 4 枚を切ったら補充。火が弱ければ炭を足す。ご飯と味噌汁を盛ってパスへ。日本酒を注ぐ。', en: 'Keeps the plating place in plates (four or more), coals on a low fire, rice and miso soup out to the pass, sake poured.' } },
@@ -70,6 +71,7 @@ export const RED_BOOK: BookPart[] = [
         steps: [
           { who: 'guest', text: { zh: '走進玄關到收銀台前點菜（不脫鞋，不踏上木地板）。', ja: '玄関からレジ前へ来て注文（靴のまま、板の間には上がらない）。', en: 'Comes in to the till and orders (shoes on, never up onto the boards).' } },
           { who: 'cashier', text: { zh: '接單：「外帶一份：…，客人在收銀台等！」單進廚房，跟店內的單一樣做。', ja: '受注：「お持ち帰り：…、お客さんがレジでお待ちです！」厨房で店内と同じに作る。', en: 'Takes it: "Takeaway: ... They\'re waiting at the till!" The kitchen cooks it like any other.' } },
+          { who: 'kitchen', text: { zh: '收銀員回應客人時，外帶單從廚房的出單機印出來，廚房應一聲「外帶收到！」；包好就從單架取下。', ja: 'レジが応えたところで厨房のプリンターから持ち帰りの伝票が出て、厨房が「お持ち帰り、はいよー！」。包み終えたらレールから外す。', en: 'As the till answers them, the takeaway\'s ticket prints in the kitchen: "Takeaway, heard!". Taken down once it\'s packed.' } },
           { who: 'guest', text: { zh: '在收銀台尾端的角落等；同時最多兩張外帶單，第二位在門外等，角落空了才進來。', ja: 'レジ端の角で待つ。同時に 2 件まで、二人目は店の外で待ち、角が空いたら入る。', en: 'Waits in the corner by the till\'s end; two takeaways at most, the second outside the door until the corner\'s free.' } },
           { who: 'kitchen', text: { zh: '做好在裝盤處裝進外帶盒、放進牛皮紙袋（包裝約 6 分）。', ja: '盛り場で折箱に詰めてクラフト袋へ（包装およそ 6 分）。', en: 'Packed at the plating place into a box and a kraft paper bag (about 6 minutes).' } },
           { who: 'server', text: { zh: '把紙袋拿到收銀員椅子正後方的外帶檯。', ja: '袋をレジ係の椅子の真後ろ、持ち帰り台へ置く。', en: 'Takes the bag to the takeaway stand right behind the cashier\'s chair.' } },
@@ -82,6 +84,7 @@ export const RED_BOOK: BookPart[] = [
         steps: [
           { who: 'cashier', text: { zh: '收銀台的手機響（電話是兩聲長鈴），拿起來接：「您好，火鉢居酒屋！」', ja: 'レジのスマホが鳴る（電話は長めの二回）。取って「はい、火鉢居酒屋です！」', en: 'The till\'s phone rings (a call: two long rings); picked up: "Hello, Hibachi Izakaya!"' } },
           { who: 'cashier', text: { zh: '聽客人點菜，複誦幾道菜、幾點可以拿，放回手機；單進廚房馬上做。', ja: '注文を聞き、品数と受け取り時間を復唱して置く。厨房はすぐ作り始める。', en: 'Hears the order, reads back how many dishes and when it\'ll be ready, puts it down; the kitchen starts at once.' } },
+          { who: 'kitchen', text: { zh: '複誦時，單從廚房的出單機印出來，廚房應一聲「電話單收到！」；包好就從單架取下。', ja: '復唱すると厨房のプリンターから伝票が出て、厨房が「電話のお持ち帰り、はいよー！」。包み終えたらレールから外す。', en: 'As it\'s read back, its ticket prints in the kitchen: "Phone order, heard!". Taken down once it\'s packed.' } },
           { who: 'rule', text: { zh: '誰接：一位收銀員時由收銀員接，兩位時坐矮凳的那位；老闆顧收銀台時老闆接；都沒人時叫外場過來，站著開擴音接。正在收錢、遞袋子的先做完再接；響 30 分（店裡的時間）沒人接就算沒接到。', ja: '出る人：レジ一人ならその人、二人なら丸椅子の人、大将がレジならば大将、誰もいなければホールが来てスピーカーで。会計や受け渡し中は済ませてから。30 分（店の時間）鳴って出なければ不在扱い。', en: 'Who answers: the one cashier, or the one on the low stool of two; the owner when minding the till; else a floor server comes over and answers on speaker. A payment or a bag in hand is finished first; 30 minutes (the shop\'s time) unanswered and it\'s missed.' } },
           { who: 'kitchen', text: { zh: '做好裝袋；客人還沒到時，袋子先放到外帶檯上等。', ja: '袋詰めして、まだお客様が来ていなければ持ち帰り台で待たせる。', en: 'Bagged; if the guest isn\'t there yet, the bag waits on the takeaway stand.' } },
           { who: 'guest', text: { zh: '大約在說好的時間來（早 2 分到晚 4 分），先到收銀台付錢（現金或刷卡），付完才拿袋子。', ja: '約束の時間ごろに来る（2 分早い～4 分遅い）。レジで先に支払い（現金かカード）、それから袋を受け取る。', en: 'Turns up about when told (2 minutes early to 4 late), pays at the till first (cash or card), then gets the bag.' } },
@@ -96,6 +99,7 @@ export const RED_BOOK: BookPart[] = [
         title: { zh: '外送平台的單', ja: '配達アプリの注文', en: 'Orders from the delivery apps' },
         steps: [
           { who: 'cashier', text: { zh: '外送平台的單響在收銀台的手機上（短短兩聲），螢幕上是平台名與幾道菜；在螢幕上按「接單」：「○○的單，2 道，接了！」', ja: 'アプリの注文はレジのスマホに（短く二回）。画面にアプリ名と品数。「受付」を押して「○○の注文、2 品、受けました！」', en: 'An app\'s order rings on the till\'s phone (two short beeps), the app and the dishes on its screen; "Accept" pressed: "An order from ..., 2 dishes, got it!"' } },
+          { who: 'kitchen', text: { zh: '按下接單，單從廚房的出單機印出來，廚房應一聲「外送單收到！」；包好就從單架取下。', ja: '受付を押すと厨房のプリンターから伝票が出て、厨房が「デリバリー入りまーす！」。包み終えたらレールから外す。', en: 'Accepted, its ticket prints in the kitchen: "Delivery, heard!". Taken down once it\'s packed.' } },
           { who: 'kitchen', text: { zh: '接了就做；告訴平台幾點好：看最久的那串、包裝、備料與爐前排了幾串，最少 10 分。', ja: '受けたらすぐ調理。仕上がり時間は一番長い串、包装、仕込み、炉前の串の数で決める（最短 10 分）。', en: 'Cooked as soon as it\'s taken; the time given to the app counts the longest skewer, packing, prep and the queue at the fire, 10 minutes at least.' } },
           { who: 'server', text: { zh: '做好的紙袋放到外帶檯；外送員還沒到時就在那裡等。', ja: 'できた袋は持ち帰り台へ。配達員が来るまでそこで待つ。', en: 'The bag goes to the takeaway stand and waits there for the rider.' } },
           { who: 'rider', text: { zh: '在說好的時間或做好以後來，在角落或門外等；袋子已經好、角落那位的還沒好時，直接進來拿。', ja: '約束の時間か出来上がり後に来て、角か店の外で待つ。袋ができていて角の人のがまだなら、先に入って受け取る。', en: 'Comes at the time given or once it\'s ready, waits in the corner or outside; with their bag ready and the corner\'s not, they come straight in for it.' } },

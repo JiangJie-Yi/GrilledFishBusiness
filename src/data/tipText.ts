@@ -24,6 +24,11 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '點一下換新蠟燭點上': ['クリックで新しいろうそくに替えて灯す', 'Click to put in a new candle and light it'],
   '點一下吹熄，剩下的下次再點': ['クリックで吹き消す（残りは次に灯す）', 'Click to blow it out (the rest keeps)'],
   '老闆正要去點': ['店主が灯しに向かっている', 'The owner is on his way to light it'],
+  // (item 1590: the fish lanterns at the way in, one over the doorway's middle and one either side under a little roof, the door's paper
+  // lanterns gone)
+  '【門口】魚燈': ['【入口】魚の提灯', '[Entrance] Fish lantern'],
+  '紙糊的魚燈，正中一盞、兩旁各一盞': ['紙張りの魚の提灯、真ん中にひとつ、両脇にひとつずつ', 'Paper fish lanterns: one in the middle, one either side'],
+  '開店就亮，告訴街上的人這裡是烤魚店': ['開店で灯り、焼き魚の店だと通りに知らせる', 'Lit at opening, telling the street: grilled fish here'],
   // (item 1368: the security camera under the head beam's right end beside the way in, and the floodlight on the shop front's top lighting the bins)
   '【門口】監視器': ['【入口】防犯カメラ', '[Entrance] Security camera'],
   '照著門口與旁邊的垃圾區': ['入口と隣のゴミ置き場を映す', 'Watches the way in and the bins beside it'],
@@ -398,6 +403,16 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   新聞: ['ニュース', 'News'],
   天氣預報: ['天気予報', 'Weather'],
   棒球轉播: ['野球中継', 'Baseball'],
+  // (item 1598: the TV over the way in: what's on, and that it's the shop's own doing)
+  賽前直擊: ['試合前中継', 'Pre-game show'],
+  職棒轉播: ['プロ野球中継', 'Pro baseball, live'],
+  體育新聞: ['スポーツニュース', 'Sports news'],
+  深夜新聞: ['深夜ニュース', 'Late news'],
+  晨間新聞: ['朝のニュース', 'Morning news'],
+  午間新聞: ['昼のニュース', 'Midday news'],
+  '營業時自己開著，整點插播明天的天氣': ['営業中はつけたまま、毎正時に明日の天気', 'On while open; weather on the hour'],
+  營業時自己會打開: ['営業中は自動でつく', "Comes on by itself while the shop's open"],
+  左鍵打開: ['左クリックでつける', 'Left-click to turn it on'],
   料理節目: ['料理番組', 'Cooking show'],
   海洋紀錄片: ['海のドキュメンタリー', 'Ocean documentary'],
   // (the sink and its washer (item 1059, the owner's 「沒翻譯好，且文字太長」: its tag in the English game was six lines of Chinese))
