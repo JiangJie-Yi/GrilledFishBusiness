@@ -4,35 +4,36 @@ wooden lattice). In the doorway's own frame (GuestBar3D's `look-door` group): x 
 doorway's middle at x = -0.12), y up (the room's floor at 0, the genkan's stones at -0.11), z out to the street (the front's line at 0.46,
 the noren hung at 0.27).
 
-What's there to keep clear of (measured in the game): the noren x -0.68..0.44, y 1.34..2.29, z 0.22..0.31; the red and the grill's lanterns
-hung at x -0.765 and -1.085, z 0.47, their tops at y 2.31, their papers 1.50..2.12, x -1.19..-0.64, z 0.35..0.59; the fish lantern beyond
-the north wall's end, x 0.74..1.01, y 0.95..2.19; the till's counter x -1.88..-0.96, z up to 0.40, y up to 1.22; the north wall's end
-x 0.43..0.71, its top at y 2.30, z up to 0.44.
+What's there to keep clear of (measured in the game): the noren x -0.68..0.44, y 1.34..2.29, z 0.22..0.31; the till's counter
+x -1.88..-0.96, z up to 0.40, y up to 1.22; the north wall's end x 0.43..0.71, its top at y 2.30, z up to 0.44. And (item 1590, the owner's
+「燈籠都拿掉，除了魚燈改放中間，然後另外把魚加到門兩旁」: the red, the grill's and the big lanterns gone, and the bar the first two hung from) the
+three fish lanterns, the game's: one hung from the middle rafter's underside under the swept-up eave (x -0.12, z 0.64), and one either
+side of the doorway past the eave's ends (x -1.136 and 0.896, z 0.55), each on an arm out of the head beam's end, under a little roof of
+its own (blender/fishroof.py) clear of the eave's end boards.
 
-- "FacadePost": a square post on the doorway's south side, between the noren and the red lantern (behind it, the lantern 2 cm in front).
+- "FacadePost": a square post on the doorway's south side, the head beam's south end on it (the left fish lantern's arm into that end).
 - "FacadeBeam": the head beam (差鴨居) along the front, its foot just over the north wall's top and the noren's rod.
 - "FacadeBack": the front's upper wall, a dark board from the beam up to the band's top.
 - "FacadeLattice": the wooden lattice (木格子): a strip of it along the wall between the beam and the eave, and the band's middle bay (over the
-  big lantern): squares, the slats in their picture, the gaps cut out.
+  doorway's middle): squares, the slats in their picture, the gaps cut out.
 - "FacadeRafters": the rafters (垂木), out from the wall, down to the eave's edge.
 - "FacadeRoof": the eave's boards (野地板), sloping down to the street (item 341: the tiles were painted on this one slab, and the owner:
   「屋頂不像阿」).
 - "FacadeTileRoof": the tiles (いぶし瓦), in their own shapes: pan tiles side by side across it, a trough and a roll each, in six courses down
-  the slope, each course's lower edge lapped up over the next (the lap a step in the shape, not a line in a picture); over the big lantern
-  the eave swept up in a bell (軒唐破風), the tiles and the boards and the rafters with it.
+  the slope, each course's lower edge lapped up over the next (the lap a step in the shape, not a line in a picture); over the doorway's
+  middle the eave swept up in a bell (軒唐破風), the tiles and the boards and the rafters with it.
 - "FacadeEaveTiles", "FacadeRoundEnds": along the edge, the flat end tiles (軒平瓦) in a band with their scroll, and a round end tile (軒丸瓦)
   at every roll.
 - "FacadeGable", "FacadeGableTrim", "FacadeGegyo": the swept-up eave's front: its curved bargeboard (唐破風板) with a pale trim along its top, a
   little ridge plate (鬼板) on its crown and the hanging ornament (懸魚) under it. "FacadeVerge": the eave's two ends, a board down each.
 - "FacadeFrame": the band of the menu boards on the wall over the eave: its foot rail over the roof's back (雨押さえ), the stiles between the
   boards' bays, its top rail and the coping (笠木) on it.
-- "FacadeBar": the bar the red and the grill's lanterns hang from (提灯掛け), on two short arms out from the beam.
 
 Why the boards are over the eave and not under it, as the picture's are: this game's camera never looks up (it keeps 9 degrees and more over
 what it looks at), and from over it an eave hides what's under it; over the eave they're seen from wherever the front is.
 
-The menu boards themselves, lit, and the big lantern are the game's (GuestBar3D: the boards from the menu as it stands, the lantern the
-door lanterns' own model). Low: boxes and a few squares, the detail in the pictures.
+The band's lanterns are lit by the game, and the fish lanterns are the game's (GuestBar3D's way in: blender/fishlantern.py, fishroof.py).
+Low: boxes and a few squares, the detail in the pictures.
 
 Run:
     blender -b --factory-startup --python blender/facade.py -- <project path> [preview.png]
@@ -122,10 +123,6 @@ def lift(x, z):
 
 RAFTER_W, RAFTER_H = 0.035, 0.045
 ROOF_T = 0.05
-BAR = dict(x=(-1.19, -0.66), y=(2.31, 2.335), z=(0.457, 0.483))
-# (item 1297: its outer arm was out at -1.14, past where the beam ends now; on the beam's end, just past the post, the bar out from it to
-# the grill's lantern as a lantern pole is)
-BAR_ARM_X = [-0.85, -0.71]
 
 
 def mesh_obj(name, bm, smooth_shade=False):
@@ -550,7 +547,8 @@ keep(mesh_obj("FacadeLattice", bm), M["lattice"])
 rafters = []
 # (item 1297: seven over the narrower eave, about as far apart as the ten were over the wide one (0.26; they were 0.27); an odd number, the
 # eave's middle the swept-up eave's crown (-0.117, KARA_X -0.12): the middle one over the big lantern, its cord's top on its underside (it
-# hung 4 cm under the boards, nothing there, the nearest rafters 0.14 either side))
+# hung 4 cm under the boards, nothing there, the nearest rafters 0.14 either side); item 1590: the middle fish lantern's ring screwed up
+# into its underside there now)
 n_r = 7
 for k in range(n_r):
     x = EAVE_X[0] + 0.05 + k * (EAVE_X[1] - EAVE_X[0] - 0.1) / (n_r - 1)
@@ -779,10 +777,8 @@ for x0_, x1_ in ((EAVE_X[0] - 0.014, EAVE_X[0] + 0.004), (EAVE_X[1] - 0.004, EAV
     ends.append({"corners": corners, "grain": "z"})
 keep(box_obj("FacadeVerge", ends, "z"), M["rafter"])
 
-# the lanterns' bar, on two short arms out from the beam
-bx, by, bz = BAR["x"], BAR["y"], BAR["z"]
-keep(box_obj("FacadeBar", [((bx[0], by[0], bz[0]), (bx[1], by[1], bz[1]))]
-             + [((ax - 0.012, by[0] + 0.003, Z1 - 0.004), (ax + 0.012, by[1] - 0.003, bz[0] + 0.004), "z") for ax in BAR_ARM_X]), M["wood"])
+# (item 1590: the lanterns' bar (FacadeBar), on two short arms out from the beam, taken away with the red and the grill's lanterns that hung
+# from it: the fish lantern either side of the doorway has its own arm, the game's)
 
 root = bpy.data.objects.new("Facade", None)
 bpy.context.collection.objects.link(root)

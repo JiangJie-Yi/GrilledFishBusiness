@@ -24,6 +24,11 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '點一下換新蠟燭點上': ['クリックで新しいろうそくに替えて灯す', 'Click to put in a new candle and light it'],
   '點一下吹熄，剩下的下次再點': ['クリックで吹き消す（残りは次に灯す）', 'Click to blow it out (the rest keeps)'],
   '老闆正要去點': ['店主が灯しに向かっている', 'The owner is on his way to light it'],
+  // (item 1590: the fish lanterns at the way in, one over the doorway's middle and one either side under a little roof, the door's paper
+  // lanterns gone)
+  '【門口】魚燈': ['【入口】魚の提灯', '[Entrance] Fish lantern'],
+  '紙糊的魚燈，正中一盞、兩旁各一盞': ['紙張りの魚の提灯、真ん中にひとつ、両脇にひとつずつ', 'Paper fish lanterns: one in the middle, one either side'],
+  '開店就亮，告訴街上的人這裡是烤魚店': ['開店で灯り、焼き魚の店だと通りに知らせる', 'Lit at opening, telling the street: grilled fish here'],
   // (item 1368: the security camera under the head beam's right end beside the way in, and the floodlight on the shop front's top lighting the bins)
   '【門口】監視器': ['【入口】防犯カメラ', '[Entrance] Security camera'],
   '照著門口與旁邊的垃圾區': ['入口と隣のゴミ置き場を映す', 'Watches the way in and the bins beside it'],

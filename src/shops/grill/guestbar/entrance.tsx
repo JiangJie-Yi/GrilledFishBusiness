@@ -13,7 +13,7 @@ import { FIGURES, nameOver, GENKAN, ROOM_K } from '@/shops/grill/bar'
 import { ALONG } from './walking'
 import { crestNorenTexture } from './decorTex'
 import { ShopFront, DOOR_SPILL, SPILL_IN, SPILL_OUT, DOOR_OPEN, RAIN_NOW, doorLight, DOOR_RUN, DOOR_INV, GenkanDoor, FACADE_DROP } from './shopFront'
-import { BIG_HANG, NorenModel, NOREN_REACH, NOREN_PUSH, NOREN_FOLD, NOREN_UNDER, NOREN_GOING, DOOR_GAP, norenBreeze, type ClothUniforms, NOREN_BIG, NOREN_WIDE, NOREN_CORD, CHOCHIN_PAIR, CHOCHIN_OFF, Chochin, FISH_LANTERN_OUT, FishLantern } from './lanterns'
+import { NorenModel, NOREN_REACH, NOREN_PUSH, NOREN_FOLD, NOREN_UNDER, NOREN_GOING, DOOR_GAP, norenBreeze, type ClothUniforms, NOREN_BIG, NOREN_WIDE, NOREN_CORD, FISH_MID, FISH_K, FishLantern, FishLanternSide } from './lanterns'
 import { ShoeVases, CAT_STAND_Z, SHOE_CAB_Z, SHOE_CAB_X, ShoeCupboard, CAT_TOP, FELT_TOP, DOOR_CATS, CatStand, CatStandDoors } from './genkan'
 import { KASA_AT, KasaStand, RainGearWarm } from './seats'
 import { DoorBambooHit, DoorBambooSway } from '@/shops/grill/decor/BarFurnish'
@@ -56,8 +56,9 @@ const STONE_LANTERN_K = 0.7
  * feet 0.46 apart front to back), and its turn: on the gravel left of the stone lantern (its feet 3 mm into it) */
 const MENU_BOARD_AT: [number, number, number] = [-1.62, GRAVEL_Y, 0.915]
 const MENU_BOARD_TURN = 0.35
-/** (item 1007: pointed at, the fish lantern said nothing of its own, and the pointer went through it to the shrine's lamp inside the shop) */
-const FISH_LANTERN_SAYS = nameOver('【門口】魚燈', '圓燈籠下吊著一條紙魚，跟門口兩盞長提灯一起亮，告訴街上的人這裡是烤魚店')
+/** (item 1007: pointed at, the fish lantern said nothing of its own, and the pointer went through it to the shrine's lamp inside the shop)
+ * (item 1590: three of them now, the door's paper lanterns gone) */
+const FISH_LANTERN_SAYS = nameOver('【門口】魚燈', '紙糊的魚燈，正中一盞、兩旁各一盞｜開店就亮，告訴街上的人這裡是烤魚店')
 
 /**
  * The way in: a noren hanging just past the end of the bar, three panels that sway a little.
@@ -66,7 +67,6 @@ const FISH_LANTERN_SAYS = nameOver('【門口】魚燈', '圓燈籠下吊著一�
 // the way in is a dozen pieces, each in edit mode's wrapper)
 export const Entrance = memo(EntranceImpl, (a, b) => a.mark === b.mark && a.at.equals(b.at))
 function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
-  const lantern = mark === '火鉢' ? '燒' : mark
   // (the rain heard inside while it rains (item 623), let go with the shop)
   const rainHum = useMemo(() => rainAmbience(), [])
   useEffect(() => {
@@ -214,26 +214,23 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
   })
   return (
     <group name="look-door" position={at} rotation-y={yaw}>
-      {/* the shop's front over the way in: its eave, the beam and post, the band of the menu's lit boards, the lanterns' bar (item 300) */}
-      {/* (the lanterns hung from it with it (item 441, the owner's 「上面燈籠跟燈座要連動」): the red one and the grill's from its bar, the big one from
-          its eave, each still its own piece: moved, the front takes them along, as they hang from it) */}
+      {/* the shop's front over the way in: its eave, the beam and post, the band of the menu's lit boards (item 300) */}
+      {/* (what hangs from it with it (item 441, the owner's 「上面燈籠跟燈座要連動」), each still its own piece: moved, the front takes them along,
+          as they hang from it) */}
       <Movable id="facade" label="門面"><ShopFront />
         {/* (item 1368, the owner's 「紅色圈裝一台監視器，黃色裝一盞照明燈，照往垃圾桶的區域」: on the shop front, each its own piece, going with it as
             its lanterns do: the security camera under the eave's right end (his red circle), the floodlight on its top at its left end, the
             nearest of it to the bins, throwing the light on them (frontWatch.tsx)) */}
         <Movable id="doorcam" label="監視器"><DoorCam /></Movable>
         <Movable id="binflood" label="垃圾區照明燈"><BinFlood /></Movable>
-        <group position-x={DX}>
-        {/* (item 1096: each lantern ROOM_K the size about where it hangs from (its cord's top, Chochin's hang at (-0.26, 2.25) in it), with the way in:
-            let down whole they hung at the people's heads; scaled about its group's middle the red one's hang came 10 cm to the doorway, into
-            the door's head (tests/e2e/_chochin1096)) */}
-        <Movable id="chochin" label="紅燈籠"><group position={[-(W / 2 * NOREN_WIDE + 0.12) + 0.26 * ROOM_K - CHOCHIN_OFF, H - 0.08 - 2.25 * ROOM_K, 0.47]} scale={ROOM_K}><Chochin mark={lantern} /></group></Movable>
-        {/* (and the grill's own, cream, 炭火 on it, hung right beside the red one, on its far side from the doorway (the owner's: it hung on the
-            doorway's other side)) */}
-        <Movable id="chochin2" label="燒烤燈籠"><group position={[-(W / 2 * NOREN_WIDE + 0.12) + 0.26 * ROOM_K - CHOCHIN_OFF - CHOCHIN_PAIR, H - 0.08 - 2.25 * ROOM_K, 0.47]} scale={ROOM_K}><Chochin mark={lantern} style="cream" /></group></Movable>
-        {/* (and under the eave in the doorway's middle the big one, the shop's name 火鉢 on it (item 300; 植樹 before it, item 1071, 聞野 before that; item 1076)) */}
-        <Movable id="chochin-big" label="大紅燈籠"><group position={[0.26 * ROOM_K, BIG_HANG[0] - FACADE_DROP - 2.25 * ROOM_K, BIG_HANG[1]]} scale={ROOM_K}><Chochin mark={mark} big /></group></Movable>
-        </group>
+        {/* (item 1590, the owner's 「燈籠都拿掉，除了魚燈改放中間，然後另外把魚加到門兩旁」: the red, the grill's and the big lanterns taken away,
+            the fish lantern moved from beside the north wall to the doorway's middle, where the big one hung, its eye screwed up into the
+            eave's middle rafter; and one more either side of the doorway, past the eave's ends, each on its arm out of the head beam's end
+            under a little roof of its own, as in his picture of a shrine's lanterns (lanterns.tsx: FISH_MID, FishLanternSide). Each its own
+            piece, hanging from the front: moved, the front takes them along) */}
+        <Movable id="fishlantern" label="魚燈（中）"><group position={FISH_MID} rotation-y={-Math.PI / 2} scale={FISH_K} {...FISH_LANTERN_SAYS}><FishLantern /></group></Movable>
+        <Movable id="fishlantern-l" label="魚燈（左）"><FishLanternSide side={-1} says={FISH_LANTERN_SAYS} /></Movable>
+        <Movable id="fishlantern-r" label="魚燈（右）"><FishLanternSide side={1} says={FISH_LANTERN_SAYS} /></Movable>
       </Movable>
       {/* the sliding door in the doorway (item 410) */}
       <Movable id="genkandoor" label="玄關拉門"><GenkanDoor /></Movable>
@@ -324,19 +321,6 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
           round the shop its power pole stood up out of the night past the restrooms (item 396, 「這是甚麼? 2F嗎?」)) */}
       {/* (from as far in as it was out to the sill's outer edge, under the leaves (item 448): SPILL_IN, SPILL_OUT past the noren's line) */}
       <mesh position={[0, -GENKAN.depth + 0.012, NZ + (SPILL_OUT - SPILL_IN) / 2]} rotation-x={-Math.PI / 2} material={DOOR_SPILL} renderOrder={2} raycast={NO_RAY}><planeGeometry args={[W * 0.95, SPILL_OUT + SPILL_IN]} /></mesh>
-      {/* the doorway: the noren's rod, and the red lantern hung by the doorway on the bar's side */}
-      {/* (the red lantern, its own piece: hung by its own cord) */}
-      {/* (the lanterns at the door don't fade when they're in the way, as the room's hangings do: they're outside, and it left them a ghost
-          from inside (the owner's)) */}
-      {/* (the pair 5 cm further from the doorway than they were, for the sliding door's two leaves (item 415): the red one's paper bulged into the
-          doorway, and the leaves had to stop short of it, the way left open narrower than a customer) */}
-      {/* (and beyond it the fish lantern, a round one with a fish hung under it (the owner's, after their photograph of one)) */}
-      {/* (turned a quarter round, its fish's side to the street, and a little bigger: 1.15 times (the owner's: 1.3, then a little smaller)) */}
-      {/* (item 1311: a hanging piece is turned and sized about the middle of its box (Movable, HANGS), and its arm reaches back to the shop
-          front's corner now, higher and longer: that middle moved, and the lantern with it, 4.5 cm along the doorway, 7.8 cm out and 1.4 cm
-          down; put back where it hung, held still (a shift here is the same shift there, its middle going with it: tests/e2e/_back1311.mjs,
-          outside git)) */}
-      <Movable id="fishlantern" label="魚燈" baseTurn={[0, -90, 0]} baseScale={1.15}><group position={[(W / 2 * NOREN_WIDE + 0.12) + FISH_LANTERN_OUT - 0.0454, H - 0.08 + 0.0136, 0.47 - 0.0781]} scale={0.85 * ROOM_K} {...FISH_LANTERN_SAYS}><FishLantern /></group></Movable>
       {/* the noren: three panels side by side, hung from a bamboo rod under the lintel, the rod by a cord at each end from the beam above */}
       <Movable id="noren" label="門簾" blocks>
         {/* (fades when it stands between the camera and what's looked at, as the other hangings do: see OccluderFade) */}

@@ -605,6 +605,9 @@ const RELAIDS: [string, string[]][] = [
   // (item 1518, the owner's 「圓鏡應該是放在門外」「深度調整一下，塞一下」: the sake cups' glass stand 1.8 cm forward, the mirror stood between it and
   // the shrine's steps (altar.tsx's CUPS_SHIFT): what was kept for it dropped once, so it stands clear of the mirror)
   ['jgs-edit-relaid-77', ['shrinecups']],
+  // (item 1590, the owner's 「燈籠都拿掉，除了魚燈改放中間，然後另外把魚加到門兩旁」: the fish lantern moved to the doorway's middle (its turn and size
+  // its own now, no longer the piece's: lanterns.tsx's FISH_MID, FISH_K), the door's paper lanterns gone: what was kept for them dropped once)
+  ['jgs-edit-relaid-78', ['fishlantern', 'chochin', 'chochin2', 'chochin-big']],
 ]
 const relaidDue = RELAIDS.filter(([k]) => { try { return !localStorage.getItem(k) } catch { return false } })
 const relaid = !relaidDue.length
@@ -615,20 +618,10 @@ const loadOffsets = () => {
   for (const [id, d] of Object.entries(SETTLED_BY)) if (o[id] && Math.abs(Math.hypot(...o[id]) - d) < 0.01 && Math.abs(o[id][1]) < 0.002) delete o[id]
   return o
 }
-/** and turns made defaults (a Movable's baseTurn) since they were set by hand: the fish lantern's quarter turn (the owner's) */
-const SETTLED_R: Record<string, V3> = { fishlantern: [0, -90, 0] }
-/** and sizes made defaults (a Movable's baseScale) since they were set by hand: the fish lantern 1.3 times as big (the owner's) */
-const SETTLED_S: Record<string, V3> = { fishlantern: [1.3, 1.3, 1.3] }
-const loadScales = () => {
-  const o = dropRelaid(load(KEY_S))
-  for (const [id, v] of Object.entries(SETTLED_S)) if (o[id]?.every((x, i) => Math.abs(x - v[i]) < 0.01)) delete o[id]
-  return o
-}
-const loadRotations = () => {
-  const o = dropRelaid(load(KEY_R))
-  for (const [id, v] of Object.entries(SETTLED_R)) if (o[id]?.every((x, i) => Math.abs(x - v[i]) < 0.5)) delete o[id]
-  return o
-}
+// (the fish lantern's quarter turn and 1.3 times its size, set by hand and made its piece's defaults (baseTurn, baseScale), were dropped from
+// what a browser kept as they came up here; item 1590 has its turn and size its own (lanterns.tsx), and what was kept for it dropped once)
+const loadScales = () => dropRelaid(load(KEY_S))
+const loadRotations = () => dropRelaid(load(KEY_R))
 // (written back at once, so the next load doesn't find them again)
 if (!relaid) try {
   localStorage.setItem(KEY, JSON.stringify(dropRelaid(load(KEY))))
@@ -772,8 +765,6 @@ export const BASES: Record<string, V3> = {
   // (all of that by the drinks fridges: moved into the stock room (item 852, the owner's 「移到倉庫去」), its place there worked out where it's
   // drawn (DiningRoom's supplies), nothing more here)
   supplies: [0, 0, 0],
-  chochin: [0, 0.25, 0],
-  chochin2: [0, 0.25, 0],
   // (then X -0.2, Z 0.16 as the owner set it in the panel's object axes (2026-11-15), taken into the parent's (turned 20.25°))
   // (item 1353, the owner's 「位移後 Reset」 over its panel: then X -0.030, Z 0.053 in the room's axes (位置（W）), taken into the parent's (turned
   // 36.07° from them): [0.007, 0, 0.0605] on; what a browser kept for it dropped once (jgs-edit-relaid-73))
@@ -865,7 +856,7 @@ export const pivotOf = (id: string): V3 => state.pivots[id] ?? [0, 0, 0]
  * sat half way up each piece; a chair's, a counter's, a fridge's, a vase's, a sack's at the middle of its base, as Maya's are set): turned
  * about it, it turns where it stands; sized about it, it grows up from where it stands and doesn't sink into it. A new piece that hangs goes on here.
  */
-export const HANGS = /^(barlamp|sidelamp|hearthlamp$|chochin|fishlantern|noren$|storenoren$|facade$|menutags$|outingphoto$|wallsigns$|catclock$|speaker$|exitsign$|lightswitch|wcswitch$|art-|knives$|altar$|viewcam-|sign-|poster-|doorcam$|binflood$|storetv$|clothhooks$)|^wc2-[mf]-(lamp|noren|doornoren|dryer|towelbox|remote|paper|oto|pads)/
+export const HANGS = /^(barlamp|sidelamp|hearthlamp$|fishlantern|noren$|storenoren$|facade$|menutags$|outingphoto$|wallsigns$|catclock$|speaker$|exitsign$|lightswitch|wcswitch$|art-|knives$|altar$|viewcam-|sign-|poster-|doorcam$|binflood$|storetv$|clothhooks$)|^wc2-[mf]-(lamp|noren|doornoren|dryer|towelbox|remote|paper|oto|pads)/
 // (each piece and each group whose pivot has been brought down to its foot, once: what was saved for it made up for then, so nothing moved)
 const KEY_FOOT = 'jgs-edit-foot-1'
 const KEY_GFOOT = 'jgs-edit-group-foot-2'
@@ -1566,8 +1557,8 @@ const known = (): Set<string> => { try { return new Set([...JSON.parse(localStor
 /** what the views' own words (views.ts's about) say they're of, where their cameras alone don't settle it: the entrance is framed a little into
  * the room, so its lanterns, its noren, the shoe rack (and the helmet on it) and the lucky cats' stand by the door are at the edge of its frame or
  * out of it, and nearer what the till's or the shrine's camera looks at */
-const AREA_OF: Record<string, string> = { noren: 'genkan', chochin: 'genkan', chochin2: 'genkan', fishlantern: 'genkan', shoecab: 'genkan',
-  facade: 'genkan', 'chochin-big': 'genkan', doorcam: 'genkan', binflood: 'genkan',
+const AREA_OF: Record<string, string> = { noren: 'genkan', fishlantern: 'genkan', 'fishlantern-l': 'genkan', 'fishlantern-r': 'genkan', shoecab: 'genkan',
+  facade: 'genkan', doorcam: 'genkan', binflood: 'genkan',
   // (the door's cat stand by the round window since it was moved along the wall (item 218, the owner's 「招財貓台應該在圓窗?」))
   'grp-doorcats': 'window', koban: 'window', catclock: 'window', bench: 'genkan', bench2: 'genkan', takeoutstand: 'till', lowrack: 'back', produce: 'back', vegcrate: 'back', vegcrate2: 'back', vegbasket: 'back', coalsack: 'back',
   // (the kitchen's back: the rice station between the cook table and the till was nearer the till's camera; the rice corner and the sake
