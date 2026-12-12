@@ -2124,6 +2124,25 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const bowlTrays = useRef(new Map<number, { at: THREE.Vector3; yaw: number }>())
   /** (item 1595) each server's single bowl in their hands, no tray (game/service/obon's carriedBy): where its foot is */
   const handBowls = useRef(new Map<number, THREE.Vector3>())
+  /** (item 1595) where a single bowl going out in a server's hands is drawn (its foot; the bar's frame): from the counter's row (or from
+   * where they filled it) up into their hands (`hand`: its foot there, their handAt this frame), in them, and down at the place; the bowl
+   * drawn and their hands on it both from this, the same frame (the hands had where it was drawn the frame before: a frame's walk behind it) */
+  const handBowlAt = (b: PassBowls, hand: THREE.Vector3, out: THREE.Vector3) => {
+    out.copy(hand).setY(hand.y + 0.006)
+    if (b.down > 0) {
+      const k = b.down * b.down * (3 - 2 * b.down)
+      out.lerp(b.rice ? riceSpotOf(b.seat) : soupSpotOf(b.seat), k)
+      out.y += Math.sin(Math.PI * k) * 0.03
+      return out
+    }
+    const pass = b.row >= 0 ? passAt(b.row, b.rice ? 'rice' : 'soup') : b.from
+    if (pass && b.up < 1) {
+      const k = b.up * b.up * (3 - 2 * b.up)
+      out.lerpVectors(pass, out, k)
+      out.y += Math.sin(Math.PI * k) * (b.from ? 0.015 : 0.04)
+    }
+    return out
+  }
   if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __handBowls: handBowls })
   /** the bowls on the move, drawn as the seats' are (SeatBowls): those at the counter and on the trays, laid out afresh every frame */
   const movingBowls = useRef<{ rice: WareAt[]; soup: WareAt[]; renge: WareAt[] }>({ rice: [], soup: [], renge: [] })
@@ -11544,23 +11563,23 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // up from there; leaning in a little to take it up off the counter and to set it down, as with a tray)
       let handLean = -1
       const handBowl = () => {
-        const f = frame.current, at = bowlHand.current.get(wi)
-        if (!w.byHand || !f || wi >= HAND_BOWL_HANDS.length || !at || (bowlHandTick.current.get(wi) ?? -9) < headTick.current - 1) return false
+        const f = frame.current, b = passQ.current.find((x) => x.server === wi)
+        if (!w.byHand || !f || wi >= HAND_BOWL_HANDS.length || !b) return false
         const toPass = w.phase === 'toBowlPass' ? w.len - rampedAlong(w.t, w.len) : Infinity
         if (toPass >= BOWL_AHEAD && w.phase !== 'bowlUp' && w.phase !== 'bowlGo' && w.phase !== 'bowlSet') return false
-        const yaw = w.look ?? w.yaw, H2 = HAND_BOWL_HANDS[wi], b = passQ.current.find((x) => x.server === wi)
+        const yaw = w.look ?? w.yaw, H2 = HAND_BOWL_HANDS[wi], at = handBowlAt(b, handAt(), HAND_BOWL_AT)
         // (their own +x: the hand StaffFigure puts on that side's at its side, the other under it, a little the other way; at a counter, coming
         // up to it on the counter, taken up off it till it's clear (HAND_CLEAR of the lift) and set down at the place from as far, both at its
         // sides up its walls (HAND_GRIP_UP), the left sliding under it as it's lifted clear and out again as it comes down: flat under a bowl
         // on the counter, the hand was in the counter's top)
         HAND_RT.set(Math.cos(yaw), 0, -Math.sin(yaw))
-        const held = w.phase === 'toBowlPass' ? 0 : w.phase === 'bowlUp' && !b?.from ? THREE.MathUtils.smoothstep(b?.up ?? 1, 0, HAND_CLEAR)
-          : w.phase === 'bowlSet' ? 1 - THREE.MathUtils.smoothstep(b?.down ?? 0, 1 - HAND_CLEAR, 1) : 1
+        const held = w.phase === 'toBowlPass' ? 0 : w.phase === 'bowlUp' && !b.from ? THREE.MathUtils.smoothstep(b.up, 0, HAND_CLEAR)
+          : w.phase === 'bowlSet' ? 1 - THREE.MathUtils.smoothstep(b.down, 1 - HAND_CLEAR, 1) : 1
         f.localToWorld(H2.left.copy(at).addScaledVector(HAND_RT, -HAND_SIDE + (HAND_SIDE - 0.006) * held).setY(at.y + HAND_GRIP_UP - (HAND_GRIP_UP + HAND_UNDER) * held))
         f.localToWorld(H2.right.copy(at).addScaledVector(HAND_RT, HAND_SIDE).setY(at.y + HAND_GRIP_UP + (HAND_SIDE_UP - HAND_GRIP_UP) * held))
-        const up = b ? b.up * b.up * (3 - 2 * b.up) : 1
-        if (b?.from && b.up < 1) { H2.left.lerpVectors(HAND_BOWL_FROM[wi].left, H2.left, up); H2.right.lerpVectors(HAND_BOWL_FROM[wi].right, H2.right, up) }
-        handLean = w.phase === 'bowlSet' ? BOWL_LEAN * Math.sin(Math.PI * (b?.down ?? 0)) : w.phase === 'bowlUp' ? (b?.from ? 0 : BOWL_LEAN * (1 - up))
+        const up = b.up * b.up * (3 - 2 * b.up)
+        if (b.from && b.up < 1) { H2.left.lerpVectors(HAND_BOWL_FROM[wi].left, H2.left, up); H2.right.lerpVectors(HAND_BOWL_FROM[wi].right, H2.right, up) }
+        handLean = w.phase === 'bowlSet' ? BOWL_LEAN * Math.sin(Math.PI * b.down) : w.phase === 'bowlUp' ? (b.from ? 0 : BOWL_LEAN * (1 - up))
           : w.phase === 'toBowlPass' ? BOWL_LEAN * Math.min(1, Math.max(0, 1 - toPass / BOWL_AHEAD)) : 0
         return true
       }
@@ -12146,10 +12165,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           return tray.at.clone().addScaledVector(sideV, spot.s).addScaledVector(fwdV, spot.fw).setY(tray.at.y + 0.006)
         }
         const place = (kind: 'rice' | 'soup' | 'dish') => {
-          // (item 1595: taken up into their hands from where it was filled, as from the counter's row)
+          // (item 1595: a single bowl in their hands: where handBowlAt has it, their hands on it from the same)
+          if (hand) return handBowlAt(b, hand, new THREE.Vector3())
           const pass = b.row >= 0 ? passAt(b.row, kind === 'dish' ? 'rice' : kind) : b.from ?? null
-          if (!tray && !hand) return pass
-          const onTray = hand ? hand.clone().setY(hand.y + 0.006) : onObonOf(tray!, kind)
+          if (!tray) return pass
+          const onTray = onObonOf(tray, kind)
           if (b.down > 0) {
             const k = ez(b.down), at = onTray.lerp(kind === 'rice' ? riceSpotOf(b.seat) : kind === 'soup' ? soupSpotOf(b.seat) : dishSpotOf(b.seat, (KITCHEN.seats.get(b.seat) ?? []).length, b.dish ?? undefined), k)
             at.y += Math.sin(Math.PI * k) * 0.03
@@ -12157,7 +12177,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           }
           if (pass && b.up < 1) {
             const k = ez(b.up), at = pass.clone().lerp(onTray, k)
-            at.y += Math.sin(Math.PI * k) * (hand && b.from ? 0.015 : 0.04)
+            at.y += Math.sin(Math.PI * k) * 0.04
             return at
           }
           return onTray
@@ -13319,7 +13339,7 @@ const HAND_BOWL_HANDS = [0, 1, 2, 3].map(() => ({ left: new THREE.Vector3(), rig
 const HAND_BOWL_FROM = [0, 1, 2, 3].map(() => ({ left: new THREE.Vector3(), right: new THREE.Vector3() }))
 /** (item 1595) the phases a server taking a single bowl out is going for it or has it in their hands, the tray put by; and scratch */
 const HAND_BOWL_PHASES = new Set(['toBowlPass', 'bowlUp', 'bowlGo', 'bowlSet'])
-const HAND_RT = new THREE.Vector3()
+const HAND_RT = new THREE.Vector3(), HAND_BOWL_AT = new THREE.Vector3()
 /** (item 1595) dev `__handCarry.on = false`: a single bowl on the tray, as before (for pictures before and after) */
 const HAND_CARRY = { on: true }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __handCarry: HAND_CARRY })
