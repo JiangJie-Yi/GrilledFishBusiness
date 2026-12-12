@@ -17,7 +17,10 @@ import { cashierIn, PRINTER, setPrinter, SUPPLIES, TILL_STATE } from '@/shops/gr
  */
 export const PAYING = keep(import.meta.hot, 'PAYING', { u: -1, carrier: false, paper: false, crew: 1, seat: 'chair' as CounterSeat, n: 0,
   /** this payment's slip has come off the roll (once, as it begins to print: slipOut) */
-  printed: false })
+  printed: false,
+  /** (item 1545) at a still moment in it now: the bill rung up, their money not out yet, both hands idle (guestbar/register, each frame): a call that's
+   * rung on meanwhile may be taken up (till/phoneState) */
+  still: false })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __paying: PAYING })
 
 /** paper to be had: some left on the roll in the machines, or a spare roll (fewer than 0 of them: no end) */
