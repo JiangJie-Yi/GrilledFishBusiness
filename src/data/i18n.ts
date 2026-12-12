@@ -30,7 +30,7 @@ export const UI = {
     // (item 268, the owner's: 「會希望自動模式不叫AI 模式，可以多元一點」: the shop run by its manager (掌櫃), who says what they're doing, a
     // different way each time)
     autoHired: (n: number, k = 0, who?: string) => [`${byZh(who)}人手不夠，請了 ${n} 位新人`, `${byZh(who)}貼了徵人啟事，來了 ${n} 位，照班表上工`, `${byZh(who)}補上 ${n} 位，班表我來排`][k % 3],
-    autoOpen: (k = 0, who?: string) => [`${byZh(who)}菜單和庫存都齊了，開店！`, `${byZh(who)}燈籠點起來，開門做生意囉`, `${byZh(who)}炭火旺了，今天也開張`][k % 3],
+    autoOpen: (k = 0, who?: string) => [`${byZh(who)}菜單和庫存都齊了，開店！`, `${byZh(who)}魚燈點起來，開門做生意囉`, `${byZh(who)}炭火旺了，今天也開張`][k % 3],
     // (item 1469: the auto-run's shifts for the counter and the stock keeper, said as it opens)
     autoShifts: (till: string | null, stock: string | null, who?: string, counter = false) => `${byZh(who)}今天${[till ? `${counter ? '櫃台' : '收銀'} ${till}` : '', stock ? `倉儲 ${stock}` : ''].filter(Boolean).join('、')} 起各做八小時，廚房和外場整晚`,
     autoRest: (k = 0, who?: string) => [`${byZh(who)}大家累了，先打烊休息一下`, `${byZh(who)}撐不住了，今天早點收`, `${byZh(who)}讓員工喘口氣，先關店`][k % 3],
@@ -119,7 +119,7 @@ export const UI = {
     autoOn: '自動運営：経営を始めます',
     autoOff: '自動運営：停止、あとはお任せ',
     autoHired: (n: number, k = 0, who?: string) => [`${byJa(who)}人手が足りないので ${n} 人雇いました`, `${byJa(who)}求人を出したら ${n} 人来ました、シフト通りに入ります`, `${byJa(who)}${n} 人補充、シフトは任せてください`][k % 3],
-    autoOpen: (k = 0, who?: string) => [`${byJa(who)}献立も在庫も揃いました、開店！`, `${byJa(who)}提灯に灯を入れて、商い始めます`, `${byJa(who)}炭もおこりました、今日も開店`][k % 3],
+    autoOpen: (k = 0, who?: string) => [`${byJa(who)}献立も在庫も揃いました、開店！`, `${byJa(who)}魚の提灯に灯を入れて、商い始めます`, `${byJa(who)}炭もおこりました、今日も開店`][k % 3],
     autoShifts: (till: string | null, stock: string | null, who?: string, counter = false) => `${byJa(who)}今日は${[till ? `${counter ? 'カウンター' : 'レジ'} ${till}` : '', stock ? `仕入れ ${stock}` : ''].filter(Boolean).join('、')} から8時間、厨房とホールは通しです`,
     autoRest: (k = 0, who?: string) => [`${byJa(who)}みんな疲れたので、ひと休み`, `${byJa(who)}もう限界、今日は早じまい`, `${byJa(who)}スタッフを休ませます、閉店`][k % 3],
     autoRestock: (cost: number, k = 0, who?: string) => [`${byJa(who)}仕入れました、${cost.toLocaleString()} 円`, `${byJa(who)}在庫が尽きかけ、${cost.toLocaleString()} 円分補充`, `${byJa(who)}市場に注文、${cost.toLocaleString()} 円`][k % 3],
@@ -205,7 +205,7 @@ export const UI = {
     autoOn: 'Auto-run: running the shop',
     autoOff: 'Auto-run: stopped, over to you',
     autoHired: (n: number, k = 0, who?: string) => [`${byEn(who)}short of hands, took on ${n}`, `${byEn(who)}put a notice up, ${n} came, they're on the rota`, `${byEn(who)}${n} more on, I'll do the rota`][k % 3],
-    autoOpen: (k = 0, who?: string) => [`${byEn(who)}menu and stock are ready, opening up!`, `${byEn(who)}lanterns lit, open for business`, `${byEn(who)}the charcoal's going, open again today`][k % 3],
+    autoOpen: (k = 0, who?: string) => [`${byEn(who)}menu and stock are ready, opening up!`, `${byEn(who)}fish lanterns lit, open for business`, `${byEn(who)}the charcoal's going, open again today`][k % 3],
     autoShifts: (till: string | null, stock: string | null, who?: string, counter = false) => `${byEn(who)}today ${[till ? `${counter ? 'the counter' : 'the till'} from ${till}` : '', stock ? `stock from ${stock}` : ''].filter(Boolean).join(', ')}, eight hours each; the kitchen and the floor all night`,
     autoRest: (k = 0, who?: string) => [`${byEn(who)}everyone's tired, closing for a rest`, `${byEn(who)}we're done in, closing early today`, `${byEn(who)}giving the staff a breather, closing up`][k % 3],
     autoRestock: (cost: number, k = 0, who?: string) => [`${byEn(who)}ordered stock in, NT$${cost.toLocaleString()}`, `${byEn(who)}we were running out, restocked NT$${cost.toLocaleString()}`, `${byEn(who)}ordered from the market, NT$${cost.toLocaleString()}`][k % 3],
