@@ -11,11 +11,11 @@ import { airbrush, gradientMap } from '@/scene/people/Person3D'
 import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, type SkinPiece } from '@/scene/people/rigidSkin'
 import { getEdit } from '@/shops/grill/edit'
 import type { Lang } from '@/data/i18n'
-import { bedLineText, bossLineText, cashLineText, grillLineText, catFightLineText, catGoLineText, catSeenText, catTalkText, drinkLineText, lineIn, PRAYERS, munchLineText, phoneLine, bookLine, nextBossLine, tasteLineText, tasteVerdict, verdictLineText, type BossNow, type BossSituation } from '@/data/bossLines'
+import { bedLineText, bossLineText, cashLineText, grillLineText, catFightLineText, catGoLineText, catSeenText, catTalkText, drinkLineText, lineIn, PRAYERS, munchLineText, phoneLine, nextBossLine, tasteLineText, tasteVerdict, verdictLineText, type BossNow, type BossSituation } from '@/data/bossLines'
 import { bossSituation } from '@/game/staff/talkTime'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { OWNER_BATH, bathOf, bathedTonight, bookBath, rebookBath } from '@/game/staff/dormBath'
-import { skyAt } from '@/game/world/clock'
+import { dateAt, skyAt } from '@/game/world/clock'
 import { getLights } from '@/scene/render/lightsStore'
 import { BOARD_CLEAN_S, boardDirt, fireAct, shutAct } from '@/game/staff/bossChores'
 import { DrinkBottle } from '@/shops/grill/dining/bottles'
@@ -29,8 +29,9 @@ import { RUN_FROM, bobOf, footLift, gaitStep, newGait, rockOf, squashOf } from '
 import { QUILT_UNDER, stirCover } from '@/game/staff/sleepQuilt'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
 import { BAR_GATES, BOSS_BED, CAT_FEED, CAT_FIGHT, SELF_GRILL, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, OWNER_GRILL, OWNER_OUT, SEATS_SAT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
-  inKitchen, kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, SEATS_TAKEN, TAKEOUT_STAND, BAG_HANDS, PAY_HANDS, TILL, TILL_STATE, TILL_CASH, TILL_COUNT, cashierIn, BATH_NIGHT, BOSS_BATH, doorAt as wayInAt, type BossBedWay, type DrinkId } from '@/shops/grill/bar'
+  inKitchen, kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, SEATS_TAKEN, SHOP_MENU, SHOP_STOCK, TAKEOUT_STAND, BAG_HANDS, PAY_HANDS, TILL, TILL_STATE, TILL_CASH, TILL_COUNT, cashierIn, BATH_NIGHT, BOSS_BATH, doorAt as wayInAt, type BossBedWay, type DrinkId } from '@/shops/grill/bar'
 import { BENCH_MARKS } from '@/shops/grill/guestbar/seats'
+import { RAIN_NOW } from '@/shops/grill/guestbar/shopFront'
 import { PIECE_GROUPS } from '@/shops/grill/editor/Movable'
 import { dropGlow, HOVER } from '@/scene/interact/hoverGlow'
 import { dropTip, FIGURE_CURSOR, type Tip } from '@/scene/interact/hoverTip'
@@ -38,13 +39,14 @@ import { TILL_MIND, counterSeat, overTill, seatTaken, tillMindOver, tillSeatFor,
 import { sideOver, sideUp, type CounterSeat } from '@/game/staff/counterCrew'
 import { PEOPLE_SCALE } from '@/shops/grill/guestbar/staffPoses'
 import { dormDoing } from '@/game/staff/dormLife'
-import { businessDay } from '@/game/world/weather'
+import { businessDay, weatherOf } from '@/game/world/weather'
 import { BOSS_BODY, bossWorn, layBeat, riseBeat, sleepsDown, wakesUp, shaken, shakenAwake, sleepsAgain, relieBeat, RISE_S, changeS, nightwearAt, tieBeat, tieS,
   behindDoorS, liftPose, LAY_S, type MorningBeat } from '@/game/staff/bossStamina'
 import { FOLD_BACK, FOLD_BOW, bowLift, bowOver, foldBowStep, layBowStep, unlayBowStep, type Ahead } from '@/game/staff/futonBow'
 import { carryWay, type Flat } from '@/game/staff/carryWay'
 import { crossRoom } from '@/game/staff/directWay'
 import { BREATH_UP, LIE_TILT, OFF_S, STOP_S, STRAIGHT_S, TURN_BACK, edgeUp, faceRound, lieLift, offBeat, pillowLeft, straightBow, turnRound, turnStep, upLean, walkAlong } from '@/game/staff/layFromHead'
+import { bookSay } from '@/game/staff/bossBook'
 import { CLAPS, PRAY_HOLD, amPrayGoes, morningPrayDue, prayBeat, prayHoldFor, prayerKind, prayerPick, praySFor, praysTonight } from '@/game/staff/bossPrayer'
 import { clapSound } from '@/shops/grill/sounds/restroomSound'
 import { footDust, newSteps } from '@/scene/effects/DustPuffs'
@@ -1385,15 +1387,31 @@ const wipeOn = (px: THREE.Object3D, a: number, up: number, out: THREE.Vector3) =
   out.set(WIPE_C[0] + Math.cos(a) * WIPE_R[0], boardTopL(px) + up, WIPE_C[1] + Math.sin(a) * WIPE_R[1])
 /** (item 1234) what's so just now, for what he mutters (data/bossLines' cues): his fire and what's on it, his fan, the customers, the
  * door's lanterns, a cat calling, the night's money still to take up, the shop open tonight (within these six hours) or just opened
- * (these 45 minutes), anyone in since it opened, the sky */
-type TalkWas = { open: boolean; openedAt: number; lastOpen: number; firstIn: boolean }
+ * (these 45 minutes), anyone in since it opened, the sky; (item 1516) the menu chalked on the board out front (the wall's tags' menu: the
+ * board says 「菜單準備中」 with nothing on it), rice balls on it, the rain heard (RAIN_NOW: eased, so not at the first drop or the last),
+ * how many customers are in, and any of his staff about the shop (FIGURES: the kitchen's people drawn just now, his own figures 'owner') */
+type TalkWas = { open: boolean; openedAt: number; lastOpen: number; firstIn: boolean; soldAt: number }
 const DAY_M = 24 * 60, WORKED_M = 6 * 60, JUST_OPENED_M = 45
+/** (item 1516) the rice ball's food (data/menu's Onigiri: a dish made of it is on the menu), and how hard the rain may be falling for it to be
+ * "quiet out there" (RAIN_NOW.k, 0 to 1: under a tenth, no more than the last few drops) */
+const RICE_BALL = 'Onigiri', DRY_BELOW = 0.1
+/** (item 1516) the mackerel's food (its special said only with it on the menu); how long after customers were last in he'll speak of the
+ * night's takings (through the next day, not a night skipped); the saury's months */
+const MACKEREL = 'Mackerel', SOLD_LAST_M = DAY_M + 6 * 60, SAURY_MONTHS = [8, 9, 10]
 function bossNow(open: boolean, tw: TalkWas): BossNow {
   const ck = getClock(), sky = skyAt(ck.minute), abs = ck.day * DAY_M + ck.minute, guests = SEATS_TAKEN.size > 0, door = getLights().door
+  const worked = abs - tw.lastOpen < WORKED_M
+  const next = weatherOf(businessDay(ck.day, ck.minute) + 1).sky, month = dateAt(ck).getMonth() + 1
+  let crew = false
+  for (const r of FIGURES.values()) if (r !== 'owner') { crew = true; break }
   return {
     lit: OWNER_GRILL.lit, food: OWNER_GRILL.over > 0, fanning: OWNER_GRILL.fanning, guests, empty: open && !guests, noneYet: open && !tw.firstIn,
-    lanterns: door, unlit: !door, cat: CAT_FEED.call, till: TILL_DUE.on, worked: abs - tw.lastOpen < WORKED_M,
+    lanterns: door, unlit: !door, cat: CAT_FEED.call, till: TILL_DUE.on, worked,
     justOpened: open && abs - tw.openedAt < JUST_OPENED_M, dark: sky === 'night' || sky === 'dawn', dusk: sky === 'dusk' || sky === 'night',
+    menu: SHOP_MENU.dishes.length > 0, riceBalls: SHOP_MENU.dishes.some((d) => d.id === RICE_BALL), served: worked && tw.firstIn,
+    dry: RAIN_NOW.k < DRY_BELOW, company: SEATS_TAKEN.size >= 2, busy: SEATS_TAKEN.size >= 3, crew,
+    soldLast: abs - tw.soldAt < SOLD_LAST_M, mackerelOn: SHOP_MENU.dishes.some((d) => d.id === MACKEREL), sauryTime: SAURY_MONTHS.includes(month),
+    rainTomorrow: next === 'rain', fineTomorrow: next === 'clear',
   }
 }
 /** the drink in his hand: its foot a little under his fist, a touch forward of it (the body's frame); and a scratch vector for the hand */
@@ -1825,7 +1843,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   /** (item 1347) his yaw last frame (the world's, as the crew's is taken: his eyes ahead of his turn as he looks round) */
   const yawWas = useRef(0)
   // (item 1234: when the shop last opened and was last open, and whether anyone's come in since, for what he mutters (bossNow))
-  const talkWas = useRef<TalkWas>({ open, openedAt: -1e9, lastOpen: -1e9, firstIn: false })
+  const talkWas = useRef<TalkWas>({ open, openedAt: -1e9, lastOpen: -1e9, firstIn: false, soldAt: -1e9 })
   useEffect(() => {
     let last: { s: BossSituation; i: number } | null = null
     let n = 0
@@ -2814,7 +2832,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     {
       const tw = talkWas.current, abs = ckNow.day * DAY_M + ckNow.minute
       if (open && !tw.open) { tw.openedAt = abs; tw.firstIn = false }
-      if (open) { tw.lastOpen = abs; if (SEATS_TAKEN.size > 0) tw.firstIn = true }
+      if (open) { tw.lastOpen = abs; if (SEATS_TAKEN.size > 0) { tw.firstIn = true; tw.soldAt = abs } }
       tw.open = open
     }
     const hourDue = !!UP_WITH.id && !UP_WITH.done && UP_WITH.day === businessDay(ckNow.day, Math.floor(ckNow.minute))
@@ -4283,7 +4301,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       // (not while two cats fight outside (item 1208): his ear on them, not what's on it; item 1264: nor while he's having a word with one of
       // his staff)
       if (onPhone && s.t > 3.2 && s.t - dt <= 3.2 && !CAT_FIGHT.on && performance.now() > OWNER_CHAT.until) {
-        const l = phoneLine(Math.random())
+        const l = phoneLine(Math.random(), bossNow(false, talkWas.current))
         OWNER_CHAT.selfAt = performance.now()
         setSay({ text: lineIn(l, lang), key: Date.now() })
         feed.current.face = l.face; feed.current.faceTill = T + 2.2
@@ -4293,7 +4311,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       if (act === 'book' && !kept && s.t > 2.6 && s.t - dt <= 2.6 && !CAT_FIGHT.on && T - bookNow.current.saidAt > BOOK_SAY && performance.now() > OWNER_CHAT.until) {
         bookNow.current.saidAt = T
         OWNER_CHAT.selfAt = performance.now()
-        const l = bookLine(Math.random())
+        const l = bookSay(Math.random(), bossNow(false, talkWas.current), SHOP_STOCK.count, SHOP_MENU.dishes.map((d) => d.id))
         setSay({ text: lineIn(l, lang), key: Date.now() })
         feed.current.face = l.face; feed.current.faceTill = T + 2.2
       }

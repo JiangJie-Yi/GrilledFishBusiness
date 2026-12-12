@@ -1,5 +1,5 @@
 // (item 1140: out of App.tsx) the dish, the orders, the stock and selling a portion
-import { useState, useMemo, useRef } from 'react'
+import { useEffect, useState, useMemo, useRef } from 'react'
 import { DISHES, type Dish as DishInfo } from '@/data/menu'
 import { startingSupplies, isSupply } from '@/game/stock/supplies'
 import { SAVED } from '@/app/saved'
@@ -10,6 +10,7 @@ import { emptyTable, openedFresh, type OrderTables } from '@/game/kitchen/dayOrd
 import { tallyNames } from '@/data/lines'
 import { guestLabel } from '@/data/guests'
 import { servings, ALL_ITEMS, FIRE_CAPACITY } from '@/app/dishes'
+import { SHOP_STOCK } from '@/shops/grill/bar'
 import { UI, nameIn } from '@/data/i18n'
 import { BOARD } from '@/shops/grill/bar'
 import { BOARD_SLOTS } from '@/game/kitchen/fireSlots'
@@ -39,6 +40,8 @@ export function useKitchenCore(chatCore: ChatCore, moneyCore: MoneyCore, shopCor
   // ingredients in stock, by portion; nothing until it's bought (but the seasonings and the charcoal: a new shop has some of those, game/supplies)
   // (item 1362: an older game's frozen fries and pack of tempura's makings sent back: app/core/money returns what they cost)
   const [stock, setStock] = useState<Record<string, number>>(() => ({ ...startingSupplies(), ...retire(SAVED?.stock ?? {}).stock }))
+  // (item 1516: what the owner counts over his order book, as it is)
+  useEffect(() => { SHOP_STOCK.count = stock }, [stock])
   // each food in stock as the lots it was bought in (game/lots; the owner's: buying fresh stock used to lift the nearly spoiled with it): a
   // purchase is a lot of its own at 100, each goes off on its own, what's used comes out of the stalest first. An old save's one mixed
   // freshness becomes a single lot.

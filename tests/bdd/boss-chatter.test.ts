@@ -1,6 +1,8 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { BOSS_LINES, PRAYERS, nextBossLine, type BossNow, type BossSituation } from '@/data/bossLines'
+import { BOSS_LINES, PRAYERS, nextBossLine, phoneLine, type BossNow, type BossSituation } from '@/data/bossLines'
+import { bookSay } from '@/game/staff/bossBook'
+import { CHARCOAL, SACK_STICKS } from '@/game/stock/supplies'
 import { CLAPS, PRAY_HOLD, PRAY_S, morningPrayDue, prayBeat, prayHoldFor, prayerKind, prayerPick, praySFor } from '@/game/staff/bossPrayer'
 import { OWNER_PACE, WORN_PACE, typedMs } from '@/game/world/speechPace'
 import { LAST_ORDER, OPEN_DORM, OPEN_HOME } from '@/data/commuteLines'
@@ -124,6 +126,89 @@ feature('老闆說的話跟他當下的情況對得上（店主說的：「然�
         expect(l.en).toMatch(/red lanterns out front/)
         expect(l.zh + l.ja + l.en).not.toMatch(/石燈籠|石灯籠|stone/i)
       }
+    })
+  })
+
+  scenario('講到門外、天氣、昨晚與店裡人多人少的話，只在真的那樣時說（第 1516 項，店主說的：「老闆說的話要能對的上」：門口沒人卻說有人在看菜單）', ({ given, then, and }) => {
+    given('他會說的每一句（十個時段）', (w) => { w.all = Object.values(BOSS_LINES).flat() })
+    then('沒有一句說門口有人在看菜單、門口有計程車在等、麻雀正在叫（遊戲裡沒有這些人與聲音）', (w) => {
+      for (const l of w.all as { zh: string; ja: string; en: string }[]) {
+        expect(l.zh).not.toMatch(/有人在看菜單|計程車在門口|麻雀開始叫/)
+        expect(l.en).not.toMatch(/reading the menu|taxi's waiting|sparrows are/i)
+      }
+    })
+    and('該開沒開的傍晚：菜單看板上有菜才說「門口的菜單都寫好了」，菜單空著（看板寫「菜單準備中」）就不說', () => {
+      expect(said('closedEvening', { menu: true }).has('門口的菜單都寫好了，就差開門。')).toBe(true)
+      expect(said('closedEvening', {}).has('門口的菜單都寫好了，就差開門。')).toBe(false)
+    })
+    and('下著雨（聽得到雨聲）不說「外面好安靜啊」「早上的空氣真舒服」，雨停了才說', () => {
+      expect(said('closedLate', {}).has('外面好安靜啊。')).toBe(false)
+      expect(said('closedLate', { dry: true }).has('外面好安靜啊。')).toBe(true)
+      expect(said('closedMorning', {}).has('早上的空氣真舒服。')).toBe(false)
+      expect(said('closedMorning', { dry: true }).has('早上的空氣真舒服。')).toBe(true)
+    })
+    and('昨晚有開店但沒有客人進來，收店後不說「今天那位客人笑得真開心」', () => {
+      expect(said('closedDawn', { worked: true }).has('今天那位客人笑得真開心。')).toBe(false)
+      expect(said('closedDawn', { worked: true, served: true }).has('今天那位客人笑得真開心。')).toBe(true)
+    })
+    and('今晚的菜單上沒有烤飯糰，不說「烤飯糰最受歡迎」', () => {
+      expect(said('openNight', { guests: true }).has('這個時間，烤飯糰最受歡迎。')).toBe(false)
+      expect(said('openNight', { guests: true, riceBalls: true }).has('這個時間，烤飯糰最受歡迎。')).toBe(true)
+    })
+    and('只有一位客人：不說「熱鬧起來囉」、不說「吧台的客人聊得真開心」；三位以上才說熱鬧，兩位以上才說聊得開心', () => {
+      expect(said('openPeak', { guests: true, food: true }).has('熱鬧起來囉～')).toBe(false)
+      expect(said('openPeak', { guests: true, company: true, busy: true }).has('熱鬧起來囉～')).toBe(true)
+      expect(said('openNight', { guests: true }).has('吧台的客人聊得真開心。')).toBe(false)
+      expect(said('openNight', { guests: true, company: true }).has('吧台的客人聊得真開心。')).toBe(true)
+    })
+    and('最後點餐時店裡沒有員工，不說「今天辛苦大家了」', () => {
+      expect(said('openLast', { guests: true }).has('今天辛苦大家了。')).toBe(false)
+      expect(said('openLast', { guests: true, crew: true }).has('今天辛苦大家了。')).toBe(true)
+    })
+  })
+
+  scenario('看進貨簿說的魚和炭就是庫存的數量；鯖魚推薦、秋刀魚季節、昨天的營業額只在真的那樣時說（第 1516 項：原本不管庫存都說「竹莢魚還有三尾」「備長炭還剩兩箱」「米快沒了」）', ({ given, when, then, and }) => {
+    const said = (now: BossNow, stock: Record<string, number>, menu: string[]) => {
+      const out = new Set<string>()
+      for (let i = 0; i < 400; i++) out.add(bookSay((i + 0.5) / 400, now, stock, menu).zh)
+      return [...out]
+    }
+    let lines: string[] = []
+    given('竹筴魚在菜單上、庫存 3 尾，備長炭兩袋又 10 根', () => { lines = said({}, { Aji: 3, [CHARCOAL]: 2 * SACK_STICKS + 10 }, ['Aji']) })
+    then('數竹筴魚時說只剩三尾、明天多叫', () => {
+      const f = lines.filter((l) => l.includes('竹筴魚'))
+      expect(f.length).toBeGreaterThan(0)
+      for (const l of f) expect(l).toBe('竹筴魚只剩三尾了，明天多叫一些。')
+    })
+    and('數炭時說兩袋多', () => { expect(lines.filter((l) => l.includes('備長炭'))).toEqual(['備長炭還剩兩袋多，記一下。']) })
+    and('不再說固定的數字與「米快沒了」', () => { for (const l of lines) expect(l).not.toMatch(/竹莢魚還有三尾|還剩兩箱|米快沒了/) })
+    when('竹筴魚賣完、炭也用完', () => { lines = said({}, { Aji: 0, [CHARCOAL]: 0 }, ['Aji']) })
+    then('說竹筴魚一尾都不剩、炭用完了', () => {
+      expect(lines).toContain('竹筴魚一尾都不剩了，得叫貨了。')
+      expect(lines).toContain('備長炭用完了，今天一定要叫。')
+    })
+    and('魚夠多時說今天應該夠', () => { expect(said({}, { Aji: 24 }, ['Aji'])).toContain('竹筴魚還有二十四尾……今天應該夠。') })
+    and('菜單上沒有魚、庫存也沒有魚時不數魚', () => { for (const l of said({}, { [CHARCOAL]: SACK_STICKS }, [])) expect(l).not.toMatch(/尾/) })
+    and('鯖魚的推薦只在菜單上有鯖魚時說、秋刀魚的季節只在季節裡說、昨天的營業額只在有客人的隔天說', () => {
+      for (const l of said({}, { [CHARCOAL]: SACK_STICKS }, [])) expect(l).not.toMatch(/鯖魚|秋刀魚|營業額/)
+      const all = said({ mackerelOn: true, sauryTime: true, soldLast: true }, { [CHARCOAL]: SACK_STICKS }, [])
+      for (const w of ['鹽烤鯖魚', '秋刀魚的季節', '營業額']) expect(all.some((l) => l.includes(w))).toBe(true)
+    })
+  })
+
+  scenario('手機上看到明天下雨，只在明天真的是雨天時說；放晴也一樣；有客人來過才有人稱讚烤魚（第 1516 項）', ({ then, and }) => {
+    const said = (now: BossNow) => [...new Set(Array.from({ length: 300 }, (_, i) => phoneLine((i + 0.5) / 300, now).zh))]
+    then('明天不是雨天也不是晴天時，不說明天的天氣', () => { for (const l of said({})) expect(l).not.toMatch(/明天/) })
+    and('明天下雨才說會下雨，放晴才說好天氣', () => {
+      const rain = said({ rainTomorrow: true }), fine = said({ fineTomorrow: true })
+      expect(rain).toContain('明天會下雨啊……')
+      expect(rain.some((l) => l.includes('好天氣'))).toBe(false)
+      expect(fine).toContain('明天是好天氣呢。')
+      expect(fine.some((l) => l.includes('下雨'))).toBe(false)
+    })
+    and('沒有客人來過時，不說有客人稱讚', () => {
+      expect(said({}).some((l) => l.includes('有客人說'))).toBe(false)
+      expect(said({ soldLast: true })).toContain('有客人說我們的烤魚好吃耶！')
     })
   })
 

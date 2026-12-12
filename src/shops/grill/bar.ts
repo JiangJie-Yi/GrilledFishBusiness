@@ -483,6 +483,9 @@ export type FrontDish = { name: string; ja: string; price: number
   /** the food it's made of (its first part's): which section of the menu it's in (item 471: the wall's tags in their sections) */
   id?: string }
 export const SHOP_MENU = keep(import.meta.hot, 'SHOP_MENU', { dishes: [] as FrontDish[], v: 0 })
+/** (item 1516) the kitchen's stock as it is (app/core/kitchen's, by the portion; the charcoal by the stick): what the owner counts over his
+ * order book (staff/Boss, game/staff/bossBook) */
+export const SHOP_STOCK = keep(import.meta.hot, 'SHOP_STOCK', { count: {} as Readonly<Record<string, number>> })
 /** (item 317) the open shop's square iron tray by the fire: whether it's out (the shop open), and how many pieces lie on it just now (waiting
  * there for their plates, or kept warm); Roasting counts them each frame, the stock's tableware tab and the back office show them */
 export const KAKUBAT = keep(import.meta.hot, 'KAKUBAT', { out: false, n: 0 })
