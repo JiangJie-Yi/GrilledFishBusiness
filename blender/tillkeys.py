@@ -1,29 +1,37 @@
-"""The keys left on the till's marble top (tillKeys.glb: nodes TillKeyDoor, TillKeyTag, TillKeySet, TillKeyBike under TillKeys; item 1405,
-the owner's, 2026-12-10: 「我有在C:\\Users\\augus\\Projects\\JapaneseGrillSimulator\\public\\models\\keys放一些key，都先幫我放在收銀台桌上(紅圈)」).
+"""The shop's keys on their ring, hung on a little hook on the left side of the walnut stand under the till's tablet (tillKeys.glb; item 1589,
+the owner's, 2026-12-13: 「public\\models\\keys key檔案有點大，記得重新拓完後都集中在側邊，像掛鑰匙圈那樣，然後統一由這支開啟或鎖這兩個抽屜。」;
+first laid on the marble by item 1405).
 
-The owner's four models, read where the owner put them (public/models/keys, out of git) and never written to; all CC BY 4.0, from Sketchfab,
-named in src/data/credits.ts and README.md:
+The owner's four models, read from blender/sources/keys (out of git, not built into the site: they were 13 MB in public/) and never written
+to; all CC BY 4.0, from Sketchfab, named in src/data/credits.ts and README.md:
     door_key.glb       "Door Key" by GUIBEL                 694 triangles
     key_with_tag.glb   "Key with Tag" by AxonFXDesigns      3,404 triangles: its key, its ring, its tag
     keys.glb           "Keys" by stfuaahil                  14,642 triangles: three keys, a ring, a name tag
     motorbike_key.glb  "Motorbike key" by sheffrator        1,048 triangles: its head, its blade
-each brought to its size (SCALE: the door key 58 mm long, the set's longest key 56, the motorbike's 68; the tagged key is in metres already)
-and made again as the shop's small things are. Each flat part laid down its thinnest way up and seen square on: rays cast at it from both
-sides on a 0.1 mm grid (RES) give where it is and how thick; where it's thicker in one place than another (a key's head and its blade, a
-tag's rim round the window its label's in) it's two plates, a thickness each, centred on its middle as it is, the thinner run a little in
-under the thicker (TUCK) so they never meet face to face. Each plate's outline is traced off the grid and thinned to the points that keep
-its shape within TOL (the bow's round, the teeth, the hole), its top filled with triangles joined into quads, its sides a quad an edge; no
-bottom (it's lying on something). The rings are made round (RING: 16 sides, a 4-sided wire). Its colour, its hollows' shade (ambient
-occlusion: the stamped code, the blade's grooves) and its relief (a normal map) are baked from the original onto its own (Cycles, the
-original selected to it), and what's steel and what's plastic (the original's own metallic and roughness) into a third picture: three
-pictures of SIZE for them all, each part's place in them packed. The motorbike key's maker's name across its head is painted out (its
-window's colour, flat).
+each brought to its size (SCALE: the door key 58 mm long, the set's longest key 56, the motorbike's 68; the tagged key is in metres already).
 
-Laid down as keys are left lying on a counter (SETS): each piece put where it goes, its own way round, and let down onto what's under it,
-the marble and the pieces put down before it (a grid of heights at DROP: the tilt that rests it lowest, GAP above everything under it), so
-none goes into another; a ring last, round over its keys' bows, through their holes as seen from above.
+Made again as the shop's small things are (docs/MODELING.md): each key or tag a plate, its outline traced off the original (laid down its
+thinnest way up, rays cast at it on a 0.1 mm grid, RES) and thinned to the points that keep its shape (the bow's round, the teeth, the tip;
+TOL, at most CAP), its long runs cut so no face is a needle across it (MAX_EDGE), its ring hole real (the ring goes through it) and round
+(HOLE points); its top filled and joined into quads, its sides a quad an edge, no fan anywhere. A key whose head is thicker than its blade
+(STEP: the set's two plastic heads, the motorbike key's) is two heights with a step across it. The door key, the one that opens the stand's
+drawers and goes to their locks, has its back too (its own place in the pictures: what's stamped on it isn't mirrored); the rest hang with
+their back to the stand and have none. Their colour, their hollows' shade (ambient occlusion: the stamped code, the grooves, the teeth's
+cuts) and their relief (a normal map) are baked from the original onto them (Cycles, the original selected to it), and what's steel and what's
+plastic into a third picture: three pictures of SIZE for them all, each one's place packed; the motorbike key's maker's name painted out.
 
-Run (the owner's models read from <project path>/public/models/keys):
+Hung (the owner's red line: the stand's left side): a brass screw-in L hook (a 12-sided rosette on the side (ROSE), its shank out 2 cm, its arm along
+the side toward the front, its tip turned up), the ring on its arm (round: RING sides, its wire RING_SIDES round), the keys and tags on the ring's
+bottom, each flat to the side, one behind another as threaded (THREAD: outermost first), each turned a little its own way (its fan) so
+each one's shape shows. The door key outermost, nearest the drawers.
+
+Nodes (the game's axes: x across the stand, y up, z toward its front, where the drawers' locks are): TillKeys at the hook's foot on the side
+(the side's outside at x 0, the hook out along -x), TillKeyHook under it, TillKeySwing at the ring's hold on the hook's arm (the game swings it
+about x), the ring and the hanging pieces under that (TillKeyRing, TillKeyTag, TillKeyTagKey, TillKeySetKey1..3, TillKeySetTag,
+TillKeyBike), and TillKeyDoor, the door key, its own node: its origin on its blade's middle line where the blade leaves the bow (it goes
+into a lock that far), its blade along its +x, its teeth up its +y, its stamped face to its +z.
+
+Run (the owner's models read from <project path>/blender/sources/keys):
     blender -b --factory-startup --python blender/tillkeys.py -- <project path> [folder for looks] [the .glb made, elsewhere]
 Writes public/models/tillKeys.glb and blender/tillkeys.blend (with the third argument: that .glb, its .blend beside it, or in its project's
 blender folder if it's a project's public/models).
@@ -39,47 +47,51 @@ from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import export_dish  # noqa: E402
+from common import export_dish, ladder_fill  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOOK = argv[1] if len(argv) > 1 and argv[1] else None
 OUT = argv[2] if len(argv) > 2 else os.path.join(PROJECT, "public", "models", "tillKeys.glb")
-SRC = os.path.join(PROJECT, "public", "models", "keys")
+SRC = os.path.join(PROJECT, "blender", "sources", "keys")
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
 
 RES = 0.0001        # the grid rays are cast on, in metres
-TOL = 0.00022       # how far an outline's thinned points may stray from it
-CAP = 30            # the most points an outline keeps (a hole's HOLE_CAP)
-HOLE_CAP = 10
-TUCK = 3            # grid steps the thinner plate runs in under the thicker
-TD = 4600           # texels to a metre (a 58 mm key, 267 across)
+TOL = 0.0003        # how far an outline's thinned points may stray from it (grown till there are CAP or fewer)
+HOLE = 6            # a ring hole's points round
+TD = 3900           # texels to a metre (a 58 mm key, 226 across)
 SIZE = 512          # the pictures, square
-PAD = 6             # texels between parts in them
-GAP = 0.00012       # between a piece and what it rests on
-DROP = 0.0002       # the grid a set is let down on
-RING = 16           # a ring's sides round
+PAD = 6             # texels between places in them
+RING = 16           # the ring's sides round
+RING_SIDES = 3      # and its wire's (a corner in toward its middle, where it hangs on the hook and goes through the holes)
+ROSE = 12           # the hook's rosette's sides round
 
-# (the file, its scale to metres, and its parts: the original's mesh, what it's called here and how it's made: a plate traced off it, or a
-# ring; parts flattened together keep their places to one another (the motorbike key's blade in its head))
+# (the file, its scale to metres, and its parts: the original's mesh, what it's called here, which piece it's of: parts of one piece are laid
+# flat together and made one (the motorbike key's blade in its head))
 MODELS = [
-    ("door_key.glb", 0.058 / 1.8884, [("Key 3 lp_Material.003_0", "door", "plate", "door")]),
-    ("key_with_tag.glb", 1.0, [("SM_Key_Key_0", "tagKey", "plate", "tagKey"), ("SM_KeyTag_KeyTag_0", "tag", "plate", "tag"),
-                               ("SM_Ring_Ring_0", "tagRing", "ring", "tagRing")]),
-    ("keys.glb", 0.056 / 552.7712, [("Key_1_key_1_0", "setKey1", "plate", "setKey1"), ("key_2_key_2_0", "setKey2", "plate", "setKey2"),
-                                     ("Key_3_key_3_0", "setKey3", "plate", "setKey3"), ("name_name_0", "setTag", "plate", "setTag"),
-                                     ("ring_ring_0", "setRing", "ring", "setRing")]),
-    ("motorbike_key.glb", 0.068 / 2.0, [("defaultMaterial", "bikeBlade", "plate", "bike"), ("defaultMaterial.001", "bikeHead", "plate", "bike")]),
+    ("door_key.glb", 0.058 / 1.8884, [("Key 3 lp_Material.003_0", "door", "door")]),
+    ("key_with_tag.glb", 1.0, [("SM_Key_Key_0", "tagKey", "tagKey"), ("SM_KeyTag_KeyTag_0", "tag", "tag")]),
+    ("keys.glb", 0.056 / 552.7712, [("Key_1_key_1_0", "setKey1", "setKey1"), ("key_2_key_2_0", "setKey2", "setKey2"),
+                                     ("Key_3_key_3_0", "setKey3", "setKey3"), ("name_name_0", "setTag", "setTag")]),
+    ("motorbike_key.glb", 0.068 / 2.0, [("defaultMaterial", "bikeBlade", "bike"), ("defaultMaterial.001", "bikeHead", "bike")]),
 ]
-# (the face that's up, where it's the other one: turned over about its length)
-FLIP = {"tag": False, "setTag": False}
-# (the parts thicker in one place than another, as seen in the thickness of each laid flat: the tags' rims round their windows, the two keys
-# of the set with a plastic head, the motorbike key's head round its window; the rest a thickness, their hollows (the door key's grooves) left
-# to the normal map)
-SPLIT = {"tag", "setKey1", "setKey2", "setTag", "bikeHead"}
-# (a part that goes into another: its run under it cut back to TUCK in)
-INTO = {"bikeBlade": "bikeHead"}
+# (the node each piece is)
+NODE = {"door": "TillKeyDoor", "tagKey": "TillKeyTagKey", "tag": "TillKeyTag", "setKey1": "TillKeySetKey1", "setKey2": "TillKeySetKey2",
+        "setKey3": "TillKeySetKey3", "setTag": "TillKeySetTag", "bike": "TillKeyBike"}
+# (the most points each one's outline keeps: a key's bow round, its teeth and tip; a tag's rounded corners), and the longest an edge of it may
+# be (a long straight run cut so its top's faces aren't needles across it)
+# (the door key and the motorbike key's runs left whole: the one has two faces and the other its step, and each would be over 100 triangles;
+# a long thin triangle on a flat face shades as any other)
+CAP = {"door": 18, "tagKey": 20, "tag": 14, "setKey1": 18, "setKey2": 18, "setKey3": 18, "setTag": 14, "bike": 18}
+MAX_EDGE = {"door": 0.05, "tagKey": 0.011, "tag": 0.016, "setKey1": 0.011, "setKey2": 0.011, "setKey3": 0.011, "setTag": 0.013, "bike": 0.05}
+# (a ring hole a little bigger than the original's, where the ring has to go through a thick plate at a slant; none so far)
+HOLE_GROW = {}
+# (two heights: the piece's head, thicker than its blade (the set's two keys with plastic heads, the motorbike key's head round its window),
+# on the side its hole's on)
+STEP = {"setKey1", "setKey2", "bike"}
+# (the one with its back: it goes to the locks, and turns in them)
+BOTH = {"door"}
 
 
 def load(file, scale):
@@ -102,14 +114,12 @@ def load(file, scale):
     return out
 
 
-def lay_flat(objs, flip=False):
+def lay_flat(objs):
     """`objs` turned together to lie their thinnest way up, their longest along x, their middle over the origin, their foot on z 0"""
     V = np.vstack([np.array([v.co[:] for v in o.data.vertices]) for o in objs])
     c = V.mean(0)
     _, _, Wt = np.linalg.svd(V - c, full_matrices=False)
     x, y = Wt[0], Wt[1]
-    if flip:
-        y = -y
     z = np.cross(x, y)
     R = Matrix(((*x, 0), (*y, 0), (*z, 0), (0, 0, 0, 1))) @ Matrix.Translation(Vector(-c))
     for o in objs:
@@ -122,25 +132,28 @@ def lay_flat(objs, flip=False):
         o.data.update()
 
 
-def cast(o, x0, y0, nx, ny):
-    """rays down and up at `o` on the grid from (x0, y0): its top and its bottom where it is (nan where it isn't)"""
+def cast(objs, x0, y0, nx, ny):
+    """rays down and up at `objs` on the grid from (x0, y0): their top and their bottom where they are (nan where they aren't)"""
     bpy.context.view_layer.update()
-    bvh = BVHTree.FromObject(o, bpy.context.evaluated_depsgraph_get())
-    V = np.array([v.co[:] for v in o.data.vertices])
-    zt, zb = V[:, 2].max() + 0.01, V[:, 2].min() - 0.01
+    dg = bpy.context.evaluated_depsgraph_get()
     top = np.full((ny, nx), np.nan, np.float32)
     bot = np.full((ny, nx), np.nan, np.float32)
     dn, up = Vector((0, 0, -1)), Vector((0, 0, 1))
-    for i in range(ny):
-        y = y0 + (i + 0.5) * RES
-        for j in range(nx):
-            x = x0 + (j + 0.5) * RES
-            h = bvh.ray_cast(Vector((x, y, zt)), dn)
-            if h[0] is None:
-                continue
-            top[i, j] = h[0].z
-            h2 = bvh.ray_cast(Vector((x, y, zb)), up)
-            bot[i, j] = h2[0].z if h2[0] is not None else h[0].z
+    for o in objs:
+        bvh = BVHTree.FromObject(o, dg)
+        V = np.array([v.co[:] for v in o.data.vertices])
+        zt, zb = V[:, 2].max() + 0.01, V[:, 2].min() - 0.01
+        for i in range(ny):
+            y = y0 + (i + 0.5) * RES
+            for j in range(nx):
+                x = x0 + (j + 0.5) * RES
+                h = bvh.ray_cast(Vector((x, y, zt)), dn)
+                if h[0] is None:
+                    continue
+                h2 = bvh.ray_cast(Vector((x, y, zb)), up)
+                b = h2[0].z if h2[0] is not None else h[0].z
+                top[i, j] = h[0].z if np.isnan(top[i, j]) else max(top[i, j], h[0].z)
+                bot[i, j] = b if np.isnan(bot[i, j]) else min(bot[i, j], b)
     return top, bot
 
 
@@ -181,7 +194,7 @@ def blobs(m):
 
 
 def otsu(vals):
-    """the cut between a thing's two thicknesses (Otsu's), and how far apart they are (their means' ratio), its two shares"""
+    """the cut between a thing's two thicknesses (Otsu's)"""
     v = np.sort(vals)
     best, cut = -1.0, v[len(v) // 2]
     for q in np.linspace(0.05, 0.95, 91):
@@ -192,8 +205,7 @@ def otsu(vals):
         s = len(a) * len(b) * (a.mean() - b.mean()) ** 2
         if s > best:
             best, cut = s, t
-    a, b = v[v <= cut], v[v > cut]
-    return cut, (b.mean() / max(a.mean(), 1e-9)) if len(a) and len(b) else 1.0, len(a) / len(v), len(b) / len(v)
+    return cut
 
 
 # ---- an outline off a mask: marching squares, each run with what's in on its left (outlines round, holes the other way)
@@ -251,7 +263,7 @@ def thin(P, tol, cap):
         out = np.vstack([a[:-1], b[:-1]])
         if len(out) <= cap:
             return out
-        tol *= 1.2
+        tol *= 1.15
 
 
 def area(P):
@@ -259,188 +271,272 @@ def area(P):
     return 0.5 * float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1)))
 
 
-def outlines(mask, x0, y0):
-    """the mask's outlines in metres (x, y), thinned: the outer ones round with it on their left, its holes the other way; specks dropped"""
+def round_hole(P, n, grow_by=1.0):
+    """a hole's outline made round again with `n` points evenly along it (its own shape kept: a slot stays a slot), grown about its middle,
+    still the other way round (what's in on its left)"""
+    Q = np.vstack([P, P[:1]])
+    seg = np.hypot(*np.diff(Q, axis=0).T)
+    s = np.concatenate([[0], np.cumsum(seg)])
+    # (from its top point, so a round hole's points sit the same way on each piece)
+    k0 = int(np.argmax(P[:, 1]))
+    at = (s[k0] + np.arange(n) * s[-1] / n) % s[-1]
+    out = np.column_stack([np.interp(at, s, Q[:, 0]), np.interp(at, s, Q[:, 1])])
+    c = out.mean(0)
+    return c + (out - c) * grow_by
+
+
+def split_long(P, longest):
+    """a closed outline with every edge longer than `longest` cut evenly into as many as it takes"""
     out = []
-    for L in trace(mask):
-        P = np.column_stack([x0 + L[:, 1] * RES, y0 + L[:, 0] * RES])
-        a = area(P)
-        if abs(a) < 1.2e-6:   # (under 1.2 mm square: a speck)
-            continue
-        out.append(thin(P, TOL, CAP if a > 0 else HOLE_CAP))
-    return out
+    for k in range(len(P)):
+        a, b = P[k], P[(k + 1) % len(P)]
+        n = max(1, int(math.ceil(math.hypot(*(b - a)) / longest)))
+        for i in range(n):
+            out.append(a + (b - a) * (i / n))
+    return np.array(out)
 
 
-def plate(bm, loops, z0, z1, uv, uvl, hidden=None):
-    """a plate of `loops` from z0 up to z1 into `bm`: its top filled (joined into quads), its sides (but where `hidden` says an edge is in under
-    another plate); its points' places in the picture from `uv`"""
-    tops, edges = [], []
-    for P in loops:
-        vs = [bm.verts.new((x, y, z1)) for x, y in P]
-        tops.append(vs)
+def clip(P, x, keep_left):
+    """the outline's part on one side of the line x (Sutherland-Hodgman: the cut along the line itself, its two ends added)"""
+    inside = (lambda p: p[0] <= x + 1e-12) if keep_left else (lambda p: p[0] >= x - 1e-12)
+    out = []
+    for k in range(len(P)):
+        a, b = P[k], P[(k + 1) % len(P)]
+        ia, ib = inside(a), inside(b)
+        if ia:
+            out.append(a)
+        if ia != ib:
+            t = (x - a[0]) / (b[0] - a[0])
+            out.append(np.array([x, a[1] + t * (b[1] - a[1])]))
+    # (points the cut left on top of each other, one)
+    Q = [out[0]]
+    for p in out[1:]:
+        if math.hypot(*(p - Q[-1])) > 1e-7:
+            Q.append(p)
+    if math.hypot(*(Q[0] - Q[-1])) < 1e-7:
+        Q.pop()
+    return np.array(Q)
+
+
+# ---- the originals, each laid flat, cast as one piece
+TMP = bpy.app.tempdir
+pieces = {}      # name -> dict(hi objects, grid, top, bot, ...)
+for file, scale, plist in MODELS:
+    hi = load(file, scale)
+    groups = {}
+    for src, name, group in plist:
+        groups.setdefault(group, []).append((src, name))
+    for group, members in groups.items():
+        objs = [hi[s] for s, _ in members]
+        lay_flat(objs)
+        for (src, name), o in zip(members, objs):
+            o.name = "hi_" + name
+        pieces[group] = {"hi": objs, "parts": [n for _, n in members]}
+    for s, o in hi.items():
+        if not any(o in P["hi"] for P in pieces.values()):
+            bpy.data.objects.remove(o, do_unlink=True)
+
+for name, P in pieces.items():
+    V = np.vstack([np.array([v.co[:] for v in o.data.vertices]) for o in P["hi"]])
+    lo, hi_ = V.min(0), V.max(0)
+    P["box"] = (lo, hi_)
+    x0, y0 = lo[0] - 4 * RES, lo[1] - 4 * RES
+    nx, ny = int((hi_[0] - x0) / RES) + 5, int((hi_[1] - y0) / RES) + 5
+    top, bot = cast(P["hi"], x0, y0, nx, ny)
+    m = ~np.isnan(top)
+    th = np.where(m, top - bot, 0)
+    P.update(grid=(x0, y0, nx, ny), top=top, bot=bot, mask=m, th=th)
+    # (its outline and its ring hole (the biggest; specks of the cast dropped))
+    outer, holes = None, []
+    for L in trace(m):
+        Q = np.column_stack([x0 + L[:, 1] * RES, y0 + L[:, 0] * RES])
+        a = area(Q)
+        if a > 0 and (outer is None or a > area(outer)):
+            outer = Q
+        elif a < -1.2e-6:
+            holes.append(Q)
+    hole = min(holes, key=area)      # (the most negative: the biggest)
+    P["outer"] = split_long(thin(outer, TOL, CAP[name]), MAX_EDGE[name])
+    P["hole"] = round_hole(thin(hole, TOL * 0.5, 40), HOLE, HOLE_GROW.get(name, 1.0))
+    P["hole_c"] = P["hole"].mean(0)
+    # (its thicknesses: one, or a head and a blade either side of where the head ends, the head on its hole's side)
+    if name in STEP:
+        cut = otsu(th[m])
+        thick = m & (th > cut)
+        lab, sizes = blobs(grow(shrink(thick, 2), 2))
+        thick = (lab == int(np.argmax(sizes))) & m
+        cols = np.nonzero(thick.any(0))[0]
+        head_left = P["hole_c"][0] < (lo[0] + hi_[0]) / 2
+        # (where the head ends: past the hole, the first column across the piece mostly thin)
+        share = thick.sum(0) / np.maximum(1, m.sum(0))
+        hc = int((P["hole_c"][0] - x0) / RES)
+        run = range(hc, nx) if head_left else range(hc, -1, -1)
+        edge = next(j for j in run if m[:, j].any() and share[j] < 0.5)
+        xs = x0 + edge * RES
+        # (not within 0.6 mm of a point the outline already has, or the cut leaves a sliver of an edge there: moved on toward the blade)
+        pts = np.vstack([P["outer"], P["hole"]])
+        while np.min(np.abs(pts[:, 0] - xs)) < 0.0006:
+            xs += 0.0001 if head_left else -0.0001
+        assert (P["hole"][:, 0] < xs).all() if head_left else (P["hole"][:, 0] > xs).all(), name + ": its hole across its step"
+        head = thick
+        blade = m & ~grow(thick, 2) & ((np.arange(nx)[None, :] > edge + 4) if head_left else (np.arange(nx)[None, :] < edge - 4))
+        P["step"] = (xs, head_left)
+        P["z"] = {"head": (float(np.median(bot[shrink(head, 2)])), float(np.median(top[shrink(head, 2)]))),
+                  "blade": (float(np.median(bot[blade])), float(np.median(top[blade])))}
+    else:
+        P["z"] = {"head": (float(np.percentile(bot[m], 5)), float(np.percentile(top[m], 95)))}
+    print("PIECE", name, "outline", len(P["outer"]), "hole", len(P["hole"]), "hole mm", tuple(np.round((P["hole"].max(0) - P["hole"].min(0)) * 1000, 1)),
+          "z mm", {k: tuple(round(v * 1000, 2) for v in z) for k, z in P["z"].items()}, "step", P.get("step"))
+
+
+# ---- the low ones
+def region_fill(bm, loops, z, uvl, uv):
+    """`loops` (an outline and its hole, in order with what's in on their left) at height z, its top filled and joined into quads; the
+    verts of each loop, and the faces"""
+    vlists, edges = [], []
+    for L in loops:
+        vs = [bm.verts.new((float(x), float(y), z)) for x, y in L]
+        vlists.append(vs)
         edges += [bm.edges.new((vs[k], vs[(k + 1) % len(vs)])) for k in range(len(vs))]
-    res = bmesh.ops.triangle_fill(bm, use_beauty=True, use_dissolve=False, edges=edges)
+    res = bmesh.ops.triangle_fill(bm, use_beauty=True, use_dissolve=False, edges=edges, normal=(0, 0, 1))
     faces = [f for f in res["geom"] if isinstance(f, bmesh.types.BMFace)]
     for f in faces:
         f.normal_update()
         if f.normal.z < 0:
             f.normal_flip()
-    j = bmesh.ops.join_triangles(bm, faces=faces, angle_face_threshold=math.radians(2), angle_shape_threshold=math.radians(45))
-    faces = [f for f in bm.faces if f.is_valid and all(v.co.z == z1 for v in f.verts) and f.normal.z > 0.5]
-    for vs in tops:
-        n = len(vs)
-        bots = [bm.verts.new((v.co.x, v.co.y, z0)) for v in vs]
-        for k in range(n):
-            a, b = vs[k], vs[(k + 1) % n]
-            if hidden is not None and hidden((a.co.x + b.co.x) / 2, (a.co.y + b.co.y) / 2):
-                continue
-            f = bm.faces.new((b, a, bots[k], bots[(k + 1) % n]))
-            faces.append(f)
-        for v in bots:
-            if not v.link_faces:
-                bm.verts.remove(v)
+    bmesh.ops.beautify_fill(bm, faces=faces, edges=list({e for f in faces for e in f.edges if not e.is_boundary}), use_restrict_tag=False)
+    faces = [f for f in bm.faces if f.is_valid and all(abs(v.co.z - z) < 1e-9 for v in f.verts) and any(v in vlists[0] for v in f.verts)]
+    bmesh.ops.join_triangles(bm, faces=faces, angle_face_threshold=math.radians(2), angle_shape_threshold=math.radians(40))
+    bm.normal_update()
+    faces = [f for f in bm.faces if f.is_valid and all(abs(v.co.z - z) < 1e-9 for v in f.verts) and f.normal.z > 0.5 and any(v in vlists[0] for v in f.verts)]
     for f in faces:
         for lp in f.loops:
             lp[uvl].uv = uv(lp.vert.co.x, lp.vert.co.y)
-    return j
+    return vlists, faces
 
 
-# ---- the originals, each laid flat, cast, cut into plates
-TMP = bpy.app.tempdir
-parts = {}       # name -> dict(hi, lo objects, cell size, ...)
-for file, scale, plist in MODELS:
-    hi = load(file, scale)
-    groups = {}
-    for src, name, kind, group in plist:
-        groups.setdefault(group, []).append((src, name, kind))
-    for group, members in groups.items():
-        objs = [hi[s] for s, _, _ in members]
-        lay_flat(objs, FLIP.get(group, False))
-        for (src, name, kind), o in zip(members, objs):
-            o.name = "hi_" + name
-            parts[name] = {"hi": o, "kind": kind, "group": group}
+def walls(bm, vs, z0, uvl, uv, skip=None, bottoms=None):
+    """a loop's sides down from its top verts `vs` to z0 (a quad an edge, facing out of what it's round), but the edges `skip` says are
+    inside the piece; the bottom verts shared through `bottoms` (keyed by place)"""
+    bottoms = {} if bottoms is None else bottoms
+    n = len(vs)
 
-for name, P in parts.items():
-    o = P["hi"]
-    V = np.array([v.co[:] for v in o.data.vertices])
-    lo, hi_ = V.min(0), V.max(0)
-    P["box"] = (lo, hi_)
-    if P["kind"] == "ring":
-        continue
-    x0, y0 = lo[0] - 4 * RES, lo[1] - 4 * RES
-    nx, ny = int((hi_[0] - x0) / RES) + 5, int((hi_[1] - y0) / RES) + 5
-    top, bot = cast(o, x0, y0, nx, ny)
-    m = ~np.isnan(top)
-    th = np.where(m, top - bot, 0)
-    cut, ratio, sa, sb = otsu(th[m])
-    plates = []
-    if name in SPLIT:
-        thick = m & (th > cut)
-        thick = grow(shrink(thick, 2), 2)            # (the grooves' and the letters' edges out of it)
-        lab, sizes = blobs(thick)
-        # (its one thick run: the rim, the head; the raised lettering on the motorbike key's head, its own little runs, left out)
-        thick = (lab == int(np.argmax(sizes))) & m
-        core = m & ~grow(thick, 2)
-        thin_ = m & ~shrink(thick, TUCK)
-        # (each a thickness: its middle's top and bottom as they are over most of it)
-        plates.append((thick, float(np.median(bot[shrink(thick, 2) & thick])), float(np.median(top[shrink(thick, 2) & thick]))))
-        plates.append((thin_, float(np.median(bot[core])), float(np.median(top[core]))))
-    else:
-        plates.append((m, float(np.percentile(bot[m], 5)), float(np.percentile(top[m], 95))))
-    P.update(grid=(x0, y0, nx, ny), top=top, bot=bot, plates=plates)
-    print("PLATES", name, "ratio", round(ratio, 2), [(int(mk.sum()), round(a * 1000, 2), round(b * 1000, 2)) for mk, a, b in plates])
-
-def mask_on(P, Q):
-    """Q's whole mask as seen on P's grid (the same frame: they were laid flat together)"""
-    x0, y0, nx, ny = P["grid"]
-    qx0, qy0, qnx, qny = Q["grid"]
-    qm = np.zeros((qny, qnx), bool)
-    for mk, _, _ in Q["plates"]:
-        qm |= mk
-    yy, xx = np.mgrid[0:ny, 0:nx]
-    qi = np.round((y0 + (yy + 0.5) * RES - qy0) / RES - 0.5).astype(int)
-    qj = np.round((x0 + (xx + 0.5) * RES - qx0) / RES - 0.5).astype(int)
-    ok = (qi >= 0) & (qi < qny) & (qj >= 0) & (qj < qnx)
-    out = np.zeros((ny, nx), bool)
-    out[ok] = qm[qi[ok], qj[ok]]
+    def low(v):
+        k = (round(v.co.x, 7), round(v.co.y, 7), round(z0, 7))
+        if k not in bottoms:
+            bottoms[k] = bm.verts.new((v.co.x, v.co.y, z0))
+        return bottoms[k]
+    out = []
+    for k in range(n):
+        a, b = vs[k], vs[(k + 1) % n]
+        if skip is not None and skip(a, b):
+            continue
+        f = bm.faces.new((b, a, low(a), low(b)))
+        for lp in f.loops:
+            lp[uvl].uv = uv(lp.vert.co.x, lp.vert.co.y)
+        out.append(f)
     return out
 
 
-for a, b in INTO.items():
-    under = mask_on(parts[a], parts[b])
-    parts[a]["under"] = under
-    parts[a]["plates"] = [(mk & ~shrink(under, TUCK), z0, z1) for mk, z0, z1 in parts[a]["plates"]]
-    print("TUCKED", a, "into", b, "cells under it", int((under & ~shrink(under, TUCK)).sum()))
-
-# ---- the low ones: each part's plates (or its ring) one mesh, its own picture's places 0..1 over its box
-for name, P in parts.items():
+lows = {}
+for name, P in pieces.items():
     lo, hi_ = P["box"]
     me = bpy.data.meshes.new("lo_" + name)
     bm = bmesh.new()
     uvl = bm.loops.layers.uv.new("UVMap")
-    if P["kind"] == "plate":
-        X0, Y0 = lo[0] - 0.0006, lo[1] - 0.0006
-        X1, Y1 = hi_[0] + 0.0006, hi_[1] + 0.0006
-        P["cell"] = (max(8, int(math.ceil((X1 - X0) * TD))), max(8, int(math.ceil((Y1 - Y0) * TD))))
-        uv = lambda x, y, X0=X0, Y0=Y0, X1=X1, Y1=Y1: ((x - X0) / (X1 - X0), (y - Y0) / (Y1 - Y0))
-        x0, y0 = P["grid"][:2]
-        P["loops"] = []
-        # (what's over a plate's edge, hiding its side: the part's thicker plate (its own first), or what it goes into)
-        over = np.zeros(P["top"].shape, bool)
-        if name in SPLIT:
-            over |= shrink(P["plates"][0][0], 1)
-        if "under" in P:
-            over |= shrink(P["under"], 1)
-        nx_, ny_ = P["grid"][2:]
-        hid = lambda x, y, x0=x0, y0=y0, over=over: bool(over[min(ny_ - 1, max(0, int((y - y0) / RES))), min(nx_ - 1, max(0, int((x - x0) / RES)))])
-        for k, (mk, z0, z1) in enumerate(P["plates"]):
-            L = outlines(mk, x0, y0)
-            P["loops"].append((L, z0, z1))
-            plate(bm, L, z0, z1, uv, uvl, hid if (k > 0 or "under" in P) else None)
-            print("  OUTLINES", name, k, [len(q) for q in L])
+    X0, Y0 = lo[0] - 0.0006, lo[1] - 0.0006
+    X1, Y1 = hi_[0] + 0.0006, hi_[1] + 0.0006
+    w, h = max(8, int(math.ceil((X1 - X0) * TD))), max(8, int(math.ceil((Y1 - Y0) * TD)))
+    # (its place in the pictures: its top, and over it its back (mirrored, so it reads the right way round from behind) if it has one)
+    H = 2 * h + PAD if name in BOTH else h
+    P["cell"] = (w, H)
+    P["split"] = (h / H, (h + PAD) / H)
+    uv_top = lambda x, y, X0=X0, Y0=Y0, X1=X1, Y1=Y1, h=h, H=H: ((x - X0) / (X1 - X0), (y - Y0) / (Y1 - Y0) * h / H)
+    uv_bot = lambda x, y, X0=X0, Y0=Y0, X1=X1, Y1=Y1, h=h, H=H: ((X1 - x) / (X1 - X0), (h + PAD + (y - Y0) / (Y1 - Y0) * h) / H)
+    outer, hole = P["outer"], P["hole"]
+    bottoms = {}
+    if "step" in P:
+        xs, head_left = P["step"]
+        head_poly, blade_poly = clip(outer, xs, head_left), clip(outer, xs, not head_left)
+        (zh0, zh1), (zb0, zb1) = P["z"]["head"], P["z"]["blade"]
+        on_cut = lambda a, b, xs=xs: abs(a.co.x - xs) < 1e-7 and abs(b.co.x - xs) < 1e-7
+        hv, _ = region_fill(bm, [head_poly, hole], zh1, uvl, uv_top)
+        bv, _ = region_fill(bm, [blade_poly], zb1, uvl, uv_top)
+        walls(bm, hv[0], zh0, uvl, uv_top, on_cut, bottoms)
+        walls(bm, hv[1], zh0, uvl, uv_top, None, bottoms)
+        bfeet = {}
+        walls(bm, bv[0], zb0, uvl, uv_top, on_cut, bfeet)
+        # (the step: the blade's top up to the head's, across where the head ends, facing the blade)
+        hc = [v for v in hv[0] if abs(v.co.x - xs) < 1e-7]
+        bc = [v for v in bv[0] if abs(v.co.x - xs) < 1e-7]
+        for va in bc:
+            vb = min(hc, key=lambda v: abs(v.co.y - va.co.y))
+            va.co.y = vb.co.y
+        bc.sort(key=lambda v: v.co.y)
+        hc.sort(key=lambda v: v.co.y)
+        for k in range(len(bc) - 1):
+            lo_a, lo_b = bc[k], bc[k + 1]
+            up_a = min(hc, key=lambda v: abs(v.co.y - lo_a.co.y))
+            up_b = min(hc, key=lambda v: abs(v.co.y - lo_b.co.y))
+            # (facing the blade: +x if the head's on the left)
+            quad = (lo_a, lo_b, up_b, up_a) if head_left else (lo_b, lo_a, up_a, up_b)
+            f = bm.faces.new(quad)
+            for lp in f.loops:
+                lp[uvl].uv = uv_top(lp.vert.co.x, lp.vert.co.y)
+            # (and under the blade, its foot down to the head's: the head's end where the blade leaves it, closed)
+            foot = lambda v, z, feet: feet[(round(v.co.x, 7), round(v.co.y, 7), round(z, 7))]
+            fa, fb = foot(lo_a, zb0, bfeet), foot(lo_b, zb0, bfeet)
+            ha, hb = foot(up_a, zh0, bottoms), foot(up_b, zh0, bottoms)
+            quad = (ha, hb, fb, fa) if head_left else (hb, ha, fa, fb)
+            f = bm.faces.new(quad)
+            for lp in f.loops:
+                lp[uvl].uv = uv_top(lp.vert.co.x, lp.vert.co.y)
+        P["zmid"] = (zh0 + zh1) / 2
     else:
-        # (a ring round: its middle as the original's, its wire as wide and as tall as the original's is over most of it)
-        c = (lo + hi_) / 2
-        Vv = np.array([v.co[:] for v in P["hi"].data.vertices])
-        r = np.hypot(Vv[:, 0] - c[0], Vv[:, 1] - c[1])
-        r_out, r_in = float(np.percentile(r, 99)), float(np.percentile(r, 1))
-        w = max(0.0008, min(0.0016, (r_out - r_in) * 0.9))
-        R = (r_out + r_in) / 2
-        h = max(0.0011, min(0.0018, hi_[2] - lo[2]))
-        z0 = (lo[2] + hi_[2]) / 2 - h / 2
-        P["ring"] = (c[0], c[1], R, w, h)
-        P["cell"] = (64, 16)
-        sec = [(R - w / 2, z0), (R + w / 2, z0), (R + w / 2, z0 + h), (R - w / 2, z0 + h)]
-        rows = []
-        for k in range(RING):
-            a = 2 * math.pi * k / RING
-            rows.append([bm.verts.new((c[0] + rr * math.cos(a), c[1] + rr * math.sin(a), zz)) for rr, zz in sec])
-        for k in range(RING):
-            A, B = rows[k], rows[(k + 1) % RING]
-            for s in range(4):
-                f = bm.faces.new((A[s], B[s], B[(s + 1) % 4], A[(s + 1) % 4]))
-                for lp, (u, v) in zip(f.loops, ((k, s), (k + 1, s), (k + 1, s + 1), (k, s + 1))):
-                    lp[uvl].uv = (u / RING, v / 4)
-        bm.normal_update()
-        for f in bm.faces:
-            if f.normal.dot(Vector((f.calc_center_median().x - c[0], f.calc_center_median().y - c[1], 0))) < 0 and abs(f.normal.z) < 0.5:
-                pass
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        z0, z1 = P["z"]["head"]
+        tv, _ = region_fill(bm, [outer, hole], z1, uvl, uv_top)
+        for vs in tv:
+            walls(bm, vs, z0, uvl, uv_top, None, bottoms)
+        if name in BOTH:
+            # (its back: the same outline at its foot, filled facing down, its own place in the pictures)
+            bv, bf = region_fill(bm, [outer, hole], z0 - 1e-5, uvl, uv_bot)
+            for f in bf:
+                f.normal_flip()
+                for lp in f.loops:
+                    lp[uvl].uv = uv_bot(lp.vert.co.x, lp.vert.co.y)
+            # (its points one with the sides' feet)
+            for vs in bv:
+                for v in vs:
+                    v.co.z = z0
+            bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=2e-6)
+        P["zmid"] = (z0 + z1) / 2
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-7)
+    bm.normal_update()
+    # (its quads cut the better way, so what's drawn is what's made)
+    bmesh.ops.triangulate(bm, faces=bm.faces[:], quad_method="BEAUTY", ngon_method="BEAUTY")
+    for f in bm.faces:
+        f.smooth = False
     bm.to_mesh(me)
     bm.free()
-    lo_ = bpy.data.objects.new("lo_" + name, me)
-    sc.collection.objects.link(lo_)
-    P["lo"] = lo_
-    print("LOW", name, "faces", len(me.polygons), "tris", sum(len(q.vertices) - 2 for q in me.polygons), "cell", P["cell"])
+    o = bpy.data.objects.new("lo_" + name, me)
+    sc.collection.objects.link(o)
+    P["lo"] = o
+    P["uv"] = (X0, Y0, X1, Y1)
+    print("LOW", name, "tris", len(me.polygons), "cell", P["cell"])
 
-# ---- the three pictures: the parts' places packed in rows, tallest first
-order = sorted(parts, key=lambda n: -parts[n]["cell"][1])
+# ---- the pictures' places: each piece's cell, and two little patches of plain metal for the ring and the hook, packed in rows, tallest first
+PATCH = {"ring": ((0.74, 0.75, 0.77), 0.3, 1.0), "hook": ((0.72, 0.54, 0.24), 0.32, 1.0)}
+fit = 1.0
 while True:
+    cells = {n: (max(8, int(P["cell"][0] * fit)), max(8, int(P["cell"][1] * fit))) for n, P in pieces.items()}
+    for n in PATCH:
+        cells[n] = (16, 16)
+    order = sorted(cells, key=lambda n: -cells[n][1])
     x = y = rowh = 0
     place = {}
     ok = True
     for n in order:
-        w, h = parts[n]["cell"]
+        w, h = cells[n]
         if x + w + PAD > SIZE:
             x, y, rowh = 0, y + rowh + PAD, 0
         if y + h + PAD > SIZE or w + PAD > SIZE:
@@ -451,11 +547,12 @@ while True:
         rowh = max(rowh, h)
     if ok:
         break
-    for n in parts:
-        w, h = parts[n]["cell"]
-        parts[n]["cell"] = (max(8, int(w * 0.92)), max(8, int(h * 0.92)))
-    print("REPACK smaller")
-# ---- baked: each part's colour, its hollows' shade, its relief, and its steel or plastic, from the original onto its own picture
+    fit *= 0.96
+for n, P in pieces.items():
+    P["cell"] = cells[n]
+print("PACKED at", round(fit, 3), "of", TD, "texels a metre")
+
+# ---- baked: each piece's colour, its hollows' shade, its relief, and its steel or plastic, from the original onto its own picture
 sc.render.engine = "CYCLES"
 sc.cycles.device = "CPU"
 sc.render.bake.margin = 3
@@ -517,24 +614,28 @@ UNBAKED = np.array([1.0, 0.0, 1.0, 1.0], np.float32)   # (what a texel's left as
 
 
 def covered(P):
-    """which texels of its picture are on it (a ring's all are): its plates' grid as seen from its picture (the bake writes the rest too)"""
-    w, h = P["cell"]
-    if P["kind"] == "ring":
-        return np.ones((h, w), bool)
-    lo, hi_ = P["box"]
-    X0, Y0, X1, Y1 = lo[0] - 0.0006, lo[1] - 0.0006, hi_[0] + 0.0006, hi_[1] + 0.0006
+    """which texels of its cell are on it: its mask as seen from its top's place (and its back's, over it, mirrored, if it has one)"""
+    w, H = P["cell"]
+    a, b = P["split"]
+    h = max(1, int(round(H * a)))
+    X0, Y0, X1, Y1 = P["uv"]
     x0, y0, nx, ny = P["grid"]
-    m = np.zeros((ny, nx), bool)
-    for mk, _, _ in P["plates"]:
-        m |= mk
+    m = P["mask"]
     yy, xx = np.mgrid[0:h, 0:w]
     gi = np.clip(np.round((Y0 + (yy + 0.5) / h * (Y1 - Y0) - y0) / RES - 0.5).astype(int), 0, ny - 1)
     gj = np.clip(np.round((X0 + (xx + 0.5) / w * (X1 - X0) - x0) / RES - 0.5).astype(int), 0, nx - 1)
-    return m[gi, gj]
+    top = m[gi, gj]
+    out = np.zeros((H, w), bool)
+    out[:h] = top
+    if b < 1:
+        r0 = int(round(H * b))
+        n = min(h, H - r0)
+        out[r0:r0 + n] = top[:n, ::-1]
+    return out
 
 
 def spread(a, have, rings=6):
-    """`a`'s texels on the part spread out past its edge, a ring at a time (its neighbours' mean), so nothing off it comes in as it's drawn small"""
+    """`a`'s texels on the piece spread out past its edge, a ring at a time (its neighbours' mean), so nothing off it comes in as it's drawn small"""
     a, have = a.copy(), have.copy()
     for _ in range(rings):
         acc = np.zeros_like(a)
@@ -554,18 +655,20 @@ def bake(P, kind, samples, colour_space="sRGB"):
     img.colorspace_settings.name = colour_space
     img.pixels.foreach_set(np.tile(UNBAKED, w * h))
     target(P["lo"], img)
-    # (only it and its own original seen: the parts all lie about the origin, in one another)
+    # (only it and its own original seen: the pieces all lie about the origin, in one another)
     for o in sc.objects:
-        o.hide_render = o not in (P["hi"], P["lo"])
+        o.hide_render = o not in P["hi"] and o is not P["lo"]
     bpy.ops.object.select_all(action="DESELECT")
-    P["hi"].select_set(True)
+    for o in P["hi"]:
+        o.select_set(True)
     P["lo"].select_set(True)
     bpy.context.view_layer.objects.active = P["lo"]
     sc.cycles.samples = samples
     if kind == "normal":
         bpy.ops.object.bake(type="NORMAL", normal_space="TANGENT", use_selected_to_active=True, cage_extrusion=0.0006, max_ray_distance=0.006)
     else:
-        undo = emit_from([s.material for s in P["hi"].material_slots if s.material], kind)
+        mats = {s.material for o in P["hi"] for s in o.material_slots if s.material}
+        undo = emit_from(list(mats), kind)
         try:
             bpy.ops.object.bake(type="EMIT", use_selected_to_active=True, cage_extrusion=0.0006, max_ray_distance=0.006)
         finally:
@@ -573,7 +676,7 @@ def bake(P, kind, samples, colour_space="sRGB"):
     return pixels(img)
 
 
-for name, P in parts.items():
+for name, P in pieces.items():
     P["px"] = {k: bake(P, k, s, cs) for k, s, cs in (("Base Color", 1, "sRGB"), ("AO", 8, "Non-Color"), ("normal", 4, "Non-Color"),
                                                       ("Metallic", 1, "Non-Color"), ("Roughness", 1, "Non-Color"))}
     P["px"]["colour"] = P["px"].pop("Base Color")
@@ -584,40 +687,43 @@ for o in sc.objects:
     o.hide_render = False
 
 # ---- the motorbike key's head: its window's lettering (the maker's name) painted out, its colour and its relief flat there
-hd = parts.get("bikeHead")
-if hd and len(hd["plates"]) > 1:
-    w, h = hd["cell"]
-    lo, hi_ = hd["box"]
-    X0, Y0 = lo[0] - 0.0006, lo[1] - 0.0006
-    sx, sy = (w / ((hi_[0] + 0.0006) - X0)), (h / ((hi_[1] + 0.0006) - Y0))
-    x0, y0, nx, ny = hd["grid"]
-    win = hd["plates"][1][0] & shrink(hd["plates"][0][0] | hd["plates"][1][0], 6) & ~grow(hd["plates"][0][0], 3)
-    # (the window, as texels of its picture)
+bk = pieces.get("bike")
+if bk:
+    x0, y0, nx, ny = bk["grid"]
+    xs, head_left = bk["step"]
+    m, th = bk["mask"], bk["th"]
+    head = m & ((np.arange(nx)[None, :] * RES + x0 < xs) if head_left else (np.arange(nx)[None, :] * RES + x0 > xs))
+    cut = otsu(th[head])
+    thick = head & (th > cut)
+    lab, sizes = blobs(grow(shrink(thick, 2), 2))
+    rim = (lab == int(np.argmax(sizes))) & head
+    win = head & ~rim & shrink(head, 6) & ~grow(rim, 3)
+    w, h = bk["cell"]
+    X0, Y0, X1, Y1 = bk["uv"]
     yy, xx = np.mgrid[0:h, 0:w]
-    gx = ((X0 + (xx + 0.5) / sx) - x0) / RES - 0.5
-    gy = ((Y0 + (yy + 0.5) / sy) - y0) / RES - 0.5
-    gi, gj = np.clip(np.round(gy).astype(int), 0, ny - 1), np.clip(np.round(gx).astype(int), 0, nx - 1)
+    gi = np.clip(np.round((Y0 + (yy + 0.5) / h * (Y1 - Y0) - y0) / RES - 0.5).astype(int), 0, ny - 1)
+    gj = np.clip(np.round((X0 + (xx + 0.5) / w * (X1 - X0) - x0) / RES - 0.5).astype(int), 0, nx - 1)
     tw = win[gi, gj]
     if tw.any():
-        c = hd["px"]["colour"]
+        c = bk["px"]["colour"]
         c[tw, :3] = np.median(c[tw, :3], axis=0)
-        hd["px"]["normal"][tw, :3] = (0.5, 0.5, 1.0)
+        bk["px"]["normal"][tw, :3] = (0.5, 0.5, 1.0)
         for k in ("ao", "Metallic", "Roughness"):
-            hd["px"][k][tw, :3] = np.median(hd["px"][k][tw, :3], axis=0)
-        print("PAINTED_OUT bikeHead texels", int(tw.sum()))
+            bk["px"][k][tw, :3] = np.median(bk["px"][k][tw, :3], axis=0)
+        print("PAINTED_OUT bike texels", int(tw.sum()))
 
 col = np.zeros((SIZE, SIZE, 4), np.float32)
 nrm = np.tile(np.array([0.5, 0.5, 1.0, 1.0], np.float32), (SIZE, SIZE, 1))
 orm = np.tile(np.array([1.0, 0.5, 0.0, 1.0], np.float32), (SIZE, SIZE, 1))
-for n, (px, py) in place.items():
-    P = parts[n]
+for n, P in pieces.items():
+    px, py = place[n]
     w, h = P["cell"]
     c, ao, nm, me_, ro = (P["px"][k] for k in ("colour", "ao", "normal", "Metallic", "Roughness"))
     have = P["have"]
     shade = 0.55 + 0.45 * np.clip(ao[..., :1], 0, 1)
     cc = c.copy()
     cc[..., :3] = np.clip(c[..., :3] * shade, 0, 1)
-    # (what the bake missed (outside its islands, or no ray found it): the part's own middle colour, flat)
+    # (what the bake missed (outside its islands, or no ray found it): the piece's own middle colour, flat)
     mid = np.median(cc[have, :3], axis=0) if have.any() else np.array([0.6, 0.6, 0.6])
     cc, got = spread(cc, have)
     cc[~got, :3] = mid
@@ -635,11 +741,17 @@ for n, (px, py) in place.items():
     nrm[py:py + h, px:px + w] = nn
     orm[py:py + h, px:px + w] = oo
     # (and its points moved to its place there)
-    uvl = P["lo"].data.uv_layers.active.data
-    for d in uvl:
+    for d in P["lo"].data.uv_layers.active.data:
         d.uv = ((px + d.uv[0] * w) / SIZE, (py + d.uv[1] * h) / SIZE)
-    P["metal"] = float(np.median(me_[have, 0])) if have.any() else 0.0
-    print("PLACED", n, "at", (px, py), "size", (w, h), "metal", round(P["metal"], 2), "rough", round(float(np.median(ro[have, 0])), 2) if have.any() else None)
+    print("PLACED", n, "at", (px, py), "size", (w, h), "metal", round(float(np.median(me_[have, 0])), 2) if have.any() else None,
+          "rough", round(float(np.median(ro[have, 0])), 2) if have.any() else None)
+for n, (rgb, rough, metal) in PATCH.items():
+    px, py = place[n]
+    col[py - 2:py + 18, px - 2:px + 18, :3] = rgb
+    col[py - 2:py + 18, px - 2:px + 18, 3] = 1
+    orm[py - 2:py + 18, px - 2:px + 18, 1] = rough
+    orm[py - 2:py + 18, px - 2:px + 18, 2] = metal
+PATCH_UV = {n: ((place[n][0] + 8) / SIZE, (place[n][1] + 8) / SIZE) for n in PATCH}
 
 
 def picture(name, a, data):
@@ -669,157 +781,330 @@ sep = nt.nodes.new("ShaderNodeSeparateColor")
 nt.links.new(to.outputs["Color"], sep.inputs["Color"])
 nt.links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
 nt.links.new(sep.outputs["Blue"], bsdf.inputs["Metallic"])
-for P in parts.values():
+for P in pieces.values():
     P["lo"].data.materials.clear()
     P["lo"].data.materials.append(mat)
 
 
-# ---- laid down: each set's pieces where they go, let down one at a time onto the marble and what's under them
-def footprint(P):
-    """the piece's own grid of where it is, its bottom and its top over it (its lowest plate's bottom, its highest's top), from its plates"""
-    if P["kind"] == "ring":
-        cx, cy, R, w, h = P["ring"]
-        lo, hi_ = P["box"]
-        z0 = (lo[2] + hi_[2]) / 2 - h / 2
-        n = int(2 * (R + w) / RES) + 4
-        x0, y0 = cx - n * RES / 2, cy - n * RES / 2
-        yy, xx = np.mgrid[0:n, 0:n]
-        rr = np.hypot(x0 + (xx + 0.5) * RES - cx, y0 + (yy + 0.5) * RES - cy)
-        m = np.abs(rr - R) <= w / 2
-        return x0, y0, m, np.full(m.shape, z0, np.float32), np.full(m.shape, z0 + h, np.float32)
+def look_setup():
+    """a camera, a sun and a soft world for the looks (made once)"""
+    if "cam" in bpy.data.objects:
+        return bpy.data.objects["cam"]
+    cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
+    sc.collection.objects.link(cam)
+    sc.camera = cam
+    light = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
+    light.data.energy = 3.5
+    light.rotation_euler = (math.radians(50), 0, math.radians(-60))
+    sc.collection.objects.link(light)
+    sc.world = bpy.data.worlds.new("w")
+    sc.world.use_nodes = True
+    sc.world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.8
+    return cam
+
+
+if LOOK:
+    # (the wiring: each piece laid flat in a row, a wireframe over it, seen from straight above)
+    os.makedirs(LOOK, exist_ok=True)
+    eng = sc.render.engine
+    sc.render.engine = "BLENDER_EEVEE"
+    cam = look_setup()
+    hidden = [o for o in sc.objects if o.type == "MESH"]
+    for o in hidden:
+        o.hide_render = True
+    wmat = bpy.data.materials.new("wire")
+    wmat.diffuse_color = (0, 0, 0, 1)
+    wmat.use_nodes = True
+    wmat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0, 0, 0, 1)
+    sheet = []
+    for k, name in enumerate(["door", "tag", "bike", "setKey2", "setKey3", "setKey1", "tagKey", "setTag"]):
+        o = pieces[name]["lo"]
+        for wire in (False, True):
+            cp = bpy.data.objects.new("sheet_%s_%d" % (name, wire), o.data.copy())
+            sc.collection.objects.link(cp)
+            cp.location = (0.08 * (k % 4) - 0.12, 0.04 - 0.08 * (k // 4), 0.0 if not wire else 0.0001)
+            if wire:
+                mod = cp.modifiers.new("w", "WIREFRAME")
+                mod.thickness = 0.00016
+                cp.data.materials.clear()
+                cp.data.materials.append(wmat)
+            sheet.append(cp)
+    cam.data.type = "ORTHO"
+    cam.data.ortho_scale = 0.34
+    cam.location = (0.0, 0.0, 0.5)
+    cam.rotation_euler = (0, 0, 0)
+    cam.data.clip_start = 0.001
+    sc.render.resolution_x, sc.render.resolution_y = 1600, 800
+    sc.render.filepath = os.path.join(LOOK, "keys-wiring.png")
+    bpy.ops.render.render(write_still=True)
+    for o in sheet:
+        bpy.data.objects.remove(o, do_unlink=True)
+    for o in hidden:
+        o.hide_render = False
+    sc.render.engine = eng
+
+# ---- hung. All of it worked out in the game's axes (x across the stand, y up, z toward its front), the hook's foot on the stand's side at
+# the origin, the side's outside the plane x 0, then turned into Blender's (x, -z, y) to be written
+C = np.array([[1.0, 0, 0], [0, 0, -1.0], [0, 1.0, 0]])     # (a game direction as Blender's)
+ROSE_R, ROSE_T, ROSE_OFF = 0.004, 0.0012, 0.0002    # (the rosette: its radius, how thick, how far off the side its back is)
+WIRE_R = 0.0011                                     # (the hook's wire)
+SHANK = 0.0205                                      # (how far its arm's middle line stands off the side)
+BEND, UPTURN = 0.003, 0.002                         # (its bends' radii)
+ARM_END = 0.0075                                    # (where its arm turns up, along it (z))
+RING_R, RING_W = 0.0185, 0.0008                     # (the ring: its middle line's radius, its wire's)
+RING_Z = 0.0055                                     # (where it hangs along the arm)
+HOLD = WIRE_R + RING_W + 0.00015                    # (its wire's middle above the arm's at its top, a hair clear of it)
+SWING = np.array([-SHANK, WIRE_R, RING_Z])          # (where it hangs from: the top of the arm under the ring; the game swings it about x)
+RING_C = np.array([-SHANK, HOLD - RING_R, RING_Z])  # (its middle)
+GAP = 0.00045                                       # (between one piece and the next along the ring)
+# (threaded on the ring outermost first, each one's fan: its length from straight down toward the front (+z) by that many degrees)
+THREAD = [("door", 10.0), ("tag", -26.0), ("bike", 3.0), ("setKey2", -14.0), ("setKey3", 20.0), ("setKey1", -5.0), ("tagKey", 28.0),
+          ("setTag", -22.0)]
+DOOR_AT = -33.0                                     # (how far round the ring from its foot the door key hangs, outward (degrees))
+
+
+def half_thick(P):
+    return (P["z"]["head"][1] - P["z"]["head"][0]) / 2
+
+
+def hang(P, x, psi):
+    """the matrix (4x4, game axes) that puts piece P (laid flat) hanging on the ring where its middle line is at depth x: its hole round the
+    wire there, its top out from the stand (-x), its length down and turned `psi` degrees toward the front; and the wire's slant through it"""
+    phi = math.asin((x - RING_C[0]) / RING_R)
+    H = np.array([x, RING_C[1] - RING_R * math.cos(phi), RING_Z])
+    c2 = np.array(P["hole_c"])
+    # (its length: from its hole to the middle of what it covers)
     x0, y0, nx, ny = P["grid"]
-    m = np.zeros((ny, nx), bool)
-    b = np.full((ny, nx), np.inf, np.float32)
-    t = np.full((ny, nx), -np.inf, np.float32)
-    for mk, z0, z1 in P["plates"]:
-        m |= mk
-        b = np.where(mk, np.minimum(b, z0), b)
-        t = np.where(mk, np.maximum(t, z1), t)
-    return x0, y0, m, b, t
+    ii, jj = np.nonzero(P["mask"])
+    mid = np.array([x0 + (jj.mean() + 0.5) * RES, y0 + (ii.mean() + 0.5) * RES])
+    u = np.append((mid - c2) / np.linalg.norm(mid - c2), 0.0)
+    n = np.array([0, 0, 1.0])
+    v = np.cross(n, u)
+    p = math.radians(psi)
+    D = np.array([0, -math.cos(p), math.sin(p)])
+    N = np.array([-1.0, 0, 0])
+    Wd = np.cross(N, D)
+    R = np.column_stack([D, Wd, N]) @ np.column_stack([u, v, n]).T
+    t = H - R @ np.array([c2[0], c2[1], P["zmid"]])
+    M = np.eye(4)
+    M[:3, :3] = R
+    M[:3, 3] = t
+    return M, math.degrees(phi)
 
 
-def holes_of(P):
-    """the middle of the piece's hole (where a ring goes through it): its smallest inner outline"""
-    best = None
-    for L, z0, z1 in P.get("loops", []):
-        for Q in L:
-            a = area(Q)
-            if a < 0 and (best is None or -a < best[0]):
-                best = (-a, Q.mean(0))
-    return None if best is None else best[1]
+def apply(M, V):
+    return V @ M[:3, :3].T + M[:3, 3]
 
 
-def rest(H, gx0, gy0, pieces):
-    """`pieces` (each its footprint and its transform in the set: x, y, turn) let down as one onto H (the heights under them): the tilt
-    that rests them lowest, GAP above all under them; H raised by them; their matrices"""
-    pts, bots, tops = [], [], []
-    for P, x, y, turn in pieces:
-        x0, y0, m, b, t = footprint(P)
-        ii, jj = np.nonzero(m)
-        lx, ly = x0 + (jj + 0.5) * RES, y0 + (ii + 0.5) * RES
-        cs, sn = math.cos(turn), math.sin(turn)
-        pts.append(np.column_stack([x + cs * lx - sn * ly, y + sn * lx + cs * ly]))
-        bots.append(b[ii, jj])
-        tops.append(t[ii, jj])
-    pts, bots, tops = np.vstack(pts), np.concatenate(bots), np.concatenate(tops)
-    gj = np.clip(((pts[:, 0] - gx0) / DROP).astype(int), 0, H.shape[1] - 1)
-    gi = np.clip(((pts[:, 1] - gy0) / DROP).astype(int), 0, H.shape[0] - 1)
-    under = H[gi, gj]
-    cx, cy = pts[:, 0].mean(), pts[:, 1].mean()
-    dx, dy = pts[:, 0] - cx, pts[:, 1] - cy
-    best = None
-    for ax in np.linspace(-0.09, 0.09, 37):
-        for ay in np.linspace(-0.09, 0.09, 37):
-            c = float(np.max(under + GAP - bots - ax * dx - ay * dy))
-            if best is None or c < best[0] - 1e-9:
-                best = (c, ax, ay)
-    c, ax, ay = best
-    lift = c + ax * dx + ay * dy
-    np.maximum.at(H, (gi, gj), lift + tops)
-    # (the tilt as a turn about the pieces' middle, then each piece's own place and turn under it)
-    n = Vector((-ax, -ay, 1.0)).normalized()
-    tilt = Vector((0, 0, 1)).rotation_difference(n).to_matrix().to_4x4()
-    mats = []
-    for P, x, y, turn in pieces:
-        M = Matrix.Translation(Vector((cx, cy, c))) @ tilt @ Matrix.Translation(Vector((x - cx, y - cy, 0))) @ Matrix.Rotation(turn, 4, "Z")
-        mats.append(M)
-    return mats, (math.degrees(math.atan(math.hypot(ax, ay))), c)
+# (each piece's place along the ring: the door key at DOOR_AT, each next one in by half of both their thicknesses and the gap)
+lay = {}
+xa = RING_C[0] + RING_R * math.sin(math.radians(DOOR_AT))
+prev = None
+for name, psi in THREAD:
+    P = pieces[name]
+    if prev is not None:
+        xa += half_thick(prev) + half_thick(P) + GAP
+    M, phi = hang(P, xa, psi)
+    hole_mm = float(np.min(P["hole"].max(0) - P["hole"].min(0))) * 1000
+    need = (2 * RING_W / math.cos(math.radians(phi)) + 2 * half_thick(P) * abs(math.tan(math.radians(phi)))) * 1000
+    lay[name] = M
+    print("HUNG", name, "depth mm", round(xa * 1000, 2), "round the ring deg", round(phi, 1), "fan", psi, "hole mm", round(hole_mm, 2),
+          "the wire's slant through it takes mm", round(need, 2))
+    prev = P
+
+# ---- the door key's own frame: its origin on its blade's middle line where the blade leaves the bow
+dk = pieces["door"]
+x0, y0, nx, ny = dk["grid"]
+m = dk["mask"]
+cols = [np.nonzero(m[:, j])[0] for j in range(nx)]
+ext = np.array([(c.max() - c.min() + 1) * RES if len(c) else 0.0 for c in cols])
+hcol = int((dk["hole_c"][0] - x0) / RES)
+blade_ext = np.median(ext[int(nx * 0.75):int(nx * 0.95)])
+shoulder_j = next(j for j in range(hcol, nx) if ext[j] < blade_ext * 1.25)
+blade_cols = range(shoulder_j + 5, int(nx * 0.9))
+axis_y = float(np.median([y0 + (cols[j].min() + cols[j].max() + 1) / 2 * RES for j in blade_cols if len(cols[j])]))
+SHOULDER = np.array([x0 + shoulder_j * RES, axis_y, dk["zmid"]])
+print("DOOR shoulder mm", tuple(np.round(SHOULDER * 1000, 2)), "blade width mm", round(blade_ext * 1000, 2), "blade length mm",
+      round((dk["box"][1][0] - SHOULDER[0]) * 1000, 2), "bow mm", round((SHOULDER[0] - dk["box"][0][0]) * 1000, 2))
 
 
-def around(P, at, angle, R):
-    """where a piece goes for its hole to be on a ring of radius R about `at`, its length out from the ring at `angle`: x, y, turn"""
-    h = holes_of(P)
-    if h is None:
-        h = np.array([P["box"][0][0], 0.0])
-    lo, hi_ = P["box"]
-    mid = np.array([(lo[0] + hi_[0]) / 2, (lo[1] + hi_[1]) / 2])
-    d = mid - h
-    turn = angle - math.atan2(d[1], d[0])
-    cs, sn = math.cos(turn), math.sin(turn)
-    hx, hy = cs * h[0] - sn * h[1], sn * h[0] + cs * h[1]
-    return at[0] + R * math.cos(angle) - hx, at[1] + R * math.sin(angle) - hy, turn
+# ---- the hook: a rosette on the side, its wire out, along, up
+def tube(path, r, sides, start_angle=math.pi / 4):
+    """a wire along `path` (game points), `sides` round (its corners from start_angle), its rings turned along it without twisting; its end
+    capped: verts (n x 3) and quads, and the cap's ring"""
+    path = [np.array(p, float) for p in path]
+    T = []
+    for k in range(len(path)):
+        a = path[max(0, k - 1)]
+        b = path[min(len(path) - 1, k + 1)]
+        t = b - a
+        T.append(t / np.linalg.norm(t))
+    # (a first normal square to the first tangent, carried along)
+    up = np.array([0, 1.0, 0]) if abs(T[0][1]) < 0.9 else np.array([0, 0, 1.0])
+    nrm = np.cross(np.cross(T[0], up), T[0])
+    nrm /= np.linalg.norm(nrm)
+    verts, rings = [], []
+    for k, (p, t) in enumerate(zip(path, T)):
+        if k:
+            nrm = nrm - t * nrm.dot(t)
+            nrm /= np.linalg.norm(nrm)
+        b = np.cross(t, nrm)
+        ring = []
+        for s in range(sides):
+            a = start_angle + 2 * math.pi * s / sides
+            ring.append(len(verts))
+            verts.append(p + r * (math.cos(a) * nrm + math.sin(a) * b))
+        rings.append(ring)
+    quads = []
+    for k in range(len(rings) - 1):
+        A, B = rings[k], rings[k + 1]
+        for s in range(sides):
+            quads.append((A[s], A[(s + 1) % sides], B[(s + 1) % sides], B[s]))
+    return np.array(verts), quads, rings[-1]
 
 
-SETS = {}
-# (the door key alone, a little turned)
-SETS["TillKeyDoor"] = [[(parts["door"], 0.0, 0.0, math.radians(18))]]
-# (the motorbike key, its head and blade as one)
-SETS["TillKeyBike"] = [[(parts["bikeBlade"], 0.0, 0.0, math.radians(-12)), (parts["bikeHead"], 0.0, 0.0, math.radians(-12))]]
-# (the tagged key: its tag and its key out from their ring, the ring over both)
-rT = parts["tagRing"]["ring"][2]
-SETS["TillKeyTag"] = [[(parts["tag"], *around(parts["tag"], (0, 0), math.radians(-35), rT))],
-                      [(parts["tagKey"], *around(parts["tagKey"], (0, 0), math.radians(-150), rT))]]
-cxr, cyr = parts["tagRing"]["ring"][:2]
-SETS["TillKeyTag"].append([(parts["tagRing"], -cxr, -cyr, 0.0)])
-# (the set: its tag and three keys fanned out from their ring, one on another where they cross)
-rS = parts["setRing"]["ring"][2]
-SETS["TillKeySet"] = [[(parts["setTag"], *around(parts["setTag"], (0, 0), math.radians(-15), rS))],
-                      [(parts["setKey3"], *around(parts["setKey3"], (0, 0), math.radians(112), rS))],
-                      [(parts["setKey2"], *around(parts["setKey2"], (0, 0), math.radians(158), rS))],
-                      [(parts["setKey1"], *around(parts["setKey1"], (0, 0), math.radians(-153), rS))]]
-cxr, cyr = parts["setRing"]["ring"][:2]
-SETS["TillKeySet"].append([(parts["setRing"], -cxr, -cyr, 0.0)])
+def mesh_from(name, V, faces, smooth, uv_at=None):
+    """a mesh object of game-axes points V (as Blender's) and faces"""
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([tuple(C @ v) for v in V], [], [tuple(f) for f in faces])
+    me.update()
+    for p in me.polygons:
+        p.use_smooth = smooth
+    me.uv_layers.new(name="UVMap")
+    if uv_at is not None:
+        for d in me.uv_layers.active.data:
+            d.uv = uv_at
+    o = bpy.data.objects.new(name, me)
+    sc.collection.objects.link(o)
+    o.data.materials.append(mat)
+    return o
 
+
+ez = np.array([0, 0, 1.0])
+# (its shank from inside the rosette out along -x, bending round toward +z (a quarter of radius BEND about (-SHANK + BEND, 0, BEND)), its arm
+# along +z, its tip turned up)
+path = [np.array([-(ROSE_OFF + ROSE_T) + 0.0003, 0, 0])]
+path += [np.array([-SHANK + BEND - BEND * math.sin(th), 0, BEND - BEND * math.cos(th)]) for th in (0, math.pi / 4, math.pi / 2)]
+path += [np.array([-SHANK, 0, ARM_END])]
+path += [np.array([-SHANK, UPTURN - UPTURN * math.cos(th), ARM_END + UPTURN * math.sin(th)]) for th in (math.pi / 4, math.pi / 2)]
+path += [np.array([-SHANK, UPTURN + 0.0016, ARM_END + UPTURN])]
+# (four round, its corners up, down and to the sides of each bend: no side of it flat through a bend, so none's a flat run the smooth
+# shading would dome; scripts/bentflat-audit.mjs)
+hv, hq, tip = tube(path, WIRE_R, 4, 0.0)
+# (the rosette: a disc of ROSE sides on the side, its face a ladder of quads)
+rose = []
+for s in range(ROSE):
+    a = 2 * math.pi * s / ROSE
+    rose.append(np.array([0, ROSE_R * math.cos(a), ROSE_R * math.sin(a)]))
+base = len(hv)
+rv = [p + np.array([-ROSE_OFF, 0, 0]) for p in rose] + [p + np.array([-(ROSE_OFF + ROSE_T), 0, 0]) for p in rose]
+V = np.vstack([hv, np.array(rv)])
+faces = list(hq)
+# (the tip closed: its four as two triangles across)
+faces += [(tip[0], tip[1], tip[2]), (tip[0], tip[2], tip[3])]
+for s in range(ROSE):
+    q = (s + 1) % ROSE
+    faces.append((base + s, base + ROSE + s, base + ROSE + q, base + q))
+hook = mesh_from("TillKeyHook", V, faces, True, PATCH_UV["hook"])
+# (its face: a ladder of quads, not a fan; its sides and face flat, the wire smooth)
+bm = bmesh.new()
+bm.from_mesh(hook.data)
+bm.verts.ensure_lookup_table()
+# (round it the way that faces it out from the side, -x)
+ring_v = [bm.verts[base + ROSE + s] for s in range(ROSE)][::-1]
+for f in ladder_fill(bm, ring_v):
+    f.smooth = False
+uvl = bm.loops.layers.uv.active
+for f in bm.faces:
+    for lp in f.loops:
+        lp[uvl].uv = PATCH_UV["hook"]
+bm.normal_update()
+bm.to_mesh(hook.data)
+bm.free()
+
+# (the ring: round, its wire RING_SIDES round (its first corner in toward its middle: where it bears on the hook, and on the holes' tops),
+# about the swing's hold)
+rv, rq = [], []
+n = RING_SIDES
+for k in range(RING):
+    a = 2 * math.pi * k / RING
+    rad = np.array([math.sin(a), -math.cos(a), 0])        # (from its middle out; k 0 its foot)
+    for s in range(n):
+        b = math.pi + 2 * math.pi * s / n
+        rv.append(RING_C + (RING_R + RING_W * math.cos(b)) * rad + RING_W * math.sin(b) * ez - SWING)
+for k in range(RING):
+    for s in range(n):
+        a0, a1 = k * n + s, k * n + (s + 1) % n
+        b0, b1 = ((k + 1) % RING) * n + s, ((k + 1) % RING) * n + (s + 1) % n
+        rq.append((a0, b0, b1, a1))
+ring = mesh_from("TillKeyRing", np.array(rv), rq, True, PATCH_UV["ring"])
+
+# ---- the nodes
 root = bpy.data.objects.new("TillKeys", None)
 sc.collection.objects.link(root)
-made = []
-for sname, drops in SETS.items():
-    n = 1600
-    H = np.zeros((n, n), np.float32)
-    g0 = -n * DROP / 2
-    objs = []
-    for pieces in drops:
-        mats, how = rest(H, g0, g0, pieces)
-        for (P, *_), M in zip(pieces, mats):
-            me = P["lo"].data.copy()
-            me.transform(M)
-            o = bpy.data.objects.new(sname + "_" + P["lo"].name, me)
-            sc.collection.objects.link(o)
-            objs.append(o)
-        print("REST", sname, [P["lo"].name for P, *_ in pieces], "tilt deg", round(how[0], 2), "lift mm", round(how[1] * 1000, 2))
-    # (the set one mesh, its foot's middle on the origin)
-    bpy.ops.object.select_all(action="DESELECT")
-    for o in objs:
-        o.select_set(True)
-    bpy.context.view_layer.objects.active = objs[0]
-    bpy.ops.object.join()
-    s = bpy.context.view_layer.objects.active
-    s.name = s.data.name = sname
-    V = np.array([v.co[:] for v in s.data.vertices])
-    lo, hi_ = V.min(0), V.max(0)
-    s.data.transform(Matrix.Translation(Vector((-(lo[0] + hi_[0]) / 2, -(lo[1] + hi_[1]) / 2, 0))))
-    s.parent = root
-    made.append(s)
-    V = np.array([v.co[:] for v in s.data.vertices])
-    print("SET", sname, "tris", sum(len(q.vertices) - 2 for q in s.data.polygons), "size mm", tuple(round(v * 1000, 1) for v in V.max(0) - V.min(0)),
-          "foot z mm", round(float(V[:, 2].min()) * 1000, 3))
+swing = bpy.data.objects.new("TillKeySwing", None)
+sc.collection.objects.link(swing)
+swing.parent = root
+swing.location = tuple(C @ SWING)
+hook.parent = root
+ring.parent = swing
+made = [hook, swing, ring]
+game_of = {"TillKeyHook": (V, None), "TillKeyRing": (np.array(rv) + SWING, None)}
+for name, P in pieces.items():
+    lo_ = P["lo"]
+    Vl = np.array([v.co[:] for v in lo_.data.vertices])
+    M = lay[name]
+    if name == "door":
+        # (its points about its own origin, its frame as its node's; the node put where it hangs)
+        Vc = Vl - SHOULDER
+        for v, c in zip(lo_.data.vertices, Vc):
+            v.co = tuple(C @ c)
+        L = M.copy()
+        L[:3, 3] = M[:3, :3] @ SHOULDER + M[:3, 3] - SWING
+        Rb = C @ L[:3, :3] @ C.T
+        Mb = Matrix([[*Rb[0], 0], [*Rb[1], 0], [*Rb[2], 0], [0, 0, 0, 1]])
+        Mb.translation = Vector(tuple(C @ L[:3, 3]))
+        lo_.matrix_basis = Mb
+        game_of[NODE[name]] = (apply(M, Vl), lo_.data)
+    else:
+        Vg = apply(M, Vl)
+        for v, c in zip(lo_.data.vertices, Vg - SWING):
+            v.co = tuple(C @ c)
+        game_of[NODE[name]] = (Vg, lo_.data)
+    lo_.data.update()
+    lo_.name = lo_.data.name = NODE[name]
+    lo_.parent = swing
+    made.append(lo_)
+    print("ITEM_TRIS", NODE[name], len(lo_.data.polygons))
+for o in (hook, ring):
+    print("ITEM_TRIS", o.name, sum(len(p.vertices) - 2 for p in o.data.polygons))
 
-# (laid side by side to be seen together, for the looks; the game places each)
-for k, s in enumerate(made):
-    s.location = (0.09 * (k - 1.5), 0, 0)
-for P in parts.values():
-    bpy.data.objects.remove(P["lo"], do_unlink=True)
-    bpy.data.objects.remove(P["hi"], do_unlink=True)
+# ---- checked: nothing in anything else, all of it off the side, above the marble
+trees = {}
+for o in made:
+    if o.type != "MESH":
+        continue
+    Vg, _ = game_of[o.name]
+    polys = [tuple(p.vertices) for p in o.data.polygons]
+    trees[o.name] = (BVHTree.FromPolygons([tuple(v) for v in Vg], polys), Vg)
+names = list(trees)
+clash = 0
+for i in range(len(names)):
+    for j in range(i + 1, len(names)):
+        hits = trees[names[i]][0].overlap(trees[names[j]][0])
+        if hits:
+            clash += 1
+            print("CLASH", names[i], names[j], len(hits))
+allV = np.vstack([v for _, v in trees.values()])
+print("CLASHES", clash, "x mm", round(float(allV[:, 0].min()) * 1000, 2), round(float(allV[:, 0].max()) * 1000, 2), "y mm",
+      round(float(allV[:, 1].min()) * 1000, 2), round(float(allV[:, 1].max()) * 1000, 2), "z mm", round(float(allV[:, 2].min()) * 1000, 2),
+      round(float(allV[:, 2].max()) * 1000, 2))
+inside = [n for n, (_, Vg) in trees.items() if n != "TillKeyHook" and Vg[:, 0].max() > -0.0003]
+print("OFF_THE_SIDE", "all" if not inside else "not: " + ", ".join(inside))
+
+for P in pieces.values():
+    for o in P["hi"]:
+        bpy.data.objects.remove(o, do_unlink=True)
 
 if LOOK:
     os.makedirs(LOOK, exist_ok=True)
@@ -827,41 +1112,38 @@ if LOOK:
     NRM.save_render(os.path.join(LOOK, "normal.png"))
     ORM.save_render(os.path.join(LOOK, "steel.png"))
     sc.render.engine = "BLENDER_EEVEE"
-    sc.render.resolution_x, sc.render.resolution_y = 1400, 700
-    cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
-    sc.collection.objects.link(cam)
-    sc.camera = cam
-    light = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
-    light.data.energy = 3.5
-    light.rotation_euler = (math.radians(40), 0, math.radians(30))
-    sc.collection.objects.link(light)
-    sc.world = bpy.data.worlds.new("w")
-    sc.world.use_nodes = True
-    sc.world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.8
-    floor = bpy.data.objects.new("floor", bpy.data.meshes.new("floor"))
-    fb = bmesh.new()
-    bmesh.ops.create_grid(fb, x_segments=1, y_segments=1, size=0.25)
-    fb.to_mesh(floor.data)
-    fb.free()
-    fm = bpy.data.materials.new("marble")
-    fm.diffuse_color = (0.92, 0.92, 0.9, 1)
-    floor.data.materials.append(fm)
-    sc.collection.objects.link(floor)
-    for nm2, loc, rot in (("top", (0, 0, 0.5), (0, 0, 0)), ("low", (0, -0.32, 0.11), (math.radians(72), 0, 0))):
+    sc.render.resolution_x, sc.render.resolution_y = 1000, 1000
+    cam = look_setup()
+    light = bpy.data.objects["sun"]
+    # (the stand's side behind them: a walnut board, x 0, a hair back)
+    side = bpy.data.objects.new("side", bpy.data.meshes.new("side"))
+    side.data.from_pydata([(0.0004, -0.12, -0.12), (0.0004, 0.08, -0.12), (0.0004, 0.08, 0.012), (0.0004, -0.12, 0.012)], [], [(0, 1, 2, 3)])
+    wm = bpy.data.materials.new("walnut")
+    wm.diffuse_color = (0.25, 0.14, 0.08, 1)
+    wm.use_nodes = True
+    wm.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.25, 0.14, 0.08, 1)
+    side.data.materials.append(wm)
+    side.parent = root
+    sc.collection.objects.link(side)
+    # (each look: from the side, square on; from the stand's front corner, as the till's camera sees it; the door key close)
+    for nm2, loc, look_at, ortho in (("side", (-0.3, 0.02, -0.045), (0, 0.02, -0.045), 0.13),
+                                      ("corner", (-0.16, -0.2, 0.06), (-0.02, 0.0, -0.045), None),
+                                      ("door", (-0.09, -0.04, -0.03), (-0.03, 0.0, -0.05), None)):
         cam.location = loc
-        cam.rotation_euler = rot
-        cam.data.type = "ORTHO" if nm2 == "top" else "PERSP"
-        cam.data.ortho_scale = 0.38
-        cam.data.lens = 50
+        d = Vector(look_at) - Vector(loc)
+        cam.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
+        cam.data.type = "ORTHO" if ortho else "PERSP"
+        if ortho:
+            cam.data.ortho_scale = ortho
+        cam.data.lens = 50 if nm2 != "door" else 70
+        cam.data.clip_start = 0.001
         sc.render.filepath = os.path.join(LOOK, "keys-%s.png" % nm2)
         bpy.ops.render.render(write_still=True)
-    bpy.data.objects.remove(floor, do_unlink=True)
+    bpy.data.objects.remove(side, do_unlink=True)
     bpy.data.objects.remove(cam, do_unlink=True)
     bpy.data.objects.remove(light, do_unlink=True)
-for s in made:
-    s.location = (0, 0, 0)
 
-print("TILLKEYS_TRIS", sum(sum(len(q.vertices) - 2 for q in s.data.polygons) for s in made))
+print("TILLKEYS_TRIS", sum(sum(len(p.vertices) - 2 for p in o.data.polygons) if o.type == "MESH" else 0 for o in made))
 # (the owner's originals not kept in the .blend: whatever's left of them, their meshes, materials and pictures, let go; this script makes it
 # all again from them)
 for o in [o for o in bpy.data.objects if o.name not in sc.objects]:
@@ -874,4 +1156,4 @@ print("KEPT", len(bpy.data.objects), "objects", len(bpy.data.meshes), "meshes", 
 OUT = os.path.normpath(OUT)
 _parts = OUT.split(os.sep)
 export_dish(root, made, OUT, os.sep.join(_parts[:-3] + ["blender", "tillkeys.blend"]) if _parts[-3:-1] == ["public", "models"]
-            else os.path.splitext(OUT)[0] + ".blend", ladder=False)
+            else os.path.splitext(OUT)[0] + ".blend", ladder=True)

@@ -5,6 +5,7 @@ import { memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { SKEWER_WASH_S, WASH_LOW, pickUpDirty, putBackClean, washAll, washGoes, washUrgent } from '@/game/kitchen/skewers'
 import { holdOn, stepFrame, stepStop, waitsForStep } from '@/game/guests/genkanStep'
 import { mayGetUp, tillWait, upAhead } from '@/game/guests/tillQueue'
+import type { Face } from '@/game/guests/guestFace'
 import { crossesStep, newCupboard, shoesOutAt, waitsForCupboard } from '@/game/guests/shoesOut'
 import { type Folk, type Going, WALK_MOST, addFolk, crowdFrame, newCrowd, stepAside } from '@/game/guests/stepAside'
 import { rattleSound } from '@/shops/grill/sounds/skewerSound'
@@ -13057,7 +13058,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           <Customer key={s.id} s={s} from={s.from ?? doorLead.start ?? wayIn} phase={s.wcSit ? 'wcSit' : s.phase === 'sit' && s.wipeAt ? ((s.stretchAt ?? -1) >= 0 ? 'stretch' : 'wipe') : s.phase} drink={s.drink}
             eating={s.phase === 'sit' && FED.has(s.id)} talk={talkSide(s)} mate={g?.partner} mood={g ? moodOf(g) : null} drunk={s.drunk}
             labelY={((walking ? 0 : FOLK_SEAT) + FOLK_HEIGHT * FOLK_FIT * folkSpec(s.id).size) * PEOPLE_SCALE + 0.08}
-            dots={!!g && !walking && g.state === 'waiting' && g.rating === null} rating={g?.rating ?? null} angry={g?.state === 'angry'}
+            dots={!!g && !walking && g.state === 'waiting' && g.rating === null} rating={g?.rating ?? null} angry={g?.state === 'angry'} face={g?.face ?? null}
             partner={g?.partner !== undefined && !g?.family} name={guestLabel(s.id, lang)} lang={lang}
             clock={clock} plateOf={plateWorld} drinkOf={drinkWorld} soupOf={soupWorld} onEl={labelEl} hit={hitOf(s.id)} groups={groups} />
         )
@@ -13095,9 +13096,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
  */
 type Hit = { title: () => string }
 type Held = { current: Map<number, THREE.Group> }
-const Customer = memo(function Customer({ s, from, phase, drink, eating, talk, mate, mood, drunk, labelY, dots, rating, angry, partner, name, lang, clock, plateOf,
+const Customer = memo(function Customer({ s, from, phase, drink, eating, talk, mate, mood, drunk, labelY, dots, rating, angry, face, partner, name, lang, clock, plateOf,
   drinkOf, soupOf, onEl, hit, groups }: { s: Shown; from: THREE.Vector3; phase: string; drink?: string; eating: boolean; talk: number; mate?: number; mood: ReturnType<typeof moodOf>
-  drunk?: number; labelY: number; dots: boolean; rating: number | null; angry: boolean; partner: boolean; name: string; lang: Parameters<typeof guestLabel>[1]
+  drunk?: number; labelY: number; dots: boolean; rating: number | null; angry: boolean; face: Face | null; partner: boolean; name: string; lang: Parameters<typeof guestLabel>[1]
   clock: { current: number }; plateOf: (seat: number) => THREE.Vector3 | null; drinkOf: (seat: number, cup: boolean) => THREE.Vector3 | null
   soupOf: (seat: number) => THREE.Vector3 | null; onEl: (id: number, el: HTMLElement | null) => void; hit: Hit; groups: Held }) {
   const id = s.id
@@ -13113,7 +13114,7 @@ const Customer = memo(function Customer({ s, from, phase, drink, eating, talk, m
         <FigureHit {...hit} />
       </group>
       {/* (their label just over their head, sat up on the seat or standing) */}
-      <GuestLabel id={id} y={labelY} dots={dots} rating={rating} angry={angry} partner={partner} name={name} onEl={onEl} lang={lang} />
+      <GuestLabel id={id} y={labelY} dots={dots} rating={rating} angry={angry} face={face} partner={partner} name={name} onEl={onEl} lang={lang} />
     </group>
   )
 })
