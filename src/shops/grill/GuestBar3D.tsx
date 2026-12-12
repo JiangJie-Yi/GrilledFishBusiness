@@ -131,7 +131,7 @@ import { kitchenPath, kitchenPathThrough, midNarrowsAt, outOfPieces, reachSpot, 
 import { PER_RACK } from '@/shops/grill/kitchen/PlateRack'
 import { RICE_FULL, SCOOP_S, SHAPE_EACH, TRAY_MAX, WASH_S, emptyKama, kamaTick, riceGoes, setOn, takeRice, trayWants } from '@/game/kitchen/rice'
 import { MAKE_S, SOUP_BOWLS, emptyPot, heatNow, heatRate, potTick, setSoup, soupGoes, soupReady, takeBowl, topUpGoes } from '@/game/kitchen/soup'
-import { SeatBowls, fillRice, fillSoup, ladleRest, leftOf, riceFillPose, soupFillPose, useSideProps, type FillAt, type FillPose, type WareAt } from '@/shops/grill/kitchen/SideBowls'
+import { SeatBowls, fillRice, fillSoup, holdBowls, ladleRest, leftOf, riceFillPose, soupFillPose, useSideProps, type FillAt, type FillPose, type WareAt } from '@/shops/grill/kitchen/SideBowls'
 import { addWares, canFill, layPlace, leftAdded, noWares, takeForFill, wareCount, wareIntoWasher, wareOut, wareTrip, wareUrgent, wareWashNow, type Wares } from '@/game/service/ware'
 import { canTip, coatSound, umbrellaSound } from '@/shops/grill/sounds/restroomSound'
 import { bottleClink, lightSwitchSound, plateClink, plateDownSound, scrubSound, stoolSound, washSplash } from '@/shops/grill/sounds/restroomSound'
@@ -4886,7 +4886,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const paperShown = useRef({ held: [] as boolean[], stack: [] as boolean[], heldWas: false, stackWas: false })
   const shownRef = useRef<Shown[]>([])
   // (item 1526: off their stool just now, gone to the fridge or the toilet and not yet sat again: what they'd say of their food kept till then)
-  SAY_SEATED.away = (id) => { const x = shownRef.current.find((y) => y.id === id); return !!x && x.phase.startsWith('wc') }
+  // (item 1530: and asked of each piece being eaten at the bar, each frame, whether it's eaten on: looked for without a closure made each time)
+  SAY_SEATED.away = (id) => {
+    const sh = shownRef.current
+    for (let i = 0; i < sh.length; i++) if (sh[i].id === id) return sh[i].phase.startsWith('wc')
+    return false
+  }
   /** whether a guest's plate is the small one (item 169): what they ordered all small things, as Roasting says; unknown, the big one */
   const guestsNow = useRef(guests)
   guestsNow.current = guests
@@ -5250,6 +5255,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     if (tillLong) { tillLong = false; for (const x of TAKEOUT_STAND.bags) if (visitors.current.get(x)?.phase === 'wait') { tillLong = true; break } }
     if (!tillLong && !bagGo.current) for (const x of visitors.current.values()) if (x.phase === 'toTill' || x.phase === 'atTill' || (!!x.cut && (x.phase === 'in' || x.phase === 'wait'))) { tillLong = true; break }
     for (const s of shown) {
+      // (item 1530: off their stool (at the fridge, the toilet), their rice and soup left as they are till they're back (SideBowls' holdBowls);
+      // their skewer Roasting holds (SAY_SEATED.away)). The frame's step the game's (FramePacer runs the scene's clock at its speed): held by
+      // its real time, as leftOf counts it (game/guests/stay's heldSince)
+      if (s.phase.startsWith('wc')) holdBowls(s.seat, dt, GAME_SPEED.value)
       // (item 1406: waiting a step short of a server at the bar they've no room to go by behind (by the cats' stand), their time held with them)
       const wo = s.phase === 'sit' ? undefined : groups.current.get(s.id)
       const went = tick(dt) * (wo ? 1 - holdAtBar(s.id, wo.position, wo.rotation.y, tick(dt)) : 1)

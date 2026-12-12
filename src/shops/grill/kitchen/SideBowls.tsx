@@ -14,6 +14,7 @@ import { GAME_SPEED } from '@/scene/kit/speed'
 import { beatAt, fillAt, RICE_BEATS, SOUP_BEATS } from '@/game/kitchen/sides'
 import { BOWL_LIFT } from '@/scene/people/bowlLift'
 import { BOWLS } from '@/shops/grill/bar'
+import { heldSince } from '@/game/guests/stay'
 
 export const SIDEBOWLS_URL = import.meta.env.BASE_URL + 'models/sideBowls.glb'
 useGLTF.preload(SIDEBOWLS_URL)
@@ -470,6 +471,16 @@ export function leftOf(key: string, now = performance.now()) {
   if (at === undefined) return 1
   const k = Math.min(1, ((now - at) * GAME_SPEED.value) / EAT_MS)
   return 1 - (1 - LEFT_AT_END) * k
+}
+/** (item 1530) a place's (`seat`) rice and soup left as they are for `ms`, its customer off their stool (at the fridge, the toilet): each
+ * eaten down by the time since it was set down, that time held (game/guests/stay's heldSince); its keys made once a place */
+const HELD_KEYS: string[][] = []
+export function holdBowls(seat: number, dt: number, speed: number) {
+  const keys = (HELD_KEYS[seat] ??= [`rice:${seat}`, `soup:${seat}`])
+  for (let i = 0; i < keys.length; i++) {
+    const at = BOWLS.setAt.get(keys[i])
+    if (at !== undefined) BOWLS.setAt.set(keys[i], heldSince(at, dt, speed))
+  }
 }
 
 /** the rice heap and the soup's face in their bowls as full as `fill` (0..1): the heap down into the bowl and narrower as it goes, the

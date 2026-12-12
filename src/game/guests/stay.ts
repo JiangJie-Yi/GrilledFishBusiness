@@ -37,3 +37,14 @@ export const ateAll = (s: { biting: boolean; sideUntil?: number }, now: number) 
  * were up 2 to 6 minutes after it came: an omurice left there untouched, a fish going on being bitten with no one at it
  */
 export const seenState = (state: GuestView['state'], ate: boolean): GuestView['state'] => state === 'done' && !ate ? 'eating' : state
+/**
+ * (item 1530, the owner's 「這邊有Bug，剛剛客人去拿飲料，食物卻正在被吃」) A customer eats only while they're sat on their stool: off it (gone to the
+ * fridge for a drink, to the toilet) what's before them waits as it is till they're back. How far into a piece they are (`eat`, 0..1) after
+ * `dt` more of a whole piece's `secs`
+ */
+export const eatenAfter = (eat: number, dt: number, secs: number, away: boolean) => (away ? eat : Math.min(1, eat + dt / secs))
+/** (item 1530) and their rice and soup, eaten down by the real time since each was set at their place (`at`, the page's ms; SideBowls'
+ * leftOf, at the game's speed): that time held while they're away, the bowl's set down as much later each frame they are. A frame's step
+ * (`dt`, s) is the game's (the scene's clock runs at the game's `speed`): that over the speed of the real (at x2 it was held twice as long
+ * as they were away, the bowls filled up again), none while the game stands still */
+export const heldSince = (at: number, dt: number, speed: number) => (speed > 0 ? at + (dt * 1000) / speed : at)

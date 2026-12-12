@@ -43,7 +43,7 @@ import { fairPrice } from '@/game/money/economy'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { crewAnswer, crewEcho, crewPraised } from '@/shops/grill/staff/crewTalk'
 import { sideChance } from '@/game/kitchen/sides'
-import { ateAll, gaveUpOnNext, holdsOn, overstayed, seenState } from '@/game/guests/stay'
+import { ateAll, eatenAfter, gaveUpOnNext, holdsOn, overstayed, seenState } from '@/game/guests/stay'
 import { RICE_SIDE, riceName } from '@/data/sides'
 import { SOUP_SERVE_S, SOUP_SIDE, soupReady, takeBowl } from '@/game/kitchen/soup'
 import { SAKE_SERVE_S, SAKE_SIDE, SAKE_WAIT_S } from '@/game/kitchen/sakeStand'
@@ -3026,6 +3026,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         dish.unwrapped = true
         return
       }
+      // (item 1530: off their stool just now (the fridge, the toilet): it waits at their place till they're sat again, begun then (it was
+      // begun as it was set down, and eaten with nobody at it; game/guests/stay))
+      if (bar && SAY_SEATED.away(g.id)) continue
       // (not made the way it's on the menu: not what they ordered)
       const asOrdered = !dish.want || dish.want.dabs.slice().sort().join() ===
         Object.entries(dish.dabs).filter(([k, n]) => n > 0 && k !== 'water').map(([k]) => k).sort().join()
@@ -5004,7 +5007,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         p.eat = 0.0001
       }
       if (p.eat > 0 && !p.eaten && !p.stickOnly) {
-        p.eat = Math.min(1, p.eat + dt / (p.container === 'bar' && !p.byBoss ? GUEST_EAT_SECONDS / (SHOP.hurry ? 4 : 1) : EAT_SECONDS))
+        // (item 1530: a customer's at the bar not while they're off their stool, at the fridge or the toilet: it lies as it is till they're
+        // back (it went on being bitten, a bite at a time, with nobody at it; game/guests/stay))
+        const atBar = p.container === 'bar' && !p.byBoss
+        p.eat = eatenAfter(p.eat, dt, atBar ? GUEST_EAT_SECONDS / (SHOP.hurry ? 4 : 1) : EAT_SECONDS, atBar && p.guest >= 0 && SAY_SEATED.away(p.guest))
         const phase = p.eat * BITES_PER_PIECE
         if (p.container === 'bar' && p.guest >= 0 && !p.byBoss) EAT_PHASE.set(p.guest, Math.max(EAT_PHASE.get(p.guest) ?? 0, phase))
         const wanted = Math.min(BITES_PER_PIECE, Math.floor(phase + 0.35))
