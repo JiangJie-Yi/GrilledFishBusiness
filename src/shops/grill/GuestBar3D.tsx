@@ -4,7 +4,7 @@ import { KitchenDishes, dishOnTray } from '@/shops/grill/kitchen/Stove'
 import { memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SKEWER_WASH_S, WASH_LOW, pickUpDirty, putBackClean, washAll, washGoes, washUrgent } from '@/game/kitchen/skewers'
 import { holdOn, stepFrame, stepStop, waitsForStep } from '@/game/guests/genkanStep'
-import { tillWait, upAhead } from '@/game/guests/tillQueue'
+import { mayGetUp, tillWait, upAhead } from '@/game/guests/tillQueue'
 import { crossesStep, newCupboard, shoesOutAt, waitsForCupboard } from '@/game/guests/shoesOut'
 import { type Folk, type Going, WALK_MOST, addFolk, crowdFrame, newCrowd, stepAside } from '@/game/guests/stepAside'
 import { rattleSound } from '@/shops/grill/sounds/skewerSound'
@@ -13548,11 +13548,12 @@ const STEP_WAIT = new Set<number>()
  * were to pay before them: 0, 6.7 s; 1, 10.5; 2, 22.7 (before the item, five runs: 8.1, 11.4, 17.9; the till handed on in 1.8 s against 0.8, the next
  * waiting on those coming in at the step) */
 const ROOM_UP_S = 4
-/** (item 1495) everyone up in the room for the till about to go down for their shoes (within ROOM_UP_S): the frame before (ROOM_UP), and so far this frame */
+/** (item 1495) everyone up in the room for the till about to go down for their shoes (within ROOM_UP_S): the frame before (ROOM_UP), and so far this frame;
+ * (item 1522) and fewer than two up there (game/guests/tillQueue's mayGetUp: each one on their way to a free till with nobody in its line was told it'd be
+ * free as they got there, and let the next one up: at 03:30 on a busy night the whole backlog sat on while the till was slow got up at once, two deep
+ * behind those still at the long bar, the owner's 「然後店裡爆了」) */
 function roomSoon() {
-  for (const t of ROOM_UP.values()) if (t > ROOM_UP_S) return false
-  for (const t of ROOM_NOW.values()) if (t > ROOM_UP_S) return false
-  return true
+  return mayGetUp(ROOM_UP, ROOM_NOW, ROOM_UP_S)
 }
 /** (item 1495) the genkan's step as those at it go on this frame: who's on it and how long till they're off it, who's first in line for it and how long their
  * turn will be from where they stand (seconds; GuestBar3D's stepFree has the frame before's) */

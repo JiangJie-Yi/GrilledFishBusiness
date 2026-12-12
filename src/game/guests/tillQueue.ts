@@ -11,7 +11,8 @@
 // already as it's taken, past where its first would wait, goes on down as one set off: stopped there, those up in the room behind them would
 // walk through them going down (the shop has them first in it). Done while one's up there waiting for it (or on their way to where it
 // waits), one sits on (the shop's ROOM_UP) till they've gone down for their shoes: the second in line stood a body's length further in, on
-// the way from the step to the seats between the bench and the bar, and those coming in walked through them, the staff by them. Each waits
+// the way from the step to the seats between the bench and the bar, and those coming in walked through them, the staff by them. No more than
+// two up there at once (mayGetUp, item 1522): each on their way to a free till was told it'd be free as they got there. Each waits
 // a body's length back from the step for each before them still up in the room, not for those gone down (upAhead). (Sat on till they had gone down,
 // the till stood empty while they came over from their seats: they get up as they're about to.) Pure: the shop gives each
 // one going out's walk (in its own terms: the time at its stops counted in as so much of it) and how things stand at the till and the step,
@@ -63,4 +64,26 @@ export function upAhead(line: readonly number[], n: number, room: { has(id: numb
   let up = 0
   for (let i = 0; i < n && i < line.length; i++) if (room.has(line[i])) up++
   return up
+}
+
+/** (item 1522) how many may be up in the room for the till at once (waiting there for it, or on their way to where it waits): those done sit on till
+ * fewer are */
+export const ROOM_MOST = 2
+
+/**
+ * (item 1522) Whether one done may get up off their seat for the till now: everyone up in the room for it about to go down for their shoes (within
+ * `soon` seconds), and fewer than `most` up there. `up`: those up there the frame before, and `now`: so far this frame, each with how long till
+ * they go down (seconds; Infinity, not to be told: one only just up). Counted once each, in both or either. (Each one on their way to a free till
+ * with nobody in its line yet was told it'd be free as they got there, about to go down: each one up let the next one up a frame or two after, and
+ * on a busy night the whole backlog of those sat on while the till was slow was up at once, stood two deep behind those still at the long bar: the
+ * owner's 「然後店裡爆了」, 03:30)
+ */
+export function mayGetUp(up: ReadonlyMap<number, number>, now: ReadonlyMap<number, number>, soon: number, most = ROOM_MOST): boolean {
+  let n = up.size
+  for (const t of up.values()) if (t > soon) return false
+  for (const [id, t] of now) {
+    if (t > soon) return false
+    if (!up.has(id)) n++
+  }
+  return n < most
 }
