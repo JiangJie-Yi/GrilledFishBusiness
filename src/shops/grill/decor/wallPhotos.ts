@@ -121,7 +121,7 @@ export function drawFolk(g: Ctx, x: number, foot: number, s: number, w: Who) {
     : WEAR[variantOf(w.role as Role, w.look.female)]
   const coat = wear ? wear.coat : '#f7f3ea'
   const coatD = tint(coat, 0.74, 0.74, 0.86)
-  const kimono = !!wear?.obi && !w.dress
+  const kimono = !!(wear?.obi ?? wear?.kaku) && !w.dress
   const female = w.look.female
   const head = w.dress ? 'none' : owner ? 'hachimaki' : wear!.head
   const hairdo: Hairdo = head === 'bun' ? 'bun' : female ? (w.dress && (own.h >>> 9) % 2 ? 'long' : 'bob') : w.look.age === 'old' ? 'crop' : 'short'
@@ -191,7 +191,13 @@ export function drawFolk(g: Ctx, x: number, foot: number, s: number, w: Who) {
     for (let k = -9; k <= 9; k++) { g.beginPath(); g.moveTo(k * 0.2, top - 2); g.lineTo(k * 0.2, 0.4); g.stroke() }
     for (let k = 0; k < 14; k++) { g.beginPath(); g.moveTo(-2, top + k * 0.2); g.lineTo(2, top + k * 0.2); g.stroke() }
   }
-  const cloth = wear?.grid ? grid : wear?.flowers ? () => flowers(-0.8, 0.8, top + 0.2, hemY) : undefined
+  // (item 1549: the manager's kimono, pale lines down it)
+  const stripes = () => {
+    g.strokeStyle = wear?.stripes ?? '#9e805c'; g.globalAlpha = 0.6; g.lineWidth = thin * 0.8
+    for (let k = -9; k <= 9; k++) { g.beginPath(); g.moveTo(k * 0.16, top - 2); g.lineTo(k * 0.16, 0.4); g.stroke() }
+    g.globalAlpha = 1
+  }
+  const cloth = wear?.grid ? grid : wear?.flowers ? () => flowers(-0.8, 0.8, top + 0.2, hemY) : wear?.stripes ? stripes : undefined
   // (its body: the coat (a kimono's down to its ankles, narrowing), lit on its left)
   const flare = kimono ? -0.08 : 0.04
   const body: SP[] = [[-0.27, top - 0.03], [-0.6, top + 0.1], [-0.7, top + 0.42], [-0.73 - flare, hemY - 0.02, 1], [0, hemY + 0.05], [0.73 + flare, hemY - 0.02, 1],
@@ -207,6 +213,14 @@ export function drawFolk(g: Ctx, x: number, foot: number, s: number, w: Who) {
     g.restore()
     g.strokeStyle = INK; g.lineWidth = thin
     g.beginPath(); g.moveTo(-0.72, oy); g.lineTo(0.72, oy); g.moveTo(-0.7, oy + 0.3); g.lineTo(0.7, oy + 0.3); g.stroke()
+  } else if (wear?.kaku) {
+    // (item 1549: the manager's narrow obi, plain, no cords on it)
+    const oy = top + bodyH * 0.47
+    g.save(); g.beginPath(); spline(g, body); g.clip()
+    toon(g, () => g.rect(-1, oy, 2, 0.16), wear.kaku, tint(wear.kaku, 0.78, 0.72, 0.66), -0.12, -0.02, 0)
+    g.restore()
+    g.strokeStyle = INK; g.lineWidth = thin
+    g.beginPath(); g.moveTo(-0.72, oy); g.lineTo(0.72, oy); g.moveTo(-0.71, oy + 0.16); g.lineTo(0.71, oy + 0.16); g.stroke()
   }
   // (its neck: a Japanese coat's collar, two bands crossed left over right, what's under them in the V; a guest's open jacket, a shirt and
   // tie, or a blouse and a ribbon. The owner's kappōgi: its red line down the band over)

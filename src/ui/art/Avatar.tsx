@@ -70,7 +70,13 @@ export function Avatar({ id, look, role, size = 44 }: { id: string; look: Look; 
         <path d="M29.5 35l-9 13M18.5 35L24 43" fill="none" stroke={wear ? wear.collar : '#d8cfbd'} strokeWidth="2.2" strokeLinecap="round" />
         <path d="M20 35.2l4 4.6 4-4.6" fill="none" stroke={wear ? wear.neck : '#334066'} strokeWidth="1.5" />
         {owner && <path d="M19 36.2l5 3.2 5-3.2" fill="none" stroke="#c4442f" strokeWidth="1.6" />}
-        {wear?.obi && <path d="M8 45.5h32v3H8z" fill={wear.obi} stroke={INK} strokeWidth=".8" />}
+        {wear?.stripes && (
+          // (item 1549: the manager's kimono, pale lines down it)
+          <g clipPath={`url(#${uid}s)`} stroke={wear.stripes} strokeOpacity=".7" strokeWidth=".7">
+            <path d="M8.5 34v14M12.5 34v14M16.5 34v14M31.5 34v14M35.5 34v14M39.5 34v14" />
+          </g>
+        )}
+        {(wear?.obi ?? wear?.kaku) && <path d="M8 45.5h32v3H8z" fill={wear.obi ?? wear.kaku} stroke={INK} strokeWidth=".8" />}
         {wear?.clip && <>
           {/* the clipboard held up */}
           <rect x="28.5" y="38.5" width="9" height="10" rx="1" fill="#c9a66b" stroke={INK} strokeWidth="1" />
@@ -109,6 +115,12 @@ export function Avatar({ id, look, role, size = 44 }: { id: string; look: Look; 
               stroke={hair} strokeWidth={look.female ? 2.4 : 2.2} strokeLinecap="round" fill="none" />
             <path d="M15 18c0-5 4-8.5 9-8.5s9 3.5 9 8.5z" fill={TENUGUI} stroke={INK} strokeWidth="1.2" />
             <path d="M15 17.2h18" stroke={INK} strokeWidth=".7" opacity=".6" />
+          </g>
+        ) : wear?.head === 'hair' ? (
+          // (item 1549: the manager's own hair, nothing on it: combed over the crown, parted at one side)
+          <g>
+            <path d="M14.8 21c0-7 4-10.2 9.2-10.2s9.2 3.2 9.2 10.2c-2-3-5-4.1-9.2-4.1s-7.2 1.1-9.2 4.1z" fill={hair} stroke={INK} strokeWidth="1.1" />
+            <path d="M19.6 11.8c.9 1.5 1.3 3.2 1.2 4.9" fill="none" stroke={INK} strokeWidth=".6" opacity=".5" strokeLinecap="round" />
           </g>
         ) : wear?.head === 'bun' ? (
           // the hair swept up into a bun on top, as the kimono's worn
