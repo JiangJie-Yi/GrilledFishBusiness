@@ -5,28 +5,42 @@ import { snoise as noise } from '@/scene/shaders/noise'
 import { sameProps } from '@/scene/kit/sameProps'
 import { crossedSheets } from './sheets'
 
+/** (item 1564) how far into a hood steam drawn up into it goes, past its mouth (where it's gone) */
+const HOOD_IN = 0.1
 // (item 804: a steam's sheets in one geometry, drawn at once: each vertex with its sheet's seed (aSeed) and its sheet's turn about the upright
 // (aTurn, its cos and sin), already turned by it; the twist is about the upright too, so it comes out the same either side of the turn, and
 // the drift, in the sheet's own frame as each sheet was drawn by itself, is turned with it)
+// (item 1564: drawn up into a hood (uHood: its mouth's middle in the steam's own frame, and how narrow the sheets are to be there, of their
+// width; w 0, none): the sheets from their foot to a little inside its mouth whatever height they were made, narrowing into it and over to
+// its middle as they near it (the most just under it: the draught's pull), their drift settling as it takes them; vDraw how far it has them)
 const vertexShader = /* glsl */ `
 uniform float uTime;
+uniform vec4 uHood;
 attribute float aSeed;
 attribute vec2 aTurn;
 varying vec2 vUv;
 varying float vSeed;
+varying float vDraw;
 ${noise}
 void main() {
   vUv = uv;
   vSeed = aSeed;
   vec3 p = position;
   float h = uv.y;
+  float draw = 0.0;
+  if (uHood.w > 0.0) {
+    p.y = h * (uHood.y + ${HOOD_IN.toFixed(3)});
+    draw = smoothstep(0.2, 1.0, p.y / uHood.y);
+  }
+  vDraw = draw;
   // twist and drift more the higher the steam rises
   float twist = snoise(vec2(h * 0.6 - uTime * 0.05, aSeed)) * 2.5 * h;
   float s = sin(twist);
   float c = cos(twist);
   p.xz = mat2(c, -s, s, c) * p.xz;
-  vec2 drift = vec2(snoise(vec2(h * 0.8 - uTime * 0.12, aSeed + 10.0)), snoise(vec2(h * 0.8 - uTime * 0.12, aSeed + 20.0))) * 0.3 * h * h;
+  vec2 drift = vec2(snoise(vec2(h * 0.8 - uTime * 0.12, aSeed + 10.0)), snoise(vec2(h * 0.8 - uTime * 0.12, aSeed + 20.0))) * 0.3 * h * h * (1.0 - draw);
   p.xz += mat2(aTurn.x, -aTurn.y, aTurn.y, aTurn.x) * drift;
+  if (uHood.w > 0.0) p.xz = p.xz * mix(1.0, uHood.w, draw) + uHood.xz * draw;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
 }
 `
@@ -37,17 +51,21 @@ uniform float uOpacity;
 uniform vec3 uColor;
 uniform vec3 uShade;
 uniform float uSpeed;
+uniform vec2 uFade;
 varying vec2 vUv;
 varying float vSeed;
+varying float vDraw;
 ${noise}
 void main() {
-  vec2 uv = vec2(vUv.x * 0.6, vUv.y * 0.35 - uTime * uSpeed);
+  // (drawn into a hood, its puffs stretched up and hurried as the draught takes them)
+  vec2 uv = vec2(vUv.x * 0.6, vUv.y * 0.35 * (1.0 - 0.3 * vDraw) - uTime * uSpeed);
   float n = (snoise(uv * 3.0 + vSeed) * 0.5 + 0.5)
           + (snoise(uv * 7.0 - vSeed) * 0.5 + 0.5) * 0.5;
   n /= 1.5;
   float steam = smoothstep(0.45, 1.0, n);
   steam *= smoothstep(0.0, 0.25, vUv.x) * smoothstep(1.0, 0.75, vUv.x);
-  steam *= smoothstep(0.0, 0.15, vUv.y) * smoothstep(1.0, 0.4, vUv.y);
+  // (fading out up it from uFade.x to uFade.y: rising freely, from 0.4 of the way up to the top; drawn into a hood, from its mouth to inside it)
+  steam *= smoothstep(0.0, 0.15, vUv.y) * smoothstep(uFade.y, uFade.x, vUv.y);
   // soft-edged puffs: a wide ramp at the rim so they melt into the air
   float puff = smoothstep(0.12, 0.42, steam);
   float core = smoothstep(0.4, 0.62, steam);
@@ -71,8 +89,14 @@ type SteamProps = ThreeElements['group'] & {
   /** turned about the upright to face the camera, its sheets fanned a little either side of facing it, not crossed all round (item 242: the
    * grill's smoke, seen from above in the grill view, was its crossed sheets edge-on, near nothing even with the fire smoking hard) */
   face?: boolean
+  /** (item 1564) a hood over it, read every frame (its mouth's middle in the world, its radius there; `set` once it's hung): the steam's drawn
+   * up into it, its full height whatever its level, narrowing into its mouth and gone a little inside it (the grill's smoke into the exhaust
+   * duct's hood, shops/grill/decor/hearthLamp's HEARTH_HOOD) */
+  hood?: { mouth: THREE.Vector3; r: number; set: boolean }
 }
 const FACE_AT = new THREE.Vector3()
+/** scratch: a hood's mouth in the steam's own frame */
+const HOOD_AT = new THREE.Vector3()
 const FACE_Q = new THREE.Quaternion()
 const FACE_E = new THREE.Euler()
 
@@ -111,12 +135,16 @@ function steamMaterial() {
       uColor: { value: new THREE.Color() },
       uShade: { value: new THREE.Color() },
       uSpeed: { value: 0 },
+      uHood: { value: new THREE.Vector4() },
+      uFade: { value: new THREE.Vector2(0.4, 1) },
     },
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
   })
   m.uniforms.uOpacity.value = 0
+  m.uniforms.uHood.value.set(0, 0, 0, 0)
+  m.uniforms.uFade.value.set(0.4, 1)
   return m
 }
 
@@ -124,7 +152,7 @@ function steamMaterial() {
 // (drawn again only when its props change: a position handed down as a new [x, y, z] with the same numbers is the same place)
 export const Steam = memo(SteamImpl, sameProps)
 function SteamImpl({ layers = 4, width = 1.1, height = 1.6, opacity = 0.55, color = '#ffffff', shade = '#e6f0fc',
-  speed = 0.07, level, face = false, ...props }: SteamProps) {
+  speed = 0.07, level, face = false, hood, ...props }: SteamProps) {
   const geometry = useMemo(() => sheetsOf(width, height, layers, face), [width, height, layers, face])
 
   // (taken as it's shown and put by as it goes: made while drawing, a copy React makes and drops (in development) would never come back)
@@ -138,8 +166,9 @@ function SteamImpl({ layers = 4, width = 1.1, height = 1.6, opacity = 0.55, colo
   const group = useRef<THREE.Group>(null)
   useFrame(({ camera }, delta) => {
     time.current += delta
-    // gentle steam is also lower: wisps hug the surface, a full boil rises its whole height
-    if (group.current && level) group.current.scale.y = 0.35 + 0.65 * level.current
+    const drawn = !!(hood?.set && group.current)
+    // gentle steam is also lower: wisps hug the surface, a full boil rises its whole height (drawn into a hood: all of it, faint or thick)
+    if (group.current && level) group.current.scale.y = drawn ? 1 : 0.35 + 0.65 * level.current
     // (none at all: not drawn (item 227: the grill's black smoke, at nothing but while something burns, and its pale smoke between batches,
     // were their sheets drawn see-through every frame, a dozen draws for nothing); the same program as the rest of the steam, made at load)
     if (group.current && level) group.current.visible = level.current > 0.004
@@ -158,6 +187,18 @@ function SteamImpl({ layers = 4, width = 1.1, height = 1.6, opacity = 0.55, colo
       u.uColor.value.set(color)
       u.uShade.value.set(shade)
       u.uSpeed.value = speed
+      // (the hood's mouth in its own frame, as it's turned to face the camera this frame)
+      if (drawn && hood) {
+        const g = group.current!
+        g.updateWorldMatrix(true, false)
+        g.worldToLocal(HOOD_AT.copy(hood.mouth))
+        const y = Math.max(0.05, HOOD_AT.y)
+        u.uHood.value.set(HOOD_AT.x, y, HOOD_AT.z, Math.min(1, (hood.r * 0.9) / (width / 2)))
+        u.uFade.value.set(y / (y + HOOD_IN) - 0.03, 1)
+      } else if (u.uHood.value.w !== 0) {
+        u.uHood.value.w = 0
+        u.uFade.value.set(0.4, 1)
+      }
     }
   })
 
