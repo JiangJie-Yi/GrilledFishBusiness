@@ -20,7 +20,7 @@ export const askStartOver = () => set(true)
 const useOpen = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f) } }, () => open)
 
 /** what's cleared, as the player knows it */
-export const CLEARED: [string, string, string][] = [
+const CLEARED: [string, string, string][] = [
   ['資金與帳本', '資金と帳簿', 'Money, books'],
   ['庫存與飲料櫃', '在庫と飲料ケース', 'Stock, drink fridges'],
   ['員工', 'スタッフ', 'Staff'],

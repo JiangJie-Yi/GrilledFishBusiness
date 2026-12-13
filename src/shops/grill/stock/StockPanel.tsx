@@ -43,7 +43,7 @@ const TABS: { id: StockTab; zh: string; ja: string; en: string; icon: GlyphId }[
 ]
 
 /** (item 1610) the three restocks' pictures: up to the average, five more of each, everything filled */
-export const RESTOCK_ICON: Record<Restock, GlyphId> = { avg: 'arrowU', each: 'plus', full: 'box' }
+const RESTOCK_ICON: Record<Restock, GlyphId> = { avg: 'arrowU', each: 'plus', full: 'box' }
 
 /** each seasoning's picture as the panel draws it: its own vessel (ui/SeasoningArt) */
 function SeasonIcon({ k }: { k: Seasoning }) {

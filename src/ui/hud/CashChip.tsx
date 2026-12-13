@@ -2,7 +2,6 @@ import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { coinSound } from '@/ui/kit/uiSound'
 import { debtTone } from '@/game/money/debt'
 import { TillGlyph } from '@/ui/panels/TillPanel'
-import { Glyph } from '@/ui/art/GameIcons'
 
 /**
  * The cash, top right (item 209, the owner's, 2026-11-16: 「我要讓這遊戲看起來覺得好玩」): money coming in is seen coming in: the figure counts
@@ -58,8 +57,6 @@ export const CashChip = memo(function CashChip({ cash, title, open, onClick, til
       {tillRead && onTill && <TillChip read={tillRead} open={tillOpen} onClick={onTill} title={tillTitle} />}
       <button ref={chip} type="button" className="money-chip" onClick={onClick} aria-expanded={open} title={title}>
         {/* (each its own key: the figure drawn afresh for its bob, the float for its rise, at each sum come in) */}
-        {/* (item 1610: coins before the NT$, as the till's chip has the till before its sum) */}
-        <Glyph id="coins" size={18} className="money-icon" />
         <b key={`sum-${gain?.key ?? 0}`} className={`money${gain ? ' is-up' : ''}`}><small className="money-cur">NT$</small><span ref={num} /></b>
         {gain && <span key={`in-${gain.key}`} className="cash-up" aria-hidden="true">+NT${gain.n.toLocaleString()}</span>}
       </button>

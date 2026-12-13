@@ -66,8 +66,6 @@
   .money-chip[data-debt='light'] { --cash-ink: #ff9c94; --cash-glow: rgb(255 130 120 / 0.32); }
   .money-chip[data-debt='deep'] { --cash-ink: #ff2630; --cash-glow: rgb(255 38 48 / 0.36); }
   .money-chip .money-cur { font-size: 0.62em; margin-right: 0.12em; letter-spacing: 0.02em; opacity: 0.85; }
-  /* (item 1610: its coins the sum's own colour, a shade softer) */
-  .money-chip .money-icon { color: var(--cash-ink, #4fff85); opacity: 0.9; filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.5)); }
   /* (pointed at, the owner's: the glass a little lighter and the sum glowing, the chip lifted; pressed, a touch darker) */
   .money-chip:hover {
     background: linear-gradient(180deg, rgb(66 54 40 / 0.62), rgb(32 26 20 / 0.5));

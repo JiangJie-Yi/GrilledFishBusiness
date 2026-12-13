@@ -9,7 +9,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 3px;
   white-space: nowrap;
   padding: 7px 4px 8px;
   border: 0;
@@ -17,7 +17,7 @@
   background: rgb(255 255 255 / 0.1);
   color: #cfe0ec;
   font: 700 14px/1 var(--brush);
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
   cursor: pointer;
 }
 .stock-tab:hover { background: rgb(255 255 255 / 0.18); color: #fff; }
