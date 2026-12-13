@@ -21,7 +21,9 @@ feature('飲料櫃旁的閘門只往外場開', () => {
       expect(Math.sign(w.fromKitchen)).toBe(w.gate.end)
       expect(Math.sign(w.fromFloor)).toBe(w.gate.end)
     })
-    and('開得比 90 度多一點，門板不擋在走道中線', (w) => { expect(Math.abs(w.fromFloor)).toBeGreaterThan(Math.PI / 2) })
+    and('開到 90 度，正對著門口，不往走道中線斜（第 1609 項以前開到 1.65 弧度，再多就轉進柱子：tests/bdd/gate-leaf）', (w) => {
+      expect(Math.abs(w.fromFloor)).toBeCloseTo(Math.PI / 2, 9)
+    })
   })
   scenario('櫃檯尾的閘門照舊：從外場走來的人推開時往廚房開', ({ given, when, then }) => {
     given('櫃檯尾的閘門（兩邊都能開）', (w) => { w.gate = BAR_GATES[0] })
@@ -32,17 +34,17 @@ feature('飲料櫃旁的閘門只往外場開', () => {
 
 feature('門板等人走出它掃過的範圍才回彈', () => {
   scenario('老闆剛走出門板、還在它回彈的路上：門板撐著', ({ given, when, then }) => {
-    given('門板往外開到 1.65，長 0.55', (w) => { w.open = 1.65; w.leaf = SIDE.leaf })
+    given('門板往外開到底，長 0.55', (w) => { w.open = SIDE.out ?? 0; w.leaf = SIDE.leaf })
     when('老闆在外場那一邊，離鉸鏈 0.6（沿門板方向 0.1、往外 0.59）', (w) => { w.held = inLeafWay(0.1, 0.59, w.open, w.leaf) })
     then('門板不放', (w) => { expect(w.held).toBe(true) })
   })
   scenario('走遠了才放手', ({ given, when, then }) => {
-    given('門板往外開到 1.65，長 0.55', (w) => { w.open = 1.65; w.leaf = SIDE.leaf })
+    given('門板往外開到底，長 0.55', (w) => { w.open = SIDE.out ?? 0; w.leaf = SIDE.leaf })
     when('老闆離鉸鏈超過門板長再加半個身體', (w) => { w.held = inLeafWay(0.1, w.leaf + GATE_SWING.body + 0.01, w.open, w.leaf) })
     then('門板可以回彈', (w) => { expect(w.held).toBe(false) })
   })
   scenario('在門板另一邊（廚房裡）走遠的人不會撐著門', ({ given, when, then }) => {
-    given('門板往外開', (w) => { w.open = 1.65; w.leaf = SIDE.leaf })
+    given('門板往外開', (w) => { w.open = SIDE.out ?? 0; w.leaf = SIDE.leaf })
     when('有人在廚房那一邊、離門線超過半個身體', (w) => { w.held = inLeafWay(0.2, -(GATE_SWING.body + 0.05), w.open, w.leaf) })
     then('不算擋在門板回彈的路上', (w) => { expect(w.held).toBe(false) })
   })
@@ -50,7 +52,7 @@ feature('門板等人走出它掃過的範圍才回彈', () => {
 
 feature('只往外開的門板回彈時不會撞進廚房', () => {
   scenario('放手後彈回關上，碰到廚房那一邊的擋塊就彈回來，最後停在關上', ({ given, when, then, and }) => {
-    given('門板開在外場那一邊 1.65', (w) => { w.s = { ang: SIDE.end * (SIDE.out ?? 0), vel: 0 }; w.stop = SIDE.end })
+    given('門板開在外場那一邊，開到底', (w) => { w.s = { ang: SIDE.end * (SIDE.out ?? 0), vel: 0 }; w.stop = SIDE.end })
     when('放手 3 秒', (w) => {
       w.most = 0
       w.taps = 0

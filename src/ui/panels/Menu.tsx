@@ -44,6 +44,7 @@ type MenuProps = {
   days?: { today: number; total: number }
   /** (the menu, open) size its tags as the board of the shop's foods is sized: this many tags, this many sets */
   layoutLike?: { tags: number; bases: number }
+  /** what may be spent buying in (item 1645: App's game/money/economy's stockBudget, past nought on credit): the buy buttons by it */
   cash?: number
   /** (the pantry) shut it: its × */
   onClose?: () => void

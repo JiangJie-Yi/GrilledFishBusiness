@@ -4,7 +4,7 @@ import { paused, GAME_SPEED } from '@/scene/kit/speed'
 import { DISHES } from '@/data/menu'
 import { buyerIn, keeperIn } from '@/game/stock/stocker'
 import { CANDIDATES } from '@/game/staff/hiring'
-import { ON_DUTY, SHOP, LATE, dutyDay, idleTick, STAFF_IDLE, STAFF_SKILLS, STAFF_TIRED, PREP_CREW, LAST_CALL, LATE_IN, LATE_SKIPPED, wayTaken, PAID, STAFF_TALK } from '@/game/world/shopState'
+import { ON_DUTY, SHOP, LATE, dutyDay, idleTick, STAFF_IDLE, STAFF_SKILLS, STAFF_TIRED, PREP_CREW, LAST_CALL, LATE_IN, LATE_SKIPPED, wayTaken, PAID, STAFF_TALK, NIGHT_OFF } from '@/game/world/shopState'
 import { crewWord } from '@/game/world/speechPace'
 import { LINES } from '@/data/lines'
 import { BUYING } from '@/shops/grill/till/paying'
@@ -27,7 +27,7 @@ import { atCounter, chairFirst, counterOrder } from '@/game/staff/counterCrew'
 import { COUNTER_CREW, PAYING } from '@/shops/grill/till/paying'
 import { comingAfter, comingLater, crewChange, gettingReady, seatCrew, type Where } from '@/game/staff/handover'
 import { businessDay } from '@/game/world/weather'
-import { LET_GO, NEW_HERE, NOT_OPENED, OPEN_HOME, ROTA_OFF, SHIFT_DONE, STAND_IN_OFF } from '@/data/commuteLines'
+import { LET_GO, NEW_HERE, NOT_OPENED, OPEN_HOME, ROTA_OFF, SHIFT_DONE, STAND_IN_OFF, owedLines } from '@/data/commuteLines'
 import { crowdPart } from '@/data/guests'
 import { pour } from '@/game/world/drain'
 import { meterAdd, energyOver, nextDay } from '@/game/money/utilities'
@@ -72,8 +72,9 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
   useEffect(() => {
     const id = window.setInterval(() => {
       if (paused()) return
-      const { cash, menuBy, hired, active, lang } = restockRef.current
-      let money = cash
+      const { budget, menuBy, hired, active, lang } = restockRef.current
+      // (item 1645: past nought, on the suppliers' credit down to the line where it closes (game/money/economy's stockBudget))
+      let money = budget
       for (const d of DISHES) {
         // (item 1100: the keeper in the shop just now, the shop open and they clocked in and not gone home (game/stock/stocker's keeperIn),
         // not just one hired: after the night's shut their rounds went on all night in their name. With none in, nothing's thrown out or
@@ -221,7 +222,9 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         }
         // (item 1393: on past midnight if it's still not opened, till closing time (handover's gettingReady): it ended at midnight, everyone
         // in gone at once)
-        const readying = !opened && gettingReady(c.day, c.minute, lastOpenDay.current, prepRef.current) && PREP_CREW.day === dutyDay(false)
+        // (item 1645: not on a night the auto-run's called off (app/domains/autoPilot): those in for it off home, as at closing time)
+        const readying = !opened && NIGHT_OFF.day !== businessDay(c.day, c.minute) && gettingReady(c.day, c.minute, lastOpenDay.current, prepRef.current)
+          && PREP_CREW.day === dutyDay(false)
         const begins = readying && !prepRef.current
         if (begins) {
           PREP_CREW.at = times()
@@ -297,7 +300,9 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
           for (const x of prepSaid.current) if (LATE_IN.has(x) === late) before++
           prepSaid.current.add(id)
           const said = before < 2 && !id.startsWith('house-')
-          if (said) sayStaff.current(id, first ? NEW_HERE : OPEN_HOME, PREP_CREW.day, before)
+          // (item 1645, the owner's 「然後薪水發不出來員工還會來嗎?? 會不會影響好感度?」: they still come in, their pay owed or not, and say so)
+          const owed = owedLines(restockRef.current.hired[aiRef.current.shop]?.[id]?.unpaid)
+          if (said) sayStaff.current(id, first ? NEW_HERE : owed ?? OPEN_HOME, PREP_CREW.day, before)
           if (readying) closedArrive(id, said, talkIn)
         }
         let came = 0

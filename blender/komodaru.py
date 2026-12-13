@@ -20,9 +20,11 @@ only looked at, and its lids, its mat's weave and its twine's binding painted af
   first (whose picture is also its way over the lid) and knotted on the second, its ends hanging from the knot;
 - each lid as the scan's (item 1411, the owner's, with a picture of one from above: 「上面這一圈需再做調整」; item 1394's was thin creases,
   an uneven web of twine with rounds broken off and a tuft like a cog): the mat folded over its head in ten broad pleats, each lying over
-  the one before it, its shadow on that one crisp, its rows straight across it as close as the body's; a twine tied over it in an even
-  net, over and under by turns and bound where it crosses (no star's points: item 1375's 「那一圈綁得很像星星」); the straws' cut ends a loose
-  tuft in its middle; the rim rolled, the pleats' creases going on over it;
+  the one before it, its shadow on that one crisp, its rows straight across it as close as the body's; a twine tied over it as the scan's
+  goes (item 1636, the owner's 「不應該有橫線，你應該要照他的線路走」: item 1411's was our own net, five lines each way straight across the
+  whole lid): spokes out from under the tuft to under the rim, each two tied by turns, nearer the tuft and further out by turns, a web of
+  diamonds all pointing in at the tuft, no line across it (no star's points round the rim either: item 1375's 「那一圈綁得很像星星」); the
+  straws' cut ends a loose tuft in its middle; the rim rolled, the pleats' creases going on over it;
 - the normal maps from the painting's own heights: the rows (the labels' too), the pleats' edges, the roll, the ropes' and the twine's
   round and twist.
 All of it flat colour, a cartoon (item 1296, the owner's 「材質質感能調成卡通嗎?」: no light or shadow in it but a crease's).
@@ -389,10 +391,17 @@ PINE_BOX = (1338, 557, 1776, 652)
 KIKU = (((1322, 1118, 1552, 1452), (1436, 1252), 1, 11), ((1606, 1118, 1842, 1452), (1728, 1268), -1, 23))
 SA = 3                             # (the labels' pictures drawn this many times finer than the picture, then averaged down: smooth edges)
 # (the lid's, item 1411: its tuft's radius and where its rim's rolled, shares of the picture's half; its pleats and how far round they lean
-# by the tuft; the net's lines each way, how far apart, the way its two go (about NET_AT) and how far off each other)
+# by the tuft; item 1411's net's lines each way, how far apart, the way its two go (about NET_AT) and how far off each other: no longer drawn
+# (item 1636), its chances still drawn so the tuft's after it are as they were)
 RT, RO = 0.15, 0.84
-PLEATS, SWIRL = 10, 0.32
+# (item 1636, the owner's 「螺旋紋拿掉」「改成直線性的緊縮感」, red lines drawn along the pleats' creases leaning round into the tuft: they
+# go straight in to it now, the mat drawn tight into it (no lean, SWIRL 0, item 1411's 0.32), and two pleats more, narrower, for it)
+PLEATS, SWIRL = 12, 0.0
 NET, NET_STEP, NET_AT, NET_CROSS = 5, 0.33, 0.35, math.radians(76)
+# (item 1636: the twine as the scan's goes, out from the tuft: its spokes, and the rounds its knots are on (shares of the picture's half):
+# the inner knots on the spokes by the tuft, the middle ones between each two spokes, the outer ones on the spokes again; and where the
+# strings go in under the rolled rim, between each two spokes)
+SPOKES, WEB_R = 10, (0.27, 0.45, 0.63, 0.9)
 # (the pine's and the chrysanthemums' colours)
 NEEDLE_DARK, NEEDLE_LIGHT, NEEDLE_EDGE = (0.15, 0.42, 0.19), (0.46, 0.74, 0.31), (0.07, 0.22, 0.1)
 BARK, BARK_EDGE = (0.34, 0.22, 0.14), (0.13, 0.08, 0.05)
@@ -850,9 +859,9 @@ def paint_lid(straw):
     picture of one from above: 「上面這一圈需再做調整」; item 1394's was thin creases, an uneven web of twine, some of its rounds broken off, and
     a tuft like a cog in its middle): the mat folded in over its head in PLEATS broad pleats, each lying over the one before it, its edge
     lifted and its shadow on that one crisp (a cartoon's: item 1296), its rows straight across it and its straws along it, as close as the
-    body's; a twine tied over it in a net (as the scan's is, but even): NET lines each way, crossing a little off square, over and under
-    by turns and bound where they cross, under the rolled rim at their ends (no lacing in and out, whose points were a star: item 1375's
-    「那一圈綁得很像星星」); the straws' cut ends a loose tuft in its middle, long and short and a little bent, over the net; the rim rolled,
+    body's; a twine tied over it as the scan's goes (item 1636: twine_web; item 1411's was NET lines each way straight across it): out
+    from under the tuft in spokes, each two tied by turns, a web of diamonds pointing in at the tuft, bound at each knot, its ends under
+    the rolled rim (no lacing in and out, whose points were a star: item 1375's 「那一圈綁得很像星星」); the straws' cut ends a loose tuft in its middle, long and short and a little bent, over the net; the rim rolled,
     each pleat's crease going on over it; and its heights. Drawn twice as fine and averaged down"""
     n = 2 * LN
     sc = n / 2
@@ -893,34 +902,24 @@ def paint_lid(straw):
     k = k * (1 - 0.25 * smooth(14.0, 11.0, l1)) * (1 - 0.1 * smooth(27.0, 22.0, l1)) * (1 - 0.36 * line_cov(l1 - 1.2, 2.8))
     col = base[None, None, :] * k[..., None]
     h = hp.copy()
-    # (the net: its lines each way, each a little off its place, off its way and off straight; the second way's over the first's, or under,
-    # by turns where they cross: laid over it again there, and a turn of twine bound round them)
-    S = twine_lines(rnd)
+    # (item 1636, the owner's 「繩子這還是有點怪，不應該有橫線，你應該要照他的線路走，不適獨自研發」, the scan's barrels beside ours: item
+    # 1411's net was our own, five lines each way straight across the whole lid; the twine as the scan's goes instead (twine_web): spokes out
+    # from under the tuft, each two tied by turns, a web of diamonds pointing in at it, no line across the lid; bound at each knot, two
+    # turns of twine square to its way out. Item 1411's lines' chances drawn as they were, not drawn: the tuft's after them as before)
+    twine_lines(rnd)
+    web, knots = twine_web(np.random.default_rng(1636))
 
     def to_px(p):
         return (n / 2 + p[0] * sc, n / 2 - p[1] * sc)
-    ways = [[[to_px(p) for p in path] for path in fam] for fam in S]
-    for fam in ways:
-        for path in fam:
-            twine_over(col, h, path, sc, ROPE_HI, ROPE_MID, ROPE_EDGE)
-    for i, A in enumerate(ways[0]):
-        for q, B in enumerate(ways[1]):
-            hit = meet(A, B)
-            if hit is None:
-                continue
-            (x, y), sa, sb = hit
-            if math.hypot(x - n / 2, y - n / 2) > RO * sc:
-                continue
-            over = between(A, sa - 12, sa + 12) if (i + q) % 2 else between(B, sb - 12, sb + 12)
-            twine_over(col, h, over, sc, ROPE_HI, ROPE_MID, ROPE_EDGE, shadow=False)
-            # (bound there: two turns of twine across them both, between their ways)
-            ta = A[min(len(A) - 1, 1)], A[0]
-            tb = B[min(len(B) - 1, 1)], B[0]
-            ang = (math.atan2(ta[0][1] - ta[1][1], ta[0][0] - ta[1][0]) + math.atan2(tb[0][1] - tb[1][1], tb[0][0] - tb[1][0])) / 2
-            ca, sa_ = math.cos(ang + math.pi / 2), math.sin(ang + math.pi / 2)
-            for q_ in (-3.0, 3.0):
-                cx, cy = x + q_ * math.cos(ang), y + q_ * math.sin(ang)
-                straw_on(col, h, [(cx - 9 * ca, cy - 9 * sa_), (cx + 9 * ca, cy + 9 * sa_)], 2.4, 2.4, ROPE_HI, ROPE_HI, ROPE_EDGE, 2.4)
+    for path in web:
+        twine_over(col, h, [to_px(p) for p in path], sc, ROPE_HI, ROPE_MID, ROPE_EDGE)
+    for (kx, ky), out_ in knots:
+        x, y = to_px((kx, ky))
+        ang = -out_                                     # (its way out in the picture's pixels, y down)
+        ca, sa_ = math.cos(ang + math.pi / 2), math.sin(ang + math.pi / 2)
+        for q_ in (-3.0, 3.0):
+            cx, cy = x + q_ * math.cos(ang), y + q_ * math.sin(ang)
+            straw_on(col, h, [(cx - 9 * ca, cy - 9 * sa_), (cx + 9 * ca, cy + 9 * sa_)], 2.4, 2.4, ROPE_HI, ROPE_HI, ROPE_EDGE, 2.4)
     # (the tuft's shadow on the mat, a crisp one, a little down and right of it; then its straws, the long ones first, each from near its
     # middle out, a little bent, a line down its side)
     ox, oy = 7.0 / sc, -7.0 / sc
@@ -985,6 +984,43 @@ def twine_lines(rnd):
             fam.append(bezier(p, m, q, 12))
         out.append(fam)
     return out
+
+
+def twine_web(rng):
+    """(item 1636) the twine over a lid as the scan's goes (shares of the picture's half, y up): SPOKES spokes round the tuft, each a
+    little off its place; from under the tuft out along each to its inner knot (WEB_R[0]); from there a string out to the knot between it
+    and the spoke on either side (WEB_R[1]); from each of those back out to the outer knots on those two spokes (WEB_R[2]); and from each
+    outer knot a string out to under the rolled rim between it and the spoke on either side (WEB_R[3]): diamonds all pointing in at the
+    tuft, and the strings going in under the rim in twos. Each string pulled tight, straight. Its paths (each two points), and its knots: each
+    one's place and its way out from the tuft (radians, x right and y up)"""
+    tau = 2 * math.pi
+    K = SPOKES
+    a0 = rng.uniform(0, tau)
+    phi = [a0 + tau * k / K + rng.uniform(-0.06, 0.06) for k in range(K)]
+    mid = [phi[k] + ((phi[(k + 1) % K] - phi[k]) % tau) / 2 for k in range(K)]
+
+    def at(r, a):
+        return (r * math.cos(a), r * math.sin(a))
+    inner = [at(WEB_R[0] * rng.uniform(0.94, 1.06), phi[k]) for k in range(K)]
+    between = [at(WEB_R[1] * rng.uniform(0.95, 1.05), mid[k]) for k in range(K)]
+    outer = [at(WEB_R[2] * rng.uniform(0.96, 1.04), phi[k]) for k in range(K)]
+    rim = [at(WEB_R[3], mid[k]) for k in range(K)]
+    paths = []
+
+    def string(p, q):
+        # (pulled tight, each a straight line from knot to knot: the owner's 「改成直線性的緊縮感」; they'd sagged a little)
+        paths.append([p, q])
+    for k in range(K):
+        n_ = (k + 1) % K
+        string(at(RT * 0.35, phi[k]), inner[k])
+        string(inner[k], between[k])
+        string(inner[n_], between[k])
+        string(between[k], outer[k])
+        string(between[k], outer[n_])
+        string(outer[k], rim[k])
+        string(outer[n_], rim[k])
+    knots = [(p, math.atan2(p[1], p[0])) for p in inner + between + outer]
+    return paths, knots
 
 
 def meet(A, B):
