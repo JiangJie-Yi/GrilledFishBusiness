@@ -276,11 +276,22 @@ export const TAKE_IN = 0.02, TAKE_OUT = 0.135, LAND_SHORT = 0.04
  * gravel straight out in a leap (turned out to it in the air), this far out from the lower step's edge (its rump 3 cm clear of it as it
  * lands) */
 export const PIVOT_BACK = 0.11, OUT_TURN = 1.1, DOWN_OUT = 0.18
-/** (item 1615) along the building's foot, this far out from the plinth's foot (its middle: its flank 1.2 cm off the plinth's foot, 2 cm off
- * its face at the gravel, more above as it leans back); in off the front's line to it past the recycling cart, its way under the menu board
- * from this far before its middle to as far past it (its feet 0.28 either side, a foot's half and the cat's clear of them), round the stone
- * lantern's near front corner this far before it (along the front) and out from it, along its front this far out from it */
-export const WALL_OFF = 0.055, UNDER = 0.32, ROUND_IN = 0.075, LANTERN_OFF = 0.09
+/** (item 1615) along the building's foot, this far out from the plinth's foot (its middle: its flank 2.2 cm off the plinth's foot, 3 cm off
+ * its face at the gravel, more above as it leans back) */
+export const WALL_OFF = 0.065
+/** (item 1615) in off the front's line to it past the recycling cart: from this far short of where along the foot it's clear from (`from`),
+ * slanting in this steeply (radians off the front's line), round onto the foot on an arc this wide, a point every IN_STEP (radians) round
+ * it. Trotting, its heading comes round a little behind its way's (guestbar/strayCat: eased toward it at 10 a second), its nose 0.19 before
+ * it: run straight in at the foot and turned along it there, its head went 6 cm into the plinth's face; slanted in and brought round wide,
+ * its nose stays out of it, its rump off the cart's end (tests/e2e/_sim1615.mjs, the board's and the lantern's own triangles) */
+export const IN_BACK = 0.15, IN_SLANT = 1.257, IN_ROUND = 0.55, IN_STEP = 0.21
+/** (item 1615) out from the foot to under the menu board, slanting out this far along the front for each out from the foot; under it on a
+ * line through its middle turned half as far as it is (the line along the front ran 8 cm off its middle at either mouth, by the one board
+ * going in and the other coming out: its trailing tail swept the near foot), from this far before its middle to this far past it */
+export const OUT_SLANT = 1.2, UNDER_IN = 0.38, UNDER_OUT = 0.28
+/** (item 1615) round the stone lantern's near front corner: this far on along its front past the corner, this far out from it (out from
+ * under the board straight to there, its tail clear of the board's near foot behind it as it comes round), along its front to the steps' end */
+export const ROUND_ON = 0.02, LANTERN_OFF = 0.11
 /** (item 1615) to the bamboo's pot: in off the front's line straight to before its front, this far in from its end (the gravel's curb at
  * the bed's end just past it: the cat's flank 6 cm off it), this far out from it */
 export const POT_IN = 0.05, POT_OFF = 0.12
@@ -303,18 +314,18 @@ export function wayLen(pts: readonly CatPoint[]) {
   for (let i = 1; i < pts.length; i++) d += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z)
   return d
 }
-/** how far along a way till it's back along a side strip to `z` (out of the rain round its corner); all of it if it never is */
+/** how far along a way till it's back along a side strip to `z` (out of the rain round its corner) for good; all of it if it never is */
 function lenToBack(st: CatStreet, pts: readonly CatPoint[], z: number) {
-  // (item 1615: back along a side strip, past the building's end: not up on the steps or along the building's foot before it, as far back)
-  const side = (p: CatPoint) => p.x <= st.sideX[0] + 0.06 || p.x >= st.sideX[1] - 0.06
-  if (pts[0].z <= z && side(pts[0])) return 0
-  let d = 0
-  for (let i = 1; i < pts.length; i++) {
-    const a = pts[i - 1], b = pts[i], l = Math.hypot(b.x - a.x, b.z - a.z)
-    if (b.z <= z && side(b)) return d + (a.z > z ? (l * (a.z - z)) / Math.max(1e-9, a.z - b.z) : l)
-    d += l
-  }
-  return d
+  // (item 1615: back along a side strip, past the building's end: not up on the steps or along the building's foot before it, as far back.
+  // Counted to where it's that far back for good: counted to where it first was, one caught by the rain on its own strip already out of it
+  // had both ways none at all, and the bins' end's won: the door's end's cat ran the whole front in the rain to the far corner)
+  const out = (p: CatPoint) => p.z <= z && (p.x <= st.sideX[0] + 0.06 || p.x >= st.sideX[1] - 0.06)
+  let i = pts.length - 1
+  while (i >= 0 && out(pts[i])) i--
+  if (i < 0) return 0
+  if (i === pts.length - 1) return wayLen(pts)
+  const a = pts[i], b = pts[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z)
+  return wayLen(pts.slice(0, i + 1)) + (a.z > z ? (l * (a.z - z)) / Math.max(1e-9, a.z - b.z) : l)
 }
 /** which side strip a point's on (along it, short of its corner), if any */
 function sideOf(st: CatStreet, p: CatPoint): 0 | 1 | null {
@@ -372,23 +383,33 @@ function joinWays(...ws: CatWay[]): CatWay {
 }
 /** (item 1615) the dry spots up on the way in's upper step and the ways to them, round what stands before the shop (`fr`): at the step's end
  * by the stone lantern, sat facing on along it (toward the door's end), the way there from the bins' end: in off the front's line past the
- * recycling cart's end straight to the building's foot, along it (WALL_OFF out from the plinth's foot) to short of the menu board, out
- * round its near foot and under it between its two boards along the front (under the iron stays between its legs either side, its feet
- * clear either side), round the lantern's near front corner and along its front to before the steps' end, where it leaps up onto the upper
- * step (both at once); it can come in to it from the front's line there too, and to the building's foot short of the board, and before
- * the lantern. At the step's other end by the bamboo's pot, sat facing back along it, the way there from the door's end: in off the front's
- * line along the bed's end to before the pot's front, along it to before the steps' end, and up; or straight in to there */
+ * recycling cart's end, slanting in and round onto the building's foot, along it (WALL_OFF out from the plinth's foot) to short of the menu
+ * board, out round its near foot and under it between its two boards (under the iron stays between its legs either side, its feet clear
+ * either side), round the lantern's near front corner and along its front to before the steps' end, where it leaps up onto the upper step
+ * (both at once); it can come in to it from the front's line there too, and at the board's near mouth, and before the lantern. At the
+ * step's other end by the bamboo's pot, sat facing back along it, the way there from the door's end: in off the front's line along the bed's
+ * end to before the pot's front, along it to before the steps' end, and up; or straight in to there */
 export function dryWays(st: CatStreet, sp: CatSteps, fr: CatFront): CatDry[] {
-  const b = fr.board, L = fr.lantern, P = fr.pot, wz = fr.wall + WALL_OFF, under = b.x - UNDER
+  const b = fr.board, L = fr.lantern, P = fr.pot, wz = fr.wall + WALL_OFF
   const take = (f: 1 | -1) => ({ x: (f === 1 ? sp.x[0] : sp.x[1]) + f * TAKE_IN, z: sp.foot + TAKE_OUT })
   const sit = (f: 1 | -1) => ({ x: (f === 1 ? sp.x[0] : sp.x[1]) + f * SIT_IN, z: sp.back + SIT_OFF })
-  // (from the building's foot out to under the board: slanting out from short of it as far as it is out from the foot, a little more along
-  // the front, round its near foot)
-  const out = (b.z - wz) * 1.2
-  const near: CatPoint[] = [{ x: fr.from, z: st.laneZ }, { x: fr.from, z: wz }, { x: under - out, z: wz }, { x: under, z: b.z },
-    { x: b.x + UNDER, z: b.z }, { x: L.x[0] - ROUND_IN, z: L.z[1] + LANTERN_OFF }, take(1)]
+  // (in past the cart: slanting in off the front's line, then round onto the building's foot (its arc's end on the foot's line, its start
+  // where the slant meets it))
+  const a = IN_SLANT, rise = IN_ROUND * (1 - Math.cos(a)), x0 = fr.from - IN_BACK
+  const cx = x0 + (st.laneZ - wz - rise) / Math.tan(a) + IN_ROUND * Math.sin(a), n = Math.max(1, Math.round(a / IN_STEP))
+  const bend = Array.from({ length: n + 1 }, (_, k) => {
+    const t = a * (1 - k / n)
+    return { x: cx - IN_ROUND * Math.sin(t), z: wz + IN_ROUND * (1 - Math.cos(t)) }
+  })
+  // (under the board, on its line through its middle half its turn round: in at its near mouth, out at its far one; out to it from the
+  // building's foot, slanting out from short of it)
+  const th = b.turn / 2, under = (t: number) => ({ x: b.x + t * Math.cos(th), z: b.z - t * Math.sin(th) })
+  const mouth = under(-UNDER_IN), exit = under(UNDER_OUT)
+  const near: CatPoint[] = [{ x: x0, z: st.laneZ }, ...bend, { x: mouth.x - (mouth.z - wz) * OUT_SLANT, z: wz }, mouth, exit,
+    { x: L.x[0] + ROUND_ON, z: L.z[1] + LANTERN_OFF }, take(1)]
   const far: CatPoint[] = [{ x: P.x[1] - POT_IN, z: st.laneZ }, { x: P.x[1] - POT_IN, z: P.z[1] + POT_OFF }, take(-1)]
-  return [{ face: 1, way: near, cut: [0, 2, 5, 6], sit: sit(1) }, { face: -1, way: far, cut: [0, 2], sit: sit(-1) }]
+  const k = near.length
+  return [{ face: 1, way: near, cut: [0, k - 4, k - 2, k - 1], sit: sit(1) }, { face: -1, way: far, cut: [0, 2], sit: sit(-1) }]
 }
 /** (item 1615) the way to a dry spot from where it leaves the front's line: over the ground to where it springs, the leap up onto the step,
  * along it to where it sits; its length to each of its points and to the spot (`sitAt`) */
