@@ -67,9 +67,11 @@ export type FanState = {
   move: FanMoveKind | null
   /** how far into the move (s) */
   t: number
+  /** going back the way it came this frame: on its way into his hand and he's left off fanning, its `t` running back down to where it was */
+  back?: boolean
 }
 /** a fan's state as the day begins: in its holder */
-export const fanStart = (): FanState => ({ at: 'holder', move: null, t: 0 })
+export const fanStart = (): FanState => ({ at: 'holder', move: null, t: 0, back: false })
 
 export type FanNow = {
   /** his act's the fan's (the coals fanned by him) */
@@ -115,17 +117,26 @@ export function fanMoveFor(s: FanState, n: FanNow): FanMoveKind | null {
 }
 
 /** a frame `dt` (s) on, `s` stepped where it is (nothing made: Boss's frame steps his every frame): a move under way goes on, one done ends
- * where it's going, the next begun as what's so asks. Gives back `s` */
+ * where it's going, the next begun as what's so asks. On its way into his hand and he's left off fanning (a piece to take off the fire with
+ * both his hands, gone off to something else), it goes back the way it came, as far as it had come, into his cord or its holder again; on
+ * into his hand again if he fans again before it's there (item 1561: drawn on into his hand as he reached for a piece, it was brought to the
+ * piece as if to fan it, its paper down into the fire). Gives back `s` */
 export function fanStep(s: FanState, n: FanNow, dt: number): FanState {
   // (changed into his nightwear: in its holder (it was put there before he went to change; and if it wasn't, it's there now))
-  if (!n.dressed) { s.at = 'holder'; s.move = null; s.t = 0; return s }
+  if (!n.dressed) { s.at = 'holder'; s.move = null; s.t = 0; s.back = false; return s }
   if (s.move) {
-    s.t += dt
-    if (!n.seen || s.t >= FAN_MOVES[s.move].s) { s.at = FAN_MOVES[s.move].to; s.move = null; s.t = 0 }
+    const mv = FAN_MOVES[s.move]
+    s.back = mv.to === 'hand' && !n.fanning
+    s.t += s.back ? -dt : dt
+    // (done, or back where it was: out of sight, at once)
+    if (s.back ? !n.seen || s.t <= 0 : !n.seen || s.t >= mv.s) {
+      if (!s.back) s.at = mv.to
+      s.move = null; s.t = 0; s.back = false
+    }
   }
   const next = fanMoveFor(s, n)
   if (next) {
-    if (n.seen) { s.move = next; s.t = 0 }
+    if (n.seen) { s.move = next; s.t = 0; s.back = false }
     else s.at = FAN_MOVES[next].to
   }
   return s

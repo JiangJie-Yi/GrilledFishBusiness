@@ -47,6 +47,45 @@ feature('老闆的扇子插在腰間，有時放在桌上（第 1561 項）', ()
     then('不動', () => { const s: FanState = { at: 'waist', move: null, t: 0 }; run(s, { ...atFire, bothHands: true }, 3); expect(s.at).toBe('waist'); expect(s.move).toBe(null) })
   })
 
+  scenario('抽出或拿起到一半就不搧了（要用兩手端東西、被叫走），扇子照原路收回去，不拿到手上', ({ given, when, then, and }) => {
+    const s: FanState = { at: 'waist', move: null, t: 0 }
+    const carrying: FanNow = { ...atFire, bothHands: true }
+    given('扇子插在腰間，他開始搧火，抽到一半', () => {
+      fanStep(s, { ...atFire, fanning: true }, 1 / 60)
+      run(s, { ...atFire, fanning: true }, 0.5)
+      expect(s.move).toBe('draw')
+    })
+    when('要用兩手端火上的東西，不搧了', () => { fanStep(s, carrying, 1 / 60) })
+    then('扇子往回走，不再往手上去', () => {
+      expect(s.back).toBe(true)
+      expect(s.move).toBe('draw')
+      const t = s.t
+      fanStep(s, carrying, 1 / 60)
+      expect(s.t).toBeLessThan(t)
+    })
+    and('走了多遠就回多遠，插回腰間，不放到扇架', () => { run(s, carrying, 0.6); expect(s.at).toBe('waist'); expect(s.move).toBe(null) })
+    and('還沒插回去又要搧：再往手上去', () => {
+      const r: FanState = { at: 'waist', move: null, t: 0 }
+      fanStep(r, { ...atFire, fanning: true }, 1 / 60)
+      run(r, { ...atFire, fanning: true }, 0.5)
+      run(r, carrying, 0.2)
+      const t = r.t
+      fanStep(r, { ...atFire, fanning: true }, 1 / 60)
+      expect(r.back).toBe(false)
+      expect(r.t).toBeGreaterThan(t)
+      finish(r, { ...atFire, fanning: true })
+      expect(r.at).toBe('hand')
+    })
+    and('從扇架拿到一半就不搧了：放回扇架', () => {
+      const r = fanStart()
+      fanStep(r, { ...atFire, fanning: true }, 1 / 60)
+      run(r, { ...atFire, fanning: true }, 0.4)
+      expect(r.move).toBe('take')
+      run(r, carrying, 0.5)
+      expect(fanHome(r)).toBe(true)
+    })
+  })
+
   scenario('收店時，扇子放回桌上的扇架；晚上離開位子前一定在扇架上', ({ given, when, then, and }) => {
     const s: FanState = { at: 'waist', move: null, t: 0 }
     const shut: FanNow = { ...atFire, business: false }

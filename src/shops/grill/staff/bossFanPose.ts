@@ -183,6 +183,9 @@ export function fanMoving(kind: FanMoveKind, beat: FanBeat, f: FanFrom, fan: Fan
       fan.p.set(SO.p.x * a + C.x * b + EO.p.x * d, SO.p.y * a + C.y * b + EO.p.y * d, SO.p.z * a + C.z * b + EO.p.z * d)
       fan.q.slerpQuaternions(SO.q, EO.q, c)
     }
+    // (past his hand a moment as it's drawn into it: on along its way in, no lower than it's held there (item 1561: down onto his hand from
+    // its holder in a bow, it went on down 1.7 cm past it and into a sweet potato roasting under where he fans))
+    if (k > 1 && mv.to === 'hand' && fan.p.y < EO.p.y) fan.p.y = EO.p.y
     fan.s = SO.s + (EO.s - SO.s) * c
   } else {
     // (out along its handle, or still where it was as his hand comes to it)
