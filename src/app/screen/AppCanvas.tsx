@@ -37,6 +37,7 @@ import type { DevicePart } from '@/app/domains/device'
 import type { StagePart } from '@/app/domains/stage'
 import type { PrepPart } from '@/app/domains/prep'
 import type { OrdersPart } from '@/app/domains/orders'
+import { Glyph } from '@/ui/art/GameIcons'
 
 export function AppCanvas({ chatCore, viewCore, moneyCore, shopCore, kitchenCore, tastingPart, panelsPart, shopDayPart, staffPart, guestsPart, ownerTillPart, skyPart, navigationPart, devicePart, stagePart, prepPart, ordersPart }: { chatCore: ChatCore; viewCore: ViewCore; moneyCore: MoneyCore; shopCore: ShopCore; kitchenCore: KitchenCore; tastingPart: TastingPart; panelsPart: PanelsPart; shopDayPart: ShopDayPart; staffPart: StaffPart; guestsPart: GuestsPart; ownerTillPart: OwnerTillPart; skyPart: SkyPart; navigationPart: NavigationPart; devicePart: DevicePart; stagePart: StagePart; prepPart: PrepPart; ordersPart: OrdersPart }) {
   const { lang, talk } = chatCore
@@ -66,7 +67,7 @@ export function AppCanvas({ chatCore, viewCore, moneyCore, shopCore, kitchenCore
           {/* (the browser's asked to give it back (the lost event's default prevented): most often it does in a moment, and the view comes back by
               itself, the game going on; else a reload brings it back, the shop's money, stock and staff as they were) */}
           <p>{phone ? '手機的顯示記憶體不足，瀏覽器把 3D 畫面關掉了。' : '顯示卡記憶體不足或驅動程式重設，瀏覽器暫停了 3D 畫面。'}正在自動恢復……幾秒內沒有回來就會自動重新載入，接著現在的進度（錢、庫存、員工、菜單都會保留）。</p>
-          <button type="button" onClick={() => window.location.replace(window.location.pathname + '?v=' + Date.now())}>重新載入</button>
+          <button type="button" onClick={() => window.location.replace(window.location.pathname + '?v=' + Date.now())}><Glyph id="refresh" size={14} className="is-lead" />重新載入</button>
         </div>
       )}
       {NO_WEBGL && (
@@ -74,7 +75,7 @@ export function AppCanvas({ chatCore, viewCore, moneyCore, shopCore, kitchenCore
           <b>這個瀏覽器現在打不開 3D 畫面</b>
           <p>多半是先前記憶體不足、3D 當掉過幾次，瀏覽器就暫時停用了這個網站的 3D（重新整理沒有用）。請把瀏覽器完全結束再打開：電腦按 ⌘Q（Mac）或關掉所有 Chrome 視窗，手機把 App 完全滑掉；還是不行就確認瀏覽器設定裡的「使用圖形加速」有開，或重開機。菜單一樣可以點。</p>
           <code>{webglReport()}</code>
-          <button type="button" onClick={() => window.location.replace(window.location.pathname + '?v=' + Date.now())}>重新載入</button>
+          <button type="button" onClick={() => window.location.replace(window.location.pathname + '?v=' + Date.now())}><Glyph id="refresh" size={14} className="is-lead" />重新載入</button>
         </div>
       )}
       <div className="canvas-layer" style={glLost || NO_WEBGL ? { visibility: 'hidden' } : undefined}

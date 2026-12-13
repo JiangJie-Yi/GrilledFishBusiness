@@ -10,6 +10,7 @@ import { hasRoom } from '@/game/staff/lodging'
 import type { BondNote, Rota } from '@/game/staff/shifts'
 import { onShift } from '@/game/staff/shifts'
 import { Avatar } from '@/ui/art/Avatar'
+import { Glyph } from '@/ui/art/GameIcons'
 
 /**
  * The relations chart beside 人事 (item 323, the owner's, 2026-11-18: 「人事旁放一個關係圖，是老闆與員工，員工與員工之間，以及誰留宿」): the
@@ -158,9 +159,9 @@ export function Relations({ people, hired, pairs, atmos, today, lang, cash = 0, 
                 <span>
                   <button type="button" disabled={!r.lives && !hasRoom(lodgers)} onClick={() => { setPick({ id: sel.id, at: performance.now() }); onStay?.(sel, 'yes') }}
                     title={!r.lives && !hasRoom(lodgers) ? t3('二樓已經住滿了', '二階は満室', 'No room upstairs') : t3('答應：她住進二樓，閉店時在一樓陪你，睡覺時一起上樓', '承諾：二階に住み、閉店中は一階で付き添い、寝る時は一緒に二階へ', 'Yes: she lives upstairs, keeps you company downstairs while shut, and goes up with you at night')}>
-                    {t3('答應', '承諾する', 'Yes')}</button>
+                    <Glyph id="check" size={12} className="is-lead" />{t3('答應', '承諾する', 'Yes')}</button>
                   <button type="button" onClick={() => { setPick({ id: sel.id, at: performance.now() }); onStay?.(sel, 'no') }} title={t3('她會有點受傷，一星期內不會再提', '少し傷つき、1週間は言わない', 'A little hurt; she won\'t ask again for a week')}>
-                    {t3('再想想', '考えさせて', 'Not now')}</button>
+                    <Glyph id="clock" size={12} className="is-lead" />{t3('再想想', '考えさせて', 'Not now')}</button>
                 </span>
               </div>
             )}
@@ -168,7 +169,7 @@ export function Relations({ people, hired, pairs, atmos, today, lang, cash = 0, 
               <div className="rel-mate">
                 <p>{t3('閉店時她在一樓陪你，睡覺時一起上樓。', '閉店中は一階で付き添い、寝る時は一緒に二階へ。', 'While the shop\'s shut she keeps you company downstairs; at night you go up together.')}</p>
                 <button type="button" onClick={() => onStay?.(sel, 'end')} title={t3('她會難過（好感 -6），仍住二樓', '悲しむ（好感度 -6）。二階には住み続ける', 'She\'ll be hurt (bond -6); she still lives upstairs')}>
-                  {t3('只當同事', '同僚に戻る', 'Just colleagues')}</button>
+                  <Glyph id="heartBreak" size={12} className="is-lead" />{t3('只當同事', '同僚に戻る', 'Just colleagues')}</button>
               </div>
             )}
             <div className="rel-gifts">
@@ -182,7 +183,8 @@ export function Relations({ people, hired, pairs, atmos, today, lang, cash = 0, 
                   return (
                     <button type="button" key={g.id} className={`rel-gift${known ? ` is-${known}` : ''}`} disabled={!ok || given || short}
                       onClick={() => onGift?.(sel, g.id)} title={`${nm(g)} NT$${g.price.toLocaleString('en-US')}${colon}${why}`}>
-                      <span>{nm(g)}</span>
+                      {/* (item 1610: a gift's ribbon before its name) */}
+                      <span><Glyph id="gift" size={11} className="is-lead" />{nm(g)}</span>
                       <small>NT${g.price.toLocaleString('en-US')}</small>
                       <em>{known ? t3(...TASTE_WORDS[known]) : t3('未知', '未知', 'Unknown')}</em>
                     </button>

@@ -19,6 +19,7 @@ import type { OwnerTillPart } from '@/app/domains/ownerTill'
 import type { ChefPart } from '@/app/domains/chef'
 import type { DevicePart } from '@/app/domains/device'
 import type { BoardPart } from '@/app/domains/board'
+import { Glyph } from '@/ui/art/GameIcons'
 
 export function AppDialogs({ chatCore, moneyCore, shopCore, kitchenCore, panelsPart, guestsPart, ownerTillPart, chefPart, devicePart, stagePart, boardPart }: { chatCore: ChatCore; moneyCore: MoneyCore; shopCore: ShopCore; kitchenCore: KitchenCore; panelsPart: PanelsPart; guestsPart: GuestsPart; ownerTillPart: OwnerTillPart; chefPart: ChefPart; devicePart: DevicePart; stagePart: StagePart; boardPart: BoardPart }) {
   const { lang, say } = chatCore
@@ -60,8 +61,8 @@ export function AppDialogs({ chatCore, moneyCore, shopCore, kitchenCore, panelsP
               window.setTimeout(() => setIgnite(0), 3200)
               // first thing a new shop needs: stock, bought in right on the board
               window.setTimeout(() => say(UI[lang].buyOnBoard), 900)
-            }}>{tl(lang, '開業', '開業', 'Open the shop')}</button>
-            <button type="button" className="welcome-back" onClick={() => setAsking(false)}>{tl(lang, '先不要', 'やめる', 'Not now')}</button>
+            }}><Glyph id="lantern" size={22} className="is-lead" />{tl(lang, '開業', '開業', 'Open the shop')}</button>
+            <button type="button" className="welcome-back" onClick={() => setAsking(false)}><Glyph id="close" size={12} className="is-lead" />{tl(lang, '先不要', 'やめる', 'Not now')}</button>
           </div>
         </div>
       )}
