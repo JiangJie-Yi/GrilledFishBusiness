@@ -40,6 +40,42 @@ export function inLeafWay(u: number, v: number, open: number, leaf: number, body
 export const leafTo = (side: number, end: number, open: number, out?: number) => (out !== undefined ? end * out : side > 0 ? end * open : -end * open)
 
 /**
+ * (item 1609) A swing door's leaf (roasting/barGate), the bar's units, and the double-acting hinge it hangs on. It was 0.075 thick and turned
+ * about the middle of its edge, flush with the bar's end post: swung square, half its thickness went into the post and the base behind it (8.5
+ * to 9.6 cm, the world's, tests/e2e/_leaf1493.mjs outside git); its top (0.44) was over the bar top's underside (0.41), which runs on 0.05 past
+ * the post, so it was 6 cm into it shut or open; and its foot (0.05) swept 6 cm through the kitchen's raised floor (0.08) swung in. Hung as in a
+ * real shop now (自由丁番): it turns about a barrel on the face it swings toward, at its edge by the post, so no part of it comes behind the post's
+ * face either way; `thick` (thinner: swung square it stands that much, and its hinges' leaves, off the post's face into the doorway: 0.075
+ * thick it'd have stood 3.7 cm further into it than the old leaf's tip at 1.5, its hinges' leaves 2 mm off the owner's belly drawn in going by
+ * it), its `foot` over the kitchen's raised floor and its `top` under the bar top's underside. Its edge `edge` from the hinge's line (it was at
+ * 0.005, 1 mm behind the post's face `post`, shut), the barrels' line `axis` along it, off its faces by its hinges' leaves and their screws'
+ * heads (`plate`)
+ */
+export const GATE_LEAF = { thick: 0.03, foot: 0.095, top: 0.40, edge: 0.007, post: 0.006, axis: 0.007, plate: 0.006 } as const
+
+/**
+ * The line a leaf turns about at `ang` (rad, its own turn: three.js's about y; `end` its counter's end, a leaf turned `end`'s way swings toward
+ * the floor): the barrel on the face it swings toward, [along the counter from the hinge's line, across it (+ the kitchen's side)]
+ */
+export function leafAxis(ang: number, end: number, thick: number = GATE_LEAF.thick): [number, number] {
+  const off = thick / 2 + GATE_LEAF.plate
+  return [end * GATE_LEAF.axis, ang * end > 0 ? -off : off]
+}
+
+/** where a leaf's own frame stands, turned `ang` about that line (`leafAxis`): its offset from the hinge's line [along, across], that line staying put */
+export function leafAt(ang: number, end: number, thick: number = GATE_LEAF.thick): [number, number] {
+  const [x, z] = leafAxis(ang, end, thick)
+  const c = Math.cos(ang), s = Math.sin(ang)
+  return [x - (x * c + z * s), z - (z * c - x * s)]
+}
+
+/** a point of a leaf (`u` along it from the hinge's line toward its tip, `v` across it, + the kitchen's side), turned `ang`: where it is, [along, across] */
+export function leafPoint(u: number, v: number, ang: number, end: number, thick: number = GATE_LEAF.thick): [number, number] {
+  const [x0, z0] = leafAt(ang, end, thick), x = end * u, c = Math.cos(ang), s = Math.sin(ang)
+  return [x0 + x * c + v * s, z0 - x * s + v * c]
+}
+
+/**
  * A let-go leaf sprung back shut over `dt` (s; in `n` steps): `k`, `c` its hinge's spring (a stiffness and damping); `stop` the side it's kept
  * to (the sign of its angle there; 0: it swings past shut both ways, back and forth). Bounced off its stop it keeps GATE_SWING.bounce of its
  * speed. True if it came to shut this time (its tap)
@@ -54,6 +90,13 @@ export function springShut(s: { ang: number; vel: number }, dt: number, k: numbe
     else if (before !== 0 && Math.sign(before) !== Math.sign(s.ang)) tap = true
   }
   return tap
+}
+
+/** (item 1609) a leaf no further round either way than `most` (rad): let go still swinging out, it stops there (its hinge goes no further) */
+export function capSwing(s: { ang: number; vel: number }, most: number) {
+  if (Math.abs(s.ang) <= most) return
+  s.ang = Math.sign(s.ang) * most
+  if (s.vel * s.ang > 0) s.vel = 0
 }
 
 /**

@@ -104,11 +104,12 @@ export function DrinkStockBody({ lang }: { lang: Lang }) {
     const t = window.setInterval(() => tick((n) => n + 1), 300)
     return () => window.clearInterval(t)
   }, [])
-  const cash = SHOP_PURSE.cash()
+  // (item 1645: what may be spent on stock, past nought on the suppliers' credit)
+  const budget = SHOP_PURSE.budget()
   const changed = () => { FRIDGE_STOCK.ver++; DRINK_BACK.ver++; tick((n) => n + 1) }
   // (ordered from the liquor shop, brought round DELIVERY_MIN later and paid for then (item 243: a case came the moment it was bought))
   const buy = (id: DrinkId) => {
-    if (SHOP_PURSE.cash() < caseCost(id)) return
+    if (SHOP_PURSE.budget() < caseCost(id)) return
     DRINK_COMING.list = orderCase(DRINK_COMING.list, id, getClock().day * 1440 + getClock().minute)
     changed()
   }
@@ -162,7 +163,7 @@ export function DrinkStockBody({ lang }: { lang: Lang }) {
                         <i className="drink-coming" title={tl(lang, '酒屋送貨中', '配達待ち', 'On its way from the liquor shop')}> +{comingOf(DRINK_COMING.list, id) * CASE_SIZE[id]}</i>)}</small>
                     </span>
                     <span className="chiller-buy drink-bin-buy">
-                      <span role="button" tabIndex={0} className={`chiller-btn${cash >= cost ? '' : ' is-off'}`}
+                      <span role="button" tabIndex={0} className={`chiller-btn${budget >= cost ? '' : ' is-off'}`}
                         title={tl(lang, `訂一箱（${CASE_SIZE[id]} 瓶，NT$${cost}）`, `1ケース注文（${CASE_SIZE[id]}本、NT$${cost}）`, `Order a case (${CASE_SIZE[id]}, NT$${cost})`)}
                         onClick={() => buy(id)} onKeyDown={(e) => { if (e.key === 'Enter') buy(id) }}>{tl(lang, '訂一箱', '注文', 'Order')}</span>
                       <span role="button" tabIndex={0} className={`chiller-btn chiller-fill${back > 0 && c.have < c.places ? '' : ' is-off'}`}
@@ -178,7 +179,7 @@ export function DrinkStockBody({ lang }: { lang: Lang }) {
       </div>
       <footer className="drink-stock-foot">
         <button type="button" className="tally-restock" disabled={!anyToFill} onClick={() => fill()}><Glyph id="bottle" size={13} />{tl(lang, '全部補滿（從後場）', '全部補充（バックから）', 'Fill all (from the back)')}</button>
-        <button type="button" className="tally-restock" disabled={!short.length || cash < shortCost}
+        <button type="button" className="tally-restock" disabled={!short.length || budget < shortCost}
           onClick={() => { for (const id of short) buy(id) }}>
           <Glyph id="cart" size={13} />{tl(lang, `缺的各訂一箱`, `足りない分を各1ケース`, `A case of each that's short`)}{short.length ? <> <b className="money">{shortCost.toLocaleString()}</b></> : null}
         </button>

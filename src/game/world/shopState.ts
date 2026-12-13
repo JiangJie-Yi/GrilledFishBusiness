@@ -61,6 +61,8 @@ export const PREP_CREW = keep(import.meta.hot, 'PREP_CREW', { day: -1, at: new M
  * shop open (hired, or the rota changed), and when each comes in (the game's minutes from day 0; game/staff/handover's comingLater, App's):
  * with no time of their own they were unseen till the shop opened, and stood at their place at once if it was open */
 export const LATE_IN = keep(import.meta.hot, 'LATE_IN', new Map<string, number>())
+/** (item 1645, game/staff/nightOff) the business day the owner called off, the shop unable to open: those in for it sent home, none in again */
+export const NIGHT_OFF = keep(import.meta.hot, 'NIGHT_OFF', { day: -1 })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __prepCrew: PREP_CREW, __lateIn: LATE_IN })
 /** (item 1117) how long past their time someone's taken to have come in while the time was skipped over (the next working day's button):
  * there at their place, not walking in all together from the door */
