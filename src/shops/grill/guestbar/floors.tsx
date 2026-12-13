@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { StaticBatch, mergeByMaterial } from '@/scene/render/StaticBatch'
 import { FloorPiece } from '@/scene/props/FloorPiece'
 import { inkModel } from '@/scene/render/inkHull'
-import { WC_W, WC_ROOM, kitchenOf, kitchenGatesOf, FLOOR_FAR, FLOOR_NEAR, GENKAN, storeOf, STORE, toiletsOf, roomOf, RICE_MAT, WALL_OUT, farOf, type Counter } from '@/shops/grill/bar'
+import { WC_W, WC_ROOM, kitchenOf, kitchenGatesOf, FLOOR_FAR, FLOOR_NEAR, GENKAN, storeOf, STORE, toiletsOf, roomOf, RICE_MAT, WALL_OUT, farOf, doorAt, DOOR_LANE, type Counter } from '@/shops/grill/bar'
 import { WC_BACK_LINE } from '@/shops/grill/dining/wc'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { setShell } from '@/shops/grill/edit'
@@ -766,7 +766,9 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
   // cm off the plinth's face, nothing a cat fits through behind it; between its boards under the iron stays (0.3 up) 0.27 across); the
   // stone lantern's base from 0.375 short of the steps' end to 4.6 cm short of it, 0.136 to 0.465 out (4 cm off the plinth: nothing behind
   // it either); the bamboo's pot from 0.118 past the steps' other end to 0.365, 0.05 to 0.343 out. Moved in the shop's editor, these want
-  // measuring again)
+  // measuring again). Only the end away from where the customers go up and down the steps (`doorWay`: the middle of the sliding door's open
+  // way, bar's DOOR_LANE.x in the doorway's frame, taken into this one: 1.30 with the door slid open on its north side, the steps' right half
+  // from the street; 0.72 on its south side, item 1664's)
   // (item 1548: the bed and the earth's square as the ground lays them (guestbar/ground's streetGround): the bed on past the door's bamboo's
   // pot, the pot on the gravel; the earth as far past the curb or the plinth on every side. The side strip's line on the pot's side kept
   // past the bed's curb at that end (it was past the pot, standing on the earth there))
@@ -782,7 +784,7 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
     const drawn = [dumpAt[0] + (1 - d.scale) * d.mid[0], dumpAt[1], dumpAt[2] + (1 - d.scale) * d.mid[1]] as const
     const street: CatStreet = { laneZ: (curbZ + edgeZ) / 2, curbZ, sideX: [x0 + 0.13, Math.max(x1 - 0.13, gravel[2] + P.curbW + 0.07)], backZ: a1 - 1.0, round: 0.2,
       door: [-gl, -l0], bins: [dumpX0, dumpX1], sniffZ: Math.max(curbZ + 0.1, dumpFront + 0.19),
-      lid: lidAt(d.lid, drawn, d.scale), front: a1 }
+      lid: lidAt(d.lid, drawn, d.scale), front: a1, doorWay: doorAt(counters, DOOR_LANE.x, 0).sub(c.at).dot(new THREE.Vector3(c.along.z, 0, -c.along.x).normalize()) }
     const { gTop, rise } = genkanLevels(D, baseDrop), k = RECYCLE_CART
     const steps: CatSteps = { x: [-gl + 0.002, -l0 - 0.002], back: a1 + 0.0135, mid: a1 + STEP_GO, foot: a1 + 2 * STEP_GO,
       top: [gTop - rise, gTop - 2 * rise], ground: GRAVEL_Y }
@@ -796,7 +798,7 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
     // the bamboo's pot)
     const bed: CatBed = { x: [gravel[0], gravel[2]], z0: curbZ - P.curbW, z1: curbZ, curb: P.curbTop, gravel: GRAVEL_Y }
     return { catStreet: street, catStone: stone, catBed: bed }
-  }, [footprint, a1, gl, l0, dumpAt, cartAt, D, baseDrop])
+  }, [footprint, a1, gl, l0, dumpAt, cartAt, D, baseDrop, counters, c])
   // (the kitchen's cut out of the boards: it lies lower, KitchenPit)
   const piece = (al: [number, number], ly: [number, number], k: string) => minus(al, ly, kitchen).map(([a, l], i) => (
     <FloorPiece key={`${k}${i}`} w={l[1] - l[0]} l={a[1] - a[0]} position={[-(l[0] + l[1]) / 2, 0.004, (a[0] + a[1]) / 2]} />

@@ -11,12 +11,14 @@
  * the eave (planRainVisit). Once it's over (a while dry: catWet, DRY_S) it gets up, looks round and comes out slowly, on its way; with no
  * end to it, it's had enough after a while and hurries on through it (shelterNext).
  * (Item 1615, the owner's 「貓咪躲雨應該是跑到階梯上，然後它應該是沿著邊邊走。」, item 1281 said again: sat on the gravel before the steps,
- * the rain's rings all round it, it didn't look kept out of anything) Its dry spot is up on the way in's upper step now, at its end by the
- * stone lantern, sat along it (dryWays, wayToShelter): from the bins' end in off the street past the recycling cart, along the building's
- * foot, under the menu board between its legs (its back foot stands too near the foot to go behind it), round the stone lantern's front
- * (its base is against the steps' end and the building's foot: nothing behind it) and up onto the step in a leap from the gravel, both steps
- * at once, landing along it. A cat from the door's end has the step's other end, by the bamboo's pot, the same way round. The rain over, it
- * turns out to the step's edge (its rump kept off the riser behind) and jumps down onto the gravel, on its way (wayFromShelter).
+ * the rain's rings all round it, it didn't look kept out of anything) Its dry spot is up on the way in's upper step now, sat along it at
+ * its end away from the customers' way in and out (before the door's shut leaves: dryWays, wayToShelter). At its end by the stone lantern,
+ * from the bins' end in off the street past the recycling cart, along the building's foot, under the menu board between its legs (its back
+ * foot stands too near the foot to go behind it), round the stone lantern's front (its base is against the steps' end and the building's
+ * foot: nothing behind it) and up onto the step in a leap from the gravel, both steps at once, landing along it; at its other end, by the
+ * bamboo's pot, from the door's end the same way round. One from the other end comes along the street, across the customers' way out there,
+ * and straight in. The rain over, it turns out to the step's edge (its rump kept off the riser behind) and jumps down onto the gravel, on
+ * its way (wayFromShelter).
  * (Item 1367, the owner's 「貓咪走路太呆版有時候會跑、跳或是跳上垃圾桶上」「玩耍或是在地上打滾給老闆摸」) And now and then livelier
  * (game/world/catPlay): up onto the dumpster's lids instead of a sniff at them, sat up there a while looking out over the street, and down
  * again ('perch'); a leaf blown along the earth played with ('play'), or a roll on its back in the dust ('roll'), in place of a groom or
@@ -41,10 +43,12 @@ export type CatStopKind = 'sniff' | 'sit' | 'groom' | 'look' | 'beg' | 'fight' |
  * (`round`); the door's way across the strip (`door`, where people cross); the dumpster's stretch along the front (`bins`) and where a cat
  * stands to sniff at it (`sniffZ`: its nose at the dumpster's front, its feet on the earth past the curb); (item 1615) the way in's steps
  * (`steps`) and the dry spots up on them it sits out the rain on, with the ways there (`dry`: dryWays; none, it has nowhere to keep dry
- * before the shop); (item 1367) the dumpster's lids, as it jumps up onto them (`lid`: none, it never does)
+ * before the shop), and where along the front the customers go in and out at the door (`doorWay`: the middle of its open way, the leaves
+ * slid over to the other side; none, the door's middle); (item 1367) the dumpster's lids, as it jumps up onto them (`lid`: none, it never
+ * does)
  */
 export type CatStreet = { laneZ: number; curbZ: number; sideX: [number, number]; backZ: number; round: number; door: [number, number]
-  bins: [number, number]; sniffZ: number; steps?: CatSteps | null; dry?: CatDry[] | null; lid?: CatLid | null
+  bins: [number, number]; sniffZ: number; steps?: CatSteps | null; dry?: CatDry[] | null; doorWay?: number; lid?: CatLid | null
   /** (item 1465) the building's front (its z): who's listening behind it hears the street through the wall */
   front?: number }
 /** a stop on its way: what it does, where along the front (x), for how long (s of the game's pace) */
@@ -390,7 +394,9 @@ function joinWays(...ws: CatWay[]): CatWay {
  * (both at once); it can come in to it from the front's line there too, and at the board's near mouth (not round the lantern's corner: run
  * straight in to it, its nose went into the lantern as it turned). At the step's other end by the bamboo's pot, sat facing back along it, the
  * way there from the door's end: in off the front's line along the bed's end, round before the pot's front to before the steps' end, and up;
- * or straight in to there */
+ * or straight in to there. Only the one of them away from the customers' way in and out (`st.doorWay`: the farther from it, before the
+ * door's shut leaves; both, as far from either or none given): a cat from the other end comes along the front's line, across their way out
+ * there, and in to it from there */
 export function dryWays(st: CatStreet, sp: CatSteps, fr: CatFront): CatDry[] {
   const b = fr.board, L = fr.lantern, P = fr.pot, wz = fr.wall + WALL_OFF
   const take = (f: 1 | -1) => ({ x: (f === 1 ? sp.x[0] : sp.x[1]) + f * TAKE_IN, z: sp.foot + TAKE_OUT })
@@ -415,8 +421,15 @@ export function dryWays(st: CatStreet, sp: CatSteps, fr: CatFront): CatDry[] {
     return { x: px - POT_ROUND + POT_ROUND * Math.cos(t), z: t1.z + POT_ROUND - POT_ROUND * Math.sin(t) }
   })
   const far: CatPoint[] = [{ x: px, z: st.laneZ }, ...arc, t1]
-  return [{ face: 1, way: near, cut: [0, near.length - 4, near.length - 1], sit: sit(1) },
+  const ways: CatDry[] = [{ face: 1, way: near, cut: [0, near.length - 4, near.length - 1], sit: sit(1) },
     { face: -1, way: far, cut: [0, far.length - 1], sit: sit(-1) }]
+  // (with item 1664, the door slid open on its other side and the customers up and down the steps' other half: the owner's ringed spot, the
+  // upper step's end by the lantern, was the one before the shut leaves, clear of them; sat at the end they go up by, it'd be sent off
+  // into the rain by every one that came)
+  const way = st.doorWay
+  if (way === undefined) return ways
+  const off = (d: CatDry) => Math.abs(d.sit.x - way), most = Math.max(...ways.map(off))
+  return ways.filter((d) => off(d) > most - 1e-6)
 }
 /** (item 1615) the way to a dry spot from where it leaves the front's line: over the ground to where it springs, the leap up onto the step,
  * along it to where it sits; its length to each of its points and to the spot (`sitAt`) */
@@ -566,9 +579,9 @@ export function rainCover(st: CatStreet, p: CatPoint, yaw?: number): CatWay & { 
   return best!
 }
 /** (item 1281) one that comes by while it's raining: which cat, where it comes in and goes out (as any visit), no stops on the way: in along
- * its side strip and on along the front, straight to a dry spot (item 1615: the one at its own end of the steps, along the building's foot
- * from the bins' end); with none, on past and out, or back; its way (and the hops on it), whether it's to a dry spot, and which way it sits
- * facing there */
+ * its side strip and on along the front, straight to a dry spot (item 1615: the one at the steps' end away from the customers' way, along
+ * the building's foot from its own end of the front; from the other end, along the front's line across their way and in from there); with
+ * none, on past and out, or back; its way (and the hops on it), whether it's to a dry spot, and which way it sits facing there */
 export function planRainVisit(rnd: () => number, st: CatStreet): CatWay & { v: CatVisit; under: boolean; face: 1 | -1 } {
   const { coat, from, to } = planCatVisit(rnd, st)
   const k = from === 0 ? 1 : -1

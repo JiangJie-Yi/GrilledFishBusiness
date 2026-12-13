@@ -167,7 +167,11 @@ const STEPS: CatSteps = { x: [0.422, 1.655], back: 3.729, mid: 3.9255, foot: 4.1
  * 0.12 on), the menu board (an A-frame), the stone lantern's base, the bamboo's pot */
 const FRONT: CatFront = { wall: 3.8155, from: -2.198, board: { x: -0.4676, z: 4.172, turn: 0.35, feet: [0.219, 0.216], foot: 0.022 },
   lantern: { x: [0.045, 0.374], z: [3.851, 4.18] }, pot: { x: [1.775, 2.022], z: [3.7655, 4.0585] } }
-/** the street with its dry spots up on the steps, as the shop has it */
+/** (with item 1664) where the customers go up and down the steps: the middle of the sliding door's open way (bar's DOOR_LANE.x in the
+ * doorway's frame, in the floor's: guestbar/floors' doorWay), half its open way across (its two leaves' open way 0.56, item 415): slid open on
+ * its north side (DOOR_LANE.x 0.149, the steps' right half from the street), on its south side (item 1664's, -0.431, the left half) */
+const DOOR_N = 1.3014, DOOR_S = 0.7214, OPEN_HALF = 0.28
+/** the street with its dry spots up on the steps, as the shop has it (both ends: the customers up the steps' middle) */
 const WET: CatStreet = { ...SHOP, steps: STEPS }
 WET.dry = dryWays(WET, STEPS, FRONT)
 const NEAR = WET.dry.find((d) => d.face === 1)!, FAR = WET.dry.find((d) => d.face === -1)!
@@ -430,7 +434,7 @@ feature('貓咪躲雨跑到階梯上，沿著邊邊走（第 1615 項）', () =>
         expect(Math.abs(y)).toBeLessThan(Math.PI / 2)
       }
     })
-    and('從垃圾桶那頭來的坐左端，從門那頭來的坐右端', () => {
+    and('客人從石階正中間進出時（兩端一樣遠），從垃圾桶那頭來的坐左端，從門那頭來的坐右端', () => {
       const r = seeded(1615)
       for (let i = 0; i < 100; i++) {
         const w = planRainVisit(r, WET)
@@ -670,6 +674,52 @@ feature('貓咪躲雨跑到階梯上，沿著邊邊走（第 1615 項）', () =>
           for (const q of onGround(w)) expect(clears(q)).toBe(true)
           expect(w.pts[w.pts.length - 1]).toEqual({ x: SHOP.sideX[side], z: SHOP.backZ })
         }
+      }
+    })
+  })
+  scenario('貓躲雨的那一端不在客人進出的走道上：拉門開在哪一邊，就躲另一端（第 1664 項拉門改開南邊）', ({ given, then, and }) => {
+    given('拉門往北開（客人走石階右半邊）與往南開（客人走左半邊）的店面', (w) => {
+      w.shops = ([[DOOR_N, 1], [DOOR_S, -1]] as const).map(([way, face]) => {
+        const st: CatStreet = { ...SHOP, steps: STEPS, doorWay: way }
+        st.dry = dryWays(st, STEPS, FRONT)
+        return { st, way, face }
+      })
+    })
+    then('只躲離客人走道遠的那一端：往北開躲左端（石燈籠那端，店主圈的那裡），往南開躲右端（竹子的盆那端），都在最上面一階', (w) => {
+      for (const { st, face } of w.shops) {
+        expect(st.dry!.map((d: { face: number }) => d.face)).toEqual([face])
+        expect(st.dry![0].sit).toEqual((face === 1 ? NEAR : FAR).sit)
+        expect(stepTop(STEPS, st.dry![0].sit.x, st.dry![0].sit.z)).toBe(STEPS.top[0])
+      }
+    })
+    and('坐的地方離客人走道 SHELTER_NEAR 以上：客人沿著拉門開著的兩邊、中間從路上走上石階到門口，牠都不跑', (w) => {
+      for (const { st, way } of w.shops) {
+        const d = st.dry![0], dir = { x: Math.sin(shelterYaw(d.face)), z: Math.cos(shelterYaw(d.face)) }
+        expect(Math.abs(d.sit.x - way) - OPEN_HALF).toBeGreaterThan(SHELTER_NEAR)
+        for (const x of [way - OPEN_HALF, way, way + OPEN_HALF]) for (const p of walked([{ x, z: SHOP.laneZ }, { x, z: STEPS.back }]))
+          expect(catYield(d.sit, dir, [p], SHELTER_NEAR)).not.toBe('run')
+      }
+    })
+    and('兩頭來的貓都躲那一端，雨停了從那裡出去；從路上轉進碎石地以後（石階上也是）都離客人走道 SHELTER_NEAR 以上，只在路上橫過客人走的路', (w) => {
+      for (const { st, way, face } of w.shops) {
+        const clear = (wy: CatWay) => { for (const p of walked(wy.pts)) if (p.z < SHOP.curbZ) expect(Math.abs(p.x - way) - OPEN_HALF).toBeGreaterThan(SHELTER_NEAR) }
+        const r = seeded(1664), from = new Set<number>()
+        for (let i = 0; i < 60; i++) {
+          const v = planRainVisit(r, st)
+          expect(v.under).toBe(true)
+          expect(v.face).toBe(face)
+          expect(v.pts[v.pts.length - 1]).toEqual(st.dry![0].sit)
+          clear(v)
+          from.add(v.v.from)
+        }
+        expect([...from].sort()).toEqual([0, 1])
+        for (const x of [-1.6, -0.9, -0.3, 0.3, 0.8, 1.2, 1.6]) {
+          const c = rainCover(st, { x, z: SHOP.laneZ })
+          if (c.under) expect(c.pts[c.pts.length - 1]).toEqual(st.dry![0].sit)
+          clear(c)
+        }
+        clear(wayFromShelter(st, face))
+        for (const side of [0, 1] as const) clear(wayOff(st, st.dry![0].sit, side, shelterYaw(face)))
       }
     })
   })
