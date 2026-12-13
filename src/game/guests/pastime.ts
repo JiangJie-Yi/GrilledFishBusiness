@@ -32,6 +32,9 @@ export const CARRIES: Record<GuestKind, readonly (readonly [Reading, number])[]>
   uncle: [['paper', 0.75]],
   grandpa: [['paper', 0.75], ['book', 0.15]],
   grandma: [['book', 0.4]],
+  // (item 1567: the Taiwanese grandmother: nothing to read (her phone's what she has out: the papers are the working men's and the old
+  // gentleman's, item 1332))
+  ama: [],
   yukataLady: [['book', 0.3]],
   foreignTourist: [['book', 0.65]],
   gyaru: [],
@@ -61,6 +64,9 @@ export const PASTIMES: Record<GuestKind, PastimeWeights> = {
   uncle: W(2, 1, 2, 3),
   grandpa: W(3, 0, 2, 3),
   grandma: W(4, 0, 2, 2),
+  // (item 1567: the Taiwanese grandmother on her phone a good while (the family's LINE, its good-morning pictures), looking round, her chin
+  // in her hand)
+  ama: W(3, 2.5, 2, 0),
   yukataLady: W(3, 1.5, 1, 2),
   foreignTourist: W(3, 2.5, 0.5, 3),
   gyaru: W(1, 4, 1, 0),

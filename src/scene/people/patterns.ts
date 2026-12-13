@@ -157,3 +157,67 @@ export function cloth(p: Pattern, base: string, repeat: [number, number]): THREE
   }
   return t
 }
+
+/**
+ * (item 1567) The Taiwanese grandmother's set perm's tight curls, for her hair's shell (scene/people/FolkFigure paints it as it does the
+ * shawl's knit, over her hair's own colour): grey, white on the curls' tops down to dark between them, a picture baked from their height.
+ * Each curl a little coil (a round lump, a groove winding round it), sixteen to a tile that repeats with no seam (four across, as
+ * blender/folk.py's CURL_TILE lays it on her hair: a curl about 0.05 across), scattered about their squares, some bigger; lit from above to
+ * one side, the dark down between them as deep as they're close. Made once.
+ */
+export function curls(): THREE.Texture | null {
+  if (typeof document === 'undefined') return null
+  let t = cache.get('curls')
+  if (!t) {
+    const S = 128, N = 4
+    let a = 1567
+    const rnd = () => {
+      a = (a + 0x6d2b79f5) | 0
+      let x = Math.imul(a ^ (a >>> 15), 1 | a)
+      x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x
+      return ((x ^ (x >>> 14)) >>> 0) / 4294967296
+    }
+    const pts: { x: number; y: number; r: number; turn: number }[] = []
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) pts.push({ x: (i + 0.1 + 0.8 * rnd()) / N, y: (j + 0.1 + 0.8 * rnd()) / N, r: (0.6 + 0.2 * rnd()) / N, turn: rnd() * Math.PI * 2 })
+    // (each pixel's height: the nearest curl's lump with its groove; and how near the next one is, for the dark between)
+    const h = new Float32Array(S * S), gap = new Float32Array(S * S)
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const u = (x + 0.5) / S, v = (y + 0.5) / S
+      let d1 = 9, d2 = 9, near = pts[0], dx1 = 0, dy1 = 0
+      for (const p of pts) {
+        let dx = u - p.x, dy = v - p.y
+        dx -= Math.round(dx); dy -= Math.round(dy)
+        const d = Math.hypot(dx, dy) / p.r
+        if (d < d1) { d2 = d1; d1 = d; near = p; dx1 = dx; dy1 = dy } else if (d < d2) d2 = d
+      }
+      const dome = Math.sqrt(Math.max(0, 1 - d1 * d1))
+      const groove = 0.5 + 0.5 * Math.cos(Math.atan2(dy1, dx1) + near.turn + d1 * Math.PI * 3)
+      h[y * S + x] = dome * (1 - 0.3 * groove * dome)
+      gap[y * S + x] = Math.min(1, (d2 - d1) / 0.35)
+    }
+    const c = document.createElement('canvas')
+    c.width = c.height = S
+    const g = c.getContext('2d')!
+    const img = g.createImageData(S, S)
+    // (lit from above and to the left, the lump's own shade; the hollows between dark)
+    const lx = -0.45, ly = -0.55, lz = 0.7, ln = Math.hypot(lx, ly, lz)
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const at = (xx: number, yy: number) => h[((yy + S) % S) * S + ((xx + S) % S)]
+      const gx = (at(x + 1, y) - at(x - 1, y)) * S * 0.035, gy = (at(x, y + 1) - at(x, y - 1)) * S * 0.035
+      const nl = Math.hypot(gx, gy, 1)
+      const lit = Math.max(0, (-gx * lx - gy * ly + lz) / (nl * ln))
+      const k = y * S + x
+      const shade = (0.55 + 0.45 * lit) * (0.62 + 0.38 * h[k]) * (0.6 + 0.4 * Math.sqrt(gap[k]))
+      const val = Math.round(255 * Math.min(1, Math.max(0.5, 0.42 + 0.62 * shade)))
+      img.data[k * 4] = img.data[k * 4 + 1] = img.data[k * 4 + 2] = val
+      img.data[k * 4 + 3] = 255
+    }
+    g.putImageData(img, 0, 0)
+    t = new THREE.CanvasTexture(c)
+    t.colorSpace = THREE.SRGBColorSpace
+    t.wrapS = t.wrapT = THREE.RepeatWrapping
+    t.anisotropy = 4
+    cache.set('curls', t)
+  }
+  return t
+}

@@ -2,17 +2,19 @@
 // through the shop's hours, and rests with it shut; and the nights he's worn out, he doesn't make it up the stair: he lays a futon down on
 // the shop's floor at its foot, by the staff's door, and sleeps there till he's rested (or he's wanted: the shop opening, his fire), then
 // folds it away. Pure: the 3D (Boss, the futon) and the page (App's ticking, the office's bar) take it from here.
+import { FATIGUE } from '@/data/fatigue'
 import { IDLE_TIRE, LATE_TIRE, TIRED_AT, restPerHour, tirePerHour } from '@/data/staff'
 import { OFF_TOTAL } from './layFromHead'
 
-/** his own stamina, on his staff's scale: a cook used to long nights (tirePerHour: 8.4 fatigue an hour at it) */
-export const BOSS_STAMINA = 80
+// (item 1624: his four numbers are data/fatigue's `boss` now, with the rest of fatigue's)
+/** his own stamina, on his staff's scale: a cook used to long nights (tirePerHour: 5.2 fatigue an hour at it; 8.4 before item 1624) */
+export const BOSS_STAMINA = FATIGUE.boss.stamina
 /** how tired he is (fatigue, 0..100) as the shop's shut, from which he lays his futon down on the shop's floor instead of going up */
-export const FUTON_AT = 70
+export const FUTON_AT = FATIGUE.boss.futonAt
 /** asleep on it, the fatigue he sheds an hour (the game's): more than resting awake (restPerHour, 12) */
-export const FUTON_REST = 16
+export const FUTON_REST = FATIGUE.boss.futonRest
 /** rested enough to get up off it of his own accord */
-export const WAKE_AT = 20
+export const WAKE_AT = FATIGUE.boss.wakeAt
 
 /** his fatigue after `hours` (the game's) at his fire with the shop open: busy (something on the fire, someone waiting for it) at his full
  * rate, standing by at a fifth of it (as his staff do, data/staff's IDLE_TIRE), faster in the deep night (LATE_TIRE) */

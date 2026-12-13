@@ -87,6 +87,7 @@
 .ofc-role.is-server { --role: #5a7a9a; }
 .ofc-role.is-cashier { --role: #7aa070; }
 .ofc-role.is-stock { --role: #a08a5c; }
+.ofc-role.is-manager { --role: #8a6aa0; }
 .ofc-person,
 .ofc-person.is-hired {
   background: rgba(255, 255, 255, 0.78);
