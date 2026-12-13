@@ -35,7 +35,8 @@ const SEAT_BEND = 0.15, WAIST_BEND = 0.55, SAT_TIP = 0.07, SEAT_ROUND = 0.57, SE
 const FIG_BODY = new WeakMap<THREE.Object3D, THREE.Object3D>()
 import { LATE_IN, SHOP, clockIn, comeInNow, idleTick, paceOfStaff } from '@/game/world/shopState'
 import { aisleCornerOf, aisleOf, FIGURES, STAFF_DOOR_HOLD, CUBBY_HELD, CUBBY_OPEN, KITCHEN_ROUTE, PLATER_OUT, HELPER_OUT, FETCHER, RICE, ONIGIRI_TRAY, staffWayOut, doorOutOf, alongPath, pathLength, KITCHEN_FOLK, BAR_GATES, gateOf, GRILL_COUNTERS, GRILL_SCALE, LAY } from '@/shops/grill/bar'
-import { CHEF_SCALE, DAIS_LEVELS, fromBar, toBar, floorAt } from './kitchen'
+import { CHEF_AT, CHEF_SCALE, DAIS_LEVELS, NOTCH_STEP, fromBar, toBar, floorAt } from './kitchen'
+import { TORCH } from '@/shops/grill/kitchen/torchJob'
 import { wayLevel } from '@/game/world/daisEdge'
 import { CHEF_TRIP, CUBBY_REACH, cubbyPull, counterStand, prepOf, takeOf, inHandFrom, freezerLid, freezerGrip, freezerWay, freezerHold, FZ_CLEAR_WALK, storeSpot, SACK_MOUTH, SACK_ACROSS, SACK_HAND_GAP, SACK_BEND, SACK_HANDS, SACK_LIFT_AT, SACK_CLEAR_WALK, ARRIVE_TURN, sackLift, chefWay, SIT_S, SIT_HOP } from './crew'
 
@@ -43,6 +44,10 @@ import { CHEF_TRIP, CUBBY_REACH, cubbyPull, counterStand, prepOf, takeOf, inHand
  * behind its pane); drawn in turn with its pane from this far before it (the door's units), and wholly through it from this far behind (their
  * front's 0.3 to 0.38 of it out before their middle coming down, tests/e2e/_stairsize.mjs outside git, and a margin) */
 const ON_STAIR = { y: 0, back: 0 }
+/** (item 1562) the second cook at the torch: the owner's place in the notch, up on its step (where he's to stand just now, kitchen/torch's
+ * TORCH.stand, along it from there); and scratch for where that is and what he's turned to */
+const TORCH_STAND = CHEF_AT.clone().setY(CHEF_AT.y + NOTCH_STEP.h)
+const TORCH_TO = new THREE.Vector3(), TORCH_FACE = new THREE.Vector3()
 const CREW_STAIR_NEAR = 1, CREW_STAIR_DEEP = 0.45
 /** (item 1212) the second cook's hands taking something out of the freezer (the world): the one on the lid's edge, the one reaching in; and
  * the two as his figure's job has them (StaffFigure's handsAt), each to the hand on its side as he got there (handsKeep) */
@@ -209,6 +214,51 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, off = f
     sat.current = 0
     return false
   }
+  /**
+   * (item 1562) the cassette torch his (kitchen/torch: the shop busy, the fire slow to catch, the owner away from it): over from his board to
+   * the owner's place at the fire, round what's on the kitchen's floor as he goes for an order; there, stood on its step turned to what he's at
+   * (the torch where it lies, the coals), his hands on it as kitchen/torch has them; done, back to his board. Whether he's at it
+   */
+  const torchWay = useRef<{ way: THREE.Vector3[]; len: number; gone: number } | null>(null)
+  const torchTrip = (o: THREE.Group, dt: number) => {
+    const P = TORCH
+    if (P.leg === 'go' || P.leg === 'back') {
+      if (!torchWay.current) {
+        // (over to where he's to take it up; back to his board from where he's put it back)
+        const to = P.leg === 'go' && o.parent ? o.parent.worldToLocal(TORCH_TO.copy(P.stand)).setY(TORCH_STAND.y) : o.position.clone()
+        const w = P.leg === 'go' ? chefWay(at, to) : chefWay(at, to).reverse()
+        w[0] = o.position.clone()
+        torchWay.current = { way: w, len: pathLength(w), gone: 0 }
+      }
+      const w = torchWay.current
+      w.gone = Math.min(w.len, w.gone + dt * CHEF_PACE * paceOfStaff(id))
+      const { p, dir } = alongPath(w.way, w.gone)
+      o.position.copy(p)
+      // (the last of the way turned already to what's next: the fire going, his board coming back)
+      const fire = Math.atan2(-TORCH_STAND.x, -TORCH_STAND.z)
+      const want = w.len - w.gone < ARRIVE_TURN ? (P.leg === 'go' ? fire : yaw) : dir.x || dir.z ? Math.atan2(dir.x, dir.z) : o.rotation.y
+      o.rotation.y = turnToward(o.rotation.y, want, dt)
+      if (w.gone >= w.len) {
+        torchWay.current = null
+        if (P.leg === 'go') { P.leg = 'use'; P.t = 0; P.body = o }
+        else { P.who = null; P.leg = 'use'; P.body = null; o.position.copy(at); return false }
+      }
+      return true
+    }
+    P.body = o
+    if (o.parent) {
+      // (stepped over to where he's to stand, at a step's pace at most (as Boss is), turned to what he's at)
+      const to = o.parent.worldToLocal(TORCH_TO.copy(P.stand))
+      const dx = to.x - o.position.x, dz = to.z - o.position.z, d = Math.hypot(dx, dz)
+      if (d > 1e-4) { const go = Math.min(d, d * Math.min(1, dt * 8), dt * 1.4); o.position.x += (dx / d) * go; o.position.z += (dz / d) * go }
+      o.position.y = TORCH_STAND.y
+      const f = o.parent.worldToLocal(TORCH_FACE.copy(P.face))
+      o.rotation.y = turnToward(o.rotation.y, Math.atan2(f.x - o.position.x, f.z - o.position.z), dt)
+    }
+    o.userData.handsAt = P.hands
+    o.userData.lean = P.lean
+    return true
+  }
   /** the second cook's round (fetcher): walking to a store or back, taking it out there, preparing and skewering it at the board, his
    * place; whether he's away (what's on the fire, and off it, is the owner's: Boss.tsx) */
   const walkTrip = (o: THREE.Group, dt: number) => {
@@ -217,7 +267,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, off = f
     FETCHER.id = id
     FETCHER.busy = T.phase !== 'idle'
     // (at the board with nothing to fetch or prepare, and not out plating either: for how he tires (data/staff's activityOf))
-    idleTick(id, T.phase === 'idle' && PLATER_OUT.id !== id && HELPER_OUT.id !== id && !SHOP.leaving, dt)
+    idleTick(id, T.phase === 'idle' && PLATER_OUT.id !== id && HELPER_OUT.id !== id && TORCH.who !== 'second' && !SHOP.leaving, dt)
     o.userData.fetcher = true
     o.userData.lean = 0
     o.userData.handsAt = undefined
@@ -233,6 +283,11 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, off = f
     const pierced = performance.now() - T.pierceAt
     o.userData.pierce = T.phase === 'prepping' && pierced < 600 ? pierced / 600 : undefined
     o.userData.fanNow = false
+    // (item 1562: at the torch, or on his way to it or back; let into the owner's notch by the hearth's guard meanwhile, as the owner is (as
+    // one of the rest he was put back out of it, past the table's end))
+    FIGURES.set(o, TORCH.who === 'second' ? 'owner' : role === 'sous' ? 'sous' : 'other')
+    if (TORCH.who === 'second') { FETCHER.busy = true; if (torchTrip(o, dt)) return true }
+    else torchWay.current = null
     // (what he carries where his hands hold it: before him as carried, or, lifting it out of a sack, between his hands (sackLift))
     const hand = () => {
       o.updateMatrixWorld()
