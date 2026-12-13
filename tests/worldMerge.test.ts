@@ -3,7 +3,7 @@
 // comes and goes waiting twice as long each time before it's put back; and when it's all made again whole (items 598, 1570)
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { HOME_LOOKS, STILL_ADDED, asDrawn, mergeAway, mergeState, positionsOnGpu, putBack, remakeWhole, takeOut, type WorldSpan } from '@/scene/render/worldMerge'
+import { HOME_LOOKS, OUT_NOW, STILL_ADDED, asDrawn, lift, mergeAway, mergeState, positionsOnGpu, putBack, remakeWhole, takeOut, type WorldSpan } from '@/scene/render/worldMerge'
 
 /** a triangle at x 2, merged away into a merge of its own (its stretch the merge's three points) */
 function merged() {
@@ -135,6 +135,36 @@ describe('the room merge', () => {
   })
 })
 
+describe("the room's merge's pieces let out, for the sun's shadow map (item 1626)", () => {
+  it('lists one taken out, or lifted out for the pointer\'s glow, for the shadow pacer to judge at once', () => {
+    OUT_NOW.length = 0
+    const a = merged(), b = merged()
+    takeOut(a.m)
+    lift(b.m, true)
+    expect(OUT_NOW).toEqual([a.m, b.m])
+    OUT_NOW.length = 0
+  })
+  it('keeps none taken back into the merge before the pacer read it', () => {
+    OUT_NOW.length = 0
+    const a = merged(), b = merged(), c = merged()
+    takeOut(a.m)
+    lift(b.m, true)
+    takeOut(c.m)
+    // (the glow gone: drawn by the merge again)
+    lift(b.m, false)
+    expect(OUT_NOW).toEqual([a.m, c.m])
+    // (back where it was merged)
+    putBack(a.m)
+    expect(OUT_NOW).toEqual([c.m])
+    OUT_NOW.length = 0
+  })
+  it('keeps no more than a few hundred should nothing read the list', () => {
+    OUT_NOW.length = 0
+    for (let i = 0; i < 300; i++) takeOut(merged().m)
+    expect(OUT_NOW.length).toBe(256)
+    OUT_NOW.length = 0
+  })
+})
 describe("the room's merge made again whole", () => {
   it('running, only once what was added since is half of what it was made with', () => {
     expect(remakeWhole(93, 188, 0, 1000, false)).toBe(false)

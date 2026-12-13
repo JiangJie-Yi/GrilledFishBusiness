@@ -79,6 +79,9 @@ type Props = {
   /** each food's lots, as bought (game/lots): the card shows how many portions are at each freshness */
   lots?: Record<string, Lot[]>
   cash: number
+  /** (item 1645) what may be spent on stock, past nought on the suppliers' credit (game/money/economy's stockBudget): the tabs' buttons go
+   * by it, the cash shown at the top as it is */
+  budget?: number
   /** what one costs to buy in (a food's portion, a seasoning's dose) */
   unitCost: (id: string) => number
   /** researching at the grill: a click on a food takes one out to try, a right-click puts one back */
@@ -113,6 +116,8 @@ type Props = {
  */
 export function StockPanel(p: Props) {
   const { lang, tab, onTab, cash, onClose } = p
+  // (item 1645: the tabs' buttons by what may be spent on stock, on credit past nought)
+  const buyP = p.budget === undefined ? p : { ...p, cash: p.budget }
   // (the crate and the sack move while it's open: the fire, the chef)
   const [, tick] = useState(0)
   useEffect(() => {
@@ -193,7 +198,7 @@ export function StockPanel(p: Props) {
             )
           })}
         </nav>
-        {tab === 'drinks' ? <DrinkStockBody lang={lang} /> : tab === 'supplies' ? <Supplies {...p} /> : tab === 'tableware' ? <Tableware lang={lang} /> : <Foods {...p} zone={tab} foods={foods} />}
+        {tab === 'drinks' ? <DrinkStockBody lang={lang} /> : tab === 'supplies' ? <Supplies {...buyP} /> : tab === 'tableware' ? <Tableware lang={lang} /> : <Foods {...buyP} zone={tab} foods={foods} />}
       </section>
     </>,
     document.body,
