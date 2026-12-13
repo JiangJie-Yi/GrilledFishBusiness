@@ -98,9 +98,27 @@ export const STAFF_WOKE: Record<'boss' | 'click' | 'call' | 'noise' | 'mate' | '
     en: ['...Phew, nearly nodded off.', 'No, no, stay awake.'],
   },
 }
-/** the colleague who nudged one awake */
+/** the colleague who nudged one awake (item 1613: as their hand shakes them) */
 export const STAFF_NUDGE: Pool = {
   zh: ['喂，醒醒啦！', '別睡啦，老闆會看到！'],
   ja: ['おい、起きろって！', '寝るなよ、店長に見つかるぞ！'],
   en: ['Oi, wake up!', "No napping, the boss'll see!"],
+}
+/** (item 1613) a colleague who sees one asleep and can't get over to them (sat at the till, a long way round, the orders pressing): a call */
+export const STAFF_CALL_OVER: Pool = {
+  zh: ['喂！別睡了！', '欸，醒醒！客人在看喔！'],
+  ja: ['おーい！寝るなー！', 'おい、起きろ！お客さんが見てるぞ！'],
+  en: ['Hey! No sleeping!', 'Oi, wake up! The customers can see!'],
+}
+/** (item 1613) one shaken or called awake by a colleague, sorry to them with a bob of the head */
+export const STAFF_SORRY: Pool = {
+  zh: ['啊，抱歉抱歉！', '對不起，我馬上做！', '謝啦……不好意思。'],
+  ja: ['あっ、すみません！', 'ごめん、すぐやる！', '助かった……すまん。'],
+  en: ['Ah, sorry, sorry!', "Sorry, I'm on it!", 'Thanks... my bad.'],
+}
+/** (item 1613) the owner catching one of the staff asleep at their post: come by them, or calling over from his fire */
+export const BOSS_CATCH: Pool = {
+  zh: ['喂，醒醒！還在營業喔。', '累了嗎？再撐一下，等等讓你休息。'],
+  ja: ['おい、起きろ。営業中だぞ。', '疲れたか？もう少しだ、後で休ませる。'],
+  en: ["Oi, wake up. We're open.", "Tired? Hang on a bit, you'll get a break."],
 }
