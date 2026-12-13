@@ -1,6 +1,7 @@
 import { CREDITS } from '@/data/credits'
 import type { Lang } from '@/data/i18n'
 import { tl } from '@/data/i18n'
+import { Glyph } from '@/ui/art/GameIcons'
 
 /**
  * The first time in: the owner founds the business (創業). Only then does the shop sign light up. Shown again
@@ -16,7 +17,7 @@ export function Welcome({ lang, onStart, capital, shopCost }:
         <div className="welcome-found">
           <p>{tl(lang, `老闆，你手上有 ${nt(capital)} 的資本。`, `オーナー、資金は ${nt(capital)}。`, `Boss, you have ${nt(capital)} to start with.`)}</p>
           <p className="welcome-sub">{tl(lang, `開一間店要 ${nt(shopCost)}，點畫面中間的「開業」就能開店。`, `店は一軒 ${nt(shopCost)} で開業。画面中央の「開業」から始めよう。`, `A shop costs ${nt(shopCost)} to open: tap Open in the middle of the screen to begin.`)}</p>
-          <button type="button" className="welcome-go" autoFocus onClick={() => onStart('')}>{tl(lang, '創業', '創業する', 'Start')}</button>
+          <button type="button" className="welcome-go" autoFocus onClick={() => onStart('')}><Glyph id="lantern" size={22} className="is-lead" />{tl(lang, '創業', '創業する', 'Start')}</button>
         </div>
         <p className="welcome-credits">
           {CREDITS.map((c) => `${c.what[lang]}：「${c.title}」 by ${c.author}（${c.licence}、${c.from}）`).join(' ／ ')}

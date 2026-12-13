@@ -119,11 +119,11 @@ feature('老闆說的話跟他當下的情況對得上（店主說的：「然�
     then('有三句：傍晚該開沒開時的「還沒點」、太晚時的「還亮著」、打烊時的「已經熄了」', (w) => {
       expect((w.lines as unknown[]).length).toBe(3)
     })
-    and('中文說「門口的魚燈」、日文說「表の魚の提灯」、英文說 the fish lanterns out front；沒有一句叫它石燈籠', (w) => {
+    and('中文說「門口的魚燈」、日文說「表の魚の提灯」、英文說 the fish lantern out front（第 1621 項起只有一盞）；沒有一句叫它石燈籠', (w) => {
       for (const l of w.lines as { zh: string; ja: string; en: string }[]) {
         expect(l.zh).toContain('門口的魚燈')
         expect(l.ja).toContain('表の魚の提灯')
-        expect(l.en).toMatch(/fish lanterns out front/)
+        expect(l.en).toMatch(/fish lantern out front/)
         expect(l.zh + l.ja + l.en).not.toMatch(/石燈籠|石灯籠|stone/i)
       }
     })

@@ -13,7 +13,7 @@ import { FIGURES, nameOver, GENKAN, ROOM_K } from '@/shops/grill/bar'
 import { ALONG } from './walking'
 import { crestNorenTexture } from './decorTex'
 import { ShopFront, DOOR_SPILL, SPILL_IN, SPILL_OUT, DOOR_OPEN, RAIN_NOW, doorLight, DOOR_RUN, DOOR_INV, GenkanDoor, FACADE_DROP } from './shopFront'
-import { NorenModel, NOREN_REACH, NOREN_PUSH, NOREN_FOLD, NOREN_UNDER, NOREN_GOING, DOOR_GAP, norenBreeze, type ClothUniforms, NOREN_BIG, NOREN_WIDE, NOREN_CORD, FISH_MID, FISH_K, FishLantern, FishLanternSide } from './lanterns'
+import { NorenModel, NOREN_REACH, NOREN_PUSH, NOREN_FOLD, NOREN_UNDER, NOREN_GOING, DOOR_GAP, norenBreeze, type ClothUniforms, NOREN_BIG, NOREN_WIDE, NOREN_CORD, FISH_MID, FISH_K, FishLantern } from './lanterns'
 import { ShoeVases, CAT_STAND_Z, SHOE_CAB_Z, SHOE_CAB_X, ShoeCupboard, CAT_TOP, FELT_TOP, DOOR_CATS, CatStand, CatStandDoors } from './genkan'
 import { KASA_AT, KasaStand, RainGearWarm } from './seats'
 import { DoorBambooHit, DoorBambooSway } from '@/shops/grill/decor/BarFurnish'
@@ -57,8 +57,8 @@ const STONE_LANTERN_K = 0.7
 const MENU_BOARD_AT: [number, number, number] = [-1.62, GRAVEL_Y, 0.915]
 const MENU_BOARD_TURN = 0.35
 /** (item 1007: pointed at, the fish lantern said nothing of its own, and the pointer went through it to the shrine's lamp inside the shop)
- * (item 1590: three of them now, the door's paper lanterns gone) */
-const FISH_LANTERN_SAYS = nameOver('【門口】魚燈', '紙糊的魚燈，正中一盞、兩旁各一盞｜開店就亮，告訴街上的人這裡是烤魚店')
+ * (item 1590: the door's paper lanterns gone; item 1621: one again, over the doorway's middle; item 1622: hung level, swaying) */
+const FISH_LANTERN_SAYS = nameOver('【門口】魚燈', '紙糊的魚燈，橫掛門口正中，隨風輕擺｜開店就亮，告訴街上的人這裡是烤魚店')
 
 /**
  * The way in: a noren hanging just past the end of the bar, three panels that sway a little.
@@ -223,14 +223,13 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
             nearest of it to the bins, throwing the light on them (frontWatch.tsx)) */}
         <Movable id="doorcam" label="監視器"><DoorCam /></Movable>
         <Movable id="binflood" label="垃圾區照明燈"><BinFlood /></Movable>
-        {/* (item 1590, the owner's 「燈籠都拿掉，除了魚燈改放中間，然後另外把魚加到門兩旁」: the red, the grill's and the big lanterns taken away,
-            the fish lantern moved from beside the north wall to the doorway's middle, where the big one hung, its eye screwed up into the
-            eave's middle rafter; and one more either side of the doorway, past the eave's ends, each on its arm out of the head beam's end
-            under a little roof of its own, as in his picture of a shrine's lanterns (lanterns.tsx: FISH_MID, FishLanternSide). Each its own
-            piece, hanging from the front: moved, the front takes them along) */}
-        <Movable id="fishlantern" label="魚燈（中）"><group position={FISH_MID} rotation-y={-Math.PI / 2} scale={FISH_K} {...FISH_LANTERN_SAYS}><FishLantern /></group></Movable>
-        <Movable id="fishlantern-l" label="魚燈（左）"><FishLanternSide side={-1} says={FISH_LANTERN_SAYS} /></Movable>
-        <Movable id="fishlantern-r" label="魚燈（右）"><FishLanternSide side={1} says={FISH_LANTERN_SAYS} /></Movable>
+        {/* (item 1590, the owner's 「燈籠都拿掉，除了魚燈改放中間」: the red, the grill's and the big lanterns taken away, the fish lantern moved
+            from beside the north wall to the doorway's middle, where the big one hung, its eye screwed up into the eave's middle rafter (item
+            1621, the owner's 「這拿掉，你誤會了」: the two item 1590 hung either side of the doorway, under little roofs of their own, taken away);
+            item 1622, the owner's 「中間的魚燈籠打橫放」「它需要有飄動感」: hung level, its flank to the street, floating in the street's air,
+            more in the rain (lanterns.tsx: FISH_MID, FishLantern; game/world/fishSway). Its own piece, hanging from the front: moved, the
+            front takes it along) */}
+        <Movable id="fishlantern" label="魚燈"><group position={FISH_MID} scale={FISH_K} {...FISH_LANTERN_SAYS}><FishLantern rain={RAIN_NOW} /></group></Movable>
       </Movable>
       {/* the sliding door in the doorway (item 410) */}
       <Movable id="genkandoor" label="玄關拉門"><GenkanDoor /></Movable>

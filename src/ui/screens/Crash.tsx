@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { webglReport } from '@/scene/render/quality'
+import { Glyph } from '@/ui/art/GameIcons'
 
 /**
  * Catches an error anywhere below it so a crash on some phone doesn't wipe the whole page blank: it shows what
@@ -28,7 +29,7 @@ export class Crash extends Component<{ children: ReactNode; inline?: boolean }, 
           <b>這個瀏覽器現在打不開 3D 畫面</b>
           <p>多半是先前記憶體不足、3D 當掉過幾次，瀏覽器就暫時停用了這個網站的 3D（重新整理沒有用）。請把瀏覽器完全結束再打開：電腦按 ⌘Q（Mac）或關掉所有 Chrome 視窗，手機把 App 完全滑掉；還是不行就確認瀏覽器設定裡的「使用圖形加速」有開，或重開機。菜單一樣可以點。</p>
           <code>{webglReport()}</code>
-          <button type="button" onClick={() => window.location.replace(window.location.pathname + '?v=' + Date.now())}>重新載入</button>
+          <button type="button" onClick={() => window.location.replace(window.location.pathname + '?v=' + Date.now())}><Glyph id="refresh" size={14} className="is-lead" />重新載入</button>
         </div>
       )
     }
@@ -40,7 +41,7 @@ export class Crash extends Component<{ children: ReactNode; inline?: boolean }, 
         {where && <code className="crash-where">{where}</code>}
         <small>{navigator.userAgent}</small>
         <button type="button" onClick={() => window.location.replace(window.location.pathname + '?v=' + Date.now())}>
-          重新載入
+          <Glyph id="refresh" size={14} className="is-lead" />重新載入
         </button>
       </div>
     )

@@ -95,7 +95,11 @@ function* floorMapSteps(meshes: THREE.Mesh[], g: THREE.Object3D, c0: THREE.Vecto
   for (let mi = 0; mi < meshes.length; mi++) {
     const m = meshes[mi]
     cur = mi + 1
-    const pos = m.geometry.attributes.position as THREE.BufferAttribute
+    // (item 1638: the meshes are gathered as he goes to bed and the map's made a frame's share at a time after it: one whose geometry's been
+    // swapped for one with no points meanwhile (a hot update, a piece merged into the room) is passed by, not read: 「Cannot read properties
+    // of undefined (reading 'count')」 here at 10:21 on 2026-12-13, as he went to bed after a batch of hot updates)
+    const pos = m.geometry?.attributes.position as THREE.BufferAttribute | undefined
+    if (!pos?.array) continue
     // (its box if it has one, or the ball round it the renderer made for culling: 3,340 of the meshes had no box, and making them took 44 ms
     // the first time he went to bed (item 543); one passed that might have been passed by is looked into for nothing, no more)
     const gb = m.geometry.boundingBox
