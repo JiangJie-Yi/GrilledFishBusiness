@@ -147,6 +147,9 @@ const wardrobeTip = (w: (typeof WARDROBE)[number]) => {
   return l.startsWith('ja') ? { title: w.ja, hint: 'クリック：店主の服を着替える' } : l.startsWith('en') ? { title: w.en, hint: "Click: change the owner's clothes" }
     : { title: w.zh, hint: '點一下：換老闆的衣服' }
 }
+/** (item 1640) how far the pointer may go between pressed and let go for it to be a click (px): further, a drag that turned the view round,
+ * begun and let go over the same thing (the closet, seen from behind the room, under a drag across), not a click on it */
+const CLICK_PX = 6
 /**
  * A thing of the room's the pointer can do something with (the stair down, the bath's door, the closet and the chest): pointed at, its tag
  * and the hand; clicked, `go`. Unless someone's in front of it (what the pointer meets first a person, scene/FigureHit): then it doesn't
@@ -170,9 +173,9 @@ function roomThing(tip: () => Parameters<typeof setTip>[0], go: () => void, alt?
     onPointerOver: point,
     onPointerMove: point,
     onPointerOut: () => { if (!on) return; on = false; document.body.style.cursor = ''; setTip(null) },
-    onClick: (e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); if (getEdit().on || behindSomeone(e)) return; go() },
+    onClick: (e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); if (getEdit().on || behindSomeone(e) || e.delta > CLICK_PX) return; go() },
     // (a right click, where it does something else (the television's next channel, items 612, 613))
-    ...(alt ? { onContextMenu: (e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); e.nativeEvent.preventDefault(); if (getEdit().on || behindSomeone(e)) return; alt() } } : {}),
+    ...(alt ? { onContextMenu: (e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); e.nativeEvent.preventDefault(); if (getEdit().on || behindSomeone(e) || e.delta > CLICK_PX) return; alt() } } : {}),
   }
 }
 /** a cook's figure here as big as in the shop (measured there: 1.646 of the world) */
@@ -180,6 +183,11 @@ const FIG_SCALE = 1.646 / DORM_SCALE
 /** the pieces shown or put away by what's going on: the table and its tea, the table folded away, each futon laid */
 const PIECES = /^Dorm(Table|TableAway|Bedding\d)$/
 const CAM_IN = new THREE.Vector3()
+/** (item 1640) pointed at only while the back wall it's on is there (three's ray goes through what's hidden): behind the room, that wall
+ * taken away, the stair and the room's things are pointed at through where the bathroom's door was */
+function rayWithWall(this: THREE.Mesh, ray: THREE.Raycaster, hits: THREE.Intersection[]) {
+  if (this.parent?.visible) THREE.Mesh.prototype.raycast.call(this, ray, hits)
+}
 
 /** asks the app's views for one (the stair up behind the staff door, the stair down here) */
 export const askView = (id: string) => window.dispatchEvent(new CustomEvent('jgs-view', { detail: id }))
@@ -1246,7 +1254,7 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
   // (item 1244: the yukatas they're in after their bath, loaded with the room (none fetched as the first of them comes out of the tub))
   useGLTF(YUKATA_URLS[0])
   useGLTF(YUKATA_URLS[1])
-  const { root, look, marks, pieces, quilts, leftCut, leftX, bathDoor, bathX, bathCut, bathCutX, bathWin, mats, tv, binAt, lid: tubLid } = useMemo(() => {
+  const { root, look, marks, pieces, quilts, leftCut, leftX, bathDoor, bathX, bathCut, bathCutX, backCut, backZ, bathWin, mats, tv, binAt, lid: tubLid } = useMemo(() => {
     const r = (gltf.scene.getObjectByName('DormRoot') ?? gltf.scene).clone(true)
     r.position.set(0, 0, 0)
     // (the wastebasket (item 1163): its own model stood on the room's mark, one of the room's things from here on: its toon with the room's
@@ -1305,9 +1313,16 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
     const bathDoor = r.getObjectByName('DormBathDoor') ?? null
     const bathCut = r.getObjectByName('DormBathCut') ?? new THREE.Group()
     const bathCutX = new THREE.Box3().setFromObject(bathCut).max.x - 0.104
+    // (item 1640, the owner's 「2樓也能全視角轉」: and the back wall with all on it, and the bathroom's back and left walls with all on theirs
+    // (its DormBackCut), taken away while the view's turned round behind the room, the room looked into from there as from its open front;
+    // the back wall's inner face's z (the model's DormBackFace))
+    const backCut = r.getObjectByName('DormBackCut') ?? new THREE.Group()
+    const backZ = r.getObjectByName('DormBackFace')?.position.z ?? -1.35
     // (item 1244: and the tub's lid's two back boards, taken off it while someone's in it)
     const tubLid = r.getObjectByName('DormTubLid') ?? null
-    mergeByMaterial(r, (o) => PIECES.test(o.name) || o === leftCut || o === bathDoor || o === bathCut || o === tubLid)
+    mergeByMaterial(r, (o) => PIECES.test(o.name) || o === leftCut || o === bathDoor || o === bathCut || o === backCut || o === tubLid)
+    // (item 1640: each cut piece's ink lines one draw, not one for each of its materials (its meshes by material are one each already))
+    for (const cut of [leftCut, bathCut, backCut]) mergeByMaterial(cut)
     // (the screen, alone in its material, left as it was by the merge: where it is, how big)
     const tvBox = screen ? new THREE.Box3().setFromObject(screen) : null
     const at = (n: string, d: THREE.Vector3) => r.getObjectByName(n)?.position.clone() ?? d
@@ -1326,7 +1341,7 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
     // (the glow round the set (its colour and how strong set each frame), let go with the room's own materials)
     const halo = new THREE.MeshBasicMaterial({ map: haloTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, toneMapped: false })
     return { root: r, look: lk ? lk.position.clone() : new THREE.Vector3(0.15, 0.6, 0.1), marks: mk, pieces: ps, quilts: quiltsOf(byName),
-      leftCut, leftX, bathDoor, bathX: bathDoor?.position.x ?? 0, bathCut, bathCutX, bathWin: byName('DormBathWindow') as THREE.MeshToonMaterial | null,
+      leftCut, leftX, bathDoor, bathX: bathDoor?.position.x ?? 0, bathCut, bathCutX, backCut, backZ, bathWin: byName('DormBathWindow') as THREE.MeshToonMaterial | null,
       mats: [...made.values(), halo],
       tv: { g: tvCanvas.getContext('2d')!, tex: tvTex, box: tvBox, halo, last: -1, dark: false }, binAt,
       lid: tubLid ? { o: tubLid, at: tubLid.position.clone() } : null }
@@ -1353,6 +1368,8 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
   // (the shop shut with one of them still not up the stair (cut short on their way out, or the shop shut by hand): up it now, from its foot)
   const wasOpen = useRef(open)
   const alley = useRef<THREE.Mesh>(null)
+  /** (item 1640) what the game hangs on the back wall: the bathroom's noren and its door's pointer box, away with the wall */
+  const backHung = useRef<THREE.Group>(null)
   // (item 457: the room on a layer of its own, and only that (scene/floors): drawn, cast into shadows and pointed at only while the camera's up
   // here; what comes into it later (its residents' figures) put there too, a few times a second)
   const outer = useRef<THREE.Group>(null)
@@ -1380,8 +1397,16 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
     root.worldToLocal(CAM_IN)
     const out = CAM_IN.x < leftX - 0.05
     if (leftCut.visible === out) leftCut.visible = !out
-    // (and the bathroom's right wall while it's out past that (item 427))
-    const outR = CAM_IN.x > bathCutX + 0.05
+    // (item 1640: the back wall and the bathroom's walls behind it while it's out past the back wall's inner face, the bathroom's door and
+    // what hangs over its way in (its noren, its pointer box) and the window's view with them)
+    const behind = CAM_IN.z < backZ - 0.05
+    if (backCut.visible === behind) backCut.visible = !behind
+    if (bathDoor && bathDoor.visible === behind) bathDoor.visible = !behind
+    const hung = backHung.current, view = alley.current
+    if (hung && hung.visible === behind) hung.visible = !behind
+    if (view && view.visible === behind) view.visible = !behind
+    // (and the bathroom's right wall while it's out past that (item 427), or behind (item 1640: the wall across stood between it and the room))
+    const outR = CAM_IN.x > bathCutX + 0.05 || behind
     if (bathCut.visible === outR) bathCut.visible = !outR
     // (the bathroom's door sliding (item 427): a little pull the other way first, along into the wall's pocket, a few millimetres past and
     // back as it stops)
@@ -1553,23 +1578,26 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
       <mesh position={[binAt.x, binAt.y + 0.134, binAt.z]} visible={false} {...BIN_TIP}>
         <cylinderGeometry args={[0.136, 0.096, 0.27, 12]} />
       </mesh>
-      {/* (the bathroom's door (item 427): pointed at, what's behind it; clicked, slid open or shut) */}
-      <mesh position={[BATH.x, BATH.y, BATH.z + 0.06]} visible={false} {...things.bath}>
-        <boxGeometry args={[BATH.w, BATH.h, 0.04]} />
-      </mesh>
-      {/* (the bath's half-noren of ゆ over the way in (item 447): its rod on two brackets off the wall, the cloth from it; a click goes
-          through it to the door behind) */}
-      <mesh position={[YU.x, YU.top, YU.z]} rotation-z={Math.PI / 2} material={YU_ROD} raycast={() => {}}>
-        <cylinderGeometry args={[0.008, 0.008, YU.w + 0.06, 10]} />
-      </mesh>
-      {[-1, 1].map((k) => (
-        <mesh key={k} position={[YU.x + k * (YU.w / 2 + 0.02), YU.top, YU.z - 0.014]} material={YU_BRACKET} raycast={() => {}}>
-          <boxGeometry args={[0.012, 0.012, 0.03]} />
+      {/* (item 1640: on the back wall, away with it while the view's behind the room) */}
+      <group ref={backHung}>
+        {/* (the bathroom's door (item 427): pointed at, what's behind it; clicked, slid open or shut) */}
+        <mesh position={[BATH.x, BATH.y, BATH.z + 0.06]} visible={false} raycast={rayWithWall} {...things.bath}>
+          <boxGeometry args={[BATH.w, BATH.h, 0.04]} />
         </mesh>
-      ))}
-      <mesh position={[YU.x, YU.top - 0.008 - YU.l / 2, YU.z]} material={YU_MAT} raycast={() => {}}>
-        <planeGeometry args={[YU.w, YU.l]} />
-      </mesh>
+        {/* (the bath's half-noren of ゆ over the way in (item 447): its rod on two brackets off the wall, the cloth from it; a click goes
+            through it to the door behind) */}
+        <mesh position={[YU.x, YU.top, YU.z]} rotation-z={Math.PI / 2} material={YU_ROD} raycast={() => {}}>
+          <cylinderGeometry args={[0.008, 0.008, YU.w + 0.06, 10]} />
+        </mesh>
+        {[-1, 1].map((k) => (
+          <mesh key={k} position={[YU.x + k * (YU.w / 2 + 0.02), YU.top, YU.z - 0.014]} material={YU_BRACKET} raycast={() => {}}>
+            <boxGeometry args={[0.012, 0.012, 0.03]} />
+          </mesh>
+        ))}
+        <mesh position={[YU.x, YU.top - 0.008 - YU.l / 2, YU.z]} material={YU_MAT} raycast={() => {}}>
+          <planeGeometry args={[YU.w, YU.l]} />
+        </mesh>
+      </group>
       {/* (the closet's doors and the chest: pointed at, named; clicked, the owner's clothes to choose (App's panel, as a click on him opens)) */}
       {WARDROBE.map((w, i) => (
         <mesh key={w.en} position={w.at as unknown as THREE.Vector3Tuple} visible={false} {...things.wardrobe[i]}>

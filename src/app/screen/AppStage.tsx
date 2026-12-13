@@ -165,7 +165,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
             say(auto ? UI[lang].autoOff : UI[lang].autoOn)
           }}>
           {/* (item 1610: a ring going round with a play in it, the lamp at its rim; the 自 that was under it taken off (item 1644, the owner's 「紅框內的字或圖拿掉」): the pointer's tip and the screen reader say what it is) */}
-          <span className="auto-lamp" aria-hidden="true" /><Glyph id="autoplay" size={14} />
+          <span className="auto-lamp" aria-hidden="true" /><Glyph id="autoplay" size={22} />
           <span className="auto-long">{UI[lang].auto}</span>
         </button>
         {/* (the drinks' stock, opened from the back stock by the fridges) */}

@@ -18,6 +18,7 @@ import { tick } from '@/scene/kit/speed'
 import { paperColour, DOOR_GAP } from './lanterns'
 import { standMoved } from './doorStand'
 import { blobsAgain } from '@/scene/effects/BlobShadow'
+import { dryTile, wetTile } from './wetTiles'
 
 /**
  * The shop's front over the way in (item 300, the owner's, 2026-11-17: 「玄關門的門改成，這樣。」「指屋頂」, after a picture of an izakaya's
@@ -100,6 +101,17 @@ function FacadeModel() {
     inkModel(r, (m) => !/Lattice|EaveTiles|Roof|Glow/.test(m.name), { width: 0.002, weld: true })
     return r
   }, [gltf])
+  // (item 1611: the tiles out in the rain darker as they're wet (wetTiles, roofRain.tsx): the roof's, the end tiles', the round ends' and the
+  // ridge plate's, not the timber's (the bargeboard's material is the rafters' under the eave, dry))
+  useEffect(() => {
+    const tiles = new Set<THREE.MeshToonMaterial>()
+    obj.traverse((o) => {
+      const m = o as THREE.Mesh
+      if (m.isMesh && !Array.isArray(m.material) && /TileFaces|EaveTiles|RoundEnds/.test(m.material.name)) tiles.add(m.material as THREE.MeshToonMaterial)
+    })
+    for (const t of tiles) wetTile(t)
+    return () => { for (const t of tiles) dryTile(t) }
+  }, [obj])
   return <primitive object={obj} />
 }
 function ShopFrontImpl() {
