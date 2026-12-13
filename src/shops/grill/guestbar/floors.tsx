@@ -21,7 +21,7 @@ import { RECYCLE_CART, RecycleCart } from './recycleCart'
 import { DUMPSTER, Dumpster } from './dumpster'
 import { StrayCat, type CatBed, type CatStone } from './strayCat'
 import { CatFight } from './catFight'
-import type { CatStreet } from '@/game/world/strayCats'
+import { dryWays, type CatFront, type CatSteps, type CatStreet } from '@/game/world/strayCats'
 import { lidAt } from '@/game/world/catPlay'
 import { plinthWall, type WallAtlas, type WallPiece } from './castleWall'
 
@@ -283,10 +283,9 @@ function ShopBase({ rects, genkan, drop, step, plinth }: { rects: [[number, numb
   const [gal, gly] = genkan
   // (under the genkan's stone, solid up to it, and in stone: granite courses from its stones down to the base's foot (item 287), where the
   // rest of the base is timber over its stone plinth)
-  const gTop = -step - GENKAN_SUNK - 0.004, gFoot = top - 0.33
   // (its street side in steps (item 342, the owner's: 「這邊做成石階」: it stood a sheer wall of three courses at the door): two treads of the
   // same granite down from the genkan's stone toward the street, each a third of the way down and STEP_GO further out, the doorway's width)
-  const rise = (gTop - gFoot) / 3
+  const { gTop, gFoot, rise } = genkanLevels(step, drop)
   const stone = useStoneParts(['StoneStep0', 'StoneStep1', 'StoneStep2', 'StoneFoot'])
   // (the two steps and the band over them, each laid where it stands, then folded together by material (item 424: each is its stones, its
   // pebble-wash and its moss now, three draws for all of them, not nine); copies of the parts, so it can be done again if the room's changed)
@@ -756,14 +755,18 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
   // of earth past the bed's curb, round the earth's rounded corners onto its strips along the building's sides (clear of its plinth, its
   // edge and the door's bamboo's pot), a metre back along them; the doorway it crosses; the dumpster's stretch, and where it stands to
   // sniff at its front (its nose there, its feet past the curb); the last stepping stone, on the earth before the door)
-  // (item 1281, the owner's 「下雨時，貓咪會快速跑到屋內或是掩體處」: where it sits out the rain under the eave over the door, and the gravel
-  // bed it crosses to it. Measured, tests/e2e/_rain1281.mjs (outside git), in this frame: the eave over the doorway from x 0.24 to 1.83, its
-  // drip line z 4.37 (the front a1 3.716, the doorway's steps out to a1 + 2 STEP_GO, 4.136, the full width of the way in, 0.42 to 1.66); on
-  // the gravel under it the stone lantern (x -0.005 to 0.324, z 3.91 to 4.24) left of the steps and the bamboo (from x 1.74) right of
-  // them; the steps' foot to the drip line the only dry gravel clear of them, its stepping stone in the middle of the way in (x 0.88 to
-  // 1.20). So: on the gravel before the steps' left end, sat along them (tests/e2e/_rain1281fit.mjs: 0.2 either way along them, its tail
-  // and all, 0.07 either way across), 12 out from them (5 cm off their face, 4 inside the drip line), 15 in from the way's edge (6 cm off
-  // the lantern, 11 short of the stepping stone; who comes and goes down the middle of the way 0.47 off it, past RUN_NEAR))
+  // (item 1281, the owner's 「下雨時，貓咪會快速跑到屋內或是掩體處」: where it sits out the rain under the eave over the door. It sat on the
+  // gravel before the steps' left end, the only dry gravel there (the steps' foot to the drip line); item 1615, the owner's 「貓咪躲雨應該是
+  // 跑到階梯上，然後它應該是沿著邊邊走。」: up on the upper step at its ends now, and its way there along the building's foot (strayCats'
+  // dryWays). Measured, tests/e2e/_steps1615m.mjs (outside git), in this frame: the eave over the doorway from x 0.24 to 1.83, its drip
+  // line z 4.37; the upper step's tread from its riser's band (a1 + 0.0135) out to a1 + STEP_GO, 0.2 deep, 0.23 over the gravel, the
+  // lower's on out to a1 + 2 STEP_GO, both from x 0.42 to 1.66; the plinth's foot a1 + PLINTH_OUT, on from the recycling cart's end (its
+  // face leaning back from there, 2.7 cm in for every 10 up); the menu board an A-frame (its middle 0.888 short of the steps' end and 0.457
+  // out from the front, turned 0.35, its feet 0.219 either side across it and 0.216 front to back, each some 4 cm square; its back foot 6.7
+  // cm off the plinth's face, nothing a cat fits through behind it; between its boards under the iron stays (0.3 up) 0.27 across); the
+  // stone lantern's base from 0.375 short of the steps' end to 4.6 cm short of it, 0.136 to 0.465 out (4 cm off the plinth: nothing behind
+  // it either); the bamboo's pot from 0.118 past the steps' other end to 0.365, 0.05 to 0.343 out. Moved in the shop's editor, these want
+  // measuring again)
   // (item 1548: the bed and the earth's square as the ground lays them (guestbar/ground's streetGround): the bed on past the door's bamboo's
   // pot, the pot on the gravel; the earth as far past the curb or the plinth on every side. The side strip's line on the pot's side kept
   // past the bed's curb at that end (it was past the pot, standing on the earth there))
@@ -779,13 +782,21 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
     const drawn = [dumpAt[0] + (1 - d.scale) * d.mid[0], dumpAt[1], dumpAt[2] + (1 - d.scale) * d.mid[1]] as const
     const street: CatStreet = { laneZ: (curbZ + edgeZ) / 2, curbZ, sideX: [x0 + 0.13, Math.max(x1 - 0.13, gravel[2] + P.curbW + 0.07)], backZ: a1 - 1.0, round: 0.2,
       door: [-gl, -l0], bins: [dumpX0, dumpX1], sniffZ: Math.max(curbZ + 0.1, dumpFront + 0.19),
-      shelter: { x: -gl + 0.15, z: a1 + 2 * STEP_GO + 0.12 }, lid: lidAt(d.lid, drawn, d.scale), front: a1 }
+      lid: lidAt(d.lid, drawn, d.scale), front: a1 }
+    const { gTop, rise } = genkanLevels(D, baseDrop), k = RECYCLE_CART
+    const steps: CatSteps = { x: [-gl + 0.002, -l0 - 0.002], back: a1 + 0.0135, mid: a1 + STEP_GO, foot: a1 + 2 * STEP_GO,
+      top: [gTop - rise, gTop - 2 * rise], ground: GRAVEL_Y }
+    const front: CatFront = { wall: a1 + PLINTH_OUT, from: cartAt[0] + k.x[1] * k.scale + 0.12,
+      board: { x: -gl - 0.8876, z: a1 + 0.4565, turn: 0.35, feet: [0.219, 0.216], foot: 0.022 },
+      lantern: { x: [-gl - 0.375, -gl - 0.046], z: [a1 + 0.1355, a1 + 0.4645] }, pot: { x: [-l0 + 0.118, -l0 + 0.365], z: [a1 + 0.05, a1 + 0.343] } }
+    street.steps = steps
+    street.dry = dryWays(street, steps, front)
     const stone: CatStone = { x: (-gl - l0) / 2 + 0.04, z: curbZ + 0.03 + P.step.rz, rx: P.step.rx, rz: P.step.rz, turn: -0.1, top: P.step.top }
     // (the bed: from the building's corner (the dumpster's end, 6 cm in from it) along the front to just past the way in; item 1548: on past
     // the bamboo's pot)
     const bed: CatBed = { x: [gravel[0], gravel[2]], z0: curbZ - P.curbW, z1: curbZ, curb: P.curbTop, gravel: GRAVEL_Y }
     return { catStreet: street, catStone: stone, catBed: bed }
-  }, [footprint, a1, gl, l0, dumpAt])
+  }, [footprint, a1, gl, l0, dumpAt, cartAt, D, baseDrop])
   // (the kitchen's cut out of the boards: it lies lower, KitchenPit)
   const piece = (al: [number, number], ly: [number, number], k: string) => minus(al, ly, kitchen).map(([a, l], i) => (
     <FloorPiece key={`${k}${i}`} w={l[1] - l[0]} l={a[1] - a[0]} position={[-(l[0] + l[1]) / 2, 0.004, (a[0] + a[1]) / 2]} />
@@ -1070,6 +1081,13 @@ const GENKAN_FLOOR_URL = import.meta.env.BASE_URL + 'models/genkanFloor.glb'
 useGLTF.preload(GENKAN_FLOOR_URL)
 /** how far under the genkan's stone its pebble-wash lies (the model's), for the walls' foot and the base to reach down to */
 export const GENKAN_SUNK = 0.012
+/** the genkan's stone and the two steps down from it (ShopBase): its top, from how far down it lies (`step`); the base's foot under the
+ * steps, from how far down the base's top lies (`drop`); each step's rise, a third of the way down (item 1615: the stray cats' too, up and
+ * down them) */
+const genkanLevels = (step: number, drop: number) => {
+  const gTop = -step - GENKAN_SUNK - 0.004, gFoot = -drop - 0.003 - 0.33
+  return { gTop, gFoot, rise: (gTop - gFoot) / 3 }
+}
 const GENKAN_MODELLED = { x: [0.42, 1.6569], z: [2.4, 3.7155] }
 const GenkanFloor = memo(function GenkanFloor({ x, z }: { x: [number, number]; z: [number, number] }) {
   const gltf = useGLTF(GENKAN_FLOOR_URL) as unknown as { scene: THREE.Group }

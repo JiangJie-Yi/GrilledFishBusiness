@@ -1,7 +1,8 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { CAT_COATS, DOOR_CLEAR, DRY_S, FIRST_CAT, OUT_PACE, PEEK_S, RAIN_DRY, RAIN_WET, RUN_NEAR, SHAKE_S, SHELTER_NEAR, SHELTER_S, STOP_GAP, TURN_S, catGap, catWay,
-  catWet, catYield, planCatVisit, planRainVisit, rainCover, shelterMost, shelterNext, shelterYaw, stopReach, wayFromShelter, type CatStreet, type CatVisit,
+import { CAT_COATS, DOOR_CLEAR, DRY_S, FIRST_CAT, OUT_PACE, PEEK_S, PIVOT_BACK, RAIN_DRY, RAIN_WET, RUN_NEAR, SHAKE_S, SHELTER_NEAR, SHELTER_S,
+  STOP_GAP, TURN_S, catGap, catWay, catWet, catYield, dryWays, hopAt, hopLeap, planCatVisit, planRainVisit, rainCover, shelterMost, shelterNext,
+  shelterYaw, stepTop, stopReach, wayFromShelter, wayLen, wayOff, type CatFront, type CatSteps, type CatStreet, type CatVisit, type CatWay,
   type ShelterStage } from '@/game/world/strayCats'
 import { PERCH, lidAt, perchSpots } from '@/game/world/catPlay'
 import { rainGear } from '@/game/world/weather'
@@ -153,21 +154,89 @@ feature('外面偶爾會有野貓經過（第 1192 項）', () => {
   })
 })
 
-// (item 1281, the owner's, 2026-12-07: 「下雨時，貓咪會快速跑到屋內或是掩體處」)
-/** the same street, with the eave over the door as the shop has it (measured in the floor's frame, tests/e2e/_rain1281.mjs, here from the
- * door's way and the front): the doorway's two steps out 0.42 from the front across the whole way in, the eave over it from 0.18 short of
- * the way's near side to 0.17 past its far side, its drip line 0.65 out; the stone lantern on the gravel left of the steps, the stepping
- * stone in the middle of the way in; the dry spot before the steps' left end (floors.tsx) */
-const WET: CatStreet = { ...ST, shelter: { x: ST.door[0] + 0.15, z: 0.42 + 0.12 } }
-const EAVE = { x: [ST.door[0] - 0.178, ST.door[1] + 0.171] as const, drip: 0.651 }, STEPS_FOOT = 0.42
-const LANTERN = { x: [ST.door[0] - 0.425, ST.door[0] - 0.096] as const, z: [0.195, 0.524] as const }
-const STONE = { x: [ST.door[0] + 0.46, ST.door[0] + 0.78] as const, z: [0.504, 0.744] as const }
-/** a cat's half width (the floor's units, as it's drawn: tests/e2e/_rain1281.mjs); sat along the steps turned out a little (strayCats'
- * shelterYaw), how far it reaches either way along them from its middle (its head one way, its rump and its tail laid round the other) and
- * either way across them (tests/e2e/_rain1281fit.mjs: 0.186 and 0.203 along, 0.07 and 0.071 across) */
-const HALF_W = 0.06, SAT = { along: 0.205, across: 0.072 }
-const inBox = (p: { x: number; z: number }, b: { x: readonly [number, number]; z: readonly [number, number] }, pad: number) =>
-  p.x > b.x[0] - pad && p.x < b.x[1] + pad && p.z > b.z[0] - pad && p.z < b.z[1] + pad
+// (item 1281, the owner's, 2026-12-07: 「下雨時，貓咪會快速跑到屋內或是掩體處」; item 1615, 2026-12-13: 「貓咪躲雨應該是跑到階梯上，然後它應該
+// 是沿著邊邊走。」)
+/** the street before the shop as it's laid out (the floor's frame, guestbar/floors' catStreet; measured, tests/e2e/_steps1615m.mjs): the
+ * building's front at 3.7155, the door's way 0.42 to 1.657 */
+const SHOP: CatStreet = { laneZ: 4.8055, curbZ: 4.5955, sideX: [-4.909, 2.422], backZ: 2.7155, round: 0.2, door: [0.42, 1.657], bins: [-4.509, -3.465],
+  sniffZ: 4.6955, front: 3.7155 }
+/** the way in's two steps (floors' ShopBase): the upper's tread from its riser's band out to 3.9255, 0.225 over the gravel; the lower's on out
+ * to 4.1355 */
+const STEPS: CatSteps = { x: [0.422, 1.655], back: 3.729, mid: 3.9255, foot: 4.1355, top: [-0.2283, -0.3407], ground: -0.4535 }
+/** what stands before the shop between the bins and the steps (floors' catStreet, measured): the plinth's foot, the recycling cart's end (and
+ * 0.12 on), the menu board (an A-frame), the stone lantern's base, the bamboo's pot */
+const FRONT: CatFront = { wall: 3.8155, from: -2.198, board: { x: -0.4676, z: 4.172, turn: 0.35, feet: [0.219, 0.216], foot: 0.022 },
+  lantern: { x: [0.045, 0.374], z: [3.851, 4.18] }, pot: { x: [1.775, 2.022], z: [3.7655, 4.0585] } }
+/** the street with its dry spots up on the steps, as the shop has it */
+const WET: CatStreet = { ...SHOP, steps: STEPS }
+WET.dry = dryWays(WET, STEPS, FRONT)
+const NEAR = WET.dry.find((d) => d.face === 1)!, FAR = WET.dry.find((d) => d.face === -1)!
+/** the eave over the door (along the front, and its drip line); on the gravel the recycling cart and the stepping stone in the middle of the way
+ * in; the gravel's curb at the bed's end past the pot (its inner face); the iron stays between the menu board's legs, either side of its
+ * middle across it (0.3 up: a cat under them) */
+const EAVE = { x: [0.24, 1.83] as const, drip: 4.367 }
+const CART = { x: [-3.385, -2.318] as const, z: [3.831, 4.223] as const }, STONE = { x: [0.879, 1.196] as const, z: [4.233, 4.464] as const }
+const BED_END = 2.081, STAYS = 0.137
+/** the menu board's four feet (the floor's frame) */
+const FEET = ([[1, 1], [1, -1], [-1, 1], [-1, -1]] as const).map(([i, k]) => {
+  const B = FRONT.board, c = Math.cos(B.turn), s = Math.sin(B.turn), dx = i * B.feet[0], dz = k * B.feet[1]
+  return { x: B.x + dx * c + dz * s, z: B.z - dx * s + dz * c }
+})
+/** a point in the menu board's own frame (x across it, z front to back) */
+const onBoard = (p: { x: number; z: number }) => {
+  const B = FRONT.board, c = Math.cos(B.turn), s = Math.sin(B.turn), dx = p.x - B.x, dz = p.z - B.z
+  return { x: dx * c - dz * s, z: dx * s + dz * c }
+}
+/** a cat as it's drawn (the floor's units, tests/e2e/_steps1615a.mjs): half its width; low down (under the riser's height) as it walks, its rump
+ * behind its root and its forepaws' toes ahead of it, its paws either side of its middle */
+const HALF_W = 0.043, LOW = { rump: 0.15, toes: 0.1, paws: 0.03 }
+/** sat (shelterYaw), its outline low down in its own frame (x across, + its left; z along, + ahead), facing toward the door's end: its tail
+ * laid round at its rump on its right, the street's side (facing back the other way, on its left: the same side) */
+const SAT = [[-0.06, -0.2], [-0.088, -0.175], [-0.091, -0.15], [-0.043, -0.075], [-0.035, 0.1], [0.035, 0.1], [0.043, -0.05], [0.038, -0.1],
+  [0.012, -0.15], [-0.026, -0.2]] as const
+/** where a point of the cat (its own frame) is, the cat at `p` facing `yaw` */
+const place = (p: { x: number; z: number }, yaw: number, x: number, z: number) =>
+  ({ x: p.x + x * Math.cos(yaw) + z * Math.sin(yaw), z: p.z - x * Math.sin(yaw) + z * Math.cos(yaw) })
+/** how far a point is from a box (0 in it) */
+const offBox = (p: { x: number; z: number }, b: { x: readonly [number, number]; z: readonly [number, number] }) =>
+  Math.hypot(Math.max(b.x[0] - p.x, 0, p.x - b.x[1]), Math.max(b.z[0] - p.z, 0, p.z - b.z[1]))
+/** a way's points a couple of centimetres apart, each with its length along it */
+function walked(pts: { x: number; z: number }[]) {
+  const out: { x: number; z: number; d: number }[] = []
+  let d = 0
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], l = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.ceil(l / 0.02))
+    for (let k = 0; k <= n; k++) out.push({ x: a.x + ((b.x - a.x) * k) / n, z: a.z + ((b.z - a.z) * k) / n, d: d + (l * k) / n })
+    d += l
+  }
+  return out
+}
+/** the point `d` along a way */
+function pointAtD(pts: { x: number; z: number }[], d: number) {
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], l = Math.hypot(b.x - a.x, b.z - a.z)
+    if (d <= l + 1e-9 || i === pts.length - 1) {
+      const k = l > 0 ? Math.min(1, Math.max(0, d / l)) : 0
+      return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k }
+    }
+    d -= l
+  }
+  return pts[0]
+}
+/** a way's points on the gravel and the earth (not in a leap, not up on the steps) */
+const onGround = (w: CatWay) =>
+  walked(w.pts).filter((p) => !w.hops.some((h) => p.d > h.at + 1e-6 && p.d < h.to - 1e-6) && stepTop(STEPS, p.x, p.z) === -Infinity)
+/** how far a cat's side keeps clear at a point of its way of what stands on the gravel before the shop (the menu board's feet, the stone
+ * lantern, the recycling cart, the stepping stone, the bamboo's pot: `things`), and of the plinth's foot along the front (`wall`: not
+ * along the side strips, past the building's ends) */
+function clearOf(p: { x: number; z: number }) {
+  const front = p.x > SHOP.sideX[0] + SHOP.round && p.x < SHOP.sideX[1] - SHOP.round
+  const things = Math.min(...FEET.map((f) => Math.hypot(p.x - f.x, p.z - f.z) - (HALF_W + FRONT.board.foot)),
+    offBox(p, FRONT.lantern) - HALF_W, offBox(p, CART) - HALF_W, offBox(p, STONE) - HALF_W, offBox(p, FRONT.pot) - HALF_W)
+  return { things, wall: front ? p.z - (FRONT.wall + HALF_W) : Infinity }
+}
+/** clear of what stands on the gravel by 3 cm and more, of the plinth's foot by 1 cm (its face leaning back from there) */
+const clears = (p: { x: number; z: number }) => { const c = clearOf(p); return c.things > 0.03 - 1e-9 && c.wall > 0.01 }
 /** a run of shelterNext, a tenth of a second at a time, as the rain says at each moment (wet or not), from arriving: each stage it's at, with
  * when it came to it */
 function sitOut(rainAt: (t: number) => boolean, secs: number, most = 60) {
@@ -196,91 +265,27 @@ feature('下雨時，野貓會快速跑到屋簷下或轉過店角離開（第 1
       expect(RAIN_DRY).toBeLessThan(RAIN_WET)
     })
   })
-  scenario('門口一帶的貓躲到屋簷下：石階前的碎石上，不碰石階、石燈籠、踏石', ({ given, then, and }) => {
-    given('店前路上、門口兩邊各處的貓', (w) => { w.from = [-2.4, -1.6, -1.0, -0.6, -0.2, 0.3].map((x) => ({ x, z: ST.laneZ })) })
-    then('都往屋簷下跑，終點就是躲雨的位置', (w) => {
-      for (const p of w.from) {
-        const c = rainCover(WET, p)
-        expect(c.under).toBe(true)
-        expect(c.pts[c.pts.length - 1]).toEqual(WET.shelter)
-      }
-    })
-    and('坐在那裡整隻貓（連尾巴）都在屋簷下：石階前 3 公分以上、滴水線內，不碰石燈籠、踏石', () => {
-      const sh = WET.shelter!
-      expect(sh.x - SAT.along).toBeGreaterThan(EAVE.x[0])
-      expect(sh.z - SAT.across).toBeGreaterThan(STEPS_FOOT + 0.03)
-      expect(sh.z + SAT.across).toBeLessThan(EAVE.drip)
-      expect(sh.x - SAT.along).toBeGreaterThan(LANTERN.x[1] + 0.03)
-      expect(sh.x + SAT.along).toBeLessThan(STONE.x[0] - 0.03)
-    })
-    and('一路上不碰石燈籠、碎石上的踏石，鼻子不撞石階', (w) => {
-      for (const p0 of w.from) {
-        for (const p of along(rainCover(WET, p0).pts)) {
-          expect(inBox(p, LANTERN, HALF_W)).toBe(false)
-          expect(inBox(p, STONE, HALF_W)).toBe(false)
-          if (p.x > ST.door[0] - HALF_W && p.x < ST.door[1] + HALF_W) expect(p.z).toBeGreaterThan(STEPS_FOOT + 0.1)
-        }
-      }
-    })
-    and('坐的位置離進門的路中間夠遠，進出的客人不會一直把牠嚇跑', () => {
-      expect(Math.abs(WET.shelter!.x - (ST.door[0] + ST.door[1]) / 2)).toBeGreaterThan(RUN_NEAR)
-    })
-  })
-  scenario('屋簷太窄，牠沿著石階側坐：朝進來的方向、稍微朝外；出來時照牠朝的方向往前走，不在屋簷下轉身', ({ given, then, and }) => {
-    given('從門口兩邊來的貓', (w) => { w.from = [-2.4, -1.6, -1.0, -0.6, -0.2, 0.3].map((x) => ({ x, z: ST.laneZ })) })
-    then('最後一段沿著石階走進位置，坐的方向就是那個方向', (w) => {
-      for (const p of w.from) {
-        const c = rainCover(WET, p), a = c.pts[c.pts.length - 2], b = c.pts[c.pts.length - 1]
-        expect(Math.sign(b.x - a.x)).toBe(c.face)
-        expect(Math.abs(b.x - a.x)).toBeGreaterThan(Math.abs(b.z - a.z))
-      }
-      expect(rainCover(WET, { x: -2.4, z: ST.laneZ }).face).toBe(1)
-      expect(rainCover(WET, { x: 0.3, z: ST.laneZ }).face).toBe(-1)
-    })
-    and('坐的時候沿著石階、稍微轉向外面（不是正對著外面，也不是面對石階）', () => {
-      for (const f of [1, -1] as const) {
-        const y = shelterYaw(f)
-        expect(Math.sign(y)).toBe(f)
-        expect(Math.abs(y)).toBeGreaterThan(1.0)
-        expect(Math.abs(y)).toBeLessThan(Math.PI / 2)
-      }
-    })
-    and('出來的路從位置往牠朝的方向走（第一段跟坐的方向差不到 1 弧度），不碰石燈籠、踏石、石階，轉過那頭的店角', () => {
-      for (const f of [1, -1] as const) {
-        const pts = wayFromShelter(WET, f), y = shelterYaw(f)
-        expect(pts[0]).toEqual(WET.shelter)
-        const a = pts[0], b = pts[1], h = Math.atan2(b.x - a.x, b.z - a.z)
-        expect(Math.abs(h - y)).toBeLessThan(1)
-        for (const p of along(pts)) {
-          expect(inBox(p, LANTERN, HALF_W)).toBe(false)
-          expect(inBox(p, STONE, HALF_W)).toBe(false)
-          if (p.x > ST.door[0] - HALF_W && p.x < ST.door[1] + HALF_W) expect(p.z).toBeGreaterThan(STEPS_FOOT + 0.1)
-        }
-        expect(pts[pts.length - 1]).toEqual({ x: ST.sideX[f === 1 ? 1 : 0], z: ST.backZ })
-      }
-    })
-  })
   scenario('離屋簷遠的貓，轉過最近的店角離開（回能鑽進去的屋子）', ({ then, and }) => {
     then('靠垃圾桶那頭的貓：往那頭的店角跑，不往門口來', () => {
-      const p = { x: -5.7, z: ST.laneZ }, c = rainCover(WET, p)
+      const p = { x: -4.6, z: SHOP.laneZ }, c = rainCover(WET, p)
       expect(c.under).toBe(false)
-      expect(c.pts[c.pts.length - 1]).toEqual({ x: ST.sideX[0], z: ST.backZ })
+      expect(c.pts[c.pts.length - 1]).toEqual({ x: SHOP.sideX[0], z: SHOP.backZ })
       for (const q of c.pts) expect(q.x).toBeLessThanOrEqual(p.x + 1e-9)
     })
     and('門的另一頭、靠店角的貓：轉過那頭的店角', () => {
-      const c = rainCover(WET, { x: 1.0, z: ST.laneZ })
+      const c = rainCover(WET, { x: 2.3, z: SHOP.laneZ })
       expect(c.under).toBe(false)
-      expect(c.pts[c.pts.length - 1]).toEqual({ x: ST.sideX[1], z: ST.backZ })
+      expect(c.pts[c.pts.length - 1]).toEqual({ x: SHOP.sideX[1], z: SHOP.backZ })
     })
     and('還在側邊泥土帶上的貓：直接順著側邊往外，不再轉進來淋雨', () => {
-      for (const z of [-0.5, 0.7]) {
-        const c = rainCover(WET, { x: ST.sideX[0], z })
+      for (const z of [3.2, 4.4]) {
+        const c = rainCover(WET, { x: SHOP.sideX[0], z })
         expect(c.under).toBe(false)
-        expect(c.pts).toEqual([{ x: ST.sideX[0], z }, { x: ST.sideX[0], z: ST.backZ }])
+        expect(c.pts).toEqual([{ x: SHOP.sideX[0], z }, { x: SHOP.sideX[0], z: SHOP.backZ }])
       }
     })
-    and('店前沒有屋簷可躲時，一律轉過最近的店角', () => {
-      for (const x of [-3, -1, 0]) expect(rainCover(ST, { x, z: ST.laneZ }).under).toBe(false)
+    and('店前沒有可躲的地方時，一律轉過最近的店角', () => {
+      for (const x of [-3, -1, 0, 1]) expect(rainCover(SHOP, { x, z: SHOP.laneZ }).under).toBe(false)
     })
   })
   scenario('躲雨的樣子：踏步轉正、甩水、坐著看雨；雨停一陣子才起來張望，慢慢走出來', ({ when, then, and }) => {
@@ -316,36 +321,292 @@ feature('下雨時，野貓會快速跑到屋簷下或轉過店角離開（第 1
       }
     })
   })
-  scenario('躲在屋簷下比較不怕人：客人照常從旁邊進出門口不會把牠趕進雨裡，走到牠跟前才跑', ({ given, then, and, but }) => {
-    given('一隻坐在屋簷下躲雨的貓', (w) => { w.cat = WET.shelter!; w.dir = { x: 1, z: 0 } })
-    then('客人沿著進門的路從牠旁邊走過（最近離牠 0.35）：不跑', (w) => {
-      for (const p of along([{ x: w.cat.x + 0.35, z: ST.laneZ }, { x: w.cat.x + 0.35, z: STEPS_FOOT }]))
-        expect(catYield(w.cat, w.dir, [p], SHELTER_NEAR)).not.toBe('run')
+  scenario('躲雨時比較不怕人：客人照常從中間進出門口不會把牠趕進雨裡，走到牠跟前才跑', ({ given, then, and, but }) => {
+    given('坐在最上面一階兩端躲雨的貓', (w) => {
+      w.cats = WET.dry!.map((d) => ({ at: d.sit, dir: { x: Math.sin(shelterYaw(d.face)), z: Math.cos(shelterYaw(d.face)) } }))
+      w.mid = (SHOP.door[0] + SHOP.door[1]) / 2
     })
-    but('同樣的距離，在路上走的貓會跑', (w) => { expect(catYield(w.cat, w.dir, [{ x: w.cat.x + 0.35, z: w.cat.z }])).toBe('run') })
+    then('客人沿著進門的路中間從路上走到門口：不跑', (w) => {
+      for (const c of w.cats) for (const p of walked([{ x: w.mid, z: SHOP.laneZ }, { x: w.mid, z: STEPS.back }]))
+        expect(catYield(c.at, c.dir, [p], SHELTER_NEAR)).not.toBe('run')
+    })
+    but('同樣的距離，在路上走的貓會跑', (w) => {
+      for (const c of w.cats) expect(catYield(c.at, c.dir, [{ x: w.mid, z: c.at.z }])).toBe('run')
+    })
     and('有人走到牠跟前：還是跑', (w) => {
-      expect(catYield(w.cat, w.dir, [{ x: w.cat.x + SHELTER_NEAR * 0.8, z: w.cat.z }], SHELTER_NEAR)).toBe('run')
+      for (const c of w.cats) expect(catYield(c.at, c.dir, [{ x: c.at.x + SHELTER_NEAR * 0.8, z: c.at.z }], SHELTER_NEAR)).toBe('run')
       expect(SHELTER_NEAR).toBeLessThan(RUN_NEAR)
     })
   })
-  scenario('下雨時才來的貓：路上不停，從側邊直接到屋簷下；沒有屋簷就直接走過', ({ given, then, and }) => {
+  scenario('下雨時才來的貓：路上不停，從自己那頭的側邊進來，跑到石階上躲；店前沒有可躲的地方就直接走過', ({ given, then, and }) => {
     given('下雨時來的 200 隻貓', (w) => { const r = seeded(77); w.ws = Array.from({ length: 200 }, () => planRainVisit(r, WET)) })
-    then('都不停、不討魚，從自己那頭的側邊進來，終點是屋簷下', (w) => {
-      for (const { v, pts, under } of w.ws) {
+    then('都不停、不討魚，從自己那頭的側邊進來，終點是石階上躲雨的位置', (w) => {
+      for (const { v, pts, under, face } of w.ws) {
         expect(v.stops).toEqual([])
         expect(v.beg).toBeFalsy()
-        expect(pts[0]).toEqual({ x: ST.sideX[v.from], z: ST.backZ })
+        expect(pts[0]).toEqual({ x: SHOP.sideX[v.from], z: SHOP.backZ })
         expect(under).toBe(true)
-        expect(pts[pts.length - 1]).toEqual(WET.shelter)
+        expect(pts[pts.length - 1]).toEqual(WET.dry!.find((d) => d.face === face)!.sit)
       }
     })
-    and('沒有屋簷時照平常的路走過，不停下來', () => {
+    and('沒有可躲的地方時照平常的路走過，不停下來', () => {
       const r = seeded(78)
       for (let i = 0; i < 50; i++) {
-        const { v, pts, under } = planRainVisit(r, ST)
+        const { v, pts, under } = planRainVisit(r, SHOP)
         expect(under).toBe(false)
         expect(v.stops).toEqual([])
-        expect(pts[pts.length - 1]).toEqual({ x: ST.sideX[v.to], z: ST.backZ })
+        expect(pts[pts.length - 1]).toEqual({ x: SHOP.sideX[v.to], z: SHOP.backZ })
+      }
+    })
+  })
+})
+
+feature('貓咪躲雨跑到階梯上，沿著邊邊走（第 1615 項）', () => {
+  scenario('下雨時貓會跑到門口最上面一階坐下', ({ given, then, and }) => {
+    given('門口一帶路上各處的貓', (w) => { w.from = [-1.6, -0.9, -0.3, 0.3, 0.8, 1.2, 1.6].map((x) => ({ x, z: SHOP.laneZ })) })
+    then('都跑到最上面一階的一端坐下', (w) => {
+      for (const p of w.from) {
+        const c = rainCover(WET, p), end = c.pts[c.pts.length - 1]
+        expect(c.under).toBe(true)
+        expect(end).toEqual(WET.dry!.find((d) => d.face === c.face)!.sit)
+        expect(stepTop(STEPS, end.x, end.z)).toBe(STEPS.top[0])
+      }
+    })
+    and('坐著的整隻貓（連尾巴）都在最上面一階上：離後面的立面 3 公分以上、離階緣 1.5 公分以上、離石階兩端 2 公分以上；在屋簷下，離滴水線 40 公分以上', () => {
+      for (const d of WET.dry!) {
+        const y = shelterYaw(d.face)
+        for (const [x, z] of SAT) {
+          const q = place(d.sit, y, d.face * x, z)
+          expect(q.z).toBeGreaterThan(STEPS.back + 0.03)
+          expect(q.z).toBeLessThan(STEPS.mid - 0.015)
+          expect(q.x).toBeGreaterThan(STEPS.x[0] + 0.02)
+          expect(q.x).toBeLessThan(STEPS.x[1] - 0.02)
+          expect(q.x).toBeGreaterThan(EAVE.x[0])
+          expect(q.x).toBeLessThan(EAVE.x[1])
+          expect(q.z).toBeLessThan(EAVE.drip - 0.4)
+        }
+      }
+    })
+    and('左端靠石燈籠、右端靠竹子的盆，都朝石階中間沿著石階坐、稍微朝外', () => {
+      const mid = (SHOP.door[0] + SHOP.door[1]) / 2
+      expect(NEAR.sit.x).toBeLessThan(mid)
+      expect(FAR.sit.x).toBeGreaterThan(mid)
+      for (const f of [1, -1] as const) {
+        const y = shelterYaw(f)
+        expect(Math.sign(y)).toBe(f)
+        expect(Math.abs(y)).toBeGreaterThan(1.3)
+        expect(Math.abs(y)).toBeLessThan(Math.PI / 2)
+      }
+    })
+    and('從垃圾桶那頭來的坐左端，從門那頭來的坐右端', () => {
+      const r = seeded(1615)
+      for (let i = 0; i < 100; i++) {
+        const w = planRainVisit(r, WET)
+        expect(w.face).toBe(w.v.from === 0 ? 1 : -1)
+      }
+    })
+  })
+  scenario('躲雨的貓沿著牆腳走，不穿過看板和石燈籠', ({ given, then, and }) => {
+    given('下雨時從兩頭來的貓的路，和門口一帶路上的貓躲雨的路', (w) => {
+      const r = seeded(16150)
+      w.ways = [...Array.from({ length: 60 }, () => planRainVisit(r, WET)),
+        ...[-1.6, -0.9, -0.3, 0.3, 0.8, 1.2, 1.6].map((x) => rainCover(WET, { x, z: SHOP.laneZ }))]
+    })
+    then('從垃圾桶那頭來的：過了回收車就貼著牆腳走（離石基腳 5.5 公分，貓的側身離它 1 公分以上），一直到看板前', (w) => {
+      const W = NEAR.way, ws = w.ways.filter((c: { v?: CatVisit }) => c.v?.from === 0)
+      expect(ws.length).toBeGreaterThan(10)
+      for (const c of ws) {
+        const pts = onGround(c).filter((p) => p.x > W[1].x + 0.03 && p.x < W[2].x + 1e-6)
+        expect(pts.length).toBeGreaterThan(40)
+        for (const p of pts) {
+          expect(p.z - FRONT.wall).toBeGreaterThan(HALF_W + 0.01)
+          expect(p.z - FRONT.wall).toBeLessThan(0.065)
+        }
+      }
+      expect(W[2].x - W[1].x).toBeGreaterThan(1)
+    })
+    and('看板後面那隻腳離石基太近，貓過不去：從看板底下、兩片板子中間穿過（在鐵撐條下）', (w) => {
+      const back = FEET.reduce((a, b) => (b.z < a.z ? b : a))
+      expect(back.z - FRONT.board.foot - (FRONT.wall + 0.017)).toBeLessThan(2 * HALF_W)
+      const B = FRONT.board
+      let under = 0
+      for (const c of w.ways) for (const p of onGround(c)) {
+        const o = onBoard(p)
+        if (Math.abs(o.x) > B.feet[0] + B.foot) continue
+        expect(Math.abs(o.z) + HALF_W < STAYS || Math.abs(o.z) - HALF_W > B.feet[1] + B.foot).toBe(true)
+        if (Math.abs(o.z) < STAYS) under++
+      }
+      expect(under).toBeGreaterThan(100)
+    })
+    and('一路上離看板的腳、石燈籠、回收車、踏石、竹子的盆 3 公分以上、石基 1 公分以上（貓的側身），石階只用跳的上去', (w) => {
+      for (const c of w.ways) {
+        for (const p of onGround(c)) expect(clears(p)).toBe(true)
+        for (const p of walked(c.pts)) {
+          if (c.hops.some((h: { at: number; to: number }) => p.d > h.at + 1e-6 && p.d < h.to - 1e-6)) continue
+          const t = stepTop(STEPS, p.x, p.z)
+          if (t > -Infinity) expect(t).toBe(STEPS.top[0])
+          else if (p.x > STEPS.x[0] - HALF_W && p.x < STEPS.x[1] + HALF_W) expect(p.z).toBeGreaterThan(STEPS.foot + HALF_W + 0.02)
+        }
+      }
+    })
+    and('沿著石燈籠的正面走到石階端；從門那頭來的沿著碎石地盡頭的路緣進來（側身離它 2 公分以上），再沿著竹子的盆前面', (w) => {
+      for (const c of w.ways) for (const p of onGround(c)) {
+        if (p.z > SHOP.curbZ || p.x < SHOP.sideX[0] + SHOP.round || p.x > SHOP.sideX[1] - SHOP.round) continue
+        if (p.x > FRONT.lantern.x[0] && p.x < FRONT.lantern.x[1]) expect(p.z - FRONT.lantern.z[1]).toBeLessThan(0.1)
+        expect(p.x).toBeLessThan(BED_END - HALF_W - 0.02)
+      }
+      expect(FAR.way[0].x).toBe(FAR.way[1].x)
+      expect(FRONT.pot.x[0] - FAR.way[1].x).toBeLessThan(0)
+    })
+  })
+  scenario('上兩階：從碎石地一躍跳上最上面一階，在空中轉成沿著石階，落在石階上', ({ given, then, and }) => {
+    given('從兩頭去躲雨的貓', (w) => { w.ways = [rainCover(WET, { x: -1.6, z: SHOP.laneZ }), rainCover(WET, { x: 1.6, z: SHOP.laneZ })] })
+    then('路上只跳一次：從碎石地跳到最上面一階（兩階一起）', (w) => {
+      for (const c of w.ways) {
+        expect(c.hops.length).toBe(1)
+        const h = c.hops[0], a = pointAtD(c.pts, h.at), b = pointAtD(c.pts, h.to)
+        expect(h.y0).toBe(STEPS.ground)
+        expect(h.y1).toBe(STEPS.top[0])
+        expect(stepTop(STEPS, a.x, a.z)).toBe(-Infinity)
+        expect(stepTop(STEPS, b.x, b.z)).toBe(STEPS.top[0])
+      }
+    })
+    and('起跳時對著要跳的方向，前腳離下面一階的立面 2 公分以上；落地後沿著石階走到位置', (w) => {
+      for (const c of w.ways) {
+        const h = c.hops[0], a = pointAtD(c.pts, h.at), b = pointAtD(c.pts, h.to), end = c.pts[c.pts.length - 1]
+        const y = Math.atan2(b.x - a.x, b.z - a.z)
+        for (const s of [-1, 1]) expect(place(a, y, s * LOW.paws, LOW.toes).z).toBeGreaterThan(STEPS.foot + 0.02)
+        expect(Math.abs(end.z - b.z)).toBeLessThan(0.005)
+        expect(Math.abs(end.x - b.x)).toBeGreaterThan(0.02)
+      }
+    })
+    and('整個跳躍的弧線都在石階上方，不穿過階緣', (w) => {
+      for (const c of w.ways) {
+        const h = c.hops[0], l = hopLeap(h)
+        for (let k = 0; k <= 60; k++) {
+          const a = hopAt(l, (l.T * k) / 60), p = pointAtD(c.pts, a.s)
+          expect(a.y).toBeGreaterThanOrEqual(Math.max(STEPS.ground, stepTop(STEPS, p.x, p.z)) - 1e-3)
+        }
+      }
+    })
+  })
+  scenario('雨停了再下來離開：前半身以後腳為軸轉向階緣，跳下碎石地，走到路上往前離開', ({ then, and }) => {
+    then('先以後腳為軸把前半身轉向外：屁股離後面的立面 1 公分以上，前腳最多超出階緣 1 公分，不在石階上迴轉', () => {
+      for (const f of [1, -1] as const) {
+        const w = wayFromShelter(WET, f), d = f === 1 ? NEAR : FAR
+        expect(w.pts[0]).toEqual(d.sit)
+        expect(w.pivots.length).toBe(1)
+        const v = w.pivots[0], h = v.hind, y0 = shelterYaw(f)
+        expect(Math.hypot(d.sit.x - h.x, d.sit.z - h.z)).toBeCloseTo(PIVOT_BACK, 3)
+        const pts = walked(w.pts).filter((q) => q.d <= v.to + 1e-9)
+        expect(Math.hypot(pts[pts.length - 1].x - h.x, pts[pts.length - 1].z - h.z)).toBeCloseTo(PIVOT_BACK, 3)
+        for (const p of pts) {
+          const y = Math.hypot(p.x - h.x, p.z - h.z) < 1e-6 ? y0 : Math.atan2(p.x - h.x, p.z - h.z)
+          expect(Math.abs(y - y0)).toBeLessThan(Math.PI / 2)
+          for (const s of [-1, 1]) {
+            expect(place(p, y, s * HALF_W, -LOW.rump).z).toBeGreaterThan(STEPS.back + 0.01)
+            expect(place(p, y, s * LOW.paws, LOW.toes).z).toBeLessThan(STEPS.mid + 0.01)
+          }
+        }
+      }
+    })
+    and('再從最上面一階一躍跳下碎石地（兩階一起），落地時屁股離下面一階 2 公分以上，弧線不穿過階緣', () => {
+      for (const f of [1, -1] as const) {
+        const w = wayFromShelter(WET, f)
+        expect(w.hops.length).toBe(1)
+        const h = w.hops[0], a = pointAtD(w.pts, h.at), b = pointAtD(w.pts, h.to)
+        expect(h.y0).toBe(STEPS.top[0])
+        expect(h.y1).toBe(STEPS.ground)
+        expect(stepTop(STEPS, a.x, a.z)).toBe(STEPS.top[0])
+        expect(stepTop(STEPS, b.x, b.z)).toBe(-Infinity)
+        expect(b.z - LOW.rump).toBeGreaterThan(STEPS.foot + 0.02)
+        const l = hopLeap(h)
+        for (let k = 0; k <= 60; k++) {
+          const q = hopAt(l, (l.T * k) / 60), p = pointAtD(w.pts, q.s)
+          expect(q.y).toBeGreaterThanOrEqual(Math.max(STEPS.ground, stepTop(STEPS, p.x, p.z)) - 1e-3)
+        }
+      }
+    })
+    and('跳下來以後走到路上，不碰踏石、石燈籠，往牠朝的那頭轉過店角離開', () => {
+      for (const f of [1, -1] as const) {
+        const w = wayFromShelter(WET, f)
+        for (const p of onGround(w)) expect(clears(p)).toBe(true)
+        expect(w.pts[w.pts.length - 1]).toEqual({ x: SHOP.sideX[f === 1 ? 1 : 0], z: SHOP.backZ })
+      }
+    })
+  })
+  scenario('要下來時又下起雨：在石階上以後腳為軸轉回去坐好；被放到石階中間的貓沿著石階走到近的那一端，朝走的方向坐，都不在石階上迴轉', ({ then, and }) => {
+    then('轉向階緣後又下雨：照原路轉回去，屁股不碰立面', () => {
+      for (const f of [1, -1] as const) {
+        const out = wayFromShelter(WET, f), p = out.pts[1], h0 = out.pivots[0].hind, back = rainCover(WET, p, Math.atan2(p.x - h0.x, p.z - h0.z))
+        const d = f === 1 ? NEAR : FAR
+        expect(back.under).toBe(true)
+        expect(back.face).toBe(f)
+        expect(back.pts[back.pts.length - 1]).toEqual(d.sit)
+        expect(back.hops.length).toBe(0)
+        expect(back.pivots.length).toBe(1)
+        const h = back.pivots[0].hind
+        for (const q of walked(back.pts)) {
+          const y = Math.atan2(q.x - h.x, q.z - h.z)
+          for (const k of [-1, 1]) expect(place(q, y, k * HALF_W, -LOW.rump).z).toBeGreaterThan(STEPS.back + 0.01)
+        }
+      }
+    })
+    and('跳下來、往外走時又下雨：從石階前的碎石直接走回那一端起跳的地方，再跳上去坐好（不先繞到路上）', () => {
+      for (const f of [1, -1] as const) {
+        const out = wayFromShelter(WET, f), down = out.pts[2]
+        for (const p of [down, { x: down.x, z: (down.z + SHOP.curbZ) / 2 }]) {
+          const c = rainCover(WET, p), d = f === 1 ? NEAR : FAR
+          expect(c.under).toBe(true)
+          expect(c.face).toBe(f)
+          expect(c.pts[c.pts.length - 1]).toEqual(d.sit)
+          expect(c.hops.length).toBe(1)
+          expect(Math.max(...c.pts.map((q) => q.z))).toBeLessThanOrEqual(p.z + 1e-9)
+          expect(wayLen(c.pts)).toBeLessThan(0.9)
+          for (const q of onGround(c)) expect(clears(q)).toBe(true)
+        }
+      }
+    })
+    and('放在石階中間：走到近的那一端坐下，朝著走的方向（坐好的整隻貓還在石階上），出來時也照那個方向', () => {
+      for (const [x, f] of [[0.95, -1], [1.15, 1]] as const) {
+        const c = rainCover(WET, { x, z: 3.83 }), end = c.pts[c.pts.length - 1]
+        expect(c.under).toBe(true)
+        expect(c.face).toBe(f)
+        expect(c.hops.length).toBe(0)
+        expect(stepTop(STEPS, end.x, end.z)).toBe(STEPS.top[0])
+        const y = shelterYaw(c.face)
+        for (const [sx, sz] of SAT) {
+          const q = place(end, y, c.face * sx, sz)
+          expect(q.z).toBeGreaterThan(STEPS.back + 0.03)
+          expect(q.z).toBeLessThan(STEPS.mid - 0.015)
+          expect(q.x).toBeGreaterThan(STEPS.x[0] + 0.02)
+          expect(q.x).toBeLessThan(STEPS.x[1] - 0.02)
+        }
+        const out = wayFromShelter(WET, c.face, end, y)
+        expect(out.pts[out.pts.length - 1]).toEqual({ x: SHOP.sideX[f === 1 ? 1 : 0], z: SHOP.backZ })
+        for (const q of onGround(out)) expect(clears(q)).toBe(true)
+      }
+    })
+  })
+  scenario('躲雨時有人走到跟前：從石階上也是先轉向外、跳下來再跑；在牆腳的路上就退回或往前到能出去的地方，不穿過看板', ({ then, and }) => {
+    then('在石階上：先以後腳為軸轉向外、跳下碎石地，再往遠離那人的那頭跑', () => {
+      for (const d of WET.dry!) for (const side of [0, 1] as const) {
+        const w = wayOff(WET, d.sit, side, shelterYaw(d.face))
+        expect(w.pivots.length).toBe(1)
+        expect(w.hops.length).toBe(1)
+        expect(w.hops[0].y0).toBe(STEPS.top[0])
+        expect(w.pts[w.pts.length - 1]).toEqual({ x: SHOP.sideX[side], z: SHOP.backZ })
+      }
+    })
+    and('在牆腳、看板底下、石燈籠前的貓：不跳、不碰任何東西，出到路上再跑', () => {
+      const W = NEAR.way
+      for (const p of [{ x: -1.8, z: W[1].z }, { x: W[2].x, z: W[2].z }, { x: FRONT.board.x, z: FRONT.board.z }, W[5]]) {
+        for (const side of [0, 1] as const) {
+          const w = wayOff(WET, p, side)
+          expect(w.hops.length).toBe(0)
+          for (const q of onGround(w)) expect(clears(q)).toBe(true)
+          expect(w.pts[w.pts.length - 1]).toEqual({ x: SHOP.sideX[side], z: SHOP.backZ })
+        }
       }
     })
   })
