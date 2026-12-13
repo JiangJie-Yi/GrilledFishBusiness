@@ -7560,9 +7560,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // stepped down off it at the rice sack, and up onto it and down off it as their round bottom has them, none of it in its edge, item 1457)
         o.position.y += standStaff(counters, o, pl.yaw, tick(dt)) + stoolLift(o, pl.pos, tick(dt))
         o.rotation.y = pl.yaw
-        // (item 1546: ringing up at the till, up on its chair (tillSit); down off it, on from the way they landed facing)
+        // (item 1546: ringing up at the till, up on its chair (tillSit); down off it, on from the way they landed facing, and turned toward it too
+        // (yawTo): still toward the till's customer the frame after, they turned 0.6 back to it and round again as they set off)
         const offTill = tillSit(pl, o, pl.pos, pl.yaw, pl.phase === 'atTill' && !tillOff.current.has(pl), dt)
-        if (offTill !== null) o.rotation.y = pl.yaw = offTill
+        if (offTill !== null) o.rotation.y = pl.yaw = pl.yawTo = offTill
         // (item 1085: no longer drawn back off the work counter at the bowls, the grater and the board (item 509: its top's slab was at his
         // head's widest, 2 cm off it): the counter's at half his height now (bar.ts's WORK_TOP))
         // (never the idle fanning of a cook at his place: his hands are full with the work here; bent forward to it: well down to the
@@ -11998,9 +11999,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // tray is put, item 1392)
         const look = w.look ?? w.yaw
         o.rotation.y = look
-        // (item 1546: ringing up at the till, up on its chair (tillSit); down off it, on from the way they landed facing)
+        // (item 1546: ringing up at the till, up on its chair (tillSit); down off it, on from the way they landed facing, and turned toward it too
+        // (w.yaw, what `look` is eased to): still toward the till's customer the frame after, they turned 0.6 back to it and round again as they set off)
         const offTill = tillSit(w, o, w.pos, look, w.phase === 'tillAt' && !tillOff.current.has(w), dt)
-        if (offTill !== null) o.rotation.y = w.look = offTill
+        if (offTill !== null) o.rotation.y = w.look = w.yaw = offTill
       }
       // (up on the kitchen's dais while they're over it: in how high they stand (guestbar/doorStand), up onto it and down off it as their round bottom has
       // them, item 1457; on their way home, walkCommute's the same)
