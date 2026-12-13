@@ -436,7 +436,7 @@ const QUILT_GEO = quiltGeoOf(Array.from({ length: 15 }, (_, j) => j / 14), null)
  * units; all of it across its middle out to `flat` of its half width, none from `edge`), and a row every 4.5 cm from its collar on over
  * his face to bend over it (the residents' a row every 8.9); measured from him lying under it, tests/e2e/_up1557.mjs's DESIGN
  */
-const ALONE_OVER = { ...QUILT_OVER, lift: [[0.6, 0], [0.8, 0.04], [0.9, 0.12], [1, 0.2]] as [number, number][], flat: 0.45, edge: 0.8 }
+const ALONE_OVER = { ...QUILT_OVER, lift: [[0.85, 0], [0.95, 0.02], [1, 0.04]] as [number, number][], flat: 0.45, edge: 0.8 }
 const BOSS_QUILT_GEO = quiltGeoOf([0, 1 / 14, ...Array.from({ length: 8 }, (_, j) => 1 / 14 + ((j + 1) * 0.36) / 8), ...Array.from({ length: 10 }, (_, j) => 1 / 14 + 0.36 + ((j + 1) * (1 - 1 / 14 - 0.36)) / 10)],
   (u, v) => overLift(1 - v, ALONE_OVER) * overAcross(Math.abs(u), ALONE_OVER))
 /** (item 1373) the quilts over those asleep, the blue and the pink: each its print and its collar's white (QUILT_GEO's two groups) */
@@ -948,8 +948,11 @@ const OwnerBath = memo(function OwnerBath({ living, marks, wallX }: { living: re
  * 嘴巴」: over his mouth, his nose and eyes out: ALONE_QUILT_UP); asleep, his breath under it, till Boss has him up and off down the stair.
  */
 const ALONE = { turn: 0.5, lie: 1.1, cover: 0.9 }
-/** how much further up him its quilt comes than a resident's (theirs to the shoulders): over his mouth, short of his nose */
-const ALONE_QUILT_UP = 1.12
+/** how far up him its quilt comes against a resident's (1): its collar at the foot of his nose, over his mouth (item 1557 again: at 1.12,
+ * its end raised 0.2 over his face, it came up over all of it, his eyes and his brow and all, measured lying under it,
+ * tests/e2e/_up1557.mjs's DESIGN; now with its end raised 0.04 his mouth and chin under it 3 and 4 cm, the foot of his nose 0.4 cm, on his
+ * back and turned over each way, nothing of him through it) */
+const ALONE_QUILT_UP = 0.945
 const ALONE_AT = new THREE.Vector3(), ALONE_DIR = new THREE.Vector3()
 /**
  * (item 1568, the owner's 「起床瞬間要有合適的動畫」) the owner getting up off it as he wakes up here (Boss's DORM_FUTONS.wake): his eyes

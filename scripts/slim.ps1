@@ -1,4 +1,4 @@
-param([switch]$DryRun, [int]$KeepDays = 3, [int]$DoneHours = 12, [int]$LogMB = 20)
+param([switch]$DryRun, [int]$KeepDays = 3, [int]$DoneHours = 2, [int]$LogMB = 20)
 # The project's slimming (the owner's: item 851 「專案 4.01 GB 太大了!」 on 2026-11-29, and item 1259 「記得固定將專案減肥」 on 2026-12-07,
 # a standing chore): run each night by scripts/nightly-push.mjs (before it pushes) and by hand, `npm run slim` (`npm run slim -- -DryRun`
 # lists only). Only what's outside git and made again by itself, and none of it a window's still at (nothing written in it for DoneHours
@@ -10,12 +10,16 @@ param([switch]$DryRun, [int]$KeepDays = 3, [int]$DoneHours = 12, [int]$LogMB = 2
 #  - the probes' logs left in the project's root (*.log, not in git) older than KeepDays days
 #  - git's objects packed into one (`git gc`) once there are over 2 packs or 1,000 loose ones: the history as it was (rewriting it, the
 #    one way to make the 1.4 GB of old .blend versions in it smaller, isn't done: the fixed rules)
+#  - in the app's worktrees inside the project (.claude/worktrees/<name>: a side session's own checkout of the project), their last build
+#    (dist/), idle, and once the worktree's work is all in main its own dev server's dependency cache (.vite*: a session's
+#    vite.<name>.config.ts cacheDir), idle; and the ones whose work is all in main with nothing changed in them named with their size
+#    (not removed here: archiving their sessions has the app take them away)
+# (item 1617, the owner's 「專案記得要減肥，目前到5G多」 on 12-13, 5.37 GB, 3.07 after the 00:05 run: five finished side sessions'
+# worktrees 2.1 GB, nothing here having looked at them but their shots; the shots of some 25 items finished since 00:05 kept for having
+# been written in the last 12 hours (DoneHours 2 now); a finished item's 656 MB the shell wouldn't take as a folder: scripts/to-bin.ps1)
 # Prints one line: the project's size and file count before and after, and what each part did.
 $Proj = Split-Path -Parent $PSScriptRoot
-Add-Type -AssemblyName Microsoft.VisualBasic
-$FS = [Microsoft.VisualBasic.FileIO.FileSystem]
-$UI = [Microsoft.VisualBasic.FileIO.UIOption]::OnlyErrorDialogs
-$BIN = [Microsoft.VisualBasic.FileIO.RecycleOption]::SendToRecycleBin
+. (Join-Path $PSScriptRoot 'to-bin.ps1')
 $idle = (Get-Date).AddHours(-$DoneHours)
 $cut = (Get-Date).Date.AddDays(-$KeepDays)
 function Get-Tree($p) { @(Get-ChildItem -LiteralPath $p -Recurse -File -Force -ErrorAction SilentlyContinue) }
@@ -46,6 +50,25 @@ if (Test-Path -LiteralPath $dist) {
     $parts += ('dist: {0:N0} MB' -f (Get-MB $d))
   }
 }
+# (the app's worktrees inside the project: their builds and, their work in main, their dev servers' caches; the finished ones named)
+$wtMB = 0; $wtLeft = 0; $wtDone = @()
+foreach ($w in @(Get-ChildItem -LiteralPath (Join-Path $Proj '.claude\worktrees') -Directory -Force -ErrorAction SilentlyContinue)) {
+  $head = git -C $w.FullName rev-parse -q --verify HEAD 2>$null
+  $inMain = $false
+  if ($head) { git -C $Proj merge-base --is-ancestor $head main 2>$null; $inMain = $LASTEXITCODE -eq 0 }
+  foreach ($c in @(Get-ChildItem -LiteralPath $w.FullName -Directory -Force | Where-Object {
+      -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -and ($_.Name -eq 'dist' -or ($inMain -and $_.Name -like '.vite*')) })) {
+    $d = Get-Tree $c.FullName
+    if (@($d | Where-Object { $_.LastWriteTime -ge $idle }).Count) { continue }
+    if (-not $DryRun) { $wtLeft += Send-ToBin $c.FullName }
+    $wtMB += Get-MB $d
+  }
+  if ($inMain -and -not (git -C $w.FullName status --porcelain --untracked-files=no 2>$null)) {
+    $wtDone += '{0} {1:N0} MB' -f $w.Name, (Get-MB (Get-Tree $w.FullName))
+  }
+}
+if ($wtMB) { $parts += ("worktrees' builds and caches: {0:N0} MB{1}" -f $wtMB, $(if ($wtLeft) { ", $wtLeft files left (in use)" } else { '' })) }
+if ($wtDone.Count) { $parts += ('worktrees done (all in main; archiving their sessions takes them away): ' + ($wtDone -join ', ')) }
 # (the root's old probe logs, none of them in git)
 $inGit = @{}; foreach ($t in (git -C $Proj ls-files)) { if ($t -notmatch '/') { $inGit[$t] = 1 } }
 $logs = @(Get-ChildItem -LiteralPath $Proj -Filter '*.log' -File -Force | Where-Object { $_.LastWriteTime -lt $cut -and -not $inGit.ContainsKey($_.Name) })
