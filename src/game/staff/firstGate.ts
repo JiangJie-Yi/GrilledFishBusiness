@@ -31,9 +31,10 @@ export const FIRST_GATE = {
    * head's height (his head drawn in, 3.7 cm off the lip's end and the marble either side) */
   aim: 0.017,
   /** the leaf swung open this far (rad), not barGate's 1.4 (its tip 0.255 off the middle line there: 3.4 cm into his belly drawn in): at 1.5,
-   * 0.342, 5.3 cm clear of it. Into nothing more than at 1.4 either way it swings (tests/e2e/_leaf1493.mjs outside git: the bar's top's end
-   * 6.0 cm into its top rail, the bar's end post 8.5 to 8.9 into its hinge's stile, the kitchen's floor 6.0 into its foot as it was) */
-  open: 1.5,
+   * 0.342, 5.3 cm clear of it. Item 1609: a quarter turn, square to the doorway, on its double-acting hinge (game/staff/gateSwing's
+   * GATE_LEAF: turned about the barrel on the face it swings toward, it goes no further without going into the post), thinner: its inner
+   * face 0.39 off the middle line, its hinges' leaves 0.38, 9 cm clear of his belly */
+  open: Math.PI / 2,
   /** walked by the keys: how quickly he's kept to that line and turned along it, wholly drawn in and heading through (a share of it a metre
    * walked); and heading how near along it (the cosine of how far off it he's turned) it's wholly so, and none of it */
   keep: 8, heading: [0.9, 0.6],
