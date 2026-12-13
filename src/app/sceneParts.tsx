@@ -11,10 +11,10 @@ import { DORM_LAYER, FLOOR, lightsBoth } from '@/scene/props/floors'
 import { VIEW_SPOTS, viewKey, viewName, type ViewId } from '@/data/views'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { OVERVIEW_TARGET } from '@/app/camera'
-import { CASTER_R, SUN_MAP, setIndoorBox, setIndoorOccluder, setIndoorWindow, setIndoorWindowOpen, sunLeavesOutMesh } from '@/scene/render/indoorSun'
+import { CASTER_R, SUN_MAP, SUN_ROOM, setIndoorBox, setIndoorOccluder, setIndoorWindow, setIndoorWindowOpen, sunLeavesOutMesh } from '@/scene/render/indoorSun'
 import { BLIND, ROUND_AIR } from '@/shops/grill/dining/roundWindow'
 import { DOOR_OPEN } from '@/shops/grill/guestbar/shopFront'
-import { asDrawn } from '@/scene/render/worldMerge'
+import { OUT_NOW, asDrawn } from '@/scene/render/worldMerge'
 import { DORM_AT } from '@/shops/grill/rooms/DormRoom'
 import { VIEWCAM_TURN } from '@/app/camera'
 
@@ -242,6 +242,8 @@ export const ShadowPacer = memo(function ShadowPacer() {
       seen.current = clock.elapsedTime
       const v = new THREE.Vector3()
       sun.current = null; others.current.length = 0; casters.current.length = 0
+      // (what the room's merge let out since is shown now, and found by this look: item 1626)
+      OUT_NOW.length = 0
       const whole = scans.current++ % 10 === 0
       // (what's drawn by itself: the room's merged-away meshes as hidden as the renderer has them (worldMerge's asDrawn, item 804))
       asDrawn(() => scene[whole ? 'traverse' : 'traverseVisible']((o) => {
@@ -291,6 +293,17 @@ export const ShadowPacer = memo(function ShadowPacer() {
       // of the sun's map; and what casts for a lamp's sake only (`userData.sunless`: the stock room's unseen slabs that keep its bulb's light
       // in it, item 754))
       const list = casters.current, o = off.current
+      // (item 1626, the owner's 「影子室內、室外要分開」: and what the room's merge has let out to be drawn by itself since the room was last looked
+      // over (the gate's leaf swung, a piece lit by the pointer): judged from this draw on, not up to a second and a half later. Dev:
+      // `__sunRoom.on = false` leaves them to that look, as before)
+      if (OUT_NOW.length) {
+        if (SUN_ROOM.on) for (let i = 0; i < OUT_NOW.length; i++) {
+          const m = OUT_NOW[i], g = m.geometry
+          if (!g.boundingSphere && (g.attributes.position as THREE.BufferAttribute | undefined)?.array) g.computeBoundingSphere()
+          if (m.castShadow && g.boundingSphere) list.push(m)
+        }
+        OUT_NOW.length = 0
+      }
       for (let i = 0; i < list.length; i++) {
         const m = list[i]
         if (!m.castShadow || !m.parent) continue

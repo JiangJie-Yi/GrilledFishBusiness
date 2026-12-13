@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { keep } from '@/game/system/hotKeep'
 import { CELLS, growCell } from './cellRuns'
 import { DRAW_HIDDEN, MERGE_DRAWN, ROOTS_DRAWN } from './hiddenMatrices'
 
@@ -42,6 +43,21 @@ const FRESH = {
 export const WORLD: typeof FRESH = (import.meta.hot?.data.world as typeof FRESH | undefined) ?? FRESH
 if (import.meta.hot) import.meta.hot.data.world = WORLD
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __world: WORLD, __mergeState: (m: THREE.Object3D) => mergeState(m) })
+/** (item 1626, the owner's 「影子室內、室外要分開」) the merged-away meshes let out to be drawn by themselves since the shadow pacer last read this
+ * (taken out: the gate's leaf swung; lifted for the pointer's glow): app/sceneParts' ShadowPacer has them judged for the sun's map at once.
+ * Its own list of what casts is made again only every second and a half; meanwhile the sun's map drew the gate's leaf, 0.6 in from the room's
+ * open side, and its shadow fell out over the earth past it (14 of 401 of the sun's draws, tests/e2e/_final1581.mjs, outside git). One list,
+ * emptied (`length = 0`) as the pacer reads it and as it looks the room over; one taken back into the merge before that taken off it; no more
+ * than OUT_NOW_MAX kept, should nothing read it */
+export const OUT_NOW = keep<THREE.Mesh[]>(import.meta.hot, 'OUT_NOW', [])
+const OUT_NOW_MAX = 256
+/** (taken back into the merge before the pacer read it: off the list, the last one put in its place) */
+function backIn(m: THREE.Mesh) {
+  const i = OUT_NOW.indexOf(m)
+  if (i < 0) return
+  OUT_NOW[i] = OUT_NOW[OUT_NOW.length - 1]
+  OUT_NOW.length--
+}
 /** the loading veil's lifting, told the room's merge (ui/LoadingScreen; WORLD.lifting) */
 export function veilLifting() { WORLD.lifting = true }
 
@@ -440,6 +456,7 @@ export function takeOut(m: THREE.Mesh, why = 'hidden') {
   st.hidden = false
   st.lifted = false
   HIDDEN.delete(m)
+  if (OUT_NOW.length < OUT_NOW_MAX) OUT_NOW.push(m)
   WORLD.out++
   // (taken out again soon after it was put back: it comes and goes, so it waits twice as long before it's put back the next time)
   if (performance.now() - st.backAt < BACK_SETTLE_MS) st.wait = Math.min(WAIT_MAX, (st.wait || HOME_LOOKS) * 2)
@@ -466,6 +483,7 @@ export function putBack(m: THREE.Mesh, moved = false) {
   st.hidden = true
   st.lifted = false
   if (!legacy(m)) HIDDEN.add(m)
+  backIn(m)
   dueAbove(m)
   st.backAt = performance.now()
   WORLD.out = Math.max(0, WORLD.out - 1)
@@ -502,7 +520,7 @@ export function lift(m: THREE.Mesh, on: boolean) {
   if (!st || !st.hidden || st.lifted === on) return
   st.lifted = on
   // (item 767: lifted, drawn by itself for the glow: the root it's under a root no more; let down, the roots found again)
-  if (on) { HIDDEN.delete(m); unroot(m) } else { if (!legacy(m)) HIDDEN.add(m); dueAbove(m) }
+  if (on) { HIDDEN.delete(m); unroot(m); if (OUT_NOW.length < OUT_NOW_MAX) OUT_NOW.push(m) } else { if (!legacy(m)) HIDDEN.add(m); backIn(m); dueAbove(m) }
   collapse(st.span, on)
 }
 
