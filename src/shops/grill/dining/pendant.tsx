@@ -285,6 +285,16 @@ function shownIn(o: THREE.Object3D, scene: THREE.Object3D) {
   }
   return false
 }
+/** (item 1655) where the lamps' lanterns are in the world (their middles, as last drawn), those shown, into `out` (to its length); how many
+ * (decor/roomHaze: the room's smoke, thickest round them, lit by them) */
+export function lanternsAt(out: THREE.Vector3[], scene: THREE.Object3D) {
+  let n = 0
+  for (const l of LAMPS) {
+    if (n >= out.length) break
+    if (shownIn(l.top, scene)) out[n++].setFromMatrixPosition(l.body.matrixWorld)
+  }
+  return n
+}
 /** an instanced mesh's copy `n` put at a matrix; whether that moved it (set against it as it's kept, in single precision) */
 function setCopy(m: THREE.InstancedMesh, n: number, at: THREE.Matrix4) {
   const a = m.instanceMatrix.array, e = at.elements, o = n * 16

@@ -4,7 +4,7 @@ import { YEN } from '@/data/osaka'
 import { feature, scenario } from './bdd'
 
 const shut: Conditions = { open: false, lights: false, fire: false, music: false, freezerSet: -20, freezerOpen: false, fridgeOpen: false }
-const busy: Conditions = { open: true, lights: true, fire: true, music: true, freezerSet: -20, freezerOpen: false, fridgeOpen: false, door: true, wcM: true, wcF: true }
+const busy: Conditions = { open: true, lights: true, fire: true, music: true, freezerSet: -20, freezerOpen: false, fridgeOpen: false, door: true, wcM: true, wcF: true, hood: true }
 const load = (id: string) => LOADS.find((l) => l.id === id)!
 
 feature('水電：營業的消耗開支（沒有瓦斯，全靠炭火）', () => {
@@ -14,8 +14,8 @@ feature('水電：營業的消耗開支（沒有瓦斯，全靠炭火）', () =>
     then('只有全天候的那幾樣', (w) => { expect(w.on).toEqual(['drinks', 'exit', 'freezer', 'fridges', 'washlet']) })
     and('沒有瓦斯這一項', () => { expect(LOADS.some((l) => /gas/.test(l.id))).toBe(false) })
   })
-  scenario('營業、開燈、生火、放音樂時，排煙機、冷氣、保溫、收銀、燈、音箱、門口燈籠、廁所燈都算進去', ({ given, when, then }) => {
-    given('店開著、所有的燈都亮、火在燒、音樂在播', (w) => { w.c = busy })
+  scenario('營業、開燈、生火、放音樂、開抽油煙機時，排煙機、冷氣、保溫、收銀、燈、音箱、門口燈籠、廁所燈都算進去', ({ given, when, then }) => {
+    given('店開著、所有的燈都亮、火在燒、音樂在播、抽油煙機開著（第 1655 項：它有自己的開關）', (w) => { w.c = busy })
     when('算一小時的用電', (w) => { w.kwh = Object.values(energyOver(3600, w.c as Conditions)).reduce((a: number, b: number) => a + b, 0) })
     then('每一樣的瓦數加起來（約 2.35 度）', (w) => { expect(w.kwh).toBeCloseTo(LOADS.reduce((n, l) => n + l.watts, 0) / 1000, 3); expect(w.kwh).toBeCloseTo(2.347, 3) })
   })
