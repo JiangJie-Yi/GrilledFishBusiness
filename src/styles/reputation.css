@@ -42,29 +42,16 @@
   color: #f6e8cc;
   border-bottom: 2px solid #8a6a44;
 }
-.rep-tabs button { font-size: 15px; letter-spacing: 0.1em; }
+/* (item 1610: three tabs now, each with its picture, on the drawer's width in every language: a size smaller, spaced less) */
+.rep-tabs button { font-size: 14px; letter-spacing: 0.06em; }
 .rep-drawer > header .panel-x { margin-left: auto; }
 .rep-body { min-height: 0; overflow-y: auto; padding: 12px 14px 4px; scrollbar-width: thin; }
-/* (item 1480) the drawer's foot: 另起爐灶, quiet under the rest (a game started over, not a thing pressed in passing); it opens the game's own
-   card that asks first (item 1588, ui/panels/StartOver) */
-.rep-foot {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 4px 14px 10px;
-  white-space: nowrap;
-  font-size: 12px;
-}
-.rep-restart { border: 0; padding: 2px 0; background: none; color: #9a8470; font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
-.rep-restart:hover { color: #7a3a22; }
-:root[data-theme='dark'] .rep-restart { color: #b8a48c; }
-.rep-empty, .rep-sum, .rep-recent li, .rep-about, .rep-credits {
+.rep-empty, .rep-sum, .rep-recent li, .rep-about, .rep-credits, .rep-restart {
   background: rgb(255 255 255 / 0.3);
   border: 1px solid rgb(59 42 32 / 0.12);
   border-radius: 12px;
 }
-:root[data-theme='dark'] :is(.rep-empty, .rep-sum, .rep-recent li, .rep-about, .rep-credits) { background: rgb(255 255 255 / 0.05); border-color: rgb(246 236 216 / 0.12); }
+:root[data-theme='dark'] :is(.rep-empty, .rep-sum, .rep-recent li, .rep-about, .rep-credits, .rep-restart) { background: rgb(255 255 255 / 0.05); border-color: rgb(246 236 216 / 0.12); }
 .rep-empty { margin: 0 0 10px; padding: 16px 14px; }
 /* (the shop's stars, big, and beside them the food, the service and the place) */
 .rep-sum { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px 16px; padding: 12px 14px; }
@@ -79,6 +66,78 @@
 .rep-about dt { color: #7a6250; white-space: nowrap; }
 :root[data-theme='dark'] .rep-about dt { color: #c9bfae; }
 .rep-about dd { margin: 0; overflow-wrap: anywhere; }
+/* (另起爐灶, the third tab (item 1610, the owner's 「另起爐灶遷移進去」: item 1588's button beside the sign moved in here, item 1480's quiet
+   link at this drawer's foot with it), a card as the others: the ring turned back on its fire in the shop's red by its name; the day and the
+   cash now against the first day's, two lines of a ledger, the second in red; what's cleared, a cross each, two to a row; that it can't be
+   undone; its red button across the card's foot, the ring winding back once as the pointer comes over it; it asks first, in the game's own
+   card (start-over.css)) */
+.rep-restart { margin: 0 0 12px; padding: 14px 16px 16px; }
+.rep-restart > header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.rep-restart > header svg { flex: none; color: #b4302a; }
+.rep-restart > header div { min-width: 0; flex: 1; }
+.rep-restart h3 { margin: 0; font: 700 20px/1.2 var(--brush); letter-spacing: 0.12em; color: #8f2a20; white-space: nowrap; }
+.rep-restart > header .fit-line { margin-top: 2px; font-size: 13px; color: #7a6250; }
+.rep-restart-now {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: 14px;
+  margin: 0 0 12px;
+  padding: 0 12px;
+  border-left: 3px solid #c4442f;
+  border-radius: 4px;
+  background: repeating-linear-gradient(180deg, transparent 0 25px, rgb(59 42 32 / 0.09) 25px 26px), rgb(255 255 255 / 0.4);
+  font-size: 13.5px;
+  line-height: 26px;
+  white-space: nowrap;
+}
+.rep-restart-now dt { color: #7a6250; }
+.rep-restart-now dd { margin: 0; font-variant-numeric: tabular-nums; }
+.rep-restart-now dd + dd { text-align: right; }
+.rep-restart-now :is(dt, dd):nth-last-child(-n + 3) { font-weight: 700; color: #a62d1c; }
+.rep-restart-lead { margin: 0 0 6px; font-size: 13.5px; color: #5a4232; }
+.rep-restart-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px 14px;
+  margin: 0 0 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgb(143 42 32 / 0.07);
+  list-style: none;
+}
+.rep-restart-list li { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 14px; }
+.rep-restart-list svg { flex: none; color: #b4302a; }
+.rep-restart-list .fit-line { min-width: 0; flex: 1; }
+.rep-restart-note { margin: 0 0 12px; font-size: 12.5px; color: #b4302a; }
+.rep-restart-go {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: #b4302a;
+  color: #fff6ea;
+  font: 700 16px/1 var(--brush);
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+  box-shadow: 0 6px 16px -6px rgb(180 48 42 / 0.7);
+  cursor: pointer;
+  transition: background-color 160ms ease, transform 160ms ease;
+}
+.rep-restart-go:hover { background: #9e2822; transform: translateY(-1px); }
+.rep-restart-go:hover svg { animation: rep-wind-back 0.7s cubic-bezier(0.3, 0.7, 0.25, 1); }
+.rep-restart-go:focus-visible { outline: 3px solid var(--moss); outline-offset: 2px; }
+@keyframes rep-wind-back { to { transform: rotate(-360deg); } }
+@media (prefers-reduced-motion: reduce) { .rep-restart-go:hover svg { animation: none; } }
+:root[data-theme='dark'] .rep-restart h3 { color: #ffa58c; }
+:root[data-theme='dark'] :is(.rep-restart > header svg, .rep-restart-list svg, .rep-restart-note) { color: #ff9a80; }
+:root[data-theme='dark'] :is(.rep-restart > header .fit-line, .rep-restart-now dt, .rep-restart-lead) { color: #c9bfae; }
+:root[data-theme='dark'] .rep-restart-now { background: repeating-linear-gradient(180deg, transparent 0 25px, rgb(246 236 216 / 0.1) 25px 26px), rgb(0 0 0 / 0.18); }
+:root[data-theme='dark'] .rep-restart-now :is(dt, dd):nth-last-child(-n + 3) { color: #ffa58c; }
+:root[data-theme='dark'] .rep-restart-list { background: rgb(255 140 110 / 0.08); }
 /* (the story: a sheet of washi, faintly laid, the shop's seal stamped askew by its title; the money he came with a page of his ledger, ruled,
    its red line down the side; its last line in the shop's red under a dashed rule. Item 1294, the owner's 「文字不明顯」: the brush face is
    thin, so its inks deeper by day and lighter by night, the night's sheet opaque and without the day's glow (it washed the title and the
@@ -223,7 +282,7 @@
 .rep-note { margin: 0; padding: 10px 2px 12px; font-size: 11.5px; }
 /* (the reviews' pages under them, as a map app has them: back and on, the page numbers, a gap where they're skipped) */
 .rep-pages { display: flex; align-items: center; justify-content: center; gap: 4px; margin: 10px 0 0; flex-wrap: nowrap; }
-.rep-pages button { flex: none; min-width: 28px; padding: 4px 8px; border: 1px solid rgb(59 42 32 / 0.25); border-radius: 999px; background: transparent; color: inherit; font: inherit; font-size: 12.5px; white-space: nowrap; cursor: pointer; }
+.rep-pages button { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 28px; padding: 4px 8px; border: 1px solid rgb(59 42 32 / 0.25); border-radius: 999px; background: transparent; color: inherit; font: inherit; font-size: 12.5px; white-space: nowrap; cursor: pointer; }
 .rep-pages button[aria-current='page'] { background: #5a3d28; border-color: #5a3d28; color: #f6e8cc; }
 .rep-pages button:disabled { opacity: 0.35; cursor: default; }
 .rep-pages .rep-gap { padding: 0 2px; opacity: 0.6; }
@@ -235,16 +294,17 @@
 :root[data-theme='dark'] .rep-bars i { background: rgb(246 236 216 / 0.12); }
 /* (reviews to be bought: a pill that opens the three packs, each its price and its button) */
 .rep-buy { display: grid; gap: 8px; margin-top: 10px; }
-.rep-buy-open { justify-self: start; padding: 5px 14px; border: none; border-radius: 999px; background: #8e2f22; color: #fff3e2; font: inherit; font-size: 13px; letter-spacing: 0.06em; white-space: nowrap; cursor: pointer; box-shadow: 0 2px 6px -2px rgb(0 0 0 / 0.4); }
+.rep-buy-open { justify-self: start; display: inline-flex; align-items: center; gap: 6px; padding: 5px 14px; border: none; border-radius: 999px; background: #8e2f22; color: #fff3e2; font: inherit; font-size: 13px; letter-spacing: 0.06em; white-space: nowrap; cursor: pointer; box-shadow: 0 2px 6px -2px rgb(0 0 0 / 0.4); }
 .rep-buy-open:hover { background: #a8382a; }
 .rep-packs { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .rep-packs li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 7px 12px; border-radius: 10px; background: rgb(255 255 255 / 0.3); border: 1px solid rgb(59 42 32 / 0.12); white-space: nowrap; }
 :root[data-theme='dark'] .rep-packs li { background: rgb(255 255 255 / 0.05); border-color: rgb(246 236 216 / 0.12); }
-.rep-packs button { padding: 3px 12px; border: none; border-radius: 999px; background: var(--wood-bar); color: #f6e8cc; font: inherit; font-size: 12.5px; cursor: pointer; }
+.rep-packs button { display: inline-flex; align-items: center; gap: 5px; padding: 3px 12px; white-space: nowrap; border: none; border-radius: 999px; background: var(--wood-bar); color: #f6e8cc; font: inherit; font-size: 12.5px; cursor: pointer; }
 .rep-packs button:disabled { opacity: 0.45; cursor: not-allowed; }
-/* (the orders the reviews can be read in, as chips) */
-.rep-sort { display: flex; gap: 6px; margin: 0 0 10px; overflow-x: auto; scrollbar-width: none; }
-.rep-sort button { flex: none; padding: 4px 11px; border: 1px solid rgb(59 42 32 / 0.25); border-radius: 999px; background: transparent; color: inherit; font: inherit; font-size: 12.5px; white-space: nowrap; cursor: pointer; }
+/* (the orders the reviews can be read in, as chips; item 1610: two by two, each with its picture, every one in sight: a row of four with
+   them ran past the drawer in Japanese and English) */
+.rep-sort { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0 0 10px; }
+.rep-sort button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 4px 11px; border: 1px solid rgb(59 42 32 / 0.25); border-radius: 999px; background: transparent; color: inherit; font: inherit; font-size: 12.5px; white-space: nowrap; cursor: pointer; }
 .rep-sort button[aria-pressed='true'] { background: #5a3d28; border-color: #5a3d28; color: #f6e8cc; }
 :root[data-theme='dark'] .rep-sort button { border-color: rgb(246 236 216 / 0.25); }
 :root[data-theme='dark'] .rep-sort button[aria-pressed='true'] { background: #e8b04a; border-color: #e8b04a; color: #2a1d12; }

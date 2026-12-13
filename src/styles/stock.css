@@ -2,16 +2,22 @@
    (the freezer, the fridge, the larder, the drinks, the supplies), a red count on a tab with something out ---- */
 @media (min-width: 600px) { .drink-stock.stock-panel { width: 520px; } }
 .stock-tabs { display: flex; gap: 2px; padding: 6px 8px 0; background: linear-gradient(180deg, #3a4858, #33404e); }
+/* (item 1610: each its picture before its name, on one line; spaced a little less, six on the panel's width in English too) */
 .stock-tab {
   position: relative;
   flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  white-space: nowrap;
   padding: 7px 4px 8px;
   border: 0;
   border-radius: 9px 9px 0 0;
   background: rgb(255 255 255 / 0.1);
   color: #cfe0ec;
   font: 700 14px/1 var(--brush);
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
   cursor: pointer;
 }
 .stock-tab:hover { background: rgb(255 255 255 / 0.18); color: #fff; }

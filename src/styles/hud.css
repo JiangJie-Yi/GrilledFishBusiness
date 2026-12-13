@@ -91,13 +91,15 @@
     border-radius: 50%;
     animation-name: ui-pop-top;
   }
+  /* (item 1610: its ring over its 自, as the shop's lantern over 營) */
+  .app .auto-toggle { flex-direction: column; gap: 1px; }
   .app .office-toggle { right: 228px; }
   .app .auto-toggle { right: 176px; }
   .app .office-toggle em,
   .app .office-toggle .money,
   .app .auto-toggle .auto-long { display: none; }
   .app .office-toggle .office-icon { width: 27px; height: 27px; }
-  .app .auto-toggle .auto-short { display: inline; font: 700 17px/1 var(--brush); }
+  .app .auto-toggle .auto-short { display: inline; font: 700 13px/1 var(--brush); }
   .app .auto-toggle .auto-lamp { position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; box-shadow: 0 0 0 1.5px var(--page); }
   /* (the cash and the till's chip side by side, one capsule (item 366): the pair placed where the cash was) */
   .cash-pair {
@@ -116,6 +118,7 @@
     position: relative;
     height: 44px;
     align-items: center;
+    gap: 6px;
     padding: 0 16px 0 12px;
     border: 0;
     border-radius: 22px;
@@ -127,7 +130,7 @@
     transition: transform 0.15s, filter 0.12s ease-out, box-shadow 0.15s ease-out, background 0.15s ease-out;
   }
   /* (the till's chip the capsule's left half: its outer end round, the side against the cash square-ish) */
-  .till-chip { gap: 6px; padding: 0 12px 0 11px; border-radius: 22px 8px 8px 22px; color: #f3e4bd; }
+  .till-chip { padding: 0 12px 0 11px; border-radius: 22px 8px 8px 22px; color: #f3e4bd; }
   .cash-pair:has(.till-chip) .money-chip { border-radius: 8px 22px 22px 8px; }
   .till-chip-sum { color: #ffd36b; text-shadow: 0 1px 2px rgb(0 0 0 / 0.55); font-size: 15px; }
   .till-chip-sum.is-up { display: inline-block; animation: cash-bump 520ms cubic-bezier(0.2, 1.6, 0.4, 1); }

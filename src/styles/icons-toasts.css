@@ -4,6 +4,10 @@
   flex: none;
   vertical-align: -0.12em;
 }
+/* (item 1610, the owner's 「Button 都要加入 icon」: one before a button's word (is-lead) or after it (is-tail), a little space between; a
+   button laid out as a row of its own (flex and a gap) needs neither) */
+.game-icon.is-lead { margin-right: 0.3em; }
+.game-icon.is-tail { margin-left: 0.3em; }
 .game-stars {
   display: inline-flex;
   gap: 1px;
