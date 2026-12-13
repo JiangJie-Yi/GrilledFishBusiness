@@ -852,10 +852,11 @@ export function chefWay(home: THREE.Vector3, to: THREE.Vector3) {
 export const SIT_S = 0.7
 export const SIT_HOP = 0.08
 /** (item 1409) where whoever has a seat at the counter stands before they're up on it and once they're down off it (the bar's units, along the till and
- * back from it): behind the chair, far enough back that the register's drawer, run all the way out, stops short of them; by the stool, at its open
- * side, up on the kitchen's floor (behind it as well, they stood in its back legs); and, down off the stool, aside by the takeaways' table, for the one
- * in the chair to go by */
-const COUNTER_STAND: Record<CounterSeat | 'aside', readonly [number, number]> = { chair: [0, 0], stool: [-1.05, -0.2], aside: [-0.88, 0.47] }
+ * back from it): by the stool, at its open side, up on the kitchen's floor (behind it as well, they stood in its back legs); and, down off the stool, aside
+ * by the takeaways' table, for the one in the chair to go by. The chair (item 1546, the owner's 「老闆上椅子的時候有點怪」; item 1413): beside it on its
+ * left, behind the low stool's corner as it's tucked in, clear of the chair's back leg and of the takeaways' barrel (game/staff/counterCrew's CHAIR_SIDE,
+ * from its seat's mark: the two the same place). Behind it, as it was, they stood in its kumiko back, and got up onto it through it */
+const COUNTER_STAND: Record<CounterSeat | 'aside', readonly [number, number]> = { chair: [-0.536, 0.033], stool: [-1.05, -0.2], aside: [-0.88, 0.47] }
 export function counterStand(seat: CounterSeat | 'aside') {
   const c0 = GRILL_COUNTERS[0], [x, z] = COUNTER_STAND[seat]
   const v = toGrillScene(c0.at.clone().addScaledVector(c0.along, c0.length / 2 + TILL.along + x).addScaledVector(c0.lay, TILL.lay + TILL.D / 2 + 0.5 + z))

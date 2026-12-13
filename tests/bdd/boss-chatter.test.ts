@@ -189,9 +189,10 @@ feature('老闆說的話跟他當下的情況對得上（店主說的：「然�
     })
     and('魚夠多時說今天應該夠', () => { expect(said({}, { Aji: 24 }, ['Aji'])).toContain('竹筴魚還有二十四尾……今天應該夠。') })
     and('菜單上沒有魚、庫存也沒有魚時不數魚', () => { for (const l of said({}, { [CHARCOAL]: SACK_STICKS }, [])) expect(l).not.toMatch(/尾/) })
-    and('鯖魚的推薦只在菜單上有鯖魚時說、秋刀魚的季節只在季節裡說、昨天的營業額只在有客人的隔天說', () => {
+    and('鯖魚的推薦只在菜單上有鯖魚時說、秋刀魚的季節只在季節裡說、昨天的營業額只在昨天有賺、帳上也不是赤字時說（第 1614 項：以前有客人的隔天就說）', () => {
       for (const l of said({}, { [CHARCOAL]: SACK_STICKS }, [])) expect(l).not.toMatch(/鯖魚|秋刀魚|營業額/)
-      const all = said({ mackerelOn: true, sauryTime: true, soldLast: true }, { [CHARCOAL]: SACK_STICKS }, [])
+      for (const l of said({ soldLast: true }, { [CHARCOAL]: SACK_STICKS }, [])) expect(l).not.toMatch(/營業額/)
+      const all = said({ mackerelOn: true, sauryTime: true, madeLast: true, black: true }, { [CHARCOAL]: SACK_STICKS }, [])
       for (const w of ['鹽烤鯖魚', '秋刀魚的季節', '營業額']) expect(all.some((l) => l.includes(w))).toBe(true)
     })
   })
@@ -236,7 +237,7 @@ feature('老闆說的話跟他當下的情況對得上（店主說的：「然�
 })
 
 feature('拜拜時對惠比壽說的話（店主說的：「他說這句時，可以安排在早上拜拜時後」「老闆會說神明保佑之類的話語，看能不能讓文字內涵再豐富點，神明是帶來豐收的惠比壽七福神。」）', () => {
-  const all = [...PRAYERS.morning, ...PRAYERS.night, ...PRAYERS.quiet]
+  const all = [...PRAYERS.morning, ...PRAYERS.night, ...PRAYERS.quiet, ...PRAYERS.lean]
   scenario('祈禱的話不是上午隨口念的，是到神棚前拍完手時說的；店主排的那句還在，改成對惠比壽說', ({ then }) => {
     then('碎碎念裡沒有祈禱的話；早上那組的第一句就是生意興隆那句，中日英都有', () => {
       for (const ls of Object.values(BOSS_LINES)) for (const l of ls) expect(l.zh).not.toMatch(/神明保佑|惠比壽/)
@@ -246,10 +247,11 @@ feature('拜拜時對惠比壽說的話（店主說的：「他說這句時，�
   })
 
   scenario('每一句都是對惠比壽（七福神）說的，不再只說籠統的「神明」', ({ then, and }) => {
-    then('早上祈求、晚上道謝、沒客人的晚上求明天，三組各有好幾句', () => {
+    then('早上祈求、晚上道謝、沒客人的晚上求明天、虧錢的晚上（第 1614 項）謝平安求明天，四組各有好幾句', () => {
       expect(PRAYERS.morning.length).toBeGreaterThanOrEqual(8)
       expect(PRAYERS.night.length).toBeGreaterThanOrEqual(8)
       expect(PRAYERS.quiet.length).toBeGreaterThanOrEqual(3)
+      expect(PRAYERS.lean.length).toBeGreaterThanOrEqual(3)
     })
     and('每句中日英都點名惠比壽或七福神', () => {
       for (const l of all) {
@@ -264,7 +266,7 @@ feature('拜拜時對惠比壽說的話（店主說的：「他說這句時，�
 
   scenario('換著說：不會連兩次說同一句，其他每一句都輪得到', ({ then }) => {
     then('上次說的那句這次抽不到；其他每一句都抽得到', () => {
-      for (const n of [PRAYERS.morning.length, PRAYERS.night.length, PRAYERS.quiet.length]) {
+      for (const n of [PRAYERS.morning.length, PRAYERS.night.length, PRAYERS.quiet.length, PRAYERS.lean.length]) {
         for (let last = -1; last < n; last++) {
           const got = new Set<number>()
           for (let k = 0; k < 400; k++) got.add(prayerPick(n, k / 400, last))
@@ -282,6 +284,12 @@ feature('拜拜時對惠比壽說的話（店主說的：「他說這句時，�
     and('晚上：開了店又有客人就道謝，否則求明天', () => {
       expect(prayerKind(false, true, true)).toBe('night')
       expect(prayerKind(false, true, false)).toBe('quiet'); expect(prayerKind(false, false, true)).toBe('quiet'); expect(prayerKind(false, false, false)).toBe('quiet')
+    })
+    and('有客人卻虧錢的晚上（第 1614 項）：謝平安、求明天生意好轉，不說今天生意託您的福；早上照舊祈求', () => {
+      expect(prayerKind(false, true, true, true)).toBe('lean')
+      expect(prayerKind(false, true, false, true)).toBe('quiet')
+      expect(prayerKind(true, true, true, true)).toBe('morning')
+      for (const l of PRAYERS.lean) { expect(l.zh).not.toMatch(/託您的福|興隆|繁盛/); expect(l.ja).not.toMatch(/繁盛/) }
     })
   })
 

@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -28,9 +28,9 @@ import { changeOf, CoinPile, CoinStack, isNote, NoteStack, type CoinKind, type N
 import { CHANGE_SLIP_STEPS, CHANGE_STEPS, newTrayNow, NOTE_STEPS, takeOut, trayAt, trayBeats, type Denom, type TrayNow } from '@/game/money/till'
 import { CARD_DONE, CARD_OK, CARD_TAP, CARRIER, cardAt, FEED_K, fedOut, invoiceOf, lastRung, newScanNow, PAY_TAP, RING_MOST, ringGo, RUNG_K, scanAt, SLIP_STEPS, takesUp, TORN_K } from '@/game/money/invoice'
 import { LATE_GRIPE, TILL_CASH, TILL_STATE, POINTER_HINT, tipOver, PAY_REACH, PAY_HANDS, TILL_COUNT, TILL_PREP } from '@/shops/grill/bar'
-import { BUYING, COUNTER_REST, COUNTER_WHO, PAYING, payingTimes, slipOff, STOOL_HANDS, stoolIn } from '@/shops/grill/till/paying'
+import { BUYING, COUNTER_REST, COUNTER_WHO, PAYING, payingTimes, slipOff, STOOL_HANDS, stoolIn, TILL_STOOL_OUT } from '@/shops/grill/till/paying'
 import { bagOf, TILL_FRAME } from '@/shops/grill/till/bagOver'
-import { COUNTER_SEATS, spellOf, TABLET, tabletAt, tabletEnd, type TabletNow } from '@/game/staff/counterCrew'
+import { COUNTER_SEATS, spellOf, stoolTuck, TABLET, tabletAt, tabletEnd, type TabletNow } from '@/game/staff/counterCrew'
 import { SHOP } from '@/game/world/shopState'
 import { tick } from '@/scene/kit/speed'
 import { bendSlip, drawInvoice, SLIP, SLIP_MAT, slipGeometry } from '@/shops/grill/till/invoiceSlip'
@@ -81,6 +81,25 @@ const TILL_STOOL_YAW = -0.28
 const STOOL_SEAT = 0.352
 /** (item 1409) how far back on the stool its mark is (its own way round): sat on its middle, the second's belly was 1.2 cm in the marble's edge */
 const STOOL_BACK = 0.016
+/** (item 1546) where a hand takes hold of the stool to pull it out or push it in (its own way round, as it stands): its seat's edge on its open side, its top;
+ * the hand's middle a little out past the edge (at the edge, the boss's mittens were 1.9 cm in its seat's frame all the while he pulled it and pushed it) */
+const STOOL_GRIP: [number, number, number] = [-0.215, 0.44, 0]
+/** (item 1546) the stool where its sitter has it (till/paying's TILL_STOOL_OUT: in under the counter's top with nobody on it, out where it's sat on): turned
+ * about its own middle and in toward the counter (the till's frame), set only as it moves */
+const TUCK_NOW = { inward: 0, turn: 0 }
+function StoolTuck({ children }: { children: ReactNode }) {
+  const g = useRef<THREE.Group>(null)
+  const was = useRef(NaN)
+  useFrame(() => {
+    const o = g.current, k = TILL_STOOL_OUT.k
+    if (!o || k === was.current) return
+    was.current = k
+    const { inward, turn } = stoolTuck(k, TUCK_NOW), c = Math.cos(turn), sn = Math.sin(turn), [px, , pz] = TILL_STOOL
+    o.rotation.y = turn
+    o.position.set(px - (c * px + sn * pz), 0, pz - (c * pz - sn * px) - inward)
+  })
+  return <group ref={g}>{children}</group>
+}
 // (the till and all on and about it, some thirty pieces: likewise drawn again only for its own changes)
 export const Register = memo(RegisterImpl, (a, b) => a.yaw === b.yaw && a.top === b.top && a.lang === b.lang && a.at.equals(b.at))
 function RegisterImpl({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; top: number; lang: Lang }) {
@@ -95,10 +114,15 @@ function RegisterImpl({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
         </StaticBatch>
         <group position={at} rotation-y={yaw}><group name="cashier-seat" position={[TILL_CHAIR[0], TILL_SEAT * PEOPLE_SCALE, TILL_CHAIR[2]]} /></group>
       </Movable>
-      <Movable id="till-stool-lo" label="收銀矮凳"><StaticBatch plain>
-        <group position={at} rotation-y={yaw}><group position={TILL_STOOL} rotation-y={TILL_STOOL_YAW} scale={PEOPLE_SCALE}><TillStoolModel which="Low" /></group></group>
-      </StaticBatch>
-        {/* (its seat's mark, as the chair's: the owner's, put at the till with a cashier on (item 1103, staff/Boss.tsx); facing as it does) */}
+      <Movable id="till-stool-lo" label="收銀矮凳">
+        {/* (item 1546: in under the counter's top while nobody's on it, pulled out and pushed back in by whoever sits on it (StoolTuck); and where their hand
+            takes hold of it, its seat's edge on its open side) */}
+        <group position={at} rotation-y={yaw}><StoolTuck><StaticBatch plain>
+          <group position={TILL_STOOL} rotation-y={TILL_STOOL_YAW} scale={PEOPLE_SCALE}><TillStoolModel which="Low" /></group>
+        </StaticBatch>
+          <group position={TILL_STOOL} rotation-y={TILL_STOOL_YAW}><group name="till-stool-grip" position={STOOL_GRIP} /></group>
+        </StoolTuck></group>
+        {/* (its seat's mark, as the chair's: the owner's, put at the till with a cashier on (item 1103, staff/Boss.tsx); facing as it does; where it's sat on, out) */}
         <group position={at} rotation-y={yaw}><group position={TILL_STOOL} rotation-y={TILL_STOOL_YAW}><group name="helper-seat" position={[0, STOOL_SEAT * PEOPLE_SCALE, STOOL_BACK]} /></group></group>
       </Movable>
       <Movable id="till-counter" label="收銀櫃檯" blocks><StaticBatch plain>
