@@ -30,6 +30,8 @@ export const recoverShare = (streak: number) => RECOVER[Math.min(Math.max(0, str
 /** (`bond`: their feeling for the owner, `low` how many days running it's been low, `praised` the business day they were last praised
  * (game/affinity, item 323)) */
 export type Rota = { fatigue: number; shift?: Shift; streak?: number; last?: number; floor?: number; bond?: number; low?: number; praised?: number
+  /** (item 1645, game/affinity's owedDays) how many days running their day's ended with the shop unable to pay its way */
+  unpaid?: number
   /** (game/affinity, item 370) NT$ an hour over (or under) what they were hired at; (game/lodging, item 361) living upstairs, the day they
    * asked to (not yet answered), the day they were last turned down or turned it down */
   raise?: number; lives?: boolean; lodgeAsk?: number; lodgeNo?: number

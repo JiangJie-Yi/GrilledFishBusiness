@@ -6,7 +6,7 @@ import { type AdminSnap, startAdminLink } from '@/ui/admin/link'
 import { DISHES } from '@/data/menu'
 import { getClock, setClock } from '@/ui/kit/clockStore'
 import { CAPITAL } from '@/game/money/economy'
-import { nameIn, tl, UI, type Lang } from '@/data/i18n'
+import { nameIn, tl, type Lang } from '@/data/i18n'
 import { CANDIDATES } from '@/game/staff/hiring'
 import { HOUSE_STAFF, personName } from '@/data/people'
 import { traysAt } from '@/game/service/tableware'
@@ -138,7 +138,7 @@ export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
     const l = SAVED?.lang ?? 'zh'
     // (the shop was open, and isn't now: the day's opening isn't done over by itself (its books for the closing sheet, the staff's day, the rent
     // are the opening's), so it's said how to open it again; the auto-run opens it itself)
-    const shut = SAVED?.open && !SAVED?.auto ? tl(l, `。店先關著，按「${UI.zh.shopClosed}」再開門`, `。店は閉めてあります：「${UI.ja.shopClosed}」で開店`, `. The shop's shut for now: press its ${UI.en.shopClosed} button to open`) : ''
+    const shut = SAVED?.open && !SAVED?.auto ? tl(l, '。店先關著，按右上的燈籠鈕再開門', '。店は閉めてあります：右上の提灯ボタンで開店', '. The shop\'s shut for now: press the lantern button top right to open') : ''
     // (the day and the time as it's said, the clock's at the top right: the tip card may have been up a while)
     const line = () => {
       const c = getClock(), day = String(c.day), time = hhmm(c.minute)
