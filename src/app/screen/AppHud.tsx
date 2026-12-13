@@ -83,17 +83,18 @@ export function AppHud({ chatCore, viewCore, moneyCore, shopCore, kitchenCore, p
         }
       }}
         aria-pressed={ai} title={UI[lang].aiLabel}>
-        {/* (item 1610, the owner's 「Button 都要加入 icon」: the shop's lantern over its word, lit while it's open (orders.css); closing up, its
-            four characters two over two under a smaller lantern, as a sign's stacked words (in Japanese 閉店準備, in English Closing: the round
-            sign's room)) */}
+        {/* (item 1610, the owner's 「Button 都要加入 icon」: the shop's lantern, lit while it's open (orders.css); the word that was under it
+            (營／閉, On／Off) taken off in item 1644 (the owner's 「紅框內的字或圖拿掉」). Closing up, its four characters two over two under a
+            smaller lantern, as a sign's stacked words (in Japanese 閉店準備, in English Closing: the round sign's room): kept, as the x2 is, for
+            it says the click took, the shop shutting once those in have gone) */}
         {ai && closing
           ? <><Glyph id="lantern" size={12} /><span className="ai-long">{tl(lang, '準備', '閉店', 'Closing')}{lang !== 'en' && <><br />{tl(lang, '閉店', '準備', '')}</>}</span></>
-          : <><Glyph id="lantern" size={15} /><span>{ai ? UI[lang].shopOpen : UI[lang].shopClosed}</span></>}
+          : <Glyph id="lantern" size={15} />}
       </button>
       {/* (each round button says what it does as the pointer rests on it (item 273): these three only told a screen reader) */}
       <button type="button" className="lang-toggle" onClick={toggleLang} aria-label={UI[lang].langLabel} title={UI[lang].langLabel}>
-        {/* (item 1610: the globe over the language it goes to) */}
-        <Glyph id="globe" size={15} /><span>{UI[lang].lang}</span>
+        {/* (item 1610: the globe; the language it goes to, that was under it, taken off in item 1644: the pointer's tip says it) */}
+        <Glyph id="globe" size={15} />
       </button>
       {/* (the cover over the move up to the room upstairs and back down (item 350)) */}
       <FloorCover go={floorGo} lang={lang} />
