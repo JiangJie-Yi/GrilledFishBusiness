@@ -51,6 +51,14 @@ export function afterActs(p: AfterOne, done: AfterDone, day: number, busy = fals
 export const HOUR_TOGETHER = 60
 /** whether the hour together that began at the clock's minute `from` is over at `now` (over midnight too); not begun (`from` < 0), not */
 export const hourOver = (from: number, now: number) => from >= 0 && (((Math.floor(now) - Math.floor(from)) % 1440) + 1440) % 1440 >= HOUR_TOGETHER
+/** (item 1607, the owner's 「怎我剛剛按下喝一杯，老闆下來卻是拜拜?」) whether tonight's hour together calls the owner back to his fire this
+ * moment: as it's set (`due` now, not `was` the moment before) while he's away from it (`atFire` not: up in his bath, on his way to his
+ * futon or the shrine, asleep), as the player's calling him does. Set while he was up in his bath, he came down from it to his futon by
+ * the shrine, some nights praying there first, and on to bed; the one he'd asked sat at the bar by his fire alone */
+export const hourCalls = (due: boolean, was: boolean, atFire: boolean) => due && !was && !atFire
+/** (item 1607) whether a prayer of his that's due (`due`: the morning's, or a night's at his futon's foot) is said now, with tonight's hour
+ * together still to come (`hourDue`): not; to his fire for it first, and to the shrine after it if it's due still */
+export const praysNow = (due: boolean, hourDue: boolean) => due && !hourDue
 /** the same day's done marks, after `id` was done */
 export function afterDone(done: AfterDone, id: AfterId, day: number): AfterDone {
   const a = AFTER_ACTS.find((x) => x.id === id)
