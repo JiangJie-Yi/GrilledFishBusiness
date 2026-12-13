@@ -4674,8 +4674,10 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       if (!kept) turnTo(s, chatTo ?? turnFor, dt, chatTo !== null ? 4 : onPhone || act === 'look' ? 3.5 : 5)
       // (not while two cats fight outside (item 1208): his ear on them, not what's on it; item 1264: nor while he's having a word with one of
       // his staff)
-      // (item 1541: the line chosen as he took it out, its app on the screen since)
-      if (onPhone && s.t > 3.2 && s.t - dt <= 3.2 && !CAT_FIGHT.on && performance.now() > OWNER_CHAT.until) {
+      // (item 1541: the line chosen as he took it out, its app on the screen since; item 1619: not over his word on being put down, still up
+      // to be read (put down off his round he takes his phone out, and what he read off it came over 「我是老闆，不是招財貓啊。」 half a second
+      // after it was whole): that time he reads it to himself)
+      if (onPhone && s.t > 3.2 && s.t - dt <= 3.2 && !CAT_FIGHT.on && performance.now() > OWNER_CHAT.until && performance.now() > movedBy.current.quietTill) {
         const l = (feed.current.line ??= phoneLine(Math.random(), bossNow(false, talkWas.current), saidLast.current.phone))
         saidLast.current.phone = l.zh
         OWNER_CHAT.selfAt = performance.now()
@@ -4684,7 +4686,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       }
       // (item 1238: a moment into his order book, something in it said, with a face to it: no oftener than every BOOK_SAY seconds, beat after
       // beat of it as there are with his staff in)
-      if (act === 'book' && !kept && s.t > 2.6 && s.t - dt <= 2.6 && !CAT_FIGHT.on && T - bookNow.current.saidAt > BOOK_SAY && performance.now() > OWNER_CHAT.until) {
+      if (act === 'book' && !kept && s.t > 2.6 && s.t - dt <= 2.6 && !CAT_FIGHT.on && T - bookNow.current.saidAt > BOOK_SAY && performance.now() > OWNER_CHAT.until
+        && performance.now() > movedBy.current.quietTill) {
         bookNow.current.saidAt = T
         OWNER_CHAT.selfAt = performance.now()
         const l = bookSay(Math.random(), bossNow(false, talkWas.current), SHOP_STOCK.count, SHOP_MENU.dishes.map((d) => d.id), saidLast.current.book)
