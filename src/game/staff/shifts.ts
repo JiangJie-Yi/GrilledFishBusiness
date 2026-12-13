@@ -1,9 +1,12 @@
 /**
  * Shifts (the owner's: two lots of staff taken on, working turn about): each one hired is on the A shift, the B shift, or both. The shop's
  * business days take turns, the first A, the next B, and so on: on a day it's open only that shift's staff come in (and are paid, and
- * tire). Working days on end, a night's rest doesn't make up all of it: the second day running only four fifths of the day's tiredness goes
- * by morning, the third three quarters, the fourth two thirds, and from then on half, never less; a day off and they're fresh again.
+ * tire). Working days on end, a night's rest doesn't make up all of it: the second day running only 85% of the day's tiredness goes by
+ * morning, the third 80%, the fourth 75%, and from then on 70%, never less (data/fatigue's runRecover; item 1624: it was four fifths, three
+ * quarters, two thirds, then half); a day off and they're fresh again.
  */
+import { FATIGUE } from '@/data/fatigue'
+
 export type Shift = 'A' | 'B' | 'both'
 /** the crew that works business day `day` (1 the first): A on odd days, B on even */
 export const crewOf = (day: number): 'A' | 'B' => (day % 2 === 1 ? 'A' : 'B')
@@ -17,8 +20,9 @@ export const hiredAmong = <W extends { id: string }>(people: readonly W[], hired
 /** those of them on the shift that works business day `day` */
 export const onDutyAmong = <W extends { id: string }>(people: readonly W[], hired: Readonly<Record<string, { shift?: Shift }>> | undefined, day: number): W[] =>
   hiredAmong(people, hired).filter((w) => onShift(hired?.[w.id]?.shift, day))
-/** how much of a day's tiredness a night's rest takes away, by how many days running they've worked (1: the first, all of it) */
-export const RECOVER = [1, 4 / 5, 3 / 4, 2 / 3, 1 / 2]
+/** how much of a day's tiredness a night's rest takes away, by how many days running they've worked (1: the first, all of it) (item 1624:
+ * data/fatigue's runRecover, gentler than the 4/5, 3/4, 2/3, 1/2 it was) */
+export const RECOVER = FATIGUE.runRecover
 export const recoverShare = (streak: number) => RECOVER[Math.min(Math.max(0, streak - 1), RECOVER.length - 1)]
 
 /** one of the staff's place in the rota: their shift, how many days running they've worked (to `last`, the business day), and the tiredness
