@@ -72,8 +72,8 @@ export const Glyph = memo(function Glyph({ id, size = 12, className = '' }: { id
     <svg {...box} width={size} height={size} className={`game-icon${className ? ` ${className}` : ''}`}>
       {GLYPHS[id].map((p, i) => {
         const col = p.cut ? 'var(--icon-cut, #fff)' : 'currentColor'
-        return p.stroke ? <path key={i} d={p.d} fill="none" stroke={col} strokeWidth={p.stroke} strokeLinecap="round" strokeLinejoin="round" />
-          : <path key={i} d={p.d} fill={col} />
+        return p.stroke ? <path key={i} d={p.d} fill="none" stroke={col} strokeWidth={p.stroke} strokeLinecap="round" strokeLinejoin="round" opacity={p.o} />
+          : <path key={i} d={p.d} fill={col} fillRule={p.eo ? 'evenodd' : undefined} opacity={p.o} />
       })}
     </svg>
   )

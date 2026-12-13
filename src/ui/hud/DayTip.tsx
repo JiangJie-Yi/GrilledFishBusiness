@@ -42,8 +42,8 @@ export function DayTip({ lang, tip, onGo, onLater }: { lang: Lang; tip: TipId
       <FitLine className="guide-hint">{hint}</FitLine>
       <div className="guide-acts">
         {/* (the staff's praise is found while open, by clicking them: nowhere to take them now, only noted) */}
-        <button type="button" className="guide-go" onClick={() => onGo(tip)}>{go}{tip !== 'praise' && <Glyph id="arrowR" size="0.9em" />}</button>
-        {tip !== 'praise' && <button type="button" className="guide-skip" onClick={onLater}>{t('下次再說', 'またあとで', 'Later')}</button>}
+        <button type="button" className="guide-go" onClick={() => onGo(tip)}>{go}<Glyph id={tip === 'praise' ? 'check' : 'arrowR'} size="0.9em" /></button>
+        {tip !== 'praise' && <button type="button" className="guide-skip" onClick={onLater}><Glyph id="clock" size={11} className="is-lead" />{t('下次再說', 'またあとで', 'Later')}</button>}
       </div>
     </div>
   )

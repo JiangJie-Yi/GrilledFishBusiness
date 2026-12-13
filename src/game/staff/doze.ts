@@ -98,6 +98,9 @@ export type DozeIn = {
   watch: Watch
   /** what would wake them this frame (wakeOf), if anything, asleep or not: asleep, it wakes them; awake, it keeps them from nodding off */
   wake: DozeWake | null
+  /** (item 1613) a colleague's hand on their shoulder has just shaken them, or their call or the owner's reached them (game/staff/dozeNudge):
+   * woken by it at once ('mate', or 'boss' the owner's: none of MATE_LINGER, the walk over was the stop), if nothing before it woke them */
+  nudged?: 'mate' | 'boss' | null
 }
 /** one frame of `s` (changed in place, and returned) */
 export function dozeStep(s: DozeState, i: DozeIn, seed: number): DozeState {
@@ -120,7 +123,9 @@ export function dozeStep(s: DozeState, i: DozeIn, seed: number): DozeState {
     case 'doze': {
       // (a colleague stopped beside them a moment, not one going by)
       s.mateFor = i.wake === 'mate' ? s.mateFor + i.dt : 0
-      const wake = i.wake === 'mate' && s.mateFor < MATE_LINGER ? null : i.wake
+      const near = i.wake === 'mate' && s.mateFor < MATE_LINGER ? null : i.wake
+      // (item 1613: shaken by a colleague come over, or called to: theirs, unless something louder woke them first)
+      const wake = i.nudged && (!near || near === 'mate') ? i.nudged : near
       // (off duty, or no longer worn out: they come to of themselves)
       const by = wake ?? (now >= s.until || !i.can || !i.tired ? 'self' : null)
       if (!by) break

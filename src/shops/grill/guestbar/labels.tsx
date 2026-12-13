@@ -25,6 +25,7 @@ import { FOLK_FIT } from './decorTex'
 import { type Shown } from './seats'
 import { SIP_S, SOUP_SIP_S } from './service'
 import { toastK, toastSipK } from '@/game/guests/motionCues'
+import type { GlyphId } from '@/ui/art/glyphs'
 
 /** the whole line (the owner's: said a piece at a time, each piece ended in …, it looked cut short), wrapping inside the bubble, laid out
  * whole and said a character at a time at their `pace`, stopping `breath` as long after a mark (item 1088, ui/kit/Typed; item 1099: their
@@ -94,6 +95,9 @@ export const BenchSay = memo(function BenchSay({ id, y, name }: { id: number; y:
  * fridge in the dish's place, its price what the one they'd take cost the shop; none of the children's in the fridges, not to be had
  */
 // (item 374: drawn again only as its own props or state change: it was with every redraw of the label it's in)
+/** (item 1610) the ways to calm a customer, each its picture before its word: a word said, a bubble; an apology, a face with a bead of sweat;
+ * a dish on the house, a bowl; a drink, a bottle */
+const CALM_ICON: Record<CalmKind, GlyphId> = { greet: 'chat', sorry: 'sorry', side: 'bowl', drink: 'bottle' }
 const CalmButton = memo(function CalmButton({ id, lang }: { id: number; lang: Lang }) {
   const [st, setSt] = useState<{ f: number; used: CalmKind[] }>({ f: 0, used: [] })
   const [open, setOpen] = useState(false)
@@ -136,11 +140,11 @@ const CalmButton = memo(function CalmButton({ id, lang }: { id: number; lang: La
   return (
     <span className="calm">
       <button type="button" className="calm-btn" aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen((o) => !o) }}
-        title={t3('客人等太久了：安撫他', 'お待たせしすぎ：なだめる', 'Kept waiting too long: calm them')}>{t3('安撫', 'なだめる', 'Calm')}</button>
+        title={t3('客人等太久了：安撫他', 'お待たせしすぎ：なだめる', 'Kept waiting too long: calm them')}><Glyph id="heart" size={11} className="is-lead" />{t3('安撫', 'なだめる', 'Calm')}</button>
       {open && calmLeft(st.used, kid).map((k) => (
         <button key={k} type="button" className="calm-opt" title={tip[k]} disabled={(k === 'drink' && !treat) || (k === 'side' && !side)}
           onClick={(e) => { e.stopPropagation(); CALM_ASK.q.push({ id, kind: k }); setOpen(false) }}>
-          {label[k]}</button>
+          <Glyph id={CALM_ICON[k]} size={11} className="is-lead" />{label[k]}</button>
       ))}
     </span>
   )

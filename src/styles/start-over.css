@@ -1,54 +1,5 @@
-/* ---- 另起爐灶 (item 1588): the button beside the sign, always there once the shop's open, and the card asked before the game starts over
-   (ui/panels/StartOver; the rating drawer's foot and the office's open the same card) ---- */
-
-/* (beside the sign, to its right, in the middle of its board: the same frosted glass as the round buttons at the foot of the stage. Placed
-   off the sign's own box (an anchor), so it keeps the same gap from it in each language; where anchors aren't known, a place that clears
-   the widest of them. Not swung with the sign: an anchor's box is its own, its sway not counted) */
-.start-over-chip {
-  position: absolute;
-  position-anchor: --shop-sign;
-  top: 25px;
-  left: 300px;
-  top: calc(anchor(center) - 16px);
-  left: calc(anchor(right) + 16px);
-  z-index: 5;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 14px 0 11px;
-  border: 1px solid color-mix(in srgb, var(--text) 18%, transparent);
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--washi) 45%, transparent);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
-  color: var(--text);
-  font: 700 14px/1 var(--brush);
-  white-space: nowrap;
-  cursor: pointer;
-  transition: transform 160ms ease, background-color 160ms ease;
-}
-.start-over-chip svg { flex: none; transition: transform 220ms ease; }
-.start-over-chip:hover { transform: translateY(-1px); background: color-mix(in srgb, var(--washi) 75%, transparent); }
-.start-over-chip:hover svg { transform: rotate(-50deg); }
-.start-over-chip:focus-visible { outline: 3px solid var(--moss); outline-offset: 3px; }
-/* (a narrower screen, the buttons along the top coming across: just its arrow, round, room kept for the cash's digits to grow) */
-@media (max-width: 1000px) {
-  .start-over-chip { width: 32px; padding: 0; justify-content: center; }
-  .start-over-chip span { display: none; }
-}
-/* (narrower still, a tablet held upright: no room beside the sign at all; under it, at its left, where nothing else is but the fire's row
-   at the grill's view and the owner's hunger at his, and there it gives way to them (the sign's drawer and the office still ask)) */
-@media (max-width: 840px) {
-  .start-over-chip {
-    top: 81px;
-    left: 26px;
-    top: calc(anchor(bottom) + 8px);
-    left: calc(anchor(left) + 4px);
-  }
-  .hud-rows-1 .start-over-chip,
-  .hud-rows-2 .start-over-chip { display: none; }
-}
+/* ---- 另起爐灶 (item 1588): the card asked before the game starts over (ui/panels/StartOver), from the sign's drawer's own tab for it
+   (item 1610, the owner's 「另起爐灶遷移進去」: the button that was beside the sign moved in there, reputation.css) and the office's foot ---- */
 
 /* (the card: the welcome's paper over the same dimmed, blurred page, above every panel) */
 .start-over {
@@ -91,7 +42,8 @@
   gap: 12px;
   margin-top: 16px;
 }
-.start-over-card .start-over-acts button { min-width: 116px; margin: 0; padding: 10px 22px; white-space: nowrap; }
+/* (each with its picture before its word (item 1610)) */
+.start-over-card .start-over-acts button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 116px; margin: 0; padding: 10px 22px; white-space: nowrap; }
 .start-over-card .start-over-no { background: none; color: #3b2a20; box-shadow: inset 0 0 0 1.5px rgb(59 42 32 / 0.45); }
 .start-over-card .start-over-no:hover { background: rgb(59 42 32 / 0.08); }
 .start-over-card .start-over-yes { background: #b4302a; box-shadow: 0 6px 16px -6px rgb(180 48 42 / 0.7); }
