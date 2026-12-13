@@ -28,6 +28,7 @@ import { PHONE, PHONE_APPS, PHONE_CASES, appOffset, phoneApp, phonePieces, phone
 import { BOOK, CARDS, PAPER, cardHole, cardRing, coverOffset, leafHinge, printAtlas, readPieces, tipHinge, type ReadPart } from './readLook'
 import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, thinWithFade, type SkinPiece } from './rigidSkin'
 import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
+import { steady } from '@/scene/kit/steadyProps'
 import { cloth, curls } from './patterns'
 import type { Mood } from './people'
 import { warmLater } from '@/scene/render/Prewarm'
@@ -1330,8 +1331,11 @@ function FolkWarmImpl() {
  * passing the time (looking about, at their phone, chin in hand, reading: item 1332), their mood on their face, a hop of delight when their food comes,
  * fading as they go; `fit`: their size in the frame they're drawn in (the boss's height there).
  */
-// (item 374: drawn again only when its own props change: what it does frame by frame it reads through its callbacks)
-export const FolkFigure = memo(FolkFigureImpl)
+// (item 374: drawn again only when its own props change: what it does frame by frame it reads through its callbacks. Item 1618: those
+// callbacks held steady (scene/kit/steadyProps): whoever draws one hands it its callbacks made afresh at each drawing (still, gassho, toast,
+// gear, fade, ...), and memo alone let every one of them through: a customer's figure was drawn again at each change to their label, about
+// 2.6 times a second with the shop open. Every one of them is called in its frame, none while it's drawn, and its clock is a ref)
+export const FolkFigure = steady(FolkFigureImpl)
 function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, gassho, toast, mood = null, fade, pose, washAt, away, held, fit = 1, ground = false, seat = SEAT, plate, chops, sip, drinkAt, heldShown, cup = false, bite, soup, soupAt, soupKey, fume, gear, gearScale = 1, reach: reachOut, reachAt, reachHand, heldAt, bow, nod, stoop, phoneOften = false, hat, pack }: {
   id: number; eating: boolean; walking: boolean; still?: () => boolean; clock?: { current: number }; talk?: number; mood?: Mood | null
   /** (item 1565, sat at the bar) where their chopsticks lie on their rest: the world's matrix of their place's pair (BarTableware's
