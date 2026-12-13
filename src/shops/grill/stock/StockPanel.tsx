@@ -27,18 +27,23 @@ import { GRILL_SEATS, KAKUBAT, onPrinter, PLATE_COUNT, PRINTER, SERVICE, tissues
 import { WARE_ALL, type WareKind } from '@/game/service/ware'
 import { DrinkStockBody } from './DrinkStockPanel'
 import { frostSound, usePanelSound } from '@/ui/kit/uiSound'
+import type { GlyphId } from '@/ui/art/glyphs'
 
 /** the stock panel's tabs: the freezer, the fridge (the cupboards' under the cook table), the larder at room temperature, the drinks, and what
- * isn't food (the charcoal) */
+ * isn't food (the charcoal); each with its picture before its name (item 1610, the owner's 「Button 都要加入 icon」): a snowflake, the fridge's
+ * two doors, a sack tied at its neck, a bottle, a bowl and its chopsticks, the supplies' box */
 export type StockTab = Storage | 'drinks' | 'tableware' | 'supplies'
-const TABS: { id: StockTab; zh: string; ja: string; en: string }[] = [
-  { id: 'frozen', zh: '冷凍櫃', ja: '冷凍庫', en: 'Freezer' },
-  { id: 'chilled', zh: '冷藏櫃', ja: '冷蔵庫', en: 'Fridge' },
-  { id: 'ambient', zh: '常溫區', ja: '常温', en: 'Larder' },
-  { id: 'drinks', zh: '飲料', ja: 'ドリンク', en: 'Drinks' },
-  { id: 'tableware', zh: '餐具', ja: '食器', en: 'Tableware' },
-  { id: 'supplies', zh: '耗材', ja: '消耗品', en: 'Supplies' },
+const TABS: { id: StockTab; zh: string; ja: string; en: string; icon: GlyphId }[] = [
+  { id: 'frozen', zh: '冷凍櫃', ja: '冷凍庫', en: 'Freezer', icon: 'snow' },
+  { id: 'chilled', zh: '冷藏櫃', ja: '冷蔵庫', en: 'Fridge', icon: 'fridge' },
+  { id: 'ambient', zh: '常溫區', ja: '常温', en: 'Larder', icon: 'sack' },
+  { id: 'drinks', zh: '飲料', ja: 'ドリンク', en: 'Drinks', icon: 'bottle' },
+  { id: 'tableware', zh: '餐具', ja: '食器', en: 'Tableware', icon: 'bowl' },
+  { id: 'supplies', zh: '耗材', ja: '消耗品', en: 'Supplies', icon: 'box' },
 ]
+
+/** (item 1610) the three restocks' pictures: up to the average, five more of each, everything filled */
+const RESTOCK_ICON: Record<Restock, GlyphId> = { avg: 'arrowU', each: 'plus', full: 'box' }
 
 /** each seasoning's picture as the panel draws it: its own vessel (ui/SeasoningArt) */
 function SeasonIcon({ k }: { k: Seasoning }) {
@@ -74,6 +79,9 @@ type Props = {
   /** each food's lots, as bought (game/lots): the card shows how many portions are at each freshness */
   lots?: Record<string, Lot[]>
   cash: number
+  /** (item 1645) what may be spent on stock, past nought on the suppliers' credit (game/money/economy's stockBudget): the tabs' buttons go
+   * by it, the cash shown at the top as it is */
+  budget?: number
   /** what one costs to buy in (a food's portion, a seasoning's dose) */
   unitCost: (id: string) => number
   /** researching at the grill: a click on a food takes one out to try, a right-click puts one back */
@@ -108,6 +116,8 @@ type Props = {
  */
 export function StockPanel(p: Props) {
   const { lang, tab, onTab, cash, onClose } = p
+  // (item 1645: the tabs' buttons by what may be spent on stock, on credit past nought)
+  const buyP = p.budget === undefined ? p : { ...p, cash: p.budget }
   // (the crate and the sack move while it's open: the fire, the chef)
   const [, tick] = useState(0)
   useEffect(() => {
@@ -183,12 +193,12 @@ export function StockPanel(p: Props) {
             return (
               <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={`stock-tab is-${t.id}${tab === t.id ? ' is-on' : ''}`}
                 onClick={() => onTab(t.id)}>
-                {tl(lang, t.zh, t.ja, t.en)}{n > 0 && <i aria-label={tl(lang, `${n} 樣缺貨`, `${n}品切れ`, `${n} out`)}>{n}</i>}
+                <Glyph id={t.icon} size={14} />{tl(lang, t.zh, t.ja, t.en)}{n > 0 && <i aria-label={tl(lang, `${n} 樣缺貨`, `${n}品切れ`, `${n} out`)}>{n}</i>}
               </button>
             )
           })}
         </nav>
-        {tab === 'drinks' ? <DrinkStockBody lang={lang} /> : tab === 'supplies' ? <Supplies {...p} /> : tab === 'tableware' ? <Tableware lang={lang} /> : <Foods {...p} zone={tab} foods={foods} />}
+        {tab === 'drinks' ? <DrinkStockBody lang={lang} /> : tab === 'supplies' ? <Supplies {...buyP} /> : tab === 'tableware' ? <Tableware lang={lang} /> : <Foods {...buyP} zone={tab} foods={foods} />}
       </section>
     </>,
     document.body,
@@ -401,13 +411,13 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
               : tl(lang, '點食材拿一份到砧板試做（右鍵放回）', '食材をクリックで一つ取り出して試作（右クリックで戻す）', 'Click an ingredient to put one on the board to try (right-click to put back)')}
           </p>
         )}
-        {research && count > 0 && <button type="button" className="clear" onClick={p.onClear}>{tl(lang, '全部放回', '全部戻す', 'Put all back')}</button>}
+        {research && count > 0 && <button type="button" className="clear" onClick={p.onClear}><Glyph id="undo" size={13} className="is-lead" />{tl(lang, '全部放回', '全部戻す', 'Put all back')}</button>}
         <span className="tally-buy">
           {([['avg', tl(lang, '補到平均', '平均まで補充', 'Up to average'), tl(lang, '低於平均的食材補到平均', '平均より少ないものを平均まで', 'Bring anything below average up to average')],
             ['each', tl(lang, '各補 5', '各 +5', '+5 each'), tl(lang, '每樣多 5 份', 'すべて5つずつ', '5 more of each')],
             ['full', tl(lang, '補滿', '満タン', 'Fill up'), tl(lang, `每樣補到 ${PAR} 份，調味料補到 ${SEASON_PAR} 份`, `すべて${PAR}まで（調味料は${SEASON_PAR}）`, `Everything up to ${PAR}, the seasonings to ${SEASON_PAR}`)]] as [Restock, string, string][]).map(([k, label, title]) => (
             <button key={k} type="button" className={`tally-restock is-${k}`} disabled={!p.restockCost[k] || cash < p.restockCost[k]} onClick={() => p.onRestock(k)} title={title}>
-              {label}{p.restockCost[k] > 0 && <small className="money">NT${p.restockCost[k].toLocaleString()}</small>}
+              <Glyph id={RESTOCK_ICON[k]} size={13} />{label}{p.restockCost[k] > 0 && <small className="money">NT${p.restockCost[k].toLocaleString()}</small>}
             </button>
           ))}
         </span>

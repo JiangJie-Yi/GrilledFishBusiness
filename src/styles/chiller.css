@@ -342,6 +342,7 @@
   white-space: nowrap;
   cursor: pointer;
 }
+.tally-restock > .game-icon { align-self: center; }
 .tally-restock.is-each { background: #4f8a34; border-color: #4f8a34; }
 .tally-restock.is-full { background: #c4442f; border-color: #c4442f; }
 .tally-restock small { font-weight: 400; opacity: 0.9; }

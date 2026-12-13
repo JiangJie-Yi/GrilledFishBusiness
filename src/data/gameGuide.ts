@@ -29,9 +29,9 @@ export const GAME_GUIDE: GuidePage[] = [
       { icon: 'notes', head: t('菜單', '献立', 'Menu'),
         text: t('經營 → 廚房 → 料理研製，請二廚做一份 20 道的菜單，或自己研發。菜單至少 20 道（白飯、味噌湯不算）、最多 40 道，烤魚、串燒・海鮮、烤蔬菜、飯物・小菜四類各至少 5 道。', '経営 → 厨房 → 料理研究で、二番手に20品の献立を頼むか、自分で考える。20品から40品まで（ご飯・味噌汁は数えない）、焼き魚・串焼き・焼き野菜・ご飯と一品の四種類を各5品以上。', 'Office, then Kitchen, then Recipes: have your cook make a 20-dish menu, or work out your own. 20 at least (rice and miso soup not counted), 40 at most, 5 or more of each kind: fish, skewers, vegetables, rice & sides.') },
       { icon: 'calendar', head: t('開店', '開店', 'Open'),
-        text: t('營業時間 16:30～04:30。時間到，按右上的「閉」開店（變成「營」）。還早的話可以直接跳到 16:30。', '営業は 16:30～04:30。時間になったら右上の「閉」で開店（「営」になる）。早ければ 16:30 まで飛ばせる。', 'Open 16:30 to 04:30. When it\'s time, click "Off" top right to open (it turns "On"). Early? Skip to 16:30.') },
+        text: t('營業時間 16:30～04:30。時間到，按右上的燈籠開店（燈籠亮起來）。還早的話可以直接跳到 16:30。', '営業は 16:30～04:30。時間になったら右上の提灯で開店（提灯に灯がともる）。早ければ 16:30 まで飛ばせる。', 'Open 16:30 to 04:30. When it\'s time, click the lantern top right to open (it lights up). Early? Skip to 16:30.') },
       { icon: 'refresh', head: t('自動營運', '自動運営', 'Auto-run'),
-        text: t('右上的「自」：自己徵人、補貨、做菜單、開店，員工累了就讓他休息。想專心看店時打開。', '右上の「自」：採用・仕入れ・献立・開店まで自動、疲れたスタッフは休ませる。眺めていたい時に。', '"A" top right: it hires, stocks, makes the menu and opens by itself, and rests whoever\'s worn out.') },
+        text: t('右上的自動鈕（繞圈的箭頭）：自己徵人、補貨、做菜單、開店，員工累了就讓他休息。想專心看店時打開。', '右上の自動ボタン（回る矢印）：採用・仕入れ・献立・開店まで自動、疲れたスタッフは休ませる。眺めていたい時に。', 'The circling arrow top right: it hires, stocks, makes the menu and opens by itself, and rests whoever\'s worn out.') },
     ],
   },
   {

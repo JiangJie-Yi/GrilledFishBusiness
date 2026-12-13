@@ -97,16 +97,9 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
 <div className="stage" ref={stageRef}>
         <Brand night={theme === 'dark'} late={lateNow} lang={lang} shop={dish.id} dark={!opened[dish.id]} ignite={ignite}
           onClick={editOn ? undefined : toggleRating} />
-        {/* (item 1588, the owner's 「沒有另起爐灶的Button?」: starting the game over, beside the sign where it's seen, always there once the shop's
-            open (put away before, opening.css); the game's own card asks first (ui/panels/StartOver)) */}
-        {!editOn && (
-          <button type="button" className="start-over-chip" onClick={askStartOver}
-            title={tl(lang, '資金、庫存與飲料櫃、員工、菜單、評價與試吃筆記都清空，從第 1 天重新開店', '資金・在庫と飲料ケース・スタッフ・メニュー・評価・試食ノートを消して 1 日目から', 'Money, stock and drink fridges, staff, menu, reviews and tasting notes cleared: open again from day 1')}>
-            <Glyph id="undo" size={15} /><span>{tl(lang, '另起爐灶', '一からやり直す', 'Start over')}</span>
-          </button>
-        )}
         {/* (the shop's rating, from its sign (the owner's): every customer's satisfaction made into its stars; a drawer out from the left, kept
-            drawn so it slides back in as it slid out) */}
+            drawn so it slides back in as it slid out; starting the game over its third tab (item 1610, the owner's 「另起爐灶遷移進去」: item
+            1588's button beside the sign moved in there)) */}
         {!editOn && <Suspense fallback={null}><Reputation open={showRating} lang={lang} rating={shopRating} visits={shopReviews} today={clockDay} cash={cash} onBuy={onBuyReviews} onClose={closeRating} /></Suspense>}
         {!editOn && !showRating && <ReviewPop pop={reviewPop} lang={lang} onOpen={openRating} />}
         {/* (the fire is the grill's own (research, at the grill's view); how full is the owner's own, on his view: the rest of the time they're
@@ -171,7 +164,8 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
             setAuto((v) => !v)
             say(auto ? UI[lang].autoOff : UI[lang].autoOn)
           }}>
-          <span className="auto-lamp" aria-hidden="true" /><b className="auto-short" aria-hidden="true">{tl(lang, '自', '自', 'A')}</b>
+          {/* (item 1610: a ring going round with a play in it, the lamp at its rim; the 自 that was under it taken off (item 1644, the owner's 「紅框內的字或圖拿掉」): the pointer's tip and the screen reader say what it is) */}
+          <span className="auto-lamp" aria-hidden="true" /><Glyph id="autoplay" size={14} />
           <span className="auto-long">{UI[lang].auto}</span>
         </button>
         {/* (the drinks' stock, opened from the back stock by the fridges) */}
@@ -301,6 +295,8 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
           <button type="button" className="unopened-hint" onClick={() => setAsking(true)}
             onPointerEnter={() => setSpotOn(true)} onPointerLeave={() => setSpotOn(false)}
             onFocus={() => setSpotOn(true)} onBlur={() => setSpotOn(false)}>
+            {/* (item 1610: the shop's lantern over its word, as on the round sign that opens it each night) */}
+            <Glyph id="lantern" size={34} />
             <b>{tl(lang, '開業', '開業する', 'Open the shop')}</b>
             <small>{`「${nameIn(lang, dish)}」・NT$${SHOP_COST.toLocaleString()}`}</small>
           </button>
